@@ -7,6 +7,7 @@
   <meta name="description" content="Interfaz de laboratorio para el futuro emulador de iPhone en Go/WASM. Maqueta visual sin emulación real.">
   <title>Núcleo · Laboratorio de emulación iOS</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="responsive.css">
 </head>
 <body>
   <!-- ============================================================
@@ -40,6 +41,15 @@
         </select>
         <span class="target-control__phase">32-BIT PRIMERO</span>
         <span class="sr-only" id="target-hint">Target inicial ARMv7 con A32 y Thumb. AArch64 está desactivado: fase posterior.</span>
+      </div>
+
+      <div class="layout-control" role="group" aria-labelledby="layout-control-label">
+        <span class="layout-control__label" id="layout-control-label">VISTA</span>
+        <div class="layout-control__segments">
+          <button class="layout-control__btn is-active" type="button" id="layout-split" aria-pressed="true">Dividir</button>
+          <button class="layout-control__btn" type="button" id="layout-phone" aria-pressed="false">Teléfono</button>
+          <button class="layout-control__btn" type="button" id="layout-debug" aria-pressed="false">Debugger</button>
+        </div>
       </div>
 
       <div class="session-clock" aria-label="Hora de la sesión">
@@ -286,11 +296,11 @@
           <div class="panel" id="panel-pipeline" role="tabpanel" aria-labelledby="tab-pipeline" tabindex="0" hidden>
             <div class="panel__hint">ESTADO DEL PIPELINE · 5 ETAPAS · ilustrativo · no modelado</div>
             <div class="pipeline" id="pipeline-view">
-              <div class="stage"><span class="stage__id">IF</span><span class="stage__code">ldr r1, [r0,#8]</span><span class="stage__bar"><i style="width:78%"></i></span></div>
-              <div class="stage"><span class="stage__id">ID</span><span class="stage__code">mov r4, r1</span><span class="stage__bar"><i style="width:92%"></i></span></div>
-              <div class="stage stage--active"><span class="stage__id">EX</span><span class="stage__code">bl 0x000102C8</span><span class="stage__bar"><i style="width:100%"></i></span></div>
-              <div class="stage"><span class="stage__id">MEM</span><span class="stage__code">—</span><span class="stage__bar"><i style="width:24%"></i></span></div>
-              <div class="stage"><span class="stage__id">WB</span><span class="stage__code">—</span><span class="stage__bar"><i style="width:12%"></i></span></div>
+              <div class="pipe-stage"><span class="pipe-stage__id">IF</span><span class="pipe-stage__code">ldr r1, [r0,#8]</span><span class="pipe-stage__bar"><i style="width:78%"></i></span></div>
+              <div class="pipe-stage"><span class="pipe-stage__id">ID</span><span class="pipe-stage__code">mov r4, r1</span><span class="pipe-stage__bar"><i style="width:92%"></i></span></div>
+              <div class="pipe-stage pipe-stage--active"><span class="pipe-stage__id">EX</span><span class="pipe-stage__code">bl 0x000102C8</span><span class="pipe-stage__bar"><i style="width:100%"></i></span></div>
+              <div class="pipe-stage"><span class="pipe-stage__id">MEM</span><span class="pipe-stage__code">—</span><span class="pipe-stage__bar"><i style="width:24%"></i></span></div>
+              <div class="pipe-stage"><span class="pipe-stage__id">WB</span><span class="pipe-stage__code">—</span><span class="pipe-stage__bar"><i style="width:12%"></i></span></div>
             </div>
             <dl class="counter-grid">
               <div><dt>CICLOS</dt><dd id="counter-cycles">1 284 019</dd></div>

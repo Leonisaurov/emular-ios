@@ -6,6 +6,57 @@ import (
 	"nucleo/core"
 )
 
+func TestThumb2PruebasYMVNRegistro(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	mem := core.NuevaMemoriaPlana(0x1000, eventos)
+	mem.Escribir16(0x00, 0xEA10) // TST.W r0, r1
+	mem.Escribir16(0x02, 0x0F01)
+	mem.Escribir16(0x04, 0xEBB0) // CMP.W r0, r1
+	mem.Escribir16(0x06, 0x0F01)
+	mem.Escribir16(0x08, 0xEBEF) // MVN.W r2, r1
+	mem.Escribir16(0x0A, 0x0201)
+	mem.Escribir16(0x0C, 0xDF00)
+
+	tst := (&Decodificador{Thumb: true}).Decodificar(0x0F01<<16 | 0xEA10)
+	if !tst.Valida || tst.Operacion != OperacionTST || tst.Rd != 0xF {
+		t.Fatalf("TST.W decodificado como %+v", tst)
+	}
+	cmp := (&Decodificador{Thumb: true}).Decodificar(0x0F01<<16 | 0xEBB0)
+	if !cmp.Valida || cmp.Operacion != OperacionCMP {
+		t.Fatalf("CMP.W decodificado como %+v", cmp)
+	}
+	mvn := (&Decodificador{Thumb: true}).Decodificar(0x0201<<16 | 0xEBEF)
+	if !mvn.Valida || mvn.Operacion != OperacionMVN || mvn.Rn != 16 {
+		t.Fatalf("MVN.W decodificado como %+v", mvn)
+	}
+
+	i := NuevoInterpretador(&core.Registros{}, mem, eventos)
+	i.Thumb = true
+	i.Registros.R[0] = 0
+	i.Registros.R[1] = 0
+	if err := i.Paso(); err != nil {
+		t.Fatalf("TST.W: %v", err)
+	}
+	if i.Registros.CPSR&FlagZ == 0 {
+		t.Fatalf("TST.W no fijó Z: cpsr=0x%X", i.Registros.CPSR)
+	}
+	i.Registros.R[0] = 1
+	i.Registros.R[1] = 2
+	if err := i.Paso(); err != nil {
+		t.Fatalf("CMP.W: %v", err)
+	}
+	if i.Registros.CPSR&FlagN == 0 || i.Registros.CPSR&FlagC != 0 {
+		t.Fatalf("CMP.W banderas incorrectas: 0x%X", i.Registros.CPSR)
+	}
+	i.Registros.R[1] = 0
+	if err := i.Paso(); err != nil {
+		t.Fatalf("MVN.W: %v", err)
+	}
+	if i.Registros.R[2] != 0xFFFFFFFF {
+		t.Fatalf("r2 = 0x%X, esperado 0xFFFFFFFF", i.Registros.R[2])
+	}
+}
+
 func TestThumb2MOVRegistroT3(t *testing.T) {
 	eventos := &core.RegistroEventos{}
 	mem := core.NuevaMemoriaPlana(0x1000, eventos)

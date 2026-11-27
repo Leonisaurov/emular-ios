@@ -851,9 +851,27 @@ func decodificarThumb(palabra uint32) Instruccion {
 		opcode := (uint32(primera) >> 5) & 0xF
 		operacion := operacionDatosThumbRegistro(opcode)
 		rn := uint8(primera & 0xF)
-		// MOV (registro) T3 usa Rn=1111 como código de "sin primer operando".
-		if opcode == 0x0 && rn == 0xF {
+		rd := uint8((segunda >> 8) & 0xF)
+		s := (primera>>4)&0x1 == 1
+		// Formas especiales con Rd=1111 / Rn=1111 (T3 de pruebas y MOV/MVN).
+		if rd == 0xF && s {
+			switch opcode {
+			case 0x0:
+				operacion = OperacionTST
+			case 0x4:
+				operacion = OperacionTEQ
+			case 0xA:
+				operacion = OperacionCMN
+			case 0xD:
+				operacion = OperacionCMP
+			}
+		}
+		if opcode == 0x0 && rn == 0xF && !s {
 			operacion = OperacionMOV
+			rn = 16 // constante cero: el intérprete ya entiende este centinela
+		}
+		if opcode == 0xF && rn == 0xF {
+			operacion = OperacionMVN
 			rn = 16
 		}
 		if operacion == OperacionNoImplementada {
@@ -865,12 +883,12 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Tipo:            OperandoRegistroDesplazado,
 			Tamano:          4,
 			Condicion:       0xE,
-			Rd:              uint8((segunda >> 8) & 0xF),
+			Rd:              rd,
 			Rn:              rn,
 			Rm:              uint8(segunda & 0xF),
 			Inmediato:       inmediato,
 			Turno:           uint8((segunda >> 4) & 0x3),
-			ActualizarFlags: (primera>>4)&0x1 == 1,
+			ActualizarFlags: s,
 			SegundoHalfword: true,
 			Valida:          true,
 		}

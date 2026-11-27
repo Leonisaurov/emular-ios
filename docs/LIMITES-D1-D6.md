@@ -84,7 +84,8 @@ grep -c 'noImplementada(' cpu/decodificador.go
 
 - Están soportadas y verificadas: BL, B.W, B\<cond\>.W, MOV.W, MOVW, MOVT,
   MOV (registro) T3, ADD.W/SUB.W inmediatos, familia de registro desplazado
-  (AND/EOR/BIC/ORR/ADD/ADC/SBC/SUB con S), TBB, LDRD/STRD, PUSH.W/POP.W,
+  (AND/EOR/BIC/ORR/ADD/ADC/SBC/SUB con S) y TST/TEQ/CMP/CMN/MVN con los
+  campos especiales `Rd=1111`/`Rn=1111`, TBB, LDRD/STRD, PUSH.W/POP.W,
   transferencias de palabra/byte/media palabra con signo y desplazamiento
   positivo, negativo o de registro.
 - Las restantes no se ejecutan por error: devuelven `ErrNoImplementado` y

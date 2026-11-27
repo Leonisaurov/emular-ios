@@ -2,6 +2,8 @@ package maquina
 
 import (
 	"encoding/binary"
+
+	"nucleo/loader"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -319,6 +321,26 @@ func TestServiciosHLE(t *testing.T) {
 	snap := m.Instantanea()
 	if snap.Marcos["UIKit"] != "activo" || snap.Marcos["CoreLocation"] != "diferido" {
 		t.Fatalf("marcos en instantánea = %+v", snap.Marcos)
+	}
+}
+
+func TestClaseObjCSeEnlazaADatos(t *testing.T) {
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{
+		Entrada:    0x1000,
+		ObjCClases: map[uint32]string{0x5000: "EAGLView"},
+		ObjCMetodos: map[string]map[string]uint32{
+			"EAGLView": {"layoutSubviews": 0x6000},
+		},
+	}
+	simbolo := "_OBJC_CLASS_$_EAGLView"
+	m.StubDirs[simbolo] = 0x3000
+	m.Resolver()
+	if m.StubDirs[simbolo] != 0x5000 {
+		t.Fatalf("símbolo de clase enlazado a 0x%X, esperado 0x5000", m.StubDirs[simbolo])
+	}
+	if m.HLE.Clases[0x5000] != "EAGLView" || m.HLE.Metodos["EAGLView"]["layoutSubviews"] != 0x6000 {
+		t.Fatalf("metadata ObjC no propagada: %+v", m.HLE)
 	}
 }
 

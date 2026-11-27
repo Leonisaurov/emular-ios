@@ -283,6 +283,11 @@ clase EAGLView: [initWithCoder: layoutSubviews startAnimation stopAnimation draw
 clase templateAppDelegate: [applicationDidFinishLaunching: setWindow: menu_handler ...]
 ```
 
+Además se corrigió un error conceptual: `_OBJC_CLASS_$_X` es un **puntero de
+datos**, no una función; ahora se enlaza a la dirección real de la clase del
+`__objc_classlist` en vez de a una trampolina SVC (test
+`TestClaseObjCSeEnlazaADatos`).
+
 En este arranque los únicos selectores son `alloc`/`init`/`release` (libobjc),
 ausentes en los métodos del binario, por lo que el flujo sigue terminando en
 `_exit`. No se ha copiado ni redistribuido el IPA.

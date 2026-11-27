@@ -56,8 +56,19 @@ func (m *Maquina) Resolver() {
 
 	// Clases y métodos del propio ejecutable: objc_msgSend puede saltar a
 	// implementaciones reales, no sólo a objetos sintéticos del HLE.
+	clasesPorNombre := make(map[string]uint32)
 	for dir, nombre := range m.Imagen.ObjCClases {
 		m.HLE.Clases[dir] = nombre
+		clasesPorNombre[nombre] = dir
+	}
+	// Los símbolos _OBJC_CLASS_$_X son punteros a datos, no funciones: se
+	// enlazan a la dirección real de la clase, nunca a una trampolina SVC.
+	for nombre, dir := range clasesPorNombre {
+		simbolo := "_OBJC_CLASS_$_" + nombre
+		if _, existe := m.StubDirs[simbolo]; existe {
+			m.StubDirs[simbolo] = dir
+			m.Enlaces[simbolo] = fmt.Sprintf("0x%X/%s (clase)", dir, nombre)
+		}
 	}
 	for clase, metodos := range m.Imagen.ObjCMetodos {
 		m.HLE.Metodos[clase] = metodos

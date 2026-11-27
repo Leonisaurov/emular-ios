@@ -111,7 +111,9 @@ func main() {
 			break
 		}
 		if m.Instantanea().Terminada {
-			break
+			if !m.DespacharEventoUI() {
+				break
+			}
 		}
 	}
 	{

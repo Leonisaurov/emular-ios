@@ -288,9 +288,25 @@ datos**, no una función; ahora se enlaza a la dirección real de la clase del
 `__objc_classlist` en vez de a una trampolina SVC (test
 `TestClaseObjCSeEnlazaADatos`).
 
-En este arranque los únicos selectores son `alloc`/`init`/`release` (libobjc),
-ausentes en los métodos del binario, por lo que el flujo sigue terminando en
-`_exit`. No se ha copiado ni redistribuido el IPA.
+La ejecución real ya entra en el ciclo de vida: el binario llama a
+`UIApplicationMain` y `objc_msgSend` despacha al IMP de
+`applicationDidFinishLaunching:`; los selectores observados son 422 mensajes
+reales (`addSubview:`, `setFrame:`, `appendString:`, `startAnimation:`…).
+
+La causa de que antes terminara en `_exit` era una **colisión de números SVC**:
+el enlace perezoso usaba `320+i`, que se solapaba con el definitivo `256+i`
+para `i≤149`. El GOT de `_exit` (índice 77) ejecutaba `svc #397`, que se
+despachaba como `_glNormalPointer` (índice 141). Con
+`core.SvcDyldLazy = 0x200` los rangos son disjuntos y el flujo continúa.
+
+Evidencia literal:
+
+```
+pasos=5000 pc=0x00006CEC simbolo=-[templateAppDelegate applicationDidFinishLaunching:] estado=pausado error= terminada=false svcs=423 enlazadas=4
+HLE llamadas=map[_UIApplicationMain:1 _exit:1 _objc_msgSend:422] UI=true
+```
+
+No se ha copiado ni redistribuido el IPA.
 
 ## 5. Límites y siguiente vía concreta
 

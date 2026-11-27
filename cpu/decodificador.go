@@ -218,6 +218,30 @@ func decodificarA32(palabra uint32) Instruccion {
 		}
 	}
 
+	// MOVW / MOVT de A32: cond 0011 0000/0100 imm4 Rd imm12. Se comprueba
+	// antes del procesamiento de datos inmediato porque comparte su hueco de
+	// codificación (opcode 8/10 con S=0 y Rn=15).
+	if salvaguarda := palabra & 0x0FF00000; salvaguarda == 0x03000000 || salvaguarda == 0x03400000 {
+		rd := uint8((palabra >> 12) & 0xF)
+		if rd == 15 {
+			return noImplementada(4, "MOVW/MOVT con destino PC")
+		}
+		operacion := OperacionMOVW
+		if salvaguarda == 0x03400000 {
+			operacion = OperacionMOVT
+		}
+		inmediato := ((palabra >> 16) & 0xF)<<12 | (palabra & 0xFFF)
+		return Instruccion{
+			Operacion:  operacion,
+			Tipo:       OperandoInmediato,
+			Tamano:     4,
+			Condicion:  cond,
+			Rd:         rd,
+			Inmediato:  inmediato,
+			Valida:     true,
+		}
+	}
+
 	// MUL / MLA: 000000 A S Rd Ra Rs 1001 Rm.
 	if palabra&0x0FC000F0 == 0x00000090 {
 		rd := uint8((palabra >> 16) & 0xF)

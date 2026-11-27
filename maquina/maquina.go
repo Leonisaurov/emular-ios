@@ -65,11 +65,13 @@ type Maquina struct {
 	Resoluciones []loader.ResolucionDyld
 	Dependencias []loader.ResolucionDyld
 	Trampolinas  map[uint32]string // número SVC (>= SvcDyldBase) -> símbolo
+	SvcReales    map[string]uint32 // símbolo -> número SVC definitivo
 	StubDirs     map[string]uint32 // símbolo -> dirección de su trampolina
 	Ligadas      map[string]bool   // enlace perezoso ya realizado
 	Enlaces      map[string]string // dyld: símbolo -> "0xDIR/proveedor"
 	HLE          EstadoHLE         // estado real de los proveedores de framework
 	SaltoObjC    uint32            // IMP real al que debe saltar objc_msgSend
+	eventoRetorno uint32           // stub svc #0 / bx lr para volver de un evento UI
 	heap         uint32            // asignador bump para _malloc
 	UltimoError string
 	terminada   bool
@@ -123,10 +125,16 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.Resoluciones = nil
 	m.Dependencias = nil
 	m.Trampolinas = make(map[uint32]string)
+	m.SvcReales = make(map[string]uint32)
 	m.StubDirs = make(map[string]uint32)
 	m.Ligadas = make(map[string]bool)
 	m.Enlaces = make(map[string]string)
 	m.HLE = nuevoEstadoHLE()
+	// Retorno de los eventos UIKit: svc #0 (fin del evento) + bx lr. Se coloca
+	// al final de la memoria, fuera de cualquier segmento del ejecutable.
+	m.eventoRetorno = m.Memoria.Tamano() - 0x20
+	m.Memoria.Escribir32(m.eventoRetorno, 0xEF000000|SvcSalir)
+	m.Memoria.Escribir32(m.eventoRetorno+4, 0xE12FFF1E)
 	m.heap = 0x2000 // región de heap simulada, lejos del código y de los datos
 	m.UltimoError = ""
 	m.terminada = false
@@ -231,6 +239,11 @@ func (m *Maquina) Ejecutar(maxPasos int) error {
 	}
 	for n := 0; n < maxPasos; n++ {
 		if m.terminada {
+			// UIKit entrega los eventos de ciclo de vida aunque el flujo de
+			// arranque haya vuelto al punto de salida.
+			if m.DespacharEventoUI() {
+				continue
+			}
 			return nil
 		}
 		if err := m.Paso(); err != nil {

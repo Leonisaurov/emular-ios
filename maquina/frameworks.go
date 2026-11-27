@@ -13,6 +13,10 @@ type EstadoHLE struct {
 	SiguienteObj uint32            // siguiente dirección del dominio Objective-C
 	Selectores   map[string]int
 	UIActiva     bool
+	Delegate     string
+	Delegado     uint32   // instancia real creada con alloc/init
+	Ciclo        []string // selectores del ciclo de vida presentes en el delegate
+	IndiceCiclo  int
 	EventosBucle int
 	Llamadas     map[string]int
 }
@@ -28,6 +32,47 @@ func nuevoEstadoHLE() EstadoHLE {
 		Selectores:   make(map[string]int),
 		Llamadas:     make(map[string]int),
 	}
+}
+
+// cicloUIKit es el orden canónico de los mensajes de ciclo de vida que UIKit
+// envía al delegate. Sólo se despachan los que el binario implementa.
+var cicloUIKit = []string{
+	"applicationDidFinishLaunching:",
+	"applicationDidBecomeActive:",
+	"applicationWillResignActive:",
+	"applicationWillTerminate:",
+}
+
+// IniciarUIKit elige la clase con más métodos de delegate y prepara su ciclo.
+// Devuelve el nombre de la clase, o "" si el binario no tiene delegate.
+func (e *EstadoHLE) IniciarUIKit() string {
+	mejorClase := ""
+	mejorCantidad := 0
+	for clase, metodos := range e.Metodos {
+		cantidad := 0
+		for _, selector := range cicloUIKit {
+			if _, ok := metodos[selector]; ok {
+				cantidad++
+			}
+		}
+		if cantidad > mejorCantidad {
+			mejorCantidad = cantidad
+			mejorClase = clase
+		}
+	}
+	if mejorClase == "" {
+		return ""
+	}
+	e.UIActiva = true
+	e.Delegate = mejorClase
+	e.Ciclo = nil
+	e.IndiceCiclo = 0
+	for _, selector := range cicloUIKit {
+		if _, ok := e.Metodos[mejorClase][selector]; ok {
+			e.Ciclo = append(e.Ciclo, selector)
+		}
+	}
+	return mejorClase
 }
 
 // RegistrarLlamada contabiliza cada símbolo HLE despachado.

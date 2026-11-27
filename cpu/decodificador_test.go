@@ -99,6 +99,12 @@ func TestDecodificadorNuevosOpcodes(t *testing.T) {
 		{"LDRB", 0xE5D04004, OperacionLDRB},
 		{"STR post-index", 0xE4804004, OperacionSTR},
 		{"LDM", 0xE8900003, OperacionLDM},
+		{"MOVW", 0xE30F3DE8, OperacionMOVW},
+		{"MOVT", 0xE34F3DE8, OperacionMOVT},
+	}
+	// MOVW de la app real: r3 = 0xFDE8.
+	if instr := d.Decodificar(0xE30F3DE8); instr.Inmediato != 0xFDE8 || instr.Rd != 3 {
+		t.Fatalf("MOVW decodificado = %+v", instr)
 	}
 	for _, caso := range casos {
 		t.Run(caso.nombre, func(t *testing.T) {

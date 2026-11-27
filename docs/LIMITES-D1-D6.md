@@ -90,10 +90,29 @@ ok  	nucleo/maquina	0.084s
   65 pasos con 6 servicios HLE y 3 enlaces.
 - Los proveedores HLE ya mantienen estado real (objetos/selectores Objective-C,
   parámetros GL/OpenAL, activación de UIKit) y se contabilizan en la
-  instantánea. Falta un bucle de eventos, recursos del bundle, mayor fidelidad
-  de ABI y más opcodes para que la app sea completamente funcional.
-  Para avanzar con este IPA concreto haría falta permiso explícito del autor;
-  el proyecto no elude FairPlay (`LEGAL.md`).
+  instantánea.
+- **El IPA real entra en el ciclo de vida de la app**: se corrigió la colisión
+  de rangos SVC (`core.SvcDyldLazy = 0x200`) que hacía que `_exit` se despachara
+  como `_glNormalPointer`. Con stubs correctos el binario llama a
+  `UIApplicationMain` (`BL` → GOT `0xAD1F0` → stub `0x30B8`, `svc #279`) y
+  `objc_msgSend` salta al IMP real de `applicationDidFinishLaunching:`.
+  `DespacharEventoUI` entrega los eventos del delegate con LR a un stub
+  `svc #0`/`bx lr`, y se añadió `MOVW`/`MOVT` de A32 (la app usa
+  `0xE30F3DE8` en `0x6CFC`). Evidencia:
+
+```
+tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar /home/rocky/Develop/.tmp/ipa-ref-gNGOwY/manic2free.ipa 5000
+```
+```
+HLE llamadas=map[_CGAffineTransformMakeRotation:1 _UIApplicationMain:1 _exit:1 _objc_msgSend:422] ... UI=true
+pasos=5000 pc=0x00006CEC opcode=0xE1A01005 desc=mov r1, r5, lsl #0 valida=true modo64=a32 simbolo=-[templateAppDelegate applicationDidFinishLaunching:] estado=pausado error= terminada=false svcs=423 enlazadas=4
+resultado=en-ejecucion
+```
+
+- Sigue pendiente para una app jugable: terminar `applicationDidFinishLaunching:`
+  (bucle de `appendString:`), dar semántica real a los selectores de UIKit que
+  hoy sólo registran estado, cargar los recursos del bundle y ampliar la
+  paridad de opcodes. El proyecto no elude FairPlay (`LEGAL.md`).
 
 ## D5 — intérprete para V1/V3 (recompilación a WASM diferida)
 

@@ -42,12 +42,14 @@ func (m *Maquina) Resolver() {
 		numero := core.SvcDyldBase + uint32(i)
 		// La trampolina arranca sin enlazar: su SVC es un marcador de
 		// enlace perezoso. La primera llamada parchea la palabra con el
-		// SVC definitivo antes de despachar el símbolo.
-		sinEnlazar := core.SvcDyldBase + 0x40 + uint32(i)
+		// SVC definitivo antes de despachar el símbolo. Los dos rangos son
+		// disjuntos para que un mismo número no represente dos símbolos.
+		sinEnlazar := core.SvcDyldLazy + uint32(i)
 		m.Memoria.Escribir32(dir, 0xEF000000|sinEnlazar)
 		m.Memoria.Escribir32(dir+4, 0xE12FFF1E) // BX lr: vuelta al llamador
 		m.Trampolinas[numero] = resolucion.Nombre
 		m.Trampolinas[sinEnlazar] = resolucion.Nombre
+		m.SvcReales[resolucion.Nombre] = numero
 		m.StubDirs[resolucion.Nombre] = dir
 		m.Enlaces[resolucion.Nombre] = fmt.Sprintf("0x%X/%s", dir, resolucion.Proveedor)
 		m.Diag.Evento("dyld", fmt.Sprintf("trampolina %s en 0x%X (svc #%d, pendiente)",
@@ -105,11 +107,8 @@ func (m *Maquina) Llamar(simbolo string) error {
 	if _, proveido := loader.ProveedorHLE(simbolo); proveido && !m.Ligadas[simbolo] {
 		m.Ligadas[simbolo] = true
 		if dir, ok := m.StubDirs[simbolo]; ok {
-			for numero, nombre := range m.Trampolinas {
-				if nombre == simbolo && numero < core.SvcDyldBase+0x40 {
-					m.Memoria.Escribir32(dir, 0xEF000000|numero) // parcheo lazy
-					break
-				}
+			if numero, ok := m.SvcReales[simbolo]; ok {
+				m.Memoria.Escribir32(dir, 0xEF000000|numero) // parcheo lazy
 			}
 		}
 		m.Diag.Evento("dyld", "enlace perezoso: "+simbolo)
@@ -170,9 +169,12 @@ func (m *Maquina) Llamar(simbolo string) error {
 		m.Diag.Evento("hle", "_exit: terminación limpia")
 	case "_UIApplicationMain":
 		m.Marcos["UIKit"] = "activo"
+		delegate := m.HLE.IniciarUIKit()
+		// UIKit se considera activo aunque el binario no traiga un delegate:
+		// la función del framework existe y el estado se registra igual.
 		m.HLE.UIActiva = true
 		m.Mensajes = append(m.Mensajes, "UI listo")
-		m.Diag.Evento("hle", "UIApplicationMain: UIKit activo")
+		m.Diag.Evento("hle", "UIApplicationMain: delegate "+delegate)
 	default:
 		if strings.HasPrefix(simbolo, "_OBJC_CLASS_$_") {
 			nombre := strings.TrimPrefix(simbolo, "_OBJC_CLASS_$_")
@@ -197,6 +199,54 @@ func (m *Maquina) Llamar(simbolo string) error {
 		return fmt.Errorf("símbolo HLE sin manejador: %s", simbolo)
 	}
 	return nil
+}
+
+// DespacharEventoUI entrega el siguiente mensaje del ciclo de vida al delegate
+// usando el IMP real del binario. El LR apunta a un stub que marca el fin del
+// evento, de modo que el bucle cooperativo puede entregar el siguiente.
+// Devuelve false cuando el ciclo se agotó.
+func (m *Maquina) DespacharEventoUI() bool {
+	if !m.HLE.UIActiva || m.HLE.IndiceCiclo >= len(m.HLE.Ciclo) {
+		return false
+	}
+	selector := m.HLE.Ciclo[m.HLE.IndiceCiclo]
+	m.HLE.IndiceCiclo++
+	imp := m.HLE.Metodos[m.HLE.Delegate][selector]
+	if imp == 0 {
+		return false
+	}
+	// El delegate se construye con alloc/init sobre su clase real.
+	if _, ok := m.HLE.Instancias[m.HLE.Delegado]; !ok {
+		for dir, nombre := range m.HLE.Clases {
+			if nombre == m.HLE.Delegate {
+				m.Registros.R[0] = dir
+				m.Registros.R[1] = m.direccionCadena("alloc")
+				if err := m.Llamar("_objc_msgSend"); err == nil {
+					m.HLE.Delegado = m.Registros.R[0]
+					m.Registros.R[1] = m.direccionCadena("init")
+					_ = m.Llamar("_objc_msgSend")
+				}
+				break
+			}
+		}
+	}
+	m.Registros.R[0] = m.HLE.Delegado
+	m.Registros.R[14] = m.eventoRetorno
+	m.terminada = false
+	m.Registros.R[15] = imp
+	m.HLE.EventosBucle++
+	m.Diag.Evento("hle", fmt.Sprintf("UIKit %s %s -> IMP 0x%X (delegate 0x%X)",
+		m.HLE.Delegate, selector, imp, m.HLE.Delegado))
+	return true
+}
+
+func (m *Maquina) direccionCadena(texto string) uint32 {
+	dir := m.Memoria.Tamano() - 0x40
+	for i, b := range []byte(texto) {
+		m.Memoria.Escribir8(dir+uint32(i), b)
+	}
+	m.Memoria.Escribir8(dir+uint32(len(texto)), 0)
+	return dir
 }
 
 func (m *Maquina) copiarMemoria(dst, src, longitud uint32) {

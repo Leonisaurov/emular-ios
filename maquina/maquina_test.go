@@ -2,13 +2,15 @@ package maquina
 
 import (
 	"encoding/binary"
-
-	"nucleo/loader"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"nucleo/core"
+	"nucleo/loader"
 )
 
 func cargarDemo(t *testing.T, nombre string) []byte {
@@ -324,6 +326,42 @@ func TestServiciosHLE(t *testing.T) {
 	}
 }
 
+func TestRangosSVCdyldNoColisionan(t *testing.T) {
+	// 142 símbolos: con el esquema anterior el perezoso del índice 77 (397)
+	// chocaba con el definitivo del índice 141 (397).
+	indefinidos := make([]string, 142)
+	for i := range indefinidos {
+		indefinidos[i] = fmt.Sprintf("_sim%03d", i)
+	}
+	indefinidos[77] = "_exit"
+	indefinidos[141] = "_glNormalPointer"
+
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000, Indefinidos: indefinidos}
+	m.Resolver()
+
+	if len(m.Trampolinas) != 2*len(indefinidos) {
+		t.Fatalf("números SVC no únicos: %d entradas para %d símbolos", len(m.Trampolinas), len(indefinidos))
+	}
+	numeroExit, numeroGL := m.SvcReales["_exit"], m.SvcReales["_glNormalPointer"]
+	if numeroExit >= core.SvcDyldLazy || numeroGL >= core.SvcDyldLazy {
+		t.Fatalf("SVC definitivos dentro del rango perezoso: %d / %d", numeroExit, numeroGL)
+	}
+	if m.Trampolinas[numeroExit] != "_exit" || m.Trampolinas[numeroGL] != "_glNormalPointer" {
+		t.Fatalf("definitivos = %q / %q", m.Trampolinas[numeroExit], m.Trampolinas[numeroGL])
+	}
+	indiceExit := numeroExit - core.SvcDyldBase
+	if m.Trampolinas[core.SvcDyldLazy+indiceExit] != "_exit" {
+		t.Fatalf("perezoso de _exit = %q", m.Trampolinas[core.SvcDyldLazy+indiceExit])
+	}
+
+	// El número perezoso de _exit debe terminar la máquina, no invocar GL.
+	m.atenderSVC(core.SvcDyldLazy + indiceExit)
+	if !m.terminada || m.HLE.GLPunteros["glNormalPointer"] != 0 {
+		t.Fatalf("perezoso _exit despachado mal: terminada=%v GL=%v", m.terminada, m.HLE.GLPunteros)
+	}
+}
+
 func TestClaseObjCSeEnlazaADatos(t *testing.T) {
 	m := Nueva(0x10000)
 	m.Imagen = &loader.Imagen{
@@ -410,6 +448,34 @@ func TestSemanticaHLE(t *testing.T) {
 	}
 	if m.HLE.Llamadas["_objc_msgSend"] != 4 || m.HLE.Llamadas["_UIApplicationMain"] != 1 {
 		t.Fatalf("contadores = %+v", m.HLE.Llamadas)
+	}
+}
+
+func TestBucleEventosUIKit(t *testing.T) {
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.HLE.Clases[0x5000] = "templateAppDelegate"
+	m.HLE.Metodos["templateAppDelegate"] = map[string]uint32{
+		"applicationDidFinishLaunching:": 0x6000,
+		"applicationDidBecomeActive:":     0x6004,
+	}
+	m.Resolver()
+	if err := m.Llamar("_UIApplicationMain"); err != nil {
+		t.Fatalf("UIApplicationMain: %v", err)
+	}
+	if !m.HLE.UIActiva || m.HLE.Delegate != "templateAppDelegate" || len(m.HLE.Ciclo) != 2 {
+		t.Fatalf("ciclo = %+v", m.HLE)
+	}
+	if !m.DespacharEventoUI() || m.Registros.R[15] != 0x6000 || m.Registros.R[14] != m.eventoRetorno {
+		t.Fatalf("primer evento: PC=0x%X LR=0x%X", m.Registros.R[15], m.Registros.R[14])
+	}
+	m.terminada = true
+	if !m.DespacharEventoUI() || m.Registros.R[15] != 0x6004 {
+		t.Fatalf("segundo evento: PC=0x%X", m.Registros.R[15])
+	}
+	m.terminada = true
+	if m.DespacharEventoUI() || m.HLE.EventosBucle != 2 {
+		t.Fatalf("eventos=%d, ciclo=%v", m.HLE.EventosBucle, m.HLE.Ciclo)
 	}
 }
 

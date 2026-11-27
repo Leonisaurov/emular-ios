@@ -6,6 +6,11 @@ package core
 // trampolina resuelta ejecuta SVC con este valor más su índice.
 const SvcDyldBase uint32 = 0x100
 
+// SvcDyldLazy separa el número SVC del enlace perezoso del número definitivo.
+// Deben ser rangos disjuntos: si se solapan, un símbolo con índice bajo puede
+// despacharse como otro (p. ej. _exit como _glNormalPointer).
+const SvcDyldLazy uint32 = 0x200
+
 const (
 	SvcSalir           uint32 = 0
 	SvcEscribir        uint32 = 1

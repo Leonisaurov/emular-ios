@@ -288,13 +288,17 @@ IOS_DEBUG_LOOP=1 tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar 
 - **Caracterización del bucle actual**: `sio2CheckCertificate` se invoca
   160 veces en 800.000 pasos (~5.000 pasos por llamada) y la ejecución sigue
   dentro de esa función tras 10.000.000 de pasos, sin error pero sin emitir
-  `glClear`/`glDrawArrays`. Es decir, la app reintenta una comprobación que el
-  emulador nunca satisface: los 32 recursos del bundle están en
-  `Maquina.Recursos`, pero sus bytes no están mapeados a las direcciones que
-  la app consulta. La vía siguiente es ese mapeo real de recursos y la
-  semántica del valor de retorno de la comprobación, no forzar un retorno
-  artificial. No se afirma imagen visible ni app jugable. El proyecto no
-  elude FairPlay (`LEGAL.md`).
+  `glClear`/`glDrawArrays`. La instrumentación muestra que **todas las
+  llamadas salen del mismo sitio**: `BL` en `0x9F128`, con
+  `LR=0x9F12D` y SP restaurado a `0x154E64` en cada entrada. No es un bucle
+  interno: es una cadena de llamadas que se repite desde un nivel superior
+  (compatible con un bucle de juego). Por tanto no hay evidencia de que un
+  recurso no mapeado sea la causa; la hipótesis anterior queda descartada.
+  La vía siguiente es la inicialización de punteros de función del motor
+  `sio2` —sin ella el bucle no llega a las rutinas de renderizado— y el
+  valor de retorno que el llamador evalúa, sin forzar ese retorno.
+  No se afirma imagen visible ni app jugable. El proyecto no elude FairPlay
+  (`LEGAL.md`).
 
 - **Relocaciones externas aplicadas**: el IPA tiene 348 entradas en
   `LC_DYSYMTAB` (`extreloff=0xEC1F0`) que apuntan a punteros `__objc_*` y que

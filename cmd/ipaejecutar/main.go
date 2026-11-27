@@ -86,7 +86,7 @@ func main() {
 		pc, op, r12, lr, sp uint32
 	}
 	var ultimos []pasoInfo
-	traza := make([]uint32, 0, 24)
+	traza := make([]uint32, 0, 200)
 	var saltos []uint32
 	anterior := m.Registros.R[15]
 	for i := 0; i < pasos; i++ {
@@ -163,7 +163,7 @@ func main() {
 		}
 		anterior = pc
 		traza = append(traza, pc)
-		if len(traza) > 24 {
+		if len(traza) > 200 {
 			traza = traza[1:]
 		}
 		if err = m.Paso(); err != nil {

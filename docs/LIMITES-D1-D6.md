@@ -344,8 +344,15 @@ acceso bajo 0x141 desde PC 0x9F122 base=0x1 delta=320 thumb=true
   `I2=NOT(J2 XOR S)`, por lo que la llamada ARM caía en `__LINKEDIT`. Con
   ambas correcciones el IPA supera `sio2CheckCertificate` y ejecuta sin error
   800.000 pasos (`pc=0x1AB2A0`), y a 958.216 pasos llega a otra laguna
-  (`escritura en PC desde procesamiento de datos`). No se afirma imagen
-  visible ni app jugable. El proyecto no elude FairPlay (`LEGAL.md`).
+  (`escritura en PC desde procesamiento de datos`). El rastro ampliado muestra
+  que las últimas 200 instrucciones están en memoria de pila llena de ceros
+  (`0x2459BC..0x245ABC`), es decir, la app ya había entrado en esa región
+  antes de la instrucción inválida. Con `IOS_DEBUG_GL` se ve que un `LDM`
+  carga `PC=0x245EB0` (el stub de retorno de evento HLE) desde la pila, y el
+  SVC de fin de evento restaura una continuación que vuelve a caer en la
+  región de ceros. La vía siguiente es auditar esa continuación del evento
+  del temporizador, no parchear los ceros. No se afirma imagen visible ni app
+  jugable. El proyecto no elude FairPlay (`LEGAL.md`).
 - **Evento cooperativo implementado**: `SvcEventoFin` (11) permite entregar
   un IMP con pila propia y restaurar registros, PC, LR, SP **y el estado
   Thumb/ARM** al volver (`TestEventoTemporizadorPreservaMarco`). Los eventos

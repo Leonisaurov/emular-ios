@@ -238,6 +238,10 @@ func (i *Interpretador) Paso() error {
 	}
 
 	i.avanzarDesde(base, instruccion.Tamano)
+	if os.Getenv("IOS_DEBUG_GL") != "" && i.Registros.R[15] > 0xAC000 {
+		fmt.Fprintf(os.Stderr, "salto fuera de texto: desde 0x%X op=0x%X a 0x%X thumb=%v\n",
+			base, palabra, i.Registros.R[15], i.Thumb)
+	}
 	return nil
 }
 
@@ -505,7 +509,12 @@ func (i *Interpretador) ejecutarBloque(instr Instruccion, _ uint32) error {
 			continue
 		}
 		if instr.Operacion == OperacionLDM || instr.Operacion == OperacionPOP {
-			i.Registros.R[reg] = i.Memoria.Leer32(direccion)
+			valor := i.Memoria.Leer32(direccion)
+			if os.Getenv("IOS_DEBUG_GL") != "" && reg == 15 && valor > 0xAC000 {
+				fmt.Fprintf(os.Stderr, "LDM carga PC 0x%X desde 0x%X base=0x%X\n",
+					valor, direccion, base)
+			}
+			i.Registros.R[reg] = valor
 		} else {
 			i.Memoria.Escribir32(direccion, i.Registros.R[reg])
 		}

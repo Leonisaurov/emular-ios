@@ -15,6 +15,7 @@ de estado un documento. Los recuentos de líneas de `docs/` se verificaron con
 | [`FASE3-FUNCIONAL.md`](FASE3-FUNCIONAL.md) | 233 | Motor ARMv7 real en `js/wasm`: capacidades, API `NucleoMotor`, 11 demos, Thumb-2 ampliado, trampolinas dyld/HLE, Mach-O/IPA y evidencia literal. | Fase 3 CERRADA |
 | [`LIMITES-D1-D6.md`](LIMITES-D1-D6.md) | — | Límites D1/D3/D5/D6 y codificaciones pendientes con comandos, salidas literales y condición de cierre. | Vigente |
 | [`VECTORES-A64.md`](VECTORES-A64.md) | — | Vectores dorados AArch64: codificaciones, estados y demo integrada en el navegador. | Vigente |
+| [`BENCH-D5.md`](BENCH-D5.md) | — | Línea base del intérprete, criterio para recompilación a WASM y evidencia literal. | Vigente |
 | [`ARQUITECTURA.md`](ARQUITECTURA.md) | 242 | Blueprint conceptual: módulos, contratos, flujo de datos e hitos. | Marco vigente |
 | [`CPU.md`](CPU.md) | 236 | Ideas de diseño de la capa de CPU ARMv7 A32+Thumb. | Conceptual, sin código |
 | [`CARGA-HLE.md`](CARGA-HLE.md) | 341 | Carga y arranque HLE: bundle `.app`, Mach-O, `dyld`, runtime Objective-C. | Conceptual, sin código |

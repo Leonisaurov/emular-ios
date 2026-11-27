@@ -81,8 +81,9 @@ ok  	nucleo/maquina	0.084s
 
 - El motor ejecuta `Interpretador.Paso()` en un bucle acotado
   (`maquina.Ejecutar`). No hay recompilador de ARM a WASM en el árbol.
-- La recompilación exigiría un benchmark que demostrara que el intérprete es
-  insuficiente; no se ha producido ese benchmark.
+- Sí se ha producido el benchmark exigido por la decisión: `cmd/bench` y
+  [`BENCH-D5.md`](BENCH-D5.md) registran ~637k pasos/s y el criterio concreto
+  para activar la recompilación. Con esta evidencia no está justificada.
 
 ## D6 — un solo hilo cooperativo
 

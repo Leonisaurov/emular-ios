@@ -97,10 +97,29 @@ No se llama a `subagent` sin comprobar, en orden:
 3. Que no es el segundo intento por la misma razón.
 4. Que el trabajo es paralelizable; si es secuencial, lo hace el orquestador.
 
-Cada frente escribe **solo en sus rutas**. Si dos agentes pueden escribir los
-mismos archivos, se crea un worktree por tarea y se mueve la sesión hija; un
-crítico/revisor no lleva worktree. Los diffs se integran en el orden en que los
-frentes entregan veredicto, con gates con `PREFIX`/`TMP` únicos.
+### Worktrees: un frente por worktree
+
+El repositorio **sí es git** (`git init -b main`, commit base `e123da7`). Todo
+subagentes que escriba archivos trabaja en su **propio worktree**:
+
+1. `worktree_create({name})` → ruta absoluta.
+2. `session_move({sessionID, directory: rutaAbsoluta})` para mover la sesión
+   hija. No ejecutar herramientas dependientes de la ruta en el mismo `execute`
+   del move.
+3. Un solo escritor por worktree; el encargo incluye la ruta absoluta.
+4. El frente hace `git add` y `git commit` **dentro de su worktree** y reporta
+   el hash. Un crítico/revisor **no** lleva worktree: solo lee la ruta.
+
+Integración, en este orden y **sin dejar worktrees verdes acumulados**:
+
+1. `git status -sb` en `main`: si hay `ahead/behind`, reconciliar en ese turno.
+2. Integrar **ese** worktree (cherry-pick del hash reportado), no los demás.
+3. Gate con `PREFIX`/`TMP` únicos, nunca compartidos con gates en paralelo.
+4. Pasar el diff por `critico`; solo entonces pasar al siguiente frente.
+5. Borrar el worktree con `worktree_remove`, nunca con `rm`.
+
+Frases prohibidas: «lo haré al integrar los frentes restantes», «cuando todos
+estén listos», «reconciliaré más tarde».
 
 ## 6. Verificación
 
@@ -141,7 +160,15 @@ del cambio. No se relanza el mismo gate cambiando variables "a ver si ahora".
 - `tcr` necesita un ejecutable como primer argumento: las variables de entorno
   van precedidas de `env` (p. ej.
   `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env GOOS=js GOARCH=wasm go build ...`).
-- No hay node/deno/bun/wasmtime. No se asume que `node --check` pueda ejecutarse.
+- **Node v26.13.1** y **pnpm 12.23.0** instalados en `~/.local/bin` (tarball
+  oficial en `~/Develop/.tmp/node-v26.13.1-linux-x64`). `node --check` sí está
+  disponible. No hay runtime WASI (`wasmtime`/`wasmer`).
+- Para verificación visual: `chrome-headless-shell` (Chrome for Testing
+  159.0.8154.6) en `~/.cache/ms-playwright/chromium_headless_shell-1255/
+  chrome-headless-shell-linux64/chrome-headless-shell`. **No se usa Playwright**
+  (se retiró): se habla directamente por **CDP** con el `WebSocket` global de
+  Node. Perfil de depuración en `~/Develop/.tmp/cdp-profile`, puerto CDP 9222.
+  El puerto HTTP sigue siendo **8765**.
 - Un comando por tool-call de shell: sin `&&`, `;` ni `cd X && ...`. El
   directorio se indica con el parámetro `workdir`.
 

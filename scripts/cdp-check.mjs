@@ -75,6 +75,8 @@ on('Log.entryAdded', ({ entry }) => {
 await send('Runtime.enable');
 await send('Log.enable');
 await send('Page.enable');
+await send('Network.enable');
+await send('Network.setCacheDisabled', { cacheDisabled: true });
 
 let loadTimer;
 const cargado = new Promise((resolve) => {

@@ -395,8 +395,10 @@ func (m *Maquina) atenderSVC(numero uint32) {
 				m.CPU.SaltoSVC = m.continuacion.pc
 			} else {
 				// Eventos de ciclo de vida/render se entregan en un punto de
-				// salida: al terminar se detiene la máquina y el bucle entrega
-				// el siguiente evento, sin reintroducir el punto de salida.
+				// salida: se restaura el marco (SP incluido) pero la máquina
+				// se detiene para que el bucle entregue el siguiente evento.
+				copy(m.Registros.R[:], m.continuacion.reg[:])
+				m.CPU.Thumb = m.continuacion.thumb
 				m.terminada = true
 			}
 			m.EventoActivo = false

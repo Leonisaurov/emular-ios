@@ -318,6 +318,14 @@ timer candidatos r4="sharedAccelerometer" r5="scheduledTimerWithTimeInterval:tar
   Es decir, la app programa un temporizador para sondear el acelerómetro,
   no un `drawView:`. El bloqueo real es que el motor no entrega todavía esos
   eventos (`accelerometer:didAccelerate:` existe en `templateAppDelegate`).
+- **Marco de eventos terminales corregido**: esos eventos ahora restauran
+  registros, SP y estado Thumb/ARM antes de detener la máquina; el puntero
+  `SP+0x2ED` dejó de salirse del final de la memoria. Además el arnés reserva
+  1 MiB adicional sobre los segmentos para pila y HLE (un iPhone real tiene
+  mucha más RAM). El bloqueo persiste en `0x9EBD2` pero con otra causa: el
+  registro de eventos muestra un acceso en `0x141`, dentro de la cabecera,
+  así que el desvío del puntero es previo a ese `strb`. Vía siguiente: rastrear
+  quién escribe `0x141` en el registro base, sin inventar datos.
 - **Evento cooperativo implementado**: `SvcEventoFin` (11) permite entregar
   un IMP con pila propia y restaurar registros, PC, LR, SP **y el estado
   Thumb/ARM** al volver (`TestEventoTemporizadorPreservaMarco`). Los eventos

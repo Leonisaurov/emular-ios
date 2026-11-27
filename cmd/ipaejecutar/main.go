@@ -50,7 +50,9 @@ func main() {
 			fin = uint64(dir) + uint64(len(segmento))
 		}
 	}
-	tamano := uint32(fin + 0x10000)
+	// El dispositivo emulado dispone de 1 MiB adicional por encima de los
+	// segmentos para pila y datos del HLE (iOS real tiene mucha más RAM).
+	tamano := uint32(fin + 0x100000)
 	if tamano < 0x10000 {
 		tamano = 0x10000
 	}

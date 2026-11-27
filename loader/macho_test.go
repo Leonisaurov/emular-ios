@@ -44,8 +44,8 @@ func machoDePrueba() []byte {
 	base += principal
 	poner32(datos, base, lcSymtab)
 	poner32(datos, base+4, simtab)
-	poner32(datos, base+8, 132) // symoff
-	poner32(datos, base+12, 2)  // nsyms
+	poner32(datos, base+8, 132)  // symoff
+	poner32(datos, base+12, 2)   // nsyms
 	poner32(datos, base+16, 156) // stroff
 	poner32(datos, base+20, 32)  // strsize
 
@@ -73,6 +73,22 @@ func TestEsMachO(t *testing.T) {
 	}
 	if EsMachO([]byte(`{"id":"demo"}`)) || EsMachO(nil) {
 		t.Fatal("un JSON o un documento vacío no debe reconocerse como Mach-O")
+	}
+}
+
+func TestLeerMachOMagicReal(t *testing.T) {
+	// Un Mach-O little-endian auténtico (bytes CE FA ED FE) se lee como 0xFEEDFACE.
+	datos := machoDePrueba()
+	poner32(datos, 0, machoMagicBE)
+	if !EsMachO(datos) {
+		t.Fatal("no se reconoció el magic real de Mach-O little-endian")
+	}
+	info, err := LeerMachO(datos)
+	if err != nil {
+		t.Fatalf("LeerMachO con magic real: %v", err)
+	}
+	if info.Entrada != 0x8000 || info.CPUType != cpuTypeARM {
+		t.Fatalf("cabecera = %+v", info)
 	}
 }
 

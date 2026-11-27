@@ -83,6 +83,43 @@ func TestProgramaAArch64(t *testing.T) {
 	}
 }
 
+func TestAArch64BytesMediaYBLR(t *testing.T) {
+	mem := core.NuevaMemoriaPlana(0x1000, nil)
+	programa := []uint32{
+		0xD2800680, // MOVZ x0, #0x34
+		0xD2804002, // MOVZ x2, #0x200
+		0x39000040, // STRB w0, [x2]
+		0x39400041, // LDRB w1, [x2]
+		0x79000840, // STRH w0, [x2, #2]
+		0x79400843, // LDRH w3, [x2, #2]
+		0xD2800484, // MOVZ x4, #0x24
+		0xD63F0080, // BLR x4 -> PC=0x24, x30=0x20
+		0x00000000, // no ejecutado
+		0xD4000001, // SVC #0
+	}
+	for i, palabra := range programa {
+		mem.Escribir32(uint32(i)*4, palabra)
+	}
+	cpu := Nueva(mem)
+	for paso := 0; paso < 8; paso++ {
+		if err := cpu.Paso(); err != nil {
+			t.Fatalf("paso %d: %v", paso, err)
+		}
+	}
+	if cpu.Reg.R[1] != 0x34 || cpu.Reg.R[3] != 0x34 {
+		t.Fatalf("x1=0x%X x3=0x%X", cpu.Reg.R[1], cpu.Reg.R[3])
+	}
+	if cpu.Reg.R[30] != 0x20 || cpu.Reg.PC != 0x24 {
+		t.Fatalf("x30=0x%X PC=0x%X", cpu.Reg.R[30], cpu.Reg.PC)
+	}
+	if err := cpu.Paso(); err != nil {
+		t.Fatalf("SVC: %v", err)
+	}
+	if !cpu.Terminada {
+		t.Fatal("SVC #0 no terminó la CPU")
+	}
+}
+
 func TestAArch64ParesADRYSaltosDeBit(t *testing.T) {
 	mem := core.NuevaMemoriaPlana(0x1000, nil)
 	programa := []uint32{

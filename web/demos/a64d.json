@@ -1,0 +1,14 @@
+{
+  "id": "demo.nucleo.a64d",
+  "bundle": "demo.nucleo.aarch64.bytes",
+  "version": "1.0.0",
+  "entry": "0x8000",
+  "modo": "aarch64",
+  "segments": [
+    {"addr": "0x8000", "data": "800680d2024080d240000039410040394008007943084079840490d280003fd600000000010000d4"}
+  ],
+  "simbolos": {
+    "entrada": "0x8000",
+    "fin": "0x8028"
+  }
+}

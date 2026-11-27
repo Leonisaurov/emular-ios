@@ -16,7 +16,7 @@
   (`modo=aarch64`, `x0=0x2A`, `pc64=0x8014`). El subconjunto se amplió con
   `ADDS`/`SUBS` (banderas NZCV), `LSL`/`LSR`/`ASR`, `MOV` de registro, `CBZ`/
   `CBNZ`, `BL`, `STP`/`LDP`, `ADR` y `TBZ`/`TBNZ`, con demos «A64-Ops» y
-  «A64-Pares» y 21 vectores dorados.
+  «A64-Pares», «A64-Bytes» (byte/halfword y BLR) y 26 vectores dorados.
 - Evidencia ejecutada:
 
 ```

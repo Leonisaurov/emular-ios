@@ -23,7 +23,8 @@
     { id: "a64b", nombre: "A64-Ops", bundle: "demo.nucleo.aarch64.ops", archivo: "demos/a64b.json" },
     { id: "a64c", nombre: "A64-Pares", bundle: "demo.nucleo.aarch64.pares", archivo: "demos/a64c.json" },
     { id: "jit", nombre: "JIT", bundle: "demo.nucleo.jit", archivo: "demos/jit.json" },
-    { id: "thumb-pila", nombre: "Pila", bundle: "demo.nucleo.thumb.pila", archivo: "demos/thumb-pila.json" }
+    { id: "thumb-pila", nombre: "Pila", bundle: "demo.nucleo.thumb.pila", archivo: "demos/thumb-pila.json" },
+    { id: "a64d", nombre: "A64-Bytes", bundle: "demo.nucleo.aarch64.bytes", archivo: "demos/a64d.json" }
   ]);
 
   function porId(id) {

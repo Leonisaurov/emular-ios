@@ -31,6 +31,12 @@ const (
 	OperacionADR
 	OperacionTBZ
 	OperacionTBNZ
+	OperacionBLR
+	OperacionBR
+	OperacionLDRB
+	OperacionSTRB
+	OperacionLDRH
+	OperacionSTRH
 )
 
 // Instruccion es una descripción pura de la palabra de 32 bits.
@@ -180,6 +186,41 @@ func Decodificar(palabra uint32) Instruccion {
 			Direccion: uint64(offset), // relativa al PC de la instrucción
 			Valida:    true,
 		}
+	// BLR / BR: salto indirecto a registro, con y sin enlace.
+	case palabra&0xFFFFFC1F == 0xD63F0000 || palabra&0xFFFFFC1F == 0xD61F0000:
+		operacion := OperacionBR
+		if palabra&0xFFFFFC1F == 0xD63F0000 {
+			operacion = OperacionBLR
+		}
+		return Instruccion{
+			Operacion: operacion,
+			Rn:        uint8((palabra >> 5) & 0x1F),
+			Valida:    true,
+		}
+
+	// LDRB/STRB y LDRH/STRH con desplazamiento sin escalar/escalado por 2.
+	case palabra&0xFFC00000 == 0x39400000 || palabra&0xFFC00000 == 0x39000000 ||
+		palabra&0xFFC00000 == 0x79400000 || palabra&0xFFC00000 == 0x79000000:
+		operacion := OperacionSTRB
+		escala := uint32(1)
+		switch palabra & 0xFFC00000 {
+		case 0x39400000:
+			operacion = OperacionLDRB
+		case 0x79400000:
+			operacion = OperacionLDRH
+			escala = 2
+		case 0x79000000:
+			operacion = OperacionSTRH
+			escala = 2
+		}
+		return Instruccion{
+			Operacion: operacion,
+			Rt:        uint8(palabra & 0x1F),
+			Rn:        uint8((palabra >> 5) & 0x1F),
+			Inmediato: uint64((palabra>>10)&0xFFF) * uint64(escala),
+			Valida:    true,
+		}
+
 	// LDP/STP con desplazamiento con signo escalado por 8.
 	case palabra&0xFFC00000 == 0xA9400000 || palabra&0xFFC00000 == 0xA9000000:
 		operacion := OperacionLDP

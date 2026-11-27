@@ -113,6 +113,43 @@ func (c *CPU) Paso() error {
 		c.Reg.R[instr.Rd] = c.Reg.R[instr.Rm]
 	case OperacionADR:
 		c.Reg.R[instr.Rd] = uint64(int64(pc) + int64(instr.Direccion))
+	case OperacionBLR:
+		c.Reg.R[30] = siguiente
+		siguiente = c.Reg.R[instr.Rn]
+	case OperacionBR:
+		siguiente = c.Reg.R[instr.Rn]
+	case OperacionLDRB, OperacionLDRH:
+		dir := c.base(instr.Rn) + instr.Inmediato
+		ancho := uint64(1)
+		if instr.Operacion == OperacionLDRH {
+			ancho = 2
+		}
+		if dir+ancho > uint64(c.Memoria.Tamano()) {
+			err := fmt.Errorf("lectura AArch64 fuera de rango en 0x%X", dir)
+			c.Error = err.Error()
+			return err
+		}
+		if ancho == 1 {
+			c.Reg.R[instr.Rt] = uint64(c.Memoria.Leer8(uint32(dir)))
+		} else {
+			c.Reg.R[instr.Rt] = uint64(c.Memoria.Leer16(uint32(dir)))
+		}
+	case OperacionSTRB, OperacionSTRH:
+		dir := c.base(instr.Rn) + instr.Inmediato
+		ancho := uint64(1)
+		if instr.Operacion == OperacionSTRH {
+			ancho = 2
+		}
+		if dir+ancho > uint64(c.Memoria.Tamano()) {
+			err := fmt.Errorf("escritura AArch64 fuera de rango en 0x%X", dir)
+			c.Error = err.Error()
+			return err
+		}
+		if ancho == 1 {
+			c.Memoria.Escribir8(uint32(dir), uint8(c.Reg.R[instr.Rt]))
+		} else {
+			c.Memoria.Escribir16(uint32(dir), uint16(c.Reg.R[instr.Rt]))
+		}
 	case OperacionLDP, OperacionSTP:
 		dir := c.base(instr.Rn) + instr.Direccion
 		if instr.Operacion == OperacionLDP {

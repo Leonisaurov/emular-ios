@@ -21,10 +21,11 @@ func EsIPA(datos []byte) bool {
 
 // IPAInfo describe el contenido estructural de un IPA.
 type IPAInfo struct {
-	Bundle   string
-	Ejecutable string
-	Binario  []byte
-	Archivos int
+	Bundle       string
+	Ejecutable   string
+	Binario      []byte
+	Arquitectura string // "armv7" si el ejecutable era fat; vacío si ya era thin
+	Archivos     int
 }
 
 // LeerIPA localiza el ejecutable Mach-O dentro de Payload/*.app. Sólo acepta
@@ -59,11 +60,13 @@ func LeerIPA(datos []byte) (*IPAInfo, error) {
 		if err != nil {
 			continue
 		}
-		if !EsMachO(contenido) {
+		binario, arquitectura, err := MachOThin(contenido)
+		if err != nil {
 			continue
 		}
 		info.Ejecutable = nombre
-		info.Binario = contenido
+		info.Binario = binario
+		info.Arquitectura = arquitectura
 		return info, nil
 	}
 	return nil, fmt.Errorf("%w: no se encontró un ejecutable Mach-O en Payload/*.app", ErrIPANoValido)

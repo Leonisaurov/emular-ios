@@ -12,7 +12,13 @@ import (
 // traducir segmentos a la imagen interna del proyecto (D3: demos propias
 // primero; los binarios de terceros deben ser obtenidos legalmente).
 const (
+	// machoMagicLE es el valor que el generador propio escribe con
+	// LittleEndian.PutUint32 (bytes FE ED FA CE). Se conserva por compatibilidad
+	// con las demos generadas por cmd/genbin.
 	machoMagicLE = uint32(0xCEFAEDFE)
+	// machoMagicBE es MH_MAGIC: un Mach-O little-endian auténtico guarda los
+	// bytes CE FA ED FE, que al leerse con LittleEndian dan este valor. Es el
+	// magic de los IPA reales de ARMv7 y también se acepta aquí.
 	machoMagicBE = uint32(0xFEEDFACE)
 	cpuTypeARM   = uint32(12)
 
@@ -20,6 +26,7 @@ const (
 	lcSymtab    = uint32(0x2)
 	lcLoadDylib = uint32(0xC)
 	lcMain      = uint32(0x80000028)
+	lcUnixThread = uint32(0x5)
 )
 
 // Errores específicos del lector Mach-O.
@@ -31,10 +38,10 @@ var (
 
 // SegmentoMachO describe un segmento mapeado de un binario Mach-O.
 type SegmentoMachO struct {
-	Nombre   string
-	Dir      uint32
-	Tamano   uint32
-	Archivo  uint32
+	Nombre  string
+	Dir     uint32
+	Tamano  uint32
+	Archivo uint32
 }
 
 // MachOInfo es el resultado de inspeccionar un Mach-O de 32 bits.
@@ -67,8 +74,10 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 		return nil, fmt.Errorf("%w: cabecera truncada", ErrMachONoValido)
 	}
 	magic := binary.LittleEndian.Uint32(datos[:4])
-	if magic != machoMagicLE {
-		return nil, fmt.Errorf("%w: magic 0x%08X (sólo little-endian)", ErrMachONoValido, magic)
+	// Se aceptan ambos valores: las demos propias usan el byte order invertido
+	// de cmd/genbin y los Mach-O reales de ARMv7 usan MH_MAGIC little-endian.
+	if magic != machoMagicLE && magic != machoMagicBE {
+		return nil, fmt.Errorf("%w: magic 0x%08X", ErrMachONoValido, magic)
 	}
 	leer := func(offset uint32) uint32 {
 		return binary.LittleEndian.Uint32(datos[offset : offset+4])
@@ -162,7 +171,14 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 			if cmdsize < 24 {
 				return nil, fmt.Errorf("%w: LC_MAIN de %d bytes", ErrMachOOrden, cmdsize)
 			}
-			info.Entrada = textDir + leer(offset + 8)
+			info.Entrada = textDir + leer(offset+8)
+		case lcUnixThread:
+			// Los ejecutables anteriores a iOS 5 no traen LC_MAIN: el pc está en
+			// el estado ARM_THREAD_STATE (flavor 1, 17 palabras; pc es la 15ª).
+			if info.Entrada == 0 && cmdsize >= 16+17*4 &&
+				leer(offset+8) == 1 && leer(offset+12) == 17 {
+				info.Entrada = leer(offset + 16 + 15*4)
+			}
 		}
 		offset += cmdsize
 	}

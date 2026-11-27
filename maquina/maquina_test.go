@@ -392,6 +392,23 @@ func TestDemoAArch64Pares(t *testing.T) {
 	}
 }
 
+func TestDemoAArch64Bytes(t *testing.T) {
+	m := Nueva(0x10000)
+	if err := m.Cargar(cargarDemo(t, "a64d")); err != nil {
+		t.Fatalf("cargar a64d: %v", err)
+	}
+	if err := m.Ejecutar(20); err != nil {
+		t.Fatalf("ejecutar a64d: %v", err)
+	}
+	snap := m.Instantanea()
+	if snap.Registros64[1] != "0000000000000034" || snap.Registros64[30] != "0000000000008020" {
+		t.Fatalf("x1=%s lr=%s", snap.Registros64[1], snap.Registros64[30])
+	}
+	if !snap.Terminada {
+		t.Fatalf("no terminó: pasos=%d pc=%s", snap.Pasos, snap.PC64)
+	}
+}
+
 func TestDemoThumbPila(t *testing.T) {
 	m := Nueva(0x10000)
 	if err := m.Cargar(cargarDemo(t, "thumb-pila")); err != nil {

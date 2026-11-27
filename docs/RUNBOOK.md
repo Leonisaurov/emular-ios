@@ -438,3 +438,148 @@ añadir estas propias líneas de evidencia.
 Nota de perfil `tcr`: el perfil vigente, usado en todo este runbook y citado en
 `docs/DEMO-V1.md:239`, es el de `AGENTS.md` §7 y `docs/ESTADO.md:35`:
 `tcr -r 16M -c 2 -H 256M -m 512M -s 2G`.
+
+---
+
+## 9. Verificación visual por CDP y entorno Node/pnpm
+
+Esta sección registra la vía de verificación visual del diseño de `web/` sin
+Playwright: se habla directamente con `chrome-headless-shell` mediante el
+protocolo CDP usando el `WebSocket` global de Node. Complementa §1, no lo
+sustituye: el puerto HTTP sigue siendo fijo **8765** y el puerto CDP de
+depuración es **9222**. Los comandos se ejecutaron desde este worktree
+(`/home/rocky/Develop/.tmp/ui-runbook`); tras integrarlos se aplican desde la
+raíz del proyecto, con un comando por llamada de shell y `workdir`.
+
+### 9.1 Arranque de `chrome-headless-shell` en CDP 9222
+
+Binario verificado en este entorno con `ls -la`: 216255824 bytes, fecha
+2026-11-27 01:56, ruta literal:
+
+```
+/home/rocky/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell
+```
+
+**[PROPUESTO — arranque en segundo plano, con perfil aislado y flags obligatorios]**
+
+```
+/home/rocky/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell --headless --remote-debugging-port=9222 --user-data-dir=/home/rocky/Develop/.tmp/cdp-profile --no-sandbox --disable-gpu --disable-dev-shm-usage about:blank
+```
+
+- `--remote-debugging-port=9222`: puerto CDP fijo de depuración.
+- `--user-data-dir=/home/rocky/Develop/.tmp/cdp-profile`: perfil aislado dentro
+  de `~/Develop/.tmp`; nunca `/tmp` ni `/dev/shm` como directorio de trabajo.
+- `--no-sandbox --disable-gpu --disable-dev-shm-usage`: obligatorios en este
+  entorno, sin GPU y con `/dev/shm` limitado.
+- No se lanza un segundo navegador ni se alterna entre puertos.
+
+**[EJECUTADO — el endpoint CDP ya responde en esta sesión]**
+
+```
+curl -s http://127.0.0.1:9222/json/version
+```
+
+Salida literal obtenida:
+
+```
+{
+   "Browser": "HeadlessChrome/159.0.8154.6",
+   "File-Path-Style": "posix",
+   "Protocol-Version": "1.3",
+   "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36",
+   "V8-Version": "15.9.128.1",
+   "WebKit-Version": "537.36 (@98a2592026af8d673b9fa83b626ac68bdf4ae78a)",
+   "webSocketDebuggerUrl": "ws://127.0.0.1:9222/devtools/browser/3c8953d0-2b90-45ae-9267-04c13b50a262"
+}
+```
+
+### 9.2 Entorno Node/pnpm (Playwright retirado)
+
+Node **v26.13.1** y pnpm **12.23.0** están instalados en `~/.local/bin`
+(tarball oficial descomprimido en `~/Develop/.tmp/node-v26.13.1-linux-x64`).
+Los enlaces `node`, `npm`, `npx` y `pnpm` de `~/.local/bin` se verificaron con
+`ls -la`. No hay runtime WASI (`wasmtime`/`wasmer`).
+
+**[EJECUTADO]**
+
+```
+node --version
+pnpm --version
+```
+
+Salida literal:
+
+```
+v26.13.1
+12.23.0
+```
+
+**Playwright NO se usa: se retiró.** El chequeo visual se realiza con el
+`WebSocket` global de Node contra el endpoint CDP de `chrome-headless-shell`,
+sin capa intermedia. La mención de §7 («no hay runtime JS en el PATH») quedó
+superada por la instalación de 2026-11-27: la prohibición sigue siendo
+*instalar* runtimes sin permiso explícito, no usar los ya instalados. Desde este
+runbook no se instala nada.
+
+### 9.3 Comandos literales de verificación
+
+**[PENDIENTE — el frente `ui-cdp` crea `scripts/cdp-check.mjs`; en este worktree
+todavía no existe (`ls scripts` solo muestra `build.sh` y `test.sh`). No se
+inventa su salida ni se afirma el resultado del chequeo.]**
+
+```
+node scripts/cdp-check.mjs
+```
+
+**[EJECUTADO — endpoint CDP, salida literal en §9.1]**
+
+```
+curl -s http://127.0.0.1:9222/json/version
+```
+
+**[EJECUTADO — página servida en el puerto HTTP fijo]**
+
+```
+curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8765/index.html
+```
+
+Salida literal obtenida en este worktree:
+
+```
+200 27509
+```
+
+El tamaño difiere del `200 27494` registrado en §1 porque este worktree contiene
+una copia distinta de `web/index.html`. El criterio es `200 <tamaño>` con tamaño
+mayor que cero. Si el código no es 200 o el puerto está ocupado, se reporta la
+salida literal y se pregunta antes de cambiar de puerto.
+
+### 9.4 Criterios de aceptación visual
+
+El chequeo CDP debe comprobar, como mínimo:
+
+- `solape: false`: ningún solape entre las áreas del launcher y del debugger.
+- Sin errores de consola: la lista de mensajes de tipo `error` recogida por CDP
+  está vacía.
+- Pestañas visibles: los controles con `role="tab"` del panel de
+  instrumentación están presentes y visibles (`web/app.js:78-115`).
+- Modos `split`/`phone`/`debug` con `data-layout`: el contenedor expone el
+  atributo `data-layout` con esos tres valores y el layout cambia al
+  conmutarlos.
+
+Nota de alcance: en este worktree `web/app.js` todavía no define `data-layout`
+ni los modos `split`/`phone`/`debug`; pertenecen al frente `ui-cdp`. Se registran
+como criterio a verificar tras integrar ese frente, no como hecho ya observado.
+Tampoco se afirma «listo» sin la salida literal de `node scripts/cdp-check.mjs`.
+
+### 9.5 Recordatorios de integración
+
+- El puerto HTTP es fijo **8765** (§1 y §7): no se inventa otro, no se lanza un
+  segundo servidor, no se alterna entre puertos. **9222** es solo el puerto CDP.
+- Los worktrees se integran con **cherry-pick** del hash reportado por el frente,
+  sobre `main` y tras `git status -sb`; el diff pasa por el gate de **`critico`**
+  antes de darlo por terminado. No se acumulan worktrees verdes esperando a que
+  cierren otros frentes.
+- Toda operación pesada va precedida por
+  `tcr -r 16M -c 2 -H 256M -m 512M -s 2G` (RAM de 764 MiB). Las verificaciones de
+  esta sección (`curl`, `ls`, `--version`) son ligeras y no requieren `tcr`.

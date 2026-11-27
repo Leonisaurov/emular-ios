@@ -92,6 +92,29 @@ func TestLeerMachOMagicReal(t *testing.T) {
 	}
 }
 
+func TestLeerMachOUnixThread(t *testing.T) {
+	// Un ejecutable de 2011 no tiene LC_MAIN: el pc viene en LC_UNIXTHREAD.
+	const cmdTam = 16 + 17*4
+	datos := make([]byte, 28+cmdTam)
+	poner32(datos, 0, machoMagicBE)
+	poner32(datos, 4, cpuTypeARM)
+	poner32(datos, 12, 2)
+	poner32(datos, 16, 1)
+	poner32(datos, 20, cmdTam)
+	poner32(datos, 28, lcUnixThread)
+	poner32(datos, 32, cmdTam)
+	poner32(datos, 36, 1) // ARM_THREAD_STATE
+	poner32(datos, 40, 17)
+	poner32(datos, 28+16+15*4, 0x471C) // pc
+	info, err := LeerMachO(datos)
+	if err != nil {
+		t.Fatalf("LeerMachO con LC_UNIXTHREAD: %v", err)
+	}
+	if info.Entrada != 0x471C {
+		t.Fatalf("entrada = 0x%X, quería 0x471C", info.Entrada)
+	}
+}
+
 func TestLeerMachO(t *testing.T) {
 	info, err := LeerMachO(machoDePrueba())
 	if err != nil {

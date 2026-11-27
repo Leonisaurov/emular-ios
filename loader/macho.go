@@ -22,10 +22,10 @@ const (
 	machoMagicBE = uint32(0xFEEDFACE)
 	cpuTypeARM   = uint32(12)
 
-	lcSegment   = uint32(0x1)
-	lcSymtab    = uint32(0x2)
-	lcLoadDylib = uint32(0xC)
-	lcMain      = uint32(0x80000028)
+	lcSegment    = uint32(0x1)
+	lcSymtab     = uint32(0x2)
+	lcLoadDylib  = uint32(0xC)
+	lcMain       = uint32(0x80000028)
 	lcUnixThread = uint32(0x5)
 )
 

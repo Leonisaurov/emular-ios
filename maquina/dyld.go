@@ -295,6 +295,7 @@ func (m *Maquina) DespacharEventoUI() bool {
 	m.Registros.R[0] = m.HLE.Delegado
 	m.Registros.R[14] = m.eventoRetorno
 	m.terminada = false
+	m.CPU.Thumb = imp&1 != 0
 	m.Registros.R[15] = imp
 	m.HLE.EventosBucle++
 	m.Diag.Evento("hle", fmt.Sprintf("UIKit %s %s -> IMP 0x%X (delegate 0x%X)",
@@ -338,6 +339,7 @@ func (m *Maquina) despacharCuadro() bool {
 	m.Registros.R[1] = m.direccionCadena(selector)
 	m.Registros.R[14] = m.eventoRetorno
 	m.terminada = false
+	m.CPU.Thumb = imp&1 != 0
 	m.Registros.R[15] = imp
 	m.HLE.Cuadros++
 	m.Diag.Evento("hle", fmt.Sprintf("render %s %s -> IMP 0x%X (cuadro %d)",

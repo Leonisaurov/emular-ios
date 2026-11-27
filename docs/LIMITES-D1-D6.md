@@ -202,6 +202,24 @@ HLE llamadas=map[... _glGenFramebuffersOES:1 _glRenderbufferStorageOES:1 ... ] e
     toma correctamente**. No hay fallo de banderas ahí.
   - El literal `0xDA9E` en `0x9EFF8` más `add r3, pc` da `0xACA9E`. Probar PC
     alineado a 2 en vez de 4 no cambió el resultado, y se revirtió.
+- **Causa del desvío identificada: cambio de estado ARM/Thumb**. Todos los
+  IMPs de las clases del binario son código A32, pero el salto desde
+  `objc_msgSend` no actualizaba `CPU.Thumb`; por eso `0xEC70F79D` se leía como
+  Thumb-2. Ahora el salto a IMP fija Thumb según el bit 0 del destino y se
+  añadió coprocesador A32/Thumb-2 como NOP observado (mantenimiento de caché).
+  El ARM ARM DDI 0406 (tabla 6.9) clasifica la familia `0xF7Ex` que aparece en
+  el IPA como coprocesador Thumb-2, no como opcode no asignado: la tabla
+  pública de QEMU que se consultó antes era incompleta. Se añadieron también
+  `ADD Rd, SP, #imm8*4` (`0xAB04`), LDM.W/STM.W con prefijo en cualquiera de
+  las dos medias palabras y accesos LDM desalineados permitidos (ARMv7).
+
+```
+tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar /home/rocky/Develop/.tmp/ipa-ref-gNGOwY/manic2free.ipa 800000
+```
+```
+pasos=781484 pc=0x0009F0C6 simbolo=_sio2Init estado=error error=acceso a memoria fuera de rango
+```
+
 - **Relocaciones externas aplicadas**: el IPA tiene 348 entradas en
   `LC_DYSYMTAB` (`extreloff=0xEC1F0`) que apuntan a punteros `__objc_*` y que
   el cargador ignoraba. Ahora se parsean (`leerRelocaciones`, test

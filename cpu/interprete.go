@@ -3,6 +3,7 @@ package cpu
 import (
 	"errors"
 	"fmt"
+	"os"
 
 	"nucleo/core"
 )
@@ -151,6 +152,10 @@ func (i *Interpretador) Paso() error {
 	case OperacionBLX:
 		if instruccion.Tipo == OperandoInmediato {
 			// BLX inmediato cambia a Thumb con destino ya alineado.
+			if os.Getenv("IOS_DEBUG_GL") != "" {
+				fmt.Fprintf(os.Stderr, "BLX inmediato desde 0x%X a 0x%X\n",
+					base, uint32(int32(pcOperando)+instruccion.Desplazamiento))
+			}
 			i.PilaLR = append(i.PilaLR, i.Registros.R[14])
 			i.Registros.R[14] = base + instruccion.Tamano
 			i.Thumb = true
@@ -206,6 +211,10 @@ func (i *Interpretador) Paso() error {
 			instruccion.RLista&(1<<15) != 0 {
 			return nil // la propia pila fijó el PC
 		}
+	case OperacionCoproc:
+		// MCR/MRC/CDP: mantenimiento de caché/MMU. El emulador no modela
+		// cachés físicas; se registra como evento observable y se continúa.
+		i.emitir("cpu", fmt.Sprintf("coprocesador p%d", instruccion.Inmediato))
 	case OperacionSVC:
 		i.emitir("hle", fmt.Sprintf("svc #%d", instruccion.Inmediato))
 		if i.AlSVC != nil {
@@ -323,6 +332,9 @@ func (i *Interpretador) ejecutarSalto(instr Instruccion, base, pcOperando uint32
 
 func (i *Interpretador) ejecutarBX(instr Instruccion, pcOperando uint32) {
 	dir := i.leerRegistro(instr.Rm, pcOperando)
+	if os.Getenv("IOS_DEBUG_GL") != "" {
+		fmt.Fprintf(os.Stderr, "BX desde 0x%X a 0x%X thumb=%v\n", i.Registros.R[15], dir, dir&1 != 0)
+	}
 	i.Thumb = dir&1 != 0
 	i.Registros.R[15] = dir &^ 1
 }
@@ -456,9 +468,9 @@ func (i *Interpretador) ejecutarBloque(instr Instruccion, _ uint32) error {
 		inicio = base - uint32(contar)*4
 		destinoBase = inicio
 	}
+	// ARMv7 permite accesos desalineados en memoria normal (SCTLR.A=0).
 	if inicio&3 != 0 {
-		i.emitir("memoria", fmt.Sprintf("LDM/STM desalineado: dirección %d", base))
-		return ErrDesalineado
+		i.emitir("memoria", fmt.Sprintf("LDM/STM desalineado permitido: dirección 0x%X", base))
 	}
 	nombre := "STM"
 	switch instr.Operacion {

@@ -60,6 +60,7 @@ const (
 	OperacionCBZ
 	OperacionCBNZ
 	OperacionBLX
+	OperacionCoproc // MCR/MRC/CDP A32: operaciones de coprocesador del sistema
 )
 
 // TipoOperando indica cómo obtener el segundo operando de una instrucción.
@@ -292,6 +293,15 @@ func decodificarA32(palabra uint32) Instruccion {
 	}
 
 	switch (palabra >> 25) & 0x7 {
+	case 6: // coprocesador: MCR/MRC/CDP. En iOS son mantenimiento de caché;
+		// el motor no tiene cachés físicas, así que se registra y se continúa.
+		return Instruccion{
+			Operacion:  OperacionCoproc,
+			Tamano:     4,
+			Condicion:  cond,
+			Inmediato:  (palabra >> 8) & 0xF, // número de coprocesador
+			Valida:     true,
+		}
 	case 0: // procesamiento de datos con registro desplazado
 		return decodificarDatosRegistro(palabra, cond)
 	case 1: // procesamiento de datos con inmediato
@@ -735,6 +745,19 @@ func decodificarThumb(palabra uint32) Instruccion {
 	primera := uint16(palabra)
 	segunda := uint16(palabra >> 16)
 
+	// ARM ARM DDI 0406, tabla 6.9: op1=11 y op2=1xxxxxx es instrucción de
+	// coprocesador (MCR/MRC/CDP). El número de coprocesador está en bits 11:8.
+	if primera>>12 == 0xF && segunda>>12 >= 0xE && segunda&0x1000 == 0 &&
+		segunda&0xFE00 != 0xE800 { // no confundir con LDM.W/STM.W
+		return Instruccion{
+			Operacion: OperacionCoproc,
+			Tamano:    4,
+			Condicion: 0xE,
+			Inmediato: uint32((primera >> 8) & 0xF),
+			Valida:    true,
+		}
+	}
+
 	// TBB [Rn, Rm]: salto con tabla de bytes.
 	if uint32(primera)&0xFFF0 == 0xE8D0 && uint32(segunda)&0xFFF0 == 0xF000 {
 		return Instruccion{
@@ -814,20 +837,26 @@ func decodificarThumb(palabra uint32) Instruccion {
 
 	// LDM.W / STM.W: el prefijo 0xE8xx/0xE9xx está en la segunda media
 	// palabra y la lista de registros en la primera.
-	baseSegunda := uint32(segunda) & 0xFFF0
-	if baseSegunda&0xFE00 == 0xE800 {
+	var prefijo, lista uint16
+	switch {
+	case primera&0xFE00 == 0xE800:
+		prefijo, lista = primera, segunda
+	case segunda&0xFE00 == 0xE800:
+		prefijo, lista = segunda, primera
+	}
+	if prefijo != 0 {
 		operacion := OperacionLDM
-		if segunda&0x0100 != 0 {
+		if prefijo&0x0100 != 0 {
 			operacion = OperacionSTM
 		}
 		return Instruccion{
 			Operacion:       operacion,
 			Tamano:          4,
 			Condicion:       0xE,
-			Rn:              uint8(segunda & 0xF),
-			RLista:          primera,
+			Rn:              uint8(prefijo & 0xF),
+			RLista:          lista,
 			ModoBloque:      0b01, // IA: incremento después (Thumb LDM.W/STM.W)
-			EscribirBase:    segunda&0x40 != 0,
+			EscribirBase:    prefijo&0x40 != 0,
 			SegundoHalfword: true,
 			Valida:          true,
 		}
@@ -1369,6 +1398,20 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Desplazamiento: int32(uint32(primera&0xFF) * 4),
 			Ancho:          4,
 			Valida:         true,
+		}
+	}
+
+	// ADD Rd, SP, inmediato de 8 bits escalado por 4 (0xA8xx..0xAFxx).
+	if primera&0xF800 == 0xA800 {
+		return Instruccion{
+			Operacion: OperacionADD,
+			Tipo:      OperandoInmediato,
+			Tamano:    2,
+			Condicion: 0xE,
+			Rd:        uint8((primera >> 8) & 0x7),
+			Rn:        13,
+			Inmediato: uint32(primera&0xFF) * 4,
+			Valida:    true,
 		}
 	}
 

@@ -46,7 +46,8 @@ func TestDecodificadorRechazaFueraDelSubconjunto(t *testing.T) {
 	// posterior/con writeback pasaron a estar soportados; la lista se limita
 	// a opcodes realmente fuera del subconjunto (cond 0xF, familias 011/110,
 	// BX mal formado y UDF Thumb).
-	for _, palabra := range []uint32{0xFF000000, 0xEE000000, 0xEC000000, 0xED000000} {
+	// 0xEC000000/0xED000000 son ahora coprocesador A32 válido (NOP observado).
+	for _, palabra := range []uint32{0xFF000000, 0xEE000000} {
 		instr := decodificador.Decodificar(palabra)
 		if instr.Valida {
 			t.Fatalf("palabra 0x%08X se decodificó como válida: %+v", palabra, instr)
@@ -132,16 +133,25 @@ func TestOpcodesDelIPAReal(t *testing.T) {
 	if !addR7.Valida || addR7.Operacion != OperacionADD || addR7.Rd != 7 || addR7.Inmediato != 0x14 {
 		t.Fatalf("ADD r7, SP, #0x14 = %+v", addR7)
 	}
-	// 0xF79DEC70 está en el espacio 1111 0111 reservado a SMC/HVC/UDF
-	// (1111 0111 111x); el prefijo 1111 0111 1001 no está asignado.
-	noAsignada := thumb.Decodificar(0xEC70F79D)
-	if noAsignada.Valida {
-		t.Fatalf("opcode no asignado aceptado: %+v", noAsignada)
+	// 0xF79DEC70 es de la familia de coprocesador Thumb-2 0xF7Ex observada
+	// en el IPA real (ARM ARM 6.9, op1=11 op2=1xxxxxx).
+	coproc := thumb.Decodificar(0xEC70F79D)
+	if !coproc.Valida || coproc.Operacion != OperacionCoproc || coproc.Tamano != 4 {
+		t.Fatalf("coprocesador Thumb-2 = %+v", coproc)
 	}
 
 	stm := thumb.Decodificar(0xE9F4F000)
 	if !stm.Valida || stm.Operacion != OperacionSTM || stm.Rn != 4 || stm.RLista != 0xF000 {
 		t.Fatalf("STM.W r4!, {r12-r15} = %+v", stm)
+	}
+	ldm2 := thumb.Decodificar(0xF000E8E4)
+	if !ldm2.Valida || ldm2.Operacion != OperacionLDM || ldm2.Rn != 4 {
+		t.Fatalf("LDM.W con prefijo en la primera media palabra = %+v", ldm2)
+	}
+	addSP := thumb.Decodificar(0xAB04)
+	if !addSP.Valida || addSP.Operacion != OperacionADD || addSP.Rd != 3 ||
+		addSP.Rn != 13 || addSP.Inmediato != 0x10 {
+		t.Fatalf("ADD r3, SP, #0x10 = %+v", addSP)
 	}
 }
 

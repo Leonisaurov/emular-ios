@@ -307,6 +307,9 @@ func (m *Maquina) atenderSVC(numero uint32) {
 			m.Diag.Evento("dyld", err.Error())
 		}
 		if m.SaltoObjC != 0 {
+			// El IMP puede estar en A32 o Thumb según su bit 0; el estado
+			// debe seguir al destino, no al trampolín SVC que lo invocó.
+			m.CPU.Thumb = m.SaltoObjC&1 != 0
 			m.CPU.SaltoSVC = m.SaltoObjC
 			m.SaltoObjC = 0
 		}

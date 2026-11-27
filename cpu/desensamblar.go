@@ -30,6 +30,7 @@ var nombresOperacion = map[Operacion]string{
 	OperacionMUL:            "mul",
 	OperacionMLA:            "mla",
 	OperacionSVC:            "svc",
+	OperacionCoproc:         "mcr/mrc",
 	OperacionBX:             "bx",
 	OperacionLDRB:           "ldrb",
 	OperacionSTRB:           "strb",
@@ -129,6 +130,8 @@ func Desensamblar(palabra uint32, thumb bool) string {
 		operandos = append(operandos, nombreRegistro(instr.Rm))
 	case OperacionSVC:
 		operandos = append(operandos, fmt.Sprintf("#%d", instr.Inmediato))
+	case OperacionCoproc:
+		operandos = append(operandos, fmt.Sprintf("p%d", instr.Inmediato))
 	case OperacionMRS:
 		operandos = append(operandos, nombreRegistro(instr.Rd), "cpsr")
 	case OperacionMSR:

@@ -13,7 +13,9 @@
   `aarch64/` (MOVZ/MOVK, ADD/SUB inmediato, B, RET, LDR/STR y SVC) e
   **integrada en `maquina/`, `cmd/engine` y el debugger**: demo `a64.json`,
   vectores en [`VECTORES-A64.md`](VECTORES-A64.md) y verificación CDP
-  (`modo=aarch64`, `x0=0x2A`, `pc64=0x8014`).
+  (`modo=aarch64`, `x0=0x2A`, `pc64=0x8014`). El subconjunto se amplió con
+  `ADDS`/`SUBS` (banderas NZCV), `LSL`/`LSR`/`ASR`, `MOV` de registro, `CBZ`/
+  `CBNZ` y `BL`, con demo «A64-Ops» y 16 vectores dorados.
 - Evidencia ejecutada:
 
 ```

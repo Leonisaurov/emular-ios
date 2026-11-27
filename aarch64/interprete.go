@@ -8,8 +8,9 @@ import (
 
 // Registros contiene los 31 registros generales de 64 bits y el PC. X30 es LR.
 type Registros struct {
-	R  [31]uint64
-	PC uint64
+	R    [31]uint64
+	PC   uint64
+	NZCV uint32 // N=bit31, Z=30, C=29, V=28
 }
 
 // CPU ejecuta instrucciones AArch64 sobre una memoria plana de 32 bits
@@ -80,7 +81,45 @@ func (c *CPU) Paso() error {
 		c.Reg.R[instr.Rd] = c.Reg.R[instr.Rn] + instr.Inmediato
 	case OperacionSUB:
 		c.Reg.R[instr.Rd] = c.Reg.R[instr.Rn] - instr.Inmediato
+	case OperacionADDS:
+		a, b := c.Reg.R[instr.Rn], instr.Inmediato
+		resultado := a + b
+		if instr.Rd != 31 {
+			c.Reg.R[instr.Rd] = resultado
+		}
+		c.actualizarFlags(resultado, resultado < a,
+			(a^resultado)&(b^resultado)&(1<<63) != 0)
+	case OperacionSUBS:
+		a, b := c.Reg.R[instr.Rn], instr.Inmediato
+		resultado := a - b
+		if instr.Rd != 31 {
+			c.Reg.R[instr.Rd] = resultado
+		}
+		c.actualizarFlags(resultado, a >= b,
+			(a^b)&(a^resultado)&(1<<63) != 0)
+	case OperacionLSL, OperacionLSR, OperacionASR:
+		valor := c.Reg.R[instr.Rm]
+		cantidad := instr.Inmediato
+		switch instr.Operacion {
+		case OperacionLSL:
+			valor <<= cantidad
+		case OperacionLSR:
+			valor >>= cantidad
+		case OperacionASR:
+			valor = uint64(int64(valor) >> cantidad)
+		}
+		c.Reg.R[instr.Rd] = valor
+	case OperacionMOV:
+		c.Reg.R[instr.Rd] = c.Reg.R[instr.Rm]
+	case OperacionCBZ, OperacionCBNZ:
+		esCero := c.Reg.R[instr.Rt] == 0
+		if (instr.Operacion == OperacionCBZ && esCero) || (instr.Operacion == OperacionCBNZ && !esCero) {
+			siguiente = uint64(int64(pc) + int64(instr.Direccion))
+		}
 	case OperacionB:
+		siguiente = uint64(int64(pc) + int64(instr.Direccion))
+	case OperacionBL:
+		c.Reg.R[30] = siguiente
 		siguiente = uint64(int64(pc) + int64(instr.Direccion))
 	case OperacionRET:
 		siguiente = c.Reg.R[30]
@@ -109,6 +148,23 @@ func (c *CPU) Paso() error {
 	}
 	c.Reg.PC = siguiente
 	return nil
+}
+
+func (c *CPU) actualizarFlags(resultado uint64, carry, overflow bool) {
+	flags := c.Reg.NZCV &^ (0xF << 28)
+	if resultado&(1<<63) != 0 {
+		flags |= 1 << 31
+	}
+	if resultado == 0 {
+		flags |= 1 << 30
+	}
+	if carry {
+		flags |= 1 << 29
+	}
+	if overflow {
+		flags |= 1 << 28
+	}
+	c.Reg.NZCV = flags
 }
 
 // base devuelve Rn, con 31 codificando el puntero de pila cero en esta base.

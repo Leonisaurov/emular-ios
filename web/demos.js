@@ -19,7 +19,8 @@
     { id: "frameworks", nombre: "Galería", bundle: "demo.nucleo.frameworks", archivo: "demos/frameworks.json" },
     { id: "dyld", nombre: "Dyld", bundle: "demo.nucleo.dyld", archivo: "bin/demo_dyld.bin", binario: true },
     { id: "dyld-ipa", nombre: "Launcher", bundle: "demo.nucleo.dyld.ipa", archivo: "bin/demo_dyld.ipa", binario: true },
-    { id: "aarch64", nombre: "AArch64", bundle: "demo.nucleo.aarch64", archivo: "demos/a64.json" }
+    { id: "aarch64", nombre: "AArch64", bundle: "demo.nucleo.aarch64", archivo: "demos/a64.json" },
+    { id: "a64b", nombre: "A64-Ops", bundle: "demo.nucleo.aarch64.ops", archivo: "demos/a64b.json" }
   ]);
 
   function porId(id) {

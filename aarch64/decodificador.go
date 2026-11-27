@@ -17,6 +17,15 @@ const (
 	OperacionLDR
 	OperacionSTR
 	OperacionSVC
+	OperacionADDS
+	OperacionSUBS
+	OperacionLSL
+	OperacionLSR
+	OperacionASR
+	OperacionCBZ
+	OperacionCBNZ
+	OperacionBL
+	OperacionMOV
 )
 
 // Instruccion es una descripción pura de la palabra de 32 bits.
@@ -25,9 +34,11 @@ type Instruccion struct {
 	Rd         uint8
 	Rn         uint8
 	Rt         uint8
+	Rm         uint8
 	Inmediato  uint64
 	Halfword   uint16 // media palabra original de MOVZ/MOVK
 	Shift      uint8  // desplazamiento en bits de MOVZ/MOVK
+	ActualizarFlags bool
 	Direccion  uint64 // desplazamiento relativo para B, byte para LDR/STR
 	Valida     bool
 	Motivo     string
@@ -64,6 +75,68 @@ func Decodificar(palabra uint32) Instruccion {
 			Shift:     hw,
 			Valida:    true,
 		}
+	// ADDS/SUBS inmediatos (S=1). Rd=31 descarta el resultado (CMP/CMN).
+	case palabra&0x7F000000 == 0x31000000 || palabra&0x7F000000 == 0x71000000:
+		operacion := OperacionADDS
+		if palabra&0x7F000000 == 0x71000000 {
+			operacion = OperacionSUBS
+		}
+		inmediato := uint64((palabra >> 10) & 0xFFF)
+		if (palabra>>22)&1 == 1 {
+			inmediato <<= 12
+		}
+		return Instruccion{
+			Operacion:       operacion,
+			Rd:              uint8(palabra & 0x1F),
+			Rn:              uint8((palabra >> 5) & 0x1F),
+			Inmediato:       inmediato,
+			ActualizarFlags: true,
+			Valida:          true,
+		}
+
+	// Desplazamiento inmediato LSL/LSR/ASR de registro.
+	case palabra&0x7F800000 == 0x53800000:
+		tipo := (palabra >> 21) & 0x3
+		operacion := OperacionLSL
+		if tipo == 1 {
+			operacion = OperacionLSR
+		} else if tipo == 2 {
+			operacion = OperacionASR
+		} else if tipo != 0 {
+			return noImplementada("tipo de desplazamiento AArch64 no soportado")
+		}
+		return Instruccion{
+			Operacion: operacion,
+			Rd:        uint8(palabra & 0x1F),
+			Rm:        uint8((palabra >> 5) & 0x1F),
+			Inmediato: uint64((palabra >> 10) & 0x3F),
+			Valida:    true,
+		}
+
+	// CBZ / CBNZ: prueba de registro con salto relativo de 19 bits.
+	case palabra&0x7F000000 == 0x34000000 || palabra&0x7F000000 == 0x35000000:
+		operacion := OperacionCBZ
+		if palabra&0x7F000000 == 0x35000000 {
+			operacion = OperacionCBNZ
+		}
+		imm19 := (palabra >> 5) & 0x7FFFF
+		offset := uint64(int64(int32(imm19<<13)>>13) * 4)
+		return Instruccion{
+			Operacion: operacion,
+			Rt:        uint8(palabra & 0x1F),
+			Direccion: offset,
+			Valida:    true,
+		}
+
+	// MOV (registro) como ORR xRd, xzr, xRm.
+	case (palabra>>21)&0x7FF == 0x550 && (palabra>>10)&0x3F == 0 && (palabra>>5)&0x1F == 0x1F:
+		return Instruccion{
+			Operacion: OperacionMOV,
+			Rd:        uint8(palabra & 0x1F),
+			Rm:        uint8((palabra >> 16) & 0x1F),
+			Valida:    true,
+		}
+
 	// ADD inmediato: sf=1, op=0, S=0, 10001, shift, imm12, Rn, Rd.
 	case palabra&0x7F000000 == 0x11000000:
 		inmediato := uint64((palabra >> 10) & 0xFFF)
@@ -91,10 +164,14 @@ func Decodificar(palabra uint32) Instruccion {
 			Valida:    true,
 		}
 	// B: 000101 imm26 (desplazamiento con signo en words).
-	case palabra&0x7C000000 == 0x14000000:
+	case palabra&0xFC000000 == 0x14000000 || palabra&0xFC000000 == 0x94000000:
+		operacion := OperacionB
+		if palabra&0xFC000000 == 0x94000000 {
+			operacion = OperacionBL
+		}
 		offset := int64(int32(palabra<<6) >> 6) * 4 // sign-extend de imm26 << 2
 		return Instruccion{
-			Operacion: OperacionB,
+			Operacion: operacion,
 			Direccion: uint64(offset), // relativa al PC de la instrucción
 			Valida:    true,
 		}

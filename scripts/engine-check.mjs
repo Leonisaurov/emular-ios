@@ -213,6 +213,24 @@ const hilos = await evaluar(`(async () => {
            terminadas: estado.map((s) => s.terminada) };
 })()`);
 
+// Novena fase: operaciones AArch64 ampliadas en el navegador.
+await evaluar(`(() => {
+  const selector = document.getElementById('demo-select');
+  selector.value = 'a64b';
+  selector.dispatchEvent(new Event('change'));
+})()`);
+await new Promise((r) => setTimeout(r, 300));
+await evaluar(`document.getElementById('btn-ejecutar').click()`);
+await new Promise((r) => setTimeout(r, 300));
+const a64b = await evaluar(`(() => {
+  const snap = JSON.parse(window.NucleoMotor.estado());
+  return {
+    app: document.getElementById('selected-app').textContent,
+    modo: snap.modo, x1: snap.registros64[1], x2: snap.registros64[2],
+    x3: snap.registros64[3], x4: snap.registros64[4], terminada: snap.terminada
+  };
+})()`);
+
 const constMotor = observado.motor === 'object';
 const estadoOk = observado.snap && observado.snap.pasos === 46 && observado.snap.terminada === true;
 const realOk = observado.regR0 === '0x00000000' && observado.regR1 === '0x00000037' &&
@@ -236,7 +254,10 @@ const a64Ok = a64.app === 'AArch64' && a64.modo === 'aarch64' &&
   a64.x1 === '000000000000002A' && a64.regUI === '0x000000000000002A' && a64.terminada;
 const hilosOk = hilos.numero === 2 && hilos.resultados.join(',') === '00000104,00000104' &&
   hilos.pasos.join(',') === '46,46' && hilos.terminadas.join(',') === 'true,true';
-const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && ipaOk && a64Ok && hilosOk && errores.length === 0;
+const a64bOk = a64b.app === 'A64-Ops' && a64b.modo === 'aarch64' &&
+  a64b.x1 === '000000000000000A' && a64b.x2 === '0000000000000028' &&
+  a64b.x3 === '0000000000000001' && a64b.x4 === '000000000000000A' && a64b.terminada;
+const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && ipaOk && a64Ok && hilosOk && a64bOk && errores.length === 0;
 
 console.log(JSON.stringify({
   listo, motor: observado.motor, version: observado.version,
@@ -251,7 +272,8 @@ console.log(JSON.stringify({
   ipa: ipa,
   aarch64: a64,
   hilos: hilos,
-  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, ipa: !!ipaOk, aarch64: !!a64Ok, hilos: !!hilosOk, sinErrores: errores.length === 0 },
+  aarch64Ops: a64b,
+  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, ipa: !!ipaOk, aarch64: !!a64Ok, hilos: !!hilosOk, aarch64Ops: !!a64bOk, sinErrores: errores.length === 0 },
   errores, ok, url,
 }, null, 2));
 

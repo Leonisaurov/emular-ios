@@ -16,6 +16,13 @@
 | `a64-b-007` | `0x14000002` | `B +8` | PC=0x18 | PC=0x20 |
 | `a64-ret-008` | `0xD65F03C0` | `RET x30` | x30=0x40 | PC=0x40 |
 | `a64-svc-009` | `0xD4000001` | `SVC #0` | — | terminación limpia |
+| `a64-adds-010` | `0x31001401` | `ADDS x1, x0, #5` | x0=5 | x1=10 |
+| `a64-subs-011` | `0x7100141F` | `SUBS xzr, x1, #5` | x1=10 | Z=1, C=1 |
+| `a64-lsl-012` | `0xD3800C02` | `LSL x2, x0, #3` | x0=5 | x2=40 |
+| `a64-asr-013` | `0xD3C00803` | `ASR x3, x0, #2` | x0=5 | x3=1 |
+| `a64-mov-014` | `0xAA0103E4` | `MOV x4, x1` | x1=10 | x4=10 |
+| `a64-cbz-015` | `0x34000041` | `CBZ x0, +8` | x0=5 | no tomado |
+| `a64-bl-016` | `0x94000002` | `BL +8` | PC=0x1C | PC=0x24, x30=0x20 |
 
 ## Programa integrado
 
@@ -30,11 +37,12 @@ instantánea observable es:
 "terminada": true
 ```
 
-El debugger de la página refleja `x0` y el PC de 64 bits. `engine-check.mjs`
-verifica este vector en el navegador con el selector «AArch64».
+El debugger de la página refleja `x0` y el PC de 64 bits. La demo «A64-Ops»
+(`web/demos/a64b.json`) encadena `ADDS`, `SUBS`, `LSL`, `ASR`, `MOV`, `CBZ` y
+`BL`; `engine-check.mjs` verifica ambos vectores en el navegador.
 
 ## Límite actual
 
-Sólo estas nueve codificaciones están soportadas. El resto devuelve
+Sólo estas dieciséis codificaciones están soportadas. El resto devuelve
 `ErrNoImplementado` con el evento `no-implementado`, nunca se ejecuta por
 error. Ampliar AArch64 requiere añadir código, test y vector a este catálogo.

@@ -83,6 +83,46 @@ func TestProgramaAArch64(t *testing.T) {
 	}
 }
 
+func TestAArch64NuevasCodificaciones(t *testing.T) {
+	mem := core.NuevaMemoriaPlana(0x1000, nil)
+	programa := []uint32{
+		0xD28000A0, // MOVZ x0, #5
+		0x31001401, // ADDS x1, x0, #5
+		0x7100141F, // SUBS xzr, x1, #5 -> Z=1, C=1
+		0xD3800C02, // LSL x2, x0, #3
+		0xD3C00803, // ASR x3, x0, #2
+		0xAA0103E4, // MOV x4, x1
+		0x34000041, // CBZ x0, +8 (no tomado: x0=5)
+		0x94000002, // BL +8 -> 0x24, x30=0x20
+		0x00000000, // no ejecutado
+		0xD4000001, // SVC #0
+	}
+	for i, palabra := range programa {
+		mem.Escribir32(uint32(i)*4, palabra)
+	}
+	cpu := Nueva(mem)
+	for paso := 0; paso < 8; paso++ {
+		if err := cpu.Paso(); err != nil {
+			t.Fatalf("paso %d: %v", paso, err)
+		}
+	}
+	if cpu.Reg.R[1] != 10 || cpu.Reg.R[2] != 40 || cpu.Reg.R[3] != 1 || cpu.Reg.R[4] != 10 {
+		t.Fatalf("x1=%d x2=%d x3=%d x4=%d", cpu.Reg.R[1], cpu.Reg.R[2], cpu.Reg.R[3], cpu.Reg.R[4])
+	}
+	if cpu.Reg.NZCV&(1<<30) == 0 || cpu.Reg.NZCV&(1<<29) == 0 {
+		t.Fatalf("banderas NZCV = 0x%X, esperadas Z y C", cpu.Reg.NZCV)
+	}
+	if cpu.Reg.PC != 0x24 || cpu.Reg.R[30] != 0x20 {
+		t.Fatalf("tras BL: PC=0x%X LR=0x%X", cpu.Reg.PC, cpu.Reg.R[30])
+	}
+	if err := cpu.Paso(); err != nil { // SVC #0 en 0x24
+		t.Fatalf("SVC: %v", err)
+	}
+	if !cpu.Terminada {
+		t.Fatal("SVC #0 no terminó la CPU")
+	}
+}
+
 func TestAArch64SinEstado(t *testing.T) {
 	cpu := &CPU{}
 	if err := cpu.Paso(); err == nil {

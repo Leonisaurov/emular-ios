@@ -116,6 +116,28 @@ func TestDecodificadorNuevosOpcodes(t *testing.T) {
 	}
 }
 
+func TestOpcodesDelIPAReal(t *testing.T) {
+	a32 := Decodificador{}
+	blx := a32.Decodificar(0xFA025EB8)
+	if !blx.Valida || blx.Operacion != OperacionBLX || blx.Tipo != OperandoInmediato {
+		t.Fatalf("BLX inmediato = %+v", blx)
+	}
+
+	thumb := Decodificador{Thumb: true}
+	subSP := thumb.Decodificar(0xB085)
+	if !subSP.Valida || subSP.Operacion != OperacionSUB || subSP.Rd != 13 || subSP.Inmediato != 0x14 {
+		t.Fatalf("SUB SP #0x14 = %+v", subSP)
+	}
+	addR7 := thumb.Decodificar(0xAF05)
+	if !addR7.Valida || addR7.Operacion != OperacionADD || addR7.Rd != 7 || addR7.Inmediato != 0x14 {
+		t.Fatalf("ADD r7, SP, #0x14 = %+v", addR7)
+	}
+	ldm := thumb.Decodificar(0xE9F4F000)
+	if !ldm.Valida || ldm.Operacion != OperacionLDM || ldm.Rn != 4 || ldm.RLista != 0xF000 {
+		t.Fatalf("LDM.W r4!, {r12-r15} = %+v", ldm)
+	}
+}
+
 func TestCumpleCondicion(t *testing.T) {
 	casos := []struct {
 		cond uint8

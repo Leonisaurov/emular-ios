@@ -159,12 +159,32 @@ IPA_PATH=/home/rocky/Develop/.tmp/ipa-ref-gNGOwY/manic2free.ipa node scripts/eng
   rasteriza puntos. La instantánea expone `trama_hash`, `pixeles` y una
   miniatura `icono` que el debugger pinta en un canvas. Test
   `TestFramebufferOpenGL` verifica 2 píxeles dibujados desde vértices reales.
-- Límite observado, no disfrazado: en esta ruta el IPA sólo llama a
-  `_glBindRenderbufferOES` (258 veces); no emite `glClear`/`glDrawArrays`, por
-  lo que la trama queda en cero. El framebuffer es real y reacts a llamadas
-  reales, pero esta ejecución no produce imagen. Sigue pendiente ampliar la
-  semántica de UIKit para que el motor de la app llegue a dibujar, además de
-  la paridad de opcodes. El proyecto no elude FairPlay (`LEGAL.md`).
+- **Causa raíz identificada y corregida**: el intérprete avanzaba el PC tras
+  el SVC y sobrescribía el salto al IMP de `objc_msgSend`. Con
+  `Interpretador.SaltoSVC` la app ejecuta ahora sus propios métodos y emite
+  llamadas GL reales (`glGenFramebuffersOES`, `glGenRenderbuffersOES`,
+  `glRenderbufferStorageOES`, `glFramebufferRenderbufferOES`,
+  `glGetRenderbufferParameterivOES`…). Se añadieron además BLX inmediato
+  (`0xFA025EB8`), `SUB SP,#imm7` (`0xB085`), `ADD R7,SP,#imm8` (`0xAF05`),
+  `LDM.W` (`0xE9F4F000`) y cargas desalineadas permitidas (ARMv7). Tests:
+  `TestOpcionesDelIPAReal` y `TestFramebufferOpenGL`.
+
+```
+tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar /home/rocky/Develop/.tmp/ipa-ref-gNGOwY/manic2free.ipa 800000
+```
+```
+HLE llamadas=map[_glBindFramebufferOES:1 _glBindRenderbufferOES:2 _glDeleteFramebuffersOES:1 _glGenFramebuffersOES:1 _glGenRenderbuffersOES:2 _glRenderbufferStorageOES:1 _objc_msgSend:65106 ...] enlazadas=14
+pasos=783454 pc=0x00001004 opcode=0x0000000Csimbolo=? estado=error error=instrucción no implementada
+```
+
+- Bloqueo abierto, con evidencia: al salir de `_sio2Init` el PC cae en
+  `0x1004` (cabecera Mach-O). La hipótesis con evidencia es que faltan los
+  *rebase ops* de `LC_DYLD_INFO_ONLY`: los literales del ejecutable contienen
+  desplazamientos sin reelocalizar (p. ej. `0xDA9E`, que sumado al PC da
+  `0xACA9E`, una dirección desalineada). La vía siguiente es interpretar esos
+  opcodes de rebase y aplicarlos a los punteros de datos antes de ejecutar,
+  y después verificar el valor de LR/PC en el epílogo `LDM.W r4!`. El
+  proyecto no elude FairPlay (`LEGAL.md`).
 
 ## D5 — intérprete para V1/V3 (recompilación a WASM diferida)
 

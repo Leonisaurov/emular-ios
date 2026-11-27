@@ -41,6 +41,7 @@ type Interpretador struct {
 	LRBase      uint32              // LR antes del primer BLX (marco de la cola)
 	PorBLX      bool                // el siguiente SVC proviene de una entrada BLX
 	PorTail     bool                // la entrada fue BX indirecto (llamada de cola)
+	SaltoSVC    uint32              // IMP al que transferir control tras un SVC HLE
 	PilaLR      []uint32            // pila de sombra de LR en BL/BLX anidados
 }
 
@@ -148,6 +149,14 @@ func (i *Interpretador) Paso() error {
 		i.ejecutarBX(instruccion, pcOperando)
 		return nil
 	case OperacionBLX:
+		if instruccion.Tipo == OperandoInmediato {
+			// BLX inmediato cambia a Thumb con destino ya alineado.
+			i.PilaLR = append(i.PilaLR, i.Registros.R[14])
+			i.Registros.R[14] = base + instruccion.Tamano
+			i.Thumb = true
+			i.Registros.R[15] = uint32(int32(pcOperando) + instruccion.Desplazamiento)
+			return nil
+		}
 		dir := i.leerRegistro(instruccion.Rm, pcOperando)
 		if !i.PorTail {
 			i.LRBase = i.Registros.R[14]
@@ -201,6 +210,14 @@ func (i *Interpretador) Paso() error {
 		i.emitir("hle", fmt.Sprintf("svc #%d", instruccion.Inmediato))
 		if i.AlSVC != nil {
 			i.AlSVC(instruccion.Inmediato)
+		}
+		if i.SaltoSVC != 0 {
+			// Un proveedor HLE puede ceder el control a una implementación
+			// real del binario (objc_msgSend -> IMP). El PC debe fijarse aquí
+			// para que el avance normal no lo sobrescriba.
+			i.Registros.R[15] = i.SaltoSVC
+			i.SaltoSVC = 0
+			return nil
 		}
 	}
 
@@ -336,9 +353,10 @@ func (i *Interpretador) ejecutarMemoria(instr Instruccion, pcOperando uint32) er
 	if alineacion > 4 {
 		alineacion = 4 // LDRD/STRD requieren alineación de palabra, no de 8 bytes
 	}
+	// ARMv7 permite LDR/STR desalineados en memoria normal (SCTLR.A=0).
+	// Sólo se registra el hecho; no se aborta la ejecución.
 	if alineacion > 1 && direccion&(uint32(alineacion)-1) != 0 {
-		i.emitir("memoria", fmt.Sprintf("acceso desalineado: dirección %d", direccion))
-		return ErrDesalineado
+		i.emitir("memoria", fmt.Sprintf("acceso desalineado permitido: dirección 0x%X", direccion))
 	}
 
 	operacion := map[uint8]string{1: "bytes", 2: "media", 4: "palabra", 8: "doble palabra"}[ancho]

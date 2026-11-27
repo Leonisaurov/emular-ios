@@ -114,6 +114,17 @@ func Desensamblar(palabra uint32, thumb bool) string {
 			valor = -valor
 		}
 		operandos = append(operandos, fmt.Sprintf("%s0x%X", signo, uint32(valor)))
+	case OperacionBLX:
+		if instr.Tipo == OperandoInmediato {
+			signo := "+"
+			valor := instr.Desplazamiento
+			if valor < 0 {
+				signo, valor = "-", -valor
+			}
+			operandos = append(operandos, fmt.Sprintf("%s0x%X", signo, uint32(valor)))
+		} else {
+			operandos = append(operandos, nombreRegistro(instr.Rm))
+		}
 	case OperacionBX:
 		operandos = append(operandos, nombreRegistro(instr.Rm))
 	case OperacionSVC:

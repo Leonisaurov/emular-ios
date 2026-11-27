@@ -2,6 +2,7 @@ package cpu
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"nucleo/core"
@@ -292,15 +293,18 @@ func TestMemoriaFueraDeRango(t *testing.T) {
 		}
 	})
 
-	t.Run("carga desalineada", func(t *testing.T) {
+	t.Run("carga desalineada permitida en ARMv7", func(t *testing.T) {
 		i, eventos, _ := nuevoEscenario(t, ldrR4DesdeR0Mas4)
 		i.Registros.R[0] = 0x41
 
-		if err := i.Paso(); !errors.Is(err, ErrDesalineado) {
-			t.Fatalf("Paso devolvió %v, esperado ErrDesalineado", err)
+		if err := i.Paso(); err != nil {
+			t.Fatalf("Paso devolvió %v, esperado nil (ARMv7 permite LDR desalineado)", err)
 		}
 		if eventos.Cantidad() != 1 || eventos.Eventos()[0].Categoria != "memoria" {
 			t.Fatalf("eventos = %+v", eventos.Eventos())
+		}
+		if !strings.Contains(eventos.Eventos()[0].Mensaje, "desalineado permitido") {
+			t.Fatalf("evento = %+v", eventos.Eventos()[0])
 		}
 	})
 }

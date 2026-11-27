@@ -307,7 +307,7 @@ func (m *Maquina) atenderSVC(numero uint32) {
 			m.Diag.Evento("dyld", err.Error())
 		}
 		if m.SaltoObjC != 0 {
-			m.Registros.R[15] = m.SaltoObjC
+			m.CPU.SaltoSVC = m.SaltoObjC
 			m.SaltoObjC = 0
 		}
 		return

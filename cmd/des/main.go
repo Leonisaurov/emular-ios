@@ -9,6 +9,7 @@ import (
 	"os"
 	"strconv"
 
+	"nucleo/cpu"
 	"nucleo/loader"
 	"nucleo/maquina"
 )
@@ -61,7 +62,12 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	thumb := len(os.Args) > 5 && os.Args[5] == "thumb"
 	for dir := inicio; dir <= fin; dir += paso {
-		fmt.Printf("0x%08X  0x%08X  %s\n", dir, m.Memoria.Leer32(uint32(dir)), m.Desensamblar(uint32(dir)))
+		texto := m.Desensamblar(uint32(dir))
+		if thumb {
+			texto = cpu.Desensamblar(uint32(m.Memoria.Leer16(uint32(dir))), true)
+		}
+		fmt.Printf("0x%08X  0x%08X  %s\n", dir, m.Memoria.Leer32(uint32(dir)), texto)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 
 	"nucleo/loader"
@@ -45,6 +46,42 @@ func main() {
 	sort.Strings(claves)
 	for _, clave := range claves {
 		fmt.Printf("info %s=%s\n", clave, info.Info[clave])
+	}
+	if len(os.Args) > 2 {
+		if dir, err := strconv.ParseUint(os.Args[2], 0, 32); err == nil {
+			tipo := make([]struct {
+				dir  uint32
+				nombre string
+			}, 0)
+			for nombre, simDir := range maq.Simbolos {
+				delta := int64(simDir) - int64(dir)
+				if delta >= -0x20 && delta <= 0x20 {
+					tipo = append(tipo, struct {
+						dir  uint32
+						nombre string
+					}{uint32(simDir), nombre})
+				}
+			}
+			sort.Slice(tipo, func(i, j int) bool { return tipo[i].dir < tipo[j].dir })
+			for _, s := range tipo {
+				fmt.Printf("simbolo 0x%X = %s\n", s.dir, s.nombre)
+			}
+			for got, nombre := range maq.Punteros {
+				if got >= uint32(dir)-0x20 && got <= uint32(dir)+0x20 {
+					fmt.Printf("puntero 0x%X = %s\n", got, nombre)
+				}
+			}
+			claves := make([]uint32, 0, len(maq.Punteros))
+			for p := range maq.Punteros {
+				claves = append(claves, p)
+			}
+			sort.Slice(claves, func(i, j int) bool { return claves[i] < claves[j] })
+			for _, p := range claves {
+				if p >= 0xAD340 && p <= 0xAD370 {
+					fmt.Printf("got 0x%X = %s\n", p, maq.Punteros[p])
+				}
+			}
+		}
 	}
 	metodos := 0
 	for _, lista := range maq.ObjCMetodos {

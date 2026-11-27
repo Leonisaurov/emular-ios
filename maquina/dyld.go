@@ -2,6 +2,7 @@ package maquina
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"nucleo/core"
@@ -103,6 +104,11 @@ func (m *Maquina) Resolver() {
 // Llamar despacha una llamada HLE por nombre de símbolo. Es la capa que los
 // servicios SVC y los símbolos undefined resueltos utilizan indistintamente.
 func (m *Maquina) Llamar(simbolo string) error {
+	if os.Getenv("IOS_DEBUG_GL") != "" &&
+		(strings.HasPrefix(simbolo, "_gl") || strings.Contains(simbolo, "Framebuffer")) {
+		fmt.Fprintf(os.Stderr, "GL %s r0=0x%X r1=0x%X r2=0x%X r3=0x%X salto=0x%X\n",
+			simbolo, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.SaltoObjC)
+	}
 	m.HLE.RegistrarLlamada(simbolo)
 	if _, proveido := loader.ProveedorHLE(simbolo); proveido && !m.Ligadas[simbolo] {
 		m.Ligadas[simbolo] = true
@@ -124,6 +130,10 @@ func (m *Maquina) Llamar(simbolo string) error {
 		clase := m.HLE.Clases[receptor]
 		if clase == "" {
 			clase = m.HLE.Instancias[receptor]
+		}
+		if os.Getenv("IOS_DEBUG_GL") != "" && strings.Contains(selector, "Framebuffer") {
+			fmt.Fprintf(os.Stderr, "MSG receptor=0x%X sel=%s clase=%s metodos=%v salto=0x%X\n",
+				receptor, selector, clase, m.HLE.Metodos[clase], m.SaltoObjC)
 		}
 		m.HLE.Selectores[selector]++
 		if metodos, ok := m.HLE.Metodos[clase]; ok {

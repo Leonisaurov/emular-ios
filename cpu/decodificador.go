@@ -141,6 +141,22 @@ func noImplementada(tamano uint32, motivo string) Instruccion {
 
 func decodificarA32(palabra uint32) Instruccion {
 	cond := uint8(palabra >> 28)
+	// BLX inmediato: 1111 101 H imm24. Es incondicional y conmuta a Thumb.
+	if consecuencia := palabra & 0xFE000000; consecuencia == 0xFA000000 || consecuencia == 0xFB000000 {
+		imm := int32(palabra & 0xFFFFFF)
+		if imm&0x800000 != 0 {
+			imm -= 1 << 24
+		}
+		desplazamiento := imm<<2 | int32((palabra>>24)&1)<<1
+		return Instruccion{
+			Operacion:      OperacionBLX,
+			Tipo:           OperandoInmediato,
+			Tamano:         4,
+			Condicion:      0xE, // incondicional; AL evita el filtro de condición
+			Desplazamiento: desplazamiento,
+			Valida:         true,
+		}
+	}
 	if cond == 0xF {
 		return noImplementada(4, "condición 0xF no soportada")
 	}
@@ -795,6 +811,28 @@ func decodificarThumb(palabra uint32) Instruccion {
 	// 0x0C00 en la segunda media palabra) o desplazamiento de registro
 	// (bits 11..6 a cero, Rm en los bits bajos, LSL #0..3).
 	basePalabra := uint32(primera) & 0xFFF0
+
+	// LDM.W / STM.W: el prefijo 0xE8xx/0xE9xx está en la segunda media
+	// palabra y la lista de registros en la primera.
+	baseSegunda := uint32(segunda) & 0xFFF0
+	if baseSegunda&0xFE00 == 0xE800 {
+		operacion := OperacionSTM
+		if segunda&0x0100 != 0 {
+			operacion = OperacionLDM
+		}
+		return Instruccion{
+			Operacion:       operacion,
+			Tamano:          4,
+			Condicion:       0xE,
+			Rn:              uint8(segunda & 0xF),
+			RLista:          primera,
+			ModoBloque:      0b01, // IA: incremento después (Thumb LDM.W/STM.W)
+			EscribirBase:    segunda&0x40 != 0,
+			SegundoHalfword: true,
+			Valida:          true,
+		}
+	}
+
 	if basePalabra == 0xF850 || basePalabra == 0xF840 {
 		operacion := OperacionLDR
 		if basePalabra == 0xF840 {
@@ -1334,11 +1372,30 @@ func decodificarThumb(palabra uint32) Instruccion {
 		}
 	}
 
+	// ADD R7, SP, inmediato de 8 bits escalado por 4.
+	if primera&0xFF00 == 0xAF00 {
+		return Instruccion{
+			Operacion: OperacionADD,
+			Tipo:      OperandoInmediato,
+			Tamano:    2,
+			Condicion: 0xE,
+			Rd:        7,
+			Rn:        13,
+			Inmediato: uint32(primera&0xFF) * 4,
+			Valida:    true,
+		}
+	}
+
 	// ADD/SUB SP, inmediato de 7 bits escalado por 4.
-	if primera&0xFF00 == 0xA000 || primera&0xFF00 == 0xA800 {
+	if primera&0xFF00 == 0xA000 || primera&0xFF00 == 0xA800 ||
+		primera&0xFF80 == 0xB000 || primera&0xFF80 == 0xB080 {
 		operacion := OperacionADD
-		if primera&0xFF00 == 0xA800 {
+		if primera&0xFF00 == 0xA800 || primera&0xFF80 == 0xB080 {
 			operacion = OperacionSUB
+		}
+		mascara := uint32(0xFF)
+		if primera&0xF800 == 0xB000 {
+			mascara = 0x7F
 		}
 		return Instruccion{
 			Operacion:      operacion,
@@ -1347,7 +1404,7 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Condicion:      0xE,
 			Rd:             13,
 			Rn:             13,
-			Inmediato:      uint32(primera&0x7F) * 4,
+			Inmediato:      uint32(primera)&mascara*4,
 			Valida:         true,
 		}
 	}

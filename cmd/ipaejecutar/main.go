@@ -96,6 +96,24 @@ func main() {
 			}
 			fmt.Printf(" lr=0x%X\n", m.Registros.R[14])
 		}
+		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9F014 && pc <= 0x9F01C {
+			fmt.Printf("sio2b pc=0x%X hw=0x%X r3=0x%X r4=0x%X r9=0x%X lr=0x%X\n",
+				pc, m.Memoria.Leer16(pc), m.Registros.R[3], m.Registros.R[4], m.Registros.R[9], m.Registros.R[14])
+		}
+		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9EFF8 && pc <= 0x9F010 {
+			fmt.Printf("sio2 pc=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r6=0x%X r7=0x%X sp=0x%X\n",
+				pc, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3],
+				m.Registros.R[6], m.Registros.R[7], m.Registros.R[13])
+		}
+		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x7384 && pc <= 0x7440 {
+			fmt.Printf("creaFB pc=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X lr=0x%X\n",
+				pc, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[14])
+		}
+		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x7308 && pc <= 0x7370 {
+			fmt.Printf("drawView pc=0x%X r0=0x%X r1=0x%X r3=0x%X r4=0x%X r5=0x%X lr=0x%X\n",
+				pc, m.Registros.R[0], m.Registros.R[1], m.Registros.R[3],
+				m.Registros.R[4], m.Registros.R[5], m.Registros.R[14])
+		}
 		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x6C40 && pc <= 0x6D08 {
 			var cadena strings.Builder
 			for dir := m.Registros.R[1]; dir < m.Registros.R[1]+40; dir++ {

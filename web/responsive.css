@@ -1,0 +1,198 @@
+/* ============================================================
+   NÚCLEO/iOS · overrides responsivos y de accesibilidad
+   Se carga DESPUÉS de styles.css. No modifica la maqueta base:
+   solo apila columnas, contiene desbordamientos y refuerza foco.
+   ============================================================ */
+
+/* Contraste suficiente para texto tenue sobre superficies oscuras.
+   --text-dim: #a9bbc8 sobre #101a22 ≈ 8.4:1;
+   --text-mute: #93a8b6 sobre #101a22 ≈ 6.4:1. */
+:root {
+  --text-dim: #a9bbc8;
+  --text-mute: #93a8b6;
+}
+
+/* Contención de anchura: ningún grid/flex puede forzar scroll horizontal.
+   min-width: 0 evita que el contenido (hex, bundles, etiquetas) empuje
+   a las columnas más allá del viewport. */
+main.stage,
+.device-column,
+.instrument,
+.instrument__frame,
+.instrument__body,
+.column-heading,
+.app-readout,
+.reg-grid,
+.counter-grid,
+.disasm,
+.tabs,
+.panel,
+.mem-dump,
+.topbar__status,
+.topbar__brand,
+.fw,
+.reg,
+.mem-row {
+  min-width: 0;
+}
+
+/* Accesibilidad: el foco siempre visible con el ámbar del sistema. */
+button:focus-visible,
+select:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--amber, #f0b429);
+  outline-offset: 2px;
+}
+
+/* ---------- Pantallas estrechas: una sola columna ---------- */
+@media (max-width: 900px) {
+  /* main.stage, no .stage a secas: .stage también es cada fila del pipeline. */
+  main.stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .device-column {
+    grid-column: 1;
+    grid-row: auto;
+    width: 100%;
+    max-width: 372px;
+    margin: 0 auto 8px;
+    justify-self: center;
+  }
+
+  .instrument {
+    grid-column: 1;
+    grid-row: auto;
+    width: 100%;
+    max-width: 100%;
+    margin: 8px auto 0;
+  }
+
+  /* Teléfono centrado y escalado proporcionalmente con el viewport. */
+  .device {
+    width: min(320px, calc(100vw - 40px));
+    max-width: 100%;
+    margin-inline: auto;
+  }
+
+  .instrument__frame,
+  .instrument__body,
+  .app-readout {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .column-heading {
+    flex-wrap: wrap;
+  }
+
+  .column-heading__meta {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* Modos de vista: phone primero, debug primero. Ambos siguen apilados,
+     nunca en columnas concurrentes; si el otro frente oculta una sección,
+     la restante ocupa la única columna sin solape. */
+  body[data-layout="phone"] main.stage,
+  body[data-layout="debug"] main.stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body[data-layout="phone"] .device-column,
+  body[data-layout="phone"] .instrument,
+  body[data-layout="debug"] .device-column,
+  body[data-layout="debug"] .instrument {
+    grid-column: 1;
+    width: 100%;
+    max-width: 100%;
+    margin-inline: auto;
+  }
+
+  body[data-layout="phone"] .device-column { grid-row: 1; margin-bottom: 8px; }
+  body[data-layout="phone"] .instrument { grid-row: 2; margin-top: 8px; }
+  body[data-layout="debug"] .instrument { grid-row: 1; margin-bottom: 8px; }
+  body[data-layout="debug"] .device-column { grid-row: 2; margin-top: 8px; }
+}
+
+/* ---------- Móviles: teléfono menor, pestañas scrolleables ---------- */
+@media (max-width: 560px) {
+  .device {
+    width: min(268px, calc(100vw - 32px));
+    padding: 7px;
+    border-radius: 44px;
+  }
+
+  .device__bezel { padding: 7px; border-radius: 38px; }
+  .device__island { top: 13px; width: 70px; height: 19px; padding: 0 8px; }
+  .device__button { display: none; }
+  .screen { border-radius: 31px; }
+  .statusbar { height: 32px; padding: 0 12px; font-size: 9px; }
+  .statusbar__icon { width: 13px; height: 10px; }
+  .home { height: calc(100% - 32px); padding: 2px 8px 12px; }
+  .home__greeting { font-size: 8px; margin-bottom: 8px; }
+  .app-grid { gap: 9px 4px; }
+  .app__icon { width: 38px; height: 38px; border-radius: 9px; }
+  .app--dock .app__icon { width: 36px; height: 36px; }
+  .app__label { font-size: 8px; }
+  .page-dots { margin-top: 8px; }
+
+  /* El texto de las pestañas nunca se corta: la tira se desplaza en X. */
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+
+  .tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 12px 13px;
+    scroll-snap-align: start;
+  }
+
+  .instrument__body { padding: 14px 12px; }
+  .instrument__footer { padding: 10px 12px; }
+  .instrument__footer-note { width: 100%; margin-left: 0; }
+
+  /* Contadores en una sola columna: el valor más ancho manda. */
+  .counter-grid { grid-template-columns: minmax(0, 1fr); }
+  .reg-grid { grid-template-columns: minmax(0, 1fr); }
+
+  /* Notas, bundles y cualquier texto largo puede romperse. */
+  .counter-note,
+  .app-readout__bundle,
+  .instrument__footer-note,
+  .disclaimer,
+  .column-heading__meta {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .app-readout { gap: 5px 8px; }
+  .app-readout__bundle { margin-left: 0; width: 100%; }
+
+  .mem-legend__note { margin-left: 0; width: 100%; }
+  .disasm { gap: 6px 10px; }
+  .disasm__caret { margin-left: 0; }
+}
+
+/* ---------- Movimiento reducido ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

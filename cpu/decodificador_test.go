@@ -132,6 +132,13 @@ func TestOpcodesDelIPAReal(t *testing.T) {
 	if !addR7.Valida || addR7.Operacion != OperacionADD || addR7.Rd != 7 || addR7.Inmediato != 0x14 {
 		t.Fatalf("ADD r7, SP, #0x14 = %+v", addR7)
 	}
+	// 0xF79DEC70 está en el espacio 1111 0111 reservado a SMC/HVC/UDF
+	// (1111 0111 111x); el prefijo 1111 0111 1001 no está asignado.
+	noAsignada := thumb.Decodificar(0xEC70F79D)
+	if noAsignada.Valida {
+		t.Fatalf("opcode no asignado aceptado: %+v", noAsignada)
+	}
+
 	stm := thumb.Decodificar(0xE9F4F000)
 	if !stm.Valida || stm.Operacion != OperacionSTM || stm.Rn != 4 || stm.RLista != 0xF000 {
 		t.Fatalf("STM.W r4!, {r12-r15} = %+v", stm)

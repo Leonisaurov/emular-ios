@@ -196,10 +196,16 @@ pasos=781417 pc=0x0009F034 simbolo=_sio2Init estado=error error=instrucción no 
 HLE llamadas=map[... _glGenFramebuffersOES:1 _glRenderbufferStorageOES:1 ... ] enlazadas=14
 ```
 
-- La vía siguiente es identificar y añadir la codificación `0xF79D 0xEC70`
-  con un decodificador ARM de referencia, y repetir el barrido. La trama
-  sigue en cero y no se afirma app jugable. El proyecto no elude FairPlay
-  (`LEGAL.md`).
+- **Codificación identificada con referencia ISA**: la tabla pública de
+  decodificación Thumb-2 (QEMU `t32.decode`, derivada de ARM ARM DDI 0406)
+  reserva `1111 0111` para SMC/HVC/UDF (`1111 0111 111x`). Nuestra palabra
+  `0xF79D 0xEC70` tiene prefijo `1111 0111 1001`, que **no está asignado**.
+  Por tanto no falta un opcode válido: el intérprete se ha desviado a datos.
+  Test `TestOpcodesDelIPAReal` verifica que el decodificador rechaza esa
+  palabra. La vía siguiente es auditar las banderas en el salto condicional
+  `0xD006` de `0x9F026` y el valor del literal `0xDA9E`/`add r3, pc` en
+  `0x9EFF8`, que preceden al desvío. La trama sigue en cero y no se afirma
+  app jugable. El proyecto no elude FairPlay (`LEGAL.md`).
 
 ## D5 — intérprete para V1/V3 (recompilación a WASM diferida)
 

@@ -361,6 +361,10 @@ func (i *Interpretador) ejecutarMemoria(instr Instruccion, pcOperando uint32) er
 	}
 
 	direccion := uint32(int32(direccionBase) + desplazamiento)
+	if os.Getenv("IOS_DEBUG_GL") != "" && direccion < 0x1000 {
+		fmt.Fprintf(os.Stderr, "acceso bajo 0x%X desde PC 0x%X base=0x%X delta=%d thumb=%v\n",
+			direccion, i.Registros.R[15], direccionBase, desplazamiento, i.Thumb)
+	}
 	if instr.PostIndexado {
 		// En indexación posterior el acceso usa la base original; el
 		// desplazamiento sólo actualiza la base al terminar.

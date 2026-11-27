@@ -326,6 +326,21 @@ timer candidatos r4="sharedAccelerometer" r5="scheduledTimerWithTimeInterval:tar
   registro de eventos muestra un acceso en `0x141`, dentro de la cabecera,
   así que el desvío del puntero es previo a ese `strb`. Vía siguiente: rastrear
   quién escribe `0x141` en el registro base, sin inventar datos.
+- **Rastro del acceso bajo confirmado**: con `IOS_DEBUG_GL=1` el intérprete
+  registra la base de esas instrucciones:
+
+```
+acceso bajo 0x141 desde PC 0x9F112 base=0x1 delta=320 thumb=true
+acceso bajo 0x1B5 desde PC 0x9F11E base=0x1 delta=436 thumb=true
+acceso bajo 0x141 desde PC 0x9F122 base=0x1 delta=320 thumb=true
+```
+
+  Es decir, la base no es un puntero sino el valor `1` cargado por
+  `movs r1,#1` en `0x9F0FE`; la estructura que la app lee desde `[r5]` no
+  contiene el puntero que espera. La vía concreta es corregir esa estructura
+  (posiblemente un objeto HLE de UIAccelerometer), no parchear la dirección
+  `0x141`. No se afirma imagen visible ni app jugable. El proyecto no elude
+  FairPlay (`LEGAL.md`).
 - **Evento cooperativo implementado**: `SvcEventoFin` (11) permite entregar
   un IMP con pila propia y restaurar registros, PC, LR, SP **y el estado
   Thumb/ARM** al volver (`TestEventoTemporizadorPreservaMarco`). Los eventos

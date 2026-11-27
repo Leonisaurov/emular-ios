@@ -319,7 +319,16 @@ HLE llamadas=map[_NSLog:1 _UIApplicationMain:1 _exit:1 _objc_msgSend:65099] UI=t
 ```
 
 La herramienta `cmd/des` permite desensamblar rangos del ejecutable sin
-copiarlo. No se ha incorporado ni redistribuido el IPA.
+copiarlo. El bundle aporta 32 recursos (5 996 653 bytes) que se cargan en
+`Maquina.Recursos` y sobreviven a reinicios. Agotado el ciclo de vida, el
+motor entrega cuadros reales a `EAGLView`:
+
+```
+recursos=32 bytes=5996653
+UIKit delegate=templateAppDelegate eventos=3 vista=EAGLView cuadros=517
+```
+
+No se ha incorporado ni redistribuido el IPA.
 
 No se ha copiado ni redistribuido el IPA.
 

@@ -1,5 +1,7 @@
 package maquina
 
+import "sort"
+
 // EstadoHLE contiene el estado de los proveedores de framework. Es observable
 // en la instantánea y se usa para dar semántica real a las llamadas, no sólo
 // para contarlas.
@@ -18,6 +20,9 @@ type EstadoHLE struct {
 	Ciclo        []string // selectores del ciclo de vida presentes en el delegate
 	IndiceCiclo  int
 	EventosBucle int
+	Vista        string // clase con drawView/layoutSubviews (la vista OpenGL)
+	VistaObjeto  uint32 // instancia real de la vista
+	Cuadros      int    // cuadros entregados por el bucle de renderizado
 	Llamadas     map[string]int
 }
 
@@ -62,6 +67,19 @@ func (e *EstadoHLE) IniciarUIKit() string {
 	}
 	if mejorClase == "" {
 		return ""
+	}
+	// La vista OpenGL se identifica por sus métodos de dibujo, no por su
+	// nombre: cualquier clase con drawView es candidata a renderizar cuadros.
+	clases := make([]string, 0, len(e.Metodos))
+	for clase := range e.Metodos {
+		clases = append(clases, clase)
+	}
+	sort.Strings(clases)
+	for _, clase := range clases {
+		if _, ok := e.Metodos[clase]["drawView"]; ok {
+			e.Vista = clase
+			break
+		}
 	}
 	e.UIActiva = true
 	e.Delegate = mejorClase

@@ -70,6 +70,7 @@ type Maquina struct {
 	Ligadas      map[string]bool   // enlace perezoso ya realizado
 	Enlaces      map[string]string // dyld: símbolo -> "0xDIR/proveedor"
 	HLE          EstadoHLE         // estado real de los proveedores de framework
+	Recursos     map[string][]byte // recursos del bundle IPA, por nombre de entrada
 	SaltoObjC    uint32            // IMP real al que debe saltar objc_msgSend
 	eventoRetorno uint32           // stub svc #0 / bx lr para volver de un evento UI
 	heap         uint32            // asignador bump para _malloc
@@ -130,6 +131,11 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.Ligadas = make(map[string]bool)
 	m.Enlaces = make(map[string]string)
 	m.HLE = nuevoEstadoHLE()
+	// Los recursos del bundle sobreviven a un reinicio: forman parte del IPA,
+	// no del estado volátil de la máquina.
+	if m.Recursos == nil {
+		m.Recursos = make(map[string][]byte)
+	}
 	// Retorno de los eventos UIKit: svc #0 (fin del evento) + bx lr. Se coloca
 	// al final de la memoria, fuera de cualquier segmento del ejecutable.
 	m.eventoRetorno = m.Memoria.Tamano() - 0x20
@@ -174,6 +180,15 @@ func (m *Maquina) Cargar(datos []byte) error {
 	m.Diag.Evento("maquina", fmt.Sprintf("demo cargada: entrada 0x%08X, %d segmentos", imagen.Entrada, len(imagen.Segmentos)))
 	m.Resolver()
 	return nil
+}
+
+// CargarRecursos incorpora los recursos del bundle al estado de ejecución.
+// Los bytes se conservan como datos: la máquina no los interpreta ni los
+// modifica, y nunca se escriben de vuelta al IPA.
+func (m *Maquina) CargarRecursos(recursos map[string][]byte) {
+	for nombre, contenido := range recursos {
+		m.Recursos[nombre] = contenido
+	}
 }
 
 // Terminada informa de si la máquina ha completado su flujo o está esperando

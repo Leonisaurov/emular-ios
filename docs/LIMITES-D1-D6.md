@@ -124,10 +124,25 @@ pasos=781138 pc=0x00155EB4 simbolo=__ZZ14sio2ActionLoadE7boffset estado=listo er
 HLE llamadas=map[_NSLog:1 _UIApplicationMain:1 _exit:1 _objc_msgSend:65099] ... UI=true
 ```
 
-- Sigue pendiente para una app jugable: el bucle de renderizado (`drawView:`
-  sobre `EAGLView`), dar semántica real a los selectores de UIKit que hoy sólo
-  registran estado, cargar los recursos del bundle y ampliar la paridad de
-  opcodes. El proyecto no elude FairPlay (`LEGAL.md`).
+- **El bucle de renderizado y los recursos ya están conectados**. Agotados los
+  3 eventos del ciclo de vida, `despacharCuadro` alterna `layoutSubviews` y
+  `drawView` sobre una instancia real de `EAGLView`, saltando a sus IMPs del
+  binario con LR al stub de fin de cuadro. Los 32 recursos del bundle se cargan
+  en `Maquina.Recursos` (sobreviven a `Reiniciar`). Evidencia:
+
+```
+tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar /home/rocky/Develop/.tmp/ipa-ref-gNGOwY/manic2free.ipa 800000
+```
+```
+recursos=32 bytes=5996653
+UIKit delegate=templateAppDelegate ciclo=[applicationDidFinishLaunching: applicationDidBecomeActive: applicationWillResignActive:] eventos=3 vista=EAGLView cuadros=517
+pasos=800000 pc=0x0009F8C0 estado=pausado error= terminada=false svcs=67170 enlazadas=6
+```
+
+- Sigue pendiente para una app jugable: dar semántica real a los selectores de
+  UIKit/OpenGL que hoy sólo registran estado (para que los cuadros tengan
+  efecto visible), ampliar la paridad de opcodes y exponer este flujo en el
+  navegador. El proyecto no elude FairPlay (`LEGAL.md`).
 
 ## D5 — intérprete para V1/V3 (recompilación a WASM diferida)
 

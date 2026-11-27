@@ -28,6 +28,7 @@ type IPAInfo struct {
 	Arquitectura string            // "armv7" si el ejecutable era fat; vacío si ya era thin
 	Archivos     int
 	Recursos     []string          // entradas bajo Payload/*.app, ordenadas
+	Contenidos   map[string][]byte // contenido de los recursos; se omite lo >4 MiB
 	Info         map[string]string // claves simples de Info.plist
 }
 
@@ -43,7 +44,11 @@ func LeerIPA(datos []byte) (*IPAInfo, error) {
 		return nil, fmt.Errorf("%w: %v", ErrIPANoValido, err)
 	}
 
-	info := &IPAInfo{Archivos: len(lector.File), Info: make(map[string]string)}
+	info := &IPAInfo{
+		Archivos:   len(lector.File),
+		Info:       make(map[string]string),
+		Contenidos: make(map[string][]byte),
+	}
 	for _, fichero := range lector.File {
 		nombre := strings.ReplaceAll(fichero.Name, "\\", "/")
 		partes := strings.Split(nombre, "/")
@@ -57,6 +62,10 @@ func LeerIPA(datos []byte) (*IPAInfo, error) {
 			continue
 		}
 		info.Recursos = append(info.Recursos, nombre)
+		contenido, err := leerEntrada(fichero)
+		if err == nil && len(contenido) <= 4<<20 {
+			info.Contenidos[nombre] = contenido
+		}
 		if strings.HasSuffix(nombre, "Info.plist") {
 			if contenido, err := leerEntrada(fichero); err == nil {
 				for clave, valor := range parsearInfoPlist(contenido) {
@@ -67,11 +76,13 @@ func LeerIPA(datos []byte) (*IPAInfo, error) {
 		if path.Base(nombre) != info.Bundle && len(partes) != 3 {
 			continue
 		}
-		contenido, err := leerEntrada(fichero)
-		if err != nil {
-			continue
-		}
 		binario, arquitectura, err := MachOThin(contenido)
+		if contenido == nil {
+			if contenido, err = leerEntrada(fichero); err != nil {
+				continue
+			}
+			binario, arquitectura, err = MachOThin(contenido)
+		}
 		if err != nil {
 			continue
 		}

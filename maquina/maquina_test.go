@@ -479,6 +479,40 @@ func TestBucleEventosUIKit(t *testing.T) {
 	}
 }
 
+func TestBucleRenderizado(t *testing.T) {
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.HLE.UIActiva = true
+	m.HLE.Vista = "EAGLView"
+	m.HLE.Clases[0x5000] = "EAGLView"
+	m.HLE.Metodos["EAGLView"] = map[string]uint32{
+		"drawView":       0x6100,
+		"layoutSubviews": 0x6104,
+	}
+	m.Resolver()
+	if !m.DespacharEventoUI() || m.Registros.R[15] != 0x6104 || m.HLE.Cuadros != 1 {
+		t.Fatalf("primer cuadro: PC=0x%X cuadros=%d", m.Registros.R[15], m.HLE.Cuadros)
+	}
+	m.terminada = true
+	if !m.DespacharEventoUI() || m.Registros.R[15] != 0x6100 || m.Registros.R[14] != m.eventoRetorno {
+		t.Fatalf("segundo cuadro: PC=0x%X LR=0x%X", m.Registros.R[15], m.Registros.R[14])
+	}
+	if m.HLE.Cuadros != 2 || m.HLE.VistaObjeto == 0 {
+		t.Fatalf("estado de render = %+v", m.HLE)
+	}
+}
+
+func TestRecursosSobrevivenReinicio(t *testing.T) {
+	m := Nueva(0x10000)
+	m.CargarRecursos(map[string][]byte{"icon.png": {1, 2, 3}})
+	if err := m.Reiniciar(); err == nil {
+		t.Fatal("Reiniciar sin imagen debió fallar")
+	}
+	if string(m.Recursos["icon.png"]) != string([]byte{1, 2, 3}) {
+		t.Fatalf("recursos = %v", m.Recursos)
+	}
+}
+
 func TestPlanificadorCooperativo(t *testing.T) {
 	datos := cargarDemo(t, "hud")
 	p := NuevoPlanificador(2, 0x10000)

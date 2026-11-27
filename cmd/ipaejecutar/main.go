@@ -60,6 +60,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "cargar en máquina: %v\n", err)
 		os.Exit(1)
 	}
+	m.CargarRecursos(info.Contenidos)
 	antes := m.Instantanea()
 	fmt.Printf("bundle=%s arquitectura=%s entrada=0x%X memoria=%d simbolos=%d resueltas=%d/%d dependencias=%d punteros=%d\n",
 		info.Bundle, info.Arquitectura, img.Entrada, tamano, len(img.Simbolos),
@@ -191,8 +192,13 @@ func main() {
 	gotDir := uint32(0x475C) + m.Memoria.Leer32(0x4764)
 	fmt.Printf("GOT arranque dir=0x%X simbolo=%s valor=0x%X stubExit=0x%X stubGL=0x%X\n",
 		gotDir, img.Punteros[gotDir], m.Memoria.Leer32(gotDir), m.StubDirs["_exit"], m.StubDirs["_glNormalPointer"])
-	fmt.Printf("UIKit delegate=%s ciclo=%v eventos=%d NSLog=%v\n",
-		m.HLE.Delegate, m.HLE.Ciclo, m.HLE.EventosBucle, m.Mensajes)
+	bytesRecursos := 0
+	for _, contenido := range m.Recursos {
+		bytesRecursos += len(contenido)
+	}
+	fmt.Printf("recursos=%d bytes=%d\n", len(m.Recursos), bytesRecursos)
+	fmt.Printf("UIKit delegate=%s ciclo=%v eventos=%d vista=%s cuadros=%d NSLog=%v\n",
+		m.HLE.Delegate, m.HLE.Ciclo, m.HLE.EventosBucle, m.HLE.Vista, m.HLE.Cuadros, m.Mensajes)
 	fmt.Printf("HLE llamadas=%v GL=%v selectores=%v objetos=%d UI=%v\n",
 		m.HLE.Llamadas, m.HLE.GLPunteros, m.HLE.Selectores, len(m.HLE.Objetos), m.HLE.UIActiva)
 	fmt.Printf("pasos=%d pc=0x%08X opcode=0x%08X desc=%s valida=%v motivo=%s modo64=%v simbolo=%s estado=%s error=%v terminada=%v svcs=%d enlazadas=%d\n",

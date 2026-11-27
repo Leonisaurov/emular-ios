@@ -206,8 +206,11 @@ func (m *Maquina) Llamar(simbolo string) error {
 // evento, de modo que el bucle cooperativo puede entregar el siguiente.
 // Devuelve false cuando el ciclo se agotó.
 func (m *Maquina) DespacharEventoUI() bool {
-	if !m.HLE.UIActiva || m.HLE.IndiceCiclo >= len(m.HLE.Ciclo) {
+	if !m.HLE.UIActiva {
 		return false
+	}
+	if m.HLE.IndiceCiclo >= len(m.HLE.Ciclo) {
+		return m.despacharCuadro()
 	}
 	selector := m.HLE.Ciclo[m.HLE.IndiceCiclo]
 	m.HLE.IndiceCiclo++
@@ -237,6 +240,49 @@ func (m *Maquina) DespacharEventoUI() bool {
 	m.HLE.EventosBucle++
 	m.Diag.Evento("hle", fmt.Sprintf("UIKit %s %s -> IMP 0x%X (delegate 0x%X)",
 		m.HLE.Delegate, selector, imp, m.HLE.Delegado))
+	return true
+}
+
+// despacharCuadro entrega un cuadro de renderizado a la vista OpenGL usando
+// el IMP real del binario. Alterna layoutSubviews y drawView como haría
+// CoreAnimation con un CADisplayLink. Devuelve false si no hay vista.
+func (m *Maquina) despacharCuadro() bool {
+	if m.HLE.Vista == "" {
+		return false
+	}
+	metodos := m.HLE.Metodos[m.HLE.Vista]
+	selector := "drawView"
+	if m.HLE.Cuadros%2 == 0 {
+		if _, ok := metodos["layoutSubviews"]; ok {
+			selector = "layoutSubviews"
+		}
+	}
+	imp := metodos[selector]
+	if imp == 0 {
+		return false
+	}
+	if m.HLE.VistaObjeto == 0 {
+		for dir, nombre := range m.HLE.Clases {
+			if nombre == m.HLE.Vista {
+				m.Registros.R[0] = dir
+				m.Registros.R[1] = m.direccionCadena("alloc")
+				if err := m.Llamar("_objc_msgSend"); err == nil {
+					m.HLE.VistaObjeto = m.Registros.R[0]
+					m.Registros.R[1] = m.direccionCadena("init")
+					_ = m.Llamar("_objc_msgSend")
+				}
+				break
+			}
+		}
+	}
+	m.Registros.R[0] = m.HLE.VistaObjeto
+	m.Registros.R[1] = m.direccionCadena(selector)
+	m.Registros.R[14] = m.eventoRetorno
+	m.terminada = false
+	m.Registros.R[15] = imp
+	m.HLE.Cuadros++
+	m.Diag.Evento("hle", fmt.Sprintf("render %s %s -> IMP 0x%X (cuadro %d)",
+		m.HLE.Vista, selector, imp, m.HLE.Cuadros))
 	return true
 }
 

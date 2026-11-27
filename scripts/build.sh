@@ -12,7 +12,8 @@ objetivo=${1:-}
 case "$objetivo" in
 	js)
 		mkdir -p build
-		tcr -r 16M -c 2 -H 256M -m 512M -s 2G env GOOS=js GOARCH=wasm go build -o build/sonda.wasm ./cmd/sonda
+		tcr -r 16M -c 2 -H 256M -m 512M -s 2G env GOOS=js GOARCH=wasm go build -o build/sonda.wasm ./cmd/engine
+		cp build/sonda.wasm web/sonda.wasm
 		;;
 	wasi)
 		mkdir -p build

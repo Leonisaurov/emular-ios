@@ -1,0 +1,42 @@
+/* ============================================================
+   NÚCLEO/iOS · catálogo de demos propias ejecutables
+   Cada entrada apunta a un JSON con código ARMv7 real. El motor
+   js/wasm recibe los bytes del JSON; no hay datos de muestra.
+   ============================================================ */
+(function () {
+  "use strict";
+
+  var DEMOS = Object.freeze([
+    { id: "hud", nombre: "HUD", bundle: "demo.nucleo.hud", archivo: "demos/hud.json" },
+    { id: "bloc", nombre: "Bloc", bundle: "demo.nucleo.bloc", archivo: "demos/bloc.json" },
+    { id: "calcula", nombre: "Calcula", bundle: "demo.nucleo.calcula", archivo: "demos/calcula.json" },
+    { id: "terminal", nombre: "Terminal", bundle: "demo.nucleo.terminal", archivo: "demos/terminal.json" },
+    { id: "bucles-thumb", nombre: "Crono", bundle: "demo.nucleo.bucles", archivo: "demos/bucles-thumb.json" },
+    { id: "senal", nombre: "Señal", bundle: "demo.nucleo.senal", archivo: "demos/senal.json" },
+    { id: "mapa", nombre: "Mapa", bundle: "demo.nucleo.mapa", archivo: "demos/mapa.json" },
+    { id: "archivo", nombre: "Archivo", bundle: "demo.nucleo.archivo", archivo: "demos/archivo.json" }
+  ]);
+
+  function porId(id) {
+    for (var i = 0; i < DEMOS.length; i++) {
+      if (DEMOS[i].id === id) return DEMOS[i];
+    }
+    return DEMOS[0];
+  }
+
+  function cargar(id) {
+    var demo = porId(id);
+    return fetch(demo.archivo, { cache: "no-store" }).then(function (resp) {
+      if (!resp.ok) throw new Error("HTTP " + resp.status + " al cargar " + demo.archivo);
+      return resp.text();
+    }).then(function (texto) {
+      return { demo: demo, json: texto };
+    });
+  }
+
+  window.NucleoDemos = Object.freeze({
+    lista: DEMOS,
+    porId: porId,
+    cargar: cargar
+  });
+})();

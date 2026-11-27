@@ -1,0 +1,17 @@
+{
+  "id": "demo.nucleo.hud",
+  "bundle": "demo.nucleo.hud",
+  "version": "1.0.0",
+  "entry": "0x8000",
+  "modo": "a32",
+  "segments": [
+    {"addr": "0x8000", "data": "0a00a0e30010a0e3001081e0010050e2000050e3fbffff1a015ca0e3041085e50000a0e3000000ef"},
+    {"addr": "0x0100", "data": "0000000000000000"}
+  ],
+  "simbolos": {
+    "entrada": "0x8000",
+    "fin": "0x8028",
+    "resultado": "0x0104",
+    "bucle": "0x8008"
+  }
+}

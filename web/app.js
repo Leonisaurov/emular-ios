@@ -205,6 +205,11 @@
     var bundleNode = el(IDS.selectedBundle);
     if (selected) selected.textContent = name;
     if (bundleNode) bundleNode.textContent = bundle;
+
+    /* Si el motor está vivo, seleccionar un icono carga su demo real. */
+    if (typeof window.NucleoDemoSeleccionado === "function") {
+      window.NucleoDemoSeleccionado(name);
+    }
   }
 
   function initApps() {

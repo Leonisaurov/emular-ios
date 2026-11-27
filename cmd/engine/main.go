@@ -1,0 +1,140 @@
+//go:build js && wasm
+
+// Comando engine expone la máquina real al navegador como window.NucleoMotor.
+// Toda la ejecución ocurre en el mismo hilo cooperativo (D6); JavaScript solo
+// envía órdenes y recibe instantáneas JSON.
+package main
+
+import (
+	"encoding/hex"
+	"fmt"
+	"strconv"
+	"strings"
+	"syscall/js"
+
+	"nucleo/maquina"
+)
+
+const tamanoMemoria uint32 = 0x10000
+
+var maq *maquina.Maquina
+
+func main() {
+	maq = maquina.Nueva(tamanoMemoria)
+	motor := js.Global().Get("Object").New()
+
+	motor.Set("version", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		return "nucleo/engine 1.0 · ARMv7 A32/Thumb · intérprete mono-hilo"
+	}))
+	motor.Set("cargar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if len(args) == 0 {
+			return "error: falta el JSON de la demo"
+		}
+		if err := maq.Cargar([]byte(args[0].String())); err != nil {
+			return "error: " + err.Error()
+		}
+		return estado()
+	}))
+	motor.Set("paso", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		n := 1
+		if len(args) > 0 {
+			n = args[0].Int()
+		}
+		if n < 1 {
+			n = 1
+		}
+		if n > 100000 {
+			n = 100000
+		}
+		for k := 0; k < n; k++ {
+			if err := maq.Paso(); err != nil {
+				break
+			}
+			if maq.Instantanea().Terminada {
+				break
+			}
+		}
+		return estado()
+	}))
+	motor.Set("ejecutar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		n := 10000
+		if len(args) > 0 {
+			n = args[0].Int()
+		}
+		if n < 1 {
+			n = 1
+		}
+		if n > 1000000 {
+			n = 1000000
+		}
+		if err := maq.Ejecutar(n); err != nil {
+			return "error: " + err.Error() + "\n" + estado()
+		}
+		return estado()
+	}))
+	motor.Set("reiniciar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if err := maq.Reiniciar(); err != nil {
+			return "error: " + err.Error()
+		}
+		return estado()
+	}))
+	motor.Set("estado", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		return estado()
+	}))
+	motor.Set("memoria", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if len(args) < 2 {
+			return ""
+		}
+		dir := parseInt(args[0].String())
+		n := args[1].Int()
+		if n < 0 || n > 4096 {
+			n = 0
+		}
+		return strings.ToUpper(hex.EncodeToString(maq.Volcar(dir, uint32(n))))
+	}))
+	motor.Set("desensamblar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if len(args) == 0 {
+			return ""
+		}
+		return maq.Desensamblar(parseInt(args[0].String()))
+	}))
+	motor.Set("leerSimbolo", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if len(args) == 0 {
+			return ""
+		}
+		valor, ok := maq.LeerSimbolo(args[0].String())
+		if !ok {
+			return ""
+		}
+		return fmt.Sprintf("%08X", valor)
+	}))
+
+	js.Global().Set("NucleoMotor", motor)
+	fmt.Println("nucleo: motor js/wasm listo (ARMv7 A32/Thumb)")
+	select {} // el motor sigue vivo para recibir órdenes de la página
+}
+
+func estado() string {
+	texto, err := maq.InstantaneaJSON()
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	return texto
+}
+
+// parseInt acepta hexadecimal con prefijo 0x o decimal.
+func parseInt(texto string) uint32 {
+	limpio := strings.TrimSpace(texto)
+	base := 10
+	if strings.HasPrefix(limpio, "0x") || strings.HasPrefix(limpio, "0X") {
+		base = 16
+		limpio = limpio[2:]
+	} else if strings.HasPrefix(limpio, "0") && len(limpio) > 1 {
+		base = 16
+	}
+	valor, err := strconv.ParseUint(limpio, base, 32)
+	if err != nil {
+		return 0
+	}
+	return uint32(valor)
+}

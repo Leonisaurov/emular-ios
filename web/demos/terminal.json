@@ -1,0 +1,16 @@
+{
+  "id": "demo.nucleo.terminal",
+  "bundle": "demo.nucleo.terminal",
+  "version": "1.0.0",
+  "entry": "0x8000",
+  "modo": "a32",
+  "segments": [
+    {"addr": "0x8000", "data": "010ca0e34810a0e30010c0e56910a0e30110c0e52110a0e30210c0e50310a0e3010000ef000000ef"},
+    {"addr": "0x0100", "data": "0000000000000000"}
+  ],
+  "simbolos": {
+    "entrada": "0x8000",
+    "buffer": "0x0100",
+    "fin": "0x8028"
+  }
+}

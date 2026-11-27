@@ -1,0 +1,16 @@
+{
+  "id": "demo.nucleo.bucles-thumb",
+  "bundle": "demo.nucleo.bucles",
+  "version": "1.0.0",
+  "entry": "0x8000",
+  "modo": "thumb16",
+  "segments": [
+    {"addr": "0x8000", "data": "05200021014401380028fbd1014a116000df000000010000"}
+  ],
+  "simbolos": {
+    "entrada": "0x8000",
+    "bucle": "0x8004",
+    "puntero": "0x8014",
+    "resultado": "0x0100"
+  }
+}

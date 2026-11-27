@@ -1,0 +1,16 @@
+{
+  "id": "demo.nucleo.calcula",
+  "bundle": "demo.nucleo.calcula",
+  "version": "1.0.0",
+  "entry": "0x8000",
+  "modo": "a32",
+  "segments": [
+    {"addr": "0x8000", "data": "0700a0e30610a0e3900102e00330a0e3903124e0015ca0e3082085e50c4085e50000a0e3000000ef"},
+    {"addr": "0x0100", "data": "00000000000000000000000000000000"}
+  ],
+  "simbolos": {
+    "entrada": "0x8000",
+    "producto": "0x0108",
+    "mla": "0x010c"
+  }
+}

@@ -1,6 +1,7 @@
 /* ============================================================
-   NÚCLEO/iOS · arranque real del módulo Go/WASM (Fase 3)
-   Sin emulación: solo instanciación y telemetría del módulo.
+   NÚCLEO/iOS · arranque real del módulo Go/WASM y enlace con la UI
+   El motor expone window.NucleoMotor; la página envía órdenes y
+   pinta las instantáneas reales de registros, memoria y eventos.
    ============================================================ */
 (function () {
   "use strict";
@@ -8,16 +9,25 @@
   var ID_ENGINE_STATE = "engine-state";
   var ID_ENGINE_LED = "engine-led";
   var ID_BOOT_LOG = "boot-log";
+  var ID_DEMO_SELECT = "demo-select";
   var MODULE_URL = "sonda.wasm";
   var T0 = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
   var decoder = new TextDecoder("utf-8");
   var pendiente = "";
   var logLimpio = false;
   var falloActivo = false;
+  var motor = null;
+  var estado = null;
+  var eventosVistos = 0;
+  var REGISTROS = [
+    ["reg-r0", 0], ["reg-r1", 1], ["reg-r2", 2], ["reg-r3", 3],
+    ["reg-r4", 4], ["reg-r5", 5], ["reg-r6", 6], ["reg-r7", 7],
+    ["reg-r8", 8], ["reg-r9", 9], ["reg-sp", 13], ["reg-lr", 14],
+    ["reg-pc", 15]
+  ];
 
   function el(id) { return document.getElementById(id); }
 
-  /* Retira solo las líneas ilustrativas del log; no toca otros IDs del DOM. */
   function limpiarLog() {
     if (logLimpio) return;
     var log = el(ID_BOOT_LOG);
@@ -49,22 +59,19 @@
     limpiarLog();
     var log = el(ID_BOOT_LOG);
     if (!log) return;
-
     var li = document.createElement("li");
     if (esError) li.style.color = "#ff6b7a";
-
     var time = document.createElement("span");
     time.className = "boot-log__t";
     time.textContent = stamp();
-
     var etiqueta = document.createElement("span");
     etiqueta.className = "boot-log__tag";
     etiqueta.textContent = "[" + tag + "]";
-
     li.appendChild(time);
     li.appendChild(etiqueta);
     li.appendChild(document.createTextNode(" " + message));
     log.appendChild(li);
+    while (log.childElementCount > 160) log.removeChild(log.firstChild);
   }
 
   function mensaje(err) {
@@ -80,26 +87,21 @@
     led.style.boxShadow = "0 0 9px #ff4d5e";
   }
 
-  function fallar(mensajeError) {
+  function fallar(texto) {
     falloActivo = true;
-    logLine("ERROR", mensajeError, true);
+    logLine("ERROR", texto, true);
     setText(ID_ENGINE_STATE, "js/wasm · ERROR");
     ledError();
   }
 
-  /* Se registran antes del arranque para no perder errores de carga de scripts.
-     Todo error reportado se refleja como [ERROR] y LED rojo; nunca se finge éxito. */
   function enError(evento) {
     var detalle = evento && evento.message ? evento.message : "error global desconocido";
-    if (evento && evento.filename) {
-      detalle += " (" + evento.filename + ":" + evento.lineno + ")";
-    }
+    if (evento && evento.filename) detalle += " (" + evento.filename + ":" + evento.lineno + ")";
     fallar(detalle);
   }
 
   function enRechazo(evento) {
-    var motivo = evento ? evento.reason : null;
-    fallar("promesa sin manejar: " + mensaje(motivo));
+    fallar("promesa sin manejar: " + mensaje(evento ? evento.reason : null));
     if (evento && typeof evento.preventDefault === "function") evento.preventDefault();
   }
 
@@ -108,7 +110,6 @@
     window.addEventListener("unhandledrejection", enRechazo);
   }
 
-  /* Captura la salida real de stdout/stderr del programa Go. */
   function capturarSalidaGo() {
     var fs = globalThis.fs;
     if (!fs || typeof fs.writeSync !== "function") return;
@@ -127,14 +128,12 @@
     };
   }
 
-  /* Emite la última línea de stdout si no terminaba en salto de línea. */
   function vaciarPendiente() {
     if (!pendiente) return;
     logLine("GO", pendiente);
     pendiente = "";
   }
 
-  /* Versión de Go leída de la propia build info del binario WASM. */
   function versionGo(bytes) {
     var lon = Math.min(bytes.byteLength, 4 * 1024 * 1024);
     var trozo = 32 * 1024;
@@ -147,17 +146,213 @@
     return m ? m[0] : null;
   }
 
+  /* ---------- Pintado de estado real ---------- */
+
+  function finHex(texto) { return "0x" + String(texto || "00000000").toUpperCase(); }
+
+  function pintarRegistros(snap) {
+    REGISTROS.forEach(function (par) {
+      setText(par[0], finHex(snap.registros[par[1]]));
+    });
+    setText("reg-cpsr", finHex(snap.cpsr) + " " + snap.banderas);
+  }
+
+  function pintarDesensamblado(snap) {
+    var nodo = el("disassembly");
+    if (!nodo) return;
+    while (nodo.firstChild) nodo.removeChild(nodo.firstChild);
+    var pc = parseInt(snap.pc, 16);
+    var bytes = "";
+    try { bytes = motor.memoria("0x" + pc.toString(16), snap.modo === "thumb16" ? 2 : 4); } catch (e) { bytes = ""; }
+    var partes = [
+      ["disasm__addr", snap.pc],
+      ["disasm__bytes", bytes.match(/.{1,2}/g) ? bytes.match(/.{1,2}/g).join(" ") : bytes],
+      ["disasm__op", snap.desensamblado.split(" ")[0]],
+      ["disasm__args", snap.desensamblado.split(" ").slice(1).join(" ")]
+    ];
+    partes.forEach(function (par) {
+      var span = document.createElement("span");
+      span.className = par[0];
+      span.textContent = par[1];
+      nodo.appendChild(span);
+    });
+    var caret = document.createElement("span");
+    caret.className = "disasm__caret";
+    caret.setAttribute("aria-hidden", "true");
+    caret.textContent = "\u25C6";
+    nodo.appendChild(caret);
+  }
+
+  function pintarMemoria(snap) {
+    var nodo = el("memory-dump");
+    if (!nodo || !motor) return;
+    while (nodo.firstChild) nodo.removeChild(nodo.firstChild);
+    var pc = parseInt(snap.pc, 16);
+    var base = Math.max(0, (pc & ~0x1F));
+    var hexBytes;
+    try { hexBytes = motor.memoria("0x" + base.toString(16), 128); } catch (e) { return; }
+    var bytes = [];
+    for (var i = 0; i < hexBytes.length; i += 2) bytes.push(parseInt(hexBytes.slice(i, i + 2), 16));
+    for (var fila = 0; fila < bytes.length; fila += 16) {
+      var trozo = bytes.slice(fila, fila + 16);
+      var filaNodo = document.createElement("div");
+      filaNodo.className = "mem-row";
+      var dir = document.createElement("span");
+      dir.className = "mem-row__addr";
+      dir.textContent = (base + fila).toString(16).toUpperCase().padStart(8, "0");
+      var hexa = document.createElement("span");
+      hexa.className = "mem-row__hex";
+      hexa.textContent = trozo.map(function (b) { return b.toString(16).toUpperCase().padStart(2, "0"); }).join(" ");
+      var ascii = document.createElement("span");
+      ascii.className = "mem-row__ascii";
+      ascii.textContent = trozo.map(function (b) {
+        return (b >= 32 && b < 127) ? String.fromCharCode(b) : ".";
+      }).join(" ");
+      filaNodo.appendChild(dir);
+      filaNodo.appendChild(hexa);
+      filaNodo.appendChild(ascii);
+      nodo.appendChild(filaNodo);
+    }
+  }
+
+  function pintarEventos(snap) {
+    var eventos = snap.eventos || [];
+    for (var i = eventosVistos; i < eventos.length; i++) {
+      logLine(eventos[i].categoria, eventos[i].mensaje);
+    }
+    eventosVistos = eventos.length;
+  }
+
+  function pintarContadores(snap) {
+    setText("counter-cycles", String(snap.pasos));
+    setText("counter-ipc", "1.00");
+    setText("counter-threads", "1 · mono-hilo");
+    setText("tick-value", "0x" + (snap.pasos & 0xFFFF).toString(16).toUpperCase().padStart(4, "0"));
+    var simbolos = snap.simbolos || {};
+    var claves = Object.keys(simbolos).filter(function (k) { return k !== "entrada" && k !== "bucle" && k !== "fin"; });
+    var resumen = claves.slice(0, 3).map(function (k) {
+      try { return k + "=" + motor.leerSimbolo(k); } catch (e) { return k + "=—"; }
+    }).join("  ");
+    setText("control-estado", "pasos=" + snap.pasos + (resumen ? " · " + resumen : ""));
+  }
+
+  function aplicarEstado(texto) {
+    if (!texto) return;
+    if (texto.indexOf("error:") === 0) { fallar(texto); return; }
+    try {
+      estado = JSON.parse(texto);
+    } catch (e) {
+      fallar("instantánea no válida: " + mensaje(e));
+      return;
+    }
+    if (estado.error) { fallar(estado.error); return; }
+    pintarRegistros(estado);
+    pintarDesensamblado(estado);
+    pintarMemoria(estado);
+    pintarEventos(estado);
+    pintarContadores(estado);
+    setText(ID_ENGINE_STATE, "js/wasm · " + estado.modo + " · " + estado.estado);
+    var led = el(ID_ENGINE_LED);
+    if (led) {
+      led.classList.remove("led--amber", "led--error");
+      led.classList.add("led--green");
+      led.style.background = "";
+      led.style.boxShadow = "";
+    }
+  }
+
+  /* ---------- Controles ---------- */
+
+  var cargandoDemo = false;
+  function cargarDemo(id) {
+    if (!motor || !window.NucleoDemos || cargandoDemo) return;
+    cargandoDemo = true;
+    var catalogo = window.NucleoDemos;
+    catalogo.cargar(id).then(function (resultado) {
+      var respuesta = motor.cargar(resultado.json);
+      aplicarEstado(respuesta);
+      logLine("DEMO", resultado.demo.nombre + " (" + resultado.demo.bundle + ") cargada");
+      setText("selected-app", resultado.demo.nombre);
+      setText("selected-bundle", resultado.demo.bundle);
+      setText("device-meta", "320×568 · @2x · " + catalogo.lista.length + " DEMOS");
+      setText("hint-registers", "BANCO DE REGISTROS · valores reales del motor ARMv7");
+      setText("hint-memory", "VOLCADO DE MEMORIA · 16 BYTES / LÍNEA · memoria real");
+      setText("hint-pipeline", "CONTADORES REALES · intérprete, un solo hilo (D5/D6)");
+      setText("footer-note", "memoria y registros leídos del motor js/wasm");
+      setText("disclaimer", "Emulación real activa: el código ARMv7 se ejecuta en Go/WASM y el debugger refleja su estado. Un solo hilo cooperativo.");
+      if (window.NucleoUI && typeof window.NucleoUI.selectApp === "function") {
+        window.NucleoUI.selectApp(resultado.demo.nombre);
+      }
+      cargandoDemo = false;
+    }).catch(function (err) {
+      cargandoDemo = false;
+      fallar("cargar demo: " + mensaje(err));
+    });
+  }
+
+  var DEMOS_POR_APP = {
+    "HUD": "hud", "Bloc": "bloc", "Crono": "bucles-thumb", "Calcula": "calcula",
+    "Terminal": "terminal", "Galería": "bloc", "Tono": "terminal", "Brújula": "bucles-thumb",
+    "Señal": "senal", "Mapa": "mapa", "Ajustes": "bloc", "Archivo": "archivo"
+  };
+
+  function initControles() {
+    var selector = el(ID_DEMO_SELECT);
+    window.NucleoDemoSeleccionado = function (nombre) {
+      var id = DEMOS_POR_APP[nombre];
+      if (!id) return;
+      if (selector) selector.value = id;
+      cargarDemo(id);
+    };
+    if (selector) {
+      selector.addEventListener("change", function () { cargarDemo(selector.value); });
+    }
+    [["btn-cargar", function () { cargarDemo(selector ? selector.value : "hud"); }],
+     ["btn-ejecutar", function () {
+        if (!motor) return;
+        aplicarEstado(motor.ejecutar(2000));
+        logLine("CPU", "lote de ejecución completado");
+     }],
+     ["btn-paso", function () {
+        if (!motor) return;
+        aplicarEstado(motor.paso(1));
+     }],
+     ["btn-reiniciar", function () {
+        if (!motor) return;
+        eventosVistos = 0;
+        aplicarEstado(motor.reiniciar());
+        logLine("SYS", "máquina reiniciada");
+     }]
+    ].forEach(function (par) {
+      var boton = el(par[0]);
+      if (boton) boton.addEventListener("click", par[1]);
+    });
+  }
+
+  /* ---------- Arranque del módulo ---------- */
+
+  function esperarMotor(intentos) {
+    if (globalThis.NucleoMotor) {
+      motor = globalThis.NucleoMotor;
+      logLine("WASM", "motor real disponible");
+      initControles();
+      cargarDemo("hud");
+      return;
+    }
+    if (intentos <= 0) { fallar("window.NucleoMotor no apareció tras el arranque"); return; }
+    globalThis.setTimeout(function () { esperarMotor(intentos - 1); }, 50);
+  }
+
   function arrancar() {
     if (typeof globalThis.Go !== "function") {
       fallar("Go() no disponible: falta wasm_exec.js");
       return;
     }
-
-    setText(ID_ENGINE_STATE, "js/wasm · cargando sonda…");
+    setText(ID_ENGINE_STATE, "js/wasm · cargando motor…");
     capturarSalidaGo();
 
     Promise.resolve()
-      .then(function () { return fetch(MODULE_URL); })
+      .then(function () { return fetch(MODULE_URL, { cache: "no-store" }); })
       .then(function (resp) {
         if (!resp.ok) throw new Error("HTTP " + resp.status + " al descargar " + MODULE_URL);
         return resp.arrayBuffer();
@@ -166,37 +361,16 @@
         logLine("WASM", "módulo descargado (" + bytes.byteLength + " bytes)");
         var version = versionGo(bytes);
         logLine("GO", version ? "versión " + version : "versión no detectable en el módulo");
-
         var go = new globalThis.Go();
         return WebAssembly.instantiate(bytes, go.importObject).then(function (resultado) {
-          logLine("WASM", "sonda cargada");
-          if (falloActivo) return; // un error global previo no se disfraza de éxito
-
-          var ui = window.NucleoUI;
-          if (ui && typeof ui.setEngineState === "function") {
-            ui.setEngineState("js/wasm · sonda activa", "ok");
-          } else {
-            setText(ID_ENGINE_STATE, "js/wasm · sonda activa");
-          }
-          var led = el(ID_ENGINE_LED);
-          if (led) {
-            led.classList.remove("led--amber", "led--error");
-            led.classList.add("led--green");
-            led.style.background = "";
-            led.style.boxShadow = "";
-          }
-
-          var ejecucion;
-          try {
-            ejecucion = go.run(resultado.instance);
-          } catch (err) {
-            fallar("ejecución Go: " + mensaje(err));
-            return;
-          }
+          if (falloActivo) return;
+          logLine("WASM", "módulo instanciado");
+          var ejecucion = go.run(resultado.instance);
+          esperarMotor(100);
           if (ejecucion && typeof ejecucion.then === "function") {
-            ejecucion
-              .then(function () { vaciarPendiente(); logLine("GO", "programa terminado"); })
-              .catch(function (err) { fallar("ejecución Go: " + mensaje(err)); });
+            ejecucion.then(function () { vaciarPendiente(); }).catch(function (err) {
+              fallar("ejecución Go: " + mensaje(err));
+            });
           }
         });
       })

@@ -1,0 +1,16 @@
+{
+  "id": "demo.nucleo.mapa",
+  "bundle": "demo.nucleo.mapa",
+  "version": "1.0.0",
+  "entry": "0x8000",
+  "modo": "a32",
+  "segments": [
+    {"addr": "0x8000", "data": "0400a0e30910a0e3010050e10120a0a30220a0b3000051e10730a0c30830a0d3015ca0e3082085e50c3085e5000000ef"},
+    {"addr": "0x0100", "data": "00000000000000000000000000000000"}
+  ],
+  "simbolos": {
+    "entrada": "0x8000",
+    "menor": "0x0108",
+    "mayor": "0x010c"
+  }
+}

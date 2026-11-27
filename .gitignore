@@ -1,5 +1,6 @@
 # Artefactos de compilación
 build/
+/nucleo
 
 # Herramientas y cachés locales
 node_modules/

@@ -1,0 +1,127 @@
+// Verificación funcional end-to-end del motor real mediante CDP directo.
+// Comprueba que el WASM cargó, que la demo se ejecutó y que el debugger
+// muestra registros, memoria y desensamblado procedentes del emulador.
+// Uso: node scripts/engine-check.mjs [url]
+const url = process.argv[2] || 'http://127.0.0.1:8765/';
+const targets = await (await fetch('http://127.0.0.1:9222/json/list')).json();
+const page = targets.find((t) => t.type === 'page');
+if (!page) throw new Error('No hay target de tipo page en 9222/json/list');
+
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+const pending = new Map();
+const listeners = new Map();
+let seq = 0;
+
+ws.addEventListener('message', (e) => {
+  const m = JSON.parse(e.data);
+  if (m.id && pending.has(m.id)) {
+    pending.get(m.id)(m);
+    pending.delete(m.id);
+    return;
+  }
+  if (m.method && listeners.has(m.method)) {
+    for (const fn of listeners.get(m.method)) fn(m.params);
+  }
+});
+await new Promise((resolve, reject) => {
+  ws.addEventListener('open', resolve, { once: true });
+  ws.addEventListener('error', reject, { once: true });
+});
+const send = (method, params = {}) => new Promise((resolve, reject) => {
+  const id = ++seq;
+  pending.set(id, (m) => (m.error ? reject(new Error(JSON.stringify(m.error))) : resolve(m.result)));
+  ws.send(JSON.stringify({ id, method, params }));
+});
+const on = (method, fn) => {
+  if (!listeners.has(method)) listeners.set(method, new Set());
+  listeners.get(method).add(fn);
+};
+const evaluar = async (expression) => {
+  const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+  if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
+  return r.result.value;
+};
+
+const errores = [];
+on('Runtime.exceptionThrown', ({ exceptionDetails }) => errores.push(exceptionDetails?.exception?.description ?? exceptionDetails?.text ?? 'excepción'));
+on('Log.entryAdded', ({ entry }) => { if (entry.level === 'error') errores.push(entry.text); });
+
+await send('Runtime.enable');
+await send('Log.enable');
+await send('Page.enable');
+await send('Network.enable');
+await send('Network.setCacheDisabled', { cacheDisabled: true });
+await send('Page.navigate', { url });
+
+// Esperar a que Go registre el motor y cargue la demo inicial.
+let listo = false;
+for (let i = 0; i < 120; i++) {
+  listo = await evaluar(`(() => {
+    var e = document.getElementById('control-estado');
+    return !!(window.NucleoMotor && e && e.textContent && e.textContent.indexOf('pasos=') !== -1);
+  })()`);
+  if (listo) break;
+  await new Promise((r) => setTimeout(r, 100));
+}
+
+// Ejecutar un lote completo desde el botón real de la interfaz.
+await evaluar(`document.getElementById('btn-ejecutar').click()`);
+await new Promise((r) => setTimeout(r, 250));
+
+const observado = await evaluar(`(() => {
+  const t = (id) => { const n = document.getElementById(id); return n ? n.textContent : null; };
+  const snap = window.NucleoMotor ? JSON.parse(window.NucleoMotor.estado()) : null;
+  return {
+    motor: typeof window.NucleoMotor,
+    version: window.NucleoMotor ? window.NucleoMotor.version() : null,
+    engineState: t('engine-state'),
+    controlEstado: t('control-estado'),
+    regR0: t('reg-r0'),
+    regR1: t('reg-r1'),
+    regPC: t('reg-pc'),
+    regCPSR: t('reg-cpsr'),
+    desasm: t('disassembly'),
+    filasMemoria: document.querySelectorAll('#memory-dump .mem-row').length,
+    lineasLog: document.querySelectorAll('#boot-log li').length,
+    hintRegistros: t('hint-registers'),
+    snap: snap && { pasos: snap.pasos, estado: snap.estado, modo: snap.modo, terminada: snap.terminada,
+                    simbolos: snap.simbolos, banderas: snap.banderas, desensamblado: snap.desensamblado }
+  };
+})()`);
+
+// Segunda fase: seleccionar un icono del launcher carga su demo real.
+await evaluar(`window.NucleoUI.selectApp('Señal')`);
+await new Promise((r) => setTimeout(r, 300));
+await evaluar(`document.getElementById('btn-ejecutar').click()`);
+await new Promise((r) => setTimeout(r, 300));
+const segunda = await evaluar(`(() => ({
+  controlEstado: document.getElementById('control-estado').textContent,
+  lsl: window.NucleoMotor.leerSimbolo('lsl'),
+  rrx: window.NucleoMotor.leerSimbolo('rrx'),
+  app: document.getElementById('selected-app').textContent,
+  bundle: document.getElementById('selected-bundle').textContent
+}))()`);
+
+const constMotor = observado.motor === 'object';
+const estadoOk = observado.snap && observado.snap.pasos === 46 && observado.snap.terminada === true;
+const realOk = observado.regR0 === '0x00000000' && observado.regR1 === '0x00000037' &&
+  observado.controlEstado && observado.controlEstado.indexOf('resultado=00000037') !== -1;
+const uiOk = observado.filasMemoria === 8 && observado.desasm && observado.desasm.length > 0 &&
+  observado.hintRegistros && observado.hintRegistros.indexOf('reales') !== -1;
+const launcherOk = segunda.lsl === '0000000C' && segunda.rrx === '00000001' &&
+  segunda.app === 'Señal' && segunda.bundle === 'demo.nucleo.senal';
+const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && errores.length === 0;
+
+console.log(JSON.stringify({
+  listo, motor: observado.motor, version: observado.version,
+  engineState: observado.engineState, controlEstado: observado.controlEstado,
+  registros: { r0: observado.regR0, r1: observado.regR1, pc: observado.regPC, cpsr: observado.regCPSR },
+  desasm: observado.desasm, filasMemoria: observado.filasMemoria,
+  lineasLog: observado.lineasLog, snap: observado.snap,
+  launcher: segunda,
+  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, sinErrores: errores.length === 0 },
+  errores, ok, url,
+}, null, 2));
+
+ws.close();
+process.exitCode = ok ? 0 : 1;

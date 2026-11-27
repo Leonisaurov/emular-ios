@@ -1,0 +1,16 @@
+{
+  "id": "demo.nucleo.archivo",
+  "bundle": "demo.nucleo.archivo",
+  "version": "1.0.0",
+  "entry": "0x8000",
+  "modo": "a32",
+  "segments": [
+    {"addr": "0x8000", "data": "010ca0e31110a0e32220a0e33330a0e30e00a0e80010a0e30020a0e30030a0e3010ca0e30e00b0e8043080e5000000ef"},
+    {"addr": "0x0100", "data": "00000000000000000000000000000000"}
+  ],
+  "simbolos": {
+    "entrada": "0x8000",
+    "bloque": "0x0100",
+    "resultado": "0x0110"
+  }
+}

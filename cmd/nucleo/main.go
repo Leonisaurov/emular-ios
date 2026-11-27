@@ -14,6 +14,7 @@ import (
 	"nucleo/core"
 	"nucleo/cpu"
 	"nucleo/loader"
+	"nucleo/maquina"
 )
 
 const (
@@ -48,32 +49,27 @@ func ejecutar() error {
 		return fmt.Errorf("leer demo %q: %w", ruta, err)
 	}
 
-	cargador := &loader.Cargador{}
-	imagen, err := cargador.Cargar(datos)
-	if err != nil {
+	m := maquina.Nueva(uint32(*tamanoMemoria))
+	if err := m.Cargar(datos); err != nil {
 		return fmt.Errorf("cargar demo %q: %w", ruta, err)
 	}
-
-	diag := &core.RegistroEventos{}
-	memoria := core.NuevaMemoriaPlana(uint32(*tamanoMemoria), diag)
-	if err := cargador.Aplicar(imagen, memoria, diag); err != nil {
-		return fmt.Errorf("aplicar imagen a memoria: %w", err)
-	}
-
-	registros := &core.Registros{}
-	registros.R[15] = imagen.Entrada
-	interpretador := cpu.NuevoInterpretador(registros, memoria, diag)
-	interpretador.Thumb = *modoThumb
+	imagen := m.Imagen
+	memoria := m.Memoria
+	registros := m.Registros
+	diag := m.Diag
+	// -thumb fuerza el modo; si no, se respeta el campo "modo" de la demo.
+	thumb := *modoThumb || imagen.Modo == "thumb16"
+	m.CPU.Thumb = thumb
 
 	fmt.Printf("demo: %s\n", ruta)
 	fmt.Printf("entrada: 0x%08X\n", imagen.Entrada)
 	fmt.Printf("memoria: %d bytes\n", memoria.Tamano())
-	fmt.Printf("modo: %s\n", modo(*modoThumb))
+	fmt.Printf("modo: %s\n", modo(thumb))
 	fmt.Println("simbolos:")
 	imprimirSimbolos(imagen.Simbolos)
 	fmt.Printf("segmentos: %d\n", len(imagen.Segmentos))
 
-	pasos, ejecutados, causaParada := trazar(interpretador, registros, *maxPasos, diag, *detenerTrampa)
+	pasos, ejecutados, causaParada := trazar(m, *maxPasos, *detenerTrampa)
 
 	fmt.Println("resumen:")
 	fmt.Printf("  pasos=%d ejecutados=%d omitidos=%d\n", pasos, ejecutados, pasos-ejecutados)
@@ -91,16 +87,18 @@ func ejecutar() error {
 // explícitos: nunca se cuenta como ejecutado un paso que no lo fue. Con
 // detenerTrampa, la primera instrucción no implementada detiene la traza con
 // causa "trampa" en vez de inventar ejecución posterior.
-func trazar(interpretador *cpu.Interpretador, registros *core.Registros, maxPasos int, diag *core.RegistroEventos, detenerTrampa bool) (int, int, string) {
+func trazar(m *maquina.Maquina, maxPasos int, detenerTrampa bool) (int, int, string) {
 	if maxPasos < 0 {
 		maxPasos = 0
 	}
+	registros := m.Registros
+	diag := m.Diag
 	pasos := 0
 	ejecutados := 0
 	causa := "limite-de-pasos"
 	for paso := 1; paso <= maxPasos; paso++ {
 		pc := registros.R[15]
-		err := interpretador.Paso()
+		err := m.Paso()
 		pasos++
 		estado := "ok"
 		if err != nil {
@@ -124,6 +122,11 @@ func trazar(interpretador *cpu.Interpretador, registros *core.Registros, maxPaso
 		if err != nil {
 			causa = fmt.Sprintf("error-en-paso-%d", paso)
 			fmt.Printf("  aviso: se detiene tras %v en 0x%08X; el paso NO se contó como ejecutado\n", err, pc)
+			break
+		}
+		if m.Instantanea().Terminada {
+			causa = "svc-salir"
+			fmt.Printf("  aviso: la demo terminó con SVC #0 en 0x%08X\n", pc)
 			break
 		}
 	}

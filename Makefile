@@ -1,4 +1,4 @@
-.PHONY: build-js build-wasi test verificar
+.PHONY: build-js build-wasi test verificar verificar-ui verificar-todo
 
 build-js:
 	./scripts/build.sh js
@@ -10,3 +10,9 @@ test:
 	./scripts/test.sh
 
 verificar: build-js build-wasi test
+
+verificar-ui:
+	node scripts/cdp-check.mjs
+	node scripts/engine-check.mjs
+
+verificar-todo: verificar verificar-ui

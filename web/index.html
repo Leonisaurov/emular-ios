@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Interfaz de laboratorio para el futuro emulador de iPhone en Go/WASM. Maqueta visual sin emulación real.">
+  <meta name="description" content="Laboratorio de emulación iOS en Go/WASM: intérprete ARMv7 real con debugger, memoria y HLE.">
   <title>Núcleo · Laboratorio de emulación iOS</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="responsive.css">
@@ -234,6 +234,26 @@
       </div>
 
       <div class="instrument__frame">
+        <!-- Controles reales del motor -->
+        <div class="controles" role="group" aria-label="Controles del motor de emulación">
+          <label class="controles__label" for="demo-select">DEMO</label>
+          <select class="controles__select" id="demo-select" name="demo" aria-label="Demo a ejecutar">
+            <option value="hud">HUD · suma 1..10</option>
+            <option value="bloc">Bloc · lógicas</option>
+            <option value="calcula">Calcula · MUL/MLA</option>
+            <option value="terminal">Terminal · HLE write</option>
+            <option value="bucles-thumb">Crono · Thumb16</option>
+            <option value="senal">Señal · desplazamientos</option>
+            <option value="mapa">Mapa · saltos condicionales</option>
+            <option value="archivo">Archivo · LDM/STM</option>
+          </select>
+          <button class="controles__btn" type="button" id="btn-cargar">Cargar</button>
+          <button class="controles__btn controles__btn--primary" type="button" id="btn-ejecutar">Ejecutar</button>
+          <button class="controles__btn" type="button" id="btn-paso">Paso</button>
+          <button class="controles__btn" type="button" id="btn-reiniciar">Reiniciar</button>
+          <span class="controles__estado" id="control-estado" aria-live="polite">sin ejecución</span>
+        </div>
+
         <!-- Pestañas -->
         <div class="tabs" id="panel-tabs" role="tablist" aria-label="Vistas de instrumentación">
           <button class="tab is-active" type="button" role="tab" id="tab-registers" aria-controls="panel-registers" aria-selected="true" tabindex="0">REGISTROS</button>
@@ -247,7 +267,7 @@
 
           <!-- REGISTROS -->
           <div class="panel is-active" id="panel-registers" role="tabpanel" aria-labelledby="tab-registers" tabindex="0">
-            <div class="panel__hint">BANCO DE REGISTROS · ARMv7 A32/Thumb · valores de muestra</div>
+            <div class="panel__hint" id="hint-registers">BANCO DE REGISTROS · ARMv7 A32/Thumb · esperando motor</div>
             <div class="reg-grid" id="register-grid">
               <div class="reg"><span class="reg__name">r0</span><span class="reg__value" id="reg-r0">0x000102A4</span></div>
               <div class="reg"><span class="reg__name">r1</span><span class="reg__value" id="reg-r1">0x016FD3A0</span></div>
@@ -275,7 +295,7 @@
 
           <!-- MEMORIA -->
           <div class="panel" id="panel-memory" role="tabpanel" aria-labelledby="tab-memory" tabindex="0" hidden>
-            <div class="panel__hint">VOLCADO DE MEMORIA · 16 BYTES / LÍNEA · ASCII</div>
+            <div class="panel__hint" id="hint-memory">VOLCADO DE MEMORIA · 16 BYTES / LÍNEA · ASCII</div>
             <div class="mem-dump" id="memory-dump">
               <div class="mem-row"><span class="mem-row__addr">016FD3A0</span><span class="mem-row__hex">C3 A4 02 01 01 00 00 00 B0 D3 6F 01 08 00 00 00</span><span class="mem-row__ascii">. . . . . . . . . . o . . . . .</span></div>
               <div class="mem-row"><span class="mem-row__addr">016FD3B0</span><span class="mem-row__hex">44 65 6D 6F 2F 48 55 44 00 00 00 00 00 00 00 00</span><span class="mem-row__ascii">D e m o / H U D . . . . . . . . .</span></div>
@@ -294,7 +314,7 @@
 
           <!-- PIPELINE -->
           <div class="panel" id="panel-pipeline" role="tabpanel" aria-labelledby="tab-pipeline" tabindex="0" hidden>
-            <div class="panel__hint">ESTADO DEL PIPELINE · 5 ETAPAS · ilustrativo · no modelado</div>
+            <div class="panel__hint" id="hint-pipeline">ESTADO DEL PIPELINE · intérprete · contadores reales</div>
             <div class="pipeline" id="pipeline-view">
               <div class="pipe-stage"><span class="pipe-stage__id">IF</span><span class="pipe-stage__code">ldr r1, [r0,#8]</span><span class="pipe-stage__bar"><i style="width:78%"></i></span></div>
               <div class="pipe-stage"><span class="pipe-stage__id">ID</span><span class="pipe-stage__code">mov r4, r1</span><span class="pipe-stage__bar"><i style="width:92%"></i></span></div>
@@ -346,7 +366,7 @@
         <div class="instrument__footer">
           <span id="tick-label">LATIDO</span>
           <span class="instrument__footer-value" id="tick-value">0x0000</span>
-          <span class="instrument__footer-note">datos ilustrativos · sin emulación real</span>
+          <span class="instrument__footer-note" id="footer-note">esperando al motor js/wasm</span>
         </div>
       </div>
 
@@ -361,6 +381,7 @@
 
   <script src="app.js"></script>
   <script src="wasm_exec.js"></script>
+  <script src="demos.js"></script>
   <script src="arranque.js"></script>
 </body>
 </html>

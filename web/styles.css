@@ -506,6 +506,44 @@ body[data-layout="debug"] .device-column { display: none; }
   overflow: hidden;
   box-shadow: 0 18px 40px rgba(0,0,0,.28), 0 0 0 1px rgba(0,0,0,.4);
 }
+.controles {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--sunken);
+}
+.controles__label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .13em;
+  color: var(--text-mute);
+}
+.controles__select,
+.controles__btn {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 6px 9px;
+  cursor: pointer;
+}
+.controles__select { max-width: 100%; }
+.controles__btn:hover { border-color: var(--amber); color: var(--amber-hi); }
+.controles__btn:focus-visible,
+.controles__select:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.controles__btn--primary { border-color: var(--green-dim); color: var(--green); }
+.controles__estado {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
 .tabs {
   display: flex;
   overflow-x: auto;

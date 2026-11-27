@@ -1,0 +1,16 @@
+{
+  "id": "demo.nucleo.senal",
+  "bundle": "demo.nucleo.senal",
+  "version": "1.0.0",
+  "entry": "0x8000",
+  "modo": "a32",
+  "segments": [
+    {"addr": "0x8000", "data": "0310a0e30141a0e16150a0e1010ca0e3084080e50c5080e5000000ef"},
+    {"addr": "0x0100", "data": "00000000000000000000000000000000"}
+  ],
+  "simbolos": {
+    "entrada": "0x8000",
+    "lsl": "0x0108",
+    "rrx": "0x010c"
+  }
+}

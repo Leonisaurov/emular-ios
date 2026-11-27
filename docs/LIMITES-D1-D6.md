@@ -76,9 +76,14 @@ ok  	nucleo/maquina	0.084s
 - **D3 (fase propia) cerrada**: el IPA propio con `LC_LOAD_DYLIB` se ejecuta
   con dyld real sobre proveedores HLE; `engine-check` verifica 2 dependencias
   resueltas, 5 enlaces y los mensajes `Hi`/`UI listo`.
-- Sigue sin ejecutarse un **IPA de terceros**: haría falta que el usuario
-  aportara un binario obtenido legalmente y descifrado por su titular. El
-  proyecto no elude FairPlay ni distribuye binarios ajenos (`LEGAL.md`).
+- Se encontró y analizó **estructuralmente** un IPA real sin DRM (2011, FAT
+  armv6+armv7, 11 dylibs, 214 símbolos undefined) sin incorporar el binario al
+  repo: [`IPA-REFERENCIA.md`](IPA-REFERENCIA.md). Ese análisis ya corrigió el
+  lector (FAT, magic y `LC_UNIXTHREAD`).
+- Sigue sin **ejecutarse** un IPA de terceros: los 214 undefined exigen
+  proveedores HLE reales y el binario no se redistribuye. Para ejecutarlo haría
+  falta un binario obtenido legalmente y descifrado por su titular; el proyecto
+  no elude FairPlay (`LEGAL.md`).
 
 ## D5 — intérprete para V1/V3 (recompilación a WASM diferida)
 

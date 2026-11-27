@@ -11,7 +11,7 @@
 
 | Capa | Ubicación | Funcionalidad real |
 | --- | --- | --- |
-| CPU | `cpu/decodificador.go`, `cpu/interprete.go`, `cpu/desensamblar.go` | Intérprete ARMv7 A32 y Thumb16: MOV/MVN, ADD/ADC/SUB/SBC/RSB/RSC, AND/ORR/EOR/BIC, CMP/CMN/TST/TEQ, MUL/MLA, LDR/STR/LDRB/STRB/LDRH/STRH/LDRSB/LDRSH con offset inmediato o de registro, pre/post-indexación y writeback, LDM/STM, MRS/MSR, B/BL/BX, SVC y desplazamientos LSL/LSR/ASR/ROR/RRX. Las 15 condiciones ARM se evalúan antes de ejecutar. Thumb16 completo en el subconjunto común y Thumb-2 con BL, B.W, MOV.W (`ThumbExpandImm`), MOVW, MOVT y transferencias inmediatas de palabra, byte y media palabra, con y sin signo, con desplazamiento positivo o negativo, más `LDR.W` con desplazamiento de registro; `I1/I2 = NOT(J XOR S)` en saltos y `imm4:i:imm3:imm8` en MOVW/MOVT. |
+| CPU | `cpu/decodificador.go`, `cpu/interprete.go`, `cpu/desensamblar.go` | Intérprete ARMv7 A32 y Thumb16: MOV/MVN, ADD/ADC/SUB/SBC/RSB/RSC, AND/ORR/EOR/BIC, CMP/CMN/TST/TEQ, MUL/MLA, LDR/STR/LDRB/STRB/LDRH/STRH/LDRSB/LDRSH con offset inmediato o de registro, pre/post-indexación y writeback, LDM/STM, MRS/MSR, B/BL/BX, SVC y desplazamientos LSL/LSR/ASR/ROR/RRX. Las 15 condiciones ARM se evalúan antes de ejecutar. Thumb16 completo en el subconjunto común y Thumb-2 con BL, B.W, MOV.W (`ThumbExpandImm`), MOVW, MOVT, ADD.W/SUB.W con inmediato de 12 bits, familia de registro desplazado (AND, EOR, BIC, ORR, ADD, ADC, SBC, SUB, con bit S), transferencias de palabra/byte/media palabra con y sin signo (desplazamiento positivo, negativo o de registro) y `LDR.W` con registro de offset; `I1/I2 = NOT(J XOR S)` en saltos y `imm4:i:imm3:imm8` en MOVW/MOVT. |
 | Máquina | `maquina/maquina.go`, `maquina/dyld.go` | Estado (`core.Estado`), registros, memoria, carga de imágenes, `Paso`, `Ejecutar` acotado, `Reiniciar`, símbolos, once servicios HLE (`#0`..`#10`) y trampolinas dyld con **enlace perezoso**: arrancan con un SVC marcador y se parchean al primer `BL`, despachando por nombre (`_NSLog`, `_objc_msgSend`, `_malloc`, `_free`, `_memcpy`, `_exit`, `_UIApplicationMain`). Heap simulado e instantánea JSON con `marcos`, `resoluciones`, `dyld_stubs` y `ligadas`. |
 | Carga Mach-O / IPA | `loader/macho.go`, `loader/ipa.go` | Lector estructural de Mach-O ARM de 32 bits little-endian: cabecera, `LC_SEGMENT`, `LC_SYMTAB`, `LC_MAIN`; extrae el ejecutable de un IPA (ZIP `Payload/*.app`), resuelve símbolos `N_SECT` y registra los `N_UNDF` de `LC_SYMTAB`, y traduce segmentos y símbolos a `Imagen`. `loader/dyld.go` asocia los undefined conocidos a proveedores HLE. Sin DRM, sin ejecución automática de binarios de terceros (D3). |
 | Motor WASM | `cmd/engine/main.go` | `window.NucleoMotor` con `version`, `cargar`, `paso`, `ejecutar`, `reiniciar`, `estado`, `memoria`, `desensamblar` y `leerSimbolo`. |
@@ -222,11 +222,12 @@ Los tests modificados y los nuevos están en `cpu/decodificador_test.go`,
 - No hay AArch64 (D1), recompilación a WASM (D5) ni hilos (D6): son fases
   posteriores que exigirían evidencia/benchmark, no trabajo pendiente de esta
   fase.
-- Thumb-2 se admite en `BL`, `B.W`, `MOV.W`, `MOVW`, `MOVT`, transferencias
-  inmediatas de palabra/byte/media palabra con y sin signo (positivas y
-  negativas) y `LDR.W` con desplazamiento de registro; el resto de
-  instrucciones de 32 bits siguen degradándose con evento `no-implementado`,
-  sin ejecutarse por error.
+- Thumb-2 se admite en `BL`, `B.W`, `MOV.W`, `MOVW`, `MOVT`, `ADD.W`/`SUB.W`
+  inmediatos, la familia de registro desplazado (AND/EOR/BIC/ORR/ADD/ADC/
+  SBC/SUB con S) y transferencias de palabra/byte/media palabra con y sin
+  signo (positivas, negativas o de registro); el resto de instrucciones de
+  32 bits siguen degradándose con evento `no-implementado`, sin ejecutarse
+  por error.
 - `wasip1` compila pero no se ejecuta: no hay runtime WASI instalado en el
   entorno. La paridad de instantáneas entre destinos queda como procedimiento
   definido en `VECTORES-DORADOS.md` §5.

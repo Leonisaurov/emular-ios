@@ -73,9 +73,9 @@ func (i *Interpretador) Paso() error {
 		}
 		primera := i.Memoria.Leer16(base)
 		palabra = uint32(primera)
-		// BL/B.W/MOVW/MOVT (11110) y todas las formas de memoria 0xF8xx
-		// (11111) necesitan la segunda media palabra.
-		if primera>>11 >= 0b11110 {
+		// BL/B.W/MOVW/MOVT (11110), memoria 0xF8xx (11111) y el
+		// procesamiento de datos 0xEAxx/0xEBxx necesitan dos media palabras.
+		if primera>>11 >= 0b11110 || primera&0xF800 == 0xE800 {
 			longitud = 4
 			if err := i.comprobarRango(base, 4, "captura32-thumb"); err != nil {
 				i.avanzarDesde(base, 2)

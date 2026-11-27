@@ -260,6 +260,31 @@ func esSoloFlags(opcode uint32) bool {
 	return opcode == 0x8 || opcode == 0x9 || opcode == 0xA || opcode == 0xB
 }
 
+// operacionDatosThumbRegistro traduce el campo opcode (bits 8..5 de la
+// primera media palabra) de la familia Thumb-2 de registro desplazado.
+func operacionDatosThumbRegistro(opcode uint32) Operacion {
+	switch opcode {
+	case 0x0:
+		return OperacionAND
+	case 0x1:
+		return OperacionBIC
+	case 0x4:
+		return OperacionEOR
+	case 0x8:
+		return OperacionADD
+	case 0xA:
+		return OperacionADC
+	case 0xB:
+		return OperacionSBC
+	case 0xC:
+		return OperacionORR
+	case 0xD:
+		return OperacionSUB
+	default:
+		return OperacionNoImplementada
+	}
+}
+
 func verificarDatos(opcode uint32, s bool, rn, rd uint8) string {
 	if esSoloFlags(opcode) {
 		if !s {
@@ -682,6 +707,53 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Desplazamiento:  desplazamiento,
 			Ancho:           forma.ancho,
 			ConSigno:        forma.operacion == OperacionLDRSB || forma.operacion == OperacionLDRSH,
+			SegundoHalfword: true,
+			Valida:          true,
+		}
+	}
+
+	// ADD.W / SUB.W con inmediato de 12 bits (ThumbExpandImm).
+	if base := uint32(primera) & 0xFBF0; base == 0xF100 || base == 0xF1A0 {
+		operacion := OperacionADD
+		if base == 0xF1A0 {
+			operacion = OperacionSUB
+		}
+		bitI := uint32((primera >> 10) & 1)
+		imm3 := uint32((segunda >> 12) & 0x7)
+		rd := uint8((segunda >> 8) & 0xF)
+		imm8 := uint32(segunda & 0xFF)
+		return Instruccion{
+			Operacion:       operacion,
+			Tipo:            OperandoInmediato,
+			Tamano:          4,
+			Condicion:       0xE,
+			Rd:              rd,
+			Rn:              uint8(primera & 0xF),
+			Inmediato:       expandirThumbImm(bitI, imm3, imm8),
+			SegundoHalfword: true,
+			Valida:          true,
+		}
+	}
+
+	// Procesamiento de datos con registro desplazado (0xEA00..0xEBFF):
+	// AND, BIC, ORR, EOR, ADD, ADC, SBC, SUB y sus variantes con S.
+	if primera&0xF800 == 0xE800 {
+		operacion := operacionDatosThumbRegistro((uint32(primera) >> 5) & 0xF)
+		if operacion == OperacionNoImplementada {
+			return noImplementada(4, "opcode de datos Thumb-2 no soportado")
+		}
+		inmediato := (uint32(segunda>>12)&0x7)<<2 | uint32((segunda>>6)&0x3)
+		return Instruccion{
+			Operacion:       operacion,
+			Tipo:            OperandoRegistroDesplazado,
+			Tamano:          4,
+			Condicion:       0xE,
+			Rd:              uint8((segunda >> 8) & 0xF),
+			Rn:              uint8(primera & 0xF),
+			Rm:              uint8(segunda & 0xF),
+			Inmediato:       inmediato,
+			Turno:           uint8((segunda >> 4) & 0x3),
+			ActualizarFlags: (primera>>4)&0x1 == 1,
 			SegundoHalfword: true,
 			Valida:          true,
 		}

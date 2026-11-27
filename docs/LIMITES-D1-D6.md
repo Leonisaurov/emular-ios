@@ -297,8 +297,15 @@ IOS_DEBUG_LOOP=1 tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar 
   La vía siguiente es la inicialización de punteros de función del motor
   `sio2` —sin ella el bucle no llega a las rutinas de renderizado— y el
   valor de retorno que el llamador evalúa, sin forzar ese retorno.
-  No se afirma imagen visible ni app jugable. El proyecto no elude FairPlay
-  (`LEGAL.md`).
+- **Trazado del nivel superior**: el `BL` en `0x9F128` está dentro de una
+  función que usa codificaciones Thumb-2 de datos/registro (`0xF000EBFE`,
+  `0xF000EBCE`, `0xF79DEBCE`) que hoy se tratan como coprocesador/NOP por
+  falta de paridad completa del decodificador. Mientras esas palabras no se
+  decodifiquen con su semántica real, los punteros de función del motor
+  `sio2` no se inicializan y la app no alcanza `glClear`/`glDrawArrays`.
+  Ésa es la vía concreta: completar la paridad Thumb-2 de esa región con una
+  referencia ISA, no inventar llamadas GL. No se afirma imagen visible ni
+  app jugable. El proyecto no elude FairPlay (`LEGAL.md`).
 
 - **Relocaciones externas aplicadas**: el IPA tiene 348 entradas en
   `LC_DYSYMTAB` (`extreloff=0xEC1F0`) que apuntan a punteros `__objc_*` y que

@@ -114,6 +114,81 @@
     });
   }
 
+  /* ---------- Conmutador de vistas ---------- */
+  var LAYOUTS = ["split", "phone", "debug"];
+  var LAYOUT_KEY = "nucleo.layout";
+  var LAYOUT_BUTTONS = {
+    split: "layout-split",
+    phone: "layout-phone",
+    debug: "layout-debug"
+  };
+  var LAYOUT_SHORTCUTS = { "1": "split", "2": "phone", "3": "debug", "Escape": "split" };
+
+  function savedLayout() {
+    try {
+      var value = window.localStorage.getItem(LAYOUT_KEY);
+      return LAYOUTS.indexOf(value) !== -1 ? value : LAYOUTS[0];
+    } catch (error) {
+      return LAYOUTS[0];
+    }
+  }
+
+  function isTextEntry(node) {
+    if (!node) return false;
+    if (node.isContentEditable) return true;
+    var tag = node.tagName;
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+  }
+
+  function isVisible(node) {
+    if (!node || node === document.body || node === document.documentElement) return true;
+    return !!(node.getClientRects && node.getClientRects().length);
+  }
+
+  function setLayout(modo) {
+    if (LAYOUTS.indexOf(modo) === -1 || !document.body) return;
+
+    var previouslyFocused = document.activeElement;
+    var focusWasVisible = isVisible(previouslyFocused);
+
+    document.body.dataset.layout = modo;
+    Object.keys(LAYOUT_BUTTONS).forEach(function (key) {
+      var button = el(LAYOUT_BUTTONS[key]);
+      if (button) button.setAttribute("aria-pressed", key === modo ? "true" : "false");
+    });
+
+    try {
+      window.localStorage.setItem(LAYOUT_KEY, modo);
+    } catch (error) {
+      /* Sin almacenamiento (p. ej. file://) la vista sigue funcionando. */
+    }
+
+    /* Si la vista nueva oculta el elemento con el foco, lo llevamos al
+       botón de la vista activa para que :focus-visible siga siendo visible. */
+    if (focusWasVisible && !isVisible(previouslyFocused)) {
+      var target = el(LAYOUT_BUTTONS[modo]);
+      if (target) target.focus();
+    }
+  }
+
+  function initLayout() {
+    Object.keys(LAYOUT_BUTTONS).forEach(function (key) {
+      var button = el(LAYOUT_BUTTONS[key]);
+      if (button) button.addEventListener("click", function () { setLayout(key); });
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.altKey || event.ctrlKey || event.metaKey || isTextEntry(event.target)) return;
+      var modo = LAYOUT_SHORTCUTS[event.key];
+      if (!modo) return;
+      if (event.key === "Escape" && document.body && document.body.dataset.layout === modo) return;
+      event.preventDefault();
+      setLayout(modo);
+    });
+
+    setLayout(savedLayout());
+  }
+
   /* ---------- Selección de iconos ---------- */
   function selectApp(button) {
     if (!button) return;
@@ -173,13 +248,15 @@
     setText: function (id, text) {
       var node = el(id);
       if (node) node.textContent = text;
-    }
+    },
+    setLayout: setLayout
   });
 
   /* ---------- Arranque ---------- */
   document.addEventListener("DOMContentLoaded", function () {
     updateClocks();
     updateGreeting();
+    initLayout();
     initTabs();
     initApps();
     initTelemetry();

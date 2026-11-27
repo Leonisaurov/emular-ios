@@ -1,0 +1,122 @@
+# Estado ejecutivo del proyecto — Emular/IOS
+
+> Fotografía del estado a 2026-11-27 tras la auditoría R2 de la Fase 0, la
+> auditoría R2 de código y la verificación `make verificar`. Deriva de
+> [`DECISIONES.md`](DECISIONES.md), de los informes de auditoría y del estado
+> observable del directorio. No toma decisiones nuevas: el usuario confirmó D5
+> y D6, por lo que el resumen es **6 CONFIRMADA / 0 ABIERTA**.
+
+## 1. Estado de las fases
+
+| Fase | Nombre | Estado | Base verificable |
+| --- | --- | --- | --- |
+| Fase 0 | Entorno y toolchain | **CERRADA** | Auditoría R2 [`AUDITORIA-FASE0-R2.md`](AUDITORIA-FASE0-R2.md): veredicto `APROBAR`, 0 hallazgos `CONFIRMADO` nuevos; C1–C7 e I6 verificados como reparados/descartados (`:117-121`). Go 1.27.4 y targets `js/wasm` + `wasip1/wasm` confirmados. |
+| Fase 1 | Diseño visible | Servida; sin cierre formal declarado | Launcher + debugger (D4) en `web/`; servidor 8765 vivo y verificado por HTTP (`200 27417`). |
+| Fase 2 | Construcción correcta | **CERRADA sin condición** | `make verificar` pasa sin `FAIL`: dos builds WASM y paquetes `core`, `cpu`, `loader`, `platform` en `ok` (salida literal en §3). [`AUDITORIA-CODIGO-R2.md`](AUDITORIA-CODIGO-R2.md) (120 líneas) dio veredicto `APROBAR` con 0 hallazgos `CONFIRMADO` nuevos: no queda ninguna condición pendiente. |
+| Fase 3 | Funcionalidad | **En curso** | `cmd/nucleo` (ejecutor end-to-end), `testdata/demo_v1.json`, `web/arranque.js` + `wasm_exec.js`, [`CONTRATO-UI.md`](CONTRATO-UI.md) y [`VECTORES-DORADOS.md`](VECTORES-DORADOS.md). Puede avanzar con intérprete y mono-hilo: D5 y D6 están `CONFIRMADA`. |
+
+Regla de paso (ver [`VISION.md`](VISION.md)): D1–D6 están `CONFIRMADA`
+(**6 CONFIRMADA / 0 ABIERTA**). Fase 3 puede avanzar con intérprete (D5) y un
+solo hilo cooperativo (D6) sin esperar decisiones pendientes; la recompilación
+a WASM y los hilos quedan como fases posteriores que exigen evidencia.
+
+## 2. Auditorías
+
+- [`AUDITORIA-FASE0.md`](AUDITORIA-FASE0.md) (168 líneas): ronda 1; hallazgos
+  C1–C7, aplicados posteriormente por los dueños.
+- [`AUDITORIA-FASE0-R2.md`](AUDITORIA-FASE0-R2.md) (126 líneas): ronda 2,
+  adversarial, sobre las reparaciones. **Veredicto `APROBAR`**: 0 hallazgos
+  `CONFIRMADO` nuevos, C1–C7 e I6 verificados como reparados/descartados.
+  Quedan preguntas `INCIERTO` informativas (I1 en `FRAMEWORKS.md:139`), que no
+  bloquean el cierre. **Fase 0: CERRADA.**
+- [`AUDITORIA-CODIGO.md`](AUDITORIA-CODIGO.md) (126 líneas): ronda 1 de la
+  auditoría de código; sus hallazgos constan en ese documento.
+- [`AUDITORIA-CODIGO-R2.md`](AUDITORIA-CODIGO-R2.md) (120 líneas): ronda 2,
+  adversarial, de la auditoría de código. **Veredicto `APROBAR`**: 3 hallazgos
+  `CONFIRMADO` de la R1 `DESCARTADO` en R2, 0 hallazgos `CONFIRMADO` nuevos y
+  2 `INCIERTO` informativos (N1, N2) que no bloquean. **Fase 2: CERRADA** sin
+  condición.
+
+## 3. Verificación de la Fase 2 — `make verificar`
+
+Comando literal ejecutado:
+
+```
+make verificar
+```
+
+Salida literal:
+
+```
+./scripts/build.sh js
+./scripts/build.sh wasi
+./scripts/test.sh
+?   	nucleo/cmd/nucleo	[no test files]
+?   	nucleo/cmd/sonda	[no test files]
+?   	nucleo/cmd/verificar	[no test files]
+ok  	nucleo/core	(cached)
+ok  	nucleo/cpu	(cached)
+ok  	nucleo/loader	(cached)
+ok  	nucleo/platform	(cached)
+```
+
+Sin `FAIL`: los dos builds WASM se completan y los cuatro paquetes quedan en
+`ok`; `cmd/nucleo`, `cmd/sonda` y `cmd/verificar` declaran `[no test files]`.
+Nota de procedencia: esta salida se reprodujo en el directorio del proyecto; no
+se encontró una copia literal del informe del frente `core` en los archivos
+accesibles. Coincide con los hechos reportados por ese frente y añade la línea
+de `cmd/nucleo`, creada después para la Fase 3.
+
+## 4. Toolchain, perfil `tcr` y servidor
+
+- Go **1.27.4**; targets confirmados con `go tool dist list`: `js/wasm` y
+  `wasip1/wasm`.
+- RAM total del entorno: **764 MiB**. Perfil operativo vigente para operaciones
+  pesadas: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G <cmd>`.
+- Las variables de entorno van precedidas de `env` dentro de `tcr`, por ejemplo:
+  `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env GOOS=js GOARCH=wasm go build ...`.
+- Los scripts invocados por `make verificar` ya aplican ese perfil en su
+  interior, por lo que el objetivo `verificar` no se envuelve de nuevo en `tcr`.
+- Servidor local vivo en el puerto fijo **8765**, arrancado con
+  `python3 -m http.server 8765 --directory web`.
+  Verificación ejecutada:
+  `curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8765/index.html`
+  → salida literal: `200 27417`.
+
+## 5. Entregables de la Fase 2
+
+| # | Entregable | Estado observado |
+| --- | --- | --- |
+| 1 | Esqueleto Go (`go.mod`, `Makefile`, `scripts/`, `cmd/sonda/`) | Presente; artefactos en `build/` |
+| 2 | `core` | `ok` |
+| 3 | `cpu` | `ok` |
+| 4 | `loader` | `ok` |
+| 5 | `platform` | `ok` |
+| — | Arnés `cmd/verificar/` | Presente, `[no test files]` |
+
+## 6. Fase 3 en curso
+
+| Pieza | Ubicación | Estado |
+| --- | --- | --- |
+| Ejecutor end-to-end | `cmd/nucleo/` | Presente, compila; `[no test files]` |
+| Demo propia V1 | `testdata/demo_v1.json` | Presente |
+| Arranque en el navegador | `web/arranque.js`, `web/wasm_exec.js` | Presentes |
+| Contrato de UI | [`CONTRATO-UI.md`](CONTRATO-UI.md) | Documento disponible (230 líneas) |
+| Vectores dorados | [`VECTORES-DORADOS.md`](VECTORES-DORADOS.md) | Documento disponible (238 líneas) |
+
+Notas de la demo en [`NOTAS-DEMO-V1.md`](NOTAS-DEMO-V1.md) (189 líneas) y diseño
+previo en [`DEMO-V1.md`](DEMO-V1.md) (274 líneas). El modo de ejecución (D5:
+intérprete para V1 y V3) y el modelo de hilos (D6: un solo hilo cooperativo)
+están `CONFIRMADA`: Fase 3 avanza sin esperar decisiones abiertas.
+
+## 7. Siguiente paso concreto
+
+1. Fase 2 queda **CERRADA** sin condición: `AUDITORIA-CODIGO-R2.md` dio
+   `APROBAR` con 0 hallazgos `CONFIRMADO` nuevos (120 líneas, verificado con
+   `wc -l docs/*.md`).
+2. Continuar la Fase 3 con `cmd/nucleo` y `testdata/demo_v1.json`, contrastando
+   la salida del debugger con los vectores dorados mediante el intérprete y un
+   solo hilo cooperativo (D5/D6 confirmadas). Solo se planteará recompilación a
+   WASM o hilos si un benchmark lo justifica.
+
+El inventario documental completo está en [`INDICE.md`](INDICE.md).

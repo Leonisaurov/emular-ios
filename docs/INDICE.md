@@ -1,0 +1,80 @@
+# Índice documental — Emular/IOS
+
+Documentos del proyecto. Se mantiene al día cuando se añade, renombra o cambia
+de estado un documento. Los recuentos de líneas de `docs/` se verificaron con
+`wc -l docs/*.md` el 2026-11-27.
+
+| Documento | Líneas | Propósito | Estado |
+| --- | --- | --- | --- |
+| [`../AGENTS.md`](../AGENTS.md) | — | Reglas de trabajo del directorio: decisiones vinculantes, fases, puerto fijo 8765, cola mínima de 8 subagentes, verificación y seguridad. | Marco vigente (actualizado por el orquestador) |
+| [`../README.md`](../README.md) | — | Carta del proyecto: visión, objetivos y no-objetivos, fases, criterios de «hecho», límites legales y glosario. | Marco vigente |
+| [`VISION.md`](VISION.md) | 105 | Visión, principios rectores, fases, criterios de terminación y glosario operativo. | Marco vigente (D1–D6 sincronizadas) |
+| [`DECISIONES.md`](DECISIONES.md) | 50 | Registro ID / decisión / estado / impacto / fecha de D1–D6. | **6 CONFIRMADA / 0 ABIERTA** |
+| [`INDICE.md`](INDICE.md) | 74 | Este índice documental. | Actualizado |
+| [`ESTADO.md`](ESTADO.md) | 116 | Estado ejecutivo: fases, auditorías, `make verificar`, entregables y siguiente paso. | Actualizado |
+| [`ARQUITECTURA.md`](ARQUITECTURA.md) | 242 | Blueprint conceptual: módulos, contratos, flujo de datos e hitos. | Marco vigente |
+| [`CPU.md`](CPU.md) | 236 | Ideas de diseño de la capa de CPU ARMv7 A32+Thumb. | Conceptual, sin código |
+| [`CARGA-HLE.md`](CARGA-HLE.md) | 341 | Carga y arranque HLE: bundle `.app`, Mach-O, `dyld`, runtime Objective-C. | Conceptual, sin código |
+| [`FRAMEWORKS.md`](FRAMEWORKS.md) | 166 | Superficie de frameworks para el primer hito y mapeo a capacidades del navegador. | Conceptual, sin código |
+| [`GO-WASM.md`](GO-WASM.md) | 160 | Restricciones del toolchain Go→WASM y comparativa `js/wasm` frente a `wasip1`. | Conceptual; D1/D2/D5/D6 confirmadas, recompilación diferida |
+| [`IDEAS-EXTERNAS.md`](IDEAS-EXTERNAS.md) | 301 | Catálogo de ideas de proyectos ajenos, etiquetadas `HITO-32` / `DIFERIDO`. | Solo ideas, sin código |
+| [`PLAN-TESTS.md`](PLAN-TESTS.md) | 334 | Plan de tests y criterios de verificación del proyecto. | Vigente |
+| [`VERIFICACION-WASM.md`](VERIFICACION-WASM.md) | 253 | Verificación de los artefactos WASM en los targets confirmados. | Vigente |
+| [`DEMO-V1.md`](DEMO-V1.md) | 274 | Diseño de la demo propia V1 para la Fase 3. | Diseño disponible; Fase 3 avanza con intérprete y mono-hilo (D5/D6) |
+| [`NOTAS-DEMO-V1.md`](NOTAS-DEMO-V1.md) | 189 | Notas de la demo V1 en curso. | Vigente |
+| [`CONTRATO-UI.md`](CONTRATO-UI.md) | 230 | Contrato de la interfaz entre el motor y la UI del navegador. | Fase 3 en curso |
+| [`VECTORES-DORADOS.md`](VECTORES-DORADOS.md) | 238 | Vectores dorados para contrastar la salida de la demo. | Fase 3 en curso |
+| [`LEGAL.md`](LEGAL.md) | 218 | Límites legales y éticos: sin DRM, sin firmware, solo software obtenido legalmente. | Vigente |
+| [`AUDITORIA-FASE0.md`](AUDITORIA-FASE0.md) | 168 | Auditoría R1 de la Fase 0: hallazgos C1–C7. | Reparada; ver R2 |
+| [`AUDITORIA-FASE0-R2.md`](AUDITORIA-FASE0-R2.md) | 126 | Auditoría R2 adversarial de la Fase 0. | `APROBAR`; 0 CONFIRMADO nuevos, C1–C7 e I6 DESCARTADO |
+| [`AUDITORIA-CODIGO.md`](AUDITORIA-CODIGO.md) | 126 | Registro de la auditoría de código (R1). | Hallazgos registrados en el documento |
+| [`AUDITORIA-CODIGO-R2.md`](AUDITORIA-CODIGO-R2.md) | 120 | Auditoría final de código de la Fase 2 (ronda 2 adversarial). | `APROBAR`; 0 hallazgos `CONFIRMADO` nuevos; Fase 2 CERRADA sin condición |
+| [`INFORME-EVIDENCIA.md`](INFORME-EVIDENCIA.md) | 262 | Evidencia ejecutable: comandos literales y sus salidas, sin inventar resultados. | Vigente |
+| [`RUNBOOK.md`](RUNBOOK.md) | 442 | Operaciones repetibles; convenciones `[EJECUTADO]`, `[PROPUESTO]` y `[BLOQUEADO]`. | Vigente |
+
+## Convenciones
+
+- Las rutas son relativas a este directorio (`docs/`).
+- Una decisión confirmada se marca con su ID (D1–D6) y el estado `CONFIRMADA`;
+  6 CONFIRMADA / 0 ABIERTA a 2026-11-27.
+- Los comandos pesados (`go test`, `go build`, `go vet`) usan el perfil vigente
+  `tcr -r 16M -c 2 -H 256M -m 512M -s 2G`; el detalle está en
+  [`ESTADO.md`](ESTADO.md).
+- Los documentos aún no creados se listan sin recuento y con estado `Pendiente`;
+  no se inventa su contenido.
+- Los informes de auditoría son registros históricos: citan el estado vigente en
+  el momento de la revisión y no se reescriben cuando cambia una decisión. El
+  estado vigente es el de [`DECISIONES.md`](DECISIONES.md) y `AGENTS.md`.
+
+## Estado de las decisiones (2026-11-27)
+
+- **D1–D4 CONFIRMADA**: 32-bit ARMv7/A32+Thumb primero con AArch64 diferido;
+  navegador `js/wasm` primario con `wasip1` para CI/tests; demos propias
+  primero con IPA diferidas; launcher + debugger visibles.
+- **D5 y D6 CONFIRMADA**: intérprete para V1 y V3, con recompilación a WASM
+  solo si un benchmark la justifica; un solo hilo cooperativo, con
+  `SharedArrayBuffer` y workers diferidos.
+
+Resumen: **6 CONFIRMADA / 0 ABIERTA**. El detalle está en
+[`DECISIONES.md`](DECISIONES.md); la fotografía de ejecución, en
+[`ESTADO.md`](ESTADO.md).
+
+## Estado de las fases
+
+- Fase 0 — **CERRADA** tras `APROBAR` en la auditoría R2; sin hallazgos
+  `CONFIRMADO` nuevos.
+- Fase 1 — servida en el puerto fijo 8765; sin cierre formal declarado.
+- Fase 2 — **CERRADA** sin condición: `AUDITORIA-CODIGO-R2.md` dio `APROBAR`
+  con 0 hallazgos `CONFIRMADO` nuevos; `make verificar` sin `FAIL`.
+- Fase 3 — en curso: `cmd/nucleo`, demo V1 y contratos de UI/vectores dorados.
+
+## Referencias externas (solo ideas, no código)
+
+- touchHLE — emulación de alto nivel (HLE) de apps iOS tempranas; aviso de no
+  afiliación con Apple; solo software obtenido legalmente; binarios descifrados.
+- arm64js — emulación de sistema ARM64 en WASM.
+- unicorn-wasm, Qiling, iSH, Darling, Rosetta 2, vphone-cli y Corellium —
+  referencias de alto nivel permitidas por [`../AGENTS.md`](../AGENTS.md).
+
+Estas referencias son contexto, no documentos del proyecto y no se copia su
+código.

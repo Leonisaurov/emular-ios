@@ -1,0 +1,19 @@
+{
+  "id": "com.nucleo.demo.v1",
+  "bundle": "demo.nucleo.suma",
+  "version": "1.0.0",
+  "entry": "0x8000",
+  "segments": [
+    {"addr": "0x8000", "data": "2a00a0e30010a0e1012090e0010050e1010000ea013052e2ff04a0e30101a0e1044010e5084080e5044090e5000000e0"},
+    {"addr": "0x00a4", "data": "0a000000000000005400000000000000"}
+  ],
+  "simbolos": {
+    "area_resultados": "0x00a8",
+    "entrada": "0x8000",
+    "fin": "0x8030",
+    "notificar": "0x8034",
+    "registrar": "0x802c",
+    "resultado": "0x00b0",
+    "umbral": "0x00a4"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "com.nucleo.demo.minima",
+  "bundle": "DemoMinima.app",
+  "version": "1.0",
+  "entry": "0x8000",
+  "segments": [
+    {"addr": "0x8000", "data": "01020304"},
+    {"addr": "0x9000", "data": "aabbcc"}
+  ],
+  "simbolos": {
+    "inicio": "0x8000",
+    "fin": "0x9003"
+  }
+}

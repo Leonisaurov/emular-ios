@@ -1,0 +1,10 @@
+# Artefactos de compilación
+build/
+
+# Herramientas y cachés locales
+node_modules/
+.pnpm-store/
+*.log
+
+# Perfiles de depuración
+cdp-profile/

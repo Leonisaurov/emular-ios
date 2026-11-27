@@ -1,0 +1,339 @@
+# Plan de pruebas del emulador de iOS (Go → WASM)
+
+> **Resumen.** Este plano describe, en conceptos y sin código, cómo verificar de
+> forma coherente los paquetes `core`, `cpu`, `loader` y `platform` del
+> emulador, con paridad entre `go test` nativo, `wasip1` y el navegador.
+> Cubre la pirámide de tests, los vectores dorados del subconjunto A32/Thumb
+> del primer hito, su formato y convención de nombres, los criterios de paridad
+> entre los tres destinos, qué se mide (y qué no se mide todavía), la aceptación
+> de V1 (demo propia corriendo con registros y memoria visibles) y el protocolo
+> de reporte de fallos con evidencia reproducible. Respeta D1–D6 (confirmadas):
+> D5 fija el intérprete para V1/V3 con recompilación solo si hay benchmark, y D6
+> fija un solo hilo cooperativo con `SharedArrayBuffer`/workers diferidos. Es un
+> plano de pruebas: sin código ni lectura de código externo.
+
+**Estado:** plano de pruebas, fases 2 y 3. El paquete `core` ya existe en el
+árbol de trabajo (archivos de estado, registros, memoria y diagnóstico); `cpu`,
+`loader` y `platform` son paquetes previstos. Por eso los comandos de la
+sección 7 son los literalmente planeados para cuando existan, y la verificación
+de este entregable es documental (`wc -l`, `head -n 12`).
+
+---
+
+## 0. Alcance, paquetes y decisiones vinculantes
+
+Este plano reparte la verificación por cuatro paquetes. El mapa es de
+responsabilidad, no de nombres de función:
+
+| Paquete | Responsabilidad que se prueba | Frontera que no debe cruzar |
+| --- | --- | --- |
+| `core` | Máquina de estados del motor, banco de registros, memoria de invitado, diagnóstico y contratos compartidos | No decodifica instrucciones ni parsea Mach-O |
+| `cpu` | Decodificación y ejecución A32/Thumb, banderas, instantánea determinista para el debugger | No gestiona hilos ni frameworks (D6: un solo hilo cooperativo) |
+| `loader` | Cabecera y comandos de carga Mach-O de 32 bits, mapa de segmentos, punto de entrada, símbolos resueltos o huecos | No ejecuta código de la imagen |
+| `platform` | Adaptador de host: `PuenteWASM`, puertos de gráficos/entrada/audio/archivos y shell. Hoy representado por `cmd/sonda` y `web` | No contiene lógica de emulación; es el único sitio con `syscall/js` |
+
+Decisiones que fijan el plano:
+
+- **D1 (CONFIRMADA):** ARMv7 de 32 bits, A32 + Thumb. Toda expectativa de
+  registro, dirección y opcode es de 32 bits. AArch64 no tiene vectores aquí.
+- **D2 (CONFIRMADA):** navegador `js/wasm` es el objetivo primario; `wasip1`
+  es el arnés de CI y tests. La paridad entre ambos es obligatoria, no opcional.
+- **D3 (CONFIRMADA):** las fixtures y la demo son propias. No se usan IPA de
+  terceros, ni binarios cifrados, ni dependencias externas en los vectores.
+- **D4 (CONFIRMADA):** launcher y debugger son parte del criterio de «hecho»;
+  por tanto se prueban como superficie observable, no solo como estado interno.
+- **D5 (CONFIRMADA):** intérprete para V1 y V3; recompilación a WASM solo si un
+  benchmark la justifica. Los tests se escriben contra el `ContratoCPU`, nunca
+  contra un backend concreto, para que un futuro backend pueda ejecutarlos sin
+  reescribir las expectativas.
+- **D6 (CONFIRMADA):** un solo hilo cooperativo; `SharedArrayBuffer` y workers
+  diferidos. No se afirma paralelismo; los tests de concurrencia quedan
+  explícitamente fuera de V1.
+
+Regla de oro: **el núcleo (`core`, `cpu`, `loader`) no importa `syscall/js`**.
+Esa es la condición que hace posible la paridad de la sección 3. Si aparece una
+dependencia del navegador en esos paquetes, el fallo se clasifica como del
+cambio, no como divergencia de adaptador.
+
+---
+
+## 1. Pirámide de tests
+
+Cuatro niveles, de menor a mayor coste. Un nivel superior solo se ejecuta
+cuando el inferior está verde; un fallo en el nivel bajo no se «arregla»
+relajando el nivel alto.
+
+| Nivel | Nombre | Paquetes | Qué verifies | Cuándo corre |
+| --- | --- | --- | --- | --- |
+| L0 | Unitarios de decodificación | `cpu` | Opcode → familia/rutina y condición; sin ejecutar efectos sobre memoria | Cada cambio en tablas o decodificador |
+| L1 | Unitarios de ejecución | `cpu`, `core` | Estado inicial → estado final: registros, banderas, PC, memoria, eventos | Cada cambio en semántica de instrucción o memoria |
+| L2 | Unitarios de carga | `loader` | Cabecera y comandos → segmentos, permisos, entry point, símbolos | Cada cambio en el cargador o en fixtures |
+| L3 | Integración demo → render | `core`, `cpu`, `loader`, `platform` | Demo propia cargada y ejecutada hasta un frame reconocible con launcher y debugger | Cada cambio que toque contratos entre paquetes; smoke en cada cambio de CI |
+
+Los niveles L0–L2 se ejecutan en los tres destinos (nativo, `wasip1`,
+navegador) siempre que el coste lo permita; L3 se ejecuta completo en `wasip1`
+y como smoke en navegador headless. La pirámide es de **expectativas**, no de
+cantidad: un opcode cubierto por un vector dorado pesa más que diez aserciones
+deestructura  sin semántica.
+
+---
+
+## 2. Vectores dorados del primer hito (A32/Thumb)
+
+### 2.1 Subconjunto cubierto
+
+Según el alcance del primer hito, entran en la batería dorada:
+
+- Movimiento y aritmética lógica y aritmética sencillas, **con sus banderas**.
+- Saltos incondicionales y condicionales, y comparaciones.
+- Carga y almacenamiento de palabras y bytes, con direccionamiento inmediato
+  y por registro.
+- Las formas Thumb de 16 bits correspondientes a esas familias.
+- Al menos una interceptación por dirección hacia el host (llamada HLE de
+  prueba), para verificar el puente sin frameworks reales.
+
+Quedan **fuera** de la batería dorada del primer hito, y por tanto no se
+cuentan como fallo si no existen: Thumb-2 de 32 bits, CP15, excepciones y modos
+privilegiados, registros bancados, NEON/SIMD del invitado e instrucciones de
+sistema. AArch64 está diferido por D1.
+
+### 2.2 Formato de un vector
+
+Cada vector es un registro autocontenido. Se describe por campos, sin sintaxis
+de implementación:
+
+| Campo | Contenido | Por qué se exige |
+| --- | --- | --- |
+| `id` | Identificador único estable (ver §2.3) | Permite citar el fallo sin pegar el vector |
+| `destino` | `A32` o `Thumb16` | Fija la longitud y la tabla de decodificación |
+| `codificacion` | Valor del opcode y su byte/halfword seguro, con endianness declarado | Detecta errores de lectura de endianness |
+| `registros_in` | Valores iniciales de R0–R15 y del registro de estado (N/Z/C/V y modo) | Hace reproducible el estado de partida |
+| `memoria_in` | Pares dirección → bytes de las regiones que el caso toca | Aísla el caso de esfuerzos de memoria previos |
+| `presupuesto` | Número máximo de pasos de ejecución | Evita bucles infinitos y hace comparable la traza |
+| `salida_esperada` | Registros finales, banderas, PC, bytes escritos y eventos/traps | Es la aserción dorada |
+| `traza_esperada` | Secuencia acotada de familias ejecutadas, o su huella | Diagnostica dónde divergió, no solo que divergió |
+| `origen` | De dónde sale la expectativa: cálculo a mano, documentación arquitectural o demo propia | Evita circularidad (comparar contra el propio emulador) |
+| `semilla` | Semilla de reloj/aleatorio cuando el caso la use | Condición de determinismo en `wasip1` y navegador |
+
+Dos reglas de formato:
+
+1. La expectativa **nunca se genera ejecutando el emulador**. Se calcula a mano
+   o se deriva de la documentación de la arquitectura; si se regenera desde el
+   código, el vector deja de ser dorado.
+2. Si el caso produce frame o traza larga, se guarda una **huella** (resumen
+   corto del contenido) junto al volcado legible. La huella es lo que se compara
+   entre destinos; el volcado es lo que se lee al diagnosticar.
+
+### 2.3 Convención de nombres
+
+Formato: `<destino>-<familia>-<forma>-<caso>`
+
+- `destino`: `a32` o `thumb16`.
+- `familia`: `data`, `branch`, `cmp`, `ldst`, `hle` (interceptación).
+- `forma`: `imm`, `reg`, `cond`, `byte`, `word`, según corresponda.
+- `caso`: número de tres dígitos, más un sufijo opcional de bandera
+  (`-n`, `-z`, `-c`, `-v`) cuando el caso existe para esa bandera.
+
+Ejemplos conceptuales: `a32-data-mov-imm-001`, `a32-data-add-reg-004-c`,
+`a32-branch-cond-002-z`, `thumb16-ldst-word-003`, `hle-trap-001`.
+
+Ubicación conceptual: los vectores viven bajo un árbol de datos de prueba
+por paquete (`testdata/golden/<paquete>/<destino>/`), separados de los tests
+que los consumen. El nombre del archivo coincide con el `id` del vector. Un
+cambio en un vector existente debe explicarse en el informe: cambiar una
+expectativa dorada es una decisión, no un ajuste silencioso.
+
+---
+
+## 3. Criterios de paridad entre los tres destinos
+
+| Destino | Comando base | Qué produce | Qué se compara |
+| --- | --- | --- | --- |
+| Nativo | `tcr go test ./...` | Estado funcional y trazas | Registros, banderas, memoria, huella de traza |
+| `wasip1` | `tcr env GOOS=wasip1 GOARCH=wasm go test ./...` | Igual que el nativo, con reloj y aleatorio fijados | Mismo conjunto de aserciones; frame por volcado/huella, nunca canvas |
+| Navegador `js/wasm` | `make build-js` + smoke en Chromium headless | Arranque, glue, canvas, eventos, frame | Misma huella de frame y mismo estado expuesto por el debugger |
+
+Reglas de paridad:
+
+1. **Cero divergencia funcional.** Un mismo vector debe dar el mismo estado
+   final en los tres destinos. No hay tolerancia en registros, banderas ni
+   contenidos de memoria.
+2. **Las diferencias permitidas son solo de ejecución**, no de resultado:
+   milisegundos por frame, tiempo de compilación del módulo, tamaño transferido
+   y pausas de recolección de basura. Se documentan, no se igualan.
+3. **Reloj y aleatorio controlados.** En `wasip1` se fijan mediante semilla; en
+   navegador el reloj del invitado lo suministra el arnés, no `performance.now`
+   real. Si un test depende del tiempo wall-clock, no es reproducible y no se
+   acepta como prueba de paridad.
+4. **Diagnóstico de divergencias.** Si nativo y `wasip1` coinciden pero el
+   navegador no, la causa probable es el adaptador (`platform`) o una
+   dependencia de temporización; no se culpa al núcleo sin evidencia. Si
+   divergen nativo y `wasip1`, la causa está en el núcleo o en una semilla no
+   fijada.
+5. **Matriz de CI:** compilar ambos targets en cada cambio, ejecutar la suite
+   `wasip1` completa y un smoke de navegador. Los artefactos compilados se
+   cachean por hash de fuentes para que la comparación sea estable.
+6. **El adaptador WASI no emula canvas.** Verifica el frame por volcado y
+   aserción. El navegador verifica el mismo volcado convertido a píxeles. Si
+   las dos representaciones difieren, se reporta con el `id` del vector.
+
+---
+
+## 4. Qué se mide y qué NO se mide aún
+
+### Se mide
+
+- Corrección funcional del subconjunto A32/Thumb: registros, banderas, PC,
+  memoria y eventos de cada vector dorado.
+- Reproducibilidad: mismo vector → misma huella en nativo, `wasip1` y
+  navegador.
+- Carga: segmentos mapeados, permisos respetados, punto de entrada alcanzado,
+  símbolos clasificados como resueltos, débiles o hueco intencionado.
+- Cobertura HLE: qué símbolos están implementados y cuáles dispararon
+  `LlamadaNoImplementada`, para que un hueco nunca sea un fallo silencioso.
+- Integración: primer frame reconocible de la demo propia y coherencia entre
+  el estado que muestra el debugger y el estado real del núcleo.
+- Métricas de ejecución en navegador: tiempo hasta primer frame, ms por frame,
+  pausas de GC, tamaño transferido y coste de compilación del módulo.
+
+### NO se mide todavía
+
+- Rendimiento de JIT frente a intérprete: D5 confirma intérprete para V1/V3 y
+  difiere la recompilación a WASM hasta que un benchmark la justifique; medirlo
+  ahora sería medir una implementación inexistente.
+- AArch64 / A64, MMU completa con tablas y TLB, NEON/SIMD del invitado,
+  coprocesador CP15, modos privilegiados y registros bancados.
+- Concurrencia real, `SharedArrayBuffer`, `Atomics.wait` ni paralelismo de
+  hilos: D6 confirma un solo hilo cooperativo y difiere SAB/workers; D2 no
+  incluye hilos.
+- IPA reales, cifrado/FairPlay, firma, code signing ni dependencias dinámicas
+  externas: diferidos por D3.
+- Composición fiel de UIKit, GPU emulada a nivel de comandos, ni latencia
+  garantizada de audio. El supuesto declarado es framebuffer plano y audio por
+  lotes.
+
+---
+
+## 5. Criterios de aceptación para V1
+
+V1 se declara aceptado solo cuando **todas** las condiciones siguientes se
+cumplen y sus comandos y salidas quedan pegados en el informe de cierre:
+
+1. Los paquetes `core`, `cpu`, `loader` y `platform` compilan y sus tests
+   unitarios pasan en nativo: `tcr go test ./...`.
+2. La suite pasa bajo `wasip1`: `tcr env GOOS=wasip1 GOARCH=wasm go test ./...`.
+3. Los artefactos se producen: `make build-js` y `make build-wasi` terminan sin
+   error y dejan el módulo en `build/`.
+4. La página abre en navegador headless, el launcher muestra la demo propia y
+   al seleccionarla el diagnóstico reporta `ENTRY alcanzado`.
+5. Aparece un frame reconocible en canvas y su huella coincide con el volcado
+   dorado obtenido en `wasip1`.
+6. El debugger expone **registros y memoria visibles**, con valores iguales a
+   la instantánea determinista del `ContratoCPU` para el mismo vector.
+7. El panel de diagnóstico lista los símbolos HLE implementados y los huecos
+   `LlamadaNoImplementada`; no hay fallos silenciosos.
+8. No se ha copiado código externo ni se ha usado un IPA de terceros.
+9. D5 y D6 están CONFIRMADA: el informe afirma el intérprete como estrategia de
+   V1/V3 y un solo hilo cooperativo, sin afirmar concurrencia ni recompilación.
+
+Si falta el punto 6, V1 **no** está terminado aunque el frame correcto aparezca:
+«registros/memoria visibles» es requisito de D4, no adorno del debugger.
+
+---
+
+## 6. Cómo reportar un fallo con evidencia reproducible
+
+Todo informe de fallo incluye, en este orden:
+
+1. **Comando literal y directorio de ejecución**, con el prefijo `tcr`
+   cuando corresponda, y el código de salida.
+2. **Salida literal relevante**: archivo, línea y aserción. Se pega el fragmento
+   que falla, no el log completo; para logs largos se da la ruta y un extracto.
+3. **Identificador del vector dorado** (`id` de §2.3) y semilla usada.
+4. **Destino** (nativo / `wasip1` / navegador), versión de Go, motor del
+   navegador y runtime WASI empleados.
+5. **Estado obtenido frente a esperado**, en forma de diferencia de registros,
+   banderas, memoria o huella de traza/frame.
+6. **Clasificación**: fallo del cambio (el test nuevo o el tocado rompe) o
+   fallo preexistente (falla igual sin el cambio). Para decidirlo se razona con
+   `git diff` / `git log`; no se usa `git stash`, que puede ocultar trabajo
+   ajeno. Si hace falta aislar el estado base, se pide al orquestador un
+   worktree.
+7. **Siguiente vía concreta**, aunque el diagnóstico sea insuficiente: qué
+   vector o qué adaptador se aísla a continuación. No se cierra un fallo con
+   «no verificable» sin decir qué falta para verificarlo.
+
+Regla de higiene: no se pegan secretos ni rutas absolutas de fuera del proyecto
+en el informe; no se sustituye la salida real por una descripción de lo que
+«debería» haber ocurrido.
+
+---
+
+## 7. Tabla de casos concretos
+
+Los comandos son los previstos literalmente cuando cada paquete exista; hoy
+`cpu`, `loader` y `platform` aún no están en el árbol, por lo que esos comandos
+no se han ejecutado en esta sesión (ver §9).
+
+| ID | Nivel / paquete | Entrada | Salida esperada | Comando de verificación |
+| --- | --- | --- | --- | --- |
+| C-01 | L0 / `cpu` | Opcode A32 `MOV` inmediato con registro destino | Familia `data`, forma `imm`, banderas sin cambio | `tcr go test ./cpu -run TestDecodeA32MovImm` |
+| C-02 | L0 / `cpu` | Halfword Thumb16 de `ADD` registro | Selección de tabla plana Thumb de 16 bits | `tcr go test ./cpu -run TestDecodeThumb16AddReg` |
+| C-03 | L0 / `cpu` | Opcode con campo de condición no satisfecho | Decodificación válida, ejecución omitida | `tcr go test ./cpu -run TestDecodeConditionFailed` |
+| C-04 | L1 / `cpu` | Vector `a32-data-add-reg-004-c` | Registro destino y bit C finales según dorado | `tcr go test ./cpu -run TestGoldenA32AddCarry` |
+| C-05 | L1 / `cpu` | Vector `a32-branch-cond-002-z` con Z=1 | PC redirigido; con Z=0, PC secuencial | `tcr go test ./cpu -run TestGoldenA32BranchCond` |
+| C-06 | L1 / `cpu`, `core` | Vector `thumb16-ldst-word-003` sobre región escribible | Palabra escrita, dirección alineada, sin trap | `tcr go test ./cpu ./core -run TestGoldenThumbLoadStore` |
+| C-07 | L1 / `cpu` | Vector `hle-trap-001`: salto a dirección interceptada | Evento hacia el host, sin ejecutar bytes de la imagen | `tcr go test ./cpu -run TestHostTrap` |
+| C-08 | L1 / `core` | Instantánea de registros tras la misma secuencia, dos veces | Dos instantáneas byte-idénticas | `tcr go test ./core -run TestRegisterSnapshotDeterministic` |
+| C-09 | L1 / `core` | Escritura fuera de región y lectura de región sin permiso | Error validado, sin acceso a memoria del host | `tcr go test ./core -run TestMemoryBounds` |
+| C-10 | L1 / `core` | Secuencia `APAGADO → ARRANQUE → CARGA → EJECUCION → PAUSA` | Transiciones legales; el resto rechazado | `tcr go test ./core -run TestCycleStates` |
+| C-11 | L2 / `loader` | Fixture Mach-O 32-bit propio con dos segmentos y entry declarado | Segmentos mapeados con permisos y entry correcto | `tcr go test ./loader -run TestLoadMachO32Fixture` |
+| C-12 | L2 / `loader` | Símbolo referenciado con proveedor registrado | Dirección resuelta y traza de resolución | `tcr go test ./loader -run TestResolveSymbol` |
+| C-13 | L2 / `loader` | Símbolo sin proveedor, declarado hueco intencionado | `LlamadaNoImplementada` con nombre, no fallo silencioso | `tcr go test ./loader -run TestMissingSymbolReported` |
+| C-14 | L2 / `loader` | Recurso de demo con ruta fuera del bundle | Negativa con error comprensible, sin filtrar ruta del host | `tcr go test ./loader -run TestResourceOutsideBundle` |
+| C-15 | L3 / todos | Misma demo en nativo y `wasip1`, reloj fijado | Misma huella de traza y de frame | `tcr env GOOS=wasip1 GOARCH=wasm go test ./... -run TestDemoGolden` |
+| C-16 | L3 / `platform` | Página servida con MIME `application/wasm`, demo seleccionada | `ENTRY alcanzado`, frame en canvas y debugger con registros/memoria | `make build-js` y smoke en Chromium headless |
+| C-17 | L3 / todos | `make verificar` (compila ambos targets y corre la suite) | Salida sin error; artefactos en `build/` | `tcr make verificar` |
+
+La tabla es la lista mínima de V1. Un caso que falle se cita por su ID en el
+informe del §6; no se renombra ni se salta «porque ya hay otro que cubre lo
+mismo».
+
+---
+
+## 8. Reglas de ejecución de este plano
+
+- Prefijar con `tcr` todo comando de CPU sostenida (`go test`, `make
+  verificar`, compilaciones). No envolver comandos triviales (`ls`, `cat`,
+  `grep`, `wc`, `git status`).
+- Un tool-call de shell equivale a un solo comando: el directorio se indica con
+  el parámetro `workdir`, sin cadenas con `&&` ni `;`.
+- No duplicar límites de CPU: donde ya haya un contenedor o cgroup con límite,
+  no añadir otro `tcr`.
+- Ejecutar primero el nivel más bajo que cubra el cambio; subir de nivel solo
+  si el inferior está verde.
+- Si un fallo resiste dos hipótesis descartadas o unas veinte herramientas, se
+  consolidan comando literal, salida, hipótesis y archivos tocados y se elevan
+  al dueño del cambio o a revisión; no se sigue cambiando variables «a ver si
+  ahora».
+
+---
+
+## 9. Evidencia de este documento y límites
+
+- Directorio inspeccionado: `/home/rocky/Develop/Emular/IOS`. Contiene
+  `Makefile`, `README.md`, `go.mod`, `build/`, `cmd/`, `core/`, `docs/`,
+  `scripts/` y `web/`. No es repositorio git y no hay worktrees.
+- Documentos leídos para contextualizar el plano: `DECISIONES.md`,
+  `ARQUITECTURA.md`, `CPU.md`, `VISION.md`, `GO-WASM.md`, `CARGA-HLE.md`,
+  `INDICE.md`, `README.md` (índice), `Makefile`, `scripts/test.sh`,
+  `scripts/build.sh` y `go.mod`. Solo documentación del propio proyecto.
+- **No se ha leído código externo ni se ha clonado repositorio**, en
+  cumplimiento de la restricción del encargo. Tampoco se han ejecutado los
+  comandos de la §7: `cpu`, `loader` y `platform` no existen todavía y la
+  batería dorada es un artefacto por crear. Este plano no afirma que esos tests
+  pasen; afirma cómo deben ejecutarse para que su resultado sea comparable.
+- La verificación real de este entregable es documental: `wc -l
+  docs/PLAN-TESTS.md` debe dar al menos 100 y `head -n
+  12 docs/PLAN-TESTS.md` debe mostrar el título y el resumen. Sus salidas
+  literales se reportan en el mensaje de cierre.

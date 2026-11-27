@@ -55,6 +55,17 @@ Payload/marble3free.app/sio2.module                       102841 bytes
 Payload/marble3free.app/song1.ogg ... song4.ogg
 ```
 
+El lector de IPA del proyecto ya lista los 32 recursos del bundle y interpreta
+el `Info.plist` binario sin dependencias (`parsearBPlist`):
+
+```
+bundle=marble3free ejecutable=Payload/marble3free.app/marble3free arquitectura=armv7 archivos=35 recursos=32
+info CFBundleIdentifier=com.spambutcher.marble3free
+info CFBundleExecutable=marble3free
+info CFBundleVersion=1.3
+info DTSDKName=iphoneos4.2
+```
+
 `Info.plist`: `CFBundleIdentifier = com.spambutcher.marble3free`,
 `CFBundleExecutable = marble3free`, `CFBundleVersion = 1.3`,
 `MinimumOSVersion = 3.0`, `UIDeviceFamily = [1]`. El bundle se llama

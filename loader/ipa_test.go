@@ -2,6 +2,7 @@ package loader
 
 import (
 	"archive/zip"
+	"encoding/binary"
 	"bytes"
 	"errors"
 	"testing"
@@ -65,6 +66,28 @@ func TestCargadorDetectaIPA(t *testing.T) {
 	}
 	if mem.Leer32(0x8000) != 0xE3A0002A {
 		t.Fatalf("mem[0x8000] = 0x%08X", mem.Leer32(0x8000))
+	}
+}
+
+func TestParsearBPlist(t *testing.T) {
+	// plist binario mínimo: clave "K" -> valor "V".
+	datos := []byte("bplist00")
+	datos = append(datos, 0x51, 'K') // objeto 0
+	datos = append(datos, 0x51, 'V') // objeto 1
+	datos = append(datos, 0xD1, 0x00, 0x01) // objeto 2: diccionario
+	datos = append(datos, 8, 10, 12)         // tabla de offsets
+	trailer := make([]byte, 32)
+	trailer[5] = 0 // sortVersion
+	trailer[6] = 1 // tamaño de offset
+	trailer[7] = 1 // tamaño de referencia
+	binary.BigEndian.PutUint64(trailer[8:16], 3)
+	binary.BigEndian.PutUint64(trailer[16:24], 2)
+	binary.BigEndian.PutUint64(trailer[24:32], 15)
+	datos = append(datos, trailer...)
+
+	resultado := parsearInfoPlist(datos)
+	if resultado["K"] != "V" {
+		t.Fatalf("plist = %+v", resultado)
 	}
 }
 

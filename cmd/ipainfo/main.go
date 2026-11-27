@@ -36,8 +36,16 @@ func main() {
 		fmt.Fprintln(os.Stderr, "CargarMachO:", err)
 		os.Exit(1)
 	}
-	fmt.Printf("bundle=%s ejecutable=%s arquitectura=%s archivos=%d\n",
-		info.Bundle, info.Ejecutable, info.Arquitectura, info.Archivos)
+	fmt.Printf("bundle=%s ejecutable=%s arquitectura=%s archivos=%d recursos=%d\n",
+		info.Bundle, info.Ejecutable, info.Arquitectura, info.Archivos, len(info.Recursos))
+	claves := make([]string, 0, len(info.Info))
+	for clave := range info.Info {
+		claves = append(claves, clave)
+	}
+	sort.Strings(claves)
+	for _, clave := range claves {
+		fmt.Printf("info %s=%s\n", clave, info.Info[clave])
+	}
 	fmt.Printf("entrada=0x%X segmentos=%d secciones=%d simbolos=%d indefinidos=%d dependencias=%d indirectos=%d punteros=%d\n",
 		maq.Entrada, len(maq.Segmentos), 0, len(maq.Simbolos), len(maq.Indefinidos), len(maq.Dependencias), 0, len(maq.Punteros))
 

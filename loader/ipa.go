@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"sort"
 	"strings"
 )
 
@@ -24,8 +25,10 @@ type IPAInfo struct {
 	Bundle       string
 	Ejecutable   string
 	Binario      []byte
-	Arquitectura string // "armv7" si el ejecutable era fat; vacío si ya era thin
+	Arquitectura string            // "armv7" si el ejecutable era fat; vacío si ya era thin
 	Archivos     int
+	Recursos     []string          // entradas bajo Payload/*.app, ordenadas
+	Info         map[string]string // claves simples de Info.plist
 }
 
 // LeerIPA localiza el ejecutable Mach-O dentro de Payload/*.app. Sólo acepta
@@ -40,7 +43,7 @@ func LeerIPA(datos []byte) (*IPAInfo, error) {
 		return nil, fmt.Errorf("%w: %v", ErrIPANoValido, err)
 	}
 
-	info := &IPAInfo{Archivos: len(lector.File)}
+	info := &IPAInfo{Archivos: len(lector.File), Info: make(map[string]string)}
 	for _, fichero := range lector.File {
 		nombre := strings.ReplaceAll(fichero.Name, "\\", "/")
 		partes := strings.Split(nombre, "/")
@@ -50,10 +53,18 @@ func LeerIPA(datos []byte) (*IPAInfo, error) {
 		if info.Bundle == "" {
 			info.Bundle = strings.TrimSuffix(partes[1], ".app")
 		}
-		if path.Base(nombre) != info.Bundle && len(partes) != 3 {
+		if fichero.FileInfo().IsDir() {
 			continue
 		}
-		if fichero.FileInfo().IsDir() {
+		info.Recursos = append(info.Recursos, nombre)
+		if strings.HasSuffix(nombre, "Info.plist") {
+			if contenido, err := leerEntrada(fichero); err == nil {
+				for clave, valor := range parsearInfoPlist(contenido) {
+					info.Info[clave] = valor
+				}
+			}
+		}
+		if path.Base(nombre) != info.Bundle && len(partes) != 3 {
 			continue
 		}
 		contenido, err := leerEntrada(fichero)
@@ -67,9 +78,123 @@ func LeerIPA(datos []byte) (*IPAInfo, error) {
 		info.Ejecutable = nombre
 		info.Binario = binario
 		info.Arquitectura = arquitectura
-		return info, nil
 	}
-	return nil, fmt.Errorf("%w: no se encontró un ejecutable Mach-O en Payload/*.app", ErrIPANoValido)
+	if info.Ejecutable == "" {
+		return nil, fmt.Errorf("%w: no se encontró un ejecutable Mach-O en Payload/*.app", ErrIPANoValido)
+	}
+	sort.Strings(info.Recursos)
+	return info, nil
+}
+
+// parsearInfoPlist extrae pares clave/valor de un plist XML sin dependencias.
+// Sólo interesa la metainformación legible: identificador, ejecutable y versión.
+func parsearInfoPlist(datos []byte) map[string]string {
+	if bytes.HasPrefix(datos, []byte("bplist00")) {
+		return parsearBPlist(datos)
+	}
+	resultado := make(map[string]string)
+	texto := string(datos)
+	for {
+		inicio := strings.Index(texto, "<key>")
+		if inicio < 0 {
+			break
+		}
+		texto = texto[inicio+5:]
+		fin := strings.Index(texto, "</key>")
+		if fin < 0 {
+			break
+		}
+		clave := texto[:fin]
+		texto = texto[fin+6:]
+		if valorInicio := strings.Index(texto, "<string>"); valorInicio >= 0 {
+			resto := texto[valorInicio+8:]
+			if valorFin := strings.Index(resto, "</string>"); valorFin >= 0 {
+				resultado[clave] = resto[:valorFin]
+			}
+		}
+	}
+	return resultado
+}
+
+// parsearBPlist interpreta el subconjunto de binary plist que usa Info.plist:
+// diccionario superior con claves y valores ASCII. No interpreta fechas, datos
+// binarios ni números: ésos se omiten sin fallar.
+func parsearBPlist(datos []byte) map[string]string {
+	resultado := make(map[string]string)
+	if len(datos) < 40 {
+		return resultado
+	}
+	trailer := datos[len(datos)-32:]
+	leerEntero := func(buf []byte) uint64 {
+		var valor uint64
+		for _, b := range buf {
+			valor = valor<<8 | uint64(b)
+		}
+		return valor
+	}
+	tamOff := int(trailer[6])
+	tamRef := int(trailer[7])
+	numObjetos := int(leerEntero(trailer[8:16]))
+	tablaOff := int(leerEntero(trailer[24:32]))
+	if tamOff < 1 || tamRef < 1 || numObjetos < 1 || tablaOff < 8 || tablaOff+numObjetos*tamOff > len(datos) {
+		return resultado
+	}
+	offsets := make([]int, numObjetos)
+	for i := range offsets {
+		offsets[i] = int(leerEntero(datos[tablaOff+i*tamOff : tablaOff+(i+1)*tamOff]))
+	}
+	leerRef := func(pos int) int {
+		if pos+tamRef > len(datos) {
+			return -1
+		}
+		return int(leerEntero(datos[pos : pos+tamRef]))
+	}
+	var textoObjeto func(int) string
+	textoObjeto = func(ref int) string {
+		if ref < 0 || ref >= len(offsets) || offsets[ref] >= len(datos) {
+			return ""
+		}
+		marker := datos[offsets[ref]]
+		tipo, extra := marker>>4, marker&0xF
+		if tipo != 0x5 { // sólo ASCII strings
+			return ""
+		}
+		longitud := int(extra)
+		pos := offsets[ref] + 1
+		if extra == 0xF && pos+1 < len(datos) && datos[pos]>>4 == 0x1 {
+			// Longitud extendida: entero de un byte (0x10 <valor>).
+			longitud = int(datos[pos+1])
+			pos += 2
+		}
+		if pos+longitud > len(datos) {
+			return ""
+		}
+		return string(datos[pos : pos+longitud])
+	}
+
+	// El objeto raíz suele ser el diccionario 0, pero se respeta el trailer.
+	raiz := int(leerEntero(trailer[16:24]))
+	if raiz < 0 || raiz >= len(offsets) {
+		return resultado
+	}
+	marker := datos[offsets[raiz]]
+	if marker>>4 != 0xD {
+		return resultado
+	}
+	cantidad := int(marker & 0xF)
+	pos := offsets[raiz] + 1
+	if marker&0xF == 0xF && pos+1 < len(datos) && datos[pos]>>4 == 0x1 {
+		cantidad = int(datos[pos+1])
+		pos += 2
+	}
+	for i := 0; i < cantidad; i++ {
+		clave := textoObjeto(leerRef(pos + i*tamRef))
+		valor := textoObjeto(leerRef(pos + (cantidad+i)*tamRef))
+		if clave != "" {
+			resultado[clave] = valor
+		}
+	}
+	return resultado
 }
 
 // leerEntrada acota la lectura para no abrir un archivo desproporcionado.

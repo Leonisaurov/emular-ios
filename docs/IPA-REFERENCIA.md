@@ -251,8 +251,21 @@ selectores=map[alloc:1 init:1 release:2] objetos=4 UI=false
 ```
 
 El arranque crea objetos (`alloc`/`init`), los libera (`release`) y configura
-un array de vértices OpenGL ES, con estado real en el emulador. Falta un bucle
-de eventos y mayor fidelidad de ABI; no se ha copiado ni redistribuido el IPA.
+un array de vértices OpenGL ES, con estado real en el emulador.
+
+La cola final del arranque se ha verificado contra la tabla de símbolos del
+propio binario (no contra nuestra asignación):
+
+```
+GOT arranque dir=0xAD050 simbolo=_exit valor=0x3268 stubExit=0x3268
+UIApplicationMain GOT=0xAD1F0 stub=0x30B8
+```
+
+El emulador sigue el flujo real: `main` termina y `start` llama a `_exit`.
+`UIApplicationMain` está enlazada pero **no se alcanza** en esta ruta; para
+llegar a ella hace falta reproducir con fidelidad los mensajes Objective-C
+(`alloc`/`init`/`release`) de los que depende el salto. No se ha copiado ni
+redistribuido el IPA.
 
 ## 5. Límites y siguiente vía concreta
 

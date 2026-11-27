@@ -11,6 +11,7 @@ import (
 	"os"
 	"sort"
 	"strconv"
+	"strings"
 
 	"nucleo/cpu"
 	"nucleo/loader"
@@ -152,6 +153,29 @@ func main() {
 		causa = "opcode-no-soportado"
 	}
 	fmt.Printf("opAnterior=0x%08X desc=%s causa=%s\n", opAnterior, cpu.Desensamblar(opAnterior, false), causa)
+	for dir := uint32(0x4750); dir < 0x4770; dir += 4 {
+		op := m.Memoria.Leer32(dir)
+		simbolo := ""
+		pcMas8 := dir + 8
+		if (op&0x0F000000)>>24 == 0xE && op&0x0C000000 == 0 && ((op>>24)&0xF) == 0xE {
+			// LDR r12, [pc, #off]: muestra el valor referenciado.
+			off := int32(op & 0xFFF)
+			if (op>>23)&1 == 0 {
+				off = -off
+			}
+			dirRef := uint32(int32(pcMas8) + off)
+			simbolo = fmt.Sprintf("->0x%X got=0x%X", dirRef, m.Memoria.Leer32(dirRef))
+		}
+		fmt.Printf("arranque[0x%X]=0x%08X %s %s\n", dir, op, cpu.Desensamblar(op, false), simbolo)
+	}
+	for dir, nombre := range img.Punteros {
+		if strings.Contains(nombre, "UIApplicationMain") {
+			fmt.Printf("UIApplicationMain GOT=0x%X stub=0x%X\n", dir, m.StubDirs[nombre])
+		}
+	}
+	gotDir := uint32(0x475C) + m.Memoria.Leer32(0x4764)
+	fmt.Printf("GOT arranque dir=0x%X simbolo=%s valor=0x%X stubExit=0x%X stubGL=0x%X\n",
+		gotDir, img.Punteros[gotDir], m.Memoria.Leer32(gotDir), m.StubDirs["_exit"], m.StubDirs["_glNormalPointer"])
 	fmt.Printf("HLE llamadas=%v GL=%v selectores=%v objetos=%d UI=%v\n",
 		m.HLE.Llamadas, m.HLE.GLPunteros, m.HLE.Selectores, len(m.HLE.Objetos), m.HLE.UIActiva)
 	fmt.Printf("pasos=%d pc=0x%08X opcode=0x%08X desc=%s valida=%v motivo=%s modo64=%v simbolo=%s estado=%s error=%v terminada=%v svcs=%d enlazadas=%d\n",

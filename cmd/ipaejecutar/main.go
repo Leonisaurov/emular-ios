@@ -89,6 +89,7 @@ func main() {
 	traza := make([]uint32, 0, 200)
 	var saltos []uint32
 	anterior := m.Registros.R[15]
+	primerosSaltos := 0
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
 		if pc == 0x47F8 {
@@ -153,6 +154,11 @@ func main() {
 			fmt.Printf("bucle pc=0x%X sel=%s r0=0x%X r1=0x%X r2=0x%X r4=0x%X cpsr=0x%X\n",
 				pc, cadena.String(), m.Registros.R[0], m.Registros.R[1], m.Registros.R[2],
 				m.Registros.R[4], m.Registros.CPSR)
+		}
+		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc > 0xAC000 && pc < m.Memoria.Tamano()-0x400 && primerosSaltos < 8 {
+			fmt.Printf("primer salto pila pc=0x%X desde=0x%X op=0x%X lr=0x%X pasos=%d\n",
+				pc, anterior, m.Memoria.Leer32(pc), m.Registros.R[14], i)
+			primerosSaltos++
 		}
 		ultimos = append(ultimos, pasoInfo{pc, m.Memoria.Leer32(pc), m.Registros.R[12], m.Registros.R[14], m.Registros.R[13]})
 		if len(ultimos) > 400 {

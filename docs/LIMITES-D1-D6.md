@@ -350,9 +350,17 @@ acceso bajo 0x141 desde PC 0x9F122 base=0x1 delta=320 thumb=true
   antes de la instrucción inválida. Con `IOS_DEBUG_GL` se ve que un `LDM`
   carga `PC=0x245EB0` (el stub de retorno de evento HLE) desde la pila, y el
   SVC de fin de evento restaura una continuación que vuelve a caer en la
-  región de ceros. La vía siguiente es auditar esa continuación del evento
-  del temporizador, no parchear los ceros. No se afirma imagen visible ni app
-  jugable. El proyecto no elude FairPlay (`LEGAL.md`).
+  región de ceros.
+- **Causa del salto a ceros corregida**: el primer salto fuera de `__TEXT`
+  ocurrió en el `BLX inmediato` de `0x9F016`, cuyo destino se calculaba con
+  `imm10H`/`imm10L` invertidos (ARM ARM A8.8.25). Con el orden correcto el
+  destino cae en código ARM real (`0x9F400`) y el IPA ya no entra en la pila:
+  ejecuta 781.411 pasos y termina limpiamente vía `_exit`, con 3 eventos UIKit
+  y 1 cuadro, sin error. Sigue sin haber `glClear`/`glDrawArrays`: la app
+  sale antes de iniciar su bucle de renderizado. La vía siguiente es la
+  inicialización del bucle de juego (temporizador/animación) para que los
+  cuadros se encadenen, sin inventar llamadas GL. No se afirma imagen visible
+  ni app jugable. El proyecto no elude FairPlay (`LEGAL.md`).
 - **Evento cooperativo implementado**: `SvcEventoFin` (11) permite entregar
   un IMP con pila propia y restaurar registros, PC, LR, SP **y el estado
   Thumb/ARM** al volver (`TestEventoTemporizadorPreservaMarco`). Los eventos

@@ -1084,8 +1084,10 @@ func decodificarThumb(palabra uint32) Instruccion {
 			j2 := uint32((segunda >> 11) & 1)
 			i1 := 1 ^ (j1 ^ bitS) // ARM: I1 = NOT(J1 XOR S)
 			i2 := 1 ^ (j2 ^ bitS)
-			imm10H := uint32((segunda >> 1) & 0x3FF)
-			imm10L := uint32(primera & 0x3FF)
+			// ARM ARM A8.8.25: imm10H son los bits [9:0] del primer
+			// semiword e imm10L los bits [10:1] del segundo.
+			imm10H := uint32(primera & 0x3FF)
+			imm10L := uint32((segunda >> 1) & 0x3FF)
 			imm := int32((bitS << 24) | (i1 << 23) | (i2 << 22) |
 				(imm10H << 12) | (imm10L << 2))
 			if imm&(1<<25) != 0 {

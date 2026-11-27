@@ -213,12 +213,12 @@ Los tests modificados y los nuevos están en `cpu/decodificador_test.go`,
 
 ## 6. Límites explícitos (no son fallos)
 
-- No se ejecuta iOS real ni IPA de terceros (D3); solo demos propias. Los
-  lectores Mach-O/IPA son estructurales: validan cabecera, segmentos,
-  contenedor y símbolos (`N_SECT` y `N_UNDF`), y traducen todo a imagen, pero
-  no eluden DRM. Los undefined conocidos se proveen por HLE; los desconocidos
-  se informan como no resueltos en lugar de fallar en silencio. No se carga
-  `dyld` real ni se ejecutan binarios de terceros (D3).
+- Sí se ejecuta un **IPA propio completo**: `cmd/genbin` genera el ZIP con un
+  Mach-O ARM32, el cargador lo extrae, resuelve símbolos y la máquina lo
+  ejecuta (`TestMaquinaCargaIPAPropia`). No se ejecutan IPA de terceros ni se
+  elude DRM (D3): los límites y su evidencia están en
+  [`LIMITES-D1-D6.md`](LIMITES-D1-D6.md). Los undefined conocidos se proveen
+  por HLE; los desconocidos se informan como no resueltos.
 - No hay AArch64 (D1), recompilación a WASM (D5) ni hilos (D6): son fases
   posteriores que exigirían evidencia/benchmark, no trabajo pendiente de esta
   fase.

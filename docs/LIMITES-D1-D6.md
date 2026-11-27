@@ -1,0 +1,102 @@
+# Límites vigentes: evidencia, no promesas
+
+> Cada límite se registra con el comando ejecutado y su salida literal. No son
+> fallos ocultos: son decisiones D1–D6 confirmadas por el usuario el
+> 2026-11-27, o huecos de codificación que degradan con un evento observable.
+> El estado vigente es [`ESTADO.md`](ESTADO.md); las decisiones,
+> [`DECISIONES.md`](DECISIONES.md).
+
+## D1 — 32 bits primero (AArch64 diferido)
+
+- Decisión: ARMv7 A32/Thumb es el objetivo; AArch64 es meta posterior.
+- Evidencia ejecutada:
+
+```
+grep -rn 'aarch64\|AArch64' cpu maquina loader cmd --include='*.go' | head -5
+```
+
+Salida: *(vacía)*. No hay decodificador AArch64.
+
+## D2 — navegador `js/wasm` primario, `wasip1` para CI
+
+- Evidencia ejecutada:
+
+```
+go tool dist list | grep -E '^(js/wasm|wasip1/wasm)$'
+```
+```
+js/wasm
+wasip1/wasm
+```
+
+`scripts/build.sh` genera `web/sonda.wasm` desde `cmd/engine` y
+`build/sonda.wasi.wasm` desde `cmd/sonda`. No hay runtime WASI instalado en el
+entorno: los binarios `wasip1` compilan pero no se ejecutan aquí.
+
+## D3 — demos propias primero (IPA de terceros diferida)
+
+- **Sí se ejecuta un IPA propio completo**: `cmd/genbin` genera
+  `testdata/bin/demo_dyld.ipa` (ZIP con `Payload/Demo.app/Demo`), el cargador
+  detecta el ZIP, extrae el Mach-O, resuelve símbolos y la máquina ejecuta el
+  binario con trampolinas dyld.
+- Evidencia ejecutada:
+
+```
+tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 -run TestMaquinaCargaIPAPropia -v ./maquina
+```
+```
+--- PASS: TestMaquinaCargaIPAPropia
+ok  	nucleo/maquina	0.070s
+```
+
+- No se ejecutan IPA de terceros: haría falta un binario obtenido legalmente
+  y descifrado por su titular, y un `dyld` real con dependencias externas. El
+  proyecto no elude FairPlay ni distribuye binarios ajenos (`LEGAL.md`).
+
+## D5 — intérprete para V1/V3 (recompilación a WASM diferida)
+
+- El motor ejecuta `Interpretador.Paso()` en un bucle acotado
+  (`maquina.Ejecutar`). No hay recompilador de ARM a WASM en el árbol.
+- La recompilación exigiría un benchmark que demostrara que el intérprete es
+  insuficiente; no se ha producido ese benchmark.
+
+## D6 — un solo hilo cooperativo
+
+- Evidencia ejecutada:
+
+```
+grep -rn 'SharedArrayBuffer\|new Worker' cmd web --include='*.go' --include='*.js' | head -5
+```
+
+Salida: *(vacía)*. `cmd/engine/main.go` mantiene un único bucle de eventos y
+expone operaciones sincrónicas a la página.
+
+## Codificaciones Thumb-2 aún no implementadas
+
+- El decodificador tiene puntos de degradación explícitos. Evidencia:
+
+```
+grep -c 'noImplementada(' cpu/decodificador.go
+```
+```
+29
+```
+
+- Están soportadas y verificadas: BL, B.W, B\<cond\>.W, MOV.W, MOVW, MOVT,
+  MOV (registro) T3, ADD.W/SUB.W inmediatos, familia de registro desplazado
+  (AND/EOR/BIC/ORR/ADD/ADC/SBC/SUB con S), TBB, LDRD/STRD, PUSH.W/POP.W,
+  transferencias de palabra/byte/media palabra con signo y desplazamiento
+  positivo, negativo o de registro.
+- Las restantes no se ejecutan por error: devuelven `ErrNoImplementado` y
+  emiten el evento `no-implementado`, de modo que son detectables en el
+  debugger y en la instantánea JSON.
+
+## Cómo cerrar cada límite
+
+| Límite | Condición para cerrarlo |
+| --- | --- |
+| D1 | Decisión nueva del usuario y decodificador AArch64 con vectores dorados. |
+| D3 | Binario propio legal con dependencias reales y `dyld` que las resuelva; nunca DRM. |
+| D5 | Benchmark que muestre que el intérprete no alcanza el objetivo y recompilación verificada. |
+| D6 | Decisión nueva y diseño de workers sin romper el contrato observable. |
+| Thumb-2 | Codificación concreta + test + patrón dorado; se añade al catálogo. |

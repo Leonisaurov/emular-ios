@@ -241,6 +241,22 @@ func TestPunterosIndirectos(t *testing.T) {
 	}
 }
 
+func TestLeerRelocaciones(t *testing.T) {
+	// Dos entradas: una externa de palabra y una local (debe ignorarse).
+	datos := make([]byte, 24)
+	poner32(datos, 0, 0xAFE4C)      // dirección del puntero
+	poner32(datos, 4, 1<<27|2<<25)  // externo, longitud 2, símbolo 0
+	poner32(datos, 8, 0xAFE50)
+	poner32(datos, 12, 2<<25)       // local: se descarta
+	poner32(datos, 16, 0xAFE58)
+	poner32(datos, 20, 1<<27|2<<25|1) // símbolo 1 fuera de rango (numSimbolos=1)
+
+	got := leerRelocaciones(datos, 0, 3, 1)
+	if len(got) != 1 || got[0].Dir != 0xAFE4C || got[0].IndiceSimbolo != 0 {
+		t.Fatalf("relocaciones = %+v", got)
+	}
+}
+
 func TestLeerRebases(t *testing.T) {
 	// SET_SEGMENT_AND_OFFSET_ULEB(seg 0, off 0), DO_REBASE_IMM_TIMES(2), DONE.
 	opcodes := []byte{0x20, 0x00, 0x52, 0x00}

@@ -56,6 +56,15 @@ type SeccionMachO struct {
 	Reservado1 uint32 // primer índice en la tabla de símbolos indirectos
 }
 
+// Relocacion describe un puntero de datos que dyld rellena con la dirección
+// del símbolo resuelto. Es distinta de la tabla indirecta: ésta última son
+// GOT/lazy pointers, aquélla son punteros en secciones como __objc_const.
+type Relocacion struct {
+	Dir          uint32
+	IndiceSimbolo uint32
+	Simbolo      string
+}
+
 // MachOInfo es el resultado de inspeccionar un Mach-O de 32 bits.
 type MachOInfo struct {
 	CPUType      uint32
@@ -72,6 +81,7 @@ type MachOInfo struct {
 	ObjCClases     map[uint32]string
 	ObjCMetodos    map[string]map[string]uint32 // clase -> selector -> IMP
 	Rebases        []uint32                      // direcciones de punteros a reelocalizar
+	Relocaciones   []Relocacion                  // punteros de datos resueltos por dyld
 	Ordenes        uint32
 }
 
@@ -126,6 +136,7 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 	var textDir uint32
 	var symoff, nsyms, stroff, strsize uint32
 	var rebaseOff, rebaseSize uint32
+	var extrelOff, extrelCantidad uint32
 	tieneSimtab := false
 	for i := uint32(0); i < ncmds; i++ {
 		if uint64(offset)+8 > finOrdenes {
@@ -214,6 +225,10 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 			}
 			indirectOff := leer(offset + 56)
 			cantidad := leer(offset + 60)
+			extrelOff, extrelCantidad = leer(offset+64), leer(offset+68)
+			if extrelCantidad > 1<<20 || uint64(extrelOff)+uint64(extrelCantidad)*8 > uint64(len(datos)) {
+				return nil, fmt.Errorf("%w: relocaciones externas fuera del fichero", ErrMachOOrden)
+			}
 			if cantidad > 1<<20 || uint64(indirectOff)+uint64(cantidad)*4 > uint64(len(datos)) {
 				return nil, fmt.Errorf("%w: tabla indirecta fuera del fichero", ErrMachOOrden)
 			}
@@ -243,6 +258,7 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 			return nil, err
 		}
 	}
+	info.Relocaciones = leerRelocaciones(datos, extrelOff, extrelCantidad, info.NumSimbolos)
 	if rebaseSize > 0 {
 		rebases, err := leerRebases(datos, rebaseOff, rebaseSize, info)
 		if err != nil {
@@ -302,6 +318,29 @@ func resolverSimbolos(datos []byte, symoff, nsyms, stroff, strsize uint32, info 
 		}
 	}
 	return nil
+}
+
+// leerRelocaciones extrae los punteros de datos resueltos por dyld de las
+// entradas externas de LC_DYSYMTAB (r_extern=1, r_length=2).
+func leerRelocaciones(datos []byte, off, cantidad, numSimbolos uint32) []Relocacion {
+	var resultado []Relocacion
+	leer := func(o uint32) uint32 { return binary.LittleEndian.Uint32(datos[o : o+4]) }
+	for i := uint32(0); i < cantidad; i++ {
+		entrada := off + i*8
+		if uint64(entrada)+8 > uint64(len(datos)) {
+			break
+		}
+		atributos := leer(entrada + 4)
+		if atributos&(1<<27) == 0 || (atributos>>25)&3 != 2 {
+			continue
+		}
+		indice := atributos & 0xFFFFFF
+		if indice >= numSimbolos {
+			continue
+		}
+		resultado = append(resultado, Relocacion{Dir: leer(entrada), IndiceSimbolo: indice})
+	}
+	return resultado
 }
 
 // leerRebases interpreta los opcodes de LC_DYLD_INFO_ONLY y devuelve las
@@ -519,6 +558,12 @@ func (info *MachOInfo) AImagen() *Imagen {
 	for _, seccion := range info.Secciones {
 		secciones = append(secciones, seccion.Nombre)
 	}
+	for i := range info.Relocaciones {
+		indice := info.Relocaciones[i].IndiceSimbolo
+		if indice < uint32(len(info.SimbolosIndice)) {
+			info.Relocaciones[i].Simbolo = info.SimbolosIndice[indice]
+		}
+	}
 	punteros := make(map[uint32]string)
 	for _, seccion := range info.Secciones {
 		// S_NON_LAZY_SYMBOL_POINTERS=0x6, S_LAZY_SYMBOL_POINTERS=0x7.
@@ -552,6 +597,7 @@ func (info *MachOInfo) AImagen() *Imagen {
 		ObjCClases:   info.ObjCClases,
 		ObjCMetodos:  info.ObjCMetodos,
 		Rebases:      append([]uint32(nil), info.Rebases...),
+		Relocaciones: append([]Relocacion(nil), info.Relocaciones...),
 	}
 }
 

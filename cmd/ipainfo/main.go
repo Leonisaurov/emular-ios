@@ -83,7 +83,15 @@ func main() {
 			}
 		}
 	}
-	fmt.Printf("rebases=%d\n", len(maq.Rebases))
+	fmt.Printf("rebases=%d relocaciones=%d\n", len(maq.Rebases), len(maq.Relocaciones))
+	if len(os.Args) > 2 && len(maq.Relocaciones) > 0 {
+		for i, r := range maq.Relocaciones {
+			if i >= 4 {
+				break
+			}
+			fmt.Printf("reloc[%d]=0x%X %s\n", i, r.Dir, r.Simbolo)
+		}
+	}
 	for i, dir := range maq.Rebases {
 		if i >= 8 {
 			break

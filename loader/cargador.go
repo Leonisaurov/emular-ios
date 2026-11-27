@@ -21,6 +21,7 @@ type Imagen struct {
 	ObjCClases   map[uint32]string           // clase -> nombre
 	ObjCMetodos  map[string]map[string]uint32 // clase -> selector -> IMP
 	Rebases      []uint32                      // punteros a reelocalizar por dyld
+	Relocaciones []Relocacion                  // punteros de datos resueltos por dyld
 }
 
 // Cargador separa la interpretación del formato (Cargar) del mapado en

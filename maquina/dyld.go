@@ -99,6 +99,27 @@ func (m *Maquina) Resolver() {
 			m.Diag.Evento("dyld", fmt.Sprintf("puntero 0x%X -> %s en 0x%X", dir, nombre, stub))
 		}
 	}
+
+	// Relocaciones externas de LC_DYSYMTAB: dyld escribe la dirección del
+	// símbolo en punteros de datos (__objc_const, __objc_data, etc.). Sin
+	// este paso esas tablas quedan con valores sin resolver y los punteros
+	// de clases del ejecutable apuntan a datos equivocados.
+	for _, reloc := range m.Imagen.Relocaciones {
+		if reloc.Simbolo == "" {
+			continue
+		}
+		if strings.HasPrefix(reloc.Simbolo, "_OBJC_CLASS_$_") {
+			if _, ok := m.StubDirs[reloc.Simbolo]; !ok {
+				dir := m.HLE.SiguienteObj
+				m.HLE.SiguienteObj += 4
+				m.HLE.Clases[dir] = strings.TrimPrefix(reloc.Simbolo, "_OBJC_CLASS_$_")
+				m.StubDirs[reloc.Simbolo] = dir
+			}
+		}
+		if stub, ok := m.StubDirs[reloc.Simbolo]; ok {
+			m.Memoria.Escribir32(reloc.Dir, stub)
+		}
+	}
 }
 
 // Llamar despacha una llamada HLE por nombre de símbolo. Es la capa que los

@@ -196,16 +196,35 @@ pasos=781417 pc=0x0009F034 simbolo=_sio2Init estado=error error=instrucción no 
 HLE llamadas=map[... _glGenFramebuffersOES:1 _glRenderbufferStorageOES:1 ... ] enlazadas=14
 ```
 
-- **Codificación identificada con referencia ISA**: la tabla pública de
-  decodificación Thumb-2 (QEMU `t32.decode`, derivada de ARM ARM DDI 0406)
-  reserva `1111 0111` para SMC/HVC/UDF (`1111 0111 111x`). Nuestra palabra
-  `0xF79D 0xEC70` tiene prefijo `1111 0111 1001`, que **no está asignado**.
-  Por tanto no falta un opcode válido: el intérprete se ha desviado a datos.
-  Test `TestOpcodesDelIPAReal` verifica que el decodificador rechaza esa
-  palabra. La vía siguiente es auditar las banderas en el salto condicional
-  `0xD006` de `0x9F026` y el valor del literal `0xDA9E`/`add r3, pc` en
-  `0x9EFF8`, que preceden al desvío. La trama sigue en cero y no se afirma
-  app jugable. El proyecto no elude FairPlay (`LEGAL.md`).
+- **Auditoría de los dos puntos anteriores al desvío**:
+  - `0x9F024` es `CMP r4, #0`; con `r4=0x000BDBE4` el resultado es
+    `CPSR=0x20000000` (C=1, Z=0), por lo que `BEQ +0xC` en `0x9F026` **no se
+    toma correctamente**. No hay fallo de banderas ahí.
+  - El literal `0xDA9E` en `0x9EFF8` más `add r3, pc` da `0xACA9E`. Probar PC
+    alineado a 2 en vez de 4 no cambió el resultado, y se revirtió.
+- **Relocaciones externas aplicadas**: el IPA tiene 348 entradas en
+  `LC_DYSYMTAB` (`extreloff=0xEC1F0`) que apuntan a punteros `__objc_*` y que
+  el cargador ignoraba. Ahora se parsean (`leerRelocaciones`, test
+  `TestLeerRelocaciones`) y `Resolver` escribe la dirección del símbolo
+  resuelto. Evidencia:
+
+```
+go run ./cmd/ipainfo /home/.../manic2free.ipa | grep rebases
+```
+```
+rebases=0 relocaciones=348
+reloc[0]=0xAFE4C _OBJC_CLASS_$_CAEAGLLayer
+reloc[1]=0xAFE58 _OBJC_CLASS_$_EAGLContext
+```
+
+  Aun así el desvío persiste, así que esas relocaciones no eran la causa
+  directa. La tabla ISA pública (QEMU `t32.decode`, de ARM ARM DDI 0406)
+  reserva `1111 0111` para SMC/HVC/UDF (`1111 0111 111x`); nuestra palabra
+  `0xF79D 0xEC70` (`1111 0111 1001`) no está asignada. Test
+  `TestOpcodesDelIPAReal` verifica su rechazo. La vía siguiente es contrastar
+  esa palabra con el ARM ARM completo y rastrear el salto que introdujo el
+  desvío. La trama sigue en cero y no se afirma app jugable. El proyecto no
+  elude FairPlay (`LEGAL.md`).
 
 ## D5 — intérprete para V1/V3 (recompilación a WASM diferida)
 

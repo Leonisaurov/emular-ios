@@ -12,8 +12,19 @@
   var T0 = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
   var decoder = new TextDecoder("utf-8");
   var pendiente = "";
+  var logLimpio = false;
+  var falloActivo = false;
 
   function el(id) { return document.getElementById(id); }
+
+  /* Retira solo las líneas ilustrativas del log; no toca otros IDs del DOM. */
+  function limpiarLog() {
+    if (logLimpio) return;
+    var log = el(ID_BOOT_LOG);
+    if (!log) return;
+    while (log.firstChild) log.removeChild(log.firstChild);
+    logLimpio = true;
+  }
 
   function ahora() {
     return (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
@@ -35,10 +46,9 @@
   }
 
   function logLine(tag, message, esError) {
+    limpiarLog();
     var log = el(ID_BOOT_LOG);
     if (!log) return;
-    var cursor = log.querySelector(".boot-log__cursor");
-    if (cursor) cursor.classList.remove("boot-log__cursor");
 
     var li = document.createElement("li");
     if (esError) li.style.color = "#ff6b7a";
@@ -71,9 +81,31 @@
   }
 
   function fallar(mensajeError) {
+    falloActivo = true;
     logLine("ERROR", mensajeError, true);
     setText(ID_ENGINE_STATE, "js/wasm · ERROR");
     ledError();
+  }
+
+  /* Se registran antes del arranque para no perder errores de carga de scripts.
+     Todo error reportado se refleja como [ERROR] y LED rojo; nunca se finge éxito. */
+  function enError(evento) {
+    var detalle = evento && evento.message ? evento.message : "error global desconocido";
+    if (evento && evento.filename) {
+      detalle += " (" + evento.filename + ":" + evento.lineno + ")";
+    }
+    fallar(detalle);
+  }
+
+  function enRechazo(evento) {
+    var motivo = evento ? evento.reason : null;
+    fallar("promesa sin manejar: " + mensaje(motivo));
+    if (evento && typeof evento.preventDefault === "function") evento.preventDefault();
+  }
+
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("error", enError);
+    window.addEventListener("unhandledrejection", enRechazo);
   }
 
   /* Captura la salida real de stdout/stderr del programa Go. */
@@ -93,6 +125,13 @@
       }
       return original.call(fs, fd, buf);
     };
+  }
+
+  /* Emite la última línea de stdout si no terminaba en salto de línea. */
+  function vaciarPendiente() {
+    if (!pendiente) return;
+    logLine("GO", pendiente);
+    pendiente = "";
   }
 
   /* Versión de Go leída de la propia build info del binario WASM. */
@@ -117,7 +156,8 @@
     setText(ID_ENGINE_STATE, "js/wasm · cargando sonda…");
     capturarSalidaGo();
 
-    fetch(MODULE_URL)
+    Promise.resolve()
+      .then(function () { return fetch(MODULE_URL); })
       .then(function (resp) {
         if (!resp.ok) throw new Error("HTTP " + resp.status + " al descargar " + MODULE_URL);
         return resp.arrayBuffer();
@@ -130,22 +170,32 @@
         var go = new globalThis.Go();
         return WebAssembly.instantiate(bytes, go.importObject).then(function (resultado) {
           logLine("WASM", "sonda cargada");
+          if (falloActivo) return; // un error global previo no se disfraza de éxito
+
           var ui = window.NucleoUI;
           if (ui && typeof ui.setEngineState === "function") {
             ui.setEngineState("js/wasm · sonda activa", "ok");
           } else {
             setText(ID_ENGINE_STATE, "js/wasm · sonda activa");
-            var led = el(ID_ENGINE_LED);
-            if (led) {
-              led.classList.remove("led--amber");
-              led.classList.add("led--green");
-            }
+          }
+          var led = el(ID_ENGINE_LED);
+          if (led) {
+            led.classList.remove("led--amber", "led--error");
+            led.classList.add("led--green");
+            led.style.background = "";
+            led.style.boxShadow = "";
           }
 
-          var ejecucion = go.run(resultado.instance);
+          var ejecucion;
+          try {
+            ejecucion = go.run(resultado.instance);
+          } catch (err) {
+            fallar("ejecución Go: " + mensaje(err));
+            return;
+          }
           if (ejecucion && typeof ejecucion.then === "function") {
             ejecucion
-              .then(function () { logLine("GO", "programa terminado"); })
+              .then(function () { vaciarPendiente(); logLine("GO", "programa terminado"); })
               .catch(function (err) { fallar("ejecución Go: " + mensaje(err)); });
           }
         });

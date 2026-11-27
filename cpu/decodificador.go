@@ -52,6 +52,10 @@ const (
 	OperacionMSR
 	OperacionMOVW
 	OperacionMOVT
+	OperacionPUSH
+	OperacionPOP
+	OperacionLDRD
+	OperacionSTRD
 )
 
 // TipoOperando indica cómo obtener el segundo operando de una instrucción.
@@ -97,7 +101,8 @@ type Instruccion struct {
 	PostIndexado    bool // indexación posterior (la base se escribe siempre)
 	PorRegistro     bool // la cantidad del desplazamiento sale de Rs
 	OffsetRegistro  bool // la dirección usa un registro desplazado (Rm/Rs)
-	SegundoHalfword bool // BL o B.W Thumb necesita la segunda media palabra
+	Decrementar     bool // PUSH: decrementa SP antes de escribir
+	SegundoHalfword bool // instrucción Thumb de 32 bits necesita la segunda media palabra
 	Valida          bool
 	Motivo          string // explicación cuando Valida es falsa
 }
@@ -659,6 +664,64 @@ func instruccionDatosThumb(operacion Operacion, tipo TipoOperando, rd, rn, rm ui
 func decodificarThumb(palabra uint32) Instruccion {
 	primera := uint16(palabra)
 	segunda := uint16(palabra >> 16)
+
+	// LDRD/STRD con desplazamiento inmediato (Rt, Rt2, imm8*4).
+	if base := uint32(primera) & 0xFFF0; base == 0xE940 || base == 0xE900 ||
+		base == 0xE9C0 || base == 0xE980 {
+		operacion := OperacionSTRD
+		if base == 0xE9C0 || base == 0xE980 {
+			operacion = OperacionLDRD
+		}
+		signo := int32(1)
+		if base == 0xE900 || base == 0xE980 {
+			signo = -1
+		}
+		return Instruccion{
+			Operacion:       operacion,
+			Tamano:          4,
+			Condicion:       0xE,
+			Rd:              uint8((segunda >> 12) & 0xF),
+			Ra:              uint8((segunda >> 8) & 0xF),
+			Rn:              uint8(primera & 0xF),
+			Desplazamiento:  signo * int32(segunda&0xFF) * 4,
+			Ancho:           8,
+			SegundoHalfword: true,
+			Valida:          true,
+		}
+	}
+
+	// PUSH.W (STMDB SP!, reglist) y POP.W (LDMIA SP!, reglist).
+	if primera == 0xE92D || primera == 0xE92D|0x4000 {
+		if segunda == 0 {
+			return noImplementada(4, "PUSH.W con lista vacía")
+		}
+		return Instruccion{
+			Operacion:       OperacionPUSH,
+			Tamano:          4,
+			Condicion:       0xE,
+			Rn:              13,
+			RLista:          segunda,
+			EscribirBase:    true,
+			Decrementar:     true,
+			SegundoHalfword: true,
+			Valida:          true,
+		}
+	}
+	if primera == 0xE8BD || primera == 0xE8BD|0x4000 {
+		if segunda == 0 {
+			return noImplementada(4, "POP.W con lista vacía")
+		}
+		return Instruccion{
+			Operacion:       OperacionPOP,
+			Tamano:          4,
+			Condicion:       0xE,
+			Rn:              13,
+			RLista:          segunda,
+			EscribirBase:    true,
+			SegundoHalfword: true,
+			Valida:          true,
+		}
+	}
 
 	// Formas 0xF85x/0xF84x: desplazamiento negativo de 8 bits (marcador
 	// 0x0C00 en la segunda media palabra) o desplazamiento de registro

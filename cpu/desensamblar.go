@@ -43,6 +43,10 @@ var nombresOperacion = map[Operacion]string{
 	OperacionMSR:            "msr",
 	OperacionMOVW:           "movw",
 	OperacionMOVT:           "movt",
+	OperacionPUSH:           "push.w",
+	OperacionPOP:            "pop.w",
+	OperacionLDRD:           "ldrd",
+	OperacionSTRD:           "strd",
 }
 
 func nombreRegistro(reg uint8) string {
@@ -131,6 +135,23 @@ func Desensamblar(palabra uint32, thumb bool) string {
 		if instr.EscribirBase && instr.PostIndexado {
 			operandos = append(operandos, "!")
 		}
+	case OperacionLDRD, OperacionSTRD:
+		operandos = append(operandos, nombreRegistro(instr.Rd), nombreRegistro(instr.Ra))
+		signo := "+"
+		valor := instr.Desplazamiento
+		if valor < 0 {
+			signo = "-"
+			valor = -valor
+		}
+		operandos = append(operandos, fmt.Sprintf("[%s, %s0x%X]", nombreRegistro(instr.Rn), signo, uint32(valor)))
+	case OperacionPUSH, OperacionPOP:
+		var regs []string
+		for reg := 0; reg < 16; reg++ {
+			if instr.RLista&(1<<uint(reg)) != 0 {
+				regs = append(regs, nombreRegistro(uint8(reg)))
+			}
+		}
+		operandos = append(operandos, "{"+strings.Join(regs, ",")+"}")
 	case OperacionLDM, OperacionSTM:
 		operandos = append(operandos, nombreRegistro(instr.Rn))
 		if instr.EscribirBase {

@@ -132,7 +132,7 @@ func (i *Interpretador) Paso() error {
 	case OperacionBX:
 		i.ejecutarBX(instruccion, pcOperando)
 		return nil
-	case OperacionLDR, OperacionSTR, OperacionLDRB, OperacionSTRB, OperacionLDRH, OperacionSTRH, OperacionLDRSB, OperacionLDRSH:
+	case OperacionLDR, OperacionSTR, OperacionLDRB, OperacionSTRB, OperacionLDRH, OperacionSTRH, OperacionLDRSB, OperacionLDRSH, OperacionLDRD, OperacionSTRD:
 		if err := i.ejecutarMemoria(instruccion, pcOperando); err != nil {
 			i.avanzarDesde(base, instruccion.Tamano)
 			return err
@@ -145,7 +145,7 @@ func (i *Interpretador) Paso() error {
 		i.Registros.R[instruccion.Rd] = i.Registros.CPSR
 	case OperacionMSR:
 		i.escribirCPSR(instruccion.CampoCPSR, i.Registros.R[instruccion.Rm])
-	case OperacionLDM, OperacionSTM:
+	case OperacionLDM, OperacionSTM, OperacionPUSH, OperacionPOP:
 		if err := i.ejecutarBloque(instruccion, pcOperando); err != nil {
 			i.avanzarDesde(base, instruccion.Tamano)
 			return err
@@ -285,14 +285,18 @@ func (i *Interpretador) ejecutarMemoria(instr Instruccion, pcOperando uint32) er
 		ancho = 4
 	}
 
-	if ancho > 1 && direccion&(uint32(ancho)-1) != 0 {
+	alineacion := ancho
+	if alineacion > 4 {
+		alineacion = 4 // LDRD/STRD requieren alineación de palabra, no de 8 bytes
+	}
+	if alineacion > 1 && direccion&(uint32(alineacion)-1) != 0 {
 		i.emitir("memoria", fmt.Sprintf("acceso desalineado: dirección %d", direccion))
 		return ErrDesalineado
 	}
 
-	operacion := map[uint8]string{1: "bytes", 2: "media", 4: "palabra"}[ancho]
+	operacion := map[uint8]string{1: "bytes", 2: "media", 4: "palabra", 8: "doble palabra"}[ancho]
 	switch instr.Operacion {
-	case OperacionLDR, OperacionLDRB, OperacionLDRH, OperacionLDRSB, OperacionLDRSH:
+	case OperacionLDR, OperacionLDRB, OperacionLDRH, OperacionLDRSB, OperacionLDRSH, OperacionLDRD:
 		operacion = "lectura" + operacion
 	default:
 		operacion = "escritura" + operacion
@@ -318,6 +322,12 @@ func (i *Interpretador) ejecutarMemoria(instr Instruccion, pcOperando uint32) er
 		i.Memoria.Escribir8(direccion, uint8(i.Registros.R[instr.Rd]))
 	case OperacionSTRH:
 		i.Memoria.Escribir16(direccion, uint16(i.Registros.R[instr.Rd]))
+	case OperacionLDRD:
+		i.Registros.R[instr.Rd] = i.Memoria.Leer32(direccion)
+		i.Registros.R[instr.Ra] = i.Memoria.Leer32(direccion + 4)
+	case OperacionSTRD:
+		i.Memoria.Escribir32(direccion, i.Registros.R[instr.Rd])
+		i.Memoria.Escribir32(direccion+4, i.Registros.R[instr.Ra])
 	}
 
 	if instr.ConSigno {
@@ -362,13 +372,22 @@ func (i *Interpretador) ejecutarBloque(instr Instruccion, _ uint32) error {
 			contar++
 		}
 	}
+	if instr.Decrementar {
+		base -= uint32(contar) * 4
+		i.Registros.R[instr.Rn] = base
+	}
 	if base&3 != 0 {
 		i.emitir("memoria", fmt.Sprintf("LDM/STM desalineado: dirección %d", base))
 		return ErrDesalineado
 	}
 	nombre := "STM"
-	if instr.Operacion == OperacionLDM {
+	switch instr.Operacion {
+	case OperacionLDM:
 		nombre = "LDM"
+	case OperacionPUSH:
+		nombre = "PUSH"
+	case OperacionPOP:
+		nombre = "POP"
 	}
 	if err := i.comprobarRango(base, uint32(contar)*4, nombre); err != nil {
 		return err
@@ -379,14 +398,14 @@ func (i *Interpretador) ejecutarBloque(instr Instruccion, _ uint32) error {
 		if instr.RLista&(1<<uint(reg)) == 0 {
 			continue
 		}
-		if instr.Operacion == OperacionLDM {
+		if instr.Operacion == OperacionLDM || instr.Operacion == OperacionPOP {
 			i.Registros.R[reg] = i.Memoria.Leer32(direccion)
 		} else {
 			i.Memoria.Escribir32(direccion, i.Registros.R[reg])
 		}
 		direccion += 4
 	}
-	if instr.EscribirBase {
+	if instr.EscribirBase && !instr.Decrementar {
 		i.Registros.R[instr.Rn] = direccion
 	}
 	return nil

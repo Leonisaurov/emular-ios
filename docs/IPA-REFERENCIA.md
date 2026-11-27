@@ -1,0 +1,198 @@
+# IPA de referencia: comparación funcional con un binario real
+
+> Fecha: 2026-11-27. Estado: **candidato encontrado y analizado**; el IPA **no**
+> se incorpora al repositorio. D3 sigue vigente: esto es una comparación
+> estructural, no ejecución de un app de terceros.
+
+## 1. Por qué este documento
+
+El loader del proyecto (`loader/macho.go`, `loader/ipa.go`) se había validado
+solo contra demos generadas por `cmd/genbin`. Para comprobar si esos supuestos
+servían con un IPA auténtico se buscó en internet un paquete **sin DRM, de 32
+bits y obtenible legalmente**, y se sometió a los lectores reales del proyecto.
+La comparación encontró tres diferencias de formato que ya están corregidas en
+el código (§4).
+
+## 2. Candidato encontrado
+
+| Campo | Valor |
+| --- | --- |
+| Origen | `https://github.com/nothinglabs/ios_legacy` |
+| Autor | Rich Olson (NothingLabs / SpamButcher) |
+| Carpeta analizada | `from_developer/` — el README la describe como IPA que nunca estuvieron cifrados |
+| Fichero analizado | `manic2free.ipa` (3,7 MiB) |
+| Otros ficheros de la carpeta | `manic2free.ipa`, `manic3free.ipa`, `manic3pay.ipa`, `mm2free.ipa`, `mm2ipad.ipa`, `mm2paid.ipa`, `mm3ipadfree.ipa`, `mm3ipadpay.ipa` |
+| Fecha de consulta | 2026-11-27 |
+| Licencia | **No explícita**. El README dice: «Made available by Author for personal or archival purposes (not for commercial distribution)». No hay fichero `LICENSE` en el repositorio. |
+
+Consecuencia según [`LEGAL.md`](LEGAL.md) §7 y §8: se permite el análisis local
+y la cita de la URL, pero **no se copia el binario al repo, no se redistribuye y
+no se usa como demos ni como fixture de tests**. Los tests nuevos usan bytes
+sintéticos propios (§4). Si en el futuro se quiere distribuir, hace falta
+permiso explícito del autor y registro de la licencia.
+
+Comando de descarga (directorio temporal, fuera del repo):
+
+```
+curl -L --fail --silent --show-error -o ~/Develop/.tmp/ipa-ref-XXXXXX/manic2free.ipa \
+  https://raw.githubusercontent.com/nothinglabs/ios_legacy/main/from_developer/manic2free.ipa
+```
+
+## 3. Evidencia obtenida
+
+### 3.1 Contenedor ZIP
+
+`unzip -l manic2free.ipa` → `35 entradas`. Las relevantes:
+
+```
+Payload/marble3free.app/Info.plist
+Payload/marble3free.app/marble3free                     2653904 bytes
+Payload/marble3free.app/embedded.mobileprovision           7043 bytes
+Payload/marble3free.app/_CodeSignature/CodeResources        2563 bytes
+Payload/marble3free.app/MainWindow.nib                      1816 bytes
+Payload/marble3free.app/level0.sio2 ... level8.sio2
+Payload/marble3free.app/sio2.module                       102841 bytes
+Payload/marble3free.app/song1.ogg ... song4.ogg
+```
+
+`Info.plist`: `CFBundleIdentifier = com.spambutcher.marble3free`,
+`CFBundleExecutable = marble3free`, `CFBundleVersion = 1.3`,
+`MinimumOSVersion = 3.0`, `UIDeviceFamily = [1]`. El bundle se llama
+`marble3free.app`, aunque el fichero se llame `manic2free.ipa`: el nombre del
+ZIP no determina el bundle, lo determina `Payload/*.app`.
+
+### 3.2 Ejecutable FAT
+
+`magic = 0xBEBAFECA` leído little-endian (= `0xCAFEBABE` big-endian), cabecera
+**FAT/universal con 2 arquitecturas**:
+
+```
+[0] cputype=12 cpusubtype=0x6 (armv6) offset=4096    size=1322688 align=2^12
+[1] cputype=12 cpusubtype=0x9 (armv7) offset=1327104 size=1326800 align=2^12
+```
+
+### 3.3 Slice armv7 (extraído para el análisis)
+
+```
+magic del slice = 0xFEEDFACE
+cputype=12 cpusubtype=0x9 filetype=2 ncmds=22 sizeofcmds=2988 flags=0x10085
+segmentos LC_SEGMENT:
+  __PAGEZERO   vmaddr=0x00000000 vmsize=4096   fileoff=0      filesize=0
+  __TEXT       vmaddr=0x00001000 vmsize=704512 fileoff=0      filesize=704512
+  __DATA       vmaddr=0x000AD000 vmsize=73728  fileoff=704512 filesize=69632
+  __LINKEDIT   vmaddr=0x000BF000 vmsize=552960 fileoff=774144 filesize=552656
+LC_UNIXTHREAD: flavor=1 count=17 words=[... 0x471C 0x0]   (pc = 0x471C)
+LC_SYMTAB: symoff=774144 nsyms=16084 stroff=971788 strsize=342732
+LC_ENCRYPTION_INFO: cryptid=0  →  SIN cifrar (no FairPlay)
+dylibs (11):
+  /System/Library/Frameworks/Foundation.framework/Foundation
+  /System/Library/Frameworks/UIKit.framework/UIKit
+  /System/Library/Frameworks/OpenGLES.framework/OpenGLES
+  /System/Library/Frameworks/QuartzCore.framework/QuartzCore
+  /System/Library/Frameworks/OpenAL.framework/OpenAL
+  /System/Library/Frameworks/CoreGraphics.framework/CoreGraphics
+  /usr/lib/libstdc++.6.dylib
+  /usr/lib/libgcc_s.1.dylib
+  /usr/lib/libSystem.B.dylib
+  /usr/lib/libobjc.A.dylib
+  /System/Library/Frameworks/CoreFoundation.framework/CoreFoundation
+```
+
+`cryptid=0` confirma que es un IPA **sin DRM**. `LC_UNIXTHREAD` (y no
+`LC_MAIN`) es la forma de indicar el punto de entrada en ejecutables anteriores
+a iOS 5.
+
+### 3.4 Lectura con el loader del proyecto
+
+Sonda temporal que importa `nucleo/loader` (fuera del repo, con `replace` al
+directorio del proyecto). Antes de los arreglos:
+
+```
+EsMachO: true
+LeerMachO: ERROR: mach-o: cabecera o magic no válido: magic 0xFEEDFACE (sólo little-endian)
+```
+
+Después de los arreglos, sobre el **IPA completo** (ZIP + FAT + slice armv7):
+
+```
+LeerIPA: OK bundle=marble3free ejecutable=Payload/marble3free.app/marble3free arquitectura="armv7" archivos=35
+EsMachO: true
+LeerMachO: OK cputype=12 filetype=2 entradas=18204 ordenes=22
+segmentos=4 simbolos=3355 indefinidos=214 dependencias=11
+  dylib: /System/Library/Frameworks/Foundation.framework/Foundation
+  dylib: /System/Library/Frameworks/UIKit.framework/UIKit
+  dylib: /System/Library/Frameworks/OpenGLES.framework/OpenGLES
+  dylib: /System/Library/Frameworks/QuartzCore.framework/QuartzCore
+  dylib: /System/Library/Frameworks/OpenAL.framework/OpenAL
+  dylib: /System/Library/Frameworks/CoreGraphics.framework/CoreGraphics
+  dylib: /usr/lib/libstdc++.6.dylib
+  dylib: /usr/lib/libgcc_s.1.dylib
+  dylib: /usr/lib/libSystem.B.dylib
+  dylib: /usr/lib/libobjc.A.dylib
+  dylib: /System/Library/Frameworks/CoreFoundation.framework/CoreFoundation
+```
+
+`entradas=18204` es `0x471C`, el pc leído de `LC_UNIXTHREAD`.
+
+## 4. Diferencias y cambios aplicados
+
+| Rasgo | Demo propia (`cmd/genbin`) | IPA real 2011 | Acción |
+| --- | --- | --- | --- |
+| Contenedor | ZIP de 3 entradas | ZIP de 35 entradas | Sin cambio: `LeerIPA` ya recorre `Payload/*.app`. |
+| Ejecutable | Mach-O thin | FAT universal armv6 + armv7 | **Añadido** `loader/fat.go`: `EsFAT`, `SeleccionarSliceMachO`, `MachOThin`; `LeerIPA` guarda `Arquitectura`. |
+| Magic | `0xCEFAEDFE` escrito con `LittleEndian` (bytes `FE ED FA CE`, en realidad `MH_CIGAM`) | bytes `CE FA ED FE` → leído LE como `0xFEEDFACE` (`MH_MAGIC`) | **`LeerMachO` acepta ambos**; se conserva el valor propio por compatibilidad. |
+| Punto de entrada | `LC_MAIN` | `LC_UNIXTHREAD` (flavor 1, 17 palabras, pc en la 15ª) | **Añadida** lectura de `LC_UNIXTHREAD` cuando no hay `LC_MAIN`. |
+| Segmentos | 1 (`__TEXT`) | 4 (`__PAGEZERO`, `__TEXT`, `__DATA`, `__LINKEDIT`) | Sin cambio: el lector ya los mapea. |
+| Dylibs | 2 (`Foundation`, `UIKit`) | 11 (añade OpenGL ES, QuartzCore, OpenAL, CoreGraphics, libstdc++, libgcc_s, libSystem, libobjc, CoreFoundation) | Sin cambio funcional; evidencia de la superficie HLE que faltaría. |
+| Símbolos | 2 entradas (`LC_SYMTAB`) | 16 084 entradas; 3 355 `N_SECT`, 214 `N_UNDF` | Sin cambio; el lector ya distingue resueltos e indefinidos. |
+| Cifrado | no aplica | `LC_ENCRYPTION_INFO` con `cryptid=0` | Sin cambio: se documenta el campo para no confundir «sin cifrar» con «sin orden de cifrado». |
+
+Tests nuevos, todos con datos generados aquí (ningún binario de terceros):
+
+- `TestLeerMachOMagicReal` — acepta `0xFEEDFACE` en un Mach-O sintético.
+- `TestSeleccionarSliceMachO` — elige armv7 de un FAT sintético con armv6 + armv7.
+- `TestLeerIPAFAT` — abre un IPA ZIP+FAT sintético, comprueba `Arquitectura`,
+  imagen y bytes aplicados a memoria.
+- `TestMachOThinRechaza` — rechaza datos que no son Mach-O y FAT sin slices.
+- `TestLeerMachOUnixThread` — lee el pc de un `LC_UNIXTHREAD` sintético.
+
+Verificación:
+
+```
+tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 ./loader
+ok  	nucleo/loader	0.011s
+```
+
+## 5. Límites y siguiente vía concreta
+
+- Esto **no ejecuta** el IPA. D3 sigue vigente: los 214 símbolos `N_UNDF`
+  exigen proveedores HLE reales (Objective-C runtime, UIKit, OpenGL ES, OpenAL,
+  CoreGraphics), y `ResolverDependencias` solo cubre un subconjunto. La vía
+  siguiente es ampliar los proveedores HLE guiados por esta tabla de símbolos,
+  no importar el binario al repo.
+- Los recursos (`*.sio2`, `*.ogg`, `*.tga`, `MainWindow.nib`) no se leen todavía;
+  pertenecen a la capa de bundle/activos, no al cargador.
+- `_CodeSignature/` y `embedded.mobileprovision` se ignoran por decisión
+  [`LEGAL.md`](LEGAL.md): no se emula firma ni aprovisionamiento.
+- El lector sigue siendo de **32 bits**: el FAT64 (`0xCAFEBABF`) y los slices
+  AArch64 quedan para la fase posterior de D1.
+- `N_SECT`/`N_UNDF` es una lectura estructural; no se interpreta nada de la
+  tabla de cadenas más allá de los nombres necesarios.
+
+## 6. Otras pistas encontradas (sin analizar)
+
+Superficie web consultada el 2026-11-27; solo se anotan descripciones, sin
+leer código ni descargar binarios:
+
+- `https://github.com/kitalev/GitHub-Legacy` — cliente GitHub no oficial para
+  iOS 4+, objetivo `armv7`, con `.ipa` en releases.
+- `https://github.com/LukeLeFox/NineFin` — cliente Jellyfin para iOS 9 en
+  Objective-C/Theos, objetivo ARMv7 de 32 bits.
+- `https://github.com/recilia/recloud` — genera distribuibles `.ipa` de 32 y
+  64 bits para iOS legacy.
+- `https://github.com/adro0303/ipa-builder` — herramienta para construir IPA
+  sin firmar; no aporta un binario de comparación.
+
+Ninguna sustituye al candidato usado: ninguna se ha verificado como sin DRM ni
+se ha comprobado su licencia. Si se necesita una segunda comparación, el orden
+es verificar licencia → descargar → repetir los comandos de §3.

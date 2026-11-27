@@ -316,6 +316,8 @@ código fuente de proyectos):
 - Manual de `dyld(1)`, búsqueda de bibliotecas, prefijos `@executable_path`,
   `@loader_path`, `@rpath`, inicializadores, caché compartida y variables de
   diagnóstico: `https://keith.github.io/xcode-man-pages/dyld.1.html`
+- Comparación estructural con un IPA real sin DRM (FAT, `LC_ENCRYPTION_INFO`,
+  `LC_UNIXTHREAD`, dependencias y símbolos): [`IPA-REFERENCIA.md`](IPA-REFERENCIA.md).
 
 Comandos ejecutados y salida literal:
 

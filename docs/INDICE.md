@@ -21,6 +21,7 @@ de estado un documento. Los recuentos de líneas de `docs/` se verificaron con
 | [`ARQUITECTURA.md`](ARQUITECTURA.md) | 242 | Blueprint conceptual: módulos, contratos, flujo de datos e hitos. | Marco vigente |
 | [`CPU.md`](CPU.md) | 236 | Ideas de diseño de la capa de CPU ARMv7 A32+Thumb. | Conceptual, sin código |
 | [`CARGA-HLE.md`](CARGA-HLE.md) | 341 | Carga y arranque HLE: bundle `.app`, Mach-O, `dyld`, runtime Objective-C. | Conceptual, sin código |
+| [`IPA-REFERENCIA.md`](IPA-REFERENCIA.md) | — | IPA real sin DRM encontrado en internet: análisis estructural, diferencias con las demos propias y arreglos del loader (FAT, magic y `LC_UNIXTHREAD`). | Candidato analizado; binario no incorporado |
 | [`FRAMEWORKS.md`](FRAMEWORKS.md) | 166 | Superficie de frameworks para el primer hito y mapeo a capacidades del navegador. | Conceptual, sin código |
 | [`GO-WASM.md`](GO-WASM.md) | 160 | Restricciones del toolchain Go→WASM y comparativa `js/wasm` frente a `wasip1`. | Conceptual; D1/D2/D5/D6 confirmadas, recompilación diferida |
 | [`IDEAS-EXTERNAS.md`](IDEAS-EXTERNAS.md) | 301 | Catálogo de ideas de proyectos ajenos, etiquetadas `HITO-32` / `DIFERIDO`. | Solo ideas, sin código |

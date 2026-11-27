@@ -177,6 +177,7 @@ legal explícita `[CONSULTA]`.
 | Dependencias Go / módulos de terceros | Condicionado | Licencia y procedencia registradas; copyleft fuerte escalado antes de aceptar. |
 | Vectores de test propios | Sí | Generados por el proyecto; sin binarios cifrados ni dependencias externas. |
 | Vectores de test de terceros | Condicionado | Licencia clara, atribución si procede; preferir siempre vectores propios. |
+| IPA de archivo de `nothinglabs/ios_legacy` (`from_developer/`) | No se incorpora | Analizado en local el 2026-11-27 (`docs/IPA-REFERENCIA.md`); sin licencia explícita y con restricción «personal/archival, not for commercial distribution». No se copia al repo, no se distribuye ni se usa como fixture; se cita solo la URL. |
 
 ## 8. Checklist antes de añadir cualquier archivo externo
 

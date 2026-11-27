@@ -285,9 +285,15 @@ IOS_DEBUG_LOOP=1 tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar 
 0x9ECDA 0xBDF0 sp=0x155ED0
 ```
 
-- La vía siguiente es identificar esas codificaciones VFP con el ARM ARM e
-  implementar su efecto real (no NOP), de modo que el marco se equilibre y la
-  función retorne. No se afirma imagen visible ni app jugable. El proyecto no
+- **Caracterización del bucle actual**: `sio2CheckCertificate` se invoca
+  160 veces en 800.000 pasos (~5.000 pasos por llamada) y la ejecución sigue
+  dentro de esa función tras 10.000.000 de pasos, sin error pero sin emitir
+  `glClear`/`glDrawArrays`. Es decir, la app reintenta una comprobación que el
+  emulador nunca satisface: los 32 recursos del bundle están en
+  `Maquina.Recursos`, pero sus bytes no están mapeados a las direcciones que
+  la app consulta. La vía siguiente es ese mapeo real de recursos y la
+  semántica del valor de retorno de la comprobación, no forzar un retorno
+  artificial. No se afirma imagen visible ni app jugable. El proyecto no
   elude FairPlay (`LEGAL.md`).
 
 - **Relocaciones externas aplicadas**: el IPA tiene 348 entradas en

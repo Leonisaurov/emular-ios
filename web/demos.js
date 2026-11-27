@@ -15,7 +15,8 @@
     { id: "senal", nombre: "Señal", bundle: "demo.nucleo.senal", archivo: "demos/senal.json" },
     { id: "mapa", nombre: "Mapa", bundle: "demo.nucleo.mapa", archivo: "demos/mapa.json" },
     { id: "archivo", nombre: "Archivo", bundle: "demo.nucleo.archivo", archivo: "demos/archivo.json" },
-    { id: "servicios", nombre: "Ajustes", bundle: "demo.nucleo.servicios", archivo: "demos/servicios.json" }
+    { id: "servicios", nombre: "Ajustes", bundle: "demo.nucleo.servicios", archivo: "demos/servicios.json" },
+    { id: "frameworks", nombre: "Galería", bundle: "demo.nucleo.frameworks", archivo: "demos/frameworks.json" }
   ]);
 
   function porId(id) {

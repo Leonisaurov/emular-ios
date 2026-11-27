@@ -119,6 +119,23 @@ const tercera = await evaluar(`(() => {
   };
 })()`);
 
+// Cuarta fase: proveedores HLE activados desde una demo de frameworks.
+await evaluar(`window.NucleoUI.selectApp('Galería')`);
+await new Promise((r) => setTimeout(r, 300));
+await evaluar(`document.getElementById('btn-ejecutar').click()`);
+await new Promise((r) => setTimeout(r, 300));
+const cuarta = await evaluar(`(() => {
+  const estados = {};
+  Array.from(document.querySelectorAll('#framework-list .fw')).forEach((f) => {
+    estados[f.querySelector('.fw__name').textContent] = f.querySelector('.fw__state').textContent;
+  });
+  return {
+    app: document.getElementById('selected-app').textContent,
+    bundle: document.getElementById('selected-bundle').textContent,
+    foundation: estados.Foundation, avfoundation: estados.AVFoundation, webkit: estados.WebKit
+  };
+})()`);
+
 const constMotor = observado.motor === 'object';
 const estadoOk = observado.snap && observado.snap.pasos === 46 && observado.snap.terminada === true;
 const realOk = observado.regR0 === '0x00000000' && observado.regR1 === '0x00000037' &&
@@ -129,7 +146,9 @@ const launcherOk = segunda.lsl === '0000000C' && segunda.rrx === '00000001' &&
   segunda.app === 'Señal' && segunda.bundle === 'demo.nucleo.senal';
 const hleOk = tercera.app === 'Ajustes' && tercera.tick === '00000003' &&
   tercera.copia === '5A' && tercera.webkit === 'ACTIVO' && tercera.filas === 7;
-const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && errores.length === 0;
+const frameworksOk = cuarta.app === 'Galería' && cuarta.bundle === 'demo.nucleo.frameworks' &&
+  cuarta.foundation === 'ACTIVO' && cuarta.avfoundation === 'ACTIVO' && cuarta.webkit === 'PENDIENTE';
+const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && errores.length === 0;
 
 console.log(JSON.stringify({
   listo, motor: observado.motor, version: observado.version,
@@ -139,7 +158,8 @@ console.log(JSON.stringify({
   lineasLog: observado.lineasLog, snap: observado.snap,
   launcher: segunda,
   hle: tercera,
-  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, sinErrores: errores.length === 0 },
+  frameworks: cuarta,
+  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, sinErrores: errores.length === 0 },
   errores, ok, url,
 }, null, 2));
 

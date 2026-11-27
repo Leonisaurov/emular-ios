@@ -1,0 +1,15 @@
+{
+  "id": "demo.nucleo.frameworks",
+  "bundle": "demo.nucleo.frameworks",
+  "version": "1.0.0",
+  "entry": "0x8000",
+  "modo": "a32",
+  "segments": [
+    {"addr": "0x8000", "data": "0000a0e30110a0e3050000ef0400a0e30110a0e3050000ef0600a0e30210a0e3050000ef010ca0e35510a0e30010c0e54910a0e30110c0e50210a0e3010000ef000000ef"},
+    {"addr": "0x0100", "data": "0000000000000000"}
+  ],
+  "simbolos": {
+    "entrada": "0x8000",
+    "mensaje": "0x0100"
+  }
+}

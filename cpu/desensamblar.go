@@ -47,6 +47,7 @@ var nombresOperacion = map[Operacion]string{
 	OperacionPOP:            "pop.w",
 	OperacionLDRD:           "ldrd",
 	OperacionSTRD:           "strd",
+	OperacionTBB:            "tbb",
 }
 
 func nombreRegistro(reg uint8) string {
@@ -135,6 +136,8 @@ func Desensamblar(palabra uint32, thumb bool) string {
 		if instr.EscribirBase && instr.PostIndexado {
 			operandos = append(operandos, "!")
 		}
+	case OperacionTBB:
+		operandos = append(operandos, fmt.Sprintf("[%s, %s]", nombreRegistro(instr.Rn), nombreRegistro(instr.Rm)))
 	case OperacionLDRD, OperacionSTRD:
 		operandos = append(operandos, nombreRegistro(instr.Rd), nombreRegistro(instr.Ra))
 		signo := "+"

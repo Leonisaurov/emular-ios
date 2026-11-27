@@ -4,6 +4,8 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"os"
@@ -139,4 +141,28 @@ func main() {
 		}
 		fmt.Printf("%s: %d bytes\n", ruta, total)
 	}
+
+	// IPA propio: ZIP con Payload/Demo.app/Demo. Es un contenedor generado
+	// por el proyecto, sin binarios de terceros ni DRM.
+	var zipBuf bytes.Buffer
+	escritor := zip.NewWriter(&zipBuf)
+	entrada, err := escritor.Create("Payload/Demo.app/Demo")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
+	if _, err := entrada.Write(d); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
+	if err := escritor.Close(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
+	rutaIPA := filepath.Join("testdata", "bin", "demo_dyld.ipa")
+	if err := os.WriteFile(rutaIPA, zipBuf.Bytes(), 0o644); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
+	fmt.Printf("%s: %d bytes\n", rutaIPA, zipBuf.Len())
 }

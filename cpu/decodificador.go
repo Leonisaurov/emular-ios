@@ -56,6 +56,7 @@ const (
 	OperacionPOP
 	OperacionLDRD
 	OperacionSTRD
+	OperacionTBB
 )
 
 // TipoOperando indica cómo obtener el segundo operando de una instrucción.
@@ -665,6 +666,19 @@ func decodificarThumb(palabra uint32) Instruccion {
 	primera := uint16(palabra)
 	segunda := uint16(palabra >> 16)
 
+	// TBB [Rn, Rm]: salto con tabla de bytes.
+	if uint32(primera)&0xFFF0 == 0xE8D0 && uint32(segunda)&0xFFF0 == 0xF000 {
+		return Instruccion{
+			Operacion:       OperacionTBB,
+			Tamano:          4,
+			Condicion:       0xE,
+			Rn:              uint8(primera & 0xF),
+			Rm:              uint8(segunda & 0xF),
+			SegundoHalfword: true,
+			Valida:          true,
+		}
+	}
+
 	// LDRD/STRD con desplazamiento inmediato (Rt, Rt2, imm8*4).
 	if base := uint32(primera) & 0xFFF0; base == 0xE940 || base == 0xE900 ||
 		base == 0xE9C0 || base == 0xE980 {
@@ -757,6 +771,39 @@ func decodificarThumb(palabra uint32) Instruccion {
 		return noImplementada(4, "forma 0xF85x no soportada")
 	}
 
+	// LDRSB.W / LDRSH.W con desplazamiento negativo o de registro.
+	if basePalabra == 0xF910 || basePalabra == 0xF930 {
+		operacion := OperacionLDRSB
+		ancho := uint8(1)
+		if basePalabra == 0xF930 {
+			operacion, ancho = OperacionLDRSH, 2
+		}
+		instr := Instruccion{
+			Operacion:       operacion,
+			Tamano:          4,
+			Condicion:       0xE,
+			Rd:              uint8((segunda >> 12) & 0xF),
+			Rn:              uint8(primera & 0xF),
+			Ancho:           ancho,
+			ConSigno:        true,
+			SegundoHalfword: true,
+			Valida:          true,
+		}
+		if segunda&0x0FC0 == 0 {
+			instr.Rm = uint8(segunda & 0xF)
+			instr.Inmediato = uint32((segunda >> 4) & 0x3)
+			instr.Turno = DesplazamientoLSL
+			instr.OffsetRegistro = true
+			instr.Desplazamiento = 1
+			return instr
+		}
+		if segunda&0x0F00 == 0x0C00 {
+			instr.Desplazamiento = -int32(segunda & 0xFF)
+			return instr
+		}
+		return noImplementada(4, "forma LDRSB/LDRSH no soportada")
+	}
+
 	// Transferencias Thumb-2 con desplazamiento inmediato de 12 bits y base
 	// Rn. bit4 = carga, bit5 = media palabra, bit6 = byte, bit7 = U (signo).
 	if forma, ok := formasMemoriaThumb2[basePalabra]; ok {
@@ -801,7 +848,14 @@ func decodificarThumb(palabra uint32) Instruccion {
 	// Procesamiento de datos con registro desplazado (0xEA00..0xEBFF):
 	// AND, BIC, ORR, EOR, ADD, ADC, SBC, SUB y sus variantes con S.
 	if primera&0xF800 == 0xE800 {
-		operacion := operacionDatosThumbRegistro((uint32(primera) >> 5) & 0xF)
+		opcode := (uint32(primera) >> 5) & 0xF
+		operacion := operacionDatosThumbRegistro(opcode)
+		rn := uint8(primera & 0xF)
+		// MOV (registro) T3 usa Rn=1111 como código de "sin primer operando".
+		if opcode == 0x0 && rn == 0xF {
+			operacion = OperacionMOV
+			rn = 16
+		}
 		if operacion == OperacionNoImplementada {
 			return noImplementada(4, "opcode de datos Thumb-2 no soportado")
 		}
@@ -812,7 +866,7 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Tamano:          4,
 			Condicion:       0xE,
 			Rd:              uint8((segunda >> 8) & 0xF),
-			Rn:              uint8(primera & 0xF),
+			Rn:              rn,
 			Rm:              uint8(segunda & 0xF),
 			Inmediato:       inmediato,
 			Turno:           uint8((segunda >> 4) & 0x3),
@@ -876,27 +930,42 @@ func decodificarThumb(palabra uint32) Instruccion {
 			}
 		}
 
-		esBL := (segunda>>14)&0x3 == 0b11 && (segunda>>12)&1 == 1
-		esBW := (segunda>>14)&0x3 == 0b10 && (segunda>>12)&1 == 0
-		if !esBL && !esBW {
+		patron := (segunda >> 14) & 0x3
+		bit12 := (segunda >> 12) & 1
+		esBL := patron == 0b11 && bit12 == 1
+		esBW := patron == 0b10 && bit12 == 1
+		esBcond := patron == 0b10 && bit12 == 0
+		if !esBL && !esBW && !esBcond {
 			return noImplementada(4, "prefijo Thumb de 32 bits inválido o no soportado")
 		}
 		bitS := uint32((primera >> 10) & 1)
-		s := bitS << 24
 		// ARM: I1 = NOT(J1 XOR S), I2 = NOT(J2 XOR S).
-		j1 := (1 ^ ((uint32(segunda>>13) & 1) ^ bitS)) << 23
-		j2 := (1 ^ ((uint32(segunda>>11) & 1) ^ bitS)) << 22
-		imm10 := uint32(primera&0x3FF) << 12
+		j1 := (1 ^ ((uint32(segunda>>13) & 1) ^ bitS))
+		j2 := (1 ^ ((uint32(segunda>>11) & 1) ^ bitS))
 		imm11 := uint32(segunda&0x7FF) << 1
 		operacion := OperacionB
-		if esBL {
-			operacion = OperacionBL
+		condicion := uint8(0xE)
+		var desplazamiento int32
+		if esBcond {
+			condicion = uint8((primera >> 6) & 0xF)
+			if condicion == 0xE || condicion == 0xF {
+				return noImplementada(4, "condición B.W no válida")
+			}
+			imm6 := uint32(primera & 0x3F) << 12
+			desplazamiento = extenderFirma((bitS<<20)|(j2<<19)|(j1<<18)|imm6|imm11, 21)
+		} else {
+			s := bitS << 24
+			imm10 := uint32(primera&0x3FF) << 12
+			desplazamiento = extenderFirma(s|(j1<<23)|(j2<<22)|imm10|imm11, 25)
+			if esBL {
+				operacion = OperacionBL
+			}
 		}
 		return Instruccion{
 			Operacion:       operacion,
 			Tamano:          4,
-			Condicion:       0xE,
-			Desplazamiento:  extenderFirma(s|j1|j2|imm10|imm11, 25),
+			Condicion:       condicion,
+			Desplazamiento:  desplazamiento,
 			SegundoHalfword: true,
 			Valida:          true,
 		}

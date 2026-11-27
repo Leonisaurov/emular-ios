@@ -87,14 +87,14 @@ func TestThumb2BW(t *testing.T) {
 	eventos := &core.RegistroEventos{}
 	mem := core.NuevaMemoriaPlana(0x1000, eventos)
 	mem.Escribir16(0x00, 0xF000) // primera media palabra
-	mem.Escribir16(0x02, 0xA804) // B.W +8 (J1=J2=1 -> I1=I2=0)
+	mem.Escribir16(0x02, 0xB804) // B.W +8 (J1=J2=1 -> I1=I2=0)
 	mem.Escribir16(0x04, 0xDF00) // SVC que debe saltarse
 	mem.Escribir16(0x0C, 0x2007) // MOVS r0, #7
 	mem.Escribir16(0x0E, 0xDF00) // SVC #0
 	i := NuevoInterpretador(&core.Registros{}, mem, eventos)
 	i.Thumb = true
 
-	instr := (&Decodificador{Thumb: true}).Decodificar(0xA804<<16 | 0xF000)
+	instr := (&Decodificador{Thumb: true}).Decodificar(0xB804<<16 | 0xF000)
 	if !instr.Valida || instr.Operacion != OperacionB || instr.Tamano != 4 {
 		t.Fatalf("B.W decodificado como %+v", instr)
 	}

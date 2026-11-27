@@ -132,6 +132,11 @@ func (i *Interpretador) Paso() error {
 	case OperacionBX:
 		i.ejecutarBX(instruccion, pcOperando)
 		return nil
+	case OperacionTBB:
+		indice := i.Registros.R[instruccion.Rm]
+		valor := uint32(i.Memoria.Leer8(i.Registros.R[instruccion.Rn] + indice))
+		i.Registros.R[15] = pcOperando + 2*valor
+		return nil
 	case OperacionLDR, OperacionSTR, OperacionLDRB, OperacionSTRB, OperacionLDRH, OperacionSTRH, OperacionLDRSB, OperacionLDRSH, OperacionLDRD, OperacionSTRD:
 		if err := i.ejecutarMemoria(instruccion, pcOperando); err != nil {
 			i.avanzarDesde(base, instruccion.Tamano)

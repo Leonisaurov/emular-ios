@@ -192,6 +192,30 @@ func TestBinarioDyldHLE(t *testing.T) {
 	}
 }
 
+func TestMaquinaCargaIPAPropia(t *testing.T) {
+	datos, err := os.ReadFile(filepath.Join("..", "testdata", "bin", "demo_dyld.ipa"))
+	if err != nil {
+		t.Fatalf("leer IPA propia: %v", err)
+	}
+	m := Nueva(0x10000)
+	if err := m.Cargar(datos); err != nil {
+		t.Fatalf("cargar IPA propia: %v", err)
+	}
+	if m.Imagen == nil || m.Imagen.Entrada != 0x8000 {
+		t.Fatalf("imagen = %+v", m.Imagen)
+	}
+	if err := m.Ejecutar(50); err != nil {
+		t.Fatalf("ejecutar IPA propia: %v", err)
+	}
+	snap := m.Instantanea()
+	if snap.Resueltas != 5 || len(snap.Ligadas) != 5 || !snap.Terminada {
+		t.Fatalf("estado IPA = %+v", snap)
+	}
+	if len(m.Mensajes) != 2 || m.Mensajes[0] != "Hi" || m.Mensajes[1] != "UI listo" {
+		t.Fatalf("mensajes = %q", m.Mensajes)
+	}
+}
+
 func TestMaquinaCargaMachO(t *testing.T) {
 	// Mach-O mínimo de 32 bits: un segmento __TEXT con MOV r0,#42 y SVC #0.
 	const tamano = 28 + 56 + 24 + 8

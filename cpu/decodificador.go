@@ -747,8 +747,18 @@ func decodificarThumb(palabra uint32) Instruccion {
 
 	// ARM ARM DDI 0406, tabla 6.9: op1=11 y op2=1xxxxxx es instrucción de
 	// coprocesador (MCR/MRC/CDP). El número de coprocesador está en bits 11:8.
-	if primera>>12 == 0xF && segunda>>12 >= 0xE && segunda&0x1000 == 0 &&
-		segunda&0xFE00 != 0xE800 { // no confundir con LDM.W/STM.W
+	// Coprocesador Thumb-2 con prefijo 0xECxx/0xEDxx/0xEE/0xEF en hw1.
+	if hw1 := primera & 0xFF00; hw1 == 0xEC00 || hw1 == 0xED00 ||
+		hw1 == 0xEE00 || hw1 == 0xEF00 {
+		return Instruccion{
+			Operacion: OperacionCoproc,
+			Tamano:    4,
+			Condicion: 0xE,
+			Inmediato: uint32((primera >> 8) & 0xF),
+			Valida:    true,
+		}
+	}
+	if primera>>12 == 0xF && segunda>>12 >= 0xE && segunda&0x1000 == 0 {
 		return Instruccion{
 			Operacion: OperacionCoproc,
 			Tamano:    4,
@@ -837,14 +847,9 @@ func decodificarThumb(palabra uint32) Instruccion {
 
 	// LDM.W / STM.W: el prefijo 0xE8xx/0xE9xx está en la segunda media
 	// palabra y la lista de registros en la primera.
-	var prefijo, lista uint16
-	switch {
-	case primera&0xFE00 == 0xE800:
-		prefijo, lista = primera, segunda
-	case segunda&0xFE00 == 0xE800:
-		prefijo, lista = segunda, primera
-	}
-	if prefijo != 0 {
+	// LDM.W/STM.W lleva el prefijo 0xE8xx/0xE9xx en la PRIMERA media palabra.
+	prefijo, lista := primera, segunda
+	if prefijo&0xFE00 == 0xE800 {
 		operacion := OperacionLDM
 		if prefijo&0x0100 != 0 {
 			operacion = OperacionSTM

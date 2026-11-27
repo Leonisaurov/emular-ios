@@ -140,13 +140,18 @@ func TestOpcodesDelIPAReal(t *testing.T) {
 		t.Fatalf("coprocesador Thumb-2 = %+v", coproc)
 	}
 
-	stm := thumb.Decodificar(0xE9F4F000)
-	if !stm.Valida || stm.Operacion != OperacionSTM || stm.Rn != 4 || stm.RLista != 0xF000 {
-		t.Fatalf("STM.W r4!, {r12-r15} = %+v", stm)
+	// 0xE9F4F000 lleva 0xF000 en la primera media palabra: es coprocesador
+	// Thumb-2, no STM.W (ese prefijo debe ir en hw1).
+	for _, palabra := range []uint32{0xE9F4F000, 0xF000EEB8} {
+		cop := thumb.Decodificar(palabra)
+		if !cop.Valida || cop.Operacion != OperacionCoproc {
+			t.Fatalf("coprocesador 0x%X = %+v", palabra, cop)
+		}
 	}
-	ldm2 := thumb.Decodificar(0xF000E8E4)
-	if !ldm2.Valida || ldm2.Operacion != OperacionLDM || ldm2.Rn != 4 {
-		t.Fatalf("LDM.W con prefijo en la primera media palabra = %+v", ldm2)
+	// En cambio hw1=0xE8E4, hw2=0xF000 sí es LDM.W r4, {r12-r15}.
+	ldm := thumb.Decodificar(0xF000E8E4)
+	if !ldm.Valida || ldm.Operacion != OperacionLDM || ldm.Rn != 4 || ldm.RLista != 0xF000 {
+		t.Fatalf("LDM.W r4, {r12-r15} = %+v", ldm)
 	}
 	addSP := thumb.Decodificar(0xAB04)
 	if !addSP.Valida || addSP.Operacion != OperacionADD || addSP.Rd != 3 ||

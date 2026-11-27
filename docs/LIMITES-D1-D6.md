@@ -220,6 +220,27 @@ tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar /home/rocky/Devel
 pasos=781484 pc=0x0009F0C6 simbolo=_sio2Init estado=error error=acceso a memoria fuera de rango
 ```
 
+- **LDM.W corregido**: `0xE8E4F000` tiene el prefijo LDM.W en la **primera**
+  media palabra; tratar la segunda como prefijo hacía cargar PC desde `r4`
+  (un puntero de datos) y saltar a `0x530A0002`. Ahora el prefijo sólo se
+  acepta en hw1 y las formas `0xF000 Exxx` se decodifican como coprocesador
+  Thumb-2, igual que `0xEEB8 F000` (prefijo 0xEE en hw1). Con esto el IPA
+  supera `_sio2Init` y entra en `sio2CheckCertificate`:
+
+```
+tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar /home/rocky/Develop/.tmp/ipa-ref-gNGOwY/manic2free.ipa 800000
+```
+```
+pasos=781586 pc=0x0009EC22 simbolo=__Z20sio2CheckCertificatev estado=error error=acceso a memoria fuera de rango
+```
+
+- El fallo actual es un puntero leído en `sio2CheckCertificate`: en `0x9EC1A`
+  se carga `r2=0xDBD0000A` desde `0xAD06E` y `0x9EC20` (`ldr r2,[r2]`)
+  sale de rango. La vía siguiente es asignar los recursos del bundle a las
+  direcciones que la app espera (no sólo conservarlos en `Maquina.Recursos`),
+  porque esa comprobación lee datos del certificado/recurso. No se afirma
+  imagen visible ni app jugable. El proyecto no elude FairPlay (`LEGAL.md`).
+
 - **Relocaciones externas aplicadas**: el IPA tiene 348 entradas en
   `LC_DYSYMTAB` (`extreloff=0xEC1F0`) que apuntan a punteros `__objc_*` y que
   el cargador ignoraba. Ahora se parsean (`leerRelocaciones`, test

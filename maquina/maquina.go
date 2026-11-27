@@ -252,12 +252,15 @@ func (m *Maquina) atenderSVC(numero uint32) {
 		// Si la trampolina se alcanzó con BLX, la función HLE debe restaurar
 		// el LR del llamador como haría su prólogo/epílogo real.
 		if m.CPU.PorBLX {
-			m.Registros.R[14] = m.CPU.LRPrevio
-			if n := len(m.CPU.PilaLR); n > 0 {
+			if m.CPU.PorTail {
+				m.Registros.R[14] = m.CPU.LRBase // marco anterior al BLX
+				m.CPU.PilaLR = nil
+			} else if n := len(m.CPU.PilaLR); n > 0 {
 				m.Registros.R[14] = m.CPU.PilaLR[n-1]
 				m.CPU.PilaLR = m.CPU.PilaLR[:n-1]
 			}
 			m.CPU.PorBLX = false
+			m.CPU.PorTail = false
 		}
 		m.Diag.Evento("hle", fmt.Sprintf("svc #%d -> %s", numero, simbolo))
 		if err := m.Llamar(simbolo); err != nil {

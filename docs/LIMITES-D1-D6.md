@@ -85,8 +85,9 @@ ok  	nucleo/maquina	0.084s
   desde una ruta externa: 20 1091 pasos, pasa por `main`, 5 servicios HLE y 3 enlaces
   (`docs/IPA-REFERENCIA.md` §4b). El binario no se redistribuye.
 - La causa del salto a la cabecera Mach-O quedó identificada y corregida:
-  `BLX` captura el `LR` previo y el SVC HLE lo restaura (prólogo/epílogo). El
-  IPA ya termina limpiamente en 31 pasos con 2 servicios HLE.
+  `BLX` captura el marco base y las llamadas de cola `BX r12` lo restauran;
+  las entradas por `BL` usan la pila de sombra. El IPA termina limpiamente en
+  65 pasos con 6 servicios HLE y 3 enlaces.
 - Los proveedores HLE ya mantienen estado real (objetos/selectores Objective-C,
   parámetros GL/OpenAL, activación de UIKit) y se contabilizan en la
   instantánea. Falta un bucle de eventos, recursos del bundle, mayor fidelidad

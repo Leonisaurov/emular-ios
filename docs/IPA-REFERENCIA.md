@@ -232,9 +232,14 @@ ya no cae en la cabecera: termina limpiamente con `svc #0` en la rutina de
 salida de dyld.
 
 ```
-pasos=31 pc=0x00003804 estado=listo error= terminada=true svcs=2 enlazadas=1
+pasos=65 pc=0x00003804 estado=listo error= terminada=true svcs=6 enlazadas=3
+HLE llamadas=map[_frexp:1 _glNormalPointer:1 _objc_msgSend:3]
 causa=otra
 ```
+
+La ABI de cola se distingue ahora de la llamada normal: `LRBase` conserva el
+marco anterior al `BLX` y se usa cuando la trampolina se alcanza mediante
+`BX r12`; las entradas por `BL` usan la pila de sombra.
 
 Los proveedores ya no son NOP: `EstadoHLE` registra llamadas, selectores y
 objetos de Objective-C, parámetros de OpenGL ES/OpenAL y activa UIKit. Sobre

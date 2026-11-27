@@ -234,12 +234,25 @@ tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar /home/rocky/Devel
 pasos=781586 pc=0x0009EC22 simbolo=__Z20sio2CheckCertificatev estado=error error=acceso a memoria fuera de rango
 ```
 
-- El fallo actual es un puntero leído en `sio2CheckCertificate`: en `0x9EC1A`
-  se carga `r2=0xDBD0000A` desde `0xAD06E` y `0x9EC20` (`ldr r2,[r2]`)
-  sale de rango. La vía siguiente es asignar los recursos del bundle a las
-  direcciones que la app espera (no sólo conservarlos en `Maquina.Recursos`),
-  porque esa comprobación lee datos del certificado/recurso. No se afirma
-  imagen visible ni app jugable. El proyecto no elude FairPlay (`LEGAL.md`).
+- **PC de Thumb corregido**: `ADD Rd, PC` debe usar la dirección siguiente con
+  bit 0 limpio (`pc &^ 1`), no alineada a palabra. Con `pc &^ 3`, el puntero
+  calculado era `0xAD06E` (desalineado); con `pc &^ 1` es `0xAD070`, que
+  contiene un puntero válido a `__DATA`. Las cargas literales siguen alineando
+  a palabra en `ejecutarMemoria`. Esto hace avanzar la ejecución 2 810 pasos
+  más allá del bloqueo anterior:
+
+```
+tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar /home/rocky/Develop/.tmp/ipa-ref-gNGOwY/manic2free.ipa 800000
+```
+```
+pasos=784396 pc=0x0009ECDC simbolo=__Z20sio2CheckCertificatev estado=error error=acceso a memoria fuera de rango
+```
+
+- El fallo actual ocurre en el epílogo `pop.w {r4,r5,r6,r7,lr}` de
+  `sio2CheckCertificate`, con el stack pointer corrupto. La vía siguiente es
+  auditar el valor de SP escrito por los `SUB/ADD SP` previos en esa función.
+  No se afirma imagen visible ni app jugable. El proyecto no elude FairPlay
+  (`LEGAL.md`).
 
 - **Relocaciones externas aplicadas**: el IPA tiene 348 entradas en
   `LC_DYSYMTAB` (`extreloff=0xEC1F0`) que apuntan a punteros `__objc_*` y que

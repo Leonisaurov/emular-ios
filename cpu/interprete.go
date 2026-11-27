@@ -341,6 +341,9 @@ func (i *Interpretador) ejecutarBX(instr Instruccion, pcOperando uint32) {
 
 func (i *Interpretador) ejecutarMemoria(instr Instruccion, pcOperando uint32) error {
 	direccionBase := i.leerRegistro(instr.Rn, pcOperando)
+	if i.Thumb && instr.Rn == 15 && !instr.OffsetRegistro {
+		direccionBase &^= 3 // LDR literal: PC alineado a palabra
+	}
 	desplazamiento := instr.Desplazamiento
 	if instr.OffsetRegistro {
 		valor := i.Registros.R[instr.Rm]
@@ -531,7 +534,9 @@ func (i *Interpretador) leerRegistro(registro uint8, pcOperando uint32) uint32 {
 	}
 	if registro == 15 {
 		if i.Thumb {
-			return pcOperando &^ 3 // PC alineado a palabra en Thumb
+			// ADD Rd, PC usa PC = dirección siguiente con bit0 limpio.
+			// La carga literal alinea a palabra en ejecutarMemoria.
+			return pcOperando &^ 1
 		}
 		return pcOperando
 	}

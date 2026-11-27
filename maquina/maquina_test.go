@@ -169,6 +169,18 @@ func TestBinarioDyldHLE(t *testing.T) {
 	if !encontrado {
 		t.Fatalf("_SimboloDesconocido no aparece en %+v", snap.Resoluciones)
 	}
+	ligadas := make(map[string]bool)
+	for _, nombre := range snap.Ligadas {
+		ligadas[nombre] = true
+	}
+	for _, esperado := range []string{"_NSLog", "_objc_msgSend", "_malloc", "_free", "_UIApplicationMain"} {
+		if !ligadas[esperado] {
+			t.Fatalf("%s no se enlazó perezosamente; ligadas=%+v", esperado, snap.Ligadas)
+		}
+	}
+	if ligadas["_SimboloDesconocido"] {
+		t.Fatalf("un símbolo sin proveedor no debe enlazarse: %+v", snap.Ligadas)
+	}
 	if len(m.Mensajes) != 2 || m.Mensajes[0] != "Hi" || m.Mensajes[1] != "UI listo" {
 		t.Fatalf("mensajes = %q", m.Mensajes)
 	}

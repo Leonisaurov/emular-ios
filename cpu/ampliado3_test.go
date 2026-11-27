@@ -34,6 +34,67 @@ func TestThumb2MOVWMOVT(t *testing.T) {
 	}
 }
 
+func TestThumb2MOVWModificado(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	mem := core.NuevaMemoriaPlana(0x1000, eventos)
+	mem.Escribir16(0x00, 0xF04F) // MOV.W r0, #0x7F
+	mem.Escribir16(0x02, 0x007F)
+	mem.Escribir16(0x04, 0xF04F) // MOV.W r1, #0x134 (i=0, imm3=1, imm8=0x34)
+	mem.Escribir16(0x06, 0x1134)
+	mem.Escribir16(0x08, 0xDF00)
+
+	instr := (&Decodificador{Thumb: true}).Decodificar(0x007F<<16 | 0xF04F)
+	if !instr.Valida || instr.Operacion != OperacionMOV || instr.Inmediato != 0x7F || instr.Tamano != 4 {
+		t.Fatalf("MOV.W decodificado como %+v", instr)
+	}
+	i := NuevoInterpretador(&core.Registros{}, mem, eventos)
+	i.Thumb = true
+	if err := ejecutarHasta(t, i, 10); err != nil {
+		t.Fatalf("MOV.W: %v", err)
+	}
+	if i.Registros.R[0] != 0x7F || i.Registros.R[1] != 0x134 {
+		t.Fatalf("r0=0x%X r1=0x%X, esperados 0x7F y 0x134", i.Registros.R[0], i.Registros.R[1])
+	}
+}
+
+func TestThumb2CargaRegistroConSigno(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	mem := core.NuevaMemoriaPlana(0x1000, eventos)
+	mem.Escribir16(0x00, 0xF240) // MOVW r0, #0x100
+	mem.Escribir16(0x02, 0x1000)
+	mem.Escribir16(0x04, 0xF240) // MOVW r1, #0x80
+	mem.Escribir16(0x06, 0x0180)
+	mem.Escribir16(0x08, 0xF880) // STRB.W r1, [r0]
+	mem.Escribir16(0x0A, 0x1000)
+	mem.Escribir16(0x0C, 0xF990) // LDRSB.W r2, [r0]
+	mem.Escribir16(0x0E, 0x2000)
+	mem.Escribir16(0x10, 0xF240) // MOVW r3, #0
+	mem.Escribir16(0x12, 0x3000)
+	mem.Escribir16(0x14, 0xF854) // LDR.W r4, [r4, r3] (offset de registro cero)
+	mem.Escribir16(0x16, 0x4003)
+	mem.Escribir16(0x18, 0xDF00)
+
+	instr := (&Decodificador{Thumb: true}).Decodificar(0x2000<<16 | 0xF990)
+	if !instr.Valida || instr.Operacion != OperacionLDRSB || !instr.ConSigno {
+		t.Fatalf("LDRSB.W decodificado como %+v", instr)
+	}
+	instr = (&Decodificador{Thumb: true}).Decodificar(0x4003<<16 | 0xF854)
+	if !instr.Valida || !instr.OffsetRegistro || instr.Rm != 3 {
+		t.Fatalf("LDR.W registro decodificado como %+v", instr)
+	}
+
+	i := NuevoInterpretador(&core.Registros{}, mem, eventos)
+	i.Thumb = true
+	// Se coloca la base del LDR.W de registro en r4 antes del bucle de tests.
+	i.Registros.R[4] = 0x100
+	if err := ejecutarHasta(t, i, 14); err != nil {
+		t.Fatalf("LDRSB.W / LDR.W registro: %v", err)
+	}
+	if i.Registros.R[2] != 0xFFFFFF80 || i.Registros.R[4] != 0x80 {
+		t.Fatalf("r2=0x%X r4=0x%X, esperados 0xFFFFFF80 y 0x80", i.Registros.R[2], i.Registros.R[4])
+	}
+}
+
 func TestThumb2BytesYMediaPalabra(t *testing.T) {
 	eventos := &core.RegistroEventos{}
 	mem := core.NuevaMemoriaPlana(0x1000, eventos)
@@ -84,10 +145,10 @@ func TestThumb2LDRSTRWNegativo(t *testing.T) {
 	mem.Escribir16(0x0C, 0xF240) // MOVW r4, #0x0120
 	mem.Escribir16(0x0E, 0x1420)
 	mem.Escribir16(0x10, 0xF854) // LDR.W r5, [r4, #-0x10]
-	mem.Escribir16(0x12, 0x5010)
+	mem.Escribir16(0x12, 0x5C10)
 	mem.Escribir16(0x14, 0xDF00)
 
-	instr := (&Decodificador{Thumb: true}).Decodificar(0x5010<<16 | 0xF854)
+	instr := (&Decodificador{Thumb: true}).Decodificar(0x5C10<<16 | 0xF854)
 	if !instr.Valida || instr.Operacion != OperacionLDR || instr.Desplazamiento != -0x10 {
 		t.Fatalf("LDR.W negativo decodificado como %+v", instr)
 	}

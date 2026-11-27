@@ -571,6 +571,24 @@ func decodificarBloque(palabra uint32, cond uint8) Instruccion {
 }
 
 // extenderFirma interpreta los bits bajos de valor como un número con signo.
+// expandirThumbImm aplica ThumbExpandImm sobre i:imm3:imm8.
+func expandirThumbImm(bitI, imm3, imm8 uint32) uint32 {
+	imm12 := (bitI << 11) | (imm3 << 8) | imm8
+	switch imm12 >> 10 {
+	case 0:
+		if imm3 != 0 {
+			return imm12
+		}
+		return imm8
+	case 1:
+		return imm8 | (imm8 << 16)
+	case 2:
+		return (imm8 << 8) | (imm8 << 24)
+	default:
+		return imm8 * 0x01010101
+	}
+}
+
 func extenderFirma(valor uint32, bits uint) int32 {
 	if valor&(1<<(bits-1)) != 0 {
 		return int32(valor) - (1 << bits)
@@ -587,12 +605,14 @@ type formaMemoriaThumb2 struct {
 // formasMemoriaThumb2 codifica las seis formas de transferencia inmediata
 // (palabra, byte y media palabra) con desplazamiento positivo o negativo.
 var formasMemoriaThumb2 = map[uint32]formaMemoriaThumb2{
-	0xF8C0: {OperacionSTR, 4, 1}, 0xF840: {OperacionSTR, 4, -1},
-	0xF8D0: {OperacionLDR, 4, 1}, 0xF850: {OperacionLDR, 4, -1},
+	0xF8C0: {OperacionSTR, 4, 1},
+	0xF8D0: {OperacionLDR, 4, 1},
 	0xF880: {OperacionSTRB, 1, 1}, 0xF800: {OperacionSTRB, 1, -1},
 	0xF890: {OperacionLDRB, 1, 1}, 0xF810: {OperacionLDRB, 1, -1},
 	0xF8A0: {OperacionSTRH, 2, 1}, 0xF820: {OperacionSTRH, 2, -1},
 	0xF8B0: {OperacionLDRH, 2, 1}, 0xF830: {OperacionLDRH, 2, -1},
+	0xF990: {OperacionLDRSB, 1, 1}, 0xF910: {OperacionLDRSB, 1, -1},
+	0xF9B0: {OperacionLDRSH, 2, 1}, 0xF930: {OperacionLDRSH, 2, -1},
 }
 
 func instruccionDatosThumb(operacion Operacion, tipo TipoOperando, rd, rn, rm uint8, inmediato uint32, turno uint8, flags bool) Instruccion {
@@ -615,9 +635,43 @@ func decodificarThumb(palabra uint32) Instruccion {
 	primera := uint16(palabra)
 	segunda := uint16(palabra >> 16)
 
+	// Formas 0xF85x/0xF84x: desplazamiento negativo de 8 bits (marcador
+	// 0x0C00 en la segunda media palabra) o desplazamiento de registro
+	// (bits 11..6 a cero, Rm en los bits bajos, LSL #0..3).
+	basePalabra := uint32(primera) & 0xFFF0
+	if basePalabra == 0xF850 || basePalabra == 0xF840 {
+		operacion := OperacionLDR
+		if basePalabra == 0xF840 {
+			operacion = OperacionSTR
+		}
+		instr := Instruccion{
+			Operacion:       operacion,
+			Tamano:          4,
+			Condicion:       0xE,
+			Rd:              uint8((segunda >> 12) & 0xF),
+			Rn:              uint8(primera & 0xF),
+			Ancho:           4,
+			SegundoHalfword: true,
+			Valida:          true,
+		}
+		if segunda&0x0F00 == 0x0C00 {
+			instr.Desplazamiento = -int32(segunda & 0xFF)
+			return instr
+		}
+		if segunda&0x0FC0 == 0 {
+			instr.Rm = uint8(segunda & 0xF)
+			instr.Inmediato = uint32((segunda >> 4) & 0x3)
+			instr.Turno = DesplazamientoLSL
+			instr.OffsetRegistro = true
+			instr.Desplazamiento = 1
+			return instr
+		}
+		return noImplementada(4, "forma 0xF85x no soportada")
+	}
+
 	// Transferencias Thumb-2 con desplazamiento inmediato de 12 bits y base
 	// Rn. bit4 = carga, bit5 = media palabra, bit6 = byte, bit7 = U (signo).
-	if forma, ok := formasMemoriaThumb2[uint32(primera)&0xFFF0]; ok {
+	if forma, ok := formasMemoriaThumb2[basePalabra]; ok {
 		desplazamiento := int32(segunda & 0xFFF) * forma.signo
 		return Instruccion{
 			Operacion:       forma.operacion,
@@ -627,6 +681,27 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Rn:              uint8(primera & 0xF),
 			Desplazamiento:  desplazamiento,
 			Ancho:           forma.ancho,
+			ConSigno:        forma.operacion == OperacionLDRSB || forma.operacion == OperacionLDRSH,
+			SegundoHalfword: true,
+			Valida:          true,
+		}
+	}
+
+	// MOV.W (T3): 11110 i 0 0010 0 1111 | 0 imm3 Rd imm8. Se admite la
+	// expansión ThumbExpandImm completa de los 12 bits.
+	if primera&0xFBFF == 0xF04F {
+		bitI := uint32((primera >> 10) & 1)
+		imm3 := uint32((segunda >> 12) & 0x7)
+		rd := uint8((segunda >> 8) & 0xF)
+		imm8 := uint32(segunda & 0xFF)
+		valor := expandirThumbImm(bitI, imm3, imm8)
+		return Instruccion{
+			Operacion:       OperacionMOV,
+			Tipo:            OperandoInmediato,
+			Tamano:          4,
+			Condicion:       0xE,
+			Rd:              rd,
+			Inmediato:       valor,
 			SegundoHalfword: true,
 			Valida:          true,
 		}

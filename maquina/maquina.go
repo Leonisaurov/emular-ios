@@ -8,6 +8,7 @@ package maquina
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 
 	"nucleo/core"
@@ -62,6 +63,7 @@ type Maquina struct {
 	Resoluciones []loader.ResolucionDyld
 	Trampolinas  map[uint32]string // número SVC (>= SvcDyldBase) -> símbolo
 	StubDirs     map[string]uint32 // símbolo -> dirección de su trampolina
+	Ligadas      map[string]bool   // enlace perezoso ya realizado
 	heap         uint32            // asignador bump para _malloc
 	UltimoError string
 	terminada   bool
@@ -86,6 +88,7 @@ type Instantanea struct {
 	Resoluciones  []loader.ResolucionDyld    `json:"resoluciones"`
 	Resueltas     int                        `json:"resueltas"`
 	DyldStubs     map[string]string          `json:"dyld_stubs"`
+	Ligadas       []string                   `json:"ligadas"`
 	Error         string                     `json:"error"`
 	Terminada     bool              `json:"terminada"`
 }
@@ -109,6 +112,7 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.Resoluciones = nil
 	m.Trampolinas = make(map[uint32]string)
 	m.StubDirs = make(map[string]uint32)
+	m.Ligadas = make(map[string]bool)
 	m.heap = 0x2000 // región de heap simulada, lejos del código y de los datos
 	m.UltimoError = ""
 	m.terminada = false
@@ -394,6 +398,12 @@ func (m *Maquina) Instantanea() Instantanea {
 	for simbolo, dir := range m.StubDirs {
 		snap.DyldStubs[simbolo] = fmt.Sprintf("%08X", dir)
 	}
+	for simbolo, ligada := range m.Ligadas {
+		if ligada {
+			snap.Ligadas = append(snap.Ligadas, simbolo)
+		}
+	}
+	sort.Strings(snap.Ligadas)
 	eventos := m.Diag.Eventos()
 	if len(eventos) > 200 {
 		eventos = eventos[len(eventos)-200:]

@@ -320,6 +320,15 @@ func (i *Interpretador) ejecutarMemoria(instr Instruccion, pcOperando uint32) er
 		i.Memoria.Escribir16(direccion, uint16(i.Registros.R[instr.Rd]))
 	}
 
+	if instr.ConSigno {
+		valor := i.Registros.R[instr.Rd]
+		if instr.Ancho == 1 {
+			i.Registros.R[instr.Rd] = uint32(int32(int8(uint8(valor))))
+		} else {
+			i.Registros.R[instr.Rd] = uint32(int32(int16(uint16(valor))))
+		}
+	}
+
 	if instr.EscribirBase && instr.Rn != 15 {
 		i.Registros.R[instr.Rn] = uint32(int32(direccionBase) + desplazamiento)
 	}

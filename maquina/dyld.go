@@ -30,11 +30,16 @@ func (m *Maquina) Resolver() {
 	for i, resolucion := range m.Resoluciones {
 		dir := 0x3000 + uint32(i)*8
 		numero := core.SvcDyldBase + uint32(i)
-		m.Memoria.Escribir32(dir, 0xEF000000|numero) // SVC #numero (enlazado)
-		m.Memoria.Escribir32(dir+4, 0xE12FFF1E)     // BX lr: vuelta al llamador
+		// La trampolina arranca sin enlazar: su SVC es un marcador de
+		// enlace perezoso. La primera llamada parchea la palabra con el
+		// SVC definitivo antes de despachar el símbolo.
+		sinEnlazar := core.SvcDyldBase + 0x40 + uint32(i)
+		m.Memoria.Escribir32(dir, 0xEF000000|sinEnlazar)
+		m.Memoria.Escribir32(dir+4, 0xE12FFF1E) // BX lr: vuelta al llamador
 		m.Trampolinas[numero] = resolucion.Nombre
+		m.Trampolinas[sinEnlazar] = resolucion.Nombre
 		m.StubDirs[resolucion.Nombre] = dir
-		m.Diag.Evento("dyld", fmt.Sprintf("trampolina %s en 0x%X (svc #%d)",
+		m.Diag.Evento("dyld", fmt.Sprintf("trampolina %s en 0x%X (svc #%d, pendiente)",
 			resolucion.Nombre, dir, numero))
 	}
 }
@@ -42,6 +47,18 @@ func (m *Maquina) Resolver() {
 // Llamar despacha una llamada HLE por nombre de símbolo. Es la capa que los
 // servicios SVC y los símbolos undefined resueltos utilizan indistintamente.
 func (m *Maquina) Llamar(simbolo string) error {
+	if _, proveido := loader.ProveedorHLE(simbolo); proveido && !m.Ligadas[simbolo] {
+		m.Ligadas[simbolo] = true
+		if dir, ok := m.StubDirs[simbolo]; ok {
+			for numero, nombre := range m.Trampolinas {
+				if nombre == simbolo && numero < core.SvcDyldBase+0x40 {
+					m.Memoria.Escribir32(dir, 0xEF000000|numero) // parcheo lazy
+					break
+				}
+			}
+		}
+		m.Diag.Evento("dyld", "enlace perezoso: "+simbolo)
+	}
 	switch simbolo {
 	case "_NSLog", "_NSLogv":
 		texto := m.leerCadena(m.Registros.R[0])

@@ -17,7 +17,9 @@ type Imagen struct {
 	Indefinidos  []string // símbolos N_UNDF que dyld debe resolver
 	Dependencias []string // dylibs declaradas por LC_LOAD_DYLIB
 	Punteros     map[uint32]string // dirección de puntero indirecto -> símbolo undefined
-	Secciones    []string          // nombres de secciones de los segmentos
+	Secciones    []string                    // nombres de secciones de los segmentos
+	ObjCClases   map[uint32]string           // clase -> nombre
+	ObjCMetodos  map[string]map[string]uint32 // clase -> selector -> IMP
 }
 
 // Cargador separa la interpretación del formato (Cargar) del mapado en

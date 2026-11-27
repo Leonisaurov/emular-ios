@@ -49,6 +49,7 @@ type SegmentoMachO struct {
 type SeccionMachO struct {
 	Nombre     string
 	Dir        uint32
+	Archivo    uint32
 	Tamano     uint32
 	Flags      uint32
 	Reservado1 uint32 // primer índice en la tabla de símbolos indirectos
@@ -67,6 +68,8 @@ type MachOInfo struct {
 	SimbolosIndice []string          // nombre de cada entrada nlist
 	Indirectos     []uint32          // tabla indirecta de LC_DYSYMTAB
 	Secciones      []SeccionMachO
+	ObjCClases     map[uint32]string
+	ObjCMetodos    map[string]map[string]uint32 // clase -> selector -> IMP
 	Ordenes        uint32
 }
 
@@ -164,6 +167,7 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 				info.Secciones = append(info.Secciones, SeccionMachO{
 					Nombre:     strings.TrimRight(string(datos[inicio:inicio+16]), "\x00"),
 					Dir:        leer(inicio + 32),
+					Archivo:    leer(inicio + 40),
 					Tamano:     leer(inicio + 36),
 					Flags:      leer(inicio + 56),
 					Reservado1: leer(inicio + 60),
@@ -231,6 +235,9 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 			return nil, err
 		}
 	}
+	if err := leerObjetosC(datos, info); err != nil {
+		return nil, err
+	}
 	return info, nil
 }
 
@@ -276,6 +283,90 @@ func resolverSimbolos(datos []byte, symoff, nsyms, stroff, strsize uint32, info 
 		if valor != 0 {
 			if _, existe := info.Simbolos[nombre]; !existe {
 				info.Simbolos[nombre] = valor
+			}
+		}
+	}
+	return nil
+}
+
+// leerObjetosC interpreta el subconjunto de metadata Objective-C del ABI de
+// 32 bits que hace falta para despachar mensajes: clase -> nombre y tabla
+// clase -> selector -> implementación. No ejecuta nada ni lee código externo.
+func leerObjetosC(datos []byte, info *MachOInfo) error {
+	info.ObjCClases = make(map[uint32]string)
+	info.ObjCMetodos = make(map[string]map[string]uint32)
+
+	aArchivo := func(dir uint32) (uint32, bool) {
+		for _, seg := range info.Segmentos {
+			if dir >= seg.Dir && uint64(dir)+4 <= uint64(seg.Dir)+uint64(seg.Tamano) {
+				return seg.Archivo + (dir - seg.Dir), true
+			}
+		}
+		return 0, false
+	}
+	leerVirtual := func(dir uint32) (uint32, bool) {
+		off, ok := aArchivo(dir)
+		if !ok || uint64(off)+4 > uint64(len(datos)) {
+			return 0, false
+		}
+		return binary.LittleEndian.Uint32(datos[off : off+4]), true
+	}
+	leerTexto := func(dir uint32) string {
+		off, ok := aArchivo(dir)
+		if !ok || uint64(off) >= uint64(len(datos)) {
+			return ""
+		}
+		fin := off
+		for uint64(fin) < uint64(len(datos)) && datos[fin] != 0 {
+			fin++
+		}
+		return string(datos[off:fin])
+	}
+
+	for _, seccion := range info.Secciones {
+		if seccion.Nombre != "__objc_classlist" {
+			continue
+		}
+		for i := uint32(0); i+4 <= seccion.Tamano; i += 4 {
+			off, ok := aArchivo(seccion.Dir + i)
+			if !ok || uint64(off)+4 > uint64(len(datos)) {
+				break
+			}
+			claseDir := binary.LittleEndian.Uint32(datos[off : off+4])
+			ro, ok := leerVirtual(claseDir + 16) // class_t.data -> class_ro_t
+			if !ok {
+				continue
+			}
+			nombrePtr, ok := leerVirtual(ro + 16) // class_ro_t.name
+			if !ok {
+				continue
+			}
+			nombre := leerTexto(nombrePtr)
+			if nombre == "" {
+				continue
+			}
+			info.ObjCClases[claseDir] = nombre
+			info.ObjCMetodos[nombre] = make(map[string]uint32)
+
+			listaDir, ok := leerVirtual(ro + 20) // class_ro_t.baseMethods
+			if !ok || listaDir == 0 {
+				continue
+			}
+			cantidad, ok := leerVirtual(listaDir + 4)
+			if !ok || cantidad > 4096 {
+				continue
+			}
+			for j := uint32(0); j < cantidad; j++ {
+				entrada := listaDir + 8 + j*12
+				selPtr, ok1 := leerVirtual(entrada)
+				imp, ok2 := leerVirtual(entrada + 8)
+				if !ok1 || !ok2 {
+					continue
+				}
+				selector := leerTexto(selPtr)
+				if selector != "" {
+					info.ObjCMetodos[nombre][selector] = imp
+				}
 			}
 		}
 	}
@@ -335,6 +426,8 @@ func (info *MachOInfo) AImagen() *Imagen {
 		Dependencias: append([]string(nil), info.Dependencias...),
 		Punteros:     punteros,
 		Secciones:    secciones,
+		ObjCClases:   info.ObjCClases,
+		ObjCMetodos:  info.ObjCMetodos,
 	}
 }
 

@@ -46,6 +46,24 @@ func main() {
 	for _, clave := range claves {
 		fmt.Printf("info %s=%s\n", clave, info.Info[clave])
 	}
+	metodos := 0
+	for _, lista := range maq.ObjCMetodos {
+		metodos += len(lista)
+	}
+	fmt.Printf("objc clases=%d metodos=%d\n", len(maq.ObjCClases), metodos)
+	clases := make([]string, 0, len(maq.ObjCClases))
+	for _, nombre := range maq.ObjCClases {
+		clases = append(clases, nombre)
+	}
+	sort.Strings(clases)
+	for _, nombre := range clases {
+		selectores := make([]string, 0, len(maq.ObjCMetodos[nombre]))
+		for selector := range maq.ObjCMetodos[nombre] {
+			selectores = append(selectores, selector)
+		}
+		sort.Strings(selectores)
+		fmt.Printf("clase %s: %v\n", nombre, selectores)
+	}
 	fmt.Printf("entrada=0x%X segmentos=%d secciones=%d simbolos=%d indefinidos=%d dependencias=%d indirectos=%d punteros=%d\n",
 		maq.Entrada, len(maq.Segmentos), len(maq.Secciones), len(maq.Simbolos), len(maq.Indefinidos), len(maq.Dependencias), 0, len(maq.Punteros))
 	for _, seccion := range maq.Secciones {

@@ -69,6 +69,7 @@ type Maquina struct {
 	Ligadas      map[string]bool   // enlace perezoso ya realizado
 	Enlaces      map[string]string // dyld: símbolo -> "0xDIR/proveedor"
 	HLE          EstadoHLE         // estado real de los proveedores de framework
+	SaltoObjC    uint32            // IMP real al que debe saltar objc_msgSend
 	heap         uint32            // asignador bump para _malloc
 	UltimoError string
 	terminada   bool
@@ -265,6 +266,10 @@ func (m *Maquina) atenderSVC(numero uint32) {
 		m.Diag.Evento("hle", fmt.Sprintf("svc #%d -> %s", numero, simbolo))
 		if err := m.Llamar(simbolo); err != nil {
 			m.Diag.Evento("dyld", err.Error())
+		}
+		if m.SaltoObjC != 0 {
+			m.Registros.R[15] = m.SaltoObjC
+			m.SaltoObjC = 0
 		}
 		return
 	}

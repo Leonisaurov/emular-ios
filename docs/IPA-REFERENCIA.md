@@ -274,9 +274,18 @@ objc: __objc_superrefs __objc_data
 
 El emulador sigue el flujo real: `main` termina y `start` llama a `_exit`.
 `UIApplicationMain` está enlazada pero **no se alcanza** en esta ruta. El
-siguiente paso no es inventar un bucle: es interpretar `__objc_classlist` y
-`__objc_const` para que `objc_msgSend` despache a implementaciones reales del
-binario. No se ha copiado ni redistribuido el IPA.
+siguiente paso no era inventar un bucle: `__objc_classlist` y `class_ro_t` ya
+se interpretan, y `objc_msgSend` salta al IMP real cuando el selector existe:
+
+```
+objc clases=2 metodos=46
+clase EAGLView: [initWithCoder: layoutSubviews startAnimation stopAnimation drawView ...]
+clase templateAppDelegate: [applicationDidFinishLaunching: setWindow: menu_handler ...]
+```
+
+En este arranque los únicos selectores son `alloc`/`init`/`release` (libobjc),
+ausentes en los métodos del binario, por lo que el flujo sigue terminando en
+`_exit`. No se ha copiado ni redistribuido el IPA.
 
 ## 5. Límites y siguiente vía concreta
 

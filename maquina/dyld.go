@@ -54,6 +54,15 @@ func (m *Maquina) Resolver() {
 			resolucion.Nombre, dir, numero))
 	}
 
+	// Clases y métodos del propio ejecutable: objc_msgSend puede saltar a
+	// implementaciones reales, no sólo a objetos sintéticos del HLE.
+	for dir, nombre := range m.Imagen.ObjCClases {
+		m.HLE.Clases[dir] = nombre
+	}
+	for clase, metodos := range m.Imagen.ObjCMetodos {
+		m.HLE.Metodos[clase] = metodos
+	}
+
 	// Enlace de punteros indirectos: las secciones S_LAZY/S_NON_LAZY guardan
 	// la dirección de cada símbolo undefined; se parchean con la trampolina.
 	// dyld entrega el control con LR apuntando a una rutina de salida. Sin
@@ -107,6 +116,13 @@ func (m *Maquina) Llamar(simbolo string) error {
 			clase = m.HLE.Instancias[receptor]
 		}
 		m.HLE.Selectores[selector]++
+		if metodos, ok := m.HLE.Metodos[clase]; ok {
+			if imp, ok := metodos[selector]; ok && imp != 0 {
+				m.Diag.Evento("hle", fmt.Sprintf("objc_msgSend %s %s -> IMP 0x%X", clase, selector, imp))
+				m.SaltoObjC = imp
+				return nil
+			}
+		}
 		switch selector {
 		case "alloc":
 			objeto := m.HLE.SiguienteObj

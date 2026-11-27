@@ -17,12 +17,14 @@ const (
 	segmento    = 56
 	principal   = 24
 	simtabTam   = 24
-	simbolosOff = 188
+	dylibTam    = 24
+	numDylibs   = 2
+	simbolosOff = 336
 	numSimbolos = 7
-	cadenasOff  = 272
+	cadenasOff  = 420
 	cadenasTam  = 128
-	codeOff     = 400
-	dataOff     = 440
+	codeOff     = 548
+	dataOff     = 588
 	dataTam     = 0x30
 )
 
@@ -38,8 +40,8 @@ func main() {
 	poner32(d, 4, 12)         // CPU_TYPE_ARM
 	poner32(d, 8, 9)          // CPU_SUBTYPE_ARM_V7
 	poner32(d, 12, 2)         // MH_EXECUTE
-	poner32(d, 16, 4)         // ncmds
-	poner32(d, 20, 2*segmento+principal+simtabTam)
+	poner32(d, 16, 4+numDylibs) // ncmds
+	poner32(d, 20, 2*segmento+principal+simtabTam+numDylibs*dylibTam)
 
 	// __TEXT: código ejecutable en 0x8000.
 	off := cabecera
@@ -76,6 +78,19 @@ func main() {
 	poner32(d, off+12, numSimbolos)
 	poner32(d, off+16, cadenasOff)
 	poner32(d, off+20, cadenasTam)
+
+	// LC_LOAD_DYLIB: dependencias HLE que dyld debe proveer antes de enlazar.
+	off += simtabTam
+	poner32(d, off, 0xC)
+	poner32(d, off+4, dylibTam)
+	poner32(d, off+8, 48) // nombre en 188+48 = 236
+	copy(d[236:], "/usr/lib/libobjc.A.dylib\x00")
+
+	off += dylibTam
+	poner32(d, off, 0xC)
+	poner32(d, off+4, dylibTam)
+	poner32(d, off+8, 58) // nombre en 212+58 = 270
+	copy(d[270:], "/System/Library/Frameworks/UIKit.framework/UIKit\x00")
 
 	// nlist de 32 bits (12 bytes): strx, tipo, sección, descripción, valor.
 	simbolos := []struct {
@@ -159,10 +174,18 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
-	rutaIPA := filepath.Join("testdata", "bin", "demo_dyld.ipa")
-	if err := os.WriteFile(rutaIPA, zipBuf.Bytes(), 0o644); err != nil {
-		fmt.Fprintln(os.Stderr, "genbin:", err)
-		os.Exit(1)
+	for _, rutaIPA := range []string{
+		filepath.Join("testdata", "bin", "demo_dyld.ipa"),
+		filepath.Join("web", "bin", "demo_dyld.ipa"),
+	} {
+		if err := os.MkdirAll(filepath.Dir(rutaIPA), 0o755); err != nil {
+			fmt.Fprintln(os.Stderr, "genbin:", err)
+			os.Exit(1)
+		}
+		if err := os.WriteFile(rutaIPA, zipBuf.Bytes(), 0o644); err != nil {
+			fmt.Fprintln(os.Stderr, "genbin:", err)
+			os.Exit(1)
+		}
+		fmt.Printf("%s: %d bytes\n", rutaIPA, zipBuf.Len())
 	}
-	fmt.Printf("%s: %d bytes\n", rutaIPA, zipBuf.Len())
 }

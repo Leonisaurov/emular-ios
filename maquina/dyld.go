@@ -48,6 +48,7 @@ func (m *Maquina) Resolver() {
 		m.Trampolinas[numero] = resolucion.Nombre
 		m.Trampolinas[sinEnlazar] = resolucion.Nombre
 		m.StubDirs[resolucion.Nombre] = dir
+		m.Enlaces[resolucion.Nombre] = fmt.Sprintf("0x%X/%s", dir, resolucion.Proveedor)
 		m.Diag.Evento("dyld", fmt.Sprintf("trampolina %s en 0x%X (svc #%d, pendiente)",
 			resolucion.Nombre, dir, numero))
 	}

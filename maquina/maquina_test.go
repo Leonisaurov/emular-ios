@@ -214,6 +214,24 @@ func TestMaquinaCargaIPAPropia(t *testing.T) {
 	if len(m.Mensajes) != 2 || m.Mensajes[0] != "Hi" || m.Mensajes[1] != "UI listo" {
 		t.Fatalf("mensajes = %q", m.Mensajes)
 	}
+	if len(snap.Dependencias) != 2 {
+		t.Fatalf("dependencias = %+v", snap.Dependencias)
+	}
+	todasResueltas := true
+	for _, dependencia := range snap.Dependencias {
+		if !dependencia.Resuelta {
+			todasResueltas = false
+		}
+	}
+	if !todasResueltas {
+		t.Fatalf("dyld no resolvió todas las dependencias: %+v", snap.Dependencias)
+	}
+	if snap.Enlaces["_NSLog"] != "0x3000/Foundation" {
+		t.Fatalf("enlace de _NSLog = %q", snap.Enlaces["_NSLog"])
+	}
+	if m.Marcos["UIKit"] != "activo" || m.Marcos["Foundation"] != "activo" {
+		t.Fatalf("marcos = %+v", m.Marcos)
+	}
 }
 
 func TestMaquinaResuelveDependencias(t *testing.T) {

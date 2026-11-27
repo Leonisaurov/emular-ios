@@ -17,7 +17,7 @@
 | Motor WASM | `cmd/engine/main.go` | `window.NucleoMotor` con `version`, `cargar`, `paso`, `ejecutar`, `reiniciar`, `estado`, `memoria`, `desensamblar` y `leerSimbolo`. |
 | Artefacto | `scripts/build.sh` → `build/sonda.wasm` → `web/sonda.wasm` | El mismo binario que se sirve en el puerto 8765. El target `wasip1` sigue compilando (`build/sonda.wasi.wasm`) para CI. |
 | Interfaz | `web/arranque.js`, `web/demos.js`, `web/index.html`, `web/styles.css` | Controles Cargar/Ejecutar/Paso/Reiniciar, selector de demo, iconos del launcher enlazados a demos reales, registros, CPSR con banderas, volcado de memoria real, desensamblado y boot-log de eventos del motor. |
-| Demos | `web/demos/*.json`, `testdata/bin/demo_dyld.bin` | 11 apps propias; 10 en JSON y un Mach-O ARM32 generado por `cmd/genbin` con símbolos undefined, todas con expectativas en `maquina/maquina_test.go`. |
+| Demos | `web/demos/*.json`, `testdata/bin/demo_dyld.{bin,ipa}` | 12 apps propias; 10 en JSON y dos binarios generados por `cmd/genbin` (Mach-O e IPA con dependencias y símbolos undefined), todas con expectativas en `maquina/maquina_test.go`. |
 
 ## 2. Demos ejecutables y resultados esperados
 
@@ -34,6 +34,7 @@
 | Ajustes | servicios HLE `#3`/`#4`/`#5` | `tick=3`, copia `0x5A`, `WebKit=activo`. |
 | Galería | activación de frameworks por HLE | `Foundation=activo`, `AVFoundation=activo`, `WebKit=pendiente`, mensaje `UI`. |
 | Dyld (binario propio) | Mach-O con `BL` a trampolinas de `_NSLog`, `_objc_msgSend`, `_malloc`, `_free`, `_UIApplicationMain` y un símbolo desconocido | 6 resoluciones, 5 provistas y enlazadas perezosamente, mensajes `Hi` y `UI listo`, `UIKit=activo`. |
+| Launcher (IPA propio) | ZIP con Mach-O, 2 `LC_LOAD_DYLIB` y los mismos símbolos undefined | 2 dependencias resueltas, 5 enlaces activos, `_NSLog` en `0x3000/Foundation`, mensajes `Hi` y `UI listo`. |
 
 Todas las expectativas se comprueban en tests nativos (`go test ./maquina`) y
 la primera y sexta también desde el navegador con CDP (`scripts/engine-check.mjs`).
@@ -169,10 +170,14 @@ Salida literal (campos clave):
     "app": "Dyld", "resoluciones": 6, "resueltas": 5, "stubs": 6, "ligadas": 5,
     "mensajes": ["Hi", "UI listo"], "scaffold": "activo", "dyldEnLog": true
   },
+  "ipa": {
+    "app": "Launcher", "dependencias": 2, "dependenciasResueltas": 2,
+    "enlace": "0x3000/Foundation", "ligadas": 5, "mensajes": ["Hi", "UI listo"]
+  },
   "comprobaciones": {
     "listo": true, "motor": true, "estado": true, "real": true,
     "ui": true, "launcher": true, "hle": true, "frameworks": true,
-    "dyld": true, "sinErrores": true
+    "dyld": true, "ipa": true, "sinErrores": true
   },
   "errores": [],
   "ok": true

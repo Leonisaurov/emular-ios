@@ -61,10 +61,12 @@ tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 -run TestMaquinaResuelveDepen
 ok  	nucleo/maquina	0.084s
 ```
 
-- Sigue sin ejecutarse un IPA de terceros: haría falta un binario obtenido
-  legalmente y descifrado por su titular, y un `dyld` real con dependencias
-  externas. El proyecto no elude FairPlay ni distribuye binarios ajenos
-  (`LEGAL.md`).
+- **D3 (fase propia) cerrada**: el IPA propio con `LC_LOAD_DYLIB` se ejecuta
+  con dyld real sobre proveedores HLE; `engine-check` verifica 2 dependencias
+  resueltas, 5 enlaces y los mensajes `Hi`/`UI listo`.
+- Sigue sin ejecutarse un **IPA de terceros**: haría falta que el usuario
+  aportara un binario obtenido legalmente y descifrado por su titular. El
+  proyecto no elude FairPlay ni distribuye binarios ajenos (`LEGAL.md`).
 
 ## D5 — intérprete para V1/V3 (recompilación a WASM diferida)
 

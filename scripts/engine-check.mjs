@@ -159,6 +159,27 @@ const dyld = await evaluar(`(() => {
   };
 })()`);
 
+// Sexta fase: IPA propio ejecutado con dyld real (dependencias + enlaces).
+await evaluar(`(() => {
+  const selector = document.getElementById('demo-select');
+  selector.value = 'dyld-ipa';
+  selector.dispatchEvent(new Event('change'));
+})()`);
+await new Promise((r) => setTimeout(r, 300));
+await evaluar(`document.getElementById('btn-ejecutar').click()`);
+await new Promise((r) => setTimeout(r, 300));
+const ipa = await evaluar(`(() => {
+  const snap = JSON.parse(window.NucleoMotor.estado());
+  return {
+    app: document.getElementById('selected-app').textContent,
+    dependencias: snap.dependencias ? snap.dependencias.length : 0,
+    dependenciasResueltas: snap.dependencias ? snap.dependencias.filter((d) => d.resuelta).length : 0,
+    enlace: snap.enlaces ? snap.enlaces._NSLog : null,
+    ligadas: snap.ligadas ? snap.ligadas.length : 0,
+    mensajes: snap.mensajes
+  };
+})()`);
+
 const constMotor = observado.motor === 'object';
 const estadoOk = observado.snap && observado.snap.pasos === 46 && observado.snap.terminada === true;
 const realOk = observado.regR0 === '0x00000000' && observado.regR1 === '0x00000037' &&
@@ -174,7 +195,10 @@ const frameworksOk = cuarta.app === 'Galería' && cuarta.bundle === 'demo.nucleo
 const dyldOk = dyld.app === 'Dyld' && dyld.resoluciones === 6 && dyld.resueltas === 5 &&
   dyld.stubs === 6 && dyld.ligadas === 5 && dyld.mensajes.includes('Hi') &&
   dyld.scaffold === 'activo' && dyld.dyldEnLog;
-const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && errores.length === 0;
+const ipaOk = ipa.app === 'Launcher' && ipa.dependencias === 2 && ipa.dependenciasResueltas === 2 &&
+  ipa.enlace === '0x3000/Foundation' && ipa.ligadas === 5 &&
+  ipa.mensajes.includes('Hi') && ipa.mensajes.includes('UI listo');
+const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && ipaOk && errores.length === 0;
 
 console.log(JSON.stringify({
   listo, motor: observado.motor, version: observado.version,
@@ -186,7 +210,8 @@ console.log(JSON.stringify({
   hle: tercera,
   frameworks: cuarta,
   dyld: dyld,
-  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, sinErrores: errores.length === 0 },
+  ipa: ipa,
+  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, ipa: !!ipaOk, sinErrores: errores.length === 0 },
   errores, ok, url,
 }, null, 2));
 

@@ -65,6 +65,7 @@ type Maquina struct {
 	Trampolinas  map[uint32]string // número SVC (>= SvcDyldBase) -> símbolo
 	StubDirs     map[string]uint32 // símbolo -> dirección de su trampolina
 	Ligadas      map[string]bool   // enlace perezoso ya realizado
+	Enlaces      map[string]string // dyld: símbolo -> "0xDIR/proveedor"
 	heap         uint32            // asignador bump para _malloc
 	UltimoError string
 	terminada   bool
@@ -90,6 +91,7 @@ type Instantanea struct {
 	Dependencias  []loader.ResolucionDyld    `json:"dependencias"`
 	Resueltas     int                        `json:"resueltas"`
 	DyldStubs     map[string]string          `json:"dyld_stubs"`
+	Enlaces       map[string]string          `json:"enlaces"`
 	Ligadas       []string                   `json:"ligadas"`
 	Error         string                     `json:"error"`
 	Terminada     bool              `json:"terminada"`
@@ -116,6 +118,7 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.Trampolinas = make(map[uint32]string)
 	m.StubDirs = make(map[string]uint32)
 	m.Ligadas = make(map[string]bool)
+	m.Enlaces = make(map[string]string)
 	m.heap = 0x2000 // región de heap simulada, lejos del código y de los datos
 	m.UltimoError = ""
 	m.terminada = false
@@ -401,6 +404,10 @@ func (m *Maquina) Instantanea() Instantanea {
 	snap.DyldStubs = make(map[string]string, len(m.StubDirs))
 	for simbolo, dir := range m.StubDirs {
 		snap.DyldStubs[simbolo] = fmt.Sprintf("%08X", dir)
+	}
+	snap.Enlaces = make(map[string]string, len(m.Enlaces))
+	for simbolo, enlace := range m.Enlaces {
+		snap.Enlaces[simbolo] = enlace
 	}
 	for simbolo, ligada := range m.Ligadas {
 		if ligada {

@@ -322,6 +322,38 @@ func TestServiciosHLE(t *testing.T) {
 	}
 }
 
+func TestSemanticaHLE(t *testing.T) {
+	m := Nueva(0x10000)
+	for i, b := range []byte("UIView\x00layoutSubviews\x00") {
+		m.Memoria.Escribir8(uint32(0x500+i), b)
+	}
+	m.Registros.R[0] = 0x500
+	m.Registros.R[1] = 0x507
+	if err := m.Llamar("_objc_msgSend"); err != nil {
+		t.Fatalf("objc_msgSend: %v", err)
+	}
+	if m.Registros.R[0] != 0x3600 || m.HLE.Selectores["layoutSubviews"] != 1 || len(m.HLE.Objetos) != 1 {
+		t.Fatalf("estado objc = %+v r0=0x%X", m.HLE, m.Registros.R[0])
+	}
+	m.Registros.R[0] = 0x400
+	m.Registros.R[1] = 3
+	if err := m.Llamar("_glNormalPointer"); err != nil {
+		t.Fatalf("glNormalPointer: %v", err)
+	}
+	if m.HLE.GLPunteros["glNormalPointer"] != 0x400 || m.HLE.GLTamano["glNormalPointer"] != 3 {
+		t.Fatalf("estado GL = %+v", m.HLE)
+	}
+	if err := m.Llamar("_UIApplicationMain"); err != nil {
+		t.Fatalf("UIApplicationMain: %v", err)
+	}
+	if !m.HLE.UIActiva || m.Marcos["UIKit"] != "activo" {
+		t.Fatalf("UIKit no activo: %+v", m.HLE)
+	}
+	if m.HLE.Llamadas["_objc_msgSend"] != 1 || m.HLE.Llamadas["_UIApplicationMain"] != 1 {
+		t.Fatalf("contadores = %+v", m.HLE.Llamadas)
+	}
+}
+
 func TestPlanificadorCooperativo(t *testing.T) {
 	datos := cargarDemo(t, "hud")
 	p := NuevoPlanificador(2, 0x10000)

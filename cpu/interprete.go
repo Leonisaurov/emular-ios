@@ -39,6 +39,7 @@ type Interpretador struct {
 	AlSVC       func(numero uint32) // interceptación HLE; puede ser nil
 	LRPrevio    uint32              // LR antes de un BLX (para prólogos HLE)
 	PorBLX      bool                // el siguiente SVC proviene de una entrada BLX
+	PilaLR      []uint32            // pila de sombra de LR en BL/BLX anidados
 }
 
 // NuevoInterpretador crea un intérprete sobre el estado compartido con el
@@ -129,14 +130,24 @@ func (i *Interpretador) Paso() error {
 		if i.Thumb && instruccion.Condicion != 0xE && !cumpleCondicion(instruccion.Condicion, i.Registros.CPSR) {
 			break // B<cond> no tomado: cae al avance normal del PC
 		}
+		if instruccion.Operacion == OperacionBL {
+			i.PilaLR = append(i.PilaLR, i.Registros.R[14])
+			// Un BL propio sobrescribe LR: ya no hay una entrada BLX pendiente.
+			i.PorBLX = false
+		}
 		i.ejecutarSalto(instruccion, base, pcOperando)
 		return nil
 	case OperacionBX:
+		// BX indirecto puede ser una llamada de cola: conservamos el LR del
+		// marco actual para que una trampolina HLE lo restaure al volver.
+		i.LRPrevio = i.Registros.R[14]
+		i.PorBLX = true
 		i.ejecutarBX(instruccion, pcOperando)
 		return nil
 	case OperacionBLX:
 		dir := i.leerRegistro(instruccion.Rm, pcOperando)
 		i.LRPrevio = i.Registros.R[14]
+		i.PilaLR = append(i.PilaLR, i.Registros.R[14])
 		i.PorBLX = true
 		i.Registros.R[14] = base + instruccion.Tamano
 		i.Thumb = dir&1 != 0

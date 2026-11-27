@@ -68,6 +68,7 @@ type Maquina struct {
 	StubDirs     map[string]uint32 // símbolo -> dirección de su trampolina
 	Ligadas      map[string]bool   // enlace perezoso ya realizado
 	Enlaces      map[string]string // dyld: símbolo -> "0xDIR/proveedor"
+	HLE          EstadoHLE         // estado real de los proveedores de framework
 	heap         uint32            // asignador bump para _malloc
 	UltimoError string
 	terminada   bool
@@ -97,6 +98,7 @@ type Instantanea struct {
 	DyldStubs     map[string]string          `json:"dyld_stubs"`
 	Enlaces       map[string]string          `json:"enlaces"`
 	Ligadas       []string                   `json:"ligadas"`
+	HLE           EstadoHLE                  `json:"hle"`
 	Error         string                     `json:"error"`
 	Terminada     bool              `json:"terminada"`
 }
@@ -123,6 +125,7 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.StubDirs = make(map[string]uint32)
 	m.Ligadas = make(map[string]bool)
 	m.Enlaces = make(map[string]string)
+	m.HLE = nuevoEstadoHLE()
 	m.heap = 0x2000 // región de heap simulada, lejos del código y de los datos
 	m.UltimoError = ""
 	m.terminada = false
@@ -250,6 +253,10 @@ func (m *Maquina) atenderSVC(numero uint32) {
 		// el LR del llamador como haría su prólogo/epílogo real.
 		if m.CPU.PorBLX {
 			m.Registros.R[14] = m.CPU.LRPrevio
+			if n := len(m.CPU.PilaLR); n > 0 {
+				m.Registros.R[14] = m.CPU.PilaLR[n-1]
+				m.CPU.PilaLR = m.CPU.PilaLR[:n-1]
+			}
 			m.CPU.PorBLX = false
 		}
 		m.Diag.Evento("hle", fmt.Sprintf("svc #%d -> %s", numero, simbolo))
@@ -442,6 +449,7 @@ func (m *Maquina) Instantanea() Instantanea {
 	for simbolo, dir := range m.StubDirs {
 		snap.DyldStubs[simbolo] = fmt.Sprintf("%08X", dir)
 	}
+	snap.HLE = m.HLE
 	snap.Enlaces = make(map[string]string, len(m.Enlaces))
 	for simbolo, enlace := range m.Enlaces {
 		snap.Enlaces[simbolo] = enlace

@@ -87,6 +87,13 @@ func main() {
 	anterior := m.Registros.R[15]
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
+		if pc == 0x47F8 {
+			fmt.Printf("pila LDM sp=0x%X valores=", m.Registros.R[13])
+			for k := uint32(0); k < 20; k += 4 {
+				fmt.Printf("0x%08X ", m.Memoria.Leer32(m.Registros.R[13]+k))
+			}
+			fmt.Printf(" lr=0x%X\n", m.Registros.R[14])
+		}
 		ultimos = append(ultimos, pasoInfo{pc, m.Memoria.Leer32(pc), m.Registros.R[12], m.Registros.R[14], m.Registros.R[13]})
 		if len(ultimos) > 400 {
 			ultimos = ultimos[1:]
@@ -106,7 +113,15 @@ func main() {
 			break
 		}
 	}
-	_ = ultimos // la traza completa se conserva en el código para depuración
+	{
+		if len(ultimos) > 30 {
+			ultimos = ultimos[len(ultimos)-30:]
+		}
+		for i, p := range ultimos {
+			fmt.Printf("ultimo[%02d] pc=0x%08X op=0x%08X r0=0x%08X r12=0x%08X lr=0x%08X\n",
+				i, p.pc, p.op, 0, p.r12, p.lr)
+		}
+	}
 	for i, pc := range saltos {
 		if i < len(saltos)-5 {
 			continue
@@ -137,6 +152,8 @@ func main() {
 		causa = "opcode-no-soportado"
 	}
 	fmt.Printf("opAnterior=0x%08X desc=%s causa=%s\n", opAnterior, cpu.Desensamblar(opAnterior, false), causa)
+	fmt.Printf("HLE llamadas=%v GL=%v selectores=%v objetos=%d UI=%v\n",
+		m.HLE.Llamadas, m.HLE.GLPunteros, m.HLE.Selectores, len(m.HLE.Objetos), m.HLE.UIActiva)
 	fmt.Printf("pasos=%d pc=0x%08X opcode=0x%08X desc=%s valida=%v motivo=%s modo64=%v simbolo=%s estado=%s error=%v terminada=%v svcs=%d enlazadas=%d\n",
 		snap.Pasos, pc, opcode, cpu.Desensamblar(opcode, false), dec.Valida, dec.Motivo, snap.Modo, simbolo, snap.Estado, snap.Error, snap.Terminada,
 		len(m.SVCs), len(snap.Ligadas))

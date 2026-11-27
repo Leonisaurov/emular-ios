@@ -2,6 +2,7 @@ package maquina
 
 import (
 	"fmt"
+	"strings"
 
 	"nucleo/core"
 	"nucleo/loader"
@@ -80,6 +81,7 @@ func (m *Maquina) Resolver() {
 // Llamar despacha una llamada HLE por nombre de símbolo. Es la capa que los
 // servicios SVC y los símbolos undefined resueltos utilizan indistintamente.
 func (m *Maquina) Llamar(simbolo string) error {
+	m.HLE.RegistrarLlamada(simbolo)
 	if _, proveido := loader.ProveedorHLE(simbolo); proveido && !m.Ligadas[simbolo] {
 		m.Ligadas[simbolo] = true
 		if dir, ok := m.StubDirs[simbolo]; ok {
@@ -100,8 +102,14 @@ func (m *Maquina) Llamar(simbolo string) error {
 	case "_objc_msgSend":
 		clase := m.leerCadena(m.Registros.R[0])
 		selector := m.leerCadena(m.Registros.R[1])
-		m.Registros.R[0] = 0x3600 // objeto simulado con stub que devuelve al llamador
-		m.Diag.Evento("hle", fmt.Sprintf("objc_msgSend %s %s", clase, selector))
+		if selector == "" {
+			selector = m.leerCadena(m.Registros.R[1] + 4)
+		}
+		m.HLE.Selectores[selector]++
+		objeto := uint32(0x3600)
+		m.HLE.Objetos = append(m.HLE.Objetos, objeto)
+		m.Registros.R[0] = objeto // objeto simulado con stub que devuelve al llamador
+		m.Diag.Evento("hle", fmt.Sprintf("objc_msgSend %s %s -> 0x%X", clase, selector, objeto))
 	case "_malloc":
 		longitud := (m.Registros.R[0] + 3) &^ 3
 		dir := m.heap
@@ -122,11 +130,19 @@ func (m *Maquina) Llamar(simbolo string) error {
 		m.Diag.Evento("hle", "_exit: terminación limpia")
 	case "_UIApplicationMain":
 		m.Marcos["UIKit"] = "activo"
+		m.HLE.UIActiva = true
 		m.Mensajes = append(m.Mensajes, "UI listo")
 		m.Diag.Evento("hle", "UIApplicationMain: UIKit activo")
 	default:
 		if proveedor, ok := loader.ProveedorHLE(simbolo); ok {
-			m.Diag.Evento("hle", fmt.Sprintf("%s -> proveedor %s (sin semántica específica)", simbolo, proveedor.Proveedor))
+			// Las funciones de OpenGL ES y OpenAL modifican estado real del
+			// proveedor: se registra el puntero y el tamaño que reciben.
+			if strings.HasPrefix(simbolo, "_gl") || strings.HasPrefix(simbolo, "_al") {
+				clave := strings.TrimPrefix(simbolo, "_")
+				m.HLE.GLPunteros[clave] = m.Registros.R[0]
+				m.HLE.GLTamano[clave] = m.Registros.R[1]
+			}
+			m.Diag.Evento("hle", fmt.Sprintf("%s -> proveedor %s (estado registrado)", simbolo, proveedor.Proveedor))
 			return nil
 		}
 		return fmt.Errorf("símbolo HLE sin manejador: %s", simbolo)

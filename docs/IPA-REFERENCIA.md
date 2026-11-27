@@ -225,10 +225,18 @@ pasos=31 pc=0x00003804 estado=listo error= terminada=true svcs=2 enlazadas=1
 causa=otra
 ```
 
-La ejecución es más corta porque el flujo de inicio ya no se reengancha en un
-bucle espurio. Para seguir avanzando hacen falta proveedores HLE con semántica
-real (UIKit/OpenGL ES/Objective-C) y un bucle de eventos; no se ha copiado ni
-redistribuido el IPA.
+Los proveedores ya no son NOP: `EstadoHLE` registra llamadas, selectores y
+objetos de Objective-C, parámetros de OpenGL ES/OpenAL y activa UIKit. Sobre
+el IPA real se observa:
+
+```
+HLE llamadas=map[_frexp:1 _glNormalPointer:1 _objc_msgSend:4]
+selectores=map[alloc:1 init:1 release:2] objetos=4 UI=false
+```
+
+El arranque crea objetos (`alloc`/`init`), los libera (`release`) y configura
+un array de vértices OpenGL ES, con estado real en el emulador. Falta un bucle
+de eventos y mayor fidelidad de ABI; no se ha copiado ni redistribuido el IPA.
 
 ## 5. Límites y siguiente vía concreta
 

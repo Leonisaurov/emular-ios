@@ -87,9 +87,10 @@ ok  	nucleo/maquina	0.084s
 - La causa del salto a la cabecera Mach-O quedó identificada y corregida:
   `BLX` captura el `LR` previo y el SVC HLE lo restaura (prólogo/epílogo). El
   IPA ya termina limpiamente en 31 pasos con 2 servicios HLE.
-- Sigue sin ser una app **completamente funcional**: faltan proveedores HLE con
-  semántica real (UIKit/OpenGL ES/OpenAL/Objective-C), bucle de eventos,
-  recursos del bundle y más opcodes.
+- Los proveedores HLE ya mantienen estado real (objetos/selectores Objective-C,
+  parámetros GL/OpenAL, activación de UIKit) y se contabilizan en la
+  instantánea. Falta un bucle de eventos, recursos del bundle, mayor fidelidad
+  de ABI y más opcodes para que la app sea completamente funcional.
   Para avanzar con este IPA concreto haría falta permiso explícito del autor;
   el proyecto no elude FairPlay (`LEGAL.md`).
 

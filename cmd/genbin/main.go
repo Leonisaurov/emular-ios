@@ -16,11 +16,11 @@ const (
 	principal   = 24
 	simtabTam   = 24
 	simbolosOff = 188
-	numSimbolos = 5
-	cadenasOff  = 248
+	numSimbolos = 7
+	cadenasOff  = 272
 	cadenasTam  = 128
-	codeOff     = 376
-	dataOff     = 416
+	codeOff     = 400
+	dataOff     = 440
 	dataTam     = 0x30
 )
 
@@ -81,11 +81,13 @@ func main() {
 		tipo  byte
 		valor uint32
 	}{
-		{1, 0x0E, 0x8000},  // _entrada definido
-		{10, 0x00, 0},      // _NSLog
-		{17, 0x00, 0},      // _objc_msgSend
-		{32, 0x00, 0},      // _UIApplicationMain
-		{51, 0x00, 0},      // _SimboloDesconocido (sin proveedor)
+		{1, 0x0E, 0x8000}, // _entrada definido
+		{10, 0x00, 0},     // _NSLog
+		{17, 0x00, 0},     // _SimboloDesconocido (sin proveedor)
+		{37, 0x00, 0},     // _UIApplicationMain
+		{56, 0x00, 0},     // _malloc
+		{64, 0x00, 0},     // _objc_msgSend
+		{78, 0x00, 0},     // _free
 	}
 	for i, simbolo := range simbolos {
 		base := simbolosOff + i*12
@@ -95,23 +97,27 @@ func main() {
 	}
 
 	cadenas := map[int]string{
-		1: "_entrada", 10: "_NSLog", 17: "_objc_msgSend",
-		32: "_UIApplicationMain", 51: "_SimboloDesconocido",
+		1: "_entrada", 10: "_NSLog", 17: "_SimboloDesconocido",
+		37: "_UIApplicationMain", 56: "_malloc", 64: "_objc_msgSend", 78: "_free",
 	}
 	for offset, nombre := range cadenas {
 		copy(d[cadenasOff+offset:], nombre+"\x00")
 	}
 
+	// Orden determinista (sort.Strings, mayúsculas primero): NSLog(0x3000),
+	// Desconocido(0x3008), UIApplicationMain(0x3010), free(0x3018),
+	// malloc(0x3020), objc_msgSend(0x3028). Cada trampolina ocupa 8 bytes
+	// (SVC enlazado + BX lr).
 	programa := []uint32{
 		0xE3A00C01, // MOV r0, #0x100
-		0xEF000006, // SVC #6  -> NSLog("Hi")
+		0xEBFFEBFD, // BL 0x3000 -> _NSLog("Hi")
 		0xE3A01C01, // MOV r0, #0x110
 		0xE3A02C01, // MOV r1, #0x120
-		0xEF000007, // SVC #7  -> objc_msgSend
+		0xEBFFEC04, // BL 0x3028 -> _objc_msgSend
 		0xE3A00010, // MOV r0, #16
-		0xEF000008, // SVC #8  -> malloc
-		0xEF000009, // SVC #9  -> free
-		0xEF00000A, // SVC #10 -> UIApplicationMain
+		0xEBFFEC00, // BL 0x3020 -> _malloc
+		0xEBFFEBFD, // BL 0x3018 -> _free
+		0xEBFFEBFA, // BL 0x3010 -> _UIApplicationMain
 		0xEF000000, // SVC #0  -> salir
 	}
 	for i, palabra := range programa {

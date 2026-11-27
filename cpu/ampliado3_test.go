@@ -34,6 +34,44 @@ func TestThumb2MOVWMOVT(t *testing.T) {
 	}
 }
 
+func TestThumb2BytesYMediaPalabra(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	mem := core.NuevaMemoriaPlana(0x1000, eventos)
+	mem.Escribir16(0x00, 0xF240) // MOVW r0, #0x0100
+	mem.Escribir16(0x02, 0x1000)
+	mem.Escribir16(0x04, 0xF240) // MOVW r1, #0x00AB
+	mem.Escribir16(0x06, 0x01AB)
+	mem.Escribir16(0x08, 0xF880) // STRB.W r1, [r0, #8]
+	mem.Escribir16(0x0A, 0x1008)
+	mem.Escribir16(0x0C, 0xF8A0) // STRH.W r1, [r0, #0xC]
+	mem.Escribir16(0x0E, 0x100C)
+	mem.Escribir16(0x10, 0xF890) // LDRB.W r2, [r0, #8]
+	mem.Escribir16(0x12, 0x2008)
+	mem.Escribir16(0x14, 0xF8B0) // LDRH.W r3, [r0, #0xC]
+	mem.Escribir16(0x16, 0x300C)
+	mem.Escribir16(0x18, 0xDF00) // SVC #0
+
+	estrb := (&Decodificador{Thumb: true}).Decodificar(0x1008<<16 | 0xF880)
+	if !estrb.Valida || estrb.Operacion != OperacionSTRB || estrb.Ancho != 1 {
+		t.Fatalf("STRB.W decodificado como %+v", estrb)
+	}
+	ldrh := (&Decodificador{Thumb: true}).Decodificar(0x300C<<16 | 0xF8B0)
+	if !ldrh.Valida || ldrh.Operacion != OperacionLDRH || ldrh.Ancho != 2 {
+		t.Fatalf("LDRH.W decodificado como %+v", ldrh)
+	}
+
+	i := NuevoInterpretador(&core.Registros{}, mem, eventos)
+	i.Thumb = true
+	if err := ejecutarHasta(t, i, 12); err != nil {
+		t.Fatalf("Thumb-2 bytes/media: %v", err)
+	}
+	if mem.Leer8(0x108) != 0xAB || mem.Leer16(0x10C) != 0xAB ||
+		i.Registros.R[2] != 0xAB || i.Registros.R[3] != 0xAB {
+		t.Fatalf("mem8=0x%X mem16=0x%X r2=0x%X r3=0x%X",
+			mem.Leer8(0x108), mem.Leer16(0x10C), i.Registros.R[2], i.Registros.R[3])
+	}
+}
+
 func TestThumb2LDRSTRWNegativo(t *testing.T) {
 	eventos := &core.RegistroEventos{}
 	mem := core.NuevaMemoriaPlana(0x1000, eventos)

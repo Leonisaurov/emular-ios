@@ -2,6 +2,10 @@ package core
 
 // Servicios HLE compartidos entre el cargador (resolución dyld) y la máquina
 // (despacho real). Mantenerlos aquí evita que `loader` dependa de `maquina`.
+// SvcDyldBase marca el rango de servicios enlazados dinámicamente: cada
+// trampolina resuelta ejecuta SVC con este valor más su índice.
+const SvcDyldBase uint32 = 0x100
+
 const (
 	SvcSalir           uint32 = 0
 	SvcEscribir        uint32 = 1

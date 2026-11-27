@@ -3,6 +3,7 @@ package maquina
 import (
 	"fmt"
 
+	"nucleo/core"
 	"nucleo/loader"
 )
 
@@ -21,6 +22,20 @@ func (m *Maquina) Resolver() {
 		} else {
 			m.Diag.Evento("dyld", fmt.Sprintf("%s sin proveedor HLE", resolucion.Nombre))
 		}
+	}
+
+	// Enlace perezoso: cada símbolo (incluso el no provisto) recibe una
+	// trampolina ejecutable. El binario llama a BL contra su dirección y la
+	// trampolina despacha por nombre de símbolo al ejecutar su SVC enlazado.
+	for i, resolucion := range m.Resoluciones {
+		dir := 0x3000 + uint32(i)*8
+		numero := core.SvcDyldBase + uint32(i)
+		m.Memoria.Escribir32(dir, 0xEF000000|numero) // SVC #numero (enlazado)
+		m.Memoria.Escribir32(dir+4, 0xE12FFF1E)     // BX lr: vuelta al llamador
+		m.Trampolinas[numero] = resolucion.Nombre
+		m.StubDirs[resolucion.Nombre] = dir
+		m.Diag.Evento("dyld", fmt.Sprintf("trampolina %s en 0x%X (svc #%d)",
+			resolucion.Nombre, dir, numero))
 	}
 }
 

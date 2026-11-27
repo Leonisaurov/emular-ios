@@ -60,7 +60,9 @@ type Maquina struct {
 	Mensajes   []string
 	Marcos      map[string]string
 	Resoluciones []loader.ResolucionDyld
-	heap        uint32 // asignador bump para _malloc
+	Trampolinas  map[uint32]string // número SVC (>= SvcDyldBase) -> símbolo
+	StubDirs     map[string]uint32 // símbolo -> dirección de su trampolina
+	heap         uint32            // asignador bump para _malloc
 	UltimoError string
 	terminada   bool
 }
@@ -83,6 +85,7 @@ type Instantanea struct {
 	Marcos        map[string]string          `json:"marcos"`
 	Resoluciones  []loader.ResolucionDyld    `json:"resoluciones"`
 	Resueltas     int                        `json:"resueltas"`
+	DyldStubs     map[string]string          `json:"dyld_stubs"`
 	Error         string                     `json:"error"`
 	Terminada     bool              `json:"terminada"`
 }
@@ -104,6 +107,8 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.Mensajes = nil
 	m.Marcos = marcosIniciales()
 	m.Resoluciones = nil
+	m.Trampolinas = make(map[uint32]string)
+	m.StubDirs = make(map[string]uint32)
 	m.heap = 0x2000 // región de heap simulada, lejos del código y de los datos
 	m.UltimoError = ""
 	m.terminada = false
@@ -201,6 +206,19 @@ func (m *Maquina) Ejecutar(maxPasos int) error {
 
 func (m *Maquina) atenderSVC(numero uint32) {
 	m.SVCs = append(m.SVCs, numero)
+	// Los SVC del rango dyld son trampolinas enlazadas: se resuelve el
+	// símbolo por su número y se despacha por nombre.
+	if numero >= core.SvcDyldBase {
+		simbolo, ok := m.Trampolinas[numero]
+		if !ok {
+			m.Diag.Evento("dyld", fmt.Sprintf("svc #%d sin trampolina", numero))
+			return
+		}
+		if err := m.Llamar(simbolo); err != nil {
+			m.Diag.Evento("dyld", err.Error())
+		}
+		return
+	}
 	switch numero {
 	case SvcSalir:
 		m.terminada = true
@@ -371,6 +389,10 @@ func (m *Maquina) Instantanea() Instantanea {
 		if resolucion.Resuelta {
 			snap.Resueltas++
 		}
+	}
+	snap.DyldStubs = make(map[string]string, len(m.StubDirs))
+	for simbolo, dir := range m.StubDirs {
+		snap.DyldStubs[simbolo] = fmt.Sprintf("%08X", dir)
 	}
 	eventos := m.Diag.Eventos()
 	if len(eventos) > 200 {

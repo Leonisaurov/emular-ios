@@ -151,8 +151,11 @@ func TestBinarioDyldHLE(t *testing.T) {
 		t.Fatalf("ejecutar binario propio: %v", err)
 	}
 	snap := m.Instantanea()
-	if len(snap.Resoluciones) != 4 || snap.Resueltas != 3 {
+	if len(snap.Resoluciones) != 6 || snap.Resueltas != 5 {
 		t.Fatalf("resoluciones = %+v (resueltas=%d)", snap.Resoluciones, snap.Resueltas)
+	}
+	if snap.DyldStubs["_NSLog"] != "00003000" || snap.DyldStubs["_objc_msgSend"] != "00003028" {
+		t.Fatalf("trampolinas = %+v", snap.DyldStubs)
 	}
 	encontrado := false
 	for _, resolucion := range snap.Resoluciones {

@@ -578,6 +578,23 @@ func extenderFirma(valor uint32, bits uint) int32 {
 	return int32(valor)
 }
 
+type formaMemoriaThumb2 struct {
+	operacion Operacion
+	ancho     uint8
+	signo     int32
+}
+
+// formasMemoriaThumb2 codifica las seis formas de transferencia inmediata
+// (palabra, byte y media palabra) con desplazamiento positivo o negativo.
+var formasMemoriaThumb2 = map[uint32]formaMemoriaThumb2{
+	0xF8C0: {OperacionSTR, 4, 1}, 0xF840: {OperacionSTR, 4, -1},
+	0xF8D0: {OperacionLDR, 4, 1}, 0xF850: {OperacionLDR, 4, -1},
+	0xF880: {OperacionSTRB, 1, 1}, 0xF800: {OperacionSTRB, 1, -1},
+	0xF890: {OperacionLDRB, 1, 1}, 0xF810: {OperacionLDRB, 1, -1},
+	0xF8A0: {OperacionSTRH, 2, 1}, 0xF820: {OperacionSTRH, 2, -1},
+	0xF8B0: {OperacionLDRH, 2, 1}, 0xF830: {OperacionLDRH, 2, -1},
+}
+
 func instruccionDatosThumb(operacion Operacion, tipo TipoOperando, rd, rn, rm uint8, inmediato uint32, turno uint8, flags bool) Instruccion {
 	return Instruccion{
 		Operacion:       operacion,
@@ -598,27 +615,18 @@ func decodificarThumb(palabra uint32) Instruccion {
 	primera := uint16(palabra)
 	segunda := uint16(palabra >> 16)
 
-	// LDR.W / STR.W con desplazamiento inmediato de 12 bits y base Rn.
-	// primera = 1111 1000 U 1 0 1 Rn (carga) / 100 (almacenamiento).
-	baseMemoria := uint32(primera) & 0xFFF0
-	if baseMemoria == 0xF8D0 || baseMemoria == 0xF8C0 ||
-		baseMemoria == 0xF850 || baseMemoria == 0xF840 {
-		operacion := OperacionLDR
-		desplazamiento := int32(segunda & 0xFFF)
-		if baseMemoria == 0xF8C0 || baseMemoria == 0xF840 {
-			operacion = OperacionSTR
-		}
-		if baseMemoria == 0xF850 || baseMemoria == 0xF840 {
-			desplazamiento = -desplazamiento // U=0
-		}
+	// Transferencias Thumb-2 con desplazamiento inmediato de 12 bits y base
+	// Rn. bit4 = carga, bit5 = media palabra, bit6 = byte, bit7 = U (signo).
+	if forma, ok := formasMemoriaThumb2[uint32(primera)&0xFFF0]; ok {
+		desplazamiento := int32(segunda & 0xFFF) * forma.signo
 		return Instruccion{
-			Operacion:       operacion,
+			Operacion:       forma.operacion,
 			Tamano:          4,
 			Condicion:       0xE,
 			Rd:              uint8((segunda >> 12) & 0xF),
 			Rn:              uint8(primera & 0xF),
 			Desplazamiento:  desplazamiento,
-			Ancho:           4,
+			Ancho:           forma.ancho,
 			SegundoHalfword: true,
 			Valida:          true,
 		}

@@ -248,11 +248,32 @@ tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar /home/rocky/Devel
 pasos=784396 pc=0x0009ECDC simbolo=__Z20sio2CheckCertificatev estado=error error=acceso a memoria fuera de rango
 ```
 
-- El fallo actual ocurre en el epílogo `pop.w {r4,r5,r6,r7,lr}` de
-  `sio2CheckCertificate`, con el stack pointer corrupto. La vía siguiente es
-  auditar el valor de SP escrito por los `SUB/ADD SP` previos en esa función.
-  No se afirma imagen visible ni app jugable. El proyecto no elude FairPlay
-  (`LEGAL.md`).
+- **Causa del SP corrupto localizada**: el prólogo es correcto
+  (`push {r4-r7,lr}` → SP `0x154E64→0x154E50`, `sub sp,#0xC` → `0x154E44`),
+  pero en el bucle de `sio2CheckCertificate` se repite
+  `pop.w {r2,r3,r4}` + `pop.w {r4,r5,r6,r7,lr}` sin `push` compensatorio, por
+  lo que SP crece 32 bytes por iteración (`0x154E44 → 0x155ED0` en ~17
+  vueltas). Las instrucciones que deberían equilibrar el marco son
+  `0xEE36F000`, `0xEE32F000`, `0xEE2EF000` y `0xEE2AF000` (prefijo VFP/co-
+  procesador `0xEE`), que hoy se registran como NOP observado sin efecto.
+
+```
+IOS_DEBUG_LOOP=1 tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar /home/rocky/Develop/.tmp/ipa-ref-gNGOwY/manic2free.ipa 800000
+```
+```
+0x9EBA0 0xB5F0 sp=0x154E64   # push
+0x9EBA2 0x465E sp=0x154E50
+0x9EBAA 0x4CDA sp=0x154E44   # sub sp,#0xC
+0x9ECD4 0x4690 sp=0x154E50   # pop.w sin push previo
+0x9ECDC 0x1C28 sp=0x154E64   # siguiente iteración
+...
+0x9ECDA 0xBDF0 sp=0x155ED0
+```
+
+- La vía siguiente es identificar esas codificaciones VFP con el ARM ARM e
+  implementar su efecto real (no NOP), de modo que el marco se equilibre y la
+  función retorne. No se afirma imagen visible ni app jugable. El proyecto no
+  elude FairPlay (`LEGAL.md`).
 
 - **Relocaciones externas aplicadas**: el IPA tiene 348 entradas en
   `LC_DYSYMTAB` (`extreloff=0xEC1F0`) que apuntan a punteros `__objc_*` y que

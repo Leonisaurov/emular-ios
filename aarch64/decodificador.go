@@ -1,0 +1,123 @@
+// Package aarch64 contiene la base del intérprete AArch64 del proyecto (D1
+// reabierto). Es código propio: no se han leído ni copiado implementaciones
+// ajenas, sólo las codificaciones públicas del ISA.
+package aarch64
+
+// Operacion identifica la semántica de una instrucción AArch64.
+type Operacion uint8
+
+const (
+	OperacionNoImplementada Operacion = iota
+	OperacionMOVZ
+	OperacionMOVK
+	OperacionADD
+	OperacionSUB
+	OperacionB
+	OperacionRET
+	OperacionLDR
+	OperacionSTR
+)
+
+// Instruccion es una descripción pura de la palabra de 32 bits.
+type Instruccion struct {
+	Operacion  Operacion
+	Rd         uint8
+	Rn         uint8
+	Rt         uint8
+	Inmediato  uint64
+	Halfword   uint16 // media palabra original de MOVZ/MOVK
+	Shift      uint8  // desplazamiento en bits de MOVZ/MOVK
+	Direccion  uint64 // desplazamiento relativo para B, byte para LDR/STR
+	Valida     bool
+	Motivo     string
+}
+
+func noImplementada(motivo string) Instruccion {
+	return Instruccion{Operacion: OperacionNoImplementada, Motivo: motivo, Valida: false}
+}
+
+// Decodificar interpreta las codificaciones A64 implementadas.
+func Decodificar(palabra uint32) Instruccion {
+	switch {
+	// MOVZ: sf=1, opc=10, 100101, hw, imm16, Rd.
+	case palabra&0x7F800000 == 0x52800000:
+		hw := uint8((palabra>>21)&0x3) * 16
+		media := uint16((palabra >> 5) & 0xFFFF)
+		return Instruccion{
+			Operacion: OperacionMOVZ,
+			Rd:        uint8(palabra & 0x1F),
+			Inmediato: uint64(media) << hw,
+			Halfword:  media,
+			Shift:     hw,
+			Valida:    true,
+		}
+	// MOVK: sf=1, opc=11.
+	case palabra&0x7F800000 == 0x62800000:
+		hw := uint8((palabra>>21)&0x3) * 16
+		media := uint16((palabra >> 5) & 0xFFFF)
+		return Instruccion{
+			Operacion: OperacionMOVK,
+			Rd:        uint8(palabra & 0x1F),
+			Inmediato: uint64(media) << hw,
+			Halfword:  media,
+			Shift:     hw,
+			Valida:    true,
+		}
+	// ADD inmediato: sf=1, op=0, S=0, 10001, shift, imm12, Rn, Rd.
+	case palabra&0x7F000000 == 0x11000000:
+		inmediato := uint64((palabra >> 10) & 0xFFF)
+		if (palabra>>22)&1 == 1 {
+			inmediato <<= 12
+		}
+		return Instruccion{
+			Operacion: OperacionADD,
+			Rd:        uint8(palabra & 0x1F),
+			Rn:        uint8((palabra >> 5) & 0x1F),
+			Inmediato: inmediato,
+			Valida:    true,
+		}
+	// SUB inmediato: sf=1, op=1, S=0.
+	case palabra&0x7F000000 == 0x51000000:
+		inmediato := uint64((palabra >> 10) & 0xFFF)
+		if (palabra>>22)&1 == 1 {
+			inmediato <<= 12
+		}
+		return Instruccion{
+			Operacion: OperacionSUB,
+			Rd:        uint8(palabra & 0x1F),
+			Rn:        uint8((palabra >> 5) & 0x1F),
+			Inmediato: inmediato,
+			Valida:    true,
+		}
+	// B: 000101 imm26 (desplazamiento con signo en words).
+	case palabra&0x7C000000 == 0x14000000:
+		offset := int64(int32(palabra<<6) >> 6) * 4 // sign-extend de imm26 << 2
+		return Instruccion{
+			Operacion: OperacionB,
+			Direccion: uint64(offset), // relativa al PC de la instrucción
+			Valida:    true,
+		}
+	// RET: 1101011001011111 000000 Rn 00000.
+	case palabra&0xFFFFFC1F == 0xD65F0000:
+		return Instruccion{
+			Operacion: OperacionRET,
+			Rn:        uint8((palabra >> 5) & 0x1F),
+			Valida:    true,
+		}
+	// LDR/STR de word sin desplazamiento escalado por 8.
+	case palabra&0xFFC00000 == 0xF9400000 || palabra&0xFFC00000 == 0xF9000000:
+		operacion := OperacionSTR
+		if palabra&0xFFC00000 == 0xF9400000 {
+			operacion = OperacionLDR
+		}
+		return Instruccion{
+			Operacion: operacion,
+			Rt:        uint8(palabra & 0x1F),
+			Rn:        uint8((palabra >> 5) & 0x1F),
+			Inmediato: uint64((palabra>>10)&0xFFF) * 8,
+			Valida:    true,
+		}
+	default:
+		return noImplementada("instrucción AArch64 no soportada")
+	}
+}

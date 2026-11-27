@@ -8,14 +8,21 @@
 
 ## D1 — 32 bits primero (AArch64 diferido)
 
-- Decisión: ARMv7 A32/Thumb es el objetivo; AArch64 es meta posterior.
+- Decisión original: ARMv7 A32/Thumb primero; AArch64 meta posterior.
+- **D1 reabierta por el usuario**. Base AArch64 implementada en `aarch64/`:
+  MOVZ/MOVK, ADD/SUB inmediato, B, RET y LDR/STR de 64 bits, con CPU y
+  memoria propias y tests de programa (`x0=0x56781234`, salto B y RET).
 - Evidencia ejecutada:
 
 ```
-grep -rn 'aarch64\|AArch64' cpu maquina loader cmd --include='*.go' | head -5
+tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 ./aarch64
+```
+```
+ok  	nucleo/aarch64	0.076s
 ```
 
-Salida: *(vacía)*. No hay decodificador AArch64.
+- Sigue pendiente: integrar AArch64 en la máquina observable y el navegador,
+  y ampliar el subconjunto hasta la paridad con ARMv7.
 
 ## D2 — navegador `js/wasm` primario, `wasip1` para CI
 

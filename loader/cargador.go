@@ -20,6 +20,7 @@ type Imagen struct {
 	Secciones    []string                    // nombres de secciones de los segmentos
 	ObjCClases   map[uint32]string           // clase -> nombre
 	ObjCMetodos  map[string]map[string]uint32 // clase -> selector -> IMP
+	Rebases      []uint32                      // punteros a reelocalizar por dyld
 }
 
 // Cargador separa la interpretación del formato (Cargar) del mapado en
@@ -75,6 +76,20 @@ func (c *Cargador) Aplicar(img *Imagen, mem core.Memoria32, diag core.Diagnostic
 		for i, valor := range datos {
 			mem.Escribir8(dir+uint32(i), valor)
 		}
+	}
+
+	// dyld reelocaliza los punteros de datos antes de main. La imagen se carga
+	// en su dirección virtual preferida, por lo que el slide es cero; aun así
+	// se recorren las posiciones para validar que están dentro de memoria.
+	for _, dir := range img.Rebases {
+		if uint64(dir)+4 > tamanoMemoria {
+			return fmt.Errorf("%w: rebase en 0x%X fuera de memoria", ErrSegmentoFueraMemoria, dir)
+		}
+		valor := mem.Leer32(dir)
+		mem.Escribir32(dir, valor) // valor + slide, slide = 0
+	}
+	if diag != nil && len(img.Rebases) > 0 {
+		diag.Evento("carga", fmt.Sprintf("%d punteros reelocalizados por dyld", len(img.Rebases)))
 	}
 
 	nombres := make([]string, 0, len(img.Simbolos))

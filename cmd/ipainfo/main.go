@@ -83,6 +83,13 @@ func main() {
 			}
 		}
 	}
+	fmt.Printf("rebases=%d\n", len(maq.Rebases))
+	for i, dir := range maq.Rebases {
+		if i >= 8 {
+			break
+		}
+		fmt.Printf("rebase[%d]=0x%X\n", i, dir)
+	}
 	metodos := 0
 	for _, lista := range maq.ObjCMetodos {
 		metodos += len(lista)

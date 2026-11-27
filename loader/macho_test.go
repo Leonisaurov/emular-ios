@@ -241,6 +241,19 @@ func TestPunterosIndirectos(t *testing.T) {
 	}
 }
 
+func TestLeerRebases(t *testing.T) {
+	// SET_SEGMENT_AND_OFFSET_ULEB(seg 0, off 0), DO_REBASE_IMM_TIMES(2), DONE.
+	opcodes := []byte{0x20, 0x00, 0x52, 0x00}
+	info := &MachOInfo{Segmentos: []SegmentoMachO{{Dir: 0x1000}}}
+	dirs, err := leerRebases(opcodes, 0, uint32(len(opcodes)), info)
+	if err != nil {
+		t.Fatalf("leerRebases: %v", err)
+	}
+	if len(dirs) != 2 || dirs[0] != 0x1000 || dirs[1] != 0x1004 {
+		t.Fatalf("rebases = %X", dirs)
+	}
+}
+
 func TestLeerMachORechaza(t *testing.T) {
 	datos := machoDePrueba()
 	poner32(datos, 4, 0x0100000C) // CPU_TYPE_X86_64

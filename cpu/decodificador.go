@@ -816,9 +816,9 @@ func decodificarThumb(palabra uint32) Instruccion {
 	// palabra y la lista de registros en la primera.
 	baseSegunda := uint32(segunda) & 0xFFF0
 	if baseSegunda&0xFE00 == 0xE800 {
-		operacion := OperacionSTM
+		operacion := OperacionLDM
 		if segunda&0x0100 != 0 {
-			operacion = OperacionLDM
+			operacion = OperacionSTM
 		}
 		return Instruccion{
 			Operacion:       operacion,

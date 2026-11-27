@@ -28,6 +28,7 @@ const (
 	lcDysymtab   = uint32(0xB)
 	lcMain       = uint32(0x80000028)
 	lcUnixThread = uint32(0x5)
+	lcDyldInfoOnly = uint32(0x80000022)
 )
 
 // Errores específicos del lector Mach-O.
@@ -70,6 +71,7 @@ type MachOInfo struct {
 	Secciones      []SeccionMachO
 	ObjCClases     map[uint32]string
 	ObjCMetodos    map[string]map[string]uint32 // clase -> selector -> IMP
+	Rebases        []uint32                      // direcciones de punteros a reelocalizar
 	Ordenes        uint32
 }
 
@@ -123,6 +125,7 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 	offset := uint32(28)
 	var textDir uint32
 	var symoff, nsyms, stroff, strsize uint32
+	var rebaseOff, rebaseSize uint32
 	tieneSimtab := false
 	for i := uint32(0); i < ncmds; i++ {
 		if uint64(offset)+8 > finOrdenes {
@@ -173,6 +176,11 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 					Reservado1: leer(inicio + 60),
 				})
 			}
+		case lcDyldInfoOnly:
+			if cmdsize < 48 {
+				return nil, fmt.Errorf("%w: LC_DYLD_INFO_ONLY de %d bytes", ErrMachOOrden, cmdsize)
+			}
+			rebaseOff, rebaseSize = leer(offset+8), leer(offset+12)
 		case lcLoadDylib:
 			if cmdsize < 24 {
 				return nil, fmt.Errorf("%w: LC_LOAD_DYLIB de %d bytes", ErrMachOOrden, cmdsize)
@@ -235,6 +243,13 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 			return nil, err
 		}
 	}
+	if rebaseSize > 0 {
+		rebases, err := leerRebases(datos, rebaseOff, rebaseSize, info)
+		if err != nil {
+			return nil, err
+		}
+		info.Rebases = rebases
+	}
 	if err := leerObjetosC(datos, info); err != nil {
 		return nil, err
 	}
@@ -287,6 +302,114 @@ func resolverSimbolos(datos []byte, symoff, nsyms, stroff, strsize uint32, info 
 		}
 	}
 	return nil
+}
+
+// leerRebases interpreta los opcodes de LC_DYLD_INFO_ONLY y devuelve las
+// direcciones virtuales que dyld reelocalizaría antes de saltar a main.
+func leerRebases(datos []byte, off, tamaño uint32, info *MachOInfo) ([]uint32, error) {
+	if uint64(off)+uint64(tamaño) > uint64(len(datos)) {
+		return nil, fmt.Errorf("%w: rebase fuera del fichero", ErrMachOOrden)
+	}
+	fin := uint64(off) + uint64(tamaño)
+	pos := uint64(off)
+	leerULEB := func() (uint64, bool) {
+		var valor uint64
+		var turno uint
+		for pos < fin && turno < 64 {
+			b := datos[pos]
+			pos++
+			valor |= uint64(b&0x7F) << turno
+			if b&0x80 == 0 {
+				return valor, true
+			}
+			turno += 7
+		}
+		return 0, false
+	}
+
+	var dirigidas []uint32
+	segmento := uint32(0)
+	dir := uint32(0)
+	tipo := uint32(1) // REBASE_TYPE_POINTER
+	for pos < fin {
+		opcode := datos[pos]
+		pos++
+		switch opcode & 0xF0 {
+		case 0x00: // DONE
+			return dirigidas, nil
+		case 0x10: // SET_TYPE_IMM
+			tipo = uint32(opcode & 0x0F)
+		case 0x20: // SET_SEGMENT_AND_OFFSET_ULEB
+			segmento = uint32(opcode & 0x0F)
+			delta, ok := leerULEB()
+			if !ok {
+				return nil, fmt.Errorf("%w: ULEB de segmento truncado", ErrMachOOrden)
+			}
+			if int(segmento) >= len(info.Segmentos) {
+				return nil, fmt.Errorf("%w: segmento de rebase %d", ErrMachOOrden, segmento)
+			}
+			dir = info.Segmentos[segmento].Dir + uint32(delta)
+		case 0x30: // ADD_ADDR_ULEB
+			delta, ok := leerULEB()
+			if !ok {
+				return nil, fmt.Errorf("%w: ULEB de dirección truncado", ErrMachOOrden)
+			}
+			dir += uint32(delta)
+		case 0x40: // ADD_ADDR_IMM_SCALED
+			dir += uint32(opcode&0x0F) * 4
+		case 0x50: // DO_REBASE_IMM_TIMES
+			for i := uint32(0); i < uint32(opcode&0x0F); i++ {
+				if tipo == 1 {
+					dirigidas = append(dirigidas, dir)
+				}
+				dir += 4
+			}
+		case 0x60: // DO_REBASE_ULEB_TIMES
+			veces, ok := leerULEB()
+			if !ok {
+				return nil, fmt.Errorf("%w: ULEB de cuenta truncado", ErrMachOOrden)
+			}
+			if veces > 1<<20 {
+				return nil, fmt.Errorf("%w: cuenta de rebase desproporcionada", ErrMachOOrden)
+			}
+			for i := uint64(0); i < veces; i++ {
+				if tipo == 1 {
+					dirigidas = append(dirigidas, dir)
+				}
+				dir += 4
+			}
+		case 0x70: // DO_REBASE_ADD_ADDR_ULEB
+			if tipo == 1 {
+				dirigidas = append(dirigidas, dir)
+			}
+			delta, ok := leerULEB()
+			if !ok {
+				return nil, fmt.Errorf("%w: ULEB de salto truncado", ErrMachOOrden)
+			}
+			dir += uint32(delta) + 4
+		case 0x80: // DO_REBASE_ULEB_TIMES_SKIPPING_ULEB
+			veces, ok := leerULEB()
+			if !ok {
+				return nil, fmt.Errorf("%w: ULEB de cuenta truncado", ErrMachOOrden)
+			}
+			salto, ok := leerULEB()
+			if !ok {
+				return nil, fmt.Errorf("%w: ULEB de salto truncado", ErrMachOOrden)
+			}
+			if veces > 1<<20 {
+				return nil, fmt.Errorf("%w: cuenta de rebase desproporcionada", ErrMachOOrden)
+			}
+			for i := uint64(0); i < veces; i++ {
+				if tipo == 1 {
+					dirigidas = append(dirigidas, dir)
+				}
+				dir += uint32(salto) + 4
+			}
+		default:
+			return nil, fmt.Errorf("%w: opcode de rebase 0x%X", ErrMachOOrden, opcode)
+		}
+	}
+	return dirigidas, nil
 }
 
 // leerObjetosC interpreta el subconjunto de metadata Objective-C del ABI de
@@ -428,6 +551,7 @@ func (info *MachOInfo) AImagen() *Imagen {
 		Secciones:    secciones,
 		ObjCClases:   info.ObjCClases,
 		ObjCMetodos:  info.ObjCMetodos,
+		Rebases:      append([]uint32(nil), info.Rebases...),
 	}
 }
 

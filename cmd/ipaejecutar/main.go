@@ -96,7 +96,7 @@ func main() {
 			}
 			fmt.Printf(" lr=0x%X\n", m.Registros.R[14])
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9F014 && pc <= 0x9F01C {
+		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9EFF8 && pc <= 0x9F080 {
 			fmt.Printf("sio2b pc=0x%X hw=0x%X r3=0x%X r4=0x%X r9=0x%X lr=0x%X\n",
 				pc, m.Memoria.Leer16(pc), m.Registros.R[3], m.Registros.R[4], m.Registros.R[9], m.Registros.R[14])
 		}

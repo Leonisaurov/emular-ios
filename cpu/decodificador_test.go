@@ -132,9 +132,9 @@ func TestOpcodesDelIPAReal(t *testing.T) {
 	if !addR7.Valida || addR7.Operacion != OperacionADD || addR7.Rd != 7 || addR7.Inmediato != 0x14 {
 		t.Fatalf("ADD r7, SP, #0x14 = %+v", addR7)
 	}
-	ldm := thumb.Decodificar(0xE9F4F000)
-	if !ldm.Valida || ldm.Operacion != OperacionLDM || ldm.Rn != 4 || ldm.RLista != 0xF000 {
-		t.Fatalf("LDM.W r4!, {r12-r15} = %+v", ldm)
+	stm := thumb.Decodificar(0xE9F4F000)
+	if !stm.Valida || stm.Operacion != OperacionSTM || stm.Rn != 4 || stm.RLista != 0xF000 {
+		t.Fatalf("STM.W r4!, {r12-r15} = %+v", stm)
 	}
 }
 

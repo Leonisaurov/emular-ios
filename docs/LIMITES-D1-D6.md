@@ -177,14 +177,29 @@ HLE llamadas=map[_glBindFramebufferOES:1 _glBindRenderbufferOES:2 _glDeleteFrame
 pasos=783454 pc=0x00001004 opcode=0x0000000Csimbolo=? estado=error error=instrucción no implementada
 ```
 
-- Bloqueo abierto, con evidencia: al salir de `_sio2Init` el PC cae en
-  `0x1004` (cabecera Mach-O). La hipótesis con evidencia es que faltan los
-  *rebase ops* de `LC_DYLD_INFO_ONLY`: los literales del ejecutable contienen
-  desplazamientos sin reelocalizar (p. ej. `0xDA9E`, que sumado al PC da
-  `0xACA9E`, una dirección desalineada). La vía siguiente es interpretar esos
-  opcodes de rebase y aplicarlos a los punteros de datos antes de ejecutar,
-  y después verificar el valor de LR/PC en el epílogo `LDM.W r4!`. El
-  proyecto no elude FairPlay (`LEGAL.md`).
+- **Hipótesis del rebase descartada con evidencia**: se implementaron los
+  opcodes de `LC_DYLD_INFO_ONLY` (`leerRebases`, test `TestLeerRebases`) y se
+  comprobó que **este IPA no contiene esa orden** (`rebases=0`). Sí tiene 214
+  relocaciones locales en `LC_DYSYMTAB`, que corresponden a los punteros
+  indirectos ya parcheados. `rebase` queda disponible para IPA más modernos,
+  pero no es la causa de este fallo.
+- Corregida la inversión de LDM.W/STM.W: `0xE9F4F000` es `STM.W r4!,
+  {r12-r15}`, no una carga; con esa corrección el ejecutor avanza dentro de
+  `_sio2Init` y falla ahora en `0x9F030` (`0xF79D 0xEC70`, codificación
+  Thumb-2 todavía no soportada). Evidencia:
+
+```
+tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar /home/rocky/Develop/.tmp/ipa-ref-gNGOwY/manic2free.ipa 800000
+```
+```
+pasos=781417 pc=0x0009F034 simbolo=_sio2Init estado=error error=instrucción no implementada
+HLE llamadas=map[... _glGenFramebuffersOES:1 _glRenderbufferStorageOES:1 ... ] enlazadas=14
+```
+
+- La vía siguiente es identificar y añadir la codificación `0xF79D 0xEC70`
+  con un decodificador ARM de referencia, y repetir el barrido. La trama
+  sigue en cero y no se afirma app jugable. El proyecto no elude FairPlay
+  (`LEGAL.md`).
 
 ## D5 — intérprete para V1/V3 (recompilación a WASM diferida)
 

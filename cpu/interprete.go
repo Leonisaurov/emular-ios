@@ -519,7 +519,7 @@ func (i *Interpretador) leerRegistro(registro uint8, pcOperando uint32) uint32 {
 	}
 	if registro == 15 {
 		if i.Thumb {
-			return pcOperando &^ 3 // LDR literal alinea PC a palabra
+			return pcOperando &^ 3 // PC alineado a palabra en Thumb
 		}
 		return pcOperando
 	}

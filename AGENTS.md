@@ -102,10 +102,15 @@ No se llama a `subagent` sin comprobar, en orden:
 El repositorio **sí es git** (`git init -b main`, commit base `e123da7`). Todo
 subagentes que escriba archivos trabaja en su **propio worktree**:
 
-1. `worktree_create({name})` → ruta absoluta.
-2. `session_move({sessionID, directory: rutaAbsoluta})` para mover la sesión
-   hija. No ejecutar herramientas dependientes de la ruta en el mismo `execute`
-   del move.
+1. Crear el worktree. `worktree_create({name})` **falló en esta instalación**
+   (devuelve `Unable to create worktree ...` y `worktree_list` no los ve,
+   probablemente porque la sesión empezó antes del `git init`). fallback
+   verificado: `git worktree add -b <rama> /home/rocky/Develop/.tmp/<rama> main`.
+   Al terminar, limpiar con `git worktree remove <ruta>` (tampoco lo registra la
+   herramienta). Nunca borrar worktrees con `rm`.
+2. `session.move({sessionID, directory: rutaAbsoluta})` para mover la sesión
+   hija (confirmado operativo). No ejecutar herramientas dependientes de la
+   ruta en el mismo `execute` del move.
 3. Un solo escritor por worktree; el encargo incluye la ruta absoluta.
 4. El frente hace `git add` y `git commit` **dentro de su worktree** y reporta
    el hash. Un crítico/revisor **no** lleva worktree: solo lee la ruta.

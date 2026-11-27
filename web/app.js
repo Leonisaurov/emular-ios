@@ -154,7 +154,10 @@
     document.body.dataset.layout = modo;
     Object.keys(LAYOUT_BUTTONS).forEach(function (key) {
       var button = el(LAYOUT_BUTTONS[key]);
-      if (button) button.setAttribute("aria-pressed", key === modo ? "true" : "false");
+      if (button) {
+        button.setAttribute("aria-pressed", key === modo ? "true" : "false");
+        button.classList.toggle("is-active", key === modo);
+      }
     });
 
     try {

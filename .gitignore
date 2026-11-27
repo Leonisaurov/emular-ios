@@ -1,6 +1,8 @@
 # Artefactos de compilación
 build/
 /nucleo
+/ipaejecutar
+/ipainfo
 
 # Herramientas y cachés locales
 node_modules/

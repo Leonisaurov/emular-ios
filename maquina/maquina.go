@@ -246,6 +246,7 @@ func (m *Maquina) atenderSVC(numero uint32) {
 			m.Diag.Evento("dyld", fmt.Sprintf("svc #%d sin trampolina", numero))
 			return
 		}
+		m.Diag.Evento("hle", fmt.Sprintf("svc #%d -> %s", numero, simbolo))
 		if err := m.Llamar(simbolo); err != nil {
 			m.Diag.Evento("dyld", err.Error())
 		}

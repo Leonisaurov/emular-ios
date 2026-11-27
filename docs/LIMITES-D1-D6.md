@@ -82,7 +82,7 @@ ok  	nucleo/maquina	0.084s
   lector (FAT, magic y `LC_UNIXTHREAD`).
 - Los 214 símbolos undefined ya tienen proveedor HLE y los 187 punteros
   indirectos se parchean con trampolinas. `cmd/ipaejecutar` ejecuta el IPA real
-  desde una ruta externa: 20 pasos, 2 servicios HLE y terminación limpia
+  desde una ruta externa: 20 1091 pasos, pasa por `main`, 5 servicios HLE y 3 enlaces
   (`docs/IPA-REFERENCIA.md` §4b). El binario no se redistribuye.
 - Sigue sin ser una app **completamente funcional**: la ejecución cubre la
   entrada y llamadas iniciales; faltan proveedores HLE con semántica real

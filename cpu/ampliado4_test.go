@@ -148,7 +148,8 @@ func TestThumb2PushPop(t *testing.T) {
 	i := NuevoInterpretador(&core.Registros{}, mem, eventos)
 	i.Thumb = true
 	i.Registros.R[13] = 0x200
-	if err := ejecutarHasta(t, i, 20); err != nil {
+	// Siete pasos: cuatro MOVW, PUSH.W, POP.W y SVC.
+	if err := ejecutarHasta(t, i, 7); err != nil {
 		t.Fatalf("PUSH.W/POP.W: %v", err)
 	}
 	if i.Registros.R[0] != 0x11 || i.Registros.R[1] != 0x22 || i.Registros.R[13] != 0x200 {

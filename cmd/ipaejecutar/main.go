@@ -65,6 +65,19 @@ func main() {
 		antes.Resueltas, len(antes.Resoluciones), len(antes.Dependencias), len(img.Punteros))
 
 	err = nil
+	for i := 0; i < 24; i++ {
+		pc := m.Registros.R[15]
+		op := m.Memoria.Leer32(pc)
+		fmt.Printf("inicio[%02d]=0x%08X op=0x%08X %s\n", i, pc, op, cpu.Desensamblar(op, false))
+		if err = m.Paso(); err != nil || m.Instantanea().Terminada {
+			break
+		}
+	}
+	// Reiniciamos para ejecutar la cuenta completa con la traza de saltos.
+	if err := m.Reiniciar(); err != nil {
+		fmt.Fprintln(os.Stderr, "reiniciar:", err)
+		os.Exit(1)
+	}
 	traza := make([]uint32, 0, 24)
 	var saltos []uint32
 	anterior := m.Registros.R[15]
@@ -100,8 +113,14 @@ func main() {
 	if pc+4 <= m.Memoria.Tamano() {
 		opcode = m.Memoria.Leer32(pc)
 	}
-	fmt.Printf("pasos=%d pc=0x%08X opcode=0x%08X simbolo=%s estado=%s error=%v terminada=%v svcs=%d enlazadas=%d\n",
-		snap.Pasos, pc, opcode, simbolo, snap.Estado, snap.Error, snap.Terminada,
+	dec := (&cpu.Decodificador{}).Decodificar(opcode)
+	opAnterior := uint32(0)
+	if pc >= 4 {
+		opAnterior = m.Memoria.Leer32(pc - 4)
+	}
+	fmt.Printf("opAnterior=0x%08X desc=%s\n", opAnterior, cpu.Desensamblar(opAnterior, false))
+	fmt.Printf("pasos=%d pc=0x%08X opcode=0x%08X desc=%s valida=%v motivo=%s modo64=%v simbolo=%s estado=%s error=%v terminada=%v svcs=%d enlazadas=%d\n",
+		snap.Pasos, pc, opcode, cpu.Desensamblar(opcode, false), dec.Valida, dec.Motivo, snap.Modo, simbolo, snap.Estado, snap.Error, snap.Terminada,
 		len(m.SVCs), len(snap.Ligadas))
 	eventos := snap.Eventos
 	desde := len(eventos) - 8

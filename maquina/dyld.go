@@ -57,9 +57,16 @@ func (m *Maquina) Resolver() {
 	// la dirección de cada símbolo undefined; se parchean con la trampolina.
 	// dyld entrega el control con LR apuntando a una rutina de salida. Sin
 	// esa dirección, un BX LR de último nivel caería en la cabecera del Mach-O.
+	// Objeto HLE estable para objc_msgSend: cualquier mensaje devuelve al
+	// llamador con un objeto no nulo, en vez de un entero utilisable como PC.
+	m.Memoria.Escribir32(0x3600, 0xE12FFF1E) // BX lr
 	const salidaDir uint32 = 0x3800
 	m.Memoria.Escribir32(salidaDir, 0xEF000000)
 	m.Registros.R[14] = salidaDir
+	// dyld también entrega una pila válida; crece hacia direcciones menores.
+	if uint64(m.Memoria.Tamano()) > 0x2000 {
+		m.Registros.R[13] = m.Memoria.Tamano() - 0x1000
+	}
 	m.Diag.Evento("dyld", fmt.Sprintf("salida en 0x%X", salidaDir))
 
 	for dir, nombre := range m.Imagen.Punteros {
@@ -93,7 +100,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 	case "_objc_msgSend":
 		clase := m.leerCadena(m.Registros.R[0])
 		selector := m.leerCadena(m.Registros.R[1])
-		m.Registros.R[0] = 1 // identificador de objeto simulado
+		m.Registros.R[0] = 0x3600 // objeto simulado con stub que devuelve al llamador
 		m.Diag.Evento("hle", fmt.Sprintf("objc_msgSend %s %s", clase, selector))
 	case "_malloc":
 		longitud := (m.Registros.R[0] + 3) &^ 3
@@ -118,6 +125,10 @@ func (m *Maquina) Llamar(simbolo string) error {
 		m.Mensajes = append(m.Mensajes, "UI listo")
 		m.Diag.Evento("hle", "UIApplicationMain: UIKit activo")
 	default:
+		if proveedor, ok := loader.ProveedorHLE(simbolo); ok {
+			m.Diag.Evento("hle", fmt.Sprintf("%s -> proveedor %s (sin semántica específica)", simbolo, proveedor.Proveedor))
+			return nil
+		}
 		return fmt.Errorf("símbolo HLE sin manejador: %s", simbolo)
 	}
 	return nil

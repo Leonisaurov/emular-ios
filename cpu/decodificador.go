@@ -59,6 +59,7 @@ const (
 	OperacionTBB
 	OperacionCBZ
 	OperacionCBNZ
+	OperacionBLX
 )
 
 // TipoOperando indica cómo obtener el segundo operando de una instrucción.
@@ -100,6 +101,7 @@ type Instruccion struct {
 	RLista          uint16 // máscara de registros en LDM/STM
 	CampoCPSR       uint8  // máscara de campos en MSR
 	ConSigno        bool   // LDRSB/LDRSH: extender el valor leído
+	ModoBloque      uint8  // LDM/STM: 01=IA, 11=IB, 00=DA, 10=DB
 	ActualizarFlags bool
 	EscribirBase    bool // writeback de la dirección base
 	PostIndexado    bool // indexación posterior (la base se escribe siempre)
@@ -151,6 +153,19 @@ func decodificarA32(palabra uint32) Instruccion {
 			Tamano:    4,
 			Condicion: cond,
 			Inmediato: palabra & 0xFFFFFF,
+			Valida:    true,
+		}
+	}
+
+	// BLX (registro): 0001 0010 1111 1111 1111 0011 Rm. Enlaza LR y
+	// cambia a Thumb según el bit 0 del registro destino.
+	if palabra&0x0FFFFFF0 == 0x012FFF30 {
+		return Instruccion{
+			Operacion: OperacionBLX,
+			Tipo:      OperandoRegistro,
+			Tamano:    4,
+			Condicion: cond,
+			Rm:        uint8(palabra & 0xF),
 			Valida:    true,
 		}
 	}
@@ -413,8 +428,10 @@ func decodificarCargaAlmacenamiento(palabra uint32, cond uint8) Instruccion {
 	rn := uint8((palabra >> 16) & 0xF)
 	rt := uint8((palabra >> 12) & 0xF)
 
-	if rt == 15 {
-		return noImplementada(4, "carga/almacenamiento sobre PC no soportado")
+	if rt == 15 && esCarga {
+		// LDR pc, [pc, #off] es una tabla de saltos literal: se admite.
+	} else if rt == 15 {
+		return noImplementada(4, "almacenamiento sobre PC no soportado")
 	}
 	if writeback && rn == rt {
 		return noImplementada(4, "writeback con la base igual al dato")
@@ -570,6 +587,17 @@ func decodificarMediaPalabra(palabra uint32, cond uint8) Instruccion {
 	return instr
 }
 
+func modoBloqueA32(p, u bool) uint8 {
+	modo := uint8(0)
+	if p {
+		modo |= 0b10
+	}
+	if u {
+		modo |= 0b01
+	}
+	return modo
+}
+
 func decodificarBloque(palabra uint32, cond uint8) Instruccion {
 	p := (palabra>>24)&0x1 == 1
 	u := (palabra>>23)&0x1 == 1
@@ -581,9 +609,6 @@ func decodificarBloque(palabra uint32, cond uint8) Instruccion {
 
 	if usuario {
 		return noImplementada(4, "LDM/STM con restauración de CPSR no soportada")
-	}
-	if p || !u {
-		return noImplementada(4, "solo LDM/STM incremento-after soportado")
 	}
 	if rn == 15 || lista == 0 {
 		return noImplementada(4, "LDM/STM con base PC o lista vacía")
@@ -600,6 +625,7 @@ func decodificarBloque(palabra uint32, cond uint8) Instruccion {
 		Rn:           rn,
 		RLista:       lista,
 		EscribirBase: writeback,
+		ModoBloque:   modoBloqueA32(p, u),
 		Valida:       true,
 	}
 }
@@ -735,6 +761,7 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Rn:              13,
 			RLista:          segunda,
 			EscribirBase:    true,
+			ModoBloque:      0b01, // LDMIA
 			SegundoHalfword: true,
 			Valida:          true,
 		}
@@ -1242,6 +1269,7 @@ func decodificarThumb(palabra uint32) Instruccion {
 			RLista:       lista,
 			EscribirBase: true,
 			Decrementar:  esPush,
+			ModoBloque:   0b01, // POP es LDMIA; PUSH se fuerza a DB por Decrementar
 			Valida:       true,
 		}
 	}

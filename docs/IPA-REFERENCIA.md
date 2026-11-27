@@ -188,15 +188,19 @@ IPA desde una ruta externa (nunca desde el repo) y muestra:
 
 ```
 bundle=marble3free arquitectura=armv7 entrada=0x471C memoria=1400528 resueltas=214/214 dependencias=11
-pasos=20 pc=0x00003804 estado=listo error= terminada=true svcs=2 enlazadas=1
-evento [hle] svc #397
-evento [hle] svc #0
-resultado=en-ejecucion
+pasos=1091 pc=0x00001004 estado=error error=instrucción no implementada svcs=5 enlazadas=3
+evento [hle] svc #497 -> _objc_msgSend
+evento [hle] svc #397 -> _glNormalPointer
+resultado=detenido
 ```
 
-Esto es ejecución real del binario: entra por `0x471C`, resuelve 214 símbolos,
-llama a un proveedor HLE enlazado y termina limpiamente mediante la rutina de
-salida que dyld entrega en LR. No se ha copiado ni redistribuido el IPA.
+Esto es ejecución real del binario: entra por `0x471C`, pasa por `main`,
+resuelve 214 símbolos, parchea 187 punteros y llega a **1091 instrucciones**
+con cinco llamadas HLE enlazadas (`_objc_msgSend`, `_glNormalPointer`, …), con
+pila y LR inicializados como los entrega dyld. Se detiene al seguir un puntero
+de función indirecto que apunta a la cabecera del Mach-O: falta fidelidad en la
+semántica de los proveedores HLE y en la convención de registros llamados.
+No se ha copiado ni redistribuido el IPA.
 
 ## 5. Límites y siguiente vía concreta
 

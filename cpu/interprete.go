@@ -132,6 +132,12 @@ func (i *Interpretador) Paso() error {
 	case OperacionBX:
 		i.ejecutarBX(instruccion, pcOperando)
 		return nil
+	case OperacionBLX:
+		dir := i.leerRegistro(instruccion.Rm, pcOperando)
+		i.Registros.R[14] = base + instruccion.Tamano
+		i.Thumb = dir&1 != 0
+		i.Registros.R[15] = dir &^ 1
+		return nil
 	case OperacionCBZ, OperacionCBNZ:
 		esCero := i.Registros.R[instruccion.Rt] == 0
 		if (instruccion.Operacion == OperacionCBZ && esCero) ||
@@ -149,6 +155,9 @@ func (i *Interpretador) Paso() error {
 			i.avanzarDesde(base, instruccion.Tamano)
 			return err
 		}
+		if instruccion.Operacion == OperacionLDR && instruccion.Rd == 15 {
+			return nil // la propia carga fijó el PC
+		}
 	case OperacionMOVW:
 		i.Registros.R[instruccion.Rd] = instruccion.Inmediato
 	case OperacionMOVT:
@@ -162,7 +171,8 @@ func (i *Interpretador) Paso() error {
 			i.avanzarDesde(base, instruccion.Tamano)
 			return err
 		}
-		if instruccion.Operacion == OperacionPOP && instruccion.RLista&(1<<15) != 0 {
+		if (instruccion.Operacion == OperacionPOP || instruccion.Operacion == OperacionLDM) &&
+			instruccion.RLista&(1<<15) != 0 {
 			return nil // la propia pila fijó el PC
 		}
 	case OperacionSVC:
@@ -387,11 +397,26 @@ func (i *Interpretador) ejecutarBloque(instr Instruccion, _ uint32) error {
 			contar++
 		}
 	}
+	modo := instr.ModoBloque
 	if instr.Decrementar {
-		base -= uint32(contar) * 4
-		i.Registros.R[instr.Rn] = base
+		modo = 0b10 // DB: decrementar antes
 	}
-	if base&3 != 0 {
+	inicio := base
+	destinoBase := base + uint32(contar)*4
+	switch modo {
+	case 0b01: // IA: incremento después
+		destinoBase = base + uint32(contar)*4
+	case 0b11: // IB: incremento antes
+		inicio = base + 4
+		destinoBase = base + uint32(contar)*4
+	case 0b00: // DA: decremento después
+		inicio = base - uint32(contar-1)*4
+		destinoBase = base - uint32(contar)*4
+	case 0b10: // DB: decremento antes
+		inicio = base - uint32(contar)*4
+		destinoBase = inicio
+	}
+	if inicio&3 != 0 {
 		i.emitir("memoria", fmt.Sprintf("LDM/STM desalineado: dirección %d", base))
 		return ErrDesalineado
 	}
@@ -404,11 +429,11 @@ func (i *Interpretador) ejecutarBloque(instr Instruccion, _ uint32) error {
 	case OperacionPOP:
 		nombre = "POP"
 	}
-	if err := i.comprobarRango(base, uint32(contar)*4, nombre); err != nil {
+	if err := i.comprobarRango(inicio, uint32(contar)*4, nombre); err != nil {
 		return err
 	}
 
-	direccion := base
+	direccion := inicio
 	for reg := 0; reg < 16; reg++ {
 		if instr.RLista&(1<<uint(reg)) == 0 {
 			continue
@@ -420,8 +445,8 @@ func (i *Interpretador) ejecutarBloque(instr Instruccion, _ uint32) error {
 		}
 		direccion += 4
 	}
-	if instr.EscribirBase && !instr.Decrementar {
-		i.Registros.R[instr.Rn] = direccion
+	if instr.EscribirBase {
+		i.Registros.R[instr.Rn] = destinoBase
 	}
 	return nil
 }

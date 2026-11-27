@@ -184,6 +184,25 @@ body::before {
   gap: clamp(28px, 5vw, 64px);
   align-items: start;
 }
+.stage > .device-column { grid-column: 1; min-width: 0; }
+.stage > .instrument { grid-column: 2; min-width: 0; }
+
+/* Modos de layout: split (por defecto), teléfono y debugger */
+body[data-layout="phone"] .stage {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+body[data-layout="phone"] .stage > .device-column,
+body[data-layout="phone"] .stage > .instrument { grid-column: 1; }
+body[data-layout="phone"] .instrument { display: none; }
+
+body[data-layout="debug"] .stage {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 1440px;
+}
+body[data-layout="debug"] .stage > .device-column,
+body[data-layout="debug"] .stage > .instrument { grid-column: 1; }
+body[data-layout="debug"] .device-column { display: none; }
 
 .column-heading {
   display: flex;
@@ -426,6 +445,8 @@ body::before {
   align-items: baseline;
   flex-wrap: wrap;
   gap: 6px 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--mono);
   font-size: 10px;
   letter-spacing: .08em;
@@ -434,9 +455,9 @@ body::before {
   border-radius: 6px;
   background: var(--sunken);
 }
-.app-readout__key { color: var(--text-mute); }
-.app-readout__value { color: var(--amber); font-weight: 700; }
-.app-readout__bundle { margin-left: auto; color: var(--text-dim); }
+.app-readout__key { color: var(--text-mute); min-width: 0; overflow-wrap: anywhere; }
+.app-readout__value { color: var(--amber); font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.app-readout__bundle { margin-left: auto; color: var(--text-dim); min-width: 0; overflow-wrap: anywhere; }
 
 /* ---------- Instrumentación ---------- */
 .instrument__frame {
@@ -533,7 +554,7 @@ body::before {
 .mem-legend__note { margin-left: auto; color: var(--text-mute); }
 
 /* Pipeline */
-.stage {
+.pipe-stage {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr) 92px;
   align-items: center;
@@ -542,15 +563,15 @@ body::before {
   border-bottom: 1px dashed var(--line-soft);
   font-family: var(--mono); font-size: 11px;
 }
-.stage--active {
+.pipe-stage--active {
   background: rgba(240,180,41,.06);
   box-shadow: inset 2px 0 0 var(--amber);
   border-radius: 3px;
 }
-.stage__id { color: var(--amber); font-weight: 700; }
-.stage__code { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.stage__bar { display: block; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
-.stage__bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--green-dim), var(--green)); }
+.pipe-stage__id { color: var(--amber); font-weight: 700; }
+.pipe-stage__code { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pipe-stage__bar { display: block; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.pipe-stage__bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--green-dim), var(--green)); }
 .counter-grid {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px; margin: 18px 0 0;
@@ -561,6 +582,8 @@ body::before {
 #counter-threads { font-size: 11px; }
 .counter-note {
   margin: 10px 0 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--mono);
   font-size: 9px;
   line-height: 1.5;
@@ -622,6 +645,8 @@ body::before {
 /* ---------- Responsive: apilar el panel bajo el teléfono ---------- */
 @media (max-width: 900px) {
   .stage { grid-template-columns: minmax(0, 1fr); gap: 34px; }
+  .stage > .device-column,
+  .stage > .instrument { grid-column: 1; }
   .device-column { max-width: 372px; }
   .instrument { width: 100%; max-width: 560px; margin: 0 auto; }
 }

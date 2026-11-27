@@ -32,6 +32,7 @@ const (
 	SvcMalloc            = core.SvcMalloc
 	SvcFree              = core.SvcFree
 	SvcUIApplicationMain = core.SvcUIApplicationMain
+	SvcEventoFin         = core.SvcEventoFin
 )
 
 // nombresMarcos fija el orden estable de los proveedores HLE expuestos.
@@ -73,8 +74,16 @@ type Maquina struct {
 	HLE          EstadoHLE         // estado real de los proveedores de framework
 	Recursos     map[string][]byte // recursos del bundle IPA, por nombre de entrada
 	SaltoObjC    uint32            // IMP real al que debe saltar objc_msgSend
-	eventoRetorno uint32           // stub svc #0 / bx lr para volver de un evento UI
-	heap         uint32            // asignador bump para _malloc
+	eventoRetorno uint32           // stub svc #11 / bx lr para volver de un evento UI
+	EventoActivo   bool             // hay un evento HLE en curso
+	EventoPreserva bool             // el evento debe restaurar el marco al terminar
+	continuacion   struct {
+		pc, lr, sp uint32
+		reg        [16]uint32
+		thumb      bool
+	}
+	pilaEvento uint32 // región de pila propia para el evento
+	heap       uint32 // asignador bump para _malloc
 	UltimoError string
 	terminada   bool
 }
@@ -145,8 +154,9 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	// Retorno de los eventos UIKit: svc #0 (fin del evento) + bx lr. Se coloca
 	// al final de la memoria, fuera de cualquier segmento del ejecutable.
 	m.eventoRetorno = m.Memoria.Tamano() - 0x20
-	m.Memoria.Escribir32(m.eventoRetorno, 0xEF000000|SvcSalir)
+	m.Memoria.Escribir32(m.eventoRetorno, 0xEF000000|SvcEventoFin)
 	m.Memoria.Escribir32(m.eventoRetorno+4, 0xE12FFF1E)
+	m.pilaEvento = m.Memoria.Tamano() - 0x200
 	m.heap = 0x2000 // región de heap simulada, lejos del código y de los datos
 	m.UltimoError = ""
 	m.terminada = false
@@ -249,6 +259,12 @@ func (m *Maquina) Paso() error {
 		m.UltimoError = err.Error()
 		m.Estado = core.Error
 		return err
+	}
+	// El temporizador HLE entrega el callback de acelerómetro en un límite
+	// de paso, con continuación preservada: no se interrumpe ningún marco.
+	if !m.EventoActivo && m.HLE.UIActiva && m.HLE.Temporizador != "" &&
+		m.Pasos%4096 == 0 {
+		m.DespacharEventoTemporizador()
 	}
 	if m.terminada {
 		m.Estado = core.Listo
@@ -371,6 +387,21 @@ func (m *Maquina) atenderSVC(numero uint32) {
 		_ = m.Llamar("_free")
 	case SvcUIApplicationMain:
 		_ = m.Llamar("_UIApplicationMain")
+	case SvcEventoFin:
+		if m.EventoActivo {
+			if m.EventoPreserva {
+				copy(m.Registros.R[:], m.continuacion.reg[:])
+				m.CPU.Thumb = m.continuacion.thumb
+				m.CPU.SaltoSVC = m.continuacion.pc
+			} else {
+				// Eventos de ciclo de vida/render se entregan en un punto de
+				// salida: al terminar se detiene la máquina y el bucle entrega
+				// el siguiente evento, sin reintroducir el punto de salida.
+				m.terminada = true
+			}
+			m.EventoActivo = false
+			m.EventoPreserva = false
+		}
 	default:
 		m.Diag.Evento("hle", fmt.Sprintf("svc #%d sin manejador", numero))
 	}

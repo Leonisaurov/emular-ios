@@ -470,10 +470,12 @@ func TestBucleEventosUIKit(t *testing.T) {
 	if !m.DespacharEventoUI() || m.Registros.R[15] != 0x6000 || m.Registros.R[14] != m.eventoRetorno {
 		t.Fatalf("primer evento: PC=0x%X LR=0x%X", m.Registros.R[15], m.Registros.R[14])
 	}
+	m.atenderSVC(core.SvcEventoFin) // el IMP devolvió el control
 	m.terminada = true
 	if !m.DespacharEventoUI() || m.Registros.R[15] != 0x6004 {
 		t.Fatalf("segundo evento: PC=0x%X", m.Registros.R[15])
 	}
+	m.atenderSVC(core.SvcEventoFin)
 	m.terminada = true
 	if m.DespacharEventoUI() || m.HLE.EventosBucle != 2 {
 		t.Fatalf("eventos=%d, ciclo=%v", m.HLE.EventosBucle, m.HLE.Ciclo)
@@ -547,12 +549,41 @@ func TestBucleRenderizado(t *testing.T) {
 	if !m.DespacharEventoUI() || m.Registros.R[15] != 0x6104 || m.HLE.Cuadros != 1 {
 		t.Fatalf("primer cuadro: PC=0x%X cuadros=%d", m.Registros.R[15], m.HLE.Cuadros)
 	}
+	m.atenderSVC(core.SvcEventoFin)
 	m.terminada = true
 	if !m.DespacharEventoUI() || m.Registros.R[15] != 0x6100 || m.Registros.R[14] != m.eventoRetorno {
 		t.Fatalf("segundo cuadro: PC=0x%X LR=0x%X", m.Registros.R[15], m.Registros.R[14])
 	}
 	if m.HLE.Cuadros != 2 || m.HLE.VistaObjeto == 0 {
 		t.Fatalf("estado de render = %+v", m.HLE)
+	}
+}
+
+func TestEventoTemporizadorPreservaMarco(t *testing.T) {
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.HLE.UIActiva = true
+	m.HLE.Delegate = "templateAppDelegate"
+	m.HLE.Delegado = 0x4000
+	m.HLE.Temporizador = "sharedAccelerometer"
+	m.HLE.Metodos["templateAppDelegate"] = map[string]uint32{
+		"accelerometer:didAccelerate:": 0x7000,
+	}
+	m.Registros.R[15] = 0x8000
+	m.Registros.R[14] = 0x8100
+	m.Registros.R[13] = 0x9000
+	m.Registros.R[5] = 0x1234
+
+	if !m.DespacharEventoTemporizador() || m.Registros.R[15] != 0x7000 ||
+		m.Registros.R[13] != m.pilaEvento || !m.EventoActivo {
+		t.Fatalf("evento iniciado: PC=0x%X SP=0x%X activo=%v",
+			m.Registros.R[15], m.Registros.R[13], m.EventoActivo)
+	}
+	m.atenderSVC(core.SvcEventoFin)
+	if m.EventoActivo || m.Registros.R[15] != 0x8000 || m.Registros.R[14] != 0x8100 ||
+		m.Registros.R[13] != 0x9000 || m.Registros.R[5] != 0x1234 {
+		t.Fatalf("marco no preservado: PC=0x%X LR=0x%X SP=0x%X r5=0x%X",
+			m.Registros.R[15], m.Registros.R[14], m.Registros.R[13], m.Registros.R[5])
 	}
 }
 

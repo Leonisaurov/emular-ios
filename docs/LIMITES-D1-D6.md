@@ -318,9 +318,14 @@ timer candidatos r4="sharedAccelerometer" r5="scheduledTimerWithTimeInterval:tar
   Es decir, la app programa un temporizador para sondear el acelerómetro,
   no un `drawView:`. El bloqueo real es que el motor no entrega todavía esos
   eventos (`accelerometer:didAccelerate:` existe en `templateAppDelegate`).
-  La vía concreta es un despacho cooperativo de eventos de acelerómetro con
-  pila preservada, no inventar `glDrawArrays`. No se afirma imagen visible
-  ni app jugable. El proyecto no elude FairPlay (`LEGAL.md`).
+- **Evento cooperativo implementado**: `SvcEventoFin` (11) permite entregar
+  un IMP con pila propia y restaurar registros, PC, LR, SP **y el estado
+  Thumb/ARM** al volver (`TestEventoTemporizadorPreservaMarco`). Los eventos
+  de ciclo de vida/render siguen siendo terminales; el temporizador sí
+  preserva el marco. Con esto el IPA avanza a 781.549 pasos, pero se detiene
+  en `0x9EBD2` (`sio2CheckCertificate`) por un puntero inválido en un `strb`.
+  La vía siguiente es ese puntero, no simular `glDrawArrays`. No se afirma
+  imagen visible ni app jugable. El proyecto no elude FairPlay (`LEGAL.md`).
 
 - **Relocaciones externas aplicadas**: el IPA tiene 348 entradas en
   `LC_DYSYMTAB` (`extreloff=0xEC1F0`) que apuntan a punteros `__objc_*` y que

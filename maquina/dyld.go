@@ -273,6 +273,60 @@ func (m *Maquina) Llamar(simbolo string) error {
 	return nil
 }
 
+// iniciarEvento salta a un IMP real preservando el marco de la app. El evento
+// usa su propia pila y, al terminar (SvcEventoFin), se restauran los 16
+// registros, PC, LR y SP para continuar exactamente donde se interrumpió.
+func (m *Maquina) iniciarEvento(imp uint32, r0, r1, r2 uint32, preserva bool) bool {
+	if m.EventoActivo || imp == 0 {
+		return false
+	}
+	m.EventoPreserva = preserva
+	m.continuacion.pc = m.Registros.R[15]
+	m.continuacion.lr = m.Registros.R[14]
+	m.continuacion.sp = m.Registros.R[13]
+	m.continuacion.thumb = m.CPU.Thumb
+	copy(m.continuacion.reg[:], m.Registros.R[:])
+	m.EventoActivo = true
+	m.Registros.R[13] = m.pilaEvento
+	m.Registros.R[14] = m.eventoRetorno
+	m.Registros.R[0] = r0
+	m.Registros.R[1] = r1
+	m.Registros.R[2] = r2
+	m.CPU.Thumb = imp&1 != 0
+	m.Registros.R[15] = imp
+	return true
+}
+
+// DespacharEventoTemporizador entrega el callback de acelerómetro programado
+// por la app cuando el temporizador HLE está activo.
+func (m *Maquina) DespacharEventoTemporizador() bool {
+	if !m.HLE.UIActiva || m.HLE.Temporizador == "" {
+		return false
+	}
+	selector := "accelerometer:didAccelerate:"
+	imp := m.HLE.Metodos[m.HLE.Delegate][selector]
+	if imp == 0 {
+		return false
+	}
+	// UIAcceleration en reposo: gravedad (0, 0, -1) como tres float32.
+	// Se coloca en memoria alta, lejos de trampolinas (0x3000) y del heap.
+	acel := m.Memoria.Tamano() - 0x300
+	m.Memoria.Escribir32(acel, 0)
+	m.Memoria.Escribir32(acel+4, 0)
+	m.Memoria.Escribir32(acel+8, 0xBF800000)
+	if !m.iniciarEvento(imp, m.HLE.Delegado, m.direccionCadena(selector), acel, true) {
+		return false
+	}
+	m.HLE.EventosBucle++
+	if os.Getenv("IOS_DEBUG_GL") != "" {
+		fmt.Fprintf(os.Stderr, "evento temporizador inicio: IMP 0x%X PC 0x%X SP 0x%X\n",
+			imp, m.continuacion.pc, m.Registros.R[13])
+	}
+	m.Diag.Evento("hle", fmt.Sprintf("temporizador %s -> %s IMP 0x%X",
+		m.HLE.Temporizador, selector, imp))
+	return true
+}
+
 // DespacharEventoUI entrega el siguiente mensaje del ciclo de vida al delegate
 // usando el IMP real del binario. El LR apunta a un stub que marca el fin del
 // evento, de modo que el bucle cooperativo puede entregar el siguiente.
@@ -305,11 +359,10 @@ func (m *Maquina) DespacharEventoUI() bool {
 			}
 		}
 	}
-	m.Registros.R[0] = m.HLE.Delegado
-	m.Registros.R[14] = m.eventoRetorno
 	m.terminada = false
-	m.CPU.Thumb = imp&1 != 0
-	m.Registros.R[15] = imp
+	if !m.iniciarEvento(imp, m.HLE.Delegado, m.direccionCadena(selector), 0, false) {
+		return false
+	}
 	m.HLE.EventosBucle++
 	m.Diag.Evento("hle", fmt.Sprintf("UIKit %s %s -> IMP 0x%X (delegate 0x%X)",
 		m.HLE.Delegate, selector, imp, m.HLE.Delegado))
@@ -348,12 +401,10 @@ func (m *Maquina) despacharCuadro() bool {
 			}
 		}
 	}
-	m.Registros.R[0] = m.HLE.VistaObjeto
-	m.Registros.R[1] = m.direccionCadena(selector)
-	m.Registros.R[14] = m.eventoRetorno
 	m.terminada = false
-	m.CPU.Thumb = imp&1 != 0
-	m.Registros.R[15] = imp
+	if !m.iniciarEvento(imp, m.HLE.VistaObjeto, m.direccionCadena(selector), 0, false) {
+		return false
+	}
 	m.HLE.Cuadros++
 	m.Diag.Evento("hle", fmt.Sprintf("render %s %s -> IMP 0x%X (cuadro %d)",
 		m.HLE.Vista, selector, imp, m.HLE.Cuadros))

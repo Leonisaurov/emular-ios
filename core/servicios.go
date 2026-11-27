@@ -23,4 +23,5 @@ const (
 	SvcMalloc          uint32 = 8
 	SvcFree            uint32 = 9
 	SvcUIApplicationMain uint32 = 10
+	SvcEventoFin         uint32 = 11 // retorno de un evento cooperativo HLE
 )

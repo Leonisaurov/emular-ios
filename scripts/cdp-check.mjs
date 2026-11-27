@@ -89,7 +89,11 @@ const cargado = new Promise((resolve) => {
 });
 await send('Page.navigate', { url });
 await cargado;
-await new Promise((r) => setTimeout(r, 500));
+// La vista puede quedar persistida en localStorage; el gate siempre mide `split`.
+await send('Runtime.evaluate', {
+  expression: `(() => { document.body.dataset.layout = 'split'; const b = document.getElementById('layout-split'); if (b) b.click(); })()`,
+});
+await new Promise((r) => setTimeout(r, 900));
 
 // 3. Evaluar rects, desbordamiento del body e intersección device-shell / instrument.
 const expression = `(() => {
@@ -125,14 +129,15 @@ const expression = `(() => {
     areaSolape = ox * oy;
     solape = ox > 0 && oy > 0;
   }
-  return { solape, areaSolape, rects };
+  const medidasValidas = !!(a && b && a.w > 0 && a.h > 0 && b.w > 0 && b.h > 0);
+  return { solape, areaSolape, medidasValidas, rects };
 })()`;
 
 const evaluado = await send('Runtime.evaluate', { expression, returnByValue: true });
 if (evaluado.exceptionDetails) {
   throw new Error(`Runtime.evaluate falló: ${JSON.stringify(evaluado.exceptionDetails)}`);
 }
-const { solape, areaSolape, rects } = evaluado.result.value;
+const { solape, areaSolape, medidasValidas, rects } = evaluado.result.value;
 
 // 5. Captura de pantalla.
 mkdirSync(dirname(shotPath), { recursive: true });
@@ -143,9 +148,10 @@ writeFileSync(shotPath, Buffer.from(shot.data, 'base64'));
 const resultado = {
   solape,
   areaSolape,
+  medidasValidas,
   rects,
   errores,
-  ok: !solape && errores.length === 0,
+  ok: medidasValidas && !solape && errores.length === 0,
   url,
   captura: shotPath,
 };

@@ -523,13 +523,16 @@ runbook no se instala nada.
 
 ### 9.3 Comandos literales de verificación
 
-**[PENDIENTE — el frente `ui-cdp` crea `scripts/cdp-check.mjs`; en este worktree
-todavía no existe (`ls scripts` solo muestra `build.sh` y `test.sh`). No se
-inventa su salida ni se afirma el resultado del chequeo.]**
+**[EJECUTADO — `scripts/cdp-check.mjs` ya está integrado en `main` (commit
+`c0fb067`) y la salida literal se registra en `docs/AUDITORIA-UI-R1.md`.]**
 
 ```
 node scripts/cdp-check.mjs
 ```
+
+Salida literal verificada tras la corrección del gate UI (vista `split`,
+1440×900): `"solape": false`, `"areaSolape": 0`, `"errores": []`, `"ok": true`,
+exit 0. El chequeo exige además rects no nulos para no dar un `ok` vacuo.
 
 **[EJECUTADO — endpoint CDP, salida literal en §9.1]**
 

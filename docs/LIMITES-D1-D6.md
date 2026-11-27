@@ -87,14 +87,24 @@ ok  	nucleo/maquina	0.084s
 
 ## D6 — un solo hilo cooperativo
 
+- **D6 reabierta por el usuario y avanzada**: `maquina/hilos.go` añade un
+  planificador cooperativo determinista de varias máquinas (round-robin, un
+  paso por turno, memoria propia por hilo), expuesto en el navegador como
+  `NucleoMotor.crearHilos`/`cargarHilo`/`ejecutarHilos`. Dos hilos ejecutan la
+  demo HUD hasta completar 46 pasos cada uno con resultado 55.
 - Evidencia ejecutada:
 
 ```
-grep -rn 'SharedArrayBuffer\|new Worker' cmd web --include='*.go' --include='*.js' | head -5
+tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 -run TestPlanificadorCooperativo -v ./maquina
+```
+```
+--- PASS: TestPlanificadorCooperativo
+ok  	nucleo/maquina	0.012s
 ```
 
-Salida: *(vacía)*. `cmd/engine/main.go` mantiene un único bucle de eventos y
-expone operaciones sincrónicas a la página.
+- Sigue sin usarse `SharedArrayBuffer` ni Web Workers: eso exigiría
+  cross-origin isolation (COOP/COEP) en el objetivo `js/wasm`. El
+  planificador actual es cooperativo y determinista, no concurrencia real.
 
 ## Codificaciones Thumb-2 aún no implementadas
 

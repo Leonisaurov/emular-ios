@@ -322,6 +322,37 @@ func TestServiciosHLE(t *testing.T) {
 	}
 }
 
+func TestPlanificadorCooperativo(t *testing.T) {
+	datos := cargarDemo(t, "hud")
+	p := NuevoPlanificador(2, 0x10000)
+	if err := p.Cargar(0, datos); err != nil {
+		t.Fatalf("cargar hilo 0: %v", err)
+	}
+	if err := p.Cargar(1, datos); err != nil {
+		t.Fatalf("cargar hilo 1: %v", err)
+	}
+	if err := p.Ejecutar(200); err != nil {
+		t.Fatalf("ejecutar hilos: %v", err)
+	}
+	if !p.Terminados() {
+		t.Fatal("no terminaron todos los hilos")
+	}
+	snaps := p.Instantaneas()
+	if len(snaps) != 2 {
+		t.Fatalf("instantáneas = %d", len(snaps))
+	}
+	for i, snap := range snaps {
+		if !snap.Terminada || snap.Pasos != 46 {
+			t.Fatalf("hilo %d: pasos=%d terminada=%v", i, snap.Pasos, snap.Terminada)
+		}
+	}
+	valor0, _ := p.Maquinas[0].LeerSimbolo("resultado")
+	valor1, _ := p.Maquinas[1].LeerSimbolo("resultado")
+	if valor0 != 55 || valor1 != 55 {
+		t.Fatalf("resultados = %d, %d; esperados 55, 55", valor0, valor1)
+	}
+}
+
 func TestDemoAArch64(t *testing.T) {
 	m := Nueva(0x10000)
 	if err := m.Cargar(cargarDemo(t, "a64")); err != nil {

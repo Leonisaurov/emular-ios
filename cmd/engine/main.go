@@ -8,6 +8,7 @@ package main
 import (
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -19,6 +20,7 @@ import (
 const tamanoMemoria uint32 = 0x10000
 
 var maq *maquina.Maquina
+var planificador *maquina.Planificador
 
 func main() {
 	maq = maquina.Nueva(tamanoMemoria)
@@ -48,6 +50,43 @@ func main() {
 			return "error: " + err.Error()
 		}
 		return estado()
+	}))
+	motor.Set("crearHilos", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		n := 2
+		if len(args) > 0 {
+			n = args[0].Int()
+		}
+		if n < 1 || n > 8 {
+			return "error: el número de hilos debe estar entre 1 y 8"
+		}
+		planificador = maquina.NuevoPlanificador(n, uint32(tamanoMemoria))
+		return fmt.Sprintf("hilos=%d", n)
+	}))
+	motor.Set("cargarHilo", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if planificador == nil || len(args) < 2 {
+			return "error: faltan hilo o demo"
+		}
+		if err := planificador.Cargar(args[0].Int(), []byte(args[1].String())); err != nil {
+			return "error: " + err.Error()
+		}
+		return "ok"
+	}))
+	motor.Set("ejecutarHilos", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if planificador == nil {
+			return "error: no hay planificador"
+		}
+		turnos := 1000
+		if len(args) > 0 {
+			turnos = args[0].Int()
+		}
+		if err := planificador.Ejecutar(turnos); err != nil {
+			return "error: " + err.Error()
+		}
+		datos, err := json.Marshal(planificador.Instantaneas())
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return string(datos)
 	}))
 	motor.Set("paso", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		n := 1

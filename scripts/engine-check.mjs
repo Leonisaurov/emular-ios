@@ -200,6 +200,19 @@ const a64 = await evaluar(`(() => {
   };
 })()`);
 
+// Octava fase: planificador cooperativo de dos hilos en el navegador.
+const hilos = await evaluar(`(async () => {
+  const texto = await (await fetch('demos/hud.json', { cache: 'no-store' })).text();
+  const creado = window.NucleoMotor.crearHilos(2);
+  const c0 = window.NucleoMotor.cargarHilo(0, texto);
+  const c1 = window.NucleoMotor.cargarHilo(1, texto);
+  const estado = JSON.parse(window.NucleoMotor.ejecutarHilos(200));
+  return { creado, c0, c1, numero: estado.length,
+           resultados: estado.map((s) => s.simbolos.resultado),
+           pasos: estado.map((s) => s.pasos),
+           terminadas: estado.map((s) => s.terminada) };
+})()`);
+
 const constMotor = observado.motor === 'object';
 const estadoOk = observado.snap && observado.snap.pasos === 46 && observado.snap.terminada === true;
 const realOk = observado.regR0 === '0x00000000' && observado.regR1 === '0x00000037' &&
@@ -221,7 +234,9 @@ const ipaOk = ipa.app === 'Launcher' && ipa.dependencias === 2 && ipa.dependenci
 const a64Ok = a64.app === 'AArch64' && a64.modo === 'aarch64' &&
   a64.pc64 === '0000000000008014' && a64.x0 === '000000000000002A' &&
   a64.x1 === '000000000000002A' && a64.regUI === '0x000000000000002A' && a64.terminada;
-const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && ipaOk && a64Ok && errores.length === 0;
+const hilosOk = hilos.numero === 2 && hilos.resultados.join(',') === '00000104,00000104' &&
+  hilos.pasos.join(',') === '46,46' && hilos.terminadas.join(',') === 'true,true';
+const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && ipaOk && a64Ok && hilosOk && errores.length === 0;
 
 console.log(JSON.stringify({
   listo, motor: observado.motor, version: observado.version,
@@ -235,7 +250,8 @@ console.log(JSON.stringify({
   dyld: dyld,
   ipa: ipa,
   aarch64: a64,
-  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, ipa: !!ipaOk, aarch64: !!a64Ok, sinErrores: errores.length === 0 },
+  hilos: hilos,
+  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, ipa: !!ipaOk, aarch64: !!a64Ok, hilos: !!hilosOk, sinErrores: errores.length === 0 },
   errores, ok, url,
 }, null, 2));
 

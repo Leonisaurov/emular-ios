@@ -6,7 +6,10 @@ package maquina
 type EstadoHLE struct {
 	GLPunteros   map[string]uint32 // nombre del array -> dirección
 	GLTamano     map[string]uint32
-	Objetos      []uint32 // objetos Objective-C creados por mensajes
+	Objetos      []uint32          // objetos Objective-C creados por mensajes
+	Clases       map[uint32]string // dirección de clase -> nombre
+	Instancias   map[uint32]string // dirección de instancia -> clase
+	SiguienteObj uint32            // siguiente dirección del dominio Objective-C
 	Selectores   map[string]int
 	UIActiva     bool
 	EventosBucle int
@@ -17,8 +20,11 @@ func nuevoEstadoHLE() EstadoHLE {
 	return EstadoHLE{
 		GLPunteros: make(map[string]uint32),
 		GLTamano:   make(map[string]uint32),
-		Selectores: make(map[string]int),
-		Llamadas:   make(map[string]int),
+		Clases:       make(map[uint32]string),
+		Instancias:   make(map[uint32]string),
+		SiguienteObj: 0x4000,
+		Selectores:   make(map[string]int),
+		Llamadas:     make(map[string]int),
 	}
 }
 

@@ -47,7 +47,12 @@ func main() {
 		fmt.Printf("info %s=%s\n", clave, info.Info[clave])
 	}
 	fmt.Printf("entrada=0x%X segmentos=%d secciones=%d simbolos=%d indefinidos=%d dependencias=%d indirectos=%d punteros=%d\n",
-		maq.Entrada, len(maq.Segmentos), 0, len(maq.Simbolos), len(maq.Indefinidos), len(maq.Dependencias), 0, len(maq.Punteros))
+		maq.Entrada, len(maq.Segmentos), len(maq.Secciones), len(maq.Simbolos), len(maq.Indefinidos), len(maq.Dependencias), 0, len(maq.Punteros))
+	for _, seccion := range maq.Secciones {
+		if strings.HasPrefix(seccion, "__objc") {
+			fmt.Println("objc:", seccion)
+		}
+	}
 
 	for _, dep := range maq.Dependencias {
 		fmt.Println("dylib:", dep)

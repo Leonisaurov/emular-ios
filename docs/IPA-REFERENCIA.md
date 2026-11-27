@@ -261,11 +261,22 @@ GOT arranque dir=0xAD050 simbolo=_exit valor=0x3268 stubExit=0x3268
 UIApplicationMain GOT=0xAD1F0 stub=0x30B8
 ```
 
+El ejecutable contiene la metadata Objective-C necesaria para despachar
+métodos a código del propio binario:
+
+```
+entrada=0x471C segmentos=3 secciones=25 simbolos=3355 dependencias=11 punteros=187
+objc: __objc_methname __objc_methtype __objc_classname
+objc: __objc_classlist __objc_protolist __objc_imageinfo
+objc: __objc_const __objc_selrefs __objc_classrefs
+objc: __objc_superrefs __objc_data
+```
+
 El emulador sigue el flujo real: `main` termina y `start` llama a `_exit`.
-`UIApplicationMain` está enlazada pero **no se alcanza** en esta ruta; para
-llegar a ella hace falta reproducir con fidelidad los mensajes Objective-C
-(`alloc`/`init`/`release`) de los que depende el salto. No se ha copiado ni
-redistribuido el IPA.
+`UIApplicationMain` está enlazada pero **no se alcanza** en esta ruta. El
+siguiente paso no es inventar un bucle: es interpretar `__objc_classlist` y
+`__objc_const` para que `objc_msgSend` despache a implementaciones reales del
+binario. No se ha copiado ni redistribuido el IPA.
 
 ## 5. Límites y siguiente vía concreta
 

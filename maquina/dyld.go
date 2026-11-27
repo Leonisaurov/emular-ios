@@ -100,16 +100,29 @@ func (m *Maquina) Llamar(simbolo string) error {
 		m.Mensajes = append(m.Mensajes, texto)
 		m.Diag.Evento("hle", "NSLog: "+texto)
 	case "_objc_msgSend":
-		clase := m.leerCadena(m.Registros.R[0])
+		receptor := m.Registros.R[0]
 		selector := m.leerCadena(m.Registros.R[1])
-		if selector == "" {
-			selector = m.leerCadena(m.Registros.R[1] + 4)
+		clase := m.HLE.Clases[receptor]
+		if clase == "" {
+			clase = m.HLE.Instancias[receptor]
 		}
 		m.HLE.Selectores[selector]++
-		objeto := uint32(0x3600)
-		m.HLE.Objetos = append(m.HLE.Objetos, objeto)
-		m.Registros.R[0] = objeto // objeto simulado con stub que devuelve al llamador
-		m.Diag.Evento("hle", fmt.Sprintf("objc_msgSend %s %s -> 0x%X", clase, selector, objeto))
+		switch selector {
+		case "alloc":
+			objeto := m.HLE.SiguienteObj
+			m.HLE.SiguienteObj += 4
+			m.HLE.Instancias[objeto] = clase
+			m.HLE.Objetos = append(m.HLE.Objetos, objeto)
+			m.Registros.R[0] = objeto
+		case "release":
+			delete(m.HLE.Instancias, receptor)
+			m.Registros.R[0] = 0
+		case "init":
+			m.Registros.R[0] = receptor // init devuelve el mismo objeto
+		default:
+			m.Registros.R[0] = receptor
+		}
+		m.Diag.Evento("hle", fmt.Sprintf("objc_msgSend %s %s -> 0x%X", clase, selector, m.Registros.R[0]))
 	case "_malloc":
 		longitud := (m.Registros.R[0] + 3) &^ 3
 		dir := m.heap
@@ -134,6 +147,15 @@ func (m *Maquina) Llamar(simbolo string) error {
 		m.Mensajes = append(m.Mensajes, "UI listo")
 		m.Diag.Evento("hle", "UIApplicationMain: UIKit activo")
 	default:
+		if strings.HasPrefix(simbolo, "_OBJC_CLASS_$_") {
+			nombre := strings.TrimPrefix(simbolo, "_OBJC_CLASS_$_")
+			dir := m.HLE.SiguienteObj
+			m.HLE.SiguienteObj += 4
+			m.HLE.Clases[dir] = nombre
+			m.Registros.R[0] = dir
+			m.Diag.Evento("hle", fmt.Sprintf("clase Objective-C %s -> 0x%X", nombre, dir))
+			return nil
+		}
 		if proveedor, ok := loader.ProveedorHLE(simbolo); ok {
 			// Las funciones de OpenGL ES y OpenAL modifican estado real del
 			// proveedor: se registra el puntero y el tamaño que reciben.

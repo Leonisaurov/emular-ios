@@ -327,14 +327,51 @@ func TestSemanticaHLE(t *testing.T) {
 	for i, b := range []byte("UIView\x00layoutSubviews\x00") {
 		m.Memoria.Escribir8(uint32(0x500+i), b)
 	}
-	m.Registros.R[0] = 0x500
-	m.Registros.R[1] = 0x507
+	if err := m.Llamar("_OBJC_CLASS_$_UIView"); err != nil {
+		t.Fatalf("clase UIView: %v", err)
+	}
+	clase := m.Registros.R[0]
+	if m.HLE.Clases[clase] != "UIView" {
+		t.Fatalf("clase = %+v", m.HLE.Clases)
+	}
+	m.Registros.R[0] = clase
+	m.Registros.R[1] = 0x507 // "layoutSubviews"
 	if err := m.Llamar("_objc_msgSend"); err != nil {
 		t.Fatalf("objc_msgSend: %v", err)
 	}
-	if m.Registros.R[0] != 0x3600 || m.HLE.Selectores["layoutSubviews"] != 1 || len(m.HLE.Objetos) != 1 {
-		t.Fatalf("estado objc = %+v r0=0x%X", m.HLE, m.Registros.R[0])
+	if m.HLE.Selectores["layoutSubviews"] != 1 || m.Registros.R[0] != clase {
+		t.Fatalf("mensaje = %+v r0=0x%X", m.HLE, m.Registros.R[0])
 	}
+	// alloc sobre la clase crea una instancia; init la devuelve; release la libera.
+	for i, b := range []byte("alloc\x00init\x00release\x00") {
+		m.Memoria.Escribir8(uint32(0x800+i), b)
+	}
+	m.Registros.R[0] = clase
+	m.Registros.R[1] = 0x800
+	if err := m.Llamar("_objc_msgSend"); err != nil {
+		t.Fatalf("alloc: %v", err)
+	}
+	instancia := m.Registros.R[0]
+	if m.HLE.Instancias[instancia] != "UIView" {
+		t.Fatalf("instancia = %+v", m.HLE.Instancias)
+	}
+	m.Registros.R[0] = instancia
+	m.Registros.R[1] = 0x806
+	if err := m.Llamar("_objc_msgSend"); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	if m.Registros.R[0] != instancia {
+		t.Fatalf("init devolvió 0x%X, esperado 0x%X", m.Registros.R[0], instancia)
+	}
+	m.Registros.R[0] = instancia
+	m.Registros.R[1] = 0x80B
+	if err := m.Llamar("_objc_msgSend"); err != nil {
+		t.Fatalf("release: %v", err)
+	}
+	if m.Registros.R[0] != 0 {
+		t.Fatalf("release devolvió 0x%X", m.Registros.R[0])
+	}
+
 	m.Registros.R[0] = 0x400
 	m.Registros.R[1] = 3
 	if err := m.Llamar("_glNormalPointer"); err != nil {
@@ -349,7 +386,7 @@ func TestSemanticaHLE(t *testing.T) {
 	if !m.HLE.UIActiva || m.Marcos["UIKit"] != "activo" {
 		t.Fatalf("UIKit no activo: %+v", m.HLE)
 	}
-	if m.HLE.Llamadas["_objc_msgSend"] != 1 || m.HLE.Llamadas["_UIApplicationMain"] != 1 {
+	if m.HLE.Llamadas["_objc_msgSend"] != 4 || m.HLE.Llamadas["_UIApplicationMain"] != 1 {
 		t.Fatalf("contadores = %+v", m.HLE.Llamadas)
 	}
 }

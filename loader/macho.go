@@ -47,6 +47,7 @@ type SegmentoMachO struct {
 
 // SeccionMachO describe una sección dentro de un LC_SEGMENT.
 type SeccionMachO struct {
+	Nombre     string
 	Dir        uint32
 	Tamano     uint32
 	Flags      uint32
@@ -161,6 +162,7 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 					return nil, fmt.Errorf("%w: sección %d truncada", ErrMachOOrden, s)
 				}
 				info.Secciones = append(info.Secciones, SeccionMachO{
+					Nombre:     strings.TrimRight(string(datos[inicio:inicio+16]), "\x00"),
 					Dir:        leer(inicio + 32),
 					Tamano:     leer(inicio + 36),
 					Flags:      leer(inicio + 56),
@@ -299,6 +301,10 @@ func (info *MachOInfo) AImagen() *Imagen {
 	for _, nombre := range info.Indefinidos {
 		indefinidos[nombre] = true
 	}
+	secciones := make([]string, 0, len(info.Secciones))
+	for _, seccion := range info.Secciones {
+		secciones = append(secciones, seccion.Nombre)
+	}
 	punteros := make(map[uint32]string)
 	for _, seccion := range info.Secciones {
 		// S_NON_LAZY_SYMBOL_POINTERS=0x6, S_LAZY_SYMBOL_POINTERS=0x7.
@@ -328,6 +334,7 @@ func (info *MachOInfo) AImagen() *Imagen {
 		Indefinidos:  append([]string(nil), info.Indefinidos...),
 		Dependencias: append([]string(nil), info.Dependencias...),
 		Punteros:     punteros,
+		Secciones:    secciones,
 	}
 }
 

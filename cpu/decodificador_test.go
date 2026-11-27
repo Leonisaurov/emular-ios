@@ -153,6 +153,10 @@ func TestOpcodesDelIPAReal(t *testing.T) {
 	if !ldm.Valida || ldm.Operacion != OperacionLDM || ldm.Rn != 4 || ldm.RLista != 0xF000 {
 		t.Fatalf("LDM.W r4, {r12-r15} = %+v", ldm)
 	}
+	popPC := thumb.Decodificar(0xBDF0)
+	if !popPC.Valida || popPC.Operacion != OperacionPOP || popPC.RLista&(1<<15) == 0 {
+		t.Fatalf("POP {r4-r7,pc} debe cargar PC = %+v", popPC)
+	}
 	addSP := thumb.Decodificar(0xAB04)
 	if !addSP.Valida || addSP.Operacion != OperacionADD || addSP.Rd != 3 ||
 		addSP.Rn != 13 || addSP.Inmediato != 0x10 {

@@ -248,6 +248,21 @@ tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar /home/rocky/Devel
 pasos=784396 pc=0x0009ECDC simbolo=__Z20sio2CheckCertificatev estado=error error=acceso a memoria fuera de rango
 ```
 
+- **Causa real del SP corrupto corregida**: en `POP` Thumb de 16 bits, el bit
+  R codifica **PC (r15)** al retornar, no LR (r14). El decodificador cargaba
+  LR en ambos casos, así que `pop.w {r4,r5,r6,r7,lr}` nunca devolvía el control
+  y el bucle hacía crecer SP. Ahora `PUSH:R → LR` y `POP:R → PC`, con test en
+  `TestOpcodesDelIPAReal`. Las instrucciones VFP `0xEE2x/0xEE3xF000` son
+  aritmética VFP (ARM ARM, tabla de VFP data-processing), no operaciones de
+  pila: no era su semántica la que fallaba.
+
+```
+tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar /home/rocky/Develop/.tmp/ipa-ref-gNGOwY/manic2free.ipa 2000000
+```
+```
+pasos=2000000 pc=0x0009EBB6 simbolo=__Z20sio2CheckCertificatev estado=pausado error= terminada=false svcs=65123
+```
+
 - **Causa del SP corrupto localizada**: el prólogo es correcto
   (`push {r4-r7,lr}` → SP `0x154E64→0x154E50`, `sub sp,#0xC` → `0x154E44`),
   pero en el bucle de `sio2CheckCertificate` se repite

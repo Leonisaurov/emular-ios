@@ -1348,7 +1348,11 @@ func decodificarThumb(palabra uint32) Instruccion {
 		esPush := primera&0xFE00 == 0xB400
 		lista := uint16(primera & 0xFF)
 		if primera&0x100 != 0 {
-			lista |= 1 << 14 // LR en PUSH, PC en POP
+			if esPush {
+				lista |= 1 << 14 // PUSH:R = LR
+			} else {
+				lista |= 1 << 15 // POP:R = PC (retorno)
+			}
 		}
 		if lista == 0 {
 			return noImplementada(2, "PUSH/POP con lista vacía")

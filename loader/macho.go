@@ -43,6 +43,7 @@ type MachOInfo struct {
 	Entrada      uint32
 	Segmentos    []SegmentoMachO
 	Simbolos     map[string]uint32 // símbolos N_SECT resueltos
+	Indefinidos  []string          // símbolos N_UNDF pendientes de dyld
 	NumSimbolos  uint32            // entradas totales de LC_SYMTAB
 	Ordenes      uint32
 }
@@ -174,7 +175,11 @@ func resolverSimbolos(datos []byte, symoff, nsyms, stroff, strsize uint32, info 
 		indice := binary.LittleEndian.Uint32(datos[base : base+4])
 		tipo := datos[base+4]
 		valor := binary.LittleEndian.Uint32(datos[base+8 : base+12])
-		if tipo&0x0E != 0x0E || valor == 0 || uint64(indice) >= uint64(len(cadenas)) {
+		clase := tipo & 0x0E
+		if clase != 0x0E && clase != 0x00 {
+			continue
+		}
+		if uint64(indice) >= uint64(len(cadenas)) {
 			continue
 		}
 		fin := indice
@@ -185,8 +190,14 @@ func resolverSimbolos(datos []byte, symoff, nsyms, stroff, strsize uint32, info 
 		if nombre == "" {
 			continue
 		}
-		if _, existe := info.Simbolos[nombre]; !existe {
-			info.Simbolos[nombre] = valor
+		if clase == 0x00 {
+			info.Indefinidos = append(info.Indefinidos, nombre)
+			continue
+		}
+		if valor != 0 {
+			if _, existe := info.Simbolos[nombre]; !existe {
+				info.Simbolos[nombre] = valor
+			}
 		}
 	}
 	return nil
@@ -208,10 +219,11 @@ func (info *MachOInfo) AImagen() *Imagen {
 		simbolos[nombre] = dir
 	}
 	return &Imagen{
-		Entrada:   info.Entrada,
-		Modo:      "a32",
-		Segmentos: segmentos,
-		Simbolos:  simbolos,
+		Entrada:     info.Entrada,
+		Modo:        "a32",
+		Segmentos:   segmentos,
+		Simbolos:    simbolos,
+		Indefinidos: append([]string(nil), info.Indefinidos...),
 	}
 }
 

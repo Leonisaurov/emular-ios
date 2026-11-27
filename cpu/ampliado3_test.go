@@ -34,6 +34,35 @@ func TestThumb2MOVWMOVT(t *testing.T) {
 	}
 }
 
+func TestThumb2LDRSTRWNegativo(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	mem := core.NuevaMemoriaPlana(0x1000, eventos)
+	mem.Escribir16(0x00, 0xF240) // MOVW r0, #0x0100
+	mem.Escribir16(0x02, 0x1000)
+	mem.Escribir16(0x04, 0xF240) // MOVW r1, #0x00AB
+	mem.Escribir16(0x06, 0x01AB)
+	mem.Escribir16(0x08, 0xF8C0) // STR.W r1, [r0, #0x10]
+	mem.Escribir16(0x0A, 0x1010)
+	mem.Escribir16(0x0C, 0xF240) // MOVW r4, #0x0120
+	mem.Escribir16(0x0E, 0x1420)
+	mem.Escribir16(0x10, 0xF854) // LDR.W r5, [r4, #-0x10]
+	mem.Escribir16(0x12, 0x5010)
+	mem.Escribir16(0x14, 0xDF00)
+
+	instr := (&Decodificador{Thumb: true}).Decodificar(0x5010<<16 | 0xF854)
+	if !instr.Valida || instr.Operacion != OperacionLDR || instr.Desplazamiento != -0x10 {
+		t.Fatalf("LDR.W negativo decodificado como %+v", instr)
+	}
+	i := NuevoInterpretador(&core.Registros{}, mem, eventos)
+	i.Thumb = true
+	if err := ejecutarHasta(t, i, 10); err != nil {
+		t.Fatalf("LDR.W negativo: %v", err)
+	}
+	if i.Registros.R[5] != 0xAB {
+		t.Fatalf("r5 = 0x%X, esperado 0xAB", i.Registros.R[5])
+	}
+}
+
 func TestThumb2LDRSTRW(t *testing.T) {
 	eventos := &core.RegistroEventos{}
 	mem := core.NuevaMemoriaPlana(0x1000, eventos)

@@ -17,7 +17,7 @@ func machoDePrueba() []byte {
 	const segmento = 56
 	const principal = 24
 	const simtab = 24
-	const code = 160
+	const code = 188
 	datos := make([]byte, code+8)
 	poner32(datos, 0, machoMagicLE)
 	poner32(datos, 4, cpuTypeARM)
@@ -45,16 +45,21 @@ func machoDePrueba() []byte {
 	poner32(datos, base, lcSymtab)
 	poner32(datos, base+4, simtab)
 	poner32(datos, base+8, 132) // symoff
-	poner32(datos, base+12, 1)  // nsyms
-	poner32(datos, base+16, 144) // stroff
-	poner32(datos, base+20, 16)  // strsize
+	poner32(datos, base+12, 2)  // nsyms
+	poner32(datos, base+16, 156) // stroff
+	poner32(datos, base+20, 32)  // strsize
 
 	// nlist de 32 bits: n_strx=1, N_SECT|N_EXT, n_value=0x8000.
 	poner32(datos, 132, 1)
 	datos[136] = 0x0E
 	datos[137] = 1
 	poner32(datos, 140, 0x8000)
-	copy(datos[145:], "_entrada")
+	// Segundo símbolo: undefined N_UNDF, resuelto por dyld.
+	poner32(datos, 144, 10)
+	datos[148] = 0x00
+	datos[149] = 0x00
+	copy(datos[157:], "_entrada")
+	copy(datos[166:], "_NSLog")
 
 	poner32(datos, code, 0xE3A0002A)   // MOV r0, #42
 	poner32(datos, code+4, 0xEF000000) // SVC #0
@@ -83,11 +88,14 @@ func TestLeerMachO(t *testing.T) {
 		t.Fatalf("entrada=0x%X segmentos=%+v", info.Entrada, info.Segmentos)
 	}
 	seg := info.Segmentos[0]
-	if seg.Nombre != "__TEXT" || seg.Dir != 0x8000 || seg.Tamano != 8 || seg.Archivo != 160 {
+	if seg.Nombre != "__TEXT" || seg.Dir != 0x8000 || seg.Tamano != 8 || seg.Archivo != 188 {
 		t.Fatalf("segmento = %+v", seg)
 	}
-	if info.NumSimbolos != 1 || info.Simbolos["_entrada"] != 0x8000 {
+	if info.NumSimbolos != 2 || info.Simbolos["_entrada"] != 0x8000 {
 		t.Fatalf("símbolos = %+v (num=%d)", info.Simbolos, info.NumSimbolos)
+	}
+	if len(info.Indefinidos) != 1 || info.Indefinidos[0] != "_NSLog" {
+		t.Fatalf("indefinidos = %+v", info.Indefinidos)
 	}
 }
 

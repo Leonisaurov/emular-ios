@@ -76,7 +76,8 @@ func (i *Interpretador) Paso() error {
 		prefijo32 := uint32(primera)&0xFFF0
 		// BL/B.W/MOVW/MOVT (11110) y LDR.W/STR.W (11111) necesitan la
 		// segunda media palabra para completar la instrucción.
-		if primera>>11 == 0b11110 || prefijo32 == 0xF8D0 || prefijo32 == 0xF8C0 {
+		if primera>>11 == 0b11110 || prefijo32 == 0xF8D0 || prefijo32 == 0xF8C0 ||
+			prefijo32 == 0xF850 || prefijo32 == 0xF840 {
 			longitud = 4
 			if err := i.comprobarRango(base, 4, "captura32-thumb"); err != nil {
 				i.avanzarDesde(base, 2)

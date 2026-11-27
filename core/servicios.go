@@ -1,0 +1,17 @@
+package core
+
+// Servicios HLE compartidos entre el cargador (resolución dyld) y la máquina
+// (despacho real). Mantenerlos aquí evita que `loader` dependa de `maquina`.
+const (
+	SvcSalir           uint32 = 0
+	SvcEscribir        uint32 = 1
+	SvcRendir          uint32 = 2
+	SvcTick            uint32 = 3
+	SvcCopiar          uint32 = 4
+	SvcMarco           uint32 = 5
+	SvcNSLog           uint32 = 6
+	SvcObjcMsgSend     uint32 = 7
+	SvcMalloc          uint32 = 8
+	SvcFree            uint32 = 9
+	SvcUIApplicationMain uint32 = 10
+)

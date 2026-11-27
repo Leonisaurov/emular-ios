@@ -601,10 +601,15 @@ func decodificarThumb(palabra uint32) Instruccion {
 	// LDR.W / STR.W con desplazamiento inmediato de 12 bits y base Rn.
 	// primera = 1111 1000 U 1 0 1 Rn (carga) / 100 (almacenamiento).
 	baseMemoria := uint32(primera) & 0xFFF0
-	if baseMemoria == 0xF8D0 || baseMemoria == 0xF8C0 {
+	if baseMemoria == 0xF8D0 || baseMemoria == 0xF8C0 ||
+		baseMemoria == 0xF850 || baseMemoria == 0xF840 {
 		operacion := OperacionLDR
-		if baseMemoria == 0xF8C0 {
+		desplazamiento := int32(segunda & 0xFFF)
+		if baseMemoria == 0xF8C0 || baseMemoria == 0xF840 {
 			operacion = OperacionSTR
+		}
+		if baseMemoria == 0xF850 || baseMemoria == 0xF840 {
+			desplazamiento = -desplazamiento // U=0
 		}
 		return Instruccion{
 			Operacion:       operacion,
@@ -612,7 +617,7 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Condicion:       0xE,
 			Rd:              uint8((segunda >> 12) & 0xF),
 			Rn:              uint8(primera & 0xF),
-			Desplazamiento:  int32(segunda & 0xFFF),
+			Desplazamiento:  desplazamiento,
 			Ancho:           4,
 			SegundoHalfword: true,
 			Valida:          true,

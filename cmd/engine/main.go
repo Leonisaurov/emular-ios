@@ -6,6 +6,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"strconv"
@@ -31,6 +32,19 @@ func main() {
 			return "error: falta el JSON de la demo"
 		}
 		if err := maq.Cargar([]byte(args[0].String())); err != nil {
+			return "error: " + err.Error()
+		}
+		return estado()
+	}))
+	motor.Set("cargarBinario", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if len(args) == 0 {
+			return "error: falta el binario en base64"
+		}
+		datos, err := base64.StdEncoding.DecodeString(args[0].String())
+		if err != nil {
+			return "error: base64 inválido: " + err.Error()
+		}
+		if err := maq.Cargar(datos); err != nil {
 			return "error: " + err.Error()
 		}
 		return estado()

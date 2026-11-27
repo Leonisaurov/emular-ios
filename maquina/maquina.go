@@ -15,15 +15,20 @@ import (
 	"nucleo/loader"
 )
 
-// Números de servicio HLE. La demo los usa para terminar, escribir un mensaje,
-// consultar el reloj, copiar memoria y activar un framework simulado.
+// Los números de servicio viven en core para que loader pueda resolverlos
+// sin depender de esta capa. Se reexportan aquí para el código existente.
 const (
-	SvcSalir    uint32 = 0
-	SvcEscribir uint32 = 1
-	SvcRendir   uint32 = 2
-	SvcTick     uint32 = 3
-	SvcCopiar   uint32 = 4
-	SvcMarco    uint32 = 5
+	SvcSalir             = core.SvcSalir
+	SvcEscribir          = core.SvcEscribir
+	SvcRendir            = core.SvcRendir
+	SvcTick              = core.SvcTick
+	SvcCopiar            = core.SvcCopiar
+	SvcMarco             = core.SvcMarco
+	SvcNSLog             = core.SvcNSLog
+	SvcObjcMsgSend       = core.SvcObjcMsgSend
+	SvcMalloc            = core.SvcMalloc
+	SvcFree              = core.SvcFree
+	SvcUIApplicationMain = core.SvcUIApplicationMain
 )
 
 // nombresMarcos fija el orden estable de los proveedores HLE expuestos.
@@ -53,9 +58,11 @@ type Maquina struct {
 	Cargas     uint64
 	SVCs       []uint32
 	Mensajes   []string
-	Marcos     map[string]string
+	Marcos      map[string]string
+	Resoluciones []loader.ResolucionDyld
+	heap        uint32 // asignador bump para _malloc
 	UltimoError string
-	terminada  bool
+	terminada   bool
 }
 
 // Instantanea es la serialización canónica del estado observable.
@@ -73,8 +80,10 @@ type Instantanea struct {
 	Eventos       []core.Evento     `json:"eventos"`
 	SVCs          []uint32          `json:"svcs"`
 	Mensajes      []string          `json:"mensajes"`
-	Marcos        map[string]string `json:"marcos"`
-	Error         string            `json:"error"`
+	Marcos        map[string]string          `json:"marcos"`
+	Resoluciones  []loader.ResolucionDyld    `json:"resoluciones"`
+	Resueltas     int                        `json:"resueltas"`
+	Error         string                     `json:"error"`
 	Terminada     bool              `json:"terminada"`
 }
 
@@ -94,6 +103,8 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.SVCs = nil
 	m.Mensajes = nil
 	m.Marcos = marcosIniciales()
+	m.Resoluciones = nil
+	m.heap = 0x2000 // región de heap simulada, lejos del código y de los datos
 	m.UltimoError = ""
 	m.terminada = false
 	m.CPU = cpu.NuevoInterpretador(m.Registros, m.Memoria, m.Diag)
@@ -121,6 +132,7 @@ func (m *Maquina) Cargar(datos []byte) error {
 	m.Estado = core.Listo
 	m.Cargas++
 	m.Diag.Evento("maquina", fmt.Sprintf("demo cargada: entrada 0x%08X, %d segmentos", imagen.Entrada, len(imagen.Segmentos)))
+	m.Resolver()
 	return nil
 }
 
@@ -140,6 +152,7 @@ func (m *Maquina) Reiniciar() error {
 	m.CPU.Thumb = m.Imagen.Modo == "thumb16"
 	m.Estado = core.Listo
 	m.Diag.Evento("maquina", "reinicio: estado y memoria restaurados")
+	m.Resolver()
 	return nil
 }
 
@@ -234,6 +247,16 @@ func (m *Maquina) atenderSVC(numero uint32) {
 		}
 		m.Marcos[nombre] = estado
 		m.Diag.Evento("hle", "framework "+nombre+" = "+estado)
+	case SvcNSLog:
+		_ = m.Llamar("_NSLog")
+	case SvcObjcMsgSend:
+		_ = m.Llamar("_objc_msgSend")
+	case SvcMalloc:
+		_ = m.Llamar("_malloc")
+	case SvcFree:
+		_ = m.Llamar("_free")
+	case SvcUIApplicationMain:
+		_ = m.Llamar("_UIApplicationMain")
 	default:
 		m.Diag.Evento("hle", fmt.Sprintf("svc #%d sin manejador", numero))
 	}
@@ -342,6 +365,12 @@ func (m *Maquina) Instantanea() Instantanea {
 	}
 	for nombre, estado := range m.Marcos {
 		snap.Marcos[nombre] = estado
+	}
+	snap.Resoluciones = append([]loader.ResolucionDyld(nil), m.Resoluciones...)
+	for _, resolucion := range snap.Resoluciones {
+		if resolucion.Resuelta {
+			snap.Resueltas++
+		}
 	}
 	eventos := m.Diag.Eventos()
 	if len(eventos) > 200 {

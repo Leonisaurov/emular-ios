@@ -10,10 +10,11 @@ import (
 // Imagen es el resultado de cargar una demo: punto de entrada, segmentos ya
 // decodificados y tabla de símbolos resueltos.
 type Imagen struct {
-	Entrada   uint32
-	Modo      string // "a32" (por defecto) o "thumb16"
-	Segmentos map[uint32][]byte
-	Simbolos  map[string]uint32
+	Entrada     uint32
+	Modo        string // "a32" (por defecto) o "thumb16"
+	Segmentos   map[uint32][]byte
+	Simbolos    map[string]uint32
+	Indefinidos []string // símbolos N_UNDF que dyld debe resolver
 }
 
 // Cargador separa la interpretación del formato (Cargar) del mapado en

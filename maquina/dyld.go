@@ -1,0 +1,90 @@
+package maquina
+
+import (
+	"fmt"
+
+	"nucleo/loader"
+)
+
+// Resolver aplica la tabla dyld del cargador a los símbolos undefined de la
+// imagen. Cada resolución se registra como evento observable, incluidos los
+// símbolos sin proveedor (no se silencian).
+func (m *Maquina) Resolver() {
+	if m.Imagen == nil {
+		return
+	}
+	m.Resoluciones = loader.ResolverDyld(m.Imagen.Indefinidos)
+	for _, resolucion := range m.Resoluciones {
+		if resolucion.Resuelta {
+			m.Diag.Evento("dyld", fmt.Sprintf("%s resuelto por %s (svc #%d)",
+				resolucion.Nombre, resolucion.Proveedor, resolucion.Servicio))
+		} else {
+			m.Diag.Evento("dyld", fmt.Sprintf("%s sin proveedor HLE", resolucion.Nombre))
+		}
+	}
+}
+
+// Llamar despacha una llamada HLE por nombre de símbolo. Es la capa que los
+// servicios SVC y los símbolos undefined resueltos utilizan indistintamente.
+func (m *Maquina) Llamar(simbolo string) error {
+	switch simbolo {
+	case "_NSLog", "_NSLogv":
+		texto := m.leerCadena(m.Registros.R[0])
+		m.Mensajes = append(m.Mensajes, texto)
+		m.Diag.Evento("hle", "NSLog: "+texto)
+	case "_objc_msgSend":
+		clase := m.leerCadena(m.Registros.R[0])
+		selector := m.leerCadena(m.Registros.R[1])
+		m.Registros.R[0] = 1 // identificador de objeto simulado
+		m.Diag.Evento("hle", fmt.Sprintf("objc_msgSend %s %s", clase, selector))
+	case "_malloc":
+		longitud := (m.Registros.R[0] + 3) &^ 3
+		dir := m.heap
+		if longitud == 0 || dir+longitud > m.Memoria.Tamano() {
+			m.Registros.R[0] = 0
+			m.Diag.Evento("hle", "malloc: sin espacio en el heap simulado")
+			return nil
+		}
+		m.heap = dir + longitud
+		m.Registros.R[0] = dir
+		m.Diag.Evento("hle", fmt.Sprintf("malloc %d -> 0x%X", longitud, dir))
+	case "_free":
+		m.Diag.Evento("hle", fmt.Sprintf("free 0x%X (heap simulado)", m.Registros.R[0]))
+	case "_memcpy":
+		m.copiarMemoria(m.Registros.R[0], m.Registros.R[1], m.Registros.R[2])
+	case "_exit":
+		m.terminada = true
+		m.Diag.Evento("hle", "_exit: terminación limpia")
+	case "_UIApplicationMain":
+		m.Marcos["UIKit"] = "activo"
+		m.Mensajes = append(m.Mensajes, "UI listo")
+		m.Diag.Evento("hle", "UIApplicationMain: UIKit activo")
+	default:
+		return fmt.Errorf("símbolo HLE sin manejador: %s", simbolo)
+	}
+	return nil
+}
+
+func (m *Maquina) copiarMemoria(dst, src, longitud uint32) {
+	if longitud > 4096 || dst+longitud > m.Memoria.Tamano() || src+longitud > m.Memoria.Tamano() {
+		m.Diag.Evento("hle", "memcpy: rango inválido")
+		return
+	}
+	for k := uint32(0); k < longitud; k++ {
+		m.Memoria.Escribir8(dst+k, m.Memoria.Leer8(src+k))
+	}
+	m.Diag.Evento("hle", fmt.Sprintf("copiados %d bytes de 0x%X a 0x%X", longitud, src, dst))
+}
+
+// leerCadena lee una cadena terminada en cero con límite de 4096 bytes.
+func (m *Maquina) leerCadena(dir uint32) string {
+	var texto []byte
+	for k := uint32(0); k < 4096 && dir+k < m.Memoria.Tamano(); k++ {
+		valor := m.Memoria.Leer8(dir + k)
+		if valor == 0 {
+			break
+		}
+		texto = append(texto, valor)
+	}
+	return string(texto)
+}

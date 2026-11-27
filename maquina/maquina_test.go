@@ -138,6 +138,45 @@ func TestDemoFrameworksHLE(t *testing.T) {
 	}
 }
 
+func TestBinarioDyldHLE(t *testing.T) {
+	datos, err := os.ReadFile(filepath.Join("..", "testdata", "bin", "demo_dyld.bin"))
+	if err != nil {
+		t.Fatalf("leer binario propio: %v", err)
+	}
+	m := Nueva(0x10000)
+	if err := m.Cargar(datos); err != nil {
+		t.Fatalf("cargar binario propio: %v", err)
+	}
+	if err := m.Ejecutar(50); err != nil {
+		t.Fatalf("ejecutar binario propio: %v", err)
+	}
+	snap := m.Instantanea()
+	if len(snap.Resoluciones) != 4 || snap.Resueltas != 3 {
+		t.Fatalf("resoluciones = %+v (resueltas=%d)", snap.Resoluciones, snap.Resueltas)
+	}
+	encontrado := false
+	for _, resolucion := range snap.Resoluciones {
+		if resolucion.Nombre == "_SimboloDesconocido" {
+			encontrado = true
+			if resolucion.Resuelta || resolucion.Proveedor != "sin proveedor" {
+				t.Fatalf("símbolo sin proveedor mal informado: %+v", resolucion)
+			}
+		}
+	}
+	if !encontrado {
+		t.Fatalf("_SimboloDesconocido no aparece en %+v", snap.Resoluciones)
+	}
+	if len(m.Mensajes) != 2 || m.Mensajes[0] != "Hi" || m.Mensajes[1] != "UI listo" {
+		t.Fatalf("mensajes = %q", m.Mensajes)
+	}
+	if m.Marcos["UIKit"] != "activo" {
+		t.Fatalf("UIKit = %q", m.Marcos["UIKit"])
+	}
+	if m.Registros.R[0] != 0x2000 || !snap.Terminada {
+		t.Fatalf("r0=0x%X terminada=%v", m.Registros.R[0], snap.Terminada)
+	}
+}
+
 func TestMaquinaCargaMachO(t *testing.T) {
 	// Mach-O mínimo de 32 bits: un segmento __TEXT con MOV r0,#42 y SVC #0.
 	const tamano = 28 + 56 + 24 + 8

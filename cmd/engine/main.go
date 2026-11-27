@@ -7,6 +7,7 @@ package main
 
 import (
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"syscall/js"
 
 	"nucleo/maquina"
+	"nucleo/recompilador"
 )
 
 const tamanoMemoria uint32 = 0x10000
@@ -50,6 +52,24 @@ func main() {
 			return "error: " + err.Error()
 		}
 		return estado()
+	}))
+	motor.Set("recompilar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if len(args) == 0 {
+			return "error: falta el programa en hexadecimal"
+		}
+		bytes, err := hex.DecodeString(args[0].String())
+		if err != nil {
+			return "error: hex inválido: " + err.Error()
+		}
+		palabras := make([]uint32, len(bytes)/4)
+		for i := range palabras {
+			palabras[i] = binary.LittleEndian.Uint32(bytes[i*4 : i*4+4])
+		}
+		modulo, err := recompilador.CompilarA32(palabras)
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return base64.StdEncoding.EncodeToString(modulo)
 	}))
 	motor.Set("crearHilos", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		n := 2

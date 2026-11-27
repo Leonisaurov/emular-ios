@@ -1,0 +1,15 @@
+{
+  "id": "demo.nucleo.jit",
+  "bundle": "demo.nucleo.jit",
+  "version": "1.0.0",
+  "entry": "0x8000",
+  "modo": "a32",
+  "segments": [
+    {"addr": "0x8000", "data": "010ca0e30710a0e3012080e0002080e5000000ef"},
+    {"addr": "0x0100", "data": "00000000"}
+  ],
+  "simbolos": {
+    "entrada": "0x8000",
+    "resultado": "0x0100"
+  }
+}

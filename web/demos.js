@@ -21,7 +21,8 @@
     { id: "dyld-ipa", nombre: "Launcher", bundle: "demo.nucleo.dyld.ipa", archivo: "bin/demo_dyld.ipa", binario: true },
     { id: "aarch64", nombre: "AArch64", bundle: "demo.nucleo.aarch64", archivo: "demos/a64.json" },
     { id: "a64b", nombre: "A64-Ops", bundle: "demo.nucleo.aarch64.ops", archivo: "demos/a64b.json" },
-    { id: "a64c", nombre: "A64-Pares", bundle: "demo.nucleo.aarch64.pares", archivo: "demos/a64c.json" }
+    { id: "a64c", nombre: "A64-Pares", bundle: "demo.nucleo.aarch64.pares", archivo: "demos/a64c.json" },
+    { id: "jit", nombre: "JIT", bundle: "demo.nucleo.jit", archivo: "demos/jit.json" }
   ]);
 
   function porId(id) {

@@ -84,9 +84,11 @@ ok  	nucleo/maquina	0.084s
 
 - El motor ejecuta `Interpretador.Paso()` en un bucle acotado
   (`maquina.Ejecutar`). No hay recompilador de ARM a WASM en el árbol.
-- Sí se ha producido el benchmark exigido por la decisión: `cmd/bench` y
-  [`BENCH-D5.md`](BENCH-D5.md) registran ~637k pasos/s y el criterio concreto
-  para activar la recompilación. Con esta evidencia no está justificada.
+- Existe benchmark nativo (`cmd/bench`, ~637k pasos/s) y de navegador
+  ([`BENCH-D5.md`](BENCH-D5.md), [`RECOMPILACION-D5.md`](RECOMPILACION-D5.md)).
+  La recompilación A32→WASM se activó para el subconjunto verificado con
+  resultado `0x107` y un benchmark comparativo de 1000 ejecuciones por ruta.
+  El resto del ISA sigue ejecutándose con el intérprete.
 
 ## D6 — un solo hilo cooperativo
 

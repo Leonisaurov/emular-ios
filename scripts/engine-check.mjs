@@ -263,6 +263,38 @@ const a64c = await evaluar(`(() => {
   };
 })()`);
 
+// Duodécima fase: recompilación A32 -> WASM y benchmark comparativo.
+const jit = await evaluar(`(async () => {
+  const programa = '010ca0e30710a0e3012080e0002080e5';
+  const base64 = window.NucleoMotor.recompilar(programa);
+  if (typeof base64 !== 'string' || base64.startsWith('error:')) {
+    return { error: String(base64) };
+  }
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  const modulo = await WebAssembly.instantiate(bytes, {});
+  const run = modulo.instance.exports.run;
+  const memoria = new Uint32Array(modulo.instance.exports.memory.buffer);
+  run();
+  const valorCompilado = memoria[0x100 / 4];
+
+  const json = await (await fetch('demos/jit.json', { cache: 'no-store' })).text();
+  window.NucleoMotor.cargar(json);
+  let inicio = performance.now();
+  for (let i = 0; i < 1000; i++) {
+    window.NucleoMotor.reiniciar();
+    window.NucleoMotor.ejecutar(10);
+  }
+  const interpreterMs = performance.now() - inicio;
+  inicio = performance.now();
+  for (let i = 0; i < 1000; i++) run();
+  const compiladoMs = performance.now() - inicio;
+  return {
+    valorCompilado: '0x' + valorCompilado.toString(16).toUpperCase(),
+    interpreterMs: Number(interpreterMs.toFixed(2)),
+    compiladoMs: Number(compiladoMs.toFixed(2))
+  };
+})()`);
+
 const constMotor = observado.motor === 'object';
 const estadoOk = observado.snap && observado.snap.pasos === 46 && observado.snap.terminada === true;
 const realOk = observado.regR0 === '0x00000000' && observado.regR1 === '0x00000037' &&
@@ -295,7 +327,8 @@ const workersOk = workers.aislado === true && workers.sab === true && workers.wo
 const a64cOk = a64c.app === 'A64-Pares' && a64c.modo === 'aarch64' &&
   a64c.x3 === '0000000000000011' && a64c.x4 === '0000000000000023' &&
   a64c.x5 === '0000000000008024' && a64c.terminada;
-const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && ipaOk && a64Ok && hilosOk && a64bOk && workersOk && a64cOk && errores.length === 0;
+const jitOk = jit.valorCompilado === '0x107' && jit.compiladoMs < jit.interpreterMs;
+const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && ipaOk && a64Ok && hilosOk && a64bOk && workersOk && a64cOk && jitOk && errores.length === 0;
 
 console.log(JSON.stringify({
   listo, motor: observado.motor, version: observado.version,
@@ -313,7 +346,8 @@ console.log(JSON.stringify({
   aarch64Ops: a64b,
   workers: workers,
   aarch64Pares: a64c,
-  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, ipa: !!ipaOk, aarch64: !!a64Ok, hilos: !!hilosOk, aarch64Ops: !!a64bOk, workers: !!workersOk, aarch64Pares: !!a64cOk, sinErrores: errores.length === 0 },
+  jit: jit,
+  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, ipa: !!ipaOk, aarch64: !!a64Ok, hilos: !!hilosOk, aarch64Ops: !!a64bOk, workers: !!workersOk, aarch64Pares: !!a64cOk, jit: !!jitOk, sinErrores: errores.length === 0 },
   errores, ok, url,
 }, null, 2));
 

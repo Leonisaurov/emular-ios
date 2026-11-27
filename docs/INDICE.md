@@ -17,6 +17,7 @@ de estado un documento. Los recuentos de líneas de `docs/` se verificaron con
 | [`VECTORES-A64.md`](VECTORES-A64.md) | — | Vectores dorados AArch64: codificaciones, estados y demo integrada en el navegador. | Vigente |
 | [`BENCH-D5.md`](BENCH-D5.md) | — | Línea base del intérprete, criterio para recompilación a WASM y evidencia literal. | Vigente |
 | [`SERVIDOR.md`](SERVIDOR.md) | — | Servidor del puerto 8765 con COOP/COEP para Web Workers y SharedArrayBuffer. | Vigente |
+| [`RECOMPILACION-D5.md`](RECOMPILACION-D5.md) | — | Recompilador A32→WASM, API y benchmark comparativo en navegador. | Vigente |
 | [`ARQUITECTURA.md`](ARQUITECTURA.md) | 242 | Blueprint conceptual: módulos, contratos, flujo de datos e hitos. | Marco vigente |
 | [`CPU.md`](CPU.md) | 236 | Ideas de diseño de la capa de CPU ARMv7 A32+Thumb. | Conceptual, sin código |
 | [`CARGA-HLE.md`](CARGA-HLE.md) | 341 | Carga y arranque HLE: bundle `.app`, Mach-O, `dyld`, runtime Objective-C. | Conceptual, sin código |

@@ -33,7 +33,14 @@ motor=intérprete demo=hud repeticiones=200 pasos=9200 tiempo=14.442156ms pasos_
 - Por tanto **no se ha activado la recompilación a WASM**, que sigue siendo una
   opción condicionada de D5, no un trabajo pendiente disfrazado de completado.
 
-## Condición para activar D5/recompilación
+## Activación posterior
+
+Con la línea base anterior se implementó la recompilación del subconjunto
+verificado y su benchmark de extremo a extremo en el navegador:
+[`RECOMPILACION-D5.md`](RECOMPILACION-D5.md). El intérprete sigue siendo el
+motor principal para el ISA completo.
+
+## Condición para ampliar la recompilación
 
 Se reabrirá la recompilación cuando un benchmark sobre una carga representativa
 (IPA propio con dyld y bucle intensivo) muestre que el intérprete no alcanza

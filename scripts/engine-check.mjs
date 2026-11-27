@@ -136,6 +136,27 @@ const cuarta = await evaluar(`(() => {
   };
 })()`);
 
+// Quinta fase: binario Mach-O propio con símbolos undefined resueltos por dyld.
+await evaluar(`(() => {
+  const selector = document.getElementById('demo-select');
+  selector.value = 'dyld';
+  selector.dispatchEvent(new Event('change'));
+})()`);
+await new Promise((r) => setTimeout(r, 300));
+await evaluar(`document.getElementById('btn-ejecutar').click()`);
+await new Promise((r) => setTimeout(r, 300));
+const dyld = await evaluar(`(() => {
+  const snap = JSON.parse(window.NucleoMotor.estado());
+  return {
+    app: document.getElementById('selected-app').textContent,
+    resoluciones: snap.resoluciones.length,
+    resueltas: snap.resueltas,
+    mensajes: snap.mensajes,
+    scaffold: snap.marcos ? snap.marcos.UIKit : null,
+    dyldEnLog: document.getElementById('boot-log').textContent.indexOf('dyld') !== -1
+  };
+})()`);
+
 const constMotor = observado.motor === 'object';
 const estadoOk = observado.snap && observado.snap.pasos === 46 && observado.snap.terminada === true;
 const realOk = observado.regR0 === '0x00000000' && observado.regR1 === '0x00000037' &&
@@ -148,7 +169,9 @@ const hleOk = tercera.app === 'Ajustes' && tercera.tick === '00000003' &&
   tercera.copia === '5A' && tercera.webkit === 'ACTIVO' && tercera.filas === 7;
 const frameworksOk = cuarta.app === 'Galería' && cuarta.bundle === 'demo.nucleo.frameworks' &&
   cuarta.foundation === 'ACTIVO' && cuarta.avfoundation === 'ACTIVO' && cuarta.webkit === 'PENDIENTE';
-const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && errores.length === 0;
+const dyldOk = dyld.app === 'Dyld' && dyld.resoluciones === 4 && dyld.resueltas === 3 &&
+  dyld.mensajes.includes('Hi') && dyld.scaffold === 'activo' && dyld.dyldEnLog;
+const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && errores.length === 0;
 
 console.log(JSON.stringify({
   listo, motor: observado.motor, version: observado.version,
@@ -159,7 +182,8 @@ console.log(JSON.stringify({
   launcher: segunda,
   hle: tercera,
   frameworks: cuarta,
-  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, sinErrores: errores.length === 0 },
+  dyld: dyld,
+  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, sinErrores: errores.length === 0 },
   errores, ok, url,
 }, null, 2));
 

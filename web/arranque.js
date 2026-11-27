@@ -289,13 +289,22 @@
 
   /* ---------- Controles ---------- */
 
+  function aBase64(buffer) {
+    var bytes = new Uint8Array(buffer);
+    var texto = "";
+    for (var i = 0; i < bytes.length; i++) texto += String.fromCharCode(bytes[i]);
+    return btoa(texto);
+  }
+
   var cargandoDemo = false;
   function cargarDemo(id) {
     if (!motor || !window.NucleoDemos || cargandoDemo) return;
     cargandoDemo = true;
     var catalogo = window.NucleoDemos;
     catalogo.cargar(id).then(function (resultado) {
-      var respuesta = motor.cargar(resultado.json);
+      var respuesta = resultado.binario
+        ? motor.cargarBinario(aBase64(resultado.bytes))
+        : motor.cargar(resultado.json);
       aplicarEstado(respuesta);
       logLine("DEMO", resultado.demo.nombre + " (" + resultado.demo.bundle + ") cargada");
       setText("selected-app", resultado.demo.nombre);

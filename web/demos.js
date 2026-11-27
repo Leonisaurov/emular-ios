@@ -16,7 +16,8 @@
     { id: "mapa", nombre: "Mapa", bundle: "demo.nucleo.mapa", archivo: "demos/mapa.json" },
     { id: "archivo", nombre: "Archivo", bundle: "demo.nucleo.archivo", archivo: "demos/archivo.json" },
     { id: "servicios", nombre: "Ajustes", bundle: "demo.nucleo.servicios", archivo: "demos/servicios.json" },
-    { id: "frameworks", nombre: "Galería", bundle: "demo.nucleo.frameworks", archivo: "demos/frameworks.json" }
+    { id: "frameworks", nombre: "Galería", bundle: "demo.nucleo.frameworks", archivo: "demos/frameworks.json" },
+    { id: "dyld", nombre: "Dyld", bundle: "demo.nucleo.dyld", archivo: "bin/demo_dyld.bin", binario: true }
   ]);
 
   function porId(id) {
@@ -30,9 +31,11 @@
     var demo = porId(id);
     return fetch(demo.archivo, { cache: "no-store" }).then(function (resp) {
       if (!resp.ok) throw new Error("HTTP " + resp.status + " al cargar " + demo.archivo);
-      return resp.text();
-    }).then(function (texto) {
-      return { demo: demo, json: texto };
+      return demo.binario ? resp.arrayBuffer() : resp.text();
+    }).then(function (contenido) {
+      return demo.binario
+        ? { demo: demo, binario: true, bytes: contenido }
+        : { demo: demo, json: contenido };
     });
   }
 

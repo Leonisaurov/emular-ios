@@ -142,11 +142,15 @@ func (i *Interpretador) Paso() error {
 		i.ejecutarSalto(instruccion, base, pcOperando)
 		return nil
 	case OperacionBX:
-		// BX indirecto puede ser una llamada de cola: al volver de la
-		// trampolina hay que retomar el marco de quien llamó al BLX inicial.
-		i.LRPrevio = i.Registros.R[14]
-		i.PorBLX = true
-		i.PorTail = true
+		// BX con registro distinto de LR puede ser una llamada de cola a una
+		// trampolina dyld. `bx lr` es un retorno ordinario y NO debe marcar
+		// entrada BLX: si lo hiciera, el próximo SVC sobrescribiría LR con
+		// la dirección de salida en vez de retornar al llamador real.
+		if instruccion.Rm != 14 {
+			i.LRPrevio = i.Registros.R[14]
+			i.PorBLX = true
+			i.PorTail = true
+		}
 		i.ejecutarBX(instruccion, pcOperando)
 		return nil
 	case OperacionBLX:
@@ -156,7 +160,8 @@ func (i *Interpretador) Paso() error {
 			destino := uint32(int32(pcOperando) + instruccion.Desplazamiento)
 			thumb := true
 			if instruccion.DestinoARM {
-				destino = uint32(int32(base&^uint32(3)) + instruccion.Desplazamiento)
+				// ARM ARM: la base es PC = dirección+4, alineada a palabra.
+				destino = uint32(int32((base+4)&^uint32(3)) + instruccion.Desplazamiento)
 				thumb = false
 			}
 			if os.Getenv("IOS_DEBUG_GL") != "" {

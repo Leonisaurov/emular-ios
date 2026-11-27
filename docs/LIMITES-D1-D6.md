@@ -385,6 +385,15 @@ acceso bajo 0x141 desde PC 0x9F122 base=0x1 delta=320 thumb=true
   la app nunca ejecuta la ruta que publica el singleton `sio2`. Ésa es la
   causa confirmada del `pixeles=0`; fijarla exige reproducir esa inicialización
   desde el propio ejecutable, no falsificar el framebuffer.
+- **Causa de que `sio2Init` se cortara**: todo `bx` marcaba `PorBLX=true`,
+  incluido el `bx lr` ordinario; el siguiente SVC de la trampolina dyld
+  restauraba LR con la dirección de salida (`0x3800`) en vez del retorno real,
+  por lo que `sio2Init` se detenía en el `BLX` de `0x9F016`. Ahora sólo
+  `bx <registro distinto de LR>` marca llamada de cola; con esto `sio2Init`
+  continúa hasta `0x9F022` y ejecuta el `str` que publica el singleton. Falta
+  verificar que ese valor llegue a `drawView:` y active el `blx r3` de
+  renderizado. No se afirma imagen visible ni app jugable. El proyecto no
+  elude FairPlay (`LEGAL.md`).
 
 
 ```

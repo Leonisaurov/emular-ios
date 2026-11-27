@@ -99,6 +99,22 @@ func main() {
 			}
 			fmt.Printf(" lr=0x%X\n", m.Registros.R[14])
 		}
+		if os.Getenv("IOS_DEBUG_LOOP") != "" && anterior >= 0x3248 && anterior <= 0x3250 {
+			fmt.Printf("tras svc sio2 pc=0x%X desde=0x%X lr=0x%X thumb=%v\n",
+				pc, anterior, m.Registros.R[14], m.CPU.Thumb)
+		}
+		if os.Getenv("IOS_DEBUG_LOOP") != "" && anterior >= 0x9F400 && anterior <= 0x9F410 {
+			fmt.Printf("stub sio2 pc=0x%X desde=0x%X r12=0x%X lr=0x%X thumb=%v\n",
+				pc, anterior, m.Registros.R[12], m.Registros.R[14], m.CPU.Thumb)
+		}
+		if os.Getenv("IOS_DEBUG_LOOP") != "" && anterior == 0x9F016 {
+			fmt.Printf("tras blx sio2 pc=0x%X lr=0x%X thumb=%v\n",
+				pc, m.Registros.R[14], m.CPU.Thumb)
+		}
+		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9EFF0 && pc <= 0x9F026 {
+			fmt.Printf("sio2init pc=0x%X r0=0x%X r1=0x%X r5=0x%X [r1]=0x%X\n",
+				pc, m.Registros.R[0], m.Registros.R[1], m.Registros.R[5], m.Memoria.Leer32(m.Registros.R[1]))
+		}
 		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc == 0x7328 {
 			p := m.Registros.R[4]
 			q := m.Memoria.Leer32(p)

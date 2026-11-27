@@ -2,10 +2,11 @@
 //
 // La decodificación es pura: convierte una palabra de instrucción en una
 // descripción, sin leer registros ni memoria. La ejecución vive en
-// interprete.go. Este primer hito cubre únicamente MOV, ADD, SUB, CMP, B, BL,
-// LDR, STR y las formas Thumb de 16 bits de MOV; cualquier otra palabra se
-// describe como no implementada para que el intérprete la degrade con un
-// evento en lugar de ejecutarla por error.
+// interprete.go. El subconjunto cubre procesamiento de datos A32, saltos,
+// carga/almacenamiento, LDM/STM, SVC (HLE) y el núcleo de Thumb de 16 bits,
+// incluido BL de 32 bits. Cualquier otra palabra se describe como no
+// implementada para que el intérprete la degrade con un evento en lugar de
+// ejecutarla por error.
 package cpu
 
 // Operacion identifica la semántica que debe aplicar el intérprete.
@@ -21,6 +22,30 @@ const (
 	OperacionBL
 	OperacionLDR
 	OperacionSTR
+	// Procesamiento de datos ampliado.
+	OperacionAND
+	OperacionORR
+	OperacionEOR
+	OperacionBIC
+	OperacionMVN
+	OperacionADC
+	OperacionSBC
+	OperacionRSB
+	OperacionRSC
+	OperacionCMN
+	OperacionTST
+	OperacionTEQ
+	OperacionMUL
+	OperacionMLA
+	// Sistema, saltos de registro y memoria.
+	OperacionSVC
+	OperacionBX
+	OperacionLDRB
+	OperacionSTRB
+	OperacionLDRH
+	OperacionSTRH
+	OperacionLDM
+	OperacionSTM
 )
 
 // TipoOperando indica cómo obtener el segundo operando de una instrucción.
@@ -42,27 +67,35 @@ const (
 )
 
 // Instruccion es la descripción de una palabra de instrucción ya decodificada.
-// Tamano se mide en bytes (4 en A32, 2 en Thumb de 16 bits, 4 en el prefijo
-// Thumb-2 no soportado, para que el PC siga alineado con el flujo real).
+// Tamano se mide en bytes (4 en A32, 2 en Thumb16, 4 en BL Thumb de 32 bits).
 type Instruccion struct {
 	Operacion       Operacion
 	Tipo            TipoOperando
 	Tamano          uint32
-	Rd              uint8  // destino (Rt en LDR/STR)
+	Condicion       uint8  // código de condición ARM (0xE = AL)
+	Rd              uint8  // destino (Rt en LDR/STR, Rn en Thumb de alto registro)
 	Rn              uint8  // primer operando o base
 	Rm              uint8  // segundo operando registro
+	Ra              uint8  // acumulador en MLA
+	Rs              uint8  // registro con la cantidad de desplazamiento
 	Inmediato       uint32 // valor inmediato ya rotado, o cantidad de desplazamiento
 	Rotacion        uint8  // rotación del inmediato A32, para conservar el bit C
 	Turno           uint8  // tipo de desplazamiento del registro
-	Desplazamiento  int32  // bytes en B/BL, desplazamiento con signo en LDR/STR
+	Desplazamiento  int32  // bytes en saltos, desplazamiento con signo en memoria
+	Ancho           uint8  // 1, 2 o 4 bytes en accesos a memoria
+	RLista          uint16 // máscara de registros en LDM/STM
 	ActualizarFlags bool
+	EscribirBase    bool // writeback de la dirección base
+	PostIndexado    bool // indexación posterior (la base se escribe siempre)
+	PorRegistro     bool // la cantidad del desplazamiento sale de Rs
+	SegundoHalfword bool // BL Thumb necesita la segunda media palabra
 	Valida          bool
 	Motivo          string // explicación cuando Valida es falsa
 }
 
 // Decodificador traduce palabras de instrucción a descripciones. El campo
-// Thumb selecciona el juego de 16 bits; en modo Thumb solo se usan los 16 bits
-// bajos de la palabra recibida.
+// Thumb selecciona el juego de 16 bits; en modo Thumb los 16 bits bajos son la
+// primera media palabra y los altos, la segunda (para BL de 32 bits).
 type Decodificador struct {
 	Thumb bool
 }
@@ -71,7 +104,7 @@ type Decodificador struct {
 // instrucción válida para un opcode fuera del subconjunto acordado.
 func (d *Decodificador) Decodificar(palabra uint32) Instruccion {
 	if d.Thumb {
-		return decodificarThumb(uint16(palabra))
+		return decodificarThumb(palabra)
 	}
 	return decodificarA32(palabra)
 }
@@ -80,105 +113,165 @@ func noImplementada(tamano uint32, motivo string) Instruccion {
 	return Instruccion{
 		Operacion: OperacionNoImplementada,
 		Tamano:    tamano,
+		Condicion: 0xE,
 		Valida:    false,
 		Motivo:    motivo,
 	}
 }
 
 func decodificarA32(palabra uint32) Instruccion {
-	// La ejecución condicional queda fuera del primer hito: solo se admite AL.
-	if cond := palabra >> 28; cond != 0xE {
-		return noImplementada(4, "condición distinta de AL")
+	cond := uint8(palabra >> 28)
+	if cond == 0xF {
+		return noImplementada(4, "condición 0xF no soportada")
+	}
+
+	// SVC: cond 1111 en los bits 27..24. Es el punto de entrada HLE.
+	if (palabra>>24)&0xF == 0xF {
+		return Instruccion{
+			Operacion: OperacionSVC,
+			Tipo:      OperandoInmediato,
+			Tamano:    4,
+			Condicion: cond,
+			Inmediato: palabra & 0xFFFFFF,
+			Valida:    true,
+		}
+	}
+
+	// BX: 0001 0010 1111 1111 1111 0001 Rm. Cambia a Thumb según bit 0.
+	if palabra&0x0FFFFFF0 == 0x012FFF10 {
+		return Instruccion{
+			Operacion: OperacionBX,
+			Tipo:      OperandoRegistro,
+			Tamano:    4,
+			Condicion: cond,
+			Rm:        uint8(palabra & 0xF),
+			Valida:    true,
+		}
+	}
+
+	// MUL / MLA: 000000 A S Rd Ra Rs 1001 Rm.
+	if palabra&0x0FC000F0 == 0x00000090 {
+		rd := uint8((palabra >> 16) & 0xF)
+		if rd == 15 {
+			return noImplementada(4, "escritura en PC desde multiplicación")
+		}
+		ra := uint8((palabra >> 12) & 0xF)
+		if ra == 15 {
+			return noImplementada(4, "MLA con acumulador PC")
+		}
+		operacion := OperacionMUL
+		if ra != 0 {
+			operacion = OperacionMLA
+		}
+		return Instruccion{
+			Operacion:       operacion,
+			Tamano:          4,
+			Condicion:       cond,
+			Rd:              rd,
+			Rs:              uint8((palabra >> 8) & 0xF),
+			Rm:              uint8(palabra & 0xF),
+			Ra:              ra,
+			ActualizarFlags: (palabra>>20)&1 == 1,
+			Valida:          true,
+		}
 	}
 
 	switch (palabra >> 25) & 0x7 {
 	case 0: // procesamiento de datos con registro desplazado
-		return decodificarDatosRegistro(palabra)
+		return decodificarDatosRegistro(palabra, cond)
 	case 1: // procesamiento de datos con inmediato
-		return decodificarDatosInmediato(palabra)
+		return decodificarDatosInmediato(palabra, cond)
+	case 4: // LDM / STM
+		return decodificarBloque(palabra, cond)
 	case 5: // salto
-		return decodificarSalto(palabra)
+		return decodificarSalto(palabra, cond)
 	}
 
-	// carga/almacenamiento con desplazamiento inmediato
+	// carga/almacenamiento con desplazamiento inmediato (bits 27..26 = 01)
 	if (palabra>>26)&0x3 == 1 && (palabra>>25)&0x1 == 0 {
-		return decodificarCargaAlmacenamiento(palabra)
+		return decodificarCargaAlmacenamiento(palabra, cond)
 	}
 
 	return noImplementada(4, "familia de opcode A32 no soportada")
 }
 
+// codigosDatos asocia el campo opcode de A32 con la operación ARM.
+var codigosDatos = [...]Operacion{
+	0x0: OperacionAND, 0x1: OperacionEOR, 0x2: OperacionSUB, 0x3: OperacionRSB,
+	0x4: OperacionADD, 0x5: OperacionADC, 0x6: OperacionSBC, 0x7: OperacionRSC,
+	0x8: OperacionTST, 0x9: OperacionTEQ, 0xA: OperacionCMP, 0xB: OperacionCMN,
+	0xC: OperacionORR, 0xD: OperacionMOV, 0xE: OperacionBIC, 0xF: OperacionMVN,
+}
+
+func esSoloFlags(opcode uint32) bool {
+	return opcode == 0x8 || opcode == 0x9 || opcode == 0xA || opcode == 0xB
+}
+
 func verificarDatos(opcode uint32, s bool, rn, rd uint8) string {
-	switch opcode {
-	case 0xD: // MOV: Rn debe ser cero y PC no puede ser destino
-		if rn != 0 {
-			return "MOV con Rn distinto de cero"
-		}
-		if rd == 15 {
-			return "escritura en PC desde MOV"
-		}
-	case 0x4, 0x2: // ADD, SUB
-		if rd == 15 {
-			return "escritura en PC desde aritmética"
-		}
-	case 0xA: // CMP: S=1 y Rd debe ser cero
+	if esSoloFlags(opcode) {
 		if !s {
-			return "CMP sin bit S"
+			return "operación de comparación sin bit S"
 		}
 		if rd != 0 {
-			return "CMP con Rd distinto de cero"
+			return "operación de comparación con Rd distinto de cero"
 		}
-	default:
+		return ""
+	}
+	if rd == 15 {
+		return "escritura en PC desde procesamiento de datos"
+	}
+	if (opcode == 0xD || opcode == 0xF) && rn != 0 {
+		return "MOV/MVN con Rn distinto de cero"
+	}
+	if opcode > 0xF {
 		return "opcode de procesamiento de datos no soportado"
 	}
 	return ""
 }
 
 func operacionDatos(opcode uint32) Operacion {
-	switch opcode {
-	case 0xD:
-		return OperacionMOV
-	case 0x4:
-		return OperacionADD
-	case 0x2:
-		return OperacionSUB
-	default:
-		return OperacionCMP
+	if opcode > 0xF {
+		return OperacionNoImplementada
 	}
+	return codigosDatos[opcode]
 }
 
-func decodificarDatosRegistro(palabra uint32) Instruccion {
-	if palabra&0x10 != 0 {
-		return noImplementada(4, "desplazamiento por registro no soportado")
-	}
-
+func decodificarDatosRegistro(palabra uint32, cond uint8) Instruccion {
 	opcode := (palabra >> 21) & 0xF
 	s := (palabra>>20)&0x1 == 1
 	rn := uint8((palabra >> 16) & 0xF)
 	rd := uint8((palabra >> 12) & 0xF)
 	cantidad := uint32((palabra >> 7) & 0x1F)
+	rs := uint8((palabra >> 8) & 0xF)
 	turno := uint8((palabra >> 5) & 0x3)
 	rm := uint8(palabra & 0xF)
+	porRegistro := palabra&0x10 != 0
 
 	if motivo := verificarDatos(opcode, s, rn, rd); motivo != "" {
 		return noImplementada(4, motivo)
+	}
+	if porRegistro && rs == 15 {
+		return noImplementada(4, "desplazamiento por registro PC")
 	}
 
 	return Instruccion{
 		Operacion:       operacionDatos(opcode),
 		Tipo:            OperandoRegistroDesplazado,
 		Tamano:          4,
+		Condicion:       cond,
 		Rd:              rd,
 		Rn:              rn,
 		Rm:              rm,
+		Rs:              rs,
 		Inmediato:       cantidad,
 		Turno:           turno,
+		PorRegistro:     porRegistro,
 		ActualizarFlags: s,
 		Valida:          true,
 	}
 }
 
-func decodificarDatosInmediato(palabra uint32) Instruccion {
+func decodificarDatosInmediato(palabra uint32, cond uint8) Instruccion {
 	opcode := (palabra >> 21) & 0xF
 	s := (palabra>>20)&0x1 == 1
 	rn := uint8((palabra >> 16) & 0xF)
@@ -195,6 +288,7 @@ func decodificarDatosInmediato(palabra uint32) Instruccion {
 		Operacion:       operacionDatos(opcode),
 		Tipo:            OperandoInmediato,
 		Tamano:          4,
+		Condicion:       cond,
 		Rd:              rd,
 		Rn:              rn,
 		Inmediato:       valor,
@@ -204,9 +298,8 @@ func decodificarDatosInmediato(palabra uint32) Instruccion {
 	}
 }
 
-func decodificarSalto(palabra uint32) Instruccion {
+func decodificarSalto(palabra uint32, cond uint8) Instruccion {
 	esBL := (palabra>>24)&0x1 == 1
-	// imm24 se desplaza dos bits y se extiende por signo hasta 26 bits.
 	desplazamiento := int32(palabra&0xFFFFFF) << 2
 	if palabra&0x800000 != 0 {
 		desplazamiento -= 1 << 26
@@ -215,16 +308,16 @@ func decodificarSalto(palabra uint32) Instruccion {
 	if esBL {
 		operacion = OperacionBL
 	}
-
 	return Instruccion{
 		Operacion:      operacion,
 		Tamano:         4,
+		Condicion:      cond,
 		Desplazamiento: desplazamiento,
 		Valida:         true,
 	}
 }
 
-func decodificarCargaAlmacenamiento(palabra uint32) Instruccion {
+func decodificarCargaAlmacenamiento(palabra uint32, cond uint8) Instruccion {
 	p := (palabra>>24)&0x1 == 1
 	u := (palabra>>23)&0x1 == 1
 	byteeo := (palabra>>22)&0x1 == 1
@@ -233,70 +326,353 @@ func decodificarCargaAlmacenamiento(palabra uint32) Instruccion {
 	rn := uint8((palabra >> 16) & 0xF)
 	rt := uint8((palabra >> 12) & 0xF)
 
-	if byteeo {
-		return noImplementada(4, "LDRB/STRB no soportado")
-	}
-	if !p || writeback {
-		return noImplementada(4, "indexación posterior o con writeback no soportada")
-	}
 	if rt == 15 {
 		return noImplementada(4, "carga/almacenamiento sobre PC no soportado")
+	}
+	if writeback && rn == rt {
+		return noImplementada(4, "writeback con la base igual al dato")
 	}
 
 	desplazamiento := int32(palabra & 0xFFF)
 	if !u {
 		desplazamiento = -desplazamiento
 	}
+	if !p {
+		writeback = true // indexación posterior siempre escribe la base
+	}
 
 	operacion := OperacionSTR
-	if esCarga {
+	ancho := uint8(4)
+	if byteeo {
+		ancho = 1
+		if esCarga {
+			operacion = OperacionLDRB
+		} else {
+			operacion = OperacionSTRB
+		}
+	} else if esCarga {
 		operacion = OperacionLDR
 	}
 
 	return Instruccion{
 		Operacion:      operacion,
 		Tamano:         4,
+		Condicion:      cond,
 		Rd:             rt,
 		Rn:             rn,
 		Desplazamiento: desplazamiento,
+		Ancho:          ancho,
+		EscribirBase:   writeback,
+		PostIndexado:   !p,
 		Valida:         true,
 	}
 }
 
-func decodificarThumb(media uint16) Instruccion {
-	// Los prefijos 11101/11110/11111 anuncian instrucciones Thumb-2 de 32
-	// bits. Se descartan de dos en dos bytes para no perder la sincronización.
-	if media>>11 >= 0x1D {
-		return noImplementada(4, "Thumb-2 de 32 bits no soportado")
+func decodificarBloque(palabra uint32, cond uint8) Instruccion {
+	p := (palabra>>24)&0x1 == 1
+	u := (palabra>>23)&0x1 == 1
+	 usuario := (palabra>>22)&0x1 == 1
+	writeback := (palabra>>21)&0x1 == 1
+	esCarga := (palabra>>20)&0x1 == 1
+	rn := uint8((palabra >> 16) & 0xF)
+	lista := uint16(palabra & 0xFFFF)
+
+	if usuario {
+		return noImplementada(4, "LDM/STM con restauración de CPSR no soportada")
+	}
+	if p || !u {
+		return noImplementada(4, "solo LDM/STM incremento-after soportado")
+	}
+	if rn == 15 || lista == 0 {
+		return noImplementada(4, "LDM/STM con base PC o lista vacía")
 	}
 
-	// MOVS <Rd>, #imm8  (00100 Rd:3 imm8:8)
-	if media>>11 == 0b00100 {
+	operacion := OperacionSTM
+	if esCarga {
+		operacion = OperacionLDM
+	}
+	return Instruccion{
+		Operacion:    operacion,
+		Tamano:       4,
+		Condicion:    cond,
+		Rn:           rn,
+		RLista:       lista,
+		EscribirBase: writeback,
+		Valida:       true,
+	}
+}
+
+// extenderFirma interpreta los bits bajos de valor como un número con signo.
+func extenderFirma(valor uint32, bits uint) int32 {
+	if valor&(1<<(bits-1)) != 0 {
+		return int32(valor) - (1 << bits)
+	}
+	return int32(valor)
+}
+
+func instruccionDatosThumb(operacion Operacion, tipo TipoOperando, rd, rn, rm uint8, inmediato uint32, turno uint8, flags bool) Instruccion {
+	return Instruccion{
+		Operacion:       operacion,
+		Tipo:            tipo,
+		Tamano:          2,
+		Condicion:       0xE,
+		Rd:              rd,
+		Rn:              rn,
+		Rm:              rm,
+		Inmediato:       inmediato,
+		Turno:           turno,
+		ActualizarFlags: flags,
+		Valida:          true,
+	}
+}
+
+func decodificarThumb(palabra uint32) Instruccion {
+	primera := uint16(palabra)
+	segunda := uint16(palabra >> 16)
+
+	// Prefijos de 32 bits: 11111 siempre sin soporte; 11110 es BL si la
+	// segunda media palabra es válida (11 J1 1 J2 imm11).
+	if primera>>11 >= 0b11111 {
+		return noImplementada(4, "Thumb-2 de 32 bits no soportado")
+	}
+	if primera>>11 == 0b11110 {
+		if segunda>>14 != 0b11 || (segunda>>12)&1 == 0 {
+			return noImplementada(4, "BL Thumb con segunda media palabra inválida")
+		}
+		s := uint32((primera>>10)&1) << 24
+		j1 := uint32((segunda>>13)&1) << 23
+		j2 := uint32((segunda>>11)&1) << 22
+		imm10 := uint32(primera&0x3FF) << 12
+		imm11 := uint32(segunda&0x7FF) << 1
 		return Instruccion{
-			Operacion:       OperacionMOV,
-			Tipo:            OperandoInmediato,
-			Tamano:          2,
-			Rd:              uint8((media >> 8) & 0x7),
-			Inmediato:       uint32(media & 0xFF),
-			ActualizarFlags: true,
-			Valida:          true,
+			Operacion:      OperacionBL,
+			Tamano:         4,
+			Condicion:      0xE,
+			Desplazamiento: extenderFirma(s|j1|j2|imm10|imm11, 25),
+			SegundoHalfword: true,
+			Valida:         true,
 		}
 	}
 
-	// MOV <Rd>, <Rm>  (010001 10 D Rm:4 Rd:3)
-	if media>>8 == 0x46 {
-		rd := uint8(media&0x7) | uint8((media>>7)&0x1)<<3
+	// Salto incondicional de 11 bits (11100 imm11).
+	if primera>>11 == 0b11100 {
 		return Instruccion{
-			Operacion: OperacionMOV,
-			Tipo:      OperandoRegistroDesplazado,
-			Tamano:    2,
-			Rd:        rd,
-			Rm:        uint8((media >> 3) & 0xF),
-			Valida:    true,
+			Operacion:      OperacionB,
+			Tamano:         2,
+			Condicion:      0xE,
+			Desplazamiento: extenderFirma(uint32(primera&0x7FF), 11) << 1,
+			Valida:         true,
+		}
+	}
+
+	// Salto condicional o SVC (1101 cond imm8).
+	if primera>>12 == 0b1101 {
+		cond := uint8((primera >> 8) & 0xF)
+		if cond == 0xF {
+			return Instruccion{
+				Operacion: OperacionSVC,
+				Tipo:      OperandoInmediato,
+				Tamano:    2,
+				Condicion: 0xE,
+				Inmediato: uint32(primera & 0xFF),
+				Valida:    true,
+			}
+		}
+		if cond == 0xE {
+			return noImplementada(2, "instrucción UDF Thumb")
+		}
+		return Instruccion{
+			Operacion:      OperacionB,
+			Tamano:         2,
+			Condicion:      cond,
+			Desplazamiento: extenderFirma(uint32(primera&0xFF), 8) << 1,
+			Valida:         true,
+		}
+	}
+
+	// Datos especiales y BX (010001 op Rm Rd).
+	if primera>>10 == 0b010001 {
+		op := (primera >> 8) & 0x3
+		rm := uint8((primera >> 3) & 0xF)
+		// ADD/CMP usan Rdn de 3 bits; MOV/BX usan también el bit D (bit 7).
+		rd := uint8(primera & 0x7)
+		if op == 2 || op == 3 {
+			rd |= uint8((primera>>4)&0x8)
+		}
+		switch op {
+		case 0: // ADD Rd, Rm (registros altos, sin banderas)
+			return instruccionDatosThumb(OperacionADD, OperandoRegistro, rd, rd, rm, 0, 0, false)
+		case 1: // CMP Rn, Rm
+			return instruccionDatosThumb(OperacionCMP, OperandoRegistro, 0, rd, rm, 0, 0, true)
+		case 2: // MOV Rd, Rm
+			return instruccionDatosThumb(OperacionMOV, OperandoRegistro, rd, 0, rm, 0, 0, false)
+		default: // BX Rm
+			return Instruccion{
+				Operacion: OperacionBX,
+				Tipo:      OperandoRegistro,
+				Tamano:    2,
+				Condicion: 0xE,
+				Rm:        rm,
+				Valida:    true,
+			}
+		}
+	}
+
+	// Procesamiento de datos de registro (010000 opcode Rm Rdn).
+	if primera>>10 == 0b010000 {
+		opcode := uint8((primera >> 6) & 0xF)
+		rm := uint8((primera >> 3) & 0x7)
+		rdn := uint8(primera & 0x7)
+		var operacion Operacion
+		var turno uint8
+		tipo := OperandoRegistro
+		switch opcode {
+		case 0x0: operacion = OperacionAND
+		case 0x1: operacion = OperacionEOR
+		case 0x2: operacion, turno, tipo = OperacionMOV, DesplazamientoLSL, OperandoRegistroDesplazado
+		case 0x3: operacion, turno, tipo = OperacionMOV, DesplazamientoLSR, OperandoRegistroDesplazado
+		case 0x4: operacion, turno, tipo = OperacionMOV, DesplazamientoASR, OperandoRegistroDesplazado
+		case 0x5: operacion = OperacionADC
+		case 0x6: operacion = OperacionSBC
+		case 0x7: operacion, turno, tipo = OperacionMOV, DesplazamientoROR, OperandoRegistroDesplazado
+		case 0x8: operacion = OperacionTST
+		case 0x9: operacion = OperacionRSB
+		case 0xA: operacion = OperacionCMP
+		case 0xB: operacion = OperacionCMN
+		case 0xC: operacion = OperacionORR
+		case 0xD: operacion = OperacionMUL
+		case 0xE: operacion = OperacionBIC
+		case 0xF: operacion = OperacionMVN
+		}
+		instr := instruccionDatosThumb(operacion, tipo, rdn, rdn, rm, 0, turno, true)
+		if tipo == OperandoRegistroDesplazado {
+			instr.PorRegistro = true
+			instr.Rs = rm
+			instr.Rm = rdn
+		}
+		switch operacion {
+		case OperacionRSB: // RSBS Rdn, Rm, #0: el primer operando es cero
+			instr.Rn = 16
+		case OperacionMUL: // MULS Rdn, Rm, Rdn
+			instr.Rs = rdn
+		}
+		return instr
+	}
+
+	// ADD/SUB con inmediato de 3 bits (00011 I op Rm Rn Rd).
+	if primera>>11 == 0b00011 {
+		inmediato := uint32((primera >> 6) & 0x7)
+		operacion := OperacionADD
+		if (primera>>9)&1 == 1 {
+			operacion = OperacionSUB
+		}
+		if (primera>>10)&1 == 1 {
+			inmediato = uint32((primera >> 6) & 0x7)
+		}
+		return instruccionDatosThumb(operacion, OperandoInmediato,
+			uint8(primera&0x7), uint8((primera>>3)&0x7), 0, inmediato, 0, true)
+	}
+
+	// Operaciones inmediatas de 8 bits (001 op Rd imm8).
+	if primera>>13 == 0b001 {
+		rd := uint8((primera >> 8) & 0x7)
+		inmediato := uint32(primera & 0xFF)
+		switch (primera >> 11) & 0x3 {
+		case 0b00: // MOVS
+			return instruccionDatosThumb(OperacionMOV, OperandoInmediato, rd, 0, 0, inmediato, 0, true)
+		case 0b01: // CMP
+			return instruccionDatosThumb(OperacionCMP, OperandoInmediato, 0, rd, 0, inmediato, 0, true)
+		case 0b10: // ADDS
+			return instruccionDatosThumb(OperacionADD, OperandoInmediato, rd, rd, 0, inmediato, 0, true)
+		default: // SUBS
+			return instruccionDatosThumb(OperacionSUB, OperandoInmediato, rd, rd, 0, inmediato, 0, true)
+		}
+	}
+
+	// Desplazamientos inmediatos (000 op imm5 Rm Rd).
+	if primera>>13 == 0b000 {
+		rd := uint8(primera & 0x7)
+		rm := uint8((primera >> 3) & 0x7)
+		cantidad := uint32((primera >> 6) & 0x1F)
+		turno := uint8((primera >> 11) & 0x3)
+		return instruccionDatosThumb(OperacionMOV, OperandoRegistroDesplazado, rd, 0, rm, cantidad, turno, true)
+	}
+
+	// Carga/almacenamiento relativo a PC (01001 Rt imm8, 0x4800..0x4FFF).
+	if primera>>12 == 0b0100 && (primera>>11)&1 == 1 {
+		return Instruccion{
+			Operacion:      OperacionLDR,
+			Tamano:         2,
+			Condicion:      0xE,
+			Rd:             uint8((primera >> 8) & 0x7),
+			Rn:             15,
+			Desplazamiento: int32(uint32(primera&0xFF) * 4),
+			Ancho:          4,
+			Valida:         true,
+		}
+	}
+
+	// Carga/almacenamiento con desplazamiento inmediato: 0110 palabra
+	// (0x6000..0x6FFF) y 0111 byte (0x7000..0x7FFF).
+	if primera>>12 == 0b0110 || primera>>12 == 0b0111 {
+		byteo := primera>>12 == 0b0111
+		carga := (primera>>11)&1 == 1
+		inmediato := uint32((primera >> 6) & 0x1F)
+		if !byteo {
+			inmediato *= 4
+		}
+		return Instruccion{
+			Operacion:      operacionMemoriaThumb(carga, byteo, 4),
+			Tamano:         2,
+			Condicion:      0xE,
+			Rd:             uint8(primera & 0x7),
+			Rn:             uint8((primera >> 3) & 0x7),
+			Desplazamiento: int32(inmediato),
+			Ancho:          anchoMemoria(byteo),
+			Valida:         true,
+		}
+	}
+
+	// Carga/almacenamiento de semi-palabra inmediata (1000).
+	if primera>>12 == 0b1000 {
+		carga := (primera>>11)&1 == 1
+		operacion := OperacionSTRH
+		if carga {
+			operacion = OperacionLDRH
+		}
+		return Instruccion{
+			Operacion:      operacion,
+			Tamano:         2,
+			Condicion:      0xE,
+			Rd:             uint8(primera & 0x7),
+			Rn:             uint8((primera >> 3) & 0x7),
+			Desplazamiento: int32(uint32((primera>>6)&0x1F) * 2),
+			Ancho:          2,
+			Valida:         true,
 		}
 	}
 
 	return noImplementada(2, "instrucción Thumb de 16 bits no soportada")
+}
+
+func anchoMemoria(byteo bool) uint8 {
+	if byteo {
+		return 1
+	}
+	return 4
+}
+
+func operacionMemoriaThumb(carga, byteo bool, ancho uint8) Operacion {
+	if byteo {
+		if carga {
+			return OperacionLDRB
+		}
+		return OperacionSTRB
+	}
+	if carga {
+		return OperacionLDR
+	}
+	return OperacionSTR
 }
 
 // ror32 rota una palabra 32 bits hacia la derecha. ARM usa rotaciones pares

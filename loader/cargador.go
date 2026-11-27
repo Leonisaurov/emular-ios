@@ -11,6 +11,7 @@ import (
 // decodificados y tabla de símbolos resueltos.
 type Imagen struct {
 	Entrada   uint32
+	Modo      string // "a32" (por defecto) o "thumb16"
 	Segmentos map[uint32][]byte
 	Simbolos  map[string]uint32
 }

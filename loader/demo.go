@@ -33,6 +33,7 @@ type demoJSON struct {
 	Bundle   *string        `json:"bundle"`
 	Version  *string        `json:"version"`
 	Entry    *string        `json:"entry"`
+	Modo     *string        `json:"modo"`
 	Segments []segmentoJSON `json:"segments"`
 	Simbolos *simbolosJSON  `json:"simbolos"`
 }
@@ -164,6 +165,15 @@ func (c *Cargador) Cargar(datos []byte) (*Imagen, error) {
 		return nil, err
 	}
 
+	// El modo es opcional para conservar el formato original de las demos.
+	modo := "a32"
+	if doc.Modo != nil {
+		modo = strings.ToLower(strings.TrimSpace(*doc.Modo))
+		if modo != "a32" && modo != "thumb16" {
+			return nil, fmt.Errorf("%w: modo = %q (se espera a32 o thumb16)", ErrJSONInvalido, *doc.Modo)
+		}
+	}
+
 	segmentos := make(map[uint32][]byte, len(doc.Segments))
 	for i, segmento := range doc.Segments {
 		nombreAddr := fmt.Sprintf("segments[%d].addr", i)
@@ -213,6 +223,7 @@ func (c *Cargador) Cargar(datos []byte) (*Imagen, error) {
 
 	return &Imagen{
 		Entrada:   entrada,
+		Modo:      modo,
 		Segmentos: segmentos,
 		Simbolos:  simbolos,
 	}, nil

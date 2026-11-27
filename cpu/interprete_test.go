@@ -225,7 +225,7 @@ func TestLdrYStr(t *testing.T) {
 }
 
 func TestInstruccionNoImplementada(t *testing.T) {
-	i, eventos, _ := nuevoEscenario(t, andR0R0R0)
+	i, eventos, _ := nuevoEscenario(t, 0xE6000000) // familia 011: no soportada
 	i.Registros.R[0] = 0x11
 
 	if err := i.Paso(); !errors.Is(err, ErrNoImplementado) {
@@ -239,17 +239,28 @@ func TestInstruccionNoImplementada(t *testing.T) {
 	}
 }
 
-func TestCondicionDistintaDeAlNoImplementada(t *testing.T) {
-	i, eventos, _ := nuevoEscenario(t, moveqR0Const42)
+func TestCondicionA32(t *testing.T) {
+	t.Run("no cumplida es NOP", func(t *testing.T) {
+		i, eventos, _ := nuevoEscenario(t, moveqR0Const42)
+		if err := i.Paso(); err != nil {
+			t.Fatalf("Paso devolvió %v, esperado nil", err)
+		}
+		comprobarRegistro(t, i.Registros, 0, 0)
+		comprobarRegistro(t, i.Registros, 15, 4)
+		if eventos.Cantidad() != 0 {
+			t.Fatalf("eventos inesperados: %+v", eventos.Eventos())
+		}
+	})
 
-	if err := i.Paso(); !errors.Is(err, ErrNoImplementado) {
-		t.Fatalf("Paso devolvió %v, esperado ErrNoImplementado", err)
-	}
-	comprobarRegistro(t, i.Registros, 0, 0)
-	comprobarRegistro(t, i.Registros, 15, 4)
-	if eventos.Cantidad() != 1 || eventos.Eventos()[0].Categoria != "no-implementado" {
-		t.Fatalf("eventos = %+v", eventos.Eventos())
-	}
+	t.Run("cumplida ejecuta", func(t *testing.T) {
+		i, _, _ := nuevoEscenario(t, moveqR0Const42)
+		i.Registros.CPSR = FlagZ
+		if err := i.Paso(); err != nil {
+			t.Fatalf("Paso devolvió %v, esperado nil", err)
+		}
+		comprobarRegistro(t, i.Registros, 0, 42)
+		comprobarRegistro(t, i.Registros, 15, 4)
+	})
 }
 
 func TestMemoriaFueraDeRango(t *testing.T) {
@@ -341,13 +352,28 @@ func TestThumb2NoImplementado(t *testing.T) {
 func TestThumb16NoImplementado(t *testing.T) {
 	eventos := &core.RegistroEventos{}
 	memoria := core.NuevaMemoriaPlana(0x40, eventos)
-	memoria.Escribir16(0, thumbLslsR0R0)
+	memoria.Escribir16(0, 0xDE00) // UDF
 	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
 	i.Thumb = true
 
 	if err := i.Paso(); !errors.Is(err, ErrNoImplementado) {
 		t.Fatalf("Paso devolvió %v, esperado ErrNoImplementado", err)
 	}
+	comprobarRegistro(t, i.Registros, 15, 2)
+}
+
+func TestThumb16DesplazamientoInmediato(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x40, eventos)
+	memoria.Escribir16(0, thumbLslsR0R0) // LSLS r0, r0, #0
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	i.Thumb = true
+	i.Registros.R[0] = 7
+
+	if err := i.Paso(); err != nil {
+		t.Fatalf("LSLS Thumb: %v", err)
+	}
+	comprobarRegistro(t, i.Registros, 0, 7)
 	comprobarRegistro(t, i.Registros, 15, 2)
 }
 

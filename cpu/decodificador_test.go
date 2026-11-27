@@ -42,7 +42,11 @@ func TestDecodificadorA32(t *testing.T) {
 func TestDecodificadorRechazaFueraDelSubconjunto(t *testing.T) {
 	decodificador := Decodificador{}
 
-	for _, palabra := range []uint32{andR0R0R0, moveqR0Const42, 0xE0810011, 0xE5D04004, 0xE4904004, 0xE5B04004} {
+	// AND, MOVEQ, el desplazamiento por registro, LDRB y la indexación
+	// posterior/con writeback pasaron a estar soportados; la lista se limita
+	// a opcodes realmente fuera del subconjunto (cond 0xF, familias 011/110,
+	// BX mal formado y UDF Thumb).
+	for _, palabra := range []uint32{0xFF000000, 0xE6000000, 0xEC000000, 0xE12FFF20} {
 		instr := decodificador.Decodificar(palabra)
 		if instr.Valida {
 			t.Fatalf("palabra 0x%08X se decodificó como válida: %+v", palabra, instr)
@@ -70,6 +74,62 @@ func TestDecodificadorThumb(t *testing.T) {
 	thumbnail2 := decodificador.Decodificar(uint32(thumbThumb2))
 	if thumbnail2.Valida || thumbnail2.Tamano != 4 {
 		t.Fatalf("prefijo Thumb-2: %+v", thumbnail2)
+	}
+
+	udf := decodificador.Decodificar(0xDE00)
+	if udf.Valida || udf.Tamano != 2 {
+		t.Fatalf("UDF Thumb: %+v", udf)
+	}
+}
+
+func TestDecodificadorNuevosOpcodes(t *testing.T) {
+	d := Decodificador{}
+	casos := []struct {
+		nombre    string
+		palabra   uint32
+		operacion Operacion
+	}{
+		{"AND", 0xE0000000, OperacionAND},
+		{"ORR", 0xE1800000, OperacionORR},
+		{"MVN", 0xE3E00000, OperacionMVN},
+		{"ADC", 0xE0A00001, OperacionADC},
+		{"MUL", 0xE0000091, OperacionMUL},
+		{"SVC", 0xEF000000, OperacionSVC},
+		{"BX", 0xE12FFF11, OperacionBX},
+		{"LDRB", 0xE5D04004, OperacionLDRB},
+		{"STR post-index", 0xE4804004, OperacionSTR},
+		{"LDM", 0xE8900003, OperacionLDM},
+	}
+	for _, caso := range casos {
+		t.Run(caso.nombre, func(t *testing.T) {
+			instr := d.Decodificar(caso.palabra)
+			if !instr.Valida || instr.Operacion != caso.operacion {
+				t.Fatalf("%s: %+v", caso.nombre, instr)
+			}
+		})
+	}
+}
+
+func TestCumpleCondicion(t *testing.T) {
+	casos := []struct {
+		cond uint8
+		cpsr uint32
+		q    bool
+	}{
+		{0x0, 0, false}, {0x0, FlagZ, true},
+		{0x1, 0, true}, {0x1, FlagZ, false},
+		{0x9, FlagC, false}, // LS: C=0 y Z=0 -> se cumple
+		{0x9, 0, true},
+		{0xA, FlagN | FlagV, true}, // GE
+		{0xA, FlagN, false},
+		{0xC, 0, true}, // GT con N=0, V=0, Z=0
+		{0xC, FlagZ, false},
+		{0xE, 0, true}, // AL
+	}
+	for _, caso := range casos {
+		if obtenido := cumpleCondicion(caso.cond, caso.cpsr); obtenido != caso.q {
+			t.Fatalf("cond %X cpsr %08X = %v, esperado %v", caso.cond, caso.cpsr, obtenido, caso.q)
+		}
 	}
 }
 

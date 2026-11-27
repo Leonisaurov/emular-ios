@@ -1,0 +1,309 @@
+// Package maquina ensambla loader, core y cpu en una máquina observable.
+//
+// Es la capa que usa el motor js/wasm y el arnés nativo: expone carga, paso,
+// ejecución acotada, símbolos y una instantánea JSON con la que cualquier
+// destino (nativo, wasip1 o navegador) puede comparar el mismo estado.
+package maquina
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"nucleo/core"
+	"nucleo/cpu"
+	"nucleo/loader"
+)
+
+// Números de servicio HLE. La demo los usa para terminar o escribir un mensaje.
+const (
+	SvcSalir  uint32 = 0
+	SvcEscribir uint32 = 1
+	SvcRendir uint32 = 2
+)
+
+// Maquina es una instancia de ejecución. Un solo hilo cooperativo (D6).
+type Maquina struct {
+	Memoria   *core.MemoriaPlana
+	Registros *core.Registros
+	CPU       *cpu.Interpretador
+	Diag      *core.RegistroEventos
+	Imagen    *loader.Imagen
+
+	Estado     core.Estado
+	Pasos      uint64
+	Cargas     uint64
+	SVCs       []uint32
+	Mensajes   []string
+	UltimoError string
+	terminada  bool
+}
+
+// Instantanea es la serialización canónica del estado observable.
+type Instantanea struct {
+	Estado        string            `json:"estado"`
+	Modo          string            `json:"modo"`
+	Pasos         uint64            `json:"pasos"`
+	Cargas        uint64            `json:"cargas"`
+	PC            string            `json:"pc"`
+	CPSR          string            `json:"cpsr"`
+	Banderas      string            `json:"banderas"`
+	Registros     [16]string        `json:"registros"`
+	Desensamblado string            `json:"desensamblado"`
+	Simbolos      map[string]string `json:"simbolos"`
+	Eventos       []core.Evento     `json:"eventos"`
+	SVCs          []uint32          `json:"svcs"`
+	Mensajes      []string          `json:"mensajes"`
+	Error         string            `json:"error"`
+	Terminada     bool              `json:"terminada"`
+}
+
+// Nueva crea una máquina con memoria plana y registro de eventos propios.
+func Nueva(tamanoMemoria uint32) *Maquina {
+	m := &Maquina{}
+	m.reiniciarEstado(tamanoMemoria)
+	return m
+}
+
+func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
+	m.Diag = &core.RegistroEventos{}
+	m.Memoria = core.NuevaMemoriaPlana(tamanoMemoria, m.Diag)
+	m.Registros = &core.Registros{}
+	m.Estado = core.Apagado
+	m.Pasos = 0
+	m.SVCs = nil
+	m.Mensajes = nil
+	m.UltimoError = ""
+	m.terminada = false
+	m.CPU = cpu.NuevoInterpretador(m.Registros, m.Memoria, m.Diag)
+	m.CPU.AlSVC = m.atenderSVC
+}
+
+// Cargar interpreta una demo JSON, la aplica a memoria y deja la máquina Listo.
+func (m *Maquina) Cargar(datos []byte) error {
+	if len(datos) == 0 {
+		return fmt.Errorf("maquina: demo vacía")
+	}
+	cargador := &loader.Cargador{}
+	imagen, err := cargador.Cargar(datos)
+	if err != nil {
+		return fmt.Errorf("maquina: cargar demo: %w", err)
+	}
+	tamano := m.Memoria.Tamano()
+	m.reiniciarEstado(tamano)
+	if err := cargador.Aplicar(imagen, m.Memoria, m.Diag); err != nil {
+		return fmt.Errorf("maquina: aplicar imagen: %w", err)
+	}
+	m.Imagen = imagen
+	m.Registros.R[15] = imagen.Entrada
+	m.CPU.Thumb = imagen.Modo == "thumb16"
+	m.Estado = core.Listo
+	m.Cargas++
+	m.Diag.Evento("maquina", fmt.Sprintf("demo cargada: entrada 0x%08X, %d segmentos", imagen.Entrada, len(imagen.Segmentos)))
+	return nil
+}
+
+// Reiniciar vuelve al estado justo después de la última carga, conservando la demo.
+func (m *Maquina) Reiniciar() error {
+	if m.Imagen == nil {
+		return fmt.Errorf("maquina: no hay demo cargada")
+	}
+	// Se reaplica la imagen ya interpretada para no depender del JSON original.
+	tamano := m.Memoria.Tamano()
+	m.reiniciarEstado(tamano)
+	cargador := &loader.Cargador{}
+	if err := cargador.Aplicar(m.Imagen, m.Memoria, m.Diag); err != nil {
+		return fmt.Errorf("maquina: reaplicar imagen: %w", err)
+	}
+	m.Registros.R[15] = m.Imagen.Entrada
+	m.CPU.Thumb = m.Imagen.Modo == "thumb16"
+	m.Estado = core.Listo
+	m.Diag.Evento("maquina", "reinicio: estado y memoria restaurados")
+	return nil
+}
+
+// Paso ejecuta una instrucción y actualiza contadores y estado.
+func (m *Maquina) Paso() error {
+	if m.Imagen == nil {
+		err := fmt.Errorf("maquina: no hay demo cargada")
+		m.UltimoError = err.Error()
+		m.Estado = core.Error
+		return err
+	}
+	if m.terminada {
+		return nil
+	}
+	m.Estado = core.Ejecutando
+	err := m.CPU.Paso()
+	m.Pasos++
+	if err != nil {
+		m.UltimoError = err.Error()
+		m.Estado = core.Error
+		return err
+	}
+	if m.terminada {
+		m.Estado = core.Listo
+	} else {
+		m.Estado = core.Pausado
+	}
+	return nil
+}
+
+// Ejecutar ejecuta hasta maxPasos o hasta que la demo llame a SVC salir.
+func (m *Maquina) Ejecutar(maxPasos int) error {
+	if maxPasos < 0 {
+		maxPasos = 0
+	}
+	for n := 0; n < maxPasos; n++ {
+		if m.terminada {
+			return nil
+		}
+		if err := m.Paso(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (m *Maquina) atenderSVC(numero uint32) {
+	m.SVCs = append(m.SVCs, numero)
+	switch numero {
+	case SvcSalir:
+		m.terminada = true
+	case SvcEscribir:
+		dir := m.Registros.R[0]
+		longitud := m.Registros.R[1]
+		if longitud > 4096 || dir+longitud > m.Memoria.Tamano() {
+			m.Diag.Evento("hle", "svc #1: rango de mensaje inválido")
+			return
+		}
+		var texto strings.Builder
+		for k := uint32(0); k < longitud; k++ {
+			texto.WriteByte(m.Memoria.Leer8(dir + k))
+		}
+		mensaje := texto.String()
+		m.Mensajes = append(m.Mensajes, mensaje)
+		m.Diag.Evento("hle", "demo: "+mensaje)
+	case SvcRendir:
+		// El modelo es mono-hilo cooperativo: ceder es un NOP observado.
+	default:
+		m.Diag.Evento("hle", fmt.Sprintf("svc #%d sin manejador", numero))
+	}
+}
+
+// Volcar devuelve una copia de n bytes a partir de dir (ceros fuera de rango).
+func (m *Maquina) Volcar(dir, n uint32) []byte {
+	resultado := make([]byte, n)
+	for k := uint32(0); k < n; k++ {
+		resultado[k] = m.Memoria.Leer8(dir + k)
+	}
+	return resultado
+}
+
+// Desensamblar muestra lo que se ejecutaría en dir con el modo actual.
+func (m *Maquina) Desensamblar(dir uint32) string {
+	if m.Memoria.Tamano()-dir < 4 {
+		return "fuera de rango"
+	}
+	if m.CPU.Thumb {
+		return cpu.Desensamblar(uint32(m.Memoria.Leer16(dir)), true)
+	}
+	return cpu.Desensamblar(m.Memoria.Leer32(dir), false)
+}
+
+// Simbolo resuelve un nombre de la tabla de la demo.
+func (m *Maquina) Simbolo(nombre string) (uint32, bool) {
+	if m.Imagen == nil {
+		return 0, false
+	}
+	dir, ok := m.Imagen.Simbolos[nombre]
+	return dir, ok
+}
+
+// LeerSimbolo devuelve la palabra de memoria asociada a un símbolo.
+func (m *Maquina) LeerSimbolo(nombre string) (uint32, bool) {
+	dir, ok := m.Simbolo(nombre)
+	if !ok {
+		return 0, false
+	}
+	return m.Memoria.Leer32(dir), true
+}
+
+func nombreEstado(estado core.Estado) string {
+	switch estado {
+	case core.Apagado:
+		return "apagado"
+	case core.Listo:
+		return "listo"
+	case core.Cargando:
+		return "cargando"
+	case core.Ejecutando:
+		return "ejecutando"
+	case core.Pausado:
+		return "pausado"
+	case core.Error:
+		return "error"
+	default:
+		return "desconocido"
+	}
+}
+
+func banderas(cpsr uint32) string {
+	var b strings.Builder
+	for _, f := range []struct {
+		nombre string
+		bit    uint32
+	}{{"N", cpu.FlagN}, {"Z", cpu.FlagZ}, {"C", cpu.FlagC}, {"V", cpu.FlagV}} {
+		if cpsr&f.bit != 0 {
+			b.WriteString(f.nombre)
+		} else {
+			b.WriteString(strings.ToLower(f.nombre))
+		}
+	}
+	return b.String()
+}
+
+// Instantanea captura el estado observable en un único valor serializable.
+func (m *Maquina) Instantanea() Instantanea {
+	snap := Instantanea{
+		Estado:        nombreEstado(m.Estado),
+		Modo:          "a32",
+		Pasos:         m.Pasos,
+		Cargas:        m.Cargas,
+		PC:            fmt.Sprintf("%08X", m.Registros.R[15]),
+		CPSR:          fmt.Sprintf("%08X", m.Registros.CPSR),
+		Banderas:      banderas(m.Registros.CPSR),
+		Simbolos:      make(map[string]string),
+		Desensamblado: m.Desensamblar(m.Registros.R[15] &^ 1),
+		SVCs:          append([]uint32(nil), m.SVCs...),
+		Mensajes:      append([]string(nil), m.Mensajes...),
+		Error:         m.UltimoError,
+		Terminada:     m.terminada,
+	}
+	if m.CPU.Thumb {
+		snap.Modo = "thumb16"
+	}
+	for i, valor := range m.Registros.R {
+		snap.Registros[i] = fmt.Sprintf("%08X", valor)
+	}
+	if m.Imagen != nil {
+		for nombre, dir := range m.Imagen.Simbolos {
+			snap.Simbolos[nombre] = fmt.Sprintf("%08X", dir)
+		}
+	}
+	eventos := m.Diag.Eventos()
+	if len(eventos) > 200 {
+		eventos = eventos[len(eventos)-200:]
+	}
+	snap.Eventos = eventos
+	return snap
+}
+
+// InstantaneaJSON devuelve la instantánea en JSON determinista.
+func (m *Maquina) InstantaneaJSON() (string, error) {
+	datos, err := json.Marshal(m.Instantanea())
+	if err != nil {
+		return "", err
+	}
+	return string(datos), nil
+}

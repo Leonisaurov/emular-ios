@@ -16,7 +16,7 @@ const (
 )
 
 // Errores devueltos por Paso. Cada error se acompaña de un evento en
-// Diagnostico con la categoría "no-implementado" o "memoria".
+// Diagnostico con la categoría "no-implementado", "memoria" o "cpu".
 var (
 	ErrNoImplementado = errors.New("instrucción no implementada")
 	ErrFueraDeRango   = errors.New("acceso a memoria fuera de rango")
@@ -28,15 +28,15 @@ var (
 // registros y la memoria del núcleo. El PC es R[15]; LR es R[14].
 //
 // En A32 el valor del PC leído como operando es la dirección de la
-// instrucción más 8, y en Thumb más 4 (con el bit 0 de la dirección limpio).
-// Paso avanza el PC una instrucción, salvo en los saltos, que fijan el PC al
-// destino. Ante un error también avanza el PC para no quedarse atrapado en la
-// misma dirección.
+// instrucción más 8, y en Thumb más 4 (alineado a 4 en LDR literal). Paso
+// avanza el PC una instrucción, salvo en los saltos y BX, que fijan el PC al
+// destino. Ante un error también avanza el PC para no quedarse atrapado.
 type Interpretador struct {
 	Registros   *core.Registros
 	Memoria     core.Memoria32
 	Diagnostico core.Diagnostico
 	Thumb       bool
+	AlSVC       func(numero uint32) // interceptación HLE; puede ser nil
 }
 
 // NuevoInterpretador crea un intérprete sobre el estado compartido con el
@@ -49,10 +49,10 @@ func NuevoInterpretador(registros *core.Registros, memoria core.Memoria32, diagn
 	}
 }
 
-// Paso ejecuta una instrucción. Devuelve nil si se ejecutó, o uno de los
-// errores anteriores cuando la instrucción no está soportada o el acceso a
-// memoria es inválido; en ambos casos emite el evento de diagnóstico
-// correspondiente.
+// Paso ejecuta una instrucción. Devuelve nil si se ejecutó (incluido el caso de
+// una condición no cumplida, que se comporta como NOP), o uno de los errores
+// anteriores cuando la instrucción no está soportada o el acceso a memoria es
+// inválido; en ambos casos emite el evento de diagnóstico correspondiente.
 func (i *Interpretador) Paso() error {
 	if i.Registros == nil || i.Memoria == nil {
 		i.emitir("cpu", "interpretador sin registros o memoria")
@@ -65,12 +65,24 @@ func (i *Interpretador) Paso() error {
 	}
 
 	var palabra uint32
+	var longitud uint32 = 4
 	if i.Thumb {
 		if err := i.comprobarRango(base, 2, "captura16"); err != nil {
 			i.avanzarDesde(base, 2)
 			return err
 		}
-		palabra = uint32(i.Memoria.Leer16(base))
+		primera := i.Memoria.Leer16(base)
+		palabra = uint32(primera)
+		if primera>>11 == 0b11110 { // BL Thumb: necesita la segunda media palabra
+			longitud = 4
+			if err := i.comprobarRango(base, 4, "captura32-thumb"); err != nil {
+				i.avanzarDesde(base, 2)
+				return err
+			}
+			palabra |= uint32(i.Memoria.Leer16(base+2)) << 16
+		} else {
+			longitud = 2
+		}
 	} else {
 		if err := i.comprobarRango(base, 4, "captura32"); err != nil {
 			i.avanzarDesde(base, 4)
@@ -87,23 +99,51 @@ func (i *Interpretador) Paso() error {
 		return ErrNoImplementado
 	}
 
+	// En A32 la condición se evalúa antes de ejecutar. En Thumb solo B<cond>
+	// es condicional; el resto de instrucciones llevan condición AL.
+	if !i.Thumb && !cumpleCondicion(instruccion.Condicion, i.Registros.CPSR) {
+		i.avanzarDesde(base, instruccion.Tamano)
+		return nil
+	}
+	_ = longitud // la longitud real la fija el decodificador
+
 	pcOperando := base + 8
 	if i.Thumb {
 		pcOperando = base + 4
 	}
 
 	switch instruccion.Operacion {
-	case OperacionMOV, OperacionADD, OperacionSUB:
+	case OperacionMOV, OperacionADD, OperacionSUB, OperacionAND, OperacionORR,
+		OperacionEOR, OperacionBIC, OperacionMVN, OperacionADC, OperacionSBC,
+		OperacionRSB, OperacionRSC, OperacionCMN, OperacionTST, OperacionTEQ:
 		i.ejecutarDatos(instruccion, pcOperando)
 	case OperacionCMP:
 		i.ejecutarComparacion(instruccion, pcOperando)
+	case OperacionMUL, OperacionMLA:
+		i.ejecutarMultiplicacion(instruccion, pcOperando)
 	case OperacionB, OperacionBL:
+		if i.Thumb && instruccion.Condicion != 0xE && !cumpleCondicion(instruccion.Condicion, i.Registros.CPSR) {
+			break // B<cond> no tomado: cae al avance normal del PC
+		}
 		i.ejecutarSalto(instruccion, base, pcOperando)
 		return nil
-	case OperacionLDR, OperacionSTR:
+	case OperacionBX:
+		i.ejecutarBX(instruccion, pcOperando)
+		return nil
+	case OperacionLDR, OperacionSTR, OperacionLDRB, OperacionSTRB, OperacionLDRH, OperacionSTRH:
 		if err := i.ejecutarMemoria(instruccion, pcOperando); err != nil {
 			i.avanzarDesde(base, instruccion.Tamano)
 			return err
+		}
+	case OperacionLDM, OperacionSTM:
+		if err := i.ejecutarBloque(instruccion, pcOperando); err != nil {
+			i.avanzarDesde(base, instruccion.Tamano)
+			return err
+		}
+	case OperacionSVC:
+		i.emitir("hle", fmt.Sprintf("svc #%d", instruccion.Inmediato))
+		if i.AlSVC != nil {
+			i.AlSVC(instruccion.Inmediato)
 		}
 	}
 
@@ -111,35 +151,67 @@ func (i *Interpretador) Paso() error {
 	return nil
 }
 
+// ejecutarDatos cubre MOV, MVN, aritmética, lógicas y comparaciones. Escribe
+// el destino salvo en TST/TEQ/CMN, que solo actualizan banderas.
 func (i *Interpretador) ejecutarDatos(instr Instruccion, pcOperando uint32) {
+	soloFlags := instr.Operacion == OperacionTST || instr.Operacion == OperacionTEQ || instr.Operacion == OperacionCMN
+
 	var a uint32
-	if instr.Operacion != OperacionMOV {
+	if instr.Operacion != OperacionMOV && instr.Operacion != OperacionMVN {
 		a = i.leerRegistro(instr.Rn, pcOperando)
 	}
 	b, carry := i.operando2(instr, pcOperando)
 
-	var resultado uint32
+	resultado := uint32(0)
 	switch instr.Operacion {
 	case OperacionMOV:
 		resultado = b
-	case OperacionADD:
+	case OperacionMVN:
+		resultado = ^b
+	case OperacionADD, OperacionCMN:
 		resultado = a + b
+	case OperacionADC:
+		resultado = a + b + i.carryComoUint()
 	case OperacionSUB:
 		resultado = a - b
+	case OperacionRSB:
+		resultado = b - a
+	case OperacionSBC:
+		resultado = a + ^b + i.carryComoUint()
+	case OperacionRSC:
+		resultado = b + ^a + i.carryComoUint()
+	case OperacionAND:
+		resultado = a & b
+	case OperacionORR:
+		resultado = a | b
+	case OperacionEOR:
+		resultado = a ^ b
+	case OperacionBIC:
+		resultado = a &^ b
 	}
-	i.Registros.R[instr.Rd] = resultado
 
+	if !soloFlags {
+		i.Registros.R[instr.Rd] = resultado
+	}
 	if !instr.ActualizarFlags {
 		return
 	}
+
 	switch instr.Operacion {
-	case OperacionMOV:
-		i.actualizarNZ(resultado)
-		i.fijarC(carry)
-	case OperacionADD:
+	case OperacionMOV, OperacionMVN, OperacionAND, OperacionORR, OperacionEOR, OperacionBIC, OperacionTST, OperacionTEQ:
+		i.actualizarLogica(resultado, carry)
+	case OperacionADD, OperacionCMN:
 		i.actualizarAdicion(a, b, resultado)
+	case OperacionADC:
+		i.actualizarAdicionCarry(a, b, i.carryComoUint(), resultado)
 	case OperacionSUB:
 		i.actualizarResta(a, b, resultado)
+	case OperacionRSB:
+		i.actualizarResta(b, a, resultado)
+	case OperacionSBC:
+		i.actualizarAdicionCarry(a, ^b, i.carryComoUint(), resultado)
+	case OperacionRSC:
+		i.actualizarAdicionCarry(b, ^a, i.carryComoUint(), resultado)
 	}
 }
 
@@ -149,34 +221,121 @@ func (i *Interpretador) ejecutarComparacion(instr Instruccion, pcOperando uint32
 	i.actualizarResta(a, b, a-b)
 }
 
+func (i *Interpretador) ejecutarMultiplicacion(instr Instruccion, _ uint32) {
+	valor := i.Registros.R[instr.Rm] * i.Registros.R[instr.Rs]
+	if instr.Operacion == OperacionMLA {
+		valor += i.Registros.R[instr.Ra]
+	}
+	i.Registros.R[instr.Rd] = valor
+	if instr.ActualizarFlags {
+		i.actualizarNZ(valor) // MUL/MLA no alteran C ni V en ARMv7
+	}
+}
+
 func (i *Interpretador) ejecutarSalto(instr Instruccion, base, pcOperando uint32) {
 	if instr.Operacion == OperacionBL {
-		i.Registros.R[14] = base + instr.Tamano // dirección de la instrucción siguiente
+		if i.Thumb && instr.SegundoHalfword {
+			i.Registros.R[14] = (base + 2) | 1 // vuelta a Thumb
+		} else {
+			i.Registros.R[14] = base + instr.Tamano
+		}
+	}
+	if i.Thumb {
+		i.Registros.R[15] = uint32(int32(pcOperando) + instr.Desplazamiento)
+		return
 	}
 	i.Registros.R[15] = uint32(int32(pcOperando) + instr.Desplazamiento)
+}
+
+func (i *Interpretador) ejecutarBX(instr Instruccion, pcOperando uint32) {
+	dir := i.leerRegistro(instr.Rm, pcOperando)
+	i.Thumb = dir&1 != 0
+	i.Registros.R[15] = dir &^ 1
 }
 
 func (i *Interpretador) ejecutarMemoria(instr Instruccion, pcOperando uint32) error {
 	direccionBase := i.leerRegistro(instr.Rn, pcOperando)
 	direccion := uint32(int32(direccionBase) + instr.Desplazamiento)
+	if instr.PostIndexado {
+		// En indexación posterior el acceso usa la base original; el
+		// desplazamiento sólo actualiza la base al terminar.
+		direccion = direccionBase
+	}
+	ancho := instr.Ancho
+	if ancho == 0 {
+		ancho = 4
+	}
 
-	if direccion&0x3 != 0 {
+	if ancho > 1 && direccion&(uint32(ancho)-1) != 0 {
 		i.emitir("memoria", fmt.Sprintf("acceso desalineado: dirección %d", direccion))
 		return ErrDesalineado
 	}
 
-	operacion := "escritura32"
-	if instr.Operacion == OperacionLDR {
-		operacion = "lectura32"
+	operacion := map[uint8]string{1: "bytes", 2: "media", 4: "palabra"}[ancho]
+	if instr.Operacion == OperacionLDR || instr.Operacion == OperacionLDRB || instr.Operacion == OperacionLDRH {
+		operacion = "lectura" + operacion
+	} else {
+		operacion = "escritura" + operacion
 	}
-	if err := i.comprobarRango(direccion, 4, operacion); err != nil {
+	if err := i.comprobarRango(direccion, uint32(ancho), operacion); err != nil {
 		return err
 	}
 
-	if instr.Operacion == OperacionLDR {
+	switch instr.Operacion {
+	case OperacionLDR:
 		i.Registros.R[instr.Rd] = i.Memoria.Leer32(direccion)
-	} else {
+	case OperacionLDRB:
+		i.Registros.R[instr.Rd] = uint32(i.Memoria.Leer8(direccion))
+	case OperacionLDRH:
+		i.Registros.R[instr.Rd] = uint32(i.Memoria.Leer16(direccion))
+	case OperacionSTR:
 		i.Memoria.Escribir32(direccion, i.Registros.R[instr.Rd])
+	case OperacionSTRB:
+		i.Memoria.Escribir8(direccion, uint8(i.Registros.R[instr.Rd]))
+	case OperacionSTRH:
+		i.Memoria.Escribir16(direccion, uint16(i.Registros.R[instr.Rd]))
+	}
+
+	if instr.EscribirBase && instr.Rn != 15 {
+		i.Registros.R[instr.Rn] = uint32(int32(direccionBase) + instr.Desplazamiento)
+	}
+	return nil
+}
+
+func (i *Interpretador) ejecutarBloque(instr Instruccion, _ uint32) error {
+	base := i.Registros.R[instr.Rn]
+	contar := 0
+	for reg := 0; reg < 16; reg++ {
+		if instr.RLista&(1<<uint(reg)) != 0 {
+			contar++
+		}
+	}
+	if base&3 != 0 {
+		i.emitir("memoria", fmt.Sprintf("LDM/STM desalineado: dirección %d", base))
+		return ErrDesalineado
+	}
+	nombre := "STM"
+	if instr.Operacion == OperacionLDM {
+		nombre = "LDM"
+	}
+	if err := i.comprobarRango(base, uint32(contar)*4, nombre); err != nil {
+		return err
+	}
+
+	direccion := base
+	for reg := 0; reg < 16; reg++ {
+		if instr.RLista&(1<<uint(reg)) == 0 {
+			continue
+		}
+		if instr.Operacion == OperacionLDM {
+			i.Registros.R[reg] = i.Memoria.Leer32(direccion)
+		} else {
+			i.Memoria.Escribir32(direccion, i.Registros.R[reg])
+		}
+		direccion += 4
+	}
+	if instr.EscribirBase {
+		i.Registros.R[instr.Rn] = direccion
 	}
 	return nil
 }
@@ -184,10 +343,7 @@ func (i *Interpretador) ejecutarMemoria(instr Instruccion, pcOperando uint32) er
 // operando2 devuelve el segundo operando y el carry que sale del desplazador.
 func (i *Interpretador) operando2(instr Instruccion, pcOperando uint32) (uint32, uint32) {
 	if instr.Tipo == OperandoInmediato {
-		carry := uint32(0)
-		if i.Registros.CPSR&FlagC != 0 {
-			carry = 1
-		}
+		carry := i.carryComoUint()
 		if instr.Rotacion != 0 {
 			carry = instr.Inmediato >> 31
 		}
@@ -195,18 +351,61 @@ func (i *Interpretador) operando2(instr Instruccion, pcOperando uint32) (uint32,
 	}
 
 	valor := i.leerRegistro(instr.Rm, pcOperando)
-	carryEntrada := uint32(0)
-	if i.Registros.CPSR&FlagC != 0 {
-		carryEntrada = 1
+	if instr.Tipo == OperandoRegistro {
+		return valor, i.carryComoUint()
 	}
-	return desplazar(valor, instr.Turno, instr.Inmediato, carryEntrada)
+	cantidad := instr.Inmediato
+	if instr.PorRegistro {
+		cantidad = i.leerRegistro(instr.Rs, pcOperando) & 0xFF
+	}
+	return desplazar(valor, instr.Turno, cantidad, i.carryComoUint())
 }
 
+// el registro 16 se usa internamente como constante cero (RSBS Thumb).
 func (i *Interpretador) leerRegistro(registro uint8, pcOperando uint32) uint32 {
+	if registro == 16 {
+		return 0
+	}
 	if registro == 15 {
+		if i.Thumb {
+			return pcOperando &^ 3 // LDR literal alinea PC a palabra
+		}
 		return pcOperando
 	}
 	return i.Registros.R[registro]
+}
+
+func (i *Interpretador) carryComoUint() uint32 {
+	if i.Registros.CPSR&FlagC != 0 {
+		return 1
+	}
+	return 0
+}
+
+// cumpleCondicion evalúa el campo cond de ARM sobre el CPSR.
+func cumpleCondicion(cond uint8, cpsr uint32) bool {
+	n := cpsr&FlagN != 0
+	z := cpsr&FlagZ != 0
+	c := cpsr&FlagC != 0
+	v := cpsr&FlagV != 0
+	switch cond >> 1 {
+	case 0:
+		return z == (cond&1 == 0)
+	case 1:
+		return c == (cond&1 == 0)
+	case 2:
+		return n == (cond&1 == 0)
+	case 3:
+		return v == (cond&1 == 0)
+	case 4:
+		return (c && !z) == (cond&1 == 0)
+	case 5:
+		return n == v == (cond&1 == 0)
+	case 6:
+		return (!z && n == v) == (cond&1 == 0)
+	default: // 7: AL (y 0xF, que el decodificador rechaza)
+		return true
+	}
 }
 
 // desplazar aplica el desplazamiento inmediato de la ALU y devuelve también
@@ -226,7 +425,7 @@ func desplazar(valor uint32, tipo uint8, cantidad uint32, carryEntrada uint32) (
 		if cantidad == 0 {
 			cantidad = 32 // LSR #0 se codifica como LSR #32
 		}
-		if cantidad == 32 {
+		if cantidad >= 32 {
 			return 0, valor >> 31
 		}
 		return valor >> cantidad, (valor >> (cantidad - 1)) & 1
@@ -234,7 +433,7 @@ func desplazar(valor uint32, tipo uint8, cantidad uint32, carryEntrada uint32) (
 		if cantidad == 0 {
 			cantidad = 32 // ASR #0 se codifica como ASR #32
 		}
-		if cantidad == 32 {
+		if cantidad >= 32 {
 			if valor&FlagN != 0 {
 				return 0xFFFFFFFF, 1
 			}
@@ -243,7 +442,6 @@ func desplazar(valor uint32, tipo uint8, cantidad uint32, carryEntrada uint32) (
 		return uint32(int32(valor) >> cantidad), (valor >> (cantidad - 1)) & 1
 	default: // ROR / RRX
 		if cantidad == 0 {
-			// RRX: rotación extendida con el carry de entrada.
 			return (carryEntrada << 31) | (valor >> 1), valor & 1
 		}
 		cantidad %= 32
@@ -272,9 +470,19 @@ func (i *Interpretador) fijarC(carry uint32) {
 	}
 }
 
-func (i *Interpretador) actualizarAdicion(a, b, resultado uint32) {
+// actualizarLogica fija N/Z y C, y deja V intacto (regla ARM para MOV y lógicas).
+func (i *Interpretador) actualizarLogica(resultado, carry uint32) {
 	i.actualizarNZ(resultado)
-	if (uint64(a)+uint64(b))>>32 != 0 {
+	i.fijarC(carry)
+}
+
+func (i *Interpretador) actualizarAdicion(a, b, resultado uint32) {
+	i.actualizarAdicionCarry(a, b, 0, resultado)
+}
+
+func (i *Interpretador) actualizarAdicionCarry(a, b, carryEntrada, resultado uint32) {
+	i.actualizarNZ(resultado)
+	if uint64(a)+uint64(b)+uint64(carryEntrada) > 0xFFFFFFFF {
 		i.Registros.CPSR |= FlagC
 	} else {
 		i.Registros.CPSR &^= FlagC

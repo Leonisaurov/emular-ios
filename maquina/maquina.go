@@ -176,6 +176,11 @@ func (m *Maquina) Cargar(datos []byte) error {
 	return nil
 }
 
+// Terminada informa de si la máquina ha completado su flujo o está esperando
+// el siguiente evento UIKit. Es un accessor barato: Instantanea() construye
+// un mapa con todos los símbolos y no debe llamarse en cada paso.
+func (m *Maquina) Terminada() bool { return m.terminada }
+
 // Reiniciar vuelve al estado justo después de la última carga, conservando la demo.
 func (m *Maquina) Reiniciar() error {
 	if m.Imagen == nil {

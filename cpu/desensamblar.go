@@ -180,6 +180,9 @@ func Desensamblar(palabra uint32, thumb bool) string {
 	case OperacionMOV, OperacionMVN:
 		operandos = append(operandos, nombreRegistro(instr.Rd))
 		operandos = append(operandos, desensamblarOperando2(instr))
+	case OperacionMOVW, OperacionMOVT:
+		operandos = append(operandos, nombreRegistro(instr.Rd),
+			fmt.Sprintf("#0x%X", instr.Inmediato))
 	default:
 		if instr.Operacion != OperacionTST && instr.Operacion != OperacionTEQ {
 			operandos = append(operandos, nombreRegistro(instr.Rd))

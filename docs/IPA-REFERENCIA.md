@@ -306,10 +306,20 @@ pasos=5000 pc=0x00006CEC simbolo=-[templateAppDelegate applicationDidFinishLaunc
 HLE llamadas=map[_UIApplicationMain:1 _exit:1 _objc_msgSend:422] UI=true
 ```
 
-Con 30 000 pasos la ejecución sigue sin errores (`simbolo=___tcf_1`,
-`svcs=2506`, `objc_msgSend:2505`, de los cuales `appendString::2409`): el
-inicializador está construyendo una cadena larga con llamadas reales al
-binario, no simulando el resultado.
+Con 30 000 pasos la ejecución seguía sin errores (`simbolo=___tcf_1`,
+`svcs=2506`, `objc_msgSend:2505`, de los cuales `appendString::2409`). El
+bucle resultó ser un retardo finito de 65 000 iteraciones: `movw r3,
+#0xFDE8` (65 000) y `cmp r4, r3`, con `r4` incrementando en uno por vuelta.
+Al barrerlo completo el arranque termina y UIKit entrega los 3 eventos:
+
+```
+UIKit delegate=templateAppDelegate ciclo=[applicationDidFinishLaunching: applicationDidBecomeActive: applicationWillResignActive:] eventos=3
+pasos=781138 pc=0x00155EB4 simbolo=__ZZ14sio2ActionLoadE7boffset estado=listo error= terminada=true svcs=65104
+HLE llamadas=map[_NSLog:1 _UIApplicationMain:1 _exit:1 _objc_msgSend:65099] UI=true
+```
+
+La herramienta `cmd/des` permite desensamblar rangos del ejecutable sin
+copiarlo. No se ha incorporado ni redistribuido el IPA.
 
 No se ha copiado ni redistribuido el IPA.
 

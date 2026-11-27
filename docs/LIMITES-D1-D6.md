@@ -109,10 +109,25 @@ pasos=5000 pc=0x00006CEC opcode=0xE1A01005 desc=mov r1, r5, lsl #0 valida=true m
 resultado=en-ejecucion
 ```
 
-- Sigue pendiente para una app jugable: terminar `applicationDidFinishLaunching:`
-  (bucle de `appendString:`), dar semántica real a los selectores de UIKit que
-  hoy sólo registran estado, cargar los recursos del bundle y ampliar la
-  paridad de opcodes. El proyecto no elude FairPlay (`LEGAL.md`).
+- **El `applicationDidFinishLaunching:` real ya termina**. El bucle de 65 000
+  iteraciones (`movw r3, #0xFDE8`, `cmp r4, r3`) no era un fallo de semántica:
+  es un retardo legítimo del ejecutable. El arnés dejó de llamar a
+  `Instantanea()` en cada paso (`Maquina.Terminada()`), lo que permite barrer
+  el bucle completo. Los 3 eventos del ciclo de vida se entregan al delegate:
+
+```
+tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar /home/rocky/Develop/.tmp/ipa-ref-gNGOwY/manic2free.ipa 800000
+```
+```
+UIKit delegate=templateAppDelegate ciclo=[applicationDidFinishLaunching: applicationDidBecomeActive: applicationWillResignActive:] eventos=3 NSLog=[UI listo ]
+pasos=781138 pc=0x00155EB4 simbolo=__ZZ14sio2ActionLoadE7boffset estado=listo error= terminada=true svcs=65104 enlazadas=5
+HLE llamadas=map[_NSLog:1 _UIApplicationMain:1 _exit:1 _objc_msgSend:65099] ... UI=true
+```
+
+- Sigue pendiente para una app jugable: el bucle de renderizado (`drawView:`
+  sobre `EAGLView`), dar semántica real a los selectores de UIKit que hoy sólo
+  registran estado, cargar los recursos del bundle y ampliar la paridad de
+  opcodes. El proyecto no elude FairPlay (`LEGAL.md`).
 
 ## D5 — intérprete para V1/V3 (recompilación a WASM diferida)
 

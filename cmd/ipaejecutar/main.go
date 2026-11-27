@@ -95,6 +95,19 @@ func main() {
 			}
 			fmt.Printf(" lr=0x%X\n", m.Registros.R[14])
 		}
+		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x6C40 && pc <= 0x6D08 {
+			var cadena strings.Builder
+			for dir := m.Registros.R[1]; dir < m.Registros.R[1]+40; dir++ {
+				b := m.Memoria.Leer8(dir)
+				if b == 0 {
+					break
+				}
+				cadena.WriteByte(b)
+			}
+			fmt.Printf("bucle pc=0x%X sel=%s r0=0x%X r1=0x%X r2=0x%X r4=0x%X cpsr=0x%X\n",
+				pc, cadena.String(), m.Registros.R[0], m.Registros.R[1], m.Registros.R[2],
+				m.Registros.R[4], m.Registros.CPSR)
+		}
 		ultimos = append(ultimos, pasoInfo{pc, m.Memoria.Leer32(pc), m.Registros.R[12], m.Registros.R[14], m.Registros.R[13]})
 		if len(ultimos) > 400 {
 			ultimos = ultimos[1:]
@@ -110,7 +123,7 @@ func main() {
 		if err = m.Paso(); err != nil {
 			break
 		}
-		if m.Instantanea().Terminada {
+		if m.Terminada() {
 			if !m.DespacharEventoUI() {
 				break
 			}
@@ -178,6 +191,8 @@ func main() {
 	gotDir := uint32(0x475C) + m.Memoria.Leer32(0x4764)
 	fmt.Printf("GOT arranque dir=0x%X simbolo=%s valor=0x%X stubExit=0x%X stubGL=0x%X\n",
 		gotDir, img.Punteros[gotDir], m.Memoria.Leer32(gotDir), m.StubDirs["_exit"], m.StubDirs["_glNormalPointer"])
+	fmt.Printf("UIKit delegate=%s ciclo=%v eventos=%d NSLog=%v\n",
+		m.HLE.Delegate, m.HLE.Ciclo, m.HLE.EventosBucle, m.Mensajes)
 	fmt.Printf("HLE llamadas=%v GL=%v selectores=%v objetos=%d UI=%v\n",
 		m.HLE.Llamadas, m.HLE.GLPunteros, m.HLE.Selectores, len(m.HLE.Objetos), m.HLE.UIActiva)
 	fmt.Printf("pasos=%d pc=0x%08X opcode=0x%08X desc=%s valida=%v motivo=%s modo64=%v simbolo=%s estado=%s error=%v terminada=%v svcs=%d enlazadas=%d\n",

@@ -7,6 +7,7 @@ package loader
 
 import (
 	"sort"
+	"strings"
 
 	"nucleo/core"
 )
@@ -28,6 +29,45 @@ var serviciosDyld = map[string]ServicioDyld{
 	"_memcpy":            {"LibSystem", core.SvcCopiar},
 	"_exit":              {"LibSystem", core.SvcSalir},
 	"_UIApplicationMain": {"UIKit", core.SvcUIApplicationMain},
+}
+
+// dependenciasHLE mapea dylibs conocidas a proveedores del núcleo. Es una
+// resolución estructural: no carga código de terceros, sólo declara qué
+// framework HLE atiende esa dependencia.
+var dependenciasHLE = []struct {
+	patron    string
+	proveedor string
+	servicio  uint32
+}{
+	{"libobjc.A.dylib", "Objective-C", core.SvcObjcMsgSend},
+	{"UIKit.framework", "UIKit", core.SvcUIApplicationMain},
+	{"Foundation.framework", "Foundation", core.SvcNSLog},
+	{"libSystem", "LibSystem", core.SvcCopiar},
+}
+
+// ResolverDependencias informa de cada dylib declarada por LC_LOAD_DYLIB.
+func ResolverDependencias(dependencias []string) []ResolucionDyld {
+	nombres := append([]string(nil), dependencias...)
+	sort.Strings(nombres)
+	resultado := make([]ResolucionDyld, 0, len(nombres))
+	vistos := make(map[string]bool, len(nombres))
+	for _, nombre := range nombres {
+		if vistos[nombre] {
+			continue
+		}
+		vistos[nombre] = true
+		proveedor, servicio, ok := "", uint32(0), false
+		for _, candidato := range dependenciasHLE {
+			if strings.Contains(nombre, candidato.patron) {
+				proveedor, servicio, ok = candidato.proveedor, candidato.servicio, true
+				break
+			}
+		}
+		resultado = append(resultado, ResolucionDyld{
+			Nombre: nombre, Proveedor: proveedor, Servicio: servicio, Resuelta: ok,
+		})
+	}
+	return resultado
 }
 
 // ResolucionDyld es el resultado observable de resolver un símbolo undefined.

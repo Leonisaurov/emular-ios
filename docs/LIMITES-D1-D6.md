@@ -49,9 +49,22 @@ tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 -run TestMaquinaCargaIPAPropi
 ok  	nucleo/maquina	0.070s
 ```
 
-- No se ejecutan IPA de terceros: haría falta un binario obtenido legalmente
-  y descifrado por su titular, y un `dyld` real con dependencias externas. El
-  proyecto no elude FairPlay ni distribuye binarios ajenos (`LEGAL.md`).
+- **D3 reabierta por el usuario**: además del IPA propio, `LC_LOAD_DYLIB` se
+  interpreta y sus dependencias se resuelven contra proveedores HLE; las
+  dylibs reconocidas activan su framework. Evidencia:
+
+```
+tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 -run TestMaquinaResuelveDependencias -v ./maquina
+```
+```
+--- PASS: TestMaquinaResuelveDependencias
+ok  	nucleo/maquina	0.084s
+```
+
+- Sigue sin ejecutarse un IPA de terceros: haría falta un binario obtenido
+  legalmente y descifrado por su titular, y un `dyld` real con dependencias
+  externas. El proyecto no elude FairPlay ni distribuye binarios ajenos
+  (`LEGAL.md`).
 
 ## D5 — intérprete para V1/V3 (recompilación a WASM diferida)
 

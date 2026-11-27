@@ -121,6 +121,33 @@ func TestCargadorDetectaMachO(t *testing.T) {
 	}
 }
 
+func TestLeerMachODependencias(t *testing.T) {
+	nombre := "/usr/lib/libobjc.A.dylib"
+	const cmdTam = 24
+	datos := make([]byte, 28+cmdTam+len(nombre)+1)
+	poner32(datos, 0, machoMagicLE)
+	poner32(datos, 4, cpuTypeARM)
+	poner32(datos, 12, 2)
+	poner32(datos, 16, 1)      // ncmds
+	poner32(datos, 20, cmdTam) // sizeofcmds
+	poner32(datos, 28, lcLoadDylib)
+	poner32(datos, 32, cmdTam)
+	poner32(datos, 36, cmdTam) // offset del nombre dentro de la orden
+	copy(datos[28+cmdTam:], nombre)
+
+	info, err := LeerMachO(datos)
+	if err != nil {
+		t.Fatalf("LeerMachO: %v", err)
+	}
+	if len(info.Dependencias) != 1 || info.Dependencias[0] != nombre {
+		t.Fatalf("dependencias = %+v", info.Dependencias)
+	}
+	resoluciones := ResolverDependencias(info.Dependencias)
+	if len(resoluciones) != 1 || !resoluciones[0].Resuelta || resoluciones[0].Proveedor != "Objective-C" {
+		t.Fatalf("resolución = %+v", resoluciones)
+	}
+}
+
 func TestLeerMachORechaza(t *testing.T) {
 	datos := machoDePrueba()
 	poner32(datos, 4, 0x0100000C) // CPU_TYPE_X86_64

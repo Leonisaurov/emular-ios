@@ -216,6 +216,37 @@ func TestMaquinaCargaIPAPropia(t *testing.T) {
 	}
 }
 
+func TestMaquinaResuelveDependencias(t *testing.T) {
+	nombre := "/System/Library/Frameworks/UIKit.framework/UIKit"
+	const cmdTam = 24
+	datos := make([]byte, 28+cmdTam+len(nombre)+1)
+	poner := func(off int, valor uint32) {
+		binary.LittleEndian.PutUint32(datos[off:off+4], valor)
+	}
+	poner(0, 0xCEFAEDFE)
+	poner(4, 12)
+	poner(12, 2)
+	poner(16, 1)
+	poner(20, cmdTam)
+	poner(28, 0xC)    // LC_LOAD_DYLIB
+	poner(32, cmdTam)
+	poner(36, cmdTam) // offset del nombre
+	copy(datos[28+cmdTam:], nombre)
+
+	m := Nueva(0x10000)
+	if err := m.Cargar(datos); err != nil {
+		t.Fatalf("cargar Mach-O con dependencia: %v", err)
+	}
+	snap := m.Instantanea()
+	if len(snap.Dependencias) != 1 || !snap.Dependencias[0].Resuelta ||
+		snap.Dependencias[0].Proveedor != "UIKit" {
+		t.Fatalf("dependencias = %+v", snap.Dependencias)
+	}
+	if m.Marcos["UIKit"] != "activo" {
+		t.Fatalf("UIKit = %q, esperado activo", m.Marcos["UIKit"])
+	}
+}
+
 func TestMaquinaCargaMachO(t *testing.T) {
 	// Mach-O mínimo de 32 bits: un segmento __TEXT con MOV r0,#42 y SVC #0.
 	const tamano = 28 + 56 + 24 + 8

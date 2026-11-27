@@ -16,9 +16,10 @@ const (
 	machoMagicBE = uint32(0xFEEDFACE)
 	cpuTypeARM   = uint32(12)
 
-	lcSegment = uint32(0x1)
-	lcSymtab  = uint32(0x2)
-	lcMain    = uint32(0x80000028)
+	lcSegment   = uint32(0x1)
+	lcSymtab    = uint32(0x2)
+	lcLoadDylib = uint32(0xC)
+	lcMain      = uint32(0x80000028)
 )
 
 // Errores específicos del lector Mach-O.
@@ -44,6 +45,7 @@ type MachOInfo struct {
 	Segmentos    []SegmentoMachO
 	Simbolos     map[string]uint32 // símbolos N_SECT resueltos
 	Indefinidos  []string          // símbolos N_UNDF pendientes de dyld
+	Dependencias []string          // dylibs de LC_LOAD_DYLIB
 	NumSimbolos  uint32            // entradas totales de LC_SYMTAB
 	Ordenes      uint32
 }
@@ -128,6 +130,24 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 			})
 			if nombre == "__TEXT" {
 				textDir = vmaddr
+			}
+		case lcLoadDylib:
+			if cmdsize < 24 {
+				return nil, fmt.Errorf("%w: LC_LOAD_DYLIB de %d bytes", ErrMachOOrden, cmdsize)
+			}
+			nombreOff := leer(offset + 8)
+			inicio := offset + nombreOff
+			if uint64(inicio) >= uint64(len(datos)) {
+				return nil, fmt.Errorf("%w: nombre de dylib fuera del fichero", ErrMachOOrden)
+			}
+			fin := uint32(len(datos))
+			nombre := string(datos[inicio:fin])
+			if corte := strings.IndexByte(nombre, 0); corte >= 0 {
+				nombre = nombre[:corte]
+			}
+			nombre = strings.TrimSpace(nombre)
+			if nombre != "" {
+				info.Dependencias = append(info.Dependencias, nombre)
 			}
 		case lcSymtab:
 			if cmdsize < 24 {
@@ -219,11 +239,12 @@ func (info *MachOInfo) AImagen() *Imagen {
 		simbolos[nombre] = dir
 	}
 	return &Imagen{
-		Entrada:     info.Entrada,
-		Modo:        "a32",
-		Segmentos:   segmentos,
-		Simbolos:    simbolos,
-		Indefinidos: append([]string(nil), info.Indefinidos...),
+		Entrada:      info.Entrada,
+		Modo:         "a32",
+		Segmentos:    segmentos,
+		Simbolos:     simbolos,
+		Indefinidos:  append([]string(nil), info.Indefinidos...),
+		Dependencias: append([]string(nil), info.Dependencias...),
 	}
 }
 

@@ -1,9 +1,11 @@
 # Registro de decisiones
 
 Estado de una decisión: `CONFIRMADA` (resuelta y confirmada por el usuario, con
-fecha). Las seis decisiones del registro están confirmadas: **D1–D6
-CONFIRMADA**. No queda ninguna decisión pendiente; las opciones no elegidas
-quedan diferidas, no rechazadas.
+fecha). Las seis decisiones del registro fueron confirmadas el 2026-11-27
+(**D1–D6 CONFIRMADA**). El mismo usuario autorizó después su **reapertura
+escalonada** («Todo, pero ve paso por paso, primero termina uno, y después te
+vas con lo demás»), por lo que D1, D3, D5 y D6 pasan a estar **REABIERTA** para
+trabajo posterior. D2 y D4 se mantienen confirmadas.
 
 | ID | decisión | estado | impacto | fecha |
 | --- | --- | --- | --- | --- |
@@ -31,9 +33,10 @@ producto, recompilación a WASM y hilos/workers.
 
 ## Preguntas abiertas
 
-No quedan decisiones abiertas: D1–D6 están `CONFIRMADA` y no se reabren. Lo que
-antes era opción pendiente es ahora **fase posterior**, no una decisión por
-tomar:
+D1, D3, D5 y D6 están **REABIERTA** por autorización explícita del usuario
+(2026-11-27): se trabajan una a la vez, cerrando cada una con evidencia antes
+de pasar a la siguiente. D2 y D4 siguen `CONFIRMADA`. Lo que antes era opción
+pendiente pasa a ser trabajo activo o fase posterior según ese orden:
 
 - **Recompilación a WASM (JIT)**: solo se propone si un benchmark la justifica;
   debe aportar evidencia antes de plantearse.
@@ -44,7 +47,19 @@ tomar:
 
 - Una decisión se marca como `CONFIRMADA` solo con la decisión del usuario y su
   fecha; sin esa evidencia, la fila no se da por resuelta.
-- Las seis decisiones vigentes no se reabren: los cambios de alcance se
-  registran como fases posteriores justificadas.
+- Las decisiones reabiertas (D1, D3, D5, D6) se cierran una a la vez con
+  evidencia; D2 y D4 no se reabren sin nueva autorización.
 - Toda decisión confirmada debe revisar su impacto en las fases y en los
   criterios de «hecho» de `VISION.md`.
+
+## Reapertura autorizada (2026-11-27)
+
+Pregunta: «¿Qué decisiones confirmadas (D1/D3/D5/D6) autorizas reabrir?».
+Respuesta literal del usuario: «Todo, pero ve paso por paso, primero termina
+uno, y después te vas con lo demás».
+
+Orden de trabajo elegido: **D3 primero** (dyld/frameworks e IPA propios),
+después D1, D5 y D6. Avance de D3: `LC_LOAD_DYLIB` se interpreta y sus
+dependencias se resuelven contra proveedores HLE (`loader/dyld.go`), con tests
+en `loader/macho_test.go` y `maquina/maquina_test.go`. El detalle de límites y
+evidencia está en [`LIMITES-D1-D6.md`](LIMITES-D1-D6.md).

@@ -15,6 +15,15 @@ func (m *Maquina) Resolver() {
 		return
 	}
 	m.Resoluciones = loader.ResolverDyld(m.Imagen.Indefinidos)
+	m.Dependencias = loader.ResolverDependencias(m.Imagen.Dependencias)
+	for _, dependencia := range m.Dependencias {
+		if dependencia.Resuelta {
+			m.Marcos[dependencia.Proveedor] = "activo"
+			m.Diag.Evento("dyld", "dependencia "+dependencia.Nombre+" -> "+dependencia.Proveedor)
+		} else {
+			m.Diag.Evento("dyld", "dependencia "+dependencia.Nombre+" sin proveedor HLE")
+		}
+	}
 	for _, resolucion := range m.Resoluciones {
 		if resolucion.Resuelta {
 			m.Diag.Evento("dyld", fmt.Sprintf("%s resuelto por %s (svc #%d)",

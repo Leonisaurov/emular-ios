@@ -61,6 +61,7 @@ type Maquina struct {
 	Mensajes   []string
 	Marcos      map[string]string
 	Resoluciones []loader.ResolucionDyld
+	Dependencias []loader.ResolucionDyld
 	Trampolinas  map[uint32]string // número SVC (>= SvcDyldBase) -> símbolo
 	StubDirs     map[string]uint32 // símbolo -> dirección de su trampolina
 	Ligadas      map[string]bool   // enlace perezoso ya realizado
@@ -86,6 +87,7 @@ type Instantanea struct {
 	Mensajes      []string          `json:"mensajes"`
 	Marcos        map[string]string          `json:"marcos"`
 	Resoluciones  []loader.ResolucionDyld    `json:"resoluciones"`
+	Dependencias  []loader.ResolucionDyld    `json:"dependencias"`
 	Resueltas     int                        `json:"resueltas"`
 	DyldStubs     map[string]string          `json:"dyld_stubs"`
 	Ligadas       []string                   `json:"ligadas"`
@@ -110,6 +112,7 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.Mensajes = nil
 	m.Marcos = marcosIniciales()
 	m.Resoluciones = nil
+	m.Dependencias = nil
 	m.Trampolinas = make(map[uint32]string)
 	m.StubDirs = make(map[string]uint32)
 	m.Ligadas = make(map[string]bool)
@@ -389,6 +392,7 @@ func (m *Maquina) Instantanea() Instantanea {
 		snap.Marcos[nombre] = estado
 	}
 	snap.Resoluciones = append([]loader.ResolucionDyld(nil), m.Resoluciones...)
+	snap.Dependencias = append([]loader.ResolucionDyld(nil), m.Dependencias...)
 	for _, resolucion := range snap.Resoluciones {
 		if resolucion.Resuelta {
 			snap.Resueltas++

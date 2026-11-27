@@ -14,7 +14,8 @@ type Imagen struct {
 	Modo        string // "a32" (por defecto) o "thumb16"
 	Segmentos   map[uint32][]byte
 	Simbolos    map[string]uint32
-	Indefinidos []string // símbolos N_UNDF que dyld debe resolver
+	Indefinidos  []string // símbolos N_UNDF que dyld debe resolver
+	Dependencias []string // dylibs declaradas por LC_LOAD_DYLIB
 }
 
 // Cargador separa la interpretación del formato (Cargar) del mapado en

@@ -337,10 +337,15 @@ acceso bajo 0x141 desde PC 0x9F122 base=0x1 delta=320 thumb=true
 
   Es decir, la base no es un puntero sino el valor `1` cargado por
   `movs r1,#1` en `0x9F0FE`; la estructura que la app lee desde `[r5]` no
-  contiene el puntero que espera. La vía concreta es corregir esa estructura
-  (posiblemente un objeto HLE de UIAccelerometer), no parchear la dirección
-  `0x141`. No se afirma imagen visible ni app jugable. El proyecto no elude
-  FairPlay (`LEGAL.md`).
+  contiene el puntero que espera.
+- **Causa raíz corregida**: esos `0xF000 Exxx` no eran coprocesador: son
+  **`BLX inmediato` Thumb→ARM** y mi regla de coprocesador los opacaba. Además
+  el cálculo del destino usaba J1/J2 en vez de `I1=NOT(J1 XOR S)` e
+  `I2=NOT(J2 XOR S)`, por lo que la llamada ARM caía en `__LINKEDIT`. Con
+  ambas correcciones el IPA supera `sio2CheckCertificate` y ejecuta sin error
+  800.000 pasos (`pc=0x1AB2A0`), y a 958.216 pasos llega a otra laguna
+  (`escritura en PC desde procesamiento de datos`). No se afirma imagen
+  visible ni app jugable. El proyecto no elude FairPlay (`LEGAL.md`).
 - **Evento cooperativo implementado**: `SvcEventoFin` (11) permite entregar
   un IMP con pila propia y restaurar registros, PC, LR, SP **y el estado
   Thumb/ARM** al volver (`TestEventoTemporizadorPreservaMarco`). Los eventos

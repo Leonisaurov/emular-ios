@@ -102,10 +102,16 @@ func main() {
 			fmt.Printf("entrada cert desde=0x%X lr=0x%X r0=0x%X sp=0x%X\n",
 				anterior, m.Registros.R[14], m.Registros.R[0], m.Registros.R[13])
 		}
+		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9F0FC && pc <= 0x9F126 {
+			fmt.Printf("acel pc=0x%X hw=0x%X r0=0x%X r1=0x%X r4=0x%X r5=0x%X r6=0x%X [r5]=0x%X\n",
+				pc, m.Memoria.Leer16(pc), m.Registros.R[0], m.Registros.R[1],
+				m.Registros.R[4], m.Registros.R[5], m.Registros.R[6], m.Memoria.Leer32(m.Registros.R[5]))
+		}
 		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9EB80 && pc <= 0x9ECE0 {
-			fmt.Printf("certsp pc=0x%X hw=0x%X thumb=%v sp=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X lr=0x%X\n",
+			fmt.Printf("certsp pc=0x%X hw=0x%X thumb=%v sp=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r5=0x%X r6=0x%X lr=0x%X\n",
 				pc, m.Memoria.Leer16(pc), m.CPU.Thumb, m.Registros.R[13], m.Registros.R[0],
-				m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[14])
+				m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[5],
+				m.Registros.R[6], m.Registros.R[14])
 		}
 		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9EC10 && pc <= 0x9EC24 {
 			fmt.Printf("cert pc=0x%X hw=0x%X thumb=%v r0=0x%X r1=0x%X r2=0x%X r3=0x%X lr=0x%X\n",

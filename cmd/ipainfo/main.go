@@ -84,12 +84,14 @@ func main() {
 		}
 	}
 	fmt.Printf("rebases=%d relocaciones=%d\n", len(maq.Rebases), len(maq.Relocaciones))
-	if len(os.Args) > 2 && len(maq.Relocaciones) > 0 {
-		for i, r := range maq.Relocaciones {
-			if i >= 4 {
-				break
+	if len(os.Args) > 2 {
+		if objetivo, err := strconv.ParseUint(os.Args[2], 0, 32); err == nil {
+			for i, r := range maq.Relocaciones {
+				if i >= 4 || r.Dir < uint32(objetivo)-0x20 || r.Dir > uint32(objetivo)+0x20 {
+					continue
+				}
+				fmt.Printf("reloc[%d]=0x%X %s\n", i, r.Dir, r.Simbolo)
 			}
-			fmt.Printf("reloc[%d]=0x%X %s\n", i, r.Dir, r.Simbolo)
 		}
 	}
 	for i, dir := range maq.Rebases {

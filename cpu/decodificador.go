@@ -759,7 +759,8 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Valida:    true,
 		}
 	}
-	if primera>>12 == 0xF && segunda>>12 >= 0xE && segunda&0x1000 == 0 {
+	if primera>>12 == 0xF && segunda>>12 >= 0xE && segunda&0x1000 == 0 &&
+		segunda&0xD001 != 0xC000 { // no opacar BLX inmediato a ARM
 		return Instruccion{
 			Operacion: OperacionCoproc,
 			Tamano:    4,
@@ -1081,9 +1082,11 @@ func decodificarThumb(palabra uint32) Instruccion {
 			bitS := uint32((primera >> 10) & 1)
 			j1 := uint32((segunda >> 13) & 1)
 			j2 := uint32((segunda >> 11) & 1)
+			i1 := 1 ^ (j1 ^ bitS) // ARM: I1 = NOT(J1 XOR S)
+			i2 := 1 ^ (j2 ^ bitS)
 			imm10H := uint32((segunda >> 1) & 0x3FF)
 			imm10L := uint32(primera & 0x3FF)
-			imm := int32((bitS << 24) | (j1 << 23) | (j2 << 22) |
+			imm := int32((bitS << 24) | (i1 << 23) | (i2 << 22) |
 				(imm10H << 12) | (imm10L << 2))
 			if imm&(1<<25) != 0 {
 				imm -= 1 << 26

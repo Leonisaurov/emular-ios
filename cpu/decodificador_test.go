@@ -133,20 +133,22 @@ func TestOpcodesDelIPAReal(t *testing.T) {
 	if !addR7.Valida || addR7.Operacion != OperacionADD || addR7.Rd != 7 || addR7.Inmediato != 0x14 {
 		t.Fatalf("ADD r7, SP, #0x14 = %+v", addR7)
 	}
-	// 0xF79DEC70 es de la familia de coprocesador Thumb-2 0xF7Ex observada
-	// en el IPA real (ARM ARM 6.9, op1=11 op2=1xxxxxx).
-	coproc := thumb.Decodificar(0xEC70F79D)
-	if !coproc.Valida || coproc.Operacion != OperacionCoproc || coproc.Tamano != 4 {
-		t.Fatalf("coprocesador Thumb-2 = %+v", coproc)
+	// 0xF79DEC70 también es BLX inmediato Thumb->ARM en el IPA real.
+	blxPrincipal := thumb.Decodificar(0xEC70F79D)
+	if !blxPrincipal.Valida || blxPrincipal.Operacion != OperacionBLX ||
+		!blxPrincipal.DestinoARM || blxPrincipal.Tamano != 4 {
+		t.Fatalf("BLX a ARM 0xEC70F79D = %+v", blxPrincipal)
 	}
 
-	// 0xE9F4F000 lleva 0xF000 en la primera media palabra: es coprocesador
-	// Thumb-2, no STM.W (ese prefijo debe ir en hw1).
-	for _, palabra := range []uint32{0xE9F4F000, 0xF000EEB8} {
-		cop := thumb.Decodificar(palabra)
-		if !cop.Valida || cop.Operacion != OperacionCoproc {
-			t.Fatalf("coprocesador 0x%X = %+v", palabra, cop)
-		}
+	// 0xE9F4F000 es BLX inmediato Thumb->ARM (hw1=0xF000, hw2 patrón 0xCxxx).
+	blx2 := thumb.Decodificar(0xE9F4F000)
+	if !blx2.Valida || blx2.Operacion != OperacionBLX || !blx2.DestinoARM {
+		t.Fatalf("BLX a ARM 0xE9F4F000 = %+v", blx2)
+	}
+	// En cambio 0xF000EEB8 tiene el prefijo 0xEE en hw1: es coprocesador.
+	cop2 := thumb.Decodificar(0xF000EEB8)
+	if !cop2.Valida || cop2.Operacion != OperacionCoproc {
+		t.Fatalf("coprocesador 0xF000EEB8 = %+v", cop2)
 	}
 	// En cambio hw1=0xE8E4, hw2=0xF000 sí es LDM.W r4, {r12-r15}.
 	ldm := thumb.Decodificar(0xF000E8E4)

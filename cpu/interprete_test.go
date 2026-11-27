@@ -225,7 +225,7 @@ func TestLdrYStr(t *testing.T) {
 }
 
 func TestInstruccionNoImplementada(t *testing.T) {
-	i, eventos, _ := nuevoEscenario(t, 0xE6000000) // familia 011: no soportada
+	i, eventos, _ := nuevoEscenario(t, 0xEE000000) // familia de coprocesador: no soportada
 	i.Registros.R[0] = 0x11
 
 	if err := i.Paso(); !errors.Is(err, ErrNoImplementado) {

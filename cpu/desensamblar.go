@@ -37,6 +37,10 @@ var nombresOperacion = map[Operacion]string{
 	OperacionSTRH:           "strh",
 	OperacionLDM:            "ldm",
 	OperacionSTM:            "stm",
+	OperacionLDRSB:          "ldrsb",
+	OperacionLDRSH:          "ldrsh",
+	OperacionMRS:            "mrs",
+	OperacionMSR:            "msr",
 }
 
 func nombreRegistro(reg uint8) string {
@@ -87,6 +91,9 @@ func Desensamblar(palabra uint32, thumb bool) string {
 
 	switch instr.Operacion {
 	case OperacionB, OperacionBL:
+		if instr.SegundoHalfword && instr.Operacion == OperacionB {
+			nombre = "b.w"
+		}
 		if instr.Condicion != 0xE && thumb {
 			nombre += strings.ToLower(nombreCondicion(instr.Condicion))
 		}
@@ -101,7 +108,11 @@ func Desensamblar(palabra uint32, thumb bool) string {
 		operandos = append(operandos, nombreRegistro(instr.Rm))
 	case OperacionSVC:
 		operandos = append(operandos, fmt.Sprintf("#%d", instr.Inmediato))
-	case OperacionLDR, OperacionSTR, OperacionLDRB, OperacionSTRB, OperacionLDRH, OperacionSTRH:
+	case OperacionMRS:
+		operandos = append(operandos, nombreRegistro(instr.Rd), "cpsr")
+	case OperacionMSR:
+		operandos = append(operandos, fmt.Sprintf("cpsr_f%x", instr.CampoCPSR), nombreRegistro(instr.Rm))
+	case OperacionLDR, OperacionSTR, OperacionLDRB, OperacionSTRB, OperacionLDRH, OperacionSTRH, OperacionLDRSB, OperacionLDRSH:
 		operandos = append(operandos, nombreRegistro(instr.Rd))
 		base := nombreRegistro(instr.Rn)
 		if instr.Desplazamiento == 0 && !instr.EscribirBase {

@@ -46,7 +46,7 @@ func TestDecodificadorRechazaFueraDelSubconjunto(t *testing.T) {
 	// posterior/con writeback pasaron a estar soportados; la lista se limita
 	// a opcodes realmente fuera del subconjunto (cond 0xF, familias 011/110,
 	// BX mal formado y UDF Thumb).
-	for _, palabra := range []uint32{0xFF000000, 0xE6000000, 0xEC000000, 0xE12FFF20} {
+	for _, palabra := range []uint32{0xFF000000, 0xEE000000, 0xEC000000, 0xED000000} {
 		instr := decodificador.Decodificar(palabra)
 		if instr.Valida {
 			t.Fatalf("palabra 0x%08X se decodificó como válida: %+v", palabra, instr)

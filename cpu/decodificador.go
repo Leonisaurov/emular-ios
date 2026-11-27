@@ -46,6 +46,10 @@ const (
 	OperacionSTRH
 	OperacionLDM
 	OperacionSTM
+	OperacionLDRSB
+	OperacionLDRSH
+	OperacionMRS
+	OperacionMSR
 )
 
 // TipoOperando indica cómo obtener el segundo operando de una instrucción.
@@ -84,11 +88,14 @@ type Instruccion struct {
 	Desplazamiento  int32  // bytes en saltos, desplazamiento con signo en memoria
 	Ancho           uint8  // 1, 2 o 4 bytes en accesos a memoria
 	RLista          uint16 // máscara de registros en LDM/STM
+	CampoCPSR       uint8  // máscara de campos en MSR
+	ConSigno        bool   // LDRSB/LDRSH: extender el valor leído
 	ActualizarFlags bool
 	EscribirBase    bool // writeback de la dirección base
 	PostIndexado    bool // indexación posterior (la base se escribe siempre)
 	PorRegistro     bool // la cantidad del desplazamiento sale de Rs
-	SegundoHalfword bool // BL Thumb necesita la segunda media palabra
+	OffsetRegistro  bool // la dirección usa un registro desplazado (Rm/Rs)
+	SegundoHalfword bool // BL o B.W Thumb necesita la segunda media palabra
 	Valida          bool
 	Motivo          string // explicación cuando Valida es falsa
 }
@@ -149,6 +156,42 @@ func decodificarA32(palabra uint32) Instruccion {
 		}
 	}
 
+	// MRS: cond 00010 R 00 1111 Rd 0000 0000 0000. El bit R distingue
+	// CPSR/SPSR; este núcleo no conserva SPSR y devuelve CPSR en ambos casos.
+	if palabra&0x0FFF0FFF == 0x010F0000 {
+		rd := uint8((palabra >> 12) & 0xF)
+		if rd == 15 {
+			return noImplementada(4, "MRS sobre PC")
+		}
+		return Instruccion{
+			Operacion: OperacionMRS,
+			Tipo:      OperandoRegistro,
+			Tamano:    4,
+			Condicion: cond,
+			Rd:        rd,
+			Valida:    true,
+		}
+	}
+
+	// MSR (registro): cond 0001 0 R 10 campo 1111 0000 0000 Rm.
+	if (palabra>>24)&0xF == 0x1 && (palabra>>22)&0x3 == 0 &&
+		(palabra>>21)&0x1 == 1 && (palabra>>20)&0x1 == 0 &&
+		(palabra>>12)&0xF == 0xF {
+		rm := uint8(palabra & 0xF)
+		if rm == 15 {
+			return noImplementada(4, "MSR desde PC")
+		}
+		return Instruccion{
+			Operacion: OperacionMSR,
+			Tipo:      OperandoRegistro,
+			Tamano:    4,
+			Condicion: cond,
+			Rm:        rm,
+			CampoCPSR: uint8((palabra >> 16) & 0xF),
+			Valida:    true,
+		}
+	}
+
 	// MUL / MLA: 000000 A S Rd Ra Rs 1001 Rm.
 	if palabra&0x0FC000F0 == 0x00000090 {
 		rd := uint8((palabra >> 16) & 0xF)
@@ -176,11 +219,19 @@ func decodificarA32(palabra uint32) Instruccion {
 		}
 	}
 
+	// Transferencias de media palabra / con signo (0001 U 1 ...). Se comprueba
+	// antes del procesamiento de datos porque comparte los bits 27..25 = 000.
+	if (palabra>>24)&0xF == 0x1 && (palabra>>21)&0x7 == 0x6 && (palabra>>25)&0x1 == 0 {
+		return decodificarMediaPalabra(palabra, cond)
+	}
+
 	switch (palabra >> 25) & 0x7 {
 	case 0: // procesamiento de datos con registro desplazado
 		return decodificarDatosRegistro(palabra, cond)
 	case 1: // procesamiento de datos con inmediato
 		return decodificarDatosInmediato(palabra, cond)
+	case 3: // carga/almacenamiento con desplazamiento de registro
+		return decodificarCargaRegistro(palabra, cond)
 	case 4: // LDM / STM
 		return decodificarBloque(palabra, cond)
 	case 5: // salto
@@ -368,6 +419,121 @@ func decodificarCargaAlmacenamiento(palabra uint32, cond uint8) Instruccion {
 	}
 }
 
+// decodificarCargaRegistro cubre la familia 011: la dirección es Rn más un
+// registro desplazado, con pre/post-indexación y writeback opcionales.
+func decodificarCargaRegistro(palabra uint32, cond uint8) Instruccion {
+	p := (palabra>>24)&0x1 == 1
+	u := (palabra>>23)&0x1 == 1
+	byteeo := (palabra>>22)&0x1 == 1
+	writeback := (palabra>>21)&0x1 == 1
+	esCarga := (palabra>>20)&0x1 == 1
+	rn := uint8((palabra >> 16) & 0xF)
+	rt := uint8((palabra >> 12) & 0xF)
+	cantidad := uint32((palabra >> 7) & 0x1F) // campo de desplazamiento
+	turno := uint8((palabra >> 5) & 0x3)
+	rm := uint8(palabra & 0xF) // registro con el desplazamiento
+
+	if rt == 15 || rm == 15 {
+		return noImplementada(4, "carga con registro de desplazamiento PC")
+	}
+	if writeback && rn == rm {
+		return noImplementada(4, "writeback con el registro de desplazamiento como base")
+	}
+	if !p {
+		writeback = true
+	}
+
+	operacion := OperacionSTR
+	ancho := uint8(4)
+	if byteeo {
+		ancho = 1
+		if esCarga {
+			operacion = OperacionLDRB
+		} else {
+			operacion = OperacionSTRB
+		}
+	} else if esCarga {
+		operacion = OperacionLDR
+	}
+
+	signo := int32(1)
+	if !u {
+		signo = -1
+	}
+	return Instruccion{
+		Operacion:       operacion,
+		Tamano:          4,
+		Condicion:       cond,
+		Rd:              rt,
+		Rn:              rn,
+		Rm:              rm,
+		Inmediato:       cantidad,
+		Turno:           turno,
+		Desplazamiento:  signo,
+		Ancho:           ancho,
+		OffsetRegistro:  true,
+		EscribirBase:    writeback,
+		PostIndexado:    !p,
+		Valida:          true,
+	}
+}
+
+// decodificarMediaPalabra cubre STRH, LDRH, LDRSB y LDRSH en sus formas
+// inmediata y con registro de desplazamiento.
+func decodificarMediaPalabra(palabra uint32, cond uint8) Instruccion {
+	u := (palabra>>23)&0x1 == 1
+	esCarga := (palabra>>20)&0x1 == 1
+	rn := uint8((palabra >> 16) & 0xF)
+	rt := uint8((palabra >> 12) & 0xF)
+	tipo := uint8((palabra >> 5) & 0x3)
+	registroOffset := palabra&0x00000FF0 == 0x00000FB0
+
+	if rt == 15 {
+		return noImplementada(4, "media palabra sobre PC")
+	}
+
+	operacion := OperacionSTRH
+	ancho := uint8(2)
+	conSigno := false
+	if esCarga {
+		switch tipo {
+		case 2:
+			operacion, ancho, conSigno = OperacionLDRSB, 1, true
+		case 3:
+			operacion, conSigno = OperacionLDRSH, true
+		default:
+			operacion = OperacionLDRH
+		}
+	}
+
+	instr := Instruccion{
+		Operacion:  operacion,
+		Tamano:     4,
+		Condicion:  cond,
+		Rd:         rt,
+		Rn:         rn,
+		Ancho:      ancho,
+		ConSigno:   conSigno,
+		Valida:     true,
+	}
+	if registroOffset {
+		instr.Rm = uint8(palabra & 0xF)
+		instr.OffsetRegistro = true
+		instr.Desplazamiento = 1
+		if !u {
+			instr.Desplazamiento = -1
+		}
+		return instr
+	}
+	offset := ((palabra >> 8) & 0xF) << 4
+	offset |= palabra & 0xF
+	instr.Desplazamiento = int32(offset)
+	if !u {
+		instr.Desplazamiento = -int32(offset)
+	}
+	return instr
+}
+
 func decodificarBloque(palabra uint32, cond uint8) Instruccion {
 	p := (palabra>>24)&0x1 == 1
 	u := (palabra>>23)&0x1 == 1
@@ -430,27 +596,35 @@ func decodificarThumb(palabra uint32) Instruccion {
 	primera := uint16(palabra)
 	segunda := uint16(palabra >> 16)
 
-	// Prefijos de 32 bits: 11111 siempre sin soporte; 11110 es BL si la
-	// segunda media palabra es válida (11 J1 1 J2 imm11).
+	// Prefijos de 32 bits: 11111 sin soporte; 11110 admite BL (11 J1 1 J2
+	// imm11) y B.W (10 J1 0 J2 imm11).
 	if primera>>11 >= 0b11111 {
 		return noImplementada(4, "Thumb-2 de 32 bits no soportado")
 	}
 	if primera>>11 == 0b11110 {
-		if segunda>>14 != 0b11 || (segunda>>12)&1 == 0 {
-			return noImplementada(4, "BL Thumb con segunda media palabra inválida")
+		esBL := (segunda>>14)&0x3 == 0b11 && (segunda>>12)&1 == 1
+		esBW := (segunda>>14)&0x3 == 0b10 && (segunda>>12)&1 == 0
+		if !esBL && !esBW {
+			return noImplementada(4, "prefijo Thumb de 32 bits inválido o no soportado")
 		}
-		s := uint32((primera>>10)&1) << 24
-		j1 := uint32((segunda>>13)&1) << 23
-		j2 := uint32((segunda>>11)&1) << 22
+		bitS := uint32((primera >> 10) & 1)
+		s := bitS << 24
+		// ARM: I1 = NOT(J1 XOR S), I2 = NOT(J2 XOR S).
+		j1 := (1 ^ ((uint32(segunda>>13) & 1) ^ bitS)) << 23
+		j2 := (1 ^ ((uint32(segunda>>11) & 1) ^ bitS)) << 22
 		imm10 := uint32(primera&0x3FF) << 12
 		imm11 := uint32(segunda&0x7FF) << 1
+		operacion := OperacionB
+		if esBL {
+			operacion = OperacionBL
+		}
 		return Instruccion{
-			Operacion:      OperacionBL,
-			Tamano:         4,
-			Condicion:      0xE,
-			Desplazamiento: extenderFirma(s|j1|j2|imm10|imm11, 25),
+			Operacion:       operacion,
+			Tamano:          4,
+			Condicion:       0xE,
+			Desplazamiento:  extenderFirma(s|j1|j2|imm10|imm11, 25),
 			SegundoHalfword: true,
-			Valida:         true,
+			Valida:          true,
 		}
 	}
 
@@ -648,6 +822,36 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Rn:             uint8((primera >> 3) & 0x7),
 			Desplazamiento: int32(uint32((primera>>6)&0x1F) * 2),
 			Ancho:          2,
+			Valida:         true,
+		}
+	}
+
+	// Carga/almacenamiento con desplazamiento de registro (0101 op Rm Rn Rt):
+	// 00 STRH, 01 LDRSB, 10 LDRH, 11 LDRSH.
+	if primera>>12 == 0b0101 {
+		op := (primera >> 10) & 0x3
+		operacion := OperacionSTRH
+		ancho := uint8(2)
+		conSigno := false
+		switch op {
+		case 1:
+			operacion, ancho, conSigno = OperacionLDRSB, 1, true
+		case 2:
+			operacion = OperacionLDRH
+		case 3:
+			operacion, conSigno = OperacionLDRSH, true
+		}
+		return Instruccion{
+			Operacion:      operacion,
+			Tamano:         2,
+			Condicion:      0xE,
+			Rd:             uint8(primera & 0x7),
+			Rn:             uint8((primera >> 3) & 0x7),
+			Rm:             uint8((primera >> 6) & 0x7),
+			Desplazamiento: 1,
+			Ancho:          ancho,
+			ConSigno:       conSigno,
+			OffsetRegistro: true,
 			Valida:         true,
 		}
 	}

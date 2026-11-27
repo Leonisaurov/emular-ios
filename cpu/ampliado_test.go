@@ -91,7 +91,7 @@ func TestThumbBLYBX(t *testing.T) {
 	eventos := &core.RegistroEventos{}
 	mem := core.NuevaMemoriaPlana(0x1000, eventos)
 	mem.Escribir16(0x00, 0xF000) // primer halfword de BL
-	mem.Escribir16(0x02, 0xD00E) // segundo halfword: destino 0x20
+	mem.Escribir16(0x02, 0xF80E) // J1=J2=1 -> I1=I2=0; destino 0x20
 	mem.Escribir16(0x04, 0xDF00) // SVC #0 al volver
 	mem.Escribir16(0x20, 0x2007) // MOVS r0, #7
 	mem.Escribir16(0x22, 0x4770) // BX lr
@@ -101,8 +101,8 @@ func TestThumbBLYBX(t *testing.T) {
 	if err := i.Paso(); err != nil { // BL
 		t.Fatalf("BL Thumb: %v", err)
 	}
-	if i.Registros.R[15] != 0x20 || i.Registros.R[14] != 0x03 {
-		t.Fatalf("BL: PC=0x%X LR=0x%X, esperados 0x20 y 0x03", i.Registros.R[15], i.Registros.R[14])
+	if i.Registros.R[15] != 0x20 || i.Registros.R[14] != 0x05 {
+		t.Fatalf("BL: PC=0x%X LR=0x%X, esperados 0x20 y 0x05", i.Registros.R[15], i.Registros.R[14])
 	}
 	if err := i.Paso(); err != nil { // MOVS r0, #7
 		t.Fatalf("MOV Thumb en subrutina: %v", err)
@@ -113,8 +113,8 @@ func TestThumbBLYBX(t *testing.T) {
 	if err := i.Paso(); err != nil { // BX lr
 		t.Fatalf("BX: %v", err)
 	}
-	if i.Registros.R[15] != 0x02 || !i.Thumb {
-		t.Fatalf("BX: PC=0x%X Thumb=%v, esperados 0x02 y true", i.Registros.R[15], i.Thumb)
+	if i.Registros.R[15] != 0x04 || !i.Thumb {
+		t.Fatalf("BX: PC=0x%X Thumb=%v, esperados 0x04 y true", i.Registros.R[15], i.Thumb)
 	}
 	if err := i.Paso(); err != nil { // SVC al volver
 		t.Fatalf("SVC Thumb: %v", err)

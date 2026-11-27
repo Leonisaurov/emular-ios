@@ -1,6 +1,7 @@
 package maquina
 
 import (
+	"encoding/binary"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -114,6 +115,63 @@ func TestDemoArchivoBloque(t *testing.T) {
 	valor, ok := m.LeerSimbolo("resultado")
 	if !ok || valor != 0x33 {
 		t.Fatalf("LDM/STM = 0x%X (ok=%v), esperado 0x33", valor, ok)
+	}
+}
+
+func TestMaquinaCargaMachO(t *testing.T) {
+	// Mach-O mínimo de 32 bits: un segmento __TEXT con MOV r0,#42 y SVC #0.
+	const tamano = 28 + 56 + 24 + 8
+	datos := make([]byte, tamano)
+	poner := func(offset int, valor uint32) {
+		binary.LittleEndian.PutUint32(datos[offset:offset+4], valor)
+	}
+	poner(0, 0xCEFAEDFE) // MH_MAGIC little-endian
+	poner(4, 12)         // CPU_TYPE_ARM
+	poner(12, 2)         // MH_EXECUTE
+	poner(16, 2)         // ncmds
+	poner(20, 56+24)     // sizeofcmds
+	poner(28, 1)         // LC_SEGMENT
+	poner(32, 56)
+	copy(datos[36:52], "__TEXT")
+	poner(52, 0x8000)  // vmaddr
+	poner(56, 0x100)   // vmsize
+	poner(60, 108)     // fileoff
+	poner(64, 8)       // filesize
+	poner(84, 0x80000028) // LC_MAIN
+	poner(88, 24)
+	poner(108, 0xE3A0002A)
+	poner(112, 0xEF000000)
+
+	m := Nueva(0x10000)
+	if err := m.Cargar(datos); err != nil {
+		t.Fatalf("cargar Mach-O: %v", err)
+	}
+	if err := m.Ejecutar(10); err != nil {
+		t.Fatalf("ejecutar Mach-O: %v", err)
+	}
+	if m.Registros.R[0] != 42 || !m.Instantanea().Terminada {
+		t.Fatalf("r0=0x%X terminada=%v", m.Registros.R[0], m.Instantanea().Terminada)
+	}
+}
+
+func TestServiciosHLE(t *testing.T) {
+	m := ejecutarDemo(t, "servicios")
+	tick, ok := m.LeerSimbolo("tick")
+	if !ok || tick != 3 {
+		t.Fatalf("tick = 0x%X (ok=%v), esperado 3", tick, ok)
+	}
+	if m.Memoria.Leer8(0x110) != 0x5A {
+		t.Fatalf("copia HLE = 0x%X, esperado 0x5A", m.Memoria.Leer8(0x110))
+	}
+	if m.Marcos["WebKit"] != "activo" {
+		t.Fatalf("WebKit = %q, esperado activo", m.Marcos["WebKit"])
+	}
+	if len(m.SVCs) != 4 || m.SVCs[0] != SvcTick || m.SVCs[1] != SvcCopiar || m.SVCs[2] != SvcMarco {
+		t.Fatalf("SVCs = %v, esperados [3 4 5 0]", m.SVCs)
+	}
+	snap := m.Instantanea()
+	if snap.Marcos["UIKit"] != "activo" || snap.Marcos["CoreLocation"] != "diferido" {
+		t.Fatalf("marcos en instantánea = %+v", snap.Marcos)
 	}
 }
 

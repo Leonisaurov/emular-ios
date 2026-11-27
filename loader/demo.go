@@ -129,6 +129,11 @@ func (c *Cargador) Cargar(datos []byte) (*Imagen, error) {
 	if len(datos) == 0 {
 		return nil, fmt.Errorf("%w: documento vacío", ErrJSONInvalido)
 	}
+	// Un Mach-O de 32 bits se traduce a imagen antes de aplicarse a memoria.
+	// El formato JSON sigue siendo la vía principal para las demos propias.
+	if EsMachO(datos) {
+		return CargarMachO(datos)
+	}
 
 	var doc demoJSON
 	if err := json.Unmarshal(datos, &doc); err != nil {

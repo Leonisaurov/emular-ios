@@ -130,11 +130,15 @@ func (i *Interpretador) Paso() error {
 	case OperacionBX:
 		i.ejecutarBX(instruccion, pcOperando)
 		return nil
-	case OperacionLDR, OperacionSTR, OperacionLDRB, OperacionSTRB, OperacionLDRH, OperacionSTRH:
+	case OperacionLDR, OperacionSTR, OperacionLDRB, OperacionSTRB, OperacionLDRH, OperacionSTRH, OperacionLDRSB, OperacionLDRSH:
 		if err := i.ejecutarMemoria(instruccion, pcOperando); err != nil {
 			i.avanzarDesde(base, instruccion.Tamano)
 			return err
 		}
+	case OperacionMRS:
+		i.Registros.R[instruccion.Rd] = i.Registros.CPSR
+	case OperacionMSR:
+		i.escribirCPSR(instruccion.CampoCPSR, i.Registros.R[instruccion.Rm])
 	case OperacionLDM, OperacionSTM:
 		if err := i.ejecutarBloque(instruccion, pcOperando); err != nil {
 			i.avanzarDesde(base, instruccion.Tamano)
@@ -235,7 +239,7 @@ func (i *Interpretador) ejecutarMultiplicacion(instr Instruccion, _ uint32) {
 func (i *Interpretador) ejecutarSalto(instr Instruccion, base, pcOperando uint32) {
 	if instr.Operacion == OperacionBL {
 		if i.Thumb && instr.SegundoHalfword {
-			i.Registros.R[14] = (base + 2) | 1 // vuelta a Thumb
+			i.Registros.R[14] = (base + instr.Tamano) | 1 // dirección siguiente, en Thumb
 		} else {
 			i.Registros.R[14] = base + instr.Tamano
 		}
@@ -255,7 +259,16 @@ func (i *Interpretador) ejecutarBX(instr Instruccion, pcOperando uint32) {
 
 func (i *Interpretador) ejecutarMemoria(instr Instruccion, pcOperando uint32) error {
 	direccionBase := i.leerRegistro(instr.Rn, pcOperando)
-	direccion := uint32(int32(direccionBase) + instr.Desplazamiento)
+	desplazamiento := instr.Desplazamiento
+	if instr.OffsetRegistro {
+		valor := i.Registros.R[instr.Rm]
+		if instr.Tamano == 4 { // A32 aplica además un desplazamiento inmediato
+			valor, _ = desplazar(valor, instr.Turno, instr.Inmediato, 0)
+		}
+		desplazamiento = int32(valor) * instr.Desplazamiento
+	}
+
+	direccion := uint32(int32(direccionBase) + desplazamiento)
 	if instr.PostIndexado {
 		// En indexación posterior el acceso usa la base original; el
 		// desplazamiento sólo actualiza la base al terminar.
@@ -272,9 +285,10 @@ func (i *Interpretador) ejecutarMemoria(instr Instruccion, pcOperando uint32) er
 	}
 
 	operacion := map[uint8]string{1: "bytes", 2: "media", 4: "palabra"}[ancho]
-	if instr.Operacion == OperacionLDR || instr.Operacion == OperacionLDRB || instr.Operacion == OperacionLDRH {
+	switch instr.Operacion {
+	case OperacionLDR, OperacionLDRB, OperacionLDRH, OperacionLDRSB, OperacionLDRSH:
 		operacion = "lectura" + operacion
-	} else {
+	default:
 		operacion = "escritura" + operacion
 	}
 	if err := i.comprobarRango(direccion, uint32(ancho), operacion); err != nil {
@@ -288,6 +302,10 @@ func (i *Interpretador) ejecutarMemoria(instr Instruccion, pcOperando uint32) er
 		i.Registros.R[instr.Rd] = uint32(i.Memoria.Leer8(direccion))
 	case OperacionLDRH:
 		i.Registros.R[instr.Rd] = uint32(i.Memoria.Leer16(direccion))
+	case OperacionLDRSB:
+		i.Registros.R[instr.Rd] = uint32(int32(int8(i.Memoria.Leer8(direccion))))
+	case OperacionLDRSH:
+		i.Registros.R[instr.Rd] = uint32(int32(int16(i.Memoria.Leer16(direccion))))
 	case OperacionSTR:
 		i.Memoria.Escribir32(direccion, i.Registros.R[instr.Rd])
 	case OperacionSTRB:
@@ -297,9 +315,28 @@ func (i *Interpretador) ejecutarMemoria(instr Instruccion, pcOperando uint32) er
 	}
 
 	if instr.EscribirBase && instr.Rn != 15 {
-		i.Registros.R[instr.Rn] = uint32(int32(direccionBase) + instr.Desplazamiento)
+		i.Registros.R[instr.Rn] = uint32(int32(direccionBase) + desplazamiento)
 	}
 	return nil
+}
+
+// escribirCPSR actualiza sólo los campos habilitados por la máscara de MSR:
+// control (bits 0..7), extensión (8..15), estado (16..23) y banderas (24..31).
+func (i *Interpretador) escribirCPSR(campo uint8, valor uint32) {
+	var mascara uint32
+	if campo&0x1 != 0 {
+		mascara |= 0x000000FF
+	}
+	if campo&0x2 != 0 {
+		mascara |= 0x0000FF00
+	}
+	if campo&0x4 != 0 {
+		mascara |= 0x00FF0000
+	}
+	if campo&0x8 != 0 {
+		mascara |= 0xFF000000
+	}
+	i.Registros.CPSR = (i.Registros.CPSR &^ mascara) | (valor & mascara)
 }
 
 func (i *Interpretador) ejecutarBloque(instr Instruccion, _ uint32) error {

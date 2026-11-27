@@ -15,12 +15,30 @@ import (
 	"nucleo/loader"
 )
 
-// Números de servicio HLE. La demo los usa para terminar o escribir un mensaje.
+// Números de servicio HLE. La demo los usa para terminar, escribir un mensaje,
+// consultar el reloj, copiar memoria y activar un framework simulado.
 const (
-	SvcSalir  uint32 = 0
+	SvcSalir    uint32 = 0
 	SvcEscribir uint32 = 1
-	SvcRendir uint32 = 2
+	SvcRendir   uint32 = 2
+	SvcTick     uint32 = 3
+	SvcCopiar   uint32 = 4
+	SvcMarco    uint32 = 5
 )
+
+// nombresMarcos fija el orden estable de los proveedores HLE expuestos.
+var nombresMarcos = []string{
+	"Foundation", "UIKit", "CoreGraphics", "QuartzCore",
+	"AVFoundation", "CoreLocation", "WebKit",
+}
+
+func marcosIniciales() map[string]string {
+	return map[string]string{
+		"Foundation": "activo", "UIKit": "activo", "CoreGraphics": "activo",
+		"QuartzCore": "activo", "AVFoundation": "diferido",
+		"CoreLocation": "diferido", "WebKit": "pendiente",
+	}
+}
 
 // Maquina es una instancia de ejecución. Un solo hilo cooperativo (D6).
 type Maquina struct {
@@ -35,6 +53,7 @@ type Maquina struct {
 	Cargas     uint64
 	SVCs       []uint32
 	Mensajes   []string
+	Marcos     map[string]string
 	UltimoError string
 	terminada  bool
 }
@@ -54,6 +73,7 @@ type Instantanea struct {
 	Eventos       []core.Evento     `json:"eventos"`
 	SVCs          []uint32          `json:"svcs"`
 	Mensajes      []string          `json:"mensajes"`
+	Marcos        map[string]string `json:"marcos"`
 	Error         string            `json:"error"`
 	Terminada     bool              `json:"terminada"`
 }
@@ -73,6 +93,7 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.Pasos = 0
 	m.SVCs = nil
 	m.Mensajes = nil
+	m.Marcos = marcosIniciales()
 	m.UltimoError = ""
 	m.terminada = false
 	m.CPU = cpu.NuevoInterpretador(m.Registros, m.Memoria, m.Diag)
@@ -186,6 +207,33 @@ func (m *Maquina) atenderSVC(numero uint32) {
 		m.Diag.Evento("hle", "demo: "+mensaje)
 	case SvcRendir:
 		// El modelo es mono-hilo cooperativo: ceder es un NOP observado.
+	case SvcTick:
+		m.Registros.R[0] = uint32(m.Pasos)
+		m.Diag.Evento("hle", fmt.Sprintf("tick=%d", m.Pasos))
+	case SvcCopiar:
+		dst, src, longitud := m.Registros.R[0], m.Registros.R[1], m.Registros.R[2]
+		if longitud > 4096 || dst+longitud > m.Memoria.Tamano() || src+longitud > m.Memoria.Tamano() {
+			m.Diag.Evento("hle", "svc #4: rango de copia inválido")
+			return
+		}
+		for k := uint32(0); k < longitud; k++ {
+			m.Memoria.Escribir8(dst+k, m.Memoria.Leer8(src+k))
+		}
+		m.Diag.Evento("hle", fmt.Sprintf("copiados %d bytes de 0x%X a 0x%X", longitud, src, dst))
+	case SvcMarco:
+		indice := m.Registros.R[0]
+		if indice >= uint32(len(nombresMarcos)) {
+			m.Diag.Evento("hle", fmt.Sprintf("svc #5: framework %d desconocido", indice))
+			return
+		}
+		nombre := nombresMarcos[indice]
+		estados := []string{"diferido", "activo", "pendiente"}
+		estado := "activo"
+		if m.Registros.R[1] < uint32(len(estados)) {
+			estado = estados[m.Registros.R[1]]
+		}
+		m.Marcos[nombre] = estado
+		m.Diag.Evento("hle", "framework "+nombre+" = "+estado)
 	default:
 		m.Diag.Evento("hle", fmt.Sprintf("svc #%d sin manejador", numero))
 	}
@@ -277,6 +325,7 @@ func (m *Maquina) Instantanea() Instantanea {
 		Desensamblado: m.Desensamblar(m.Registros.R[15] &^ 1),
 		SVCs:          append([]uint32(nil), m.SVCs...),
 		Mensajes:      append([]string(nil), m.Mensajes...),
+		Marcos:        make(map[string]string, len(m.Marcos)),
 		Error:         m.UltimoError,
 		Terminada:     m.terminada,
 	}
@@ -290,6 +339,9 @@ func (m *Maquina) Instantanea() Instantanea {
 		for nombre, dir := range m.Imagen.Simbolos {
 			snap.Simbolos[nombre] = fmt.Sprintf("%08X", dir)
 		}
+	}
+	for nombre, estado := range m.Marcos {
+		snap.Marcos[nombre] = estado
 	}
 	eventos := m.Diag.Eventos()
 	if len(eventos) > 200 {

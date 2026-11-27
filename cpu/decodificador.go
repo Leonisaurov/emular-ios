@@ -110,6 +110,7 @@ type Instruccion struct {
 	OffsetRegistro  bool // la dirección usa un registro desplazado (Rm/Rs)
 	Decrementar     bool // PUSH: decrementa SP antes de escribir
 	SegundoHalfword bool // instrucción Thumb de 32 bits necesita la segunda media palabra
+	DestinoARM      bool // BLX inmediato con destino A32 (cambia de Thumb a ARM)
 	Valida          bool
 	Motivo          string // explicación cuando Valida es falsa
 }
@@ -1069,6 +1070,31 @@ func decodificarThumb(palabra uint32) Instruccion {
 				Condicion:       0xE,
 				Rd:              rd,
 				Inmediato:       (imm4 << 12) | (bitI << 11) | (imm3 << 8) | imm8,
+				SegundoHalfword: true,
+				Valida:          true,
+			}
+		}
+
+		// BLX inmediato Thumb->ARM: 0xF000C000 / 0xF800D001. El destino
+		// se alinea a palabra y conmuta el procesador a ARM (A32).
+		if primera&0xF800 == 0xF000 && segunda&0xD001 == 0xC000 {
+			bitS := uint32((primera >> 10) & 1)
+			j1 := uint32((segunda >> 13) & 1)
+			j2 := uint32((segunda >> 11) & 1)
+			imm10H := uint32((segunda >> 1) & 0x3FF)
+			imm10L := uint32(primera & 0x3FF)
+			imm := int32((bitS << 24) | (j1 << 23) | (j2 << 22) |
+				(imm10H << 12) | (imm10L << 2))
+			if imm&(1<<25) != 0 {
+				imm -= 1 << 26
+			}
+			return Instruccion{
+				Operacion:       OperacionBLX,
+				Tipo:            OperandoInmediato,
+				Tamano:          4,
+				Condicion:       0xE,
+				Desplazamiento:  imm,
+				DestinoARM:      true,
 				SegundoHalfword: true,
 				Valida:          true,
 			}

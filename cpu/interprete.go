@@ -151,15 +151,22 @@ func (i *Interpretador) Paso() error {
 		return nil
 	case OperacionBLX:
 		if instruccion.Tipo == OperandoInmediato {
-			// BLX inmediato cambia a Thumb con destino ya alineado.
+			// BLX inmediato: T2 cambia a Thumb, la forma ARM (0xF000C000)
+			// cambia a A32 con destino alineado a palabra.
+			destino := uint32(int32(pcOperando) + instruccion.Desplazamiento)
+			thumb := true
+			if instruccion.DestinoARM {
+				destino = uint32(int32(base&^uint32(3)) + instruccion.Desplazamiento)
+				thumb = false
+			}
 			if os.Getenv("IOS_DEBUG_GL") != "" {
-				fmt.Fprintf(os.Stderr, "BLX inmediato desde 0x%X a 0x%X\n",
-					base, uint32(int32(pcOperando)+instruccion.Desplazamiento))
+				fmt.Fprintf(os.Stderr, "BLX inmediato desde 0x%X a 0x%X thumb=%v\n",
+					base, destino, thumb)
 			}
 			i.PilaLR = append(i.PilaLR, i.Registros.R[14])
 			i.Registros.R[14] = base + instruccion.Tamano
-			i.Thumb = true
-			i.Registros.R[15] = uint32(int32(pcOperando) + instruccion.Desplazamiento)
+			i.Thumb = thumb
+			i.Registros.R[15] = destino
 			return nil
 		}
 		dir := i.leerRegistro(instruccion.Rm, pcOperando)

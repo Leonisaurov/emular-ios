@@ -192,6 +192,34 @@ func (m *Maquina) Llamar(simbolo string) error {
 				clave := strings.TrimPrefix(simbolo, "_")
 				m.HLE.GLPunteros[clave] = m.Registros.R[0]
 				m.HLE.GLTamano[clave] = m.Registros.R[1]
+				switch simbolo {
+				case "_glClearColor":
+					m.HLE.glClearColor(m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3])
+				case "_glColor4f":
+					m.HLE.glColor(m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3])
+				case "_glClear":
+					m.HLE.glClear(m.Registros.R[0])
+				case "_glViewport":
+					m.HLE.glViewport(m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3])
+				case "_glDrawArrays":
+					m.HLE.glDrawArrays(m.Memoria, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2])
+				case "_glTexImage2D":
+					// Los punteros a píxeles se copian desde la memoria de la app.
+					if dir := m.Registros.R[3]; dir != 0 && dir < m.Memoria.Tamano() {
+						n := m.HLE.GLTamano["glTexImage2D"]
+						if uint64(dir)+uint64(n) > uint64(m.Memoria.Tamano()) {
+							n = m.Memoria.Tamano() - dir
+						}
+						if n > 4<<20 {
+							n = 4 << 20
+						}
+						texel := make([]byte, n)
+						for i := uint32(0); i < n; i++ {
+							texel[i] = m.Memoria.Leer8(dir + i)
+						}
+						m.HLE.Texturas[m.HLE.GLPunteros["glBindTexture"]] = texel
+					}
+				}
 			}
 			m.Diag.Evento("hle", fmt.Sprintf("%s -> proveedor %s (estado registrado)", simbolo, proveedor.Proveedor))
 			return nil

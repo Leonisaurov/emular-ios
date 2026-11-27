@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -476,6 +477,59 @@ func TestBucleEventosUIKit(t *testing.T) {
 	m.terminada = true
 	if m.DespacharEventoUI() || m.HLE.EventosBucle != 2 {
 		t.Fatalf("eventos=%d, ciclo=%v", m.HLE.EventosBucle, m.HLE.Ciclo)
+	}
+}
+
+func TestFramebufferOpenGL(t *testing.T) {
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+
+	// glClearColor(0, 0, 0, 1) y glClear(GL_COLOR_BUFFER_BIT).
+	m.Registros.R[3] = math.Float32bits(1)
+	if err := m.Llamar("_glClearColor"); err != nil {
+		t.Fatalf("glClearColor: %v", err)
+	}
+	m.Registros.R[0] = 0x4000
+	if err := m.Llamar("_glClear"); err != nil {
+		t.Fatalf("glClear: %v", err)
+	}
+	if m.HLE.Framebuffer[0] != 0 || m.HLE.Framebuffer[3] != 255 {
+		t.Fatalf("color de limpieza = %v", m.HLE.Framebuffer[:4])
+	}
+
+	// Vértices reales escritos por la app: dos puntos en la memoria.
+	const dir = 0x8000
+	m.Memoria.Escribir32(dir, math.Float32bits(0.5))
+	m.Memoria.Escribir32(dir+4, math.Float32bits(0))
+	m.Memoria.Escribir32(dir+8, math.Float32bits(-0.5))
+	m.Memoria.Escribir32(dir+12, math.Float32bits(0))
+	m.Registros.R[0] = dir
+	if err := m.Llamar("_glVertexPointer"); err != nil {
+		t.Fatalf("glVertexPointer: %v", err)
+	}
+	m.Registros.R[1] = 2
+	if err := m.Llamar("_glVertexPointer"); err != nil {
+		t.Fatalf("glVertexPointer tamaño: %v", err)
+	}
+	m.Registros.R[0] = math.Float32bits(1) // rojo opaco
+	m.Registros.R[1] = 0
+	m.Registros.R[2] = 0
+	m.Registros.R[3] = math.Float32bits(1)
+	if err := m.Llamar("_glColor4f"); err != nil {
+		t.Fatalf("glColor4f: %v", err)
+	}
+	m.Registros.R[0] = 0 // GL_POINTS
+	m.Registros.R[1] = 0
+	m.Registros.R[2] = 2
+	m.Registros.R[3] = dir
+	if err := m.Llamar("_glDrawArrays"); err != nil {
+		t.Fatalf("glDrawArrays: %v", err)
+	}
+	if m.HLE.Pixeles != 2 {
+		t.Fatalf("píxeles dibujados = %d, esperado 2", m.HLE.Pixeles)
+	}
+	if m.HLE.TramaHash == 0 || len(m.HLE.Icono()) != 32*48*4 {
+		t.Fatalf("trama = %d icono=%d", m.HLE.TramaHash, len(m.HLE.Icono()))
 	}
 }
 

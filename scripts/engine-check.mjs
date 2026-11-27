@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+
 // Verificación funcional end-to-end del motor real mediante CDP directo.
 // Comprueba que el WASM cargó, que la demo se ejecutó y que el debugger
 // muestra registros, memoria y desensamblado procedentes del emulador.
@@ -331,6 +333,29 @@ const a64d = await evaluar(`(() => {
   };
 })()`);
 
+// Fase opcional: IPA real proporcionado por el usuario (IPA_PATH). El archivo
+// se lee fuera del repositorio y se envía como base64 al motor js/wasm.
+let ipaReal = null;
+if (process.env.IPA_PATH) {
+  const datos = await readFile(process.env.IPA_PATH);
+  const base64 = datos.toString('base64');
+  const cargado = await evaluar(`window.NucleoMotor.cargarIPA(${JSON.stringify(base64)})`);
+  const antes = typeof cargado === 'string' ? JSON.parse(cargado) : cargado;
+  const despues = await evaluar(`(() => {
+    const s = window.NucleoMotor.ejecutar(2000);
+    const snap = JSON.parse(s);
+    return { pasos: snap.pasos, modo: snap.modo, recursos: snap.recursos,
+             bytes: snap.bytes_recursos, resueltas: snap.resueltas,
+             icono: typeof snap.icono === 'string' && snap.icono.length > 0,
+             trama: snap.trama_hash, pixeles: snap.pixeles,
+             etiqueta: document.getElementById('gl-trama') ? document.getElementById('gl-trama').textContent : null,
+             mensajes: snap.mensajes, error: snap.error };
+  })()`);
+  ipaReal = { bundle: antes.mensajes && antes.mensajes[antes.mensajes.length - 1],
+              recursos: antes.recursos, bytes: antes.bytes_recursos,
+              paso: despues };
+}
+
 const constMotor = observado.motor === 'object';
 const estadoOk = observado.snap && observado.snap.pasos === 46 && observado.snap.terminada === true;
 const realOk = observado.regR0 === '0x00000000' && observado.regR1 === '0x00000037' &&
@@ -370,7 +395,10 @@ const pilaOk = pila.app === 'Pila' && pila.modo === 'thumb16' &&
 const a64dOk = a64d.app === 'A64-Bytes' && a64d.modo === 'aarch64' &&
   a64d.x1 === '0000000000000034' && a64d.x3 === '0000000000000034' &&
   a64d.lr === '0000000000008020' && a64d.terminada;
-const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && ipaOk && a64Ok && hilosOk && a64bOk && workersOk && a64cOk && jitOk && pilaOk && a64dOk && errores.length === 0;
+const ipaRealOk = !ipaReal || (ipaReal.recursos > 0 && ipaReal.bytes > 0 &&
+  ipaReal.paso.pasos > 0 && ipaReal.paso.modo === 'a32' && !ipaReal.paso.error &&
+  ipaReal.paso.icono && ipaReal.paso.etiqueta && ipaReal.paso.etiqueta !== 'sin trama');
+const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && ipaOk && a64Ok && hilosOk && a64bOk && workersOk && a64cOk && jitOk && pilaOk && a64dOk && ipaRealOk && errores.length === 0;
 
 console.log(JSON.stringify({
   listo, motor: observado.motor, version: observado.version,
@@ -391,7 +419,8 @@ console.log(JSON.stringify({
   jit: jit,
   pila: pila,
   aarch64Bytes: a64d,
-  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, ipa: !!ipaOk, aarch64: !!a64Ok, hilos: !!hilosOk, aarch64Ops: !!a64bOk, workers: !!workersOk, aarch64Pares: !!a64cOk, jit: !!jitOk, pila: !!pilaOk, aarch64Bytes: !!a64dOk, sinErrores: errores.length === 0 },
+  ipaReal,
+  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, ipa: !!ipaOk, aarch64: !!a64Ok, hilos: !!hilosOk, aarch64Ops: !!a64bOk, workers: !!workersOk, aarch64Pares: !!a64cOk, jit: !!jitOk, pila: !!pilaOk, aarch64Bytes: !!a64dOk, ipaReal: !!ipaRealOk, sinErrores: errores.length === 0 },
   errores, ok, url,
 }, null, 2));
 

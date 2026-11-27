@@ -8,6 +8,14 @@ import "sort"
 type EstadoHLE struct {
 	GLPunteros   map[string]uint32 // nombre del array -> dirección
 	GLTamano     map[string]uint32
+	Ancho        int               // ancho del framebuffer
+	Alto         int               // alto del framebuffer
+	Framebuffer  []byte            // RGBA, filas desde arriba
+	ColorLimpio  [4]uint8          // glClearColor
+	ColorActual  [4]uint8          // glColor4f
+	Texturas     map[uint32][]byte // textura -> bytes RGBA
+	TramaHash    uint64            // huella del framebuffer, observable en la UI
+	Pixeles      int               // píxeles distintos del color de limpieza
 	Objetos      []uint32          // objetos Objective-C creados por mensajes
 	Clases       map[uint32]string             // dirección de clase -> nombre
 	Metodos      map[string]map[string]uint32  // clase -> selector -> IMP
@@ -28,8 +36,12 @@ type EstadoHLE struct {
 
 func nuevoEstadoHLE() EstadoHLE {
 	return EstadoHLE{
-		GLPunteros: make(map[string]uint32),
-		GLTamano:   make(map[string]uint32),
+		GLPunteros:  make(map[string]uint32),
+		GLTamano:    make(map[string]uint32),
+		Ancho:       320,
+		Alto:        480,
+		Framebuffer: make([]byte, 320*480*4),
+		Texturas:    make(map[uint32][]byte),
 		Clases:       make(map[uint32]string),
 		Metodos:      make(map[string]map[string]uint32),
 		Instancias:   make(map[uint32]string),

@@ -139,10 +139,32 @@ UIKit delegate=templateAppDelegate ciclo=[applicationDidFinishLaunching: applica
 pasos=800000 pc=0x0009F8C0 estado=pausado error= terminada=false svcs=67170 enlazadas=6
 ```
 
-- Sigue pendiente para una app jugable: dar semántica real a los selectores de
-  UIKit/OpenGL que hoy sólo registran estado (para que los cuadros tengan
-  efecto visible), ampliar la paridad de opcodes y exponer este flujo en el
-  navegador. El proyecto no elude FairPlay (`LEGAL.md`).
+- **El flujo real se ejecuta también en el navegador**. `NucleoMotor.cargarIPA`
+  recibe un IPA elegido por el usuario (base64), dimensiona la memoria según
+  los segmentos del Mach-O y carga sus recursos. `engine-check` con
+  `IPA_PATH` verifica 214 símbolos resueltos y 32 recursos dentro de CDP:
+
+```
+IPA_PATH=/home/rocky/Develop/.tmp/ipa-ref-gNGOwY/manic2free.ipa node scripts/engine-check.mjs
+```
+```
+"ipaReal": { "bundle": "IPA marble3free · armv7 · 32 recursos", "recursos": 32,
+             "bytes": 5996653, "paso": { "pasos": 1999, "resueltas": 214, "error": "" } }
+"ipaReal": true, "sinErrores": true, "ok": true
+```
+
+- **Framebuffer OpenGL con semántica real**: `maquina/gl.go` mantiene color de
+  limpieza, color actual, viewport, caché de texturas y un framebuffer RGBA
+  320×480; `glDrawArrays` lee los vértices que la app escribió en su memoria y
+  rasteriza puntos. La instantánea expone `trama_hash`, `pixeles` y una
+  miniatura `icono` que el debugger pinta en un canvas. Test
+  `TestFramebufferOpenGL` verifica 2 píxeles dibujados desde vértices reales.
+- Límite observado, no disfrazado: en esta ruta el IPA sólo llama a
+  `_glBindRenderbufferOES` (258 veces); no emite `glClear`/`glDrawArrays`, por
+  lo que la trama queda en cero. El framebuffer es real y reacts a llamadas
+  reales, pero esta ejecución no produce imagen. Sigue pendiente ampliar la
+  semántica de UIKit para que el motor de la app llegue a dibujar, además de
+  la paridad de opcodes. El proyecto no elude FairPlay (`LEGAL.md`).
 
 ## D5 — intérprete para V1/V3 (recompilación a WASM diferida)
 

@@ -63,6 +63,11 @@ func main() {
 		}
 		sort.Strings(selectores)
 		fmt.Printf("clase %s: %v\n", nombre, selectores)
+		for _, clave := range []string{"drawView", "layoutSubviews", "createFramebuffer", "createFramebuffer:", "presentRenderbuffer", "presentRenderbuffer:"} {
+			if imp, ok := maq.ObjCMetodos[nombre][clave]; ok {
+				fmt.Printf("imp %s %s=0x%X\n", nombre, clave, imp)
+			}
+		}
 	}
 	fmt.Printf("entrada=0x%X segmentos=%d secciones=%d simbolos=%d indefinidos=%d dependencias=%d indirectos=%d punteros=%d\n",
 		maq.Entrada, len(maq.Segmentos), len(maq.Secciones), len(maq.Simbolos), len(maq.Indefinidos), len(maq.Dependencias), 0, len(maq.Punteros))

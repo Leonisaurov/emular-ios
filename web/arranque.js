@@ -264,6 +264,32 @@
     });
   }
 
+  function pintarTrama(estado) {
+    var lienzo = el("gl-frame");
+    var etiqueta = el("gl-trama");
+    if (!lienzo || !estado) return;
+    var ctx = lienzo.getContext("2d");
+    if (!ctx) return;
+    var pixeles = null;
+    if (estado.icono) {
+      try {
+        var binario = atob(estado.icono);
+        pixeles = new Uint8ClampedArray(binario.length);
+        for (var i = 0; i < binario.length; i++) pixeles[i] = binario.charCodeAt(i);
+      } catch (e) { pixeles = null; }
+    }
+    if (!pixeles || pixeles.length !== lienzo.width * lienzo.height * 4) {
+      ctx.clearRect(0, 0, lienzo.width, lienzo.height);
+      if (etiqueta) etiqueta.textContent = "sin trama";
+      return;
+    }
+    ctx.putImageData(new ImageData(pixeles, lienzo.width, lienzo.height), 0, 0);
+    if (etiqueta) {
+      etiqueta.textContent = (estado.pixeles || 0) + " px · " +
+        ((estado.trama_hash || 0) >>> 0).toString(16).toUpperCase();
+    }
+  }
+
   function aplicarEstado(texto) {
     if (!texto) return;
     if (texto.indexOf("error:") === 0) { fallar(texto); return; }
@@ -280,6 +306,7 @@
     pintarEventos(estado);
     pintarContadores(estado);
     pintarMarcos(estado);
+    pintarTrama(estado);
     setText(ID_ENGINE_STATE, "js/wasm · " + estado.modo + " · " + estado.estado);
     var led = el(ID_ENGINE_LED);
     if (led) {
@@ -365,6 +392,29 @@
       var boton = el(par[0]);
       if (boton) boton.addEventListener("click", par[1]);
     });
+
+    var entradaIPA = el("ipa-archivo");
+    var botonIPA = el("btn-cargar-ipa");
+    function cargarIPA() {
+      if (!motor) { setText("ipa-estado", "motor no listo"); return; }
+      if (!entradaIPA || !entradaIPA.files || !entradaIPA.files.length) {
+        setText("ipa-estado", "selecciona un IPA");
+        return;
+      }
+      var archivo = entradaIPA.files[0];
+      setText("ipa-estado", "leyendo " + archivo.name);
+      archivo.arrayBuffer().then(function (buffer) {
+        var respuesta = motor.cargarIPA(aBase64(buffer));
+        aplicarEstado(respuesta);
+        logLine("IPA", archivo.name + " cargado desde el equipo del usuario");
+        setText("ipa-estado", archivo.name + " · " + (respuesta.recursos || 0) + " recursos");
+        setText("selected-app", archivo.name.replace(/\.ipa$/i, ""));
+        setText("selected-bundle", "IPA local");
+      }).catch(function (err) {
+        setText("ipa-estado", "error: " + mensaje(err));
+      });
+    }
+    if (botonIPA) botonIPA.addEventListener("click", cargarIPA);
   }
 
   /* ---------- Hilos reales con Web Workers + SharedArrayBuffer ---------- */

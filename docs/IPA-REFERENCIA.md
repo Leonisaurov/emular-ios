@@ -328,7 +328,19 @@ recursos=32 bytes=5996653
 UIKit delegate=templateAppDelegate eventos=3 vista=EAGLView cuadros=517
 ```
 
-No se ha incorporado ni redistribuido el IPA.
+El navegador puede cargar un IPA del propio usuario con
+`NucleoMotor.cargarIPA(base64)` y reflejar su estado en el debugger; el arnés
+CDP lo verifica con `IPA_PATH=…`:
+
+```
+"ipaReal": { "bundle": "IPA marble3free · armv7 · 32 recursos", "recursos": 32,
+             "bytes": 5996653, "paso": { "pasos": 1999, "resueltas": 214, "error": "" } }
+```
+
+El framebuffer OpenGL del emulador es real (320×480 RGBA, color de limpieza,
+vértices leídos de la memoria de la app), pero en esta ruta el IPA sólo enlaza
+el renderbuffer y no emite `glClear`/`glDrawArrays`, así que la trama observada
+queda vacía. No se ha incorporado ni redistribuido el IPA.
 
 No se ha copiado ni redistribuido el IPA.
 

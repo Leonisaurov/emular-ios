@@ -6,6 +6,7 @@
 package maquina
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -103,6 +104,11 @@ type Instantanea struct {
 	Enlaces       map[string]string          `json:"enlaces"`
 	Ligadas       []string                   `json:"ligadas"`
 	HLE           EstadoHLE                  `json:"hle"`
+	Recursos      int                        `json:"recursos"`
+	BytesRecursos int                        `json:"bytes_recursos"`
+	TramaHash     uint64                     `json:"trama_hash"`
+	Pixeles       int                        `json:"pixeles"`
+	Icono         string                     `json:"icono"`
 	Error         string                     `json:"error"`
 	Terminada     bool              `json:"terminada"`
 }
@@ -491,6 +497,13 @@ func (m *Maquina) Instantanea() Instantanea {
 		snap.DyldStubs[simbolo] = fmt.Sprintf("%08X", dir)
 	}
 	snap.HLE = m.HLE
+	snap.TramaHash = m.HLE.TramaHash
+	snap.Pixeles = m.HLE.Pixeles
+	snap.Icono = base64.StdEncoding.EncodeToString(m.HLE.Icono())
+	snap.Recursos = len(m.Recursos)
+	for _, contenido := range m.Recursos {
+		snap.BytesRecursos += len(contenido)
+	}
 	snap.Enlaces = make(map[string]string, len(m.Enlaces))
 	for simbolo, enlace := range m.Enlaces {
 		snap.Enlaces[simbolo] = enlace

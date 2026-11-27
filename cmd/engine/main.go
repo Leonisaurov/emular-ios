@@ -15,6 +15,7 @@ import (
 	"strings"
 	"syscall/js"
 
+	"nucleo/loader"
 	"nucleo/maquina"
 	"nucleo/recompilador"
 )
@@ -51,6 +52,45 @@ func main() {
 		if err := maq.Cargar(datos); err != nil {
 			return "error: " + err.Error()
 		}
+		return estado()
+	}))
+	// cargarIPA recibe un IPA proporcionado por el propio usuario (base64).
+	// El navegador no incluye ningún binario de terceros: cada persona carga
+	// el suyo, obtenido legalmente y sin DRM. La memoria se dimensiona según
+	// los segmentos reales del ejecutable.
+	motor.Set("cargarIPA", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if len(args) == 0 {
+			return "error: falta el IPA en base64"
+		}
+		datos, err := base64.StdEncoding.DecodeString(args[0].String())
+		if err != nil {
+			return "error: base64 inválido: " + err.Error()
+		}
+		info, err := loader.LeerIPA(datos)
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		img, err := loader.CargarMachO(info.Binario)
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		var fin uint64
+		for dir, segmento := range img.Segmentos {
+			if uint64(dir)+uint64(len(segmento)) > fin {
+				fin = uint64(dir) + uint64(len(segmento))
+			}
+		}
+		tamano := uint32(fin + 0x10000)
+		if tamano < 0x10000 {
+			tamano = 0x10000
+		}
+		maq = maquina.Nueva(tamano)
+		if err := maq.Cargar(datos); err != nil {
+			return "error: " + err.Error()
+		}
+		maq.CargarRecursos(info.Contenidos)
+		maq.Mensajes = append(maq.Mensajes, fmt.Sprintf("IPA %s · %s · %d recursos",
+			info.Bundle, info.Arquitectura, len(info.Recursos)))
 		return estado()
 	}))
 	motor.Set("recompilar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {

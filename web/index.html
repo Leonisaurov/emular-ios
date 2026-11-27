@@ -358,6 +358,14 @@
           <!-- ARRANQUE -->
           <div class="panel" id="panel-boot" role="tabpanel" aria-labelledby="tab-boot" tabindex="0" hidden>
             <div class="panel__hint">REGISTRO DE ARRANQUE HLE · sin kernel</div>
+            <div class="ipa-carga" role="group" aria-label="Cargar un IPA propio">
+              <label for="ipa-archivo">IPA PROPIO · obtenido legalmente, sin DRM</label>
+              <input type="file" id="ipa-archivo" name="ipa" accept=".ipa,application/zip">
+              <button class="controles__btn" type="button" id="btn-cargar-ipa">Cargar IPA</button>
+              <span id="ipa-estado" aria-live="polite">ninguno</span>
+              <canvas id="gl-frame" width="32" height="48" aria-label="Framebuffer OpenGL emulado"></canvas>
+              <span id="gl-trama" aria-live="polite">sin trama</span>
+            </div>
             <ol class="boot-log" id="boot-log">
               <li><span class="boot-log__t">00.000</span><span class="boot-log__tag">[CORE]</span> init NÚCLEO v0.1</li>
               <li><span class="boot-log__t">00.014</span><span class="boot-log__tag">[CPU]</span> ARMv7 · A32/Thumb inicial</li>

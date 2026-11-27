@@ -684,6 +684,20 @@ body[data-layout="debug"] .device-column { display: none; }
 .fw__state--pending { color: var(--text-mute); }
 
 /* Arranque */
+.ipa-carga {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  margin: 0 0 14px; padding: 10px 12px;
+  border: 1px solid var(--line-soft); background: var(--surface-2);
+  font-family: var(--mono); font-size: 11px;
+}
+.ipa-carga label { color: var(--text-mute); letter-spacing: .04em; }
+.ipa-carga input { max-width: 220px; color: var(--text); }
+.ipa-carga #ipa-estado { color: var(--green-dim); }
+#gl-frame {
+  width: 64px; height: 96px; border: 1px solid var(--line);
+  image-rendering: pixelated; background: #000;
+}
+#gl-trama { color: var(--text-mute); }
 .boot-log {
   list-style: none; margin: 0; padding: 0;
   font-family: var(--mono); font-size: 11px; line-height: 1.9;

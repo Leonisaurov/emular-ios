@@ -84,11 +84,12 @@ ok  	nucleo/maquina	0.084s
   indirectos se parchean con trampolinas. `cmd/ipaejecutar` ejecuta el IPA real
   desde una ruta externa: 20 1091 pasos, pasa por `main`, 5 servicios HLE y 3 enlaces
   (`docs/IPA-REFERENCIA.md` §4b). El binario no se redistribuye.
-- Sigue sin ser una app **completamente funcional**: la causa concreta del
-  bloqueo es un `BX r12` de cola a una trampolina HLE que devuelve al medio de
-  una función; el epílogo restaura `LR=0` y el PC cae en la cabecera Mach-O
-  (`causa=salto-indirecto-a-cabecera-macho`). Faltan ABI de colas, semántica HLE
-  real (UIKit/OpenGL ES/OpenAL/Objective-C), recursos del bundle y más opcodes.
+- La causa del salto a la cabecera Mach-O quedó identificada y corregida:
+  `BLX` captura el `LR` previo y el SVC HLE lo restaura (prólogo/epílogo). El
+  IPA ya termina limpiamente en 31 pasos con 2 servicios HLE.
+- Sigue sin ser una app **completamente funcional**: faltan proveedores HLE con
+  semántica real (UIKit/OpenGL ES/OpenAL/Objective-C), bucle de eventos,
+  recursos del bundle y más opcodes.
   Para avanzar con este IPA concreto haría falta permiso explícito del autor;
   el proyecto no elude FairPlay (`LEGAL.md`).
 

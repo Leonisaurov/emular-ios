@@ -28,6 +28,9 @@ func TestBLXYLDRpc(t *testing.T) {
 	if !i.Thumb || i.Registros.R[15] != 0x10 || i.Registros.R[14] != 0x08 {
 		t.Fatalf("BLX: Thumb=%v PC=0x%X LR=0x%X", i.Thumb, i.Registros.R[15], i.Registros.R[14])
 	}
+	if !i.PorBLX || i.LRPrevio != 0 {
+		t.Fatalf("BLX no capturó el LR previo: %+v", i)
+	}
 	if err := i.Paso(); err != nil {
 		t.Fatalf("MOV Thumb: %v", err)
 	}

@@ -246,6 +246,12 @@ func (m *Maquina) atenderSVC(numero uint32) {
 			m.Diag.Evento("dyld", fmt.Sprintf("svc #%d sin trampolina", numero))
 			return
 		}
+		// Si la trampolina se alcanzó con BLX, la función HLE debe restaurar
+		// el LR del llamador como haría su prólogo/epílogo real.
+		if m.CPU.PorBLX {
+			m.Registros.R[14] = m.CPU.LRPrevio
+			m.CPU.PorBLX = false
+		}
 		m.Diag.Evento("hle", fmt.Sprintf("svc #%d -> %s", numero, simbolo))
 		if err := m.Llamar(simbolo); err != nil {
 			m.Diag.Evento("dyld", err.Error())

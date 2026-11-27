@@ -213,8 +213,22 @@ El `BX r12` de cola a la trampolina HLE (`_glNormalPointer`) devuelve con
 `BX lr` a `0x4750`; el flujo vuelve a entrar en el epílogo `0x47F8` sin haber
 rehecho el prólogo, por lo que el `LR` restaurado de la pila es cero y el PC
 marcha por memoria cero hasta `0x1000`, donde está la cabecera del Mach-O.
-Falta fidelidad de la ABI de las trampolinas (colas vs. llamadas) y semántica
-HLE real. No se ha copiado ni redistribuido el IPA.
+
+**Corrección aplicada**: `BLX` captura el `LR` previo en
+`Interpretador.LRPrevio`, y el despacho de un SVC HLE entrado por `BLX` lo
+restaura, emulando el prólogo/epílogo de la función llamada. Con esto el IPA
+ya no cae en la cabecera: termina limpiamente con `svc #0` en la rutina de
+salida de dyld.
+
+```
+pasos=31 pc=0x00003804 estado=listo error= terminada=true svcs=2 enlazadas=1
+causa=otra
+```
+
+La ejecución es más corta porque el flujo de inicio ya no se reengancha en un
+bucle espurio. Para seguir avanzando hacen falta proveedores HLE con semántica
+real (UIKit/OpenGL ES/Objective-C) y un bucle de eventos; no se ha copiado ni
+redistribuido el IPA.
 
 ## 5. Límites y siguiente vía concreta
 

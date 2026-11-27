@@ -83,6 +83,9 @@ func (m *MemoriaPlana) Escribir8(dir uint32, valor uint8) {
 		return
 	}
 	m.datos[dir] = valor
+	if os.Getenv("IOS_DEBUG_LOOP") != "" && dir >= 0xBDBD0 && dir <= 0xBDBD3 {
+		fmt.Fprintf(os.Stderr, "sio2 byte 0x%X = 0x%X\n", dir, valor)
+	}
 }
 
 // Escribir16 escribe dos bytes little-endian; fuera de rango no hace nada y emite un evento.
@@ -101,7 +104,7 @@ func (m *MemoriaPlana) Escribir32(dir uint32, valor uint32) {
 		return
 	}
 	binary.LittleEndian.PutUint32(m.datos[dir:dir+4], valor)
-	if os.Getenv("IOS_DEBUG_LOOP") != "" && dir == 0xBDBD0 {
-		fmt.Fprintf(os.Stderr, "sio2 global 0xBDBD0 = 0x%X\n", valor)
+	if os.Getenv("IOS_DEBUG_LOOP") != "" && dir >= 0xBDBC0 && dir <= 0xBDBE0 {
+		fmt.Fprintf(os.Stderr, "sio2 vecino 0x%X = 0x%X\n", dir, valor)
 	}
 }

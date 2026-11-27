@@ -376,6 +376,15 @@ acceso bajo 0x141 desde PC 0x9F122 base=0x1 delta=320 thumb=true
   puntero global del motor `sio2` queda nulo y el `blx r3` de renderizado
   nunca se toma. La vía concreta es encontrar por qué la inicialización de
   `sio2` no almacena ese global, no asignarlo artificialmente.
+- **Búsqueda de la ruta de inicialización**: el valor `0xBDBD0` aparece en el
+  ejecutable sólo como dato en tres posiciones (`0xAD070`, `0xE21F8`,
+  `0xEC274`). La instrumentación byte a byte confirma que en tiempo de
+  ejecución **no hay ningún `Escribir8`/`Escribir32` en `0xBDBD0`** (sólo las
+  escrituras iniciales de ceros al cargar el segmento), mientras que los
+  vecinos `0xBDBD8` y `0xBDBDC` sí se escriben con punteros de pila. Es decir,
+  la app nunca ejecuta la ruta que publica el singleton `sio2`. Ésa es la
+  causa confirmada del `pixeles=0`; fijarla exige reproducir esa inicialización
+  desde el propio ejecutable, no falsificar el framebuffer.
 
 
 ```

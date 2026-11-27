@@ -15,7 +15,7 @@ Proyecto construido **desde cero** en Go compilado a WebAssembly. Se toman
 > desde Go, empezando por una experiencia visible correcta, siguiendo por una
 > construcción verificable y terminando por la funcionalidad de emulación.
 
-## Objetivos (目标)
+## Objetivos
 
 - Definir una experiencia de usuario observable antes de escribir el motor.
 - Producir un artefacto WASM reproducible a partir de código Go propio.
@@ -110,10 +110,12 @@ y los hilos son fases posteriores que deben justificarse con evidencia, no
 decisiones pendientes.
 
 Estado de ejecución: Fase 0 cerrada (Go 1.27.4 instalado vía `dnf`; ambos
-targets verificados con `go tool dist list`) y Fase 2 **CERRADA** sin condición
-tras el `APROBAR` de [`docs/AUDITORIA-CODIGO-R2.md`](docs/AUDITORIA-CODIGO-R2.md)
-(120 líneas, 0 hallazgos `CONFIRMADO` nuevos). El detalle está en
-[`docs/ESTADO.md`](docs/ESTADO.md).
+targets verificados con `go tool dist list`); Fase 2 **CERRADA** sin condición
+tras el `APROBAR` de [`docs/AUDITORIA-CODIGO-R2.md`](docs/AUDITORIA-CODIGO-R2.md);
+y Fase 3 **CERRADA con evidencia**: el motor ARMv7 se ejecuta en `js/wasm`,
+ocho demos propias corren de verdad y el debugger muestra su estado real.
+`make verificar-todo` pasa con cero errores. El detalle está en
+[`docs/ESTADO.md`](docs/ESTADO.md) y [`docs/FASE3-FUNCIONAL.md`](docs/FASE3-FUNCIONAL.md).
 
 ## Índice documental
 

@@ -6,12 +6,13 @@ de estado un documento. Los recuentos de líneas de `docs/` se verificaron con
 
 | Documento | Líneas | Propósito | Estado |
 | --- | --- | --- | --- |
-| [`../AGENTS.md`](../AGENTS.md) | — | Reglas de trabajo del directorio: decisiones vinculantes, fases, puerto fijo 8765, cola mínima de 8 subagentes, verificación y seguridad. | Marco vigente (actualizado por el orquestador) |
+| [`../AGENTS.md`](../AGENTS.md) | — | Reglas de trabajo del directorio: decisiones vinculantes, fases, puerto fijo 8765, trabajo directo sin subagentes por límite de RAM, verificación y seguridad. | Marco vigente |
 | [`../README.md`](../README.md) | — | Carta del proyecto: visión, objetivos y no-objetivos, fases, criterios de «hecho», límites legales y glosario. | Marco vigente |
 | [`VISION.md`](VISION.md) | 105 | Visión, principios rectores, fases, criterios de terminación y glosario operativo. | Marco vigente (D1–D6 sincronizadas) |
 | [`DECISIONES.md`](DECISIONES.md) | 50 | Registro ID / decisión / estado / impacto / fecha de D1–D6. | **6 CONFIRMADA / 0 ABIERTA** |
 | [`INDICE.md`](INDICE.md) | 74 | Este índice documental. | Actualizado |
-| [`ESTADO.md`](ESTADO.md) | 116 | Estado ejecutivo: fases, auditorías, `make verificar`, entregables y siguiente paso. | Actualizado |
+| [`ESTADO.md`](ESTADO.md) | 120 | Estado ejecutivo: fases, auditorías, `make verificar-todo`, entregables y siguiente paso. | Actualizado |
+| [`FASE3-FUNCIONAL.md`](FASE3-FUNCIONAL.md) | 205 | Motor ARMv7 real en `js/wasm`: capacidades, API `NucleoMotor`, 8 demos, evidencia literal y límites. | Fase 3 CERRADA |
 | [`ARQUITECTURA.md`](ARQUITECTURA.md) | 242 | Blueprint conceptual: módulos, contratos, flujo de datos e hitos. | Marco vigente |
 | [`CPU.md`](CPU.md) | 236 | Ideas de diseño de la capa de CPU ARMv7 A32+Thumb. | Conceptual, sin código |
 | [`CARGA-HLE.md`](CARGA-HLE.md) | 341 | Carga y arranque HLE: bundle `.app`, Mach-O, `dyld`, runtime Objective-C. | Conceptual, sin código |
@@ -22,8 +23,8 @@ de estado un documento. Los recuentos de líneas de `docs/` se verificaron con
 | [`VERIFICACION-WASM.md`](VERIFICACION-WASM.md) | 253 | Verificación de los artefactos WASM en los targets confirmados. | Vigente |
 | [`DEMO-V1.md`](DEMO-V1.md) | 274 | Diseño de la demo propia V1 para la Fase 3. | Diseño disponible; Fase 3 avanza con intérprete y mono-hilo (D5/D6) |
 | [`NOTAS-DEMO-V1.md`](NOTAS-DEMO-V1.md) | 189 | Notas de la demo V1 en curso. | Vigente |
-| [`CONTRATO-UI.md`](CONTRATO-UI.md) | 230 | Contrato de la interfaz entre el motor y la UI del navegador. | Fase 3 en curso |
-| [`VECTORES-DORADOS.md`](VECTORES-DORADOS.md) | 238 | Vectores dorados para contrastar la salida de la demo. | Fase 3 en curso |
+| [`CONTRATO-UI.md`](CONTRATO-UI.md) | 232 | Contrato de la interfaz entre el motor y la UI del navegador. | Vigente; enlace real implementado |
+| [`VECTORES-DORADOS.md`](VECTORES-DORADOS.md) | 251 | Vectores dorados para contrastar la salida de la demo. | Vigente; cuatro vectores actualizados por ampliación del subconjunto |
 | [`LEGAL.md`](LEGAL.md) | 218 | Límites legales y éticos: sin DRM, sin firmware, solo software obtenido legalmente. | Vigente |
 | [`AUDITORIA-FASE0.md`](AUDITORIA-FASE0.md) | 168 | Auditoría R1 de la Fase 0: hallazgos C1–C7. | Reparada; ver R2 |
 | [`AUDITORIA-FASE0-R2.md`](AUDITORIA-FASE0-R2.md) | 126 | Auditoría R2 adversarial de la Fase 0. | `APROBAR`; 0 CONFIRMADO nuevos, C1–C7 e I6 DESCARTADO |

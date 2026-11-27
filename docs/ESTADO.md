@@ -1,7 +1,7 @@
 # Estado ejecutivo del proyecto — Emular/IOS
 
 > Fotografía del estado a 2026-11-27 tras la auditoría R2 de la Fase 0, la
-> auditoría R2 de código y la verificación `make verificar`. Deriva de
+> auditoría R2 de código, el cierre de la Fase 3 y `make verificar-todo`. Deriva de
 > [`DECISIONES.md`](DECISIONES.md), de los informes de auditoría y del estado
 > observable del directorio. No toma decisiones nuevas: el usuario confirmó D5
 > y D6, por lo que el resumen es **6 CONFIRMADA / 0 ABIERTA**.
@@ -13,7 +13,7 @@
 | Fase 0 | Entorno y toolchain | **CERRADA** | Auditoría R2 [`AUDITORIA-FASE0-R2.md`](AUDITORIA-FASE0-R2.md): veredicto `APROBAR`, 0 hallazgos `CONFIRMADO` nuevos; C1–C7 e I6 verificados como reparados/descartados (`:117-121`). Go 1.27.4 y targets `js/wasm` + `wasip1/wasm` confirmados. |
 | Fase 1 | Diseño visible | Servida; sin cierre formal declarado | Launcher + debugger (D4) en `web/`; servidor 8765 vivo y verificado por HTTP (`200 27417`). |
 | Fase 2 | Construcción correcta | **CERRADA sin condición** | `make verificar` pasa sin `FAIL`: dos builds WASM y paquetes `core`, `cpu`, `loader`, `platform` en `ok` (salida literal en §3). [`AUDITORIA-CODIGO-R2.md`](AUDITORIA-CODIGO-R2.md) (120 líneas) dio veredicto `APROBAR` con 0 hallazgos `CONFIRMADO` nuevos: no queda ninguna condición pendiente. |
-| Fase 3 | Funcionalidad | **En curso** | `cmd/nucleo` (ejecutor end-to-end), `testdata/demo_v1.json`, `web/arranque.js` + `wasm_exec.js`, [`CONTRATO-UI.md`](CONTRATO-UI.md) y [`VECTORES-DORADOS.md`](VECTORES-DORADOS.md). Puede avanzar con intérprete y mono-hilo: D5 y D6 están `CONFIRMADA`. |
+| Fase 3 | Funcionalidad | **CERRADA con evidencia** | Motor ARMv7 real en `maquina/` y `cmd/engine` (`window.NucleoMotor`), 8 demos ejecutables en `web/demos/`, UI conectada a registros/memoria reales y verificación CDP. Informe completo en [`FASE3-FUNCIONAL.md`](FASE3-FUNCIONAL.md). |
 
 Regla de paso (ver [`VISION.md`](VISION.md)): D1–D6 están `CONFIRMADA`
 (**6 CONFIRMADA / 0 ABIERTA**). Fase 3 puede avanzar con intérprete (D5) y un
@@ -94,29 +94,27 @@ de `cmd/nucleo`, creada después para la Fase 3.
 | 5 | `platform` | `ok` |
 | — | Arnés `cmd/verificar/` | Presente, `[no test files]` |
 
-## 6. Fase 3 en curso
+## 6. Fase 3 cerrada
 
 | Pieza | Ubicación | Estado |
 | --- | --- | --- |
-| Ejecutor end-to-end | `cmd/nucleo/` | Presente, compila; `[no test files]` |
-| Demo propia V1 | `testdata/demo_v1.json` | Presente |
-| Arranque en el navegador | `web/arranque.js`, `web/wasm_exec.js` | Presentes |
-| Contrato de UI | [`CONTRATO-UI.md`](CONTRATO-UI.md) | Documento disponible (230 líneas) |
-| Vectores dorados | [`VECTORES-DORADOS.md`](VECTORES-DORADOS.md) | Documento disponible (238 líneas) |
+| Ejecutor end-to-end | `cmd/nucleo/` | Usa `maquina`; respeta `modo` y para en `SVC #0` |
+| Motor real `js/wasm` | `cmd/engine/`, `web/sonda.wasm` | `window.NucleoMotor` con API documentada |
+| Demos propias | `web/demos/*.json` | 8 demos con expectativas en `maquina/maquina_test.go` |
+| Arranque y UI real | `web/arranque.js`, `web/demos.js` | Registros, banderas, memoria, desensamblado y eventos reales |
+| Verificación | `scripts/cdp-check.mjs`, `scripts/engine-check.mjs` | `"ok": true`, cero errores de consola |
+| Informe | [`FASE3-FUNCIONAL.md`](FASE3-FUNCIONAL.md) | Capacidades, API, evidencia literal y límites |
 
-Notas de la demo en [`NOTAS-DEMO-V1.md`](NOTAS-DEMO-V1.md) (189 líneas) y diseño
-previo en [`DEMO-V1.md`](DEMO-V1.md) (274 líneas). El modo de ejecución (D5:
-intérprete para V1 y V3) y el modelo de hilos (D6: un solo hilo cooperativo)
-están `CONFIRMADA`: Fase 3 avanza sin esperar decisiones abiertas.
+El modo de ejecución (D5: intérprete para V1 y V3) y el modelo de hilos (D6:
+un solo hilo cooperativo) están `CONFIRMADA` y se han respetado sin excepción.
 
 ## 7. Siguiente paso concreto
 
-1. Fase 2 queda **CERRADA** sin condición: `AUDITORIA-CODIGO-R2.md` dio
-   `APROBAR` con 0 hallazgos `CONFIRMADO` nuevos (120 líneas, verificado con
-   `wc -l docs/*.md`).
-2. Continuar la Fase 3 con `cmd/nucleo` y `testdata/demo_v1.json`, contrastando
-   la salida del debugger con los vectores dorados mediante el intérprete y un
-   solo hilo cooperativo (D5/D6 confirmadas). Solo se planteará recompilación a
-   WASM o hilos si un benchmark lo justifica.
+1. Fase 3 queda **CERRADA**: `make verificar-todo` termina con código 0; el
+   motor ejecuta 8 demos reales y el debugger refleja su estado (evidencia en
+   [`FASE3-FUNCIONAL.md`](FASE3-FUNCIONAL.md) §4).
+2. Trabajo posterior, sólo con evidencia que lo justifique: IPA reales (D3),
+   AArch64 (D1), recompilación a WASM (D5) o hilos (D6), y paridad `wasip1`
+   cuando exista un runtime WASI en el entorno.
 
 El inventario documental completo está en [`INDICE.md`](INDICE.md).

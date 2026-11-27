@@ -9,9 +9,21 @@
 > un solo hilo cooperativo. No contiene código ejecutable: es documentación de
 > expectativas, no un test.
 
-**Estado:** catálogo de la Fase 3. Complementa a `docs/PLAN-TESTS.md`, que
-describe la pirámide y el formato general; aquí se concretan los opcodes y los
-valores del subconjunto **realmente implementado**, con su procedencia.
+**Estado:** catálogo de la Fase 3 (cerrada). Complementa a `docs/PLAN-TESTS.md`,
+que describe la pirámide y el formato general; aquí se concretan los opcodes y
+los valores del subconjunto **realmente implementado**, con su procedencia.
+
+> **Actualización de la Fase 3 (2026-11-27).** El subconjunto se amplió con
+> ejecución condicional completa, `AND`/`ORR`/`EOR`/`BIC`/`MVN`/`ADC`/`SBC`/
+> `RSB`/`RSC`/`CMN`/`TST`/`TEQ`, `MUL`/`MLA`, `LDRB`/`STRB`/`LDRH`/`STRH`,
+> indexación posterior/con writeback, desplazamiento por registro, `LDM`/`STM`,
+> `BX`, `SVC` y el núcleo de Thumb16. Por eso los vectores
+> `a32-data-noimpl-026-opcode`, `a32-data-noimpl-027-cond` y
+> `thumb16-noimpl-030-16bit` dejaron de ser `no-implementado`; sus expectativas
+> antiguas quedan como registro histórico y las vigentes están en
+> `cpu/ampliado_test.go` y en [`FASE3-FUNCIONAL.md`](FASE3-FUNCIONAL.md) §5.
+> El vector de regresión `0x7FFFFFFF + 1` sigue dando `CPSR=0x90000000` con
+> **C=0**: no se ha tocado.
 
 ---
 

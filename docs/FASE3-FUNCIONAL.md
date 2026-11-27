@@ -13,7 +13,7 @@
 | --- | --- | --- |
 | CPU | `cpu/decodificador.go`, `cpu/interprete.go`, `cpu/desensamblar.go` | Intérprete ARMv7 A32 y Thumb16: MOV/MVN, ADD/ADC/SUB/SBC/RSB/RSC, AND/ORR/EOR/BIC, CMP/CMN/TST/TEQ, MUL/MLA, LDR/STR/LDRB/STRB/LDRH/STRH/LDRSB/LDRSH con offset inmediato o de registro, pre/post-indexación y writeback, LDM/STM, MRS/MSR, B/BL/BX, SVC y desplazamientos LSL/LSR/ASR/ROR/RRX. Las 15 condiciones ARM se evalúan antes de ejecutar. Thumb16 completo en el subconjunto común, BL de 32 bits y B.W Thumb-2 (con `I1/I2 = NOT(J XOR S)`). |
 | Máquina | `maquina/maquina.go` | Estado (`core.Estado`), registros, memoria, carga de imágenes, `Paso`, `Ejecutar` acotado, `Reiniciar`, símbolos, HLE (`#0` salir, `#1` escribir, `#2` ceder, `#3` tick, `#4` copiar memoria, `#5` activar framework) e instantánea JSON canónica con `marcos`. |
-| Carga Mach-O | `loader/macho.go` | Lector estructural de Mach-O ARM de 32 bits little-endian: cabecera, `LC_SEGMENT`, `LC_SYMTAB`, `LC_MAIN`; traduce segmentos a `Imagen` y detecta el formato automáticamente en `Cargador.Cargar`. Sin DRM, sin ejecución automática de binarios de terceros (D3). |
+| Carga Mach-O / IPA | `loader/macho.go`, `loader/ipa.go` | Lector estructural de Mach-O ARM de 32 bits little-endian: cabecera, `LC_SEGMENT`, `LC_SYMTAB`, `LC_MAIN`; extrae el ejecutable de un IPA (ZIP `Payload/*.app`) y traduce segmentos a `Imagen`. Detecta el formato automáticamente en `Cargador.Cargar`. Sin DRM, sin ejecución automática de binarios de terceros (D3). |
 | Motor WASM | `cmd/engine/main.go` | `window.NucleoMotor` con `version`, `cargar`, `paso`, `ejecutar`, `reiniciar`, `estado`, `memoria`, `desensamblar` y `leerSimbolo`. |
 | Artefacto | `scripts/build.sh` → `build/sonda.wasm` → `web/sonda.wasm` | El mismo binario que se sirve en el puerto 8765. El target `wasip1` sigue compilando (`build/sonda.wasi.wasm`) para CI. |
 | Interfaz | `web/arranque.js`, `web/demos.js`, `web/index.html`, `web/styles.css` | Controles Cargar/Ejecutar/Paso/Reiniciar, selector de demo, iconos del launcher enlazados a demos reales, registros, CPSR con banderas, volcado de memoria real, desensamblado y boot-log de eventos del motor. |
@@ -201,9 +201,10 @@ Los tests modificados y los nuevos están en `cpu/decodificador_test.go`,
 
 ## 6. Límites explícitos (no son fallos)
 
-- No se ejecuta iOS real ni IPA de terceros (D3); solo demos propias. El lector
-  Mach-O es estructural: valida segmentos y los traduce a imagen, pero no
-  elude DRM ni resuelve símbolos de binarios ajenos.
+- No se ejecuta iOS real ni IPA de terceros (D3); solo demos propias. Los
+  lectores Mach-O/IPA son estructurales: validan cabecera, segmentos y
+  contenedor, y traducen a imagen, pero no eluden DRM ni resuelven símbolos
+  ajenos. `LC_SYMTAB` se contabiliza, no se interpreta todavía.
 - No hay AArch64 (D1), recompilación a WASM (D5) ni hilos (D6): son fases
   posteriores que exigirían evidencia/benchmark, no trabajo pendiente de esta
   fase.

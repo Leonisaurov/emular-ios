@@ -129,8 +129,16 @@ func (c *Cargador) Cargar(datos []byte) (*Imagen, error) {
 	if len(datos) == 0 {
 		return nil, fmt.Errorf("%w: documento vacío", ErrJSONInvalido)
 	}
-	// Un Mach-O de 32 bits se traduce a imagen antes de aplicarse a memoria.
-	// El formato JSON sigue siendo la vía principal para las demos propias.
+	// Un IPA (ZIP) o un Mach-O de 32 bits se traducen a imagen antes de
+	// aplicarse a memoria. El JSON sigue siendo la vía principal para las
+	// demos propias; los binarios de terceros no se ejecutan automáticamente.
+	if EsIPA(datos) {
+		info, err := LeerIPA(datos)
+		if err != nil {
+			return nil, err
+		}
+		return info.AImagen()
+	}
 	if EsMachO(datos) {
 		return CargarMachO(datos)
 	}

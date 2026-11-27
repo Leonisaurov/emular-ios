@@ -3,6 +3,7 @@ package core
 import (
 	"encoding/binary"
 	"fmt"
+	"os"
 )
 
 // Memoria32 es el contrato de acceso a memoria de 32 bits.
@@ -100,4 +101,7 @@ func (m *MemoriaPlana) Escribir32(dir uint32, valor uint32) {
 		return
 	}
 	binary.LittleEndian.PutUint32(m.datos[dir:dir+4], valor)
+	if os.Getenv("IOS_DEBUG_LOOP") != "" && dir == 0xBDBD0 {
+		fmt.Fprintf(os.Stderr, "sio2 global 0xBDBD0 = 0x%X\n", valor)
+	}
 }

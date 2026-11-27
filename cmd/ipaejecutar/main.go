@@ -99,6 +99,13 @@ func main() {
 			}
 			fmt.Printf(" lr=0x%X\n", m.Registros.R[14])
 		}
+		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc == 0x7328 {
+			p := m.Registros.R[4]
+			q := m.Memoria.Leer32(p)
+			fmt.Printf("draw chk r0=0x%X r3=0x%X r4=0x%X [r4]=0x%X [q+1B8]=0x%X [q+40]=0x%X\n",
+				m.Registros.R[0], m.Registros.R[3], p, q,
+				m.Memoria.Leer32(q+0x1B8), m.Memoria.Leer32(q+0x40))
+		}
 		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc == 0x9EBA0 {
 			fmt.Printf("entrada cert desde=0x%X lr=0x%X r0=0x%X sp=0x%X\n",
 				anterior, m.Registros.R[14], m.Registros.R[0], m.Registros.R[13])

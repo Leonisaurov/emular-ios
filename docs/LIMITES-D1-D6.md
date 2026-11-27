@@ -369,6 +369,14 @@ acceso bajo 0x141 desde PC 0x9F122 base=0x1 delta=320 thumb=true
   no dibuja: en `0x7328` comprueba un puntero de función del motor `sio2` que
   está a cero y por eso salta el `blx r0` de renderizado. La vía concreta es
   inicializar ese puntero desde el ejecutable, no inventar `glDrawArrays`.
+- **Cadena de punteros de `drawView:` inspeccionada**: en `0x7328` el
+  emulador ve `r0=0x400C` (vista), `r3=0` y `r4=0xBDBD0`, con
+  `[0xBDBD0]=0`. La instrumentación de `Escribir32` confirma que **ninguna
+  instrucción escribe jamás `0xBDBD0`** en toda la ejecución, así que el
+  puntero global del motor `sio2` queda nulo y el `blx r3` de renderizado
+  nunca se toma. La vía concreta es encontrar por qué la inicialización de
+  `sio2` no almacena ese global, no asignarlo artificialmente.
+
 
 ```
 tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar /home/rocky/Develop/.tmp/ipa-ref-gNGOwY/manic2free.ipa 3000000

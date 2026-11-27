@@ -207,6 +207,26 @@ func (m *Maquina) CargarRecursos(recursos map[string][]byte) {
 	}
 }
 
+// FinalizarEvento cierra un evento cooperativo y restaura el marco de la app.
+// Se usa tanto desde SvcEventoFin como desde el bucle cuando el callback del
+// evento termina llevando el control al punto de salida de la app.
+func (m *Maquina) FinalizarEvento() {
+	if !m.EventoActivo {
+		return
+	}
+	if m.EventoPreserva {
+		copy(m.Registros.R[:], m.continuacion.reg[:])
+		m.CPU.Thumb = m.continuacion.thumb
+		m.CPU.SaltoSVC = m.continuacion.pc
+	} else {
+		copy(m.Registros.R[:], m.continuacion.reg[:])
+		m.CPU.Thumb = m.continuacion.thumb
+		m.terminada = true
+	}
+	m.EventoActivo = false
+	m.EventoPreserva = false
+}
+
 // Terminada informa de si la máquina ha completado su flujo o está esperando
 // el siguiente evento UIKit. Es un accessor barato: Instantanea() construye
 // un mapa con todos los símbolos y no debe llamarse en cada paso.
@@ -281,6 +301,11 @@ func (m *Maquina) Ejecutar(maxPasos int) error {
 	}
 	for n := 0; n < maxPasos; n++ {
 		if m.terminada {
+			// Si un evento cooperativo terminó en el punto de salida, se
+			// recupera su marco antes de entregar el siguiente evento.
+			if m.EventoActivo {
+				m.FinalizarEvento()
+			}
 			// UIKit entrega los eventos de ciclo de vida aunque el flujo de
 			// arranque haya vuelto al punto de salida.
 			if m.DespacharEventoUI() {
@@ -388,22 +413,7 @@ func (m *Maquina) atenderSVC(numero uint32) {
 	case SvcUIApplicationMain:
 		_ = m.Llamar("_UIApplicationMain")
 	case SvcEventoFin:
-		if m.EventoActivo {
-			if m.EventoPreserva {
-				copy(m.Registros.R[:], m.continuacion.reg[:])
-				m.CPU.Thumb = m.continuacion.thumb
-				m.CPU.SaltoSVC = m.continuacion.pc
-			} else {
-				// Eventos de ciclo de vida/render se entregan en un punto de
-				// salida: se restaura el marco (SP incluido) pero la máquina
-				// se detiene para que el bucle entregue el siguiente evento.
-				copy(m.Registros.R[:], m.continuacion.reg[:])
-				m.CPU.Thumb = m.continuacion.thumb
-				m.terminada = true
-			}
-			m.EventoActivo = false
-			m.EventoPreserva = false
-		}
+		m.FinalizarEvento()
 	default:
 		m.Diag.Evento("hle", fmt.Sprintf("svc #%d sin manejador", numero))
 	}

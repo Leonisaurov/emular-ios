@@ -176,7 +176,15 @@ func main() {
 			break
 		}
 		if m.Terminada() {
-			if !m.DespacharEventoUI() {
+			if m.EventoActivo {
+				m.FinalizarEvento()
+			}
+			entregado := m.DespacharEventoUI()
+			if os.Getenv("IOS_DEBUG_LOOP") != "" {
+				fmt.Printf("evento paso=%d entregado=%v activo=%v eventos=%d cuadros=%v pc=0x%X\n",
+					i, entregado, m.EventoActivo, m.HLE.EventosBucle, m.HLE.Cuadros, m.Registros.R[15])
+			}
+			if !entregado {
 				break
 			}
 		}

@@ -361,6 +361,23 @@ acceso bajo 0x141 desde PC 0x9F122 base=0x1 delta=320 thumb=true
   inicialización del bucle de juego (temporizador/animación) para que los
   cuadros se encadenen, sin inventar llamadas GL. No se afirma imagen visible
   ni app jugable. El proyecto no elude FairPlay (`LEGAL.md`).
+- **Bucle de render encadenado**: cuando el callback del evento llega al punto
+  de salida, `FinalizarEvento()` recupera el marco y el bucle entrega el
+  siguiente cuadro. Ahora el IPA ejecuta 16.315 cuadros reales en 3M pasos,
+  con 8.158 `createFramebuffer:` y `presentRenderbuffer:` y las llamadas GL de
+  configuración correspondientes, sin error. Sin embargo `drawView:` todavía
+  no dibuja: en `0x7328` comprueba un puntero de función del motor `sio2` que
+  está a cero y por eso salta el `blx r0` de renderizado. La vía concreta es
+  inicializar ese puntero desde el ejecutable, no inventar `glDrawArrays`.
+
+```
+tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar /home/rocky/Develop/.tmp/ipa-ref-gNGOwY/manic2free.ipa 3000000
+```
+```
+UIKit ... cuadros=16315 ... svcs=252726 enlazadas=15
+HLE llamadas=map[... _glGenFramebuffersOES:8158 _glFramebufferRenderbufferOES:16314 ...] 
+pasos=3000000 simbolo=-[EAGLView createFramebuffer] estado=pausado error= terminada=false
+```
 - **Evento cooperativo implementado**: `SvcEventoFin` (11) permite entregar
   un IMP con pila propia y restaurar registros, PC, LR, SP **y el estado
   Thumb/ARM** al volver (`TestEventoTemporizadorPreservaMarco`). Los eventos

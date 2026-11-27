@@ -234,6 +234,8 @@ func main() {
 		bytesRecursos += len(contenido)
 	}
 	fmt.Printf("recursos=%d bytes=%d\n", len(m.Recursos), bytesRecursos)
+	fmt.Printf("temporizador=%s intervalo=0x%X repeticion=%v\n",
+		m.HLE.Temporizador, m.HLE.Intervalo, m.HLE.Repeticion)
 	fmt.Printf("UIKit delegate=%s ciclo=%v eventos=%d vista=%s cuadros=%d NSLog=%v\n",
 		m.HLE.Delegate, m.HLE.Ciclo, m.HLE.EventosBucle, m.HLE.Vista, m.HLE.Cuadros, m.Mensajes)
 	fmt.Printf("HLE llamadas=%v GL=%v selectores=%v objetos=%d UI=%v\n",

@@ -152,6 +152,19 @@ func (m *Maquina) Llamar(simbolo string) error {
 		if clase == "" {
 			clase = m.HLE.Instancias[receptor]
 		}
+		if strings.Contains(selector, "scheduledTimer") {
+			// AAPCS: self=r0, _cmd=r1, interval=r2, target=r3,
+			// selector=r4, userInfo=r5, repeats en la pila.
+			m.HLE.Intervalo = m.Registros.R[2]
+			m.HLE.Temporizador = m.leerCadena(m.Registros.R[4])
+			if os.Getenv("IOS_DEBUG_GL") != "" {
+				fmt.Fprintf(os.Stderr, "timer candidatos r4=%q r5=%q r2=0x%X\n",
+					m.leerCadena(m.Registros.R[4]), m.leerCadena(m.Registros.R[5]), m.Registros.R[2])
+			}
+			m.HLE.Repeticion = m.Memoria.Leer32(m.Registros.R[13]) != 0
+			m.Diag.Evento("hle", fmt.Sprintf("temporizador %s cada 0x%X repetir=%v",
+				m.HLE.Temporizador, m.HLE.Intervalo, m.HLE.Repeticion))
+		}
 		if os.Getenv("IOS_DEBUG_GL") != "" && strings.Contains(selector, "Framebuffer") {
 			fmt.Fprintf(os.Stderr, "MSG receptor=0x%X sel=%s clase=%s metodos=%v salto=0x%X\n",
 				receptor, selector, clase, m.HLE.Metodos[clase], m.SaltoObjC)

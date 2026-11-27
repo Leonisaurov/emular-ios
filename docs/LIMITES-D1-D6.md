@@ -303,13 +303,24 @@ IOS_DEBUG_LOOP=1 tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar 
   región **no se ejecuta** —sólo aparece un `BLX` en `0x7508`—, así que no
   era la causa del bucle. Queda como paridad añadida al decodificador, no
   como solución del bloqueo.
-- Estado real del bucle: la app sigue invocando `sio2CheckCertificate` desde
-  el `BL` en `0x9F128` sin llegar a `glClear`/`glDrawArrays`. El motor no
-  dispone aún de un temporizador cooperativo que dispare `drawView:` desde
-  `scheduledTimerWithTimeInterval:`/`startAnimation:`, que es lo que en iOS
-  produciría los cuadros. Ésa es la vía concreta y verificable, sin inventar
-  llamadas GL. No se afirma imagen visible ni app jugable. El proyecto no
-  elude FairPlay (`LEGAL.md`).
+- **Temporizador HLE capturado**: `scheduledTimerWithTimeInterval:` ya no es
+  un NOP opaco: `Llamar` registra el selector que la app programa, el
+  intervalo (bits float de AAPCS R2) y el flag de repetición de la pila, con
+  test `TestTemporizadorHLE`. En el IPA real:
+
+```
+IOS_DEBUG_GL=1 ... ipaejecutar ... | grep 'timer candidatos'
+```
+```
+timer candidatos r4="sharedAccelerometer" r5="scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:" r2=0xA0000000
+```
+
+  Es decir, la app programa un temporizador para sondear el acelerómetro,
+  no un `drawView:`. El bloqueo real es que el motor no entrega todavía esos
+  eventos (`accelerometer:didAccelerate:` existe en `templateAppDelegate`).
+  La vía concreta es un despacho cooperativo de eventos de acelerómetro con
+  pila preservada, no inventar `glDrawArrays`. No se afirma imagen visible
+  ni app jugable. El proyecto no elude FairPlay (`LEGAL.md`).
 
 - **Relocaciones externas aplicadas**: el IPA tiene 348 entradas en
   `LC_DYSYMTAB` (`extreloff=0xEC1F0`) que apuntan a punteros `__objc_*` y que

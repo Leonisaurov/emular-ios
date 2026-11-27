@@ -556,6 +556,29 @@ func TestBucleRenderizado(t *testing.T) {
 	}
 }
 
+func TestTemporizadorHLE(t *testing.T) {
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.Registros.R[0] = 0x4000
+	m.Registros.R[1] = 0x900
+	for i, b := range []byte("scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:\x00") {
+		m.Memoria.Escribir8(0x900+uint32(i), b)
+	}
+	for i, b := range []byte("drawView\x00") {
+		m.Memoria.Escribir8(0x800+uint32(i), b)
+	}
+	m.Registros.R[2] = 0x3F800000 // 1.0f
+	m.Registros.R[4] = 0x800
+	m.Registros.R[13] = 0x200
+	m.Memoria.Escribir32(0x200, 1)
+	if err := m.Llamar("_objc_msgSend"); err != nil {
+		t.Fatalf("objc_msgSend: %v", err)
+	}
+	if m.HLE.Temporizador != "drawView" || m.HLE.Intervalo != 0x3F800000 || !m.HLE.Repeticion {
+		t.Fatalf("temporizador = %+v", m.HLE)
+	}
+}
+
 func TestRecursosSobrevivenReinicio(t *testing.T) {
 	m := Nueva(0x10000)
 	m.CargarRecursos(map[string][]byte{"icon.png": {1, 2, 3}})

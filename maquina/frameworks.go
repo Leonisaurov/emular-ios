@@ -31,6 +31,9 @@ type EstadoHLE struct {
 	Vista        string // clase con drawView/layoutSubviews (la vista OpenGL)
 	VistaObjeto  uint32 // instancia real de la vista
 	Cuadros      int    // cuadros entregados por el bucle de renderizado
+	Temporizador string // selector programado por scheduledTimerWithTimeInterval
+	Intervalo    uint32 // bits del float de intervalo (AAPCS R2)
+	Repeticion   bool   // argumento repeats
 	Llamadas     map[string]int
 }
 

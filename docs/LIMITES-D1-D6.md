@@ -104,9 +104,14 @@ tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 -run TestPlanificadorCooperat
 ok  	nucleo/maquina	0.012s
 ```
 
-- Sigue sin usarse `SharedArrayBuffer` ni Web Workers: eso exigiría
-  cross-origin isolation (COOP/COEP) en el objetivo `js/wasm`. El
-  planificador actual es cooperativo y determinista, no concurrencia real.
+- **D6 también ejecuta hilos reales en el navegador**: `scripts/servir.py`
+  sirve en el mismo puerto 8765 con COOP/COEP, `web/worker.js` instancia el
+  mismo `sonda.wasm` en cada Web Worker y `NucleoMotor.hilosReales(n)` usa un
+  `SharedArrayBuffer` con `Atomics.store`/`Atomics.load` para sincronizar.
+  `engine-check` verifica `crossOriginIsolated=true`, dos workers y sus
+  instantáneas (46 pasos y resultado 55 cada uno).
+- El planificador cooperativo de `maquina/hilos.go` sigue disponible como
+  modo determinista; los workers son la vía real de concurrencia.
 
 ## Codificaciones Thumb-2 aún no implementadas
 

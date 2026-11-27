@@ -68,5 +68,6 @@ un binario legal aportado por el usuario. El detalle está en
 decodificador/intérprete en `aarch64/` con tests (`go test ./aarch64`) y está
 integrado en la máquina, el motor `js/wasm` y el debugger con demo y vectores
 dorados (`VECTORES-A64.md`). D5 cuenta con benchmark y criterio (`BENCH-D5.md`).
-D6 cuenta con planificador cooperativo multiproceso verificado en navegador.
+D6 cuenta con planificador cooperativo y Web Workers reales con
+SharedArrayBuffer, verificados en el navegador con COOP/COEP.
 Queda ampliar cada uno hasta paridad funcional.

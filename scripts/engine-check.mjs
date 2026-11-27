@@ -231,6 +231,19 @@ const a64b = await evaluar(`(() => {
   };
 })()`);
 
+// Décima fase: Web Workers reales sincronizados con SharedArrayBuffer.
+const workers = await evaluar(`(async () => {
+  const estados = await window.NucleoMotor.hilosReales(2);
+  return {
+    aislado: crossOriginIsolated,
+    sab: typeof SharedArrayBuffer !== 'undefined',
+    worker: typeof Worker !== 'undefined',
+    numero: Array.isArray(estados) ? estados.length : 0,
+    resultados: Array.isArray(estados) ? estados.map((s) => s && s.simbolos ? s.simbolos.resultado : null) : [],
+    pasos: Array.isArray(estados) ? estados.map((s) => s ? s.pasos : null) : []
+  };
+})()`);
+
 const constMotor = observado.motor === 'object';
 const estadoOk = observado.snap && observado.snap.pasos === 46 && observado.snap.terminada === true;
 const realOk = observado.regR0 === '0x00000000' && observado.regR1 === '0x00000037' &&
@@ -257,7 +270,10 @@ const hilosOk = hilos.numero === 2 && hilos.resultados.join(',') === '00000104,0
 const a64bOk = a64b.app === 'A64-Ops' && a64b.modo === 'aarch64' &&
   a64b.x1 === '000000000000000A' && a64b.x2 === '0000000000000028' &&
   a64b.x3 === '0000000000000001' && a64b.x4 === '000000000000000A' && a64b.terminada;
-const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && ipaOk && a64Ok && hilosOk && a64bOk && errores.length === 0;
+const workersOk = workers.aislado === true && workers.sab === true && workers.worker === true &&
+  workers.numero === 2 && workers.resultados.join(',') === '00000104,00000104' &&
+  workers.pasos.join(',') === '46,46';
+const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && ipaOk && a64Ok && hilosOk && a64bOk && workersOk && errores.length === 0;
 
 console.log(JSON.stringify({
   listo, motor: observado.motor, version: observado.version,
@@ -273,7 +289,8 @@ console.log(JSON.stringify({
   aarch64: a64,
   hilos: hilos,
   aarch64Ops: a64b,
-  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, ipa: !!ipaOk, aarch64: !!a64Ok, hilos: !!hilosOk, aarch64Ops: !!a64bOk, sinErrores: errores.length === 0 },
+  workers: workers,
+  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, ipa: !!ipaOk, aarch64: !!a64Ok, hilos: !!hilosOk, aarch64Ops: !!a64bOk, workers: !!workersOk, sinErrores: errores.length === 0 },
   errores, ok, url,
 }, null, 2));
 

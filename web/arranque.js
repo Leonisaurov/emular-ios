@@ -367,12 +367,65 @@
     });
   }
 
+  /* ---------- Hilos reales con Web Workers + SharedArrayBuffer ---------- */
+
+  function instalarHilosReales() {
+    motor.hilosReales = function (numero) {
+      return new Promise(function (resolve) {
+        if (typeof SharedArrayBuffer === "undefined" || typeof Worker === "undefined") {
+          resolve("error: se requieren SharedArrayBuffer y Worker (COOP/COEP)");
+          return;
+        }
+        fetch("demos/hud.json", { cache: "no-store" }).then(function (resp) {
+          return resp.text();
+        }).then(function (json) {
+          var comun = new SharedArrayBuffer(numero * 4);
+          var banderas = new Int32Array(comun);
+          var estados = new Array(numero);
+          var trabajadores = [];
+          for (var i = 0; i < numero; i++) {
+            var trabajador = new Worker("worker.js");
+            trabajadores.push(trabajador);
+            trabajador.onerror = function () {
+              /* El tiempo de espera inferior informa si un worker no responde. */
+            };
+            trabajador.onmessage = function (evento) {
+              if (evento.data && typeof evento.data.id === "number") {
+                estados[evento.data.id] = evento.data.estado || evento.data.error;
+              }
+            };
+            trabajador.postMessage({ id: i, json: json, pasos: 100, sab: comun, slot: i });
+          }
+          var espera = setInterval(function () {
+            var listos = 0;
+            for (var j = 0; j < numero; j++) {
+              if (Atomics.load(banderas, j) === 1) listos++;
+            }
+            if (listos === numero) {
+              clearInterval(espera);
+              trabajadores.forEach(function (w) { w.terminate(); });
+              resolve(estados);
+            }
+          }, 20);
+          globalThis.setTimeout(function () {
+            clearInterval(espera);
+            trabajadores.forEach(function (w) { w.terminate(); });
+            resolve("error: tiempo de espera agotado en los workers");
+          }, 8000);
+        }).catch(function (error) {
+          resolve("error: " + mensaje(error));
+        });
+      });
+    };
+  }
+
   /* ---------- Arranque del módulo ---------- */
 
   function esperarMotor(intentos) {
     if (globalThis.NucleoMotor) {
       motor = globalThis.NucleoMotor;
       logLine("WASM", "motor real disponible");
+      instalarHilosReales();
       initControles();
       cargarDemo("hud");
       return;

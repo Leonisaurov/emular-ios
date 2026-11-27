@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""Servidor de vista previa en el puerto fijo 8765 con COOP/COEP.
+
+Necesario para SharedArrayBuffer/Web Workers (D6). Sustituye al
+`python3 -m http.server` de la fase de diseño, mantiene el mismo puerto y
+sirve exclusivamente el directorio web/.
+"""
+import functools
+import http.server
+import socketserver
+
+PORT = 8765
+DIRECTORY = "web"
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        super().end_headers()
+
+
+if __name__ == "__main__":
+    handler = functools.partial(Handler, directory=DIRECTORY)
+    with socketserver.TCPServer(("0.0.0.0", PORT), handler) as httpd:
+        print(f"serving {DIRECTORY} on http://127.0.0.1:{PORT} (COOP/COEP)", flush=True)
+        httpd.serve_forever()

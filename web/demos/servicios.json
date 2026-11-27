@@ -1,0 +1,17 @@
+{
+  "id": "demo.nucleo.servicios",
+  "bundle": "demo.nucleo.servicios",
+  "version": "1.0.0",
+  "entry": "0x8000",
+  "modo": "a32",
+  "segments": [
+    {"addr": "0x8000", "data": "010ca0e35a10a0e30010c0e5030000ef012ca0e3040082e5440fa0e3011ca0e30120a0e3040000ef0600a0e30110a0e3050000ef000000ef"},
+    {"addr": "0x0100", "data": "00000000000000000000000000000000"}
+  ],
+  "simbolos": {
+    "entrada": "0x8000",
+    "fuente": "0x0100",
+    "tick": "0x0104",
+    "destino": "0x0110"
+  }
+}

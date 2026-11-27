@@ -236,6 +236,31 @@
     setText("control-estado", "pasos=" + snap.pasos + (resumen ? " · " + resumen : ""));
   }
 
+  function pintarMarcos(snap) {
+    var lista = el("framework-list");
+    if (!lista || !snap.marcos) return;
+    while (lista.firstChild) lista.removeChild(lista.firstChild);
+    var clases = { activo: "fw__dot--ok", diferido: "fw__dot--lazy", pendiente: "fw__dot--pending" };
+    Object.keys(snap.marcos).forEach(function (nombre) {
+      var estado = snap.marcos[nombre];
+      var li = document.createElement("li");
+      li.className = "fw";
+      var punto = document.createElement("span");
+      punto.className = "fw__dot " + (clases[estado] || "fw__dot--pending");
+      punto.setAttribute("aria-hidden", "true");
+      var etiqueta = document.createElement("span");
+      etiqueta.className = "fw__name";
+      etiqueta.textContent = nombre;
+      var valor = document.createElement("span");
+      valor.className = "fw__state" + (estado === "activo" ? "" : " fw__state--" + estado);
+      valor.textContent = estado.toUpperCase();
+      li.appendChild(punto);
+      li.appendChild(etiqueta);
+      li.appendChild(valor);
+      lista.appendChild(li);
+    });
+  }
+
   function aplicarEstado(texto) {
     if (!texto) return;
     if (texto.indexOf("error:") === 0) { fallar(texto); return; }
@@ -251,6 +276,7 @@
     pintarMemoria(estado);
     pintarEventos(estado);
     pintarContadores(estado);
+    pintarMarcos(estado);
     setText(ID_ENGINE_STATE, "js/wasm · " + estado.modo + " · " + estado.estado);
     var led = el(ID_ENGINE_LED);
     if (led) {
@@ -293,7 +319,7 @@
   var DEMOS_POR_APP = {
     "HUD": "hud", "Bloc": "bloc", "Crono": "bucles-thumb", "Calcula": "calcula",
     "Terminal": "terminal", "Galería": "bloc", "Tono": "terminal", "Brújula": "bucles-thumb",
-    "Señal": "senal", "Mapa": "mapa", "Ajustes": "bloc", "Archivo": "archivo"
+    "Señal": "senal", "Mapa": "mapa", "Ajustes": "servicios", "Archivo": "archivo"
   };
 
   function initControles() {

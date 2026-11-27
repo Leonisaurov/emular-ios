@@ -14,7 +14,8 @@
     { id: "bucles-thumb", nombre: "Crono", bundle: "demo.nucleo.bucles", archivo: "demos/bucles-thumb.json" },
     { id: "senal", nombre: "Señal", bundle: "demo.nucleo.senal", archivo: "demos/senal.json" },
     { id: "mapa", nombre: "Mapa", bundle: "demo.nucleo.mapa", archivo: "demos/mapa.json" },
-    { id: "archivo", nombre: "Archivo", bundle: "demo.nucleo.archivo", archivo: "demos/archivo.json" }
+    { id: "archivo", nombre: "Archivo", bundle: "demo.nucleo.archivo", archivo: "demos/archivo.json" },
+    { id: "servicios", nombre: "Ajustes", bundle: "demo.nucleo.servicios", archivo: "demos/servicios.json" }
   ]);
 
   function porId(id) {

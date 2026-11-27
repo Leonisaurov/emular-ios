@@ -102,6 +102,23 @@ const segunda = await evaluar(`(() => ({
   bundle: document.getElementById('selected-bundle').textContent
 }))()`);
 
+// Tercera fase: servicios HLE y superficie de frameworks en la UI.
+await evaluar(`window.NucleoUI.selectApp('Ajustes')`);
+await new Promise((r) => setTimeout(r, 300));
+await evaluar(`document.getElementById('btn-ejecutar').click()`);
+await new Promise((r) => setTimeout(r, 300));
+const tercera = await evaluar(`(() => {
+  const filas = Array.from(document.querySelectorAll('#framework-list .fw'));
+  const webkit = filas.filter((f) => f.querySelector('.fw__name').textContent === 'WebKit');
+  return {
+    app: document.getElementById('selected-app').textContent,
+    tick: window.NucleoMotor.leerSimbolo('tick'),
+    copia: window.NucleoMotor.memoria('0x110', 1),
+    webkit: webkit.length ? webkit[0].querySelector('.fw__state').textContent : null,
+    filas: filas.length
+  };
+})()`);
+
 const constMotor = observado.motor === 'object';
 const estadoOk = observado.snap && observado.snap.pasos === 46 && observado.snap.terminada === true;
 const realOk = observado.regR0 === '0x00000000' && observado.regR1 === '0x00000037' &&
@@ -110,7 +127,9 @@ const uiOk = observado.filasMemoria === 8 && observado.desasm && observado.desas
   observado.hintRegistros && observado.hintRegistros.indexOf('reales') !== -1;
 const launcherOk = segunda.lsl === '0000000C' && segunda.rrx === '00000001' &&
   segunda.app === 'Señal' && segunda.bundle === 'demo.nucleo.senal';
-const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && errores.length === 0;
+const hleOk = tercera.app === 'Ajustes' && tercera.tick === '00000003' &&
+  tercera.copia === '5A' && tercera.webkit === 'ACTIVO' && tercera.filas === 7;
+const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && errores.length === 0;
 
 console.log(JSON.stringify({
   listo, motor: observado.motor, version: observado.version,
@@ -119,7 +138,8 @@ console.log(JSON.stringify({
   desasm: observado.desasm, filasMemoria: observado.filasMemoria,
   lineasLog: observado.lineasLog, snap: observado.snap,
   launcher: segunda,
-  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, sinErrores: errores.length === 0 },
+  hle: tercera,
+  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, sinErrores: errores.length === 0 },
   errores, ok, url,
 }, null, 2));
 

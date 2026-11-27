@@ -11,12 +11,13 @@
 
 | Capa | Ubicación | Funcionalidad real |
 | --- | --- | --- |
-| CPU | `cpu/decodificador.go`, `cpu/interprete.go`, `cpu/desensamblar.go` | Intérprete ARMv7 A32 y Thumb16: MOV/MVN, ADD/ADC/SUB/SBC/RSB/RSC, AND/ORR/EOR/BIC, CMP/CMN/TST/TEQ, MUL/MLA, LDR/STR/LDRB/STRB/LDRH/STRH con offset, pre/post-indexación y writeback, LDM/STM, B/BL/BX, SVC y desplazamientos LSL/LSR/ASR/ROR/RRX. Las 15 condiciones ARM se evalúan antes de ejecutar. Thumb BL de 32 bits y vuelta por BX. |
-| Máquina | `maquina/maquina.go` | Estado (`core.Estado`), registros, memoria, carga de imágenes, `Paso`, `Ejecutar` acotado, `Reiniciar`, símbolos, HLE (`SVC #0` salir, `#1` escribir mensaje, `#2` ceder) e instantánea JSON canónica. |
+| CPU | `cpu/decodificador.go`, `cpu/interprete.go`, `cpu/desensamblar.go` | Intérprete ARMv7 A32 y Thumb16: MOV/MVN, ADD/ADC/SUB/SBC/RSB/RSC, AND/ORR/EOR/BIC, CMP/CMN/TST/TEQ, MUL/MLA, LDR/STR/LDRB/STRB/LDRH/STRH/LDRSB/LDRSH con offset inmediato o de registro, pre/post-indexación y writeback, LDM/STM, MRS/MSR, B/BL/BX, SVC y desplazamientos LSL/LSR/ASR/ROR/RRX. Las 15 condiciones ARM se evalúan antes de ejecutar. Thumb16 completo en el subconjunto común, BL de 32 bits y B.W Thumb-2 (con `I1/I2 = NOT(J XOR S)`). |
+| Máquina | `maquina/maquina.go` | Estado (`core.Estado`), registros, memoria, carga de imágenes, `Paso`, `Ejecutar` acotado, `Reiniciar`, símbolos, HLE (`#0` salir, `#1` escribir, `#2` ceder, `#3` tick, `#4` copiar memoria, `#5` activar framework) e instantánea JSON canónica con `marcos`. |
+| Carga Mach-O | `loader/macho.go` | Lector estructural de Mach-O ARM de 32 bits little-endian: cabecera, `LC_SEGMENT`, `LC_SYMTAB`, `LC_MAIN`; traduce segmentos a `Imagen` y detecta el formato automáticamente en `Cargador.Cargar`. Sin DRM, sin ejecución automática de binarios de terceros (D3). |
 | Motor WASM | `cmd/engine/main.go` | `window.NucleoMotor` con `version`, `cargar`, `paso`, `ejecutar`, `reiniciar`, `estado`, `memoria`, `desensamblar` y `leerSimbolo`. |
 | Artefacto | `scripts/build.sh` → `build/sonda.wasm` → `web/sonda.wasm` | El mismo binario que se sirve en el puerto 8765. El target `wasip1` sigue compilando (`build/sonda.wasi.wasm`) para CI. |
 | Interfaz | `web/arranque.js`, `web/demos.js`, `web/index.html`, `web/styles.css` | Controles Cargar/Ejecutar/Paso/Reiniciar, selector de demo, iconos del launcher enlazados a demos reales, registros, CPSR con banderas, volcado de memoria real, desensamblado y boot-log de eventos del motor. |
-| Demos | `web/demos/*.json` | 8 apps propias con código máquina escrito a mano y expectativas verificadas en `maquina/maquina_test.go`. |
+| Demos | `web/demos/*.json` | 9 apps propias con código máquina escrito a mano y expectativas verificadas en `maquina/maquina_test.go`. |
 
 ## 2. Demos ejecutables y resultados esperados
 
@@ -30,6 +31,7 @@
 | Señal | desplazamientos `LSL` y `RRX` | `lsl=12`, `rrx=1`. |
 | Mapa | `CMP` con `MOVGE`/`MOVLT`/`MOVGT`/`MOVLE` | `menor=2`, `mayor=7`. |
 | Archivo | `STM`/`LDM` con writeback | `resultado=0x33`. |
+| Ajustes | servicios HLE `#3`/`#4`/`#5` | `tick=3`, copia `0x5A`, `WebKit=activo`. |
 
 Todas las expectativas se comprueban en tests nativos (`go test ./maquina`) y
 la primera y sexta también desde el navegador con CDP (`scripts/engine-check.mjs`).
@@ -50,7 +52,8 @@ window.NucleoMotor.leerSimbolo("resultado")   // palabra del símbolo en hex
 
 La instantánea contiene `estado`, `modo`, `pasos`, `pc`, `cpsr`, `banderas`,
 `registros[16]`, `desensamblado`, `simbolos`, `eventos`, `svcs`, `mensajes`,
-`error` y `terminada`. Es el mismo formato en nativo, `wasip1` y navegador.
+`marcos` (estado de los frameworks HLE), `error` y `terminada`. Es el mismo
+formato en nativo, `wasip1` y navegador.
 
 ## 4. Evidencia ejecutada
 
@@ -151,9 +154,13 @@ Salida literal (campos clave):
     "app": "Señal",
     "bundle": "demo.nucleo.senal"
   },
+  "hle": {
+    "app": "Ajustes", "tick": "00000003", "copia": "5A",
+    "webkit": "ACTIVO", "filas": 7
+  },
   "comprobaciones": {
     "listo": true, "motor": true, "estado": true, "real": true,
-    "ui": true, "launcher": true, "sinErrores": true
+    "ui": true, "launcher": true, "hle": true, "sinErrores": true
   },
   "errores": [],
   "ok": true
@@ -194,10 +201,14 @@ Los tests modificados y los nuevos están en `cpu/decodificador_test.go`,
 
 ## 6. Límites explícitos (no son fallos)
 
-- No se ejecuta iOS real ni IPA de terceros (D3); solo demos propias.
+- No se ejecuta iOS real ni IPA de terceros (D3); solo demos propias. El lector
+  Mach-O es estructural: valida segmentos y los traduce a imagen, pero no
+  elude DRM ni resuelve símbolos de binarios ajenos.
 - No hay AArch64 (D1), recompilación a WASM (D5) ni hilos (D6): son fases
   posteriores que exigirían evidencia/benchmark, no trabajo pendiente de esta
   fase.
+- Thumb-2 se admite en `BL` y `B.W`; el resto de instrucciones de 32 bits
+  siguen degradándose con evento `no-implementado`, sin ejecutarse por error.
 - `wasip1` compila pero no se ejecuta: no hay runtime WASI instalado en el
   entorno. La paridad de instantáneas entre destinos queda como procedimiento
   definido en `VECTORES-DORADOS.md` §5.

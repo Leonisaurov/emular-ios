@@ -13,7 +13,7 @@
 | Fase 0 | Entorno y toolchain | **CERRADA** | Auditoría R2 [`AUDITORIA-FASE0-R2.md`](AUDITORIA-FASE0-R2.md): veredicto `APROBAR`, 0 hallazgos `CONFIRMADO` nuevos; C1–C7 e I6 verificados como reparados/descartados (`:117-121`). Go 1.27.4 y targets `js/wasm` + `wasip1/wasm` confirmados. |
 | Fase 1 | Diseño visible | Servida; sin cierre formal declarado | Launcher + debugger (D4) en `web/`; servidor 8765 vivo y verificado por HTTP (`200 27417`). |
 | Fase 2 | Construcción correcta | **CERRADA sin condición** | `make verificar` pasa sin `FAIL`: dos builds WASM y paquetes `core`, `cpu`, `loader`, `platform` en `ok` (salida literal en §3). [`AUDITORIA-CODIGO-R2.md`](AUDITORIA-CODIGO-R2.md) (120 líneas) dio veredicto `APROBAR` con 0 hallazgos `CONFIRMADO` nuevos: no queda ninguna condición pendiente. |
-| Fase 3 | Funcionalidad | **CERRADA con evidencia** | Motor ARMv7 real en `maquina/` y `cmd/engine` (`window.NucleoMotor`), 8 demos ejecutables en `web/demos/`, UI conectada a registros/memoria reales y verificación CDP. Informe completo en [`FASE3-FUNCIONAL.md`](FASE3-FUNCIONAL.md). |
+| Fase 3 | Funcionalidad | **CERRADA con evidencia** | Motor ARMv7 real en `maquina/` y `cmd/engine` (`window.NucleoMotor`), 9 demos ejecutables en `web/demos/`, lector Mach-O ARM32 estructural, 6 servicios HLE y UI conectada a registros/memoria/frameworks reales. Verificación CDP en dos niveles. Informe en [`FASE3-FUNCIONAL.md`](FASE3-FUNCIONAL.md). |
 
 Regla de paso (ver [`VISION.md`](VISION.md)): D1–D6 están `CONFIRMADA`
 (**6 CONFIRMADA / 0 ABIERTA**). Fase 3 puede avanzar con intérprete (D5) y un
@@ -100,7 +100,8 @@ de `cmd/nucleo`, creada después para la Fase 3.
 | --- | --- | --- |
 | Ejecutor end-to-end | `cmd/nucleo/` | Usa `maquina`; respeta `modo` y para en `SVC #0` |
 | Motor real `js/wasm` | `cmd/engine/`, `web/sonda.wasm` | `window.NucleoMotor` con API documentada |
-| Demos propias | `web/demos/*.json` | 8 demos con expectativas en `maquina/maquina_test.go` |
+| Demos propias | `web/demos/*.json` | 9 demos con expectativas en `maquina/maquina_test.go` |
+| Carga Mach-O | `loader/macho.go` | ARM32 little-endian: cabecera, segmentos y LC_MAIN → `Imagen`; tests sintéticos |
 | Arranque y UI real | `web/arranque.js`, `web/demos.js` | Registros, banderas, memoria, desensamblado y eventos reales |
 | Verificación | `scripts/cdp-check.mjs`, `scripts/engine-check.mjs` | `"ok": true`, cero errores de consola |
 | Informe | [`FASE3-FUNCIONAL.md`](FASE3-FUNCIONAL.md) | Capacidades, API, evidencia literal y límites |

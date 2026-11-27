@@ -11,8 +11,8 @@ de estado un documento. Los recuentos de líneas de `docs/` se verificaron con
 | [`VISION.md`](VISION.md) | 105 | Visión, principios rectores, fases, criterios de terminación y glosario operativo. | Marco vigente (D1–D6 sincronizadas) |
 | [`DECISIONES.md`](DECISIONES.md) | 50 | Registro ID / decisión / estado / impacto / fecha de D1–D6. | **6 CONFIRMADA / 0 ABIERTA** |
 | [`INDICE.md`](INDICE.md) | 74 | Este índice documental. | Actualizado |
-| [`ESTADO.md`](ESTADO.md) | 120 | Estado ejecutivo: fases, auditorías, `make verificar-todo`, entregables y siguiente paso. | Actualizado |
-| [`FASE3-FUNCIONAL.md`](FASE3-FUNCIONAL.md) | 205 | Motor ARMv7 real en `js/wasm`: capacidades, API `NucleoMotor`, 8 demos, evidencia literal y límites. | Fase 3 CERRADA |
+| [`ESTADO.md`](ESTADO.md) | 121 | Estado ejecutivo: fases, auditorías, `make verificar-todo`, entregables y siguiente paso. | Actualizado |
+| [`FASE3-FUNCIONAL.md`](FASE3-FUNCIONAL.md) | 216 | Motor ARMv7 real en `js/wasm`: capacidades, API `NucleoMotor`, 9 demos, HLE, Mach-O y evidencia literal. | Fase 3 CERRADA |
 | [`ARQUITECTURA.md`](ARQUITECTURA.md) | 242 | Blueprint conceptual: módulos, contratos, flujo de datos e hitos. | Marco vigente |
 | [`CPU.md`](CPU.md) | 236 | Ideas de diseño de la capa de CPU ARMv7 A32+Thumb. | Conceptual, sin código |
 | [`CARGA-HLE.md`](CARGA-HLE.md) | 341 | Carga y arranque HLE: bundle `.app`, Mach-O, `dyld`, runtime Objective-C. | Conceptual, sin código |

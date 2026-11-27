@@ -377,6 +377,21 @@ func TestDemoAArch64(t *testing.T) {
 	}
 }
 
+func TestDemoAArch64Pares(t *testing.T) {
+	m := Nueva(0x10000)
+	if err := m.Cargar(cargarDemo(t, "a64c")); err != nil {
+		t.Fatalf("cargar a64c: %v", err)
+	}
+	if err := m.Ejecutar(20); err != nil {
+		t.Fatalf("ejecutar a64c: %v", err)
+	}
+	snap := m.Instantanea()
+	if snap.Registros64[3] != "0000000000000011" || snap.Registros64[4] != "0000000000000023" ||
+		snap.Registros64[5] != "0000000000008024" {
+		t.Fatalf("x3=%s x4=%s x5=%s", snap.Registros64[3], snap.Registros64[4], snap.Registros64[5])
+	}
+}
+
 func TestInstantaneaJSON(t *testing.T) {
 	m := ejecutarDemo(t, "hud")
 	texto, err := m.InstantaneaJSON()

@@ -244,6 +244,25 @@ const workers = await evaluar(`(async () => {
   };
 })()`);
 
+// Undécima fase: pares, ADR y saltos de bit en AArch64.
+await evaluar(`(() => {
+  const selector = document.getElementById('demo-select');
+  selector.value = 'a64c';
+  selector.dispatchEvent(new Event('change'));
+})()`);
+await new Promise((r) => setTimeout(r, 300));
+await evaluar(`document.getElementById('btn-ejecutar').click()`);
+await new Promise((r) => setTimeout(r, 300));
+const a64c = await evaluar(`(() => {
+  const snap = JSON.parse(window.NucleoMotor.estado());
+  return {
+    app: document.getElementById('selected-app').textContent,
+    modo: snap.modo,
+    x3: snap.registros64[3], x4: snap.registros64[4], x5: snap.registros64[5],
+    terminada: snap.terminada
+  };
+})()`);
+
 const constMotor = observado.motor === 'object';
 const estadoOk = observado.snap && observado.snap.pasos === 46 && observado.snap.terminada === true;
 const realOk = observado.regR0 === '0x00000000' && observado.regR1 === '0x00000037' &&
@@ -273,7 +292,10 @@ const a64bOk = a64b.app === 'A64-Ops' && a64b.modo === 'aarch64' &&
 const workersOk = workers.aislado === true && workers.sab === true && workers.worker === true &&
   workers.numero === 2 && workers.resultados.join(',') === '00000104,00000104' &&
   workers.pasos.join(',') === '46,46';
-const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && ipaOk && a64Ok && hilosOk && a64bOk && workersOk && errores.length === 0;
+const a64cOk = a64c.app === 'A64-Pares' && a64c.modo === 'aarch64' &&
+  a64c.x3 === '0000000000000011' && a64c.x4 === '0000000000000023' &&
+  a64c.x5 === '0000000000008024' && a64c.terminada;
+const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && ipaOk && a64Ok && hilosOk && a64bOk && workersOk && a64cOk && errores.length === 0;
 
 console.log(JSON.stringify({
   listo, motor: observado.motor, version: observado.version,
@@ -290,7 +312,8 @@ console.log(JSON.stringify({
   hilos: hilos,
   aarch64Ops: a64b,
   workers: workers,
-  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, ipa: !!ipaOk, aarch64: !!a64Ok, hilos: !!hilosOk, aarch64Ops: !!a64bOk, workers: !!workersOk, sinErrores: errores.length === 0 },
+  aarch64Pares: a64c,
+  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, ipa: !!ipaOk, aarch64: !!a64Ok, hilos: !!hilosOk, aarch64Ops: !!a64bOk, workers: !!workersOk, aarch64Pares: !!a64cOk, sinErrores: errores.length === 0 },
   errores, ok, url,
 }, null, 2));
 

@@ -23,6 +23,11 @@
 | `a64-mov-014` | `0xAA0103E4` | `MOV x4, x1` | x1=10 | x4=10 |
 | `a64-cbz-015` | `0x34000041` | `CBZ x0, +8` | x0=5 | no tomado |
 | `a64-bl-016` | `0x94000002` | `BL +8` | PC=0x1C | PC=0x24, x30=0x20 |
+| `a64-stp-017` | `0xA9000440` | `STP x0, x1, [x2]` | x2=0x200 | M[0x200]=x0, M[0x208]=x1 |
+| `a64-ldp-018` | `0xA9401043` | `LDP x3, x4, [x2]` | M[0x200/0x208] | x3=x0, x4=x1 |
+| `a64-adr-019` | `0x10000085` | `ADR x5, +0x10` | PC=0x8014 | x5=0x8024 |
+| `a64-tbz-020` | `0x34000040` | `TBZ x0, #0, +8` | x0=0x11 | no tomado |
+| `a64-tbnz-021` | `0x37000041` | `TBNZ x1, #0, +8` | x1=0x23 | tomado |
 
 ## Programa integrado
 
@@ -39,10 +44,11 @@ instantánea observable es:
 
 El debugger de la página refleja `x0` y el PC de 64 bits. La demo «A64-Ops»
 (`web/demos/a64b.json`) encadena `ADDS`, `SUBS`, `LSL`, `ASR`, `MOV`, `CBZ` y
-`BL`; `engine-check.mjs` verifica ambos vectores en el navegador.
+`BL`; La demo «A64-Pares» (`web/demos/a64c.json`) añade `STP`/`LDP`, `ADR` y
+`TBZ`/`TBNZ`; `engine-check.mjs` verifica las tres demos en el navegador.
 
 ## Límite actual
 
-Sólo estas dieciséis codificaciones están soportadas. El resto devuelve
+Sólo estas veintiuna codificaciones están soportadas. El resto devuelve
 `ErrNoImplementado` con el evento `no-implementado`, nunca se ejecuta por
 error. Ampliar AArch64 requiere añadir código, test y vector a este catálogo.

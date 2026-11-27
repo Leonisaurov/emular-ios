@@ -111,6 +111,37 @@ func (c *CPU) Paso() error {
 		c.Reg.R[instr.Rd] = valor
 	case OperacionMOV:
 		c.Reg.R[instr.Rd] = c.Reg.R[instr.Rm]
+	case OperacionADR:
+		c.Reg.R[instr.Rd] = uint64(int64(pc) + int64(instr.Direccion))
+	case OperacionLDP, OperacionSTP:
+		dir := c.base(instr.Rn) + instr.Direccion
+		if instr.Operacion == OperacionLDP {
+			primero, err := c.leer64(dir)
+			if err != nil {
+				c.Error = err.Error()
+				return err
+			}
+			segundo, err := c.leer64(dir + 8)
+			if err != nil {
+				c.Error = err.Error()
+				return err
+			}
+			c.Reg.R[instr.Rt], c.Reg.R[instr.Rd] = primero, segundo
+		} else {
+			if err := c.escribir64(dir, c.Reg.R[instr.Rt]); err != nil {
+				c.Error = err.Error()
+				return err
+			}
+			if err := c.escribir64(dir+8, c.Reg.R[instr.Rd]); err != nil {
+				c.Error = err.Error()
+				return err
+			}
+		}
+	case OperacionTBZ, OperacionTBNZ:
+		bit := (c.Reg.R[instr.Rt] >> instr.Inmediato) & 1
+		if (instr.Operacion == OperacionTBZ && bit == 0) || (instr.Operacion == OperacionTBNZ && bit == 1) {
+			siguiente = uint64(int64(pc) + int64(instr.Direccion))
+		}
 	case OperacionCBZ, OperacionCBNZ:
 		esCero := c.Reg.R[instr.Rt] == 0
 		if (instr.Operacion == OperacionCBZ && esCero) || (instr.Operacion == OperacionCBNZ && !esCero) {

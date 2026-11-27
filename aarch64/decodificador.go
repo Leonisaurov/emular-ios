@@ -26,6 +26,11 @@ const (
 	OperacionCBNZ
 	OperacionBL
 	OperacionMOV
+	OperacionLDP
+	OperacionSTP
+	OperacionADR
+	OperacionTBZ
+	OperacionTBNZ
 )
 
 // Instruccion es una descripción pura de la palabra de 32 bits.
@@ -175,6 +180,58 @@ func Decodificar(palabra uint32) Instruccion {
 			Direccion: uint64(offset), // relativa al PC de la instrucción
 			Valida:    true,
 		}
+	// LDP/STP con desplazamiento con signo escalado por 8.
+	case palabra&0xFFC00000 == 0xA9400000 || palabra&0xFFC00000 == 0xA9000000:
+		operacion := OperacionLDP
+		if palabra&0xFFC00000 == 0xA9000000 {
+			operacion = OperacionSTP
+		}
+		imm7 := (palabra >> 15) & 0x7F
+		desplazamiento := int64(int8(imm7<<1)) * 8
+		return Instruccion{
+			Operacion: operacion,
+			Rt:        uint8(palabra & 0x1F),
+			Rd:        uint8((palabra >> 10) & 0x1F), // segundo registro del par
+			Rn:        uint8((palabra >> 5) & 0x1F),
+			Direccion: uint64(desplazamiento),
+			Valida:    true,
+		}
+
+	// ADR: PC + desplazamiento con signo de 21 bits.
+	case palabra&0x9F000000 == 0x10000000:
+		immlo := uint32((palabra >> 29) & 0x3)
+		immhi := uint32((palabra >> 5) & 0x7FFFF)
+		valor := (immhi << 2) | immlo
+		offset := uint64(int64(int32(valor<<11)>>11))
+		return Instruccion{
+			Operacion: OperacionADR,
+			Rd:        uint8(palabra & 0x1F),
+			Direccion: offset,
+			Valida:    true,
+		}
+
+	// TBZ / TBNZ: prueba de bit y salto relativo de 14 bits.
+	case palabra&0x7F000000 == 0x34000000 || palabra&0x7F000000 == 0x37000000:
+		operacion := OperacionTBZ
+		if palabra&0x7F000000 == 0x37000000 {
+			operacion = OperacionTBNZ
+		}
+		imm14 := uint32((palabra >> 5) & 0x3FFF)
+		bit5 := uint32((palabra >> 31) & 1)
+		indiceBit := uint32((palabra >> 19) & 0x1F)
+		valor15 := int64((bit5 << 14) | imm14)
+		if valor15&0x4000 != 0 {
+			valor15 -= 0x8000 // extensión de signo de 15 bits
+		}
+		offset := uint64(valor15 * 4)
+		return Instruccion{
+			Operacion: operacion,
+			Rt:        uint8(palabra & 0x1F),
+			Inmediato: uint64(indiceBit), // índice de bit
+			Direccion: offset,
+			Valida:    true,
+		}
+
 	// SVC: 110101000000 imm16 00001.
 	case palabra&0xFFE0001F == 0xD4000001:
 		return Instruccion{

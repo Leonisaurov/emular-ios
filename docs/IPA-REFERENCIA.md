@@ -198,9 +198,23 @@ Esto es ejecución real del binario: entra por `0x471C`, pasa por `main`,
 resuelve 214 símbolos, parchea 187 punteros y llega a **1091 instrucciones**
 con cinco llamadas HLE enlazadas (`_objc_msgSend`, `_glNormalPointer`, …), con
 pila y LR inicializados como los entrega dyld. Se detiene al seguir un puntero
-de función indirecto que apunta a la cabecera del Mach-O: falta fidelidad en la
-semántica de los proveedores HLE y en la convención de registros llamados.
-No se ha copiado ni redistribuido el IPA.
+de función indirecto que apunta a la cabecera del Mach-O. La instrumentación
+(`cmd/ipaejecutar`, traza de saltos y pila) identifica la causa concreta:
+
+```
+salto[14]=0x000047F8 op=0xE8BD80F0 ldm sp, !, {r4,r5,r6,r7,pc}
+salto[15]=0x0000475C op=0xE12FFF1C bx r12
+salto[16]=0x0000326C op=0xE12FFF1E bx lr
+salto[17]=0x000047F8 op=0xE8BD80F0 ldm sp, !, {r4,r5,r6,r7,pc}
+opAnterior=0xFEEDFACE causa=salto-indirecto-a-cabecera-macho
+```
+
+El `BX r12` de cola a la trampolina HLE (`_glNormalPointer`) devuelve con
+`BX lr` a `0x4750`; el flujo vuelve a entrar en el epílogo `0x47F8` sin haber
+rehecho el prólogo, por lo que el `LR` restaurado de la pila es cero y el PC
+marcha por memoria cero hasta `0x1000`, donde está la cabecera del Mach-O.
+Falta fidelidad de la ABI de las trampolinas (colas vs. llamadas) y semántica
+HLE real. No se ha copiado ni redistribuido el IPA.
 
 ## 5. Límites y siguiente vía concreta
 

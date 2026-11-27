@@ -78,11 +78,19 @@ func main() {
 		fmt.Fprintln(os.Stderr, "reiniciar:", err)
 		os.Exit(1)
 	}
+	type pasoInfo struct {
+		pc, op, r12, lr, sp uint32
+	}
+	var ultimos []pasoInfo
 	traza := make([]uint32, 0, 24)
 	var saltos []uint32
 	anterior := m.Registros.R[15]
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
+		ultimos = append(ultimos, pasoInfo{pc, m.Memoria.Leer32(pc), m.Registros.R[12], m.Registros.R[14], m.Registros.R[13]})
+		if len(ultimos) > 400 {
+			ultimos = ultimos[1:]
+		}
 		if pc != anterior+4 {
 			saltos = append(saltos, anterior)
 		}
@@ -98,7 +106,11 @@ func main() {
 			break
 		}
 	}
+	_ = ultimos // la traza completa se conserva en el código para depuración
 	for i, pc := range saltos {
+		if i < len(saltos)-5 {
+			continue
+		}
 		op := m.Memoria.Leer32(pc)
 		fmt.Printf("salto[%d]=0x%08X op=0x%08X %s\n", i, pc, op, cpu.Desensamblar(op, false))
 	}
@@ -118,7 +130,13 @@ func main() {
 	if pc >= 4 {
 		opAnterior = m.Memoria.Leer32(pc - 4)
 	}
-	fmt.Printf("opAnterior=0x%08X desc=%s\n", opAnterior, cpu.Desensamblar(opAnterior, false))
+	causa := "otra"
+	if opAnterior == 0xFEEDFACE || opAnterior == 0xCEFAEDFE || opcode == 0xFEEDFACE || opcode == 0xCEFAEDFE {
+		causa = "salto-indirecto-a-cabecera-macho"
+	} else if err != nil && err.Error() == "instrucción no implementada" {
+		causa = "opcode-no-soportado"
+	}
+	fmt.Printf("opAnterior=0x%08X desc=%s causa=%s\n", opAnterior, cpu.Desensamblar(opAnterior, false), causa)
 	fmt.Printf("pasos=%d pc=0x%08X opcode=0x%08X desc=%s valida=%v motivo=%s modo64=%v simbolo=%s estado=%s error=%v terminada=%v svcs=%d enlazadas=%d\n",
 		snap.Pasos, pc, opcode, cpu.Desensamblar(opcode, false), dec.Valida, dec.Motivo, snap.Modo, simbolo, snap.Estado, snap.Error, snap.Terminada,
 		len(m.SVCs), len(snap.Ligadas))

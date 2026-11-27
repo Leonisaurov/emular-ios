@@ -38,12 +38,13 @@ type SegmentoMachO struct {
 
 // MachOInfo es el resultado de inspeccionar un Mach-O de 32 bits.
 type MachOInfo struct {
-	CPUType     uint32
-	FileType    uint32
-	Entrada     uint32
-	Segmentos   []SegmentoMachO
-	Simbolos    uint32
-	Ordenes     uint32
+	CPUType      uint32
+	FileType     uint32
+	Entrada      uint32
+	Segmentos    []SegmentoMachO
+	Simbolos     map[string]uint32 // símbolos N_SECT resueltos
+	NumSimbolos  uint32            // entradas totales de LC_SYMTAB
+	Ordenes      uint32
 }
 
 // EsMachO informa de si los primeros bytes corresponden a un Mach-O de 32
@@ -89,9 +90,12 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 		CPUType:  cpu,
 		FileType: filetype,
 		Ordenes:  ncmds,
+		Simbolos: make(map[string]uint32),
 	}
 	offset := uint32(28)
 	var textDir uint32
+	var symoff, nsyms, stroff, strsize uint32
+	tieneSimtab := false
 	for i := uint32(0); i < ncmds; i++ {
 		if uint64(offset)+8 > finOrdenes {
 			return nil, fmt.Errorf("%w: orden %d truncada", ErrMachOOrden, i)
@@ -128,7 +132,11 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 			if cmdsize < 24 {
 				return nil, fmt.Errorf("%w: LC_SYMTAB de %d bytes", ErrMachOOrden, cmdsize)
 			}
-			info.Simbolos = leer(offset + 12)
+			symoff = leer(offset + 8)
+			nsyms = leer(offset + 12)
+			stroff = leer(offset + 16)
+			strsize = leer(offset + 20)
+			tieneSimtab = true
 		case lcMain:
 			if cmdsize < 24 {
 				return nil, fmt.Errorf("%w: LC_MAIN de %d bytes", ErrMachOOrden, cmdsize)
@@ -140,12 +148,52 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 	if info.Entrada == 0 && len(info.Segmentos) > 0 {
 		info.Entrada = info.Segmentos[0].Dir
 	}
+	if tieneSimtab {
+		if err := resolverSimbolos(datos, symoff, nsyms, stroff, strsize, info); err != nil {
+			return nil, err
+		}
+	}
 	return info, nil
 }
 
-// AImagen traduce los segmentos ya validados a la imagen interna. La tabla de
-// símbolos no se resuelve todavía: es suficiente para cargar la imagen y
-// comparar segmentos, no para ejecutar binarios de terceros (D3).
+// resolverSimbolos interpreta las entradas nlist de 32 bits (12 bytes) y
+// conserva los símbolos de sección (N_SECT) con valor no nulo. La tabla de
+// cadenas se acota al tamaño declarado para no leer fuera del archivo.
+func resolverSimbolos(datos []byte, symoff, nsyms, stroff, strsize uint32, info *MachOInfo) error {
+	if nsyms == 0 {
+		return nil
+	}
+	if uint64(symoff)+uint64(nsyms)*12 > uint64(len(datos)) ||
+		uint64(stroff)+uint64(strsize) > uint64(len(datos)) {
+		return fmt.Errorf("%w: LC_SYMTAB fuera del fichero", ErrMachOOrden)
+	}
+	cadenas := datos[stroff : stroff+strsize]
+	info.NumSimbolos = nsyms
+	for i := uint32(0); i < nsyms; i++ {
+		base := symoff + i*12
+		indice := binary.LittleEndian.Uint32(datos[base : base+4])
+		tipo := datos[base+4]
+		valor := binary.LittleEndian.Uint32(datos[base+8 : base+12])
+		if tipo&0x0E != 0x0E || valor == 0 || uint64(indice) >= uint64(len(cadenas)) {
+			continue
+		}
+		fin := indice
+		for uint64(fin) < uint64(len(cadenas)) && cadenas[fin] != 0 {
+			fin++
+		}
+		nombre := string(cadenas[indice:fin])
+		if nombre == "" {
+			continue
+		}
+		if _, existe := info.Simbolos[nombre]; !existe {
+			info.Simbolos[nombre] = valor
+		}
+	}
+	return nil
+}
+
+// AImagen traduce los segmentos y símbolos ya validados a la imagen interna.
+// D3 mantiene la ejecución de binarios de terceros como objetivo posterior.
 func (info *MachOInfo) AImagen() *Imagen {
 	segmentos := make(map[uint32][]byte, len(info.Segmentos))
 	for _, seg := range info.Segmentos {
@@ -155,11 +203,15 @@ func (info *MachOInfo) AImagen() *Imagen {
 		// Los bytes se copian en LeerMachOCompleto; aquí se deja el hueco.
 		segmentos[seg.Dir] = make([]byte, seg.Tamano)
 	}
+	simbolos := make(map[string]uint32, len(info.Simbolos))
+	for nombre, dir := range info.Simbolos {
+		simbolos[nombre] = dir
+	}
 	return &Imagen{
 		Entrada:   info.Entrada,
 		Modo:      "a32",
 		Segmentos: segmentos,
-		Simbolos:  make(map[string]uint32),
+		Simbolos:  simbolos,
 	}
 }
 

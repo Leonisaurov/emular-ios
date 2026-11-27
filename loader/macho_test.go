@@ -16,13 +16,15 @@ func machoDePrueba() []byte {
 	const cabecera = 28
 	const segmento = 56
 	const principal = 24
-	datos := make([]byte, cabecera+segmento+principal+8)
+	const simtab = 24
+	const code = 160
+	datos := make([]byte, code+8)
 	poner32(datos, 0, machoMagicLE)
 	poner32(datos, 4, cpuTypeARM)
 	poner32(datos, 8, 9)  // cpusubtype
 	poner32(datos, 12, 2) // MH_EXECUTE
-	poner32(datos, 16, 2) // ncmds
-	poner32(datos, 20, segmento+principal)
+	poner32(datos, 16, 3) // ncmds
+	poner32(datos, 20, segmento+principal+simtab)
 
 	base := cabecera
 	poner32(datos, base, lcSegment)
@@ -30,7 +32,7 @@ func machoDePrueba() []byte {
 	copy(datos[base+8:base+24], "__TEXT")
 	poner32(datos, base+24, 0x8000) // vmaddr
 	poner32(datos, base+28, 0x100)  // vmsize
-	poner32(datos, base+32, cabecera+segmento+principal) // fileoff
+	poner32(datos, base+32, code)   // fileoff
 	poner32(datos, base+36, 8)      // filesize
 	poner32(datos, base+40, 5)      // maxprot
 	poner32(datos, base+44, 5)      // initprot
@@ -38,10 +40,23 @@ func machoDePrueba() []byte {
 	base += segmento
 	poner32(datos, base, lcMain)
 	poner32(datos, base+4, principal)
-	// entryoff = 0, stacksize = 0
 
-	code := cabecera + segmento + principal
-	poner32(datos, code, 0xE3A0002A) // MOV r0, #42
+	base += principal
+	poner32(datos, base, lcSymtab)
+	poner32(datos, base+4, simtab)
+	poner32(datos, base+8, 132) // symoff
+	poner32(datos, base+12, 1)  // nsyms
+	poner32(datos, base+16, 144) // stroff
+	poner32(datos, base+20, 16)  // strsize
+
+	// nlist de 32 bits: n_strx=1, N_SECT|N_EXT, n_value=0x8000.
+	poner32(datos, 132, 1)
+	datos[136] = 0x0E
+	datos[137] = 1
+	poner32(datos, 140, 0x8000)
+	copy(datos[145:], "_entrada")
+
+	poner32(datos, code, 0xE3A0002A)   // MOV r0, #42
 	poner32(datos, code+4, 0xEF000000) // SVC #0
 	return datos
 }
@@ -61,15 +76,18 @@ func TestLeerMachO(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LeerMachO: %v", err)
 	}
-	if info.CPUType != cpuTypeARM || info.FileType != 2 || info.Ordenes != 2 {
+	if info.CPUType != cpuTypeARM || info.FileType != 2 || info.Ordenes != 3 {
 		t.Fatalf("cabecera = %+v", info)
 	}
 	if info.Entrada != 0x8000 || len(info.Segmentos) != 1 {
 		t.Fatalf("entrada=0x%X segmentos=%+v", info.Entrada, info.Segmentos)
 	}
 	seg := info.Segmentos[0]
-	if seg.Nombre != "__TEXT" || seg.Dir != 0x8000 || seg.Tamano != 8 || seg.Archivo != 108 {
+	if seg.Nombre != "__TEXT" || seg.Dir != 0x8000 || seg.Tamano != 8 || seg.Archivo != 160 {
 		t.Fatalf("segmento = %+v", seg)
+	}
+	if info.NumSimbolos != 1 || info.Simbolos["_entrada"] != 0x8000 {
+		t.Fatalf("símbolos = %+v (num=%d)", info.Simbolos, info.NumSimbolos)
 	}
 }
 
@@ -79,7 +97,7 @@ func TestCargadorDetectaMachO(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Cargar: %v", err)
 	}
-	if img.Entrada != 0x8000 || img.Modo != "a32" {
+	if img.Entrada != 0x8000 || img.Modo != "a32" || img.Simbolos["_entrada"] != 0x8000 {
 		t.Fatalf("imagen = %+v", img)
 	}
 	datos, ok := img.Segmentos[0x8000]

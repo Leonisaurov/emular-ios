@@ -41,6 +41,8 @@ var nombresOperacion = map[Operacion]string{
 	OperacionLDRSH:          "ldrsh",
 	OperacionMRS:            "mrs",
 	OperacionMSR:            "msr",
+	OperacionMOVW:           "movw",
+	OperacionMOVT:           "movt",
 }
 
 func nombreRegistro(reg uint8) string {

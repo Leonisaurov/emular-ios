@@ -118,6 +118,26 @@ func TestDemoArchivoBloque(t *testing.T) {
 	}
 }
 
+func TestDemoFrameworksHLE(t *testing.T) {
+	m := ejecutarDemo(t, "frameworks")
+	if m.Marcos["Foundation"] != "activo" || m.Marcos["AVFoundation"] != "activo" ||
+		m.Marcos["WebKit"] != "pendiente" {
+		t.Fatalf("marcos = %+v", m.Marcos)
+	}
+	if len(m.Mensajes) != 1 || m.Mensajes[0] != "UI" {
+		t.Fatalf("mensajes = %q, esperado [UI]", m.Mensajes)
+	}
+	esperados := []uint32{SvcMarco, SvcMarco, SvcMarco, SvcEscribir, SvcSalir}
+	if len(m.SVCs) != len(esperados) {
+		t.Fatalf("SVCs = %v", m.SVCs)
+	}
+	for i, svc := range esperados {
+		if m.SVCs[i] != svc {
+			t.Fatalf("SVCs = %v, esperado %v", m.SVCs, esperados)
+		}
+	}
+}
+
 func TestMaquinaCargaMachO(t *testing.T) {
 	// Mach-O mínimo de 32 bits: un segmento __TEXT con MOV r0,#42 y SVC #0.
 	const tamano = 28 + 56 + 24 + 8

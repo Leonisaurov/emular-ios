@@ -50,6 +50,8 @@ const (
 	OperacionLDRSH
 	OperacionMRS
 	OperacionMSR
+	OperacionMOVW
+	OperacionMOVT
 )
 
 // TipoOperando indica cómo obtener el segundo operando de una instrucción.
@@ -596,12 +598,61 @@ func decodificarThumb(palabra uint32) Instruccion {
 	primera := uint16(palabra)
 	segunda := uint16(palabra >> 16)
 
-	// Prefijos de 32 bits: 11111 sin soporte; 11110 admite BL (11 J1 1 J2
-	// imm11) y B.W (10 J1 0 J2 imm11).
+	// LDR.W / STR.W con desplazamiento inmediato de 12 bits y base Rn.
+	// primera = 1111 1000 U 1 0 1 Rn (carga) / 100 (almacenamiento).
+	baseMemoria := uint32(primera) & 0xFFF0
+	if baseMemoria == 0xF8D0 || baseMemoria == 0xF8C0 {
+		operacion := OperacionLDR
+		if baseMemoria == 0xF8C0 {
+			operacion = OperacionSTR
+		}
+		return Instruccion{
+			Operacion:       operacion,
+			Tamano:          4,
+			Condicion:       0xE,
+			Rd:              uint8((segunda >> 12) & 0xF),
+			Rn:              uint8(primera & 0xF),
+			Desplazamiento:  int32(segunda & 0xFFF),
+			Ancho:           4,
+			SegundoHalfword: true,
+			Valida:          true,
+		}
+	}
+
+	// Prefijos de 32 bits: 11111 sin soporte salvo LDR.W/STR.W (ya vistos);
+	// 11110 admite BL (11 J1 1 J2 imm11), B.W, MOVW y MOVT.
 	if primera>>11 >= 0b11111 {
 		return noImplementada(4, "Thumb-2 de 32 bits no soportado")
 	}
 	if primera>>11 == 0b11110 {
+		// MOVW (11110 i 100100 imm4) y MOVT (11110 i 101100 imm4). El
+		// inmediato de 16 bits se reparte imm4:i:imm3:imm8.
+		tipoDatos := (uint32(primera) >> 4) & 0x3F
+		if tipoDatos == 0x24 || tipoDatos == 0x2C {
+			if segunda&0x8000 != 0 {
+				return noImplementada(4, "MOVW/MOVT con segunda media palabra inválida")
+			}
+			imm4 := uint32(primera & 0xF)
+			bitI := uint32((primera >> 10) & 1)
+			imm3 := uint32((segunda >> 12) & 0x7)
+			rd := uint8((segunda >> 8) & 0xF)
+			imm8 := uint32(segunda & 0xFF)
+			operacion := OperacionMOVW
+			if tipoDatos == 0x2C {
+				operacion = OperacionMOVT
+			}
+			return Instruccion{
+				Operacion:       operacion,
+				Tipo:            OperandoInmediato,
+				Tamano:          4,
+				Condicion:       0xE,
+				Rd:              rd,
+				Inmediato:       (imm4 << 12) | (bitI << 11) | (imm3 << 8) | imm8,
+				SegundoHalfword: true,
+				Valida:          true,
+			}
+		}
+
 		esBL := (segunda>>14)&0x3 == 0b11 && (segunda>>12)&1 == 1
 		esBW := (segunda>>14)&0x3 == 0b10 && (segunda>>12)&1 == 0
 		if !esBL && !esBW {

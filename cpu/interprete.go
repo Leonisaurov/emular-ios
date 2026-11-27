@@ -73,7 +73,10 @@ func (i *Interpretador) Paso() error {
 		}
 		primera := i.Memoria.Leer16(base)
 		palabra = uint32(primera)
-		if primera>>11 == 0b11110 { // BL Thumb: necesita la segunda media palabra
+		prefijo32 := uint32(primera)&0xFFF0
+		// BL/B.W/MOVW/MOVT (11110) y LDR.W/STR.W (11111) necesitan la
+		// segunda media palabra para completar la instrucción.
+		if primera>>11 == 0b11110 || prefijo32 == 0xF8D0 || prefijo32 == 0xF8C0 {
 			longitud = 4
 			if err := i.comprobarRango(base, 4, "captura32-thumb"); err != nil {
 				i.avanzarDesde(base, 2)
@@ -135,6 +138,10 @@ func (i *Interpretador) Paso() error {
 			i.avanzarDesde(base, instruccion.Tamano)
 			return err
 		}
+	case OperacionMOVW:
+		i.Registros.R[instruccion.Rd] = instruccion.Inmediato
+	case OperacionMOVT:
+		i.Registros.R[instruccion.Rd] = (i.Registros.R[instruccion.Rd] & 0xFFFF) | (instruccion.Inmediato << 16)
 	case OperacionMRS:
 		i.Registros.R[instruccion.Rd] = i.Registros.CPSR
 	case OperacionMSR:

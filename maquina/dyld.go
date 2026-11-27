@@ -52,6 +52,22 @@ func (m *Maquina) Resolver() {
 		m.Diag.Evento("dyld", fmt.Sprintf("trampolina %s en 0x%X (svc #%d, pendiente)",
 			resolucion.Nombre, dir, numero))
 	}
+
+	// Enlace de punteros indirectos: las secciones S_LAZY/S_NON_LAZY guardan
+	// la dirección de cada símbolo undefined; se parchean con la trampolina.
+	// dyld entrega el control con LR apuntando a una rutina de salida. Sin
+	// esa dirección, un BX LR de último nivel caería en la cabecera del Mach-O.
+	const salidaDir uint32 = 0x3800
+	m.Memoria.Escribir32(salidaDir, 0xEF000000)
+	m.Registros.R[14] = salidaDir
+	m.Diag.Evento("dyld", fmt.Sprintf("salida en 0x%X", salidaDir))
+
+	for dir, nombre := range m.Imagen.Punteros {
+		if stub, ok := m.StubDirs[nombre]; ok {
+			m.Memoria.Escribir32(dir, stub)
+			m.Diag.Evento("dyld", fmt.Sprintf("puntero 0x%X -> %s en 0x%X", dir, nombre, stub))
+		}
+	}
 }
 
 // Llamar despacha una llamada HLE por nombre de símbolo. Es la capa que los

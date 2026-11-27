@@ -187,6 +187,60 @@ func TestLeerMachODependencias(t *testing.T) {
 	}
 }
 
+func TestPunterosIndirectos(t *testing.T) {
+	const segTam = 56 + 68
+	datos := make([]byte, 296)
+	poner32(datos, 0, machoMagicLE)
+	poner32(datos, 4, cpuTypeARM)
+	poner32(datos, 12, 2)
+	poner32(datos, 16, 3)
+	poner32(datos, 20, segTam+24+80)
+
+	seg := 28
+	poner32(datos, seg, lcSegment)
+	poner32(datos, seg+4, segTam)
+	poner32(datos, seg+24, 0)      // vmaddr
+	poner32(datos, seg+28, 0x2000) // vmsize
+	poner32(datos, seg+48, 1)      // nsects
+	sec := seg + 56
+	copy(datos[sec:], "__la_symbol_ptr")
+	poner32(datos, sec+32, 0x1000) // addr
+	poner32(datos, sec+36, 4)      // tamaño: un puntero
+	poner32(datos, sec+56, 7)      // S_LAZY_SYMBOL_POINTERS
+	poner32(datos, sec+60, 0)      // primer índice indirecto
+
+	sym := seg + segTam
+	poner32(datos, sym, lcSymtab)
+	poner32(datos, sym+4, 24)
+	poner32(datos, sym+8, 256) // symoff
+	poner32(datos, sym+12, 1)  // nsyms
+	poner32(datos, sym+16, 268) // stroff
+	poner32(datos, sym+20, 12)  // strsize
+
+	dys := sym + 24
+	poner32(datos, dys, lcDysymtab)
+	poner32(datos, dys+4, 80)
+	poner32(datos, dys+56, 288) // indirectsymoff
+	poner32(datos, dys+60, 1)   // nindirectsyms
+
+	poner32(datos, 256, 1) // n_strx -> "_NSLog"
+	datos[260] = 0x00      // N_UNDF
+	copy(datos[269:], "_NSLog")
+	poner32(datos, 288, 0) // índice 0 de la tabla indirecta
+
+	info, err := LeerMachO(datos)
+	if err != nil {
+		t.Fatalf("LeerMachO: %v", err)
+	}
+	img := info.AImagen()
+	if len(img.Indefinidos) != 1 || img.Indefinidos[0] != "_NSLog" {
+		t.Fatalf("indefinidos = %+v", img.Indefinidos)
+	}
+	if img.Punteros[0x1000] != "_NSLog" {
+		t.Fatalf("punteros = %+v", img.Punteros)
+	}
+}
+
 func TestLeerMachORechaza(t *testing.T) {
 	datos := machoDePrueba()
 	poner32(datos, 4, 0x0100000C) // CPU_TYPE_X86_64

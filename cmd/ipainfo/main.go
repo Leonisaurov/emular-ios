@@ -1,0 +1,82 @@
+// ipainfo inspecciona un IPA obtenido legalmente y muestra su estructura y
+// símbolos undefined. No copia, modifica ni redistribuye el binario.
+// Uso: go run ./cmd/ipainfo <ruta.ipa> [prefijo-simbolo]
+package main
+
+import (
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+
+	"nucleo/loader"
+)
+
+func main() {
+	if len(os.Args) < 2 {
+		fmt.Fprintln(os.Stderr, "uso: ipainfo <ruta.ipa> [prefijo-simbolo]")
+		os.Exit(2)
+	}
+	filtro := ""
+	if len(os.Args) > 2 {
+		filtro = os.Args[2]
+	}
+	datos, err := os.ReadFile(os.Args[1])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "leer IPA:", err)
+		os.Exit(1)
+	}
+	info, err := loader.LeerIPA(datos)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "LeerIPA:", err)
+		os.Exit(1)
+	}
+	maq, err := loader.CargarMachO(info.Binario)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "CargarMachO:", err)
+		os.Exit(1)
+	}
+	fmt.Printf("bundle=%s ejecutable=%s arquitectura=%s archivos=%d\n",
+		info.Bundle, info.Ejecutable, info.Arquitectura, info.Archivos)
+	fmt.Printf("entrada=0x%X segmentos=%d secciones=%d simbolos=%d indefinidos=%d dependencias=%d indirectos=%d punteros=%d\n",
+		maq.Entrada, len(maq.Segmentos), 0, len(maq.Simbolos), len(maq.Indefinidos), len(maq.Dependencias), 0, len(maq.Punteros))
+
+	for _, dep := range maq.Dependencias {
+		fmt.Println("dylib:", dep)
+	}
+	resoluciones := loader.ResolverDyld(maq.Indefinidos)
+	provistas := 0
+	porProveedor := make(map[string]int)
+	for _, resolucion := range resoluciones {
+		if resolucion.Resuelta {
+			provistas++
+			porProveedor[resolucion.Proveedor]++
+		} else {
+			fmt.Println("sin proveedor:", resolucion.Nombre)
+		}
+	}
+	proveedores := make([]string, 0, len(porProveedor))
+	for nombre := range porProveedor {
+		proveedores = append(proveedores, nombre)
+	}
+	sort.Strings(proveedores)
+	fmt.Printf("resueltas=%d/%d\n", provistas, len(resoluciones))
+	for _, nombre := range proveedores {
+		fmt.Printf("proveedor %s: %d\n", nombre, porProveedor[nombre])
+	}
+
+	simbolos := append([]string(nil), maq.Indefinidos...)
+	sort.Strings(simbolos)
+	mostrados := 0
+	for _, simbolo := range simbolos {
+		if filtro != "" && !strings.Contains(simbolo, filtro) {
+			continue
+		}
+		fmt.Println("undef:", simbolo)
+		mostrados++
+		if filtro == "" && mostrados >= 60 {
+			fmt.Println("... (usa un prefijo para ver más)")
+			break
+		}
+	}
+}

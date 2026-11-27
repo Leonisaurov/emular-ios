@@ -25,6 +25,7 @@ const (
 	lcSegment    = uint32(0x1)
 	lcSymtab     = uint32(0x2)
 	lcLoadDylib  = uint32(0xC)
+	lcDysymtab   = uint32(0xB)
 	lcMain       = uint32(0x80000028)
 	lcUnixThread = uint32(0x5)
 )
@@ -44,6 +45,14 @@ type SegmentoMachO struct {
 	Archivo uint32
 }
 
+// SeccionMachO describe una sección dentro de un LC_SEGMENT.
+type SeccionMachO struct {
+	Dir        uint32
+	Tamano     uint32
+	Flags      uint32
+	Reservado1 uint32 // primer índice en la tabla de símbolos indirectos
+}
+
 // MachOInfo es el resultado de inspeccionar un Mach-O de 32 bits.
 type MachOInfo struct {
 	CPUType      uint32
@@ -53,8 +62,11 @@ type MachOInfo struct {
 	Simbolos     map[string]uint32 // símbolos N_SECT resueltos
 	Indefinidos  []string          // símbolos N_UNDF pendientes de dyld
 	Dependencias []string          // dylibs de LC_LOAD_DYLIB
-	NumSimbolos  uint32            // entradas totales de LC_SYMTAB
-	Ordenes      uint32
+	NumSimbolos    uint32            // entradas totales de LC_SYMTAB
+	SimbolosIndice []string          // nombre de cada entrada nlist
+	Indirectos     []uint32          // tabla indirecta de LC_DYSYMTAB
+	Secciones      []SeccionMachO
+	Ordenes        uint32
 }
 
 // EsMachO informa de si los primeros bytes corresponden a un Mach-O de 32
@@ -140,6 +152,21 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 			if nombre == "__TEXT" {
 				textDir = vmaddr
 			}
+			numSecciones := leer(offset + 48)
+			baseSec := offset + 56
+			for s := uint32(0); s < numSecciones; s++ {
+				inicio := baseSec + s*68
+				if uint64(inicio)+68 > uint64(offset)+uint64(cmdsize) ||
+					uint64(inicio)+68 > uint64(len(datos)) {
+					return nil, fmt.Errorf("%w: sección %d truncada", ErrMachOOrden, s)
+				}
+				info.Secciones = append(info.Secciones, SeccionMachO{
+					Dir:        leer(inicio + 32),
+					Tamano:     leer(inicio + 36),
+					Flags:      leer(inicio + 56),
+					Reservado1: leer(inicio + 60),
+				})
+			}
 		case lcLoadDylib:
 			if cmdsize < 24 {
 				return nil, fmt.Errorf("%w: LC_LOAD_DYLIB de %d bytes", ErrMachOOrden, cmdsize)
@@ -167,6 +194,18 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 			stroff = leer(offset + 16)
 			strsize = leer(offset + 20)
 			tieneSimtab = true
+		case lcDysymtab:
+			if cmdsize < 80 {
+				return nil, fmt.Errorf("%w: LC_DYSYMTAB de %d bytes", ErrMachOOrden, cmdsize)
+			}
+			indirectOff := leer(offset + 56)
+			cantidad := leer(offset + 60)
+			if cantidad > 1<<20 || uint64(indirectOff)+uint64(cantidad)*4 > uint64(len(datos)) {
+				return nil, fmt.Errorf("%w: tabla indirecta fuera del fichero", ErrMachOOrden)
+			}
+			for i := uint32(0); i < cantidad; i++ {
+				info.Indirectos = append(info.Indirectos, leer(indirectOff+i*4))
+			}
 		case lcMain:
 			if cmdsize < 24 {
 				return nil, fmt.Errorf("%w: LC_MAIN de %d bytes", ErrMachOOrden, cmdsize)
@@ -206,6 +245,7 @@ func resolverSimbolos(datos []byte, symoff, nsyms, stroff, strsize uint32, info 
 	}
 	cadenas := datos[stroff : stroff+strsize]
 	info.NumSimbolos = nsyms
+	info.SimbolosIndice = make([]string, nsyms)
 	for i := uint32(0); i < nsyms; i++ {
 		base := symoff + i*12
 		indice := binary.LittleEndian.Uint32(datos[base : base+4])
@@ -226,6 +266,7 @@ func resolverSimbolos(datos []byte, symoff, nsyms, stroff, strsize uint32, info 
 		if nombre == "" {
 			continue
 		}
+		info.SimbolosIndice[i] = nombre
 		if clase == 0x00 {
 			info.Indefinidos = append(info.Indefinidos, nombre)
 			continue
@@ -254,6 +295,31 @@ func (info *MachOInfo) AImagen() *Imagen {
 	for nombre, dir := range info.Simbolos {
 		simbolos[nombre] = dir
 	}
+	indefinidos := make(map[string]bool, len(info.Indefinidos))
+	for _, nombre := range info.Indefinidos {
+		indefinidos[nombre] = true
+	}
+	punteros := make(map[uint32]string)
+	for _, seccion := range info.Secciones {
+		// S_NON_LAZY_SYMBOL_POINTERS=0x6, S_LAZY_SYMBOL_POINTERS=0x7.
+		if seccion.Flags&0xFF != 0x6 && seccion.Flags&0xFF != 0x7 {
+			continue
+		}
+		for i := uint32(0); i*4+4 <= seccion.Tamano; i++ {
+			indice := seccion.Reservado1 + i
+			if uint64(indice) >= uint64(len(info.Indirectos)) {
+				break
+			}
+			sim := info.Indirectos[indice]
+			if uint64(sim) >= uint64(len(info.SimbolosIndice)) {
+				continue
+			}
+			nombre := info.SimbolosIndice[sim]
+			if nombre != "" && indefinidos[nombre] {
+				punteros[seccion.Dir+i*4] = nombre
+			}
+		}
+	}
 	return &Imagen{
 		Entrada:      info.Entrada,
 		Modo:         "a32",
@@ -261,6 +327,7 @@ func (info *MachOInfo) AImagen() *Imagen {
 		Simbolos:     simbolos,
 		Indefinidos:  append([]string(nil), info.Indefinidos...),
 		Dependencias: append([]string(nil), info.Dependencias...),
+		Punteros:     punteros,
 	}
 }
 

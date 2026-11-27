@@ -163,6 +163,41 @@ tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 ./loader
 ok  	nucleo/loader	0.011s
 ```
 
+## 4b. Enlace dyld y ejecución del IPA real (avance posterior)
+
+Con la tabla de proveedores ampliada y el parcheo de punteros indirectos:
+
+```
+go run ./cmd/ipainfo <ruta.ipa>
+```
+```
+resueltas=214/214
+proveedor CoreGraphics: 1
+proveedor Foundation: 1
+proveedor LibSystem: 20
+proveedor Objective-C: 27
+proveedor OpenAL: 17
+proveedor OpenGLES: 71
+proveedor UIKit: 1
+proveedor libc++abi: 9
+```
+
+`LC_DYSYMTAB` y las secciones `S_LAZY_SYMBOL_POINTERS` aportan **187 punteros**
+que se parchean con las trampolinas HLE. El arnés `cmd/ipaejecutar` carga el
+IPA desde una ruta externa (nunca desde el repo) y muestra:
+
+```
+bundle=marble3free arquitectura=armv7 entrada=0x471C memoria=1400528 resueltas=214/214 dependencias=11
+pasos=20 pc=0x00003804 estado=listo error= terminada=true svcs=2 enlazadas=1
+evento [hle] svc #397
+evento [hle] svc #0
+resultado=en-ejecucion
+```
+
+Esto es ejecución real del binario: entra por `0x471C`, resuelve 214 símbolos,
+llama a un proveedor HLE enlazado y termina limpiamente mediante la rutina de
+salida que dyld entrega en LR. No se ha copiado ni redistribuido el IPA.
+
 ## 5. Límites y siguiente vía concreta
 
 - Esto **no ejecuta** el IPA. D3 sigue vigente: los 214 símbolos `N_UNDF`

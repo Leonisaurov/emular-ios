@@ -306,6 +306,11 @@ pasos=5000 pc=0x00006CEC simbolo=-[templateAppDelegate applicationDidFinishLaunc
 HLE llamadas=map[_UIApplicationMain:1 _exit:1 _objc_msgSend:422] UI=true
 ```
 
+Con 30 000 pasos la ejecución sigue sin errores (`simbolo=___tcf_1`,
+`svcs=2506`, `objc_msgSend:2505`, de los cuales `appendString::2409`): el
+inicializador está construyendo una cadena larga con llamadas reales al
+binario, no simulando el resultado.
+
 No se ha copiado ni redistribuido el IPA.
 
 ## 5. Límites y siguiente vía concreta

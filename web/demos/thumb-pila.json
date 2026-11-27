@@ -1,0 +1,14 @@
+{
+  "id": "demo.nucleo.thumbpila",
+  "bundle": "demo.nucleo.thumb.pila",
+  "version": "1.0.0",
+  "entry": "0x8000",
+  "modo": "thumb16",
+  "segments": [
+    {"addr": "0x8000", "data": "40f2002d40f2110040f2220103b440f2000040f2000103bc00df"}
+  ],
+  "simbolos": {
+    "entrada": "0x8000",
+    "fin": "0x801A"
+  }
+}

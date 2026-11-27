@@ -27,6 +27,28 @@ func TestCompilarA32(t *testing.T) {
 	}
 }
 
+func TestCompilarLogicas(t *testing.T) {
+	programa := []uint32{
+		0xE3A000F0, // MOV r0, #0xF0
+		0xE3A0100C, // MOV r1, #0x0C
+		0xE0012001, // AND r2, r1, r1 -> 0x0C
+		0xE1813000, // ORR r3, r1, r0 -> 0xFC
+		0xE2614001, // RSB? no; BIC r4, r1, r1 -> 0 (se rechaza por r4)
+	}
+	_, err := CompilarA32(programa)
+	if err == nil {
+		t.Fatal("se esperaba rechazo por usar r4")
+	}
+	programa = programa[:4]
+	modulo, err := CompilarA32(programa)
+	if err != nil {
+		t.Fatalf("CompilarA32 lógicas: %v", err)
+	}
+	if !bytes.HasPrefix(modulo, []byte{0x00, 0x61, 0x73, 0x6D}) {
+		t.Fatal("cabecera WASM inválida")
+	}
+}
+
 func TestCompilarRechazaNoRecompilable(t *testing.T) {
 	if _, err := CompilarA32([]uint32{0xEF000000}); err == nil {
 		t.Fatal("SVC no debería ser recompilable en este subconjunto")

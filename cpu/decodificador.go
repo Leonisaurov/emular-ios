@@ -57,6 +57,8 @@ const (
 	OperacionLDRD
 	OperacionSTRD
 	OperacionTBB
+	OperacionCBZ
+	OperacionCBNZ
 )
 
 // TipoOperando indica cómo obtener el segundo operando de una instrucción.
@@ -87,6 +89,7 @@ type Instruccion struct {
 	Rd              uint8  // destino (Rt en LDR/STR, Rn en Thumb de alto registro)
 	Rn              uint8  // primer operando o base
 	Rm              uint8  // segundo operando registro
+	Rt              uint8  // registro probado en CBZ/CBNZ
 	Ra              uint8  // acumulador en MLA
 	Rs              uint8  // registro con la cantidad de desplazamiento
 	Inmediato       uint32 // valor inmediato ya rotado, o cantidad de desplazamiento
@@ -1213,6 +1216,86 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Ancho:          ancho,
 			ConSigno:       conSigno,
 			OffsetRegistro: true,
+			Valida:         true,
+		}
+	}
+
+	// PUSH {reglist, LR} y POP {reglist, PC}.
+	if primera&0xFE00 == 0xB400 || primera&0xFE00 == 0xBC00 {
+		esPush := primera&0xFE00 == 0xB400
+		lista := uint16(primera & 0xFF)
+		if primera&0x100 != 0 {
+			lista |= 1 << 14 // LR en PUSH, PC en POP
+		}
+		if lista == 0 {
+			return noImplementada(2, "PUSH/POP con lista vacía")
+		}
+		operacion := OperacionPOP
+		if esPush {
+			operacion = OperacionPUSH
+		}
+		return Instruccion{
+			Operacion:    operacion,
+			Tamano:       2,
+			Condicion:    0xE,
+			Rn:           13,
+			RLista:       lista,
+			EscribirBase: true,
+			Decrementar:  esPush,
+			Valida:       true,
+		}
+	}
+
+	// CBZ / CBNZ de 16 bits (1011 0 i 1 op imm5 Rt).
+	if primera&0xF500 == 0xB100 || primera&0xF500 == 0xB900 {
+		operacion := OperacionCBZ
+		if primera&0xF500 == 0xB900 {
+			operacion = OperacionCBNZ
+		}
+		imm5 := uint32((primera >> 3) & 0x1F)
+		bitI := uint32((primera >> 11) & 1)
+		return Instruccion{
+			Operacion:      operacion,
+			Tamano:         2,
+			Condicion:      0xE,
+			Rt:             uint8(primera & 0x7),
+			Desplazamiento: int32(bitI<<6 | imm5<<1),
+			Valida:         true,
+		}
+	}
+
+	// LDR/STR relativos a SP (1001 L Rt imm8*4).
+	if primera&0xF800 == 0x9000 || primera&0xF800 == 0x9800 {
+		operacion := OperacionSTR
+		if primera&0xF800 == 0x9800 {
+			operacion = OperacionLDR
+		}
+		return Instruccion{
+			Operacion:      operacion,
+			Tamano:         2,
+			Condicion:      0xE,
+			Rd:             uint8((primera >> 8) & 0x7),
+			Rn:             13,
+			Desplazamiento: int32(uint32(primera&0xFF) * 4),
+			Ancho:          4,
+			Valida:         true,
+		}
+	}
+
+	// ADD/SUB SP, inmediato de 7 bits escalado por 4.
+	if primera&0xFF00 == 0xA000 || primera&0xFF00 == 0xA800 {
+		operacion := OperacionADD
+		if primera&0xFF00 == 0xA800 {
+			operacion = OperacionSUB
+		}
+		return Instruccion{
+			Operacion:      operacion,
+			Tipo:           OperandoInmediato,
+			Tamano:         2,
+			Condicion:      0xE,
+			Rd:             13,
+			Rn:             13,
+			Inmediato:      uint32(primera&0x7F) * 4,
 			Valida:         true,
 		}
 	}

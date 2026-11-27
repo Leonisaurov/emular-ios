@@ -19,6 +19,10 @@ const (
 	opI32ShrU   = 0x76
 	opI32ShrS   = 0x75
 	opI32Store  = 0x36
+	opI32And    = 0x71
+	opI32Or     = 0x72
+	opI32Xor    = 0x73
+	opI32Not    = 0x67
 	opEnd       = 0x0B
 )
 
@@ -123,6 +127,38 @@ func CompilarA32(palabras []uint32) ([]byte, error) {
 				codigo = append(codigo, opI32Sub)
 			}
 			codigo = append(codigo, opLocalSet, instr.Rd)
+		case cpu.OperacionAND, cpu.OperacionORR, cpu.OperacionEOR, cpu.OperacionBIC:
+			if instr.Rn > 3 || instr.Rd > 3 {
+				return nil, fmt.Errorf("sólo r0..r3 son recompilables")
+			}
+			codigo = append(codigo, opLocalGet, instr.Rn)
+			if instr.Tipo == cpu.OperandoInmediato {
+				codigo = append(codigo, opI32Const)
+				codigo = append(codigo, sleb(int32(instr.Inmediato))...)
+			} else {
+				if instr.Rm > 3 {
+					return nil, fmt.Errorf("registro R%d fuera del subconjunto", instr.Rm)
+				}
+				codigo = append(codigo, opLocalGet, instr.Rm)
+			}
+			if instr.Operacion == cpu.OperacionBIC {
+				codigo = append(codigo, opI32Not, opI32And)
+			} else {
+				switch instr.Operacion {
+				case cpu.OperacionAND:
+					codigo = append(codigo, opI32And)
+				case cpu.OperacionORR:
+					codigo = append(codigo, opI32Or)
+				case cpu.OperacionEOR:
+					codigo = append(codigo, opI32Xor)
+				}
+			}
+			codigo = append(codigo, opLocalSet, instr.Rd)
+		case cpu.OperacionMVN:
+			if instr.Rm > 3 || instr.Rd > 3 {
+				return nil, fmt.Errorf("sólo r0..r3 son recompilables")
+			}
+			codigo = append(codigo, opLocalGet, instr.Rm, opI32Not, opLocalSet, instr.Rd)
 		case cpu.OperacionSTR:
 			if instr.Rn > 3 || instr.Rd > 3 {
 				return nil, fmt.Errorf("sólo r0..r3 son recompilables")

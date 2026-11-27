@@ -11,8 +11,8 @@
 
 - una memoria exportada de una página (64 KiB);
 - una función exportada `run` sin argumentos;
-- r0..r3 como locales `i32`, con `i32.add`, `i32.sub`, desplazamientos e
-  `i32.store` para la memoria.
+- r0..r3 como locales `i32`, con `i32.add`, `i32.sub`, `i32.and`, `i32.or`,
+  `i32.xor`, `i32.not`, desplazamientos e `i32.store` para la memoria.
 
 El codificador LEB128 y las secciones (tipo, función, memoria, exportación y
 código) se generan en el proyecto; no se usa una librería externa.
@@ -52,7 +52,8 @@ produjo el mismo valor observable (`0x107`) que la demo interpretada.
 
 ## Límite
 
-Sólo las cuatro operaciones anteriores son recompilables. Ampliar el
+No son recompilables los saltos, la pila, las cargas con signo ni los
+accesos a registros fuera de r0..r3. Ampliar el
 recompilador exige añadir traducción, test en `recompilador/wasm_test.go`,
 vector y verificación CDP; mientras tanto el intérprete cubre el ISA completo
 implementado.

@@ -392,6 +392,19 @@ func TestDemoAArch64Pares(t *testing.T) {
 	}
 }
 
+func TestDemoThumbPila(t *testing.T) {
+	m := Nueva(0x10000)
+	if err := m.Cargar(cargarDemo(t, "thumb-pila")); err != nil {
+		t.Fatalf("cargar demo pila: %v", err)
+	}
+	if err := m.Ejecutar(20); err != nil {
+		t.Fatalf("ejecutar demo pila: %v", err)
+	}
+	if m.Registros.R[0] != 0x11 || m.Registros.R[1] != 0x22 || m.Registros.R[13] != 0x200 {
+		t.Fatalf("r0=0x%X r1=0x%X sp=0x%X", m.Registros.R[0], m.Registros.R[1], m.Registros.R[13])
+	}
+}
+
 func TestInstantaneaJSON(t *testing.T) {
 	m := ejecutarDemo(t, "hud")
 	texto, err := m.InstantaneaJSON()

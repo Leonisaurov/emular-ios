@@ -127,6 +127,8 @@ grep -c 'noImplementada(' cpu/decodificador.go
 29
 ```
 
+- Thumb16 añade `PUSH`/`POP` (con LR/PC), `CBZ`/`CBNZ`, `LDR`/`STR` relativos
+  a SP y `ADD`/`SUB SP`, con demo «Pila» y verificación CDP.
 - Están soportadas y verificadas: BL, B.W, B\<cond\>.W, MOV.W, MOVW, MOVT,
   MOV (registro) T3, ADD.W/SUB.W inmediatos, familia de registro desplazado
   (AND/EOR/BIC/ORR/ADD/ADC/SBC/SUB con S) y TST/TEQ/CMP/CMN/MVN con los

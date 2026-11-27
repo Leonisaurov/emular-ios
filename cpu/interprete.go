@@ -132,6 +132,13 @@ func (i *Interpretador) Paso() error {
 	case OperacionBX:
 		i.ejecutarBX(instruccion, pcOperando)
 		return nil
+	case OperacionCBZ, OperacionCBNZ:
+		esCero := i.Registros.R[instruccion.Rt] == 0
+		if (instruccion.Operacion == OperacionCBZ && esCero) ||
+			(instruccion.Operacion == OperacionCBNZ && !esCero) {
+			i.Registros.R[15] = uint32(int32(base) + instruccion.Desplazamiento)
+			return nil
+		}
 	case OperacionTBB:
 		indice := i.Registros.R[instruccion.Rm]
 		valor := uint32(i.Memoria.Leer8(i.Registros.R[instruccion.Rn] + indice))
@@ -154,6 +161,9 @@ func (i *Interpretador) Paso() error {
 		if err := i.ejecutarBloque(instruccion, pcOperando); err != nil {
 			i.avanzarDesde(base, instruccion.Tamano)
 			return err
+		}
+		if instruccion.Operacion == OperacionPOP && instruccion.RLista&(1<<15) != 0 {
+			return nil // la propia pila fijó el PC
 		}
 	case OperacionSVC:
 		i.emitir("hle", fmt.Sprintf("svc #%d", instruccion.Inmediato))

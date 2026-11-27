@@ -295,6 +295,24 @@ const jit = await evaluar(`(async () => {
   };
 })()`);
 
+// Decimotercera fase: PUSH/POP Thumb16 en el navegador.
+await evaluar(`(() => {
+  const selector = document.getElementById('demo-select');
+  selector.value = 'thumb-pila';
+  selector.dispatchEvent(new Event('change'));
+})()`);
+await new Promise((r) => setTimeout(r, 300));
+await evaluar(`document.getElementById('btn-ejecutar').click()`);
+await new Promise((r) => setTimeout(r, 300));
+const pila = await evaluar(`(() => {
+  const snap = JSON.parse(window.NucleoMotor.estado());
+  return {
+    app: document.getElementById('selected-app').textContent,
+    modo: snap.modo, r0: snap.registros[0], r1: snap.registros[1],
+    sp: snap.registros[13], terminada: snap.terminada
+  };
+})()`);
+
 const constMotor = observado.motor === 'object';
 const estadoOk = observado.snap && observado.snap.pasos === 46 && observado.snap.terminada === true;
 const realOk = observado.regR0 === '0x00000000' && observado.regR1 === '0x00000037' &&
@@ -328,7 +346,10 @@ const a64cOk = a64c.app === 'A64-Pares' && a64c.modo === 'aarch64' &&
   a64c.x3 === '0000000000000011' && a64c.x4 === '0000000000000023' &&
   a64c.x5 === '0000000000008024' && a64c.terminada;
 const jitOk = jit.valorCompilado === '0x107' && jit.compiladoMs < jit.interpreterMs;
-const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && ipaOk && a64Ok && hilosOk && a64bOk && workersOk && a64cOk && jitOk && errores.length === 0;
+const pilaOk = pila.app === 'Pila' && pila.modo === 'thumb16' &&
+  pila.r0 === '00000011' && pila.r1 === '00000022' &&
+  pila.sp === '00000200' && pila.terminada;
+const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && ipaOk && a64Ok && hilosOk && a64bOk && workersOk && a64cOk && jitOk && pilaOk && errores.length === 0;
 
 console.log(JSON.stringify({
   listo, motor: observado.motor, version: observado.version,
@@ -347,7 +368,8 @@ console.log(JSON.stringify({
   workers: workers,
   aarch64Pares: a64c,
   jit: jit,
-  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, ipa: !!ipaOk, aarch64: !!a64Ok, hilos: !!hilosOk, aarch64Ops: !!a64bOk, workers: !!workersOk, aarch64Pares: !!a64cOk, jit: !!jitOk, sinErrores: errores.length === 0 },
+  pila: pila,
+  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, ipa: !!ipaOk, aarch64: !!a64Ok, hilos: !!hilosOk, aarch64Ops: !!a64bOk, workers: !!workersOk, aarch64Pares: !!a64cOk, jit: !!jitOk, pila: !!pilaOk, sinErrores: errores.length === 0 },
   errores, ok, url,
 }, null, 2));
 

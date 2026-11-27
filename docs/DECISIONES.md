@@ -65,5 +65,6 @@ con tests en `loader/macho_test.go`, `maquina/maquina_test.go` y verificación
 CDP (`engine-check`, fase IPA). Queda pendiente un IPA de terceros, que exige
 un binario legal aportado por el usuario. El detalle está en
 [`LIMITES-D1-D6.md`](LIMITES-D1-D6.md). D1 (AArch64) está en curso: base de
-decodificador/intérprete en `aarch64/` con tests (`go test ./aarch64`). Después
-quedan D5 y D6.
+decodificador/intérprete en `aarch64/` con tests (`go test ./aarch64`) y está
+integrado en la máquina, el motor `js/wasm` y el debugger con demo y vectores
+dorados (`VECTORES-A64.md`). Después quedan D5 y D6.

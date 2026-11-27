@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"nucleo/aarch64"
 	"nucleo/core"
 	"nucleo/cpu"
 	"nucleo/loader"
@@ -51,6 +52,7 @@ type Maquina struct {
 	Memoria   *core.MemoriaPlana
 	Registros *core.Registros
 	CPU       *cpu.Interpretador
+	CPU64     *aarch64.CPU
 	Diag      *core.RegistroEventos
 	Imagen    *loader.Imagen
 
@@ -81,6 +83,8 @@ type Instantanea struct {
 	CPSR          string            `json:"cpsr"`
 	Banderas      string            `json:"banderas"`
 	Registros     [16]string        `json:"registros"`
+	Registros64   [31]string        `json:"registros64"`
+	PC64          string            `json:"pc64"`
 	Desensamblado string            `json:"desensamblado"`
 	Simbolos      map[string]string `json:"simbolos"`
 	Eventos       []core.Evento     `json:"eventos"`
@@ -124,6 +128,14 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.terminada = false
 	m.CPU = cpu.NuevoInterpretador(m.Registros, m.Memoria, m.Diag)
 	m.CPU.AlSVC = m.atenderSVC
+	m.CPU64 = aarch64.Nueva(m.Memoria)
+	m.CPU64.AlSVC = func(numero uint16) {
+		m.SVCs = append(m.SVCs, uint32(numero))
+		m.Diag.Evento("hle", fmt.Sprintf("aarch64 svc #%d", numero))
+		if numero == 0 {
+			m.CPU64.Terminada = true
+		}
+	}
 }
 
 // Cargar interpreta una demo JSON, la aplica a memoria y deja la máquina Listo.
@@ -144,6 +156,7 @@ func (m *Maquina) Cargar(datos []byte) error {
 	m.Imagen = imagen
 	m.Registros.R[15] = imagen.Entrada
 	m.CPU.Thumb = imagen.Modo == "thumb16"
+	m.CPU64.Reg.PC = uint64(imagen.Entrada)
 	m.Estado = core.Listo
 	m.Cargas++
 	m.Diag.Evento("maquina", fmt.Sprintf("demo cargada: entrada 0x%08X, %d segmentos", imagen.Entrada, len(imagen.Segmentos)))
@@ -165,6 +178,7 @@ func (m *Maquina) Reiniciar() error {
 	}
 	m.Registros.R[15] = m.Imagen.Entrada
 	m.CPU.Thumb = m.Imagen.Modo == "thumb16"
+	m.CPU64.Reg.PC = uint64(m.Imagen.Entrada)
 	m.Estado = core.Listo
 	m.Diag.Evento("maquina", "reinicio: estado y memoria restaurados")
 	m.Resolver()
@@ -183,7 +197,15 @@ func (m *Maquina) Paso() error {
 		return nil
 	}
 	m.Estado = core.Ejecutando
-	err := m.CPU.Paso()
+	var err error
+	if m.Imagen.Modo == "aarch64" {
+		err = m.CPU64.Paso()
+		if m.CPU64.Terminada {
+			m.terminada = true
+		}
+	} else {
+		err = m.CPU.Paso()
+	}
 	m.Pasos++
 	if err != nil {
 		m.UltimoError = err.Error()
@@ -385,6 +407,14 @@ func (m *Maquina) Instantanea() Instantanea {
 	}
 	for i, valor := range m.Registros.R {
 		snap.Registros[i] = fmt.Sprintf("%08X", valor)
+	}
+	if m.Imagen != nil && m.Imagen.Modo == "aarch64" {
+		snap.Modo = "aarch64"
+		snap.PC64 = fmt.Sprintf("%016X", m.CPU64.Reg.PC)
+		for i, valor := range m.CPU64.Reg.R {
+			snap.Registros64[i] = fmt.Sprintf("%016X", valor)
+		}
+		snap.Desensamblado = fmt.Sprintf("aarch64 pc=%s", snap.PC64)
 	}
 	if m.Imagen != nil {
 		for nombre, dir := range m.Imagen.Simbolos {

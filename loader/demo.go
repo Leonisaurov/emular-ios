@@ -182,8 +182,8 @@ func (c *Cargador) Cargar(datos []byte) (*Imagen, error) {
 	modo := "a32"
 	if doc.Modo != nil {
 		modo = strings.ToLower(strings.TrimSpace(*doc.Modo))
-		if modo != "a32" && modo != "thumb16" {
-			return nil, fmt.Errorf("%w: modo = %q (se espera a32 o thumb16)", ErrJSONInvalido, *doc.Modo)
+		if modo != "a32" && modo != "thumb16" && modo != "aarch64" {
+			return nil, fmt.Errorf("%w: modo = %q (se espera a32, thumb16 o aarch64)", ErrJSONInvalido, *doc.Modo)
 		}
 	}
 

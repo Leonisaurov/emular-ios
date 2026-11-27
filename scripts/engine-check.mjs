@@ -180,6 +180,26 @@ const ipa = await evaluar(`(() => {
   };
 })()`);
 
+// Séptima fase: demo AArch64 integrada en la máquina y el debugger.
+await evaluar(`(() => {
+  const selector = document.getElementById('demo-select');
+  selector.value = 'aarch64';
+  selector.dispatchEvent(new Event('change'));
+})()`);
+await new Promise((r) => setTimeout(r, 300));
+await evaluar(`document.getElementById('btn-ejecutar').click()`);
+await new Promise((r) => setTimeout(r, 300));
+const a64 = await evaluar(`(() => {
+  const snap = JSON.parse(window.NucleoMotor.estado());
+  return {
+    app: document.getElementById('selected-app').textContent,
+    modo: snap.modo, pc64: snap.pc64, x0: snap.registros64 ? snap.registros64[0] : null,
+    x1: snap.registros64 ? snap.registros64[1] : null,
+    regUI: document.getElementById('reg-r0').textContent,
+    terminada: snap.terminada
+  };
+})()`);
+
 const constMotor = observado.motor === 'object';
 const estadoOk = observado.snap && observado.snap.pasos === 46 && observado.snap.terminada === true;
 const realOk = observado.regR0 === '0x00000000' && observado.regR1 === '0x00000037' &&
@@ -198,7 +218,10 @@ const dyldOk = dyld.app === 'Dyld' && dyld.resoluciones === 6 && dyld.resueltas 
 const ipaOk = ipa.app === 'Launcher' && ipa.dependencias === 2 && ipa.dependenciasResueltas === 2 &&
   ipa.enlace === '0x3000/Foundation' && ipa.ligadas === 5 &&
   ipa.mensajes.includes('Hi') && ipa.mensajes.includes('UI listo');
-const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && ipaOk && errores.length === 0;
+const a64Ok = a64.app === 'AArch64' && a64.modo === 'aarch64' &&
+  a64.pc64 === '0000000000008014' && a64.x0 === '000000000000002A' &&
+  a64.x1 === '000000000000002A' && a64.regUI === '0x000000000000002A' && a64.terminada;
+const ok = listo && constMotor && estadoOk && realOk && uiOk && launcherOk && hleOk && frameworksOk && dyldOk && ipaOk && a64Ok && errores.length === 0;
 
 console.log(JSON.stringify({
   listo, motor: observado.motor, version: observado.version,
@@ -211,7 +234,8 @@ console.log(JSON.stringify({
   frameworks: cuarta,
   dyld: dyld,
   ipa: ipa,
-  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, ipa: !!ipaOk, sinErrores: errores.length === 0 },
+  aarch64: a64,
+  comprobaciones: { listo, motor: constMotor, estado: !!estadoOk, real: !!realOk, ui: !!uiOk, launcher: !!launcherOk, hle: !!hleOk, frameworks: !!frameworksOk, dyld: !!dyldOk, ipa: !!ipaOk, aarch64: !!a64Ok, sinErrores: errores.length === 0 },
   errores, ok, url,
 }, null, 2));
 

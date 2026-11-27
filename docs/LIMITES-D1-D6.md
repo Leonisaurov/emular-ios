@@ -9,9 +9,11 @@
 ## D1 — 32 bits primero (AArch64 diferido)
 
 - Decisión original: ARMv7 A32/Thumb primero; AArch64 meta posterior.
-- **D1 reabierta por el usuario**. Base AArch64 implementada en `aarch64/`:
-  MOVZ/MOVK, ADD/SUB inmediato, B, RET y LDR/STR de 64 bits, con CPU y
-  memoria propias y tests de programa (`x0=0x56781234`, salto B y RET).
+- **D1 reabierta por el usuario y avanzada**. Base AArch64 implementada en
+  `aarch64/` (MOVZ/MOVK, ADD/SUB inmediato, B, RET, LDR/STR y SVC) e
+  **integrada en `maquina/`, `cmd/engine` y el debugger**: demo `a64.json`,
+  vectores en [`VECTORES-A64.md`](VECTORES-A64.md) y verificación CDP
+  (`modo=aarch64`, `x0=0x2A`, `pc64=0x8014`).
 - Evidencia ejecutada:
 
 ```
@@ -21,8 +23,8 @@ tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 ./aarch64
 ok  	nucleo/aarch64	0.076s
 ```
 
-- Sigue pendiente: integrar AArch64 en la máquina observable y el navegador,
-  y ampliar el subconjunto hasta la paridad con ARMv7.
+- Sigue pendiente: ampliar el subconjunto AArch64 hasta la paridad con ARMv7;
+  las instrucciones no soportadas degradan con `no-implementado`.
 
 ## D2 — navegador `js/wasm` primario, `wasip1` para CI
 

@@ -16,6 +16,7 @@ const (
 	OperacionRET
 	OperacionLDR
 	OperacionSTR
+	OperacionSVC
 )
 
 // Instruccion es una descripción pura de la palabra de 32 bits.
@@ -95,6 +96,13 @@ func Decodificar(palabra uint32) Instruccion {
 		return Instruccion{
 			Operacion: OperacionB,
 			Direccion: uint64(offset), // relativa al PC de la instrucción
+			Valida:    true,
+		}
+	// SVC: 110101000000 imm16 00001.
+	case palabra&0xFFE0001F == 0xD4000001:
+		return Instruccion{
+			Operacion: OperacionSVC,
+			Inmediato: uint64((palabra >> 5) & 0xFFFF),
 			Valida:    true,
 		}
 	// RET: 1101011001011111 000000 Rn 00000.

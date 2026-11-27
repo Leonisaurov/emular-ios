@@ -322,6 +322,30 @@ func TestServiciosHLE(t *testing.T) {
 	}
 }
 
+func TestDemoAArch64(t *testing.T) {
+	m := Nueva(0x10000)
+	if err := m.Cargar(cargarDemo(t, "a64")); err != nil {
+		t.Fatalf("cargar demo AArch64: %v", err)
+	}
+	if err := m.Ejecutar(20); err != nil {
+		t.Fatalf("ejecutar demo AArch64: %v", err)
+	}
+	snap := m.Instantanea()
+	if snap.Modo != "aarch64" || snap.PC64 != "0000000000008014" {
+		t.Fatalf("modo=%q pc64=%q", snap.Modo, snap.PC64)
+	}
+	if snap.Registros64[0] != "000000000000002A" || snap.Registros64[1] != "000000000000002A" {
+		t.Fatalf("x0=%s x1=%s", snap.Registros64[0], snap.Registros64[1])
+	}
+	valor := uint64(m.Memoria.Leer32(0x100)) | uint64(m.Memoria.Leer32(0x104))<<32
+	if valor != 42 {
+		t.Fatalf("memoria[0x100] = %d, esperado 42", valor)
+	}
+	if !snap.Terminada || len(m.SVCs) != 1 || m.SVCs[0] != 0 {
+		t.Fatalf("terminada=%v svcs=%v", snap.Terminada, m.SVCs)
+	}
+}
+
 func TestInstantaneaJSON(t *testing.T) {
 	m := ejecutarDemo(t, "hud")
 	texto, err := m.InstantaneaJSON()

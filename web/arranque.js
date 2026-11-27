@@ -151,10 +151,13 @@
   function finHex(texto) { return "0x" + String(texto || "00000000").toUpperCase(); }
 
   function pintarRegistros(snap) {
+    var valores = snap.modo === "aarch64" ? snap.registros64 : snap.registros;
     REGISTROS.forEach(function (par) {
-      setText(par[0], finHex(snap.registros[par[1]]));
+      setText(par[0], "0x" + String(valores[par[1]] || "00000000").toUpperCase());
     });
-    setText("reg-cpsr", finHex(snap.cpsr) + " " + snap.banderas);
+    setText("reg-cpsr", snap.modo === "aarch64"
+      ? "AArch64 · " + snap.pc64
+      : finHex(snap.cpsr) + " " + snap.banderas);
   }
 
   function pintarDesensamblado(snap) {

@@ -15,9 +15,11 @@ type Registros struct {
 // CPU ejecuta instrucciones AArch64 sobre una memoria plana de 32 bits
 // direccionable con valores de 64 bits recortados al tamaño de la memoria.
 type CPU struct {
-	Reg    *Registros
-	Memoria core.Memoria32
-	Error  string
+	Reg       *Registros
+	Memoria   core.Memoria32
+	AlSVC     func(numero uint16) // manejador HLE opcional
+	Terminada bool
+	Error     string
 }
 
 // Nueva crea una CPU con registros propios sobre la memoria indicada.
@@ -82,6 +84,13 @@ func (c *CPU) Paso() error {
 		siguiente = uint64(int64(pc) + int64(instr.Direccion))
 	case OperacionRET:
 		siguiente = c.Reg.R[30]
+	case OperacionSVC:
+		numero := uint16(instr.Inmediato)
+		if c.AlSVC != nil {
+			c.AlSVC(numero)
+		} else if numero == 0 {
+			c.Terminada = true
+		}
 	case OperacionLDR, OperacionSTR:
 		dir := c.base(instr.Rn) + instr.Inmediato
 		if instr.Operacion == OperacionLDR {

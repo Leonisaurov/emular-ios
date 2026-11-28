@@ -688,3 +688,21 @@
 - Estado: HECHO con bloqueo confirmado y evidencia: sin frustum finito no hay
   conversión fiel. Se mantiene el emulador estable y documentado; no se
   falsifica cámara ni dibujo.
+
+### 2026-11-28 16:30 — Orden real: viewport antes que cámara
+- Objetivo: confirmar si la cámara se inicializa después de publicar el frame.
+- Hecho: traza `CAMORD paso=1130186 pc=0x32E48 r0=0x1125CDC
+  win=0x1565D4 loc=0x15662C scl=0x156634 xy=[0,0] wh=[0,0]`:
+  `sio2CameraInit` ocurre **después** de `sio2WindowUpdateViewport`
+  (paso 1.080.022), pero la app deja `loc/scl` a cero. Por eso el frustum se
+  calcula con dimensiones cero y sale `Inf/NaN`. La trampolina HLE sí entregó
+  valores finitos al viewport (`ORTHO5 0 358 0 247`), pero la app vuelve a
+  recalcular la cámara con su propio estado y el resultado sigue sin ser
+  utilizable. No se forzó memoria de cámara ni se inventó escala.
+- Comando: `env IOS_DEBUG_CAMORD=1 tcr ... go run ./cmd/ipaejecutar ... 1300000`.
+- Salida: traza `CAMORD` anterior; tras restaurar, `pixeles=31192
+  trama=0xE484C8EC2D133345`, `resultado=en-ejecucion`, gates en verde.
+- Estado: HECHO con evidencia. Bloqueo: la app no publica un frame finito a su
+  propia cámara. Siguiente vía: emular la fuente de `UIScreen.bounds` (sin
+  selectores `bounds` en la app, probablemente vía `setFrame:`/EAGLView) antes
+  de `sio2CameraInit`, sin modificar la geometría ni el framebuffer.

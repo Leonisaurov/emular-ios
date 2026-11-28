@@ -234,6 +234,52 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 	e.actualizarTrama()
 }
 
+// glDrawElements usa el buffer de índices (GL_UNSIGNED_SHORT) y los vértices
+// del buffer de arrays enlazado. Sólo dibuja datos que la app subió.
+func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo, indir uint32) {
+	if count == 0 || count > 1<<20 {
+		return
+	}
+	vertices := e.VBODatos[0x8892]
+	indices := e.VBODatos[0x8893]
+	if len(vertices) == 0 || len(indices) == 0 {
+		return
+	}
+	tam := uint32(2)
+	if tipo == 0x1405 { // GL_UNSIGNED_INT
+		tam = 4
+	}
+	mat := matrizProducto(e.Proyeccion, e.Matriz)
+	for k := uint32(0); k < count; k++ {
+		pos := uint64(indir) + uint64(k*tam)
+		if indir == 0 {
+			pos = uint64(k * tam)
+		}
+		if pos+uint64(tam) > uint64(len(indices)) {
+			break
+		}
+		var indice uint32
+		if tam == 2 {
+			indice = uint32(binary.LittleEndian.Uint16(indices[pos : pos+2]))
+		} else {
+			indice = binary.LittleEndian.Uint32(indices[pos : pos+4])
+		}
+		off := indice * 8
+		if uint64(off)+8 > uint64(len(vertices)) {
+			continue
+		}
+		x := math.Float32frombits(binary.LittleEndian.Uint32(vertices[off : off+4]))
+		y := math.Float32frombits(binary.LittleEndian.Uint32(vertices[off+4 : off+8]))
+		wx := mat[0]*x + mat[4]*y + mat[12]
+		wy := mat[1]*x + mat[5]*y + mat[13]
+		if math.IsNaN(float64(wx)) || math.IsNaN(float64(wy)) {
+			continue
+		}
+		e.punto(wx, wy)
+	}
+	e.actualizarTrama()
+}
+
 func (e *EstadoHLE) presentarCuadro() {
 	if e.Pixeles > 0 {
 		e.UltimosPixeles = e.Pixeles

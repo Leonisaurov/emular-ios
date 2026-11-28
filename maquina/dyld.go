@@ -466,6 +466,26 @@ func (m *Maquina) Llamar(simbolo string) error {
 							}
 						}
 					}
+				case "_glOrthof":
+					// glOrthof(left,right,bottom,top,near,far): los dos
+					// últimos argumentos van en la pila (AAPCS).
+					izq := float64(math.Float32frombits(m.Registros.R[0]))
+					der := float64(math.Float32frombits(m.Registros.R[1]))
+					aba := float64(math.Float32frombits(m.Registros.R[2]))
+					arr := float64(math.Float32frombits(m.Registros.R[3]))
+					cerca := float64(math.Float32frombits(m.Memoria.Leer32(m.Registros.R[13])))
+					lejos := float64(math.Float32frombits(m.Memoria.Leer32(m.Registros.R[13] + 4)))
+					if der > izq && arr > aba && lejos > cerca {
+						var p [16]float32
+						p[0] = float32(2 / (der - izq))
+						p[5] = float32(2 / (arr - aba))
+						p[10] = float32(-2 / (lejos - cerca))
+						p[12] = float32(-(der + izq) / (der - izq))
+						p[13] = float32(-(arr + aba) / (arr - aba))
+						p[14] = float32(-(lejos + cerca) / (lejos - cerca))
+						p[15] = 1
+						m.HLE.Proyeccion = p
+					}
 				case "_glClearColor":
 					m.HLE.glClearColor(m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3])
 				case "_glColor4f":
@@ -492,6 +512,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 					}
 				case "_glDrawArrays":
 					m.HLE.glDrawArrays(m.Memoria, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2])
+				case "_glDrawElements":
+					m.HLE.glDrawElements(m.Memoria, m.Registros.R[0], m.Registros.R[1],
+						m.Registros.R[2], m.Registros.R[3])
 				case "_glTexImage2D":
 					// Los punteros a píxeles se copian desde la memoria de la app.
 					if dir := m.Registros.R[3]; dir != 0 && dir < m.Memoria.Tamano() {

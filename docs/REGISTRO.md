@@ -5,16 +5,16 @@
 - **Objetivo vigente**: **ALCANZADO** — el IPA de referencia ejecuta con
   `glDrawArrays` reales y `framebuffer pixeles > 0` con trama no nula, con
   documentación continua de cada paso.
-- **Avance 2026-11-28 12:40**: causa raíz múltiple corregida: (1) A32
+- **Avance 2026-11-28 13:10**: causa raíz múltiple corregida: (1) A32
   `Rs==0` como `#32`, LDRSB pre/post-indexado, UMULL confundido con STRH y
   VFP escalar (MOV/CVT/ADD/MUL/DIV/SUB/NEG/CMP/VMRS/VLDR/VSTR); (2) los
   objetos Objective-C sintéticos se asignaban en `0x4000`, dentro de
   `__TEXT`, y la app borraba instrucciones reales (p. ej. `0x404C`); ahora
   viven por encima del heap; (3) HLE GL corregido: `gl*Pointer` toma el
   puntero de R3, VBO por target, `glDrawArrays` soporta TRIANGLE_STRIP/FAN,
-  matriz model-view/projection y último cuadro presentado. Resultado:
-  `glDrawArrays:14` y `framebuffer pixeles=4 trama=0x993D0418AB12D8D5` a
-  11 M pasos, `resultado=en-ejecucion`.
+  matriz model-view/projection y último cuadro presentado. A 30 M pasos:
+  `glDrawArrays:572`, 574 cuadros, `framebuffer pixeles=4
+  trama=0x993D0418AB12D8D5`, sin error.
 - **Rama / commit**: `main`; ver `git log --oneline -5`.
 - **Qué funciona ya**: demos propias,IPA real con recursos descomprimidos,
   19 objetos cargados, física, llamadas GL de dibujo y píxeles reales
@@ -499,4 +499,24 @@
   `make verificar` sin FAIL; CDP `"ok": true`, `"errores": []`;
   engine-check `"ok": true` (un reintento por el worker intermitente).
 - Estado: HECHO. Objetivo cumplido con evidencia literal. Instrumentación
+  retirada.
+
+### 2026-11-28 13:10 — 30 M pasos estables y proyección GL fiel cuando hay datos
+- Objetivo: confirmar estabilidad más allá de 11 M pasos y sustituir el
+  encuadre por `glOrthof` real siempre que la app lo proporcione.
+- Hecho: `glOrthof(left,right,bottom,top,near,far)` ahora construye la matriz
+  ortográfica columna-major con `near/far` leídos de la pila (AAPCS). La app
+  de referencia pasa `0,0,0,0` porque `SIO2window+0xC/+0x10` apuntan a
+  arrays sin inicializar (`ORTHOSET ... w2=[0x0 0x0] w3=[0x0 0x0]`), así que
+  el encuadre por caja de vértices reales del VBO sigue siendo necesario
+  sólo en ese caso degenerado. Se añadió `glDrawElements` sobre el buffer de
+  índices (esta app no lo usa: `_glDrawElements` no aparece en 30 M pasos).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar
+  .../manic2free.ipa 30000000`.
+- Salida: `pasos=30000000 ... estado=pausado error= ... svcs=290742
+  enlazadas=100`; `resultado=en-ejecucion`; `framebuffer pixeles=4
+  trama=0x993D0418AB12D8D5`; `_glDrawArrays:572`, `cuadros=574`, `eventos=4`.
+  `tcr ... go test -p 1 ./...` en `ok`; `make verificar` sin FAIL; CDP y
+  engine-check en verde.
+- Estado: HECHO. Sin error en 30 M pasos y con dibujo estable. Instrumentación
   retirada.

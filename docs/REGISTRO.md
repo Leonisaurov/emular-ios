@@ -746,3 +746,19 @@
   transformación VFP completa de `sio2CameraUpdateFrustum`, no basta con
   sanear datos. Sin ello no se puede retirar el encuadre por VBO sin perder
   el dibujo. Se mantiene el emulador funcional y documentado.
+
+### 2026-11-28 18:00 — VFP de la cámara ya se decodiza: el NaN viene de datos
+- Objetivo: comprobar si quedaban instrucciones VFP de
+  `sio2CameraUpdateFrustum` ejecutándose como coprocesador NOP.
+- Hecho: test temporal que decodifica todas las palabras de `0x32874..0x32A80`
+  con `Decodificador{}` dio `TOTAL NOP 0`: **todas** las instrucciones VFP de
+  la función son reconocidas por el decodificador y ejecutadas por el banco
+  VFP modelado. Por tanto el `Inf/NaN` del frustum no viene de opcodes
+  ignorados sino de los datos de entrada de la cámara (matrices construidas
+  con dimensiones cero). El test temporal se retiró.
+- Comando: `tcr ... go test -p 1 ./cpu -run TestTmpCamVFP -v`.
+- Salida: `TOTAL NOP 0` y `--- PASS`.
+- Estado: HECHO. El siguiente paso ya no es decodificar más VFP, sino
+  alimentar a la cámara cotas finitas; las vías probadas para hacerlo
+  (trampolina de viewport y publicación de bounds) dieron `pixeles=0`.
+  Emulador estable con `pixeles=31192`, gates en verde y registro al día.

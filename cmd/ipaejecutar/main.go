@@ -92,6 +92,7 @@ func main() {
 	primerosSaltos := 0
 	spDesbordes := 0
 	spBajo := 0
+	pcEnPila := 0
 	spInicial := m.Registros.R[13]
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
@@ -125,6 +126,11 @@ func main() {
 			fmt.Printf("draw chk r0=0x%X r3=0x%X r4=0x%X [r4]=0x%X [q+1B8]=0x%X [q+40]=0x%X\n",
 				m.Registros.R[0], m.Registros.R[3], p, q,
 				m.Memoria.Leer32(q+0x1B8), m.Memoria.Leer32(q+0x40))
+		}
+		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x220000 && pc < 0x230000 && pcEnPila < 6 {
+			fmt.Printf("PC en pila pc=0x%X desde=0x%X lr=0x%X sp=0x%X pasos=%d\n",
+				pc, anterior, m.Registros.R[14], m.Registros.R[13], i)
+			pcEnPila++
 		}
 		if os.Getenv("IOS_DEBUG_LOOP") != "" && m.Registros.R[13] < 0x200000 && spBajo < 6 {
 			fmt.Printf("SP bajo pc=0x%X desde=0x%X sp=0x%X pasos=%d\n",

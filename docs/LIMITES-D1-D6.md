@@ -579,6 +579,23 @@ sprintf dst=0x225E60 fmt="%ssio2.%s"
 LDM carga PC 0x326F6973 desde 0x225E60 base=0x225E50
 ```
 
+## Avance 2026-11-28: solapamiento de marco localizado
+
+- El `POP` que falla está en `0x9ECDA` (`pop.w {r4,r5,r6,r7,pc}`) con
+  `SP=0x225E50`; carga PC desde `SP+0x10=0x225E60`, justo donde `sprintf`
+  había escrito `"sio2"` (`0x326F6973`). Es decir, el buffer local que la app
+  construye con `sprintf` coincide con la ranura de LR guardada por su propio
+  prólogo. La vía concreta es corregir el cálculo de la dirección local
+  (`ADD/SUB Rd, SP, #imm`) en esa función, no inventar un PC.
+
+```
+IOS_DEBUG_GL=1 ... ipaejecutar ...
+```
+```
+sprintf dst=0x225E60 fmt="%ssio2.%s"
+LDM carga PC 0x326F6973 desde 0x225E60 sp=0x225E50 pc=0x9ECDA thumb=true
+```
+
 ## Cómo cerrar cada límite
 
 | Límite | Condición para cerrarlo |

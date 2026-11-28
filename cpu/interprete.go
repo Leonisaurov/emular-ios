@@ -536,8 +536,8 @@ func (i *Interpretador) ejecutarBloque(instr Instruccion, _ uint32) error {
 				}
 			}
 			if os.Getenv("IOS_DEBUG_GL") != "" && reg == 15 && valor > 0xAC000 {
-				fmt.Fprintf(os.Stderr, "LDM carga PC 0x%X desde 0x%X base=0x%X\n",
-					valor, direccion, base)
+				fmt.Fprintf(os.Stderr, "LDM carga PC 0x%X desde 0x%X sp=0x%X pc=0x%X thumb=%v\n",
+					valor, direccion, base, i.Registros.R[15], i.Thumb)
 			}
 			i.Registros.R[reg] = valor
 		} else {

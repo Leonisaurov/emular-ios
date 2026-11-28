@@ -385,6 +385,14 @@ func (m *Maquina) Llamar(simbolo string) error {
 		m.Registros.R[0] = m.Memoria.Tamano() - 0x80 // errno simulado
 	case "_atexit":
 		m.Registros.R[0] = 0
+	case "_pow":
+		// pow(double, double) con AAPCS: base en r0/r1, exponente en r2/r3
+		// y resultado en r0/r1. Sin manejador la app calcula su cámara con
+		// el valor basura que dejó la llamada anterior.
+		base := math.Float64frombits(uint64(m.Registros.R[0]) | uint64(m.Registros.R[1])<<32)
+		expo := math.Float64frombits(uint64(m.Registros.R[2]) | uint64(m.Registros.R[3])<<32)
+		bits := math.Float64bits(math.Pow(base, expo))
+		m.Registros.R[0], m.Registros.R[1] = uint32(bits), uint32(bits>>32)
 	case "_cosf", "_sinf":
 		angulo := float64(math.Float32frombits(m.Registros.R[0]))
 		var resultado float64

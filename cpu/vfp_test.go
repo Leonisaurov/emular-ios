@@ -1,6 +1,7 @@
 package cpu
 
 import (
+	"math"
 	"testing"
 
 	"nucleo/core"
@@ -120,5 +121,42 @@ func TestVFPMovInmediatoYProducto(t *testing.T) {
 	}
 	if obtenido := memoria.Leer32(0x104); obtenido != 0x41F00000 {
 		t.Fatalf("producto = 0x%08X, esperado 0x41F00000 (30.0f)", obtenido)
+	}
+}
+
+// La cámara del IPA convierte float32 a double antes de pow(); sin VCVT.F64.F32
+// ni VMOV de pares el banco doble conservaba bits de la operación anterior.
+func TestVFPCvtF64YMovPares(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x200, eventos)
+	programa := []uint32{
+		0xEC410B17, // VMOV d7, r0, r1 (previamente cargados con 2.5)
+		0xEEB77BC7, // VCVT.F32.F64 s14, d7
+		0xED827A00, // VSTR s14, [r2]
+		0xE3A0000D, // MOV r0, #13
+		0xEE050A10, // VMOV s10, r0
+		0xEEB87AC5, // VCVT.F32.S32 s14, s10
+		0xEEB76AC7, // VCVT.F64.F32 d6, s14
+		0xEC532B16, // VMOV r2, r3, d6
+	}
+	for pos, palabra := range programa {
+		memoria.Escribir32(uint32(pos)*4, palabra)
+	}
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	bits25 := math.Float64bits(2.5)
+	i.Registros.R[0], i.Registros.R[1] = uint32(bits25), uint32(bits25>>32)
+	i.Registros.R[2] = 0x100
+	for paso := 0; paso < len(programa); paso++ {
+		if err := i.Paso(); err != nil {
+			t.Fatalf("Paso %d: %v", paso, err)
+		}
+	}
+	esperado := math.Float64bits(13.0)
+	if i.Registros.R[2] != uint32(esperado) || i.Registros.R[3] != uint32(esperado>>32) {
+		t.Fatalf("double en r2/r3 = %08X %08X, esperado %08X %08X",
+			i.Registros.R[2], i.Registros.R[3], uint32(esperado), uint32(esperado>>32))
+	}
+	if obtenido := memoria.Leer32(0x100); obtenido != math.Float32bits(2.5) {
+		t.Fatalf("float32 guardado = 0x%08X, esperado 0x%08X (2.5)", obtenido, math.Float32bits(2.5))
 	}
 }

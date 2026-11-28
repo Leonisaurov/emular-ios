@@ -26,6 +26,10 @@ const (
 	vfpDivision
 	vfpResta
 	vfpComparaRegistro
+	vfpCvtAF64
+	vfpCvtAF32
+	vfpMovDDesdeARM
+	vfpMovARMDesdeD
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -106,6 +110,22 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		return nueva(vfpDivision, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2),
 			uint8((palabra&0xF)*2), 0, 0)
 	}
+	// VCVT.F64.F32 / VCVT.F32.F64: la app convierte cotas float a double
+	// antes de llamar a pow() en update_camera. Sin esto el banco doble
+	// quedaba con bits de la operación anterior y pow devolvía basura.
+	if palabra&0x0FFF0FF0 == 0x0EB70AC0 {
+		return nueva(vfpCvtAF64, uint8((palabra>>12)&0xF)*2, 0, uint8((palabra&0xF)*2), 0, 0)
+	}
+	if palabra&0x0FFF0FF0 == 0x0EB70BC0 {
+		return nueva(vfpCvtAF32, uint8((palabra&0xF)*2), 0, uint8((palabra>>12)&0xF)*2, 0, 0)
+	}
+	// VMOV de un double a un par de registros ARM y viceversa (r0/r1 o r2/r3).
+	if palabra&0x0FFF0FF0 == 0x0C410B10 || palabra&0x0FFF0FF0 == 0x0C430B10 {
+		return nueva(vfpMovDDesdeARM, uint8(palabra&0xF), uint8((palabra>>12)&0xF), 0, 0, 0)
+	}
+	if palabra&0x0FFF0FF0 == 0x0C510B10 || palabra&0x0FFF0FF0 == 0x0C530B10 {
+		return nueva(vfpMovARMDesdeD, uint8((palabra>>12)&0xF), uint8(palabra&0xF), 0, 0, 0)
+	}
 	// VCVT entre float32 y enteros firmados/naturales.
 	if palabra&0x0FF00F00 == 0x0EB00A00 && (palabra>>20)&0xF == 0xB {
 		switch (palabra >> 16) & 0xF {
@@ -183,6 +203,18 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 	case vfpVMRS:
 		i.Registros.CPSR &^= FlagN | FlagZ
 		i.Registros.CPSR |= i.VFPS & (FlagN | FlagZ)
+	case vfpCvtAF64:
+		bits := math.Float64bits(float64(valor(instr.Rm)))
+		i.VF[sd], i.VF[sd+1] = uint32(bits), uint32(bits>>32)
+	case vfpCvtAF32:
+		bits := uint64(i.VF[instr.Rm]) | uint64(i.VF[instr.Rm+1])<<32
+		guardar(sd, float32(math.Float64frombits(bits)))
+	case vfpMovDDesdeARM:
+		i.VF[sd*2] = i.Registros.R[instr.Rn]
+		i.VF[sd*2+1] = i.Registros.R[instr.Rn+1]
+	case vfpMovARMDesdeD:
+		i.Registros.R[sd] = i.VF[instr.Rn*2]
+		i.Registros.R[sd+1] = i.VF[instr.Rn*2+1]
 	case vfpMovARM:
 		i.Registros.R[instr.Rn] = i.VF[sd]
 	case vfpCargar, vfpGuardar:

@@ -831,3 +831,42 @@
   y la cadena `sio2ResourceCull`/`sio2ObjectRender` con las matrices reales
   del estado de la app, sin sustituirlas por identidad. Emulador estable,
   con dibujo real y gates en verde; instrumentación retirada.
+
+### 2026-11-28 20:30 — VFP y pow: lagunas reales cerradas, cámara sigue con estado cero
+- Objetivo: emular `update_camera` y encontrar el origen del `Inf/NaN` de la
+  cámara sin sustituir matrices por identidad.
+- Hecho: la traza `UC` mostró en `update_camera` (`0x87E0`, paso 10.515.433)
+  `s6=0.000000 s8=0.000000` y `mem=[0 0 0]`; la app hace `20/s6` y `20/s8`
+  (`0x87E4`/`0x87E8`), de donde salen `+Inf` y `NaN`. Detrás había dos
+  lagunas reales del emulador, ya corregidas con tests nuevos:
+  (1) `VCVT.F64.F32`/`VCVT.F32.F64` (`0xEEB76AC7`, `0xEEB77BC7`) se
+  ejecutaban como NOP, así que `d6` conservaba bits de otra operación y
+  `pow()` recibía un exponente denormal; (2) `VMOV` entre un double y el
+  par de registros ARM (`0xEC532B16`, `0xEC410B16`) tampoco estaba
+  implementado. Se añadieron los cuatro subops en `cpu/vfp.go` y el test
+  `TestVFPCvtF64YMovPares` en `cpu/vfp_test.go`. También se implementó
+  `_pow` con dobles AAPCS en `maquina/dyld.go` (72 llamadas de la app).
+  Con esto el exponente dejó de ser basura (`5.4e-18`), pero la apropiada
+  fuente de la app en `0xBDC08` sigue en cero: la traza `GW` mostró
+  `paso=10515964 pc=0xCC20 valor=22C80000` (50.0) y después
+  `paso=10550039 valor=00000000`; reintroducir `_glGetIntegerv` no lo
+  cambió (`s14=0`), así que no es el viewport sino el estado interno del
+  juego. Se retiraron todas las trazas y el getter, que seguía dando
+  `pixeles=0`.
+- Comando: `python3 .../lea.py 0x875C 0x180`;
+  `env IOS_DEBUG_UC=1 tcr ... go run ./cmd/ipaejecutar ... 11000000`;
+  `env IOS_DEBUG_GW=1 ...`; `tcr ... go test -p 1 ./...`.
+- Salida: `UC pc=0x87E0 paso=10515433 r2=0xCBD690 s6=0.000000 s8=0.000000`;
+  `GW paso=10550039 pc=0xCC20 valor=00000000`;
+  `--- PASS: TestVFPCvtF64YMovPares`; 30M pasos: `framebuffer
+  pixeles=31192 trama=0xE484C8EC2D133345`, `cuadros=574`,
+  `_glDrawArrays=572`, `resultado=en-ejecucion`. `make verificar`, CDP y
+  engine-check en verde (un reintento del engine-check por intermitencia
+  conocida del navegador).
+- Estado: HECHO con mejoras reales del intérprete VFP y HLE de `pow`, sin
+  regresión. Bloqueo restante, acotado con evidencia: la app pone a cero
+  su propio factor de cámara en `0xCC1C` y el descarte elimina la escena
+  cuando se le entrega una proyección fiel. Siguiente vía: emular el
+  ciclo de eventos/temporizador que mantiene ese factor finito (selector
+  `scheduledTimerWithTimeInterval` ya modelado) antes de `update_camera`,
+  sin tocar el framebuffer ni inventar píxeles.

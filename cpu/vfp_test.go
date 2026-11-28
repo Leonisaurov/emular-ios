@@ -1,0 +1,98 @@
+package cpu
+
+import (
+	"testing"
+
+	"nucleo/core"
+)
+
+// Secuencia extraída de `sio2StringScanf`: convertir un entero leído del
+// token a float32, guardarlo y volver a convertirlo a entero para escribir
+// el campo destino. Antes de modelar VFP estas instrucciones eran NOP y
+// `fl(13)` dejaba `SIO2object.flags` a cero.
+const (
+	vfpMovS10R0  uint32 = 0xEE050A10 // VMOV s10, r0
+	vfpCvtF32S32 uint32 = 0xEEB87AC5 // VCVT.F32.S32 s14, s10
+	vfpStrS14R1  uint32 = 0xED817A00 // VSTR s14, [r1]
+	vfpCvtS32F32 uint32 = 0xEEBD6AC7 // VCVT.S32.F32 s12, s14
+	vfpStrS12R2  uint32 = 0xED826A00 // VSTR s12, [r2]
+)
+
+func TestVFPCvtMovStr(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x200, eventos)
+	programa := []uint32{vfpMovS10R0, vfpCvtF32S32, vfpStrS14R1, vfpCvtS32F32, vfpStrS12R2}
+	for pos, palabra := range programa {
+		memoria.Escribir32(uint32(pos)*4, palabra)
+	}
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	i.Registros.R[0] = 13
+	i.Registros.R[1] = 0x100
+	i.Registros.R[2] = 0x104
+
+	for paso := 0; paso < len(programa); paso++ {
+		if err := i.Paso(); err != nil {
+			t.Fatalf("Paso %d: %v", paso, err)
+		}
+	}
+	if obtenido := memoria.Leer32(0x100); obtenido != 0x41500000 {
+		t.Fatalf("float32 guardado = 0x%08X, esperado 0x41500000 (13.0)", obtenido)
+	}
+	if obtenido := memoria.Leer32(0x104); obtenido != 13 {
+		t.Fatalf("entero guardado = %d, esperado 13", obtenido)
+	}
+}
+
+func TestVFPCmpVMRSYMovARM(t *testing.T) {
+	// VCMP.F32 s10,#0 + VMRS APSR_nzcv,FPSCR debe reflejar Z en CPSR.
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x200, eventos)
+	programa := []uint32{
+		0xE3A00000, // MOV r0, #0
+		0xEE050A10, // VMOV s10, r0
+		0xEEB55A40, // VCMP.F32 s10, #0
+		0xEEF1FA10, // VMRS apsr_nzcv, fpscr
+		0x03A01001, // MOVEQ r1, #1
+		0xEE151A10, // VMOV r1, s10
+	}
+	for pos, palabra := range programa {
+		memoria.Escribir32(uint32(pos)*4, palabra)
+	}
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	for paso := 0; paso < len(programa); paso++ {
+		if err := i.Paso(); err != nil {
+			t.Fatalf("Paso %d: %v", paso, err)
+		}
+	}
+	if i.Registros.CPSR&FlagZ == 0 {
+		t.Fatalf("VMRS no puso Z: CPSR=0x%X", i.Registros.CPSR)
+	}
+	comprobarRegistro(t, i.Registros, 1, 0)
+}
+
+func TestVFPMovInmediatoYProducto(t *testing.T) {
+	// VMOV.F32 s14, #10.0 y VMUL.F32 d6, d6, d7 (s12 *= s14).
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x200, eventos)
+	programa := []uint32{
+		0xEEB27A04, // VMOV.F32 s14, #10.0
+		0xE3A00003, // MOV r0, #3
+		0xEE060A10, // VMOV s12, r0
+		0xEEB86AC6, // VCVT.F32.S32 s12, s12
+		0xF3066D17, // VMUL.F32 d6, d6, d7
+		0xED826A00, // VSTR s12, [r2]
+	}
+	for pos, palabra := range programa {
+		memoria.Escribir32(uint32(pos)*4, palabra)
+	}
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	i.Registros.R[2] = 0x104
+	for paso := 0; paso < len(programa); paso++ {
+		if err := i.Paso(); err != nil {
+			t.Fatalf("Paso %d: %v", paso, err)
+		}
+	}
+	if obtenido := memoria.Leer32(0x104); obtenido != 0x41F00000 {
+		t.Fatalf("producto = 0x%08X, esperado 0x41F00000 (30.0f)", obtenido)
+	}
+}

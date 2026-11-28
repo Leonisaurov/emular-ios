@@ -5,28 +5,26 @@
 - **Objetivo vigente**: ejecución real del IPA de referencia hasta dibujo
   visible (`glDrawArrays`/`glDrawElements` y `framebuffer pixeles > 0`), con
   documentación continua de cada paso.
-- **Avance 2026-11-28 10:00**: causa raíz identificada y corregida en el
+- **Avance 2026-11-28 11:00**: causa raíz identificada y corregida en el
   intérprete A32: (1) `desplazar()` trataba `Rs==0` en desplazamientos por
   **registro** como `#32`, y (2) el decodificador rechazaba las transferencias
   de media palabra con `bit21=1` (LDRSB pre-indexado con writeback) y con
-  `bit24=0` (LDRSB post-indexado). Con ambas correcciones el `inflate`
-  interno del IPA ya descomprime los recursos reales (`camera( "camera/Camera" ) ...`),
-  se registran los 19 objetos `object/*` y la ejecución llega a 10,3 M pasos.
-  Sigue sin `glDrawArrays` y con `pixeles=0`.
+  `bit24=0` (LDRSB post-indexado). (3) El banco VFP era NOP: el parser de
+  números del propio IPA (`sio2StringScanf`) usa `VMOV/VCVT/VMUL/VADD/VLDR/
+  VSTR/VCMP/VMRS`, así que `fl(13)` dejaba `flags=0`. Con VFP modelado, los
+  objetos se marcan ACTOR y se invoca `sio2PhysicAddRigidBody`; la ejecución
+  supera 10,34 M pasos. Sigue sin `glDrawArrays` y con `pixeles=0`.
 - **Rama / commit**: `main`; ver `git log --oneline -5`.
 - **Qué funciona ya**: mismas correcciones acumuladas más las tres nuevas,
   con tests unitarios `TestDesplazamientoPorRegistroCero`,
   `TestLDRSBPreIndexadoConWriteback` y `TestLDRSBPostIndexado` en verde.
-- **Bloqueo**: a 10.327.221 pasos el render llama `blx r3` en `0xC6B4` con
-  `r3=0`. `sio2ResourceGet("object/Sphere003")` devuelve el recurso real
-  `0xCB01E0`, pero su campo `+0x110` (puntero a la instancia de objeto) sigue
-  en cero. La tabla de 19 objetos tiene `+0x10C` válido y `+0x110=0` en todos;
-  la función `0x37744`, única que escribe `+0x110` (`0x37AC`), nunca se
-  ejecuta. No se finge PC ni se inventan píxeles.
-- **Siguiente vía concreta**: identificar quién debe invocar `0x37744`
-  (probablemente instanciación del objeto desde el script de nivel o un
-  selector Objective-C) y corregir la condición que lo impide; con `+0x110`
-  válido continuar hasta `glDrawArrays` y verificar `pixeles>0`.
+- **Bloqueo**: a 10.342.417 pasos el IPA llama `blx r12` en `0x445F8` con
+  `r12=0`: una llamada virtual C++ con el método `+0x8` de la vtable a cero.
+  Ya no es el `blx r3` de `0xC6B4`: las flags y los atributos físicos se crean
+  correctamente. Sin `glDrawArrays` y con `pixeles=0`.
+- **Siguiente vía concreta**: identificar el objeto con vtable incompleta en
+  `0x445F8` (ruta desde `sio2PhysicAddRigidBody`) y corregir el constructor o
+  la relocación que deja ese método a cero; continuar hasta el dibujo.
 
 ## Entradas
 
@@ -408,3 +406,29 @@
   virtual (vtable) que inicializa el subobjeto en `resource+0xB8` y invocarlo
   también para los recursos cargados desde `level0.sio2`, sin inventar
   punteros ni píxeles. Instrumentación retirada; árbol limpio.
+
+### 2026-11-28 11:00 — Causa raíz real: VFP era NOP y `fl(13)` no se parseaba
+- Objetivo: explicar por qué `SIO2object.flags` quedaba a cero y con ello no
+  se creaban los atributos físicos del objeto.
+- Hecho: el propio bundle contiene `sio2.module`, la cabecera de la API con
+  las estructuras reales: `SIO2object.flags` está en `+0x68`, `type` en
+  `+0x6C` y `_SIO2objectphysic` en `+0x110`. Los símbolos del ejecutable
+  identifican `0x35348=sio2ObjectInitPhysicAttributes`, `0x37038=
+  sio2PhysicAddSoftBody`, `0x37744=sio2PhysicAddRigidBody`,
+  `0x362C8=sio2ObjectLoad`. El caso `fl` de `sio2ObjectLoad` (`0x368F8`)
+  llama a `sio2StringScanf` (`0x3C198`) con formato `%d` y destino `+0x68`;
+  si `flags&1` llama a `sio2ObjectInitPhysicAttributes`. La traza mostró
+  `token=" 13 " fmt="%d" dst=0xA56E38` pero `flags=0`: `sio2StringScanf`
+  usa VFP (`VMOV/VCVT/VMUL/VADD/VLDR/VSTR/VCMP/VMRS`) y todo era coprocesador
+  NOP. Se añadió `cpu/vfp.go` con banco `VF[32]`, banderas `VFPS` y esas
+  instrucciones; `TestVFPCondicionF` se actualizó al nuevo veredicto y se
+  añadieron tres tests (`TestVFPCvtMovStr`, `TestVFPCmpVMRSYMovARM`,
+  `TestVFPMovInmediatoYProducto`).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 ./cpu`;
+  `tcr ... go run ./cmd/ipaejecutar .../manic2free.ipa 11000000`.
+- Salida: `ok nucleo/cpu 0.004s`; la ejecución pasó de morir en
+  `0xC6B4` a 10.342.417 pasos, entrando en `__Z22sio2PhysicAddRigidBody...`
+  y después en `blx r12` con `r12=0` en `0x445F8`. `framebuffer pixeles=0`
+  sigue sin cambios.
+- Estado: HECHO con avance real. Siguiente vía: vtable incompleta en la ruta
+  de física (`0x445F8`). Instrumentación retirada.

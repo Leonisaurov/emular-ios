@@ -44,6 +44,8 @@ type Interpretador struct {
 	PorTail     bool                // la entrada fue BX indirecto (llamada de cola)
 	SaltoSVC    uint32              // IMP al que transferir control tras un SVC HLE
 	PilaLR      []uint32            // pila de sombra de LR en BL/BLX anidados
+	VF          [32]uint32          // banco escalar VFP (s0..s31) como bits float32
+	VFPS        uint32              // banderas N/Z del FPSCR (para VMRS APSR_nzcv)
 }
 
 // NuevoInterpretador crea un intérprete sobre el estado compartido con el
@@ -261,6 +263,8 @@ func (i *Interpretador) Paso() error {
 		// sí se mueve. Ignorarlo desalinea los marcos de las funciones C++.
 		i.Registros.R[13] = uint32(int32(i.Registros.R[13]) + instruccion.Desplazamiento)
 		i.emitir("cpu", fmt.Sprintf("vfp pila %+d bytes", instruccion.Desplazamiento))
+	case OperacionVFP:
+		i.ejecutarVFP(instruccion, pcOperando)
 	case OperacionCoproc:
 		// MCR/MRC/CDP: mantenimiento de caché/MMU. El emulador no modela
 		// cachés físicas; se registra como evento observable y se continúa.

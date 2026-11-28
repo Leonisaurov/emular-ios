@@ -62,6 +62,7 @@ const (
 	OperacionBLX
 	OperacionCoproc   // MCR/MRC/CDP A32: operaciones de coprocesador del sistema
 	OperacionVFPPila  // VPUSH/VPOP: ajuste de SP por registros VFP
+	OperacionVFP      // VFP escalar: VMOV/VCVT/VADD/VMUL/VLDR/VSTR usados por scanf
 	OperacionExtender // UXTB/SXTB/UXTH/SXTH y variantes con acumulación
 )
 
@@ -129,6 +130,12 @@ type Decodificador struct {
 func (d *Decodificador) Decodificar(palabra uint32) Instruccion {
 	if instr, ok := decodificarVFPPila(palabra); ok {
 		return instr
+	}
+	if !d.Thumb {
+		cond := uint8(palabra >> 28)
+		if instr, ok := decodificarVFPEscalar(palabra, cond); ok {
+			return instr
+		}
 	}
 	if d.Thumb {
 		return decodificarThumb(palabra)

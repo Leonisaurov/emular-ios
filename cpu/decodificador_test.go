@@ -176,9 +176,10 @@ func TestLdrInmediatoA32(t *testing.T) {
 
 func TestVFPCondicionF(t *testing.T) {
 	a32 := &Decodificador{}
-	// 0xF3087D17 = vmul.f32 d7, d8, d7 (capstone). No debe rechazarse.
+	// 0xF3087D17 = vmul.f32 d7, d8, d7 (capstone). Ahora se modela como
+	// VFP escalar en vez de coprocesador NOP.
 	instr := a32.Decodificar(0xF3087D17)
-	if !instr.Valida || instr.Operacion != OperacionCoproc {
+	if !instr.Valida || instr.Operacion != OperacionVFP {
 		t.Fatalf("vmul.f32 cond=0xF = %+v", instr)
 	}
 }

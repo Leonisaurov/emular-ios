@@ -647,3 +647,27 @@
   (píxeles) no coincide con la de la geometría (metros) del IPA de referencia;
   sin la cámara real no existe una proyección fiel que dibuje. Siguiente
   vía: emular `sio2CameraUpdateFrustum` para obtener la escala de cámara.
+
+### 2026-11-28 15:30 — Cámara: escala no recuperable sin reordenar la app
+- Objetivo: emular `sio2CameraUpdateFrustum` para convertir píxeles en mundo.
+- Hecho: `SIM2` localizó `__Z23sio2CameraUpdateFrustumP10SIO2camera` en
+  `0x32874` y `sio2CameraInit` en `0x32E48`. La primera usa dos matrices en
+  `camera+0xAC/+0xB0` (asignadas por `CameraInit` con `calloc(0x40)`) y VFP
+  intensivo; la segunda inicializa campos `+0x40=60`, `+0x44=5.01`,
+  `+0x48=900`, `+0xB4=1.84`, `+0xB8=1`, `+0xBC=75`. Los campos de frustum
+  entre `+0x58` y `+0xA8` están a `Inf/NaN` porque la app calculó la cámara
+  con dimensiones cero. Las matrices `glMultMatrixf` que la app envía también
+  contienen `NaN/Inf` (`MATMUL dir=0x1125DD8 modo=5889: NaN ... +Inf`): no
+  hay una escala de cámara finita en el estado actual de la app. No se
+  inventaron valores de cámara ni se fijó PC; se restauró la configuración
+  estable con encuadre por VBO real.
+- Comando: `env IOS_DEBUG_SIM2=1 ... go run ./cmd/ipaejecutar ... 1000`;
+  `env IOS_DEBUG_CAM=1 ... go run ./cmd/ipaejecutar ... 11000000`;
+  `env IOS_DEBUG_MATMUL=1 ... go run ./cmd/ipaejecutar ... 11000000`.
+- Salida: `SIM2 0x32874 ...` y `CAM +058 0x7F800000 +Inf`,
+  `CAM +05C 0xFFC00000 NaN`; `framebuffer pixeles=31192
+  trama=0xE484C8EC2D133345`, `resultado=en-ejecucion`. Tests, `make
+  verificar`, CDP y engine-check en verde.
+- Estado: HECHO con bloqueo confirmado: no existe escala de cámara finita que
+  se pueda derivar del ejecutable en este punto de la ejecución. El dibujo real se
+  mantiene; las gates están verdes y la instrumentación está retirada.

@@ -286,7 +286,7 @@
     ctx.putImageData(new ImageData(pixeles, lienzo.width, lienzo.height), 0, 0);
     if (etiqueta) {
       etiqueta.textContent = (estado.pixeles || 0) + " px · " +
-        ((estado.trama_hash || 0) >>> 0).toString(16).toUpperCase();
+        (estado.trama_hash_hex || ((estado.trama_hash || 0) >>> 0).toString(16).toUpperCase());
     }
   }
 
@@ -395,6 +395,8 @@
 
     var entradaIPA = el("ipa-archivo");
     var botonIPA = el("btn-cargar-ipa");
+    var botonDibujar = el("btn-dibujar-ipa");
+    var ipaCargada = false;
     function cargarIPA() {
       if (!motor) { setText("ipa-estado", "motor no listo"); return; }
       if (!entradaIPA || !entradaIPA.files || !entradaIPA.files.length) {
@@ -404,9 +406,11 @@
       var archivo = entradaIPA.files[0];
       setText("ipa-estado", "leyendo " + archivo.name);
       archivo.arrayBuffer().then(function (buffer) {
-        var respuesta = motor.cargarIPA(aBase64(buffer));
-        aplicarEstado(respuesta);
+        var crudo = motor.cargarIPA(aBase64(buffer));
+        var respuesta = typeof crudo === "string" ? JSON.parse(crudo) : crudo;
+        aplicarEstado(typeof crudo === "string" ? crudo : JSON.stringify(crudo));
         logLine("IPA", archivo.name + " cargado desde el equipo del usuario");
+        ipaCargada = true;
         setText("ipa-estado", archivo.name + " · " + (respuesta.recursos || 0) + " recursos");
         setText("selected-app", archivo.name.replace(/\.ipa$/i, ""));
         setText("selected-bundle", "IPA local");
@@ -415,6 +419,32 @@
       });
     }
     if (botonIPA) botonIPA.addEventListener("click", cargarIPA);
+
+    // El IPA real tarda ~10,5 M pasos en publicar su primer cuadro 3D. El
+    // motor limita cada lote a 1 M, así que se encadenan lotes cediendo al
+    // navegador entre ellos y se actualiza <progress> de forma nativa.
+    async function dibujarIPA() {
+      if (!motor) { setText("ipa-estado", "motor no listo"); return; }
+      if (!ipaCargada) { setText("ipa-estado", "carga un IPA primero"); return; }
+      var progreso = el("progreso-ipa");
+      if (progreso) progreso.value = 0;
+      for (var lote = 1; lote <= 12; lote++) {
+        var texto = motor.ejecutar(1000000);
+        if (typeof texto !== "string" || texto.indexOf("error:") === 0) {
+          fallar(texto || "ejecución sin respuesta");
+          return;
+        }
+        aplicarEstado(texto);
+        if (progreso) progreso.value = lote;
+        setText("ipa-estado", "lote " + lote + "/12 · " + (estado.pasos || 0) + " pasos");
+        logLine("IPA", "lote " + lote + " ejecutado");
+        if (estado.pixeles > 0) break;
+        await new Promise(function (resolver) { requestAnimationFrame(resolver); });
+      }
+      setText("ipa-estado", (estado.pixeles || 0) + " px · trama " +
+        (estado.trama_hash_hex || ((estado.trama_hash || 0) >>> 0).toString(16).toUpperCase()));
+    }
+    if (botonDibujar) botonDibujar.addEventListener("click", dibujarIPA);
   }
 
   /* ---------- Hilos reales con Web Workers + SharedArrayBuffer ---------- */

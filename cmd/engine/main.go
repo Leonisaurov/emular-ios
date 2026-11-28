@@ -80,7 +80,9 @@ func main() {
 				fin = uint64(dir) + uint64(len(segmento))
 			}
 		}
-		tamano := uint32(fin + 0x10000)
+		// El arnés nativo usa 16 MiB de margen: con menos, el malloc de la
+		// app devuelve NULL y fread sobrescribe memoria baja en el navegador.
+		tamano := uint32(fin + 0x1000000)
 		if tamano < 0x10000 {
 			tamano = 0x10000
 		}

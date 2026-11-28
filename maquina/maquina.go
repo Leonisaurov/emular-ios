@@ -117,6 +117,7 @@ type Instantanea struct {
 	Recursos      int                     `json:"recursos"`
 	BytesRecursos int                     `json:"bytes_recursos"`
 	TramaHash     uint64                  `json:"trama_hash"`
+	TramaHashHex  string                  `json:"trama_hash_hex"`
 	Pixeles       int                     `json:"pixeles"`
 	Icono         string                  `json:"icono"`
 	Error         string                  `json:"error"`
@@ -595,6 +596,7 @@ func (m *Maquina) Instantanea() Instantanea {
 		snap.TramaHash = m.HLE.TramaHash
 		snap.Pixeles = m.HLE.Pixeles
 	}
+	snap.TramaHashHex = fmt.Sprintf("%016X", snap.TramaHash)
 	snap.Icono = base64.StdEncoding.EncodeToString(m.HLE.Icono())
 	snap.Recursos = len(m.Recursos)
 	for _, contenido := range m.Recursos {

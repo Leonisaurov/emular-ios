@@ -362,6 +362,9 @@
               <label for="ipa-archivo">IPA PROPIO · obtenido legalmente, sin DRM</label>
               <input type="file" id="ipa-archivo" name="ipa" accept=".ipa,application/zip">
               <button class="controles__btn" type="button" id="btn-cargar-ipa">Cargar IPA</button>
+              <button class="controles__btn" type="button" id="btn-dibujar-ipa">Ejecutar hasta dibujar</button>
+              <label for="progreso-ipa">Progreso de ejecución del IPA</label>
+              <progress id="progreso-ipa" max="12" value="0" aria-label="Progreso de ejecución del IPA"></progress>
               <span id="ipa-estado" aria-live="polite">ninguno</span>
               <canvas id="gl-frame" width="32" height="48" aria-label="Framebuffer OpenGL emulado"></canvas>
               <span id="gl-trama" aria-live="polite">sin trama</span>

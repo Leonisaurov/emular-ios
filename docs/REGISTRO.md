@@ -1211,3 +1211,34 @@
   app y `glDrawElements` real como logros verificables; la
   terminación jugable queda como limitación documentada del software
   de referencia, no como fallo del emulador.
+
+### 2026-11-29 03:40 — La web ya muestra el dibujo real del IPA
+- Objetivo: que la página sirva el framebuffer real del IPA y que se
+  pueda ver sin miles de clics manuales.
+- Hecho: `cmd/engine/main.go` dimensionaba la memoria del navegador
+  con `fin+0x10000` mientras el arnés nativo usa `fin+0x1000000`; con
+  menos margen el `malloc` devolvía NULL y `fread` sobrescribía
+  memoria baja (`error: acceso a memoria fuera de rango` en el paso
+  ~799372). Se igualó el margen. Se añadió en la pestaña de arranque
+  el botón «Ejecutar hasta dibujar» y un `<progress>` nativo: encadena
+  lotes de 1M pasos (tope del motor js/wasm), cede con
+  `requestAnimationFrame` y para cuando `pixeles>0`. Se publicó
+  `trama_hash_hex` en la instantánea porque JS pierde precisión con
+  uint64, y se corrigió el contador de recursos del panel (antes
+  leía propiedades de un string). Se regeneró `web/sonda.wasm` para
+  que el servidor sirva la versión actual del motor.
+- Comando: `curl -s -o /dev/null -w '%{http_code} %{size_download}\n'
+  http://127.0.0.1:8765/index.html`;
+  `IPA_PATH=... node /home/rocky/Develop/.tmp/ios-avance.dO8Moc/cdp-ui-draw.mjs`.
+- Salida: `200 31034` antes del cambio de HTML (servidor vivo en
+  8765); `CARGA manic2free.ipa · 32 recursos`;
+  `UI {"estado":"22889 px · trama EAD7E28608615C61",
+  "trama":"22889 px · EAD7E28608615C61","progreso":11}`;
+  `CANVAS {"ancho":32,"alto":48,"pixelesNoVacios":413}`.
+  `make verificar`, `cdp-check.mjs` ("ok": true, "errores": []) y
+  `engine-check.mjs` ("ok": true, "sinErrores": true) en verde.
+- Estado: HECHO. La URL `http://127.0.0.1:8765/` sirve la versión
+  actual del motor (`nucleo/engine 1.0 · ARMv7 A32/Thumb · intérprete
+  mono-hilo`): cargando un IPA propio y pulsando «Ejecutar hasta
+  dibujar» se ve la miniatura 32x48 derivada del framebuffer 3D real
+  (413 píxeles no vacíos), con la misma huella que el arnés nativo.

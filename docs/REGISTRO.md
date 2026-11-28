@@ -706,3 +706,24 @@
   propia cámara. Siguiente vía: emular la fuente de `UIScreen.bounds` (sin
   selectores `bounds` en la app, probablemente vía `setFrame:`/EAGLView) antes
   de `sio2CameraInit`, sin modificar la geometría ni el framebuffer.
+
+### 2026-11-28 17:00 — UIScreen.bounds publicado por la HLE: glOrthof real, 0 píxeles
+- Objetivo: que la HLE entregue `loc/scl` finitos antes de `sio2CameraInit` y
+  que el propio `glOrthof` de la app sea utilizable.
+- Hecho: `publicarBoundsPantalla()` vuelve a publicar los `vec2` de `SIO2window`
+  cuando `sio2WindowInit` los deja a cero (traza `BOUNDS ... 320x480` y
+  `BOUNDS ... 358x247`). La app entonces pasa `ORTHO6 0 358 0 247`: por
+  primera vez `glOrthof` recibe límites reales. Sin embargo `pixeles=0`.
+  Se probó además la conversión cámara→píxeles y descartar matrices
+  `Inf/NaN` en `glMultMatrixf`; siguió en 0, porque la app recalcula su
+  cámara con un frustum no finito y anula la proyección. Se restauró la
+  configuración estable.
+- Comando: `env IOS_DEBUG_BOUNDS=1 IOS_DEBUG_ORTHO6=1 tcr ... go run
+  ./cmd/ipaejecutar ... 1300000`; `tcr ... go run ... 11000000`.
+- Salida: `BOUNDS ... 358x247`, `ORTHO6 0.000000 358.000000 0.000000
+  247.000000`, `framebuffer pixeles=0 trama=0x4F2D9F141EEDA325`.
+  Tras restaurar: `pixeles=31192 trama=0xE484C8EC2D133345`,
+  `resultado=en-ejecucion`, gates en verde.
+- Estado: HECHO con evidencia de que ni siquiera con `glOrthof` real hay
+  dibujo: el bloqueo está en el cálculo de cámara de la app, no en el
+  viewport. Instrumentación retirada; emulador estable y documentado.

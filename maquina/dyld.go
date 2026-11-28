@@ -216,6 +216,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 			objeto := m.HLE.SiguienteObj
 			m.HLE.SiguienteObj += 4
 			m.HLE.Instancias[objeto] = clase
+			if m.HLE.Vista != "" && clase == m.HLE.Vista {
+				m.HLE.VistaObjeto = objeto
+			}
 			m.HLE.Objetos = append(m.HLE.Objetos, objeto)
 			m.Registros.R[0] = objeto
 		case "setFrame:", "setBounds:", "initWithFrame:":
@@ -227,6 +230,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 			ancho := math.Float32frombits(anchoBits)
 			alto := math.Float32frombits(altoBits)
 			if ancho > 0 && ancho < 4096 && alto > 0 && alto < 4096 {
+				m.HLE.FrameAncho, m.HLE.FrameAlto = uint32(ancho), uint32(alto)
 				m.Memoria.Escribir32(receptor+0x2C, uint32(ancho))
 				m.Memoria.Escribir32(receptor+0x30, uint32(alto))
 				// UIKit propaga el frame de la vista (EAGLView) a sus ivars;
@@ -693,6 +697,10 @@ func (m *Maquina) despacharCuadro() bool {
 				m.Registros.R[1] = m.direccionCadena("alloc")
 				if err := m.Llamar("_objc_msgSend"); err == nil {
 					m.HLE.VistaObjeto = m.Registros.R[0]
+					if m.HLE.FrameAncho != 0 && m.HLE.FrameAlto != 0 {
+						m.Memoria.Escribir32(m.HLE.VistaObjeto+0x2C, m.HLE.FrameAncho)
+						m.Memoria.Escribir32(m.HLE.VistaObjeto+0x30, m.HLE.FrameAlto)
+					}
 					m.Registros.R[1] = m.direccionCadena("init")
 					_ = m.Llamar("_objc_msgSend")
 				}

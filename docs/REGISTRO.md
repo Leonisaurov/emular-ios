@@ -595,3 +595,30 @@
   app nunca entrega dimensiones a `SIO2window`; se mantiene el encuadre por
   VBO real. Siguiente vía: emular el ciclo completo de `UIApplication`/vistas
   (incluido `layoutSubviews`) para que la app publique `loc/scl` por sí misma.
+
+### 2026-11-28 14:40 — Ciclo UIKit instrumentado: `glOrthof` sigue recibiendo ceros
+- Objetivo: que `layoutSubviews` publique `SIO2window.loc/scl`.
+- Hecho: `despacharCuadro` ya alterna `layoutSubviews`/`drawView` con IMPs
+  reales. Se instrumentó `-[EAGLView layoutSubviews]` (IMP `0x709C`): lee
+  width/height de `self+0x2C/+0x30`, y en la primera ejecución `self` todavía
+  no existe (`LAYOUT ... r6=0xBDBD0 fp=0x0`), por lo que entra por la rama de
+  inicialización. La HLE ahora guarda el `CGRect` publicado (`320x36` en
+  `setFrame:`, `358x247` en `initWithFrame:`) en `FrameAncho/FrameAlto` y lo
+  copia a la vista cuando `despacharCuadro` la crea. Pese a ello, la traza
+  `ORTHO4 0 0 0 0` persiste: `sio2WindowUpdateViewport` se llama dentro de
+  esa rama de inicialización, antes de que la vista publique su frame. No se
+  parcheó memoria de la app ni se fijó PC.
+- Comando: `env IOS_DEBUG_LAYOUT=1 ... go run ./cmd/ipaejecutar ... 1200000`;
+  `env IOS_DEBUG_FRAME3=1 ...`; `env IOS_DEBUG_ORTHO4=1 ...`;
+  `tcr ... go run ./cmd/ipaejecutar ... 11000000`.
+- Salida: `LAYOUT paso=781362 r6=0xBDBD0 fp=0x0`;
+  `FRAME3 setFrame: w=320 h=36 vista=0x0`; `FRAME3 initWithFrame: w=358
+  h=247 vista=0x0`; `ORTHO4 0 0 0 0`. Con la HLE de frame:
+  `framebuffer pixeles=31192 trama=0xE484C8EC2D133345`,
+  `resultado=en-ejecucion`. Tests, `make verificar`, CDP y engine-check en
+  verde.
+- Estado: HECHO con limitación confirmada por evidencia: el orden de la app
+  (inicializar ventana antes de publicar el frame) impide un `glOrthof` fiel
+  sin reordenar la app. Siguiente vía: interceptar `sio2WindowUpdateViewport`
+  como HLE/trampolina y suministrar el frame ya publicado; no se inventan
+  píxeles.

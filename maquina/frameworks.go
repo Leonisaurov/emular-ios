@@ -39,6 +39,8 @@ type EstadoHLE struct {
 	EventosBucle      int
 	Vista             string // clase con drawView/layoutSubviews (la vista OpenGL)
 	VistaObjeto       uint32 // instancia real de la vista
+	FrameAncho        uint32 // CGRect.size.width publicado por UIKit
+	FrameAlto         uint32 // CGRect.size.height publicado por UIKit
 	Cuadros           int    // cuadros entregados por el bucle de renderizado
 	Temporizador      string // selector programado por scheduledTimerWithTimeInterval
 	Intervalo         uint32 // bits del float de intervalo (AAPCS R2)

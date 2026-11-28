@@ -86,6 +86,7 @@ type Maquina struct {
 	heap        uint32 // asignador bump para _malloc
 	UltimoError string
 	terminada   bool
+	ToquesUIKit bool
 }
 
 // Instantanea es la serialización canónica del estado observable.

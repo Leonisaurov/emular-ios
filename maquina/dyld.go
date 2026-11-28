@@ -220,6 +220,21 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 		}
 		switch selector {
+		case "allTouches":
+			m.Registros.R[0] = m.Memoria.Tamano() - 0x800
+		case "count":
+			if receptor == m.Memoria.Tamano()-0x800 {
+				m.Registros.R[0] = 1
+			}
+		case "anyObject":
+			m.Registros.R[0] = m.Memoria.Tamano() - 0x7C0
+		case "objectAtIndex:":
+			m.Registros.R[0] = m.Memoria.Tamano() - 0x7C0
+		case "locationInView:", "previousLocationInView:":
+			m.Registros.R[0] = math.Float32bits(340)
+			m.Registros.R[1] = math.Float32bits(100)
+		case "tapCount":
+			m.Registros.R[0] = 1
 		case "alloc":
 			objeto := m.HLE.SiguienteObj
 			m.HLE.SiguienteObj += 4
@@ -681,6 +696,28 @@ func (m *Maquina) DespacharEventoTemporizador() bool {
 	return true
 }
 
+// despacharToquesUIKit entrega touchesEnded de UIKit a la vista OpenGL.
+func (m *Maquina) despacharToquesUIKit() bool {
+	if m.ToquesUIKit || !m.HLE.UIActiva || m.HLE.VistaObjeto == 0 {
+		return false
+	}
+	imp := m.HLE.Metodos[m.HLE.Vista]["touchesEnded:withEvent:"]
+	if imp == 0 {
+		return false
+	}
+	m.ToquesUIKit = true
+	for k := uint32(0); k < 7; k++ {
+		w := m.Memoria.Leer32(0xBDBDC + k*4)
+		if w != 0 {
+			m.Memoria.Escribir32(w+0x58, 0xB8A4) // templateScreenTap
+		}
+	}
+	if !m.iniciarEvento(imp, m.HLE.VistaObjeto, m.direccionCadena("touchesEnded:withEvent:"), 0, false) {
+		return false
+	}
+	return true
+}
+
 // DespacharEventoUI entrega el siguiente mensaje del ciclo de vida al delegate
 // usando el IMP real del binario. El LR apunta a un stub que marca el fin del
 // evento, de modo que el bucle cooperativo puede entregar el siguiente.
@@ -690,6 +727,9 @@ func (m *Maquina) DespacharEventoUI() bool {
 		return false
 	}
 	if m.HLE.IndiceCiclo >= len(m.HLE.Ciclo) {
+		if m.despacharToquesUIKit() {
+			return true
+		}
 		return m.despacharCuadro()
 	}
 	selector := m.HLE.Ciclo[m.HLE.IndiceCiclo]

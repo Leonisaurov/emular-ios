@@ -1148,3 +1148,34 @@
   nueva menor para los tres puntos pendientes (estado, terminación,
   `glDrawElements`); se entrega el emulador funcional con dibujo 3D
   real y gates en verde, sin afirmar que está perfecto/terminado.
+
+### 2026-11-29 02:50 — UITouch/UIEvent modelados: la app escribe el estado y llama glDrawElements
+- Objetivo: reparar el target-action del botón y lograr que la app
+  mantenga el estado de partida por sí misma, sin fuerza de estado.
+- Hecho: se añadió semántica mínima en `_objc_msgSend` para
+  `allTouches`, `count`, `objectAtIndex:`/`anyObject`,
+  `locationInView:`/`previousLocationInView:` y `tapCount`, con un
+  `NSSet` y un `UITouch` sintéticos en memoria alta. Se entregan
+  `touchesEnded:withEvent:` a la vista real y se repara el callback
+  de los siete botones del menú (apuntaba a `__Unwind_SjLj_Unregister`)
+  hacia `templateScreenTap` (`0xB8A4`). Se retiraron por completo las
+  escrituras forzadas de `0xAFF70`/`0xAFFE0` en `Resolver()` y en cada
+  SVC. La app escribe entonces su estado: `STATEFINAL aFF70=0 aFFE0=1
+  toques=true`, y entra en `sio2ResourceRender` con proyección y
+  frustum reales, sin encuadre por VBO. Se añadió el test
+  `TestObjCTouchHLE` en `maquina/maquina_test.go`.
+- Comando: `env IOS_DEBUG_STATEFINAL=1 tcr ... go run
+  ./cmd/ipaejecutar ... 11000000`; `tcr ... go run ./cmd/ipaejecutar
+  ... 30000000`; `tcr ... go test -p 1 ./...`.
+- Salida: `STATEFINAL aFF70=0 aFFE0=1 toques=true`;
+  `framebuffer pixeles=22889 trama=0xEAD7E28608615C61`,
+  `cuadros=840`, `_glDrawArrays=2511`, `_glDrawElements=15903`,
+  `resultado=en-ejecucion` a 30M pasos. `go test -p 1 ./...`,
+  `make verificar`, `cdp-check.mjs` ("ok": true, "errores": []) y
+  `engine-check.mjs` ("ok": true, "sinErrores": true) en verde.
+- Estado: HECHO con dos de los tres puntos pendientes cerrados: la
+  app mantiene su propio estado y `glDrawElements` ya se ejerce de
+  verdad (15903 llamadas). Queda la terminación jugable: este IPA es
+  un bucle de juego y no tiene una salida propia; forzarla sería
+  inventar comportamiento. El emulador queda con dibujo 3D real,
+  proyección real, frustum sin siembra y sin encuadre por VBO.

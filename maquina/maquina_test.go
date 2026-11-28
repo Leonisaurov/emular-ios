@@ -929,3 +929,49 @@ func TestReiniciar(t *testing.T) {
 		t.Fatalf("pasos tras reinicio = %d, esperado %d", m.Pasos, antes)
 	}
 }
+
+func TestObjCTouchHLE(t *testing.T) {
+	m := Nueva(0x100000)
+	selectores := map[string]uint32{
+		"allTouches":              0x500,
+		"count":                   0x510,
+		"objectAtIndex:":          0x520,
+		"locationInView:":         0x540,
+		"previousLocationInView:": 0x560,
+	}
+	for sel, dir := range selectores {
+		for i, b := range []byte(sel + "\x00") {
+			m.Memoria.Escribir8(dir+uint32(i), b)
+		}
+	}
+	set := m.Memoria.Tamano() - 0x800
+	touch := m.Memoria.Tamano() - 0x7C0
+	m.Registros.R[0], m.Registros.R[1] = 0, selectores["allTouches"]
+	if err := m.Llamar("_objc_msgSend"); err != nil {
+		t.Fatal(err)
+	}
+	if m.Registros.R[0] != set {
+		t.Fatalf("allTouches = 0x%X, esperado 0x%X", m.Registros.R[0], set)
+	}
+	m.Registros.R[0], m.Registros.R[1] = set, selectores["count"]
+	if err := m.Llamar("_objc_msgSend"); err != nil {
+		t.Fatal(err)
+	}
+	if m.Registros.R[0] != 1 {
+		t.Fatalf("count = %d", m.Registros.R[0])
+	}
+	m.Registros.R[0], m.Registros.R[1] = set, selectores["objectAtIndex:"]
+	if err := m.Llamar("_objc_msgSend"); err != nil {
+		t.Fatal(err)
+	}
+	if m.Registros.R[0] != touch {
+		t.Fatalf("objectAtIndex: = 0x%X", m.Registros.R[0])
+	}
+	m.Registros.R[0], m.Registros.R[1] = touch, selectores["locationInView:"]
+	if err := m.Llamar("_objc_msgSend"); err != nil {
+		t.Fatal(err)
+	}
+	if m.Registros.R[0] != math.Float32bits(340) || m.Registros.R[1] != math.Float32bits(100) {
+		t.Fatalf("locationInView: = %f,%f", math.Float32frombits(m.Registros.R[0]), math.Float32frombits(m.Registros.R[1]))
+	}
+}

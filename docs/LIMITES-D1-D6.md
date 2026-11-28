@@ -559,6 +559,26 @@ framebuffer pixeles=0 trama=0x0
 - Sigue sin haber `glDrawArrays`: la ejecución cae en `0x326F6974` (datos)
   después de la carga. La vía siguiente es ese salto, no simular píxeles.
 
+## Avance 2026-11-28: colisión de pila de eventos con heap
+
+- La pila del evento HLE se situó primero 1 MiB por debajo del final
+  (`0x145ED0`), donde coincidía con el heap de `_malloc` (`sprintf` escribía
+  la ruta en `0x145E60`). Al separarla 128 KiB por debajo del final
+  (`0x225ED0`) la colisión desapareció del heap.
+- El bloqueo restante es un `POP/LDM` que carga PC desde `0x225E60`, justo
+  donde `sprintf` acaba de escribir `"sio2..."` (`0x326F6973` = bytes
+  `73 69 6F 32`). Es decir, el marco de la app y su buffer de ruta se solapan
+  en el evento; la vía es corregir el tamaño del marco del callback, no
+  inventar un valor de PC.
+
+```
+IOS_DEBUG_GL=1 ... ipaejecutar ...
+```
+```
+sprintf dst=0x225E60 fmt="%ssio2.%s"
+LDM carga PC 0x326F6973 desde 0x225E60 base=0x225E50
+```
+
 ## Cómo cerrar cada límite
 
 | Límite | Condición para cerrarlo |

@@ -159,8 +159,10 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	// La pila de eventos se sitúa 1 MiB por debajo del final de la memoria:
 	// así, aunque un evento termine en el punto de salida, SP nunca cruza el
 	// límite superior y los punteros SP+offset siguen siendo válidos.
+	// Debe quedar por encima del heap simulado (que crece desde 0x2000) y
+	// lo bastante lejos del final para que SP+offset no exceda la memoria.
 	if m.Memoria.Tamano() > 0x110000 {
-		m.pilaEvento = m.Memoria.Tamano() - 0x100000
+		m.pilaEvento = m.Memoria.Tamano() - 0x20000
 	} else {
 		m.pilaEvento = m.Memoria.Tamano() / 2
 	}

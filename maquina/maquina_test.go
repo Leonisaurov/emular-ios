@@ -587,6 +587,43 @@ func TestEventoTemporizadorPreservaMarco(t *testing.T) {
 	}
 }
 
+func TestStdioHLE(t *testing.T) {
+	m := Nueva(0x10000)
+	m.CargarRecursos(map[string][]byte{"Payload/Juego.app/sio2.lev": []byte("abc")})
+	for i, b := range []byte("sio2.lev\x00") {
+		m.Memoria.Escribir8(0x800+uint32(i), b)
+	}
+	m.Registros.R[0] = 0x800
+	if err := m.Llamar("_fopen"); err != nil {
+		t.Fatalf("fopen: %v", err)
+	}
+	h := m.Registros.R[0]
+	if h == 0 || m.HLE.Archivos[h] == nil || m.HLE.Archivos[h].nombre == "" {
+		t.Fatalf("handle = 0x%X, archivos = %+v", h, m.HLE.Archivos)
+	}
+	m.Registros.R[0] = 0x900
+	m.Registros.R[1] = 1
+	m.Registros.R[2] = 3
+	m.Registros.R[3] = h
+	if err := m.Llamar("_fread"); err != nil {
+		t.Fatalf("fread: %v", err)
+	}
+	if m.Registros.R[0] != 3 ||
+		string([]byte{m.Memoria.Leer8(0x900), m.Memoria.Leer8(0x901), m.Memoria.Leer8(0x902)}) != "abc" {
+		t.Fatalf("fread r0=%d datos=%q", m.Registros.R[0], m.leerCadena(0x900))
+	}
+	m.Registros.R[0] = h
+	m.Registros.R[1] = 1
+	m.Registros.R[2] = 0
+	if err := m.Llamar("_fseek"); err != nil {
+		t.Fatalf("fseek: %v", err)
+	}
+	m.Registros.R[0] = h
+	if err := m.Llamar("_ftell"); err != nil || m.Registros.R[0] != 1 {
+		t.Fatalf("ftell = 0x%X, %v", m.Registros.R[0], err)
+	}
+}
+
 func TestTemporizadorHLE(t *testing.T) {
 	m := Nueva(0x10000)
 	m.Imagen = &loader.Imagen{Entrada: 0x1000}

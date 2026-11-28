@@ -35,6 +35,7 @@ type EstadoHLE struct {
 	Intervalo    uint32 // bits del float de intervalo (AAPCS R2)
 	Repeticion   bool   // argumento repeats
 	Llamadas     map[string]int
+	Archivos     map[uint32]*archivoHLE // FILE* simulados sobre recursos del bundle
 }
 
 func nuevoEstadoHLE() EstadoHLE {

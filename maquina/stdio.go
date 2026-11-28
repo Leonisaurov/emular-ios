@@ -1,0 +1,161 @@
+package maquina
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+// archivoHLE representa un FILE* simulado respaldado por un recurso del
+// bundle. No hay acceso al sistema de archivos del anfitrión.
+type archivoHLE struct {
+	nombre string
+	datos  []byte
+	pos    int
+}
+
+// sprintfHLE implementa el subconjunto de formato que usa el ejecutable.
+// AAPCS coloca los dos primeros varargs en R2/R3; se aceptan también los
+// argumentos de la pila para los formalismos con más parámetros.
+func (m *Maquina) sprintfHLE() {
+	dst := m.Registros.R[0]
+	formato := m.leerCadena(m.Registros.R[1])
+	args := []uint32{m.Registros.R[2], m.Registros.R[3]}
+	sp := m.Registros.R[13]
+	for i := 0; i < 4; i++ {
+		args = append(args, m.Memoria.Leer32(sp+uint32(i)*4))
+	}
+	var salida strings.Builder
+	indice := 0
+	for i := 0; i < len(formato); i++ {
+		if formato[i] != '%' {
+			salida.WriteByte(formato[i])
+			continue
+		}
+		i++
+		if i >= len(formato) {
+			break
+		}
+		arg := uint32(0)
+		if indice < len(args) {
+			arg = args[indice]
+			indice++
+		}
+		switch formato[i] {
+		case '%':
+			salida.WriteByte('%')
+		case 's':
+			if arg >= 0x1000 && arg < m.Memoria.Tamano() {
+				salida.WriteString(m.leerCadena(arg))
+			}
+		case 'd', 'i':
+			salida.WriteString(strconv.FormatInt(int64(int32(arg)), 10))
+		case 'u':
+			salida.WriteString(strconv.FormatUint(uint64(arg), 10))
+		case 'x':
+			salida.WriteString(strconv.FormatUint(uint64(arg), 16))
+		case 'X':
+			salida.WriteString(strings.ToUpper(strconv.FormatUint(uint64(arg), 16)))
+		default:
+			salida.WriteByte(formato[i])
+		}
+	}
+	texto := salida.String()
+	for j := 0; j < len(texto); j++ {
+		m.Memoria.Escribir8(dst+uint32(j), texto[j])
+	}
+	m.Memoria.Escribir8(dst+uint32(len(texto)), 0)
+	m.Diag.Evento("hle", fmt.Sprintf("sprintf -> %q", texto))
+}
+
+func (m *Maquina) recursoPara(nombre string) (string, []byte, bool) {
+	base := nombre
+	if i := strings.LastIndexAny(base, "/\\"); i >= 0 {
+		base = base[i+1:]
+	}
+	for ruta, datos := range m.Recursos {
+		if strings.HasSuffix(ruta, "/"+base) || ruta == base {
+			return ruta, datos, true
+		}
+	}
+	return "", nil, false
+}
+
+func (m *Maquina) archivoDesdeHandle(h uint32) *archivoHLE {
+	if m.HLE.Archivos == nil {
+		return nil
+	}
+	return m.HLE.Archivos[h]
+}
+
+func (m *Maquina) fopenHLE() {
+	nombre := m.leerCadena(m.Registros.R[0])
+	if nombre == "" && m.Registros.R[0] >= 0x1000 && m.Registros.R[0] < m.Memoria.Tamano() {
+		nombre = m.leerCadena(m.Memoria.Leer32(m.Registros.R[0]))
+	}
+	if m.HLE.Archivos == nil {
+		m.HLE.Archivos = make(map[uint32]*archivoHLE)
+	}
+	encontrado, datos, ok := m.recursoPara(nombre)
+	if !ok {
+		encontrado, datos = nombre, nil
+	}
+	h := uint32(0x50000 + len(m.HLE.Archivos)*0x40)
+	m.HLE.Archivos[h] = &archivoHLE{nombre: encontrado, datos: datos}
+	m.Registros.R[0] = h
+	m.Diag.Evento("hle", fmt.Sprintf("fopen %q -> handle 0x%X (%d bytes)", nombre, h, len(datos)))
+}
+
+func (m *Maquina) freadHLE() {
+	dst, tamaño, cantidad, h := m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3]
+	f := m.archivoDesdeHandle(h)
+	if f == nil || tamaño == 0 || cantidad == 0 {
+		m.Registros.R[0] = 0
+		return
+	}
+	total := uint64(tamaño) * uint64(cantidad)
+	if total > 1<<24 {
+		total = 1 << 24
+	}
+	disponible := uint64(len(f.datos)) - uint64(f.pos)
+	if total > disponible {
+		total = disponible
+	}
+	for i := uint64(0); i < total; i++ {
+		m.Memoria.Escribir8(dst+uint32(i), f.datos[f.pos+int(i)])
+	}
+	f.pos += int(total)
+	m.Registros.R[0] = uint32(total / uint64(tamaño))
+}
+
+func (m *Maquina) fseekHLE() {
+	f := m.archivoDesdeHandle(m.Registros.R[0])
+	if f == nil {
+		m.Registros.R[0] = 1
+		return
+	}
+	offset := int64(int32(m.Registros.R[1]))
+	switch m.Registros.R[2] {
+	case 1: // SEEK_CUR
+		offset += int64(f.pos)
+	case 2: // SEEK_END
+		offset += int64(len(f.datos))
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	if offset > int64(len(f.datos)) {
+		offset = int64(len(f.datos))
+	}
+	f.pos = int(offset)
+	m.Registros.R[0] = 0
+}
+
+func (m *Maquina) ftellHLE() {
+	f := m.archivoDesdeHandle(m.Registros.R[0])
+	if f == nil {
+		m.Registros.R[0] = ^uint32(0)
+		return
+	}
+	m.Registros.R[0] = uint32(f.pos)
+}

@@ -206,6 +206,23 @@ func (m *Maquina) Llamar(simbolo string) error {
 		m.Diag.Evento("hle", fmt.Sprintf("malloc %d -> 0x%X", longitud, dir))
 	case "_free":
 		m.Diag.Evento("hle", fmt.Sprintf("free 0x%X (heap simulado)", m.Registros.R[0]))
+	case "_sprintf":
+		m.sprintfHLE()
+	case "_fopen":
+		m.fopenHLE()
+	case "_fread":
+		m.freadHLE()
+	case "_fseek":
+		m.fseekHLE()
+	case "_ftell":
+		m.ftellHLE()
+	case "_ferror":
+		m.Registros.R[0] = 0
+	case "_fclose":
+		if m.HLE.Archivos != nil {
+			delete(m.HLE.Archivos, m.Registros.R[0])
+		}
+		m.Registros.R[0] = 0
 	case "_memcpy":
 		m.copiarMemoria(m.Registros.R[0], m.Registros.R[1], m.Registros.R[2])
 	case "_exit":

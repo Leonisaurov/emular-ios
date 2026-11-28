@@ -549,6 +549,16 @@ HLE llamadas=map[... _fopen:10023 _fread:82491 _ferror:80181 _fclose:10022 ...] 
 framebuffer pixeles=0 trama=0x0
 ```
 
+## Avance 2026-11-28: stdio real sobre recursos
+
+- Implementado `maquina/stdio.go`: `sprintf` (subconjunto `%s/%d/%u/%x/%X`),
+  `fopen` (resuelve el nombre contra los 32 recursos del bundle y devuelve un
+  FILE* simulado), `fread` (copia bytes reales y avanza la posición), `fseek`,
+  `ftell`, `ferror` y `fclose`, con test `TestStdioHLE`. El bucle de carga de
+  recursos pasó de 10.023 `fopen` a 1 y de 82.491 `fread` a 22 en 3M pasos.
+- Sigue sin haber `glDrawArrays`: la ejecución cae en `0x326F6974` (datos)
+  después de la carga. La vía siguiente es ese salto, no simular píxeles.
+
 ## Cómo cerrar cada límite
 
 | Límite | Condición para cerrarlo |

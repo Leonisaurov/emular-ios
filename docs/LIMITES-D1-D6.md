@@ -527,6 +527,28 @@ pasos=781662 pc=0x0009EBD2 simbolo=__Z20sio2CheckCertificatev estado=error error
 HLE llamadas=map[... _gettimeofday:1 _printf:4 _srandom:1 _sysctl:2 _sysctlbyname:2 _memset:1 ...] enlazadas=23
 ```
 
+## Avance 2026-11-28: pila de eventos y carga de recursos
+
+- La pila del evento HLE estaba a 0x200 del final de la memoria; al terminar
+  un evento en el punto de salida, SP se quedaba allí y `SP+0x2ED` excedía el
+  límite, causando el `strb` inválido en `sio2CheckCertificate`. Ahora la pila
+  de eventos se sitúa 1 MiB por debajo del final. Con esto el IPA ejecuta
+  10.000.000 de pasos sin error, alcanza 33 enlaces dyld y realiza 10.023
+  `fopen`/`fread`/`fclose` y 80.181 `ferror` reales: está cargando recursos.
+- Sigue sin haber `glDrawArrays`: los `fread` del HLE genérico no devuelven
+  datos ni estados de archivo reales, así que la carga de recursos no
+  progresa. La vía siguiente es dar semántica real de stdio sobre
+  `Maquina.Recursos` (los 32 archivos del bundle), no simular el render.
+
+```
+tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar /home/rocky/Develop/.tmp/ipa-ref-gNGOwY/manic2free.ipa 10000000
+```
+```
+pasos=10000000 simbolo=_fread_file_func estado=pausado error= terminada=false
+HLE llamadas=map[... _fopen:10023 _fread:82491 _ferror:80181 _fclose:10022 ...] enlazadas=33
+framebuffer pixeles=0 trama=0x0
+```
+
 ## Cómo cerrar cada límite
 
 | Límite | Condición para cerrarlo |

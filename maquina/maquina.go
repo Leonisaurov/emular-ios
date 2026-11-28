@@ -156,7 +156,14 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.eventoRetorno = m.Memoria.Tamano() - 0x20
 	m.Memoria.Escribir32(m.eventoRetorno, 0xEF000000|SvcEventoFin)
 	m.Memoria.Escribir32(m.eventoRetorno+4, 0xE12FFF1E)
-	m.pilaEvento = m.Memoria.Tamano() - 0x200
+	// La pila de eventos se sitúa 1 MiB por debajo del final de la memoria:
+	// así, aunque un evento termine en el punto de salida, SP nunca cruza el
+	// límite superior y los punteros SP+offset siguen siendo válidos.
+	if m.Memoria.Tamano() > 0x110000 {
+		m.pilaEvento = m.Memoria.Tamano() - 0x100000
+	} else {
+		m.pilaEvento = m.Memoria.Tamano() / 2
+	}
 	m.heap = 0x2000 // región de heap simulada, lejos del código y de los datos
 	m.UltimoError = ""
 	m.terminada = false

@@ -90,6 +90,8 @@ func main() {
 	var saltos []uint32
 	anterior := m.Registros.R[15]
 	primerosSaltos := 0
+	spDesbordes := 0
+	spInicial := m.Registros.R[13]
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
 		if pc == 0x47F8 {
@@ -122,6 +124,11 @@ func main() {
 			fmt.Printf("draw chk r0=0x%X r3=0x%X r4=0x%X [r4]=0x%X [q+1B8]=0x%X [q+40]=0x%X\n",
 				m.Registros.R[0], m.Registros.R[3], p, q,
 				m.Memoria.Leer32(q+0x1B8), m.Memoria.Leer32(q+0x40))
+		}
+		if os.Getenv("IOS_DEBUG_LOOP") != "" && m.Registros.R[13] > spInicial+0x100 && spDesbordes < 8 {
+			fmt.Printf("SP crece pc=0x%X desde=0x%X sp=0x%X inicial=0x%X pasos=%d\n",
+				pc, anterior, m.Registros.R[13], spInicial, i)
+			spDesbordes++
 		}
 		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc == 0x9EBA0 {
 			fmt.Printf("entrada cert desde=0x%X lr=0x%X r0=0x%X sp=0x%X\n",

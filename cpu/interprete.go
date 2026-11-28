@@ -317,11 +317,11 @@ func (i *Interpretador) ejecutarDatos(instr Instruccion, pcOperando uint32) {
 		resultado = a + ^b + i.carryComoUint()
 	case OperacionRSC:
 		resultado = b + ^a + i.carryComoUint()
-	case OperacionAND:
+	case OperacionAND, OperacionTST:
 		resultado = a & b
 	case OperacionORR:
 		resultado = a | b
-	case OperacionEOR:
+	case OperacionEOR, OperacionTEQ:
 		resultado = a ^ b
 	case OperacionBIC:
 		resultado = a &^ b

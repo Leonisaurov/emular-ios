@@ -233,4 +233,27 @@
 - Estado: HECHO. Siguiente vía: analizar el bucle de `_inflate_table`
   (`0x10394..0x10448`) o proveer HLE de descompresión, para continuar hasta
   el render. Queda una falla temprana intermitente (paso 1055, salto a PC=0
-  vía stub `0xAE588`) bajo investigación.
+  vía stub `0xAE588`) bajo investigación。
+
+### 2026-11-28 07:00 — TST no calculaba su resultado; trampolinas deterministas
+- Objetivo: resolver el bucle infinito de zlib y el fallo temprano aleatorio.
+- Hecho: (1) `ejecutarDatos` no tenía caso para `OperacionTST`/`TEQ`, dejaba
+  `resultado=0` y fijaba `Z=1`, así que `bne 0x1040C` nunca se tomaba en
+  `_inflate_table`. Se añadieron ambos casos y `TestTSTRegistroBanderas`.
+  (2) `baseTramp` se calculaba paseando un mapa de segmentos con solapes
+  sucesivos: según el orden de iteración daba `0x146000` o `0xBF000`, por lo
+  que `Reiniciar` reubicaba la GOT `_objc_msgSend` a `0xAE588` y el arranque
+  saltaba a PC=0. Ahora se usan fin/inicio extremos y la reubicación sólo se
+  aplica a imágenes grandes (las demos conservan `0x3000`).
+- Comando: `tcr ... go test -p 1 ./...`, `make verificar` y
+  `tcr ... go run ./cmd/ipaejecutar ... 10000000`; tres ejecuciones de 1 M.
+- Salida: tests `ok`; 3/3 ejecuciones con GOT `0x147458` y sin fallo temprano.
+  El IPA pasó de 100 M pasos atrapado en zlib a 1.944.779 pasos con
+  76.109 SVC, 85 símbolos enlazados, 62 `glClear`, 184 `glLoadIdentity`,
+  61 `glOrthof`, 123 `glDepthMask` y 2 cuadros; `framebuffer pixeles=0`.
+- Estado: HECHO. Bloqueo actual: `sio2ResourceGet` busca `object/Sphere003`
+  con tipo 0, pero su tabla (`+0x84/+0x88` del recurso) está vacía; el nivel
+  sí contiene el nombre (offset 235.116) y `fread` entregó 242.797 bytes de
+  `level0.sio2`. Siguiente vía: instrumentar el parser de `level0.sio2` donde
+  se escriben esas cabeceras (sólo se escribió `+0x8C=1`, tabla tipo 1 con
+  `earth`) y corregir por qué no se registran objetos tipo 0. Sin fachadas.

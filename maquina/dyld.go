@@ -44,11 +44,24 @@ func (m *Maquina) Resolver() {
 	// ellas). Si hay solape, se reubican por encima de todos los segmentos.
 	baseTramp := uint32(0x3000)
 	if m.Imagen != nil {
+		// El máximo final es independiente del orden de iteración del mapa:
+		// un bucle con solapes sucesivos daba bases distintas entre Cargar y
+		// Reiniciar, y a veces colocaba stubs dentro de un segmento.
+		var fin, inicio uint64
+		primero := true
 		for dir, segmento := range m.Imagen.Segmentos {
-			fin := dir + uint32(len(segmento))
-			if baseTramp >= dir && baseTramp < fin {
-				baseTramp = (fin + 0x1000 + 7) &^ 7
+			if uint64(dir)+uint64(len(segmento)) > fin {
+				fin = uint64(dir) + uint64(len(segmento))
 			}
+			if primero || uint64(dir) < inicio {
+				inicio = uint64(dir)
+				primero = false
+			}
+		}
+		// Sólo las imágenes grandes (IPA real) tienen segmentos que empiezan
+		// por debajo de 0x3000; las demos caben en 64 KiB y usan 0x3000.
+		if m.Memoria.Tamano() > 0x110000 && 0x3000 >= inicio && 0x3000 < fin {
+			baseTramp = uint32((fin + 0x1000 + 7) &^ 7)
 		}
 	}
 	if uint64(baseTramp)+uint64(len(m.Resoluciones))*8+8 > uint64(m.Memoria.Tamano()) {

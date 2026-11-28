@@ -252,6 +252,20 @@ func TestPopPCInterworking(t *testing.T) {
 	}
 }
 
+func TestTSTRegistroBanderas(t *testing.T) {
+	i, _, memoria := nuevoEscenario(t)
+	memoria.Escribir32(0, 0xE1120001) // TST r2, r1
+	i.Registros.R[1] = 0xE
+	i.Registros.R[2] = 8
+	i.Registros.CPSR = 0x60000000 // banderas viejas: N=1,Z=1
+	if err := i.Paso(); err != nil {
+		t.Fatalf("TST: %v", err)
+	}
+	if i.Registros.CPSR&FlagZ != 0 || i.Registros.CPSR&FlagN != 0 {
+		t.Fatalf("CPSR = 0x%X después de TST r2(8), r1(0xE)", i.Registros.CPSR)
+	}
+}
+
 func TestSaltoPorTablaADDPC(t *testing.T) {
 	i, _, memoria := nuevoEscenario(t)
 	// 0x908FF101 = addls pc, pc, r1, lsl #2 (verificado con capstone).

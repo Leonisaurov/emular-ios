@@ -596,6 +596,24 @@ sprintf dst=0x225E60 fmt="%ssio2.%s"
 LDM carga PC 0x326F6973 desde 0x225E60 sp=0x225E50 pc=0x9ECDA thumb=true
 ```
 
+## Avance 2026-11-28: marco de sprintf localizado
+
+- El `sprintf` que construye la ruta se llama desde `LR=0x9EC27`; la
+  instrucción `0x9EC1C` es `ADD r0, SP, #0x1C`. En ese momento `SP=0x225E44`,
+  luego `dst=0x225E60`. Al ejecutar el `POP` de `0x9ECDA`, `SP=0x225E50` y su
+  ranura de LR es `SP+0x10=0x225E60`: la misma dirección. Es decir, SP subió
+  0xC bytes entre ambos puntos, y el buffer local pasó a coincidir con el LR
+  guardado. La vía concreta es auditar los `POP` intermedios que incrementan SP
+  sin `PUSH` compensatorio (marco del evento), no cambiar el PC a mano.
+
+```
+IOS_DEBUG_GL=1 ... ipaejecutar ...
+```
+```
+sprintf dst=0x225E60 fmt="%ssio2.%s" lr=0x9EC27 sp=0x225E44
+LDM carga PC 0x326F6973 desde 0x225E60 sp=0x225E50 pc=0x9ECDA
+```
+
 ## Cómo cerrar cada límite
 
 | Límite | Condición para cerrarlo |

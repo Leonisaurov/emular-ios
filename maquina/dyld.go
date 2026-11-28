@@ -208,8 +208,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 		m.Diag.Evento("hle", fmt.Sprintf("free 0x%X (heap simulado)", m.Registros.R[0]))
 	case "_sprintf":
 		if os.Getenv("IOS_DEBUG_GL") != "" {
-			fmt.Fprintf(os.Stderr, "sprintf dst=0x%X fmt=%q\n",
-				m.Registros.R[0], m.leerCadena(m.Registros.R[1]))
+			fmt.Fprintf(os.Stderr, "sprintf dst=0x%X fmt=%q lr=0x%X sp=0x%X\n",
+				m.Registros.R[0], m.leerCadena(m.Registros.R[1]),
+				m.Registros.R[14], m.Registros.R[13])
 		}
 		m.sprintfHLE()
 	case "_fopen":

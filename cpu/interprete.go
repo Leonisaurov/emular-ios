@@ -126,6 +126,14 @@ func (i *Interpretador) Paso() error {
 		OperacionEOR, OperacionBIC, OperacionMVN, OperacionADC, OperacionSBC,
 		OperacionRSB, OperacionRSC, OperacionCMN, OperacionTST, OperacionTEQ:
 		i.ejecutarDatos(instruccion, pcOperando)
+		// TST/TEQ/CMN usan Rd=15 como marcador de "sólo banderas"; en ese
+		// caso no hay salto y el avance secuencial sí debe aplicarse.
+		if instruccion.Rd == 15 && instruccion.Operacion != OperacionTST &&
+			instruccion.Operacion != OperacionTEQ && instruccion.Operacion != OperacionCMN {
+			// ADD/MOV a PC son tablas de saltos: el propio ejecutor fijó
+			// el PC y el avance secuencial lo sobrescribiría.
+			return nil
+		}
 	case OperacionCMP:
 		i.ejecutarComparacion(instruccion, pcOperando)
 	case OperacionMUL, OperacionMLA:

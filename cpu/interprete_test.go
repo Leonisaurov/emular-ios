@@ -252,6 +252,21 @@ func TestPopPCInterworking(t *testing.T) {
 	}
 }
 
+func TestSaltoPorTablaADDPC(t *testing.T) {
+	i, _, memoria := nuevoEscenario(t)
+	// 0x908FF101 = addls pc, pc, r1, lsl #2 (verificado con capstone).
+	memoria.Escribir32(0, 0x908FF101)
+	i.Registros.R[1] = 3
+	i.Registros.CPSR = 0x60000000 // LS/Z cumple (0x9 = LS con Z=1)
+	if err := i.Paso(); err != nil {
+		t.Fatalf("ADD pc: %v", err)
+	}
+	// PC operando = 0 + 8; destino = 8 + r1*4 = 20.
+	if i.Registros.R[15] != 20 {
+		t.Fatalf("PC = 0x%X, esperado 0x14", i.Registros.R[15])
+	}
+}
+
 func TestInstruccionNoImplementada(t *testing.T) {
 	i, eventos, _ := nuevoEscenario(t, 0xFF000000) // condición 0xF: no soportada
 	i.Registros.R[0] = 0x11

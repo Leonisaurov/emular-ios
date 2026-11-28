@@ -214,3 +214,23 @@
 - Estado: HECHO. La traza `fopen` confirma recursos correctos: `level0.sio2`
   (242.797 B), `menu.tga`, `default16x16.tga`, etc. Siguiente vía en
   `Estado actual`.
+
+### 2026-11-28 06:00 — Las tablas de saltos ADD pc no saltaban
+- Objetivo: entender por qué `sio2ResourceGet` (`0x3A5F8`) devolvía NULL.
+- Hecho: capstone confirmó `0x908FF101` = `addls pc,pc,r1,lsl #2` en
+  `0x3A614`. El decodificador ya permitía ADD a PC, pero `Paso()` llamaba a
+  `avanzarDesde` justo después y sobrescribía el PC calculado con `PC+4`: la
+  tabla nunca se ejecutaba. Se añadió retorno anticipado cuando la operación
+  escribe PC, excepto TST/TEQ/CMN (Rd=15 significa "sólo banderas").
+  Test `TestSaltoPorTablaADDPC`.
+- Comando: `tcr ... go test -p 1 ./cpu ./maquina` y
+  `tcr ... go run ./cmd/ipaejecutar ... 100000000`
+- Salida: tests `ok` (incluido `TestThumb2PruebasYMVNRegistro`, que destapó
+  el detalle TST/CMN). El IPA ya no muere por `blx r3` nulo: completó
+  100.000.000 de pasos con `resultado=en-ejecucion`, 65.909 SVC, 80 símbolos
+  enlazados y `trama_hash=0x4F2D9F141EEDA325`, pero `pixeles=0` y sin
+  `glDrawArrays`: está dentro de `_inflate_table` (zlib) sin llamadas HLE.
+- Estado: HECHO. Siguiente vía: analizar el bucle de `_inflate_table`
+  (`0x10394..0x10448`) o proveer HLE de descompresión, para continuar hasta
+  el render. Queda una falla temprana intermitente (paso 1055, salto a PC=0
+  vía stub `0xAE588`) bajo investigación.

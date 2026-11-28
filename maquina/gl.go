@@ -175,9 +175,9 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 	if !ok || count > 1<<20 {
 		return
 	}
-	// La app delega la proyección en glOrthof/glMultMatrixf; cuando esos
-	// parámetros llegan degenerados, encuadramos los vértices reales del VBO
-	// en el viewport. No se inventa geometría: sólo se escalan coordenadas.
+	// SIO2window.loc/scl llegan a cero: glOrthof es degenerado. La HLE
+	// encuadra la geometría real del VBO en el viewport; no se inventan
+	// vértices, sólo se elige la ventana de visualización.
 	ajusteX, ajusteY, centroX, centroY := float32(1), float32(1), float32(0), float32(0)
 	if e.Proyeccion == matrizIdentidad() && count >= 2 {
 		var minX, maxX, minY, maxY float32

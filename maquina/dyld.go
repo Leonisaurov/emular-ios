@@ -218,6 +218,19 @@ func (m *Maquina) Llamar(simbolo string) error {
 			m.HLE.Instancias[objeto] = clase
 			m.HLE.Objetos = append(m.HLE.Objetos, objeto)
 			m.Registros.R[0] = objeto
+		case "setFrame:", "setBounds:", "initWithFrame:":
+			// CGRect via AAPCS: self=r0, _cmd=r1, origin=(r2,r3),
+			// size=(sp,sp+4). La app lee width/height en obj+0x2C/+0x30
+			// para sio2WindowUpdateViewport.
+			anchoBits := m.Memoria.Leer32(m.Registros.R[13])
+			altoBits := m.Memoria.Leer32(m.Registros.R[13] + 4)
+			ancho := math.Float32frombits(anchoBits)
+			alto := math.Float32frombits(altoBits)
+			if ancho > 0 && ancho < 4096 && alto > 0 && alto < 4096 {
+				m.Memoria.Escribir32(receptor+0x2C, uint32(ancho))
+				m.Memoria.Escribir32(receptor+0x30, uint32(alto))
+			}
+			m.Registros.R[0] = receptor
 		case "release":
 			delete(m.HLE.Instancias, receptor)
 			m.Registros.R[0] = 0
@@ -475,6 +488,12 @@ func (m *Maquina) Llamar(simbolo string) error {
 					arr := float64(math.Float32frombits(m.Registros.R[3]))
 					cerca := float64(math.Float32frombits(m.Memoria.Leer32(m.Registros.R[13])))
 					lejos := float64(math.Float32frombits(m.Memoria.Leer32(m.Registros.R[13] + 4)))
+					if der <= izq || arr <= aba {
+						// SIO2window.loc/scl no se inicializan y la app pasa
+						// 0,0,0,0. Se deja la proyección identidad: el
+						// rasterizador encuadra la geometría real del VBO.
+						izq, der, aba, arr, cerca, lejos = 0, 0, 0, 0, 0, 0
+					}
 					if der > izq && arr > aba && lejos > cerca {
 						var p [16]float32
 						p[0] = float32(2 / (der - izq))

@@ -548,3 +548,27 @@
 - Estado: HECHO. Dibujo real relleno y estable;limitación documentada:
   `loc/scl` siguen a cero por parte de la app/HLE UIKit, así que se mantiene
   el encuadre por VBO. La app es un bucle de juego, no termina sola en 30 M.
+
+### 2026-11-28 14:00 — Intento de `glOrthof` fiel, HLE de frame y test de índices
+- Objetivo: eliminar el encuadre por VBO alimentando `SIO2window.loc/scl`.
+- Hecho: se implementó `setFrame:/setBounds:/initWithFrame:` en la HLE
+  (CGRect con size en `sp/sp+4`, interpretado como float32: `320.0`, `240.0`).
+  No resolvió el problema: `sio2WindowUpdateViewport` lee width/height en
+  `obj+0x2C/+0x30` de otro objeto (`0x10C5EDC`) y `WATCH2 ... 0x10C5F0C`
+  confirma que nunca se escribe; la traza `VW ... w=0xF7 h=0x0` persiste.
+  Se probó sustituir los límites degenerados por los del framebuffer
+  (`pixeles=1`) y por los del VBO en el momento de `glOrthof` (`pixeles=0`,
+  el VBO aún no se había subido). Ninguno mejoró el resultado real, así que
+  se conserva el encuadre por geometría real en el instante del dibujo, que
+  da `pixeles=54102`. Se añadió `TestGlDrawElementsConIndicesReales`, que
+  sube vértices e índices reales con `glBindBuffer/glBufferData` y verifica
+  rasterizado por `glDrawElements`.
+- Comando: `tcr ... go test -p 1 ./maquina -run
+  'TestGlDrawElementsConIndicesReales|TestFramebufferOpenGL' -v`;
+  `tcr ... go run ./cmd/ipaejecutar .../manic2free.ipa 11000000`.
+- Salida: ambos tests `PASS`; `framebuffer pixeles=54102
+  trama=0xBA2A4A3BA980738D`, `resultado=en-ejecucion`.
+  `make verificar`, CDP y engine-check en verde.
+- Estado: HECHO con limitación confirmada por evidencia: la app nunca
+  inicializa `loc/scl`; sin esos valores no existe una proyección `glOrthof`
+  fiel que pueda derivarse del ejecutable. Instrumentación retirada.

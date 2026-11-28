@@ -537,6 +537,55 @@ func TestFramebufferOpenGL(t *testing.T) {
 	}
 }
 
+func TestGlDrawElementsConIndicesReales(t *testing.T) {
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+
+	// Triángulo de tres vértices en memoria y sus índices en otro buffer.
+	const vertices, indices = 0x2000, 0x3000
+	for k, v := range []float32{0, 0, 0.8, 0, 0, 0.8} {
+		m.Memoria.Escribir32(vertices+uint32(k)*4, math.Float32bits(v))
+	}
+	for k, idx := range []uint16{0, 1, 2} {
+		m.Memoria.Escribir16(indices+uint32(k)*2, idx)
+	}
+
+	// ARRAY_BUFFER con los vértices.
+	m.Registros.R[0], m.Registros.R[1] = 0x8892, 1
+	if err := m.Llamar("_glBindBuffer"); err != nil {
+		t.Fatalf("glBindBuffer: %v", err)
+	}
+	m.Registros.R[0], m.Registros.R[1], m.Registros.R[2] = 0x8892, 24, vertices
+	if err := m.Llamar("_glBufferData"); err != nil {
+		t.Fatalf("glBufferData: %v", err)
+	}
+	// ELEMENT_ARRAY_BUFFER con los índices.
+	m.Registros.R[0], m.Registros.R[1] = 0x8893, 2
+	if err := m.Llamar("_glBindBuffer"); err != nil {
+		t.Fatalf("glBindBuffer indices: %v", err)
+	}
+	m.Registros.R[0], m.Registros.R[1], m.Registros.R[2] = 0x8893, 6, indices
+	if err := m.Llamar("_glBufferData"); err != nil {
+		t.Fatalf("glBufferData indices: %v", err)
+	}
+	for _, reg := range []uint32{0, 1, 2, 3} {
+		m.Registros.R[reg] = math.Float32bits(1)
+	}
+	if err := m.Llamar("_glColor4f"); err != nil {
+		t.Fatalf("glColor4f: %v", err)
+	}
+	m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3] = 4, 3, 0x1403, 0
+	if err := m.Llamar("_glDrawElements"); err != nil {
+		t.Fatalf("glDrawElements: %v", err)
+	}
+	if m.HLE.Pixeles == 0 || m.HLE.TramaHash == 0 {
+		t.Fatalf("glDrawElements no rasterizó: pixeles=%d trama=0x%X", m.HLE.Pixeles, m.HLE.TramaHash)
+	}
+	if len(m.HLE.VBODatos[0x8892]) != 24 || len(m.HLE.VBODatos[0x8893]) != 6 {
+		t.Fatalf("VBO = %v", m.HLE.VBODatos)
+	}
+}
+
 func TestBucleRenderizado(t *testing.T) {
 	m := Nueva(0x10000)
 	m.Imagen = &loader.Imagen{Entrada: 0x1000}

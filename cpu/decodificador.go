@@ -375,7 +375,7 @@ func decodificarA32(palabra uint32) Instruccion {
 	// = 000. El patrón bit24=1, bit21=0, bit7=1 (S/H) y bit4=1 distingue
 	// estas cargas de un ORR/ADD con desplazamiento por registro: el old
 	// bit21==6 sólo cubría el desplazamiento inmediato (I=1).
-	if (palabra>>24)&0xF == 0x1 && (palabra>>21)&0x1 == 0 &&
+	if ((palabra>>24)&0xF == 0x1 || (palabra>>24)&0xF == 0x0) &&
 		(palabra>>7)&0x1 == 1 && (palabra>>4)&0x1 == 1 {
 		return decodificarMediaPalabra(palabra, cond)
 	}
@@ -709,14 +709,16 @@ func decodificarMediaPalabra(palabra uint32, cond uint8) Instruccion {
 	}
 
 	instr := Instruccion{
-		Operacion: operacion,
-		Tamano:    4,
-		Condicion: cond,
-		Rd:        rt,
-		Rn:        rn,
-		Ancho:     ancho,
-		ConSigno:  conSigno,
-		Valida:    true,
+		Operacion:    operacion,
+		Tamano:       4,
+		Condicion:    cond,
+		Rd:           rt,
+		Rn:           rn,
+		Ancho:        ancho,
+		ConSigno:     conSigno,
+		EscribirBase: (palabra>>24)&0x1 == 0 || (palabra>>21)&0x1 == 1,
+		PostIndexado: (palabra>>24)&0x1 == 0, // bit24=0: forma post-indexada
+		Valida:       true,
 	}
 	if registroOffset {
 		instr.Rm = uint8(palabra & 0xF)

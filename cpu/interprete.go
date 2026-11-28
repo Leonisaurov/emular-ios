@@ -603,6 +603,12 @@ func (i *Interpretador) operando2(instr Instruccion, pcOperando uint32) (uint32,
 	cantidad := instr.Inmediato
 	if instr.PorRegistro {
 		cantidad = i.leerRegistro(instr.Rs, pcOperando) & 0xFF
+		// En A32 el valor 0 del campo inmediato codifica LSR/ASR #32, pero
+		// un desplazamiento dado por registro es literal: Rs==0 no mueve
+		// ningún bit y conserva el carry de entrada.
+		if cantidad == 0 {
+			return valor, i.carryComoUint()
+		}
 	}
 	return desplazar(valor, instr.Turno, cantidad, i.carryComoUint())
 }

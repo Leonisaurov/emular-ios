@@ -5,25 +5,28 @@
 - **Objetivo vigente**: ejecución real del IPA de referencia hasta dibujo
   visible (`glDrawArrays`/`glDrawElements` y `framebuffer pixeles > 0`), con
   documentación continua de cada paso.
-- **Avance 2026-11-28 08:30**: el IPA ejecuta 1.944.779 pasos con 76.109 SVC
-  y 85 símbolos enlazados; 62 `glClear`, 184 `glLoadIdentity`, 61 `glOrthof`,
-  texturas y 2 cuadros. La descompresión zlib ya converge y los stubs dyld
-  son deterministas. Sigue sin `glDrawArrays` y con `pixeles=0`.
-- **Rama / commit**: `main`, árbol limpio; ver `git log --oneline -5`.
-- **Qué funciona ya**: correcciones reales verificadas en `cpu/`, `maquina/`
-  y el arnés: bit D Thumb, STM/LDM Thumb16, interworking POP/LDM, LDRSB A32,
-  VPUSH/VPOP, UXTB/SXTB/UXTH/SXTH, TST/TEQ, ADD/MOV a PC, HLE de C y de
-  memoria, heap y trampolinas fuera de segmentos, 16 MiB de RAM. Tests
-  `go test -p 1 ./...` en `ok`; `make verificar`, CDP y engine-check en verde.
-- **Bloqueo**: `framebuffer pixeles=0`, sin `glDrawArrays`. Salto a `PC=0`
-  desde `0xC6B4` (`blx r3` con `r3=0`): `sio2ResourceGet` devuelve NULL para
-  `object/Sphere003` porque la tabla tipo 0 (`+0x84/+0x88`) está vacía. El
-  constructor de objetos `0x32EF8` se registra en `[entrada-8]` desde
-  `0x39C08` (paso 1.082.104) pero **nunca se ejecuta**, igual que
-  `sio2ResourceAdd` con tipo 0. No se inventan píxeles ni se fija PC.
-- **Siguiente vía concreta**: localizar el bucle que recorre `[recurso+0xE0]`
-  y debería llamar al puntero guardado en `[entrada-8]`; con objetos reales
-  continuar hasta `glDrawArrays`/`glDrawElements` y verificar píxeles > 0.
+- **Avance 2026-11-28 10:00**: causa raíz identificada y corregida en el
+  intérprete A32: (1) `desplazar()` trataba `Rs==0` en desplazamientos por
+  **registro** como `#32`, y (2) el decodificador rechazaba las transferencias
+  de media palabra con `bit21=1` (LDRSB pre-indexado con writeback) y con
+  `bit24=0` (LDRSB post-indexado). Con ambas correcciones el `inflate`
+  interno del IPA ya descomprime los recursos reales (`camera( "camera/Camera" ) ...`),
+  se registran los 19 objetos `object/*` y la ejecución llega a 10,3 M pasos.
+  Sigue sin `glDrawArrays` y con `pixeles=0`.
+- **Rama / commit**: `main`; ver `git log --oneline -5`.
+- **Qué funciona ya**: mismas correcciones acumuladas más las tres nuevas,
+  con tests unitarios `TestDesplazamientoPorRegistroCero`,
+  `TestLDRSBPreIndexadoConWriteback` y `TestLDRSBPostIndexado` en verde.
+- **Bloqueo**: a 10.327.221 pasos el render llama `blx r3` en `0xC6B4` con
+  `r3=0`. `sio2ResourceGet("object/Sphere003")` devuelve el recurso real
+  `0xCB01E0`, pero su campo `+0x110` (puntero a la instancia de objeto) sigue
+  en cero. La tabla de 19 objetos tiene `+0x10C` válido y `+0x110=0` en todos;
+  la función `0x37744`, única que escribe `+0x110` (`0x37AC`), nunca se
+  ejecuta. No se finge PC ni se inventan píxeles.
+- **Siguiente vía concreta**: identificar quién debe invocar `0x37744`
+  (probablemente instanciación del objeto desde el script de nivel o un
+  selector Objective-C) y corregir la condición que lo impide; con `+0x110`
+  válido continuar hasta `glDrawArrays` y verificar `pixeles>0`.
 
 ## Entradas
 
@@ -310,3 +313,72 @@
   recorre `[recurso+0xE0]` y debería llamar al puntero en `[entrada-8]`;
   sin esa llamada no se crean objetos ni aparece `glDrawArrays`.
   No se inventan datos ni píxeles.
+
+### 2026-11-28 09:10 — El constructor "nunca invocado" era el equivocado
+- Objetivo: corregir la hipótesis anterior localizando la verdadera ruta de
+  creación de objetos del ZIP `level0.sio2`.
+- Hecho: el helper `0x39C08` registra seis constructores. Con traza en su
+  entrada se leyó: `object→0x362C8`, `material→0x34D04`, `lamp→0x340C4`,
+  `camera→0x32EF8`, `ipo→0x3D95C`, `action→0x9DBB4`. El `0x32EF8` de la
+  entrada anterior era el constructor de **cámara**, no el de objetos. La
+  carga `0x3AC34` sí se ejecuta para los 19 archivos `object/*`; el
+  despacho `0x3AD10` pasa `r8=0` y la lista de 6 entradas en `0x522DE8` al
+  cargador `0x3BD50`. `level0.sio2` es un ZIP real de 61 entradas; los
+  objetos están en las entradas 39–58 (`object/Sphere003`, `door1`…).
+- Comando: `env IOS_DEBUG_OBJ=1 tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run
+  ./cmd/ipaejecutar .../manic2free.ipa 2200000` y `python3` con `zipfile`.
+- Salida: `OBJ registrar paso=1081837 tipo="object" fn=0x362C8`;
+  `OBJ cargar ... nombre="object/Sphere003" lr=0x3AE94`.
+- Estado: HECHO. La vía anterior queda descartada con evidencia.
+
+### 2026-11-28 09:20 — Causa raíz: tres fallos A32 en inflate
+- Objetivo: explicar por qué los buffers descomprimidos quedaban a cero.
+- Hecho: (1) `sio2ResourceAdd` y las tablas de recursos están bien; los
+  datos del ZIP se leen correctamente (`IO fread ... pos=117 ... [25 8B 31 12]`),
+  pero `inflate` devuelve -3. La traza de PC calientes mostró `0x1184C` y
+  `0x11814` en `inflate_table`. (2) `operando2()` aplicaba `LSR #32` a un
+  desplazamiento por registro con `Rs==0` (debe ser identidad). (3) El
+  decodificador de media palabra exigía `bit21==0`, rechazando
+  `ldrsb r3,[r6,#1]!` (`0xE1F630D1`), y `bit24==1`, rechazando
+  `ldrsb r3,[r12],#1` (`0xE0DC30D1`). Se corrigieron los tres y se añadieron
+  `TestDesplazamientoPorRegistroCero`, `TestLDRSBPreIndexadoConWriteback` y
+  `TestLDRSBPostIndexado`.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 ./cpu ./maquina`
+- Salida: `ok nucleo/cpu 0.004s` y `ok nucleo/maquina 0.107s`.
+- Estado: HECHO. Siguiente: verificar el IPA completo.
+
+### 2026-11-28 09:30 — El IPA descomprime recursos reales y avanza a `sio2ObjectLoad`
+- Objetivo: comprobar el efecto de las correcciones sobre la ejecución real.
+- Hecho: con la traza `IOS_DEBUG_OBJ`, el buffer de `camera/Camera` contiene
+  `camera( "camera/Camera" ) ...` en vez de ceros. El IPA ya no muere a
+  1,1 M pasos en `inflate`: llega a 10 M pasos dentro de
+  `__Z14sio2ObjectLoadPcS_S_`, con 81 símbolos enlazados y 7192 `fread`.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar
+  /home/rocky/Develop/.tmp/ipa-ref-gNGOwY/manic2free.ipa 10000000`
+- Salida: `framebuffer pixeles=0 trama=0x4F2D9F141EEDA325`;
+  `pasos=10000000 pc=0x00036B38 ... simbolo=__Z14sio2ObjectLoadPcS_S_
+  estado=pausado error= ... svcs=81189 enlazadas=81`.
+- Estado: HECHO con avance; objetivo final (`pixeles>0`, `glDrawArrays`)
+  aún no alcanzado. Siguiente: ampliar el arnés a 25–30 M pasos.
+
+### 2026-11-28 10:10 — 10,3 M pasos: objetos creados, instancia pendiente
+- Objetivo: localizar el salto nulo restante en el render.
+- Hecho: a 10.327.221 pasos, `0xC6B4` (`blx r3`) salta a `PC=0xF4` porque
+  `r4=[r0+0x1E8]` es cero. La cadena es `recurso(+0x110)` → `+0x28` → `+0x1E8`.
+  La traza `IOS_DEBUG_TABLAOBJ` mostró los 19 objetos con `+0x10C` válido y
+  `+0x110=0`. El `sio2ResourceGet("object/Sphere003")` sí devuelve el recurso
+  correcto (`0xCB01E0`), por lo que la búsqueda por nombre funciona. La única
+  escritura `str r1,[r3,#0x110]` en `0x37AC` (función `0x37744`) nunca se
+  ejecuta. Se retiró toda la instrumentación temporal (`git checkout --` de
+  `cmd/ipaejecutar/main.go`, `maquina/stdio.go` y `maquina/maquina.go`) y se
+  mantuvieron sólo las tres correcciones del intérprete y sus tests.
+- Comando: `env IOS_DEBUG_OBJ=1 IOS_DEBUG_TABLAOBJ=1 tcr ... go run
+  ./cmd/ipaejecutar .../manic2free.ipa 10340000`; luego
+  `make verificar`, `node scripts/cdp-check.mjs` y
+  `IPA_PATH=... node scripts/engine-check.mjs`.
+- Salida: `OBJ TABLA[18]=0xCB01E0 "object/Sphere003" +10C=0xCB030C +110=0x0`;
+  `pasos=10327221 ... estado=error error=instrucción no implementada`;
+  `make verificar` sin `FAIL`; CDP `"ok": true`, `"errores": []`;
+  engine-check `"ok": true`, `"sinErrores": true`.
+- Estado: HECHO con bloqueo documentado. Siguiente vía: instanciación de
+  objetos (`0x37744`) antes del render.

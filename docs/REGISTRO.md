@@ -382,3 +382,29 @@
   engine-check `"ok": true`, `"sinErrores": true`.
 - Estado: HECHO con bloqueo documentado. Siguiente vía: instanciación de
   objetos (`0x37744`) antes del render.
+
+### 2026-11-28 10:45 — El campo +0x110 no es de objeto: es de material instanciado
+- Objetivo: precisar qué código debería poblar `+0x110` y por qué falta.
+- Hecho: con un watch de memoria, el recurso `earth` (creado fuera del ZIP)
+  recibe `+0x110=0x44EB70` mediante `str r0,[r2,#0x58]` en `0x7D7FC`
+  (anterior `0x7D7FC`), dentro de un constructor C++ virtual (sin `BL`
+  directo: se invoca por vtable). En cambio los 19 recursos `object/*` y el
+  material `material/Material.008` del ZIP tienen `+0x100=+0x10C=+0x110=0`:
+  el constructor de cabecera `0x36254` (objeto) y `0x34D04` (material) sólo
+  escriben `+0x10C`, y ninguno de los 28 casos del parser de tokens
+  (`0x36398`: `ng`, `g`, `mt`, `ni`, `l`, `ra`, `fl`, `b`, `ma`, `di`, `v`,
+  `c`, `u0`, `i`…) escribe `+0x110`. Contadores reales en una ejecución de
+  10,3 M pasos: `0x36254=19`, `0x36398=2790`, `0x367D4(mt)=19`,
+  `0x36844(ni)=19`, `0x36734(ng)=19`. La búsqueda de la cadena
+  `object/Sphere003` en memoria sólo encuentra la constante del binario
+  (`0xA184C`) y el recurso (`0xCB01E0`): no existe una copia instanciada.
+- Comando: `env IOS_DEBUG_WATCH=0x1567A4 tcr ... go run ./cmd/ipaejecutar
+  ... 1300000`; `env IOS_DEBUG_TABLAS2=1 ... 10340000`;
+  `env IOS_DEBUG_CASOS=1 ... 10340000`; `env IOS_DEBUG_BUSCA=1 ... 10340000`.
+- Salida: `WATCH paso=842451 dir=0x1567A4 de=0x0 a=0x44EB70 pc=0x7D800
+  anterior=0x7D7FC`; `TABLA2 object n=19`; `object[18] 0xCB01E0
+  +10C=0xCB030C +110=0x0`; `BUSCA cadena en 0xCB01E0 +110=0x0`.
+- Estado: HECHO con causa acotada. Siguiente vía: localizar el constructor
+  virtual (vtable) que inicializa el subobjeto en `resource+0xB8` y invocarlo
+  también para los recursos cargados desde `level0.sio2`, sin inventar
+  punteros ni píxeles. Instrumentación retirada; árbol limpio.

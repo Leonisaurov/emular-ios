@@ -460,11 +460,20 @@ Binario verificado en este entorno con `ls -la`: 216255824 bytes, fecha
 /home/rocky/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell
 ```
 
-**[PROPUESTO — arranque en segundo plano, con perfil aislado y flags obligatorios]**
+**[VIGENTE — arranque con script versionado y flags obligatorios]**
 
 ```
-/home/rocky/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell --headless --remote-debugging-port=9222 --user-data-dir=/home/rocky/Develop/.tmp/cdp-profile --no-sandbox --disable-gpu --disable-dev-shm-usage about:blank
+bash scripts/lanzar-cdp.sh
 ```
+
+El script está en `scripts/lanzar-cdp.sh` y lanza el binario con:
+`--headless --remote-debugging-port=9222
+--user-data-dir=/home/rocky/Develop/.tmp/cdp-profile --no-sandbox --disable-gpu
+--disable-dev-shm-usage --single-process --no-zygote
+--js-flags=--max-old-space-size=128 --renderer-process-limit=1
+--disable-background-networking --disable-extensions
+--disable-background-timer-throttling --disable-renderer-backgrounding
+--num-raster-threads=1 about:blank`
 
 - `--remote-debugging-port=9222`: puerto CDP fijo de depuración.
 - `--user-data-dir=/home/rocky/Develop/.tmp/cdp-profile`: perfil aislado dentro
@@ -472,6 +481,12 @@ Binario verificado en este entorno con `ls -la`: 216255824 bytes, fecha
 - `--no-sandbox --disable-gpu --disable-dev-shm-usage`: obligatorios en este
   entorno, sin GPU y con `/dev/shm` limitado.
 - No se lanza un segundo navegador ni se alterna entre puertos.
+- Flags añadidos el 2026-11-27 para VM free tier: `--single-process
+  --no-zygote`, `--js-flags=--max-old-space-size=128`,
+  `--renderer-process-limit=1`, `--disable-background-networking
+  --disable-extensions`, `--disable-background-timer-throttling
+  --disable-renderer-backgrounding` y `--num-raster-threads=1`. Motivo y
+  evidencia en `AGENTS.md` §11.
 
 **[EJECUTADO — el endpoint CDP ya responde en esta sesión]**
 

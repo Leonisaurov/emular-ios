@@ -111,9 +111,10 @@ func main() {
 			fmt.Printf("tras blx sio2 pc=0x%X lr=0x%X thumb=%v\n",
 				pc, m.Registros.R[14], m.CPU.Thumb)
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9EFF0 && pc <= 0x9F026 {
-			fmt.Printf("sio2init pc=0x%X r0=0x%X r1=0x%X r5=0x%X [r1]=0x%X\n",
-				pc, m.Registros.R[0], m.Registros.R[1], m.Registros.R[5], m.Memoria.Leer32(m.Registros.R[1]))
+		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9EFF0 && pc <= 0x9F040 {
+			fmt.Printf("sio2init pc=0x%X thumb=%v r0=0x%X r1=0x%X r5=0x%X lr=0x%X [r1]=0x%X\n",
+				pc, m.CPU.Thumb, m.Registros.R[0], m.Registros.R[1], m.Registros.R[5],
+				m.Registros.R[14], m.Memoria.Leer32(m.Registros.R[1]))
 		}
 		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc == 0x7328 {
 			p := m.Registros.R[4]
@@ -196,6 +197,11 @@ func main() {
 			traza = traza[1:]
 		}
 		if err = m.Paso(); err != nil {
+			if os.Getenv("IOS_DEBUG_LOOP") != "" {
+				dec := (&cpu.Decodificador{Thumb: m.CPU.Thumb}).Decodificar(m.Memoria.Leer32(pc))
+				fmt.Printf("error paso pc=0x%X thumb=%v op=0x%X dec=%+v causa=%s\n",
+					pc, m.CPU.Thumb, m.Memoria.Leer32(pc), dec, err)
+			}
 			break
 		}
 		if m.Terminada() {
@@ -279,6 +285,7 @@ func main() {
 		bytesRecursos += len(contenido)
 	}
 	fmt.Printf("recursos=%d bytes=%d\n", len(m.Recursos), bytesRecursos)
+	fmt.Printf("framebuffer pixeles=%d trama=0x%X\n", snap.Pixeles, snap.TramaHash)
 	fmt.Printf("temporizador=%s intervalo=0x%X repeticion=%v\n",
 		m.HLE.Temporizador, m.HLE.Intervalo, m.HLE.Repeticion)
 	fmt.Printf("UIKit delegate=%s ciclo=%v eventos=%d vista=%s cuadros=%d NSLog=%v\n",

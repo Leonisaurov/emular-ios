@@ -392,8 +392,15 @@ acceso bajo 0x141 desde PC 0x9F122 base=0x1 delta=320 thumb=true
   `bx <registro distinto de LR>` marca llamada de cola; con esto `sio2Init`
   continúa hasta `0x9F022` y ejecuta el `str` que publica el singleton. Falta
   verificar que ese valor llegue a `drawView:` y active el `blx r3` de
-  renderizado. No se afirma imagen visible ni app jugable. El proyecto no
-  elude FairPlay (`LEGAL.md`).
+  renderizado.
+- **Retorno Thumb corregido**: el `BLX` Thumb→ARM guardaba LR sin el bit 0,
+  así que `bx lr` volvía en modo ARM y `sio2Init` ejecutaba código Thumb como
+  A32. Con `retorno|1` el intérprete vuelve a Thumb y `sio2Init` llega al `str`
+  en `0x9F022`: la instrumentación confirma `sio2 vecino 0xBDBD0 = 0x1`, es
+  decir, el singleton ya se publica. El siguiente `BLX` en `0x9F030` calcula
+  un destino fuera de `__TEXT` (`0x203C914`), que es el bloqueo actual; la
+  vía es corregir ese inmediato, no falsificar el render. No se afirma imagen
+  visible ni app jugable. El proyecto no elude FairPlay (`LEGAL.md`).
 
 
 ```

@@ -169,7 +169,11 @@ func (i *Interpretador) Paso() error {
 					base, destino, thumb)
 			}
 			i.PilaLR = append(i.PilaLR, i.Registros.R[14])
-			i.Registros.R[14] = base + instruccion.Tamano
+			retorno := base + instruccion.Tamano
+			if instruccion.DestinoARM {
+				retorno |= 1 // el llamador está en Thumb: BX LR debe volver a Thumb
+			}
+			i.Registros.R[14] = retorno
 			i.Thumb = thumb
 			i.Registros.R[15] = destino
 			return nil

@@ -112,8 +112,9 @@ relanza el mismo gate cambiando variables "a ver si ahora".
 - RAM total 764 MiB: el perfil quiet de `tcr` (reserva 1 GiB) mata la tarea con
   exit 137. **Perfil operativo:**
   `tcr -r 16M -c 2 -H 256M -m 512M -s 2G <cmd>` (con `go test -p 1` en suites).
-  No se modifica `vm.swappiness`. Si aparece 137, se reporta y se ajusta con
-  evidencia.
+  No se modifica `vm.swappiness` (sigue en 30). Sí se ajustaron
+  `vm.page-cluster=0` y zram a 512 MiB; motivo y evidencia en §11. Si aparece
+  137, se reporta y se ajusta con evidencia.
 - **Node v26.13.1** y **pnpm 12.23.0** en `~/.local/bin`. `node --check`
   disponible. No hay runtime WASI (`wasmtime`/`wasmer`).
 - Verificación visual: `chrome-headless-shell` (Chrome for Testing 159.0.8154.6)
@@ -159,3 +160,39 @@ Contrato común de los paquetes (no cambiar sin propagarlo): `core.Memoria32`,
 `core.Registros`, `core.Diagnostico`, `core.Estado`, `loader.Imagen` y el
 formato JSON de demo (`id`, `bundle`, `version`, `entry`, `segments`,
 `simbolos`).
+
+## 11. Navegador CDP en VM free tier: flags obligatorios
+
+La VM tiene 764 MiB de RAM y `chrome-headless-shell` es el segundo consumidor.
+Sin estos flags el sistema entra en swap continuo (`si/so`) y el CDP se vuelve
+intermitente. **Todo arranque del navegador de verificación usa
+`scripts/lanzar-cdp.sh`**; no se improvisa un comando, no se lanza un segundo
+navegador y no se cambia el puerto 9222.
+
+Flags obligatorios, además de `--headless`, `--remote-debugging-port=9222`,
+`--user-data-dir=...`, `--no-sandbox`, `--disable-gpu` y
+`--disable-dev-shm-usage`:
+
+- `--single-process --no-zygote`: un solo proceso en vez de zygote + renderer
+  + utilidades; evita varios procesos y su swap.
+- `--js-flags=--max-old-space-size=128`: tope del heap V8 del renderer.
+- `--renderer-process-limit=1`: un solo renderer.
+- `--disable-background-networking --disable-extensions`: sin tráfico ni
+  extensiones de fondo.
+- `--disable-background-timer-throttling --disable-renderer-backgrounding`:
+  renderer predecible durante la inspección.
+- `--num-raster-threads=1`: un hilo de rasterizado.
+
+Evidencia (2026-11-27): con estos flags el swap bajó de 525 MiB a 211 MiB,
+`vm.page-cluster` pasó de 3 a 0 y zram de 256 a 512 MiB. `node
+scripts/cdp-check.mjs` sigue devolviendo `"ok": true`, `"errores": []` y
+captura válida. `vm.swappiness` no se toca (30).
+
+Verificación obligatoria tras arrancar:
+
+```
+bash scripts/lanzar-cdp.sh
+curl -s http://127.0.0.1:9222/json/version
+node scripts/cdp-check.mjs
+```
+

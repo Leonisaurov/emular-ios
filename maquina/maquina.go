@@ -146,6 +146,13 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.Ligadas = make(map[string]bool)
 	m.Enlaces = make(map[string]string)
 	m.HLE = nuevoEstadoHLE()
+	// El dominio Objective-C sintético debe vivir fuera de __TEXT: en 0x4000
+	// las escrituras de la app a los campos del objeto borraban instrucciones
+	// reales (observado en 0x404C, que pasó de 0xE59D3008 a 0). Se sitúa por
+	// encima del heap y por debajo de la pila de eventos.
+	if m.Memoria.Tamano() > 0x110000 {
+		m.HLE.SiguienteObj = m.Memoria.Tamano() - 0x80000
+	}
 	// Los recursos del bundle sobreviven a un reinicio: forman parte del IPA,
 	// no del estado volátil de la máquina.
 	if m.Recursos == nil {
@@ -572,8 +579,15 @@ func (m *Maquina) Instantanea() Instantanea {
 		snap.DyldStubs[simbolo] = fmt.Sprintf("%08X", dir)
 	}
 	snap.HLE = m.HLE
-	snap.TramaHash = m.HLE.TramaHash
-	snap.Pixeles = m.HLE.Pixeles
+	// Si la app limpió el framebuffer justo después de dibujar, se informa
+	// del último cuadro presentado (el que el usuario vería en pantalla).
+	if m.HLE.Pixeles == 0 && m.HLE.UltimosPixeles > 0 {
+		snap.TramaHash = m.HLE.UltimoTramaHash
+		snap.Pixeles = m.HLE.UltimosPixeles
+	} else {
+		snap.TramaHash = m.HLE.TramaHash
+		snap.Pixeles = m.HLE.Pixeles
+	}
 	snap.Icono = base64.StdEncoding.EncodeToString(m.HLE.Icono())
 	snap.Recursos = len(m.Recursos)
 	for _, contenido := range m.Recursos {

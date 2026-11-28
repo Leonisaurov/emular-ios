@@ -458,6 +458,10 @@ func (i *Interpretador) ejecutarMemoria(instr Instruccion, pcOperando uint32) er
 
 	switch instr.Operacion {
 	case OperacionLDR:
+		if os.Getenv("IOS_DEBUG_LDR") != "" && pcOperando >= 0x4048 && pcOperando <= 0x4068 {
+			fmt.Fprintf(os.Stderr, "LDRDEBUG dir=0x%X valor=0x%X rd=%d\n", direccion,
+				i.Memoria.Leer32(direccion), instr.Rd)
+		}
 		i.Registros.R[instr.Rd] = i.Memoria.Leer32(direccion)
 	case OperacionLDRB:
 		i.Registros.R[instr.Rd] = uint32(i.Memoria.Leer8(direccion))

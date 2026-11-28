@@ -393,7 +393,79 @@ func (m *Maquina) Llamar(simbolo string) error {
 				clave := strings.TrimPrefix(simbolo, "_")
 				m.HLE.GLPunteros[clave] = m.Registros.R[0]
 				m.HLE.GLTamano[clave] = m.Registros.R[1]
+				// gl*Pointer(size, type, stride, pointer): el puntero a los
+				// datos es el cuarto argumento (R3), no el tamaño (R0).
 				switch simbolo {
+				case "_glVertexPointer", "_glTexCoordPointer", "_glColorPointer",
+					"_glNormalPointer":
+					m.HLE.GLPunteros[clave] = m.Registros.R[3]
+				}
+				switch simbolo {
+				case "_glMatrixMode":
+					m.HLE.ModoMatriz = m.Registros.R[0]
+				case "_glLoadIdentity", "_glPushMatrix", "_glPopMatrix", "_glTranslatef",
+					"_glRotatef", "_glScalef", "_glMultMatrixf":
+					activa := &m.HLE.Matriz
+					if m.HLE.ModoMatriz == 0x1701 {
+						activa = &m.HLE.Proyeccion
+					}
+					switch simbolo {
+					case "_glLoadIdentity":
+						*activa = matrizIdentidad()
+					case "_glPushMatrix":
+						m.HLE.PilaMatriz = append(m.HLE.PilaMatriz, *activa)
+					case "_glPopMatrix":
+						if n := len(m.HLE.PilaMatriz); n > 0 {
+							*activa = m.HLE.PilaMatriz[n-1]
+							m.HLE.PilaMatriz = m.HLE.PilaMatriz[:n-1]
+						}
+					case "_glTranslatef":
+						x := math.Float32frombits(m.Registros.R[0])
+						y := math.Float32frombits(m.Registros.R[1])
+						z := math.Float32frombits(m.Registros.R[2])
+						*activa = matrizProducto(*activa, matrizTraslacion(x, y, z))
+					case "_glRotatef":
+						a := math.Float32frombits(m.Registros.R[0])
+						ejeY := math.Float32frombits(m.Registros.R[1])
+						ejeZ := math.Float32frombits(m.Registros.R[2])
+						switch {
+						case ejeZ != 0:
+							*activa = matrizProducto(*activa, matrizRotacionZ(a))
+						case ejeY != 0:
+							*activa = matrizProducto(*activa, matrizEscala(-1, 1, 1))
+						}
+					case "_glScalef":
+						x := math.Float32frombits(m.Registros.R[0])
+						y := math.Float32frombits(m.Registros.R[1])
+						z := math.Float32frombits(m.Registros.R[2])
+						if x == 0 {
+							x = 1
+						}
+						if y == 0 {
+							y = 1
+						}
+						if z == 0 {
+							z = 1
+						}
+						*activa = matrizProducto(*activa, matrizEscala(x, y, z))
+					case "_glMultMatrixf":
+						dir := m.Registros.R[0]
+						if uint64(dir)+64 <= uint64(m.Memoria.Tamano()) {
+							var otro [16]float32
+							cero := true
+							for k := uint32(0); k < 16; k++ {
+								otro[k] = math.Float32frombits(m.Memoria.Leer32(dir + k*4))
+								if otro[k] != 0 {
+									cero = false
+								}
+							}
+							// La app pasa a veces una matriz sin inicializar: no
+							// debe anular la transformación acumulada.
+							if !cero {
+								*activa = matrizProducto(*activa, otro)
+							}
+						}
+					}
 				case "_glClearColor":
 					m.HLE.glClearColor(m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3])
 				case "_glColor4f":
@@ -402,6 +474,22 @@ func (m *Maquina) Llamar(simbolo string) error {
 					m.HLE.glClear(m.Registros.R[0])
 				case "_glViewport":
 					m.HLE.glViewport(m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3])
+				case "_glBindBuffer":
+					// La app usa un mismo nombre (0) para ARRAY_BUFFER y
+					// ELEMENT_ARRAY_BUFFER: hay que distinguir por target (R0)
+					// o los índices sobreescriben los vértices.
+					m.HLE.VBOActual = m.Registros.R[0]
+				case "_glBufferData":
+					// glBufferData(target, size, data, usage): copia real desde
+					// la memoria de la app, no inventa geometría.
+					id, n, src := m.Registros.R[0], m.Registros.R[1], m.Registros.R[2]
+					if n <= 4<<20 && uint64(src)+uint64(n) <= uint64(m.Memoria.Tamano()) {
+						datos := make([]byte, n)
+						for k := uint32(0); k < n; k++ {
+							datos[k] = m.Memoria.Leer8(src + k)
+						}
+						m.HLE.VBODatos[id] = datos
+					}
 				case "_glDrawArrays":
 					m.HLE.glDrawArrays(m.Memoria, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2])
 				case "_glTexImage2D":

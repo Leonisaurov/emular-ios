@@ -6,46 +6,58 @@ import "sort"
 // en la instantánea y se usa para dar semántica real a las llamadas, no sólo
 // para contarlas.
 type EstadoHLE struct {
-	GLPunteros   map[string]uint32 // nombre del array -> dirección
-	GLTamano     map[string]uint32
-	Ancho        int               // ancho del framebuffer
-	Alto         int               // alto del framebuffer
-	Framebuffer  []byte            // RGBA, filas desde arriba
-	ColorLimpio  [4]uint8          // glClearColor
-	ColorActual  [4]uint8          // glColor4f
-	Texturas     map[uint32][]byte // textura -> bytes RGBA
-	TramaHash    uint64            // huella del framebuffer, observable en la UI
-	Pixeles      int               // píxeles distintos del color de limpieza
-	Objetos      []uint32          // objetos Objective-C creados por mensajes
-	Clases       map[uint32]string             // dirección de clase -> nombre
-	Metodos      map[string]map[string]uint32  // clase -> selector -> IMP
-	Instancias   map[uint32]string // dirección de instancia -> clase
-	SiguienteObj uint32            // siguiente dirección del dominio Objective-C
-	Selectores   map[string]int
-	UIActiva     bool
-	Delegate     string
-	Delegado     uint32   // instancia real creada con alloc/init
-	Ciclo        []string // selectores del ciclo de vida presentes en el delegate
-	IndiceCiclo  int
-	EventosBucle int
-	Vista        string // clase con drawView/layoutSubviews (la vista OpenGL)
-	VistaObjeto  uint32 // instancia real de la vista
-	Cuadros      int    // cuadros entregados por el bucle de renderizado
-	Temporizador string // selector programado por scheduledTimerWithTimeInterval
-	Intervalo    uint32 // bits del float de intervalo (AAPCS R2)
-	Repeticion   bool   // argumento repeats
-	Llamadas     map[string]int
-	Archivos     map[uint32]*archivoHLE // FILE* simulados sobre recursos del bundle
+	GLPunteros        map[string]uint32 // nombre del array -> dirección
+	GLTamano          map[string]uint32
+	VBOActual         uint32            // buffer de vértices enlazado
+	VBODatos          map[uint32][]byte // datos reales subidos con glBufferData
+	Matriz            [16]float32       // model-view (column-major)
+	Proyeccion        [16]float32       // matriz de proyección
+	PilaMatriz        [][16]float32     // glPushMatrix/glPopMatrix (model-view)
+	ModoMatriz        uint32            // 0x1700 modelview, 0x1701 projection
+	Ancho             int               // ancho del framebuffer
+	Alto              int               // alto del framebuffer
+	Framebuffer       []byte            // RGBA, filas desde arriba
+	ColorLimpio       [4]uint8          // glClearColor
+	ColorActual       [4]uint8          // glColor4f
+	Texturas          map[uint32][]byte // textura -> bytes RGBA
+	TramaHash         uint64            // huella del framebuffer, observable en la UI
+	Pixeles           int               // píxeles distintos del color de limpieza
+	UltimosPixeles    int               // último cuadro presentado con dibujo
+	UltimoTramaHash   uint64
+	UltimoFramebuffer []byte                       // copia del último cuadro dibujado
+	Objetos           []uint32                     // objetos Objective-C creados por mensajes
+	Clases            map[uint32]string            // dirección de clase -> nombre
+	Metodos           map[string]map[string]uint32 // clase -> selector -> IMP
+	Instancias        map[uint32]string            // dirección de instancia -> clase
+	SiguienteObj      uint32                       // siguiente dirección del dominio Objective-C
+	Selectores        map[string]int
+	UIActiva          bool
+	Delegate          string
+	Delegado          uint32   // instancia real creada con alloc/init
+	Ciclo             []string // selectores del ciclo de vida presentes en el delegate
+	IndiceCiclo       int
+	EventosBucle      int
+	Vista             string // clase con drawView/layoutSubviews (la vista OpenGL)
+	VistaObjeto       uint32 // instancia real de la vista
+	Cuadros           int    // cuadros entregados por el bucle de renderizado
+	Temporizador      string // selector programado por scheduledTimerWithTimeInterval
+	Intervalo         uint32 // bits del float de intervalo (AAPCS R2)
+	Repeticion        bool   // argumento repeats
+	Llamadas          map[string]int
+	Archivos          map[uint32]*archivoHLE // FILE* simulados sobre recursos del bundle
 }
 
 func nuevoEstadoHLE() EstadoHLE {
 	return EstadoHLE{
-		GLPunteros:  make(map[string]uint32),
-		GLTamano:    make(map[string]uint32),
-		Ancho:       320,
-		Alto:        480,
-		Framebuffer: make([]byte, 320*480*4),
-		Texturas:    make(map[uint32][]byte),
+		GLPunteros:   make(map[string]uint32),
+		GLTamano:     make(map[string]uint32),
+		VBODatos:     make(map[uint32][]byte),
+		Matriz:       matrizIdentidad(),
+		Proyeccion:   matrizIdentidad(),
+		Ancho:        320,
+		Alto:         480,
+		Framebuffer:  make([]byte, 320*480*4),
+		Texturas:     make(map[uint32][]byte),
 		Clases:       make(map[uint32]string),
 		Metodos:      make(map[string]map[string]uint32),
 		Instancias:   make(map[uint32]string),

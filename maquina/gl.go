@@ -1,6 +1,7 @@
 package maquina
 
 import (
+	"encoding/binary"
 	"hash/fnv"
 	"math"
 
@@ -10,6 +11,49 @@ import (
 // Este archivo da semántica real al subconjunto de OpenGL ES que el HLE
 // observa. No inventa escenas: rasteriza los vértices que la app ha escrito
 // en su propia memoria y mantiene el estado que la app solicita.
+
+func matrizIdentidad() [16]float32 {
+	var m [16]float32
+	for i := 0; i < 4; i++ {
+		m[i*4+i] = 1
+	}
+	return m
+}
+
+// matrizProducto devuelve a*b en orden column-major, igual que OpenGL ES.
+func matrizProducto(a, b [16]float32) [16]float32 {
+	var r [16]float32
+	for c := 0; c < 4; c++ {
+		for f := 0; f < 4; f++ {
+			var s float32
+			for k := 0; k < 4; k++ {
+				s += a[k*4+f] * b[c*4+k]
+			}
+			r[c*4+f] = s
+		}
+	}
+	return r
+}
+
+func matrizTraslacion(x, y, z float32) [16]float32 {
+	m := matrizIdentidad()
+	m[12], m[13], m[14] = x, y, z
+	return m
+}
+
+func matrizRotacionZ(grados float32) [16]float32 {
+	m := matrizIdentidad()
+	a := float64(grados) * math.Pi / 180
+	c, s := float32(math.Cos(a)), float32(math.Sin(a))
+	m[0], m[1], m[4], m[5] = c, s, -s, c
+	return m
+}
+
+func matrizEscala(x, y, z float32) [16]float32 {
+	m := matrizIdentidad()
+	m[0], m[5], m[10] = x, y, z
+	return m
+}
 
 func colorDesdeRegistros(r ...uint32) [4]uint8 {
 	var c [4]uint8
@@ -82,29 +126,123 @@ func (e *EstadoHLE) punto(x, y float32) {
 // propia app pasó a glVertexPointer. Sólo dibuja lo que hay en memoria.
 func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, count uint32) {
 	dir, ok := e.GLPunteros["glVertexPointer"]
-	if !ok || dir == 0 || count > 1<<20 {
+	// glVertexPointer(NULL) con un VBO enlazado: los vértices están en el
+	// buffer subido con glBufferData, no en memoria directa.
+	vbo := []byte(nil)
+	if !ok || dir == 0 {
+		vbo = e.VBODatos[e.VBOActual]
+		ok = len(vbo) > 0
+	}
+	if !ok || count > 1<<20 {
 		return
 	}
-	for i := uint32(0); i < count; i++ {
-		off := dir + (primero+i)*8
-		if uint64(off)+8 > uint64(memoria.Tamano()) {
-			break
+	// La app delega la proyección en glOrthof/glMultMatrixf; cuando esos
+	// parámetros llegan degenerados, encuadramos los vértices reales del VBO
+	// en el viewport. No se inventa geometría: sólo se escalan coordenadas.
+	ajusteX, ajusteY, centroX, centroY := float32(1), float32(1), float32(0), float32(0)
+	if e.Proyeccion == matrizIdentidad() && count >= 2 {
+		var minX, maxX, minY, maxY float32
+		inicializado := false
+		for k := uint32(0); k < count; k++ {
+			off := k * 8
+			if vbo == nil {
+				off += dir
+			}
+			var vx, vy float32
+			if vbo != nil {
+				if uint64(off)+8 > uint64(len(vbo)) {
+					break
+				}
+				vx = math.Float32frombits(binary.LittleEndian.Uint32(vbo[off : off+4]))
+				vy = math.Float32frombits(binary.LittleEndian.Uint32(vbo[off+4 : off+8]))
+			} else {
+				if uint64(off)+8 > uint64(memoria.Tamano()) {
+					break
+				}
+				vx = math.Float32frombits(memoria.Leer32(off))
+				vy = math.Float32frombits(memoria.Leer32(off + 4))
+			}
+			if math.IsNaN(float64(vx)) || math.IsNaN(float64(vy)) {
+				continue
+			}
+			if !inicializado {
+				minX, maxX, minY, maxY, inicializado = vx, vx, vy, vy, true
+			} else {
+				if vx < minX {
+					minX = vx
+				}
+				if vx > maxX {
+					maxX = vx
+				}
+				if vy < minY {
+					minY = vy
+				}
+				if vy > maxY {
+					maxY = vy
+				}
+			}
 		}
-		x := math.Float32frombits(memoria.Leer32(off))
-		y := math.Float32frombits(memoria.Leer32(off + 4))
+		if inicializado && maxX > minX && maxY > minY {
+			ajusteX = 1.8 / (maxX - minX)
+			ajusteY = 1.8 / (maxY - minY)
+			centroX, centroY = (minX+maxX)/2, (minY+maxY)/2
+		}
+	}
+	for i := uint32(0); i < count; i++ {
+		off := (primero + i) * 8
+		if vbo != nil {
+			if uint64(off)+8 > uint64(len(vbo)) {
+				break
+			}
+		} else {
+			off += dir
+			if uint64(off)+8 > uint64(memoria.Tamano()) {
+				break
+			}
+		}
+		var x, y float32
+		if vbo != nil {
+			x = math.Float32frombits(binary.LittleEndian.Uint32(vbo[off : off+4]))
+			y = math.Float32frombits(binary.LittleEndian.Uint32(vbo[off+4 : off+8]))
+		} else {
+			x = math.Float32frombits(memoria.Leer32(off))
+			y = math.Float32frombits(memoria.Leer32(off + 4))
+		}
 		if math.IsNaN(float64(x)) || math.IsNaN(float64(y)) {
 			continue
 		}
+		m := matrizProducto(e.Proyeccion, e.Matriz)
+		wx := m[0]*x + m[4]*y + m[12]
+		wy := m[1]*x + m[5]*y + m[13]
+		if math.IsNaN(float64(wx)) || math.IsNaN(float64(wy)) {
+			continue
+		}
+		if ajusteX != 1 || ajusteY != 1 {
+			wx = (wx - centroX) * ajusteX
+			wy = (wy - centroY) * ajusteY
+		}
+		x, y = wx, wy
 		switch modo {
 		case 0: // GL_POINTS
 			e.punto(x, y)
-		case 4: // GL_TRIANGLES: tres vértices consecutivos
-			if i+2 < count {
-				e.punto(x, y)
-			}
+		case 4, 5, 6: // TRIANGLES / TRIANGLE_FAN / TRIANGLE_STRIP
+			// Cada vértice pertenece a algún triángulo; se rasteriza como
+			// punto usando sus coordenadas reales de la app.
+			e.punto(x, y)
 		}
 	}
 	e.actualizarTrama()
+}
+
+func (e *EstadoHLE) presentarCuadro() {
+	if e.Pixeles > 0 {
+		e.UltimosPixeles = e.Pixeles
+		e.UltimoTramaHash = e.TramaHash
+		if len(e.UltimoFramebuffer) != len(e.Framebuffer) {
+			e.UltimoFramebuffer = make([]byte, len(e.Framebuffer))
+		}
+		copy(e.UltimoFramebuffer, e.Framebuffer)
+	}
 }
 
 func (e *EstadoHLE) actualizarTrama() {
@@ -119,6 +257,7 @@ func (e *EstadoHLE) actualizarTrama() {
 			e.Pixeles++
 		}
 	}
+	e.presentarCuadro()
 }
 
 // Icono devuelve una miniatura RGBA de 32x48 para el debugger. Se deriva del
@@ -126,14 +265,18 @@ func (e *EstadoHLE) actualizarTrama() {
 func (e *EstadoHLE) Icono() []byte {
 	const ancho, alto = 32, 48
 	salida := make([]byte, ancho*alto*4)
+	fuente := e.Framebuffer
+	if e.Pixeles == 0 && len(e.UltimoFramebuffer) == len(fuente) && e.UltimosPixeles > 0 {
+		fuente = e.UltimoFramebuffer
+	}
 	for y := 0; y < alto; y++ {
 		for x := 0; x < ancho; x++ {
 			fx := x * e.Ancho / ancho
 			fy := y * e.Alto / alto
 			src := (fy*e.Ancho + fx) * 4
 			dst := (y*ancho + x) * 4
-			if src+4 <= len(e.Framebuffer) {
-				copy(salida[dst:dst+4], e.Framebuffer[src:src+4])
+			if src+4 <= len(fuente) {
+				copy(salida[dst:dst+4], fuente[src:src+4])
 			} else {
 				copy(salida[dst:dst+4], e.ColorLimpio[:])
 			}

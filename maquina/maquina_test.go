@@ -433,8 +433,10 @@ func TestSemanticaHLE(t *testing.T) {
 		t.Fatalf("release devolvió 0x%X", m.Registros.R[0])
 	}
 
-	m.Registros.R[0] = 0x400
+	m.Registros.R[0] = 3
 	m.Registros.R[1] = 3
+	m.Registros.R[2] = 0
+	m.Registros.R[3] = 0x400
 	if err := m.Llamar("_glNormalPointer"); err != nil {
 		t.Fatalf("glNormalPointer: %v", err)
 	}
@@ -505,13 +507,13 @@ func TestFramebufferOpenGL(t *testing.T) {
 	m.Memoria.Escribir32(dir+4, math.Float32bits(0))
 	m.Memoria.Escribir32(dir+8, math.Float32bits(-0.5))
 	m.Memoria.Escribir32(dir+12, math.Float32bits(0))
-	m.Registros.R[0] = dir
+	// AAPCS: glVertexPointer(size, type, stride, pointer).
+	m.Registros.R[0] = 2
+	m.Registros.R[1] = 2
+	m.Registros.R[2] = 0
+	m.Registros.R[3] = dir
 	if err := m.Llamar("_glVertexPointer"); err != nil {
 		t.Fatalf("glVertexPointer: %v", err)
-	}
-	m.Registros.R[1] = 2
-	if err := m.Llamar("_glVertexPointer"); err != nil {
-		t.Fatalf("glVertexPointer tamaño: %v", err)
 	}
 	m.Registros.R[0] = math.Float32bits(1) // rojo opaco
 	m.Registros.R[1] = 0

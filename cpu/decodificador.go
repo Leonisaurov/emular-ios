@@ -382,8 +382,12 @@ func decodificarA32(palabra uint32) Instruccion {
 	// = 000. El patrón bit24=1, bit21=0, bit7=1 (S/H) y bit4=1 distingue
 	// estas cargas de un ORR/ADD con desplazamiento por registro: el old
 	// bit21==6 sólo cubría el desplazamiento inmediato (I=1).
+	// El marcador de media palabra es bits[7:4] ∈ {B,D,F}. UMULL/MLA
+	// también tienen bit7=1 y bit4=1, pero bits[6:5]=00: sin esta guarda
+	// `umull r2,r3,r0,r3` (0xE0832390) se decodificaba como STRH y
+	// escribía fuera de rango en el render real.
 	if ((palabra>>24)&0xF == 0x1 || (palabra>>24)&0xF == 0x0) &&
-		(palabra>>7)&0x1 == 1 && (palabra>>4)&0x1 == 1 {
+		(palabra>>7)&0x1 == 1 && (palabra>>5)&0x3 != 0 && (palabra>>4)&0x1 == 1 {
 		return decodificarMediaPalabra(palabra, cond)
 	}
 

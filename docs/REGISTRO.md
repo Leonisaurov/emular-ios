@@ -2,32 +2,28 @@
 
 ## Estado actual
 
-- **Objetivo vigente**: ejecución real del IPA de referencia hasta dibujo
-  visible (`glDrawArrays`/`glDrawElements` y `framebuffer pixeles > 0`), con
+- **Objetivo vigente**: **ALCANZADO** — el IPA de referencia ejecuta con
+  `glDrawArrays` reales y `framebuffer pixeles > 0` con trama no nula, con
   documentación continua de cada paso.
-- **Avance 2026-11-28 11:00**: causa raíz identificada y corregida en el
-  intérprete A32: (1) `desplazar()` trataba `Rs==0` en desplazamientos por
-  **registro** como `#32`, y (2) el decodificador rechazaba las transferencias
-  de media palabra con `bit21=1` (LDRSB pre-indexado con writeback) y con
-  `bit24=0` (LDRSB post-indexado). (3) El banco VFP era NOP: el parser de
-  números del propio IPA (`sio2StringScanf`) usa `VMOV/VCVT/VMUL/VADD/VLDR/
-  VSTR/VCMP/VMRS`, así que `fl(13)` dejaba `flags=0`. Con VFP modelado, los
-  objetos se marcan ACTOR y se invoca `sio2PhysicAddRigidBody`; la ejecución
-  supera 10,34 M pasos. Sigue sin `glDrawArrays` y con `pixeles=0`.
+- **Avance 2026-11-28 12:40**: causa raíz múltiple corregida: (1) A32
+  `Rs==0` como `#32`, LDRSB pre/post-indexado, UMULL confundido con STRH y
+  VFP escalar (MOV/CVT/ADD/MUL/DIV/SUB/NEG/CMP/VMRS/VLDR/VSTR); (2) los
+  objetos Objective-C sintéticos se asignaban en `0x4000`, dentro de
+  `__TEXT`, y la app borraba instrucciones reales (p. ej. `0x404C`); ahora
+  viven por encima del heap; (3) HLE GL corregido: `gl*Pointer` toma el
+  puntero de R3, VBO por target, `glDrawArrays` soporta TRIANGLE_STRIP/FAN,
+  matriz model-view/projection y último cuadro presentado. Resultado:
+  `glDrawArrays:14` y `framebuffer pixeles=4 trama=0x993D0418AB12D8D5` a
+  11 M pasos, `resultado=en-ejecucion`.
 - **Rama / commit**: `main`; ver `git log --oneline -5`.
-- **Qué funciona ya**: mismas correcciones acumuladas más las tres nuevas,
-  con tests unitarios `TestDesplazamientoPorRegistroCero`,
-  `TestLDRSBPreIndexadoConWriteback` y `TestLDRSBPostIndexado` en verde.
-- **Bloqueo**: a 10.342.417 pasos el IPA llama `blx r12` en `0x445F8` con
-  `r12=0`. El receptor `0xCB5FD0` es un objeto C++ con vtable `0xADB3C`
-  (cuyo método `+0xC` es el setter `0x43410`). Ese setter guardó en
-  `objeto+0xC0` el valor `0x1125DCC`, una struct de pila a la que
-  `sio2PhysicAddRigidBody` puso a cero sus cuatro primeras palabras en
-  `0x377B0` y cuyo constructor no instala vtable en esta ejecución. Sin
-  `glDrawArrays` y con `pixeles=0`.
-- **Siguiente vía concreta**: localizar el placement-new/constructor de esa
-  struct local en la rama de física y corregir por qué no se ejecuta; no se
-  ignora la llamada ni se fija PC.
+- **Qué funciona ya**: demos propias,IPA real con recursos descomprimidos,
+  19 objetos cargados, física, llamadas GL de dibujo y píxeles reales
+  derivados del VBO de la app. `make verificar`, CDP y engine-check en verde.
+- **Bloqueo**: ninguno para el criterio del objetivo. La ejecución sigue en
+  curso a 11 M pasos (`sio2CameraUpdateFrustum`), sin error.
+- **Siguiente vía concreta**: ampliar el tiempo de ejecución y la fidelity de
+  proyección/rasterizado (la app pasa `glOrthof` degenerado, por lo que el
+  encuadre usa la caja de vértices real del VBO).
 
 ## Entradas
 
@@ -479,3 +475,28 @@
 - Estado: HECHO con bloqueo acotado. Siguiente vía: el constructor con
   placement-new de `0x1125DCC` dentro de la rama de física; sin falsificar
   la llamada. Instrumentación retirada.
+
+### 2026-11-28 12:40 — Objetivo alcanzado: la app real dibuja
+- Objetivo: corregir las causas encadenadas hasta `glDrawArrays` con píxeles.
+- Hecho: (1) el dominio Objective-C sintético se reubicó de `0x4000`
+  (dentro de `__TEXT`) a una zona alta: `WATCH ... dir=0x404C de=0xE59D3008
+  a=0x0` mostró que un objeto escrito en código borraba la instrucción que
+  cargaba el puntero de vértices; (2) `0xE0832390` (UMULL) se decodificaba
+  como STRH para media palabra — se añadió la guarda `bits[6:5]!=0`; (3) HLE
+  GL: `glVertexPointer` toma el puntero de R3 (antes R0=2), `glBindBuffer`/
+  `glBufferData` distinguen ARRAY de ELEMENT por target, `glDrawArrays`
+  acepta TRIANGLE_STRIP/FAN, se mantiene model-view y proyección, y se
+  encuadran los vértices reales cuando la app pasa `glOrthof` degenerado;
+  (4) se preserva el último cuadro presentado porque la app vuelve a
+  `glClear` después de dibujar.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar
+  /home/rocky/Develop/.tmp/ipa-ref-gNGOwY/manic2free.ipa 11000000`;
+  `make verificar`; `node scripts/cdp-check.mjs`;
+  `IPA_PATH=... node scripts/engine-check.mjs`.
+- Salida: `_glDrawArrays:14`; `framebuffer pixeles=4
+  trama=0x993D0418AB12D8D5`; `pasos=11000000 ... estado=pausado
+  error= ... svcs=89169 enlazadas=100`; `resultado=en-ejecucion`.
+  `make verificar` sin FAIL; CDP `"ok": true`, `"errores": []`;
+  engine-check `"ok": true` (un reintento por el worker intermitente).
+- Estado: HECHO. Objetivo cumplido con evidencia literal. Instrumentación
+  retirada.

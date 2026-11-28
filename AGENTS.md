@@ -202,3 +202,31 @@ curl -s http://127.0.0.1:9222/json/version
 node scripts/cdp-check.mjs
 ```
 
+## 12. Registro continuo de trabajo (obligatorio)
+
+Documentar no se hace al cerrar: se hace **mientras se trabaja**. Desde el
+primer paso existe `docs/REGISTRO.md` y se mantiene vivo; si no existe, se crea
+antes de continuar. No sustituye al `TRASPASO-YYYY-MM-DD.md`: ese es un recorte
+del estado actual cuando se pide o cuando la sesión cambia de tema.
+
+Tras **cada paso relevante** —cambio de código, decisión, verificación,
+hallazgo o bloqueo— se añade una entrada. Las entradas son solo añadidas: no se
+reescriben ni se borran. Formato:
+
+```
+### YYYY-MM-DD HH:MM — <título corto>
+- Objetivo: <qué se perseguía>
+- Hecho: <qué se hizo y cómo>
+- Comando: <literal, con workdir si aplica>
+- Salida: <literal, o el error exacto sin disimularlo>
+- Estado: <HECHO | BLOQUEADO | PENDIENTE> + <siguiente vía concreta>
+```
+
+Arriba de `docs/REGISTRO.md` se mantiene siempre una sección `## Estado actual`
+con objetivo vigente, rama/commit, qué funciona ya, bloqueo con evidencia y
+siguiente vía concreta. Se actualiza en cada entrada, antes de compactar y al
+terminar, para que una sesión nueva continúe sin repetir trabajo (§ 9).
+
+Una entrega sin entrada en el registro está incompleta, igual que una sin
+comando y salida literales (§ 6).
+

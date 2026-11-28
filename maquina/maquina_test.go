@@ -251,7 +251,7 @@ func TestMaquinaResuelveDependencias(t *testing.T) {
 	poner(12, 2)
 	poner(16, 1)
 	poner(20, cmdTam)
-	poner(28, 0xC)    // LC_LOAD_DYLIB
+	poner(28, 0xC) // LC_LOAD_DYLIB
 	poner(32, cmdTam)
 	poner(36, cmdTam) // offset del nombre
 	copy(datos[28+cmdTam:], nombre)
@@ -285,10 +285,10 @@ func TestMaquinaCargaMachO(t *testing.T) {
 	poner(28, 1)         // LC_SEGMENT
 	poner(32, 56)
 	copy(datos[36:52], "__TEXT")
-	poner(52, 0x8000)  // vmaddr
-	poner(56, 0x100)   // vmsize
-	poner(60, 108)     // fileoff
-	poner(64, 8)       // filesize
+	poner(52, 0x8000)     // vmaddr
+	poner(56, 0x100)      // vmsize
+	poner(60, 108)        // fileoff
+	poner(64, 8)          // filesize
 	poner(84, 0x80000028) // LC_MAIN
 	poner(88, 24)
 	poner(108, 0xE3A0002A)
@@ -458,7 +458,7 @@ func TestBucleEventosUIKit(t *testing.T) {
 	m.HLE.Clases[0x5000] = "templateAppDelegate"
 	m.HLE.Metodos["templateAppDelegate"] = map[string]uint32{
 		"applicationDidFinishLaunching:": 0x6000,
-		"applicationDidBecomeActive:":     0x6004,
+		"applicationDidBecomeActive:":    0x6004,
 	}
 	m.Resolver()
 	if err := m.Llamar("_UIApplicationMain"); err != nil {
@@ -584,6 +584,38 @@ func TestEventoTemporizadorPreservaMarco(t *testing.T) {
 		m.Registros.R[13] != 0x9000 || m.Registros.R[5] != 0x1234 {
 		t.Fatalf("marco no preservado: PC=0x%X LR=0x%X SP=0x%X r5=0x%X",
 			m.Registros.R[15], m.Registros.R[14], m.Registros.R[13], m.Registros.R[5])
+	}
+}
+
+func TestOperatorNewHLE(t *testing.T) {
+	m := Nueva(0x10000)
+	heapInicial := m.heap
+	m.Registros.R[0] = 21
+	if err := m.Llamar("__Znwm"); err != nil {
+		t.Fatalf("operator new: %v", err)
+	}
+	if m.Registros.R[0] != heapInicial || m.heap != heapInicial+24 {
+		t.Fatalf("new: dir=0x%X heap=0x%X, esperado 0x%X/0x%X",
+			m.Registros.R[0], m.heap, heapInicial, heapInicial+24)
+	}
+}
+
+func TestCallocHLE(t *testing.T) {
+	m := Nueva(0x10000)
+	heapInicial := m.heap
+	m.Registros.R[0] = 4
+	m.Registros.R[1] = 5
+	if err := m.Llamar("_calloc"); err != nil {
+		t.Fatalf("calloc: %v", err)
+	}
+	dir := m.Registros.R[0]
+	if dir != heapInicial || m.heap != heapInicial+20 {
+		t.Fatalf("dir=0x%X heap=0x%X, esperado 0x%X/0x%X", dir, m.heap, heapInicial, heapInicial+20)
+	}
+	for k := uint32(0); k < 20; k++ {
+		if m.Memoria.Leer8(dir+k) != 0 {
+			t.Fatalf("byte %d no puesto a cero", k)
+		}
 	}
 }
 

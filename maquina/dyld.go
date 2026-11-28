@@ -131,6 +131,11 @@ func (m *Maquina) Llamar(simbolo string) error {
 			simbolo, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.SaltoObjC)
 	}
 	m.HLE.RegistrarLlamada(simbolo)
+	if os.Getenv("IOS_DEBUG_HLE") != "" {
+		fmt.Fprintf(os.Stderr, "HLE %s pc=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X\n",
+			simbolo, m.Registros.R[15], m.Registros.R[0], m.Registros.R[1],
+			m.Registros.R[2], m.Registros.R[3])
+	}
 	if _, proveido := loader.ProveedorHLE(simbolo); proveido && !m.Ligadas[simbolo] {
 		m.Ligadas[simbolo] = true
 		if dir, ok := m.StubDirs[simbolo]; ok {
@@ -193,19 +198,40 @@ func (m *Maquina) Llamar(simbolo string) error {
 			m.Registros.R[0] = receptor
 		}
 		m.Diag.Evento("hle", fmt.Sprintf("objc_msgSend %s %s -> 0x%X", clase, selector, m.Registros.R[0]))
-	case "_malloc":
+	case "_malloc", "__Znwm", "__Znam":
+		// __Znwm/__Znam son operator new/new[] de C++: reciben el tamaño en
+		// R0 y devuelven un puntero. Sin manejador devolvían el propio
+		// tamaño como dirección y los constructores escribían en el código.
 		longitud := (m.Registros.R[0] + 3) &^ 3
 		dir := m.heap
-		if longitud == 0 || dir+longitud > m.Memoria.Tamano() {
+		if longitud == 0 || uint64(dir)+uint64(longitud) > uint64(m.Memoria.Tamano()) {
 			m.Registros.R[0] = 0
 			m.Diag.Evento("hle", "malloc: sin espacio en el heap simulado")
 			return nil
 		}
 		m.heap = dir + longitud
 		m.Registros.R[0] = dir
-		m.Diag.Evento("hle", fmt.Sprintf("malloc %d -> 0x%X", longitud, dir))
-	case "_free":
-		m.Diag.Evento("hle", fmt.Sprintf("free 0x%X (heap simulado)", m.Registros.R[0]))
+		m.Diag.Evento("hle", fmt.Sprintf("%s %d -> 0x%X", simbolo, longitud, dir))
+	case "_calloc":
+		// calloc(n, size) debe devolver memoria puesta a cero. Sin este
+		// manejador R0 conservaba un valor basura y los constructores C++
+		// escribían fuera de la memoria simulada.
+		total := uint64(m.Registros.R[0]) * uint64(m.Registros.R[1])
+		longitud := uint32((total + 3) &^ 3)
+		dir := m.heap
+		if longitud == 0 || uint64(dir)+uint64(longitud) > uint64(m.Memoria.Tamano()) {
+			m.Registros.R[0] = 0
+			m.Diag.Evento("hle", "calloc: sin espacio en el heap simulado")
+			return nil
+		}
+		for k := uint32(0); k < longitud; k++ {
+			m.Memoria.Escribir8(dir+k, 0)
+		}
+		m.heap = dir + longitud
+		m.Registros.R[0] = dir
+		m.Diag.Evento("hle", fmt.Sprintf("calloc %d -> 0x%X", longitud, dir))
+	case "_free", "__ZdlPv", "__ZdaPv":
+		m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X (heap simulado)", simbolo, m.Registros.R[0]))
 	case "_sprintf":
 		if os.Getenv("IOS_DEBUG_GL") != "" {
 			fmt.Fprintf(os.Stderr, "sprintf dst=0x%X fmt=%q lr=0x%X sp=0x%X\n",

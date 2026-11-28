@@ -225,6 +225,33 @@ func TestLdrYStr(t *testing.T) {
 	comprobarRegistro(t, i.Registros, 15, 12)
 }
 
+func TestPopPCInterworking(t *testing.T) {
+	for _, caso := range []struct {
+		nombre   string
+		destino  uint32
+		thumbOut bool
+		pcOut    uint32
+	}{
+		{"a ARM", 0x00000750, false, 0x00000750},
+		{"a Thumb", 0x00000751, true, 0x00000750},
+	} {
+		t.Run(caso.nombre, func(t *testing.T) {
+			i, _, memoria := nuevoEscenario(t)
+			memoria.Escribir16(0, 0xBD00) // POP {pc}
+			i.Thumb = true
+			i.Registros.R[13] = 0x100
+			memoria.Escribir32(0x100, caso.destino)
+			if err := i.Paso(); err != nil {
+				t.Fatalf("POP {pc}: %v", err)
+			}
+			if i.Thumb != caso.thumbOut || i.Registros.R[15] != caso.pcOut {
+				t.Fatalf("thumb=%v pc=0x%X, esperado thumb=%v pc=0x%X",
+					i.Thumb, i.Registros.R[15], caso.thumbOut, caso.pcOut)
+			}
+		})
+	}
+}
+
 func TestInstruccionNoImplementada(t *testing.T) {
 	i, eventos, _ := nuevoEscenario(t, 0xFF000000) // condición 0xF: no soportada
 	i.Registros.R[0] = 0x11

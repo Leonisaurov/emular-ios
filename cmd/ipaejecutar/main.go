@@ -50,9 +50,10 @@ func main() {
 			fin = uint64(dir) + uint64(len(segmento))
 		}
 	}
-	// El dispositivo emulado dispone de 1 MiB adicional por encima de los
+	// El dispositivo emulado dispone de 2 MiB adicionales por encima de los
 	// segmentos para pila y datos del HLE (iOS real tiene mucha más RAM).
-	tamano := uint32(fin + 0x100000)
+	// 1 MiB no bastaba: el propio pool de la app escribía en Tamano()+0x100.
+	tamano := uint32(fin + 0x200000)
 	if tamano < 0x10000 {
 		tamano = 0x10000
 	}
@@ -233,8 +234,9 @@ func main() {
 		if err = m.Paso(); err != nil {
 			if os.Getenv("IOS_DEBUG_LOOP") != "" {
 				dec := (&cpu.Decodificador{Thumb: m.CPU.Thumb}).Decodificar(m.Memoria.Leer32(pc))
-				fmt.Printf("error paso pc=0x%X thumb=%v op=0x%X dec=%+v causa=%s\n",
-					pc, m.CPU.Thumb, m.Memoria.Leer32(pc), dec, err)
+				fmt.Printf("error paso pc=0x%X thumb=%v op=0x%X dec=%+v causa=%s regs=%v sp=0x%X lr=0x%X\n",
+					pc, m.CPU.Thumb, m.Memoria.Leer32(pc), dec, err,
+					m.Registros.R[:8], m.Registros.R[13], m.Registros.R[14])
 			}
 			break
 		}

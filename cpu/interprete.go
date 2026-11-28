@@ -231,6 +231,11 @@ func (i *Interpretador) Paso() error {
 			instruccion.RLista&(1<<15) != 0 {
 			return nil // la propia pila fijó el PC
 		}
+	case OperacionVFPPila:
+		// VPUSH/VPOP: aunque no se modela el banco VFP, el puntero de pila
+		// sí se mueve. Ignorarlo desalinea los marcos de las funciones C++.
+		i.Registros.R[13] = uint32(int32(i.Registros.R[13]) + instruccion.Desplazamiento)
+		i.emitir("cpu", fmt.Sprintf("vfp pila %+d bytes", instruccion.Desplazamiento))
 	case OperacionCoproc:
 		// MCR/MRC/CDP: mantenimiento de caché/MMU. El emulador no modela
 		// cachés físicas; se registra como evento observable y se continúa.
@@ -527,13 +532,12 @@ func (i *Interpretador) ejecutarBloque(instr Instruccion, _ uint32) error {
 		if instr.Operacion == OperacionLDM || instr.Operacion == OperacionPOP {
 			valor := i.Memoria.Leer32(direccion)
 			// Retorno interworking: el bit 0 de la dirección cargada en PC
-			// indica el estado de destino (BX lo usaría igual).
+			// indica el estado de destino (BX lo usaría igual). Debe
+			// actualizarse en ambos sentidos: un POP {...,pc} desde Thumb
+			// hacia código ARM debe dejar Thumb=false.
 			if reg == 15 {
-				if valor&1 != 0 {
-					i.Thumb = true
-				} else if !i.Thumb {
-					valor &^= 1 // A32 exige PC alineado a palabra
-				}
+				i.Thumb = valor&1 != 0
+				valor &^= 1 // el bit 0 es estado, no parte de la dirección
 			}
 			if os.Getenv("IOS_DEBUG_GL") != "" && reg == 15 && valor > 0xAC000 {
 				fmt.Fprintf(os.Stderr, "LDM carga PC 0x%X desde 0x%X sp=0x%X pc=0x%X thumb=%v\n",

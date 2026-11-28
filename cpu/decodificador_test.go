@@ -167,6 +167,79 @@ func TestOpcodesDelIPAReal(t *testing.T) {
 	}
 }
 
+func TestVFPPila(t *testing.T) {
+	a32 := &Decodificador{}
+	push := a32.Decodificar(0xED2D8B10) // vpush {d8-d15}
+	if !push.Valida || push.Operacion != OperacionVFPPila || push.Desplazamiento != -64 {
+		t.Fatalf("vpush {d8-d15} = %+v", push)
+	}
+	pop := a32.Decodificar(0xECBD8B10) // vpop {d8-d15}
+	if !pop.Valida || pop.Operacion != OperacionVFPPila || pop.Desplazamiento != 64 {
+		t.Fatalf("vpop {d8-d15} = %+v", pop)
+	}
+	thumb := (&Decodificador{Thumb: true}).Decodificar(0xED2D8B10)
+	if !thumb.Valida || thumb.Operacion != OperacionVFPPila || thumb.Desplazamiento != -64 {
+		t.Fatalf("vpush Thumb-2 = %+v", thumb)
+	}
+}
+
+func TestMediaPalabraA32ConRegistro(t *testing.T) {
+	a32 := &Decodificador{}
+	// 0xE19230D1 = ldrsb r3, [r2, r1] (verificado con capstone).
+	ldrsb := a32.Decodificar(0xE19230D1)
+	if !ldrsb.Valida || ldrsb.Operacion != OperacionLDRSB || ldrsb.Rn != 2 ||
+		ldrsb.Rm != 1 || !ldrsb.OffsetRegistro || ldrsb.Ancho != 1 || !ldrsb.ConSigno {
+		t.Fatalf("LDRSB r3, [r2, r1] = %+v", ldrsb)
+	}
+	// 0xE1D23DD1 = ldrsb r3, [r2, #0xD1] (desplazamiento inmediato).
+	inmediato := a32.Decodificar(0xE1D23DD1)
+	if !inmediato.Valida || inmediato.Operacion != OperacionLDRSB ||
+		inmediato.OffsetRegistro || inmediato.Desplazamiento != 0xD1 {
+		t.Fatalf("LDRSB r3, [r2, #0xD1] = %+v", inmediato)
+	}
+	// Un ORRS con desplazamiento por registro no debe confundirse con carga.
+	orr := a32.Decodificar(0xE1823011)
+	if !orr.Valida || orr.Operacion != OperacionORR || !orr.PorRegistro {
+		t.Fatalf("ORR r3, r2, r1 = %+v", orr)
+	}
+}
+
+func TestStmLdmThumb16(t *testing.T) {
+	thumb := &Decodificador{Thumb: true}
+	// 0xC008 = stm r0!, {r3}; 0xC808 = ldm r0!, {r3}.
+	stm := thumb.Decodificar(0xC008)
+	if !stm.Valida || stm.Operacion != OperacionSTM || stm.Rn != 0 ||
+		stm.RLista != 1<<3 || !stm.EscribirBase || stm.ModoBloque != 0b01 {
+		t.Fatalf("STM r0!, {r3} = %+v", stm)
+	}
+	ldm := thumb.Decodificar(0xC808)
+	if !ldm.Valida || ldm.Operacion != OperacionLDM || ldm.Rn != 0 ||
+		ldm.RLista != 1<<3 || !ldm.EscribirBase || ldm.ModoBloque != 0b01 {
+		t.Fatalf("LDM r0!, {r3} = %+v", ldm)
+	}
+}
+
+func TestDatosRegistrosAltosConBitD(t *testing.T) {
+	thumb := &Decodificador{Thumb: true}
+	// 0x44A5 = ADD (registros altos): 010001 00 D=1 Rm=r4 Rdn=SP.
+	// Verificado con capstone: `add sp, r4`. Sin el bit D sería `add r5, r5, r4`.
+	add := thumb.Decodificar(0x44A5)
+	if !add.Valida || add.Operacion != OperacionADD || add.Rn != 13 ||
+		add.Rd != 13 || add.Rm != 4 {
+		t.Fatalf("ADD SP, r4 = %+v", add)
+	}
+	// 0x45AD = CMP (registros altos) con Rn = SP (bit D=1).
+	cmp := thumb.Decodificar(0x45AD)
+	if !cmp.Valida || cmp.Operacion != OperacionCMP || cmp.Rn != 13 || cmp.Rm != 5 {
+		t.Fatalf("CMP SP, r5 = %+v", cmp)
+	}
+	// El bit D también es necesario en MOV de registro alto (0x468E: mov lr, r1).
+	mov := thumb.Decodificar(0x468E)
+	if !mov.Valida || mov.Operacion != OperacionMOV || mov.Rd != 14 || mov.Rm != 1 {
+		t.Fatalf("MOV lr, r1 = %+v", mov)
+	}
+}
+
 func TestCumpleCondicion(t *testing.T) {
 	casos := []struct {
 		cond uint8

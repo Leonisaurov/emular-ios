@@ -671,3 +671,20 @@
 - Estado: HECHO con bloqueo confirmado: no existe escala de cámara finita que
   se pueda derivar del ejecutable en este punto de la ejecución. El dibujo real se
   mantiene; las gates están verdes y la instrumentación está retirada.
+
+### 2026-11-28 16:00 — Conversión viewport→mundo intentada y revertida
+- Objetivo: usar `glOrthof` fiel con el frame UIKit y una transformación de
+  cámara real, sin encuadre por VBO en el rasterizador.
+- Hecho: se reactivó la trampolina de `sio2WindowUpdateViewport` con bits
+  float32 (`ORTHO5 0 358 0 247`) y se transformó la geometría al dominio de
+  píxeles antes de aplicar la proyección. El framebuffer quedó en `pixeles=0`:
+  la app recalcula su cámara (`sio2CameraUpdateFrustum`) después con un
+  frustum `Inf/NaN`, de modo que la proyección/camera final no es utilizable.
+  Se restauró la configuración estable (encuadre por VBO real).
+- Comando: `tcr ... go run ./cmd/ipaejecutar ... 11000000`.
+- Salida: `framebuffer pixeles=0 trama=0x4F2D9F141EEDA325` con la conversión;
+  tras restaurar: `pixeles=31192 trama=0xE484C8EC2D133345`,
+  `resultado=en-ejecucion`, tests/`make verificar`/CDP/engine-check en verde.
+- Estado: HECHO con bloqueo confirmado y evidencia: sin frustum finito no hay
+  conversión fiel. Se mantiene el emulador estable y documentado; no se
+  falsifica cámara ni dibujo.

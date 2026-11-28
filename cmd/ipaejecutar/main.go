@@ -50,10 +50,11 @@ func main() {
 			fin = uint64(dir) + uint64(len(segmento))
 		}
 	}
-	// El dispositivo emulado dispone de 2 MiB adicionales por encima de los
+	// El dispositivo emulado dispone de 16 MiB adicionales por encima de los
 	// segmentos para pila y datos del HLE (iOS real tiene mucha más RAM).
-	// 1 MiB no bastaba: el propio pool de la app escribía en Tamano()+0x100.
-	tamano := uint32(fin + 0x200000)
+	// Con menos, un malloc devolvía NULL y la app pasaba ese puntero a fread,
+	// que sobrescribía la memoria baja (incluido el código) con el recurso.
+	tamano := uint32(fin + 0x1000000)
 	if tamano < 0x10000 {
 		tamano = 0x10000
 	}
@@ -96,8 +97,6 @@ func main() {
 	pcEnPila := 0
 	spPrev := m.Registros.R[13]
 	spInicial := m.Registros.R[13]
-	spCero := 0
-	spUltimo := m.Registros.R[13]
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
 		if pc == 0x47F8 {
@@ -136,12 +135,6 @@ func main() {
 				pc, anterior, m.Registros.R[14], m.Registros.R[13], i)
 			pcEnPila++
 		}
-		if os.Getenv("IOS_DEBUG_SP") != "" && spUltimo >= 0x1000 && m.Registros.R[13] < 0x1000 && spCero < 6 {
-			fmt.Printf("SP cero pc=0x%X desde=0x%X %#X -> %#X op=0x%X lr=0x%X paso=%d\n",
-				pc, anterior, spUltimo, m.Registros.R[13], m.Memoria.Leer32(anterior&^1), m.Registros.R[14], i)
-			spCero++
-		}
-		spUltimo = m.Registros.R[13]
 		if os.Getenv("IOS_DEBUG_LOOP") != "" && m.Registros.R[13] < 0x200000 && spBajo < 6 {
 			fmt.Printf("SP bajo pc=0x%X desde=0x%X sp=0x%X pasos=%d\n",
 				pc, anterior, m.Registros.R[13], i)

@@ -167,6 +167,39 @@ func TestOpcodesDelIPAReal(t *testing.T) {
 	}
 }
 
+func TestVFPCondicionF(t *testing.T) {
+	a32 := &Decodificador{}
+	// 0xF3087D17 = vmul.f32 d7, d8, d7 (capstone). No debe rechazarse.
+	instr := a32.Decodificar(0xF3087D17)
+	if !instr.Valida || instr.Operacion != OperacionCoproc {
+		t.Fatalf("vmul.f32 cond=0xF = %+v", instr)
+	}
+}
+
+func TestExtendA32NoEscribeMemoria(t *testing.T) {
+	a32 := &Decodificador{}
+	casos := []struct {
+		palabra  uint32
+		ancho    uint8
+		conSigno bool
+		acumula  bool
+	}{
+		{0xE6EF1071, 1, false, false}, // uxtb r1, r1
+		{0xE6BF1071, 2, true, false},  // sxth r1, r1
+		{0xE6AF1071, 1, true, false},  // sxtb r1, r1
+		{0xE6A01071, 1, true, true},   // sxtab r1, r0, r1
+		{0xE6F01071, 2, false, true},  // uxtah r1, r0, r1
+	}
+	for _, caso := range casos {
+		instr := a32.Decodificar(caso.palabra)
+		if !instr.Valida || instr.Operacion != OperacionExtender ||
+			instr.Ancho != caso.ancho || instr.ConSigno != caso.conSigno ||
+			(instr.Tipo == OperandoRegistro) != caso.acumula {
+			t.Fatalf("0x%08X decodificado como %+v", caso.palabra, instr)
+		}
+	}
+}
+
 func TestAddPCDesplazamientoRegistro(t *testing.T) {
 	a32 := &Decodificador{}
 	// 0x908FF101 = addls pc, pc, r1, lsl #2 (tabla de saltos).

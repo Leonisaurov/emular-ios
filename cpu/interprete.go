@@ -231,6 +231,23 @@ func (i *Interpretador) Paso() error {
 			instruccion.RLista&(1<<15) != 0 {
 			return nil // la propia pila fijó el PC
 		}
+	case OperacionExtender:
+		valor := ror32(i.Registros.R[instruccion.Rm], uint(instruccion.Inmediato))
+		if instruccion.Ancho == 1 {
+			valor &= 0xFF
+			if instruccion.ConSigno && valor&0x80 != 0 {
+				valor |= 0xFFFFFF00
+			}
+		} else {
+			valor &= 0xFFFF
+			if instruccion.ConSigno && valor&0x8000 != 0 {
+				valor |= 0xFFFF0000
+			}
+		}
+		if instruccion.Tipo == OperandoRegistro {
+			valor += i.Registros.R[instruccion.Rn]
+		}
+		i.Registros.R[instruccion.Rd] = valor
 	case OperacionVFPPila:
 		// VPUSH/VPOP: aunque no se modela el banco VFP, el puntero de pila
 		// sí se mueve. Ignorarlo desalinea los marcos de las funciones C++.

@@ -60,8 +60,9 @@ const (
 	OperacionCBZ
 	OperacionCBNZ
 	OperacionBLX
-	OperacionCoproc  // MCR/MRC/CDP A32: operaciones de coprocesador del sistema
-	OperacionVFPPila // VPUSH/VPOP: ajuste de SP por registros VFP
+	OperacionCoproc   // MCR/MRC/CDP A32: operaciones de coprocesador del sistema
+	OperacionVFPPila  // VPUSH/VPOP: ajuste de SP por registros VFP
+	OperacionExtender // UXTB/SXTB/UXTH/SXTH y variantes con acumulación
 )
 
 // TipoOperando indica cómo obtener el segundo operando de una instrucción.
@@ -138,6 +139,47 @@ func (d *Decodificador) Decodificar(palabra uint32) Instruccion {
 // decodificarVFPPila reconoce VPUSH/VPOP (VSTMDB/VLDMIA sp!) en A32 y
 // Thumb-2. Aunque el valor de los registros VFP no se modela, el efecto sobre
 // SP es real: sin él, los marcos de las funciones C++ quedan desalineados.
+// decodificarExtender reconoce UXTB/SXTB/UXTH/SXTH y sus variantes con
+// acumulación (UXTAB, SXTAH, ...). Rn=0xF indica la forma sin acumular.
+func decodificarExtender(palabra uint32, cond uint8) (Instruccion, bool) {
+	if (palabra>>25)&0x7 != 0x3 || (palabra>>4)&0xF != 0x7 {
+		return Instruccion{}, false
+	}
+	var ancho uint8
+	var conSigno bool
+	switch (palabra >> 20) & 0xF {
+	case 0x8, 0xA:
+		ancho, conSigno = 1, true
+	case 0xB:
+		ancho, conSigno = 2, true
+	case 0xC, 0xE:
+		ancho, conSigno = 1, false
+	case 0xF:
+		ancho, conSigno = 2, false
+	default:
+		return Instruccion{}, false
+	}
+	rn := uint8((palabra >> 16) & 0xF)
+	tipo := SinOperando
+	if rn != 0xF {
+		tipo = OperandoRegistro // forma con acumulación: Rd = Rn + extend(Rm)
+	}
+	return Instruccion{
+		Operacion:       OperacionExtender,
+		Tipo:            tipo,
+		Tamano:          4,
+		Condicion:       cond,
+		Rd:              uint8((palabra >> 12) & 0xF),
+		Rn:              rn,
+		Rm:              uint8(palabra & 0xF),
+		Inmediato:       uint32((palabra>>8)&0x3) * 8, // rotación del byte/halfword
+		Ancho:           ancho,
+		ConSigno:        conSigno,
+		ActualizarFlags: false,
+		Valida:          true,
+	}, true
+}
+
 func decodificarVFPPila(palabra uint32) (Instruccion, bool) {
 	if palabra&0x000F0F00 != 0x000D0B00 { // Rn = SP y marcador VFP 1011
 		return Instruccion{}, false
@@ -189,6 +231,18 @@ func decodificarA32(palabra uint32) Instruccion {
 		}
 	}
 	if cond == 0xF {
+		// Espacio incondicional VFP (vmul.f32, vldr, ...): la app lo usa
+		// en sio2Perspective. No se modela el banco VFP, pero el espacio
+		// de coprocesador debe ejecutarse como observado, no rechazarse.
+		if familia := (palabra >> 25) & 0x7; familia == 0x1 || familia == 0x3 {
+			return Instruccion{
+				Operacion: OperacionCoproc,
+				Tamano:    4,
+				Condicion: 0xE,
+				Inmediato: (palabra >> 8) & 0xF,
+				Valida:    true,
+			}
+		}
 		return noImplementada(4, "condición 0xF no soportada")
 	}
 
@@ -324,6 +378,14 @@ func decodificarA32(palabra uint32) Instruccion {
 	if (palabra>>24)&0xF == 0x1 && (palabra>>21)&0x1 == 0 &&
 		(palabra>>7)&0x1 == 1 && (palabra>>4)&0x1 == 1 {
 		return decodificarMediaPalabra(palabra, cond)
+	}
+
+	// Extensiones de byte/halfword (0110 1xx1 ... 0111 Rm). Comparten el
+	// espacio 011 con LDR/STR con desplazamiento por registro: sin este
+	// filtro, `uxtb r1, r1` (0xE6EF1071) se ejecutaba como STRB sobre PC y
+	// corrompía la instrucción siguiente.
+	if instr, ok := decodificarExtender(palabra, cond); ok {
+		return instr
 	}
 
 	switch (palabra >> 25) & 0x7 {

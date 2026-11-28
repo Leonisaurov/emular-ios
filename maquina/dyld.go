@@ -2,6 +2,7 @@ package maquina
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"strings"
 
@@ -38,8 +39,23 @@ func (m *Maquina) Resolver() {
 	// Enlace perezoso: cada símbolo (incluso el no provisto) recibe una
 	// trampolina ejecutable. El binario llama a BL contra su dirección y la
 	// trampolina despacha por nombre de símbolo al ejecutar su SVC enlazado.
+	// El IPA tiene un segmento en 0x1000..0xAD000: colocar las trampolinas
+	// en 0x3000 las mezclaba con datos de la app (fread escribía sobre
+	// ellas). Si hay solape, se reubican por encima de todos los segmentos.
+	baseTramp := uint32(0x3000)
+	if m.Imagen != nil {
+		for dir, segmento := range m.Imagen.Segmentos {
+			fin := dir + uint32(len(segmento))
+			if baseTramp >= dir && baseTramp < fin {
+				baseTramp = (fin + 0x1000 + 7) &^ 7
+			}
+		}
+	}
+	if uint64(baseTramp)+uint64(len(m.Resoluciones))*8+8 > uint64(m.Memoria.Tamano()) {
+		baseTramp = 0x3000
+	}
 	for i, resolucion := range m.Resoluciones {
-		dir := 0x3000 + uint32(i)*8
+		dir := baseTramp + uint32(i)*8
 		numero := core.SvcDyldBase + uint32(i)
 		// La trampolina arranca sin enlazar: su SVC es un marcador de
 		// enlace perezoso. La primera llamada parchea la palabra con el
@@ -254,8 +270,88 @@ func (m *Maquina) Llamar(simbolo string) error {
 			delete(m.HLE.Archivos, m.Registros.R[0])
 		}
 		m.Registros.R[0] = 0
-	case "_memcpy":
+	case "_memset":
+		dst, valor, n := m.Registros.R[0], uint8(m.Registros.R[1]), m.Registros.R[2]
+		if uint64(dst)+uint64(n) > uint64(m.Memoria.Tamano()) {
+			m.Registros.R[0] = 0
+			m.Diag.Evento("hle", "memset: rango inválido")
+			return nil
+		}
+		for k := uint32(0); k < n; k++ {
+			m.Memoria.Escribir8(dst+k, valor)
+		}
+		m.Registros.R[0] = dst
+	case "_memcpy", "_memmove":
 		m.copiarMemoria(m.Registros.R[0], m.Registros.R[1], m.Registros.R[2])
+		m.Registros.R[0] = m.Registros.R[0]
+	case "_memcmp":
+		a, b, n := m.Registros.R[0], m.Registros.R[1], m.Registros.R[2]
+		resultado := uint32(0)
+		if uint64(a)+uint64(n) > uint64(m.Memoria.Tamano()) || uint64(b)+uint64(n) > uint64(m.Memoria.Tamano()) {
+			resultado = 1
+		} else {
+			for k := uint32(0); k < n; k++ {
+				va, vb := m.Memoria.Leer8(a+k), m.Memoria.Leer8(b+k)
+				if va != vb {
+					resultado = uint32(int32(va) - int32(vb))
+					break
+				}
+			}
+		}
+		m.Registros.R[0] = resultado
+	case "_memchr":
+		dir, buscado, n := m.Registros.R[0], uint8(m.Registros.R[1]), m.Registros.R[2]
+		encontrado := uint32(0)
+		if uint64(dir)+uint64(n) <= uint64(m.Memoria.Tamano()) {
+			for k := uint32(0); k < n; k++ {
+				if m.Memoria.Leer8(dir+k) == buscado {
+					encontrado = dir + k
+					break
+				}
+			}
+		}
+		m.Registros.R[0] = encontrado
+	case "_realloc":
+		anterior, longitud := m.Registros.R[0], (m.Registros.R[1]+3)&^3
+		if longitud == 0 || uint64(m.heap)+uint64(longitud) > uint64(m.Memoria.Tamano()) {
+			m.Registros.R[0] = 0
+			return nil
+		}
+		nuevo := m.heap
+		if anterior != 0 && uint64(anterior)+uint64(longitud) <= uint64(m.Memoria.Tamano()) {
+			for k := uint32(0); k < longitud; k++ {
+				m.Memoria.Escribir8(nuevo+k, m.Memoria.Leer8(anterior+k))
+			}
+		}
+		m.heap = nuevo + longitud
+		m.Registros.R[0] = nuevo
+	case "_strcat":
+		dst, src := m.Registros.R[0], m.Registros.R[1]
+		fin := dst
+		for fin < m.Memoria.Tamano() && m.Memoria.Leer8(fin) != 0 {
+			fin++
+		}
+		for k := uint32(0); src+k < m.Memoria.Tamano(); k++ {
+			b := m.Memoria.Leer8(src + k)
+			m.Memoria.Escribir8(fin+k, b)
+			if b == 0 {
+				break
+			}
+		}
+		m.Registros.R[0] = dst
+	case "___error":
+		m.Registros.R[0] = m.Memoria.Tamano() - 0x80 // errno simulado
+	case "_atexit":
+		m.Registros.R[0] = 0
+	case "_cosf", "_sinf":
+		angulo := float64(math.Float32frombits(m.Registros.R[0]))
+		var resultado float64
+		if simbolo == "_cosf" {
+			resultado = math.Cos(angulo)
+		} else {
+			resultado = math.Sin(angulo)
+		}
+		m.Registros.R[0] = math.Float32bits(float32(resultado))
 	case "_exit":
 		m.terminada = true
 		m.Diag.Evento("hle", "_exit: terminación limpia")

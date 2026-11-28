@@ -587,6 +587,36 @@ func TestEventoTemporizadorPreservaMarco(t *testing.T) {
 	}
 }
 
+func TestMemoriaHLE(t *testing.T) {
+	m := Nueva(0x10000)
+	for i, b := range []byte("abcabc") {
+		m.Memoria.Escribir8(0x800+uint32(i), b)
+	}
+	// memchr('b') debe devolver la primera coincidencia.
+	m.Registros.R[0], m.Registros.R[1], m.Registros.R[2] = 0x800, 'b', 6
+	if err := m.Llamar("_memchr"); err != nil {
+		t.Fatalf("memchr: %v", err)
+	}
+	if m.Registros.R[0] != 0x801 {
+		t.Fatalf("memchr devolvió 0x%X", m.Registros.R[0])
+	}
+	// memcmp("abcabc", "abcabc", 6) = 0.
+	m.Registros.R[0], m.Registros.R[1], m.Registros.R[2] = 0x800, 0x800, 6
+	if err := m.Llamar("_memcmp"); err != nil || m.Registros.R[0] != 0 {
+		t.Fatalf("memcmp = 0x%X, err=%v", m.Registros.R[0], err)
+	}
+	// memset debe devolver el destino y rellenar realmente.
+	m.Registros.R[0], m.Registros.R[1], m.Registros.R[2] = 0x900, 0x41, 4
+	if err := m.Llamar("_memset"); err != nil || m.Registros.R[0] != 0x900 {
+		t.Fatalf("memset = 0x%X, err=%v", m.Registros.R[0], err)
+	}
+	for i := uint32(0); i < 4; i++ {
+		if m.Memoria.Leer8(0x900+i) != 'A' {
+			t.Fatalf("memset no escribió en 0x%X", 0x900+i)
+		}
+	}
+}
+
 func TestHeapPorEncimaDeSegmentos(t *testing.T) {
 	m := Nueva(0x100000)
 	imagen := &loader.Imagen{

@@ -5,6 +5,11 @@
 - **Objetivo vigente**: ejecución real del IPA de referencia hasta dibujo
   visible (`glDrawArrays`/`glDrawElements` y `framebuffer pixeles > 0`), con
   documentación continua de cada paso.
+- **Avance 2026-11-28 05:00**: seis causas raíz adicionales corregidas; el IPA
+  ahora ejecuta 1.508.348 pasos con 75.396 SVC y 89 símbolos enlazados, 62
+  `glClear`, 184 `glLoadIdentity`, 5 `glTexImage2D`, texturas reales y 2
+  cuadros, sin fallos de asignación. Sigue sin `glDrawArrays` y con
+  `pixeles=0`.
 - **Rama / commit**: `main`, sobre `afbce7c` con cambios locales en
   `cpu/decodificador.go`, `cpu/decodificador_test.go`, `cpu/interprete.go` y
   `cpu/interprete_test.go` (sin commitear al escribir esta entrada).
@@ -14,16 +19,15 @@
   `trama_hash=0x4F2D9F141EEDA325` y llamadas GL reales (`glClear`,
   `glClearColor`, `glBindBuffer`, `glBufferData`, `glEnableClientState`).
   Tests: `go test -p 1 ./cpu ./maquina ./core ./loader ./platform` en `ok`.
-- **Bloqueo**: `framebuffer pixeles=0`: se limpia el framebuffer pero todavía
-  no se alcanza `glDrawArrays`. Tras reubicar el heap y admitir saltos por
-  tabla, la ejecución llega a ~1.080.000 pasos; el constructor
-  `btPoolAllocator` (`0x54A64`) vuelve a escribir en `__TEXT` porque la app
-  usa arenas fijas (`0x2A8000`, `0x88000`, `0x3D428`) que se solapan con el
-  código en nuestro mapa de memoria. No se inventan píxeles ni se fija PC.
-- **Siguiente vía concreta**: modelar el asignador de arenas del juego (las
-  tres bases fijas y suavizado de solapamiento con `__TEXT`) o cargar esas
-  arenas como segmentos de datos propios antes de ejecutar; después continuar
-  hasta `glDrawArrays` y píxeles > 0.
+- **Bloqueo**: `framebuffer pixeles=0`, sin `glDrawArrays`. La ejecución llega
+  a 1.508.348 pasos y salta a `PC=0` desde `0xC6B4` (`blx r3` con `r3=0`):
+  `r4=0` porque la llamada en `0xC67C` devuelve NULL al buscar un recurso.
+  Los recursos sí se cargan (`level0.sio2`, `menu.tga`, …); hay 62 `glClear`,
+  5 `glTexImage2D` y 2 cuadros. No se inventan píxeles ni se fija PC.
+- **Siguiente vía concreta**: instrumentar la función en `0x3A5F8` (llamada
+  desde `0xC67C`) para identificar el recurso que devuelve NULL y corregir su
+  búsqueda HLE o la tabla de recursos del juego; después continuar hasta
+  `glDrawArrays`/`glDrawElements` y verificar píxeles > 0.
 
 ## Entradas
 
@@ -180,3 +184,33 @@
 - Salida: sección 12 insertada al final de `AGENTS.md`; sin errores.
 - Estado: HECHO. Verificar en la siguiente sesión que las entradas se escriben
   sin que se pidan.
+
+### 2026-11-28 05:00 — UXTB ejecutado como STRB sobre PC
+- Objetivo: explicar la corrupción de `0x389E4` y de los stubs de dyld.
+- Hecho: capstone identificó `0xE6EF1071` como `uxtb r1, r1`. Nuestro
+  decodificador lo ejecutaba como `strb r1,[pc,#1]!`, escribiendo sobre la
+  instrucción siguiente. Se añadió `OperacionExtender` con semántica real
+  (UXTB/SXTB/UXTH/SXTH y variantes con acumulación) y el test
+  `TestExtendA32NoEscribeMemoria`. También se admitió el espacio VFP
+  incondicional (`0xF3087D17` = `vmul.f32`) con `TestVFPCondicionF`.
+- Comando: `tcr ... go test -p 1 ./cpu ./maquina` y ejecución del IPA.
+- Salida: tests `ok`; el fallo avanzó a 6.196.102 pasos con `glLoadIdentity`,
+  `glMatrixMode`, `glMultMatrixf` y 2 cuadros.
+- Estado: HECHO.
+
+### 2026-11-28 05:15 — HLE de memoria, trampolinas y RAM
+- Objetivo: eliminar las escrituras de recursos sobre código y los malloc NULL.
+- Hecho: (1) se implementaron `_memset`, `_memchr`, `_memcmp`, `_memmove`,
+  `_realloc`, `_strcat`, `___error`, `_atexit`, `_cosf` y `_sinf` con semántica
+  real (`TestMemoriaHLE`); antes devolvían R0 heredado. (2) las trampolinas
+  dyld se reubican por encima de los segmentos cuando `0x3000` solapa la app
+  (el IPA tiene un segmento en `0x1000..0xAD000`). (3) el margen de RAM subió
+  a 16 MiB: con menos, `_malloc(0x4002C)` devolvía NULL y la app pasaba ese
+  puntero a `_fread`, que sobrescribía memoria baja con el recurso.
+- Comando: `tcr ... go test -p 1 ./...`, `make verificar` y ejecución del IPA.
+- Salida: tests `ok`, `make verificar` sin `FAIL`; IPA: 1.508.348 pasos,
+  75.396 SVC, 89 símbolos enlazados, 62 `glClear`, 184 `glLoadIdentity`,
+  5 `glTexImage2D`, 2 cuadros; `framebuffer pixeles=0 trama=0x4F2D9F141EEDA325`.
+- Estado: HECHO. La traza `fopen` confirma recursos correctos: `level0.sio2`
+  (242.797 B), `menu.tga`, `default16x16.tga`, etc. Siguiente vía en
+  `Estado actual`.

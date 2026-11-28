@@ -572,3 +572,26 @@
 - Estado: HECHO con limitación confirmada por evidencia: la app nunca
   inicializa `loc/scl`; sin esos valores no existe una proyección `glOrthof`
   fiel que pueda derivarse del ejecutable. Instrumentación retirada.
+
+### 2026-11-28 14:20 — Frame HLE propagado, `glOrthof` sigue degenerado
+- Objetivo: poblar `SIO2window.loc/scl` escribiendo los ivars de frame de
+  `EAGLView` en la dirección que la app lee.
+- Hecho: `objc_msgSend` ya interpreta `setFrame:/setBounds:/initWithFrame:`
+  con `CGRect` float en `sp/sp+4` y escribe el tamaño en el receptor y en
+  las instancias `EAGLView` conocidas. Se probó además escribir en
+  `receptor+4+0x2C/+0x30`, hipótesis de vista embebida. Nuevos intentos
+  fallidos con evidencia: en `setFrame:` no existe aún ninguna instancia
+  `EAGLView` (`FRAME2 ... vistas=map[17587924:templateAppDelegate] vista=0x0`);
+  `initWithFrame:` llega después a `0x10C5ED8` con 358×247, sin que
+  `sio2WindowUpdateViewport` cambie: `ORTHO3 0 0 0 0`. No se falsificó
+  memoria adicional ni se fijó PC; se retiró la escritura especulativa.
+- Comando: `env IOS_DEBUG_FRAME2=1 ... go run ./cmd/ipaejecutar ... 1500000`;
+  `env IOS_DEBUG_ORTHO3=1 ... go run ./cmd/ipaejecutar ... 1500000`;
+  `tcr ... go run ./cmd/ipaejecutar ... 11000000`.
+- Salida: `framebuffer pixeles=54102 trama=0xBA2A4A3BA980738D`,
+  `resultado=en-ejecucion`; tests, `make verificar`, CDP y engine-check en
+  verde.
+- Estado: HECHO con bloqueo confirmado: `glOrthof` recibe ceros porque la
+  app nunca entrega dimensiones a `SIO2window`; se mantiene el encuadre por
+  VBO real. Siguiente vía: emular el ciclo completo de `UIApplication`/vistas
+  (incluido `layoutSubviews`) para que la app publique `loc/scl` por sí misma.

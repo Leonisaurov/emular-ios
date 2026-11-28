@@ -229,6 +229,18 @@ func (m *Maquina) Llamar(simbolo string) error {
 			if ancho > 0 && ancho < 4096 && alto > 0 && alto < 4096 {
 				m.Memoria.Escribir32(receptor+0x2C, uint32(ancho))
 				m.Memoria.Escribir32(receptor+0x30, uint32(alto))
+				// UIKit propaga el frame de la vista (EAGLView) a sus ivars;
+				// la app lee width/height de esa instancia en +0x2C/+0x30.
+				for instancia, clase := range m.HLE.Instancias {
+					if clase == "EAGLView" {
+						m.Memoria.Escribir32(instancia+0x2C, uint32(ancho))
+						m.Memoria.Escribir32(instancia+0x30, uint32(alto))
+					}
+				}
+				if m.HLE.VistaObjeto != 0 {
+					m.Memoria.Escribir32(m.HLE.VistaObjeto+0x2C, uint32(ancho))
+					m.Memoria.Escribir32(m.HLE.VistaObjeto+0x30, uint32(alto))
+				}
 			}
 			m.Registros.R[0] = receptor
 		case "release":

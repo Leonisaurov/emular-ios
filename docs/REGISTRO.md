@@ -1019,3 +1019,36 @@
   ventana) para cambiar el estado sin intervención de la HLE. Tampoco
   hay terminación jugable ni `glDrawElements` real en este IPA; no se
   afirma por ello que el emulador esté terminado/perfecto.
+
+### 2026-11-29 00:20 — No hay widget de inicio que cambie el estado
+- Objetivo: identificar la transición del widget de inicio que pondría a
+  cero `0xAFF70`/`0xAFFE0` para retirar la fuerza de estado de la HLE.
+- Hecho: `sio2ResourceRender` itera widgets desde `resource+0xB8` con
+  contador en `resource+0xB4`; el volcado final dio `WIDFIN n=0 tab=0x0`,
+  es decir, este IPA no registra widgets. Los únicos callbacks que
+  `sio2ResourceDispatchEvents` (`0x3A3C4`) invoca son los de ventana
+  (`+0x44/+0x48/+0x4C`) y los de objetos widget (`+0x54/+0x58/+0x5C`),
+  pero no hay objetos widget. El único acceso en código a la dirección
+  `0xAFF70` es la comparación de la rama 3D (`0xCCC4` construye el
+  puntero y `0xCD70` lo lee); la búsqueda de literales sólo encontró esa
+  referencia y dos entradas en tablas de datos. La traza de escritura
+  durante 13M pasos mostró únicamente el valor inicial `40400000` (3.0).
+  Por tanto la app no tiene una transición interna que cambie ese estado
+  en este OEM: retirar la fuerza de estado vuelve a `pixeles=0`, y los
+  toques entregados (`templateScreenTap`, también vía
+  `sio2ResourceDispatchEvents`) no lo modifican. Se restauró la
+  configuración estable; no se falsificaron píxeles ni se fijó PC.
+- Comando: `python3 .../lea.py 0x3A3C4 0x100` y `... 0x3A4BC 0x100`;
+  `env IOS_DEBUG_WID=1 tcr ... go run ./cmd/ipaejecutar ... 11000000`;
+  búsqueda de literales `0xAFF70` en `__TEXT`.
+- Salida: `WIDFIN n=0 tab=0x0`; `STATE paso=0 ... valor=40400000` sin
+  escrituras posteriores; `framebuffer pixeles=22889
+  trama=0xEAD7E28608615C61` en la configuración estable.
+- Estado: HECHO con bloqueo confirmado por evidencia: no existe el
+  widget que cambie el estado, así que la fuerza de estado desde la HLE
+  es necesaria para que la app entre en su propio render 3D. Siguiente
+  vía concreta: reproducir el evento externo que en el dispositivo
+  produce ese estado (por ejemplo el mensaje Objective-C que maneja el
+  botón de empezar partida en el delegate), no un toque de sio2. Sin
+  ese evento, la app no termina ni ejercita `glDrawElements`; no se
+  afirma que el emulador esté terminado/perfecto.

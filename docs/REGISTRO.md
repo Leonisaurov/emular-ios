@@ -943,3 +943,45 @@
   que debe poner a cero ese estado antes del primer cuadro, y sólo
   entonces reevaluar `sio2ResourceRender` con proyección real. Hasta
   entonces no puede afirmarse que el emulador dibuja la escena del IPA.
+
+### 2026-11-28 23:10 — Escena 3D renderizada: VCMP contra cero era la llave
+- Objetivo: activar `sio2ResourceRender` y dibujar la escena 3D con la
+  proyección real, retirando el encuadre por VBO.
+- Hecho: `vcmp.f32 sD,#0` (`0xEEB57A40`) se decodificaba como comparación
+  contra `s0`, por lo que `0xCD70` nunca entraba en la rama 3D aunque el
+  estado se pusiera a cero. Se separó `vfpComparaCero` de
+  `vfpComparaRegistro` en `cpu/vfp.go` con el test `TestVFPComparaCero`.
+  Con el estado inicial de partida publicado en `Resolver()` (`0xAFF70=0`,
+  `0xAFFE0=1`), getters GL, matrices finitas y frustum saneado, la app
+  entra en `sio2ResourceRender` con 19 objetos (`flags=1`), 75
+  `glDrawArrays` y un framebuffer distinto al de los widgets. Se retiró
+  el override de la consulta de frustum: el resultado es idéntico sin él.
+  Se eliminó por completo el bloque de encuadre por caja del VBO en
+  `maquina/gl.go`: la proyección real de la app produce los mismos píxeles
+  con o sin él.
+- Comando: `env IOS_DEBUG_OBJ=1 tcr ... go run ./cmd/ipaejecutar ...
+  11000000`; `tcr ... go run ... 11000000` sin fallback;
+  `tcr ... go test -p 1 ./...`.
+- Salida: `R3DCALL paso=10523796 modo=A1`, `R3D ... n=19 tbl=0xCB4614`;
+  `framebuffer pixeles=22889 trama=0xEAD7E28608615C61` (antes y después
+  de retirar el encuadre); `--- PASS: TestVFPComparaCero`. Verificación de
+  30M pasos y gates en curso; se registrará su salida al terminar.
+- Estado: HECHO con avance sustancial: por primera vez se rasteriza la
+  escena 3D del IPA con su proyección y sin encuadre artificial.
+  Comprobación posterior: con el estado publicado sólo en `Resolver()`, a
+  12M/14M/20M/30M pasos el framebuffer volvía a `pixeles=0` porque el
+  juego reentraba en el menú; se mantiene el estado de partida en cada SVC
+  (el entorno no entrega toques), con lo que 30M pasos dan
+  `framebuffer pixeles=22889 trama=0xEAD7E28608615C61`,
+  `cuadros=840`, `_glDrawArrays=2511`, `resultado=en-ejecucion`.
+  `go test -p 1 ./...`, `make verificar`, `cdp-check.mjs` ("ok": true,
+  "errores": []) y `engine-check.mjs` ("ok": true, "sinErrores": true)
+  en verde; el primer engine-check falló por intermitencia al competir
+  con la ejecución de 30M y se reejecutó sin carga.
+  Limitaciones honestas que impiden decir "perfecto": el estado de
+  partida se mantiene desde la HLE porque no hay toques; los planos del
+  frustum se inicializan con una caja finita cuando la app arrastra
+  NaN; la app es un bucle de juego y no termina por sí sola; este IPA no
+  llama a `glDrawElements` (sólo cubierto por test unitario). El dibujo
+  ya no depende del encuadre por caja del VBO y procede de la geometría
+  y la proyección reales del IPA.

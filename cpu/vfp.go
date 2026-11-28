@@ -94,8 +94,13 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	if palabra&0x0FFF0FF0 == 0x0EB10A40 {
 		return nueva(vfpNegar, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
 	}
-	if (palabra&0x0FFF0FF0 == 0x0EB40AC0) || (palabra&0x0FFF0FF0 == 0x0EB50A40) {
+	if palabra&0x0FFF0FF0 == 0x0EB40AC0 {
 		return nueva(vfpComparaRegistro, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+	}
+	// VCMP.F32 sD, #0: la app decide aquí si renderiza la escena 3D y si un
+	// objeto está dentro del frustum. Comparar contra s0 daba banderas falsas.
+	if palabra&0x0FFF0FF0 == 0x0EB50A40 {
+		return nueva(vfpComparaCero, uint8(((palabra>>12)&0xF)*2), 0, 0, 0, 0)
 	}
 	// VMOV.F32 sD, sM, también con condición (vmovgt/vmovmi): la app
 	// acota con él el factor de cámara antes de promediarlo.

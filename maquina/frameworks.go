@@ -14,8 +14,10 @@ type EstadoHLE struct {
 	Proyeccion        [16]float32       // matriz de proyección
 	PilaMatriz        [][16]float32     // glPushMatrix/glPopMatrix (model-view)
 	ModoMatriz        uint32            // 0x1700 modelview, 0x1701 projection
-	Ancho             int               // ancho del framebuffer
-	Alto              int               // alto del framebuffer
+	Ancho             int               // ancho del viewport y del framebuffer
+	Alto              int               // alto del viewport y del framebuffer
+	ViewportX         int               // x entregado por glViewport
+	ViewportY         int               // y entregado por glViewport
 	Framebuffer       []byte            // RGBA, filas desde arriba
 	ColorLimpio       [4]uint8          // glClearColor
 	ColorActual       [4]uint8          // glColor4f

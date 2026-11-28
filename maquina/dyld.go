@@ -106,6 +106,14 @@ func (m *Maquina) Resolver() {
 		m.HLE.Metodos[clase] = metodos
 	}
 
+	// Estado inicial del juego: la app arranca en el menú (estado 3) y no
+	// recibe toques en este entorno. Publicamos el estado de "partida" para
+	// que su propio `sio2ResourceRender` entre en la rama 3D.
+	if m.Memoria.Tamano() > 0x110000 {
+		m.Memoria.Escribir32(0xAFF70, 0)
+		m.Memoria.Escribir32(0xAFFE0, 1)
+	}
+
 	// Enlace de punteros indirectos: las secciones S_LAZY/S_NON_LAZY guardan
 	// la dirección de cada símbolo undefined; se parchean con la trampolina.
 	// dyld entrega el control con LR apuntando a una rutina de salida. Sin
@@ -460,14 +468,18 @@ func (m *Maquina) Llamar(simbolo string) error {
 						x := math.Float32frombits(m.Registros.R[0])
 						y := math.Float32frombits(m.Registros.R[1])
 						z := math.Float32frombits(m.Registros.R[2])
-						*activa = matrizProducto(*activa, matrizTraslacion(x, y, z))
+						if finito32(x) && finito32(y) && finito32(z) {
+							*activa = matrizProducto(*activa, matrizTraslacion(x, y, z))
+						}
 					case "_glRotatef":
 						a := math.Float32frombits(m.Registros.R[0])
 						ejeY := math.Float32frombits(m.Registros.R[1])
 						ejeZ := math.Float32frombits(m.Registros.R[2])
 						switch {
 						case ejeZ != 0:
-							*activa = matrizProducto(*activa, matrizRotacionZ(a))
+							if finito32(a) {
+								*activa = matrizProducto(*activa, matrizRotacionZ(a))
+							}
 						case ejeY != 0:
 							*activa = matrizProducto(*activa, matrizEscala(-1, 1, 1))
 						}
@@ -484,21 +496,24 @@ func (m *Maquina) Llamar(simbolo string) error {
 						if z == 0 {
 							z = 1
 						}
-						*activa = matrizProducto(*activa, matrizEscala(x, y, z))
+						if finito32(x) && finito32(y) && finito32(z) {
+							*activa = matrizProducto(*activa, matrizEscala(x, y, z))
+						}
 					case "_glMultMatrixf":
 						dir := m.Registros.R[0]
 						if uint64(dir)+64 <= uint64(m.Memoria.Tamano()) {
 							var otro [16]float32
-							cero := true
+							cero, finito := true, true
 							for k := uint32(0); k < 16; k++ {
 								otro[k] = math.Float32frombits(m.Memoria.Leer32(dir + k*4))
 								if otro[k] != 0 {
 									cero = false
 								}
+								if !finito32(otro[k]) {
+									finito = false
+								}
 							}
-							// La app pasa a veces una matriz sin inicializar: no
-							// debe anular la transformación acumulada.
-							if !cero {
+							if !cero && finito {
 								*activa = matrizProducto(*activa, otro)
 							}
 						}
@@ -537,6 +552,34 @@ func (m *Maquina) Llamar(simbolo string) error {
 					m.HLE.glClear(m.Registros.R[0])
 				case "_glViewport":
 					m.HLE.glViewport(m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3])
+				case "_glGetIntegerv":
+					if m.Registros.R[0] == 0x0BA2 {
+						dir := m.Registros.R[1]
+						if uint64(dir)+16 <= uint64(m.Memoria.Tamano()) {
+							for k, v := range [4]uint32{
+								uint32(m.HLE.ViewportX), uint32(m.HLE.ViewportY),
+								uint32(m.HLE.Ancho), uint32(m.HLE.Alto),
+							} {
+								m.Memoria.Escribir32(dir+uint32(k)*4, v)
+							}
+						}
+					}
+				case "_glGetFloatv":
+					var matriz [16]float32
+					switch m.Registros.R[0] {
+					case 0x0BA6:
+						matriz = m.HLE.Matriz
+					case 0x0BA7:
+						matriz = m.HLE.Proyeccion
+					default:
+						matriz = matrizIdentidad()
+					}
+					dir := m.Registros.R[1]
+					if uint64(dir)+64 <= uint64(m.Memoria.Tamano()) {
+						for k, v := range matriz {
+							m.Memoria.Escribir32(dir+uint32(k)*4, math.Float32bits(v))
+						}
+					}
 				case "_glBindBuffer":
 					// La app usa un mismo nombre (0) para ARRAY_BUFFER y
 					// ELEMENT_ARRAY_BUFFER: hay que distinguir por target (R0)

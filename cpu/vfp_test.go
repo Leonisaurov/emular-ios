@@ -161,6 +161,32 @@ func TestVFPCvtF64YMovPares(t *testing.T) {
 	}
 }
 
+// VCMP.F32 sD,#0 debe comparar contra cero, no contra s0: de aquí depende
+// que la app entre en la rama de render 3D y que acepte los objetos.
+func TestVFPComparaCero(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x100, eventos)
+	programa := []uint32{
+		0xE3A00000, // MOV r0, #0
+		0xEE050A10, // VMOV s10, r0
+		0xEEB55A40, // VCMP.F32 s10, #0
+		0xEEF1FA10, // VMRS apsr_nzcv, fpscr
+		0x03A01001, // MOVEQ r1, #1
+	}
+	for pos, palabra := range programa {
+		memoria.Escribir32(uint32(pos)*4, palabra)
+	}
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	for paso := 0; paso < len(programa); paso++ {
+		if err := i.Paso(); err != nil {
+			t.Fatalf("Paso %d: %v", paso, err)
+		}
+	}
+	if i.Registros.R[1] != 1 {
+		t.Fatalf("r1 = %d, esperado 1 tras comparar s10 con cero", i.Registros.R[1])
+	}
+}
+
 // Aritmética en doble y raíz de la normalización de planos del frustum.
 func TestVFPAritmetica64YRaiz(t *testing.T) {
 	eventos := &core.RegistroEventos{}

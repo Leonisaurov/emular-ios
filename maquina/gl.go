@@ -12,6 +12,10 @@ import (
 // observa. No inventa escenas: rasteriza los vértices que la app ha escrito
 // en su propia memoria y mantiene el estado que la app solicita.
 
+func finito32(v float32) bool {
+	return !math.IsNaN(float64(v)) && !math.IsInf(float64(v), 0)
+}
+
 func matrizIdentidad() [16]float32 {
 	var m [16]float32
 	for i := 0; i < 4; i++ {
@@ -100,6 +104,7 @@ func (e *EstadoHLE) glViewport(x, y, ancho, alto uint32) {
 	if ancho == 0 || alto == 0 || ancho > 4096 || alto > 4096 {
 		return
 	}
+	e.ViewportX, e.ViewportY = int(x), int(y)
 	e.Ancho, e.Alto = int(ancho), int(alto)
 	necesario := e.Ancho * e.Alto * 4
 	if len(e.Framebuffer) < necesario {
@@ -175,58 +180,6 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 	if !ok || count > 1<<20 {
 		return
 	}
-	// SIO2window.loc/scl llegan a cero: glOrthof es degenerado. La HLE
-	// encuadra la geometría real del VBO en el viewport; no se inventan
-	// vértices, sólo se elige la ventana de visualización.
-	ajusteX, ajusteY, centroX, centroY := float32(1), float32(1), float32(0), float32(0)
-	if e.Proyeccion == matrizIdentidad() && count >= 2 {
-		var minX, maxX, minY, maxY float32
-		inicializado := false
-		for k := uint32(0); k < count; k++ {
-			off := k * 8
-			if vbo == nil {
-				off += dir
-			}
-			var vx, vy float32
-			if vbo != nil {
-				if uint64(off)+8 > uint64(len(vbo)) {
-					break
-				}
-				vx = math.Float32frombits(binary.LittleEndian.Uint32(vbo[off : off+4]))
-				vy = math.Float32frombits(binary.LittleEndian.Uint32(vbo[off+4 : off+8]))
-			} else {
-				if uint64(off)+8 > uint64(memoria.Tamano()) {
-					break
-				}
-				vx = math.Float32frombits(memoria.Leer32(off))
-				vy = math.Float32frombits(memoria.Leer32(off + 4))
-			}
-			if math.IsNaN(float64(vx)) || math.IsNaN(float64(vy)) {
-				continue
-			}
-			if !inicializado {
-				minX, maxX, minY, maxY, inicializado = vx, vx, vy, vy, true
-			} else {
-				if vx < minX {
-					minX = vx
-				}
-				if vx > maxX {
-					maxX = vx
-				}
-				if vy < minY {
-					minY = vy
-				}
-				if vy > maxY {
-					maxY = vy
-				}
-			}
-		}
-		if inicializado && maxX > minX && maxY > minY {
-			ajusteX = 1.8 / (maxX - minX)
-			ajusteY = 1.8 / (maxY - minY)
-			centroX, centroY = (minX+maxX)/2, (minY+maxY)/2
-		}
-	}
 	verts := make([][2]float32, 0, count)
 	for i := uint32(0); i < count; i++ {
 		off := (primero + i) * 8
@@ -256,10 +209,6 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 		wy := m[1]*x + m[5]*y + m[13]
 		if math.IsNaN(float64(wx)) || math.IsNaN(float64(wy)) {
 			continue
-		}
-		if ajusteX != 1 || ajusteY != 1 {
-			wx = (wx - centroX) * ajusteX
-			wy = (wy - centroY) * ajusteY
 		}
 		x, y = wx, wy
 		switch modo {

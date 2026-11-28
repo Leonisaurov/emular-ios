@@ -167,6 +167,13 @@ func TestOpcodesDelIPAReal(t *testing.T) {
 	}
 }
 
+func TestLdrInmediatoA32(t *testing.T) {
+	instr := (&Decodificador{}).Decodificar(0xE5943084)
+	if !instr.Valida || instr.Operacion != OperacionLDR || instr.Rn != 4 || instr.Rd != 3 {
+		t.Fatalf("ldr r3,[r4,#0x84] = %+v", instr)
+	}
+}
+
 func TestVFPCondicionF(t *testing.T) {
 	a32 := &Decodificador{}
 	// 0xF3087D17 = vmul.f32 d7, d8, d7 (capstone). No debe rechazarse.

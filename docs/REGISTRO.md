@@ -256,4 +256,24 @@
   sí contiene el nombre (offset 235.116) y `fread` entregó 242.797 bytes de
   `level0.sio2`. Siguiente vía: instrumentar el parser de `level0.sio2` donde
   se escriben esas cabeceras (sólo se escribió `+0x8C=1`, tabla tipo 1 con
-  `earth`) y corregir por qué no se registran objetos tipo 0. Sin fachadas.
+  `earth`) y corregir por qué no se registran objetos tipo 0. Sin fachadas。
+
+### 2026-11-28 07:30 — Parser de nivel: tablas de recursos tipo 0 vacías
+- Objetivo: identificar por qué `sio2ResourceGet` no encuentra `Sphere003`.
+- Hecho: el objeto de recursos en `0x1564E8` tiene `+0x84=0`, `+0x88=0`,
+  `+0x8C=1`, `+0x90=0x4DCD80` (una sola entrada, `earth`). Las rutinas que
+  incrementan esas tablas están en `0x38B44` (tipo 0), `0x38B68` (tipo 1),
+  etc.; la de tipo 1 sí se ejecutó, la de tipo 0 nunca. `level0.sio2` contiene
+  chunks con bytes de tipo `03 00` seguidos de `object/Sphere003` (offset
+  235.116) y `object/door3` (241.769), pero no se registran. Se descartó un
+  fallo de decodificación: `0xE5943084` es `ldr r3,[r4,#0x84]` y se decodifica
+  bien (`TestLdrInmediatoA32`). `sprintf` construye `sio2.cert` (ausente,
+  opcional), `level0.sio2` y las texturas correctamente.
+- Comando: `tcr ... go run ./cmd/des ... 0x38A70 0x38B48 4`,
+  `env IOS_DEBUG_SPRINTF=1 ...`, `env IOS_DEBUG_TABLA=1 ...`,
+  `tcr ... go test -p 1 ./...`.
+- Salida: tests `ok`; el parser sólo registró `earth`; sin `glDrawArrays`.
+- Estado: BLOQUEADO con evidencia. Siguiente vía: seguir el bucle que lee el
+  byte de tipo de cada chunk de `level0.sio2` y su llamada a la rutina de
+  `0x38B44`, para corregir por qué no se añaden objetos tipo 0.
+  No se inventan datos ni píxeles.

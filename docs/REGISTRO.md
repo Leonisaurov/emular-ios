@@ -1083,3 +1083,36 @@
   por la app. No hay una vía nueva identifiable con la evidencia
   disponible para esos tres puntos sin inventar comportamiento de la
   app; se entregan hallazgos y se sigue con el emulador funcional.
+
+### 2026-11-29 01:40 — Eventos UIKit tocan 0xAFFE0, nunca 0xAFF70
+- Objetivo: instrumentar escrituras de `0xAFF70`/`0xAFFE0` al entregar
+  `touchesBegan`/`touchesEnded` reales de UIKit y encontrar el HLE
+  ausente de la cadena target-action.
+- Hecho: el binario contiene `addTarget:action:forControlEvents:` y
+  `-[EAGLView touchesBegan:withEvent:]` (`0x796C`) /
+  `-[EAGLView touchesEnded:withEvent:]` (`0x7644`). Se entregaron ambos
+  mensajes a la vista real (con el evento a cero, porque no hay objeto
+  UITEvent modelado) retirando la fuerza de estado. La traza de
+  escrituras mostró:
+  `STATEW paso=0 ... aFF70=1077936128 aFFE0=0` y
+  `STATEW paso=10510296 pc=0xE6CC lr=0xE6C0 aFF70=1077936128
+  aFFE0=1339184`: el evento sí modifica `0xAFFE0` (la instrucción
+  `0xE6C8` hace `str r0,[pc,r3]` sobre esa dirección), pero `0xAFF70`
+  permanece en `3.0`. `ball_to_start` (`0xC630`) escribe `0xAFF80` y
+  `0xBDDb8`, no `0xAFF70`. Sin la fuerza de estado, a 11M pasos el
+  framebuffer quedó en `pixeles=0` y el PC en `_sio2WidgetRender`.
+  Se restauró la configuración estable (sin cambios de código).
+- Comando: `python3 .../lea.py 0xE6A0 0x50` y `... 0xC630 0x100`;
+  `env IOS_DEBUG_STATEW=1 tcr ... go run ./cmd/ipaejecutar ...
+  11000000`; búsqueda de selectores `addTarget`/`touches` en el IPA.
+- Salida: trazas `STATEW` anteriores; `framebuffer pixeles=0` sin
+  fuerza; `framebuffer pixeles=22889 trama=0xEAD7E28608615C61` tras
+  restaurar.
+- Estado: HECHO con evidencia nueva: la cadena UIKit sí escribe el
+  estado de interacción (`0xAFFE0`) pero no el estado de render
+  (`0xAFF70`), y el `addTarget:action:forControlEvents:` nunca se envía
+  en esta ejecución (`objc_msgSend` no lo registra). Siguiente vía
+  concreta: modelar el objeto `UITouch`/`UIEvent` con coordenadas para
+  que `touchesEnded:withEvent:` active el target-action del UIButton y
+  éste sí escriba `0xAFF70`. Hasta entonces no se retira la fuerza de
+  estado y no se afirma que el emulador esté terminado/perfecto.

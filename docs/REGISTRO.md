@@ -19,15 +19,15 @@
   con tests unitarios `TestDesplazamientoPorRegistroCero`,
   `TestLDRSBPreIndexadoConWriteback` y `TestLDRSBPostIndexado` en verde.
 - **Bloqueo**: a 10.342.417 pasos el IPA llama `blx r12` en `0x445F8` con
-  `r12=0`. La cadena trazada es: `sio2PhysicAddRigidBody` → `0x43410` (setter
-  que guarda en `objeto+0xC0`) → struct de pila `0x1125DCC` con palabra cero
-  donde debería estar la vtable; la función `0x44590` hace
-  `r0=[r3+0xC0]; r3=[r0]; r12=[r3+8]` y salta a cero. Sin `glDrawArrays` y
-  con `pixeles=0`.
-- **Siguiente vía concreta**: la vtable nula pertenece al objeto C++ local
-  cuyo constructor se omite en la rama de física; identificar ese constructor
-  (o la relocación que no instala su vtable) y corregirlo. No se ignora la
-  llamada ni se fija PC.
+  `r12=0`. El receptor `0xCB5FD0` es un objeto C++ con vtable `0xADB3C`
+  (cuyo método `+0xC` es el setter `0x43410`). Ese setter guardó en
+  `objeto+0xC0` el valor `0x1125DCC`, una struct de pila a la que
+  `sio2PhysicAddRigidBody` puso a cero sus cuatro primeras palabras en
+  `0x377B0` y cuyo constructor no instala vtable en esta ejecución. Sin
+  `glDrawArrays` y con `pixeles=0`.
+- **Siguiente vía concreta**: localizar el placement-new/constructor de esa
+  struct local en la rama de física y corregir por qué no se ejecuta; no se
+  ignora la llamada ni se fija PC.
 
 ## Entradas
 
@@ -457,3 +457,25 @@
   implementada`, `pixeles=0`.
 - Estado: HECHO con bloqueo acotado. Siguiente vía: constructor de la struct
   local en la rama de física. Instrumentación retirada.
+
+### 2026-11-28 12:00 — Identidad del receptor del `blx r12` nulo
+- Objetivo: precisar qué objeto tiene la vtable incompleta.
+- Hecho: el receptor `0xCB5FD0` no es Objective-C: su primera palabra
+  `0xADB3C` es una vtable C++ (`+0x0=0x43408`, `+0x4=0x433E0`,
+  `+0x8=0x433E4`, `+0xC=0x43410` = el setter que escribe `+0xC0`). El bloque
+  de argumentos `0x1125BAC` recibe `0x1125DCC` en `+0x48` desde el
+  inicializador `0x40F0` (`str r3,[lr,#0x48]`), y el setter lo copia a
+  `objeto+0xC0` en el paso 10.340.665. La struct `0x1125DCC` fue puesta a
+  cero en `0x377B0` por `sio2PhysicAddRigidBody` y **no recibe ninguna
+  otra escritura** antes del fallo: no se instala su vtable. La HLE no
+  introdujo este objeto (las únicas clases Objective-C son `EAGLView` y
+  `templateAppDelegate`).
+- Comando: `env IOS_DEBUG_VT3=1 tcr ... go run ./cmd/ipaejecutar ...
+  11000000`; `env IOS_DEBUG_WATCH=0x1125BF4 tcr ... go run ... 11000000`;
+  `tcr ... go run ./cmd/des ... 0xADB3C 0xADB5C 4`.
+- Salida: `VT3 ... obj=0xCB5FD0 isa=0xADB3C ...`; `WATCH ... dir=0x1125BF4
+  de=0x0 a=0x1125DCC pc=0x40F0 anterior=0x40F0`;
+  `CLASE img ... EAGLView / templateAppDelegate` solamente.
+- Estado: HECHO con bloqueo acotado. Siguiente vía: el constructor con
+  placement-new de `0x1125DCC` dentro de la rama de física; sin falsificar
+  la llamada. Instrumentación retirada.

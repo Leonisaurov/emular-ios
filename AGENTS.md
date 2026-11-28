@@ -96,10 +96,16 @@ Para cambios de UI, la verificación es obligatoria con CDP:
 `"errores": []`, `"ok": true` y exit 0. Para el motor: `make verificar` y
 `tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 ./...`.
 
-Parada de depuración: tras 2 hipótesis descartadas o ~20 tool-calls sin causa
-confirmada, se para, se consolida evidencia (comando, salida, hipótesis,
-archivos tocados) y se decide la siguiente vía con esa evidencia. No se
-relanza el mismo gate cambiando variables "a ver si ahora".
+Regla de depuración (revisada 2026-11-28 por decisión explícita del usuario):
+tras 2 hipótesis descartadas o ~20 tool-calls sin causa confirmada, **no se
+detiene el trabajo**: se consolida evidencia (comando, salida, hipótesis,
+archivos tocados) en el documento correspondiente y se continúa con una vía
+**distinta y concreta** en la misma sesión. Documentar no es cerrar. Sólo se
+termina la sesión cuando el usuario lo pide o cuando no queda ninguna vía
+nueva identifiable con la evidencia disponible; en ese caso se entregan la
+evidencia y la siguiente vía concreta, sin afirmar que está terminado. No se
+relanza el mismo gate cambiando variables "a ver si ahora": cada reintento
+debe probar una hipótesis nueva y distinta.
 
 ## 7. Toolchain y entorno
 

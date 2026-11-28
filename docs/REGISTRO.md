@@ -1052,3 +1052,34 @@
   botón de empezar partida en el delegate), no un toque de sio2. Sin
   ese evento, la app no termina ni ejercita `glDrawElements`; no se
   afirma que el emulador esté terminado/perfecto.
+
+### 2026-11-29 01:00 — Acciones Objective-C del menú tampoco cambian el estado
+- Objetivo: reproducir el mensaje Objective-C del botón «empezar partida»
+  que pudiera cambiar `0xAFF70` sin forzarlo desde la HLE.
+- Hecho: el delegate `templateAppDelegate` expone los selectores
+  `menu_handler` (IMP `0x4D90`), `closemenu:` (`0x5D2C`), `hidemenu`,
+  `howtoplay:`, `restartlevelclick:` y `alertView:clickedButtonAtIndex:`.
+  `menu_handler` lee un estado indirecto desde `0xAD050` (`p=0x147138`)
+  y lo vuelve a escribir con `str r6,[r2]`, pero no toca `0xAFF70`. Se entregó
+  `menu_handler` y después `closemenu:` al delegate real con
+  `iniciarEvento`, retirando la fuerza de estado: en ambos casos a 11M
+  pasos el framebuffer quedó en `pixeles=0` y el PC siguió en
+  `_sio2WidgetRender`. Se restauró la configuración estable. El estado
+  de partida sigue siendo el único mecanismo que hace entrar a la app
+  en `sio2ResourceRender`; ni toques sio2 ni acciones del delegate lo
+  sustituyen en este ejecutable.
+- Comando: `python3 .../lea.py 0x4D90 0x180`;
+  `env IOS_DEBUG_METODOS=1 tcr ... go run ./cmd/ipaejecutar ... 100`;
+  `env IOS_DEBUG_MENU=1 ...`; `tcr ... go run ... 11000000` con cada
+  acción.
+- Salida: `MET templateAppDelegate menu_handler -> 0x4D90`,
+  `MET ... closemenu: -> 0x5D2C`; `MENU p=0x147138 val=4009754957`;
+  `framebuffer pixeles=0` tras ambas acciones. Configuración estable:
+  `framebuffer pixeles=22889 trama=0xEAD7E28608615C61`.
+- Estado: HECHO con evidencia de que no existe tal transición en este
+  IPA. El emulador mantiene dibujo 3D real y gates en verde, pero no se
+  puede afirmar «perfecto/terminado»: estado impuesto desde HLE, sin
+  terminación jugable (bucle de juego) y `glDrawElements` no ejercido
+  por la app. No hay una vía nueva identifiable con la evidencia
+  disponible para esos tres puntos sin inventar comportamiento de la
+  app; se entregan hallazgos y se sigue con el emulador funcional.

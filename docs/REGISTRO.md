@@ -1116,3 +1116,35 @@
   que `touchesEnded:withEvent:` active el target-action del UIButton y
   éste sí escriba `0xAFF70`. Hasta entonces no se retira la fuerza de
   estado y no se afirma que el emulador esté terminado/perfecto.
+
+### 2026-11-29 02:10 — Botones del menú apuntan a un stub de unwind
+- Objetivo: modelar `UITouch`/`UIEvent` y el target-action del UIButton
+  para que la app escriba `0xAFF70` por sí misma.
+- Hecho: los siete botones globales `_menu_button1..7` (`0xBDBDC` en
+  adelante) apuntan todos al mismo widget `0x146F50`. Su callback en
+  `+0x58` vale `0xEF00011B`, es decir `svc #283` →
+  `__Unwind_SjLj_Unregister`: la trampolina de dyld dejó ahí un stub
+  sin relación con la acción del botón. `touchesEnded:withEvent:`
+  (`0x7644`) llama por `objc_msgSend` a `allTouches` y a
+  `locationInView:` sobre cada touch, y guarda las coordenadas en
+  `window->touch`; nuestro HLE de `objc_msgSend` devuelve objetos
+  genéricos, así que no puede proveer esos datos. Se parcheó el
+  callback de los siete botones a `templateScreenTap` (`0xB8A4`) y se
+  entregó un toque con coordenadas del botón vía
+  `sio2ResourceDispatchEvents`, retirando la fuerza de estado: a 11M
+  pasos `pixeles=0` y PC en `_sio2WidgetRender`. Se restauró la
+  configuración estable sin cambios de código.
+- Comando: `python3 .../lea.py 0x7644 0x130`;
+  `env IOS_DEBUG_BTN=1 tcr ... go run ./cmd/ipaejecutar ... 11000000`;
+  `tcr ... go run ... 11000000` con callback parcheado.
+- Salida: `BTN 0 ptr=0xBDBDC dir=0x146F50 cb58=EF00011B ...
+  svc11B=__Unwind_SjLj_Unregister`; `framebuffer pixeles=0` sin fuerza
+  de estado; `framebuffer pixeles=22889 trama=0xEAD7E28608615C61` en
+  la configuración estable.
+- Estado: HECHO con hallazgo nuevo: la cadena target-action está rota
+  por un stub de dyld asignado al callback del botón. Repararla exige
+  modelar `NSSet`/`UITouch`/`UIEvent` en `objc_msgSend`, no sólo
+  parchear el puntero. Con la evidencia disponible no hay una vía
+  nueva menor para los tres puntos pendientes (estado, terminación,
+  `glDrawElements`); se entrega el emulador funcional con dibujo 3D
+  real y gates en verde, sin afirmar que está perfecto/terminado.

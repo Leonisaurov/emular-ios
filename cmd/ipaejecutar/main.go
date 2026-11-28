@@ -93,6 +93,7 @@ func main() {
 	spDesbordes := 0
 	spBajo := 0
 	pcEnPila := 0
+	spPrev := m.Registros.R[13]
 	spInicial := m.Registros.R[13]
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
@@ -145,6 +146,20 @@ func main() {
 		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc == 0x9EBA0 {
 			fmt.Printf("entrada cert desde=0x%X lr=0x%X r0=0x%X sp=0x%X\n",
 				anterior, m.Registros.R[14], m.Registros.R[0], m.Registros.R[13])
+		}
+		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9EC20 && pc <= 0x9ECE0 {
+			fmt.Printf("tramo pc=0x%X hw=0x%X cpsr=0x%X sp=0x%X lr=0x%X paso=%d\n",
+				pc, m.Memoria.Leer16(pc), m.Registros.CPSR, m.Registros.R[13], m.Registros.R[14], i)
+		}
+		if os.Getenv("IOS_DEBUG_LOOP") != "" && i > 781600 && i < 781730 && m.Registros.R[13] != spPrev {
+			fmt.Printf("SPini paso=%d pc=0x%X desde=0x%X %#X -> %#X\n",
+				i, pc, anterior, spPrev, m.Registros.R[13])
+			spPrev = m.Registros.R[13]
+		}
+		if os.Getenv("IOS_DEBUG_LOOP") != "" && i > 783000 && m.Registros.R[13] != spPrev {
+			fmt.Printf("SP paso=%d pc=0x%X desde=0x%X %#X -> %#X\n",
+				i, pc, anterior, spPrev, m.Registros.R[13])
+			spPrev = m.Registros.R[13]
 		}
 		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9F0FC && pc <= 0x9F126 {
 			fmt.Printf("acel pc=0x%X hw=0x%X r0=0x%X r1=0x%X r4=0x%X r5=0x%X r6=0x%X [r5]=0x%X\n",

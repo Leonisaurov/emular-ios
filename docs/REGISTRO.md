@@ -727,3 +727,22 @@
 - Estado: HECHO con evidencia de que ni siquiera con `glOrthof` real hay
   dibujo: el bloqueo está en el cálculo de cámara de la app, no en el
   viewport. Instrumentación retirada; emulador estable y documentado.
+
+### 2026-11-28 17:30 — Saneado de frustum no finito: sin efecto observable
+- Objetivo: emular el estado finito de cámara saneando los campos `Inf/NaN`.
+- Hecho: se desensambló `sio2CameraUpdateFrustum` (`0x32874`): transforma
+  las esquinas del frustum con las matrices en `camera+0xAC/+0xB0` y VFP;
+  no escribe directamente campos de `camera` con stores inmediatos, por lo que
+  interceptar su prólogo y rellenar los campos no reproduce su semántica.
+  Se probó sanear desde la HLE los campos `+0x58..+0xA8` no finitos a cero en
+  cada SVC: el framebuffer siguió en `pixeles=31192` (sin cambio),
+  confirmando que la app vuelve a calcular/escribir esos valores en cada cuadro.
+  Se restauró la configuración estable.
+- Comando: `tcr ... go run ./cmd/ipaejecutar ... 11000000`.
+- Salida: `framebuffer pixeles=31192 trama=0xE484C8EC2D133345`,
+  `resultado=en-ejecucion`; tests, `make verificar`, CDP y engine-check en
+  verde (un reintento por intermitencia).
+- Estado: HECHO con bloqueo confirmado: hace falta reimplementar la
+  transformación VFP completa de `sio2CameraUpdateFrustum`, no basta con
+  sanear datos. Sin ello no se puede retirar el encuadre por VBO sin perder
+  el dibujo. Se mantiene el emulador funcional y documentado.

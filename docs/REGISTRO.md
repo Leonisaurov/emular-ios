@@ -19,10 +19,11 @@
   luego salta a `PC=0x0` con `SP=0x14` desde `0x7D9BC`, en
   `ldm sp!,{r4,r5,r6,r7,pc}` con la base de marco a cero. No se inventan
   píxeles ni se fija el PC a mano.
-- **Siguiente vía concreta**: rastrear quién pone `r7=0x58` (frame pointer)
-  antes de `0x7D9B0`: instrumentar la escritura de SP/r7 en la ventana
-  871.300–871.430 y ampliar la semántica HLE de `__Unwind_SjLj_*` si el
-  desenrollado es el origen; después buscar `glDrawArrays` en el bucle real.
+- **Siguiente vía concreta**: rastrear el origen del puntero de pool
+  `0x7D9B8` (entrada 03:30): inspeccionar la resolución de la trampolina
+  `0x9F858` / GOT `0xAD400` y los valores devueltos por el asignador de la
+  app antes de `0x54A40`. Con un pool válido, continuar hasta `glDrawArrays`
+  y píxeles > 0. No se fija PC ni se rellena el framebuffer.
 
 ## Entradas
 
@@ -126,6 +127,28 @@
   `"errores": []`, `"ok": true`.
 - Estado: HECHO. El IPA de referencia no dibuja aún píxeles; la vía restante
   está descrita en `Estado actual`.
+
+### 2026-11-28 03:30 — Puntero de pool inválido corrompe `__TEXT`
+- Objetivo: explicar el salto a `PC=0x0` con `SP=0x14` en el paso 871.428.
+- Hecho: instrumentación acotada mostró que en `0x7D9B8` (que en el binario
+  contiene `ldm sp!,{r8,r10,r11}`) se escribió `0x0007DA40`. El escritor es
+  `str r3,[r0]` en `0x54A64`, dentro de `btPoolAllocator::btPoolAllocator`:
+  inicializa una lista enlazada sobre un bloque de memoria cuyo puntero base
+  llega en `R0`. En las tres entradas observadas a `0x54A40`, `R0` valía
+  `0x2A8000`, `0x50000` y `0x88000` (válidos), pero en la entrada que corrompe
+  el código vale `0x7D9B8`, dentro de `__TEXT`. El llamador está en `0x3E56C`
+  (`bl` a la trampolina `0x9F858`, que carga su IMP desde la GOT `0xAD400`);
+  `LR=0x3E570` al momento de la escritura. La instrucción corrompida deja
+  `SP=0` y el `ldm sp!,{r4,r5,r6,r7,pc}` siguiente carga `PC=0`.
+- Comando: `env IOS_DEBUG_SP=1 tcr ... go run ./cmd/ipaejecutar ... 900000`;
+  `env IOS_DEBUG_WRITE=1 tcr ... go run ./cmd/ipaejecutar ... 900000`;
+  `tcr ... go run ./cmd/des ... 0x54A40 0x54A70 4` y
+  `... 0x3E540 0x3E580 4`
+- Salida: `SP bajo rast pc=0x7D9BC desde=0x7D9B8 0X325D9C -> 0X0 ... op=0x7DA40`;
+  `str texto pc=0x54A64 dir=0x7D9B8 valor=0x7DA40`;
+  `pool pc=0x54A40 r0=0x2A8000/0x50000/0x88000`.
+- Estado: BLOQUEADO con evidencia y vía concreta; la instrumentación temporal
+  fue retirada y el árbol quedó limpio en el commit `1efbd34`.
 
 ### 2026-11-28 01:50 — Registro continuo añadido al AGENTS del proyecto
 - Objetivo: que el agente documente todo el tiempo qué hace y cómo, no solo al

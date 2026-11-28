@@ -9,7 +9,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"math"
 	"sort"
 	"strings"
 
@@ -357,57 +356,7 @@ func (m *Maquina) Ejecutar(maxPasos int) error {
 	return nil
 }
 
-func (m *Maquina) sanearFrustum() {
-	if m.Memoria.Tamano() <= 0x110000 {
-		return
-	}
-	sio2 := m.Memoria.Leer32(0xBDBD0)
-	if sio2 == 0 {
-		return
-	}
-	cam := m.Memoria.Leer32(sio2 + 0x1BC)
-	if cam == 0 {
-		return
-	}
-	noFinito := false
-	for off := uint32(0x4C); off <= 0xA8; off += 4 {
-		v := math.Float32frombits(m.Memoria.Leer32(cam + off))
-		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
-			noFinito = true
-			break
-		}
-	}
-	if !noFinito {
-		return
-	}
-	for _, base := range []uint32{m.Memoria.Leer32(cam + 0xAC), m.Memoria.Leer32(cam + 0xB0)} {
-		fin, alguno := true, false
-		for k := uint32(0); k < 16; k++ {
-			v := math.Float32frombits(m.Memoria.Leer32(base + k*4))
-			if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
-				fin = false
-			}
-			if v != 0 {
-				alguno = true
-			}
-		}
-		if !fin || !alguno {
-			return
-		}
-	}
-	for p, plano := range [6][4]float32{
-		{1, 0, 0, 2000}, {-1, 0, 0, 2000},
-		{0, 1, 0, 2000}, {0, -1, 0, 2000},
-		{0, 0, 1, 2000}, {0, 0, -1, 2000},
-	} {
-		for k, v := range plano {
-			m.Memoria.Escribir32(cam+0x4C+uint32(p*4+k)*4, math.Float32bits(v))
-		}
-	}
-}
-
 func (m *Maquina) atenderSVC(numero uint32) {
-	m.sanearFrustum()
 	if m.Memoria.Tamano() > 0x110000 {
 		// El juego vuelve al menú entre cuadros; el entorno no entrega
 		// toques, así que se mantiene el estado de partida.

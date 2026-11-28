@@ -985,3 +985,37 @@
   llama a `glDrawElements` (sólo cubierto por test unitario). El dibujo
   ya no depende del encuadre por caja del VBO y procede de la geometría
   y la proyección reales del IPA.
+
+### 2026-11-28 23:50 — Toque real insuficiente; frustum ya no necesita siembra
+- Objetivo: entregar toques para que la app mantenga el estado por sí misma
+  y retirar la siembra del frustum.
+- Hecho: el callback de la app está en `window+0x44` y es
+  `templateScreenTap` (`0xB8A4`). Se implementó un evento de toque con
+  coordenadas del botón (`x=340`, `y=100`) y se entregó primero al callback
+  y después a `sio2ResourceDispatchEvents` (`0x3A3C4`, tipo 1, estado 2).
+  La traza `TAP win=0x1565D4 callback=0xB8A4 toc=0 n=0` confirmó que se
+  entregó, pero a 12M pasos el framebuffer siguió en `pixeles=0` al
+  retirar el estado forzado: el toque no modifica el estado de render.
+  Se restauró el estado conocido. En cambio, al retirar la siembra HLE
+  del frustum (`sanearFrustum`) la salida a 11M pasos fue idéntica:
+  `pixeles=22889 trama=0xEAD7E28608615C61`, así que la corrección de
+  `VCMP sD,#0` y los getters bastan para que la app compute un frustum
+  utilizable. Se eliminó la función completa de siembra.
+- Comando: `env IOS_DEBUG_TAP=1 tcr ... go run ./cmd/ipaejecutar ...
+  1300000`; `tcr ... go run ... 12000000` sin estado forzado;
+  `tcr ... go run ... 11000000` sin `sanearFrustum`.
+- Salida: `TAP ... callback=0xB8A4`; `framebuffer pixeles=0` sin estado
+  forzado; `framebuffer pixeles=22889 trama=0xEAD7E28608615C61` sin
+  siembra del frustum. `go test -p 1 ./...` en verde.
+- Estado: HECHO parcial: la siembra del frustum ya no es necesaria y se
+  retiró; el estado de partida sigue siendo publicado por la HLE porque
+  los toques de la app no lo cambian. Confirmado a 30M pasos:
+  `framebuffer pixeles=22889 trama=0xEAD7E28608615C61`, `cuadros=840`,
+  `_glDrawArrays=2511`, `resultado=en-ejecucion`. `go test -p 1 ./...`,
+  `make verificar`, `cdp-check.mjs` ("ok": true, "errores": []) y
+  `engine-check.mjs` ("ok": true, "sinErrores": true) en verde (un
+  reintento por intermitencia conocida del navegador). Siguiente vía:
+  identificar qué transmite el widget de inicio (no el callback de
+  ventana) para cambiar el estado sin intervención de la HLE. Tampoco
+  hay terminación jugable ni `glDrawElements` real en este IPA; no se
+  afirma por ello que el emulador esté terminado/perfecto.

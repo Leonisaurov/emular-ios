@@ -15,15 +15,15 @@
   `glClearColor`, `glBindBuffer`, `glBufferData`, `glEnableClientState`).
   Tests: `go test -p 1 ./cpu ./maquina ./core ./loader ./platform` en `ok`.
 - **Bloqueo**: `framebuffer pixeles=0`: se limpia el framebuffer pero todavía
-  no se alcanza `glDrawArrays`. La ejecución avanza hasta ~872.000 pasos y
-  luego salta a `PC=0x0` con `SP=0x14` desde `0x7D9BC`, en
-  `ldm sp!,{r4,r5,r6,r7,pc}` con la base de marco a cero. No se inventan
-  píxeles ni se fija el PC a mano.
-- **Siguiente vía concreta**: rastrear el origen del puntero de pool
-  `0x7D9B8` (entrada 03:30): inspeccionar la resolución de la trampolina
-  `0x9F858` / GOT `0xAD400` y los valores devueltos por el asignador de la
-  app antes de `0x54A40`. Con un pool válido, continuar hasta `glDrawArrays`
-  y píxeles > 0. No se fija PC ni se rellena el framebuffer.
+  no se alcanza `glDrawArrays`. Tras reubicar el heap y admitir saltos por
+  tabla, la ejecución llega a ~1.080.000 pasos; el constructor
+  `btPoolAllocator` (`0x54A64`) vuelve a escribir en `__TEXT` porque la app
+  usa arenas fijas (`0x2A8000`, `0x88000`, `0x3D428`) que se solapan con el
+  código en nuestro mapa de memoria. No se inventan píxeles ni se fija PC.
+- **Siguiente vía concreta**: modelar el asignador de arenas del juego (las
+  tres bases fijas y suavizado de solapamiento con `__TEXT`) o cargar esas
+  arenas como segmentos de datos propios antes de ejecutar; después continuar
+  hasta `glDrawArrays` y píxeles > 0.
 
 ## Entradas
 
@@ -149,6 +149,23 @@
   `pool pc=0x54A40 r0=0x2A8000/0x50000/0x88000`.
 - Estado: BLOQUEADO con evidencia y vía concreta; la instrumentación temporal
   fue retirada y el árbol quedó limpio en el commit `1efbd34`.
+
+### 2026-11-28 04:00 — Heap por encima de los segmentos y saltos por tabla
+- Objetivo: evitar que las asignaciones HLE sobrescriban `__TEXT` y admitir
+  los saltos por tabla de la app.
+- Hecho: (1) `baseHeap(imagen, tamano)` coloca el asignador bump 64 KiB por
+  encima del final de los segmentos; con imágenes pequeñas conserva `0x2000`.
+  Se añadió `TestHeapPorEncimaDeSegmentos`. (2) `verificarDatos` permitía
+  ADD/MOV a PC; capstone identificó `0x908FF101` como `addls pc,pc,r1,lsl #2`
+  en `sio2ResourceAdd`. Se aceptó ese patrón y se aplicó interworking en
+  `ejecutarDatos`. Se añadió `TestAddPCDesplazamientoRegistro`.
+- Comando: `tcr ... go test -p 1 ./...` y
+  `tcr ... go run ./cmd/ipaejecutar ... 3000000`
+- Salida: tests `ok`; el IPA avanzó de 872.415 a 1.080.030 pasos, con
+  `glClear`/`glBufferData` y `trama_hash=0x4F2D9F141EEDA325`. `make verificar`,
+  CDP (`ok: true`) y engine-check (`ok: true`) en verde.
+- Estado: HECHO. Siguiente vía: arenas fijas con solapamiento de código,
+  descrita en `Estado actual`.
 
 ### 2026-11-28 01:50 — Registro continuo añadido al AGENTS del proyecto
 - Objetivo: que el agente documente todo el tiempo qué hace y cómo, no solo al

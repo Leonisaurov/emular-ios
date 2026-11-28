@@ -58,68 +58,68 @@ type Maquina struct {
 	Diag      *core.RegistroEventos
 	Imagen    *loader.Imagen
 
-	Estado     core.Estado
-	Pasos      uint64
-	Cargas     uint64
-	SVCs       []uint32
-	Mensajes   []string
-	Marcos      map[string]string
-	Resoluciones []loader.ResolucionDyld
-	Dependencias []loader.ResolucionDyld
-	Trampolinas  map[uint32]string // número SVC (>= SvcDyldBase) -> símbolo
-	SvcReales    map[string]uint32 // símbolo -> número SVC definitivo
-	StubDirs     map[string]uint32 // símbolo -> dirección de su trampolina
-	Ligadas      map[string]bool   // enlace perezoso ya realizado
-	Enlaces      map[string]string // dyld: símbolo -> "0xDIR/proveedor"
-	HLE          EstadoHLE         // estado real de los proveedores de framework
-	Recursos     map[string][]byte // recursos del bundle IPA, por nombre de entrada
-	SaltoObjC    uint32            // IMP real al que debe saltar objc_msgSend
-	eventoRetorno uint32           // stub svc #11 / bx lr para volver de un evento UI
-	EventoActivo   bool             // hay un evento HLE en curso
-	EventoPreserva bool             // el evento debe restaurar el marco al terminar
+	Estado         core.Estado
+	Pasos          uint64
+	Cargas         uint64
+	SVCs           []uint32
+	Mensajes       []string
+	Marcos         map[string]string
+	Resoluciones   []loader.ResolucionDyld
+	Dependencias   []loader.ResolucionDyld
+	Trampolinas    map[uint32]string // número SVC (>= SvcDyldBase) -> símbolo
+	SvcReales      map[string]uint32 // símbolo -> número SVC definitivo
+	StubDirs       map[string]uint32 // símbolo -> dirección de su trampolina
+	Ligadas        map[string]bool   // enlace perezoso ya realizado
+	Enlaces        map[string]string // dyld: símbolo -> "0xDIR/proveedor"
+	HLE            EstadoHLE         // estado real de los proveedores de framework
+	Recursos       map[string][]byte // recursos del bundle IPA, por nombre de entrada
+	SaltoObjC      uint32            // IMP real al que debe saltar objc_msgSend
+	eventoRetorno  uint32            // stub svc #11 / bx lr para volver de un evento UI
+	EventoActivo   bool              // hay un evento HLE en curso
+	EventoPreserva bool              // el evento debe restaurar el marco al terminar
 	continuacion   struct {
 		pc, lr, sp uint32
 		reg        [16]uint32
 		thumb      bool
 	}
-	pilaEvento uint32 // región de pila propia para el evento
-	heap       uint32 // asignador bump para _malloc
+	pilaEvento  uint32 // región de pila propia para el evento
+	heap        uint32 // asignador bump para _malloc
 	UltimoError string
 	terminada   bool
 }
 
 // Instantanea es la serialización canónica del estado observable.
 type Instantanea struct {
-	Estado        string            `json:"estado"`
-	Modo          string            `json:"modo"`
-	Pasos         uint64            `json:"pasos"`
-	Cargas        uint64            `json:"cargas"`
-	PC            string            `json:"pc"`
-	CPSR          string            `json:"cpsr"`
-	Banderas      string            `json:"banderas"`
-	Registros     [16]string        `json:"registros"`
-	Registros64   [31]string        `json:"registros64"`
-	PC64          string            `json:"pc64"`
-	Desensamblado string            `json:"desensamblado"`
-	Simbolos      map[string]string `json:"simbolos"`
-	Eventos       []core.Evento     `json:"eventos"`
-	SVCs          []uint32          `json:"svcs"`
-	Mensajes      []string          `json:"mensajes"`
-	Marcos        map[string]string          `json:"marcos"`
-	Resoluciones  []loader.ResolucionDyld    `json:"resoluciones"`
-	Dependencias  []loader.ResolucionDyld    `json:"dependencias"`
-	Resueltas     int                        `json:"resueltas"`
-	DyldStubs     map[string]string          `json:"dyld_stubs"`
-	Enlaces       map[string]string          `json:"enlaces"`
-	Ligadas       []string                   `json:"ligadas"`
-	HLE           EstadoHLE                  `json:"hle"`
-	Recursos      int                        `json:"recursos"`
-	BytesRecursos int                        `json:"bytes_recursos"`
-	TramaHash     uint64                     `json:"trama_hash"`
-	Pixeles       int                        `json:"pixeles"`
-	Icono         string                     `json:"icono"`
-	Error         string                     `json:"error"`
-	Terminada     bool              `json:"terminada"`
+	Estado        string                  `json:"estado"`
+	Modo          string                  `json:"modo"`
+	Pasos         uint64                  `json:"pasos"`
+	Cargas        uint64                  `json:"cargas"`
+	PC            string                  `json:"pc"`
+	CPSR          string                  `json:"cpsr"`
+	Banderas      string                  `json:"banderas"`
+	Registros     [16]string              `json:"registros"`
+	Registros64   [31]string              `json:"registros64"`
+	PC64          string                  `json:"pc64"`
+	Desensamblado string                  `json:"desensamblado"`
+	Simbolos      map[string]string       `json:"simbolos"`
+	Eventos       []core.Evento           `json:"eventos"`
+	SVCs          []uint32                `json:"svcs"`
+	Mensajes      []string                `json:"mensajes"`
+	Marcos        map[string]string       `json:"marcos"`
+	Resoluciones  []loader.ResolucionDyld `json:"resoluciones"`
+	Dependencias  []loader.ResolucionDyld `json:"dependencias"`
+	Resueltas     int                     `json:"resueltas"`
+	DyldStubs     map[string]string       `json:"dyld_stubs"`
+	Enlaces       map[string]string       `json:"enlaces"`
+	Ligadas       []string                `json:"ligadas"`
+	HLE           EstadoHLE               `json:"hle"`
+	Recursos      int                     `json:"recursos"`
+	BytesRecursos int                     `json:"bytes_recursos"`
+	TramaHash     uint64                  `json:"trama_hash"`
+	Pixeles       int                     `json:"pixeles"`
+	Icono         string                  `json:"icono"`
+	Error         string                  `json:"error"`
+	Terminada     bool                    `json:"terminada"`
 }
 
 // Nueva crea una máquina con memoria plana y registro de eventos propios.
@@ -166,7 +166,7 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	} else {
 		m.pilaEvento = m.Memoria.Tamano() / 2
 	}
-	m.heap = 0x2000 // región de heap simulada, lejos del código y de los datos
+	m.heap = baseHeap(m.Imagen, m.Memoria.Tamano()) // tras los segmentos, nunca sobre el código
 	m.UltimoError = ""
 	m.terminada = false
 	m.CPU = cpu.NuevoInterpretador(m.Registros, m.Memoria, m.Diag)
@@ -197,6 +197,7 @@ func (m *Maquina) Cargar(datos []byte) error {
 		return fmt.Errorf("maquina: aplicar imagen: %w", err)
 	}
 	m.Imagen = imagen
+	m.heap = baseHeap(imagen, m.Memoria.Tamano())
 	m.Registros.R[15] = imagen.Entrada
 	m.CPU.Thumb = imagen.Modo == "thumb16"
 	m.CPU64.Reg.PC = uint64(imagen.Entrada)
@@ -214,6 +215,25 @@ func (m *Maquina) CargarRecursos(recursos map[string][]byte) {
 	for nombre, contenido := range recursos {
 		m.Recursos[nombre] = contenido
 	}
+}
+
+// baseHeap sitúa el asignador bump por encima de todos los segmentos de la
+// imagen. Un heap fijo en 0x2000 crecía hasta __TEXT y las asignaciones
+// sobrescribían el código de la app (observado en 0x43D30 y 0x7D9B8).
+func baseHeap(imagen *loader.Imagen, tamano uint32) uint32 {
+	var fin uint64
+	if imagen != nil {
+		for dir, segmento := range imagen.Segmentos {
+			if uint64(dir)+uint64(len(segmento)) > fin {
+				fin = uint64(dir) + uint64(len(segmento))
+			}
+		}
+	}
+	base := uint32(0x2000)
+	if fin > 0 && fin+0x10000 < uint64(tamano) {
+		base = uint32((fin + 0x10003) &^ 3)
+	}
+	return base
 }
 
 // FinalizarEvento cierra un evento cooperativo y restaura el marco de la app.

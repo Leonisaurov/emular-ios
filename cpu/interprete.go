@@ -306,6 +306,12 @@ func (i *Interpretador) ejecutarDatos(instr Instruccion, pcOperando uint32) {
 		if os.Getenv("IOS_DEBUG_GL") != "" && instr.Rd == 15 && resultado > 0xAD000 {
 			fmt.Fprintf(os.Stderr, "MOV-PC a 0x%X desde operación 0x%X\n", resultado, instr.Operacion)
 		}
+		if instr.Rd == 15 {
+			// Salto por tabla: el bit 0 del resultado selecciona estado,
+			// igual que en BX o en una carga de PC desde la pila.
+			i.Thumb = resultado&1 != 0
+			resultado &^= 1
+		}
 		i.Registros.R[instr.Rd] = resultado
 	}
 	if !instr.ActualizarFlags {

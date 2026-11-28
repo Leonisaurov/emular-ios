@@ -404,7 +404,9 @@ func verificarDatos(opcode uint32, s bool, rn, rd uint8) string {
 		}
 		return ""
 	}
-	if rd == 15 {
+	// ADD/MOV a PC son patrones legítimos de tabla de saltos (pc = pc + rX*4).
+	// El resto de las escrituras en PC siguen fuera del subconjunto.
+	if rd == 15 && opcode != 0x4 && opcode != 0xD {
 		return "escritura en PC desde procesamiento de datos"
 	}
 	if (opcode == 0xD || opcode == 0xF) && rn != 0 {

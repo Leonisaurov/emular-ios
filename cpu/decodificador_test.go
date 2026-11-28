@@ -167,6 +167,16 @@ func TestOpcodesDelIPAReal(t *testing.T) {
 	}
 }
 
+func TestAddPCDesplazamientoRegistro(t *testing.T) {
+	a32 := &Decodificador{}
+	// 0x908FF101 = addls pc, pc, r1, lsl #2 (tabla de saltos).
+	instr := a32.Decodificar(0x908FF101)
+	if !instr.Valida || instr.Operacion != OperacionADD || instr.Rd != 15 ||
+		instr.Rn != 15 || instr.Rm != 1 || instr.Condicion != 0x9 {
+		t.Fatalf("ADDLS pc, pc, r1 = %+v", instr)
+	}
+}
+
 func TestVFPPila(t *testing.T) {
 	a32 := &Decodificador{}
 	push := a32.Decodificar(0xED2D8B10) // vpush {d8-d15}

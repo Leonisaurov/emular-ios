@@ -587,6 +587,30 @@ func TestEventoTemporizadorPreservaMarco(t *testing.T) {
 	}
 }
 
+func TestHeapPorEncimaDeSegmentos(t *testing.T) {
+	m := Nueva(0x100000)
+	imagen := &loader.Imagen{
+		Entrada:   0x1000,
+		Segmentos: map[uint32][]byte{0x1000: make([]byte, 0x20000)},
+	}
+	m.Imagen = imagen
+	m.heap = baseHeap(imagen, m.Memoria.Tamano())
+	if m.heap <= 0x21000 {
+		t.Fatalf("heap=0x%X, debe quedar por encima de 0x21000", m.heap)
+	}
+	m.Registros.R[0] = 0x100
+	if err := m.Llamar("_malloc"); err != nil {
+		t.Fatalf("malloc: %v", err)
+	}
+	if dir := m.Registros.R[0]; dir < 0x21000 {
+		t.Fatalf("malloc devolvió 0x%X dentro del código", dir)
+	}
+	// La imagen pequeña de un demo conserva el heap bajo.
+	if baseHeap(&loader.Imagen{Segmentos: map[uint32][]byte{0x8000: make([]byte, 0x28)}}, 0x10000) != 0x2000 {
+		t.Fatal("demo pequeño no debe desplazar el heap")
+	}
+}
+
 func TestOperatorNewHLE(t *testing.T) {
 	m := Nueva(0x10000)
 	heapInicial := m.heap

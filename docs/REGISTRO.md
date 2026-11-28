@@ -907,3 +907,39 @@
   los objetos que `sio2ResourceCull` marca como inactivos antes del
   render, partiendo de los 14/17 `glDrawArrays` actuales, sin inventar
   geometría ni píxeles. Instrumentación retirada; emulador estable.
+
+### 2026-11-28 22:30 — Los glDrawArrays reales son widgets 2D, no la escena 3D
+- Objetivo: emular el estado de objetos que `sio2ResourceCull` consume
+  para que la app renderice su escena 3D con proyección y frustum reales.
+- Hecho: `sio2ResourceCull` (`0x38944`) sólo calcula distancias que guarda
+  en `object+0x48`; el descarte está en `sio2ResourceRender` (`0x38F94`):
+  exige `flags & 1` en `object+0x6C` y `dist != 0`. Pero la traza de cada
+  `glDrawArrays` dio `DRAWSITE lr=0x3D21C pc=0x147270 r0=0x6 r2=4`:
+  ese LR está dentro de `_sio2WidgetRender` (`0x3D0DC`), que dibuja un
+  quad fijo de 4 vértices. Ni `sio2ResourceRender` (`0x38ED0`) ni
+  `sio2ObjectRender` (`0x35C98`) se alcanzan: en la rama de render de la
+  app (`0xCD70`) compara `vldr s14,[r4]` con cero y `r4=0xAFF70` vale
+  `3.0` (`40400000`) desde el inicio (`STATE paso=0 ... valor=40400000`),
+  con lo que salta a `0xCD98`. Es decir: el dibujo verificado hasta ahora
+  son los widgets 2D de la app, no los objetos 3D.
+  Se probó forzar `0xAFF70=0` desde la HLE y repetir la cadena completa
+  (getters GL, matrices finitas, frustum saneado y consulta de frustum
+  respondida): `framebuffer pixeles=0`, sin que aparezcan los render
+  3D. No se falsificaron píxeles ni se fijó PC; se restauró la
+  configuración estable.
+- Comando: `python3 .../lea.py 0x38944 0x1C0`; `python3 .../lea.py
+  0xCD30 0x80`; `env IOS_DEBUG_DRAWSITE=1 tcr ... go run
+  ./cmd/ipaejecutar ... 13000000`; `env IOS_DEBUG_STATE=1 ...`;
+  `tcr ... go run ... 11000000` con la cadena completa.
+- Salida: `DRAWSITE lr=0x3D21C pc=0x147270 r0=0x6 r2=4`;
+  `RENDER paso=10523795 r4=0xAFF70 valor=40400000 float=3.000000`;
+  `STATE paso=0 ... valor=40400000`; `framebuffer pixeles=0` con la
+  cadena completa. Tras restaurar: 30M pasos, `framebuffer
+  pixeles=31192 trama=0xE484C8EC2D133345`, `resultado=en-ejecucion`,
+  `make verificar`, CDP y engine-check en verde.
+- Estado: HECHO con hallazgo importante y bloqueo acotado: el render 3D
+  está desactivado por un estado de la app (`0xAFF70=3.0`), no por el
+  frustum. Siguiente vía: emular `sio2StateSet`/el intérprete de recursos
+  que debe poner a cero ese estado antes del primer cuadro, y sólo
+  entonces reevaluar `sio2ResourceRender` con proyección real. Hasta
+  entonces no puede afirmarse que el emulador dibuja la escena del IPA.

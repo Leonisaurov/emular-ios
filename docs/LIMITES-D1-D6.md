@@ -399,8 +399,14 @@ acceso bajo 0x141 desde PC 0x9F122 base=0x1 delta=320 thumb=true
   en `0x9F022`: la instrumentación confirma `sio2 vecino 0xBDBD0 = 0x1`, es
   decir, el singleton ya se publica. El siguiente `BLX` en `0x9F030` calcula
   un destino fuera de `__TEXT` (`0x203C914`), que es el bloqueo actual; la
-  vía es corregir ese inmediato, no falsificar el render. No se afirma imagen
-  visible ni app jugable. El proyecto no elude FairPlay (`LEGAL.md`).
+  vía es corregir ese inmediato, no falsificar el render.
+- **Extensión de signo del BLX corregida**: el bit de signo del inmediato de
+  25 bits es `S` (bit 24), no el bit 25. Con `imm -= 1<<25` cuando `S=1`, el
+  `BLX` de `0x9F030` pasa de `0x203C914` (datos) a `0x3C914` (`__TEXT`). La
+  ejecución continúa y aparece una nueva llamada real (`_strrchr`), con
+  16 enlaces dyld, antes de detenerse en `0x9889E1` (otro salto a datos). Ése
+  es el bloqueo actual. No se afirma imagen visible ni app jugable. El
+  proyecto no elude FairPlay (`LEGAL.md`).
 
 
 ```

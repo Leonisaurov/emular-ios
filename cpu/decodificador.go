@@ -1090,8 +1090,9 @@ func decodificarThumb(palabra uint32) Instruccion {
 			imm10L := uint32((segunda >> 1) & 0x3FF)
 			imm := int32((bitS << 24) | (i1 << 23) | (i2 << 22) |
 				(imm10H << 12) | (imm10L << 2))
-			if imm&(1<<25) != 0 {
-				imm -= 1 << 26
+			// El inmediato tiene 25 bits: S (bit 24) es el signo.
+			if imm&(1<<24) != 0 {
+				imm -= 1 << 25
 			}
 			return Instruccion{
 				Operacion:       OperacionBLX,

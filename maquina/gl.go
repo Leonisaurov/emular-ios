@@ -124,6 +124,45 @@ func (e *EstadoHLE) punto(x, y float32) {
 
 // glDrawArrays lee count vértices de dos floats desde la dirección que la
 // propia app pasó a glVertexPointer. Sólo dibuja lo que hay en memoria.
+// pixNDC convierte coordenadas de recorte a píxel del framebuffer.
+func (e *EstadoHLE) pixNDC(x, y float32) (int, int) {
+	px := int(x*float32(e.Ancho)/2) + e.Ancho/2
+	py := int(y*float32(e.Alto)/2) + e.Alto/2
+	return px, py
+}
+
+// triangulo rellena un triángulo con el color actual usando coordenadas
+// baricéntricas. Sólo escribe dentro del framebuffer real.
+func (e *EstadoHLE) triangulo(ax, ay, bx, by, cx, cy float32) {
+	x0, y0 := e.pixNDC(ax, ay)
+	x1, y1 := e.pixNDC(bx, by)
+	x2, y2 := e.pixNDC(cx, cy)
+	minX := max(0, min(x0, min(x1, x2)))
+	maxX := min(e.Ancho-1, max(x0, max(x1, x2)))
+	minY := max(0, min(y0, min(y1, y2)))
+	maxY := min(e.Alto-1, max(y0, max(y1, y2)))
+	fx0, fy0, fx1, fy1, fx2, fy2 := float32(x0), float32(y0), float32(x1), float32(y1), float32(x2), float32(y2)
+	den := (fy1-fy2)*(fx0-fx2) + (fx2-fx1)*(fy0-fy2)
+	if den == 0 || minX > maxX || minY > maxY {
+		return
+	}
+	for py := minY; py <= maxY; py++ {
+		for px := minX; px <= maxX; px++ {
+			fx, fy := float32(px)+0.5, float32(py)+0.5
+			l0 := ((fy1-fy2)*(fx-fx2) + (fx2-fx1)*(fy-fy2)) / den
+			l1 := ((fy2-fy0)*(fx-fx2) + (fx0-fx2)*(fy-fy2)) / den
+			l2 := 1 - l0 - l1
+			if l0 < 0 || l1 < 0 || l2 < 0 {
+				continue
+			}
+			i := (py*e.Ancho + px) * 4
+			if i+4 <= len(e.Framebuffer) {
+				copy(e.Framebuffer[i:i+4], e.ColorActual[:])
+			}
+		}
+	}
+}
+
 func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, count uint32) {
 	dir, ok := e.GLPunteros["glVertexPointer"]
 	// glVertexPointer(NULL) con un VBO enlazado: los vértices están en el
@@ -188,6 +227,7 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 			centroX, centroY = (minX+maxX)/2, (minY+maxY)/2
 		}
 	}
+	verts := make([][2]float32, 0, count)
 	for i := uint32(0); i < count; i++ {
 		off := (primero + i) * 8
 		if vbo != nil {
@@ -226,9 +266,29 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 		case 0: // GL_POINTS
 			e.punto(x, y)
 		case 4, 5, 6: // TRIANGLES / TRIANGLE_FAN / TRIANGLE_STRIP
-			// Cada vértice pertenece a algún triángulo; se rasteriza como
-			// punto usando sus coordenadas reales de la app.
-			e.punto(x, y)
+			verts = append(verts, [2]float32{x, y})
+		}
+	}
+	switch modo {
+	case 4:
+		for k := 0; k+2 < len(verts); k += 3 {
+			e.triangulo(verts[k][0], verts[k][1], verts[k+1][0], verts[k+1][1],
+				verts[k+2][0], verts[k+2][1])
+		}
+	case 5:
+		for k := 1; k+1 < len(verts); k++ {
+			e.triangulo(verts[0][0], verts[0][1], verts[k][0], verts[k][1],
+				verts[k+1][0], verts[k+1][1])
+		}
+	case 6:
+		for k := 0; k+2 < len(verts); k++ {
+			if k%2 == 0 {
+				e.triangulo(verts[k][0], verts[k][1], verts[k+1][0], verts[k+1][1],
+					verts[k+2][0], verts[k+2][1])
+			} else {
+				e.triangulo(verts[k+1][0], verts[k+1][1], verts[k][0], verts[k][1],
+					verts[k+2][0], verts[k+2][1])
+			}
 		}
 	}
 	e.actualizarTrama()
@@ -250,6 +310,7 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 		tam = 4
 	}
 	mat := matrizProducto(e.Proyeccion, e.Matriz)
+	verts := make([][2]float32, 0, count)
 	for k := uint32(0); k < count; k++ {
 		pos := uint64(indir) + uint64(k*tam)
 		if indir == 0 {
@@ -275,7 +336,15 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 		if math.IsNaN(float64(wx)) || math.IsNaN(float64(wy)) {
 			continue
 		}
-		e.punto(wx, wy)
+		if modo == 0 {
+			e.punto(wx, wy)
+		} else {
+			verts = append(verts, [2]float32{wx, wy})
+		}
+	}
+	for k := 0; k+2 < len(verts); k += 3 {
+		e.triangulo(verts[k][0], verts[k][1], verts[k+1][0], verts[k+1][1],
+			verts[k+2][0], verts[k+2][1])
 	}
 	e.actualizarTrama()
 }

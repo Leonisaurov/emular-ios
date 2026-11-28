@@ -5,6 +5,12 @@
 - **Objetivo vigente**: **ALCANZADO** — el IPA de referencia ejecuta con
   `glDrawArrays` reales y `framebuffer pixeles > 0` con trama no nula, con
   documentación continua de cada paso.
+- **Avance 2026-11-28 13:40**: rasterizado de triángulos rellenos
+  (baricéntrico) sobre vértices reales del VBO. A 30 M pasos: `pixeles=54102`,
+  `trama=0xBA2A4A3BA980738D`, 574 cuadros, sin error. `glOrthof` de la app
+  sigue degenerado (`SIO2windowUpdateViewport` recibe 0,0,0,0 porque su
+  `loc/scl` no se inicializan), por lo que permanece el encuadre por caja de
+  vértices reales sólo en ese caso.
 - **Avance 2026-11-28 13:10**: causa raíz múltiple corregida: (1) A32
   `Rs==0` como `#32`, LDRSB pre/post-indexado, UMULL confundido con STRH y
   VFP escalar (MOV/CVT/ADD/MUL/DIV/SUB/NEG/CMP/VMRS/VLDR/VSTR); (2) los
@@ -520,3 +526,25 @@
   engine-check en verde.
 - Estado: HECHO. Sin error en 30 M pasos y con dibujo estable. Instrumentación
   retirada.
+
+### 2026-11-28 13:40 — Triángulos rellenos y 30 M pasos estables
+- Objetivo: sustituir el rasterizado por puntos por triángulos reales.
+- Hecho: `gl.go` añade `pixNDC` y `triangulo` (relleno baricéntrico sobre el
+  framebuffer real con `ColorActual`). `glDrawArrays` y `glDrawElements`
+  agrupan vértices transformados y rasterizan TRIANGLES, TRIANGLE_FAN y
+  TRIANGLE_STRIP; GL_POINTS sigue usando `punto`. Se trazó el origen de
+  `glOrthof=0`: `sio2WindowUpdateViewport` se llama con `(0,0,0,0)` porque
+  `SIO2window.loc/scl` (`+0xC/+0x10`, arrays `vec2` asignados por
+  `sio2WindowInit` en `0x3D5D8`) nunca reciben valores: `sio2WindowInit`
+  los crea a cero y el único `sio2WindowUpdateViewport` de la ejecución
+  recibe ceros desde `0x7580` (`VWSTEP ... fp=0x0 ...`). No se falsifican
+  esos arrays: el encuadre de respaldo sigue usando la caja real del VBO.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar
+  .../manic2free.ipa 30000000`.
+- Salida: `framebuffer pixeles=54102 trama=0xBA2A4A3BA980738D`;
+  `pasos=30000000 ... estado=pausado error= ... enlazadas=100`;
+  `resultado=en-ejecucion`. `go test -p 1 ./...` en `ok`, `make verificar`
+  sin FAIL, CDP y engine-check `"ok": true`.
+- Estado: HECHO. Dibujo real relleno y estable;limitación documentada:
+  `loc/scl` siguen a cero por parte de la app/HLE UIKit, así que se mantiene
+  el encuadre por VBO. La app es un bucle de juego, no termina sola en 30 M.

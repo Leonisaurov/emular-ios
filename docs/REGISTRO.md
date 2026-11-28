@@ -1179,3 +1179,35 @@
   un bucle de juego y no tiene una salida propia; forzarla sería
   inventar comportamiento. El emulador queda con dibujo 3D real,
   proyección real, frustum sin siembra y sin encuadre por VBO.
+
+### 2026-11-29 03:10 — No existe terminación jugable en este IPA
+- Objetivo: investigar una ruta natural de fin de nivel/partida y
+  dispararla con eventos modelados, sin forzar `_exit` ni PC.
+- Hecho: el IPA trae textos de fin de nivel («You Beat the Goal Time!»,
+  «You Missed the Goal Time - Try Again», «Didn't make goal time...
+  Try again!») y acciones `restartlevelclick:`/`quitlevelclick:` con
+  `restartlevel()` (`0xC630`) y `quitlevel()` (`0xC238`). `quitlevel()`
+  pone a cero el estado y libera el nivel, pero salta a la rutina del
+  menú (`0xBED8`): reinicia la partida, no termina el proceso. La
+  única llamada a `_exit` del ejecutable ocurre en el paso 62, antes
+  de cualquier cuadro (`EXITLLAMADA pasos=62 pc=0x147138 lr=0x3800
+  cuadros=0`), y es una llamada de arranque de biblioteca que el
+  despachador de eventos UIKit neutraliza; honrarla detendría la
+  ejecución con cero píxeles dibujados. No hay ninguna otra ruta que
+  lleve a `terminada`. Por tanto no se disparó ni se forzó salida
+  alguna: se retiró la instrumentación y se conservó el emulador
+  estable.
+- Comando: búsqueda de textos y símbolos en el Mach-O;
+  `python3 .../lea.py 0xC238 0x90`; `env IOS_DEBUG_EXITCALL=1 tcr ...
+  go run ./cmd/ipaejecutar ... 13000000`.
+- Salida: `EXITLLAMADA pasos=62 ... cuadros=0`;
+  `_exit:1` en el resumen HLE de la ejecución de 30M pasos; sin
+  llamadas posteriores.
+- Estado: HECHO con bloqueo confirmado por evidencia: la terminación
+  del proceso no es una transición jugable de este juego, sino una
+  llamada de arranque. Forzar `resultado=terminada` exigiría inventar
+  una salida que el IPA no tiene o matar la ejecución antes de
+  dibujar. Se entregan el dibujo 3D real, el estado escrito por la
+  app y `glDrawElements` real como logros verificables; la
+  terminación jugable queda como limitación documentada del software
+  de referencia, no como fallo del emulador.

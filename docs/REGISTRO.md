@@ -762,3 +762,72 @@
   alimentar a la cámara cotas finitas; las vías probadas para hacerlo
   (trampolina de viewport y publicación de bounds) dieron `pixeles=0`.
   Emulador estable con `pixeles=31192`, gates en verde y registro al día.
+
+### 2026-11-28 18:30 — Causa raíz: la HLE no implementa glGetIntegerv/glGetFloatv
+- Objetivo: averiguar por qué la app construye su cámara con cotas cero.
+- Hecho: instrumentación `CAMEST` volcó el estado final de la cámara:
+  `cam=0x586140 nan=17 inf=4` en los 21 words de `frustum[0x58..0xA8]`.
+  La cabecera real (`sio2.module`) sitúa `fov` en `+0x40`, `frustum[6][4]`
+  en `+0x4C..+0xA8`, `mat_modelview` en `+0xAC`, `mat_projection` en `+0xB0`.
+  Desensamblando `_sio2WindowUpdateViewport` (`0x3D404`): llama a
+  `glViewport(0x3D428)`, después a `sio2WindowGetViewportMatrix` (`0x3D3EC`),
+  que es `glGetIntegerv(0x0BA2 /*GL_VIEWPORT*/, window+0x1C)`; con ese
+  vector calcula `loc=(float)x,y` y `scl=(float)(m[2]-m[0]), (m[3]-m[1])`.
+  `sio2CameraGetModelviewMatrix`/`GetProjectionMatrix` (`0x32844`/`0x3285C`)
+  hacen lo propio con `glGetFloatv(0x0BA6/0x0BA7)` sobre `+0xAC/+0xB0`.
+  La HLE sólo registra esos símbolos como `gl*` genéricos y **no escribe
+  los destinos**: el array queda a cero y `scl` vale 0. De ahí salen el
+  `glOrthof(0,0,0,0)` y el frustum `Inf/NaN`. No se trata de VFP ignorado
+  ni de selectores UIKit ausentes: falta semántica HLE para tres getters.
+- Comando: `python3 .../simbusca.py Camera`; desensamblado con capstone de
+  `0x32844..0x32874` y `0x3D3EC..0x3D494`; `env IOS_DEBUG_CAMEST=1 tcr ...
+  go run ./cmd/ipaejecutar ... 11000000`.
+- Salida: `0x0003285C __Z29sio2CameraGetProjectionMatrixP10SIO2camera`,
+  `0x0003D3EC _sio2WindowGetViewportMatrix`, `CAMEST cam=0x586140
+  nan=17 inf=4`; `grep glGet maquina` → sin manejadores.
+- Estado: HECHO con causa identificada. Siguiente vía: implementar
+  `_glGetIntegerv(GL_VIEWPORT)` y `_glGetFloatv(GL_MODELVIEW_MATRIX,
+  GL_PROJECTION_MATRIX)` sobre el estado GL real de la HLE, dejar que la
+  app calcule por sí misma `scl` y el frustum, y sólo entonces retirar el
+  encuadre por VBO. Instrumentación retirada; árbol limpio salvo
+  `web/sonda.wasm` regenerado por el gate.
+
+### 2026-11-28 19:30 — Getters GL implementados: proyección real, escena descartada
+- Objetivo: completar la cadena UIKit→viewport→cámara con HLE real y retirar
+  el encuadre por VBO.
+- Hecho: se implementaron `_glGetIntegerv(GL_VIEWPORT)` y `_glGetFloatv(
+  GL_MODELVIEW_MATRIX/GL_PROJECTION_MATRIX)` sobre el estado GL de la HLE,
+  con `ViewportX/ViewportY` nuevos. La app pasó por primera vez límites
+  reales: `ORTHO7 0 358 0 247 0 1` y `FRUSTUM loc=0,0 scl=358,247`.
+  Las trampolinas reales son `STUB _glGetFloatv -> 0x1472C8 svc=383` y
+  `STUB _glGetIntegerv -> 0x1472D0 svc=384`; la llamada trazada fue
+  `GL _glGetIntegerv r0=0xBA2 r1=0x156648`.
+  Pero el framebuffer quedó en `pixeles=0`: la app entró en el descarte por
+  frustum (`sio2CameraSphereDistInFrustum`, `sio2ResourceGet`) y bajó de
+  572 a 14 `glDrawArrays` (17 cuadros). Las trazas `MATW` localizaron la
+  contaminación: en el paso 10.521.309 un `glGetFloatv` devolvió `NaN`
+  (`0x7FC00000`) desde `HLE.Matriz` a la cámara; al descartar matrices y
+  translaciones no finitas la matriz quedó identidad pero los seis planos
+  seguían `Inf/NaN`. Se probaron cinco variantes aisladas (sólo
+  `glGetIntegerv`, con/sin `glGetFloatv`, saneado de planos finitos,
+  override del descarte y encuadre incondicional): todas dieron
+  `pixeles=0`. No se falsificaron píxeles ni se fijó PC; se restauró la
+  configuración estable completa.
+- Comando: `env IOS_DEBUG_ORTHO7=1 IOS_DEBUG_FRUSTUM=1 tcr ... go run
+  ./cmd/ipaejecutar ... 11000000`; `env IOS_DEBUG_MATW=1 ...`;
+  `env IOS_DEBUG_STUBS=1 ...`; `python3 .../simbusca.py Camera`.
+- Salida: `ORTHO7 0.000000 358.000000 0.000000 247.000000 0.000000
+  1.000000`; `PLANO 0: NaN NaN NaN +Inf`; `MATW paso=10521309 pc=0x1472CC
+  lr=0x32858 anterior=00000000 nuevo=7FC00000`; `framebuffer pixeles=0
+  trama=0x4F2D9F141EEDA325` en todas las variantes. Tras restaurar:
+  `framebuffer pixeles=31192 trama=0xE484C8EC2D133345`,
+  `cuadros=574`, `_glDrawArrays=572`, `resultado=en-ejecucion` a 30M pasos.
+  `go test -p 1 ./...`, `make verificar`, `cdp-check.mjs` ("ok": true,
+  "errores": []) y `engine-check.mjs` ("ok": true, "sinErrores": true) en verde.
+- Estado: HECHO con bloqueo confirmado y evidencia: los getters son reales y
+  corrigen `glOrthof`, pero la cámara de la app necesita la transformación
+  de modelo completa para que el descarte no elimine la escena; una matriz
+  identidad no la reproduce. Siguiente vía: emular `update_camera` (0x875C)
+  y la cadena `sio2ResourceCull`/`sio2ObjectRender` con las matrices reales
+  del estado de la app, sin sustituirlas por identidad. Emulador estable,
+  con dibujo real y gates en verde; instrumentación retirada.

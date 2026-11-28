@@ -19,12 +19,15 @@
   con tests unitarios `TestDesplazamientoPorRegistroCero`,
   `TestLDRSBPreIndexadoConWriteback` y `TestLDRSBPostIndexado` en verde.
 - **Bloqueo**: a 10.342.417 pasos el IPA llama `blx r12` en `0x445F8` con
-  `r12=0`: una llamada virtual C++ con el método `+0x8` de la vtable a cero.
-  Ya no es el `blx r3` de `0xC6B4`: las flags y los atributos físicos se crean
-  correctamente. Sin `glDrawArrays` y con `pixeles=0`.
-- **Siguiente vía concreta**: identificar el objeto con vtable incompleta en
-  `0x445F8` (ruta desde `sio2PhysicAddRigidBody`) y corregir el constructor o
-  la relocación que deja ese método a cero; continuar hasta el dibujo.
+  `r12=0`. La cadena trazada es: `sio2PhysicAddRigidBody` → `0x43410` (setter
+  que guarda en `objeto+0xC0`) → struct de pila `0x1125DCC` con palabra cero
+  donde debería estar la vtable; la función `0x44590` hace
+  `r0=[r3+0xC0]; r3=[r0]; r12=[r3+8]` y salta a cero. Sin `glDrawArrays` y
+  con `pixeles=0`.
+- **Siguiente vía concreta**: la vtable nula pertenece al objeto C++ local
+  cuyo constructor se omite en la rama de física; identificar ese constructor
+  (o la relocación que no instala su vtable) y corregirlo. No se ignora la
+  llamada ni se fija PC.
 
 ## Entradas
 
@@ -432,3 +435,25 @@
   sigue sin cambios.
 - Estado: HECHO con avance real. Siguiente vía: vtable incompleta en la ruta
   de física (`0x445F8`). Instrumentación retirada.
+
+### 2026-11-28 11:40 — Trazado del `blx r12` nulo y VFP ampliado
+- Objetivo: identificar el objeto con vtable incompleta en `0x445F8`.
+- Hecho: la llamada `0x44590` recibe `r1=0xCB5FD0` desde `0x55D68`. El setter
+  `0x43410` guarda en `objeto+0xC0` el puntero `0x1125DCC`, una estructura de
+  pila a la que `sio2PhysicAddRigidBody` pone su primera palabra a cero en
+  `0x377B4`. Sin constructor que rellene esa vtable, `r12=[vtable+8]` es
+  cero. Adicionalmente se completó VFP: inmediatos con exponente (`1.0`,
+  `0.5`, `10.0`...), `VDIV.F32`, `VSUB.F32`, `VNEG.F32` y
+  `VCMP/VCMPE`+`VMRS`; se corrigió el orden de operandos de `VDIV` con tests
+  nuevos (`TestVFPInmediatosYDivision`). Los contadores de coprocesador
+  NOP bajaron de 1105 `VNEG` a cero y de 61 `VDIV` a cero, pero el punto de
+  fallo del IPA no se movió: la causa es la vtable de la ruta de física.
+- Comando: `env IOS_DEBUG_WATCH=0xCB6090 tcr ... go run ./cmd/ipaejecutar
+  ... 11000000`; `env IOS_DEBUG_VFPOP=1 tcr ... go run ./cmd/ipaejecutar
+  ... 11000000`; `tcr ... go test -p 1 ./cpu`.
+- Salida: `WATCH paso=10340665 dir=0xCB6090 de=0x0 a=0x1125DCC pc=0x43414
+  anterior=0x43410 lr=0x3F58`; `VFCOP palabra=0x1EB16A46` (1105) antes del
+  fix; `ok nucleo/cpu`; IPA `pasos=10342417 ... error=instrucción no
+  implementada`, `pixeles=0`.
+- Estado: HECHO con bloqueo acotado. Siguiente vía: constructor de la struct
+  local en la rama de física. Instrumentación retirada.

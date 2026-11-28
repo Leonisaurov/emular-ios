@@ -23,12 +23,26 @@ const (
 	vfpComparaCero
 	vfpVMRS
 	vfpMovARM
+	vfpDivision
+	vfpResta
+	vfpComparaRegistro
 )
 
-// vFPInmediato expande el inmediato VFP. En el intervalo observado (bits de
-// exponente cero) el valor es 8 + 0,5*imm4, que cubre 8.0, 10.0, 12.0, ...
-func vFPInmediato(imm uint32) uint32 {
-	return math.Float32bits(float32(8 + float64(imm&0xF)*0.5))
+// vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
+// exponente y signo, bits[3:0] la mantisa. Cubre 0.125 ... 16 y sus negativos.
+func vFPInmediato(palabra uint32) uint32 {
+	campo := (palabra >> 16) & 0xF
+	mant := palabra & 0xF
+	exponente := int(campo) + 1
+	if campo >= 4 {
+		exponente = int(campo) - 7
+	}
+	signo := 1.0
+	if campo >= 8 {
+		signo = -1.0
+	}
+	valor := signo * (1 + float64(mant)/16) * math.Pow(2, float64(exponente))
+	return math.Float32bits(float32(valor))
 }
 
 // decodificarVFPEscalar reconoce el subconjunto A32 de VFP que necesitan los
@@ -50,37 +64,50 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		}, true
 	}
 
-	// VMOV.F32 sD, #inmediato (bits[19:16]=2, bits[11:8]=A).
-	if palabra&0x0FF00F00 == 0x0EB00A00 && (palabra>>16)&0xF == 2 {
+	// VMOV.F32 sD, #inmediato (bits[23:20]=B, bits[11:8]=A, bits[7:4]=0).
+	if palabra&0x0FF00FF0 == 0x0EB00A00 {
 		return nueva(vfpMovInmediato, uint8(((palabra>>12)&0xF)*2), 0, 0,
-			0, uint32(int32(vFPInmediato(palabra&0xF))))
+			0, uint32(int32(vFPInmediato(palabra))))
 	}
-	// VMOV rN, sD (bits[23:20]=1): copia los bits del registro VFP al ARM.
+	// VNEG.F32 sD, sM y VCMP/VCMPE.F32 sD, sM (bits[7:4]=4).
+	if palabra&0x0FFF0FF0 == 0x0EB10A40 {
+		return nueva(vfpNegar, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+	}
+	if (palabra&0x0FFF0FF0 == 0x0EB40AC0) || (palabra&0x0FFF0FF0 == 0x0EB50A40) {
+		return nueva(vfpComparaRegistro, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+	}
+	// VMOV rN, sD y VMOV.F32 sD, rN.
 	if palabra&0x0FF00FF0 == 0x0E100A10 {
 		return nueva(vfpMovARM, uint8(((palabra>>16)&0xF)*2), uint8((palabra>>12)&0xF), 0, 0, 0)
 	}
-	// VMOV.F32 sD, rN.
 	if palabra&0x0FF00FF0 == 0x0E000A10 {
 		return nueva(vfpMovRegistro, uint8(((palabra>>16)&0xF)*2), uint8((palabra>>12)&0xF), 0, 0, 0)
 	}
-	// VCMP.F32 sD, #0 y VMRS APSR_nzcv, FPSCR.
-	if palabra&0x0FF00FF0 == 0x0EB00A40 && (palabra>>16)&0xF == 5 {
-		return nueva(vfpComparaCero, uint8(((palabra>>12)&0xF)*2), 0, 0, 0, 0)
-	}
+	// VMRS APSR_nzcv, FPSCR.
 	if palabra&0x0FFFFFFF == 0x0EF1FA10 {
 		return nueva(vfpVMRS, 0, 0, 0, 0, 0)
 	}
-	// VADD.F32 dD, dN, dM y VMUL.F32 dD, dN, dM (espacio incondicional).
+	// VADD/VSUB/VMUL/VDIV.F32 sobre registros dobles (espacio incondicional).
 	if palabra&0x0FF00FF0 == 0x02000D00 {
 		return nueva(vfpSuma, uint8(((palabra>>16)&0xF)*2), uint8(((palabra>>12)&0xF)*2),
+			uint8((palabra&0xF)*2), 0, 0)
+	}
+	if palabra&0x0FF00FF0 == 0x02200D00 {
+		return nueva(vfpResta, uint8(((palabra>>16)&0xF)*2), uint8(((palabra>>12)&0xF)*2),
 			uint8((palabra&0xF)*2), 0, 0)
 	}
 	if palabra&0x0FF00FF0 == 0x03000D10 {
 		return nueva(vfpProducto, uint8(((palabra>>16)&0xF)*2), uint8(((palabra>>12)&0xF)*2),
 			uint8((palabra&0xF)*2), 0, 0)
 	}
+	if palabra&0x0FF00F00 == 0x0E800A00 && (palabra>>20)&0xF == 0x8 {
+		// VDIV.F32 trabaja con registros s: Rd sale de bits[15:12] y Rn de
+		// bits[19:16] (al revés que VADD/VMUL sobre registros d).
+		return nueva(vfpDivision, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2),
+			uint8((palabra&0xF)*2), 0, 0)
+	}
 	// VCVT entre float32 y enteros firmados/naturales.
-	if palabra&0x0FF00F00 == 0x0EB00A00 {
+	if palabra&0x0FF00F00 == 0x0EB00A00 && (palabra>>20)&0xF == 0xB {
 		switch (palabra >> 16) & 0xF {
 		case 8:
 			return nueva(vfpDeEntero, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
@@ -90,12 +117,8 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 			return nueva(vfpAEntero, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
 		}
 	}
-	// VNEG.F32 sD, sM (puede llevar condición NE, EQ, ...).
-	if palabra&0x0FF00F00 == 0x0EB00A00 && (palabra>>16)&0xF == 0xB {
-		return nueva(vfpNegar, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
-	}
 	// VLDR/VSTR sD, [rN, #off] (U en bit23, carga en bit20).
-	if palabra&0x0FE00F00 == 0x0D800A00 {
+	if (palabra>>24)&0xF == 0xD && (palabra>>8)&0xF == 0xA {
 		desplazamiento := int32(palabra&0xFF) * 4
 		if palabra&(1<<23) == 0 {
 			desplazamiento = -desplazamiento
@@ -119,11 +142,16 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		guardar(sd, math.Float32frombits(uint32(instr.Desplazamiento)))
 	case vfpMovRegistro:
 		i.VF[sd] = i.Registros.R[instr.Rn]
-	case vfpSuma, vfpProducto:
+	case vfpDivision:
+		guardar(sd, valor(instr.Rn)/valor(instr.Rm))
+	case vfpSuma, vfpResta, vfpProducto:
 		a, b := valor(instr.Rn), valor(instr.Rm)
-		if instr.Inmediato == vfpSuma {
+		switch instr.Inmediato {
+		case vfpSuma:
 			guardar(sd, a+b)
-		} else {
+		case vfpResta:
+			guardar(sd, a-b)
+		case vfpProducto:
 			guardar(sd, a*b)
 		}
 		guardar(sd+1, 0) // mitad alta del registro doble no usada aquí
@@ -140,8 +168,11 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		}
 	case vfpNegar:
 		guardar(sd, -valor(instr.Rm))
-	case vfpComparaCero:
+	case vfpComparaCero, vfpComparaRegistro:
 		v := valor(sd)
+		if instr.Inmediato == vfpComparaRegistro {
+			v -= valor(instr.Rm)
+		}
 		i.VFPS &^= FlagN | FlagZ
 		switch {
 		case v == 0:

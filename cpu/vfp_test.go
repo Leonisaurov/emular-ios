@@ -65,9 +65,35 @@ func TestVFPCmpVMRSYMovARM(t *testing.T) {
 		}
 	}
 	if i.Registros.CPSR&FlagZ == 0 {
-		t.Fatalf("VMRS no puso Z: CPSR=0x%X", i.Registros.CPSR)
+		t.Fatalf("VMRS no puso Z: CPSR=0x%X VFPS=0x%X", i.Registros.CPSR, i.VFPS)
 	}
 	comprobarRegistro(t, i.Registros, 1, 0)
+}
+
+func TestVFPInmediatosYDivision(t *testing.T) {
+	// VMOV.F32 s12,#1.0 ; VMOV.F32 s14,#0.5 ; VDIV.F32 s14,s12,s14 → 2.0
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x200, eventos)
+	programa := []uint32{
+		0xEEB76A00, // VMOV.F32 s12, #1.0
+		0xEEB67A00, // VMOV.F32 s14, #0.5
+		0xEE867A07, // VDIV.F32 s14, s12, s14
+	}
+	for pos, palabra := range programa {
+		memoria.Escribir32(uint32(pos)*4, palabra)
+	}
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	for paso := 0; paso < len(programa); paso++ {
+		if err := i.Paso(); err != nil {
+			t.Fatalf("Paso %d: %v", paso, err)
+		}
+	}
+	if obtenido := i.VF[12]; obtenido != 0x3F800000 {
+		t.Fatalf("VMOV #1.0 = 0x%08X", obtenido)
+	}
+	if obtenido := i.VF[14]; obtenido != 0x40000000 {
+		t.Fatalf("VDIV 1.0/0.5 = 0x%08X, esperado 0x40000000", obtenido)
+	}
 }
 
 func TestVFPMovInmediatoYProducto(t *testing.T) {

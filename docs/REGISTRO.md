@@ -295,4 +295,22 @@
 - Estado: BLOQUEADO con evidencia. Siguiente vía: seguir el bucle que lee el
   byte de tipo de cada chunk de `level0.sio2` y su llamada a la rutina de
   `0x38B44`, para corregir por qué no se añaden objetos tipo 0.
+
+### 2026-11-28 08:30 — Registro de constructores, no su ejecución
+- Objetivo: averiguar si la función de creación de objetos se registra pero
+  no se invoca.
+- Hecho: `0x39C08` reserva una entrada de 0x48 bytes en `[recurso+0xE0]` y
+  guarda en `[entrada-8]` el puntero recibido en `R2`. Se ejecuta 7 veces;
+  una (paso 1.082.104) con `R2=0x32EF8`, la función que crea objetos, y
+  `R1=0xA1BE4`. El puntero también está en la GOT `0xAD104` y se lee una vez
+  desde `0x39D14`. Sin embargo `0x32EF8` **nunca se ejecuta**: ni por `BL`,
+  ni por `BLX`, ni por carga indirecta de PC. La decisión en `0x32F18`
+  (`ldrb r1,[r1]` / `cmp r1,#0` / `bne 0x32F68`) nunca se toma.
+- Comando: `env IOS_DEBUG_OBJ=1 tcr ... go run ./cmd/ipaejecutar ... 2200000`
+  y `tcr ... go run ./cmd/des ... 0x39BDC 0x39CD0 4`.
+- Salida: `helper pc=0x39C08 ... r2=0x32EF8 ... paso=1082104`; cero
+  ejecuciones de `0x32EF8`. Instrumentación retirada; tests en verde.
+- Estado: BLOQUEADO con evidencia. Siguiente vía: localizar el bucle que
+  recorre `[recurso+0xE0]` y debería llamar al puntero en `[entrada-8]`;
+  sin esa llamada no se crean objetos ni aparece `glDrawArrays`.
   No se inventan datos ni píxeles.

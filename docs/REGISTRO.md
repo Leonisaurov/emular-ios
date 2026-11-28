@@ -273,6 +273,25 @@
   `env IOS_DEBUG_SPRINTF=1 ...`, `env IOS_DEBUG_TABLA=1 ...`,
   `tcr ... go test -p 1 ./...`.
 - Salida: tests `ok`; el parser sólo registró `earth`; sin `glDrawArrays`.
+
+### 2026-11-28 08:00 — Despacho de `sio2ResourceAdd` y tipos registrados
+- Objetivo: seguir el camino que debería registrar `object/Sphere003`.
+- Hecho: `sio2ResourceAdd` está en `0x389D0`, con `uxtb r1,r1` en `0x389DC`
+  y tabla `addls pc,pc,r1,lsl#2` en `0x389F8`; el caso 0 salta a `0x38A00`
+  → `0x38B44` (incrementa `+0x84` y reasigna `+0x88`). Esa ruta **nunca se
+  ejecuta**: durante la carga del nivel los tipos registrados fueron
+  12 (`earth`), 10 (`song`), 5 (`songBuffer`), 4 (`default16x16.tga`,
+  `image/1.jpg`…), 1 (`default16x16`), 16 y 11 — jamás 0. La ruta que crea
+  objetos (`0x32EF8` → `0x32F5C` → `0x32EDC`, que pasa tipo 3) tampoco se
+  alcanza en esta ejecución.
+- Comando: `env IOS_DEBUG_TABLA=1 tcr ... go run ./cmd/ipaejecutar ... 2200000`,
+  `tcr ... go run ./cmd/des ... 0x389B0 0x38A20 4` y
+  `... 0x32F30 0x32F90 4`.
+- Salida: traza de `addresTipo` con los tipos/nombres anteriores; sin
+  `glDrawArrays`. La instrumentación temporal fue retirada.
+- Estado: BLOQUEADO con evidencia. Siguiente vía: identificar la condición
+  que impide ejecutar la creación de objetos en `0x32F48` (`bl 0x3C198`) y
+  por qué no se llama a `sio2ResourceAdd` con tipo 0. No se finge el recurso.
 - Estado: BLOQUEADO con evidencia. Siguiente vía: seguir el bucle que lee el
   byte de tipo de cada chunk de `level0.sio2` y su llamada a la rutina de
   `0x38B44`, para corregir por qué no se añaden objetos tipo 0.

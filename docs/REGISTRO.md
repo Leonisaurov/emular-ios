@@ -5,29 +5,25 @@
 - **Objetivo vigente**: ejecución real del IPA de referencia hasta dibujo
   visible (`glDrawArrays`/`glDrawElements` y `framebuffer pixeles > 0`), con
   documentación continua de cada paso.
-- **Avance 2026-11-28 05:00**: seis causas raíz adicionales corregidas; el IPA
-  ahora ejecuta 1.508.348 pasos con 75.396 SVC y 89 símbolos enlazados, 62
-  `glClear`, 184 `glLoadIdentity`, 5 `glTexImage2D`, texturas reales y 2
-  cuadros, sin fallos de asignación. Sigue sin `glDrawArrays` y con
-  `pixeles=0`.
-- **Rama / commit**: `main`, sobre `afbce7c` con cambios locales en
-  `cpu/decodificador.go`, `cpu/decodificador_test.go`, `cpu/interprete.go` y
-  `cpu/interprete_test.go` (sin commitear al escribir esta entrada).
-- **Qué funciona ya**: tres correcciones reales del intérprete (bit D en
-  datos de registros altos Thumb, STM/LDM Thumb de 16 bits e interworking de
-  POP/LDM con PC). El IPA ya completó 3.000.000 de pasos sin error, con
-  `trama_hash=0x4F2D9F141EEDA325` y llamadas GL reales (`glClear`,
-  `glClearColor`, `glBindBuffer`, `glBufferData`, `glEnableClientState`).
-  Tests: `go test -p 1 ./cpu ./maquina ./core ./loader ./platform` en `ok`.
-- **Bloqueo**: `framebuffer pixeles=0`, sin `glDrawArrays`. La ejecución llega
-  a 1.508.348 pasos y salta a `PC=0` desde `0xC6B4` (`blx r3` con `r3=0`):
-  `r4=0` porque la llamada en `0xC67C` devuelve NULL al buscar un recurso.
-  Los recursos sí se cargan (`level0.sio2`, `menu.tga`, …); hay 62 `glClear`,
-  5 `glTexImage2D` y 2 cuadros. No se inventan píxeles ni se fija PC.
-- **Siguiente vía concreta**: instrumentar la función en `0x3A5F8` (llamada
-  desde `0xC67C`) para identificar el recurso que devuelve NULL y corregir su
-  búsqueda HLE o la tabla de recursos del juego; después continuar hasta
-  `glDrawArrays`/`glDrawElements` y verificar píxeles > 0.
+- **Avance 2026-11-28 08:30**: el IPA ejecuta 1.944.779 pasos con 76.109 SVC
+  y 85 símbolos enlazados; 62 `glClear`, 184 `glLoadIdentity`, 61 `glOrthof`,
+  texturas y 2 cuadros. La descompresión zlib ya converge y los stubs dyld
+  son deterministas. Sigue sin `glDrawArrays` y con `pixeles=0`.
+- **Rama / commit**: `main`, árbol limpio; ver `git log --oneline -5`.
+- **Qué funciona ya**: correcciones reales verificadas en `cpu/`, `maquina/`
+  y el arnés: bit D Thumb, STM/LDM Thumb16, interworking POP/LDM, LDRSB A32,
+  VPUSH/VPOP, UXTB/SXTB/UXTH/SXTH, TST/TEQ, ADD/MOV a PC, HLE de C y de
+  memoria, heap y trampolinas fuera de segmentos, 16 MiB de RAM. Tests
+  `go test -p 1 ./...` en `ok`; `make verificar`, CDP y engine-check en verde.
+- **Bloqueo**: `framebuffer pixeles=0`, sin `glDrawArrays`. Salto a `PC=0`
+  desde `0xC6B4` (`blx r3` con `r3=0`): `sio2ResourceGet` devuelve NULL para
+  `object/Sphere003` porque la tabla tipo 0 (`+0x84/+0x88`) está vacía. El
+  constructor de objetos `0x32EF8` se registra en `[entrada-8]` desde
+  `0x39C08` (paso 1.082.104) pero **nunca se ejecuta**, igual que
+  `sio2ResourceAdd` con tipo 0. No se inventan píxeles ni se fija PC.
+- **Siguiente vía concreta**: localizar el bucle que recorre `[recurso+0xE0]`
+  y debería llamar al puntero guardado en `[entrada-8]`; con objetos reales
+  continuar hasta `glDrawArrays`/`glDrawElements` y verificar píxeles > 0.
 
 ## Entradas
 

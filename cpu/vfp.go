@@ -30,6 +30,18 @@ const (
 	vfpCvtAF32
 	vfpMovDDesdeARM
 	vfpMovARMDesdeD
+	vfpCopiarRegistro
+	vfpProducto64
+	vfpSuma64
+	vfpResta64
+	vfpDivision64
+	vfpMla64
+	vfpMls64
+	vfpMovInmediato64
+	vfpCopiar64
+	vfpCompara64
+	vfpCvtS32De64
+	vfpRaiz
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -73,12 +85,22 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		return nueva(vfpMovInmediato, uint8(((palabra>>12)&0xF)*2), 0, 0,
 			0, uint32(int32(vFPInmediato(palabra))))
 	}
+	// VSQRT.F32: la normalización de los planos del frustum divide por
+	// sqrt(longitud^2); sin él el divisor queda a cero y sale Inf/NaN.
+	if palabra&0x0FFF0FF0 == 0x0EB10AC0 {
+		return nueva(vfpRaiz, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+	}
 	// VNEG.F32 sD, sM y VCMP/VCMPE.F32 sD, sM (bits[7:4]=4).
 	if palabra&0x0FFF0FF0 == 0x0EB10A40 {
 		return nueva(vfpNegar, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
 	}
 	if (palabra&0x0FFF0FF0 == 0x0EB40AC0) || (palabra&0x0FFF0FF0 == 0x0EB50A40) {
 		return nueva(vfpComparaRegistro, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+	}
+	// VMOV.F32 sD, sM, también con condición (vmovgt/vmovmi): la app
+	// acota con él el factor de cámara antes de promediarlo.
+	if palabra&0x0FFF0FF0 == 0x0EB00A40 {
+		return nueva(vfpCopiarRegistro, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
 	}
 	// VMOV rN, sD y VMOV.F32 sD, rN.
 	if palabra&0x0FF00FF0 == 0x0E100A10 {
@@ -91,6 +113,43 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	if palabra&0x0FFFFFFF == 0x0EF1FA10 {
 		return nueva(vfpVMRS, 0, 0, 0, 0, 0)
 	}
+	// Aritmética double (sz=1, espacio de instrucciones 0xE*0B*): la app
+	// promedia y normaliza el factor de cámara en doble precisión.
+	if palabra&0x0FF00FF0 == 0x0E000B00 {
+		return nueva(vfpMla64, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2), uint8((palabra&0xF)*2), 0, 0)
+	}
+	if palabra&0x0FF00FF0 == 0x0E000B40 {
+		return nueva(vfpMls64, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2), uint8((palabra&0xF)*2), 0, 0)
+	}
+	if palabra&0x0FF00FF0 == 0x0E100B00 {
+		return nueva(vfpMls64, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2), uint8((palabra&0xF)*2), 0, 0)
+	}
+	if palabra&0x0FF00FF0 == 0x0E200B00 {
+		return nueva(vfpProducto64, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2), uint8((palabra&0xF)*2), 0, 0)
+	}
+	if palabra&0x0FF00FF0 == 0x0E300B00 {
+		return nueva(vfpSuma64, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2), uint8((palabra&0xF)*2), 0, 0)
+	}
+	if palabra&0x0FF00FF0 == 0x0E300B40 {
+		return nueva(vfpResta64, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2), uint8((palabra&0xF)*2), 0, 0)
+	}
+	if palabra&0x0FF00FF0 == 0x0E800B00 {
+		// VDIV.F64 codifica Vd en bits[19:16] y Vn en bits[15:12].
+		return nueva(vfpDivision64, uint8(((palabra>>16)&0xF)*2), uint8(((palabra>>12)&0xF)*2), uint8((palabra&0xF)*2), 0, 0)
+	}
+	if palabra&0x0FF00FF0 == 0x0EB00B00 {
+		return nueva(vfpMovInmediato64, uint8(((palabra>>12)&0xF)*2), 0, 0, 0, uint32(int32(vFPInmediato(palabra))))
+	}
+	if palabra&0x0FFF0FF0 == 0x0EB00B40 {
+		return nueva(vfpCopiar64, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+	}
+	if palabra&0x0FFF0FF0 == 0x0EB40BC0 || palabra&0x0FFF0FF0 == 0x0EB50BC0 {
+		return nueva(vfpCompara64, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+	}
+	if palabra&0x0FFF0FF0 == 0x0EBD0BC0 {
+		return nueva(vfpCvtS32De64, uint8(((palabra>>12)&0xF)*2), 0, uint8(((palabra>>16)&0xF)*2), 0, 0)
+	}
+
 	// VADD/VSUB/VMUL/VDIV.F32 sobre registros dobles (espacio incondicional).
 	if palabra&0x0FF00FF0 == 0x02000D00 {
 		return nueva(vfpSuma, uint8(((palabra>>16)&0xF)*2), uint8(((palabra>>12)&0xF)*2),
@@ -117,7 +176,7 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		return nueva(vfpCvtAF64, uint8((palabra>>12)&0xF)*2, 0, uint8((palabra&0xF)*2), 0, 0)
 	}
 	if palabra&0x0FFF0FF0 == 0x0EB70BC0 {
-		return nueva(vfpCvtAF32, uint8((palabra&0xF)*2), 0, uint8((palabra>>12)&0xF)*2, 0, 0)
+		return nueva(vfpCvtAF32, uint8(((palabra>>12)&0xF)*2), 0, uint8(((palabra>>16)&0xF)*2), 0, 0)
 	}
 	// VMOV de un double a un par de registros ARM y viceversa (r0/r1 o r2/r3).
 	if palabra&0x0FFF0FF0 == 0x0C410B10 || palabra&0x0FFF0FF0 == 0x0C430B10 {
@@ -156,6 +215,14 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 	sd := instr.Rd
 	valor := func(reg uint8) float32 { return math.Float32frombits(i.VF[reg]) }
 	guardar := func(reg uint8, v float32) { i.VF[reg] = math.Float32bits(v) }
+	valor64 := func(reg uint8) float64 {
+		bits := uint64(i.VF[reg]) | uint64(i.VF[reg+1])<<32
+		return math.Float64frombits(bits)
+	}
+	guardar64 := func(reg uint8, v float64) {
+		bits := math.Float64bits(v)
+		i.VF[reg], i.VF[reg+1] = uint32(bits), uint32(bits>>32)
+	}
 
 	switch instr.Inmediato {
 	case vfpMovInmediato:
@@ -186,6 +253,37 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		} else {
 			i.VF[sd] = uint32(int32(v))
 		}
+	case vfpCopiarRegistro:
+		guardar(sd, valor(instr.Rm))
+	case vfpRaiz:
+		guardar(sd, float32(math.Sqrt(float64(valor(instr.Rm)))))
+	case vfpProducto64:
+		guardar64(sd, valor64(instr.Rn)*valor64(instr.Rm))
+	case vfpSuma64:
+		guardar64(sd, valor64(instr.Rn)+valor64(instr.Rm))
+	case vfpResta64:
+		guardar64(sd, valor64(instr.Rn)-valor64(instr.Rm))
+	case vfpDivision64:
+		guardar64(sd, valor64(instr.Rn)/valor64(instr.Rm))
+	case vfpMla64:
+		guardar64(sd, valor64(sd)+valor64(instr.Rn)*valor64(instr.Rm))
+	case vfpMls64:
+		guardar64(sd, valor64(sd)-valor64(instr.Rn)*valor64(instr.Rm))
+	case vfpMovInmediato64:
+		guardar64(sd, float64(math.Float32frombits(uint32(instr.Desplazamiento))))
+	case vfpCopiar64:
+		guardar64(sd, valor64(instr.Rm))
+	case vfpCompara64:
+		v := valor64(sd) - valor64(instr.Rm)
+		i.VFPS &^= FlagN | FlagZ
+		switch {
+		case v == 0:
+			i.VFPS |= FlagZ
+		case v < 0:
+			i.VFPS |= FlagN
+		}
+	case vfpCvtS32De64:
+		i.VF[sd] = uint32(int32(valor64(instr.Rm)))
 	case vfpNegar:
 		guardar(sd, -valor(instr.Rm))
 	case vfpComparaCero, vfpComparaRegistro:

@@ -870,3 +870,40 @@
   ciclo de eventos/temporizador que mantiene ese factor finito (selector
   `scheduledTimerWithTimeInterval` ya modelado) antes de `update_camera`,
   sin tocar el framebuffer ni inventar píxeles.
+
+### 2026-11-28 21:45 — VFP doble y VSQRT: factor de cámara finito, frustum finito, 0 píxeles
+- Objetivo: mantener finito el factor en `0xBDC08`, lograr frustum finito y
+  retirar el encuadre por VBO.
+- Hecho: la traza del tramo `0xCB8C..0xCC1C` mostró que el factor se
+  promedia en doble precisión y que el emulador ejecutaba como NOP cuatro
+  grupos de instrucciones: `VMOV.F64` inmediato (`0xEEB65B00`),
+  `VMUL.F64` (`0xEE277B05`), `VMLA.F64` (`0xEE067B05`), `VCVT.F32.F64`
+  (`0xEEB76BC7`) y `VSQRT.F32` (`0xEEB17AC7`), además de
+  `vmovgt.f32`/`vmovmi.f32` (`0xCEB07A46`, `0x4EB07A46`). Se
+  implementaron en `cpu/vfp.go` con tests nuevos
+  (`TestVFPAritmetica64YRaiz`, `TestVFPCvtF64YMovPares`); las reglas de
+  `VCVT.F32.F64` se corrigieron usando bits[19:16] como fuente y
+  bits[15:12] como destino, tal como confirma capstone.
+  Resultado: `FACTOR ... s12=0.016667 s14=0.833333` y el factor ya no se
+  pone a cero: `CAM2 ... factor=0.833333`. Con `_glGetFloatv`/`_glGetIntegerv`
+  y reinicio de planos no finitos cuando las matrices son finitas se
+  consiguió `CAM2 cam=0x586140 nan=0 inf=0`, matrices de cámara finitas y
+  `glOrthof` con límites reales. Aun así `pixeles=0` y sólo 17
+  `glDrawArrays`: el descarte de objetos (incluso con la consulta de
+  frustum respondida como "dentro") sigue eliminando la escena. Se
+  restauró la configuración estable y se retiraron trazas y getters.
+- Comando: `python3 .../lea.py 0xCB8C 0xA4`;
+  `python3 .../v64.py`; `env IOS_DEBUG_FACTOR=1 tcr ... go run
+  ./cmd/ipaejecutar ... 11000000`; `env IOS_DEBUG_CAM2=1 ...`.
+- Salida: `FACTOR pc=0xCC1C paso=10515937 ... s14=0.833333`;
+  `CAM2 cam=0x586140 nan=0 inf=0 factor=0.833333`;
+  con getters `framebuffer pixeles=0`, `_glDrawArrays=17`. Tras restaurar:
+  30M pasos, `framebuffer pixeles=31192 trama=0xE484C8EC2D133345`,
+  `cuadros=575`, `_glDrawArrays=573`, `resultado=en-ejecucion`. Tests,
+  `make verificar`, CDP y engine-check en verde.
+- Estado: HECHO con mejoras reales del VFP y sin regresión. Bloqueo
+  restante, con evidencia: la escena se descarta por estado de objeto, no
+  por el frustum ni por el viewport. Siguiente vía: emular el estado de
+  los objetos que `sio2ResourceCull` marca como inactivos antes del
+  render, partiendo de los 14/17 `glDrawArrays` actuales, sin inventar
+  geometría ni píxeles. Instrumentación retirada; emulador estable.

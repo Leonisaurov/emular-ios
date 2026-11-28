@@ -160,3 +160,41 @@ func TestVFPCvtF64YMovPares(t *testing.T) {
 		t.Fatalf("float32 guardado = 0x%08X, esperado 0x%08X (2.5)", obtenido, math.Float32bits(2.5))
 	}
 }
+
+// Aritmética en doble y raíz de la normalización de planos del frustum.
+func TestVFPAritmetica64YRaiz(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x200, eventos)
+	programa := []uint32{
+		0xEEB65B00, // VMOV.F64 d5, #0.5
+		0xEEB77AC7, // VCVT.F64.F32 d7, s14
+		0xEE277B05, // VMUL.F64 d7, d7, d5
+		0xEEB76AC6, // VCVT.F64.F32 d6, s12
+		0xEE067B05, // VMLA.F64 d7, d6, d5
+		0xEEB76BC7, // VCVT.F32.F64 s12, d7
+		0xE3A00004, // MOV r0, #4
+		0xEE050A10, // VMOV s10, r0
+		0xEEB87AC5, // VCVT.F32.S32 s14, s10
+		0xEEB17AC7, // VSQRT.F32 s14, s14
+		0xED817A00, // VSTR s14, [r1]
+	}
+	for pos, palabra := range programa {
+		memoria.Escribir32(uint32(pos)*4, palabra)
+	}
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	i.VF[14] = math.Float32bits(1.0 / 60.0)
+	i.VF[12] = math.Float32bits(1.0 / 60.0)
+	i.Registros.R[1] = 0x100
+	for paso := 0; paso < len(programa); paso++ {
+		if err := i.Paso(); err != nil {
+			t.Fatalf("Paso %d: %v", paso, err)
+		}
+	}
+	if obtenido := math.Float32frombits(i.VF[12]); math.Abs(float64(obtenido-1.0/60.0)) > 1e-7 {
+		t.Fatalf("s12 = %f, esperado %f", obtenido, 1.0/60.0)
+	}
+	esperado := float32(2.0)
+	if obtenido := memoria.Leer32(0x100); obtenido != math.Float32bits(esperado) {
+		t.Fatalf("raíz guardada = 0x%08X, esperado 0x%08X (%f)", obtenido, math.Float32bits(esperado), esperado)
+	}
+}

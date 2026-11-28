@@ -396,9 +396,23 @@
     var entradaIPA = el("ipa-archivo");
     var botonIPA = el("btn-cargar-ipa");
     var botonDibujar = el("btn-dibujar-ipa");
+    var botonRef = el("btn-cargar-ipa-ref");
+    var botonIr = el("btn-ir-ipa");
     var ipaCargada = false;
-    function cargarIPA() {
+
+    function instalarIPA(buffer, nombre) {
       if (!motor) { setText("ipa-estado", "motor no listo"); return; }
+      var crudo = motor.cargarIPA(aBase64(buffer));
+      var respuesta = typeof crudo === "string" ? JSON.parse(crudo) : crudo;
+      aplicarEstado(typeof crudo === "string" ? crudo : JSON.stringify(crudo));
+      ipaCargada = true;
+      setText("ipa-estado", nombre + " · " + (respuesta.recursos || 0) + " recursos");
+      setText("selected-app", nombre.replace(/\.ipa$/i, ""));
+      setText("selected-bundle", "IPA local");
+      logLine("IPA", nombre + " cargado en el motor js/wasm");
+    }
+
+    function cargarIPA() {
       if (!entradaIPA || !entradaIPA.files || !entradaIPA.files.length) {
         setText("ipa-estado", "selecciona un IPA");
         return;
@@ -406,19 +420,35 @@
       var archivo = entradaIPA.files[0];
       setText("ipa-estado", "leyendo " + archivo.name);
       archivo.arrayBuffer().then(function (buffer) {
-        var crudo = motor.cargarIPA(aBase64(buffer));
-        var respuesta = typeof crudo === "string" ? JSON.parse(crudo) : crudo;
-        aplicarEstado(typeof crudo === "string" ? crudo : JSON.stringify(crudo));
-        logLine("IPA", archivo.name + " cargado desde el equipo del usuario");
-        ipaCargada = true;
-        setText("ipa-estado", archivo.name + " · " + (respuesta.recursos || 0) + " recursos");
-        setText("selected-app", archivo.name.replace(/\.ipa$/i, ""));
-        setText("selected-bundle", "IPA local");
+        instalarIPA(buffer, archivo.name);
       }).catch(function (err) {
         setText("ipa-estado", "error: " + mensaje(err));
       });
     }
     if (botonIPA) botonIPA.addEventListener("click", cargarIPA);
+
+    // Atajo de desarrollo: el IPA de referencia se sirve desde el propio
+    // servidor local, no se distribuye dentro del repositorio.
+    if (botonRef) botonRef.addEventListener("click", function () {
+      setText("ipa-estado", "leyendo IPA de referencia local...");
+      fetch("/ipa-ref/manic2free.ipa").then(function (respuesta) {
+        if (!respuesta.ok) throw new Error("HTTP " + respuesta.status);
+        return respuesta.arrayBuffer();
+      }).then(function (buffer) {
+        instalarIPA(buffer, "manic2free.ipa");
+      }).catch(function (err) {
+        setText("ipa-estado", "IPA de referencia no disponible: " + mensaje(err));
+      });
+    });
+
+    if (botonIr) botonIr.addEventListener("click", function () {
+      var tab = el("tab-boot");
+      if (tab) tab.click();
+      var panel = el("panel-boot");
+      if (panel && typeof panel.scrollIntoView === "function") {
+        panel.scrollIntoView({ block: "nearest" });
+      }
+    });
 
     // El IPA real tarda ~10,5 M pasos en publicar su primer cuadro 3D. El
     // motor limita cada lote a 1 M, así que se encadenan lotes cediendo al

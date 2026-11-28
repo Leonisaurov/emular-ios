@@ -1242,3 +1242,25 @@
   mono-hilo`): cargando un IPA propio y pulsando «Ejecutar hasta
   dibujar» se ve la miniatura 32x48 derivada del framebuffer 3D real
   (413 píxeles no vacíos), con la misma huella que el arnés nativo.
+
+### 2026-11-29 04:10 — Atazos visibles para abrir el panel IPA y cargar el referente
+- Objetivo: que el usuario vea sin buscar dónde está el panel de arranque
+  y pueda correr el IPA con el que se ha trabajado.
+- Hecho: el panel `panel-boot` estaba `hidden` y su pestaña «ARRANQUE»
+  quedaba abajo de la instrumentación. Se añadió el botón superior
+  «IPA / ARRANQUE» que activa esa pestaña y desplaza el panel a la
+  vista. Dentro del panel se añadió «Usar IPA de referencia local»,
+  que hace `fetch('/ipa-ref/manic2free.ipa')` y lo instala en el motor
+  sin diálogo de archivo. El IPA se sirve desde `web/ipa-ref/` como
+  artefacto local ignorado por git: el repositorio sigue sin incluir
+  binarios de terceros. Se unificó la carga en `instalarIPA()`.
+- Comando: `node /home/rocky/Develop/.tmp/ios-avance.dO8Moc/cdp-ui-shortcut.mjs`.
+- Salida: `PANEL {"seleccionado":"true","oculto":false}`;
+  `CARGA manic2free.ipa · 32 recursos`;
+  `UI {"estado":"22889 px · trama EAD7E28608615C61",
+  "trama":"22889 px · EAD7E28608615C61","progreso":11}`.
+  `cdp-check.mjs` ("ok": true, "errores": []) y `engine-check.mjs`
+  ("ok": true, "sinErrores": true) en verde.
+- Estado: HECHO. En `http://127.0.0.1:8765/` basta con pulsar
+  «IPA / ARRANQUE» → «Usar IPA de referencia local» → «Ejecutar hasta
+  dibujar» para ver el framebuffer 3D real sin seleccionar archivos.

@@ -11,3 +11,6 @@ node_modules/
 
 # Perfiles de depuración
 cdp-profile/
+
+# IPA de referencia local (no se distribuye en el repositorio)
+web/ipa-ref/

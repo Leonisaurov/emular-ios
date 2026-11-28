@@ -261,6 +261,7 @@
           <button class="controles__btn controles__btn--primary" type="button" id="btn-ejecutar">Ejecutar</button>
           <button class="controles__btn" type="button" id="btn-paso">Paso</button>
           <button class="controles__btn" type="button" id="btn-reiniciar">Reiniciar</button>
+          <button class="controles__btn controles__btn--primary" type="button" id="btn-ir-ipa">IPA / ARRANQUE</button>
           <span class="controles__estado" id="control-estado" aria-live="polite">sin ejecución</span>
         </div>
 
@@ -362,7 +363,8 @@
               <label for="ipa-archivo">IPA PROPIO · obtenido legalmente, sin DRM</label>
               <input type="file" id="ipa-archivo" name="ipa" accept=".ipa,application/zip">
               <button class="controles__btn" type="button" id="btn-cargar-ipa">Cargar IPA</button>
-              <button class="controles__btn" type="button" id="btn-dibujar-ipa">Ejecutar hasta dibujar</button>
+              <button class="controles__btn" type="button" id="btn-cargar-ipa-ref">Usar IPA de referencia local</button>
+              <button class="controles__btn controles__btn--primary" type="button" id="btn-dibujar-ipa">Ejecutar hasta dibujar</button>
               <label for="progreso-ipa">Progreso de ejecución del IPA</label>
               <progress id="progreso-ipa" max="12" value="0" aria-label="Progreso de ejecución del IPA"></progress>
               <span id="ipa-estado" aria-live="polite">ninguno</span>

@@ -294,7 +294,8 @@ func decodificarA32(palabra uint32) Instruccion {
 	}
 
 	switch (palabra >> 25) & 0x7 {
-	case 6: // coprocesador: MCR/MRC/CDP. En iOS son mantenimiento de caché;
+	case 6, 7: // coprocesador (MCR/MRC/CDP y VFP). En iOS son mantenimiento
+		// de caché o punto flotante; se registra y se continúa.
 		// el motor no tiene cachés físicas, así que se registra y se continúa.
 		return Instruccion{
 			Operacion:  OperacionCoproc,

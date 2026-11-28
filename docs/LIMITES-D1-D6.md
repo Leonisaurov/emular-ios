@@ -509,6 +509,24 @@ grep -c 'noImplementada(' cpu/decodificador.go
   emiten el evento `no-implementado`, de modo que son detectables en el
   debugger y en la instantánea JSON.
 
+## Avance 2026-11-28: interworking y VFP
+
+- El `LDM ... pc` de retorno desde código ARM cargaba direcciones con bit 0
+  puesto (marcador Thumb) sin conmutar de estado; ahora el bit 0 cambia a
+  Thumb y A32 alinea el PC. La familia de coprocesador A32 111 (`0xEE...`,
+  VFP) se acepta como NOP observado. Con esto `sio2Init` ejecuta inicialización
+  real: `_gettimeofday`, `sysctl`, `sysctlbyname`, `printf`, `srandom`,
+  `memset`, `_divsi3`, y el IPA alcanza 23 enlaces dyld. El bloqueo actual
+  vuelve a ser el `strb` de `sio2CheckCertificate` en `0x9EBD2`.
+
+```
+tcr -r 16M -c 2 -H 256M -m 512M -s 2G go run ./cmd/ipaejecutar /home/rocky/Develop/.tmp/ipa-ref-gNGOwY/manic2free.ipa 3000000
+```
+```
+pasos=781662 pc=0x0009EBD2 simbolo=__Z20sio2CheckCertificatev estado=error error=acceso a memoria fuera de rango
+HLE llamadas=map[... _gettimeofday:1 _printf:4 _srandom:1 _sysctl:2 _sysctlbyname:2 _memset:1 ...] enlazadas=23
+```
+
 ## Cómo cerrar cada límite
 
 | Límite | Condición para cerrarlo |

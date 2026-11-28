@@ -47,7 +47,8 @@ func TestDecodificadorRechazaFueraDelSubconjunto(t *testing.T) {
 	// a opcodes realmente fuera del subconjunto (cond 0xF, familias 011/110,
 	// BX mal formado y UDF Thumb).
 	// 0xEC000000/0xED000000 son ahora coprocesador A32 válido (NOP observado).
-	for _, palabra := range []uint32{0xFF000000, 0xEE000000} {
+	// 0xEE000000 es coprocesador A32 válido (NOP observado).
+	for _, palabra := range []uint32{0xFF000000} {
 		instr := decodificador.Decodificar(palabra)
 		if instr.Valida {
 			t.Fatalf("palabra 0x%08X se decodificó como válida: %+v", palabra, instr)

@@ -208,6 +208,10 @@ func (i *Interpretador) Paso() error {
 			return err
 		}
 		if instruccion.Operacion == OperacionLDR && instruccion.Rd == 15 {
+			if os.Getenv("IOS_DEBUG_GL") != "" && i.Registros.R[15] > 0xAD000 {
+				fmt.Fprintf(os.Stderr, "LDR-PC a 0x%X desde 0x%X\n",
+					i.Registros.R[15], base)
+			}
 			return nil // la propia carga fijó el PC
 		}
 	case OperacionMOVW:
@@ -294,6 +298,9 @@ func (i *Interpretador) ejecutarDatos(instr Instruccion, pcOperando uint32) {
 	}
 
 	if !soloFlags {
+		if os.Getenv("IOS_DEBUG_GL") != "" && instr.Rd == 15 && resultado > 0xAD000 {
+			fmt.Fprintf(os.Stderr, "MOV-PC a 0x%X desde operación 0x%X\n", resultado, instr.Operacion)
+		}
 		i.Registros.R[instr.Rd] = resultado
 	}
 	if !instr.ActualizarFlags {
@@ -519,6 +526,15 @@ func (i *Interpretador) ejecutarBloque(instr Instruccion, _ uint32) error {
 		}
 		if instr.Operacion == OperacionLDM || instr.Operacion == OperacionPOP {
 			valor := i.Memoria.Leer32(direccion)
+			// Retorno interworking: el bit 0 de la dirección cargada en PC
+			// indica el estado de destino (BX lo usaría igual).
+			if reg == 15 {
+				if valor&1 != 0 {
+					i.Thumb = true
+				} else if !i.Thumb {
+					valor &^= 1 // A32 exige PC alineado a palabra
+				}
+			}
 			if os.Getenv("IOS_DEBUG_GL") != "" && reg == 15 && valor > 0xAC000 {
 				fmt.Fprintf(os.Stderr, "LDM carga PC 0x%X desde 0x%X base=0x%X\n",
 					valor, direccion, base)

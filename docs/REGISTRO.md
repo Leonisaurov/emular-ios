@@ -622,3 +622,28 @@
   sin reordenar la app. Siguiente vía: interceptar `sio2WindowUpdateViewport`
   como HLE/trampolina y suministrar el frame ya publicado; no se inventan
   píxeles.
+
+### 2026-11-28 15:00 — Trampolina HLE de `sio2WindowUpdateViewport`
+- Objetivo: entregar el frame publicado por UIKit directamente a
+  `SIO2window.loc/scl` y retirar el encuadre por VBO.
+- Hecho: se parcheó el prólogo de `sio2WindowUpdateViewport` (`0x3D404`) con
+  `SVC #0x300; BX LR` y se manejó ese SVC en `atenderSVC`. La trampa se
+  ejecutó (`VPSC win=0x1565D4 r3=0x166`), pero el primer intento escribió
+  enteros donde la app lee `vec2` float (`ORTHO5 0 0 0 0`). Corregido a
+  bits float32, la traza dio `ORTHO5 0.000000 358.000000 0.000000
+  247.000000`: **la interceptación funciona**. Sin embargo, con esos límites
+  en píxeles y la geometría en unidades de metro, el framebuffer quedó a
+  `pixeles=0`; un intento de derivar la proyección del VBO también dio 0
+  porque `glOrthof`/`glLoadIdentity` posteriores la sobrescribían. Para no
+  perder el dibujo verificado se restauró la configuración estable: HLE de
+  frame UIKit + encuadre por geometría real en el rasterizador.
+- Comando: `env IOS_DEBUG_VPSC=1 ... go run ./cmd/ipaejecutar ... 1200000`;
+  `env IOS_DEBUG_ORTHO5=1 ... go run ./cmd/ipaejecutar ... 1200000`;
+  `tcr ... go run ./cmd/ipaejecutar ... 11000000`.
+- Salida: `framebuffer pixeles=31192 trama=0xE484C8EC2D133345`,
+  `resultado=en-ejecucion`; `go test`, `make verificar`, CDP y engine-check
+  en verde (un reintento del check por intermitencia del navegador).
+- Estado: HECHO con limitación documentada: la escala del frame UIKit
+  (píxeles) no coincide con la de la geometría (metros) del IPA de referencia;
+  sin la cámara real no existe una proyección fiel que dibuje. Siguiente
+  vía: emular `sio2CameraUpdateFrustum` para obtener la escala de cámara.

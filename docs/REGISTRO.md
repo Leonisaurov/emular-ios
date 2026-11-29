@@ -2648,6 +2648,30 @@
 - Estado: HECHO con la ruta de meta abierta, **sin alerta**. Siguiente vía:
   filtrar las entradas con nombre NULL en la tabla de recursos antes de
   comparar, y repetir con el vector horizontal real.
+
+### 2026-11-30 06:30 — Puntero inválido = bits de un float (-0.77)
+- Objetivo: filtrar entradas con nombre NULL antes de `sio2StringCmp`.
+- Hecho: el acceso inválido no era un NULL sino `dir=0xBF23D70A`, los bits
+  del float −0.77: el parser HLE escribió un número donde la app esperaba
+  un puntero a nombre de recurso. Se añadió `IOS_DEBUG_BADMEM` en el
+  intérprete y un modelo tolerante opcional `IOS_BADPTR_ZERO=1` (lecturas a
+  puntero inválido devuelven 0, como un fault manejado) para seguir la
+  ejecución sin falsificar estado del juego. Con `calibmode=8`, física y
+  vector 10,0, el modelo tolerante llega a 30 M sin error y mantiene
+  `42038/0x929D18E4F0C0285`, pero no aparece selector `alert` ni la bola
+  alcanza una puerta: queda la causa real del parser.
+- Comando: `env IOS_CALIB=8 IOS_PHYS_FLAG=1 IOS_VFP_DOUBLE=1
+  IOS_ACEL_NESTED=1 IOS_ACEL=10,0 IOS_DEBUG_BADMEM=1 build/ipaejecutar.bad
+  web/ipa-ref/manic2free.ipa 19000000`;
+  `env IOS_CALIB=8 ... IOS_BADPTR_ZERO=1 build/ipaejecutar.tol
+  web/ipa-ref/manic2free.ipa 30000000`.
+- Salida: `BADMEM pc=0x3A5D8 pcOp=0x3A5E0 op=31 dir=0xBF23D70A ancho=1
+  base=0xBF23D70A delta=0 r0=0xBF23D70A r1=0xA184C`; con tolerancia
+  `pasos=29999999 ... error= resultado=en-ejecucion`, PNG 42038, sin
+  `alert`. Gates en verde.
+- Estado: HECHO con causa precisa y modelo tolerante, **sin meta ni alerta**.
+  Siguiente vía: corregir el destino de `hleStringScanf` para que el campo
+  de nombre reciba un puntero a cadena y no un float convertido en bits.
 - Comando: `env IOS_BREAK_PC=0x3A5F8 build/ipaejecutar.get
   web/ipa-ref/manic2free.ipa 16000000`;
   `grep '^BREAK' ... | sed -E 's/.*nom=("[^"]*").*/\1/' | sort | uniq -c`.

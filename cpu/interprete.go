@@ -9,8 +9,10 @@ import (
 )
 
 var (
-	depurarGL  = os.Getenv("IOS_DEBUG_GL") != ""
-	depurarLDR = os.Getenv("IOS_DEBUG_LDR") != ""
+	depurarGL     = os.Getenv("IOS_DEBUG_GL") != ""
+	depurarLDR    = os.Getenv("IOS_DEBUG_LDR") != ""
+	depurarBadMem = os.Getenv("IOS_DEBUG_BADMEM") != ""
+	tolerarBadPtr = os.Getenv("IOS_BADPTR_ZERO") == "1"
 )
 
 // Bits de bandera del CPSR, en las posiciones definidas por ARM.
@@ -486,6 +488,11 @@ func (i *Interpretador) ejecutarMemoria(instr Instruccion, pcOperando uint32) er
 		instr.Operacion == OperacionLDR || instr.Operacion == OperacionLDRB ||
 			instr.Operacion == OperacionLDRH || instr.Operacion == OperacionLDRSB ||
 			instr.Operacion == OperacionLDRSH || instr.Operacion == OperacionLDRD); err != nil {
+		if depurarBadMem {
+			fmt.Fprintf(os.Stderr, "BADMEM pc=0x%X pcOp=0x%X op=%d dir=0x%X ancho=%d base=0x%X delta=%d r0=0x%X r1=0x%X\n",
+				i.Registros.R[15], pcOperando, instr.Operacion, direccion, ancho,
+				direccionBase, instr.Desplazamiento, i.Registros.R[0], i.Registros.R[1])
+		}
 		return err
 	}
 
@@ -818,6 +825,10 @@ func (i *Interpretador) comprobarRango(direccion, ancho uint32, operacion string
 func (i *Interpretador) comprobarRangoMemoria(direccion, ancho uint32, lectura bool) error {
 	tamano := i.Memoria.Tamano()
 	if direccion <= tamano && ancho <= tamano-direccion {
+		return nil
+	}
+	if tolerarBadPtr && lectura {
+		i.emitir("memoria", fmt.Sprintf("lectura tolerada en puntero inválido 0x%X", direccion))
 		return nil
 	}
 	var nombre string

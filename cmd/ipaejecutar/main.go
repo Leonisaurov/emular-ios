@@ -263,6 +263,21 @@ func main() {
 				math.Float32frombits(m.Memoria.Leer32(m.Memoria.Tamano()-0x2FC)),
 				math.Float32frombits(m.Memoria.Leer32(m.Memoria.Tamano()-0x2F8)))
 		}
+		if depurarBola && i == 10000000 && os.Getenv("IOS_SCAN_FINISH") != "" {
+			for dir := uint32(0x100000); dir+16 < m.Memoria.Tamano(); dir++ {
+				if m.Memoria.Leer32(dir) == 0x656A626F && m.Memoria.Leer32(dir+4) == 0x662F7463 &&
+					m.Memoria.Leer32(dir+8) == 0x73696E69 {
+					fmt.Printf("SCANFINISH dir=0x%X s=%q tf=0x%X\n", dir,
+						string([]byte{m.Memoria.Leer8(dir), m.Memoria.Leer8(dir + 1),
+							m.Memoria.Leer8(dir + 2), m.Memoria.Leer8(dir + 3),
+							m.Memoria.Leer8(dir + 4), m.Memoria.Leer8(dir + 5),
+							m.Memoria.Leer8(dir + 6), m.Memoria.Leer8(dir + 7),
+							m.Memoria.Leer8(dir + 8), m.Memoria.Leer8(dir + 9),
+							m.Memoria.Leer8(dir + 10), m.Memoria.Leer8(dir + 11)}),
+						m.Memoria.Leer32(dir+0x10C))
+				}
+			}
+		}
 		if depurarBola && i == 10000000 && os.Getenv("IOS_SCAN_NAME") != "" {
 			for dir := uint32(0x100000); dir+16 < m.Memoria.Tamano(); dir++ {
 				if m.Memoria.Leer32(dir) == 0x656A626F && m.Memoria.Leer32(dir+4) == 0x532F7463 {

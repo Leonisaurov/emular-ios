@@ -2545,6 +2545,26 @@
   aparecen `camera/Camera` y `object/Sphere003` (60+60). Es decir, la app
   no comprueba la meta por nombre en esta ejecución; usa un puntero
   almacenado u otra vía no identificada. No se ha forzado la búsqueda.
+
+### 2026-11-30 04:30 — El nivel cargado es level0: no tiene object/finish
+- Objetivo: localizar el objeto `finish` cacheado para vigilar la meta.
+- Hecho: el escaneo de memoria (`IOS_SCAN_FINISH`) a 10 M pasos no encontró
+  `"object/finish"`: el nivel cargado es `level0.sio2`, que no contiene ese
+  objeto (`level1`/`level2` sí lo tienen). En `level0` la meta son puertas:
+  `object/door1` en (137.36,-79.292,11.98), `door2` en (136.645,46.271,
+  12.073), `door3` en (6.659,-221.849,18.039), frente a `Sphere003` en
+  (-8.276,-8.658,13.344) y la bola detenida en (0,0,16.5). Por tanto no
+  hay puntero a `finish` que vigilar en esta ejecución: primero hay que
+  mover horizontalmente la bola unas decenas de unidades.
+- Comando: `env IOS_DEBUG_BALL=1 IOS_SCAN_FINISH=1 build/ipaejecutar.finish
+  web/ipa-ref/manic2free.ipa 11000000`;
+  `python3 -c "... ZipFile(level0/1/2).namelist() y l(...) ..."`.
+- Salida: sin líneas `SCANFINISH` con `object/finish`;
+  `level0: ['object/door1', ..., 'object/Sphere003']`,
+  `level1/2: image/finish.jpg, object/finish`. Gates en verde.
+- Estado: HECHO con la corrección del objetivo de la búsqueda, **sin meta
+  ni alerta**. Siguiente vía: rastrear la aceleración horizontal que debe
+  llevar la bola hasta `object/door1..8` en level0.
 - Comando: `env IOS_BREAK_PC=0x3A5F8 build/ipaejecutar.get
   web/ipa-ref/manic2free.ipa 16000000`;
   `grep '^BREAK' ... | sed -E 's/.*nom=("[^"]*").*/\1/' | sort | uniq -c`.

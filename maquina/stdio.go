@@ -20,6 +20,8 @@ type archivoHLE struct {
 // sprintfHLE implementa el subconjunto de formato que usa el ejecutable.
 // AAPCS coloca los dos primeros varargs en R2/R3; se aceptan también los
 // argumentos de la pila para los formalismos con más parámetros.
+var depurarVsprintf = os.Getenv("IOS_DEBUG_VSPRINTF") != ""
+
 func (m *Maquina) sprintfHLE() {
 	dst := m.Registros.R[0]
 	formato := m.leerCadena(m.Registros.R[1])
@@ -48,7 +50,7 @@ func (m *Maquina) vsprintfHLE() {
 
 func (m *Maquina) escribirFormateado(dst uint32, formato string, args []uint32) {
 	var salida strings.Builder
-	if os.Getenv("IOS_DEBUG_VSPRINTF") != "" {
+	if depurarVsprintf {
 		fmt.Fprintf(os.Stderr, "VSPRINTF paso=%d fmt=%q args=%X\n", m.Pasos, formato, args)
 	}
 	indice := 0
@@ -86,7 +88,7 @@ func (m *Maquina) escribirFormateado(dst uint32, formato string, args []uint32) 
 		}
 	}
 	texto := salida.String()
-	if os.Getenv("IOS_DEBUG_VSPRINTF") != "" {
+	if depurarVsprintf {
 		fmt.Fprintf(os.Stderr, "VSPRINTF-OUT paso=%d dst=0x%X texto=%q\n", m.Pasos, dst, texto)
 	}
 	for j := 0; j < len(texto); j++ {

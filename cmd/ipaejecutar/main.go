@@ -23,6 +23,27 @@ import (
 )
 
 var (
+	// Las sondas se cachean una vez: os.Getenv dentro del bucle de pasos
+	// costaba más que el intérprete (syscall.Getenv + sync/atomic).
+	dbgEvery      = os.Getenv("IOS_DUMP_EVERY") != ""
+	dbgPath       = os.Getenv("IOS_DUMP_PATH") != ""
+	dbgCond       = os.Getenv("IOS_DUMP_COND") != ""
+	dbgGet        = os.Getenv("IOS_DUMP_GET") != ""
+	dbgRes        = os.Getenv("IOS_DUMP_RES") != ""
+	dbgR4         = os.Getenv("IOS_DUMP_R4") != ""
+	dbgGetEntry   = os.Getenv("IOS_DUMP_GETENTRY") != ""
+	dbgCall       = os.Getenv("IOS_DUMP_CALL") != ""
+	dbgAcc        = os.Getenv("IOS_DUMP_ACC") != ""
+	dbgTbl        = os.Getenv("IOS_DUMP_TBL") != ""
+	dbgCmp        = os.Getenv("IOS_DUMP_CMP") != ""
+	dbgDiv        = os.Getenv("IOS_DUMP_DIV") != ""
+	dbgStep       = os.Getenv("IOS_DUMP_STEP") != ""
+	dbgBody       = os.Getenv("IOS_DUMP_BODY") != ""
+	dbgSrc        = os.Getenv("IOS_DUMP_SRC") != ""
+	dbgBadPtr     = os.Getenv("IOS_SCAN_BADPTR") != ""
+	dbgFinish     = os.Getenv("IOS_SCAN_FINISH") != ""
+	dbgName       = os.Getenv("IOS_SCAN_NAME") != ""
+	pasoScanTexto = os.Getenv("IOS_SCAN_STEP")
 	depurarBola   = os.Getenv("IOS_DEBUG_BALL") != ""
 	depurarLoop   = os.Getenv("IOS_DEBUG_LOOP") != ""
 	verColores    = os.Getenv("IOS_FBCOLORS") != ""
@@ -292,21 +313,21 @@ func main() {
 				m.Memoria.Leer32(m.Registros.R[5]+0x1C8),
 				m.Memoria.Leer32(m.Memoria.Leer32(m.Registros.R[5]+0x1C8)+0x50))
 		}
-		if os.Getenv("IOS_DUMP_EVERY") != "" && i >= 24903680 && i <= 24903831 {
+		if dbgEvery && i >= 24903680 && i <= 24903831 {
 			fmt.Printf("EVERY paso=%d pc=0x%X r0=0x%X r5=0x%X CPSR=0x%X\n", i, pc, m.Registros.R[0], m.Registros.R[5], m.Registros.CPSR)
 		}
-		if os.Getenv("IOS_DUMP_PATH") != "" && i > 24903600 && roturasVistas < 400 &&
+		if dbgPath && i > 24903600 && roturasVistas < 400 &&
 			(pc == 0x3A874 || pc == 0x3A878 || pc == 0x3A87C || pc == 0x3A880 || pc == 0x3A884 || pc == 0x3A88C || pc == 0x3A890 || pc == 0x3AA88) {
 			fmt.Printf("PATH paso=%d pc=0x%X op=0x%X r0=0x%X r5=0x%X CPSR=0x%X\n", i, pc, m.Memoria.Leer32(pc), m.Registros.R[0], m.Registros.R[5], m.Registros.CPSR)
 			roturasVistas++
 		}
-		if pc == 0x3A884 && os.Getenv("IOS_DUMP_COND") != "" && i > 24900000 && roturasVistas < 400 {
+		if pc == 0x3A884 && dbgCond && i > 24900000 && roturasVistas < 400 {
 			r4 := m.Registros.R[4]
 			fmt.Printf("COND paso=%d r4=0x%X n84=%d idx=%d CPSR=0x%X\n",
 				i, r4, m.Memoria.Leer32(r4+0x84), m.Registros.R[5], m.Registros.CPSR)
 			roturasVistas++
 		}
-		if pc == 0x3A860 && os.Getenv("IOS_DUMP_GET") != "" && i > 24900000 && roturasVistas < 400 {
+		if pc == 0x3A860 && dbgGet && i > 24900000 && roturasVistas < 400 {
 			r4 := m.Registros.R[4]
 			tbl := m.Memoria.Leer32(r4 + 0x88)
 			idx := m.Registros.R[5]
@@ -327,7 +348,7 @@ func main() {
 				i, r4, m.Memoria.Leer32(r4+0x84), m.Memoria.Leer32(r4+0x7c), idx, nom)
 			roturasVistas++
 		}
-		if pc == 0x9CFC && os.Getenv("IOS_DUMP_RES") != "" && roturasVistas < 400 {
+		if pc == 0x9CFC && dbgRes && roturasVistas < 400 {
 			r := m.Registros.R[0]
 			n := m.Memoria.Leer32(r + 0x84)
 			t := m.Memoria.Leer32(r + 0x88)
@@ -351,11 +372,11 @@ func main() {
 			}
 			fmt.Printf("\n")
 		}
-		if os.Getenv("IOS_DUMP_R4") != "" && i >= 21495940 && i <= 21495980 {
+		if dbgR4 && i >= 21495940 && i <= 21495980 {
 			fmt.Printf("R4 paso=%d pc=0x%X r4=0x%X evt=%v ep=%v lr=0x%X\n", i, pc,
 				m.Registros.R[4], m.EventoActivo, m.EventoPreserva, m.Registros.R[14])
 		}
-		if pc == 0x3A3C4 && os.Getenv("IOS_DUMP_GETENTRY") != "" && i > 13369000 && roturasVistas < 400 {
+		if pc == 0x3A3C4 && dbgGetEntry && i > 13369000 && roturasVistas < 400 {
 			leerC := func(dir uint32) string {
 				var b []byte
 				for k := uint32(0); k < 20; k++ {
@@ -372,19 +393,19 @@ func main() {
 				leerC(m.Registros.R[1]))
 			roturasVistas++
 		}
-		if pc == 0x5CFC && os.Getenv("IOS_DUMP_CALL") != "" && i > 13368000 && roturasVistas < 400 {
+		if pc == 0x5CFC && dbgCall && i > 13368000 && roturasVistas < 400 {
 			fmt.Printf("CALL paso=%d r0=0x%X r1=0x%X r2=0x%X r3=0x%X r5=0x%X\n",
 				i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[5])
 			roturasVistas++
 		}
-		if pc == 0x5CEC && os.Getenv("IOS_DUMP_ACC") != "" && i > 21490000 && roturasVistas < 400 {
+		if pc == 0x5CEC && dbgAcc && i > 21490000 && roturasVistas < 400 {
 			r5 := m.Registros.R[5]
 			r3 := m.Memoria.Leer32(r5)
 			fmt.Printf("ACC paso=%d r5=0x%X r3=0x%X res=0x%X win=0x%X lr=0x%X\n",
 				i, r5, r3, m.Memoria.Leer32(r3+0x1C0), m.Memoria.Leer32(r3+0x1B8), m.Registros.R[14])
 			roturasVistas++
 		}
-		if pc == 0x3A86C && os.Getenv("IOS_DUMP_TBL") != "" && i > 21400000 && roturasVistas < 5000 {
+		if pc == 0x3A86C && dbgTbl && i > 21400000 && roturasVistas < 5000 {
 			r4 := m.Registros.R[4]
 			tbl := m.Memoria.Leer32(r4 + 0x88)
 			idx := m.Registros.R[5]
@@ -393,7 +414,7 @@ func main() {
 				i, r4, m.Memoria.Leer32(r4+0x84), tbl, idx, entrada, m.Registros.R[1], m.Registros.R[14])
 			roturasVistas++
 		}
-		if pc == 0x3A5B8 && os.Getenv("IOS_DUMP_CMP") != "" && i > 13300000 && roturasVistas < 400 {
+		if pc == 0x3A5B8 && dbgCmp && i > 13300000 && roturasVistas < 400 {
 			leerCorto := func(dir uint32) string {
 				var b []byte
 				for k := uint32(0); k < 24; k++ {
@@ -410,17 +431,17 @@ func main() {
 				leerCorto(m.Registros.R[0]), leerCorto(m.Registros.R[1]))
 			roturasVistas++
 		}
-		if pc == 0x36D5C && os.Getenv("IOS_DUMP_DIV") != "" && roturasVistas < 400 {
+		if pc == 0x36D5C && dbgDiv && roturasVistas < 400 {
 			fmt.Printf("DIV paso=%d r1=0x%X r2=0x%X vf12=%08X vf14=%08X vf16=%08X\n",
 				i, m.Registros.R[1], m.Registros.R[2], m.CPU.VF[12], m.CPU.VF[14], m.CPU.VF[16])
 			roturasVistas++
 		}
-		if pc == 0x559B4 && os.Getenv("IOS_DUMP_STEP") != "" && roturasVistas < 400 {
+		if pc == 0x559B4 && dbgStep && roturasVistas < 400 {
 			fmt.Printf("STEP paso=%d dt=0x%X max=0x%X it=%d lr=0x%X r4=0x%X\n",
 				i, m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[14], m.Registros.R[4])
 			roturasVistas++
 		}
-		if i == 20000000 && os.Getenv("IOS_DUMP_BODY") != "" {
+		if i == 20000000 && dbgBody {
 			rb := m.Memoria.Leer32(m.Memoria.Leer32(0xCB4460+0x110) + 0x28)
 			fmt.Printf("BODY rb=0x%X rb10=", rb)
 			for k := uint32(0); k < 0x40; k += 4 {
@@ -432,7 +453,7 @@ func main() {
 			}
 			fmt.Printf("\n")
 		}
-		if i == 17352500 && os.Getenv("IOS_DUMP_SRC") != "" {
+		if i == 17352500 && dbgSrc {
 			dir0 := uint32(0x16576B5)
 			fmt.Printf("DUMPSRC dir=0x%X bytes=", dir0)
 			for k := uint32(0); k < 0x170; k += 8 {
@@ -441,19 +462,19 @@ func main() {
 			fmt.Printf("\n")
 		}
 		pasoScan := 18085000
-		if s := os.Getenv("IOS_SCAN_STEP"); s != "" {
+		if s := pasoScanTexto; s != "" {
 			if n, err := strconv.Atoi(s); err == nil && n > 0 {
 				pasoScan = n
 			}
 		}
-		if i == pasoScan && os.Getenv("IOS_SCAN_BADPTR") != "" {
+		if i == pasoScan && dbgBadPtr {
 			for dir := uint32(0x100000); dir+4 < m.Memoria.Tamano(); dir++ {
 				if m.Memoria.Leer32(dir) == 0xBF23D70A {
 					fmt.Printf("SCANBAD dir=0x%X paso=%d\n", dir, i)
 				}
 			}
 		}
-		if depurarBola && i == 10000000 && os.Getenv("IOS_SCAN_FINISH") != "" {
+		if depurarBola && i == 10000000 && dbgFinish {
 			for dir := uint32(0x100000); dir+16 < m.Memoria.Tamano(); dir++ {
 				if m.Memoria.Leer32(dir) == 0x656A626F && m.Memoria.Leer32(dir+4) == 0x662F7463 &&
 					m.Memoria.Leer32(dir+8) == 0x73696E69 {
@@ -468,7 +489,7 @@ func main() {
 				}
 			}
 		}
-		if depurarBola && i == 10000000 && os.Getenv("IOS_SCAN_NAME") != "" {
+		if depurarBola && i == 10000000 && dbgName {
 			for dir := uint32(0x100000); dir+16 < m.Memoria.Tamano(); dir++ {
 				if m.Memoria.Leer32(dir) == 0x656A626F && m.Memoria.Leer32(dir+4) == 0x532F7463 {
 					fmt.Printf("SCANNAME dir=0x%X s=%q\n", dir,

@@ -6,6 +6,8 @@ import (
 	"os"
 )
 
+var depurarVF16 = os.Getenv("IOS_DEBUG_VF16") != ""
+
 // vfpDoble habilita la carga/almacenamiento de registros VFP dobles. Cambia
 // el estado de cámara del IPA (y por tanto el PNG), así que se activa con
 // IOS_VFP_DOUBLE=1 mientras se valida cuál es la referencia correcta.
@@ -246,7 +248,7 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 	sd := instr.Rd
 	valor := func(reg uint8) float32 { return math.Float32frombits(i.VF[reg]) }
 	guardar := func(reg uint8, v float32) {
-		if os.Getenv("IOS_DEBUG_VF16") != "" && reg == 16 {
+		if depurarVF16 && reg == 16 {
 			fmt.Fprintf(os.Stderr, "VF16 pc=0x%X v=%v\n", i.Registros.R[15], v)
 		}
 		i.VF[reg] = math.Float32bits(v)

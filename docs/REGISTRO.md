@@ -3274,6 +3274,29 @@
   eventos sigue abierto: hace falta rediseñar cuándo se entrega el callback
   para que no se interponga en ninguna función C++ con marco parcial.
 
+### 2026-11-30 20:00 — Regresión de overhead detectada y corregida
+- Objetivo: comprobar que los fixes de VFP/eventos y las sondas nuevas no
+  hubieran degradado el rendimiento, prioridad del usuario.
+- Hecho: la medición dio 1,70–1,79 s a 11 M frente a 0,77 s anteriores.
+  El perfil mostró `sync/atomic.(*Int32).Add` 35,37 % flat y
+  `syscall.Getenv` 55,49 % cum: las nuevas sondas (`IOS_DEBUG_VF16`,
+  `IOS_DEBUG_MARCO`, `IOS_DUMP_*` y `IOS_SCAN_*`) llamaban a `os.Getenv`
+  dentro del bucle caliente, y `guardar()` del banco VFP lo evaluaba en
+  cada almacenamiento. Se cachearon todos esos flags en variables de
+  paquete (una sola lectura al iniciar), igual que el resto del proyecto.
+- Comando: `go tool pprof -top ... build/perf.vfp.pprof`;
+  `for k in 1 2 3; do /usr/bin/time -f ... build/ipaejecutar.vec4 ...
+  11000000; done`; ídem a 30 M.
+- Salida: antes `1.70 / 1.79 / 1.75 s`; tras cachear sondas
+  `0.97 / 0.96 / 0.99 s`; tras cachear también `IOS_SCAN_STEP`
+  `0.82 / 0.76 / 0.73 s` (media **0,77 s**, igual que antes de los fixes).
+  A 30 M: `4.05 / 4.19 s` (media **4,12 s**, mejor que 4,54 s).
+  `framebuffer pixeles=42038 trama=0x929D18E4F0C0285`.
+- Estado: HECHO. La optimización sigue medida sin regresión pese a los
+  fixes de fidelidad. Regla para el futuro: ninguna sonda nueva con
+  `os.Getenv` dentro del bucle de pasos.
+
+
 
 
 

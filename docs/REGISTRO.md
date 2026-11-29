@@ -2765,6 +2765,27 @@
 - Estado: HECHO con causa precisa, **sin meta ni alerta**. Siguiente vía:
   reconstruir el tamaño real del vertexgroup del ZIP para que el memcpy
   no invada el campo de puntero, sin truncar otras copias.
+
+### 2026-11-30 09:00 — vertexgroup: nuestra HLE no es la que desborda
+- Objetivo: reconstruir el tamaño real del vertexgroup desde level0.sio2.
+- Hecho: `hleVertexGroup` (maquina.go:526-574) sólo escribe el array de
+  índices en `m.IndicesSiguiente` y fija `vg+0x48/+0x4C`; **no toca** la
+  tabla `0x1661AE4` ni el campo `+0x50`. La copia que corrompe ese campo
+  es código nativo de la app (`memcpy` en 0x147430, llamador 0x3BE10), con
+  dst=0x16619E4 y n=0x267. Por tanto el desbordamiento no viene de nuestro
+  HLE de vertexgroup sino de que el **origen** 0x16576B5 contiene texto del
+  nivel donde la app espera un bloque con un puntero ya establecido en el
+  offset 0x150. Recortar la copia o preservar el puntero sería falsificar el
+  contenido del recurso; no se ha hecho.
+- Comando: `sed -n '526,574p' maquina/maquina.go`;
+  `env IOS_BREAK_PC=0x147430 ...` y `env IOS_WATCH_ADDR=0x1661B34 ...`
+  (salidas en la entrada anterior); `make verificar`, CDP y engine-check.
+- Salida: `hleVertexGroup` escribe sólo `vg+0x48/+0x4C`;
+  `WATCH ... dir=0x1661B34 de=0x1661D90 a=0x30752863 ... simbolo=_memcpy`;
+  PNG 42038 y gates en verde.
+- Estado: HECHO como delimitación de responsabilidad, **sin meta ni alerta**.
+  Siguiente vía: identificar el miembro del ZIP y el desplazamiento real
+  del campo de puntero antes de copiar, sin alterar la semántica de memcpy.
 - Comando: `env IOS_BREAK_PC=0x3A5F8 build/ipaejecutar.get
   web/ipa-ref/manic2free.ipa 16000000`;
   `grep '^BREAK' ... | sed -E 's/.*nom=("[^"]*").*/\1/' | sort | uniq -c`.

@@ -1475,3 +1475,25 @@
   `sio2ObjectLoad`, o sustituir el parseo de objetos por un HLE que
   reciba el miembro ZIP descomprimido completo. Con la evidencia
   actual no hay una vía menor; no se afirma terminado/perfecto.
+
+### 2026-11-29 09:10 — Campos reales del objeto y siguiente integración
+- Objetivo: localizar el punto exacto donde inyectar vértices e índices
+  sin romper el parser nativo.
+- Hecho: `sio2ObjectRender` (`0x35C98`) sube el VBO con
+  `glGenBuffers(1, &object+0x4C)`, `glBindBuffer(0x8892, [object+0x4C])`
+  y `glBufferData(0x8892, [object+0x54], [object+0x50], usage)`.
+  Por tanto `+0x50` es el buffer de datos del objeto y `+0x54` su
+  tamaño; `+0x4C` es el nombre GL. El buffer de índices se genera en
+  otra ruta (`0x3CE40`) y hoy se sube desde memoria cero. La vía
+  viable no es seguir parcheando tokens: es un HLE de carga de objeto
+  que lea el miembro `object/<nombre>` del ZIP `level0.sio2`, parsee
+  `v(...)`/`i(...)` y rellene directamente `+0x50/+0x54` y el buffer
+  de índices antes de `sio2ObjectRender`.
+- Comando: `python3 .../lea.py 0x35BE0 0x70` y `... 0x3CE1C 0x50`;
+  inspección de `object/floor1` dentro del ZIP del nivel.
+- Salida: `0x35C04 movw r0,#0x8892`, `0x35C10 ldr r1,[r4,#0x54]`,
+  `0x35C14 ldr r2,[r4,#0x50]`; `0x3CE40 movw r0,#0x8893`.
+- Estado: HECHO con el contrato de memoria localizado. El trabajo
+  restante es un parser HLE de objetos completo, no un parche de
+  instrucciones; con la evidencia actual no hay una vía menor. Se
+  conserva el emulador estable y no se afirma terminado/perfecto.

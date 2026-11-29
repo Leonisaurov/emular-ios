@@ -2565,6 +2565,31 @@
 - Estado: HECHO con la corrección del objetivo de la búsqueda, **sin meta
   ni alerta**. Siguiente vía: rastrear la aceleración horizontal que debe
   llevar la bola hasta `object/door1..8` en level0.
+
+### 2026-11-30 05:00 — update_physics no escribe velocidad horizontal
+- Objetivo: identificar la función nativa que aplica aceleración horizontal
+  al cuerpo Bullet de Sphere003.
+- Hecho: `update_physics` (0x8DC4) sólo llama a `sio2ResourceGet` y escribe
+  globals con VFP; `btRigidBody::applyCentralForce` (0x6A060) sólo es
+  llamada desde `applyGravity`, y la velocidad del cuerpo (+0x100) recibe
+  una única escritura, con componentes (8.127607,0,0). Con `IOS_ACEL=10,0`
+  y todos los flags, los globales `ballx` (0xBDC9C) y `bally` (0xBDCA0)
+  tampoco reciben escrituras: la app no traduce el vector horizontal a
+  estado de la bola en esta ejecución. No se ha inyectado velocidad.
+- Comando: `/data/home/Develop/.tmp/capstone-venv/bin/python scripts/descap.py
+  web/ipa-ref/manic2free.ipa 0x8DC4 0x9200 | grep -E 'bl|vstr|str'`;
+  `python3 scripts/llamadoras.py web/ipa-ref/manic2free.ipa 0x6A060`;
+  `env IOS_WATCH_ADDR=0xBDC9C IOS_ACEL=10,0 IOS_VFP_DOUBLE=1
+  IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1 build/ipaejecutar.finish
+  web/ipa-ref/manic2free.ipa 11000000`.
+- Salida: única llamada a 0x3A5F8 y escrituras a globals; única llamada a
+  applyCentralForce desde 0x69A2C; sin escrituras en 0xBDC9C;
+  `vel=8.127607,0,0`. Gates en verde, referencia 42038.
+- Estado: HECHO como diagnóstico negativo, **sin meta ni alerta**. Bloqueo
+  técnico: con los eventos modelados (acelerómetro, toque, UIKit) no se
+  ejercita la ruta de control horizontal real. Para identificarla haría
+  falta una captura/traza de la app en dispositivo real, que no está
+  disponible en este entorno.
 - Comando: `env IOS_BREAK_PC=0x3A5F8 build/ipaejecutar.get
   web/ipa-ref/manic2free.ipa 16000000`;
   `grep '^BREAK' ... | sed -E 's/.*nom=("[^"]*").*/\1/' | sort | uniq -c`.

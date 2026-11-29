@@ -1390,3 +1390,32 @@
   índices durante el parseo del nivel, o el `sio2StringScanf`
   nativo, que es quien debería materializar esos enteros. No se
   afirma que el emulador esté terminado/perfecto.
+
+### 2026-11-29 07:40 — level0.sio2 guarda índices en líneas i(...)
+- Objetivo: encontrar dónde se materializan los enteros de índice
+  durante el parseo del nivel y poblar GL_ELEMENT_ARRAY_BUFFER.
+- Hecho: `level0.sio2` es un ZIP; dentro, `object/floor1` contiene
+  `vb( 480 0 240 320 0 )`, vértices `v( ... )` y líneas de índice
+  `i( 3 0 1 2 )`, `i( 3 0 2 3 )`, etc., además de `ni( 36 4 )`.
+  La app descomprime esos miembros y los parsea con
+  `sio2StringScanf` nativo. Se permitió selectivamente la copia
+  larga de 64 KiB en `0x9E848` (presunta salida de miniz), con
+  destino y origen por debajo de `0x600000`: aparecieron 18 copias
+  `INFLATE`, pero la app **no llegó a subir ningún buffer de
+  índice** y el framebuffer quedó en `pixeles=0`. Se revirtió. El
+  límite de 4096 bytes en `copiarMemoria` sigue siendo lo que
+  mantiene la ejecución estable; reparar el parser exige modelo de
+  descompresión por miembro, no una excepción global de memcpy.
+- Comando: inspección del ZIP con Python;
+  `env IOS_DEBUG_INFLATE=1 IOS_DEBUG_IDX=1 IOS_DUMP_PNG=... ...
+  go run ./cmd/ipaejecutar ... 11000000`.
+- Salida: `object/floor1 ... i( 3 0 1 2 )`; 18 `INFLATE
+  dst=0x5119B0 src=0x4DD220 n=65536`; sin líneas `IDX`;
+  `framebuffer pixeles=0`. Sin el cambio: `pixeles=62282`.
+- Estado: HECHO con el formato de datos identificado y una vía
+  negativa descartada. Siguiente vía: implementar `sio2StringScanf`
+  como HLE sobre los miembros descomprimidos del ZIP, extrayendo
+  directamente los `i( n a b c )` a un buffer de índices, sin
+  modificar `copiarMemoria`. Con la evidencia actual no hay una vía
+  menor; se mantiene el emulador estable y se reitera que no está
+  terminado/perfecto.

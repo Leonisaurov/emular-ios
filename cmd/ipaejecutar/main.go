@@ -189,12 +189,15 @@ func main() {
 				if n := len(m.SVCs); n > 0 {
 					ultimoSVC = m.SVCs[n-1]
 				}
-				fmt.Printf("WATCH paso=%d pc=0x%X escribio=0x%X dir=0x%X de=0x%X a=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r9=0x%X lr=0x%X svc=%d simbolo=%s src=%08X,%08X,%08X,%08X\n",
+				fmt.Printf("WATCH paso=%d pc=0x%X escribio=0x%X dir=0x%X de=0x%X a=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r9=0x%X lr=0x%X svc=%d simbolo=%s src=%08X,%08X,%08X,%08X vel=%v,%v,%v\n",
 					i, pc, anterior, dirVigilada, valorVigilado, v, m.Registros.R[0], m.Registros.R[1],
 					m.Registros.R[2], m.Registros.R[3], m.Registros.R[9], m.Registros.R[14], ultimoSVC,
 					m.Trampolinas[ultimoSVC],
 					m.Memoria.Leer32(m.Registros.R[9]), m.Memoria.Leer32(m.Registros.R[9]+4),
-					m.Memoria.Leer32(m.Registros.R[9]+8), m.Memoria.Leer32(m.Registros.R[9]+12))
+					m.Memoria.Leer32(m.Registros.R[9]+8), m.Memoria.Leer32(m.Registros.R[9]+12),
+					math.Float32frombits(m.Memoria.Leer32(m.Registros.R[0]+0x100)),
+					math.Float32frombits(m.Memoria.Leer32(m.Registros.R[0]+0x104)),
+					math.Float32frombits(m.Memoria.Leer32(m.Registros.R[0]+0x108)))
 			}
 			valorVigilado = v
 		}

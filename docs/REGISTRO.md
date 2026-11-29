@@ -2355,3 +2355,27 @@
   rastrear por qué el componente horizontal del acelerómetro filtrado no
   altera la velocidad del cuerpo; la validación del PNG canónico (b072 vs
   42038) requiere un dispositivo real.
+
+### 2026-11-30 01:10 — x=10 llega a UIAcceleration pero no al vector del cuerpo
+- Objetivo: seguir el componente horizontal desde el acelerómetro hasta la
+  velocidad del cuerpo y llegar a `object/finish`.
+- Hecho: con `IOS_DEBUG_ACEL` se confirmó que la app recibe
+  `sel=x valor=10`, `y=0`, `z=-1` en cada evento. Sin embargo, el vector del
+  cuerpo de la bola (rb=0xCBBD90, campo +0x174) sigue siendo `(0,0,-0.588399)`
+  y su velocidad `(8.127607,0,0)` no cambia con el vector horizontal. El
+  watch sobre +0x174 no registra escrituras nuevas: la app no propaga x/y
+  desde el `UIAcceleration` al cuerpo en esta ruta, o lo hace antes del
+  muestreo. `update_physics` escribe `old_x_dir` (0xBDEC0) desde la
+  velocidad, no la gravedad. No se ha inyectado velocidad ni posición.
+- Comando: `env IOS_DEBUG_ACEL=1 IOS_ACEL=10,0 IOS_VFP_DOUBLE=1
+  IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1 build/ipaejecutar.vel2
+  web/ipa-ref/manic2free.ipa 11000000`;
+  `env IOS_WATCH_ADDR=0xCBBF04 ...` (sin escrituras);
+  `env IOS_BREAK_PC=0x8E1C ...` (r3=0xBDEC0 = old_x_dir).
+- Salida: `ACELMSG paso=262154 sel=x valor=10` (y=0, z=-1);
+  `BALLV ... rb=0xCBBD90 ... g2=0,0,-0.588399 vel=8.127607,0,0`.
+  `make verificar`, `cdp-ui-draw.mjs` y `engine-check.mjs` en verde.
+- Estado: HECHO como localización del corte, **sin meta ni alerta**.
+  Siguiente vía: identificar la rutina que traduce x/y del acelerómetro a
+  la fuerza aplicada al cuerpo (distinta de `update_physics`). La decisión
+  del PNG canónico (b072/64171 frente a 42038) exige dispositivo real.

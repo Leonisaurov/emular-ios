@@ -28,6 +28,7 @@ var (
 	depurarGL      = os.Getenv("IOS_DEBUG_GL") != ""
 	depurarHLE     = os.Getenv("IOS_DEBUG_HLE") != ""
 	depurarRealloc = os.Getenv("IOS_DEBUG_REALLOC") != ""
+	depurarAcel    = os.Getenv("IOS_DEBUG_ACEL") != ""
 	// El reloj HLE se activa con IOS_RELOJ=1: con él el juego cambia de estado
 	// y el framebuffer difiere del de referencia, así que no se habilita por
 	// defecto hasta verificar qué versión refleja mejor la app real.
@@ -310,6 +311,10 @@ func (m *Maquina) Llamar(simbolo string) error {
 					desplazamiento = 8
 				}
 				m.Registros.R[0] = m.Memoria.Leer32(receptor + desplazamiento)
+				if depurarAcel {
+					fmt.Fprintf(os.Stderr, "ACELMSG paso=%d sel=%s valor=%v\n", m.Pasos, selector,
+						math.Float32frombits(m.Registros.R[0]))
+				}
 			}
 		case "allTouches":
 			m.Registros.R[0] = m.Memoria.Tamano() - 0x800

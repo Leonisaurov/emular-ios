@@ -233,7 +233,7 @@ func main() {
 				math.Float32frombits(m.Memoria.Leer32(0xBDDDC)),
 				m.Memoria.Leer32(0xAFFE0))
 		}
-		if dirRotura != 0 && pc == dirRotura && roturasVistas < 400 && (dirRotura != 0x2E7C || i > 9390000) {
+		if dirRotura != 0 && pc == dirRotura && roturasVistas < 400 && (dirRotura != 0x2E7C || i > 9390000) && (dirRotura != 0x3A5DC || i > 18085000) {
 			roturasVistas++
 			leer := func(dir uint32) string {
 				var b []byte

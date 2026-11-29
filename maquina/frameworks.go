@@ -75,7 +75,10 @@ func nuevoEstadoHLE() EstadoHLE {
 		Selectores:   make(map[string]int),
 		// registerDefaults: la app registra la dificultad; Apple devuelve 0
 		// para cualquier clave no registrada.
-		Defaults: map[string]uint32{"difficulty": dificultadPorDefecto},
+		Defaults: map[string]uint32{
+			"difficulty": dificultadPorDefecto,
+			"calibmode":  calibracionGuardada,
+		},
 		Llamadas: make(map[string]int),
 	}
 }

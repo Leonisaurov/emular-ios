@@ -16,7 +16,16 @@ import (
 // 1 da 64487. La ejecución sin este servicio leía un puntero basura.
 var dificultadPorDefecto uint32 = 3
 
+// Un dispositivo calibrado guarda calibmode=8. Con 0 la app aplica 6 y
+// salta la rama que lee la aceleración y comprueba las puertas.
+var calibracionGuardada uint32 = 8
+
 func init() {
+	if s := os.Getenv("IOS_CALIB"); s != "" {
+		if v, err := strconv.ParseUint(s, 10, 32); err == nil {
+			calibracionGuardada = uint32(v)
+		}
+	}
 	if s := os.Getenv("IOS_DIFFICULTY"); s != "" {
 		if v, err := strconv.ParseUint(s, 10, 32); err == nil {
 			dificultadPorDefecto = uint32(v)
@@ -292,15 +301,42 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 		}
 		switch selector {
+		case "stringWithUTF8String:":
+			// NSString sintético: cabecera + bytes de la cadena en +8, para
+			// que integerForKey:/setInteger:forKey: puedan leer la clave real.
+			objeto := m.HLE.SiguienteObj
+			m.HLE.SiguienteObj += 0x100
+			m.Memoria.Escribir32(objeto, 0x4E534B45) // "NSKE"
+			src := m.Registros.R[2]
+			for k := uint32(0); k < 64; k++ {
+				c := m.Memoria.Leer8(src + k)
+				m.Memoria.Escribir8(objeto+8+k, c)
+				if c == 0 {
+					break
+				}
+			}
+			m.HLE.Instancias[objeto] = "NSString"
+			m.Registros.R[0] = objeto
 		case "integerForKey:":
-			clave := m.leerCadena(m.Registros.R[2])
+			obj := m.Registros.R[2]
+			clave := m.leerCadena(obj)
+			if m.Memoria.Leer32(obj) == 0x4E534B45 {
+				clave = m.leerCadena(obj + 8)
+			}
+			if depurarAcel {
+				fmt.Fprintf(os.Stderr, "DEFAULTS paso=%d clave=%q valor=%d\n", m.Pasos, clave, m.HLE.Defaults[clave])
+			}
 			if v, ok := m.HLE.Defaults[clave]; ok {
 				m.Registros.R[0] = v
 			} else {
 				m.Registros.R[0] = 0
 			}
 		case "setInteger:forKey:":
-			clave := m.leerCadena(m.Registros.R[3])
+			obj := m.Registros.R[3]
+			clave := m.leerCadena(obj)
+			if m.Memoria.Leer32(obj) == 0x4E534B45 {
+				clave = m.leerCadena(obj + 8)
+			}
 			m.HLE.Defaults[clave] = m.Registros.R[2]
 		case "x", "y", "z":
 			// UIAcceleration.x/y/z son double: AAPCS devuelve el valor en

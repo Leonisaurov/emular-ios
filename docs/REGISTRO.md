@@ -2619,6 +2619,35 @@
 - Estado: HECHO con correcciones de fidelidad y documentación, **sin meta
   ni alerta**. Siguiente vía: depurar `0x9F8EC` y la comparación en 0x9CC8
   con la ABI double_correcta para que la bola avance a door1..8.
+
+### 2026-11-30 06:00 — calibmode=8 abre la comprobación de puertas
+- Objetivo: verificar el doble devuelto por `bl 0x9F8EC` y la comparación de
+  posición en `level_end_check` 0x9CC8.
+- Hecho: al instrumentar `NSUserDefaults` con `NSString` sintético se
+  identificaron las claves reales: `music_off`, `calibmode`, `difficulty`,
+  `use_thumb_pad`, `showed_welcome`. Con `calibmode=0` la app sustituye 6 y
+  en 0x903C (`cmp r3,#8`) salta la rama que lee la aceleración; con
+  `calibmode=8` la app sí entra y a 17–18 M pasos se ve
+  `sio2StringCmp(..., "object/door6"/"object/door7")`: la comprobación de
+  meta está viva. El doble está correcto en R0/R1 (test actualizado). Con
+  todos los flags la app falla a 18,08 M porque `sio2StringCmp` recibe
+  `r0=0` (un recurso con nombre NULL) — nuevo frente, sin forzar nada.
+  Se adoptó `calibmode=8` por defecto (dispositivo calibrado): no cambia
+  el PNG canónico (3/3 `42038`).
+- Comando: `env IOS_DEBUG_ACEL=1 IOS_PHYS_FLAG=1 build/ipaejecutar.def
+  web/ipa-ref/manic2free.ipa 11000000`;
+  `env IOS_CALIB=8 IOS_PHYS_FLAG=1 IOS_VFP_DOUBLE=1 IOS_ACEL_NESTED=1
+  IOS_ACEL=10,0 IOS_BREAK_PC=0x3A5DC build/ipaejecutar.cal
+  web/ipa-ref/manic2free.ipa 19000000`;
+  `for i in 1 2 3; do env IOS_CALIB=8 build/ipaejecutar.cal ... 30000000 | grep '^framebuffer'; done`.
+- Salida: `DEFAULTS ... clave="calibmode" valor=0`; con 8,
+  `BREAK pc=0x3A5DC paso=17057596 ... sel="object/door6"` y
+  `paso=17956361 ... sel="object/door7"`; fallo
+  `pasos=18088263 ... sio2StringCmp ... r0=0`; PNG 42038 3/3.
+  `make verificar`, `cdp-ui-draw.mjs` y `engine-check.mjs` en verde.
+- Estado: HECHO con la ruta de meta abierta, **sin alerta**. Siguiente vía:
+  filtrar las entradas con nombre NULL en la tabla de recursos antes de
+  comparar, y repetir con el vector horizontal real.
 - Comando: `env IOS_BREAK_PC=0x3A5F8 build/ipaejecutar.get
   web/ipa-ref/manic2free.ipa 16000000`;
   `grep '^BREAK' ... | sed -E 's/.*nom=("[^"]*").*/\1/' | sort | uniq -c`.

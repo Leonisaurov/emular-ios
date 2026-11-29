@@ -2379,3 +2379,29 @@
   Siguiente vía: identificar la rutina que traduce x/y del acelerómetro a
   la fuerza aplicada al cuerpo (distinta de `update_physics`). La decisión
   del PNG canónico (b072/64171 frente a 42038) exige dispositivo real.
+
+### 2026-11-30 01:30 — Struct de aceleración de la ventana no se actualiza
+- Objetivo: verificar si la aceleración filtrada llega al struct que la app
+  embebe en la ventana (`window+0x1B8+0x14`).
+- Hecho: con `IOS_ACEL=10,0` y todos los flags, el struct de la ventana
+  (`wa=0x15663C`) permanece `(0,0,0)` en los muestreos de 4/8/12 M pasos,
+  aunque el callback recibe x=10. El breakpoint en 0x5C80 mostró que la
+  ruta de escritura se salta: la comparación `vcmp.f32 s14,s12` con
+  s12=-2.0 toma `bpl` cuando x=10 (10 >= -2), de modo que la app no
+  reescribe ese struct en condiciones normales. Es decir, ese struct es
+  para detección de sacudidas, no para la gravedad de la bola. Las
+  escrituras reales de `update_physics` van a `_vel_offset` (0xAFF80,
+  valor 0.24), no al cuerpo. No se ha falsificado ningún valor.
+- Comando: `env IOS_DEBUG_BALL=1 IOS_BALL_EVERY=4000000 IOS_ACEL=10,0
+  IOS_VFP_DOUBLE=1 IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1 build/ipaejecutar.acc
+  web/ipa-ref/manic2free.ipa 16000000`;
+  `env IOS_BREAK_PC=0x5C80 IOS_ACEL=10,0 ...`;
+  `env IOS_WATCH_ADDR=0x15663C IOS_ACEL=10,0 ...`;
+  `env IOS_BREAK_PC=0x8F44 IOS_ACEL=10,0 ...` (r3=0xAFF80, r2=0x3E75C28F).
+- Salida: `BALLW ... wa=0x15663C accel=0,0,0`; sin escrituras en 0x15663C;
+  `BREAK 0x8F44 ... r2=0x3E75C28F r3=0xAFF80`. Gates en verde.
+- Estado: HECHO como diagnóstico, **sin meta ni alerta y sin decidir el PNG
+  canónico**. Bloqueo para esa decisión: no hay dispositivo en este
+  entorno; se necesita una decisión explícita del usuario entre mantener
+  b072/64171 (histórico, de aritmética vectorial errónea) o adoptar
+  42038 (determinista, de aritmética corregida).

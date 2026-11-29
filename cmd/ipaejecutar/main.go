@@ -256,6 +256,14 @@ func main() {
 			}
 		}
 		if depurarBola && i%intervaloBola == 0 && m.Memoria.Tamano() > 0x110000 {
+			win := m.Memoria.Leer32(0xBDBD0)
+			wa := m.Memoria.Leer32(m.Memoria.Leer32(win+0x1B8) + 0x14)
+			if wa != 0 {
+				fmt.Printf("BALLW paso=%d wa=0x%X accel=%v,%v,%v\n", i, wa,
+					math.Float32frombits(m.Memoria.Leer32(wa)),
+					math.Float32frombits(m.Memoria.Leer32(wa+4)),
+					math.Float32frombits(m.Memoria.Leer32(wa+8)))
+			}
 			pf := m.Memoria.Leer32(0xCB4460 + 0x110)
 			if pf != 0 {
 				rb := m.Memoria.Leer32(pf + 0x28)

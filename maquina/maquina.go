@@ -53,6 +53,13 @@ var touchAnidado = os.Getenv("IOS_TOUCH_NESTED") != ""
 // tomar a la app la rama táctil (vestigial) en vez de la del acelerómetro.
 var usarThumbPadForzado = os.Getenv("IOS_THUMBPAD") == "1"
 
+var depurarScanf = os.Getenv("IOS_DEBUG_SCANF") != ""
+
+// Copiar los %s del parser a un pool persistente y guardar un puntero en el
+// destino de pila, en vez de dejar un buffer reutilizado.
+var scanfPoolPtr = os.Getenv("IOS_SCANF_PTR") == "1"
+var scanfPool uint32 = 0x1000
+
 // experimento: mantener el flag que habilita el bloque de física en
 // templateRender (0xAFF64) a cero, igual que el resto del estado de partida.
 var fisicaForzada = os.Getenv("IOS_PHYS_FLAG") == "1"
@@ -573,6 +580,10 @@ func (m *Maquina) hleStringScanf() {
 	for i := uint32(0); i < 4; i++ {
 		dst = append(dst, m.Memoria.Leer32(m.Registros.R[13]+i*4))
 	}
+	if depurarScanf && strings.Contains(formato, "%s") {
+		fmt.Fprintf(os.Stderr, "SCANF paso=%d src=%q fmt=%q dst=[0x%X,0x%X,0x%X,0x%X,0x%X,0x%X] lr=0x%X\n",
+			m.Pasos, src, formato, dst[0], dst[1], dst[2], dst[3], dst[4], dst[5], m.Registros.R[14])
+	}
 	pos := 0
 	k := 0
 	for i := 0; i < len(formato); i++ {
@@ -586,6 +597,16 @@ func (m *Maquina) hleStringScanf() {
 		}
 		switch formato[i] {
 		case 's':
+			if scanfPoolPtr && dst[k] >= 0x4120000 && dst[k] < 0x4140000 {
+				dir := m.Memoria.Tamano() - scanfPool
+				scanfPool += 0x40
+				for j := 0; j < len(token); j++ {
+					m.Memoria.Escribir8(dir+uint32(j), token[j])
+				}
+				m.Memoria.Escribir8(dir+uint32(len(token)), 0)
+				m.Memoria.Escribir32(dst[k], dir)
+				break
+			}
 			for j := 0; j < len(token); j++ {
 				m.Memoria.Escribir8(dst[k]+uint32(j), token[j])
 			}

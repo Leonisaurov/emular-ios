@@ -2672,6 +2672,32 @@
 - Estado: HECHO con causa precisa y modelo tolerante, **sin meta ni alerta**.
   Siguiente vía: corregir el destino de `hleStringScanf` para que el campo
   de nombre reciba un puntero a cadena y no un float convertido en bits.
+
+### 2026-11-30 07:00 — Destino de %s es un buffer de pila, no un char**
+- Objetivo: corregir el destino de `hleStringScanf` para nombres de recurso.
+- Hecho: la instrumentación mostró dos destinos distintos: en la carga de
+  imágenes `dst[0]=0x7C3A4D` (tabla de cadenas, se copian bytes) y en los
+  objetos `dst[0]=0x4125CDB` (buffer de la pila del evento, también se copian
+  bytes). El llamador en 0x3504C calcula `r2=[sio2+0x1D4]+0x54/+0x58`, es
+  decir, un carácter dentro de un buffer, no un campo de puntero. Probar a
+  escribir un puntero a un pool persistente (`IOS_SCANF_PTR=1`) rompió la
+  ejecución (`framebuffer pixeles=0`, `resultado=detenido`): la hipótesis
+  del `char**` es falsa y se descartó. El float 0xBF23D70A usado como
+  puntero debe venir de otra escritura (aún no identificada).
+- Comando: `env IOS_DEBUG_SCANF=1 IOS_CALIB=8 build/ipaejecutar.scan
+  web/ipa-ref/manic2free.ipa 11000000`;
+  `/data/home/Develop/.tmp/capstone-venv/bin/python scripts/descap.py
+  web/ipa-ref/manic2free.ipa 0x35040 0x35080`;
+  `env IOS_SCANF_PTR=1 IOS_CALIB=8 IOS_PHYS_FLAG=1 IOS_VFP_DOUBLE=1
+  IOS_ACEL_NESTED=1 IOS_ACEL=10,0 build/ipaejecutar.pool
+  web/ipa-ref/manic2free.ipa 30000000`.
+- Salida: `SCANF ... src=" \"image/1.jpg\" " fmt="%s" dst=[0x7C3A4D,...]`;
+  `SCANF ... src=" \"object/door1\" " fmt="%s" dst=[0x4125CDB,...]`;
+  con IOS_SCANF_PTR: `framebuffer pixeles=0`, `resultado=detenido`. Sin
+  él, PNG 42038 y gates en verde.
+- Estado: HECHO como vía negativa, **sin meta ni alerta**. Siguiente vía:
+  vigilar quién escribe 0xBF23D70A en el campo de nombre del recurso y
+  corregir esa instrucción HLE concreta, sin tocar el destino de %s.
 - Comando: `env IOS_BREAK_PC=0x3A5F8 build/ipaejecutar.get
   web/ipa-ref/manic2free.ipa 16000000`;
   `grep '^BREAK' ... | sed -E 's/.*nom=("[^"]*").*/\1/' | sort | uniq -c`.

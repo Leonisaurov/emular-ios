@@ -2247,3 +2247,31 @@
   filtrada no genera velocidad. No se ha inyectado velocidad ni cambiado la
   posición desde la HLE. La validación del estado canónico requiere
   dispositivo real, no disponible aquí.
+
+### 2026-11-29 23:59 — Bullet sí integra: la cadena de física está viva
+- Objetivo: instrumentar de `update_physics` a la velocidad del cuerpo y
+  comprobar si Bullet integra los cuerpos.
+- Hecho: con `IOS_VFP_DOUBLE=1` + física + acelerómetro, se ejecutan
+  `internalSingleStepSimulation` (0x5667C), `predictUnconstraintMotion`
+  (0x556C4), `btRigidBody::applyGravity` (0x69A14) e
+  `integrateVelocities` (0x69B3C) para varios cuerpos (0xCB64C0,
+  0xCB6A00, 0xCB7000, 0xCB7630…), con dt=0x3D2740DB (~0.0417). Es decir,
+  la canalización Bullet está activa y la corrección de `vldr dN` eliminó
+  los NaN. La medición `BALLV` sobre 0xCBD690 da 0,0,0: ese puntero
+  (obj+0x110 → +0x28) no coincide con los cuerpos que Bullet integra,
+  así que queda por identificar cuál de ellos es el cuerpo de Sphere003 y
+  por qué su transform no se refleja en 0xCB4460+0x10C. No se ha forzado
+  velocidad ni posición.
+- Comando: `env IOS_BREAK_PC=0x69A14 IOS_VFP_DOUBLE=1 IOS_PHYS_FLAG=1
+  IOS_ACEL_NESTED=1 IOS_ACEL=1,0 build/ipaejecutar.vel
+  web/ipa-ref/manic2free.ipa 12000000`; ídem con 0x69B3C y 0x5667C;
+  `env IOS_WATCH_ADDR=0xCBD790 ...` (sin escrituras con VFP doble).
+- Salida: `BREAK pc=0x69A14 paso=9301233 r0=0xCB64C0 r1=0x3D2740DB`;
+  `BREAK pc=0x69B3C paso=9302184 r0=0xCB64C0 r1=0x3D2740DB`;
+  `BALLV ... vel=0,0,0`. `make verificar`, `cdp-ui-draw.mjs` y
+  `engine-check.mjs` en verde.
+- Estado: HECHO como diagnóstico de canalización viva, **sin bola en
+  movimiento ni alerta**. Siguiente vía: asociar los cuerpos integrados
+  (0xCB64C0…) al recurso Sphere003 y medir su transform. La referencia
+  canónica sigue siendo `b072239a…`; validar otros estados exige
+  dispositivo real.

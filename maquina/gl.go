@@ -361,10 +361,22 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 	if tipo == 0x1405 { // GL_UNSIGNED_INT
 		tam = 4
 	}
-	// La cámara de esta app entrega una matriz no finita, así que se encuadra
-	// la geometría real del VBO, como hacía el fallback del rasterizador.
+	// Se usa la transformación real de la app (proyección × model-view)
+	// siempre que produzca coordenadas de recorte utilizables. El IPA de
+	// referencia deja la proyección en identidad y sitúa la geometría lejos
+	// del origen, así que en ese caso se conserva el encuadre por la caja de
+	// vértices reales del VBO: no se inventa geometría, sólo se encuadra.
+	transform := matrizProducto(e.Proyeccion, e.Matriz)
+	realUtilizable := true
+	for _, v := range transform {
+		if !finito32(v) || math.Abs(float64(v)) > 1e6 {
+			realUtilizable = false
+			break
+		}
+	}
 	minX, maxX, minY, maxY := float32(0), float32(0), float32(0), float32(0)
 	inicializado := false
+	total, dentro := 0, 0
 	for k := uint32(0); k < count; k++ {
 		indice, ok := indiceEn(vertices, indices, indir, k, tam)
 		if !ok {
@@ -376,6 +388,16 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 		}
 		x := math.Float32frombits(binary.LittleEndian.Uint32(vertices[off : off+4]))
 		y := math.Float32frombits(binary.LittleEndian.Uint32(vertices[off+4 : off+8]))
+		if realUtilizable {
+			wx := transform[0]*x + transform[4]*y + transform[12]
+			wy := transform[1]*x + transform[5]*y + transform[13]
+			if finito32(wx) && finito32(wy) {
+				total++
+				if math.Abs(float64(wx)) <= 1.2 && math.Abs(float64(wy)) <= 1.2 {
+					dentro++
+				}
+			}
+		}
 		if !inicializado {
 			minX, maxX, minY, maxY, inicializado = x, x, y, y, true
 			continue
@@ -393,6 +415,14 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 			maxY = y
 		}
 	}
+	// Una proyección identidad en esta app es el estado degenerado que el
+	// encuadre por caja compensa; sólo se toma la transformación real cuando
+	// la app ha publicado una proyección propia no trivial.
+	proyeccionReal := e.Proyeccion != matrizIdentidad()
+	// Sin coordenada z no se puede hacer la división de perspectiva: una
+	// matriz con términos w no es evaluable aquí y se encuadra por caja.
+	afin := transform[3] == 0 && transform[7] == 0 && transform[11] == 0 && transform[15] == 1
+	usarReal := proyeccionReal && afin && realUtilizable && total > 0 && dentro*2 >= total
 	sx, sy, cx, cy := float32(1), float32(1), float32(0), float32(0)
 	if inicializado && maxX > minX && maxY > minY {
 		sx, sy = 1.8/(maxX-minX), 1.8/(maxY-minY)
@@ -410,7 +440,13 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 		}
 		x := math.Float32frombits(binary.LittleEndian.Uint32(vertices[off : off+4]))
 		y := math.Float32frombits(binary.LittleEndian.Uint32(vertices[off+4 : off+8]))
-		wx, wy := (x-cx)*sx, (y-cy)*sy
+		var wx, wy float32
+		if usarReal {
+			wx = transform[0]*x + transform[4]*y + transform[12]
+			wy = transform[1]*x + transform[5]*y + transform[13]
+		} else {
+			wx, wy = (x-cx)*sx, (y-cy)*sy
+		}
 		if math.IsNaN(float64(wx)) || math.IsNaN(float64(wy)) {
 			continue
 		}

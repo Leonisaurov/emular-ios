@@ -588,6 +588,66 @@ func TestGlDrawElementsConIndicesReales(t *testing.T) {
 	}
 }
 
+// TestGlDrawElementsConProyeccionReal comprueba que, cuando la app entrega
+// matrices finitas que encuadran la geometría, se usa su transformación real
+// en vez del encuadre por caja del VBO.
+func TestGlDrawElementsConProyeccionReal(t *testing.T) {
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3] = 0, 0, 100, 100
+	if err := m.Llamar("_glViewport"); err != nil {
+		t.Fatalf("glViewport: %v", err)
+	}
+	const vertices, indices = 0x2000, 0x3000
+	for k, v := range []float32{0.8, 0, 0, 0.8, 0, 0} {
+		m.Memoria.Escribir32(vertices+uint32(k)*4, math.Float32bits(v))
+	}
+	for k, idx := range []uint16{0, 1, 2} {
+		m.Memoria.Escribir16(indices+uint32(k)*2, idx)
+	}
+	for _, par := range []struct {
+		target, n, src uint32
+	}{
+		{0x8892, 24, vertices},
+		{0x8893, 6, indices},
+	} {
+		m.Registros.R[0], m.Registros.R[1] = par.target, 1
+		if err := m.Llamar("_glBindBuffer"); err != nil {
+			t.Fatalf("glBindBuffer: %v", err)
+		}
+		m.Registros.R[0], m.Registros.R[1], m.Registros.R[2] = par.target, par.n, par.src
+		if err := m.Llamar("_glBufferData"); err != nil {
+			t.Fatalf("glBufferData: %v", err)
+		}
+	}
+	m.HLE.Proyeccion = matrizEscala(0.5, 0.5, 1)
+	m.HLE.Matriz = matrizIdentidad()
+	for _, reg := range []uint32{0, 1, 2, 3} {
+		m.Registros.R[reg] = math.Float32bits(1)
+	}
+	if err := m.Llamar("_glColor4f"); err != nil {
+		t.Fatalf("glColor4f: %v", err)
+	}
+	m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3] = 4, 3, 0x1403, 0
+	if err := m.Llamar("_glDrawElements"); err != nil {
+		t.Fatalf("glDrawElements: %v", err)
+	}
+	m.HLE.SincronizarTrama()
+	if m.HLE.Pixeles == 0 {
+		t.Fatalf("glDrawElements con proyección real no rasterizó")
+	}
+	pixel := func(px, py int) [4]byte {
+		i := (py*100 + px) * 4
+		return [4]byte{m.HLE.Framebuffer[i], m.HLE.Framebuffer[i+1], m.HLE.Framebuffer[i+2], m.HLE.Framebuffer[i+3]}
+	}
+	if pixel(53, 53) != [4]byte{255, 255, 255, 255} {
+		t.Fatalf("vértice (0.8,0) con escala 0.5 debería cubrir (53,53); dio %v", pixel(53, 53))
+	}
+	if pixel(90, 90) != [4]byte{0, 0, 0, 0} {
+		t.Fatalf("fuera del triángulo debería seguir limpio; dio %v", pixel(90, 90))
+	}
+}
+
 func TestBucleRenderizado(t *testing.T) {
 	m := Nueva(0x10000)
 	m.Imagen = &loader.Imagen{Entrada: 0x1000}

@@ -21,9 +21,13 @@
 - **Bloqueo**: ninguno para el criterio observable. Limitación documentada
   del software de referencia: es un bucle de juego sin terminación propia;
   forzar `_exit` sería inventar comportamiento.
-- **Siguiente vía concreta**: perfil posterior (`triangulo` 58 %, intérprete
-  74 % acumulado) sugiere caché de cuadros idénticos o kernels de rasterizado
-  por span; cualquier cambio debe conservar el PNG de referencia
+- **Avance 2026-11-29 14:10**: `glDrawElements` ya usa la proyección real de
+  la app cuando es afín y finita; el caso degenerado/perspectivo del IPA
+  sigue con encuadre por caja. PNG de referencia inalterado.
+- **Siguiente vía concreta**: ampliar el rasterizador a proyectiva
+  (división por `w` con coordenada z del VBO) para poder usar también
+  `GLPROY` con `m[11]=-1`, y dar soporte a la terminación del nivel cuando la
+  bola alcance la meta. Cualquier cambio debe conservar el PNG de referencia
   `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b`.
 
 ## Entradas
@@ -1722,3 +1726,43 @@
   RGBA), que cambia a 47.567 al tocarla. Sin bloqueo; la terminación del
   proceso sigue sin existir en este IPA (bucle de juego), documentada en la
   entrada del 2026-11-29 10:50.
+
+### 2026-11-29 14:10 — Proyección real en glDrawElements, con guardas medidas
+- Objetivo: cerrar la laguna de fidelidad por la que `glDrawElements`
+  encuadraba siempre la geometría por la caja del VBO en vez de usar las
+  matrices de la app, sin cambiar el framebuffer de referencia.
+- Hecho: se instrumentó temporalmente el estado GL en el instante del dibujo
+  y se midió: a 9.682.553 pasos `mat[nan=0 inf=0 >1e6=0]`,
+  `proy[nan=0 inf=0 >1e6=0]` con `GLMAT [-1 0 0 0 0 1 0 0 0 0 1 0 -82.184
+  180.875 29.887 1]` y `GLPROY [2.7020402 0 0 0 0 3.9163172 0 0 0 0 -1 -1
+  0 0 0 0]`; a 10.900.330 pasos la proyección era identidad y el modelo
+  trasladaba `(33.908, 230.954)`. Es decir: las matrices ya son finitas, pero
+  la proyección de la app es perspectiva (`m[11]=-1`) o degenerada, así que
+  la caja del VBO sigue siendo necesaria para este IPA. Se implementó en
+  `glDrawElements` una ruta que usa `Proyeccion × Matriz` cuando: la matriz es
+  finita, no es identidad, **no tiene términos de perspectiva**
+  (`m[3]=m[7]=m[11]=0, m[15]=1`) y al menos la mitad de los vértices caen en
+  NDC. Se añadió `TestGlDrawElementsConProyeccionReal`, que verifica que un
+  vértice `(0.8,0)` con escala 0,5 cubre el píxel (53,53) de un framebuffer
+  100×100 y que (90,90) queda limpio. La instrumentación fue retirada.
+- Comando: `env IOS_DEBUG_GLSTATE=1 build/ipaejecutar.probe
+  web/ipa-ref/manic2free.ipa 11000000`;
+  `tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 ./maquina -run
+  'TestGlDrawElements' -v`;
+  `tcr ... go build -o build/ipaejecutar.fid ./cmd/ipaejecutar`;
+  `/usr/bin/time -f '...' env IOS_DUMP_PNG=build/fb30.fid.png
+  build/ipaejecutar.fid web/ipa-ref/manic2free.ipa 30000000`;
+  `sha256sum build/fb30.base.png build/fb30.fid.png`.
+- Salida: dos intentos intermedios demostraron por qué la guarda importa:
+  sin restricción `pixeles=50450 trama=0xB887039575F1AA8`, y exigiendo sólo
+  proyección no identidad `pixeles=64487 trama=0xD1D4837D52F0DA1`. Con la
+  guarda afín: `FID11c real=1.73`, `framebuffer pixeles=64171
+  trama=0x67146111408752E1`; a 30 M `FID30 real=18.18`, mismo framebuffer y
+  `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b` para
+  ambos PNG. Los dos tests `--- PASS`. `go test -p 1 ./...` y `make
+  verificar` en verde; `cdp-ui-draw.mjs` `ok: true` (64171 → 47567 px con el
+  toque) y `engine-check.mjs` con las 19 comprobaciones en `true`.
+- Estado: HECHO con fidelidad ampliada y PNG de referencia conservado.
+  Queda como vía concreta la rasterización proyectiva con z/w, que permitiría
+  usar también la matriz perspectiva de la app; no se afirma «100 %» mientras
+  esa ruta y la terminación jugable sigan sin cubrirse.

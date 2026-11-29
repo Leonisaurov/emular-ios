@@ -269,6 +269,14 @@ func main() {
 				m.Memoria.Leer32(m.Registros.R[5]+0x1C8),
 				m.Memoria.Leer32(m.Memoria.Leer32(m.Registros.R[5]+0x1C8)+0x50))
 		}
+		if i == 17352500 && os.Getenv("IOS_DUMP_SRC") != "" {
+			dir0 := uint32(0x16576B5)
+			fmt.Printf("DUMPSRC dir=0x%X bytes=", dir0)
+			for k := uint32(0); k < 0x170; k += 8 {
+				fmt.Printf("%08X ", m.Memoria.Leer32(dir0+k))
+			}
+			fmt.Printf("\n")
+		}
 		if i == 18085000 && os.Getenv("IOS_SCAN_BADPTR") != "" {
 			for dir := uint32(0x100000); dir+4 < m.Memoria.Tamano(); dir++ {
 				if m.Memoria.Leer32(dir) == 0xBF23D70A {

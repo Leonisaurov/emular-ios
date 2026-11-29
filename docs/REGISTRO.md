@@ -2786,6 +2786,27 @@
 - Estado: HECHO como delimitación de responsabilidad, **sin meta ni alerta**.
   Siguiente vía: identificar el miembro del ZIP y el desplazamiento real
   del campo de puntero antes de copiar, sin alterar la semántica de memcpy.
+
+### 2026-11-30 09:30 — Origen del memcpy es texto UV del nivel parseado
+- Objetivo: mapear 0x16576B5 al miembro de level0.sio2 y corregir su carga.
+- Hecho: el volcado en 0x16576B5 justo antes del memcpy muestra texto sin
+  convertir del nivel (`2E303075 39352E34 ...` = `u0.594.59...`, líneas
+  `u0( ... )` del object file). No hay llamadas a `sio2StringScanf` en la
+  ventana 17,35–17,53 M: esas líneas quedaron como texto en el buffer del
+  que la app copia 615 bytes, y su offset 0x150 cae sobre el campo de
+  puntero `+0x50` de la tabla de vertexgroup. La causa está en el parseo
+  previo de las líneas `u0(...)`, no en `hleVertexGroup` ni en `memcpy`.
+  No se ha truncado la copia ni falsificado el puntero.
+- Comando: `env IOS_DUMP_SRC=1 IOS_OV_INFO=1 IOS_CALIB=8 IOS_PHYS_FLAG=1
+  IOS_VFP_DOUBLE=1 IOS_ACEL_NESTED=1 IOS_ACEL=10,0 build/ipaejecutar.dump
+  web/ipa-ref/manic2free.ipa 18000000`;
+  `env IOS_DEBUG_SCANF=1 ... | grep '^SCANFALL'`.
+- Salida: `DUMPSRC dir=0x16576B5 bytes=2E303075 39352E34 ...` (texto UV);
+  sin líneas `SCANFALL`. PNG 42038 y gates en verde.
+- Estado: HECHO con causa acotada al parseo de `u0(...)`, **sin meta ni
+  alerta**. Siguiente vía: implementar la conversión de líneas `u0(...)`
+  a floats en el parser HLE, de modo que el buffer copiado deje de ser
+  texto y el offset 0x150 no sobrescriba el puntero.
 - Comando: `env IOS_BREAK_PC=0x3A5F8 build/ipaejecutar.get
   web/ipa-ref/manic2free.ipa 16000000`;
   `grep '^BREAK' ... | sed -E 's/.*nom=("[^"]*").*/\1/' | sort | uniq -c`.

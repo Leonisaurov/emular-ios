@@ -2512,3 +2512,26 @@
   entorno; se necesita una decisión explícita del usuario entre mantener
   b072/64171 (histórico, de aritmética vectorial errónea) o adoptar
   42038 (determinista, de aritmética corregida).
+
+### 2026-11-30 03:30 — Sin referencia a finish ni a la alerta; rendimiento final
+- Objetivo: localizar la condición de fin de nivel en el binario y medir el
+  coste del motor tras todas las correcciones.
+- Hecho: `"object/finish"` no aparece como literal en Mach-O (sale del ZIP
+  del nivel). No hay referencias PC-relativas a los literales de
+  `"alertView:clickedButtonAtIndex:"`, `"show"` ni a los nombres
+  `"finish"` de `__cstring` en el rango A32 escaneado. Con 40 M pasos y
+  física real no se envía ningún selector `alert`/`show`. La bola se detiene
+  en (0,0,16.5) y la meta teórica está en (2027.926,-605.332,78.629).
+  No se ha forzado la condición ni inyectado estado.
+- Comando: `python3 -c "... buscar 'object/finish' en Mach-O ..."`;
+  `/data/home/Develop/.tmp/capstone-venv/bin/python
+  /data/home/Develop/.tmp/refstr.py 0x9FAE0` (y 0x9FAEA, 0x9FD39);
+  `/usr/bin/time -f '...' build/ipaejecutar.final web/ipa-ref/manic2free.ipa
+  11000000`; ídem con 30000000.
+- Salida: sin literales `object/finish` y sin referencias a los selectores;
+  sin `ALERTA-SEL`; `FINAL11 real=1.05`, `FINAL30 real=5.15`,
+  `framebuffer pixeles=42038 trama=0x929D18E4F0C0285`. Frente al perfil
+  inicial (4.08 s/11 M y 54.74 s/30 M): ~3,9× y ~10,6×.
+- Estado: HECHO como diagnóstico negativo y medición, **sin meta ni alerta**.
+  Siguiente vía: instrumentar `sio2ResourceGet` para ver qué nombre busca
+  la app al comprobar la meta y seguir esa ruta, sin forzarla.

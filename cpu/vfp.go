@@ -259,6 +259,9 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		if depurarNaN && reg == 6 {
 			fmt.Fprintf(os.Stderr, "WR6 pc=0x%X bits=%08X v=%v\n", i.Registros.R[15], math.Float32bits(v), v)
 		}
+		if depurarNaN && (reg == 14 || reg == 15) && v == 0 {
+			fmt.Fprintf(os.Stderr, "WR014 pc=0x%X reg=%d bits=%08X\n", i.Registros.R[15], reg, math.Float32bits(v))
+		}
 		if depurarNaN && math.IsInf(float64(v), 0) && (reg == 6 || reg == 12) {
 			fmt.Fprintf(os.Stderr, "INFVF pc=0x%X reg=%d bits=%08X\n", i.Registros.R[15], reg, math.Float32bits(v))
 		}

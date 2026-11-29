@@ -3503,6 +3503,28 @@
   operando no finito; sin fijar registros ni posiciones. Se conservan
   PNG 42038, optimización y gates.
 
+### 2026-11-30 24:15 — Origen del cero: filtro del acelerómetro en 0x5Cxx
+- Objetivo: localizar el primer productor no finito de la cadena NaN.
+- Hecho: la instrucción en 0x8A50 es `vstr s14,[r3]`; s14 viene de
+  `vcvt.f32.f64 s14,d7` (0x8A48), y d7 de `vmul.f64 d7,d7,d1` (0x8A44),
+  así que el NaN ya estaba en d7. `WR014` mostró que d7 (VF[14]/VF[15])
+  se pone a cero en el filtro del acelerómetro: 0x5C60, 0x5C98 y 0x5CD4,
+  todos `vmul.f32 d7,d7,d9` seguido de `vcvt.f64.f32 d7,s14` y
+  `vmla.f64 d7,d6,d8`. Con d7=0 ahí, la rama 0x87C8 produce s6=0, luego
+  20/0=+Inf y +Inf/+Inf=NaN. El primer productor no finito está por tanto
+  en la entrada del filtro (d6 desde `vmov d6,r0,r1` del `objc_msgSend`
+  x/y/z), no en `_pow` ni en la división en sí. No se ha fijado ningún
+  registro: falta identificar por qué d6/d9 son cero en esas muestras.
+- Comando: `env IOS_DEBUG_NAN=1 ... 12000000`;
+  `scripts/descap.py ... 0x5C50 0x5CE0`; `sed -n '360,395p' maquina/dyld.go`.
+- Salida: `WR014 pc=0x5C60 reg=14 bits=00000000` (y 0x5C98, 0x5CD4);
+  `POWNAN: 0`; `NANVF` first `pc=0x8820`. Sin alerta.
+- Estado: HECHO con origen acotado al filtro, **sin alerta**. Siguiente vía:
+  instrumentar d6/d9 en 0x5C60/0x5C98/0x5CD4 para ver si el cero viene
+  del HLE de `x/y/z` o del literal de decaimiento, y corregir esa ruta
+  sin inyectar aceleración. Se conservan PNG 42038 y gates.
+
+
 
 
 

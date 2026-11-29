@@ -382,6 +382,7 @@ func main() {
 			roturasVistas++
 		}
 		if i == 0 && os.Getenv("IOS_DUMP_START") != "" {
+			fmt.Printf("BODY140 inicio=0x%X\n", m.Memoria.Leer32(0xCBBED0))
 			fmt.Printf("START tam=0x%X AFF94=0x%X AFF60=0x%X AFF64=0x%X\n",
 				m.Memoria.Tamano(), m.Memoria.Leer32(0xAFF94), m.Memoria.Leer32(0xAFF60), m.Memoria.Leer32(0xAFF64))
 		}

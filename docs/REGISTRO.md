@@ -3691,6 +3691,28 @@
   0x55CD8) para ver dónde debería fijarse la transform de interpolación.
   Se conservan PNG 42038, optimización y gates.
 
+### 2026-11-30 26:30 — addRigidBody no inicializa; frente sigue abierto
+- Objetivo: comprobar si `btDiscreteDynamicsWorld::addRigidBody` (0x55CD8)
+  fija los campos +0x140/+0x144.
+- Hecho: el desensamblado muestra que `addRigidBody` sólo comprueba
+  banderas y copia un transform en +0xd0; no escribe +0x140. El volcado
+  del campo al inicio da 0x0 tanto sin flags como con todos los flags,
+  así que no hay una configuración nuestra que lo llene: la iniciación
+  del cuerpo (constructor inlined de btRigidBody) no se ejecuta o no
+  aplica esos bytes. No se ha fijado valor: reconstruir ese constructor
+  es una tarea de ingeniería inversa mayor que la que queda cubierta por
+  las sondas actuales.
+- Comando: `scripts/descap.py ... 0x55CD8 0x55D20`;
+  `env IOS_DUMP_START=1 ... 1000` con y sin flags.
+- Salida: `BODY140 inicio=0x0` en ambos casos; `addRigidBody` sin
+  escritura a +0x140; sin alerta.
+- Estado: HECHO como delimitación final de este frente, **sin alerta**.
+  Siguiente vía concreta: reconstruir la secuencia de creación del
+  cuerpo en `sio2Physic` (allocation + constructor inlined) para que
+  +0x140/+0x144 reciban la transform de interpolación real, sin parchear
+  memoria ni inyectar estado. Se conservan PNG 42038, optimización y gates.
+
+
 
 
 

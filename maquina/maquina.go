@@ -389,6 +389,14 @@ func (m *Maquina) FinalizarEvento() {
 // un mapa con todos los símbolos y no debe llamarse en cada paso.
 func (m *Maquina) Terminada() bool { return m.terminada }
 
+// EnStubEvento indica si el PC está en el stub svc #11 / bx lr que marca el
+// retorno real de un evento HLE.
+func (m *Maquina) EnStubEvento() bool {
+	pc, stub := m.Registros.R[15]&^uint32(1), m.eventoRetorno&^uint32(1)
+	d := pc - stub
+	return d <= 4 || uint32(0)-d <= 4
+}
+
 // Reiniciar vuelve al estado justo después de la última carga, conservando la demo.
 func (m *Maquina) Reiniciar() error {
 	if m.Imagen == nil {

@@ -858,6 +858,11 @@ func (m *Maquina) iniciarEvento4(imp uint32, r0, r1, r2, r3 uint32, preserva boo
 	if imp == 0 {
 		return false
 	}
+	if depurarMarco && m.Pasos >= 21495700 && m.Pasos <= 21496000 {
+		fmt.Fprintf(os.Stderr, "ENTRADA paso=%d imp=0x%X pc=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r4=0x%X r5=0x%X lr=0x%X sp=0x%X pila=0x%X anidado=%v\n",
+			m.Pasos, imp, m.Registros.R[15], r0, r1, r2, r3, m.Registros.R[4], m.Registros.R[5],
+			m.Registros.R[14], m.Registros.R[13], m.pilaEvento, m.EventoActivo)
+	}
 	anidado := false
 	if m.EventoActivo {
 		// Sólo se permite un nivel de anidamiento (la muestra del

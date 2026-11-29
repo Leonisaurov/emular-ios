@@ -44,6 +44,7 @@ var (
 	dbgFinish     = os.Getenv("IOS_SCAN_FINISH") != ""
 	dbgName       = os.Getenv("IOS_SCAN_NAME") != ""
 	pasoScanTexto = os.Getenv("IOS_SCAN_STEP")
+	finSoloStub   = os.Getenv("IOS_FIN_STUB") == "1"
 	depurarBola   = os.Getenv("IOS_DEBUG_BALL") != ""
 	depurarLoop   = os.Getenv("IOS_DEBUG_LOOP") != ""
 	verColores    = os.Getenv("IOS_FBCOLORS") != ""
@@ -742,7 +743,7 @@ func main() {
 			break
 		}
 		if m.Terminada() {
-			if m.EventoActivo {
+			if m.EventoActivo && (!finSoloStub || m.EnStubEvento()) {
 				m.FinalizarEvento()
 			}
 			entregado := m.DespacharEventoUI()

@@ -3337,6 +3337,32 @@
   frente sigue abierto y requiere rediseño completo del modelo de eventos;
   se conservan optimización (0,77 s/11 M, 4,12 s/30 M), PNG 42038 y gates.
 
+### 2026-11-30 21:30 — Sonda de entrada de evento y terminación prematura
+- Objetivo: identificar con precisión el instante en que el callback entra
+  con un `r4` que no es el resource.
+- Hecho: `ENTRADA` en la ventana del fallo muestra un único evento,
+  `paso=21495808 imp=0x5C20 pc=0x147428 r4=0x1564E8`, es decir el callback
+  entra con el resource correcto. El guardado de `r4` en la pila del evento
+  (0x4121EC0) no se sobrescribe. Sin embargo la traza `R4` muestra que
+  `FinalizarEvento` corre con `ep=false` justo antes de que el epílogo
+  `pop {r4,r5,r7,pc}` en 0x5D0C termine: el evento exterior se cierra antes
+  de que el callback anidado complete su retorno, y el `pop` lee entonces
+  de una pila ya restaurada. Se probó `IOS_FIN_STUB=1` para no finalizar
+  sino en el stub (con ventana ±4 por el avance del SVC): la ejecución se
+  detiene en 0,0,16.5 y aparece otro fallo en 0x3AA88 a 30,9 M, así que
+  esa guarda rompe la progresión de eventos.
+- Comando: `env IOS_DEBUG_MARCO=1 ... 23000000`; `env IOS_WATCH_ADDR=
+  0x4121EC0 ...`; `env IOS_FIN_STUB=1 ... 40000000`.
+- Salida: `ENTRADA ... r4=0x1564E8`; `R4 ... 21495958 pc=0x147428
+  r4=0x1564E8 ep=false` y `21495964 pc=0x3A874 r4=0xB2C380`; con
+  `IOS_FIN_STUB=1`, `BALLF ... loc=0,0,16.5` y `BADMEM pc=0x3AA88
+  dir=0xE59430E8`.
+- Estado: HECHO como delimitación más precisa, **sin alerta**. El frente
+  requiere que el modelo de eventos termine el ámbito correcto en el
+  orden correcto (apilar/desapilar por IMP, no por bandera `terminada`).
+  Todos los experimentos se conservan apagados por defecto.
+
+
 
 
 

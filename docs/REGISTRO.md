@@ -3483,6 +3483,27 @@
   decodificación/proveedor común que las origina, sin inyectar valores.
   Se conservan PNG 42038, optimización y gates.
 
+### 2026-11-30 24:00 — Auditoría VFP: NaN propagado, no _pow
+- Objetivo: auditar el proveedor/decodificación común de los NaN.
+- Hecho: `VLDRNAN` localizó la primera carga de `0xFFC00000` en VF[14]
+  en 0x8A74 desde `0x586270`; el watch de esa dirección mostró que la
+  escritura la hace el nativo en 0x8A50 con un valor VFP ya NaN. El
+  `svc=_pow` que aparecía en la traza era histórico: `POWNAN` no registró
+  ningún `math.Pow` con resultado NaN, así que `_pow` no es la fuente.
+  La cadena es propagación de un NaN previo del banco VFP (0x8820 y
+  sucesivos), no un proveedor HLE aislado. No se ha corregido aún: hace
+  falta el primer productor, no los puntos de propagación.
+- Comando: `env IOS_DEBUG_NAN=1 ... 15000000`;
+  `env IOS_WATCH_ADDR=0x586270 ...`; `env IOS_DEBUG_MARCO=1 ... 12000000`.
+- Salida: `VLDRNAN pc=0x8A74 dir=0x586270`;
+  `WATCH ... dir=0x586270 de=0xC183872B a=0xFFC00000 escribio=0x8A50`;
+  `POWNAN: 0` líneas. Sin alerta.
+- Estado: HECHO como delimitación, **sin alerta**. Siguiente vía: instrumentar
+  el valor VFP que el nativo guarda en 0x8A50 para localizar el primer
+  operando no finito; sin fijar registros ni posiciones. Se conservan
+  PNG 42038, optimización y gates.
+
+
 
 
 

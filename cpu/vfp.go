@@ -416,7 +416,12 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 			return
 		}
 		if instr.Inmediato == vfpCargar {
-			i.VF[sd] = i.Memoria.Leer32(dir)
+			v := i.Memoria.Leer32(dir)
+			if depurarNaN && sd == 14 && v == 0xFFC00000 {
+				fmt.Fprintf(os.Stderr, "VLDRNAN pc=0x%X dir=0x%X rn=%d off=%d\n",
+					i.Registros.R[15], dir, instr.Rn, instr.Desplazamiento)
+			}
+			i.VF[sd] = v
 		} else {
 			i.Memoria.Escribir32(dir, i.VF[sd])
 		}

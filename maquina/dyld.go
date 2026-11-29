@@ -600,7 +600,12 @@ func (m *Maquina) Llamar(simbolo string) error {
 		// el valor basura que dejó la llamada anterior.
 		base := math.Float64frombits(uint64(m.Registros.R[0]) | uint64(m.Registros.R[1])<<32)
 		expo := math.Float64frombits(uint64(m.Registros.R[2]) | uint64(m.Registros.R[3])<<32)
-		bits := math.Float64bits(math.Pow(base, expo))
+		res := math.Pow(base, expo)
+		if depurarMarco && math.IsNaN(res) {
+			fmt.Fprintf(os.Stderr, "POWNAN paso=%d base=%v expo=%v r0=0x%X r1=0x%X r2=0x%X r3=0x%X\n",
+				m.Pasos, base, expo, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3])
+		}
+		bits := math.Float64bits(res)
 		m.Registros.R[0], m.Registros.R[1] = uint32(bits), uint32(bits>>32)
 	case "_cosf", "_sinf":
 		angulo := float64(math.Float32frombits(m.Registros.R[0]))

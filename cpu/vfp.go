@@ -50,6 +50,9 @@ const (
 	vfpRaiz
 	vfpCargarDoble
 	vfpGuardarDoble
+	vfpSumaVector
+	vfpRestaVector
+	vfpProductoVector
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -165,15 +168,15 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 
 	// VADD/VSUB/VMUL/VDIV.F32 sobre registros dobles (espacio incondicional).
 	if palabra&0x0FF00FF0 == 0x02000D00 {
-		return nueva(vfpSuma, uint8(((palabra>>16)&0xF)*2), uint8(((palabra>>12)&0xF)*2),
+		return nueva(vfpSumaVector, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2),
 			uint8((palabra&0xF)*2), 0, 0)
 	}
 	if palabra&0x0FF00FF0 == 0x02200D00 {
-		return nueva(vfpResta, uint8(((palabra>>16)&0xF)*2), uint8(((palabra>>12)&0xF)*2),
+		return nueva(vfpRestaVector, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2),
 			uint8((palabra&0xF)*2), 0, 0)
 	}
 	if palabra&0x0FF00FF0 == 0x03000D10 {
-		return nueva(vfpProducto, uint8(((palabra>>16)&0xF)*2), uint8(((palabra>>12)&0xF)*2),
+		return nueva(vfpProductoVector, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2),
 			uint8((palabra&0xF)*2), 0, 0)
 	}
 	if palabra&0x0FF00F00 == 0x0E800A00 && (palabra>>20)&0xF == 0x8 {
@@ -259,6 +262,21 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		i.VF[sd] = i.Registros.R[instr.Rn]
 	case vfpDivision:
 		guardar(sd, valor(instr.Rn)/valor(instr.Rm))
+	case vfpSumaVector, vfpRestaVector, vfpProductoVector:
+		// vmul/vadd/vsub.f32 sobre registros d operan dos carriles: cancelar
+		// la mitad alta (como en la forma escalar) corrompe los vectores de
+		// btVector3 y deja la gravedad acumulada a cero.
+		for lane := uint8(0); lane < 2; lane++ {
+			a, b := valor(instr.Rn+lane), valor(instr.Rm+lane)
+			switch instr.Inmediato {
+			case vfpSumaVector:
+				guardar(instr.Rd+lane, a+b)
+			case vfpRestaVector:
+				guardar(instr.Rd+lane, a-b)
+			case vfpProductoVector:
+				guardar(instr.Rd+lane, a*b)
+			}
+		}
 	case vfpSuma, vfpResta, vfpProducto:
 		a, b := valor(instr.Rn), valor(instr.Rm)
 		switch instr.Inmediato {

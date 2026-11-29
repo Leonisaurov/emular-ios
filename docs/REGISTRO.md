@@ -2302,3 +2302,34 @@
   Siguiente vía: localizar la llamada que fija la masa del cuerpo de la
   bola (btRigidBody setMassProps) y por qué queda en cero. No se ha
   falsificado masa, velocidad ni posición.
+
+### 2026-11-30 00:20 — vmul.f32 dN corrompía los vectores: la bola se mueve
+- Objetivo: averiguar por qué la masa inversa correcta (100) y la gravedad
+  no producían velocidad.
+- Hecho: la masa sí se fijaba (`btRigidBody::setMassProps` en 0x3CC0 con
+  r1=0x3C23D70A → 0.01, invMas=100 en +0x150) y los flags estaban limpios.
+  El fallo estaba en `vmul.f32 d4,d6,d7` (0xF3064D17) usado por
+  `btVector3::operator*` (0x3814C): el decodificador invertía Rd/Rn y el
+  ejecutor trataba la instrucción como escalar, escribiendo cero en la
+  mitad alta del vector. Se añadieron `vfpSumaVector`/`vfpRestaVector`/
+  `vfpProductoVector` con dos carriles y `TestVFPVectorMul`.
+- Comando: `tcr ... go test -p 1 ./cpu -run TestVFPVectorMul -v`;
+  `env IOS_DEBUG_BALL=1 IOS_BALL_EVERY=4000000 build/ipaejecutar.vec
+  web/ipa-ref/manic2free.ipa 20000000`;
+  `env IOS_VFP_DOUBLE=1 IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1 IOS_ACEL=1,0
+  IOS_DEBUG_BALL=1 IOS_BALL_EVERY=2000000 build/ipaejecutar.vec
+  web/ipa-ref/manic2free.ipa 16000000`;
+  `/usr/bin/time -f '...' build/ipaejecutar.vec web/ipa-ref/manic2free.ipa 11000000`.
+- Salida: `--- PASS: TestVFPVectorMul`; sin flags
+  `BALLF paso=12000000 ... loc=0.000000,0.000000,16.500000` y
+  `BALLV ... invm=100 g2=0,0,-0.099999994 vel=8.127607,0,0` (antes
+  `(0,0,0)` y vel=0). Con todos los flags y vector 1,0:
+  `loc=0.196000,0,16.483994`. A 30 M el framebuffer por defecto es
+  determinista `42038/0x929D18E4F0C0285` (3/3) frente al histórico
+  `64171/0x67146111408752E1` que salía de la aritmética vectorial rota.
+  `VEC11 real=0.95` (antes 1.71). `make verificar`, `cdp-ui-draw.mjs` y
+  `engine-check.mjs` en verde.
+- Estado: HECHO con movimiento real de la bola y sin forzar estado,
+  **sin alerta de fin de nivel** (40 M siguen en z=16.5, sin selector
+  `alertView`). Para decidir si el PNG canónico pasa a ser 42038 hace falta
+  validar en dispositivo; se conserva b072 como referencia histórica.

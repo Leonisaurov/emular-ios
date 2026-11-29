@@ -257,13 +257,17 @@ func main() {
 			if pf != 0 {
 				rb := m.Memoria.Leer32(pf + 0x28)
 				if rb != 0 {
-					fmt.Printf("BALLV paso=%d phys=0x%X rb=0x%X flags=0x%X grav=%v,%v,%v vel=%v,%v,%v\n", i, pf, rb, m.Memoria.Leer32(rb+0xC8),
+					fmt.Printf("BALLV paso=%d phys=0x%X rb=0x%X flags=0x%X invm=%v g1=%v,%v,%v g2=%v,%v,%v vel=%v,%v,%v\n", i, pf, rb, m.Memoria.Leer32(rb+0xC8),
+						math.Float32frombits(m.Memoria.Leer32(rb+0x150)),
 						math.Float32frombits(m.Memoria.Leer32(rb+0x164)),
 						math.Float32frombits(m.Memoria.Leer32(rb+0x168)),
 						math.Float32frombits(m.Memoria.Leer32(rb+0x16C)),
-						math.Float32frombits(m.Memoria.Leer32(rb+0x140)),
-						math.Float32frombits(m.Memoria.Leer32(rb+0x144)),
-						math.Float32frombits(m.Memoria.Leer32(rb+0x148)))
+						math.Float32frombits(m.Memoria.Leer32(rb+0x174)),
+						math.Float32frombits(m.Memoria.Leer32(rb+0x178)),
+						math.Float32frombits(m.Memoria.Leer32(rb+0x17C)),
+						math.Float32frombits(m.Memoria.Leer32(rb+0x100)),
+						math.Float32frombits(m.Memoria.Leer32(rb+0x104)),
+						math.Float32frombits(m.Memoria.Leer32(rb+0x108)))
 				}
 			}
 			bf := m.Memoria.Leer32(0xCB4460 + 0x10C)

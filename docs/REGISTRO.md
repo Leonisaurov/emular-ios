@@ -3755,6 +3755,27 @@
   optimización (0,77 s/11 M, 4,12 s/30 M) y gates verdes. No se ha
   inyectado aceleración, velocidad ni posición.
 
+### 2026-11-30 27:30 — Ruta con valores finitos existe pero no se ejecuta
+- Objetivo: encontrar una escritura de +0x140 con valor no nulo.
+- Hecho: el escaneo correcto de `str rX,[rY,#0x140]` (inmediato sin
+  rotación) encontró en 0x315DC una ruta que copia `[r4+0x20]` a
+  `[r0+0x140]` cuando `r6==1`, y en 0x3161C escribe `r6=1` en +0x144:
+  valores finitos que romperían la división. Con `IOS_BREAK_PC=0x315DC`
+  no se registró ninguna ejecución en 11 M pasos. Es decir, la app
+  contiene la inicialización correcta pero nuestro flujo no toma esa
+  rama; las únicas que sí se ejecutan escriben cero. No se ha fijado
+  valor: haría falta reconstruir por qué esa rama no se selecciona.
+- Comando: escaneo de inmediatos de `str` en la slice ARM;
+  `scripts/descap.py ... 0x315C0 0x316A0`;
+  `env IOS_BREAK_PC=0x315DC ... 11000000`.
+- Salida: `0x315DC str r3,[r0,#0x140]` con r3=[r4+0x20] bajo r6==1;
+  `BREAK: 0`; sin alerta.
+- Estado: HECHO como hallazgo final del frente, **sin alerta**. Siguiente
+  vía: identificar la condición `r6` que selecciona esa rama y por qué
+  es distinta en el HLE, sin inyectar estado. Se conservan PNG 42038,
+  optimización y gates.
+
+
 
 
 

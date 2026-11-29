@@ -85,8 +85,15 @@
   servicio implementado, ambos se ejecutan con `dt=1/60`; los tres estados
   observados corresponden a dificultad 1→64487, 2→47567 y 3→64171. Se fijó
   3 por defecto para preservar la referencia canónica.
-- **Siguiente vía concreta**: aplicar la aceleración filtrada a la velocidad
-  del cuerpo para que `stepSimulation` mueva la bola. Referencia:
+- **Avance 2026-11-29 23:40**: con `stepSimulation` ya activo se midió la
+  velocidad del cuerpo rígido de Sphere003 (phys=0xCB4660, rb=0xCBD690,
+  campos +0x140/+0x144/+0x148): `NaN,NaN,NaN`, copiados por un `stm` desde
+  un temporal de pila con 0xFFFFFFFF. Sin velocidad finita Bullet no
+  integra, así que la bola sigue quieta aunque el reloj y la física estén
+  activos. No se ha sobrescrito la velocidad desde la HLE para no falsificar
+  el estado interno del juego.
+- **Siguiente vía concreta**: rastrear el cálculo vectorial que produce
+  0xFFFFFFFF en el temporal copiado a +0x140. Referencia:
   `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b`.
 
 ## Entradas
@@ -2167,3 +2174,29 @@
 - Estado: HECHO con causa real corregida, **sin bola en movimiento ni alerta**.
   Siguiente vía: aplicar aceleración a la velocidad del cuerpo antes de
   `stepSimulation`, sin forzar la posición del objeto.
+
+### 2026-11-29 23:40 — Velocidad del cuerpo rígido es NaN
+- Objetivo: aplicar la aceleración filtrada a la velocidad antes de
+  `stepSimulation` y verificar movimiento y alerta de la app.
+- Hecho: la instrumentación `BALLV` leyó el cuerpo rígido de Sphere003
+  (phys=0xCB4660, rb=0xCBD690, velocidad en +0x140/+0x144/+0x148) y dio
+  `NaN,NaN,NaN` con física, acelerómetro y reloj activos. El watch sobre
+  0xCBD790 identificó la escritura: un `stm lr,{r0-r3}` en 0x2E54 copia
+  16 bytes desde un temporal de pila (r9=0x4125AC4) que contiene
+  0xFFFFFFFF. El SVC `_cosf` que aparecía en la traza era histórico, no el
+  escritor. Sin velocidad finita, `stepSimulation` no puede integrar. No se
+  ha inyectado velocidad desde la HLE: sería falsificar el estado del juego.
+- Comando: `env IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1 IOS_ACEL=1,0
+  IOS_DEBUG_BALL=1 IOS_BALL_EVERY=2000000 build/ipaejecutar.vel
+  web/ipa-ref/manic2free.ipa 16000000`;
+  `env IOS_WATCH_ADDR=0xCBD790 IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1 IOS_ACEL=1,0
+  build/ipaejecutar.vel web/ipa-ref/manic2free.ipa 11000000`;
+  ídem con `IOS_WATCH_ADDR=0x4125AC4`.
+- Salida: `BALLV paso=10000000 ... vel=NaN,NaN,NaN`;
+  `WATCH ... dir=0xCBD790 de=0x0 a=0xFFFFFFFF ... r9=0x4125AC4`,
+  escrito por 0x2E54 (`stm`). Tres ejecuciones de 30 M sin flags dieron
+  `64487`, `64171`, `64171`. `make verificar`, `cdp-ui-draw.mjs` y
+  `engine-check.mjs` en verde.
+- Estado: HECHO como diagnóstico, **sin meta ni alerta**. Siguiente vía:
+  rastrear el origen del 0xFFFFFFFF en el temporal de pila copiado a la
+  velocidad, con la secuencia VFP de cálculo de vectores.

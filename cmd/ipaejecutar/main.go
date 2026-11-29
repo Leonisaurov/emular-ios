@@ -189,9 +189,9 @@ func main() {
 				if n := len(m.SVCs); n > 0 {
 					ultimoSVC = m.SVCs[n-1]
 				}
-				fmt.Printf("WATCH paso=%d pc=0x%X escribio=0x%X dir=0x%X de=0x%X a=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X lr=0x%X svc=%d simbolo=%s\n",
+				fmt.Printf("WATCH paso=%d pc=0x%X escribio=0x%X dir=0x%X de=0x%X a=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r9=0x%X lr=0x%X svc=%d simbolo=%s\n",
 					i, pc, anterior, dirVigilada, valorVigilado, v, m.Registros.R[0], m.Registros.R[1],
-					m.Registros.R[2], m.Registros.R[3], m.Registros.R[14], ultimoSVC,
+					m.Registros.R[2], m.Registros.R[3], m.Registros.R[9], m.Registros.R[14], ultimoSVC,
 					m.Trampolinas[ultimoSVC])
 			}
 			valorVigilado = v
@@ -251,6 +251,16 @@ func main() {
 			}
 		}
 		if depurarBola && i%intervaloBola == 0 && m.Memoria.Tamano() > 0x110000 {
+			pf := m.Memoria.Leer32(0xCB4460 + 0x110)
+			if pf != 0 {
+				rb := m.Memoria.Leer32(pf + 0x28)
+				if rb != 0 {
+					fmt.Printf("BALLV paso=%d phys=0x%X rb=0x%X vel=%v,%v,%v\n", i, pf, rb,
+						math.Float32frombits(m.Memoria.Leer32(rb+0x140)),
+						math.Float32frombits(m.Memoria.Leer32(rb+0x144)),
+						math.Float32frombits(m.Memoria.Leer32(rb+0x148)))
+				}
+			}
 			bf := m.Memoria.Leer32(0xCB4460 + 0x10C)
 			if bf != 0 {
 				bl := m.Memoria.Leer32(bf)

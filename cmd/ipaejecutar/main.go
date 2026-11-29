@@ -235,8 +235,39 @@ func main() {
 				math.Float32frombits(m.Memoria.Leer32(m.Memoria.Tamano()-0x2FC)),
 				math.Float32frombits(m.Memoria.Leer32(m.Memoria.Tamano()-0x2F8)))
 		}
+		if depurarBola && i == 10000000 && os.Getenv("IOS_SCAN_NAME") != "" {
+			for dir := uint32(0x100000); dir+16 < m.Memoria.Tamano(); dir++ {
+				if m.Memoria.Leer32(dir) == 0x656A626F && m.Memoria.Leer32(dir+4) == 0x532F7463 {
+					fmt.Printf("SCANNAME dir=0x%X s=%q\n", dir,
+						string([]byte{m.Memoria.Leer8(dir), m.Memoria.Leer8(dir + 1),
+							m.Memoria.Leer8(dir + 2), m.Memoria.Leer8(dir + 3),
+							m.Memoria.Leer8(dir + 4), m.Memoria.Leer8(dir + 5),
+							m.Memoria.Leer8(dir + 6), m.Memoria.Leer8(dir + 7),
+							m.Memoria.Leer8(dir + 8), m.Memoria.Leer8(dir + 9),
+							m.Memoria.Leer8(dir + 10), m.Memoria.Leer8(dir + 11),
+							m.Memoria.Leer8(dir + 12), m.Memoria.Leer8(dir + 13),
+							m.Memoria.Leer8(dir + 14), m.Memoria.Leer8(dir + 15)}))
+				}
+			}
+		}
 		if depurarBola && i%intervaloBola == 0 && m.Memoria.Tamano() > 0x110000 {
-			// _the_ball (0xAFFD8) apunta directamente al objeto de la bola.
+			bf := m.Memoria.Leer32(0xCB4460 + 0x10C)
+			if bf != 0 {
+				bl := m.Memoria.Leer32(bf)
+				if bl != 0 {
+					fmt.Printf("BALLF paso=%d loc=%f,%f,%f\n", i,
+						math.Float32frombits(m.Memoria.Leer32(bl)),
+						math.Float32frombits(m.Memoria.Leer32(bl+4)),
+						math.Float32frombits(m.Memoria.Leer32(bl+8)))
+				}
+			}
+			// _the_ball (0xAFFD8): volcar la palabra y sus primeras
+			// desreferencias para identificar la ruta real al transform.
+			fmt.Printf("BALL3 paso=%d raw=0x%X p0=0x%X p1=0x%X p2=0x%X p3=0x%X\n", i,
+				m.Memoria.Leer32(0xAFFD8), m.Memoria.Leer32(m.Memoria.Leer32(0xAFFD8)),
+				m.Memoria.Leer32(m.Memoria.Leer32(0xAFFD8)+4),
+				m.Memoria.Leer32(m.Memoria.Leer32(0xAFFD8)+8),
+				m.Memoria.Leer32(m.Memoria.Leer32(0xAFFD8)+0x10C))
 			bp := m.Memoria.Leer32(0xAFFD8)
 			if bp != 0 {
 				tr := m.Memoria.Leer32(bp + 0x10C)
@@ -259,6 +290,13 @@ func main() {
 				if o == 0 {
 					continue
 				}
+				if depurarBola && i%intervaloBola == 0 {
+					for off := uint32(0); off < 0x100; off += 4 {
+						if m.Memoria.Leer32(o+off) == 0xA184C {
+							fmt.Printf("BALLID paso=%d obj=0x%X off=0x%X\n", i, o, off)
+						}
+					}
+				}
 				tr := m.Memoria.Leer32(o + 0x10C)
 				if tr == 0 {
 					continue
@@ -267,7 +305,19 @@ func main() {
 				if loc == 0 {
 					continue
 				}
-				fmt.Printf("BALL paso=%d obj=0x%X loc=%f,%f,%f\n", i, o,
+				nombre := func(dir uint32) string {
+					var b []byte
+					for k := uint32(0); k < 24; k++ {
+						c := m.Memoria.Leer8(dir + k)
+						if c == 0 || c < 32 || c > 126 {
+							break
+						}
+						b = append(b, c)
+					}
+					return string(b)
+				}
+				fmt.Printf("BALL paso=%d obj=0x%X nom=%q loc=%f,%f,%f\n", i, o,
+					nombre(m.Memoria.Leer32(o))+"/"+nombre(m.Memoria.Leer32(o+8)),
 					math.Float32frombits(m.Memoria.Leer32(loc)),
 					math.Float32frombits(m.Memoria.Leer32(loc+4)),
 					math.Float32frombits(m.Memoria.Leer32(loc+8)))

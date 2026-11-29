@@ -72,8 +72,14 @@
   64 MiB de margen la ejecución con todos los flags llega a 20 M pasos sin
   error. Se adoptó ese margen en el arnés y en el motor js/wasm; el PNG por
   defecto sigue siendo `64171/0x67146111408752E1`.
-- **Siguiente vía concreta**: identificar el objeto de la bola con el símbolo
-  real y dirigirla a la meta; no hay alerta de fin de nivel. Referencia:
+- **Avance 2026-11-29 22:10**: `_the_ball` (0xAFFD8)	resulta ser un puntero
+  al nombre `"object/Sphere003"`, no al objeto; el objeto se localiza por el
+  nombre inline en 0xCB4460 y su transform en +0x10C. Con todos los flags y
+  `IOS_ACEL=1,0` la bola sigue en (0,0,0) de 10 M a 18 M pasos: el vector
+  llega pero la física no integra el desplazamiento. No hay dispositivo para
+  validar qué estado (64171/47567/64588) es la referencia correcta.
+- **Siguiente vía concreta**: identificar qué rutina aplica la velocidad
+  filtrada al transform del objeto (no `update_ball`). Referencia:
   `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b`.
 
 ## Entradas
@@ -2097,3 +2103,34 @@
   sin movimiento de bola verificado. Siguiente vía: usar `_the_ball`
   correctamente para medir y dirigir la bola. Referencia canónica 64171;
   los estados 47567 y 64588 siguen sin validación en dispositivo.
+
+### 2026-11-29 22:10 — _the_ball es un nombre; bola quieta incluso con todo activo
+- Objetivo: usar `_the_ball` para medir y dirigir Sphere003 hasta la meta y
+  verificar la alerta de fin de nivel disparada por la app.
+- Hecho: `BALL3` reveló que la palabra en `0xAFFD8` es `0xA184C`, un literal
+  de `__TEXT` que contiene `"object/Sphere003"`; es decir, `_the_ball` es el
+  **nombre**, no el objeto. Un escaneo acotado (`IOS_SCAN_NAME`) localizó el
+  nombre inline en 0xCB4460 (y copias en 0x52330D, 0xCB04E8, 0xCB0605), con
+  el transform en 0xCB4460+0x10C. Se añadió la medición directa `BALLF`
+  sobre esa ruta. Con `IOS_VFP_DOUBLE=1`, `IOS_PHYS_FLAG=1`,
+  `IOS_ACEL_NESTED=1` y `IOS_ACEL=1,0` (margen 64 MiB), la posición de la
+  bola es `(0,0,0)` en los muestreos de 10, 12, 14, 16 y 18 M pasos: el
+  vector se entrega pero la integración no mueve el objeto. No se ha
+  falsificado la posición ni forzado la alerta.
+- Comando: `env IOS_DEBUG_BALL=1 IOS_BALL_EVERY=1000000
+  build/ipaejecutar.ball web/ipa-ref/manic2free.ipa 12000000`;
+  `env IOS_DEBUG_BALL=1 IOS_SCAN_NAME=1 build/ipaejecutar.ball
+  web/ipa-ref/manic2free.ipa 11000000`;
+  `env IOS_DEBUG_BALL=1 IOS_BALL_EVERY=2000000 IOS_VFP_DOUBLE=1
+  IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1 IOS_ACEL=1,0 build/ipaejecutar.ball
+  web/ipa-ref/manic2free.ipa 20000000`.
+- Salida: `BALL3 paso=0 raw=0xA184C p0=0x656A626F ...`;
+  `SCANNAME dir=0xCB4460 s="object/Sphere003"`;
+  `BALLF paso=10000000 loc=0.000000,0.000000,0.000000` (y lo mismo en
+  12/14/16/18 M); `resultado=en-ejecucion`,
+  `framebuffer pixeles=64596 trama=0x294BB6D4BD2EFB75` con todos los flags.
+- Estado: HECHO como localización de la ruta correcta, **sin meta ni alerta**.
+  `make verificar`, `cdp-ui-draw.mjs` y `engine-check.mjs` en verde. Para
+  validar cuál de 64171/47567/64588 es la referencia correcta hace falta un
+  dispositivo real: no hay uno disponible en este entorno. Siguiente vía:
+  localizar la rutina que aplica velocidad al transform (no `update_ball`).

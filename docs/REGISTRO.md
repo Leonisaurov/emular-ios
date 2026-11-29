@@ -3031,3 +3031,41 @@
 - Estado: HECHO con avance real, **sin alerta aún**. Siguiente vía: investigar
   por qué `sio2ResourceGet(resource,0,"object/Sphere003")` devuelve NULL en la
   52.ª llamada (posible culling del objeto), sin falsificar la búsqueda.
+
+### 2026-11-30 15:00 — level_end_check: la búsqueda del objeto falla al final
+- Objetivo: identificar el NULL que impide leer la posición de la bola en la
+  comprobación de meta.
+- Hecho: con `IOS_DUMP_RES` la tabla de objetos del resource (n=57,
+  `t=0x1732A78`) contiene `object/Sphere003` y `object/finish` en las 52
+  llamadas, sin cambios entre la primera y la última (`diff` sin diferencias).
+  Con `IOS_BREAK_PC=0x9D00` las 51 primeras búsquedas devuelven
+  `r0=0x165D9E4` y la última `r0=0x0`. Con `IOS_BREAK_PC=0x3A5F4` el bucle
+  de `sio2StringCmp` recorre los índices 0x09..0x2F y termina antes de llegar
+  al índice de `object/Sphere003`, con resultados de comparación 0x11/0x13/
+  0x1C. Es decir, la tabla está íntegra pero el barrido se corta: falta
+  identificar qué modifica el contador/recorrido en esa última llamada.
+- Comando: `env IOS_DUMP_RES=1 IOS_OV_INFO=1 IOS_CALIB=8 IOS_PHYS_FLAG=1
+  IOS_VFP_DOUBLE=1 IOS_ACEL_NESTED=1 IOS_ACEL=10,0 build/ipaejecutar.res
+  web/ipa-ref/manic2free.ipa 26000000`; ídem con `IOS_BREAK_PC=0x9D00` y
+  `IOS_BREAK_PC=0x3A5F4`.
+- Salida: `RES ... n=57 t=0x1732A78 busc="object/Sphere003" names=...
+  "object/Sphere003" ...`; `BREAK pc=0x9D00 ... r0=0x0` en el último;
+  `BREAK pc=0x3A5F4 ... r5=0x2F r0=0x1C` como última comparación.
+- Estado: HECHO como delimitación, **sin alerta**. Siguiente vía: instrumentar
+  el contador `[resource+0x84]` y el índice `r5` dentro de 0x3A860 para ver
+  quién acorta el barrido, sin falsificar el resultado de la búsqueda.
+
+### 2026-11-30 15:30 — Dos optimizaciones rechazadas por medición
+- Objetivo: reducir el 15,6 % de `calcularTrama` y la copia del framebuffer.
+- Hecho: se probaron (1) intercambiar `Framebuffer`/`UltimoFramebuffer` en vez
+  de copiar ~600 KB por cuadro y (2) unir el hash FNV y el conteo de píxeles
+  en una sola pasada con FNV inline. Ambas conservaron
+  `42038/0x929D18E4F0C0285` y pasaron tests, pero **empeoraron** el tiempo.
+- Comando: `for k in 1 2 3; do /usr/bin/time -f ... build/ipaejecutar.opt{9,10}
+  web/ipa-ref/manic2free.ipa 11000000; done`.
+- Salida: base opt8 `0.77/0.78/0.76 s`; con intercambio `0.79/0.78/0.80 s`;
+  con FNV inline `0.84/0.85/0.84 s`. Se revirtieron ambas (`git checkout --
+  maquina/gl.go`). La copia ya es barata y el buffer reutilizado está frío en
+  caché; `fnv.Write` de la librería supera al bucle inline del compilador.
+- Estado: HECHO como evidencia negativa; no se adoptan. No se repitan sin una
+  hipótesis nueva.

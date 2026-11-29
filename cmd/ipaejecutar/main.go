@@ -257,7 +257,7 @@ func main() {
 				math.Float32frombits(m.Memoria.Leer32(0xBDDDC)),
 				m.Memoria.Leer32(0xAFFE0))
 		}
-		if dirRotura != 0 && pc == dirRotura && roturasVistas < 400 && (dirRotura != 0x2E7C || i > 9390000) && (dirRotura != 0x3A5DC || i > 18085000) && (dirRotura != 0x364C0 || i > 17300000) && (dirRotura != 0x147430 || i > 17352000) && (dirRotura != 0x3A5B8 || i < 9500000) && (dirRotura != 0x33864 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x362C8 || (i > 6000000 && i < 9500000)) {
+		if dirRotura != 0 && pc == dirRotura && roturasVistas < 400 && (dirRotura != 0x2E7C || i > 9390000) && (dirRotura != 0x3A5DC || i > 18085000) && (dirRotura != 0x364C0 || i > 17300000) && (dirRotura != 0x147430 || i > 17352000) && (dirRotura != 0x3A5B8 || i < 9500000) && (dirRotura != 0x33864 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x362C8 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x3A5F4 || i > 24900000) {
 			roturasVistas++
 			leer := func(dir uint32) string {
 				var b []byte
@@ -291,6 +291,30 @@ func main() {
 				math.Float32frombits(m.Memoria.Leer32(m.Registros.R[3])),
 				m.Memoria.Leer32(m.Registros.R[5]+0x1C8),
 				m.Memoria.Leer32(m.Memoria.Leer32(m.Registros.R[5]+0x1C8)+0x50))
+		}
+		if pc == 0x9CFC && os.Getenv("IOS_DUMP_RES") != "" && roturasVistas < 400 {
+			r := m.Registros.R[0]
+			n := m.Memoria.Leer32(r + 0x84)
+			t := m.Memoria.Leer32(r + 0x88)
+			corto := func(dir uint32) string {
+				var b []byte
+				for k := uint32(0); k < 24; k++ {
+					c := m.Memoria.Leer8(dir + k)
+					if c == 0 || c < 32 || c > 126 {
+						break
+					}
+					b = append(b, c)
+				}
+				return string(b)
+			}
+			fmt.Printf("RES paso=%d r=0x%X n=%d t=0x%X busc=%q names=", i, r, n, t, corto(m.Registros.R[2]))
+			for j := uint32(0); j < n && j < 64; j++ {
+				o := m.Memoria.Leer32(t + j*4)
+				if o != 0 {
+					fmt.Printf("%q ", corto(o))
+				}
+			}
+			fmt.Printf("\n")
 		}
 		if i == 17352500 && os.Getenv("IOS_DUMP_SRC") != "" {
 			dir0 := uint32(0x16576B5)

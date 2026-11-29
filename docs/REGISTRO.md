@@ -2535,3 +2535,21 @@
 - Estado: HECHO como diagnóstico negativo y medición, **sin meta ni alerta**.
   Siguiente vía: instrumentar `sio2ResourceGet` para ver qué nombre busca
   la app al comprobar la meta y seguir esa ruta, sin forzarla.
+
+### 2026-11-30 04:00 — sio2ResourceGet nunca consulta object/finish
+- Objetivo: identificar la búsqueda de la meta en `sio2ResourceGet` y su
+  llamador.
+- Hecho: se instrumentó `sio2ResourceGet` (0x3A5F8) con el nombre en R2.
+  En 400 llamadas no aparece `object/finish`: son cargas de recursos y
+  181 consultas de `object/Sphere003`. Filtrando a 10–16 M pasos sólo
+  aparecen `camera/Camera` y `object/Sphere003` (60+60). Es decir, la app
+  no comprueba la meta por nombre en esta ejecución; usa un puntero
+  almacenado u otra vía no identificada. No se ha forzado la búsqueda.
+- Comando: `env IOS_BREAK_PC=0x3A5F8 build/ipaejecutar.get
+  web/ipa-ref/manic2free.ipa 16000000`;
+  `grep '^BREAK' ... | sed -E 's/.*nom=("[^"]*").*/\1/' | sort | uniq -c`.
+- Salida: `181 "object/Sphere003"`, `60 "camera/Camera"`, sin
+  `object/finish`; gates en verde, referencia 42038.
+- Estado: HECHO como vía negativa, **sin meta ni alerta**. Siguiente vía:
+  seguir el puntero cacheado al objeto `finish` desde el resource cargado
+  del ZIP y vigilar su comparación con la posición de la bola.

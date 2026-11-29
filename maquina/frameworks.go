@@ -24,7 +24,12 @@ type EstadoHLE struct {
 	Texturas          map[uint32][]byte // textura -> bytes RGBA
 	TramaHash         uint64            // huella del framebuffer, observable en la UI
 	Pixeles           int               // píxeles distintos del color de limpieza
-	UltimosPixeles    int               // último cuadro presentado con dibujo
+	tramaSucia        bool              // el framebuffer cambió desde el último cálculo de métricas
+	hashLimpioValida  bool
+	hashLimpioColor   [4]uint8
+	hashLimpioTamano  int
+	hashLimpioValor   uint64
+	UltimosPixeles    int // último cuadro presentado con dibujo
 	UltimoTramaHash   uint64
 	UltimoFramebuffer []byte                       // copia del último cuadro dibujado
 	Objetos           []uint32                     // objetos Objective-C creados por mensajes

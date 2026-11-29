@@ -736,6 +736,9 @@ func banderas(cpsr uint32) string {
 
 // Instantanea captura el estado observable en un único valor serializable.
 func (m *Maquina) Instantanea() Instantanea {
+	// Las métricas del framebuffer se calculan bajo demanda: la instantánea
+	// es el punto donde la UI y el arnés las observan.
+	m.HLE.SincronizarTrama()
 	snap := Instantanea{
 		Estado:        nombreEstado(m.Estado),
 		Modo:          "a32",

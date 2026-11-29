@@ -190,6 +190,7 @@ func main() {
 	// trama entrega el framebuffer completo (RGBA) para pintarlo en la
 	// pantalla del teléfono del propio launcher, no en un canvas aparte.
 	motor.Set("trama", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		maq.HLE.SincronizarTrama()
 		datos := maq.HLE.Framebuffer
 		if maq.HLE.Pixeles == 0 && len(maq.HLE.UltimoFramebuffer) == len(datos) {
 			datos = maq.HLE.UltimoFramebuffer

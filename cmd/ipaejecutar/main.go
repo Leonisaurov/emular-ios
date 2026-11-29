@@ -324,6 +324,7 @@ func main() {
 		op := m.Memoria.Leer32(pc)
 		fmt.Printf("salto[%d]=0x%08X op=0x%08X %s\n", i, pc, op, cpu.Desensamblar(op, false))
 	}
+	m.HLE.SincronizarTrama()
 	snap := m.Instantanea()
 	for i, pc := range traza {
 		op := m.Memoria.Leer32(pc)

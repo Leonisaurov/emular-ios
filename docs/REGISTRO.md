@@ -2,34 +2,29 @@
 
 ## Estado actual
 
-- **Objetivo vigente**: **ALCANZADO** — el IPA de referencia ejecuta con
-  `glDrawArrays` reales y `framebuffer pixeles > 0` con trama no nula, con
-  documentación continua de cada paso.
-- **Avance 2026-11-28 13:40**: rasterizado de triángulos rellenos
-  (baricéntrico) sobre vértices reales del VBO. A 30 M pasos: `pixeles=54102`,
-  `trama=0xBA2A4A3BA980738D`, 574 cuadros, sin error. `glOrthof` de la app
-  sigue degenerado (`SIO2windowUpdateViewport` recibe 0,0,0,0 porque su
-  `loc/scl` no se inicializan), por lo que permanece el encuadre por caja de
-  vértices reales sólo en ese caso.
-- **Avance 2026-11-28 13:10**: causa raíz múltiple corregida: (1) A32
-  `Rs==0` como `#32`, LDRSB pre/post-indexado, UMULL confundido con STRH y
-  VFP escalar (MOV/CVT/ADD/MUL/DIV/SUB/NEG/CMP/VMRS/VLDR/VSTR); (2) los
-  objetos Objective-C sintéticos se asignaban en `0x4000`, dentro de
-  `__TEXT`, y la app borraba instrucciones reales (p. ej. `0x404C`); ahora
-  viven por encima del heap; (3) HLE GL corregido: `gl*Pointer` toma el
-  puntero de R3, VBO por target, `glDrawArrays` soporta TRIANGLE_STRIP/FAN,
-  matriz model-view/projection y último cuadro presentado. A 30 M pasos:
-  `glDrawArrays:572`, 574 cuadros, `framebuffer pixeles=4
-  trama=0x993D0418AB12D8D5`, sin error.
+- **Objetivo vigente**: **optimizar el motor con evidencia, sin cambiar lo que
+  dibuja**. En curso con resultados medidos: 2,4× más rápido a 11 M pasos y
+  3,0× a 30 M, con PNG del framebuffer **bit a bit idéntico** al de la versión
+  base. La web sirve y pinta el framebuffer 3D real y responde a toques.
+- **Avance 2026-11-29 09:30**: perfil estacionario (11 M pasos) mostró el
+  71 % del tiempo en `triangulo` + FNV del framebuffer. Se diferiron las
+  métricas derivadas hasta su observación, se cambió el rasterizado a spans
+  por fila con test baricéntrico exacto y se eliminó la asignación por acceso
+  a memoria. Ver entradas al final con comandos y salidas literales.
 - **Rama / commit**: `main`; ver `git log --oneline -5`.
-- **Qué funciona ya**: demos propias,IPA real con recursos descomprimidos,
-  19 objetos cargados, física, llamadas GL de dibujo y píxeles reales
-  derivados del VBO de la app. `make verificar`, CDP y engine-check en verde.
-- **Bloqueo**: ninguno para el criterio del objetivo. La ejecución sigue en
-  curso a 11 M pasos (`sio2CameraUpdateFrustum`), sin error.
-- **Siguiente vía concreta**: ampliar el tiempo de ejecución y la fidelity de
-  proyección/rasterizado (la app pasa `glOrthof` degenerado, por lo que el
-  encuadre usa la caja de vértices real del VBO).
+- **Qué funciona ya**: IPA real (`manic2free.ipa`) con 32 recursos, cámara y
+  materiales reales, 19 objetos con índices del ZIP, proyección y frustum
+  reales, 64171 píxeles/64171 píxeles visibles en el canvas del teléfono,
+  toque UIKit que cambia la trama a 47567 píxeles. `make verificar`,
+  `cdp-check.mjs` y `engine-check.mjs` (incluido `workers`) en verde en el
+  puerto **8766** (el 8765 lo ocupa otro proyecto; autorizado por el usuario).
+- **Bloqueo**: ninguno para el criterio observable. Limitación documentada
+  del software de referencia: es un bucle de juego sin terminación propia;
+  forzar `_exit` sería inventar comportamiento.
+- **Siguiente vía concreta**: perfil posterior (`triangulo` 58 %, intérprete
+  74 % acumulado) sugiere caché de cuadros idénticos o kernels de rasterizado
+  por span; cualquier cambio debe conservar el PNG de referencia
+  `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b`.
 
 ## Entradas
 
@@ -1650,3 +1645,80 @@
   no trabajo por paso, así que no hay una nueva optimización simple
   justificada por evidencia. Se conserva 2,74× respecto al perfil
   inicial.
+
+### 2026-11-29 13:10 — Perfil estacionario: el 71 % del tiempo era rasterizado y hash
+- Objetivo: optimizar de verdad el motor midiendo el estado estacionario, no
+  el arranque, y conservar exactamente el framebuffer dibujado.
+- Hecho: a 1 M pasos el perfil estaba dominado por `flate`/ZIP del arranque,
+  así que se perfiló a 11 M pasos con el IPA real. `triangulo` saltó con
+  1,76 s (46,68 %) y `hash/fnv.Write` con 0,93 s (24,67 %): `actualizarTrama`
+  recorría ~350 KB y calculaba FNV tras **cada** primitiva (~20.000 veces por
+  ejecución). Se implementaron tres cambios: (1) `actualizarTrama()` sólo
+  marca `tramaSucia` y `SincronizarTrama()` calcula huella y conteo bajo
+  demanda, antes de que la UI/tests los observen; el último cuadro se
+  presenta en `glClear` (una vez por cuadro) y la huella del buffer limpio se
+  cachea por tamaño/color; (2) `ejecutarMemoria` comprueba los límites sin
+  construir el mapa ni concatenar cadenas del mensaje de error; (3) se
+  descartaron con medición dos variantes de rasterizado: ecuaciones de arista
+  incrementales (4,23 s, peor que 3,21 s) y `invDen` (ganancia <2 %). Se
+  conservó el rasterizado por **spans** por fila con test baricéntrico exacto.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G go build -o
+  build/ipaejecutar.base ./cmd/ipaejecutar`;
+  `env IOS_CPU_PROFILE=build/perf.base11.pprof build/ipaejecutar.base
+  web/ipa-ref/manic2free.ipa 11000000`;
+  `go tool pprof -top -nodecount=35 build/ipaejecutar.base
+  build/perf.base11.pprof`; `/usr/bin/time -f '...' <binario> ... 11000000`.
+- Salida: perfil base `1.76s 46.68% triangulo`, `0.93s 24.67%
+  hash/fnv.(*sum64a).Write`, `0.26s ejecutarMemoria`; tiempos base 11 M
+  `4.08 s` y `4.17 s`. Tras los cambios: `OPT6_11 real=1.71`, `1.78`, `1.82`
+  (media 1,77 s → **2,33×**); a 30 M `BASE30 real=54.74` frente a
+  `OPT6_30 real=18.26` (**3,00×**). Framebuffer idéntico:
+  `framebuffer pixeles=64171 trama=0x67146111408752E1` a 11 M y 30 M, y
+  `sha256sum` del PNG volcado a 30 M da
+  `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b` tanto
+  para la versión base como para la optimizada. Perfil final: `triangulo`
+  58,43 %, `Interpretador.Paso` 74,16 % acumulado, FNV 1,12 %.
+- Estado: HECHO con mejora medida y semántica idéntica. `go test -p 1 ./...`
+  y `make verificar` en verde; `web/sonda.wasm` regenerado. Una lectura
+  temprana a 30 M dio `64487/0xD1D4837D52F0DA1` en una ejecución aislada;
+  cinco repeticiones posteriores (base y optimizada) dieron
+  `64171/0x67146111408752E1` y PNG iguales, así que se descartó como
+  divergencia de la optimización.
+
+### 2026-11-29 13:40 — Servidor en 8766, gates verdes y toque reactivo en el teléfono
+- Objetivo: servir la versión optimizada sin tocar el servidor ajeno del
+  8765 y verificar de verdad que la pantalla pinta y reacciona al toque.
+- Hecho: el puerto 8765 servía `Minecraftsito Patatero` desde
+  `/data/home/Develop/Web/minecraftsito-patatero`; el usuario autorizó usar
+  otro puerto. Se sirvió el proyecto en **8766** con `scripts/servir.py`
+  (modificado para aceptar el puerto como argumento y mantener COOP/COEP,
+  necesario para `workers`). Se hizo portable `scripts/lanzar-cdp.sh`
+  (binario detectado con `command -v`, perfil bajo `$HOME`) porque las rutas
+  `/home/rocky/...` no existen en esta VM. Se añadió `web/favicon.ico` para
+  que `cdp-check.mjs` no contara un 404 como error de consola. Se añadió
+  `scripts/cdp-ui-draw.mjs`, que carga el IPA de referencia desde la propia
+  web, ejecuta hasta el primer cuadro, cuenta píxeles del canvas
+  `#phone-frame` y entrega un `pointerdown` real por CDP.
+- Comando: `python3 scripts/servir.py 8766` (segundo plano);
+  `bash scripts/lanzar-cdp.sh`;
+  `curl -s -o /dev/null -w '%{http_code} %{size_download}\n'
+  http://127.0.0.1:8766/index.html`;
+  `node scripts/cdp-check.mjs http://127.0.0.1:8766/`;
+  `IPA_PATH=... node scripts/engine-check.mjs http://127.0.0.1:8766/`;
+  `node scripts/cdp-ui-draw.mjs http://127.0.0.1:8766/`.
+- Salida: HTTP `200 31860` para `index.html`, `200 5849174` para
+  `sonda.wasm`, cabeceras `Cross-Origin-Opener-Policy: same-origin` y
+  `Cross-Origin-Embedder-Policy: require-corp`. CDP: `"solape": false`,
+  `"medidasValidas": true`, `"errores": []`, `"ok": true`. engine-check:
+  las 19 comprobaciones en `true` (incluido `"workers": true`),
+  `"errores": []`, `"ok": true`. UI: `carga manic2free.ipa · 32 recursos`,
+  `estado {"pasos":9999979,"pixeles":64171,"trama":"67146111408752E1"}`,
+  `antes {"oculto":false,"ancho":358,"alto":247,"vivos":64171}`,
+  `despues {"vivos":47567}`, `toqueEntregado: true`,
+  `avanzoPasos: 199992`, log `[UI] toque 180,123 -> app`, `errores: []`,
+  `ok: true`.
+- Estado: HECHO. La URL `http://127.0.0.1:8766/` sirve el motor optimizado
+  y la pantalla del teléfono muestra la malla 3D real del IPA (64.171 píxeles
+  RGBA), que cambia a 47.567 al tocarla. Sin bloqueo; la terminación del
+  proceso sigue sin existir en este IPA (bucle de juego), documentada en la
+  entrada del 2026-11-29 10:50.

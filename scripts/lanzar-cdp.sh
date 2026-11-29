@@ -4,9 +4,19 @@
 # No lanzar un segundo navegador ni cambiar el puerto 9222.
 set -eu
 
+# La ruta del binario y del perfil depende de la máquina: se detecta en
+# lugar de fijar /home/rocky, que no existe en todas las instancias.
 BIN=/home/rocky/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell
-PROFILE=/home/rocky/Develop/.tmp/cdp-profile
-LOG=/home/rocky/Develop/.tmp/cdp-chrome.log
+if [ ! -x "$BIN" ]; then
+  BIN=$(command -v chromium || command -v chromium-browser || command -v google-chrome || true)
+fi
+if [ -z "$BIN" ] || [ ! -x "$BIN" ]; then
+  echo "lanzar-cdp: no se encontró navegador" >&2
+  exit 1
+fi
+TMP=${HOME}/Develop/.tmp
+PROFILE=${TMP}/cdp-profile
+LOG=${TMP}/cdp-chrome.log
 
 mkdir -p "$PROFILE"
 setsid nohup "$BIN" \

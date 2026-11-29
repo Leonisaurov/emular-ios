@@ -1,0 +1,99 @@
+// Verificación de extremo a extremo de la vista visible: carga el IPA de
+// referencia, ejecuta hasta que aparece un cuadro 3D real, cuenta píxeles
+// del canvas del teléfono y entrega un toque para comprobar reactividad.
+// Uso: node scripts/cdp-ui-draw.mjs [url]
+import { homedir } from 'node:os';
+
+const url = process.argv[2] || 'http://127.0.0.1:8765/';
+const targets = await (await fetch('http://127.0.0.1:9222/json/list')).json();
+const page = targets.find((t) => t.type === 'page');
+if (!page) throw new Error('No hay target de tipo page en 9222/json/list');
+
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+const pending = new Map();
+const listeners = new Map();
+let seq = 0;
+ws.addEventListener('message', (e) => {
+  const m = JSON.parse(e.data);
+  if (m.id && pending.has(m.id)) {
+    pending.get(m.id)(m);
+    pending.delete(m.id);
+    return;
+  }
+  if (m.method && listeners.has(m.method)) {
+    for (const fn of listeners.get(m.method)) fn(m.params);
+  }
+});
+await new Promise((resolve, reject) => {
+  ws.addEventListener('open', resolve, { once: true });
+  ws.addEventListener('error', reject, { once: true });
+});
+const send = (method, params = {}) => new Promise((resolve, reject) => {
+  const id = ++seq;
+  pending.set(id, (m) => (m.error ? reject(new Error(JSON.stringify(m.error))) : resolve(m.result)));
+  ws.send(JSON.stringify({ id, method, params }));
+});
+const on = (method, fn) => {
+  if (!listeners.has(method)) listeners.set(method, new Set());
+  listeners.get(method).add(fn);
+};
+const evaluar = async (expression) => {
+  const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.text);
+  return r.result.value;
+};
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const errores = [];
+on('Runtime.exceptionThrown', ({ exceptionDetails }) => errores.push(exceptionDetails?.text ?? 'excepción'));
+on('Log.entryAdded', ({ entry }) => { if (entry.level === 'error') errores.push(entry.text); });
+
+await send('Runtime.enable');
+await send('Log.enable');
+await send('Page.enable');
+await send('Page.navigate', { url });
+await esperar(1500);
+
+await evaluar(`document.getElementById('btn-ir-ipa').click()`);
+await evaluar(`document.getElementById('btn-cargar-ipa-ref').click()`);
+await esperar(2500);
+const carga = await evaluar(`document.getElementById('ipa-estado').textContent`);
+await evaluar(`document.getElementById('btn-dibujar-ipa').click()`);
+
+let estado = null;
+for (let i = 0; i < 30; i++) {
+  await esperar(700);
+  estado = await evaluar(`(() => { const s = window.NucleoMotor ? JSON.parse(window.NucleoMotor.estado()) : null;
+    return s ? { pasos: s.pasos, pixeles: s.pixeles, trama: s.trama_hash_hex, estado: s.estado } : null; })()`);
+  if (estado && estado.pixeles > 0) break;
+}
+
+const contar = `(() => { const c = document.getElementById('phone-frame');
+  if (!c || c.hidden) return { oculto: true, vivos: 0 };
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] !== 0) n++;
+  return { oculto: false, ancho: c.width, alto: c.height, vivos: n }; })()`;
+const antes = await evaluar(contar);
+const rect = await evaluar(`(() => { const c = document.getElementById('phone-frame');
+  c.scrollIntoView({ block: 'center', inline: 'center' });
+  const r = c.getBoundingClientRect();
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+await esperar(200);
+const bajoPuntero = await evaluar(`(() => { const e = document.elementFromPoint(${Math.round(rect.x)}, ${Math.round(rect.y)});
+  return e ? (e.id || e.className || e.tagName) : null; })()`);
+await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: Math.round(rect.x), y: Math.round(rect.y), button: 'left', clickCount: 1 });
+await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: Math.round(rect.x), y: Math.round(rect.y), button: 'left', clickCount: 1 });
+await esperar(900);
+const despues = await evaluar(contar);
+const texto = await evaluar(`document.getElementById('ipa-estado').textContent`);
+const log = await evaluar(`document.getElementById('boot-log') ? document.getElementById('boot-log').textContent.slice(-400) : ''`);
+const despuesEstado = await evaluar(`JSON.parse(window.NucleoMotor.estado())`);
+const toqueEntregado = log.includes('[UI] toque');
+const avanzo = despuesEstado.pasos - estado.pasos;
+
+console.log(JSON.stringify({
+  url, carga, estado, antes, despues, ipaEstado: texto,
+  toqueEntregado, avanzoPasos: avanzo, bajoPuntero, log: log.slice(-200), errores,
+  ok: !!estado && estado.pixeles > 0 && antes.vivos > 0 && toqueEntregado && avanzo > 0 && errores.length === 0,
+}, null, 2));
+ws.close();

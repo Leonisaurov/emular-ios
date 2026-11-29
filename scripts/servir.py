@@ -8,8 +8,11 @@ sirve exclusivamente el directorio web/.
 import functools
 import http.server
 import socketserver
+import sys
 
-PORT = 8765
+# Puerto fijo por defecto; se puede indicar otro cuando el 8765 lo ocupa
+# otro proyecto (por ejemplo 8766).
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
 DIRECTORY = "web"
 
 

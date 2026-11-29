@@ -94,10 +94,38 @@ func (e *EstadoHLE) glClear(mascara uint32) {
 	if mascara&0x4000 == 0 {
 		return
 	}
+	// El cuadro que se está a punto de borrar es el último presentado. Se
+	// calcula aquí (una vez por cuadro) en vez de después de cada primitiva.
+	if e.tramaSucia {
+		e.calcularTrama()
+		e.presentarCuadro()
+	}
 	for i := 0; i+3 < len(e.Framebuffer); i += 4 {
 		copy(e.Framebuffer[i:i+4], e.ColorLimpio[:])
 	}
-	e.actualizarTrama()
+	// Tras limpiar no hay píxeles dibujados: se puede fijar el estado sin
+	// recorrer el framebuffer. La huella del buffer limpio se calcula una
+	// sola vez por tamaño/color.
+	e.TramaHash = e.hashLimpio()
+	e.Pixeles = 0
+	e.tramaSucia = false
+}
+
+// hashLimpio devuelve la huella FNV del framebuffer totalmente limpio. Como
+// todos los píxeles valen ColorLimpio, depende sólo del tamaño y del color;
+// se cachea para no recalcularla en cada glClear.
+func (e *EstadoHLE) hashLimpio() uint64 {
+	if e.hashLimpioValida && e.hashLimpioColor == e.ColorLimpio &&
+		e.hashLimpioTamano == len(e.Framebuffer) {
+		return e.hashLimpioValor
+	}
+	h := fnv.New64a()
+	_, _ = h.Write(e.Framebuffer)
+	e.hashLimpioValor = h.Sum64()
+	e.hashLimpioColor = e.ColorLimpio
+	e.hashLimpioTamano = len(e.Framebuffer)
+	e.hashLimpioValida = true
+	return e.hashLimpioValor
 }
 
 func (e *EstadoHLE) glViewport(x, y, ancho, alto uint32) {
@@ -151,18 +179,73 @@ func (e *EstadoHLE) triangulo(ax, ay, bx, by, cx, cy float32) {
 	if den == 0 || minX > maxX || minY > maxY {
 		return
 	}
+	// Rasterizado por spans: en cada fila se resuelven las tres ecuaciones
+	// de arista para acotar X. El margen de un píxel a cada lado hace que el
+	// span sea siempre superconjunto del triángulo; dentro se aplica el
+	// mismo test baricéntrico exacto de siempre, así que la cobertura no
+	// cambia. Evita recorrer toda la caja en triángulos finos, que son la
+	// mayoría en esta geometría.
+	positivo := den > 0
+	invDen := 1 / den
+	a0, b0 := fy1-fy2, fx2-fx1
+	c0 := -(a0*fx2 + b0*fy2)
+	a1, b1 := fy2-fy0, fx0-fx2
+	c1 := -(a1*fx2 + b1*fy2)
+	a2, b2 := -(a0 + a1), -(b0 + b1)
+	c2 := den - (c0 + c1)
+	aristasA := [3]float32{a0, a1, a2}
+	aristasB := [3]float32{b0, b1, b2}
+	aristasC := [3]float32{c0, c1, c2}
+	fb := e.Framebuffer
+	color := e.ColorActual
 	for py := minY; py <= maxY; py++ {
-		for px := minX; px <= maxX; px++ {
-			fx, fy := float32(px)+0.5, float32(py)+0.5
-			l0 := ((fy1-fy2)*(fx-fx2) + (fx2-fx1)*(fy-fy2)) / den
-			l1 := ((fy2-fy0)*(fx-fx2) + (fx0-fx2)*(fy-fy2)) / den
+		fy := float32(py) + 0.5
+		lo, hi := float32(minX-1), float32(maxX+1)
+		vacio := false
+		for k := 0; k < 3; k++ {
+			a, b, c := aristasA[k], aristasB[k], aristasC[k]
+			if a == 0 {
+				n := b*fy + c
+				if (positivo && n < 0) || (!positivo && n > 0) {
+					vacio = true
+				}
+				continue
+			}
+			lim := -(b*fy + c) / a
+			if positivo == (a > 0) {
+				lo = max(lo, lim)
+			} else {
+				hi = min(hi, lim)
+			}
+		}
+		if vacio {
+			continue
+		}
+		pxInicio := max(minX, int(math.Floor(float64(lo)))-1)
+		pxFin := min(maxX, int(math.Ceil(float64(hi)))+1)
+		for px := pxInicio; px <= pxFin; px++ {
+			fx := float32(px) + 0.5
+			n0 := (fy1-fy2)*(fx-fx2) + (fx2-fx1)*(fy-fy2)
+			n1 := (fy2-fy0)*(fx-fx2) + (fx0-fx2)*(fy-fy2)
+			if positivo {
+				if n0 < 0 || n1 < 0 {
+					continue
+				}
+			} else {
+				if n0 > 0 || n1 > 0 {
+					continue
+				}
+			}
+			l0 := n0 * invDen
+			l1 := n1 * invDen
 			l2 := 1 - l0 - l1
 			if l0 < 0 || l1 < 0 || l2 < 0 {
 				continue
 			}
 			i := (py*e.Ancho + px) * 4
-			if i+4 <= len(e.Framebuffer) {
-				copy(e.Framebuffer[i:i+4], e.ColorActual[:])
+			if i+4 <= len(fb) && (fb[i] != color[0] || fb[i+1] != color[1] ||
+				fb[i+2] != color[2] || fb[i+3] != color[3]) {
+				fb[i], fb[i+1], fb[i+2], fb[i+3] = color[0], color[1], color[2], color[3]
 			}
 		}
 	}
@@ -355,9 +438,18 @@ func (e *EstadoHLE) presentarCuadro() {
 	}
 }
 
+// actualizarTrama sólo marca el framebuffer como modificado. Calcular la
+// huella FNV y contar píxeles recorre ~350 KB; hacerlo tras cada primitiva
+// costaba el 71 % del tiempo de ejecución. Las métricas se derivan bajo
+// demanda, justo antes de que la UI o un test las observen.
 func (e *EstadoHLE) actualizarTrama() {
+	e.tramaSucia = true
+}
+
+// calcularTrama deriva la huella y el conteo de píxeles del framebuffer real.
+func (e *EstadoHLE) calcularTrama() {
 	h := fnv.New64a()
-	h.Write(e.Framebuffer)
+	_, _ = h.Write(e.Framebuffer)
 	e.TramaHash = h.Sum64()
 	e.Pixeles = 0
 	for i := 0; i+3 < len(e.Framebuffer); i += 4 {
@@ -367,12 +459,21 @@ func (e *EstadoHLE) actualizarTrama() {
 			e.Pixeles++
 		}
 	}
-	e.presentarCuadro()
+	e.tramaSucia = false
+}
+
+// SincronizarTrama refresca las métricas derivadas si el framebuffer cambió.
+// Debe llamarse antes de leer TramaHash, Pixeles o UltimoFramebuffer.
+func (e *EstadoHLE) SincronizarTrama() {
+	if e.tramaSucia {
+		e.calcularTrama()
+	}
 }
 
 // Icono devuelve una miniatura RGBA de 32x48 para el debugger. Se deriva del
 // framebuffer real, no de una imagen precargada.
 func (e *EstadoHLE) Icono() []byte {
+	e.SincronizarTrama()
 	const ancho, alto = 32, 48
 	salida := make([]byte, ancho*alto*4)
 	fuente := e.Framebuffer

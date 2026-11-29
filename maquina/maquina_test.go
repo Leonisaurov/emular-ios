@@ -529,6 +529,7 @@ func TestFramebufferOpenGL(t *testing.T) {
 	if err := m.Llamar("_glDrawArrays"); err != nil {
 		t.Fatalf("glDrawArrays: %v", err)
 	}
+	m.HLE.SincronizarTrama()
 	if m.HLE.Pixeles != 2 {
 		t.Fatalf("píxeles dibujados = %d, esperado 2", m.HLE.Pixeles)
 	}
@@ -578,6 +579,7 @@ func TestGlDrawElementsConIndicesReales(t *testing.T) {
 	if err := m.Llamar("_glDrawElements"); err != nil {
 		t.Fatalf("glDrawElements: %v", err)
 	}
+	m.HLE.SincronizarTrama()
 	if m.HLE.Pixeles == 0 || m.HLE.TramaHash == 0 {
 		t.Fatalf("glDrawElements no rasterizó: pixeles=%d trama=0x%X", m.HLE.Pixeles, m.HLE.TramaHash)
 	}

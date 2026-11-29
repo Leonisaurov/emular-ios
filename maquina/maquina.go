@@ -49,6 +49,10 @@ var acelAnidado = os.Getenv("IOS_ACEL_NESTED") != ""
 // acelerómetro para poder probarlo sin los demás flags.
 var touchAnidado = os.Getenv("IOS_TOUCH_NESTED") != ""
 
+// El valor real de _use_thumb_pad es 0 en este build: forzarlo a 1 hacía
+// tomar a la app la rama táctil (vestigial) en vez de la del acelerómetro.
+var usarThumbPadForzado = os.Getenv("IOS_THUMBPAD") == "1"
+
 // experimento: mantener el flag que habilita el bloque de física en
 // templateRender (0xAFF64) a cero, igual que el resto del estado de partida.
 var fisicaForzada = os.Getenv("IOS_PHYS_FLAG") == "1"
@@ -613,7 +617,9 @@ func (m *Maquina) atenderSVC(numero uint32) {
 		// El juego vuelve al menú entre cuadros; el entorno no entrega
 		// toques, así que se mantiene el estado de partida.
 		m.Memoria.Escribir32(0xAFF70, 0)
-		m.Memoria.Escribir32(0xAFFE0, 1)
+		if usarThumbPadForzado {
+			m.Memoria.Escribir32(0xAFFE0, 1)
+		}
 		if fisicaForzada {
 			m.Memoria.Escribir32(0xAFF64, 0)
 		}

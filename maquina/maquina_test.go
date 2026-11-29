@@ -904,8 +904,10 @@ func TestObjCAceleracionHLE(t *testing.T) {
 	m := Nueva(0x10000)
 	m.Imagen = &loader.Imagen{Entrada: 0x1000}
 	dir := m.Memoria.Tamano() - 0x300
-	for k, v := range []float32{1, 2, 3} {
-		m.Memoria.Escribir32(dir+uint32(k)*4, math.Float32bits(v))
+	for k, v := range []float64{1, 2, 3} {
+		bits := math.Float64bits(v)
+		m.Memoria.Escribir32(dir+uint32(k)*8, uint32(bits))
+		m.Memoria.Escribir32(dir+uint32(k)*8+4, uint32(bits>>32))
 	}
 	for k, selector := range []string{"x", "y", "z"} {
 		selDir := uint32(0x800 + k*4)
@@ -917,7 +919,8 @@ func TestObjCAceleracionHLE(t *testing.T) {
 		if err := m.Llamar("_objc_msgSend"); err != nil {
 			t.Fatalf("%s: %v", selector, err)
 		}
-		if got := math.Float32frombits(m.Registros.R[0]); got != float32(k+1) {
+		bits := uint64(m.Registros.R[0]) | uint64(m.Registros.R[1])<<32
+		if got := math.Float64frombits(bits); got != float64(k+1) {
 			t.Fatalf("%s = %v, esperado %d", selector, got, k+1)
 		}
 	}

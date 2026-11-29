@@ -247,7 +247,7 @@ func main() {
 				return string(b)
 			}
 			sel1 := leer(m.Registros.R[1])
-			fmt.Printf("BREAK pc=0x%X paso=%d r0=0x%X r1=0x%X r2=0x%X r3=0x%X r5=0x%X [r5]=0x%X sel=%q nom=%q dif=0x%X r4=0x%X r6=0x%X r10=0x%X flagA20D4=0x%X ballx=%v bally=%v padx=%v pady=%v velaccel=%v turnaccel=%v uso=%d transport=%d tstart=%d acel=%v,%v,%v\n",
+			fmt.Printf("BREAK pc=0x%X paso=%d r0=0x%X r1=0x%X r2=0x%X r3=0x%X r5=0x%X [r5]=0x%X sel=%q nom=%q dif=0x%X r4=0x%X r6=0x%X r10=0x%X flagA20D4=0x%X ballx=%v bally=%v padx=%v pady=%v velaccel=%v turnaccel=%v uso=%d transport=%d tstart=%d acel=%v,%v,%v vf=%v,%v,%v,%v m3=%v\n",
 				pc, i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[5],
 				m.Memoria.Leer32(m.Registros.R[5]), sel1, leer(m.Registros.R[2]),
 				m.Memoria.Leer32(0xAFF60), m.Registros.R[4], m.Registros.R[6], m.Registros.R[10], m.Memoria.Leer32(0xA20D4),
@@ -261,7 +261,10 @@ func main() {
 				m.Memoria.Leer32(0xAFF9C), m.Memoria.Leer32(0xAFF88),
 				math.Float32frombits(m.Memoria.Leer32(m.Memoria.Tamano()-0x300)),
 				math.Float32frombits(m.Memoria.Leer32(m.Memoria.Tamano()-0x2FC)),
-				math.Float32frombits(m.Memoria.Leer32(m.Memoria.Tamano()-0x2F8)))
+				math.Float32frombits(m.Memoria.Leer32(m.Memoria.Tamano()-0x2F8)),
+				math.Float32frombits(m.CPU.VF[12]), math.Float32frombits(m.CPU.VF[13]),
+				math.Float32frombits(m.CPU.VF[14]), math.Float32frombits(m.CPU.VF[15]),
+				math.Float32frombits(m.Memoria.Leer32(m.Registros.R[3])))
 		}
 		if depurarBola && i == 10000000 && os.Getenv("IOS_SCAN_FINISH") != "" {
 			for dir := uint32(0x100000); dir+16 < m.Memoria.Tamano(); dir++ {

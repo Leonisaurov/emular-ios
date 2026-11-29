@@ -2590,6 +2590,35 @@
   ejercita la ruta de control horizontal real. Para identificarla haría
   falta una captura/traza de la app en dispositivo real, que no está
   disponible en este entorno.
+
+### 2026-11-30 05:30 — Tres subagentes: fuentes públicas, ruta local y fidelidad
+- Objetivo: investigar cómo debería funcionar el juego y el emulador, con
+  búsqueda pública y análisis local, y corregir lo que apareciera.
+- Hecho: el subagente de fuentes públicas confirmó que el control es el
+  acelerómetro («Simply turn your iPhone/iPod the direction you want the
+  marble to go»), con calibración y «pull your device straight back» para
+  frenar; la meta es tiempo, no salida del proceso. El subagente local
+  encontró la ruta: callback 0x5C20 → window+0x1B8+0x14 → update_physics
+  0x900C → regulated_* → 0x9648..0x9698, donde `bl 0x9F8EC` devuelve un
+  **double en R0/R1** que escala la velocidad del cuerpo; `level_end_check`
+  0x9CC8 compara posiciones (±69) y dispara el alert. El tercer subagente
+  confirmó con WWDC 2011 que `UIAcceleration.x/y/z` son `double` y con
+  Apple que `integerForKey:` devuelve 0 para claves ausentes. Se corrigió
+  la HLE: `UIAcceleration` se guarda como tres double y se devuelve en
+  R0/R1 (test `TestObjCAceleracionHLE` actualizado), y `Defaults` registra
+  `difficulty=3` devolviendo 0 para el resto.
+- Comando: tres `subagent` en paralelo; `tcr ... go test -p 1 ./...`;
+  `env IOS_DEBUG_BALL=1 IOS_BALL_EVERY=4000000 build/ipaejecutar.double
+  web/ipa-ref/manic2free.ipa 30000000`.
+- Salida: tests `ok` (incluido `TestObjCAceleracionHLE`); por defecto
+  `framebuffer pixeles=42038 trama=0x929D18E4F0C0285` y bola en
+  (0,0,16.5). Con todos los flags y `IOS_ACEL=10,0`, la ABI double lleva a
+  `pasos=18088263 ... sio2StringCmp ... error=acceso a memoria fuera de
+  rango`, `resultado=detenido`: nuevo frente abierto, sin forzar estado.
+  Fuentes y tabla de fidelidad en `docs/FUENTES-Y-FIDELIDAD.md`.
+- Estado: HECHO con correcciones de fidelidad y documentación, **sin meta
+  ni alerta**. Siguiente vía: depurar `0x9F8EC` y la comparación en 0x9CC8
+  con la ABI double_correcta para que la bola avance a door1..8.
 - Comando: `env IOS_BREAK_PC=0x3A5F8 build/ipaejecutar.get
   web/ipa-ref/manic2free.ipa 16000000`;
   `grep '^BREAK' ... | sed -E 's/.*nom=("[^"]*").*/\1/' | sort | uniq -c`.

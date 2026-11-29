@@ -297,26 +297,28 @@ func (m *Maquina) Llamar(simbolo string) error {
 			if v, ok := m.HLE.Defaults[clave]; ok {
 				m.Registros.R[0] = v
 			} else {
-				m.Registros.R[0] = dificultadPorDefecto
+				m.Registros.R[0] = 0
 			}
 		case "setInteger:forKey:":
 			clave := m.leerCadena(m.Registros.R[3])
 			m.HLE.Defaults[clave] = m.Registros.R[2]
 		case "x", "y", "z":
-			// UIAcceleration sintético creado para el callback del
-			// acelerómetro: el IMP de la app pregunta x/y/z por
-			// objc_msgSend y espera un float32 en R0.
+			// UIAcceleration.x/y/z son double: AAPCS devuelve el valor en
+			// R0/R1. El callback de la app hace `vmov d6,r0,r1`, así que
+			// rellenar sólo R0 dejaba la mitad alta con basura.
 			if receptor == m.Memoria.Tamano()-0x300 {
 				desplazamiento := uint32(0)
 				if selector == "y" {
-					desplazamiento = 4
-				} else if selector == "z" {
 					desplazamiento = 8
+				} else if selector == "z" {
+					desplazamiento = 16
 				}
-				m.Registros.R[0] = m.Memoria.Leer32(receptor + desplazamiento)
+				bits := uint64(m.Memoria.Leer32(receptor+desplazamiento)) |
+					uint64(m.Memoria.Leer32(receptor+desplazamiento+4))<<32
+				m.Registros.R[0], m.Registros.R[1] = uint32(bits), uint32(bits>>32)
 				if depurarAcel {
 					fmt.Fprintf(os.Stderr, "ACELMSG paso=%d sel=%s valor=%v\n", m.Pasos, selector,
-						math.Float32frombits(m.Registros.R[0]))
+						math.Float64frombits(bits))
 				}
 			}
 		case "allTouches":
@@ -817,12 +819,15 @@ func (m *Maquina) DespacharEventoTemporizador() bool {
 	if imp == 0 {
 		return false
 	}
-	// UIAcceleration en reposo: gravedad (0, 0, -1) como tres float32.
-	// Se coloca en memoria alta, lejos de trampolinas (0x3000) y del heap.
+	// UIAcceleration guarda tres double (WWDC 2011): cada componente ocupa
+	// dos palabras y se devuelve en R0/R1. Antes se guardaban float32 y R1
+	// quedaba con basura, por lo que el filtro VFP de la app daba cero.
 	acel := m.Memoria.Tamano() - 0x300
-	m.Memoria.Escribir32(acel, math.Float32bits(m.AcelX))
-	m.Memoria.Escribir32(acel+4, math.Float32bits(m.AcelY))
-	m.Memoria.Escribir32(acel+8, 0xBF800000)
+	for k, v := range []float64{float64(m.AcelX), float64(m.AcelY), -1} {
+		bits := math.Float64bits(v)
+		m.Memoria.Escribir32(acel+uint32(k)*8, uint32(bits))
+		m.Memoria.Escribir32(acel+uint32(k)*8+4, uint32(bits>>32))
+	}
 	// El IMP de -accelerometer:didAccelerate: toma el objeto acelerómetro en
 	// R2 y el UIAcceleration en R3 (ver desensamblado de 0x5C20).
 	acelerometro := m.Memoria.Tamano() - 0x400

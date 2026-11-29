@@ -835,9 +835,12 @@ func TestTemporizadorHLE(t *testing.T) {
 		m.Memoria.Escribir8(0x800+uint32(i), b)
 	}
 	m.Registros.R[2] = 0x3F800000 // 1.0f
-	m.Registros.R[4] = 0x800
 	m.Registros.R[13] = 0x200
-	m.Memoria.Escribir32(0x200, 1)
+	// AAPCS: target en [sp], selector en [sp+4], userInfo en [sp+8],
+	// repeats en [sp+12].
+	m.Memoria.Escribir32(0x200, 0x4000)
+	m.Memoria.Escribir32(0x204, 0x800)
+	m.Memoria.Escribir32(0x20C, 1)
 	if err := m.Llamar("_objc_msgSend"); err != nil {
 		t.Fatalf("objc_msgSend: %v", err)
 	}

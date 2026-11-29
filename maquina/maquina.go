@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -40,6 +41,24 @@ const (
 )
 
 // nombresMarcos fija el orden estable de los proveedores HLE expuestos.
+// acelAnidado permite entregar muestras del acelerómetro mientras el bucle de
+// juego está dentro de un evento UIKit, guardando su marco en la pila.
+var acelAnidado = os.Getenv("IOS_ACEL_NESTED") != ""
+
+// pasoEvento es el periodo del temporizador HLE en pasos del intérprete.
+var pasoEvento uint64 = 4096
+
+func init() {
+	if acelAnidado {
+		pasoEvento = 1 << 18 // 0,2 s a ~60 cuadros/s y ~23k pasos/cuadro
+	}
+	if s := os.Getenv("IOS_TIMER_EVERY"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			pasoEvento = uint64(n)
+		}
+	}
+}
+
 var nombresMarcos = []string{
 	"Foundation", "UIKit", "CoreGraphics", "QuartzCore",
 	"AVFoundation", "CoreLocation", "WebKit",
@@ -51,6 +70,15 @@ func marcosIniciales() map[string]string {
 		"QuartzCore": "activo", "AVFoundation": "diferido",
 		"CoreLocation": "diferido", "WebKit": "pendiente",
 	}
+}
+
+// marcoEvento guarda el marco de un evento interrumpido por otro (por ejemplo
+// el bucle de juego interrumpido por una muestra del acelerómetro).
+type marcoEvento struct {
+	pc, lr, sp uint32
+	reg        [16]uint32
+	thumb      bool
+	preserva   bool
 }
 
 // Maquina es una instancia de ejecución. Un solo hilo cooperativo (D6).
@@ -86,8 +114,9 @@ type Maquina struct {
 		reg        [16]uint32
 		thumb      bool
 	}
-	pilaEvento       uint32 // región de pila propia para el evento
-	heap             uint32 // asignador bump para _malloc
+	pilaEvento       uint32        // región de pila propia para el evento
+	pilaMarcos       []marcoEvento // marcos de eventos anidados (acelerómetro)
+	heap             uint32        // asignador bump para _malloc
 	UltimoError      string
 	terminada        bool
 	ToquesUIKit      bool
@@ -268,6 +297,19 @@ func (m *Maquina) FinalizarEvento() {
 	if !m.EventoActivo {
 		return
 	}
+	if n := len(m.pilaMarcos); n > 0 {
+		// Vuelve al evento interrumpido sin tocar su estado de terminación.
+		marco := m.pilaMarcos[n-1]
+		m.pilaMarcos = m.pilaMarcos[:n-1]
+		copy(m.Registros.R[:], marco.reg[:])
+		m.Registros.R[15] = marco.pc
+		m.Registros.R[14] = marco.lr
+		m.Registros.R[13] = marco.sp
+		m.CPU.Thumb = marco.thumb
+		m.CPU.SaltoSVC = marco.pc
+		m.EventoPreserva = marco.preserva
+		return
+	}
 	if m.EventoPreserva {
 		copy(m.Registros.R[:], m.continuacion.reg[:])
 		m.CPU.Thumb = m.continuacion.thumb
@@ -293,6 +335,7 @@ func (m *Maquina) Reiniciar() error {
 	}
 	// Se reaplica la imagen ya interpretada para no depender del JSON original.
 	tamano := m.Memoria.Tamano()
+	m.pilaMarcos = nil
 	m.reiniciarEstado(tamano)
 	cargador := &loader.Cargador{}
 	if err := cargador.Aplicar(m.Imagen, m.Memoria, m.Diag); err != nil {
@@ -336,8 +379,8 @@ func (m *Maquina) Paso() error {
 	}
 	// El temporizador HLE entrega el callback de acelerómetro en un límite
 	// de paso, con continuación preservada: no se interrumpe ningún marco.
-	if !m.EventoActivo && m.HLE.UIActiva && m.HLE.Temporizador != "" &&
-		m.Pasos%4096 == 0 {
+	if (!m.EventoActivo || acelAnidado) && m.HLE.UIActiva && m.HLE.Temporizador != "" &&
+		m.Pasos%pasoEvento == 0 {
 		m.DespacharEventoTemporizador()
 	}
 	if m.terminada {

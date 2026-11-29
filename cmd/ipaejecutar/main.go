@@ -23,11 +23,39 @@ import (
 )
 
 var (
-	depurarBola = os.Getenv("IOS_DEBUG_BALL") != ""
-	depurarLoop = os.Getenv("IOS_DEBUG_LOOP") != ""
-	verColores  = os.Getenv("IOS_FBCOLORS") != ""
-	rutaPNG     = os.Getenv("IOS_DUMP_PNG")
+	depurarBola   = os.Getenv("IOS_DEBUG_BALL") != ""
+	depurarLoop   = os.Getenv("IOS_DEBUG_LOOP") != ""
+	verColores    = os.Getenv("IOS_FBCOLORS") != ""
+	rutaPNG       = os.Getenv("IOS_DUMP_PNG")
+	intervaloBola = 1000000
+	dirRotura     uint32
+	roturasVistas int
+	rangoDesde    uint32
+	rangoHasta    uint32
 )
+
+func init() {
+	if s := os.Getenv("IOS_BALL_EVERY"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			intervaloBola = n
+		}
+	}
+	if s := os.Getenv("IOS_BREAK_PC"); s != "" {
+		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
+			dirRotura = uint32(v)
+		}
+	}
+	if s := os.Getenv("IOS_BREAK_RANGE"); s != "" {
+		partes := strings.Split(s, ",")
+		if len(partes) == 2 {
+			if a, e1 := strconv.ParseUint(strings.TrimPrefix(partes[0], "0x"), 16, 32); e1 == nil {
+				if b, e2 := strconv.ParseUint(strings.TrimPrefix(partes[1], "0x"), 16, 32); e2 == nil {
+					rangoDesde, rangoHasta = uint32(a), uint32(b)
+				}
+			}
+		}
+	}
+}
 
 func main() {
 	if ruta := os.Getenv("IOS_CPU_PROFILE"); ruta != "" {
@@ -128,7 +156,33 @@ func main() {
 	spInicial := m.Registros.R[13]
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
-		if depurarBola && i%1000000 == 0 && m.Memoria.Tamano() > 0x110000 {
+		if rangoDesde != 0 && pc >= rangoDesde && pc <= rangoHasta && roturasVistas < 8 {
+			roturasVistas++
+			fmt.Printf("RANGO pc=0x%X paso=%d ballx=%v pady=%v vel=%v giromem=%v uso=%d\n",
+				pc, i, math.Float32frombits(m.Memoria.Leer32(0xBDC9C)),
+				math.Float32frombits(m.Memoria.Leer32(0xBDDD8)),
+				math.Float32frombits(m.Memoria.Leer32(0xBDDDC)),
+				math.Float32frombits(m.Memoria.Leer32(0xBDDDC)),
+				m.Memoria.Leer32(0xAFFE0))
+		}
+		if dirRotura != 0 && pc == dirRotura && roturasVistas < 12 {
+			roturasVistas++
+			fmt.Printf("BREAK pc=0x%X paso=%d r0=0x%X r2=0x%X r5=0x%X [r5]=0x%X ballx=%v bally=%v padx=%v pady=%v velaccel=%v turnaccel=%v uso=%d transport=%d tstart=%d acel=%v,%v,%v\n",
+				pc, i, m.Registros.R[0], m.Registros.R[2], m.Registros.R[5],
+				m.Memoria.Leer32(m.Registros.R[5]),
+				math.Float32frombits(m.Memoria.Leer32(0xBDC9C)),
+				math.Float32frombits(m.Memoria.Leer32(0xBDCA0)),
+				math.Float32frombits(m.Memoria.Leer32(0xBDDD4)),
+				math.Float32frombits(m.Memoria.Leer32(0xBDDD8)),
+				math.Float32frombits(m.Memoria.Leer32(0xBDDDC)),
+				math.Float32frombits(m.Memoria.Leer32(0xBDE0)),
+				m.Memoria.Leer32(0xAFFE0),
+				m.Memoria.Leer32(0xAFF9C), m.Memoria.Leer32(0xAFF88),
+				math.Float32frombits(m.Memoria.Leer32(m.Memoria.Tamano()-0x300)),
+				math.Float32frombits(m.Memoria.Leer32(m.Memoria.Tamano()-0x2FC)),
+				math.Float32frombits(m.Memoria.Leer32(m.Memoria.Tamano()-0x2F8)))
+		}
+		if depurarBola && i%intervaloBola == 0 && m.Memoria.Tamano() > 0x110000 {
 			s := m.Memoria.Leer32(0xBDBD0)
 			r := m.Memoria.Leer32(s + 0x1C0)
 			n := m.Memoria.Leer32(r + 0x84)

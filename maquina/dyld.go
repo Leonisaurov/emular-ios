@@ -13,6 +13,10 @@ import (
 var (
 	depurarGL  = os.Getenv("IOS_DEBUG_GL") != ""
 	depurarHLE = os.Getenv("IOS_DEBUG_HLE") != ""
+	// El reloj HLE se activa con IOS_RELOJ=1: con él el juego cambia de estado
+	// y el framebuffer difiere del de referencia, así que no se habilita por
+	// defecto hasta verificar qué versión refleja mejor la app real.
+	relojHLE = os.Getenv("IOS_RELOJ") == "1"
 )
 
 const svcScanf uint32 = 0x303
@@ -207,6 +211,22 @@ func (m *Maquina) Llamar(simbolo string) error {
 		m.Diag.Evento("dyld", "enlace perezoso: "+simbolo)
 	}
 	switch simbolo {
+	case "_gettimeofday":
+		if !relojHLE {
+			return nil
+		}
+		// struct timeval { tv_sec, tv_usec } sobre la dirección de R0. Sin
+		// esta semántica la app lee memoria sin inicializar como reloj y su
+		// delta de tiempo sale aleatorio, con lo que nunca integra física.
+		dir := m.Registros.R[0]
+		const pasosPorSegundo uint64 = 1400000 // ~23k pasos/cuadro a 60 fps
+		if uint64(dir)+8 <= uint64(m.Memoria.Tamano()) {
+			seg := m.Pasos / pasosPorSegundo
+			usec := (m.Pasos % pasosPorSegundo) * 1000000 / pasosPorSegundo
+			m.Memoria.Escribir32(dir, uint32(seg))
+			m.Memoria.Escribir32(dir+4, uint32(usec))
+		}
+		m.Registros.R[0] = 0
 	case "_NSLog", "_NSLogv":
 		texto := m.leerCadena(m.Registros.R[0])
 		m.Mensajes = append(m.Mensajes, texto)
@@ -219,15 +239,14 @@ func (m *Maquina) Llamar(simbolo string) error {
 			clase = m.HLE.Instancias[receptor]
 		}
 		if strings.Contains(selector, "scheduledTimer") {
-			// AAPCS: self=r0, _cmd=r1, interval=r2, target=r3,
-			// selector=r4, userInfo=r5, repeats en la pila.
+			// AAPCS en ARM32: self=r0, _cmd=r1, interval=r2/r3 (double),
+			// y target/selector/userInfo/repeats en la pila desde sp.
+			// Leer el selector de R4 daba el nombre equivocado
+			// ("sharedAccelerometer") y ningún callback se entregaba.
+			sp := m.Registros.R[13]
 			m.HLE.Intervalo = m.Registros.R[2]
-			m.HLE.Temporizador = m.leerCadena(m.Registros.R[4])
-			if depurarGL {
-				fmt.Fprintf(os.Stderr, "timer candidatos r4=%q r5=%q r2=0x%X\n",
-					m.leerCadena(m.Registros.R[4]), m.leerCadena(m.Registros.R[5]), m.Registros.R[2])
-			}
-			m.HLE.Repeticion = m.Memoria.Leer32(m.Registros.R[13]) != 0
+			m.HLE.Temporizador = m.leerCadena(m.Memoria.Leer32(sp + 4))
+			m.HLE.Repeticion = m.Memoria.Leer32(sp+12) != 0
 			m.Diag.Evento("hle", fmt.Sprintf("temporizador %s cada 0x%X repetir=%v",
 				m.HLE.Temporizador, m.HLE.Intervalo, m.HLE.Repeticion))
 		}
@@ -687,8 +706,21 @@ func (m *Maquina) Llamar(simbolo string) error {
 // usa su propia pila y, al terminar (SvcEventoFin), se restauran los 16
 // registros, PC, LR y SP para continuar exactamente donde se interrumpió.
 func (m *Maquina) iniciarEvento(imp uint32, r0, r1, r2 uint32, preserva bool) bool {
-	if m.EventoActivo || imp == 0 {
+	if imp == 0 {
 		return false
+	}
+	if m.EventoActivo {
+		// Sólo se permite un nivel de anidamiento (la muestra del
+		// acelerómetro interrumpe al bucle de juego, nunca al revés).
+		if !acelAnidado || len(m.pilaMarcos) > 0 {
+			return false
+		}
+		var vivos [16]uint32
+		copy(vivos[:], m.Registros.R[:])
+		m.pilaMarcos = append(m.pilaMarcos, marcoEvento{
+			pc: m.Registros.R[15], lr: m.Registros.R[14], sp: m.Registros.R[13],
+			reg: vivos, thumb: m.CPU.Thumb, preserva: m.EventoPreserva,
+		})
 	}
 	m.EventoPreserva = preserva
 	m.continuacion.pc = m.Registros.R[15]
@@ -697,7 +729,7 @@ func (m *Maquina) iniciarEvento(imp uint32, r0, r1, r2 uint32, preserva bool) bo
 	m.continuacion.thumb = m.CPU.Thumb
 	copy(m.continuacion.reg[:], m.Registros.R[:])
 	m.EventoActivo = true
-	m.Registros.R[13] = m.pilaEvento
+	m.Registros.R[13] = m.pilaEvento - uint32(len(m.pilaMarcos))*0x4000
 	m.Registros.R[14] = m.eventoRetorno
 	m.Registros.R[0] = r0
 	m.Registros.R[1] = r1

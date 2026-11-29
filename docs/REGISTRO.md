@@ -24,10 +24,17 @@
 - **Avance 2026-11-29 14:10**: `glDrawElements` ya usa la proyección real de
   la app cuando es afín y finita; el caso degenerado/perspectivo del IPA
   sigue con encuadre por caja. PNG de referencia inalterado.
-- **Siguiente vía concreta**: ampliar el rasterizador a proyectiva
-  (división por `w` con coordenada z del VBO) para poder usar también
-  `GLPROY` con `m[11]=-1`, y dar soporte a la terminación del nivel cuando la
-  bola alcance la meta. Cualquier cambio debe conservar el PNG de referencia
+- **Avance 2026-11-29 15:20**: causa de la física estática localizada y
+  medida: `_gettimeofday` era un NOP HLE, el selector del temporizador se
+  leía de R4 en vez de `[sp+4]`, y el bucle de juego corre dentro de un
+  evento que impide entregar el acelerómetro. Reloj y eventos anidados
+  quedan tras flags experimentales; el fix AAPCS del temporizador sí se
+  activó por defecto sin cambiar el PNG.
+- **Siguiente vía concreta**: validar con dispositivo real si el estado
+  determinista del reloj (`47567 px`) es el que corresponde a la app, y
+  entonces activarlo por defecto; sólo después emular `update_physics`
+  (0x8DC4, nunca llamado en esta ejecución) para la terminación del nivel.
+  El PNG de referencia sigue siendo
   `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b`.
 
 ## Entradas
@@ -1766,3 +1773,53 @@
   Queda como vía concreta la rasterización proyectiva con z/w, que permitiría
   usar también la matriz perspectiva de la app; no se afirma «100 %» mientras
   esa ruta y la terminación jugable sigan sin cubrirse.
+
+### 2026-11-29 15:20 — Causa de la bola estática: reloj HLE y temporizador mal leídos
+- Objetivo: instrumentar física y acelerómetro para que la bola alcance la
+  meta y dispare la alerta de fin de nivel por sí sola, conservando el PNG
+  de referencia.
+- Hecho: se corrigió `scripts/simbusca.py` para elegir la rodaja ARMv7 del
+  binario universal (la que carga el motor) y se añadió
+  `scripts/llamadoras.py` para encontrar llamadas a una dirección. Símbolos
+  reales: `update_physics` 0x8DC4, `update_ball` 0xCA54,
+  `ball_to_start` 0xC630, `-[templateAppDelegate accelerometer:didAccelerate:]`
+  0x5C20, `ballx/bally` 0xBDC9C/0xBDCA0, `_thumb_pad_*` 0xBDDD4..0xBDE0.
+  La instrumentación con `IOS_BREAK_PC`/`IOS_BREAK_RANGE` del arnés midió:
+  (1) en `templateRender` (0xCB8C) el delta de tiempo en 0xDDE8 era basura
+  (`r0=0xA9242870`, `0xFE0B1C2C`, …) porque `_gettimeofday` no escribía el
+  `struct timeval`; (2) la HLE capturaba el selector del temporizador de R4
+  (`r4="sharedAccelerometer"`) cuando en AAPCS está en `[sp+4]`
+  (`"menu_handler"`, `"disable_idle"`), así que `Temporizador` era un nombre
+  accidental; (3) `EventoActivo` era `true` en los 800 muestreos en límites
+  de 4096 pasos, de modo que el callback del acelerómetro nunca se entregaba;
+  (4) `update_physics` (0x8DC4) nunca se ejecutó: su único llamador es 0xDF28
+  dentro de `templateRender`, y 0xDF28 nunca se alcanza porque la condición
+  de tiempo desvía el flujo en 0xDF24. Se implementó `_gettimeofday` con
+  tiempo monótono derivado de `m.Pasos` y el parseo AAPCS correcto del
+  temporizador; se añadió soporte de eventos anidados con marco propio para
+  entregar muestras del acelerómetro sin pisar el marco del juego.
+- Comando: `python3 scripts/simbusca.py web/ipa-ref/manic2free.ipa 'update_physics|...'`;
+  `python3 scripts/llamadoras.py web/ipa-ref/manic2free.ipa 0x8DC4`;
+  `env IOS_BREAK_PC=0xDDE8 build/ipaejecutar.fis web/ipa-ref/manic2free.ipa
+  11000000`; `env IOS_DEBUG_GL=1 ... 1500000`;
+  `for i in 1 2 3; do env IOS_RELOJ=1 build/ipaejecutar.final
+  web/ipa-ref/manic2free.ipa 30000000 | grep '^framebuffer'; done`.
+- Salida: `llamadoras` → `__TEXT 0x0000DF28: 0xEBFFEBA5` (único llamador de
+  0x8DC4). `timer candidatos r2=0xA0000000 r3=0x3FC99999 sp=0x1125CA4
+  [sp+4]="menu_handler" ... r4="sharedAccelerometer"`. BREAK 0xDDE8 antes del
+  reloj: `r0=0xA9242870`; con `IOS_RELOJ=1`, `r2` crece monótono
+  (`0x69ABAF`, `0x69EC42`, `0x6A2D7E`, …). Con eventos anidados y cadencia
+  realista (2^18 pasos) la bola siguió en `(0,0,0)` y el render cambió; con
+  cadencia 4096 el juego no avanzaba (`pixeles=0`). El reloj por defecto es
+  no determinista: cinco ejecuciones de 30 M dieron cuatro veces
+  `64171/0x67146111408752E1` y una `64487/0xD1D4837D52F0DA1`; con
+  `IOS_RELOJ=1`, tres de tres dieron `47567/0xF430EB7395CB232C`.
+- Estado: HECHO como diagnóstico con evidencia, **sin cerrar la terminación**.
+  Por defecto se activó el fix AAPCS del temporizador (`temporizador=disable_idle`)
+  porque conserva el PNG de referencia; `_gettimeofday` y los eventos
+  anidados quedan tras `IOS_RELOJ=1` / `IOS_ACEL_NESTED=1` al cambiar el
+  estado observable. `go test -p 1 ./...`, `make verificar`,
+  `cdp-ui-draw.mjs` (ok, 64171 → 47567 con toque) y `engine-check.mjs`
+  (19/19) en verde. Siguiente vía: validar en dispositivo si el estado del
+  reloj es la referencia correcta antes de activarlo por defecto y emular
+  `update_physics` para la meta; no se ha forzado `_exit` ni PC.

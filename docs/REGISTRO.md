@@ -2412,6 +2412,30 @@
 - Estado: HECHO. Siguiente vía: propagar x/y del acelerómetro al cuerpo para
   alcanzar `object/finish` y verificar la alerta de la app.
 
+### 2026-11-30 02:00 — Ruta de toque probada: tampoco mueve la bola
+- Objetivo: probar el otro control del juego (los símbolos `_thumb_pad_*`
+  sugieren control por toque) para dirigir Sphere003 horizontalmente.
+- Hecho: se añadió `IOS_TOUCH=x,y` / `IOS_TOUCH_EVERY` al arnés usando
+  `Maquina.EnviarToque`, que entrega `touchesEnded:withEvent:` real con
+  coordenadas. Con `300,100` cada 1 M pasos, la bola sigue en (0,0,16.5) y
+  su velocidad en (8.127607,0,0); con todos los flags y el mismo toque,
+  sólo aparece el desplazamiento horizontal ya conocido de 0.196 unidades
+  procedente del vector, no del toque. Con `IOS_DIFFICULTY=2` la tabla de
+  recursos ya no expone el objeto por la ruta instrumentada (sin muestras
+  BALLF). No se ha falsificado posición ni velocidad.
+- Comando: `env IOS_TOUCH=300,100 IOS_DEBUG_BALL=1 IOS_BALL_EVERY=4000000
+  build/ipaejecutar.touch web/ipa-ref/manic2free.ipa 20000000`;
+  ídem con `IOS_VFP_DOUBLE=1 IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1`;
+  `env IOS_DIFFICULTY=2 IOS_VFP_DOUBLE=1 IOS_PHYS_FLAG=1
+  IOS_ACEL_NESTED=1 IOS_ACEL=10,0 ...`.
+- Salida: `BALLF ... loc=0.000000,0.000000,16.500000` y
+  `BALLV ... vel=8.127607,0,0` con toque; con todos los flags
+  `loc=0.196000,0,16.483994`. `make verificar`, `cdp-ui-draw.mjs` y
+  `engine-check.mjs` en verde, referencia 42038.
+- Estado: HECHO como vía negativa medida, **sin meta ni alerta**. Siguiente
+  vía: desensamblar la rutina que consume `_thumb_pad_x/_thumb_pad_y` y
+  determinar por qué el toque entregado no los actualiza.
+
 ### 2026-11-30 01:30 — Struct de aceleración de la ventana no se actualiza
 - Objetivo: verificar si la aceleración filtrada llega al struct que la app
   embebe en la ventana (`window+0x1B8+0x14`).

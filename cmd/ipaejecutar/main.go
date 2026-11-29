@@ -34,6 +34,8 @@ var (
 	rangoHasta    uint32
 	dirVigilada   uint32
 	valorVigilado uint32
+	tocX, tocY    float32
+	tocCada       int
 )
 
 func init() {
@@ -45,6 +47,18 @@ func init() {
 	if s := os.Getenv("IOS_BREAK_PC"); s != "" {
 		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
 			dirRotura = uint32(v)
+		}
+	}
+	if s := os.Getenv("IOS_TOUCH"); s != "" {
+		var x, y float64
+		if _, err := fmt.Sscanf(s, "%f,%f", &x, &y); err == nil {
+			tocX, tocY = float32(x), float32(y)
+			tocCada = 1000000
+		}
+	}
+	if s := os.Getenv("IOS_TOUCH_EVERY"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			tocCada = n
 		}
 	}
 	if s := os.Getenv("IOS_WATCH_ADDR"); s != "" {
@@ -181,6 +195,9 @@ func main() {
 	spInicial := m.Registros.R[13]
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
+		if tocCada > 0 && i > 0 && i%tocCada == 0 {
+			_ = m.EnviarToque(tocX, tocY)
+		}
 		if dirVigilada != 0 {
 			v := m.Memoria.Leer32(dirVigilada)
 			if i > 0 && v != valorVigilado && roturasVistas < 200 {

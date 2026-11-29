@@ -3712,6 +3712,29 @@
   +0x140/+0x144 reciban la transform de interpolación real, sin parchear
   memoria ni inyectar estado. Se conservan PNG 42038, optimización y gates.
 
+### 2026-11-30 26:45 — Dos constructores con valores por defecto no se ejecutan
+- Objetivo: comparar las rutas de construcción del cuerpo que escriben
+  +0x140 con la que se ejecuta en nuestro HLE.
+- Hecho: la búsqueda con la rodaja ARM correcta (immediato de
+  ldr/str sin rotación) encontró 131 escrituras a +0x140/+0x144. Las
+  relevantes son 0x3DF0/0x3DF4 (constructor ejecutado, escribe **0**),
+  y 0x37D8/0x4344 (secuencias que escriben constantes no nulas desde
+  el pool, típicas de un constructor con `btRigidBodyConstructionInfo`).
+  Con `IOS_BREAK_PC` en 0x37D8 y en 0x4344 no se registró ninguna
+  ejecución: nuestra app toma la ruta que deja el campo a cero. Por eso
+  el divisor 2*d7 es 0. No se ha fijado valor: haría falta ejecutar la
+  ruta de construcción con información de cuerpo real.
+- Comando: escaneo de `str rX,[rY,#0x140/0x144]` en la slice ARM;
+  `scripts/descap.py ... 0x3DB8 0x3DF8`, `... 0x37C0 0x37D8`;
+  `env IOS_BREAK_PC=0x37D8 ... 11000000` e ídem 0x4344.
+- Salida: constructor 0x3DF0 `str r3,[r0,#0x140]` con r3=0;
+  `BREAK` 0 en ambos puntos; sin alerta.
+- Estado: HECHO con la comparación concreta, **sin alerta**. Siguiente
+  vía: identificar por qué la creación del cuerpo elige el constructor
+  vacío en vez del que recibe `btRigidBodyConstructionInfo`, sin fijar
+  valores a mano. Se conservan PNG 42038, optimización y gates.
+
+
 
 
 

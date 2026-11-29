@@ -60,6 +60,8 @@ var depurarScanf = os.Getenv("IOS_DEBUG_SCANF") != ""
 var scanfPoolPtr = os.Getenv("IOS_SCANF_PTR") == "1"
 var scanfPool uint32 = 0x1000
 
+var scanfInplace = os.Getenv("IOS_SCANF_INPLACE") == "1"
+
 // experimento: mantener el flag que habilita el bloque de física en
 // templateRender (0xAFF64) a cero, igual que el resto del estado de partida.
 var fisicaForzada = os.Getenv("IOS_PHYS_FLAG") == "1"
@@ -597,9 +599,20 @@ func (m *Maquina) hleStringScanf() {
 			continue
 		}
 		i++
+		inicio := pos
 		token := tokenScanf(src, &pos)
 		if token == "" || k >= len(dst) || dst[k] == 0 {
 			continue
+		}
+		if scanfInplace && formato[i] == 'f' {
+			if v, err := strconv.ParseFloat(token, 32); err == nil {
+				bits := math.Float32bits(float32(v))
+				dirFuente := m.Registros.R[0] + uint32(inicio)
+				m.Memoria.Escribir32(dirFuente, bits)
+				for j := 4; j < len(token); j++ {
+					m.Memoria.Escribir8(dirFuente+uint32(j), 0)
+				}
+			}
 		}
 		switch formato[i] {
 		case 's':

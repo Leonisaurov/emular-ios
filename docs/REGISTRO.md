@@ -2899,6 +2899,28 @@
 - Estado: HECHO como delimitación, **sin meta ni alerta**. Siguiente vía:
   localizar el despacho de tokens del propio `sio2ObjectLoad` (0x362C8),
   distinto del de materiales.
+
+### 2026-11-30 12:30 — Tokens u0 llegan, pero su buffer no es el copiado
+- Objetivo: convertir u0(...) in-place en el parser y comprobar si el
+  memcpy deja de sobrescribir punteros.
+- Hecho: `sio2ObjectLoad` (0x362C8) sí recibe tokens `u0` 83 veces con
+  líneas numéricas (` 0 1 `, ` 1 1 `, ...). Se probó `IOS_SCANF_INPLACE=1`
+  para escribir los floats parseados sobre el token en el buffer de origen.
+  El resultado es idéntico: fallo en 17,35 M en `sio2ObjectLoad`. El bloque
+  que el memcpy copia está en 0x16576B5 (heap), mientras los tokens que
+  our HLE convierte están en 0xA338xx (pila del evento): no son el mismo
+  buffer. No se ha falsificado el memcpy ni parcheado punteros.
+- Comando: `env IOS_BREAK_PC=0x362C8 IOS_CALIB=8 build/ipaejecutar.objtok
+  web/ipa-ref/manic2free.ipa 11000000`;
+  `env IOS_SCANF_INPLACE=1 IOS_OV_INFO=1 IOS_CALIB=8 IOS_PHYS_FLAG=1
+  IOS_VFP_DOUBLE=1 IOS_ACEL_NESTED=1 IOS_ACEL=10,0 build/ipaejecutar.inplace
+  web/ipa-ref/manic2free.ipa 30000000`.
+- Salida: tokens `v:101, i:92, u0:83, c:81`; con conversión in-place
+  `pasos=17353408 ... sio2ObjectLoad ... error=acceso a memoria fuera de
+  rango`, `framebuffer pixeles=42038`, `resultado=detenido`. Gates en verde.
+- Estado: HECHO como vía negativa, **sin meta ni alerta**. Siguiente vía:
+  localizar la copia que llena 0x16576B5 desde el ZIP y convertir ese
+  bloque concreto, no el buffer de tokens de pila.
 - Comando: `env IOS_BREAK_PC=0x3A5F8 build/ipaejecutar.get
   web/ipa-ref/manic2free.ipa 16000000`;
   `grep '^BREAK' ... | sed -E 's/.*nom=("[^"]*").*/\1/' | sort | uniq -c`.

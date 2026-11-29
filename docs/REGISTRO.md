@@ -3670,6 +3670,28 @@
   determinar por qué el HLE no lo ejecuta, sin inyectar valores. Se
   conservan PNG 42038, optimización y gates.
 
+### 2026-11-30 26:15 — Búsqueda estática del escritor de +0x140
+- Objetivo: localizar entre el código ARMv7 la rutina que fija los
+  campos +0x140/+0x144 del cuerpo.
+- Hecho: con la rodaja ARM correcta (slice 0x144000 del FAT) se
+  decodificaron los 45 `add rX,rY,#0x140/0x144`; la mayoría son marcos
+  de pila (basados en r13) y los que usan un cuerpo como base
+  (0x69FDC en `setWorldTransform`) son **lecturas**. No aparece un
+  `str`/`vstr`/`stm` que escriba +0x140 en el cuerpo. Por tanto el campo
+  nunca se inicializa en el ejecutable tal como lo ejecuta nuestro HLE.
+  No se ha fijado valor: haría falta reconstruir la rutina de creación
+  del cuerpo, no parchear memoria.
+- Comando: decodificación de `add` con rotación sobre
+  `Payload/marble3free.app/marble3free` (slice cpu=12 sub=9);
+  `scripts/descap.py ... 0x5B1C0 0x5B230`.
+- Salida: 45 candidatos, ningún escritor de +0x140 en el cuerpo;
+  `setWorldTransform` sólo lee; sin alerta.
+- Estado: HECHO como búsqueda estática, **sin alerta**. Siguiente vía:
+  la creación del cuerpo en `sio2Physic` (llamadas a `addRigidBody`
+  0x55CD8) para ver dónde debería fijarse la transform de interpolación.
+  Se conservan PNG 42038, optimización y gates.
+
+
 
 
 

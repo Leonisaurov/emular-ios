@@ -2333,3 +2333,25 @@
   **sin alerta de fin de nivel** (40 M siguen en z=16.5, sin selector
   `alertView`). Para decidir si el PNG canónico pasa a ser 42038 hace falta
   validar en dispositivo; se conserva b072 como referencia histórica.
+
+### 2026-11-30 00:40 — Meta localizada; el vector no desplaza más la bola
+- Objetivo: dirigir Sphere003 hasta la meta con la ruta Bullet ya corregida.
+- Hecho: `level2.sio2` contiene `object/finish` con
+  `l( 2027.926 -605.332 78.629 )`, mientras la bola se queda en
+  `(0,0,16.5)` tras caer: recorrió 16,5 unidades con velocidad real
+  8.127607, pero los vectores probados (`10,0`, `-10,0`, `0,10`, `1,1`)
+  no cambian su posición. Es decir, la física vertical funciona; el control
+  horizontal del acelerómetro no llega al cuerpo (o la bola queda en reposo
+  sobre el suelo). No se ha movido la bola ni disparado la alerta
+  artificialmente.
+- Comando: `python3 -c "... zipfile ... object/finish ..."`;
+  `for a in 10,0 -10,0 0,10; do env IOS_ACEL=$a IOS_DEBUG_BALL=1
+  IOS_BALL_EVERY=8000000 build/ipaejecutar.vec
+  web/ipa-ref/manic2free.ipa 24000000 | grep '^BALLF'; done`.
+- Salida: `object/finish ... l( 2027.926 -605.332 78.629 )`;
+  en las tres ejecuciones `BALLF ... loc=0.000000,0.000000,16.500000`.
+  `make verificar`, `cdp-ui-draw.mjs` y `engine-check.mjs` en verde.
+- Estado: HECHO como localización de la meta, **sin alerta**. Siguiente vía:
+  rastrear por qué el componente horizontal del acelerómetro filtrado no
+  altera la velocidad del cuerpo; la validación del PNG canónico (b072 vs
+  42038) requiere un dispositivo real.

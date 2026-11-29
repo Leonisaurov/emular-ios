@@ -1639,5 +1639,14 @@
   idéntico. Acumulado respecto al perfil inicial (3.207 s): ~2,74×.
 - Estado: HECHO con gates en verde (`go test -p 1 ./...`,
   `make verificar`, `cdp-check.mjs`, `engine-check.mjs`),
-  `web/sonda.wasm` regenerado. Verificación de 30M en curso; se
-  registrará al terminar.
+  `web/sonda.wasm` regenerado. A 30M pasos: `framebuffer
+  pixeles=64487 trama=0xD1D4837D52F0DA1`, `resultado=en-ejecucion`.
+- 2026-11-29 12:40 — Otros enfoques de rendimiento probados y
+  descartados con medición: `GOGC=500` dio 1.794 s (peor que 1.170 s),
+  `GOGC=50` dio 2.079 s (peor), y devolver `SVCs` sin copiar en la
+  instantánea dio 1.331 s (sin mejora y con riesgo de aliasing). Se
+  revirtieron los tres. El perfil posterior a la caché muestra
+  `memclr/memmove` de asignaciones de arranque y `flate` de resource,
+  no trabajo por paso, así que no hay una nueva optimización simple
+  justificada por evidencia. Se conserva 2,74× respecto al perfil
+  inicial.

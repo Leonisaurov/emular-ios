@@ -483,7 +483,8 @@ func (m *Maquina) Llamar(simbolo string) error {
 						x := math.Float32frombits(m.Registros.R[0])
 						y := math.Float32frombits(m.Registros.R[1])
 						z := math.Float32frombits(m.Registros.R[2])
-						if finito32(x) && finito32(y) && finito32(z) {
+						if finito32(x) && finito32(y) && finito32(z) &&
+							math.Abs(float64(x)) < 1e6 && math.Abs(float64(y)) < 1e6 && math.Abs(float64(z)) < 1e6 {
 							*activa = matrizProducto(*activa, matrizTraslacion(x, y, z))
 						}
 					case "_glRotatef":
@@ -524,9 +525,25 @@ func (m *Maquina) Llamar(simbolo string) error {
 								if otro[k] != 0 {
 									cero = false
 								}
-								if !finito32(otro[k]) {
+								if !finito32(otro[k]) || math.Abs(float64(otro[k])) > 1e6 {
 									finito = false
 								}
+							}
+							if m.HLE.ModoMatriz == 0x1701 {
+								// La proyección de la app trae z no finito; se
+								// conservan sus escalas x/y reales y se sanea z.
+								for k, v := range otro {
+									if !finito32(v) || math.Abs(float64(v)) > 1e6 {
+										otro[k] = 0
+										if k == 10 {
+											otro[k] = -1
+										}
+										if k == 15 {
+											otro[k] = 1
+										}
+									}
+								}
+								finito = true
 							}
 							if !cero && finito {
 								*activa = matrizProducto(*activa, otro)

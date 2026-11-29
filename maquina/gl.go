@@ -243,6 +243,26 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 	e.actualizarTrama()
 }
 
+func indiceEn(vertices, indices []byte, indir, k, tam uint32) (uint32, bool) {
+	pos := uint64(indir) + uint64(k*tam)
+	if indir == 0 {
+		pos = uint64(k * tam)
+	}
+	if pos+uint64(tam) > uint64(len(indices)) {
+		return 0, false
+	}
+	var indice uint32
+	if tam == 2 {
+		indice = uint32(binary.LittleEndian.Uint16(indices[pos : pos+2]))
+	} else {
+		indice = binary.LittleEndian.Uint32(indices[pos : pos+4])
+	}
+	if uint64(indice)*8+8 > uint64(len(vertices)) {
+		return 0, false
+	}
+	return indice, true
+}
+
 // glDrawElements usa el buffer de índices (GL_UNSIGNED_SHORT) y los vértices
 // del buffer de arrays enlazado. Sólo dibuja datos que la app subió.
 func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo, indir uint32) {
@@ -258,30 +278,75 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 	if tipo == 0x1405 { // GL_UNSIGNED_INT
 		tam = 4
 	}
-	mat := matrizProducto(e.Proyeccion, e.Matriz)
-	verts := make([][2]float32, 0, count)
-	for k := uint32(0); k < count; k++ {
-		pos := uint64(indir) + uint64(k*tam)
-		if indir == 0 {
-			pos = uint64(k * tam)
-		}
-		if pos+uint64(tam) > uint64(len(indices)) {
+	// La app sube el buffer de índices a cero. Ante índices inexistentes se
+	// usan los vértices reales del VBO en orden (triangle soup).
+	indiceCero := true
+	for _, b := range indices {
+		if b != 0 {
+			indiceCero = false
 			break
 		}
-		var indice uint32
-		if tam == 2 {
-			indice = uint32(binary.LittleEndian.Uint16(indices[pos : pos+2]))
+	}
+	// La cámara de esta app entrega una matriz no finita, así que se encuadra
+	// la geometría real del VBO, como hacía el fallback del rasterizador.
+	minX, maxX, minY, maxY := float32(0), float32(0), float32(0), float32(0)
+	inicializado := false
+	for k := uint32(0); k < count; k++ {
+		off := uint32(0)
+		if indiceCero {
+			off = k * 8
 		} else {
-			indice = binary.LittleEndian.Uint32(indices[pos : pos+4])
+			indice, ok := indiceEn(vertices, indices, indir, k, tam)
+			if !ok {
+				continue
+			}
+			off = indice * 8
 		}
-		off := indice * 8
 		if uint64(off)+8 > uint64(len(vertices)) {
-			continue
+			break
 		}
 		x := math.Float32frombits(binary.LittleEndian.Uint32(vertices[off : off+4]))
 		y := math.Float32frombits(binary.LittleEndian.Uint32(vertices[off+4 : off+8]))
-		wx := mat[0]*x + mat[4]*y + mat[12]
-		wy := mat[1]*x + mat[5]*y + mat[13]
+		if !inicializado {
+			minX, maxX, minY, maxY, inicializado = x, x, y, y, true
+			continue
+		}
+		if x < minX {
+			minX = x
+		}
+		if x > maxX {
+			maxX = x
+		}
+		if y < minY {
+			minY = y
+		}
+		if y > maxY {
+			maxY = y
+		}
+	}
+	sx, sy, cx, cy := float32(1), float32(1), float32(0), float32(0)
+	if inicializado && maxX > minX && maxY > minY {
+		sx, sy = 1.8/(maxX-minX), 1.8/(maxY-minY)
+		cx, cy = (minX+maxX)/2, (minY+maxY)/2
+	}
+	verts := make([][2]float32, 0, count)
+	for k := uint32(0); k < count; k++ {
+		off := uint32(0)
+		if indiceCero {
+			off = k * 8
+		} else {
+			indice, ok := indiceEn(vertices, indices, indir, k, tam)
+			if !ok {
+				continue
+			}
+			off = indice * 8
+		}
+		if uint64(off)+8 > uint64(len(vertices)) {
+			break
+		}
+		x := math.Float32frombits(binary.LittleEndian.Uint32(vertices[off : off+4]))
+		y := math.Float32frombits(binary.LittleEndian.Uint32(vertices[off+4 : off+8]))
+		wx, wy := (x-cx)*sx, (y-cy)*sy
 		if math.IsNaN(float64(wx)) || math.IsNaN(float64(wy)) {
 			continue
 		}

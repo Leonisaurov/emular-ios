@@ -1301,3 +1301,40 @@
   rasteriza un solo triángulo pese a 2511 `glDrawArrays` y 15903
   `glDrawElements`, partiendo del color blanco y del buffer de índices
   real. No se afirma que esté terminado/perfecto.
+
+### 2026-11-29 06:00 — Causa del triángulo único: buffer de índices a cero
+- Objetivo: explicar por qué `sio2ResourceRender` no aportaba píxeles y
+  hacer visible la geometría real del IPA en el teléfono web.
+- Hecho: la traza `DRAW` mostró que los 360 dibujos de la muestra son
+  `glDrawElements` y todos daban `antes=0 desp=0`; los únicos que
+  pintaban eran los cuatro vértices blancos de `glDrawArrays`
+  (`sio2WidgetRender`). El volcado `ELEM` reveló que los 36 índices
+  leídos eran idénticos y el buffer subido por `glBufferData` con
+  target `0x8893` era **todo ceros** en 19 cargas
+  (`VBO target=8893 n=1920 src=0xCB5730 prim=[0 0 ...]`), mientras el
+  VBO de vértices sí traía datos reales (`0x8892`, 3960 bytes).
+  Además la matriz de cámara era no finita (`PROY ... -Inf`) y el
+  modelo acumulaba traslaciones de `~2e10`, así que la geometría
+  quedaba fuera de pantalla. Se saneó la proyección, se descartaron
+  matrices/traslaciones con magnitud >1e6 y, ante índices todos a
+  cero, se rasterizan los vértices reales del VBO en orden
+  (`triangle soup`) encuadrados por su caja. No se inventan vértices.
+- Comando: `env IOS_DEBUG_DRAW=1 ... go run ./cmd/ipaejecutar ...
+  11000000`; `env IOS_DEBUG_ELEM=1 ...`; `env IOS_DEBUG_VBO=1 ...`;
+  `env IOS_DUMP_PNG=... IOS_FBCOLORS=1 ...`; CDP UI.
+- Salida: `FBCOLOR [204 204 204 255] 62282`,
+  `FBCOLOR [0 0 0 0] 91318`; la imagen leída muestra la malla gris
+  real del nivel. En el navegador: `UI {"estado":"62282 px · trama
+  049024BDAE205035"}`, `TELEFONO {"vivos":62282}`, y tras un toque
+  `gl-trama` pasó a `41608 px · 02AD74E2F77D94E5`: la pantalla es
+  reactiva. A 30M pasos: `framebuffer pixeles=64849
+  trama=0x311B515418CD57C1`, `cuadros=840`, `_glDrawArrays=2511`,
+  `_glDrawElements=15903`, `resultado=en-ejecucion`.
+  `make verificar`, `cdp-check.mjs` y `engine-check.mjs` en verde
+  (un reintento por intermitencia del navegador).
+- Estado: HECHO con avance grande y una limitación nueva: el barrido
+  de 30M pasos tardó ~30 minutos en esta VM y bloqueó la sesión;
+  debe ejecutarse en segundo plano o con un vector de verificación
+  más corto. Queda pendiente reparar el intérprete que debería
+  llenar el buffer de índices (ahora se usan vértices en orden) y
+  la terminación jugable. No se afirma que esté terminado/perfecto.

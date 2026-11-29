@@ -78,8 +78,15 @@
   `IOS_ACEL=1,0` la bola sigue en (0,0,0) de 10 M a 18 M pasos: el vector
   llega pero la física no integra el desplazamiento. No hay dispositivo para
   validar qué estado (64171/47567/64588) es la referencia correcta.
-- **Siguiente vía concreta**: identificar qué rutina aplica la velocidad
-  filtrada al transform del objeto (no `update_ball`). Referencia:
+- **Avance 2026-11-29 22:50**: causa real de la física detenida: la app
+  consulta `integerForKey:` a NSUserDefaults y la HLE no lo modelaba, por lo
+  que `_difficulty` recibía un puntero basura (0x146F30) en vez de 2/3 y
+  nunca se llamaba a `sio2PhysicRender` ni a `stepSimulation`. Con el
+  servicio implementado, ambos se ejecutan con `dt=1/60`; los tres estados
+  observados corresponden a dificultad 1→64487, 2→47567 y 3→64171. Se fijó
+  3 por defecto para preservar la referencia canónica.
+- **Siguiente vía concreta**: aplicar la aceleración filtrada a la velocidad
+  del cuerpo para que `stepSimulation` mueva la bola. Referencia:
   `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b`.
 
 ## Entradas
@@ -2134,3 +2141,29 @@
   validar cuál de 64171/47567/64588 es la referencia correcta hace falta un
   dispositivo real: no hay uno disponible en este entorno. Siguiente vía:
   localizar la rutina que aplica velocidad al transform (no `update_ball`).
+
+### 2026-11-29 22:50 — NSUserDefaults era la causa de la física detenida
+- Objetivo: encontrar la rutina que saltaba el paso de física y por qué.
+- Hecho: `stepSimulation` (0x559B4) y `sio2PhysicRender` (0x36D2C) nunca se
+  ejecutaban. El guardián está en 0xCC24 (`cmp r2,#2`/`cmp r2,#3`), donde
+  `r2=[0xAFF60]=_difficulty`. El watch mostró que un `objc_msgSend` escribía
+  allí `0x146F30` (un puntero), porque la HLE no modelaba `integerForKey:`;
+  la app guardaba el receptor/puntero sobrante como dificultad. Se añadieron
+  `integerForKey:`/`setInteger:forKey:` sobre un mapa `NSUserDefaults`, con
+  `TestNSUserDefaultsHLE`, y valor por defecto 3 (el que reproduce el PNG
+  canónico). Con dificultad 2 se verificó que `sio2PhysicRender` y
+  `stepSimulation` se ejecutan con `dt=0.016667`; con 3, el framebuffer
+  mayoritario vuelve a ser 64171. Los tres estados anteriormente
+  "no deterministas" resultan ser los tres valores de dificultad.
+- Comando: `env IOS_BREAK_PC=0x559B4 ...`; `env IOS_WATCH_ADDR=0xAFF60 ...`;
+  `tcr ... go test -p 1 ./maquina -run TestNSUserDefaultsHLE`;
+  `for v in 1 2 3; do env IOS_DIFFICULTY=$v ... 30000000 | grep '^framebuffer'; done`.
+- Salida: `BREAK pc=0x559B4 ... dif=0x2 ...` (antes: ninguno);
+  `WATCH ... dir=0xAFF60 de=0x0 a=0x146F30 ... simbolo=_objc_msgSend`;
+  `1→64487`, `2→47567`, `3→64171`; con el valor por defecto 3, cuatro
+  ejecuciones dieron 64487 una vez y 64171 tres veces: queda una fuente
+  secundaria de variación. `make verificar`, `cdp-ui-draw.mjs` y
+  `engine-check.mjs` en verde.
+- Estado: HECHO con causa real corregida, **sin bola en movimiento ni alerta**.
+  Siguiente vía: aplicar aceleración a la velocidad del cuerpo antes de
+  `stepSimulation`, sin forzar la posición del objeto.

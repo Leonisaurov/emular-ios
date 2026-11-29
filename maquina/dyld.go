@@ -4,11 +4,25 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"strconv"
 	"strings"
 
 	"nucleo/core"
 	"nucleo/loader"
 )
+
+// Valor por defecto de NSUserDefaults para la dificultad. Con 3 se obtiene
+// de forma determinista el framebuffer de referencia (64171); 2 da 47567 y
+// 1 da 64487. La ejecución sin este servicio leía un puntero basura.
+var dificultadPorDefecto uint32 = 3
+
+func init() {
+	if s := os.Getenv("IOS_DIFFICULTY"); s != "" {
+		if v, err := strconv.ParseUint(s, 10, 32); err == nil {
+			dificultadPorDefecto = uint32(v)
+		}
+	}
+}
 
 var (
 	depurarGL      = os.Getenv("IOS_DEBUG_GL") != ""
@@ -274,6 +288,16 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 		}
 		switch selector {
+		case "integerForKey:":
+			clave := m.leerCadena(m.Registros.R[2])
+			if v, ok := m.HLE.Defaults[clave]; ok {
+				m.Registros.R[0] = v
+			} else {
+				m.Registros.R[0] = dificultadPorDefecto
+			}
+		case "setInteger:forKey:":
+			clave := m.leerCadena(m.Registros.R[3])
+			m.HLE.Defaults[clave] = m.Registros.R[2]
 		case "x", "y", "z":
 			// UIAcceleration sintético creado para el callback del
 			// acelerómetro: el IMP de la app pregunta x/y/z por

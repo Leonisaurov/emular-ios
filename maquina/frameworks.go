@@ -38,6 +38,7 @@ type EstadoHLE struct {
 	Instancias        map[uint32]string            // dirección de instancia -> clase
 	SiguienteObj      uint32                       // siguiente dirección del dominio Objective-C
 	Selectores        map[string]int
+	Defaults          map[string]uint32 // NSUserDefaults: valores enteros por clave
 	UIActiva          bool
 	Delegate          string
 	Delegado          uint32   // instancia real creada con alloc/init
@@ -72,6 +73,7 @@ func nuevoEstadoHLE() EstadoHLE {
 		Instancias:   make(map[uint32]string),
 		SiguienteObj: 0x4000,
 		Selectores:   make(map[string]int),
+		Defaults:     make(map[string]uint32),
 		Llamadas:     make(map[string]int),
 	}
 }

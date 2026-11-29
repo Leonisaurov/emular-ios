@@ -853,6 +853,31 @@ func TestTemporizadorHLE(t *testing.T) {
 // callback -accelerometer:didAccelerate: envía al UIAcceleration sintético.
 // TestFreadDestinoInvalido fija la protección que impide que un fread con
 // destino nulo sobrescriba el código cargado.
+// TestNSUserDefaultsHLE fija que integerForKey: devuelve un entero real en
+// vez de dejar el receptor en R0 (que hacía que _difficulty leyera un puntero).
+func TestNSUserDefaultsHLE(t *testing.T) {
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	sel := uint32(0x800)
+	for j, c := range "integerForKey:\x00" {
+		m.Memoria.Escribir8(sel+uint32(j), byte(c))
+	}
+	clave := uint32(0x900)
+	for j, c := range "difficulty\x00" {
+		m.Memoria.Escribir8(clave+uint32(j), byte(c))
+	}
+	m.HLE.Defaults["difficulty"] = 7
+	m.Registros.R[0] = 0x4000
+	m.Registros.R[1] = sel
+	m.Registros.R[2] = clave
+	if err := m.Llamar("_objc_msgSend"); err != nil {
+		t.Fatal(err)
+	}
+	if m.Registros.R[0] != 7 {
+		t.Fatalf("integerForKey = %d, esperado 7", m.Registros.R[0])
+	}
+}
+
 func TestFreadDestinoInvalido(t *testing.T) {
 	m := Nueva(0x1200000)
 	m.Imagen = &loader.Imagen{Entrada: 0x1000}
@@ -884,7 +909,7 @@ func TestObjCAceleracionHLE(t *testing.T) {
 	}
 	for k, selector := range []string{"x", "y", "z"} {
 		selDir := uint32(0x800 + k*4)
-		for j, c := range selector+"\x00" {
+		for j, c := range selector + "\x00" {
 			m.Memoria.Escribir8(selDir+uint32(j), byte(c))
 		}
 		m.Registros.R[0] = dir

@@ -22,6 +22,8 @@ var calibracionGuardada uint32 = 8
 
 var ovInfoHLE = os.Getenv("IOS_OV_INFO") == "1"
 
+var preservarVG = os.Getenv("IOS_PRESERVE_VG") == "1"
+
 func init() {
 	if s := os.Getenv("IOS_CALIB"); s != "" {
 		if v, err := strconv.ParseUint(s, 10, 32); err == nil {
@@ -1069,8 +1071,18 @@ func (m *Maquina) copiarMemoria(dst, src, longitud uint32) {
 		m.Diag.Evento("hle", "memcpy: rango inválido")
 		return
 	}
+	// Experimento: el parser copia un bloque de texto sobre el campo +0x50
+	// de la tabla de vertexgroup. Conservar ese puntero permite comprobar si
+	// es el único bloqueo antes de la comprobación de puertas.
+	puntero := uint32(0)
+	if preservarVG && dst == 0x16619E4 && longitud == 0x267 {
+		puntero = m.Memoria.Leer32(dst + 0x150)
+	}
 	for k := uint32(0); k < longitud; k++ {
 		m.Memoria.Escribir8(dst+k, m.Memoria.Leer8(src+k))
+	}
+	if puntero != 0 {
+		m.Memoria.Escribir32(dst+0x150, puntero)
 	}
 	m.Diag.Evento("hle", fmt.Sprintf("copiados %d bytes de 0x%X a 0x%X", longitud, src, dst))
 }

@@ -2807,6 +2807,25 @@
   alerta**. Siguiente vía: implementar la conversión de líneas `u0(...)`
   a floats en el parser HLE, de modo que el buffer copiado deje de ser
   texto y el offset 0x150 no sobrescriba el puntero.
+
+### 2026-11-30 10:00 — Preservar un campo no basta: toda la estructura es texto
+- Objetivo: comprobar si conservar el puntero `+0x50` durante el memcpy
+  permitía llegar a la comprobación de puertas.
+- Hecho: se añadió `IOS_PRESERVE_VG=1` para conservar los 4 bytes en
+  `dst+0x150` en la copia concreta (`dst=0x16619E4`, `n=0x267`). La app
+  avanza apenas y vuelve a fallar en `sio2ObjectLoad` (17,36 M) con otro
+  patrón de texto como puntero: `dir=0x2E303A64` (bytes ASCII). Es decir,
+  no es un único campo: **toda la estructura copiada son líneas `u0(...)`
+  sin convertir**. Parchear campos sería falsificar; se descarta.
+- Comando: `env IOS_PRESERVE_VG=1 IOS_OV_INFO=1 IOS_CALIB=8 IOS_PHYS_FLAG=1
+  IOS_VFP_DOUBLE=1 IOS_ACEL_NESTED=1 IOS_ACEL=10,0 IOS_DEBUG_BADMEM=1
+  build/ipaejecutar.pres web/ipa-ref/manic2free.ipa 18000000`.
+- Salida: `BADMEM pc=0x364C4 ... dir=0x2E303A64 ... base=0x2E303A61`;
+  `pasos=17365311 ... sio2ObjectLoad ... error=acceso a memoria fuera de
+  rango`. Sin el flag, PNG 42038 y gates en verde.
+- Estado: HECHO como vía negativa, **sin meta ni alerta**. Siguiente vía:
+  convertir el bloque `u0(...)` completo a su representación binaria antes
+  de que la app lo copie, sin parchear punteros sueltos.
 - Comando: `env IOS_BREAK_PC=0x3A5F8 build/ipaejecutar.get
   web/ipa-ref/manic2free.ipa 16000000`;
   `grep '^BREAK' ... | sed -E 's/.*nom=("[^"]*").*/\1/' | sort | uniq -c`.

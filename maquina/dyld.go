@@ -281,6 +281,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 				receptor, selector, clase, m.HLE.Metodos[clase], m.SaltoObjC)
 		}
 		m.HLE.Selectores[selector]++
+		if depurarAcel && (strings.Contains(selector, "alert") || selector == "show") {
+			fmt.Fprintf(os.Stderr, "ALERTA-SEL paso=%d sel=%s receptor=0x%X\n", m.Pasos, selector, receptor)
+		}
 		if metodos, ok := m.HLE.Metodos[clase]; ok {
 			if imp, ok := metodos[selector]; ok && imp != 0 {
 				m.Diag.Evento("hle", fmt.Sprintf("objc_msgSend %s %s -> IMP 0x%X", clase, selector, imp))
@@ -775,7 +778,7 @@ func (m *Maquina) iniciarEvento4(imp uint32, r0, r1, r2, r3 uint32, preserva boo
 	if m.EventoActivo {
 		// Sólo se permite un nivel de anidamiento (la muestra del
 		// acelerómetro interrumpe al bucle de juego, nunca al revés).
-		if !acelAnidado || len(m.pilaMarcos) > 0 {
+		if (!acelAnidado && !touchAnidado) || len(m.pilaMarcos) > 0 {
 			return false
 		}
 		var vivos [16]uint32
@@ -851,6 +854,11 @@ func (m *Maquina) EnviarToqueMovimiento(x, y float32) error {
 
 func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	if !m.HLE.UIActiva || m.HLE.VistaObjeto == 0 {
+		return nil
+	}
+	// Con el ciclo normal un toque sobre un marco en curso se descarta,
+	// como antes; el anidamiento es sólo experimental con sus flags.
+	if m.EventoActivo && !acelAnidado && !touchAnidado {
 		return nil
 	}
 	imp := m.HLE.Metodos[m.HLE.Vista][selector]

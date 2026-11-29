@@ -2462,6 +2462,31 @@
   vía: modelo correcto del evento de toque completo (began/moved/ended con
   `UITouch` real) antes de usarlo como control; no forzar marcos anidados.
 
+### 2026-11-30 03:00 — thumb_pad es vestigial; la alerta no se intenta en 40 M
+- Objetivo: confirmar si los globales del thumb pad son la ruta de control y
+  si la app intenta mostrar la alerta con la física corregida.
+- Hecho: un escaneo con capstone de todas las instrucciones A32 no encontró
+  ninguna referencia PC-relativa a 0xBDDD4/0xBDDD8/0xBDDDC/0xBDDE0:
+  `_thumb_pad_*` son símbolos vestigiales en este build, no una ruta viva.
+  Con `IOS_DEBUG_ACEL` y 40 M pasos no apareció ningún mensaje Objective-C
+  con selector `alert` ni `show`: la app nunca intenta mostrar la alerta en
+  esta ejecución. La bola se detiene en z=16.5, lejos de `object/finish`.
+  Además se detectó y corrigió una regresión del experimento anterior: el
+  toque anidado hacía fallar la interacción web; el modo por defecto volvió
+  a descartar toques sobre marcos ocupados, como antes.
+- Comando: `/data/home/Develop/.tmp/capstone-venv/bin/python
+  /data/home/Develop/.tmp/refglobal3.py`;
+  `env IOS_DEBUG_ACEL=1 build/ipaejecutar.alert
+  web/ipa-ref/manic2free.ipa 40000000`;
+  `node scripts/cdp-ui-draw.mjs http://127.0.0.1:8766/`.
+- Salida: sin referencias a los globales; sin líneas `ALERTA-SEL`;
+  `framebuffer pixeles=50450 trama=0xB887039575F1AA8`,
+  `resultado=en-ejecucion`; tras la corrección, `toqueEntregado: true`,
+  `"ok": true`, `engine-check` 19/19.
+- Estado: HECHO como diagnóstico negativo con gates restaurados, **sin meta
+  ni alerta**. Siguiente vía: localizar la condición real de fin de nivel
+  en `templateLoading`/`sio2ResourceGet("object/finish")`, sin forzarla.
+
 ### 2026-11-30 01:30 — Struct de aceleración de la ventana no se actualiza
 - Objetivo: verificar si la aceleración filtrada llega al struct que la app
   embebe en la ventana (`window+0x1B8+0x14`).

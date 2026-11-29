@@ -45,6 +45,10 @@ const (
 // juego está dentro de un evento UIKit, guardando su marco en la pila.
 var acelAnidado = os.Getenv("IOS_ACEL_NESTED") != ""
 
+// Entrega de toques como evento anidado (experimental): distinto del
+// acelerómetro para poder probarlo sin los demás flags.
+var touchAnidado = os.Getenv("IOS_TOUCH_NESTED") != ""
+
 // experimento: mantener el flag que habilita el bloque de física en
 // templateRender (0xAFF64) a cero, igual que el resto del estado de partida.
 var fisicaForzada = os.Getenv("IOS_PHYS_FLAG") == "1"

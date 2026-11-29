@@ -2863,6 +2863,24 @@
   rango`; mismo resultado con `firstcalib`. Gates en verde.
 - Estado: HECHO como vía negativa, **sin meta ni alerta**. Sigue abierta la
   reimplementación del tokenizador nativo de sio2 para `u0(...)`.
+
+### 2026-11-30 11:30 — Formatos u0/%f%f no tienen referencia directa
+- Objetivo: localizar la rutina nativa que convierte `u0(...)` a binario.
+- Hecho: en el Mach-O aparecen cuatro cadenas `u0` y doce formatos
+  `%f%f`, pero un escaneo con capstone de referencias PC-relativas no
+  encuentra instrucciones que apunten directamente a esas direcciones: los
+  selectores/formatos se indexan por tablas indirectas (`ldr rX,[pc,rY]`),
+  igual que pasó con los selectores de la alerta. Sin esa referencia no
+  puedo reconstruir la representación binaria esperada por el `memcpy` sin
+  inventar datos. No se ha parcheado nada.
+- Comando: `python3 -c "... buscar b'u0', b'%f%f' en Mach-O ..."`;
+  `/data/home/Develop/.tmp/capstone-venv/bin/python
+  /data/home/Develop/.tmp/refstr.py 0xA1B78` (y 0xA1A7C, 0xA1B44).
+- Salida: `u0: 4` y `%f%f: 12` cadenas; sin referencias directas;
+  gates en verde, PNG 42038.
+- Estado: HECHO como delimitación, **sin meta ni alerta**. La vía sigue
+  siendo reconstruir la tabla indirecta de formatos del parser de sio2;
+  queda registrada, no resuelta.
 - Comando: `env IOS_BREAK_PC=0x3A5F8 build/ipaejecutar.get
   web/ipa-ref/manic2free.ipa 16000000`;
   `grep '^BREAK' ... | sed -E 's/.*nom=("[^"]*").*/\1/' | sort | uniq -c`.

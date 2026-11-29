@@ -2698,6 +2698,30 @@
 - Estado: HECHO como vía negativa, **sin meta ni alerta**. Siguiente vía:
   vigilar quién escribe 0xBF23D70A en el campo de nombre del recurso y
   corregir esa instrucción HLE concreta, sin tocar el destino de %s.
+
+### 2026-11-30 07:30 — Origen del float: llamada nativa sin HLE en 0x1373C
+- Objetivo: encontrar quién escribe 0xBF23D70A y por qué se usa como puntero.
+- Hecho: la vigilancia de 0x4DCE38 localizó la escritura `str r0,[r5,#0x5C]`
+  en 0x3BAD4. Su valor viene de `ldr r0,[r4,#8]`, con `r4=0` porque la
+  llamada en 0x3BA94 al stub 0x1373C (`_ov_info` según símbolos) devuelve
+  R0=0. Al leer `[0+8]` la app obtiene bits de un float de memoria baja y
+  los usa después como nombre de recurso en `sio2StringCmp`. Se añadió un
+  manejador HLE de `_ov_info` tras `IOS_OV_INFO=1`, pero la traza `LLAMADA`
+  no lo dispara: ese stub **no pasa por `Llamar`**, así que hace falta dar
+  semántica a ese SVC directamente. No se ha falsificado ningún valor.
+- Comando: `env IOS_CALIB=8 IOS_PHYS_FLAG=1 IOS_VFP_DOUBLE=1
+  IOS_ACEL_NESTED=1 IOS_ACEL=10,0 IOS_SCAN_BADPTR=1 build/ipaejecutar.scanbad
+  web/ipa-ref/manic2free.ipa 19000000`;
+  `env ... IOS_WATCH_ADDR=0x4DCE38 ...`;
+  `/data/home/Develop/.tmp/capstone-venv/bin/python scripts/descap.py
+  web/ipa-ref/manic2free.ipa 0x3BA40 0x3BAC4`;
+  `env IOS_DEBUG_ACEL=1 IOS_OV_INFO=1 ... | grep '^LLAMADA'`.
+- Salida: `SCANBAD dir=0x4DCE38`; `WATCH ... escribio=0x3BAD4 ...
+  r0=0xBF23D70A ... r4=0x0 r5=0x4DCDDC`; `BREAK pc=0x3BA98 ... r0=0x0`;
+  sin líneas `LLAMADA` para `_ov_info`. PNG 42038 y gates en verde.
+- Estado: HECHO con causa precisa, **sin meta ni alerta**. Siguiente vía:
+  implementar la semántica del SVC del stub 0x1373C para que devuelva un
+  `vorbis_info` válido y no un NULL, y repetir la ruta de puertas.
 - Comando: `env IOS_BREAK_PC=0x3A5F8 build/ipaejecutar.get
   web/ipa-ref/manic2free.ipa 16000000`;
   `grep '^BREAK' ... | sed -E 's/.*nom=("[^"]*").*/\1/' | sort | uniq -c`.

@@ -212,9 +212,10 @@ func main() {
 				if n := len(m.SVCs); n > 0 {
 					ultimoSVC = m.SVCs[n-1]
 				}
-				fmt.Printf("WATCH paso=%d pc=0x%X escribio=0x%X dir=0x%X de=0x%X a=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r9=0x%X lr=0x%X svc=%d simbolo=%s src=%08X,%08X,%08X,%08X vel=%v,%v,%v\n",
+				fmt.Printf("WATCH paso=%d pc=0x%X escribio=0x%X dir=0x%X de=0x%X a=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r4=0x%X r5=0x%X r9=0x%X lr=0x%X svc=%d simbolo=%s src=%08X,%08X,%08X,%08X vel=%v,%v,%v\n",
 					i, pc, anterior, dirVigilada, valorVigilado, v, m.Registros.R[0], m.Registros.R[1],
-					m.Registros.R[2], m.Registros.R[3], m.Registros.R[9], m.Registros.R[14], ultimoSVC,
+					m.Registros.R[2], m.Registros.R[3], m.Registros.R[4], m.Registros.R[5],
+					m.Registros.R[9], m.Registros.R[14], ultimoSVC,
 					m.Trampolinas[ultimoSVC],
 					m.Memoria.Leer32(m.Registros.R[9]), m.Memoria.Leer32(m.Registros.R[9]+4),
 					m.Memoria.Leer32(m.Registros.R[9]+8), m.Memoria.Leer32(m.Registros.R[9]+12),
@@ -265,6 +266,13 @@ func main() {
 				math.Float32frombits(m.CPU.VF[12]), math.Float32frombits(m.CPU.VF[13]),
 				math.Float32frombits(m.CPU.VF[14]), math.Float32frombits(m.CPU.VF[15]),
 				math.Float32frombits(m.Memoria.Leer32(m.Registros.R[3])))
+		}
+		if i == 18085000 && os.Getenv("IOS_SCAN_BADPTR") != "" {
+			for dir := uint32(0x100000); dir+4 < m.Memoria.Tamano(); dir++ {
+				if m.Memoria.Leer32(dir) == 0xBF23D70A {
+					fmt.Printf("SCANBAD dir=0x%X paso=%d\n", dir, i)
+				}
+			}
 		}
 		if depurarBola && i == 10000000 && os.Getenv("IOS_SCAN_FINISH") != "" {
 			for dir := uint32(0x100000); dir+16 < m.Memoria.Tamano(); dir++ {

@@ -20,6 +20,8 @@ var dificultadPorDefecto uint32 = 3
 // salta la rama que lee la aceleración y comprueba las puertas.
 var calibracionGuardada uint32 = 8
 
+var ovInfoHLE = os.Getenv("IOS_OV_INFO") == "1"
+
 func init() {
 	if s := os.Getenv("IOS_CALIB"); s != "" {
 		if v, err := strconv.ParseUint(s, 10, 32); err == nil {
@@ -222,6 +224,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 			simbolo, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.SaltoObjC)
 	}
 	m.HLE.RegistrarLlamada(simbolo)
+	if depurarAcel && (strings.Contains(simbolo, "ov") || (m.Pasos > 1081300 && m.Pasos < 1081320)) {
+		fmt.Fprintf(os.Stderr, "LLAMADA paso=%d simbolo=%s r0=0x%X lr=0x%X\n", m.Pasos, simbolo, m.Registros.R[0], m.Registros.R[14])
+	}
 	if depurarHLE {
 		fmt.Fprintf(os.Stderr, "HLE %s pc=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X\n",
 			simbolo, m.Registros.R[15], m.Registros.R[0], m.Registros.R[1],
@@ -549,6 +554,16 @@ func (m *Maquina) Llamar(simbolo string) error {
 		m.Registros.R[0] = m.Memoria.Tamano() - 0x80 // errno simulado
 	case "_atexit":
 		m.Registros.R[0] = 0
+	case "_ov_info":
+		if !ovInfoHLE {
+			return nil
+		}
+		// vorbis_info sintético: la app lee canales en +4 y tasa en +8.
+		dir := m.Memoria.Tamano() - 0x80
+		m.Memoria.Escribir32(dir, 0)
+		m.Memoria.Escribir32(dir+4, 1)
+		m.Memoria.Escribir32(dir+8, 44100)
+		m.Registros.R[0] = dir
 	case "_pow":
 		// pow(double, double) con AAPCS: base en r0/r1, exponente en r2/r3
 		// y resultado en r0/r1. Sin manejador la app calcula su cámara con

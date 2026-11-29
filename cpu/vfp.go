@@ -272,6 +272,9 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		return math.Float64frombits(bits)
 	}
 	guardar64 := func(reg uint8, v float64) {
+		if depurarNaN && (reg == 12 || reg == 14) && v == 0 {
+			fmt.Fprintf(os.Stderr, "WR64-0 pc=0x%X reg=%d\n", i.Registros.R[15], reg)
+		}
 		bits := math.Float64bits(v)
 		i.VF[reg], i.VF[reg+1] = uint32(bits), uint32(bits>>32)
 	}

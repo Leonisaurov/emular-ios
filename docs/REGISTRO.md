@@ -3544,6 +3544,28 @@
   y 0x87C8 (otra función VFP sobrescribe el acelerómetro filtrado).
   Se conservan PNG 42038, optimización y gates.
 
+### 2026-11-30 24:45 — Escrituras que cero VF[14]: filtro y reloj
+- Objetivo: identificar la escritura intermedia de VF[14].
+- Hecho: la traza interleavada localizó `WR64-0 pc=0x5CA4 reg=14` — el
+  `vmla.f64 d7,d6,d8` del filtro de **y**, que con `IOS_ACEL=10,0` da
+  d6=0 y por tanto d7=0— y también `WR64-0 pc=0x3C8F0 reg=14` en la
+  función de reloj 0x3C8A8. El guardián `[0xAFF94]==1` se toma siempre,
+  así que ese d7=0 llega a `vadd d3,d7,d7` (0x87C8) → s6=0 →
+  20/0=+Inf → +Inf/+Inf=NaN. Se probó `IOS_ACEL=10,1` (y no nulo,
+  inclinación legítima) y la velocidad sigue NaN, así que hay más de una
+  fuente de cero (reloj incluido). No se ha fijado register ni valor.
+- Comando: `env IOS_DEBUG_NAN=1 IOS_DUMP_GUARD=1 ... 10000000`;
+  `env IOS_ACEL=10,1 ... 24000000`.
+- Salida: `WR64-0 pc=0x5CA4 reg=14`, `WR64-0 pc=0x3C8F0 reg=14`,
+  `GUARD ... r3=0x0 d7=0x000000000`, `WR6 pc=0x87C8 bits=0`;
+  con `IOS_ACEL=10,1`, `BALLV ... vel=NaN,NaN,NaN`. Sin alerta.
+- Estado: HECHO con dos fuentes concretas de cero (filtro y eje-y y
+  función de reloj), **sin alerta**. Siguiente vía: corregir la semántica
+  del reloj HLE (`_gettimeofday` y el `inicio=0` del watch) de modo que
+  la función 0x3C8A8 no devuelva 0; y revisar el guardián 0xAFF94.
+  Se conservan PNG 42038, optimización y gates.
+
+
 
 
 

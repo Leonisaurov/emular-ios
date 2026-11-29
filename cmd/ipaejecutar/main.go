@@ -373,6 +373,14 @@ func main() {
 			}
 			fmt.Printf("\n")
 		}
+		if pc == 0xCCD0 && os.Getenv("IOS_DUMP_RELOJ") != "" && roturasVistas < 400 {
+			fmt.Printf("RELOJ2 paso=%d r0=0x%X vf14=0x%X\n", i, m.Registros.R[0], m.CPU.VF[14])
+			roturasVistas++
+		}
+		if pc == 0x3C8E0 && os.Getenv("IOS_DUMP_RELOJ") != "" && roturasVistas < 400 {
+			fmt.Printf("RELOJ paso=%d ahora=0x%X inicio=0x%X\n", i, m.Registros.R[2], m.Registros.R[3])
+			roturasVistas++
+		}
 		if i == 0 && os.Getenv("IOS_DUMP_START") != "" {
 			fmt.Printf("START tam=0x%X AFF94=0x%X AFF60=0x%X AFF64=0x%X\n",
 				m.Memoria.Tamano(), m.Memoria.Leer32(0xAFF94), m.Memoria.Leer32(0xAFF60), m.Memoria.Leer32(0xAFF64))

@@ -3177,3 +3177,27 @@
   `BADMEM pc=0x3A5D8 ... dir=0xBF23D70A` (`-0.7f` como puntero de nombre,
   igual que el antiguo fallo de ov_info) justo cuando se compara door6.
   Siguiente vía: rastrear ese registro en la comparación de puertas.
+
+### 2026-11-30 18:00 — Evento anidado sobrescribia el marco del exterior
+- Objetivo: explicar el `0xBF23D70A` como puntero de nombre en door6.
+- Hecho: `IOS_DUMP_TBL` en 0x3A86C mostró que `r4` (resource) valía
+  `0x1564E8` en todas las iteraciones y de pronto `0x0`, con lo que
+  `[r4+0x88]` leía la dirección 0 y el índice 2 daba `0xBF23D70A`
+  (float -0.7f en memoria baja). `IOS_DUMP_R4` mostró que justo ahí
+  terminaba un evento anidado del acelerómetro. La causa: `iniciarEvento4`
+  guardaba el marco anidado en `pilaMarcos` pero **sobrescribía
+  `continuacion` de todos modos**, destruyendo el marco del evento exterior;
+  al terminar éste se restauraban registros del evento equivocado. Se
+  añadió `anidado` y las asignaciones de `continuacion` sólo se hacen
+  cuando no hay anidamiento.
+- Comando: `env IOS_DUMP_TBL=1 ... 15000000`; `env IOS_DUMP_R4=1 ... 15000000`;
+  `env IOS_DEBUG_BADMEM=1 ... 20000000`.
+- Salida: antes `TBL ... idx=2 r4=0x0 entrada=0xBF23D70A` y
+  `BADMEM pc=0x3A5D8 ... dir=0xBF23D70A` a 13,37 M; después
+  `R4 ... paso=13369513 pc=0x3A5CC r4=0x1564E8` y ejecución limpia hasta
+  20 M (`resultado=en-ejecucion`). Con 40 M aparece un frente nuevo a 21,50 M:
+  `BADMEM pc=0x3A86C ... dir=0x10496E74 base=0x0` con
+  `TBL ... r4=0xB2C380` (un nombre donde debía estar el resource).
+- Estado: HECHO con corrección real, **sin alerta**. Siguiente vía: rastrear
+  el `r0=0xB2C380` pasado a `sio2ResourceGet` desde 0x5CFC en 21,50 M.
+

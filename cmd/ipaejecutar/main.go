@@ -351,6 +351,48 @@ func main() {
 			}
 			fmt.Printf("\n")
 		}
+		if os.Getenv("IOS_DUMP_R4") != "" && i >= 13369279 && i <= 13369515 {
+			fmt.Printf("R4 paso=%d pc=0x%X r4=0x%X evt=%v ep=%v lr=0x%X\n", i, pc,
+				m.Registros.R[4], m.EventoActivo, m.EventoPreserva, m.Registros.R[14])
+		}
+		if pc == 0x3A3C4 && os.Getenv("IOS_DUMP_GETENTRY") != "" && i > 13369000 && roturasVistas < 400 {
+			leerC := func(dir uint32) string {
+				var b []byte
+				for k := uint32(0); k < 20; k++ {
+					c := m.Memoria.Leer8(dir + k)
+					if c == 0 || c < 32 || c > 126 {
+						break
+					}
+					b = append(b, c)
+				}
+				return string(b)
+			}
+			fmt.Printf("GETENTRY paso=%d r0=0x%X r1=0x%X r2=0x%X r3=0x%X lr=0x%X nom=%q\n",
+				i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[14],
+				leerC(m.Registros.R[1]))
+			roturasVistas++
+		}
+		if pc == 0x5CFC && os.Getenv("IOS_DUMP_CALL") != "" && i > 13368000 && roturasVistas < 400 {
+			fmt.Printf("CALL paso=%d r0=0x%X r1=0x%X r2=0x%X r3=0x%X r5=0x%X\n",
+				i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[5])
+			roturasVistas++
+		}
+		if pc == 0x5CEC && os.Getenv("IOS_DUMP_ACC") != "" && i > 13368000 && roturasVistas < 400 {
+			r5 := m.Registros.R[5]
+			r3 := m.Memoria.Leer32(r5)
+			fmt.Printf("ACC paso=%d r5=0x%X r3=0x%X res=0x%X win=0x%X lr=0x%X\n",
+				i, r5, r3, m.Memoria.Leer32(r3+0x1C0), m.Memoria.Leer32(r3+0x1B8), m.Registros.R[14])
+			roturasVistas++
+		}
+		if pc == 0x3A86C && os.Getenv("IOS_DUMP_TBL") != "" && i > 21400000 && roturasVistas < 5000 {
+			r4 := m.Registros.R[4]
+			tbl := m.Memoria.Leer32(r4 + 0x88)
+			idx := m.Registros.R[5]
+			entrada := m.Memoria.Leer32(tbl + idx*4)
+			fmt.Printf("TBL paso=%d r4=0x%X n84=%d tbl=0x%X idx=%d entrada=0x%X busc=0x%X lr=0x%X\n",
+				i, r4, m.Memoria.Leer32(r4+0x84), tbl, idx, entrada, m.Registros.R[1], m.Registros.R[14])
+			roturasVistas++
+		}
 		if pc == 0x3A5B8 && os.Getenv("IOS_DUMP_CMP") != "" && i > 13300000 && roturasVistas < 400 {
 			leerCorto := func(dir uint32) string {
 				var b []byte

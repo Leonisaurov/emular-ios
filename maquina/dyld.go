@@ -856,6 +856,7 @@ func (m *Maquina) iniciarEvento4(imp uint32, r0, r1, r2, r3 uint32, preserva boo
 	if imp == 0 {
 		return false
 	}
+	anidado := false
 	if m.EventoActivo {
 		// Sólo se permite un nivel de anidamiento (la muestra del
 		// acelerómetro interrumpe al bucle de juego, nunca al revés).
@@ -869,15 +870,22 @@ func (m *Maquina) iniciarEvento4(imp uint32, r0, r1, r2, r3 uint32, preserva boo
 			reg: vivos, vf: m.CPU.VF, cpsr: m.Registros.CPSR,
 			thumb: m.CPU.Thumb, preserva: m.EventoPreserva,
 		})
+		anidado = true
+	}
+	// Un evento anidado NO debe sobrescribir `continuacion`: ese marco
+	// pertenece al evento exterior y es el que se usará cuando termine.
+	// Hacerlo restauraba registros del evento equivocado (r4=0 en vez del
+	// resource, y un 0xBF23D70A como nombre en sio2StringCmp).
+	if !anidado {
+		m.continuacion.pc = m.Registros.R[15]
+		m.continuacion.lr = m.Registros.R[14]
+		m.continuacion.sp = m.Registros.R[13]
+		m.continuacion.thumb = m.CPU.Thumb
+		m.continuacion.cpsr = m.Registros.CPSR
+		m.continuacion.vf = m.CPU.VF
+		copy(m.continuacion.reg[:], m.Registros.R[:])
 	}
 	m.EventoPreserva = preserva
-	m.continuacion.pc = m.Registros.R[15]
-	m.continuacion.lr = m.Registros.R[14]
-	m.continuacion.sp = m.Registros.R[13]
-	m.continuacion.thumb = m.CPU.Thumb
-	m.continuacion.cpsr = m.Registros.CPSR
-	m.continuacion.vf = m.CPU.VF
-	copy(m.continuacion.reg[:], m.Registros.R[:])
 	m.EventoActivo = true
 	m.Registros.R[13] = m.pilaEvento - uint32(len(m.pilaMarcos))*0x4000
 	m.Registros.R[14] = m.eventoRetorno

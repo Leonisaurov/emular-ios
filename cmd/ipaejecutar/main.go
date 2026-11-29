@@ -207,7 +207,7 @@ func main() {
 				math.Float32frombits(m.Memoria.Leer32(0xBDDDC)),
 				m.Memoria.Leer32(0xAFFE0))
 		}
-		if dirRotura != 0 && pc == dirRotura && roturasVistas < 12 && (dirRotura != 0x2E7C || i > 9390000) {
+		if dirRotura != 0 && pc == dirRotura && roturasVistas < 120 && (dirRotura != 0x2E7C || i > 9390000) {
 			roturasVistas++
 			leer := func(dir uint32) string {
 				var b []byte
@@ -257,7 +257,10 @@ func main() {
 			if pf != 0 {
 				rb := m.Memoria.Leer32(pf + 0x28)
 				if rb != 0 {
-					fmt.Printf("BALLV paso=%d phys=0x%X rb=0x%X vel=%v,%v,%v\n", i, pf, rb,
+					fmt.Printf("BALLV paso=%d phys=0x%X rb=0x%X flags=0x%X grav=%v,%v,%v vel=%v,%v,%v\n", i, pf, rb, m.Memoria.Leer32(rb+0xC8),
+						math.Float32frombits(m.Memoria.Leer32(rb+0x164)),
+						math.Float32frombits(m.Memoria.Leer32(rb+0x168)),
+						math.Float32frombits(m.Memoria.Leer32(rb+0x16C)),
 						math.Float32frombits(m.Memoria.Leer32(rb+0x140)),
 						math.Float32frombits(m.Memoria.Leer32(rb+0x144)),
 						math.Float32frombits(m.Memoria.Leer32(rb+0x148)))

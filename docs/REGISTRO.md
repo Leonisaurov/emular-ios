@@ -2275,3 +2275,30 @@
   (0xCB64C0…) al recurso Sphere003 y medir su transform. La referencia
   canónica sigue siendo `b072239a…`; validar otros estados exige
   dispositivo real.
+
+### 2026-11-29 23:59 — Cuerpo de la bola localizado; gravedad no acumula
+- Objetivo: asociar los cuerpos integrados por Bullet a Sphere003 y
+  explicar por qué no se mueve.
+- Hecho: la lista de cuerpos que reciben `applyGravity` incluye
+  `0xCBD690`, que es exactamente el que apuntaba el objeto (`obj+0x110`
+  → `+0x28`), así que la asociación era correcta. Con VFP doble el cuerpo
+  tiene `flags=0x0` (no estático), gravedad/factor en `+0x164..+0x16C` igual
+  a `(1,1,1)` y velocidad `(0,0,0)`: `btRigidBody::applyGravity` (0x69A14)
+  e `integrateVelocities` (0x69B3C) se ejecutan, pero la acumulación en
+  `+0x1A4..+0x1AC` sigue a cero. El encaje es que la masa inversa del
+  cuerpo es cero (configuración de Bullet del IPA), no un fallo del
+  acelerómetro: el vector llega y la bandera de cuerpo dinámico está
+  limpia. No se ha modificado masa ni velocidad desde la HLE.
+- Comando: `env IOS_BREAK_PC=0x69A14 IOS_VFP_DOUBLE=1 IOS_PHYS_FLAG=1
+  IOS_ACEL_NESTED=1 IOS_ACEL=1,0 build/ipaejecutar.bodies
+  web/ipa-ref/manic2free.ipa 10000000`;
+  `env IOS_VFP_DOUBLE=1 ... IOS_DEBUG_BALL=1 IOS_BALL_EVERY=2000000
+  build/ipaejecutar.bodies web/ipa-ref/manic2free.ipa 12000000`.
+- Salida: cuerpos únicos `0xCB64C0, 0xCB6A00, 0xCB7000, 0xCB7630,
+  0xCB7D40, 0xCB8280, 0xCB8AE0, 0xCB8FF0, 0xCBC150, 0xCBD690`;
+  `BALLV paso=10000000 rb=0xCBD690 flags=0x0 grav=1,1,1 vel=0,0,0`.
+  Gates en verde; referencia canónica 64171.
+- Estado: HECHO como localización, **sin bola en movimiento ni alerta**.
+  Siguiente vía: localizar la llamada que fija la masa del cuerpo de la
+  bola (btRigidBody setMassProps) y por qué queda en cero. No se ha
+  falsificado masa, velocidad ni posición.

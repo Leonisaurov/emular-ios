@@ -373,6 +373,10 @@ func main() {
 			}
 			fmt.Printf("\n")
 		}
+		if i == 0 && os.Getenv("IOS_DUMP_START") != "" {
+			fmt.Printf("START tam=0x%X AFF94=0x%X AFF60=0x%X AFF64=0x%X\n",
+				m.Memoria.Tamano(), m.Memoria.Leer32(0xAFF94), m.Memoria.Leer32(0xAFF60), m.Memoria.Leer32(0xAFF64))
+		}
 		if pc == 0x87B8 && os.Getenv("IOS_DUMP_GUARD") != "" && roturasVistas < 2 {
 			fmt.Printf("GUARDDIR paso=%d off=0x%X dir=0x%X valor=0x%X\n",
 				i, m.Registros.R[3], 0x87C0+m.Registros.R[3], m.Memoria.Leer32(0x87C0+m.Registros.R[3]))

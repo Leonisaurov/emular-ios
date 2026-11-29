@@ -3460,6 +3460,30 @@
   no se ejecuta en nuestro HLE (sin fijar el valor a mano). Se conservan
   PNG 42038, optimización y gates.
 
+### 2026-11-30 23:50 — Centinela en 0xAFF94: la app nunca lo escribe
+- Objetivo: confirmar si la app inicializa el global 0xAFF94 y si fijarlo
+  corta la cadena del NaN.
+- Hecho: el Mach-O ARMv7 no tiene referencias PC-relativas a 0xAFF94 y no
+  hay escrituras en tiempo de ejecución. Con `IOS_FLAG_AFF94=1` (valor
+  centinela 1 escrito en `Cargar` **y** en `Reiniciar`, porque el arnés
+  reinicia tras cargar) el global arranca en 1 (`START ... AFF94=0x1`)
+  y permanece: no hay `WATCH` sobre esa dirección. El centinela sí cambia
+  la dinámica —`BALLF ... loc=-467.125519,0,-45.321808` frente a
+  `3.872272,0,-1.134253`— pero la velocidad vuelve a NaN y no hay alerta.
+  Por tanto 0xAFF94 es una de las fuentes, no la única (155821 resultados
+  NaN en el banco VFP). No se ha adoptado el flag: fijar valores a mano
+  sería falsificar el estado del juego.
+- Comando: `env IOS_FLAG_AFF94=1 IOS_DUMP_START=1 IOS_WATCH_ADDR=0xAFF94
+  ... 3000000`; ídem con los flags completos a 30 M.
+- Salida: `START tam=0x4145ED0 AFF94=0x1`; sin `WATCH`;
+  `BALLV ... vel=NaN,NaN,NaN`; sin `ALERTA`; `resultado=en-ejecucion`.
+- Estado: HECHO como undécima vía negativa (flag apagado por defecto).
+  Siguiente vía: auditar las demás fuentes de NaN del banco VFP
+  (`NANVF` en 0x8820, 0x8844, 0x8848, 0x8854, 0x8864) y corregir la
+  decodificación/proveedor común que las origina, sin inyectar valores.
+  Se conservan PNG 42038, optimización y gates.
+
+
 
 
 

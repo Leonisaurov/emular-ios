@@ -455,6 +455,9 @@ func (m *Maquina) Reiniciar() error {
 	if err := cargador.Aplicar(m.Imagen, m.Memoria, m.Diag); err != nil {
 		return fmt.Errorf("maquina: reaplicar imagen: %w", err)
 	}
+	if flagAFF94 && m.Memoria.Tamano() > 0x110000 {
+		m.Memoria.Escribir32(0xAFF94, 1)
+	}
 	m.Registros.R[15] = m.Imagen.Entrada
 	m.CPU.Thumb = m.Imagen.Modo == "thumb16"
 	m.CPU64.Reg.PC = uint64(m.Imagen.Entrada)

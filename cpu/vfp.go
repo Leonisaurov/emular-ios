@@ -3,7 +3,13 @@ package cpu
 import (
 	"fmt"
 	"math"
+	"os"
 )
+
+// vfpDoble habilita la carga/almacenamiento de registros VFP dobles. Cambia
+// el estado de cámara del IPA (y por tanto el PNG), así que se activa con
+// IOS_VFP_DOUBLE=1 mientras se valida cuál es la referencia correcta.
+var vfpDoble = os.Getenv("IOS_VFP_DOUBLE") == "1"
 
 // Suboperaciones VFP escalar modeladas. El juego completo de VFP es mucho
 // mayor; éstas son las que el ejecutable usa en su propio parser de números
@@ -42,6 +48,8 @@ const (
 	vfpCompara64
 	vfpCvtS32De64
 	vfpRaiz
+	vfpCargarDoble
+	vfpGuardarDoble
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -201,6 +209,21 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 			return nueva(vfpAEntero, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
 		}
 	}
+	// VLDR/VSTR dD, [rN, #off]: la forma doble tiene bits[11:8]=0xB.
+	// Sin esto, `vldr d8,[pc,#...]` del filtro del acelerómetro se ejecutaba
+	// como coprocesador y el literal doble nunca llegaba al banco VFP.
+	if vfpDoble && (palabra>>24)&0xF == 0xD && (palabra>>8)&0xF == 0xB {
+		desplazamiento := int32(palabra&0xFF) * 4
+		if palabra&(1<<23) == 0 {
+			desplazamiento = -desplazamiento
+		}
+		op := uint32(vfpGuardarDoble)
+		if palabra&(1<<20) != 0 {
+			op = vfpCargarDoble
+		}
+		return nueva(int(op), uint8(((palabra>>12)&0xF)*2), uint8((palabra>>16)&0xF),
+			0, 0, uint32(desplazamiento))
+	}
 	// VLDR/VSTR sD, [rN, #off] (U en bit23, carga en bit20).
 	if (palabra>>24)&0xF == 0xD && (palabra>>8)&0xF == 0xA {
 		desplazamiento := int32(palabra&0xFF) * 4
@@ -320,6 +343,21 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		i.Registros.R[sd+1] = i.VF[instr.Rn*2+1]
 	case vfpMovARM:
 		i.Registros.R[instr.Rn] = i.VF[sd]
+	case vfpCargarDoble, vfpGuardarDoble:
+		base := i.Registros.R[instr.Rn]
+		if instr.Rn == 15 {
+			base = pcOperando &^ 3
+		}
+		dir := uint32(int32(base) + instr.Desplazamiento)
+		if err := i.comprobarRango(dir, 8, "vfp-memoria-doble"); err != nil {
+			return
+		}
+		if instr.Inmediato == vfpCargarDoble {
+			i.VF[sd], i.VF[sd+1] = i.Memoria.Leer32(dir), i.Memoria.Leer32(dir+4)
+		} else {
+			i.Memoria.Escribir32(dir, i.VF[sd])
+			i.Memoria.Escribir32(dir+4, i.VF[sd+1])
+		}
 	case vfpCargar, vfpGuardar:
 		base := i.Registros.R[instr.Rn]
 		if instr.Rn == 15 {

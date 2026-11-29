@@ -48,10 +48,17 @@
   `47567/0xF430EB7395CB232C` (3/3 en ambos casos); sin reloj es
   `64171`/`64487`. No se cambia el valor por defecto para conservar el PNG
   de referencia.
-- **Siguiente vía concreta**: corregir la indexación de `VCVT.F32.F64`
-  respecto de `VSTR` con un test que use la secuencia real del callback, y
-  validar en dispositivo si el estado determinista del reloj (`47567 px`) es
-  la referencia correcta. El PNG de referencia sigue siendo
+- **Avance 2026-11-29 19:10**: test unitario de la secuencia VFP real del
+  callback (`vcvt.f64.f32 → vmla.f64 → vcvt.f32.f64 → vstr`) demostró que la
+  secuencia en sí funciona; lo que faltaba era `vldr d8,[pc,…]`
+  (`0xED9F8B31`), decodificado antes como coprocesador. Se añadió VLDR/VSTR
+  doble con test, tras `IOS_VFP_DOUBLE=1` porque cambia el framebuffer de
+  referencia. Con todos los flags activos el juego llega más lejos pero
+  cae en 0xE1CC con opcode `0xFFFF3AFF`.
+- **Siguiente vía concreta**: depurar esa ejecución con VFP doble activo
+  (0xE1CC dentro de `templateLoading`) y validar en dispositivo cuál de los
+  tres estados (`64171`, `47567`, `64588`) es la referencia correcta. El PNG
+  de referencia sigue siendo
   `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b`.
 
 ## Entradas
@@ -1943,3 +1950,34 @@
   vía: test unitario de la secuencia VFP real que fije la indexación de
   `VCVT.F32.F64` frente a `VSTR`, y validar en dispositivo cuál de los dos
   estados (`64171` u `47567`) es la referencia correcta.
+
+### 2026-11-29 19:10 — Test VFP real: VLDR doble era el eslabón perdido
+- Objetivo: reproducir en unitario la secuencia del filtro del acelerómetro
+  y corregir la indexación para que el valor filtrado se guarde de verdad.
+- Hecho: `TestVFPSecuenciaAceleracion` ejecuta
+  `vcvt.f64.f32 d7,s14` (0xEEB77AC7), `vmla.f64 d7,d6,d8` (0xEE067B08),
+  `vcvt.f32.f64 s14,d7` (0xEEB77BC7) y `vstr s14,[r3]` (0xED837A00) con
+  dobles reales en d6/d8: guarda 0,6 correctamente. Es decir, la supuesta
+  discrepancia `VF[12]`/`VF[14]` era un error de preparación del test, no
+  del intérprete. El eslabón perdido estaba antes: `vldr d8,[pc,#0xC4]`
+  (0xED9F8B31) se decodificaba como coprocesador, así que el literal doble
+  nunca llegaba al banco y el filtro producía cero. Se añadieron
+  `vfpCargarDoble`/`vfpGuardarDoble` (bits[11:8]=0xB, 8 bytes) con
+  `TestVLDRDobleLiteral`. El cambio está tras `IOS_VFP_DOUBLE=1` porque
+  afecta también a los `vldr d6/d7` de la cámara y cambia la imagen.
+- Comando: `tcr ... go test -p 1 ./cpu -run
+  'TestVFPSecuenciaAceleracion|TestVLDRDobleLiteral|TestVFPCvtF64YMovPares'
+  -v`; `env IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1 IOS_ACEL=1,0
+  IOS_DEBUG_BALL=1 IOS_BALL_EVERY=2000000 build/ipaejecutar.vfp
+  web/ipa-ref/manic2free.ipa 16000000`;
+  `for i in 1 2 3; do build/ipaejecutar.final web/ipa-ref/manic2free.ipa
+  30000000 | grep '^framebuffer'; done`.
+- Salida: tres tests `--- PASS`. Con VFP doble activo por defecto en el
+  barrido de 30 M: `64588/0xA6181D2AA182FD0D`; con físicа+acelerómetro:
+  `pasos=15553838 pc=0x0000E1CC opcode=0xFFFF3AFF ... estado=error`,
+  `resultado=detenido`. Con el flag apagado, tres ejecuciones dieron
+  `64171`, `64171`, `64487` (distribución original conservada).
+- Estado: HECHO con causa real corregida y aislada, **sin alerta de fin de
+  nivel**. No se ha forzado salida ni estado. Siguiente vía: depurar el
+  opcode inválido en 0xE1CC con el reloj y VFP doble activos y decidir con
+  dispositivo real cuál estado es la referencia.

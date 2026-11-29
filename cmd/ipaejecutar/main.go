@@ -196,9 +196,14 @@ func main() {
 	type pasoInfo struct {
 		pc, op, r12, lr, sp uint32
 	}
-	var ultimos []pasoInfo
-	traza := make([]uint32, 0, 200)
-	var saltos []uint32
+	// Buffers circulares de tamaño fijo. Con append+reslice la capacidad bajaba
+	// una unidad por paso y el tiempo de ejecución gastaba ~100 ms en
+	// growslice/memclr reasignando el backing array cada pocos pasos.
+	const capUltimos, capTraza, capSaltos = 400, 200, 8
+	var ultimos [capUltimos]pasoInfo
+	var traza [capTraza]uint32
+	var saltos [capSaltos]uint32
+	nUltimos, nTraza, nSaltos := 0, 0, 0
 	anterior := m.Registros.R[15]
 	primerosSaltos := 0
 	spDesbordes := 0
@@ -551,18 +556,15 @@ func main() {
 				pc, anterior, m.Memoria.Leer32(pc), m.Registros.R[14], i)
 			primerosSaltos++
 		}
-		ultimos = append(ultimos, pasoInfo{pc, m.Memoria.Leer32(pc), m.Registros.R[12], m.Registros.R[14], m.Registros.R[13]})
-		if len(ultimos) > 400 {
-			ultimos = ultimos[1:]
-		}
+		ultimos[nUltimos%capUltimos] = pasoInfo{pc, m.Memoria.Leer32(pc), m.Registros.R[12], m.Registros.R[14], m.Registros.R[13]}
+		nUltimos++
 		if pc != anterior+4 {
-			saltos = append(saltos, anterior)
+			saltos[nSaltos%capSaltos] = anterior
+			nSaltos++
 		}
 		anterior = pc
-		traza = append(traza, pc)
-		if len(traza) > 200 {
-			traza = traza[1:]
-		}
+		traza[nTraza%capTraza] = pc
+		nTraza++
 		if err = m.Paso(); err != nil {
 			if depurarLoop {
 				dec := (&cpu.Decodificador{Thumb: m.CPU.Thumb}).Decodificar(m.Memoria.Leer32(pc))
@@ -587,26 +589,44 @@ func main() {
 		}
 	}
 	{
-		if len(ultimos) > 30 {
-			ultimos = ultimos[len(ultimos)-30:]
+		n := nUltimos
+		if n > 30 {
+			n = 30
 		}
-		for i, p := range ultimos {
+		ordenados := make([]pasoInfo, n)
+		for j := 0; j < n; j++ {
+			ordenados[j] = ultimos[(nUltimos-n+j)%capUltimos]
+		}
+		for i, p := range ordenados {
 			fmt.Printf("ultimo[%02d] pc=0x%08X op=0x%08X r0=0x%08X r12=0x%08X lr=0x%08X\n",
 				i, p.pc, p.op, 0, p.r12, p.lr)
 		}
 	}
-	for i, pc := range saltos {
-		if i < len(saltos)-5 {
-			continue
+	{
+		n := nSaltos
+		if n > 5 {
+			n = 5
 		}
-		op := m.Memoria.Leer32(pc)
-		fmt.Printf("salto[%d]=0x%08X op=0x%08X %s\n", i, pc, op, cpu.Desensamblar(op, false))
+		base := nSaltos - n
+		for j := 0; j < n; j++ {
+			pc := saltos[(base+j)%capSaltos]
+			op := m.Memoria.Leer32(pc)
+			fmt.Printf("salto[%d]=0x%08X op=0x%08X %s\n", base+j, pc, op, cpu.Desensamblar(op, false))
+		}
 	}
 	m.HLE.SincronizarTrama()
 	snap := m.Instantanea()
-	for i, pc := range traza {
-		op := m.Memoria.Leer32(pc)
-		fmt.Printf("traza[-%d]=0x%08X op=0x%08X %s\n", len(traza)-i, pc, op, cpu.Desensamblar(op, false))
+	{
+		n := nTraza
+		if n > capTraza {
+			n = capTraza
+		}
+		base := nTraza - n
+		for j := 0; j < n; j++ {
+			pc := traza[(base+j)%capTraza]
+			op := m.Memoria.Leer32(pc)
+			fmt.Printf("traza[-%d]=0x%08X op=0x%08X %s\n", n-j, pc, op, cpu.Desensamblar(op, false))
+		}
 	}
 	simbolo := simboloCercano(img.Simbolos, uint32(m.Registros.R[15]))
 	pc := m.Registros.R[15]

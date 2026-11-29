@@ -122,6 +122,10 @@ func (m *Maquina) Resolver() {
 		m.Memoria.Escribir32(dir+4, 0xE12FFF1E) // BX lr: vuelta al llamador
 		m.Trampolinas[numero] = resolucion.Nombre
 		m.Trampolinas[sinEnlazar] = resolucion.Nombre
+		// El evento se registra en cada SVC (decenas de miles por ejecución).
+		// Formatearlo aquí una sola vez evita un fmt.Sprintf por SVC.
+		m.MensajesSVC[numero] = fmt.Sprintf("svc #%d -> %s", numero, resolucion.Nombre)
+		m.MensajesSVC[sinEnlazar] = fmt.Sprintf("svc #%d -> %s", sinEnlazar, resolucion.Nombre)
 		m.SvcReales[resolucion.Nombre] = numero
 		m.StubDirs[resolucion.Nombre] = dir
 		m.Enlaces[resolucion.Nombre] = fmt.Sprintf("0x%X/%s", dir, resolucion.Proveedor)

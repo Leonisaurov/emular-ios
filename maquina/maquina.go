@@ -120,6 +120,7 @@ type Maquina struct {
 	Resoluciones   []loader.ResolucionDyld
 	Dependencias   []loader.ResolucionDyld
 	Trampolinas    map[uint32]string // número SVC (>= SvcDyldBase) -> símbolo
+	MensajesSVC    map[uint32]string // número SVC -> mensaje de eventos preformateado
 	SvcReales      map[string]uint32 // símbolo -> número SVC definitivo
 	StubDirs       map[string]uint32 // símbolo -> dirección de su trampolina
 	Ligadas        map[string]bool   // enlace perezoso ya realizado
@@ -205,6 +206,7 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.Resoluciones = nil
 	m.Dependencias = nil
 	m.Trampolinas = make(map[uint32]string)
+	m.MensajesSVC = make(map[uint32]string)
 	m.SvcReales = make(map[string]uint32)
 	m.StubDirs = make(map[string]uint32)
 	m.Ligadas = make(map[string]bool)
@@ -695,7 +697,11 @@ func (m *Maquina) atenderSVC(numero uint32) {
 			m.CPU.PorBLX = false
 			m.CPU.PorTail = false
 		}
-		m.Diag.Evento("hle", fmt.Sprintf("svc #%d -> %s", numero, simbolo))
+		mensaje, ok := m.MensajesSVC[numero]
+		if !ok {
+			mensaje = fmt.Sprintf("svc #%d -> %s", numero, simbolo)
+		}
+		m.Diag.Evento("hle", mensaje)
 		if err := m.Llamar(simbolo); err != nil {
 			m.Diag.Evento("dyld", err.Error())
 		}

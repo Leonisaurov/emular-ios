@@ -3,9 +3,11 @@
 ## Estado actual
 
 - **Objetivo vigente**: **optimizar el motor con evidencia, sin cambiar lo que
-  dibuja**. En curso con resultados medidos: 2,4× más rápido a 11 M pasos y
-  3,0× a 30 M, con PNG del framebuffer **bit a bit idéntico** al de la versión
-  base. La web sirve y pinta el framebuffer 3D real y responde a toques.
+  dibuja**. Resultados medidos: 5,3× a 11 M y 12,1× a 30 M frente al perfil
+  inicial (4,08 s / 54,74 s), incluida la optimización 7 del 2026-11-30 (1,25× a
+  11 M y 1,14× a 30 M sobre el estado anterior), con PNG del framebuffer
+  **bit a bit idéntico** (42038/0x929D18E4F0C0285). La web sirve y pinta el
+  framebuffer 3D real y responde a toques.
 - **Avance 2026-11-29 09:30**: perfil estacionario (11 M pasos) mostró el
   71 % del tiempo en `triangulo` + FNV del framebuffer. Se diferiron las
   métricas derivadas hasta su observación, se cambió el rasterizado a spans
@@ -2970,3 +2972,37 @@
 - Estado: HECHO como delimitación final de la cadena, **sin meta ni alerta**.
   Siguiente vía: reimplementar el tokenizador nativo completo de sio2 para
   producir ya la representación binaria en esos buffers.
+
+### 2026-11-30 14:00 — Optimización 7: buffers circulares y SVC sin fmt.Sprintf
+- Objetivo: responder al frente prioritario del usuario (poco overhead y mucha
+  optimización) con una nueva mejora medida, sin cambiar el framebuffer.
+- Hecho: el perfil estacionario a 11 M pasos mostró `runtime.growslice` al
+  10,42 % acumulado y `runtime.memmove` al 7,29 %. La causa era el arnés:
+  `ultimos`, `traza` y `saltos` crecían con `append` seguido de
+  `slice = slice[1:]`, de modo que la capacidad bajaba una unidad por paso y
+  el backing array se reasignaba cada pocos pasos (con `saltos` además sin
+  límite). Se sustituyeron por tres buffers circulares de tamaño fijo
+  (400/200/8) con reconstrucción ordenada al imprimir, preservando la salida.
+  En el núcleo (afecta también al navegador) se preformatean los mensajes de
+  evento `svc #N -> símbolo` al crear cada trampolina
+  (`Maquina.MensajesSVC`), en vez de un `fmt.Sprintf` por SVC.
+- Comando: `go tool pprof -top ... build/perf.now.pprof` (base);
+  `for k in 1 2 3; do /usr/bin/time -f "..." build/ipaejecutar.prof ...
+  11000000; done` y lo mismo con `build/ipaejecutar.opt8`;
+  `/usr/bin/time ... 30000000` con ambos binarios.
+- Salida: base 11 M `0.94 / 0.95 / 0.99 s` (media 0,96 s); optimizado
+  `0.77 / 0.78 / 0.76 s` (media 0,77 s) → **1,25×**. A 30 M: base
+  `5.18 / 5.13 s` (media 5,16 s), optimizado `4.49 / 4.59 s` (media 4,54 s)
+  → **1,14×**. Perfil optimizado: `growslice` desaparece del top 16;
+  `main.main` baja de 220 ms a 170 ms flat. Framebuffer idéntico:
+  `framebuffer pixeles=42038 trama=0x929D18E4F0C0285`. `make verificar`,
+  `cdp-ui-draw.mjs` (`"vivos": 42038`, `"toqueEntregado": true`,
+  `"errores": []`, `"ok": true`) y `engine-check.mjs` (`"workers": true`,
+  `"ipaReal": true`, `"sinErrores": true`, `"ok": true`) en verde.
+- Salida adicional: el informe final del arnés (`ultimo`, `salto`, `traza`,
+  `framebuffer`, `resultado`) es byte a byte idéntico entre base y optimizado:
+  `diff -u build/cmp.base.txt build/cmp.opt.txt` sin diferencias, 237 líneas
+  por lado (`DIF-TRAZA: identica`).
+- Estado: HECHO con mejora medida y semántica idéntica. La emulación completa
+  sigue sin demostrarse: sin meta ni alerta, con el frente del tokenizador
+  nativo de `u0(...)` abierto como se registró arriba.

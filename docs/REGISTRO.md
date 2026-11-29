@@ -2722,6 +2722,26 @@
 - Estado: HECHO con causa precisa, **sin meta ni alerta**. Siguiente vía:
   implementar la semántica del SVC del stub 0x1373C para que devuelva un
   `vorbis_info` válido y no un NULL, y repetir la ruta de puertas.
+
+### 2026-11-30 08:00 — ov_info por SVC: nueva laguna en sio2ObjectLoad
+- Objetivo: dar semántica al SVC del stub 0x1373C y repetir la ruta de meta.
+- Hecho: se parcheó el prólogo real de `_ov_info` (0x1373C) con
+  `SVC #0x307; BX LR`, se manejó en `atenderSVC` devolviendo un
+  `vorbis_info` con canales=1 y tasa=44100, y se mantuvo tras
+  `IOS_OV_INFO=1`. Con `calibmode=8`, física, VFP doble, eventos anidados y
+  vector 10,0 la ejecución cambia de ruta y falla antes: 17,35 M pasos en
+  `sio2ObjectLoad` con `dir=0x3075323E` (otro patrón basura del parser),
+  en vez de 18,08 M en `sio2StringCmp`. No se ha falsificado estado.
+- Comando: `env IOS_OV_INFO=1 IOS_CALIB=8 IOS_PHYS_FLAG=1 IOS_VFP_DOUBLE=1
+  IOS_ACEL_NESTED=1 IOS_ACEL=10,0 IOS_DEBUG_BADMEM=1
+  build/ipaejecutar.ovsvc web/ipa-ref/manic2free.ipa 18000000`.
+- Salida: `BADMEM pc=0x364C4 pcOp=0x364CC op=26 dir=0x3075323E ancho=1
+  base=0x3075323B delta=3`; `pasos=17353408 ... sio2ObjectLoad ...
+  error=acceso a memoria fuera de rango`. Por defecto (sin el flag) PNG
+  42038 y gates en verde.
+- Estado: HECHO con semántica implementada, **sin meta ni alerta**. Cada
+  laguna corregida revela otra en el parser nativo; siguiente vía: el
+  destino del parser en 0x364C4, sin tocar el framebuffer de referencia.
 - Comando: `env IOS_BREAK_PC=0x3A5F8 build/ipaejecutar.get
   web/ipa-ref/manic2free.ipa 16000000`;
   `grep '^BREAK' ... | sed -E 's/.*nom=("[^"]*").*/\1/' | sort | uniq -c`.

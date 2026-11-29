@@ -630,6 +630,15 @@ func (m *Maquina) atenderSVC(numero uint32) {
 		m.hleVertexGroup()
 		return
 	}
+	if numero == svcOvInfo {
+		// vorbis_info sintético: la app lee canales en +4 y tasa en +8.
+		dir := m.Memoria.Tamano() - 0x180
+		m.Memoria.Escribir32(dir, 0)
+		m.Memoria.Escribir32(dir+4, 1)
+		m.Memoria.Escribir32(dir+8, 44100)
+		m.Registros.R[0] = dir
+		return
+	}
 	if numero == svcScanf {
 		m.hleStringScanf()
 		return

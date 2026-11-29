@@ -49,6 +49,7 @@ var (
 
 const svcScanf uint32 = 0x303
 const svcVertexGroup uint32 = 0x306
+const svcOvInfo uint32 = 0x307
 
 // Resolver aplica la tabla dyld del cargador a los símbolos undefined de la
 // imagen. Cada resolución se registra como evento observable, incluidos los
@@ -158,6 +159,14 @@ func (m *Maquina) Resolver() {
 		dir := uint32(0x3C198)
 		if m.Memoria.Leer32(dir) == 0xE92D000E {
 			m.Memoria.Escribir32(dir, 0xEF000000|svcScanf)
+			m.Memoria.Escribir32(dir+4, 0xE12FFF1E)
+		}
+	}
+
+	if ovInfoHLE && m.Memoria.Tamano() > 0x110000 {
+		dir := uint32(0x1373C)
+		if m.Memoria.Leer32(dir) == 0xE5903004 {
+			m.Memoria.Escribir32(dir, 0xEF000000|svcOvInfo)
 			m.Memoria.Escribir32(dir+4, 0xE12FFF1E)
 		}
 	}

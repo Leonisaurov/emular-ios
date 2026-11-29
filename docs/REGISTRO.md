@@ -2881,6 +2881,24 @@
 - Estado: HECHO como delimitación, **sin meta ni alerta**. La vía sigue
   siendo reconstruir la tabla indirecta de formatos del parser de sio2;
   queda registrada, no resuelta.
+
+### 2026-11-30 12:00 — Tabla de tokens de sio2: no es la ruta de u0
+- Objetivo: reconstruir la tabla indirecta de tokens para convertir u0(...).
+- Hecho: la tabla PC-relativa de `sio2StringTok` (0x33814, llamada desde
+  0x33C1C/0x33C34/0x33C6C/0x33C94) resuelve a `.PNG`, `.TGA`, `ds`, `sb`,
+  `c`, `n`, `at1`, `at2`, `tfl0`: son propiedades de material/imagen, no
+  tokens de objeto. El cargador de objetos (0x362C8..0x36A00) no llama
+  directamente a `sio2StringCmp`. Por tanto la conversión de `u0(...)`
+  pasa por otra tabla/despacho aún no localizada; no se ha inventado.
+- Comando: `python3 scripts/llamadoras.py web/ipa-ref/manic2free.ipa
+  0x33814`; `/data/home/Develop/.tmp/capstone-venv/bin/python
+  scripts/descap.py web/ipa-ref/manic2free.ipa 0x33BE0 0x33CC0`;
+  resolución de literales 0x33CB0..0x33CBC con el slice ARMv7.
+- Salida: tokens anteriores; sin llamadas directas de `sio2ObjectLoad` a
+  0x3A5B8. PNG 42038 y gates en verde.
+- Estado: HECHO como delimitación, **sin meta ni alerta**. Siguiente vía:
+  localizar el despacho de tokens del propio `sio2ObjectLoad` (0x362C8),
+  distinto del de materiales.
 - Comando: `env IOS_BREAK_PC=0x3A5F8 build/ipaejecutar.get
   web/ipa-ref/manic2free.ipa 16000000`;
   `grep '^BREAK' ... | sed -E 's/.*nom=("[^"]*").*/\1/' | sort | uniq -c`.

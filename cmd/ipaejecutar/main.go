@@ -234,7 +234,7 @@ func main() {
 				math.Float32frombits(m.Memoria.Leer32(0xBDDDC)),
 				m.Memoria.Leer32(0xAFFE0))
 		}
-		if dirRotura != 0 && pc == dirRotura && roturasVistas < 400 && (dirRotura != 0x2E7C || i > 9390000) && (dirRotura != 0x3A5DC || i > 18085000) {
+		if dirRotura != 0 && pc == dirRotura && roturasVistas < 400 && (dirRotura != 0x2E7C || i > 9390000) && (dirRotura != 0x3A5DC || i > 18085000) && (dirRotura != 0x364C0 || i > 17300000) && (dirRotura != 0x147430 || i > 17352000) {
 			roturasVistas++
 			leer := func(dir uint32) string {
 				var b []byte
@@ -248,7 +248,7 @@ func main() {
 				return string(b)
 			}
 			sel1 := leer(m.Registros.R[1])
-			fmt.Printf("BREAK pc=0x%X paso=%d r0=0x%X r1=0x%X r2=0x%X r3=0x%X r5=0x%X [r5]=0x%X sel=%q nom=%q dif=0x%X r4=0x%X r6=0x%X r10=0x%X flagA20D4=0x%X ballx=%v bally=%v padx=%v pady=%v velaccel=%v turnaccel=%v uso=%d transport=%d tstart=%d acel=%v,%v,%v vf=%v,%v,%v,%v m3=%v\n",
+			fmt.Printf("BREAK pc=0x%X paso=%d r0=0x%X r1=0x%X r2=0x%X r3=0x%X r5=0x%X [r5]=0x%X sel=%q nom=%q dif=0x%X r4=0x%X r6=0x%X r10=0x%X flagA20D4=0x%X ballx=%v bally=%v padx=%v pady=%v velaccel=%v turnaccel=%v uso=%d transport=%d tstart=%d acel=%v,%v,%v vf=%v,%v,%v,%v m3=%v vg=0x%X off=0x%X\n",
 				pc, i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[5],
 				m.Memoria.Leer32(m.Registros.R[5]), sel1, leer(m.Registros.R[2]),
 				m.Memoria.Leer32(0xAFF60), m.Registros.R[4], m.Registros.R[6], m.Registros.R[10], m.Memoria.Leer32(0xA20D4),
@@ -265,7 +265,9 @@ func main() {
 				math.Float32frombits(m.Memoria.Leer32(m.Memoria.Tamano()-0x2F8)),
 				math.Float32frombits(m.CPU.VF[12]), math.Float32frombits(m.CPU.VF[13]),
 				math.Float32frombits(m.CPU.VF[14]), math.Float32frombits(m.CPU.VF[15]),
-				math.Float32frombits(m.Memoria.Leer32(m.Registros.R[3])))
+				math.Float32frombits(m.Memoria.Leer32(m.Registros.R[3])),
+				m.Memoria.Leer32(m.Registros.R[5]+0x1C8),
+				m.Memoria.Leer32(m.Memoria.Leer32(m.Registros.R[5]+0x1C8)+0x50))
 		}
 		if i == 18085000 && os.Getenv("IOS_SCAN_BADPTR") != "" {
 			for dir := uint32(0x100000); dir+4 < m.Memoria.Tamano(); dir++ {

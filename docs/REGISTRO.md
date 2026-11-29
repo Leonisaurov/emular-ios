@@ -2742,6 +2742,29 @@
 - Estado: HECHO con semántica implementada, **sin meta ni alerta**. Cada
   laguna corregida revela otra en el parser nativo; siguiente vía: el
   destino del parser en 0x364C4, sin tocar el framebuffer de referencia.
+
+### 2026-11-30 08:30 — memcpy del parser sobrescribe un puntero de vertexgroup
+- Objetivo: corregir la escritura que produce 0x3075323E en 0x364C4.
+- Hecho: la vigilancia de 0x1661B34 (campo +0x50 de la tabla de
+  vertexgroup) mostró que se fija a 0x1661D90 en 0x366CC y luego se
+  sobrescribe con 0x30752863 en el paso 17352587 por un `memcpy`:
+  `BREAK pc=0x147430 ... r0=0x16619E4 r1=0x16576B5 r2=0x267`. El rango
+  copiado (0x16619E4..0x1661C4B) incluye 0x1661B34, así que los bytes de
+  un bloque de texto del nivel reemplazan un puntero de la tabla. Es el
+  propio parser nativo usando la HLE de memcpy con una estructura cuyo
+  tamaño no encaja con nuestra carga del ZIP. No se ha limitado la copia
+  ni falsificado el campo: eso rompería la semántica de otros recursos.
+- Comando: `env IOS_WATCH_ADDR=0x1661B34 IOS_OV_INFO=1 IOS_CALIB=8
+  IOS_PHYS_FLAG=1 IOS_VFP_DOUBLE=1 IOS_ACEL_NESTED=1 IOS_ACEL=10,0
+  build/ipaejecutar.vg web/ipa-ref/manic2free.ipa 18000000`;
+  `env IOS_BREAK_PC=0x147430 ... (i>17352000)`.
+- Salida: `WATCH ... dir=0x1661B34 de=0x1661D90 a=0x30752863 ...
+  escribio=0x147430 ... simbolo=_memcpy`; `BREAK pc=0x147430
+  paso=17352586 r0=0x16619E4 r1=0x16576B5 r2=0x267`. PNG 42038 y gates
+  en verde sin los flags.
+- Estado: HECHO con causa precisa, **sin meta ni alerta**. Siguiente vía:
+  reconstruir el tamaño real del vertexgroup del ZIP para que el memcpy
+  no invada el campo de puntero, sin truncar otras copias.
 - Comando: `env IOS_BREAK_PC=0x3A5F8 build/ipaejecutar.get
   web/ipa-ref/manic2free.ipa 16000000`;
   `grep '^BREAK' ... | sed -E 's/.*nom=("[^"]*").*/\1/' | sort | uniq -c`.

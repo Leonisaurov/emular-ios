@@ -11,6 +11,7 @@ import (
 	"image"
 	"image/png"
 	"os"
+	"runtime/pprof"
 	"sort"
 	"strconv"
 	"strings"
@@ -20,7 +21,25 @@ import (
 	"nucleo/maquina"
 )
 
+var (
+	depurarLoop = os.Getenv("IOS_DEBUG_LOOP") != ""
+	verColores  = os.Getenv("IOS_FBCOLORS") != ""
+	rutaPNG     = os.Getenv("IOS_DUMP_PNG")
+)
+
 func main() {
+	if ruta := os.Getenv("IOS_CPU_PROFILE"); ruta != "" {
+		if f, err := os.Create(ruta); err == nil {
+			defer f.Close()
+			_ = pprof.StartCPUProfile(f)
+			defer pprof.StopCPUProfile()
+		}
+	}
+	if ruta := os.Getenv("IOS_MEM_PROFILE"); ruta != "" {
+		if f, err := os.Create(ruta); err == nil {
+			defer func() { _ = pprof.WriteHeapProfile(f); _ = f.Close() }()
+		}
+	}
 	if len(os.Args) < 2 {
 		fmt.Fprintln(os.Stderr, "uso: ipaejecutar <ruta.ipa> [pasos]")
 		os.Exit(2)
@@ -108,103 +127,103 @@ func main() {
 			}
 			fmt.Printf(" lr=0x%X\n", m.Registros.R[14])
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && anterior >= 0x3248 && anterior <= 0x3250 {
+		if depurarLoop && anterior >= 0x3248 && anterior <= 0x3250 {
 			fmt.Printf("tras svc sio2 pc=0x%X desde=0x%X lr=0x%X thumb=%v\n",
 				pc, anterior, m.Registros.R[14], m.CPU.Thumb)
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && anterior >= 0x9F400 && anterior <= 0x9F410 {
+		if depurarLoop && anterior >= 0x9F400 && anterior <= 0x9F410 {
 			fmt.Printf("stub sio2 pc=0x%X desde=0x%X r12=0x%X lr=0x%X thumb=%v\n",
 				pc, anterior, m.Registros.R[12], m.Registros.R[14], m.CPU.Thumb)
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && anterior == 0x9F016 {
+		if depurarLoop && anterior == 0x9F016 {
 			fmt.Printf("tras blx sio2 pc=0x%X lr=0x%X thumb=%v\n",
 				pc, m.Registros.R[14], m.CPU.Thumb)
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9EFF0 && pc <= 0x9F040 {
+		if depurarLoop && pc >= 0x9EFF0 && pc <= 0x9F040 {
 			fmt.Printf("sio2init pc=0x%X thumb=%v r0=0x%X r1=0x%X r5=0x%X lr=0x%X [r1]=0x%X\n",
 				pc, m.CPU.Thumb, m.Registros.R[0], m.Registros.R[1], m.Registros.R[5],
 				m.Registros.R[14], m.Memoria.Leer32(m.Registros.R[1]))
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc == 0x7328 {
+		if depurarLoop && pc == 0x7328 {
 			p := m.Registros.R[4]
 			q := m.Memoria.Leer32(p)
 			fmt.Printf("draw chk r0=0x%X r3=0x%X r4=0x%X [r4]=0x%X [q+1B8]=0x%X [q+40]=0x%X\n",
 				m.Registros.R[0], m.Registros.R[3], p, q,
 				m.Memoria.Leer32(q+0x1B8), m.Memoria.Leer32(q+0x40))
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x220000 && pc < 0x230000 && pcEnPila < 6 {
+		if depurarLoop && pc >= 0x220000 && pc < 0x230000 && pcEnPila < 6 {
 			fmt.Printf("PC en pila pc=0x%X desde=0x%X lr=0x%X sp=0x%X pasos=%d\n",
 				pc, anterior, m.Registros.R[14], m.Registros.R[13], i)
 			pcEnPila++
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && m.Registros.R[13] < 0x200000 && spBajo < 6 {
+		if depurarLoop && m.Registros.R[13] < 0x200000 && spBajo < 6 {
 			fmt.Printf("SP bajo pc=0x%X desde=0x%X sp=0x%X pasos=%d\n",
 				pc, anterior, m.Registros.R[13], i)
 			spBajo++
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && m.Registros.R[13] > spInicial+0x100 && spDesbordes < 8 {
+		if depurarLoop && m.Registros.R[13] > spInicial+0x100 && spDesbordes < 8 {
 			fmt.Printf("SP crece pc=0x%X desde=0x%X sp=0x%X inicial=0x%X pasos=%d\n",
 				pc, anterior, m.Registros.R[13], spInicial, i)
 			spDesbordes++
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc == 0x9EBA0 {
+		if depurarLoop && pc == 0x9EBA0 {
 			fmt.Printf("entrada cert desde=0x%X lr=0x%X r0=0x%X sp=0x%X\n",
 				anterior, m.Registros.R[14], m.Registros.R[0], m.Registros.R[13])
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9EC20 && pc <= 0x9ECE0 {
+		if depurarLoop && pc >= 0x9EC20 && pc <= 0x9ECE0 {
 			fmt.Printf("tramo pc=0x%X hw=0x%X cpsr=0x%X sp=0x%X lr=0x%X paso=%d\n",
 				pc, m.Memoria.Leer16(pc), m.Registros.CPSR, m.Registros.R[13], m.Registros.R[14], i)
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && i > 781600 && i < 781730 && m.Registros.R[13] != spPrev {
+		if depurarLoop && i > 781600 && i < 781730 && m.Registros.R[13] != spPrev {
 			fmt.Printf("SPini paso=%d pc=0x%X desde=0x%X %#X -> %#X\n",
 				i, pc, anterior, spPrev, m.Registros.R[13])
 			spPrev = m.Registros.R[13]
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && i > 783000 && m.Registros.R[13] != spPrev {
+		if depurarLoop && i > 783000 && m.Registros.R[13] != spPrev {
 			fmt.Printf("SP paso=%d pc=0x%X desde=0x%X %#X -> %#X\n",
 				i, pc, anterior, spPrev, m.Registros.R[13])
 			spPrev = m.Registros.R[13]
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9F0FC && pc <= 0x9F126 {
+		if depurarLoop && pc >= 0x9F0FC && pc <= 0x9F126 {
 			fmt.Printf("acel pc=0x%X hw=0x%X r0=0x%X r1=0x%X r4=0x%X r5=0x%X r6=0x%X [r5]=0x%X\n",
 				pc, m.Memoria.Leer16(pc), m.Registros.R[0], m.Registros.R[1],
 				m.Registros.R[4], m.Registros.R[5], m.Registros.R[6], m.Memoria.Leer32(m.Registros.R[5]))
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9EB80 && pc <= 0x9ECE0 {
+		if depurarLoop && pc >= 0x9EB80 && pc <= 0x9ECE0 {
 			fmt.Printf("certsp pc=0x%X hw=0x%X thumb=%v sp=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r5=0x%X r6=0x%X lr=0x%X\n",
 				pc, m.Memoria.Leer16(pc), m.CPU.Thumb, m.Registros.R[13], m.Registros.R[0],
 				m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[5],
 				m.Registros.R[6], m.Registros.R[14])
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9EC10 && pc <= 0x9EC24 {
+		if depurarLoop && pc >= 0x9EC10 && pc <= 0x9EC24 {
 			fmt.Printf("cert pc=0x%X hw=0x%X thumb=%v r0=0x%X r1=0x%X r2=0x%X r3=0x%X lr=0x%X\n",
 				pc, m.Memoria.Leer16(pc), m.CPU.Thumb, m.Registros.R[0], m.Registros.R[1],
 				m.Registros.R[2], m.Registros.R[3], m.Registros.R[14])
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9F0B8 && pc <= 0x9F0D0 {
+		if depurarLoop && pc >= 0x9F0B8 && pc <= 0x9F0D0 {
 			fmt.Printf("ldm pc=0x%X hw=0x%X thumb=%v r4=0x%X r5=0x%X r6=0x%X r12=0x%X sp=0x%X lr=0x%X\n",
 				pc, m.Memoria.Leer16(pc), m.CPU.Thumb, m.Registros.R[4], m.Registros.R[5],
 				m.Registros.R[6], m.Registros.R[12], m.Registros.R[13], m.Registros.R[14])
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9EFF8 && pc <= 0x9F080 {
+		if depurarLoop && pc >= 0x9EFF8 && pc <= 0x9F080 {
 			fmt.Printf("sio2b pc=0x%X hw=0x%X thumb=%v cpsr=0x%X r3=0x%X r4=0x%X r9=0x%X lr=0x%X\n",
 				pc, m.Memoria.Leer16(pc), m.CPU.Thumb, m.Registros.CPSR, m.Registros.R[3], m.Registros.R[4], m.Registros.R[9], m.Registros.R[14])
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x9EFF8 && pc <= 0x9F010 {
+		if depurarLoop && pc >= 0x9EFF8 && pc <= 0x9F010 {
 			fmt.Printf("sio2 pc=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r6=0x%X r7=0x%X sp=0x%X\n",
 				pc, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3],
 				m.Registros.R[6], m.Registros.R[7], m.Registros.R[13])
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x7384 && pc <= 0x7440 {
+		if depurarLoop && pc >= 0x7384 && pc <= 0x7440 {
 			fmt.Printf("creaFB pc=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X lr=0x%X\n",
 				pc, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[14])
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x7308 && pc <= 0x7370 {
+		if depurarLoop && pc >= 0x7308 && pc <= 0x7370 {
 			fmt.Printf("drawView pc=0x%X r0=0x%X r1=0x%X r3=0x%X r4=0x%X r5=0x%X lr=0x%X\n",
 				pc, m.Registros.R[0], m.Registros.R[1], m.Registros.R[3],
 				m.Registros.R[4], m.Registros.R[5], m.Registros.R[14])
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc >= 0x6C40 && pc <= 0x6D08 {
+		if depurarLoop && pc >= 0x6C40 && pc <= 0x6D08 {
 			var cadena strings.Builder
 			for dir := m.Registros.R[1]; dir < m.Registros.R[1]+40; dir++ {
 				b := m.Memoria.Leer8(dir)
@@ -217,7 +236,7 @@ func main() {
 				pc, cadena.String(), m.Registros.R[0], m.Registros.R[1], m.Registros.R[2],
 				m.Registros.R[4], m.Registros.CPSR)
 		}
-		if os.Getenv("IOS_DEBUG_LOOP") != "" && pc > 0xAC000 && pc < m.Memoria.Tamano()-0x400 && primerosSaltos < 8 {
+		if depurarLoop && pc > 0xAC000 && pc < m.Memoria.Tamano()-0x400 && primerosSaltos < 8 {
 			fmt.Printf("primer salto pila pc=0x%X desde=0x%X op=0x%X lr=0x%X pasos=%d\n",
 				pc, anterior, m.Memoria.Leer32(pc), m.Registros.R[14], i)
 			primerosSaltos++
@@ -235,7 +254,7 @@ func main() {
 			traza = traza[1:]
 		}
 		if err = m.Paso(); err != nil {
-			if os.Getenv("IOS_DEBUG_LOOP") != "" {
+			if depurarLoop {
 				dec := (&cpu.Decodificador{Thumb: m.CPU.Thumb}).Decodificar(m.Memoria.Leer32(pc))
 				fmt.Printf("error paso pc=0x%X thumb=%v op=0x%X dec=%+v causa=%s regs=%v sp=0x%X lr=0x%X\n",
 					pc, m.CPU.Thumb, m.Memoria.Leer32(pc), dec, err,
@@ -248,7 +267,7 @@ func main() {
 				m.FinalizarEvento()
 			}
 			entregado := m.DespacharEventoUI()
-			if os.Getenv("IOS_DEBUG_LOOP") != "" {
+			if depurarLoop {
 				fmt.Printf("evento paso=%d entregado=%v activo=%v eventos=%d cuadros=%v pc=0x%X\n",
 					i, entregado, m.EventoActivo, m.HLE.EventosBucle, m.HLE.Cuadros, m.Registros.R[15])
 			}
@@ -319,7 +338,7 @@ func main() {
 	gotDir := uint32(0x475C) + m.Memoria.Leer32(0x4764)
 	fmt.Printf("GOT arranque dir=0x%X simbolo=%s valor=0x%X stubExit=0x%X stubGL=0x%X\n",
 		gotDir, img.Punteros[gotDir], m.Memoria.Leer32(gotDir), m.StubDirs["_exit"], m.StubDirs["_glNormalPointer"])
-	if os.Getenv("IOS_FBCOLORS") != "" {
+	if verColores {
 		conteo := map[[4]byte]int{}
 		datos := m.HLE.Framebuffer
 		if m.HLE.Pixeles == 0 && len(m.HLE.UltimoFramebuffer) == len(datos) {
@@ -349,7 +368,7 @@ func main() {
 			fmt.Printf("FBCOLOR %v %d\n", tmp[k].c, tmp[k].n)
 		}
 	}
-	if rutaPNG := os.Getenv("IOS_DUMP_PNG"); rutaPNG != "" {
+	if rutaPNG != "" {
 		datos := m.HLE.Framebuffer
 		if m.HLE.Pixeles == 0 && len(m.HLE.UltimoFramebuffer) == len(datos) {
 			datos = m.HLE.UltimoFramebuffer

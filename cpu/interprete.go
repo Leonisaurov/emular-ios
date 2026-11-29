@@ -8,6 +8,11 @@ import (
 	"nucleo/core"
 )
 
+var (
+	depurarGL  = os.Getenv("IOS_DEBUG_GL") != ""
+	depurarLDR = os.Getenv("IOS_DEBUG_LDR") != ""
+)
+
 // Bits de bandera del CPSR, en las posiciones definidas por ARM.
 const (
 	FlagN uint32 = 1 << 31
@@ -174,7 +179,7 @@ func (i *Interpretador) Paso() error {
 				destino = uint32(int32((base+4)&^uint32(3)) + instruccion.Desplazamiento)
 				thumb = false
 			}
-			if os.Getenv("IOS_DEBUG_GL") != "" {
+			if depurarGL {
 				fmt.Fprintf(os.Stderr, "BLX inmediato desde 0x%X a 0x%X thumb=%v\n",
 					base, destino, thumb)
 			}
@@ -218,7 +223,7 @@ func (i *Interpretador) Paso() error {
 			return err
 		}
 		if instruccion.Operacion == OperacionLDR && instruccion.Rd == 15 {
-			if os.Getenv("IOS_DEBUG_GL") != "" && i.Registros.R[15] > 0xAD000 {
+			if depurarGL && i.Registros.R[15] > 0xAD000 {
 				fmt.Fprintf(os.Stderr, "LDR-PC a 0x%X desde 0x%X\n",
 					i.Registros.R[15], base)
 			}
@@ -285,7 +290,7 @@ func (i *Interpretador) Paso() error {
 	}
 
 	i.avanzarDesde(base, instruccion.Tamano)
-	if os.Getenv("IOS_DEBUG_GL") != "" && i.Registros.R[15] > 0xAC000 {
+	if depurarGL && i.Registros.R[15] > 0xAC000 {
 		fmt.Fprintf(os.Stderr, "salto fuera de texto: desde 0x%X op=0x%X a 0x%X thumb=%v\n",
 			base, palabra, i.Registros.R[15], i.Thumb)
 	}
@@ -332,7 +337,7 @@ func (i *Interpretador) ejecutarDatos(instr Instruccion, pcOperando uint32) {
 	}
 
 	if !soloFlags {
-		if os.Getenv("IOS_DEBUG_GL") != "" && instr.Rd == 15 && resultado > 0xAD000 {
+		if depurarGL && instr.Rd == 15 && resultado > 0xAD000 {
 			fmt.Fprintf(os.Stderr, "MOV-PC a 0x%X desde operación 0x%X\n", resultado, instr.Operacion)
 		}
 		if instr.Rd == 15 {
@@ -399,7 +404,7 @@ func (i *Interpretador) ejecutarSalto(instr Instruccion, base, pcOperando uint32
 
 func (i *Interpretador) ejecutarBX(instr Instruccion, pcOperando uint32) {
 	dir := i.leerRegistro(instr.Rm, pcOperando)
-	if os.Getenv("IOS_DEBUG_GL") != "" {
+	if depurarGL {
 		fmt.Fprintf(os.Stderr, "BX desde 0x%X a 0x%X thumb=%v\n", i.Registros.R[15], dir, dir&1 != 0)
 	}
 	i.Thumb = dir&1 != 0
@@ -421,7 +426,7 @@ func (i *Interpretador) ejecutarMemoria(instr Instruccion, pcOperando uint32) er
 	}
 
 	direccion := uint32(int32(direccionBase) + desplazamiento)
-	if os.Getenv("IOS_DEBUG_GL") != "" && direccion < 0x1000 {
+	if depurarGL && direccion < 0x1000 {
 		fmt.Fprintf(os.Stderr, "acceso bajo 0x%X desde PC 0x%X base=0x%X delta=%d thumb=%v\n",
 			direccion, i.Registros.R[15], direccionBase, desplazamiento, i.Thumb)
 	}
@@ -458,7 +463,7 @@ func (i *Interpretador) ejecutarMemoria(instr Instruccion, pcOperando uint32) er
 
 	switch instr.Operacion {
 	case OperacionLDR:
-		if os.Getenv("IOS_DEBUG_LDR") != "" && pcOperando >= 0x4048 && pcOperando <= 0x4068 {
+		if depurarLDR && pcOperando >= 0x4048 && pcOperando <= 0x4068 {
 			fmt.Fprintf(os.Stderr, "LDRDEBUG dir=0x%X valor=0x%X rd=%d\n", direccion,
 				i.Memoria.Leer32(direccion), instr.Rd)
 		}
@@ -578,7 +583,7 @@ func (i *Interpretador) ejecutarBloque(instr Instruccion, _ uint32) error {
 				i.Thumb = valor&1 != 0
 				valor &^= 1 // el bit 0 es estado, no parte de la dirección
 			}
-			if os.Getenv("IOS_DEBUG_GL") != "" && reg == 15 && valor > 0xAC000 {
+			if depurarGL && reg == 15 && valor > 0xAC000 {
 				fmt.Fprintf(os.Stderr, "LDM carga PC 0x%X desde 0x%X sp=0x%X pc=0x%X thumb=%v\n",
 					valor, direccion, base, i.Registros.R[15], i.Thumb)
 			}

@@ -141,6 +141,10 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.Estado = core.Apagado
 	m.Pasos = 0
 	m.SVCs = nil
+	if tamanoMemoria > 0x110000 {
+		// Evita realocar la traza de SVC cientos de miles de veces.
+		m.SVCs = make([]uint32, 0, 1<<20)
+	}
 	m.Mensajes = nil
 	m.Marcos = marcosIniciales()
 	m.Resoluciones = nil

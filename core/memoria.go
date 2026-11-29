@@ -6,6 +6,8 @@ import (
 	"os"
 )
 
+var depurarLoop = os.Getenv("IOS_DEBUG_LOOP") != ""
+
 // Memoria32 es el contrato de acceso a memoria de 32 bits.
 type Memoria32 interface {
 	Leer8(uint32) uint8
@@ -83,7 +85,7 @@ func (m *MemoriaPlana) Escribir8(dir uint32, valor uint8) {
 		return
 	}
 	m.datos[dir] = valor
-	if os.Getenv("IOS_DEBUG_LOOP") != "" && dir >= 0xBDBD0 && dir <= 0xBDBD3 {
+	if depurarLoop && dir >= 0xBDBD0 && dir <= 0xBDBD3 {
 		fmt.Fprintf(os.Stderr, "sio2 byte 0x%X = 0x%X\n", dir, valor)
 	}
 }
@@ -104,7 +106,7 @@ func (m *MemoriaPlana) Escribir32(dir uint32, valor uint32) {
 		return
 	}
 	binary.LittleEndian.PutUint32(m.datos[dir:dir+4], valor)
-	if os.Getenv("IOS_DEBUG_LOOP") != "" && dir >= 0xBDBC0 && dir <= 0xBDBE0 {
+	if depurarLoop && dir >= 0xBDBC0 && dir <= 0xBDBE0 {
 		fmt.Fprintf(os.Stderr, "sio2 vecino 0x%X = 0x%X\n", dir, valor)
 	}
 }

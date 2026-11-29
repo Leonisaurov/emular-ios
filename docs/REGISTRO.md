@@ -1497,3 +1497,30 @@
   restante es un parser HLE de objetos completo, no un parche de
   instrucciones; con la evidencia actual no hay una vía menor. Se
   conserva el emulador estable y no se afirma terminado/perfecto.
+
+### 2026-11-29 09:40 — Optimización: 2,4× más rápido sin cambiar trama
+- Objetivo: reducir el coste de los barridos largos sin alterar la
+  ejecución ni el framebuffer.
+- Hecho: perfil CPU de 1M pasos mostró `os.Getenv` con ~57% del
+  tiempo acumulado (consultas de depuración en cada paso/HLE) y
+  `mapaccess2_faststr` ~33%. Se cachearon los flags `IOS_DEBUG_*` una
+  sola vez en `cpu`, `core`, `maquina` y el arnés. `RegistroEventos`
+  crecía sin límite y copiaba cientos de miles de entradas: ahora es
+  un buffer circular de 4096 eventos con orden cronológico. La traza
+  de SVC se preasigna con capacidad 1M para imágenes grandes. Se
+  añadieron `IOS_CPU_PROFILE`/`IOS_MEM_PROFILE` al arnés nativo.
+- Comando: `env IOS_CPU_PROFILE=... tcr ... go run ./cmd/ipaejecutar
+  ... 1000000`; `go tool pprof -top ...`; `TIMEFORMAT=...; time tcr
+  ... <binario-base> ... 1000000` y `<binario-opt> ... 1000000`.
+- Salida: baseline `3.207 s`, optimizado `1.328 s` (2,41×). A 11M
+  pasos ambos producen `framebuffer pixeles=64849
+  trama=0x311B515418CD57C1`, `resultado=en-ejecucion`. Perfil
+  optimizado: 1,80 s con profiling, `os.Getenv` fuera del top 20.
+- Estado: HECHO con mejora de rendimiento verificada y semántica
+  idéntica. A 30M pasos: `framebuffer pixeles=64849
+  trama=0x311B515418CD57C1`, `cuadros=876`, `_glDrawArrays=2619`,
+  `_glDrawElements=16587`, `resultado=en-ejecucion`. `go test -p 1
+  ./...`, `make verificar`, `cdp-check.mjs` y `engine-check.mjs` en
+  verde (un reintento por intermitencia del navegador). `web/sonda.wasm`
+  regenerado. Siguiente frente de rendimiento: el decodificador y las
+  copias de instantánea, una vez cerrada esta ronda.

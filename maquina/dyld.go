@@ -10,6 +10,11 @@ import (
 	"nucleo/loader"
 )
 
+var (
+	depurarGL  = os.Getenv("IOS_DEBUG_GL") != ""
+	depurarHLE = os.Getenv("IOS_DEBUG_HLE") != ""
+)
+
 const svcScanf uint32 = 0x303
 
 // Resolver aplica la tabla dyld del cargador a los símbolos undefined de la
@@ -172,13 +177,13 @@ func (m *Maquina) Resolver() {
 // Llamar despacha una llamada HLE por nombre de símbolo. Es la capa que los
 // servicios SVC y los símbolos undefined resueltos utilizan indistintamente.
 func (m *Maquina) Llamar(simbolo string) error {
-	if os.Getenv("IOS_DEBUG_GL") != "" &&
+	if depurarGL &&
 		(strings.HasPrefix(simbolo, "_gl") || strings.Contains(simbolo, "Framebuffer")) {
 		fmt.Fprintf(os.Stderr, "GL %s r0=0x%X r1=0x%X r2=0x%X r3=0x%X salto=0x%X\n",
 			simbolo, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.SaltoObjC)
 	}
 	m.HLE.RegistrarLlamada(simbolo)
-	if os.Getenv("IOS_DEBUG_HLE") != "" {
+	if depurarHLE {
 		fmt.Fprintf(os.Stderr, "HLE %s pc=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X\n",
 			simbolo, m.Registros.R[15], m.Registros.R[0], m.Registros.R[1],
 			m.Registros.R[2], m.Registros.R[3])
@@ -209,7 +214,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// selector=r4, userInfo=r5, repeats en la pila.
 			m.HLE.Intervalo = m.Registros.R[2]
 			m.HLE.Temporizador = m.leerCadena(m.Registros.R[4])
-			if os.Getenv("IOS_DEBUG_GL") != "" {
+			if depurarGL {
 				fmt.Fprintf(os.Stderr, "timer candidatos r4=%q r5=%q r2=0x%X\n",
 					m.leerCadena(m.Registros.R[4]), m.leerCadena(m.Registros.R[5]), m.Registros.R[2])
 			}
@@ -217,7 +222,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 			m.Diag.Evento("hle", fmt.Sprintf("temporizador %s cada 0x%X repetir=%v",
 				m.HLE.Temporizador, m.HLE.Intervalo, m.HLE.Repeticion))
 		}
-		if os.Getenv("IOS_DEBUG_GL") != "" && strings.Contains(selector, "Framebuffer") {
+		if depurarGL && strings.Contains(selector, "Framebuffer") {
 			fmt.Fprintf(os.Stderr, "MSG receptor=0x%X sel=%s clase=%s metodos=%v salto=0x%X\n",
 				receptor, selector, clase, m.HLE.Metodos[clase], m.SaltoObjC)
 		}
@@ -324,7 +329,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 	case "_free", "__ZdlPv", "__ZdaPv":
 		m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X (heap simulado)", simbolo, m.Registros.R[0]))
 	case "_sprintf":
-		if os.Getenv("IOS_DEBUG_GL") != "" {
+		if depurarGL {
 			fmt.Fprintf(os.Stderr, "sprintf dst=0x%X fmt=%q lr=0x%X sp=0x%X\n",
 				m.Registros.R[0], m.leerCadena(m.Registros.R[1]),
 				m.Registros.R[14], m.Registros.R[13])
@@ -714,7 +719,7 @@ func (m *Maquina) DespacharEventoTemporizador() bool {
 		return false
 	}
 	m.HLE.EventosBucle++
-	if os.Getenv("IOS_DEBUG_GL") != "" {
+	if depurarGL {
 		fmt.Fprintf(os.Stderr, "evento temporizador inicio: IMP 0x%X PC 0x%X SP 0x%X\n",
 			imp, m.continuacion.pc, m.Registros.R[13])
 	}

@@ -3630,6 +3630,29 @@
   ejecuta en nuestro HLE, sin inyectar valores. Se conservan PNG 42038,
   optimización y gates.
 
+### 2026-11-30 25:45 — Campos +0x140/+0x144: transform de interpolación
+- Objetivo: identificar la rutina Bullet que debe fijar los divisores.
+- Hecho: no hay símbolo de constructor `btRigidBody::btRigidBody` (está
+  inlineado). `btRigidBody::setWorldTransform` (0x69FA8) **lee**
+  `[cuerpo+0x140]` y lo copia a `[cuerpo+0x94]`, así que +0x140 es la
+  transform de interpolación, no un campo escrito por ese método.
+  `synchronizeSingleMotionState` (0x5644C) trabaja sobre +0x84/+0x94 y
+  tampoco escribe +0x140. Ninguna ruta ejecutada en nuestro HLE fija esos
+  cuatro bytes, por lo que quedan a cero y 0x87E4 divide 20/0. No se ha
+  fijado ningún valor.
+- Comando: `scripts/simbusca.py ... 'btRigidBody'`;
+  `scripts/descap.py ... 0x69FA8 0x6A050`;
+  `scripts/descap.py ... 0x5644C 0x564A0`.
+- Salida: `0x6A028 ldm r6,{r0-r3}` con r6=+0x140 (lectura);
+  `0x6A02C stm ip,{r0-r3}` con ip=+0x94; sin escrituras a +0x140.
+  Sin alerta.
+- Estado: HECHO: se delimita a la transform de interpolación de Bullet,
+  **sin alerta**. Siguiente vía: localizar la llamada a
+  `predictIntegratedTransform`/`integrateVelocities` que debe escribir
+  +0x140 y por qué su destino no se aplica, sin inyectar valores. Se
+  conservan PNG 42038, optimización y gates.
+
+
 
 
 

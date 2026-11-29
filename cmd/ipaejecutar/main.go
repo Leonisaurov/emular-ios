@@ -385,6 +385,12 @@ func main() {
 			fmt.Printf("START tam=0x%X AFF94=0x%X AFF60=0x%X AFF64=0x%X\n",
 				m.Memoria.Tamano(), m.Memoria.Leer32(0xAFF94), m.Memoria.Leer32(0xAFF60), m.Memoria.Leer32(0xAFF64))
 		}
+		if pc == 0x69ECC && os.Getenv("IOS_DUMP_PREDICT") != "" && roturasVistas < 20 {
+			fmt.Printf("PREDICT paso=%d body=0x%X r1=0x%X dst=0x%X val=0x%X lr=0x%X\n",
+				i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2],
+				m.Memoria.Leer32(m.Registros.R[2]), m.Registros.R[14])
+			roturasVistas++
+		}
 		if pc == 0x87B0 && os.Getenv("IOS_DUMP_VF14") != "" && roturasVistas < 20 {
 			r2 := m.Registros.R[2]
 			fmt.Printf("VLDR140 paso=%d r2=0x%X dir=0x%X val=0x%X r5=0x%X\n",

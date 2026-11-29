@@ -3652,6 +3652,25 @@
   +0x140 y por qué su destino no se aplica, sin inyectar valores. Se
   conservan PNG 42038, optimización y gates.
 
+### 2026-11-30 26:00 — predictIntegratedTransform no es el escritor
+- Objetivo: comprobar si `predictIntegratedTransform` (0x69ECC) llena
+  los divisores en +0x140/+0x144.
+- Hecho: la instrumentación mostró que esa rutina recibe `dst = cuerpo+0x44`
+  (p. ej. `body=0xCBBD90 dst=0xCBBDD4`), es decir escribe la transform
+  de interpolación en +0x44, **no** en +0x140. En elIPA no hay símbolo
+  `setInterpolationWorldTransform` y el watch sobre 0xCBBED0 (+0x140)
+  no registró escrituras: ese campo nunca se inicializa en nuestra
+  ejecución. No se ha fijado valor alguno.
+- Comando: `env IOS_DUMP_PREDICT=1 ... 11000000`;
+  `scripts/simbusca.py ... 'setInterpolationWorldTransform'`.
+- Salida: `PREDICT paso=9620085 body=0xCBBD90 dst=0xCBBDD4 val=0xBF800000`;
+  sin símbolo de setter; sin `WATCH` sobre +0x140. Sin alerta.
+- Estado: HECHO como nueva delimitación, **sin alerta**. Siguiente vía:
+  localizar el inlined constructor de btRigidBody que reserva +0x140 y
+  determinar por qué el HLE no lo ejecuta, sin inyectar valores. Se
+  conservan PNG 42038, optimización y gates.
+
+
 
 
 

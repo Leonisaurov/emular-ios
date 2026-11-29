@@ -257,7 +257,7 @@ func main() {
 				math.Float32frombits(m.Memoria.Leer32(0xBDDDC)),
 				m.Memoria.Leer32(0xAFFE0))
 		}
-		if dirRotura != 0 && pc == dirRotura && roturasVistas < 400 && (dirRotura != 0x2E7C || i > 9390000) && (dirRotura != 0x3A5DC || i > 18085000) && (dirRotura != 0x364C0 || i > 17300000) && (dirRotura != 0x147430 || i > 17352000) && (dirRotura != 0x3A5B8 || i < 9500000) && (dirRotura != 0x33864 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x362C8 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x3A5F4 || i > 24900000) {
+		if dirRotura != 0 && pc == dirRotura && roturasVistas < 400 && (dirRotura != 0x2E7C || i > 9390000) && (dirRotura != 0x3A5DC || i > 18085000) && (dirRotura != 0x364C0 || i > 17300000) && (dirRotura != 0x147430 || i > 17352000) && (dirRotura != 0x3A5B8 || i < 9500000) && (dirRotura != 0x33864 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x362C8 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x3A5F4 || i > 24900000) && (dirRotura != 0x3A5F8 || i > 24898000) && (dirRotura != 0x3A874 || i > 24903400) {
 			roturasVistas++
 			leer := func(dir uint32) string {
 				var b []byte
@@ -291,6 +291,41 @@ func main() {
 				math.Float32frombits(m.Memoria.Leer32(m.Registros.R[3])),
 				m.Memoria.Leer32(m.Registros.R[5]+0x1C8),
 				m.Memoria.Leer32(m.Memoria.Leer32(m.Registros.R[5]+0x1C8)+0x50))
+		}
+		if os.Getenv("IOS_DUMP_EVERY") != "" && i >= 24903680 && i <= 24903831 {
+			fmt.Printf("EVERY paso=%d pc=0x%X r0=0x%X r5=0x%X CPSR=0x%X\n", i, pc, m.Registros.R[0], m.Registros.R[5], m.Registros.CPSR)
+		}
+		if os.Getenv("IOS_DUMP_PATH") != "" && i > 24903600 && roturasVistas < 400 &&
+			(pc == 0x3A874 || pc == 0x3A878 || pc == 0x3A87C || pc == 0x3A880 || pc == 0x3A884 || pc == 0x3A88C || pc == 0x3A890 || pc == 0x3AA88) {
+			fmt.Printf("PATH paso=%d pc=0x%X op=0x%X r0=0x%X r5=0x%X CPSR=0x%X\n", i, pc, m.Memoria.Leer32(pc), m.Registros.R[0], m.Registros.R[5], m.Registros.CPSR)
+			roturasVistas++
+		}
+		if pc == 0x3A884 && os.Getenv("IOS_DUMP_COND") != "" && i > 24900000 && roturasVistas < 400 {
+			r4 := m.Registros.R[4]
+			fmt.Printf("COND paso=%d r4=0x%X n84=%d idx=%d CPSR=0x%X\n",
+				i, r4, m.Memoria.Leer32(r4+0x84), m.Registros.R[5], m.Registros.CPSR)
+			roturasVistas++
+		}
+		if pc == 0x3A860 && os.Getenv("IOS_DUMP_GET") != "" && i > 24900000 && roturasVistas < 400 {
+			r4 := m.Registros.R[4]
+			tbl := m.Memoria.Leer32(r4 + 0x88)
+			idx := m.Registros.R[5]
+			nom := ""
+			if tbl != 0 {
+				dir := m.Memoria.Leer32(tbl + idx*4)
+				var b []byte
+				for k := uint32(0); k < 24; k++ {
+					c := m.Memoria.Leer8(dir + k)
+					if c == 0 || c < 32 || c > 126 {
+						break
+					}
+					b = append(b, c)
+				}
+				nom = string(b)
+			}
+			fmt.Printf("GET paso=%d r4=0x%X n84=%d n7c=%d idx=%d nom=%q\n",
+				i, r4, m.Memoria.Leer32(r4+0x84), m.Memoria.Leer32(r4+0x7c), idx, nom)
+			roturasVistas++
 		}
 		if pc == 0x9CFC && os.Getenv("IOS_DUMP_RES") != "" && roturasVistas < 400 {
 			r := m.Registros.R[0]

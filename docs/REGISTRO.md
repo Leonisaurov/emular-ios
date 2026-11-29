@@ -22,10 +22,16 @@
   cambia el framebuffer. `make verificar`, `cdp-check.mjs` y `engine-check.mjs`
   (incluido `workers`) en verde en el puerto **8766** (el 8765 lo ocupa otro
   proyecto; autorizado por el usuario).
-- **Bloqueo**: la app no dispara la alerta de fin de nivel: la bola se detiene
-  en z=16.5 y la meta está en (2027.926,-605.332,78.629); falta propagar x/y
-  del acelerómetro al cuerpo. Forzar `_exit` o la posición sería inventar
-  comportamiento.
+- **Avance 2026-11-30**: dos bugs HLE reales corregidos — `_vsprintf` no
+  escribía los nombres de recursos (582–690 llamadas) y los eventos no
+  restauraban CPSR (el `beq` de `level_end_check` tomaba una rama falsa).
+  Con todos los flags la ejecución pasó de morir en `sio2ObjectLoad` (17,35 M)
+  a llegar a 26 M sin error y a 27,88 M con un frente nuevo en
+  `templateRender`; sin flags el PNG sigue 42038. Detalle al final.
+- **Bloqueo**: la app no dispara la alerta de fin de nivel: `BALLF` da
+  `loc=0.196,0,16.484` aunque el cuerpo tiene `vel=8.127607,0,0`, así que la
+  integración no propaga la velocidad al transform. Forzar `_exit` o la
+  posición sería inventar comportamiento.
 - **Referencia canónica (decisión del usuario 2026-11-30)**: adoptar el estado
   determinista `42038/0x929D18E4F0C0285`, PNG
   `02a26d56120dba78e3b42ab45e32997fb4e4553792f866dd2496117d05b2e74d`,
@@ -3069,3 +3075,27 @@
   caché; `fnv.Write` de la librería supera al bucle inline del compilador.
 - Estado: HECHO como evidencia negativa; no se adoptan. No se repitan sin una
   hipótesis nueva.
+
+### 2026-11-30 16:00 — Eventos HLE no restauraban CPSR: corrección real
+- Objetivo: explicar por qué `beq` en 0x3A87C toma la rama de "match" aunque
+  `cmp r0,#0` con r0=0x1C debía dar Z=0.
+- Hecho: `iniciarEvento4` guardaba R0–R15, PC, LR, SP y Thumb, pero **no CPSR**;
+  `FinalizarEvento` restauraba esos campos sin CPSR. El temporizador se
+  despacha justo después del `cmp`, y al volver dejaba el CPSR del propio
+  evento (`0x60000000`, Z=1), haciendo que `beq 0x3AA88` devolviera un puntero
+  nulo del resource. En ARM una excepción salva CPSR en SPSR y lo restaura al
+  volver: se añadió `cpsr` a `marcoEvento` y a `continuacion` y se restaura en
+  las tres ramas de `FinalizarEvento`.
+- Comando: `env IOS_DUMP_EVERY=1 ... build/ipaejecutar.cmp ... 26000000`;
+  `env IOS_DUMP_PATH=1 ... build/ipaejecutar.cpsr ... 26000000`;
+  `env IOS_OV_INFO=1 IOS_CALIB=8 IOS_PHYS_FLAG=1 IOS_VFP_DOUBLE=1
+  IOS_ACEL_NESTED=1 IOS_ACEL=10,0 build/ipaejecutar.cpsr ... 40000000`.
+- Salida: antes `PATH paso=24903830 pc=0x3A87C ... CPSR=0x60000000` y
+  `BADMEM pc=0x9D14 ... dir=0x40CCCCCD` a 24,90 M; después
+  `PATH paso=24994455 pc=0x3A87C ... CPSR=0x20000000` y ejecución limpia
+  hasta 26 M (`resultado=en-ejecucion`). A 27,88 M aparece un frente nuevo en
+  `templateRender` (`BADMEM pc=0xCDB8 ... dir=0x3F800000`, r6=1.0f donde
+  debía estar el window 0xBDBD0), aún sin alerta. Sin flags PNG canónico
+  `42038/0x929D18E4F0C0285`.
+- Estado: HECHO con corrección real y avance, **sin alerta**. Siguiente vía:
+  rastrear quién escribe 1.0f en el puntero de window de `templateRender`.

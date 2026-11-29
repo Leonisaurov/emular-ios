@@ -855,7 +855,7 @@ func (m *Maquina) iniciarEvento4(imp uint32, r0, r1, r2, r3 uint32, preserva boo
 		copy(vivos[:], m.Registros.R[:])
 		m.pilaMarcos = append(m.pilaMarcos, marcoEvento{
 			pc: m.Registros.R[15], lr: m.Registros.R[14], sp: m.Registros.R[13],
-			reg: vivos, thumb: m.CPU.Thumb, preserva: m.EventoPreserva,
+			reg: vivos, cpsr: m.Registros.CPSR, thumb: m.CPU.Thumb, preserva: m.EventoPreserva,
 		})
 	}
 	m.EventoPreserva = preserva
@@ -863,6 +863,7 @@ func (m *Maquina) iniciarEvento4(imp uint32, r0, r1, r2, r3 uint32, preserva boo
 	m.continuacion.lr = m.Registros.R[14]
 	m.continuacion.sp = m.Registros.R[13]
 	m.continuacion.thumb = m.CPU.Thumb
+	m.continuacion.cpsr = m.Registros.CPSR
 	copy(m.continuacion.reg[:], m.Registros.R[:])
 	m.EventoActivo = true
 	m.Registros.R[13] = m.pilaEvento - uint32(len(m.pilaMarcos))*0x4000

@@ -98,6 +98,7 @@ func marcosIniciales() map[string]string {
 type marcoEvento struct {
 	pc, lr, sp uint32
 	reg        [16]uint32
+	cpsr       uint32 // ARM guarda CPSR en SPSR al entrar en excepción y lo restaura al volver
 	thumb      bool
 	preserva   bool
 }
@@ -134,6 +135,7 @@ type Maquina struct {
 	continuacion   struct {
 		pc, lr, sp uint32
 		reg        [16]uint32
+		cpsr       uint32
 		thumb      bool
 	}
 	pilaEvento       uint32        // región de pila propia para el evento
@@ -328,6 +330,7 @@ func (m *Maquina) FinalizarEvento() {
 		m.Registros.R[15] = marco.pc
 		m.Registros.R[14] = marco.lr
 		m.Registros.R[13] = marco.sp
+		m.Registros.CPSR = marco.cpsr
 		m.CPU.Thumb = marco.thumb
 		m.CPU.SaltoSVC = marco.pc
 		m.EventoPreserva = marco.preserva
@@ -335,10 +338,12 @@ func (m *Maquina) FinalizarEvento() {
 	}
 	if m.EventoPreserva {
 		copy(m.Registros.R[:], m.continuacion.reg[:])
+		m.Registros.CPSR = m.continuacion.cpsr
 		m.CPU.Thumb = m.continuacion.thumb
 		m.CPU.SaltoSVC = m.continuacion.pc
 	} else {
 		copy(m.Registros.R[:], m.continuacion.reg[:])
+		m.Registros.CPSR = m.continuacion.cpsr
 		m.CPU.Thumb = m.continuacion.thumb
 		m.terminada = true
 	}

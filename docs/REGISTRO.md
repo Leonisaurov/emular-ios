@@ -36,11 +36,15 @@
   ejecuta con `IOS_PHYS_FLAG=1`, y el callback recibe el vector correcto,
   pero la bola sigue en (0,0,0) por la normalización interna de
   UIAcceleration.
-- **Siguiente vía concreta**: modelar el objeto `UIAccelerometer` con clase
-  Objective-C y selector `x/y/z` reales para que la normalización del
-  callback no escriba basura, y entonces dirigir la bola con el vector;
-  validar además en dispositivo si el estado del reloj (`47567 px`) es la
-  referencia correcta. El PNG de referencia sigue siendo
+- **Avance 2026-11-29 17:40**: los mensajes Objective-C `x/y/z` que el
+  callback envía al `UIAcceleration` ya se modelan y devuelven el vector
+  real (`R0=0x3F800000` para x=1.0), con test unitario. La bola sigue en
+  (0,0,0) incluso con física y vector activos: falta integrar el estado
+  interno del juego que consume la aceleración filtrada.
+- **Siguiente vía concreta**: localizar el destino de la aceleración filtrada
+  dentro de `update_physics` (0x8DC4) y alimentar la meta desde ahí, y
+  validar en dispositivo si el estado del reloj (`47567 px`) es la referencia
+  correcta. El PNG de referencia sigue siendo
   `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b`.
 
 ## Entradas
@@ -1871,3 +1875,33 @@
   permanente en el estado del juego. Siguiente vía: modelo de
   `UIAccelerometer`/`UIAcceleration` con selectores `x/y/z` y luego vector
   controlado hasta la meta, sin forzar `_exit` ni PC.
+
+### 2026-11-29 17:40 — UIAcceleration x/y/z modelado: vector real, bola aún quieta
+- Objetivo: que el callback `-accelerometer:didAccelerate:` reciba valores
+  reales en vez de basura y que la físicа los integre hasta la meta.
+- Hecho: con `IOS_BREAK_PC=0x5C3C` se midió el selector enviado por el IMP:
+  `sel="x"` sobre el receptor `0x1145BD0` (el `UIAcceleration` sintético).
+  Se añadió en `objc_msgSend` el caso `x/y/z` para ese receptor, que devuelve
+  los tres float32 del vector. Se añadió
+  `TestObjCAceleracionHLE`, que fija x=1, y=2, z=3. El callback ya devuelve
+  `R0=0x3F800000` (1.0) y escribe el vector filtrado en el propio struct.
+  Con `IOS_PHYS_FLAG=1`, `IOS_ACEL_NESTED=1`, `IOS_ACEL=1,0` y vector
+  controlado, la posición de `Sphere003` sigue en `(0,0,0)` a 10/12/14 M
+  pasos; con cadencia 8192 el juego ni alcanza a dibujar (`pixeles=0`).
+- Comando: `env IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1 IOS_ACEL=1,0
+  IOS_BREAK_PC=0x5C3C build/ipaejecutar.fis web/ipa-ref/manic2free.ipa
+  11000000`; ídem con `0x5C40`;
+  `tcr ... go test -p 1 ./maquina -run
+  'TestObjCAceleracionHLE|TestTemporizadorHLE' -v`;
+  `env IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1 IOS_ACEL=1,0 IOS_DEBUG_BALL=1
+  IOS_BALL_EVERY=2000000 build/ipaejecutar.fis web/ipa-ref/manic2free.ipa
+  16000000`.
+- Salida: BREAK 0x5C3C `sel="x"`; BREAK 0x5C40 `r0=0x3F800000`;
+  `--- PASS: TestTemporizadorHLE`, `--- PASS: TestObjCAceleracionHLE`;
+  `BALL paso=14000000 obj=0xCB4460 loc=0.000000,0.000000,0.000000`;
+  `framebuffer pixeles=64171 trama=0x67146111408752E1` por defecto.
+- Estado: HECHO con fidelidad HLE ampliada y test, **sin alerta de fin de
+  nivel**. `go test -p 1 ./...` y `make verificar` en verde;
+  `cdp-ui-draw.mjs` y `engine-check.mjs` en verde (19/19). No se ha forzado
+  `_exit`, PC ni la meta. Siguiente vía: seguir la aceleración filtrada
+  dentro de `update_physics`, que es donde se decide la integración real.

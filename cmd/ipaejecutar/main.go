@@ -179,9 +179,21 @@ func main() {
 		}
 		if dirRotura != 0 && pc == dirRotura && roturasVistas < 12 {
 			roturasVistas++
-			fmt.Printf("BREAK pc=0x%X paso=%d r0=0x%X r2=0x%X r5=0x%X [r5]=0x%X flagA20D4=0x%X ballx=%v bally=%v padx=%v pady=%v velaccel=%v turnaccel=%v uso=%d transport=%d tstart=%d acel=%v,%v,%v\n",
-				pc, i, m.Registros.R[0], m.Registros.R[2], m.Registros.R[5],
-				m.Memoria.Leer32(m.Registros.R[5]), m.Memoria.Leer32(0xA20D4),
+			leer := func(dir uint32) string {
+				var b []byte
+				for k := uint32(0); k < 32; k++ {
+					c := m.Memoria.Leer8(dir + k)
+					if c == 0 {
+						break
+					}
+					b = append(b, c)
+				}
+				return string(b)
+			}
+			sel1 := leer(m.Registros.R[1])
+			fmt.Printf("BREAK pc=0x%X paso=%d r0=0x%X r2=0x%X r3=0x%X r5=0x%X [r5]=0x%X sel=%q flagA20D4=0x%X ballx=%v bally=%v padx=%v pady=%v velaccel=%v turnaccel=%v uso=%d transport=%d tstart=%d acel=%v,%v,%v\n",
+				pc, i, m.Registros.R[0], m.Registros.R[2], m.Registros.R[3], m.Registros.R[5],
+				m.Memoria.Leer32(m.Registros.R[5]), sel1, m.Memoria.Leer32(0xA20D4),
 				math.Float32frombits(m.Memoria.Leer32(0xBDC9C)),
 				math.Float32frombits(m.Memoria.Leer32(0xBDCA0)),
 				math.Float32frombits(m.Memoria.Leer32(0xBDDD4)),

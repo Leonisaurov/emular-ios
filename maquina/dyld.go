@@ -263,6 +263,19 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 		}
 		switch selector {
+		case "x", "y", "z":
+			// UIAcceleration sintético creado para el callback del
+			// acelerómetro: el IMP de la app pregunta x/y/z por
+			// objc_msgSend y espera un float32 en R0.
+			if receptor == m.Memoria.Tamano()-0x300 {
+				desplazamiento := uint32(0)
+				if selector == "y" {
+					desplazamiento = 4
+				} else if selector == "z" {
+					desplazamiento = 8
+				}
+				m.Registros.R[0] = m.Memoria.Leer32(receptor + desplazamiento)
+			}
 		case "allTouches":
 			m.Registros.R[0] = m.Memoria.Tamano() - 0x800
 		case "count":

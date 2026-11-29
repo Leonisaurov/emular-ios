@@ -849,6 +849,31 @@ func TestTemporizadorHLE(t *testing.T) {
 	}
 }
 
+// TestObjCAceleracionHLE fija la semántica de los mensajes x/y/z que el
+// callback -accelerometer:didAccelerate: envía al UIAcceleration sintético.
+func TestObjCAceleracionHLE(t *testing.T) {
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	dir := m.Memoria.Tamano() - 0x300
+	for k, v := range []float32{1, 2, 3} {
+		m.Memoria.Escribir32(dir+uint32(k)*4, math.Float32bits(v))
+	}
+	for k, selector := range []string{"x", "y", "z"} {
+		selDir := uint32(0x800 + k*4)
+		for j, c := range selector+"\x00" {
+			m.Memoria.Escribir8(selDir+uint32(j), byte(c))
+		}
+		m.Registros.R[0] = dir
+		m.Registros.R[1] = selDir
+		if err := m.Llamar("_objc_msgSend"); err != nil {
+			t.Fatalf("%s: %v", selector, err)
+		}
+		if got := math.Float32frombits(m.Registros.R[0]); got != float32(k+1) {
+			t.Fatalf("%s = %v, esperado %d", selector, got, k+1)
+		}
+	}
+}
+
 func TestRecursosSobrevivenReinicio(t *testing.T) {
 	m := Nueva(0x10000)
 	m.CargarRecursos(map[string][]byte{"icon.png": {1, 2, 3}})

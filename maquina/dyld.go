@@ -27,6 +27,8 @@ var bienvenidaVista uint32 = 0
 
 var depurarMarco = os.Getenv("IOS_DEBUG_MARCO") != ""
 
+var relojEpoch = os.Getenv("IOS_RELOJ_EPOCH") == "1"
+
 var ovInfoHLE = os.Getenv("IOS_OV_INFO") == "1"
 
 var preservarVG = os.Getenv("IOS_PRESERVE_VG") == "1"
@@ -288,6 +290,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 		if uint64(dir)+8 <= uint64(m.Memoria.Tamano()) {
 			seg := m.Pasos / pasosPorSegundo
 			usec := (m.Pasos % pasosPorSegundo) * 1000000 / pasosPorSegundo
+			if relojEpoch {
+				seg += 1700000000 // tiempo de época real: nunca 0 al arrancar
+			}
 			m.Memoria.Escribir32(dir, uint32(seg))
 			m.Memoria.Escribir32(dir+4, uint32(usec))
 		}

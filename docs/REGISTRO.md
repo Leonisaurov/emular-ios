@@ -3565,6 +3565,24 @@
   la función 0x3C8A8 no devuelva 0; y revisar el guardián 0xAFF94.
   Se conservan PNG 42038, optimización y gates.
 
+### 2026-11-30 25:00 — Reloj con época real: tampoco rompe el NaN
+- Objetivo: probar que un `gettimeofday` con tiempo de época (como en un
+  dispositivo real, nunca 0 al arrancar) evita el cero de 0x3C8F0.
+- Hecho: `IOS_RELOJ_EPOCH=1` añade 1700000000 s a `tv_sec`; el global
+  `inicio` sigue en 0 y el resultado es idéntico: velocidad NaN y bola
+  en 3.872272. Por tanto el cero persistente no viene del valor base del
+  reloj sino del guardián 0xAFF94 y del estado VFP entre eventos. El flag
+  queda apagado por defecto; no se ha fijado velocidad ni posición.
+- Comando: `env IOS_RELOJ_EPOCH=1 IOS_TIMER_BXLR=1 IOS_TIMER_EVERY=16384
+  IOS_WELCOME=1 IOS_RELOJ=1 IOS_DIFFICULTY=2 IOS_OV_INFO=1 IOS_CALIB=8
+  IOS_PHYS_FLAG=1 IOS_VFP_DOUBLE=1 IOS_ACEL_NESTED=1 IOS_ACEL=10,0
+  ... 24000000`.
+- Salida: `BALLV ... vel=NaN,NaN,NaN`; `BALLF ... loc=3.872272,0,-1.134253`;
+  `ALERTA: 0`; sin `BADMEM` con bx lr. Sin alerta.
+- Estado: HECHO como duodécima vía negativa. Frente abierto: el guardián
+  0xAFF94 nunca inicializado y el estado VFP que cruza eventos. Se
+  conservan PNG 42038, optimización y gates.
+
 
 
 

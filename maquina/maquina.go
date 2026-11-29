@@ -74,6 +74,8 @@ var eventoLifo = os.Getenv("IOS_EVENTO_LIFO") == "1"
 
 var eventoPilaGrande = os.Getenv("IOS_EVENT_PILA") == "1"
 
+var eventosConAmbitos = os.Getenv("IOS_EVENT_SCOPES") == "1"
+
 // timerFisica entrega el acelerómetro anidado justo después del prólogo de
 // sio2PhysicRender (0x36D38): el marco C++ ya está completo y la continuación
 // no repite la función. Evita interrumpir el bucle de sio2ResourceGet.
@@ -116,6 +118,7 @@ func marcosIniciales() map[string]string {
 // marcoEvento guarda el marco de un evento interrumpido por otro (por ejemplo
 // el bucle de juego interrumpido por una muestra del acelerómetro).
 type marcoEvento struct {
+	imp        uint32 // IMP que abrió el ámbito; identifica el evento a cerrar
 	pc, lr, sp uint32
 	reg        [16]uint32
 	vf         [32]uint32 // s16..s31 son callee-saved en AAPCS; un evento no debe borrarlos
@@ -346,6 +349,39 @@ func baseHeap(imagen *loader.Imagen, tamano uint32) uint32 {
 // evento termina llevando el control al punto de salida de la app.
 func (m *Maquina) FinalizarEvento() {
 	if !m.EventoActivo {
+		return
+	}
+	if eventosConAmbitos {
+		// Pila de ámbitos: siempre se cierra el último IMP abierto, sea
+		// anidado o no. No hay marco "continuacion" separado ni bandera
+		// que decida qué evento termina.
+		n := len(m.pilaMarcos)
+		if n == 0 {
+			return
+		}
+		marco := m.pilaMarcos[n-1]
+		if depurarMarco {
+			fmt.Fprintf(os.Stderr, "POP-AMBITO paso=%d imp=0x%X r4=0x%X->0x%X prof=%d\n",
+				m.Pasos, marco.imp, m.Registros.R[4], marco.reg[4], n)
+		}
+		m.pilaMarcos = m.pilaMarcos[:n-1]
+		copy(m.Registros.R[:], marco.reg[:])
+		m.Registros.R[15] = marco.pc
+		m.Registros.R[14] = marco.lr
+		m.Registros.R[13] = marco.sp
+		m.Registros.CPSR = marco.cpsr
+		m.CPU.VF = marco.vf
+		m.CPU.Thumb = marco.thumb
+		m.CPU.SaltoSVC = marco.pc
+		m.EventoActivo = len(m.pilaMarcos) > 0
+		if n > 1 {
+			m.EventoPreserva = m.pilaMarcos[n-2].preserva
+		} else {
+			m.EventoPreserva = false
+		}
+		if !marco.preserva {
+			m.terminada = true
+		}
 		return
 	}
 	if n := len(m.pilaMarcos); n > 0 && (!eventoLifo || m.Registros.R[15] == m.eventoRetorno) {

@@ -863,6 +863,38 @@ func (m *Maquina) iniciarEvento4(imp uint32, r0, r1, r2, r3 uint32, preserva boo
 			m.Pasos, imp, m.Registros.R[15], r0, r1, r2, r3, m.Registros.R[4], m.Registros.R[5],
 			m.Registros.R[14], m.Registros.R[13], m.pilaEvento, m.EventoActivo)
 	}
+	if eventosConAmbitos {
+		// Un solo nivel de anidamiento: como la pila contiene también los
+		// ámbitos base, el límite es 2 (base + acelerómetro).
+		if m.EventoActivo && ((!acelAnidado && !touchAnidado) || len(m.pilaMarcos) > 1) {
+			return false
+		}
+		var vivos [16]uint32
+		copy(vivos[:], m.Registros.R[:])
+		m.pilaMarcos = append(m.pilaMarcos, marcoEvento{
+			imp: imp, pc: m.Registros.R[15], lr: m.Registros.R[14], sp: m.Registros.R[13],
+			reg: vivos, vf: m.CPU.VF, cpsr: m.Registros.CPSR,
+			thumb: m.CPU.Thumb, preserva: preserva,
+		})
+		if depurarMarco {
+			fmt.Fprintf(os.Stderr, "PUSH-AMBITO paso=%d imp=0x%X r4=0x%X prof=%d\n", m.Pasos, imp, m.Registros.R[4], len(m.pilaMarcos))
+		}
+		m.EventoPreserva = preserva
+		m.EventoActivo = true
+		saltoPila := uint32(0x4000)
+		if eventoPilaGrande {
+			saltoPila = 0x20000
+		}
+		m.Registros.R[13] = m.pilaEvento - uint32(len(m.pilaMarcos))*saltoPila
+		m.Registros.R[14] = m.eventoRetorno
+		m.Registros.R[0] = r0
+		m.Registros.R[1] = r1
+		m.Registros.R[2] = r2
+		m.Registros.R[3] = r3
+		m.CPU.Thumb = imp&1 != 0
+		m.Registros.R[15] = imp
+		return true
+	}
 	anidado := false
 	if m.EventoActivo {
 		// Sólo se permite un nivel de anidamiento (la muestra del

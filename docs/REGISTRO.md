@@ -3362,6 +3362,36 @@
   orden correcto (apilar/desapilar por IMP, no por bandera `terminada`).
   Todos los experimentos se conservan apagados por defecto.
 
+### 2026-11-30 22:00 — Pila de ámbitos por IMP implementada y medida
+- Objetivo: ejecutar el rediseño pedido: `iniciarEvento4` apila un ámbito
+  con su IMP y estado completo; `FinalizarEvento` siempre desapila el
+  último (`IOS_EVENT_SCOPES=1`), sin marco `continuacion` ni bandera que
+  decida el cierre.
+- Hecho: se implementó y se verificó que la pila está activa
+  (`PUSH-AMBITO .../ POP-AMBITO ...` con IMPs 0x709C, 0x7308 y 0x5C20).
+  La sonda fina mostró el verdadero mecanismo: el callback se entrega en
+  el trampolín 0x147428 (llamada a memset/memcpy) dentro de su propio
+  epílogo; al cerrar el ámbito anidado se restaura SP al del evento
+  exterior, pero `bx lr` vuelve a 0x5D00 y el `pop {r4,r5,r7,pc}` lee
+  entonces de la pila equivocada (0xB2C380). El problema no es qué ámbito
+  se cierra sino **en qué punto se entrega**: un SVC de biblioteca no es
+  un límite de función.
+- Comando: `env IOS_EVENT_SCOPES=1 IOS_WELCOME=1 IOS_RELOJ=1
+  IOS_DIFFICULTY=2 IOS_OV_INFO=1 IOS_CALIB=8 IOS_PHYS_FLAG=1
+  IOS_VFP_DOUBLE=1 IOS_ACEL_NESTED=1 IOS_ACEL=10,0 ... 40000000`;
+  ídem con `IOS_DUMP_R4=1 ... 23000000`.
+- Salida: `PUSH-AMBITO paso=21495808 imp=0x5C20 r4=0x1564E8 prof=2`,
+  `POP-AMBITO paso=21495956 imp=0x5C20 ... prof=2`,
+  `R4 ... 21495958 pc=0x147428 ep=false` →
+  `21495964 pc=0x3A874 r4=0xB2C380`;
+  `BADMEM pc=0x3A86C ... dir=0x10486E74` a 21,49 M (idéntico).
+- Estado: HECHO con rediseño implementado, **sin alerta ni bola en meta**.
+  El flag queda apagado por defecto. Única vía restante: no entregar el
+  callback en trampolines SVC de biblioteca, sino en un `bx lr` donde el
+  marco del llamador ya esté desmontado, y mantener frecuencia suficiente
+  para la integración. Se conservan optimización, PNG y gates.
+
+
 
 
 

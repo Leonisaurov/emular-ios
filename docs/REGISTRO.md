@@ -1338,3 +1338,32 @@
   más corto. Queda pendiente reparar el intérprete que debería
   llenar el buffer de índices (ahora se usan vértices en orden) y
   la terminación jugable. No se afirma que esté terminado/perfecto.
+
+### 2026-11-29 06:40 — Índices a cero: memcpy grande no es la solución
+- Objetivo: reparar la ruta que llena `GL_ELEMENT_ARRAY_BUFFER` para
+  retirar el triangle-soup.
+- Hecho: `0x3CE3C` llama a `_glGenBuffers` (`0x9F64C`), luego
+  `_glBindBuffer(0x8893, ...)` (`0x9F508`) y
+  `_glBufferData(0x8893, ...)` (`0x9F550`); el puntero de datos
+  (`object+0x4c`) apunta a memoria que nadie escribe en toda la
+  ejecución. Se encontró que `copiarMemoria` rechaza copias de más
+  de 4096 bytes: `MEMCPY RECHAZADO dst=0x6C90F6 src=0x6A69FA
+  n=11286`, `... n=11328`, `dst=0x5119B0 n=65536`, etc. Al subir el
+  límite a 1 MiB la app dejó de dibujar (`pixeles=0`) y se quedó en
+  `_mdct_butterflies` (decodificación de audio), así que el cambio
+  se revirtió: el límite bajo evitaba sobrescribir regiones vivas.
+  Se restauró también la instrumentación de arranque; el árbol
+  quedó limpio en el commit anterior.
+- Comando: `env IOS_DEBUG_MEMCPY=1 ... go run ./cmd/ipaejecutar ...
+  11000000` (con límite 4096 y con 1 MiB);
+  `env IOS_DEBUG_STUBIDX=1 ...`.
+- Salida: `STUBDIR 0x9F64C ... svc=634 simbolo=_glGenBuffers`;
+  diez `MEMCPY RECHAZADO` con n entre 4218 y 65536; con 1 MiB,
+  `framebuffer pixeles=0` y PC en `_mdct_butterflies`. Sin el
+  cambio, `framebuffer pixeles=62282`.
+- Estado: HECHO con evidencia de que ampliar `memcpy` globalmente
+  rompe la ejecución. Siguiente vía concreta: modelar esas copias
+  grandes como operaciones de descompresión/segmento (origen y
+  destino separados, sin solapar código), no como `memcpy` plano;
+  sólo entonces regenerar los índices y retirar el triangle-soup.
+  Emulador estable con dibujo 3D real y gates en verde.

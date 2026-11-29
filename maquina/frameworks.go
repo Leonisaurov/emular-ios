@@ -1,6 +1,9 @@
 package maquina
 
-import "sort"
+import (
+	"os"
+	"sort"
+)
 
 // EstadoHLE contiene el estado de los proveedores de framework. Es observable
 // en la instantánea y se usa para dar semántica real a las llamadas, no sólo
@@ -76,12 +79,15 @@ func nuevoEstadoHLE() EstadoHLE {
 		// registerDefaults: la app registra la dificultad; Apple devuelve 0
 		// para cualquier clave no registrada.
 		Defaults: map[string]uint32{
-			"difficulty": dificultadPorDefecto,
-			"calibmode":  calibracionGuardada,
+			"difficulty":     dificultadPorDefecto,
+			"calibmode":      calibracionGuardada,
+			"showed_welcome": bienvenidaVista,
 		},
 		Llamadas: make(map[string]int),
 	}
 }
+
+var cicloLanzamiento = os.Getenv("IOS_CICLO_LANZAMIENTO") == "1"
 
 // cicloUIKit es el orden canónico de los mensajes de ciclo de vida que UIKit
 // envía al delegate. Sólo se despachan los que el binario implementa.
@@ -130,6 +136,13 @@ func (e *EstadoHLE) IniciarUIKit() string {
 	e.Ciclo = nil
 	e.IndiceCiclo = 0
 	for _, selector := range cicloUIKit {
+		// En un lanzamiento real resign/terminate no se envían: sólo
+		// didFinishLaunching y didBecomeActive. Envía el juego al estado
+		// pausado y sio2PhysicRender deja de calcular dt (stepSimulation=0).
+		if cicloLanzamiento && (selector == "applicationWillResignActive:" ||
+			selector == "applicationWillTerminate:") {
+			continue
+		}
 		if _, ok := e.Metodos[mejorClase][selector]; ok {
 			e.Ciclo = append(e.Ciclo, selector)
 		}

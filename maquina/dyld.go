@@ -20,6 +20,11 @@ var dificultadPorDefecto uint32 = 3
 // salta la rama que lee la aceleración y comprueba las puertas.
 var calibracionGuardada uint32 = 8
 
+// Un dispositivo que ya pasó la pantalla de bienvenida guarda
+// showed_welcome=1. Con 0 (valor por defecto) la app muestra el howtoplay y
+// pone el resource en estado 2, por lo que stepSimulation recibe dt=0.
+var bienvenidaVista uint32 = 0
+
 var ovInfoHLE = os.Getenv("IOS_OV_INFO") == "1"
 
 var preservarVG = os.Getenv("IOS_PRESERVE_VG") == "1"
@@ -29,6 +34,9 @@ func init() {
 		if v, err := strconv.ParseUint(s, 10, 32); err == nil {
 			calibracionGuardada = uint32(v)
 		}
+	}
+	if os.Getenv("IOS_WELCOME") == "1" {
+		bienvenidaVista = 1
 	}
 	if s := os.Getenv("IOS_DIFFICULTY"); s != "" {
 		if v, err := strconv.ParseUint(s, 10, 32); err == nil {
@@ -358,6 +366,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 				clave = m.leerCadena(obj + 8)
 			}
 			m.HLE.Defaults[clave] = m.Registros.R[2]
+			if os.Getenv("IOS_DEBUG_DEFAULTS_SET") != "" {
+				fmt.Fprintf(os.Stderr, "DEFSET paso=%d clave=%q valor=%d lr=0x%X\n", m.Pasos, clave, m.Registros.R[2], m.Registros.R[14])
+			}
 		case "x", "y", "z":
 			// UIAcceleration.x/y/z son double: AAPCS devuelve el valor en
 			// R0/R1. El callback de la app hace `vmov d6,r0,r1`, así que

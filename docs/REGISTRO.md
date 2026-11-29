@@ -3124,3 +3124,27 @@
 - Estado: HECHO como delimitación, **sin meta ni alerta**. Siguiente vía:
   localizar quién calcula el argumento `r1` de `stepSimulation` y por qué
   sale 0 tras el primer cuadro (sin inyectar dt ni posición).
+
+### 2026-11-30 17:00 — La pantalla de bienvenida pause el juego
+- Objetivo: explicar el `dt=0` y el estado 2 del resource.
+- Hecho: `stepSimulation` (0x559B4) es llamado desde `sio2PhysicRender`
+  (LR=0x36D84) con `dt = r1/r2` calculado en 0x36D5C. Ese cálculo se salta
+  cuando el byte `[resource+0x40] != 1`. El watch mostró que ese byte pasa
+  de 1 a 2 a 9,83 M desde 0x36D18 (lr=0xDD8C), justo cuando
+  `setInteger:forKey:` escribe `showed_welcome=1`. Es la pantalla de
+  bienvenida/howtoplay del primer lanzamiento, que pone el juego en pausa.
+  Se añadió `IOS_WELCOME=1` para representar un dispositivo que ya la vio
+  (`showed_welcome=1` en `NSUserDefaults`, valor legítimo, sin inyectar
+  velocidad ni posición). El flag `IOS_CICLO_LANZAMIENTO=1` para no enviar
+  `applicationWillResignActive:` se probó y **no basta**: el paso a 2 viene
+  del propio código del juego, no del ciclo UIKit.
+- Comando: `env IOS_DEBUG_DEFAULTS_SET=1 IOS_RELOJ=1 IOS_DIFFICULTY=2 ... 12000000`;
+  `env IOS_WELCOME=1 IOS_RELOJ=1 IOS_DIFFICULTY=2 ... 30000000`.
+- Salida: `DEFSET paso=9832258 clave="showed_welcome" valor=1 lr=0xDD5C`;
+  `WATCH ... dir=0x1566D4 de=0x1 a=0x2 ... lr=0xDD8C`; con
+  `IOS_WELCOME=1` aparecen más llamadas con dt finito
+  (`STEP ... dt=0x3DD8E38D ... r4=0x1`) y `BALLF ... loc=0.784242,0,15.749854`
+  frente a `0.35,0,16.449` sin el flag.
+- Estado: HECHO con avance real, **sin alerta**. Siguiente vía: el patrón
+  de dt sigue siendo finito/0/0 en cada terna de `stepSimulation`; identificar
+  quién fija el estado del resource en 2 en esos puntos, sin falsificarlo.

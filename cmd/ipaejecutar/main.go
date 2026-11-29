@@ -351,6 +351,16 @@ func main() {
 			}
 			fmt.Printf("\n")
 		}
+		if pc == 0x36D5C && os.Getenv("IOS_DUMP_DIV") != "" && roturasVistas < 400 {
+			fmt.Printf("DIV paso=%d r1=0x%X r2=0x%X vf12=%08X vf14=%08X vf16=%08X\n",
+				i, m.Registros.R[1], m.Registros.R[2], m.CPU.VF[12], m.CPU.VF[14], m.CPU.VF[16])
+			roturasVistas++
+		}
+		if pc == 0x559B4 && os.Getenv("IOS_DUMP_STEP") != "" && roturasVistas < 400 {
+			fmt.Printf("STEP paso=%d dt=0x%X max=0x%X it=%d lr=0x%X r4=0x%X\n",
+				i, m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[14], m.Registros.R[4])
+			roturasVistas++
+		}
 		if i == 20000000 && os.Getenv("IOS_DUMP_BODY") != "" {
 			rb := m.Memoria.Leer32(m.Memoria.Leer32(0xCB4460+0x110) + 0x28)
 			fmt.Printf("BODY rb=0x%X rb10=", rb)

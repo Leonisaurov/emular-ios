@@ -41,10 +41,17 @@
   real (`R0=0x3F800000` para x=1.0), con test unitario. La bola sigue en
   (0,0,0) incluso con física y vector activos: falta integrar el estado
   interno del juego que consume la aceleración filtrada.
-- **Siguiente vía concreta**: localizar el destino de la aceleración filtrada
-  dentro de `update_physics` (0x8DC4) y alimentar la meta desde ahí, y
-  validar en dispositivo si el estado del reloj (`47567 px`) es la referencia
-  correcta. El PNG de referencia sigue siendo
+- **Avance 2026-11-29 18:20**: el rastro de datos del callback mostró que el
+  valor filtrado queda en `VF[12]` pero `vstr s14,[r3]` escribe `VF[14]` (0),
+  por desajuste de indexación VFP en la secuencia vcvt/vmla/vstr. Con reloj
+  HLE (monótono o incluso fijo a cero) el framebuffer es determinista
+  `47567/0xF430EB7395CB232C` (3/3 en ambos casos); sin reloj es
+  `64171`/`64487`. No se cambia el valor por defecto para conservar el PNG
+  de referencia.
+- **Siguiente vía concreta**: corregir la indexación de `VCVT.F32.F64`
+  respecto de `VSTR` con un test que use la secuencia real del callback, y
+  validar en dispositivo si el estado determinista del reloj (`47567 px`) es
+  la referencia correcta. El PNG de referencia sigue siendo
   `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b`.
 
 ## Entradas
@@ -1905,3 +1912,34 @@
   `cdp-ui-draw.mjs` y `engine-check.mjs` en verde (19/19). No se ha forzado
   `_exit`, PC ni la meta. Siguiente vía: seguir la aceleración filtrada
   dentro de `update_physics`, que es donde se decide la integración real.
+
+### 2026-11-29 18:20 — Rastro de datos: desajuste VFP y reloj determinista
+- Objetivo: seguir la aceleración filtrada hasta `update_physics` y resolver
+  el framebuffer no determinista sin perder la referencia.
+- Hecho: con capstone se vio que el callback filtra x/y/z con
+  `vcvt.f64.f32` → `vmla.f64` → `vcvt.f32.f64` → `vstr s14,[r3]` y guarda en
+  `window+0x1B8+0x14`. La instrumentación en runtime mostró que, al llegar a
+  `0x5C80` (`vstr s14,[r3]`), el banco VFP tiene el valor calculado en
+  `VF[12]` mientras que la instrucción escribe `VF[14]`, que vale 0: por eso
+  la aceleración filtrada que lee el juego es cero y la bola no se mueve.
+  Se descartó que el mensaje `x/y/z` o el guardián `0xAFF64` fueran la causa
+  (ambos ya miden correcto). Respecto al reloj: `_gettimeofday` sin semántica
+  deja memoria sin inicializar y da `64171`/`64487`; con tiempo monótono
+  (`IOS_RELOJ=1`) o con `timeval` fijo a cero (`IOS_RELOJ=0`) el resultado es
+  `47567/0xF430EB7395CB232C` en 3/3 ejecuciones de 30 M. Se mantiene el
+  comportamiento por defecto para no cambiar la imagen de referencia.
+- Comando: `/data/home/Develop/.tmp/capstone-venv/bin/python scripts/descap.py
+  web/ipa-ref/manic2free.ipa 0x5CD8 0x5E20`;
+  `env IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1 IOS_ACEL=1,1
+  IOS_BREAK_PC=0x5C80 build/ipaejecutar.fis web/ipa-ref/manic2free.ipa
+  11000000`; `for i in 1 2 3; do env IOS_RELOJ=0 build/ipaejecutar.reloj
+  web/ipa-ref/manic2free.ipa 30000000 | grep '^framebuffer'; done`.
+- Salida: al llegar a 0x5C80, `VF[12]=1`, `VF[14]=0`, `m3=0,0,0`;
+  `IOS_RELOJ=0` → tres veces `framebuffer pixeles=47567
+  trama=0xF430EB7395CB232C`. Sin flags, la imagen mayoritaria sigue siendo
+  `64171/0x67146111408752E1`.
+- Estado: HECHO como diagnóstico; **sin alerta de fin de nivel**. No se ha
+  cambiado el reloj por defecto ni forzado estado, PC o salida. Siguiente
+  vía: test unitario de la secuencia VFP real que fije la indexación de
+  `VCVT.F32.F64` frente a `VSTR`, y validar en dispositivo cuál de los dos
+  estados (`64171` u `47567`) es la referencia correcta.

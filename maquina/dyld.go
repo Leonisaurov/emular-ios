@@ -16,7 +16,8 @@ var (
 	// El reloj HLE se activa con IOS_RELOJ=1: con él el juego cambia de estado
 	// y el framebuffer difiere del de referencia, así que no se habilita por
 	// defecto hasta verificar qué versión refleja mejor la app real.
-	relojHLE = os.Getenv("IOS_RELOJ") == "1"
+	relojHLE  = os.Getenv("IOS_RELOJ") == "1"
+	relojCero = os.Getenv("IOS_RELOJ") == "0"
 )
 
 const svcScanf uint32 = 0x303
@@ -212,7 +213,16 @@ func (m *Maquina) Llamar(simbolo string) error {
 	}
 	switch simbolo {
 	case "_gettimeofday":
-		if !relojHLE {
+		if !relojHLE && !relojCero {
+			return nil
+		}
+		if relojCero {
+			dir := m.Registros.R[0]
+			if uint64(dir)+8 <= uint64(m.Memoria.Tamano()) {
+				m.Memoria.Escribir32(dir, 0)
+				m.Memoria.Escribir32(dir+4, 0)
+			}
+			m.Registros.R[0] = 0
 			return nil
 		}
 		// struct timeval { tv_sec, tv_usec } sobre la dirección de R0. Sin

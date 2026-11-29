@@ -2842,6 +2842,27 @@
 - Estado: HECHO como delimitación, **sin meta ni alerta**. La conversión
   del bloque u0 exige reimplementar el tokenizador nativo de sio2, una
   tarea mayor; queda registrada como vía concreta, no resuelta.
+
+### 2026-11-30 11:00 — Calibración real del juego tampoco desbloquea
+- Objetivo: usar los selectores reales del delegate (`calibclick:`,
+  `firstcalib`) como evento UIKit normal, en vez de fijar defaults.
+- Hecho: se añadió `Maquina.DispararAccion` y `IOS_ACTION` en el arnés para
+  enviar esos selectores al delegate real sin anidamiento. Con
+  `calibmode=8`, física, VFP doble, eventos anidados y vector 10,0, ambas
+  acciones se entregan (`ACCION enviada=...`), pero la ejecución sigue
+  fallando en 18,08 M en `sio2StringCmp` con `pixeles=42038` y sin
+  movimiento de la bola. Es decir, la calibración del juego no sustituye a
+  la conversión pendiente del bloque `u0(...)`. No se ha forzado estado.
+- Comando: `env IOS_ACTION=calibclick: IOS_ACTION_STEP=1000000 IOS_CALIB=8
+  IOS_PHYS_FLAG=1 IOS_VFP_DOUBLE=1 IOS_ACEL_NESTED=1 IOS_ACEL=10,0
+  build/ipaejecutar.action web/ipa-ref/manic2free.ipa 20000000`;
+  ídem con `IOS_ACTION=firstcalib`.
+- Salida: `ACCION enviada=calibclick: paso=1000000`,
+  `framebuffer pixeles=42038 trama=0x929D18E4F0C0285`,
+  `pasos=18088263 ... sio2StringCmp ... error=acceso a memoria fuera de
+  rango`; mismo resultado con `firstcalib`. Gates en verde.
+- Estado: HECHO como vía negativa, **sin meta ni alerta**. Sigue abierta la
+  reimplementación del tokenizador nativo de sio2 para `u0(...)`.
 - Comando: `env IOS_BREAK_PC=0x3A5F8 build/ipaejecutar.get
   web/ipa-ref/manic2free.ipa 16000000`;
   `grep '^BREAK' ... | sed -E 's/.*nom=("[^"]*").*/\1/' | sort | uniq -c`.

@@ -37,6 +37,8 @@ var (
 	tocX, tocY    float32
 	tocCada       int
 	tocMovimiento bool
+	accion        string
+	accionPaso    int
 )
 
 func init() {
@@ -61,6 +63,15 @@ func init() {
 	if s := os.Getenv("IOS_TOUCH_EVERY"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
 			tocCada = n
+		}
+	}
+	if s := os.Getenv("IOS_ACTION"); s != "" {
+		accion = s
+		accionPaso = 1000000
+	}
+	if s := os.Getenv("IOS_ACTION_STEP"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			accionPaso = n
 		}
 	}
 	if s := os.Getenv("IOS_WATCH_ADDR"); s != "" {
@@ -197,6 +208,13 @@ func main() {
 	spInicial := m.Registros.R[13]
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
+		if accion != "" && i == accionPaso {
+			if err := m.DispararAccion(accion); err != nil {
+				fmt.Printf("ACCION error=%v\n", err)
+			} else {
+				fmt.Printf("ACCION enviada=%s paso=%d\n", accion, i)
+			}
+		}
 		if tocCada > 0 && i > 0 && i%tocCada == 0 {
 			if tocMovimiento {
 				_ = m.EnviarToqueMovimiento(tocX, tocY)

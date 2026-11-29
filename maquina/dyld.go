@@ -870,6 +870,22 @@ func (m *Maquina) iniciarEvento4(imp uint32, r0, r1, r2, r3 uint32, preserva boo
 	return true
 }
 
+// DispararAccion envía un selector propio del delegate por el ciclo UIKit
+// normal (sin anidamiento), con el delegate real como receptor.
+func (m *Maquina) DispararAccion(selector string) error {
+	if !m.HLE.UIActiva || m.EventoActivo {
+		return nil
+	}
+	imp := m.HLE.Metodos[m.HLE.Delegate][selector]
+	if imp == 0 {
+		return fmt.Errorf("selector %q no existe en %s", selector, m.HLE.Delegate)
+	}
+	if !m.iniciarEvento(imp, m.HLE.Delegado, m.direccionCadena(selector), 0, false) {
+		return fmt.Errorf("no se pudo despachar %q", selector)
+	}
+	return nil
+}
+
 // DespacharEventoTemporizador entrega el callback de acelerómetro programado
 // por la app cuando el temporizador HLE está activo.
 func (m *Maquina) DespacharEventoTemporizador() bool {

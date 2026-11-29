@@ -2222,3 +2222,28 @@
 - Estado: HECHO como localización, **sin alerta ni meta**. Siguiente vía:
   identificar los tres punteros leídos y la operación VFP que les escribió
   NaN. No se ha falsificado velocidad ni posición.
+
+### 2026-11-29 23:50 — Los tres punteros y el efecto de VFP doble
+- Objetivo: identificar los tres punteros de `ldr rX,[rX]` y corregir el NaN.
+- Hecho: con `IOS_BREAK_PC=0x2E7C` y filtro de paso se capturaron los
+  punteros de la copia que falla: `r1=0x4125A84`, `r2=0x4125A80`,
+  `r3=0x4125A7C` (pila del evento); inmediatamente antes, otra copia leía
+  `0xCB64C4/0xCB64D4/0xCB64E4`, un struct de heap cuyo primer campo vale
+  0xFFFFFFFF. Con `IOS_VFP_DOUBLE=1` (la corrección de `vldr dN` ya
+  implementada y probada en unitario) la velocidad del cuerpo deja de ser
+  NaN y pasa a `0,0,0`: el NaN venía de los literales dobles que antes no se
+  cargaban. Sin embargo, sin fuerza aplicada la bola sigue en (0,0,0).
+- Comando: `env IOS_BREAK_PC=0x2E7C IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1
+  IOS_ACEL=1,0 build/ipaejecutar.vel web/ipa-ref/manic2free.ipa 10000000`;
+  `env IOS_VFP_DOUBLE=1 IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1 IOS_ACEL=1,0
+  IOS_DEBUG_BALL=1 IOS_BALL_EVERY=2000000 build/ipaejecutar.vel
+  web/ipa-ref/manic2free.ipa 16000000`.
+- Salida: `BREAK ... paso=9399236 r1=0x4125A84 r2=0x4125A80
+  r3=0x4125A7C ... [r5]=0xFFFFFFFF`; con VFP doble
+  `BALLV paso=10000000 ... vel=0,0,0`, `BALLF ... loc=0.000000,0.000000,
+  0.000000`. Gates en verde.
+- Estado: HECHO con causa del NaN corregida (VFP doble, ya con test), **sin
+  movimiento ni alerta**. Siguiente vía: encontrar por qué la aceleración
+  filtrada no genera velocidad. No se ha inyectado velocidad ni cambiado la
+  posición desde la HLE. La validación del estado canónico requiere
+  dispositivo real, no disponible aquí.

@@ -1553,3 +1553,24 @@
   · F430EB7395CB232C`. `go test -p 1 ./...`, `make verificar`,
   `cdp-check.mjs` y `engine-check.mjs` en verde; `web/sonda.wasm`
   regenerado. Sigue sin terminación jugable: el IPA es un bucle.
+
+### 2026-11-29 10:50 — El IPA no alcanza la alerta de fin de nivel
+- Objetivo: comprobar si existe una terminación jugable observable sin
+  forzar `_exit` ni PC.
+- Hecho: el delegate implementa `alertView:clickedButtonAtIndex:`
+  (`0x5DFC`) y atiende botones de reintentar, menú y siguiente nivel;
+  la alerta se mostraría con textos «You Beat the Goal Time!» /
+  «You Missed the Goal Time - Try Again». La instrumentación de
+  selectores durante 11M pasos no registró ningún mensaje con
+  `alert` ni `show`: la bola no llega a la meta en la ejecución
+  actual, así que la app nunca decide terminar el nivel. Forzar la
+  alerta o `_exit` sería inventar un evento del juego; se descartó.
+- Comando: inspección de símbolos y `env IOS_DEBUG_SELS=1 tcr ...
+  go run ./cmd/ipaejecutar ... 11000000`.
+- Salida: sin líneas `SEL`; estado estable `framebuffer pixeles=64171
+  trama=0x67146111408752E1`, `resultado=en-ejecucion`.
+- Estado: HECHO con evidencia: no hay transición de fin de nivel
+  alcanzable en esta ejecución. La terminación sigue siendo el único
+  frente abierto y requiere reproducir la jugabilidad real (bola
+  llegando a la meta), no un parche de salida. No se afirma
+  terminado/perfecto.

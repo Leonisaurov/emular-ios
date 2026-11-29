@@ -61,9 +61,15 @@
   no ejecuta datos, pero cae en 0xE474 con acceso fuera de rango. La
   referencia canónica sigue siendo 64171 (PNG b072…); 47567 exige reloj real
   y 64588 exige VFP doble, sin validación en dispositivo.
-- **Siguiente vía concreta**: depurar el puntero inválido que se lee en
-  0xE474 con VFP doble/física/acelerómetro activos. El PNG de referencia
-  sigue siendo `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b`.
+- **Avance 2026-11-29 20:40**: el acceso inválido con todos los flags está
+  localizado en 0xE470 (`str sl,[r3]`), con `r3=0x616C7073` ("spla" de
+  "splash"): la app usa bytes de una cadena como puntero, por divergencia de
+  estado con VFP doble. No es una instrucción mal decodificada ni un fallo
+  HLE puntual; no se ha falsificado estado para sortearlo.
+- **Siguiente vía concreta**: seguir el ivar que debería contener un objeto
+  en la ruta `splash` de `templateLoading` y por qué contiene "splash". El
+  PNG de referencia sigue siendo
+  `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b`.
 
 ## Entradas
 
@@ -2020,3 +2026,34 @@
   puntero inválido leído en 0xE474. Respecto a la referencia: 64171 es el
   estado canónico exigido; 47567 (reloj) y 64588 (VFP doble) no pueden
   validarse sin dispositivo, así que no se adoptan.
+
+### 2026-11-29 20:40 — Puntero inválido de 0xE474 localizado en la ruta splash
+- Objetivo: localizar el acceso fuera de rango que queda con VFP doble,
+  física y acelerómetro activos, tras corregir la corrupción de `__TEXT`,
+  y verificar si la bola llega a la meta.
+- Hecho: capstone sitúa la secuencia en 0xE46C..0xE474
+  (`ldr r3,[r3]`, `str sl,[r3]`). El arnés con `IOS_BREAK_PC=0xE470`
+  capturó el estado del paso que falla; el resumen muestra PC 0xE474 porque
+  ya se había avanzado. `r3=0x616C7073` son los bytes `spla` de la cadena
+  "splash", y `r1` apunta a `sel="splash"`: la app toma una cadena donde
+  esperaba un puntero a objeto, en la ruta `templateLoading`/`splash`. No
+  es una decodificación errónea (la instrucción es válida) ni una escritura
+  HLE fuera de rango corregible con una guarda puntual: es divergencia del
+  estado de la app al activar VFP doble. No se ha inventado el objeto ni
+  forzado la meta.
+- Comando: `/data/home/Develop/.tmp/capstone-venv/bin/python scripts/descap.py
+  web/ipa-ref/manic2free.ipa 0xE440 0xE4A0`;
+  `env IOS_VFP_DOUBLE=1 IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1 IOS_ACEL=1,0
+  IOS_BREAK_RANGE=0xE470,0xE480 build/ipaejecutar.fix
+  web/ipa-ref/manic2free.ipa 16000000`;
+  ídem con `IOS_BREAK_PC=0xE470`.
+- Salida: `RANGO pc=0xE470 paso=15555136 ...`; fallo
+  `pasos=15555136 pc=0x0000E474 opcode=0xE5963000 ... error=acceso a
+  memoria fuera de rango`. BREAK en 0xE470 `paso=15555136 r0=0x0 r2=0x0
+  r3=0x616C7073 ... sel="splash" r4=0xBDE2C r6=0xBDE24`.
+  Sin flags, tres ejecuciones de 30 M dieron `64171/0x67146111408752E1`.
+- Estado: HECHO como localización, **sin alerta de fin de nivel**. `make
+  verificar`, `cdp-ui-draw.mjs` (ok, 64171 → 47567 con toque) y
+  `engine-check.mjs` (19/19) en verde. La referencia sigue siendo 64171;
+  no hay dispositivo para validar 47567/64588. Siguiente vía: rastrear el
+  ivar de `templateLoading` que recibe la cadena "splash" en vez del objeto.

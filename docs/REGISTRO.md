@@ -1264,3 +1264,40 @@
 - Estado: HECHO. En `http://127.0.0.1:8765/` basta con pulsar
   «IPA / ARRANQUE» → «Usar IPA de referencia local» → «Ejecutar hasta
   dibujar» para ver el framebuffer 3D real sin seleccionar archivos.
+
+### 2026-11-29 05:00 — Render en el teléfono, toques y avance interactivo
+- Objetivo: reutilizar el teléfono modelado como superficie de render,
+  hacerlo interactivo y reactivo, y verificar de verdad qué dibuja.
+- Hecho: se añadió `motor.trama()` con el framebuffer RGBA completo y se
+  pinta en un `<canvas id="phone-frame">` dentro de `#phone-screen`,
+  con `object-fit: contain`, encima de la rejilla de apps (que se oculta
+  con `.home[hidden]`). La miniatura 32x48 del debugger se mantiene.
+  `glViewport` puede reducir el ancho sin reasignar el buffer, así que
+  `trama()` recorta a `ancho*alto*4`; sin ese recorte fallaba el
+  `ImageData`. Se añadió caché por `(trama_hash_hex,pixeles)` para no
+  decodificar 350 KB en cada actualización. Se añadió `motor.tocar(x,y)`
+  y `Maquina.EnviarToque`, que entregan un toque UIKit real con las
+  coordenadas del framebuffer; el canvas del teléfono traduce
+  `pointerdown` (con la escala de `object-fit`) y ejecuta 200k pasos.
+  Botón «Avanzar 1 M pasos» para seguir la partida. Herramienta
+  `IOS_DUMP_PNG`/`IOS_FBCOLORS` en el arnés nativo para inspeccionar
+  el framebuffer con la herramienta de lectura de imágenes.
+- Comando: `env IOS_DUMP_PNG=... tcr ... go run ./cmd/ipaejecutar ...
+  11000000`; `env IOS_FBCOLORS=1 ...`;
+  `node /home/rocky/Develop/.tmp/ios-avance.dO8Moc/cdp-ui-shortcut.mjs`.
+- Salida: `PNG ... 358x247`, `FBCOLOR [0 0 0 0] 130711`,
+  `FBCOLOR [255 255 255 255] 22889`: el framebuffer real es un único
+  triángulo blanco sobre fondo transparente; la captura del teléfono
+  lo muestra. CDP: `TELEFONO {"hidden":false,"vivos":22889,"home":true}`;
+  `SEGUIR_ANTES pasos=10999973` → `SEGUIR_DESPUES pasos=11999930`;
+  `TRAS_TOQUE ... log:"...[UI] toque 340,100 -> app"`. La imagen
+  revisitada por CDP confirma el triángulo en la pantalla del teléfono.
+  `node --check`, `go test -p 1 ./...`, `cdp-check.mjs` y
+  `engine-check.mjs` en verde.
+- Estado: HECHO con una verdad incómoda: lo que se ve en el teléfono es
+  exactamente lo que la app ha dibujado (un triángulo), no una escena
+  completa. La web ya es visible, interactuable y reactiva, con caché
+  para evitar repintados. Siguiente vía: investigar por qué la app
+  rasteriza un solo triángulo pese a 2511 `glDrawArrays` y 15903
+  `glDrawElements`, partiendo del color blanco y del buffer de índices
+  real. No se afirma que esté terminado/perfecto.

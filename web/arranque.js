@@ -17,6 +17,9 @@
   var logLimpio = false;
   var falloActivo = false;
   var motor = null;
+  var ipaRenderActiva = false;
+  var motorOcupado = false;
+  var ultimaTramaTelefono = "";
   var estado = null;
   var eventosVistos = 0;
   var REGISTROS = [
@@ -264,6 +267,31 @@
     });
   }
 
+  // Pinta el framebuffer completo del IPA sobre la pantalla del teléfono
+  // del launcher, reutilizando el dispositivo modelado en lugar de añadir
+  // otra vista. El canvas del debugger sigue mostrando la miniatura 32x48.
+  function pintarTramaTelefono() {
+    var lienzo = el("phone-frame");
+    if (!lienzo || !motor || typeof motor.trama !== "function") { return; }
+    var crudo = motor.trama();
+    if (typeof crudo !== "string" || crudo.indexOf("error:") === 0) { return; }
+    var trama = JSON.parse(crudo);
+    if (!trama.datos || !trama.ancho || !trama.alto) { return; }
+    var binario = atob(trama.datos);
+    var pixeles = new Uint8ClampedArray(binario.length);
+    for (var i = 0; i < binario.length; i++) pixeles[i] = binario.charCodeAt(i);
+    if (pixeles.length !== trama.ancho * trama.alto * 4) { return; }
+    if (lienzo.width !== trama.ancho || lienzo.height !== trama.alto) {
+      lienzo.width = trama.ancho;
+      lienzo.height = trama.alto;
+    }
+    lienzo.getContext("2d").putImageData(
+      new ImageData(pixeles, trama.ancho, trama.alto), 0, 0);
+    lienzo.hidden = false;
+    var inicio = el("home-screen");
+    if (inicio) inicio.hidden = true;
+  }
+
   function pintarTrama(estado) {
     var lienzo = el("gl-frame");
     var etiqueta = el("gl-trama");
@@ -287,6 +315,13 @@
     if (etiqueta) {
       etiqueta.textContent = (estado.pixeles || 0) + " px · " +
         (estado.trama_hash_hex || ((estado.trama_hash || 0) >>> 0).toString(16).toUpperCase());
+    }
+    if (ipaRenderActiva && estado.pixeles > 0) {
+      var clave = (estado.trama_hash_hex || "") + ":" + estado.pixeles;
+      if (clave !== ultimaTramaTelefono) {
+        ultimaTramaTelefono = clave;
+        pintarTramaTelefono();
+      }
     }
   }
 
@@ -385,7 +420,13 @@
      ["btn-reiniciar", function () {
         if (!motor) return;
         eventosVistos = 0;
-        aplicarEstado(motor.reiniciar());
+        ipaRenderActiva = false;
+         ipaCargada = false;
+         var marco = el("phone-frame");
+         if (marco) marco.hidden = true;
+         var inicio = el("home-screen");
+         if (inicio) inicio.hidden = false;
+         aplicarEstado(motor.reiniciar());
         logLine("SYS", "máquina reiniciada");
      }]
     ].forEach(function (par) {
@@ -406,6 +447,7 @@
       var respuesta = typeof crudo === "string" ? JSON.parse(crudo) : crudo;
       aplicarEstado(typeof crudo === "string" ? crudo : JSON.stringify(crudo));
       ipaCargada = true;
+      ipaRenderActiva = true;
       setText("ipa-estado", nombre + " · " + (respuesta.recursos || 0) + " recursos");
       setText("selected-app", nombre.replace(/\.ipa$/i, ""));
       setText("selected-bundle", "IPA local");
@@ -458,6 +500,8 @@
       if (!ipaCargada) { setText("ipa-estado", "carga un IPA primero"); return; }
       var progreso = el("progreso-ipa");
       if (progreso) progreso.value = 0;
+      motorOcupado = true;
+      try {
       for (var lote = 1; lote <= 12; lote++) {
         var texto = motor.ejecutar(1000000);
         if (typeof texto !== "string" || texto.indexOf("error:") === 0) {
@@ -473,8 +517,42 @@
       }
       setText("ipa-estado", (estado.pixeles || 0) + " px · trama " +
         (estado.trama_hash_hex || ((estado.trama_hash || 0) >>> 0).toString(16).toUpperCase()));
+      } finally { motorOcupado = false; }
     }
     if (botonDibujar) botonDibujar.addEventListener("click", dibujarIPA);
+
+    var botonSeguir = el("btn-seguir-ipa");
+    if (botonSeguir) botonSeguir.addEventListener("click", function () {
+      if (!motor || !ipaCargada || motorOcupado) return;
+      motorOcupado = true;
+      try {
+        aplicarEstado(motor.ejecutar(1000000));
+        logLine("IPA", "avance 1M · " + (estado.pasos || 0) + " pasos");
+      } finally { motorOcupado = false; }
+    });
+
+    // Toque sobre la pantalla del teléfono: se traduce a coordenadas del
+    // framebuffer y se entrega a la app por el mismo camino UIKit.
+    var marco = el("phone-frame");
+    if (marco) marco.addEventListener("pointerdown", function (evento) {
+      if (!motor || motorOcupado || !ipaRenderActiva || typeof motor.tocar !== "function") return;
+      var rect = marco.getBoundingClientRect();
+      var escala = Math.min(rect.width / marco.width, rect.height / marco.height);
+      if (!escala) return;
+      var ancho = marco.width * escala;
+      var alto = marco.height * escala;
+      var x = (evento.clientX - rect.left - (rect.width - ancho) / 2) / escala;
+      var y = (evento.clientY - rect.top - (rect.height - alto) / 2) / escala;
+      x = Math.max(0, Math.min(marco.width - 1, x));
+      y = Math.max(0, Math.min(marco.height - 1, y));
+      var enviado = motor.tocar(x, y);
+      if (typeof enviado === "string" && enviado.indexOf("error:") === 0) {
+        fallar(enviado);
+        return;
+      }
+      aplicarEstado(motor.ejecutar(200000));
+      logLine("UI", "toque " + Math.round(x) + "," + Math.round(y) + " -> app");
+    });
   }
 
   /* ---------- Hilos reales con Web Workers + SharedArrayBuffer ---------- */

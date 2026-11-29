@@ -231,8 +231,8 @@ func (m *Maquina) Llamar(simbolo string) error {
 		case "objectAtIndex:":
 			m.Registros.R[0] = m.Memoria.Tamano() - 0x7C0
 		case "locationInView:", "previousLocationInView:":
-			m.Registros.R[0] = math.Float32bits(340)
-			m.Registros.R[1] = math.Float32bits(100)
+			m.Registros.R[0] = math.Float32bits(m.TocX)
+			m.Registros.R[1] = math.Float32bits(m.TocY)
 		case "tapCount":
 			m.Registros.R[0] = 1
 		case "alloc":
@@ -694,6 +694,25 @@ func (m *Maquina) DespacharEventoTemporizador() bool {
 	m.Diag.Evento("hle", fmt.Sprintf("temporizador %s -> %s IMP 0x%X",
 		m.HLE.Temporizador, selector, imp))
 	return true
+}
+
+// EnviarToque entrega un toque con coordenadas del framebuffer a la vista
+// OpenGL real, usando el mismo camino que el toque inicial de la app.
+func (m *Maquina) EnviarToque(x, y float32) error {
+	if !m.HLE.UIActiva || m.HLE.VistaObjeto == 0 || m.EventoActivo {
+		return nil
+	}
+	imp := m.HLE.Metodos[m.HLE.Vista]["touchesEnded:withEvent:"]
+	if imp == 0 {
+		return fmt.Errorf("sin touchesEnded:withEvent: en %s", m.HLE.Vista)
+	}
+	m.TocX, m.TocY = x, y
+	m.ToquesUIKit = true
+	if !m.iniciarEvento(imp, m.HLE.VistaObjeto, m.direccionCadena("touchesEnded:withEvent:"), 0, false) {
+		return fmt.Errorf("no se pudo iniciar el evento de toque")
+	}
+	m.Diag.Evento("hle", fmt.Sprintf("toque UIKit en %.0f,%.0f", x, y))
+	return nil
 }
 
 // despacharToquesUIKit entrega touchesEnded de UIKit a la vista OpenGL.

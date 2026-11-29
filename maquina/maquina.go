@@ -87,6 +87,7 @@ type Maquina struct {
 	UltimoError string
 	terminada   bool
 	ToquesUIKit bool
+	TocX, TocY  float32 // coordenadas del toque UIKit entregado por la UI
 }
 
 // Instantanea es la serialización canónica del estado observable.
@@ -178,6 +179,8 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.heap = baseHeap(m.Imagen, m.Memoria.Tamano()) // tras los segmentos, nunca sobre el código
 	m.UltimoError = ""
 	m.terminada = false
+	m.ToquesUIKit = false
+	m.TocX, m.TocY = 340, 100
 	m.CPU = cpu.NuevoInterpretador(m.Registros, m.Memoria, m.Diag)
 	m.CPU.AlSVC = m.atenderSVC
 	m.CPU64 = aarch64.Nueva(m.Memoria)

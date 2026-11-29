@@ -187,6 +187,39 @@ func main() {
 		}
 		return estado()
 	}))
+	// trama entrega el framebuffer completo (RGBA) para pintarlo en la
+	// pantalla del teléfono del propio launcher, no en un canvas aparte.
+	motor.Set("trama", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		datos := maq.HLE.Framebuffer
+		if maq.HLE.Pixeles == 0 && len(maq.HLE.UltimoFramebuffer) == len(datos) {
+			datos = maq.HLE.UltimoFramebuffer
+		}
+		// glViewport puede reducir el ancho sin reasignar el buffer: se
+		// entregan sólo los bytes del framebuffer vigente.
+		if n := maq.HLE.Ancho * maq.HLE.Alto * 4; len(datos) > n {
+			datos = datos[:n]
+		}
+		salida, err := json.Marshal(map[string]interface{}{
+			"ancho":   maq.HLE.Ancho,
+			"alto":    maq.HLE.Alto,
+			"pixeles": maq.HLE.Pixeles,
+			"datos":   base64.StdEncoding.EncodeToString(datos),
+		})
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return string(salida)
+	}))
+	// tocar entrega un toque de la pantalla del teléfono a la app cargada.
+	motor.Set("tocar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if len(args) < 2 {
+			return "error: faltan coordenadas x,y"
+		}
+		if err := maq.EnviarToque(float32(args[0].Float()), float32(args[1].Float())); err != nil {
+			return "error: " + err.Error()
+		}
+		return estado()
+	}))
 	motor.Set("reiniciar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		if err := maq.Reiniciar(); err != nil {
 			return "error: " + err.Error()

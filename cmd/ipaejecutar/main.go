@@ -8,6 +8,8 @@ package main
 
 import (
 	"fmt"
+	"image"
+	"image/png"
 	"os"
 	"sort"
 	"strconv"
@@ -317,6 +319,49 @@ func main() {
 	gotDir := uint32(0x475C) + m.Memoria.Leer32(0x4764)
 	fmt.Printf("GOT arranque dir=0x%X simbolo=%s valor=0x%X stubExit=0x%X stubGL=0x%X\n",
 		gotDir, img.Punteros[gotDir], m.Memoria.Leer32(gotDir), m.StubDirs["_exit"], m.StubDirs["_glNormalPointer"])
+	if os.Getenv("IOS_FBCOLORS") != "" {
+		conteo := map[[4]byte]int{}
+		datos := m.HLE.Framebuffer
+		if m.HLE.Pixeles == 0 && len(m.HLE.UltimoFramebuffer) == len(datos) {
+			datos = m.HLE.UltimoFramebuffer
+		}
+		for i := 0; i+3 < len(datos); i += 4 {
+			conteo[[4]byte{datos[i], datos[i+1], datos[i+2], datos[i+3]}]++
+		}
+		tmp := []struct {
+			c [4]byte
+			n int
+		}{}
+		for c, n := range conteo {
+			tmp = append(tmp, struct {
+				c [4]byte
+				n int
+			}{c, n})
+		}
+		for i := 0; i < len(tmp); i++ {
+			for j := i + 1; j < len(tmp); j++ {
+				if tmp[j].n > tmp[i].n {
+					tmp[i], tmp[j] = tmp[j], tmp[i]
+				}
+			}
+		}
+		for k := 0; k < 8 && k < len(tmp); k++ {
+			fmt.Printf("FBCOLOR %v %d\n", tmp[k].c, tmp[k].n)
+		}
+	}
+	if rutaPNG := os.Getenv("IOS_DUMP_PNG"); rutaPNG != "" {
+		datos := m.HLE.Framebuffer
+		if m.HLE.Pixeles == 0 && len(m.HLE.UltimoFramebuffer) == len(datos) {
+			datos = m.HLE.UltimoFramebuffer
+		}
+		img := image.NewNRGBA(image.Rect(0, 0, m.HLE.Ancho, m.HLE.Alto))
+		copy(img.Pix, datos)
+		if f, err := os.Create(rutaPNG); err == nil {
+			_ = png.Encode(f, img)
+			_ = f.Close()
+			fmt.Printf("PNG %s %dx%d\n", rutaPNG, m.HLE.Ancho, m.HLE.Alto)
+		}
+	}
 	bytesRecursos := 0
 	for _, contenido := range m.Recursos {
 		bytesRecursos += len(contenido)

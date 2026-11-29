@@ -86,6 +86,7 @@
           <!-- Pantalla: launcher de apps. IDs públicos para enlace con Go/WASM. -->
           <div class="screen" id="phone-screen" role="group" aria-label="Pantalla del emulador de iPhone">
             <div class="screen__wallpaper" aria-hidden="true"></div>
+            <canvas class="screen__frame" id="phone-frame" width="358" height="247" aria-label="Framebuffer del IPA en ejecución" hidden></canvas>
             <div class="screen__scanlines" aria-hidden="true"></div>
 
             <!-- Status bar -->
@@ -365,6 +366,7 @@
               <button class="controles__btn" type="button" id="btn-cargar-ipa">Cargar IPA</button>
               <button class="controles__btn" type="button" id="btn-cargar-ipa-ref">Usar IPA de referencia local</button>
               <button class="controles__btn controles__btn--primary" type="button" id="btn-dibujar-ipa">Ejecutar hasta dibujar</button>
+              <button class="controles__btn" type="button" id="btn-seguir-ipa">Avanzar 1 M pasos</button>
               <label for="progreso-ipa">Progreso de ejecución del IPA</label>
               <progress id="progreso-ipa" max="12" value="0" aria-label="Progreso de ejecución del IPA"></progress>
               <span id="ipa-estado" aria-live="polite">ninguno</span>

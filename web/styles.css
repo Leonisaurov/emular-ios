@@ -346,6 +346,16 @@ body[data-layout="debug"] .device-column { display: none; }
   background-size: 22px 22px;
   mask-image: radial-gradient(120% 90% at 50% 30%, #000, transparent 85%);
 }
+/* Superficie real de render: reutiliza la pantalla del teléfono modelada. */
+.screen__frame {
+  position: absolute; inset: 0; z-index: 4;
+  width: 100%; height: 100%;
+  object-fit: contain;
+  background: #000;
+  pointer-events: auto;
+  cursor: crosshair;
+}
+.screen__frame[hidden] { display: none; }
 .screen__scanlines {
   position: absolute; inset: 0; z-index: 5; pointer-events: none;
   background: repeating-linear-gradient(to bottom, rgba(0,0,0,.10) 0 1px, transparent 1px 3px);
@@ -385,6 +395,7 @@ body[data-layout="debug"] .device-column { display: none; }
 }
 .battery__level { display: block; height: 100%; border-radius: 1px; background: var(--green); }
 
+.home[hidden] { display: none !important; }
 .home {
   position: relative; z-index: 3;
   height: calc(100% - 36px);

@@ -3099,3 +3099,28 @@
   `42038/0x929D18E4F0C0285`.
 - Estado: HECHO con corrección real y avance, **sin alerta**. Siguiente vía:
   rastrear quién escribe 1.0f en el puntero de window de `templateRender`.
+
+### 2026-11-30 16:30 — Bola estática: stepSimulation recibe dt=0
+- Objetivo: explicar por qué el cuerpo tiene velocidad 8,127607 pero su
+  transform y el objeto de la app no se mueven.
+- Hecho: el origen del transform del cuerpo (`0xCBBD90+0x34 = 0xCBBDC4`) se
+  escribe sólo 3 veces (a 9,58 M, 9,59 M y 9,68 M, la última desde 0x69F94
+  con 0x3EB33333 = 0,35f) y nunca más. `sio2PhysicRender` (0x36D2C) sí se
+  llama 109 veces y su rama de copia (0x35ECC) 58 veces con
+  `r0=0xCBBD90`, `r3=1`; copia `stm r3,{r0-r2}` desde el cuerpo al objeto,
+  pero la fuente no cambia. `integrateVelocities` (0x69B3C) y
+  `predictIntegratedTransform` (0x69ECC) sí se ejecutan para los 10 cuerpos,
+  incluido 0xCBBD90. Sin embargo `stepSimulation` (0x559B4) se llama sólo
+  3 veces en 12 M pasos con `r1=0x3D955556` la primera y **`r1=0x0`** las
+  dos siguientes: con dt=0 Bullet no integra posición. Con `IOS_RELOJ=1`
+  el reloj sí funciona (`tstart=0`) pero `r1` sigue siendo 0 en las llamadas
+  2 y 3, así que la causa está aguas arriba del reloj HLE.
+- Comando: `env IOS_WATCH_ADDR=0xCBBDC4 IOS_DIFFICULTY=2 ... 12000000`;
+  `env IOS_BREAK_PC=0x559B4 ... 12000000`; ídem con `IOS_RELOJ=1`;
+  `env IOS_BREAK_PC=0x35ECC ...`; `env IOS_BREAK_PC=0x69ECC ...`.
+- Salida: `WATCH ... dir=0xCBBDC4 de=0x0 a=0x3EB33333 ... escribio=0x69F94`;
+  `BREAK pc=0x559B4 paso=9600049 r1=0x3D955556`,
+  `paso=9697109 r1=0x0`, `paso=9787536 r1=0x0`.
+- Estado: HECHO como delimitación, **sin meta ni alerta**. Siguiente vía:
+  localizar quién calcula el argumento `r1` de `stepSimulation` y por qué
+  sale 0 tras el primer cuadro (sin inyectar dt ni posición).

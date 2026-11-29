@@ -351,6 +351,18 @@ func main() {
 			}
 			fmt.Printf("\n")
 		}
+		if i == 20000000 && os.Getenv("IOS_DUMP_BODY") != "" {
+			rb := m.Memoria.Leer32(m.Memoria.Leer32(0xCB4460+0x110) + 0x28)
+			fmt.Printf("BODY rb=0x%X rb10=", rb)
+			for k := uint32(0); k < 0x40; k += 4 {
+				fmt.Printf("%08X ", m.Memoria.Leer32(rb+k))
+			}
+			fmt.Printf(" vel=")
+			for k := uint32(0x100); k < 0x140; k += 4 {
+				fmt.Printf("%08X ", m.Memoria.Leer32(rb+k))
+			}
+			fmt.Printf("\n")
+		}
 		if i == 17352500 && os.Getenv("IOS_DUMP_SRC") != "" {
 			dir0 := uint32(0x16576B5)
 			fmt.Printf("DUMPSRC dir=0x%X bytes=", dir0)

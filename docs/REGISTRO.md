@@ -3734,6 +3734,28 @@
   vacío en vez del que recibe `btRigidBodyConstructionInfo`, sin fijar
   valores a mano. Se conservan PNG 42038, optimización y gates.
 
+### 2026-11-30 27:00 — Constructor y ruta de desactivación escriben cero
+- Objetivo: resolver por qué la ruta con valores no nulos no se ejecuta.
+- Hecho: la única llamada a 0x3DB8 está en 0x4064, dentro del constructor
+  de cuerpo que arranca en 0x3FA4; éste copia campos de un
+  `btRigidBodyConstructionInfo` (r6) pero el helper 0x3DB8 fija
+  +0x130..+0x14C a cero. Las secuencias 0x37D8/0x4344 no tienen
+  llamadoras en la ejecución. La otra escritura a +0x140 del rango de
+  Bullet (0x565BC) también pone cero, en la ruta de desactivación
+  (`[cuerpo+0xD4]==2`). No existe por tanto una ruta ejecutada que
+  llene el divisor con un valor finito. No se ha fijado valor: eso
+  exigiría parchear memoria, prohibido por el objetivo.
+- Comando: `scripts/llamadoras.py ... 0x3DB8`;
+  `scripts/descap.py ... 0x3FA4 0x40D8`;
+  `scripts/descap.py ... 0x56590 0x565D0`.
+- Salida: única llamada 0x4064; `str r3,[r0,#0x140]` con r3=0 en
+  constructor y desactivación; sin alerta.
+- Estado: HECHO como cierre del análisis de este frente, **sin alerta**.
+  La emulación completa sigue sin demostrarse; se conservan PNG 42038,
+  optimización (0,77 s/11 M, 4,12 s/30 M) y gates verdes. No se ha
+  inyectado aceleración, velocidad ni posición.
+
+
 
 
 

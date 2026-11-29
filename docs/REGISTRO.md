@@ -2200,3 +2200,25 @@
 - Estado: HECHO como diagnóstico, **sin meta ni alerta**. Siguiente vía:
   rastrear el origen del 0xFFFFFFFF en el temporal de pila copiado a la
   velocidad, con la secuencia VFP de cálculo de vectores.
+
+### 2026-11-29 23:50 — Origen del NaN: cargas ldr rX,[rX] en 0x2E7C
+- Objetivo: encontrar la operación que convierte el vector de velocidad en
+  NaN antes de la copia de 0x2E54.
+- Hecho: con un watch sin límite sobre 0x4125AC4 se vieron escrituras
+  repetidas de 0xFFFFFFFF en 0x2E80, con el valor previo 0x3F490FDB (π/4).
+  El desensamblado muestra que 0x2E7C/0x2E84/0x2E8C son
+  `ldr r1,[r1]`, `ldr r2,[r2]`, `ldr r3,[r3]` seguidas de `str` en el
+  temporal: la app lee tres floats punteados y obtiene NaN. El SVC `_cosf`
+  que aparecía era histórico, no el escritor. Con esos valores, el `stm` de
+  0x2E54 copia NaN a la velocidad del cuerpo y Bullet no integra.
+- Comando: `env IOS_WATCH_ADDR=0x4125AC4 IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1
+  IOS_ACEL=1,0 build/ipaejecutar.vel web/ipa-ref/manic2free.ipa 10000000`;
+  `/data/home/Develop/.tmp/capstone-venv/bin/python scripts/descap.py
+  web/ipa-ref/manic2free.ipa 0x2E64 0x2E94`.
+- Salida: `WATCH paso=9399238 pc=0x2E84 escribio=0x2E80 dir=0x4125AC4
+  de=0x3F490FDB a=0xFFFFFFFF r0=0x4125AC4 r1=0xFFFFFFFF ...`;
+  `0x2E7C ldr r1,[r1]`, `0x2E80 str r1,[r0]`.
+  `BALLV ... vel=NaN,NaN,NaN`. Gates en verde.
+- Estado: HECHO como localización, **sin alerta ni meta**. Siguiente vía:
+  identificar los tres punteros leídos y la operación VFP que les escribió
+  NaN. No se ha falsificado velocidad ni posición.

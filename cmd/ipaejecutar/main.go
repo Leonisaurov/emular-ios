@@ -183,16 +183,18 @@ func main() {
 		pc := m.Registros.R[15]
 		if dirVigilada != 0 {
 			v := m.Memoria.Leer32(dirVigilada)
-			if i > 0 && v != valorVigilado && roturasVistas < 12 {
+			if i > 0 && v != valorVigilado && roturasVistas < 200 {
 				roturasVistas++
 				ultimoSVC := uint32(0)
 				if n := len(m.SVCs); n > 0 {
 					ultimoSVC = m.SVCs[n-1]
 				}
-				fmt.Printf("WATCH paso=%d pc=0x%X escribio=0x%X dir=0x%X de=0x%X a=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r9=0x%X lr=0x%X svc=%d simbolo=%s\n",
+				fmt.Printf("WATCH paso=%d pc=0x%X escribio=0x%X dir=0x%X de=0x%X a=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r9=0x%X lr=0x%X svc=%d simbolo=%s src=%08X,%08X,%08X,%08X\n",
 					i, pc, anterior, dirVigilada, valorVigilado, v, m.Registros.R[0], m.Registros.R[1],
 					m.Registros.R[2], m.Registros.R[3], m.Registros.R[9], m.Registros.R[14], ultimoSVC,
-					m.Trampolinas[ultimoSVC])
+					m.Trampolinas[ultimoSVC],
+					m.Memoria.Leer32(m.Registros.R[9]), m.Memoria.Leer32(m.Registros.R[9]+4),
+					m.Memoria.Leer32(m.Registros.R[9]+8), m.Memoria.Leer32(m.Registros.R[9]+12))
 			}
 			valorVigilado = v
 		}

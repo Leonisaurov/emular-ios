@@ -2950,3 +2950,23 @@
 - Estado: HECHO como vía negativa, **sin meta ni alerta**. Siguiente vía:
   seguir el puntero cacheado al objeto `finish` desde el resource cargado
   del ZIP y vigilar su comparación con la posición de la bola.
+
+### 2026-11-30 13:30 — La cadena de buffers es toda copia nativa
+- Objetivo: rastrear 0x16576B5 hasta el miembro del ZIP.
+- Hecho: la cadena es 0x16563CA → 0x1656664 → 0x1657691 → 0x16576B5,
+  y todos los eslabones son bucles nativos en 0x12AB4/0x12D34/0x12D40/
+  0x12D4C (copia byte a byte). El `_fread` que aparece en la traza es un SVC
+  histórico, no la escritura real: no hay llamadas HLE `fread` en esa
+  ventana. Por tanto no existe un punto HLE donde convertir el bloque u0
+  antes de la copia sin reimplementar esos bucles nativos completos; no se
+  ha falsificado ningún buffer.
+- Comando: `env IOS_WATCH_ADDR=0x1657691 ...`; `env IOS_WATCH_ADDR=0x1656664
+  ...`; `env IOS_DEBUG_FREAD_TEXT=1 ... | grep 'paso=16998'` (sin salida);
+  `/data/home/Develop/.tmp/capstone-venv/bin/python scripts/descap.py
+  web/ipa-ref/manic2free.ipa 0x12D00 0x12D60`.
+- Salida: `WATCH ... dir=0x1657691 ... r2=0x1656664`;
+  `WATCH ... dir=0x1656664 ... r2=0x16563CA`; sin `FREAD-TEXTO` en 16,99 M.
+  PNG 42038 y gates en verde.
+- Estado: HECHO como delimitación final de la cadena, **sin meta ni alerta**.
+  Siguiente vía: reimplementar el tokenizador nativo completo de sio2 para
+  producir ya la representación binaria en esos buffers.

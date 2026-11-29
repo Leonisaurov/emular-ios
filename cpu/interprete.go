@@ -37,6 +37,11 @@ var (
 // instrucción más 8, y en Thumb más 4 (alineado a 4 en LDR literal). Paso
 // avanza el PC una instrucción, salvo en los saltos y BX, que fijan el PC al
 // destino. Ante un error también avanza el PC para no quedarse atrapado.
+type instruccionCache struct {
+	clave       uint32
+	instruccion Instruccion
+}
+
 type Interpretador struct {
 	Registros   *core.Registros
 	Memoria     core.Memoria32
@@ -51,16 +56,21 @@ type Interpretador struct {
 	PilaLR      []uint32            // pila de sombra de LR en BL/BLX anidados
 	VF          [32]uint32          // banco escalar VFP (s0..s31) como bits float32
 	VFPS        uint32              // banderas N/Z del FPSCR (para VMRS APSR_nzcv)
+	cache       []instruccionCache  // decodificación directa para imágenes grandes
 }
 
 // NuevoInterpretador crea un intérprete sobre el estado compartido con el
 // núcleo. El diagnóstico puede ser nil: en ese caso solo se devuelve el error.
 func NuevoInterpretador(registros *core.Registros, memoria core.Memoria32, diagnostico core.Diagnostico) *Interpretador {
-	return &Interpretador{
+	i := &Interpretador{
 		Registros:   registros,
 		Memoria:     memoria,
 		Diagnostico: diagnostico,
 	}
+	if memoria != nil && memoria.Tamano() > 0x110000 {
+		i.cache = make([]instruccionCache, 1<<14)
+	}
+	return i
 }
 
 // Paso ejecuta una instrucción. Devuelve nil si se ejecutó (incluido el caso de
@@ -107,8 +117,26 @@ func (i *Interpretador) Paso() error {
 		palabra = i.Memoria.Leer32(base)
 	}
 
-	decodificador := Decodificador{Thumb: i.Thumb}
-	instruccion := decodificador.Decodificar(palabra)
+	clave := base
+	if i.Thumb {
+		clave |= 0x80000000
+	}
+	var instruccion Instruccion
+	cached := false
+	if len(i.cache) > 0 {
+		slot := (base >> 1) & uint32(len(i.cache)-1)
+		if i.cache[slot].clave == clave {
+			instruccion, cached = i.cache[slot].instruccion, true
+		}
+	}
+	if !cached {
+		decodificador := Decodificador{Thumb: i.Thumb}
+		instruccion = decodificador.Decodificar(palabra)
+		if len(i.cache) > 0 && instruccion.Valida {
+			slot := (base >> 1) & uint32(len(i.cache)-1)
+			i.cache[slot] = instruccionCache{clave: clave, instruccion: instruccion}
+		}
+	}
 	if !instruccion.Valida {
 		i.emitir("no-implementado", instruccion.Motivo)
 		i.avanzarDesde(base, instruccion.Tamano)

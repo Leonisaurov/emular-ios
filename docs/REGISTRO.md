@@ -1622,3 +1622,22 @@
   navegador). La terminación jugable sigue abierta: el vector
   variable llega a la app pero la física no ha desplazado la bola
   a la meta.
+
+### 2026-11-29 12:20 — Caché de decodificación: 12% adicional
+- Objetivo: seguir reduciendo el coste del bucle intérprete.
+- Hecho: el intérprete decodificaba cada instrucción en cada paso,
+  aunque los bucles ejecutan las mismas direcciones. Se añadió una
+  caché directa de 2^14 entradas indexada por PC (con bit de modo
+  Thumb en la clave), activa sólo para imágenes grandes; los tests
+  con memoria pequeña siguen decodificando siempre. La caché no
+  toca la ejecución: instrucciones, condiciones y PC se reutilizan
+  tal cual.
+- Comando: `time tcr ... <binario-anterior> ... 1000000` y
+  `<binario-con-cache> ... 1000000`; ejecución a 11M.
+- Salida: sin caché `1.328 s`, con caché `1.170 s` (12% menos);
+  A 11M `framebuffer pixeles=64171 trama=0x67146111408752E1`,
+  idéntico. Acumulado respecto al perfil inicial (3.207 s): ~2,74×.
+- Estado: HECHO con gates en verde (`go test -p 1 ./...`,
+  `make verificar`, `cdp-check.mjs`, `engine-check.mjs`),
+  `web/sonda.wasm` regenerado. Verificación de 30M en curso; se
+  registrará al terminar.

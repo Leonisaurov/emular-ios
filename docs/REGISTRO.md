@@ -2436,6 +2436,32 @@
   vía: desensamblar la rutina que consume `_thumb_pad_x/_thumb_pad_y` y
   determinar por qué el toque entregado no los actualiza.
 
+### 2026-11-30 02:30 — touchesMoved sí existe, pero anidarlo rompe la app
+- Objetivo: entregar `touchesMoved:withEvent:` para actualizar el thumb pad.
+- Hecho: `EnviarToqueMovimiento` despacha el selector real (IMP 0x77D8), pero
+  los eventos se descartaban porque `EventoActivo` está siempre puesto. Al
+  permitir el anidamiento (con `IOS_ACEL_NESTED=1`) los eventos se entregan
+  (`TOQUE paso=1000000 sel=touchesMoved:withEvent: imp=0x77D8`), pero
+  `_thumb_pad_x/_thumb_pad_y` siguen sin escribirse y la app muere a 9,5 M
+  pasos con `error=acceso a memoria fuera de rango` en
+  `sio2ResourceBindMaterial`. Es decir, el marco anidado del toque corrompe
+  el estado del juego y no es una vía válida. En la web el toque sigue
+  entregándose correctamente sin anidamiento (`toqueEntregado: true`).
+- Comando: `env IOS_DEBUG_ACEL=1 IOS_TOUCH_MOVED=1 IOS_TOUCH=300,100
+  IOS_WATCH_ADDR=0xBDDD4 IOS_VFP_DOUBLE=1 IOS_PHYS_FLAG=1
+  IOS_ACEL_NESTED=1 build/ipaejecutar.moved
+  web/ipa-ref/manic2free.ipa 11000000`;
+  `env IOS_TOUCH_MOVED=1 IOS_TOUCH=300,100 IOS_DEBUG_BALL=1 ...
+  web/ipa-ref/manic2free.ipa 20000000`.
+- Salida: `TOQUE paso=1000000 sel=touchesMoved:withEvent: imp=0x77D8
+  x=300 y=100`; sin escrituras en 0xBDDD4;
+  `pasos=9537301 ... simbolo=__Z24sio2ResourceBindMaterialP12SIO2resourceP10SIO2object
+  ... error=acceso a memoria fuera de rango`, `resultado=detenido`.
+  `make verificar`, `cdp-ui-draw.mjs` y `engine-check.mjs` en verde.
+- Estado: HECHO como vía negativa medida, **sin meta ni alerta**. Siguiente
+  vía: modelo correcto del evento de toque completo (began/moved/ended con
+  `UITouch` real) antes de usarlo como control; no forzar marcos anidados.
+
 ### 2026-11-30 01:30 — Struct de aceleración de la ventana no se actualiza
 - Objetivo: verificar si la aceleración filtrada llega al struct que la app
   embebe en la ventana (`window+0x1B8+0x14`).

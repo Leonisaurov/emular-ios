@@ -36,6 +36,7 @@ var (
 	valorVigilado uint32
 	tocX, tocY    float32
 	tocCada       int
+	tocMovimiento bool
 )
 
 func init() {
@@ -56,6 +57,7 @@ func init() {
 			tocCada = 1000000
 		}
 	}
+	tocMovimiento = os.Getenv("IOS_TOUCH_MOVED") != ""
 	if s := os.Getenv("IOS_TOUCH_EVERY"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
 			tocCada = n
@@ -196,7 +198,11 @@ func main() {
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
 		if tocCada > 0 && i > 0 && i%tocCada == 0 {
-			_ = m.EnviarToque(tocX, tocY)
+			if tocMovimiento {
+				_ = m.EnviarToqueMovimiento(tocX, tocY)
+			} else {
+				_ = m.EnviarToque(tocX, tocY)
+			}
 		}
 		if dirVigilada != 0 {
 			v := m.Memoria.Leer32(dirVigilada)

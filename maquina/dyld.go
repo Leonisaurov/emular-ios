@@ -840,19 +840,32 @@ func (m *Maquina) DespacharEventoTemporizador() bool {
 // EnviarToque entrega un toque con coordenadas del framebuffer a la vista
 // OpenGL real, usando el mismo camino que el toque inicial de la app.
 func (m *Maquina) EnviarToque(x, y float32) error {
-	if !m.HLE.UIActiva || m.HLE.VistaObjeto == 0 || m.EventoActivo {
+	return m.enviarToqueSelector("touchesEnded:withEvent:", x, y)
+}
+
+// EnviarToqueMovimiento entrega touchesMoved, el evento que la app usa para
+// actualizar el thumb pad virtual (los globales _thumb_pad_x/_thumb_pad_y).
+func (m *Maquina) EnviarToqueMovimiento(x, y float32) error {
+	return m.enviarToqueSelector("touchesMoved:withEvent:", x, y)
+}
+
+func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
+	if !m.HLE.UIActiva || m.HLE.VistaObjeto == 0 {
 		return nil
 	}
-	imp := m.HLE.Metodos[m.HLE.Vista]["touchesEnded:withEvent:"]
+	imp := m.HLE.Metodos[m.HLE.Vista][selector]
 	if imp == 0 {
-		return fmt.Errorf("sin touchesEnded:withEvent: en %s", m.HLE.Vista)
+		return fmt.Errorf("sin %s en %s", selector, m.HLE.Vista)
 	}
 	m.TocX, m.TocY = x, y
 	m.ToquesUIKit = true
-	if !m.iniciarEvento(imp, m.HLE.VistaObjeto, m.direccionCadena("touchesEnded:withEvent:"), 0, false) {
+	if !m.iniciarEvento(imp, m.HLE.VistaObjeto, m.direccionCadena(selector), 0, false) {
 		return fmt.Errorf("no se pudo iniciar el evento de toque")
 	}
-	m.Diag.Evento("hle", fmt.Sprintf("toque UIKit en %.0f,%.0f", x, y))
+	m.Diag.Evento("hle", fmt.Sprintf("toque UIKit %s en %.0f,%.0f", selector, x, y))
+	if depurarAcel {
+		fmt.Fprintf(os.Stderr, "TOQUE paso=%d sel=%s imp=0x%X x=%v y=%v\n", m.Pasos, selector, imp, x, y)
+	}
 	return nil
 }
 

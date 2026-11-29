@@ -385,6 +385,19 @@ func main() {
 			fmt.Printf("START tam=0x%X AFF94=0x%X AFF60=0x%X AFF64=0x%X\n",
 				m.Memoria.Tamano(), m.Memoria.Leer32(0xAFF94), m.Memoria.Leer32(0xAFF60), m.Memoria.Leer32(0xAFF64))
 		}
+		if pc == 0x87B0 && os.Getenv("IOS_DUMP_VF14") != "" && roturasVistas < 20 {
+			r2 := m.Registros.R[2]
+			fmt.Printf("VLDR140 paso=%d r2=0x%X dir=0x%X val=0x%X r5=0x%X\n",
+				i, r2, r2+0x140, m.Memoria.Leer32(r2+0x140), m.Registros.R[5])
+			roturasVistas++
+		}
+		if os.Getenv("IOS_DUMP_VF14") != "" && roturasVistas < 12 &&
+			(pc == 0xCCD0 || pc == 0xCCEC || pc == 0xCCF0 || pc == 0xCD04 || pc == 0xCD28 ||
+				pc == 0x87B8 || pc == 0x87BC || pc == 0x87C4 || pc == 0x87C8) {
+			fmt.Printf("VF14 paso=%d pc=0x%X vf14=0x%X vf15=0x%X lr=0x%X\n",
+				i, pc, m.CPU.VF[14], m.CPU.VF[15], m.Registros.R[14])
+			roturasVistas++
+		}
 		if pc == 0x87B8 && os.Getenv("IOS_DUMP_GUARD") != "" && roturasVistas < 2 {
 			fmt.Printf("GUARDDIR paso=%d off=0x%X dir=0x%X valor=0x%X\n",
 				i, m.Registros.R[3], 0x87C0+m.Registros.R[3], m.Memoria.Leer32(0x87C0+m.Registros.R[3]))

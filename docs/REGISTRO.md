@@ -3607,6 +3607,30 @@
   identificar el callee que lo sobrescribe, sin fijar valores. Se
   conservan PNG 42038, optimización y gates.
 
+### 2026-11-30 25:30 — Causa: divisores del cuerpo rígido a cero
+- Objetivo: identificar la escritura que deja VF[14]=0 antes del vadd.
+- Hecho: el volcado en cada límite mostró
+  `VF14 paso=9828604 pc=0xCD28 vf14=0x4094CCCD` y
+  `VF14 paso=9830544 pc=0x87B8 vf14=0x0`. La transición ocurre en
+  `vldr s14,[r2,#0x140]` (0x87B0): `VLDR140 ... r2=0xCBBD90
+  dir=0xCBBED0 val=0x0`. Ese campo (y el vecino +0x144, cargado en 0x87B4)
+  se usa como divisor: 0x87C8 los duplica, 0x87E4 calcula 20/s6 y 0x8820
+  +Inf/+Inf. El watch sobre 0xCBBED0 no registró escrituras: los campos
+  quedan a cero desde la inicialización del cuerpo rígido, es decir no se
+  aplican los valores por defecto del constructor de Bullet. No se ha
+  fijado ningún valor: hace falta ejecutar/representar esa inicialización.
+- Comando: `env IOS_DUMP_VF14=1 ... 11000000`;
+  `env IOS_WATCH_ADDR=0xCBBED0 ... 11000000`;
+  `scripts/descap.py ... 0x87AC 0x87D0`.
+- Salida: `VLDR140 ... val=0x0` en todas las muestras; sin `WATCH`;
+  `BALLV ... vel=NaN,NaN,NaN`. Sin alerta.
+- Estado: HECHO con causa raíz acotada a la inicialización del cuerpo
+  Bullet, **sin alerta**. Siguiente vía: identificar el constructor
+  `btRigidBody::btRigidBody` que fija +0x140/+0x144 y por qué no se
+  ejecuta en nuestro HLE, sin inyectar valores. Se conservan PNG 42038,
+  optimización y gates.
+
+
 
 
 

@@ -3583,6 +3583,31 @@
   0xAFF94 nunca inicializado y el estado VFP que cruza eventos. Se
   conservan PNG 42038, optimización y gates.
 
+### 2026-11-30 25:15 — Auditoría del guardián y del banco VFP entre eventos
+- Objetivo: encontrar la escritura que deja `VF[14]=0` entre el filtro
+  y el `vadd` de 0x87C8.
+- Hecho: 0xAFF94 no tiene referencias PC-relativas en el Mach-O y la app
+  nunca lo escribe, así que el valor 0 es el estado real del dispositivo:
+  el guardián `cmp r3,#1` se toma como "no saltar" y el `vadd d3,d7,d7`
+  se ejecuta siempre. La traza con `WR014`/`WR64-0` mostró que VF[14]
+  se pone a cero en 0x5CA4 (filtro y) y en 0x3C8F0 (reloj), pero también
+  que el valor del reloj entregado era no nulo (`r0=0x160C2C5E`). Entre
+  el filtro y 0x87C8 hay llamadas a 0x38944 y 0x3A5F8 que usan los
+  registros caller-saved s0-s15; la pérdida de d7 ocurre en algún punto
+  de esa cadena, no en una sola instrucción identificable con las sondas
+  actuales. No se ha fijado ningún registro ni valor.
+- Comando: `scripts/descap.py ... 0x38944 0x38990`;
+  `env IOS_DEBUG_NAN=1 IOS_DUMP_GUARD=1 ... 10000000` (trace.log);
+  búsqueda de literales 0xAFF94 en el Mach-O (2 en __LINKEDIT, ninguna
+  referencia de código).
+- Salida: sin `ldr` PC-relativo a 0xAFF94; `WR64-0 pc=0x5CA4` y
+  `pc=0x3C8F0`; `GUARD ... d7=0x000000000`; sin alerta.
+- Estado: HECHO como auditoría, **sin alerta**. Siguiente vía: ampliar el
+  volcado de VF[14] a cada límite de llamada entre 0xCD28 y 0x87C8 para
+  identificar el callee que lo sobrescribe, sin fijar valores. Se
+  conservan PNG 42038, optimización y gates.
+
+
 
 
 

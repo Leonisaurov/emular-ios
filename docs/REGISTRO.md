@@ -1524,3 +1524,32 @@
   verde (un reintento por intermitencia del navegador). `web/sonda.wasm`
   regenerado. Siguiente frente de rendimiento: el decodificador y las
   copias de instantánea, una vez cerrada esta ronda.
+
+### 2026-11-29 10:20 — Índices reales desde el vertexgroup
+- Objetivo: materializar `i( n a b c )` del ZIP del nivel y retirar el
+  triangle-soup.
+- Hecho: `sio2VertexGroupGenId` (`0x3CE1C`) recibe el vertexgroup en
+  r0. Con la trampolina adecuada se localiza el objeto recorriendo la
+  tabla `resource+0x88` (el campo `resource+0x1C8` está a cero en
+  este punto): se busca el objeto cuyo array en `+0x100` contiene el
+  vertexgroup. Su nombre ya incluye `object/`, así que se corrigió
+  la búsqueda del miembro ZIP. Se añadió `indicesDeObjeto()` con
+  `archive/zip` y caché. Los 19 vertexgroups recibieron sus índices
+  reales (36, 120, 240, 960, ...). Se retiró por completo la rama
+  `indiceCero` del rasterizador: `glDrawElements` usa ahora los
+  índices reales del buffer.
+- Comando: `env IOS_DEBUG_VGIDX=1 IOS_DUMP_PNG=... IOS_FBCOLORS=1
+  tcr ... go run ./cmd/ipaejecutar ... 11000000`.
+- Salida: `VGIDX obj="object/floor1" vg=0xB96790 n=36 ptr=0x...`,
+  etc.; `FBCOLOR [204 204 204 255] 41282`,
+  `FBCOLOR [255 255 255 255] 22889`; sin triangle-soup,
+  `framebuffer pixeles=64171 trama=0x67146111408752E1`.
+- Estado: HECHO con dibujo por índices reales; la imagen leída muestra
+  las dos mallas grises del nivel. A 30M pasos: `framebuffer
+  pixeles=64487 trama=0xD1D4837D52F0DA1`, `cuadros=876`,
+  `_glDrawArrays=2619`, `_glDrawElements=16587`,
+  `resultado=en-ejecucion`. Web: `UI {"estado":"64171 px · trama
+  67146111408752E1"}`, `TELEFONO {"vivos":64171}`, toque → `47567 px
+  · F430EB7395CB232C`. `go test -p 1 ./...`, `make verificar`,
+  `cdp-check.mjs` y `engine-check.mjs` en verde; `web/sonda.wasm`
+  regenerado. Sigue sin terminación jugable: el IPA es un bucle.

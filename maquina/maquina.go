@@ -6,6 +6,8 @@
 package maquina
 
 import (
+	"archive/zip"
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -84,12 +86,14 @@ type Maquina struct {
 		reg        [16]uint32
 		thumb      bool
 	}
-	pilaEvento  uint32 // región de pila propia para el evento
-	heap        uint32 // asignador bump para _malloc
-	UltimoError string
-	terminada   bool
-	ToquesUIKit bool
-	TocX, TocY  float32 // coordenadas del toque UIKit entregado por la UI
+	pilaEvento       uint32 // región de pila propia para el evento
+	heap             uint32 // asignador bump para _malloc
+	UltimoError      string
+	terminada        bool
+	ToquesUIKit      bool
+	TocX, TocY       float32 // coordenadas del toque UIKit entregado por la UI
+	IndicesSiguiente uint32  // asignador de buffers de índices del nivel
+	IndicesCache     map[string][]uint16
 }
 
 // Instantanea es la serialización canónica del estado observable.
@@ -183,6 +187,8 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 		m.pilaEvento = m.Memoria.Tamano() / 2
 	}
 	m.heap = baseHeap(m.Imagen, m.Memoria.Tamano()) // tras los segmentos, nunca sobre el código
+	m.IndicesSiguiente = m.Memoria.Tamano() - 0x100000
+	m.IndicesCache = make(map[string][]uint16)
 	m.UltimoError = ""
 	m.terminada = false
 	m.ToquesUIKit = false
@@ -398,6 +404,112 @@ func tokenScanf(src string, pos *int) string {
 // hleStringScanf modela el parser de texto de sio2. La app pasa la línea en
 // r0, el formato en r1 y los punteros de destino en r2, r3 y la pila. Sin
 // esta semántica cámara, materiales e índices quedaban a cero.
+// indicesDeObjeto extrae las líneas i(n a b c) del miembro object/<nombre>
+// del ZIP del nivel. Cachea el resultado para no descomprimir en cada grupo.
+func (m *Maquina) indicesDeObjeto(nombre string) []uint16 {
+	if v, ok := m.IndicesCache[nombre]; ok {
+		return v
+	}
+	var resultado []uint16
+	for ruta, datos := range m.Recursos {
+		if !strings.HasSuffix(ruta, ".sio2") {
+			continue
+		}
+		zr, err := zip.NewReader(bytes.NewReader(datos), int64(len(datos)))
+		if err != nil {
+			continue
+		}
+		miembro := nombre
+		if !strings.HasPrefix(miembro, "object/") {
+			miembro = "object/" + miembro
+		}
+		for _, f := range zr.File {
+			if f.Name != miembro {
+				continue
+			}
+			rc, err := f.Open()
+			if err != nil {
+				break
+			}
+			var buf bytes.Buffer
+			_, _ = buf.ReadFrom(rc)
+			_ = rc.Close()
+			for _, linea := range strings.Split(buf.String(), "\n") {
+				linea = strings.TrimSpace(linea)
+				if !strings.HasPrefix(linea, "i(") || !strings.Contains(linea, ")") {
+					continue
+				}
+				contenido := linea[2:strings.IndexByte(linea, ')')]
+				campos := strings.Fields(contenido)
+				for _, campo := range campos[1:] {
+					if v, err := strconv.Atoi(campo); err == nil && v >= 0 && v <= 65535 {
+						resultado = append(resultado, uint16(v))
+					}
+				}
+			}
+			break
+		}
+		if len(resultado) > 0 {
+			break
+		}
+	}
+	m.IndicesCache[nombre] = resultado
+	return resultado
+}
+
+// hleVertexGroup materializa n_ind/ind antes de que sio2VertexGroupGenId
+// suba el buffer GL_ELEMENT_ARRAY_BUFFER. El prólogo original se emula para
+// preservar el marco del llamador.
+func (m *Maquina) hleVertexGroup() {
+	sp := m.Registros.R[13]
+	m.Memoria.Escribir32(sp-4, m.Registros.R[14])
+	m.Memoria.Escribir32(sp-8, m.Registros.R[7])
+	m.Memoria.Escribir32(sp-12, m.Registros.R[5])
+	m.Memoria.Escribir32(sp-16, m.Registros.R[4])
+	m.Registros.R[13] = sp - 16
+	m.Registros.R[7] = m.Registros.R[13] + 8
+
+	vg := m.Registros.R[0]
+	sio2 := m.Memoria.Leer32(0xBDBD0)
+	recurso := m.Memoria.Leer32(sio2 + 0x1C0)
+	obj := m.Memoria.Leer32(recurso + 0x1C8)
+	if obj == 0 && recurso != 0 {
+		tabla := m.Memoria.Leer32(recurso + 0x88)
+		n := m.Memoria.Leer32(recurso + 0x84)
+		for i := uint32(0); i < n && i < 4096; i++ {
+			candidato := m.Memoria.Leer32(tabla + i*4)
+			if candidato == 0 {
+				continue
+			}
+			count := m.Memoria.Leer32(candidato + 0xFC)
+			grupos := m.Memoria.Leer32(candidato + 0x100)
+			for j := uint32(0); j < count && j < 64; j++ {
+				if m.Memoria.Leer32(grupos+j*4) == vg {
+					obj = candidato
+					break
+				}
+			}
+			if obj != 0 {
+				break
+			}
+		}
+	}
+	if vg != 0 && obj != 0 {
+		nombre := m.leerCadena(obj)
+		indices := m.indicesDeObjeto(nombre)
+		if len(indices) > 0 {
+			dir := m.IndicesSiguiente
+			for k, v := range indices {
+				m.Memoria.Escribir8(dir+uint32(k*2), byte(v))
+				m.Memoria.Escribir8(dir+uint32(k*2)+1, byte(v>>8))
+			}
+			m.IndicesSiguiente += uint32(len(indices)*2+3) &^ 3
+			m.Memoria.Escribir32(vg+0x48, uint32(len(indices)))
+			m.Memoria.Escribir32(vg+0x4C, dir)
+		}
+	}
+}
+
 func (m *Maquina) hleStringScanf() {
 	src := m.leerCadena(m.Registros.R[0])
 	formato := m.leerCadena(m.Registros.R[1])
@@ -437,6 +549,10 @@ func (m *Maquina) hleStringScanf() {
 }
 
 func (m *Maquina) atenderSVC(numero uint32) {
+	if numero == svcVertexGroup {
+		m.hleVertexGroup()
+		return
+	}
 	if numero == svcScanf {
 		m.hleStringScanf()
 		return

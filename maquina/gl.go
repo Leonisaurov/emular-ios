@@ -278,30 +278,16 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 	if tipo == 0x1405 { // GL_UNSIGNED_INT
 		tam = 4
 	}
-	// La app sube el buffer de índices a cero. Ante índices inexistentes se
-	// usan los vértices reales del VBO en orden (triangle soup).
-	indiceCero := true
-	for _, b := range indices {
-		if b != 0 {
-			indiceCero = false
-			break
-		}
-	}
 	// La cámara de esta app entrega una matriz no finita, así que se encuadra
 	// la geometría real del VBO, como hacía el fallback del rasterizador.
 	minX, maxX, minY, maxY := float32(0), float32(0), float32(0), float32(0)
 	inicializado := false
 	for k := uint32(0); k < count; k++ {
-		off := uint32(0)
-		if indiceCero {
-			off = k * 8
-		} else {
-			indice, ok := indiceEn(vertices, indices, indir, k, tam)
-			if !ok {
-				continue
-			}
-			off = indice * 8
+		indice, ok := indiceEn(vertices, indices, indir, k, tam)
+		if !ok {
+			continue
 		}
+		off := indice * 8
 		if uint64(off)+8 > uint64(len(vertices)) {
 			break
 		}
@@ -331,16 +317,11 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 	}
 	verts := make([][2]float32, 0, count)
 	for k := uint32(0); k < count; k++ {
-		off := uint32(0)
-		if indiceCero {
-			off = k * 8
-		} else {
-			indice, ok := indiceEn(vertices, indices, indir, k, tam)
-			if !ok {
-				continue
-			}
-			off = indice * 8
+		indice, ok := indiceEn(vertices, indices, indir, k, tam)
+		if !ok {
+			continue
 		}
+		off := indice * 8
 		if uint64(off)+8 > uint64(len(vertices)) {
 			break
 		}

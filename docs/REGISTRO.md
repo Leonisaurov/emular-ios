@@ -1451,3 +1451,27 @@
   intermitencia conocida del navegador). El parser se publicó en
   `web/sonda.wasm`. La terminación jugable sigue sin existir y el
   triangle-soup sigue activo hasta reparar `sio2StringTok`.
+
+### 2026-11-29 08:50 — 0x362C8 recibe tokens, no líneas completas
+- Objetivo: interceptar `sio2ObjectLoad` (`0x362C8`) para inyectar
+  `i( n a b c )` sin alterar el resto del parseo.
+- Hecho: se corrigió una primera confusión (`0x33B90` es
+  `_sio2ImageLoad`, no el parser de objetos). La trampolina real en
+  `0x362C8` se ejecutó, pero la traza mostró que r1 contiene tokens
+  NUL-terminados (`"l"`, `"ra"`, `"fl"`, `"vb"`, `"v"`, ...), no la
+  línea completa; además `resource+0x1C8` todavía vale cero durante
+  esas llamadas. Por tanto no es posible extraer `i(...)` ni escribir
+  el buffer desde ese punto sin reproducir antes el tokenizador y la
+  asignación del objeto. Se revirtió toda la trampolina y el
+  asignador temporal; el árbol quedó limpio en `008cd73`.
+- Comando: `env IOS_DEBUG_OBJLINE=1 tcr ... go run ./cmd/ipaejecutar
+  ... 11000000`.
+- Salida: `OBJLINE obj=0x0 linea="l"`, `"ra"`, `"fl"`, `"vb"`,
+  `"v"`; sin llamadas con `"i("`. Con la configuración estable:
+  `framebuffer pixeles=64849 trama=0x311B515418CD57C1`.
+- Estado: HECHO con una vía negativa más: interceptar el parser no
+  basta porque recibe tokens aislados. Siguiente vía: modelar
+  `sio2StringTok` y el stream de texto completo antes de
+  `sio2ObjectLoad`, o sustituir el parseo de objetos por un HLE que
+  reciba el miembro ZIP descomprimido completo. Con la evidencia
+  actual no hay una vía menor; no se afirma terminado/perfecto.

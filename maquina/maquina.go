@@ -70,6 +70,8 @@ var fisicaForzada = os.Getenv("IOS_PHYS_FLAG") == "1"
 // interrumpir el bucle de sio2ResourceGet con un marco C++ a medio construir.
 var timerFrontera = os.Getenv("IOS_TIMER_FRONTERA") == "1"
 
+var eventoLifo = os.Getenv("IOS_EVENTO_LIFO") == "1"
+
 // timerFisica entrega el acelerómetro anidado justo después del prólogo de
 // sio2PhysicRender (0x36D38): el marco C++ ya está completo y la continuación
 // no repite la función. Evita interrumpir el bucle de sio2ResourceGet.
@@ -340,7 +342,7 @@ func (m *Maquina) FinalizarEvento() {
 	if !m.EventoActivo {
 		return
 	}
-	if n := len(m.pilaMarcos); n > 0 {
+	if n := len(m.pilaMarcos); n > 0 && (!eventoLifo || m.Registros.R[15] == m.eventoRetorno) {
 		// Vuelve al evento interrumpido sin tocar su estado de terminación.
 		marco := m.pilaMarcos[n-1]
 		if depurarMarco {

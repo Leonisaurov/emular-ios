@@ -3296,6 +3296,28 @@
   fixes de fidelidad. Regla para el futuro: ninguna sonda nueva con
   `os.Getenv` dentro del bucle de pasos.
 
+### 2026-11-30 20:30 — Guard LIFO de eventos: también negativo
+- Objetivo: evitar que `FinalizarEvento` popee un marco anidado cuando el
+  evento que termina es el exterior; se restringe el pop a que el PC esté
+  en el stub de retorno (`IOS_EVENTO_LIFO=1`).
+- Hecho: el fallo reaparece exactamente igual, así que el pop no se hacía
+  en el evento equivocado: el `r4=0xB2C380` viene de la propia pila del
+  callback ARM (`pop {r4,r5,r7,pc}` en 0x5D0C), que restauró el valor que
+  tenía al entrar. Es decir, el callback se entrega en un instante en que
+  el resource ya no está en r4, y ninguna de las cinco variantes de punto
+  de entrega probadas lo evita sin detener la física.
+- Comando: `env IOS_EVENTO_LIFO=1 IOS_WELCOME=1 IOS_RELOJ=1
+  IOS_DIFFICULTY=2 IOS_OV_INFO=1 IOS_CALIB=8 IOS_PHYS_FLAG=1
+  IOS_VFP_DOUBLE=1 IOS_ACEL_NESTED=1 IOS_ACEL=10,0 ... 40000000`.
+- Salida: `BADMEM pc=0x3A86C ... dir=0x10496E74 base=0x0` a 21,49 M,
+  idéntico al caso sin el flag; `BALLF ... loc=3.872272,0,-1.134253`.
+- Estado: HECHO como vía negativa; flag apagado por defecto. Frente abierto:
+  se necesita una traza de dispositivo real o rediseñar por completo el
+  modelo de eventos (excepción ARM con SPSR y pila propias) para fijar un
+  punto de entrega que conserve simultáneamente marco y física. No se
+  falsifica el resultado ni se inyecta posición.
+
+
 
 
 

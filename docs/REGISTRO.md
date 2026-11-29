@@ -1574,3 +1574,25 @@
   frente abierto y requiere reproducir la jugabilidad real (bola
   llegando a la meta), no un parche de salida. No se afirma
   terminado/perfecto.
+
+### 2026-11-29 11:20 — La bola no se mueve: acelerómetro estático
+- Objetivo: reproducir la jugabilidad real para que la app dispare su
+  alerta de fin de nivel.
+- Hecho: se localizó el transform de `SIO2object` en `+0x10C` (el
+  `+0x110` es el físico) y se instrumentó la posición de los 19
+  objetos. `Sphere003` arranca en `(-8.276,-8.658,13.344)` y permanece
+  exactamente ahí en los muestreos de 9,4M y 9,6M pasos. La HLE de
+  `accelerometer:didAccelerate:` entrega una gravedad fija
+  `(0,0,-1)`: sin inclinación horizontal la física no mueve la bola,
+  así que nunca se evalúa la meta y no aparece la alerta. Dirigirla
+  exigiría una estrategia de control sobre `x/y` y conocer la meta;
+  no se ha inventado ni forzado ninguno de los dos.
+- Comando: `env IOS_DEBUG_BALL=1 tcr ... go run ./cmd/ipaejecutar ...
+  15000000`.
+- Salida: `BALL paso=9400000 obj=0xCB4460 loc=-8.276000,-8.658000,
+  13.344000`, idéntico en pasos posteriores; sin `SEL` de alerta.
+- Estado: HECHO con causa identificada. Siguiente vía: alimentar un
+  vector de acelerómetro variable desde la HLE y usarlo como control
+  real de la bola hacia la meta del nivel, midiendo su posición;
+  todavía no hay una vía menor sin esa estrategia. Se mantiene el
+  emulador estable y no se afirma terminado/perfecto.

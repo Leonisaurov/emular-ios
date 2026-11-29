@@ -2921,6 +2921,27 @@
 - Estado: HECHO como vía negativa, **sin meta ni alerta**. Siguiente vía:
   localizar la copia que llena 0x16576B5 desde el ZIP y convertir ese
   bloque concreto, no el buffer de tokens de pila.
+
+### 2026-11-30 13:00 — Copia solapada es nativa; HLE memmove corregido igualmente
+- Objetivo: localizar quién llena 0x16576B5 y corregir la corrupción.
+- Hecho: la vigilancia mostró escrituras byte a byte en 0x16576B5 desde
+  `src=0x1657691` (regiones solapadas, dst>src) por código nativo en
+  0x12D34/0x12D40/0x12D4C, no por la HLE `copiarMemoria`. Aun así se
+  corregió `copiarMemoria` para copiar hacia atrás cuando `dst>src` dentro
+  de la región de origen (semántica real de memmove). Con todos los flags
+  el fallo sigue en 17,35 M en `sio2ObjectLoad`: la copia que corrompe no
+  pasa por la HLE. No se ha falsificado nada.
+- Comando: `env IOS_WATCH_ADDR=0x16576B5 IOS_OV_INFO=1 IOS_CALIB=8
+  IOS_PHYS_FLAG=1 IOS_VFP_DOUBLE=1 IOS_ACEL_NESTED=1 IOS_ACEL=10,0
+  build/ipaejecutar.objtok web/ipa-ref/manic2free.ipa 18000000`;
+  `/data/home/Develop/.tmp/capstone-venv/bin/python scripts/descap.py
+  web/ipa-ref/manic2free.ipa 0x12D00 0x12D60`.
+- Salida: `WATCH ... dir=0x16576B5 de=0x75 a=0x3075 ... r2=0x1657691`;
+  código `ldrb r3,[sb,#...]` / `strb r3,[sb,#...]` en bucle;
+  `pasos=17353408 ... sio2ObjectLoad ... error=...`. PNG 42038 y gates
+  en verde.
+- Estado: HECHO con corrección HLE de memmove y causa acotada, **sin meta
+  ni alerta**. La conversión del bloque u0 sigue siendo la vía abierta.
 - Comando: `env IOS_BREAK_PC=0x3A5F8 build/ipaejecutar.get
   web/ipa-ref/manic2free.ipa 16000000`;
   `grep '^BREAK' ... | sed -E 's/.*nom=("[^"]*").*/\1/' | sort | uniq -c`.

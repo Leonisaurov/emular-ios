@@ -1094,8 +1094,16 @@ func (m *Maquina) copiarMemoria(dst, src, longitud uint32) {
 	if preservarVG && dst == 0x16619E4 && longitud == 0x267 {
 		puntero = m.Memoria.Leer32(dst + 0x150)
 	}
-	for k := uint32(0); k < longitud; k++ {
-		m.Memoria.Escribir8(dst+k, m.Memoria.Leer8(src+k))
+	// memmove con solapamiento: si dst está dentro de la región de origen,
+	// copiar hacia delante destruye bytes que aún no se han leído.
+	if dst > src && dst < src+longitud {
+		for k := longitud; k > 0; k-- {
+			m.Memoria.Escribir8(dst+k-1, m.Memoria.Leer8(src+k-1))
+		}
+	} else {
+		for k := uint32(0); k < longitud; k++ {
+			m.Memoria.Escribir8(dst+k, m.Memoria.Leer8(src+k))
+		}
 	}
 	if puntero != 0 {
 		m.Memoria.Escribir32(dst+0x150, puntero)

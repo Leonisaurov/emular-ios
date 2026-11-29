@@ -3524,6 +3524,27 @@
   del HLE de `x/y/z` o del literal de decaimiento, y corregir esa ruta
   sin inyectar aceleración. Se conservan PNG 42038 y gates.
 
+### 2026-11-30 24:30 — Filtro VFP correcto: d6=10, d9=0.6, integra
+- Objetivo: determinar si el cero venía del HLE `x/y/z` o del literal.
+- Hecho: `FILTRO` mostró `d9=0x3F19999A` (0.6, decaimiento, nunca cero)
+  y `d7` convergiendo; `MOV6` mostró que el HLE entrega `x=10.0`
+  (`r0=0x0 r1=0x40240000`) e `y=0.0`; `VMLA` mostró
+  `d6=10.0`, `d8≈0.4` y `d7` acumulando (0 → 2.6 → 4.6 → …). El filtro
+  funciona: el cero que dispara `s6=0` en 0x87C8 no viene de `d6`/`d9`,
+  sino de un `VF[14]` sobrescrito después por otra rutina VFP. No se ha
+  fijado ningún registro ni valor.
+- Comando: `env IOS_DEBUG_NAN=1 ... 12000000` con las sondas `FILTRO`,
+  `MOV6` y `VMLA` activas.
+- Salida: `FILTRO ... d9=00000000_3F19999A`;
+  `MOV6 pc=0x5C68 r0=0x0 r1=0x40240000`;
+  `VMLA d7=00000000_00000000 d6=40240000_00000000 d8=3FD99999_A0000000`
+  y siguientes con d7 creciente. Sin alerta.
+- Estado: HECHO: se descarta el HLE `x/y/z` y el literal como causa del
+  cero. Siguiente vía: rastrear la escritura de `VF[14]` entre el filtro
+  y 0x87C8 (otra función VFP sobrescribe el acelerómetro filtrado).
+  Se conservan PNG 42038, optimización y gates.
+
+
 
 
 

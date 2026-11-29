@@ -292,6 +292,12 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		}
 		guardar(sd, valor(instr.Rn)/valor(instr.Rm))
 	case vfpSumaVector, vfpRestaVector, vfpProductoVector:
+		pc := i.Registros.R[15]
+		if depurarNaN && (pc == 0x5C60 || pc == 0x5C98 || pc == 0x5CD4) {
+			fmt.Fprintf(os.Stderr, "FILTRO pc=0x%X rd=%d rn=%d rm=%d d7=%08X_%08X d9=%08X_%08X d6=%08X_%08X\n",
+				pc, instr.Rd, instr.Rn, instr.Rm,
+				i.VF[15], i.VF[14], i.VF[19], i.VF[18], i.VF[13], i.VF[12])
+		}
 		if depurarNaN && i.Registros.R[15] == 0xCC40 {
 			fmt.Fprintf(os.Stderr, "MULCC40 rn=%d rm=%d rd=%d a0=%v a1=%v b0=%v b1=%v\n",
 				instr.Rn, instr.Rm, instr.Rd, valor(instr.Rn), valor(instr.Rn+1), valor(instr.Rm), valor(instr.Rm+1))
@@ -345,6 +351,10 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 	case vfpDivision64:
 		guardar64(sd, valor64(instr.Rn)/valor64(instr.Rm))
 	case vfpMla64:
+		if depurarNaN && i.Registros.R[15] == 0x5C6C {
+			fmt.Fprintf(os.Stderr, "VMLA d7=%08X_%08X d6=%08X_%08X d8=%08X_%08X\n",
+				i.VF[15], i.VF[14], i.VF[13], i.VF[12], i.VF[17], i.VF[16])
+		}
 		guardar64(sd, valor64(sd)+valor64(instr.Rn)*valor64(instr.Rm))
 	case vfpMls64:
 		guardar64(sd, valor64(sd)-valor64(instr.Rn)*valor64(instr.Rm))
@@ -387,6 +397,10 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		bits := uint64(i.VF[instr.Rm]) | uint64(i.VF[instr.Rm+1])<<32
 		guardar(sd, float32(math.Float64frombits(bits)))
 	case vfpMovDDesdeARM:
+		if depurarNaN && (i.Registros.R[15] == 0x5C68 || i.Registros.R[15] == 0x5CA0 || i.Registros.R[15] == 0x5CD8) {
+			fmt.Fprintf(os.Stderr, "MOV6 pc=0x%X r0=0x%X r1=0x%X\n",
+				i.Registros.R[15], i.Registros.R[0], i.Registros.R[1])
+		}
 		i.VF[sd*2] = i.Registros.R[instr.Rn]
 		i.VF[sd*2+1] = i.Registros.R[instr.Rn+1]
 	case vfpMovARMDesdeD:

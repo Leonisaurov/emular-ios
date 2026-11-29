@@ -66,6 +66,10 @@ var scanfInplace = os.Getenv("IOS_SCANF_INPLACE") == "1"
 // templateRender (0xAFF64) a cero, igual que el resto del estado de partida.
 var fisicaForzada = os.Getenv("IOS_PHYS_FLAG") == "1"
 
+// timerFrontera entrega el acelerómetro en límites de cuadro en vez de
+// interrumpir el bucle de sio2ResourceGet con un marco C++ a medio construir.
+var timerFrontera = os.Getenv("IOS_TIMER_FRONTERA") == "1"
+
 // pasoEvento es el periodo del temporizador HLE en pasos del intérprete.
 var pasoEvento uint64 = 4096
 
@@ -416,7 +420,7 @@ func (m *Maquina) Paso() error {
 	}
 	// El temporizador HLE entrega el callback de acelerómetro en un límite
 	// de paso, con continuación preservada: no se interrumpe ningún marco.
-	if (!m.EventoActivo || acelAnidado) && m.HLE.UIActiva && m.HLE.Temporizador != "" &&
+	if !timerFrontera && (!m.EventoActivo || acelAnidado) && m.HLE.UIActiva && m.HLE.Temporizador != "" &&
 		m.Pasos%pasoEvento == 0 {
 		m.DespacharEventoTemporizador()
 	}

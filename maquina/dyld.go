@@ -1028,6 +1028,11 @@ func (m *Maquina) DespacharEventoUI() bool {
 		if m.despacharToquesUIKit() {
 			return true
 		}
+		// Un cuadro de cada dos se entrega el acelerómetro en el límite
+		// entre eventos, nunca dentro del bucle de búsqueda de recursos.
+		if timerFrontera && m.HLE.EventosBucle%2 == 0 && m.DespacharEventoTemporizador() {
+			return true
+		}
 		return m.despacharCuadro()
 	}
 	selector := m.HLE.Ciclo[m.HLE.IndiceCiclo]

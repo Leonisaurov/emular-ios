@@ -3228,4 +3228,27 @@
   de recursos (sin desactivarla), de modo que no se interponga en un marco
   C++ a medio construir.
 
+### 2026-11-30 19:00 — Entrega en límite de cuadro: sin crash, física estancada
+- Objetivo: implementar la vía anterior con `IOS_TIMER_FRONTERA=1`: el
+  temporizador se entrega desde `DespacharEventoUI` en un límite entre
+  eventos (un sí/no por `EventosBucle`), no desde `Maquina.Paso()` a mitad
+  del bucle de búsqueda.
+- Hecho: el primer intento alternaba por `Cuadros%2`, pero `Cuadros` nunca
+  incrementaba y se despacharon 39 M eventos de temporizador seguidos
+  (`eventos=39218842 cuadros=0`). Se cambió a `EventosBucle%2`, con lo que
+  se alternan render y acelerómetro. Resultado: **no hay BADMEM en 40 M**,
+  pero `BALLF` se estanca en `3.872272,0,-1.134253` igual que sin eventos
+  anidados: la integración necesita el callback dentro del bucle de juego,
+  no entre cuadros.
+- Comando: `env IOS_TIMER_FRONTERA=1 IOS_WELCOME=1 IOS_RELOJ=1
+  IOS_DIFFICULTY=2 IOS_OV_INFO=1 IOS_CALIB=8 IOS_PHYS_FLAG=1
+  IOS_VFP_DOUBLE=1 IOS_ACEL_NESTED=1 IOS_ACEL=10,0 ... 40000000`.
+- Salida: sin líneas `BADMEM`; `resultado=en-ejecucion` a 40 M;
+  `BALLF ... loc=3.872272,0,-1.134253` de 15 M a 35 M.
+- Estado: HECHO como vía negativa (flag por defecto apagado). Siguiente vía:
+  mantener el callback anidado pero elegir como punto de entrega el
+  prólogo/epílogo de `sio2PhysicRender` (0x36D2C), no el bucle de
+  `sio2ResourceGet`, ajustando la continuación para no repetir la función.
+
+
 

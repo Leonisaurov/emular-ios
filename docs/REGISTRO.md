@@ -1367,3 +1367,26 @@
   destino separados, sin solapar código), no como `memcpy` plano;
   sólo entonces regenerar los índices y retirar el triangle-soup.
   Emulador estable con dibujo 3D real y gates en verde.
+
+### 2026-11-29 07:10 — Copias acotadas por región no llenan los índices
+- Objetivo: permitir selectivamente las copias de ~11 KiB para que
+  aparezca el buffer de índices y retirar el triangle-soup.
+- Hecho: se permitieron copias de 4096..16384 bytes sólo cuando
+  origen y destino estaban por encima de `0x400000`, bloqueando la
+  copia de 65536 bytes que rompía la app. Las nueve copias pasaron
+  (`COPYOK dst=0x6C90F6 ... n=11286`, etc.), pero los 19
+  `glBufferData` con target `0x8893` volvieron a subir ceros
+  (`IDX n=72 src=0xA33E74 prim=[0 0 ...]`), con lo que no hay ruta
+  de datos hacia el buffer de índices. Se revirtió el cambio: el
+  estado estable (`pixeles=62282`, malla real por vértices en
+  orden) se conserva y el árbol quedó limpio.
+- Comando: `env IOS_DEBUG_COPYOK=1 IOS_DEBUG_IDX=1 IOS_DUMP_PNG=...
+  IOS_FBCOLORS=1 tcr ... go run ./cmd/ipaejecutar ... 11000000`.
+- Salida: nueve `COPYOK`, todos los `IDX` a cero; sin cambio en la
+  imagen. `go test -p 1 ./...` en verde.
+- Estado: HECHO con evidencia de que las copias grandes rechazadas
+  no son la fuente de los índices. Siguiente vía: instrumentar las
+  escrituras de media palabra (`strh`) en el rango del buffer de
+  índices durante el parseo del nivel, o el `sio2StringScanf`
+  nativo, que es quien debería materializar esos enteros. No se
+  afirma que el emulador esté terminado/perfecto.

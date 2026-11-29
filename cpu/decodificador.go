@@ -204,6 +204,9 @@ func decodificarVFPPila(palabra uint32) (Instruccion, bool) {
 		Operacion:      OperacionVFPPila,
 		Tamano:         4,
 		Condicion:      uint8(palabra >> 28),
+		Rn:             uint8((palabra >> 12) & 0xF), // primer registro d
+		Rm:             uint8((palabra & 0xFF) >> 1), // cuántos registros d
+		ConSigno:       delta < 0,                    // VPUSH guarda; VPOP restaura
 		Desplazamiento: delta,
 		Valida:         true,
 	}, true

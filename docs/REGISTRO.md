@@ -3148,3 +3148,32 @@
 - Estado: HECHO con avance real, **sin alerta**. Siguiente vía: el patrón
   de dt sigue siendo finito/0/0 en cada terna de `stepSimulation`; identificar
   quién fija el estado del resource en 2 en esos puntos, sin falsificarlo.
+
+### 2026-11-30 17:30 — VPUSH/VPOP guardaban SP pero no el banco VFP (fix mayor)
+- Objetivo: explicar por qué `dt` volvía a 0 en los subpasos 2 y 3 de
+  `stepSimulation` aunque el estado del resource ya no bloqueaba.
+- Hecho: `sio2PhysicRender` mantiene `dt` en s16 a través de tres `blx ip`.
+  Con `IOS_DEBUG_VF16` se vio que `vmul.f32 d8,d8,d7` en 0x69CAC (dentro de
+  Bullet) sobrescribía s16. En AAPCS d8-d15 (s16-s31) son callee-saved y el
+  prologo de Bullet hace `vpush {d8,...}`; nuestro `OperacionVFPPila` sólo
+  movía SP (**"aunque no se modela el banco VFP"**) y no guardaba/restauraba
+  los registros. Se codificó el registro d inicial (Rn), el número de
+  registros (Rm) y la dirección (ConSigno) en el decodificador y se
+  implementó VPUSH/VPOP reales sobre la memoria. Además se conservó el banco
+  VFP en los marcos de eventos, igual que CPSR. Sin falsificar nada: es
+  semántica ARM real.
+- Comando: `env IOS_DEBUG_VF16=1 ... 10000000`;
+  `env IOS_WELCOME=1 IOS_RELOJ=1 IOS_DIFFICULTY=2 IOS_OV_INFO=1 IOS_CALIB=8
+  IOS_PHYS_FLAG=1 IOS_VFP_DOUBLE=1 IOS_ACEL_NESTED=1 IOS_ACEL=10,0
+  IOS_DUMP_STEP=1 ... 30000000`.
+- Salida: antes `STEP ... dt=0x3D955556 r4=1`, `dt=0x0 r4=2`, `dt=0x0 r4=3`;
+  después `dt=0x3D955556 r4=1/2/3` y `BALLF ... loc=5.658551,0,-42.951485`
+  a 12 M (antes `0.784242,0,15.749854`). A 13 M `loc=5.912103,0,-45.321808`
+  y el juego está comparando `object/door4`, `door5`, `door6`:
+  `CMP ... s0="object/door5" s1="object/door5"`, es decir la comprobación
+  de meta está activa. `framebuffer pixeles=59521 trama=0x7685997C6861998C`
+  (el PNG canónico 42038 es el estado sin física integrada; no se ha tocado).
+- Estado: HECHO con avance mayor, **sin alerta aún**. Frente nuevo: a 13,37 M
+  `BADMEM pc=0x3A5D8 ... dir=0xBF23D70A` (`-0.7f` como puntero de nombre,
+  igual que el antiguo fallo de ov_info) justo cuando se compara door6.
+  Siguiente vía: rastrear ese registro en la comparación de puertas.

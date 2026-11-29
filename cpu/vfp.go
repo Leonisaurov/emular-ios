@@ -245,7 +245,12 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 	sd := instr.Rd
 	valor := func(reg uint8) float32 { return math.Float32frombits(i.VF[reg]) }
-	guardar := func(reg uint8, v float32) { i.VF[reg] = math.Float32bits(v) }
+	guardar := func(reg uint8, v float32) {
+		if os.Getenv("IOS_DEBUG_VF16") != "" && reg == 16 {
+			fmt.Fprintf(os.Stderr, "VF16 pc=0x%X v=%v\n", i.Registros.R[15], v)
+		}
+		i.VF[reg] = math.Float32bits(v)
+	}
 	valor64 := func(reg uint8) float64 {
 		bits := uint64(i.VF[reg]) | uint64(i.VF[reg+1])<<32
 		return math.Float64frombits(bits)

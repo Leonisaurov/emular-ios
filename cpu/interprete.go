@@ -294,9 +294,29 @@ func (i *Interpretador) Paso() error {
 		}
 		i.Registros.R[instruccion.Rd] = valor
 	case OperacionVFPPila:
-		// VPUSH/VPOP: aunque no se modela el banco VFP, el puntero de pila
-		// sí se mueve. Ignorarlo desalinea los marcos de las funciones C++.
-		i.Registros.R[13] = uint32(int32(i.Registros.R[13]) + instruccion.Desplazamiento)
+		// VPUSH/VPOP guarda y restaura de verdad el banco VFP: d8-d15
+		// (s16-s31) son callee-saved en AAPCS. Mover sólo SP dejaba que
+		// stepSimulation sobrescribiera s16, donde sio2PhysicRender guarda
+		// el dt, y los subpasos 2 y 3 recibían 0.
+		sp := i.Registros.R[13]
+		n := uint32(instruccion.Rm)
+		dir := sp
+		if instruccion.ConSigno {
+			dir = sp - n*8
+		}
+		if uint64(dir)+uint64(n)*8 <= uint64(i.Memoria.Tamano()) {
+			for k := uint32(0); k < n; k++ {
+				d := uint32(instruccion.Rn) + k
+				if instruccion.ConSigno {
+					i.Memoria.Escribir32(dir+k*8, i.VF[d*2])
+					i.Memoria.Escribir32(dir+k*8+4, i.VF[d*2+1])
+				} else {
+					i.VF[d*2] = i.Memoria.Leer32(dir + k*8)
+					i.VF[d*2+1] = i.Memoria.Leer32(dir + k*8 + 4)
+				}
+			}
+		}
+		i.Registros.R[13] = uint32(int32(sp) + int32(instruccion.Desplazamiento))
 		i.emitir("cpu", fmt.Sprintf("vfp pila %+d bytes", instruccion.Desplazamiento))
 	case OperacionVFP:
 		i.ejecutarVFP(instruccion, pcOperando)

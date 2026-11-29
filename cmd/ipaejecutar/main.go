@@ -351,6 +351,23 @@ func main() {
 			}
 			fmt.Printf("\n")
 		}
+		if pc == 0x3A5B8 && os.Getenv("IOS_DUMP_CMP") != "" && i > 13300000 && roturasVistas < 400 {
+			leerCorto := func(dir uint32) string {
+				var b []byte
+				for k := uint32(0); k < 24; k++ {
+					c := m.Memoria.Leer8(dir + k)
+					if c == 0 || c < 32 || c > 126 {
+						break
+					}
+					b = append(b, c)
+				}
+				return string(b)
+			}
+			fmt.Printf("CMP paso=%d r0=0x%X r1=0x%X r2=0x%X lr=0x%X s0=%q s1=%q\n",
+				i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[14],
+				leerCorto(m.Registros.R[0]), leerCorto(m.Registros.R[1]))
+			roturasVistas++
+		}
 		if pc == 0x36D5C && os.Getenv("IOS_DUMP_DIV") != "" && roturasVistas < 400 {
 			fmt.Printf("DIV paso=%d r1=0x%X r2=0x%X vf12=%08X vf14=%08X vf16=%08X\n",
 				i, m.Registros.R[1], m.Registros.R[2], m.CPU.VF[12], m.CPU.VF[14], m.CPU.VF[16])
@@ -381,7 +398,13 @@ func main() {
 			}
 			fmt.Printf("\n")
 		}
-		if i == 18085000 && os.Getenv("IOS_SCAN_BADPTR") != "" {
+		pasoScan := 18085000
+		if s := os.Getenv("IOS_SCAN_STEP"); s != "" {
+			if n, err := strconv.Atoi(s); err == nil && n > 0 {
+				pasoScan = n
+			}
+		}
+		if i == pasoScan && os.Getenv("IOS_SCAN_BADPTR") != "" {
 			for dir := uint32(0x100000); dir+4 < m.Memoria.Tamano(); dir++ {
 				if m.Memoria.Leer32(dir) == 0xBF23D70A {
 					fmt.Printf("SCANBAD dir=0x%X paso=%d\n", dir, i)

@@ -580,6 +580,9 @@ func (m *Maquina) hleStringScanf() {
 	for i := uint32(0); i < 4; i++ {
 		dst = append(dst, m.Memoria.Leer32(m.Registros.R[13]+i*4))
 	}
+	if depurarScanf && strings.Contains(src, "u0(") {
+		fmt.Fprintf(os.Stderr, "SCANFU0 paso=%d fmt=%q src=%q dst0=0x%X lr=0x%X\n", m.Pasos, formato, src, dst[0], m.Registros.R[14])
+	}
 	if depurarScanf && m.Pasos > 17350000 && m.Pasos < 17353000 {
 		fmt.Fprintf(os.Stderr, "SCANFALL paso=%d fmt=%q src=%q dst0=0x%X\n", m.Pasos, formato, src, dst[0])
 	}

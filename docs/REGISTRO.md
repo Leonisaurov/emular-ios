@@ -2826,6 +2826,22 @@
 - Estado: HECHO como vía negativa, **sin meta ni alerta**. Siguiente vía:
   convertir el bloque `u0(...)` completo a su representación binaria antes
   de que la app lo copie, sin parchear punteros sueltos.
+
+### 2026-11-30 10:30 — u0(...) nunca pasa por sio2StringScanf
+- Objetivo: convertir el bloque u0 en el parser HLE antes del memcpy.
+- Hecho: con `IOS_DEBUG_SCANF` y un filtro explícito sobre `src` con
+  `"u0("`, no aparece **ninguna** llamada a `hleStringScanf` con esas
+  líneas: la app las lee/parsea por otra vía nativa y el texto permanece en
+  el buffer 0x16576B5 que luego copia. Por tanto no existe un punto en
+  nuestro HLE donde convertir `u0(...)` sin reimplementar esa ruta nativa
+  completa. No se ha falsificado la estructura ni truncado la copia.
+- Comando: `env IOS_DEBUG_SCANF=1 IOS_OV_INFO=1 IOS_CALIB=8
+  IOS_PHYS_FLAG=1 build/ipaejecutar.u0 web/ipa-ref/manic2free.ipa
+  11000000 | grep '^SCANFU0'`.
+- Salida: sin líneas. PNG 42038 y gates en verde.
+- Estado: HECHO como delimitación, **sin meta ni alerta**. La conversión
+  del bloque u0 exige reimplementar el tokenizador nativo de sio2, una
+  tarea mayor; queda registrada como vía concreta, no resuelta.
 - Comando: `env IOS_BREAK_PC=0x3A5F8 build/ipaejecutar.get
   web/ipa-ref/manic2free.ipa 16000000`;
   `grep '^BREAK' ... | sed -E 's/.*nom=("[^"]*").*/\1/' | sort | uniq -c`.

@@ -870,6 +870,9 @@ func (m *Maquina) iniciarEvento4(imp uint32, r0, r1, r2, r3 uint32, preserva boo
 			reg: vivos, vf: m.CPU.VF, cpsr: m.Registros.CPSR,
 			thumb: m.CPU.Thumb, preserva: m.EventoPreserva,
 		})
+		if os.Getenv("IOS_DEBUG_MARCO") != "" {
+			fmt.Fprintf(os.Stderr, "PUSH paso=%d pc=0x%X r4=0x%X prof=%d\n", m.Pasos, m.Registros.R[15], m.Registros.R[4], len(m.pilaMarcos))
+		}
 		anidado = true
 	}
 	// Un evento anidado NO debe sobrescribir `continuacion`: ese marco
@@ -877,6 +880,9 @@ func (m *Maquina) iniciarEvento4(imp uint32, r0, r1, r2, r3 uint32, preserva boo
 	// Hacerlo restauraba registros del evento equivocado (r4=0 en vez del
 	// resource, y un 0xBF23D70A como nombre en sio2StringCmp).
 	if !anidado {
+		if os.Getenv("IOS_DEBUG_MARCO") != "" {
+			fmt.Fprintf(os.Stderr, "BASE paso=%d pc=0x%X r4=0x%X lr=0x%X\n", m.Pasos, m.Registros.R[15], m.Registros.R[4], m.Registros.R[14])
+		}
 		m.continuacion.pc = m.Registros.R[15]
 		m.continuacion.lr = m.Registros.R[14]
 		m.continuacion.sp = m.Registros.R[13]

@@ -351,7 +351,7 @@ func main() {
 			}
 			fmt.Printf("\n")
 		}
-		if os.Getenv("IOS_DUMP_R4") != "" && i >= 13369279 && i <= 13369515 {
+		if os.Getenv("IOS_DUMP_R4") != "" && i >= 21495940 && i <= 21495980 {
 			fmt.Printf("R4 paso=%d pc=0x%X r4=0x%X evt=%v ep=%v lr=0x%X\n", i, pc,
 				m.Registros.R[4], m.EventoActivo, m.EventoPreserva, m.Registros.R[14])
 		}
@@ -377,7 +377,7 @@ func main() {
 				i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[5])
 			roturasVistas++
 		}
-		if pc == 0x5CEC && os.Getenv("IOS_DUMP_ACC") != "" && i > 13368000 && roturasVistas < 400 {
+		if pc == 0x5CEC && os.Getenv("IOS_DUMP_ACC") != "" && i > 21490000 && roturasVistas < 400 {
 			r5 := m.Registros.R[5]
 			r3 := m.Memoria.Leer32(r5)
 			fmt.Printf("ACC paso=%d r5=0x%X r3=0x%X res=0x%X win=0x%X lr=0x%X\n",

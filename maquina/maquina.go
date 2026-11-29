@@ -327,6 +327,10 @@ func (m *Maquina) FinalizarEvento() {
 	if n := len(m.pilaMarcos); n > 0 {
 		// Vuelve al evento interrumpido sin tocar su estado de terminación.
 		marco := m.pilaMarcos[n-1]
+		if os.Getenv("IOS_DEBUG_MARCO") != "" {
+			fmt.Fprintf(os.Stderr, "POP paso=%d pc=0x%X r4=0x%X->0x%X prof=%d empieza=0x%X\n",
+				m.Pasos, m.Registros.R[15], m.Registros.R[4], marco.reg[4], n, marco.pc)
+		}
 		m.pilaMarcos = m.pilaMarcos[:n-1]
 		copy(m.Registros.R[:], marco.reg[:])
 		m.Registros.R[15] = marco.pc

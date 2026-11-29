@@ -3201,3 +3201,31 @@
 - Estado: HECHO con corrección real, **sin alerta**. Siguiente vía: rastrear
   el `r0=0xB2C380` pasado a `sio2ResourceGet` desde 0x5CFC en 21,50 M.
 
+### 2026-11-30 18:30 — El marco se desordena por eventos anidados desde el stub
+- Objetivo: explicar el `r4=0xB2C380` (nombre en vez de resource) a 21,50 M.
+- Hecho: `IOS_DEBUG_MARCO` mostró que los eventos base se despachan siempre
+  con `pc=0x4145EB4` (el stub de retorno de evento) y `r4=0`; el
+  acelerómetro anidado se dispara desde dentro del bucle de
+  `sio2ResourceGet`, y su epílogo `pop {r4,r5,r7,pc}` en 0x5D0C restaura un
+  `r4` que era una entrada de la tabla de nombres (0xB2C380). Es decir, el
+  callback se entrega en un punto donde el marco C++ de la app está a medio
+  construir; no es un registro suelto sino el diseño de cuándo se entrega
+  el evento anidado. Con `IOS_DEBUG_MARCO` todos los `PUSH`/`POP` anidados
+  conservan `r4=0x1564E8`, así que la corrección anterior es correcta: el
+  problema es el punto de entrega, no la copia del marco.
+- Comando: `env IOS_DEBUG_MARCO=1 IOS_WELCOME=1 IOS_RELOJ=1 IOS_DIFFICULTY=2
+  IOS_OV_INFO=1 IOS_CALIB=8 IOS_PHYS_FLAG=1 IOS_VFP_DOUBLE=1
+  IOS_ACEL_NESTED=1 IOS_ACEL=10,0 ... 23000000`;
+  el mismo sin `IOS_ACEL_NESTED` a 40 M.
+- Salida: `BASE paso=21464877 pc=0x4145EB4 r4=0x0 lr=0x3800`;
+  `R4 paso=21495963 pc=0x5D0C r4=0x1564E8` →
+  `R4 paso=21495964 pc=0x3A874 r4=0xB2C380` (el `pop` del propio callback).
+  Sin eventos anidados: **sin BADMEM en 40 M** (`resultado=en-ejecucion`),
+  pero `BALLF` se estanca en `loc=3.872272,0,-1.134253` desde 15 M: la
+  física necesita el callback anidado para seguir integrando.
+- Estado: HECHO como delimitación, **sin alerta**. Siguiente vía: mover la
+  entrega del acelerómetro a un límite de pasos fuera del bucle de búsqueda
+  de recursos (sin desactivarla), de modo que no se interponga en un marco
+  C++ a medio construir.
+
+

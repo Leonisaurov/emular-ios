@@ -72,6 +72,8 @@ var timerFrontera = os.Getenv("IOS_TIMER_FRONTERA") == "1"
 
 var eventoLifo = os.Getenv("IOS_EVENTO_LIFO") == "1"
 
+var eventoPilaGrande = os.Getenv("IOS_EVENT_PILA") == "1"
+
 // timerFisica entrega el acelerómetro anidado justo después del prólogo de
 // sio2PhysicRender (0x36D38): el marco C++ ya está completo y la continuación
 // no repite la función. Evita interrumpir el bucle de sio2ResourceGet.
@@ -257,7 +259,11 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	// Debe quedar por encima del heap simulado (que crece desde 0x2000) y
 	// lo bastante lejos del final para que SP+offset no exceda la memoria.
 	if m.Memoria.Tamano() > 0x110000 {
-		m.pilaEvento = m.Memoria.Tamano() - 0x20000
+		if eventoPilaGrande {
+			m.pilaEvento = m.Memoria.Tamano() - 0x80000
+		} else {
+			m.pilaEvento = m.Memoria.Tamano() - 0x20000
+		}
 	} else {
 		m.pilaEvento = m.Memoria.Tamano() / 2
 	}

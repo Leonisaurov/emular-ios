@@ -895,7 +895,11 @@ func (m *Maquina) iniciarEvento4(imp uint32, r0, r1, r2, r3 uint32, preserva boo
 	}
 	m.EventoPreserva = preserva
 	m.EventoActivo = true
-	m.Registros.R[13] = m.pilaEvento - uint32(len(m.pilaMarcos))*0x4000
+	saltoPila := uint32(0x4000)
+	if eventoPilaGrande {
+		saltoPila = 0x20000
+	}
+	m.Registros.R[13] = m.pilaEvento - uint32(len(m.pilaMarcos))*saltoPila
 	m.Registros.R[14] = m.eventoRetorno
 	m.Registros.R[0] = r0
 	m.Registros.R[1] = r1

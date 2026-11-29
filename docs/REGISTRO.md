@@ -3317,6 +3317,27 @@
   punto de entrega que conserve simultáneamente marco y física. No se
   falsifica el resultado ni se inyecta posición.
 
+### 2026-11-30 21:00 — Región de pila de eventos mayor: sin efecto
+- Objetivo: descartar que el `r4=0xB2C380` viniera de un desbordamiento de
+  la pila de eventos anidada (16 KiB de separación por nivel).
+- Hecho: `IOS_EVENT_PILA=1` sitúa `pilaEvento` 512 KiB por debajo del final
+  y separa cada nivel anidado 128 KiB. El fallo reaparece en el mismo paso
+  y con el mismo valor, así que no es un desbordamiento. `IOS_DEBUG_MARCO`
+  confirma que el único PUSH/POP anidado around 21,49 M conserva
+  `r4=0x1564E8`; el `0xB2C380` lo restaura el propio `pop {r4,r5,r7,pc}`
+  del callback en 0x5D0C desde su pila, es decir entró con ese valor.
+- Comando: `env IOS_EVENT_PILA=1 IOS_WELCOME=1 IOS_RELOJ=1
+  IOS_DIFFICULTY=2 IOS_OV_INFO=1 IOS_CALIB=8 IOS_PHYS_FLAG=1
+  IOS_VFP_DOUBLE=1 IOS_ACEL_NESTED=1 IOS_ACEL=10,0 ... 40000000`;
+  ídem con `IOS_DEBUG_MARCO=1 ... 23000000`.
+- Salida: `BADMEM pc=0x3A86C ... dir=0x10316E74` a 21,49 M
+  (idéntico al valor `0x10496E74` sin el flag, variando sólo la base);
+  `BALLF ... loc=3.872272,0,-1.134253`. Sin alerta.
+- Estado: HECHO como séptima vía negativa; flag apagado por defecto. El
+  frente sigue abierto y requiere rediseño completo del modelo de eventos;
+  se conservan optimización (0,77 s/11 M, 4,12 s/30 M), PNG 42038 y gates.
+
+
 
 
 

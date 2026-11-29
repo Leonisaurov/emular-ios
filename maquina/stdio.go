@@ -28,7 +28,29 @@ func (m *Maquina) sprintfHLE() {
 	for i := 0; i < 4; i++ {
 		args = append(args, m.Memoria.Leer32(sp+uint32(i)*4))
 	}
+	m.escribirFormateado(dst, formato, args)
+}
+
+// vsprintfHLE atiende vsprintf(str, formato, ap). En AAPCS el va_list es un
+// puntero a la zona de la pila donde el llamador dejó los argumentos
+// variádicos; sin este manejador las 690 llamadas del IPA no escribían nada
+// y los nombres compuestos quedaban con datos stale.
+func (m *Maquina) vsprintfHLE() {
+	dst := m.Registros.R[0]
+	formato := m.leerCadena(m.Registros.R[1])
+	va := m.Registros.R[2]
+	args := make([]uint32, 8)
+	for i := range args {
+		args[i] = m.Memoria.Leer32(va + uint32(i)*4)
+	}
+	m.escribirFormateado(dst, formato, args)
+}
+
+func (m *Maquina) escribirFormateado(dst uint32, formato string, args []uint32) {
 	var salida strings.Builder
+	if os.Getenv("IOS_DEBUG_VSPRINTF") != "" {
+		fmt.Fprintf(os.Stderr, "VSPRINTF paso=%d fmt=%q args=%X\n", m.Pasos, formato, args)
+	}
 	indice := 0
 	for i := 0; i < len(formato); i++ {
 		if formato[i] != '%' {
@@ -64,6 +86,9 @@ func (m *Maquina) sprintfHLE() {
 		}
 	}
 	texto := salida.String()
+	if os.Getenv("IOS_DEBUG_VSPRINTF") != "" {
+		fmt.Fprintf(os.Stderr, "VSPRINTF-OUT paso=%d dst=0x%X texto=%q\n", m.Pasos, dst, texto)
+	}
 	for j := 0; j < len(texto); j++ {
 		m.Memoria.Escribir8(dst+uint32(j), texto[j])
 	}

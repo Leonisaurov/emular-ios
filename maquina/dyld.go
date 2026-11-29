@@ -477,6 +477,8 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[14], m.Registros.R[13])
 		}
 		m.sprintfHLE()
+	case "_vsprintf":
+		m.vsprintfHLE()
 	case "_fopen":
 		m.fopenHLE()
 	case "_fread":

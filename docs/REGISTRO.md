@@ -3006,3 +3006,28 @@
 - Estado: HECHO con mejora medida y semántica idéntica. La emulación completa
   sigue sin demostrarse: sin meta ni alerta, con el frente del tokenizador
   nativo de `u0(...)` abierto como se registró arriba.
+
+### 2026-11-30 14:30 — vsprintf: bug HLE real que desbloquea la física
+- Objetivo: encontrar por qué `u0(...)` quedaba como texto y la bola no avanzaba.
+- Hecho: `loader/dyld.go` declara `___memcpy_chk`, `___sprintf_chk` y
+  `_vsprintf` como provistos, pero `Maquina.Llamar` no tenía caso para ellos:
+  las llamadas no escribían nada. El IPA llama a `_vsprintf` 582–690 veces
+  para componer rutas de recursos. Se implementó `vsprintfHLE` leyendo los
+  argumentos variádicos desde el `va_list` (R2, zona de la pila AAPCS) y se
+  compartió el formateador con `sprintfHLE`. Con `IOS_DEBUG_VSPRINTF` se
+  verificó que produce `sio2.cert`, `song1.ogg`, `level0.sio2` y
+  `default16x16.tga`, no basura. Sin este fix los nombres quedaban stale.
+- Comando: `env IOS_DEBUG_VSPRINTF=1 build/ipaejecutar.vsp2
+  web/ipa-ref/manic2free.ipa 3000000`; `env IOS_OV_INFO=1 IOS_CALIB=8
+  IOS_PHYS_FLAG=1 IOS_VFP_DOUBLE=1 IOS_ACEL_NESTED=1 IOS_ACEL=10,0
+  IOS_DEBUG_BADMEM=1 build/ipaejecutar.vsp web/ipa-ref/manic2free.ipa 20000000`.
+- Salida: `VSPRINTF-OUT ... texto="level0.sio2"` (y los otros nombres);
+  con todos los flags **ya no hay BADMEM en sio2ObjectLoad** y la ejecución
+  llega a 20 M pasos (`svcs=132287`); a 40 M llega a `level_end_check`
+  (24,90 M) con `ballx=10.573071` antes de fallar por un puntero de resource
+  nulo: `BADMEM pc=0x9D14 ... dir=0x40CCCCCD` y
+  `BREAK pc=0x9D14 paso=24903840 ... r0=0x0 ... sel="object/Sphere003"`.
+  Sin flags el framebuffer canónico sigue `42038/0x929D18E4F0C0285`.
+- Estado: HECHO con avance real, **sin alerta aún**. Siguiente vía: investigar
+  por qué `sio2ResourceGet(resource,0,"object/Sphere003")` devuelve NULL en la
+  52.ª llamada (posible culling del objeto), sin falsificar la búsqueda.

@@ -45,6 +45,10 @@ const (
 // juego está dentro de un evento UIKit, guardando su marco en la pila.
 var acelAnidado = os.Getenv("IOS_ACEL_NESTED") != ""
 
+// experimento: mantener el flag que habilita el bloque de física en
+// templateRender (0xAFF64) a cero, igual que el resto del estado de partida.
+var fisicaForzada = os.Getenv("IOS_PHYS_FLAG") == "1"
+
 // pasoEvento es el periodo del temporizador HLE en pasos del intérprete.
 var pasoEvento uint64 = 4096
 
@@ -606,6 +610,9 @@ func (m *Maquina) atenderSVC(numero uint32) {
 		// toques, así que se mantiene el estado de partida.
 		m.Memoria.Escribir32(0xAFF70, 0)
 		m.Memoria.Escribir32(0xAFFE0, 1)
+		if fisicaForzada {
+			m.Memoria.Escribir32(0xAFF64, 0)
+		}
 	}
 	m.SVCs = append(m.SVCs, numero)
 	// Los SVC del rango dyld son trampolinas enlazadas: se resuelve el

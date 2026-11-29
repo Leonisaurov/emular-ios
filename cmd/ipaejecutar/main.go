@@ -121,6 +121,12 @@ func main() {
 		fmt.Fprintf(os.Stderr, "cargar en máquina: %v\n", err)
 		os.Exit(1)
 	}
+	if s := os.Getenv("IOS_ZERO_ADDR"); s != "" {
+		if d, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
+			m.Memoria.Escribir32(uint32(d), 0)
+			fmt.Printf("experimento: [0x%X]=0\n", d)
+		}
+	}
 	m.CargarRecursos(info.Contenidos)
 	antes := m.Instantanea()
 	fmt.Printf("bundle=%s arquitectura=%s entrada=0x%X memoria=%d simbolos=%d resueltas=%d/%d dependencias=%d punteros=%d\n",
@@ -140,6 +146,12 @@ func main() {
 	if err := m.Reiniciar(); err != nil {
 		fmt.Fprintln(os.Stderr, "reiniciar:", err)
 		os.Exit(1)
+	}
+	if s := os.Getenv("IOS_ZERO_ADDR"); s != "" {
+		if d, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
+			m.Memoria.Escribir32(uint32(d), 0)
+			fmt.Printf("experimento post-reinicio: [0x%X]=0\n", d)
+		}
 	}
 	type pasoInfo struct {
 		pc, op, r12, lr, sp uint32
@@ -167,9 +179,9 @@ func main() {
 		}
 		if dirRotura != 0 && pc == dirRotura && roturasVistas < 12 {
 			roturasVistas++
-			fmt.Printf("BREAK pc=0x%X paso=%d r0=0x%X r2=0x%X r5=0x%X [r5]=0x%X ballx=%v bally=%v padx=%v pady=%v velaccel=%v turnaccel=%v uso=%d transport=%d tstart=%d acel=%v,%v,%v\n",
+			fmt.Printf("BREAK pc=0x%X paso=%d r0=0x%X r2=0x%X r5=0x%X [r5]=0x%X flagA20D4=0x%X ballx=%v bally=%v padx=%v pady=%v velaccel=%v turnaccel=%v uso=%d transport=%d tstart=%d acel=%v,%v,%v\n",
 				pc, i, m.Registros.R[0], m.Registros.R[2], m.Registros.R[5],
-				m.Memoria.Leer32(m.Registros.R[5]),
+				m.Memoria.Leer32(m.Registros.R[5]), m.Memoria.Leer32(0xA20D4),
 				math.Float32frombits(m.Memoria.Leer32(0xBDC9C)),
 				math.Float32frombits(m.Memoria.Leer32(0xBDCA0)),
 				math.Float32frombits(m.Memoria.Leer32(0xBDDD4)),

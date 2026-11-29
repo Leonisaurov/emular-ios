@@ -30,11 +30,17 @@
   evento que impide entregar el acelerómetro. Reloj y eventos anidados
   quedan tras flags experimentales; el fix AAPCS del temporizador sí se
   activó por defecto sin cambiar el PNG.
-- **Siguiente vía concreta**: validar con dispositivo real si el estado
-  determinista del reloj (`47567 px`) es el que corresponde a la app, y
-  entonces activarlo por defecto; sólo después emular `update_physics`
-  (0x8DC4, nunca llamado en esta ejecución) para la terminación del nivel.
-  El PNG de referencia sigue siendo
+- **Avance 2026-11-29 16:30**: con capstone se identificó el guardián real
+  del bloque de física (`[0xAFF64]`) y la firma real del callback del
+  acelerómetro (UIAcceleration en R3). `update_physics` (0x8DC4) ya se
+  ejecuta con `IOS_PHYS_FLAG=1`, y el callback recibe el vector correcto,
+  pero la bola sigue en (0,0,0) por la normalización interna de
+  UIAcceleration.
+- **Siguiente vía concreta**: modelar el objeto `UIAccelerometer` con clase
+  Objective-C y selector `x/y/z` reales para que la normalización del
+  callback no escriba basura, y entonces dirigir la bola con el vector;
+  validar además en dispositivo si el estado del reloj (`47567 px`) es la
+  referencia correcta. El PNG de referencia sigue siendo
   `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b`.
 
 ## Entradas
@@ -1823,3 +1829,45 @@
   (19/19) en verde. Siguiente vía: validar en dispositivo si el estado del
   reloj es la referencia correcta antes de activarlo por defecto y emular
   `update_physics` para la meta; no se ha forzado `_exit` ni PC.
+
+### 2026-11-29 16:30 — update_physics ya se ejecuta: guardián y firma del callback
+- Objetivo: llegar hasta el bloque de física real de `templateRender` y
+  entregar el acelerómetro con la firma correcta para mover la bola.
+- Hecho: se añadió `scripts/descap.py` (capstone en un venv) y se verificó
+  el desensamblado autoritativo: 0xDDE8 es `cmp r0,r3` (no un desplazamiento
+  por registro), 0xDF20 `cmp r3,#0` / `bne 0xDF54`, 0xDF28 `bl 0x8DC4` y
+  0xDF2C `bl 0xCA54`. El guardián no era el puntero `_sio2` sino la palabra
+  en `0xAFF64` (calculada con `ldr r5,[pc,#-0x34c]` + `add r5,pc,r5` desde
+  el literal 0xDB40): valía 1 y por eso el bloque se saltaba siempre. Con
+  `IOS_PHYS_FLAG=1` se mantiene a 0 como el resto del estado de partida y
+  `update_physics` se ejecuta (BREAK en 0xDF28 desde el paso 9697273, cada
+  ~45k pasos; `velaccel` pasó de 0 a -0.55). También se verificó con
+  capstone que `-[templateAppDelegate accelerometer:didAccelerate:]` (0x5C20)
+  toma `UIAcceleration` en **R3** (`mov r0,r3`, `vldr s14,[r3]`) y el objeto
+  acelerómetro en R2; la HLE pasaba el vector en R2. Se añadió
+  `iniciarEvento4` y el despacho entrega R2=objeto, R3=vector. El callback
+  ahora se ejecuta (BREAK en 0x5C30 con `acel=1,0,-1`) pero escribe los
+  valores normalizados dentro del propio `UIAcceleration` (`vstr s14,[r3]`,
+  `[r3+4]`, `[r3+8]`) y nuestro R2 no es un objeto Objective-C con clase,
+  así que la bola sigue en (0,0,0). Todas las pruebas son experimentales y
+  están tras `IOS_PHYS_FLAG`/`IOS_ACEL_NESTED`; no se ha forzado la meta.
+- Comando: `/data/home/Develop/.tmp/capstone-venv/bin/python scripts/descap.py
+  web/ipa-ref/manic2free.ipa 0xDDE0 0xDEF8`;
+  `python3 scripts/llamadoras.py web/ipa-ref/manic2free.ipa 0x8DC4`;
+  `env IOS_PHYS_FLAG=1 IOS_BREAK_PC=0xDF28 build/ipaejecutar.fis
+  web/ipa-ref/manic2free.ipa 11000000`;
+  `env IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1 IOS_ACEL=1,0 IOS_BREAK_PC=0x5C30
+  build/ipaejecutar.fis web/ipa-ref/manic2free.ipa 11000000`.
+- Salida: `llamadoras` → `__TEXT 0x0000DF28: 0xEBFFEBA5`. BREAK 0xDF28
+  `paso=9697273 r5=0xAFF64 [r5]=0x0`, `paso=9742789 ... velaccel=-0.55`.
+  BREAK 0x5C30 `paso=262148 r2=0x1145AD0 acel=1,0,-1`. Con todo activado,
+  `BALL paso=14000000 obj=0xCB4460 loc=0.000000,0.000000,0.000000`.
+  Sin flags, tres ejecuciones de 30 M volvieron a dar
+  `64171/0x67146111408752E1`, `64171/...`, `64487/0xD1D4837D52F0DA1`: el
+  cambio no altera la distribución previa.
+- Estado: HECHO como diagnóstico, **terminación todavía no conseguida**.
+  `go test -p 1 ./...` en verde; el PNG de referencia se mantiene en las
+  ejecuciones mayoritarias y no se ha introducido ninguna escritura
+  permanente en el estado del juego. Siguiente vía: modelo de
+  `UIAccelerometer`/`UIAcceleration` con selectores `x/y/z` y luego vector
+  controlado hasta la meta, sin forzar `_exit` ni PC.

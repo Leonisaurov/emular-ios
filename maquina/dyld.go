@@ -706,6 +706,12 @@ func (m *Maquina) Llamar(simbolo string) error {
 // usa su propia pila y, al terminar (SvcEventoFin), se restauran los 16
 // registros, PC, LR y SP para continuar exactamente donde se interrumpió.
 func (m *Maquina) iniciarEvento(imp uint32, r0, r1, r2 uint32, preserva bool) bool {
+	return m.iniciarEvento4(imp, r0, r1, r2, 0, preserva)
+}
+
+// iniciarEvento4 es la variante con cuarto argumento, necesaria por
+// `-accelerometer:didAccelerate:`: UIAcceleration viaja en R3.
+func (m *Maquina) iniciarEvento4(imp uint32, r0, r1, r2, r3 uint32, preserva bool) bool {
 	if imp == 0 {
 		return false
 	}
@@ -734,6 +740,7 @@ func (m *Maquina) iniciarEvento(imp uint32, r0, r1, r2 uint32, preserva bool) bo
 	m.Registros.R[0] = r0
 	m.Registros.R[1] = r1
 	m.Registros.R[2] = r2
+	m.Registros.R[3] = r3
 	m.CPU.Thumb = imp&1 != 0
 	m.Registros.R[15] = imp
 	return true
@@ -756,7 +763,11 @@ func (m *Maquina) DespacharEventoTemporizador() bool {
 	m.Memoria.Escribir32(acel, math.Float32bits(m.AcelX))
 	m.Memoria.Escribir32(acel+4, math.Float32bits(m.AcelY))
 	m.Memoria.Escribir32(acel+8, 0xBF800000)
-	if !m.iniciarEvento(imp, m.HLE.Delegado, m.direccionCadena(selector), acel, true) {
+	// El IMP de -accelerometer:didAccelerate: toma el objeto acelerómetro en
+	// R2 y el UIAcceleration en R3 (ver desensamblado de 0x5C20).
+	acelerometro := m.Memoria.Tamano() - 0x400
+	if !m.iniciarEvento4(imp, m.HLE.Delegado, m.direccionCadena(selector),
+		acelerometro, acel, true) {
 		return false
 	}
 	m.HLE.EventosBucle++

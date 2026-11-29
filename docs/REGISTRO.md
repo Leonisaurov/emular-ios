@@ -3414,6 +3414,31 @@
   `sio2PhysicRender` (0x35EF4) para que la posición integrada llegue al
   objeto de la app, sin falsificarla. Se conservan PNG 42038 y gates.
 
+### 2026-11-30 23:00 — Causa del estancamiento: NaN en el filtro VFP
+- Objetivo: explicar por qué la posición se congela en 3.872272 aunque
+  `sio2PhysicRender` sigue copiando el transform.
+- Hecho: `XFORM` (0x35EE4) confirmó que la cadena está conectada y que la
+  fuente cambia de 1.008 a ~4.0, pero `BALLV` mostró que la velocidad del
+  cuerpo pasa de 32.51043 a **NaN** a 14 M. `IOS_WATCH_ADDR=0xCBBE90`
+  localizó la escritura: `stm lr,{r0-r3}` en 0x2E54 copia tres
+  `0xFFC00000` (NaN) desde un temporal; el `IOS_DEBUG_NAN` del banco VFP
+  registró 155821 resultados NaN, el primero en `vdiv.f32 s14,s14,s12`
+  (0x8820) del filtro del acelerómetro. Con velocidad NaN, Bullet no
+  integra posición y la bola se queda donde estaba. No se ha falsificado
+  ningún valor: es una laguna de la aritmética VFP/HLE.
+- Comando: `env IOS_DUMP_XFORM=1 ... 16000000`; `env IOS_DEBUG_BALL=1 ...
+  22000000`; `env IOS_WATCH_ADDR=0xCBBE90 ...`;
+  `env IOS_DEBUG_NAN=1 ... 15000000`.
+- Salida: `XFORM ... src0=0x3F81187E` → `0x4077D34C`;
+  `BALLV ... vel=32.51043,0,0` → `vel=NaN,NaN,NaN`;
+  `WATCH ... dir=0xCBBE90 a=0xFFC00000 ... escribio=0x2E54`;
+  `NANVF pc=0x8820 reg=14 bits=FFC00000`.
+- Estado: HECHO con causa precisa del estancamiento, **sin alerta**. Siguiente
+  vía: encontrar el primer operando NaN de 0x8820 (s14/s12) y corregir el
+  proveedor HLE o la decodificación VFP que lo introduce, sin inyectar
+  velocidad ni posición. Se conservan PNG 42038 y gates.
+
+
 
 
 

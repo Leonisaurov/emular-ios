@@ -373,6 +373,27 @@ func main() {
 			}
 			fmt.Printf("\n")
 		}
+		if pc == 0x2E4C && os.Getenv("IOS_DUMP_NAN") != "" && i > 13180000 && roturasVistas < 400 {
+			src := m.Registros.R[1]
+			fmt.Printf("NAN paso=%d src=0x%X w0=0x%X w1=0x%X w2=0x%X w3=0x%X\n",
+				i, src, m.Memoria.Leer32(src), m.Memoria.Leer32(src+4), m.Memoria.Leer32(src+8), m.Memoria.Leer32(src+0xC))
+			roturasVistas++
+		}
+		if pc == 0x35EE4 && os.Getenv("IOS_DUMP_XFORM") != "" && roturasVistas < 400 {
+			r6 := m.Registros.R[6]
+			phys := m.Memoria.Leer32(r6 + 0x10C)
+			transform := m.Memoria.Leer32(phys + 0x10)
+			fmt.Printf("XFORM paso=%d obj=0x%X phys=0x%X tr=0x%X dst=0x%X src0=0x%X src4=0x%X src8=0x%X\n",
+				i, r6, phys, transform, phys,
+				m.Memoria.Leer32(transform+0x30), m.Memoria.Leer32(transform+0x34), m.Memoria.Leer32(transform+0x38))
+			roturasVistas++
+		}
+		if pc == 0x388B0 && os.Getenv("IOS_DUMP_MOTION") != "" && roturasVistas < 400 {
+			mo := m.Registros.R[0]
+			fmt.Printf("MOTION paso=%d this=0x%X dst0=0x%X dst4=0x%X dst8=0x%X\n",
+				i, mo, m.Memoria.Leer32(mo+0x34), m.Memoria.Leer32(mo+0x38), m.Memoria.Leer32(mo+0x3C))
+			roturasVistas++
+		}
 		if dbgR4 && i >= 21495940 && i <= 21495980 {
 			fmt.Printf("R4 paso=%d pc=0x%X r4=0x%X evt=%v ep=%v lr=0x%X\n", i, pc,
 				m.Registros.R[4], m.EventoActivo, m.EventoPreserva, m.Registros.R[14])

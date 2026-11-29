@@ -8,6 +8,8 @@ import (
 
 var depurarVF16 = os.Getenv("IOS_DEBUG_VF16") != ""
 
+var depurarNaN = os.Getenv("IOS_DEBUG_NAN") != ""
+
 // vfpDoble habilita la carga/almacenamiento de registros VFP dobles. Cambia
 // el estado de cámara del IPA (y por tanto el PNG), así que se activa con
 // IOS_VFP_DOUBLE=1 mientras se valida cuál es la referencia correcta.
@@ -250,6 +252,9 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 	guardar := func(reg uint8, v float32) {
 		if depurarVF16 && reg == 16 {
 			fmt.Fprintf(os.Stderr, "VF16 pc=0x%X v=%v\n", i.Registros.R[15], v)
+		}
+		if depurarNaN && math.IsNaN(float64(v)) {
+			fmt.Fprintf(os.Stderr, "NANVF pc=0x%X reg=%d bits=%08X\n", i.Registros.R[15], reg, math.Float32bits(v))
 		}
 		i.VF[reg] = math.Float32bits(v)
 	}

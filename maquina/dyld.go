@@ -11,8 +11,9 @@ import (
 )
 
 var (
-	depurarGL  = os.Getenv("IOS_DEBUG_GL") != ""
-	depurarHLE = os.Getenv("IOS_DEBUG_HLE") != ""
+	depurarGL      = os.Getenv("IOS_DEBUG_GL") != ""
+	depurarHLE     = os.Getenv("IOS_DEBUG_HLE") != ""
+	depurarRealloc = os.Getenv("IOS_DEBUG_REALLOC") != ""
 	// El reloj HLE se activa con IOS_RELOJ=1: con él el juego cambia de estado
 	// y el framebuffer difiere del de referencia, así que no se habilita por
 	// defecto hasta verificar qué versión refleja mejor la app real.
@@ -445,6 +446,10 @@ func (m *Maquina) Llamar(simbolo string) error {
 	case "_realloc":
 		anterior, longitud := m.Registros.R[0], (m.Registros.R[1]+3)&^3
 		if longitud == 0 || uint64(m.heap)+uint64(longitud) > uint64(m.Memoria.Tamano()) {
+			if depurarRealloc {
+				fmt.Fprintf(os.Stderr, "REALLOC-FALLO paso=%d anterior=0x%X n=%d heap=0x%X fin=0x%X lr=0x%X\n",
+					m.Pasos, anterior, longitud, m.heap, m.Memoria.Tamano(), m.Registros.R[14])
+			}
 			m.Registros.R[0] = 0
 			return nil
 		}

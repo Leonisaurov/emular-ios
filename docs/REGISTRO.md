@@ -66,9 +66,14 @@
   "splash"): la app usa bytes de una cadena como puntero, por divergencia de
   estado con VFP doble. No es una instrucción mal decodificada ni un fallo
   HLE puntual; no se ha falsificado estado para sortearlo.
-- **Siguiente vía concreta**: seguir el ivar que debería contener un objeto
-  en la ruta `splash` de `templateLoading` y por qué contiene "splash". El
-  PNG de referencia sigue siendo
+- **Avance 2026-11-29 21:20**: el ivar `_splash_WIDGET` (0xBDE24) no
+  contenía "splash" por una escritura HLE, sino que se puso a cero porque
+  el asignador bump agotó su margen de 16 MiB y `realloc` devolvió NULL. Con
+  64 MiB de margen la ejecución con todos los flags llega a 20 M pasos sin
+  error. Se adoptó ese margen en el arnés y en el motor js/wasm; el PNG por
+  defecto sigue siendo `64171/0x67146111408752E1`.
+- **Siguiente vía concreta**: identificar el objeto de la bola con el símbolo
+  real y dirigirla a la meta; no hay alerta de fin de nivel. Referencia:
   `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b`.
 
 ## Entradas
@@ -2057,3 +2062,38 @@
   `engine-check.mjs` (19/19) en verde. La referencia sigue siendo 64171;
   no hay dispositivo para validar 47567/64588. Siguiente vía: rastrear el
   ivar de `templateLoading` que recibe la cadena "splash" en vez del objeto.
+
+### 2026-11-29 21:20 — Agotamiento del heap HLE, no una cadena en el ivar
+- Objetivo: seguir el ivar `_splash_WIDGET` que parecía contener "splash"
+  y corregir la causa real.
+- Hecho: los símbolos ARMv7 identificaron `0xBDE24=_splash_WIDGET`,
+  `0xBDE2C=_splash_IMAGE`, `0xBDE10=_menu_STREAM`, y `0xAFFD8=_the_ball`.
+  El watch de memoria sobre `_splash_WIDGET` mostró dos escrituras: una
+  normal a 0xCD8C58 y, ya en la ruta que falla, de 0xCD8C58 a 0x0. La traza
+  de `_realloc` reveló por qué: el asignador bump había llegado al final de
+  la memoria (`heap=0x1145ED0=fin`) y `realloc` devolvía NULL. No era una
+  cadena escrita en el ivar: el app guardaba el NULL devuelto y después
+  atravesaba memoria baja hasta encontrar los bytes "splash". Se amplió el
+  margen de RAM simulada de 16 MiB a 64 MiB en el arnés y en `cmd/engine`
+  (sin cambiar direcciones ya asignadas), con `IOS_MEM_MARGIN` para
+  experimentar.
+- Comando: `python3 scripts/simbusca.py web/ipa-ref/manic2free.ipa all |
+  sort | awk '$1 >= "0x000BDE00" && $1 <= "0x000BDE80"'`;
+  `env IOS_WATCH_ADDR=0xBDE24 build/ipaejecutar.fix web/ipa-ref/manic2free.ipa
+  16000000`; `env IOS_VFP_DOUBLE=1 IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1
+  IOS_ACEL=1,0 IOS_DEBUG_REALLOC=1 build/ipaejecutar.fix
+  web/ipa-ref/manic2free.ipa 16000000`;
+  `env IOS_VFP_DOUBLE=1 IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1 IOS_ACEL=1,0
+  IOS_MEM_MARGIN=0x4000000 build/ipaejecutar.fix
+  web/ipa-ref/manic2free.ipa 20000000`.
+- Salida: `WATCH ... dir=0xBDE24 de=0xCD8C58 a=0x0 ... simbolo=_realloc`;
+  `REALLOC-FALLO paso=15554393 anterior=0x0 n=4 heap=0x1145ED0
+  fin=0x1145ED0 lr=0x38A84`. Con 64 MiB:
+  `pasos=19999999 ... estado=pausado error= ... resultado=en-ejecucion`,
+  `framebuffer pixeles=64596 trama=0x294BB6D4BD2EFB75` (con todos los
+  flags). Sin flags, 3× `64171/0x67146111408752E1`. `make verificar`,
+  `cdp-ui-draw.mjs` y `engine-check.mjs` en verde.
+- Estado: HECHO con causa real corregida, **sin alerta de fin de nivel** y
+  sin movimiento de bola verificado. Siguiente vía: usar `_the_ball`
+  correctamente para medir y dirigir la bola. Referencia canónica 64171;
+  los estados 47567 y 64588 siguen sin validación en dispositivo.

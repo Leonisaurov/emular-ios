@@ -112,7 +112,13 @@ func main() {
 	// segmentos para pila y datos del HLE (iOS real tiene mucha más RAM).
 	// Con menos, un malloc devolvía NULL y la app pasaba ese puntero a fread,
 	// que sobrescribía la memoria baja (incluido el código) con el recurso.
-	tamano := uint32(fin + 0x1000000)
+	margin := uint64(0x4000000)
+	if s := os.Getenv("IOS_MEM_MARGIN"); s != "" {
+		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil && v > 0 {
+			margin = v
+		}
+	}
+	tamano := uint32(fin + margin)
 	if tamano < 0x10000 {
 		tamano = 0x10000
 	}
@@ -230,6 +236,20 @@ func main() {
 				math.Float32frombits(m.Memoria.Leer32(m.Memoria.Tamano()-0x2F8)))
 		}
 		if depurarBola && i%intervaloBola == 0 && m.Memoria.Tamano() > 0x110000 {
+			// _the_ball (0xAFFD8) apunta directamente al objeto de la bola.
+			bp := m.Memoria.Leer32(0xAFFD8)
+			if bp != 0 {
+				tr := m.Memoria.Leer32(bp + 0x10C)
+				if tr != 0 {
+					loc := m.Memoria.Leer32(tr)
+					if loc != 0 {
+						fmt.Printf("BALL2 paso=%d obj=0x%X loc=%f,%f,%f\n", i, bp,
+							math.Float32frombits(m.Memoria.Leer32(loc)),
+							math.Float32frombits(m.Memoria.Leer32(loc+4)),
+							math.Float32frombits(m.Memoria.Leer32(loc+8)))
+					}
+				}
+			}
 			s := m.Memoria.Leer32(0xBDBD0)
 			r := m.Memoria.Leer32(s + 0x1C0)
 			n := m.Memoria.Leer32(r + 0x84)

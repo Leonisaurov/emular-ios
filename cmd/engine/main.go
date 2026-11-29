@@ -82,7 +82,9 @@ func main() {
 		}
 		// El arnés nativo usa 16 MiB de margen: con menos, el malloc de la
 		// app devuelve NULL y fread sobrescribe memoria baja en el navegador.
-		tamano := uint32(fin + 0x1000000)
+		// 64 MiB de margen: con 16 MiB el asignador bump se agotaba en la
+		// ruta del splash y realloc devolvía NULL, corrompiendo el estado.
+		tamano := uint32(fin + 0x4000000)
 		if tamano < 0x10000 {
 			tamano = 0x10000
 		}

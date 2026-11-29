@@ -3391,6 +3391,30 @@
   marco del llamador ya esté desmontado, y mantener frecuencia suficiente
   para la integración. Se conservan optimización, PNG y gates.
 
+### 2026-11-30 22:30 — Entrega en bx lr: sin crash, pero transform no integra
+- Objetivo: entregar el acelerómetro anidado sólo al ejecutar `bx lr`
+  (retorno real, marco desmontado) con `IOS_TIMER_BXLR=1`, leyendo la
+  instrucción ejecutada antes de avanzar el PC.
+- Hecho: no hay BADMEM en 40 M con ninguna frecuencia probada
+  (`IOS_TIMER_EVERY` 16384/4096/1024). Pero `BALLF` se estanca en
+  `3.872272,0,-1.134253` con `IOS_WELCOME=1` y en `1.008560,0,16.201834`
+  sin él: la frecuencia del callback no cambia el resultado. El frente
+  real no es el evento sino que el cuerpo tiene velocidad 8,127607 pero
+  su transform no se integra: `btDefaultMotionState::setWorldTransform`
+  (0x388B0) se llama 217 veces y escribe en `[motion+0x34]`, distinto del
+  transform del cuerpo que `sio2PhysicRender` copia.
+- Comando: `env IOS_TIMER_BXLR=1 IOS_TIMER_EVERY=16384 IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_DIFFICULTY=2 IOS_OV_INFO=1 IOS_CALIB=8 IOS_PHYS_FLAG=1
+  IOS_VFP_DOUBLE=1 IOS_ACEL_NESTED=1 IOS_ACEL=10,0 ... 40000000`;
+  `env IOS_BREAK_PC=0x388B0 ... 16000000`.
+- Salida: sin `BADMEM`; `BALLF ... loc=3.872272,0,-1.134253` de 15 M a
+  35 M; sin `IOS_WELCOME`, `loc=1.008560,0,16.201834`. Ninguna alerta.
+- Estado: HECHO con décima vía negativa (flag apagado por defecto). Siguiente
+  vía concreta: seguir la cadena `setWorldTransform` → transform que lee
+  `sio2PhysicRender` (0x35EF4) para que la posición integrada llegue al
+  objeto de la app, sin falsificarla. Se conservan PNG 42038 y gates.
+
+
 
 
 

@@ -76,6 +76,10 @@ var eventoPilaGrande = os.Getenv("IOS_EVENT_PILA") == "1"
 
 var eventosConAmbitos = os.Getenv("IOS_EVENT_SCOPES") == "1"
 
+var timerBxlr = os.Getenv("IOS_TIMER_BXLR") == "1"
+
+var ultimoTimerBxlr uint64
+
 // timerFisica entrega el acelerómetro anidado justo después del prólogo de
 // sio2PhysicRender (0x36D38): el marco C++ ya está completo y la continuación
 // no repite la función. Evita interrumpir el bucle de sio2ResourceGet.
@@ -467,6 +471,8 @@ func (m *Maquina) Paso() error {
 		return nil
 	}
 	m.Estado = core.Ejecutando
+	pcAntes := m.Registros.R[15]
+	thumbAntes := m.CPU.Thumb
 	var err error
 	if m.Imagen.Modo == "aarch64" {
 		err = m.CPU64.Paso()
@@ -487,7 +493,19 @@ func (m *Maquina) Paso() error {
 	if timerSafe && m.EventoActivo && m.Registros.R[15] >= 0x3A3C4 && m.Registros.R[15] <= 0x3AAB0 {
 		// Dentro de sio2ResourceGet no se entrega: se difiere al próximo
 		// límite de paso fuera de esa función.
-	} else if !timerFrontera && (!m.EventoActivo || acelAnidado) && m.HLE.UIActiva && m.HLE.Temporizador != "" {
+	} else if timerBxlr && acelAnidado && m.EventoActivo && m.HLE.Temporizador != "" &&
+		m.Pasos > ultimoTimerBxlr+pasoEvento {
+		// bx lr: el epílogo del llamador ya desmontó su marco, así que no
+		// hay registros locales vivos que un evento anidado pueda pisar.
+		pc := pcAntes &^ 1
+		if pc+4 <= m.Memoria.Tamano() {
+			palabra := m.Memoria.Leer32(pc)
+			if palabra == 0xE12FFF1E || (thumbAntes && palabra&0xFFFF == 0x4770) {
+				ultimoTimerBxlr = m.Pasos
+				m.DespacharEventoTemporizador()
+			}
+		}
+	} else if !timerFrontera && !timerBxlr && (!m.EventoActivo || acelAnidado) && m.HLE.UIActiva && m.HLE.Temporizador != "" {
 		// Con timerFisica el callback anidado se entrega al entrar en
 		// sio2PhysicRender (0x36D38, marco C++ ya montado), limitado a una
 		// vez cada 10k pasos para no repetir la función ni agotar eventos.

@@ -92,6 +92,7 @@ type Maquina struct {
 	terminada        bool
 	ToquesUIKit      bool
 	TocX, TocY       float32 // coordenadas del toque UIKit entregado por la UI
+	AcelX, AcelY     float32 // vector del acelerómetro entregado a la app
 	IndicesSiguiente uint32  // asignador de buffers de índices del nivel
 	IndicesCache     map[string][]uint16
 }

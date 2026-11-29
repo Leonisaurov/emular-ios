@@ -721,8 +721,8 @@ func (m *Maquina) DespacharEventoTemporizador() bool {
 	// UIAcceleration en reposo: gravedad (0, 0, -1) como tres float32.
 	// Se coloca en memoria alta, lejos de trampolinas (0x3000) y del heap.
 	acel := m.Memoria.Tamano() - 0x300
-	m.Memoria.Escribir32(acel, 0)
-	m.Memoria.Escribir32(acel+4, 0)
+	m.Memoria.Escribir32(acel, math.Float32bits(m.AcelX))
+	m.Memoria.Escribir32(acel+4, math.Float32bits(m.AcelY))
 	m.Memoria.Escribir32(acel+8, 0xBF800000)
 	if !m.iniciarEvento(imp, m.HLE.Delegado, m.direccionCadena(selector), acel, true) {
 		return false

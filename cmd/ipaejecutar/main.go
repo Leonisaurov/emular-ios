@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"math"
 	"os"
 	"runtime/pprof"
 	"sort"
@@ -22,6 +23,7 @@ import (
 )
 
 var (
+	depurarBola = os.Getenv("IOS_DEBUG_BALL") != ""
 	depurarLoop = os.Getenv("IOS_DEBUG_LOOP") != ""
 	verColores  = os.Getenv("IOS_FBCOLORS") != ""
 	rutaPNG     = os.Getenv("IOS_DUMP_PNG")
@@ -81,6 +83,12 @@ func main() {
 	}
 
 	m := maquina.Nueva(tamano)
+	if a := os.Getenv("IOS_ACEL"); a != "" {
+		var x, y float64
+		if _, err := fmt.Sscanf(a, "%f,%f", &x, &y); err == nil {
+			m.AcelX, m.AcelY = float32(x), float32(y)
+		}
+	}
 	if err := m.Cargar(datos); err != nil {
 		fmt.Fprintf(os.Stderr, "cargar en máquina: %v\n", err)
 		os.Exit(1)
@@ -120,6 +128,30 @@ func main() {
 	spInicial := m.Registros.R[13]
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
+		if depurarBola && i%1000000 == 0 && m.Memoria.Tamano() > 0x110000 {
+			s := m.Memoria.Leer32(0xBDBD0)
+			r := m.Memoria.Leer32(s + 0x1C0)
+			n := m.Memoria.Leer32(r + 0x84)
+			t := m.Memoria.Leer32(r + 0x88)
+			for k := uint32(0); k < n && k < 64; k++ {
+				o := m.Memoria.Leer32(t + k*4)
+				if o == 0 {
+					continue
+				}
+				tr := m.Memoria.Leer32(o + 0x10C)
+				if tr == 0 {
+					continue
+				}
+				loc := m.Memoria.Leer32(tr)
+				if loc == 0 {
+					continue
+				}
+				fmt.Printf("BALL paso=%d obj=0x%X loc=%f,%f,%f\n", i, o,
+					math.Float32frombits(m.Memoria.Leer32(loc)),
+					math.Float32frombits(m.Memoria.Leer32(loc+4)),
+					math.Float32frombits(m.Memoria.Leer32(loc+8)))
+			}
+		}
 		if pc == 0x47F8 {
 			fmt.Printf("pila LDM sp=0x%X valores=", m.Registros.R[13])
 			for k := uint32(0); k < 20; k += 4 {

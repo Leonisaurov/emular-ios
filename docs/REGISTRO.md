@@ -1596,3 +1596,29 @@
   real de la bola hacia la meta del nivel, midiendo su posición;
   todavía no hay una vía menor sin esa estrategia. Se mantiene el
   emulador estable y no se afirma terminado/perfecto.
+
+### 2026-11-29 11:50 — Acelerómetro variable disponible; bola no responde aún
+- Objetivo: alimentar vectores x/y reales para dirigir `Sphere003`.
+- Hecho: `DespacharEventoTemporizador` usaba `(0,0,-1)` fijo. Se
+  añadieron `AcelX/AcelY` a `Maquina` y el arnés permite
+  `IOS_ACEL=x,y` para experimentos. Con `IOS_ACEL=1,0` la bola sigue
+  en `(0,0,0)` en los muestreos de 10M..15M pasos y el framebuffer
+  cambia a `60261 px`, así que el vector llega a la app pero la
+  física todavía no desplaza el cuerpo a la meta. Con el valor por
+  defecto `(0,0,-1)` la salida sigue siendo exactamente
+  `64171 px / 0x67146111408752E1`: sin regresión. Se cacheó también
+  el flag `IOS_DEBUG_BALL` para no reintroducir `os.Getenv` en el
+  bucle caliente tras la optimización.
+- Comando: `env IOS_ACEL=1,0 IOS_DEBUG_BALL=1 tcr ... go run
+  ./cmd/ipaejecutar ... 16000000` y ejecución por defecto a 11M.
+- Salida: `BALL ... obj=0xCB4460 loc=0,0,0` con inclinación x;
+  `framebuffer pixeles=60261 trama=0x2EF7D271BFEDD22C`; por defecto
+  `framebuffer pixeles=64171 trama=0x67146111408752E1`.
+- Estado: HECHO con la herramienta de control instalada y el efecto
+  medido. A 30M pasos con el valor por defecto: `framebuffer
+  pixeles=64171 trama=0x67146111408752E1`, `resultado=en-ejecucion`.
+  `go test -p 1 ./...`, `make verificar`, `cdp-check.mjs` y
+  `engine-check.mjs` en verde (reintento por intermitencia del
+  navegador). La terminación jugable sigue abierta: el vector
+  variable llega a la app pero la física no ha desplazado la bola
+  a la meta.

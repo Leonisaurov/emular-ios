@@ -1419,3 +1419,35 @@
   modificar `copiarMemoria`. Con la evidencia actual no hay una vía
   menor; se mantiene el emulador estable y se reitera que no está
   terminado/perfecto.
+
+### 2026-11-29 08:20 — HLE de sio2StringScanf: cámara y materiales reales
+- Objetivo: materializar los valores del nivel que el parser nativo
+  dejaba a cero, empezando por `sio2StringScanf`.
+- Hecho: `sio2StringScanf` (`0x3C198`) es una función interna, no un
+  símbolo undefined, así que nunca pasaba por `Llamar`. Se parcheó su
+  prólogo con `svc #0x303` y se implementó el parser: línea en r0,
+  formato en r1, destinos en r2/r3/pila; `%s` copia la cadena entre
+  comillas, `%f` escribe float32 y `%d/%i/%u` enteros. La traza
+  mostró llamadas reales como `src=" -16.441 -7.656 58.299 "
+  fmt="%f%f%f"` sobre la cámara y `" 0.8 0.8 0.8 "` sobre materiales.
+  Con el HLE, el framebuffer cambió de 62282 a 64849 píxeles e
+  incluye de nuevo el quad blanco: cámara y materiales ya se llenan.
+  Los `i( 3 0 1 2 )` siguen sin llegar por `sio2StringScanf` (no hay
+  llamadas con ese prefijo), así que el buffer de índices continúa a
+  cero y el triangle-soup sigue activo.
+- Comando: `env IOS_DEBUG_SCANF=1 tcr ... go run ./cmd/ipaejecutar
+  ... 11000000`; `env IOS_DUMP_PNG=... IOS_FBCOLORS=1 ...`;
+  `node .../cdp-ui-shortcut.mjs`.
+- Salida: `SCANF src=" -16.441 -7.656 58.299 " fmt="%f%f%f"
+  r2=0x586270 r3=0x586274`; `FBCOLOR [204 204 204 255] 41960`,
+  `FBCOLOR [255 255 255 255] 22889`; web: `UI {"estado":"64849 px ·
+  trama 311B515418CD57C1"}`, toque → `50159 px · C61CB1B951A5FB5C`.
+- Estado: HECHO con mejora real y frente acotado: los índices se
+  parsean en otra ruta (`sio2StringTok`, `0x33814`). A 30M pasos:
+  `framebuffer pixeles=64849 trama=0x311B515418CD57C1`, `cuadros=876`,
+  `_glDrawArrays=2619`, `_glDrawElements=16587`,
+  `resultado=en-ejecucion`; `go test -p 1 ./...`, `make verificar`,
+  `cdp-check.mjs` y `engine-check.mjs` en verde (un reintento por
+  intermitencia conocida del navegador). El parser se publicó en
+  `web/sonda.wasm`. La terminación jugable sigue sin existir y el
+  triangle-soup sigue activo hasta reparar `sio2StringTok`.

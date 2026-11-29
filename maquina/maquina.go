@@ -9,7 +9,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"math"
 	"sort"
+	"strconv"
 	"strings"
 
 	"nucleo/aarch64"
@@ -361,7 +363,80 @@ func (m *Maquina) Ejecutar(maxPasos int) error {
 	return nil
 }
 
+// tokenScanf extrae el siguiente token de una línea del archivo de nivel.
+// Las cadenas del formato sio2 van entre comillas; el resto son números.
+func tokenScanf(src string, pos *int) string {
+	for *pos < len(src) && (src[*pos] == ' ' || src[*pos] == '\t' || src[*pos] == '\n') {
+		*pos++
+	}
+	if *pos >= len(src) {
+		return ""
+	}
+	if src[*pos] == '"' {
+		*pos++
+		inicio := *pos
+		for *pos < len(src) && src[*pos] != '"' {
+			*pos++
+		}
+		s := src[inicio:*pos]
+		if *pos < len(src) {
+			*pos++
+		}
+		return s
+	}
+	inicio := *pos
+	for *pos < len(src) && src[*pos] != ' ' && src[*pos] != '\t' && src[*pos] != '\n' {
+		*pos++
+	}
+	return src[inicio:*pos]
+}
+
+// hleStringScanf modela el parser de texto de sio2. La app pasa la línea en
+// r0, el formato en r1 y los punteros de destino en r2, r3 y la pila. Sin
+// esta semántica cámara, materiales e índices quedaban a cero.
+func (m *Maquina) hleStringScanf() {
+	src := m.leerCadena(m.Registros.R[0])
+	formato := m.leerCadena(m.Registros.R[1])
+	dst := []uint32{m.Registros.R[2], m.Registros.R[3]}
+	for i := uint32(0); i < 4; i++ {
+		dst = append(dst, m.Memoria.Leer32(m.Registros.R[13]+i*4))
+	}
+	pos := 0
+	k := 0
+	for i := 0; i < len(formato); i++ {
+		if formato[i] != '%' || i+1 >= len(formato) {
+			continue
+		}
+		i++
+		token := tokenScanf(src, &pos)
+		if token == "" || k >= len(dst) || dst[k] == 0 {
+			continue
+		}
+		switch formato[i] {
+		case 's':
+			for j := 0; j < len(token); j++ {
+				m.Memoria.Escribir8(dst[k]+uint32(j), token[j])
+			}
+			m.Memoria.Escribir8(dst[k]+uint32(len(token)), 0)
+		case 'f':
+			if v, err := strconv.ParseFloat(token, 32); err == nil {
+				m.Memoria.Escribir32(dst[k], math.Float32bits(float32(v)))
+			}
+		case 'd', 'i', 'u':
+			if v, err := strconv.ParseInt(token, 10, 32); err == nil {
+				m.Memoria.Escribir32(dst[k], uint32(v))
+			}
+		}
+		k++
+	}
+	m.Registros.R[0] = uint32(k)
+}
+
 func (m *Maquina) atenderSVC(numero uint32) {
+	if numero == svcScanf {
+		m.hleStringScanf()
+		return
+	}
 	if m.Memoria.Tamano() > 0x110000 {
 		// El juego vuelve al menú entre cuadros; el entorno no entrega
 		// toques, así que se mantiene el estado de partida.

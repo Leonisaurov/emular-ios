@@ -10,6 +10,8 @@ import (
 	"nucleo/loader"
 )
 
+const svcScanf uint32 = 0x303
+
 // Resolver aplica la tabla dyld del cargador a los símbolos undefined de la
 // imagen. Cada resolución se registra como evento observable, incluidos los
 // símbolos sin proveedor (no se silencian).
@@ -112,6 +114,14 @@ func (m *Maquina) Resolver() {
 	if m.Memoria.Tamano() > 0x110000 {
 		m.Memoria.Escribir32(0xAFF70, 0)
 		m.Memoria.Escribir32(0xAFFE0, 1)
+	}
+
+	if m.Memoria.Tamano() > 0x110000 {
+		dir := uint32(0x3C198)
+		if m.Memoria.Leer32(dir) == 0xE92D000E {
+			m.Memoria.Escribir32(dir, 0xEF000000|svcScanf)
+			m.Memoria.Escribir32(dir+4, 0xE12FFF1E)
+		}
 	}
 
 	// Enlace de punteros indirectos: las secciones S_LAZY/S_NON_LAZY guardan

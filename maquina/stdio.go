@@ -2,9 +2,12 @@ package maquina
 
 import (
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 )
+
+var depurarFreadTexto = os.Getenv("IOS_DEBUG_FREAD_TEXT") != ""
 
 // archivoHLE representa un FILE* simulado respaldado por un recurso del
 // bundle. No hay acceso al sistema de archivos del anfitrión.
@@ -108,8 +111,27 @@ func (m *Maquina) fopenHLE() {
 
 func (m *Maquina) freadHLE() {
 	dst, tamaño, cantidad, h := m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3]
+	if depurarFreadTexto && m.Pasos > 15500000 {
+		f := m.archivoDesdeHandle(h)
+		nombre := ""
+		if f != nil {
+			nombre = f.nombre
+		}
+		fmt.Fprintf(os.Stderr, "FREAD-TEXTO paso=%d dst=0x%X size=%d n=%d h=0x%X archivo=%q lr=0x%X\n",
+			m.Pasos, dst, tamaño, cantidad, h, nombre, m.Registros.R[14])
+	}
 	f := m.archivoDesdeHandle(h)
 	if f == nil || tamaño == 0 || cantidad == 0 {
+		m.Registros.R[0] = 0
+		return
+	}
+	// Un sistema con memoria protegida no permite leer un recurso sobre la
+	// dirección 0 ni sobre el código cargado. La app, con la cámara en otro
+	// estado, pide aquí fread(dst=0, n=65554) de touch.tga: sin esta guarda
+	// se sobrescribe __TEXT (p. ej. 0xE1CC) y el intérprete ejecuta datos.
+	protegido := m.Memoria.Tamano() > 0x110000 && dst < 0x1000
+	if dst == 0 || protegido || uint64(dst)+uint64(tamaño)*uint64(cantidad) > uint64(m.Memoria.Tamano()) {
+		m.Diag.Evento("hle", fmt.Sprintf("fread: destino 0x%X inválido, %s no leído", dst, f.nombre))
 		m.Registros.R[0] = 0
 		return
 	}

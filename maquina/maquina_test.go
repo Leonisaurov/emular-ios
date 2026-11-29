@@ -851,6 +851,30 @@ func TestTemporizadorHLE(t *testing.T) {
 
 // TestObjCAceleracionHLE fija la semántica de los mensajes x/y/z que el
 // callback -accelerometer:didAccelerate: envía al UIAcceleration sintético.
+// TestFreadDestinoInvalido fija la protección que impide que un fread con
+// destino nulo sobrescriba el código cargado.
+func TestFreadDestinoInvalido(t *testing.T) {
+	m := Nueva(0x1200000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.CargarRecursos(map[string][]byte{"x.bin": []byte("abcdef")})
+	sel := uint32(0x800)
+	for j, c := range "x.bin\x00" {
+		m.Memoria.Escribir8(sel+uint32(j), byte(c))
+	}
+	m.Registros.R[0] = sel
+	if err := m.Llamar("_fopen"); err != nil {
+		t.Fatal(err)
+	}
+	h := m.Registros.R[0]
+	m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3] = 0, 1, 6, h
+	if err := m.Llamar("_fread"); err != nil {
+		t.Fatal(err)
+	}
+	if m.Registros.R[0] != 0 || m.Memoria.Leer8(0) != 0 {
+		t.Fatalf("fread nulo: r0=%d byte0=%d", m.Registros.R[0], m.Memoria.Leer8(0))
+	}
+}
+
 func TestObjCAceleracionHLE(t *testing.T) {
 	m := Nueva(0x10000)
 	m.Imagen = &loader.Imagen{Entrada: 0x1000}

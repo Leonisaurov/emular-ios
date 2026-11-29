@@ -32,6 +32,8 @@ var (
 	roturasVistas int
 	rangoDesde    uint32
 	rangoHasta    uint32
+	dirVigilada   uint32
+	valorVigilado uint32
 )
 
 func init() {
@@ -43,6 +45,11 @@ func init() {
 	if s := os.Getenv("IOS_BREAK_PC"); s != "" {
 		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
 			dirRotura = uint32(v)
+		}
+	}
+	if s := os.Getenv("IOS_WATCH_ADDR"); s != "" {
+		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
+			dirVigilada = uint32(v)
 		}
 	}
 	if s := os.Getenv("IOS_BREAK_RANGE"); s != "" {
@@ -168,6 +175,21 @@ func main() {
 	spInicial := m.Registros.R[13]
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
+		if dirVigilada != 0 {
+			v := m.Memoria.Leer32(dirVigilada)
+			if i > 0 && v != valorVigilado && roturasVistas < 12 {
+				roturasVistas++
+				ultimoSVC := uint32(0)
+				if n := len(m.SVCs); n > 0 {
+					ultimoSVC = m.SVCs[n-1]
+				}
+				fmt.Printf("WATCH paso=%d pc=0x%X escribio=0x%X dir=0x%X de=0x%X a=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X lr=0x%X svc=%d simbolo=%s\n",
+					i, pc, anterior, dirVigilada, valorVigilado, v, m.Registros.R[0], m.Registros.R[1],
+					m.Registros.R[2], m.Registros.R[3], m.Registros.R[14], ultimoSVC,
+					m.Trampolinas[ultimoSVC])
+			}
+			valorVigilado = v
+		}
 		if rangoDesde != 0 && pc >= rangoDesde && pc <= rangoHasta && roturasVistas < 8 {
 			roturasVistas++
 			fmt.Printf("RANGO pc=0x%X paso=%d ballx=%v pady=%v vel=%v giromem=%v uso=%d\n",

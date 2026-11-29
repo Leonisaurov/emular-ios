@@ -55,11 +55,15 @@
   doble con test, tras `IOS_VFP_DOUBLE=1` porque cambia el framebuffer de
   referencia. Con todos los flags activos el juego llega más lejos pero
   cae en 0xE1CC con opcode `0xFFFF3AFF`.
-- **Siguiente vía concreta**: depurar esa ejecución con VFP doble activo
-  (0xE1CC dentro de `templateLoading`) y validar en dispositivo cuál de los
-  tres estados (`64171`, `47567`, `64588`) es la referencia correcta. El PNG
-  de referencia sigue siendo
-  `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b`.
+- **Avance 2026-11-29 20:00**: causa del opcode inválido en 0xE1CC medida:
+  un `fread(dst=0, n=65554)` de `touch.tga` sobrescribía `__TEXT`. Se añadió
+  protección de memoria en la HLE con test; con todos los flags el juego ya
+  no ejecuta datos, pero cae en 0xE474 con acceso fuera de rango. La
+  referencia canónica sigue siendo 64171 (PNG b072…); 47567 exige reloj real
+  y 64588 exige VFP doble, sin validación en dispositivo.
+- **Siguiente vía concreta**: depurar el puntero inválido que se lee en
+  0xE474 con VFP doble/física/acelerómetro activos. El PNG de referencia
+  sigue siendo `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b`.
 
 ## Entradas
 
@@ -1981,3 +1985,38 @@
   nivel**. No se ha forzado salida ni estado. Siguiente vía: depurar el
   opcode inválido en 0xE1CC con el reloj y VFP doble activos y decidir con
   dispositivo real cuál estado es la referencia.
+
+### 2026-11-29 20:00 — 0xE1CC era código sobrescrito por un fread a NULL
+- Objetivo: depurar el opcode `0xFFFF3AFF` en 0xE1CC con
+  `IOS_VFP_DOUBLE=1`, `IOS_PHYS_FLAG=1` y eventos anidados hasta que la bola
+  llegue a la meta y la app dispare la alerta.
+- Hecho: capstone mostró que la palabra legítima en 0xE1CC es `0xE5850000`
+  (`str r0,[r5]`), así que el opcode inválido era **código corrupto**, no un
+  salto erróneo. Se añadió `IOS_WATCH_ADDR` al arnés y señaló al escritor;
+  una traza acotada en `freadHLE` identificó la causa: la app pide
+  `fread(dst=0x0, size=1, n=65554)` de `touch.tga`, y 0xE1CC está dentro de
+  los 65554 bytes escritos desde cero. Se añadió una guarda que rechaza
+  destino nulo (y direcciones por debajo de `__TEXT` en imágenes grandes),
+  como haría un sistema con memoria protegida, con
+  `TestFreadDestinoInvalido`. La traza quedó tras `IOS_DEBUG_FREAD_TEXT`.
+- Comando: `/data/home/Develop/.tmp/capstone-venv/bin/python scripts/descap.py
+  web/ipa-ref/manic2free.ipa 0xE1A0 0xE1F0`;
+  `env IOS_VFP_DOUBLE=1 IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1 IOS_ACEL=1,0
+  IOS_WATCH_ADDR=0xE1CC build/ipaejecutar.watch web/ipa-ref/manic2free.ipa
+  16000000`; ídem con `IOS_DEBUG_FREAD_TEXT=1`;
+  `tcr ... go test -p 1 ./maquina -run
+  'TestFreadDestinoInvalido|TestStdioHLE' -v`.
+- Salida: `WATCH paso=15553826 pc=0x14717C escribio=0x147178 dir=0xE1CC
+  de=0xE5850000 a=0xFFFF3AFF ... simbolo=_fread`;
+  `FREAD-TEXTO paso=15553824 dst=0x0 size=1 n=65554 h=0x50000
+  archivo="touch.tga" ...`. Tras la guarda, con todos los flags:
+  `pasos=15555136 pc=0x0000E474 opcode=0xE5963000 ... error=acceso a
+  memoria fuera de rango`, `resultado=detenido` (ya no ejecuta datos).
+  Tests `--- PASS`. Sin flags, seis ejecuciones de 30 M dieron 3×
+  `64171/0x67146111408752E1` y 3× `64487/0xD1D4837D52F0DA1`: la
+  no determinismo del reloj sigue sin resolver.
+- Estado: HECHO como diagnóstico y protección real, **sin alerta de fin de
+  nivel**. No se ha forzado salida, PC ni meta. Siguiente vía: localizar el
+  puntero inválido leído en 0xE474. Respecto a la referencia: 64171 es el
+  estado canónico exigido; 47567 (reloj) y 64588 (VFP doble) no pueden
+  validarse sin dispositivo, así que no se adoptan.

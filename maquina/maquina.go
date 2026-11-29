@@ -70,6 +70,18 @@ var fisicaForzada = os.Getenv("IOS_PHYS_FLAG") == "1"
 // interrumpir el bucle de sio2ResourceGet con un marco C++ a medio construir.
 var timerFrontera = os.Getenv("IOS_TIMER_FRONTERA") == "1"
 
+// timerFisica entrega el acelerómetro anidado justo después del prólogo de
+// sio2PhysicRender (0x36D38): el marco C++ ya está completo y la continuación
+// no repite la función. Evita interrumpir el bucle de sio2ResourceGet.
+var timerFisica = os.Getenv("IOS_TIMER_FISICA") == "1"
+
+var ultimoTimerFisica uint64
+
+// timerSafe mantiene el callback anidado (necesario para integrar) pero
+// lo difiere mientras el PC esté dentro de sio2ResourceGet, donde un marco
+// C++ está a medio construir y el resource se guarda en r4.
+var timerSafe = os.Getenv("IOS_TIMER_SAFE") == "1"
+
 // pasoEvento es el periodo del temporizador HLE en pasos del intérprete.
 var pasoEvento uint64 = 4096
 
@@ -420,9 +432,21 @@ func (m *Maquina) Paso() error {
 	}
 	// El temporizador HLE entrega el callback de acelerómetro en un límite
 	// de paso, con continuación preservada: no se interrumpe ningún marco.
-	if !timerFrontera && (!m.EventoActivo || acelAnidado) && m.HLE.UIActiva && m.HLE.Temporizador != "" &&
-		m.Pasos%pasoEvento == 0 {
-		m.DespacharEventoTemporizador()
+	if timerSafe && m.EventoActivo && m.Registros.R[15] >= 0x3A3C4 && m.Registros.R[15] <= 0x3AAB0 {
+		// Dentro de sio2ResourceGet no se entrega: se difiere al próximo
+		// límite de paso fuera de esa función.
+	} else if !timerFrontera && (!m.EventoActivo || acelAnidado) && m.HLE.UIActiva && m.HLE.Temporizador != "" {
+		// Con timerFisica el callback anidado se entrega al entrar en
+		// sio2PhysicRender (0x36D38, marco C++ ya montado), limitado a una
+		// vez cada 10k pasos para no repetir la función ni agotar eventos.
+		if timerFisica && m.EventoActivo {
+			if m.Registros.R[15] == 0x36D38 && m.Pasos > ultimoTimerFisica+10000 {
+				ultimoTimerFisica = m.Pasos
+				m.DespacharEventoTemporizador()
+			}
+		} else if m.Pasos%pasoEvento == 0 {
+			m.DespacharEventoTemporizador()
+		}
 	}
 	if m.terminada {
 		m.Estado = core.Listo

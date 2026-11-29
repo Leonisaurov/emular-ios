@@ -3250,5 +3250,30 @@
   prólogo/epílogo de `sio2PhysicRender` (0x36D2C), no el bucle de
   `sio2ResourceGet`, ajustando la continuación para no repetir la función.
 
+### 2026-11-30 19:30 — Tres puntos de entrega del acelerómetro, todos negativos
+- Objetivo: ejecutar la vía de `sio2PhysicRender` y dos variantes para
+  preservar la integración sin corromper el marco C++.
+- Hecho: se implementaron tres flags mutuamente excluyentes, todos
+  apagados por defecto: (1) `IOS_TIMER_FISICA=1` entrega el callback justo
+  tras el prólogo de `sio2PhysicRender` (0x36D38, con la continuación ahí
+  para no repetir la función y límite de 10k pasos); (2) el disparo por
+  `pasoEvento` nunca coincidía con ese PC (1/262144), así que se cambió a
+  disparar por el propio prólogo; (3) `IOS_TIMER_SAFE=1` mantiene el
+  anidamiento original pero difiere la entrega mientras el PC está dentro
+  de `sio2ResourceGet` (0x3A3C4..0x3AAB0).
+- Comando: `env IOS_TIMER_FISICA=1 ... 40000000`; ídem con
+  `IOS_TIMER_SAFE=1 ... 40000000` (flags base: `IOS_WELCOME=1 IOS_RELOJ=1
+  IOS_DIFFICULTY=2 IOS_OV_INFO=1 IOS_CALIB=8 IOS_PHYS_FLAG=1
+  IOS_VFP_DOUBLE=1 IOS_ACEL_NESTED=1 IOS_ACEL=10,0`).
+- Salida: con `timerFisica`, sin `BADMEM` pero `BALLF` se estanca en
+  `3.872272,0,-1.134253` desde 15 M hasta 35 M; con `timerSafe` aparece
+  `BADMEM ... dir=0xFEEDFACE` a 18,96 M. Ninguno dispara alerta.
+- Estado: HECHO como evidencia negativa; se conservan los tres flags
+  documentados, apagados por defecto (el comportamiento vigente no cambia).
+  La emulación completa sigue sin demostrarse y el frente del marco de
+  eventos sigue abierto: hace falta rediseñar cuándo se entrega el callback
+  para que no se interponga en ninguna función C++ con marco parcial.
+
+
 
 

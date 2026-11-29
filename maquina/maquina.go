@@ -76,6 +76,8 @@ var eventoPilaGrande = os.Getenv("IOS_EVENT_PILA") == "1"
 
 var eventosConAmbitos = os.Getenv("IOS_EVENT_SCOPES") == "1"
 
+var flagAFF94 = os.Getenv("IOS_FLAG_AFF94") == "1"
+
 var timerBxlr = os.Getenv("IOS_TIMER_BXLR") == "1"
 
 var ultimoTimerBxlr uint64
@@ -310,6 +312,9 @@ func (m *Maquina) Cargar(datos []byte) error {
 	}
 	m.Imagen = imagen
 	m.heap = baseHeap(imagen, m.Memoria.Tamano())
+	if flagAFF94 && m.Memoria.Tamano() > 0x110000 {
+		m.Memoria.Escribir32(0xAFF94, 1)
+	}
 	m.Registros.R[15] = imagen.Entrada
 	m.CPU.Thumb = imagen.Modo == "thumb16"
 	m.CPU64.Reg.PC = uint64(imagen.Entrada)

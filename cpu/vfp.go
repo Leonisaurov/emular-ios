@@ -256,6 +256,12 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		if depurarNaN && math.IsNaN(float64(v)) {
 			fmt.Fprintf(os.Stderr, "NANVF pc=0x%X reg=%d bits=%08X\n", i.Registros.R[15], reg, math.Float32bits(v))
 		}
+		if depurarNaN && reg == 6 {
+			fmt.Fprintf(os.Stderr, "WR6 pc=0x%X bits=%08X v=%v\n", i.Registros.R[15], math.Float32bits(v), v)
+		}
+		if depurarNaN && math.IsInf(float64(v), 0) && (reg == 6 || reg == 12) {
+			fmt.Fprintf(os.Stderr, "INFVF pc=0x%X reg=%d bits=%08X\n", i.Registros.R[15], reg, math.Float32bits(v))
+		}
 		i.VF[reg] = math.Float32bits(v)
 	}
 	valor64 := func(reg uint8) float64 {
@@ -273,8 +279,20 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 	case vfpMovRegistro:
 		i.VF[sd] = i.Registros.R[instr.Rn]
 	case vfpDivision:
+		if depurarNaN && i.Registros.R[15] == 0x87E4 {
+			fmt.Fprintf(os.Stderr, "DIV87E4 a=0x%X (%v) b=0x%X (%v) rn=%d rm=%d\n",
+				i.VF[instr.Rn], valor(instr.Rn), i.VF[instr.Rm], valor(instr.Rm), instr.Rn, instr.Rm)
+		}
+		if depurarNaN && i.Registros.R[15] == 0x8820 {
+			fmt.Fprintf(os.Stderr, "DIV8820 a=0x%X (%v) b=0x%X (%v) sd=%d rn=%d rm=%d\n",
+				i.VF[instr.Rn], valor(instr.Rn), i.VF[instr.Rm], valor(instr.Rm), sd, instr.Rn, instr.Rm)
+		}
 		guardar(sd, valor(instr.Rn)/valor(instr.Rm))
 	case vfpSumaVector, vfpRestaVector, vfpProductoVector:
+		if depurarNaN && i.Registros.R[15] == 0xCC40 {
+			fmt.Fprintf(os.Stderr, "MULCC40 rn=%d rm=%d rd=%d a0=%v a1=%v b0=%v b1=%v\n",
+				instr.Rn, instr.Rm, instr.Rd, valor(instr.Rn), valor(instr.Rn+1), valor(instr.Rm), valor(instr.Rm+1))
+		}
 		// vmul/vadd/vsub.f32 sobre registros d operan dos carriles: cancelar
 		// la mitad alta (como en la forma escalar) corrompe los vectores de
 		// btVector3 y deja la gravedad acumulada a cero.

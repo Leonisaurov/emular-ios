@@ -3438,6 +3438,29 @@
   proveedor HLE o la decodificación VFP que lo introduce, sin inyectar
   velocidad ni posición. Se conservan PNG 42038 y gates.
 
+### 2026-11-30 23:30 — Cadena completa del NaN: global 0xAFF94 a cero
+- Objetivo: localizar el origen del primer operando NaN.
+- Hecho: `DIV8820` mostró `+Inf/+Inf` (0x7F800000/0x7F800000). El primer
+  Inf se produce en `vdiv.f32 s12,s14,s6` (0x87E4) con `20/0`: `s6=0`.
+  `WR6` localizó ese cero en `vadd.f32 d3,d7,d7` (0x87C8), que se ejecuta
+  porque el guardián `cmp r3,#1; beq 0x87D4` (0x87BC) nunca se toma:
+  `r3=0`. `GUARDDIR` resolvió el global: `[0xAFF94]=0` en todas las
+  ejecuciones, sin escrituras y sin relación con `IOS_CALIB`. Con `d7=0`
+  el `vadd` da `s6=0`, luego `20/0=+Inf`, luego `+Inf/+Inf=NaN`, y el
+  `stm` en 0x2E54 copia NaN a la velocidad del cuerpo. Es una cadena de
+  aritmética sobre un global de la app que nuestro HLE deja sin
+  inicializar; no se ha falsificado el resultado.
+- Comando: `env IOS_DEBUG_NAN=1 ... 15000000`; `env IOS_DUMP_GUARD=1 ...
+  11000000`; `env IOS_WATCH_ADDR=0xAFF94 ...`; probe `IOS_FLAG_AFF94=1`.
+- Salida: `DIV8820 a=0x7F800000 b=0x7F800000`; `DIV87E4 a=20 b=0`;
+  `WR6 pc=0x87C8 bits=00000000`; `GUARDDIR ... dir=0xAFF94 valor=0x0`;
+  con `IOS_FLAG_AFF94=1` el global sigue en 0 y la velocidad sigue NaN.
+- Estado: HECHO con causa raíz acotada, **sin alerta**. Siguiente vía:
+  identificar la rutina de la app que debe inicializar 0xAFF94 y por qué
+  no se ejecuta en nuestro HLE (sin fijar el valor a mano). Se conservan
+  PNG 42038, optimización y gates.
+
+
 
 
 

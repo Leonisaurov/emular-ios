@@ -14,13 +14,23 @@
 - **Rama / commit**: `main`; ver `git log --oneline -5`.
 - **Qué funciona ya**: IPA real (`manic2free.ipa`) con 32 recursos, cámara y
   materiales reales, 19 objetos con índices del ZIP, proyección y frustum
-  reales, 64171 píxeles/64171 píxeles visibles en el canvas del teléfono,
-  toque UIKit que cambia la trama a 47567 píxeles. `make verificar`,
-  `cdp-check.mjs` y `engine-check.mjs` (incluido `workers`) en verde en el
-  puerto **8766** (el 8765 lo ocupa otro proyecto; autorizado por el usuario).
-- **Bloqueo**: ninguno para el criterio observable. Limitación documentada
-  del software de referencia: es un bucle de juego sin terminación propia;
-  forzar `_exit` sería inventar comportamiento.
+  reales, **42038 píxeles** visibles en el canvas del teléfono con la
+  aritmética VFP corregida, y física Bullet real que mueve la bola de
+  (0,0,0) a (0,0,16.5). El toque UIKit se entrega, aunque en este estado no
+  cambia el framebuffer. `make verificar`, `cdp-check.mjs` y `engine-check.mjs`
+  (incluido `workers`) en verde en el puerto **8766** (el 8765 lo ocupa otro
+  proyecto; autorizado por el usuario).
+- **Bloqueo**: la app no dispara la alerta de fin de nivel: la bola se detiene
+  en z=16.5 y la meta está en (2027.926,-605.332,78.629); falta propagar x/y
+  del acelerómetro al cuerpo. Forzar `_exit` o la posición sería inventar
+  comportamiento.
+- **Referencia canónica (decisión del usuario 2026-11-30)**: adoptar el estado
+  determinista `42038/0x929D18E4F0C0285`, PNG
+  `02a26d56120dba78e3b42ab45e32997fb4e4553792f866dd2496117d05b2e74d`,
+  verificado visualmente (malla gris del nivel). El histórico
+  `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b`
+  (64171) provenía de la aritmética vectorial errónea; queda como registro
+  histórico, no como referencia vigente.
 - **Avance 2026-11-29 14:10**: `glDrawElements` ya usa la proyección real de
   la app cuando es afín y finita; el caso degenerado/perspectivo del IPA
   sigue con encuadre por caja. PNG de referencia inalterado.
@@ -2379,6 +2389,28 @@
   Siguiente vía: identificar la rutina que traduce x/y del acelerómetro a
   la fuerza aplicada al cuerpo (distinta de `update_physics`). La decisión
   del PNG canónico (b072/64171 frente a 42038) exige dispositivo real.
+
+### 2026-11-30 01:45 — Decisión del usuario: canónico 42038, verificado visualmente
+- Objetivo: resolver la referencia canónica y dejar constancia verificable.
+- Hecho: el usuario delegó la decisión («la que creas más correcta… puedes ver
+  visualmente para verificar que está todo bien»). Se adopta el estado
+  determinista producido por `vmul.f32 dN` con dos carriles: `42038` píxeles,
+  trama `0x929D18E4F0C0285`, PNG SHA-256
+  `02a26d56120dba78e3b42ab45e32997fb4e4553792f866dd2496117d05b2e74d`.
+  Se volcó el PNG con `IOS_DUMP_PNG` y se inspeccionó con la herramienta de
+  lectura de imágenes: muestra la malla gris del nivel, sin artefactos
+  evidentes; el PNG histórico b072 mostraba dos mallas, ambas plausibles.
+  El estado vigente queda actualizado arriba; las entradas históricas no se
+  reescriben.
+- Comando: `env IOS_DUMP_PNG=build/fb-canon.png build/ipaejecutar.vec
+  web/ipa-ref/manic2free.ipa 30000000`;
+  `sha256sum build/fb-canon.png`; lectura de `build/fb-canon.png` y
+  `build/fb30.base.png` con la herramienta de imágenes.
+- Salida: `PNG build/fb-canon.png 358x247`, `framebuffer pixeles=42038
+  trama=0x929D18E4F0C0285`, SHA `02a26d56…d05b2e74d`; imagen visible con
+  geometría gris del nivel.
+- Estado: HECHO. Siguiente vía: propagar x/y del acelerómetro al cuerpo para
+  alcanzar `object/finish` y verificar la alerta de la app.
 
 ### 2026-11-30 01:30 — Struct de aceleración de la ventana no se actualiza
 - Objetivo: verificar si la aceleración filtrada llega al struct que la app

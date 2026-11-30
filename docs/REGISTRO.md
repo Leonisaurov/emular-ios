@@ -47,13 +47,15 @@
   `z≈7.3` de 16 a 20 M) en vez de caer a `-266`. El framebuffer canónico
   sigue `42038/0x929D18E4F0C0285` y el coste medido no sube
   (2,00 s de media a 30 M frente a 1,99 s). Detalle y comandos al final.
-- **Bloqueo**: el crash de `btDbvtBroadphase::collide` (0x52C7C) está
-  explicado: el índice es `(cont + [broadphase+0x90]) % [obj+4]` vía
-  `___modsi3`, con `[broadphase+0x90]=3` y `[obj+4]=6`, mientras el array
-  de pares tiene capacidad 4 y 3 pares válidos; las lecturas 3-5 se salen
-  y la 5 cae en el canario. Siguiente vía: identificar el objeto cuyo `+4`
-  vale 6 y quién deja `[broadphase+0x90]` en 3. No se afirma emulación
-  completa ni validación en dispositivo.
+- **Bloqueo**: la alerta natural sigue sin dispararse. El crash de
+  `btDbvtBroadphase::collide` está **resuelto**: la causa era que
+  `___modsi3`/`___divsi3`/`___udivsi3`/`___umodsi3` estaban sin
+  implementar (mapeados a `SvcTick`) y el módulo devolvía el dividendo,
+  con lo que el índice de par salía 3-5 sobre 3 pares. Con los helpers
+  implementados la ejecución llega a 70-80 M pasos sin error y la bola
+  llega a la vertical de `door1`; `show_alert` no cambia porque falta la
+  condición de disparo del juego. No se afirma emulación completa ni
+  validación en dispositivo.
 - **Optimización 2026-11-30 92:00**: `motor.paso()` llamaba
   `maquina.Instantanea()` en cada paso (formatea 16 registros, desensambla
   y crea dos mapas); ahora usa `maquina.Terminada()`. Medido por CDP:
@@ -6393,6 +6395,34 @@
   Siguiente vía: identificar el objeto `[sp+0x20]` cuyo campo `+4` vale 6
   y por qué debería ser 4 (capacidad de la caché), y quién deja
   `[broadphase+0x90]` en 3.
+
+### 2026-11-30 102:00 — Causa raíz: `___modsi3`/`___divsi3` sin implementar
+- Objetivo: identificar el objeto del módulo y su divisor.
+- Hecho: los operandos reales del módulo son `dividendo = cont (0..5)` y
+  `divisor = 3` (el `size` del array). Con eso el índice debería ser
+  0,1,2 siempre. La traza mostraba 3,4,5 porque **`___modsi3` no
+  calculaba nada**: su stub dejaba `r0` con el dividendo. Los cuatro
+  helpers aritméticos del compilador (`___divsi3`, `___modsi3`,
+  `___udivsi3`, `___umodsi3`) estaban mapeados en `loader/dyld.go` al
+  servicio genérico `SvcTick`, que no hace nada. Se implementaron en
+  `maquina/dyld.go` con signo (y sin división por cero ni desbordamiento).
+  Con el módulo correcto, `collide` itera índices 0,1,2 válidos y **el
+  crash desaparece**: la ejecución llega a **70-80 M pasos** sin error
+  (antes moría a 41,5 M) y la bola recorre la pista hasta `(135.0,-77.3)`,
+  la vertical de `door1`.
+- Comando: `IOS_DUMP_MOD=1 ... | grep -a '^MOD'`; `descap 0x52C48
+  0x52C60`; `IOS_GOT=1 ... | grep GOT224`; `make verificar`; los cuatro
+  gates.
+- Salida: **antes** `MOD dividendo=0x3 divisor=0x3` con índice leído 3;
+  **después** `MOD dividendo=0x0/0x1/0x2 divisor=0x3`, y
+  `pasos=69999999 ... error=` (sin crash). Framebuffer canónico
+  `42038/0x929D18E4F0C0285`; `BALLF 12M loc=2.55,0,5.56`; gates
+  `cdp-web-check`, `cdp-check`, `engine-check` y `cdp-ui-draw` en verde.
+- Estado: HECHO con el crash eliminado. La alerta natural sigue sin
+  dispararse: la bola llega a la vertical de la puerta
+  (`(135.0,-77.3,20.4)`) pero `show_alert` no cambia, así que falta la
+  condición de disparo del juego (probablemente entrar en el hueco a
+  `z≈12`), no el emulador.
 
 
 

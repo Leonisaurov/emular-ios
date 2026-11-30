@@ -570,6 +570,36 @@ func (m *Maquina) Llamar(simbolo string) error {
 	case "_memcpy", "_memmove":
 		m.copiarMemoria(m.Registros.R[0], m.Registros.R[1], m.Registros.R[2])
 		m.Registros.R[0] = m.Registros.R[0]
+	case "___divsi3", "___udivsi3", "___modsi3", "___umodsi3":
+		// Helpers aritméticos del compilador (libgcc/compiler-rt). Estaban
+		// mapeados a un servicio genérico que no calculaba nada, así que el
+		// módulo devolvía el dividendo y la división el dividendo: con eso
+		// las tablas hash y los índices del motor de colisiones salían mal.
+		a, b := m.Registros.R[0], m.Registros.R[1]
+		if b == 0 {
+			m.Registros.R[0] = 0
+			return nil
+		}
+		switch simbolo {
+		case "___divsi3":
+			sa, sb := int32(a), int32(b)
+			if sa == math.MinInt32 && sb == -1 {
+				m.Registros.R[0] = a
+			} else {
+				m.Registros.R[0] = uint32(sa / sb)
+			}
+		case "___udivsi3":
+			m.Registros.R[0] = a / b
+		case "___modsi3":
+			sa, sb := int32(a), int32(b)
+			if sa == math.MinInt32 && sb == -1 {
+				m.Registros.R[0] = 0
+			} else {
+				m.Registros.R[0] = uint32(sa % sb)
+			}
+		case "___umodsi3":
+			m.Registros.R[0] = a % b
+		}
 	case "_memcmp":
 		a, b, n := m.Registros.R[0], m.Registros.R[1], m.Registros.R[2]
 		resultado := uint32(0)

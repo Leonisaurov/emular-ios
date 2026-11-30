@@ -4814,6 +4814,28 @@
   (`btConvexTriangleMeshCollider`) y su llamada al BVH cuantizado para ver por
   qué no entra en `processAllTriangles`.
 
+### 2026-11-30 47:00 — Causa: el dispatcher elige box-box para bola/suelo
+- Objetivo: identificar el algoritmo que realmente se ejecuta para el par.
+- Hecho: con el par conservado, `nearCallback` asigna un algoritmo y la
+  llamada virtual en 0x42A84 apunta a `vt+8 = 0x3ED7C`, que es
+  **`btBoxBoxCollisionAlgorithm::processCollision`**, para todos los pares de
+  la bola (`o2=0xCBBD90`) y de las formas (`0xCB8450`, `0xCB6A00`,
+  `0xCB8960`). El `vt+0xC = 0x3EA20` es
+  `btBoxBoxCollisionAlgorithm::calculateTimeOfImpact`. Es decir, el dispatcher
+  selecciona un algoritmo caja-caja aunque la bola es una esfera y el suelo
+  una malla; por eso `processAllTriangles` nunca se llama y no hay manifold.
+  La causa está en la selección por tipo de forma, no en los AABB ni en la
+  retirada del par. Sondas retiradas y experimento revertido.
+- Comando: `IOS_KEEP_PAIR=1 IOS_DUMP_ALG=1 ... | grep ALG`;
+  `scripts/simbusca.py ... all | sort | awk ... 0x3E9C0..0x3EA60`;
+  `make verificar`.
+- Salida: `ALG ... i8=0x3ED7C iC=0x3EA20 o1=0xCB8450 o2=0xCBBD90` (y las
+  demás formas); `0x0003ED7C __ZN26btBoxBoxCollisionAlgorithm16processCollision...`;
+  `make verificar` en verde.
+- Estado: HECHO con la causa del no-contacto localizada en `findAlgorithm` y
+  los tipos de forma. Cambiar esa selección exigiría alterar la configuración
+  de colisión de la app; queda registrado, sin falsificar el estado.
+
 ### 2026-11-30 42:45 — Documentación oficial de SIO2: hallazgos aplicables
 - Objetivo: profundizar en documentación pública legal (sin leer código
   fuente externo) para interpretar la ruta de física del IPA.

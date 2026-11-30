@@ -4103,6 +4103,43 @@
   y el centro de su AABB físico (`≈-8.3,-8.6,13.3`), y por qué las 18 formas
   del nivel quedan fuera de ese volumen; sin fijar valores a mano.
 
+### 2026-11-30 33:30 — La transform de la bola coincide; el AABB de las formas está invertido
+- Objetivo: responder a la vía anterior — origen de la divergencia de AABB.
+- Hecho: la divergencia era un artefacto de muestreo. La sonda temporal
+  `IOS_DUMP_BMS` mostró que en la primera llamada a `update_camera` el cuerpo
+  y su motion state coinciden con la app: `bodypos=0,0,16.5 graf=0,0,16.5`.
+  El AABB inicial (`createProxy`, paso 9580693) se calculó antes de que la
+  app recolocara la bola, cuando el motion state aún valía
+  `-8.276,-8.658,13.344` (`MSX ... graphics=-8.276,-8.658,13.344`). Desde el
+  paso 9608088 `btCollisionWorld::updateAabbs` (0x442E4) se ejecuta cada paso
+  y recalcula los AABB, de modo que el AABB viejo ya no es la causa.
+  El hallazgo nuevo está en esos AABB recalculados: la sonda `IOS_DUMP_SETAABB`
+  sobre `btDbvtBroadphase::setAabb` (0x52DEC) mostró que **todas las formas del
+  nivel llegan con min.x > max.x** (caja invertida), mientras la bola llega
+  con min.x <= max.x:
+  `SETAABB ... prox=0xCB6710 min=143.832,-85.804,5.387 max=130.888,-72.780,18.573`
+  frente a
+  `SETAABB ... prox=0xCBBFB0 min=-1.972,-2.168,14.316 max=2.364,2.168,18.652`.
+  Una caja con min>max no puede solapar; de ahí cero pares. La ruta que produce
+  esos valores es `btTriangleMeshShape::getAabb` (0x81940), que llama por
+  virtual (vtable+0x2C) a las tres componentes y las ensambla con
+  `vmov s18,r0` / `vmov s16,r0` / `vmov s14,r0`. No se ha corregido aún: hay
+  que identificar qué suboperación VFP/ARM de esa secuencia no está modelada,
+  sin fijar los bytes del AABB a mano.
+- Comando: sondas temporales `IOS_DUMP_BMS`, `IOS_DUMP_MSX`, `IOS_DUMP_SETAABB`,
+  `IOS_DUMP_PAIR2` (ya retiradas) con los flags completos a 11 M pasos;
+  `scripts/descap.py ... 0x81940 0x81A40`, `... 0x4412C 0x442E4`,
+  `... 0x68DBC 0x68E20`; `grep -n 'vfp' cpu/vfp.go`.
+- Salida: `BMS paso=9599480 body=0xCBBD90 ms=0xCBBCBC bodypos=0,0,16.5
+  graf=0,0,16.5`; `MSX paso=9579175 ms=0xCBBCBC graphics=-8.276,-8.658,13.344`;
+  `BREAK pc=0x442E4` en 9608088, 9704986, 9794850; sin `PAIR2` en 11 M;
+  AABB de forma con `min=143.832... max=130.888...` y AABB de bola válido.
+- Estado: HECHO con corrección del diagnóstico anterior y causa estrechada a
+  la generación del AABB de las formas. Siguiente vía concreta: instrumentar
+  las tres llamadas virtuales dentro de 0x81940 y comparar cada componente
+  devuelta con el `getAabbMin/getAabbMax` local para corregir la decodificación
+  VFP que invierte el eje X; sin parchear memoria ni inyectar colisiones.
+
 
 
 

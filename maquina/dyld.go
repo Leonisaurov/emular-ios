@@ -82,6 +82,13 @@ func (m *Maquina) DiagnosticoRama() (uint32, uint32, uint32, uint32, uint32, uin
 		m.diagDed4R4, m.diagDed8, m.diagDedc
 }
 
+// heapCanario activa el diagnóstico de desbordamientos: deja 16 bytes de
+// relleno tras cada asignación del heap simulado y los comprueba cada millón
+// de pasos. Detecta el bloque que desborda, no sólo el que resulta dañado.
+var heapCanario = os.Getenv("IOS_HEAP_CANARIO") == "1"
+
+const patronCanario = 0xC5
+
 const svcScanf uint32 = 0x303
 const svcVertexGroup uint32 = 0x306
 const svcOvInfo uint32 = 0x307
@@ -488,6 +495,14 @@ func (m *Maquina) Llamar(simbolo string) error {
 		}
 		m.heap = dir + longitud
 		m.Registros.R[0] = dir
+		if heapCanario {
+			for k := uint32(0); k < 16; k++ {
+				m.Memoria.Escribir8(dir+longitud+k, patronCanario)
+			}
+			m.heapBloques = append(m.heapBloques, BloqueHeap{
+				Dir: dir, Longitud: longitud, LR: m.Registros.R[14]})
+			m.heap = dir + longitud + 16
+		}
 		m.Diag.Evento("hle", fmt.Sprintf("%s %d -> 0x%X", simbolo, longitud, dir))
 	case "_calloc":
 		// calloc(n, size) debe devolver memoria puesta a cero. Sin este
@@ -506,6 +521,14 @@ func (m *Maquina) Llamar(simbolo string) error {
 		}
 		m.heap = dir + longitud
 		m.Registros.R[0] = dir
+		if heapCanario {
+			for k := uint32(0); k < 16; k++ {
+				m.Memoria.Escribir8(dir+longitud+k, patronCanario)
+			}
+			m.heapBloques = append(m.heapBloques, BloqueHeap{
+				Dir: dir, Longitud: longitud, LR: m.Registros.R[14]})
+			m.heap = dir + longitud + 16
+		}
 		m.Diag.Evento("hle", fmt.Sprintf("calloc %d -> 0x%X", longitud, dir))
 	case "_free", "__ZdlPv", "__ZdaPv":
 		m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X (heap simulado)", simbolo, m.Registros.R[0]))

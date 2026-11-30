@@ -199,6 +199,8 @@ type Maquina struct {
 	llamada       *marcoLlamada // llamada nativa síncrona en curso
 	ultimoImpulso uint64        // paso del último impulso entregado por el sensor
 	heap          uint32        // asignador bump para _malloc
+	heapBloques   []BloqueHeap  // bloques con canario (diagnóstico IOS_HEAP_CANARIO)
+	heapRotos     []BloqueHeap  // primeros bloques con canario roto
 	UltimoError   string
 	terminada     bool
 	ToquesUIKit   bool
@@ -216,6 +218,38 @@ type Maquina struct {
 	GiroX, GiroY     float32 // velocidad angular del sensor de dispositivo emulado
 	IndicesSiguiente uint32  // asignador de buffers de índices del nivel
 	IndicesCache     map[string][]uint16
+}
+
+// BloqueHeap describe una asignación del heap simulado para el diagnóstico de
+// desbordamientos: dirección, tamaño y llamador (LR del malloc).
+type BloqueHeap struct {
+	Dir      uint32
+	Longitud uint32
+	LR       uint32
+}
+
+// CanariosRotos devuelve los bloques cuyo canario se corrompió.
+func (m *Maquina) CanariosRotos() []BloqueHeap { return m.heapRotos }
+
+func (m *Maquina) comprobarCanarios() {
+	if len(m.heapRotos) >= 8 {
+		return
+	}
+	for _, b := range m.heapBloques {
+		roto := false
+		for k := uint32(0); k < 16; k++ {
+			if m.Memoria.Leer8(b.Dir+b.Longitud+k) != 0xC5 {
+				roto = true
+				break
+			}
+		}
+		if roto {
+			m.heapRotos = append(m.heapRotos, b)
+			if len(m.heapRotos) >= 8 {
+				return
+			}
+		}
+	}
 }
 
 // Instantanea es la serialización canónica del estado observable.
@@ -538,6 +572,9 @@ func (m *Maquina) llamarNativoSinEvento(imp, r0, r1 uint32) bool {
 
 // Paso ejecuta una instrucción y actualiza contadores y estado.
 func (m *Maquina) Paso() error {
+	if heapCanario && m.Pasos&0xFFFFF == 0 && len(m.heapBloques) > 0 {
+		m.comprobarCanarios()
+	}
 	if m.Imagen == nil {
 		err := fmt.Errorf("maquina: no hay demo cargada")
 		m.UltimoError = err.Error()

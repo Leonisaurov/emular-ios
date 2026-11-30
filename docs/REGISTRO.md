@@ -48,14 +48,14 @@
   sigue `42038/0x929D18E4F0C0285` y el coste medido no sube
   (2,00 s de media a 30 M frente a 1,99 s). Detalle y comandos al final.
 - **Bloqueo**: la alerta natural no se demuestra aunque la bola llegue a
-  la vertical de `door1` (`(135.0,-79.9,29.1)` a 48 M con control de giro
-  en lazo cerrado). El crash de `btDbvtBroadphase::collide` (0x52C7C,
-  `pasos=41577747`) no es de la caché de pares: el par contiene el texto
-  `--:l`, `internalAddPair`/`expand`/`reserve`/`copy` son correctos y el
-  `malloc` HLE no se agotó. Es corrupción de heap por desbordamiento de
-  otra asignación. Siguiente vía: canarios de 16 bytes tras cada `malloc`
-  para identificar el escritor. No se afirma emulación completa ni
-  validación en dispositivo.
+  la vertical de `door1`. El crash de `btDbvtBroadphase::collide` (0x52C7C,
+  par con texto `--:l`) **no** es un desbordamiento de heap: con canarios
+  de 16 bytes tras cada `malloc` (`IOS_HEAP_CANARIO`) ningún canario se
+  rompe y el fallo se adelanta a 9,84 M al cambiar el reparto de
+  direcciones, así que es una escritura/lectura con desplazamiento erróneo
+  dentro de una estructura, sensible al layout. Siguiente vía: obtener la
+  dirección exacta del par en el fallo y vigilarla para identificar al
+  escritor. No se afirma emulación completa ni validación en dispositivo.
 - **Optimización 2026-11-30 92:00**: `motor.paso()` llamaba
   `maquina.Instantanea()` en cada paso (formatea 16 registros, desensambla
   y crea dos mapas); ahora usa `maquina.Terminada()`. Medido por CDP:
@@ -6272,6 +6272,31 @@
   `alerta:"7"`, `avanzoPasos:299989`.
 - Estado: HECHO. Gate estable; el bloqueo de la alerta natural sigue
   siendo la corrupción de heap descrita en la entrada anterior.
+
+### 2026-11-30 97:00 — Canarios de heap: no hay desbordamiento más allá del bloque
+- Objetivo: identificar con canarios la asignación que desborda el heap y
+  corrompe la caché de pares.
+- Hecho: se añadió `IOS_HEAP_CANARIO=1`: tras cada `_malloc`, `__Znwm`,
+  `__Znam` y `_calloc` se dejan **16 bytes con 0xC5**, se registra
+  `(dir, tamaño, LR del llamador)` y se comprueban todos cada millón de
+  pasos (`comprobarCanarios`), guardando los 8 primeros rotores; el arnés
+  los imprime con el símbolo del LR. Resultado: en la ejecución guiada
+  **ningún canario se rompe** (`CANARIO ninguno roto`) y, al cambiar el
+  reparto de direcciones por el relleno, el crash se **adelanta a
+  9.844.028** (misma función 0x52C7C). Es decir: no es una escritura
+  fuera del bloque; es una escritura/lectura con desplazamiento erróneo
+  **dentro** de una estructura, sensible al layout del heap.
+- Comando: `IOS_HEAP_CANARIO=1 ... build/ipaejecutar ipa 12000000 |
+  grep -E '^CANARIO|pasos='`; `make verificar`; los cuatro gates.
+- Salida: `CANARIO ninguno roto`; `pasos=9844028 pc=0x00052C7C ...
+  simbolo=__ZN16btDbvtBroadphase7collideEP12btDispatcher`. `make
+  verificar` en verde; `cdp-web-check ok:true 42038 px ·
+  0929D18E4F0C0285`; `cdp-check ok:true`; `engine-check ok:true`;
+  `cdp-ui-draw ok:true alerta:"7" avanzoPasos:299989`.
+- Estado: BLOQUEADO con el desbordamiento descartado. Siguiente vía:
+  imprimir **todos** los registros en el fallo para obtener la dirección
+  exacta del par y vigilarla desde el arranque hasta que alguien escriba
+  el texto, identificando así al escritor (y su símbolo por LR).
 
 
 

@@ -988,6 +988,14 @@ func main() {
 	fmt.Printf("pasos=%d pc=0x%08X opcode=0x%08X desc=%s valida=%v motivo=%s modo64=%v simbolo=%s estado=%s error=%v terminada=%v svcs=%d enlazadas=%d\n",
 		snap.Pasos, pc, opcode, cpu.Desensamblar(opcode, false), dec.Valida, dec.Motivo, snap.Modo, simbolo, snap.Estado, snap.Error, snap.Terminada,
 		len(m.SVCs), len(snap.Ligadas))
+	if rotos := m.CanariosRotos(); len(rotos) > 0 {
+		for _, b := range rotos {
+			fmt.Printf("CANARIO dir=0x%X tam=%d lr=0x%X sym=%s\n",
+				b.Dir, b.Longitud, b.LR, simboloCercano(m.Imagen.Simbolos, b.LR))
+		}
+	} else if os.Getenv("IOS_HEAP_CANARIO") != "" {
+		fmt.Println("CANARIO ninguno roto")
+	}
 	eventos := snap.Eventos
 	desde := len(eventos) - 8
 	if desde < 0 {

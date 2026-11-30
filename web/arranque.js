@@ -468,6 +468,10 @@
   function initControles() {
     var selector = el(ID_DEMO_SELECT);
     window.NucleoDemoSeleccionado = function (nombre) {
+      if (nombre === "Marble 3D") {
+        if (arranqueAutomatico) arranqueAutomatico();
+        return;
+      }
       var id = DEMOS_POR_APP[nombre];
       if (!id) return;
       if (selector) selector.value = id;
@@ -757,11 +761,9 @@
       logLine("WASM", "motor real disponible");
       instalarHilosReales();
       initControles();
-      if (location.search.indexOf("demo=1") >= 0) {
-        cargarDemo("hud");
-      } else if (arranqueAutomatico) {
-        arranqueAutomatico();
-      }
+      // El teléfono arranca en su rejilla de iconos; el icono "Marble 3D"
+      // es el que lanza el IPA de referencia.
+      cargarDemo("hud");
       return;
     }
     if (intentos <= 0) { fallar("window.NucleoMotor no apareció tras el arranque"); return; }

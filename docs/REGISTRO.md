@@ -4629,6 +4629,24 @@
 - Estado: HECHO: la última versión del emulador se abre y se puede probar
   directamente en http://127.0.0.1:8766/.
 
+### 2026-11-30 43:00 — El emulador se abre desde un icono del teléfono
+- Objetivo: tras la aclaración del usuario, que la página arranque en la
+  rejilla de iconos y que pulsar uno de ellos abra el IPA, como en un móvil.
+- Hecho: se añadió el icono **Marble 3D** (`data-bundle="ipa.marble3"`) a la
+  rejilla; `NucleoDemoSeleccionado` lo intercepta y lanza la carga del IPA de
+  referencia, su ejecución hasta el primer cuadro y la pestaña MALLA REAL.
+  El arranque de la página vuelve a cargar la demo HUD y deja visible la
+  pantalla de inicio; ya no se lanza el IPA automáticamente. Los scripts CDP
+  pulsan el icono en vez de los botones de arranque.
+- Comando: `node --check web/arranque.js`; `make verificar`;
+  `node scripts/cdp-web-check.mjs http://127.0.0.1:8766/ /data/home/Develop/.tmp/ios/web-app.png`;
+  `node scripts/cdp-ui-draw.mjs http://127.0.0.1:8766/`.
+- Salida: `cdp-web-check` → `"inicioVisible": true`, 24 triángulos, 13516
+  píxeles de malla, `"ok": true`; captura `web-app-inicio.png` con la rejilla
+  de iconos visible; `cdp-ui-draw` → `"metInteraccion": "42038 → 60261 px"`,
+  `"ok": true`; `make verificar` en verde.
+- Estado: HECHO con la interacción pedida: abrir la app desde un icono.
+
 ### 2026-11-30 42:45 — Documentación oficial de SIO2: hallazgos aplicables
 - Objetivo: profundizar en documentación pública legal (sin leer código
   fuente externo) para interpretar la ruta de física del IPA.

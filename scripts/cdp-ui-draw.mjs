@@ -52,9 +52,11 @@ await send('Runtime.enable');
 await send('Log.enable');
 await send('Page.enable');
 await send('Page.navigate', { url });
-await esperar(2500);
+await esperar(1500);
+// El emulador se abre pulsando el icono del teléfono, como en una app real.
+await evaluar(`document.querySelector('.app[data-app="Marble 3D"]').click()`);
+await esperar(1200);
 
-// La app arranca sola con el IPA de referencia; no hay botones de arranque.
 let estado = null;
 for (let i = 0; i < 30; i++) {
   await esperar(700);

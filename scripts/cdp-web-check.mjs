@@ -38,8 +38,16 @@ const evaluar = async (expression) => {
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
 await send('Page.navigate', { url });
-// La aplicación arranca sola; sólo esperamos a que publique el primer cuadro.
-await esperar(2500);
+// El teléfono arranca en la rejilla: se pulsa el icono "Marble 3D".
+await esperar(1500);
+const inicioVisible = await evaluar(`(() => { const h = document.getElementById('home-screen');
+  return !!h && !h.hidden && !!document.querySelector('.app[data-app="Marble 3D"]'); })()`);
+if (captura) {
+  const shot = await send('Page.captureScreenshot', { format: 'png' });
+  writeFileSync(captura.replace(/\.png$/, '-inicio.png'), Buffer.from(shot.data, 'base64'));
+}
+await evaluar(`document.querySelector('.app[data-app="Marble 3D"]').click()`);
+await esperar(1200);
 
 let estado = null;
 for (let i = 0; i < 30; i++) {
@@ -81,6 +89,6 @@ const metricas = await evaluar(`(() => {
 const version = await evaluar(`document.getElementById('ipa-estado').textContent`);
 const ok = !!estado && estado.pixeles > 0 && malla.triangulos > 0 && malla.dibujados > 500 &&
   metricas['met-render'].indexOf('px') >= 0;
-console.log(JSON.stringify({ url, version, estado, malla, metricas, ok }, null, 2));
+console.log(JSON.stringify({ url, inicioVisible, version, estado, malla, metricas, ok }, null, 2));
 ws.close();
 if (!ok) process.exitCode = 1;

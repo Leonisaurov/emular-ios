@@ -478,6 +478,7 @@ body[data-layout="debug"] .device-column { display: none; }
 .app__icon--terminal  { background: linear-gradient(160deg, #1d2a31, #080d11); }
 .app__icon--ajustes   { background: linear-gradient(160deg, #8c99a3, #5a6770); }
 .app__icon--archivo   { background: linear-gradient(160deg, #c8a368, #967243); }
+.app__icon--marble    { background: linear-gradient(160deg, #5fc9b0, #2b7f99); }
 
 .page-dots {
   display: flex; gap: 6px;

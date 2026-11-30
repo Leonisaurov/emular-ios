@@ -5853,6 +5853,28 @@
   helper `0x5374C` y la pila de `collideTTpersistentStack` para ver qué
   comparaciones recibe el nodo `0xCBC000` y dónde se descarta.
 
+### 2026-11-30 82:00 — Discrepancia de layout del nodo en TT
+- Hecho: `collideTTpersistentStack` (0x537B8) guarda `r1` y `r2` como los
+  dos roots; para la bola son `r1=0xCDAE20` (root estático) y
+  `r2=0xCBC000` (hoja de la bola). En el camino de nodo hoja
+  (`0x53854`) comprueba `[nodo+0x28]==0` y salta a `Process`; en el camino
+  interno (`0x53860`) usa `[nodo+0x24]` y `[nodo+0x28]` como hijos. Pero
+  el volcado de memoria de las hojas muestra `+0x24` = `data` (proxy
+  `0xCB9600`/`0xCBBFB0`) y `+0x28=0`. Es decir, el código nativo trata
+  `+0x24` como hijo mientras que en los nodos construidos por el
+  emulador `+0x24` contiene el `data`. Esa discrepancia de layout puede
+  ser la causa de que el recorrido no llegue correctamente a la hoja.
+  Sondas revertidas; no se ha escrito memoria a mano.
+- Comando: `scripts/descap.py ... 0x537B8 0x538C0`;
+  `IOS_DUMP_ARGS=1 ... | grep ARGS`; `IOS_DUMP_PATH2=1 ... | grep NODEW`;
+  `make verificar`.
+- Salida: `ARGS ... r1=0xCDAE20 r2=0xCBC000`; `NODEW node=0xCDB060
+  +24=CB9600 +28=0`; `make verificar` en verde.
+- Estado: HECHO con la discrepancia anotada. Siguiente vía: volcar un
+  nodo interno (`0xCDAE20`) para fijar el layout real (`parent`, `data`,
+  `childs`) y comprobar si nuestro emulador está construyendo los nodos
+  con los campos desplazados.
+
 
 
 

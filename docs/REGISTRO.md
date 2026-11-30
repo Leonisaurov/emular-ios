@@ -5239,6 +5239,38 @@
   Sin dispositivo de referencia ni código fuente, forzar esa vtable sería
   inventar comportamiento. Queda abierto sin contactos nativos ni meta/alerta.
 
+### 2026-11-30 56:00 — Corrección: el tipo de forma no estaba perdido
+- Objetivo: identificar el tipo correcto del objeto 0x44EC3C y su vtable.
+- Hecho: la escritura de `0xADE60` en `0x44EC3C` la hace el constructor
+  `btConvexTriangleCallback::C2` (0x49AD4) con `str r3,[r2]` en 0x49B44.
+  Los símbolos de vtables confirman: `0xADE58 = __ZTV24btConvexTriangleCallback`
+  (vptr = 0xADE60) y `0xADE6C = __ZTV33btConvexConcaveCollisionAlgorithm`
+  (vptr = 0xADE74). Es decir, el objeto es **exactamente** un
+  `btConvexTriangleCallback` y su vtable corta es la correcta para esa clase;
+  el slot `+0x2C` no existe porque esa clase no lo declara. La vtable de la
+  bola es `0xAD968 = __ZTV10btBoxShape` (vptr 0xAD970), coherente con el
+  tipo de forma 0 que `findAlgorithm` leía. Por tanto **no había un campo de
+  tipo corrupto**: forzar el tipo 19 inventó un escenario en el que un
+  `btBoxShape` recibía virtuales de `btConvexConcave`, y de ahí el salto a
+  RTTI. La hipótesis anterior queda invalidada. El box-box nativo es el
+  algoritmo correcto para esas formas; la ausencia de contacto es tunneling
+  del juego, documentado en foros de SIO2 y en las propias instrucciones del
+  IPA. Sondas revertidas.
+- Comando: `IOS_KEEP_PAIR=1 IOS_FIX_SHAPE=1 IOS_WATCH_ADDR=0x44EC3C ...
+  | grep '^WATCH'`; `scripts/descap.py ... 0x49B04 0x49B70`;
+  `scripts/simbusca.py ... all | grep __ZTV`; `make verificar`.
+- Salida: `WATCH paso=10034929 pc=0x49B48 ... dir=0x44EC3C de=0x0
+  a=0xADE60 ... simbolo=__Unwind_SjLj_Register`;
+  `0x00049AD4 __ZN24btConvexTriangleCallbackC2E...`;
+  `0x000ADE58 __ZTV24btConvexTriangleCallback`,
+  `0x000ADE6C __ZTV33btConvexConcaveCollisionAlgorithm`,
+  `0x000AD968 __ZTV10btBoxShape`; `make verificar` en verde.
+- Estado: HECHO con la causa cerrada sin inventar estado: no hay un bug de
+  emulación en la selección de algoritmo. La bola es un `btBoxShape` en este
+  build y el juego pierde contactos por tunneling, no por una vtable rota.
+  No se afirma emulación completa: siguen sin aparecer contactos nativos
+  ni meta/alerta, y no hay dispositivo de referencia.
+
 
 
 

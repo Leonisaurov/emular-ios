@@ -4549,6 +4549,32 @@
   la colisión de árboles no sería fiel. La causa de la ausencia de contactos
   queda en la otra ruta de generación de pares, sin fijar estado.
 
+### 2026-11-30 41:30 — Ruta alternativa: pares sólo en createProxy
+- Objetivo: identificar la ruta alternativa de generación de pares cuando
+  `collideTT` está desactivado.
+- Hecho: las 15 inserciones de pares con el proxy de la bola proceden todas
+  de `LR=0x535E0`, dentro del callback virtual de `btDbvtBroadphase`
+  (0x535B0: compara dos proxies y llama a `addOverlappingPair`). Ese callback
+  se invoca desde `btDbvt::collideTTpersistentStack` (0x537B8) en
+  `btDbvtBroadphase::createProxy` (0x53164), es decir, **sólo cuando se crea
+  cada proxy**. No hay llamadas posteriores a `createProxy` para la bola ni
+  para el suelo. Con `[bp+0x99]=0` por decisión de la app, `collide` no vuelve
+  a recorrer los árboles, de modo que un par que no solapa en el momento de
+  creación nunca se forma después. Esto explica de forma completa por qué la
+  bola cae a través del suelo sin generar torque nativo, y por qué el único
+  torque que se observa es el de nuestro sensor. No se ha forzado ningún
+  flag ni par.
+- Comando: sonda temporal `IOS_DUMP_ADD` (retirada);
+  `scripts/descap.py ... 0x53540 0x53600`, `... 0x532A0 0x53310`;
+  búsqueda de vtable con `0x535B0`; `make verificar`; `cdp-ui-draw`.
+- Salida: `ADD ... lr=0x535E0 p2=0xCBBFB0` en las 15 inserciones;
+  `make verificar` en verde; `cdp-ui-draw` con `"cambioVisible": true`.
+- Estado: HECHO con la cadena completa localizada. Restaurar contactos
+  exigiría cambiar la configuración que la app daemon fija en su propio
+  constructor (o el estado inicial de la bola), lo cual no es fiel sin
+  evidencia de dispositivo. Queda registrado como límite de fidelidad, no
+  como fallo ya resuelto.
+
 ### 2026-11-30 36:45 — Servidor de desarrollo reiniciado en 8766
 - Objetivo: reiniciar el servidor de vista previa del proyecto.
 - Hecho: el primer reinicio siguió el §4 de `AGENTS.md` (puerto fijo 8765) y

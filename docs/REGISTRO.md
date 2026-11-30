@@ -5004,6 +5004,34 @@
   preview sirve la versión medida. La emulación de contactos nativos sigue
   abierta; no se confunde esto con emulación completa.
 
+### 2026-11-30 50:00 — La caché correcta se vacía antes del despacho
+- Objetivo: cerrar la contradicción entre "pares insertados" y "caché vacía".
+- Hecho: `dispatchAllCollisionPairs` (0x42938) recibe como argumento la
+  **misma** caché que usa `internalAddPair`: `this=0x4D6C34`,
+  `r1=0x4D7FC0`. No hay dos cachés en conflicto; la del dispatcher
+  (`[0x4D6C34+0xC4]=0x44EC00`) es un campo auxiliar que no se usa aquí. La
+  caché real `0x4D7FC0` incrementa su contador al insertar
+  (`cap=0x1..0x9`) y vuelve a `cap=0x0` antes de
+  `processAllOverlappingPairs` (0x64F50). Es decir, **los pares se retiran
+  deliberadamente entre la inserción y el despacho**. Sólo existe un
+  dispatcher (vtable `0xADAC0`, `vt+8=findAlgorithm`) y una sola referencia a
+  la caché (`0x4D7F74`, objeto embebido). Al conservar el par, el algoritmo
+  que se ejecuta es box-box, compatible con la documentación pública de SIO2
+  que describe el tunneling del suelo como comportamiento nativo cuando se
+  asigna velocidad antes de `Play`. Sin dispositivo de referencia no puedo
+  distinguir "bug de la app" de "fallo del emulador". Sondas retiradas.
+- Comando: `IOS_DUMP_OWNER=1 build/ipaejecutar.owner3 ... | grep '^ARR'`;
+  variante con `PROC`; `make verificar`.
+- Salida: `ARR pc=0x65194 cache=0x4D7FC0 datos=0xAE954 sz=0x0 cap=0x9`;
+  `ARR pc=0x64F50 cache=0x4D7FC0 datos=0xAE954 sz=0x0 cap=0x0`;
+  `PROC pc=0x42938 this=0x4D6C34 r1=0x4D7FC0 size=0x0`;
+  `DISP obj=0x4D6C34 vt=0xADAC0 C4=0x44EC00 C8=0x156B00`;
+  `REF=0x4D7F74 valor=0x4D7FC0`; `make verificar` en verde.
+- Estado: HECHO como cierre del frente de broadphase: la causa es la
+  retirada de pares, no una caché equivocada ni un creador ausente. La
+  decisión de si esto es fiel al dispositivo requiere una referencia externa;
+  mientras tanto no se inventan contactos ni se afirma emulación completa.
+
 
 
 

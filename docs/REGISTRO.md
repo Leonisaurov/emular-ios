@@ -5757,6 +5757,26 @@
   intervalo entre actualizaciones y la secuencia de Z; corregir esa
   cadencia nativa para que no salte el suelo.
 
+### 2026-11-30 77:00 — Corrección: la cadencia es correcta y los volúmenes se solapan
+- Hecho: `setAabb` de la bola se llama cada **67 k-114 k pasos** (no cada
+  M), y la secuencia de Z es continua. En el paso 11.033.000 los volúmenes
+  hoja del árbol son:
+  `floor1: [-52.457,-85.798,-7.674 .. 143.443,54.082,5.212]`
+  `bola:   [0.107,-2.218,5.013 .. 4.543,2.218,9.449]`
+  Solapan en X, Y y Z (`[5.013,5.212]`). Por tanto **no hay salto sobre el
+  suelo** ni cadencia mala: el test `Intersect` debería dar positivo. La
+  hipótesis anterior queda corregida. El fallo está en el propio
+  `Intersect`/`Process` o en la creación del par, no en los AABB.
+  Sondas revertidas.
+- Comando: `IOS_DUMP_SETAABB=1 ... | grep SETAABB`;
+  `IOS_DUMP_LEAF=1 ... | grep LEAF`; `make verificar`.
+- Salida: `SETAABB paso=11098237 d=105335 ...`;
+  `LEAF proxy=0xCB9600 ... 5.212`; `LEAF proxy=0xCBBFB0 ... 5.013...
+  9.449`; `make verificar` en verde.
+- Estado: HECHO con cadencia descartada. Siguiente vía: instrumentar
+  `Intersect` (0x47234) para registrar su resultado cuando recibe esos dos
+  volúmenes, y `ICollide::Process` justo después.
+
 
 
 

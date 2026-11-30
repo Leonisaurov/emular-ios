@@ -94,6 +94,23 @@ const bajoPuntero = await evaluar(`(() => { const e = document.elementFromPoint(
 await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: Math.round(rect.x), y: Math.round(rect.y), button: 'left', clickCount: 1 });
 await esperar(150);
 const entradaDurante = await evaluar(leerEntrada);
+// El primer toque llama a motor.jugar(), que reinicia la máquina y restaura
+// la partida guardada: el contador de pasos retrocede respecto a la carga.
+// La base de "avanzó" es el contador ya reiniciado, no el de antes del toque.
+const pasosTrasToque = await evaluar(`(() => { const s = window.NucleoMotor.estado ? JSON.parse(window.NucleoMotor.estado()) : null;
+  return s ? s.pasos : 0; })()`);
+// Arrastre real: cada pointermove entrega inclinación y ejecuta un lote de
+// pasos. Sin estos eventos el gate no probaba la interacción, sólo el toque.
+for (let k = 1; k <= 6; k++) {
+  await send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    x: Math.round(rect.x + k * 6),
+    y: Math.round(rect.y - k * 4),
+    button: 'left',
+    buttons: 1,
+  });
+  await esperar(120);
+}
 const marcadorVisible = await evaluar(`(() => { const m = document.getElementById('touch-marker');
   return !!m && !m.hidden; })()`);
 await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: Math.round(rect.x), y: Math.round(rect.y), button: 'left', clickCount: 1 });
@@ -111,7 +128,7 @@ const bolaDespues = await evaluar(`(() => { const m = window.NucleoMotor;
 const alerta = await evaluar(`(() => { const m = window.NucleoMotor;
   return m && m.alerta ? m.alerta() : "0"; })()`);
 const toqueEntregado = log.includes('[UI] toque');
-const avanzo = despuesEstado.pasos - estado.pasos;
+const avanzo = despuesEstado.pasos - pasosTrasToque;
 const cambioVisible = despues.vivos !== antes.vivos;
 const bolaResponde = !!bolaAntes && !!bolaDespues &&
   (Math.abs(bolaDespues.x - bolaAntes.x) > 0.1 ||

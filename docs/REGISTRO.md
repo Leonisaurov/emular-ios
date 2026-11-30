@@ -48,11 +48,12 @@
   sigue `42038/0x929D18E4F0C0285` y el coste medido no sube
   (2,00 s de media a 30 M frente a 1,99 s). Detalle y comandos al final.
 - **Bloqueo**: la ruta natural de fin de nivel exige llegar a `door1`
-  `(137.4,-79.3,12.0)`, a ~150 unidades de donde la bola se apoya; no se
-  ha demostrado sin guiar la bola por el nivel. `show_alert` no cambia en
-  20 M pasos. La alerta 7 sólo se ha visto con el enganche HLE
-  `ActivarMetaAuto`. No se afirma emulación completa ni validación en
-  dispositivo.
+  `(137.4,-79.3,12.0)`, que está **6.8 unidades por encima** de la cara
+  superior de `floor1` (`z=5.21`) y más allá de su borde `x=143`; hay que
+  recorrer la pista (rampas), no una recta. Con giro nativo inyectado la
+  bola se acerca (`y=-80.7` a 48 M) pero se sale del suelo antes de la
+  puerta, y `show_alert` no cambia sin el enganche HLE. No se afirma
+  emulación completa ni validación en dispositivo.
 - **Optimización 2026-11-30 92:00**: `motor.paso()` llamaba
   `maquina.Instantanea()` en cada paso (formatea 16 registros, desensambla
   y crea dos mapas); ahora usa `maquina.Terminada()`. Medido por CDP:
@@ -6151,6 +6152,42 @@
   siguiente paso real es guiar la bola con inclinación sostenida hacia
   `door1` y comprobar `show_alert` sin el enganche. La optimización de
   `paso()` está medida y no cambia el cuadro canónico.
+
+### 2026-11-30 93:00 — Giro nativo guía la bola; gate de interacción con arrastre real
+- Objetivo: guiar la bola hasta `door1` sin el enganche HLE y cerrar el
+  gate `cdp-ui-draw` en `?partida=1`.
+- Hecho: (1) El eje que mueve la bola en el arnés es el **giroscopio**
+  (`GiroX/GiroY` → `gyroHLE` → `applyTorqueImpulse` 0x48DD0), no el
+  acelerómetro: con la entrega del acelerómetro desactivada por
+  `timerFrontera`, inyectar `AcelX/AcelY` no cambiaba nada. Medido con
+  `GiroX=0.3` la bola va hacia **−y** (`y=-77.5` a 28 M) y con
+  `GiroY=0.3` hacia **+x** (`x=103` a 28 M). (2) `door1` está en
+  `(137.36,-79.29,11.98)`, **6.8 unidades por encima** de la superficie
+  de `floor1` (cara superior `z=5.21`) y el suelo acaba en `x=143`; las
+  trayectorias rectas que probé llegan a la altura/y de la puerta pero se
+  salen del suelo antes (`z=-120` a 40 M) o pasan de largo, así que hace
+  falta seguir la pista, no una recta. `show_alert` siguió a 0 en todas
+  las pruebas sin el enganche. (3) `cdp-ui-draw.mjs` sólo hacía
+  `mousePressed`/`mouseReleased`, sin `pointermove`: no había lote de
+  simulación y `avanzo` salía negativo por el reinicio de `jugar()`
+  (`-199990`). Ahora toma la base **después** del reinicio y envía 6
+  `mouseMoved` con el botón pulsado.
+- Comando: `IOS_GIRO=x,y IOS_GIRO2=x,y IOS_GIRO2_PASO=n ... |
+  grep -E 'BALLF|WATCH'`; `node scripts/cdp-ui-draw.mjs` y
+  `... 'http://127.0.0.1:8766/?partida=1'`.
+- Salida: guiado `GIRO x=0 y=0.3` → `BALLF paso=32000000
+  loc=127.3,-0.08,66.5`; dos fases `GIRO2 x=0.25 y=0` a 34 M →
+  `loc=146.6,-0.09,-15.3` (se sale del suelo); otra combinación
+  `(0.22,0.16)` → `loc=101.2,-91.4,3.8` (se sale por el lado). Gate
+  canónico: `ok:true`, `avanzoPasos:299989`, `bolaResponde:true`,
+  `cambioVisible:true`, `alerta:"7"`, `inclinacionResponde:true`.
+  `?partida=1`: `ok:true`, `avanzoPasos:299989`, `alerta:"7"`,
+  `bolaResponde:false` (la alerta congela el juego en ese modo).
+- Estado: HECHO con el gate de interacción arreglado y el guiado medido.
+  La alerta **natural** sigue sin demostrarse: `door1` no está sobre la
+  cara de `floor1` y llegar exige recorrer la pista (rampas incluidas).
+  Siguiente vía: mapear la pista objeto a objeto (ramp1/ramp2/floor2-4)
+  y construir una secuencia de giro por tramos que suba hasta `door1`.
 
 
 

@@ -6023,6 +6023,27 @@
   (inline en `btManifoldResult`) para ver por qué el resultado llega con
   manifold nulo; corregir esa asociación y verificar contactos.
 
+### 2026-11-30 90:00 — getNewManifold devuelve manifold, pero el result no lo recibe
+- Hecho: para el par `floor1/bola`:
+  `MAN2 paso=11239606 pc=0x42EFC r0=0x4D6C34 r1=0xCB93E0
+  r2=0xCBBE30` (getNewManifold) y
+  `MANRET paso=11240647 r0=0x157318` (devuelve manifold válido).
+  Pero en `processCollision`:
+  `MAN2 paso=11240760 pc=0x42A84 r0=0x44EDC8 r1=0xCB93E0
+  r2=0xCBBE30 r3=0x4D812C` y `result=0x4D812C man=0x0`.
+  El constructor `btManifoldResult` (0x6327C) escribe `[result+4]=0` y
+  `defaultNearCallback` no lo asocia; `processCollision` tampoco lo hace.
+  Es decir, el manifold existe pero no se enlaza al result, por eso
+  `m_numContacts` no puede incrementarse. Sondas revertidas.
+- Comando: `IOS_DUMP_MAN=1 ... | grep -E 'MAN2|MANRET|result='`;
+  `make verificar`.
+- Salida: `MANRET ... r0=0x157318`; `result=0x4D812C man=0x0`;
+  `make verificar` en verde.
+- Estado: HECHO con el manifold creado pero no asociado. Siguiente vía:
+  instrumentar `btBoxBoxCollisionAlgorithm::processCollision` (0x3ED7C)
+  para ver si llama a `result->setPersistentManifold` y por qué no lo
+  hace; corregir esa asociación nativa.
+
 
 
 

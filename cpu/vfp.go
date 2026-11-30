@@ -28,6 +28,8 @@ const (
 	vfpDeEntero
 	vfpDeNatural
 	vfpNegar
+	vfpAbsoluto
+	vfpAbsoluto64
 	vfpCargar
 	vfpGuardar
 	vfpComparaCero
@@ -108,6 +110,15 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	// VNEG.F32 sD, sM y VCMP/VCMPE.F32 sD, sM (bits[7:4]=4).
 	if palabra&0x0FFF0FF0 == 0x0EB10A40 {
 		return nueva(vfpNegar, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+	}
+	// VABS.F32: btMatrix3x3::absolute() lo usa para tomar el valor absoluto
+	// de la matriz de transformación antes de calcular el AABB. Sin él los
+	// términos negativos se propagaban y las cajas salían con min > max.
+	if palabra&0x0FFF0FF0 == 0x0EB00AC0 {
+		return nueva(vfpAbsoluto, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+	}
+	if palabra&0x0FFF0FF0 == 0x0EB00BC0 {
+		return nueva(vfpAbsoluto64, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
 	}
 	if palabra&0x0FFF0FF0 == 0x0EB40AC0 {
 		return nueva(vfpComparaRegistro, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
@@ -378,6 +389,18 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		i.VF[sd] = uint32(int32(valor64(instr.Rm)))
 	case vfpNegar:
 		guardar(sd, -valor(instr.Rm))
+	case vfpAbsoluto:
+		if instr.Rm == sd {
+			i.VF[sd] &^= 1 << 31
+		} else {
+			guardar(sd, float32(math.Abs(float64(valor(instr.Rm)))))
+		}
+	case vfpAbsoluto64:
+		if instr.Rm == sd {
+			i.VF[sd+1] &^= 1 << 31
+		} else {
+			guardar64(sd, math.Abs(valor64(instr.Rm)))
+		}
 	case vfpComparaCero, vfpComparaRegistro:
 		v := valor(sd)
 		if instr.Inmediato == vfpComparaRegistro {

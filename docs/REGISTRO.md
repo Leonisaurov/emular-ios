@@ -4140,6 +4140,34 @@
   devuelta con el `getAabbMin/getAabbMax` local para corregir la decodificación
   VFP que invierte el eje X; sin parchear memoria ni inyectar colisiones.
 
+### 2026-11-30 34:00 — VABS modelado: los AABB dejan de estar invertidos
+- Objetivo: corregir la suboperación VFP que invertía el eje X en los AABB.
+- Hecho: las tres llamadas virtuales en `0x81940` no devuelven componentes
+  (vtable+0x2C es `btConcaveShape::getMargin()`, 0x42854), así que la hipótesis
+  anterior era errónea. La ruta real es `btMatrix3x3::absolute()` (0x410C8),
+  que ejecuta `vabs.f32 s14,s14` (0xEEB07AC7). El decodificador VFP no tenía
+  VABS y lo ejecutaba como coprocesador, dejando los términos negativos de la
+  matriz de transformación sin valor absoluto. Se añadieron `vfpAbsoluto` y
+  `vfpAbsoluto64` (patrones `0x0EB00AC0`/`0x0EB00BC0`) y su ejecución, más el
+  test unitario `TestVFPAbs` con la instrucción real. Ya no se ha tocado
+  ningún byte de memoria de la app.
+- Comando: `scripts/descap.py ... 0x410C8 0x410FC`; `python3 simbusca.py ...
+  all | sort | awk ...`; sonda temporal `IOS_DUMP_SETAABB` antes/después;
+  `tcr ... go test -p 1 ./cpu/ -run TestVFPAbs -v`; `make verificar`.
+- Salida: antes
+  `SETAABB ... min=143.832,-85.804,5.387 max=130.888,-72.780,18.573`
+  (min.x > max.x); después
+  `SETAABB ... min=130.848,-85.804,5.387 max=143.872,-72.780,18.573`
+  (min.x < max.x) en las 9 formas medidas. Test:
+  `--- PASS: TestVFPAbs (0.00s)`. `make verificar` en verde con `cpu 0.004s`.
+  `build/ipaejecutar.final5 ... 11000000` → `42038/0x929D18E4F0C0285`.
+- Estado: HECHO como corrección real de fidélidad del intérprete, **sin cambio
+  visible**: sigue sin haber pares en el broadphase ni torque, y el hash es
+  el canónico. El cruce de los 19 AABB estáticos con el de la bola sigue sin
+  solapar y `applyTorqueImpulse` (0x48DD0) no se llama. Siguiente vía concreta:
+  averiguar por qué el nivel sitúa sus formas fuera del volumen de la bola
+  (transformadas `sio2` vs transformadas Bullet), sin fijar posiciones.
+
 
 
 

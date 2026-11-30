@@ -48,12 +48,13 @@
   sigue `42038/0x929D18E4F0C0285` y el coste medido no sube
   (2,00 s de media a 30 M frente a 1,99 s). Detalle y comandos al final.
 - **Bloqueo**: el crash de `btDbvtBroadphase::collide` (0x52C7C) está
-  acotado a que la caché de pares itera **6** entradas con capacidad **5**
-  y sólo **3** escritas: los índices 3-4 están a cero y el 5 cae en el
-  canario del heap. Ese array no pasa por `expand` ni `resize`, así que su
-  `size` lo fija otra ruta. Siguiente vía: ver cómo calcula `collide` su
-  cota (0x52C14–0x52C34) y quién escribe ese `size`. No se afirma
-  emulación completa ni validación en dispositivo.
+  localizado: la cota del bucle es correcta (3 pares), pero en la segunda
+  pasada el **índice** no se reinicia y sigue en 3, 4, 5
+  (`idx = cont + [broadphase+0x90]`, con `[broadphase+0x90]=3`). Lee
+  fuera de los 3 pares y el índice 5 cae en el canario del heap. Siguiente
+  vía: identificar ese campo de `btDbvtBroadphase` y quién lo escribe, y
+  qué hace `0x9F2BC`. No se afirma emulación completa ni validación en
+  dispositivo.
 - **Optimización 2026-11-30 92:00**: `motor.paso()` llamaba
   `maquina.Instantanea()` en cada paso (formatea 16 registros, desensambla
   y crea dos mapas); ahora usa `maquina.Terminada()`. Medido por CDP:
@@ -6350,6 +6351,29 @@
   vía: ver cómo calcula `collide` su cota (0x52C14–0x52C34, elige el menor
   de dos valores) y quién escribe el campo `size` de esa caché, que no es
   `expand` ni `resize`.
+
+### 2026-11-30 100:00 — El bucle reinicia el contador pero no el índice
+- Objetivo: ver cómo calcula `collide` su cota y quién fija el `size`.
+- Hecho: la caché es `0x4D82A0` (`vtable=0xAE954`, `size=3`,
+  `capacity=4`, `data=0xCBDFA0`, `owns=1`), y el canario empieza en
+  `0xCBDFF0` (índice 5). La cota del bucle es **3** y es correcta. Lo que
+  falla es el **índice**: en la segunda pasada el contador vuelve a 0 pero
+  el índice sigue en 3:
+  `LEE idx=0x0 bound=0x3 cont=0x0 / idx=0x1 cont=0x1 / idx=0x2 cont=0x2`
+  y después `LEE idx=0x3 bound=0x3 cont=0x0`, `idx=0x4 cont=0x1`,
+  `idx=0x5 cont=0x2`. Es decir, lee los pares 3, 4 y 5 de un array de 3.
+  El índice se calcula en 0x52C48–0x52C54 como
+  `r0 = cont + [broadphase+0x90]` y luego `bl 0x9F2BC` (función sin
+  símbolo, justo tras `___tcf_0`), con `[broadphase+0x90] = 3`.
+- Comando: `IOS_SCAN_PTR=0xCBDFA0 IOS_HEAP_CANARIO=1 ... | grep -a
+  '^PTRREF|^COTA|^LEE'`; `descap 0x52B20 0x52C40`.
+- Salida: `PTRREF dir=0x4D82B0 cont=0x4D82A0 campos= AE954 0 3 4 CBDFA0
+  1 0 0`; `COTA A=0x3 B=0x0 C=0x0 ... cache=0x3`; las seis líneas `LEE`
+  de arriba.
+- Estado: BLOQUEADO con la causa exacta: `[broadphase+0x90]` vale 3 en la
+  segunda pasada y desplaza el índice. Siguiente vía: identificar qué
+  campo es `[broadphase+0x90]` (¿`m_stageCount`?) y quién lo escribe,
+  además de qué hace `0x9F2BC` con `cont + base`.
 
 
 

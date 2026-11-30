@@ -4629,6 +4629,30 @@
 - Estado: HECHO: la última versión del emulador se abre y se puede probar
   directamente en http://127.0.0.1:8766/.
 
+### 2026-11-30 42:45 — Documentación oficial de SIO2: hallazgos aplicables
+- Objetivo: profundizar en documentación pública legal (sin leer código
+  fuente externo) para interpretar la ruta de física del IPA.
+- Hecho: la wiki oficial de SIO2 explica que, para mover un objeto con
+  física, hay que cambiar `_SIO2transform->loc` y después llamar a
+  `sio2TransformBindMatrix` y a
+  `btRigidBody::getWorldTransform().setFromOpenGLMatrix(...)`; también que
+  hace falta `sio2PhysicPlay` para que Bullet tome el control. El foro
+  oficial añade que los suelos estáticos se crean como *Actor + Ghost*
+  (malla de colisión de baja resolución que no se dibuja) y describe
+  explícitamente que asignar velocidad lineal antes de `Play` puede hacer
+  que la esfera **atraviese el suelo**. Comprobamos en el IPA que
+  `btTransform::setFromOpenGLMatrix` (0x36CD0) se llama 19 veces, una por
+  cuerpo al crearlo, y nunca después: la app no resincroniza el cuerpo
+  cuando la app mueve el objeto. No se ha copiado código externo; son
+  documentación y foro públicos.
+- Comando: `websearch` (wiki sio2interactive "How To Work With Objects",
+  foro sio2interactive "Physic object"/"Moving physic objects to specific
+  pos"); `env IOS_BREAK_PC=0x36CD0 ... | grep '^BREAK' | wc -l` → `19`.
+- Estado: HECHO como contexto documental: refuerza que el origen de la
+  velocidad angular no es una simple escritura nuestra y que el suelo es
+  una malla de colisión fantasma. La emulación de colisiones sigue sin
+  resolverse y no se afirma completitud.
+
 ### 2026-11-30 36:45 — Servidor de desarrollo reiniciado en 8766
 - Objetivo: reiniciar el servidor de vista previa del proyecto.
 - Hecho: el primer reinicio siguió el §4 de `AGENTS.md` (puerto fijo 8765) y

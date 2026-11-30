@@ -5176,6 +5176,43 @@
   inicial. Queda documentado como no logrado: contactos nativos bola/suelo,
   meta/alerta en 100 M pasos y validación en dispositivo.
 
+### 2026-11-30 54:00 — Causa del box-box: tipo de forma a 0; al corregirlo el salto va a RTTI
+- Objetivo: instrumentar `defaultNearCallback` (0x429D0) con los flags de
+  partida para capturar el par bola/suelo y el manifold.
+- Hecho: con `reloj+bienvenida+VFP` **no hay `nearCallback`**: los pares se
+  retiran antes del despacho, igual que en el estado canónico. Al conservar
+  el par aparece `nearCallback` para `p1=0xCB8670..0xCB8BD0`, `p2=0xCBBFB0`
+  (la bola), pero sin impulso: la bola sigue cayendo (`z=-83.5` a 15 M).
+  La causa del algoritmo erróneo se localizó en `findAlgorithm`: lee el tipo
+  de forma desde `[shape+4]` y obtiene **0 para todas**, aunque los proxies
+  tienen tipos correctos (bola 19, suelos 3/8/9/18/10/13/14). El objeto de
+  forma de la bola (`0xCBBC80`) tiene vtable `0xAD970`, `+4=0`, escala
+  `(1,1,1)` en `+C/+10/+14`, radio `2.1077` y margen `0.04`: es una esfera,
+  pero su campo de tipo quedó a cero en la emulación. Como diagnóstico se
+  restauró `[shape+4]=[proxy+0xC]` al crear el par: `findAlgorithm` pasó a
+  ver `s1=8 s2=19` y seleccionó **`btConvexConcaveCollisionAlgorithm`**
+  (`alg=0x44EC30`, `vt=0xADE74`, `vt+8=0x4A624`), el algoritmo correcto.
+  Pero la ejecución se detiene al entrar en `processCollision`:
+  `pc=0xA1F7C`, opcode `0x6C416E6F` (bytes ASCII), que es el nombre RTTI
+  `__ZTS33btConvexConcaveCollisionAlgorithm`, es decir un salto vtable/RTTI
+  mal resuelto en la ruta convexo-cóncava. No se adoptó el parche: es una
+  sonda, no una corrección verificada. Experimentos revertidos.
+- Comando: `IOS_DUMP_NEAR=1 IOS_VFP_DOUBLE=1 IOS_RELOJ=1 IOS_WELCOME=1 ...`;
+  variantes con `IOS_KEEP_PAIR=1` y `IOS_FIX_SHAPE=1`;
+  `scripts/descap.py` y `simbusca.py` para 0x4A624/0xA1F7C; `make verificar`.
+- Salida: sin `nearCallback` con flags de partida; con par conservado
+  `NEAR paso=10165587 pair=0xCDA9A0 alg=0x44EC30`; `TIPOS s1=8 s2=19`;
+  `ALGSTEP alg=0x44EC30 vt=0xADE74 vt8=0x4A624`;
+  `pasos=10037011 pc=0x000A1F7C ... simbolo=__ZTS33btConvexConcaveCollisionAlgorithm
+  estado=error error=instrucción no implementada`; tras revertir,
+  `make verificar` en verde.
+- Estado: HECHO con la causa afinada: no es box-box por decisión de la app,
+  sino porque el campo de tipo de forma se pierde en la emulación; al
+  restaurarlo aparece el algoritmo correcto y el bloqueo se traslada a una
+  resolución RTTI/vtable dentro de `processCollision`. No se afirma
+  emulación completa. Siguiente vía: instrumentar esa resolución RTTI en
+  0x4A624 para identificar la entrada de vtable mal reubicada.
+
 
 
 

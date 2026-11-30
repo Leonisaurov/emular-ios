@@ -5891,6 +5891,28 @@
   la pila de TT (índice `r8`, `sl+0x20`) para la llamada con
   `r1=0xCDAE20, r2=0xCBC000` y ver si el par hoja-bola se llega a apilar.
 
+### 2026-11-30 84:00 — La pila de TT devuelve un nodo que no es hijo del root
+- Hecho: en la llamada TT de la bola en 11.100.160 el root estático es
+  `0xCDAE20` y sus hijos en ese instante son `c0=0xCDAF20`, `c1=0xCDAEA0`
+  (la rama de `floor1`). Sin embargo, la pila saca primero
+  `0xCDAE20` y después **`0xCB67A0`**, y continúa por `0xCB6D00`,
+  `0xCB96A0`, … sin pasar nunca por `0xCDAF20`, `0xCDAEA0` ni
+  `0xCDB060`. Es decir, los pares que se apilan no corresponden a los
+  hijos reales del root: la pila de `collideTTpersistentStack` está
+  devolviendo un nodo distinto (`0xCB67A0`) al esperado. Eso explica que
+  `floor1` no llegue a `Intersect`. Sondas revertidas; no se ha tocado la
+  pila a mano.
+- Comando: `IOS_DUMP_STACK=1 ... | grep -E 'TTBALL|POP'`;
+  `make verificar`.
+- Salida: `TTBALL inicio paso=11100160 root=0xCDAE20 c0=0xCDAF20
+  c1=0xCDAEA0`; `POP paso=11100281 idx=0 n0=0xCB67A0 n1=0xCBC000`;
+  `make verificar` en verde.
+- Estado: HECHO con el fallo localizado en la pila de TT. Siguiente vía:
+  instrumentar los `str`/`ldr` de la pila (`0x53870–0x538B0` y
+  `0x53818–0x53828`) para comprobar si el par se guarda/lee con el índice
+  o la base equivocados (posible bug de `ldr/str` con direccionamiento
+  pre/post-indexado en el intérprete).
+
 
 
 

@@ -272,23 +272,39 @@
   // Pinta el framebuffer completo del IPA sobre la pantalla del teléfono
   // del launcher, reutilizando el dispositivo modelado en lugar de añadir
   // otra vista. El canvas del debugger sigue mostrando la miniatura 32x48.
+  var bufferTrama = null;
   function pintarTramaTelefono() {
     var lienzo = el("phone-frame");
-    if (!lienzo || !motor || typeof motor.trama !== "function") { return; }
-    var crudo = motor.trama();
-    if (typeof crudo !== "string" || crudo.indexOf("error:") === 0) { return; }
-    var trama = JSON.parse(crudo);
-    if (!trama.datos || !trama.ancho || !trama.alto) { return; }
-    var binario = atob(trama.datos);
-    var pixeles = new Uint8ClampedArray(binario.length);
-    for (var i = 0; i < binario.length; i++) pixeles[i] = binario.charCodeAt(i);
-    if (pixeles.length !== trama.ancho * trama.alto * 4) { return; }
-    if (lienzo.width !== trama.ancho || lienzo.height !== trama.alto) {
-      lienzo.width = trama.ancho;
-      lienzo.height = trama.alto;
+    if (!lienzo || !motor) { return; }
+    var ancho = 0, alto = 0, pixeles = null;
+    if (typeof motor.tramaEn === "function" && typeof motor.dimensionesTrama === "function") {
+      // Copia directa del framebuffer a un Uint8Array (sin base64 ni JSON
+      // de 471 KB por fotograma).
+      var dim = JSON.parse(motor.dimensionesTrama());
+      ancho = dim.ancho; alto = dim.alto;
+      var n = ancho * alto * 4;
+      if (!bufferTrama || bufferTrama.length !== n) bufferTrama = new Uint8Array(n);
+      var r = motor.tramaEn(bufferTrama);
+      if (typeof r !== "string" || r.indexOf("error:") === 0) return;
+      pixeles = new Uint8ClampedArray(bufferTrama.buffer, 0, n);
+    } else {
+      if (typeof motor.trama !== "function") return;
+      var crudo = motor.trama();
+      if (typeof crudo !== "string" || crudo.indexOf("error:") === 0) return;
+      var trama = JSON.parse(crudo);
+      if (!trama.datos || !trama.ancho || !trama.alto) return;
+      ancho = trama.ancho; alto = trama.alto;
+      var binario = atob(trama.datos);
+      pixeles = new Uint8ClampedArray(binario.length);
+      for (var i = 0; i < binario.length; i++) pixeles[i] = binario.charCodeAt(i);
+    }
+    if (!pixeles || pixeles.length !== ancho * alto * 4) { return; }
+    if (lienzo.width !== ancho || lienzo.height !== alto) {
+      lienzo.width = ancho;
+      lienzo.height = alto;
     }
     lienzo.getContext("2d").putImageData(
-      new ImageData(pixeles, trama.ancho, trama.alto), 0, 0);
+      new ImageData(pixeles, ancho, alto), 0, 0);
     lienzo.hidden = false;
     var inicio = el("home-screen");
     if (inicio) inicio.hidden = true;

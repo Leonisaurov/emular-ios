@@ -82,6 +82,11 @@
   cacheados y `snap.HLE` fuera, queda en **13,6 ms (9,8×)**;
   `ejecutar(50000)` pasa de **134,4 a 38,1 ms (3,5×)**; el JSON baja a
   ~120 KB. Framebuffer canónico y cuatro gates intactos.
+- **Optimización medida 2026-11-30 112:00**: `trama()` (base64+JSON de
+  471 KB + `atob` + bucle en JS) tardaba **20-24 ms** por fotograma; ahora
+  `tramaEn(Uint8Array)` copia los bytes con `js.CopyBytesToJS` en
+  **0,08-0,12 ms** (≈200×, 3 rondas, A/B en la página). Coste por
+  fotograma completo: ~153 ms → **~13,7 ms**. Canónico y gates intactos.
 - **Referencia canónica (decisión del usuario 2026-11-30)**: adoptar el estado
   determinista `42038/0x929D18E4F0C0285`, PNG
   `02a26d56120dba78e3b42ab45e32997fb4e4553792f866dd2496117d05b2e74d`,
@@ -6658,6 +6663,23 @@
   (`engine-check` detectó el cache obsoleto entre demos y se corrigió la
   invalidación antes de cerrar).
 - Estado: HECHO con ganancia medible y verificada.
+
+### 2026-11-30 112:00 — `trama()`: base64+atob (20-24 ms) → copia directa (0,1 ms)
+- Objetivo: eliminar el base64+JSON de 471 KB por fotograma.
+- Hecho: se añadieron `dimensionesTrama()` (ancho/alto) y `tramaEn(destino)`,
+  que copia el framebuffer real a un `Uint8Array` con `js.CopyBytesToJS`.
+  `arranque.js` reutiliza un buffer y pinta con
+  `new Uint8ClampedArray(buffer.buffer)`, con la ruta antigua como
+  respaldo si el motor no expone `tramaEn`.
+- Comando: `node /data/home/Develop/.tmp/bench-trama2.mjs URL` (CDP,
+  caché desactivada, 3 rondas, mide la ruta completa vieja y la nueva).
+- Salida: vieja **24,50 / 20,25 / 23,40 ms**; nueva **0,117 / 0,076 /
+  0,094 ms** (≈200×). Por fotograma completo (instantánea + trama):
+  ~153 ms antes → **~13,7 ms** ahora. Framebuffer canónico intacto
+  (`42038/0x929D18E4F0C0285`, `vivos=42038`); `cdp-web-check`,
+  `cdp-check`, `engine-check` y `cdp-ui-draw` verdes
+  (`alerta:"7"`, `avanzoPasos:299989`).
+- Estado: HECHO con ganancia reproducible y canónico sin cambios.
 
 
 

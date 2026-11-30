@@ -222,6 +222,34 @@ func main() {
 		}
 		return string(salida)
 	}))
+	// dimensionesTrama y tramaEn evitan el base64+JSON de ~471 KB por
+	// fotograma: el llamador reserva un Uint8Array del tamaño indicado y el
+	// motor copia los bytes directamente con js.CopyBytesToJS.
+	motor.Set("dimensionesTrama", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		maq.HLE.SincronizarTrama()
+		return fmt.Sprintf(`{"ancho":%d,"alto":%d}`, maq.HLE.Ancho, maq.HLE.Alto)
+	}))
+	motor.Set("tramaEn", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if len(args) < 1 {
+			return "error: falta destino"
+		}
+		destino := args[0]
+		maq.HLE.SincronizarTrama()
+		datos := maq.HLE.Framebuffer
+		if maq.HLE.Pixeles == 0 && len(maq.HLE.UltimoFramebuffer) == len(datos) {
+			datos = maq.HLE.UltimoFramebuffer
+		}
+		n := int(maq.HLE.Ancho) * int(maq.HLE.Alto) * 4
+		if len(datos) > n {
+			datos = datos[:n]
+		}
+		if destino.Length() < len(datos) {
+			return "error: destino pequeño"
+		}
+		js.CopyBytesToJS(destino, datos)
+		return fmt.Sprintf(`{"ancho":%d,"alto":%d,"pixeles":%d}`,
+			maq.HLE.Ancho, maq.HLE.Alto, maq.HLE.Pixeles)
+	}))
 	// tocar entrega un toque de la pantalla del teléfono a la app cargada.
 	motor.Set("tocar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		if len(args) < 2 {

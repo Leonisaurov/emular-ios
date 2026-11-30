@@ -4718,6 +4718,32 @@
   mantiene el efecto visible. Queda pendiente reproducir la semántica exacta
   de VMLS sin alterar el flujo, con referencia de dispositivo.
 
+### 2026-11-30 45:00 — Pares sí se insertan; se retiran antes del dispatcher
+- Objetivo: instrumentar `btDbvt::update`/`ICollide::Process` mientras la
+  bola cae para averiguar por qué no hay pares en el despacho de contactos.
+- Hecho: las sondas temporales mostraron que **sí hay reinserción**:
+  `addOverlappingPair` (0x65E4C) se llama 391 veces con el proxy de la bola
+  (`0xCBBFB0`), la última en el paso 19.977.122; el callback
+  `ICollide::Process` (0x535B0) se ejecuta 266 veces y `btDbvt::update`
+  (0x51730) 634 veces. El tamaño del array de pares (`[cache+8]`) sube
+  transitoriamente hasta `0xB`, pero cada vez que
+  `processAllOverlappingPairs` (0x64F50) entra, el tamaño es **0**. Es decir,
+  `updateAabbs` retira los pares del cuerpo en movimiento justo antes de que
+  el dispatcher los procese, y con `m_deferedcollide=0` esta build no los
+  reinserta en ese momento. No es falta de colisión geométrica ni de AABB:
+  es el orden de retirada/reinserción del broadphase nativo. No se forzó el
+  flag ni se conservó un par artificial; sondas retiradas.
+- Comando: sondas `IOS_DUMP_TREE`, `IOS_DUMP_ADD`, `IOS_DUMP_PAIR2` y
+  `IOS_WATCH_ADDR=0x4D7FC8` (todas retiradas) con `IOS_GIRO=10,0` y flags
+  completos a 20 M; `make verificar`.
+- Salida: `391` inserciones con `p2=0xCBBFB0`; `634 pc=0x51730`,
+  `266 pc=0x535B0`; `PAIRENT ... size=0x0` en todos los muestreos;
+  watch del tamaño con valores `0x1..0xB` y vueltas a `0x0`;
+  `make verificar` en verde.
+- Estado: HECHO con la causa acotada al orden retirada/despacho. Restaurar
+  contactos exigiría alterar ese orden nativo, lo que no es fiel sin
+  referencia de dispositivo; queda documentado como límite, no resuelto.
+
 ### 2026-11-30 42:45 — Documentación oficial de SIO2: hallazgos aplicables
 - Objetivo: profundizar en documentación pública legal (sin leer código
   fuente externo) para interpretar la ruta de física del IPA.

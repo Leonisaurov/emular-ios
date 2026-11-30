@@ -6001,6 +6001,28 @@
   hojas **después** del fix VFP, y repetir con ellas el registro de
   `Intersect`/`Process`/manifold.
 
+### 2026-11-30 89:00 — El fix VFP hace que el par bola/floor1 se cree
+- Hecho: tras el fix, los cuerpos se desplazan: la bola es ahora
+  `body=0xCBBE30 shape=0xCBBD20` (antes `0xCBBD90`), `floor1` sigue en
+  `0xCB93E0`. Con las direcciones nuevas, el par
+  **sí se crea** a partir del paso 11.223.377:
+  `PAIR3 p1=0xCB9600 b1=0xCB93E0 t1=11 p2=0xCBC050 b2=0xCBBE30 t2=19`
+  y se repite en 11.343.901, 11.495.206… Además,
+  `btBoxBoxCollisionAlgorithm::processCollision` (0x3ED7C) se ejecuta
+  para ese par. Es un avance real: antes no había ni par ni proceso.
+  Sin embargo, el `btManifoldResult` llega con **`[mr+4]=0`**
+  (`mr=0x4D812C`, man=0), es decir, sin `btPersistentManifold` asociado;
+  por eso no hay contactos. Sondas revertidas.
+- Comando: `IOS_DUMP_RET3=1 ... | grep -E 'PAIR3|MAN'`;
+  `IOS_DEBUG_BALL=1 ... | grep BALLF`; `make verificar`.
+- Salida: `PAIR3 paso=11223377 p1=0xCB9600 b1=0xCB93E0 t1=11
+  p2=0xCBC050 b2=0xCBBE30 t2=19`; `MAN paso=11240761 mr=0x4D812C
+  man=0x0`; `make verificar` en verde.
+- Estado: HECHO con el par y `processCollision` ya activos. Siguiente vía:
+  instrumentar `getNewManifold` (0x42EFC) y `setPersistentManifold`
+  (inline en `btManifoldResult`) para ver por qué el resultado llega con
+  manifold nulo; corregir esa asociación y verificar contactos.
+
 
 
 

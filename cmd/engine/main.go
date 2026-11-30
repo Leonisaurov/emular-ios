@@ -16,6 +16,7 @@ import (
 	"strings"
 	"syscall/js"
 
+	"nucleo/cpu"
 	"nucleo/loader"
 	"nucleo/maquina"
 	"nucleo/recompilador"
@@ -27,6 +28,9 @@ var maq *maquina.Maquina
 var planificador *maquina.Planificador
 
 func main() {
+	// La web no tiene variables de entorno: sin esta ruta la física del IPA
+	// se congela aunque el intérprete avance pasos.
+	cpu.ActivarVFPDoble()
 	maq = maquina.Nueva(tamanoMemoria)
 	motor := js.Global().Get("Object").New()
 
@@ -246,11 +250,14 @@ func main() {
 	// bola expone la posición real del objeto Sphere003 del IPA de referencia.
 	motor.Set("bola", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		var x, y, z float32
-		if maq.Memoria.Tamano() > 0x100000 && maq.Memoria.Leer32(0xCB45A4) != 0 {
-			dir := maq.Memoria.Leer32(0xCB45A4)
-			x = math.Float32frombits(maq.Memoria.Leer32(dir))
-			y = math.Float32frombits(maq.Memoria.Leer32(dir + 4))
-			z = math.Float32frombits(maq.Memoria.Leer32(dir + 8))
+		// 0xCB45A4 es la dirección del vector loc del transform de la bola,
+		// no un puntero a él: leer *0xCB45A4 daba un float interpretado como
+		// dirección y la web mostraba siempre (0,0,0).
+		if maq.Memoria.Tamano() > 0x100000 {
+			loc := uint32(0xCB45A4)
+			x = math.Float32frombits(maq.Memoria.Leer32(loc))
+			y = math.Float32frombits(maq.Memoria.Leer32(loc + 4))
+			z = math.Float32frombits(maq.Memoria.Leer32(loc + 8))
 		}
 		// Proyección afín con las matrices reales del HLE, para situar el
 		// marcador sobre la malla sin inventar coordenadas de pantalla.
@@ -302,6 +309,14 @@ func main() {
 			return "error: " + err.Error()
 		}
 		return string(datos)
+	}))
+	// jugar entra en la partida: descarta la pantalla de instrucciones y
+	// arranca el reloj del juego. Se llama al primer toque del usuario, no al
+	// arrancar, para conservar el cuadro canónico y su malla visible.
+	motor.Set("jugar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		maquina.MarcarBienvenidaVista()
+		maquina.ActivarReloj()
+		return "jugando"
 	}))
 	motor.Set("reiniciar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		if err := maq.Reiniciar(); err != nil {

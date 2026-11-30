@@ -25,6 +25,11 @@ var calibracionGuardada uint32 = 8
 // pone el resource en estado 2, por lo que stepSimulation recibe dt=0.
 var bienvenidaVista uint32 = 0
 
+// MarcarBienvenidaVista salta la pantalla de instrucciones, como ocurre en el
+// dispositivo después de que el usuario la descarta. La build web no tiene
+// variables de entorno y necesita esta vía explícita para entrar en juego.
+func MarcarBienvenidaVista() { bienvenidaVista = 1 }
+
 var depurarMarco = os.Getenv("IOS_DEBUG_MARCO") != ""
 
 var relojEpoch = os.Getenv("IOS_RELOJ_EPOCH") == "1"
@@ -60,6 +65,10 @@ var (
 	relojHLE  = os.Getenv("IOS_RELOJ") == "1"
 	relojCero = os.Getenv("IOS_RELOJ") == "0"
 )
+
+// ActivarReloj habilita el reloj HLE para la build web. Sin él el juego no
+// avanza de estado y la bola permanece en la pantalla de instrucciones.
+func ActivarReloj() { relojHLE = true }
 
 const svcScanf uint32 = 0x303
 const svcVertexGroup uint32 = 0x306

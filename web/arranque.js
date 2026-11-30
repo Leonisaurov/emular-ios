@@ -658,6 +658,9 @@
         tocando = true;
         senalar(evento);
         inclinar(evento, p);
+        // El primer toque entra en la partida: sin esto el juego se queda en
+        // la pantalla de instrucciones y la bola no responde a la inclinación.
+        if (typeof motor.jugar === "function") motor.jugar();
         var enviado = motor.tocar(p.x, p.y);
         if (typeof enviado === "string" && enviado.indexOf("error:") === 0) {
           fallar(enviado);
@@ -675,11 +678,16 @@
         logLine("UI", "toque " + Math.round(p.x) + "," + Math.round(p.y) + " -> app");
       });
       marco.addEventListener("pointermove", function (evento) {
-        if (!tocando || !ipaRenderActiva) return;
+        if (!tocando || !ipaRenderActiva || motorOcupado ||
+            typeof motor.ejecutar !== "function") return;
         var p = coordsPuntero(evento);
         if (!p) return;
         senalar(evento);
         inclinar(evento, p);
+        // La inclinación llega al acelerómetro, pero sin avanzar la máquina
+        // la bola no responde: cada gesto ejecuta un lote corto para que el
+        // toque tenga consecuencia visible en la malla y en el framebuffer.
+        aplicarEstado(motor.ejecutar(50000));
       });
       function soltar() {
         if (marcadorTemporizador) {

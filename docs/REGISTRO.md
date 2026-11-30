@@ -5101,6 +5101,55 @@
   contactos inventados; verificar que aparece una nueva llamada a
   `setFromOpenGLMatrix` y un cambio de hash/alerta.
 
+### 2026-11-30 52:00 — update_ball: umbral -90; no cae en el estado canónico
+- Objetivo: cerrar la rama de respawn pendiente y corregir el diagnóstico.
+- Hecho: la caída se decide en `update_ball` (0xCA54), no en `templateRender`.
+  En 0xCA94 carga el literal `0xC2B40000` = **-90.0** y compara la z del
+  cuerpo rígido (`[cuerpo+0x138]`) en 0xCAA0; por debajo de -90 entra en la
+  rama que escribe el flag de transporte y llama a 0x8B7C. Con el juego en su
+  estado por defecto esa z converge a **-57.7** y se estabiliza (medido hasta
+  58,7 M pasos), así que **el respawn nunca se dispara**: no falta una rama
+  rota, la bola simplemente no se cae. La afirmación anterior de que faltaba
+  el respawn queda corregida. La rama de meta/tiempo está en 0xC8CC (umbrales
+  0x384 y 0x1324 sobre `sio2TimerGetElapsed`).
+- Comando: `scripts/descap.py ... 0xCA54 0xCB8C` y `... 0xC8CC 0xCA54`;
+  `IOS_DUMP_FALL=1 build/ipaejecutar.fall4 ... 70000000 | grep FALLCHECK`.
+- Salida: `0x0000CA94 ... vldr s14,[pc,#0xc8]` (-90.0),
+  `0x0000CAA0 vcmpe.f32 s12,s14`; `FALLCHECK paso=58685008 z=-57.706604
+  umbral=-90`; sin llamada nueva a `setFromOpenGLMatrix`. Sondas retiradas.
+- Estado: HECHO con la rama cerrada: no se inyecta respawn porque la
+  ejecución nativa no lo pide en este escenario.
+
+### 2026-11-30 52:30 — Web: posición real de la bola y arranque de partida
+- Objetivo: que la interacción tenga consecuencia visible y que la web
+  refleje el estado real del motor.
+- Hecho: (1) `motor.bola()` desreferenciaba de más: `0xCB45A4` es la dirección
+  del vector `loc`, no un puntero a él, así que la web mostraba siempre
+  `(0,0,0)`; ahora lee directamente ahí. (2) La build web no tiene variables
+  de entorno, así que `vfpDoble` estaba a false y la física se congelaba en
+  `(0,0,16.5)`; se añadió `cpu.ActivarVFPDoble()` y se llama desde
+  `cmd/engine/main.go`. (3) El arrastre inclinaba el sensor pero no avanzaba
+  pasos; `pointermove` ejecuta ahora un lote de 50 000 pasos. (4) Se añadió
+  `motor.jugar()` que marca la bienvenida como vista y activa el reloj HLE;
+  se invoca en el primer `pointerdown`. Activarlo desde el arranque cambiaba
+  el cuadro canónico antes de que el gate leyera la malla, así que se movió
+  al primer toque para conservar ambos estados.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G make verificar`; los cuatro
+  gates; CDP con `Input.dispatchMouseEvent`; medición interleavada a 30 M.
+- Salida: `make verificar` en verde. `cdp-web-check` `ok:true`,
+  `42038 px · trama 0929D18E4F0C0285`, 24 triángulos y 13 482 px de malla,
+  bola `0.05, 0.00, 16.50`. `cdp-ui-draw` `ok:true`, `cambioVisible:true`,
+  `metInteraccion: "60261 → 42038 px"`. `cdp-check` y `engine-check` en verde.
+  Medición interleavada: base `7.80 s`, actual `4.23 s` → **1,84×** (la
+  medición anterior del mismo código dio 2,66×; la carga del sistema cambia
+  la cifra).
+- Estado: HECHO con la web mostrando la posición real y los gates verdes.
+  Queda abierto: con el estado canónico de arranque la bola no se desplaza al
+  inclinar; activar `reloj+bienvenida` desde el inicio sí la mueve
+  (`z=16.4 → -10.2` en 2,5 M pasos) pero sustituye el cuadro canónico y
+  elimina la malla en el primer gate. No se ha falseado ninguno de los dos
+  estados.
+
 
 
 

@@ -15,6 +15,11 @@ var depurarNaN = os.Getenv("IOS_DEBUG_NAN") != ""
 // IOS_VFP_DOUBLE=1 mientras se valida cuál es la referencia correcta.
 var vfpDoble = os.Getenv("IOS_VFP_DOUBLE") == "1"
 
+// ActivarVFPDoble habilita la ruta doble de VFP para la build web, donde no
+// hay variables de entorno. Sin ella la bola del IPA queda fija en (0,0,16.5)
+// aunque el intérprete avance; con ella el framebuffer canónico se conserva.
+func ActivarVFPDoble() { vfpDoble = true }
+
 // Suboperaciones VFP escalar modeladas. El juego completo de VFP es mucho
 // mayor; éstas son las que el ejecutable usa en su propio parser de números
 // (`sio2StringScanf`) y en el cálculo de matrices de cámara. Antes de añadirlas

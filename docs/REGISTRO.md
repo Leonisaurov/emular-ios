@@ -3775,6 +3775,26 @@
   es distinta en el HLE, sin inyectar estado. Se conservan PNG 42038,
   optimización y gates.
 
+### 2026-11-30 28:00 — Corrección: la rama r6==1 no es initialization
+- Objetivo: verificar la hipótesis de que 0x315DC era la inicialización
+  correcta de +0x140.
+- Hecho: la función empieza en 0x315B0 y carga `r6 = [r0+0x128]`.
+  El watch sobre `[cuerpo+0x128] = 0xCBBEB8` mostró que un `stm` en
+  0x2E70 escribe allí `0x42020AAE` (32.51f), es decir **r6 es un float**,
+  no un enumerador: `cmp r6,#1` nunca se cumple ni en nuestra ejecución
+  ni en un dispositivo real. Por tanto aquella rama no era la
+  inicialización de la transform de interpolación y la hipótesis queda
+  descartada. Las únicas escrituras ejecutadas de +0x140 siguen siendo
+  las que ponen cero. No se ha parcheado memoria ni fijado valor.
+- Comando: `scripts/descap.py ... 0x315B0 0x315D8`;
+  `env IOS_WATCH_ADDR=0xCBBEB8 ... 11000000`.
+- Salida: `0x315BC ldr r6,[r0,#0x128]`, `cmp r6,#1`;
+  `WATCH ... dir=0xCBBEB8 de=0x0 a=0x42020AAE escribio=0x2E70`.
+- Estado: HECHO como corrección de una hipótesis propia, **sin alerta**.
+  El frente del NaN sigue abierto; no se ha alcanzado la emulación
+  completa. Se conservan PNG 42038, optimización y gates verdes.
+
+
 ### 2026-11-30 27:45 — Cacheo de sondas nuevas y medición bajo carga
 - Objetivo: comprobar que las sondas añadidas en los últimos turnos no
   reintrodujeran `os.Getenv` en el bucle de pasos.

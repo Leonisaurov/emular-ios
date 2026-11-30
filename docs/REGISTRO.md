@@ -4948,6 +4948,37 @@
   servidor. Queda pendiente volver a pasar `cdp-check.mjs` si se quiere
   reverificar la UI tras el reinicio.
 
+### 2026-11-30 49:00 — Corrección: +0x48 no es el dispatcher; pares en otra caché
+- Objetivo: identificar por qué la virtual al creador de algoritmo no se
+  ejecuta, sin adivinar direcciones ni inyectar estado.
+- Hecho: se localizó el único `btCollisionDispatcher` del binario en
+  `0x4D6C34` (vtable `0xADAC0`, `vt+8 = 0x42B5C` = `findAlgorithm`), con
+  `m_pairCache = [disp+0xC4] = 0x44EC00`. Sin embargo, todas las inserciones
+  de pares (`internalAddPair`, 0x65194) usan `this = 0x4D7FC0`, un objeto
+  distinto con vtable `0xAE954` y `[+0x48] = 0`. Escribir `0x4D6C34` en
+  `[0x4D7FC0+0x48]` hizo ejecutar la virtual con **proxies** como si fueran
+  `btCollisionObject` y el PC descarriló a `0x1004`
+  (`instrucción no implementada`) en el paso 10.037.613. Por tanto `+0x48` no
+  es el puntero al dispatcher (o no apunta a un `btCollisionDispatcher`): la
+  hipótesis anterior queda **invalidada**. Los creadores de la tabla
+  `[0x4D6C34+0xCC+idx*4]` sí son válidos (p. ej. `(19,3) → 0x1569A0`) y
+  `setOverlapFilterCallback` (0x65C9C) escribe en `+0x18`, no en `+0x48`.
+  Experimento revertido con `git checkout -- cmd/ipaejecutar/main.go`.
+- Comando: `IOS_DUMP_DISP=1 build/ipaejecutar.disp4 web/ipa-ref/manic2free.ipa
+  11000000 | grep ADDPAR`; `scripts/descap.py ... 0x43014 0x43214` y
+  `... 0x65C9C 0x65CD8`; `make verificar`.
+- Salida: `ADDPAR this=0x4D7FC0 p1=0xCB6C60 t1=3 p2=0xCBBFB0 t2=19` (y el
+  resto de formas, siempre `this=0x4D7FC0`); `DISP obj=0x4D6C34 C4=0x44EC00
+  C8=0x156B00`; `PCACHE actual=0x4D7FC0 +48=0x0 vt=0xAE954`; con la
+  escritura forzada, `pasos=10037613 pc=0x00001004 ... error=instrucción no
+  implementada`. Tras revertir, `make verificar` en verde.
+- Estado: HECHO como corrección decisiva del diagnóstico: no hay un puntero
+  de dispatcher ausente que restaurar; los pares se insertan en una caché
+  que no es la del dispatcher. Siguiente vía: identificar al poseedor de
+  `0x4D7FC0` y por qué el mundo usa esa caché en vez de `0x44EC00`, sin
+  forzar virtuales ni escribir memoria a ciegas. No se afirma emulación
+  completa.
+
 
 
 

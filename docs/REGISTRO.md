@@ -5435,6 +5435,32 @@
   contactos nativos bola/suelo y no hay validación en dispositivo; no se
   afirma emulación completa.
 
+### 2026-11-30 62:00 — Narrowphase box-box: manifold vacío por tunneling
+- Objetivo: instrumentar el narrowphase con flags de partida y decidir si
+  existe un contacto nativo que no llega al solver.
+- Hecho: conservando el par como diagnóstico temporal, `defaultNearCallback`
+  (0x429D0) entrega el par bola/suelo, `getNewManifold` (0x42EFC) crea el
+  manifold y `btBoxBoxCollisionAlgorithm::processCollision` (0x3ED7C) se
+  ejecuta repetidamente para los tres suelos. Pero `refreshContactPoints`
+  (0x3EFA0) muestra un `btPersistentManifold` con `m_numContacts=0`:
+  `man=0x156B20: 156DC8 0 0 0 ...`. Es decir, el algoritmo nativo correcto
+  corre, pero no hay puntos de contacto porque la bola ya atravesó el suelo
+  en el paso de integración: es el tunneling documentado del juego, no un
+  fallo de despacho ni de selección de algoritmo. No se ha modificado
+  velocidad, paso de tiempo ni estado para forzar un contacto. Sondas
+  revertidas.
+- Comando: `IOS_KEEP_PAIR=1 IOS_DUMP_NARROW=1 IOS_VFP_DOUBLE=1 IOS_RELOJ=1
+  IOS_WELCOME=1 build/ipaejecutar.narrow4 web/ipa-ref/manic2free.ipa
+  12000000 | grep '^NARROW\|^REFRESH'`; `make verificar`.
+- Salida: `NARROW ... pc=0x42EFC r1=0xCB8450 r2=0xCBBD90`,
+  `NARROW ... pc=0x3ED7C r1=0xCB8450 r2=0xCBBD90`,
+  `REFRESH ... this=0x4125B68 words=AE88C 156B20 ... man=0x156B20:
+  156DC8 0 0 0 ...`; `make verificar` en verde.
+- Estado: HECHO con el frente cerrado: no hay un manifold que restaurar;
+  el contacto nativo no existe en este escenario por el propio tunneling del
+  juego. Corregirlo exigiría alterar la integración (paso o velocidad), es
+  decir, inventar física. No se afirma emulación completa.
+
 
 
 

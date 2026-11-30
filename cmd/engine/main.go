@@ -348,6 +348,14 @@ func main() {
 		}
 		return fmt.Sprintf("alerta=%d", maq.Memoria.Leer32(0xBDC00))
 	}))
+	motor.Set("tiempoNivel", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if maq.Memoria.Tamano() <= 0x100000 {
+			return "0,0"
+		}
+		return fmt.Sprintf("%d,%d,%d",
+			maq.Memoria.Leer32(0xAFFBC), maq.Memoria.Leer32(0xAFFC0),
+			maq.Memoria.Leer32(0xAFF64))
+	}))
 	motor.Set("alerta", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		if maq.Memoria.Tamano() <= 0x100000 {
 			return "0"

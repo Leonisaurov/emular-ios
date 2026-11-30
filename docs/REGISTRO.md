@@ -7062,3 +7062,40 @@
   bucle de `sio2PhysicRender` durante el callback para ver de dónde sale el
   impulso de 184; y revisar si el `vec3` de aceleración debe entregarse con
   signo y escala de gravedad (1 g = 9.8) en vez de ±1 g.
+
+### 2026-12-01 03:30 — Acelerómetro: origen del impulso y HUD medidos
+- Objetivo: localizar el impulso de 184 y hacer visible el HUD.
+- Hecho:
+  1. **El impulso no sale de la física aplicada**: durante el callback no se
+     llama a `applyCentralImpulse` (0x48D6C), `applyImpulse` (0x48E38) ni
+     `applyTorqueImpulse` (0x48DD0), y `sio2PhysicSetGravity` (0x36FA4) se
+     llama **una sola vez** con `(0,0,-10)`.
+  2. **La inyección corrompe el estado**: traza cada 100 000 pasos en la web
+     con `inclinar(0.6,0)`:
+     `z=7.2728095` (paso 2) → `z=36.33743` (paso 3, justo cuando los eventos
+     de acelerómetro pasan de 20 a 24) y a partir de ahí la transformación
+     **queda congelada** con el cuerpo a `v=184.85`. El objeto y su `loc` son
+     los mismos antes y después (obj=13599840, loc=13600164, 0xCF80A4), así
+     que no es un cambio de objeto: se escribe basura sobre la transformación.
+  3. En la misma traza, `[[0xBDBD0]+0x1B8]+0x14` (la cadena que escribe el
+     callback) vale 0x15663C y **sigue a cero**: el callback se entrega pero
+     el valor no llega a ese vector en la web.
+  4. **HUD**: `sio2WidgetRender`/`_render_point` sí se invocan (7 veces), pero
+     **no llega ninguna llamada de dibujo con proyección 2D** al rasterizador
+     (`HUD widgets=7 dibujos2D=0`): el texto nunca se dibuja.
+- Decisión: la entrega del acelerómetro queda **desactivada por defecto**
+  (`IOS_ACEL_HLE=1` para activarla). Con ella activada el arnés demuestra que
+  el camino funciona (`ACELSUAVE x=0.59395343` con `IOS_ACEL=0.6,0`) y la
+  bola no se corrompe; en la web sí, así que no puede quedar encendida sin
+  romper el cuadro canónico.
+- Comando: `build/ipaejecutar` con `IOS_ACEL_HLE`, `IOS_BOLA_CADA`,
+  `IOS_ACEL_PASO/EN`; `node /data/home/Develop/.tmp/trace-z.mjs 0.6`.
+- Salida: `z=7.2728095` → `z=36.33743` (congelada), `fis.v=184.85489`;
+  `HUD widgets=7 dibujos2D=0`; 20 callbacks y `ACELSUAVE 0.59395343` con la
+  entrega activada.
+- Estado: **BLOQUEADO con causa acotada**. Siguiente vía concreta: revisar
+  `FinalizarEvento` en `Ejecutar` (cierra el evento del acelerómetro en
+  cuanto la app vuelve al punto de salida, dejando el callback a medias y el
+  marco a medio restaurar) y, para el HUD, comprobar por qué
+  `sio2WidgetRender` no emite ningún `glDrawArrays` (probablemente descarta
+  por falta de la fuente o por estado de widget).

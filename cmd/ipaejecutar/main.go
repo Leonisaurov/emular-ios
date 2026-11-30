@@ -60,6 +60,13 @@ var (
 	intervaloBola = 1000000
 	dirRotura     uint32
 	roturasVistas int
+	bolaCada      int
+	widgets       int
+	acelPaso      int
+	acelEnX       float32
+	giroEn        bool
+	acelEnY       float32
+	fisApliques   int
 	reinicioPaso  int
 	rangoDesde    uint32
 	rangoHasta    uint32
@@ -103,6 +110,23 @@ func init() {
 	if s := os.Getenv("IOS_REINICIO_PASO"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
 			reinicioPaso = n
+		}
+	}
+	if s := os.Getenv("IOS_ACEL_PASO"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			acelPaso = n
+		}
+	}
+	if s := os.Getenv("IOS_ACEL_EN"); s != "" {
+		var x, y float64
+		if _, err := fmt.Sscanf(s, "%f,%f", &x, &y); err == nil {
+			acelEnX, acelEnY = float32(x), float32(y)
+		}
+	}
+	giroEn = os.Getenv("IOS_GIRO_EN") != ""
+	if s := os.Getenv("IOS_BOLA_CADA"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			bolaCada = n
 		}
 	}
 	if s := os.Getenv("IOS_ACTION_STEP"); s != "" {
@@ -271,6 +295,30 @@ func main() {
 				fmt.Printf("REINICIO error=%v\n", err)
 			} else {
 				fmt.Printf("REINICIO paso=%d ok pc=0x%X\n", i, m.Registros.R[15])
+			}
+		}
+		if acelPaso > 0 && i == acelPaso {
+			m.AcelX, m.AcelY = acelEnX, acelEnY
+			if giroEn {
+				m.GiroX, m.GiroY = acelEnX*0.05, acelEnY*0.05
+			}
+			fmt.Printf("ACELEN paso=%d x=%v y=%v giro=%v,%v\n", i, m.AcelX, m.AcelY, m.GiroX, m.GiroY)
+		}
+		if pc == 0x3D0DC || pc == 0x1F438 {
+			widgets++
+		}
+		if bolaCada > 0 && i%bolaCada == 0 {
+			if _, loc, cuerpo, okBola := m.CuerpoBola(); okBola {
+				fmt.Printf("TRAY paso=%d z=%v vz=%v acel=%d/%d\n", i,
+					math.Float32frombits(m.Memoria.Leer32(loc+8)),
+					math.Float32frombits(m.Memoria.Leer32(cuerpo+0x138)),
+					m.HLE.EventosAcel, m.HLE.EventosBucle)
+			}
+		}
+		if pc == 0x48D6C || pc == 0x48E38 || pc == 0x48DD0 {
+			if fisApliques < 8 {
+				fisApliques++
+				fmt.Printf("APLICA pc=0x%X paso=%d r0=0x%X r1=0x%X\n", pc, i, m.Registros.R[0], m.Registros.R[1])
 			}
 		}
 		if haySondas || pc == 0x47F8 {
@@ -1029,6 +1077,7 @@ func main() {
 				math.Float32frombits(m.Memoria.Leer32(wa+8)))
 		}
 	}
+	fmt.Printf("HUD widgets=%d dibujos2D=%d\n", widgets, m.HLE.Dibujos2D)
 	fmt.Printf("ACEL eventoscb=%d bucle=%d temporizador=%q\n", m.HLE.EventosAcel, m.HLE.EventosBucle, m.HLE.Temporizador)
 	fmt.Printf("JPEG nativo=%d fallo=%d\n", m.GanchosJpeg, m.GanchosFallo)
 	if _, loc, cuerpo, okBola := m.CuerpoBola(); okBola {

@@ -293,8 +293,10 @@ func main() {
 		wy := maq.HLE.Proyeccion[1]*x + maq.HLE.Proyeccion[5]*y + maq.HLE.Proyeccion[13]
 		px := int(wx*float32(maq.HLE.Ancho)/2) + maq.HLE.Ancho/2
 		py := int(wy*float32(maq.HLE.Alto)/2) + maq.HLE.Alto/2
+		obj, loc, _, _ := maq.CuerpoBola()
 		datos, err := json.Marshal(map[string]interface{}{
 			"x": x, "y": y, "z": z, "px": px, "py": py,
+			"obj": obj, "loc": loc,
 		})
 		if err != nil {
 			return "error: " + err.Error()
@@ -444,7 +446,13 @@ func main() {
 				}
 			}
 		}
-		return fmt.Sprintf("%d,%d,%v,%v", maq.HLE.EventosAcel, maq.HLE.EventosBucle, ax, ay)
+		var cadena string
+		if maq.Memoria.Tamano() > 0x110000 {
+			win := maq.Memoria.Leer32(0xBDBD0)
+			w := maq.Memoria.Leer32(win + 0x1B8)
+			cadena = fmt.Sprintf("win=0x%X w=0x%X ptr=0x%X", win, w, maq.Memoria.Leer32(w+0x14))
+		}
+		return fmt.Sprintf("%d,%d,%v,%v,%s", maq.HLE.EventosAcel, maq.HLE.EventosBucle, ax, ay, cadena)
 	}))
 	motor.Set("alerta", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		if maq.Memoria.Tamano() <= 0x100000 {

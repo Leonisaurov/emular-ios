@@ -21,19 +21,20 @@ type EstadoHLE struct {
 	ProyeccionCuadro  [16]float32       // proyección vigente al abrir el último cuadro
 	MatrizCuadro      [16]float32       // model-view vigente al abrir el último cuadro
 	CuadroValido      bool
-	cuadroDibujado    bool              // ya se capturó la cámara del cuadro
-	PilaMatriz        [][16]float32     // glPushMatrix/glPopMatrix (model-view)
-	PilaProyeccion    [][16]float32     // pila propia de GL_PROJECTION
-	ModoMatriz        uint32            // 0x1700 modelview, 0x1701 projection
-	Ancho             int               // ancho del viewport y del framebuffer
-	Alto              int               // alto del viewport y del framebuffer
-	ViewportX         int               // x entregado por glViewport
-	ViewportY         int               // y entregado por glViewport
-	Framebuffer       []byte            // RGBA, filas desde arriba
-	Profundidad       []float32         // z de recorte por píxel (menor = más cerca)
-	CuadroLlamadas    int               // llamadas de dibujo del cuadro en curso
-	CuadroTriangulos  int               // triángulos emitidos en el cuadro en curso
-	CuadroSaltados    int               // dibujos descartados por no tener datos
+	cuadroDibujado    bool          // ya se capturó la cámara del cuadro
+	PilaMatriz        [][16]float32 // glPushMatrix/glPopMatrix (model-view)
+	PilaProyeccion    [][16]float32 // pila propia de GL_PROJECTION
+	ModoMatriz        uint32        // 0x1700 modelview, 0x1701 projection
+	Ancho             int           // ancho del viewport y del framebuffer
+	Alto              int           // alto del viewport y del framebuffer
+	ViewportX         int           // x entregado por glViewport
+	ViewportY         int           // y entregado por glViewport
+	Framebuffer       []byte        // RGBA, filas desde arriba
+	Profundidad       []float32     // z de recorte por píxel (menor = más cerca)
+	CuadroLlamadas    int           // llamadas de dibujo del cuadro en curso
+	CuadroTriangulos  int           // triángulos emitidos en el cuadro en curso
+	CuadroSaltados    int
+	Dibujos2D         int               // llamadas de dibujo con proyección 2D               // dibujos descartados por no tener datos
 	MaximoVertices    uint32            // mayor count visto en glDrawArrays
 	MaximoElementos   uint32            // mayor count visto en glDrawElements
 	TriangulosFrame   []float32         // última malla completa: x0,y0,x1,y1,x2,y2,índice por triángulo

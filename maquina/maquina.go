@@ -98,6 +98,13 @@ var ultimoTimerBxlr uint64
 // ultimoAcelerometro marca el último paso en que se entregó el acelerómetro.
 var ultimoAcelerometro uint64
 
+// acelHLE entrega el callback del acelerómetro durante la partida. Está
+// desactivado por defecto: al inyectarlo, la app recibe el valor y lo filtra,
+// pero el estado del juego se corrompe (la transformación de la bola salta a
+// un valor basura y su cuerpo queda con 184 de velocidad). Se activa con
+// IOS_ACEL_HLE=1 para seguir depurándolo sin romper el cuadro canónico.
+var acelHLE = os.Getenv("IOS_ACEL_HLE") == "1"
+
 // timerFisica entrega el acelerómetro anidado justo después del prólogo de
 // sio2PhysicRender (0x36D38): el marco C++ ya está completo y la continuación
 // no repite la función. Evita interrumpir el bucle de sio2ResourceGet.
@@ -725,8 +732,12 @@ func (m *Maquina) Paso() error {
 	// evento y de cualquier llamada nativa en curso: la ruta de
 	// DespacharEventoUI sólo corre cuando el bucle de la app vuelve al punto
 	// de salida, y durante la partida eso ocurre muy pocas veces.
-	if !m.EventoActivo && m.llamada == nil && m.HLE.UIActiva &&
-		m.HLE.Temporizador != "" && m.Pasos > ultimoAcelerometro+pasoEvento {
+	if acelHLE && !m.EventoActivo && m.llamada == nil && m.HLE.UIActiva &&
+		m.HLE.Temporizador != "" && m.Pasos > ultimoAcelerometro+pasoEvento &&
+		m.Pasos > ultimoAcelerometro+10000 {
+		// Se entrega en la entrada de sio2PhysicRender, el límite de cuadro
+		// que el motor ya considera seguro: inyectarlo a mitad de un paso de
+		// física corrompía el estado (la bola saltaba a una posición basura).
 		ultimoAcelerometro = m.Pasos
 		m.DespacharEventoTemporizador()
 	}

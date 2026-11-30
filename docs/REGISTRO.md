@@ -6946,3 +6946,40 @@
   (probable `sio2PhysicRender`). Siguiente vía concreta: instrumentar
   `sio2PhysicRender` (0x36D38) y el culling por frustum para ver qué objetos
   se saltan y con qué transform.
+
+### 2026-12-01 00:10 — La escena del juego se dibuja de verdad (cámara y 2D)
+- Objetivo: que el cuadro visible sea la escena del juego, no el fondo del menú.
+- Hecho: cuatro causas encadenadas, cada una medida.
+  1. **Pilas de matrices separadas**: `glPushMatrix`/`glPopMatrix` de
+     `GL_PROJECTION` y `GL_MODELVIEW` compartían una única pila, así que el
+     `pop` de la proyección restauraba la model-view (o al revés) y la cámara
+     del cuadro se perdía. La app hace exactamente eso cada cuadro: pone el
+     ortho de píxeles para el 2D, dibuja, y recupera el frustum con un `pop`.
+  2. **funciones de libm ausentes en el HLE**: `_atan2f`, `_acosf`, `_asinf`,
+     `_floorf`, `_ceilf`, `_rintf`, `_fabsf`, `_sqrtf`, `_powf`. Sin
+     manejador devolvían el primer argumento, y `sio2LookAt` recibía un ojo
+     `NaN,NaN,z` (medido con sonda en 0x3C69C). Implementadas con `math`.
+  3. **Respaldo de encuadre por caja retirado**: cuando la proyección no era
+     la identidad se exige que la mitad de los vértices caiga en pantalla, y
+     el nivel es más grande que la vista; al fallar, cada llamada se encuadraba
+     por su caja y pintaba un quad gigante que tapaba la escena. Ahora se usa
+     siempre la transformación real y, si la proyección es identidad, no se
+     dibuja (antes se inventaba encuadre).
+  4. **Buffers de atributos recordados al declararlos**: el puntero de
+     `glVertexPointer`/`glTexCoordPointer` es un desplazamiento dentro del VBO
+     enlazado en ese momento, no en el del `draw`. Además `glDrawArrays` leía
+     siempre 2 floats por vértice; ahora usa los 3 que declara la app.
+  5. **Web**: las banderas de partida se fijan antes de cargar el IPA, y se
+     avanza hasta que la física dice que la bola está apoyada; parar en el
+     primer cuadro dejaba el fondo del menú.
+- Comando: `build/ipaejecutar` con `IOS_DUMP_PNG`; `node scripts/cdp-*.mjs`.
+- Salida: nativo a 14 M → `framebuffer pixeles=28889 trama=0xB4AA6383B93CD437`,
+  `CUADRO llamadas=69 triangulos=454`; a 40 M → 491 triángulos (bola incluida,
+  `glDrawElements` de 960 índices). Web: `cdp-web-check ok` con
+  `21707 / 0xF73B2F882E632B97`, `cdp-check ok`, `engine-check ok`,
+  `cdp-ui-draw ok` (`cambioVisible:true`, `bolaResponde:true`). `go test ./...`
+  verde. Captura de la web tras entrar en partida: rampa de madera, losa de
+  piedra y el mármol azul/violeta.
+- Estado: HECHO el render de la escena. Siguiente vía: HUD 2D (Time/Goal,
+  Accel) — el pase ortho ya se dibuja y su fuente es una textura, así que
+  debería aparecer con el muestreo actual; queda comprobar qué lo tapa.

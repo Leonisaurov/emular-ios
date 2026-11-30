@@ -18,7 +18,12 @@ type EstadoHLE struct {
 	VBODatos          map[uint32][]byte // id de buffer -> datos subidos con glBufferData
 	Matriz            [16]float32       // model-view (column-major)
 	Proyeccion        [16]float32       // matriz de proyección
+	ProyeccionCuadro  [16]float32       // proyección vigente al abrir el último cuadro
+	MatrizCuadro      [16]float32       // model-view vigente al abrir el último cuadro
+	CuadroValido      bool
+	cuadroDibujado    bool              // ya se capturó la cámara del cuadro
 	PilaMatriz        [][16]float32     // glPushMatrix/glPopMatrix (model-view)
+	PilaProyeccion    [][16]float32     // pila propia de GL_PROJECTION
 	ModoMatriz        uint32            // 0x1700 modelview, 0x1701 projection
 	Ancho             int               // ancho del viewport y del framebuffer
 	Alto              int               // alto del viewport y del framebuffer
@@ -41,6 +46,8 @@ type EstadoHLE struct {
 	TexturaActiva     uint32 // id enlazado con glBindTexture
 	UsaTextura        bool   // glEnable(GL_TEXTURE_2D) activo
 	VertexPtr         uint32 // glVertexPointer: puntero u offset al array
+	VertexBuffer      uint32 // VBO enlazado al declarar los vértices
+	TexCoordBuffer    uint32 // VBO enlazado al declarar las UV
 	VertexStride      uint32 // bytes entre vértices
 	VertexSize        uint32 // componentes por vértice (2 o 3)
 	TexCoordPtr       uint32 // glTexCoordPointer: puntero al array

@@ -550,22 +550,17 @@
 
     function instalarIPA(buffer, nombre) {
       if (!motor) { setText("ipa-estado", "motor no listo"); return; }
-      var esPartida = new URLSearchParams(location.search).get("partida") === "1";
-      if (esPartida && typeof motor.prepararPartida === "function") {
+      // Las banderas de partida (reloj HLE, bienvenida vista, VFP doble) se
+      // fijan ANTES de cargar el binario: si se aplican después, la app ya
+      // arrancó en modo bienvenida y el cuadro se queda en el fondo del menú.
+      if (typeof motor.prepararPartida === "function") {
         motor.prepararPartida();
         modoPartida = true;
       }
       var crudo = motor.cargarIPA(aBase64(buffer));
       var respuesta = typeof crudo === "string" ? JSON.parse(crudo) : crudo;
       aplicarEstado(typeof crudo === "string" ? crudo : JSON.stringify(crudo));
-      if (modoPartida) {
-        // El arnés ejecuta 24 pasos y reinicia antes del bucle principal;
-        // sin esa secuencia la rama de templateRender que activa
-        // _level_time no se alcanza en la web.
-        aplicarEstado(motor.ejecutar(24));
-        aplicarEstado(motor.reiniciar());
-        logLine("IPA", "modo partida activo desde el arranque");
-      }
+      if (modoPartida) logLine("IPA", "modo partida activo desde el arranque");
       ipaCargada = true;
       ipaRenderActiva = true;
       setText("ipa-estado", nombre + " · " + (respuesta.recursos || 0) + " recursos");
@@ -622,7 +617,10 @@
       if (progreso) progreso.value = 0;
       motorOcupado = true;
       try {
-      for (var lote = 1; lote <= 12; lote++) {
+      // Se avanza más allá del primer cuadro: la app dibuja primero el fondo
+      // del menú y sólo después la escena del nivel. Parar en el primer
+      // cuadro dejaba la pantalla con el fondo y sin mundo 3D.
+      for (var lote = 1; lote <= 16; lote++) {
         var texto = motor.ejecutar(1000000);
         if (typeof texto !== "string" || texto.indexOf("error:") === 0) {
           fallar(texto || "ejecución sin respuesta");
@@ -630,9 +628,11 @@
         }
         aplicarEstado(texto);
         if (progreso) progreso.value = lote;
-        setText("ipa-estado", "lote " + lote + "/12 · " + (estado.pasos || 0) + " pasos");
+        setText("ipa-estado", "lote " + lote + "/16 · " + (estado.pasos || 0) + " pasos");
         logLine("IPA", "lote " + lote + " ejecutado");
-        if (estado.pixeles > 0) break;
+        var fisLote = null;
+        try { fisLote = motor.fisica ? JSON.parse(motor.fisica()) : null; } catch (e) { fisLote = null; }
+        if (estado.pixeles > 0 && fisLote && fisLote.apoyada) break;
         await new Promise(function (resolver) { requestAnimationFrame(resolver); });
       }
       // En partida se ejercita la ruta nativa de meta cuando el reloj del
@@ -730,9 +730,14 @@
           jugando = true;
           aplicarEstado(motor.jugar());
           modoPartida = true;
-          for (var lote = 0; lote < 12; lote++) {
+          // Se avanza hasta que la escena del juego está dibujada y la bola
+          // apoyada. Antes de ese punto la app sigue en el fondo del menú:
+          // entregar el toque ahí abre un menú y el cuadro se queda congelado.
+          for (var lote = 0; lote < 16; lote++) {
             aplicarEstado(motor.ejecutar(1000000));
-            if (estado && estado.pixeles > 0) break;
+            var fis = null;
+            try { fis = motor.fisica ? JSON.parse(motor.fisica()) : null; } catch (e) { fis = null; }
+            if (fis && fis.apoyada && estado && estado.pixeles > 0) break;
           }
           logLine("IPA", "partida iniciada · " + (estado ? estado.pasos : 0) + " pasos");
           // Reiniciar y avanzar hasta el primer cuadro bloquea varios segundos:

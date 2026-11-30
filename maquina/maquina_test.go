@@ -575,6 +575,10 @@ func TestGlDrawElementsConIndicesReales(t *testing.T) {
 	if err := m.Llamar("_glColor4f"); err != nil {
 		t.Fatalf("glColor4f: %v", err)
 	}
+	// Sin proyección real no se dibuja (no se inventa encuadre): se publica
+	// una proyección propia, como hace la app.
+	m.HLE.Proyeccion = matrizEscala(0.5, 0.5, 1)
+	m.HLE.Matriz = matrizIdentidad()
 	m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3] = 4, 3, 0x1403, 0
 	if err := m.Llamar("_glDrawElements"); err != nil {
 		t.Fatalf("glDrawElements: %v", err)

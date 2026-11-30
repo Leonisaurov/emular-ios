@@ -137,6 +137,10 @@ func (e *EstadoHLE) glClear(mascara uint32) {
 	e.Pixeles = 0
 	e.tramaSucia = false
 	e.CuadroLlamadas, e.CuadroTriangulos = 0, 0
+	// La app deja la proyección en identidad al terminar el cuadro, así que
+	// se guarda la que estaba vigente al abrirlo: es la que sirve para situar
+	// la bola sobre la malla que se acaba de pintar.
+	e.cuadroDibujado = false
 }
 
 // hashLimpio devuelve la huella FNV del framebuffer totalmente limpio. Como
@@ -381,6 +385,12 @@ func (e *EstadoHLE) trianguloZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy, cz, cw fl
 
 func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, count uint32) {
 	e.CuadroLlamadas++
+	if !e.cuadroDibujado {
+		// La app fija la proyección después del clear: la cámara del cuadro
+		// se toma en la primera llamada de dibujo, no al limpiar.
+		e.ProyeccionCuadro, e.MatrizCuadro = e.Proyeccion, e.Matriz
+		e.CuadroValido, e.cuadroDibujado = true, true
+	}
 	if count > e.MaximoVertices {
 		e.MaximoVertices = count
 	}
@@ -388,6 +398,10 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 	// Con un VBO enlazado los vértices viven en el buffer (el puntero, si lo
 	// hay, es un desplazamiento); sin él, en la memoria de la app.
 	vbo := e.VBODatos[e.VBOActual]
+	if d := e.VBODatos[e.VertexBuffer]; len(d) > 0 {
+		vbo = d
+	}
+	uvVBO := e.VBODatos[e.TexCoordBuffer]
 	if len(vbo) == 0 {
 		ok = dir != 0
 	}
@@ -446,20 +460,7 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 		case 4, 5, 6: // TRIANGLES / TRIANGLE_FAN / TRIANGLE_STRIP
 			var u, v float32
 			if conTextura {
-				pos := e.TexCoordPtr + (primero+i)*strideUV
-				if uint64(pos)+uint64(strideUV) <= uint64(memoria.Tamano()) {
-					switch e.TexCoordTipo {
-					case 0x1406: // GL_FLOAT
-						u = math.Float32frombits(memoria.Leer32(pos))
-						v = math.Float32frombits(memoria.Leer32(pos + 4))
-					case 0x1402: // GL_SHORT
-						u = float32(int16(memoria.Leer16(pos)))
-						v = float32(int16(memoria.Leer16(pos + 2)))
-					case 0x1403: // GL_UNSIGNED_SHORT
-						u = float32(memoria.Leer16(pos))
-						v = float32(memoria.Leer16(pos + 2))
-					}
-				}
+				u, v = leerUV(uvVBO, e.TexCoordPtr, primero+i, strideUV, e.TexCoordTipo, memoria)
 			}
 			verts = append(verts, [2]float32{x, y})
 			uvs = append(uvs, [2]float32{u, v})
@@ -534,10 +535,18 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 		return
 	}
 	e.CuadroLlamadas++
+	if !e.cuadroDibujado {
+		e.ProyeccionCuadro, e.MatrizCuadro = e.Proyeccion, e.Matriz
+		e.CuadroValido, e.cuadroDibujado = true, true
+	}
 	if count > e.MaximoElementos {
 		e.MaximoElementos = count
 	}
 	vertices := e.VBODatos[e.VBOActual]
+	if d := e.VBODatos[e.VertexBuffer]; len(d) > 0 {
+		vertices = d
+	}
+	uvDatos := e.VBODatos[e.TexCoordBuffer]
 	indices := e.VBODatos[e.VBOIndice]
 	if len(vertices) == 0 || len(indices) == 0 {
 		e.CuadroSaltados++
@@ -559,14 +568,14 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 		}
 	}
 	leerVertice := func(indice uint32) (float32, float32, bool) {
-		return leerPar(e.VBODatos[e.VBOActual], vptr, indice, strideV, memoria)
+		return leerPar(vertices, vptr, indice, strideV, memoria)
 	}
 	leerVertice3 := func(indice uint32) (float32, float32, float32, bool) {
 		if e.VertexSize < 3 {
 			x, y, ok := leerVertice(indice)
 			return x, y, 0, ok
 		}
-		return leerTerna(e.VBODatos[e.VBOActual], vptr, indice, strideV, memoria)
+		return leerTerna(vertices, vptr, indice, strideV, memoria)
 	}
 	tam := uint32(2)
 	if tipo == 0x1405 { // GL_UNSIGNED_INT
@@ -633,14 +642,17 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 	// encuadre por caja compensa; sólo se toma la transformación real cuando
 	// la app ha publicado una proyección propia no trivial.
 	proyeccionReal := e.Proyeccion != matrizIdentidad()
-	// La proyección de la app es de perspectiva (w = -z de la vista), así que
-	// la división se aplica vértice a vértice; si tras dividir la mayoría cae
-	// fuera de la pantalla, se conserva el encuadre por caja como respaldo.
-	usarReal := proyeccionReal && realUtilizable && total > 0 && dentro*2 >= total
-	sx, sy, cx, cy := float32(1), float32(1), float32(0), float32(0)
-	if inicializado && maxX > minX && maxY > minY {
-		sx, sy = 1.8/(maxX-minX), 1.8/(maxY-minY)
-		cx, cy = (minX+maxX)/2, (minY+maxY)/2
+	// La proyección de la app es de perspectiva (w = -z de la vista) y se
+	// aplica vértice a vértice. El encuadre por caja queda sólo para el caso
+	// degenerado de una proyección identidad: exigir que la mitad de los
+	// vértices caiga en pantalla era un criterio falso (el nivel es más
+	// grande que la vista) y forzaba el respaldo en casi todo el mundo.
+	usarReal := proyeccionReal && realUtilizable && total > 0
+	// Sin proyección real no se dibuja: encuadrar por caja cada llamada
+	// pintaba quads gigantes que tapaban la escena (era el respaldo de cuando
+	// las matrices no se conservaban).
+	if !usarReal {
+		return
 	}
 	verts := make([][2]float32, 0, count)
 	uvs := make([][2]float32, 0, count)
@@ -670,19 +682,14 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 		if !okVertice {
 			break
 		}
-		var wx, wy, wz, ww float32
-		if usarReal {
-			wx = transform[0]*x + transform[4]*y + transform[8]*z + transform[12]
-			wy = transform[1]*x + transform[5]*y + transform[9]*z + transform[13]
-			wz = transform[2]*x + transform[6]*y + transform[10]*z + transform[14]
-			ww = transform[3]*x + transform[7]*y + transform[11]*z + transform[15]
-			if ww != 0 {
-				wx /= ww
-				wy /= ww
-				wz /= ww
-			}
-		} else {
-			wx, wy = (x-cx)*sx, (y-cy)*sy
+		wx := transform[0]*x + transform[4]*y + transform[8]*z + transform[12]
+		wy := transform[1]*x + transform[5]*y + transform[9]*z + transform[13]
+		wz := transform[2]*x + transform[6]*y + transform[10]*z + transform[14]
+		ww := transform[3]*x + transform[7]*y + transform[11]*z + transform[15]
+		if ww != 0 {
+			wx /= ww
+			wy /= ww
+			wz /= ww
 		}
 		if math.IsNaN(float64(wx)) || math.IsNaN(float64(wy)) {
 			continue
@@ -693,8 +700,7 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 		}
 		var u, v float32
 		if conTextura {
-			u, v = leerUV(e.VBODatos[e.VBOActual], e.TexCoordPtr, indice, strideUV,
-				e.TexCoordTipo, memoria)
+			u, v = leerUV(uvDatos, e.TexCoordPtr, indice, strideUV, e.TexCoordTipo, memoria)
 		}
 		verts = append(verts, [2]float32{wx, wy})
 		uvs = append(uvs, [2]float32{u, v})
@@ -1044,3 +1050,23 @@ func leerTerna(datos []byte, base, indice, stride uint32, memoria *core.MemoriaP
 // vptrOffset devuelve el desplazamiento dentro del VBO que la app pasó a
 // glVertexPointer (0 si no publicó puntero).
 func vptrOffset(dir uint32) uint32 { return dir }
+
+// ProyectarPunto lleva un punto del mundo a coordenadas de recorte con las
+// matrices reales de la app (proyección × model-view) y aplica la división de
+// perspectiva. Devuelve también 1/w y si el punto está delante de la cámara.
+// Lo usan el debugger y la web para situar el marcador de la bola sin inventar
+// coordenadas de pantalla.
+func (e *EstadoHLE) ProyectarPunto(x, y, z float32) (float32, float32, float32, bool) {
+	proy, mv := e.Proyeccion, e.Matriz
+	if e.CuadroValido {
+		proy, mv = e.ProyeccionCuadro, e.MatrizCuadro
+	}
+	t := matrizProducto(proy, mv)
+	cx := t[0]*x + t[4]*y + t[8]*z + t[12]
+	cy := t[1]*x + t[5]*y + t[9]*z + t[13]
+	cw := t[3]*x + t[7]*y + t[11]*z + t[15]
+	if cw == 0 || math.IsNaN(float64(cx)) || math.IsNaN(float64(cy)) {
+		return 0, 0, 0, false
+	}
+	return cx / cw, cy / cw, cw, true
+}

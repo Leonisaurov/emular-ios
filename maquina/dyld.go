@@ -710,6 +710,28 @@ func (m *Maquina) Llamar(simbolo string) error {
 		}
 		bits := math.Float64bits(res)
 		m.Registros.R[0], m.Registros.R[1] = uint32(bits), uint32(bits>>32)
+	case "_atan2f":
+		y := float64(math.Float32frombits(m.Registros.R[0]))
+		x := float64(math.Float32frombits(m.Registros.R[1]))
+		m.Registros.R[0] = math.Float32bits(float32(math.Atan2(y, x)))
+	case "_acosf":
+		m.Registros.R[0] = math.Float32bits(float32(math.Acos(float64(math.Float32frombits(m.Registros.R[0])))))
+	case "_asinf":
+		m.Registros.R[0] = math.Float32bits(float32(math.Asin(float64(math.Float32frombits(m.Registros.R[0])))))
+	case "_floorf":
+		m.Registros.R[0] = math.Float32bits(float32(math.Floor(float64(math.Float32frombits(m.Registros.R[0])))))
+	case "_ceilf":
+		m.Registros.R[0] = math.Float32bits(float32(math.Ceil(float64(math.Float32frombits(m.Registros.R[0])))))
+	case "_rintf":
+		m.Registros.R[0] = math.Float32bits(float32(math.RoundToEven(float64(math.Float32frombits(m.Registros.R[0])))))
+	case "_fabsf":
+		m.Registros.R[0] = math.Float32bits(float32(math.Abs(float64(math.Float32frombits(m.Registros.R[0])))))
+	case "_sqrtf":
+		m.Registros.R[0] = math.Float32bits(float32(math.Sqrt(float64(math.Float32frombits(m.Registros.R[0])))))
+	case "_powf":
+		base := float64(math.Float32frombits(m.Registros.R[0]))
+		expo := float64(math.Float32frombits(m.Registros.R[1]))
+		m.Registros.R[0] = math.Float32bits(float32(math.Pow(base, expo)))
 	case "_cosf", "_sinf":
 		angulo := float64(math.Float32frombits(m.Registros.R[0]))
 		var resultado float64
@@ -759,19 +781,22 @@ func (m *Maquina) Llamar(simbolo string) error {
 					m.HLE.ModoMatriz = m.Registros.R[0]
 				case "_glLoadIdentity", "_glPushMatrix", "_glPopMatrix", "_glTranslatef",
 					"_glRotatef", "_glScalef", "_glMultMatrixf":
-					activa := &m.HLE.Matriz
+					// OpenGL mantiene una pila por matriz: mezclarlas hacía
+					// que un pop de model-view restaurase la proyección (o al
+					// revés) y la cámara del cuadro se perdía.
+					activa, pila := &m.HLE.Matriz, &m.HLE.PilaMatriz
 					if m.HLE.ModoMatriz == 0x1701 {
-						activa = &m.HLE.Proyeccion
+						activa, pila = &m.HLE.Proyeccion, &m.HLE.PilaProyeccion
 					}
 					switch simbolo {
 					case "_glLoadIdentity":
 						*activa = matrizIdentidad()
 					case "_glPushMatrix":
-						m.HLE.PilaMatriz = append(m.HLE.PilaMatriz, *activa)
+						*pila = append(*pila, *activa)
 					case "_glPopMatrix":
-						if n := len(m.HLE.PilaMatriz); n > 0 {
-							*activa = m.HLE.PilaMatriz[n-1]
-							m.HLE.PilaMatriz = m.HLE.PilaMatriz[:n-1]
+						if n := len(*pila); n > 0 {
+							*activa = (*pila)[n-1]
+							*pila = (*pila)[:n-1]
 						}
 					case "_glTranslatef":
 						x := math.Float32frombits(m.Registros.R[0])
@@ -910,6 +935,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 					m.HLE.VertexStride = m.Registros.R[2]
 					m.HLE.VertexSize = m.Registros.R[0]
 					m.HLE.VertexPtr = m.Registros.R[3]
+					// El puntero es un offset dentro del buffer enlazado en
+					// este momento, no en el del draw.
+					m.HLE.VertexBuffer = m.HLE.VBOActual
 				case "_glGenBuffers", "_glGenTextures":
 					// glGenBuffers/glGenTextures(n, ids): sin manejador la app
 					// recibía siempre 0, así que todas las mallas y texturas
@@ -984,6 +1012,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 					m.HLE.TexCoordTipo = m.Registros.R[1]
 					m.HLE.TexCoordStride = m.Registros.R[2]
 					m.HLE.TexCoordPtr = m.Registros.R[3]
+					m.HLE.TexCoordBuffer = m.HLE.VBOActual
 				case "_glTexImage2D":
 					// glTexImage2D(target, level, internalformat, width, height,
 					// border, format, type, pixels): de width en adelante viaja

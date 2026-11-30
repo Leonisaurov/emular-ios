@@ -60,6 +60,7 @@ var (
 	intervaloBola = 1000000
 	dirRotura     uint32
 	roturasVistas int
+	reinicioPaso  int
 	rangoDesde    uint32
 	rangoHasta    uint32
 	dirVigilada   uint32
@@ -98,6 +99,11 @@ func init() {
 	if s := os.Getenv("IOS_ACTION"); s != "" {
 		accion = s
 		accionPaso = 1000000
+	}
+	if s := os.Getenv("IOS_REINICIO_PASO"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			reinicioPaso = n
+		}
 	}
 	if s := os.Getenv("IOS_ACTION_STEP"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
@@ -259,6 +265,14 @@ func main() {
 		pasoScanTexto != ""
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
+
+		if reinicioPaso > 0 && i == reinicioPaso {
+			if err := m.Reiniciar(); err != nil {
+				fmt.Printf("REINICIO error=%v\n", err)
+			} else {
+				fmt.Printf("REINICIO paso=%d ok pc=0x%X\n", i, m.Registros.R[15])
+			}
+		}
 		if haySondas || pc == 0x47F8 {
 			if accion != "" && i == accionPaso {
 				if err := m.DispararAccion(accion); err != nil {

@@ -95,9 +95,6 @@ func main() {
 			tamano = 0x10000
 		}
 		maq = maquina.Nueva(tamano)
-		if partidaPreparada {
-			maq.ActivarMetaAuto()
-		}
 		if err := maq.Cargar(datos); err != nil {
 			return "error: " + err.Error()
 		}
@@ -384,9 +381,6 @@ func main() {
 		maquina.ActivarReloj()
 		cpu.ActivarVFPDoble()
 		partidaPreparada = true
-		if maq != nil {
-			maq.ActivarMetaAuto()
-		}
 		return "listo"
 	}))
 	// jugar entra en la partida: reinicia la máquina ya cargada con el reloj
@@ -397,7 +391,6 @@ func main() {
 		maquina.MarcarBienvenidaVista()
 		maquina.ActivarReloj()
 		cpu.ActivarVFPDoble()
-		maq.ActivarMetaAuto()
 		if err := maq.Reiniciar(); err != nil {
 			return "error: " + err.Error()
 		}

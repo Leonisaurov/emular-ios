@@ -649,7 +649,23 @@ body[data-layout="debug"] .device-column { display: none; }
 .swatch { width: 9px; height: 9px; display: inline-block; border-radius: 2px; }
 .swatch--stack { background: var(--green-dim); }
 .swatch--heap { background: var(--blue); }
+.swatch--malla { background: var(--amber); }
+.swatch--bola { background: #ff6b6b; border-radius: 50%; }
 .mem-legend__note { margin-left: auto; color: var(--text-mute); }
+
+/* Malla alámbrica real: se dibuja con los triángulos que la app envió a GL. */
+.malla-wrap {
+  margin-top: 12px; padding: 6px; border: 1px solid var(--line-soft);
+  border-radius: 6px; background: #060b0f; overflow: hidden;
+}
+#malla-frame { display: block; width: 100%; height: auto; }
+.malla-leyenda {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+  margin-top: 9px; font-family: var(--mono); font-size: 9px;
+  letter-spacing: .06em; color: var(--text-dim);
+}
+.malla-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+.malla-leyenda #malla-estado { margin-left: auto; color: var(--amber); }
 
 /* Pipeline */
 .pipe-stage {

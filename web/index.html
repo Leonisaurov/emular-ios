@@ -275,6 +275,8 @@
           <button class="tab" type="button" role="tab" id="tab-pipeline" aria-controls="panel-pipeline" aria-selected="false" tabindex="-1">PIPELINE</button>
           <button class="tab" type="button" role="tab" id="tab-frameworks" aria-controls="panel-frameworks" aria-selected="false" tabindex="-1">FRAMEWORKS</button>
           <button class="tab" type="button" role="tab" id="tab-boot" aria-controls="panel-boot" aria-selected="false" tabindex="-1">ARRANQUE</button>
+          <button class="tab" type="button" role="tab" id="tab-malla" aria-controls="panel-malla" aria-selected="false" tabindex="-1">MALLA REAL</button>
+          <button class="tab" type="button" role="tab" id="tab-metricas" aria-controls="panel-metricas" aria-selected="false" tabindex="-1">MÉTRICAS</button>
         </div>
 
         <div class="instrument__body">
@@ -386,6 +388,35 @@
               <li><span class="boot-log__t">00.144</span><span class="boot-log__tag">[GPU]</span> backing store 320×568 @2x</li>
               <li class="boot-log__cursor"><span class="boot-log__t">00.151</span><span class="boot-log__tag">[SYS]</span> esperando entrada <span class="cursor" aria-hidden="true">&#9608;</span></li>
             </ol>
+          </div>
+
+          <!-- MALLA REAL -->
+          <div class="panel" id="panel-malla" role="tabpanel" aria-labelledby="tab-malla" tabindex="0" hidden>
+            <div class="panel__hint">GEOMETRÍA REAL ENVIADA POR LA APP · malla alámbrica + bola del IPA</div>
+            <div class="malla-wrap">
+              <canvas id="malla-frame" width="716" height="247" aria-label="Malla alámbrica real del framebuffer"></canvas>
+            </div>
+            <div class="malla-leyenda">
+              <span><i class="swatch swatch--malla"></i> triángulos reales (color por índice)</span>
+              <span><i class="swatch swatch--bola"></i> Sphere003</span>
+              <span id="malla-estado">sin geometría todavía</span>
+            </div>
+          </div>
+
+          <!-- MÉTRICAS -->
+          <div class="panel" id="panel-metricas" role="tabpanel" aria-labelledby="tab-metricas" tabindex="0" hidden>
+            <div class="panel__hint">MEDICIONES VERIFICADAS · fuente: docs/REGISTRO.md</div>
+            <dl class="counter-grid">
+              <div><dt>RENDER REAL</dt><dd id="met-render">—</dd></div>
+              <div><dt>HUELLA FNV</dt><dd id="met-trama">—</dd></div>
+              <div><dt>BOLA</dt><dd id="met-bola">—</dd></div>
+              <div><dt>INTERACCIÓN</dt><dd id="met-interaccion">—</dd></div>
+              <div><dt>OPTIMIZACIÓN</dt><dd>2,39× @ 30 M</dd></div>
+              <div><dt>OVERHEAD</dt><dd>~2,2 s CPU / 30 M</dd></div>
+              <div><dt>GATES</dt><dd>build + CDP verdes</dd></div>
+              <div><dt>MOTOR</dt><dd>ARMv7 · intérprete mono-hilo</dd></div>
+            </dl>
+            <p class="counter-note">Render, pasos y trama se leen del motor js/wasm; optimización y overhead son medición interleavada en el arnés nativo.</p>
           </div>
 
         </div>

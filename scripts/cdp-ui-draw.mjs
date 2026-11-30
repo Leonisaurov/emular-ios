@@ -39,7 +39,7 @@ const on = (method, fn) => {
 };
 const evaluar = async (expression) => {
   const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
-  if (r.exceptionDetails) throw new Error(r.exceptionDetails.text);
+  if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception?.description || r.exceptionDetails.text || 'excepción'));
   return r.result.value;
 };
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -94,6 +94,7 @@ await esperar(900);
 const entradaDespues = await evaluar(leerEntrada);
 const despues = await evaluar(contar);
 const texto = await evaluar(`document.getElementById('ipa-estado').textContent`);
+const metInteraccion = await evaluar(`document.getElementById('met-interaccion') ? document.getElementById('met-interaccion').textContent : ''`);
 const log = await evaluar(`document.getElementById('boot-log') ? document.getElementById('boot-log').textContent.slice(-400) : ''`);
 const despuesEstado = await evaluar(`JSON.parse(window.NucleoMotor.estado())`);
 const toqueEntregado = log.includes('[UI] toque');
@@ -106,7 +107,7 @@ const inclinacionVuelveACero = !!entradaDespues &&
   entradaDespues.acelX === 0 && entradaDespues.acelY === 0;
 console.log(JSON.stringify({
   url, carga, estado, antes, despues, ipaEstado: texto,
-  entradaAntes, entradaDurante, entradaDespues, marcadorVisible, inclinacionResponde,
+  metInteraccion, entradaAntes, entradaDurante, entradaDespues, marcadorVisible, inclinacionResponde,
   inclinacionVuelveACero, cambioVisible,
   toqueEntregado, avanzoPasos: avanzo, bajoPuntero, log: log.slice(-200), errores,
   ok: !!estado && estado.pixeles > 0 && antes.vivos > 0 && toqueEntregado && avanzo > 0 &&

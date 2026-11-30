@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"syscall/js"
@@ -222,6 +223,48 @@ func main() {
 			return "error: " + err.Error()
 		}
 		return estado()
+	}))
+	// geometria devuelve los triángulos reales que la app envió a OpenGL en
+	// el último cuadro: siete float32 por triángulo (6 coordenadas de píxel y
+	// los bits del color). La UI dibuja una malla alámbrica con estos datos.
+	motor.Set("geometria", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		maq.HLE.SincronizarTrama()
+		valores := maq.HLE.TriangulosFrame
+		n := len(valores) / 7
+		buf := make([]byte, n*7*4)
+		for i, v := range valores[:n*7] {
+			binary.LittleEndian.PutUint32(buf[i*4:], math.Float32bits(v))
+		}
+		datos, err := json.Marshal(map[string]interface{}{
+			"n": n, "datos": base64.StdEncoding.EncodeToString(buf),
+		})
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return string(datos)
+	}))
+	// bola expone la posición real del objeto Sphere003 del IPA de referencia.
+	motor.Set("bola", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		var x, y, z float32
+		if maq.Memoria.Tamano() > 0x100000 && maq.Memoria.Leer32(0xCB45A4) != 0 {
+			dir := maq.Memoria.Leer32(0xCB45A4)
+			x = math.Float32frombits(maq.Memoria.Leer32(dir))
+			y = math.Float32frombits(maq.Memoria.Leer32(dir + 4))
+			z = math.Float32frombits(maq.Memoria.Leer32(dir + 8))
+		}
+		// Proyección afín con las matrices reales del HLE, para situar el
+		// marcador sobre la malla sin inventar coordenadas de pantalla.
+		wx := maq.HLE.Proyeccion[0]*x + maq.HLE.Proyeccion[4]*y + maq.HLE.Proyeccion[12]
+		wy := maq.HLE.Proyeccion[1]*x + maq.HLE.Proyeccion[5]*y + maq.HLE.Proyeccion[13]
+		px := int(wx*float32(maq.HLE.Ancho)/2) + maq.HLE.Ancho/2
+		py := int(wy*float32(maq.HLE.Alto)/2) + maq.HLE.Alto/2
+		datos, err := json.Marshal(map[string]interface{}{
+			"x": x, "y": y, "z": z, "px": px, "py": py,
+		})
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return string(datos)
 	}))
 	// inclinar entrega la inclinación del dispositivo emulado: el juego lee
 	// el acelerómetro a través de su callback real, no un valor inyectado en

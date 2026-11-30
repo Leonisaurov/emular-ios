@@ -22,6 +22,8 @@ type EstadoHLE struct {
 	ViewportX         int               // x entregado por glViewport
 	ViewportY         int               // y entregado por glViewport
 	Framebuffer       []byte            // RGBA, filas desde arriba
+	TriangulosFrame   []float32         // última malla completa: x0,y0,x1,y1,x2,y2,índice por triángulo
+	triangulosStaging []float32         // malla del cuadro en curso
 	ColorLimpio       [4]uint8          // glClearColor
 	ColorActual       [4]uint8          // glColor4f
 	Texturas          map[uint32][]byte // textura -> bytes RGBA
@@ -32,8 +34,8 @@ type EstadoHLE struct {
 	hashLimpioColor   [4]uint8
 	hashLimpioTamano  int
 	hashLimpioValor   uint64
-	UltimosPixeles    int        // último cuadro presentado con dibujo
-	pixelesColor      [4]uint8   // color de limpieza con que se contaron los píxeles
+	UltimosPixeles    int      // último cuadro presentado con dibujo
+	pixelesColor      [4]uint8 // color de limpieza con que se contaron los píxeles
 	UltimoTramaHash   uint64
 	UltimoFramebuffer []byte                       // copia del último cuadro dibujado
 	Objetos           []uint32                     // objetos Objective-C creados por mensajes
@@ -69,7 +71,7 @@ type EstadoHLE struct {
 	// Caché de spans entre cuadros: la geometría y el color fijan la cobertura,
 	// así que la segunda y siguientes apariciones escriben sin recalcular
 	// barycéntricas. Presupuesto acotado para no crecer sin límite en WASM.
-	triSpans       map[claveTriangulo][]uint32
+	triSpans        map[claveTriangulo][]uint32
 	spanPresupuesto int
 }
 
@@ -80,20 +82,22 @@ type claveTriangulo struct {
 
 func nuevoEstadoHLE() EstadoHLE {
 	return EstadoHLE{
-		GLPunteros:   make(map[string]uint32),
-		GLTamano:     make(map[string]uint32),
-		VBODatos:     make(map[uint32][]byte),
-		Matriz:       matrizIdentidad(),
-		Proyeccion:   matrizIdentidad(),
-		Ancho:        320,
-		Alto:         480,
-		Framebuffer:  make([]byte, 320*480*4),
-		Texturas:     make(map[uint32][]byte),
-		Clases:       make(map[uint32]string),
-		Metodos:      make(map[string]map[string]uint32),
-		Instancias:   make(map[uint32]string),
-		SiguienteObj: 0x4000,
-		Selectores:   make(map[string]int),
+		GLPunteros:      make(map[string]uint32),
+		GLTamano:        make(map[string]uint32),
+		VBODatos:        make(map[uint32][]byte),
+		Matriz:          matrizIdentidad(),
+		Proyeccion:      matrizIdentidad(),
+		Ancho:           320,
+		Alto:            480,
+		Framebuffer:     make([]byte, 320*480*4),
+		TriangulosFrame:   make([]float32, 0, 2048*7),
+		triangulosStaging: make([]float32, 0, 2048*7),
+		Texturas:        make(map[uint32][]byte),
+		Clases:          make(map[uint32]string),
+		Metodos:         make(map[string]map[string]uint32),
+		Instancias:      make(map[uint32]string),
+		SiguienteObj:    0x4000,
+		Selectores:      make(map[string]int),
 		// registerDefaults: la app registra la dificultad; Apple devuelve 0
 		// para cualquier clave no registrada.
 		Defaults: map[string]uint32{

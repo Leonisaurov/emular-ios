@@ -4575,6 +4575,39 @@
   evidencia de dispositivo. Queda registrado como límite de fidelidad, no
   como fallo ya resuelto.
 
+### 2026-11-30 42:00 — Documentación pública y visualización real en la web
+- Objetivo: el usuario no dispone de iPhone; buscar documentación legal en
+  internet y hacer visibles en la página los logros y la geometría real.
+- Hecho: se consultó documentación pública (sin leer código fuente externo,
+  según AGENTS): el *Bullet User Manual* describe `btDbvtBroadphase` como
+  dos ÁRBOLes (dinámico/fijo), pares persistentes y `stepSimulation`; la
+  referencia de la estructura `btDbvtBroadphase` documenta `m_deferedcollide`
+  («defer dynamic/static collision to collide call»), campo que corresponde a
+  `[bp+0x99]`; el listado público de la SIO2 SDK Free Edition documenta su
+  licencia (Uso permitido con atribución, sin eludir DRM). No se ha obtenido
+  ni leído código externo. Se anota que no hay dispositivo de validación y
+  que la vía restante es documental/ingeniería inversa local.
+  En la web se añadieron dos pestañas: **MALLA REAL** dibuja los 24 triángulos
+  reales que la app envió a OpenGL (capture en `EstadoHLE.TriangulosFrame`,
+  expuesta por `motor.geometria()`), con colores por índice y el marcador de
+  `Sphere003` proyectado con las matrices reales (`motor.bola()`); y
+  **MÉTRICAS** muestra 42038 px, hash FNV, posición de la bola, el cambio
+  42038→60261 px por toque, 2,39× a 30 M, ~2,2 s CPU y gates verdes. Se
+  añadió `scripts/cdp-web-check.mjs` como verificación de extremo a extremo.
+- Comando: `websearch` (Bullet manual / btDbvtBroadphase / SIO2 SDK license);
+  `node --check web/arranque.js`; `make verificar`;
+  `node scripts/cdp-web-check.mjs http://127.0.0.1:8766/ /data/home/Develop/.tmp/ios/web-malla2.png`;
+  `node scripts/cdp-ui-draw.mjs http://127.0.0.1:8766/`.
+- Salida: `cdp-web-check` → `"triangulos": 24`, `"dibujados": 13516`,
+  `"estado": {"pixeles":42038, "trama":"0929D18E4F0C0285", "pasos":9999981}`,
+  `"ok": true`; captura visual con malla alámbrica coloreada y punto rojo de
+  la bola. `cdp-ui-draw` → `"metInteraccion": "42038 → 60261 px"`,
+  `"cambioVisible": true`, `"ok": true`. `make verificar` en verde.
+- Estado: HECHO con la página actualizada y verificada; se corrige la
+  apariencia anterior de «mancha gris» sin inventar píxeles: el framebuffer
+  canónico sigue siendo el real y la malla es otra vista de los mismos
+  triángulos. El frente de colisiones nativas sigue abierto.
+
 ### 2026-11-30 36:45 — Servidor de desarrollo reiniciado en 8766
 - Objetivo: reiniciar el servidor de vista previa del proyecto.
 - Hecho: el primer reinicio siguió el §4 de `AGENTS.md` (puerto fijo 8765) y

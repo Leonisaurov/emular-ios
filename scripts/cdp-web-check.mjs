@@ -1,0 +1,89 @@
+// Verifica que la página sirve el último motor js/wasm y que las vistas
+// nuevas (malla real y métricas) muestran datos leídos del emulador.
+// Uso: node scripts/cdp-web-check.mjs [url] [captura.png]
+import { writeFileSync } from 'node:fs';
+const url = process.argv[2] || 'http://127.0.0.1:8765/';
+const captura = process.argv[3] || '';
+
+const targets = await (await fetch('http://127.0.0.1:9222/json/list')).json();
+const page = targets.find((t) => t.type === 'page');
+if (!page) throw new Error('No hay target de tipo page en 9222/json/list');
+
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+const pending = new Map();
+let seq = 0;
+ws.addEventListener('message', (e) => {
+  const m = JSON.parse(e.data);
+  if (m.id && pending.has(m.id)) {
+    pending.get(m.id)(m);
+    pending.delete(m.id);
+  }
+});
+await new Promise((resolve, reject) => {
+  ws.addEventListener('open', resolve, { once: true });
+  ws.addEventListener('error', reject, { once: true });
+});
+const send = (method, params = {}) => new Promise((resolve, reject) => {
+  const id = ++seq;
+  pending.set(id, (m) => (m.error ? reject(new Error(JSON.stringify(m.error))) : resolve(m.result)));
+  ws.send(JSON.stringify({ id, method, params }));
+});
+const evaluar = async (expression) => {
+  const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+  if (r.exceptionDetails) {
+    throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text || 'excepción');
+  }
+  return r.result.value;
+};
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+await send('Page.navigate', { url });
+await esperar(1800);
+await evaluar(`document.getElementById('btn-ir-ipa').click()`);
+await evaluar(`document.getElementById('btn-cargar-ipa-ref').click()`);
+await esperar(2200);
+await evaluar(`document.getElementById('btn-dibujar-ipa').click()`);
+
+let estado = null;
+for (let i = 0; i < 30; i++) {
+  await esperar(700);
+  estado = await evaluar(`(() => { const s = window.NucleoMotor ? JSON.parse(window.NucleoMotor.estado()) : null;
+    return s ? { pixeles: s.pixeles, trama: s.trama_hash_hex, pasos: s.pasos } : null; })()`);
+  if (estado && estado.pixeles > 0) break;
+}
+
+await evaluar(`document.getElementById('tab-malla').click()`);
+await esperar(400);
+const malla = await evaluar(`(() => {
+  const c = document.getElementById('malla-frame');
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let dibujados = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i] > 40 || d[i + 1] > 40 || d[i + 2] > 40) dibujados++;
+  }
+  const geo = JSON.parse(window.NucleoMotor.geometria());
+  const bola = JSON.parse(window.NucleoMotor.bola());
+  return { etiqueta: document.getElementById('malla-estado').textContent,
+           dibujados, triangulos: geo.n, bola };
+})()`);
+
+if (captura) {
+  const shot = await send('Page.captureScreenshot', { format: 'png' });
+  writeFileSync(captura, Buffer.from(shot.data, 'base64'));
+}
+
+await evaluar(`document.getElementById('tab-metricas').click()`);
+await esperar(200);
+const metricas = await evaluar(`(() => {
+  const ids = ['met-render', 'met-trama', 'met-bola', 'met-interaccion', 'met-render'];
+  const salida = {};
+  for (const id of ids) salida[id] = document.getElementById(id).textContent;
+  return salida;
+})()`);
+
+const version = await evaluar(`document.getElementById('ipa-estado').textContent`);
+const ok = !!estado && estado.pixeles > 0 && malla.triangulos > 0 && malla.dibujados > 500 &&
+  metricas['met-render'].indexOf('px') >= 0;
+console.log(JSON.stringify({ url, version, estado, malla, metricas, ok }, null, 2));
+ws.close();
+if (!ok) process.exitCode = 1;

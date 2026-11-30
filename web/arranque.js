@@ -325,6 +325,73 @@
     }
   }
 
+  // Dibuja la malla alámbrica con los triángulos reales que la app envió a
+  // OpenGL. No sustituye al framebuffer: es otra vista del mismo estado.
+  var ultimaMalla = "";
+  function pintarMalla(estado) {
+    var lienzo = el("malla-frame");
+    var etiqueta = el("malla-estado");
+    if (!lienzo || !motor || typeof motor.geometria !== "function") return;
+    setText("met-render", (estado.pixeles || 0) + " px");
+    setText("met-trama", estado.trama_hash_hex || ((estado.trama_hash || 0) >>> 0).toString(16).toUpperCase());
+    if (typeof motor.bola === "function") {
+      var pos = JSON.parse(motor.bola());
+      setText("met-bola", pos.x.toFixed(2) + ", " + pos.y.toFixed(2) + ", " + pos.z.toFixed(2));
+    }
+    var clave = (estado.trama_hash_hex || "") + ":" + (estado.pixeles || 0);
+    if (clave === ultimaMalla) return;
+    ultimaMalla = clave;
+    var crudo = motor.geometria();
+    if (typeof crudo !== "string" || crudo.indexOf("error:") === 0) return;
+    var geo = JSON.parse(crudo);
+    if (!geo.datos || !geo.n) {
+      if (etiqueta) etiqueta.textContent = "sin geometría todavía";
+      return;
+    }
+    var binario = atob(geo.datos);
+    var bytes = new Uint8Array(binario.length);
+    for (var k = 0; k < binario.length; k++) bytes[k] = binario.charCodeAt(k);
+    var triangulos = new Float32Array(bytes.buffer);
+    var ctx = lienzo.getContext("2d");
+    if (!ctx) return;
+    var W = lienzo.width, H = lienzo.height, sx = W / 358, sy = H / 247;
+    ctx.fillStyle = "#060b0f";
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "rgba(120,160,190,.10)";
+    ctx.lineWidth = 1;
+    for (var gx = 0; gx <= W; gx += 40) {
+      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+    }
+    for (var gy = 0; gy <= H; gy += 40) {
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+    }
+    for (var t = 0; t < geo.n; t++) {
+      var o = t * 7;
+      var indice = triangulos[o + 6];
+      var hsl = "hsl(" + Math.round((indice * 37) % 360) + ",70%,62%)";
+      ctx.strokeStyle = hsl;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(triangulos[o] * sx, triangulos[o + 1] * sy);
+      ctx.lineTo(triangulos[o + 2] * sx, triangulos[o + 3] * sy);
+      ctx.lineTo(triangulos[o + 4] * sx, triangulos[o + 5] * sy);
+      ctx.closePath();
+      ctx.stroke();
+    }
+    if (typeof motor.bola === "function") {
+      var bola = JSON.parse(motor.bola());
+      if (bola && bola.px !== undefined) {
+        ctx.fillStyle = "#ff6b6b";
+        ctx.beginPath();
+        ctx.arc(bola.px * sx, bola.py * sy, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#ffd0d0";
+        ctx.stroke();
+      }
+    }
+    if (etiqueta) etiqueta.textContent = geo.n + " triángulos reales · " + (estado.pixeles || 0) + " px dibujados";
+  }
+
   function aplicarEstado(texto) {
     if (!texto) return;
     if (texto.indexOf("error:") === 0) { fallar(texto); return; }
@@ -342,6 +409,7 @@
     pintarContadores(estado);
     pintarMarcos(estado);
     pintarTrama(estado);
+    pintarMalla(estado);
     setText(ID_ENGINE_STATE, "js/wasm · " + estado.modo + " · " + estado.estado);
     var led = el(ID_ENGINE_LED);
     if (led) {
@@ -580,7 +648,15 @@
           fallar(enviado);
           return;
         }
-        aplicarEstado(motor.ejecutar(200000));
+        var antesPx = estado && estado.pixeles;
+        var respuesta = motor.ejecutar(200000);
+        aplicarEstado(respuesta);
+        try {
+          var despuesEstado = JSON.parse(respuesta);
+          if (antesPx && despuesEstado.pixeles !== antesPx) {
+            setText("met-interaccion", antesPx + " → " + despuesEstado.pixeles + " px");
+          }
+        } catch (e) { /* el estado ya se validó en aplicarEstado */ }
         logLine("UI", "toque " + Math.round(p.x) + "," + Math.round(p.y) + " -> app");
       });
       marco.addEventListener("pointermove", function (evento) {

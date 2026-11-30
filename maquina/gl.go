@@ -101,6 +101,11 @@ func (e *EstadoHLE) glClear(mascara uint32) {
 	}
 	// Un color-buffer clear reinicia el lienzo: la deduplicación de
 	// triángulos sólo es válida dentro de un mismo cuadro.
+	// La malla terminada se publica al limpiar; el cuadro en curso se
+	// acumula aparte para no perder la última geometría completa.
+	if len(e.triangulosStaging) > 0 {
+		e.TriangulosFrame, e.triangulosStaging = e.triangulosStaging, e.TriangulosFrame[:0]
+	}
 	if len(e.triVistas) > 0 {
 		clear(e.triVistas)
 	}
@@ -218,6 +223,13 @@ func (e *EstadoHLE) triangulo(ax, ay, bx, by, cx, cy float32) {
 	clave := claveTriangulo{
 		x0, y0, x1, y1, x2, y2,
 		uint32(c[0]) | uint32(c[1])<<8 | uint32(c[2])<<16 | uint32(c[3])<<24,
+	}
+	// La malla se expone al debugger antes de deduplicar: es geometría real
+	// enviada por la app, no una reconstrucción hecha en la UI.
+	if len(e.triangulosStaging) < 2048*7 {
+		e.triangulosStaging = append(e.triangulosStaging,
+			float32(x0), float32(y0), float32(x1), float32(y1), float32(x2), float32(y2),
+			float32(len(e.triangulosStaging)/7))
 	}
 	// Deduplicación dentro del cuadro: repetir un triángulo con el mismo
 	// color es idempotente siempre que entre las dos copias no haya cambiado

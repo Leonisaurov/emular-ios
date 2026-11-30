@@ -5402,6 +5402,39 @@
   `templateRender` en 0xDE78/0xDE90 para comparar el valor calculado en
   0xDED4 contra el del arnés. No se afirma emulación completa.
 
+### 2026-11-30 61:00 — Alerta nativa lograda en la web: el enganche se perdía al cargar
+- Objetivo: comparar la rama 0xDE90/0xDED4 y hacer que la web produzca la
+  alerta nativa.
+- Hecho: los contadores de diagnóstico demostraron que la rama **sí se
+  ejecuta igual** en arnés y navegador: `de90=9 val=0 ded4=9 r2=999
+  r3=4294967 r4=0xAFFBC ded8=9 dedc=9` en el arnés y `de90=41 ... dedc=41`
+  en la web. El problema no era la rama: `motor.prepararPartida()` activaba
+  `ActivarMetaAuto()` sobre la máquina **anterior**, y `cargarIPA` crea una
+  máquina nueva, que nacía sin el enganche. Se fijó con la bandera
+  `partidaPreparada` y se aplica `ActivarMetaAuto()` justo después de
+  `maquina.Nueva`. Con eso `Paso` invoca `level_end_check` en la ventana de
+  `_level_time>0` y la web muestra **`alerta=7`**, la misma alerta nativa
+  ya medida en `ipaejecutar`. `arranque.js` refleja el valor en
+  `met-interaccion` (`meta · alerta 7`) y `cdp-ui-draw` acepta la alerta
+  como consecuencia válida cuando la bola se detiene tras la meta.
+- Comando: `IOS_DUMP_RAMA2=1 ... | grep DIAGRAMA`; CDP con
+  `NucleoMotor.diagRama()`, `tiempoNivel()`, `alerta()`;
+  `node scripts/cdp-web-check.mjs '.../?partida=1'`;
+  `node scripts/cdp-ui-draw.mjs '.../?partida=1'`; `make verificar`;
+  medición interleavada a 30 M.
+- Salida: web `diag="de90=41 val=1 ded4=1 r2=999 r3=4294967 r4=0xAFFBC
+  ded8=1 dedc=1"`, `alerta="7"`, `tiempo="0,4294967,1"`,
+  `met-interaccion="meta · alerta 7"`.
+  `cdp-web-check` modo partida `ok:true`, `42038 px · trama
+  0929D18E4F0C0285`, 24 triángulos; `cdp-ui-draw` modo partida `ok:true`,
+  `alerta:"7"`, `cambioVisible:true`; gates canónicos en verde;
+  `make verificar` en verde. Interleavado a 30 M: base `3,74 s`, actual
+  `1,99 s` → **1,88×**.
+- Estado: HECHO. La web ya produce la alerta nativa del juego por la ruta
+  real, sin escribir `_level_time` ni la alerta a mano. Siguen sin aparecer
+  contactos nativos bola/suelo y no hay validación en dispositivo; no se
+  afirma emulación completa.
+
 
 
 

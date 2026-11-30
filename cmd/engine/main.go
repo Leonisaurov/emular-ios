@@ -26,6 +26,7 @@ const tamanoMemoria uint32 = 0x10000
 
 var maq *maquina.Maquina
 var planificador *maquina.Planificador
+var partidaPreparada bool
 
 func main() {
 	// La web no tiene variables de entorno: sin esta ruta la física del IPA
@@ -94,6 +95,9 @@ func main() {
 			tamano = 0x10000
 		}
 		maq = maquina.Nueva(tamano)
+		if partidaPreparada {
+			maq.ActivarMetaAuto()
+		}
 		if err := maq.Cargar(datos); err != nil {
 			return "error: " + err.Error()
 		}
@@ -315,7 +319,10 @@ func main() {
 		maquina.MarcarBienvenidaVista()
 		maquina.ActivarReloj()
 		cpu.ActivarVFPDoble()
-		maq.ActivarMetaAuto()
+		partidaPreparada = true
+		if maq != nil {
+			maq.ActivarMetaAuto()
+		}
 		return "listo"
 	}))
 	// jugar entra en la partida: reinicia la máquina ya cargada con el reloj
@@ -349,6 +356,10 @@ func main() {
 			return "error: llamada no entregada"
 		}
 		return fmt.Sprintf("alerta=%d", maq.Memoria.Leer32(0xBDC00))
+	}))
+	motor.Set("diagRama", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		a, v, b, r2, r3, r4, d8, dc := maq.DiagnosticoRama()
+		return fmt.Sprintf("de90=%d val=%d ded4=%d r2=%d r3=%d r4=0x%X ded8=%d dedc=%d", a, v, b, r2, r3, r4, d8, dc)
 	}))
 	motor.Set("tiempoNivel", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		if maq.Memoria.Tamano() <= 0x100000 {

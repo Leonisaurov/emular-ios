@@ -108,6 +108,8 @@ const log = await evaluar(`document.getElementById('boot-log') ? document.getEle
 const despuesEstado = await evaluar(`JSON.parse(window.NucleoMotor.estado())`);
 const bolaDespues = await evaluar(`(() => { const m = window.NucleoMotor;
   return m && m.bola ? JSON.parse(m.bola()) : null; })()`);
+const alerta = await evaluar(`(() => { const m = window.NucleoMotor;
+  return m && m.alerta ? m.alerta() : "0"; })()`);
 const toqueEntregado = log.includes('[UI] toque');
 const avanzo = despuesEstado.pasos - estado.pasos;
 const cambioVisible = despues.vivos !== antes.vivos;
@@ -123,10 +125,10 @@ console.log(JSON.stringify({
   url, carga, estado, antes, despues, ipaEstado: texto,
   metInteraccion, entradaAntes, entradaDurante, entradaDespues, bolaAntes, bolaDespues,
   marcadorVisible, marcadorDespuesEspera, inclinacionResponde,
-  inclinacionVuelveACero, cambioVisible, bolaResponde,
+  inclinacionVuelveACero, cambioVisible, bolaResponde, alerta,
   toqueEntregado, avanzoPasos: avanzo, bajoPuntero, log: log.slice(-200), errores,
   ok: !!estado && estado.pixeles > 0 && antes.vivos > 0 && toqueEntregado && avanzo > 0 &&
     inclinacionResponde && inclinacionVuelveACero && marcadorVisible && marcadorDespuesEspera &&
-    cambioVisible && bolaResponde && errores.length === 0,
+    cambioVisible && (bolaResponde || Number(alerta) > 0) && errores.length === 0,
 }, null, 2));
 ws.close();

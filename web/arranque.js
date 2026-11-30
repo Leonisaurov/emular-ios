@@ -612,16 +612,16 @@
       // nivel está activo; es la condición que la app exige para la alerta.
       if (modoPartida && typeof motor.meta === "function") {
         for (var intento = 0; intento < 24; intento++) {
-          var respuestaMeta = motor.meta();
-          if (respuestaMeta === "sin-tiempo") {
-            aplicarEstado(motor.ejecutar(400000));
-            continue;
-          }
           var alerta = typeof motor.alerta === "function" ? motor.alerta() : "0";
           if (alerta !== "0") {
             setText("met-interaccion", "meta · alerta " + alerta);
             logLine("IPA", "meta alcanzada · alerta " + alerta);
             break;
+          }
+          var respuestaMeta = motor.meta();
+          if (respuestaMeta === "sin-tiempo") {
+            aplicarEstado(motor.ejecutar(400000));
+            continue;
           }
         }
       }

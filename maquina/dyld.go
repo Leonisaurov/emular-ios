@@ -75,6 +75,13 @@ func ActivarReloj() { relojHLE = true }
 // pasos, así que sondearla desde JavaScript la pierde casi siempre.
 func (m *Maquina) ActivarMetaAuto() { m.metaAuto = true; m.metaHecha = false }
 
+// DiagnosticoRama devuelve contadores y registros de la rama de
+// templateRender que escribe _level_time, para comparar arnés y navegador.
+func (m *Maquina) DiagnosticoRama() (uint32, uint32, uint32, uint32, uint32, uint32, uint32, uint32) {
+	return m.diagDe90, m.diagDe90Val, m.diagDed4, m.diagDed4R2, m.diagDed4R3,
+		m.diagDed4R4, m.diagDed8, m.diagDedc
+}
+
 const svcScanf uint32 = 0x303
 const svcVertexGroup uint32 = 0x306
 const svcOvInfo uint32 = 0x307

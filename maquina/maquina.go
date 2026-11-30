@@ -209,6 +209,9 @@ type Maquina struct {
 	metaAuto      bool    // entregar la ruta nativa de meta cuando el reloj de nivel está activo
 	metaHecha     bool
 
+	diagDe90, diagDed4, diagDed8, diagDedc          uint32
+	diagDe90Val, diagDed4R2, diagDed4R3, diagDed4R4 uint32
+
 	AcelX, AcelY     float32 // vector del acelerómetro entregado a la app
 	GiroX, GiroY     float32 // velocidad angular del sensor de dispositivo emulado
 	IndicesSiguiente uint32  // asignador de buffers de índices del nivel
@@ -556,6 +559,22 @@ func (m *Maquina) Paso() error {
 		m.llamada = nil
 	}
 	pcAntes := m.Registros.R[15]
+	if m.Imagen.Modo != "aarch64" {
+		if pcAntes == 0xDE90 {
+			m.diagDe90++
+			m.diagDe90Val = m.Memoria.Leer32(m.Registros.R[5])
+		}
+		if pcAntes == 0xDED4 {
+			m.diagDed4++
+			m.diagDed4R2, m.diagDed4R3, m.diagDed4R4 = m.Registros.R[2], m.Registros.R[3], m.Registros.R[4]
+		}
+		if pcAntes == 0xDED8 {
+			m.diagDed8++
+		}
+		if pcAntes == 0xDEDC {
+			m.diagDedc++
+		}
+	}
 	thumbAntes := m.CPU.Thumb
 	var err error
 	if m.Imagen.Modo == "aarch64" {

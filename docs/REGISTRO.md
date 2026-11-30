@@ -3794,6 +3794,29 @@
   El frente del NaN sigue abierto; no se ha alcanzado la emulación
   completa. Se conservan PNG 42038, optimización y gates verdes.
 
+### 2026-11-30 28:15 — Corrección mayor: 0x875C es update_camera, no física
+- Objetivo: verificar la identidad de la función donde ocurre 20/0.
+- Hecho: la tabla de símbolos muestra `0x875C = update_camerav`, es
+  decir la división `s6=0 → 20/0 → +Inf → +Inf/+Inf=NaN` ocurre en el
+  **cálculo de cámara**, no en la física del cuerpo. Además `0x37D8`
+  (que yo había tomado por una inicialización con valores finitos)
+  pertenece a `btKinematicCharacterController::computeReflectionDirection`
+  (0x35E8), y `0x3DB8` es `btRigidBody::setupRigidBody`, no la creación
+  del cuerpo. Mi interpretación previa de esas direcciones era errónea:
+  confundí `0x37D8` con `0x377D8` y atribuí código de cámara al cuerpo.
+  Queda corregido. El NaN de la velocidad del cuerpo se origina en la
+  cadena del filtro del acelerómetro (0x2E54), no en esas rutas.
+- Comando: `scripts/simbusca.py ... 'sio2|update|Physic' | grep 0x00008`;
+  `scripts/simbusca.py ... 'bt' | ... 0x3000..0x3c00`.
+- Salida: `0x0000875C __Z13update_camerav`; `0x00008DC4 update_physicsv`;
+  `0x3DB8 btRigidBody::setupRigidBody`. Sin alerta.
+- Estado: HECHO con corrección de errores propios de identificación,
+  **sin alerta**. El frente del NaN de velocidad sigue abierto en el
+  filtro del acelerómetro; hace falta un enfoque nuevo, no más
+  delimitación sobre rutas mal identificadas. Se conservan PNG 42038,
+  optimización y gates verdes.
+
+
 
 ### 2026-11-30 27:45 — Cacheo de sondas nuevas y medición bajo carga
 - Objetivo: comprobar que las sondas añadidas en los últimos turnos no

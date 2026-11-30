@@ -381,6 +381,12 @@ func main() {
 			}
 			fmt.Printf("\n")
 		}
+		if pc == 0x377CC && dbgReloj && roturasVistas < 400 {
+			r1v := m.Registros.R[1]
+			fmt.Printf("ADDBRANCH paso=%d r1=0x%X r3=0x%X r1_28=0x%X r0=0x%X\n",
+				i, r1v, m.Registros.R[3], m.Memoria.Leer32(r1v+0x28), m.Registros.R[0])
+			roturasVistas++
+		}
 		if pc == 0xCCD0 && dbgReloj && roturasVistas < 400 {
 			fmt.Printf("RELOJ2 paso=%d r0=0x%X vf14=0x%X\n", i, m.Registros.R[0], m.CPU.VF[14])
 			roturasVistas++

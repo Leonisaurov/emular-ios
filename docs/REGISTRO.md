@@ -47,12 +47,13 @@
   `z≈7.3` de 16 a 20 M) en vez de caer a `-266`. El framebuffer canónico
   sigue `42038/0x929D18E4F0C0285` y el coste medido no sube
   (2,00 s de media a 30 M frente a 1,99 s). Detalle y comandos al final.
-- **Bloqueo**: la alerta natural **no existe en el nivel 0** (su bloque no
-  llama a `level_end_check`) y no hay transición: en 85 M pasos guiados
-  `0xAFFD0` sigue en `"level0"`. `door1` es una **caja sólida** de
-  `6.452×6.452×6.533` en `(137.4,-79.3,11.9)` (`btBoxShape`), no un hueco;
-  la bola rebota. Siguiente vía: buscar el disparador real de fin de nivel
-  del nivel 0 (script `script/PK` u otro collider trigger), no la puerta.
+- **Bloqueo**: la alerta natural no se alcanza y las tres hipótesis están
+  descartadas con medición: `door1` es una caja sólida (no un hueco), no
+  hay ningún collider *trigger* (todos con `flags` 0/1) y el **par
+  bola/door1 sí existe** y llega a `processCollision`. El `.sio2` es un
+  ZIP con la carpeta `script/` vacía, así que la condición de fin de nivel
+  es lógica de app que no hemos localizado. Siguiente vía: instrumentar
+  las llamadas de la app que consultan el manifold de ese par.
   No se afirma emulación completa ni validación en dispositivo.
 - **Optimización 2026-11-30 92:00**: `motor.paso()` llamaba
   `maquina.Instantanea()` en cada paso (formatea 16 registros, desensambla
@@ -6516,6 +6517,27 @@
 - Estado: BLOQUEADO con la hipótesis descartada. Siguiente vía: buscar el
   **disparador real de fin de nivel** del nivel 0 (¿script `script/PK`?
   ¿salir de `floor1`? ¿otro collider de tipo trigger?) y no la puerta.
+
+### 2026-11-30 107:00 — El par bola/door1 sí colisiona; el nivel no termina
+- Objetivo: comprobar si el fin de nivel depende del contacto con `door1`.
+- Hecho: (1) El `.sio2` del nivel es un **ZIP anidado**; su carpeta
+  `script/` está **vacía** (no hay scripts), así que la lógica de fin de
+  nivel vive en la app. (2) Ningún cuerpo del nivel es un *trigger*: los
+  19 cuerpos tienen `flags=0x1` (estáticos) o `0x0`; las puertas son
+  dinámicas con `inv=0.0001` (masa 10.000) y `btBoxShape`. (3) El par
+  **bola↔door1 sí existe** y llega a `btBoxBoxCollisionAlgorithm::
+  processCollision` (0x3ED7C):
+  `DOORPAIR paso=40108084 bola=124.24,-71.42,18.11`, repetido hasta
+  70 M. Aun así el nivel no termina y `0xAFFD0` sigue en `"level0"`.
+- Comando: `zipfile` sobre `level0.sio2` (listado anidado);
+  `IOS_DUMP_FLAGS=1 ... | grep '^BFLAGS'`; `IOS_DUMP_DOORPAIR=1
+  IOS_AUTOGIRO=0.14 ... 70000000 | grep '^DOORPAIR'`.
+- Salida: `script/` vacío; `BFLAGS body=0xCB64C0 ... flags=0x0 inv=0.0001`;
+  los `DOORPAIR` de arriba.
+- Estado: BLOQUEADO con las tres hipótesis descartadas (puerta-hueco,
+  trigger físico, contacto). Lo que falta es la **condición de app** que
+  convierte ese contacto en fin de nivel, y no hay script en el nivel que
+  la declare.
 
 
 

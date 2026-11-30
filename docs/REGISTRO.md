@@ -47,14 +47,13 @@
   `z≈7.3` de 16 a 20 M) en vez de caer a `-266`. El framebuffer canónico
   sigue `42038/0x929D18E4F0C0285` y el coste medido no sube
   (2,00 s de media a 30 M frente a 1,99 s). Detalle y comandos al final.
-- **Bloqueo**: la alerta natural **no existe en el nivel 0**: `0xAFFD0`
-  vale `0xA1194` = `"level0"`, la cadena de `level_handler` entra en el
-  bloque del nivel 0 (0xA170–0xA678) y ese bloque **no llama** a
-  `level_end_check`; los 8 sitios (0xA7F4 y siguientes) son de
-  `"level1"`…`"level6"`. La alerta sólo puede verse tras la transición a
-  un nivel superior (entrar en una puerta). Siguiente vía: qué pone
-  `0xAFFD0 = "level1"`. No se afirma emulación completa ni validación en
-  dispositivo.
+- **Bloqueo**: la alerta natural **no existe en el nivel 0** (su bloque no
+  llama a `level_end_check`) y no hay transición: en 85 M pasos guiados
+  `0xAFFD0` sigue en `"level0"`. `door1` es una **caja sólida** de
+  `6.452×6.452×6.533` en `(137.4,-79.3,11.9)` (`btBoxShape`), no un hueco;
+  la bola rebota. Siguiente vía: buscar el disparador real de fin de nivel
+  del nivel 0 (script `script/PK` u otro collider trigger), no la puerta.
+  No se afirma emulación completa ni validación en dispositivo.
 - **Optimización 2026-11-30 92:00**: `motor.paso()` llamaba
   `maquina.Instantanea()` en cada paso (formatea 16 registros, desensambla
   y crea dos mapas); ahora usa `maquina.Terminada()`. Medido por CDP:
@@ -6495,6 +6494,28 @@
   natural sólo puede verse tras la transición al nivel 1 (entrar en una
   puerta), no en el nivel 0. Siguiente vía: ver qué escritura pone
   `0xAFFD0 = "level1"` (transición) y qué la dispara.
+
+### 2026-11-30 106:00 — `door1` es una caja sólida, no un hueco
+- Objetivo: reproducir la transición a `"level1"` metiendo la bola en
+  `door1`.
+- Hecho: con 85 M pasos de guiado en lazo cerrado, `0xAFFD0` cambia **una
+  sola vez** (a `"level0"`, `pc=0xBEA8`): no hay transición de nivel. El
+  descriptor es la estructura del nivel (`+0` = nombre `"level0"`, `+8` =
+  `"object/Sphere003"`). Además, el cuerpo físico de `door1` es
+  `0xCB64C0` en `(137.36,-79.292,11.886)` con shape `0xCB63B0`, vtable
+  **`btBoxShape`** (0xAD970) y dimensiones `6.452 × 6.452 × 6.533`: una
+  caja sólida de ~6,5 unidades. La bola rebota en ella; no hay "hueco"
+  donde entrar. La hipótesis de "guiar la bola al hueco de la puerta" era
+  incorrecta.
+- Comando: `IOS_WATCH_VAR=0xAFFD0 IOS_AUTOGIRO=0.14 ... 85000000 | grep
+  '^VAR|pasos='`; `IOS_DOOR_BODY=1 ... 12100000 | grep '^DOOR'`.
+- Salida: `VAR pc=0xBEA8 de=0xA1284 a=0xA1194` (una sola, al arrancar) y
+  `pasos=84999999 ... error=`; `DOORBODY cuerpo=0xCB64C0
+  loc=137.36,-79.292,11.886496 shape=0xCB63B0 flags=0x0`;
+  `DOORSHAPE vt=0xAD970 dims=6.452,6.452,6.533`.
+- Estado: BLOQUEADO con la hipótesis descartada. Siguiente vía: buscar el
+  **disparador real de fin de nivel** del nivel 0 (¿script `script/PK`?
+  ¿salir de `floor1`? ¿otro collider de tipo trigger?) y no la puerta.
 
 
 

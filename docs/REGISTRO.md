@@ -5592,6 +5592,27 @@
   de colisión carga el menú y por qué no incluye el suelo bajo
   `(0,0,16.5)`.
 
+### 2026-11-30 69:00 — El nivel sí carga sus 19 cuerpos; falta el contacto
+- Objetivo: comprobar qué geometría de colisión carga el menú/nivel 0.
+- Hecho: `loadlevel` (0xBED8) y `enterlevel` (0x8BD14) no se ejecutan en
+  este escenario, pero el volcado de `addRigidBody` (0x55CD8) muestra que
+  se añaden **19 cuerpos** en el paso 9,5 M: los 8 `door*`, `dfgdsgdfgg`,
+  `dsfasdffs`, `floor1..4`, `obst1`, `ramp1/2`, `sdfasf` y `Sphere003`.
+  Leyendo el origen del `btTransform` en `+0x34..+0x3C` (no en `+0x30`),
+  el cuerpo de la bola arranca en `(-8.276,-8.658,13.344)`, exactamente el
+  `l()` del nivel, y `floor1` en `(45.493,-15.858,-1.231)` con
+  `di(97.95,69.94,6.443)` (techo de colisión en `z≈5`). El punto de menú
+  `(0,0,16.5)` queda 11,5 unidades por encima de ese techo, así que la
+  geometría **sí existe**; el fallo está en el tramo de caída/contacto, no
+  en la carga. Sondas revertidas.
+- Comando: `IOS_DUMP_BODIES=1 ... | grep '^BODY\|^COBJ'`; extracción de
+  `level0.sio2`; `make verificar`.
+- Salida: 19 líneas `BODY` y 19 `COBJ`, con `body=0xCBBD90 shape=0xCBBC80`
+  para la bola y `body=0xCB93E0` para `floor1`; `make verificar` en verde.
+- Estado: HECHO con la carga de geometría descartada como causa. Siguiente
+  vía: instrumentar los pares después del reinicio (paso > 9,85 M) para ver
+  si el par bola/`floor1` se crea y por qué el manifold sigue vacío.
+
 
 
 

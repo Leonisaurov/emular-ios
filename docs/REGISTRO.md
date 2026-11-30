@@ -5736,6 +5736,27 @@
   durante el recorrido con el proxy de la bola para ver por qué el test
   AABB del `floor1` no llega a crear el par.
 
+### 2026-11-30 76:00 — Process no ve bola/floor1: el AABB salta sobre el suelo
+- Hecho: se instrumentó `btDbvtTreeCollider::Process` (0x535B0) buscando
+  los punteros de proxy de la bola (`0xCBBFB0`) y `floor1` (`0xCB9600`)
+  en los primeros 0x40 bytes de cada nodo. En 13 M pasos **no aparece
+  ninguna llamada** con esos nodos. Es decir, el test AABB previo
+  (`Intersect`, 0x47234) nunca da positivo para el par. Los pares de la
+  bola con las puertas se crean a intervalos de ~100 k a 1 M pasos
+  (10.030, 10.135, 10.203 M), mientras el AABB de la bola baja de
+  `z≈18` a `z≈-10` en ese tramo: el AABB **salta por encima del suelo**
+  entre actualizaciones, de modo que nunca coincide con
+  `floor1 z∈[-7.67,5.21]`. No es el árbol ni los filtros, sino la
+  frecuencia de actualización del AABB de la bola. Sondas revertidas.
+- Comando: `IOS_DUMP_PROC=1 ... | grep -E '^PROC|n0\+'`;
+  `IOS_DUMP_PAIRS=1 ...`; `make verificar`.
+- Salida: sin `PROC` para `0xCBBFB0`/`0xCB9600`; pares de bola con puertas
+  cada 100 k-1 M pasos; `make verificar` en verde.
+- Estado: HECHO con el foco en la cadencia de `setAabb` de la bola.
+  Siguiente vía: instrumentar `setAabb` (0x52DEC) para la bola y medir el
+  intervalo entre actualizaciones y la secuencia de Z; corregir esa
+  cadencia nativa para que no salte el suelo.
+
 
 
 

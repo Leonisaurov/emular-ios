@@ -47,15 +47,14 @@
   `z≈7.3` de 16 a 20 M) en vez de caer a `-266`. El framebuffer canónico
   sigue `42038/0x929D18E4F0C0285` y el coste medido no sube
   (2,00 s de media a 30 M frente a 1,99 s). Detalle y comandos al final.
-- **Bloqueo**: la alerta natural sigue sin dispararse. El crash de
-  `btDbvtBroadphase::collide` está **resuelto**: la causa era que
-  `___modsi3`/`___divsi3`/`___udivsi3`/`___umodsi3` estaban sin
-  implementar (mapeados a `SvcTick`) y el módulo devolvía el dividendo,
-  con lo que el índice de par salía 3-5 sobre 3 pares. Con los helpers
-  implementados la ejecución llega a 70-80 M pasos sin error y la bola
-  llega a la vertical de `door1`; `show_alert` no cambia porque falta la
-  condición de disparo del juego. No se afirma emulación completa ni
-  validación en dispositivo.
+- **Bloqueo**: la alerta natural sigue sin dispararse. El crash está
+  resuelto (`___modsi3` y compañía implementados) y la bola llega a la
+  vertical de `door1`, pero el fin de nivel se dispara por una **acción
+  del juego**: `level_end_check` sólo se invoca si `[sp+0xc]` coincide con
+  una constante en 0xA688 (despacho por acción), y ese sitio nunca se
+  alcanza. Siguiente vía: localizar la acción de `door1` en el `.sio2` y
+  su condición. No se afirma emulación completa ni validación en
+  dispositivo.
 - **Optimización 2026-11-30 92:00**: `motor.paso()` llamaba
   `maquina.Instantanea()` en cada paso (formatea 16 registros, desensambla
   y crea dos mapas); ahora usa `maquina.Terminada()`. Medido por CDP:
@@ -6423,6 +6422,31 @@
   (`(135.0,-77.3,20.4)`) pero `show_alert` no cambia, así que falta la
   condición de disparo del juego (probablemente entrar en el hueco a
   `z≈12`), no el emulador.
+
+### 2026-11-30 103:00 — El fin de nivel se dispara por acción, no por distancia
+- Objetivo: localizar el disparador del nivel 0.
+- Hecho: `level_end_check(px, py)` (0x9CC8) compara la posición de la bola
+  con sus dos argumentos (`|int(x-px)|≤69`, `|int(y-py)|≤69`) y, si pasa,
+  **anula las velocidades y el par de la bola** (`+0x130..+0x13C`), pone
+  el estado a 2 y llama a 0x8B7C: es el manejador de fin de nivel, no un
+  detector de puerta. `level_handler` (0xA0F8) **sí se ejecuta** cada
+  ~500.000 pasos, pero el sitio de llamada 0xA7F4 **nunca** se alcanza:
+  ese bloque se entra sólo si en 0xA688 un puntero de `[sp+0xc]` coincide
+  con una constante (despacho por acción/objeto). Por tanto el disparo
+  viene del **sistema de acciones del juego** (la puerta), no de un
+  sondeo de distancia; sin esa acción, `level_end_check` no se invoca.
+  También quedó fijado el layout: objeto = transform − 0x12C, física =
+  objeto + 0x110, cuerpo = física + 0x28 (0 al cargar; se crea después).
+- Comando: `IOS_DUMP_LH=1 ... | grep '^LH'`; `IOS_DUMP_DOOR=1 ... |
+  grep '^DOOR'`; `descap 0x9CC8 0x9E80`; volcado de `level_handler`
+  0xA0F8–0xB18C.
+- Salida: `LH paso=10138759 pc=0xA0F8 ...` (muchas entradas) y **ninguna**
+  con `pc=0xA7F4`; `DOOR ... obj=0xA57024 fis=0xA571E0 cuerpo=0x0` y
+  `DOOR ... obj=0xCB4460 fis=0xCB4660 cuerpo=0x0`.
+- Estado: BLOQUEADO en la acción de la puerta. Siguiente vía: localizar
+  qué acción de `door1` dispara `level_handler` (tabla de acciones del
+  `.sio2` y `sio2ActionRun`) y qué condición la activa (contacto o radio),
+  y reproducirla con el guiado.
 
 
 

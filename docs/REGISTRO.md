@@ -4836,6 +4836,25 @@
   los tipos de forma. Cambiar esa selección exigiría alterar la configuración
   de colisión de la app; queda registrado, sin falsificar el estado.
 
+### 2026-11-30 47:30 — findAlgorithm devuelve 0: tipos sin creador registrado
+- Objetivo: determinar por qué el par bola/suelo acaba con algoritmo box-box.
+- Hecho: `btCollisionDispatcher::findAlgorithm` virtual se invoca desde
+  `btHashedOverlappingPairCache::internalAddPair` (0x65248) con los tipos de
+  forma del proxy (`[proxy+0xC]`): bola `t=19`, formas `t=3,6,8,9,10,13,14,18`.
+  La llamada devuelve **0** (`alg=0x0`) para todas esas combinaciones, así que
+  el par se crea sin algoritmo propio y después hereda un puntero box-box
+  ajeno, que es el que se ejecuta en `nearCallback`. No se registró ninguna
+  combinación de tipos con creador en la configuración de esta build. No se
+  ha inventado algoritmo ni tocado tipos; sondas retiradas.
+- Comando: `scripts/descap.py ... 0x42B5C 0x42BC0`, `... 0x65194 0x652C0`;
+  `IOS_DUMP_FIND=1 ... | grep ALGO_CREAR|TIPOS`; `make verificar`.
+- Salida: `ALGO_CREAR paso=9623251 alg=0x0 p1=0xCB6C60 t1=3 p2=0xCBBFB0 t2=19`
+  (y el resto); `TIPOS ... t1=19`; `make verificar` en verde.
+- Estado: HECHO con la causa raíz del no-contacto: la tabla de creadores de
+  algoritmos del dispatcher no cubre los tipos reales del IPA. Siguiente vía:
+  identificar la configuración de colisión que la app construye y por qué no
+  registra los creadores, sin inventar un algoritmo propio.
+
 ### 2026-11-30 42:45 — Documentación oficial de SIO2: hallazgos aplicables
 - Objetivo: profundizar en documentación pública legal (sin leer código
   fuente externo) para interpretar la ruta de física del IPA.

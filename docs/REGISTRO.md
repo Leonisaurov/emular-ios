@@ -62,14 +62,15 @@
   de la caja de la bola). La penetración analítica es `0.0325`. El punto
   **coincide** con la geometría; la diferencia de 0,01 es el desfase de un
   substep.
-- **Visual 2026-11-30 117:00**: el cuadro **no** parece el juego: es un
-  polígono gris plano. Cadena identificada: el rasterizador no muestrea
-  texturas; el juego sube con `glTexSubImage2D` (no soportado); el
-  decodificador de imagen no se invoca porque `___toupper` (que pasa el
-  nombre a mayúsculas para comparar con `".JPG"`) era un no-op en el HLE;
-  y al implementarlo el JPEG **falla bajo la emulación** (la app acaba en
-  `_format_message`, 0 px), así que se revirtió. Faltan tres piezas: JPEG
-  funcional, captura de `glTexSubImage2D` y muestreo de texturas con UV.
+- **Visual 2026-11-30 118:00**: el cuadro **no** parece el juego (polígono
+  gris). Cadena medida: el rasterizador no muestrea texturas; el juego
+  sube con `glTexSubImage2D`; el decodificador de imagen no se invocaba
+  porque `___toupper` (mayúsculas para comparar con `".JPG"`) era no-op.
+  Con `toupper` arreglado el JPEG **se invoca pero se atora en libjpeg**
+  (`_read_markers` a 90 M pasos, 0 px, `Texturas=1`), y la búsqueda de
+  recursos insensible a mayúsculas no lo cambió: el búfer entregado a
+  libjpeg parece vacío (`memcpy … 0 bytes`). Cambios revertidos para
+  conservar `42038/0x929D18E4F0C0285` y los gates.
 - **Bloqueo**: la alerta natural no se alcanza y la causa está acotada a
   **diseño del juego**: el nivel 0 es el «introductory level» (App Store),
   su bloque de `level_handler` no llama a `level_end_check`, `door1` es una
@@ -6810,6 +6811,28 @@
   funcione bajo el emulador (hoy aborta), (b) capturar `glTexSubImage2D`
   (código escrito y probado, pendiente del paso a), y (c) muestreo de
   texturas con UV en el rasterizador.
+
+### 2026-11-30 118:00 — El JPEG se invoca pero se atora: búfer de imagen vacío
+- Objetivo: desbloquear la decodificación JPEG para que lleguen texturas.
+- Hecho: con `___toupper` implementado, el decodificador JPEG **sí se
+  invoca** (`sio2ImageLoadJPEG`), pero la app queda atorada dentro de
+  libjpeg: a 90 M pasos sigue en `_read_markers` (antes `_format_message`,
+  `_fill_input_buffer`, `_jpeg_destroy`), el framebuffer queda a 0 px y
+  `Texturas` no pasa de 1 (sólo la TGA por defecto). Se probó además hacer
+  la búsqueda de recursos **insensible a mayúsculas** (el juego pasa el
+  nombre a mayúsculas y iOS no distingue): no cambió. Antes ya se había
+  visto `memcpy … copiados 0 bytes`, lo que apunta a que el búfer que se
+  entrega a libjpeg está vacío. Ambos cambios se revirtieron para conservar
+  el estado verificado.
+- Comando: `IOS_BREAK_PC=0x33560` (decodificador), ejecuciones a 12/20/45/90 M
+  con `TEXTURAS`, `IOS_GOT=1`; comparación con la captura oficial.
+- Salida: `TEXTURAS n=1` y `framebuffer pixeles=0` en todos; a 90 M,
+  `pc=0x2B248 simbolo=_read_markers`. Revertido: `42038/0x929D18E4F0C0285`.
+- Estado: ABIERTO. Siguiente vía: instrumentar la entrada de
+  `sio2ImageLoadJPEG` (puntero y tamaño del búfer) y
+  `jpeg_stdio_src`/`_fill_input_buffer` para ver por qué el búfer llega a
+  0 bytes; corregir esa ruta y después capturar `glTexSubImage2D` y añadir
+  muestreo de texturas.
 
 
 

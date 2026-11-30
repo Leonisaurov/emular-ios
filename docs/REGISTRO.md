@@ -5700,6 +5700,25 @@
   AABB de cada nodo para ver en qué conjunto se insertan realmente los
   suelos, y por qué no llegan a `m_sets[1]`.
 
+### 2026-11-30 74:00 — Corrección: los suelos sí entran en m_sets[1]
+- Hecho: el volcado de `btDbvt::insert` (0x5157C) desmiente la conclusión
+  anterior. Primero se insertan todos en `tree=0x4D7F18` (`m_sets[0]`) y a
+  partir del paso 9.703.207 los estáticos se insertan en `tree=0x4D7F40`
+  (`m_sets[1]`), incluido `floor1`:
+  `INSERT paso=9708780 tree=0x4D7F40 data=0xCB9600 user=0xCB93E0
+  A=[-52.457,-85.798,-7.674..143.443,54.082,5.212]`.
+  La bola y las puertas se quedan en `m_sets[0]`. Por tanto el árbol fijo
+  **no está vacío**: los `n1=0` del recorrido anterior no eran el root del
+  set fijo, sino otro argumento. Queda descartado que falte la inserción.
+  Sondas revertidas.
+- Comando: `IOS_DUMP_INSERT=1 ... | grep '^INSERT'`; `make verificar`.
+- Salida: 19 inserciones en `0x4D7F18` y luego estáticos en `0x4D7F40`;
+  `make verificar` en verde.
+- Estado: HECHO con la inserción descartada como causa. Siguiente vía:
+  instrumentar la rama de `btDbvtBroadphase::collide` que decide ejecutar
+  los recorridos dinámico→fijo y dinámico→dinámico (`m_deferedcollide`),
+  que es donde los pares bola/suelo no se están generando.
+
 
 
 

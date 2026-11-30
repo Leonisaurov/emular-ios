@@ -5719,6 +5719,23 @@
   los recorridos dinámico→fijo y dinámico→dinámico (`m_deferedcollide`),
   que es donde los pares bola/suelo no se están generando.
 
+### 2026-11-30 75:00 — Corrección: el árbol fijo sí se recorre
+- Hecho: tras la inserción de los estáticos (paso 9.708.780) las llamadas a
+  `btDbvt::collideTTpersistentStack` ya no llevan `n1=0`:
+  `BREAK pc=0x537B8 paso=11163960 r0=0x4D7F40 r1=0xCDAE20
+  r2=0xCBAB10`. Es decir, `m_sets[1]` no está vacío y el recorrido
+  dinámico→fijo se ejecuta contra un root válido. Los `n1=0` anteriores
+  eran de antes de insertar los estáticos. Queda descartada también la
+  ausencia de recorrido. Sondas revertidas.
+- Comando: `IOS_BREAK_PC=0x537B8 ... | grep BREAK | tail`;
+  `IOS_DUMP_INSERT=1 ... | grep INSERT`; `make verificar`.
+- Salida: `r1=0xCDAE20` en pasos 11.163.960/11.167.215;
+  `make verificar` en verde.
+- Estado: HECHO con árbol e inserción descartados. Siguiente vía:
+  instrumentar `Intersect` (0x47234) y `ICollide::Process` (0x535B0)
+  durante el recorrido con el proxy de la bola para ver por qué el test
+  AABB del `floor1` no llega a crear el par.
+
 
 
 

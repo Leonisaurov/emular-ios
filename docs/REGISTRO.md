@@ -5933,6 +5933,27 @@
   comprobar si el `str`/`ldr` pre-indexado del intérprete está tocando esa
   dirección por error.
 
+### 2026-11-30 86:00 — Corrección: no hay corrupción de pila; TT estático retorna
+- Hecho: el watch de `[0x4D7F60]` (= `[sl+0x20]` con `sl=0x4D7F40`) muestra
+  una única escritura, en el paso 9.758.186 (`a=0xCDB1E0`); la base no
+  cambia. Lo que cambia es `sl` (R10):
+  `SLOG paso=11100205 sl=0x4D7F40 arr=0xCDB1E0`
+  `TTENTRY paso=11100233 r0=0x4D7F18 r1=0xCB67A0 r2=0xCBC000`
+  `SLOG paso=11100278 sl=0x4D7F18 arr=0xCDA400`
+  Es decir, la llamada TT estática **termina antes de expandir** (su par
+  root/bola no se procesa) y acto seguido empieza la llamada TT del árbol
+  dinámico, que es la que produce los pops con `0xCB67A0`. No hay
+  corrupción de pila; la hipótesis anterior era incorrecta. Sondas
+  revertidas.
+- Comando: `IOS_WATCH_ADDR=0x4D7F60 ... | grep WATCH`;
+  `IOS_DUMP_SL=1 ... | grep -E 'TTENTRY|SLOG'`; `make verificar`.
+- Salida: `WATCH paso=9758186 ... a=0xCDB1E0`; los tres `SLOG/TTENTRY`
+  anteriores; `make verificar` en verde.
+- Estado: HECHO con pila descartada. Siguiente vía: registrar el retorno
+  de `Intersect` en `0x538C4` para el par root/bola y los campos `+0x24/
+  +0x28` del root en ese instante, para ver por qué la TT estática no
+  expande.
+
 
 
 

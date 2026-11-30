@@ -4744,6 +4744,31 @@
   contactos exigiría alterar ese orden nativo, lo que no es fiel sin
   referencia de dispositivo; queda documentado como límite, no resuelto.
 
+### 2026-11-30 45:30 — La bola atraviesa el volumen del suelo sin contacto
+- Objetivo: confirmar si la bola llega a estar dentro de la forma de colisión
+  y si `btDbvt::update` está fallando.
+- Hecho: con muestreo cada 100 k pasos, la bola entra en el volumen del suelo
+  (`z∈[-7.674,5.212]`, `x∈[-52.457,143.443]`, `y∈[-85.798,54.082]`) en
+  `z=5.64 → 1.89 → -2.25 → -6.73` (pasos 11,1 M–11,9 M), con x≈2,4–6 y
+  y≈0, es decir **dentro** de la caja, y no aparece torque por contacto.
+  `btDbvt::update` (0x51730) devuelve `r0=1` en las actualizaciones
+  muestreadas, así que la hoja sí se actualiza. La desaparición del par entre
+  la inserción y `processAllOverlappingPairs` ocurre después de esa
+  actualización, en el propio `collide` nativo. No se ha tocado bandera ni
+  par; sondas retiradas.
+- Comando: `IOS_DEBUG_BALL=1 IOS_BALL_EVERY=100000 ... build/ipaejecutar.conv
+  ... 20000000 | grep '^BALLF'`; `IOS_DUMP_UPD=1 ... | grep UPDRES`
+  (sonda temporal retirada); `make verificar`.
+- Salida: `BALLF paso=11100000 ... loc=2.444823,0.000000,5.642447`,
+  `11400000 ... loc=2.664568,0.000000,1.890816`,
+  `11600000 ... loc=4.562313,0.000000,-2.249993`,
+  `11900000 ... loc=6.045186,-0.000003,-6.735843`;
+  `UPDRES ... r0=1`; gates en verde.
+- Estado: HECHO como confirmación: el fallo no es geometría, AABB ni
+  reinserción, sino que el par se elimina antes del despacho. Para conservarlo
+  habría que alterar el orden nativo de Bullet, decisión que necesito que
+  autorices explícitamente: no dispongo de dispositivo de referencia.
+
 ### 2026-11-30 42:45 — Documentación oficial de SIO2: hallazgos aplicables
 - Objetivo: profundizar en documentación pública legal (sin leer código
   fuente externo) para interpretar la ruta de física del IPA.

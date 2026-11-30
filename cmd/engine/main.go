@@ -240,7 +240,10 @@ func main() {
 			}
 		}
 		maq.AcelX, maq.AcelY = x, y
-		return fmt.Sprintf("acel=%.2f,%.2f", x, y)
+		// La misma inclinación entrega una lectura de velocidad angular
+		// (rad/s) del sensor de dispositivo emulado.
+		maq.GiroX, maq.GiroY = x*0.05, y*0.05
+		return fmt.Sprintf("acel=%.2f,%.2f giro=%.3f,%.3f", x, y, maq.GiroX, maq.GiroY)
 	}))
 	// entrada expone el estado del dispositivo de entrada emulado para que
 	// la verificación CDP pueda comprobar que el toque y la inclinación llegan.
@@ -249,6 +252,8 @@ func main() {
 			"toquesUIKit": maq.ToquesUIKit,
 			"acelX":       maq.AcelX,
 			"acelY":       maq.AcelY,
+			"giroX":       maq.GiroX,
+			"giroY":       maq.GiroY,
 		})
 		if err != nil {
 			return "error: " + err.Error()

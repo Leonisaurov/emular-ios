@@ -187,6 +187,12 @@ func main() {
 			m.AcelX, m.AcelY = float32(x), float32(y)
 		}
 	}
+	if g := os.Getenv("IOS_GIRO"); g != "" {
+		var x, y float64
+		if _, err := fmt.Sscanf(g, "%f,%f", &x, &y); err == nil {
+			m.GiroX, m.GiroY = float32(x), float32(y)
+		}
+	}
 	if err := m.Cargar(datos); err != nil {
 		fmt.Fprintf(os.Stderr, "cargar en máquina: %v\n", err)
 		os.Exit(1)

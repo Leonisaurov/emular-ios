@@ -98,6 +98,7 @@ const log = await evaluar(`document.getElementById('boot-log') ? document.getEle
 const despuesEstado = await evaluar(`JSON.parse(window.NucleoMotor.estado())`);
 const toqueEntregado = log.includes('[UI] toque');
 const avanzo = despuesEstado.pasos - estado.pasos;
+const cambioVisible = despues.vivos !== antes.vivos;
 
 const inclinacionResponde = !!entradaDurante &&
   (Math.abs(entradaDurante.acelX) > 0.5 || Math.abs(entradaDurante.acelY) > 0.5);
@@ -106,9 +107,10 @@ const inclinacionVuelveACero = !!entradaDespues &&
 console.log(JSON.stringify({
   url, carga, estado, antes, despues, ipaEstado: texto,
   entradaAntes, entradaDurante, entradaDespues, marcadorVisible, inclinacionResponde,
-  inclinacionVuelveACero,
+  inclinacionVuelveACero, cambioVisible,
   toqueEntregado, avanzoPasos: avanzo, bajoPuntero, log: log.slice(-200), errores,
   ok: !!estado && estado.pixeles > 0 && antes.vivos > 0 && toqueEntregado && avanzo > 0 &&
-    inclinacionResponde && inclinacionVuelveACero && marcadorVisible && errores.length === 0,
+    inclinacionResponde && inclinacionVuelveACero && marcadorVisible && cambioVisible &&
+    errores.length === 0,
 }, null, 2));
 ws.close();

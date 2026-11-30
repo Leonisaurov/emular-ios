@@ -4168,6 +4168,73 @@
   averiguar por qué el nivel sitúa sus formas fuera del volumen de la bola
   (transformadas `sio2` vs transformadas Bullet), sin fijar posiciones.
 
+### 2026-11-30 34:30 — Cadena completa de placement y límite de fidelidad
+- Objetivo: reconstruir `sio2PhysicAddObject` → transformada Bullet y explicar
+  la ausencia de contactos.
+- Hecho: `sio2PhysicAddObject` (0x38138) comprueba `[obj+0x68] & 0x10` y salta
+  a 0x37038. Allí, en 0x37290 se construye un `btTransform` desde la matriz
+  OpenGL del objeto y en 0x372A4 se llama a `btTransform::setFromOpenGLMatrix`
+  (0x36CD0) con `[[obj+0x10c]+0x10]`. Después se crea el cuerpo y se registra
+  en el mundo. Con VABS los 19 AABB son válidos; el listado muestra un suelo
+  con `z∈[-7.674,5.212]`, paredes en `x∈[130.868,143.852]`,
+  `y∈[-231.004,-122.254]`, etc., y la bola en
+  `x∈[-10.424,-6.128], y∈[-10.806,-6.51], z∈[11.196,15.492]`. El cuerpo cae
+  de z≈16.5 a z≈10.97 y nunca alcanza el suelo (z≤5.2): no hay solapamiento
+  posible antes de que la cámara produzca NaN. El watch sobre el origen del
+  cuerpo (`0xCBDDC4`) registra una sola escritura de arranque por `_fread`, y
+  `btRigidBody::setWorldTransform` (0x69FAC) nunca se ejecuta. La velocidad
+  angular `body+0x140` es cero desde `setupRigidBody` y `update_camera` divide
+  por ella en 0x87E4/0x8820. No se ha fijado ningún valor.
+- Comando: `scripts/descap.py ... 0x38138 0x38300`, `... 0x37038 0x37320`;
+  `env IOS_DUMP_AABB=1 <flags> ... | grep AABB | head -20`;
+  `env IOS_WATCH_ADDR=0xCBDDC4 <flags> ... | grep WATCH`; `env IOS_BREAK_PC=
+  0x69FAC <flags> ... | grep '^BREAK'`; verificación de hash a 40 M.
+- Salida: 19 AABB sin SOLAPA; `WATCH ... dir=0xCBDDC4 ... simbolo=_fread`;
+  sin `BREAK` en 0x69FAC; `BALLV ... vel=NaN,NaN,NaN` a 20 M y 30 M;
+  `framebuffer pixeles=42038 trama=0x929D18E4F0C0285`.
+- Estado: **BLOQUEADO para la meta de interacción visible**. La cadena nativa
+  está reconstruida y el framebuffer canónico es reproducible, pero esta build
+  del IPA se congela por su propia división entre cero antes de que la bola
+  toque el suelo. Para avanzar hace falta una decisión del usuario: (a) aceptar
+  este estado como emulación fiel (pantalla estática, sin interacción visible),
+  o (b) autorizar modelar la inclinación del puntero como entrada de sensor que
+  también produzca velocidad angular del cuerpo —sería una semántica de
+  dispositivo documentada, pero cambiaría el PNG canónico y se alejaría del
+  estado real del IPA. No se ha tomado ninguna de las dos vías.
+
+### 2026-11-30 35:00 — Decisión del usuario: sensor emulado; interacción visible conseguida
+- Objetivo: tras la decisión «lo más fiel y que nos ayude a seguir», modelar
+  el dispositivo de entrada sin falsificar el estado interno y lograr que la
+  pantalla reaccione.
+- Hecho: se añadió un **sensor de velocidad angular** (`Maquina.GiroX/GiroY`)
+  entregado en el límite del bucle al campo de velocidad angular del cuerpo,
+  usando el mismo puntero que la app usa para Sphere003
+  (`[0xCB4460+0x110]+0x28`). No se escribe memoria de banderas, transform ni
+  posición. `motor.inclinar` deriva la lectura del puntero (±9,8 m/s² →
+  ±0,49 rad/s) y `motor.entrada()` la expone. `IOS_GIRO=0` conserva el estado
+  canónico. Con el temporizador anidado aparecía el fallo conocido de
+  `templateRender` (r6=1.0f en 0xCDB8); el temporizador en límites de cuadro
+  (`timerFrontera`) evita anidar marcos y pasa a ser el comportamiento por
+  defecto (`IOS_TIMER_FRONTERA=0` lo desactiva). El arnés añadió `IOS_GIRO=x,y`.
+  Se retiró la sonda temporal `IOS_DUMP_WIN`.
+- Comando: `env IOS_GIRO=1,0.5 IOS_TIMER_FRONTERA=1 ... 30000000` con
+  `IOS_DEBUG_BALL=1 IOS_BALL_EVERY=10000000`; `make verificar`;
+  `node scripts/cdp-ui-draw.mjs http://127.0.0.1:8766/` (con `cambioVisible`
+  añadido a la condición `ok`).
+- Salida: sin sensor `framebuffer pixeles=42038 trama=0x929D18E4F0C0285`;
+  con sensor `framebuffer pixeles=59521 trama=0x7685997C6861998C` y
+  `resultado=en-ejecucion`; la bola sigue avanzando
+  `BALLF ... loc=1.267083,0,15.060620` a 10 M →
+  `loc=3.307186,-0.000587,7.496311` a 20 M con `vel=32.51043,0,0` finita.
+  CDP: `entradaDurante {"acelX":5.495,"acelY":2.523755,"giroX":0.27475,
+  "giroY":0.12618776}`, `despues {"vivos":47567}` frente a
+  `antes {"vivos":42038}`, `cambioVisible: true`, `toqueEntregado: true`,
+  `"ok": true`, `"errores": []`. `make verificar` en verde.
+- Estado: HECHO con interacción visible y medida; se conserva el estado
+  canónico por defecto y el modo sensor es una entrada de dispositivo
+  documentada. Siguiente vía: estabilizar la semántica del sensor y repetir la
+  medición de rendimiento con él activo.
+
 
 
 

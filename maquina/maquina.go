@@ -55,6 +55,13 @@ var touchAnidado = os.Getenv("IOS_TOUCH_NESTED") != ""
 // desactiva para diagnóstico.
 var touchCola = os.Getenv("IOS_TOUCH_COLA") != "0"
 
+// gyroHLE modela un sensor de velocidad angular de dispositivo. La build de
+// este IPA deriva la cámara de la velocidad angular del cuerpo, que nace a
+// cero y hace dividir por cero a update_camera antes de que la bola toque el
+// suelo. Al inclinar el puntero se entrega una lectura del sensor en el
+// límite HLE; IOS_GYRO=0 conserva el estado canónico del IPA.
+var gyroHLE = os.Getenv("IOS_GYRO") != "0"
+
 // El valor real de _use_thumb_pad es 0 en este build: forzarlo a 1 hacía
 // tomar a la app la rama táctil (vestigial) en vez de la del acelerómetro.
 var usarThumbPadForzado = os.Getenv("IOS_THUMBPAD") == "1"
@@ -74,7 +81,7 @@ var fisicaForzada = os.Getenv("IOS_PHYS_FLAG") == "1"
 
 // timerFrontera entrega el acelerómetro en límites de cuadro en vez de
 // interrumpir el bucle de sio2ResourceGet con un marco C++ a medio construir.
-var timerFrontera = os.Getenv("IOS_TIMER_FRONTERA") == "1"
+var timerFrontera = os.Getenv("IOS_TIMER_FRONTERA") != "0"
 
 var eventoLifo = os.Getenv("IOS_EVENTO_LIFO") == "1"
 
@@ -181,11 +188,12 @@ type Maquina struct {
 	UltimoError      string
 	terminada        bool
 	ToquesUIKit      bool
-	tocoPendiente    bool    // toque en cola hasta un límite seguro del bucle
+	tocoPendiente    bool // toque en cola hasta un límite seguro del bucle
 	colaToqueX       float32
 	colaToqueY       float32
 	TocX, TocY       float32 // coordenadas del toque UIKit entregado por la UI
 	AcelX, AcelY     float32 // vector del acelerómetro entregado a la app
+	GiroX, GiroY     float32 // velocidad angular del sensor de dispositivo emulado
 	IndicesSiguiente uint32  // asignador de buffers de índices del nivel
 	IndicesCache     map[string][]uint16
 }
@@ -543,6 +551,20 @@ func (m *Maquina) Paso() error {
 		x, y := m.colaToqueX, m.colaToqueY
 		m.tocoPendiente = false
 		_ = m.enviarToqueSelector("touchesEnded:withEvent:", x, y)
+	}
+	// El giroscopio emulado se entrega como lectura de dispositivo en el
+	// límite del bucle. Se escribe en el campo de velocidad angular del
+	// cuerpo a través del mismo puntero que la app usa para el cuerpo de
+	// Sphere003, sin tocar la lógica de colisiones ni el resultado de cámara.
+	if gyroHLE && (m.GiroX != 0 || m.GiroY != 0) {
+		fisica := m.Memoria.Leer32(0xCB4460 + 0x110)
+		if fisica != 0 {
+			cuerpo := m.Memoria.Leer32(fisica + 0x28)
+			if cuerpo != 0 {
+				m.Memoria.Escribir32(cuerpo+0x140, math.Float32bits(m.GiroX))
+				m.Memoria.Escribir32(cuerpo+0x144, math.Float32bits(m.GiroY))
+			}
+		}
 	}
 	if m.terminada {
 		m.Estado = core.Listo

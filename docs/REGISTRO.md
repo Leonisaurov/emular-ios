@@ -4876,6 +4876,27 @@
   registrarlos a ciegas sería inventar comportamiento. La interacción visible
   y los gates se conservan.
 
+### 2026-11-30 48:30 — Creadores sí registrados; invocación HLE fallida
+- Objetivo: aprovechar la autorización para registrar/crear el algoritmo
+  correcto usando los creadores nativos presentes en memoria.
+- Hecho: el volcado de la tabla del dispatcher en `[0x4D6C34+0xCC+idx*4]`
+  mostró creadores **no nulos** para todos los tipos del IPA, p. ej.
+  `idx=649 (19,3) → 0x1569A0`, `idx=652 (19,6) → 0x1569A0`,
+  `idx=664 (19,18) → 0x1569F0`. Es decir, la tabla no está vacía. Se intentó
+  invocar el creador nativo desde el HLE del arnés en el punto donde la
+  virtual devuelve 0 (0x6524C), guardando/restaurando registros, Thumb y SP.
+  El intento descarriló: el PC acabó en `0xE5932018` (datos) y la ejecución
+  se detuvo por acceso fuera de rango en el paso 9.620.545. Se revirtió
+  (`git checkout -- cmd/ipaejecutar/main.go`); las sondas ya estaban retiradas.
+- Comando: `IOS_DUMP_TABLE=1 ... | grep CREADORES`;
+  `IOS_FIX_ALG=1 IOS_BREAK_PC=0x429D0 ... | grep -E '^BREAK|resultado'`.
+- Salida: `CREADORES idx=649 tipo1=19 tipo2=3 ptr=0x1569A0`;
+  `pasos=9620545 pc=0xE5932018 ... error=acceso a memoria fuera de rango`,
+  `resultado=detenido`; tras revertir, `make verificar` en verde.
+- Estado: HECHO como vía negativa documentada. Los creadores existen pero la
+  llamada virtual nativa devuelve 0 por una razón aún no identificada; forzar
+  la llamada desde HLE corrompe el marco. Queda abierto sin fingir contactos.
+
 ### 2026-11-30 42:45 — Documentación oficial de SIO2: hallazgos aplicables
 - Objetivo: profundizar en documentación pública legal (sin leer código
   fuente externo) para interpretar la ruta de física del IPA.

@@ -5661,6 +5661,26 @@
   (0x65E4C addOverlappingPair, 0x51F30 resetPool, `m_deferedcollide`) para
   ver por qué los proxies estáticos no se emparejan.
 
+### 2026-11-30 72:00 — Los proxies se crean bien; falla la colisión de árboles
+- Hecho: `btDbvtBroadphase::createProxy` (0x53164) crea los proxies con sus
+  filtros correctos: `floor1` (0xCB93E0) `g=2 m=0xFFFFFFFD`
+  `A=[-52.457,-85.798,-7.674..143.443,54.082,5.212]`; la bola (0xCBBD90)
+  `g=1 m=0xFFFFFFFF` `A=[-10.424,-10.806,11.196..-6.128,-6.51,15.492]`.
+  Sus AABB se solapan en X/Y y sólo falta Z hasta que la bola cae; aun así
+  no aparece nunca un par con `floor1`. En `calculateOverlappingPairs`
+  (0x52DC8) el byte `[bp+0x99]=0` y `[bp+0x9A]=1`, así que el estado de
+  `m_deferedcollide`/`m_needcleanup` no es obvio. La creación de proxies y
+  los filtros quedan descartados; el fallo está en la fase de colisión de
+  árboles estático/dinámico. Sondas revertidas.
+- Comando: `IOS_DUMP_BP=1 ... | grep '^CREATEPROXY\|^CALC'`;
+  `make verificar`.
+- Salida: `CREATEPROXY ... user=0xCB93E0 g=2 m=0xFFFFFFFD ...`;
+  `CREATEPROXY ... user=0xCBBD90 g=1 m=0xFFFFFFFF ...`;
+  `CALC paso=9627576 defer=256`; `make verificar` en verde.
+- Estado: HECHO con proxies descartados como causa. Siguiente vía:
+  instrumentar `btDbvt::collideTTpersistentStack` y la inserción de los
+  suelos en `m_sets[1]` para ver por qué no se recorren.
+
 
 
 

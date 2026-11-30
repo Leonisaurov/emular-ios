@@ -1121,3 +1121,42 @@ func TestObjCTouchHLE(t *testing.T) {
 		t.Fatalf("locationInView: = %f,%f", math.Float32frombits(m.Registros.R[0]), math.Float32frombits(m.Registros.R[1]))
 	}
 }
+
+// TestProfundidadOcultaSinImportarElOrden comprueba que el z-buffer decide qué
+// triángulo se ve: el mismo cuadrado se pinta primero lejos y luego cerca, y
+// luego al revés. Sin prueba de profundidad el resultado dependería del orden
+// de dibujo; con ella gana siempre el cercano.
+func TestProfundidadOcultaSinImportarElOrden(t *testing.T) {
+	const cruce = 0.0
+	for _, orden := range []string{"lejos-primero", "cerca-primero"} {
+		e := nuevoEstadoHLE()
+		e.glViewport(0, 0, 40, 40)
+		e.ColorLimpio = [4]uint8{0, 0, 0, 0}
+		e.glClear(0x4000)
+		tri := func(z float32, color uint32) {
+			e.glColor(math.Float32bits(float32(color)/255), math.Float32bits(0), math.Float32bits(0), math.Float32bits(1))
+			// Cuadrado que cubre el centro, con w=1 y z en coordenadas de recorte.
+			e.trianguloZ(-0.8, -0.8, z, 1, 0.8, -0.8, z, 1, 0.8, 0.8, z, 1, true)
+			e.trianguloZ(-0.8, -0.8, z, 1, 0.8, 0.8, z, 1, -0.8, 0.8, z, 1, true)
+		}
+		cerca := func() { tri(-0.5, 255) }
+		lejos := func() { tri(0.5, 128) }
+		if orden == "lejos-primero" {
+			lejos()
+			cerca()
+		} else {
+			cerca()
+			lejos()
+		}
+		i := (20*e.Ancho + 20) * 4
+		if e.Framebuffer[i] != 255 {
+			t.Fatalf("%s: el píxel central debería ser el triángulo cercano (255), dio %d",
+				orden, e.Framebuffer[i])
+		}
+		// El triángulo lejano no debe haber tocado la profundidad del centro.
+		if d := e.Profundidad[20*e.Ancho+20]; d > -0.49 {
+			t.Fatalf("%s: profundidad del centro = %v, se esperaba ≈ -0.5", orden, d)
+		}
+		_ = cruce
+	}
+}

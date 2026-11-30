@@ -126,12 +126,17 @@ func (e *EstadoHLE) glClear(mascara uint32) {
 	for i := 0; i+3 < len(e.Framebuffer); i += 4 {
 		copy(e.Framebuffer[i:i+4], e.ColorLimpio[:])
 	}
+	// Un clear de color abre cuadro nuevo: la profundidad vuelve a 1 (lejos).
+	for i := range e.Profundidad {
+		e.Profundidad[i] = 1
+	}
 	// Tras limpiar no hay píxeles dibujados: se puede fijar el estado sin
 	// recorrer el framebuffer. La huella del buffer limpio se calcula una
 	// sola vez por tamaño/color.
 	e.TramaHash = e.hashLimpio()
 	e.Pixeles = 0
 	e.tramaSucia = false
+	e.CuadroLlamadas, e.CuadroTriangulos = 0, 0
 }
 
 // hashLimpio devuelve la huella FNV del framebuffer totalmente limpio. Como
@@ -165,6 +170,12 @@ func (e *EstadoHLE) glViewport(x, y, ancho, alto uint32) {
 	necesario := e.Ancho * e.Alto * 4
 	if len(e.Framebuffer) < necesario {
 		e.Framebuffer = make([]byte, necesario)
+	}
+	if len(e.Profundidad) != e.Ancho*e.Alto {
+		e.Profundidad = make([]float32, e.Ancho*e.Alto)
+		for i := range e.Profundidad {
+			e.Profundidad[i] = 1
+		}
 	}
 }
 
@@ -209,6 +220,18 @@ func escribirSpans(fb []byte, spans []uint32, color [4]byte) {
 // triangulo rellena un triángulo con el color actual usando coordenadas
 // baricéntricas. Sólo escribe dentro del framebuffer real.
 func (e *EstadoHLE) triangulo(ax, ay, bx, by, cx, cy float32) {
+	e.trianguloZ(ax, ay, 1, 1, bx, by, 1, 1, cx, cy, 1, 1, false)
+}
+
+// trianguloZ rasteriza con profundidad. (az, aw) son la z en coordenadas de
+// recorte y 1/w de cada vértice; con ellas se interpola la z correcta en
+// perspectiva (z·(1/w) dividido por el 1/w interpolado). Con conZ=false se
+// conserva el comportamiento anterior: sólo color, sin tocar la profundidad.
+func (e *EstadoHLE) trianguloZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy, cz, cw float32, conZ bool) {
+	if conZ && (len(e.Profundidad) != e.Ancho*e.Alto || aw == 0 || bw == 0 || cw == 0) {
+		conZ = false
+	}
+	iw0, iw1, iw2 := 1/aw, 1/bw, 1/cw
 	x0, y0 := e.pixNDC(ax, ay)
 	x1, y1 := e.pixNDC(bx, by)
 	x2, y2 := e.pixNDC(cx, cy)
@@ -232,6 +255,11 @@ func (e *EstadoHLE) triangulo(ax, ay, bx, by, cx, cy float32) {
 		e.triangulosStaging = append(e.triangulosStaging,
 			float32(x0), float32(y0), float32(x1), float32(y1), float32(x2), float32(y2),
 			float32(len(e.triangulosStaging)/7))
+	}
+	// Con profundidad no se reutilizan coberturas cacheadas: la z de cada
+	// píxel depende de la cámara del cuadro y las spans no la guardan.
+	if conZ {
+		e.triSpans = nil
 	}
 	// Deduplicación dentro del cuadro: repetir un triángulo con el mismo
 	// color es idempotente siempre que entre las dos copias no haya cambiado
@@ -322,6 +350,20 @@ func (e *EstadoHLE) triangulo(ax, ay, bx, by, cx, cy float32) {
 				continue
 			}
 			i := baseFila + px*4
+			if conZ {
+				l0 := n0 * invDen
+				l1 := n1 * invDen
+				iwp := l0*iw0 + l1*iw1 + l2*iw2
+				if iwp == 0 {
+					continue
+				}
+				z := (l0*az*iw0 + l1*bz*iw1 + l2*cz*iw2) / iwp
+				di := py*e.Ancho + px
+				if z >= e.Profundidad[di] {
+					continue
+				}
+				e.Profundidad[di] = z
+			}
 			if spans != nil {
 				spans = append(spans, uint32(i))
 			}
@@ -338,51 +380,62 @@ func (e *EstadoHLE) triangulo(ax, ay, bx, by, cx, cy float32) {
 }
 
 func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, count uint32) {
+	e.CuadroLlamadas++
+	if count > e.MaximoVertices {
+		e.MaximoVertices = count
+	}
 	dir, ok := e.GLPunteros["glVertexPointer"]
-	// glVertexPointer(NULL) con un VBO enlazado: los vértices están en el
-	// buffer subido con glBufferData, no en memoria directa.
-	vbo := []byte(nil)
-	if !ok || dir == 0 {
-		vbo = e.VBODatos[e.VBOActual]
-		ok = len(vbo) > 0
+	// Con un VBO enlazado los vértices viven en el buffer (el puntero, si lo
+	// hay, es un desplazamiento); sin él, en la memoria de la app.
+	vbo := e.VBODatos[e.VBOActual]
+	if len(vbo) == 0 {
+		ok = dir != 0
 	}
 	if !ok || count > 1<<20 {
+		e.CuadroSaltados++
 		return
 	}
 	verts := make([][2]float32, 0, count)
 	uvs := make([][2]float32, 0, count)
+	zs := make([]float32, 0, count)
+	ws := make([]float32, 0, count)
 	conTextura := e.UsaTextura && e.TexCoordPtr != 0 && e.TexCoordSize >= 2 &&
 		len(e.Texturas[e.TexturaActiva]) > 0
 	strideUV := e.TexCoordStride
 	if strideUV == 0 {
 		strideUV = e.TexCoordSize * 4
 	}
-	for i := uint32(0); i < count; i++ {
-		off := (primero + i) * 8
-		if vbo != nil {
-			if uint64(off)+8 > uint64(len(vbo)) {
-				break
-			}
-		} else {
-			off += dir
-			if uint64(off)+8 > uint64(memoria.Tamano()) {
-				break
-			}
+	// El número de componentes lo fija glVertexPointer (la app usa 3): con
+	// stride 0 el hueco entre vértices es size×4, no 8 fijo.
+	strideV := e.VertexStride
+	if strideV == 0 {
+		strideV = e.VertexSize * 4
+		if strideV < 8 {
+			strideV = 8
 		}
-		var x, y float32
-		if vbo != nil {
-			x = math.Float32frombits(binary.LittleEndian.Uint32(vbo[off : off+4]))
-			y = math.Float32frombits(binary.LittleEndian.Uint32(vbo[off+4 : off+8]))
-		} else {
-			x = math.Float32frombits(memoria.Leer32(off))
-			y = math.Float32frombits(memoria.Leer32(off + 4))
+	}
+	base := dir
+	if vbo != nil {
+		base = vptrOffset(e.GLPunteros["glVertexPointer"])
+	}
+	m := matrizProducto(e.Proyeccion, e.Matriz)
+	for i := uint32(0); i < count; i++ {
+		x, y, z, okVertice := leerTerna(vbo, base, primero+i, strideV, memoria)
+		if !okVertice {
+			break
 		}
 		if math.IsNaN(float64(x)) || math.IsNaN(float64(y)) {
 			continue
 		}
-		m := matrizProducto(e.Proyeccion, e.Matriz)
-		wx := m[0]*x + m[4]*y + m[12]
-		wy := m[1]*x + m[5]*y + m[13]
+		wz := m[2]*x + m[6]*y + m[10]*z + m[14]
+		ww := m[3]*x + m[7]*y + m[11]*z + m[15]
+		wx := m[0]*x + m[4]*y + m[8]*z + m[12]
+		wy := m[1]*x + m[5]*y + m[9]*z + m[13]
+		if ww != 0 {
+			wx /= ww
+			wy /= ww
+			wz /= ww
+		}
 		if math.IsNaN(float64(wx)) || math.IsNaN(float64(wy)) {
 			continue
 		}
@@ -410,23 +463,29 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 			}
 			verts = append(verts, [2]float32{x, y})
 			uvs = append(uvs, [2]float32{u, v})
+			zs = append(zs, wz)
+			ws = append(ws, ww)
 		}
 	}
 	// Un triángulo se dibuja texturizado sólo si la app habilitó
 	// GL_TEXTURE_2D y publicó coordenadas para él; si no, conserva el color
 	// plano de su glColor4f.
+	conZ := len(e.Profundidad) == e.Ancho*e.Alto && len(ws) == len(verts)
 	tri := func(a, b, c int) {
 		if conTextura {
 			e.Texturizados++
-			e.trianguloTexturizado(verts[a][0], verts[a][1], verts[b][0], verts[b][1],
-				verts[c][0], verts[c][1],
-				uvs[a][0], uvs[a][1], uvs[b][0], uvs[b][1], uvs[c][0], uvs[c][1])
+			e.trianguloTexturizadoZ(verts[a][0], verts[a][1], zs[a], ws[a],
+				verts[b][0], verts[b][1], zs[b], ws[b],
+				verts[c][0], verts[c][1], zs[c], ws[c],
+				uvs[a][0], uvs[a][1], uvs[b][0], uvs[b][1], uvs[c][0], uvs[c][1], conZ)
 			return
 		}
 		e.PlanosDibujados++
-		e.triangulo(verts[a][0], verts[a][1], verts[b][0], verts[b][1],
-			verts[c][0], verts[c][1])
+		e.trianguloZ(verts[a][0], verts[a][1], zs[a], ws[a],
+			verts[b][0], verts[b][1], zs[b], ws[b],
+			verts[c][0], verts[c][1], zs[c], ws[c], conZ)
 	}
+	e.CuadroTriangulos += len(verts) / 3
 	switch modo {
 	case 4:
 		for k := 0; k+2 < len(verts); k += 3 {
@@ -474,9 +533,18 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 	if count == 0 || count > 1<<20 {
 		return
 	}
+	e.CuadroLlamadas++
+	if count > e.MaximoElementos {
+		e.MaximoElementos = count
+	}
 	vertices := e.VBODatos[e.VBOActual]
 	indices := e.VBODatos[e.VBOIndice]
 	if len(vertices) == 0 || len(indices) == 0 {
+		e.CuadroSaltados++
+		if depurarGL {
+			fmt.Fprintf(os.Stderr, "ELEMSALTA vboV=%d(%d) vboI=%d(%d) count=%d\n",
+				e.VBOActual, len(vertices), e.VBOIndice, len(indices), count)
+		}
 		return
 	}
 	// Con un VBO enlazado los punteros son desplazamientos dentro del buffer;
@@ -576,6 +644,8 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 	}
 	verts := make([][2]float32, 0, count)
 	uvs := make([][2]float32, 0, count)
+	zs := make([]float32, 0, count)
+	ws := make([]float32, 0, count)
 	// Coordenadas de textura por vértice: la app las entrega con
 	// glTexCoordPointer y aquí se leen en el mismo orden que los vértices.
 	conTextura := e.UsaTextura && e.TexCoordPtr != 0 && e.TexCoordSize >= 2 &&
@@ -600,14 +670,16 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 		if !okVertice {
 			break
 		}
-		var wx, wy float32
+		var wx, wy, wz, ww float32
 		if usarReal {
 			wx = transform[0]*x + transform[4]*y + transform[8]*z + transform[12]
 			wy = transform[1]*x + transform[5]*y + transform[9]*z + transform[13]
-			ww := transform[3]*x + transform[7]*y + transform[11]*z + transform[15]
+			wz = transform[2]*x + transform[6]*y + transform[10]*z + transform[14]
+			ww = transform[3]*x + transform[7]*y + transform[11]*z + transform[15]
 			if ww != 0 {
 				wx /= ww
 				wy /= ww
+				wz /= ww
 			}
 		} else {
 			wx, wy = (x-cx)*sx, (y-cy)*sy
@@ -626,16 +698,22 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 		}
 		verts = append(verts, [2]float32{wx, wy})
 		uvs = append(uvs, [2]float32{u, v})
+		zs = append(zs, wz)
+		ws = append(ws, ww)
 	}
+	conZ := usarReal && len(e.Profundidad) == e.Ancho*e.Alto
+	e.CuadroTriangulos += len(verts) / 3
 	for k := 0; k+2 < len(verts); k += 3 {
 		if conTextura {
-			e.trianguloTexturizado(verts[k][0], verts[k][1], verts[k+1][0], verts[k+1][1],
-				verts[k+2][0], verts[k+2][1],
-				uvs[k][0], uvs[k][1], uvs[k+1][0], uvs[k+1][1], uvs[k+2][0], uvs[k+2][1])
+			e.trianguloTexturizadoZ(verts[k][0], verts[k][1], zs[k], ws[k],
+				verts[k+1][0], verts[k+1][1], zs[k+1], ws[k+1],
+				verts[k+2][0], verts[k+2][1], zs[k+2], ws[k+2],
+				uvs[k][0], uvs[k][1], uvs[k+1][0], uvs[k+1][1], uvs[k+2][0], uvs[k+2][1], conZ)
 			continue
 		}
-		e.triangulo(verts[k][0], verts[k][1], verts[k+1][0], verts[k+1][1],
-			verts[k+2][0], verts[k+2][1])
+		e.trianguloZ(verts[k][0], verts[k][1], zs[k], ws[k],
+			verts[k+1][0], verts[k+1][1], zs[k+1], ws[k+1],
+			verts[k+2][0], verts[k+2][1], zs[k+2], ws[k+2], conZ)
 	}
 	e.actualizarTrama()
 }
@@ -823,6 +901,16 @@ func (e *EstadoHLE) texturaDe(u, v float32) ([4]uint8, bool) {
 // trianguloTexturizado rellena un triángulo muestreando la textura activa con
 // coordenadas UV interpoladas por baricéntricas.
 func (e *EstadoHLE) trianguloTexturizado(ax, ay, bx, by, cx, cy, ua, va, ub, vb, uc, vc float32) {
+	e.trianguloTexturizadoZ(ax, ay, 1, 1, bx, by, 1, 1, cx, cy, 1, 1, ua, va, ub, vb, uc, vc, false)
+}
+
+// trianguloTexturizadoZ es la variante con prueba de profundidad.
+func (e *EstadoHLE) trianguloTexturizadoZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy, cz, cw float32,
+	ua, va, ub, vb, uc, vc float32, conZ bool) {
+	if conZ && (len(e.Profundidad) != e.Ancho*e.Alto || aw == 0 || bw == 0 || cw == 0) {
+		conZ = false
+	}
+	iw0, iw1, iw2 := 1/aw, 1/bw, 1/cw
 	x0, y0 := e.pixNDC(ax, ay)
 	x1, y1 := e.pixNDC(bx, by)
 	x2, y2 := e.pixNDC(cx, cy)
@@ -860,6 +948,18 @@ func (e *EstadoHLE) trianguloTexturizado(ax, ay, bx, by, cx, cy, ua, va, ub, vb,
 				continue
 			}
 			l2 := 1 - l0 - l1
+			if conZ {
+				iwp := l0*iw0 + l1*iw1 + l2*iw2
+				if iwp == 0 {
+					continue
+				}
+				z := (l0*az*iw0 + l1*bz*iw1 + l2*cz*iw2) / iwp
+				di := py*e.Ancho + px
+				if z >= e.Profundidad[di] {
+					continue
+				}
+				e.Profundidad[di] = z
+			}
 			c, ok := e.texturaDe(l0*ua+l1*ub+l2*uc, l0*va+l1*vb+l2*vc)
 			if !ok {
 				return
@@ -940,3 +1040,7 @@ func leerTerna(datos []byte, base, indice, stride uint32, memoria *core.MemoriaP
 		math.Float32frombits(memoria.Leer32(uint32(off) + 4)),
 		math.Float32frombits(memoria.Leer32(uint32(off) + 8)), true
 }
+
+// vptrOffset devuelve el desplazamiento dentro del VBO que la app pasó a
+// glVertexPointer (0 si no publicó puntero).
+func vptrOffset(dir uint32) uint32 { return dir }

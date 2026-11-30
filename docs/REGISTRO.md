@@ -6914,3 +6914,35 @@
 - Estado: HECHO. Siguiente vía concreta: z-buffer para que la oclusión no
   dependa del orden de dibujo y aparezcan la rampa de piedra y la bola, y
   después el HUD 2D (Time/Goal, Accel).
+
+### 2026-11-30 23:10 — Z-buffer listo (y el cuadro todavía no lo necesita)
+- Objetivo: que la oclusión no dependa del orden de dibujo.
+- Hecho: añadido búfer de profundidad al rasterizador. `EstadoHLE.Profundidad`
+  (un float por píxel, 1.0 en `glClear`/`glViewport`), `trianguloZ` y
+  `trianguloTexturizadoZ` interpolan **z y 1/w por baricéntricas** (z correcta
+  en perspectiva: `z·(1/w)` entre el `1/w` interpolado) y descartan el píxel
+  si `z >= profundidad`. `glDrawArrays` pasa ahora `z` y `w` reales de la
+  matriz de la app; la variante sin transformación real (encuadre por caja)
+  sigue sin z para no romper el respaldo. Con profundidad activa se desactiva
+  la reutilización de coberturas (`triSpans`), porque las spans no guardan z.
+- Verificación: `TestProfundidadOcultaSinImportarElOrden` pinta el mismo
+  cuadrado dos veces, lejos y cerca, en ambos órdenes, y exige que gane
+  siempre el cercano y que la profundidad del centro quede en −0.5.
+  `go test ./maquina` verde.
+- Comando: `env IOS_DUMP_PNG=… build/ipaejecutar web/ipa-ref/manic2free.ipa
+  12000000`; `node scripts/cdp-*.mjs`.
+- Salida: `framebuffer pixeles=71482 trama=0x1A4B56BDAD4E8AA` (idéntico al de
+  antes del z-buffer), `CUADRO llamadas=64 triangulos=86 saltados=0
+  maxVertices=4 maxElementos=960`. Es decir: el cuadro visible no cambia
+  porque **no hay solape en lo que se dibuja** — 86 triángulos, casi todos
+  quads (`count=4`) del suelo/rampa, y un único `glDrawElements` de 24
+  triángulos. El z-buffer entra en juego en cuanto haya geometría
+  superpuesta, que hoy la app no envía en ese cuadro.
+- Estado: HECHO el z-buffer. Nuevo frente medido: **la app sólo envía 64
+  llamadas / 86 triángulos** por cuadro (`glDrawArrays` con `count=4`,
+  `modo=6`, sobre un VBO grande por `primero`), así que el resto del nivel,
+  la bola y la rampa de piedra no llegan al rasterizador: hay que averiguar
+  si el culling del propio juego las descarta o si su ruta de dibujo es otra
+  (probable `sio2PhysicRender`). Siguiente vía concreta: instrumentar
+  `sio2PhysicRender` (0x36D38) y el culling por frustum para ver qué objetos
+  se saltan y con qué transform.

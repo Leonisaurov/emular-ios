@@ -999,6 +999,7 @@ func main() {
 	fmt.Printf("HLE llamadas=%v GL=%v selectores=%v objetos=%d UI=%v\n",
 		m.HLE.Llamadas, m.HLE.GLPunteros, m.HLE.Selectores, len(m.HLE.Objetos), m.HLE.UIActiva)
 	fmt.Printf("JPEG nativo=%d fallo=%d\n", m.GanchosJpeg, m.GanchosFallo)
+	fmt.Printf("CUADRO llamadas=%d triangulos=%d saltados=%d maxVertices=%d maxElementos=%d\n", m.HLE.CuadroLlamadas, m.HLE.CuadroTriangulos, m.HLE.CuadroSaltados, m.HLE.MaximoVertices, m.HLE.MaximoElementos)
 	if m.HLE.Texturas != nil {
 		fmt.Printf("TEXTURAS n=%d activa=0x%X usa=%v uvptr=0x%X uvtam=%d uvstride=%d\n",
 			len(m.HLE.Texturas), m.HLE.TexturaActiva, m.HLE.UsaTextura,

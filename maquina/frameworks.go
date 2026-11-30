@@ -25,6 +25,12 @@ type EstadoHLE struct {
 	ViewportX         int               // x entregado por glViewport
 	ViewportY         int               // y entregado por glViewport
 	Framebuffer       []byte            // RGBA, filas desde arriba
+	Profundidad       []float32         // z de recorte por píxel (menor = más cerca)
+	CuadroLlamadas    int               // llamadas de dibujo del cuadro en curso
+	CuadroTriangulos  int               // triángulos emitidos en el cuadro en curso
+	CuadroSaltados    int               // dibujos descartados por no tener datos
+	MaximoVertices    uint32            // mayor count visto en glDrawArrays
+	MaximoElementos   uint32            // mayor count visto en glDrawElements
 	TriangulosFrame   []float32         // última malla completa: x0,y0,x1,y1,x2,y2,índice por triángulo
 	triangulosStaging []float32         // malla del cuadro en curso
 	ColorLimpio       [4]uint8          // glClearColor

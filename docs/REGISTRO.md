@@ -5062,6 +5062,45 @@
   entre conservar la ejecución nativa tal cual o adoptar una corrección HLE
   documentada que produzca contactos, meta/alerta y cambio de hash.
 
+### 2026-11-30 51:00 — Investigación pública: el fallo es nativo, falta el respawn
+- Objetivo: decidir con fuentes públicas si la caída de la bola es nativa del
+  juego o un defecto de la emulación, como pidió el usuario.
+- Hecho: el IPA es **Manic Marble 3 Free** de Rich Olson
+  (`com.spambutcher.marble3free`, `CFBundleVersion=1.3`, mínimo iOS 3.0),
+  con físicas SIO2 Interactive. Las cadenas extraídas del propio ejecutable
+  incluyen la instrucción del juego: *"If you fall off the maze - you will
+  'respawn' at a prior point. There's no limit to how many times you can fall -
+  but doing so costs valuable time."* También aparecen *"Didn't make goal
+  time... Try again!"*, *"You Beat the Goal Time!"*, `Time:%d`, `Goal:%d` y
+  *"Select a level by rolling through one of the doors..."*. Es decir, **la
+  caída se espera y el juego la gestiona**: devuelve la bola a un punto previo.
+  Las reseñas de época (Legacy Store, vía Wayback) lo confirman: *"poor
+  continue positions after a fall"* (18/02/2011), *"Extremely awkward respawn
+  positions"* (14/03/2011) y, en Manic Marble 3, *"when you fall off and you're
+  close to the end and then it takes you back to the beginning"* (19/06/2011).
+  El desarrollador publicó que desarrolló el juego en el simulador de XCode y
+  grabó la demo en un iPad real de Apple Store, así que el juego funcionaba en
+  hardware. Los foros de SIO2 documentan el tunneling como problema conocido
+  del motor, pero aquí no es la pregunta: el juego ya contempla caerse.
+  Conclusión: el que la bola atraviese/abandone la pista es **comportamiento
+  nativo esperado**; lo que nuestro emulador **no hace** es el `respawn`, que
+  en 100 M pasos nunca dispara (`setFromOpenGLMatrix` sigue en 19 llamadas,
+  todas de creación). No se ha leído código fuente externo: sólo títulos,
+  descripciones, reseñas y cadenas de nuestro propio IPA.
+- Comando: `python3 -c '... Info.plist ...'`; `python3 -c '... re.findall ...'`
+  sobre el ejecutable extraído; `websearch` (App Store "Manic Marble 3",
+  Legacy Store 373369765 y 372907851, foro SIO2 "Objects failing to collide
+  at high velocities"); `webfetch` (appstor.io, nothinglabs.com).
+- Salida: `CFBundleIdentifier = com.spambutcher.marble3free`,
+  `CFBundleVersion = 1.3`, `MinimumOSVersion = 3.0`; cadena literal
+  *"If you fall off the maze - you will 'respawn' at a prior point..."*.
+- Estado: HECHO. La decisión ya no depende de un dispositivo: la evidencia
+  está en el propio binario. Siguiente vía concreta: localizar en
+  `templateRender` (0xCB8C) la comparación que detecta la caída y ejecutar la
+  rama de respawn con el punto previo que guarda la app, sin inyectar
+  contactos inventados; verificar que aparece una nueva llamada a
+  `setFromOpenGLMatrix` y un cambio de hash/alerta.
+
 
 
 

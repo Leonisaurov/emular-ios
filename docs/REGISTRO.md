@@ -65,6 +65,11 @@
   y crea dos mapas); ahora usa `maquina.Terminada()`. Medido por CDP:
   `paso(20000)` pasó de **66–72 s** a **82–148 ms** (≈500–870×) sin
   cambiar el cuadro canónico.
+- **Optimización 2026-11-30 109:00**: quitar el control de límites
+  redundante en LDR/STR con despacho estático sobre `*MemoriaPlana` se
+  midió interleavado y **no dio ganancia reproducible** (con carga baja
+  era ~4 % más lenta), así que se revirtió. El cuadro canónico y los
+  gates quedaron intactos.
 - **Referencia canónica (decisión del usuario 2026-11-30)**: adoptar el estado
   determinista `42038/0x929D18E4F0C0285`, PNG
   `02a26d56120dba78e3b42ab45e32997fb4e4553792f866dd2496117d05b2e74d`,
@@ -6566,6 +6571,30 @@
 - Estado: HECHO en la parte de visibilidad; la transición de nivel sigue
   sin localizar (la alerta natural depende de jugar el circuito hasta la
   puerta).
+
+### 2026-11-30 109:00 — Optimización de acceso a memoria: medida y descartada
+- Objetivo: quitar la comprobación de límites redundante en la ruta
+  LDR/STR (ya validada por `comprobarRangoMemoria`).
+- Hecho: se añadieron accesos sin comprobar (`Leer32Rapido`, etc.) y un
+  despacho estático sobre `*core.MemoriaPlana` (evita la llamada
+  indirecta). El cuadro canónico se mantiene byte a byte
+  (`42038/0x929D18E4F0C0285`, mismo pc y `svcs=90020` a 12 M), pero las
+  mediciones interleavadas **no son reproducibles**: con carga alta la
+  versión nueva parecía 6-13 % más rápida, y con carga baja salía ~4 %
+  más lenta. Al no haber ganancia reproducible se **revirtió** el cambio:
+  no se conserva complejidad sin medición que la respalde.
+- Comando: `tcr ... go build -o build/ipaejecutar.base3|plana2`;
+  5 pares interleavados a 30 M y 3 a 60 M con `/usr/bin/time -f "%e"`.
+- Salida: 30 M con carga alta — base 4.47/4.80/6.01/6.40/8.08 (mediana
+  6.01), plana 3.89/4.30/5.00/6.20/6.50 (5.00); 30 M con carga baja —
+  base 1.52/1.54/1.56/1.64/1.76 (1.56), plana 1.52/1.59/1.63/1.63/1.94
+  (1.63); 60 M — base 9.90/10.29/12.00, plana 8.80/9.61/12.70.
+  `make verificar` verde; `cdp-web-check ok:true 42038 px ·
+  0929D18E4F0C0285`; `cdp-check`/`engine-check`/`cdp-ui-draw` verdes
+  (el navegador CDP se había caído y se relanzó con
+  `scripts/lanzar-cdp.sh`).
+- Estado: HECHO con la optimización descartada. La optimización medida
+  vigente sigue siendo la de `paso()` (66-72 s → 82-148 ms por 20.000).
 
 
 

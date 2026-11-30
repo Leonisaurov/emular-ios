@@ -47,14 +47,13 @@
   `z≈7.3` de 16 a 20 M) en vez de caer a `-266`. El framebuffer canónico
   sigue `42038/0x929D18E4F0C0285` y el coste medido no sube
   (2,00 s de media a 30 M frente a 1,99 s). Detalle y comandos al final.
-- **Bloqueo**: la alerta natural sigue sin dispararse. El crash está
-  resuelto (`___modsi3` y compañía implementados) y la bola llega a la
-  vertical de `door1`, pero el fin de nivel se dispara por una **acción
-  del juego**: `level_end_check` sólo se invoca si `[sp+0xc]` coincide con
-  una constante en 0xA688 (despacho por acción), y ese sitio nunca se
-  alcanza. Siguiente vía: localizar la acción de `door1` en el `.sio2` y
-  su condición. No se afirma emulación completa ni validación en
-  dispositivo.
+- **Bloqueo**: la alerta natural sigue sin dispararse. El fin de nivel se
+  despacha por un **descriptor global**: `level_handler` compara
+  `[0xAFFD0]` (=`0xA1284`, descriptor `object/door1`) con literales
+  (`"thumb_pad"`, `"l1"`…) y sólo entra en el bloque de 0xA7F4 si
+  coincide; hoy no coincide y ese bloque tiene 0 ejecuciones. Siguiente
+  vía: ver quién escribe `0xAFFD0` y qué objeto activa la rama del nivel.
+  No se afirma emulación completa ni validación en dispositivo.
 - **Optimización 2026-11-30 92:00**: `motor.paso()` llamaba
   `maquina.Instantanea()` en cada paso (formatea 16 registros, desensambla
   y crea dos mapas); ahora usa `maquina.Terminada()`. Medido por CDP:
@@ -6447,6 +6446,31 @@
   qué acción de `door1` dispara `level_handler` (tabla de acciones del
   `.sio2` y `sio2ActionRun`) y qué condición la activa (contacto o radio),
   y reproducirla con el guiado.
+
+### 2026-11-30 104:00 — `level_handler` despacha por descriptor de objeto
+- Objetivo: localizar la acción de `door1` que dispara el fin de nivel.
+- Hecho: `level_handler` recibe el **cuerpo de la bola**
+  (`r0=0xCBBE30`, `[r0]=vtable 0xAEB40`), pero el bloque de fin de nivel no
+  depende del argumento: en el prólogo (0xA150) se carga un **descriptor
+  global** en `[sp+0xc]` (`r1 = 0xAFFD0`) y se compara su primer campo con
+  literales. Medido: `[0xAFFD0] = 0xA1284`, un descriptor cuyo contenido es
+  `\0\0\0\0object/door1`; el primer contraste es contra `0xA1188`, la
+  cadena **`"thumb_pad"`** (no coincide), y el siguiente contra `"l1"`.
+  Es decir, el fin de nivel se selecciona por el **objeto/descriptor
+  global actual** (`thumb_pad`, `object/door1`, `l1`…), no por distancia ni
+  por el argumento. Sin ese descriptor, el bloque de 0xA7F4 no se alcanza
+  (confirmado: 0 ejecuciones en 20 M pasos pese a que `level_handler`
+  corre cada ~500.000).
+- Comando: `IOS_DUMP_LH=1 ... | grep '^LH'`; volcado de `level_handler`
+  (0xA0F8–0xB18C); lectura de los literales `0xB120`/`0xB124`/`0xB1B8` y
+  de los descriptores `0xA1188`/`0xA1284`.
+- Salida: `LH paso=10138759 r0=0xCBBE30 [r0]=0xAEB40`; `0xa1188
+  b'thumb_pad'`; `0xa1284 b'\x00\x00\x00\x00object/door1'`;
+  `[0xAFFD0] = 0xA1284`.
+- Estado: BLOQUEADO con el mecanismo identificado (despacho por
+  descriptor global). Siguiente vía: ver quién escribe el descriptor en
+  `0xAFFD0` (qué objeto pasa a ser el "actual") y qué hace que la cadena
+  tome la rama del nivel 0; ese es el disparador real.
 
 
 

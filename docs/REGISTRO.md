@@ -5032,6 +5032,36 @@
   decisión de si esto es fiel al dispositivo requiere una referencia externa;
   mientras tanto no se inventan contactos ni se afirma emulación completa.
 
+### 2026-11-30 50:30 — La retirada es el test de AABB nativo, no un fallo
+- Objetivo: decidir si la retirada de pares es un defecto del emulador o la
+  ejecución fiel del ejecutable.
+- Hecho: todas las retiradas llegan desde `lr=0x52CB4`, inmediatamente después
+  de la llamada a `0x47234` en `0x52C80`. Ese código es
+  `vcmp.f32`/`vmrs`/`bhi` sobre seis componentes: el test nativo de
+  solapamiento de AABB. Devuelve 0 (sin solapamiento) y la app retira el par.
+  Los volcados muestran AABB coherentes: p. ej. un par con
+  `A=[-63.8,22.5,13.4]..[6.1,187.4,26.0]` y
+  `B=[-0.02,-0.02,16.4]..[0.02,0.02,16.5]` no solapa en Y, así que la
+  retirada es correcta para esos límites. No hay evidencia de AABB corrupto ni
+  de salto de instrucción VFP en esta ruta. Por tanto la cadena nativa se está
+  ejecutando como está escrita: los pares se crean como candidatos y se
+  descartan cuando sus AABB no se tocan. Esto coincide con el tunneling
+  descrito en la documentación pública de SIO2. Sin dispositivo no puedo
+  saber si el juego real hace lo mismo; forzar contactos sería inventar
+  comportamiento. Sondas retiradas.
+- Comando: `IOS_DUMP_REM=1 build/ipaejecutar.rem2 ... | grep -A9 '^AABBTEST'`;
+  `scripts/descap.py ... 0x52C80 0x52CD8` y `... 0x47234 0x47270`;
+  `make verificar`.
+- Salida: `REM ... lr=0x52CB4` en las 12 retiradas;
+  `AABBTEST a=0xCBA090 b=0xCBC000` con los valores anteriores;
+  `0x00052C80 bl #0x47234`, `0x00052C84 cmp r0,#0`, `0x00052C88 bne
+  #0x52ccc`; `0x00047234 vldr s12,[r0]`, `vcmp.f32 s12,s14`;
+  `make verificar` en verde.
+- Estado: HECHO con el frente cerrado a falta de referencia externa. La vía
+  siguiente no es más instrumentación: requiere una decisión del usuario
+  entre conservar la ejecución nativa tal cual o adoptar una corrección HLE
+  documentada que produzca contactos, meta/alerta y cambio de hash.
+
 
 
 

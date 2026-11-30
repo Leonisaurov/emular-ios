@@ -4378,6 +4378,30 @@
   `performDeferredRemoval` (0x52314) y el ciclo de activación de los proxies
   para explicar por qué el par se retira y no se reinserta; sin fijar pares.
 
+### 2026-11-30 38:00 — performDeferredRemoval e Intersect tras VCMP
+- Objetivo: explicar la retirada del par siguiendo `btDbvtBroadphase::performDeferredRemoval`
+  (0x52314).
+- Hecho: el desensamblado muestra que la lista de pares diferidos se recorre y
+  que cada par se conserva sólo si `Intersect` (0x47234) devuelve cierto sobre
+  los AABB de los dos proxies (`[proxy+0x30]`); en caso contrario se llama a
+  `removeOverlappingPair` (0x523AC). Con VCMP modelado, la sonda
+  `IOS_DUMP_INTERSECT` confirma que `Intersect` devuelve **1**
+  (`INTERRES paso=9597733 pc=0x472B0 r0=0x1`) y sigue devolviendo 1 en los
+  cuadros posteriores (`INTERRES ... pc=0x472B0 r0=0x1` a 12,3 M). Es decir,
+  la comprobación de solapamiento ya no es la que retira el par; la retirada
+  observada antes procede de otra vía del broadphase que queda por identificar.
+  No se ha fijado ningún par ni bandera; sonda retirada.
+- Comando: `scripts/descap.py ... 0x52314 0x52468`;
+  `IOS_DUMP_INTERSECT=1 IOS_GIRO=10,0 ... 20000000 | grep INTERRES`;
+  `make verificar`; `cdp-ui-draw`.
+- Salida: `Intersect` verdadero en 9597733 y en los muestreos de 12,3 M;
+  `make verificar` en verde; `cdp-ui-draw` con `"cambioVisible": true`.
+- Estado: HECHO como delimitación adicional. Sigue sin haber `nearCallback`
+  ni torque por contacto, y la bola no alcanza la meta. Vía concreta: rastrear
+  las demás llamadas a `removeOverlappingPair` (por ejemplo desde
+  `btDbvtBroadphase::collide` cuando el par se marca como inactivo) y la
+  reinserción en `updateAabbs`.
+
 ### 2026-11-30 36:45 — Servidor de desarrollo reiniciado en 8766
 - Objetivo: reiniciar el servidor de vista previa del proyecto.
 - Hecho: el primer reinicio siguió el §4 de `AGENTS.md` (puerto fijo 8765) y

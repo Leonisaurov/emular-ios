@@ -4430,6 +4430,26 @@
   la bola se actualiza al nuevo AABB y por qué no vuelve a generar el par
   con el suelo; sin fijar pares ni posiciones.
 
+### 2026-11-30 39:00 — Bandera de collide activa; reinserción sigue sin explicarse
+- Objetivo: comprobar si el bloque de generación/retención de pares de
+  `btDbvtBroadphase::collide` está deshabilitado por alguna bandera.
+- Hecho: el desensamblado muestra que en 0x52BA4 se prueba el byte `[bp+0x9a]`
+  y, si es 0, se salta todo el bloque que recorre los pares existentes y
+  llama a `Intersect`/`removeOverlappingPair`. La sonda temporal
+  `IOS_DUMP_BPFLAG` mostró `b99=0 b9a=1 b9b=0` en todos los muestreos, así
+  que el bloque **sí se ejecuta**. El par se retira legítimamente porque los
+  AABB no solapan al inicio; cuando la bola cae y sí solapa el suelo, no hay
+  nuevas llamadas a `addOverlappingPair` (15 en total, todas en el arranque).
+  No se ha forzado bandera, par ni posición; sonda retirada.
+- Comando: `scripts/descap.py ... 0x52B14 0x52C70`; sonda `IOS_DUMP_BPFLAG`;
+  `make verificar`; `cdp-ui-draw`.
+- Salida: `BPFLAG ... bp=0x4D7F14 b99=0 b9a=1 b9b=0` repetido;
+  `make verificar` en verde; `cdp-ui-draw` con `"cambioVisible": true`.
+- Estado: HECHO como descartada esta hipótesis. La reinserción de pares tras
+  el movimiento de la bola sigue siendo la causa abierta; sin captura de un
+  dispositivo no puedo distinguir entre defecto de nuestro árbol y
+  comportamiento real de esta build.
+
 ### 2026-11-30 36:45 — Servidor de desarrollo reiniciado en 8766
 - Objetivo: reiniciar el servidor de vista previa del proyecto.
 - Hecho: el primer reinicio siguió el §4 de `AGENTS.md` (puerto fijo 8765) y

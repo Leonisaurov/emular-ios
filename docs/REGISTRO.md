@@ -4525,6 +4525,30 @@
   inicializa `[bp+0x99]=0`; activarlo sin evidencia de dispositivo sería
   inventar comportamiento.
 
+### 2026-11-30 41:00 — El cero de +0x99 es deliberado en el código nativo
+- Objetivo: determinar, con evidencia de código, si activar la colisión entre
+  árboles sería fiel a esta build.
+- Hecho: no. El constructor que produce el broadphase vivo contiene
+  explícitamente `0x524E8 mov r3,#0` y `0x524EC str r3,[sp,#0xc]` justo antes
+  de construir el segundo conjunto, y después `0x5250C strb r0,[r3,#0x99]`
+  copia ese cero al byte. La sonda `IOS_WATCH_ADDR=0x4125D10` confirmó la
+  secuencia: `a=0x1` en 964281 y `a=0x0` en 964300 desde `0x524EC`. Es decir,
+  la app pone `[bp+0x99]=0` a propósito; por eso `collide` omite
+  `btDbvt::collideTTpersistentStack` y no genera pares nuevos por esa vía.
+  Activar el flag sería **desviarse del ejecutable**, no reparar un fallo de
+  nuestra decodificación (el test `TestSTRBInmediatoBroadphase` pasa).
+  La generación de pares debe venir de otra ruta, aún por identificar.
+- Comando: `scripts/descap.py ... 0x524E4 0x52510`, `... 0x52460 0x524BC`;
+  `IOS_WATCH_ADDR=0x4125D10 ... | grep WATCH`; `go test -p 1 ./cpu/ -run
+  TestSTRBInmediatoBroadphase -v`; `make verificar`; `cdp-ui-draw`.
+- Salida: `WATCH ... dir=0x4125D10 ... a=0x1` (964281) y
+  `WATCH paso=964300 pc=0x524F0 escribio=0x524EC ... a=0x0`;
+  `--- PASS: TestSTRBInmediatoBroadphase`; `make verificar` en verde;
+  `cdp-ui-draw` con `"cambioVisible": true`. Sondas retiradas.
+- Estado: HECHO con respuesta negativa documentada a la hipótesis: activar
+  la colisión de árboles no sería fiel. La causa de la ausencia de contactos
+  queda en la otra ruta de generación de pares, sin fijar estado.
+
 ### 2026-11-30 36:45 — Servidor de desarrollo reiniciado en 8766
 - Objetivo: reiniciar el servidor de vista previa del proyecto.
 - Hecho: el primer reinicio siguió el §4 de `AGENTS.md` (puerto fijo 8765) y

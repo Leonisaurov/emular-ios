@@ -4075,6 +4075,34 @@
   `predictUnconstraintMotion` y la sincronización del motion state se
   ejecutan; sin fijar valores ni saltarse código de la app.
 
+### 2026-11-30 33:00 — Causa física del cero: no hay pares solapados en el broadphase
+- Objetivo: responder a la vía anterior — por qué la velocidad angular sigue
+  a cero aunque el solucionador se ejecuta.
+- Hecho: `integrateVelocities` (0x69B3C) **sí escribe** los campos:
+  `0x69B98 vstr s14,[r4,#0x130]`, `0x69C10 vstr s6,[r4,#0x140]`; lo llama
+  `predictUnconstraintMotion` en 0x55764. Escriben cero porque no hay torque:
+  `applyGravity` (0x55630) corre, pero `btRigidBody::applyTorqueImpulse`
+  (0x48DD0) **nunca se llama**. `dispatchAllCollisionPairs` (0x42938) sí se
+  ejecuta y llama a `btHashedOverlappingPairCache::processAllOverlappingPairs`
+  (IMP `0x64F50`), pero el `blx` de la línea 0x64FB8 que invoca el
+  `nearCallback` **nunca se alcanza**: el caché no tiene pares. `createProxy`
+  (0x53164) registra 19 formas, incluida la bola `0xCBBD90`, cuyo AABB es
+  `x∈[-10.424,-6.128], y∈[-10.806,-6.510], z∈[11.196,15.492]`; al cruzar los
+  19 AABB con ese volumen, **ninguno solapa**. Sin contactos no hay impulse,
+  sin impulse no hay velocidad angular y `update_camera` divide por cero.
+- Comando: `scripts/descap.py ... 0x69B3C 0x69ECC`, `... 0x42938 0x429D0`,
+  `... 0x64F50 0x64FEC`; `env IOS_BREAK_PC=0x48DD0 ...`, `0x53164 ...` con
+  todos los flags; sondas temporales `IOS_DUMP_PAIR`/`IOS_DUMP_CB`/
+  `IOS_DUMP_AABB` (ya retiradas) y cruce de cajas con `python3 -c`.
+- Salida: `PAIR ... imp=0x64F50`; sin `CBIMP` en 11 M pasos; sin `BREAK` en
+  0x48DD0; `AABB ... obj=0xCBBD90 min=-6.128,-10.806,11.196
+  max=-10.424,-6.51,15.492`; `cajas 19 bola (...)` y ninguna línea `SOLAPA`.
+- Estado: HECHO con causa física localizada. No se ha creado contacto,
+  velocidad ni posición artificial. Siguiente vía concreta: explicar la
+  divergencia entre la transform de la bola que ve la app (`loc=0,0,16.5`)
+  y el centro de su AABB físico (`≈-8.3,-8.6,13.3`), y por qué las 18 formas
+  del nivel quedan fuera de ese volumen; sin fijar valores a mano.
+
 
 
 

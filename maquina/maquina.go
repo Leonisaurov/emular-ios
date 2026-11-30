@@ -505,6 +505,10 @@ func (m *Maquina) Reiniciar() error {
 // llamarNativoSinEvento entra en una función nativa con R0/R1 ya preparados
 // y devuelve al PC actual. No usa el marco de eventos, así que puede hacerse
 // incluso mientras la app está dentro de un marco C++ sin corromperlo.
+func (m *Maquina) LlamarNativoSinEvento(imp, r0, r1 uint32) bool {
+	return m.llamarNativoSinEvento(imp, r0, r1)
+}
+
 func (m *Maquina) llamarNativoSinEvento(imp, r0, r1 uint32) bool {
 	if m.llamada != nil || imp == 0 {
 		return false

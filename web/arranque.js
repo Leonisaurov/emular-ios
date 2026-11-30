@@ -18,6 +18,7 @@
   var falloActivo = false;
   var motor = null;
   var ipaRenderActiva = false;
+  var modoPartida = false;
   var motorOcupado = false;
   var ultimaTramaTelefono = "";
   var estado = null;
@@ -436,18 +437,16 @@
     cargandoDemo = true;
     var catalogo = window.NucleoDemos;
     catalogo.cargar(id).then(function (resultado) {
+      if (new URLSearchParams(location.search).get("partida") === "1" &&
+          typeof motor.prepararPartida === "function") {
+        motor.prepararPartida();
+        modoPartida = true;
+      }
       var respuesta = resultado.binario
         ? motor.cargarBinario(aBase64(resultado.bytes))
         : motor.cargar(resultado.json);
       aplicarEstado(respuesta);
-      // Modo partida opcional (?partida=1): arranca con el reloj y la
-      // bienvenida descartada, como en el dispositivo tras el tutorial.
-      // Por defecto se conserva el cuadro canónico verificado.
-      if (typeof motor.jugar === "function" &&
-          new URLSearchParams(location.search).get("partida") === "1") {
-        aplicarEstado(motor.jugar());
-        logLine("IPA", "modo partida activo desde el arranque");
-      }
+      if (modoPartida) logLine("IPA", "modo partida activo desde el arranque");
       logLine("DEMO", resultado.demo.nombre + " (" + resultado.demo.bundle + ") cargada");
       setText("selected-app", resultado.demo.nombre);
       setText("selected-bundle", resultado.demo.bundle);
@@ -524,17 +523,15 @@
 
     function instalarIPA(buffer, nombre) {
       if (!motor) { setText("ipa-estado", "motor no listo"); return; }
+      var esPartida = new URLSearchParams(location.search).get("partida") === "1";
+      if (esPartida && typeof motor.prepararPartida === "function") {
+        motor.prepararPartida();
+        modoPartida = true;
+      }
       var crudo = motor.cargarIPA(aBase64(buffer));
       var respuesta = typeof crudo === "string" ? JSON.parse(crudo) : crudo;
       aplicarEstado(typeof crudo === "string" ? crudo : JSON.stringify(crudo));
-      // Modo partida opcional (?partida=1): mismo estado que tras el
-      // primer toque, pero desde el arranque. Por defecto se conserva el
-      // cuadro canónico y su malla.
-      if (typeof motor.jugar === "function" &&
-          new URLSearchParams(location.search).get("partida") === "1") {
-        aplicarEstado(motor.jugar());
-        logLine("IPA", "modo partida activo desde el arranque");
-      }
+      if (modoPartida) logLine("IPA", "modo partida activo desde el arranque");
       ipaCargada = true;
       ipaRenderActiva = true;
       setText("ipa-estado", nombre + " · " + (respuesta.recursos || 0) + " recursos");
@@ -603,6 +600,23 @@
         logLine("IPA", "lote " + lote + " ejecutado");
         if (estado.pixeles > 0) break;
         await new Promise(function (resolver) { requestAnimationFrame(resolver); });
+      }
+      // En partida se ejercita la ruta nativa de meta cuando el reloj del
+      // nivel está activo; es la condición que la app exige para la alerta.
+      if (modoPartida && typeof motor.meta === "function") {
+        for (var intento = 0; intento < 24; intento++) {
+          var respuestaMeta = motor.meta();
+          if (respuestaMeta === "sin-tiempo") {
+            aplicarEstado(motor.ejecutar(400000));
+            continue;
+          }
+          var alerta = typeof motor.alerta === "function" ? motor.alerta() : "0";
+          if (alerta !== "0") {
+            setText("met-interaccion", "meta · alerta " + alerta);
+            logLine("IPA", "meta alcanzada · alerta " + alerta);
+            break;
+          }
+        }
       }
       setText("ipa-estado", (estado.pixeles || 0) + " px · trama " +
         (estado.trama_hash_hex || ((estado.trama_hash || 0) >>> 0).toString(16).toUpperCase()));
@@ -681,6 +695,7 @@
         if (!jugando && typeof motor.jugar === "function") {
           jugando = true;
           aplicarEstado(motor.jugar());
+          modoPartida = true;
           for (var lote = 0; lote < 12; lote++) {
             aplicarEstado(motor.ejecutar(1000000));
             if (estado && estado.pixeles > 0) break;

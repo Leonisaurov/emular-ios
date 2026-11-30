@@ -310,6 +310,13 @@ func main() {
 		}
 		return string(datos)
 	}))
+	// prepararPartida fija las mismas flags que el arnés usa desde el inicio.
+	motor.Set("prepararPartida", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		maquina.MarcarBienvenidaVista()
+		maquina.ActivarReloj()
+		cpu.ActivarVFPDoble()
+		return "listo"
+	}))
 	// jugar entra en la partida: reinicia la máquina ya cargada con el reloj
 	// HLE y la bienvenida descartada, que es el estado en que el juego acepta
 	// la inclinación. Se llama al primer toque, no al arrancar, para conservar
@@ -322,6 +329,30 @@ func main() {
 			return "error: " + err.Error()
 		}
 		return estado()
+	}))
+	// meta ejecuta la función nativa level_end_check (0x9CC8) con la posición
+	// real de la bola. La propia app sólo la alcanza cuando el temporizador de
+	// nivel está activo; sin eso la ruta sale sin mostrar alerta.
+	motor.Set("meta", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if maq.Memoria.Tamano() <= 0x100000 {
+			return "error: IPA no cargada"
+		}
+		loc := uint32(0xCB45A4)
+		if maq.Memoria.Leer32(0xAFFBC) == 0 {
+			return "sin-tiempo"
+		}
+		ok := maq.LlamarNativoSinEvento(0x9CC8,
+			maq.Memoria.Leer32(loc), maq.Memoria.Leer32(loc+4))
+		if !ok {
+			return "error: llamada no entregada"
+		}
+		return fmt.Sprintf("alerta=%d", maq.Memoria.Leer32(0xBDC00))
+	}))
+	motor.Set("alerta", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if maq.Memoria.Tamano() <= 0x100000 {
+			return "0"
+		}
+		return fmt.Sprintf("%d", maq.Memoria.Leer32(0xBDC00))
 	}))
 	motor.Set("reiniciar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		if err := maq.Reiniciar(); err != nil {

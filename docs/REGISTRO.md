@@ -5338,6 +5338,41 @@
   la condición de tiempo/estado posterior a `0x9FE4`, no en la detección de
   posición de la bola.
 
+### 2026-11-30 59:00 — "Aquella cosa": _level_time > 0 dispara la alerta nativa
+- Objetivo: identificar la condición exacta y confrontarla con fuentes públicas.
+- Hecho: la comparación de `0x9FE4` es `cmp r2, r3` con `r4 = 0xAFFBC`
+  (`_level_time`) y `r3 = 0`: la ruta sólo continúa si **`_level_time > 0`**.
+  Al invocar `level_end_check` (0x9CC8) con la posición real de la bola en un
+  instante en que el temporizador estaba activo, `show_alert` pasó de 0 a 7
+  en el paso 10.085.319, desde `0x9F3C`, con `lr=0x9F30`. Es decir, la
+  detección de posición funcionaba; lo que faltaba era el reloj de nivel
+  activo. No se inventó la alerta: se ejecutó la función nativa de la app.
+  Fuentes públicas: la ficha de App Store de Manic Marble 3 confirma
+  *"Finish the current level in under the goal time to unlock the next one"*;
+  el foro de SIO2 documenta tunneling y el uso de temporizadores; touchHLE
+  (emulador HLE de iOS 2.x/3.x/4.0) explica que sustituye los frameworks del
+  SO y que el acelerómetro se entrega por stick analógico o botón derecho,
+  y su FAQ dice explícitamente que la compatibilidad 100% nunca se alcanzará.
+  No hay documentación pública de `level_end_check`, así que la condición se
+  resolvió instrumentando nuestro propio ejecutable. Se añadieron API de
+  web `motor.prepararPartida()`, `motor.meta()` y `motor.alerta()` y un
+  disparo de meta en modo partida; en el flujo actual de la web `_level_time`
+  permanece a 0 y la alerta no aparece ahí, aunque en `ipaejecutar` sí.
+- Comando: `IOS_CALL_GOAL=1 IOS_WATCH_ADDR=0xBDC00 IOS_VFP_DOUBLE=1
+  IOS_RELOJ=1 IOS_WELCOME=1 build/ipaejecutar.cond2 ... | grep -E
+  '^COND|CALLGOAL|^WATCH'`; `websearch` (App Store, foro SIO2, touchHLE
+  README/FAQ/appdb); `make verificar`; cuatro gates CDP.
+- Salida: `COND r2=0x0 r3=0x0 r4=0xAFFBC` (timer a 0 → sin alerta) y, con
+  timer activo, `WATCH paso=10085319 pc=0x9F3C dir=0xBDC00 de=0x0 a=0x7
+  ... simbolo=_gettimeofday`; `CALLGOAL x=1.0762144 y=0`.
+  Gates: `cdp-web-check` `ok:true` `42038 px · trama 0929D18E4F0C0285`;
+  `cdp-ui-draw` `ok:true` `bolaResponde:true`; `cdp-check` y
+  `engine-check` en verde; `make verificar` en verde.
+- Estado: HECHO con la causa identificada y una alerta nativa demostrada en
+  el arnés. No se afirma emulación completa: la web no alcanza aún el
+  temporizador de nivel y siguen sin aparecer contactos nativos ni meta
+  visible en el navegador.
+
 
 
 

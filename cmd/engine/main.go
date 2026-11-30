@@ -282,11 +282,10 @@ func main() {
 	// bola expone la posición real del objeto Sphere003 del IPA de referencia.
 	motor.Set("bola", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		var x, y, z float32
-		// 0xCB45A4 es la dirección del vector loc del transform de la bola,
-		// no un puntero a él: leer *0xCB45A4 daba un float interpretado como
-		// dirección y la web mostraba siempre (0,0,0).
-		if maq.Memoria.Tamano() > 0x100000 {
-			loc := uint32(0xCB45A4)
+		// La bola se localiza en la lista de objetos del nivel: su dirección
+		// depende de cuánta memoria haya asignado la app antes (imágenes
+		// decodificadas), así que una constante fija dejaría de valer.
+		if _, loc, _, ok := maq.CuerpoBola(); ok {
 			x = math.Float32frombits(maq.Memoria.Leer32(loc))
 			y = math.Float32frombits(maq.Memoria.Leer32(loc + 4))
 			z = math.Float32frombits(maq.Memoria.Leer32(loc + 8))
@@ -326,17 +325,11 @@ func main() {
 	// inyectado, para que la web pueda mostrar la física medida.
 	motor.Set("fisica", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		var vx, vy, vz, z float32
-		if maq.Memoria.Tamano() > 0x100000 {
-			fis := maq.Memoria.Leer32(0xCB4460 + 0x110)
-			if fis != 0 {
-				cuerpo := maq.Memoria.Leer32(fis + 0x28)
-				if cuerpo != 0 {
-					vx = math.Float32frombits(maq.Memoria.Leer32(cuerpo + 0x130))
-					vy = math.Float32frombits(maq.Memoria.Leer32(cuerpo + 0x134))
-					vz = math.Float32frombits(maq.Memoria.Leer32(cuerpo + 0x138))
-				}
-			}
-			z = math.Float32frombits(maq.Memoria.Leer32(0xCB45A4 + 8))
+		if _, loc, cuerpo, ok := maq.CuerpoBola(); ok {
+			vx = math.Float32frombits(maq.Memoria.Leer32(cuerpo + 0x130))
+			vy = math.Float32frombits(maq.Memoria.Leer32(cuerpo + 0x134))
+			vz = math.Float32frombits(maq.Memoria.Leer32(cuerpo + 0x138))
+			z = math.Float32frombits(maq.Memoria.Leer32(loc + 8))
 		}
 		v := float32(math.Sqrt(float64(vx*vx + vy*vy + vz*vz)))
 		datos, err := json.Marshal(map[string]interface{}{
@@ -417,7 +410,10 @@ func main() {
 		if maq.Memoria.Tamano() <= 0x100000 {
 			return "error: IPA no cargada"
 		}
-		loc := uint32(0xCB45A4)
+		_, loc, _, encontrada := maq.CuerpoBola()
+		if !encontrada {
+			return "sin-bola"
+		}
 		if maq.Memoria.Leer32(0xAFFBC) == 0 {
 			return "sin-tiempo"
 		}

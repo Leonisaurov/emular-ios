@@ -2,8 +2,17 @@
 
 ## Estado actual
 
-- **Objetivo vigente**: **optimizar el motor con evidencia, sin cambiar lo que
-  dibuja**. Resultados medidos: **27×** frente al perfil inicial a 30 M
+- **Objetivo vigente**: **que la pantalla se vea como el juego**. HITO
+  2026-11-30 22:00: el cuadro ya es la escena 3D real **texturizada** —
+  maderas y planchas del nivel con perspectiva correcta — con
+  **71482 píxeles** y trama **`0x01A4B56BDAD4E8AA`** (nueva referencia
+  canónica). Cadena desbloqueada: decodificador JPEG nativo (el de la app se
+  atascaba), `glGenBuffers`/`glGenTextures` reales (la app recibía id 0 para
+  todo), buffers por id en vez de por target, vértices de 3 componentes con
+  división de perspectiva y muestreo bilineal de texturas con UV desde el
+  VBO. Los cuatro gates en verde con el cuadro nuevo. Sigue pendiente el
+  z-buffer (hoy se pinta en orden de llamada) y el HUD.
+- **Histórico de optimización**: **27×** frente al perfil inicial a 30 M
   (54,74 s → 2,03 s de CPU) y **2,64×** frente al inicio de esta sesión
   (5,36 s), con PNG del framebuffer **bit a bit idéntico**
   (42038/0x929D18E4F0C0285) y salida del arnés byte a byte idéntica. Optimizaciones
@@ -6860,3 +6869,48 @@
 
 
 
+
+### 2026-11-30 22:00 — El cuadro ya es la escena 3D texturizada
+- Objetivo: que la pantalla se vea como el juego, no un polígono gris.
+- Hecho: la cadena de texturas queda cerrada de extremo a extremo.
+  1. **Decodificador JPEG nativo**: el de la app (libjpeg enlazado) se
+     atascaba en su manejador de errores (códigos 0x35/0x44) con la segunda
+     imagen. Se sustituye `sio2ImageLoadJPEG` por una decodificación con
+     `image/jpeg`, depositando el resultado donde lo dejaba el original
+     (+0x40 ancho, +0x44 alto, +0x48 componentes, +0x50 píxeles). De paso
+     desaparece el coste: ~6,7 M pasos por imagen × 15 imágenes.
+     El búfer que la app entrega llega truncado en algunas imágenes (su
+     lector del ZIP de nivel deja ceros a partir de cierto punto), así que
+     si falla se toma el original del `.sio2`, identificado por el nombre que
+     viaja en la estructura y verificado por tamaño y prefijo.
+  2. **`glGenBuffers`/`glGenTextures` reales**: sin manejador la app recibía
+     siempre el id 0, de modo que todas las mallas y texturas compartían el
+     mismo hueco y se pisaban entre sí (19 texturas acababan en el id 0).
+  3. **Buffers por id, no por target**: `glBufferData` guardaba en
+     `VBODatos[target]`, así que subir los índices borraba los vértices.
+  4. **Vértices de 3 componentes con división de perspectiva**: la app
+     declara `glVertexPointer(3, GL_FLOAT)`; se leían 2 y se encuadraba cada
+     llamada de dibujo por su caja, lo que "explotaba" la escena. Ahora se
+     aplica la matriz real (proyección de perspectiva, w = −z de la vista).
+  5. **Muestreo de texturas**: `glTexSubImage2D` con los argumentos de pila
+     correctos (los píxeles son el noveno), normalización a RGBA, UV por
+     vértice desde el VBO y filtro bilineal con repetición, tanto en
+     `glDrawElements` como en `glDrawArrays` (que es donde la app dibuja el
+     nivel: 245 llamadas).
+  6. **`___toupper`/`___tolower`**: eran un servicio genérico que no hacía
+     nada; el juego pasa el nombre a mayúsculas para comparar con `".JPG"`.
+  7. **Bola localizada en la lista de objetos** (cuerpo dinámico, inversa de
+     masa > 0) en vez de por dirección fija: al decodificar imágenes de más
+     cambia cuánta memoria asigna la app y todas las direcciones del heap se
+     desplazan (la bola pasó de 0xCB4460 a 0xCF8460).
+- Comando: `build/ipaejecutar` con `IOS_DUMP_PNG`, `IOS_DEBUG_GL`,
+  `IOS_DEBUG_BALL`; `node scripts/cdp-*.mjs`.
+- Salida: `framebuffer pixeles=71482 trama=0x1A4B56BDAD4E8AA`;
+  `JPEG nativo=15 fallo=0`; `TEXTURIZADOS=490 planos=0`;
+  `TEXTURAS n=19` (13 de 256×256, una de 512×512, dos de 64×64 y una de
+  128×128); gates: `cdp-web-check ok` (71482/01A4B56BDAD4E8AA),
+  `cdp-check ok`, `engine-check ok`, `cdp-ui-draw ok`
+  (`cambioVisible:true`, `bolaResponde:true`).
+- Estado: HECHO. Siguiente vía concreta: z-buffer para que la oclusión no
+  dependa del orden de dibujo y aparezcan la rampa de piedra y la bola, y
+  después el HUD 2D (Time/Goal, Accel).

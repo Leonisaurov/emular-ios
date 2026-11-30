@@ -52,6 +52,16 @@ func (m *MemoriaPlana) aviso(operacion string, dir uint32, ancho uint32) {
 }
 
 // Leer8 lee un byte; fuera de rango devuelve 0 y emite un evento.
+// Rango devuelve una vista directa de n bytes a partir de dir, o nil si el
+// rango se sale de la memoria. Se usa para copiar bloques completos (imágenes,
+// búferes de vértices) sin una llamada a Leer8 por byte.
+func (m *MemoriaPlana) Rango(dir, n uint32) []byte {
+	if n == 0 || uint64(dir)+uint64(n) > uint64(len(m.datos)) {
+		return nil
+	}
+	return m.datos[dir : dir+n]
+}
+
 func (m *MemoriaPlana) Leer8(dir uint32) uint8 {
 	if m.fueraDeRango(dir, 1) {
 		m.aviso("lectura8", dir, 1)

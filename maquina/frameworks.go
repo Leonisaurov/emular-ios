@@ -11,8 +11,11 @@ import (
 type EstadoHLE struct {
 	GLPunteros        map[string]uint32 // nombre del array -> dirección
 	GLTamano          map[string]uint32
-	VBOActual         uint32            // buffer de vértices enlazado
-	VBODatos          map[uint32][]byte // datos reales subidos con glBufferData
+	VBOActual         uint32            // buffer GL_ARRAY_BUFFER enlazado (por id)
+	VBOIndice         uint32            // buffer GL_ELEMENT_ARRAY_BUFFER enlazado
+	SiguienteBuffer   uint32            // último id repartido por glGenBuffers
+	SiguienteTextura  uint32            // último id repartido por glGenTextures
+	VBODatos          map[uint32][]byte // id de buffer -> datos subidos con glBufferData
 	Matriz            [16]float32       // model-view (column-major)
 	Proyeccion        [16]float32       // matriz de proyección
 	PilaMatriz        [][16]float32     // glPushMatrix/glPopMatrix (model-view)
@@ -27,9 +30,22 @@ type EstadoHLE struct {
 	ColorLimpio       [4]uint8          // glClearColor
 	ColorActual       [4]uint8          // glColor4f
 	Texturas          map[uint32][]byte // textura -> bytes RGBA
-	TramaHash         uint64            // huella del framebuffer, observable en la UI
-	Pixeles           int               // píxeles distintos del color de limpieza
-	tramaSucia        bool              // el framebuffer cambió desde el último cálculo de métricas
+	TexturaAncho      map[uint32]uint32
+	TexturaAlto       map[uint32]uint32
+	TexturaActiva     uint32 // id enlazado con glBindTexture
+	UsaTextura        bool   // glEnable(GL_TEXTURE_2D) activo
+	VertexPtr         uint32 // glVertexPointer: puntero u offset al array
+	VertexStride      uint32 // bytes entre vértices
+	VertexSize        uint32 // componentes por vértice (2 o 3)
+	TexCoordPtr       uint32 // glTexCoordPointer: puntero al array
+	TexCoordSize      uint32 // componentes (2)
+	TexCoordTipo      uint32 // GL_FLOAT, GL_SHORT...
+	TexCoordStride    uint32 // bytes entre vértices
+	Texturizados      int    // triángulos dibujados con textura
+	PlanosDibujados   int    // triángulos dibujados con color plano
+	TramaHash         uint64 // huella del framebuffer, observable en la UI
+	Pixeles           int    // píxeles distintos del color de limpieza
+	tramaSucia        bool   // el framebuffer cambió desde el último cálculo de métricas
 	hashLimpioValida  bool
 	hashLimpioColor   [4]uint8
 	hashLimpioTamano  int
@@ -82,22 +98,24 @@ type claveTriangulo struct {
 
 func nuevoEstadoHLE() EstadoHLE {
 	return EstadoHLE{
-		GLPunteros:      make(map[string]uint32),
-		GLTamano:        make(map[string]uint32),
-		VBODatos:        make(map[uint32][]byte),
-		Matriz:          matrizIdentidad(),
-		Proyeccion:      matrizIdentidad(),
-		Ancho:           320,
-		Alto:            480,
-		Framebuffer:     make([]byte, 320*480*4),
+		GLPunteros:        make(map[string]uint32),
+		GLTamano:          make(map[string]uint32),
+		VBODatos:          make(map[uint32][]byte),
+		Matriz:            matrizIdentidad(),
+		Proyeccion:        matrizIdentidad(),
+		Ancho:             320,
+		Alto:              480,
+		Framebuffer:       make([]byte, 320*480*4),
 		TriangulosFrame:   make([]float32, 0, 2048*7),
 		triangulosStaging: make([]float32, 0, 2048*7),
-		Texturas:        make(map[uint32][]byte),
-		Clases:          make(map[uint32]string),
-		Metodos:         make(map[string]map[string]uint32),
-		Instancias:      make(map[uint32]string),
-		SiguienteObj:    0x4000,
-		Selectores:      make(map[string]int),
+		Texturas:          make(map[uint32][]byte),
+		TexturaAncho:      make(map[uint32]uint32),
+		TexturaAlto:       make(map[uint32]uint32),
+		Clases:            make(map[uint32]string),
+		Metodos:           make(map[string]map[string]uint32),
+		Instancias:        make(map[uint32]string),
+		SiguienteObj:      0x4000,
+		Selectores:        make(map[string]int),
 		// registerDefaults: la app registra la dificultad; Apple devuelve 0
 		// para cualquier clave no registrada.
 		Defaults: map[string]uint32{

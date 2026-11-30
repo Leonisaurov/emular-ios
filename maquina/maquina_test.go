@@ -583,7 +583,7 @@ func TestGlDrawElementsConIndicesReales(t *testing.T) {
 	if m.HLE.Pixeles == 0 || m.HLE.TramaHash == 0 {
 		t.Fatalf("glDrawElements no rasterizó: pixeles=%d trama=0x%X", m.HLE.Pixeles, m.HLE.TramaHash)
 	}
-	if len(m.HLE.VBODatos[0x8892]) != 24 || len(m.HLE.VBODatos[0x8893]) != 6 {
+	if len(m.HLE.VBODatos[1]) != 24 || len(m.HLE.VBODatos[2]) != 6 {
 		t.Fatalf("VBO = %v", m.HLE.VBODatos)
 	}
 }
@@ -611,7 +611,11 @@ func TestGlDrawElementsConProyeccionReal(t *testing.T) {
 		{0x8892, 24, vertices},
 		{0x8893, 6, indices},
 	} {
-		m.Registros.R[0], m.Registros.R[1] = par.target, 1
+		id := uint32(1)
+		if par.target == 0x8893 {
+			id = 2
+		}
+		m.Registros.R[0], m.Registros.R[1] = par.target, id
 		if err := m.Llamar("_glBindBuffer"); err != nil {
 			t.Fatalf("glBindBuffer: %v", err)
 		}

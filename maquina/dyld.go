@@ -532,6 +532,18 @@ func (m *Maquina) Llamar(simbolo string) error {
 		m.Diag.Evento("hle", fmt.Sprintf("calloc %d -> 0x%X", longitud, dir))
 	case "_free", "__ZdlPv", "__ZdaPv":
 		m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X (heap simulado)", simbolo, m.Registros.R[0]))
+	case "_fprintf", "_printf", "_puts", "_fputs":
+		// Diagnóstico: libjpeg reporta sus errores por stderr. Sin ver el
+		// texto es imposible saber por qué falla una imagen concreta.
+		if os.Getenv("IOS_DUMP_JPEG") != "" {
+			texto := m.leerCadena(m.Registros.R[2])
+			if texto == "" {
+				texto = m.leerCadena(m.Registros.R[1])
+			}
+			fmt.Fprintf(os.Stderr, "JPGFPRINTF pc=0x%X fmt=%q arg=%q\n",
+				m.Registros.R[14], m.leerCadena(m.Registros.R[1]), texto)
+		}
+		m.Registros.R[0] = 0
 	case "_sprintf":
 		if depurarGL {
 			fmt.Fprintf(os.Stderr, "sprintf dst=0x%X fmt=%q lr=0x%X sp=0x%X\n",
@@ -570,6 +582,18 @@ func (m *Maquina) Llamar(simbolo string) error {
 	case "_memcpy", "_memmove":
 		m.copiarMemoria(m.Registros.R[0], m.Registros.R[1], m.Registros.R[2])
 		m.Registros.R[0] = m.Registros.R[0]
+	case "___toupper", "_toupper":
+		c := m.Registros.R[0] & 0xFF
+		if c >= 'a' && c <= 'z' {
+			c -= 'a' - 'A'
+		}
+		m.Registros.R[0] = c
+	case "___tolower", "_tolower":
+		c := m.Registros.R[0] & 0xFF
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		m.Registros.R[0] = c
 	case "___divsi3", "___udivsi3", "___modsi3", "___umodsi3":
 		// Helpers aritméticos del compilador (libgcc/compiler-rt). Estaban
 		// mapeados a un servicio genérico que no calculaba nada, así que el
@@ -882,15 +906,51 @@ func (m *Maquina) Llamar(simbolo string) error {
 							m.Memoria.Escribir32(dir+uint32(k)*4, math.Float32bits(v))
 						}
 					}
+				case "_glVertexPointer":
+					m.HLE.VertexStride = m.Registros.R[2]
+					m.HLE.VertexSize = m.Registros.R[0]
+					m.HLE.VertexPtr = m.Registros.R[3]
+				case "_glGenBuffers", "_glGenTextures":
+					// glGenBuffers/glGenTextures(n, ids): sin manejador la app
+					// recibía siempre 0, así que todas las mallas y texturas
+					// compartían el mismo hueco y se pisaban entre sí.
+					n, dst := m.Registros.R[0], m.Registros.R[1]
+					if n > 4096 {
+						n = 4096
+					}
+					for k := uint32(0); k < n; k++ {
+						var id uint32
+						if simbolo == "_glGenBuffers" {
+							m.HLE.SiguienteBuffer++
+							id = m.HLE.SiguienteBuffer
+						} else {
+							m.HLE.SiguienteTextura++
+							id = m.HLE.SiguienteTextura
+						}
+						if uint64(dst)+uint64(k)*4+4 <= uint64(m.Memoria.Tamano()) {
+							m.Memoria.Escribir32(dst+k*4, id)
+						}
+					}
 				case "_glBindBuffer":
-					// La app usa un mismo nombre (0) para ARRAY_BUFFER y
-					// ELEMENT_ARRAY_BUFFER: hay que distinguir por target (R0)
-					// o los índices sobreescriben los vértices.
-					m.HLE.VBOActual = m.Registros.R[0]
+					// Los buffers se guardan por id, no por target: la app
+					// sube el mismo id a ARRAY_BUFFER y a ELEMENT_ARRAY_BUFFER
+					// y guardar por target hacía que los índices borrasen los
+					// vértices (y que las UV de otro buffer se perdieran).
+					switch m.Registros.R[0] {
+					case 0x8893: // GL_ELEMENT_ARRAY_BUFFER
+						m.HLE.VBOIndice = m.Registros.R[1]
+					default: // GL_ARRAY_BUFFER
+						m.HLE.VBOActual = m.Registros.R[1]
+					}
 				case "_glBufferData":
 					// glBufferData(target, size, data, usage): copia real desde
 					// la memoria de la app, no inventa geometría.
-					id, n, src := m.Registros.R[0], m.Registros.R[1], m.Registros.R[2]
+					target := m.Registros.R[0]
+					id := m.HLE.VBOActual
+					if target == 0x8893 {
+						id = m.HLE.VBOIndice
+					}
+					n, src := m.Registros.R[1], m.Registros.R[2]
 					if n <= 4<<20 && uint64(src)+uint64(n) <= uint64(m.Memoria.Tamano()) {
 						datos := make([]byte, n)
 						for k := uint32(0); k < n; k++ {
@@ -903,22 +963,46 @@ func (m *Maquina) Llamar(simbolo string) error {
 				case "_glDrawElements":
 					m.HLE.glDrawElements(m.Memoria, m.Registros.R[0], m.Registros.R[1],
 						m.Registros.R[2], m.Registros.R[3])
-				case "_glTexImage2D":
-					// Los punteros a píxeles se copian desde la memoria de la app.
-					if dir := m.Registros.R[3]; dir != 0 && dir < m.Memoria.Tamano() {
-						n := m.HLE.GLTamano["glTexImage2D"]
-						if uint64(dir)+uint64(n) > uint64(m.Memoria.Tamano()) {
-							n = m.Memoria.Tamano() - dir
-						}
-						if n > 4<<20 {
-							n = 4 << 20
-						}
-						texel := make([]byte, n)
-						for i := uint32(0); i < n; i++ {
-							texel[i] = m.Memoria.Leer8(dir + i)
-						}
-						m.HLE.Texturas[m.HLE.GLPunteros["glBindTexture"]] = texel
+				case "_glBindTexture":
+					// glBindTexture(target, texture): R1 lleva el id.
+					m.HLE.TexturaActiva = m.Registros.R[1]
+					m.HLE.GLPunteros["glBindTexture"] = m.Registros.R[1]
+					if depurarGL {
+						fmt.Fprintf(os.Stderr, "BIND target=0x%X id=0x%X\n", m.Registros.R[0], m.Registros.R[1])
 					}
+				case "_glEnable", "_glDisable":
+					// GL_TEXTURE_2D decide si el dibujado muestrea textura.
+					if m.Registros.R[0] == 0xDE1 {
+						m.HLE.UsaTextura = simbolo == "_glEnable"
+					}
+					if depurarGL && m.Registros.R[0] == 0xDE1 {
+						fmt.Fprintf(os.Stderr, "TEXTURACAP %s activa=%v id=0x%X\n",
+							simbolo, m.HLE.UsaTextura, m.HLE.TexturaActiva)
+					}
+				case "_glTexCoordPointer":
+					m.HLE.TexCoordSize = m.Registros.R[0]
+					m.HLE.TexCoordTipo = m.Registros.R[1]
+					m.HLE.TexCoordStride = m.Registros.R[2]
+					m.HLE.TexCoordPtr = m.Registros.R[3]
+				case "_glTexImage2D":
+					// glTexImage2D(target, level, internalformat, width, height,
+					// border, format, type, pixels): de width en adelante viaja
+					// en la pila y los píxeles son el noveno argumento.
+					sp := m.Registros.R[13]
+					alto := m.Memoria.Leer32(sp)
+					formato := m.Memoria.Leer32(sp + 8)
+					pixeles := m.Memoria.Leer32(sp + 16)
+					m.HLE.guardarTextura(m.Registros.R[3], alto, formato, pixeles, m.Memoria)
+				case "_glTexSubImage2D":
+					// glTexSubImage2D(target, level, xoffset, yoffset, width,
+					// height, format, type, pixels). El juego sube así las
+					// texturas de nivel (sio2ImageGenId), no con glTexImage2D.
+					sp := m.Registros.R[13]
+					ancho := m.Memoria.Leer32(sp)
+					alto := m.Memoria.Leer32(sp + 4)
+					formato := m.Memoria.Leer32(sp + 8)
+					pixeles := m.Memoria.Leer32(sp + 16)
+					m.HLE.guardarTextura(ancho, alto, formato, pixeles, m.Memoria)
 				}
 			}
 			m.Diag.Evento("hle", fmt.Sprintf("%s -> proveedor %s (estado registrado)", simbolo, proveedor.Proveedor))

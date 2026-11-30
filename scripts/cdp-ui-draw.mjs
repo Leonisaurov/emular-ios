@@ -133,6 +133,19 @@ await esperar(400);
 const entradaDespues = await evaluar(leerEntrada);
 const marcadorDespuesEspera = await evaluar(`(() => { const m = document.getElementById('touch-marker');
   return !!m && m.hidden; })()`);
+// El bucle de render de la app no entrega un cuadro nuevo en cada lote: la
+// escena se repinta con el temporizador del nivel. Se avanza por lotes hasta
+// que aparece una trama distinta (con tope) para medir el cambio visible real,
+// no la cadencia del bucle.
+const tramaInicial = estado ? estado.trama : null;
+let tramaAhora = tramaInicial;
+let lotesExtra = 0;
+while (tramaAhora === tramaInicial && lotesExtra < 12) {
+  await evaluar(`window.NucleoMotor.ejecutar(500000)`);
+  await esperar(150);
+  tramaAhora = await evaluar(`JSON.parse(window.NucleoMotor.estado()).trama_hash_hex`);
+  lotesExtra++;
+}
 const despues = await evaluar(contar);
 const texto = await evaluar(`document.getElementById('ipa-estado').textContent`);
 const metInteraccion = await evaluar(`document.getElementById('met-interaccion') ? document.getElementById('met-interaccion').textContent : ''`);
@@ -144,7 +157,11 @@ const alerta = await evaluar(`(() => { const m = window.NucleoMotor;
   return m && m.alerta ? m.alerta() : "0"; })()`);
 const toqueEntregado = log.includes('[UI] toque');
 const avanzo = despuesEstado.pasos - pasosTrasToque;
-const cambioVisible = despues.vivos !== antes.vivos;
+// El cambio visible se mide por la trama entregada al lienzo (huella del
+// framebuffer), no sólo por cuántos píxeles están vivos: una escena puede
+// repintarse con el mismo recuento y contenido distinto.
+const cambioVisible = despues.vivos !== antes.vivos ||
+  (!!tramaInicial && !!tramaAhora && tramaAhora !== tramaInicial);
 const bolaResponde = !!bolaAntes && !!bolaDespues &&
   (Math.abs(bolaDespues.x - bolaAntes.x) > 0.1 ||
    Math.abs(bolaDespues.z - bolaAntes.z) > 0.1);
@@ -157,7 +174,7 @@ console.log(JSON.stringify({
   url, carga, estado, antes, despues, ipaEstado: texto,
   metInteraccion, entradaAntes, entradaDurante, entradaDespues, bolaAntes, bolaDespues,
   marcadorVisible, marcadorDespuesEspera, inclinacionResponde,
-  inclinacionVuelveACero, cambioVisible, bolaResponde, alerta,
+  inclinacionVuelveACero, cambioVisible, bolaResponde, alerta, lotesExtra, tramaInicial, tramaAhora,
   toqueEntregado, avanzoPasos: avanzo, bajoPuntero, log: log.slice(-200), errores,
   ok: !!estado && estado.pixeles > 0 && antes.vivos > 0 && toqueEntregado && avanzo > 0 &&
     inclinacionResponde && inclinacionVuelveACero && marcadorVisible && marcadorDespuesEspera &&

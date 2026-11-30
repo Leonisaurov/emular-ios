@@ -3,8 +3,10 @@ package maquina
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"hash/fnv"
 	"math"
+	"os"
 
 	"nucleo/core"
 )
@@ -348,6 +350,13 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 		return
 	}
 	verts := make([][2]float32, 0, count)
+	uvs := make([][2]float32, 0, count)
+	conTextura := e.UsaTextura && e.TexCoordPtr != 0 && e.TexCoordSize >= 2 &&
+		len(e.Texturas[e.TexturaActiva]) > 0
+	strideUV := e.TexCoordStride
+	if strideUV == 0 {
+		strideUV = e.TexCoordSize * 4
+	}
 	for i := uint32(0); i < count; i++ {
 		off := (primero + i) * 8
 		if vbo != nil {
@@ -382,28 +391,57 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 		case 0: // GL_POINTS
 			e.punto(x, y)
 		case 4, 5, 6: // TRIANGLES / TRIANGLE_FAN / TRIANGLE_STRIP
+			var u, v float32
+			if conTextura {
+				pos := e.TexCoordPtr + (primero+i)*strideUV
+				if uint64(pos)+uint64(strideUV) <= uint64(memoria.Tamano()) {
+					switch e.TexCoordTipo {
+					case 0x1406: // GL_FLOAT
+						u = math.Float32frombits(memoria.Leer32(pos))
+						v = math.Float32frombits(memoria.Leer32(pos + 4))
+					case 0x1402: // GL_SHORT
+						u = float32(int16(memoria.Leer16(pos)))
+						v = float32(int16(memoria.Leer16(pos + 2)))
+					case 0x1403: // GL_UNSIGNED_SHORT
+						u = float32(memoria.Leer16(pos))
+						v = float32(memoria.Leer16(pos + 2))
+					}
+				}
+			}
 			verts = append(verts, [2]float32{x, y})
+			uvs = append(uvs, [2]float32{u, v})
 		}
+	}
+	// Un triángulo se dibuja texturizado sólo si la app habilitó
+	// GL_TEXTURE_2D y publicó coordenadas para él; si no, conserva el color
+	// plano de su glColor4f.
+	tri := func(a, b, c int) {
+		if conTextura {
+			e.Texturizados++
+			e.trianguloTexturizado(verts[a][0], verts[a][1], verts[b][0], verts[b][1],
+				verts[c][0], verts[c][1],
+				uvs[a][0], uvs[a][1], uvs[b][0], uvs[b][1], uvs[c][0], uvs[c][1])
+			return
+		}
+		e.PlanosDibujados++
+		e.triangulo(verts[a][0], verts[a][1], verts[b][0], verts[b][1],
+			verts[c][0], verts[c][1])
 	}
 	switch modo {
 	case 4:
 		for k := 0; k+2 < len(verts); k += 3 {
-			e.triangulo(verts[k][0], verts[k][1], verts[k+1][0], verts[k+1][1],
-				verts[k+2][0], verts[k+2][1])
+			tri(k, k+1, k+2)
 		}
 	case 5:
 		for k := 1; k+1 < len(verts); k++ {
-			e.triangulo(verts[0][0], verts[0][1], verts[k][0], verts[k][1],
-				verts[k+1][0], verts[k+1][1])
+			tri(0, k, k+1)
 		}
 	case 6:
 		for k := 0; k+2 < len(verts); k++ {
 			if k%2 == 0 {
-				e.triangulo(verts[k][0], verts[k][1], verts[k+1][0], verts[k+1][1],
-					verts[k+2][0], verts[k+2][1])
+				tri(k, k+1, k+2)
 			} else {
-				e.triangulo(verts[k+1][0], verts[k+1][1], verts[k][0], verts[k][1],
-					verts[k+2][0], verts[k+2][1])
+				tri(k+1, k, k+2)
 			}
 		}
 	}
@@ -436,10 +474,31 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 	if count == 0 || count > 1<<20 {
 		return
 	}
-	vertices := e.VBODatos[0x8892]
-	indices := e.VBODatos[0x8893]
+	vertices := e.VBODatos[e.VBOActual]
+	indices := e.VBODatos[e.VBOIndice]
 	if len(vertices) == 0 || len(indices) == 0 {
 		return
+	}
+	// Con un VBO enlazado los punteros son desplazamientos dentro del buffer;
+	// sin él apuntan a la memoria de la app. Ambos casos son legales en
+	// OpenGL ES 1.1 y la app usa los dos.
+	vptr := e.GLPunteros["glVertexPointer"]
+	strideV := e.VertexStride
+	if strideV == 0 {
+		strideV = e.VertexSize * 4
+		if strideV < 8 {
+			strideV = 8
+		}
+	}
+	leerVertice := func(indice uint32) (float32, float32, bool) {
+		return leerPar(e.VBODatos[e.VBOActual], vptr, indice, strideV, memoria)
+	}
+	leerVertice3 := func(indice uint32) (float32, float32, float32, bool) {
+		if e.VertexSize < 3 {
+			x, y, ok := leerVertice(indice)
+			return x, y, 0, ok
+		}
+		return leerTerna(e.VBODatos[e.VBOActual], vptr, indice, strideV, memoria)
 	}
 	tam := uint32(2)
 	if tipo == 0x1405 { // GL_UNSIGNED_INT
@@ -466,15 +525,18 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 		if !ok {
 			continue
 		}
-		off := indice * 8
-		if uint64(off)+8 > uint64(len(vertices)) {
+		x, y, z, okVertice := leerVertice3(indice)
+		if !okVertice {
 			break
 		}
-		x := math.Float32frombits(binary.LittleEndian.Uint32(vertices[off : off+4]))
-		y := math.Float32frombits(binary.LittleEndian.Uint32(vertices[off+4 : off+8]))
 		if realUtilizable {
-			wx := transform[0]*x + transform[4]*y + transform[12]
-			wy := transform[1]*x + transform[5]*y + transform[13]
+			wx := transform[0]*x + transform[4]*y + transform[8]*z + transform[12]
+			wy := transform[1]*x + transform[5]*y + transform[9]*z + transform[13]
+			ww := transform[3]*x + transform[7]*y + transform[11]*z + transform[15]
+			if ww != 0 {
+				wx /= ww
+				wy /= ww
+			}
 			if finito32(wx) && finito32(wy) {
 				total++
 				if math.Abs(float64(wx)) <= 1.2 && math.Abs(float64(wy)) <= 1.2 {
@@ -503,31 +565,50 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 	// encuadre por caja compensa; sólo se toma la transformación real cuando
 	// la app ha publicado una proyección propia no trivial.
 	proyeccionReal := e.Proyeccion != matrizIdentidad()
-	// Sin coordenada z no se puede hacer la división de perspectiva: una
-	// matriz con términos w no es evaluable aquí y se encuadra por caja.
-	afin := transform[3] == 0 && transform[7] == 0 && transform[11] == 0 && transform[15] == 1
-	usarReal := proyeccionReal && afin && realUtilizable && total > 0 && dentro*2 >= total
+	// La proyección de la app es de perspectiva (w = -z de la vista), así que
+	// la división se aplica vértice a vértice; si tras dividir la mayoría cae
+	// fuera de la pantalla, se conserva el encuadre por caja como respaldo.
+	usarReal := proyeccionReal && realUtilizable && total > 0 && dentro*2 >= total
 	sx, sy, cx, cy := float32(1), float32(1), float32(0), float32(0)
 	if inicializado && maxX > minX && maxY > minY {
 		sx, sy = 1.8/(maxX-minX), 1.8/(maxY-minY)
 		cx, cy = (minX+maxX)/2, (minY+maxY)/2
 	}
 	verts := make([][2]float32, 0, count)
+	uvs := make([][2]float32, 0, count)
+	// Coordenadas de textura por vértice: la app las entrega con
+	// glTexCoordPointer y aquí se leen en el mismo orden que los vértices.
+	conTextura := e.UsaTextura && e.TexCoordPtr != 0 && e.TexCoordSize >= 2 &&
+		len(e.Texturas[e.TexturaActiva]) > 0
+	componentesUV := uint32(4)
+	switch e.TexCoordTipo {
+	case 0x1406: // GL_FLOAT
+		componentesUV = 4
+	case 0x1402, 0x1403: // GL_SHORT / GL_UNSIGNED_SHORT
+		componentesUV = 2
+	}
+	strideUV := e.TexCoordStride
+	if strideUV == 0 {
+		strideUV = e.TexCoordSize * componentesUV
+	}
 	for k := uint32(0); k < count; k++ {
 		indice, ok := indiceEn(vertices, indices, indir, k, tam)
 		if !ok {
 			continue
 		}
-		off := indice * 8
-		if uint64(off)+8 > uint64(len(vertices)) {
+		x, y, z, okVertice := leerVertice3(indice)
+		if !okVertice {
 			break
 		}
-		x := math.Float32frombits(binary.LittleEndian.Uint32(vertices[off : off+4]))
-		y := math.Float32frombits(binary.LittleEndian.Uint32(vertices[off+4 : off+8]))
 		var wx, wy float32
 		if usarReal {
-			wx = transform[0]*x + transform[4]*y + transform[12]
-			wy = transform[1]*x + transform[5]*y + transform[13]
+			wx = transform[0]*x + transform[4]*y + transform[8]*z + transform[12]
+			wy = transform[1]*x + transform[5]*y + transform[9]*z + transform[13]
+			ww := transform[3]*x + transform[7]*y + transform[11]*z + transform[15]
+			if ww != 0 {
+				wx /= ww
+				wy /= ww
+			}
 		} else {
 			wx, wy = (x-cx)*sx, (y-cy)*sy
 		}
@@ -536,11 +617,23 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 		}
 		if modo == 0 {
 			e.punto(wx, wy)
-		} else {
-			verts = append(verts, [2]float32{wx, wy})
+			continue
 		}
+		var u, v float32
+		if conTextura {
+			u, v = leerUV(e.VBODatos[e.VBOActual], e.TexCoordPtr, indice, strideUV,
+				e.TexCoordTipo, memoria)
+		}
+		verts = append(verts, [2]float32{wx, wy})
+		uvs = append(uvs, [2]float32{u, v})
 	}
 	for k := 0; k+2 < len(verts); k += 3 {
+		if conTextura {
+			e.trianguloTexturizado(verts[k][0], verts[k][1], verts[k+1][0], verts[k+1][1],
+				verts[k+2][0], verts[k+2][1],
+				uvs[k][0], uvs[k][1], uvs[k+1][0], uvs[k+1][1], uvs[k+2][0], uvs[k+2][1])
+			continue
+		}
 		e.triangulo(verts[k][0], verts[k][1], verts[k+1][0], verts[k+1][1],
 			verts[k+2][0], verts[k+2][1])
 	}
@@ -637,4 +730,213 @@ func (e *EstadoHLE) Icono() []byte {
 		}
 	}
 	return salida
+}
+
+// guardarTextura copia una textura subida por la app y la deja en RGBA. La app
+// la sube con glTexSubImage2D desde el búfer que llenó su decodificador, con
+// formato GL_RGB (3 componentes), GL_BGR, GL_RGBA o GL_BGRA; se normaliza aquí
+// en lugar de en cada muestreo.
+func (e *EstadoHLE) guardarTextura(ancho, alto, formato, pixeles uint32, memoria *core.MemoriaPlana) {
+	if ancho == 0 || alto == 0 || ancho > 4096 || alto > 4096 || pixeles == 0 {
+		return
+	}
+	componentes := uint32(4)
+	switch formato {
+	case 0x1907, 0x1909: // GL_RGB / GL_BGR
+		componentes = 3
+	case 0x1908, 0x190A: // GL_RGBA / GL_BGRA
+		componentes = 4
+	case 0x1903, 0x1906: // GL_RED / GL_ALPHA
+		componentes = 1
+	}
+	total := ancho * alto * componentes
+	if uint64(pixeles)+uint64(total) > uint64(memoria.Tamano()) || total > 16<<20 {
+		return
+	}
+	origen := memoria.Rango(pixeles, total)
+	if origen == nil {
+		return
+	}
+	rgba := make([]byte, ancho*alto*4)
+	for i := uint32(0); i < ancho*alto; i++ {
+		d := i * 4
+		switch {
+		case formato == 0x1909: // BGR
+			rgba[d], rgba[d+1], rgba[d+2], rgba[d+3] = origen[i*3+2], origen[i*3+1], origen[i*3], 255
+		case componentes == 3:
+			rgba[d], rgba[d+1], rgba[d+2], rgba[d+3] = origen[i*3], origen[i*3+1], origen[i*3+2], 255
+		case formato == 0x190A: // BGRA
+			rgba[d], rgba[d+1], rgba[d+2], rgba[d+3] = origen[i*4+2], origen[i*4+1], origen[i*4], origen[i*4+3]
+		case componentes == 4:
+			copy(rgba[d:d+4], origen[i*4:i*4+4])
+		default: // un componente: gris
+			v := origen[i]
+			rgba[d], rgba[d+1], rgba[d+2], rgba[d+3] = v, v, v, 255
+		}
+	}
+	if depurarGL {
+		fmt.Fprintf(os.Stderr, "TEXTURA id=0x%X %dx%d formato=0x%X\n", e.TexturaActiva, ancho, alto, formato)
+	}
+	e.Texturas[e.TexturaActiva] = rgba
+	e.TexturaAncho[e.TexturaActiva] = ancho
+	e.TexturaAlto[e.TexturaActiva] = alto
+}
+
+// texturaDe muestrea la textura activa con repetición y filtro bilineal, el
+// estado que deja la app con glTexParameteri.
+func (e *EstadoHLE) texturaDe(u, v float32) ([4]uint8, bool) {
+	datos := e.Texturas[e.TexturaActiva]
+	ancho, alto := e.TexturaAncho[e.TexturaActiva], e.TexturaAlto[e.TexturaActiva]
+	if len(datos) == 0 || ancho == 0 || alto == 0 {
+		return [4]uint8{}, false
+	}
+	tx := u*float32(ancho) - 0.5
+	ty := v*float32(alto) - 0.5
+	x0 := int(math.Floor(float64(tx)))
+	y0 := int(math.Floor(float64(ty)))
+	fx := tx - float32(x0)
+	fy := ty - float32(y0)
+	envolver := func(x, y int) int {
+		x %= int(ancho)
+		if x < 0 {
+			x += int(ancho)
+		}
+		y %= int(alto)
+		if y < 0 {
+			y += int(alto)
+		}
+		return (y*int(ancho) + x) * 4
+	}
+	i00 := envolver(x0, y0)
+	i10 := envolver(x0+1, y0)
+	i01 := envolver(x0, y0+1)
+	i11 := envolver(x0+1, y0+1)
+	var c [4]uint8
+	for k := 0; k < 4; k++ {
+		a := float32(datos[i00+k])*(1-fx) + float32(datos[i10+k])*fx
+		b := float32(datos[i01+k])*(1-fx) + float32(datos[i11+k])*fx
+		c[k] = uint8(a*(1-fy) + b*fy)
+	}
+	return c, true
+}
+
+// trianguloTexturizado rellena un triángulo muestreando la textura activa con
+// coordenadas UV interpoladas por baricéntricas.
+func (e *EstadoHLE) trianguloTexturizado(ax, ay, bx, by, cx, cy, ua, va, ub, vb, uc, vc float32) {
+	x0, y0 := e.pixNDC(ax, ay)
+	x1, y1 := e.pixNDC(bx, by)
+	x2, y2 := e.pixNDC(cx, cy)
+	minX := max(0, min(x0, min(x1, x2)))
+	maxX := min(e.Ancho-1, max(x0, max(x1, x2)))
+	minY := max(0, min(y0, min(y1, y2)))
+	maxY := min(e.Alto-1, max(y0, max(y1, y2)))
+	fx0, fy0, fx1, fy1, fx2, fy2 := float32(x0), float32(y0), float32(x1), float32(y1), float32(x2), float32(y2)
+	den := (fy1-fy2)*(fx0-fx2) + (fx2-fx1)*(fy0-fy2)
+	if den == 0 || minX > maxX || minY > maxY {
+		return
+	}
+	if len(e.triangulosStaging) < 2048*7 {
+		e.triangulosStaging = append(e.triangulosStaging,
+			float32(x0), float32(y0), float32(x1), float32(y1), float32(x2), float32(y2),
+			float32(len(e.triangulosStaging)/7))
+	}
+	invDen := 1 / den
+	a0, b0 := fy1-fy2, fx2-fx1
+	a1, b1 := fy2-fy0, fx0-fx2
+	fb := e.Framebuffer
+	for py := minY; py <= maxY; py++ {
+		fy := float32(py) + 0.5
+		dy := fy - fy2
+		baseFila := (py * e.Ancho) * 4
+		for px := minX; px <= maxX; px++ {
+			fx := float32(px) + 0.5
+			dx := fx - fx2
+			l0 := (a0*dx + b0*dy) * invDen
+			if l0 < 0 {
+				continue
+			}
+			l1 := (a1*dx + b1*dy) * invDen
+			if l1 < 0 || l0+l1 > 1 {
+				continue
+			}
+			l2 := 1 - l0 - l1
+			c, ok := e.texturaDe(l0*ua+l1*ub+l2*uc, l0*va+l1*vb+l2*vc)
+			if !ok {
+				return
+			}
+			i := baseFila + px*4
+			fb[i], fb[i+1], fb[i+2], fb[i+3] = c[0], c[1], c[2], c[3]
+		}
+	}
+}
+
+// leerPar lee dos float32 de la fuente de un atributo: un VBO (desplazamiento
+// desde su inicio) o la memoria de la app (dirección absoluta).
+func leerPar(datos []byte, base, indice, stride uint32, memoria *core.MemoriaPlana) (float32, float32, bool) {
+	off := uint64(base) + uint64(indice)*uint64(stride)
+	if len(datos) > 0 {
+		if off+8 > uint64(len(datos)) {
+			return 0, 0, false
+		}
+		return math.Float32frombits(binary.LittleEndian.Uint32(datos[off : off+4])),
+			math.Float32frombits(binary.LittleEndian.Uint32(datos[off+4 : off+8])), true
+	}
+	if off+8 > uint64(memoria.Tamano()) {
+		return 0, 0, false
+	}
+	return math.Float32frombits(memoria.Leer32(uint32(off))),
+		math.Float32frombits(memoria.Leer32(uint32(off) + 4)), true
+}
+
+// leerUV lee las coordenadas de textura de un vértice con el tipo declarado
+// en glTexCoordPointer.
+func leerUV(datos []byte, base, indice, stride, tipo uint32, memoria *core.MemoriaPlana) (float32, float32) {
+	off := uint64(base) + uint64(indice)*uint64(stride)
+	if len(datos) > 0 {
+		if off+8 > uint64(len(datos)) {
+			return 0, 0
+		}
+		switch tipo {
+		case 0x1406:
+			return math.Float32frombits(binary.LittleEndian.Uint32(datos[off : off+4])),
+				math.Float32frombits(binary.LittleEndian.Uint32(datos[off+4 : off+8]))
+		case 0x1402:
+			return float32(int16(binary.LittleEndian.Uint16(datos[off : off+2]))),
+				float32(int16(binary.LittleEndian.Uint16(datos[off+2 : off+4])))
+		case 0x1403:
+			return float32(binary.LittleEndian.Uint16(datos[off : off+2])),
+				float32(binary.LittleEndian.Uint16(datos[off+2 : off+4]))
+		}
+		return 0, 0
+	}
+	if off+8 > uint64(memoria.Tamano()) {
+		return 0, 0
+	}
+	switch tipo {
+	case 0x1402:
+		return float32(int16(memoria.Leer16(uint32(off)))), float32(int16(memoria.Leer16(uint32(off) + 2)))
+	case 0x1403:
+		return float32(memoria.Leer16(uint32(off))), float32(memoria.Leer16(uint32(off) + 2))
+	}
+	return math.Float32frombits(memoria.Leer32(uint32(off))),
+		math.Float32frombits(memoria.Leer32(uint32(off) + 4))
+}
+
+// leerTerna lee tres float32 de la fuente de un atributo (VBO o memoria).
+func leerTerna(datos []byte, base, indice, stride uint32, memoria *core.MemoriaPlana) (float32, float32, float32, bool) {
+	off := uint64(base) + uint64(indice)*uint64(stride)
+	if len(datos) > 0 {
+		if off+12 > uint64(len(datos)) {
+			return 0, 0, 0, false
+		}
+		return math.Float32frombits(binary.LittleEndian.Uint32(datos[off : off+4])),
+			math.Float32frombits(binary.LittleEndian.Uint32(datos[off+4 : off+8])),
+			math.Float32frombits(binary.LittleEndian.Uint32(datos[off+8 : off+12])), true
+	}
+	if off+12 > uint64(memoria.Tamano()) {
+		return 0, 0, 0, false
+	}
+	return math.Float32frombits(memoria.Leer32(uint32(off))),
+		math.Float32frombits(memoria.Leer32(uint32(off) + 4)),
+		math.Float32frombits(memoria.Leer32(uint32(off) + 8)), true
 }

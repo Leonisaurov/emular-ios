@@ -199,6 +199,10 @@ type Maquina struct {
 	llamada       *marcoLlamada // llamada nativa síncrona en curso
 	ultimoImpulso uint64        // paso del último impulso entregado por el sensor
 	heap          uint32        // asignador bump para _malloc
+	ganchos       []ganchoHLE   // funciones de la app resueltas en nativo
+	arenaTexturas uint32        // siguiente hueco de la arena de píxeles decodificados
+	GanchosJpeg   int           // decodificaciones JPEG resueltas en nativo
+	GanchosFallo  int           // veces que el nativo declinó y se emuló
 	heapBloques   []BloqueHeap
 	heapRotos     []BloqueHeap      // primeros bloques con canario roto
 	cacheSimbolos map[string]string // símbolos ya formateados (no cambian)
@@ -304,6 +308,39 @@ type Instantanea struct {
 	Terminada     bool                    `json:"terminada"`
 }
 
+// ganchoHLE sustituye una función de la app (por dirección de entrada) por una
+// implementación nativa. fn devuelve true si ha resuelto la llamada y ya ha
+// dejado R[15] en la dirección de retorno.
+type ganchoHLE struct {
+	pc uint32
+	fn func() bool
+}
+
+// InstalarGancho registra una sustitución nativa en la dirección pc.
+func (m *Maquina) InstalarGancho(pc uint32, fn func() bool) {
+	if fn == nil {
+		return
+	}
+	m.ganchos = append(m.ganchos, ganchoHLE{pc: pc &^ 1, fn: fn})
+}
+
+// ejecutarGanchos comprueba si el PC actual es una función sustituida.
+func (m *Maquina) ejecutarGanchos(pc uint32) bool {
+	if len(m.ganchos) == 0 || m.llamada != nil {
+		return false
+	}
+	if os.Getenv("IOS_DUMP_JPEG") != "" && pc >= 0x33500 && pc < 0x33640 {
+		fmt.Fprintf(os.Stderr, "GANCHOVISTA pc=0x%X paso=%d sp=0x%X lr=0x%X\n",
+			pc, m.Pasos, m.Registros.R[13], m.Registros.R[14])
+	}
+	for k := range m.ganchos {
+		if m.ganchos[k].pc == pc&^1 && m.ganchos[k].fn() {
+			return true
+		}
+	}
+	return false
+}
+
 // Nueva crea una máquina con memoria plana y registro de eventos propios.
 func Nueva(tamanoMemoria uint32) *Maquina {
 	m := &Maquina{}
@@ -371,6 +408,9 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.terminada = false
 	m.ToquesUIKit = false
 	m.llamada = nil
+	m.ganchos = nil
+	m.arenaTexturas = 0
+	m.arenaTexturas = 0
 	m.ultimoImpulso = 0
 	m.tocoPendiente = false
 	m.colaToqueX, m.colaToqueY = 0, 0
@@ -414,6 +454,7 @@ func (m *Maquina) Cargar(datos []byte) error {
 	m.Cargas++
 	m.Diag.Evento("maquina", fmt.Sprintf("demo cargada: entrada 0x%08X, %d segmentos", imagen.Entrada, len(imagen.Segmentos)))
 	m.Resolver()
+	m.instalarHLEApp()
 	return nil
 }
 
@@ -557,6 +598,7 @@ func (m *Maquina) Reiniciar() error {
 	m.Estado = core.Listo
 	m.Diag.Evento("maquina", "reinicio: estado y memoria restaurados")
 	m.Resolver()
+	m.instalarHLEApp()
 	return nil
 }
 
@@ -613,6 +655,11 @@ func (m *Maquina) Paso() error {
 		m.llamada = nil
 	}
 	pcAntes := m.Registros.R[15]
+	if m.ejecutarGanchos(pcAntes) {
+		m.Pasos++
+		m.Estado = core.Ejecutando
+		return nil
+	}
 	if m.Imagen.Modo != "aarch64" {
 		if pcAntes == 0xDE90 {
 			m.diagDe90++
@@ -1304,4 +1351,60 @@ func (m *Maquina) InstantaneaJSON() (string, error) {
 		return "", err
 	}
 	return string(datos), nil
+}
+
+// CuerpoBola localiza la bola del nivel actual. Las direcciones del heap no se
+// pueden fijar: cuántas imágenes decodifique la app cambia cuánta memoria
+// asigna antes de crear los objetos, y con ello todas las direcciones. La bola
+// es el cuerpo dinámico de la lista de objetos del nivel (inversa de masa > 0),
+// así que se busca ahí en lugar de leer una constante.
+//
+// Devuelve el objeto, la dirección de su vector loc (el transform) y la del
+// cuerpo rígido de Bullet.
+func (m *Maquina) CuerpoBola() (objeto, loc, cuerpo uint32, ok bool) {
+	if m.Memoria == nil || m.Memoria.Tamano() < 0x110000 {
+		return 0, 0, 0, false
+	}
+	s := m.Memoria.Leer32(0xBDBD0)
+	if s == 0 {
+		return 0, 0, 0, false
+	}
+	nivel := m.Memoria.Leer32(s + 0x1C0)
+	if nivel == 0 {
+		return 0, 0, 0, false
+	}
+	n := m.Memoria.Leer32(nivel + 0x84)
+	lista := m.Memoria.Leer32(nivel + 0x88)
+	if lista == 0 || n == 0 || n > 4096 {
+		return 0, 0, 0, false
+	}
+	mejor := float32(-1)
+	for k := uint32(0); k < n; k++ {
+		o := m.Memoria.Leer32(lista + k*4)
+		if o == 0 {
+			continue
+		}
+		fisica := m.Memoria.Leer32(o + 0x110)
+		if fisica == 0 {
+			continue
+		}
+		rb := m.Memoria.Leer32(fisica + 0x28)
+		if rb == 0 {
+			continue
+		}
+		invm := math.Float32frombits(m.Memoria.Leer32(rb + 0x150))
+		if !(invm > mejor) {
+			continue
+		}
+		tr := m.Memoria.Leer32(o + 0x10C)
+		if tr == 0 {
+			continue
+		}
+		dir := m.Memoria.Leer32(tr)
+		if dir == 0 {
+			continue
+		}
+		mejor, objeto, loc, cuerpo = invm, o, dir, rb
+	}
+	return objeto, loc, cuerpo, mejor > 0
 }

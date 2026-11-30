@@ -998,6 +998,17 @@ func main() {
 		m.HLE.Delegate, m.HLE.Ciclo, m.HLE.EventosBucle, m.HLE.Vista, m.HLE.Cuadros, m.Mensajes)
 	fmt.Printf("HLE llamadas=%v GL=%v selectores=%v objetos=%d UI=%v\n",
 		m.HLE.Llamadas, m.HLE.GLPunteros, m.HLE.Selectores, len(m.HLE.Objetos), m.HLE.UIActiva)
+	fmt.Printf("JPEG nativo=%d fallo=%d\n", m.GanchosJpeg, m.GanchosFallo)
+	if m.HLE.Texturas != nil {
+		fmt.Printf("TEXTURAS n=%d activa=0x%X usa=%v uvptr=0x%X uvtam=%d uvstride=%d\n",
+			len(m.HLE.Texturas), m.HLE.TexturaActiva, m.HLE.UsaTextura,
+			m.HLE.TexCoordPtr, m.HLE.TexCoordSize, m.HLE.TexCoordStride)
+		fmt.Printf("TEXTURIZADOS=%d planos=%d\n", m.HLE.Texturizados, m.HLE.PlanosDibujados)
+		for id, datos := range m.HLE.Texturas {
+			fmt.Printf("  textura 0x%X %dx%d bytes=%d\n", id,
+				m.HLE.TexturaAncho[id], m.HLE.TexturaAlto[id], len(datos))
+		}
+	}
 	fmt.Printf("pasos=%d pc=0x%08X opcode=0x%08X desc=%s valida=%v motivo=%s modo64=%v simbolo=%s estado=%s error=%v terminada=%v svcs=%d enlazadas=%d\n",
 		snap.Pasos, pc, opcode, cpu.Desensamblar(opcode, false), dec.Valida, dec.Motivo, snap.Modo, simbolo, snap.Estado, snap.Error, snap.Terminada,
 		len(m.SVCs), len(snap.Ligadas))

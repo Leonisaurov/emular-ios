@@ -5516,6 +5516,36 @@
   usar estas capturas como objetivo y revisar la colocación del suelo y
   el AABB/collision margin en el emulador, que es donde la bola se cae.
 
+### 2026-11-30 66:00 — Origen localizado: la bola no arranca en su punto del nivel
+- Objetivo: usar las capturas reales para comparar la posición de la bola
+  con el suelo.
+- Hecho: `level0.sio2` contiene cada objeto como texto dentro de un ZIP;
+  `object/Sphere003` declara `l( -8.276 -8.658 13.344 )` y `object/floor1`
+  `l( 45.493 -15.858 -1.231 )` con `di( 97.95 69.94 6.443 )`. El watch de
+  `0xCB45A4/+4/+8` confirma que esos tres valores se escriben correctamente
+  en la transform (`0xC1046A7F`, `0xC10A872B`, `0x41558106`) en el paso
+  9.204.061. Pero en el paso 9.833.265 el código nativo en `0x35EF8`
+  (`stm r3,{r0,r1,r2}`) sobreescribe la transform con los valores que
+  trae el cuerpo rígido: `(0.5648, 0, 16.5)`, y desde ahí la bola cae.
+  El volcado de AABB a 10 M pasos muestra la bola en
+  `[-1.43,2.91] × [-2.17,2.17] × [14.09,18.42]` mientras el suelo más
+  cercano (`0xCBA030`) va de `y=22.5` a `187.6`: no hay solapamiento, por
+  eso el par se descarta y el manifold queda vacío. La causa es que el
+  cuerpo rígido no conserva el punto de aparición del nivel, no un
+  problema de margen ni de reloj. Sonda revertida.
+- Comando: `IOS_WATCH_ADDR=0xCB45A4/0xCB45A8/0xCB45AC ... | grep WATCH`;
+  `IOS_DUMP_AABB2=1 ... | grep AABB2`; `IOS_DUMP_XFORM=1 ... | grep XFORM`;
+  extracción de `level0.sio2` con `zipfile`; `make verificar`.
+- Salida: `XFORM ... obj=0xCB4460 ... dst=0xCB458C src0=0x3F109650
+  src4=0x0 src8=0x41834080` (el cuerpo rígido ya tiene 0.56/0/16.5);
+  `AABB2 p=0xCBBFB0 ... max=2.91,2.17,18.42` frente a
+  `AABB2 p=0xCBA030 t=13 min=-247.2,22.5,13.44 max=6.15,187.6,25.9`;
+  `make verificar` en verde.
+- Estado: HECHO con la causa concretada en la inicialización del cuerpo
+  rígido/`sio2TransformBindMatrix` (0x84A88). Siguiente vía: instrumentar
+  la creación del `btRigidBody` para ver por qué su transform no parte de
+  `l(-8.276,-8.658,13.344)` y corregir esa ruta nativa.
+
 
 
 

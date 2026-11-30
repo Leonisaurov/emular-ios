@@ -4033,6 +4033,48 @@
   la siguiente vía está descrita arriba y no se ha parcheado memoria ni
   inyectado velocidad, posición ni resultado.
 
+### 2026-11-30 32:30 — Corrección mayor: `+0x140` no es una transform sin inicializar
+- Objetivo: ejecutar la hipótesis heredada de que la ruta del constructor con
+  `btRigidBodyConstructionInfo` no corre y por eso `+0x140/+0x144` quedan a
+  cero, y repararla sin parchear memoria.
+- Hecho: la hipótesis queda **falsificada con evidencia**. `0x3DB8` es
+  `__ZN11btRigidBody14setupRigidBodyERKNS_27btRigidBodyConstructionInfoE` y
+  **sí se ejecuta**: el watch registró sus escrituras en el cuerpo
+  (`0x3D00 → +0x150 = 0x42C80000`, `0x3DCC → +0x154 = 0x3F800000`,
+  `0x3E48 → +0x164 = 0x3F800000`). Sus instrucciones `0x3DF0/0x3DF4` ponen
+  **cero** en `+0x140/+0x144` deliberadamente. `setWorldTransform` (0x69FAC)
+  copia `body+0x130 → body+0x84` y `body+0x140 → body+0x94`, es decir esos
+  campos son las **velocidades lineal/angular de interpolación**, no una
+  transform; en reposo son cero también en el dispositivo. La sonda temporal
+  `IOS_DUMP_CAM` confirmó que `update_camera` toma el cuerpo de
+  `object/Sphere003` (`CAMGET ... nom="object/Sphere003" ... nom="camera/Camera"`)
+  y divide por esos dos ceros (`0x87E4`, `0x8820`). El `dt` no es el problema:
+  `[0xAFFE4] = 0x3C888889` (1/60) y `sio2PhysicRender` lo reparte entre los
+  cuadros, con `stepSimulation` y `applyGravity` (0x55630) ejecutándose.
+  `predictUnconstraintMotion` (0x556C4) y `synchronizeSingleMotionState`
+  (0x5644C, IMP del motion state `0x388B0`) también se ejecutan, pero la
+  velocidad angular del cuerpo (`+0x110`) y su copia de interpolación
+  (`+0x140`) no reciben escrituras nuevas tras la inicialización. Cinco
+  inclinaciones distintas (`10,0`, `10,10`, `9.8,-9.8`, `0,10`, `5,5`) dieron
+  el mismo hash: no es una entrada que falte. No se ha fijado ningún valor.
+- Comando: `python3 scripts/simbusca.py ... all | sort | awk ...`;
+  `scripts/descap.py ... 0x3DB8 0x3FA4`, `... 0x69FA8 0x6A060`,
+  `... 0xCC20 0xCCC0`; `env IOS_DUMP_CAM=1 ...`; `env IOS_WATCH_ADDR=0xCBBED0
+  ...`, `0xCBDD40 ...`; `env IOS_BREAK_PC=0x55630 ...`, `0x556C4 ...`,
+  `0x5644C ...` con todos los flags; bucle de cinco `IOS_ACEL` a 40 M.
+- Salida: `0x00003DB8 __ZN11btRigidBody14setupRigidBodyERKNS_27btRigidBodyConstructionInfoE`;
+  `WATCH ... dir=0xCBBEE0 ... a=0x42C80000`, `dir=0xCBBEE4 ... a=0x3F800000`;
+  sin `WATCH` posterior sobre `0xCBBED0` ni `0xCBDD40`;
+  `MSIMP ... r3=0x388B0`; `DTPC ... mem5=0x3C888889`;
+  las cinco inclinaciones → `42038/0x929D18E4F0C0285` y
+  `BALLV ... vel=NaN,NaN,NaN` desde 20 M.
+- Estado: HECHO como corrección documentada; se retiraron las sondas
+  temporales (`IOS_DUMP_CAM`, `IOS_DUMP_DT`, `IOS_DUMP_MS`). La vía siguiente
+  ya no es el constructor: es averiguar por qué el solucionador de Bullet no
+  escribe velocidad angular en `+0x110/+0x140` aunque `applyGravity`,
+  `predictUnconstraintMotion` y la sincronización del motion state se
+  ejecutan; sin fijar valores ni saltarse código de la app.
+
 
 
 

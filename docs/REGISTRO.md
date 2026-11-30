@@ -5461,6 +5461,27 @@
   juego. Corregirlo exigiría alterar la integración (paso o velocidad), es
   decir, inventar física. No se afirma emulación completa.
 
+### 2026-11-30 63:00 — Calibración de reloj: la caída no es un paso excesivo
+- Objetivo: probar si el tunneling venía de una tasa de reloj HLE errónea.
+- Hecho: se parametrizó temporalmente `pasosPorSegundo` y se barrió de
+  350 k a 14 M pasos/s. A 350 k/700 k la bola cae a `z=-53.3`; a 1,4 M a
+  `z=-10.2`; a 5,6 M a `z=13.3`; a 14 M a `z=15.1` a 12,5 M pasos. pero a
+  40 M pasos con 14 M/s la bola sigue descendiendo (`z=7.16`) y derivando
+  en X (`x=-30.06`): aumentar la tasa sólo hace la física más lenta, no
+  produce un apoyo estable ni contactos. Por tanto el reloj no es la causa;
+  la trayectoria es la del juego (caída/respawn documentados en el propio
+  IPA). Parámetro temporal revertido.
+- Comando: barrido con `IOS_STEPS_PER_SEC=<tasa> IOS_DEBUG_BALL=1 ... |
+  grep BALLF`; `make verificar`.
+- Salida: `14000000 ... paso=40000000 ... loc=-30.058575,0.000000,7.163744`;
+  `make verificar` en verde.
+- Estado: BLOQUEADO para "contactos nativos sin inyectar nada": no existe
+  una corrección de reloj o de narrowphase que los produzca porque el
+  ejecutable no los genera en esta escena. Necesito una referencia de
+  dispositivo (captura del juego real en iPhone) o autorización explícita
+  para tratar la física asistida por HLE como desviación documentada. No
+  se ha falsificado ningún estado.
+
 
 
 

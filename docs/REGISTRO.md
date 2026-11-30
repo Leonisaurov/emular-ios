@@ -4855,6 +4855,27 @@
   identificar la configuración de colisión que la app construye y por qué no
   registra los creadores, sin inventar un algoritmo propio.
 
+### 2026-11-30 48:00 — Configuración de colisión: resultado de la sonda
+- Objetivo: inspeccionar la tabla de creadores de algoritmos en
+  `btCollisionDispatcher`.
+- Hecho: `findAlgorithm` (0x42B5C, que indexa la tabla en
+  `[dispatch+0xCC]` con `34*tipo1+tipo2`) no se ejecuta en esta build: la
+  creación de pares en `internalAddPair` (0x65248) llama a una virtual que
+  devuelve 0 para las combinaciones del IPA, y el par queda sin algoritmo y
+  hereda box-box. Al instrumentar esa llamada se vio que el valor que se usa
+  como destino virtual apunta a memoria del montículo (`0x4D8020`,
+  `0xCDA840`, …), no a una tabla de código, así que la configuración de
+  colisión de esta app no expone los creadores esperados. No se ha inventado
+  un algoritmo ni registrado una combinación a mano. Sondas retiradas.
+- Comando: `scripts/descap.py ... 0x42B5C 0x42BC0`, `... 0x65194 0x652C0`;
+  `IOS_DUMP_CREATOR=1 ... | grep CREATOR`; `make verificar`.
+- Salida: `CREATOR ... imp=0xCDA840 t1=3 t2=19` (y el resto de tipos);
+  sin `findAlgorithm` ejecutado; `make verificar` en verde.
+- Estado: HECHO como delimitación final de este frente: sin dispositivo de
+  referencia no puedo saber qué creadores debería tener esta configuración;
+  registrarlos a ciegas sería inventar comportamiento. La interacción visible
+  y los gates se conservan.
+
 ### 2026-11-30 42:45 — Documentación oficial de SIO2: hallazgos aplicables
 - Objetivo: profundizar en documentación pública legal (sin leer código
   fuente externo) para interpretar la ruta de física del IPA.

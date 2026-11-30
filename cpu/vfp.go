@@ -53,6 +53,8 @@ const (
 	vfpCopiar64
 	vfpCompara64
 	vfpCvtS32De64
+	vfpCvtU32De64
+	vfpCvt64DeU32
 	vfpRaiz
 	vfpCargarDoble
 	vfpGuardarDoble
@@ -187,6 +189,16 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		return nueva(vfpCvtS32De64, uint8(((palabra>>12)&0xF)*2), 0, uint8(((palabra>>16)&0xF)*2), 0, 0)
 	}
 
+	// Conversiones y comparación en doble precisión usadas por el AABB.
+	if palabra&0x0FFF0FF0 == 0x0EBC0BC0 {
+		return nueva(vfpCvtU32De64, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+	}
+	if palabra&0x0FFF0FF0 == 0x0EB80B40 {
+		return nueva(vfpCvt64DeU32, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+	}
+	if palabra&0x0FFF0FF0 == 0x0EB40B40 {
+		return nueva(vfpCompara64, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+	}
 	// VADD/VSUB/VMUL/VDIV.F32 sobre registros dobles (espacio incondicional).
 	if palabra&0x0FF00FF0 == 0x02000D00 {
 		return nueva(vfpSumaVector, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2),
@@ -391,6 +403,10 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		case v < 0:
 			i.VFPS |= FlagN
 		}
+	case vfpCvtU32De64:
+		i.VF[sd] = uint32(valor64(instr.Rm))
+	case vfpCvt64DeU32:
+		guardar64(sd, float64(i.VF[instr.Rm]))
 	case vfpCvtS32De64:
 		i.VF[sd] = uint32(int32(valor64(instr.Rm)))
 	case vfpNegar:

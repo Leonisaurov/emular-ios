@@ -127,6 +127,22 @@ func TestSTRBInmediatoBroadphase(t *testing.T) {
 	}
 }
 
+// VCVT.U32.F64 sD,dM lo usa el código de colisión para índices y conteos.
+func TestVFPCvtU32De64(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x200, eventos)
+	memoria.Escribir32(0, 0xEEBC7BC7) // VCVT.U32.F64 s14, d7
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	bits := math.Float64bits(3.75)
+	i.VF[14], i.VF[15] = uint32(bits), uint32(bits>>32)
+	if err := i.Paso(); err != nil {
+		t.Fatalf("Paso: %v", err)
+	}
+	if i.VF[14] != 3 {
+		t.Fatalf("VCVT.U32.F64 = %d, esperado 3", i.VF[14])
+	}
+}
+
 func TestVFPCmpVMRSYMovARM(t *testing.T) {
 	// VCMP.F32 s10,#0 + VMRS APSR_nzcv,FPSCR debe reflejar Z en CPSR.
 	eventos := &core.RegistroEventos{}

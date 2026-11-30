@@ -4666,6 +4666,32 @@
 - Estado: HECHO: el indicador ya no se queda pegado y queda documentado como
   parte de la interfaz, no del framebuffer emulado.
 
+### 2026-11-30 44:00 — VFP del solucionador: VMLS descartado, conversiones adoptadas
+- Objetivo: identificar instrucciones VFP de la física que seguían siendo NOP
+  y comprobar cuáles mejoran la fidelidad sin romper la interacción.
+- Hecho: con un contador temporal de coprocesador se vieron 1170 ejecuciones
+  de `VMLS.F32` y cientos de conversiones `VCVT.U32.F64`/`VCVT.F64.U32` y
+  `VCMP.F64`. Al modelar **VMLA/VMLS.F32** la bola adquiría velocidades
+  desproporcionadas y el toque dejaba de cambiar el framebuffer (`ok: false`),
+  así que se revirtió ese bloque. Al modelar **sólo** las conversiones y
+  `VCMP.F64`, el canonical sigue intacto, la bola cae más rápido
+  (`z=16.4 → -220.4` a 20 M, antes `→10.97`) y —importante— el toque vuelve a
+  cambiar la imagen, ahora a `60834 px` en lugar de `60261 px`. Se añadió el
+  test `TestVFPCvtU32De64`. No se ha tocado el flag del broadphase ni se ha
+  inyectado estado.
+- Comando: `IOS_DEBUG_COPROC=1 ... | sort | uniq -c`; `scripts/descap.py` y
+  capstone sobre los opcode; `git checkout -- cpu/vfp.go` para revertir VMLS;
+  `make verificar`; `go test -p 1 ./cpu/ -run TestVFPCvtU32De64 -v`;
+  `cdp-ui-draw`, `cdp-web-check`, `engine-check`; medición interleavada a 30 M.
+- Salida: `--- PASS: TestVFPCvtU32De64`; framebuffer sin sensor
+  `42038/0x929D18E4F0C0285`; `cdp-ui-draw` →
+  `"metInteraccion": "42038 → 60834 px"`, `"ok": true`; `cdp-web-check` →
+  24 triángulos y `"ok": true`; `engine-check` → `"ok": true`; overhead
+  `2.03/2.10/2.08 s` frente a `2.10/2.24/2.04 s` (sin regresión clara).
+- Estado: HECHO con fidelidad VFP parcialmente mejorada y la interacción
+  visible preservada. La meta/alerta sigue sin dispararse y los contactos
+  nativos siguen abiertos.
+
 ### 2026-11-30 42:45 — Documentación oficial de SIO2: hallazgos aplicables
 - Objetivo: profundizar en documentación pública legal (sin leer código
   fuente externo) para interpretar la ruta de física del IPA.

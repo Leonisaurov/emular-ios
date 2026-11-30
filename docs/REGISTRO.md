@@ -4794,6 +4794,26 @@
   no produce manifold. Siguiente vía: instrumentar `needsResponse` y la
   selección de algoritmo en `btCollisionDispatcher` para el par bola/suelo.
 
+### 2026-11-30 46:30 — needsResponse y algoritmo sí pasan; falta el traversal
+- Objetivo: continuar con `needsResponse` y la selección de algoritmo.
+- Hecho: con el par conservado, `nearCallback` (0x429D0) llama a la virtual
+  `needsResponse` y ésta devuelve 1 para los pares de la bola
+  (`r1=0xCBBD90`, `r0=1`). Se asigna un algoritmo distinto para cada forma
+  (`0x44EC30`, `0x44ECB8`, `0x44ED40`) y se entra en la fase de colisión. Pero
+  `btBvhTriangleMeshShape::processAllTriangles` (0x425F4) **nunca se ejecuta**
+  en 12 M pasos, así que el colisionador convexo/malla no recorre triángulos
+  y no produce puntos de contacto: no hay torque nativo ni alerta. Sondas
+  retiradas y experimento revertido; el toque vuelve a cambiar el framebuffer.
+- Comando: `IOS_KEEP_PAIR=1 IOS_DUMP_RESP=1 ... | grep RESP`;
+  `IOS_BREAK_PC=0x425F4 ... | grep '^BREAK'`; búsqueda de vtable con
+  `0x425F4`; `make verificar`.
+- Salida: `RESP ... r0=1 r1=0xCBBD90 ... alg=0x44EC30` (y variantes);
+  sin `BREAK` en 0x425F4; `make verificar` en verde.
+- Estado: HECHO con el frente acotado al traversal de triángulos del
+  colisionador de malla. Siguiente vía: instrumentar el algoritmo asignado
+  (`btConvexTriangleMeshCollider`) y su llamada al BVH cuantizado para ver por
+  qué no entra en `processAllTriangles`.
+
 ### 2026-11-30 42:45 — Documentación oficial de SIO2: hallazgos aplicables
 - Objetivo: profundizar en documentación pública legal (sin leer código
   fuente externo) para interpretar la ruta de física del IPA.

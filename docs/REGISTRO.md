@@ -7128,3 +7128,25 @@
   `36.33743` en ese punto **sin interacción** (es un comportamiento de la
   app, no del HLE), y solo después re-evaluar la respuesta al acelerómetro.
   La puerta sigue sin exigir `bolaResponde` porque sigue siendo `false`.
+
+### 2026-12-01 04:45 — Hallazgo decisivo: la simulación de la web se congela sola
+- Evidencia con **cero interacción** (`inclinar` no se llama, 0 eventos de
+  acelerómetro, 0 pares de giroscopio):
+  `z=6.7075233 → 7.2728095 → 36.33743` (y ahí se queda), con
+  `tiempoNivel` clavado en `2,2,1` desde el primer lote.
+- La vista y el cuadro **sí** se despachan: `vista="EAGLView"`,
+  `imp=0x7308`, `cuadros=8 → 10 → 12`. Pero `EventosBucle` se queda en 3 y el
+  reloj del nivel no avanza, así que `templateRender` corre sin lógica de
+  partida: la transformación de la bola se escribe una vez y no se vuelve a
+  actualizar.
+- Consecuencia: mientras eso pase, **cualquier medida de interacción sobre la
+  web es inválida** (la bola está congelada por otra causa). La atribución
+  anterior («la inyección del acelerómetro corrompe») queda descartada.
+- Comando: `node /data/home/Develop/.tmp/trace-z.mjs none`;
+  `window.NucleoMotor.acel()` devuelve
+  `0,3,…,vista="EAGLView",cuadros=12,imp=0x7308`.
+- Estado: **BLOQUEADO con causa acotada y nueva**. Siguiente vía concreta:
+  averiguar por qué `_level_time` deja de avanzar con `drawView` corriendo —
+  comparar el mismo instante en el arnés nativo (donde `tiempo` sí avanza) y
+  revisar si `templateRender` toma la rama de partida (`0xAFF70`/`0xAFFE0`) en
+  la web.

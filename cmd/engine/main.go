@@ -454,7 +454,9 @@ func main() {
 			w := maq.Memoria.Leer32(win + 0x1B8)
 			cadena = fmt.Sprintf("win=0x%X w=0x%X ptr=0x%X", win, w, maq.Memoria.Leer32(w+0x14))
 		}
-		return fmt.Sprintf("%d,%d,%v,%v,%s,giro=%d", maq.HLE.EventosAcel, maq.HLE.EventosBucle, ax, ay, cadena, maq.HLE.TorquesGyro)
+		return fmt.Sprintf("%d,%d,%v,%v,%s,giro=%d,vista=%q,cuadros=%d,imp=0x%X",
+			maq.HLE.EventosAcel, maq.HLE.EventosBucle, ax, ay, cadena, maq.HLE.TorquesGyro,
+			maq.HLE.Vista, maq.HLE.Cuadros, maq.HLE.Metodos[maq.HLE.Vista]["drawView"])
 	}))
 	motor.Set("alerta", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		if maq.Memoria.Tamano() <= 0x100000 {

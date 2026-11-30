@@ -5482,6 +5482,40 @@
   para tratar la física asistida por HLE como desviación documentada. No
   se ha falsificado ningún estado.
 
+### 2026-11-30 64:00 — Sin referencia de dispositivo: buscar en internet
+- El usuario confirma que **no tiene dispositivo de referencia** y pide que
+  no se lo vuelva a preguntar. Queda registrado: no se pedirá más un iPhone
+  ni una captura de hardware. La vía es buscar referencias públicas
+  (capturas de la App Store, vídeos, foros de SIO2, bases de compatibilidad
+  de otros emuladores) y seguir avanzando con lo que haya.
+
+### 2026-11-30 65:00 — Capturas reales de la App Store: la bola sí se apoya
+- Objetivo: sustituir el dispositivo por referencias públicas y decidir si
+  la caída de nuestra bola es nativa.
+- Hecho: las capturas oficiales de Manic Marble 3 (App Store, id
+  372907851) muestran la bola **apoyada sobre la pista**, con `Time: 44`
+  y `Goal: 100` en una, y `Time: 131` / `Goal: 130` en otra, además de
+  visualización de la pista inclinada y `Menu`. Son capturas de hardware
+  real publicadas por el desarrollador, no código. Por tanto la ausencia
+  de contactos bola/suelo en nuestro emulador **sí es un defecto**, no un
+  comportamiento nativo: retiramos la conclusión anterior de que el
+  tunneling del juego explicaba la caída. El manifold vacío y la retirada
+  de pares pasan a ser el bug a corregir, con estas capturas como objetivo.
+  URLs de las capturas (mzstatic `mm3_shot1..4.PNG`, 1286x594) extraídas
+  de `https://apps.apple.com/us/app/manic-marble-3/id372907851`:
+  `https://is1-ssl.mzstatic.com/image/thumb/PurpleSource116/v4/36/9e/51/.../bc9c512b-..._mm3_shot1.PNG/1286x594bb.webp`
+  y las de `shot2/shot3/shot4` con los hashes `f61d4c83`, `a0be2152`,
+  `4f5b3646`. Copias locales en `~/Develop/.tmp/mm3-shot{1..4}.webp`.
+  También existen servicios de nube con iPhone real en navegador
+  (Appetize.io con capa gratuita, BrowserStack ~30 min de prueba,
+  TestMu/LambdaTest minutos gratis, TestingBot), que darían una referencia
+  interactiva si se decide crear cuenta; no se ha hecho.
+- Salida: lectura visual de `mm3-shot1.webp` y `mm3-shot2.webp`:
+  bola sobre superficie texturizada, contadores `Time`/`Goal`.
+- Estado: HECHO. Referencia conseguida sin dispositivo. Siguiente vía:
+  usar estas capturas como objetivo y revisar la colocación del suelo y
+  el AABB/collision margin en el emulador, que es donde la bola se cae.
+
 
 
 

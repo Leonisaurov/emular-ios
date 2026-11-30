@@ -5777,6 +5777,25 @@
   `Intersect` (0x47234) para registrar su resultado cuando recibe esos dos
   volúmenes, y `ICollide::Process` justo después.
 
+### 2026-11-30 78:00 — floor1 está en el árbol, pero Intersect no lo visita
+- Hecho: un DFS del árbol fijo desde su root confirma que la hoja de
+  `floor1` está presente:
+  `TREE root=0xCDAE20 nodos=44 floor1_hoja=0xCDB060 hallada=true`.
+  Sin embargo, instrumentando `Intersect` (0x47234) y filtrando por la
+  firma constante de `floor1` (`min.x=-52.457`, `max.z=5.212`) **no hay
+  ninguna llamada** después de 10 M pasos. Es decir, la hoja existe pero
+  el recorrido poda antes de llegar a ella (probablemente un volumen de
+  nodo padre no solapa con el de la bola). Queda descartado que falte la
+  hoja. Sondas revertidas.
+- Comando: `IOS_DUMP_TREE2=1 ... | grep TREE`;
+  `IOS_DUMP_INT=1 ... | grep INT`; `make verificar`.
+- Salida: `TREE root=0xCDAE20 nodos=44 floor1_hoja=0xCDB060 hallada=true`;
+  sin `INT` para la firma de `floor1`; `make verificar` en verde.
+- Estado: HECHO con la hoja localizada. Siguiente vía: recorrer la cadena
+  de padres de `0xCDB060` y comprobar sus volúmenes contra el AABB de la
+  bola en el paso 11.03 M, para encontrar el nodo padre mal calculado que
+  poda el recorrido.
+
 
 
 

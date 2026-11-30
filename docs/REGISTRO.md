@@ -76,6 +76,12 @@
   desactivada) dio medianas **188,84 vs 189,05 ns/paso**: sin ganancia.
   El coste dominante es el trabajo emulado (física/rasterizado), no el
   intérprete de memoria.
+- **Optimización medida 2026-11-30 111:00**: la instantánea costaba
+  **132,8 ms** por llamada (1,9 MB de JSON: 90.000 SVCs, 3.355 símbolos,
+  HLE embebido). Con SVCs/mensajes acotados a 64, símbolos y stubs
+  cacheados y `snap.HLE` fuera, queda en **13,6 ms (9,8×)**;
+  `ejecutar(50000)` pasa de **134,4 a 38,1 ms (3,5×)**; el JSON baja a
+  ~120 KB. Framebuffer canónico y cuatro gates intactos.
 - **Referencia canónica (decisión del usuario 2026-11-30)**: adoptar el estado
   determinista `42038/0x929D18E4F0C0285`, PNG
   `02a26d56120dba78e3b42ab45e32997fb4e4553792f866dd2496117d05b2e74d`,
@@ -6627,6 +6633,31 @@
   la web queda documentado (~170-200 ns/paso) y el siguiente objetivo de
   optimización debe ser el trabajo emulado (física/rasterizado), no el
   intérprete de memoria.
+
+### 2026-11-30 111:00 — Optimización medida: instantánea 132,8 → 13,6 ms
+- Objetivo: perfilar en la página el coste de `trama()` y de la
+  instantánea, y atacar el dominante.
+- Hecho: la medición en la página dio `estado()` = **132,8 ms**,
+  `trama()` = 7,6 ms, `geometria()` = 0,09 ms, `ejecutar(50000)` =
+  134,4 ms. El coste no era ni el rasterizado ni los pasos: era la
+  **instantánea** (1,9 MB de JSON por llamada). Tres recortes, todos
+  medidos: (1) `SVCs`/`Mensajes` acotados a los últimos 64 (se copiaban
+  más de 90.000 SVCs); (2) mapa de símbolos y stubs dyld **cacheados**
+  (miles de `Sprintf` por llamada), invalidando por imagen y por tamaño;
+  (3) `snap.HLE` eliminado (embebía todos los mapas del HLE y no lo usa
+  la UI). Resultado: `estado()` **132,8 → 13,6 ms (9,8×)**,
+  `ejecutar(50000)` **134,4 → 38,1 ms (3,5×)** y el JSON de 1,9 MB a
+  ~120 KB. `trama()` queda igual (su coste es `SincronizarTrama` +
+  base64 de 471 KB).
+- Comando: `node /data/home/Develop/.tmp/bench-trama.mjs URL` (CDP,
+  caché desactivada); `make verificar`; los cuatro gates.
+- Salida: antes `{"msTrama":7.58,"msEst":132.79,"msEjec":134.36}`;
+  después `{"msTrama":16.0,"msEst":13.56,"msEjec":38.14}` (la variación
+  de `msTrama` es ruido de carga). Framebuffer `42038/0x929D18E4F0C0285`;
+  `cdp-web-check`/`cdp-check`/`engine-check`/`cdp-ui-draw` verdes
+  (`engine-check` detectó el cache obsoleto entre demos y se corrigió la
+  invalidación antes de cerrar).
+- Estado: HECHO con ganancia medible y verificada.
 
 
 

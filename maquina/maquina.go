@@ -199,8 +199,11 @@ type Maquina struct {
 	llamada       *marcoLlamada // llamada nativa síncrona en curso
 	ultimoImpulso uint64        // paso del último impulso entregado por el sensor
 	heap          uint32        // asignador bump para _malloc
-	heapBloques   []BloqueHeap  // bloques con canario (diagnóstico IOS_HEAP_CANARIO)
-	heapRotos     []BloqueHeap  // primeros bloques con canario roto
+	heapBloques   []BloqueHeap
+	heapRotos     []BloqueHeap      // primeros bloques con canario roto
+	cacheSimbolos map[string]string // símbolos ya formateados (no cambian)
+	cacheStubs    map[string]string // stubs dyld ya formateados
+	cacheImagen   *loader.Imagen    // imagen para la que vale cacheSimbolos
 	UltimoError   string
 	terminada     bool
 	ToquesUIKit   bool
@@ -1142,6 +1145,22 @@ func nombreEstado(estado core.Estado) string {
 	}
 }
 
+// colaUint32 devuelve una copia de los últimos n elementos.
+func colaUint32(v []uint32, n int) []uint32 {
+	if len(v) > n {
+		v = v[len(v)-n:]
+	}
+	return append([]uint32(nil), v...)
+}
+
+// colaStrings devuelve una copia de los últimos n elementos.
+func colaStrings(v []string, n int) []string {
+	if len(v) > n {
+		v = v[len(v)-n:]
+	}
+	return append([]string(nil), v...)
+}
+
 func banderas(cpsr uint32) string {
 	var b strings.Builder
 	for _, f := range []struct {
@@ -1172,11 +1191,14 @@ func (m *Maquina) Instantanea() Instantanea {
 		Banderas:      banderas(m.Registros.CPSR),
 		Simbolos:      make(map[string]string),
 		Desensamblado: m.Desensamblar(m.Registros.R[15] &^ 1),
-		SVCs:          append([]uint32(nil), m.SVCs...),
-		Mensajes:      append([]string(nil), m.Mensajes...),
-		Marcos:        make(map[string]string, len(m.Marcos)),
-		Error:         m.UltimoError,
-		Terminada:     m.terminada,
+		// La instantánea es por interacción: copiar y serializar los más de
+		// 90.000 SVC acumulados costaba ~130 ms por llamada. La UI sólo
+		// necesita los últimos; el arnés usa m.SVCs directamente.
+		SVCs:      colaUint32(m.SVCs, 64),
+		Mensajes:  colaStrings(m.Mensajes, 64),
+		Marcos:    make(map[string]string, len(m.Marcos)),
+		Error:     m.UltimoError,
+		Terminada: m.terminada,
 	}
 	if m.CPU.Thumb {
 		snap.Modo = "thumb16"
@@ -1193,9 +1215,35 @@ func (m *Maquina) Instantanea() Instantanea {
 		snap.Desensamblado = fmt.Sprintf("aarch64 pc=%s", snap.PC64)
 	}
 	if m.Imagen != nil {
-		for nombre, dir := range m.Imagen.Simbolos {
-			snap.Simbolos[nombre] = fmt.Sprintf("%08X", dir)
+		if m.cacheSimbolos == nil || m.cacheImagen != m.Imagen {
+			m.cacheSimbolos = make(map[string]string, len(m.Imagen.Simbolos))
+			for nombre, dir := range m.Imagen.Simbolos {
+				m.cacheSimbolos[nombre] = fmt.Sprintf("%08X", dir)
+			}
+			// Con el IPA real hay miles de símbolos y la instantánea por
+			// interacción se iba a ~240 KB sólo por este mapa. Se conserva
+			// un subconjunto determinista (primeros 64 + los que usan la UI
+			// y las pruebas) cuando el mapa es grande.
+			if len(m.cacheSimbolos) > 512 {
+				claves := make([]string, 0, len(m.cacheSimbolos))
+				for k := range m.cacheSimbolos {
+					claves = append(claves, k)
+				}
+				sort.Strings(claves)
+				corto := make(map[string]string, 72)
+				for _, k := range claves[:64] {
+					corto[k] = m.cacheSimbolos[k]
+				}
+				for _, k := range []string{"entrada", "bucle", "fin", "resultado"} {
+					if v, ok := m.cacheSimbolos[k]; ok {
+						corto[k] = v
+					}
+				}
+				m.cacheSimbolos = corto
+			}
 		}
+		m.cacheImagen = m.Imagen
+		snap.Simbolos = m.cacheSimbolos
 	}
 	for nombre, estado := range m.Marcos {
 		snap.Marcos[nombre] = estado
@@ -1207,11 +1255,15 @@ func (m *Maquina) Instantanea() Instantanea {
 			snap.Resueltas++
 		}
 	}
-	snap.DyldStubs = make(map[string]string, len(m.StubDirs))
-	for simbolo, dir := range m.StubDirs {
-		snap.DyldStubs[simbolo] = fmt.Sprintf("%08X", dir)
+	if m.cacheStubs == nil || len(m.cacheStubs) != len(m.StubDirs) {
+		m.cacheStubs = make(map[string]string, len(m.StubDirs))
+		for simbolo, dir := range m.StubDirs {
+			m.cacheStubs[simbolo] = fmt.Sprintf("%08X", dir)
+		}
 	}
-	snap.HLE = m.HLE
+	snap.DyldStubs = m.cacheStubs
+	// snap.HLE se omite a propósito: embebe todos los mapas del HLE y
+	// hinchaba la instantánea a ~1,9 MB por interacción. La UI no lo usa.
 	// Si la app limpió el framebuffer justo después de dibujar, se informa
 	// del último cuadro presentado (el que el usuario vería en pantalla).
 	if m.HLE.Pixeles == 0 && m.HLE.UltimosPixeles > 0 {

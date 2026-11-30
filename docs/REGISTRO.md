@@ -4498,6 +4498,33 @@
   La regeneración del par bola/suelo y los contactos nativos siguen abiertos;
   no se afirma emulación completa.
 
+### 2026-11-30 40:30 — Causa de la no reinserción: byte +0x99 del broadphase a cero
+- Objetivo: encontrar por qué no se regeneran pares nuevos tras `updateAabbs`.
+- Hecho: en `btDbvtBroadphase::collide` (0x528D4) las dos llamadas a
+  `btDbvt::collideTTpersistentStack` (0x537B8, que detecta pares nuevos
+  entre los dos conjuntos del árbol) están condicionadas al byte
+  `[bp+0x99]`: si es 0 se salta directamente al bloque de pares existentes.
+  La sonda `IOS_DUMP_BP` mostró
+  `bp=0x4D7F14 bytes98=1 99=0 9a=1 9b=0` de forma constante. Es decir, la
+  app dejó el broadphase con la búsqueda de nuevos pares desactivada; los
+  pares iniciales se insertaron por otra vía, se retiraron al no solapar y
+  ya nunca se regeneran. Se comprobó con un test unitario que nuestros
+  `STRB` inmediatos son correctos (`TestSTRBInmediatoBroadphase`: +0x99 y
+  +0x9A se escriben a 1), de modo que el cero no es un fallo de decodificación
+  sino el estado con el que la app construyó ese broadphase. No se ha
+  activado el byte a mano: eso sería falsificar el estado.
+- Comando: `scripts/descap.py ... 0x52B14 0x52C70`, `... 0x51F30 0x51F90`,
+  `... 0x524B0 0x52540`; `IOS_DUMP_BP=1 ... | grep '^BP '`;
+  `go test -p 1 ./cpu/ -run TestSTRBInmediatoBroadphase -v`; `make verificar`;
+  `cdp-ui-draw`. Sonda retirada.
+- Salida: `BP ... bytes98=1 99=0 9a=1 9b=0`; sin `BREAK` en 0x51F30;
+  `--- PASS: TestSTRBInmediatoBroadphase`; `make verificar` en verde;
+  `cdp-ui-draw` con `"cambioVisible": true, "ok": true`.
+- Estado: HECHO con la causa de la no reinserción localizada en el estado del
+  broadphase, no en VCMP ni en los AABB. Queda abierto por qué esta build
+  inicializa `[bp+0x99]=0`; activarlo sin evidencia de dispositivo sería
+  inventar comportamiento.
+
 ### 2026-11-30 36:45 — Servidor de desarrollo reiniciado en 8766
 - Objetivo: reiniciar el servidor de vista previa del proyecto.
 - Hecho: el primer reinicio siguió el §4 de `AGENTS.md` (puerto fijo 8765) y

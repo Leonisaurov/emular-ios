@@ -97,6 +97,36 @@ func TestVFPCmpCeroYNegMI(t *testing.T) {
 	}
 }
 
+// Los bytes de estado del broadphase se escriben con STRB de inmediato
+// (0xE5C30099 y 0xE5C3209A). Si el offset se decodifica mal, el flag que
+// habilita la búsqueda de nuevos pares queda a cero.
+func TestSTRBInmediatoBroadphase(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x200, eventos)
+	programa := []uint32{
+		0xE5C30099, // STRB r0, [r3, #0x99]
+		0xE5C3209A, // STRB r2, [r3, #0x9A]
+	}
+	for pos, palabra := range programa {
+		memoria.Escribir32(uint32(pos)*4, palabra)
+	}
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	i.Registros.R[3] = 0x100
+	i.Registros.R[0] = 1
+	i.Registros.R[2] = 1
+	for paso := 0; paso < len(programa); paso++ {
+		if err := i.Paso(); err != nil {
+			t.Fatalf("Paso %d: %v", paso, err)
+		}
+	}
+	if b := memoria.Leer8(0x199); b != 1 {
+		t.Fatalf("[+0x99] = %d, esperado 1", b)
+	}
+	if b := memoria.Leer8(0x19A); b != 1 {
+		t.Fatalf("[+0x9A] = %d, esperado 1", b)
+	}
+}
+
 func TestVFPCmpVMRSYMovARM(t *testing.T) {
 	// VCMP.F32 s10,#0 + VMRS APSR_nzcv,FPSCR debe reflejar Z en CPSR.
 	eventos := &core.RegistroEventos{}

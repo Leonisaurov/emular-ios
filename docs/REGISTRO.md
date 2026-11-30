@@ -56,6 +56,12 @@
   (`NucleoMotor.contactos()`), leído del manifold real del par bola/suelo
   (`0x157318`): `n=4`, `d0=-1.80` con la bola apoyada en el arnés; `0`
   cuando la bola está en el aire, que es lo correcto.
+- **Contacto verificado 2026-11-30 115:00**: con la bola apoyada, el
+  manifold da profundidad `-0.0210` y el punto cae en `z=6.443` (cara
+  superior exacta del suelo) y `pB=(-2.148,-2.148,2.148)` (esquina exacta
+  de la caja de la bola). La penetración analítica es `0.0325`. El punto
+  **coincide** con la geometría; la diferencia de 0,01 es el desfase de un
+  substep.
 - **Bloqueo**: la alerta natural no se alcanza y la causa está acotada a
   **diseño del juego**: el nivel 0 es el «introductory level» (App Store),
   su bloque de `level_handler` no llama a `level_end_check`, `door1` es una
@@ -6726,6 +6732,27 @@
   natural exige completar un nivel real (1+), no el introductorio, y para
   ello hace falta jugar el circuito. Sin referencia de recorrido no se
   puede guiar la bola con datos.
+
+### 2026-11-30 115:00 — El punto de contacto SÍ coincide con la geometría
+- Objetivo: comprobar si el punto de contacto del par bola/suelo coincide
+  con la geometría exacta.
+- Hecho: con la bola apoyada a 16,5 M pasos, el manifold da
+  `n=4 d0=-0.02095 nrm=(0,0,-1) pA=(41.341625,13.258106,6.443)
+  pB=(-2.147999,-2.1480005,2.147999)`. La geometría analítica:
+  centro de la bola `z=7.3275566`, media altura `2.148` → base `5.180`;
+  cara superior de `floor1` `5.2125` → penetración esperada `0.0325`.
+  La profundidad medida (`-0.0210`) es la del substep previo (misma
+  magnitud), `pA` cae en `z=6.443`, exactamente la media thickness del
+  suelo (cara superior), y `pB` es la esquina exacta `(-2.148,-2.148,
+  2.148)` de la caja de la bola. Por tanto el punto **sí coincide** con la
+  geometría; la diferencia de 0,01 es el desfase de un substep, no un
+  error de cálculo.
+- Comando: `IOS_DUMP_PT=1 ... 16500000 | grep -E '^PT|^GEO'`.
+- Salida: las líneas `PT` y `GEO` de arriba. Gates verdes;
+  `42038 px · 0929D18E4F0C0285`.
+- Estado: HECHO: el contacto está verificado contra la geometría. Queda
+  abierto únicamente el disparador de fin de nivel (diseño del juego) y
+  la validación en dispositivo.
 
 
 

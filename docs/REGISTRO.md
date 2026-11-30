@@ -5681,6 +5681,25 @@
   instrumentar `btDbvt::collideTTpersistentStack` y la inserción de los
   suelos en `m_sets[1]` para ver por qué no se recorren.
 
+### 2026-11-30 73:00 — El árbol estático está vacío
+- Hecho: las llamadas a `btDbvt::collideTTpersistentStack` (0x537B8)
+  muestran dos patrones alternos:
+  `n0=0x4D7F40 n1=0x0` (árbol fijo vacío) y
+  `n0=0x4D7F18 n1=0xCB67A0` (un nodo dinámico concreto). Es decir, el
+  recorrido dinámico→fijo se hace contra **root=0**, y el otro recorrido
+  usa un nodo, no el root estático. Los proxies de los suelos existen y
+  tienen AABB/filtros correctos, pero no están insertados en `m_sets[1]`.
+  Eso explica que `floor1` nunca entre en pares. Sondas revertidas.
+- Comando: `IOS_DUMP_DBVT=1 ... | grep -E '^TT|^BP0'`;
+  `scripts/descap.py ... 0x52DC8 0x52F80`; `make verificar`.
+- Salida: `TT paso=9598209 n0=0x4D7F40 n1=0x0 col=0xCB6760`;
+  `TT paso=9598229 n0=0x4D7F18 n1=0xCB67A0 col=0xCB6760`;
+  `make verificar` en verde.
+- Estado: HECHO con el árbol estático descartado. Siguiente vía:
+  instrumentar `btDbvt::insert` (0x5157C) con el puntero de árbol y el
+  AABB de cada nodo para ver en qué conjunto se insertan realmente los
+  suelos, y por qué no llegan a `m_sets[1]`.
+
 
 
 

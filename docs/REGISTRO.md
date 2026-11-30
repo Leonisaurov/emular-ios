@@ -4608,6 +4608,27 @@
   canónico sigue siendo el real y la malla es otra vista de los mismos
   triángulos. El frente de colisiones nativas sigue abierto.
 
+### 2026-11-30 42:30 — La página arranca como aplicación
+- Objetivo: quitar el flujo manual «Ir al IPA / usar IPA de referencia /
+  ejecutar»; la página debe abrirse y ejecutar el emulador sola.
+- Hecho: al aparecer `window.NucleoMotor`, si la URL no lleva `?demo=1`, se
+  descarga `/ipa-ref/manic2free.ipa`, se instala y se ejecuta hasta el primer
+  cuadro, y se abre la pestaña **MALLA REAL**. `?demo=1` conserva el banco de
+  pruebas con la demo HUD para `engine-check.mjs`. Los scripts CDP ya no
+  pulsan botones de arranque: esperan a que la app publique el cuadro.
+- Comando: `node --check web/arranque.js`; `make verificar`;
+  `node scripts/cdp-web-check.mjs http://127.0.0.1:8766/`;
+  `node scripts/cdp-ui-draw.mjs http://127.0.0.1:8766/`;
+  `node scripts/engine-check.mjs 'http://127.0.0.1:8766/?demo=1'`;
+  `node scripts/cdp-check.mjs http://127.0.0.1:8766/`.
+- Salida: `cdp-web-check` → 24 triángulos, 13516 píxeles de malla y
+  `"ok": true` sin pulsar botón alguno; `cdp-ui-draw` →
+  `"metInteraccion": "42038 → 60261 px"`, `"ok": true`; `engine-check` con
+  `?demo=1` → 19/19 `"ok": true`; `cdp-check` → `"solape": false`, `"ok": true`;
+  `make verificar` en verde.
+- Estado: HECHO: la última versión del emulador se abre y se puede probar
+  directamente en http://127.0.0.1:8766/.
+
 ### 2026-11-30 36:45 — Servidor de desarrollo reiniciado en 8766
 - Objetivo: reiniciar el servidor de vista previa del proyecto.
 - Hecho: el primer reinicio siguió el §4 de `AGENTS.md` (puerto fijo 8765) y

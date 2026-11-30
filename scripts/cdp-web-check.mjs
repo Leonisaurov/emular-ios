@@ -38,11 +38,8 @@ const evaluar = async (expression) => {
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
 await send('Page.navigate', { url });
-await esperar(1800);
-await evaluar(`document.getElementById('btn-ir-ipa').click()`);
-await evaluar(`document.getElementById('btn-cargar-ipa-ref').click()`);
-await esperar(2200);
-await evaluar(`document.getElementById('btn-dibujar-ipa').click()`);
+// La aplicación arranca sola; sólo esperamos a que publique el primer cuadro.
+await esperar(2500);
 
 let estado = null;
 for (let i = 0; i < 30; i++) {

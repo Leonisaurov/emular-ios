@@ -52,14 +52,9 @@ await send('Runtime.enable');
 await send('Log.enable');
 await send('Page.enable');
 await send('Page.navigate', { url });
-await esperar(1500);
-
-await evaluar(`document.getElementById('btn-ir-ipa').click()`);
-await evaluar(`document.getElementById('btn-cargar-ipa-ref').click()`);
 await esperar(2500);
-const carga = await evaluar(`document.getElementById('ipa-estado').textContent`);
-await evaluar(`document.getElementById('btn-dibujar-ipa').click()`);
 
+// La app arranca sola con el IPA de referencia; no hay botones de arranque.
 let estado = null;
 for (let i = 0; i < 30; i++) {
   await esperar(700);
@@ -67,6 +62,7 @@ for (let i = 0; i < 30; i++) {
     return s ? { pasos: s.pasos, pixeles: s.pixeles, trama: s.trama_hash_hex, estado: s.estado } : null; })()`);
   if (estado && estado.pixeles > 0) break;
 }
+const carga = await evaluar(`document.getElementById('ipa-estado').textContent`);
 
 const contar = `(() => { const c = document.getElementById('phone-frame');
   if (!c || c.hidden) return { oculto: true, vivos: 0 };

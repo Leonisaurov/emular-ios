@@ -21,6 +21,7 @@
   var motorOcupado = false;
   var ultimaTramaTelefono = "";
   var estado = null;
+  var arranqueAutomatico = null;
   var eventosVistos = 0;
   var REGISTROS = [
     ["reg-r0", 0], ["reg-r1", 1], ["reg-r2", 2], ["reg-r3", 3],
@@ -675,6 +676,25 @@
       window.addEventListener("pointerup", soltar);
       window.addEventListener("pointercancel", soltar);
     }
+
+    // La página es una aplicación: arranca sola con el IPA de referencia.
+    // El parámetro ?demo=1 queda reservado para el banco de pruebas.
+    arranqueAutomatico = function () {
+      setText("ipa-estado", "iniciando manic2free.ipa…");
+      logLine("APP", "arranque automático del IPA de referencia");
+      fetch("/ipa-ref/manic2free.ipa", { cache: "no-store" }).then(function (respuesta) {
+        if (!respuesta.ok) throw new Error("HTTP " + respuesta.status);
+        return respuesta.arrayBuffer();
+      }).then(function (buffer) {
+        instalarIPA(buffer, "manic2free.ipa");
+        return dibujarIPA();
+      }).then(function () {
+        var tab = el("tab-malla");
+        if (tab) tab.click();
+      }).catch(function (err) {
+        setText("ipa-estado", "IPA de referencia no disponible: " + mensaje(err));
+      });
+    };
   }
 
   /* ---------- Hilos reales con Web Workers + SharedArrayBuffer ---------- */
@@ -737,7 +757,11 @@
       logLine("WASM", "motor real disponible");
       instalarHilosReales();
       initControles();
-      cargarDemo("hud");
+      if (location.search.indexOf("demo=1") >= 0) {
+        cargarDemo("hud");
+      } else if (arranqueAutomatico) {
+        arranqueAutomatico();
+      }
       return;
     }
     if (intentos <= 0) { fallar("window.NucleoMotor no apareció tras el arranque"); return; }

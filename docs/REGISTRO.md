@@ -5570,6 +5570,28 @@
   `sio2TransformBindMatrix`/`btDefaultMotionState::setWorldTransform`, no
   en el narrowphase. No se ha escrito memoria a mano ni forzado el reloj.
 
+### 2026-11-30 68:00 — El reinicio es ball_to_start, no un parseo roto
+- Hecho: los símbolos identifican 0xC41C como `ball_to_last_good()` y
+  0xC630 como `ball_to_start()`. El `BREAK` en 0xC630 (paso 9.583.132)
+  trae `sel="object/Sphere003"`, `nom="default"`, `r4=0x13`; y el watch de
+  `_ball_transported` (0xAFF9C) cambia `0→40` en el paso 9.586.026, justo
+  después de que `setWorldTransform` escriba `(0,0,16.5)` en el motion
+  state. Es decir, el juego vuelve al **punto de inicio de menú**
+  `(0,0,16.5)`, no al spawn del nivel; no es un fallo de parseo de `l()`.
+  Las capturas reales muestran que en hardware ese punto de menú sí tiene
+  suelo, así que lo que falta en nuestro emulador es la geometría de
+  colisión del nivel de menú, no el valor del transform. Sondas revertidas.
+- Comando: `IOS_BREAK_PC=0xC630 ... | grep BREAK`;
+  `IOS_WATCH_ADDR=0xAFF9C ... | grep WATCH`; `simbusca.py` para
+  `ball_to_start`/`ball_to_last_good`; `make verificar`.
+- Salida: `BREAK pc=0xC630 paso=9583132 ... sel="object/Sphere003"
+  nom="default"`; `WATCH paso=9586026 ... de=0x0 a=0x28`;
+  `make verificar` en verde.
+- Estado: HECHO con el reinicio explicado. Siguiente vía: instrumentar
+  `enterlevel` (0x8BD14)/`loadlevel` (0xBED8) para comprobar qué geometría
+  de colisión carga el menú y por qué no incluye el suelo bajo
+  `(0,0,16.5)`.
+
 
 
 

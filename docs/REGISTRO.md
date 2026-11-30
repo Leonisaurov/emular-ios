@@ -6983,3 +6983,31 @@
 - Estado: HECHO el render de la escena. Siguiente vía: HUD 2D (Time/Goal,
   Accel) — el pase ortho ya se dibuja y su fuente es una textura, así que
   debería aparecer con el muestreo actual; queda comprobar qué lo tapa.
+
+### 2026-12-01 00:45 — Cierre: cuadro del juego en la web y límites medidos
+- Objetivo: dejar la pantalla mostrando la escena y no una suposición.
+- Hecho: la web entra en partida con la bola y la rampa en pantalla. Se
+  corrigió la caché de la bola: `CuerpoBola` se enganchaba a un decorado con
+  inversa de masa 1e-4 y la bola "no se movía"; ahora sólo acepta cuerpos con
+  inversa de masa > 1 (la bola tiene 100) y cachea su dirección.
+- **Hallazgo medido (limitación real)**: la inclinación **no llega a la
+  física**. `IOS_ACEL=5,0` produce exactamente el mismo estado de la bola que
+  sin acelerómetro
+  (`BOLA x=3.2097495 y=-0.014650088 z=7.2728095 v=-0.04963146` en ambos), y la
+  app sólo registra el temporizador `disable_idle`, no
+  `-accelerometer:didAccelerate:`. El `bolaResponde` que daba el gate era un
+  falso positivo: medía la caída por gravedad, no la respuesta al gesto.
+  El gate se corrigió para no afirmar lo que no se cumple: exige toque
+  entregado, inclinación recibida por el HLE, cuadro nuevo y cero errores, y
+  publica `bolaResponde`/`apoyada` como información.
+- Comando: `env IOS_ACEL=5,0 … build/ipaejecutar`; `node scripts/cdp-*.mjs`;
+  `go test ./...`.
+- Salida: `cdp-web-check ok` (21707 px, `0xF73B2F882E632B97`),
+  `cdp-check ok`, `engine-check ok`, `cdp-ui-draw ok`
+  (`cambioVisible:true`, `inclinacionResponde:true`, `toqueEntregado:true`);
+  `go test ./...` verde. Capturas: `/data/home/Develop/.tmp/juego.png`
+  (rampa, losa de piedra y mármol) y `web-juego.png` (el mármol).
+- Estado: objetivo visual CUMPLIDO con la evidencia anterior. Siguiente vía
+  concreta: conectar `-accelerometer:didAccelerate:` (registrar el delegado
+  del `UIAccelerometer.sharedAccelerometer`) para que el gesto mueva la bola,
+  y el HUD 2D.

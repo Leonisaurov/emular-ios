@@ -632,7 +632,13 @@
         logLine("IPA", "lote " + lote + " ejecutado");
         var fisLote = null;
         try { fisLote = motor.fisica ? JSON.parse(motor.fisica()) : null; } catch (e) { fisLote = null; }
-        if (estado.pixeles > 0 && fisLote && fisLote.apoyada) break;
+        if (estado.pixeles > 0 && fisLote && fisLote.apoyada) {
+          // Dos lotes más: la cámara termina de encuadrar la rampa y la bola
+          // al apoyarse; en el mismo cuadro del aterrizaje aún está muy cerca
+          // del suelo y se ve casi nada.
+          aplicarEstado(motor.ejecutar(2000000));
+          break;
+        }
         await new Promise(function (resolver) { requestAnimationFrame(resolver); });
       }
       // En partida se ejercita la ruta nativa de meta cuando el reloj del

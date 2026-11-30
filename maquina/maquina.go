@@ -201,6 +201,9 @@ type Maquina struct {
 	heap          uint32        // asignador bump para _malloc
 	ganchos       []ganchoHLE   // funciones de la app resueltas en nativo
 	arenaTexturas uint32        // siguiente hueco de la arena de píxeles decodificados
+	bolaObjeto    uint32        // objeto de la bola localizado en el nivel
+	bolaLoc       uint32        // vector loc de su transform
+	bolaCuerpo    uint32        // cuerpo rígido de Bullet de la bola
 	GanchosJpeg   int           // decodificaciones JPEG resueltas en nativo
 	GanchosFallo  int           // veces que el nativo declinó y se emuló
 	heapBloques   []BloqueHeap
@@ -411,6 +414,7 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.ganchos = nil
 	m.arenaTexturas = 0
 	m.arenaTexturas = 0
+	m.bolaObjeto, m.bolaLoc, m.bolaCuerpo = 0, 0, 0
 	m.ultimoImpulso = 0
 	m.tocoPendiente = false
 	m.colaToqueX, m.colaToqueY = 0, 0
@@ -1365,6 +1369,12 @@ func (m *Maquina) CuerpoBola() (objeto, loc, cuerpo uint32, ok bool) {
 	if m.Memoria == nil || m.Memoria.Tamano() < 0x110000 {
 		return 0, 0, 0, false
 	}
+	// La búsqueda se cachea: entre cuadros la lista del nivel se recoloca y
+	// una consulta de la UI puede caer en un instante sin lista válida. La
+	// dirección de la bola no cambia mientras dure el nivel.
+	if m.bolaLoc != 0 && m.Memoria.Leer32(m.bolaObjeto+0x10C) != 0 {
+		return m.bolaObjeto, m.bolaLoc, m.bolaCuerpo, true
+	}
 	s := m.Memoria.Leer32(0xBDBD0)
 	if s == 0 {
 		return 0, 0, 0, false
@@ -1393,7 +1403,10 @@ func (m *Maquina) CuerpoBola() (objeto, loc, cuerpo uint32, ok bool) {
 			continue
 		}
 		invm := math.Float32frombits(m.Memoria.Leer32(rb + 0x150))
-		if !(invm > mejor) {
+		// La bola es el único cuerpo realmente dinámico (inversa de masa alta).
+		// Otros objetos del nivel tienen 1e-4 y se quedan quietos: sin este
+		// filtro la búsqueda cacheaba un decorado y la bola "no se movía".
+		if invm <= 1 || !(invm > mejor) {
 			continue
 		}
 		tr := m.Memoria.Leer32(o + 0x10C)
@@ -1405,6 +1418,9 @@ func (m *Maquina) CuerpoBola() (objeto, loc, cuerpo uint32, ok bool) {
 			continue
 		}
 		mejor, objeto, loc, cuerpo = invm, o, dir, rb
+	}
+	if mejor > 0 {
+		m.bolaObjeto, m.bolaLoc, m.bolaCuerpo = objeto, loc, cuerpo
 	}
 	return objeto, loc, cuerpo, mejor > 0
 }

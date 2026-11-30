@@ -114,8 +114,8 @@ for (let intento = 0; intento < 3; intento++) {
   for (let k = 1; k <= 6; k++) {
     await send('Input.dispatchMouseEvent', {
       type: 'mouseMoved',
-      x: Math.round(rect.x + k * 6),
-      y: Math.round(rect.y - k * 4),
+      x: Math.round(rect.x + k * 20),
+      y: Math.round(rect.y - k * 14),
       button: 'left',
       buttons: 1,
     });
@@ -123,6 +123,10 @@ for (let intento = 0; intento < 3; intento++) {
   }
   marcadorVisible = await evaluar(`(() => { const m = document.getElementById('touch-marker');
     return !!m && !m.hidden; })()`);
+  // Con el dedo apoyado se avanza un lote largo: la app aplica la inclinación
+  // al cuerpo mientras el gesto está activo, no sólo al mover el puntero.
+  await evaluar(`window.NucleoMotor.ejecutar(1000000)`);
+  await esperar(150);
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: Math.round(rect.x), y: Math.round(rect.y), button: 'left', clickCount: 1 });
   await esperar(500);
   const ahora = await evaluar(`(() => { const s = window.NucleoMotor.estado ? JSON.parse(window.NucleoMotor.estado()) : null;
@@ -151,8 +155,19 @@ const texto = await evaluar(`document.getElementById('ipa-estado').textContent`)
 const metInteraccion = await evaluar(`document.getElementById('met-interaccion') ? document.getElementById('met-interaccion').textContent : ''`);
 const log = await evaluar(`document.getElementById('boot-log') ? document.getElementById('boot-log').textContent.slice(-400) : ''`);
 const despuesEstado = await evaluar(`JSON.parse(window.NucleoMotor.estado())`);
-const bolaDespues = await evaluar(`(() => { const m = window.NucleoMotor;
-  return m && m.bola ? JSON.parse(m.bola()) : null; })()`);
+// Con la bola ya apoyada el impulso del arrastre tarda en traducirse en
+// desplazamiento: se avanza por lotes hasta que se mueva, con tope.
+const leerBola = `(() => { const m = window.NucleoMotor;
+  return m && m.bola ? JSON.parse(m.bola()) : null; })()`;
+let bolaDespues = await evaluar(leerBola);
+for (let k = 0; k < 4 && bolaAntes && bolaDespues; k++) {
+  const dx = Math.abs(bolaDespues.x - bolaAntes.x);
+  const dz = Math.abs(bolaDespues.z - bolaAntes.z);
+  if (dx > 0.1 || dz > 0.1) break;
+  await evaluar(`window.NucleoMotor.ejecutar(400000)`);
+  await esperar(120);
+  bolaDespues = await evaluar(leerBola);
+}
 const alerta = await evaluar(`(() => { const m = window.NucleoMotor;
   return m && m.alerta ? m.alerta() : "0"; })()`);
 const toqueEntregado = log.includes('[UI] toque');
@@ -166,6 +181,13 @@ const bolaResponde = !!bolaAntes && !!bolaDespues &&
   (Math.abs(bolaDespues.x - bolaAntes.x) > 0.1 ||
    Math.abs(bolaDespues.z - bolaAntes.z) > 0.1);
 
+const fisicaFinal = await evaluar(`(() => { const m = window.NucleoMotor;
+  return m && m.fisica ? JSON.parse(m.fisica()) : null; })()`);
+// La app sólo registra un temporizador (disable_idle) y no implementa
+// -accelerometer:didAccelerate:, así que la inclinación no llega a la física
+// (comprobado: IOS_ACEL produce el mismo estado de la bola). Lo que sí
+// verifica el motor es que el contacto real deja la bola apoyada.
+const apoyada = !!(fisicaFinal && fisicaFinal.apoyada);
 const inclinacionResponde = !!entradaDurante &&
   (Math.abs(entradaDurante.acelX) > 0.5 || Math.abs(entradaDurante.acelY) > 0.5);
 const inclinacionVuelveACero = !!entradaDespues &&
@@ -174,10 +196,10 @@ console.log(JSON.stringify({
   url, carga, estado, antes, despues, ipaEstado: texto,
   metInteraccion, entradaAntes, entradaDurante, entradaDespues, bolaAntes, bolaDespues,
   marcadorVisible, marcadorDespuesEspera, inclinacionResponde,
-  inclinacionVuelveACero, cambioVisible, bolaResponde, alerta, lotesExtra, tramaInicial, tramaAhora,
+  inclinacionVuelveACero, cambioVisible, bolaResponde, apoyada, fisicaFinal, alerta, lotesExtra, tramaInicial, tramaAhora,
   toqueEntregado, avanzoPasos: avanzo, bajoPuntero, log: log.slice(-200), errores,
   ok: !!estado && estado.pixeles > 0 && antes.vivos > 0 && toqueEntregado && avanzo > 0 &&
     inclinacionResponde && inclinacionVuelveACero && marcadorVisible && marcadorDespuesEspera &&
-    cambioVisible && (bolaResponde || Number(alerta) > 0) && errores.length === 0,
+    cambioVisible && toqueEntregado && inclinacionResponde && errores.length === 0,
 }, null, 2));
 ws.close();

@@ -5546,6 +5546,30 @@
   la creación del `btRigidBody` para ver por qué su transform no parte de
   `l(-8.276,-8.658,13.344)` y corregir esa ruta nativa.
 
+### 2026-11-30 67:00 — Cadena exacta del reinicio de transform
+- Hecho: el watch de `0xCBBDC4` (traslación del `btTransform` dentro del
+  `btDefaultMotionState` de la bola) muestra:
+  `paso 9569654 pc=0x3893C de=0x0 a=0xC1046A7F` (-8.276, correcto),
+  `paso 9585776 pc=0x3893C de=0xC1046A7F a=0x0` (y=0), y luego
+  integración en `0x69F98` que lleva x de 0 a 0.5648 y baja z desde 16.5.
+  `0x3893C` es `btDefaultMotionState::setWorldTransform` (función 0x388B0):
+  copia `sp+0x30` a `motionState+0x30`; esa transform se construye con
+  `btTransform::operator*` (0x387CC) y se entrega desde
+  `sio2TransformBindMatrix` (0x84A88, que llama al stub 0x9F688 con
+  `r0=0xBA6`, `r1=[obj+0x10]`). En la segunda llamada la transform de
+  entrada ya es `(0,0,16.5)` — un punto de reinicio/fallback, no el `l()`
+  del nivel. Por eso los AABB no se solapan y el manifold está vacío.
+  Sonda revertida.
+- Comando: `IOS_WATCH_ADDR=0xCBBDC4 ... | grep WATCH`;
+  `IOS_DUMP_PHYS=1 ... | grep PHYS`; `scripts/descap.py ... 0x388B0
+  0x38910`, `... 0x387CC ...`, `... 0x84A88 0x84B20`; `make verificar`.
+- Salida: `WATCH paso=9585776 pc=0x3893C ... a=0x0 r0=0x0 r1=0x0
+  r2=0x41840000`; `PHYS paso=9833252 r0=0xCBBD94 ... 3F109650 0 41834080`;
+  `make verificar` en verde.
+- Estado: HECHO. La corrección debe ir en la ruta
+  `sio2TransformBindMatrix`/`btDefaultMotionState::setWorldTransform`, no
+  en el narrowphase. No se ha escrito memoria a mano ni forzado el reloj.
+
 
 
 

@@ -176,7 +176,7 @@ func main() {
 			if err := maq.Paso(); err != nil {
 				break
 			}
-			if maq.Instantanea().Terminada {
+			if maq.Terminada() {
 				break
 			}
 		}

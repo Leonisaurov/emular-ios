@@ -47,12 +47,17 @@
   `z≈7.3` de 16 a 20 M) en vez de caer a `-266`. El framebuffer canónico
   sigue `42038/0x929D18E4F0C0285` y el coste medido no sube
   (2,00 s de media a 30 M frente a 1,99 s). Detalle y comandos al final.
-- **Bloqueo**: la ruta natural de fin de nivel no se ha demostrado sin
-  entrada de jugador: la bola se apoya en la pista cerca del inicio y
-  `show_alert` (0xBDC00) no cambia en 20 M pasos. La alerta 7 solo se ha
-  visto con el enganche HLE `ActivarMetaAuto` (log `meta alcanzada ·
-  alerta 7`); el contador final vuelve a 0 cuando el juego avanza. No se
-  afirma emulación completa ni validación en dispositivo.
+- **Bloqueo**: la ruta natural de fin de nivel exige llegar a `door1`
+  `(137.4,-79.3,12.0)`, a ~150 unidades de donde la bola se apoya; no se
+  ha demostrado sin guiar la bola por el nivel. `show_alert` no cambia en
+  20 M pasos. La alerta 7 sólo se ha visto con el enganche HLE
+  `ActivarMetaAuto`. No se afirma emulación completa ni validación en
+  dispositivo.
+- **Optimización 2026-11-30 92:00**: `motor.paso()` llamaba
+  `maquina.Instantanea()` en cada paso (formatea 16 registros, desensambla
+  y crea dos mapas); ahora usa `maquina.Terminada()`. Medido por CDP:
+  `paso(20000)` pasó de **66–72 s** a **82–148 ms** (≈500–870×) sin
+  cambiar el cuadro canónico.
 - **Referencia canónica (decisión del usuario 2026-11-30)**: adoptar el estado
   determinista `42038/0x929D18E4F0C0285`, PNG
   `02a26d56120dba78e3b42ab45e32997fb4e4553792f866dd2496117d05b2e74d`,
@@ -6056,8 +6061,7 @@
   para ver si llama a `result->setPersistentManifold` y por qué no lo
   hace; corregir esa asociación nativa.
 
-### 2026-11-30 91:00 — Tres bugs de ISA: VFP múltiple, SMULL y VFP escalar
-- Objetivo: cerrar la ruta de contacto bola/suelo siguiendo el punto de
+### 2026-11-30 91:00 — Tres bugs de ISA: VFP múltiple, SMULL y VFP escalar- Objetivo: cerrar la ruta de contacto bola/suelo siguiendo el punto de
   contacto que el detector nativo construye.
 - Hecho: la lectura `man=0` del registro anterior era del puntero
   equivocado: `btManifoldResult` es un objeto de pila que se pasa como 5º
@@ -6105,6 +6109,48 @@
   natural de `level_end_check` con la bola ya apoyada (leer
   `_level_time` y la posición del agujero) y corregir el recorte del
   punto que aún no coincide con la geometría exacta.
+
+### 2026-11-30 92:00 — La alerta natural es condición de juego; `paso()` 500× más rápido
+- Objetivo: averiguar por qué `level_end_check` no se llama sola y, a la
+  vez, atacar el coste del camino por paso en la web.
+- Hecho: (1) **Alerta natural**. `level_end_check` (0x9CC8) sólo se llama
+  desde `level_handler` (0xA0F8), en 8 sitios (uno por nivel:
+  0xA7F4, 0xAAB0, 0xAC2C, 0xAE14, 0xAFFC, 0xB454, 0xB6A8, 0xB894). No se
+  llamó **ni una vez** en 20 M pasos: la bola se apoya en
+  `(2.59, 0.005, 7.35)` y el objetivo del nivel 0 es `door1` en
+  `(137.36, -79.29, 11.98)`, a ~150 unidades. `_level_time` (0xAFFBC) sí
+  está activo (contador entero: 1, 3, 4, …, 8), así que si el juego
+  llamara a `level_end_check` la alerta saldría. Es una condición de
+  **juego** (llegar a la puerta), no un fallo del emulador; el enganche
+  HLE `ActivarMetaAuto` la dispara antes de tiempo y deja
+  `alerta=7` de forma persistente en `?partida=1`.
+  (2) **Optimización medida en la web**: `cmd/engine` llamaba
+  `maq.Instantanea()` en **cada paso** de `motor.paso()` sólo para leer
+  `Terminada`; esa instantánea formatea 16 registros con `fmt.Sprintf`,
+  desensambla y crea dos mapas. Se sustituyó por `maq.Terminada()`, el
+  accesor barato que ya existía en `maquina.go` con ese mismo aviso.
+  (3) Se localizaron las posiciones de todos los objetos del nivel
+  (`door1..8`, `floor1..4`, `ramp1..2`, `obst1`, `Sphere003`) leyendo
+  `sio2` en el arranque.
+- Comando: `IOS_DUMP_LEC=1 ... | grep '^LEC'`; `IOS_DUMP_OBJ=1 ... |
+  grep '^OBJ'`; `node /data/home/Develop/.tmp/medir-paso.mjs URL 20000`
+  (CDP, `performance.now()` alrededor de `NucleoMotor.paso(20000)`);
+  `make verificar`; los tres gates CDP.
+- Salida: `LECS paso=12000000 llt=1e-45 alerta=0 ball=2.5527375,0,5.559146`
+  (sin una sola línea `LEC`, es decir `level_end_check` nunca se invoca);
+  `OBJ ... nom="object/door1" ... loc=137.36,-79.292,11.98`;
+  `paso(20000)` **antes**: `{"ms":72595.9,"nsPorPaso":3629794}`
+  y `{"ms":66236.9,"nsPorPaso":3311846}`; **después**:
+  `{"ms":147.9,"nsPorPaso":7394}` y `{"ms":81.8,"nsPorPaso":4088}`
+  (≈500–870× menos en esa ruta; el resto es la serialización de
+  `estado()` al final). `make verificar` en verde; `cdp-web-check`
+  `ok:true` con `42038 px · 0929D18E4F0C0285`; `cdp-check` `ok:true`;
+  `engine-check` `ok:true`.
+- Estado: HECHO. La alerta natural queda **bloqueada por geografía del
+  nivel** (hace falta jugar hasta `door1`), no por el emulador; el
+  siguiente paso real es guiar la bola con inclinación sostenida hacia
+  `door1` y comprobar `show_alert` sin el enganche. La optimización de
+  `paso()` está medida y no cambia el cuadro canónico.
 
 
 

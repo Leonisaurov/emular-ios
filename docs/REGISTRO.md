@@ -5913,6 +5913,26 @@
   o la base equivocados (posible bug de `ldr/str` con direccionamiento
   pre/post-indexado en el intérprete).
 
+### 2026-11-30 85:00 — La base de la pila cambia entre push y pop
+- Hecho: registrando push/pop de la llamada de la bola en 11.100.160:
+  `POP paso=11100205 idx=0 arr=0xCDB1E0 e0=0xCDAE20 e1=0xCBC000`
+  `POP paso=11100278 idx=0 arr=0xCDA400 e0=0xCB67A0 e1=0xCBC000`
+  La base de la pila (`[sl+0x20]`) pasa de `0xCDB1E0` a `0xCDA400` entre
+  el primer pop y el siguiente, sin que aparezca un `PUSH` en `0x53860`
+  (el camino real es `0x53964`, que empuja `[r6+0x24]` y `[r6+0x28]`).
+  El par que se lee después no es el hijo del root (`0xCDAF20`/
+  `0xCDAEA0`) sino `0xCB67A0`. El desalineamiento está en la gestión de
+  la pila/base, no en los nodos. Sondas revertidas; no se tocó la pila a
+  mano.
+- Comando: `IOS_DUMP_STACK2=1 ... | grep -E 'TTINI|POP|PUSH'`;
+  `scripts/descap.py ... 0x53964 0x5399C`; `make verificar`.
+- Salida: los dos `POP` anteriores y ausencia de `PUSH`; `make verificar`
+  en verde.
+- Estado: HECHO con la pila como causa. Siguiente vía: instrumentar quién
+  escribe `[sl+0x20]` (base de la pila) entre `0x53964` y `0x53824`, y
+  comprobar si el `str`/`ldr` pre-indexado del intérprete está tocando esa
+  dirección por error.
+
 
 
 

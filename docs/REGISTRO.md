@@ -70,6 +70,12 @@
   midió interleavado y **no dio ganancia reproducible** (con carga baja
   era ~4 % más lenta), así que se revirtió. El cuadro canónico y los
   gates quedaron intactos.
+- **Perfil web 2026-11-30 110:00**: la página servida ejecuta
+  `ejecutar(2000000)` en **167-225 ns/paso** con carga baja. El A/B
+  interleado de la ruta rápida de memoria (wasm viejo vs nuevo, caché
+  desactivada) dio medianas **188,84 vs 189,05 ns/paso**: sin ganancia.
+  El coste dominante es el trabajo emulado (física/rasterizado), no el
+  intérprete de memoria.
 - **Referencia canónica (decisión del usuario 2026-11-30)**: adoptar el estado
   determinista `42038/0x929D18E4F0C0285`, PNG
   `02a26d56120dba78e3b42ab45e32997fb4e4553792f866dd2496117d05b2e74d`,
@@ -6595,6 +6601,32 @@
   `scripts/lanzar-cdp.sh`).
 - Estado: HECHO con la optimización descartada. La optimización medida
   vigente sigue siendo la de `paso()` (66-72 s → 82-148 ms por 20.000).
+
+### 2026-11-30 110:00 — Perfil en la página (wasm) y A/B nulo del acceso rápido
+- Objetivo: medir la página servida con `performance.now()` en lotes
+  grandes y atacar el punto dominante.
+- Hecho: (1) Línea base en el navegador: `ejecutar(2000000)` ×3 →
+  **167-225 ns/paso** con carga baja (339-546 con carga alta). (2) Se
+  probó de nuevo la ruta rápida de memoria (accesos sin comprobar con
+  despacho estático sobre `*MemoriaPlana`) y se midió un **A/B
+  interleado** intercambiando el wasm en disco y con
+  `Network.setCacheDisabled`, 3 rondas × 3 lotes de 2 M: mediana
+  **188,84 ns/paso** (wasm antiguo) frente a **189,05** (nuevo). Sin
+  ganancia: el cuello no está en el control de límites ni en el despacho
+  de memoria del intérprete, sino en el trabajo emulado (física/juego).
+  (3) El cambio se revirtió y se restauró el wasm commiteado.
+- Comando: `node /data/home/Develop/.tmp/bench-web.mjs URL 2000000 3`;
+  bucle interleado `git show HEAD:web/sonda.wasm > web/sonda.wasm` /
+  `cp .../sonda_plana.wasm`; `make verificar`; los cuatro gates.
+- Salida: OLD `186.65/160.65/190.23 · 188.84/193.14/195.5 ·
+  157.9/198.35/169.93`; NEW `184.24/170.6/219.3 · 172.18/185.88/193.87 ·
+  192.41/189.05/199.01`; framebuffer `42038/0x929D18E4F0C0285`;
+  `make verificar` verde; `cdp-web-check`/`cdp-check`/`engine-check`/
+  `cdp-ui-draw` verdes.
+- Estado: HECHO con la optimización descartada por medición. El perfil de
+  la web queda documentado (~170-200 ns/paso) y el siguiente objetivo de
+  optimización debe ser el trabajo emulado (física/rasterizado), no el
+  intérprete de memoria.
 
 
 

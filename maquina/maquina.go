@@ -136,6 +136,18 @@ func marcosIniciales() map[string]string {
 
 // marcoEvento guarda el marco de un evento interrumpido por otro (por ejemplo
 // el bucle de juego interrumpido por una muestra del acelerómetro).
+// marcoLlamada guarda el estado alrededor de una llamada nativa síncrona.
+// A diferencia de un evento, no cambia EventoActivo ni apila marcos: la
+// función se ejecuta como si la app la hubiera llamado y al volver se
+// restauran registros, VFP y banderas antes de continuar.
+type marcoLlamada struct {
+	reg   [16]uint32
+	vf    [32]uint32
+	cpsr  uint32
+	thumb bool
+	pc    uint32
+}
+
 type marcoEvento struct {
 	imp        uint32 // IMP que abrió el ámbito; identifica el evento a cerrar
 	pc, lr, sp uint32
@@ -184,6 +196,8 @@ type Maquina struct {
 	}
 	pilaEvento       uint32        // región de pila propia para el evento
 	pilaMarcos       []marcoEvento // marcos de eventos anidados (acelerómetro)
+	llamada          *marcoLlamada // llamada nativa síncrona en curso
+	ultimoImpulso    uint64        // paso del último impulso entregado por el sensor
 	heap             uint32        // asignador bump para _malloc
 	UltimoError      string
 	terminada        bool
@@ -299,6 +313,8 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.UltimoError = ""
 	m.terminada = false
 	m.ToquesUIKit = false
+	m.llamada = nil
+	m.ultimoImpulso = 0
 	m.tocoPendiente = false
 	m.colaToqueX, m.colaToqueY = 0, 0
 	m.TocX, m.TocY = 340, 100
@@ -486,6 +502,29 @@ func (m *Maquina) Reiniciar() error {
 	return nil
 }
 
+// llamarNativoSinEvento entra en una función nativa con R0/R1 ya preparados
+// y devuelve al PC actual. No usa el marco de eventos, así que puede hacerse
+// incluso mientras la app está dentro de un marco C++ sin corromperlo.
+func (m *Maquina) llamarNativoSinEvento(imp, r0, r1 uint32) bool {
+	if m.llamada != nil || imp == 0 {
+		return false
+	}
+	pc := m.Registros.R[15] &^ 1
+	m.llamada = &marcoLlamada{
+		reg:   m.Registros.R,
+		vf:    m.CPU.VF,
+		cpsr:  m.Registros.CPSR,
+		thumb: m.CPU.Thumb,
+		pc:    pc,
+	}
+	m.Registros.R[0], m.Registros.R[1] = r0, r1
+	m.Registros.R[2], m.Registros.R[3] = 0, 0
+	m.Registros.R[14] = pc
+	m.Registros.R[15] = imp
+	m.CPU.Thumb = imp&1 != 0
+	return true
+}
+
 // Paso ejecuta una instrucción y actualiza contadores y estado.
 func (m *Maquina) Paso() error {
 	if m.Imagen == nil {
@@ -498,6 +537,16 @@ func (m *Maquina) Paso() error {
 		return nil
 	}
 	m.Estado = core.Ejecutando
+	// La llamada nativa síncrona ya devolvió: se restauran registros, banco
+	// VFP y banderas antes de ejecutar la instrucción que la provocó.
+	if m.llamada != nil && m.Registros.R[15]&^1 == m.llamada.pc {
+		guardado := m.llamada
+		m.Registros.R = guardado.reg
+		m.CPU.VF = guardado.vf
+		m.Registros.CPSR = guardado.cpsr
+		m.CPU.Thumb = guardado.thumb
+		m.llamada = nil
+	}
 	pcAntes := m.Registros.R[15]
 	thumbAntes := m.CPU.Thumb
 	var err error
@@ -557,13 +606,20 @@ func (m *Maquina) Paso() error {
 	// usando el mismo puntero que la app emplea para Sphere003. Se intentó la
 	// ruta nativa applyTorqueImpulse (0x48DD0) y se descartó por medición:
 	// anidar el marco congelaba la bola y dejaba el framebuffer a 0 píxeles.
-	if gyroHLE && (m.GiroX != 0 || m.GiroY != 0) {
+	if gyroHLE && (m.GiroX != 0 || m.GiroY != 0) && m.llamada == nil &&
+		m.Pasos > m.ultimoImpulso+4096 {
 		fisica := m.Memoria.Leer32(0xCB4460 + 0x110)
 		if fisica != 0 {
 			cuerpo := m.Memoria.Leer32(fisica + 0x28)
 			if cuerpo != 0 {
-				m.Memoria.Escribir32(cuerpo+0x140, math.Float32bits(m.GiroX))
-				m.Memoria.Escribir32(cuerpo+0x144, math.Float32bits(m.GiroY))
+				torque := m.Memoria.Tamano() - 0x500
+				m.Memoria.Escribir32(torque, math.Float32bits(m.GiroX))
+				m.Memoria.Escribir32(torque+4, math.Float32bits(m.GiroY))
+				m.Memoria.Escribir32(torque+8, 0)
+				m.Memoria.Escribir32(torque+12, 0)
+				if m.llamarNativoSinEvento(0x48DD0, cuerpo, torque) {
+					m.ultimoImpulso = m.Pasos
+				}
 			}
 		}
 	}

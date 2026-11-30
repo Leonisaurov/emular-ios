@@ -13,8 +13,10 @@
   a la app en un límite seguro; el puntero mueve el acelerómetro y el
   giroscopio emulados. Por defecto el estado canónico sigue siendo
   `42038/0x929D18E4F0C0285`, y con interacción el framebuffer cambia
-  (`59521/0x7685997C6861998C` en el arnés, 47567 píxeles en la web) mientras
-  la bola sigue avanzando sin NaN. `cdp-ui-draw.mjs` verifica `cambioVisible`.
+  (`59521/0x7685997C6861998C` en el arnés, 60261 píxeles en la web) mientras
+  la bola sigue avanzando sin NaN. El impulso lo aplica el código nativo de
+  Bullet `applyTorqueImpulse` (0x48DD0), sin escribir `cuerpo+0x140/+0x144`
+  directamente. `cdp-ui-draw.mjs` verifica `cambioVisible`.
 - **Avance 2026-11-29 09:30**: perfil estacionario (11 M pasos) mostró el
   71 % del tiempo en `triangulo` + FNV del framebuffer. Se diferiron las
   métricas derivadas hasta su observación, se cambió el rasterizado a spans
@@ -4263,6 +4265,33 @@
   respecto del campo `cuerpo+0x140` sigue siendo una diferencia de fidelidad
   pendiente: no hay dispositivo de referencia para validar si esta build del
   IPA se comporta así en hardware. El estado entregado es el estable y medido.
+
+### 2026-11-30 36:00 — Llamada nativa síncrona: velocidad angular sin escritura directa
+- Objetivo: entregar el impulso del sensor ejecutando `applyTorqueImpulse`
+  (0x48DD0) sin marcos de evento anidados ni escribir `cuerpo+0x140/+0x144`.
+- Hecho: se añadió `marcoLlamada` y `llamarNativoSinEvento`: guarda R0–R15, VF,
+  CPSR y Thumb, pone R0=cuerpo, R1=puntero al vector, LR=PC actual, PC=IMP y
+  restaura todo al volver, antes de decodificar de nuevo esa dirección. No
+  toca `EventoActivo`, `pilaMarcos` ni `continuacion`, de modo que puede
+  ejecutarse dentro de un marco C++ sin corromperlo. El impulso se entrega
+  como máximo cada 4096 pasos y se reinicia con la máquina. `grep` confirma
+  que no queda ninguna escritura a `cuerpo+0x140` en el código.
+- Comando: `env IOS_GIRO=1,0.5 IOS_RELOJ=1 IOS_WELCOME=1 IOS_ACEL=10,0
+  IOS_VFP_DOUBLE=1 IOS_PHYS_FLAG=1 IOS_DEBUG_BALL=1 IOS_BALL_EVERY=10000000
+  build/ipaejecutar.nativo ... 30000000`; `make verificar`; `node
+  scripts/cdp-ui-draw.mjs http://127.0.0.1:8766/`; medición interleavada
+  con `/usr/bin/time -f U=%U S=%S`.
+- Salida: `BALLF ... loc=1.267083,-0.000010,15.060620` a 10 M →
+  `loc=3.266371,-0.000550,7.624474` a 20 M con `vel=32.51043,0,0` finita;
+  `framebuffer pixeles=59521 trama=0x7685997C6861998C`, `resultado=en-ejecucion`.
+  CDP: `antes {"vivos":42038}` → `despues {"vivos":60261}`,
+  `"cambioVisible": true`, `"ok": true`, `"errores": []`. Overhead con el
+  mismo sensor: escritura directa `3.25/3.05/3.13 s` (media 3,14), llamada
+  nativa `3.28/2.93/2.99 s` (media 3,07): sin regresión medible.
+  `make verificar` en verde.
+- Estado: HECHO con la ruta nativa solicitada: la velocidad angular la
+  escribe el propio código de Bullet y no un parche de memoria. Queda abierta
+  la validación en dispositivo y la consecución de la meta/alerta del juego.
 
 
 

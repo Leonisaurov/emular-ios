@@ -361,6 +361,12 @@
       setText("met-fisica", "|v|=" + fis.v.toFixed(2) + " · " +
         (fis.apoyada ? "apoyada" : "en vuelo") + " · z=" + fis.z.toFixed(2));
     }
+    if (typeof motor.contactos === "function") {
+      try {
+        var con = JSON.parse(motor.contactos());
+        setText("met-contactos", con.n + " puntos · profundidad " + con.d0.toFixed(2));
+      } catch (e) { /* sin manifold todavía */ }
+    }
     var clave = (estado.trama_hash_hex || "") + ":" + (estado.pixeles || 0);
     if (clave === ultimaMalla) return;
     ultimaMalla = clave;

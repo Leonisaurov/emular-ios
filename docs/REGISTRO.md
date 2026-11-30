@@ -52,14 +52,14 @@
   (objeto 0xCB4460 → física +0x110 → cuerpo +0x28 → +0x130) y si la bola
   está apoyada. Medido en el estado canónico:
   `|v|=4.42 · en vuelo · z=16.50`.
-- **Bloqueo**: la alerta natural no se alcanza y las tres hipótesis están
-  descartadas con medición: `door1` es una caja sólida (no un hueco), no
-  hay ningún collider *trigger* (todos con `flags` 0/1) y el **par
-  bola/door1 sí existe** y llega a `processCollision`. El `.sio2` es un
-  ZIP con `script/` vacía y `0xAFFD0` lo fija `template_init` (invocado
-  por puntero). El nivel se completa jugando el circuito hasta la puerta
-  (App Store: «finish the level in under the goal time»).
-  No se afirma emulación completa ni validación en dispositivo.
+- **Visibilidad 2026-11-30 113:00**: la web muestra `met-contactos`
+  (`NucleoMotor.contactos()`), leído del manifold real del par bola/suelo
+  (`0x157318`): `n=4`, `d0=-1.80` con la bola apoyada en el arnés; `0`
+  cuando la bola está en el aire, que es lo correcto.
+- **Bloqueo**: la alerta natural no se alcanza (nivel 0 sin
+  `level_end_check` por diseño; `door1` es una caja sólida; sin transición
+  a `"level1"` en 85 M pasos guiados). No se afirma emulación completa ni
+  validación en dispositivo.
 - **Optimización 2026-11-30 92:00**: `motor.paso()` llamaba
   `maquina.Instantanea()` en cada paso (formatea 16 registros, desensambla
   y crea dos mapas); ahora usa `maquina.Terminada()`. Medido por CDP:
@@ -6680,6 +6680,26 @@
   `cdp-check`, `engine-check` y `cdp-ui-draw` verdes
   (`alerta:"7"`, `avanzoPasos:299989`).
 - Estado: HECHO con ganancia reproducible y canónico sin cambios.
+
+### 2026-11-30 113:00 — Contactos reales visibles en la página
+- Objetivo: exponer en la web el manifold del par bola/suelo como medida
+  de narrowphase real.
+- Hecho: el manifold sigue en la dirección estable `0x157318`
+  (comprobado en el arnés a 12 M: `n=4`, `d0=-1.80`, normal `(0,0,-1)`).
+  Se añadió `NucleoMotor.contactos()` (número de puntos y profundidad del
+  primero) y la métrica `met-contactos` en la pestaña de medidas. En el
+  estado canónico la bola está en el aire (`z=16.5` y tras el arrastre
+  `z=11.49`), así que la métrica informa `0 puntos`, que es lo correcto;
+  con la bola apoyada (arnés a 12 M) el manifold tiene 4 puntos.
+- Comando: `IOS_DUMP_MAN2=1 ... | grep '^MAN2'`; CDP
+  `NucleoMotor.contactos()` y `#met-contactos`; `make verificar`; los
+  cuatro gates.
+- Salida: `MAN2 off=0x157318 n=4 p0=41.381065 d0=-1.8008533 nrm=-0,-0,-1`;
+  web `{"crudo":"{\"d0\":0,\"n\":0}","ui":"0 puntos · profundidad 0.00"}`
+  con la bola en `z=11.49`. `cdp-web-check ok:true 42038 px ·
+  0929D18E4F0C0285`; `cdp-check`/`engine-check`/`cdp-ui-draw` verdes.
+- Estado: HECHO. La métrica está disponible para localizar el disparador
+  de fin de nivel (qué consulta el manifold), que sigue sin identificarse.
 
 
 

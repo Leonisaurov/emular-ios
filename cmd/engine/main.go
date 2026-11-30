@@ -305,7 +305,22 @@ func main() {
 		}
 		return string(datos)
 	}))
-	// fisica expone el estado del cuerpo rígido de la bola tal como lo ve el
+	// contactos expone el manifold real del par bola/suelo (puntero estable
+	// 0x157318): número de puntos y profundidad del primero. Es la medida
+	// de que el narrowphase está produciendo contactos de verdad.
+	motor.Set("contactos", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		var n int
+		var d0 float32
+		if maq.Memoria.Tamano() > 0x100000 {
+			n = int(maq.Memoria.Leer32(0x157318 + 0x298))
+			d0 = math.Float32frombits(maq.Memoria.Leer32(0x157318 + 0x50))
+		}
+		datos, err := json.Marshal(map[string]interface{}{"n": n, "d0": d0})
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return string(datos)
+	}))
 	// motor: velocidad lineal y si está apoyada. Sale del cuerpo real
 	// (objeto 0xCB4460 → física +0x110 → cuerpo +0x28), no de un valor
 	// inyectado, para que la web pueda mostrar la física medida.

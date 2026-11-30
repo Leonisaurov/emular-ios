@@ -49,13 +49,13 @@
   (2,00 s de media a 30 M frente a 1,99 s). Detalle y comandos al final.
 - **Bloqueo**: la alerta natural no se demuestra aunque la bola llegue a
   la vertical de `door1` (`(135.0,-79.9,29.1)` a 48 M con control de giro
-  en lazo cerrado): antes aparece un crash real del emulador en
-  `btDbvtBroadphase::collide` (0x52C7C) porque el par de la caché tiene el
-  `proxy1` inválido (lectura fuera de rango, `pasos=39497657`). Con
-  `IOS_BADPTR_ZERO=1` la ejecución sigue hasta 60 M y `show_alert` no
-  cambia. Siguiente vía: instrumentar `destroyProxy` y la limpieza de
-  pares tras un respawn. No se afirma emulación completa ni validación en
-  dispositivo.
+  en lazo cerrado). El crash de `btDbvtBroadphase::collide` (0x52C7C,
+  `pasos=41577747`) no es de la caché de pares: el par contiene el texto
+  `--:l`, `internalAddPair`/`expand`/`reserve`/`copy` son correctos y el
+  `malloc` HLE no se agotó. Es corrupción de heap por desbordamiento de
+  otra asignación. Siguiente vía: canarios de 16 bytes tras cada `malloc`
+  para identificar el escritor. No se afirma emulación completa ni
+  validación en dispositivo.
 - **Optimización 2026-11-30 92:00**: `motor.paso()` llamaba
   `maquina.Instantanea()` en cada paso (formatea 16 registros, desensambla
   y crea dos mapas); ahora usa `maquina.Terminada()`. Medido por CDP:
@@ -6223,6 +6223,37 @@
   (`btHashedOverlappingPairCache::removeOverlappingPair`) para ver por qué
   queda un par con `proxy1` inválido tras un respawn, corregirlo y repetir
   el guiado hasta la puerta.
+
+### 2026-11-30 95:00 — El par corrupto contiene texto: el array apunta a memoria ajena
+- Objetivo: localizar por qué el par tiene `proxy1` inválido en
+  `btDbvtBroadphase::collide` (0x52C7C).
+- Hecho: (1) La sonda de nivel superior no veía el fallo porque ocurre en
+  una **llamada anidada**; capturando los registros al recibir el error
+  salen `r0=0x2D2D3A6C` y `r3=0x2D`, es decir el par contiene el texto
+  `--:l`, no punteros. (2) `internalAddPair` (0x65194) escribe bien los dos
+  proxies y `expand` (0x65DC4), `reserve` (0x3E8BC) y `copy` (0x3E808)
+  copian los 16 bytes de cada par correctamente (verificado en
+  desensamblado). (3) La primera reubicación del array (paso 22.527.329)
+  copia bien: vigilando `0xCDFCF0` aparece `de=0x0 a=0xCB8670` desde
+  `pc=0x3E834`, dentro de `copy`. (4) `btAlignedAlloc` (0x3E4F0) reserva
+  `size+align+3`, alinea y guarda el puntero original en `[aligned-4]`;
+  todo ARM plano. (5) El `malloc` HLE **no** se agotó: cero eventos
+  "sin espacio" en la ejecución (`grep -a -c "sin espacio"` → `0`), y el
+  heap bump estaba en ~13,5 MB de 68,4 MB. Conclusión: el array de pares
+  acaba apuntando a memoria que contiene una cadena, compatible con un
+  **desbordamiento de otra asignación** en el heap contiguo (el bump no
+  reutiliza, así que la víctima es la asignación siguiente).
+- Comando: `IOS_FAULT=1 IOS_AUTOGIRO=0.10 ... | grep -E '^FAULT|mem'`;
+  `IOS_WATCH_PAR=1 ...`; `descap 0x65194 0x652C4`, `0x65DC4 0x65E90`,
+  `0x3E8BC 0x3E940`, `0x3E4F0 0x3E5B0`.
+- Salida: `FAULT pc=0x52C7C r0=0x2D2D3A6C r1=0x4D7FC4 r2=0xCDFCD0 r3=0x2D`;
+  `PARCAM paso=22527329 pc=0x3E834 de=0x0 a=0xCB8670`; `grep -a -c
+  "sin espacio"` → `0`.
+- Estado: BLOQUEADO con causa acotada a corrupción de heap por
+  desbordamiento. Siguiente vía: añadir un **canario** de 16 bytes tras
+  cada `malloc` HLE (`IOS_HEAP_CANARIO`) y comprobarlos cada millón de
+  pasos; el primer canario roto identifica la asignación que desborda y
+  su tamaño, y de ahí el escritor.
 
 
 

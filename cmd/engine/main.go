@@ -277,6 +277,34 @@ func main() {
 		}
 		return string(datos)
 	}))
+	// fisica expone el estado del cuerpo rígido de la bola tal como lo ve el
+	// motor: velocidad lineal y si está apoyada. Sale del cuerpo real
+	// (objeto 0xCB4460 → física +0x110 → cuerpo +0x28), no de un valor
+	// inyectado, para que la web pueda mostrar la física medida.
+	motor.Set("fisica", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		var vx, vy, vz, z float32
+		if maq.Memoria.Tamano() > 0x100000 {
+			fis := maq.Memoria.Leer32(0xCB4460 + 0x110)
+			if fis != 0 {
+				cuerpo := maq.Memoria.Leer32(fis + 0x28)
+				if cuerpo != 0 {
+					vx = math.Float32frombits(maq.Memoria.Leer32(cuerpo + 0x130))
+					vy = math.Float32frombits(maq.Memoria.Leer32(cuerpo + 0x134))
+					vz = math.Float32frombits(maq.Memoria.Leer32(cuerpo + 0x138))
+				}
+			}
+			z = math.Float32frombits(maq.Memoria.Leer32(0xCB45A4 + 8))
+		}
+		v := float32(math.Sqrt(float64(vx*vx + vy*vy + vz*vz)))
+		datos, err := json.Marshal(map[string]interface{}{
+			"vx": vx, "vy": vy, "vz": vz, "v": v, "z": z,
+			"apoyada": v < 2 && z > 3 && z < 9,
+		})
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return string(datos)
+	}))
 	// inclinar entrega la inclinación del dispositivo emulado: el juego lee
 	// el acelerómetro a través de su callback real, no un valor inyectado en
 	// su memoria. El puntero actúa como superficie de inclinación.

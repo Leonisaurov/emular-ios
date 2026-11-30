@@ -340,6 +340,11 @@
       var pos = JSON.parse(motor.bola());
       setText("met-bola", pos.x.toFixed(2) + ", " + pos.y.toFixed(2) + ", " + pos.z.toFixed(2));
     }
+    if (typeof motor.fisica === "function") {
+      var fis = JSON.parse(motor.fisica());
+      setText("met-fisica", "|v|=" + fis.v.toFixed(2) + " · " +
+        (fis.apoyada ? "apoyada" : "en vuelo") + " · z=" + fis.z.toFixed(2));
+    }
     var clave = (estado.trama_hash_hex || "") + ":" + (estado.pixeles || 0);
     if (clave === ultimaMalla) return;
     ultimaMalla = clave;

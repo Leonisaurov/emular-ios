@@ -47,13 +47,18 @@
   `z≈7.3` de 16 a 20 M) en vez de caer a `-266`. El framebuffer canónico
   sigue `42038/0x929D18E4F0C0285` y el coste medido no sube
   (2,00 s de media a 30 M frente a 1,99 s). Detalle y comandos al final.
+- **Visibilidad 2026-11-30 108:00**: la web muestra `met-fisica`
+  (`NucleoMotor.fisica()`): velocidad del cuerpo rígido real
+  (objeto 0xCB4460 → física +0x110 → cuerpo +0x28 → +0x130) y si la bola
+  está apoyada. Medido en el estado canónico:
+  `|v|=4.42 · en vuelo · z=16.50`.
 - **Bloqueo**: la alerta natural no se alcanza y las tres hipótesis están
   descartadas con medición: `door1` es una caja sólida (no un hueco), no
   hay ningún collider *trigger* (todos con `flags` 0/1) y el **par
   bola/door1 sí existe** y llega a `processCollision`. El `.sio2` es un
-  ZIP con la carpeta `script/` vacía, así que la condición de fin de nivel
-  es lógica de app que no hemos localizado. Siguiente vía: instrumentar
-  las llamadas de la app que consultan el manifold de ese par.
+  ZIP con `script/` vacía y `0xAFFD0` lo fija `template_init` (invocado
+  por puntero). El nivel se completa jugando el circuito hasta la puerta
+  (App Store: «finish the level in under the goal time»).
   No se afirma emulación completa ni validación en dispositivo.
 - **Optimización 2026-11-30 92:00**: `motor.paso()` llamaba
   `maquina.Instantanea()` en cada paso (formatea 16 registros, desensambla
@@ -6538,6 +6543,29 @@
   trigger físico, contacto). Lo que falta es la **condición de app** que
   convierte ese contacto en fin de nivel, y no hay script en el nivel que
   la declare.
+
+### 2026-11-30 108:00 — `0xAFFD0` lo escribe `template_init`; física visible en la web
+- Objetivo: identificar la escritura de `0xAFFD0` y hacer visible el
+  estado físico medido en la página.
+- Hecho: (1) La escritura observada en `pc=0xBEA8` corresponde a la
+  instrucción anterior `str r2,[pc,r3]` (0xBEA4), dentro de
+  **`template_init`** (0xBE98): fija el nombre `"level0"` al inicializar
+  la plantilla. No hay ningún `BL` directo a 0xBE98 (se invoca por
+  puntero), así que la transición no es rastreable por esa vía. (2) En la
+  web se añadió `NucleoMotor.fisica()`, que lee el cuerpo rígido real
+  (objeto 0xCB4460 → física +0x110 → cuerpo +0x28 → velocidad +0x130) y
+  expone `vx,vy,vz,|v|,z,apoyada`. La pestaña de métricas muestra
+  `met-fisica` con el valor medido.
+- Comando: `descap 0xBE60 0xBEF0`; `node /data/home/Develop/.tmp/ver-fisica.mjs`
+  (CDP); `make verificar`; los cuatro gates.
+- Salida: `met-fisica: "|v|=4.42 · en vuelo · z=16.50"` y crudo
+  `{"apoyada":false,"v":4.424988,"vx":4.42368,"vy":0,"vz":-0.10757974,"z":16.499153}`.
+  `cdp-web-check ok:true 42038 px · 0929D18E4F0C0285`; `cdp-check
+  ok:true`; `engine-check ok:true`; `cdp-ui-draw ok:true alerta:"7"
+  avanzoPasos:299989`.
+- Estado: HECHO en la parte de visibilidad; la transición de nivel sigue
+  sin localizar (la alerta natural depende de jugar el circuito hasta la
+  puerta).
 
 
 

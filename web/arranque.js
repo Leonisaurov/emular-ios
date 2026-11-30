@@ -608,6 +608,7 @@
     // framebuffer y se entrega a la app por el mismo camino UIKit.
     var marco = el("phone-frame");
     var marcador = el("touch-marker");
+    var marcadorTemporizador = null;
     var tocando = false;
     if (marco) {
       function coordsPuntero(evento) {
@@ -637,9 +638,18 @@
       function senalar(evento) {
         if (!marcador) return;
         var sr = marco.parentNode.getBoundingClientRect();
-        marcador.style.left = (evento.clientX - sr.left) + "px";
-        marcador.style.top = (evento.clientY - sr.top) + "px";
+        var x = Math.max(0, Math.min(sr.width, evento.clientX - sr.left));
+        var y = Math.max(0, Math.min(sr.height, evento.clientY - sr.top));
+        marcador.style.left = x + "px";
+        marcador.style.top = y + "px";
         marcador.hidden = false;
+        if (marcadorTemporizador) clearTimeout(marcadorTemporizador);
+        // Con clics rápidos puede perderse el pointerup: el indicador se
+        // apaga solo para no quedarse pegado en la pantalla.
+        marcadorTemporizador = setTimeout(function () {
+          marcador.hidden = true;
+          marcadorTemporizador = null;
+        }, 1500);
       }
       marco.addEventListener("pointerdown", function (evento) {
         if (!motor || motorOcupado || !ipaRenderActiva || typeof motor.tocar !== "function") return;
@@ -672,13 +682,18 @@
         inclinar(evento, p);
       });
       function soltar() {
+        if (marcadorTemporizador) {
+          clearTimeout(marcadorTemporizador);
+          marcadorTemporizador = null;
+        }
+        if (marcador) marcador.hidden = true;
         if (!tocando) return;
         tocando = false;
-        if (marcador) marcador.hidden = true;
         if (motor && typeof motor.inclinar === "function") motor.inclinar(0, 0);
       }
       window.addEventListener("pointerup", soltar);
       window.addEventListener("pointercancel", soltar);
+      window.addEventListener("blur", soltar);
     }
 
     // La página es una aplicación: arranca sola con el IPA de referencia.

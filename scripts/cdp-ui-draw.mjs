@@ -90,6 +90,8 @@ const marcadorVisible = await evaluar(`(() => { const m = document.getElementByI
 await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: Math.round(rect.x), y: Math.round(rect.y), button: 'left', clickCount: 1 });
 await esperar(900);
 const entradaDespues = await evaluar(leerEntrada);
+const marcadorDespuesEspera = await evaluar(`(() => { const m = document.getElementById('touch-marker');
+  return !!m && m.hidden; })()`);
 const despues = await evaluar(contar);
 const texto = await evaluar(`document.getElementById('ipa-estado').textContent`);
 const metInteraccion = await evaluar(`document.getElementById('met-interaccion') ? document.getElementById('met-interaccion').textContent : ''`);
@@ -105,11 +107,11 @@ const inclinacionVuelveACero = !!entradaDespues &&
   entradaDespues.acelX === 0 && entradaDespues.acelY === 0;
 console.log(JSON.stringify({
   url, carga, estado, antes, despues, ipaEstado: texto,
-  metInteraccion, entradaAntes, entradaDurante, entradaDespues, marcadorVisible, inclinacionResponde,
+  metInteraccion, entradaAntes, entradaDurante, entradaDespues, marcadorVisible, marcadorDespuesEspera, inclinacionResponde,
   inclinacionVuelveACero, cambioVisible,
   toqueEntregado, avanzoPasos: avanzo, bajoPuntero, log: log.slice(-200), errores,
   ok: !!estado && estado.pixeles > 0 && antes.vivos > 0 && toqueEntregado && avanzo > 0 &&
-    inclinacionResponde && inclinacionVuelveACero && marcadorVisible && cambioVisible &&
+    inclinacionResponde && inclinacionVuelveACero && marcadorVisible && marcadorDespuesEspera && cambioVisible &&
     errores.length === 0,
 }, null, 2));
 ws.close();

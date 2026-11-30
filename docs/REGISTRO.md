@@ -4647,6 +4647,25 @@
   `"ok": true`; `make verificar` en verde.
 - Estado: HECHO con la interacción pedida: abrir la app desde un icono.
 
+### 2026-11-30 43:30 — Círculo naranja: indicador de toque, corregido
+- Objetivo: identificar el círculo naranja que aparecía tras muchos clics.
+- Hecho: era el elemento `#touch-marker` que esta UI dibuja para mostrar
+  dónde se entregó el toque, no un objeto del IPA. Con clics rápidos podía
+  perderse el `pointerup` y quedarse visible. Se acotó su posición al
+  rectángulo de la pantalla, se añadió apagado automático a los 1,5 s,
+  `blur` como salida adicional y limpieza del temporizador en `soltar()`.
+  La captura del usuario mostró además el cambio visible real: 47567 px y
+  628 triángulos en la malla tras la interacción.
+- Comando: `node scripts/cdp-web-check.mjs http://127.0.0.1:8766/` (6 clics
+  rápidos); `node scripts/cdp-ui-draw.mjs http://127.0.0.1:8766/`;
+  `make verificar`.
+- Salida: `marcadorTrasClics: true` y `"ok": true` tras 6 clics;
+  `marcadorVisible: true`, `marcadorDespuesEspera: true`,
+  `"metInteraccion": "42038 → 60261 px"`, `"ok": true`; `make verificar` en
+  verde.
+- Estado: HECHO: el indicador ya no se queda pegado y queda documentado como
+  parte de la interfaz, no del framebuffer emulado.
+
 ### 2026-11-30 42:45 — Documentación oficial de SIO2: hallazgos aplicables
 - Objetivo: profundizar en documentación pública legal (sin leer código
   fuente externo) para interpretar la ruta de física del IPA.

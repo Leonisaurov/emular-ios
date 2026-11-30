@@ -77,6 +77,18 @@ if (captura) {
   writeFileSync(captura, Buffer.from(shot.data, 'base64'));
 }
 
+// Varios clics rápidos: el indicador de toque debe apagarse solo.
+const centro = await evaluar(`(() => { const c = document.getElementById('phone-frame');
+  const r = c.getBoundingClientRect();
+  return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()`);
+for (let i = 0; i < 6; i++) {
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: centro.x, y: centro.y, button: 'left', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: centro.x, y: centro.y, button: 'left', clickCount: 1 });
+}
+await esperar(900);
+const marcadorTrasClics = await evaluar(`(() => { const m = document.getElementById('touch-marker');
+  return !!m && m.hidden; })()`);
+
 await evaluar(`document.getElementById('tab-metricas').click()`);
 await esperar(200);
 const metricas = await evaluar(`(() => {
@@ -89,6 +101,6 @@ const metricas = await evaluar(`(() => {
 const version = await evaluar(`document.getElementById('ipa-estado').textContent`);
 const ok = !!estado && estado.pixeles > 0 && malla.triangulos > 0 && malla.dibujados > 500 &&
   metricas['met-render'].indexOf('px') >= 0;
-console.log(JSON.stringify({ url, inicioVisible, version, estado, malla, metricas, ok }, null, 2));
+console.log(JSON.stringify({ url, inicioVisible, version, estado, malla, metricas, marcadorTrasClics, ok }, null, 2));
 ws.close();
 if (!ok) process.exitCode = 1;

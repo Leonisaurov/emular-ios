@@ -5213,6 +5213,32 @@
   emulación completa. Siguiente vía: instrumentar esa resolución RTTI en
   0x4A624 para identificar la entrada de vtable mal reubicada.
 
+### 2026-11-30 55:00 — Salto a RTTI: vtable con menos métodos de los exigidos
+- Objetivo: identificar la entrada de vtable que dirige el salto a 0xA1F7C.
+- Hecho: el salto no viene de las virtuales de `findAlgorithm`
+  (`dest=0x41198` y `dest=0x418F4`, ambas código válido). La PC entra en la
+  cadena RTTI desde `0x41924` (`blx r3` dentro de la función `0x418F4`),
+  con `r1=0x44EC3C`, `vt1=0xADE60` y `vt1+0x2C=0xA1F64` — el inicio de
+  `__ZTS33btConvexConcaveCollisionAlgorithm`. El volcado de vtables muestra
+  que `0xADE60` es una vtable válida pero **más corta**: sus funciones van
+  hasta `0xADE68`, y en `+0x2C` ya cae en la zona de typeinfo/nombre de la
+  vtable vecina (`0xADE88=0x146FB8`, `0xADE8C=0xA1F64`). La vtable que sí
+  tiene `+0x2C=0x4A624` (`processCollision`) empieza en `0xADE74`. Es decir,
+  la ruta convexo-cóncava llama al slot `+0x2C` sobre un objeto cuya clase
+  no lo tiene: desajuste de tipo/subobjeto en la construcción del algoritmo,
+  no una reubicación suelta de un único puntero. Sondas revertidas.
+- Comando: `IOS_KEEP_PAIR=1 IOS_FIX_SHAPE=1 IOS_DUMP_VIRT=1 ...` y variantes
+  con `IOS_BREAK_RANGE=0xA1E00,0xA2000`; `scripts/descap.py ... 0x418E0
+  0x41950`; `make verificar`.
+- Salida: `SALTO paso=10037006 desde=0x41924 r1=0x44EC3C vt1=0xADE60
+  vt1_2C=0xA1F64`; `VIRT ... dest=0x41198` y `dest=0x418F4`;
+  `VTW 0xADE60=0x49AD0 ... 0xADE74=0x49D30 ... 0xADE7C=0x4A624`;
+  tras revertir, `make verificar` en verde.
+- Estado: HECHO como delimitación final del frente: no se puede corregir
+  escribiendo una entrada suelta sin fabricar el tipo correcto del objeto.
+  Sin dispositivo de referencia ni código fuente, forzar esa vtable sería
+  inventar comportamiento. Queda abierto sin contactos nativos ni meta/alerta.
+
 
 
 

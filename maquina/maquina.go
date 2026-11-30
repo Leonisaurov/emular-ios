@@ -553,9 +553,10 @@ func (m *Maquina) Paso() error {
 		_ = m.enviarToqueSelector("touchesEnded:withEvent:", x, y)
 	}
 	// El giroscopio emulado se entrega como lectura de dispositivo en el
-	// límite del bucle. Se escribe en el campo de velocidad angular del
-	// cuerpo a través del mismo puntero que la app usa para el cuerpo de
-	// Sphere003, sin tocar la lógica de colisiones ni el resultado de cámara.
+	// límite del bucle. Se modela en el campo de velocidad angular del cuerpo
+	// usando el mismo puntero que la app emplea para Sphere003. Se intentó la
+	// ruta nativa applyTorqueImpulse (0x48DD0) y se descartó por medición:
+	// anidar el marco congelaba la bola y dejaba el framebuffer a 0 píxeles.
 	if gyroHLE && (m.GiroX != 0 || m.GiroY != 0) {
 		fisica := m.Memoria.Leer32(0xCB4460 + 0x110)
 		if fisica != 0 {

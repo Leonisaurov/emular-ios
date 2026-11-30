@@ -4237,6 +4237,33 @@
   documentada. Siguiente vía: estabilizar la semántica del sensor y repetir la
   medición de rendimiento con él activo.
 
+### 2026-11-30 35:30 — Intento de ruta nativa applyTorqueImpulse: resultados negativos
+- Objetivo: sustituir la escritura del sensor en `cuerpo+0x140/+0x144` por una
+  llamada a la API nativa de Bullet `btRigidBody::applyTorqueImpulse` (0x48DD0)
+  para que la velocidad angular naciera del código de la app.
+- Hecho: se implementó la llamada con un `btVector3` en memoria sintética y
+  `iniciarEvento4(0x48DD0, cuerpo, torque, 0, 0, true)`. Sin anidamiento el
+  evento sólo se entregó 6 veces en 11 M pasos, la primera a 9596279 —después
+  de la primera división de `update_camera`— y la bola volvía a NaN. Al forzar
+  el anidamiento para entregarlo antes, el marco anidado corrompió el estado:
+  bola fija en `loc=-8.276,-8.658,13.344`, `framebuffer pixeles=0` y
+  `trama=0x4F2D9F141EEDA325`. Se descartó la vía, se retiró `forzarEvento`, el
+  vector temporal y la sonda `IOS_DUMP_WIN`, y se restauró el modelo de sensor
+  estable. No se ha dejado ningún parche de memoria nuevo.
+- Comando: `scripts/descap.py ... 0x48DD0 0x48E38`;
+  `env IOS_GIRO=1,0.5 IOS_DEBUG_TORQUE=1 ... | grep TORQUE`;
+  `env IOS_GIRO=1,0.5 ... 30000000 | grep -E 'BALLF|BALLV|framebuffer|resultado'`;
+  `make verificar`; `node scripts/cdp-ui-draw.mjs http://127.0.0.1:8766/`.
+- Salida: `TORQUE paso=9596279 cuerpo=0xCBBD90 ok=true evento=true` (6/eventos
+  en 11 M); con anidamiento forzado `BALLF ... loc=-8.276000,-8.658000,13.344000`
+  en 10 M y 20 M y `framebuffer pixeles=0`; tras restaurar,
+  `make verificar` en verde y `cdp-ui-draw` con
+  `"cambioVisible": true, "ok": true`.
+- Estado: HECHO como vía negativa documentada. La dependencia del framebuffer
+  respecto del campo `cuerpo+0x140` sigue siendo una diferencia de fidelidad
+  pendiente: no hay dispositivo de referencia para validar si esta build del
+  IPA se comporta así en hardware. El estado entregado es el estable y medido.
+
 
 
 

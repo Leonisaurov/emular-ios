@@ -47,13 +47,14 @@
   `z≈7.3` de 16 a 20 M) en vez de caer a `-266`. El framebuffer canónico
   sigue `42038/0x929D18E4F0C0285` y el coste medido no sube
   (2,00 s de media a 30 M frente a 1,99 s). Detalle y comandos al final.
-- **Bloqueo**: la alerta natural sigue sin dispararse. El fin de nivel se
-  despacha por un **descriptor global**: `level_handler` compara
-  `[0xAFFD0]` (=`0xA1284`, descriptor `object/door1`) con literales
-  (`"thumb_pad"`, `"l1"`…) y sólo entra en el bloque de 0xA7F4 si
-  coincide; hoy no coincide y ese bloque tiene 0 ejecuciones. Siguiente
-  vía: ver quién escribe `0xAFFD0` y qué objeto activa la rama del nivel.
-  No se afirma emulación completa ni validación en dispositivo.
+- **Bloqueo**: la alerta natural **no existe en el nivel 0**: `0xAFFD0`
+  vale `0xA1194` = `"level0"`, la cadena de `level_handler` entra en el
+  bloque del nivel 0 (0xA170–0xA678) y ese bloque **no llama** a
+  `level_end_check`; los 8 sitios (0xA7F4 y siguientes) son de
+  `"level1"`…`"level6"`. La alerta sólo puede verse tras la transición a
+  un nivel superior (entrar en una puerta). Siguiente vía: qué pone
+  `0xAFFD0 = "level1"`. No se afirma emulación completa ni validación en
+  dispositivo.
 - **Optimización 2026-11-30 92:00**: `motor.paso()` llamaba
   `maquina.Instantanea()` en cada paso (formatea 16 registros, desensambla
   y crea dos mapas); ahora usa `maquina.Terminada()`. Medido por CDP:
@@ -6471,6 +6472,29 @@
   descriptor global). Siguiente vía: ver quién escribe el descriptor en
   `0xAFFD0` (qué objeto pasa a ser el "actual") y qué hace que la cadena
   tome la rama del nivel 0; ese es el disparador real.
+
+### 2026-11-30 105:00 — El nivel 0 no llama a `level_end_check`: es el tutorial
+- Objetivo: localizar quién escribe `0xAFFD0` y qué rama toma la cadena.
+- Hecho: con el trazador de PC se ve **una única** escritura en todo el
+  arranque: `VAR pc=0xBEA8 de=0xA1284 a=0xA1194`. `0xA1194` es la cadena
+  **`"level0"`**. Al recalcular los literales de `level_handler` con la
+  base correcta (`add rX, pc, rX` usa pc+8), la cadena de comparaciones es
+  `"level0"` (primer bloque, 0xA16C), y después `"level1"`…`"level6"`.
+  Con `[0xAFFD0] = "level0"` el primer contraste **sí coincide** y se entra
+  al bloque de 0xA170. El bloque de 0xA7F4 pertenece a **"level1"**: su
+  compare (0xA688) espera `"level1"` y con `"level0"` salta a 0xA800. Y en
+  todo el bloque del nivel 0 (0xA170–0xA678) **no hay ninguna llamada a
+  `level_end_check`** (los 8 sitios están en 0xA7F4 y siguientes). Es
+  decir: en el nivel 0 la alerta de fin de nivel **no existe**; el juego la
+  usa al entrar en los niveles 1-6.
+- Comando: `IOS_WATCH_VAR=0xAFFD0 ... | grep '^VAR'`; volcado de
+  `level_handler` y resolución de sus literales pc-relativos.
+- Salida: `VAR pc=0xBEA8 de=0xA1284 a=0xA1194`; literales resueltos
+  `0xa08d4 'level1' … 0xa08fc 'level6'`; `0xA1194 = "level0"`.
+- Estado: BLOQUEADO con la causa **de diseño** localizada: la alerta
+  natural sólo puede verse tras la transición al nivel 1 (entrar en una
+  puerta), no en el nivel 0. Siguiente vía: ver qué escritura pone
+  `0xAFFD0 = "level1"` (transición) y qué la dispara.
 
 
 

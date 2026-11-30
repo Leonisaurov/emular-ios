@@ -5796,6 +5796,28 @@
   bola en el paso 11.03 M, para encontrar el nodo padre mal calculado que
   poda el recorrido.
 
+### 2026-11-30 79:00 — Padres y datos de hoja correctos; Intersect sigue sin verla
+- Hecho: la cadena de padres de `0xCDB060` en el paso 11.033.000 es:
+  `d0 [ -52.457,-85.798,-7.674 .. 143.443,54.082,5.212 ] solapa=true`
+  `d1 [ -247.203,-85.798,-7.674 .. 143.443,187.604,37.014 ] solapa=true`
+  `d2 [ -247.203,-231.004,-7.674 .. 143.443,187.604,37.014 ] solapa=true`
+  `d3 [ -247.203,-231.004,-7.674 .. 143.443,414.216,44.177 ] solapa=true`
+  Todos solapan con `BOLAVOL [0.107,-2.218,5.013..4.543,2.218,9.449]`.
+  Los datos de hoja son correctos: `node 0xCDB060 +24=0xCB9600`
+  (proxy `floor1`) y `node 0xCBC000 +24=0xCBBFB0` (proxy bola). El
+  recorrido usa `Intersect` en `0x538C0`; aun así no hay ninguna llamada
+  con la firma de `floor1`. Es decir, ni los padres ni los datos de hoja
+  podan: el fallo está en el flujo que decide qué pares de nodos se
+  apilan/recorren antes de `Intersect`. Sondas revertidas.
+- Comando: `IOS_DUMP_PATH2=1 ... | grep -E 'BOLAVOL|PATH|NODEW'`;
+  `scripts/descap.py ... 0x537B8 0x53A10`; `make verificar`.
+- Salida: los cuatro `PATH ... solapa=true`; `NODEW node=0xCDB060
+  +24=CB9600`; sin `INT` para `floor1`; `make verificar` en verde.
+- Estado: HECHO con padres/hoja descartados. Siguiente vía: instrumentar
+  el flujo de pila de `collideTTpersistentStack` (0x537B8) alrededor de
+  0x538C0 para ver qué pares se apilan y por qué nunca llega el par
+  hoja-bola.
+
 
 
 

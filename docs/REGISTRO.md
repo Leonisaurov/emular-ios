@@ -5307,6 +5307,37 @@
   mueve la bola pero no la lleva a una puerta. No se afirma emulación
   completa.
 
+### 2026-11-30 58:00 — Ruta de meta: invocación nativa tampoco da alerta
+- Objetivo: rastrear `level_end_check`/`door_handler` y driving con
+  inclinación para alcanzar una meta real.
+- Hecho: `door_handler` (0x8BA8) comprueba la posición de la bola contra una
+  ventana `x+0x2B <= 0x56` (≈ ±43) en X e Y; `level_end_check` (0x9CC8) usa
+  `x+0x45 <= 0x8A` (≈ ±69), escribe velocidad cero, pone el estado global a
+  2 y continúa hacia la lógica de tiempo/alerta. Ninguna de las dos
+  funciones se llama en 40 M pasos: no hay referencias directas a 0x9CC8 en
+  el código y los callbacks de la zona `0xBDE84/0xBDE90` están a cero en
+  memoria. Se invocó `level_end_check` de forma nativa con la posición real
+  de la bola (`x=1.4998, y=0`) mediante el mismo mecanismo HLE que el
+  giroscopio: la llamada entró (`ok=true`) y las vértebras internas se
+  ejecutaron (`r0=69`, `r1=69` en las comparaciones), pero `show_alert`
+  siguió en 0 y el estado no cambió; la ruta sale por `0xA010` por la
+  comparación de tiempo en `0x9FE4`. Es decir, ni con la función nativa
+  invocada directamente se produce la alerta: falta una condición de juego
+  (tiempo/estado) que no está presente en este escenario. No se forzó el
+  estado ni se inventó la alerta. Sondas y envoltorio temporal revertidos.
+- Comando: `scripts/descap.py ... 0x9CC8 0xA020` y `... 0x8BA8 0x8CC0`;
+  `IOS_CALL_GOAL=1 IOS_WATCH_ADDR=0xBDC00 ... | grep CALLGOAL`;
+  `make verificar`.
+- Salida: `CALLGOAL x=1.4998368 y=0 ok=true alerta=0 estado=0`;
+  `LEC pc=0x9D54 r0=69`, `LEC pc=0x9D70 r1=69`,
+  `LEC pc=0x9D84 ...`, salida `0xA010`; sin `WATCH` en `0xBDC00`;
+  `framebuffer pixeles=42038 trama=0x929D18E4F0C0285`;
+  `make verificar` en verde.
+- Estado: HECHO con la ruta de meta instrumentada y sin alerta incluso al
+  invocarla nativamente. No se afirma emulación completa; la causa queda en
+  la condición de tiempo/estado posterior a `0x9FE4`, no en la detección de
+  posición de la bola.
+
 
 
 

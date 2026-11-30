@@ -59,6 +59,9 @@ type Interpretador struct {
 	VF          [32]uint32          // banco escalar VFP (s0..s31) como bits float32
 	VFPS        uint32              // banderas N/Z del FPSCR (para VMRS APSR_nzcv)
 	cache       []instruccionCache  // decodificación directa para imágenes grandes
+	// Trazador, si no es nil, recibe el PC antes de ejecutar cada instrucción.
+	// Es diagnóstico (llamadas anidadas incluidas) y en producción es nil.
+	Trazador func(pc uint32)
 }
 
 // NuevoInterpretador crea un intérprete sobre el estado compartido con el
@@ -88,6 +91,9 @@ func (i *Interpretador) Paso() error {
 	base := i.Registros.R[15]
 	if i.Thumb {
 		base &^= 1 // el bit 0 del PC Thumb indica estado, no dirección
+	}
+	if i.Trazador != nil {
+		i.Trazador(base)
 	}
 
 	var palabra uint32

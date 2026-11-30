@@ -47,15 +47,13 @@
   `z≈7.3` de 16 a 20 M) en vez de caer a `-266`. El framebuffer canónico
   sigue `42038/0x929D18E4F0C0285` y el coste medido no sube
   (2,00 s de media a 30 M frente a 1,99 s). Detalle y comandos al final.
-- **Bloqueo**: la alerta natural no se demuestra aunque la bola llegue a
-  la vertical de `door1`. El crash de `btDbvtBroadphase::collide` (0x52C7C,
-  par con texto `--:l`) **no** es un desbordamiento de heap: con canarios
-  de 16 bytes tras cada `malloc` (`IOS_HEAP_CANARIO`) ningún canario se
-  rompe y el fallo se adelanta a 9,84 M al cambiar el reparto de
-  direcciones, así que es una escritura/lectura con desplazamiento erróneo
-  dentro de una estructura, sensible al layout. Siguiente vía: obtener la
-  dirección exacta del par en el fallo y vigilarla para identificar al
-  escritor. No se afirma emulación completa ni validación en dispositivo.
+- **Bloqueo**: el crash de `btDbvtBroadphase::collide` (0x52C7C) está
+  acotado a que la caché de pares itera **6** entradas con capacidad **5**
+  y sólo **3** escritas: los índices 3-4 están a cero y el 5 cae en el
+  canario del heap. Ese array no pasa por `expand` ni `resize`, así que su
+  `size` lo fija otra ruta. Siguiente vía: ver cómo calcula `collide` su
+  cota (0x52C14–0x52C34) y quién escribe ese `size`. No se afirma
+  emulación completa ni validación en dispositivo.
 - **Optimización 2026-11-30 92:00**: `motor.paso()` llamaba
   `maquina.Instantanea()` en cada paso (formatea 16 registros, desensambla
   y crea dos mapas); ahora usa `maquina.Terminada()`. Medido por CDP:
@@ -6324,6 +6322,34 @@
   `internalAddPair` para registrar, por índice, si se escribió proxy0 y
   proxy1, y compararlo con el tamaño que itera `collide`; la diferencia
   señala la rama que se evalúa mal.
+
+### 2026-11-30 99:00 — `size` de la caché de pares (6) supera capacidad (5) y escritos (3)
+- Objetivo: instrumentar `findPair`/`internalAddPair` por índice y comparar
+  con lo que itera `collide`.
+- Hecho: se añadió `cpu.Interpretador.Trazador` (hook de PC, coste nulo
+  medido: 1,99/2,09 s a 30 M, igual que antes) para observar **llamadas
+  anidadas**, que las sondas del bucle no ven. Con él:
+  - `internalAddPair` (0x65284) escribe **3** pares:
+    `fp=0x4D8310`, `fp=0x4D8320`, `fp=0xCBDFC0`;
+  - `collide` itera **6** entradas: `idx=3 p0=0 p1=0`, `idx=4 p0=0 p1=0`,
+    `idx=5 p0=0xC5C5C5C5 p1=0xC5C5C5C5` (el canario que sigue al bloque);
+  - el bloque del array mide 84 bytes (capacidad 5 pares) y su `size`
+    vale 6, así que la iteración lee **más allá de la capacidad**;
+  - ese array **no** pasa por `expand` (0x65DDC) ni por `resize` (0x3E940)
+    — no aparece en ninguna de las dos trazas —, así que su tamaño lo fija
+    otra ruta.
+- Comando: `IOS_DUMP_NESTED=1 IOS_HEAP_CANARIO=1 ... | grep -a -E
+  '^PARLEE|^PARESC|^EXPAND|^RESERVE|^RESIZE'`;
+  `/usr/bin/time ... 30000000`.
+- Salida: `PARESC fp=0x4D8310 r4=0xCBD7F0 r5=0xCBB0E0`,
+  `PARESC fp=0xCBDFC0 r4=0xCBDD80 r5=0xCBBBF0`,
+  `PARLEE idx=3 dir=0xCBDFD0 p0=0x0 p1=0x0`,
+  `PARLEE idx=5 dir=0xCBDFF0 p0=0xC5C5C5C5 p1=0xC5C5C5C5`;
+  sin líneas `EXPAND`/`RESIZE` para ese array.
+- Estado: BLOQUEADO con la causa reducida a `size > capacity`. Siguiente
+  vía: ver cómo calcula `collide` su cota (0x52C14–0x52C34, elige el menor
+  de dos valores) y quién escribe el campo `size` de esa caché, que no es
+  `expand` ni `resize`.
 
 
 

@@ -65,6 +65,7 @@ var (
 	acelPaso      int
 	acelEnX       float32
 	giroEn        bool
+	soloGiro      bool
 	acelEnY       float32
 	fisApliques   int
 	reinicioPaso  int
@@ -124,6 +125,7 @@ func init() {
 		}
 	}
 	giroEn = os.Getenv("IOS_GIRO_EN") != ""
+	soloGiro = os.Getenv("IOS_SOLO_GIRO") != ""
 	if s := os.Getenv("IOS_BOLA_CADA"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
 			bolaCada = n
@@ -298,7 +300,11 @@ func main() {
 			}
 		}
 		if acelPaso > 0 && i == acelPaso {
-			m.AcelX, m.AcelY = acelEnX, acelEnY
+			if soloGiro {
+				m.AcelX, m.AcelY = 0, 0
+			} else {
+				m.AcelX, m.AcelY = acelEnX, acelEnY
+			}
 			if giroEn {
 				m.GiroX, m.GiroY = acelEnX*0.05, acelEnY*0.05
 			}

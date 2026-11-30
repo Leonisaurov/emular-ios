@@ -357,9 +357,11 @@ func main() {
 			}
 		}
 		maq.AcelX, maq.AcelY = x, y
-		// La misma inclinación entrega una lectura de velocidad angular
-		// (rad/s) del sensor de dispositivo emulado.
-		maq.GiroX, maq.GiroY = x*0.05, y*0.05
+		// El giroscopio NO se toca: su ruta nativa (applyTorqueImpulse 0x48DD0
+		// llamada desde el bucle) está descartada por medición — congela la
+		// bola en una transformación basura. La inclinación va sólo por el
+		// acelerómetro, que es el sensor que el juego usa para jugar.
+		maq.GiroX, maq.GiroY = 0, 0
 		return fmt.Sprintf("acel=%.2f,%.2f giro=%.3f,%.3f", x, y, maq.GiroX, maq.GiroY)
 	}))
 	// entrada expone el estado del dispositivo de entrada emulado para que
@@ -452,7 +454,7 @@ func main() {
 			w := maq.Memoria.Leer32(win + 0x1B8)
 			cadena = fmt.Sprintf("win=0x%X w=0x%X ptr=0x%X", win, w, maq.Memoria.Leer32(w+0x14))
 		}
-		return fmt.Sprintf("%d,%d,%v,%v,%s", maq.HLE.EventosAcel, maq.HLE.EventosBucle, ax, ay, cadena)
+		return fmt.Sprintf("%d,%d,%v,%v,%s,giro=%d", maq.HLE.EventosAcel, maq.HLE.EventosBucle, ax, ay, cadena, maq.HLE.TorquesGyro)
 	}))
 	motor.Set("alerta", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		if maq.Memoria.Tamano() <= 0x100000 {

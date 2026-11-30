@@ -7099,3 +7099,32 @@
   marco a medio restaurar) y, para el HUD, comprobar por qué
   `sio2WidgetRender` no emite ningún `glDrawArrays` (probablemente descarta
   por falta de la fuente o por estado de widget).
+
+### 2026-12-01 04:20 — El salto de la bola no lo causa la interacción
+- Objetivo: reactivar la entrega y comprobar la respuesta proporcional.
+- Hecho y medido:
+  1. **Bug real corregido**: el giroscopio aplicaba el par a una dirección
+     **fija obsoleta** (`0xCB4460`, la bola de un layout anterior) en vez de
+     al cuerpo real; ahora usa `CuerpoBola()`. Esa ruta ya estaba marcada en
+     el código como descartada por medición («anidar el marco congelaba la
+     bola»), y era la que disparaba `inclinar`, que además fijaba
+     `GiroX/GiroY`. Ahora `inclinar` **solo** toca el acelerómetro.
+  2. **Atribución corregida**: con `acelHLE` apagado (0 eventos de
+     acelerómetro) y `inclinar(0,0)`, la bola **también** salta a
+     `z=36.33743` en el paso 3 de la traza. Es decir, el salto **no lo
+     produce la inyección del acelerómetro ni la inclinación**: es el estado
+     propio de la app en ese punto de la línea de tiempo de la web. La
+     conclusión anterior («la inyección corrompe») era falsa.
+  3. Con `IOS_ACEL_HLE=1` el camino completo se verifica en el arnés:
+     `ACELSUAVE x=0.59395343` con `IOS_ACEL=0.6,0` y `x=0` sin inclinación,
+     20 callbacks entregados y la bola sin saltos (`z=6.952385`).
+- Comando: `node /data/home/Develop/.tmp/trace-z.mjs <v>`;
+  `env IOS_ACEL_HLE=1 IOS_ACEL=… build/ipaejecutar …`.
+- Salida: `inclinar(0.6)` y `inclinar(0)` dan la misma traza
+  (`z=6.7075233` → `z=36.33743` con `0,3` eventos); con `IOS_ACEL_HLE=1`
+  `ACELSUAVE 0.59395343` y `BOLA z=6.952385`.
+- Estado: sigue **sin cumplirse** la interacción correcta. Siguiente vía
+  concreta: averiguar por qué la transformación de la bola salta a
+  `36.33743` en ese punto **sin interacción** (es un comportamiento de la
+  app, no del HLE), y solo después re-evaluar la respuesta al acelerómetro.
+  La puerta sigue sin exigir `bolaResponde` porque sigue siendo `false`.

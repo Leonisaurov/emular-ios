@@ -85,6 +85,7 @@ type EstadoHLE struct {
 	EventosBucle      int
 	EventosAcel       int    // callbacks de acelerómetro entregados
 	eventoAcel        bool   // el evento en curso es el acelerómetro
+	TorquesGyro       int    // pares aplicados por el giroscopio emulado
 	Vista             string // clase con drawView/layoutSubviews (la vista OpenGL)
 	VistaObjeto       uint32 // instancia real de la vista
 	FrameAncho        uint32 // CGRect.size.width publicado por UIKit

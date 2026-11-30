@@ -655,16 +655,7 @@ func (m *Maquina) Paso() error {
 		return err
 	}
 	if m.terminada {
-		if m.EventoActivo {
-			// Hay un evento entregado esperando ejecutarse (acelerómetro o
-			// cuadro): se le da paso, igual que hace despacharCuadro.
-			m.terminada = false
-		} else {
-			// Con el flujo principal terminado la app vive de eventos (cuadro
-			// y ciclo de vida), igual que en Ejecutar.
-			m.DespacharEventoUI()
-			return nil
-		}
+		return nil
 	}
 	m.Estado = core.Ejecutando
 	// La llamada nativa síncrona ya devolvió: se restauran registros, banco
@@ -783,11 +774,13 @@ func (m *Maquina) Paso() error {
 	// usando el mismo puntero que la app emplea para Sphere003. Se intentó la
 	// ruta nativa applyTorqueImpulse (0x48DD0) y se descartó por medición:
 	// anidar el marco congelaba la bola y dejaba el framebuffer a 0 píxeles.
-	if gyroHLE && (m.GiroX != 0 || m.GiroY != 0) && m.llamada == nil &&
+	if gyroHLE && (m.GiroX != 0 || m.GiroY != 0) && m.llamada == nil && !m.terminada &&
 		m.Pasos > m.ultimoImpulso+4096 {
-		fisica := m.Memoria.Leer32(0xCB4460 + 0x110)
-		if fisica != 0 {
-			cuerpo := m.Memoria.Leer32(fisica + 0x28)
+		// El cuerpo se localiza en la lista del nivel: la dirección del heap
+		// depende de cuánta memoria haya asignado la app, y con la constante
+		// antigua (0xCB4460) el par se aplicaba a otro cuerpo y dejaba la
+		// transformación de la bola congelada en un valor basura.
+		if _, _, cuerpo, okBola := m.CuerpoBola(); okBola {
 			if cuerpo != 0 {
 				torque := m.Memoria.Tamano() - 0x500
 				m.Memoria.Escribir32(torque, math.Float32bits(m.GiroX))
@@ -796,6 +789,7 @@ func (m *Maquina) Paso() error {
 				m.Memoria.Escribir32(torque+12, 0)
 				if m.llamarNativoSinEvento(0x48DD0, cuerpo, torque) {
 					m.ultimoImpulso = m.Pasos
+					m.HLE.TorquesGyro++
 				}
 			}
 		}

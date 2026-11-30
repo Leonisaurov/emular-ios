@@ -5875,6 +5875,22 @@
   `childs`) y comprobar si nuestro emulador está construyendo los nodos
   con los campos desplazados.
 
+### 2026-11-30 83:00 — Corrección: el layout es coherente; no hay desplazamiento
+- Hecho: el volcado completo fija el layout:
+  `0xCDAE20 (interno): +20=0 +24=0xCDAF20 +28=0xCDAEA0 +2C=0`
+  `0xCDB060 (hoja):    +20=0xCDAFA0 +24=0xCB9600 +28=0 +2C=0`
+  `0xCBC000 (hoja):    +20=0xCB96A0 +24=0xCBBFB0 +28=0 +2C=0`
+  Es el layout de Bullet: en nodos hoja `childs[0]` guarda el `data`, y en
+  internos `+0x24/+0x28` son los dos hijos. No hay campos desplazados; la
+  "discrepancia" anterior era una mala lectura mía. El árbol además es
+  coherente: root `0xCDAE20 → 0xCDAEA0 → 0xCDAFA0 → 0xCDB060`.
+  Sondas revertidas.
+- Comando: `IOS_DUMP_NODE=1 ... | grep NODE`; `make verificar`.
+- Salida: las tres líneas `NODE` anteriores; `make verificar` en verde.
+- Estado: HECHO con layout/árbol descartados. Siguiente vía: instrumentar
+  la pila de TT (índice `r8`, `sl+0x20`) para la llamada con
+  `r1=0xCDAE20, r2=0xCBC000` y ver si el par hoja-bola se llega a apilar.
+
 
 
 

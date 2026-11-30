@@ -440,6 +440,14 @@
         ? motor.cargarBinario(aBase64(resultado.bytes))
         : motor.cargar(resultado.json);
       aplicarEstado(respuesta);
+      // Modo partida opcional (?partida=1): arranca con el reloj y la
+      // bienvenida descartada, como en el dispositivo tras el tutorial.
+      // Por defecto se conserva el cuadro canónico verificado.
+      if (typeof motor.jugar === "function" &&
+          new URLSearchParams(location.search).get("partida") === "1") {
+        aplicarEstado(motor.jugar());
+        logLine("IPA", "modo partida activo desde el arranque");
+      }
       logLine("DEMO", resultado.demo.nombre + " (" + resultado.demo.bundle + ") cargada");
       setText("selected-app", resultado.demo.nombre);
       setText("selected-bundle", resultado.demo.bundle);
@@ -519,6 +527,14 @@
       var crudo = motor.cargarIPA(aBase64(buffer));
       var respuesta = typeof crudo === "string" ? JSON.parse(crudo) : crudo;
       aplicarEstado(typeof crudo === "string" ? crudo : JSON.stringify(crudo));
+      // Modo partida opcional (?partida=1): mismo estado que tras el
+      // primer toque, pero desde el arranque. Por defecto se conserva el
+      // cuadro canónico y su malla.
+      if (typeof motor.jugar === "function" &&
+          new URLSearchParams(location.search).get("partida") === "1") {
+        aplicarEstado(motor.jugar());
+        logLine("IPA", "modo partida activo desde el arranque");
+      }
       ipaCargada = true;
       ipaRenderActiva = true;
       setText("ipa-estado", nombre + " · " + (respuesta.recursos || 0) + " recursos");

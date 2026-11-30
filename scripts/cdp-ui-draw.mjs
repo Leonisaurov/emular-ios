@@ -51,11 +51,18 @@ on('Log.entryAdded', ({ entry }) => { if (entry.level === 'error') errores.push(
 await send('Runtime.enable');
 await send('Log.enable');
 await send('Page.enable');
+await send('Network.enable');
+await send('Network.setCacheDisabled', { cacheDisabled: true });
 await send('Page.navigate', { url });
 await esperar(1500);
 // El emulador se abre pulsando el icono del teléfono, como en una app real.
 await evaluar(`document.querySelector('.app[data-app="Marble 3D"]').click()`);
 await esperar(1200);
+for (let i = 0; i < 20; i++) {
+  const txt = await evaluar(`document.getElementById('ipa-estado').textContent`);
+  if (txt && txt !== 'ninguno' && txt.indexOf('recursos') >= 0) break;
+  await esperar(500);
+}
 
 let estado = null;
 for (let i = 0; i < 30; i++) {

@@ -5271,6 +5271,42 @@
   No se afirma emulación completa: siguen sin aparecer contactos nativos
   ni meta/alerta, y no hay dispositivo de referencia.
 
+### 2026-11-30 57:00 — Modo partida desde el arranque: re-baseline y sin meta
+- Objetivo: activar reloj+bienvenida desde el inicio, instrumentar las
+  transiciones de meta/tiempo y re-baselinear hash/malla resultantes.
+- Hecho: se añadió el modo opt-in `?partida=1` en `arranque.js`: al instalar
+  el IPA llama a `motor.jugar()` (reloj HLE, bienvenida descartada, VFP),
+  por lo que la máquina arranca ya en partida. El modo por defecto sigue
+  mostrando el cuadro canónico para la verificación. Los gates
+  `cdp-web-check` y `cdp-ui-draw` desactivan la caché y esperan a que la
+  malla tenga datos, y aceptan una URL con parámetros. Con sonda de estado
+  (`IOS_DUMP_GOAL`) se vieron los ciclos de tiempo y `update_ball` (0xCA54),
+  `0xC8CC` y `level_handler` (0xA0F8), pero **`show_alert` quedó en 0** en
+  40 M pasos y `level_end_check` (0x9CC8) nunca se llamó: no se alcanza meta
+  ni alerta sin llevar la bola a la puerta. El framebuffer de partida es
+  real y distinto del canónico, con malla real; se re-baselineó.
+- Comando: `IOS_DUMP_GOAL=1 IOS_VFP_DOUBLE=1 IOS_RELOJ=1 IOS_WELCOME=1
+  build/ipaejecutar.goal2 web/ipa-ref/manic2free.ipa 40000000 | grep ...`;
+  `node scripts/cdp-web-check.mjs 'http://127.0.0.1:8766/?partida=1'`;
+  `node scripts/cdp-ui-draw.mjs 'http://127.0.0.1:8766/?partida=1'`;
+  `make verificar`; medición interleavada a 30 M con flags de partida.
+- Salida: `ESTADO paso=9839037 lvl=999 transport=31 alerta=0 flag=0`,
+  `RUTA paso=9841351 pc=0xCA54`, `RUTA paso=9843198 pc=0xC8CC`,
+  `RUTA paso=9843329 pc=0xA0F8`, sin `0x9CC8` ni `alerta>0`,
+  `framebuffer pixeles=59521 trama=0x7685997C6861998C`. En web,
+  `cdp-web-check` modo partida `ok:true` con `60261 px · trama
+  2EF7D271BFEDD22C`, 24 triángulos y 13 412 px dibujados; `cdp-ui-draw`
+  modo partida `ok:true`, `bolaResponde:true`, `x 0.56→1.08`,
+  `z 16.41→15.64`. Modo canónico: `42038 px · trama 0929D18E4F0C0285`,
+  13 482 px, ambos gates en verde. `make verificar` en verde.
+  Interleavado a 30 M con flags de partida: base `7,49 s`, actual `5,18 s`
+  → **1,45×** (menor que en el estado canónico porque el reloj y el
+  manejador de nivel ejecutan más trabajo).
+- Estado: HECHO con dos estados verificados y distintos, sin falsificar
+  ninguno. Sigue sin haber contactos nativos ni meta/alerta: el modo partida
+  mueve la bola pero no la lleva a una puerta. No se afirma emulación
+  completa.
+
 
 
 

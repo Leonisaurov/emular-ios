@@ -37,6 +37,8 @@ const evaluar = async (expression) => {
 };
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
+await send('Network.enable');
+await send('Network.setCacheDisabled', { cacheDisabled: true });
 await send('Page.navigate', { url });
 // El teléfono arranca en la rejilla: se pulsa el icono "Marble 3D".
 await esperar(1500);
@@ -55,6 +57,17 @@ for (let i = 0; i < 30; i++) {
   estado = await evaluar(`(() => { const s = window.NucleoMotor ? JSON.parse(window.NucleoMotor.estado()) : null;
     return s ? { pixeles: s.pixeles, trama: s.trama_hash_hex, pasos: s.pasos } : null; })()`);
   if (estado && estado.pixeles > 0) break;
+}
+// En modo partida (?partida=1) la malla aparece más tarde que el primer
+// cuadro: se espera a que exista geometría real antes de medirla.
+for (let i = 0; i < 30; i++) {
+  const n = await evaluar(`(() => { try { const g = JSON.parse(window.NucleoMotor.geometria());
+    return (g.n || 0) > 0 && (g.datos || '').length > 0 ? g.n : 0; }
+    catch (e) { return 0; } })()`);
+  if (n > 0) break;
+  await evaluar(`(() => { const b = document.getElementById('btn-seguir-ipa');
+    if (b) b.click(); })()`);
+  await esperar(300);
 }
 
 await evaluar(`document.getElementById('tab-malla').click()`);

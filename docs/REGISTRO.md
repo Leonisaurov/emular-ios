@@ -4293,6 +4293,37 @@
   escribe el propio código de Bullet y no un parche de memoria. Queda abierta
   la validación en dispositivo y la consecución de la meta/alerta del juego.
 
+### 2026-11-30 36:30 — Placement/contactos: seguimiento largo y VMRS C/V descartado
+- Objetivo: sin impulsos inyectados, conseguir que la bola alcance
+  `object/finish` y dispare la alerta; medir por qué no hay pares de colisión.
+- Hecho: con el impulso nativo activo y 100 M pasos la bola recorre
+  `(1.27,0,15.06) → (10.00,-6.12,-26.67)` sin alerta, atravesando la altura
+  del suelo (`z∈[-7.674,5.212]`). El caché de pares de `btHashedOverlappingPairCache`
+  se mantiene con tamaño 0 (`p8=0, pC=2`) incluso a 35 M, aunque los AABB
+  de la bola y del suelo se solapan en X/Y/Z: el broadphase no genera pares.
+  Se identificó que `btDbvt::Intersect` (0x47234) decide con `BHI`/`BLT`/
+  `MOVGE` después de `VMRS APSR_nzcv,FPSCR`, y nuestro `vfpVMRS` copiaba
+  sólo N/Z. Al corregirlo para copiar también C/V (y fijar C en VCMPE), el
+  framebuffer seguía en `59521` pero la bola quedó fija en `(0,0,16.5)`: el
+  cambio de banderas altera el flujo de la app y deshace la integración. Se
+  revirtió ese cambio; VABS y la llamada nativa `applyTorqueImpulse` se
+  conservan. No se ha falsificado posición ni meta.
+- Comando: `env IOS_GIRO=10,0 IOS_RELOJ=1 IOS_WELCOME=1 IOS_ACEL=10,0
+  IOS_VFP_DOUBLE=1 IOS_PHYS_FLAG=1 IOS_DEBUG_BALL=1 IOS_BALL_EVERY=10000000
+  build/ipaejecutar.nativo ... 100000000 | grep -E 'BALLF|BALLV|ALERTA'`;
+  sondas temporales `IOS_DUMP_PAIR2`/`IOS_DUMP_SETAABB` (retiradas);
+  `scripts/descap.py ... 0x47234 0x47330`; `make verificar`; `cdp-ui-draw`.
+- Salida: sin `ALERTA` en 100 M; `PAIRCACHE ... p8=0x0 pC=0x2` a 35 M;
+  `SETAABB ... min=2.19,-2.17,2.12 max=6.53,2.16,6.46` solapando el suelo;
+  con C/V corregidos `BALLF ... loc=0.000000,0.000000,16.500000` a 10 M y
+  20 M (regresión), por lo que se revirtió. `make verificar` en verde y
+  `cdp-ui-draw` con `"cambioVisible": true, "ok": true`.
+- Estado: HECHO como vía negativa documentada. La meta/alerta sigue sin
+  alcanzarse y la causa abierta es la generación de pares del broadphase.
+  Siguiente vía concreta: instrumentar `btDbvt::Intersect` y el árbol de
+  proxies para averiguar por qué no se inserta el par bola/suelo, sin
+  cambiar banderas globales ni fijar posiciones.
+
 
 
 

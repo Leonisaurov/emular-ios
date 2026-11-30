@@ -62,6 +62,14 @@
   de la caja de la bola). La penetración analítica es `0.0325`. El punto
   **coincide** con la geometría; la diferencia de 0,01 es el desfase de un
   substep.
+- **Visual 2026-11-30 117:00**: el cuadro **no** parece el juego: es un
+  polígono gris plano. Cadena identificada: el rasterizador no muestrea
+  texturas; el juego sube con `glTexSubImage2D` (no soportado); el
+  decodificador de imagen no se invoca porque `___toupper` (que pasa el
+  nombre a mayúsculas para comparar con `".JPG"`) era un no-op en el HLE;
+  y al implementarlo el JPEG **falla bajo la emulación** (la app acaba en
+  `_format_message`, 0 px), así que se revirtió. Faltan tres piezas: JPEG
+  funcional, captura de `glTexSubImage2D` y muestreo de texturas con UV.
 - **Bloqueo**: la alerta natural no se alcanza y la causa está acotada a
   **diseño del juego**: el nivel 0 es el «introductory level» (App Store),
   su bloque de `level_handler` no llama a `level_end_check`, `door1` es una
@@ -6772,6 +6780,36 @@
   framebuffer `42038/0x929D18E4F0C0285`; gates verdes.
 - Estado: HECHO con la optimización descartada. El snapshot ya no es un
   cuello: ~1 ms en caliente.
+
+### 2026-11-30 117:00 — Por qué se ve un polígono gris: cadena de texturas rota
+- Objetivo: explicar y atacar por qué el cuadro no parece el juego.
+- Hecho: comparado con la captura oficial (mármol, pistas de madera,
+  HUD «Time/Goal»), nuestro cuadro es un polígono gris plano. Cadena
+  medida: (1) el rasterizador HLE sólo usa `ColorActual`; no hay muestreo
+  de texturas. (2) El juego sube texturas con **`glTexSubImage2D`** (no
+  `glTexImage2D`), que el HLE no manejaba. (3) `sio2ImageGenId` corre 23
+  veces pero **sale siempre por el epílogo** porque el byte de formato de
+  imagen (`+0x48`) es 0: nunca se decodificó la imagen. (4) `sio2ImageLoad`
+  corre 19 veces y el nombre se compara con el patrón `".JPG"`, pero el
+  nombre llega como `"image/1.jpg"`: la app lo pasa a mayúsculas con
+  **`___toupper`**, que el HLE resolvía a un servicio genérico que **no
+  hacía nada**. (5) Al implementar `___toupper`/`___tolower`, la
+  comparación acierta (`IMAGE/1.JPG`), el decodificador JPEG se invoca y
+  `Texturas` pasa a 1… pero **el JPEG falla bajo la emulación**: la app
+  termina en `_format_message` y el framebuffer queda a 0 px. Se revirtió
+  el cambio para no romper el estado verificado.
+- Comando: `IOS_DUMP_TEX=1` (nombres/patrones), `IOS_BREAK_PC=0x33560`
+  (decodificador), `IOS_GOT=1` (símbolo de `0x9F2D4`), comparación con
+  `mm3-shot1.webp`.
+- Salida: `TEXNAME nombre="image/1.jpg" patron=".JPG"`; con toupper
+  implementado `TEXNAME nombre="IMAGE/1.JPG"` y `TEXTURAS n=1`, pero
+  `framebuffer pixeles=0` y `simbolo=_format_message`. Revertido:
+  `42038/0x929D18E4F0C0285` y gates verdes.
+- Estado: ABIERTO con la cadena identificada. Para que se vea como el juego
+  faltan tres piezas, en orden: (a) que el decodificador JPEG del juego
+  funcione bajo el emulador (hoy aborta), (b) capturar `glTexSubImage2D`
+  (código escrito y probado, pendiente del paso a), y (c) muestreo de
+  texturas con UV en el rasterizador.
 
 
 

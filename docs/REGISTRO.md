@@ -7011,3 +7011,35 @@
   concreta: conectar `-accelerometer:didAccelerate:` (registrar el delegado
   del `UIAccelerometer.sharedAccelerometer`) para que el gesto mueva la bola,
   y el HUD 2D.
+
+### 2026-12-01 02:10 — El acelerómetro llega a la app (y mueve la bola)
+- Objetivo: conectar `-accelerometer:didAccelerate:` para que el gesto llegue
+  a la física.
+- Hecho: tres bloqueos, cada uno medido con sonda.
+  1. El callback (`templateAppDelegate`, IMP **0x5C20**) existía en
+     `Imagen.ObjCMetodos`, pero el evento **nunca se ejecutaba**: se
+     entregaba con la máquina en estado *terminado* y `Paso()` devolvía nil
+     sin correrlo (`ACELSTORE` no pasaba de 0x5C20).
+  2. `Ejecutar` finalizaba el evento pendiente en el siguiente paso
+     (`FinalizarEvento`) antes de que el callback corriera. Ahora, al
+     entregarlo desde `DespacharEventoUI`, se desbloquea el flujo igual que
+     hace `despacharCuadro` (`m.terminada = false`).
+  3. `Paso()` con la máquina terminada ya no es un paso muerto: despacha el
+     evento de UI en vez de devolver nil.
+- Verificación: con `IOS_ACEL=0,6,0` el valor filtrado que guarda la app es
+  `ACELSUAVE x=0.59395343` (con `IOS_ACEL=0,0` es `x=0`); se entregan 20
+  callbacks (`ACEL eventoscb=20`). En la web, `motor.inclinar(0.6,0)` deja la
+  bola en `z=51.533607 v=184.2` mientras `inclinar(0,0)` la mantiene en
+  `z=7.358435 v=0.005`: la inclinación ya cambia la simulación.
+- Comando: `env IOS_ACEL=… build/ipaejecutar … 14000000`;
+  `node /data/home/Develop/.tmp/tilt.mjs <x> <y>`.
+- Salida: `ACELSUAVE x=0` / `x=0.59395343`; `BOLA z=7.358435` (sin inclinar) →
+  `z=51.533607 v=184.21849` (con inclinación).
+- Estado: **CONECTADO**, con un defecto medido: la respuesta es incorrecta en
+  magnitud y dirección. Cualquier `AcelX` distinto de cero (0.6 o −0.6, 0.6 o
+  5.0) produce **el mismo** lanzamiento hacia arriba a 184, y `AcelY` no hace
+  nada; con 0.05 y 0.2 la bola se queda quieta. Siguiente vía concreta:
+  seguir el consumidor de `[template+0x1B8]+0x14` (el vector que escribe el
+  callback) hasta la llamada que aplica la fuerza, y comprobar el signo y la
+  escala. La puerta `cdp-ui-draw` sigue sin exigir `bolaResponde` porque su
+  arrastre no reproduce el efecto; queda como información.

@@ -76,10 +76,14 @@ type EstadoHLE struct {
 	Defaults          map[string]uint32 // NSUserDefaults: valores enteros por clave
 	UIActiva          bool
 	Delegate          string
+	DelegadoAcel      uint32   // objeto registrado con setDelegate: del acelerómetro
+	ClaseAcel         string   // clase de ese delegado
 	Delegado          uint32   // instancia real creada con alloc/init
 	Ciclo             []string // selectores del ciclo de vida presentes en el delegate
 	IndiceCiclo       int
 	EventosBucle      int
+	EventosAcel       int    // callbacks de acelerómetro entregados
+	eventoAcel        bool   // el evento en curso es el acelerómetro
 	Vista             string // clase con drawView/layoutSubviews (la vista OpenGL)
 	VistaObjeto       uint32 // instancia real de la vista
 	FrameAncho        uint32 // CGRect.size.width publicado por UIKit

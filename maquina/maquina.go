@@ -95,6 +95,9 @@ var timerBxlr = os.Getenv("IOS_TIMER_BXLR") == "1"
 
 var ultimoTimerBxlr uint64
 
+// ultimoAcelerometro marca el último paso en que se entregó el acelerómetro.
+var ultimoAcelerometro uint64
+
 // timerFisica entrega el acelerómetro anidado justo después del prólogo de
 // sio2PhysicRender (0x36D38): el marco C++ ya está completo y la continuación
 // no repite la función. Evita interrumpir el bucle de sio2ResourceGet.
@@ -645,7 +648,16 @@ func (m *Maquina) Paso() error {
 		return err
 	}
 	if m.terminada {
-		return nil
+		if m.EventoActivo {
+			// Hay un evento entregado esperando ejecutarse (acelerómetro o
+			// cuadro): se le da paso, igual que hace despacharCuadro.
+			m.terminada = false
+		} else {
+			// Con el flujo principal terminado la app vive de eventos (cuadro
+			// y ciclo de vida), igual que en Ejecutar.
+			m.DespacharEventoUI()
+			return nil
+		}
 	}
 	m.Estado = core.Ejecutando
 	// La llamada nativa síncrona ya devolvió: se restauran registros, banco
@@ -708,6 +720,15 @@ func (m *Maquina) Paso() error {
 				m.Diag.Evento("hle", "meta nativa entregada con _level_time activo")
 			}
 		}
+	}
+	// El acelerómetro se entrega en un límite de paso, fuera de cualquier
+	// evento y de cualquier llamada nativa en curso: la ruta de
+	// DespacharEventoUI sólo corre cuando el bucle de la app vuelve al punto
+	// de salida, y durante la partida eso ocurre muy pocas veces.
+	if !m.EventoActivo && m.llamada == nil && m.HLE.UIActiva &&
+		m.HLE.Temporizador != "" && m.Pasos > ultimoAcelerometro+pasoEvento {
+		ultimoAcelerometro = m.Pasos
+		m.DespacharEventoTemporizador()
 	}
 	// El temporizador HLE entrega el callback de acelerómetro en un límite
 	// de paso, con continuación preservada: no se interrumpe ningún marco.

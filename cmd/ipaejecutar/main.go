@@ -1012,6 +1012,24 @@ func main() {
 		m.HLE.Delegate, m.HLE.Ciclo, m.HLE.EventosBucle, m.HLE.Vista, m.HLE.Cuadros, m.Mensajes)
 	fmt.Printf("HLE llamadas=%v GL=%v selectores=%v objetos=%d UI=%v\n",
 		m.HLE.Llamadas, m.HLE.GLPunteros, m.HLE.Selectores, len(m.HLE.Objetos), m.HLE.UIActiva)
+	if os.Getenv("IOS_DEBUG_ACEL") != "" {
+		for clase, metodos := range m.Imagen.ObjCMetodos {
+			if imp, ok := metodos["accelerometer:didAccelerate:"]; ok {
+				fmt.Printf("ACELCLASE %s -> IMP 0x%X\n", clase, imp)
+			}
+		}
+		fmt.Printf("ACELLEGADO objeto=0x%X claseObjeto=%q delegate=%q\n",
+			m.HLE.DelegadoAcel, m.HLE.ClaseAcel, m.HLE.Delegate)
+	}
+	if win := m.Memoria.Leer32(0xBDBD0); win != 0 {
+		if wa := m.Memoria.Leer32(m.Memoria.Leer32(win+0x1B8) + 0x14); wa != 0 {
+			fmt.Printf("ACELSUAVE x=%v y=%v z=%v\n",
+				math.Float32frombits(m.Memoria.Leer32(wa)),
+				math.Float32frombits(m.Memoria.Leer32(wa+4)),
+				math.Float32frombits(m.Memoria.Leer32(wa+8)))
+		}
+	}
+	fmt.Printf("ACEL eventoscb=%d bucle=%d temporizador=%q\n", m.HLE.EventosAcel, m.HLE.EventosBucle, m.HLE.Temporizador)
 	fmt.Printf("JPEG nativo=%d fallo=%d\n", m.GanchosJpeg, m.GanchosFallo)
 	if _, loc, cuerpo, okBola := m.CuerpoBola(); okBola {
 		fmt.Printf("BOLA x=%v y=%v z=%v v=%v\n",

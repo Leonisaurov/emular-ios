@@ -127,6 +127,10 @@ for (let intento = 0; intento < 3; intento++) {
   // al cuerpo mientras el gesto está activo, no sólo al mover el puntero.
   await evaluar(`window.NucleoMotor.ejecutar(1000000)`);
   await esperar(150);
+  // Con el gesto aún activo se avanza: la inclinación se entrega al callback
+  // del acelerómetro en los cuadros que corren durante el arrastre.
+  await evaluar(`window.NucleoMotor.ejecutar(2000000)`);
+  await esperar(200);
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: Math.round(rect.x), y: Math.round(rect.y), button: 'left', clickCount: 1 });
   await esperar(500);
   const ahora = await evaluar(`(() => { const s = window.NucleoMotor.estado ? JSON.parse(window.NucleoMotor.estado()) : null;

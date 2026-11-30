@@ -353,6 +353,14 @@ func (m *Maquina) Llamar(simbolo string) error {
 				receptor, selector, clase, m.HLE.Metodos[clase], m.SaltoObjC)
 		}
 		m.HLE.Selectores[selector]++
+		if depurarAcel && receptor == 0x146F38 {
+			fmt.Fprintf(os.Stderr, "ACEL-OBJ paso=%d sel=%s clase=%q r2=0x%X r3=0x%X\n",
+				m.Pasos, selector, clase, m.Registros.R[2], m.Registros.R[3])
+		}
+		if depurarAcel && strings.Contains(strings.ToLower(selector), "accelerometer") {
+			fmt.Fprintf(os.Stderr, "ACEL-SEL paso=%d sel=%s receptor=0x%X clase=%q r2=0x%X r3=0x%X\n",
+				m.Pasos, selector, receptor, clase, m.Registros.R[2], m.Registros.R[3])
+		}
 		if depurarAcel && (strings.Contains(selector, "alert") || selector == "show") {
 			fmt.Fprintf(os.Stderr, "ALERTA-SEL paso=%d sel=%s receptor=0x%X\n", m.Pasos, selector, receptor)
 		}
@@ -1160,6 +1168,34 @@ func (m *Maquina) DispararAccion(selector string) error {
 	return nil
 }
 
+// iniciarEventoAcelerometro entrega el callback del acelerómetro si la app
+// registró el delegado. Devuelve false si no hay nada que entregar.
+func (m *Maquina) iniciarEventoAcelerometro() bool {
+	if !m.HLE.UIActiva || m.HLE.Temporizador == "" {
+		return false
+	}
+	selector := "accelerometer:didAccelerate:"
+	imp := m.HLE.Metodos[m.HLE.Delegate][selector]
+	if imp == 0 {
+		return false
+	}
+	acel := m.Memoria.Tamano() - 0x300
+	for k, v := range []float64{float64(m.AcelX), float64(m.AcelY), -1} {
+		bits := math.Float64bits(v)
+		m.Memoria.Escribir32(acel+uint32(k)*8, uint32(bits))
+		m.Memoria.Escribir32(acel+uint32(k)*8+4, uint32(bits>>32))
+	}
+	acelerometro := m.Memoria.Tamano() - 0x400
+	if !m.iniciarEvento4(imp, m.HLE.Delegado, m.direccionCadena(selector),
+		acelerometro, acel, true) {
+		return false
+	}
+	m.HLE.EventosBucle++
+	m.HLE.EventosAcel++
+	m.Diag.Evento("hle", fmt.Sprintf("acelerómetro %s -> IMP 0x%X", selector, imp))
+	return true
+}
+
 // DespacharEventoTemporizador entrega el callback de acelerómetro programado
 // por la app cuando el temporizador HLE está activo.
 func (m *Maquina) DespacharEventoTemporizador() bool {
@@ -1188,6 +1224,8 @@ func (m *Maquina) DespacharEventoTemporizador() bool {
 		return false
 	}
 	m.HLE.EventosBucle++
+	m.HLE.EventosAcel++
+	m.HLE.eventoAcel = true
 	if depurarGL {
 		fmt.Fprintf(os.Stderr, "evento temporizador inicio: IMP 0x%X PC 0x%X SP 0x%X\n",
 			imp, m.continuacion.pc, m.Registros.R[13])
@@ -1277,6 +1315,9 @@ func (m *Maquina) DespacharEventoUI() bool {
 		}
 		// Un cuadro de cada dos se entrega el acelerómetro en el límite
 		// entre eventos, nunca dentro del bucle de búsqueda de recursos.
+		// Se cuenta por cuadros dibujados, no por eventos de ciclo de vida:
+		// estos últimos apenas ocurren durante la partida y el acelerómetro
+		// se quedaba sin entregar.
 		if timerFrontera && m.HLE.EventosBucle%2 == 0 && m.DespacharEventoTemporizador() {
 			return true
 		}

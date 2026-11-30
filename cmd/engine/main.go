@@ -429,6 +429,23 @@ func main() {
 			maq.Memoria.Leer32(0xAFFBC), maq.Memoria.Leer32(0xAFFC0),
 			maq.Memoria.Leer32(0xAFF64))
 	}))
+	motor.Set("acel", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if maq == nil {
+			return "0,0,0"
+		}
+		var ax, ay float32
+		if maq.Memoria.Tamano() > 0x110000 {
+			win := maq.Memoria.Leer32(0xBDBD0)
+			if win != 0 {
+				wa := maq.Memoria.Leer32(maq.Memoria.Leer32(win+0x1B8) + 0x14)
+				if wa != 0 {
+					ax = math.Float32frombits(maq.Memoria.Leer32(wa))
+					ay = math.Float32frombits(maq.Memoria.Leer32(wa + 4))
+				}
+			}
+		}
+		return fmt.Sprintf("%d,%d,%v,%v", maq.HLE.EventosAcel, maq.HLE.EventosBucle, ax, ay)
+	}))
 	motor.Set("alerta", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		if maq.Memoria.Tamano() <= 0x100000 {
 			return "0"

@@ -4402,6 +4402,34 @@
   `btDbvtBroadphase::collide` cuando el par se marca como inactivo) y la
   reinserción en `updateAabbs`.
 
+### 2026-11-30 38:30 — Retirada legítima por AABB y falta de reinserción
+- Objetivo: identificar la vía que retira el par y por qué no se reinserta.
+- Hecho: todas las retiradas proceden de `LR=0x52CB4`, dentro de
+  `btDbvtBroadphase::collide`: en 0x52C80 se llama a `Intersect` sobre los
+  AABB guardados en los proxies (`[proxy+0x30]`) y, si devuelve 0, se invoca
+  la virtual `removeOverlappingPair` en 0x52CB0. La sonda `IOS_DUMP_COLL`
+  mostró que en esos momentos los AABB **realmente no solapan**, p. ej.
+  forma `amin=-247.203,22.502,13.441 amax=6.151,187.604,25.905` frente a
+  bola `bmin=-0.02,-0.02,16.48 bmax=0.02,0.02,16.52` (la forma empieza en
+  y=22.5 y la bola está en y≈0). Es decir, la retirada inicial es correcta:
+  la bola arranca fuera de las formas. El fallo está en que, cuando la bola
+  cae y su AABB pasa a solapar el suelo, `addOverlappingPair` no vuelve a
+  llamarse (15 inserciones, todas en el arranque). No se ha creado ni
+  conservado un par artificial; sondas retiradas.
+- Comando: `scripts/llamadoras.py ... 0x658B4` (sin BL directo: es virtual).
+  Vtable `__ZTV28btHashedOverlappingPairCache` en 0xAE94C, slot +0x14 =
+  0x658B4; `scripts/descap.py ... 0x52C70 0x52D20`; sondas temporales
+  `IOS_DUMP_REM`/`IOS_DUMP_COLL`; `make verificar`; `cdp-ui-draw`.
+- Salida: `REMOVE ... lr=0x52CB4 p2=0xCBBFB0` en todos los casos;
+  `COLL ... amin=-247.203,22.502,... bmax=0.02,0.02,16.52` con
+  `COLLRES ... r0=0`; `make verificar` en verde; `cdp-ui-draw` con
+  `"cambioVisible": true`.
+- Estado: HECHO con la causa acotada a la **reinserción** de pares tras
+  `updateAabbs`, no a la retirada. Siguiente vía concreta: instrumentar el
+  recorrido del árbol en `btDbvtBroadphase::collide` para ver si la hoja de
+  la bola se actualiza al nuevo AABB y por qué no vuelve a generar el par
+  con el suelo; sin fijar pares ni posiciones.
+
 ### 2026-11-30 36:45 — Servidor de desarrollo reiniciado en 8766
 - Objetivo: reiniciar el servidor de vista previa del proyecto.
 - Hecho: el primer reinicio siguió el §4 de `AGENTS.md` (puerto fijo 8765) y

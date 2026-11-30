@@ -4,7 +4,7 @@
 // Uso: node scripts/cdp-ui-draw.mjs [url]
 import { homedir } from 'node:os';
 
-const url = process.argv[2] || 'http://127.0.0.1:8765/';
+const url = process.argv[2] || 'http://127.0.0.1:8766/';
 const targets = await (await fetch('http://127.0.0.1:9222/json/list')).json();
 const page = targets.find((t) => t.type === 'page');
 if (!page) throw new Error('No hay target de tipo page en 9222/json/list');

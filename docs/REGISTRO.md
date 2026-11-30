@@ -4979,6 +4979,31 @@
   forzar virtuales ni escribir memoria a ciegas. No se afirma emulación
   completa.
 
+### 2026-11-30 49:30 — Gates alineados con 8766 y medición fresca 2,66×
+- Objetivo: dejar la verificación ejecutable sin argumentos y confirmar que
+  el código commiteado conserva la optimización medida.
+- Hecho: los cuatro arneses CDP tenían como URL por defecto
+  `http://127.0.0.1:8765/` (puerto sin servidor), así que `node
+  scripts/cdp-check.mjs` fallaba en falso con `rects: null`,
+  `medidasValidas: false` y `ok: false`. Se cambió el default a
+  `http://127.0.0.1:8766/`, el puerto que el usuario confirmó como correcto y
+  en el que corre el preview. Se reconstruyó el código actual como
+  `build/ipaejecutar.actual2` y se midió interleavado contra el binario
+  inicial `build/ipaejecutar.actual`, 3 repeticiones a 30 M pasos.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G go build -o
+  build/ipaejecutar.actual2 ./cmd/ipaejecutar`; `python3 -c '... /usr/bin/time
+  ... actual/actual2 ×3 a 30 M'`; `python3 -c '... node scripts/*.mjs ...'`.
+- Salida: baseline `9.30/12.01/12.08 s` (media 11,13); actual
+  `3.92/4.12/4.51 s` (media 4,18) → **2,66×**. `curl ... 8766/index.html` →
+  `200 34758`. Los cuatro gates sin argumentos: `cdp-check`
+  `medidasValidas: true`, `ok: true`, `areaSolape: 0`; `engine-check` 19/19
+  `ok: true`; `cdp-ui-draw` `cambioVisible: true`, `metInteraccion:
+  "42038 → 60261 px"`, `ok: true`; `cdp-web-check` `inicioVisible: true`,
+  `42038 px · trama 0929D18E4F0C0285`, `ok: true`.
+- Estado: HECHO. La verificación ya no depende de pasar la URL a mano y el
+  preview sirve la versión medida. La emulación de contactos nativos sigue
+  abierta; no se confunde esto con emulación completa.
+
 
 
 

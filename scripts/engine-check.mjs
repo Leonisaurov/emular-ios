@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 // Comprueba que el WASM cargó, que la demo se ejecutó y que el debugger
 // muestra registros, memoria y desensamblado procedentes del emulador.
 // Uso: node scripts/engine-check.mjs [url]
-const url = process.argv[2] || 'http://127.0.0.1:8765/';
+const url = process.argv[2] || 'http://127.0.0.1:8766/';
 const targets = await (await fetch('http://127.0.0.1:9222/json/list')).json();
 const page = targets.find((t) => t.type === 'page');
 if (!page) throw new Error('No hay target de tipo page en 9222/json/list');

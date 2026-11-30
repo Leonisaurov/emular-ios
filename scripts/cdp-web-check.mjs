@@ -2,7 +2,7 @@
 // nuevas (malla real y métricas) muestran datos leídos del emulador.
 // Uso: node scripts/cdp-web-check.mjs [url] [captura.png]
 import { writeFileSync } from 'node:fs';
-const url = process.argv[2] || 'http://127.0.0.1:8765/';
+const url = process.argv[2] || 'http://127.0.0.1:8766/';
 const captura = process.argv[3] || '';
 
 const targets = await (await fetch('http://127.0.0.1:9222/json/list')).json();

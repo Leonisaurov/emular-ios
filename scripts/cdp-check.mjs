@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { homedir } from 'node:os';
 
-const url = process.argv[2] || 'http://127.0.0.1:8765/';
+const url = process.argv[2] || 'http://127.0.0.1:8766/';
 const shotPath = process.argv[3] || `${homedir()}/Develop/.tmp/ui-tools/cdp-check.png`;
 
 // 1. Tomar el target page y abrir su WebSocket con el WebSocket global de Node.

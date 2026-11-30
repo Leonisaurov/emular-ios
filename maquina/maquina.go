@@ -231,6 +231,20 @@ type BloqueHeap struct {
 // CanariosRotos devuelve los bloques cuyo canario se corrompió.
 func (m *Maquina) CanariosRotos() []BloqueHeap { return m.heapRotos }
 
+// BloqueDe indica a qué asignación pertenece dir y si cae en sus datos o en
+// su canario. Diagnóstico de IOS_HEAP_CANARIO.
+func (m *Maquina) BloqueDe(dir uint32) (BloqueHeap, string) {
+	for _, b := range m.heapBloques {
+		if dir >= b.Dir && dir < b.Dir+b.Longitud {
+			return b, "datos"
+		}
+		if dir >= b.Dir+b.Longitud && dir < b.Dir+b.Longitud+16 {
+			return b, "canario"
+		}
+	}
+	return BloqueHeap{}, "fuera"
+}
+
 func (m *Maquina) comprobarCanarios() {
 	if len(m.heapRotos) >= 8 {
 		return

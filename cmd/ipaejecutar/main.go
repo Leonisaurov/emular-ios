@@ -827,6 +827,19 @@ func main() {
 		traza[nTraza%capTraza] = pc
 		nTraza++
 		if err = m.Paso(); err != nil {
+			if os.Getenv("IOS_FAULT") != "" {
+				fmt.Printf("FAULT pc=0x%X", m.Registros.R[15])
+				for k := 0; k < 13; k++ {
+					fmt.Printf(" r%d=0x%X", k, m.Registros.R[k])
+				}
+				fmt.Printf(" sp=0x%X idx=0x%X\n", m.Registros.R[13],
+					m.Memoria.Leer32(m.Registros.R[13]+0x28))
+				for _, d := range []uint32{m.Registros.R[2], m.Registros.R[2] + 0x20} {
+					b, donde := m.BloqueDe(d)
+					fmt.Printf("  dir=0x%X %s bloque=0x%X tam=%d lr=0x%X\n",
+						d, donde, b.Dir, b.Longitud, b.LR)
+				}
+			}
 			if depurarLoop {
 				dec := (&cpu.Decodificador{Thumb: m.CPU.Thumb}).Decodificar(m.Memoria.Leer32(pc))
 				fmt.Printf("error paso pc=0x%X thumb=%v op=0x%X dec=%+v causa=%s regs=%v sp=0x%X lr=0x%X\n",

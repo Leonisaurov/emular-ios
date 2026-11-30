@@ -6298,6 +6298,33 @@
   exacta del par y vigilarla desde el arranque hasta que alguien escriba
   el texto, identificando así al escritor (y su símbolo por LR).
 
+### 2026-11-30 98:00 — El proxy inválido es memoria sin inicializar (0xC5)
+- Objetivo: obtener la dirección del par y su escritor con los canarios.
+- Hecho: con `IOS_HEAP_CANARIO=1` el fallo se adelanta a 9,84 M y los
+  registros del fallo dan `r0=0xC5C5C5C5` y `r3=0xC5C5C5C5`: el valor no
+  es texto leído de una cadena, es **el patrón de relleno del canario**.
+  Es decir, la app lee como `proxy1` una palabra de heap que nunca se
+  inicializó (en la build normal esa misma palabra vale 0 y de ahí sale
+  `0x2D` de la memoria baja). Además, `BloqueDe` sitúa la dirección del
+  array de pares dentro de un bloque válido de 84 bytes reservado por
+  `btAlignedAlloc` (LR 0x3E570), y la vigilancia de esa entrada
+  (`0xCBDFC0`) muestra una única escritura correcta:
+  `WATCH paso=9558386 pc=0x65288 ... de=0x0 a=0xCBBBF0` desde
+  `internalAddPair`. Conclusión: el par que revienta **no es el que se
+  escribe**, sino una entrada que la iteración cuenta como existente sin
+  haberse rellenado; apunta a una rama mal evaluada (par "ya existente")
+  más que a una escritura fuera de límites.
+- Comando: `IOS_FAULT=1 IOS_HEAP_CANARIO=1 ... | grep -E '^FAULT|dir='`;
+  `IOS_WATCH_ADDR=0xCBDFC0 IOS_HEAP_CANARIO=1 ... | grep '^WATCH'`.
+- Salida: `FAULT ... r0=0xC5C5C5C5 ... r3=0xC5C5C5C5 ... idx=0x2`;
+  `dir=0xCBDFA0 datos bloque=0xCBDF9C tam=84 lr=0x3E570`;
+  `WATCH paso=9558386 pc=0x65288 ... a=0xCBBBF0`.
+- Estado: BLOQUEADO con causa acotada a **lectura de un par no
+  inicializado**. Siguiente vía: instrumentar `findPair` (0x64FEC) e
+  `internalAddPair` para registrar, por índice, si se escribió proxy0 y
+  proxy1, y compararlo con el tamaño que itera `collide`; la diferencia
+  señala la rama que se evalúa mal.
+
 
 
 

@@ -45,6 +45,14 @@ var (
 	dbgName       = os.Getenv("IOS_SCAN_NAME") != ""
 	pasoScanTexto = os.Getenv("IOS_SCAN_STEP")
 	finSoloStub   = os.Getenv("IOS_FIN_STUB") == "1"
+	dbgReloj      = os.Getenv("IOS_DUMP_RELOJ") != ""
+	dbgStart      = os.Getenv("IOS_DUMP_START") != ""
+	dbgPredict    = os.Getenv("IOS_DUMP_PREDICT") != ""
+	dbgVf14       = os.Getenv("IOS_DUMP_VF14") != ""
+	dbgGuard      = os.Getenv("IOS_DUMP_GUARD") != ""
+	dbgNan        = os.Getenv("IOS_DUMP_NAN") != ""
+	dbgXform      = os.Getenv("IOS_DUMP_XFORM") != ""
+	dbgMotion     = os.Getenv("IOS_DUMP_MOTION") != ""
 	depurarBola   = os.Getenv("IOS_DEBUG_BALL") != ""
 	depurarLoop   = os.Getenv("IOS_DEBUG_LOOP") != ""
 	verColores    = os.Getenv("IOS_FBCOLORS") != ""
@@ -373,53 +381,53 @@ func main() {
 			}
 			fmt.Printf("\n")
 		}
-		if pc == 0xCCD0 && os.Getenv("IOS_DUMP_RELOJ") != "" && roturasVistas < 400 {
+		if pc == 0xCCD0 && dbgReloj && roturasVistas < 400 {
 			fmt.Printf("RELOJ2 paso=%d r0=0x%X vf14=0x%X\n", i, m.Registros.R[0], m.CPU.VF[14])
 			roturasVistas++
 		}
-		if pc == 0x3C8E0 && os.Getenv("IOS_DUMP_RELOJ") != "" && roturasVistas < 400 {
+		if pc == 0x3C8E0 && dbgReloj && roturasVistas < 400 {
 			fmt.Printf("RELOJ paso=%d ahora=0x%X inicio=0x%X\n", i, m.Registros.R[2], m.Registros.R[3])
 			roturasVistas++
 		}
-		if i == 0 && os.Getenv("IOS_DUMP_START") != "" {
+		if i == 0 && dbgStart {
 			fmt.Printf("BODY140 inicio=0x%X\n", m.Memoria.Leer32(0xCBBED0))
 			fmt.Printf("START tam=0x%X AFF94=0x%X AFF60=0x%X AFF64=0x%X\n",
 				m.Memoria.Tamano(), m.Memoria.Leer32(0xAFF94), m.Memoria.Leer32(0xAFF60), m.Memoria.Leer32(0xAFF64))
 		}
-		if pc == 0x69ECC && os.Getenv("IOS_DUMP_PREDICT") != "" && roturasVistas < 20 {
+		if pc == 0x69ECC && dbgPredict && roturasVistas < 20 {
 			fmt.Printf("PREDICT paso=%d body=0x%X r1=0x%X dst=0x%X val=0x%X lr=0x%X\n",
 				i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2],
 				m.Memoria.Leer32(m.Registros.R[2]), m.Registros.R[14])
 			roturasVistas++
 		}
-		if pc == 0x87B0 && os.Getenv("IOS_DUMP_VF14") != "" && roturasVistas < 20 {
+		if pc == 0x87B0 && dbgVf14 && roturasVistas < 20 {
 			r2 := m.Registros.R[2]
 			fmt.Printf("VLDR140 paso=%d r2=0x%X dir=0x%X val=0x%X r5=0x%X\n",
 				i, r2, r2+0x140, m.Memoria.Leer32(r2+0x140), m.Registros.R[5])
 			roturasVistas++
 		}
-		if os.Getenv("IOS_DUMP_VF14") != "" && roturasVistas < 12 &&
+		if dbgVf14 && roturasVistas < 12 &&
 			(pc == 0xCCD0 || pc == 0xCCEC || pc == 0xCCF0 || pc == 0xCD04 || pc == 0xCD28 ||
 				pc == 0x87B8 || pc == 0x87BC || pc == 0x87C4 || pc == 0x87C8) {
 			fmt.Printf("VF14 paso=%d pc=0x%X vf14=0x%X vf15=0x%X lr=0x%X\n",
 				i, pc, m.CPU.VF[14], m.CPU.VF[15], m.Registros.R[14])
 			roturasVistas++
 		}
-		if pc == 0x87B8 && os.Getenv("IOS_DUMP_GUARD") != "" && roturasVistas < 2 {
+		if pc == 0x87B8 && dbgGuard && roturasVistas < 2 {
 			fmt.Printf("GUARDDIR paso=%d off=0x%X dir=0x%X valor=0x%X\n",
 				i, m.Registros.R[3], 0x87C0+m.Registros.R[3], m.Memoria.Leer32(0x87C0+m.Registros.R[3]))
 		}
-		if pc == 0x87BC && os.Getenv("IOS_DUMP_GUARD") != "" && roturasVistas < 400 {
+		if pc == 0x87BC && dbgGuard && roturasVistas < 400 {
 			fmt.Printf("GUARD paso=%d r3=0x%X d7=0x%X%08X\n", i, m.Registros.R[3], m.CPU.VF[15], m.CPU.VF[14])
 			roturasVistas++
 		}
-		if pc == 0x2E4C && os.Getenv("IOS_DUMP_NAN") != "" && i > 13180000 && roturasVistas < 400 {
+		if pc == 0x2E4C && dbgNan && i > 13180000 && roturasVistas < 400 {
 			src := m.Registros.R[1]
 			fmt.Printf("NAN paso=%d src=0x%X w0=0x%X w1=0x%X w2=0x%X w3=0x%X\n",
 				i, src, m.Memoria.Leer32(src), m.Memoria.Leer32(src+4), m.Memoria.Leer32(src+8), m.Memoria.Leer32(src+0xC))
 			roturasVistas++
 		}
-		if pc == 0x35EE4 && os.Getenv("IOS_DUMP_XFORM") != "" && roturasVistas < 400 {
+		if pc == 0x35EE4 && dbgXform && roturasVistas < 400 {
 			r6 := m.Registros.R[6]
 			phys := m.Memoria.Leer32(r6 + 0x10C)
 			transform := m.Memoria.Leer32(phys + 0x10)
@@ -428,7 +436,7 @@ func main() {
 				m.Memoria.Leer32(transform+0x30), m.Memoria.Leer32(transform+0x34), m.Memoria.Leer32(transform+0x38))
 			roturasVistas++
 		}
-		if pc == 0x388B0 && os.Getenv("IOS_DUMP_MOTION") != "" && roturasVistas < 400 {
+		if pc == 0x388B0 && dbgMotion && roturasVistas < 400 {
 			mo := m.Registros.R[0]
 			fmt.Printf("MOTION paso=%d this=0x%X dst0=0x%X dst4=0x%X dst8=0x%X\n",
 				i, mo, m.Memoria.Leer32(mo+0x34), m.Memoria.Leer32(mo+0x38), m.Memoria.Leer32(mo+0x3C))

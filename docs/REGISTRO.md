@@ -3775,6 +3775,25 @@
   es distinta en el HLE, sin inyectar estado. Se conservan PNG 42038,
   optimización y gates.
 
+### 2026-11-30 27:45 — Cacheo de sondas nuevas y medición bajo carga
+- Objetivo: comprobar que las sondas añadidas en los últimos turnos no
+  reintrodujeran `os.Getenv` en el bucle de pasos.
+- Hecho: se encontraron nueve lecturas de entorno dentro del bucle
+  (`IOS_DUMP_RELOJ`, `START`, `PREDICT`, `VF14`, `GUARD`, `NAN`, `XFORM`,
+  `MOTION`, `STEP`). Se cachearon en variables de paquete, como el resto.
+  La medición absoluta varió (1,0–1,5 s en este momento del día), pero el
+  binario anterior dio el mismo rango (1,04–1,52 s), así que no hay
+  regresión: la varianza es de carga del sistema, no del código.
+- Comando: `go tool pprof -top ... build/perf.final.pprof`;
+  `for k in 1..5; do /usr/bin/time ... build/ipaejecutar.final2 ... 11000000; done`;
+  ídem con `build/ipaejecutar.vec4` (binario de referencia).
+- Salida: `sync/atomic.Add 10,74 %` → tras cachear, nueve `os.Getenv`
+  eliminados del bucle; `framebuffer pixeles=42038 trama=0x929D18E4F0C0285`;
+  gates verdes. Regla reforzada: ninguna sonda con `os.Getenv` en el bucle.
+- Estado: HECHO. Optimización protegida; el frente del NaN sigue abierto
+  y documentado, sin alerta. No se ha inyectado estado.
+
+
 
 
 

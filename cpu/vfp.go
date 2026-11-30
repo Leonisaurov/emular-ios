@@ -429,20 +429,27 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 			guardar64(sd, math.Abs(valor64(instr.Rm)))
 		}
 	case vfpComparaCero, vfpComparaRegistro:
-		v := valor(sd)
+		a := valor(sd)
+		b := float32(0)
 		if instr.Inmediato == vfpComparaRegistro {
-			v -= valor(instr.Rm)
+			b = valor(instr.Rm)
 		}
-		i.VFPS &^= FlagN | FlagZ
-		switch {
-		case v == 0:
-			i.VFPS |= FlagZ
-		case v < 0:
+		// VCMP fija NZCV como una comparación: C=1 si a>=b (o unordered),
+		// N=1 si a<b, Z=1 si iguales, V=1 sólo si hay NaN. Sin C, los
+		// `bhi` de btDbvtAabbMm::Intersect nunca se cumplen.
+		i.VFPS &^= FlagN | FlagZ | FlagC | FlagV
+		if math.IsNaN(float64(a)) || math.IsNaN(float64(b)) {
+			i.VFPS |= FlagC | FlagV
+		} else if a > b {
+			i.VFPS |= FlagC
+		} else if a == b {
+			i.VFPS |= FlagC | FlagZ
+		} else {
 			i.VFPS |= FlagN
 		}
 	case vfpVMRS:
-		i.Registros.CPSR &^= FlagN | FlagZ
-		i.Registros.CPSR |= i.VFPS & (FlagN | FlagZ)
+		i.Registros.CPSR &^= FlagN | FlagZ | FlagC | FlagV
+		i.Registros.CPSR |= i.VFPS & (FlagN | FlagZ | FlagC | FlagV)
 	case vfpCvtAF64:
 		bits := math.Float64bits(float64(valor(instr.Rm)))
 		i.VF[sd], i.VF[sd+1] = uint32(bits), uint32(bits>>32)

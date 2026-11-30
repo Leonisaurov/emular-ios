@@ -5954,6 +5954,34 @@
   +0x28` del root en ese instante, para ver por qué la TT estática no
   expande.
 
+### 2026-11-30 87:00 — Bug real de VFP: VCMP no fijaba C/V y Intersect fallaba
+- Hecho: el retorno de `Intersect` para root/bola era **0** aunque el
+  solape calculado era `true` en todos los pasos:
+  `RET paso=10689056 res=0 solapaCalc=true root=[-247.203,-231.004,
+  -7.674..143.443,414.216,44.177] ball=[-0.260,-2.218,8.923..4.176,
+  2.218,13.359]`. La causa está en `cpu/vfp.go`: `VCMP` sólo fijaba N/Z y
+  dejaba C/V con el valor anterior, y `VMRS` sólo transfería N/Z. Los
+  `bhi` de `btDbvtAabbMm::Intersect` usan C, así que nunca se cumplían
+  correctamente. Se corrigió `VCMP` para fijar NZCV completo (C=1 si
+  a>=b o NaN, N=1 si a<b, Z=1 si iguales, V=1 sólo NaN) y `VMRS` para
+  transferir los cuatro bits. `go test ./cpu` y `make verificar` en
+  verde.
+- Efecto medido: el framebuffer canónico sigue igual
+  (`42038 px`, `0x929D18E4F0C0285`) pero la malla real capturada pasa de
+  **24 a 760 triángulos** (`dibujados` 13 482 → 94 460). Gates
+  `cdp-web-check` y `cdp-ui-draw` en verde (`alerta:7`,
+  `bolaResponde:true`).
+- Comando: `IOS_DUMP_RET=1 ... | grep '^RET'`; `go test ./cpu/...`;
+  `make verificar`; `node scripts/cdp-web-check.mjs`;
+  `node scripts/cdp-ui-draw.mjs`.
+- Salida: `RET ... res=0 solapaCalc=true`; tras el fix,
+  `42038 px trama 0x929D18E4F0C0285`, `triangulos=760`,
+  `dibujados=94460`; gates `ok:true`.
+- Estado: HECHO con un bug real de VFP corregido. La bola sigue cayendo
+  (a 15 M pasos `z≈-79`), así que el contacto bola/suelo aún no está
+  cerrado. Siguiente vía: repetir el registro de `Intersect` tras el fix
+  para ver si ya devuelve 1 y si el par llega a `Process`/manifold.
+
 
 
 

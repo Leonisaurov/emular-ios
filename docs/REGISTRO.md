@@ -4450,6 +4450,32 @@
   dispositivo no puedo distinguir entre defecto de nuestro árbol y
   comportamiento real de esta build.
 
+### 2026-11-30 39:30 — VCMP.E sD,#0 en setAabb del broadphase
+- Objetivo: instrumentar cómo `updateSingleAabb` actualiza la hoja del proxy
+  de la bola en `btDbvt`.
+- Hecho: `btDbvtBroadphase::setAabb` (0x52DEC) comprueba `[proxy+0x3c]==2`
+  para reconstruir la hoja (`btDbvt::remove` + `btDbvt::insert`); si no, toma
+  la rama de 0x52EB4 que calcula el AABB con `VCMP.E.F32 sD,#0` y negaciones
+  condicionales (`vldrmi`/`vnegmi`) antes de `btDbvt::update` (0x51730).
+  La sonda `IOS_DUMP_SETAABB2` mostró que el proxy de la bola tiene
+  `[+0x3c]=0/1`, nunca 2, así que siempre usa esa rama. El decodificador no
+  aceptaba `VCMP.E.F32 sD,#0` (patrón `0x0EB50AC0`; sólo tenía `0x0EB50A40`),
+  de modo que las negaciones condicionales se decidían con banderas
+  obsoletas. Se añadió el patrón. Sin sensor el PNG canónico no cambia; con
+  sensor la bola sigue avanzando (`z=16.50 → 9.06` a 40 M) y el framebuffer
+  sigue en `59521/0x7685997C6861998C`, pero no aparece `nearCallback` ni
+  torque por contactos. Sonda retirada; no se ha fijado AABB ni hoja.
+- Comando: `scripts/descap.py ... 0x52DEC 0x52FFC`; sonda
+  `IOS_DUMP_SETAABB2`; `IOS_BREAK_PC=0x429D0` con sensor; `make verificar`;
+  `cdp-ui-draw`; medición interleavada a 30 M.
+- Salida: `SET2 ... prox=0xCBBFB0 f3c=0/1 leaf=0xCBC000`;
+  sin `BREAK` en 0x429D0; `framebuffer pixeles=42038 trama=0x929D18E4F0C0285`
+  sin sensor y `59521/0x7685997C6861998C` con sensor; overhead anterior
+  `2.28/2.33/2.10 s` frente a actual `2.28/2.13/2.25 s` (sin regresión);
+  `make verificar` en verde y `cdp-ui-draw` con `"cambioVisible": true`.
+- Estado: HECHO como corrección de fidelidad adicional, sin resolución del
+  frente de contactos. Sigue abierta la regeneración del par bola/suelo.
+
 ### 2026-11-30 36:45 — Servidor de desarrollo reiniciado en 8766
 - Objetivo: reiniciar el servidor de vista previa del proyecto.
 - Hecho: el primer reinicio siguió el §4 de `AGENTS.md` (puerto fijo 8765) y

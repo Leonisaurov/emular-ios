@@ -128,7 +128,10 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	}
 	// VCMP.F32 sD, #0: la app decide aquí si renderiza la escena 3D y si un
 	// objeto está dentro del frustum. Comparar contra s0 daba banderas falsas.
-	if palabra&0x0FFF0FF0 == 0x0EB50A40 {
+	// VCMP.F32/VCMP.E.F32 sD,#0: el bit 6 distingue VCMP de VCMP.E y
+	// btDbvtBroadphase::setAabb lo usa antes de negar condicionalmente los
+	// extremos del AABB que se pasan a btDbvt::update.
+	if palabra&0x0FFF0FF0 == 0x0EB50A40 || palabra&0x0FFF0FF0 == 0x0EB50AC0 {
 		return nueva(vfpComparaCero, uint8(((palabra>>12)&0xF)*2), 0, 0, 0, 0)
 	}
 	// VMOV.F32 sD, sM, también con condición (vmovgt/vmovmi): la app

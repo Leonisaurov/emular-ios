@@ -4353,6 +4353,31 @@
   visible adicional. Sigue abierto por qué Bullet no conserva el par
   bola/suelo; la meta y la alerta no se disparan.
 
+### 2026-11-30 37:30 — Pares insertados y retirados; filtros correctos
+- Objetivo: averiguar por qué `p8` queda en 0 aunque los AABB solapan y VCMP
+  ya está modelado.
+- Hecho: `btHashedOverlappingPairCache::addOverlappingPair` (0x65E4C) **sí se
+  llama con el proxy de la bola** (`r2=0xCBBFB0`) 15 veces, todas cerca del
+  arranque (paso ≈9.62 M). `removeOverlappingPair` (0x658B4) se llama apenas
+  unos cientos de pasos después con los mismos proxies, y después no vuelve a
+  insertarse. Los filtros no son la causa: `needsBroadphaseCollision`
+  (0x65C48) recibe `g1=1,m1=65535` para el suelo y `g2=1,m2=65535` para la
+  bola, así que la máscara sí pasaría. Tampoco hay `nearCallback` ni torque
+  nativo: `applyTorqueImpulse` sólo se invoca desde nuestro sensor. Con VCMP
+  corregido el caché eleva su capacidad de `0x2` a `0x10`, pero el tamaño
+  efectivo vuelve a 0. No se ha forzado la conservación del par ni tocado
+  filtros/posiciones.
+- Comando: `IOS_BREAK_PC=0x65E4C`, `0x658B4` y `IOS_DUMP_NEED` (sonda
+  temporal retirada) con `IOS_GIRO=10,0` y los flags completos a 30 M;
+  `scripts/descap.py ... 0x65C48 0x65CE0`; `make verificar`; `cdp-ui-draw`.
+- Salida: 15 inserciones con `r2=0xCBBFB0`; retiradas en 9631172–9632118;
+  `NEED ... g1=1 m1=65535 g2=1 m2=65535`; sin `nearCallback`;
+  `make verificar` en verde; `cdp-ui-draw` con `"cambioVisible": true`.
+- Estado: HECHO como delimitación: el fallo está en la retirada/no reinserción
+  del par, no en VCMP ni en los filtros. Siguiente vía concreta: seguir
+  `performDeferredRemoval` (0x52314) y el ciclo de activación de los proxies
+  para explicar por qué el par se retira y no se reinserta; sin fijar pares.
+
 ### 2026-11-30 36:45 — Servidor de desarrollo reiniciado en 8766
 - Objetivo: reiniciar el servidor de vista previa del proyecto.
 - Hecho: el primer reinicio siguió el §4 de `AGENTS.md` (puerto fijo 8765) y

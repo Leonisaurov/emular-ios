@@ -75,6 +75,8 @@ const antes = await evaluar(contar);
 const leerEntrada = `(() => { const m = window.NucleoMotor;
   return m && m.entrada ? JSON.parse(m.entrada()) : null; })()`;
 const entradaAntes = await evaluar(leerEntrada);
+const bolaAntes = await evaluar(`(() => { const m = window.NucleoMotor;
+  return m && m.bola ? JSON.parse(m.bola()) : null; })()`);
 const rect = await evaluar(`(() => { const c = document.getElementById('phone-frame');
   c.scrollIntoView({ block: 'center', inline: 'center' });
   const r = c.getBoundingClientRect();
@@ -97,9 +99,14 @@ const texto = await evaluar(`document.getElementById('ipa-estado').textContent`)
 const metInteraccion = await evaluar(`document.getElementById('met-interaccion') ? document.getElementById('met-interaccion').textContent : ''`);
 const log = await evaluar(`document.getElementById('boot-log') ? document.getElementById('boot-log').textContent.slice(-400) : ''`);
 const despuesEstado = await evaluar(`JSON.parse(window.NucleoMotor.estado())`);
+const bolaDespues = await evaluar(`(() => { const m = window.NucleoMotor;
+  return m && m.bola ? JSON.parse(m.bola()) : null; })()`);
 const toqueEntregado = log.includes('[UI] toque');
 const avanzo = despuesEstado.pasos - estado.pasos;
 const cambioVisible = despues.vivos !== antes.vivos;
+const bolaResponde = !!bolaAntes && !!bolaDespues &&
+  (Math.abs(bolaDespues.x - bolaAntes.x) > 0.1 ||
+   Math.abs(bolaDespues.z - bolaAntes.z) > 0.1);
 
 const inclinacionResponde = !!entradaDurante &&
   (Math.abs(entradaDurante.acelX) > 0.5 || Math.abs(entradaDurante.acelY) > 0.5);
@@ -107,11 +114,12 @@ const inclinacionVuelveACero = !!entradaDespues &&
   entradaDespues.acelX === 0 && entradaDespues.acelY === 0;
 console.log(JSON.stringify({
   url, carga, estado, antes, despues, ipaEstado: texto,
-  metInteraccion, entradaAntes, entradaDurante, entradaDespues, marcadorVisible, marcadorDespuesEspera, inclinacionResponde,
-  inclinacionVuelveACero, cambioVisible,
+  metInteraccion, entradaAntes, entradaDurante, entradaDespues, bolaAntes, bolaDespues,
+  marcadorVisible, marcadorDespuesEspera, inclinacionResponde,
+  inclinacionVuelveACero, cambioVisible, bolaResponde,
   toqueEntregado, avanzoPasos: avanzo, bajoPuntero, log: log.slice(-200), errores,
   ok: !!estado && estado.pixeles > 0 && antes.vivos > 0 && toqueEntregado && avanzo > 0 &&
-    inclinacionResponde && inclinacionVuelveACero && marcadorVisible && marcadorDespuesEspera && cambioVisible &&
-    errores.length === 0,
+    inclinacionResponde && inclinacionVuelveACero && marcadorVisible && marcadorDespuesEspera &&
+    cambioVisible && bolaResponde && errores.length === 0,
 }, null, 2));
 ws.close();

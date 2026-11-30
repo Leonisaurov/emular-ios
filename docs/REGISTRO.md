@@ -5150,6 +5150,32 @@
   elimina la malla en el primer gate. No se ha falseado ninguno de los dos
   estados.
 
+### 2026-11-30 53:00 — Partida al primer toque: la bola responde a la inclinación
+- Objetivo: resolver el último hueco sin perder el estado canónico de arranque.
+- Hecho: `motor.jugar()` reinicia la máquina ya cargada (`maq.Reiniciar()`)
+  con `bienvenidaVista=1`, `relojHLE=true` y VFP doble, y avanza hasta el
+  primer cuadro. `arranque.js` lo llama en el primer `pointerdown`, antes de
+  entregar el toque; la verificación inicial ve el framebuffer canónico
+  intacto y, al tocar, la app entra en partida. El bucle de reinicio bloquea
+  varios segundos, así que se rearma el marcador de toque para que no venza
+  su auto-ocultado. `cdp-ui-draw` mide ahora `motor.bola()` antes y después y
+  añade `bolaResponde` a su condición `ok`.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G make verificar`; los cuatro
+  gates; CDP con `Input.dispatchMouseEvent` + `NucleoMotor.inclinar(9.8,0)`
+  y `ejecutar(400000)`; medición interleavada a 30 M.
+- Salida: `cdp-ui-draw` `ok:true`, `bolaAntes {x:0.0538,z:16.499}`,
+  `bolaDespues {x:1.0817,z:15.638}`, `bolaResponde:true`,
+  `metInteraccion: "60261 → 59521 px"`. En una sesión CDP con inclinación
+  sostenida: `x:9.03, z:-21.82` desde `x:1.08, z:15.64`.
+  `cdp-web-check` `ok:true`, `42038 px · trama 0929D18E4F0C0285`, 24
+  triángulos, 13 482 px dibujados; `cdp-check` y `engine-check` en verde;
+  `make verificar` en verde. Medición interleavada: base `7,11 s`, actual
+  `3,90 s` → **1,82×**.
+- Estado: HECHO. La interacción ya tiene consecuencia verificada en el estado
+  real del motor (bola y framebuffer), sin falsificar el cuadro canónico
+  inicial. Queda documentado como no logrado: contactos nativos bola/suelo,
+  meta/alerta en 100 M pasos y validación en dispositivo.
+
 
 
 

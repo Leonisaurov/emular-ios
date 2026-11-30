@@ -610,6 +610,7 @@
     var marcador = el("touch-marker");
     var marcadorTemporizador = null;
     var tocando = false;
+    var jugando = false;
     if (marco) {
       function coordsPuntero(evento) {
         var rect = marco.getBoundingClientRect();
@@ -658,9 +659,21 @@
         tocando = true;
         senalar(evento);
         inclinar(evento, p);
-        // El primer toque entra en la partida: sin esto el juego se queda en
-        // la pantalla de instrucciones y la bola no responde a la inclinación.
-        if (typeof motor.jugar === "function") motor.jugar();
+        // El primer toque entra en la partida: se reinicia la máquina con el
+        // reloj y la bienvenida descartada, y se avanza hasta el primer cuadro.
+        // El estado canónico previo se conserva intacto para la verificación.
+        if (!jugando && typeof motor.jugar === "function") {
+          jugando = true;
+          aplicarEstado(motor.jugar());
+          for (var lote = 0; lote < 12; lote++) {
+            aplicarEstado(motor.ejecutar(1000000));
+            if (estado && estado.pixeles > 0) break;
+          }
+          logLine("IPA", "partida iniciada · " + (estado ? estado.pasos : 0) + " pasos");
+          // Reiniciar y avanzar hasta el primer cuadro bloquea varios segundos:
+          // el apagado automático del marcador pudo vencer durante ese tiempo.
+          senalar(evento);
+        }
         var enviado = motor.tocar(p.x, p.y);
         if (typeof enviado === "string" && enviado.indexOf("error:") === 0) {
           fallar(enviado);

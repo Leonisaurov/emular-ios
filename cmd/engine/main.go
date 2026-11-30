@@ -310,13 +310,18 @@ func main() {
 		}
 		return string(datos)
 	}))
-	// jugar entra en la partida: descarta la pantalla de instrucciones y
-	// arranca el reloj del juego. Se llama al primer toque del usuario, no al
-	// arrancar, para conservar el cuadro canónico y su malla visible.
+	// jugar entra en la partida: reinicia la máquina ya cargada con el reloj
+	// HLE y la bienvenida descartada, que es el estado en que el juego acepta
+	// la inclinación. Se llama al primer toque, no al arrancar, para conservar
+	// el cuadro canónico y su malla durante la verificación inicial.
 	motor.Set("jugar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		maquina.MarcarBienvenidaVista()
 		maquina.ActivarReloj()
-		return "jugando"
+		cpu.ActivarVFPDoble()
+		if err := maq.Reiniciar(); err != nil {
+			return "error: " + err.Error()
+		}
+		return estado()
 	}))
 	motor.Set("reiniciar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		if err := maq.Reiniciar(); err != nil {

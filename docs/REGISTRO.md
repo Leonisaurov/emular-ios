@@ -10,9 +10,11 @@
   8–12 del 2026-11-30 (aristas precalculadas, deduplicación de triángulos,
   reutilización de cuadro idéntico, guardia única de sondas y caché de spans).
   La web sirve y pinta el framebuffer 3D real. El toque se encola y se entrega
-  a la app en un límite seguro, y el puntero mueve el acelerómetro emulado:
-  la app cambia `showed_welcome` y la bola avanza, pero la imagen sigue siendo
-  la canónica 42038 porque la velocidad se vuelve NaN (frente abierto).
+  a la app en un límite seguro; el puntero mueve el acelerómetro y el
+  giroscopio emulados. Por defecto el estado canónico sigue siendo
+  `42038/0x929D18E4F0C0285`, y con interacción el framebuffer cambia
+  (`59521/0x7685997C6861998C` en el arnés, 47567 píxeles en la web) mientras
+  la bola sigue avanzando sin NaN. `cdp-ui-draw.mjs` verifica `cambioVisible`.
 - **Avance 2026-11-29 09:30**: perfil estacionario (11 M pasos) mostró el
   71 % del tiempo en `triangulo` + FNV del framebuffer. Se diferiron las
   métricas derivadas hasta su observación, se cambió el rasterizado a spans

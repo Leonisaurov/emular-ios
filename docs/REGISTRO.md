@@ -5818,6 +5818,24 @@
   0x538C0 para ver qué pares se apilan y por qué nunca llega el par
   hoja-bola.
 
+### 2026-11-30 80:00 — Pares comparados: puertas sí, bola no
+- Hecho: `setAabb` llama a `collideTTpersistentStack` en 0x53104/0x5311C
+  con `r2=[proxy+0x30]`, es decir el **nodo hoja**, no el proxy. El nodo
+  de la bola es `0xCBC000` (dato `+0x24=0xCBBFB0`). Registrando los pares
+  que llegan a `Intersect` (0x538C0) se ven nodos de puertas
+  (`0xCB6760`, `0xCB6CC0`, `0xCB71F0`, …) contra nodos internos estáticos
+  (`0xCDAE20`, `0xCB67A0`, `0xCB6D00`, …), pero **ningún par con
+  `0xCBC000` ni con `0xCDB060`**. El `stage` medido es `ball=1, door=1,
+  floor1=2`, así que la bola no está en el conjunto fijo. Queda acotado al
+  argumento `r2` que `setAabb` pasa a TT para la bola. Sondas revertidas.
+- Comando: `IOS_DUMP_PAIR2=1 ... | grep -E 'PAIRN|STAGE|PROC2'`;
+  `scripts/descap.py ... 0x530E0 0x53130`; `make verificar`.
+- Salida: `PAIRN ... n1=0xCB6760 …` (puertas), sin `n1=0xCBC000`;
+  `STAGE ball=1 door=1 floor1=2`; `make verificar` en verde.
+- Estado: HECHO. Siguiente vía: instrumentar en 0x53104/0x5311C los
+  argumentos `r0,r1,r2` del TT para la bola y comprobar qué raíz/nodo se
+  pasa cuando su proxy `stage=1`.
+
 
 
 

@@ -5836,6 +5836,23 @@
   argumentos `r0,r1,r2` del TT para la bola y comprobar qué raíz/nodo se
   pasa cuando su proxy `stage=1`.
 
+### 2026-11-30 81:00 — El recorrido sí recibe la bola y el root estático
+- Hecho: en `0x53104/0x5311C` los argumentos para la bola son:
+  `r0=0x4D7F40` (árbol fijo), `r1=0xCDAE20` (su root), `r2=0xCBC000`
+  (nodo de la bola), `r3=collider`; y en `0x5311C`
+  `r0=0x4D7F18` (árbol dinámico), `r1=0xCB67A0`, `r2=0xCBC000`.
+  El `stage` de la bola alterna 0/1 y no 2. Por tanto el recorrido
+  dinámico→fijo **se invoca correctamente** con la bola y el root
+  estático; el fallo está dentro de `collideTTpersistentStack`
+  (0x537B8), no en los argumentos ni en `setAabb`. Sondas revertidas.
+- Comando: `IOS_DUMP_ARGS=1 ... | grep ARGS`;
+  `scripts/descap.py ... 0x530E0 0x53130`; `make verificar`.
+- Salida: `ARGS paso=9778743 pc=0x53104 r0=0x4D7F40 r1=0xCDAE20
+  r2=0xCBC000 r3=0x4125AF8 stage=0`; `make verificar` en verde.
+- Estado: HECHO con argumentos descartados. Siguiente vía: instrumentar el
+  helper `0x5374C` y la pila de `collideTTpersistentStack` para ver qué
+  comparaciones recibe el nodo `0xCBC000` y dónde se descarta.
+
 
 
 

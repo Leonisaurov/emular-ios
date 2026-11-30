@@ -5982,6 +5982,25 @@
   cerrado. Siguiente vía: repetir el registro de `Intersect` tras el fix
   para ver si ya devuelve 1 y si el par llega a `Process`/manifold.
 
+### 2026-11-30 88:00 — Tras el fix VFP cambian nodos/direcciones; sondas antiguas no aplican
+- Hecho: repetido el registro de `Intersect` (0x538C4) para
+  `root=0xCDAE20, ball=0xCBC000`, **ya no aparece el par**: el recorrido
+  desciende antes de compararlos directamente. Tampoco aparece
+  `Process` con esos nodos. La corrección de `VCMP` cambió el parseo de
+  recursos (malla 24→760 triángulos), así que las direcciones y la forma
+  del árbol ya no son las mismas que antes del fix; las sondas con
+  direcciones fijas (`0xCDAE20`, `0xCDB060`, `0xCBC000`) quedan obsoletas.
+  El estado verificado sigue siendo: framebuffer canónico
+  `42038/0x929D18E4F0C0285`, malla 760 triángulos, gates verdes.
+- Comando: `IOS_DUMP_RET2=1 ... | grep -E 'RET2|PROC3'`;
+  `make verificar`; `node scripts/cdp-web-check.mjs`.
+- Salida: sin `RET2`/`PROC3`; `42038 px`, `760 triángulos`,
+  `dibujados=94460`; gates `ok:true`; `make verificar` en verde.
+- Estado: HECHO con la corrección VFP consolidada. Siguiente vía:
+  re-identificar las direcciones de `Sphere003`, `floor1`, su root y sus
+  hojas **después** del fix VFP, y repetir con ellas el registro de
+  `Intersect`/`Process`/manifold.
+
 
 
 

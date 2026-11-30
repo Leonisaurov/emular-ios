@@ -47,13 +47,15 @@
   `z≈7.3` de 16 a 20 M) en vez de caer a `-266`. El framebuffer canónico
   sigue `42038/0x929D18E4F0C0285` y el coste medido no sube
   (2,00 s de media a 30 M frente a 1,99 s). Detalle y comandos al final.
-- **Bloqueo**: la ruta natural de fin de nivel exige llegar a `door1`
-  `(137.4,-79.3,12.0)`, que está **6.8 unidades por encima** de la cara
-  superior de `floor1` (`z=5.21`) y más allá de su borde `x=143`; hay que
-  recorrer la pista (rampas), no una recta. Con giro nativo inyectado la
-  bola se acerca (`y=-80.7` a 48 M) pero se sale del suelo antes de la
-  puerta, y `show_alert` no cambia sin el enganche HLE. No se afirma
-  emulación completa ni validación en dispositivo.
+- **Bloqueo**: la alerta natural no se demuestra aunque la bola llegue a
+  la vertical de `door1` (`(135.0,-79.9,29.1)` a 48 M con control de giro
+  en lazo cerrado): antes aparece un crash real del emulador en
+  `btDbvtBroadphase::collide` (0x52C7C) porque el par de la caché tiene el
+  `proxy1` inválido (lectura fuera de rango, `pasos=39497657`). Con
+  `IOS_BADPTR_ZERO=1` la ejecución sigue hasta 60 M y `show_alert` no
+  cambia. Siguiente vía: instrumentar `destroyProxy` y la limpieza de
+  pares tras un respawn. No se afirma emulación completa ni validación en
+  dispositivo.
 - **Optimización 2026-11-30 92:00**: `motor.paso()` llamaba
   `maquina.Instantanea()` en cada paso (formatea 16 registros, desensambla
   y crea dos mapas); ahora usa `maquina.Terminada()`. Medido por CDP:
@@ -6188,6 +6190,39 @@
   cara de `floor1` y llegar exige recorrer la pista (rampas incluidas).
   Siguiente vía: mapear la pista objeto a objeto (ramp1/ramp2/floor2-4)
   y construir una secuencia de giro por tramos que suba hasta `door1`.
+
+### 2026-11-30 94:00 — Controlador de giro llega a door1; crash de la caché de pares
+- Objetivo: llevar la bola hasta `door1` sin el enganche HLE y ver la
+  alerta natural.
+- Hecho: (1) En vez de una secuencia a ciegas se cerró el lazo: cada
+  200.000 pasos se lee la posición real de la bola (0xCB45A4) y se fija
+  `GiroX/GiroY` proporcional a la dirección hacia `door1`. Con ganancia
+  0,10 la bola recorre la pista y llega a **`(135.0, -79.9, 29.1)`** a
+  48 M pasos, es decir, a la vertical de la puerta
+  (`137.36,-79.29,11.98`). (2) Al acercarse se produce un **crash real
+  del emulador** en `btDbvtBroadphase::collide` (0x52C7C,
+  `ldr r1,[r3,#0x30]`): el par de la caché tiene un `proxy1` inválido y
+  la lectura sale de rango (`pasos=39497657`). El mismo crash aparece a
+  55 M con el guiado cortado a 38 M, así que no lo provoca la puerta ni
+  el impulso HLE, sino el movimiento largo (altas/bajas de proxies por
+  respawns). Sin guiado la bola se queda quieta y la ejecución llega a
+  60 M sin error. (3) Con `IOS_BADPTR_ZERO=1` (lectura mala tolerada) la
+  ejecución continúa hasta 60 M y la bola se mantiene sobre la puerta,
+  pero `show_alert` (0xBDC00) **no cambia**: la alerta natural sigue sin
+  dispararse.
+- Comando: `IOS_AUTOGIRO=0.10 IOS_WATCH_ADDR=0xBDC00 ... build/ipaejecutar
+  ipa 60000000 | grep -E 'BALLF|WATCH|pasos='`; `IOS_BADPTR_ZERO=1 ...`;
+  `descap 0x52C50 0x52CA0`.
+- Salida: `BALLF paso=48000000 loc=134.967239,-79.900536,29.140005`;
+  `pasos=39497657 pc=0x00052C7C opcode=0xE5931030
+  simbolo=__ZN16btDbvtBroadphase7collideEP12btDispatcher
+  error=acceso a memoria fuera de rango`; con BADPTR: `pasos=59999999
+  ... estado=pausado error=` y ninguna línea `WATCH`.
+- Estado: BLOQUEADO por el crash de la caché de pares. Siguiente vía:
+  instrumentar `btDbvtBroadphase::destroyProxy` y la limpieza de pares
+  (`btHashedOverlappingPairCache::removeOverlappingPair`) para ver por qué
+  queda un par con `proxy1` inválido tras un respawn, corregirlo y repetir
+  el guiado hasta la puerta.
 
 
 

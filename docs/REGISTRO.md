@@ -5637,6 +5637,30 @@
   y si cambia al entrar en un nivel jugable (grupo 2 incluido), en vez de
   modificarla a mano.
 
+### 2026-11-30 71:00 — Corrección: el filtro no excluye los suelos; no entran al broadphase
+- Hecho: el `BREAK` en `addCollisionObject` (0x44590) desmiente la
+  conclusión anterior: la bola recibe `r2=1, r3=0xFFFFFFFF` (grupo 1,
+  máscara completa) y `floor1` `r2=2, r3=0xFFFFFFFD` (grupo 2). En Bullet
+  `(group0 & mask1) && (group1 & mask0)` = `(1 & 0xFFFFFFFD) &&
+  (2 & 0xFFFFFFFF)` = `1 && 2` → **el filtro sí permite** el par. El
+  problema es otro: el volcado de todas las altas de pares después de
+  10 M pasos sólo muestra cuatro pares repetidos —
+  `0xCB6A00/0xCB8960/0xCB8450` (puertas) con la bola y
+  `0xCB79E0/0xCBA840` — y **ningún par con `0xCB93E0` (`floor1`) ni con
+  los demás suelos**. Los suelos están registrados como cuerpos pero no
+  participan en el broadphase. Esa es la causa real del manifold vacío.
+  Sondas revertidas.
+- Comando: `IOS_BREAK_PC=0x44590 ... | grep BREAK`; `IOS_DUMP_PAIRS=1 ...
+  | grep '^PAIR'`; `make verificar`.
+- Salida: `BREAK ... r1=0xCBBD90 r2=0x1 r3=0xFFFFFFFF` (bola);
+  `BREAK ... r1=0xCB93E0 r2=0x2 r3=0xFFFFFFFD` (floor1);
+  `PAIR paso=10030614 b1=0xCB6A00 t1=3 b2=0xCBBD90 t2=19` y sólo cuatro
+  pares distintos; `make verificar` en verde.
+- Estado: HECHO con la causa corregida: los suelos no entran al broadphase,
+  no es la máscara. Siguiente vía: instrumentar `btDbvtBroadphase`
+  (0x65E4C addOverlappingPair, 0x51F30 resetPool, `m_deferedcollide`) para
+  ver por qué los proxies estáticos no se emparejan.
+
 
 
 

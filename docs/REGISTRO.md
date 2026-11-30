@@ -5373,6 +5373,35 @@
   temporizador de nivel y siguen sin aparecer contactos nativos ni meta
   visible en el navegador.
 
+### 2026-11-30 60:00 — Ventana de _level_time y enganche nativo automático
+- Objetivo: hacer que la web alcance la rama 0xDEDC y dispare la alerta.
+- Hecho: el watch del arnés muestra que `_level_time` es >0 sólo unos pocos
+  pasos de cada ~240 k: `9839036: 0→0x418937`, `9839037: 0x418937→999`,
+  `9839043: 999→0`. Sondear `motor.meta()` desde JavaScript cada 300 k pasos
+  pierde esa ventana casi siempre, aunque el temporizador sí se active.
+  La rama se decide en `0xDE90` con `r5=0xAFF64`, `val=0` (idéntico en web),
+  y la comparación de `0xDED4` decide si se escribe 999. Se añadió un
+  enganche `ActivarMetaAuto()` que, dentro de `Paso`, invoca
+  `level_end_check` (0x9CC8) en cuanto `_level_time>0` y la bola está en la
+  ventana de meta, preservando el marco igual que el giroscopio. También se
+  replicó en la web la secuencia del arnés (24 pasos + `reiniciar()` antes
+  del bucle). Con todo eso la web sigue con `tiempoNivel()="0,0,0"` y
+  `alerta()="0"` a 19,6 M pasos, mientras el arnés con las mismas flags sí
+  produce la alerta 7. Queda acotado: la diferencia no es la ventana de
+  muestreo ni las flags, sino que el flujo web no ejecuta la rama de
+  `templateRender` que escribe el temporizador. No se ha escrito el valor a
+  mano para no inventar el estado del juego.
+- Comando: `IOS_WATCH_ADDR=0xAFFBC ... | grep '^WATCH'`;
+  `IOS_DUMP_RAMA=1 ... | grep '^RAMA'`; CDP con
+  `NucleoMotor.tiempoNivel()`, `alerta()` y `meta()`; `make verificar`.
+- Salida: watch `de=0x0 a=0x418937`, `a=0x3E7`, `a=0x0`;
+  `RAMA ... r5=0xAFF64 val=0`; web `tiempo="0,0,0" alerta="0"`,
+  `meta()` → `sin-tiempo`; gates verdes.
+- Estado: HECHO con el enganche nativo implementado pero sin efecto en la
+  web. Siguiente vía concreta: instrumentar dentro de wasm la ejecución de
+  `templateRender` en 0xDE78/0xDE90 para comparar el valor calculado en
+  0xDED4 contra el del arnés. No se afirma emulación completa.
+
 
 
 

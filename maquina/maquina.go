@@ -194,18 +194,21 @@ type Maquina struct {
 		cpsr       uint32
 		thumb      bool
 	}
-	pilaEvento       uint32        // región de pila propia para el evento
-	pilaMarcos       []marcoEvento // marcos de eventos anidados (acelerómetro)
-	llamada          *marcoLlamada // llamada nativa síncrona en curso
-	ultimoImpulso    uint64        // paso del último impulso entregado por el sensor
-	heap             uint32        // asignador bump para _malloc
-	UltimoError      string
-	terminada        bool
-	ToquesUIKit      bool
-	tocoPendiente    bool // toque en cola hasta un límite seguro del bucle
-	colaToqueX       float32
-	colaToqueY       float32
-	TocX, TocY       float32 // coordenadas del toque UIKit entregado por la UI
+	pilaEvento    uint32        // región de pila propia para el evento
+	pilaMarcos    []marcoEvento // marcos de eventos anidados (acelerómetro)
+	llamada       *marcoLlamada // llamada nativa síncrona en curso
+	ultimoImpulso uint64        // paso del último impulso entregado por el sensor
+	heap          uint32        // asignador bump para _malloc
+	UltimoError   string
+	terminada     bool
+	ToquesUIKit   bool
+	tocoPendiente bool // toque en cola hasta un límite seguro del bucle
+	colaToqueX    float32
+	colaToqueY    float32
+	TocX, TocY    float32 // coordenadas del toque UIKit entregado por la UI
+	metaAuto      bool    // entregar la ruta nativa de meta cuando el reloj de nivel está activo
+	metaHecha     bool
+
 	AcelX, AcelY     float32 // vector del acelerómetro entregado a la app
 	GiroX, GiroY     float32 // velocidad angular del sensor de dispositivo emulado
 	IndicesSiguiente uint32  // asignador de buffers de índices del nivel
@@ -485,6 +488,7 @@ func (m *Maquina) Reiniciar() error {
 	// Se reaplica la imagen ya interpretada para no depender del JSON original.
 	tamano := m.Memoria.Tamano()
 	m.pilaMarcos = nil
+	m.metaHecha = false
 	m.reiniciarEstado(tamano)
 	cargador := &loader.Cargador{}
 	if err := cargador.Aplicar(m.Imagen, m.Memoria, m.Diag); err != nil {
@@ -567,6 +571,19 @@ func (m *Maquina) Paso() error {
 		m.UltimoError = err.Error()
 		m.Estado = core.Error
 		return err
+	}
+	if m.metaAuto && !m.metaHecha && m.llamada == nil &&
+		m.Memoria.Tamano() > 0x100000 && m.Memoria.Leer32(0xAFFBC) > 0 {
+		loc := uint32(0xCB45A4)
+		x := math.Float32frombits(m.Memoria.Leer32(loc))
+		y := math.Float32frombits(m.Memoria.Leer32(loc + 4))
+		if x >= -69 && x <= 69 && y >= -69 && y <= 69 {
+			if m.llamarNativoSinEvento(0x9CC8,
+				m.Memoria.Leer32(loc), m.Memoria.Leer32(loc+4)) {
+				m.metaHecha = true
+				m.Diag.Evento("hle", "meta nativa entregada con _level_time activo")
+			}
+		}
 	}
 	// El temporizador HLE entrega el callback de acelerómetro en un límite
 	// de paso, con continuación preservada: no se interrumpe ningún marco.

@@ -70,6 +70,11 @@ var (
 // avanza de estado y la bola permanece en la pantalla de instrucciones.
 func ActivarReloj() { relojHLE = true }
 
+// ActivarMetaAuto conecta la ruta nativa level_end_check (0x9CC8) con el
+// instante en que el propio juego activa _level_time. Esa ventana dura pocos
+// pasos, así que sondearla desde JavaScript la pierde casi siempre.
+func (m *Maquina) ActivarMetaAuto() { m.metaAuto = true; m.metaHecha = false }
+
 const svcScanf uint32 = 0x303
 const svcVertexGroup uint32 = 0x306
 const svcOvInfo uint32 = 0x307

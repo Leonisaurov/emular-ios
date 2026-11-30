@@ -531,7 +531,14 @@
       var crudo = motor.cargarIPA(aBase64(buffer));
       var respuesta = typeof crudo === "string" ? JSON.parse(crudo) : crudo;
       aplicarEstado(typeof crudo === "string" ? crudo : JSON.stringify(crudo));
-      if (modoPartida) logLine("IPA", "modo partida activo desde el arranque");
+      if (modoPartida) {
+        // El arnés ejecuta 24 pasos y reinicia antes del bucle principal;
+        // sin esa secuencia la rama de templateRender que activa
+        // _level_time no se alcanza en la web.
+        aplicarEstado(motor.ejecutar(24));
+        aplicarEstado(motor.reiniciar());
+        logLine("IPA", "modo partida activo desde el arranque");
+      }
       ipaCargada = true;
       ipaRenderActiva = true;
       setText("ipa-estado", nombre + " · " + (respuesta.recursos || 0) + " recursos");

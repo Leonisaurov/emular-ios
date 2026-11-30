@@ -649,7 +649,7 @@
         marcadorTemporizador = setTimeout(function () {
           marcador.hidden = true;
           marcadorTemporizador = null;
-        }, 1500);
+        }, 3000);
       }
       marco.addEventListener("pointerdown", function (evento) {
         if (!motor || motorOcupado || !ipaRenderActiva || typeof motor.tocar !== "function") return;

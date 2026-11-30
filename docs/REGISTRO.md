@@ -4692,6 +4692,32 @@
   visible preservada. La meta/alerta sigue sin dispararse y los contactos
   nativos siguen abiertos.
 
+### 2026-11-30 44:30 — Localizado el origen de VMLS y por qué se descartó
+- Objetivo: averiguar qué código ejecuta `VMLS.F32` y por qué al modelarlo
+  desaparece el cambio visible.
+- Hecho: con un contador temporal de coprocesador se registró cada PC. Los
+  `VMLS.F32` están en `0x3C438/0x3C44C/0x3C460` (`sio2CrossProduct`,
+  `sio2CubicBezier`) y en `0x487B0–0x487FC`
+  (`btQuaternion::operator*`/`inverse`). Al modelarlos, la orientación del
+  cuerpo y el delta de tiempo cambian por completo: la bola pasa de
+  `z=16.4 → 10.97` a `z=16.4 → -220` en 20 M pasos y el toque deja de
+  modificar el framebuffer. La decodificación de registros era correcta
+  (verificado con capstone: `s14,s8,s10` para `0xEE047A45`), así que el
+  efecto es real en la ejecución nativa, no un bug de indexes. Se mantiene
+  revertido para no perder la interacción verificada. El indicador de toque
+  se amplió a 3 s porque con lotes largos el `pointerup` podía llegar tarde.
+- Comando: `IOS_DEBUG_COPROC=1 IOS_VFP_DOUBLE=1 ... | grep COPROC | awk
+  '{print $2,$3}' | sort | uniq -c`; `scripts/simbusca.py` y capstone sobre
+  las direcciones; `make verificar`; `cdp-ui-draw`; `cdp-web-check`.
+- Salida: `308 pc=0x3C460`, `308 pc=0x3C44C`, `308 pc=0x3C438`,
+  `120 pc=0x487B0 … 0x487FC`; `0x0003C424 _sio2CrossProduct`,
+  `0x00048778 __ZmlRK12btQuaternionS1_`; `cdp-ui-draw` con
+  `"metInteraccion": "42038 → 60261 px"`, `"ok": true`;
+  `cdp-web-check` con `"marcadorTrasClics": true`, `"ok": true`.
+- Estado: HECHO con la causa localizada; se conserva la configuración que
+  mantiene el efecto visible. Queda pendiente reproducir la semántica exacta
+  de VMLS sin alterar el flujo, con referencia de dispositivo.
+
 ### 2026-11-30 42:45 — Documentación oficial de SIO2: hallazgos aplicables
 - Objetivo: profundizar en documentación pública legal (sin leer código
   fuente externo) para interpretar la ruta de física del IPA.

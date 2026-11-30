@@ -7043,3 +7043,22 @@
   callback) hasta la llamada que aplica la fuerza, y comprobar el signo y la
   escala. La puerta `cdp-ui-draw` sigue sin exigir `bolaResponde` porque su
   arrastre no reproduce el efecto; queda como información.
+
+### 2026-12-01 02:40 — Cierre del turno: estado real del acelerómetro
+- Verificado con evidencia: el callback `accelerometer:didAccelerate:`
+  (IMP 0x5C20) **se ejecuta** por primera vez y recibe el valor
+  (`ACELSUAVE x=0` con `IOS_ACEL=0,0`; `x=0.59395343` con `0.6,0`; 20
+  callbacks entregados).
+- Medido y **no resuelto**: (a) el consumidor que encuentro en el binario
+  (0x7F78, dentro de `templateRender`) usa el valor solo para el indicador
+  «Accel: +/++/+++» del HUD; (b) cualquier `AcelX ≠ 0` (0.6 o −0.6, 0.6 o 5)
+  produce **el mismo** lanzamiento de la bola hacia arriba (z 7.36 → 51.53,
+  v 184.2) y `AcelY` no hace nada, lo que apunta a que el impulso no viene
+  del valor sino de la propia inyección del evento; (c) con 0.05 y 0.2 la
+  bola no se mueve.
+- Puerta `cdp-ui-draw`: sigue sin exigir `bolaResponde` (su arrastre no
+  reproduce el efecto). `go test ./...` y los cuatro gates en verde.
+- Siguiente vía concreta: instrumentar `applyCentralForce`/`setGravity` y el
+  bucle de `sio2PhysicRender` durante el callback para ver de dónde sale el
+  impulso de 184; y revisar si el `vec3` de aceleración debe entregarse con
+  signo y escala de gravedad (1 g = 9.8) en vez de ±1 g.

@@ -56,9 +56,13 @@
   (`NucleoMotor.contactos()`), leído del manifold real del par bola/suelo
   (`0x157318`): `n=4`, `d0=-1.80` con la bola apoyada en el arnés; `0`
   cuando la bola está en el aire, que es lo correcto.
-- **Bloqueo**: la alerta natural no se alcanza (nivel 0 sin
-  `level_end_check` por diseño; `door1` es una caja sólida; sin transición
-  a `"level1"` en 85 M pasos guiados). No se afirma emulación completa ni
+- **Bloqueo**: la alerta natural no se alcanza y la causa está acotada a
+  **diseño del juego**: el nivel 0 es el «introductory level» (App Store),
+  su bloque de `level_handler` no llama a `level_end_check`, `door1` es una
+  caja sólida, no hay colliders *trigger*, y la app **no lee** el manifold
+  (las 20 cargas de `manifold+0x298` están todas en Bullet, ninguna en el
+  código de juego). Completar un nivel 1+ exige jugar el circuito; no hay
+  referencia pública del recorrido. No se afirma emulación completa ni
   validación en dispositivo.
 - **Optimización 2026-11-30 92:00**: `motor.paso()` llamaba
   `maquina.Instantanea()` en cada paso (formatea 16 registros, desensambla
@@ -6700,6 +6704,28 @@
   0929D18E4F0C0285`; `cdp-check`/`engine-check`/`cdp-ui-draw` verdes.
 - Estado: HECHO. La métrica está disponible para localizar el disparador
   de fin de nivel (qué consulta el manifold), que sigue sin identificarse.
+
+### 2026-11-30 114:00 — La app no consulta el manifold; el nivel 0 es "introductory"
+- Objetivo: ver si el fin de nivel depende de leer el manifold del par.
+- Hecho: se buscó en el binario `getNumContacts` (patrón `ldr r0,[r0,#0x298]; bx lr`): **no existe** como función (está inlinado). Se localizaron las **20** cargas de `[rX,#0x298]` del binario: todas caen en Bullet
+  (`0x3EFB0` refreshContactPoints, `0x42B04` dispatcher, `0x4B908`
+  convex-convex, `0x50064`, `0x50174`, `0x59A68`, `0x65EF0`…), **ninguna**
+  en el rango del código de juego (`0xAxxxx–0xCxxxx`). La referencia
+  pública (App Store y nothinglabs) describe el nivel 0 como
+  **«introductory level»** para practicar: «Practice controlling your
+  marble on the introductory level», y el fin de nivel se define como
+  «Finish the current level in under the goal time», sin recorrido
+  detallado. Encaja con lo medido: el bloque del nivel 0 no llama a
+  `level_end_check` y no hay disparador por contacto ni por manifold.
+- Comando: escaneo del binario (`ldr rX,[rY,#0x298]`), `websearch` de la
+  referencia pública; los cuatro gates CDP.
+- Salida: `cargas de +0x298: 20` con direcciones 0x36984…0x90D0C (ninguna
+  en 0xA0000–0xCFFFF); referencias oficiales citadas. Gates verdes;
+  `42038 px · 0929D18E4F0C0285`.
+- Estado: BLOQUEADO con la causa acotada a diseño del juego: la alerta
+  natural exige completar un nivel real (1+), no el introductorio, y para
+  ello hace falta jugar el circuito. Sin referencia de recorrido no se
+  puede guiar la bola con datos.
 
 
 

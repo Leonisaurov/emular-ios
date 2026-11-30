@@ -120,7 +120,10 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	if palabra&0x0FFF0FF0 == 0x0EB00BC0 {
 		return nueva(vfpAbsoluto64, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
 	}
-	if palabra&0x0FFF0FF0 == 0x0EB40AC0 {
+	// VCMP.F32 sD,sM (bits[7:4]=A) y VCMPE.F32 (bits[7:4]=C). Sin el
+	// primero, btDbvt::Intersect decidía con banderas obsoletas y el
+	// broadphase no insertaba ningún par de colisión.
+	if palabra&0x0FFF0FF0 == 0x0EB40A40 || palabra&0x0FFF0FF0 == 0x0EB40AC0 {
 		return nueva(vfpComparaRegistro, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
 	}
 	// VCMP.F32 sD, #0: la app decide aquí si renderiza la escena 3D y si un

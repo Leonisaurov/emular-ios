@@ -4324,6 +4324,62 @@
   proxies para averiguar por qué no se inserta el par bola/suelo, sin
   cambiar banderas globales ni fijar posiciones.
 
+### 2026-11-30 37:00 — VCMP.F32 sD,sM no estaba modelado
+- Objetivo: instrumentar `btDbvt::Intersect` (0x47234) y el árbol de proxies.
+- Hecho: la sonda `IOS_DUMP_INTERSECT` mostró comparaciones entre el nodo
+  del árbol (`amin=-247.203,-231.004,-7.674 amax=57.09,414.216,36.608`) y el
+  AABB de la bola (`bmin=-0.190,-2.168,9.521 bmax=4.146,2.168,13.857`) que
+  **solapan**, pero la función salía siempre por `0x472B4` (falso). Al volcar
+  banderas en cada salto se vio `s12=0x3CA3D70A s14=0xBFFC6A7F` con
+  `VFPS=0x80000000` (N de una comparación anterior). La causa: el decodificador
+  sólo aceptaba `VCMPE.F32` (`0x0EB40AC0`) y `VCMP.F32 sD,#0`, pero no
+  `VCMP.F32 sD,sM` (`0x0EB40A40`), así que esas instrucciones se ejecutaban
+  como NOP. Se añadió el patrón `0x0EB40A40` al mismo caso
+  `vfpComparaRegistro`. Con el arreglo las banderas cambian correctamente
+  dentro de `Intersect` y el caché de pares aumenta su capacidad de `0x2` a
+  `0x10`, pero el array sigue con tamaño 0 en el muestreo y **no hay
+  `nearCallback` ni torque nativo** (`applyTorqueImpulse` sólo se llama desde
+  nuestro sensor). No se han tocado banderas globales ni posiciones.
+- Comando: sondas temporales `IOS_DUMP_INTERSECT`/`IOS_DUMP_PAIR2` (retiradas);
+  `scripts/descap.py ... 0x47234 0x47330`; `IOS_BREAK_PC=0x429D0` y
+  `0x48DD0`; `make verificar`; `cdp-ui-draw`; medición interleavada a 30 M.
+- Salida: `INTER ... amin=-247.203,... bmin=-0.190,...` con `INTERRES ...
+  pc=0x472B4` antes del arreglo; `PAIRCACHE ... p8=0x0 pC=0x10` después;
+  `framebuffer pixeles=42038 trama=0x929D18E4F0C0285` sin sensor y
+  `59521/0x7685997C6861998C` con sensor. Overhead sin sensor: anterior
+  `2.16/2.20/2.09 s`, actual `2.13/2.02/2.31 s` (sin regresión).
+  `make verificar` en verde; `cdp-ui-draw` con `"cambioVisible": true`.
+- Estado: HECHO como corrección de fidelidad del decodificador, sin cambio
+  visible adicional. Sigue abierto por qué Bullet no conserva el par
+  bola/suelo; la meta y la alerta no se disparan.
+
+### 2026-11-30 36:45 — Servidor de desarrollo reiniciado en 8766
+- Objetivo: reiniciar el servidor de vista previa del proyecto.
+- Hecho: el primer reinicio siguió el §4 de `AGENTS.md` (puerto fijo 8765) y
+  sustituyó un `python3 -m http.server 8765` ajeno; el servidor real es
+  `python3 scripts/servir.py 8766`, autorizado por el usuario y documentado en
+  `docs/REGISTRO.md` (entrada del 2026-11-29 13:40). El usuario confirmó que
+  8766 es el puerto correcto y que levantaba el otro por su cuenta. Al
+  relanzar, `bind` falló con `EADDRINUSE` por un socket en `TIME-WAIT`:
+  `socketserver.TCPServer` no habilita `SO_REUSEADDR`. Se añadió
+  `ServidorReutilizable` con `allow_reuse_address = True` en `scripts/servir.py`.
+  Con el TIME-WAIT aún vivo el reenlazo seguía fallando (el socket anterior no
+  tenía la opción), así que se esperó a que expirara. El usuario pidió matar
+  los servidores ajenos (8799, 8791), lo que se hizo; `ss -tan | grep 8766`
+  quedó vacío y el servidor arrancó a la primera.
+- Comando: `curl -s -o /dev/null -w '%{http_code} %{size_download}\n'
+  http://127.0.0.1:8766/index.html`;
+  `ss -tan | grep 8766`; `kill 413682 413688 417709`;
+  `python3 scripts/servir.py 8766` (background, PID 419477).
+- Salida: antes `000 0` (exit 7) y
+  `OSError: [Errno 98] Address already in use` en
+  `scripts/servir.py:35`; `TIME-WAIT 0 0 127.0.0.1:8766 127.0.0.1:33554`;
+  después `200 31984` y sin socket en TIME-WAIT.
+- Estado: HECHO. Servidor vivo en `http://127.0.0.1:8766/`. La corrección de
+  `scripts/servir.py` evita futuros `EADDRINUSE` al reiniciar este mismo
+  servidor. Queda pendiente volver a pasar `cdp-check.mjs` si se quiere
+  reverificar la UI tras el reinicio.
+
 
 
 

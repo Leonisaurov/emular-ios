@@ -89,9 +89,10 @@
 - **Optimización medida 2026-11-30 111:00**: la instantánea costaba
   **132,8 ms** por llamada (1,9 MB de JSON: 90.000 SVCs, 3.355 símbolos,
   HLE embebido). Con SVCs/mensajes acotados a 64, símbolos y stubs
-  cacheados y `snap.HLE` fuera, queda en **13,6 ms (9,8×)**;
-  `ejecutar(50000)` pasa de **134,4 a 38,1 ms (3,5×)**; el JSON baja a
-  ~120 KB. Framebuffer canónico y cuatro gates intactos.
+  cacheados y `snap.HLE` fuera, queda en **13,6 ms en frío y ~1,1-1,4 ms
+  en caliente** (JSON 59 KB); `ejecutar(50000)` pasa de **134,4 a
+  38,1 ms**. El intento de cachear además el icono dio A/B **nulo** y se
+  revirtió.
 - **Optimización medida 2026-11-30 112:00**: `trama()` (base64+JSON de
   471 KB + `atob` + bucle en JS) tardaba **20-24 ms** por fotograma; ahora
   `tramaEn(Uint8Array)` copia los bytes con `js.CopyBytesToJS` en
@@ -6753,6 +6754,24 @@
 - Estado: HECHO: el contacto está verificado contra la geometría. Queda
   abierto únicamente el disparador de fin de nivel (diseño del juego) y
   la validación en dispositivo.
+
+### 2026-11-30 116:00 — Icono del snapshot: A/B nulo; `estado()` en caliente ~1 ms
+- Objetivo: cachear el icono 32×48 + base64 que se recalcula en cada
+  `estado()`.
+- Hecho: se implementó el cache por huella de cuadro
+  (`cacheIcono`/`cacheIconoHash`) y se midió A/B en la página con el wasm
+  base y el nuevo, caché desactivada, 4 rondas × 8 llamadas. Resultado
+  **no reproducible**: BASE 1,10/7,61/1,37/1,18 ms e ICONO
+  1,07/8,68/1,13/8,09 ms (bimodal, sin mediana estable). El icono no es el
+  coste; se revirtió. De paso se corrigió una cifra del registro: los
+  **13,6 ms** de `estado()` eran la **primera llamada en frío**; en
+  caliente cuesta **~1,1-1,4 ms** (JSON de 59 KB).
+- Comando: `node /data/home/Develop/.tmp/bench-est.mjs URL` con el wasm
+  base y el nuevo alternados; `make verificar`; los cuatro gates.
+- Salida: las ocho medidas de arriba; `largo: 59730` en ambos;
+  framebuffer `42038/0x929D18E4F0C0285`; gates verdes.
+- Estado: HECHO con la optimización descartada. El snapshot ya no es un
+  cuello: ~1 ms en caliente.
 
 
 

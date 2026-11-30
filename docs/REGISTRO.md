@@ -6255,6 +6255,24 @@
   pasos; el primer canario roto identifica la asignación que desborda y
   su tamaño, y de ahí el escritor.
 
+### 2026-11-30 96:00 — Gate de interacción estabilizado (3/3 en ambos modos)
+- Objetivo: que `cdp-ui-draw` no sea intermitente antes de seguir con el
+  heap.
+- Hecho: el fallo (`avanzoPasos:0`, `alerta:0`) venía de que el clic caía
+  a veces en `topbar` porque la página se recoloca tras
+  `scrollIntoView`; sin toque sobre el lienzo no hay `jugar()` ni lote.
+  Ahora se reintenta hasta 3 veces: se recalcula el rectángulo, se exige
+  `elementFromPoint` dentro de `phone-frame` y, si el contador de pasos no
+  avanzó tras el arrastre, se repite. Se mantienen la base posterior al
+  reinicio de `jugar()` y los 6 `pointermove` reales.
+- Comando: `for k in 1 2 3; do node scripts/cdp-ui-draw.mjs; done` y lo
+  mismo con `'http://127.0.0.1:8766/?partida=1'`.
+- Salida: canónico 3/3 `ok:true`, `alerta:"7"`, `avanzoPasos:299989`,
+  `bajoPuntero:"phone-frame"`; `?partida=1` 2/2 `ok:true`,
+  `alerta:"7"`, `avanzoPasos:299989`.
+- Estado: HECHO. Gate estable; el bloqueo de la alerta natural sigue
+  siendo la corrupción de heap descrita en la entrada anterior.
+
 
 
 

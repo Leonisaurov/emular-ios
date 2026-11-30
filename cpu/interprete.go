@@ -175,6 +175,8 @@ func (i *Interpretador) Paso() error {
 		i.ejecutarComparacion(instruccion, pcOperando)
 	case OperacionMUL, OperacionMLA:
 		i.ejecutarMultiplicacion(instruccion, pcOperando)
+	case OperacionMULL:
+		i.ejecutarMultiplicacionLarga(instruccion)
 	case OperacionB, OperacionBL:
 		if i.Thumb && instruccion.Condicion != 0xE && !cumpleCondicion(instruccion.Condicion, i.Registros.CPSR) {
 			break // B<cond> no tomado: cae al avance normal del PC
@@ -434,6 +436,26 @@ func (i *Interpretador) ejecutarMultiplicacion(instr Instruccion, _ uint32) {
 	i.Registros.R[instr.Rd] = valor
 	if instr.ActualizarFlags {
 		i.actualizarNZ(valor) // MUL/MLA no alteran C ni V en ARMv7
+	}
+}
+
+// ejecutarMultiplicacionLarga cubre SMULL/UMULL/SMLAL/UMLAL. La secuencia
+// `smull + asr + sub` es el patrón que usa el compilador para dividir por
+// constantes; sin la mitad alta correcta el cociente sale enorme.
+func (i *Interpretador) ejecutarMultiplicacionLarga(instr Instruccion) {
+	var producto uint64
+	if instr.CampoCPSR&1 != 0 {
+		producto = uint64(i.Registros.R[instr.Rm]) * uint64(i.Registros.R[instr.Rs])
+	} else {
+		producto = uint64(int64(int32(i.Registros.R[instr.Rm])) * int64(int32(i.Registros.R[instr.Rs])))
+	}
+	if instr.CampoCPSR&2 != 0 {
+		producto += uint64(i.Registros.R[instr.Rd])<<32 | uint64(i.Registros.R[instr.Ra])
+	}
+	i.Registros.R[instr.Ra] = uint32(producto)
+	i.Registros.R[instr.Rd] = uint32(producto >> 32)
+	if instr.ActualizarFlags {
+		i.actualizarNZ(i.Registros.R[instr.Rd])
 	}
 }
 

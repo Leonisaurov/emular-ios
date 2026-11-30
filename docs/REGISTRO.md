@@ -37,10 +37,22 @@
   Con todos los flags la ejecución pasó de morir en `sio2ObjectLoad` (17,35 M)
   a llegar a 26 M sin error y a 27,88 M con un frente nuevo en
   `templateRender`; sin flags el PNG sigue 42038. Detalle al final.
-- **Bloqueo**: la app no dispara la alerta de fin de nivel: `BALLF` da
-  `loc=0.196,0,16.484` aunque el cuerpo tiene `vel=8.127607,0,0`, así que la
-  integración no propaga la velocidad al transform. Forzar `_exit` o la
-  posición sería inventar comportamiento.
+- **Avance 2026-11-30 (narrowphase)**: corregidos tres bugs de ISA medidos:
+  `VCMP/VMRS` no fijaban C/V (ya corregido antes), `VLDM/VSTM` y
+  `SMULL/UMULL` **no existían** (se ejecutaban como NOP/genérico) y las
+  operaciones VFP escalares (`vmls`, `vnmul`, `vmla`, `vadd`, `vsub`) tampoco.
+  Con ellas el detector box-box entrega contactos reales: 4 puntos alrededor
+  de la bola (`x∈[-0.05,5.16]`, `y∈[-2.6,2.6]`, `z=3.41`) con profundidad
+  `-0.80`, y la bola **se apoya y rueda despacio** (`z=5.56` a 12 M,
+  `z≈7.3` de 16 a 20 M) en vez de caer a `-266`. El framebuffer canónico
+  sigue `42038/0x929D18E4F0C0285` y el coste medido no sube
+  (2,00 s de media a 30 M frente a 1,99 s). Detalle y comandos al final.
+- **Bloqueo**: la ruta natural de fin de nivel no se ha demostrado sin
+  entrada de jugador: la bola se apoya en la pista cerca del inicio y
+  `show_alert` (0xBDC00) no cambia en 20 M pasos. La alerta 7 solo se ha
+  visto con el enganche HLE `ActivarMetaAuto` (log `meta alcanzada ·
+  alerta 7`); el contador final vuelve a 0 cuando el juego avanza. No se
+  afirma emulación completa ni validación en dispositivo.
 - **Referencia canónica (decisión del usuario 2026-11-30)**: adoptar el estado
   determinista `42038/0x929D18E4F0C0285`, PNG
   `02a26d56120dba78e3b42ab45e32997fb4e4553792f866dd2496117d05b2e74d`,
@@ -6043,6 +6055,56 @@
   instrumentar `btBoxBoxCollisionAlgorithm::processCollision` (0x3ED7C)
   para ver si llama a `result->setPersistentManifold` y por qué no lo
   hace; corregir esa asociación nativa.
+
+### 2026-11-30 91:00 — Tres bugs de ISA: VFP múltiple, SMULL y VFP escalar
+- Objetivo: cerrar la ruta de contacto bola/suelo siguiendo el punto de
+  contacto que el detector nativo construye.
+- Hecho: la lectura `man=0` del registro anterior era del puntero
+  equivocado: `btManifoldResult` es un objeto de pila que se pasa como 5º
+  argumento y `0x3EDB4` hace `str r3,[r6,#4]`. Con la sonda correcta el
+  manifold tiene **2 contactos** y el solver lo recibe
+  (`tiene157318=true`). El problema real estaba en el **punto** de
+  contacto, que salía como `p1+(s1z,p1x,p1x+s1z)`. Tres causas, todas
+  bugs de ISA del intérprete:
+  1. `VLDM/VSTM` (`vldmia r3!, {s12}` en `dBoxBox2`) se ejecutaban como
+     coprocesador NOP: ni cargaban ni hacían writeback. Implementados en
+     `cpu/vfp.go` (forma de una palabra `s` con writeback; el resto de
+     LDC/STC de p10/p11 sigue como observado porque ejecutarlos corrompía
+     el retorno en `sio2ActionLoad`).
+  2. `SMULL/UMULL/SMLAL/UMLAL` no existían: `0xE0C3039C` no casaba con
+     MUL/MLA y el registro alto quedaba igual al bajo. La secuencia
+     `smull+asr+sub` (división por 3) producía `r0=0x5967AF48` y un
+     `ldr` fuera de rango en `dBoxBox2`. Implementados con signo
+     (`U=bit22`), acumulación (`A=bit21`) y flags N/Z (`S=bit20`).
+  3. Las operaciones VFP escalares de tres operandos
+     (`vmls.f32 s14,s18,s22`, `vnmul.f32 s28,s22,s14`, `vmla`, `vadd`,
+     `vsub`) tampoco se decodificaban. Implementadas con
+     `0x0F000F00==0x0E000A00`, `bit4=0` y `opc1<4` (sin ese filtro se
+     tragaban los `MCR/MRC` a p10 y la app dejaba de pintar).
+- Comando: `IOS_DUMP_BOX=1`, `IOS_DUMP_SEP=1`, `IOS_DUMP_DOT=1`,
+  `IOS_DUMP_SP=1` sobre `build/ipaejecutar`; `go test ./cpu/...`;
+  `make verificar`; `cdp-check`, `cdp-web-check`, `cdp-ui-draw`,
+  `engine-check`; 3× `/usr/bin/time` a 30 M.
+- Salida: contactos `CALL pc=0x40BDC v1=(0,0,-1)
+  v2=(4.11,-2.61,3.41) ... depth=-0.8008537` (4 esquinas alrededor de la
+  bola, antes `(51.9,29.6,44.2)`); `BALLF` a 12 M `loc=2.55,0,5.56`, a
+  16–20 M `z≈7.3` (antes `z=-266` a 19 M); framebuffer a 12 M
+  `42038/0x929D18E4F0C0285`; `make verificar` en verde; `cdp-web-check`
+  `ok:true` con `42038 px` y la trama canónica; `cdp-check` `ok:true`;
+  `engine-check` `ok:true`; tiempos 2.00/2.05/1.96 s (media 2.00 s,
+  antes 1.99 s). `go test ./cpu` incluye
+  `TestSMULLDivisionPorConstante`, `TestSMULLNegativo` y
+  `TestVFPVldmiaWriteback`.
+- Estado: HECHO con contacto real y bola apoyada. Queda abierto: la ruta
+  natural de fin de nivel no se demuestra sin entrada (la bola se apoya
+  cerca del inicio y `show_alert` no cambia en 20 M pasos) y en
+  `?partida=1` el contador de pasos retrocede porque `jugar()` restaura
+  la partida guardada (`avanzoPasos=-199990`), así que
+  `cdp-ui-draw.mjs ?partida=1` da `ok:false` aunque el log muestra
+  `meta alcanzada · alerta 7`. Siguiente vía: instrumentar la condición
+  natural de `level_end_check` con la bola ya apoyada (leer
+  `_level_time` y la posición del agujero) y corregir el recorte del
+  punto que aún no coincide con la geometría exacta.
 
 
 

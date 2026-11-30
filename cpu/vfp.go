@@ -15,6 +15,11 @@ var depurarNaN = os.Getenv("IOS_DEBUG_NAN") != ""
 // IOS_VFP_DOUBLE=1 mientras se valida cuál es la referencia correcta.
 var vfpDoble = os.Getenv("IOS_VFP_DOUBLE") == "1"
 
+// vfpMultiple habilita VLDM/VSTM (carga/almacenamiento múltiple de VFP).
+// btBoxBoxDetector los usa para copiar el punto de contacto; sin ellos el
+// punto se construye con el registro VFP anterior.
+var vfpMultiple = os.Getenv("IOS_VFP_MULT") != "0"
+
 // ActivarVFPDoble habilita la ruta doble de VFP para la build web, donde no
 // hay variables de entorno. Sin ella la bola del IPA queda fija en (0,0,16.5)
 // aunque el intérprete avance; con ella el framebuffer canónico se conserva.
@@ -66,6 +71,17 @@ const (
 	vfpSumaVector
 	vfpRestaVector
 	vfpProductoVector
+	vfpCargarMultiple
+	vfpGuardarMultiple
+	// Escalares de tres operandos usados por el detector box-box de Bullet.
+	vfpSumaEscalar
+	vfpRestaEscalar
+	vfpProductoEscalar
+	vfpProductoNegado
+	vfpMlaEscalar
+	vfpMlsEscalar
+	vfpNmlaEscalar
+	vfpNmlsEscalar
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -250,6 +266,64 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 			return nueva(vfpAEntero, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
 		}
 	}
+	// VMLA/VMLS/VNMLA/VNMLS/VMUL/VNMUL/VADD/VSUB.F32 sobre registros s.
+	// dBoxBox2 los usa al recortar el polígono del punto de contacto; sin
+	// ellos el punto sale desplazado y el solver aplica par incorrecto.
+	if palabra&0x0F000F00 == 0x0E000A00 && palabra&(1<<4) == 0 && (palabra>>20)&0xF < 4 {
+		opc1 := (palabra >> 20) & 0xF
+		neg := palabra&(1<<6) != 0
+		var op int
+		switch opc1 {
+		case 0x0:
+			op = vfpMlaEscalar
+			if neg {
+				op = vfpMlsEscalar
+			}
+		case 0x1:
+			op = vfpNmlaEscalar
+			if neg {
+				op = vfpNmlsEscalar
+			}
+		case 0x2:
+			op = vfpProductoEscalar
+			if neg {
+				op = vfpProductoNegado
+			}
+		case 0x3:
+			op = vfpSumaEscalar
+			if neg {
+				op = vfpRestaEscalar
+			}
+		}
+		if op != 0 {
+			vn := uint8(((palabra>>16)&0xF)*2) | uint8(((palabra>>7)&1)<<5)
+			vm := uint8((palabra&0xF)*2) | uint8(((palabra>>5)&1)<<5)
+			return nueva(op, uint8(((palabra>>12)&0xF)*2), vn, vm, 0, 0)
+		}
+	}
+	// VLDM/VSTM (VFP, coprocesador 10/11): `vldmia r3!, {s12}` aparece en el
+	// detector box-box de Bullet al copiar vectores. Sin ella el registro VFP
+	// conserva el valor anterior y el punto de contacto sale desplazado.
+	if vfpMultiple && palabra&0x0E000000 == 0x0C000000 && (palabra>>9)&0x7 == 0x5 && (palabra>>28) != 0xF {
+		sz := (palabra >> 8) & 1
+		n := uint32(palabra & 0xFF)
+		// Sólo la forma que usa btBoxBoxDetector: una palabra `s` con writeback.
+		// El resto de LDC/STC de p10/p11 sigue tratándose como observado (NOP):
+		// ejecutarlos como VFP corrompía el retorno en sio2ActionLoad.
+		if sz == 0 && n == 1 && palabra&(1<<21) != 0 {
+			op := int(vfpCargarMultiple)
+			if palabra&(1<<20) == 0 {
+				op = vfpGuardarMultiple
+			}
+			rm := uint8(0)
+			if palabra&(1<<23) != 0 {
+				rm |= 1 // U: suma al avanzar
+			}
+			rm |= 2 // W: writeback
+			inicio := uint8(((palabra >> 12) & 0xF) * 2)
+			return nueva(op, inicio, uint8((palabra>>16)&0xF), rm, 0, 1)
+		}
+	}
 	// VLDR/VSTR dD, [rN, #off]: la forma doble tiene bits[11:8]=0xB.
 	// Sin esto, `vldr d8,[pc,#...]` del filtro del acelerómetro se ejecutaba
 	// como coprocesador y el literal doble nunca llegaba al banco VFP.
@@ -353,6 +427,29 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 				guardar(instr.Rd+lane, a*b)
 			}
 		}
+	case vfpSumaEscalar, vfpRestaEscalar, vfpProductoEscalar, vfpProductoNegado,
+		vfpMlaEscalar, vfpMlsEscalar, vfpNmlaEscalar, vfpNmlsEscalar:
+		a, b := valor(instr.Rn), valor(instr.Rm)
+		var r float32
+		switch instr.Inmediato {
+		case vfpSumaEscalar:
+			r = a + b
+		case vfpRestaEscalar:
+			r = a - b
+		case vfpProductoEscalar:
+			r = a * b
+		case vfpProductoNegado:
+			r = -(a * b)
+		case vfpMlaEscalar:
+			r = valor(sd) + a*b
+		case vfpMlsEscalar:
+			r = valor(sd) - a*b
+		case vfpNmlaEscalar:
+			r = -(valor(sd) + a*b)
+		case vfpNmlsEscalar:
+			r = -(valor(sd) - a*b)
+		}
+		guardar(sd, r)
 	case vfpSuma, vfpResta, vfpProducto:
 		a, b := valor(instr.Rn), valor(instr.Rm)
 		switch instr.Inmediato {
@@ -482,6 +579,32 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		} else {
 			i.Memoria.Escribir32(dir, i.VF[sd])
 			i.Memoria.Escribir32(dir+4, i.VF[sd+1])
+		}
+	case vfpCargarMultiple, vfpGuardarMultiple:
+		base := i.Registros.R[instr.Rn]
+		n := uint32(instr.Desplazamiento)
+		inc := instr.Rm&1 != 0
+		escribir := instr.Inmediato == vfpGuardarMultiple
+		dir := base
+		if !inc {
+			dir = base - n*4
+		}
+		for k := uint32(0); k < n; k++ {
+			if err := i.comprobarRango(dir+4*k, 4, "vfp-memoria-multiple"); err != nil {
+				return
+			}
+			if escribir {
+				i.Memoria.Escribir32(dir+4*k, i.VF[uint32(instr.Rd)+k])
+			} else {
+				i.VF[uint32(instr.Rd)+k] = i.Memoria.Leer32(dir + 4*k)
+			}
+		}
+		if instr.Rm&2 != 0 {
+			if inc {
+				i.Registros.R[instr.Rn] = base + n*4
+			} else {
+				i.Registros.R[instr.Rn] = dir
+			}
 		}
 	case vfpCargar, vfpGuardar:
 		base := i.Registros.R[instr.Rn]

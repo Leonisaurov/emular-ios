@@ -29,6 +29,7 @@ var nombresOperacion = map[Operacion]string{
 	OperacionTEQ:            "teq",
 	OperacionMUL:            "mul",
 	OperacionMLA:            "mla",
+	OperacionMULL:           "smull",
 	OperacionSVC:            "svc",
 	OperacionCoproc:         "mcr/mrc",
 	OperacionBX:             "bx",

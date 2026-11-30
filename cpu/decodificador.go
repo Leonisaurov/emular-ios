@@ -37,6 +37,7 @@ const (
 	OperacionTEQ
 	OperacionMUL
 	OperacionMLA
+	OperacionMULL
 	// Sistema, saltos de registro y memoria.
 	OperacionSVC
 	OperacionBX
@@ -350,6 +351,37 @@ func decodificarA32(palabra uint32) Instruccion {
 			Rd:        rd,
 			Inmediato: inmediato,
 			Valida:    true,
+		}
+	}
+
+	// SMULL/UMULL/SMLAL/UMLAL: 00001 U A S RdHi RdLo Rs 1001 Rm.
+	// Sin ellos el cociente de una división por constante (secuencia
+	// smull+asr+sub) deja el registro alto igual al bajo y el índice
+	// resultante apunta fuera de la pila.
+	if palabra&0x0F8000F0 == 0x00800090 {
+		hi := uint8((palabra >> 16) & 0xF)
+		lo := uint8((palabra >> 12) & 0xF)
+		if hi == 15 || lo == 15 {
+			return noImplementada(4, "escritura en PC desde multiplicación larga")
+		}
+		marca := uint8(0)
+		if palabra&(1<<22) == 0 {
+			marca |= 1 // U=0: UMULL/UMLAL (sin signo)
+		}
+		if palabra&(1<<21) != 0 {
+			marca |= 2 // A: acumula RdHi:RdLo
+		}
+		return Instruccion{
+			Operacion:       OperacionMULL,
+			Tamano:          4,
+			Condicion:       cond,
+			Rd:              hi,
+			Ra:              lo,
+			Rs:              uint8((palabra >> 8) & 0xF),
+			Rm:              uint8(palabra & 0xF),
+			CampoCPSR:       marca,
+			ActualizarFlags: (palabra>>20)&1 == 1,
+			Valida:          true,
 		}
 	}
 

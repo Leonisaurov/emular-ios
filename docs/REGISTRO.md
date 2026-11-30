@@ -48,13 +48,12 @@
   sigue `42038/0x929D18E4F0C0285` y el coste medido no sube
   (2,00 s de media a 30 M frente a 1,99 s). Detalle y comandos al final.
 - **Bloqueo**: el crash de `btDbvtBroadphase::collide` (0x52C7C) está
-  localizado: la cota del bucle es correcta (3 pares), pero en la segunda
-  pasada el **índice** no se reinicia y sigue en 3, 4, 5
-  (`idx = cont + [broadphase+0x90]`, con `[broadphase+0x90]=3`). Lee
-  fuera de los 3 pares y el índice 5 cae en el canario del heap. Siguiente
-  vía: identificar ese campo de `btDbvtBroadphase` y quién lo escribe, y
-  qué hace `0x9F2BC`. No se afirma emulación completa ni validación en
-  dispositivo.
+  explicado: el índice es `(cont + [broadphase+0x90]) % [obj+4]` vía
+  `___modsi3`, con `[broadphase+0x90]=3` y `[obj+4]=6`, mientras el array
+  de pares tiene capacidad 4 y 3 pares válidos; las lecturas 3-5 se salen
+  y la 5 cae en el canario. Siguiente vía: identificar el objeto cuyo `+4`
+  vale 6 y quién deja `[broadphase+0x90]` en 3. No se afirma emulación
+  completa ni validación en dispositivo.
 - **Optimización 2026-11-30 92:00**: `motor.paso()` llamaba
   `maquina.Instantanea()` en cada paso (formatea 16 registros, desensambla
   y crea dos mapas); ahora usa `maquina.Terminada()`. Medido por CDP:
@@ -6374,6 +6373,26 @@
   segunda pasada y desplaza el índice. Siguiente vía: identificar qué
   campo es `[broadphase+0x90]` (¿`m_stageCount`?) y quién lo escribe,
   además de qué hace `0x9F2BC` con `cont + base`.
+
+### 2026-11-30 101:00 — El callee es `___modsi3`: índice = `(cont + 3) % 6`
+- Objetivo: identificar `0x9F2BC` y el campo `[broadphase+0x90]`.
+- Hecho: `0x9F2BC` es un **stub PLT** (`ldr ip,[pc]; ldr pc,[ip]`) que
+  salta por la GOT `0xAD224`. Leído en runtime, esa entrada vale
+  `0x147028`, que el loader identifica como **`___modsi3`** (el helper de
+  módulo de libgcc), no una función del juego. Por tanto el índice del
+  bucle es
+  `idx = (cont + [broadphase+0x90]) % [obj+4]`, con
+  `[broadphase+0x90] = 3` y `[obj+4] = 6` (deducido de los índices
+  observados 3,4,5 con cont 0,1,2). El array de pares tiene capacidad 4 y
+  3 pares válidos, así que el módulo permite 6 y las lecturas 3-5 se
+  salen: el 5 cae en el canario (0xC5C5C5C5).
+- Comando: `IOS_GOT=1 ... | grep GOT224`; `descap 0x9F2BC 0x9F2C4`;
+  lectura del stub y de la GOT.
+- Salida: `GOT224 valor=0x147028 simbolo=___modsi3`.
+- Estado: BLOQUEADO con el mecanismo exacto (módulo 6 sobre capacidad 4).
+  Siguiente vía: identificar el objeto `[sp+0x20]` cuyo campo `+4` vale 6
+  y por qué debería ser 4 (capacidad de la caché), y quién deja
+  `[broadphase+0x90]` en 3.
 
 
 

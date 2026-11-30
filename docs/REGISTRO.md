@@ -4769,6 +4769,31 @@
   habría que alterar el orden nativo de Bullet, decisión que necesito que
   autorices explícitamente: no dispongo de dispositivo de referencia.
 
+### 2026-11-30 46:00 — Corrección autorizada de broadphase: resultado negativo
+- Objetivo: tras la autorización del usuario, conservar el par bola/suelo
+  hasta el dispatcher y verificar contactos, meta/alerta y hash.
+- Hecho: se probaron dos variantes con sondas temporales: (1) activar
+  `m_deferedcollide` (`[bp+0x99]=1`) después de crear los proxies; (2) saltar
+  la retirada del par de la bola en `collide` (0x52CB0). La variante (1) no
+  cambió el tamaño del caché en el despacho (`size=0x0`). La variante (2) sí
+  hizo aparecer `nearCallback` (0x429D0) a partir del paso 10.043.349, pero
+  **no** generó torque nativo (`applyTorqueImpulse` sigue sin llamarse salvo
+  desde el sensor), no hubo alerta en 60 M pasos y el framebuffer siguió en
+  `42038/0x929D18E4F0C0285`; la bola cayó aún más lejos
+  (`z=16.4 → -1203.7` a 50 M). Es decir, el filtro estrecho no produce
+  puntos de contacto aunque el par llegue al dispatcher. Se revirtieron
+  ambas variantes para conservar el estado verificado (el toque vuelve a
+  cambiar la imagen). No se ha tocado memoria de forma permanente.
+- Comando: `IOS_BROADPHASE_DEFER=1` e `IOS_KEEP_PAIR=1` con flags completos y
+  `IOS_BREAK_PC=0x429D0`/`0x48DD0`/`0x65E4C`; `make verificar`.
+- Salida: `nearCallback` en 10043349 con par conservado; sin
+  `applyTorqueImpulse` nativo; sin `ALERTA`; hash canónico; `make verificar`
+  en verde. Sondas retiradas.
+- Estado: HECHO como vía negativa autorizada y documentada. La causa queda
+  un paso más allá: el dispatcher recibe el par pero el algoritmo de contacto
+  no produce manifold. Siguiente vía: instrumentar `needsResponse` y la
+  selección de algoritmo en `btCollisionDispatcher` para el par bola/suelo.
+
 ### 2026-11-30 42:45 — Documentación oficial de SIO2: hallazgos aplicables
 - Objetivo: profundizar en documentación pública legal (sin leer código
   fuente externo) para interpretar la ruta de física del IPA.

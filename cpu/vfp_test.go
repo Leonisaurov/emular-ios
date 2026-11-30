@@ -69,6 +69,34 @@ func TestVFPAbs(t *testing.T) {
 	}
 }
 
+// VCMP.E.F32 sD,#0 lo usa btDbvtBroadphase::setAabb antes de negar
+// condicionalmente los extremos del AABB. Sin el patrón VCMP.E, VNEGMI se
+// ejecutaba con banderas obsoletas.
+func TestVFPCmpCeroYNegMI(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x200, eventos)
+	programa := []uint32{
+		0xEEB57AC0, // VCMP.E.F32 s14, #0
+		0xEEF1FA10, // VMRS apsr_nzcv, fpscr
+		0x4EB17A47, // VNEGMI.F32 s14, s14
+		0xED817A00, // VSTR s14, [r1]
+	}
+	for pos, palabra := range programa {
+		memoria.Escribir32(uint32(pos)*4, palabra)
+	}
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	i.VF[14] = math.Float32bits(-3.5)
+	i.Registros.R[1] = 0x100
+	for paso := 0; paso < len(programa); paso++ {
+		if err := i.Paso(); err != nil {
+			t.Fatalf("Paso %d: %v", paso, err)
+		}
+	}
+	if obtenido := memoria.Leer32(0x100); obtenido != math.Float32bits(3.5) {
+		t.Fatalf("VNEGMI s14 = 0x%08X, esperado 0x%08X", obtenido, math.Float32bits(3.5))
+	}
+}
+
 func TestVFPCmpVMRSYMovARM(t *testing.T) {
 	// VCMP.F32 s10,#0 + VMRS APSR_nzcv,FPSCR debe reflejar Z en CPSR.
 	eventos := &core.RegistroEventos{}

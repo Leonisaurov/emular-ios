@@ -4476,6 +4476,28 @@
 - Estado: HECHO como corrección de fidelidad adicional, sin resolución del
   frente de contactos. Sigue abierta la regeneración del par bola/suelo.
 
+### 2026-11-30 40:00 — Etapa del proxy y test de regresión VFP
+- Objetivo: interpretar el campo `[proxy+0x3c]` que decide la rama de
+  `setAabb` y blindar la instrucción corregida.
+- Hecho: el desensamblado de 0x53070–0x5307C muestra que
+  `[proxy+0x3c] = [broadphase+0x68]`, un contador que `collide` alterna (0/1)
+  en cada vuelta para el doble búfer de conjuntos del broadphase. Por eso el
+  proxy de la bola mostraba `f3c=0/1` alternos: no es un tipo de forma ni un
+  flag de error, y la rama `==2` de `setAabb` es la de inserción inicial en
+  el conjunto activo. No se ha modificado ese mecanismo. Se añadió el test
+  `TestVFPCmpCeroYNegMI` con la secuencia real `VCMP.E.F32 s14,#0` → `VMRS` →
+  `VNEGMI.F32 s14,s14` → `VSTR`, que fallaba con banderas obsoletas antes del
+  patrón `0x0EB50AC0`.
+- Comando: `scripts/descap.py ... 0x52FFC 0x53080`;
+  `tcr ... go test -p 1 ./cpu/ -run 'TestVFPCmpCeroYNegMI|TestVFPAbs' -v`;
+  `make verificar`; `cdp-ui-draw`.
+- Salida: `--- PASS: TestVFPAbs`, `--- PASS: TestVFPCmpCeroYNegMI`,
+  `ok nucleo/cpu 0.004s`; `make verificar` en verde; `cdp-ui-draw` con
+  `"cambioVisible": true, "ok": true`.
+- Estado: HECHO como comprensión del mecanismo y protección contra regresión.
+  La regeneración del par bola/suelo y los contactos nativos siguen abiertos;
+  no se afirma emulación completa.
+
 ### 2026-11-30 36:45 — Servidor de desarrollo reiniciado en 8766
 - Objetivo: reiniciar el servidor de vista previa del proyecto.
 - Hecho: el primer reinicio siguió el §4 de `AGENTS.md` (puerto fijo 8765) y

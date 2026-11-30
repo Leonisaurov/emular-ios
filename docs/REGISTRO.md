@@ -5613,6 +5613,30 @@
   vía: instrumentar los pares después del reinicio (paso > 9,85 M) para ver
   si el par bola/`floor1` se crea y por qué el manifold sigue vacío.
 
+### 2026-11-30 70:00 — El filtro de grupos excluye los suelos
+- Objetivo: comprobar si el par bola/`floor1` se crea tras el reinicio.
+- Hecho: el `btCollisionObject` de `floor1` es `0xCB93E0` (encontrado por
+  su `userPointer 0xB9630C`). Entre 9,5 M y 13 M pasos **no aparece ningún
+  par que involucre a `0xCB93E0`**; la bola sólo empareja con
+  `0xCB6A00`, `0xCB8960`, `0xCB8450` (puertas, grupo 1), cuyos AABB están
+  lejos. El volcado de `addCollisionObject` (0x44590) da los filtros:
+  bola `g=1 m=0xFFFFFFFD`, suelos/rampas `g=2 m=0xFFFFFFFD`, puertas
+  `g=1 m=0xFFFFFFFF`. En Bullet, `(group0 & mask1) && (group1 & mask0)`:
+  la máscara de la bola `...FD` no tiene el bit 1, así que **excluye el
+  grupo 2** y ningún suelo puede emparejarse con ella. Esa es la causa
+  directa del manifold vacío en el menú: no es el reloj, ni el transform,
+  ni el narrowphase. Sondas revertidas.
+- Comando: `IOS_DUMP_PAIRS=1 ... | grep '^PAIR\|^GROUP\|^FLOORBODY'`;
+  `IOS_BREAK_PC=0x36CD0 ... | grep floor1`; `make verificar`.
+- Salida: `FLOORBODY body=0xCB93E0 off=0xE4`;
+  `GROUP body=0xCBBD90 g=1 m=4294967293`;
+  `GROUP body=0xCB93E0 g=2 m=4294967293`; sin pares de `0xCB93E0`;
+  `make verificar` en verde.
+- Estado: HECHO con la causa del no-contacto localizada en el filtro de
+  grupos. Siguiente vía: instrumentar dónde se fija la máscara de la bola
+  y si cambia al entrar en un nivel jugable (grupo 2 incluido), en vez de
+  modificarla a mano.
+
 
 
 

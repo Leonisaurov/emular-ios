@@ -241,426 +241,138 @@ func main() {
 	pcEnPila := 0
 	spPrev := m.Registros.R[13]
 	spInicial := m.Registros.R[13]
+	// Todas las sondas comparten una sola guardia: sin ella el arnés ejecuta
+	// unas ochenta comparaciones por paso aunque no haya ninguna activa.
+	haySondas := depurarLoop || dbgEvery || dbgPath || dbgCond || dbgGet ||
+		dbgRes || dbgR4 || dbgGetEntry || dbgCall || dbgAcc || dbgTbl ||
+		dbgCmp || dbgDiv || dbgStep || dbgBody || dbgSrc || dbgBadPtr ||
+		dbgFinish || dbgName || dbgReloj || dbgStart || dbgPredict ||
+		dbgVf14 || dbgGuard || dbgNan || dbgXform || dbgMotion ||
+		depurarBola || verColores || accion != "" || tocCada > 0 ||
+		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
+		pasoScanTexto != ""
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
-		if accion != "" && i == accionPaso {
-			if err := m.DispararAccion(accion); err != nil {
-				fmt.Printf("ACCION error=%v\n", err)
-			} else {
-				fmt.Printf("ACCION enviada=%s paso=%d\n", accion, i)
+		if haySondas || pc == 0x47F8 {
+			if accion != "" && i == accionPaso {
+				if err := m.DispararAccion(accion); err != nil {
+					fmt.Printf("ACCION error=%v\n", err)
+				} else {
+					fmt.Printf("ACCION enviada=%s paso=%d\n", accion, i)
+				}
 			}
-		}
-		if tocCada > 0 && i > 0 && i%tocCada == 0 {
-			if tocMovimiento {
-				_ = m.EnviarToqueMovimiento(tocX, tocY)
-			} else {
-				_ = m.EnviarToque(tocX, tocY)
+			if tocCada > 0 && i > 0 && i%tocCada == 0 {
+				if tocMovimiento {
+					_ = m.EnviarToqueMovimiento(tocX, tocY)
+				} else {
+					_ = m.EnviarToque(tocX, tocY)
+				}
 			}
-		}
-		if dirVigilada != 0 {
-			v := m.Memoria.Leer32(dirVigilada)
-			if i > 0 && v != valorVigilado && roturasVistas < 200 {
+			if dirVigilada != 0 {
+				v := m.Memoria.Leer32(dirVigilada)
+				if i > 0 && v != valorVigilado && roturasVistas < 200 {
+					roturasVistas++
+					ultimoSVC := uint32(0)
+					if n := len(m.SVCs); n > 0 {
+						ultimoSVC = m.SVCs[n-1]
+					}
+					fmt.Printf("WATCH paso=%d pc=0x%X escribio=0x%X dir=0x%X de=0x%X a=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r4=0x%X r5=0x%X r9=0x%X lr=0x%X svc=%d simbolo=%s src=%08X,%08X,%08X,%08X vel=%v,%v,%v\n",
+						i, pc, anterior, dirVigilada, valorVigilado, v, m.Registros.R[0], m.Registros.R[1],
+						m.Registros.R[2], m.Registros.R[3], m.Registros.R[4], m.Registros.R[5],
+						m.Registros.R[9], m.Registros.R[14], ultimoSVC,
+						m.Trampolinas[ultimoSVC],
+						m.Memoria.Leer32(m.Registros.R[9]), m.Memoria.Leer32(m.Registros.R[9]+4),
+						m.Memoria.Leer32(m.Registros.R[9]+8), m.Memoria.Leer32(m.Registros.R[9]+12),
+						math.Float32frombits(m.Memoria.Leer32(m.Registros.R[0]+0x100)),
+						math.Float32frombits(m.Memoria.Leer32(m.Registros.R[0]+0x104)),
+						math.Float32frombits(m.Memoria.Leer32(m.Registros.R[0]+0x108)))
+				}
+				valorVigilado = v
+			}
+			if rangoDesde != 0 && pc >= rangoDesde && pc <= rangoHasta && roturasVistas < 8 {
 				roturasVistas++
-				ultimoSVC := uint32(0)
-				if n := len(m.SVCs); n > 0 {
-					ultimoSVC = m.SVCs[n-1]
-				}
-				fmt.Printf("WATCH paso=%d pc=0x%X escribio=0x%X dir=0x%X de=0x%X a=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r4=0x%X r5=0x%X r9=0x%X lr=0x%X svc=%d simbolo=%s src=%08X,%08X,%08X,%08X vel=%v,%v,%v\n",
-					i, pc, anterior, dirVigilada, valorVigilado, v, m.Registros.R[0], m.Registros.R[1],
-					m.Registros.R[2], m.Registros.R[3], m.Registros.R[4], m.Registros.R[5],
-					m.Registros.R[9], m.Registros.R[14], ultimoSVC,
-					m.Trampolinas[ultimoSVC],
-					m.Memoria.Leer32(m.Registros.R[9]), m.Memoria.Leer32(m.Registros.R[9]+4),
-					m.Memoria.Leer32(m.Registros.R[9]+8), m.Memoria.Leer32(m.Registros.R[9]+12),
-					math.Float32frombits(m.Memoria.Leer32(m.Registros.R[0]+0x100)),
-					math.Float32frombits(m.Memoria.Leer32(m.Registros.R[0]+0x104)),
-					math.Float32frombits(m.Memoria.Leer32(m.Registros.R[0]+0x108)))
+				fmt.Printf("RANGO pc=0x%X paso=%d ballx=%v pady=%v vel=%v giromem=%v uso=%d\n",
+					pc, i, math.Float32frombits(m.Memoria.Leer32(0xBDC9C)),
+					math.Float32frombits(m.Memoria.Leer32(0xBDDD8)),
+					math.Float32frombits(m.Memoria.Leer32(0xBDDDC)),
+					math.Float32frombits(m.Memoria.Leer32(0xBDDDC)),
+					m.Memoria.Leer32(0xAFFE0))
 			}
-			valorVigilado = v
-		}
-		if rangoDesde != 0 && pc >= rangoDesde && pc <= rangoHasta && roturasVistas < 8 {
-			roturasVistas++
-			fmt.Printf("RANGO pc=0x%X paso=%d ballx=%v pady=%v vel=%v giromem=%v uso=%d\n",
-				pc, i, math.Float32frombits(m.Memoria.Leer32(0xBDC9C)),
-				math.Float32frombits(m.Memoria.Leer32(0xBDDD8)),
-				math.Float32frombits(m.Memoria.Leer32(0xBDDDC)),
-				math.Float32frombits(m.Memoria.Leer32(0xBDDDC)),
-				m.Memoria.Leer32(0xAFFE0))
-		}
-		if dirRotura != 0 && pc == dirRotura && roturasVistas < 400 && (dirRotura != 0x2E7C || i > 9390000) && (dirRotura != 0x3A5DC || i > 18085000) && (dirRotura != 0x364C0 || i > 17300000) && (dirRotura != 0x147430 || i > 17352000) && (dirRotura != 0x3A5B8 || i < 9500000) && (dirRotura != 0x33864 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x362C8 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x3A5F4 || i > 24900000) && (dirRotura != 0x3A5F8 || i > 24898000) && (dirRotura != 0x3A874 || i > 24903400) {
-			roturasVistas++
-			leer := func(dir uint32) string {
-				var b []byte
-				for k := uint32(0); k < 32; k++ {
-					c := m.Memoria.Leer8(dir + k)
-					if c == 0 {
-						break
-					}
-					b = append(b, c)
-				}
-				return string(b)
-			}
-			sel1 := leer(m.Registros.R[1])
-			fmt.Printf("BREAK pc=0x%X paso=%d r0=0x%X r1=0x%X r2=0x%X r3=0x%X r5=0x%X [r5]=0x%X sel=%q nom=%q dif=0x%X r4=0x%X r6=0x%X r10=0x%X flagA20D4=0x%X ballx=%v bally=%v padx=%v pady=%v velaccel=%v turnaccel=%v uso=%d transport=%d tstart=%d acel=%v,%v,%v vf=%v,%v,%v,%v m3=%v vg=0x%X off=0x%X\n",
-				pc, i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[5],
-				m.Memoria.Leer32(m.Registros.R[5]), sel1, leer(m.Registros.R[2]),
-				m.Memoria.Leer32(0xAFF60), m.Registros.R[4], m.Registros.R[6], m.Registros.R[10], m.Memoria.Leer32(0xA20D4),
-				math.Float32frombits(m.Memoria.Leer32(0xBDC9C)),
-				math.Float32frombits(m.Memoria.Leer32(0xBDCA0)),
-				math.Float32frombits(m.Memoria.Leer32(0xBDDD4)),
-				math.Float32frombits(m.Memoria.Leer32(0xBDDD8)),
-				math.Float32frombits(m.Memoria.Leer32(0xBDDDC)),
-				math.Float32frombits(m.Memoria.Leer32(0xBDE0)),
-				m.Memoria.Leer32(0xAFFE0),
-				m.Memoria.Leer32(0xAFF9C), m.Memoria.Leer32(0xAFF88),
-				math.Float32frombits(m.Memoria.Leer32(m.Memoria.Tamano()-0x300)),
-				math.Float32frombits(m.Memoria.Leer32(m.Memoria.Tamano()-0x2FC)),
-				math.Float32frombits(m.Memoria.Leer32(m.Memoria.Tamano()-0x2F8)),
-				math.Float32frombits(m.CPU.VF[12]), math.Float32frombits(m.CPU.VF[13]),
-				math.Float32frombits(m.CPU.VF[14]), math.Float32frombits(m.CPU.VF[15]),
-				math.Float32frombits(m.Memoria.Leer32(m.Registros.R[3])),
-				m.Memoria.Leer32(m.Registros.R[5]+0x1C8),
-				m.Memoria.Leer32(m.Memoria.Leer32(m.Registros.R[5]+0x1C8)+0x50))
-		}
-		if dbgEvery && i >= 24903680 && i <= 24903831 {
-			fmt.Printf("EVERY paso=%d pc=0x%X r0=0x%X r5=0x%X CPSR=0x%X\n", i, pc, m.Registros.R[0], m.Registros.R[5], m.Registros.CPSR)
-		}
-		if dbgPath && i > 24903600 && roturasVistas < 400 &&
-			(pc == 0x3A874 || pc == 0x3A878 || pc == 0x3A87C || pc == 0x3A880 || pc == 0x3A884 || pc == 0x3A88C || pc == 0x3A890 || pc == 0x3AA88) {
-			fmt.Printf("PATH paso=%d pc=0x%X op=0x%X r0=0x%X r5=0x%X CPSR=0x%X\n", i, pc, m.Memoria.Leer32(pc), m.Registros.R[0], m.Registros.R[5], m.Registros.CPSR)
-			roturasVistas++
-		}
-		if pc == 0x3A884 && dbgCond && i > 24900000 && roturasVistas < 400 {
-			r4 := m.Registros.R[4]
-			fmt.Printf("COND paso=%d r4=0x%X n84=%d idx=%d CPSR=0x%X\n",
-				i, r4, m.Memoria.Leer32(r4+0x84), m.Registros.R[5], m.Registros.CPSR)
-			roturasVistas++
-		}
-		if pc == 0x3A860 && dbgGet && i > 24900000 && roturasVistas < 400 {
-			r4 := m.Registros.R[4]
-			tbl := m.Memoria.Leer32(r4 + 0x88)
-			idx := m.Registros.R[5]
-			nom := ""
-			if tbl != 0 {
-				dir := m.Memoria.Leer32(tbl + idx*4)
-				var b []byte
-				for k := uint32(0); k < 24; k++ {
-					c := m.Memoria.Leer8(dir + k)
-					if c == 0 || c < 32 || c > 126 {
-						break
-					}
-					b = append(b, c)
-				}
-				nom = string(b)
-			}
-			fmt.Printf("GET paso=%d r4=0x%X n84=%d n7c=%d idx=%d nom=%q\n",
-				i, r4, m.Memoria.Leer32(r4+0x84), m.Memoria.Leer32(r4+0x7c), idx, nom)
-			roturasVistas++
-		}
-		if pc == 0x9CFC && dbgRes && roturasVistas < 400 {
-			r := m.Registros.R[0]
-			n := m.Memoria.Leer32(r + 0x84)
-			t := m.Memoria.Leer32(r + 0x88)
-			corto := func(dir uint32) string {
-				var b []byte
-				for k := uint32(0); k < 24; k++ {
-					c := m.Memoria.Leer8(dir + k)
-					if c == 0 || c < 32 || c > 126 {
-						break
-					}
-					b = append(b, c)
-				}
-				return string(b)
-			}
-			fmt.Printf("RES paso=%d r=0x%X n=%d t=0x%X busc=%q names=", i, r, n, t, corto(m.Registros.R[2]))
-			for j := uint32(0); j < n && j < 64; j++ {
-				o := m.Memoria.Leer32(t + j*4)
-				if o != 0 {
-					fmt.Printf("%q ", corto(o))
-				}
-			}
-			fmt.Printf("\n")
-		}
-		if pc == 0x377CC && dbgReloj && roturasVistas < 400 {
-			r1v := m.Registros.R[1]
-			fmt.Printf("ADDBRANCH paso=%d r1=0x%X r3=0x%X r1_28=0x%X r0=0x%X\n",
-				i, r1v, m.Registros.R[3], m.Memoria.Leer32(r1v+0x28), m.Registros.R[0])
-			roturasVistas++
-		}
-		if pc == 0xCCD0 && dbgReloj && roturasVistas < 400 {
-			fmt.Printf("RELOJ2 paso=%d r0=0x%X vf14=0x%X\n", i, m.Registros.R[0], m.CPU.VF[14])
-			roturasVistas++
-		}
-		if pc == 0x3C8E0 && dbgReloj && roturasVistas < 400 {
-			fmt.Printf("RELOJ paso=%d ahora=0x%X inicio=0x%X\n", i, m.Registros.R[2], m.Registros.R[3])
-			roturasVistas++
-		}
-		if i == 0 && dbgStart {
-			fmt.Printf("BODY140 inicio=0x%X\n", m.Memoria.Leer32(0xCBBED0))
-			fmt.Printf("START tam=0x%X AFF94=0x%X AFF60=0x%X AFF64=0x%X\n",
-				m.Memoria.Tamano(), m.Memoria.Leer32(0xAFF94), m.Memoria.Leer32(0xAFF60), m.Memoria.Leer32(0xAFF64))
-		}
-		if pc == 0x69ECC && dbgPredict && roturasVistas < 20 {
-			fmt.Printf("PREDICT paso=%d body=0x%X r1=0x%X dst=0x%X val=0x%X lr=0x%X\n",
-				i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2],
-				m.Memoria.Leer32(m.Registros.R[2]), m.Registros.R[14])
-			roturasVistas++
-		}
-		if pc == 0x87B0 && dbgVf14 && roturasVistas < 20 {
-			r2 := m.Registros.R[2]
-			fmt.Printf("VLDR140 paso=%d r2=0x%X dir=0x%X val=0x%X r5=0x%X\n",
-				i, r2, r2+0x140, m.Memoria.Leer32(r2+0x140), m.Registros.R[5])
-			roturasVistas++
-		}
-		if dbgVf14 && roturasVistas < 12 &&
-			(pc == 0xCCD0 || pc == 0xCCEC || pc == 0xCCF0 || pc == 0xCD04 || pc == 0xCD28 ||
-				pc == 0x87B8 || pc == 0x87BC || pc == 0x87C4 || pc == 0x87C8) {
-			fmt.Printf("VF14 paso=%d pc=0x%X vf14=0x%X vf15=0x%X lr=0x%X\n",
-				i, pc, m.CPU.VF[14], m.CPU.VF[15], m.Registros.R[14])
-			roturasVistas++
-		}
-		if pc == 0x87B8 && dbgGuard && roturasVistas < 2 {
-			fmt.Printf("GUARDDIR paso=%d off=0x%X dir=0x%X valor=0x%X\n",
-				i, m.Registros.R[3], 0x87C0+m.Registros.R[3], m.Memoria.Leer32(0x87C0+m.Registros.R[3]))
-		}
-		if pc == 0x87BC && dbgGuard && roturasVistas < 400 {
-			fmt.Printf("GUARD paso=%d r3=0x%X d7=0x%X%08X\n", i, m.Registros.R[3], m.CPU.VF[15], m.CPU.VF[14])
-			roturasVistas++
-		}
-		if pc == 0x2E4C && dbgNan && i > 13180000 && roturasVistas < 400 {
-			src := m.Registros.R[1]
-			fmt.Printf("NAN paso=%d src=0x%X w0=0x%X w1=0x%X w2=0x%X w3=0x%X\n",
-				i, src, m.Memoria.Leer32(src), m.Memoria.Leer32(src+4), m.Memoria.Leer32(src+8), m.Memoria.Leer32(src+0xC))
-			roturasVistas++
-		}
-		if pc == 0x35EE4 && dbgXform && roturasVistas < 400 {
-			r6 := m.Registros.R[6]
-			phys := m.Memoria.Leer32(r6 + 0x10C)
-			transform := m.Memoria.Leer32(phys + 0x10)
-			fmt.Printf("XFORM paso=%d obj=0x%X phys=0x%X tr=0x%X dst=0x%X src0=0x%X src4=0x%X src8=0x%X\n",
-				i, r6, phys, transform, phys,
-				m.Memoria.Leer32(transform+0x30), m.Memoria.Leer32(transform+0x34), m.Memoria.Leer32(transform+0x38))
-			roturasVistas++
-		}
-		if pc == 0x388B0 && dbgMotion && roturasVistas < 400 {
-			mo := m.Registros.R[0]
-			fmt.Printf("MOTION paso=%d this=0x%X dst0=0x%X dst4=0x%X dst8=0x%X\n",
-				i, mo, m.Memoria.Leer32(mo+0x34), m.Memoria.Leer32(mo+0x38), m.Memoria.Leer32(mo+0x3C))
-			roturasVistas++
-		}
-		if dbgR4 && i >= 21495940 && i <= 21495980 {
-			fmt.Printf("R4 paso=%d pc=0x%X r4=0x%X evt=%v ep=%v lr=0x%X\n", i, pc,
-				m.Registros.R[4], m.EventoActivo, m.EventoPreserva, m.Registros.R[14])
-		}
-		if pc == 0x3A3C4 && dbgGetEntry && i > 13369000 && roturasVistas < 400 {
-			leerC := func(dir uint32) string {
-				var b []byte
-				for k := uint32(0); k < 20; k++ {
-					c := m.Memoria.Leer8(dir + k)
-					if c == 0 || c < 32 || c > 126 {
-						break
-					}
-					b = append(b, c)
-				}
-				return string(b)
-			}
-			fmt.Printf("GETENTRY paso=%d r0=0x%X r1=0x%X r2=0x%X r3=0x%X lr=0x%X nom=%q\n",
-				i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[14],
-				leerC(m.Registros.R[1]))
-			roturasVistas++
-		}
-		if pc == 0x5CFC && dbgCall && i > 13368000 && roturasVistas < 400 {
-			fmt.Printf("CALL paso=%d r0=0x%X r1=0x%X r2=0x%X r3=0x%X r5=0x%X\n",
-				i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[5])
-			roturasVistas++
-		}
-		if pc == 0x5CEC && dbgAcc && i > 21490000 && roturasVistas < 400 {
-			r5 := m.Registros.R[5]
-			r3 := m.Memoria.Leer32(r5)
-			fmt.Printf("ACC paso=%d r5=0x%X r3=0x%X res=0x%X win=0x%X lr=0x%X\n",
-				i, r5, r3, m.Memoria.Leer32(r3+0x1C0), m.Memoria.Leer32(r3+0x1B8), m.Registros.R[14])
-			roturasVistas++
-		}
-		if pc == 0x3A86C && dbgTbl && i > 21400000 && roturasVistas < 5000 {
-			r4 := m.Registros.R[4]
-			tbl := m.Memoria.Leer32(r4 + 0x88)
-			idx := m.Registros.R[5]
-			entrada := m.Memoria.Leer32(tbl + idx*4)
-			fmt.Printf("TBL paso=%d r4=0x%X n84=%d tbl=0x%X idx=%d entrada=0x%X busc=0x%X lr=0x%X\n",
-				i, r4, m.Memoria.Leer32(r4+0x84), tbl, idx, entrada, m.Registros.R[1], m.Registros.R[14])
-			roturasVistas++
-		}
-		if pc == 0x3A5B8 && dbgCmp && i > 13300000 && roturasVistas < 400 {
-			leerCorto := func(dir uint32) string {
-				var b []byte
-				for k := uint32(0); k < 24; k++ {
-					c := m.Memoria.Leer8(dir + k)
-					if c == 0 || c < 32 || c > 126 {
-						break
-					}
-					b = append(b, c)
-				}
-				return string(b)
-			}
-			fmt.Printf("CMP paso=%d r0=0x%X r1=0x%X r2=0x%X lr=0x%X s0=%q s1=%q\n",
-				i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[14],
-				leerCorto(m.Registros.R[0]), leerCorto(m.Registros.R[1]))
-			roturasVistas++
-		}
-		if pc == 0x36D5C && dbgDiv && roturasVistas < 400 {
-			fmt.Printf("DIV paso=%d r1=0x%X r2=0x%X vf12=%08X vf14=%08X vf16=%08X\n",
-				i, m.Registros.R[1], m.Registros.R[2], m.CPU.VF[12], m.CPU.VF[14], m.CPU.VF[16])
-			roturasVistas++
-		}
-		if pc == 0x559B4 && dbgStep && roturasVistas < 400 {
-			fmt.Printf("STEP paso=%d dt=0x%X max=0x%X it=%d lr=0x%X r4=0x%X\n",
-				i, m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[14], m.Registros.R[4])
-			roturasVistas++
-		}
-		if i == 20000000 && dbgBody {
-			rb := m.Memoria.Leer32(m.Memoria.Leer32(0xCB4460+0x110) + 0x28)
-			fmt.Printf("BODY rb=0x%X rb10=", rb)
-			for k := uint32(0); k < 0x40; k += 4 {
-				fmt.Printf("%08X ", m.Memoria.Leer32(rb+k))
-			}
-			fmt.Printf(" vel=")
-			for k := uint32(0x100); k < 0x140; k += 4 {
-				fmt.Printf("%08X ", m.Memoria.Leer32(rb+k))
-			}
-			fmt.Printf("\n")
-		}
-		if i == 17352500 && dbgSrc {
-			dir0 := uint32(0x16576B5)
-			fmt.Printf("DUMPSRC dir=0x%X bytes=", dir0)
-			for k := uint32(0); k < 0x170; k += 8 {
-				fmt.Printf("%08X ", m.Memoria.Leer32(dir0+k))
-			}
-			fmt.Printf("\n")
-		}
-		pasoScan := 18085000
-		if s := pasoScanTexto; s != "" {
-			if n, err := strconv.Atoi(s); err == nil && n > 0 {
-				pasoScan = n
-			}
-		}
-		if i == pasoScan && dbgBadPtr {
-			for dir := uint32(0x100000); dir+4 < m.Memoria.Tamano(); dir++ {
-				if m.Memoria.Leer32(dir) == 0xBF23D70A {
-					fmt.Printf("SCANBAD dir=0x%X paso=%d\n", dir, i)
-				}
-			}
-		}
-		if depurarBola && i == 10000000 && dbgFinish {
-			for dir := uint32(0x100000); dir+16 < m.Memoria.Tamano(); dir++ {
-				if m.Memoria.Leer32(dir) == 0x656A626F && m.Memoria.Leer32(dir+4) == 0x662F7463 &&
-					m.Memoria.Leer32(dir+8) == 0x73696E69 {
-					fmt.Printf("SCANFINISH dir=0x%X s=%q tf=0x%X\n", dir,
-						string([]byte{m.Memoria.Leer8(dir), m.Memoria.Leer8(dir + 1),
-							m.Memoria.Leer8(dir + 2), m.Memoria.Leer8(dir + 3),
-							m.Memoria.Leer8(dir + 4), m.Memoria.Leer8(dir + 5),
-							m.Memoria.Leer8(dir + 6), m.Memoria.Leer8(dir + 7),
-							m.Memoria.Leer8(dir + 8), m.Memoria.Leer8(dir + 9),
-							m.Memoria.Leer8(dir + 10), m.Memoria.Leer8(dir + 11)}),
-						m.Memoria.Leer32(dir+0x10C))
-				}
-			}
-		}
-		if depurarBola && i == 10000000 && dbgName {
-			for dir := uint32(0x100000); dir+16 < m.Memoria.Tamano(); dir++ {
-				if m.Memoria.Leer32(dir) == 0x656A626F && m.Memoria.Leer32(dir+4) == 0x532F7463 {
-					fmt.Printf("SCANNAME dir=0x%X s=%q\n", dir,
-						string([]byte{m.Memoria.Leer8(dir), m.Memoria.Leer8(dir + 1),
-							m.Memoria.Leer8(dir + 2), m.Memoria.Leer8(dir + 3),
-							m.Memoria.Leer8(dir + 4), m.Memoria.Leer8(dir + 5),
-							m.Memoria.Leer8(dir + 6), m.Memoria.Leer8(dir + 7),
-							m.Memoria.Leer8(dir + 8), m.Memoria.Leer8(dir + 9),
-							m.Memoria.Leer8(dir + 10), m.Memoria.Leer8(dir + 11),
-							m.Memoria.Leer8(dir + 12), m.Memoria.Leer8(dir + 13),
-							m.Memoria.Leer8(dir + 14), m.Memoria.Leer8(dir + 15)}))
-				}
-			}
-		}
-		if depurarBola && i%intervaloBola == 0 && m.Memoria.Tamano() > 0x110000 {
-			win := m.Memoria.Leer32(0xBDBD0)
-			wa := m.Memoria.Leer32(m.Memoria.Leer32(win+0x1B8) + 0x14)
-			if wa != 0 {
-				fmt.Printf("BALLW paso=%d wa=0x%X accel=%v,%v,%v\n", i, wa,
-					math.Float32frombits(m.Memoria.Leer32(wa)),
-					math.Float32frombits(m.Memoria.Leer32(wa+4)),
-					math.Float32frombits(m.Memoria.Leer32(wa+8)))
-			}
-			pf := m.Memoria.Leer32(0xCB4460 + 0x110)
-			if pf != 0 {
-				rb := m.Memoria.Leer32(pf + 0x28)
-				if rb != 0 {
-					fmt.Printf("BALLV paso=%d phys=0x%X rb=0x%X flags=0x%X invm=%v g1=%v,%v,%v g2=%v,%v,%v vel=%v,%v,%v\n", i, pf, rb, m.Memoria.Leer32(rb+0xC8),
-						math.Float32frombits(m.Memoria.Leer32(rb+0x150)),
-						math.Float32frombits(m.Memoria.Leer32(rb+0x164)),
-						math.Float32frombits(m.Memoria.Leer32(rb+0x168)),
-						math.Float32frombits(m.Memoria.Leer32(rb+0x16C)),
-						math.Float32frombits(m.Memoria.Leer32(rb+0x174)),
-						math.Float32frombits(m.Memoria.Leer32(rb+0x178)),
-						math.Float32frombits(m.Memoria.Leer32(rb+0x17C)),
-						math.Float32frombits(m.Memoria.Leer32(rb+0x100)),
-						math.Float32frombits(m.Memoria.Leer32(rb+0x104)),
-						math.Float32frombits(m.Memoria.Leer32(rb+0x108)))
-				}
-			}
-			bf := m.Memoria.Leer32(0xCB4460 + 0x10C)
-			if bf != 0 {
-				bl := m.Memoria.Leer32(bf)
-				if bl != 0 {
-					fmt.Printf("BALLF paso=%d tf=0x%X locdir=0x%X loc=%f,%f,%f\n", i, bf, bl,
-						math.Float32frombits(m.Memoria.Leer32(bl)),
-						math.Float32frombits(m.Memoria.Leer32(bl+4)),
-						math.Float32frombits(m.Memoria.Leer32(bl+8)))
-				}
-			}
-			// _the_ball (0xAFFD8): volcar la palabra y sus primeras
-			// desreferencias para identificar la ruta real al transform.
-			fmt.Printf("BALL3 paso=%d raw=0x%X p0=0x%X p1=0x%X p2=0x%X p3=0x%X\n", i,
-				m.Memoria.Leer32(0xAFFD8), m.Memoria.Leer32(m.Memoria.Leer32(0xAFFD8)),
-				m.Memoria.Leer32(m.Memoria.Leer32(0xAFFD8)+4),
-				m.Memoria.Leer32(m.Memoria.Leer32(0xAFFD8)+8),
-				m.Memoria.Leer32(m.Memoria.Leer32(0xAFFD8)+0x10C))
-			bp := m.Memoria.Leer32(0xAFFD8)
-			if bp != 0 {
-				tr := m.Memoria.Leer32(bp + 0x10C)
-				if tr != 0 {
-					loc := m.Memoria.Leer32(tr)
-					if loc != 0 {
-						fmt.Printf("BALL2 paso=%d obj=0x%X loc=%f,%f,%f\n", i, bp,
-							math.Float32frombits(m.Memoria.Leer32(loc)),
-							math.Float32frombits(m.Memoria.Leer32(loc+4)),
-							math.Float32frombits(m.Memoria.Leer32(loc+8)))
-					}
-				}
-			}
-			s := m.Memoria.Leer32(0xBDBD0)
-			r := m.Memoria.Leer32(s + 0x1C0)
-			n := m.Memoria.Leer32(r + 0x84)
-			t := m.Memoria.Leer32(r + 0x88)
-			for k := uint32(0); k < n && k < 64; k++ {
-				o := m.Memoria.Leer32(t + k*4)
-				if o == 0 {
-					continue
-				}
-				if depurarBola && i%intervaloBola == 0 {
-					for off := uint32(0); off < 0x100; off += 4 {
-						if m.Memoria.Leer32(o+off) == 0xA184C {
-							fmt.Printf("BALLID paso=%d obj=0x%X off=0x%X\n", i, o, off)
+			if dirRotura != 0 && pc == dirRotura && roturasVistas < 400 && (dirRotura != 0x2E7C || i > 9390000) && (dirRotura != 0x3A5DC || i > 18085000) && (dirRotura != 0x364C0 || i > 17300000) && (dirRotura != 0x147430 || i > 17352000) && (dirRotura != 0x3A5B8 || i < 9500000) && (dirRotura != 0x33864 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x362C8 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x3A5F4 || i > 24900000) && (dirRotura != 0x3A5F8 || i > 24898000) && (dirRotura != 0x3A874 || i > 24903400) {
+				roturasVistas++
+				leer := func(dir uint32) string {
+					var b []byte
+					for k := uint32(0); k < 32; k++ {
+						c := m.Memoria.Leer8(dir + k)
+						if c == 0 {
+							break
 						}
+						b = append(b, c)
 					}
+					return string(b)
 				}
-				tr := m.Memoria.Leer32(o + 0x10C)
-				if tr == 0 {
-					continue
+				sel1 := leer(m.Registros.R[1])
+				fmt.Printf("BREAK pc=0x%X paso=%d r0=0x%X r1=0x%X r2=0x%X r3=0x%X r5=0x%X [r5]=0x%X sel=%q nom=%q dif=0x%X r4=0x%X r6=0x%X r10=0x%X flagA20D4=0x%X ballx=%v bally=%v padx=%v pady=%v velaccel=%v turnaccel=%v uso=%d transport=%d tstart=%d acel=%v,%v,%v vf=%v,%v,%v,%v m3=%v vg=0x%X off=0x%X\n",
+					pc, i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[5],
+					m.Memoria.Leer32(m.Registros.R[5]), sel1, leer(m.Registros.R[2]),
+					m.Memoria.Leer32(0xAFF60), m.Registros.R[4], m.Registros.R[6], m.Registros.R[10], m.Memoria.Leer32(0xA20D4),
+					math.Float32frombits(m.Memoria.Leer32(0xBDC9C)),
+					math.Float32frombits(m.Memoria.Leer32(0xBDCA0)),
+					math.Float32frombits(m.Memoria.Leer32(0xBDDD4)),
+					math.Float32frombits(m.Memoria.Leer32(0xBDDD8)),
+					math.Float32frombits(m.Memoria.Leer32(0xBDDDC)),
+					math.Float32frombits(m.Memoria.Leer32(0xBDE0)),
+					m.Memoria.Leer32(0xAFFE0),
+					m.Memoria.Leer32(0xAFF9C), m.Memoria.Leer32(0xAFF88),
+					math.Float32frombits(m.Memoria.Leer32(m.Memoria.Tamano()-0x300)),
+					math.Float32frombits(m.Memoria.Leer32(m.Memoria.Tamano()-0x2FC)),
+					math.Float32frombits(m.Memoria.Leer32(m.Memoria.Tamano()-0x2F8)),
+					math.Float32frombits(m.CPU.VF[12]), math.Float32frombits(m.CPU.VF[13]),
+					math.Float32frombits(m.CPU.VF[14]), math.Float32frombits(m.CPU.VF[15]),
+					math.Float32frombits(m.Memoria.Leer32(m.Registros.R[3])),
+					m.Memoria.Leer32(m.Registros.R[5]+0x1C8),
+					m.Memoria.Leer32(m.Memoria.Leer32(m.Registros.R[5]+0x1C8)+0x50))
+			}
+			if dbgEvery && i >= 24903680 && i <= 24903831 {
+				fmt.Printf("EVERY paso=%d pc=0x%X r0=0x%X r5=0x%X CPSR=0x%X\n", i, pc, m.Registros.R[0], m.Registros.R[5], m.Registros.CPSR)
+			}
+			if dbgPath && i > 24903600 && roturasVistas < 400 &&
+				(pc == 0x3A874 || pc == 0x3A878 || pc == 0x3A87C || pc == 0x3A880 || pc == 0x3A884 || pc == 0x3A88C || pc == 0x3A890 || pc == 0x3AA88) {
+				fmt.Printf("PATH paso=%d pc=0x%X op=0x%X r0=0x%X r5=0x%X CPSR=0x%X\n", i, pc, m.Memoria.Leer32(pc), m.Registros.R[0], m.Registros.R[5], m.Registros.CPSR)
+				roturasVistas++
+			}
+			if pc == 0x3A884 && dbgCond && i > 24900000 && roturasVistas < 400 {
+				r4 := m.Registros.R[4]
+				fmt.Printf("COND paso=%d r4=0x%X n84=%d idx=%d CPSR=0x%X\n",
+					i, r4, m.Memoria.Leer32(r4+0x84), m.Registros.R[5], m.Registros.CPSR)
+				roturasVistas++
+			}
+			if pc == 0x3A860 && dbgGet && i > 24900000 && roturasVistas < 400 {
+				r4 := m.Registros.R[4]
+				tbl := m.Memoria.Leer32(r4 + 0x88)
+				idx := m.Registros.R[5]
+				nom := ""
+				if tbl != 0 {
+					dir := m.Memoria.Leer32(tbl + idx*4)
+					var b []byte
+					for k := uint32(0); k < 24; k++ {
+						c := m.Memoria.Leer8(dir + k)
+						if c == 0 || c < 32 || c > 126 {
+							break
+						}
+						b = append(b, c)
+					}
+					nom = string(b)
 				}
-				loc := m.Memoria.Leer32(tr)
-				if loc == 0 {
-					continue
-				}
-				nombre := func(dir uint32) string {
+				fmt.Printf("GET paso=%d r4=0x%X n84=%d n7c=%d idx=%d nom=%q\n",
+					i, r4, m.Memoria.Leer32(r4+0x84), m.Memoria.Leer32(r4+0x7c), idx, nom)
+				roturasVistas++
+			}
+			if pc == 0x9CFC && dbgRes && roturasVistas < 400 {
+				r := m.Registros.R[0]
+				n := m.Memoria.Leer32(r + 0x84)
+				t := m.Memoria.Leer32(r + 0x88)
+				corto := func(dir uint32) string {
 					var b []byte
 					for k := uint32(0); k < 24; k++ {
 						c := m.Memoria.Leer8(dir + k)
@@ -671,133 +383,433 @@ func main() {
 					}
 					return string(b)
 				}
-				fmt.Printf("BALL paso=%d obj=0x%X nom=%q loc=%f,%f,%f\n", i, o,
-					nombre(m.Memoria.Leer32(o))+"/"+nombre(m.Memoria.Leer32(o+8)),
-					math.Float32frombits(m.Memoria.Leer32(loc)),
-					math.Float32frombits(m.Memoria.Leer32(loc+4)),
-					math.Float32frombits(m.Memoria.Leer32(loc+8)))
-			}
-		}
-		if pc == 0x47F8 {
-			fmt.Printf("pila LDM sp=0x%X valores=", m.Registros.R[13])
-			for k := uint32(0); k < 20; k += 4 {
-				fmt.Printf("0x%08X ", m.Memoria.Leer32(m.Registros.R[13]+k))
-			}
-			fmt.Printf(" lr=0x%X\n", m.Registros.R[14])
-		}
-		if depurarLoop && anterior >= 0x3248 && anterior <= 0x3250 {
-			fmt.Printf("tras svc sio2 pc=0x%X desde=0x%X lr=0x%X thumb=%v\n",
-				pc, anterior, m.Registros.R[14], m.CPU.Thumb)
-		}
-		if depurarLoop && anterior >= 0x9F400 && anterior <= 0x9F410 {
-			fmt.Printf("stub sio2 pc=0x%X desde=0x%X r12=0x%X lr=0x%X thumb=%v\n",
-				pc, anterior, m.Registros.R[12], m.Registros.R[14], m.CPU.Thumb)
-		}
-		if depurarLoop && anterior == 0x9F016 {
-			fmt.Printf("tras blx sio2 pc=0x%X lr=0x%X thumb=%v\n",
-				pc, m.Registros.R[14], m.CPU.Thumb)
-		}
-		if depurarLoop && pc >= 0x9EFF0 && pc <= 0x9F040 {
-			fmt.Printf("sio2init pc=0x%X thumb=%v r0=0x%X r1=0x%X r5=0x%X lr=0x%X [r1]=0x%X\n",
-				pc, m.CPU.Thumb, m.Registros.R[0], m.Registros.R[1], m.Registros.R[5],
-				m.Registros.R[14], m.Memoria.Leer32(m.Registros.R[1]))
-		}
-		if depurarLoop && pc == 0x7328 {
-			p := m.Registros.R[4]
-			q := m.Memoria.Leer32(p)
-			fmt.Printf("draw chk r0=0x%X r3=0x%X r4=0x%X [r4]=0x%X [q+1B8]=0x%X [q+40]=0x%X\n",
-				m.Registros.R[0], m.Registros.R[3], p, q,
-				m.Memoria.Leer32(q+0x1B8), m.Memoria.Leer32(q+0x40))
-		}
-		if depurarLoop && pc >= 0x220000 && pc < 0x230000 && pcEnPila < 6 {
-			fmt.Printf("PC en pila pc=0x%X desde=0x%X lr=0x%X sp=0x%X pasos=%d\n",
-				pc, anterior, m.Registros.R[14], m.Registros.R[13], i)
-			pcEnPila++
-		}
-		if depurarLoop && m.Registros.R[13] < 0x200000 && spBajo < 6 {
-			fmt.Printf("SP bajo pc=0x%X desde=0x%X sp=0x%X pasos=%d\n",
-				pc, anterior, m.Registros.R[13], i)
-			spBajo++
-		}
-		if depurarLoop && m.Registros.R[13] > spInicial+0x100 && spDesbordes < 8 {
-			fmt.Printf("SP crece pc=0x%X desde=0x%X sp=0x%X inicial=0x%X pasos=%d\n",
-				pc, anterior, m.Registros.R[13], spInicial, i)
-			spDesbordes++
-		}
-		if depurarLoop && pc == 0x9EBA0 {
-			fmt.Printf("entrada cert desde=0x%X lr=0x%X r0=0x%X sp=0x%X\n",
-				anterior, m.Registros.R[14], m.Registros.R[0], m.Registros.R[13])
-		}
-		if depurarLoop && pc >= 0x9EC20 && pc <= 0x9ECE0 {
-			fmt.Printf("tramo pc=0x%X hw=0x%X cpsr=0x%X sp=0x%X lr=0x%X paso=%d\n",
-				pc, m.Memoria.Leer16(pc), m.Registros.CPSR, m.Registros.R[13], m.Registros.R[14], i)
-		}
-		if depurarLoop && i > 781600 && i < 781730 && m.Registros.R[13] != spPrev {
-			fmt.Printf("SPini paso=%d pc=0x%X desde=0x%X %#X -> %#X\n",
-				i, pc, anterior, spPrev, m.Registros.R[13])
-			spPrev = m.Registros.R[13]
-		}
-		if depurarLoop && i > 783000 && m.Registros.R[13] != spPrev {
-			fmt.Printf("SP paso=%d pc=0x%X desde=0x%X %#X -> %#X\n",
-				i, pc, anterior, spPrev, m.Registros.R[13])
-			spPrev = m.Registros.R[13]
-		}
-		if depurarLoop && pc >= 0x9F0FC && pc <= 0x9F126 {
-			fmt.Printf("acel pc=0x%X hw=0x%X r0=0x%X r1=0x%X r4=0x%X r5=0x%X r6=0x%X [r5]=0x%X\n",
-				pc, m.Memoria.Leer16(pc), m.Registros.R[0], m.Registros.R[1],
-				m.Registros.R[4], m.Registros.R[5], m.Registros.R[6], m.Memoria.Leer32(m.Registros.R[5]))
-		}
-		if depurarLoop && pc >= 0x9EB80 && pc <= 0x9ECE0 {
-			fmt.Printf("certsp pc=0x%X hw=0x%X thumb=%v sp=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r5=0x%X r6=0x%X lr=0x%X\n",
-				pc, m.Memoria.Leer16(pc), m.CPU.Thumb, m.Registros.R[13], m.Registros.R[0],
-				m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[5],
-				m.Registros.R[6], m.Registros.R[14])
-		}
-		if depurarLoop && pc >= 0x9EC10 && pc <= 0x9EC24 {
-			fmt.Printf("cert pc=0x%X hw=0x%X thumb=%v r0=0x%X r1=0x%X r2=0x%X r3=0x%X lr=0x%X\n",
-				pc, m.Memoria.Leer16(pc), m.CPU.Thumb, m.Registros.R[0], m.Registros.R[1],
-				m.Registros.R[2], m.Registros.R[3], m.Registros.R[14])
-		}
-		if depurarLoop && pc >= 0x9F0B8 && pc <= 0x9F0D0 {
-			fmt.Printf("ldm pc=0x%X hw=0x%X thumb=%v r4=0x%X r5=0x%X r6=0x%X r12=0x%X sp=0x%X lr=0x%X\n",
-				pc, m.Memoria.Leer16(pc), m.CPU.Thumb, m.Registros.R[4], m.Registros.R[5],
-				m.Registros.R[6], m.Registros.R[12], m.Registros.R[13], m.Registros.R[14])
-		}
-		if depurarLoop && pc >= 0x9EFF8 && pc <= 0x9F080 {
-			fmt.Printf("sio2b pc=0x%X hw=0x%X thumb=%v cpsr=0x%X r3=0x%X r4=0x%X r9=0x%X lr=0x%X\n",
-				pc, m.Memoria.Leer16(pc), m.CPU.Thumb, m.Registros.CPSR, m.Registros.R[3], m.Registros.R[4], m.Registros.R[9], m.Registros.R[14])
-		}
-		if depurarLoop && pc >= 0x9EFF8 && pc <= 0x9F010 {
-			fmt.Printf("sio2 pc=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r6=0x%X r7=0x%X sp=0x%X\n",
-				pc, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3],
-				m.Registros.R[6], m.Registros.R[7], m.Registros.R[13])
-		}
-		if depurarLoop && pc >= 0x7384 && pc <= 0x7440 {
-			fmt.Printf("creaFB pc=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X lr=0x%X\n",
-				pc, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[14])
-		}
-		if depurarLoop && pc >= 0x7308 && pc <= 0x7370 {
-			fmt.Printf("drawView pc=0x%X r0=0x%X r1=0x%X r3=0x%X r4=0x%X r5=0x%X lr=0x%X\n",
-				pc, m.Registros.R[0], m.Registros.R[1], m.Registros.R[3],
-				m.Registros.R[4], m.Registros.R[5], m.Registros.R[14])
-		}
-		if depurarLoop && pc >= 0x6C40 && pc <= 0x6D08 {
-			var cadena strings.Builder
-			for dir := m.Registros.R[1]; dir < m.Registros.R[1]+40; dir++ {
-				b := m.Memoria.Leer8(dir)
-				if b == 0 {
-					break
+				fmt.Printf("RES paso=%d r=0x%X n=%d t=0x%X busc=%q names=", i, r, n, t, corto(m.Registros.R[2]))
+				for j := uint32(0); j < n && j < 64; j++ {
+					o := m.Memoria.Leer32(t + j*4)
+					if o != 0 {
+						fmt.Printf("%q ", corto(o))
+					}
 				}
-				cadena.WriteByte(b)
+				fmt.Printf("\n")
 			}
-			fmt.Printf("bucle pc=0x%X sel=%s r0=0x%X r1=0x%X r2=0x%X r4=0x%X cpsr=0x%X\n",
-				pc, cadena.String(), m.Registros.R[0], m.Registros.R[1], m.Registros.R[2],
-				m.Registros.R[4], m.Registros.CPSR)
-		}
-		if depurarLoop && pc > 0xAC000 && pc < m.Memoria.Tamano()-0x400 && primerosSaltos < 8 {
-			fmt.Printf("primer salto pila pc=0x%X desde=0x%X op=0x%X lr=0x%X pasos=%d\n",
-				pc, anterior, m.Memoria.Leer32(pc), m.Registros.R[14], i)
-			primerosSaltos++
+			if pc == 0x377CC && dbgReloj && roturasVistas < 400 {
+				r1v := m.Registros.R[1]
+				fmt.Printf("ADDBRANCH paso=%d r1=0x%X r3=0x%X r1_28=0x%X r0=0x%X\n",
+					i, r1v, m.Registros.R[3], m.Memoria.Leer32(r1v+0x28), m.Registros.R[0])
+				roturasVistas++
+			}
+			if pc == 0xCCD0 && dbgReloj && roturasVistas < 400 {
+				fmt.Printf("RELOJ2 paso=%d r0=0x%X vf14=0x%X\n", i, m.Registros.R[0], m.CPU.VF[14])
+				roturasVistas++
+			}
+			if pc == 0x3C8E0 && dbgReloj && roturasVistas < 400 {
+				fmt.Printf("RELOJ paso=%d ahora=0x%X inicio=0x%X\n", i, m.Registros.R[2], m.Registros.R[3])
+				roturasVistas++
+			}
+			if i == 0 && dbgStart {
+				fmt.Printf("BODY140 inicio=0x%X\n", m.Memoria.Leer32(0xCBBED0))
+				fmt.Printf("START tam=0x%X AFF94=0x%X AFF60=0x%X AFF64=0x%X\n",
+					m.Memoria.Tamano(), m.Memoria.Leer32(0xAFF94), m.Memoria.Leer32(0xAFF60), m.Memoria.Leer32(0xAFF64))
+			}
+			if pc == 0x69ECC && dbgPredict && roturasVistas < 20 {
+				fmt.Printf("PREDICT paso=%d body=0x%X r1=0x%X dst=0x%X val=0x%X lr=0x%X\n",
+					i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2],
+					m.Memoria.Leer32(m.Registros.R[2]), m.Registros.R[14])
+				roturasVistas++
+			}
+			if pc == 0x87B0 && dbgVf14 && roturasVistas < 20 {
+				r2 := m.Registros.R[2]
+				fmt.Printf("VLDR140 paso=%d r2=0x%X dir=0x%X val=0x%X r5=0x%X\n",
+					i, r2, r2+0x140, m.Memoria.Leer32(r2+0x140), m.Registros.R[5])
+				roturasVistas++
+			}
+			if dbgVf14 && roturasVistas < 12 &&
+				(pc == 0xCCD0 || pc == 0xCCEC || pc == 0xCCF0 || pc == 0xCD04 || pc == 0xCD28 ||
+					pc == 0x87B8 || pc == 0x87BC || pc == 0x87C4 || pc == 0x87C8) {
+				fmt.Printf("VF14 paso=%d pc=0x%X vf14=0x%X vf15=0x%X lr=0x%X\n",
+					i, pc, m.CPU.VF[14], m.CPU.VF[15], m.Registros.R[14])
+				roturasVistas++
+			}
+			if pc == 0x87B8 && dbgGuard && roturasVistas < 2 {
+				fmt.Printf("GUARDDIR paso=%d off=0x%X dir=0x%X valor=0x%X\n",
+					i, m.Registros.R[3], 0x87C0+m.Registros.R[3], m.Memoria.Leer32(0x87C0+m.Registros.R[3]))
+			}
+			if pc == 0x87BC && dbgGuard && roturasVistas < 400 {
+				fmt.Printf("GUARD paso=%d r3=0x%X d7=0x%X%08X\n", i, m.Registros.R[3], m.CPU.VF[15], m.CPU.VF[14])
+				roturasVistas++
+			}
+			if pc == 0x2E4C && dbgNan && i > 13180000 && roturasVistas < 400 {
+				src := m.Registros.R[1]
+				fmt.Printf("NAN paso=%d src=0x%X w0=0x%X w1=0x%X w2=0x%X w3=0x%X\n",
+					i, src, m.Memoria.Leer32(src), m.Memoria.Leer32(src+4), m.Memoria.Leer32(src+8), m.Memoria.Leer32(src+0xC))
+				roturasVistas++
+			}
+			if pc == 0x35EE4 && dbgXform && roturasVistas < 400 {
+				r6 := m.Registros.R[6]
+				phys := m.Memoria.Leer32(r6 + 0x10C)
+				transform := m.Memoria.Leer32(phys + 0x10)
+				fmt.Printf("XFORM paso=%d obj=0x%X phys=0x%X tr=0x%X dst=0x%X src0=0x%X src4=0x%X src8=0x%X\n",
+					i, r6, phys, transform, phys,
+					m.Memoria.Leer32(transform+0x30), m.Memoria.Leer32(transform+0x34), m.Memoria.Leer32(transform+0x38))
+				roturasVistas++
+			}
+			if pc == 0x388B0 && dbgMotion && roturasVistas < 400 {
+				mo := m.Registros.R[0]
+				fmt.Printf("MOTION paso=%d this=0x%X dst0=0x%X dst4=0x%X dst8=0x%X\n",
+					i, mo, m.Memoria.Leer32(mo+0x34), m.Memoria.Leer32(mo+0x38), m.Memoria.Leer32(mo+0x3C))
+				roturasVistas++
+			}
+			if dbgR4 && i >= 21495940 && i <= 21495980 {
+				fmt.Printf("R4 paso=%d pc=0x%X r4=0x%X evt=%v ep=%v lr=0x%X\n", i, pc,
+					m.Registros.R[4], m.EventoActivo, m.EventoPreserva, m.Registros.R[14])
+			}
+			if pc == 0x3A3C4 && dbgGetEntry && i > 13369000 && roturasVistas < 400 {
+				leerC := func(dir uint32) string {
+					var b []byte
+					for k := uint32(0); k < 20; k++ {
+						c := m.Memoria.Leer8(dir + k)
+						if c == 0 || c < 32 || c > 126 {
+							break
+						}
+						b = append(b, c)
+					}
+					return string(b)
+				}
+				fmt.Printf("GETENTRY paso=%d r0=0x%X r1=0x%X r2=0x%X r3=0x%X lr=0x%X nom=%q\n",
+					i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[14],
+					leerC(m.Registros.R[1]))
+				roturasVistas++
+			}
+			if pc == 0x5CFC && dbgCall && i > 13368000 && roturasVistas < 400 {
+				fmt.Printf("CALL paso=%d r0=0x%X r1=0x%X r2=0x%X r3=0x%X r5=0x%X\n",
+					i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[5])
+				roturasVistas++
+			}
+			if pc == 0x5CEC && dbgAcc && i > 21490000 && roturasVistas < 400 {
+				r5 := m.Registros.R[5]
+				r3 := m.Memoria.Leer32(r5)
+				fmt.Printf("ACC paso=%d r5=0x%X r3=0x%X res=0x%X win=0x%X lr=0x%X\n",
+					i, r5, r3, m.Memoria.Leer32(r3+0x1C0), m.Memoria.Leer32(r3+0x1B8), m.Registros.R[14])
+				roturasVistas++
+			}
+			if pc == 0x3A86C && dbgTbl && i > 21400000 && roturasVistas < 5000 {
+				r4 := m.Registros.R[4]
+				tbl := m.Memoria.Leer32(r4 + 0x88)
+				idx := m.Registros.R[5]
+				entrada := m.Memoria.Leer32(tbl + idx*4)
+				fmt.Printf("TBL paso=%d r4=0x%X n84=%d tbl=0x%X idx=%d entrada=0x%X busc=0x%X lr=0x%X\n",
+					i, r4, m.Memoria.Leer32(r4+0x84), tbl, idx, entrada, m.Registros.R[1], m.Registros.R[14])
+				roturasVistas++
+			}
+			if pc == 0x3A5B8 && dbgCmp && i > 13300000 && roturasVistas < 400 {
+				leerCorto := func(dir uint32) string {
+					var b []byte
+					for k := uint32(0); k < 24; k++ {
+						c := m.Memoria.Leer8(dir + k)
+						if c == 0 || c < 32 || c > 126 {
+							break
+						}
+						b = append(b, c)
+					}
+					return string(b)
+				}
+				fmt.Printf("CMP paso=%d r0=0x%X r1=0x%X r2=0x%X lr=0x%X s0=%q s1=%q\n",
+					i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[14],
+					leerCorto(m.Registros.R[0]), leerCorto(m.Registros.R[1]))
+				roturasVistas++
+			}
+			if pc == 0x36D5C && dbgDiv && roturasVistas < 400 {
+				fmt.Printf("DIV paso=%d r1=0x%X r2=0x%X vf12=%08X vf14=%08X vf16=%08X\n",
+					i, m.Registros.R[1], m.Registros.R[2], m.CPU.VF[12], m.CPU.VF[14], m.CPU.VF[16])
+				roturasVistas++
+			}
+			if pc == 0x559B4 && dbgStep && roturasVistas < 400 {
+				fmt.Printf("STEP paso=%d dt=0x%X max=0x%X it=%d lr=0x%X r4=0x%X\n",
+					i, m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[14], m.Registros.R[4])
+				roturasVistas++
+			}
+			if i == 20000000 && dbgBody {
+				rb := m.Memoria.Leer32(m.Memoria.Leer32(0xCB4460+0x110) + 0x28)
+				fmt.Printf("BODY rb=0x%X rb10=", rb)
+				for k := uint32(0); k < 0x40; k += 4 {
+					fmt.Printf("%08X ", m.Memoria.Leer32(rb+k))
+				}
+				fmt.Printf(" vel=")
+				for k := uint32(0x100); k < 0x140; k += 4 {
+					fmt.Printf("%08X ", m.Memoria.Leer32(rb+k))
+				}
+				fmt.Printf("\n")
+			}
+			if i == 17352500 && dbgSrc {
+				dir0 := uint32(0x16576B5)
+				fmt.Printf("DUMPSRC dir=0x%X bytes=", dir0)
+				for k := uint32(0); k < 0x170; k += 8 {
+					fmt.Printf("%08X ", m.Memoria.Leer32(dir0+k))
+				}
+				fmt.Printf("\n")
+			}
+			pasoScan := 18085000
+			if s := pasoScanTexto; s != "" {
+				if n, err := strconv.Atoi(s); err == nil && n > 0 {
+					pasoScan = n
+				}
+			}
+			if i == pasoScan && dbgBadPtr {
+				for dir := uint32(0x100000); dir+4 < m.Memoria.Tamano(); dir++ {
+					if m.Memoria.Leer32(dir) == 0xBF23D70A {
+						fmt.Printf("SCANBAD dir=0x%X paso=%d\n", dir, i)
+					}
+				}
+			}
+			if depurarBola && i == 10000000 && dbgFinish {
+				for dir := uint32(0x100000); dir+16 < m.Memoria.Tamano(); dir++ {
+					if m.Memoria.Leer32(dir) == 0x656A626F && m.Memoria.Leer32(dir+4) == 0x662F7463 &&
+						m.Memoria.Leer32(dir+8) == 0x73696E69 {
+						fmt.Printf("SCANFINISH dir=0x%X s=%q tf=0x%X\n", dir,
+							string([]byte{m.Memoria.Leer8(dir), m.Memoria.Leer8(dir + 1),
+								m.Memoria.Leer8(dir + 2), m.Memoria.Leer8(dir + 3),
+								m.Memoria.Leer8(dir + 4), m.Memoria.Leer8(dir + 5),
+								m.Memoria.Leer8(dir + 6), m.Memoria.Leer8(dir + 7),
+								m.Memoria.Leer8(dir + 8), m.Memoria.Leer8(dir + 9),
+								m.Memoria.Leer8(dir + 10), m.Memoria.Leer8(dir + 11)}),
+							m.Memoria.Leer32(dir+0x10C))
+					}
+				}
+			}
+			if depurarBola && i == 10000000 && dbgName {
+				for dir := uint32(0x100000); dir+16 < m.Memoria.Tamano(); dir++ {
+					if m.Memoria.Leer32(dir) == 0x656A626F && m.Memoria.Leer32(dir+4) == 0x532F7463 {
+						fmt.Printf("SCANNAME dir=0x%X s=%q\n", dir,
+							string([]byte{m.Memoria.Leer8(dir), m.Memoria.Leer8(dir + 1),
+								m.Memoria.Leer8(dir + 2), m.Memoria.Leer8(dir + 3),
+								m.Memoria.Leer8(dir + 4), m.Memoria.Leer8(dir + 5),
+								m.Memoria.Leer8(dir + 6), m.Memoria.Leer8(dir + 7),
+								m.Memoria.Leer8(dir + 8), m.Memoria.Leer8(dir + 9),
+								m.Memoria.Leer8(dir + 10), m.Memoria.Leer8(dir + 11),
+								m.Memoria.Leer8(dir + 12), m.Memoria.Leer8(dir + 13),
+								m.Memoria.Leer8(dir + 14), m.Memoria.Leer8(dir + 15)}))
+					}
+				}
+			}
+			if depurarBola && i%intervaloBola == 0 && m.Memoria.Tamano() > 0x110000 {
+				win := m.Memoria.Leer32(0xBDBD0)
+				wa := m.Memoria.Leer32(m.Memoria.Leer32(win+0x1B8) + 0x14)
+				if wa != 0 {
+					fmt.Printf("BALLW paso=%d wa=0x%X accel=%v,%v,%v\n", i, wa,
+						math.Float32frombits(m.Memoria.Leer32(wa)),
+						math.Float32frombits(m.Memoria.Leer32(wa+4)),
+						math.Float32frombits(m.Memoria.Leer32(wa+8)))
+				}
+				pf := m.Memoria.Leer32(0xCB4460 + 0x110)
+				if pf != 0 {
+					rb := m.Memoria.Leer32(pf + 0x28)
+					if rb != 0 {
+						fmt.Printf("BALLV paso=%d phys=0x%X rb=0x%X flags=0x%X invm=%v g1=%v,%v,%v g2=%v,%v,%v vel=%v,%v,%v\n", i, pf, rb, m.Memoria.Leer32(rb+0xC8),
+							math.Float32frombits(m.Memoria.Leer32(rb+0x150)),
+							math.Float32frombits(m.Memoria.Leer32(rb+0x164)),
+							math.Float32frombits(m.Memoria.Leer32(rb+0x168)),
+							math.Float32frombits(m.Memoria.Leer32(rb+0x16C)),
+							math.Float32frombits(m.Memoria.Leer32(rb+0x174)),
+							math.Float32frombits(m.Memoria.Leer32(rb+0x178)),
+							math.Float32frombits(m.Memoria.Leer32(rb+0x17C)),
+							math.Float32frombits(m.Memoria.Leer32(rb+0x100)),
+							math.Float32frombits(m.Memoria.Leer32(rb+0x104)),
+							math.Float32frombits(m.Memoria.Leer32(rb+0x108)))
+					}
+				}
+				bf := m.Memoria.Leer32(0xCB4460 + 0x10C)
+				if bf != 0 {
+					bl := m.Memoria.Leer32(bf)
+					if bl != 0 {
+						fmt.Printf("BALLF paso=%d tf=0x%X locdir=0x%X loc=%f,%f,%f\n", i, bf, bl,
+							math.Float32frombits(m.Memoria.Leer32(bl)),
+							math.Float32frombits(m.Memoria.Leer32(bl+4)),
+							math.Float32frombits(m.Memoria.Leer32(bl+8)))
+					}
+				}
+				// _the_ball (0xAFFD8): volcar la palabra y sus primeras
+				// desreferencias para identificar la ruta real al transform.
+				fmt.Printf("BALL3 paso=%d raw=0x%X p0=0x%X p1=0x%X p2=0x%X p3=0x%X\n", i,
+					m.Memoria.Leer32(0xAFFD8), m.Memoria.Leer32(m.Memoria.Leer32(0xAFFD8)),
+					m.Memoria.Leer32(m.Memoria.Leer32(0xAFFD8)+4),
+					m.Memoria.Leer32(m.Memoria.Leer32(0xAFFD8)+8),
+					m.Memoria.Leer32(m.Memoria.Leer32(0xAFFD8)+0x10C))
+				bp := m.Memoria.Leer32(0xAFFD8)
+				if bp != 0 {
+					tr := m.Memoria.Leer32(bp + 0x10C)
+					if tr != 0 {
+						loc := m.Memoria.Leer32(tr)
+						if loc != 0 {
+							fmt.Printf("BALL2 paso=%d obj=0x%X loc=%f,%f,%f\n", i, bp,
+								math.Float32frombits(m.Memoria.Leer32(loc)),
+								math.Float32frombits(m.Memoria.Leer32(loc+4)),
+								math.Float32frombits(m.Memoria.Leer32(loc+8)))
+						}
+					}
+				}
+				s := m.Memoria.Leer32(0xBDBD0)
+				r := m.Memoria.Leer32(s + 0x1C0)
+				n := m.Memoria.Leer32(r + 0x84)
+				t := m.Memoria.Leer32(r + 0x88)
+				for k := uint32(0); k < n && k < 64; k++ {
+					o := m.Memoria.Leer32(t + k*4)
+					if o == 0 {
+						continue
+					}
+					if depurarBola && i%intervaloBola == 0 {
+						for off := uint32(0); off < 0x100; off += 4 {
+							if m.Memoria.Leer32(o+off) == 0xA184C {
+								fmt.Printf("BALLID paso=%d obj=0x%X off=0x%X\n", i, o, off)
+							}
+						}
+					}
+					tr := m.Memoria.Leer32(o + 0x10C)
+					if tr == 0 {
+						continue
+					}
+					loc := m.Memoria.Leer32(tr)
+					if loc == 0 {
+						continue
+					}
+					nombre := func(dir uint32) string {
+						var b []byte
+						for k := uint32(0); k < 24; k++ {
+							c := m.Memoria.Leer8(dir + k)
+							if c == 0 || c < 32 || c > 126 {
+								break
+							}
+							b = append(b, c)
+						}
+						return string(b)
+					}
+					fmt.Printf("BALL paso=%d obj=0x%X nom=%q loc=%f,%f,%f\n", i, o,
+						nombre(m.Memoria.Leer32(o))+"/"+nombre(m.Memoria.Leer32(o+8)),
+						math.Float32frombits(m.Memoria.Leer32(loc)),
+						math.Float32frombits(m.Memoria.Leer32(loc+4)),
+						math.Float32frombits(m.Memoria.Leer32(loc+8)))
+				}
+			}
+			if pc == 0x47F8 {
+				fmt.Printf("pila LDM sp=0x%X valores=", m.Registros.R[13])
+				for k := uint32(0); k < 20; k += 4 {
+					fmt.Printf("0x%08X ", m.Memoria.Leer32(m.Registros.R[13]+k))
+				}
+				fmt.Printf(" lr=0x%X\n", m.Registros.R[14])
+			}
+			if depurarLoop && anterior >= 0x3248 && anterior <= 0x3250 {
+				fmt.Printf("tras svc sio2 pc=0x%X desde=0x%X lr=0x%X thumb=%v\n",
+					pc, anterior, m.Registros.R[14], m.CPU.Thumb)
+			}
+			if depurarLoop && anterior >= 0x9F400 && anterior <= 0x9F410 {
+				fmt.Printf("stub sio2 pc=0x%X desde=0x%X r12=0x%X lr=0x%X thumb=%v\n",
+					pc, anterior, m.Registros.R[12], m.Registros.R[14], m.CPU.Thumb)
+			}
+			if depurarLoop && anterior == 0x9F016 {
+				fmt.Printf("tras blx sio2 pc=0x%X lr=0x%X thumb=%v\n",
+					pc, m.Registros.R[14], m.CPU.Thumb)
+			}
+			if depurarLoop && pc >= 0x9EFF0 && pc <= 0x9F040 {
+				fmt.Printf("sio2init pc=0x%X thumb=%v r0=0x%X r1=0x%X r5=0x%X lr=0x%X [r1]=0x%X\n",
+					pc, m.CPU.Thumb, m.Registros.R[0], m.Registros.R[1], m.Registros.R[5],
+					m.Registros.R[14], m.Memoria.Leer32(m.Registros.R[1]))
+			}
+			if depurarLoop && pc == 0x7328 {
+				p := m.Registros.R[4]
+				q := m.Memoria.Leer32(p)
+				fmt.Printf("draw chk r0=0x%X r3=0x%X r4=0x%X [r4]=0x%X [q+1B8]=0x%X [q+40]=0x%X\n",
+					m.Registros.R[0], m.Registros.R[3], p, q,
+					m.Memoria.Leer32(q+0x1B8), m.Memoria.Leer32(q+0x40))
+			}
+			if depurarLoop && pc >= 0x220000 && pc < 0x230000 && pcEnPila < 6 {
+				fmt.Printf("PC en pila pc=0x%X desde=0x%X lr=0x%X sp=0x%X pasos=%d\n",
+					pc, anterior, m.Registros.R[14], m.Registros.R[13], i)
+				pcEnPila++
+			}
+			if depurarLoop && m.Registros.R[13] < 0x200000 && spBajo < 6 {
+				fmt.Printf("SP bajo pc=0x%X desde=0x%X sp=0x%X pasos=%d\n",
+					pc, anterior, m.Registros.R[13], i)
+				spBajo++
+			}
+			if depurarLoop && m.Registros.R[13] > spInicial+0x100 && spDesbordes < 8 {
+				fmt.Printf("SP crece pc=0x%X desde=0x%X sp=0x%X inicial=0x%X pasos=%d\n",
+					pc, anterior, m.Registros.R[13], spInicial, i)
+				spDesbordes++
+			}
+			if depurarLoop && pc == 0x9EBA0 {
+				fmt.Printf("entrada cert desde=0x%X lr=0x%X r0=0x%X sp=0x%X\n",
+					anterior, m.Registros.R[14], m.Registros.R[0], m.Registros.R[13])
+			}
+			if depurarLoop && pc >= 0x9EC20 && pc <= 0x9ECE0 {
+				fmt.Printf("tramo pc=0x%X hw=0x%X cpsr=0x%X sp=0x%X lr=0x%X paso=%d\n",
+					pc, m.Memoria.Leer16(pc), m.Registros.CPSR, m.Registros.R[13], m.Registros.R[14], i)
+			}
+			if depurarLoop && i > 781600 && i < 781730 && m.Registros.R[13] != spPrev {
+				fmt.Printf("SPini paso=%d pc=0x%X desde=0x%X %#X -> %#X\n",
+					i, pc, anterior, spPrev, m.Registros.R[13])
+				spPrev = m.Registros.R[13]
+			}
+			if depurarLoop && i > 783000 && m.Registros.R[13] != spPrev {
+				fmt.Printf("SP paso=%d pc=0x%X desde=0x%X %#X -> %#X\n",
+					i, pc, anterior, spPrev, m.Registros.R[13])
+				spPrev = m.Registros.R[13]
+			}
+			if depurarLoop && pc >= 0x9F0FC && pc <= 0x9F126 {
+				fmt.Printf("acel pc=0x%X hw=0x%X r0=0x%X r1=0x%X r4=0x%X r5=0x%X r6=0x%X [r5]=0x%X\n",
+					pc, m.Memoria.Leer16(pc), m.Registros.R[0], m.Registros.R[1],
+					m.Registros.R[4], m.Registros.R[5], m.Registros.R[6], m.Memoria.Leer32(m.Registros.R[5]))
+			}
+			if depurarLoop && pc >= 0x9EB80 && pc <= 0x9ECE0 {
+				fmt.Printf("certsp pc=0x%X hw=0x%X thumb=%v sp=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r5=0x%X r6=0x%X lr=0x%X\n",
+					pc, m.Memoria.Leer16(pc), m.CPU.Thumb, m.Registros.R[13], m.Registros.R[0],
+					m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[5],
+					m.Registros.R[6], m.Registros.R[14])
+			}
+			if depurarLoop && pc >= 0x9EC10 && pc <= 0x9EC24 {
+				fmt.Printf("cert pc=0x%X hw=0x%X thumb=%v r0=0x%X r1=0x%X r2=0x%X r3=0x%X lr=0x%X\n",
+					pc, m.Memoria.Leer16(pc), m.CPU.Thumb, m.Registros.R[0], m.Registros.R[1],
+					m.Registros.R[2], m.Registros.R[3], m.Registros.R[14])
+			}
+			if depurarLoop && pc >= 0x9F0B8 && pc <= 0x9F0D0 {
+				fmt.Printf("ldm pc=0x%X hw=0x%X thumb=%v r4=0x%X r5=0x%X r6=0x%X r12=0x%X sp=0x%X lr=0x%X\n",
+					pc, m.Memoria.Leer16(pc), m.CPU.Thumb, m.Registros.R[4], m.Registros.R[5],
+					m.Registros.R[6], m.Registros.R[12], m.Registros.R[13], m.Registros.R[14])
+			}
+			if depurarLoop && pc >= 0x9EFF8 && pc <= 0x9F080 {
+				fmt.Printf("sio2b pc=0x%X hw=0x%X thumb=%v cpsr=0x%X r3=0x%X r4=0x%X r9=0x%X lr=0x%X\n",
+					pc, m.Memoria.Leer16(pc), m.CPU.Thumb, m.Registros.CPSR, m.Registros.R[3], m.Registros.R[4], m.Registros.R[9], m.Registros.R[14])
+			}
+			if depurarLoop && pc >= 0x9EFF8 && pc <= 0x9F010 {
+				fmt.Printf("sio2 pc=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r6=0x%X r7=0x%X sp=0x%X\n",
+					pc, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3],
+					m.Registros.R[6], m.Registros.R[7], m.Registros.R[13])
+			}
+			if depurarLoop && pc >= 0x7384 && pc <= 0x7440 {
+				fmt.Printf("creaFB pc=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X lr=0x%X\n",
+					pc, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[14])
+			}
+			if depurarLoop && pc >= 0x7308 && pc <= 0x7370 {
+				fmt.Printf("drawView pc=0x%X r0=0x%X r1=0x%X r3=0x%X r4=0x%X r5=0x%X lr=0x%X\n",
+					pc, m.Registros.R[0], m.Registros.R[1], m.Registros.R[3],
+					m.Registros.R[4], m.Registros.R[5], m.Registros.R[14])
+			}
+			if depurarLoop && pc >= 0x6C40 && pc <= 0x6D08 {
+				var cadena strings.Builder
+				for dir := m.Registros.R[1]; dir < m.Registros.R[1]+40; dir++ {
+					b := m.Memoria.Leer8(dir)
+					if b == 0 {
+						break
+					}
+					cadena.WriteByte(b)
+				}
+				fmt.Printf("bucle pc=0x%X sel=%s r0=0x%X r1=0x%X r2=0x%X r4=0x%X cpsr=0x%X\n",
+					pc, cadena.String(), m.Registros.R[0], m.Registros.R[1], m.Registros.R[2],
+					m.Registros.R[4], m.Registros.CPSR)
+			}
+			if depurarLoop && pc > 0xAC000 && pc < m.Memoria.Tamano()-0x400 && primerosSaltos < 8 {
+				fmt.Printf("primer salto pila pc=0x%X desde=0x%X op=0x%X lr=0x%X pasos=%d\n",
+					pc, anterior, m.Memoria.Leer32(pc), m.Registros.R[14], i)
+				primerosSaltos++
+			}
 		}
 		ultimos[nUltimos%capUltimos] = pasoInfo{pc, m.Memoria.Leer32(pc), m.Registros.R[12], m.Registros.R[14], m.Registros.R[13]}
 		nUltimos++

@@ -32,7 +32,8 @@ type EstadoHLE struct {
 	hashLimpioColor   [4]uint8
 	hashLimpioTamano  int
 	hashLimpioValor   uint64
-	UltimosPixeles    int // último cuadro presentado con dibujo
+	UltimosPixeles    int        // último cuadro presentado con dibujo
+	pixelesColor      [4]uint8   // color de limpieza con que se contaron los píxeles
 	UltimoTramaHash   uint64
 	UltimoFramebuffer []byte                       // copia del último cuadro dibujado
 	Objetos           []uint32                     // objetos Objective-C creados por mensajes
@@ -58,6 +59,23 @@ type EstadoHLE struct {
 	Repeticion        bool   // argumento repeats
 	Llamadas          map[string]int
 	Archivos          map[uint32]*archivoHLE // FILE* simulados sobre recursos del bundle
+
+	// Deduplicación de triángulos dentro de un cuadro. La generación cambia
+	// cuando cambia el color de dibujo, de modo que sólo se omite una copia
+	// exacta si todas las escrituras intermedias fueron del mismo color.
+	triVistas map[claveTriangulo]uint32
+	triGen    uint32
+
+	// Caché de spans entre cuadros: la geometría y el color fijan la cobertura,
+	// así que la segunda y siguientes apariciones escriben sin recalcular
+	// barycéntricas. Presupuesto acotado para no crecer sin límite en WASM.
+	triSpans       map[claveTriangulo][]uint32
+	spanPresupuesto int
+}
+
+type claveTriangulo struct {
+	x0, y0, x1, y1, x2, y2 int
+	color                  uint32
 }
 
 func nuevoEstadoHLE() EstadoHLE {
@@ -83,7 +101,10 @@ func nuevoEstadoHLE() EstadoHLE {
 			"calibmode":      calibracionGuardada,
 			"showed_welcome": bienvenidaVista,
 		},
-		Llamadas: make(map[string]int),
+		Llamadas:        make(map[string]int),
+		triVistas:       make(map[claveTriangulo]uint32, 1024),
+		triSpans:        make(map[claveTriangulo][]uint32, 512),
+		spanPresupuesto: 1 << 20,
 	}
 }
 

@@ -1,6 +1,7 @@
 package maquina
 
 import (
+	"bytes"
 	"encoding/binary"
 	"hash/fnv"
 	"math"
@@ -85,7 +86,11 @@ func (e *EstadoHLE) glClearColor(r, g, b, a uint32) {
 }
 
 func (e *EstadoHLE) glColor(r, g, b, a uint32) {
-	e.ColorActual = colorDesdeRegistros(r, g, b, a)
+	color := colorDesdeRegistros(r, g, b, a)
+	if e.ColorActual != color {
+		e.triGen++
+		e.ColorActual = color
+	}
 }
 
 // glClear rellena el framebuffer con el color de limpieza y actualiza su
@@ -94,11 +99,22 @@ func (e *EstadoHLE) glClear(mascara uint32) {
 	if mascara&0x4000 == 0 {
 		return
 	}
+	// Un color-buffer clear reinicia el lienzo: la deduplicación de
+	// triángulos sólo es válida dentro de un mismo cuadro.
+	if len(e.triVistas) > 0 {
+		clear(e.triVistas)
+	}
 	// El cuadro que se está a punto de borrar es el último presentado. Se
 	// calcula aquí (una vez por cuadro) en vez de después de cada primitiva.
+	// Si es byte-idéntico al último cuadro ya medido, se reutilizan sus
+	// métricas: comparar es una pasada vectorizada, frente al FNV byte a byte.
 	if e.tramaSucia {
-		e.calcularTrama()
-		e.presentarCuadro()
+		if e.cuadroIgualAlUltimo() {
+			e.reutilizarUltimoCuadro()
+		} else {
+			e.calcularTrama()
+			e.presentarCuadro()
+		}
 	}
 	for i := 0; i+3 < len(e.Framebuffer); i += 4 {
 		copy(e.Framebuffer[i:i+4], e.ColorLimpio[:])
@@ -133,6 +149,11 @@ func (e *EstadoHLE) glViewport(x, y, ancho, alto uint32) {
 		return
 	}
 	e.ViewportX, e.ViewportY = int(x), int(y)
+	if e.Ancho != int(ancho) || e.Alto != int(alto) {
+		// Las coberturas cacheadas están en píxeles del viewport anterior.
+		clear(e.triSpans)
+		e.spanPresupuesto = 1 << 20
+	}
 	e.Ancho, e.Alto = int(ancho), int(alto)
 	necesario := e.Ancho * e.Alto * 4
 	if len(e.Framebuffer) < necesario {
@@ -164,6 +185,20 @@ func (e *EstadoHLE) pixNDC(x, y float32) (int, int) {
 	return px, py
 }
 
+// escribirSpans repite la cobertura ya medida de un triángulo.
+func escribirSpans(fb []byte, spans []uint32, color [4]byte) {
+	for _, idx := range spans {
+		i := int(idx)
+		if i+4 > len(fb) {
+			return
+		}
+		if fb[i] != color[0] || fb[i+1] != color[1] ||
+			fb[i+2] != color[2] || fb[i+3] != color[3] {
+			fb[i], fb[i+1], fb[i+2], fb[i+3] = color[0], color[1], color[2], color[3]
+		}
+	}
+}
+
 // triangulo rellena un triángulo con el color actual usando coordenadas
 // baricéntricas. Sólo escribe dentro del framebuffer real.
 func (e *EstadoHLE) triangulo(ax, ay, bx, by, cx, cy float32) {
@@ -178,6 +213,33 @@ func (e *EstadoHLE) triangulo(ax, ay, bx, by, cx, cy float32) {
 	den := (fy1-fy2)*(fx0-fx2) + (fx2-fx1)*(fy0-fy2)
 	if den == 0 || minX > maxX || minY > maxY {
 		return
+	}
+	c := e.ColorActual
+	clave := claveTriangulo{
+		x0, y0, x1, y1, x2, y2,
+		uint32(c[0]) | uint32(c[1])<<8 | uint32(c[2])<<16 | uint32(c[3])<<24,
+	}
+	// Deduplicación dentro del cuadro: repetir un triángulo con el mismo
+	// color es idempotente siempre que entre las dos copias no haya cambiado
+	// el color de dibujo (triGen lo registra). En el IPA de referencia la
+	// mitad de los triángulos de cada cuadro son copias exactas.
+	if e.triVistas != nil {
+		if gen, ok := e.triVistas[clave]; ok && gen == e.triGen {
+			return
+		}
+		e.triVistas[clave] = e.triGen
+	}
+	// La misma geometría vuelve a aparecer en cada cuadro. Si ya se midió su
+	// cobertura, se reescriben esos píxeles sin volver a resolver aristas.
+	if e.triSpans != nil {
+		if spans, ok := e.triSpans[clave]; ok {
+			escribirSpans(e.Framebuffer, spans, c)
+			return
+		}
+	}
+	var spans []uint32
+	if e.triSpans != nil && e.spanPresupuesto > 0 {
+		spans = make([]uint32, 0, 64)
 	}
 	// Rasterizado por spans: en cada fila se resuelven las tres ecuaciones
 	// de arista para acotar X. El margen de un píxel a cada lado hace que el
@@ -200,6 +262,8 @@ func (e *EstadoHLE) triangulo(ax, ay, bx, by, cx, cy float32) {
 	color := e.ColorActual
 	for py := minY; py <= maxY; py++ {
 		fy := float32(py) + 0.5
+		dy := fy - fy2
+		baseFila := (py * e.Ancho) * 4
 		lo, hi := float32(minX-1), float32(maxX+1)
 		vacio := false
 		for k := 0; k < 3; k++ {
@@ -225,8 +289,9 @@ func (e *EstadoHLE) triangulo(ax, ay, bx, by, cx, cy float32) {
 		pxFin := min(maxX, int(math.Ceil(float64(hi)))+1)
 		for px := pxInicio; px <= pxFin; px++ {
 			fx := float32(px) + 0.5
-			n0 := (fy1-fy2)*(fx-fx2) + (fx2-fx1)*(fy-fy2)
-			n1 := (fy2-fy0)*(fx-fx2) + (fx0-fx2)*(fy-fy2)
+			dx := fx - fx2
+			n0 := a0*dx + b0*dy
+			n1 := a1*dx + b1*dy
 			if positivo {
 				if n0 < 0 || n1 < 0 {
 					continue
@@ -236,18 +301,25 @@ func (e *EstadoHLE) triangulo(ax, ay, bx, by, cx, cy float32) {
 					continue
 				}
 			}
-			l0 := n0 * invDen
-			l1 := n1 * invDen
-			l2 := 1 - l0 - l1
-			if l0 < 0 || l1 < 0 || l2 < 0 {
+			// n0 y n1 ya tienen el signo del denominador, así que sus
+			// barycéntricas nunca son negativas: sólo falta la tercera.
+			l2 := 1 - n0*invDen - n1*invDen
+			if l2 < 0 {
 				continue
 			}
-			i := (py*e.Ancho + px) * 4
-			if i+4 <= len(fb) && (fb[i] != color[0] || fb[i+1] != color[1] ||
-				fb[i+2] != color[2] || fb[i+3] != color[3]) {
+			i := baseFila + px*4
+			if spans != nil {
+				spans = append(spans, uint32(i))
+			}
+			if fb[i] != color[0] || fb[i+1] != color[1] ||
+				fb[i+2] != color[2] || fb[i+3] != color[3] {
 				fb[i], fb[i+1], fb[i+2], fb[i+3] = color[0], color[1], color[2], color[3]
 			}
 		}
+	}
+	if len(spans) > 0 && e.triSpans != nil {
+		e.triSpans[clave] = spans
+		e.spanPresupuesto -= len(spans)
 	}
 }
 
@@ -495,15 +567,38 @@ func (e *EstadoHLE) calcularTrama() {
 			e.Pixeles++
 		}
 	}
+	e.pixelesColor = e.ColorLimpio
+	e.tramaSucia = false
+}
+
+// cuadroIgualAlUltimo compara el framebuffer con el último cuadro del que se
+// calcularon métricas. `bytes.Equal` usa memcmp vectorizado; el FNV de una
+// pasada completa es una orden de magnitud más caro. El color de limpieza
+// también debe coincidir: el conteo de píxeles depende de él.
+func (e *EstadoHLE) cuadroIgualAlUltimo() bool {
+	return e.UltimosPixeles > 0 &&
+		e.ColorLimpio == e.pixelesColor &&
+		len(e.UltimoFramebuffer) == len(e.Framebuffer) &&
+		bytes.Equal(e.UltimoFramebuffer, e.Framebuffer)
+}
+
+func (e *EstadoHLE) reutilizarUltimoCuadro() {
+	e.TramaHash = e.UltimoTramaHash
+	e.Pixeles = e.UltimosPixeles
 	e.tramaSucia = false
 }
 
 // SincronizarTrama refresca las métricas derivadas si el framebuffer cambió.
 // Debe llamarse antes de leer TramaHash, Pixeles o UltimoFramebuffer.
 func (e *EstadoHLE) SincronizarTrama() {
-	if e.tramaSucia {
-		e.calcularTrama()
+	if !e.tramaSucia {
+		return
 	}
+	if e.cuadroIgualAlUltimo() {
+		e.reutilizarUltimoCuadro()
+		return
+	}
+	e.calcularTrama()
 }
 
 // Icono devuelve una miniatura RGBA de 32x48 para el debugger. Se deriva del

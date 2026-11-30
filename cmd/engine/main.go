@@ -223,6 +223,38 @@ func main() {
 		}
 		return estado()
 	}))
+	// inclinar entrega la inclinación del dispositivo emulado: el juego lee
+	// el acelerómetro a través de su callback real, no un valor inyectado en
+	// su memoria. El puntero actúa como superficie de inclinación.
+	motor.Set("inclinar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if len(args) < 2 {
+			return "error: faltan x,y"
+		}
+		x, y := float32(args[0].Float()), float32(args[1].Float())
+		for _, v := range []*float32{&x, &y} {
+			if *v < -9.8 {
+				*v = -9.8
+			}
+			if *v > 9.8 {
+				*v = 9.8
+			}
+		}
+		maq.AcelX, maq.AcelY = x, y
+		return fmt.Sprintf("acel=%.2f,%.2f", x, y)
+	}))
+	// entrada expone el estado del dispositivo de entrada emulado para que
+	// la verificación CDP pueda comprobar que el toque y la inclinación llegan.
+	motor.Set("entrada", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		datos, err := json.Marshal(map[string]interface{}{
+			"toquesUIKit": maq.ToquesUIKit,
+			"acelX":       maq.AcelX,
+			"acelY":       maq.AcelY,
+		})
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return string(datos)
+	}))
 	motor.Set("reiniciar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		if err := maq.Reiniciar(); err != nil {
 			return "error: " + err.Error()

@@ -534,25 +534,71 @@
     // Toque sobre la pantalla del teléfono: se traduce a coordenadas del
     // framebuffer y se entrega a la app por el mismo camino UIKit.
     var marco = el("phone-frame");
-    if (marco) marco.addEventListener("pointerdown", function (evento) {
-      if (!motor || motorOcupado || !ipaRenderActiva || typeof motor.tocar !== "function") return;
-      var rect = marco.getBoundingClientRect();
-      var escala = Math.min(rect.width / marco.width, rect.height / marco.height);
-      if (!escala) return;
-      var ancho = marco.width * escala;
-      var alto = marco.height * escala;
-      var x = (evento.clientX - rect.left - (rect.width - ancho) / 2) / escala;
-      var y = (evento.clientY - rect.top - (rect.height - alto) / 2) / escala;
-      x = Math.max(0, Math.min(marco.width - 1, x));
-      y = Math.max(0, Math.min(marco.height - 1, y));
-      var enviado = motor.tocar(x, y);
-      if (typeof enviado === "string" && enviado.indexOf("error:") === 0) {
-        fallar(enviado);
-        return;
+    var marcador = el("touch-marker");
+    var tocando = false;
+    if (marco) {
+      function coordsPuntero(evento) {
+        var rect = marco.getBoundingClientRect();
+        var escala = Math.min(rect.width / marco.width, rect.height / marco.height);
+        if (!escala) return null;
+        var ancho = marco.width * escala;
+        var alto = marco.height * escala;
+        var x = (evento.clientX - rect.left - (rect.width - ancho) / 2) / escala;
+        var y = (evento.clientY - rect.top - (rect.height - alto) / 2) / escala;
+        return {
+          x: Math.max(0, Math.min(marco.width - 1, x)),
+          y: Math.max(0, Math.min(marco.height - 1, y)),
+          porcentajeX: ((x / marco.width) * 100),
+          porcentajeY: ((y / marco.height) * 100)
+        };
       }
-      aplicarEstado(motor.ejecutar(200000));
-      logLine("UI", "toque " + Math.round(x) + "," + Math.round(y) + " -> app");
-    });
+      function inclinar(evento, p) {
+        if (!motor || typeof motor.inclinar !== "function") return;
+        // El centro es 0 g; los bordes son ±9,8 m/s². La app consume este
+        // vector por su callback real de acelerómetro.
+        var gx = ((p.x / marco.width) * 2 - 1) * 9.8;
+        var gy = ((p.y / marco.height) * 2 - 1) * 9.8;
+        var respuesta = motor.inclinar(gx, gy);
+        if (typeof respuesta === "string" && respuesta.indexOf("error:") === 0) fallar(respuesta);
+      }
+      function senalar(evento) {
+        if (!marcador) return;
+        var sr = marco.parentNode.getBoundingClientRect();
+        marcador.style.left = (evento.clientX - sr.left) + "px";
+        marcador.style.top = (evento.clientY - sr.top) + "px";
+        marcador.hidden = false;
+      }
+      marco.addEventListener("pointerdown", function (evento) {
+        if (!motor || motorOcupado || !ipaRenderActiva || typeof motor.tocar !== "function") return;
+        var p = coordsPuntero(evento);
+        if (!p) return;
+        tocando = true;
+        senalar(evento);
+        inclinar(evento, p);
+        var enviado = motor.tocar(p.x, p.y);
+        if (typeof enviado === "string" && enviado.indexOf("error:") === 0) {
+          fallar(enviado);
+          return;
+        }
+        aplicarEstado(motor.ejecutar(200000));
+        logLine("UI", "toque " + Math.round(p.x) + "," + Math.round(p.y) + " -> app");
+      });
+      marco.addEventListener("pointermove", function (evento) {
+        if (!tocando || !ipaRenderActiva) return;
+        var p = coordsPuntero(evento);
+        if (!p) return;
+        senalar(evento);
+        inclinar(evento, p);
+      });
+      function soltar() {
+        if (!tocando) return;
+        tocando = false;
+        if (marcador) marcador.hidden = true;
+        if (motor && typeof motor.inclinar === "function") motor.inclinar(0, 0);
+      }
+      window.addEventListener("pointerup", soltar);
+      window.addEventListener("pointercancel", soltar);
+    }
   }
 
   /* ---------- Hilos reales con Web Workers + SharedArrayBuffer ---------- */

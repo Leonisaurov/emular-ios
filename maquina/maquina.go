@@ -49,6 +49,12 @@ var acelAnidado = os.Getenv("IOS_ACEL_NESTED") != ""
 // acelerómetro para poder probarlo sin los demás flags.
 var touchAnidado = os.Getenv("IOS_TOUCH_NESTED") != ""
 
+// touchCola entrega el toque en el siguiente límite de paso fuera de un
+// evento UIKit, como hace el run loop real, en vez de anidar un marco que
+// corrompe el estado del juego. Por defecto activa; IOS_TOUCH_COLA=0 la
+// desactiva para diagnóstico.
+var touchCola = os.Getenv("IOS_TOUCH_COLA") != "0"
+
 // El valor real de _use_thumb_pad es 0 en este build: forzarlo a 1 hacía
 // tomar a la app la rama táctil (vestigial) en vez de la del acelerómetro.
 var usarThumbPadForzado = os.Getenv("IOS_THUMBPAD") == "1"
@@ -175,6 +181,9 @@ type Maquina struct {
 	UltimoError      string
 	terminada        bool
 	ToquesUIKit      bool
+	tocoPendiente    bool    // toque en cola hasta un límite seguro del bucle
+	colaToqueX       float32
+	colaToqueY       float32
 	TocX, TocY       float32 // coordenadas del toque UIKit entregado por la UI
 	AcelX, AcelY     float32 // vector del acelerómetro entregado a la app
 	IndicesSiguiente uint32  // asignador de buffers de índices del nivel
@@ -282,6 +291,8 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.UltimoError = ""
 	m.terminada = false
 	m.ToquesUIKit = false
+	m.tocoPendiente = false
+	m.colaToqueX, m.colaToqueY = 0, 0
 	m.TocX, m.TocY = 340, 100
 	m.CPU = cpu.NuevoInterpretador(m.Registros, m.Memoria, m.Diag)
 	m.CPU.AlSVC = m.atenderSVC
@@ -525,6 +536,13 @@ func (m *Maquina) Paso() error {
 		} else if m.Pasos%pasoEvento == 0 {
 			m.DespacharEventoTemporizador()
 		}
+	}
+	// Un toque encolado se entrega cuando el bucle no está dentro de un
+	// evento, sin anidar marcos sobre el código de la app.
+	if touchCola && m.tocoPendiente && !m.EventoActivo && m.HLE.UIActiva && m.HLE.VistaObjeto != 0 {
+		x, y := m.colaToqueX, m.colaToqueY
+		m.tocoPendiente = false
+		_ = m.enviarToqueSelector("touchesEnded:withEvent:", x, y)
 	}
 	if m.terminada {
 		m.Estado = core.Listo

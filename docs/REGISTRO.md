@@ -3,11 +3,16 @@
 ## Estado actual
 
 - **Objetivo vigente**: **optimizar el motor con evidencia, sin cambiar lo que
-  dibuja**. Resultados medidos: 5,3× a 11 M y 12,1× a 30 M frente al perfil
-  inicial (4,08 s / 54,74 s), incluida la optimización 7 del 2026-11-30 (1,25× a
-  11 M y 1,14× a 30 M sobre el estado anterior), con PNG del framebuffer
-  **bit a bit idéntico** (42038/0x929D18E4F0C0285). La web sirve y pinta el
-  framebuffer 3D real y responde a toques.
+  dibuja**. Resultados medidos: **27×** frente al perfil inicial a 30 M
+  (54,74 s → 2,03 s de CPU) y **2,64×** frente al inicio de esta sesión
+  (5,36 s), con PNG del framebuffer **bit a bit idéntico**
+  (42038/0x929D18E4F0C0285) y salida del arnés byte a byte idéntica. Optimizaciones
+  8–12 del 2026-11-30 (aristas precalculadas, deduplicación de triángulos,
+  reutilización de cuadro idéntico, guardia única de sondas y caché de spans).
+  La web sirve y pinta el framebuffer 3D real. El toque se encola y se entrega
+  a la app en un límite seguro, y el puntero mueve el acelerómetro emulado:
+  la app cambia `showed_welcome` y la bola avanza, pero la imagen sigue siendo
+  la canónica 42038 porque la velocidad se vuelve NaN (frente abierto).
 - **Avance 2026-11-29 09:30**: perfil estacionario (11 M pasos) mostró el
   71 % del tiempo en `triangulo` + FNV del framebuffer. Se diferiron las
   métricas derivadas hasta su observación, se cambió el rasterizado a spans
@@ -3835,6 +3840,198 @@
   gates verdes. Regla reforzada: ninguna sonda con `os.Getenv` en el bucle.
 - Estado: HECHO. Optimización protegida; el frente del NaN sigue abierto
   y documentado, sin alerta. No se ha inyectado estado.
+
+### 2026-11-30 29:00 — Optimización 8: aristas y fila precalculadas en `triangulo`
+- Objetivo: atacar el 33 % de `triangulo` que muestra el perfil fresco sin
+  cambiar ni un píxel del framebuffer canónico.
+- Hecho: en `maquina/gl.go` se calcularon `dy = fy - fy2` y
+  `baseFila = (py*Ancho)*4` una vez por fila, se reutilizaron los coeficientes
+  `a0,b0,a1,b1` ya calculados para los spans en el test baricéntrico, se
+  eliminaron los productos redundantes de las dos primeras barycéntricas (su
+  signo ya estaba garantizado por el test de aristas) y se quitó el test
+  `i+4 <= len(fb)`, garantizado por el recorte a `[0,Ancho-1]×[0,Alto-1]`.
+  El orden de las operaciones en coma flotante se conserva: `n0 = a0*dx + b0*dy`
+  y `n1 = a1*dx + b1*dy` son las mismas dos sumas y dos multiplicaciones.
+- Comando: `tcr ... go build -o build/ipaejecutar.actual ./cmd/ipaejecutar`;
+  `env IOS_CPU_PROFILE=build/perf.actual.pprof build/ipaejecutar.actual ...
+  30000000`; `go tool pprof -top -nodecount=30 build/ipaejecutar.actual
+  build/perf.actual.pprof`; `python3 -c '... /usr/bin/time ... ciclo
+  actual/optA ×3 a 11 M y a 30 M'`.
+- Salida: perfil base `triangulo` 1,61 s (32,86 %), `fnv.Write` 0,99 s
+  (20,20 %), `main.main` 0,50 s (10,20 %). A 11 M: actual
+  `0.97/0.98/1.01 s` (media 0,987), optA `0.95/0.95/0.94 s` (media 0,947)
+  → **1,04×**. A 30 M: actual `5.45/5.36/5.27 s` (media 5,36), optA
+  `5.20/5.08/5.09 s` (media 5,12) → **1,05×**. Framebuffer idéntico:
+  `framebuffer pixeles=42038 trama=0x929D18E4F0C0285`. `make verificar`
+  verde, `cdp-check.mjs` (`"ok": true`, `"errores": []`), `engine-check.mjs`
+  (`"workers": true`, `"ipaReal": true`, `"ok": true`) y
+  `cdp-ui-draw.mjs` (`"vivos": 42038`, `"toqueEntregado": true`,
+  `"ok": true`) en verde en el puerto **8766**.
+- Estado: HECHO con mejora medida y semántica idéntica. Queda abierto el
+  frente de interacción: el toque UIKit se entrega pero no cambia el
+  framebuffer; siguiente vía: instrumentar el selector tocado y su ruta
+  hasta el estado del juego, sin falsificar eventos.
+
+### 2026-11-30 29:30 — Optimización 9: deduplicación de triángulos por cuadro
+- Objetivo: reducir el 33 % de `triangulo` sin inventar ni omitir geometría.
+- Hecho: sonda temporal (`IOS_TRI_PROBE`/`IOS_TRI_ORDER`, ya retirada) mostró
+  que cada intervalo entre clears dibuja 24 triángulos, de los cuales **12 son
+  copias exactas** (mismos vértices de píxel y mismo color `FFCCCCCC`); el
+  primer cuadro tiene 760 triángulos, 388 repetidos, 364 de ellos con el
+  mismo color. Se añadió `EstadoHLE.triVistas` (clave = 6 vértices píxel +
+  color bits → generación) y `triGen`, que aumenta cada vez que `glColor`
+  cambia el color. Un triángulo idéntico se omite sólo si su generación es la
+  misma: escribir el mismo color dos veces es idempotente, y si hubo un color
+  distinto por medio la generación ya lo impide. El mapa se vacía en cada
+  `glClear` con bit de color. Ninguna ruta externa escribe `Framebuffer`.
+- Comando: `env IOS_TRI_PROBE=1 build/ipaejecutar.tri6 ... 11000000 | grep
+  TRIPROBE`; `python3 -c '... /usr/bin/time ... ciclo actual/optB ×3 a 11 M y
+  30 M'`; `diff -u build/cmp.actual.txt build/cmp.optB.txt`.
+- Salida: sonda `TRIPROBE total=24 unicos=12 repetidos=12 igualColor=12`
+  en todos los cuadros estacionarios. A 11 M: actual `0.92/0.95/0.97 s`
+  (media 0,947), optB `0.86/0.86/0.88 s` (media 0,867) → **1,09×**. A 30 M:
+  actual `5.15/5.16/5.23 s` (media 5,18), optB `4.28/4.30/4.25 s`
+  (media 4,28) → **1,21×**. Framebuffer idéntico
+  `42038/0x929D18E4F0C0285`; salida completa del arnés byte a byte idéntica
+  (287 líneas por lado, `diff` sin salida). `make verificar` y los tres gates
+  CDP en verde en el puerto **8766**.
+- Estado: HECHO con mejora grande y semántica idéntica. Nuevo perfil:
+  `fnv.Write` 20,7 %, `triangulo` 16,4 %, `main.main` 14,5 %. Siguiente vía:
+  evitar recalcular FNV cuando el framebuffer no cambió realmente (marcar
+  suciedad sólo si hubo escritura de píxel).
+
+### 2026-11-30 30:00 — Optimización 10: comparación vectorizada antes del FNV
+- Objetivo: eliminar el 20,7 % de `fnv.Write` del perfil sin cambiar la huella.
+- Hecho: sonda temporal (`IOS_HASH_PROBE`, ya retirada) mostró
+  `HASHPROBE cuadros=1 iguales=1` en todos los cuadros estacionarios: tras los
+  dos primeros, el framebuffer dibujado es **byte-idéntico** al último cuadro
+  presentado. Se añadió `EstadoHLE.cuadroIgualAlUltimo()`: compara con
+  `bytes.Equal` contra `UltimoFramebuffer` y exige que `ColorLimpio` sea el
+  mismo con que se contaron los píxeles (nuevo campo `pixelesColor`), porque
+  el conteo depende de ese color. `glClear` y `SincronizarTrama` reutilizan
+  `UltimoTramaHash`/`UltimosPixeles` cuando la comparación da igualdad; si no,
+  siguen calculando y presentando como antes. No se cachea un hash inventado:
+  se reutiliza el de un buffer byte-idéntico ya medido.
+- Comando: `env IOS_HASH_PROBE=1 build/ipaejecutar.hash ... 11000000 | grep
+  HASHPROBE`; `python3 -c '... /usr/bin/time ... ciclo optB/optC ×3 a 30 M'`;
+  `diff -u build/cmp.actual.txt build/cmp.optC.txt`; `make verificar`; tres
+  gates CDP.
+- Salida: sonda `HASHPROBE cuadros=1 iguales=1` desde el tercer cuadro.
+  A 30 M: optB `4.42/4.40/4.37 s` (media 4,40), optC `3.02/3.04/3.05 s`
+  (media 3,04) → **1,45×**. Acumulado frente al punto de partida de esta
+  sesión (5,36 s): **1,76×**; frente al perfil inicial del proyecto (54,74 s):
+  **18×**. Framebuffer `42038/0x929D18E4F0C0285` y salida completa del arnés
+  byte a byte idéntica (287 líneas, `diff` sin salida). `make verificar`,
+  `cdp-check.mjs`, `engine-check.mjs` (`"workers": true`, `"ipaReal": true`)
+  y `cdp-ui-draw.mjs` (`"vivos": 42038`, `"toqueEntregado": true`) en verde
+  en el puerto **8766**.
+- Estado: HECHO con la mayor mejora de la sesión. Siguiente vía: medir el
+  perfil resultante y atacar lo que quede (intérprete y sondas del arnés).
+
+### 2026-11-30 30:30 — Optimización 11: una sola guardia para las sondas del arnés
+- Objetivo: eliminar las ~80 comparaciones por paso del arnés cuando no hay
+  ninguna sonda activa (el perfil daba `main.main` flat al 16,7 %).
+- Hecho: se calculó `haySondas` una vez antes del bucle como OR de todas las
+  variables de depuración y se envolvieron todos los bloques de sondas en una
+  sola condición `if haySondas || pc == 0x47F8`. Quedaron fuera el registro de
+  los buffers circulares, el `Paso()` y la entrega de eventos, para no alterar
+  la traza ni el estado. Se aplicó `gofmt` al archivo.
+- Comando: `python3 -c '... /usr/bin/time ... ciclo optC/optD ×3 a 30 M'`;
+  `diff -u build/cmp.actual.txt build/cmp.optD.txt`; comparación con sondas
+  activas (`IOS_DEBUG_LOOP=1 IOS_DUMP_EVERY=1 IOS_DUMP_PATH=1`, 500000 pasos)
+  entre optC y optD.
+- Salida: a 30 M optC `2.93/3.00/2.92 s` (media 2,95), optD `2.53/2.50/2.51 s`
+  (media 2,51) → **1,18×**. Salida normal byte a byte idéntica (287 líneas)
+  y salida con sondas activas idéntica (332923 líneas por lado, `diff -q` sin
+  salida). `framebuffer pixeles=42038 trama=0x929D18E4F0C0285`.
+- Estado: HECHO sin cambiar la semántica; afecta al arnés de medición, no al
+  motor del navegador. Siguiente vía: caché de cobertura de triángulos.
+
+### 2026-11-30 31:00 — Optimización 12: caché de spans entre cuadros
+- Objetivo: reducir el 21 % de `triangulo` que quedaba tras la deduplicación.
+- Hecho: se añadió `EstadoHLE.triSpans` (clave de 6 vértices píxel + color →
+  índices de byte de los píxeles cubiertos) con presupuesto acotado a
+  `1<<20` índices. La primera aparición de cada triángulo rasteriza y guarda
+  su cobertura; las siguientes escriben esos píxeles con `escribirSpans` sin
+  repetir ecuaciones de arista ni barycéntricas. La caché se invalida si
+  `glViewport` cambia de dimensiones. La deduplicación dentro del cuadro se
+  aplica antes, así que una copia exacta sigue sin escribir dos veces.
+- Comando: `python3 -c '... /usr/bin/time ... ciclo optD/optE ×3 a 30 M'`;
+  `diff -u build/cmp.actual.txt build/cmp.optE.txt`; `/usr/bin/time -f M=%M`
+  para medir el coste de memoria; `make verificar`; `cdp-ui-draw.mjs`.
+- Salida: a 30 M optD `2.51/2.45/2.50 s` (media 2,49), optE `2.06/1.94/2.08 s`
+  (media 2,03) → **1,23×**. RSS máxima 163152 KB → 184912 KB (+21,8 MB,
+  presupuesto 4 MB de índices más cabeceras y crecimiento). Salida del arnés
+  byte a byte idéntica (287 líneas), PNG canónico
+  `42038/0x929D18E4F0C0285`, `make verificar` y `cdp-ui-draw.mjs` en verde.
+- Estado: HECHO con mejora medida y coste de memoria acotado y medido.
+  Acumulado en esta sesión: de 5,36 s a 2,03 s a 30 M (**2,64×**); frente al
+  perfil inicial del proyecto (54,74 s), **27×**. Siguiente frente: la
+  interacción real (el toque llega pero no altera la imagen).
+
+### 2026-11-30 31:30 — Cola de toques UIKit y acelerómetro virtual
+- Objetivo: que el toque del teléfono llegue de verdad a la app y que la
+  interacción tenga un efecto medible sin falsificar memoria del juego.
+- Hecho: se comprobó que `EnviarToque` descartaba el toque en silencio cuando
+  `EventoActivo` era cierto (el log web decía «-> app» aunque no se entregaba).
+  UIKit entrega los toques en el run loop, no dentro de un marco en curso: se
+  añadió una cola (`tocoPendiente`) que retiene coordenadas y despacha
+  `touchesEnded:withEvent:` en el siguiente límite de `Paso()` con
+  `EventoActivo == false`, sin anidar marcos (el anidamiento estaba medido como
+  corrosivo). Se añadieron `motor.inclinar(x,y)` y `motor.entrada()` al motor
+  js/wasm: el puntero controla el **acelerómetro emulado** ( centro 0 g, bordes
+  ±9,8 m/s²), que la app consume por su callback real; no se escribe su
+  memoria. Se añadió una marca visual del dedo y se amplió `cdp-ui-draw.mjs`
+  para verificar toque + inclinación + retorno a cero.
+- Comando: `env IOS_TOUCH=180,123 IOS_DEBUG_ACEL=1 build/ipaejecutar.cola ...
+  11000000 | grep -E 'TOQUE|framebuffer'`;
+  `env IOS_TOUCH=180,123 IOS_DEBUG_DEFAULTS_SET=1 ... 11000000 | grep DEFSET`;
+  `env IOS_RELOJ=1 IOS_WELCOME=1 IOS_ACEL=10,0 IOS_VFP_DOUBLE=1
+  IOS_PHYS_FLAG=1 IOS_ACEL_NESTED=1 IOS_DEBUG_BALL=1 IOS_BALL_EVERY=10000000
+  ... 40000000 | grep -E 'BALLF|BALLV'`; `make verificar`; `node
+  scripts/cdp-check.mjs http://127.0.0.1:8766/`; `node scripts/cdp-ui-draw.mjs
+  http://127.0.0.1:8766/`; `node scripts/engine-check.mjs
+  http://127.0.0.1:8766/`.
+- Salida: antes `TOQUE` no aparecía; ahora
+  `TOQUE paso=1081812 sel=touchesEnded:withEvent: imp=0x7644 x=180 y=123`.
+  La app escribe por sí misma
+  `DEFSET paso=9642626 clave="showed_welcome" valor=1 lr=0xDD5C`. Con
+  aceleración `10,0` yflags completos la bola avanza
+  `BALLF ... loc=1.265527,0,15.060620` a 10 M y
+  `loc=2.168472,0,10.969898` a 20 M; con `0,0` no hay esa segunda muestra.
+  CDP: `entradaDurante {acelX:5.495, acelY:2.523755}`,
+  `entradaDespues {acelX:0, acelY:0}`, `marcadorVisible: true`,
+  `toqueEntregado: true`, `avanzoPasos: 199986`, `bajoPuntero: phone-frame`,
+  `"ok": true`, `"errores": []`. `cdp-check` y `engine-check` (19/19) en verde.
+- Estado: HECHO como interacción real y medible; **el framebuffer sigue siendo
+  el canónico 42038** porque la velocidad del cuerpo se vuelve NaN después de
+  avanzar (frente abierto documentado). No se afirma emulación completa.
+  Siguiente vía concreta: corregir la división por `+0x140 == 0` en
+  `update_camera` (0x87E4/0x8820) reconstruyendo la ruta que debe llenar la
+  transform de interpolación del cuerpo, sin parchear memoria.
+
+### 2026-11-30 32:00 — Medición final interleavada y cierre de gates
+- Objetivo: dar una cifra final comparable del estado entregado, con la carga
+  del sistema presente al medir, y comprobar que la interacción no cambió el
+  framebuffer canónico.
+- Hecho: se reconstruyó el arnés final (`build/ipaejecutar.final`) con todos
+  los cambios y se midió interleavado contra el binario inicial de la sesión
+  (`build/ipaejecutar.actual`), 3 repeticiones cada uno a 30 M pasos.
+- Comando: `tcr ... go build -o build/ipaejecutar.final ./cmd/ipaejecutar`;
+  `python3 -c '... /usr/bin/time ... ciclo actual/final ×3 a 30 M'`;
+  `build/ipaejecutar.final ... 11000000 | grep framebuffer`; `make verificar`;
+  los tres gates CDP.
+- Salida: inicial `5.98/6.55/6.24 s` (media 6,26); final `2.58/2.67/2.62 s`
+  (media 2,62) → **2,39×** en esta medición (la media absoluta varía con la
+  carga del sistema; la comparación es interleavada). Framebuffer final
+  `framebuffer pixeles=42038 trama=0x929D18E4F0C0285`. `make verificar` en
+  verde (js, wasi y tests); `cdp-check.mjs` `"ok": true`, `areaSolape: 0`;
+  `engine-check.mjs` 19/19 `"ok": true`; `cdp-ui-draw.mjs` `"ok": true` con
+  `entradaDurante acelX=5.495`, `marcadorVisible: true`, `toqueEntregado: true`.
+- Estado: HECHO y verificado. No se afirma emulación completa: queda abierto
+  el NaN de `update_camera` que congela la bola y mantiene la imagen estática;
+  la siguiente vía está descrita arriba y no se ha parcheado memoria ni
+  inyectado velocidad, posición ni resultado.
 
 
 

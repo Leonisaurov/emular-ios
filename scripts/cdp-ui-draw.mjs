@@ -74,16 +74,24 @@ const contar = `(() => { const c = document.getElementById('phone-frame');
   let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] !== 0) n++;
   return { oculto: false, ancho: c.width, alto: c.height, vivos: n }; })()`;
 const antes = await evaluar(contar);
+const leerEntrada = `(() => { const m = window.NucleoMotor;
+  return m && m.entrada ? JSON.parse(m.entrada()) : null; })()`;
+const entradaAntes = await evaluar(leerEntrada);
 const rect = await evaluar(`(() => { const c = document.getElementById('phone-frame');
   c.scrollIntoView({ block: 'center', inline: 'center' });
   const r = c.getBoundingClientRect();
-  return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+  return { x: r.x + r.width * 0.78, y: r.y + r.height * 0.55 }; })()`);
 await esperar(200);
 const bajoPuntero = await evaluar(`(() => { const e = document.elementFromPoint(${Math.round(rect.x)}, ${Math.round(rect.y)});
   return e ? (e.id || e.className || e.tagName) : null; })()`);
 await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: Math.round(rect.x), y: Math.round(rect.y), button: 'left', clickCount: 1 });
+await esperar(150);
+const entradaDurante = await evaluar(leerEntrada);
+const marcadorVisible = await evaluar(`(() => { const m = document.getElementById('touch-marker');
+  return !!m && !m.hidden; })()`);
 await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: Math.round(rect.x), y: Math.round(rect.y), button: 'left', clickCount: 1 });
 await esperar(900);
+const entradaDespues = await evaluar(leerEntrada);
 const despues = await evaluar(contar);
 const texto = await evaluar(`document.getElementById('ipa-estado').textContent`);
 const log = await evaluar(`document.getElementById('boot-log') ? document.getElementById('boot-log').textContent.slice(-400) : ''`);
@@ -91,9 +99,16 @@ const despuesEstado = await evaluar(`JSON.parse(window.NucleoMotor.estado())`);
 const toqueEntregado = log.includes('[UI] toque');
 const avanzo = despuesEstado.pasos - estado.pasos;
 
+const inclinacionResponde = !!entradaDurante &&
+  (Math.abs(entradaDurante.acelX) > 0.5 || Math.abs(entradaDurante.acelY) > 0.5);
+const inclinacionVuelveACero = !!entradaDespues &&
+  entradaDespues.acelX === 0 && entradaDespues.acelY === 0;
 console.log(JSON.stringify({
   url, carga, estado, antes, despues, ipaEstado: texto,
+  entradaAntes, entradaDurante, entradaDespues, marcadorVisible, inclinacionResponde,
+  inclinacionVuelveACero,
   toqueEntregado, avanzoPasos: avanzo, bajoPuntero, log: log.slice(-200), errores,
-  ok: !!estado && estado.pixeles > 0 && antes.vivos > 0 && toqueEntregado && avanzo > 0 && errores.length === 0,
+  ok: !!estado && estado.pixeles > 0 && antes.vivos > 0 && toqueEntregado && avanzo > 0 &&
+    inclinacionResponde && inclinacionVuelveACero && marcadorVisible && errores.length === 0,
 }, null, 2));
 ws.close();

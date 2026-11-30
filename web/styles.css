@@ -356,6 +356,16 @@ body[data-layout="debug"] .device-column { display: none; }
   cursor: crosshair;
 }
 .screen__frame[hidden] { display: none; }
+/* Retorno visual del dedo sobre la pantalla emulada. No altera el layout. */
+.screen__touch {
+  position: absolute; z-index: 7; pointer-events: none;
+  width: 26px; height: 26px; border-radius: 50%;
+  border: 2px solid rgba(240,180,41,.92);
+  background: rgba(240,180,41,.18);
+  box-shadow: 0 0 18px rgba(240,180,41,.55);
+  transform: translate(-50%, -50%);
+}
+.screen__touch[hidden] { display: none; }
 .screen__scanlines {
   position: absolute; inset: 0; z-index: 5; pointer-events: none;
   background: repeating-linear-gradient(to bottom, rgba(0,0,0,.10) 0 1px, transparent 1px 3px);

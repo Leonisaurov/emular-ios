@@ -1024,11 +1024,18 @@ func (m *Maquina) EnviarToqueMovimiento(x, y float32) error {
 
 func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	if !m.HLE.UIActiva || m.HLE.VistaObjeto == 0 {
+		if touchCola && selector == "touchesEnded:withEvent:" {
+			m.tocoPendiente, m.colaToqueX, m.colaToqueY = true, x, y
+		}
 		return nil
 	}
-	// Con el ciclo normal un toque sobre un marco en curso se descarta,
-	// como antes; el anidamiento es sólo experimental con sus flags.
+	// UIKit entrega el toque en el run loop, no dentro de un evento en curso.
+	// Si el bucle está ocupado se encola hasta un límite seguro; anidar un
+	// marco nuevo corrompe los locales de la app (medido el 2026-11-30).
 	if m.EventoActivo && !acelAnidado && !touchAnidado {
+		if touchCola && selector == "touchesEnded:withEvent:" {
+			m.tocoPendiente, m.colaToqueX, m.colaToqueY = true, x, y
+		}
 		return nil
 	}
 	imp := m.HLE.Metodos[m.HLE.Vista][selector]

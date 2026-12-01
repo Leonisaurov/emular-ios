@@ -274,6 +274,11 @@ func (i *Interpretador) Paso() error {
 		valor := uint32(i.Memoria.Leer8(i.Registros.R[instruccion.Rn] + indice))
 		i.Registros.R[15] = pcOperando + 2*valor
 		return nil
+	case OperacionTBH:
+		indice := i.Registros.R[instruccion.Rm]
+		valor := uint32(i.Memoria.Leer16(i.Registros.R[instruccion.Rn] + 2*indice))
+		i.Registros.R[15] = pcOperando + 2*valor
+		return nil
 	case OperacionLDR, OperacionSTR, OperacionLDRB, OperacionSTRB, OperacionLDRH, OperacionSTRH, OperacionLDRSB, OperacionLDRSH, OperacionLDRD, OperacionSTRD:
 		if err := i.ejecutarMemoria(instruccion, pcOperando); err != nil {
 			i.avanzarDesde(base, instruccion.Tamano)

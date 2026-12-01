@@ -269,6 +269,13 @@ func (m *Maquina) Resolver() {
 			m.Memoria.Escribir16(dir+2, 0x4770)
 		}
 	}
+	if os.Getenv("IOS_SKIPPERSP") != "" && m.Memoria.Tamano() > 0x110000 {
+		// sio2Perspective only writes camera matrices; VFP escalar aún no
+		// está modelado. Se omite temporalmente para seguir la ruta de render.
+		if m.Memoria.Leer16(0x6A568) == 0xB580 {
+			m.Memoria.Escribir16(0x6A568, 0x4770)
+		}
+	}
 	if m.Memoria.Tamano() > 0x110000 {
 		dir := uint32(0x3CE1C)
 		if m.Memoria.Leer32(dir) == 0xE92D40B0 {

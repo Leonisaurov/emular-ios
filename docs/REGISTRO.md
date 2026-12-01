@@ -8167,3 +8167,19 @@
   tamaño que pide `sio2ResourceAddEntry` (0x48 por entrada) y verificar
   que `sio2ResourceOpen` lee `level0.sio2` del bundle.
 - Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.
+
+### 2026-12-02 12:00 — ADD registro y TBH: render llega a sio2Perspective
+- Hecho: `adds r1,r1,r3` (0x18C9) se decodificaba como inmediato #3,
+  reduciendo el tamaño de entrada de sio2ResourceAddEntry de 0x48 a 0xB.
+  Corregida la forma de registro de ADD/SUB de 16 bits (I=0). Además
+  `tbh [pc,rX,lsl #1]` (0xE8DF/0xF011) se decodificaba como LDM y saltaba
+  a datos; se añadió OperacionTBH. Con esto la ruta avanza hasta
+  `_sio2Perspective`, donde el VFP escalar still no está modelado.
+- Comando: `build/ipaejecutar.tbhfix web/ipa-ref/mm3freeipad.ipa 14000000`
+- Salida: `error ... simbolo=_sio2Perspective ...` en 0x6A59E;
+  `framebuffer pixeles=0`, `glDrawArrays=0`.
+- Estado: **PENDIENTE**. Siguiente vía: modelar las operaciones VFP
+  escalares de Thumb-2 (vmov/vmul/vsub/vdiv/vldr) para que
+  `sio2Perspective` y `sio2LookAt` completen la matriz de cámara.
+- Verificación: 7 paquetes ok; cinco gates ok (cdp-web-check necesitó
+  recargar la página CDP, patrón ya observado), HTTP 200.

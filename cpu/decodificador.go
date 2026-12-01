@@ -58,6 +58,7 @@ const (
 	OperacionLDRD
 	OperacionSTRD
 	OperacionTBB
+	OperacionTBH
 	OperacionCBZ
 	OperacionCBNZ
 	OperacionBLX
@@ -972,7 +973,19 @@ func decodificarThumb(palabra uint32) Instruccion {
 		}
 	}
 
-	// LDRD/STRD con desplazamiento inmediato (Rt, Rt2, imm8*4).
+	// TBH [Rn, Rm, LSL #1]: salto con tabla de medias palabras.
+	if uint32(primera)&0xFFF0 == 0xE8D0 && uint32(segunda)&0xFFF0 == 0xF010 {
+		return Instruccion{
+			Operacion:       OperacionTBH,
+			Tamano:          4,
+			Condicion:       0xE,
+			Rn:              uint8(primera & 0xF),
+			Rm:              uint8(segunda & 0xF),
+			SegundoHalfword: true,
+			Valida:          true,
+		}
+	}
+
 	if base := uint32(primera) & 0xFFF0; base == 0xE940 || base == 0xE900 ||
 		base == 0xE9C0 || base == 0xE980 {
 		operacion := OperacionSTRD
@@ -1573,18 +1586,24 @@ func decodificarThumb(palabra uint32) Instruccion {
 		return instr
 	}
 
-	// ADD/SUB con inmediato de 3 bits (00011 I op Rm Rn Rd).
+	// ADD/SUB de 16 bits (00011 I op Rm/imm3 Rn Rd). I=0 es forma de
+	// REGISTRO (0x18xx/0x1Axx); tratarla como inmediato hacía que
+	// `adds r1,r1,r3` sumara 3 en vez de r3 y rompiera el cálculo del
+	// tamaño de entrada en sio2ResourceAddEntry.
 	if primera>>11 == 0b00011 {
-		inmediato := uint32((primera >> 6) & 0x7)
 		operacion := OperacionADD
 		if (primera>>9)&1 == 1 {
 			operacion = OperacionSUB
 		}
-		if (primera>>10)&1 == 1 {
-			inmediato = uint32((primera >> 6) & 0x7)
+		rd := uint8(primera & 0x7)
+		rn := uint8((primera >> 3) & 0x7)
+		campo := uint32((primera >> 6) & 0x7)
+		if (primera>>10)&1 != 0 {
+			return instruccionDatosThumb(operacion, OperandoInmediato,
+				rd, rn, 0, campo, 0, true)
 		}
-		return instruccionDatosThumb(operacion, OperandoInmediato,
-			uint8(primera&0x7), uint8((primera>>3)&0x7), 0, inmediato, 0, true)
+		return instruccionDatosThumb(operacion, OperandoRegistro,
+			rd, rn, uint8(campo), 0, 0, true)
 	}
 
 	// Operaciones inmediatas de 8 bits (001 op Rd imm8).

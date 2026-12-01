@@ -7670,3 +7670,18 @@
   apoye encima de la losa y no la atraviese; entonces la cámara debería
   quedar cenital sin tocar sus campos a mano.
 - Verificación: 7 paquetes ok y los cinco gates en verde; árbol limpio.
+
+### 2026-12-01 10:00 — La web arranca en partida y el cuadro se parece más
+- Objetivo: que la vista por defecto no sea el fondo del menú.
+- Hecho: `instalarIPA` programa `entrarEnPartida()` 600 ms después de cargar,
+  cuando el helper ya está definido. El cuadro por defecto pasa a ser la
+  partida (`phone-full.png`): tablero de tablones visto desde arriba, como en
+  `ref-game.jpg`, en vez de la rampa lateral del menú.
+- Se comprobó que invertir la normal del manifold (0x157318+0x48) hace que la
+  bola caiga a z=-81: la normal -z es la correcta para el solver, así que no
+  era un bug de colisión. Llamar a `ball_to_start` (0xC630) antes de cargar
+  rompe el arranque; después de cargar no produce `Time:`/`Goal:` nuevos.
+- `cdp-web-check` espera ahora a que la partida automática termine y el
+  cuadro esté estable (tres ejecuciones consecutivas en verde).
+- Estado: **PENDIENTE** Time/Goal en el HUD y vista exacta de la referencia.
+- Verificación: 7 paquetes ok; los cinco gates en verde.

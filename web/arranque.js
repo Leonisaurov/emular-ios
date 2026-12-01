@@ -717,6 +717,9 @@
         }
         logLine("IPA", "partida iniciada · " + (estado ? estado.pasos : 0) + " pasos");
       }
+      if (ipaCargada) {
+        setTimeout(function () { entrarEnPartida(); pintarTramaTelefono(); }, 600);
+      }
       var botonJugar = el("btn-jugar");
       if (botonJugar) {
         botonJugar.addEventListener("click", function () {

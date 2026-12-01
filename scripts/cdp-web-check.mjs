@@ -52,11 +52,15 @@ await evaluar(`document.querySelector('.app[data-app="Marble 3D"]').click()`);
 await esperar(1200);
 
 let estado = null;
-for (let i = 0; i < 30; i++) {
-  await esperar(700);
+let ultimosPasos = -1;
+for (let i = 0; i < 60; i++) {
+  await esperar(500);
   estado = await evaluar(`(() => { const s = window.NucleoMotor ? JSON.parse(window.NucleoMotor.estado()) : null;
     return s ? { pixeles: s.pixeles, trama: s.trama_hash_hex, pasos: s.pasos } : null; })()`);
-  if (estado && estado.pixeles > 0) break;
+  // La partida se inicia sola poco después de cargar: esperar a que el
+  // avance termione y el cuadro esté estable antes de medir.
+  if (estado && estado.pixeles > 0 && estado.pasos >= 14000000 && estado.pasos === ultimosPasos) break;
+  ultimosPasos = estado ? estado.pasos : -1;
 }
 // En modo partida (?partida=1) la malla aparece más tarde que el primer
 // cuadro: se espera a que exista geometría real antes de medirla.

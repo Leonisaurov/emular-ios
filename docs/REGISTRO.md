@@ -8259,3 +8259,19 @@
   los recursos TGA reales del bundle (como ya hace `prepararImagenFuente`
   para la build v1.3) en lugar del stream del certificado.
 - Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.
+
+### 2026-12-02 18:00 — EventoActivo queda fijo y bloquea los cuadros
+- Hecho: `EVTSTATE` mostró `evt=true` de forma permanente tras los
+  eventos inyectados (`sio2Init`, `templateLoading`), con `pilaMarcos`
+  vacío. Como `DespacharEventoUI` exige `!EventoActivo`, nunca se llama
+  a `despacharCuadro` y `cuadros=0` aunque elIPA ya cargó texturas.
+  Se confirmó que `fopen` reconoce `touch.tga`, `touchdot.tga` y
+  `menu.tga`, y que `fread` entrega sus bytes completos.
+- Comando: `build/ipaejecutar.evtstate web/ipa-ref/mm3freeipad.ipa 1000000`
+- Salida: `EVTSTATE paso=100000 evt=true prof=0 terminada=false cuadros=0`
+  repetido; forzar `EventoActivo=false` permite avanzar pero corrompe
+  el retorno del evento inyectado (PC 0x710B8).
+- Estado: **PENDIENTE**. Siguiente vía: finalizar los eventos inyectados
+  de forma explícita cuando su IMP retorne, restaurando la continuación
+  antes de reanudar el bucle de cuadros.
+- Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.

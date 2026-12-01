@@ -165,3 +165,13 @@ func TestThumbRSBInmediatoCero(t *testing.T) {
 		t.Fatalf("r4 = %d, esperado 15", int32(i.Registros.R[4]))
 	}
 }
+
+// bne.w (0xF47F 0xAF65) desde 0x601A0 debe ir a 0x6006E. Con J1/J2 XOR S
+// el desplazamiento salía -786742 y el PC caía en 0xFFFA006C.
+func TestThumb2BCondWOffset(t *testing.T) {
+	instruccion := (&Decodificador{Thumb: true}).Decodificar(0xAF65F47F)
+	if !instruccion.Valida || instruccion.Operacion != OperacionB ||
+		instruccion.Condicion != 1 || instruccion.Desplazamiento != -310 {
+		t.Fatalf("bne.w = %+v, esperado B/NE/-310", instruccion)
+	}
+}

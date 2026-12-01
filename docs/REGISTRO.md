@@ -8593,3 +8593,20 @@
   función en 0x60018 (LR=0x68F9D) toma un puntero de una tabla bajo
   r12=0x7F620; identificar qué entrada no se inicializó.
 - Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.
+
+### 2026-12-03 09:00 — B<cond>.W con J1/J2 directos
+- Objetivo: eliminar el salto a 0xFFFA006E desde unzReadCurrentFile.
+- Hecho: `B<cond>.W` T3 codifica el desplazamiento como
+  `SignExtend(S:J2:J1:imm6:imm11:0, 21)`. El decodificador aplicaba
+  `J1^S`/`J2^S` (correcto para BL/B.W pero no para B<cond>.W), de modo
+  que `bne.w` a 0x6006E saltaba a 0xFFFA006E y ejecutaba datos. Con
+  J1/J2 directos el desplazamiento es −310 y el flujo continúa.
+- Comando: `env IOS_JUMPDBG=1 ... build/ipaejecutar.bcond ... 4640000`
+- Salida antes: `JUMP ... desde=0x601A0 op=0xAF65F47F ... pc=0xFFFA006E`.
+  Después: `error paso pc=0x0 ... lr=0x6009B`, es decir, `blx r6` en
+  `unzReadCurrentFile` con `r6=[r5+0x70]=0`.
+- Estado: **PENDIENTE**. El puntero a `inflate` de la estructura de
+  minizip (r5=0x3F0910, campo +0x70) nunca se inicializa: el watch en
+  0x3F0980 no registra escrituras. Siguiente vía: localizar la plantilla
+  o memcpy que debe poblar esa estructura al abrir el archivo del ZIP.
+- Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.

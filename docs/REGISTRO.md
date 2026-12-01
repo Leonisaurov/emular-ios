@@ -8120,3 +8120,19 @@
   semántica HLE de `fread/fseek` sobre el archivo de certificado y los
   recursos `level*.sio2` para que `sio2ResourceRender` emita vértices.
 - Verificación: `go test -p 1 ./...` → 7 ok; cinco gates → ok.
+
+### 2026-12-02 09:00 — B<cond>.W y fopen ausente
+- Hecho: `beq.w` en 0x60608 se decodificaba con I1/I2 invertidos y saltaba
+  a 0x1207EA (datos estáticos) en vez de 0x607EA. ARM ARM A8.8.25 para
+  B<cond>.W usa J1/J2 directamente; con el cálculo correcto el certificado
+  termina y el bucle deja de ejecutar datos como código. También se probó
+  devolver NULL en fopen para archivos ausentes del bundle: no desbloquea
+  el render y se retiró; el bundle no contiene `sio2.cert`.
+- Comando: `build/ipaejecutar.bcond web/ipa-ref/mm3freeipad.ipa 14000000`
+- Salida: `cuadros=8469`, `svcs=93206`, sin error de memoria;
+  `framebuffer pixeles=0`, `glDrawArrays=0`.
+- Estado: **PENDIENTE**. La vía siguiente es la carga de `level*.sio2`
+  desde el bundle (sí presentes) hasta que `sio2ResourceRender` tenga
+  recursos y emita vértices.
+- Verificación: 7 paquetes ok; cinco gates ok (cdp-web-check necesitó
+  recargar la página CDP, patrón ya observado).

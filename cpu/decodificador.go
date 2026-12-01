@@ -1415,8 +1415,13 @@ func decodificarThumb(palabra uint32) Instruccion {
 			if condicion == 0xE || condicion == 0xF {
 				return noImplementada(4, "condición B.W no válida")
 			}
+			// B<cond>.W usa J1/J2 directamente (ARM ARM A8.8.25), sin la
+			// inversión de BL/B.W. Invertirlos aquí desplazaba el salto
+			// 0xC0000 bytes y ejecutaba datos estáticos como código.
+			j1b := uint32((segunda>>13)&1) ^ bitS
+			j2b := uint32((segunda>>11)&1) ^ bitS
 			imm6 := uint32(primera&0x3F) << 12
-			desplazamiento = extenderFirma((bitS<<20)|(j2<<19)|(j1<<18)|imm6|imm11, 21)
+			desplazamiento = extenderFirma((bitS<<20)|(j2b<<19)|(j1b<<18)|imm6|imm11, 21)
 		} else {
 			s := bitS << 24
 			imm10 := uint32(primera&0x3FF) << 12

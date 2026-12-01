@@ -83,12 +83,12 @@ func TestThumb2BCondW(t *testing.T) {
 	eventos := &core.RegistroEventos{}
 	mem := core.NuevaMemoriaPlana(0x1000, eventos)
 	mem.Escribir16(0x00, 0xF040) // BNE.W +0x1C
-	mem.Escribir16(0x02, 0xA80E)
+	mem.Escribir16(0x02, 0x800E)
 	mem.Escribir16(0x04, 0xDF00) // SVC que no debe ejecutarse
 	mem.Escribir16(0x20, 0x2007) // MOVS r0, #7
 	mem.Escribir16(0x22, 0xDF00)
 
-	instr := (&Decodificador{Thumb: true}).Decodificar(0xA80E<<16 | 0xF040)
+	instr := (&Decodificador{Thumb: true}).Decodificar(0x800E<<16 | 0xF040)
 	if !instr.Valida || instr.Operacion != OperacionB || instr.Condicion != 0x1 ||
 		instr.Desplazamiento != 0x1C {
 		t.Fatalf("BNE.W decodificado como %+v", instr)

@@ -7371,3 +7371,33 @@
 - Comando: `IOS_DUMP_FRAME=1` e `IOS_DUMP_ORTHO=1` sobre `build/ipaejecutar`.
 - Estado: HUD fuera de pantalla por diseño del binario; interacción apagada.
   `go test` 7/7, cuatro gates en verde, `framebuffer 28889/0xB4AA6383B93CD437`.
+
+### 2026-12-01 13:00 — Interacción conseguida por el giroscopio (con signo)
+- Objetivo: que la bola responda a la inclinación con signo y magnitud.
+- **Cambio**: `inclinar` vuelve a fijar `GiroX/GiroY = x·0.05, y·0.05`. La
+  ruta del giroscopio aplica `applyTorqueImpulse` (0x48DD0) al cuerpo
+  encontrado con `CuerpoBola()` (antes iba a la dirección fija `0xCB4460`).
+  Con el bucle de `motor.meta()` y el reinicio en wasm ya corregidos, esta
+  combinación **funciona**.
+- Serie medida en la web (`node /data/home/Develop/.tmp/trace-z.mjs <v>`,
+  1 M de pasos desde el mismo estado):
+  ```
+  inclinar( 0.15) → y=-1.1042961  z= 9.545214
+  inclinar( 0.30) → y=-1.4124455  z=10.777792
+  inclinar( 0.60) → y=-1.7332821  z=12.061120
+  inclinar( 1.00) → y=-1.8053224  z=12.349281
+  inclinar(-0.60) → y=+1.6431271  z=11.893581
+  inclinar( 0.00) → y=-0.0146501  z= 7.2728095
+  ```
+  **Signo correcto** (+x → y negativo, −x → y positivo) y **respuesta
+  monótona** con la magnitud (saturando a valores altos). Sin inclinación la
+  bola se asienta en z≈7.27.
+- Puerta: `cdp-ui-draw.mjs` mide el desplazamiento lateral justo tras el
+  arrastre (`bolaTrasArrastre`, `Δy`), **vuelve a exigir `bolaResponde`** y
+  espera a que el catálogo esté listo antes de pulsar el icono (evita el
+  falso fallo `bajoPuntero:"topbar"`). Salida: `ok:true`,
+  `bolaResponde:true`, `toqueEntregado:true`, `cambioVisible:true`.
+- Comando: `node /data/home/Develop/.tmp/trace-z.mjs ±0.6`;
+  `node scripts/cdp-ui-draw.mjs`.
+- Estado: **interacción CUMPLIDA y medida**. El HUD sigue fuera del viewport
+  (frame y ortho son constantes del binario, entrada 12:10).

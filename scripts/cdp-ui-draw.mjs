@@ -55,6 +55,14 @@ await send('Network.enable');
 await send('Network.setCacheDisabled', { cacheDisabled: true });
 await send('Page.navigate', { url });
 await esperar(1500);
+// El catálogo se llena de forma asíncrona: si se pulsa antes de que esté
+// listo, el evento abre la demo por defecto en vez del IPA.
+for (let i = 0; i < 30; i++) {
+  const listo = await evaluar(`!!(window.NucleoMotor && window.NucleoDemos &&
+    document.querySelector('.app[data-app="Marble 3D"]'))`);
+  if (listo) break;
+  await esperar(300);
+}
 // El emulador se abre pulsando el icono del teléfono, como en una app real.
 await evaluar(`document.querySelector('.app[data-app="Marble 3D"]').click()`);
 await esperar(1200);
@@ -90,6 +98,7 @@ const bolaAntes = await evaluar(`(() => { const m = window.NucleoMotor;
 let rect = null;
 let bajoPuntero = null;
 let entradaDurante = null;
+let bolaTrasArrastre = null;
 let marcadorVisible = false;
 let pasosTrasToque = 0;
 for (let intento = 0; intento < 3; intento++) {
@@ -123,6 +132,10 @@ for (let intento = 0; intento < 3; intento++) {
   }
   marcadorVisible = await evaluar(`(() => { const m = document.getElementById('touch-marker');
     return !!m && !m.hidden; })()`);
+  // Medida limpia: justo tras el arrastre, antes de avanzar los lotes largos
+  // en que la bola se asienta por gravedad.
+  bolaTrasArrastre = await evaluar(`(() => { const m = window.NucleoMotor;
+    return m && m.bola ? JSON.parse(m.bola()) : null; })()`);
   // Con el dedo apoyado se avanza un lote largo: la app aplica la inclinación
   // al cuerpo mientras el gesto está activo, no sólo al mover el puntero.
   await evaluar(`window.NucleoMotor.ejecutar(1000000)`);
@@ -181,9 +194,10 @@ const avanzo = despuesEstado.pasos - pasosTrasToque;
 // repintarse con el mismo recuento y contenido distinto.
 const cambioVisible = despues.vivos !== antes.vivos ||
   (!!tramaInicial && !!tramaAhora && tramaAhora !== tramaInicial);
-const bolaResponde = !!bolaAntes && !!bolaDespues &&
-  (Math.abs(bolaDespues.x - bolaAntes.x) > 0.1 ||
-   Math.abs(bolaDespues.z - bolaAntes.z) > 0.1);
+// Sólo el desplazamiento lateral demuestra la inclinación: el eje z cambia
+// también cuando la bola simplemente se asienta.
+const bolaResponde = !!bolaAntes && !!bolaTrasArrastre &&
+  Math.abs(bolaTrasArrastre.y - bolaAntes.y) > 0.1;
 
 const fisicaFinal = await evaluar(`(() => { const m = window.NucleoMotor;
   return m && m.fisica ? JSON.parse(m.fisica()) : null; })()`);
@@ -200,10 +214,11 @@ console.log(JSON.stringify({
   url, carga, estado, antes, despues, ipaEstado: texto,
   metInteraccion, entradaAntes, entradaDurante, entradaDespues, bolaAntes, bolaDespues,
   marcadorVisible, marcadorDespuesEspera, inclinacionResponde,
-  inclinacionVuelveACero, cambioVisible, bolaResponde, apoyada, fisicaFinal, alerta, lotesExtra, tramaInicial, tramaAhora,
+  inclinacionVuelveACero, cambioVisible, bolaResponde, bolaTrasArrastre, apoyada, fisicaFinal, alerta, lotesExtra, tramaInicial, tramaAhora,
   toqueEntregado, avanzoPasos: avanzo, bajoPuntero, log: log.slice(-200), errores,
   ok: !!estado && estado.pixeles > 0 && antes.vivos > 0 && toqueEntregado && avanzo > 0 &&
     inclinacionResponde && inclinacionVuelveACero && marcadorVisible && marcadorDespuesEspera &&
-    cambioVisible && toqueEntregado && inclinacionResponde && errores.length === 0,
+    cambioVisible && toqueEntregado && inclinacionResponde && bolaResponde &&
+  errores.length === 0,
 }, null, 2));
 ws.close();

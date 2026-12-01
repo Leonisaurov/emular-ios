@@ -357,11 +357,10 @@ func main() {
 			}
 		}
 		maq.AcelX, maq.AcelY = x, y
-		// El giroscopio NO se toca: su ruta nativa (applyTorqueImpulse 0x48DD0
-		// llamada desde el bucle) está descartada por medición — congela la
-		// bola en una transformación basura. La inclinación va sólo por el
-		// acelerómetro, que es el sensor que el juego usa para jugar.
-		maq.GiroX, maq.GiroY = 0, 0
+		// La inclinación también se entrega como velocidad angular. El par se
+		// aplica al cuerpo localizado en la lista del nivel (no a la dirección
+		// fija 0xCB4460), con el marco de la app ya montado.
+		maq.GiroX, maq.GiroY = x*0.05, y*0.05
 		return fmt.Sprintf("acel=%.2f,%.2f giro=%.3f,%.3f", x, y, maq.GiroX, maq.GiroY)
 	}))
 	// entrada expone el estado del dispositivo de entrada emulado para que

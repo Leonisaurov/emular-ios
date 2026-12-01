@@ -7803,3 +7803,13 @@
   sio2 (sio2WindowInit/sio2ResourcesInit) en 2.0.4 para que los punteros
   de render apunten a las implementaciones reales.
 - Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.
+
+### 2026-12-01 18:40 — Nuevo candidato armv7 del mismo juego
+- Hecho: `app_files.zip` del autor contiene `mm3freeipad.app`, una build
+  **armv7** del mismo juego con `Time:%d`, `Goal:%d` y símbolo
+  `templateRender`. Se empaquetó como `web/ipa-ref/mm3freeipad.ipa`.
+  Pero no arranca en el emulador: `pasos=65 pc=0x00000000` (dyld distinto),
+  `framebuffer pixeles=0`.
+- Estado: **PENDIENTE**. Es el mejor candidato por ser armv7 y del mismo
+  juego; la vía es ajustar dyld/entrada para esta build iPad.
+- Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.

@@ -922,21 +922,23 @@ func (m *Maquina) Llamar(simbolo string) error {
 					// transforms aplican glScalef(-1,1,1) y
 					// glTranslatef(-247,0,0)+(5..141,350,0) (medido). El
 					// layout del HUD es de un dispositivo de 480 de alto.
-					// Por eso el rectángulo que entrega (0,W,0,H) se mapea
-					// como (-W,0,0,480), con 480 el perfil de dispositivo.
-					izq := -float64(math.Float32frombits(m.Registros.R[1]))
-					der := float64(0)
+					// El espejo se compensa invirtiendo el eje X de la ortho:
+					// (-W/4, -5W/4, 0, 480). Así los caracteres se leen en
+					// orden y no salen reflejados.
+					ancho2D := float64(math.Float32frombits(m.Registros.R[1]))
+					izq := -ancho2D / 4
+					der := -5 * ancho2D / 4
 					aba := float64(0)
 					arr := float64(480)
 					if os.Getenv("IOS_ORTHO") != "" {
-						izq = -float64(math.Float32frombits(m.Registros.R[1]))
 						if v := os.Getenv("IOS_ORTHO_ALT"); v == "" {
 							arr = float64(480)
 						}
 					}
 					if v := os.Getenv("IOS_ORTHO_W"); v != "" {
 						if w, err := strconv.Atoi(v); err == nil && w > 0 {
-							izq = -float64(w)
+							izq = -float64(w) / 4
+							der = -5 * float64(w) / 4
 						}
 					}
 					if v := os.Getenv("IOS_ORTHO_H"); v != "" {
@@ -946,13 +948,13 @@ func (m *Maquina) Llamar(simbolo string) error {
 					}
 					cerca := float64(math.Float32frombits(m.Memoria.Leer32(m.Registros.R[13])))
 					lejos := float64(math.Float32frombits(m.Memoria.Leer32(m.Registros.R[13] + 4)))
-					if der <= izq || arr <= aba {
+					if math.Abs(der-izq) < 1e-6 || arr <= aba {
 						// SIO2window.loc/scl no se inicializan y la app pasa
 						// 0,0,0,0. Se deja la proyección identidad: el
 						// rasterizador encuadra la geometría real del VBO.
 						izq, der, aba, arr, cerca, lejos = 0, 0, 0, 0, 0, 0
 					}
-					if der > izq && arr > aba && lejos > cerca {
+					if math.Abs(der-izq) > 1e-6 && arr > aba && lejos > cerca {
 						var p [16]float32
 						p[0] = float32(2 / (der - izq))
 						p[5] = float32(2 / (arr - aba))

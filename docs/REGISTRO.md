@@ -7526,3 +7526,20 @@
 - Salida: `framebuffer pixeles=30408 trama=0xDD7BECBFF107A0F8`, `HUD widgets=7 fontprint=21 dibujos2D=431`; en la web el HUD ya se ve como fila de glifos sobre la pista (`phone-full.png`).
 - Estado: **PENDIENTE** — los glifos llegan a pantalla pero salen invertidos/espejados (la app aplica `glScalef(-1,1,1)` y el HLE no compensa el orden de avance). Siguiente vía: corregir la transformación 2D del pase de fuente (o el orden de `glTranslatef(8,0,0)`) antes de añadir cualquier gate de legibilidad.
 - Verificación de esta entrega: `go test -p 1 ./...` 7/7; `cdp-web-check ok (87198)`; `cdp-check ok`; `engine-check ok`; `cdp-ui-draw ok` con `bolaResponde:true`.
+
+### 2026-12-01 04:40 — Espejo 2D compensado; HUD legible y gate propio
+- Objetivo: que el HUD se lea en orden y añadir una comprobación real.
+- Hecho: la app aplica `glScalef(-1,1,1)` en el pase 2D. La ortho derivada
+  `(-W,0,0,480)` hacía que la primera letra cayera a la derecha y que cada
+  glifo saliera reflejado. Se invierte el eje X de la ortho a
+  `(-W/4,-5W/4,0,480)` (p0=-2/W, p12=-1.5), que es la compensación exacta
+  del espejo y coloca la fila de texto en pantalla. `Menu` y
+  `Manic Marble 3 Free - v1.3` se leen en orden en el PNG y en la web.
+- Comando: `env IOS_RELOJ=1 IOS_WELCOME=1 IOS_VFP_DOUBLE=1 go run ./cmd/ipaejecutar web/ipa-ref/manic2free.ipa 14000000`
+- Salida: `framebuffer pixeles=27808 trama=0xA0E6389682256FE5`, `fontprint=21 dibujos2D=431`.
+- Gate: `node scripts/cdp-hud-check.mjs` cuenta píxeles de glifo claros y
+  opacos en la fila del HUD: `{"pixeles":46,"ok":true}` (antes 0).
+- Estado: **HECHO** para el HUD visible; se mantiene abierta la identificación
+  de las etiquetas `Time`/`Goal`/`Accel` concretas dentro de la fila.
+- Verificación: `go test` 7/7, `cdp-web-check ok`, `cdp-check ok`,
+  `engine-check ok`, `cdp-ui-draw ok` con `bolaResponde:true`, `cdp-hud-check ok (46)`.

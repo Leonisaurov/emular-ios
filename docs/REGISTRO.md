@@ -7685,3 +7685,21 @@
   cuadro esté estable (tres ejecuciones consecutivas en verde).
 - Estado: **PENDIENTE** Time/Goal en el HUD y vista exacta de la referencia.
 - Verificación: 7 paquetes ok; los cinco gates en verde.
+
+### 2026-12-01 13:50 — IPA alternativo del autor y dos correcciones de carga
+- Objetivo: encontrar otro IPA con referencias y HUD Time/Goal.
+- Hecho: el autor (NothingLabs) publica `nothinglabs/ios_legacy` con IPA
+  sin cifrar para uso personal/archivístico. Se descargó
+  `com.spambutcher.marble3free-iOS4.0-(2.0.4).ipa` a
+  `web/ipa-ref/manic2free-204.ipa` (ignorado por git). Contiene `Time:%d`
+  y `Goal:%d` y la versión `v1.4`, pero es **armv6 puro** y el intérprete
+  se detiene en Thumb-2 de 32 bits; aún no es ejecutable.
+- Correcciones reales encontradas al intentarlo:
+  1) `cpu/decodificador.go`: STRD inmediato A32 se decodificaba como STRH;
+     ahora se decodifica `strd Rt,Rt+1,[Rn,#imm]`.
+  2) `maquina/dyld.go`: los stubs `bx lr` y `svc #0` estaba escritos en
+     direcciones fijas 0x3600/0x3800; en 2.0.4 eso corrompía una tabla de
+     literales. Se movieron al final de la memoria.
+- Estado: **PENDIENTE** la ejecución de 2.0.4 (falta soporte Thumb-2) y,
+  con ella, comprobar si esa versión sí formatea Time/Goal.
+- Verificación: 7 paquetes ok y los cinco gates en verde con el IPA v1.3.

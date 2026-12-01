@@ -234,8 +234,13 @@ func (m *Maquina) Resolver() {
 	// esa dirección, un BX LR de último nivel caería en la cabecera del Mach-O.
 	// Objeto HLE estable para objc_msgSend: cualquier mensaje devuelve al
 	// llamador con un objeto no nulo, en vez de un entero utilisable como PC.
-	m.Memoria.Escribir32(0x3600, 0xE12FFF1E) // BX lr
-	const salidaDir uint32 = 0x3800
+	// Estos stubs antes vivían en 0x3600/0x3800, dentro del __TEXT de los
+	// IPA antiguos; en versiones posteriores (2.0.4) ese rango es una tabla
+	// de literales y el parche corrompía el arranque. Se colocan al final
+	// de la memoria, fuera de cualquier segmento cargado.
+	retornoDir := m.Memoria.Tamano() - 0x40
+	m.Memoria.Escribir32(retornoDir, 0xE12FFF1E) // BX lr
+	salidaDir := m.Memoria.Tamano() - 0x50
 	m.Memoria.Escribir32(salidaDir, 0xEF000000)
 	m.Registros.R[14] = salidaDir
 	// dyld también entrega una pila válida; crece hacia direcciones menores.

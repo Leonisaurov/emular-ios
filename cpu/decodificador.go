@@ -733,6 +733,27 @@ func decodificarMediaPalabra(palabra uint32, cond uint8) Instruccion {
 	esCarga := (palabra>>20)&0x1 == 1
 	rn := uint8((palabra >> 16) & 0xF)
 	rt := uint8((palabra >> 12) & 0xF)
+	// STRD inmediato A32 (bits 7..4 = 1111): guarda Rt y Rt+1. Lo usa el
+	// arranque de los IPA armv6 de 2.0.4; antes se decodificaba como STRH
+	// y corrompía la pila.
+	if !esCarga && (palabra&0xF0) == 0xF0 && (palabra>>22)&0x1 == 1 && rt != 14 {
+		imm := int32(((palabra>>8)&0xF)<<4) | int32(palabra&0xF)
+		if (palabra>>23)&0x1 == 0 {
+			imm = -imm
+		}
+		return Instruccion{
+			Operacion:      OperacionSTRD,
+			Tamano:         4,
+			Condicion:      cond,
+			Rd:             rt,
+			Ra:             rt + 1,
+			Rn:             rn,
+			Desplazamiento: imm,
+			Ancho:          8,
+			EscribirBase:   (palabra>>21)&0x1 == 1,
+			Valida:         true,
+		}
+	}
 	tipo := uint8((palabra >> 5) & 0x3)
 	registroOffset := (palabra>>22)&0x1 == 0 // I=0: Rm en los 4 bits bajos
 

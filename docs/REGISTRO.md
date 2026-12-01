@@ -7896,3 +7896,15 @@
 - Estado: **PENDIENTE**. Siguiente vía: trazar el retorno de _the_ball
   real para ver por qué el PC entra en la región de datos 0x92000.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-01 22:00 — corrección: 0x7F4B8 es _exit, no _the_ball
+- Hecho: `m.Imagen.Punteros[0x7F4B8] = _exit`. Parchearla con 0x8FF09
+  era un error; el avance a 4263 pasos era el resultado de haber roto
+  `_exit`. Se retiró IOS_REAL_BALL.
+- `_the_ball` en 0x8FF08 parece un **símbolo de datos** (sección 21),
+  no una función: los bytes son relleno (`movs r0,r0`). No hay entrada
+  de tabla indirecta para él, así que la llamada observada no pasa por
+  GOT普通的. Se conserva la corrección real de LDR PC con bit Thumb.
+- Estado: **PENDIENTE**. Siguiente vía: identificar cómo se invoca
+  `_the_ball` (¿SVC directo en código, no lazy?) antes de tocar nada más.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

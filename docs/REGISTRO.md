@@ -8290,3 +8290,18 @@
   del evento y finalizarlo en el retorno real de su IMP (no por temporizador),
   restaurando `m.continuacion` antes de seguir con los cuadros.
 - Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.
+
+### 2026-12-02 20:00 — templateLoading no retorna: bucle TGA
+- Hecho: `INJ` mostró que `templateLoading` sigue dentro de
+  `_sio2ImageLoadTGA` (0x641xx) y `_sio2StreamRead` (0x69Dxx) incluso
+  en el paso 14000, sin volver nunca a la continuación (0x41317A4).
+  Por eso `EventoActivo` no se desactiva y no hay cuadros. Los archivos
+  TGA sí se leen completos desde el bundle (fopen/fread correctos):
+  el defecto está en el stream en memoria que la app construye, no en
+  la falta de recursos.
+- Comando: `build/ipaejecutar.injtrace2 ... | grep INJ`
+- Salida: `INJ paso=14000 pc=0x6419A ... evt=true cont=0x41317A4`.
+- Estado: **PENDIENTE**. Siguiente vía: revisar `sio2StreamOpen`
+  (0x69FBC) — fseek/ftell/malloc/fread — para que los campos +0x100,
+  +0x104 y +0x108 del stream describan el buffer real del TGA.
+- Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.

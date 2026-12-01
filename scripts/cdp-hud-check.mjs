@@ -57,16 +57,20 @@ const hud = await evaluar(`(() => {
   if (typeof m.tramaEn !== 'function') return { error: 'sin tramaEn' };
   const r = m.tramaEn(buf);
   if (typeof r !== 'string' || r.indexOf('error:') === 0) return { error: String(r) };
-  let pixeles = 0;
+  let accion = 0;
+  let version = 0;
   for (let y = 166; y <= 188 && y < dim.alto; y++) {
     for (let x = 0; x < dim.ancho; x++) {
       const i = (y * dim.ancho + x) * 4;
-      if (buf[i] > 180 && buf[i+1] > 180 && buf[i+2] > 180 && buf[i+3] > 180) pixeles++;
+      if (buf[i] > 180 && buf[i+1] > 180 && buf[i+2] > 180 && buf[i+3] > 180) {
+        if (x <= 75) accion++;
+        if (x >= 140) version++;
+      }
     }
   }
-  return { ancho: dim.ancho, alto: dim.alto, pixeles };
+  return { ancho: dim.ancho, alto: dim.alto, accion, version };
 })()`);
-const ok = !!estado && estado.pixeles > 0 && !hud.error && hud.pixeles >= 20;
+const ok = !!estado && estado.pixeles > 0 && !hud.error && hud.accion >= 5 && hud.version >= 20;
 console.log(JSON.stringify({ url, framebuffer: estado?.pixeles ?? 0, hud, ok }, null, 2));
 ws.close();
 if (!ok) process.exitCode = 1;

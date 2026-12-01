@@ -20,6 +20,7 @@ type EstadoHLE struct {
 	FuenteVBO         uint32            // id del VBO de glifos
 	FuenteTextura     uint32            // id de la textura subida desde el atlas
 	DepthTest         bool              // GL_DEPTH_TEST (activo por defecto en GL)
+	TextoBaseX        float32           // base del string actual (diagnóstico)
 	VBODatos          map[uint32][]byte // id de buffer -> datos subidos con glBufferData
 	Matriz            [16]float32       // model-view (column-major)
 	Proyeccion        [16]float32       // matriz de proyección

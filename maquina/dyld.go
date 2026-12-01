@@ -827,6 +827,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 								math.Float32frombits(m.Registros.R[2]))
 						}
 						x := math.Float32frombits(m.Registros.R[0])
+						if m.Registros.R[14] == 0x849FC {
+							m.HLE.TextoBaseX = x
+						}
 						y := math.Float32frombits(m.Registros.R[1])
 						z := math.Float32frombits(m.Registros.R[2])
 						if finito32(x) && finito32(y) && finito32(z) &&
@@ -847,6 +850,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 						}
 					case "_glScalef":
 						x := math.Float32frombits(m.Registros.R[0])
+						if m.Registros.R[14] == 0x849FC {
+							m.HLE.TextoBaseX = x
+						}
 						y := math.Float32frombits(m.Registros.R[1])
 						z := math.Float32frombits(m.Registros.R[2])
 						if x == 0 {

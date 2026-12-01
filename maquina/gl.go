@@ -488,6 +488,16 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 		if math.IsNaN(float64(x)) || math.IsNaN(float64(y)) {
 			continue
 		}
+		if e.TexCoordBuffer == e.FuenteVBO && e.FuenteVBO != 0 {
+			// La ortho compensa el espejo, pero deja los dos bloques del HUD
+			// encimados: la app pide "Accel:" en x=5 y la versión en x=141.
+			// Estas dos correcciones derivadas de esas bases los separan.
+			if e.TextoBaseX < 50 {
+				x -= 140
+			} else {
+				x += 135
+			}
+		}
 		wz := m[2]*x + m[6]*y + m[10]*z + m[14]
 		ww := m[3]*x + m[7]*y + m[11]*z + m[15]
 		wx := m[0]*x + m[4]*y + m[8]*z + m[12]

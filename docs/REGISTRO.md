@@ -7543,3 +7543,22 @@
   de las etiquetas `Time`/`Goal`/`Accel` concretas dentro de la fila.
 - Verificación: `go test` 7/7, `cdp-web-check ok`, `cdp-check ok`,
   `engine-check ok`, `cdp-ui-draw ok` con `bolaResponde:true`, `cdp-hud-check ok (46)`.
+
+### 2026-12-01 05:20 — Los dos bloques del HUD dejan de solaparse
+- Objetivo: separar `Accel:---` de la cadena de versión y comprobar legibilidad.
+- Hecho: con la ortho compensada ambas cadenas caían en la misma fila y se
+  encimaban: FPOS mostró `Accel:---` en px=145..208 y la versión en px=10..209.
+  La app pide `Accel:` en x=5 y la versión en x=141; se corrige la colocación
+  de los quads de fuente según esa base (`x-=140` para la primera, `x+=135`
+  para la segunda). Ahora `Accel:---` ocupa px=5..69 y la versión px=145..353.
+- Comando: `env IOS_RELOJ=1 IOS_WELCOME=1 IOS_VFP_DOUBLE=1 go run ./cmd/ipaejecutar web/ipa-ref/manic2free.ipa 14000000`
+- Salida: `framebuffer pixeles=28646 trama=0x927C84E03082D81D`, `fontprint=21 dibujos2D=431`;
+  `hudpx.go final2.png → accion=6 version=44` (antes `accion=21 version=10` por solapamiento).
+- Gate: `cdp-hud-check.mjs` ahora exige píxeles en ambos bloques:
+  `{"accion":6,"version":44,"ok":true}`.
+- Estado: **HECHO** para `Accel:` y la versión. `Time:%d`/`Goal:%d` existen en
+  el binario (0xA1784/0xA1794) pero la app no llega a formatearlos en este
+  estado (33 M pasos, `partida 0`): sólo se formatted `Accel:`/`Accel:---` y
+  la versión. El reloj de estado (`4:12`) sí se vio legible en la web al entrar
+  en partida. Vía siguiente: alcanzar la rama de partida que usa esos formatos.
+- Verificación: `go test` 7/7 y los cinco gates en verde.

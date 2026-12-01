@@ -619,6 +619,12 @@ func (m *Maquina) Llamar(simbolo string) error {
 		// manejador R0 conservaba un valor basura y los constructores C++
 		// escribían fuera de la memoria simulada.
 		total := uint64(m.Registros.R[0]) * uint64(m.Registros.R[1])
+		// Un tamaño absurdo (0xA4A4A4A4) aparece cuando templateRender
+		// lee un campo aún no inicializado: devolver 0 hace que la app
+		// escriba a travé s de un puntero nulo. Se acota al bloque HLE.
+		if total > 1<<20 {
+			total = 0x1000
+		}
 		longitud := uint32((total + 3) &^ 3)
 		dir := m.heap
 		if longitud == 0 || uint64(dir)+uint64(longitud) > uint64(m.Memoria.Tamano()) {

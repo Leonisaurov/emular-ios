@@ -107,7 +107,7 @@ func (i *Interpretador) Paso() error {
 		palabra = uint32(primera)
 		// BL/B.W/MOVW/MOVT (11110), memoria 0xF8xx (11111) y el
 		// procesamiento de datos 0xEAxx/0xEBxx necesitan dos media palabras.
-		if primera>>11 >= 0b11110 || primera&0xF800 == 0xE800 {
+		if primera>>11 >= 0b11110 || primera&0xF800 == 0xE800 || primera&0xF800 == 0xF000 {
 			longitud = 4
 			if err := i.comprobarRango(base, 4, "captura32-thumb"); err != nil {
 				i.avanzarDesde(base, 2)

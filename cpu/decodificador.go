@@ -502,6 +502,8 @@ func operacionDatosThumbRegistro(opcode uint32) Operacion {
 		return OperacionORR
 	case 0xD:
 		return OperacionSUB
+	case 0xE:
+		return OperacionRSB
 	default:
 		return OperacionNoImplementada
 	}

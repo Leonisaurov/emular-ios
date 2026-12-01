@@ -8213,3 +8213,18 @@
   de templateRender deja PC en memoria baja (0xF8E) con LR=0x6537D;
   revisar la cadena BLX/HLE de ese punto.
 - Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.
+
+### 2026-12-02 15:00 — templateRender avanza; calloc con tamaño basura
+- Hecho: dentro de `templateRender` aparecía `calloc(1, 0xA4A4A4A4)`,
+  tamaño leído de un campo aún no inicializado. El HLE devolvía 0 y la
+  app escribía a través de un puntero nulo. Acotar el tamaño absurdo
+  permite continuar. También se corrigió la captación de prefijos
+  Thumb-2 0xE8xx y el opcode RSB de registro, que bloqueaban
+  `_sio2StreamReadPtr`.
+- Comando: `build/ipaejecutar.rsb32 web/ipa-ref/mm3freeipad.ipa 14000000`
+- Salida: `error ... simbolo=_pvars ... pc=0x7F382`; pasos=7780,
+  `framebuffer pixeles=0`, `glDrawArrays=0`.
+- Estado: **PENDIENTE**. La tabla TBH en 0x676EA entrega un índice
+  corrupto y salta a 0x85710 (datos). Siguiente vía: corregir el estado
+  que alimenta ese índice en el stream de recursos.
+- Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.

@@ -89,9 +89,6 @@ var eventoPilaGrande = os.Getenv("IOS_EVENT_PILA") == "1"
 
 var eventosConAmbitos = os.Getenv("IOS_EVENT_SCOPES") == "1"
 
-var nOVRead int
-var nUNZ int
-
 var flagAFF94 = os.Getenv("IOS_FLAG_AFF94") == "1"
 
 var timerBxlr = os.Getenv("IOS_TIMER_BXLR") == "1"
@@ -751,62 +748,6 @@ func (m *Maquina) Paso() error {
 	}
 	m.Pasos++
 
-	if os.Getenv("IOS_UNZTRACE") != "" && pcAntes >= 0x5FA90 && pcAntes < 0x60820 {
-		nUNZ++
-		if nUNZ > 60 && nUNZ < 160 {
-			fmt.Fprintf(os.Stderr, "UNZT paso=%d pc=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r4=0x%X r5=0x%X\n",
-				m.Pasos, pcAntes, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2],
-				m.Registros.R[3], m.Registros.R[4], m.Registros.R[5])
-		}
-	}
-	if os.Getenv("IOS_RESTRACE2") != "" && (pcAntes == 0x60810 || pcAntes == 0x684F8 || pcAntes == 0x5FED0 || pcAntes == 0x5FB88) {
-		fmt.Fprintf(os.Stderr, "RES3 paso=%d pc=0x%X r0=0x%X r1=0x%X nombre=%q lr=0x%X\n",
-			m.Pasos, pcAntes, m.Registros.R[0], m.Registros.R[1], m.leerCadena(m.Registros.R[0]), m.Registros.R[14])
-	}
-	if os.Getenv("IOS_RESTRACE2") != "" && (pcAntes == 0x684B8 || pcAntes == 0x683A8) {
-		ruta := ""
-		if pcAntes == 0x684B8 {
-			ruta = m.leerCadena(m.Registros.R[1])
-		} else {
-			ruta = m.leerCadena(m.Registros.R[1])
-		}
-		fmt.Fprintf(os.Stderr, "RES2 paso=%d pc=0x%X r0=0x%X r1=0x%X ruta=%q lr=0x%X\n",
-			m.Pasos, pcAntes, m.Registros.R[0], m.Registros.R[1], ruta, m.Registros.R[14])
-	}
-	if os.Getenv("IOS_BALLDBG") != "" && pcAntes == 0x6EB1A {
-		r := m.Registros.R[0]
-		leer := func(off uint32) uint32 {
-			if r != 0 && uint64(r)+uint64(off)+4 <= uint64(m.Memoria.Tamano()) {
-				return m.Memoria.Leer32(r + off)
-			}
-			return 0
-		}
-		fmt.Fprintf(os.Stderr, "BALLDBG paso=%d recurso=0x%X tipo=%d nombre=%q nObj=%d tabla=0x%X\n",
-			m.Pasos, r, m.Registros.R[1], m.leerCadena(m.Registros.R[2]), leer(0x4C), leer(0x50))
-		tabla := leer(0x50)
-		for k := uint32(0); k < 8; k++ {
-			p := m.Memoria.Leer32(tabla + k*4)
-			if p != 0 {
-				fmt.Fprintf(os.Stderr, "BALLDBG obj[%d]=0x%X %q\n", k, p, m.leerCadena(p))
-			}
-		}
-	}
-	if os.Getenv("IOS_OVDBG") != "" && pcAntes == 0x696E2 {
-		nOVRead++
-		if nOVRead < 12 || nOVRead%1000 == 0 {
-			fmt.Fprintf(os.Stderr, "OVDBG paso=%d llamada=%d retorno=%d r4=0x%X r8=0x%X\n",
-				m.Pasos, nOVRead, int32(m.Registros.R[0]), m.Registros.R[4], m.Registros.R[8])
-		}
-	}
-	if os.Getenv("IOS_SPDBG") != "" && (pcAntes == 0x66DAC || pcAntes == 0x66DB0 || pcAntes == 0x66DB4 ||
-		pcAntes == 0x66DB6 || pcAntes == 0x66DB8 || pcAntes == 0x66DD4 || pcAntes == 0x66DDA ||
-		pcAntes == 0x66DDE || pcAntes == 0x66DE4 || pcAntes == 0x3D89E || pcAntes == 0x3D89C || pcAntes == 0x3D8A0 || pcAntes == 0x3D8A4 || pcAntes == 0x3D8A8 || pcAntes == 0x3D8AC || pcAntes == 0x2082A || pcAntes == 0x2085C || pcAntes == 0x2085E || pcAntes == 0x3D8D0 || pcAntes == 0x3D8E0 || pcAntes == 0x13776) {
-		sp := m.Registros.R[13]
-		fmt.Fprintf(os.Stderr, "SPDBG paso=%d pc=0x%X sp=0x%X r0=0x%X r3=0x%X r4=0x%X [sp+1C]=0x%X [r4+50]=0x%X hw=%04X %04X cpsr=%08X\n",
-			m.Pasos, pcAntes, sp, m.Registros.R[0], m.Registros.R[3], m.Registros.R[4],
-			m.Memoria.Leer32(sp+0x1C), m.Memoria.Leer32(m.Registros.R[4]+0x50),
-			m.Memoria.Leer16(pcAntes), m.Memoria.Leer16(pcAntes+2), m.Registros.CPSR)
-	}
 	if m.HLE.Sio2Pendiente && !m.EventoActivo {
 		m.HLE.Sio2Pendiente = false
 		m.HLE.Sio2Listo = true

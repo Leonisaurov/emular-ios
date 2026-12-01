@@ -151,11 +151,6 @@ func (i *Interpretador) Paso() error {
 			i.cache[slot] = instruccionCache{clave: clave, instruccion: instruccion}
 		}
 	}
-	if os.Getenv("IOS_CPUTRACE") != "" && (base == 0x3D89C || base == 0x3D89E) {
-		fmt.Fprintf(os.Stderr, "CPU pc=0x%X op=%d rd=%d rn=%d rm=%d lista=%04X sp=0x%X thumb=%v\n",
-			base, instruccion.Operacion, instruccion.Rd, instruccion.Rn, instruccion.Rm,
-			instruccion.RLista, i.Registros.R[13], i.Thumb)
-	}
 	if !instruccion.Valida {
 		i.emitir("no-implementado", instruccion.Motivo)
 		if i.Thumb {
@@ -214,9 +209,6 @@ func (i *Interpretador) Paso() error {
 		OperacionEOR, OperacionBIC, OperacionMVN, OperacionADC, OperacionSBC,
 		OperacionRSB, OperacionRSC, OperacionCMN, OperacionTST, OperacionTEQ:
 		i.ejecutarDatos(instruccion, pcOperando)
-		if os.Getenv("IOS_CPUTRACE") != "" && base == 0x3D89E {
-			fmt.Fprintf(os.Stderr, "TRASDATOS sp=0x%X r7=0x%X rd=%d\n", i.Registros.R[13], i.Registros.R[7], instruccion.Rd)
-		}
 		// TST/TEQ/CMN usan Rd=15 como marcador de "sólo banderas"; en ese
 		// caso no hay salto y el avance secuencial sí debe aplicarse.
 		if instruccion.Rd == 15 && instruccion.Operacion != OperacionTST &&
@@ -501,10 +493,6 @@ func (i *Interpretador) ejecutarDatos(instr Instruccion, pcOperando uint32) {
 		resultado = a &^ b
 	}
 
-	if os.Getenv("IOS_CPUTRACE") != "" && pcOperando == 0x3D8A2 {
-		fmt.Fprintf(os.Stderr, "DATOS op=%d rd=%d rn=%d a=0x%X b=0x%X res=0x%X sp=0x%X\n",
-			instr.Operacion, instr.Rd, instr.Rn, a, b, resultado, i.Registros.R[13])
-	}
 	if !soloFlags {
 		if depurarGL && instr.Rd == 15 && resultado > 0xAD000 {
 			fmt.Fprintf(os.Stderr, "MOV-PC a 0x%X desde operación 0x%X\n", resultado, instr.Operacion)

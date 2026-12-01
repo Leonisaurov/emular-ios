@@ -168,15 +168,6 @@ func (m *Maquina) freadHLE() {
 			m.Pasos, dst, tamaño, cantidad, h, nombre, m.Registros.R[14])
 	}
 	f := m.archivoDesdeHandle(h)
-	if os.Getenv("IOS_UNZDBG") != "" {
-		nombre := ""
-		pos := 0
-		if f != nil {
-			nombre, pos = f.nombre, f.pos
-		}
-		fmt.Fprintf(os.Stderr, "FREAD paso=%d h=0x%X size=%d n=%d dst=0x%X archivo=%q pos=%d lr=0x%X\n",
-			m.Pasos, h, tamaño, cantidad, dst, nombre, pos, m.Registros.R[14])
-	}
 	if f == nil || tamaño == 0 || cantidad == 0 {
 		m.Registros.R[0] = 0
 		return
@@ -204,28 +195,10 @@ func (m *Maquina) freadHLE() {
 	}
 	f.pos += int(total)
 	m.Registros.R[0] = uint32(total / uint64(tamaño))
-	if os.Getenv("IOS_UNZDBG") != "" && total >= 1028 {
-		base := uint32(1006)
-		if base+8 <= uint32(total) {
-			fmt.Fprintf(os.Stderr, "FREADBUF paso=%d dst+%d=", m.Pasos, base)
-			for k := uint32(0); k < 8; k++ {
-				fmt.Fprintf(os.Stderr, "%02X", m.Memoria.Leer8(dst+base+k))
-			}
-			fmt.Fprintln(os.Stderr)
-		}
-	}
 }
 
 func (m *Maquina) fseekHLE() {
 	f := m.archivoDesdeHandle(m.Registros.R[0])
-	if os.Getenv("IOS_UNZDBG") != "" {
-		nombre := ""
-		if f != nil {
-			nombre = f.nombre
-		}
-		fmt.Fprintf(os.Stderr, "FSEEK paso=%d h=0x%X off=%d whence=%d archivo=%q lr=0x%X\n",
-			m.Pasos, m.Registros.R[0], int32(m.Registros.R[1]), m.Registros.R[2], nombre, m.Registros.R[14])
-	}
 	if f == nil {
 		m.Registros.R[0] = 1
 		return

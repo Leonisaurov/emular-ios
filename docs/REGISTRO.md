@@ -8526,3 +8526,20 @@
   un puntero negativo en la cadena que recorre con `ldrsb r3,[r2,r1]`.
   Siguiente vía: rastrear el llamador de 0x69FA4 y el valor de r1.
 - Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.
+
+### 2026-12-03 07:00 — nombre de recurso negativo en sio2StreamInit
+- Objetivo: localizar el puntero −2 que detiene el parser.
+- Hecho: la traza de `sio2StreamInit` (0x6A074) muestra la secuencia:
+  `song1.ogg` y `lucida22x22.tga` llegan con nombre válido, luego dos
+  llamadas con `r1=0` y finalmente `r1=0xFFFFFFFE`. El valor −2 no es una
+  cadena: es el resultado de una operación anterior que se reutiliza como
+  puntero. El flujo ya carga el nivel, la fuente y una textura
+  (`TEXTURAS n=1`) y ejecuta 142 096 SVCs.
+- Comando: `env ... build/ipaejecutar.final ... 12000000`
+- Salida: `pasos=4624113 pc=0x00069FB0 ... simbolo=_sio2StreamParse
+  estado=error`; `STR2 ... r1=0xFFFFFFFE r6=0xFFFFFFFE lr=0x6A08D`.
+- Estado: **PENDIENTE**. Siguiente vía: instrumentar la entrada de
+  `sio2StreamInit` (0x6A074) con su LR real y el llamador del parser para
+  ver qué campo del ZIP se usa como nombre; el patrón (0, 0, −2) apunta a
+  una entrada con nombre no inicializado.
+- Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.

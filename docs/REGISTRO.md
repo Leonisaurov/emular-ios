@@ -7494,3 +7494,20 @@
 - Comando: `env IOS_ORTHO=358x480 IOS_DUMP_PNG=… build/ipaejecutar …`.
 - Estado: atlas correcto y glifos visibles; interacción, 7 tests y cuatro
   gates en verde. HUD aún no legible por completo.
+
+### 2026-12-01 16:30 — Proyección 2D aplicada por defecto (texto parcial)
+- Activada por defecto la decodificación de la fuente (`prepararImagenFuente`)
+  y aplicado en `_glOrthof` el mapeo derivado de las llamadas reales de la
+  app: rectángulo `(0,W,0,H)` → ortho `(-W,0,0,480)` (origen arriba-derecha,
+  perfil de dispositivo de 480 de alto, coherente con
+  `glScalef(-1,1,1)` + `glTranslatef(-247,0,0)+(5..141,350,0)`).
+- Salida nativa: `framebuffer pixeles=29245 trama=0x1F026753C1BD524D`
+  (antes `28889/0xB4AA6383B93CD437`). El PNG
+  `/data/home/Develop/.tmp/hud-default.png` y el crop
+  `hud-default-crop.png` muestran **texto real en pantalla**, un fragmento
+  legible con fondo redondeado, procedente de las 21 llamadas a `FontPrint`.
+- **Pendiente**: el texto aparece recortado/parcial; no se han identificado
+  píxeles que correspondan a `Time`/`Goal`/`Accel` completos, así que NO se
+  añade un gate que lo exija (sería falso).
+- Verificación: `go test` 7/7, `cdp-web-check ok (88426)`, `cdp-check ok`,
+  `engine-check ok`, `cdp-ui-draw ok` con `bolaResponde:true`.

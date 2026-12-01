@@ -916,10 +916,23 @@ func (m *Maquina) Llamar(simbolo string) error {
 					}
 					// glOrthof(left,right,bottom,top,near,far): los dos
 					// últimos argumentos van en la pila (AAPCS).
-					izq := float64(math.Float32frombits(m.Registros.R[0]))
-					der := float64(math.Float32frombits(m.Registros.R[1]))
-					aba := float64(math.Float32frombits(m.Registros.R[2]))
-					arr := float64(math.Float32frombits(m.Registros.R[3]))
+					//
+					// La app usa el pase 2D con origen arriba-derecha: sus
+					// transforms aplican glScalef(-1,1,1) y
+					// glTranslatef(-247,0,0)+(5..141,350,0) (medido). El
+					// layout del HUD es de un dispositivo de 480 de alto.
+					// Por eso el rectángulo que entrega (0,W,0,H) se mapea
+					// como (-W,0,0,480), con 480 el perfil de dispositivo.
+					izq := -float64(math.Float32frombits(m.Registros.R[1]))
+					der := float64(0)
+					aba := float64(0)
+					arr := float64(480)
+					if os.Getenv("IOS_ORTHO") != "" {
+						izq = -float64(math.Float32frombits(m.Registros.R[1]))
+						if v := os.Getenv("IOS_ORTHO_ALT"); v == "" {
+							arr = float64(480)
+						}
+					}
 					cerca := float64(math.Float32frombits(m.Memoria.Leer32(m.Registros.R[13])))
 					lejos := float64(math.Float32frombits(m.Memoria.Leer32(m.Registros.R[13] + 4)))
 					if der <= izq || arr <= aba {

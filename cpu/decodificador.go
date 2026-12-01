@@ -837,9 +837,13 @@ func decodificarBloque(palabra uint32, cond uint8) Instruccion {
 	rn := uint8((palabra >> 16) & 0xF)
 	lista := uint16(palabra & 0xFFFF)
 
-	if usuario {
+	if usuario && lista&(1<<15) != 0 {
+		// S=1 con PC es un retorno de excepción (RFE): sí restaura CPSR.
 		return noImplementada(4, "LDM/STM con restauración de CPSR no soportada")
 	}
+	// S=1 sin PC accede a los registros de usuario; en modo usuario (el único
+	// que emula este núcleo) coinciden con el banco actual, así que el bloque
+	// se ejecuta igual. bullet lo usa en btPoolAllocator::btPoolAllocator.
 	if rn == 15 || lista == 0 {
 		return noImplementada(4, "LDM/STM con base PC o lista vacía")
 	}
@@ -1292,13 +1296,15 @@ func decodificarThumb(palabra uint32) Instruccion {
 		}
 	}
 
-	// MLA/MUL de 32 bits (0xFB00): Rd = Rn*Rm + Ra. El intérprete usa
-	// Rm y Rs como multiplicandos, así que Rn codificado va en Rm y Rm
+	// MLA/MUL de 32 bits (0xFB00): Ra está en el nibble alto de la segunda
+	// media palabra; Ra=PC (0xF) selecciona MUL sin acumulador. El intérprete
+	// usa Rm y Rs como multiplicandos, así que Rn codificado va en Rm y Rm
 	// codificado va en Rs.
 	if primera&0xFFF0 == 0xFB00 {
 		operacion := OperacionMLA
 		rn := uint8(primera & 0xF)
-		if rn == 0xF {
+		ra := uint8((segunda >> 12) & 0xF)
+		if ra == 0xF {
 			operacion = OperacionMUL
 		}
 		return Instruccion{
@@ -1309,7 +1315,7 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Rn:              rn,
 			Rm:              rn,
 			Rs:              uint8(segunda & 0xF),
-			Ra:              uint8((segunda >> 12) & 0xF),
+			Ra:              ra,
 			ActualizarFlags: (primera>>4)&1 == 1,
 			SegundoHalfword: true,
 			Valida:          true,

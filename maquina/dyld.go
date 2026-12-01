@@ -1192,6 +1192,14 @@ func (m *Maquina) Llamar(simbolo string) error {
 					if depurarGL {
 						fmt.Fprintf(os.Stderr, "BIND target=0x%X id=0x%X\n", m.Registros.R[0], m.Registros.R[1])
 					}
+				case "_glCheckFramebufferStatusOES":
+					// GL_FRAMEBUFFER_COMPLETE_OES. El HLE gestiona el
+					// framebuffer por software y siempre lo deja completo.
+					// Sin este valor el IPA cree que el FBO falló y
+					// -[ES1Renderer resizeFromLayer:] retorna antes de
+					// inicializar sio2 (recurso, ventana y sonido).
+					m.Registros.R[0] = 0x8CD5
+					m.HLE.GLPunteros["glCheckFramebufferStatusOES"] = 0x8CD5
 				case "_glCullFace":
 					m.HLE.CullModo = m.Registros.R[0]
 				case "_glFrontFace":
@@ -1706,6 +1714,18 @@ func (m *Maquina) despacharCuadro() bool {
 			}
 		}
 		if m.Memoria.Leer32(0x8FE8C+0x4) == 0 {
+			// El SDK de sio2 invoca template_init antes del hilo de carga:
+			// es el código real del IPA el que fija el nombre del nivel
+			// (0x8FF00 = "level0") y arranca la música. Sin él, templateLoading
+			// compone ".sio2" y sio2ResourceOpen no abre ningún nivel.
+			if !m.HLE.TemplateInitHecho {
+				m.terminada = false
+				if m.iniciarEvento(0x6E589, 0, 0, 0, false) {
+					m.HLE.TemplateInitHecho = true
+					m.Diag.Evento("hle", "template_init real encolado")
+					return true
+				}
+			}
 			m.terminada = false
 			if m.iniciarEvento(0x6FC0D, 0, 0, 0, false) {
 				m.Diag.Evento("hle", "templateLoading real encolado")
@@ -1713,7 +1733,19 @@ func (m *Maquina) despacharCuadro() bool {
 			}
 		}
 	}
-	if esIPad && m.HLE.VistaInicializada &&
+	// La inicialización completa del juego la hace -[ES1Renderer render]
+	// (0x6364-0x63C8): llama a sio2Init con sus argumentos reales y crea
+	// recurso, ventana y sonido. Si la vista expone drawView, el bucle de
+	// cuadros ya la ejecuta y no hay que inyectar sio2Init: hacerlo con
+	// argumentos vacíos dejaba sio2->app a cero y el audio recibía basura.
+	tieneDrawView := false
+	if metodosVista, ok := m.HLE.Metodos[m.HLE.Vista]; ok && m.HLE.Vista != "" {
+		_, tieneDrawView = metodosVista["drawView"]
+		if !tieneDrawView {
+			_, tieneDrawView = metodosVista["drawView:"]
+		}
+	}
+	if esIPad && m.HLE.VistaInicializada && !tieneDrawView &&
 		m.Memoria.Leer32(0x8FE8C) == 0 {
 		m.terminada = false
 		if m.iniciarEvento(0x707A1, 0, 0, 0, false) {

@@ -1146,6 +1146,16 @@ func (m *Maquina) atenderSVC(numero uint32) {
 			mensaje = fmt.Sprintf("svc #%d -> %s", numero, simbolo)
 		}
 		m.Diag.Evento("hle", mensaje)
+		if os.Getenv("IOS_RESTRACE") != "" && strings.Contains(simbolo, "sio2Resource") {
+			sio2 := m.Memoria.Leer32(0x8FE8C)
+			campo := uint32(0)
+			if sio2 != 0 && uint64(sio2)+0x1C4 <= uint64(m.Memoria.Tamano()) {
+				campo = m.Memoria.Leer32(sio2 + 0x1C0)
+			}
+			fmt.Fprintf(os.Stderr, "SVC-RES paso=%d %s r0=0x%X r1=0x%X r2=0x%X lr=0x%X sio2=0x%X +1C0=0x%X\n",
+				m.Pasos, simbolo, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2],
+				m.Registros.R[14], sio2, campo)
+		}
 		if err := m.Llamar(simbolo); err != nil {
 			m.Diag.Evento("dyld", err.Error())
 		}

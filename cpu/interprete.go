@@ -59,6 +59,12 @@ type Interpretador struct {
 	VF          [32]uint32          // banco escalar VFP (s0..s31) como bits float32
 	VFPS        uint32              // banderas N/Z del FPSCR (para VMRS APSR_nzcv)
 	cache       []instruccionCache  // decodificación directa para imágenes grandes
+	// pcTrasPaso es el PC que habría tras la instrucción anterior si el flujo
+	// fuera secuencial. Si al empezar el paso actual el PC no coincide, hubo un
+	// salto (BL/BX/B, POP/LDR a PC, SVC...) y el bloque IT en curso termina:
+	// ARMv7 exige limpiar ITSTATE cuando la ejecución abandona el bloque.
+	pcTrasPaso  uint32
+	hayTrasPaso bool
 	// Trazador, si no es nil, recibe el PC antes de ejecutar cada instrucción.
 	// Es diagnóstico (llamadas anidadas incluidas) y en producción es nil.
 	Trazador func(pc uint32)
@@ -147,8 +153,40 @@ func (i *Interpretador) Paso() error {
 	}
 	if !instruccion.Valida {
 		i.emitir("no-implementado", instruccion.Motivo)
+		if i.Thumb {
+			i.pcTrasPaso = base + instruccion.Tamano
+			i.hayTrasPaso = true
+		}
 		i.avanzarDesde(base, instruccion.Tamano)
 		return ErrNoImplementado
+	}
+
+	if i.Thumb {
+		mediaPalabra := uint16(palabra)
+		if i.hayTrasPaso && base != i.pcTrasPaso {
+			// Un salto salió del bloque IT anterior: el estado no puede
+			// sobrevivir al cambio de flujo (lo contrario dejaba EQ residual
+			// y saltaba instrucciones reales dentro de sio2SoundBufferGenId).
+			i.Registros.CPSR = escribirEstadoIT(i.Registros.CPSR, 0)
+		}
+		i.pcTrasPaso = base + instruccion.Tamano
+		i.hayTrasPaso = true
+		estadoIT := leerEstadoIT(i.Registros.CPSR)
+		if mediaPalabra&0xFF00 == 0xBF00 && mediaPalabra&0xF != 0 && estadoIT == 0 {
+			condicion := uint8(mediaPalabra>>4) & 0xF
+			if condicion < 0xE {
+				i.Registros.CPSR = escribirEstadoIT(i.Registros.CPSR, condicion<<4|uint8(mediaPalabra&0xF))
+				i.avanzarDesde(base, instruccion.Tamano)
+				return nil
+			}
+		}
+		if estadoIT != 0 {
+			i.Registros.CPSR = escribirEstadoIT(i.Registros.CPSR, avanzarEstadoIT(estadoIT))
+			if !cumpleCondicion(estadoIT>>4, i.Registros.CPSR) {
+				i.avanzarDesde(base, instruccion.Tamano)
+				return nil
+			}
+		}
 	}
 
 	// En A32 la condición se evalúa antes de ejecutar. En Thumb solo B<cond>
@@ -393,6 +431,26 @@ func (i *Interpretador) Paso() error {
 	return nil
 }
 
+const mascaraEstadoIT uint32 = 0x0600FC00 // CPSR[26:25] y CPSR[15:10]
+
+func leerEstadoIT(cpsr uint32) uint8 {
+	return uint8((cpsr>>8)&0xFC | (cpsr>>25)&0x3)
+}
+
+func escribirEstadoIT(cpsr uint32, estado uint8) uint32 {
+	cpsr &^= mascaraEstadoIT
+	cpsr |= uint32(estado&0xFC) << 8
+	cpsr |= uint32(estado&0x3) << 25
+	return cpsr
+}
+
+func avanzarEstadoIT(estado uint8) uint8 {
+	if estado&0x7 == 0 {
+		return 0
+	}
+	return (estado & 0xE0) | (estado << 1 & 0x1F)
+}
+
 // ejecutarDatos cubre MOV, MVN, aritmética, lógicas y comparaciones. Escribe
 // el destino salvo en TST/TEQ/CMN, que solo actualizan banderas.
 func (i *Interpretador) ejecutarDatos(instr Instruccion, pcOperando uint32) {
@@ -542,6 +600,7 @@ func (i *Interpretador) ejecutarMemoria(instr Instruccion, pcOperando uint32) er
 	}
 
 	direccion := uint32(int32(direccionBase) + desplazamiento)
+
 	if depurarGL && direccion < 0x1000 {
 		fmt.Fprintf(os.Stderr, "acceso bajo 0x%X desde PC 0x%X base=0x%X delta=%d thumb=%v\n",
 			direccion, i.Registros.R[15], direccionBase, desplazamiento, i.Thumb)

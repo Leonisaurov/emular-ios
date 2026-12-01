@@ -8378,3 +8378,36 @@
   de datos) y corregir el contador `sl` para que iguale width*height
   exactamente en EOF.
 - Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.
+
+### 2026-12-03 01:00 — arranque real del iPad: IT, MUL.W, banco de usuario y FBO
+- Objetivo: que `mm3freeipad` deje de depender de la inyección HLE y ejecute
+  su propia inicialización (la que hace `-[ES1Renderer resizeFromLayer:]`).
+- Hecho: cuatro defectos reales corregidos en el emulador:
+  1. Estado IT Thumb en el CPSR (`ITSTATE` en bits 26:25 y 15:10): `IT HI`
+     se degradaba a NOP y `RSBHI` se ejecutaba siempre, fijando el cursor del
+     stream del TGA al final. Con ITSTATE el lector avanza 18→19→23 y el
+     paquete RLE coincide con el archivo.
+  2. `MUL.W` (0xFB00) elegía MUL/MLA por el nibble equivocado: usaba Rn y
+     sumaba PC, convirtiendo 64×64=4096 en 414086. Ahora usa Ra=PC para MUL.
+  3. El bloque se abandonaba con ITSTATE residual: se limpia al detectar un
+     cambio de flujo (regla ARMv7). Sin esto, `sio2SoundBufferGenId` recibía
+     `sio2->app` a cero y basura.
+  4. `LDM/STM` con S=1 sin PC (banco de usuario) se rechazaba; Bullet lo usa
+     en `btPoolAllocator`. Se ejecuta como bloque normal en modo usuario.
+  5. `glCheckFramebufferStatusOES` carecía de HLE: devolvía 0 en vez de
+     `GL_FRAMEBUFFER_COMPLETE_OES` (0x8CD5), y `resizeFromLayer:` retornaba
+     antes de inicializar sio2. El HLE ya no inyecta `sio2Init` cuando la
+     vista expone `drawView`: `render`/`resizeFromLayer:` hacen el arranque
+     auténtico con sus argumentos.
+- Comando: `env IOS_RENDERW=1 ... build/ipaejecutar.rw2 ... 800000`
+- Salida: `RENDERW paso=469 pc=0x6364 ... sio2=0x0` y
+  `RENDERW paso=484 pc=0x6386 ... sio2=0x0`: `resizeFromLayer:` llega al
+  `if(!*sio2)` y ejecuta `sio2Init` real. Después:
+  `pasos=2506 ... simbolo=__ZN15btPoolAllocatorC2Eii
+  error=acceso a memoria fuera de rango`.
+- Estado: **PENDIENTE**. Nuevo bloqueo acotado: `btPoolAllocator` recibe
+  `maxOverflow` basura (`_malloc r0=0x3F2A1513`) y `btAlignedAllocInternal`
+  devuelve un puntero inválido. Siguiente vía: rastrear el campo
+  `[config+0x10]` que se pasa como maxOverflow en 0x3CFBE y el cálculo
+  float→int que lo produce.
+- Verificación: `go test -p 1 ./...` → 7 ok.

@@ -109,6 +109,7 @@ type EstadoHLE struct {
 	VistaInicializada bool   // initWithCoder real ya ejecutado
 	Sio2Listo         bool   // sio2Init terminó
 	Sio2Pendiente     bool   // sio2Init en curso
+	TemplateInitHecho bool   // template_init real ya ejecutado (fija level0 y música)
 	FrameAncho        uint32 // CGRect.size.width publicado por UIKit
 	FrameAlto         uint32 // CGRect.size.height publicado por UIKit
 	Cuadros           int    // cuadros entregados por el bucle de renderizado

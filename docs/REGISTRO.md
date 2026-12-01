@@ -7961,3 +7961,12 @@
   despache a su IMP real sobre la instancia de EAGLView, para que el campo
   +1 quede inicializado y `layer`/`render` lleguen al renderer.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-01 23:59 — drawView lee un offset global de sio2
+- Hecho: `ldrh r0,[r0,r3]` en 0x5D00 es **register offset** (capstone lo
+  confirma); r3=0x728C4 se carga del global 0x81ACC. Crear un renderer
+  sintético en `EAGLView+0x728C4` no cambia el resultado: drawView sigue
+  retornando sin `glClear`. No era un campo simple de la instancia.
+- Estado: **PENDIENTE**. La ruta real de render depende del estado global
+  de sio2 que `startAnimation` inicializa y que el HLE no ejecuta.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

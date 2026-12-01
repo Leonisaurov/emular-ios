@@ -8061,3 +8061,11 @@
   cambia el cuadro: la app no usa ese valor como se esperaba.
 - Estado: **PENDIENTE**; se retiró el experimento.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-02 05:00 — render directo tampoco inicializa sio2
+- Hecho: llamar directamente al IMP real de `-[ES1Renderer render]`
+  (0x6255) entra en la función y se detiene en 0x6266 sin emitir
+  ninguna llamada GL (svcs=5). El estado de sio2 que render consulta
+  sigue sin inicializarse, ahora con drawView completamente evitado.
+- Estado: **PENDIENTE**; se retiró el experimento.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

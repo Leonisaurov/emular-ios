@@ -7950,3 +7950,14 @@
   ES1Renderer en `Instancias` al hacer `alloc`/`init` para que `render`
   se despache a su IMP real (0x25173).
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-01 23:55 — drawView sale antes de render por campo de EAGLView
+- Hecho: traza dentro de drawView (IMP 0x5CF5): `ldrh r0,[r0,#+1]` sobre
+  la instancia de EAGLView devuelve 0; ese valor se usa como receptor del
+  mensaje `layer`, que entonces se envía a nil y drawView retorna.
+  `startAnimation` (IMP real 0x5C31) no se ejecuta: se envía con receptor 0
+  y el HLE devuelve el receptor sin inicializar el campo +1.
+- Estado: **PENDIENTE**. Siguiente vía: hacer que `startAnimation` se
+  despache a su IMP real sobre la instancia de EAGLView, para que el campo
+  +1 quede inicializado y `layer`/`render` lleguen al renderer.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

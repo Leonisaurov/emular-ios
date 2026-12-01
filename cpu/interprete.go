@@ -469,6 +469,9 @@ func (i *Interpretador) ejecutarDatos(instr Instruccion, pcOperando uint32) {
 		a = i.leerRegistro(instr.Rn, pcOperando)
 	}
 	b, carry := i.operando2(instr, pcOperando)
+	if instr.NegarOperando {
+		b = ^b
+	}
 
 	resultado := uint32(0)
 	switch instr.Operacion {
@@ -605,7 +608,7 @@ func (i *Interpretador) ejecutarMemoria(instr Instruccion, pcOperando uint32) er
 	desplazamiento := instr.Desplazamiento
 	if instr.OffsetRegistro {
 		valor := i.Registros.R[instr.Rm]
-		if instr.Tamano == 4 { // A32 aplica además un desplazamiento inmediato
+		if instr.Tamano == 4 { // A32 y Thumb-2 aplican el desplazamiento
 			valor, _ = desplazar(valor, instr.Turno, instr.Inmediato, 0)
 		}
 		desplazamiento = int32(valor) * instr.Desplazamiento

@@ -83,3 +83,63 @@ func TestThumb2BCondWNoEsMOVT(t *testing.T) {
 		t.Fatalf("blt.w decodificado como %+v", instruccion)
 	}
 }
+
+// mvn r0, #0x82 (0xF06F 0x0082): la forma ORN con Rn=1111 es MVN, no ORR.
+// ov_read la usa para devolver -131; sin esto el bucle de audio recibía el PC.
+func TestThumb2MVNInmediato(t *testing.T) {
+	instruccion := (&Decodificador{Thumb: true}).Decodificar(0x0082F06F)
+	if !instruccion.Valida || instruccion.Operacion != OperacionMVN || instruccion.Inmediato != 0x82 {
+		t.Fatalf("mvn r0,#0x82 = %+v", instruccion)
+	}
+	memoria := core.NuevaMemoriaPlana(0x100, nil)
+	memoria.Escribir16(0, 0xF06F)
+	memoria.Escribir16(2, 0x0082)
+	i := NuevoInterpretador(&core.Registros{}, memoria, nil)
+	i.Thumb = true
+	if err := i.Paso(); err != nil {
+		t.Fatalf("paso: %v", err)
+	}
+	if i.Registros.R[0] != 0xFFFFFF7D {
+		t.Fatalf("r0 = 0x%X, esperado 0xFFFFFF7D", i.Registros.R[0])
+	}
+}
+
+// ldrb r3, [r0, #-4] (0xF810 0x3C04): imm8=4 con U=0. Tomar 12 bits daba
+// -3076 y unzOpen no encontraba el EOCD del ZIP del nivel.
+func TestThumb2LDRBNegativo(t *testing.T) {
+	instruccion := (&Decodificador{Thumb: true}).Decodificar(0x3C04F810)
+	if !instruccion.Valida || instruccion.Operacion != OperacionLDRB ||
+		instruccion.Desplazamiento != -4 || instruccion.Ancho != 1 {
+		t.Fatalf("ldrb r3,[r0,#-4] = %+v", instruccion)
+	}
+}
+
+// strb.w r0, [r6, sl] (0xF806 0x000A): forma de registro, no STRB inmediato.
+func TestThumb2STRBRegistro(t *testing.T) {
+	instruccion := (&Decodificador{Thumb: true}).Decodificar(0x000AF806)
+	if !instruccion.Valida || instruccion.Operacion != OperacionSTRB ||
+		!instruccion.OffsetRegistro || instruccion.Rm != 10 || instruccion.Rn != 6 {
+		t.Fatalf("strb.w r0,[r6,sl] = %+v", instruccion)
+	}
+}
+
+// uxth.w sl, r0 (0xFA1F 0xFA80): extensión Thumb-2 que usa sio2FontBuild.
+func TestThumb2UXTH(t *testing.T) {
+	instruccion := (&Decodificador{Thumb: true}).Decodificar(0xFA80FA1F)
+	if !instruccion.Valida || instruccion.Operacion != OperacionExtender ||
+		instruccion.Rd != 10 || instruccion.Rm != 0 || instruccion.Ancho != 2 || instruccion.ConSigno {
+		t.Fatalf("uxth.w sl,r0 = %+v", instruccion)
+	}
+	memoria := core.NuevaMemoriaPlana(0x100, nil)
+	memoria.Escribir16(0, 0xFA1F)
+	memoria.Escribir16(2, 0xFA80)
+	i := NuevoInterpretador(&core.Registros{}, memoria, nil)
+	i.Thumb = true
+	i.Registros.R[0] = 0x12345678
+	if err := i.Paso(); err != nil {
+		t.Fatalf("paso: %v", err)
+	}
+	if i.Registros.R[10] != 0x5678 {
+		t.Fatalf("sl = 0x%X, esperado 0x5678", i.Registros.R[10])
+	}
+}

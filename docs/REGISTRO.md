@@ -8501,3 +8501,28 @@
   para que el SDK no cargue el stream cuando no hay audio.
 - Verificación: `go test ./cpu` ok (incluye VPUSH y blt.w); gates
   pendientes de repetir tras estos cambios.
+
+### 2026-12-03 06:30 — unzOpen y el parser del nivel: 4,6 M pasos y fuentes
+- Objetivo: que `sio2ResourceOpen` leyera level0.sio2 (ZIP con 61 entradas).
+- Hecho: cinco defectos más del decodificador Thumb-2, todos con la palabra
+  real del IPA:
+  1. `ldrb r3,[r0,#-4]` (0xF810 0x3C04) tomaba 12 bits de inmediato en vez
+     de imm8: desplazamiento −3076. `unzOpen` no encontraba el EOCD del ZIP
+     y devolvía 0 tras 465 k pasos. Ahora la búsqueda es inmediata.
+  2. `strb.w r0,[r6,sl]` (0xF806 0x000A) se confundía con STRB inmediato
+     negativo; se añadió la forma de registro (bit 7 de la primera media).
+  3. `mvn r0,#0x82` (0xF06F 0x0082) se decodificaba como ORR: ov_read
+     devolvía el PC en vez de −131 y el bucle de audio no terminaba. La
+     forma ORN con Rn=1111 es MVN; ORN con registro niega el operando.
+  4. `uxth.w sl,r0` (0xFA1F 0xFA80) no existía: sio2FontBuild se detenía.
+     Se añadió SXTH/UXTH/SXTB/UXTB Thumb-2 con rotación.
+  5. Varios tests usaban codificaciones ambiguas (0x1008/0x2000) que en
+     realidad son la forma de registro; se corrigieron a U=1 (0x1C08...).
+- Comando: `env IOS_FIXBLX=1 ... build/ipaejecutar.uxth ... 12000000`
+- Salida: `TEXTURAS n=1`, 142 096 SVCs, `pasos=4624113` y parada en
+  `_sio2StreamParse` con `r1=0xFFFFFFFE` (puntero −2 en `ldrsb`).
+  Antes de este bloque el mismo arranque moría a 193 394 pasos.
+- Estado: **PENDIENTE**. Nuevo bloqueo acotado: `_sio2StreamParse` recibe
+  un puntero negativo en la cadena que recorre con `ldrsb r3,[r2,r1]`.
+  Siguiente vía: rastrear el llamador de 0x69FA4 y el valor de r1.
+- Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.

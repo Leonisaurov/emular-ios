@@ -108,6 +108,7 @@ type Instruccion struct {
 	RLista          uint16 // máscara de registros en LDM/STM
 	CampoCPSR       uint8  // máscara de campos en MSR
 	ConSigno        bool   // LDRSB/LDRSH: extender el valor leído
+	NegarOperando   bool   // ORN: negar el segundo operando
 	ModoBloque      uint8  // LDM/STM: 01=IA, 11=IB, 00=DA, 10=DB
 	ActualizarFlags bool
 	EscribirBase    bool // writeback de la dirección base
@@ -950,6 +951,8 @@ type formaMemoriaThumb2 struct {
 var formasMemoriaThumb2 = map[uint32]formaMemoriaThumb2{
 	0xF8C0: {OperacionSTR, 4, 1},
 	0xF8D0: {OperacionLDR, 4, 1},
+	0xF840: {OperacionSTR, 4, 1}, // forma de registro
+	0xF850: {OperacionLDR, 4, 1},
 	0xF880: {OperacionSTRB, 1, 1}, 0xF800: {OperacionSTRB, 1, -1},
 	0xF890: {OperacionLDRB, 1, 1}, 0xF810: {OperacionLDRB, 1, -1},
 	0xF8A0: {OperacionSTRH, 2, 1}, 0xF820: {OperacionSTRH, 2, -1},
@@ -1258,7 +1261,49 @@ func decodificarThumb(palabra uint32) Instruccion {
 	// Transferencias Thumb-2 con desplazamiento inmediato de 12 bits y base
 	// Rn. bit4 = carga, bit5 = media palabra, bit6 = byte, bit7 = U (signo).
 	if forma, ok := formasMemoriaThumb2[basePalabra]; ok {
-		desplazamiento := int32(segunda&0xFFF) * forma.signo
+		// La forma de registro (`Rt 000000 imm2 Rm`, bit 11 = 0) comparte
+		// la primera media con la inmediata negativa; sin separarla,
+		// `strb.w r0,[r6,sl]` se leía como STRB con desplazamiento -10.
+		// El bit 7 de la primera media distingue la inmediata positiva
+		// (0xF880, 0xF890...) de la forma de registro (0xF800, 0xF806,
+		// 0xF810...). En la positiva los bits 11:8 de la segunda son 0 y
+		// confundirlos con registro rompía `strb.w ip,[r0,#4]`.
+		esRegistro := false
+		switch {
+		case forma.ancho == 4:
+			esRegistro = primera&0x00F0 == 0x40 || primera&0x00F0 == 0x50
+		case forma.operacion == OperacionLDRSB || forma.operacion == OperacionLDRSH:
+			esRegistro = false
+		default:
+			esRegistro = primera&0x0080 == 0 && segunda&0x0FC0 == 0
+		}
+		if esRegistro {
+			return Instruccion{
+				Operacion:       forma.operacion,
+				Tamano:          4,
+				Condicion:       0xE,
+				Rd:              uint8((segunda >> 12) & 0xF),
+				Rn:              uint8(primera & 0xF),
+				Rm:              uint8(segunda & 0xF),
+				Inmediato:       uint32((segunda >> 4) & 0x3),
+				Turno:           DesplazamientoLSL,
+				Desplazamiento:  1,
+				Ancho:           forma.ancho,
+				OffsetRegistro:  true,
+				ConSigno:        forma.operacion == OperacionLDRSB || forma.operacion == OperacionLDRSH,
+				SegundoHalfword: true,
+				Valida:          true,
+			}
+		}
+		// LDR/STR de palabra llevan imm12; byte y media palabra llevan
+		// imm8 y los bits 11:8 codifican P/U/W. Tomar 12 bits convertía
+		// `ldrb r3,[r0,#-4]` en un desplazamiento de -3076 y rompía la
+		// búsqueda del EOCD en unzOpen.
+		inmediato := segunda & 0xFFF
+		if forma.ancho != 4 {
+			inmediato = segunda & 0xFF
+		}
+		desplazamiento := int32(inmediato) * forma.signo
 		return Instruccion{
 			Operacion:       forma.operacion,
 			Tamano:          4,
@@ -1399,6 +1444,7 @@ func decodificarThumb(palabra uint32) Instruccion {
 		opcode := (uint32(primera) >> 5) & 0xF
 		s := (uint32(primera)>>4)&1 == 1
 		rn := uint8(primera & 0xF)
+		negarOperando := false
 		var operacion Operacion
 		switch opcode {
 		case 0:
@@ -1416,7 +1462,13 @@ func decodificarThumb(palabra uint32) Instruccion {
 				operacion = OperacionORR
 			}
 		case 3:
-			operacion = OperacionORR
+			// ORN (immediate) T1; con Rn=1111 es MVN (immediate) T2.
+			if rn == 0xF {
+				operacion = OperacionMVN
+			} else {
+				operacion = OperacionORR
+				negarOperando = true
+			}
 		case 4:
 			operacion = OperacionEOR
 		case 13:
@@ -1444,6 +1496,7 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Rn:              rn,
 			Inmediato:       expandirThumbImm(bitI, imm3, imm8),
 			ActualizarFlags: s,
+			NegarOperando:   negarOperando,
 			SegundoHalfword: true,
 			Valida:          true,
 		}
@@ -1470,6 +1523,37 @@ func decodificarThumb(palabra uint32) Instruccion {
 	}
 
 	// Prefijos de 32 bits: 11111 sin soporte salvo LDR.W/STR.W (ya vistos);
+	// Extensión de 16 bits Thumb-2 (sio2FontBuild usa uxth.w):
+	// `11111010 op imm4 | 1111 Rd 10 rot Rm`, con Rn=1111 sin acumular.
+	if primera&0xFF00 == 0xFA00 && primera&0xF == 0xF && segunda&0x00C0 == 0x0080 {
+		var ancho uint8
+		var conSigno bool
+		switch (primera >> 4) & 0xF {
+		case 0x0:
+			ancho, conSigno = 2, true // SXTH
+		case 0x1:
+			ancho, conSigno = 2, false // UXTH
+		case 0x4:
+			ancho, conSigno = 1, true // SXTB
+		case 0x5:
+			ancho, conSigno = 1, false // UXTB
+		default:
+			return noImplementada(4, "extensión Thumb-2 no soportada")
+		}
+		return Instruccion{
+			Operacion:       OperacionExtender,
+			Tamano:          4,
+			Condicion:       0xE,
+			Rd:              uint8((segunda >> 8) & 0xF),
+			Rm:              uint8(segunda & 0xF),
+			Inmediato:       uint32((segunda>>4)&0x3) * 8,
+			Ancho:           ancho,
+			ConSigno:        conSigno,
+			SegundoHalfword: true,
+			Valida:          true,
+		}
+	}
+
 	// 11110 admite BL (11 J1 1 J2 imm11), B.W, MOVW y MOVT.
 	if primera>>11 >= 0b11111 {
 		return noImplementada(4, "Thumb-2 de 32 bits no soportado")

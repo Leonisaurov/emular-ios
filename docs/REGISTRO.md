@@ -8013,3 +8013,10 @@
 - Estado: **PENDIENTE**; hace falta seguir esa tabla, no llamar al IMP
   directamente (ya se comprobó que fuera de orden desactiva UIKit).
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-02 02:00 — global 0x9D5C0 no se lee en runtime
+- Hecho: instrumentar todas las lecturas de memoria con dirección 0x9D5C0
+  da 0 ocurrencias en 2 M pasos. El puntero 0xCB4AD que contiene ese global
+  no es la ruta que consulta la tabla sio2.
+- Estado: **PENDIENTE**; se retiró la instrumentación.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

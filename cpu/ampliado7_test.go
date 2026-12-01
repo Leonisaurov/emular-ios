@@ -12,8 +12,8 @@ func TestBLXYLDRpc(t *testing.T) {
 	mem.Escribir32(0x00, 0xE3A00011) // MOV r0, #0x11 (Thumb 0x10)
 	mem.Escribir32(0x04, 0xE12FFF30) // BLX r0 -> LR=0x08, PC=0x10
 	mem.Escribir32(0x08, 0xE59FF004) // LDR pc, [pc, #4] -> tabla en 0x14
-	mem.Escribir16(0x10, 0x2107) // MOVS r1, #7
-	mem.Escribir16(0x12, 0x4770) // BX lr -> PC=0x08
+	mem.Escribir16(0x10, 0x2107)     // MOVS r1, #7
+	mem.Escribir16(0x12, 0x4770)     // BX lr -> PC=0x08
 	mem.Escribir32(0x14, 0x00000024) // destino de la tabla
 	mem.Escribir32(0x24, 0xE3A0202A) // MOV r2, #42
 	mem.Escribir32(0x28, 0xEF000000) // SVC #0

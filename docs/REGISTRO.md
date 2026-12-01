@@ -8069,3 +8069,31 @@
   sigue sin inicializarse, ahora con drawView completamente evitado.
 - Estado: **PENDIENTE**; se retiró el experimento.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-02 06:00 — decoder Thumb corregido: initWithCoder y render reales
+- Objetivo: ejecutar el código real de mm3freeipad en vez de parchear sio2.
+- Hecho: el binario SÍ tiene símbolos (`_sio2*`, `_OBJC_IVAR_$_EAGLView.renderer`).
+  drawView carga `r3=*0x82094=0x24` (ivar renderer) y `r1=*0x81ACC="render"`.
+  Se corrigieron bugs reales del intérprete: NOP (0xBF00), CBZ/CBNZ
+  (bit 11, PC base +4), 0101 con opcode de 3 bits (STR/LDR palabra,
+  antes truncaba punteros a 16 bits), TST.W, MLA/MUL, LSL de 16 bits,
+  STR/LDR post-indexado y pre-indexado con writeback, MOV desplazado.
+  Con `_objc_msgSendSuper2` inliniado y el classref de EAGLContext
+  resuelto, `initWithCoder:` crea ES1Renderer (IMP real 0x6171), emite
+  glGenFramebuffersOES/glBindFramebufferOES y `drawView:` envía
+  `render` a un renderer válido, entrando en `_sio2VertexGroupRender`.
+- Comando: `build/ipaejecutar.strcoll web/ipa-ref/mm3freeipad.ipa 14000000`
+- Salida: `framebuffer pixeles=0 ... simbolo=_sio2VertexGroupRender error=acceso a memoria fuera de rango svcs=33`; antes `svcs=1866665`, `cuadros=933330`, `render receptor=0x0`.
+- Estado: **PENDIENTE**. Siguiente vía: completar el estado de sio2
+  (global 0x8FE8C ya se asigna con `calloc`, antes se resolvía como
+  `_strcoll` y valía 1) y cargar los recursos del bundle.
+- Verificación: `go test -p 1 ./...` → 7 ok; cinco gates → ok.
+
+### 2026-12-02 06:30 — _strcoll era en realidad calloc
+- Hecho: la traza HLE mostró `_strcoll pc=0x133910 r0=0x1 r1=0x1F0`:
+  `sio2Init` pedía 1×0x1F0 bytes y el HLE no devolvía memoria, dejando
+  `sio2=1`. Tratar `_strcoll` como `calloc` hace que `sio2=0x1417C0`.
+- Comando: `grep -a '^HLE ' <traza> | tail -20`
+- Salida: `HLE _strcoll pc=0x133910 r0=0x1 r1=0x1F0 r2=0x0 r3=0x4`
+- Estado: **PENDIENTE**; el render avanza pero aún sin píxeles.
+- Verificación: 7 paquetes ok, cinco gates ok, HTTP 200 en 8766.

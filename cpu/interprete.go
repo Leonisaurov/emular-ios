@@ -165,6 +165,8 @@ func (i *Interpretador) Paso() error {
 	}
 
 	switch instruccion.Operacion {
+	case OperacionNOP:
+		// Sin efecto: el avance secuencial al final del paso basta.
 	case OperacionMOV, OperacionADD, OperacionSUB, OperacionAND, OperacionORR,
 		OperacionEOR, OperacionBIC, OperacionMVN, OperacionADC, OperacionSBC,
 		OperacionRSB, OperacionRSC, OperacionCMN, OperacionTST, OperacionTEQ:
@@ -256,7 +258,8 @@ func (i *Interpretador) Paso() error {
 		esCero := i.Registros.R[instruccion.Rt] == 0
 		if (instruccion.Operacion == OperacionCBZ && esCero) ||
 			(instruccion.Operacion == OperacionCBNZ && !esCero) {
-			i.Registros.R[15] = uint32(int32(base) + instruccion.Desplazamiento)
+			// ARM ARM CBZ/CBNZ: PC base = dirección + 4.
+			i.Registros.R[15] = uint32(int32(base+4) + instruccion.Desplazamiento)
 			return nil
 		}
 	case OperacionTBB:

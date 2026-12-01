@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"nucleo/core"
+	"nucleo/cpu"
 	"nucleo/loader"
 )
 
@@ -95,6 +96,7 @@ const patronCanario = 0xC5
 const svcScanf uint32 = 0x303
 const svcVertexGroup uint32 = 0x306
 const svcOvInfo uint32 = 0x307
+const svcElapsed uint32 = 0x308
 
 // Resolver aplica la tabla dyld del cargador a los símbolos undefined de la
 // imagen. Cada resolución se registra como evento observable, incluidos los
@@ -196,7 +198,20 @@ func (m *Maquina) Resolver() {
 		m.HLE.Metodos[clase] = metodos
 	}
 
-	// Estado inicial del juego: la app arranca en el menú (estado 3) y no
+	// dyld resuelve las referencias a clases externas (__objc_classrefs).
+	// En este IPA el slot que ES1Renderer init usa para EAGLContext sigue
+	// a cero en el fichero: sin él, [[EAGLContext alloc] initWithAPI:]
+	// recibe un receptor nulo, `setCurrentContext:` devuelve 0 y el init
+	// decide que falló (devuelve nil), dejando el ivar renderer a cero.
+	if m.Imagen != nil && m.Memoria.Tamano() > 0x110000 &&
+		m.Memoria.Leer32(0x81B4C) == 0 {
+		clase := m.HLE.SiguienteObj
+		m.HLE.SiguienteObj += 4
+		m.HLE.Clases[clase] = "EAGLContext"
+		m.Memoria.Escribir32(0x81B4C, clase)
+		m.Diag.Evento("dyld", fmt.Sprintf("EAGLContext -> clase sintética 0x%X", clase))
+	}
+
 	// recibe toques en este entorno. Publicamos el estado de "partida" para
 	// que su propio `sio2ResourceRender` entre en la rama 3D.
 	if m.Memoria.Tamano() > 0x110000 {
@@ -220,6 +235,16 @@ func (m *Maquina) Resolver() {
 		}
 	}
 
+	if m.Memoria.Tamano() > 0x110000 {
+		// sio2GetElapsedTime usa VFP escalar (vmov/vcvt/vmul) que el
+		// intérprete aún no modela. Se sustituye por el reloj HLE, igual
+		// que gettimeofday: devuelve milisegundos transcurridos.
+		dir := uint32(0x6A7FC)
+		if m.Memoria.Leer16(dir) == 0xB580 && m.Memoria.Leer16(dir+2) == 0xAF00 {
+			m.Memoria.Escribir32(dir, 0xEF000000|svcElapsed)
+			m.Memoria.Escribir32(dir+4, 0xE12FFF1E)
+		}
+	}
 	if m.Memoria.Tamano() > 0x110000 {
 		dir := uint32(0x3CE1C)
 		if m.Memoria.Leer32(dir) == 0xE92D40B0 {
@@ -344,6 +369,16 @@ func (m *Maquina) Llamar(simbolo string) error {
 		texto := m.leerCadena(m.Registros.R[0])
 		m.Mensajes = append(m.Mensajes, texto)
 		m.Diag.Evento("hle", "NSLog: "+texto)
+	case "_objc_msgSendSuper2":
+		// objc_super2 = {id receiver; Class current_class}. La superclase
+		// (UIView) no tiene IMP propio en el IPA: el resultado es el receptor.
+		super := m.Registros.R[0]
+		receptor := m.Memoria.Leer32(super)
+		selectorSuper := m.leerCadena(m.Registros.R[1])
+		m.HLE.Selectores[selectorSuper]++
+		m.Registros.R[0] = receptor
+		m.Diag.Evento("hle", fmt.Sprintf("objc_msgSendSuper2 %s -> 0x%X", selectorSuper, receptor))
+		return nil
 	case "_objc_msgSend":
 		receptor := m.Registros.R[0]
 		selector := m.leerCadena(m.Registros.R[1])
@@ -503,8 +538,11 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 			m.Registros.R[0] = receptor
 		case "release":
-			delete(m.HLE.Instancias, receptor)
-			m.Registros.R[0] = 0
+			// En el dispositivo `release` no invalida la clase del objeto:
+			// con ARC/manual se mantiene vivo mientras haya referencias.
+			// Borrarlo aquí dejaba al renderer sin clase y `render` caía
+			// en el manejador por defecto devolviendo cero.
+			m.Registros.R[0] = receptor
 		case "init":
 			m.Registros.R[0] = receptor // init devuelve el mismo objeto
 		default:
@@ -533,7 +571,10 @@ func (m *Maquina) Llamar(simbolo string) error {
 			m.heap = dir + longitud + 16
 		}
 		m.Diag.Evento("hle", fmt.Sprintf("%s %d -> 0x%X", simbolo, longitud, dir))
-	case "_calloc":
+	case "_calloc", "_strcoll":
+		// En esta familia de IPA el stub de calloc se resolvía como
+		// _strcoll (colisión en la tabla de símbolos). Sin asignación real,
+		// sio2Init guardaba R0=1 como puntero global y el render leía basura.
 		// calloc(n, size) debe devolver memoria puesta a cero. Sin este
 		// manejador R0 conservaba un valor basura y los constructores C++
 		// escribían fuera de la memoria simulada.
@@ -1592,6 +1633,74 @@ func (m *Maquina) despacharCuadro() bool {
 					_ = m.Llamar("_objc_msgSend")
 				}
 				break
+			}
+		}
+	}
+	// Sólo la build iPad (mm3freeipad) llega a initWithCoder por el HLE;
+	// en la build iPhone anterior este parche desplaza el HUD del juego.
+	esIPad := m.Memoria.Leer32(0x81B44) == 0x819A0 && m.Memoria.Leer32(0x82094) == 0x24
+	if esIPad && !m.HLE.VistaInicializada {
+		if impCoder := metodos["initWithCoder:"]; impCoder != 0 && m.HLE.VistaObjeto != 0 {
+			// objc_msgSendSuper2 sobre UIView no tiene IMP en el IPA: su
+			// semántica es devolver el receptor. La trampolina HLE cierra el
+			// evento, así que se sustituye la llamada por su efecto (R0 ya
+			// contiene el receptor) para que continúe el código de la app.
+			superStub := m.StubDirs["_objc_msgSendSuper2"]
+			var superStubs []uint32
+			if superStub != 0 {
+				// El IPA llama a un stub de __text (`ldr ip,[pc]; ldr pc,[ip]`)
+				// cuyo puntero perezoso se reescribió a la trampolina HLE.
+				for dir := uint32(0x70000); dir+4 < uint32(m.Memoria.Tamano()); dir += 4 {
+					if m.Memoria.Leer32(dir) == superStub && dir >= 8 {
+						superStubs = append(superStubs, dir-8)
+					}
+				}
+			}
+			if len(superStubs) > 0 {
+				base := impCoder &^ 1
+				for pc := base; pc+4 < base+0x40; pc += 2 {
+					palabra := uint32(m.Memoria.Leer16(pc)) | uint32(m.Memoria.Leer16(pc+2))<<16
+					dec := (&cpu.Decodificador{Thumb: true}).Decodificar(palabra)
+					if !dec.Valida || dec.Tamano != 4 || !dec.DestinoARM {
+						continue
+					}
+					destino := uint32(int32(pc+4)+dec.Desplazamiento) &^ 1
+					// El stub de __text salta a otro stub perezoso antes de
+					// alcanzar la trampolina HLE: seguir hasta 4 niveles.
+					esSuper := false
+					for nivel := 0; nivel < 4 && !esSuper; nivel++ {
+						for _, st := range superStubs {
+							if destino == st {
+								esSuper = true
+								break
+							}
+						}
+						if esSuper {
+							break
+						}
+						siguiente := m.Memoria.Leer32(destino + 8)
+						if siguiente < 8 || uint64(siguiente)+4 > uint64(m.Memoria.Tamano()) {
+							break
+						}
+						destino = siguiente - 8
+					}
+					if esSuper {
+						// objc_super2 = {receiver, class}: sustituir la llamada
+						// por `ldr r0,[r0]; nop`, que devuelve el receptor igual
+						// que la implementación heredada de UIView.
+						m.Memoria.Escribir16(pc, 0x6800)
+						m.Memoria.Escribir16(pc+2, 0xBF00)
+						m.Diag.Evento("hle", fmt.Sprintf("objc_msgSendSuper2 inliniado en 0x%X", pc))
+						break
+					}
+				}
+			}
+			m.HLE.VistaInicializada = true
+			m.terminada = false
+			if m.iniciarEvento(impCoder, m.HLE.VistaObjeto,
+				m.direccionCadena("initWithCoder:"), 0, false) {
+				m.Diag.Evento("hle", fmt.Sprintf("initWithCoder real -> IMP 0x%X", impCoder))
+				return true
 			}
 		}
 	}

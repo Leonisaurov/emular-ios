@@ -1076,6 +1076,12 @@ func (m *Maquina) atenderSVC(numero uint32) {
 		m.hleStringScanf()
 		return
 	}
+	if numero == svcElapsed {
+		// Reloj HLE para sio2GetElapsedTime: milisegundos transcurridos
+		// según el avance del intérprete, monótono y determinista.
+		m.Registros.R[0] = uint32(m.Pasos / 1000)
+		return
+	}
 	if m.Memoria.Tamano() > 0x110000 {
 		// El juego vuelve al menú entre cuadros; el entorno no entrega
 		// toques, así que se mantiene el estado de partida.
@@ -1097,8 +1103,13 @@ func (m *Maquina) atenderSVC(numero uint32) {
 			return
 		}
 		// Si la trampolina se alcanzó con BLX, la función HLE debe restaurar
-		// el LR del llamador como haría su prólogo/epílogo real.
-		if m.CPU.PorBLX {
+		// el LR del llamador como haría su prólogo/epílogo real. Se guarda
+		// primero el LR que puso el BLX: para un servicio HLE sintético es
+		// la dirección de vuelta real; para un IMP real se conserva el
+		// eventoRetorno para que el IMP cierre el evento al hacer `bx lr`.
+		retornoBLX := m.Registros.R[14]
+		huboBLX := m.CPU.PorBLX
+		if huboBLX {
 			if m.CPU.PorTail {
 				m.Registros.R[14] = m.CPU.LRBase // marco anterior al BLX
 				m.CPU.PilaLR = nil
@@ -1122,7 +1133,19 @@ func (m *Maquina) atenderSVC(numero uint32) {
 			// debe seguir al destino, no al trampolín SVC que lo invocó.
 			m.CPU.Thumb = m.SaltoObjC&1 != 0
 			m.CPU.SaltoSVC = m.SaltoObjC
+			// El IMP debe volver a la instrucción siguiente al BLX que lo
+			// invocó; el ajuste de PilaLR sólo aplica a servicios HLE.
+			if huboBLX && retornoBLX != 0 {
+				m.Registros.R[14] = retornoBLX
+			}
 			m.SaltoObjC = 0
+		} else if huboBLX && retornoBLX&^1 > 0x5000 &&
+			retornoBLX&^1 != m.eventoRetorno&^1 {
+			// Servicio resuelto por HLE sin IMP dentro de código real del
+			// IPA: el `bx lr` de la trampolina debe volver al llamador.
+			// En los stubs sintéticos (0x4000) se conserva eventoRetorno:
+			// es el mecanismo con el que el HLE cierra sus propios eventos.
+			m.Registros.R[14] = retornoBLX
 		}
 		return
 	}

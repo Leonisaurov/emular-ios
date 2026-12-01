@@ -48,18 +48,18 @@ func TestThumb16CBZYAccesoSP(t *testing.T) {
 	mem.Escribir16(0x00, 0xF240) // MOVW r0, #0
 	mem.Escribir16(0x02, 0x0000)
 	mem.Escribir16(0x04, 0x9000) // STR r0, [SP]
-	mem.Escribir16(0x06, 0xA001) // ADD SP, #4
+	mem.Escribir16(0x06, 0xB001) // ADD SP, #4 (0xA001 es ADD r0,SP,#4)
 	mem.Escribir16(0x08, 0xF240) // MOVW r1, #0xAB
 	mem.Escribir16(0x0A, 0x01AB)
 	mem.Escribir16(0x0C, 0x9100) // STR r1, [SP]
-	mem.Escribir16(0x0E, 0xB120) // CBZ r0, +8 -> 0x16
+	mem.Escribir16(0x0E, 0xB110) // CBZ r0, +4 -> 0x16 (PC base = dirección + 4)
 	mem.Escribir16(0x10, 0xDF00) // no ejecutado
 	mem.Escribir16(0x16, 0xF240) // MOVW r2, #0x2A
 	mem.Escribir16(0x18, 0x022A)
 	mem.Escribir16(0x1A, 0xDF00)
 
-	cbz := (&Decodificador{Thumb: true}).Decodificar(0xB120)
-	if !cbz.Valida || cbz.Operacion != OperacionCBZ || cbz.Desplazamiento != 8 {
+	cbz := (&Decodificador{Thumb: true}).Decodificar(0xB110)
+	if !cbz.Valida || cbz.Operacion != OperacionCBZ || cbz.Desplazamiento != 4 {
 		t.Fatalf("CBZ decodificado como %+v", cbz)
 	}
 	strSP := (&Decodificador{Thumb: true}).Decodificar(0x9100)

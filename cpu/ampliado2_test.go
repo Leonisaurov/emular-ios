@@ -68,7 +68,7 @@ func TestThumbOffsetRegistroYConSigno(t *testing.T) {
 		0x0C: 0x8001, // STRH r1, [r0]
 		0x0E: 0x2200, // MOVS r2, #0
 		0x10: 0x5883, // LDRH r3, [r0, r2] (op=10, Rm=r2)
-		0x12: 0x5484, // LDRSB r4, [r0, r2]
+		0x12: 0x5684, // LDRSB r4, [r0, r2] (0101 011 Rm Rn Rt)
 		0x14: 0xDF00, // SVC #0
 	} {
 		mem.Escribir16(dir, valor)

@@ -106,6 +106,7 @@ type EstadoHLE struct {
 	TorquesGyro       int    // pares aplicados por el giroscopio emulado
 	Vista             string // clase con drawView/layoutSubviews (la vista OpenGL)
 	VistaObjeto       uint32 // instancia real de la vista
+	VistaInicializada bool   // initWithCoder real ya ejecutado
 	FrameAncho        uint32 // CGRect.size.width publicado por UIKit
 	FrameAlto         uint32 // CGRect.size.height publicado por UIKit
 	Cuadros           int    // cuadros entregados por el bucle de renderizado

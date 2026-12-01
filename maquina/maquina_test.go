@@ -429,8 +429,8 @@ func TestSemanticaHLE(t *testing.T) {
 	if err := m.Llamar("_objc_msgSend"); err != nil {
 		t.Fatalf("release: %v", err)
 	}
-	if m.Registros.R[0] != 0 {
-		t.Fatalf("release devolvió 0x%X", m.Registros.R[0])
+	if m.Registros.R[0] != instancia || m.HLE.Instancias[instancia] != "UIView" {
+		t.Fatalf("release devolvió 0x%X e instancias=%+v", m.Registros.R[0], m.HLE.Instancias)
 	}
 
 	m.Registros.R[0] = 3

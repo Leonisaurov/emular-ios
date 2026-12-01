@@ -65,6 +65,7 @@ const (
 	OperacionVFPPila  // VPUSH/VPOP: ajuste de SP por registros VFP
 	OperacionVFP      // VFP escalar: VMOV/VCVT/VADD/VMUL/VLDR/VSTR usados por scanf
 	OperacionExtender // UXTB/SXTB/UXTH/SXTH y variantes con acumulación
+	OperacionNOP      // NOP/YIELD/WFE/WFI/SEV (0xBF00..0xBFFF)
 )
 
 // TipoOperando indica cómo obtener el segundo operando de una instrucción.
@@ -485,6 +486,9 @@ func operacionDatosThumbRegistro(opcode uint32) Operacion {
 		return OperacionAND
 	case 0x1:
 		return OperacionBIC
+	case 0x2:
+		// LSL.W/LSR.W/ASR.W se codifican como MOV desplazado (Rn=15).
+		return OperacionMOV
 	case 0x4:
 		return OperacionEOR
 	case 0x8:
@@ -918,6 +922,16 @@ func decodificarThumb(palabra uint32) Instruccion {
 	primera := uint16(palabra)
 	segunda := uint16(palabra >> 16)
 
+	// NOP y sugerencias (0xBF00..0xBFFF): ningún efecto arquitectural.
+	if primera&0xFFF0 == 0xBF00 {
+		return Instruccion{
+			Operacion: OperacionNOP,
+			Tamano:    2,
+			Condicion: 0xE,
+			Valida:    true,
+		}
+	}
+
 	// ARM ARM DDI 0406, tabla 6.9: op1=11 y op2=1xxxxxx es instrucción de
 	// coprocesador (MCR/MRC/CDP). El número de coprocesador está en bits 11:8.
 	// Coprocesador Thumb-2 con prefijo 0xECxx/0xEDxx/0xEE/0xEF en hw1.
@@ -1056,8 +1070,28 @@ func decodificarThumb(palabra uint32) Instruccion {
 			SegundoHalfword: true,
 			Valida:          true,
 		}
-		if segunda&0x0F00 == 0x0C00 {
+		// 0x0C00: pre-indexado sin writeback; 0x0D00: pre-indexado con
+		// writeback y desplazamiento negativo; 0x0F00: writeback positivo.
+		// ARM ARM A5.3: STR/LDR (immediate) T4 con Rt en segunda[15:12]
+		// e inmediato de 8 bits en segunda[7:0].
+		switch segunda & 0x0F00 {
+		case 0x0C00, 0x0D00:
 			instr.Desplazamiento = -int32(segunda & 0xFF)
+			instr.EscribirBase = segunda&0x0F00 == 0x0D00
+			return instr
+		case 0x0800, 0x0900:
+			instr.Desplazamiento = -int32(segunda & 0xFF)
+			instr.EscribirBase = true
+			instr.PostIndexado = true
+			return instr
+		case 0x0B00:
+			instr.Desplazamiento = int32(segunda & 0xFF)
+			instr.EscribirBase = true
+			instr.PostIndexado = true
+			return instr
+		case 0x0F00:
+			instr.Desplazamiento = int32(segunda & 0xFF)
+			instr.EscribirBase = true
 			return instr
 		}
 		if segunda&0x0FC0 == 0 {
@@ -1189,6 +1223,50 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Inmediato:       inmediato,
 			Turno:           uint8((segunda >> 4) & 0x3),
 			ActualizarFlags: s,
+			SegundoHalfword: true,
+			Valida:          true,
+		}
+	}
+
+	// MLA/MUL de 32 bits (0xFB00): Rd = Rn*Rm + Ra. El intérprete usa
+	// Rm y Rs como multiplicandos, así que Rn codificado va en Rm y Rm
+	// codificado va en Rs.
+	if primera&0xFFF0 == 0xFB00 {
+		operacion := OperacionMLA
+		rn := uint8(primera & 0xF)
+		if rn == 0xF {
+			operacion = OperacionMUL
+		}
+		return Instruccion{
+			Operacion:       operacion,
+			Tamano:          4,
+			Condicion:       0xE,
+			Rd:              uint8((segunda >> 8) & 0xF),
+			Rn:              rn,
+			Rm:              rn,
+			Rs:              uint8(segunda & 0xF),
+			Ra:              uint8((segunda >> 12) & 0xF),
+			ActualizarFlags: (primera>>4)&1 == 1,
+			SegundoHalfword: true,
+			Valida:          true,
+		}
+	}
+
+	// TST.W de 32 bits (11110 i 0 0001 0 Rn | 0 imm3 1111 imm8): el
+	// campo Rd=1111 indica "sólo banderas", igual que en la forma T1.
+	if primera&0xFFF0 == 0xF010 && segunda&0x8000 == 0 {
+		bitI := uint32((primera >> 10) & 1)
+		imm3 := uint32((segunda >> 12) & 0x7)
+		imm8 := uint32(segunda & 0xFF)
+		return Instruccion{
+			Operacion:       OperacionTST,
+			Tipo:            OperandoInmediato,
+			Tamano:          4,
+			Condicion:       0xE,
+			Rd:              0xF,
+			Rn:              uint8(primera & 0xF),
+			Inmediato:       expandirThumbImm(bitI, imm3, imm8),
+			ActualizarFlags: true,
 			SegundoHalfword: true,
 			Valida:          true,
 		}
@@ -1534,20 +1612,31 @@ func decodificarThumb(palabra uint32) Instruccion {
 		}
 	}
 
-	// Carga/almacenamiento con desplazamiento de registro (0101 op Rm Rn Rt):
-	// 00 STRH, 01 LDRSB, 10 LDRH, 11 LDRSH.
+	// Carga/almacenamiento con desplazamiento de registro (0101 op3 Rm Rn Rt):
+	// 000 STR, 001 STRH, 010 STRB, 011 LDRSB,
+	// 100 LDR, 101 LDRH, 110 LDRB, 111 LDRSH.
+	// El opcode tiene TRES bits: usar sólo dos convertía `str r0,[r4,r5]`
+	// (0x5160) en un STRH que truncaba el puntero del renderer a 16 bits.
 	if primera>>12 == 0b0101 {
-		op := (primera >> 10) & 0x3
-		operacion := OperacionSTRH
-		ancho := uint8(2)
+		op := (primera >> 9) & 0x7
+		operacion := OperacionSTR
+		ancho := uint8(4)
 		conSigno := false
 		switch op {
 		case 1:
-			operacion, ancho, conSigno = OperacionLDRSB, 1, true
+			operacion, ancho = OperacionSTRH, 2
 		case 2:
-			operacion = OperacionLDRH
+			operacion, ancho = OperacionSTRB, 1
 		case 3:
-			operacion, conSigno = OperacionLDRSH, true
+			operacion, ancho, conSigno = OperacionLDRSB, 1, true
+		case 4:
+			operacion = OperacionLDR
+		case 5:
+			operacion, ancho = OperacionLDRH, 2
+		case 6:
+			operacion, ancho = OperacionLDRB, 1
+		case 7:
+			operacion, ancho, conSigno = OperacionLDRSH, 2, true
 		}
 		return Instruccion{
 			Operacion:      operacion,
@@ -1619,14 +1708,45 @@ func decodificarThumb(palabra uint32) Instruccion {
 		}
 	}
 
-	// CBZ / CBNZ de 16 bits (1011 0 i 1 op imm5 Rt).
-	if primera&0xF500 == 0xB100 || primera&0xF500 == 0xB900 {
+	// Desplazamiento inmediato de 16 bits (00000/00001/00010 imm5 Rm Rd):
+	// LSL, LSR y ASR con actualización de banderas.
+	if primera>>11 <= 0b010 && primera>>11 == (primera>>11)&0x3 {
+		op := uint8(primera >> 11)
+		turno := DesplazamientoLSL
+		inmediato := uint32((primera >> 6) & 0x1F)
+		if op == 1 {
+			turno = DesplazamientoLSR
+		} else if op == 2 {
+			turno = DesplazamientoASR
+		}
+		if inmediato == 0 && op != 0 {
+			inmediato = 32
+		}
+		return Instruccion{
+			Operacion:       OperacionMOV,
+			Tipo:            OperandoRegistroDesplazado,
+			Tamano:          2,
+			Condicion:       0xE,
+			Rd:              uint8(primera & 0x7),
+			Rn:              16,
+			Rm:              uint8((primera >> 3) & 0x7),
+			Inmediato:       inmediato,
+			Turno:           turno,
+			ActualizarFlags: true,
+			Valida:          true,
+		}
+	}
+
+	// CBZ / CBNZ de 16 bits (1011 i 1 0/1 op imm5 Rt): el bit 11
+	// distingue CBZ (0xB1xx) de CBNZ (0xB9xx) y el bit 9 es el i del
+	// desplazamiento. La máscara anterior (0xF500) ignoraba el bit 11.
+	if primera&0xFB00 == 0xB100 || primera&0xFB00 == 0xB900 {
 		operacion := OperacionCBZ
-		if primera&0xF500 == 0xB900 {
+		if primera&0xFB00 == 0xB900 {
 			operacion = OperacionCBNZ
 		}
 		imm5 := uint32((primera >> 3) & 0x1F)
-		bitI := uint32((primera >> 11) & 1)
+		bitI := uint32((primera >> 9) & 1)
 		return Instruccion{
 			Operacion:      operacion,
 			Tamano:         2,

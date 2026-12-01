@@ -250,7 +250,14 @@ func (i *Interpretador) Paso() error {
 		i.PilaLR = append(i.PilaLR, i.Registros.R[14])
 		i.PorBLX = true
 		i.PorTail = false
-		i.Registros.R[14] = base + instruccion.Tamano
+		retorno := base + instruccion.Tamano
+		if i.Thumb {
+			// BLX con registro desde Thumb: LR debe conservar el bit 0 para
+			// que `bx lr` del callee vuelva a Thumb. Sin él el retorno de
+			// callbacks indirectos caía en modo A32 sobre datos.
+			retorno |= 1
+		}
+		i.Registros.R[14] = retorno
 		i.Thumb = dir&1 != 0
 		i.Registros.R[15] = dir &^ 1
 		return nil

@@ -598,6 +598,7 @@ func (m *Maquina) Reiniciar() error {
 	tamano := m.Memoria.Tamano()
 	m.pilaMarcos = nil
 	m.metaHecha = false
+	m.EventoActivo = false
 	m.reiniciarEstado(tamano)
 	cargador := &loader.Cargador{}
 	if err := cargador.Aplicar(m.Imagen, m.Memoria, m.Diag); err != nil {
@@ -1082,6 +1083,22 @@ func (m *Maquina) atenderSVC(numero uint32) {
 		m.Registros.R[0] = uint32(m.Pasos / 1000)
 		return
 	}
+	if numero == svcSwap {
+		ventana := m.Registros.R[0]
+		if uint64(ventana)+0x24 <= uint64(m.Memoria.Tamano()) {
+			m.Memoria.Escribir32(ventana+0x20, uint32(m.Pasos/1000))
+		}
+		m.Registros.R[0] = 0
+		return
+	}
+	if numero == svcFopenDirect {
+		// Callback de zlib: (opaque, filename, mode). El wrapper original
+		// reordenaba a fopen(filename, mode); R2 es el nombre.
+		m.Registros.R[0] = m.Registros.R[1]
+		m.Registros.R[1] = 1
+		m.fopenHLE()
+		return
+	}
 	if m.Memoria.Tamano() > 0x110000 {
 		// El juego vuelve al menú entre cuadros; el entorno no entrega
 		// toques, así que se mantiene el estado de partida.
@@ -1128,6 +1145,10 @@ func (m *Maquina) atenderSVC(numero uint32) {
 		if err := m.Llamar(simbolo); err != nil {
 			m.Diag.Evento("dyld", err.Error())
 		}
+		if os.Getenv("IOS_FOPENCHK") != "" && simbolo == "_fopen" {
+			fmt.Fprintf(os.Stderr, "FOPENSVC salto=0x%X lr=0x%X r0=0x%X thumb=%v\n",
+				m.SaltoObjC, m.Registros.R[14], m.Registros.R[0], m.CPU.Thumb)
+		}
 		if m.SaltoObjC != 0 {
 			// El IMP puede estar en A32 o Thumb según su bit 0; el estado
 			// debe seguir al destino, no al trampolín SVC que lo invocó.
@@ -1139,7 +1160,7 @@ func (m *Maquina) atenderSVC(numero uint32) {
 				m.Registros.R[14] = retornoBLX
 			}
 			m.SaltoObjC = 0
-		} else if huboBLX && retornoBLX&^1 > 0x5000 &&
+		} else if huboBLX && retornoBLX&^1 > 0x4100 &&
 			retornoBLX&^1 != m.eventoRetorno&^1 {
 			// Servicio resuelto por HLE sin IMP dentro de código real del
 			// IPA: el `bx lr` de la trampolina debe volver al llamador.

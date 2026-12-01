@@ -923,7 +923,10 @@ func decodificarThumb(palabra uint32) Instruccion {
 	segunda := uint16(palabra >> 16)
 
 	// NOP y sugerencias (0xBF00..0xBFFF): ningún efecto arquitectural.
-	if primera&0xFFF0 == 0xBF00 {
+	if primera&0xFF00 == 0xBF00 {
+		// 0xBF00..0xBFFF: NOP, YIELD, WFE, WFI, SEV y bloques IT. El
+		// intérprete no modela aún la ejecución condicional de IT; se
+		// degradan a NOP para que el bloque continúe.
 		return Instruccion{
 			Operacion: OperacionNOP,
 			Tamano:    2,
@@ -1252,21 +1255,56 @@ func decodificarThumb(palabra uint32) Instruccion {
 		}
 	}
 
-	// TST.W de 32 bits (11110 i 0 0001 0 Rn | 0 imm3 1111 imm8): el
-	// campo Rd=1111 indica "sólo banderas", igual que en la forma T1.
-	if primera&0xFFF0 == 0xF010 && segunda&0x8000 == 0 {
+	// Procesamiento de datos con inmediato modificado de 32 bits
+	// (11110 i 0 opcode S Rn | 0 imm3 Rd imm8). ARM ARM A5.3.3:
+	// opcode 0 = AND/TST, 1 = BIC/BICS, 2 = ORR/ORRS (MOV.W si Rn=1111),
+	// 3 = ORN/ORNS, 4 = EOR. El bit S distingue la forma de prueba.
+	if primera&0xF800 == 0xF000 && segunda&0x8000 == 0 &&
+		primera&0xFBF0 != 0xF240 && primera&0xFBF0 != 0xF2C0 {
+		opcode := (uint32(primera) >> 5) & 0xF
+		s := (uint32(primera)>>4)&1 == 1
+		rn := uint8(primera & 0xF)
+		var operacion Operacion
+		switch opcode {
+		case 0:
+			if s {
+				operacion = OperacionTST
+			} else {
+				operacion = OperacionAND
+			}
+		case 1:
+			operacion = OperacionBIC
+		case 2:
+			if rn == 0xF {
+				operacion = OperacionMOV
+			} else {
+				operacion = OperacionORR
+			}
+		case 3:
+			operacion = OperacionORR
+		case 4:
+			operacion = OperacionEOR
+		case 14:
+			operacion = OperacionRSB
+		default:
+			return noImplementada(4, "opcode de datos Thumb-2 inmediato no soportado")
+		}
+		rd := uint8((segunda >> 8) & 0xF)
+		if operacion == OperacionTST {
+			rd = 0xF
+		}
 		bitI := uint32((primera >> 10) & 1)
 		imm3 := uint32((segunda >> 12) & 0x7)
 		imm8 := uint32(segunda & 0xFF)
 		return Instruccion{
-			Operacion:       OperacionTST,
+			Operacion:       operacion,
 			Tipo:            OperandoInmediato,
 			Tamano:          4,
 			Condicion:       0xE,
-			Rd:              0xF,
-			Rn:              uint8(primera & 0xF),
+			Rd:              rd,
+			Rn:              rn,
 			Inmediato:       expandirThumbImm(bitI, imm3, imm8),
-			ActualizarFlags: true,
+			ActualizarFlags: s,
 			SegundoHalfword: true,
 			Valida:          true,
 		}
@@ -1450,9 +1488,16 @@ func decodificarThumb(palabra uint32) Instruccion {
 			return instruccionDatosThumb(OperacionCMP, OperandoRegistro, 0, rd, rm, 0, 0, true)
 		case 2: // MOV Rd, Rm
 			return instruccionDatosThumb(OperacionMOV, OperandoRegistro, rd, 0, rm, 0, 0, false)
-		default: // BX Rm
+		default:
+			// 010001 11 0 Rm 000 = BX Rm; el bit 7 a 1 es BLX Rm (con
+			// enlace). Sin esta distinción las llamadas indirectas a
+			// callbacks (zlib, objc_msgSend) no enlazaban LR.
+			operacion := OperacionBX
+			if primera&0x80 != 0 {
+				operacion = OperacionBLX
+			}
 			return Instruccion{
-				Operacion: OperacionBX,
+				Operacion: operacion,
 				Tipo:      OperandoRegistro,
 				Tamano:    2,
 				Condicion: 0xE,
@@ -1740,13 +1785,13 @@ func decodificarThumb(palabra uint32) Instruccion {
 	// CBZ / CBNZ de 16 bits (1011 i 1 0/1 op imm5 Rt): el bit 11
 	// distingue CBZ (0xB1xx) de CBNZ (0xB9xx) y el bit 9 es el i del
 	// desplazamiento. La máscara anterior (0xF500) ignoraba el bit 11.
-	if primera&0xFB00 == 0xB100 || primera&0xFB00 == 0xB900 {
+	if primera&0xFD00 == 0xB100 || primera&0xFD00 == 0xB900 {
 		operacion := OperacionCBZ
-		if primera&0xFB00 == 0xB900 {
+		if primera&0xFD00 == 0xB900 {
 			operacion = OperacionCBNZ
 		}
 		imm5 := uint32((primera >> 3) & 0x1F)
-		bitI := uint32((primera >> 9) & 1)
+		bitI := uint32((primera >> 10) & 1)
 		return Instruccion{
 			Operacion:      operacion,
 			Tamano:         2,

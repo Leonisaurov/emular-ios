@@ -8097,3 +8097,26 @@
 - Salida: `HLE _strcoll pc=0x133910 r0=0x1 r1=0x1F0 r2=0x0 r3=0x4`
 - Estado: **PENDIENTE**; el render avanza pero aún sin píxeles.
 - Verificación: 7 paquetes ok, cinco gates ok, HTTP 200 en 8766.
+
+### 2026-12-02 08:00 — arranque real y carga de recursos del iPad
+- Objetivo: completar sio2Init y cargar los recursos del bundle.
+- Hecho: se corrigieron errores reales del intérprete que bloqueaban la
+  inicialización: `blx rX` se decodificaba como `bx rX` (sin enlace) y su
+  LR no conservaba el bit Thumb; CBZ/CBNZ tenían la máscara y el bit i
+  equivocados; los bloques IT (0xBFxx) no se degradaban a NOP; faltaban
+  RSB.W, AND.W/BIC/ORR/EOR con inmediato modificado y ORN. Además:
+  `_strcoll` es en realidad `calloc` en esta build, `_fopen` se resolvía
+  al SVC de `_tmp_argv`, `_sio2GetElapsedTime` y `sio2WindowSwapBuffers`
+  se parchearon con SVC Thumb de 16 bits, y el callback `_fopen_file_func`
+  de zlib se atiende directamente con el nombre tomado de R1.
+- Comando: `build/ipaejecutar.swap2 web/ipa-ref/mm3freeipad.ipa 14000000`
+- Salida: `cuadros=8457 ... svcs=1304986`, `fopen "sio2.cert" -> handle`,
+  ya sin `acceso a memoria fuera de rango`; pero
+  `framebuffer pixeles=0`, `CUADRO llamadas=0 triangulos=0`,
+  `glDrawArrays` = 0.
+- Estado: **PENDIENTE**. Siguiente vía: el archivo `sio2.cert` no está en
+  el bundle y la apertura devuelve 0 bytes; `_unzOpen2` queda en bucle y
+  `resizeFromLayer:` recibe argumentos basura. Hay que completar la
+  semántica HLE de `fread/fseek` sobre el archivo de certificado y los
+  recursos `level*.sio2` para que `sio2ResourceRender` emita vértices.
+- Verificación: `go test -p 1 ./...` → 7 ok; cinco gates → ok.

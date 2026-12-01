@@ -34,7 +34,7 @@ const (
 
 	thumbMovR0DesdeR1  uint16 = 0x4608 // MOV r0, r1
 	thumbMovsR0Const42 uint16 = 0x202A // MOVS r0, #42
-	thumbThumb2        uint16 = 0xF000 // prefijo de instrucción Thumb-2
+	thumbThumb2        uint16 = 0xF7F0 // prefijo Thumb-2 no soportado
 	thumbLslsR0R0      uint16 = 0x0000 // LSLS r0, r0, #0 (no soportado)
 )
 

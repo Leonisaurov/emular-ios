@@ -96,7 +96,9 @@ const patronCanario = 0xC5
 const svcScanf uint32 = 0x303
 const svcVertexGroup uint32 = 0x306
 const svcOvInfo uint32 = 0x307
-const svcElapsed uint32 = 0x308
+const svcElapsed uint32 = 0x1E
+const svcFopenDirect uint32 = 0x1F
+const svcSwap uint32 = 0x20
 
 // Resolver aplica la tabla dyld del cargador a los símbolos undefined de la
 // imagen. Cada resolución se registra como evento observable, incluidos los
@@ -178,7 +180,6 @@ func (m *Maquina) Resolver() {
 			resolucion.Nombre, dir, numero))
 	}
 
-	// Clases y métodos del propio ejecutable: objc_msgSend puede saltar a
 	// implementaciones reales, no sólo a objetos sintéticos del HLE.
 	clasesPorNombre := make(map[string]uint32)
 	for dir, nombre := range m.Imagen.ObjCClases {
@@ -241,8 +242,31 @@ func (m *Maquina) Resolver() {
 		// que gettimeofday: devuelve milisegundos transcurridos.
 		dir := uint32(0x6A7FC)
 		if m.Memoria.Leer16(dir) == 0xB580 && m.Memoria.Leer16(dir+2) == 0xAF00 {
-			m.Memoria.Escribir32(dir, 0xEF000000|svcElapsed)
-			m.Memoria.Escribir32(dir+4, 0xE12FFF1E)
+			// Thumb: SVC de 16 bits y `bx lr` de 16 bits. Un SVC A32 de
+			// 32 bits dejaría su media palabra alta como opcode de 16 bits
+			// y el intérprete entraría en el cuerpo de la función original.
+			m.Memoria.Escribir16(dir, 0xDF00|uint16(svcElapsed))
+			m.Memoria.Escribir16(dir+2, 0x4770)
+		}
+	}
+	if m.Memoria.Tamano() > 0x110000 {
+		// zlib llama a su callback _fopen_file_func; en esta build la
+		// trampolina anidada corrompía LR y la función volvía a entrar.
+		// La envoltura sólo hace fopen(nombre, modo): se sustituye por
+		// el servicio HLE directo con el mismo efecto.
+		dir := uint32(0x60DD4)
+		if m.Memoria.Leer16(dir) == 0xB580 && m.Memoria.Leer16(dir+2) == 0xAF00 {
+			m.Memoria.Escribir16(dir, 0xDF00|uint16(svcFopenDirect))
+			m.Memoria.Escribir16(dir+2, 0x4770)
+		}
+	}
+	if m.Memoria.Tamano() > 0x110000 {
+		// sio2WindowSwapBuffers sólo actualiza el temporizador de la ventana
+		// y usa VFP que el intérprete no modela: se atiende como servicio HLE.
+		dir := uint32(0x6AFD4)
+		if m.Memoria.Leer16(dir) == 0xB590 && m.Memoria.Leer16(dir+2) == 0xAF01 {
+			m.Memoria.Escribir16(dir, 0xDF00|uint16(svcSwap))
+			m.Memoria.Escribir16(dir+2, 0x4770)
 		}
 	}
 	if m.Memoria.Tamano() > 0x110000 {
@@ -278,6 +302,15 @@ func (m *Maquina) Resolver() {
 		if stub, ok := m.StubDirs[nombre]; ok {
 			m.Memoria.Escribir32(dir, stub)
 			m.Diag.Evento("dyld", fmt.Sprintf("puntero 0x%X -> %s en 0x%X", dir, nombre, stub))
+		}
+	}
+
+	// Corregir cualquier desajuste entre la trampolina y el número SVC
+	// asignado: en este IPA `_fopen` quedó apuntando al SVC de `_tmp_argv`,
+	// de modo que la apertura de recursos entraba en bucle.
+	for nombre, dir := range m.StubDirs {
+		if numero, ok := m.SvcReales[nombre]; ok {
+			m.Memoria.Escribir32(dir, 0xEF000000|numero)
 		}
 	}
 
@@ -1583,6 +1616,10 @@ func (m *Maquina) DespacharEventoUI() bool {
 		}
 	}
 	m.terminada = false
+	if os.Getenv("IOS_CICLO") != "" && m.Memoria.Leer32(0x81B44) == 0x819A0 {
+		fmt.Fprintf(os.Stderr, "CICLO paso=%d sel=%s imp=0x%X delegado=0x%X activo=%v\n",
+			m.Pasos, selector, imp, m.HLE.Delegado, m.EventoActivo)
+	}
 	if !m.iniciarEvento(imp, m.HLE.Delegado, m.direccionCadena(selector), 0, false) {
 		return false
 	}
@@ -1639,6 +1676,14 @@ func (m *Maquina) despacharCuadro() bool {
 	// Sólo la build iPad (mm3freeipad) llega a initWithCoder por el HLE;
 	// en la build iPhone anterior este parche desplaza el HUD del juego.
 	esIPad := m.Memoria.Leer32(0x81B44) == 0x819A0 && m.Memoria.Leer32(0x82094) == 0x24
+	if os.Getenv("IOS_SIO2OPT") != "" && esIPad && m.HLE.VistaInicializada &&
+		m.Memoria.Leer32(0x8FE8C) == 0 {
+		m.terminada = false
+		if m.iniciarEvento(0x707A1, 0, 0, 0, false) {
+			m.Diag.Evento("hle", "sio2Init real encolado")
+			return true
+		}
+	}
 	if esIPad && !m.HLE.VistaInicializada {
 		if impCoder := metodos["initWithCoder:"]; impCoder != 0 && m.HLE.VistaObjeto != 0 {
 			// objc_msgSendSuper2 sobre UIView no tiene IMP en el IPA: su

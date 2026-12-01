@@ -7781,3 +7781,14 @@
 - Estado: **PENDIENTE**. Siguiente vía: identificar el símbolo lazy que
   se llama en 0x5AE4 (`blx 0xB43E8`) y por qué retorna sin dibujar.
 - Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.
+
+### 2026-12-01 17:40 — 0xB43E8 es un helper Thumb, no el render
+- Hecho: `blx 0xB43E8` desde drawView (0x5AE4) entra en una función Thumb
+  que en 0xB440E llama a `_calloc` (stub 0xC0DD0 -> indirecto 88). No es
+  el render de sio2. Después drawView sigue por 0x5B00..0x5BE0 con una
+  larga secuencia de llamadas internas (lr=0x3F710) sin llegar a
+  `_glDrawArrays`.
+- Estado: **PENDIENTE**. El render parece cortado por el estado de partida
+  del IPA 2.0.4, no por trampolinas. Siguiente vía: localizar el retorno
+  anticipado dentro de esa cadena (templateRender/sio2WindowRender).
+- Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.

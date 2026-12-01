@@ -8030,3 +8030,11 @@
   Thumb-2 de 32 bits (0xF800..0xFFFF) en el intérprete antes de seguir
   con sio2.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-02 03:00 — corrección: 0x3FF8 sí se decodifica bien
+- Hecho: capstone ARM decodifica 0x3FF8 como `bne 0x3FF0` y 0x3FFC como
+  `blx 0x4004`. El intérprete hace lo mismo; el bucle es real, no un
+  error de decode. La hipótesis anterior era falsa.
+- Envío periódico de eventos del acelerómetro tampoco cambia el cuadro.
+- Estado: **PENDIENTE**; experimento retirado.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

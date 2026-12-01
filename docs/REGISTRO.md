@@ -8320,3 +8320,17 @@
   avanza el campo +0x100 y que los paquetes RLE no se releen; el
   siguiente hito es que `templateLoading` retorne y se activen cuadros.
 - Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.
+
+### 2026-12-02 22:00 — stream en EOF durante el RLE del TGA
+- Hecho: `POS` mostró que `sio2StreamRead` recibe el stream correcto
+  (0x9621A4) pero con `pos=0x1AE7` igual a `size=0x1AE7` (EOF) y sigue
+  pidiendo 4 bytes por píxel. `memcpy` copia 0 y la posición no avanza,
+  por lo que el bucle RLE de `sio2ImageLoadTGA` se alarga sin límite.
+  La causa es que el tamaño del TGA y el recuento de píxeles del header
+  no coinciden en esta build; no es un problema de fopen/fread.
+- Comando: `build/ipaejecutar.posdbg2 ... | grep POS`
+- Salida: `POS paso=19989 stream=0x9621A4 pos=0x1AE7 size=0x1AE7 buf=0x9631A4 r2=0x4`.
+- Estado: **PENDIENTE**. Siguiente vía: hacer que `sio2StreamRead`
+  señale EOF al llamador (R0=0 de forma explícita) para que el lector
+  RLE termine, o reconstruir el buffer TGA completo desde el recurso.
+- Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.

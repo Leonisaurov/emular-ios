@@ -89,6 +89,8 @@ var eventoPilaGrande = os.Getenv("IOS_EVENT_PILA") == "1"
 
 var eventosConAmbitos = os.Getenv("IOS_EVENT_SCOPES") == "1"
 
+var nR8 int
+
 var flagAFF94 = os.Getenv("IOS_FLAG_AFF94") == "1"
 
 var timerBxlr = os.Getenv("IOS_TIMER_BXLR") == "1"

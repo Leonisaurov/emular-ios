@@ -8046,3 +8046,10 @@
   relocaciones: la tabla se alcanza por un parámetro calculado arriba.
 - Estado: **PENDIENTE**; hace falta reconstruir esa cadena de parámetros.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-02 04:00 — renderer sintético en VistaObjeto+off tampoco basta
+- Hecho: crear un objeto ES1Renderer sintético, registrarlo en Instancias
+  y escribirlo en `VistaObjeto + [0x81ACC]` no cambia drawView. El
+  valor que la app busca en esa dirección no es un puntero ObjC simple.
+- Estado: **PENDIENTE**; se retiró el experimento.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

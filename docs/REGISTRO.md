@@ -7864,3 +7864,13 @@
 - Estado: **PENDIENTE**. Necesito el código de esa build con símbolos o
   otro IPA que no entre en ese bucle.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-01 21:00 — bucle de arranque de mm3freeipad identificado
+- Hecho: traza de PC: `0x4000 -> 0x70BAC -> 0x70BB0 -> 0x133968 ->
+  0x13396C -> 0x4000`, repeating indefinitely. El HLE de `_the_ball`
+  devuelve un puntero no nulo y la app sigue girando: parece un spin-wait
+  a que otro hilo publique la bola, incompatible con el diseño mono-hilo
+  vigente (D6).
+- Estado: **PENDIENTE**. Siguiente vía: decided si se habilita un hilo
+  cooperativo para esta build o se localiza un IPA que no haga spin-wait.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

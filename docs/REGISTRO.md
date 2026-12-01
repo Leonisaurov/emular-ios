@@ -7970,3 +7970,11 @@
 - Estado: **PENDIENTE**. La ruta real de render depende del estado global
   de sio2 que `startAnimation` inicializa y que el HLE no ejecuta.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-02 00:10 — startAnimation real no cambia el cuadro
+- Hecho: invocar el IMP real 0x5C31 justo antes del primer drawView no
+  produce glClear ni cambia el cuadro; `iniciarEvento` inmediatamente
+  después sobrescribe el marco. Requiere reordenar el despacho para que
+  la inicialización se complete antes de entregar el evento de dibujo.
+- Estado: **PENDIENTE**.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

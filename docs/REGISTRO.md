@@ -7770,3 +7770,14 @@
   `__symbolstub1` con el SVC del símbolo correspondiente (tabla indirecta),
   de modo que `bl` a 0xC0E34 llegue a `_glClear`.
 - Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.
+
+### 2026-12-01 17:10 — __symbolstub1 sí está resuelto; drawView no llama a glClear
+- Hecho: las trampolinas armv6 están bien enlazadas (0xC0E34 -> 0xDAED8
+  = _glBindRenderbufferOES, 0xC0EA0 -> glGenFramebuffersOES, etc.), y
+  `Punteros` tiene 193 entradas. No hay desajuste de tabla indirecta.
+  `drawView` (IMP 0x5834) no contiene ninguna llamada al stub de glClear
+  (0xC0E48); gestiona renderbuffers y termina con `blx 0xB43E8`, que
+  resuelve otra función lazy que probablemente es el render de sio2.
+- Estado: **PENDIENTE**. Siguiente vía: identificar el símbolo lazy que
+  se llama en 0x5AE4 (`blx 0xB43E8`) y por qué retorna sin dibujar.
+- Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.

@@ -350,7 +350,7 @@ body[data-layout="debug"] .device-column { display: none; }
 .screen__frame {
   position: absolute; inset: 0; z-index: 4;
   width: 100%; height: 100%;
-  object-fit: contain;
+  object-fit: fill;
   background: #000;
   pointer-events: auto;
   cursor: crosshair;
@@ -792,3 +792,41 @@ body[data-layout="debug"] .device-column { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
+
+/* ---------- Giroscopio: flechas alrededor del teléfono ---------- */
+.giro__btn {
+  position: absolute;
+  z-index: 8;
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid #2d414d;
+  border-radius: 6px;
+  background: #16232b;
+  cursor: pointer;
+  touch-action: none;
+}
+.giro__btn:hover { background: #20333d; }
+.giro__btn:active,
+.giro__btn.is-activo { background: #b8841f; border-color: #e0b24a; }
+.giro__btn::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  margin: -5px 0 0 -5px;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 8px solid #90aebb;
+}
+.giro__btn:active::after,
+.giro__btn.is-activo::after { border-bottom-color: #101820; }
+.giro__btn--up { top: -32px; left: 50%; transform: translateX(-50%); }
+.giro__btn--down { bottom: -32px; left: 50%; transform: translateX(-50%); }
+.giro__btn--down::after { transform: rotate(180deg); margin: -3px 0 0 -5px; }
+.giro__btn--left { left: -34px; top: 50%; transform: translateY(-50%); }
+.giro__btn--left::after { transform: rotate(-90deg); margin: -5px 0 0 -3px; }
+.giro__btn--right { right: -34px; top: 50%; transform: translateY(-50%); }
+.giro__btn--right::after { transform: rotate(90deg); margin: -5px 0 0 -7px; }

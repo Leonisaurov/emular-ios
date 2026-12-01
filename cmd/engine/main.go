@@ -98,6 +98,10 @@ func main() {
 		if err := maq.Cargar(datos); err != nil {
 			return "error: " + err.Error()
 		}
+		// La web modela un iPhone de 320x568: el framebuffer debe llenar
+		// toda su pantalla. Se fija tras Cargar porque reiniciarEstado
+		// reemplaza EstadoHLE.
+		maq.HLE.AnchoDispositivo, maq.HLE.AltoDispositivo = 320, 568
 		maq.CargarRecursos(info.Contenidos)
 		maq.Mensajes = append(maq.Mensajes, fmt.Sprintf("IPA %s · %s · %d recursos",
 			info.Bundle, info.Arquitectura, len(info.Recursos)))

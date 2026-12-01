@@ -895,6 +895,45 @@
       .catch(function (err) { fallar("carga WASM: " + mensaje(err)); });
   }
 
+  // Giroscopio discreto: cuatro flechas. Al mantener una pulsada se aplica
+  // la inclinación una y otra vez y se avanza el motor, para que el efecto
+  // se vea en la bola mientras el dedo sigue sobre el botón.
+  var giroVectores = {
+    up: [0, -4.9], down: [0, 4.9],
+    left: [-4.9, 0], right: [4.9, 0]
+  };
+  var giroTimer = null;
+  var giroBoton = null;
+  function pararGiro() {
+    if (giroTimer !== null) {
+      clearInterval(giroTimer);
+      giroTimer = null;
+    }
+    if (giroBoton) giroBoton.classList.remove("is-activo");
+    giroBoton = null;
+    if (motor && typeof motor.inclinar === "function") motor.inclinar(0, 0);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".giro__btn"), function (boton) {
+    var vec = giroVectores[boton.dataset.giro];
+    if (!vec) return;
+    boton.addEventListener("pointerdown", function (ev) {
+      ev.preventDefault();
+      pararGiro();
+      giroBoton = boton;
+      boton.classList.add("is-activo");
+      if (motor && typeof motor.inclinar === "function") motor.inclinar(vec[0], vec[1]);
+      giroTimer = setInterval(function () {
+        if (!motor || typeof motor.inclinar !== "function") return;
+        motor.inclinar(vec[0], vec[1]);
+        if (typeof motor.ejecutar === "function") motor.ejecutar(50000);
+      }, 100);
+      try { boton.setPointerCapture(ev.pointerId); } catch (e) { /* no crítico */ }
+    });
+    boton.addEventListener("pointerup", pararGiro);
+    boton.addEventListener("pointercancel", pararGiro);
+    boton.addEventListener("lostpointercapture", pararGiro);
+  });
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", arrancar);
   } else {

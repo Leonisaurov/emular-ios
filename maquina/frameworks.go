@@ -27,6 +27,8 @@ type EstadoHLE struct {
 	ModoMatriz        uint32        // 0x1700 modelview, 0x1701 projection
 	Ancho             int           // ancho del viewport y del framebuffer
 	Alto              int           // alto del viewport y del framebuffer
+	AnchoDispositivo  uint32        // perfil de pantalla: ancho
+	AltoDispositivo   uint32        // perfil de pantalla: alto
 	ViewportX         int           // x entregado por glViewport
 	ViewportY         int           // y entregado por glViewport
 	Framebuffer       []byte        // RGBA, filas desde arriba

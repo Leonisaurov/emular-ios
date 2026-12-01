@@ -87,7 +87,7 @@
           <!-- Pantalla: launcher de apps. IDs públicos para enlace con Go/WASM. -->
           <div class="screen" id="phone-screen" role="group" aria-label="Pantalla del emulador de iPhone">
             <div class="screen__wallpaper" aria-hidden="true"></div>
-            <canvas class="screen__frame" id="phone-frame" width="358" height="247" aria-label="Framebuffer del IPA en ejecución" hidden></canvas>
+            <canvas class="screen__frame" id="phone-frame" width="320" height="568" aria-label="Framebuffer del IPA en ejecución" hidden></canvas>
             <div class="screen__touch" id="touch-marker" aria-hidden="true" hidden></div>
             <div class="screen__scanlines" aria-hidden="true"></div>
 
@@ -225,6 +225,14 @@
 
             <div class="screen__home-indicator" aria-hidden="true"></div>
           </div>
+        </div>
+
+        <!-- Giroscopio: flechas alrededor del teléfono, mantén pulsada una -->
+        <div class="giro" role="group" aria-label="Giroscopio">
+          <button class="giro__btn giro__btn--up" type="button" data-giro="up" aria-label="Inclinar arriba"></button>
+          <button class="giro__btn giro__btn--left" type="button" data-giro="left" aria-label="Inclinar a la izquierda"></button>
+          <button class="giro__btn giro__btn--right" type="button" data-giro="right" aria-label="Inclinar a la derecha"></button>
+          <button class="giro__btn giro__btn--down" type="button" data-giro="down" aria-label="Inclinar abajo"></button>
         </div>
       </div>
 

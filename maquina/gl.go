@@ -164,12 +164,10 @@ func (e *EstadoHLE) glViewport(x, y, ancho, alto uint32) {
 	if ancho == 0 || alto == 0 || ancho > 4096 || alto > 4096 {
 		return
 	}
-	// Experimento: forzar el tamaño de pantalla del dispositivo emulado.
-	if v := os.Getenv("IOS_VIEWPORT"); v != "" {
-		var w, h uint32
-		if _, err := fmt.Sscanf(v, "%dx%d", &w, &h); err == nil && w > 0 && h > 0 {
-			ancho, alto = w, h
-		}
+	// Perfil de dispositivo: el emulador usa la pantalla completa del
+	// iPhone modelado (320x568), no el pequeño rectángulo que la app fija.
+	if e.AnchoDispositivo > 0 && e.AltoDispositivo > 0 {
+		x, y, ancho, alto = 0, 0, e.AnchoDispositivo, e.AltoDispositivo
 	}
 	e.ViewportX, e.ViewportY = int(x), int(y)
 	if e.Ancho != int(ancho) || e.Alto != int(alto) {

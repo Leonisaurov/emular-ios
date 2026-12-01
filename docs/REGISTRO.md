@@ -7874,3 +7874,14 @@
 - Estado: **PENDIENTE**. Siguiente vía: decided si se habilita un hilo
   cooperativo para esta build o se localiza un IPA que no haga spin-wait.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-01 21:30 — _the_ball tiene implementación real en 0x8FF08
+- Hecho: la tabla de símbolos de mm3freeipad define `_the_ball` en 0x8FF08
+  y `_sio2WindowInit` en 0x6B06C. Se probó (con bandera de entorno)
+  redirigir las trampolinas a esas direcciones reales y ensanchar el
+  spacing de trampolinas de 8 a 16 bytes, pero la app sigue girando en
+  el spin-wait: la llamada pasa por un GOT que no está en `Punteros` y
+  no se parchea.
+- Estado: **PENDIENTE**. Siguiente vía: encontrar la entrada GOT que usa
+  el stub de `_the_ball` en 0x4000 y parchearla con 0x8FF08 (Thumb bit).
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

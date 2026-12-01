@@ -8305,3 +8305,18 @@
   (0x69FBC) — fseek/ftell/malloc/fread — para que los campos +0x100,
   +0x104 y +0x108 del stream describan el buffer real del TGA.
 - Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.
+
+### 2026-12-02 21:00 — sio2StreamOpen y lector TGA RLE
+- Hecho: `sio2StreamOpen` (0x69FBC) hace fopen→calloc(0x114)→fseek END→
+  ftell→fseek SET→malloc(tamaño)→fread→fclose y guarda tamaño en +0x104
+  y buffer en +0x108; la traza confirma tamaños correctos (65554 para
+  touch.tga). El lector TGA (0x64196) itera cabeceras de paquete RLE:
+  bit7=0 → `header+1` píxeles, bit7=1 → `(header&0x7F)+1` repetidos.
+  Los eventos inyectados siguen sin retornar; el bucle está en esta
+  decodificación, no en la ausencia de archivos.
+- Comando: capstone sobre 0x69FBC y 0x6418C; `INJ` con 14000 pasos.
+- Salida: `INJ paso=14000 pc=0x6419A evt=true cont=0x41317A4`.
+- Estado: **PENDIENTE**. Siguiente vía: verificar que `sio2StreamRead`
+  avanza el campo +0x100 y que los paquetes RLE no se releen; el
+  siguiente hito es que `templateLoading` retorne y se activen cuadros.
+- Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.

@@ -164,6 +164,13 @@ func (e *EstadoHLE) glViewport(x, y, ancho, alto uint32) {
 	if ancho == 0 || alto == 0 || ancho > 4096 || alto > 4096 {
 		return
 	}
+	// Experimento: forzar el tamaño de pantalla del dispositivo emulado.
+	if v := os.Getenv("IOS_VIEWPORT"); v != "" {
+		var w, h uint32
+		if _, err := fmt.Sscanf(v, "%dx%d", &w, &h); err == nil && w > 0 && h > 0 {
+			ancho, alto = w, h
+		}
+	}
 	e.ViewportX, e.ViewportY = int(x), int(y)
 	if e.Ancho != int(ancho) || e.Alto != int(alto) {
 		// Las coberturas cacheadas están en píxeles del viewport anterior.

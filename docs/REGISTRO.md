@@ -7303,3 +7303,23 @@
   averiguar con qué tamaño coloca la app el HUD (parece fijo para una
   pantalla mayor de 350 px de alto) y si el viewport emulado debe ser el del
   dispositivo (320×480 / 480×320) en vez del lienzo de la web.
+
+### 2026-12-01 11:00 — El viewport no es lo que coloca mal el HUD
+- Experimento con la sonda nueva `IOS_VIEWPORT=WxH` (fuerza el tamaño en
+  `glViewport`):
+  ```
+  IOS_VIEWPORT=320x480 → framebuffer pixeles=58933 trama=0xC1CA0F021C7B1F40
+  IOS_VIEWPORT=480x320 → framebuffer pixeles=49881 trama=0x98BEA69BA5BC85D7
+  ```
+  La escena se reescala (y se ve más grande en 320×480), pero el HUD sigue
+  fuera: `FontPrint=21` y `dibujos2D=431` con la misma traslación, porque la
+  app calcula la posición del texto con **su propio frame** (`358x247`), no
+  con el viewport.
+- Conclusión medida: cambiar el viewport **no** arregla el HUD; el tamaño que
+  hay que corregir es el *frame de la vista* que la app recibe en
+  `initWithFrame:` (358×247), que es de donde salen tanto su ortho como el
+  `glTranslatef(-242, 350)` del HUD.
+- Comando: `env IOS_VIEWPORT=320x480 … build/ipaejecutar … 14000000`.
+- Estado: HUD fuera de pantalla por el tamaño de frame; la interacción sigue
+  apagada. Sin cambios en la verificación: `go test` 7/7 y los cuatro gates en
+  verde.

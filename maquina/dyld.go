@@ -1676,7 +1676,7 @@ func (m *Maquina) despacharCuadro() bool {
 	// Sólo la build iPad (mm3freeipad) llega a initWithCoder por el HLE;
 	// en la build iPhone anterior este parche desplaza el HUD del juego.
 	esIPad := m.Memoria.Leer32(0x81B44) == 0x819A0 && m.Memoria.Leer32(0x82094) == 0x24
-	if os.Getenv("IOS_SIO2OPT") != "" && esIPad && m.HLE.VistaInicializada &&
+	if esIPad && m.HLE.VistaInicializada &&
 		m.Memoria.Leer32(0x8FE8C) == 0 {
 		m.terminada = false
 		if m.iniciarEvento(0x707A1, 0, 0, 0, false) {

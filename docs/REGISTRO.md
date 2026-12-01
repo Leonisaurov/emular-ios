@@ -7274,3 +7274,32 @@
   puntero `[[template+0x1B8]+0x40]` y qué función de inicialización debería
   rellenar `0xAFF4C` (buscar el patrón de asignación del puntero de frame en
   el delegate, no en `drawView`).
+
+### 2026-12-01 10:00 — CORRECCIÓN: el HUD sí se dibuja; cae fuera del viewport
+- **Corrijo mis mediciones anteriores**: los `fontprint=0` y `dibujos2D=0`
+  eran **falsos negativos** — las sondas se perdieron en ediciones
+  posteriores. Con las sondas restauradas y verificadas:
+  ```
+  HUD widgets=7 render_point=0 fontprint=21 cargando=1 progreso=61 init=1 dibujos2D=431
+  ```
+  Es decir: `templateInit` corre 1 vez, `templateLoading` 1,
+  `templatePrintProgress` 61, **`FontPrint` 21 veces** y **431 dibujos con
+  proyección 2D**. La inicialización del template **sí** se ejecuta y el HUD
+  se pide y se pinta.
+- **Por qué no se ve**: los glifos son quads de 16×16 con traslación
+  `(-242, 350)` bajo una proyección que mapea `[0,358]×[0,247]`:
+  ```
+  D2 traslacion=[-242 350 0 1]  proy=[0.005586592 0.008097166 -1 -1]
+     verts=[-8 -8, -8 8, 8 -8, …]
+  ```
+  `x_ndc ≈ 0.00559·(−x−242) − 1 ≈ −2.3` y `y_ndc ≈ 0.0081·(y+350) − 1 ≈ +1.8`:
+  **fuera de la pantalla por la izquierda y por arriba**.
+- El tamaño emulado es `frame=358x247 viewport=358x247` (el mismo que el
+  lienzo del teléfono de la web) y la app construye su ortho con esas
+  dimensiones, pero coloca el HUD a `y=350`, que no cabe en 247.
+- Comando: `IOS_DEBUG_GL=1 build/ipaejecutar … 14000000`;
+  `IOS_WATCH_ADDR=0x156614` (puntero de frame: primero 0xBE98, luego 0xDF60).
+- Estado: **HUD localizado fuera de pantalla**, no ausente. Siguiente vía:
+  averiguar con qué tamaño coloca la app el HUD (parece fijo para una
+  pantalla mayor de 350 px de alto) y si el viewport emulado debe ser el del
+  dispositivo (320×480 / 480×320) en vez del lienzo de la web.

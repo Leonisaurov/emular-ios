@@ -385,6 +385,22 @@ func (e *EstadoHLE) trianguloZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy, cz, cw fl
 
 func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, count uint32) {
 	e.CuadroLlamadas++
+	if math.Abs(float64(e.Proyeccion[0])) < 0.05 && e.Proyeccion[0] != 0 {
+		e.Dibujos2D++
+		if depurarGL && e.Dibujos2D <= 4 {
+			vbo := e.VBODatos[e.VBOActual]
+			var vs []float32
+			for k := 0; k < 8 && k*4+8 <= len(vbo); k++ {
+				vs = append(vs, math.Float32frombits(binary.LittleEndian.Uint32(vbo[k*4:k*4+4])),
+					math.Float32frombits(binary.LittleEndian.Uint32(vbo[k*4+4:k*4+8])))
+			}
+			fmt.Fprintf(os.Stderr, "D2 modo=%d primero=%d count=%d vbo=%d len=%d vptr=0x%X vsize=%d vstride=%d traslacion=%v proy=%v verts=%v\n",
+				modo, primero, count, e.VBOActual, len(vbo),
+				e.GLPunteros["glVertexPointer"], e.VertexSize, e.VertexStride,
+				[4]float32{e.Matriz[12], e.Matriz[13], e.Matriz[14], e.Matriz[15]},
+				[4]float32{e.Proyeccion[0], e.Proyeccion[5], e.Proyeccion[12], e.Proyeccion[13]}, vs)
+		}
+	}
 	if !e.cuadroDibujado {
 		// La app fija la proyección después del clear: la cámara del cuadro
 		// se toma en la primera llamada de dibujo, no al limpiar.
@@ -535,6 +551,9 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 		return
 	}
 	e.CuadroLlamadas++
+	if math.Abs(float64(e.Proyeccion[0])) < 0.05 && e.Proyeccion[0] != 0 {
+		e.Dibujos2D++
+	}
 	if !e.cuadroDibujado {
 		e.ProyeccionCuadro, e.MatrizCuadro = e.Proyeccion, e.Matriz
 		e.CuadroValido, e.cuadroDibujado = true, true

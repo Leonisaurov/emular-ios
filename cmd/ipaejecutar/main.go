@@ -352,6 +352,16 @@ func main() {
 				fmt.Printf("APLICA pc=0x%X paso=%d r0=0x%X r1=0x%X\n", pc, i, m.Registros.R[0], m.Registros.R[1])
 			}
 		}
+		switch pc {
+		case 0xBE98:
+			inicializaciones++
+		case 0xDF60:
+			cargando++
+		case 0xC2F0:
+			progreso++
+		case 0x7EA8:
+			fontprint++
+		}
 		if haySondas || pc == 0x47F8 {
 			if accion != "" && i == accionPaso {
 				if err := m.DispararAccion(accion); err != nil {
@@ -1111,6 +1121,8 @@ func main() {
 	fmt.Printf("HUD widgets=%d render_point=%d fontprint=%d cargando=%d progreso=%d init=%d dibujos2D=%d\n",
 		widgets, puntos, fontprint, cargando, progreso, inicializaciones, m.HLE.Dibujos2D)
 	fmt.Printf("CICLO %v eventosBucle=%d\n", m.HLE.Ciclo, m.HLE.EventosBucle)
+	fmt.Printf("PANTALLA frame=%dx%d viewport=%dx%d\n",
+		m.HLE.FrameAncho, m.HLE.FrameAlto, m.HLE.Ancho, m.HLE.Alto)
 	fmt.Printf("PARTIDA aff4c=%d aff70=%d affe0=%d tiempo=%d\n",
 		m.Memoria.Leer32(0xAFF4C), m.Memoria.Leer32(0xAFF70), m.Memoria.Leer32(0xAFFE0), m.Memoria.Leer32(0xAFFBC))
 	fmt.Printf("ACEL eventoscb=%d bucle=%d temporizador=%q\n", m.HLE.EventosAcel, m.HLE.EventosBucle, m.HLE.Temporizador)

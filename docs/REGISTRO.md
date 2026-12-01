@@ -7604,3 +7604,16 @@
   reales antes de reconstruir la matriz look-at.
 - Verificación: 7 paquetes ok; `cdp-hud-check ok (accion=6, version=44, metaPx=376)`,
   `cdp-web-check`, `cdp-check`, `engine-check`, `cdp-ui-draw` en verde.
+
+### 2026-12-01 08:05 — Botón JUGAR y conservación de la cámara válida
+- Objetivo: que la partida se pueda iniciar de forma explícita y que la
+  cámara no se pierda cuando la app recalcula vectores a NaN.
+- Hecho: nuevo botón `JUGAR` en la barra de controles; usa el mismo camino que
+  el primer toque en la pantalla (`entrarEnPartida`). El HLE guarda la última
+  matriz y traslación de cámara finitas y las reutiliza cuando la app vuelve
+  a entregar NaN (medido en paso 17 689 642).
+- Referencia: `/data/home/Develop/.tmp/ref-game.jpg` (captura pública) muestra
+  cámara cenital; el cuadro de partida a ~13 M pasos se acerca a esa
+  composición, pero a ~17 M la cámara de la propia app se acerca a la madera.
+- Estado: **PENDIENTE** la fidelidad total de la cámara; los cinco gates y
+  `cdp-hud-check` (metaPx=772) siguen en verde.

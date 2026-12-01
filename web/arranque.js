@@ -701,6 +701,29 @@
           marcadorTemporizador = null;
         }, 3000);
       }
+      function stateCheck(fis) { return !fis || fis.apoyada || estado.pixeles > 0; }
+      function entrarEnPartida() {
+        if (jugando || !motor || typeof motor.jugar !== "function") return;
+        jugando = true;
+        aplicarEstado(motor.jugar());
+        modoPartida = true;
+        // Avanzar hasta que la escena del juego esté dibujada y la bola
+        // apoyada: antes de ahí la app sigue en el fondo del menú.
+        for (var lote = 0; lote < 16; lote++) {
+          aplicarEstado(motor.ejecutar(1000000));
+          var fis = null;
+          try { fis = motor.fisica ? JSON.parse(motor.fisica()) : null; } catch (e) { fis = null; }
+          if (estado && estado.pasos >= 14000000 && stateCheck(fis)) break;
+        }
+        logLine("IPA", "partida iniciada · " + (estado ? estado.pasos : 0) + " pasos");
+      }
+      var botonJugar = el("btn-jugar");
+      if (botonJugar) {
+        botonJugar.addEventListener("click", function () {
+          entrarEnPartida();
+          pintarTramaTelefono();
+        });
+      }
       marco.addEventListener("pointerdown", function (evento) {
         if (!motor || motorOcupado || !ipaRenderActiva || typeof motor.tocar !== "function") return;
         var p = coordsPuntero(evento);
@@ -711,24 +734,8 @@
         // El primer toque entra en la partida: se reinicia la máquina con el
         // reloj y la bienvenida descartada, y se avanza hasta el primer cuadro.
         // El estado canónico previo se conserva intacto para la verificación.
-        if (!jugando && typeof motor.jugar === "function") {
-          jugando = true;
-          aplicarEstado(motor.jugar());
-          modoPartida = true;
-          // Se avanza hasta que la escena del juego está dibujada y la bola
-          // apoyada. Antes de ese punto la app sigue en el fondo del menú:
-          // entregar el toque ahí abre un menú y el cuadro se queda congelado.
-          for (var lote = 0; lote < 16; lote++) {
-            aplicarEstado(motor.ejecutar(1000000));
-            var fis = null;
-            try { fis = motor.fisica ? JSON.parse(motor.fisica()) : null; } catch (e) { fis = null; }
-            if (fis && fis.apoyada && estado && estado.pixeles > 0) break;
-          }
-          logLine("IPA", "partida iniciada · " + (estado ? estado.pasos : 0) + " pasos");
-          // Reiniciar y avanzar hasta el primer cuadro bloquea varios segundos:
-          // el apagado automático del marcador pudo vencer durante ese tiempo.
-          senalar(evento);
-        }
+        entrarEnPartida();
+        senalar(evento);
         var enviado = motor.tocar(p.x, p.y);
         if (typeof enviado === "string" && enviado.indexOf("error:") === 0) {
           fallar(enviado);

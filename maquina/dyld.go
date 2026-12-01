@@ -838,6 +838,13 @@ func (m *Maquina) Llamar(simbolo string) error {
 						}
 						y := math.Float32frombits(m.Registros.R[1])
 						z := math.Float32frombits(m.Registros.R[2])
+						if m.Registros.R[14] == 0x3C7AC {
+							if !finito32(x) || !finito32(y) || !finito32(z) {
+								x, y, z = m.HLE.CamaraX, m.HLE.CamaraY, m.HLE.CamaraZ
+							} else {
+								m.HLE.CamaraX, m.HLE.CamaraY, m.HLE.CamaraZ = x, y, z
+							}
+						}
 						if finito32(x) && finito32(y) && finito32(z) &&
 							math.Abs(float64(x)) < 1e6 && math.Abs(float64(y)) < 1e6 && math.Abs(float64(z)) < 1e6 {
 							*activa = matrizProducto(*activa, matrizTraslacion(x, y, z))

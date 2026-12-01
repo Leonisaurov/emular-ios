@@ -11,20 +11,25 @@ import (
 type EstadoHLE struct {
 	GLPunteros        map[string]uint32 // nombre del array -> dirección
 	GLTamano          map[string]uint32
-	VBOActual         uint32            // buffer GL_ARRAY_BUFFER enlazado (por id)
-	VBOIndice         uint32            // buffer GL_ELEMENT_ARRAY_BUFFER enlazado
-	SiguienteBuffer   uint32            // último id repartido por glGenBuffers
-	SiguienteTextura  uint32            // último id repartido por glGenTextures
-	FuentePixeles     uint32            // dirección del atlas TGA decodificado
-	FuenteTamanoVBO   uint32            // bytes del VBO de glifos (glifos×64)
-	FuenteVBO         uint32            // id del VBO de glifos
-	FuenteTextura     uint32            // id de la textura subida desde el atlas
-	DepthTest         bool              // GL_DEPTH_TEST (activo por defecto en GL)
-	CullActivo        bool              // GL_CULL_FACE
-	CaraFrontal       uint32            // 0x900=CCW, 0x901=CW
-	CullModo          uint32            // 0x404=FRONT, 0x405=BACK, 0x408=FRONT_AND_BACK
-	TextoBaseX        float32           // base del string actual
-	TextoActual       string            // última cadena formateada para FontPrint
+	VBOActual         uint32      // buffer GL_ARRAY_BUFFER enlazado (por id)
+	VBOIndice         uint32      // buffer GL_ELEMENT_ARRAY_BUFFER enlazado
+	SiguienteBuffer   uint32      // último id repartido por glGenBuffers
+	SiguienteTextura  uint32      // último id repartido por glGenTextures
+	FuentePixeles     uint32      // dirección del atlas TGA decodificado
+	FuenteTamanoVBO   uint32      // bytes del VBO de glifos (glifos×64)
+	FuenteVBO         uint32      // id del VBO de glifos
+	FuenteTextura     uint32      // id de la textura subida desde el atlas
+	DepthTest         bool        // GL_DEPTH_TEST (activo por defecto en GL)
+	CullActivo        bool        // GL_CULL_FACE
+	CaraFrontal       uint32      // 0x900=CCW, 0x901=CW
+	CullModo          uint32      // 0x404=FRONT, 0x405=BACK, 0x408=FRONT_AND_BACK
+	TextoBaseX        float32     // base del string actual
+	TextoActual       string      // última cadena formateada para FontPrint
+	CamaraMatriz      [16]float32 // última matriz de cámara válida
+	CamaraX           float32
+	CamaraY           float32
+	CamaraZ           float32
+	CamaraValida      bool
 	VBODatos          map[uint32][]byte // id de buffer -> datos subidos con glBufferData
 	Matriz            [16]float32       // model-view (column-major)
 	Proyeccion        [16]float32       // matriz de proyección

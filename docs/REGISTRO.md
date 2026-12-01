@@ -7993,3 +7993,14 @@
   glClear. El estado que falta no es un selector mal escrito.
 - Estado: **PENDIENTE**; se retiró el experimento.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-02 01:10 — _sio2WindowInit nunca se ejecuta en esta build
+- Hecho: traza con PC=0x6B06C (IMP real de `_sio2WindowInit`, Thumb) no
+  registra ninguna entrada en 2 M pasos. Es decir, el arranque del IPA
+  nunca inicializa la ventana de sio2, de ahí que drawView consulte un
+  offset global sin inicializar.
+- Llamarlo manualmente al principio (0x6B06D) evita el error de modo
+  pero desactiva UIKit (delegate vacío) y vuelve al spin-wait: hay que
+  encontrarel punto correcto del arranque donde la app lo invoca.
+- Estado: **PENDIENTE**; se retiró el experimento.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

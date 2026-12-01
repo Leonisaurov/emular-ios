@@ -7792,3 +7792,14 @@
   del IPA 2.0.4, no por trampolinas. Siguiente vía: localizar el retorno
   anticipado dentro de esa cadena (templateRender/sio2WindowRender).
 - Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.
+
+### 2026-12-01 18:00 — búsqueda de glDrawArrays en 2.0.4
+- Hecho: no hay ningún `bl` directo al stub de `_glDrawArrays`
+  (0xC0E80/0xC0B98) en todo __text: el render se llama indirectamente
+  desde punteros de función de sio2. Por eso instrumentar la cadena de
+  drawView no basta: faltan inicializar esos punteros para la versión
+  2.0.4, algo distinto de los HLE ya corregidos.
+- Estado: **PENDIENTE**. Siguiente vía: reconstruir la inicialización de
+  sio2 (sio2WindowInit/sio2ResourcesInit) en 2.0.4 para que los punteros
+  de render apunten a las implementaciones reales.
+- Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.

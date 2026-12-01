@@ -8334,3 +8334,17 @@
   señale EOF al llamador (R0=0 de forma explícita) para que el lector
   RLE termine, o reconstruir el buffer TGA completo desde el recurso.
 - Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.
+
+### 2026-12-02 23:00 — cabeceras RLE del TGA del iPad
+- Hecho: `RLE` mostró las cabeceras de paquete que el IPA lee:
+  0x8, 0x9, 0xA, ... (paquetes raw de 9, 10, 11 píxeles), con `sl`
+  creciendo de 0x24 a 0xFD en 15 paquetes. El bucle RLE avanza, pero
+  muy lentamente frente a una imagen declarada de 128x128 píxeles, y
+  el stream llega a EOF (pos=size=0x1AE7) antes de completarla.
+- Comando: `build/ipaejecutar.rledbg ... | grep RLE`
+- Salida: `RLE paso=19550 hdr=0x16 sp=0x4111604 sl=0xFD r6=0x3F4`.
+- Estado: **PENDIENTE**. Siguiente vía: verificar que los bytes del TGA
+  leídos por `fread` lleguen íntegros al buffer del stream (el tamaño
+  coincide) y que el RLE no se reinterprete: el contador `sl` debe
+  alcanzar width*height antes de EOF.
+- Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.

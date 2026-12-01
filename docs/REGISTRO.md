@@ -8038,3 +8038,11 @@
 - Envío periódico de eventos del acelerómetro tampoco cambia el cuadro.
 - Estado: **PENDIENTE**; experimento retirado.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-02 03:30 — tabla sio2 sin xrefs estáticos ni inicializadores
+- Hecho: `__mod_init_func` del iPad tiene 11 punteros, ninguno se ejecuta
+  en la traza; tampoco en v1.3 (donde sio2WindowInit se alcanza por otra
+  ruta). No hay BL/BLX directo a 0x6B06C, ni `adr` a 0xCB468, ni
+  relocaciones: la tabla se alcanza por un parámetro calculado arriba.
+- Estado: **PENDIENTE**; hace falta reconstruir esa cadena de parámetros.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

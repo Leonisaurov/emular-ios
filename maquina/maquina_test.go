@@ -769,9 +769,10 @@ func TestOperatorNewHLE(t *testing.T) {
 	if err := m.Llamar("__Znwm"); err != nil {
 		t.Fatalf("operator new: %v", err)
 	}
-	if m.Registros.R[0] != heapInicial || m.heap != heapInicial+24 {
+	// El asignador alinea a 16: 21 bytes ocupan 32.
+	if m.Registros.R[0] != heapInicial || m.heap != heapInicial+0x20 {
 		t.Fatalf("new: dir=0x%X heap=0x%X, esperado 0x%X/0x%X",
-			m.Registros.R[0], m.heap, heapInicial, heapInicial+24)
+			m.Registros.R[0], m.heap, heapInicial, heapInicial+0x20)
 	}
 }
 
@@ -784,8 +785,8 @@ func TestCallocHLE(t *testing.T) {
 		t.Fatalf("calloc: %v", err)
 	}
 	dir := m.Registros.R[0]
-	if dir != heapInicial || m.heap != heapInicial+20 {
-		t.Fatalf("dir=0x%X heap=0x%X, esperado 0x%X/0x%X", dir, m.heap, heapInicial, heapInicial+20)
+	if dir != heapInicial || m.heap != heapInicial+0x20 {
+		t.Fatalf("dir=0x%X heap=0x%X, esperado 0x%X/0x%X", dir, m.heap, heapInicial, heapInicial+0x20)
 	}
 	for k := uint32(0); k < 20; k++ {
 		if m.Memoria.Leer8(dir+k) != 0 {
@@ -1162,5 +1163,34 @@ func TestProfundidadOcultaSinImportarElOrden(t *testing.T) {
 			t.Fatalf("%s: profundidad del centro = %v, se esperaba ≈ -0.5", orden, d)
 		}
 		_ = cruce
+	}
+}
+
+// free devuelve el bloque al mapa y malloc lo reutiliza: sin esta fusión el
+// bump allocator agotaba el margen de memoria al arrancar Bullet.
+func TestHeapReutilizaBloquesLiberados(t *testing.T) {
+	// La build iPad usa el asignador con reutilización; la iPhone conserva
+	// el bump canónico (ver heapEsBump).
+	m := Nueva(0x90000)
+	m.Memoria.Escribir32(0x81B44, 0x819A0)
+	m.Registros.R[0] = 0x40
+	if err := m.Llamar("_malloc"); err != nil {
+		t.Fatalf("malloc: %v", err)
+	}
+	primero := m.Registros.R[0]
+	finTrasPrimero := m.heap
+	m.Registros.R[0] = primero
+	if err := m.Llamar("_free"); err != nil {
+		t.Fatalf("free: %v", err)
+	}
+	m.Registros.R[0] = 0x30
+	if err := m.Llamar("_malloc"); err != nil {
+		t.Fatalf("malloc 2: %v", err)
+	}
+	if m.Registros.R[0] != primero {
+		t.Fatalf("malloc reutilizó 0x%X, esperado 0x%X", m.Registros.R[0], primero)
+	}
+	if m.heap != finTrasPrimero {
+		t.Fatalf("heap creció a 0x%X con un hueco libre de sobra (era 0x%X)", m.heap, finTrasPrimero)
 	}
 }

@@ -8411,3 +8411,30 @@
   `[config+0x10]` que se pasa como maxOverflow en 0x3CFBE y el cálculo
   float→int que lo produce.
 - Verificación: `go test -p 1 ./...` → 7 ok.
+
+### 2026-12-03 03:00 — ADD/SUB Thumb-2, asignador con free y regresión de realloc
+- Objetivo: desbloquear la inicialización de Bullet y conservar la v1.3.
+- Hecho: tres defectos más del emulador, todos medidos con el binario real:
+  1. `ThumbExpandImm` no implementaba la rama `imm12[11:10] != 0`
+     (rota `imm8|0x80`). `mov.w r1,#0x2a8` se expandía como `0x2A2A2A2A`
+     y `btPoolAllocator` pedía un pool de 1 GB.
+  2. `ADD.W/SUB.W` inmediato T3/T4 se detectaba con una máscara que no
+     incluía S y usaba Rd equivocado: `adds.w r2,r2,#-1` quedaba como ADD
+     a PC sin banderas, así que el bucle de `btPoolAllocator` no terminaba
+     y avanzaba hasta salir de la memoria. La misma forma con Rd=1111 es
+     CMP/CMN y ahora se decodifica como comparación.
+  3. `_free` era no-op y el bump agotaba el margen en Bullet. Se añadió un
+     asignador de primera adaptación con fusión de huecos para la build
+     iPad; la build iPhone conserva el bump calibrado. `_realloc` en modo
+     bump copiaba 0 bytes y rompió la v1.3; se restauró la copia de n bytes.
+- Comando: `env IOS_FAULT=1 ... build/ipaejecutar.h2 ... 2000000`
+- Salida: `pasos=193394 pc=0x00000000 ... simbolo=? error=instrucción no
+  implementada`; antes del arreglo el mismo código se detenía en
+  `btPoolAllocator` con `r1=0x2A2A2A2A`. El iPad ya supera sio2Init,
+  `sio2SoundInit`, los pools de Bullet y llega a `btCollisionWorld`.
+- Estado: **PENDIENTE**. Nuevo bloqueo: en `btCollisionWorld` (0x13768) un
+  `blx r3` con `r3=0` salta a 0. Siguiente vía: revisar la vtable del
+  objeto que llega en `[sp+4]` y el constructor que debía poblarla.
+- Verificación: `go test -p 1 ./...` → 7 ok; los cinco gates CDP en verde
+  (`cdp-web-check`, `cdp-check`, `engine-check`, `cdp-ui-draw`,
+  `cdp-hud-check`) y HTTP 200 en 8766.

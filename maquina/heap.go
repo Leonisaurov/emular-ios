@@ -1,0 +1,184 @@
+package maquina
+
+import (
+	"fmt"
+	"os"
+	"sort"
+)
+
+// bloqueHeap es un tramo del heap simulado. El asignador es de primera
+// adaptación con fusión de huecos: sin liberar, un juego con Bullet agota
+// cualquier margen porque crea y destruye pools en cada nivel.
+type bloqueHeap struct {
+	dir      uint32
+	longitud uint32 // bytes útiles, múltiplo de 16
+	libre    bool
+}
+
+const alineacionHeap = 16
+
+// heapBump conserva el asignador lineal histórico para la build iPhone
+// (manic2free): su estado canónico está calibrado con esas direcciones y
+// reutilizar bloques cambia el flujo validado. mm3freeipad necesita `free`
+// porque Bullet crea y destruye pools hasta agotar cualquier margen.
+var heapForzadoBump = os.Getenv("IOS_HEAP_BUMP") == "1"
+
+func (m *Maquina) heapEsBump() bool {
+	if heapForzadoBump {
+		return true
+	}
+	if m.Memoria == nil || m.Memoria.Tamano() <= 0x81B48 {
+		return true
+	}
+	return m.Memoria.Leer32(0x81B44) != 0x819A0
+}
+
+func alinearHeap(n uint32) uint32 {
+	longitud := (n + alineacionHeap - 1) &^ (alineacionHeap - 1)
+	if longitud == 0 {
+		longitud = alineacionHeap
+	}
+	return longitud
+}
+
+// reservarHeap devuelve un bloque de al menos n bytes alineado a 16 o 0 si
+// no queda memoria.
+func (m *Maquina) reservarHeap(n uint32) uint32 {
+	longitud := alinearHeap(n)
+	if m.heapEsBump() {
+		dir := (m.heap + alineacionHeap - 1) &^ (alineacionHeap - 1)
+		if uint64(dir)+uint64(longitud) > uint64(m.Memoria.Tamano()) {
+			return 0
+		}
+		m.heap = dir + longitud
+		return dir
+	}
+	for i := range m.heapMapa {
+		b := &m.heapMapa[i]
+		if !b.libre || b.longitud < longitud {
+			continue
+		}
+		if b.longitud-longitud >= 2*alineacionHeap {
+			m.heapMapa = append(m.heapMapa, bloqueHeap{
+				dir:      b.dir + longitud,
+				longitud: b.longitud - longitud,
+				libre:    true,
+			})
+			b.longitud = longitud
+		}
+		b.libre = false
+		return b.dir
+	}
+	dir := (m.heap + alineacionHeap - 1) &^ (alineacionHeap - 1)
+	if dir < m.heap {
+		return 0
+	}
+	if uint64(dir)+uint64(longitud) > uint64(m.Memoria.Tamano()) {
+		if os.Getenv("IOS_HEAPDBG") != "" {
+			var vivos, huecos uint64
+			for _, b := range m.heapMapa {
+				if b.libre {
+					huecos += uint64(b.longitud)
+				} else {
+					vivos += uint64(b.longitud)
+				}
+			}
+			fmt.Fprintf(os.Stderr, "HEAPAGOTADO paso=%d pide=%d heap=0x%X fin=0x%X vivos=%d huecos=%d bloques=%d\n",
+				m.Pasos, longitud, m.heap, m.Memoria.Tamano(), vivos, huecos, len(m.heapMapa))
+		}
+		return 0
+	}
+	m.heap = dir + longitud
+	m.heapMapa = append(m.heapMapa, bloqueHeap{dir: dir, longitud: longitud})
+	if os.Getenv("IOS_HEAPDBG") != "" && longitud >= 0x100000 {
+		fmt.Fprintf(os.Stderr, "HEAPGRANDE paso=%d dir=0x%X len=0x%X fin=0x%X\n",
+			m.Pasos, dir, longitud, m.Memoria.Tamano())
+	}
+	return dir
+}
+
+// liberarHeap marca el bloque como libre. El puntero debe ser exactamente el
+// que devolvió reservarHeap; cualquier otro valor se ignora (free(NULL) y
+// punteros ajenos al heap no tienen efecto, como en C).
+func (m *Maquina) liberarHeap(dir uint32) {
+	if dir == 0 || m.heapEsBump() {
+		return
+	}
+	for i := range m.heapMapa {
+		if m.heapMapa[i].dir != dir || m.heapMapa[i].libre {
+			continue
+		}
+		m.heapMapa[i].libre = true
+		m.fusionarHeap()
+		return
+	}
+}
+
+// redimensionarHeap implementa realloc: conserva el bloque si crece dentro de
+// su sitio o reserva uno nuevo y copia los bytes vivos.
+func (m *Maquina) redimensionarHeap(dir, n uint32) uint32 {
+	if dir == 0 {
+		return m.reservarHeap(n)
+	}
+	if m.heapEsBump() {
+		// En modo bump se conserva el contrato histórico: copiar n bytes
+		// desde el bloque anterior. Sin esto realloc devolvía memoria sin
+		// copiar y la build iPhone perdía su estado.
+		nuevo := m.reservarHeap(n)
+		if nuevo == 0 {
+			return 0
+		}
+		longitud := alinearHeap(n)
+		for k := uint32(0); k < longitud; k++ {
+			m.Memoria.Escribir8(nuevo+k, m.Memoria.Leer8(dir+k))
+		}
+		return nuevo
+	}
+	longitud := alinearHeap(n)
+	for i := range m.heapMapa {
+		b := &m.heapMapa[i]
+		if b.dir != dir || b.libre {
+			continue
+		}
+		if b.longitud >= longitud {
+			return dir
+		}
+		break
+	}
+	nuevo := m.reservarHeap(n)
+	if nuevo == 0 {
+		return 0
+	}
+	anterior := uint32(0)
+	for i := range m.heapMapa {
+		if m.heapMapa[i].dir == dir && !m.heapMapa[i].libre {
+			anterior = m.heapMapa[i].longitud
+			break
+		}
+	}
+	for k := uint32(0); k < anterior; k++ {
+		m.Memoria.Escribir8(nuevo+k, m.Memoria.Leer8(dir+k))
+	}
+	m.liberarHeap(dir)
+	return nuevo
+}
+
+// fusionarHeap ordena por dirección y une bloques libres contiguos.
+func (m *Maquina) fusionarHeap() {
+	if len(m.heapMapa) < 2 {
+		return
+	}
+	sort.Slice(m.heapMapa, func(i, j int) bool { return m.heapMapa[i].dir < m.heapMapa[j].dir })
+	salida := m.heapMapa[:0]
+	for _, b := range m.heapMapa {
+		if n := len(salida); n > 0 {
+			anterior := &salida[n-1]
+			if anterior.libre && b.libre && anterior.dir+anterior.longitud == b.dir {
+				anterior.longitud += b.longitud
+				continue
+			}
+		}
+		salida = append(salida, b)
+	}
+	m.heapMapa = salida
+}

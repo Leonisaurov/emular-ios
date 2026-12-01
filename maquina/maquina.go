@@ -208,7 +208,8 @@ type Maquina struct {
 	pilaMarcos    []marcoEvento // marcos de eventos anidados (acelerómetro)
 	llamada       *marcoLlamada // llamada nativa síncrona en curso
 	ultimoImpulso uint64        // paso del último impulso entregado por el sensor
-	heap          uint32        // asignador bump para _malloc
+	heap          uint32        // límite superior del asignador del heap simulado
+	heapMapa      []bloqueHeap  // bloques vivos y huecos del heap simulado
 	ganchos       []ganchoHLE   // funciones de la app resueltas en nativo
 	arenaTexturas uint32        // siguiente hueco de la arena de píxeles decodificados
 	bolaObjeto    uint32        // objeto de la bola localizado en el nivel
@@ -721,6 +722,7 @@ func (m *Maquina) Paso() error {
 		err = m.CPU.Paso()
 	}
 	m.Pasos++
+
 	if m.HLE.Sio2Pendiente && !m.EventoActivo {
 		m.HLE.Sio2Pendiente = false
 		m.HLE.Sio2Listo = true

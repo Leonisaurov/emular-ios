@@ -864,23 +864,32 @@ func decodificarBloque(palabra uint32, cond uint8) Instruccion {
 	}
 }
 
-// extenderFirma interpreta los bits bajos de valor como un número con signo.
-// expandirThumbImm aplica ThumbExpandImm sobre i:imm3:imm8.
+// expanciarThumbImm aplica ThumbExpandImm sobre i:imm3:imm8.
+//
+// Cuando imm12[11:10] != 0 la especificación no replica el byte: toma
+// imm8|0x80 como valor de 8 bits y lo rota a la derecha según imm12[11:7].
+// Sin esa rama `mov.w r1,#0x2a8` (0xF44F 0x712A) se expandía como
+// 0x2A2A2A2A, y btPoolAllocator pedía un pool de 1 GB.
 func expandirThumbImm(bitI, imm3, imm8 uint32) uint32 {
 	imm12 := (bitI << 11) | (imm3 << 8) | imm8
-	switch imm12 >> 10 {
-	case 0:
-		if imm3 != 0 {
-			return imm12
+	if imm12>>10 == 0 {
+		switch (imm12 >> 8) & 0x3 {
+		case 0:
+			return imm8
+		case 1:
+			return imm8 | (imm8 << 16)
+		case 2:
+			return (imm8 << 8) | (imm8 << 24)
+		default:
+			return imm8 * 0x01010101
 		}
-		return imm8
-	case 1:
-		return imm8 | (imm8 << 16)
-	case 2:
-		return (imm8 << 8) | (imm8 << 24)
-	default:
-		return imm8 * 0x01010101
 	}
+	unrot := (imm12 & 0x7F) | 0x80
+	rot := (imm12 >> 7) & 0x1F
+	if rot == 0 {
+		return unrot
+	}
+	return unrot>>rot | unrot<<(32-rot)
 }
 
 func extenderFirma(valor uint32, bits uint) int32 {
@@ -1224,26 +1233,45 @@ func decodificarThumb(palabra uint32) Instruccion {
 		}
 	}
 
-	// ADD.W / SUB.W con inmediato de 12 bits (ThumbExpandImm).
-	if base := uint32(primera) & 0xFBF0; base == 0xF100 || base == 0xF1A0 {
-		operacion := OperacionADD
-		if base == 0xF1A0 {
-			operacion = OperacionSUB
-		}
-		bitI := uint32((primera >> 10) & 1)
-		imm3 := uint32((segunda >> 12) & 0x7)
-		rd := uint8((segunda >> 8) & 0xF)
-		imm8 := uint32(segunda & 0xFF)
-		return Instruccion{
-			Operacion:       operacion,
-			Tipo:            OperandoInmediato,
-			Tamano:          4,
-			Condicion:       0xE,
-			Rd:              rd,
-			Rn:              uint8(primera & 0xF),
-			Inmediato:       expandirThumbImm(bitI, imm3, imm8),
-			SegundoHalfword: true,
-			Valida:          true,
+	// ADD.W / SUB.W con inmediato de 12 bits (formas T3/T4). El patrón es
+	// `11110 i 0 1000 S imm3 Rn imm8` para ADD y `...1101 S...` para SUB:
+	// el inmediato pasa por ThumbExpandImm y S es el bit 4. Mirar
+	// sólo `primera&0xFBF0` no detectaba `adds.w r2,r2,#-1` (0xF112), que
+	// quedaba como ADD a PC sin banderas y colgaba el bucle de
+	// btPoolAllocator hasta salir de la memoria.
+	if primera&0xF800 == 0xF000 && segunda&0x8000 == 0 {
+		campo := (uint32(primera) >> 5) & 0xF
+		if campo == 0x8 || campo == 0xD {
+			operacion := OperacionADD
+			if campo == 0xD {
+				operacion = OperacionSUB
+			}
+			bitI := uint32((primera >> 10) & 1)
+			imm3 := uint32((segunda >> 12) & 0x7)
+			rd := uint8((segunda >> 8) & 0xF)
+			imm8 := uint32(segunda & 0xFF)
+			conS := (primera>>4)&1 == 1
+			// Con Rd=1111 y S=1 la misma codificación es CMP/CMN: comparar
+			// y no escribir en PC.
+			if rd == 15 && conS {
+				// CMP es una resta y CMN una suma con Rd=1111.
+				operacion = OperacionCMN
+				if campo == 0xD {
+					operacion = OperacionCMP
+				}
+			}
+			return Instruccion{
+				Operacion:       operacion,
+				Tipo:            OperandoInmediato,
+				Tamano:          4,
+				Condicion:       0xE,
+				Rd:              rd,
+				Rn:              uint8(primera & 0xF),
+				Inmediato:       expandirThumbImm(bitI, imm3, imm8),
+				ActualizarFlags: conS,
+				SegundoHalfword: true,
+				Valida:          true,
+			}
 		}
 	}
 

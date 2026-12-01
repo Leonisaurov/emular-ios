@@ -39,8 +39,11 @@ func TestThumb2MOVWModificado(t *testing.T) {
 	mem := core.NuevaMemoriaPlana(0x1000, eventos)
 	mem.Escribir16(0x00, 0xF04F) // MOV.W r0, #0x7F
 	mem.Escribir16(0x02, 0x007F)
-	mem.Escribir16(0x04, 0xF04F) // MOV.W r1, #0x134 (i=0, imm3=1, imm8=0x34)
-	mem.Escribir16(0x06, 0x1134)
+	// MOV.W r1, #0x134: keystone emite F44F 719A (i=1, imm3=7, imm8=0x9A),
+	// porque 0x134 solo es representable por la rama rotada de
+	// ThumbExpandImm. F04F 1134 codifica 0x340034.
+	mem.Escribir16(0x04, 0xF44F)
+	mem.Escribir16(0x06, 0x719A)
 	mem.Escribir16(0x08, 0xDF00)
 
 	instr := (&Decodificador{Thumb: true}).Decodificar(0x007F<<16 | 0xF04F)

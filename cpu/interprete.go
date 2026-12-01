@@ -221,6 +221,15 @@ func (i *Interpretador) Paso() error {
 				fmt.Fprintf(os.Stderr, "BLX inmediato desde 0x%X a 0x%X thumb=%v\n",
 					base, destino, thumb)
 			}
+			if os.Getenv("IOS_FIXBLX") != "" {
+				antes := i.Registros.R[14]
+				if !i.PorTail {
+					i.LRBase = antes
+				}
+				i.PilaLR = append(i.PilaLR, antes)
+				i.PorBLX = true
+				i.PorTail = false
+			}
 			i.PilaLR = append(i.PilaLR, i.Registros.R[14])
 			retorno := base + instruccion.Tamano
 			if instruccion.DestinoARM {

@@ -7823,3 +7823,14 @@
 - Estado: **PENDIENTE**. Siguiente vía: corregir la restauración de LR/PC en
   `BLX inmediato` de Thumb-2 para esta build (sin tocar el IPA v1.3).
 - Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.
+
+### 2026-12-01 19:30 — BLX inmediato: fix conmutado por entorno
+- Hecho: `IOS_FIXBLX=1` corrige la restauración de marco en BLX inmediato
+  de Thumb-2 (antes LRBase quedaba obsoleto y el `pop {...,pc}` sacaba 0).
+  Con esa bandera mm3freeipad llega a 14 M pasos sin PC=0. Pero el HLE
+  sólo enlaza 1 símbolo (`svcs=2799995 enlazadas=1`), así que no hay
+  llamadas GL ni render. Sin la bandera el IPA v1.3 sigue intacto.
+- Estado: **PENDIENTE**. Siguiente vía: corregir el parseo de dyld de este
+  Mach-O armv7 (GOT con dirección 0x23409113 inválida) para que resuelva
+  los símbolos y llegue a _glDrawArrays.
+- Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.

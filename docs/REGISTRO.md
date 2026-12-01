@@ -7730,3 +7730,16 @@
 - Verificación: 7 paquetes ok y los cinco gates en verde con el IPA v1.3.
 - Estado: **PENDIENTE**; la vía siguiente es disparar el evento de
   animación de EAGLView en el IPA 2.0.4 para que empiece a dibujar.
+
+### 2026-12-01 15:40 — Ciclo de eventos del IPA 2.0.4 queda colgado
+- Objetivo: hacer que 2.0.4 entre en el bucle de render.
+- Hecho: el event loop entrega 2 cuadros y después `EventoActivo` queda
+  permanentemente a true (PC sigue avanzando, pero no se cierra el evento),
+  por lo que `DespacharEventoUI` no vuelve a llamar a `despacharCuadro`.
+  Forzar `FinalizarEvento()` desde el arnés permite un cuadro más, pero
+  deja la CPU en modo equivocado y falla con MOV A32 decodificado como
+  Thumb; se retiró el experimento.
+- Estado: **PENDIENTE**. La vía siguiente es corregir el cierre del evento
+  en el HLE (convertir el retorno del IMP en `SvcEventoFin` aunque el
+  EventoActivo no haya terminado), no forzarlo desde fuera.
+- Verificación: 7 paquetes ok y los cinco gates en verde con el IPA v1.3.

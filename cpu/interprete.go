@@ -270,6 +270,13 @@ func (i *Interpretador) Paso() error {
 			return err
 		}
 		if instruccion.Operacion == OperacionLDR && instruccion.Rd == 15 {
+			// LDR PC con bit 0 puesto cambia a Thumb (como BX).
+			if i.Registros.R[15]&1 != 0 {
+				i.Thumb = true
+				i.Registros.R[15] &^= 1
+			} else {
+				i.Thumb = false
+			}
 			if depurarGL && i.Registros.R[15] > 0xAD000 {
 				fmt.Fprintf(os.Stderr, "LDR-PC a 0x%X desde 0x%X\n",
 					i.Registros.R[15], base)

@@ -256,6 +256,9 @@ func (m *Maquina) Resolver() {
 		}
 	}
 
+	if os.Getenv("IOS_REAL_BALL") != "" {
+		m.Memoria.Escribir32(0x7F4B8, 0x8FF08|1)
+	}
 	// Relocaciones externas de LC_DYSYMTAB: dyld escribe la dirección del
 	// símbolo en punteros de datos (__objc_const, __objc_data, etc.). Sin
 	// este paso esas tablas quedan con valores sin resolver y los punteros

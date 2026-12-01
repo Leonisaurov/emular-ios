@@ -7885,3 +7885,14 @@
 - Estado: **PENDIENTE**. Siguiente vía: encontrar la entrada GOT que usa
   el stub de `_the_ball` en 0x4000 y parchearla con 0x8FF08 (Thumb bit).
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-01 21:50 — GOT de _the_ball parcheada; avance hasta 4263 pasos
+- Hecho: la entrada GOT usada por el stub es 0x7F4B8 (traza GOTREAD).
+  Con IOS_REAL_BALL=1 se parchea a 0x8FF09 (real _the_ball + bit Thumb).
+  La CPU seguía en ARM al cargar PC desde GOT; se corrigió LDR PC para
+  cambiar a Thumb cuando el bit 0 está puesto (correcto ARM, sin env).
+  Resultado: mm3freeipad avanza de 35 a 4263 pasos, pero muere en
+  0x92016 ejecutando datos (`modo64=thumb16`, acceso fuera de rango).
+- Estado: **PENDIENTE**. Siguiente vía: trazar el retorno de _the_ball
+  real para ver por qué el PC entra en la región de datos 0x92000.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

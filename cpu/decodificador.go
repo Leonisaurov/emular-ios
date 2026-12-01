@@ -936,6 +936,41 @@ func decodificarThumb(palabra uint32) Instruccion {
 		}
 	}
 
+	// Aritmética vectorial NEON de 3 registros sobre f32 (dos carriles):
+	// 0xEF0x + opcode 0xD = vadd.f32, 0xEF2x = vsub.f32,
+	// 0xFF0x = vmul.f32. Es la forma que sio2Perspective usa para la
+	// matriz de cámara. Los índices VF son el doble del registro d.
+	if ((primera&0xFF00 == 0xEF00) || (primera&0xFF00 == 0xFF00)) &&
+		(segunda>>8)&0xF == 0xD {
+		sz := (uint32(primera) >> 4) & 0x3
+		var op int
+		switch {
+		case primera&0xFF00 == 0xEF00 && sz == 0:
+			op = vfpSumaVector
+		case primera&0xFF00 == 0xEF00 && sz == 2:
+			op = vfpRestaVector
+		case primera&0xFF00 == 0xFF00 && sz == 0:
+			op = vfpProductoVector
+		}
+		if op != 0 {
+			vd := uint8(((uint32(primera)>>6)&1)<<5) | uint8(((segunda>>12)&0xF)*2)
+			vn := uint8((primera&0xF)*2) | uint8(((segunda>>7)&1)<<5)
+			vm := uint8((segunda&0xF)*2) | uint8(((segunda>>5)&1)<<5)
+			return Instruccion{
+				Operacion:       OperacionVFP,
+				Tipo:            OperandoInmediato,
+				Tamano:          4,
+				Condicion:       0xE,
+				Rd:              vd,
+				Rn:              vn,
+				Rm:              vm,
+				Inmediato:       uint32(op),
+				SegundoHalfword: true,
+				Valida:          true,
+			}
+		}
+	}
+
 	// VFP escalar de Thumb-2: las codificaciones son las mismas que en
 	// A32 pero repartidas en dos medias palabras. Se reconstruye la palabra
 	// (hw1<<16 | hw2) y se reutiliza el decodificador VFP existente.

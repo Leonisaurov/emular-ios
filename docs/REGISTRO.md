@@ -8198,3 +8198,18 @@
   aritmética VFP escalar de Thumb-2 (0xFF07/0x8D16 = vmul.f32 d8,d7,d6)
   para completar la matriz de cámara.
 - Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.
+
+### 2026-12-02 14:00 — NEON f32 de 3 registros: Perspective completado
+- Hecho: `vadd.f32/vsub.f32/vmul.f32` sobre registros d usan codificación
+  NEON de 3 registros (0xEF0x/0xEF2x/0xFF0x con opcode 0xD en hw2),
+  distinta de la VFP A32. Se mapearon Vd/Vn/Vm (incluidos los bits altos
+  en hw1 bit6, hw2 bit7 y hw2 bit5) a los índices VF del intérprete, que
+  ya soporta dos carriles por operación. Con esto `_sio2Perspective`
+  termina y el render avanza a `templateRender`.
+- Comando: `build/ipaejecutar.neon web/ipa-ref/mm3freeipad.ipa 14000000`
+- Salida: `error ... simbolo=__ZZ14templateRendervE22last_render_time_stamp
+  ... pc=0xFF381008`; `framebuffer pixeles=0`, `glDrawArrays=0`.
+- Estado: **PENDIENTE**. Siguiente vía: el retorno de un callback dentro
+  de templateRender deja PC en memoria baja (0xF8E) con LR=0x6537D;
+  revisar la cadena BLX/HLE de ese punto.
+- Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.

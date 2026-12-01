@@ -7855,3 +7855,12 @@
 - Estado: **PENDIENTE**. Requiere un IPA alternativo que arranque con el
   mismo flujo de arranque que v1.3 o reconstruir ese flujo para iPad.
 - Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.
+
+### 2026-12-01 20:40 — bucle de _the_ball no depende de su valor
+- Hecho: HLE de `_the_ball` devuelve 0x4000000 y se comprueba que se
+  ejecuta (`THEBALL paso=32 r0=0x4000000 lr=0x4000`), pero la app sigue
+  llamándolo cada 5 pasos. El llamador está en Thumb en 0x4000; no es un
+  `while (the_ball()==NULL)` simple.
+- Estado: **PENDIENTE**. Necesito el código de esa build con símbolos o
+  otro IPA que no entre en ese bucle.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

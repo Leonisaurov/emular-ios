@@ -7919,3 +7919,13 @@
   un stub Thumb, restaurar LR al llamador del stub (marco guardado), no
   a la dirección del stub.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-01 22:50 — saltar a la implementación de _the_ball no basta
+- Hecho: redirigir el SVC de `_the_ball` a 0x4003 (su implementación
+  Thumb) evita el retorno al stub, pero la app entra en otro bucle:
+  `_objc_msgSend alloc` 86956 veces en 2 M pasos y `GL=map[]`. Sigue sin
+  llegar a UIKit ni a render.
+- Estado: **PENDIENTE**. El arranque de esta build es incompatible con
+  el modelo de HLE actual. La vía sigue siendo un IPA con flujo de
+  arranque equivalente a v1.3 y con Time/Goal activos.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

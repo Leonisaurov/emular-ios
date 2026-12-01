@@ -143,3 +143,25 @@ func TestThumb2UXTH(t *testing.T) {
 		t.Fatalf("sl = 0x%X, esperado 0x5678", i.Registros.R[10])
 	}
 }
+
+// rsblt r4, r4, #0 (0x4264): RSBS Rdn,Rm,#0 calcula 0-Rm. Con Rm=-15
+// debe dar 15 (windowBits raw de zlib); invertirlo dejaba -15 y
+// inflateInit2_ devolvía Z_STREAM_ERROR.
+func TestThumbRSBInmediatoCero(t *testing.T) {
+	instruccion := (&Decodificador{Thumb: true}).Decodificar(0x4264)
+	if !instruccion.Valida || instruccion.Operacion != OperacionRSB ||
+		instruccion.Rn != 4 || instruccion.Tipo != OperandoInmediato {
+		t.Fatalf("rsbs r4,r4,#0 = %+v", instruccion)
+	}
+	memoria := core.NuevaMemoriaPlana(0x100, nil)
+	memoria.Escribir16(0, 0x4264)
+	i := NuevoInterpretador(&core.Registros{}, memoria, nil)
+	i.Thumb = true
+	i.Registros.R[4] = 0xFFFFFFF1
+	if err := i.Paso(); err != nil {
+		t.Fatalf("paso: %v", err)
+	}
+	if i.Registros.R[4] != 15 {
+		t.Fatalf("r4 = %d, esperado 15", int32(i.Registros.R[4]))
+	}
+}

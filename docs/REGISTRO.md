@@ -8576,3 +8576,20 @@
   `inflateInit2_` para ver qué comprobación falla (versión de zlib en
   r2 frente a la cadena esperada, o `zalloc/zfree` del strm).
 - Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.
+
+### 2026-12-03 08:30 — RSBS corregido: inflateInit2_ ya arranca templateRender
+- Objetivo: corregir el Z_STREAM_ERROR de inflateInit2_.
+- Hecho: `inflateInit2_` convierte windowBits=-15 en 15 con `rsblt
+  r4,r4,#0` (0x4264). El decodificador de RSBS Thumb ponía Rn=16 (cero)
+  y Rm=registro, invertiendo los operandos: calculaba Rm-0=-15 en vez de
+  0-Rm=15. Con windowBits=-15 la comprobación `windowBits-8<=7` fallaba
+  y la función devolvía Z_STREAM_ERROR (-2). Corregido: Rn=registro y
+  operand2=inmediato 0. La cadena de versión en r2=0x72E98 es "1.2.3",
+  correcta; el fallo no era de versión ni de zalloc/zfree.
+- Comando: `env IOS_FIXBLX=1 ... build/ipaejecutar.rsb ... 12000000`
+- Salida: `pasos=4624264 pc=0xFFFA0070 ... simbolo=__ZZ14templateRendervE22last_render_time_stamp`:
+  el.error anterior desapareció y el IPA entra en templateRender.
+- Estado: **PENDIENTE**. Siguiente vía: el salto a 0xFFFA0070 desde la
+  función en 0x60018 (LR=0x68F9D) toma un puntero de una tabla bajo
+  r12=0x7F620; identificar qué entrada no se inicializó.
+- Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.

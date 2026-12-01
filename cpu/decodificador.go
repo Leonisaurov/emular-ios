@@ -1784,8 +1784,14 @@ func decodificarThumb(palabra uint32) Instruccion {
 			instr.Rm = rdn
 		}
 		switch operacion {
-		case OperacionRSB: // RSBS Rdn, Rm, #0: el primer operando es cero
-			instr.Rn = 16
+		case OperacionRSB: // RSBS Rdn, Rm, #0: Rn es el registro y el inmediato 0 es operand2
+			// Poner Rn=16 (cero) y Rm=registro invertía el cálculo: daba
+			// Rm-0 en vez de 0-Rm, y `rsblt r4,r4,#0` dejaba windowBits=-15
+			// en inflateInit2_, que devolvía Z_STREAM_ERROR.
+			instr.Rn = rm
+			instr.Tipo = OperandoInmediato
+			instr.Inmediato = 0
+			instr.Rm = 0
 		case OperacionMUL: // MULS Rdn, Rm, Rdn
 			instr.Rs = rdn
 		}

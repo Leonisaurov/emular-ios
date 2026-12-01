@@ -574,6 +574,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 		if m.Registros.R[14] >= 0x34700 && m.Registros.R[14] < 0x34900 {
 			m.HLE.TextoActual = m.leerCadena(m.Registros.R[0])
 		}
+		if m.Registros.R[14] >= 0x34700 && m.Registros.R[14] < 0x34900 {
+			m.HLE.TextoActual = m.leerCadena(m.Registros.R[0])
+		}
 	case "_fopen":
 		m.fopenHLE()
 	case "_fread":
@@ -1083,7 +1086,14 @@ func (m *Maquina) Llamar(simbolo string) error {
 					if depurarGL {
 						fmt.Fprintf(os.Stderr, "BIND target=0x%X id=0x%X\n", m.Registros.R[0], m.Registros.R[1])
 					}
+				case "_glCullFace":
+					m.HLE.CullModo = m.Registros.R[0]
+				case "_glFrontFace":
+					m.HLE.CaraFrontal = m.Registros.R[0]
 				case "_glEnable", "_glDisable":
+					if m.Registros.R[0] == 0xB44 {
+						m.HLE.CullActivo = simbolo == "_glEnable"
+					}
 					// GL_DEPTH_TEST separa el pase 3D del pase 2D del HUD.
 					if m.Registros.R[0] == 0x0B71 {
 						m.HLE.DepthTest = simbolo == "_glEnable"

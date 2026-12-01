@@ -20,7 +20,10 @@ type EstadoHLE struct {
 	FuenteVBO         uint32            // id del VBO de glifos
 	FuenteTextura     uint32            // id de la textura subida desde el atlas
 	DepthTest         bool              // GL_DEPTH_TEST (activo por defecto en GL)
-	TextoBaseX        float32           // base del string actual (diagnóstico)
+	CullActivo        bool              // GL_CULL_FACE
+	CaraFrontal       uint32            // 0x900=CCW, 0x901=CW
+	CullModo          uint32            // 0x404=FRONT, 0x405=BACK, 0x408=FRONT_AND_BACK
+	TextoBaseX        float32           // base del string actual
 	TextoActual       string            // última cadena formateada para FontPrint
 	VBODatos          map[uint32][]byte // id de buffer -> datos subidos con glBufferData
 	Matriz            [16]float32       // model-view (column-major)
@@ -132,6 +135,8 @@ func nuevoEstadoHLE() EstadoHLE {
 		VBODatos:          make(map[uint32][]byte),
 		Matriz:            matrizIdentidad(),
 		DepthTest:         true,
+		CaraFrontal:       0x900,
+		CullModo:          0x405,
 		Proyeccion:        matrizIdentidad(),
 		Ancho:             320,
 		Alto:              480,

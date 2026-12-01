@@ -501,6 +501,11 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 				x += 135
 			}
 		}
+		if e.TexCoordBuffer == e.FuenteVBO && e.FuenteVBO != 0 {
+			// El atlas se sube con V creciente hacia abajo; sin invertir Y el
+			// texto del HUD sale boca abajo.
+			y = -y
+		}
 		wz := m[2]*x + m[6]*y + m[10]*z + m[14]
 		ww := m[3]*x + m[7]*y + m[11]*z + m[15]
 		wx := m[0]*x + m[4]*y + m[8]*z + m[12]
@@ -990,6 +995,26 @@ func (e *EstadoHLE) trianguloTexturizado(ax, ay, bx, by, cx, cy, ua, va, ub, vb,
 }
 
 // trianguloTexturizadoZ es la variante con prueba de profundidad.
+// esCaraTrasera aplica GL_CULL_FACE con la convención que publica la app.
+// Sólo se usa en el pase 3D: el HUD 2D no se recorta.
+func (e *EstadoHLE) esCaraTrasera(x0, y0, x1, y1, x2, y2 float32) bool {
+	if !e.CullActivo || e.Proyeccion[0] <= 0.05 {
+		return false
+	}
+	cross := (x1-x0)*(y2-y0) - (y1-y0)*(x2-x0)
+	front := cross > 0
+	if e.CaraFrontal == 0x900 {
+		front = cross < 0
+	}
+	if e.CullModo == 0x408 {
+		return true
+	}
+	if e.CullModo == 0x404 {
+		return front
+	}
+	return !front
+}
+
 func (e *EstadoHLE) trianguloTexturizadoZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy, cz, cw float32,
 	ua, va, ub, vb, uc, vc float32, conZ bool) {
 	if conZ && (len(e.Profundidad) != e.Ancho*e.Alto || aw == 0 || bw == 0 || cw == 0) {
@@ -1006,6 +1031,9 @@ func (e *EstadoHLE) trianguloTexturizadoZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy
 	fx0, fy0, fx1, fy1, fx2, fy2 := float32(x0), float32(y0), float32(x1), float32(y1), float32(x2), float32(y2)
 	den := (fy1-fy2)*(fx0-fx2) + (fx2-fx1)*(fy0-fy2)
 	if den == 0 || minX > maxX || minY > maxY {
+		return
+	}
+	if e.esCaraTrasera(fx0, fy0, fx1, fy1, fx2, fy2) {
 		return
 	}
 	if len(e.triangulosStaging) < 2048*7 {

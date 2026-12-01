@@ -7580,3 +7580,27 @@
 - Estado: **HECHO** para el HUD y las etiquetas de tiempo/meta. El gate exige
   ahora los dos bloques del HUD y, además, alerta no nula con píxeles de texto.
 - Verificación: `go test` 7/7 y los cinco gates en verde.
+
+### 2026-12-01 07:10 — Texto Derecha-arriba corregido; cámara aún no es la original
+- Objetivo: revisión visual en navegador tras la queja del usuario.
+- Hecho: el texto del HUD salía boca abajo. Los UV del quad de glifo van de
+  V alto (abajo del atlas) en la vértice superior, así que se invierte Y del
+  vértice local para los quads de fuente. Ahora `Accel:---` y
+  `Manic Marble 3 Free - v1.3` se leen derecha-arriba en la web
+  (`web-final-text.png`). Además se honra `glCullFace`/`glFrontFace`: la app
+  pide GL_BACK + GL_CW y antes se dibujaban también las caras traseras, con
+  lo que la rampa se veía por dentro.
+- Referencia pública descargada: `/data/home/Develop/.tmp/ref-game.jpg`
+  (soft112, Manic Marble 3). Muestra cámara cenital sobre el tablero y HUD
+  `Accel:---`, `Time: 131`, `Goal: 130`.
+- **Bloqueo abierto**: la matiz de cámara que la app entrega en
+  `glMultMatrixf` (lr=0x3C790, modo 0x1700) llega con NaN en los tres vectores
+  (0x4125E08/0x4125E60/0x4125E48) y el HLE la descarta, así que la vista no
+  es la original: se ve la rampa de lado. Sustituirla por una rotación no
+  cambia el cuadro, porque el estado de cámara se sobreescribe después.
+- Estado: **HECHO** el texto y el culling; **PENDIENTE** la cámara. Siguiente
+  vía: localizar por qué los vectores de cámara quedan a NaN (inicialización
+  de `sio2Camera` / evento de UI no entregado) y alimentarlos con los valores
+  reales antes de reconstruir la matriz look-at.
+- Verificación: 7 paquetes ok; `cdp-hud-check ok (accion=6, version=44, metaPx=376)`,
+  `cdp-web-check`, `cdp-check`, `engine-check`, `cdp-ui-draw` en verde.

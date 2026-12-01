@@ -8561,3 +8561,18 @@
   paso devuelve −2; con el nivel ya abierto, éste es el último bloqueo
   antes de que templateLoading termine.
 - Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.
+
+### 2026-12-03 08:00 — inflateInit2_ devuelve −2 dentro de minizip
+- Objetivo: identificar el error −2 de unzOpenCurrentFilePassword.
+- Hecho: la traza de las funciones de minizip muestra que el ZIP se abre
+  y se localiza correctamente, pero `inflateInit2_` (0x60E50) recibe
+  `r0=0x3F0914, r1=0xFFFFFFF1 (-15, raw deflate), r2=0x72E98, r3=0x38`
+  y devuelve `Z_STREAM_ERROR (-2)`. Ese valor propaga a
+  `unzOpenCurrentFile3` y de ahí al `sio2StreamInit` con nombre −2.
+- Comando: `env IOS_UNZ2=1 ... build/ipaejecutar.unz2 ... 4630000`
+- Salida: `UNZ2 paso=4624005 pc=0x60E50 r0=0x3F0914 r1=0xFFFFFFF1
+  r2=0x72E98 r3=0x38 lr=0x6047D`.
+- Estado: **PENDIENTE**. Siguiente vía: instrumentar el interior de
+  `inflateInit2_` para ver qué comprobación falla (versión de zlib en
+  r2 frente a la cadena esperada, o `zalloc/zfree` del strm).
+- Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.

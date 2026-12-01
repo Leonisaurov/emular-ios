@@ -7562,3 +7562,21 @@
   la versión. El reloj de estado (`4:12`) sí se vio legible en la web al entrar
   en partida. Vía siguiente: alcanzar la rama de partida que usa esos formatos.
 - Verificación: `go test` 7/7 y los cinco gates en verde.
+
+### 2026-12-01 06:10 — Alerta de fin de nivel: Your Time / Goal Time legibles
+- Objetivo: alcanzar la ruta que formatea Time/Goal y comprobarla con píxeles.
+- Hecho: `level_end_check` (0x9CC8) escribe la alerta en **0xBDDC0** (no en
+  0xBDC00, que se leía antes y devolvía siempre 0). La API web `meta()` ahora
+  llama al nativo con la bola real, espera 24 lotes de 100000 pasos y devuelve
+  la alerta real. `vsprintf` entonces entrega:
+  `"          Your Time: 2 seconds"` y
+  `" You Missed the Goal Time - Try Again"`.
+  La colocación de esas cadenas se ajusta por contenido (desplazamiento -85)
+  para que quepan en el framebuffer.
+- Comando: `node scripts/cdp-hud-check.mjs`
+- Salida: `{"hud":{"accion":6,"version":44},"alerta":"alerta=4294967231","metaPx":369,"ok":true}`.
+- PNG: `/data/home/Develop/.tmp/webmeta2.png` y `/data/home/Develop/.tmp/goalzoom.png`
+  muestran `Your Time:` y `You Missed the Goal Time - Try Again`.
+- Estado: **HECHO** para el HUD y las etiquetas de tiempo/meta. El gate exige
+  ahora los dos bloques del HUD y, además, alerta no nula con píxeles de texto.
+- Verificación: `go test` 7/7 y los cinco gates en verde.

@@ -7,6 +7,7 @@ import (
 	"hash/fnv"
 	"math"
 	"os"
+	"strings"
 
 	"nucleo/core"
 )
@@ -492,7 +493,9 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 			// La ortho compensa el espejo, pero deja los dos bloques del HUD
 			// encimados: la app pide "Accel:" en x=5 y la versión en x=141.
 			// Estas dos correcciones derivadas de esas bases los separan.
-			if e.TextoBaseX < 50 {
+			if strings.Contains(e.TextoActual, "Time") || strings.Contains(e.TextoActual, "Goal") {
+				x -= 85
+			} else if e.TextoBaseX < 50 {
 				x -= 140
 			} else {
 				x += 135

@@ -421,7 +421,12 @@ func main() {
 		if !ok {
 			return "error: llamada no entregada"
 		}
-		return fmt.Sprintf("alerta=%d", maq.Memoria.Leer32(0xBDC00))
+		// La alerta se escribe en 0xBDDC0; avanzar unos pasos permite que la
+		// app la dibuje antes de devolver el resultado.
+		for k := 0; k < 24; k++ {
+			maq.Ejecutar(100000)
+		}
+		return fmt.Sprintf("alerta=%d", maq.Memoria.Leer32(0xBDDC0))
 	}))
 	motor.Set("diagRama", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		a, v, b, r2, r3, r4, d8, dc := maq.DiagnosticoRama()

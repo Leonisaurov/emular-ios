@@ -571,6 +571,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 		m.sprintfHLE()
 	case "_vsprintf":
 		m.vsprintfHLE()
+		if m.Registros.R[14] >= 0x34700 && m.Registros.R[14] < 0x34900 {
+			m.HLE.TextoActual = m.leerCadena(m.Registros.R[0])
+		}
 	case "_fopen":
 		m.fopenHLE()
 	case "_fread":

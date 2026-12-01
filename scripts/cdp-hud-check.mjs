@@ -70,7 +70,37 @@ const hud = await evaluar(`(() => {
   }
   return { ancho: dim.ancho, alto: dim.alto, accion, version };
 })()`);
-const ok = !!estado && estado.pixeles > 0 && !hud.error && hud.accion >= 5 && hud.version >= 20;
-console.log(JSON.stringify({ url, framebuffer: estado?.pixeles ?? 0, hud, ok }, null, 2));
+const okBasico = !!estado && estado.pixeles > 0 && !hud.error && hud.accion >= 5 && hud.version >= 20;
+
+// Segunda parte: entrar en partida con el primer toque y provocar la alerta
+// de fin de nivel. Ahí la app formatea "Your Time: %d seconds" y
+// "You Missed the Goal Time - Try Again".
+await evaluar(`(() => {
+  const c = document.getElementById('phone-frame');
+  const r = c.getBoundingClientRect();
+  c.dispatchEvent(new PointerEvent('pointerdown', {
+    bubbles: true, pointerId: 1, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }));
+  return true;
+})()`);
+await esperar(1200);
+const alerta = await evaluar(`window.NucleoMotor.meta()`);
+await esperar(1200);
+const metaPx = await evaluar(`(() => {
+  const m = window.NucleoMotor;
+  const d = JSON.parse(m.dimensionesTrama());
+  const b = new Uint8Array(d.ancho * d.alto * 4);
+  m.tramaEn(b);
+  let n = 0;
+  for (let y = 118; y <= 135; y++) {
+    for (let x = 0; x < d.ancho; x++) {
+      const i = (y * d.ancho + x) * 4;
+      if (b[i] > 120 && b[i+1] > 120 && b[i+2] > 120 && b[i+3] > 120) n++;
+    }
+  }
+  return n;
+})()`);
+const codigoAlerta = Number(String(alerta).replace('alerta=', ''));
+const ok = okBasico && Number.isFinite(codigoAlerta) && codigoAlerta !== 0 && metaPx >= 50;
+console.log(JSON.stringify({ url, framebuffer: estado?.pixeles ?? 0, hud, alerta, metaPx, ok }, null, 2));
 ws.close();
 if (!ok) process.exitCode = 1;

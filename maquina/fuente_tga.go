@@ -60,6 +60,12 @@ func (m *Maquina) prepararImagenFuente(pc uint32) bool {
 		m.Memoria.Escribir32(img+0x44, uint32(h))
 		m.Memoria.Escribir8(img+0x48, 4)
 		m.Memoria.Escribir32(img+0x50, destino)
+		grid := m.asignarArena(0x60)
+		if grid != 0 {
+			m.Memoria.Escribir32(grid+0x40, 16)
+			m.Memoria.Escribir32(grid+0x44, 16)
+			m.Memoria.Escribir32(img+0xF0, grid)
+		}
 		m.Diag.Evento("hle", fmt.Sprintf("fuente TGA decodificada: %s %dx%d", ruta, w, h))
 		return true
 	}

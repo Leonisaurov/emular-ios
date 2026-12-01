@@ -8348,3 +8348,19 @@
   coincide) y que el RLE no se reinterprete: el contador `sl` debe
   alcanzar width*height antes de EOF.
 - Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.
+
+### 2026-12-02 23:30 — bytes del TGA íntegros en el stream
+- Hecho: volcado del buffer del stream en EOF coincide exactamente con
+  el recurso del bundle: `menu.tga` 0x1AE7 bytes, cabecera
+  `00 00 0A 00 00 00 00 00 00 00 00 00 40 00 40 00 20 08`
+  (64x64, 32 bpp, RLE) y cola `... BF 00 00 00 00`. Por tanto
+  `fopen/fread/sio2StreamOpen` entregan los datos correctos; el defecto
+  está en la decodificación RLE del bucle `sio2ImageLoadTGA`, que sigue
+  leyendo cabeceras cuando `pos == size`.
+- Comando: `build/ipaejecutar.bufdmp2 ... | grep BUFDMP`
+- Salida: `BUFDMP stream=0x9621A4 size=0x1AE7 primeros=00000A00...2008`.
+- Estado: **PENDIENTE**. Siguiente vía: hacer que el stream en EOF
+  devuelva un byte centinela de fin de paquete para que `sl` alcance
+  width*height y el bucle termine; luego verificar retorno de
+  templateLoading y activación de cuadros.
+- Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.

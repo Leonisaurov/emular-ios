@@ -8244,3 +8244,18 @@
   completar la semántica de ferror/ftell para que el stream termine y
   cargue los `level*.sio2` del bundle.
 - Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.
+
+### 2026-12-02 17:00 — bucle de carga TGA sobre stream sin contenido
+- Hecho: el muestreo situó la ejecución en `_sio2ImageLoadTGA` (0x641C0)
+  llamando a `_sio2StreamRead` (0x69D8C) una y otra vez; el stream se
+  originó en el handle de `sio2.cert`, ausente del bundle. `fopen` ya
+  devuelve NULL para archivos ausentes (semántica POSIX). Se ensayó
+  omitir `sio2CheckCertificate`, sin efecto: el bucle está en la carga
+  de imágenes, no en la verificación. Ensayo retirado.
+- Comando: `build/ipaejecutar.sample web/ipa-ref/mm3freeipad.ipa 2000000`
+- Salida: `SAMPLE paso=... pc=0x69D8C/0x641D2 ... lr=0x641C5`;
+  `RENDERWATCH` sin entradas → drawView/render nunca se despachan.
+- Estado: **PENDIENTE**. Siguiente vía: enlazar `sio2ImageLoadTGA` con
+  los recursos TGA reales del bundle (como ya hace `prepararImagenFuente`
+  para la build v1.3) en lugar del stream del certificado.
+- Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.

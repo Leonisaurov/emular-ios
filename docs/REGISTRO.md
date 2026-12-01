@@ -7756,3 +7756,17 @@
   de 2.0.4 abandona antes de `glClear` (bounds/estado de sio2), no seguir
   forzando eventos.
 - Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.
+
+### 2026-12-01 16:40 — Causa raíz de que 2.0.4 no dibuje: __symbolstub1
+- Hecho: `drawView` sí entra (IMP 0x5834, bounds 358x247) y llama a
+  0xC0E34 con r0=0x8D41 (GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT), pero
+  esa dirección está dentro de `__symbolstub1` (0xC0D14..0xC0FFC), la
+  tabla de trampolinas del ABI armv6. El HLE parchea
+  `__lazy_symbol`/`__nl_symbol_ptr`, pero no las propias trampolinas de
+  `__symbolstub1`, así que el `bl` no despacha SVC y no hay glClear.
+- Medición: `_glClear` aparece 1 vez (arranque), `_glDrawArrays` 0;
+  sin ninguna llamada GL dentro del evento de dibujo.
+- Estado: **PENDIENTE**. Siguiente vía: parchear cada entrada de
+  `__symbolstub1` con el SVC del símbolo correspondiente (tabla indirecta),
+  de modo que `bl` a 0xC0E34 llegue a `_glClear`.
+- Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.

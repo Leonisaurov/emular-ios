@@ -7703,3 +7703,15 @@
 - Estado: **PENDIENTE** la ejecución de 2.0.4 (falta soporte Thumb-2) y,
   con ella, comprobar si esa versión sí formatea Time/Goal.
 - Verificación: 7 paquetes ok y los cinco gates en verde con el IPA v1.3.
+
+### 2026-12-01 14:30 — IPA 2.0.4: fallo de interworking ARM/Thumb
+- Objetivo: ejecutar el IPA alternativo del autor para comprobar Time/Goal.
+- Hecho: tras mover los stubs HLE y añadir STRD A32, el arranque avanza hasta
+  ~587 000 pasos. La CPU entra en modo Thumb donde el binario tiene código
+  A32: en 0xEF60 hay `blx r2` (0xE12FFF32) y r2=1, así que BLX salta a 0 y
+  ejecuta la cabecera Mach-O. Un guard experimental devolvió al llamador y
+  el siguiente fallo fue otro salto a Heap (0x40B96D4), así que no es un
+  caso aislado: hace falta interworking ARM/Thumb correcto para armv6.
+- Estado: **PENDIENTE**; se retiró el guard experimental. El IPA alternativo
+  está en `web/ipa-ref/manic2free-204.ipa` (ignorado por git) para seguir.
+- Verificación: 7 paquetes ok, cinco gates en verde con el IPA v1.3.

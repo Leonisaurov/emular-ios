@@ -7636,3 +7636,21 @@
   en 0x87A8) y rellenarla con los valores reales del nivel.
 - Verificación: 7 paquetes ok; los cinco gates y `cdp-hud-check` (metaPx=885)
   en verde.
+
+### 2026-12-01 09:05 — Campo que alimenta s6 identificado
+- Objetivo: averiguar qué estructura provocaba el `20/0` en 0x87E4.
+- Hecho: instrumentando PC=0x87A8, `r3=0xCF8660`, `r2=[r3+0x28]=0xCFFE30`.
+  Los campos `r2+0x140`/`r2+0x144` son las componentes de velocidad que
+  la app usa para orientar la cámara. Con la bola en movimiento valen
+  p. ej. `-0.000624/-0.000842` (paso 13 757 253); cuando la bola se detiene
+  (paso 17 701 069) valen exactamente `0/0`, y de ahí sale el Inf y luego
+  el NaN de la cámara.
+- Experimentos: conservar la última velocidad no nula y usar valores fijos
+  (1,0), (0,1), (1,1), (-1,0) NO devuelven la vista cenital de la referencia;
+  la orientación depende de más estado del juego. Se retiró el experimento.
+- Estado: **PENDIENTE**. La división por cero ya se acotó en `cpu/vfp.go`
+  (commit 2d76ceb) y no hay NaN, pero no basta para la fidelidad. Siguiente
+  vía: obtener la ruta real de la app cuando la velocidad es cero (manejador
+  de «bola detenida») en vez de sustituir los campos a ciegas.
+- Verificación: 7 paquetes ok y los cinco gates en verde (`cdp-hud-check`
+  metaPx=885).

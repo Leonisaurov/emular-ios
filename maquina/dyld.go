@@ -884,6 +884,11 @@ func (m *Maquina) Llamar(simbolo string) error {
 						}
 					}
 				case "_glOrthof":
+					if os.Getenv("IOS_DUMP_ORTHO") != "" {
+						fmt.Fprintf(os.Stderr, "ORTHO2 paso=%d izq=%v der=%v aba=%v arr=%v\n", m.Pasos,
+							math.Float32frombits(m.Registros.R[0]), math.Float32frombits(m.Registros.R[1]),
+							math.Float32frombits(m.Registros.R[2]), math.Float32frombits(m.Registros.R[3]))
+					}
 					// glOrthof(left,right,bottom,top,near,far): los dos
 					// últimos argumentos van en la pila (AAPCS).
 					izq := float64(math.Float32frombits(m.Registros.R[0]))

@@ -7346,3 +7346,28 @@
 - Estado: el HUD queda fuera por el propio frame que la app se fija; la
   interacción sigue apagada. Verificación sin cambios: `go test` 7/7 y los
   cuatro gates en verde.
+
+### 2026-12-01 12:10 — El frame y el ortho son constantes de la app (línea cerrada)
+- El `CGRect` de `initWithFrame:` se construye con **cuatro literales float**
+  del binario (0x6E18-0x6E24):
+  ```
+  0x6E18 = 247.0f   ← altura
+  0x6E20 = 358.0f   ← anchura
+  0x6E24 = 114.0f   ← origen y
+  0x6BD0 =   2.0f   ← origen x
+  ```
+  No dependen de nada que emulemos: `IOS_VIEWPORT=320x480/480x320` sólo
+  reescala la escena y el HUD sigue en `(-242, 350)`.
+- La proyección 2D es **una sola** en toda la ejecución:
+  ```
+  ORTHO2 paso=1109221 izq=0 der=358 aba=0 arr=247
+  ```
+  Coincide con el frame. El HUD se posiciona en `y=350` sobre un espacio de
+  247: la app se sale de su propio viewport, no es un error de nuestra
+  emulación del tamaño.
+- Con esto la línea «corregir el tamaño emulado para que el HUD caiga dentro»
+  queda **cerrada con evidencia**: los cuatro números son constantes de la
+  app y el ortho nunca cambia.
+- Comando: `IOS_DUMP_FRAME=1` e `IOS_DUMP_ORTHO=1` sobre `build/ipaejecutar`.
+- Estado: HUD fuera de pantalla por diseño del binario; interacción apagada.
+  `go test` 7/7, cuatro gates en verde, `framebuffer 28889/0xB4AA6383B93CD437`.

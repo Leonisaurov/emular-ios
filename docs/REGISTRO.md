@@ -8543,3 +8543,21 @@
   ver qué campo del ZIP se usa como nombre; el patrón (0, 0, −2) apunta a
   una entrada con nombre no inicializado.
 - Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.
+
+### 2026-12-03 07:40 — el nombre -2 viene de un error de unzOpenCurrentFile
+- Objetivo: localizar el origen de `r0=0xFFFFFFFE` en sio2StreamInit.
+- Hecho: la traza en `sio2ResourceExtract` (0x68F2C) y en su `cbnz`
+  (0x68F6E) muestra que `unzOpenCurrentFilePassword` (0x605B8) devuelve
+  −2. El `cbnz` toma la rama que llega a 0x68F72 y llama a
+  `sio2StreamInit(r0=−2)`, que es el error observado. El SP es válido
+  (0x4111684), ITSTATE=0 y `add r0,sp,#0x60` funciona aislado: el valor
+  −2 no es un desbordamiento de marco sino el código de error de minizip.
+- Comando: `env IOS_ADDBG=1 ... build/ipaejecutar.addbg2 ... 4630000`
+- Salida: `ADD bg base=0x68F6E palabra=BB00 op=45 rd=0 ... r0=0xFFFFFFFE`
+  y `SIDBG ... pc=0x68F72 r0=0xFFFFFFFE sp=0x4111684 it=0x0`.
+- Estado: **PENDIENTE**. Siguiente vía: instrumentar
+  `unzOpenCurrentFilePassword` (0x605B8) y sus llamadas internas
+  (`unzOpenCurrentFile3` 0x601E0, `inflateInit2_` 0x60E50) para ver qué
+  paso devuelve −2; con el nivel ya abierto, éste es el último bloqueo
+  antes de que templateLoading termine.
+- Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.

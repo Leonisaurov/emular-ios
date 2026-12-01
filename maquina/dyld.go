@@ -1560,9 +1560,17 @@ func (m *Maquina) despacharCuadro() bool {
 	}
 	metodos := m.HLE.Metodos[m.HLE.Vista]
 	selector := "drawView"
+	if _, ok := metodos[selector]; !ok {
+		if _, ok := metodos["drawView:"]; ok {
+			selector = "drawView:"
+		}
+	}
 	if m.HLE.Cuadros%2 == 0 {
-		if _, ok := metodos["layoutSubviews"]; ok {
-			selector = "layoutSubviews"
+		for _, candidato := range []string{"layoutSubviews", "layoutSubviews:"} {
+			if _, ok := metodos[candidato]; ok {
+				selector = candidato
+				break
+			}
 		}
 	}
 	imp := metodos[selector]

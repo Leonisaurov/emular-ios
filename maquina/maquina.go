@@ -658,6 +658,24 @@ func (m *Maquina) Paso() error {
 		return nil
 	}
 	m.Estado = core.Ejecutando
+	if os.Getenv("IOS_TIMER_EVENTS") != "" && m.Pasos%100 == 0 && !m.EventoActivo {
+		if !m.HLE.UIActiva && len(m.HLE.Metodos) > 2 {
+			m.HLE.IniciarUIKit()
+			m.HLE.UIActiva = true
+		}
+		if m.HLE.Vista == "" {
+			for clase, metodos := range m.Imagen.ObjCMetodos {
+				if _, a := metodos["drawView"]; a {
+					m.HLE.Vista = clase
+					m.HLE.Metodos[clase] = metodos
+				} else if _, b := metodos["drawView:"]; b {
+					m.HLE.Vista = clase
+					m.HLE.Metodos[clase] = metodos
+				}
+			}
+		}
+		m.DespacharEventoUI()
+	}
 	// La llamada nativa síncrona ya devolvió: se restauran registros, banco
 	// VFP y banderas antes de ejecutar la instrucción que la provocó.
 	if m.llamada != nil && m.Registros.R[15]&^1 == m.llamada.pc {

@@ -7939,3 +7939,14 @@
 - Estado: **PENDIENTE**. La causa sigue siendo el retorno al stub `_the_ball`
   y la ausencia de eventos de UIKit en esta build.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-01 23:40 — drawView se despacha; render recibe receptor 0
+- Hecho: con eventos periódicos y `drawView:` reconocido, `cuadros=933332`
+  y `vista=EAGLView`. La traza dentro de drawView muestra `layer` y
+  `render` enviados a ES1Renderer, pero `render` llega con r0=0: el
+  intérprete HLE no registra la instancia del renderer. Por eso sigue
+  sin haber `glClear`/`glDrawArrays`.
+- Estado: **PENDIENTE**. Siguiente vía: registrar la instancia de
+  ES1Renderer en `Instancias` al hacer `alloc`/`init` para que `render`
+  se despache a su IMP real (0x25173).
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

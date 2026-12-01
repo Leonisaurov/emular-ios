@@ -7846,3 +7846,12 @@
   mm3freeipad de forma genérica (inversa de masa > 1) antes de implementar
   `_the_ball`.
 - Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.
+
+### 2026-12-01 20:10 — _the_ball no es la causa del bucle del iPad
+- Hecho: devolver un puntero sintético desde `_the_ball` no saca al IPA
+  armv7 del bucle: sigue en `0x70BAC` con `_the_ball` ~400k llamadas y sin
+  llegar a `UIApplicationMain`. La build iPad no inicializa el nivel con el
+  arranque que el HLE conoce para v1.3.
+- Estado: **PENDIENTE**. Requiere un IPA alternativo que arranque con el
+  mismo flujo de arranque que v1.3 o reconstruir ese flujo para iPad.
+- Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.

@@ -54,6 +54,8 @@ func init() {
 	}
 }
 
+var hudN int
+
 var (
 	depurarGL      = os.Getenv("IOS_DEBUG_GL") != ""
 	depurarHLE     = os.Getenv("IOS_DEBUG_HLE") != ""
@@ -813,6 +815,15 @@ func (m *Maquina) Llamar(simbolo string) error {
 							*pila = (*pila)[:n-1]
 						}
 					case "_glTranslatef":
+						if os.Getenv("IOS_DUMP_HUD") != "" && m.HLE.Proyeccion[0] != 0 &&
+							math.Abs(float64(m.HLE.Proyeccion[0])) < 0.05 && hudN < 400 {
+							hudN++
+							fmt.Fprintf(os.Stderr, "HUDTRAN paso=%d lr=0x%X args=(%v,%v,%v)\n",
+								m.Pasos, m.Registros.R[14],
+								math.Float32frombits(m.Registros.R[0]),
+								math.Float32frombits(m.Registros.R[1]),
+								math.Float32frombits(m.Registros.R[2]))
+						}
 						x := math.Float32frombits(m.Registros.R[0])
 						y := math.Float32frombits(m.Registros.R[1])
 						z := math.Float32frombits(m.Registros.R[2])

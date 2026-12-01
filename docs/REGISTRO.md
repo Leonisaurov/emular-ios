@@ -7401,3 +7401,27 @@
   `node scripts/cdp-ui-draw.mjs`.
 - Estado: **interacción CUMPLIDA y medida**. El HUD sigue fuera del viewport
   (frame y ortho son constantes del binario, entrada 12:10).
+
+### 2026-12-01 13:40 — Origen exacto de la posición del HUD
+- Localizados los `glTranslatef` que colocan los glifos (`IOS_DUMP_HUD`):
+  ```
+  241× lr=0x34898 args=(8,0,0)       ← glifos
+   65× lr=0x3D304 args=(-247,0,0)    ← base del widget (sio2WidgetRender)
+    4× lr=0x84AB0 args=(0,0,0)
+    4× lr=0x849FC args=(5,350,0)     ← texto HUD
+    4× lr=0x849FC args=(141,350,0)
+    4× lr=0x849FC args=(140,350,0)
+  ```
+  La composición `-247 + 5 = -242` explica exactamente la traslación
+  `(-242, 350)` medida en los dibujos 2D. Forzar `0xAFF4C=3` no cambia
+  ninguna de estas traslaciones.
+- Interpretación: la app coloca el HUD con **origen arriba-derecha**
+  (x negativo hacia la izquierda, y positivo hacia abajo) sobre una pantalla
+  de ~480 de alto; nuestra ortho es `(0,358,0,247)` con origen
+  abajo-izquierda. Con la ortho de la app, `(x,y)=(-242,350)` cae fuera.
+- Comando: `IOS_DUMP_HUD=1 build/ipaejecutar … 12000000`.
+- Estado: HUD medido hasta la llamada exacta; no se ha corregido porque los
+  cuatro números del frame y la ortho son constantes del binario y cambiar
+  su interpretación sería inventar semántica, no emular. Interacción intacta
+  (`bolaResponde:true` con signo/magnitud verificados), `go test` 7/7 y los
+  cuatro gates en verde.

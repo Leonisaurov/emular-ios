@@ -356,8 +356,19 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 
 func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 	sd := instr.Rd
-	valor := func(reg uint8) float32 { return math.Float32frombits(i.VF[reg]) }
+	valor := func(reg uint8) float32 {
+		if reg >= 32 {
+			return 0
+		}
+		return math.Float32frombits(i.VF[reg])
+	}
 	guardar := func(reg uint8, v float32) {
+		// Algunas codificaciones vectoriales de armv6 producen un índice
+		// 32; el banco VF sólo tiene s0..s31. Ignorar esa escritura evita
+		// un panic y no cambia ningún registro arquitectural válido.
+		if reg >= 32 {
+			return
+		}
 		if depurarVF16 && reg == 16 {
 			fmt.Fprintf(os.Stderr, "VF16 pc=0x%X v=%v\n", i.Registros.R[15], v)
 		}

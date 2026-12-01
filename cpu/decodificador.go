@@ -733,27 +733,32 @@ func decodificarMediaPalabra(palabra uint32, cond uint8) Instruccion {
 	esCarga := (palabra>>20)&0x1 == 1
 	rn := uint8((palabra >> 16) & 0xF)
 	rt := uint8((palabra >> 12) & 0xF)
-	// STRD inmediato A32 (bits 7..4 = 1111): guarda Rt y Rt+1. Lo usa el
-	// arranque de los IPA armv6 de 2.0.4; antes se decodificaba como STRH
-	// y corrompía la pila.
-	if !esCarga && (palabra&0xF0) == 0xF0 && (palabra>>22)&0x1 == 1 && rt != 14 {
-		imm := int32(((palabra>>8)&0xF)<<4) | int32(palabra&0xF)
+	// Doubleword A32: bits 7..4 = 1111 -> STRD, 1101 -> LDRD. Guarda o
+	// carga Rt y Rt+1; el desplazamiento son los nibbles 11..8 y 3..0.
+	if nib := palabra & 0xF0; (palabra>>20)&0x1 == 0 && (nib == 0xF0 || nib == 0xD0) && rt != 14 {
+		inmediato := uint32(((palabra>>8)&0xF)<<4) | (palabra & 0xF)
+		desplazamiento := int32(inmediato)
 		if (palabra>>23)&0x1 == 0 {
-			imm = -imm
+			desplazamiento = -desplazamiento
+		}
+		operacion := OperacionSTRD
+		if nib == 0xD0 {
+			operacion = OperacionLDRD
 		}
 		return Instruccion{
-			Operacion:      OperacionSTRD,
+			Operacion:      operacion,
 			Tamano:         4,
 			Condicion:      cond,
 			Rd:             rt,
 			Ra:             rt + 1,
 			Rn:             rn,
-			Desplazamiento: imm,
+			Desplazamiento: desplazamiento,
 			Ancho:          8,
 			EscribirBase:   (palabra>>21)&0x1 == 1,
 			Valida:         true,
 		}
 	}
+
 	tipo := uint8((palabra >> 5) & 0x3)
 	registroOffset := (palabra>>22)&0x1 == 0 // I=0: Rm en los 4 bits bajos
 

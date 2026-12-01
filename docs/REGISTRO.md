@@ -7715,3 +7715,18 @@
 - Estado: **PENDIENTE**; se retiró el guard experimental. El IPA alternativo
   está en `web/ipa-ref/manic2free-204.ipa` (ignorado por git) para seguir.
 - Verificación: 7 paquetes ok, cinco gates en verde con el IPA v1.3.
+
+### 2026-12-01 15:10 — IPA 2.0.4 llega a 14 M pasos sin dibujar
+- Objetivo: ejecutar el IPA alternativo v1.4.
+- Hecho: dos bugs reales del intérprete bloqueaban el arranque:
+  1) `LDRD` A32 (0xE1C621D8) se decodificaba como escritura y sobrescribía
+     un puntero de función con 1; ahora se distingue de LDRSB/LDRSH por
+     bit20=0, y STRD/LDRD carganguardan Rt,Rt+1.
+  2) El banco VFPIndexaba s32 en algunas codificaciones vectoriales y
+     hacía panic; se acotan lecturas/escrituras a s0..s31.
+- Resultado: `pasos=13999999` sin detenerse, pero `framebuffer pixeles=0`,
+  `CUADRO llamadas=0`: la app inicializa UI pero no entra en el bucle de
+  render. Falta entregarle el evento de animación/temporizador.
+- Verificación: 7 paquetes ok y los cinco gates en verde con el IPA v1.3.
+- Estado: **PENDIENTE**; la vía siguiente es disparar el evento de
+  animación de EAGLView en el IPA 2.0.4 para que empiece a dibujar.

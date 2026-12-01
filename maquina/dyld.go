@@ -281,6 +281,10 @@ func (m *Maquina) Resolver() {
 // Llamar despacha una llamada HLE por nombre de símbolo. Es la capa que los
 // servicios SVC y los símbolos undefined resueltos utilizan indistintamente.
 func (m *Maquina) Llamar(simbolo string) error {
+	if os.Getenv("IOS_DUMP_F61C") != "" && m.Registros.R[14] == 0xF61C {
+		fmt.Fprintf(os.Stderr, "F61C %s r0=0x%X r1=0x%X r2=0x%X r3=0x%X\n",
+			simbolo, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3])
+	}
 	if depurarGL &&
 		(strings.HasPrefix(simbolo, "_gl") || strings.Contains(simbolo, "Framebuffer")) {
 		fmt.Fprintf(os.Stderr, "GL %s r0=0x%X r1=0x%X r2=0x%X r3=0x%X salto=0x%X\n",

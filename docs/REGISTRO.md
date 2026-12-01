@@ -7743,3 +7743,16 @@
   en el HLE (convertir el retorno del IMP en `SvcEventoFin` aunque el
   EventoActivo no haya terminado), no forzarlo desde fuera.
 - Verificación: 7 paquetes ok y los cinco gates en verde con el IPA v1.3.
+
+### 2026-12-01 16:10 — Eventos de 2.0.4: drawView no llega a dibujar
+- Objetivo: hacer que el IPA v1.4 renderice cuadros.
+- Hecho: el HLE确实 entrega eventos (cuadros=101493), pero cada evento
+  crea y destruye un framebuffer (`glGenFramebufferOES` 101494 veces,
+  `glClear` 1 vez). Con un timeout de evento y forzando sólo `drawView`
+  (cuadros=431248) sigue sin haber llamadas GL de dibujo: `drawView` sale
+  antes de limpiar. No es un problema de `EventoActivo` únicamente.
+- Experimentos retirados: timeout de evento en `Paso`, forzar drawView.
+- Estado: **PENDIENTE**. La vía siguiente es descubrir por qué `drawView`
+  de 2.0.4 abandona antes de `glClear` (bounds/estado de sio2), no seguir
+  forzando eventos.
+- Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.

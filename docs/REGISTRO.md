@@ -7929,3 +7929,13 @@
   el modelo de HLE actual. La vía sigue siendo un IPA con flujo de
   arranque equivalente a v1.3 y con Time/Goal activos.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-01 23:20 — UIKit diferido tampoco desbloquea el iPad
+- Hecho: el delegate `test_ipadAppDelegate` implementa el ciclo canónico
+  (3 selectores), así que `IniciarUIKit` funciona. Se probó diferir su
+  llamada hasta que `Metodos` estuviera poblado: no cambia nada, porque
+  `DespacharEventoUI` nunca se invoca (la app nunca queda terminada).
+  Con BLX corregido el bucle sigue siendo `_the_ball` 400k llamadas.
+- Estado: **PENDIENTE**. La causa sigue siendo el retorno al stub `_the_ball`
+  y la ausencia de eventos de UIKit en esta build.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

@@ -470,7 +470,32 @@ func (m *Maquina) Cargar(datos []byte) error {
 	m.Diag.Evento("maquina", fmt.Sprintf("demo cargada: entrada 0x%08X, %d segmentos", imagen.Entrada, len(imagen.Segmentos)))
 	m.Resolver()
 	m.instalarHLEApp()
+	m.instalarWatchpoint()
 	return nil
+}
+
+// instalarWatchpoint habilita IOS_WATCH=0xDIR para registrar quién escribe
+// en una dirección (PC, SP, LR y valor). Es diagnóstico y no afecta a la
+// ejecución normal cuando la variable no está definida.
+func (m *Maquina) instalarWatchpoint() {
+	texto := os.Getenv("IOS_WATCH")
+	if texto == "" || m.Memoria == nil {
+		return
+	}
+	valor, err := strconv.ParseUint(strings.TrimPrefix(strings.TrimPrefix(texto, "0x"), "0X"), 16, 32)
+	if err != nil {
+		return
+	}
+	objetivo := uint32(valor)
+	m.Memoria.AlEscribir = func(dir uint32, ancho uint32) {
+		if dir > objetivo || objetivo >= dir+ancho {
+			return
+		}
+		dato := m.Memoria.Leer32(objetivo &^ 3)
+		fmt.Fprintf(os.Stderr, "WATCH paso=%d dir=0x%X ancho=%d pc=0x%X thumb=%v sp=0x%X lr=0x%X valor32=0x%X\n",
+			m.Pasos, objetivo, ancho, m.Registros.R[15], m.CPU.Thumb,
+			m.Registros.R[13], m.Registros.R[14], dato)
+	}
 }
 
 // CargarRecursos incorpora los recursos del bundle al estado de ejecución.
@@ -723,6 +748,15 @@ func (m *Maquina) Paso() error {
 	}
 	m.Pasos++
 
+	if os.Getenv("IOS_SPDBG") != "" && (pcAntes == 0x66DAC || pcAntes == 0x66DB0 || pcAntes == 0x66DB4 ||
+		pcAntes == 0x66DB6 || pcAntes == 0x66DB8 || pcAntes == 0x66DD4 || pcAntes == 0x66DDA ||
+		pcAntes == 0x66DDE || pcAntes == 0x66DE4 || pcAntes == 0x3D89E || pcAntes == 0x3D89C || pcAntes == 0x3D8A0 || pcAntes == 0x3D8A4 || pcAntes == 0x3D8A8 || pcAntes == 0x3D8AC || pcAntes == 0x2082A || pcAntes == 0x2085C || pcAntes == 0x2085E || pcAntes == 0x3D8D0 || pcAntes == 0x3D8E0 || pcAntes == 0x13776) {
+		sp := m.Registros.R[13]
+		fmt.Fprintf(os.Stderr, "SPDBG paso=%d pc=0x%X sp=0x%X r0=0x%X r3=0x%X r4=0x%X [sp+1C]=0x%X [r4+50]=0x%X hw=%04X %04X cpsr=%08X\n",
+			m.Pasos, pcAntes, sp, m.Registros.R[0], m.Registros.R[3], m.Registros.R[4],
+			m.Memoria.Leer32(sp+0x1C), m.Memoria.Leer32(m.Registros.R[4]+0x50),
+			m.Memoria.Leer16(pcAntes), m.Memoria.Leer16(pcAntes+2), m.Registros.CPSR)
+	}
 	if m.HLE.Sio2Pendiente && !m.EventoActivo {
 		m.HLE.Sio2Pendiente = false
 		m.HLE.Sio2Listo = true

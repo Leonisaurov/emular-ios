@@ -24,6 +24,9 @@ type Memoria32 interface {
 type MemoriaPlana struct {
 	datos []byte
 	diag  Diagnostico
+	// AlEscribir, si no es nil, recibe cada escritura con dirección y ancho.
+	// Instrumentación de diagnóstico (watchpoints); en producción es nil.
+	AlEscribir func(dir uint32, ancho uint32)
 }
 
 // NuevaMemoriaPlana crea una memoria de tamano bytes. El diagnostico puede
@@ -95,6 +98,9 @@ func (m *MemoriaPlana) Escribir8(dir uint32, valor uint8) {
 		return
 	}
 	m.datos[dir] = valor
+	if m.AlEscribir != nil {
+		m.AlEscribir(dir, 1)
+	}
 	if depurarLoop && dir >= 0xBDBD0 && dir <= 0xBDBD3 {
 		fmt.Fprintf(os.Stderr, "sio2 byte 0x%X = 0x%X\n", dir, valor)
 	}
@@ -107,6 +113,9 @@ func (m *MemoriaPlana) Escribir16(dir uint32, valor uint16) {
 		return
 	}
 	binary.LittleEndian.PutUint16(m.datos[dir:dir+2], valor)
+	if m.AlEscribir != nil {
+		m.AlEscribir(dir, 2)
+	}
 }
 
 // Escribir32 escribe cuatro bytes little-endian; fuera de rango no hace nada y emite un evento.
@@ -116,6 +125,9 @@ func (m *MemoriaPlana) Escribir32(dir uint32, valor uint32) {
 		return
 	}
 	binary.LittleEndian.PutUint32(m.datos[dir:dir+4], valor)
+	if m.AlEscribir != nil {
+		m.AlEscribir(dir, 4)
+	}
 	if depurarLoop && dir >= 0xBDBC0 && dir <= 0xBDBE0 {
 		fmt.Fprintf(os.Stderr, "sio2 vecino 0x%X = 0x%X\n", dir, valor)
 	}

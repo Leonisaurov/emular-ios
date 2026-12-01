@@ -191,6 +191,46 @@ func decodificarExtender(palabra uint32, cond uint8) (Instruccion, bool) {
 }
 
 func decodificarVFPPila(palabra uint32) (Instruccion, bool) {
+	// Thumb-2: la primera media palabra codifica VSTMDB/VLDMIA sp! y la
+	// segunda lleva los registros (Dd en 15:12 e imm8 en 7:0). El chequeo
+	// A32 de más abajo no reconoce esta disposición, así que `vpush
+	// {d8-d15}` caía en VFP escalar y ajustaba SP como si fueran 10
+	// registros, dejando el marco 0x50 corto.
+	primera := uint16(palabra)
+	segunda := uint16(palabra >> 16)
+	switch primera {
+	case 0xED2D, 0xED6D: // VPUSH {d...}
+		n := uint32(segunda&0xFF) >> 1
+		if n == 0 {
+			return Instruccion{}, false
+		}
+		return Instruccion{
+			Operacion:       OperacionVFPPila,
+			Tamano:          4,
+			Condicion:       0xE,
+			Rn:              uint8((segunda >> 12) & 0xF),
+			Rm:              uint8(n),
+			ConSigno:        true,
+			Desplazamiento:  -int32(n) * 8,
+			SegundoHalfword: true,
+			Valida:          true,
+		}, true
+	case 0xECBD, 0xECFD: // VPOP {d...}
+		n := uint32(segunda&0xFF) >> 1
+		if n == 0 {
+			return Instruccion{}, false
+		}
+		return Instruccion{
+			Operacion:       OperacionVFPPila,
+			Tamano:          4,
+			Condicion:       0xE,
+			Rn:              uint8((segunda >> 12) & 0xF),
+			Rm:              uint8(n),
+			Desplazamiento:  int32(n) * 8,
+			SegundoHalfword: true,
+			Valida:          true,
+		}, true
+	}
 	if palabra&0x000F0F00 != 0x000D0B00 { // Rn = SP y marcador VFP 1011
 		return Instruccion{}, false
 	}
@@ -1438,10 +1478,10 @@ func decodificarThumb(palabra uint32) Instruccion {
 		// MOVW (11110 i 100100 imm4) y MOVT (11110 i 101100 imm4). El
 		// inmediato de 16 bits se reparte imm4:i:imm3:imm8.
 		tipoDatos := (uint32(primera) >> 4) & 0x3F
-		if tipoDatos == 0x24 || tipoDatos == 0x2C {
-			if segunda&0x8000 != 0 {
-				return noImplementada(4, "MOVW/MOVT con segunda media palabra inválida")
-			}
+		// MOVW/MOVT exigen segunda<15>=0. B<cond>.W comparte los bits
+		// altos de la primera media pero codifica `10 J1 0 J2 imm11` en la
+		// segunda; sin esta guarda, `blt.w` se rechazaba como MOVT.
+		if (tipoDatos == 0x24 || tipoDatos == 0x2C) && segunda&0x8000 == 0 {
 			imm4 := uint32(primera & 0xF)
 			bitI := uint32((primera >> 10) & 1)
 			imm3 := uint32((segunda >> 12) & 0x7)

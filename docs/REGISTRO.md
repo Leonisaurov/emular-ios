@@ -8472,3 +8472,32 @@
   0x411159C durante el constructor del solver y comprobar el SP de cada
   instrucción del prólogo (push.w/vpush/sub) del hijo.
 - Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.
+
+### 2026-12-03 05:10 — VPUSH Thumb y B<cond>.W: el arranque llega al audio
+- Objetivo: corregir el marco de pila que dejaba basura la configuración de
+  colisión.
+- Hecho: dos defectos más, ambos medidos con la palabra real del IPA:
+  1. `vpush {d8-d15}` (0xED2D 0x8B10) caía en VFP escalar porque el
+     reconocimiento de VPUSH sólo entendía la disposición A32. Ajustaba SP
+     como 10 registros (−80) en vez de 8 (−64) y dejaba el marco de
+     `btSoftRigidDynamicsWorld` 0x50 corto; por eso `[sp+0xB0]` leía fuera
+     del argumento y la configuración llegaba como 0x3D943. Ahora se
+     reconoce la forma Thumb (`primera & 0xFF00 == 0xED00`/`0xEC00` con
+     `segunda<11:8> == 0xB`) y el marco coincide byte a byte.
+  2. `blt.w` (0xF2C0 0x8091) comparte la primera media con MOVT y se
+     rechazaba como «MOVW/MOVT con segunda media inválida». MOVW/MOVT ahora
+     exige `segunda<15>=0`, así que los `B<cond>.W` llegan a su rama.
+- Comando: `env IOS_SPDBG=1 ... build/ipaejecutar.spdbg6 ... 200000`;
+  `env IOS_CPUTRACE=1 ... build/ipaejecutar.trasdatos ... 200000`
+- Salida antes: `SPDBG pc=0x3D8A4 sp=0x41116B4` → tras `vpush`
+  `sp=0x4111664` (−80); `SPDBG pc=0x2085C ... r3=0x3D943`.
+  Después: el iPad pasa de 193 394 a **3 000 000** pasos sin error y sigue
+  en `_ov_read` decodificando la música; a 9 999 999 pasos está en
+  `_sio2SoundBufferGenId` (bucle de `ov_read`), `resultado=en-ejecucion`.
+- Estado: **PENDIENTE**. El arranque ya supera sio2Init, Bullet y la
+  creación del mundo; queda terminar la decodificación Ogg o modelar
+  OpenAL sin dispositivo. Siguiente vía: medir si `ov_read` termina con
+  30 M pasos y, si no, revisar el HLE de `alcOpenDevice`/`alGenBuffers`
+  para que el SDK no cargue el stream cuando no hay audio.
+- Verificación: `go test ./cpu` ok (incluye VPUSH y blt.w); gates
+  pendientes de repetir tras estos cambios.

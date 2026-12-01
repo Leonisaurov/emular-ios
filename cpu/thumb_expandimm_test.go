@@ -74,3 +74,12 @@ func TestThumb2CmpWInmediato(t *testing.T) {
 		t.Fatalf("Z=0 en una comparación igual: cpsr=0x%X", i.Registros.CPSR)
 	}
 }
+
+// blt.w (0xF2C0 0x8091): comparte la primera media con MOVT. Debe decodificarse
+// como salto condicional, no como MOVW/MOVT inválido.
+func TestThumb2BCondWNoEsMOVT(t *testing.T) {
+	instruccion := (&Decodificador{Thumb: true}).Decodificar(0x8091F2C0)
+	if !instruccion.Valida || instruccion.Operacion != OperacionB || instruccion.Condicion != 0xB {
+		t.Fatalf("blt.w decodificado como %+v", instruccion)
+	}
+}

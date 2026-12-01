@@ -8152,3 +8152,18 @@
   sio2Init y sio2WindowInit dejan en el dispositivo.
 - Verificación: 7 paquetes ok; cinco gates ok (engine-check necesitó
   reintento CDP, patrón ya observado).
+
+### 2026-12-02 11:00 — doble indirección de sio2 aclarada
+- Hecho: la traza de `templateLoading` mostró que `0x7F06C` contiene la
+  dirección del global `_sio2` (0x8FE8C), y que el recurso se lee en
+  `sio2 + 0x1C0`, no en la ventana. Con ese campo corregido,
+  `sio2ResourceCreateDictionary` entra en `sio2ResourceAddEntry`, donde
+  el stub `0x710B0` resuelve a `_realloc` y el array de entradas queda
+  con un puntero inválido. No se ha completado la carga de niveles.
+- Comando: `build/ipaejecutar.resfix web/ipa-ref/mm3freeipad.ipa 14000000`
+- Salida: `error ... simbolo=_sio2ResourceAddEntry ... acceso a memoria
+  fuera de rango`; `framebuffer pixeles=0`, `glDrawArrays=0`.
+- Estado: **PENDIENTE**. Siguiente vía: usar el `_realloc` real con el
+  tamaño que pide `sio2ResourceAddEntry` (0x48 por entrada) y verificar
+  que `sio2ResourceOpen` lee `level0.sio2` del bundle.
+- Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.

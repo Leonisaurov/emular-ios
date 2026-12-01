@@ -8053,3 +8053,11 @@
   valor que la app busca en esa dirección no es un puntero ObjC simple.
 - Estado: **PENDIENTE**; se retiró el experimento.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-02 04:30 — layer/render no encaja con el HLE actual
+- Hecho: drawView envía `layer` a la instancia de EAGLView y después
+  `render`, pero el HLE devuelve el receptor y `render` queda sin clase
+  resoluble. Devolver un objeto sintético ES1Renderer desde `layer` no
+  cambia el cuadro: la app no usa ese valor como se esperaba.
+- Estado: **PENDIENTE**; se retiró el experimento.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

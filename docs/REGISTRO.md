@@ -8438,3 +8438,19 @@
 - Verificación: `go test -p 1 ./...` → 7 ok; los cinco gates CDP en verde
   (`cdp-web-check`, `cdp-check`, `engine-check`, `cdp-ui-draw`,
   `cdp-hud-check`) y HTTP 200 en 8766.
+
+### 2026-12-03 03:40 — btCollisionWorld recibe una configuración basura
+- Objetivo: encontrar por qué `btCollisionWorld` salta a 0.
+- Hecho: la traza en 0x137C8 mostró `obj=0x3D943 vtable=0x39B049A
+  [vt+0x10]=0`: el objeto es la propia configuración, que llega mal.
+  La cadena es `btDiscreteDynamicsWorld` (0x2081C) →
+  `btDynamicsWorld` (0x238BC) → `btCollisionWorld` (0x13768), y el
+  cuarto argumento se carga en `ldr r3,[sp,#0xb0]` (0x2085C). Llega
+  `0x3D943`, un valor con bit 0 (puntero Thumb) que no es un objeto.
+- Comando: `env IOS_VTDBG=1 ... build/ipaejecutar.vt ... 200000`
+- Salida: `VTDBG paso=193388 obj=0x3D943 vtable=0x39B049A [vt+0x10]=0x0`;
+  `pasos=193394 pc=0x00000000 ... estado=error`.
+- Estado: **PENDIENTE**. Siguiente vía: rastrear quién llama a
+  `btDiscreteDynamicsWorld` y qué valor deja en `[sp,#0xb0]`; el patrón
+  (bit 0 puesto) sugiere un puntero de función confundido con un objeto.
+- Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.

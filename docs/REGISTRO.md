@@ -7323,3 +7323,26 @@
 - Estado: HUD fuera de pantalla por el tamaño de frame; la interacción sigue
   apagada. Sin cambios en la verificación: `go test` 7/7 y los cuatro gates en
   verde.
+
+### 2026-12-01 11:40 — El frame de la vista lo fija la app con constantes
+- Instrumentado `initWithFrame:`/`setFrame:` con la dirección de retorno:
+  ```
+  FRAME paso=259  sel=setFrame:      lr=0x64A0 rect=(127,220 320x36)
+  … (botones del menú animándose, 320x36)
+  FRAME paso=1013 sel=initWithFrame: lr=0x6BF4 rect=(2,114 358x247)
+  ```
+- El `CGRect` de la vista se construye **con literales** en 0x6BB4-0x6BD0:
+  ```
+  0x6E20 = 0x43B30000 = 358.0f
+  0x6E24 = 0x42E40000 = 114.0f
+  0x6BD0 = 0x40000000 =   2.0f
+  ```
+  Es decir, la app fija el frame de su `EAGLView` a `(2, 114, 358, …)` con
+  constantes de su propio binario; no depende del tamaño de pantalla que
+  emulamos, y por eso `IOS_VIEWPORT` no movía el HUD.
+- Consecuencia: el layout del HUD (`y=350`) no cabe en la altura resultante
+  (247) ni se corrige desde el exterior. La altura que llega al HLE es 247.
+- Comando: `IOS_DUMP_FRAME=1 build/ipaejecutar … 3000000`.
+- Estado: el HUD queda fuera por el propio frame que la app se fija; la
+  interacción sigue apagada. Verificación sin cambios: `go test` 7/7 y los
+  cuatro gates en verde.

@@ -463,6 +463,12 @@ func (m *Maquina) Llamar(simbolo string) error {
 			altoBits := m.Memoria.Leer32(m.Registros.R[13] + 4)
 			ancho := math.Float32frombits(anchoBits)
 			alto := math.Float32frombits(altoBits)
+			if os.Getenv("IOS_DUMP_FRAME") != "" {
+				fmt.Fprintf(os.Stderr, "FRAME paso=%d sel=%s lr=0x%X receptor=0x%X clase=%q rect=(%v,%v %vx%v)\n",
+					m.Pasos, selector, m.Registros.R[14], receptor, clase,
+					math.Float32frombits(m.Registros.R[2]), math.Float32frombits(m.Registros.R[3]),
+					ancho, alto)
+			}
 			if ancho > 0 && ancho < 4096 && alto > 0 && alto < 4096 {
 				m.HLE.FrameAncho, m.HLE.FrameAlto = uint32(ancho), uint32(alto)
 				m.Memoria.Escribir32(receptor+0x2C, uint32(ancho))

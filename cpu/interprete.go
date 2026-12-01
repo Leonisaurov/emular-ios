@@ -269,14 +269,21 @@ func (i *Interpretador) Paso() error {
 			i.Registros.R[15] = uint32(int32(base+4) + instruccion.Desplazamiento)
 			return nil
 		}
-	case OperacionTBB:
+	case OperacionTBB, OperacionTBH:
 		indice := i.Registros.R[instruccion.Rm]
-		valor := uint32(i.Memoria.Leer8(i.Registros.R[instruccion.Rn] + indice))
-		i.Registros.R[15] = pcOperando + 2*valor
-		return nil
-	case OperacionTBH:
-		indice := i.Registros.R[instruccion.Rm]
-		valor := uint32(i.Memoria.Leer16(i.Registros.R[instruccion.Rn] + 2*indice))
+		// Con Rn=PC la tabla NO empieza en la dirección de la instrucción
+		// sino en PC+4 (pcOperando). Usar R[15] leía la segunda media
+		// palabra de la propia TBH como si fuera una entrada.
+		tabla := i.Registros.R[instruccion.Rn]
+		if i.Thumb && instruccion.Rn == 15 {
+			tabla = pcOperando
+		}
+		var valor uint32
+		if instruccion.Operacion == OperacionTBB {
+			valor = uint32(i.Memoria.Leer8(tabla + indice))
+		} else {
+			valor = uint32(i.Memoria.Leer16(tabla + 2*indice))
+		}
 		i.Registros.R[15] = pcOperando + 2*valor
 		return nil
 	case OperacionLDR, OperacionSTR, OperacionLDRB, OperacionSTRB, OperacionLDRH, OperacionSTRH, OperacionLDRSB, OperacionLDRSH, OperacionLDRD, OperacionSTRD:

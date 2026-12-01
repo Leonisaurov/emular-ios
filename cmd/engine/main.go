@@ -98,10 +98,9 @@ func main() {
 		if err := maq.Cargar(datos); err != nil {
 			return "error: " + err.Error()
 		}
-		// La web modela un iPhone de 320x568: el framebuffer debe llenar
-		// toda su pantalla. Se fija tras Cargar porque reiniciarEstado
-		// reemplaza EstadoHLE.
-		maq.HLE.AnchoDispositivo, maq.HLE.AltoDispositivo = 320, 568
+		// El juego está compuesto para su framebuffer nativo (358x247):
+		// forzar un viewport vertical desencuadra la cámara 3D. El lienzo
+		// CSS cubre la pantalla del teléfono y escala este framebuffer.
 		maq.CargarRecursos(info.Contenidos)
 		maq.Mensajes = append(maq.Mensajes, fmt.Sprintf("IPA %s · %s · %d recursos",
 			info.Bundle, info.Arquitectura, len(info.Recursos)))

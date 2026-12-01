@@ -7223,3 +7223,26 @@
 - Estado: árbol en el último estado verde (commit `9a522f3`) con los tests y
   los cuatro gates en verde. La interacción sigue sin resolverse y el HUD no
   se pide desde la app.
+
+### 2026-12-01 08:10 — El estado de partida de la app nunca sale de 0
+- Objetivo: localizar el bloque de estado que gobierna HUD e inclinación.
+- **Localizado**: `templateRender` lee el estado en **0xAFF4C**
+  (`0xCBE0 ldr r4,[pc,#0x3d0]` → 0xAFF4C) y ramifica con
+  `cmp r2,#2` (0xCC24), `cmp r2,#3` (0xCC54), `cmp r2,#1` (0xCC8C). En los
+  estados 2 y 3 llama a `sio2PhysicRender` (0x36D2C).
+- **Medición**: con `IOS_WATCH_ADDR=0xAFF4C` **no hay ni una escritura** en 14 M
+  pasos; el valor es 0 siempre. Es decir, la app nunca entra en sus estados de
+  partida, y por eso no se dibuja el HUD (`FontPrint` 0 llamadas) ni se aplica
+  la inclinación: no es que se pierda al pintar, es que esa rama no se ejecuta.
+- **Experimento** (`IOS_ESCRIBE=AFF4C:3`, sonda nueva del arnés): el cuadro
+  cambia (`28889/0xB4AA6383B93CD437` → `28888/0x361AC30A81C7341B`) pero
+  `FontPrint` sigue a 0 y la bola no cambia. Es decir, forzar el estado a 3
+  **no** basta: algo más del bloque de partida falta.
+- Comando: `env IOS_ESCRIBE=AFF4C:3 … build/ipaejecutar … 14000000`.
+- Salida: `PARTIDA aff4c=0 … tiempo=2` (sin escribir) y `aff4c=3` (con
+  experimento); `HUD widgets=7 render_point=0 fontprint=0` en ambos.
+- Estado: sigue **sin cumplirse**. La siguiente vía concreta es encontrar quién
+  debería escribir 0xAFF4C (probablemente el manejador del botón «Play» del
+  menú, que no se alcanza porque el toque del menú no llega a su widget) y qué
+  otro dato del bloque de partida falta, ya que con estado 3 tampoco aparece el
+  HUD.

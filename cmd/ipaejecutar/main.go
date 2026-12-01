@@ -231,6 +231,14 @@ func main() {
 		fmt.Fprintf(os.Stderr, "cargar en máquina: %v\n", err)
 		os.Exit(1)
 	}
+	if s := os.Getenv("IOS_ESCRIBE"); s != "" {
+		var dir uint32
+		var val uint32
+		if _, err := fmt.Sscanf(s, "%x:%x", &dir, &val); err == nil {
+			m.Memoria.Escribir32(dir, val)
+			fmt.Printf("experimento: [0x%X]=0x%X\n", dir, val)
+		}
+	}
 	if s := os.Getenv("IOS_ZERO_ADDR"); s != "" {
 		if d, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
 			m.Memoria.Escribir32(uint32(d), 0)
@@ -256,6 +264,14 @@ func main() {
 	if err := m.Reiniciar(); err != nil {
 		fmt.Fprintln(os.Stderr, "reiniciar:", err)
 		os.Exit(1)
+	}
+	if s := os.Getenv("IOS_ESCRIBE"); s != "" {
+		var dir uint32
+		var val uint32
+		if _, err := fmt.Sscanf(s, "%x:%x", &dir, &val); err == nil {
+			m.Memoria.Escribir32(dir, val)
+			fmt.Printf("experimento: [0x%X]=0x%X\n", dir, val)
+		}
 	}
 	if s := os.Getenv("IOS_ZERO_ADDR"); s != "" {
 		if d, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
@@ -1090,8 +1106,8 @@ func main() {
 		}
 	}
 	fmt.Printf("HUD widgets=%d render_point=%d fontprint=%d dibujos2D=%d\n", widgets, puntos, fontprint, m.HLE.Dibujos2D)
-	fmt.Printf("PARTIDA aff70=%d affe0=%d tiempo=%d\n",
-		m.Memoria.Leer32(0xAFF70), m.Memoria.Leer32(0xAFFE0), m.Memoria.Leer32(0xAFFBC))
+	fmt.Printf("PARTIDA aff4c=%d aff70=%d affe0=%d tiempo=%d\n",
+		m.Memoria.Leer32(0xAFF4C), m.Memoria.Leer32(0xAFF70), m.Memoria.Leer32(0xAFFE0), m.Memoria.Leer32(0xAFFBC))
 	fmt.Printf("ACEL eventoscb=%d bucle=%d temporizador=%q\n", m.HLE.EventosAcel, m.HLE.EventosBucle, m.HLE.Temporizador)
 	fmt.Printf("JPEG nativo=%d fallo=%d\n", m.GanchosJpeg, m.GanchosFallo)
 	if _, loc, cuerpo, okBola := m.CuerpoBola(); okBola {

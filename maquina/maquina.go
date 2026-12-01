@@ -809,9 +809,14 @@ func (m *Maquina) Ejecutar(maxPasos int) error {
 	}
 	for n := 0; n < maxPasos; n++ {
 		if m.terminada {
-			// Si un evento cooperativo terminó en el punto de salida, se
-			// recupera su marco antes de entregar el siguiente evento.
-			if m.EventoActivo {
+			if m.EventoActivo && !m.EnStubEvento() {
+				// El evento sigue en curso (la app tocó el punto de salida
+				// antes de volver): se le da paso. Cerrarlo aquí lo dejaba a
+				// medias con el marco a medio restaurar.
+				m.terminada = false
+			} else if m.EventoActivo {
+				// Llegó a su punto de retorno: se cierra y se devuelve el
+				// control al flujo principal.
 				m.FinalizarEvento()
 			}
 			// UIKit entrega los eventos de ciclo de vida aunque el flujo de

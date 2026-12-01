@@ -7150,3 +7150,30 @@
   comparar el mismo instante en el arnés nativo (donde `tiempo` sí avanza) y
   revisar si `templateRender` toma la rama de partida (`0xAFF70`/`0xAFFE0`) en
   la web.
+
+### 2026-12-01 05:40 — La simulación de la web ya no se congela (causa real)
+- Objetivo: que haya una partida viva sobre la que medir.
+- **Causa encontrada y corregida**: la página ejecutaba un bucle de
+  `motor.meta()` (24 intentos de `level_end_check` inyectada desde el HLE) al
+  terminar la carga. Esa inyección dejaba la transformación de la bola
+  congelada (`z=36.33743`) y el reloj de nivel parado (`tiempo=2`). Quitado
+  del flujo de carga: ahora la bola se asienta como en el nativo
+  (`z=7.0259 → 7.2728`) y `tiempo` avanza (`2 → 3`).
+- **Segunda causa**: `jugar()` llamaba a `Reiniciar()` y en wasm el reinicio
+  dejaba el PC a `0x00000000` con «instrucción no implementada» a los 190
+  pasos. Ya no se reinicia al entrar en partida: las banderas de partida se
+  fijan al cargar.
+- También: el par del giroscopio iba a la dirección fija `0xCB4460`; ahora
+  usa `CuerpoBola()`. `inclinar` ya no toca el giroscopio.
+- Comando: `node /data/home/Develop/.tmp/trace-z.mjs <v>` y
+  `node scripts/cdp-ui-draw.mjs`.
+- Salida: web `7.0258937 → 7.2728095`, `tiempo=2 → 3`,
+  `vista="EAGLView" cuadros=8→10`, idéntico con `inclinar(0.6)` y
+  `inclinar(0)`. Gate: `ok:true`, `toqueEntregado:true`,
+  `avanzoPasos=2649817`, `cambioVisible:true`, `bolaResponde:true`.
+- Estado: la partida está viva y medida. **`bolaResponde:true` no es
+  atribuible a la inclinación**: durante la puerta la bola se está asentando.
+  La entrega del acelerómetro sigue apagada (`IOS_ACEL_HLE=1`) porque iniciar
+  ese evento desde `Paso()` vuelve a dejar la web en `cuadros=1`. Siguiente
+  vía: entregar el acelerómetro dentro del evento `drawView` (con el marco de
+  la app ya montado) en vez de desde el bucle de pasos.

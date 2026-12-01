@@ -395,9 +395,9 @@ func main() {
 		maquina.MarcarBienvenidaVista()
 		maquina.ActivarReloj()
 		cpu.ActivarVFPDoble()
-		if err := maq.Reiniciar(); err != nil {
-			return "error: " + err.Error()
-		}
+		// No se reinicia: en wasm el reinicio deja el PC a 0 («instrucción no
+		// implementada») tras unos cientos de pasos. El estado ya es válido
+		// (banderas de partida desde la carga), así que se sigue avanzando.
 		return estado()
 	}))
 	// meta ejecuta la función nativa level_end_check (0x9CC8) con la posición
@@ -454,9 +454,15 @@ func main() {
 			w := maq.Memoria.Leer32(win + 0x1B8)
 			cadena = fmt.Sprintf("win=0x%X w=0x%X ptr=0x%X", win, w, maq.Memoria.Leer32(w+0x14))
 		}
-		return fmt.Sprintf("%d,%d,%v,%v,%s,giro=%d,vista=%q,cuadros=%d,imp=0x%X",
+		var partida string
+		if maq.Memoria.Tamano() > 0x110000 {
+			partida = fmt.Sprintf("aff70=%d affe0=%d tiempo=%d",
+				maq.Memoria.Leer32(0xAFF70), maq.Memoria.Leer32(0xAFFE0),
+				maq.Memoria.Leer32(0xAFFBC))
+		}
+		return fmt.Sprintf("%d,%d,%v,%v,%s,giro=%d,vista=%q,cuadros=%d,imp=0x%X,%s",
 			maq.HLE.EventosAcel, maq.HLE.EventosBucle, ax, ay, cadena, maq.HLE.TorquesGyro,
-			maq.HLE.Vista, maq.HLE.Cuadros, maq.HLE.Metodos[maq.HLE.Vista]["drawView"])
+			maq.HLE.Vista, maq.HLE.Cuadros, maq.HLE.Metodos[maq.HLE.Vista]["drawView"], partida)
 	}))
 	motor.Set("alerta", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		if maq.Memoria.Tamano() <= 0x100000 {
@@ -465,9 +471,9 @@ func main() {
 		return fmt.Sprintf("%d", maq.Memoria.Leer32(0xBDC00))
 	}))
 	motor.Set("reiniciar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
-		if err := maq.Reiniciar(); err != nil {
-			return "error: " + err.Error()
-		}
+		// No se reinicia: en wasm el reinicio deja el PC a 0 («instrucción no
+		// implementada») tras unos cientos de pasos. El estado ya es válido
+		// (banderas de partida desde la carga), así que se sigue avanzando.
 		return estado()
 	}))
 	motor.Set("estado", js.FuncOf(func(this js.Value, args []js.Value) interface{} {

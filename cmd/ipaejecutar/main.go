@@ -1084,6 +1084,8 @@ func main() {
 		}
 	}
 	fmt.Printf("HUD widgets=%d dibujos2D=%d\n", widgets, m.HLE.Dibujos2D)
+	fmt.Printf("PARTIDA aff70=%d affe0=%d tiempo=%d\n",
+		m.Memoria.Leer32(0xAFF70), m.Memoria.Leer32(0xAFFE0), m.Memoria.Leer32(0xAFFBC))
 	fmt.Printf("ACEL eventoscb=%d bucle=%d temporizador=%q\n", m.HLE.EventosAcel, m.HLE.EventosBucle, m.HLE.Temporizador)
 	fmt.Printf("JPEG nativo=%d fallo=%d\n", m.GanchosJpeg, m.GanchosFallo)
 	if _, loc, cuerpo, okBola := m.CuerpoBola(); okBola {

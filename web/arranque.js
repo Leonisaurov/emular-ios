@@ -633,23 +633,10 @@
 
         await new Promise(function (resolver) { requestAnimationFrame(resolver); });
       }
-      // En partida se ejercita la ruta nativa de meta cuando el reloj del
-      // nivel está activo; es la condición que la app exige para la alerta.
-      if (modoPartida && typeof motor.meta === "function") {
-        for (var intento = 0; intento < 24; intento++) {
-          var alerta = typeof motor.alerta === "function" ? motor.alerta() : "0";
-          if (alerta !== "0") {
-            setText("met-interaccion", "meta · alerta " + alerta);
-            logLine("IPA", "meta alcanzada · alerta " + alerta);
-            break;
-          }
-          var respuestaMeta = motor.meta();
-          if (respuestaMeta === "sin-tiempo") {
-            aplicarEstado(motor.ejecutar(400000));
-            continue;
-          }
-        }
-      }
+      // La ruta nativa de meta (level_end_check invocada desde el HLE) NO se
+      // ejercita aquí: inyectar esa llamada en mitad de la partida deja la
+      // transformación de la bola congelada en un valor basura y el reloj del
+      // nivel parado. Queda disponible como botón/experimento, no en la carga.
       setText("ipa-estado", (estado.pixeles || 0) + " px · trama " +
         (estado.trama_hash_hex || ((estado.trama_hash || 0) >>> 0).toString(16).toUpperCase()));
       } finally { motorOcupado = false; }

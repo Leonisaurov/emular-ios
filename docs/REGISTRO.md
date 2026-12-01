@@ -8020,3 +8020,13 @@
   no es la ruta que consulta la tabla sio2.
 - Estado: **PENDIENTE**; se retiró la instrumentación.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-02 02:30 — opcode Thumb-2 en 0x3FF8 decode ambiguo
+- Hecho: bytes en 0x3FF8 = fc ff ff 1a (0x1AFFFFFC). Capstone no lo
+  decodifica como instrucción de 16 bits; nuestro intérprete lo trató
+  como `b -0x10`, saltando a 0x3FFC, desde donde se generó el BLX falso
+  a 0x4004 y el bucle del stub `_the_ball`.
+- Estado: **PENDIENTE**. Siguiente vía: corregir el decode de prefijos
+  Thumb-2 de 32 bits (0xF800..0xFFFF) en el intérprete antes de seguir
+  con sio2.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

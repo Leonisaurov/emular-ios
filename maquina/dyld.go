@@ -933,6 +933,16 @@ func (m *Maquina) Llamar(simbolo string) error {
 							arr = float64(480)
 						}
 					}
+					if v := os.Getenv("IOS_ORTHO_W"); v != "" {
+						if w, err := strconv.Atoi(v); err == nil && w > 0 {
+							izq = -float64(w)
+						}
+					}
+					if v := os.Getenv("IOS_ORTHO_H"); v != "" {
+						if h, err := strconv.Atoi(v); err == nil && h > 0 {
+							arr = float64(h)
+						}
+					}
 					cerca := float64(math.Float32frombits(m.Memoria.Leer32(m.Registros.R[13])))
 					lejos := float64(math.Float32frombits(m.Memoria.Leer32(m.Registros.R[13] + 4)))
 					if der <= izq || arr <= aba {

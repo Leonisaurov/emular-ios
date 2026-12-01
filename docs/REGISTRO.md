@@ -7986,3 +7986,10 @@
   de sio2 depende de más estado que el simple hecho de ejecutar IMP.
 - Estado: **PENDIENTE**; se retiró el experimento.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-02 00:50 — normalizar selectores con : no desbloquea
+- Hecho: hacer que `_objc_msgSend` pruebe `selector` y `selector+":"`
+  para despachar IMPs reales no cambia el cuadro: drawView sigue sin
+  glClear. El estado que falta no es un selector mal escrito.
+- Estado: **PENDIENTE**; se retiró el experimento.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

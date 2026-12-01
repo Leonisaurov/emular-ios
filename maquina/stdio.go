@@ -7,6 +7,19 @@ import (
 	"strings"
 )
 
+func nombreArchivo(f *archivoHLE) string {
+	if f == nil {
+		return "<nil>"
+	}
+	return f.nombre
+}
+func longitudArchivo(f *archivoHLE) int {
+	if f == nil {
+		return -1
+	}
+	return len(f.datos)
+}
+
 var depurarFreadTexto = os.Getenv("IOS_DEBUG_FREAD_TEXT") != ""
 
 // archivoHLE representa un FILE* simulado respaldado por un recurso del
@@ -127,6 +140,13 @@ func (m *Maquina) fopenHLE() {
 		m.HLE.Archivos = make(map[uint32]*archivoHLE)
 	}
 	encontrado, datos, ok := m.recursoPara(nombre)
+	if !ok && nombre != "" {
+		// POSIX: fopen de un archivo ausente devuelve NULL. Un handle
+		// vacío hacía que sio2StreamRead recorriera un buffer inexistente.
+		m.Registros.R[0] = 0
+		m.Diag.Evento("hle", fmt.Sprintf("fopen %q -> no existe", nombre))
+		return
+	}
 	if !ok {
 		encontrado, datos = nombre, nil
 	}

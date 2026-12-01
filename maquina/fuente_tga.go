@@ -1,0 +1,67 @@
+package maquina
+
+import (
+	"encoding/binary"
+	"fmt"
+	"strings"
+)
+
+// prepararImagenFuente rellena la imagen de la fuente antes de que
+// sio2FontBuild lea sus dimensiones. La app reservó el objeto con el nombre
+// "default16x16" pero no ejecutó su decodificador (el byte de formato quedó
+// a cero), así que la rejilla de glifos se construía con basura.
+//
+// Se decodifica el TGA real del bundle: cabecera de 18 bytes, sin compresión,
+// 32 bpp, con el canal alfa de los glifos. No toca la ruta JPEG.
+func (m *Maquina) prepararImagenFuente(pc uint32) bool {
+	if pc != 0x34458 {
+		return false
+	}
+	font := m.Registros.R[0]
+	img := m.Memoria.Leer32(font + 0x5C)
+	if img == 0 || img+0x50 > m.Memoria.Tamano() || m.Memoria.Leer8(img+0x48) != 0 {
+		return false
+	}
+	nombre := ""
+	for k := uint32(0); k < 24; k++ {
+		c := m.Memoria.Leer8(img + k)
+		if c == 0 {
+			break
+		}
+		nombre += string(c)
+	}
+	if !strings.EqualFold(nombre, "default16x16") {
+		return false
+	}
+	for ruta, datos := range m.Recursos {
+		if !strings.HasSuffix(strings.ToLower(ruta), "default16x16.tga") || len(datos) < 18 {
+			continue
+		}
+		idLen := int(datos[0])
+		tipo := datos[2]
+		w := int(binary.LittleEndian.Uint16(datos[12:14]))
+		h := int(binary.LittleEndian.Uint16(datos[14:16]))
+		bpp := int(datos[16])
+		cabecera := 18 + idLen
+		if tipo != 2 || bpp != 32 || w <= 0 || h <= 0 || cabecera+w*h*4 > len(datos) {
+			continue
+		}
+		n := uint32(w * h * 4)
+		destino := m.asignarArena(n)
+		if destino == 0 {
+			continue
+		}
+		dst := m.Memoria.Rango(destino, n)
+		if dst == nil {
+			continue
+		}
+		copy(dst, datos[cabecera:cabecera+int(n)])
+		m.Memoria.Escribir32(img+0x40, uint32(w))
+		m.Memoria.Escribir32(img+0x44, uint32(h))
+		m.Memoria.Escribir8(img+0x48, 4)
+		m.Memoria.Escribir32(img+0x50, destino)
+		m.Diag.Evento("hle", fmt.Sprintf("fuente TGA decodificada: %s %dx%d", ruta, w, h))
+		return true
+	}
+	return false
+}

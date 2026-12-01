@@ -669,6 +669,9 @@ func (m *Maquina) Paso() error {
 		m.llamada = nil
 	}
 	pcAntes := m.Registros.R[15]
+	if os.Getenv("IOS_FUENTE_TGA") != "" {
+		m.prepararImagenFuente(pcAntes)
+	}
 	if m.ejecutarGanchos(pcAntes) {
 		m.Pasos++
 		m.Estado = core.Ejecutando

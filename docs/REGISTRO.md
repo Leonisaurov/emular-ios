@@ -8228,3 +8228,19 @@
   corrupto y salta a 0x85710 (datos). Siguiente vía: corregir el estado
   que alimenta ese índice en el stream de recursos.
 - Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.
+
+### 2026-12-02 16:00 — tabla TBH relativa a PC+4
+- Hecho: `tbh [pc,r1]` consultaba la tabla en R[15] (dirección de la
+  instrucción) en vez de PC+4, leyendo la propia media palabra de la TBH
+  como entrada y saltando a 0x85710 (datos). Corregido TBB/TBH para usar
+  pcOperando cuando Rn=PC. Con esto el stream de recursos avanza sin
+  errores de memoria y se crean texturas GL reales.
+- Comando: `build/ipaejecutar.tbhfix2 web/ipa-ref/mm3freeipad.ipa 14000000`
+- Salida: `pasos=13999999 ... simbolo=_sio2StreamRead estado=pausado
+  svcs=398830 error=`; HLE muestra `glGenTextures:3`, `glTexImage2D:3`.
+  Sigue `framebuffer pixeles=0`, `glDrawArrays=0`.
+- Estado: **PENDIENTE**. Siguiente vía: el bucle en `_sio2StreamRead`
+  lee del handle de `sio2.cert` (0 bytes) y no detecta EOF; hay que
+  completar la semántica de ferror/ftell para que el stream termine y
+  cargue los `level*.sio2` del bundle.
+- Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.

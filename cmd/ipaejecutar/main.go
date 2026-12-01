@@ -25,61 +25,64 @@ import (
 var (
 	// Las sondas se cachean una vez: os.Getenv dentro del bucle de pasos
 	// costaba más que el intérprete (syscall.Getenv + sync/atomic).
-	dbgEvery      = os.Getenv("IOS_DUMP_EVERY") != ""
-	dbgPath       = os.Getenv("IOS_DUMP_PATH") != ""
-	dbgCond       = os.Getenv("IOS_DUMP_COND") != ""
-	dbgGet        = os.Getenv("IOS_DUMP_GET") != ""
-	dbgRes        = os.Getenv("IOS_DUMP_RES") != ""
-	dbgR4         = os.Getenv("IOS_DUMP_R4") != ""
-	dbgGetEntry   = os.Getenv("IOS_DUMP_GETENTRY") != ""
-	dbgCall       = os.Getenv("IOS_DUMP_CALL") != ""
-	dbgAcc        = os.Getenv("IOS_DUMP_ACC") != ""
-	dbgTbl        = os.Getenv("IOS_DUMP_TBL") != ""
-	dbgCmp        = os.Getenv("IOS_DUMP_CMP") != ""
-	dbgDiv        = os.Getenv("IOS_DUMP_DIV") != ""
-	dbgStep       = os.Getenv("IOS_DUMP_STEP") != ""
-	dbgBody       = os.Getenv("IOS_DUMP_BODY") != ""
-	dbgSrc        = os.Getenv("IOS_DUMP_SRC") != ""
-	dbgBadPtr     = os.Getenv("IOS_SCAN_BADPTR") != ""
-	dbgFinish     = os.Getenv("IOS_SCAN_FINISH") != ""
-	dbgName       = os.Getenv("IOS_SCAN_NAME") != ""
-	pasoScanTexto = os.Getenv("IOS_SCAN_STEP")
-	finSoloStub   = os.Getenv("IOS_FIN_STUB") == "1"
-	dbgReloj      = os.Getenv("IOS_DUMP_RELOJ") != ""
-	dbgStart      = os.Getenv("IOS_DUMP_START") != ""
-	dbgPredict    = os.Getenv("IOS_DUMP_PREDICT") != ""
-	dbgVf14       = os.Getenv("IOS_DUMP_VF14") != ""
-	dbgGuard      = os.Getenv("IOS_DUMP_GUARD") != ""
-	dbgNan        = os.Getenv("IOS_DUMP_NAN") != ""
-	dbgXform      = os.Getenv("IOS_DUMP_XFORM") != ""
-	dbgMotion     = os.Getenv("IOS_DUMP_MOTION") != ""
-	depurarBola   = os.Getenv("IOS_DEBUG_BALL") != ""
-	depurarLoop   = os.Getenv("IOS_DEBUG_LOOP") != ""
-	verColores    = os.Getenv("IOS_FBCOLORS") != ""
-	rutaPNG       = os.Getenv("IOS_DUMP_PNG")
-	intervaloBola = 1000000
-	dirRotura     uint32
-	roturasVistas int
-	bolaCada      int
-	widgets       int
-	puntos        int
-	fontprint     int
-	acelPaso      int
-	acelEnX       float32
-	giroEn        bool
-	soloGiro      bool
-	acelEnY       float32
-	fisApliques   int
-	reinicioPaso  int
-	rangoDesde    uint32
-	rangoHasta    uint32
-	dirVigilada   uint32
-	valorVigilado uint32
-	tocX, tocY    float32
-	tocCada       int
-	tocMovimiento bool
-	accion        string
-	accionPaso    int
+	dbgEvery         = os.Getenv("IOS_DUMP_EVERY") != ""
+	dbgPath          = os.Getenv("IOS_DUMP_PATH") != ""
+	dbgCond          = os.Getenv("IOS_DUMP_COND") != ""
+	dbgGet           = os.Getenv("IOS_DUMP_GET") != ""
+	dbgRes           = os.Getenv("IOS_DUMP_RES") != ""
+	dbgR4            = os.Getenv("IOS_DUMP_R4") != ""
+	dbgGetEntry      = os.Getenv("IOS_DUMP_GETENTRY") != ""
+	dbgCall          = os.Getenv("IOS_DUMP_CALL") != ""
+	dbgAcc           = os.Getenv("IOS_DUMP_ACC") != ""
+	dbgTbl           = os.Getenv("IOS_DUMP_TBL") != ""
+	dbgCmp           = os.Getenv("IOS_DUMP_CMP") != ""
+	dbgDiv           = os.Getenv("IOS_DUMP_DIV") != ""
+	dbgStep          = os.Getenv("IOS_DUMP_STEP") != ""
+	dbgBody          = os.Getenv("IOS_DUMP_BODY") != ""
+	dbgSrc           = os.Getenv("IOS_DUMP_SRC") != ""
+	dbgBadPtr        = os.Getenv("IOS_SCAN_BADPTR") != ""
+	dbgFinish        = os.Getenv("IOS_SCAN_FINISH") != ""
+	dbgName          = os.Getenv("IOS_SCAN_NAME") != ""
+	pasoScanTexto    = os.Getenv("IOS_SCAN_STEP")
+	finSoloStub      = os.Getenv("IOS_FIN_STUB") == "1"
+	dbgReloj         = os.Getenv("IOS_DUMP_RELOJ") != ""
+	dbgStart         = os.Getenv("IOS_DUMP_START") != ""
+	dbgPredict       = os.Getenv("IOS_DUMP_PREDICT") != ""
+	dbgVf14          = os.Getenv("IOS_DUMP_VF14") != ""
+	dbgGuard         = os.Getenv("IOS_DUMP_GUARD") != ""
+	dbgNan           = os.Getenv("IOS_DUMP_NAN") != ""
+	dbgXform         = os.Getenv("IOS_DUMP_XFORM") != ""
+	dbgMotion        = os.Getenv("IOS_DUMP_MOTION") != ""
+	depurarBola      = os.Getenv("IOS_DEBUG_BALL") != ""
+	depurarLoop      = os.Getenv("IOS_DEBUG_LOOP") != ""
+	verColores       = os.Getenv("IOS_FBCOLORS") != ""
+	rutaPNG          = os.Getenv("IOS_DUMP_PNG")
+	intervaloBola    = 1000000
+	dirRotura        uint32
+	roturasVistas    int
+	bolaCada         int
+	widgets          int
+	puntos           int
+	fontprint        int
+	cargando         int
+	inicializaciones int
+	progreso         int
+	acelPaso         int
+	acelEnX          float32
+	giroEn           bool
+	soloGiro         bool
+	acelEnY          float32
+	fisApliques      int
+	reinicioPaso     int
+	rangoDesde       uint32
+	rangoHasta       uint32
+	dirVigilada      uint32
+	valorVigilado    uint32
+	tocX, tocY       float32
+	tocCada          int
+	tocMovimiento    bool
+	accion           string
+	accionPaso       int
 )
 
 func init() {
@@ -1105,7 +1108,9 @@ func main() {
 				math.Float32frombits(m.Memoria.Leer32(wa+8)))
 		}
 	}
-	fmt.Printf("HUD widgets=%d render_point=%d fontprint=%d dibujos2D=%d\n", widgets, puntos, fontprint, m.HLE.Dibujos2D)
+	fmt.Printf("HUD widgets=%d render_point=%d fontprint=%d cargando=%d progreso=%d init=%d dibujos2D=%d\n",
+		widgets, puntos, fontprint, cargando, progreso, inicializaciones, m.HLE.Dibujos2D)
+	fmt.Printf("CICLO %v eventosBucle=%d\n", m.HLE.Ciclo, m.HLE.EventosBucle)
 	fmt.Printf("PARTIDA aff4c=%d aff70=%d affe0=%d tiempo=%d\n",
 		m.Memoria.Leer32(0xAFF4C), m.Memoria.Leer32(0xAFF70), m.Memoria.Leer32(0xAFFE0), m.Memoria.Leer32(0xAFFBC))
 	fmt.Printf("ACEL eventoscb=%d bucle=%d temporizador=%q\n", m.HLE.EventosAcel, m.HLE.EventosBucle, m.HLE.Temporizador)

@@ -7246,3 +7246,31 @@
   menú, que no se alcanza porque el toque del menú no llega a su widget) y qué
   otro dato del bloque de partida falta, ya que con estado 3 tampoco aparece el
   HUD.
+
+### 2026-12-01 09:00 — La inicialización del template no se ejecuta
+- Objetivo: localizar el punto donde la app debería salir del estado 0.
+- **`templateInit` (0xBE98) y `templateLoading` (0xDF60) nunca se ejecutan**:
+  `init=0`, `cargando=0`, `progreso=0` en 14 M pasos. Y no hay ni un `bl`
+  hacia ninguna de las dos en todo el binario: se invocan por puntero (o no se
+  usan).
+- **`-[EAGLView drawView]` (0x7308) no las llama**: lee un puntero de función
+  en `[[template+0x1B8]+0x40]`, lo invoca (`blx r3`) y presenta el cuadro. Ese
+  puntero es el callback de frame (`templateRender`), no el init.
+- El ciclo de vida **sí** se despacha completo:
+  `CICLO [applicationDidFinishLaunching: applicationDidBecomeActive: applicationWillResignActive:]`
+  con `eventosBucle=3`, así que el problema no es que falte el evento de
+  arranque, sino que ese arranque no inicializa el template.
+- Lectura de 0xAFF4C: `0xCBE0 ldr r4,[pc,#0x3d0]` → `add r4,pc,r4` = 0xAFF4C,
+  y `ldr r2,[r4]`. El valor es 0 siempre y nadie lo escribe (vigilado). Con 3
+  el cuadro cambia (`28883/0x7E98AF0E0ED9BE0F` → `28888/0x361AC30A81C7341B`)
+  pero `FontPrint` sigue a 0: parece un **puntero** de estado, no el estado.
+- Comando: `build/ipaejecutar` con contadores `init/cargando/progreso`;
+  `IOS_WATCH_ADDR=0xAFF4C`.
+- Salida: `HUD widgets=0 render_point=0 fontprint=0 cargando=0 progreso=0
+  init=0`; `CICLO [applicationDidFinishLaunching: …]`; `aff4c=0`.
+- Estado: **BLOQUEADO con causa acotada**: la app nunca ejecuta su
+  inicialización de template, y por eso no hay estado de partida, ni HUD, ni
+  lógica de inclinación. Siguiente vía concreta: averiguar quién asigna el
+  puntero `[[template+0x1B8]+0x40]` y qué función de inicialización debería
+  rellenar `0xAFF4C` (buscar el patrón de asignación del puntero de frame en
+  el delegate, no en `drawView`).

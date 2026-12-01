@@ -8004,3 +8004,12 @@
   encontrarel punto correcto del arranque donde la app lo invoca.
 - Estado: **PENDIENTE**; se retiró el experimento.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-02 01:30 — literales de _sio2WindowInit en 0xCB468/0xCB474
+- Hecho: el valor 0x6B06C aparece como literal en 0xCB468 y 0xCB474
+  (zona de tablas de sio2 del IPA iPad), pero no hay `ldr rX,[pc,#imm]`
+  A32 que los referencie en __text: la tabla se consulta desde código
+  Thumb o desde punteros inicializados en tiempo de ejecución.
+- Estado: **PENDIENTE**; hace falta seguir esa tabla, no llamar al IMP
+  directamente (ya se comprobó que fuera de orden desactiva UIKit).
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

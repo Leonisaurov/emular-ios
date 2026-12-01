@@ -8275,3 +8275,18 @@
   de forma explícita cuando su IMP retorne, restaurando la continuación
   antes de reanudar el bucle de cuadros.
 - Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.
+
+### 2026-12-02 19:00 — dos vías, dos mitades del problema
+- Hecho: el log de eventos mostró que `templateLoading` (0x6FC0D) nunca
+  finaliza y deja `EventoActivo=true`, bloqueando `despacharCuadro`.
+  Al ejecutarlo como llamada nativa en vez de evento, los cuadros sí
+  se despachan (`cuadros=8468`) pero no se carga ningún recurso y
+  `resizeFromLayer:` recrea framebuffers sin glClear/glDrawArrays.
+  Forzar la finalización del evento a los 20000 pasos rompe PC.
+- Comando: `build/ipaejecutar.natcall2 web/ipa-ref/mm3freeipad.ipa 1000000`
+- Salida: `cuadros=8468`, `HLE _glBindRenderbufferOES x16936`,
+  `_glDrawArrays` = 0, `framebuffer pixeles=0`.
+- Estado: **PENDIENTE**. Siguiente vía: conservar la carga de recursos
+  del evento y finalizarlo en el retorno real de su IMP (no por temporizador),
+  restaurando `m.continuacion` antes de seguir con los cuadros.
+- Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.

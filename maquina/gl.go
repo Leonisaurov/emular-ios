@@ -394,6 +394,10 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 	e.CuadroLlamadas++
 	if math.Abs(float64(e.Proyeccion[0])) < 0.05 && e.Proyeccion[0] != 0 {
 		e.Dibujos2D++
+		if e.Texturas2D == nil {
+			e.Texturas2D = make(map[uint32]int)
+		}
+		e.Texturas2D[e.TexturaActiva]++
 		if depurarGL && e.Dibujos2D <= 4 {
 			vbo := e.VBODatos[e.VBOActual]
 			var vs []float32
@@ -401,6 +405,18 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 				vs = append(vs, math.Float32frombits(binary.LittleEndian.Uint32(vbo[k*4:k*4+4])),
 					math.Float32frombits(binary.LittleEndian.Uint32(vbo[k*4+4:k*4+8])))
 			}
+			tex := e.Texturas[e.TexturaActiva]
+			suma := 0
+			for i := 3; i < len(tex); i += 4 {
+				suma += int(tex[i])
+			}
+			media := 0
+			if len(tex) > 0 {
+				media = suma / (len(tex) / 4)
+			}
+			fmt.Fprintf(os.Stderr, "D2TEX id=0x%X %dx%d bytes=%d alphaMedia=%d usa=%v color=%v\n",
+				e.TexturaActiva, e.TexturaAncho[e.TexturaActiva], e.TexturaAlto[e.TexturaActiva],
+				len(tex), media, e.UsaTextura, e.ColorActual)
 			fmt.Fprintf(os.Stderr, "D2 modo=%d primero=%d count=%d vbo=%d len=%d vptr=0x%X vsize=%d vstride=%d traslacion=%v proy=%v verts=%v\n",
 				modo, primero, count, e.VBOActual, len(vbo),
 				e.GLPunteros["glVertexPointer"], e.VertexSize, e.VertexStride,
@@ -886,6 +902,20 @@ func (e *EstadoHLE) guardarTextura(ancho, alto, formato, pixeles uint32, memoria
 	}
 	if depurarGL {
 		fmt.Fprintf(os.Stderr, "TEXTURA id=0x%X %dx%d formato=0x%X\n", e.TexturaActiva, ancho, alto, formato)
+	}
+	if e.TexturaActiva == 1 {
+		var muestra []byte
+		for i := 0; i < 16 && i < len(origen); i++ {
+			muestra = append(muestra, origen[i])
+		}
+		nz := 0
+		for _, b := range origen {
+			if b != 0 {
+				nz++
+			}
+		}
+		fmt.Fprintf(os.Stderr, "TEX1 fmt=0x%X comp=%d %dx%d origen=%v rgba0=%v noCeros=%d/%d\n",
+			formato, componentes, ancho, alto, muestra, rgba[:4], nz, len(origen))
 	}
 	e.Texturas[e.TexturaActiva] = rgba
 	e.TexturaAncho[e.TexturaActiva] = ancho

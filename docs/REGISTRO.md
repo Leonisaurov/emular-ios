@@ -7425,3 +7425,26 @@
   su interpretación sería inventar semántica, no emular. Interacción intacta
   (`bolaResponde:true` con signo/magnitud verificados), `go test` 7/7 y los
   cuatro gates en verde.
+
+### 2026-12-01 14:30 — Causa final del HUD invisible: textura de fuente vacía
+- Instrumentada la proyección/model-view en cada `FontPrint`: la app pasa
+  posiciones reales en un layout de ~480 de alto
+  (`FONTPOS (5,342) "Accel:"`, `(141,342) "Manic Marble 3 Free - v1.3"`),
+  con `sio2TransformApply` haciendo `glTranslatef(-247,0,0)` (base) y
+  `glTranslatef(5..141,350,0)` (texto).
+- Con ortho derivada `(-320,0,0,480)` y viewport `320x480`, los quads caen
+  dentro de la pantalla (x_ndc≈−0.5, y_ndc≈+0.45), pero **no se pinta ningún
+  píxel**: `framebuffer pixeles=58676 trama=0x8FA29FA2412508E4` idéntico.
+- **Causa**: histograma de texturas en dibujos 2D `map[1:424 19:7]`. La
+  textura de la fuente es la id=1, subida en `glTexImage2D` con
+  `lr=0x33A94`, `w=256 h=256`, `pix=0x5635FC`, y sus **262144 bytes son
+  cero** (`noCeros=0/262144`). Es la imagen por defecto que
+  `sio2ImageGenId` crea sin decodificar; la fuente del HUD usa esa textura
+  vacía, así que los glifos no tienen alpha.
+- Comando: `IOS_ORTHO=320x480 IOS_VIEWPORT=320x480 IOS_DUMP_TEX=1
+  IOS_DEBUG_GL=1 build/ipaejecutar …`.
+- Estado: el HUD no se ve porque **su atlas de fuente nunca se decodifica**,
+  no por la posición. Interacción intacta (`bolaResponde:true`), 7 tests y
+  cuatro gates en verde. Siguiente vía: implementar la decodificación de la
+  imagen por defecto en la ruta de `sio2ImageGenId` (0x338E8), que es la que
+  hoy deja el buffer a cero.

@@ -361,6 +361,20 @@ func main() {
 			progreso++
 		case 0x7EA8:
 			fontprint++
+			if fontprint <= 4 {
+				p, v := m.HLE.Proyeccion, m.HLE.Matriz
+				fmt.Printf("FONTM paso=%d r0=0x%X r1=0x%X r2=0x%X r3=0x%X\n",
+					i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3])
+				r1 := m.Registros.R[1]
+				fmt.Printf("FONTPOS dir=0x%X vals=(%v,%v,%v) texto=%q\n", r1,
+					math.Float32frombits(m.Memoria.Leer32(r1)),
+					math.Float32frombits(m.Memoria.Leer32(r1+4)),
+					math.Float32frombits(m.Memoria.Leer32(r1+8)),
+					leerTextoPRUEBA(m.Memoria.Leer8, m.Registros.R[2]))
+				fmt.Printf("FONTMATR proy=[%v %v %v %v] mv=[%v %v %v %v %v %v %v %v]\n",
+					p[0], p[5], p[10], [2]float32{p[12], p[13]},
+					v[0], v[1], v[4], v[5], v[8], v[9], [2]float32{v[12], v[13]})
+			}
 		}
 		if haySondas || pc == 0x47F8 {
 			if accion != "" && i == accionPaso {
@@ -1118,6 +1132,7 @@ func main() {
 				math.Float32frombits(m.Memoria.Leer32(wa+8)))
 		}
 	}
+	fmt.Printf("TEX2D %v\n", m.HLE.Texturas2D)
 	fmt.Printf("HUD widgets=%d render_point=%d fontprint=%d cargando=%d progreso=%d init=%d dibujos2D=%d\n",
 		widgets, puntos, fontprint, cargando, progreso, inicializaciones, m.HLE.Dibujos2D)
 	fmt.Printf("CICLO %v eventosBucle=%d\n", m.HLE.Ciclo, m.HLE.EventosBucle)
@@ -1189,4 +1204,16 @@ func simboloCercano(simbolos map[string]uint32, pc uint32) string {
 		mejor = candidato.nombre
 	}
 	return mejor
+}
+
+func leerTextoPRUEBA(leer func(uint32) byte, dir uint32) string {
+	var b []byte
+	for k := uint32(0); k < 48; k++ {
+		c := leer(dir + k)
+		if c == 0 {
+			break
+		}
+		b = append(b, c)
+	}
+	return string(b)
 }

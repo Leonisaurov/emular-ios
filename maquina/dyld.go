@@ -900,6 +900,19 @@ func (m *Maquina) Llamar(simbolo string) error {
 							math.Float32frombits(m.Registros.R[0]), math.Float32frombits(m.Registros.R[1]),
 							math.Float32frombits(m.Registros.R[2]), math.Float32frombits(m.Registros.R[3]))
 					}
+					// Deriva del layout real de la app: sus transforms usan
+					// origen arriba-derecha (x negativa hacia la izquierda, y
+					// positiva hacia abajo). Un perfil de dispositivo 320x480
+					// se mapea como ortho (-320,0,0,480).
+					if v := os.Getenv("IOS_ORTHO"); v != "" {
+						var w, h uint32
+						if _, err := fmt.Sscanf(v, "%dx%d", &w, &h); err == nil && w > 0 && h > 0 {
+							m.Registros.R[0] = math.Float32bits(-float32(w))
+							m.Registros.R[1] = 0
+							m.Registros.R[2] = 0
+							m.Registros.R[3] = math.Float32bits(float32(h))
+						}
+					}
 					// glOrthof(left,right,bottom,top,near,far): los dos
 					// últimos argumentos van en la pila (AAPCS).
 					izq := float64(math.Float32frombits(m.Registros.R[0]))
@@ -1044,6 +1057,15 @@ func (m *Maquina) Llamar(simbolo string) error {
 					m.HLE.TexCoordPtr = m.Registros.R[3]
 					m.HLE.TexCoordBuffer = m.HLE.VBOActual
 				case "_glTexImage2D":
+					if os.Getenv("IOS_DUMP_TEX") != "" && m.HLE.TexturaActiva <= 2 {
+						spx := m.Registros.R[13]
+						pix := m.Memoria.Leer32(spx + 16)
+						fmt.Fprintf(os.Stderr, "TEXIMG paso=%d lr=0x%X id=%d w=%d h=%d pix=0x%X bytes=%02X%02X%02X%02X\n",
+							m.Pasos, m.Registros.R[14], m.HLE.TexturaActiva,
+							m.Registros.R[3], m.Memoria.Leer32(spx), pix,
+							m.Memoria.Leer8(pix), m.Memoria.Leer8(pix+1),
+							m.Memoria.Leer8(pix+2), m.Memoria.Leer8(pix+3))
+					}
 					// glTexImage2D(target, level, internalformat, width, height,
 					// border, format, type, pixels): de width en adelante viaja
 					// en la pila y los píxeles son el noveno argumento.
@@ -1053,6 +1075,16 @@ func (m *Maquina) Llamar(simbolo string) error {
 					pixeles := m.Memoria.Leer32(sp + 16)
 					m.HLE.guardarTextura(m.Registros.R[3], alto, formato, pixeles, m.Memoria)
 				case "_glTexSubImage2D":
+					if os.Getenv("IOS_DUMP_TEX") != "" {
+						spx := m.Registros.R[13]
+						fmt.Fprintf(os.Stderr, "TEXSUB paso=%d lr=0x%X w=%d h=%d pix=0x%Xprimera=%02X%02X%02X%02X\n",
+							m.Pasos, m.Registros.R[14], m.Memoria.Leer32(spx), m.Memoria.Leer32(spx+4),
+							m.Memoria.Leer32(spx+16),
+							m.Memoria.Leer8(m.Memoria.Leer32(spx+16)),
+							m.Memoria.Leer8(m.Memoria.Leer32(spx+16)+1),
+							m.Memoria.Leer8(m.Memoria.Leer32(spx+16)+2),
+							m.Memoria.Leer8(m.Memoria.Leer32(spx+16)+3))
+					}
 					// glTexSubImage2D(target, level, xoffset, yoffset, width,
 					// height, format, type, pixels). El juego sube así las
 					// texturas de nivel (sio2ImageGenId), no con glTexImage2D.

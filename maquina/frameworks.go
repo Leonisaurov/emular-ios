@@ -34,7 +34,8 @@ type EstadoHLE struct {
 	CuadroLlamadas    int           // llamadas de dibujo del cuadro en curso
 	CuadroTriangulos  int           // triángulos emitidos en el cuadro en curso
 	CuadroSaltados    int
-	Dibujos2D         int               // llamadas de dibujo con proyección 2D               // dibujos descartados por no tener datos
+	Dibujos2D         int
+	Texturas2D        map[uint32]int    // llamadas de dibujo con proyección 2D               // dibujos descartados por no tener datos
 	MaximoVertices    uint32            // mayor count visto en glDrawArrays
 	MaximoElementos   uint32            // mayor count visto en glDrawElements
 	TriangulosFrame   []float32         // última malla completa: x0,y0,x1,y1,x2,y2,índice por triángulo

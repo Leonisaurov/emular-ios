@@ -15,6 +15,11 @@ type EstadoHLE struct {
 	VBOIndice         uint32            // buffer GL_ELEMENT_ARRAY_BUFFER enlazado
 	SiguienteBuffer   uint32            // último id repartido por glGenBuffers
 	SiguienteTextura  uint32            // último id repartido por glGenTextures
+	FuentePixeles     uint32            // dirección del atlas TGA decodificado
+	FuenteTamanoVBO   uint32            // bytes del VBO de glifos (glifos×64)
+	FuenteVBO         uint32            // id del VBO de glifos
+	FuenteTextura     uint32            // id de la textura subida desde el atlas
+	DepthTest         bool              // GL_DEPTH_TEST (activo por defecto en GL)
 	VBODatos          map[uint32][]byte // id de buffer -> datos subidos con glBufferData
 	Matriz            [16]float32       // model-view (column-major)
 	Proyeccion        [16]float32       // matriz de proyección
@@ -124,6 +129,7 @@ func nuevoEstadoHLE() EstadoHLE {
 		GLTamano:          make(map[string]uint32),
 		VBODatos:          make(map[uint32][]byte),
 		Matriz:            matrizIdentidad(),
+		DepthTest:         true,
 		Proyeccion:        matrizIdentidad(),
 		Ancho:             320,
 		Alto:              480,

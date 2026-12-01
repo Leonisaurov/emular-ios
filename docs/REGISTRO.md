@@ -7511,3 +7511,18 @@
   añade un gate que lo exija (sería falso).
 - Verificación: `go test` 7/7, `cdp-web-check ok (88426)`, `cdp-check ok`,
   `engine-check ok`, `cdp-ui-draw ok` con `bolaResponde:true`.
+
+### 2026-12-01 04:10 — Geometría de glifos y atlas reales; HUD visible pero invertido
+- Objetivo: hacer legible el HUD following las 21 llamadas a `FontPrint`.
+- Hecho: `sio2FontBuild` divide los campos de la rejilla por el tamaño de
+  glifo (16). `prepararImagenFuente` escribía 16 en esos campos, por lo que
+  el VBO de glifos era de 64 bytes (1 glifo) y `first=(chr-base)*4` quedaba
+  fuera de rango. Se escriben las dimensiones reales del atlas (256×256) y
+  el VBO pasa a 16384 bytes con UV y vértices correctos. El atlas se sube
+  antes de construir la fuente, así que `glTexImage2D` ahora rellena su
+  buffer desde `default16x16.tga` real. Se añade enlace de la textura de la
+  fuente para los quads de glifos y seguimiento de `GL_DEPTH_TEST`.
+- Comando: `env IOS_RELOJ=1 IOS_WELCOME=1 IOS_VFP_DOUBLE=1 go run ./cmd/ipaejecutar web/ipa-ref/manic2free.ipa 14000000`
+- Salida: `framebuffer pixeles=30408 trama=0xDD7BECBFF107A0F8`, `HUD widgets=7 fontprint=21 dibujos2D=431`; en la web el HUD ya se ve como fila de glifos sobre la pista (`phone-full.png`).
+- Estado: **PENDIENTE** — los glifos llegan a pantalla pero salen invertidos/espejados (la app aplica `glScalef(-1,1,1)` y el HLE no compensa el orden de avance). Siguiente vía: corregir la transformación 2D del pase de fuente (o el orden de `glTranslatef(8,0,0)`) antes de añadir cualquier gate de legibilidad.
+- Verificación de esta entrega: `go test -p 1 ./...` 7/7; `cdp-web-check ok (87198)`; `cdp-check ok`; `engine-check ok`; `cdp-ui-draw ok` con `bolaResponde:true`.

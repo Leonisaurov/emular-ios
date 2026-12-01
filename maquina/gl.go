@@ -431,6 +431,16 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 	if count > e.MaximoVertices {
 		e.MaximoVertices = count
 	}
+	// El motor copia el estado de textura directamente en su contexto GL
+	// (sio2ImageBind), sin pasar por glBindTexture: HLE no ve ese cambio y
+	// deja la textura 0 enlazada al dibujar el HUD. Para los quads de la
+	// fuente usamos la textura realmente subida desde el atlas TGA.
+	texGuardada := e.TexturaActiva
+	if e.FuenteVBO != 0 && e.FuenteTextura != 0 && e.TexCoordBuffer == e.FuenteVBO &&
+		len(e.Texturas[e.FuenteTextura]) > 0 {
+		e.TexturaActiva = e.FuenteTextura
+		defer func() { e.TexturaActiva = texGuardada }()
+	}
 	dir, ok := e.GLPunteros["glVertexPointer"]
 	// Con un VBO enlazado los vértices viven en el buffer (el puntero, si lo
 	// hay, es un desplazamiento); sin él, en la memoria de la app.
@@ -508,7 +518,9 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 	// Un triángulo se dibuja texturizado sólo si la app habilitó
 	// GL_TEXTURE_2D y publicó coordenadas para él; si no, conserva el color
 	// plano de su glColor4f.
-	conZ := len(e.Profundidad) == e.Ancho*e.Alto && len(ws) == len(verts)
+	// La app desactiva GL_DEPTH_TEST para el pase 2D del HUD: sin esto el
+	// texto se ocultaba detrás de la geometría 3D y sólo asomaban fragmentos.
+	conZ := e.DepthTest && len(e.Profundidad) == e.Ancho*e.Alto && len(ws) == len(verts)
 	tri := func(a, b, c int) {
 		if conTextura {
 			e.Texturizados++

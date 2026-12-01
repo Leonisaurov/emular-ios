@@ -60,10 +60,15 @@ func (m *Maquina) prepararImagenFuente(pc uint32) bool {
 		m.Memoria.Escribir32(img+0x44, uint32(h))
 		m.Memoria.Escribir8(img+0x48, 4)
 		m.Memoria.Escribir32(img+0x50, destino)
+		m.HLE.FuentePixeles = destino
+		m.HLE.FuenteTamanoVBO = uint32((w * h / 16 / 16) * 64)
 		grid := m.asignarArena(0x60)
 		if grid != 0 {
-			m.Memoria.Escribir32(grid+0x40, 16)
-			m.Memoria.Escribir32(grid+0x44, 16)
+			// sio2FontBuild divide estos dos campos por el tamaño de glifo
+			// (byte font+0x48 = 16) para obtener la rejilla. Con 16 daba 1×1
+			// y un VBO de 64 bytes; el atlas real es de 256×256 píxeles.
+			m.Memoria.Escribir32(grid+0x40, uint32(w))
+			m.Memoria.Escribir32(grid+0x44, uint32(h))
 			m.Memoria.Escribir32(img+0xF0, grid)
 		}
 		m.Diag.Evento("hle", fmt.Sprintf("fuente TGA decodificada: %s %dx%d", ruta, w, h))

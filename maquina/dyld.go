@@ -552,6 +552,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 	case "_fprintf", "_printf", "_puts", "_fputs":
 		// Diagnóstico: libjpeg reporta sus errores por stderr. Sin ver el
 		// texto es imposible saber por qué falla una imagen concreta.
+		m.Registros.R[0] = 0
 		if os.Getenv("IOS_DUMP_JPEG") != "" {
 			texto := m.leerCadena(m.Registros.R[2])
 			if texto == "" {
@@ -1047,6 +1048,12 @@ func (m *Maquina) Llamar(simbolo string) error {
 					}
 					n, src := m.Registros.R[1], m.Registros.R[2]
 					if n <= 4<<20 && uint64(src)+uint64(n) <= uint64(m.Memoria.Tamano()) {
+						if m.HLE.FuenteTamanoVBO != 0 && n == m.HLE.FuenteTamanoVBO && target != 0x8893 {
+							// VBO de glifos: contiene una pareja UV y una de vértices
+							// por carácter. Lo necesitamos para enlazar la textura
+							// de la fuente cuando el motor no ve el glBindTexture.
+							m.HLE.FuenteVBO = id
+						}
 						datos := make([]byte, n)
 						for k := uint32(0); k < n; k++ {
 							datos[k] = m.Memoria.Leer8(src + k)
@@ -1066,6 +1073,10 @@ func (m *Maquina) Llamar(simbolo string) error {
 						fmt.Fprintf(os.Stderr, "BIND target=0x%X id=0x%X\n", m.Registros.R[0], m.Registros.R[1])
 					}
 				case "_glEnable", "_glDisable":
+					// GL_DEPTH_TEST separa el pase 3D del pase 2D del HUD.
+					if m.Registros.R[0] == 0x0B71 {
+						m.HLE.DepthTest = simbolo == "_glEnable"
+					}
 					// GL_TEXTURE_2D decide si el dibujado muestrea textura.
 					if m.Registros.R[0] == 0xDE1 {
 						m.HLE.UsaTextura = simbolo == "_glEnable"
@@ -1102,6 +1113,35 @@ func (m *Maquina) Llamar(simbolo string) error {
 					// llega a cero. Si el buffer está vacío, se completa desde
 					// el recurso real del bundle (cabecera TGA de 44 bytes).
 					anchoTex := m.Registros.R[3]
+					// El atlas default16x16 se sube antes de construir la
+					// fuente, así que su buffer llega a cero. Se rellena con
+					// los píxeles BGRA reales del TGA del bundle.
+					if anchoTex == 256 && alto == 256 {
+						if dst := m.Memoria.Rango(pixeles, 256*256*4); dst != nil {
+							vacio := true
+							for _, b := range dst {
+								if b != 0 {
+									vacio = false
+									break
+								}
+							}
+							if vacio {
+								for ruta, datos := range m.Recursos {
+									if !strings.HasSuffix(strings.ToLower(ruta), "default16x16.tga") || len(datos) < 18 {
+										continue
+									}
+									cab := 18 + int(datos[0])
+									w := int(binary.LittleEndian.Uint16(datos[12:14]))
+									h := int(binary.LittleEndian.Uint16(datos[14:16]))
+									if w == 256 && h == 256 && cab+256*256*4 <= len(datos) {
+										copy(dst, datos[cab:cab+256*256*4])
+										m.Diag.Evento("hle", "atlas de fuente subido desde default16x16.tga")
+									}
+									break
+								}
+							}
+						}
+					}
 					if pixeles != 0 && anchoTex != 0 && alto != 0 {
 						n := anchoTex * alto * 4
 						if src := m.Memoria.Rango(pixeles, n); src != nil {
@@ -1131,6 +1171,10 @@ func (m *Maquina) Llamar(simbolo string) error {
 								}
 							}
 						}
+					}
+					if m.HLE.FuenteTextura == 0 && m.Registros.R[3] == 256 && alto == 256 {
+						// Primera textura 256×256: el atlas default16x16.
+						m.HLE.FuenteTextura = m.HLE.TexturaActiva
 					}
 					m.HLE.guardarTextura(m.Registros.R[3], alto, formato, pixeles, m.Memoria)
 				case "_glTexSubImage2D":

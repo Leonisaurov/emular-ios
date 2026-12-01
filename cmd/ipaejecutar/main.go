@@ -382,7 +382,7 @@ func main() {
 					leerTextoPRUEBA(m.Memoria.Leer8, m.Registros.R[2]))
 				fmt.Printf("FONTMATR proy=[%v %v %v %v] mv=[%v %v %v %v %v %v %v %v]\n",
 					p[0], p[5], p[10], [2]float32{p[12], p[13]},
-					v[0], v[1], v[4], v[5], v[8], v[9], [2]float32{v[12], v[13]})
+					v[0], v[1], v[4], v[5], v[8], v[9], v[10], [2]float32{v[12], v[13]})
 			}
 		}
 		if haySondas || pc == 0x47F8 {

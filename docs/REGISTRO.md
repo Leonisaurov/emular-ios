@@ -8136,3 +8136,19 @@
   recursos y emita vértices.
 - Verificación: 7 paquetes ok; cinco gates ok (cdp-web-check necesitó
   recargar la página CDP, patrón ya observado).
+
+### 2026-12-02 10:00 — templateLoading alcanzado
+- Hecho: se localizó `templateLoading()` (0x6FC0C) como la función que
+  llama a `sio2ResourceOpen` (0x6FC64) y se comprobó que el HLE nunca la
+  invoca. Con un enganche experimental se ejecuta su IMP real y se llega
+  a `sio2ResourceOpen`. Se corrigieron además CMP.W, UXTB/SXTB/UXTH/SXTH
+  y `B<cond>.W`, que bloqueaban esa ruta.
+- Comando: `build/ipaejecutar.sio2listo2 web/ipa-ref/mm3freeipad.ipa 14000000`
+- Salida: `LOADTRACE ... pc=0x684B8 sio2=0x1417C0 win=0x141DD8 rec=0x1421D8`;
+  el render sigue con `framebuffer pixeles=0`, `glDrawArrays=0`.
+- Estado: **PENDIENTE**. `sio2ResourceOpen` recibe R0=0: la ventana HLE
+  no es la que `templateLoading` espera (doble indirección desde el global
+  0x8FE8C). La vía siguiente es reconstruir esa ventana con los campos que
+  sio2Init y sio2WindowInit dejan en el dispositivo.
+- Verificación: 7 paquetes ok; cinco gates ok (engine-check necesitó
+  reintento CDP, patrón ya observado).

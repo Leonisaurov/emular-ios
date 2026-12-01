@@ -1676,10 +1676,43 @@ func (m *Maquina) despacharCuadro() bool {
 	// Sólo la build iPad (mm3freeipad) llega a initWithCoder por el HLE;
 	// en la build iPhone anterior este parche desplaza el HUD del juego.
 	esIPad := m.Memoria.Leer32(0x81B44) == 0x819A0 && m.Memoria.Leer32(0x82094) == 0x24
+	if os.Getenv("IOS_TEMPLATELOAD") != "" && esIPad && m.HLE.VistaInicializada && m.HLE.Sio2Listo &&
+		m.Memoria.Leer32(0x8FE8C) != 0 && m.Memoria.Leer32(0x8FE8C) < m.Memoria.Tamano() {
+		sio2 := m.Memoria.Leer32(0x8FE8C)
+		if os.Getenv("IOS_RESINIT") != "" && uint64(sio2)+4 <= uint64(m.Memoria.Tamano()) {
+			// templateLoading hace: window = *sio2; resource = window->+0x1C0.
+			// sio2Init no dejó esa ventana inicializada en esta build.
+			ventana := m.Memoria.Leer32(sio2)
+			if ventana == 0 || uint64(ventana)+0x1C4 > uint64(m.Memoria.Tamano()) {
+				ventana = m.heap
+				for k := uint32(0); k < 0x400; k++ {
+					m.Memoria.Escribir8(ventana+k, 0)
+				}
+				m.heap += 0x400
+				m.Memoria.Escribir32(sio2, ventana)
+			}
+			if m.Memoria.Leer32(ventana+0x1C0) == 0 {
+				recurso := m.heap
+				for k := uint32(0); k < 0xEC; k++ {
+					m.Memoria.Escribir8(recurso+k, 0)
+				}
+				m.heap += 0xEC
+				m.Memoria.Escribir32(ventana+0x1C0, recurso)
+			}
+		}
+		if m.Memoria.Leer32(0x8FE8C+0x4) == 0 {
+			m.terminada = false
+			if m.iniciarEvento(0x6FC0D, 0, 0, 0, false) {
+				m.Diag.Evento("hle", "templateLoading real encolado")
+				return true
+			}
+		}
+	}
 	if esIPad && m.HLE.VistaInicializada &&
 		m.Memoria.Leer32(0x8FE8C) == 0 {
 		m.terminada = false
 		if m.iniciarEvento(0x707A1, 0, 0, 0, false) {
+			m.HLE.Sio2Pendiente = true
 			m.Diag.Evento("hle", "sio2Init real encolado")
 			return true
 		}

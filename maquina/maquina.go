@@ -721,6 +721,10 @@ func (m *Maquina) Paso() error {
 		err = m.CPU.Paso()
 	}
 	m.Pasos++
+	if m.HLE.Sio2Pendiente && !m.EventoActivo {
+		m.HLE.Sio2Pendiente = false
+		m.HLE.Sio2Listo = true
+	}
 	if err != nil {
 		m.UltimoError = err.Error()
 		m.Estado = core.Error

@@ -1284,13 +1284,17 @@ func decodificarThumb(palabra uint32) Instruccion {
 			operacion = OperacionORR
 		case 4:
 			operacion = OperacionEOR
+		case 13:
+			operacion = OperacionCMP // CMP.W con Rd=1111
+		case 8:
+			operacion = OperacionCMN
 		case 14:
 			operacion = OperacionRSB
 		default:
 			return noImplementada(4, "opcode de datos Thumb-2 inmediato no soportado")
 		}
 		rd := uint8((segunda >> 8) & 0xF)
-		if operacion == OperacionTST {
+		if operacion == OperacionTST || operacion == OperacionCMP || operacion == OperacionCMN {
 			rd = 0xF
 		}
 		bitI := uint32((primera >> 10) & 1)
@@ -1784,6 +1788,31 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Turno:           turno,
 			ActualizarFlags: true,
 			Valida:          true,
+		}
+	}
+
+	// Extensión de 16 bits (1011 0010 op Rm Rd): SXTH, SXTB, UXTH, UXTB.
+	if primera&0xFF00 == 0xB200 {
+		op := uint8((primera >> 6) & 0x3)
+		ancho := uint8(2)
+		conSigno := true
+		switch op {
+		case 1:
+			ancho = 1
+		case 2:
+			conSigno = false
+		case 3:
+			ancho, conSigno = 1, false
+		}
+		return Instruccion{
+			Operacion: OperacionExtender,
+			Tamano:    2,
+			Condicion: 0xE,
+			Rd:        uint8(primera & 0x7),
+			Rm:        uint8((primera >> 3) & 0x7),
+			Ancho:     ancho,
+			ConSigno:  conSigno,
+			Valida:    true,
 		}
 	}
 

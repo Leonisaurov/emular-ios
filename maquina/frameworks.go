@@ -107,6 +107,8 @@ type EstadoHLE struct {
 	Vista             string // clase con drawView/layoutSubviews (la vista OpenGL)
 	VistaObjeto       uint32 // instancia real de la vista
 	VistaInicializada bool   // initWithCoder real ya ejecutado
+	Sio2Listo         bool   // sio2Init terminó
+	Sio2Pendiente     bool   // sio2Init en curso
 	FrameAncho        uint32 // CGRect.size.width publicado por UIKit
 	FrameAlto         uint32 // CGRect.size.height publicado por UIKit
 	Cuadros           int    // cuadros entregados por el bucle de renderizado

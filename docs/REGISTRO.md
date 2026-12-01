@@ -7834,3 +7834,15 @@
   Mach-O armv7 (GOT con dirección 0x23409113 inválida) para que resuelva
   los símbolos y llegue a _glDrawArrays.
 - Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.
+
+### 2026-12-01 19:50 — mm3freeipad se queda en un bucle de _the_ball
+- Hecho: con BLX corregido, el GOT del iPad está bien parcheado
+  (UIApplicationMain/glClear -> trampolinas), pero el Motor llama a
+  `_the_ball` 399994 veces en 2 M pasos y no avanza a UIKit ni a GL
+  (`_objc_msgSend:1`, `GL=map[]`). Añadir un HLE que devuelva el cuerpo de
+  la bola no cambia el bucle: `CuerpoBola()` usa las constantes del IPA
+  v1.3 y no encuentra el objeto en esta build.
+- Estado: **PENDIENTE**. Siguiente vía: localizar el cuerpo de la bola en
+  mm3freeipad de forma genérica (inversa de masa > 1) antes de implementar
+  `_the_ball`.
+- Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.

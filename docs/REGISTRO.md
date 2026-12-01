@@ -7177,3 +7177,25 @@
   ese evento desde `Paso()` vuelve a dejar la web en `cuadros=1`. Siguiente
   vía: entregar el acelerómetro dentro del evento `drawView` (con el marco de
   la app ya montado) en vez de desde el bucle de pasos.
+
+### 2026-12-01 06:30 — El HUD sí se dibuja: es un quad de 1 píxel
+- Objetivo: averiguar por qué `sio2WidgetRender` no emitía ningún `glDrawArrays`.
+- **Corregida la medición**: sí emite. Con sonda en 0x3D1A8/0x3D21C y en
+  `glDrawArrays`, el widget llama `glDrawArrays(6, 0, 4)` con la proyección
+  2D correcta (`p0=0.005586592` = 2/358) sobre un VBO de 64 bytes.
+- **Causa del HUD invisible**: los vértices del widget son un quad unitario
+  ```
+  verts = [0 0, 0 1, 1 0, 0 1, 1 1, 1 0, 0 1, 1 0]
+  ```
+  y `sio2WidgetRender` sólo aplica `glTranslatef`/`glScalef` si el widget
+  tiene los bits 2 o 3 de `[widget+0x50]` (0x3D114-0x3D128). Con
+  `flags=0x1` salta ese bloque (`beq 0x3D184`) y el quad 0..1 se dibuja como
+  **un píxel** en la esquina con la ortho de píxeles (0..358, 0..247).
+- Comando: `IOS_DEBUG_GL=1 build/ipaejecutar … 11000000`; sonda `WIDGET`.
+- Salida: `WIDGET flags=0x1 tipo=1`; `WIDGETDRAW p0=0.005586592 len=64
+  vptr=0x0 vsize=2 uv=0x20 verts=[0 0 0 1 1 0 …] texlen=16384 texid=0x13`;
+  `HUD widgets=7 dibujos2D=0`.
+- Estado: **HUD diagnosticado**. Siguiente vía concreta: los flags del widget
+  los construye la app al parsear el recurso de UI; hay que ver qué línea de
+  `sio2` fija `+0x50` (bits 0x4/0x8) y por qué nuestro HLE no la aplica.
+  La interacción sigue pendiente y fuera de esta vía.

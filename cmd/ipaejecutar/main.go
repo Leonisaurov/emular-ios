@@ -312,6 +312,10 @@ func main() {
 		}
 		if pc == 0x3D0DC || pc == 0x1F438 {
 			widgets++
+			if widgets <= 3 {
+				fmt.Printf("WIDGET paso=%d pc=0x%X r0=0x%X flags=0x%X tipo=%d\n", i, pc,
+					m.Registros.R[0], m.Memoria.Leer32(m.Registros.R[0]+0x50), m.Registros.R[2]&0xFF)
+			}
 		}
 		if bolaCada > 0 && i%bolaCada == 0 {
 			if _, loc, cuerpo, okBola := m.CuerpoBola(); okBola {

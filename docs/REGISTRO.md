@@ -7472,3 +7472,25 @@
   no afectan al comportamiento por defecto ni a los gates.
 - Estado: interacción verificada, 7 tests y cuatro gates en verde. HUD aún
   no legible.
+
+### 2026-12-01 15:40 — Atlas de fuentes descodificado correctamente
+- **Corrección real**: el TGA `default16x16.tga` es el atlas de fuentes
+  (`sio2FontBuild` se llama 1 vez desde `templatePrintProgress`; el objeto
+  de fuente contiene "default16x16"). Su cabecera TGA es de **18 bytes**
+  (`idlen=0`, tipo=2, 256×256, 32 bpp), no 44: con offset 44 se obtenía un
+  magenta sólido; con offset 18 el canal alfa tiene 5687 ceros (glifos).
+  Implementado en `_glTexImage2D`: se lee `idlen` del byte 0, `w/h` de 12..15
+  y se copian exactamente `w*h*4` bytes desde `18+idlen`.
+- **Evidencia PNG** con `IOS_ORTHO=358x480` (ortho derivada del layout):
+  `/data/home/Develop/.tmp/hud-358x480.png` y el crop
+  `/data/home/Develop/.tmp/hud-crop.png` muestran **texto real en pantalla**
+  (fragmento legible «unan» procedente de las cadenas que la app pasa a
+  `FontPrint`: `"Accel:"`, `"Manic Marble 3 Free - v1.3"`, `"Accel:---"`).
+- **Pendiente**: el texto no aparece completo ni en su posición final; el
+  layout mezcla el transform del widget (`glTranslatef(-247,0,0)`) con el
+  del texto (`glTranslatef(5..141,350,0)`) y la ortho experimentada no lo
+  encuadra del todo. Los experimentos `IOS_ORTHO`/`IOS_VIEWPORT` siguen
+  env-gated y el comportamiento por defecto no cambia.
+- Comando: `env IOS_ORTHO=358x480 IOS_DUMP_PNG=… build/ipaejecutar …`.
+- Estado: atlas correcto y glifos visibles; interacción, 7 tests y cuatro
+  gates en verde. HUD aún no legible por completo.

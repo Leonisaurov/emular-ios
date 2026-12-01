@@ -1,6 +1,7 @@
 package maquina
 
 import (
+	"encoding/binary"
 	"fmt"
 	"math"
 	"os"
@@ -1057,7 +1058,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 					m.HLE.TexCoordPtr = m.Registros.R[3]
 					m.HLE.TexCoordBuffer = m.HLE.VBOActual
 				case "_glTexImage2D":
-					if os.Getenv("IOS_DUMP_TEX") != "" && m.HLE.TexturaActiva <= 2 {
+					if os.Getenv("IOS_DUMP_TEX") != "" && true {
 						spx := m.Registros.R[13]
 						pix := m.Memoria.Leer32(spx + 16)
 						fmt.Fprintf(os.Stderr, "TEXIMG paso=%d lr=0x%X id=%d w=%d h=%d pix=0x%X bytes=%02X%02X%02X%02X\n",
@@ -1090,11 +1091,20 @@ func (m *Maquina) Llamar(simbolo string) error {
 							}
 							if vacio {
 								for ruta, datos := range m.Recursos {
-									if strings.HasSuffix(strings.ToLower(ruta), ".tga") && len(datos) == int(n)+44 {
-										copy(src, datos[44:])
-										m.Diag.Evento("hle", "TGA decodificado desde bundle: "+ruta)
-										break
+									if !strings.HasSuffix(strings.ToLower(ruta), ".tga") || len(datos) < 18 {
+										continue
 									}
+									// TGA sin compresión: 18 bytes de cabecera más
+									// el ID (byte 0). El ancho/alto van en 12..15.
+									cabecera := 18 + int(datos[0])
+									tw := int(binary.LittleEndian.Uint16(datos[12:14]))
+									th := int(binary.LittleEndian.Uint16(datos[14:16]))
+									if tw != int(anchoTex) || th != int(alto) || cabecera+int(n) > len(datos) {
+										continue
+									}
+									copy(src, datos[cabecera:cabecera+int(n)])
+									m.Diag.Evento("hle", "TGA decodificado desde bundle: "+ruta)
+									break
 								}
 							}
 						}

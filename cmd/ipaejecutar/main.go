@@ -64,6 +64,7 @@ var (
 	widgets          int
 	puntos           int
 	fontprint        int
+	fontbuild        int
 	cargando         int
 	inicializaciones int
 	progreso         int
@@ -359,6 +360,14 @@ func main() {
 			cargando++
 		case 0xC2F0:
 			progreso++
+		case 0x34458:
+			fontbuild++
+			if fontbuild == 1 {
+				d := m.Registros.R[0]
+				for k := uint32(0); k < 0x40; k += 4 {
+					fmt.Printf("FONTOBJ +0x%X = 0x%X\n", k, m.Memoria.Leer32(d+k))
+				}
+			}
 		case 0x7EA8:
 			fontprint++
 			if fontprint <= 4 {
@@ -1132,6 +1141,7 @@ func main() {
 				math.Float32frombits(m.Memoria.Leer32(wa+8)))
 		}
 	}
+	fmt.Printf("FONT build=%d print=%d\n", fontbuild, fontprint)
 	fmt.Printf("TEX2D %v\n", m.HLE.Texturas2D)
 	fmt.Printf("HUD widgets=%d render_point=%d fontprint=%d cargando=%d progreso=%d init=%d dibujos2D=%d\n",
 		widgets, puntos, fontprint, cargando, progreso, inicializaciones, m.HLE.Dibujos2D)

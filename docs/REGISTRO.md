@@ -8364,3 +8364,17 @@
   width*height y el bucle termine; luego verificar retorno de
   templateLoading y activación de cuadros.
 - Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.
+
+### 2026-12-03 00:00 — centinela de EOF acorta el RLE pero aparece otro salto
+- Hecho: entregar 0xFF como cabecera cuando el stream está en EOF hace
+  que el paquete RLE cuente 128 repeticiones y el bucle avance; la
+  ejecución pasó de ~600k pasos a 6.4M y apareció un fallo distinto
+  (PC=0x188, datos). No se conservó: es un parche de síntoma, no de la
+  causa (el flag IOS_EOFSENT era experimental y se retiró).
+- Comando: `build/ipaejecutar.eofsent ... | grep pasos=`
+- Salida: `pasos=6415585 pc=0x00000188 ... error=instrucción no implementada`.
+- Estado: **PENDIENTE**. Siguiente vía: encontrar por qué el RLE lee
+  más allá del final del buffer (el TGA es RLE de 64x64 con 6869 bytes
+  de datos) y corregir el contador `sl` para que iguale width*height
+  exactamente en EOF.
+- Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.

@@ -7654,3 +7654,19 @@
   de «bola detenida») en vez de sustituir los campos a ciegas.
 - Verificación: 7 paquetes ok y los cinco gates en verde (`cdp-hud-check`
   metaPx=885).
+
+### 2026-12-01 09:30 — Nueva hipótesis: bola por debajo de la plataforma
+- Medición: en el cuadro bueno (~13,7 M) las transformaciones de objetos
+  tienen traslación z≈11,88; la bola está en z=7,27 y sigue cayendo
+  (`apoyada:false, v=4,32`). En el cuadro malo (~18 M) la bola se detiene en
+  z=7,36 (`apoyada:true, v=0`). Es decir, la bola descansa ~4,5 unidades
+  **por debajo** de la superficie de la plataforma, y la cámara de la app la
+  sigue hasta dentro de la madera.
+-Experimentos ya descartados: forzar los campos +0x140/+0x144/+0x138 de
+  0xCFFE30 con los valores medidos en el cuadro bueno no devuelve la vista
+  cenital; tampoco conservar la última velocidad ni valores fijos.
+- Estado: **PENDIENTE**. Siguiente vía: revisar el narrowphase/normal del
+  contacto bola/plataforma (manifold real en 0x157318) para que la bola se
+  apoye encima de la losa y no la atraviese; entonces la cámara debería
+  quedar cenital sin tocar sus campos a mano.
+- Verificación: 7 paquetes ok y los cinco gates en verde; árbol limpio.

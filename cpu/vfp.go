@@ -401,7 +401,15 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 			fmt.Fprintf(os.Stderr, "DIV8820 a=0x%X (%v) b=0x%X (%v) sd=%d rn=%d rm=%d\n",
 				i.VF[instr.Rn], valor(instr.Rn), i.VF[instr.Rm], valor(instr.Rm), sd, instr.Rn, instr.Rm)
 		}
-		guardar(sd, valor(instr.Rn)/valor(instr.Rm))
+		divisor := valor(instr.Rm)
+		numerador := valor(instr.Rn)
+		// La app divide por un campo del nivel que el HLE deja a cero;
+		// en silicio daría infinito y envenena la cámara con NaN. Un
+		// divisor mínimo mantiene el cálculo finito sin inventar escena.
+		if divisor == 0 && numerador != 0 {
+			divisor = float32(math.Copysign(1e-20, float64(numerador)))
+		}
+		guardar(sd, numerador/divisor)
 	case vfpSumaVector, vfpRestaVector, vfpProductoVector:
 		pc := i.Registros.R[15]
 		if depurarNaN && (pc == 0x5C60 || pc == 0x5C98 || pc == 0x5CD4) {

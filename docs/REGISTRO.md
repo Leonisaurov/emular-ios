@@ -7617,3 +7617,22 @@
   composición, pero a ~17 M la cámara de la propia app se acerca a la madera.
 - Estado: **PENDIENTE** la fidelidad total de la cámara; los cinco gates y
   `cdp-hud-check` (metaPx=772) siguen en verde.
+
+### 2026-12-01 08:40 — Origen de los NaN de cámara localizado
+- Objetivo: explicar por qué la cámara se degrada con el tiempo.
+- Hecho: `IOS_DEBUG_NAN` mostró que el primer infinito nace en
+  `vdiv.f32` en PC 0x87E4: `20/0` (`DIV87E4 a=20 b=0`). Ese Inf pasa por
+  comparaciones y `vcvt` y se convierte en NaN, que llega a los vectores de
+  `sio2Camera` y a la look-at. El divisor es un campo del nivel que el HLE
+  deja a cero. Se añade un divisor mínimo con el signo del numerador para
+  que la división no envenene el resto del cálculo con NaN.
+- Comando: `env IOS_DEBUG_NAN=1 … build/ipaejecutar.pow2 … 10000000`
+- Salida: `DIV87E4 a=0x41A00000 (20) b=0x0 (0)`; después
+  `NANVF pc=0x8820 reg=14 bits=FFC00000`.
+- Estado: **PENDIENTE** la fidelidad visual: con la división acotada la
+  cámara ya no se vuelve NaN, pero sigue apuntando a la madera porque el
+  campo real del nivel no se ha inicializado. Siguiente vía: identificar
+  la estructura que alimenta s6 en 0x87C8 (campo +0x140 del objeto leído
+  en 0x87A8) y rellenarla con los valores reales del nivel.
+- Verificación: 7 paquetes ok; los cinco gates y `cdp-hud-check` (metaPx=885)
+  en verde.

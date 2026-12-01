@@ -589,7 +589,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 			m.Registros.R[0] = receptor
 		}
 		m.Diag.Evento("hle", fmt.Sprintf("objc_msgSend %s %s -> 0x%X", clase, selector, m.Registros.R[0]))
-	case "_malloc", "__Znwm", "__Znam":
+	case "_malloc", "__Znwm", "__Znam", "__Znwj", "__Znaj":
 		// __Znwm/__Znam son operator new/new[] de C++: reciben el tamaño en
 		// R0 y devuelven un puntero. Sin manejador devolvían el propio
 		// tamaño como dirección y los constructores escribían en el código.

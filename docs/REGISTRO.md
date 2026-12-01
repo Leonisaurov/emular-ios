@@ -8454,3 +8454,21 @@
   `btDiscreteDynamicsWorld` y qué valor deja en `[sp,#0xb0]`; el patrón
   (bit 0 puesto) sugiere un puntero de función confundido con un objeto.
 - Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.
+
+### 2026-12-03 04:20 — el puntero basura viene del marco SJLJ del constructor
+- Objetivo: identificar quién escribe `0x3D943` en el slot del solver.
+- Hecho: `IOS_DEBUG_HLE` mostró que `__Znwm` sí está manejado y devuelve
+  punteros del heap (`r0=0x94`, `r0=0x178`). El valor `0x3D943` aparece como
+  tercer argumento de `__Unwind_SjLj_Register`, es decir, es la dirección
+  de limpieza que el *constructor hijo* guarda en su propio marco. El slot
+  `[sp,#0x1c]` del marco de btSoftRigid (0x411159C) queda pisado por ese
+  marco SJLJ: el hijo escribe por encima del llamador, señal de que algún
+  ajuste de SP (push.w/vpush/sub) del constructor no se aplica.
+- Comando: `env IOS_DEBUG_HLE=1 ... build/ipaejecutar.znwj ...
+  193500`
+- Salida: `HLE __Znwm pc=0x133760 r0=0x94 ...`;
+  `HLE __Unwind_SjLj_Register pc=0x1328F8 r0=0x4111680 ... r3=0x3D943`.
+- Estado: **PENDIENTE**. Siguiente vía: poner un watch de escritura sobre
+  0x411159C durante el constructor del solver y comprobar el SP de cada
+  instrucción del prólogo (push.w/vpush/sub) del hijo.
+- Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.

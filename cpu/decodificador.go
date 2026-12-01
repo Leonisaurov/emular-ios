@@ -936,6 +936,17 @@ func decodificarThumb(palabra uint32) Instruccion {
 		}
 	}
 
+	// VFP escalar de Thumb-2: las codificaciones son las mismas que en
+	// A32 pero repartidas en dos medias palabras. Se reconstruye la palabra
+	// (hw1<<16 | hw2) y se reutiliza el decodificador VFP existente.
+	if primera&0xFF00 == 0xEE00 || primera&0xFF00 == 0xEF00 {
+		if instr, ok := decodificarVFPEscalar((uint32(primera)<<16)|uint32(segunda), uint8(primera>>28)); ok {
+			instr.Tamano = 4
+			instr.SegundoHalfword = true
+			return instr
+		}
+	}
+
 	// ARM ARM DDI 0406, tabla 6.9: op1=11 y op2=1xxxxxx es instrucción de
 	// coprocesador (MCR/MRC/CDP). El número de coprocesador está en bits 11:8.
 	// Coprocesador Thumb-2 con prefijo 0xECxx/0xEDxx/0xEE/0xEF en hw1.

@@ -8183,3 +8183,18 @@
   `sio2Perspective` y `sio2LookAt` completen la matriz de cámara.
 - Verificación: 7 paquetes ok; cinco gates ok (cdp-web-check necesitó
   recargar la página CDP, patrón ya observado), HTTP 200.
+
+### 2026-12-02 13:00 — VFP escalar de Thumb-2 y Perspective
+- Hecho: ADD/SUB de 16 bits en forma de registro (I=0) y `tbh [pc,rX]`
+  estaban mal decodificados; corregidos, el render del iPad llega a
+  `_sio2Perspective` y ejecuta `vmov r0,s16` (antes `mcr/mrc p14`).
+  Se reutilizó `decodificarVFPEscalar` reconstruyendo la palabra Thumb
+  como `hw1<<16 | hw2`. Queda la aritmética VFP `vmul/vsub.f32` sobre
+  registros dobles, cuyo mapa de bits de Thumb-2 no coincide con el A32.
+- Comando: `build/ipaejecutar.vfpthumb web/ipa-ref/mm3freeipad.ipa 14000000`
+- Salida: `error ... simbolo=_sio2Perspective ...` en 0x6A59E;
+  `framebuffer pixeles=0`, `glDrawArrays=0`.
+- Estado: **PENDIENTE**. Siguiente vía: añadir el decodificador de
+  aritmética VFP escalar de Thumb-2 (0xFF07/0x8D16 = vmul.f32 d8,d7,d6)
+  para completar la matriz de cámara.
+- Verificación: 7 paquetes ok; cinco gates ok, HTTP 200.

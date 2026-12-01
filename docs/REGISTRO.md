@@ -7908,3 +7908,14 @@
 - Estado: **PENDIENTE**. Siguiente vía: identificar cómo se invoca
   `_the_ball` (¿SVC directo en código, no lazy?) antes de tocar nada más.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-01 22:30 — causa del spin-wait: retorno al stub, no al llamador
+- Hecho: traza de PC: `0x4046 mov r0,r4` -> `0x4048 pop.w {r4,r5,r6,r7,pc}`
+  -> `0x4000 b 0x70BAC` -> trampolina `_the_ball` (svc #1077) ->
+  `bx lr` -> `0x4046`. El PC apilado es 0x4000, la dirección del propio
+  stub, no la del llamador real. Por eso el HLE devuelve al stub y éste
+  vuelve a llamar a `_the_ball` indefinidamente.
+- Estado: **PENDIENTE**. Siguiente vía: al despachar un símbolo HLE desde
+  un stub Thumb, restaurar LR al llamador del stub (marco guardado), no
+  a la dirección del stub.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

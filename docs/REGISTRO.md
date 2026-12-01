@@ -7978,3 +7978,11 @@
   la inicialización se complete antes de entregar el evento de dibujo.
 - Estado: **PENDIENTE**.
 - Verificación: 7 paquetes ok y cinco gates en verde con v1.3.
+
+### 2026-12-02 00:30 — startAnimation encolado como llamada nativa tampoco basta
+- Hecho: encolar 0x5C31 con `LlamarNativoSinEvento` en un paso concreto
+  y dejar que el intérprete lo ejecute antes del despacho de cuadros no
+  cambia `drawView`: sigue sin glClear ni glDrawArrays. La inicialización
+  de sio2 depende de más estado que el simple hecho de ejecutar IMP.
+- Estado: **PENDIENTE**; se retiró el experimento.
+- Verificación: 7 paquetes ok y cinco gates en verde con v1.3.

@@ -7448,3 +7448,27 @@
   cuatro gates en verde. Siguiente vía: implementar la decodificación de la
   imagen por defecto en la ruta de `sio2ImageGenId` (0x338E8), que es la que
   hoy deja el buffer a cero.
+
+### 2026-12-01 15:00 — Avance parcial del HUD: geometría dentro, textura falla
+- Implementado en `_glTexImage2D`: si el buffer de textura está a cero, se
+  completa desde el recurso TGA real del bundle (cabecera de 44 bytes).
+  Salida: `TEX1 … noCeros=256448/262144` (antes `0/262144`). El cuadro
+  canónico NO cambia (`21707/0xF73B2F882E632B97`).
+- Derivado el mapeo 2D de las llamadas reales: la app usa origen
+  arriba-derecha (x negativa) y un layout de ~480 de alto, mientras su
+  ortho emulada era `(0,358,0,247)`. Con `IOS_ORTHO=358x480` (ortho
+  `(-358,0,0,480)`) y viewport por defecto:
+  ```
+  D2 traslacion=[-242 350] proy=[0.005586592 0.004166667 1 -1]
+  x_ndc≈-0.31  y_ndc≈+0.43   → dentro de la pantalla
+  framebuffer pixeles=29106 trama=0x5DF4836760688090
+  ```
+  Aparece una **línea magenta** en pantalla: la geometría del HUD ya cae
+  dentro, pero la textura enlazada es `default16x16.tga`, un fallback
+  magenta (255,1,255,255), no un atlas de fuentes.
+- Conclusión: la posición ya se resolvió; falta que la app cargue/genere su
+  atlas de fuentes (no hay ningún recurso del bundle de 256×256 salvo el
+  fallback). Los experimentos `IOS_ORTHO`/`IOS_VIEWPORT` siguen env-gated y
+  no afectan al comportamiento por defecto ni a los gates.
+- Estado: interacción verificada, 7 tests y cuatro gates en verde. HUD aún
+  no legible.

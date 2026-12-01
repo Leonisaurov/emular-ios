@@ -1073,6 +1073,32 @@ func (m *Maquina) Llamar(simbolo string) error {
 					alto := m.Memoria.Leer32(sp)
 					formato := m.Memoria.Leer32(sp + 8)
 					pixeles := m.Memoria.Leer32(sp + 16)
+					// La app reserva el buffer de la textura pero no siempre
+					// ejecuta su decodificador de TGA: el atlas de la fuente
+					// llega a cero. Si el buffer está vacío, se completa desde
+					// el recurso real del bundle (cabecera TGA de 44 bytes).
+					anchoTex := m.Registros.R[3]
+					if pixeles != 0 && anchoTex != 0 && alto != 0 {
+						n := anchoTex * alto * 4
+						if src := m.Memoria.Rango(pixeles, n); src != nil {
+							vacio := true
+							for _, b := range src {
+								if b != 0 {
+									vacio = false
+									break
+								}
+							}
+							if vacio {
+								for ruta, datos := range m.Recursos {
+									if strings.HasSuffix(strings.ToLower(ruta), ".tga") && len(datos) == int(n)+44 {
+										copy(src, datos[44:])
+										m.Diag.Evento("hle", "TGA decodificado desde bundle: "+ruta)
+										break
+									}
+								}
+							}
+						}
+					}
 					m.HLE.guardarTextura(m.Registros.R[3], alto, formato, pixeles, m.Memoria)
 				case "_glTexSubImage2D":
 					if os.Getenv("IOS_DUMP_TEX") != "" {

@@ -7813,3 +7813,13 @@
 - Estado: **PENDIENTE**. Es el mejor candidato por ser armv7 y del mismo
   juego; la vía es ajustar dyld/entrada para esta build iPad.
 - Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.
+
+### 2026-12-01 19:00 — mm3freeipad: pop {...,pc} saca 0
+- Hecho: traza de arranque armv7: paso 63 pc=0x4048 (`pop {r4,r5,r6,r7,pc}`),
+  paso 64 pc=0. El valor apilado para PC es 0, no la dirección de retorno
+  Thumb. Las llamadas `blx #0x71038` (dispatch dyld) dejan LR=0x4047 en vez
+  de devolver al llamador con el marco correcto.
+- Se probó devolver 0 para símbolos HLE desconocidos; no cambia el resultado.
+- Estado: **PENDIENTE**. Siguiente vía: corregir la restauración de LR/PC en
+  `BLX inmediato` de Thumb-2 para esta build (sin tocar el IPA v1.3).
+- Verificación: 7 paquetes ok y los cinco gates en verde con v1.3.

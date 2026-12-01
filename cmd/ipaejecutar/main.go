@@ -62,6 +62,8 @@ var (
 	roturasVistas int
 	bolaCada      int
 	widgets       int
+	puntos        int
+	fontprint     int
 	acelPaso      int
 	acelEnX       float32
 	giroEn        bool
@@ -1087,7 +1089,7 @@ func main() {
 				math.Float32frombits(m.Memoria.Leer32(wa+8)))
 		}
 	}
-	fmt.Printf("HUD widgets=%d dibujos2D=%d\n", widgets, m.HLE.Dibujos2D)
+	fmt.Printf("HUD widgets=%d render_point=%d fontprint=%d dibujos2D=%d\n", widgets, puntos, fontprint, m.HLE.Dibujos2D)
 	fmt.Printf("PARTIDA aff70=%d affe0=%d tiempo=%d\n",
 		m.Memoria.Leer32(0xAFF70), m.Memoria.Leer32(0xAFFE0), m.Memoria.Leer32(0xAFFBC))
 	fmt.Printf("ACEL eventoscb=%d bucle=%d temporizador=%q\n", m.HLE.EventosAcel, m.HLE.EventosBucle, m.HLE.Temporizador)

@@ -7199,3 +7199,27 @@
   los construye la app al parsear el recurso de UI; hay que ver qué línea de
   `sio2` fija `+0x50` (bits 0x4/0x8) y por qué nuestro HLE no la aplica.
   La interacción sigue pendiente y fuera de esta vía.
+
+### 2026-12-01 07:20 — HUD y entrega del acelerómetro: lo medido hoy
+- **El HUD de Time/Goal no lo dibuja ningún widget**: con sondas separadas,
+  `sio2WidgetRender` se llama 7 veces (son `menu_WIDGET`/`touch_WIDGET`) y
+  dibuja un quad unitario porque sus flags son `0x1` (sin los bits 0x4/0x8 de
+  posición/escala, que `sio2WidgetInit` no activa: hace `orr #1` y nada más).
+  Pero el texto del HUD usa otra ruta: `FontPrint` (0x7EA8) **no se llama ni
+  una vez** y `_render_point` (0x1F438) tampoco. Es decir, la app no llega a
+  pedir el texto, no es que se pierda al pintar.
+- **Entrega del acelerómetro por otras dos vías, ambas descartadas por
+  medición**:
+  1. `IOS_EVENT_SCOPES=1` + `IOS_ACEL_NESTED=1` (evento anidado dentro de
+     `drawView`): `framebuffer pixeles=0` en todas las combinaciones.
+  2. Llamada nativa síncrona de 4 argumentos
+     (`llamarNativo4SinEvento`, sin pila de eventos): un solo callback
+     (`eventoscb=1`) y la bola deja de localizarse; la app queda rota.
+  Software revertido a `git checkout`, sin dejar restos.
+- Comando: `IOS_EVENT_SCOPES=1 IOS_ACEL_NESTED=1 IOS_ACEL_HLE=1 …`;
+  `build/ipaejecutar` con sondas `WIDGET`/`FONTPRINT`.
+- Salida: `framebuffer pixeles=0`; `HUD widgets=7 render_point=0 fontprint=0
+  dibujos2D=0`; `WIDGET flags=0x1 tipo=1`.
+- Estado: árbol en el último estado verde (commit `9a522f3`) con los tests y
+  los cuatro gates en verde. La interacción sigue sin resolverse y el HUD no
+  se pide desde la app.

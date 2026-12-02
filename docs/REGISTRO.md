@@ -9093,3 +9093,23 @@
   delta de tiempo es correcto, debería decrecer). Sólo entonces revisar
   `sio2ResourceRender` y el framebuffer.
 - Instrumentación VFP retirada; `go test -p 1 ./...` ok en 7 paquetes.
+
+### 2026-12-02 06:20 — no hay STR/LDR enteros a 0x8FEA0; el -30.0 llega por VFP
+- Objetivo: hallar la instrucción que pone -30.0 y 0 en `_splash_time`.
+- Hecho: `IOS_SPLASHSTR=1` instrumentando `ejecutarMemoria` para toda
+  dirección calculada igual a 0x8FEA0 produjo **cero** líneas `SPLASHSTR`
+  en 16 M pasos: no hay `str`/`ldr` de enteros a esa dirección. por tanto
+  los accesos son exclusivamente VFP. La instrumentación anterior
+  `IOS_SPLASHDBG` sólo atrapó un `vstr` (0x6FA52, 3.0) y varios `vldr`,
+  uno de ellos con `0xC3F00000` (-30.0). El valor inicial en el binario es
+  `0x40400000` (3.0), así que el -30.0 se genera en ejecución; como no
+  aparece ningún `vstr` simple hacia 0x8FEA0, la escritura debe ir por la
+  ruta de doble precisión (`vfpGuardarDoble`, 8 bytes) que la sonda no
+  cubría, o por un `vstm` con base 0x8FEA0.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_SPLASHSTR=1 IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1 build/ipaejecutar.splashstr web/ipa-ref/mm3freeipad.ipa 16000000`
+- Salida: `grep -c '^SPLASHSTR'` → 0.
+- Estado: **PENDIENTE**. Siguiente vía: ampliar la sonda VFP al caso
+  `vfpCargarDoble/vfpGuardarDoble` y a `vfpCargarMultiple/vfpGuardarMultiple`
+  en `cpu/vfp.go`, y repetir. Mientras tanto, el objetivo sigue sin
+  cumplirse: no hay imagen legible ni jugabilidad del IPA nuevo.
+- Instrumentación retirada; `go test -p 1 ./...` ok en 7 paquetes.

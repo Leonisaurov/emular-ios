@@ -9189,3 +9189,35 @@
   corrida y con número de paso, para correlacionar la rotación con la
   escritura final de `0x401580`.
 - Instrumentación retirada; `go test -p 1 ./...` ok en 7 paquetes.
+
+### 2026-12-02 07:30 — el 0x401610/0x401600 del par es writeback legítimo
+- Objetivo: correlacionar la copia del array de pares con el watchpoint.
+- Hecho: con `IOS_PAIRCORR=1` e `IOS_WATCH_ADDR=0x401580` en la misma
+  corrida se obtuvo la correspondencia exacta (la sonda usa un contador de
+  paso propio, desplazado +7 respecto al del arnés):
+  `PAIRCORR paso=16053567 arr=0x4014E0 idx=0xA r8=0x120 dest=0x401580
+  src=0x401600 Antes=[003F3FD0 00420EE0] DespuesFuente=[004003D0 003F4760]`
+  contra
+  `WATCH paso=16053560 ... dir=0x401580 de=0x3F3FD0 a=0x401610 r0=0x401610 r1=0x3F4760 r2=0x43AB90`.
+  La fuente contiene `0x4003D0`, pero el primer registro copiado es
+  `0x401610 = 0x401600 + 0x10`. La instrucción en `0x2BAC0` es
+  `LDMIA r0!, {r0,r1,r2,r3}` (`0xC80F`, 16 bits, con writeback): al tener
+  la base dentro de la lista, ARM hace que el writeback prevalezca sobre
+  el valor cargado en r0. Por tanto **no es un bug del decodificador**:
+  el emulador reproduce el comportamiento arquitectural correcto, y el
+  `stm.w` de `0x2BAC2` copia legítimamente `0x401610` (y después
+  `0x401600`) como `m_pProxy0`.
+- Esto descarta también la hipótesis de que una decodificación errónea
+  inventara el vptr. El desajuste está en los datos que el propio juego
+  guarda en el array de pares: `pair(0x401580) → 0x401600 → 0x4003D0 →
+  0x3F3CE0 → vtable(0x80A38)`, donde el nivel extra `0x3F3CE0` es el
+  `btCollisionObject` real y `0x4003D0` actúa como proxy/wrapper.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_PAIRCORR=1 IOS_WATCH_ADDR=0x401580 IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1 build/ipaejecutar.paircorr web/ipa-ref/mm3freeipad.ipa 17000000`
+- Estado: **PENDIENTE**. No se ha parcheado nada —el objetivo sigue sin
+  cumplirse—. Siguiente vía: no insistir en el array de pares (el
+  comportamiento es arquitecturalmente correcto) sino averiguar por qué
+  el vptr efectivo que `needsCollision` encuentra es `0x3F3CE0` (un
+  objeto) en vez de `0x80A38` (la vtable): seguir la inicialización del
+  `btCollisionObject` en `0x4003D0`, que el watchpoint atribuyó al
+  constructor de `btBroadphaseProxy`.
+- Instrumentación y test temporal retirados; `go test -p 1 ./...` ok en 7 paquetes.

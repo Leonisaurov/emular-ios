@@ -9581,3 +9581,26 @@
   limpio reconstruido (`a42e6a8`). `go test -p 1 ./...` ok en 7 paquetes;
   `cdp-check` y `engine-check` ok. Objetivo no cumplido: sin imagen
   legible ni jugabilidad del IPA nuevo.
+
+### 2026-12-02 13:40 — corrección: render sí arranca, pero se corta al cerrar el evento
+- Objetivo: localizar dónde se pierde el salto al IMP de `ES1Renderer render`.
+- Hecho: dos diagnósticos anteriores eran erróneos: la traza de PCs estaba
+  dentro del `case SVC`, no al inicio de `Paso()`. Con la traza en el sitio
+  correcto se ve la cadena completa y el inicio real del render:
+  `SALTODBG fija r15=0x6255`,
+  `SALTODBG pc=0x6254 r15=0x6255 thumb=true`,
+  `pc=0x6256`, `0x6258`, `0x625A`, `0x625C`, `0x625E`.
+  Es decir, `ES1Renderer render` **sí se ejecuta** en wasm. Pero el PC no
+  pasa de 0x625E: no aparece ningún PC 0x63xx, ni 0x6EE24
+  (`templateRender`), ni 0x67A25 (`sio2ResourceRender`). El evento
+  `drawView:` se cierra y restaura el marco poco después de entrar al IMP,
+  cortando el render. No se ha tocado la restauración de eventos: es
+  compartida con la v1.3 y no hay evidencia para un cambio seguro.
+- Comando: wasm instrumentado con `SALTODBG` al inicio de `cpu.Paso()` y
+  captura CDP en `?ipa=mm3freeipad`.
+- Salida: PC hasta 0x625E; cero PCs 0x63xx/0x6EE24/0x67A25; estado final
+  `pasos=13000414, pixeles=0, trama=4F2D9F141EEDA325`.
+- Estado: **BLOQUEADO EN ESTE FRENTE**. Instrumentación retirada, wasm
+  limpio reconstruido (`df5fb0d`). `go test -p 1 ./...` ok en 7 paquetes;
+  `cdp-check` y `engine-check` ok. Objetivo no cumplido: sin imagen legible
+  ni jugabilidad del IPA nuevo.

@@ -9945,3 +9945,18 @@
 - Siguiente vía: no insistir en UV; atacar el transform de cámara que sale
   de `update_camera` con los campos `rb+0x140/+0x144` a cero y su relleno
   en `update_physics`.
+
+### 2026-12-03 — rellenar rb+0x140/+0x144 con gravedad: descartado
+- Objetivo: corregir la división de `update_camera` (0x6BC20/0x6BC24)
+  suministrando el vector de gravedad del dispositivo en los campos del
+  cuerpo rígido que `update_physics` deja a cero.
+- Hecho: al escribir `-9.8` en `rb+0x140/+0x144/+0x148` mientras estén a 0,
+  la Y sigue en `4.05e19`, la X pasa a `3.05e18` y el framebuffer baja a
+  101671 px (antes 59127, con escena reconocible). Hipótesis descartada y
+  revertida: esos campos no son un vector de gravedad que la app lea como
+  tal, o su inicialización ocurre en otra ruta.
+- Estado: wasm reconstruido; gate del iPad 59127 px / 101 triángulos,
+  `go test -p 1 ./...` ok en 7 paquetes.
+- Siguiente vía: abandonar los parches de gravedad y capturar la primera
+  llamada a `update_camera` con `s6=0` para decidir si el divisor debe ser
+  un valor de dispositivo concreto o si la app espera un framing distinto.

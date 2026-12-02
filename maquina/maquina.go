@@ -1116,10 +1116,47 @@ func (m *Maquina) atenderSVC(numero uint32) {
 	}
 	if numero == svcSwap {
 		ventana := m.Registros.R[0]
-		if uint64(ventana)+0x24 <= uint64(m.Memoria.Tamano()) {
-			m.Memoria.Escribir32(ventana+0x20, uint32(m.Pasos/1000))
+		if uint64(ventana)+0x30 <= uint64(m.Memoria.Tamano()) {
+			ahora := uint32(m.Pasos / 1000)
+			anterior := m.Memoria.Leer32(ventana + 0x24)
+			m.Memoria.Escribir32(ventana+0x20, ahora)
+			if anterior != 0 {
+				// sio2WindowSwapBuffers calcula el delta entre lecturas de
+				// sio2GetElapsedTime y lo guarda como float en +0x30;
+				// templateRender lo resta de _splash_time. El HLE sólo
+				// escribía +0x20, dejando el delta a cero para siempre.
+				delta := float32(ahora - anterior)
+				if delta < 1 {
+					delta = 1
+				}
+				bits := math.Float32bits(delta)
+				m.Memoria.Escribir32(ventana+0x30, bits)
+				m.Memoria.Escribir32(ventana+0x34, bits)
+			}
+			m.Memoria.Escribir32(ventana+0x24, ahora)
 		}
 		m.Registros.R[0] = 0
+		return
+	}
+	if numero == svcStringCmp {
+		a, b := m.Registros.R[0], m.Registros.R[1]
+		resultado := uint32(0)
+		tope := m.Memoria.Tamano()
+		for k := uint32(0); k < 4096; k++ {
+			if uint64(a)+uint64(k) >= uint64(tope) || uint64(b)+uint64(k) >= uint64(tope) {
+				resultado = 1
+				break
+			}
+			va, vb := m.Memoria.Leer8(a+k), m.Memoria.Leer8(b+k)
+			if va != vb {
+				resultado = 1
+				break
+			}
+			if va == 0 {
+				break
+			}
+		}
+		m.Registros.R[0] = resultado
 		return
 	}
 	if numero == svcFopenDirect {

@@ -99,6 +99,7 @@ const svcOvInfo uint32 = 0x307
 const svcElapsed uint32 = 0x1E
 const svcFopenDirect uint32 = 0x1F
 const svcSwap uint32 = 0x20
+const svcStringCmp uint32 = 0x21
 
 // Resolver aplica la tabla dyld del cargador a los símbolos undefined de la
 // imagen. Cada resolución se registra como evento observable, incluidos los
@@ -270,6 +271,17 @@ func (m *Maquina) Resolver() {
 		dir := uint32(0x60DD4)
 		if m.Memoria.Leer16(dir) == 0xB580 && m.Memoria.Leer16(dir+2) == 0xAF00 {
 			m.Memoria.Escribir16(dir, 0xDF00|uint16(svcFopenDirect))
+			m.Memoria.Escribir16(dir+2, 0x4770)
+		}
+	}
+	if m.Memoria.Tamano() > 0x110000 {
+		// sio2StringCmp compara dos cadenas C terminadas en NUL. En la build
+		// iPad su bucle Thumb se reentraba por la trampolina de _memcmp y
+		// el intérprete se quedaba atrapado; se atiende como servicio HLE
+		// con la misma semántica (0 si son iguales, 1 si difieren).
+		dir := uint32(0x689F8)
+		if m.Memoria.Leer16(dir) == 0xB5F0 && m.Memoria.Leer16(dir+2) == 0xAF00 {
+			m.Memoria.Escribir16(dir, 0xDF00|uint16(svcStringCmp))
 			m.Memoria.Escribir16(dir+2, 0x4770)
 		}
 	}

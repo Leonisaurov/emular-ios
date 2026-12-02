@@ -547,6 +547,15 @@
     var botonRef = el("btn-cargar-ipa-ref");
     var botonIr = el("btn-ir-ipa");
     var ipaCargada = false;
+    // La build iPad se conduce con el bucle de eventos del arnés nativo; la
+    // build anterior conserva su ruta Ejecutar canónica y sus gates.
+    var ipaModo = new URLSearchParams(location.search).get("ipa") === "mm3freeipad";
+    function avanzarIPA(n) {
+      if (ipaModo && motor && typeof motor.ejecutarIPA === "function") {
+        return motor.ejecutarIPA(n);
+      }
+      return motor.ejecutar(n);
+    }
 
     function instalarIPA(buffer, nombre) {
       if (!motor) { setText("ipa-estado", "motor no listo"); return; }
@@ -620,15 +629,16 @@
       // Se avanza más allá del primer cuadro: la app dibuja primero el fondo
       // del menú y sólo después la escena del nivel. Parar en el primer
       // cuadro dejaba la pantalla con el fondo y sin mundo 3D.
-      for (var lote = 1; lote <= 14; lote++) {
-        var texto = motor.ejecutar(1000000);
+      var lotes = ipaModo ? 20 : 14;
+      for (var lote = 1; lote <= lotes; lote++) {
+        var texto = avanzarIPA(1000000);
         if (typeof texto !== "string" || texto.indexOf("error:") === 0) {
           fallar(texto || "ejecución sin respuesta");
           return;
         }
         aplicarEstado(texto);
         if (progreso) progreso.value = lote;
-        setText("ipa-estado", "lote " + lote + "/14 · " + (estado.pasos || 0) + " pasos");
+        setText("ipa-estado", "lote " + lote + "/" + lotes + " · " + (estado.pasos || 0) + " pasos");
         logLine("IPA", "lote " + lote + " ejecutado");
 
         await new Promise(function (resolver) { requestAnimationFrame(resolver); });
@@ -648,7 +658,7 @@
       if (!motor || !ipaCargada || motorOcupado) return;
       motorOcupado = true;
       try {
-        aplicarEstado(motor.ejecutar(1000000));
+        aplicarEstado(avanzarIPA(1000000));
         logLine("IPA", "avance 1M · " + (estado.pasos || 0) + " pasos");
       } finally { motorOcupado = false; }
     });
@@ -710,7 +720,7 @@
         // Avanzar hasta que la escena del juego esté dibujada y la bola
         // apoyada: antes de ahí la app sigue en el fondo del menú.
         for (var lote = 0; lote < 16; lote++) {
-          aplicarEstado(motor.ejecutar(1000000));
+          aplicarEstado(avanzarIPA(1000000));
           var fis = null;
           try { fis = motor.fisica ? JSON.parse(motor.fisica()) : null; } catch (e) { fis = null; }
           if (estado && estado.pasos >= 14000000 && stateCheck(fis)) break;

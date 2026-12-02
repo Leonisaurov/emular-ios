@@ -24,8 +24,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+class ServidorReutilizable(socketserver.TCPServer):
+    # Permite reenlazar el puerto justo después de un reinicio, cuando aún
+    # quedan conexiones en TIME-WAIT (TCPServer no lo habilita por defecto).
+    allow_reuse_address = True
+
+
 if __name__ == "__main__":
     handler = functools.partial(Handler, directory=DIRECTORY)
-    with socketserver.TCPServer(("0.0.0.0", PORT), handler) as httpd:
+    with ServidorReutilizable(("0.0.0.0", PORT), handler) as httpd:
         print(f"serving {DIRECTORY} on http://127.0.0.1:{PORT} (COOP/COEP)", flush=True)
         httpd.serve_forever()

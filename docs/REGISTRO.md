@@ -9685,3 +9685,50 @@
   toques llegan en `?ipa=mm3freeipad`, con los gates de la v1.3 verdes.
 - Instrumentación temporal retirada; wasm limpio; `go test -p 1 ./...`
   ok en 7 paquetes; `cdp-check` y `engine-check` ok.
+
+### 2026-12-02 — reanudación: reloj de ventana y comparador de cadenas
+- Objetivo: seguir el frente de `FinalizarEvento` y conseguir imagen del IPA iPad.
+- Hallazgo 1 (causa real del framebuffer vacío): el HLE `svcSwap` sustituía
+  `sio2WindowSwapBuffers` pero sólo escribía `SIO2window+0x20` (marca de
+  tiempo). El desensamblado real de `0x6AFD4` muestra `vstr s14,[r4,#0x30]`
+  en `0x6B03C`: la función escribe el delta entre dos lecturas de
+  `sio2GetElapsedTime` en `+0x30`. `templateRender` lee ese campo en
+  `0x6EE3C` y `0x6FA4A` y lo resta de `_splash_time`; con delta=0 el splash
+  nunca terminaba y `sio2ResourceRender` no se alcanzaba. El watchpoint
+  (`IOS_SWAPDBG`) mostró 5 llamadas con `+30=0x0` antes del fix y
+  `+30=0x46683400` después.
+- Fix 1: `svcSwap` escribe `+0x20`, `+0x24`, `+0x30` y `+0x34` con el delta
+  float y la marca anterior. Comando:
+  `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1 build/ipaejecutar.final web/ipa-ref/mm3freeipad.ipa 20000000`
+  Salida: `framebuffer pixeles=1018 trama=0xA110F6AED60B37B9`,
+  `CUADRO llamadas=51 triangulos=48`, `SPLASH tiempo=0`, `tiempo=334`.
+- Hallazgo 2: a 17,99 M pasos el intérprete entraba en bucle en
+  `_sio2StringCmp` (`0x689F8`) con `r1` apuntando a cadenas válidas de
+  `__cstring`; la trampolina de `_memcmp` reentraba el bucle y `r2` no
+  avanzaba. Fix 2: servicio HLE `svcStringCmp` con la semántica real de
+  strcmp (0 iguales, 1 distintos), parcheando el prólogo Thumb de `0x689F8`.
+  Salida: la corrida llega a 20 M y 60 M pasos sin el bucle.
+- Hallazgo 3: `-[ES1Renderer render]` (`0x6254`) sí se ejecuta (traza
+  `MPASO` de `0x6255` a `0x6294`) y el callback de `SIO2window+0x40` pasa de
+  `templateLoading` (`0x6FC0D`) a `templateRender` (`0x6EE25`) en el paso
+  15.051.437. `templateRender` se alcanza 8 veces y `sio2ResourceRender`
+  (`0x67A24`) 6 veces. Sin embargo sólo se rasterizan quads de la fuente
+  2D: `DRAWDBG` muestra `n=4`, `modo=6`, VBO 15488, x/y en NDC; no aparece
+  ningún dibujo de geometría 3D (`planos=0`, 1018 píxeles sobre 320x480).
+- Estado web: `cdp-web-check.mjs` con `?ipa=mm3freeipad` llega a 15,17 M
+  pasos y se detiene con `error="instrucción no implementada"`, PC `0x1488`
+  en modo A32 (cabecera del Mach-O), tras entregar el callback
+  `accelerometer:didAccelerate:`. Se añadió `ejecutarIPA`, bucle equivalente
+  al del arnés nativo, y 20 lotes para la build iPad; la v1.3 conserva
+  `Ejecutar` y sus gates. Comandos verificados:
+  `go test -p 1 ./...` → ok en 7 paquetes; `cdp-web-check.mjs` (default) →
+  `"ok": true` con 29215 px y 230 triángulos; `engine-check.mjs` →
+  `"ok": true`; `cdp-check.mjs` → `"ok": true`.
+- **BLOQUEADO EN ESTE FRENTE**: queda la escena 3D del IPA iPad y el salto
+  a `__TEXT` en wasm tras el evento del acelerómetro. Objetivo aún no
+  cumplido: imagen legible real y jugabilidad del IPA nuevo (en nativo hay
+  1018 px de HUD, en web 0 px). Siguiente vía concreta: instrumentar
+  `DespacharEventoTemporizador` para capturar el `continuacion.pc` que
+  queda en `0x1488` en wasm, y comparar la lista de objetos de
+  `sio2ResourceOpen` entre la v1.3 y la build iPad para explicar por qué
+  esta última no emite geometría 3D. No se ha inyectado estado de juego.

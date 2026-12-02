@@ -198,6 +198,35 @@ func main() {
 		}
 		return estado()
 	}))
+	// ejecutarIPA avanza con el mismo bucle que el arnés nativo: la máquina
+	// ejecuta pasos y cierra los eventos UIKit en su punto de retorno. El
+	// bucle genérico Ejecutar se reserva para las demos y la build anterior.
+	motor.Set("ejecutarIPA", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		n := 1000000
+		if len(args) > 0 {
+			n = args[0].Int()
+		}
+		if n < 1 {
+			n = 1
+		}
+		if n > 1000000 {
+			n = 1000000
+		}
+		for k := 0; k < n; k++ {
+			if err := maq.Paso(); err != nil {
+				return "error: " + err.Error() + "\n" + estado()
+			}
+			if maq.Terminada() {
+				if maq.EventoActivo && maq.EnStubEvento() {
+					maq.FinalizarEvento()
+				}
+				if !maq.DespacharEventoUI() {
+					break
+				}
+			}
+		}
+		return estado()
+	}))
 	// trama entrega el framebuffer completo (RGBA) para pintarlo en la
 	// pantalla del teléfono del propio launcher, no en un canvas aparte.
 	motor.Set("trama", js.FuncOf(func(this js.Value, args []js.Value) interface{} {

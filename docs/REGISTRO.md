@@ -8998,3 +8998,41 @@
 - Verificación: `go test -p 1 ./...` ok en 7 paquetes; `cdp-check` ok;
   `engine-check` ok. Instrumentación temporal retirada; se conserva sólo el
   fix condicionado del temporizador.
+
+### 2026-12-02 05:40 — el FAULT de btRigidBody: un vptr que apunta a datos
+- Objetivo: explicar el `FAULT pc=0x80A40 simbolo=__ZTV11btRigidBody` que
+  aparece con los flags de la web (`IOS_WELCOME=1 IOS_RELOJ=1
+  IOS_VFP_DOUBLE=1`).
+- Hecho: la traza de `ultimo[]` mostró `pc=0x12D94 op=0xE00B4798` y después
+  `pc=0x80A38 op=0x0002EABD`: el salto indirecto está en
+  `btCollisionDispatcher::needsCollision`, `0x12D94: blx r3`. Con
+  `IOS_VPTRDBG=1` se capturó el estado exacto de esa instrucción:
+  `r0=0x4003D0 vptr=0x3F3CE0 slot=0x80A38 lr=0x12B3B`, y el volcado del
+  objeto y del supuesto vptr:
+  `vols=003F3CE0 FFFD0002 00000000 00000001 ... vt=00080A38 BF800000
+  0411139C 00082390 ... 3F800000`.
+  El `vt` contiene floats (`0xBF800000` = -1.0, `0x3F800000` = 1.0): no es
+  una vtable, sino datos. `0x80A38` es `__ZTV11btRigidBody + 8`, es decir
+  el puntero a la vtable, no un método. Al ejecutar `blx r3` con un valor
+  par, el intérprete conmuta a A32 y empieza a ejecutar la vtable como
+  código, de ahí el FAULT en `0x80A40`.
+- El watchpoint de `0x4003D0` localizó quién escribió ese vptr:
+  `WATCH paso=14960347 pc=0x1EDF2 ... dir=0x4003D0 de=0x0 a=0x3F3CE0
+  r3=0x3F3CE0 r4=0x4003D0 ... simbolo=_malloc`. Ese PC es
+  `__ZN17btBroadphaseProxyC2ERK9btVector3S2_PvssS3_+0xE`: el constructor
+  de `btBroadphaseProxy` guarda su argumento `userPtr` en `this+0`. Por
+  tanto `0x4003D0` es un proxy de bandeja ancha y `0x3F3CE0` es el objeto
+  de colisión que guarda;却是 `needsCollision` recibe el proxy donde
+  esperaba un `btCollisionObject`.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VPTRDBG=1 IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1 build/ipaejecutar.vptr2 web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: `VPTR paso=? r0=0x4003D0 vptr=0x3F3CE0 slot=0x80A38` (una sola
+  vez, justo antes del FAULT).
+- Estado: **PENDIENTE**. No se ha parcheado el intérprete: el fallo está en
+  los datos (se pasa un `btBroadphaseProxy` donde el código espera un
+  `btCollisionObject`), y forzar el bit Thumb o saltarse el `blx` sería un
+  parche de síntoma. Siguiente vía: seguir `m_pProxy0/m_pProxy1` en
+  `btBroadphasePair` dentro de `defaultNearCallback` (0x12B14) y averiguar
+  por qué `[proxy]` entrega el objeto equivocado; después repetir con
+  `sio2ResourceRender` y revisar `_splash_time`.
+- Instrumentación temporal retirada; `go test -p 1 ./...` ok en 7 paquetes;
+  `cdp-check` y `engine-check` ok. Árbol limpio salvo `scripts/servir.py`.

@@ -9928,3 +9928,20 @@
 - Siguiente vía: el ruido no viene de un carril suelto sino de la asociación
   de UV al reparar índices; comparar los pares (índice, UV) que la v1.3
   entrega al rasterizador contra los del iPad para el mismo objeto.
+
+### 2026-12-03 — pares índice/UV comparados: UV correctos, cámara la que falla
+- Objetivo: comparar los pares (índice, UV) que cada build entrega al
+  rasterizador para el mismo objeto.
+- Hecho: para el mismo índice los UV coinciden exactamente
+  (`idx=0 -> u=2.089,v=1.916`; `idx=3 -> u=0.429,v=-0.916`), con el mismo
+  buffer (600 bytes), base 400, stride 8 y tipo 0x1406. Lo que difería era
+  la secuencia de índices: v1.3 `0,1,2,3,4,5…`, iPad `0,1,2,0,2,3,4,5…`.
+- El mapeo secuencial de VBO→objeto (`objetivo=id-base`) reproduce la
+  secuencia de la v1.3, pero el framebuffer pasa a 149247 px con la cámara
+  dentro de la geometría (primer plano). Por tanto el ruido/textura y el
+  encuadre no se arreglan cambiando UV ni índices: el defecto aguas arriba
+  es el transform/cámara alimentado por la física ya corrupta. Se revirtió
+  al mapeo `/2`, que conserva la escena reconocible de 59127 px.
+- Siguiente vía: no insistir en UV; atacar el transform de cámara que sale
+  de `update_camera` con los campos `rb+0x140/+0x144` a cero y su relleno
+  en `update_physics`.

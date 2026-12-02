@@ -9373,3 +9373,29 @@
   campo de delta de tiempo desde el reloj HLE real.
 - Verificación: `go test -p 1 ./...` ok en 7 paquetes; `cdp-check` y
   `engine-check` ok. Instrumentación retirada.
+
+### 2026-12-02 09:55 — el campo de delta está en un objeto de 8 bytes creado al arrancar
+- Objetivo: explicar por qué `[sio2+0x1b8] + 0x30` (0x141B00) vale 0.
+- Hecho: `IOS_WATCH_ADDR=0x141978` localizó el puntero:
+  `WATCH paso=1543 pc=0x63B0 ... dir=0x141978 de=0x0 a=0x141AD0
+  r0=0x141AD0 r1=0x8 r2=0x8 r3=0x3F666666 ... simbolo=_calloc`.
+  Es decir, en el arranque se asigna un bloque de **8 bytes** en 0x141AD0
+  y se guarda en el campo 0x1b8 del sio2. Ese objeto es el que luego
+  `vldr s14,[r3,#0x30]` intenta leer en 0x6FA4A —pero +0x30 está **fuera**
+  del bloque asignado (8 bytes), en la región cero del heap. Por eso el
+  delta de tiempo es siempre 0 y `vsub.f32 d7,d6,d7` deja `_splash_time`
+  en 3.0, con lo que la rama `bne` de 0x6F144 sigue saltando y no se
+  alcanza `sio2ResourceRender`.
+- El bloque se crea con `lr=0x6A91D`, cerca del arranque del bucle de
+  UIKit. No se ha encontrado aún por qué la app espera un objeto mayor
+  ahí (podría ser un desajuste de layout o de asignación); cualquier
+  relleno manual sería inyectar estado.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WATCH_ADDR=0x141978 IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1 build/ipaejecutar.ldmfix web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: una sola línea WATCH en paso 1543 con `r1=8 r2=8`.
+- Estado: **PENDIENTE / BLOQUEADO EN ESTE FRENTE**. No se ha tocado el
+  estado del juego. El objetivo sigue sin cumplirse: framebuffer vacío,
+  sin imagen legible ni jugabilidad del IPA nuevo, que además sigue sin
+  enrolarse en `web/arranque.js`. Siguiente vía: seguir `0x6A91D` para
+  ver qué tipo de objeto se asigna y por qué su tamaño es 8 en vez del
+  esperado (comparar con la build anterior, donde el equivalente sí se
+  inicializa con el delta de tiempo).

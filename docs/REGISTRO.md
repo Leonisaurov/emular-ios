@@ -9036,3 +9036,33 @@
   `sio2ResourceRender` y revisar `_splash_time`.
 - Instrumentación temporal retirada; `go test -p 1 ./...` ok en 7 paquetes;
   `cdp-check` y `engine-check` ok. Árbol limpio salvo `scripts/servir.py`.
+
+### 2026-12-02 05:55 — la cadena del par de bandeja ancha: proxy → proxy → vtable
+- Objetivo: averiguar por qué `needsCollision` recibe un proxy en vez de un
+  `btCollisionObject`.
+- Hecho: `IOS_PAIRDBG=1` capturó la diferencia entre un par normal y el que
+  falla. En los normales, `c0` ya es el vptr:
+  `PAIR pc=0x12B22 pair=0x401530 p0=0x3F4290 p1=0x409E30 c0=0x405870 c1=0x406660`
+  y en `0x12B38` `c0=0x80A38 c1=0x80A38` (`__ZTV11btRigidBody+8`, correcto).
+  En el par que falla hay un nivel de más:
+  `PAIR pc=0x12B22 pair=0x401580 p0=0x401600 p1=0x420FE0 c0=0x4003D0 c1=0x40AE90`
+  y en `0x12B38` `c0=0x3F3CE0 c1=0x80A38`. Es decir:
+  `pair(0x401580) → proxy(0x401600) → proxy(0x4003D0) → datos(0x3F3CE0) →
+  vtable(0x80A38)`, donde debería ser
+  `pair → proxy → btCollisionObject(vptr=0x80A38)`.
+- El watchpoint de `0x401600` localizó la escritura que coloca el proxy
+  interior: `WATCH paso=15918273 pc=0x2B59E dir=0x401600 de=0x0 a=0x4003D0
+  r0=0x401600 r1=0x20 ... simbolo=_free`. Ese PC es `strlt.w r4,[fp,#4]` en
+  `0x2B59E`, dentro de la inserción de pares de bandeja ancha; `r4=0x4003D0`.
+  El watchpoint de `0x4003D0` mostró que ese objeto recibió `0x3F3CE0` en
+  `pc=0x1EDF2`, dentro de `btBroadphaseProxy::btBroadphaseProxy+0xE`.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_PAIRDBG=1 IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1 build/ipaejecutar.pair web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: las cadenas `PAIR` anteriores; el FAULT subsiguiente en
+  `pc=0x80A40`.
+- Estado: **PENDIENTE**. No se ha parcheado: el desajuste está en los datos
+  que el juego inserta en el par de bandeja ancha, no en el intérprete.
+  Siguiente vía: inspeccionar los dos `userPtr` con los que se construyen
+  los proxys en `0x2B59A/0x2B59E` (r6 y r4) y averiguar por qué `r4` es un
+  proxy ya existente en vez del `btCollisionObject`. Sólo después, repetir
+  con `sio2ResourceRender` y `_splash_time`.
+- Instrumentación temporal retirada; `go test -p 1 ./...` ok en 7 paquetes.

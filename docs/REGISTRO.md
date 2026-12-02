@@ -9898,3 +9898,18 @@
 - Siguiente vía: capturar el primer valor no finito en `s18` (velocity)
   antes de que `update_camera` lo use, y corregir la integración VFP que lo
   siembra, en vez de seguir las ramas de decisión.
+
+### 2026-12-03 — sembrador de velocidad localizado, acotar VFP descartado
+- Objetivo: capturar el primer valor no finito en la velocidad.
+- Hecho: el primer store gigante en los registros de velocidad aparece en
+  `0x633EE` (`vadd.f32 d5,d5,d7`), con `s11=9.4e13`, y proviene del carril
+  alto `s13` que cuadra un valor previo de ~1e21 (divisiones por cero de
+  `update_camera`). Después escala a `9.15e20`, `8.88e27` e `Inf` en
+  `0x63436..0x6344A`.
+- Se probó acotar `guardar` a `abs(v) <= 1e15`: el framebuffer caía a 1018 px
+  y la bola a `x=1714,z=-41162`. Descartado y revertido.
+- Estado: wasm reconstruido, gate del iPad 59127 px / 101 triángulos,
+  `go test -p 1 ./...` ok en 7 paquetes.
+- Siguiente vía: corregir el carril alto `s13` en la division por cero de
+  `update_camera` sin tocar el resto del banco VFP (por ejemplo limitar
+  `vfpDivision` sólo cuando Rd/Rn/Rm son pares), para no romper la escena.

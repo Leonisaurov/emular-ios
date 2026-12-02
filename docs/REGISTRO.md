@@ -9776,3 +9776,18 @@
   contenido del buffer de índices en `sio2ObjectRender` de ambas builds
   para localizar el punto exacto donde la build iPad abandona el dibujo
   (38 entradas al render, pero 60 triángulos totales frente a 583).
+
+### 2026-12-03 — índices y buffers de geometría: ambas builds entregan lo mismo
+- Objetivo: localizar el punto en que la build iPad abandona el dibujo 3D.
+- Hecho: `IOS_GLDBG` mostró que ambas builds entregan exactamente los mismos
+  buffers y parámetros en las primeras llamadas: `glDrawElements(modo=4,
+  count=36/120/384/960, tipo=0x1403, indir=0x0)` con `VBO` de vértices de
+  400/600/672 bytes y su `VBOIndice` de 72/240 bytes. Por tanto no faltan
+  índices ni vértices: la divergencia está aguas abajo, al transformar o
+  recortar esos vértices (el residual es `CUADRO triangulos=60` en iPad
+  frente a 583 en v1.3, con el mismo número de entradas a
+  `sio2ObjectRender`: 38 en ambas).
+- Estado: **PENDIENTE**. Instrumentación retirada. Siguiente vía concreta:
+  trazar `leerTerna`, `wx/wy/wz/ww` y `conZ` dentro de `dibujar` para los
+  `count=120` de un objeto iPad, y compararlos con los de la v1.3; sospecha
+  principal: NaN en la matriz model-view del iPad al pasar por VFP vectorial.

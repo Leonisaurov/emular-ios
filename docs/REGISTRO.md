@@ -9509,3 +9509,29 @@
   el motor js/wasm, pero no produce imagen legible: el framebuffer sigue
   vacío. Siguiente vía: la del registro anterior (delta de tiempo), sin
   inyectar estado.
+
+### 2026-12-02 12:00 —Diagnóstico wasm: drawView: y objc_msgSend sí despachan render
+- Objetivo: comparar el `vstr` de 0x6FA52 entre el arnés nativo y el
+  motor js/wasm.
+- Hecho: con trazas condicionadas a `runtime.GOARCH == "wasm"` se midió:
+  - Cero `WASMVSTR` en 0x8FEA0 y cero PC 0x6FA52/0x6F144/0x6F138.
+  - Sí se alcanzan `drawView:` (0x5CF4) y `ES1Renderer init` (0x61A62).
+  - En 0x5D02 el renderer es `0x40B17D0`, offset `r3=0x24`.
+  - `objc_msgSend(renderer, "render")` resuelve clase `ES1Renderer` e
+    IMP `0x6255` (`WASMMSG ... imp=0x6255 metacount=3`).
+  Por tanto la diferencia con el nativo **no está** en el `vstr` ni en
+  la resolución del IMP: en wasm el flujo se detiene antes de entrar en
+  `templateRender`, aunque `objc_msgSend` encuentre el IMP real.
+  La traza de PC usaba 0x6255 pero el base Thumb es par (0x6254); al
+  corregirlo tampoco apareció, así que el salto `SaltoObjC -> SaltoSVC`
+  no termina de transferir control en esta ruta. No se ha parcheado:
+  cambiar el despacho sería tocar una capa ya validada en la v1.3.
+- Comando: construcción js con trazas y captura CDP de
+  `Runtime.consoleAPICalled`/`Log.entryAdded` en
+  `http://127.0.0.1:8766/?ipa=mm3freeipad`.
+- Salida: `WASMMSG receptor=0x40B17D0 selector="render" clase="ES1Renderer" imp=0x6255`;
+  estado final `pasos≈1.0e7, pixeles=0, trama=4F2D9F141EEDA325`.
+- Estado: **PENDIENTE / BLOQUEADO EN ESTE FRENTE**. Instrumentación
+  retirada y wasm limpio reconstruido (`421148c`). `go test -p 1 ./...`
+  ok en 7 paquetes; `cdp-check` y `engine-check` ok. Objetivo no cumplido:
+  sin imagen legible ni jugabilidad del IPA nuevo.

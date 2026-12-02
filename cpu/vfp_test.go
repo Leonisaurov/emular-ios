@@ -44,6 +44,39 @@ func TestVFPCvtMovStr(t *testing.T) {
 	}
 }
 
+// La misma secuencia en Thumb-2: los VSTR/VLDR de precisión simple llevan
+// el prefijo 0xED y antes caían en el manejador genérico de coprocesador, que
+// los ejecutaba como NOP. En el IPA eso dejaba `fl(13)` de los objetos sin
+// escribir y ningún objeto recibía cuerpo rígido.
+func TestVFPCvtMovStrThumb(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x200, eventos)
+	programa := []uint32{vfpMovS10R0, vfpCvtF32S32, vfpStrS14R1, vfpCvtS32F32, vfpStrS12R2}
+	for pos, palabra := range programa {
+		// En Thumb-2 la primera media palabra es la mitad alta de la
+		// codificación A32 equivalente.
+		memoria.Escribir16(uint32(pos)*4, uint16(palabra>>16))
+		memoria.Escribir16(uint32(pos)*4+2, uint16(palabra))
+	}
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	i.Thumb = true
+	i.Registros.R[0] = 13
+	i.Registros.R[1] = 0x100
+	i.Registros.R[2] = 0x104
+
+	for paso := 0; paso < len(programa); paso++ {
+		if err := i.Paso(); err != nil {
+			t.Fatalf("Paso %d: %v", paso, err)
+		}
+	}
+	if obtenido := memoria.Leer32(0x100); obtenido != 0x41500000 {
+		t.Fatalf("float32 guardado = 0x%08X, esperado 0x41500000 (13.0)", obtenido)
+	}
+	if obtenido := memoria.Leer32(0x104); obtenido != 13 {
+		t.Fatalf("entero guardado = %d, esperado 13", obtenido)
+	}
+}
+
 // VABS.F32 lo usa btMatrix3x3::absolute() antes de calcular el AABB de una
 // malla. Sin él la matriz con escala negativa dejaba min.x > max.x.
 func TestVFPAbs(t *testing.T) {

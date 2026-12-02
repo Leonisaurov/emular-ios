@@ -68,9 +68,9 @@ func TestThumb2CargaRegistroConSigno(t *testing.T) {
 	mem.Escribir16(0x04, 0xF240) // MOVW r1, #0x80
 	mem.Escribir16(0x06, 0x0180)
 	mem.Escribir16(0x08, 0xF880) // STRB.W r1, [r0]
-	mem.Escribir16(0x0A, 0x1C00)
+	mem.Escribir16(0x0A, 0x1000)
 	mem.Escribir16(0x0C, 0xF990) // LDRSB.W r2, [r0]
-	mem.Escribir16(0x0E, 0x2C00)
+	mem.Escribir16(0x0E, 0x2000)
 	mem.Escribir16(0x10, 0xF240) // MOVW r3, #0
 	mem.Escribir16(0x12, 0x3000)
 	mem.Escribir16(0x14, 0xF854) // LDR.W r4, [r4, r3] (offset de registro cero)
@@ -106,20 +106,20 @@ func TestThumb2BytesYMediaPalabra(t *testing.T) {
 	mem.Escribir16(0x04, 0xF240) // MOVW r1, #0x00AB
 	mem.Escribir16(0x06, 0x01AB)
 	mem.Escribir16(0x08, 0xF880) // STRB.W r1, [r0, #8]
-	mem.Escribir16(0x0A, 0x1C08)
+	mem.Escribir16(0x0A, 0x1008)
 	mem.Escribir16(0x0C, 0xF8A0) // STRH.W r1, [r0, #0xC]
-	mem.Escribir16(0x0E, 0x1C0C)
+	mem.Escribir16(0x0E, 0x100C)
 	mem.Escribir16(0x10, 0xF890) // LDRB.W r2, [r0, #8]
-	mem.Escribir16(0x12, 0x2C08)
+	mem.Escribir16(0x12, 0x2008)
 	mem.Escribir16(0x14, 0xF8B0) // LDRH.W r3, [r0, #0xC]
-	mem.Escribir16(0x16, 0x3C0C)
+	mem.Escribir16(0x16, 0x300C)
 	mem.Escribir16(0x18, 0xDF00) // SVC #0
 
-	estrb := (&Decodificador{Thumb: true}).Decodificar(0x1C08<<16 | 0xF880)
+	estrb := (&Decodificador{Thumb: true}).Decodificar(0x1008<<16 | 0xF880)
 	if !estrb.Valida || estrb.Operacion != OperacionSTRB || estrb.Ancho != 1 {
 		t.Fatalf("STRB.W decodificado como %+v", estrb)
 	}
-	ldrh := (&Decodificador{Thumb: true}).Decodificar(0x3C0C<<16 | 0xF8B0)
+	ldrh := (&Decodificador{Thumb: true}).Decodificar(0x300C<<16 | 0xF8B0)
 	if !ldrh.Valida || ldrh.Operacion != OperacionLDRH || ldrh.Ancho != 2 {
 		t.Fatalf("LDRH.W decodificado como %+v", ldrh)
 	}

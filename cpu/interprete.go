@@ -163,6 +163,8 @@ func (i *Interpretador) Paso() error {
 
 	if i.Thumb {
 		mediaPalabra := uint16(palabra)
+		enIT := false
+		ultimaIT := false
 		if i.hayTrasPaso && base != i.pcTrasPaso {
 			// Un salto salió del bloque IT anterior: el estado no puede
 			// sobrevivir al cambio de flujo (lo contrario dejaba EQ residual
@@ -181,10 +183,24 @@ func (i *Interpretador) Paso() error {
 			}
 		}
 		if estadoIT != 0 {
+			enIT = true
+			ultimaIT = estadoIT&0x7 == 0
 			i.Registros.CPSR = escribirEstadoIT(i.Registros.CPSR, avanzarEstadoIT(estadoIT))
 			if !cumpleCondicion(estadoIT>>4, i.Registros.CPSR) {
 				i.avanzarDesde(base, instruccion.Tamano)
 				return nil
+			}
+		}
+		// Las formas Thumb que actualizan banderas implícitamente fuera de IT
+		// (como RSBS T1) no deben hacerlo en instrucciones intermedias del
+		// bloque. En el IPA, `ITT LT; rsblt r4,r4,#0; strlt ...; blt ...`
+		// usa las banderas originales para mantener el modo raw de inflate.
+		if enIT && !ultimaIT && instruccion.ActualizarFlags {
+			switch instruccion.Operacion {
+			case OperacionCMP, OperacionCMN, OperacionTST, OperacionTEQ:
+				// Comparaciones y pruebas conservan su semántica de banderas.
+			default:
+				instruccion.ActualizarFlags = false
 			}
 		}
 	}
@@ -459,6 +475,14 @@ func (i *Interpretador) ejecutarDatos(instr Instruccion, pcOperando uint32) {
 	var a uint32
 	if instr.Operacion != OperacionMOV && instr.Operacion != OperacionMVN {
 		a = i.leerRegistro(instr.Rn, pcOperando)
+		// ADR: `add Rd, pc, #imm` usa Align(PC,4) como base (ARM ARM
+		// A8.8.10). Sin alinear, un ADR que sigue a una instrucción de 2
+		// bytes apunta 2 bytes más allá y la tabla de saltos de
+		// sio2PhysicAddRigidBody salta a la rama equivocada.
+		if instr.Rn == 15 && instr.Operacion == OperacionADD &&
+			instr.Tipo == OperandoInmediato {
+			a &^= 3
+		}
 	}
 	b, carry := i.operando2(instr, pcOperando)
 	if instr.NegarOperando {
@@ -498,9 +522,13 @@ func (i *Interpretador) ejecutarDatos(instr Instruccion, pcOperando uint32) {
 			fmt.Fprintf(os.Stderr, "MOV-PC a 0x%X desde operación 0x%X\n", resultado, instr.Operacion)
 		}
 		if instr.Rd == 15 {
-			// Salto por tabla: el bit 0 del resultado selecciona estado,
-			// igual que en BX o en una carga de PC desde la pila.
-			i.Thumb = resultado&1 != 0
+			// MOV/ADD a PC es un salto dentro del mismo conjunto de
+			// instrucciones: en Thumb no conmuta a A32 aunque el destino sea
+			// par. La tabla de saltos de sio2PhysicAddRigidBody es
+			// `adr r2,#4; add r2,r2,r3,lsl#2; mov pc,r2` con destinos pares
+			// dentro de código Thumb; conmutar dejaba el PC ejecutando basura.
+			// Solo BX/BLX y la carga de PC (POP/LDR) eligen estado con el
+			// bit 0.
 			resultado &^= 1
 		}
 		i.Registros.R[instr.Rd] = resultado

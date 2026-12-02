@@ -484,6 +484,35 @@ func TestBucleEventosUIKit(t *testing.T) {
 	}
 }
 
+func TestIniciarUIKitDetectaVistaDrawViewConArgumento(t *testing.T) {
+	m := Nueva(0x10000)
+	m.HLE.Metodos["test_ipadAppDelegate"] = map[string]uint32{
+		"applicationDidFinishLaunching:": 0x6000,
+	}
+	m.HLE.Metodos["EAGLView"] = map[string]uint32{"drawView:": 0x6100}
+	m.HLE.Instancias[0x7000] = "EAGLView"
+
+	if got := m.HLE.IniciarUIKit(); got != "test_ipadAppDelegate" {
+		t.Fatalf("delegate = %q", got)
+	}
+	if m.HLE.Vista != "EAGLView" {
+		t.Fatalf("vista = %q, esperada EAGLView", m.HLE.Vista)
+	}
+
+	m.HLE.VistaObjeto = 0x7000
+	m.HLE.IndiceCiclo = len(m.HLE.Ciclo)
+	if !m.DespacharEventoUI() {
+		t.Fatal("no se despachó el primer cuadro")
+	}
+	if m.Registros.R[15] != 0x6100 || m.HLE.Cuadros != 1 {
+		t.Fatalf("PC=0x%X cuadros=%d, esperado PC=0x6100 y un cuadro",
+			m.Registros.R[15], m.HLE.Cuadros)
+	}
+	if m.Registros.R[1] == 0 || m.Memoria.Leer8(m.Registros.R[1]) != 'd' {
+		t.Fatalf("selector de drawView: no preparado: R1=0x%X", m.Registros.R[1])
+	}
+}
+
 func TestFramebufferOpenGL(t *testing.T) {
 	m := Nueva(0x10000)
 	m.Imagen = &loader.Imagen{Entrada: 0x1000}
@@ -1192,5 +1221,53 @@ func TestHeapReutilizaBloquesLiberados(t *testing.T) {
 	}
 	if m.heap != finTrasPrimero {
 		t.Fatalf("heap creció a 0x%X con un hueco libre de sobra (era 0x%X)", m.heap, finTrasPrimero)
+	}
+}
+
+// Al partir un hueco, el recorte debe aplicarse al array vivo: si se escribe a
+// través de un puntero invalidado por append, el bloque entregado sigue libre y
+// la siguiente reserva devuelve la misma dirección. Con dos reservas vivas
+// solapadas, la estructura de archivo de sio2 pisaba el estado de inflate y el
+// ZIP dejaba de entregar datos.
+func TestHeapNoEntregaDosVecesLaMismaDireccion(t *testing.T) {
+	m := Nueva(0x2000000)
+	m.Memoria.Escribir32(0x81B44, 0x819A0)
+
+	// Bloque grande, liberado, y dos reservas pequeñas que lo parten.
+	m.Registros.R[0] = 0x200
+	if err := m.Llamar("_malloc"); err != nil {
+		t.Fatalf("malloc grande: %v", err)
+	}
+	grande := m.Registros.R[0]
+	m.Registros.R[0] = grande
+	if err := m.Llamar("_free"); err != nil {
+		t.Fatalf("free grande: %v", err)
+	}
+
+	m.Registros.R[0] = 0x114
+	if err := m.Llamar("_malloc"); err != nil {
+		t.Fatalf("malloc 1: %v", err)
+	}
+	primera := m.Registros.R[0]
+	m.Registros.R[0] = 0x30
+	if err := m.Llamar("_malloc"); err != nil {
+		t.Fatalf("malloc 2: %v", err)
+	}
+	segunda := m.Registros.R[0]
+
+	if primera != grande {
+		t.Fatalf("la primera reserva no reutilizó el hueco: 0x%X vs 0x%X", primera, grande)
+	}
+	if segunda == primera {
+		t.Fatalf("dos reservas vivas recibieron la misma dirección 0x%X", primera)
+	}
+	vivas := 0
+	for _, b := range m.heapMapa {
+		if !b.libre && b.dir == primera {
+			vivas++
+		}
+	}
+	if vivas != 1 {
+		t.Fatalf("el bloque 0x%X quedó marcado como libre tras entregarse", primera)
 	}
 }

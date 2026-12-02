@@ -531,6 +531,10 @@ func operacionDatosThumbRegistro(opcode uint32) Operacion {
 	case 0x2:
 		// LSL.W/LSR.W/ASR.W se codifican como MOV desplazado (Rn=15).
 		return OperacionMOV
+	case 0x3:
+		// ORN se convierte en MVN cuando Rn=PC; la forma con Rn real
+		// reutiliza ORR y niega el segundo operando.
+		return OperacionORR
 	case 0x4:
 		return OperacionEOR
 	case 0x8:
@@ -943,22 +947,25 @@ func extenderFirma(valor uint32, bits uint) int32 {
 type formaMemoriaThumb2 struct {
 	operacion Operacion
 	ancho     uint8
-	signo     int32
+	t2        bool // forma T2: imm12 siempre positivo y sin writeback
 }
 
-// formasMemoriaThumb2 codifica las seis formas de transferencia inmediata
-// (palabra, byte y media palabra) con desplazamiento positivo o negativo.
+// formasMemoriaThumb2 separa las dos familias de transferencia inmediata de
+// Thumb-2. La T2 (`1111 1000 1<op> Rn | Rt imm12`) lleva inmediato de 12 bits,
+// suma siempre y no toca la base. La T3 (`1111 1000 0<op> Rn | Rt 1 P U W
+// imm8`) codifica P/U/W: puede restar, ser post-indexada y escribir la base.
+// Tratarlas igual rompía `strb r1,[r0,#1]!` de `_inflate_fast`: guardaba el
+// literal en `r0-1` y nunca avanzaba el puntero de salida, con lo que el
+// siguiente símbolo se decodificaba sin historial.
 var formasMemoriaThumb2 = map[uint32]formaMemoriaThumb2{
-	0xF8C0: {OperacionSTR, 4, 1},
-	0xF8D0: {OperacionLDR, 4, 1},
-	0xF840: {OperacionSTR, 4, 1}, // forma de registro
-	0xF850: {OperacionLDR, 4, 1},
-	0xF880: {OperacionSTRB, 1, 1}, 0xF800: {OperacionSTRB, 1, -1},
-	0xF890: {OperacionLDRB, 1, 1}, 0xF810: {OperacionLDRB, 1, -1},
-	0xF8A0: {OperacionSTRH, 2, 1}, 0xF820: {OperacionSTRH, 2, -1},
-	0xF8B0: {OperacionLDRH, 2, 1}, 0xF830: {OperacionLDRH, 2, -1},
-	0xF990: {OperacionLDRSB, 1, 1}, 0xF910: {OperacionLDRSB, 1, -1},
-	0xF9B0: {OperacionLDRSH, 2, 1}, 0xF930: {OperacionLDRSH, 2, -1},
+	0xF8C0: {OperacionSTR, 4, true},
+	0xF8D0: {OperacionLDR, 4, true},
+	0xF880: {OperacionSTRB, 1, true}, 0xF890: {OperacionLDRB, 1, true},
+	0xF8A0: {OperacionSTRH, 2, true}, 0xF8B0: {OperacionLDRH, 2, true},
+	0xF990: {OperacionLDRSB, 1, true}, 0xF9B0: {OperacionLDRSH, 2, true},
+	0xF800: {OperacionSTRB, 1, false}, 0xF810: {OperacionLDRB, 1, false},
+	0xF820: {OperacionSTRH, 2, false}, 0xF830: {OperacionLDRH, 2, false},
+	0xF910: {OperacionLDRSB, 1, false}, 0xF930: {OperacionLDRSH, 2, false},
 }
 
 func instruccionDatosThumb(operacion Operacion, tipo TipoOperando, rd, rn, rm uint8, inmediato uint32, turno uint8, flags bool) Instruccion {
@@ -1031,8 +1038,13 @@ func decodificarThumb(palabra uint32) Instruccion {
 
 	// VFP escalar de Thumb-2: las codificaciones son las mismas que en
 	// A32 pero repartidas en dos medias palabras. Se reconstruye la palabra
-	// (hw1<<16 | hw2) y se reutiliza el decodificador VFP existente.
-	if primera&0xFF00 == 0xEE00 || primera&0xFF00 == 0xEF00 {
+	// (hw1<<16 | hw2) y se reutiliza el decodificador VFP existente. Incluye
+	// el prefijo 0xEC/0xED, que es donde viven VLDR/VSTR de precisión simple
+	// y doble (`vstr s12,[r2]` de sio2StringScanf): al no probarlos aquí,
+	// caían en el manejador genérico de coprocesador y se ejecutaban como
+	// no-op, así que el valor parseado nunca llegaba a memoria.
+	if hw1 := primera & 0xFF00; hw1 == 0xEC00 || hw1 == 0xED00 ||
+		hw1 == 0xEE00 || hw1 == 0xEF00 {
 		if instr, ok := decodificarVFPEscalar((uint32(primera)<<16)|uint32(segunda), uint8(primera>>28)); ok {
 			instr.Tamano = 4
 			instr.SegundoHalfword = true
@@ -1153,14 +1165,15 @@ func decodificarThumb(palabra uint32) Instruccion {
 	// (bits 11..6 a cero, Rm en los bits bajos, LSL #0..3).
 	basePalabra := uint32(primera) & 0xFFF0
 
-	// LDM.W / STM.W: el prefijo 0xE8xx/0xE9xx está en la segunda media
-	// palabra y la lista de registros en la primera.
-	// LDM.W/STM.W lleva el prefijo 0xE8xx/0xE9xx en la PRIMERA media palabra.
+	// LDMIA.W / STMIA.W: bit 4 selecciona LDM y bit 5 el writeback.
+	// La máscara excluye E8Cx (STRD) y otras formas del mismo prefijo. En el
+	// IPA, `stm.w ip!, {r0-r3}` (E8AC 000F) copia la tabla de callbacks de
+	// minizip; confundirlo con LDM deja nulo el callback de lectura.
 	prefijo, lista := primera, segunda
-	if prefijo&0xFE00 == 0xE800 {
-		operacion := OperacionLDM
-		if prefijo&0x0100 != 0 {
-			operacion = OperacionSTM
+	if prefijo&0xFEC0 == 0xE880 {
+		operacion := OperacionSTM
+		if prefijo&0x10 != 0 {
+			operacion = OperacionLDM
 		}
 		return Instruccion{
 			Operacion:       operacion,
@@ -1169,7 +1182,7 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Rn:              uint8(prefijo & 0xF),
 			RLista:          lista,
 			ModoBloque:      0b01, // IA: incremento después (Thumb LDM.W/STM.W)
-			EscribirBase:    prefijo&0x40 != 0,
+			EscribirBase:    prefijo&0x20 != 0,
 			SegundoHalfword: true,
 			Valida:          true,
 		}
@@ -1225,59 +1238,14 @@ func decodificarThumb(palabra uint32) Instruccion {
 		return noImplementada(4, "forma 0xF85x no soportada")
 	}
 
-	// LDRSB.W / LDRSH.W con desplazamiento negativo o de registro.
-	if basePalabra == 0xF910 || basePalabra == 0xF930 {
-		operacion := OperacionLDRSB
-		ancho := uint8(1)
-		if basePalabra == 0xF930 {
-			operacion, ancho = OperacionLDRSH, 2
-		}
-		instr := Instruccion{
-			Operacion:       operacion,
-			Tamano:          4,
-			Condicion:       0xE,
-			Rd:              uint8((segunda >> 12) & 0xF),
-			Rn:              uint8(primera & 0xF),
-			Ancho:           ancho,
-			ConSigno:        true,
-			SegundoHalfword: true,
-			Valida:          true,
-		}
-		if segunda&0x0FC0 == 0 {
-			instr.Rm = uint8(segunda & 0xF)
-			instr.Inmediato = uint32((segunda >> 4) & 0x3)
-			instr.Turno = DesplazamientoLSL
-			instr.OffsetRegistro = true
-			instr.Desplazamiento = 1
-			return instr
-		}
-		if segunda&0x0F00 == 0x0C00 {
-			instr.Desplazamiento = -int32(segunda & 0xFF)
-			return instr
-		}
-		return noImplementada(4, "forma LDRSB/LDRSH no soportada")
-	}
-
-	// Transferencias Thumb-2 con desplazamiento inmediato de 12 bits y base
-	// Rn. bit4 = carga, bit5 = media palabra, bit6 = byte, bit7 = U (signo).
+	// Transferencias Thumb-2 con desplazamiento inmediato. Cada familia tiene
+	// dos codificaciones: T2 con imm12 (positiva, sin writeback) y T3 con
+	// `1 P U W imm8` (pre/post-indexada, puede restar y escribir la base).
+	// La forma de registro (`Rt 000000 imm2 Rm`, bits 11:6 a cero) sólo
+	// existe en la familia T3.
 	if forma, ok := formasMemoriaThumb2[basePalabra]; ok {
-		// La forma de registro (`Rt 000000 imm2 Rm`, bit 11 = 0) comparte
-		// la primera media con la inmediata negativa; sin separarla,
-		// `strb.w r0,[r6,sl]` se leía como STRB con desplazamiento -10.
-		// El bit 7 de la primera media distingue la inmediata positiva
-		// (0xF880, 0xF890...) de la forma de registro (0xF800, 0xF806,
-		// 0xF810...). En la positiva los bits 11:8 de la segunda son 0 y
-		// confundirlos con registro rompía `strb.w ip,[r0,#4]`.
-		esRegistro := false
-		switch {
-		case forma.ancho == 4:
-			esRegistro = primera&0x00F0 == 0x40 || primera&0x00F0 == 0x50
-		case forma.operacion == OperacionLDRSB || forma.operacion == OperacionLDRSH:
-			esRegistro = false
-		default:
-			esRegistro = primera&0x0080 == 0 && segunda&0x0FC0 == 0
-		}
-		if esRegistro {
+		conSigno := forma.operacion == OperacionLDRSB || forma.operacion == OperacionLDRSH
+		if !forma.t2 && segunda&0x0FC0 == 0 {
 			return Instruccion{
 				Operacion:       forma.operacion,
 				Tamano:          4,
@@ -1290,20 +1258,38 @@ func decodificarThumb(palabra uint32) Instruccion {
 				Desplazamiento:  1,
 				Ancho:           forma.ancho,
 				OffsetRegistro:  true,
-				ConSigno:        forma.operacion == OperacionLDRSB || forma.operacion == OperacionLDRSH,
+				ConSigno:        conSigno,
 				SegundoHalfword: true,
 				Valida:          true,
 			}
 		}
-		// LDR/STR de palabra llevan imm12; byte y media palabra llevan
-		// imm8 y los bits 11:8 codifican P/U/W. Tomar 12 bits convertía
-		// `ldrb r3,[r0,#-4]` en un desplazamiento de -3076 y rompía la
-		// búsqueda del EOCD en unzOpen.
-		inmediato := segunda & 0xFFF
-		if forma.ancho != 4 {
-			inmediato = segunda & 0xFF
+		if forma.t2 {
+			return Instruccion{
+				Operacion:       forma.operacion,
+				Tamano:          4,
+				Condicion:       0xE,
+				Rd:              uint8((segunda >> 12) & 0xF),
+				Rn:              uint8(primera & 0xF),
+				Desplazamiento:  int32(segunda & 0xFFF),
+				Ancho:           forma.ancho,
+				ConSigno:        conSigno,
+				SegundoHalfword: true,
+				Valida:          true,
+			}
 		}
-		desplazamiento := int32(inmediato) * forma.signo
+		// T3: el bit 11 es el marcador de la forma inmediata; debajo van
+		// P (bit 10), U (bit 9) y W (bit 8). Sin él, la codificación es la
+		// de registro y ya se resolvió arriba.
+		if segunda&0x0800 == 0 {
+			return noImplementada(4, "transferencia Thumb-2 con P/U/W no válidos")
+		}
+		preIndexado := segunda&0x0400 != 0
+		sumar := segunda&0x0200 != 0
+		writeback := segunda&0x0100 != 0
+		desplazamiento := int32(segunda & 0xFF)
+		if !sumar {
+			desplazamiento = -desplazamiento
+		}
 		return Instruccion{
 			Operacion:       forma.operacion,
 			Tamano:          4,
@@ -1312,7 +1298,9 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Rn:              uint8(primera & 0xF),
 			Desplazamiento:  desplazamiento,
 			Ancho:           forma.ancho,
-			ConSigno:        forma.operacion == OperacionLDRSB || forma.operacion == OperacionLDRSH,
+			ConSigno:        conSigno,
+			PostIndexado:    !preIndexado,
+			EscribirBase:    writeback || !preIndexado,
 			SegundoHalfword: true,
 			Valida:          true,
 		}
@@ -1368,6 +1356,7 @@ func decodificarThumb(palabra uint32) Instruccion {
 		rn := uint8(primera & 0xF)
 		rd := uint8((segunda >> 8) & 0xF)
 		s := (primera>>4)&0x1 == 1
+		negarOperando := false
 		// Formas especiales con Rd=1111 / Rn=1111 (T3 de pruebas y MOV/MVN).
 		if rd == 0xF && s {
 			switch opcode {
@@ -1384,6 +1373,15 @@ func decodificarThumb(palabra uint32) Instruccion {
 		if opcode == 0x0 && rn == 0xF && !s {
 			operacion = OperacionMOV
 			rn = 16 // constante cero: el intérprete ya entiende este centinela
+		}
+		if opcode == 0x3 {
+			if rn == 0xF {
+				operacion = OperacionMVN
+				rn = 16
+			} else {
+				operacion = OperacionORR
+				negarOperando = true
+			}
 		}
 		if opcode == 0xF && rn == 0xF {
 			operacion = OperacionMVN
@@ -1404,6 +1402,7 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Inmediato:       inmediato,
 			Turno:           uint8((segunda >> 4) & 0x3),
 			ActualizarFlags: s,
+			NegarOperando:   negarOperando,
 			SegundoHalfword: true,
 			Valida:          true,
 		}
@@ -1435,6 +1434,44 @@ func decodificarThumb(palabra uint32) Instruccion {
 		}
 	}
 
+	// SMULL/UMULL/SMLAL/UMLAL Thumb-2 (T1). Estos prefijos tienen bit 15
+	// activo y, si no se reconocen aquí, caen en el rechazo genérico de
+	// instrucciones Thumb-2 de 32 bits. _inflate usa UMULL para su aritmética
+	// de reducción de ventana.
+	if segunda&0x8010 == 0 {
+		marca := uint8(0)
+		switch primera & 0xFFF0 {
+		case 0xFB80: // SMULL
+		case 0xFBA0: // UMULL
+			marca = 1
+		case 0xFBC0: // SMLAL
+			marca = 2
+		case 0xFBE0: // UMLAL
+			marca = 3
+		default:
+			marca = 0xFF
+		}
+		if marca != 0xFF {
+			rdLo := uint8(segunda >> 12)
+			rdHi := uint8((segunda >> 8) & 0xF)
+			if rdLo == 15 || rdHi == 15 {
+				return noImplementada(4, "escritura en PC desde multiplicación larga Thumb-2")
+			}
+			return Instruccion{
+				Operacion:       OperacionMULL,
+				Tamano:          4,
+				Condicion:       0xE,
+				Rd:              rdHi,
+				Ra:              rdLo,
+				Rm:              uint8(primera & 0xF),
+				Rs:              uint8(segunda & 0xF),
+				CampoCPSR:       marca,
+				SegundoHalfword: true,
+				Valida:          true,
+			}
+		}
+	}
+
 	// Procesamiento de datos con inmediato modificado de 32 bits
 	// (11110 i 0 opcode S Rn | 0 imm3 Rd imm8). ARM ARM A5.3.3:
 	// opcode 0 = AND/TST, 1 = BIC/BICS, 2 = ORR/ORRS (MOV.W si Rn=1111),
@@ -1445,13 +1482,17 @@ func decodificarThumb(palabra uint32) Instruccion {
 		s := (uint32(primera)>>4)&1 == 1
 		rn := uint8(primera & 0xF)
 		negarOperando := false
+		// Rd decide si una lógica con S es prueba o escritura: TST/TEQ
+		// llevan Rd=1111. Convertir todo opcode 0 con S en TST dejaba sin
+		// efecto `ands r2,r2,#0xf` de _inflate_fast, así que el contador de
+		// bits extra de la longitud se quedaba con el valor 0x11.
+		rdCampo := uint8((segunda >> 8) & 0xF)
 		var operacion Operacion
 		switch opcode {
 		case 0:
-			if s {
+			operacion = OperacionAND
+			if s && rdCampo == 0xF {
 				operacion = OperacionTST
-			} else {
-				operacion = OperacionAND
 			}
 		case 1:
 			operacion = OperacionBIC
@@ -1471,6 +1512,9 @@ func decodificarThumb(palabra uint32) Instruccion {
 			}
 		case 4:
 			operacion = OperacionEOR
+			if s && rdCampo == 0xF {
+				operacion = OperacionTEQ
+			}
 		case 13:
 			operacion = OperacionCMP // CMP.W con Rd=1111
 		case 8:
@@ -1480,8 +1524,9 @@ func decodificarThumb(palabra uint32) Instruccion {
 		default:
 			return noImplementada(4, "opcode de datos Thumb-2 inmediato no soportado")
 		}
-		rd := uint8((segunda >> 8) & 0xF)
-		if operacion == OperacionTST || operacion == OperacionCMP || operacion == OperacionCMN {
+		rd := rdCampo
+		if operacion == OperacionTST || operacion == OperacionTEQ ||
+			operacion == OperacionCMP || operacion == OperacionCMN {
 			rd = 0xF
 		}
 		bitI := uint32((primera >> 10) & 1)
@@ -1517,6 +1562,45 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Condicion:       0xE,
 			Rd:              rd,
 			Inmediato:       valor,
+			SegundoHalfword: true,
+			Valida:          true,
+		}
+	}
+
+	// Desplazamientos Thumb-2 por registro (LSL/LSR/ASR/ROR). La cantidad
+	// viene de Rm en la segunda media palabra; Rn es el valor a desplazar.
+	// _inflate_table usa `lsl.w r2,r2,r10` (FA02 F20A).
+	if primera&0xFF00 == 0xFA00 && segunda&0xF0F0 == 0xF000 {
+		var turno uint8
+		switch primera & 0xFFE0 {
+		case 0xFA00:
+			turno = DesplazamientoLSL
+		case 0xFA20:
+			turno = DesplazamientoLSR
+		case 0xFA40:
+			turno = DesplazamientoASR
+		case 0xFA60:
+			turno = DesplazamientoROR
+		default:
+			return noImplementada(4, "desplazamiento Thumb-2 por registro no soportado")
+		}
+		rn := uint8(primera & 0xF)
+		rd := uint8((segunda >> 8) & 0xF)
+		rm := uint8(segunda & 0xF)
+		if rn == 15 || rd == 15 || rm == 15 {
+			return noImplementada(4, "desplazamiento Thumb-2 por registro usa PC")
+		}
+		return Instruccion{
+			Operacion:       OperacionMOV,
+			Tipo:            OperandoRegistroDesplazado,
+			Tamano:          4,
+			Condicion:       0xE,
+			Rd:              rd,
+			Rm:              rn,
+			Rs:              rm,
+			Turno:           turno,
+			PorRegistro:     true,
+			ActualizarFlags: primera&0x10 != 0,
 			SegundoHalfword: true,
 			Valida:          true,
 		}
@@ -2047,16 +2131,19 @@ func decodificarThumb(palabra uint32) Instruccion {
 		}
 	}
 
-	// CBZ / CBNZ de 16 bits (1011 i 1 0/1 op imm5 Rt): el bit 11
-	// distingue CBZ (0xB1xx) de CBNZ (0xB9xx) y el bit 9 es el i del
-	// desplazamiento. La máscara anterior (0xF500) ignoraba el bit 11.
+	// CBZ / CBNZ de 16 bits: `1011 op 0 i 1 imm5 Rt`. El bit 11 distingue
+	// CBZ (0xB1xx) de CBNZ (0xB9xx); el bit 10 es fijo 0 y el 9 es `i`, el
+	// bit alto del desplazamiento. Leerlo del bit 10 anulaba `i` y truncaba
+	// cualquier salto mayor de 62 bytes: `cbz r5` de _inflate_fast
+	// (0xB365, destino +88) caía 64 bytes antes, dentro del cálculo de bits
+	// extra de la distancia.
 	if primera&0xFD00 == 0xB100 || primera&0xFD00 == 0xB900 {
 		operacion := OperacionCBZ
 		if primera&0xFD00 == 0xB900 {
 			operacion = OperacionCBNZ
 		}
 		imm5 := uint32((primera >> 3) & 0x1F)
-		bitI := uint32((primera >> 10) & 1)
+		bitI := uint32((primera >> 9) & 1)
 		return Instruccion{
 			Operacion:      operacion,
 			Tamano:         2,
@@ -2113,16 +2200,31 @@ func decodificarThumb(palabra uint32) Instruccion {
 		}
 	}
 
-	// ADD/SUB SP, inmediato de 7 bits escalado por 4.
-	if primera&0xFF00 == 0xA000 || primera&0xFF00 == 0xA800 ||
-		primera&0xFF80 == 0xB000 || primera&0xFF80 == 0xB080 {
-		operacion := OperacionADD
-		if primera&0xFF00 == 0xA800 || primera&0xFF80 == 0xB080 {
-			operacion = OperacionSUB
+	// ADR (`1010 0 Rd imm8`, Rd = Align(PC,4) + imm8*4) y ADD Rd, SP,
+	// #imm8*4 (`1010 1 Rd imm8`). Tratar todo 0xA0xx como ADD SP convertía
+	// `adr r2,#4` de sio2PhysicAddRigidBody en una suma al puntero de pila:
+	// la tabla de saltos quedaba mal calculada y la pila se desplazaba.
+	if primera&0xF800 == 0xA000 || primera&0xF800 == 0xA800 {
+		rn := uint8(13)
+		if primera&0x0800 == 0 {
+			rn = 15 // ADR: base PC
 		}
-		mascara := uint32(0xFF)
-		if primera&0xF800 == 0xB000 {
-			mascara = 0x7F
+		return Instruccion{
+			Operacion: OperacionADD,
+			Tipo:      OperandoInmediato,
+			Tamano:    2,
+			Condicion: 0xE,
+			Rd:        uint8((primera >> 8) & 0x7),
+			Rn:        rn,
+			Inmediato: uint32(primera&0xFF) * 4,
+			Valida:    true,
+		}
+	}
+	// ADD/SUB SP, inmediato de 7 bits escalado por 4.
+	if primera&0xFF80 == 0xB000 || primera&0xFF80 == 0xB080 {
+		operacion := OperacionADD
+		if primera&0xFF80 == 0xB080 {
+			operacion = OperacionSUB
 		}
 		return Instruccion{
 			Operacion: operacion,
@@ -2131,7 +2233,7 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Condicion: 0xE,
 			Rd:        13,
 			Rn:        13,
-			Inmediato: uint32(primera) & mascara * 4,
+			Inmediato: uint32(primera&0x7F) * 4,
 			Valida:    true,
 		}
 	}

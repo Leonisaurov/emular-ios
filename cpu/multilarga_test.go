@@ -60,6 +60,43 @@ func TestSMULLNegativo(t *testing.T) {
 	}
 }
 
+func TestMultiplicacionLargaThumb2(t *testing.T) {
+	thumb := &Decodificador{Thumb: true}
+	for _, caso := range []struct {
+		nombre string
+		word   uint32
+		marca  uint8
+	}{
+		{"SMULL", 0x2303FB81, 0},
+		{"UMULL", 0x2303FBA1, 1},
+		{"SMLAL", 0x2303FBC1, 2},
+		{"UMLAL", 0x2303FBE1, 3},
+	} {
+		t.Run(caso.nombre, func(t *testing.T) {
+			dec := thumb.Decodificar(caso.word)
+			if !dec.Valida || dec.Operacion != OperacionMULL || dec.Rd != 3 ||
+				dec.Ra != 2 || dec.Rm != 1 || dec.Rs != 3 || dec.CampoCPSR != caso.marca {
+				t.Fatalf("decodificación Thumb-2 = %+v", dec)
+			}
+		})
+	}
+
+	mem := core.NuevaMemoriaPlana(0x100, nil)
+	mem.Escribir16(0, 0xFBA1) // UMULL r2, r3, r1, r3 (opcode real en _inflate)
+	mem.Escribir16(2, 0x2303)
+	i := NuevoInterpretador(&core.Registros{}, mem, nil)
+	i.Thumb = true
+	i.Registros.R[1] = 0xFFFFFFFF
+	i.Registros.R[3] = 2
+	if err := i.Paso(); err != nil {
+		t.Fatalf("UMULL Thumb-2: %v", err)
+	}
+	if i.Registros.R[2] != 0xFFFFFFFE || i.Registros.R[3] != 1 {
+		t.Fatalf("hi:lo = 0x%08X:0x%08X, esperado 0x00000001:0xFFFFFFFE",
+			i.Registros.R[3], i.Registros.R[2])
+	}
+}
+
 // TestVFPVldmiaWriteback fija vldmia r3!, {s12}: btBoxBoxDetector lo usa para
 // copiar el punto de contacto. Sin la carga y el writeback el punto salía
 // construido con el registro VFP anterior.

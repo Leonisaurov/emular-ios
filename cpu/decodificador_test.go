@@ -151,10 +151,17 @@ func TestOpcodesDelIPAReal(t *testing.T) {
 	if !cop2.Valida || cop2.Operacion != OperacionCoproc {
 		t.Fatalf("coprocesador 0xF000EEB8 = %+v", cop2)
 	}
-	// En cambio hw1=0xE8E4, hw2=0xF000 sí es LDM.W r4, {r12-r15}.
-	ldm := thumb.Decodificar(0xF000E8E4)
-	if !ldm.Valida || ldm.Operacion != OperacionLDM || ldm.Rn != 4 || ldm.RLista != 0xF000 {
-		t.Fatalf("LDM.W r4, {r12-r15} = %+v", ldm)
+	// Codificaciones verificadas con el IPA: E8AC 000F = STM.W ip!,
+	// {r0-r3}; E8B4 F000 = LDM.W r4!, {r12-r15}.
+	stmW := thumb.Decodificar(0x000FE8AC)
+	if !stmW.Valida || stmW.Operacion != OperacionSTM || stmW.Rn != 12 ||
+		stmW.RLista != 0x000F || !stmW.EscribirBase || stmW.ModoBloque != 0b01 {
+		t.Fatalf("STM.W ip!, {r0-r3} = %+v", stmW)
+	}
+	ldmW := thumb.Decodificar(0xF000E8B4)
+	if !ldmW.Valida || ldmW.Operacion != OperacionLDM || ldmW.Rn != 4 ||
+		ldmW.RLista != 0xF000 || !ldmW.EscribirBase || ldmW.ModoBloque != 0b01 {
+		t.Fatalf("LDM.W r4!, {r12-r15} = %+v", ldmW)
 	}
 	popPC := thumb.Decodificar(0xBDF0)
 	if !popPC.Valida || popPC.Operacion != OperacionPOP || popPC.RLista&(1<<15) == 0 {

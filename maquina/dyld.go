@@ -107,7 +107,20 @@ func (m *Maquina) Resolver() {
 	if m.Imagen == nil {
 		return
 	}
-	m.Resoluciones = loader.ResolverDyld(m.Imagen.Indefinidos)
+	// Un símbolo que la propia imagen define no se importa: si además aparece
+	// en la lista de indefinidos (referencias débiles o duplicados del
+	// symtab), darle trampolina escribe su dirección SVC en los punteros de
+	// datos. Con `__ZTV20btDefaultMotionState` eso dejaba el vptr del estado
+	// de movimiento apuntando a una trampolina y `btRigidBody::
+	// setupRigidBody` llamaba a `svc #0x282` como si fuera código.
+	definidos := make([]string, 0, len(m.Imagen.Indefinidos))
+	for _, nombre := range m.Imagen.Indefinidos {
+		if _, local := m.Imagen.Simbolos[nombre]; local {
+			continue
+		}
+		definidos = append(definidos, nombre)
+	}
+	m.Resoluciones = loader.ResolverDyld(definidos)
 	m.Dependencias = loader.ResolverDependencias(m.Imagen.Dependencias)
 	for _, dependencia := range m.Dependencias {
 		if dependencia.Resuelta {

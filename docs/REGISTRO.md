@@ -2,16 +2,19 @@
 
 ## Estado actual
 
-- **Objetivo vigente**: **que la pantalla se vea como el juego**. HITO
-  2026-11-30 22:00: el cuadro ya es la escena 3D real **texturizada** —
-  maderas y planchas del nivel con perspectiva correcta — con
-  **71482 píxeles** y trama **`0x01A4B56BDAD4E8AA`** (nueva referencia
-  canónica). Cadena desbloqueada: decodificador JPEG nativo (el de la app se
-  atascaba), `glGenBuffers`/`glGenTextures` reales (la app recibía id 0 para
-  todo), buffers por id en vez de por target, vértices de 3 componentes con
-  división de perspectiva y muestreo bilineal de texturas con UV desde el
-  VBO. Los cuatro gates en verde con el cuadro nuevo. Sigue pendiente el
-  z-buffer (hoy se pinta en orden de llamada) y el HUD.
+- **Objetivo vigente**: terminar el IPA objetivo
+  **`web/ipa-ref/mm3freeipad.ipa`** sobre el emulador, con render legible y
+  entrada jugable, sin inyectar estado que simule comportamiento. El IPA v1.3
+  (`manic2free.ipa`) sigue siendo una referencia funcional separada; sus gates
+  y sus píxeles no cuentan como resultado de este objetivo.
+- **Progreso del IPA objetivo**: detecta la vista real `EAGLView -drawView:`,
+  ejecuta UIKit y `templateRender`; el `fread` real entrega los bytes
+  comprimidos correctos del ZIP anidado y el inflate del propio IPA produce el
+  JPEG íntegro: **`JPEG nativo=15 fallo=0`**, las 15 imágenes de `level0.sio2`
+  decodificadas con cabecera `FF D8` y cola `FF D9`. Cinco causas de emulación
+  corregidas con test: banderas IT intermedias, `LSL/LSR/ASR/ROR` por registro,
+  transferencias T3 con `P/U/W`, `CBZ/CBNZ` con bit `i` y `ANDS` inmediato que
+  no es `TST`. Aún no hay cuadro.
 - **Histórico de optimización**: **27×** frente al perfil inicial a 30 M
   (54,74 s → 2,03 s de CPU) y **2,64×** frente al inicio de esta sesión
   (5,36 s), con PNG del framebuffer **bit a bit idéntico**
@@ -31,15 +34,17 @@
   métricas derivadas hasta su observación, se cambió el rasterizado a spans
   por fila con test baricéntrico exacto y se eliminó la asignación por acceso
   a memoria. Ver entradas al final con comandos y salidas literales.
-- **Rama / commit**: `main`; ver `git log --oneline -5`.
-- **Qué funciona ya**: IPA real (`manic2free.ipa`) con 32 recursos, cámara y
-  materiales reales, 19 objetos con índices del ZIP, proyección y frustum
-  reales, **42038 píxeles** visibles en el canvas del teléfono con la
-  aritmética VFP corregida, y física Bullet real que mueve la bola de
-  (0,0,0) a (0,0,16.5). El toque UIKit se entrega, aunque en este estado no
-  cambia el framebuffer. `make verificar`, `cdp-check.mjs` y `engine-check.mjs`
-  (incluido `workers`) en verde en el puerto **8766** (el 8765 lo ocupa otro
-  proyecto; autorizado por el usuario).
+- **Rama / commit**: `main`, HEAD `8b6480b` más los arreglos de esta sesión en
+  `cpu/` y `maquina/` (seis de ISA y dos de máquina, todos con prueba). Sigue
+  sin tocarse ni commitearse el cambio ajeno en `scripts/servir.py`.
+- **Bloqueo activo**: el IPA carga el nivel completo —61 entradas del ZIP, 15
+  JPEG decodificados por su propio zlib, 59 objetos con `flags` correctos y 19
+  texturas subidas— y entra en `btDiscreteDynamicsWorld::
+  internalSingleStepSimulation`, donde muere con `sp=0x7700000` al llamar
+  `bl 0x2d234`. Aún no hay cuadro (`CUADRO llamadas=0`).
+- **Servidor / verificaciones**: el servidor de desarrollo autorizado usa
+  `http://127.0.0.1:8766/`; no se afirma fidelidad gráfica del IPA nuevo por
+  los gates verdes de la v1.3.
 - **Avance 2026-11-30**: dos bugs HLE reales corregidos — `_vsprintf` no
   escribía los nombres de recursos (582–690 llamadas) y los eventos no
   restauraban CPSR (el `beq` de `level_end_check` tomaba una rama falsa).
@@ -8455,6 +8460,57 @@
   (bit 0 puesto) sugiere un puntero de función confundido con un objeto.
 - Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.
 
+### 2026-12-02 00:23 — zalloc confirmado, la traza no llega al IPA
+- Objetivo: observar si `inflateInit2_` inicializa `z_stream` y qué devuelve
+  su asignador real.
+- Hecho: la desensamblación Thumb del IPA confirma que `0x60E50` llama al
+  callback `zalloc` en `0x60EA6` con `(opaque, 1, 0x2530)`. Se añadió
+  instrumentación temporal por rango y para `_calloc/_free/_malloc`, y se
+  compiló `build/ipaejecutar.infltrace`. Las corridas actuales terminan antes
+  de `0x60E50`, así que no se concluye que el callback falle. El binario
+  preexistente `ipaejecutar.ziph2` reproduce la terminación temprana; no es un
+  efecto de la nueva traza.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G go build -o
+  build/ipaejecutar.infltrace ./cmd/ipaejecutar`; `tcr -r 16M -c 2 -H 256M
+  -m 512M -s 2G env IOS_FIXBLX=1 IOS_INFLTRACE=1 IOS_ZIPDBG=1 IOS_FFDBG=1
+  build/ipaejecutar.infltrace web/ipa-ref/mm3freeipad.ipa 4700000`;
+  `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_FIXBLX=1 IOS_ZIPDBG=1
+  build/ipaejecutar.ziph2 web/ipa-ref/mm3freeipad.ipa 4700000`;
+  `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_FIXBLX=1 printenv
+  IOS_FIXBLX`.
+- Salida: el build no imprimió salida ni error. La corrida instrumentada y la
+  del binario anterior concluyeron con `pasos=33`, `svcs=2`, `HLE
+  llamadas=map[_exit:1 _objc_msgSend:1]`; no apareció `INFLTRACE`. Una corrida
+  sin `IOS_FIXBLX` (env puesto antes de `tcr`) llegó a 200 pasos y tampoco
+  alcanzó `0x60E50`. `printenv` devolvió literalmente `1`.
+- Estado: **PENDIENTE**. Siguiente vía: trazar el retorno de los `blx` del
+  inicio y la llamada a `UIApplicationMain` en `0x4036`; la ruta con
+  `IOS_FIXBLX=1` vuelve a `0x4000` tras el primer `objc_msgSend`. Reanudar
+  `inflateInit2_` cuando el arnés llegue de nuevo al ciclo UIKit del IPA.
+
+### 2026-12-02 00:29 — UIKit HLE retorna y el startup termina la app
+- Objetivo: recuperar el ciclo de ejecución del IPA antes de continuar con
+  `inflateInit2_`.
+- Hecho: sin `IOS_FIXBLX`, el flujo llega al thunk de `UIApplicationMain`
+  (`0x7099C → SVC #290`), el HLE de UIKit prepara delegate y temporizador,
+  y después el `main` vuelve a `0x4000`, rama al stub `_exit` (`SVC #821`).
+  `IOS_CICLO_LANZAMIENTO=1` deja solo los callbacks de lanzamiento/activación,
+  pero el resultado sigue siendo que `_exit` termina el bucle antes de crear
+  vista o entrar a `inflateInit2_`. Esto confirma una diferencia de ciclo de
+  vida del HLE, no un fallo del asignador.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env
+  IOS_CICLO_LANZAMIENTO=1 IOS_INFLTRACE=1 IOS_ZIPDBG=1 IOS_FFDBG=1
+  build/ipaejecutar.infltrace web/ipa-ref/mm3freeipad.ipa 4700000`.
+- Salida: `UIKit delegate=test_ipadAppDelegate ciclo=
+  [applicationDidFinishLaunching: applicationDidBecomeActive:] ... vista=`;
+  `HLE llamadas=map[_UIApplicationMain:1 _exit:1 _objc_msgSend:17]`;
+  `pasos=198 ... estado=listo ... terminada=true`; `framebuffer pixeles=0`;
+  no apareció `INFLTRACE`.
+- Estado: **PENDIENTE**. Siguiente vía: inspeccionar `Paso()` y
+  `DespacharEventoUI()` en el estado posterior a `_exit` para que el HLE
+  mantenga el run loop de UIKit y complete el arranque real de la vista; no
+  convertir `_exit` en una salida falsa ni inyectar `sio2Init`.
+
 ### 2026-12-03 04:20 — el puntero basura viene del marco SJLJ del constructor
 - Objetivo: identificar quién escribe `0x3D943` en el slot del solver.
 - Hecho: `IOS_DEBUG_HLE` mostró que `__Znwm` sí está manejado y devuelve
@@ -8649,3 +8705,163 @@
   0x60D24, que escribe 8 punteros en 0x00..0x1c) y por qué esa copia no
   alcanza los campos +0x64/+0x70 del estado del iPad.
 - Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.
+
+### 2026-12-02 00:58 — STM.W, UMULL y ORN abren el camino hasta JPEG
+- Objetivo: continuar desde la detección de `drawView:` y localizar el primer
+  bloqueo real después de la carga del ZIP.
+- Hecho: se corrigió `STM.W ip!,{r0-r3}` (E8AC 000F), incluida la operación
+  y el writeback; se añadió `UMULL` Thumb-2 usado por `_inflate`, y `ORN`
+  con `Rn=PC` ahora se interpreta como `MVN`. El arnés avanza a la carga de
+  texturas. La imagen original `Payload/mm3freeipad.app/level0.sio2::image/1.jpg`
+  mide 3280 bytes, pero el buffer invitado en `0x4C2290` no tiene marcador SOI.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_FAULT=1 IOS_DUMP_JPEG=1 build/ipaejecutar.ipadfix4 web/ipa-ref/mm3freeipad.ipa 7000000`
+- Salida: `JPEGHLE fallo: invalid JPEG format: missing SOI marker (tam=3280, datos=0x4C2290)`; `FAULT pc=0`; `pasos=5111305`; `framebuffer pixeles=0`; `JPEG nativo=0 fallo=1`; `glDrawArrays=0`.
+- Estado: **PENDIENTE**. Siguiente vía: instrumentar dirección/nombre/prefijo del
+  recurso y rastrear `fread`/inflate hasta comparar el búfer con `image/1.jpg`;
+  arreglar la primera divergencia dentro de la ruta real de lectura del IPA.
+- Verificación: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 ./cpu -run 'TestThumb2MVNviaORNRegistro|TestThumb2PruebasYMVNRegistro|TestMultiplicacionLargaThumb2|TestStmWideThumbCopiaYActualizaBase' -count=1` → `ok nucleo/cpu 0.007s`.
+
+### 2026-12-02 00:58 — el destino de image/1.jpg nunca recibe escrituras
+- Objetivo: separar un JPEG truncado de un buffer que el lector ZIP no llena.
+- Hecho: el HLE informa `nombre="image/1.jpg"`, tamaño 3280 y destino
+  `0x4C2290`; sus primeros 32 bytes son todos `00`. El watchpoint en ese
+  destino no registró ninguna escritura antes de invocar el decodificador.
+  El IPA original contiene `image/1.jpg` con exactamente 3280 bytes.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_FAULT=1 IOS_DUMP_JPEG=1 IOS_WATCH=0x4C2290 build/ipaejecutar.jpegdiag web/ipa-ref/mm3freeipad.ipa 7000000`
+- Salida: `JPEGHLE entrada archivo=0x433DD0 nombre="image/1.jpg" ... tam=3280 datos=0x4C2290 bytes=00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00`; `JPEGHLE fallo: invalid JPEG format: missing SOI marker`; sin líneas `WATCH`.
+- Estado: **PENDIENTE**. Siguiente vía: observar la entrada y retorno de
+  `unzReadCurrentFile` (`0x60014`) y los callbacks de lectura/inflate, incluidos
+  `r0-r3` y los punteros fuente/destino, y corregir el primer contrato roto.
+
+### 2026-12-02 01:40 — RSBS intermedio rompía el modo DEFLATE crudo
+- Objetivo: explicar por qué `inflate` rechazaba el flujo aunque minizip leyera
+  los bytes del recurso correcto.
+- Hecho: la inspección del ZIP confirmó que `image/1.jpg` empieza en el byte
+  303 con `ED 96 7B 54...` y que DEFLATE crudo lo expande a 3280 bytes que
+  empiezan `FF D8`. En ejecución, `inflateInit2_` recibe `windowBits=-15`;
+  `cmp r4,#0; itt lt; rsbs r4,r4,#0; strlt ...; blt ...` alteraba NZCV en el
+  `RSBS` intermedio, hacía falsa la condición LT del `STRLT` y saltaba el
+  camino de `wrap=0`. El estado terminaba en modo `0x1B` y `inflate` devolvía
+  `-3`. El intérprete ya suprime la actualización de banderas de instrucciones
+  no finales de un bloque IT (conservando CMP/CMN/TST/TEQ); se añadió una
+  regresión que comprueba `RSBS`, `STRLT` y el `BLT` posterior.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 ./cpu -run '^TestThumbITIntermediaNoActualizaBanderas$' -count=1`
+- Salida: `ok nucleo/cpu 0.074s`
+- Evidencia previa: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_FAULT=1 IOS_DUMP_JPEG=1 IOS_ZIPDBG=1 IOS_INFLTRACE=1 build/ipaejecutar.inflateinspect web/ipa-ref/mm3freeipad.ipa 7000000`; en `inflateinspect.log`, paso 4624518 `r4=FFFFFFF1`, `CPSR=A000BC00`, y en 4624521 tras `RSBS`, `r4=0000000F`, `CPSR=0000B800`; el siguiente `STRLT` no se ejecutaba. En `inflatebranch.log`, `inflate` devolvía `FFFFFFFD` y el buffer seguía en cero.
+- Estado: **PENDIENTE**. La corrección pasa la prueba aislada; siguiente vía:
+  repetir el IPA con la corrección y verificar datos JPEG, textura, cuadro y
+  toques en la ruta nativa.
+
+### 2026-12-02 01:43 — inflate supera el modo raw y descubre LSL.W
+- Objetivo: verificar en el IPA que la semántica IT arregla `inflateInit2_(-15)`.
+- Hecho: con el cambio, el estado zlib muestra `wrap=0` y el flujo ya no
+  devuelve `-3`; la ejecución alcanza `_inflate_table`. Se detiene al decodificar
+  `LSL.W r2,r2,r10` (`FA02 F20A`) en `0x60B54`, todavía sin invocar el JPEG.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_FAULT=1 IOS_DUMP_JPEG=1 IOS_ZIPDBG=1 build/ipaejecutar.itfix web/ipa-ref/mm3freeipad.ipa 7000000 > /data/home/Develop/.tmp/mm3freeipad-run-NSa4G0/itfix.log 2>&1`
+- Salida: `ZIPMODE ... pc=0x6118A ... state= 00:00000000 ... 08:00000000`; `FAULT pc=0x60B54 ...`; `pasos=4630378 pc=0x00060B54 opcode=0xF20AFA02 ... estado=error error=instrucción no implementada`; `JPEG nativo=0 fallo=0`; `framebuffer pixeles=0`.
+- Estado: **PENDIENTE**. Siguiente vía: decodificar `LSL.W` con desplazamiento
+  por registro usando `operando2`, añadir test de decodificación/ejecución y
+  repetir el IPA para alcanzar la siguiente instrucción real.
+
+### 2026-12-02 01:45 — se añade LSL.W por registro para inflate_table
+- Objetivo: resolver la primera instrucción no implementada tras corregir el
+  modo raw de zlib.
+- Hecho: `FA02 F20A` se decodifica como `LSL.W r2,r2,r10`; se generalizó el
+  soporte a LSL/LSR/ASR/ROR por registro usando el desplazador existente. La
+  prueba comprueba las cuatro decodificaciones y ejecuta el LSL exacto del IPA
+  (`r2=3`, `r10=4` → `r2=0x30`).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 ./cpu -run '^(TestThumbITIntermediaNoActualizaBanderas|TestThumb2DesplazamientoPorRegistro)$' -count=1`
+- Salida: `ok nucleo/cpu 0.003s`
+- Estado: **PENDIENTE**. Siguiente vía: compilar el ejecutor y repetir el IPA
+  para confirmar que `_inflate_table` progresa y seguir atendiendo solo
+  instrucciones realmente ejecutadas.
+
+### 2026-12-02 02:21 — el IPA expande y decodifica sus 15 imágenes
+- Objetivo: que el inflate propio del IPA entregue el JPEG real de cada entrada
+  del ZIP anidado, sin suplirlo desde el bundle.
+- Hecho: con la referencia DEFLATE en Python se comprobó que los `lens[]` que
+  construye el IPA son idénticos a los reales (286 y 23 entradas) y que el
+  primer símbolo debía ser el literal `0xFF`. Siguiendo `_inflate_fast`
+  (0x62728) se corrigieron cinco causas de emulación, cada una con test:
+  1. **Banderas IT intermedias**: `RSBS` dentro de `ITT LT` alteraba NZCV y
+     anulaba el `STRLT` que fija `wrap=0` en `inflateInit2_(-15)`.
+  2. **Desplazamientos por registro**: `LSL.W r2,r2,r10` (0xFA02 0xF20A) no
+     existía; se generalizó a LSL/LSR/ASR/ROR.
+  3. **Transferencias T3 con P/U/W**: `strb r1,[r0,#1]!` (0xF800 0x1F01) y
+     `ldrb r3,[fp,#1]!` (0xF81B 0x3F01) se leían como desplazamiento -1 sin
+     writeback: el literal se escribía en `out-1` y `out` no avanzaba.
+  4. **CBZ con bit `i`**: `cbz r5,+88` (0xB365) leía `i` del bit 10 (fijo 0);
+     todo salto > 62 bytes caía dentro del cálculo de bits extra.
+  5. **ANDS inmediato**: `ands r2,r2,#0xf` (0xF012 0x020F) se decodificaba como
+     `TST` por tener S=1; ahora solo lo es con Rd=1111 (igual para TEQ).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 ./cpu -count=1`
+- Salida: `ok nucleo/cpu 0.006s`
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_FAULT=1 IOS_DUMP_JPEG=1 build/ipaejecutar.andfix web/ipa-ref/mm3freeipad.ipa 25000000`
+- Salida: `JPEG nativo=15 fallo=0`; quince líneas `JPEGHLE entrada ... nombre="image/1.jpg" ... bytes=FF D8 FF E0 00 10 4A 46 49 46 ...` hasta `wood4.jpg`; `TEXTURAS n=13`; después `FAULT pc=0x188` en 11.529.611 pasos; `framebuffer pixeles=0`; `CUADRO llamadas=0`.
+- Estado: **PENDIENTE**. Siguiente vía: `ball_to_start` llama a
+  `sio2ResourceGet` (0x68A20) con `r0=recurso, r1=0, r2=[global]`; devuelve 0
+  y el llamador desreferencia `[r0+0x110]`. Averiguar por qué no encuentra el
+  objeto (nombre o diccionario) antes de tocar nada más.
+
+### 2026-12-02 02:49 — el heap entregaba dos veces la misma dirección
+- Objetivo: entender por qué `sio2ObjectLoad` nunca se llamaba y las entradas
+  `object/*` del ZIP se leían con `unzReadCurrentFile = -2`.
+- Hecho: la traza mostró `inflate` devolviendo `Z_STREAM_ERROR (-2)` porque
+  `stream.state` apuntaba a `0x41FD80`, que era la **estructura de archivo** de
+  sio2 (contenía el texto `object/Sphere003`) y no un estado de inflate. El
+  registro de `malloc` lo explicó: `tam=9520 dir=0x41FD80` y 90 pasos después
+  `tam=276 dir=0x41FD80`, con el bloque grande aún vivo. En `reservarHeap` el
+  recorte del hueco se hacía a través de `b := &m.heapMapa[i]`; el `append` del
+  resto podía reasignar el array y las escrituras iban a la copia vieja, así
+  que el bloque entregado seguía marcado libre y la reserva siguiente devolvía
+  la misma dirección. Ahora se recorta por índice y hay regresión
+  `TestHeapNoEntregaDosVecesLaMismaDireccion`.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 ./maquina -run 'TestHeap' -count=1 -v`
+- Salida: `--- PASS: TestHeapNoEntregaDosVecesLaMismaDireccion (0.00s)`; `ok nucleo/maquina 0.008s`
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VIRT=1 IOS_FAULT=1 IOS_DUMP_JPEG=1 build/ipaejecutar.heapfix web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `OBJLOAD 2809` llamadas, `RESADD ... tipo=0` × 59, `RESGET- fin paso=15045981 r0=0x3F32F0` (el objeto existe) y `framebuffer pixeles=0`; el fallo siguiente es `VIRT pc=0x6EB3C r4=0x0` en `ball_to_start`.
+- Estado: **PENDIENTE**. Siguiente vía: el objeto cargado no tiene física
+  (`[objeto+0x110] = 0`, `sio2PhysicAddObject` nunca se llama). Localizar quién
+  debe crear el cuerpo rígido (probablemente en la inicialización del nivel)
+  sin inventar estado.
+
+### 2026-12-02 03:18 — cinco fallos más: VSTR sD con 0xED, ADR, MOV a PC, vptr y heap
+- Objetivo: que el IPA cree los cuerpos rígidos de su nivel y siga simulando.
+- Hecho: encadenados tras el arreglo del heap aparecieron cinco causas reales,
+  cada una con prueba:
+  1. **VSTR/VLDR de precisión simple en Thumb-2** (`0xED82 0x6A00`): el
+     decodificador Thumb sólo probaba VFP para `0xEE/0xEF`, así que `0xED`
+     caía en el manejador genérico de coprocesador y se ejecutaba como NOP.
+     `_sio2StringScanf` nunca escribía `fl( 13 )` y `SIO2object.flags` quedaba
+     a cero, de modo que ningún objeto recibía física. Prueba nueva
+     `TestVFPCvtMovStrThumb` (la secuencia A32 ya estaba cubierta).
+  2. **ADR** (`0xA201`): todo `0xA0xx` se decodificaba como `ADD SP`; `adr
+     r2,#4` de `sio2PhysicAddRigidBody` movía el puntero de pila y la tabla de
+     saltos caía en la rama equivocada. Además el inmediato de ADD/SUB SP
+     tenía mal la precedencia (`primera & mascara * 4`). Prueba
+     `TestThumbADRYAddSP`.
+  3. **MOV a PC**: escribir PC conmuta­ba a A32 por el bit 0, pero la tabla de
+     saltos del IPA usa destinos pares dentro de Thumb. Ahora sólo BX/BLX y la
+     carga de PC eligen estado. Prueba `TestThumb2BWTrasMovPC`.
+  4. **dyld daba trampolina a símbolos definidos**: `__ZTV20btDefaultMotionState`
+     está definida en `0x815E0`, pero también figuraba como indefinida; el
+     puntero de datos recibía la trampolina y `btRigidBody::setupRigidBody`
+     hacía `blx` a `svc #0x282`. Ahora `Resolver` filtra los símbolos que la
+     propia imagen define.
+  5. **heap**: ver entrada anterior; era la causa de que el estado de inflate
+     se pisara con la estructura de archivo de sio2.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 ./... -count=1`
+- Salida: `ok nucleo/core`, `ok nucleo/cpu`, `ok nucleo/loader`, `ok nucleo/maquina`, `ok nucleo/platform`, `ok nucleo/recompilador`
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_FAULT=1 build/ipaejecutar.dyldfix web/ipa-ref/mm3freeipad.ipa 25000000`
+- Salida: `JPEG nativo=15 fallo=0`; `TEXTURAS n=19`; `pasos=15181996 pc=0x00020DD4 ... simbolo=__ZN23btDiscreteDynamicsWorld28internalSingleStepSimulationEf ... error=acceso a memoria fuera de rango`; `framebuffer pixeles=0`; `CUADRO llamadas=0`.
+- Estado: **PENDIENTE**. La simulación de Bullet arranca
+  (`internalSingleStepSimulation`) y muere con `sp=0x7700000`, un puntero de
+  pila corrupto, al llamar `bl 0x2d234`. Siguiente vía: seguir el valor de SP
+  desde `vpush/vpop` y las llamadas del paso de física para localizar la
+  instrucción que lo descuadra; no tocar el estado del juego.
+- Verificación web: `node scripts/cdp-check.mjs` → `"ok": true`,
+  `"errores": []`; `cdp-web-check` → `ok: true`, trama `0D3BCE9C11703DDD`;
+  `cdp-ui-draw` → `ok: true`, `toqueEntregado: true`, `avanzoPasos: 2649846`;
+  `cdp-hud-check` → `ok: true`; `engine-check` → `ok: true`. El hash canónico
+  de la v1.3 cambia con estas correcciones de ISA (antes
+  `929D18E4F0C0285`), y los cinco gates siguen verdes.

@@ -57,6 +57,29 @@ func TestThumb2PruebasYMVNRegistro(t *testing.T) {
 	}
 }
 
+func TestThumb2MVNviaORNRegistro(t *testing.T) {
+	// El IPA usa `mvn.w r1, sb`, codificado como ORN con Rn=PC.
+	const palabra = 0x0109EA6F
+	dec := (&Decodificador{Thumb: true}).Decodificar(palabra)
+	if !dec.Valida || dec.Operacion != OperacionMVN || dec.Rn != 16 ||
+		dec.Rd != 1 || dec.Rm != 9 {
+		t.Fatalf("MVN.W r1,r9 = %+v", dec)
+	}
+
+	mem := core.NuevaMemoriaPlana(0x100, nil)
+	mem.Escribir16(0, 0xEA6F)
+	mem.Escribir16(2, 0x0109)
+	i := NuevoInterpretador(&core.Registros{}, mem, nil)
+	i.Thumb = true
+	i.Registros.R[9] = 0x0F0F0F0F
+	if err := i.Paso(); err != nil {
+		t.Fatalf("MVN.W Thumb-2: %v", err)
+	}
+	if got := i.Registros.R[1]; got != 0xF0F0F0F0 {
+		t.Fatalf("r1 = 0x%08X, esperado 0xF0F0F0F0", got)
+	}
+}
+
 func TestThumb2MOVRegistroT3(t *testing.T) {
 	eventos := &core.RegistroEventos{}
 	mem := core.NuevaMemoriaPlana(0x1000, eventos)

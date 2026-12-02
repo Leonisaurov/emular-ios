@@ -206,14 +206,18 @@ func (e *EstadoHLE) IniciarUIKit() string {
 		return ""
 	}
 	// La vista OpenGL se identifica por sus métodos de dibujo, no por su
-	// nombre: cualquier clase con drawView es candidata a renderizar cuadros.
+	// nombre. EAGLView en el IPA iPad declara drawView: con argumento, mientras
+	// que la build anterior expone drawView sin argumentos.
 	clases := make([]string, 0, len(e.Metodos))
 	for clase := range e.Metodos {
 		clases = append(clases, clase)
 	}
 	sort.Strings(clases)
 	for _, clase := range clases {
-		if _, ok := e.Metodos[clase]["drawView"]; ok {
+		metodos := e.Metodos[clase]
+		_, sinArgumento := metodos["drawView"]
+		_, conArgumento := metodos["drawView:"]
+		if sinArgumento || conArgumento {
 			e.Vista = clase
 			break
 		}

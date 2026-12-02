@@ -42,6 +42,35 @@ func TestThumb16PushPop(t *testing.T) {
 	}
 }
 
+// cbz r5, +88 (0xB365): `i` vale 1 y es el bit 9. Leerlo del bit 10 anulaba
+// el bit alto del desplazamiento; en _inflate_fast el CBZ que vuelve a la
+// cabecera del bucle caía 64 bytes antes y decodificaba basura.
+func TestThumb16CBZConBitI(t *testing.T) {
+	decode := (&Decodificador{Thumb: true}).Decodificar(0xB365)
+	if !decode.Valida || decode.Operacion != OperacionCBZ || decode.Rt != 5 ||
+		decode.Desplazamiento != 88 {
+		t.Fatalf("cbz r5,+88 decodificado como %+v", decode)
+	}
+	memoria := core.NuevaMemoriaPlana(0x100, nil)
+	memoria.Escribir16(0x00, 0xB365) // CBZ r5, +88 → 0x5C
+	memoria.Escribir16(0x5C, 0x2007) // MOVS r0, #7
+	i := NuevoInterpretador(&core.Registros{}, memoria, nil)
+	i.Thumb = true
+	i.Registros.R[5] = 0
+	if err := i.Paso(); err != nil {
+		t.Fatalf("CBZ: %v", err)
+	}
+	if i.Registros.R[15] != 0x5C {
+		t.Fatalf("PC = 0x%X, esperado 0x5C", i.Registros.R[15])
+	}
+	if err := i.Paso(); err != nil {
+		t.Fatalf("MOVS: %v", err)
+	}
+	if i.Registros.R[0] != 7 {
+		t.Fatalf("r0 = %d, esperado 7", i.Registros.R[0])
+	}
+}
+
 func TestThumb16CBZYAccesoSP(t *testing.T) {
 	eventos := &core.RegistroEventos{}
 	mem := core.NuevaMemoriaPlana(0x1000, eventos)

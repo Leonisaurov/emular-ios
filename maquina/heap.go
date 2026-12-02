@@ -54,20 +54,27 @@ func (m *Maquina) reservarHeap(n uint32) uint32 {
 		return dir
 	}
 	for i := range m.heapMapa {
-		b := &m.heapMapa[i]
-		if !b.libre || b.longitud < longitud {
+		if !m.heapMapa[i].libre || m.heapMapa[i].longitud < longitud {
 			continue
 		}
-		if b.longitud-longitud >= 2*alineacionHeap {
-			m.heapMapa = append(m.heapMapa, bloqueHeap{
-				dir:      b.dir + longitud,
-				longitud: b.longitud - longitud,
+		// El bloque se recorta por índice y no por puntero: `append` puede
+		// reasignar el array y dejar el puntero apuntando a la copia vieja,
+		// con lo que el bloque recién entregado seguía marcado como libre y
+		// la siguiente reserva devolvía la misma dirección. Eso hacía que la
+		// estructura de archivo de sio2 pisara el estado de inflate de la
+		// entrada anterior y las lecturas del ZIP devolvieran Z_STREAM_ERROR.
+		dir := m.heapMapa[i].dir
+		if m.heapMapa[i].longitud-longitud >= 2*alineacionHeap {
+			resto := bloqueHeap{
+				dir:      dir + longitud,
+				longitud: m.heapMapa[i].longitud - longitud,
 				libre:    true,
-			})
-			b.longitud = longitud
+			}
+			m.heapMapa[i].longitud = longitud
+			m.heapMapa = append(m.heapMapa, resto)
 		}
-		b.libre = false
-		return b.dir
+		m.heapMapa[i].libre = false
+		return dir
 	}
 	dir := (m.heap + alineacionHeap - 1) &^ (alineacionHeap - 1)
 	if dir < m.heap {

@@ -85,6 +85,37 @@ func TestThumbITEInvierteCondicion(t *testing.T) {
 	}
 }
 
+func TestThumbITIntermediaNoActualizaBanderas(t *testing.T) {
+	// inflateInit2_ usa exactamente esta forma para windowBits<0:
+	// cmp r4,#0; itt lt; rsbs r4,r4,#0; strlt r6,[r0,#8]; blt destino.
+	i, memoria := nuevoThumbIT(t, 0x2C00, 0xBFBC, 0x4264, 0x6086, 0xDB01, 0xBF00, 0xBF00)
+	i.Registros.R[0] = 0x40
+	i.Registros.R[4] = 0xFFFFFFF1
+	i.Registros.R[6] = 0
+	memoria.Escribir32(0x48, 0xDEADBEEF)
+
+	for paso := 0; paso < 4; paso++ {
+		if err := i.Paso(); err != nil {
+			t.Fatalf("paso %d: %v", paso, err)
+		}
+	}
+	if i.Registros.R[4] != 15 {
+		t.Fatalf("RSBS produjo r4=0x%X, esperado 15", i.Registros.R[4])
+	}
+	if i.Registros.CPSR&FlagN == 0 || i.Registros.CPSR&FlagV != 0 {
+		t.Fatalf("RSBS intermedio alteró las banderas CMP: CPSR=0x%08X", i.Registros.CPSR)
+	}
+	if obtenido := memoria.Leer32(0x48); obtenido != 0 {
+		t.Fatalf("STRLT omitido tras RSBS intermedio: memoria[0x48]=0x%08X", obtenido)
+	}
+	if err := i.Paso(); err != nil {
+		t.Fatalf("BLT posterior: %v", err)
+	}
+	if i.Registros.R[15] != 14 {
+		t.Fatalf("BLT no conservó la condición LT original: PC=0x%X, esperado 0xE", i.Registros.R[15])
+	}
+}
+
 func TestEstadoITEnCPSRPreservaBanderas(t *testing.T) {
 	const original = FlagN | FlagC | 0x10
 	estado := escribirEstadoIT(original, 0x9C)
@@ -183,5 +214,30 @@ func TestBloqueUsuarioSinPCRestaura(t *testing.T) {
 		t.Fatalf("bloque guardado = %X %X %X %X %X",
 			memoria.Leer32(0x104), memoria.Leer32(0x108), memoria.Leer32(0x10C),
 			memoria.Leer32(0x110), memoria.Leer32(0x114))
+	}
+}
+
+func TestStmWideThumbCopiaYActualizaBase(t *testing.T) {
+	memoria := core.NuevaMemoriaPlana(0x200, nil)
+	memoria.Escribir16(0, 0xE8AC) // STM.W ip!, {r0-r3}
+	memoria.Escribir16(2, 0x000F)
+	i := NuevoInterpretador(&core.Registros{}, memoria, nil)
+	i.Thumb = true
+	i.Registros.R[12] = 0x100
+	for reg := uint8(0); reg < 4; reg++ {
+		i.Registros.R[reg] = 0xA0 + uint32(reg)
+	}
+
+	if err := i.Paso(); err != nil {
+		t.Fatalf("STM.W ip!: %v", err)
+	}
+	for reg := uint32(0); reg < 4; reg++ {
+		if got := memoria.Leer32(0x100 + reg*4); got != 0xA0+reg {
+			t.Fatalf("mem[0x%X] = 0x%X, esperado 0x%X",
+				0x100+reg*4, got, 0xA0+reg)
+		}
+	}
+	if got := i.Registros.R[12]; got != 0x110 {
+		t.Fatalf("ip tras writeback = 0x%X, esperado 0x110", got)
 	}
 }

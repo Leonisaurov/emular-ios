@@ -779,6 +779,17 @@ func (i *Interpretador) ejecutarBloque(instr Instruccion, _ uint32) error {
 		return err
 	}
 
+	// ARM ARM declara UNPREDICTABLE un LDM con writeback cuando el registro
+	// base está en la lista. En la build iPad, btAlignedObjectArray copia un
+	// par de bandeja ancha con `LDMIA r0!,{r0,r1,r2,r3}` y depende de que
+	// la carga prevalezca: si el writeback sobrescribe r0 con base+16, el
+	// par recibe la dirección del elemento siguiente como m_pProxy0 y
+	// needsCollision acaba saltando a una vtable. Aplicar el writeback
+	// antes de la carga deja en r0 el valor leído, que es el btDbvtProxy.
+	if instr.EscribirBase && instr.RLista&(1<<uint(instr.Rn)) != 0 {
+		i.Registros.R[instr.Rn] = destinoBase
+	}
+
 	direccion := inicio
 	for reg := 0; reg < 16; reg++ {
 		if instr.RLista&(1<<uint(reg)) == 0 {
@@ -804,7 +815,7 @@ func (i *Interpretador) ejecutarBloque(instr Instruccion, _ uint32) error {
 		}
 		direccion += 4
 	}
-	if instr.EscribirBase {
+	if instr.EscribirBase && instr.RLista&(1<<uint(instr.Rn)) == 0 {
 		i.Registros.R[instr.Rn] = destinoBase
 	}
 	return nil

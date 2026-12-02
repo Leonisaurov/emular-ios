@@ -9342,3 +9342,34 @@
   sigue siendo el vptr de btRigidBody, no el splash. Objetivo no cumplido:
   framebuffer vacío, sin imagen legible ni jugabilidad del IPA nuevo.
 - Instrumentación retirada; `go test -p 1 ./...` ok en 7 paquetes.
+
+### 2026-12-02 09:30 — fix de LDM con base en lista: desaparece el FAULT
+- Objetivo: que `needsCollision` reciba el btDbvtProxy y no la dirección del
+  elemento siguiente del array de pares.
+- Hecho: ARM ARM declara UNPREDICTABLE un `LDMIA` con writeback cuando el
+  registro base está en la lista. En la build iPad, `btAlignedObjectArray`
+  copia un par con `LDMIA r0!,{r0,r1,r2,r3}` en 0x2BAC0. Antes el
+  writeback se aplicaba al final y sobrescribía r0 con base+16 (0x401610),
+  de modo que el `STM` siguiente guardaba esa dirección como m_pProxy0;
+  `needsCollision` recibía el proxy 0x4003D0 y saltaba a la vtable.
+  Ahora, cuando la base está en la lista, el writeback se aplica **antes**
+  de la carga, así que prevalece el btDbvtProxy leído. Con la base fuera
+  de la lista el comportamiento no cambia. Dos pruebas nuevas cubren
+  ambos casos (`cpu/ldm_base_test.go`).
+- Resultado: con los flags de la web el FAULT en 0x80A40 **desaparece**;
+  la corrida llega a 20 M pasos sin error (`estado=pausado`). La v1.3
+  conserva su framebuffer canónico `trama=0xA07F2E7C7D3B4EC7` y
+  `pixeles=87224` a 35 M pasos, idéntico al control.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_BREAK_PC=0x67A25 IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1 build/ipaejecutar.ldmfix web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `pasos=19999995 ... estado=pausado`, sin `FAULT`;
+  `framebuffer pixeles=0`, `CUADRO llamadas=1`, `JPEG nativo=15`,
+  `TEXTURAS n=19`; `grep -c '^RANGO'` → 0.
+- Estado: **PENDIENTE**. Sigue sin imagen: `sio2ResourceRender` no se
+  alcanza. La causa now identificada es el delta de tiempo: en 0x6FA4A
+  `vldr s14,[r3,#0x30]` lee 0 de 0x141B00 (sin escrituras según el
+  watchpoint), y el `vsub.f32 d7,d6,d7` de 0x6FA4E deja s14=3.0, de modo
+  que el `vstr` de 0x6FA52 vuelve a escribir 3.0 en `_splash_time` y la
+  rama `bne` de 0x6F144 sigue saltando. Siguiente vía: alimentar ese
+  campo de delta de tiempo desde el reloj HLE real.
+- Verificación: `go test -p 1 ./...` ok en 7 paquetes; `cdp-check` y
+  `engine-check` ok. Instrumentación retirada.

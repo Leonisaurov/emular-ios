@@ -450,7 +450,13 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 		vbo = d
 	}
 	uvVBO := e.VBODatos[e.TexCoordBuffer]
-	if len(vbo) == 0 {
+	if len(vbo) > 0 {
+		// Con VBO enlazado los vértices están en el buffer aunque
+		// glVertexPointer recibiera puntero 0: el mapa GLPunteros no guarda
+		// entradas nulas y `ok` quedaba falso, saltándose todos los dibujos
+		// del IPA iPad (una textura 2D y después la escena).
+		ok = true
+	} else {
 		ok = dir != 0
 	}
 	if !ok || count > 1<<20 {

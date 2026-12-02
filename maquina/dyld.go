@@ -1046,11 +1046,21 @@ func (m *Maquina) Llamar(simbolo string) error {
 					// El espejo se compensa invirtiendo el eje X de la ortho:
 					// (-W/4, -5W/4, 0, 480). Así los caracteres se leen en
 					// orden y no salen reflejados.
-					ancho2D := float64(math.Float32frombits(m.Registros.R[1]))
-					izq := -ancho2D / 4
-					der := -5 * ancho2D / 4
-					aba := float64(0)
-					arr := float64(480)
+					// La build iPad pasa una ortho 2D estándar de 320x480:
+					// usarla tal cual evita desplazar su geometría fuera de
+					// pantalla. La build anterior (358x247) dependía del
+					// espejo histórico para colocar el HUD; se conserva.
+					izq := float64(math.Float32frombits(m.Registros.R[0]))
+					der := float64(math.Float32frombits(m.Registros.R[1]))
+					aba := float64(math.Float32frombits(m.Registros.R[2]))
+					arr := float64(math.Float32frombits(m.Registros.R[3]))
+					if der != 320 || arr != 480 {
+						ancho2D := der
+						izq = -ancho2D / 4
+						der = -5 * ancho2D / 4
+						aba = 0
+						arr = 480
+					}
 					if os.Getenv("IOS_ORTHO") != "" {
 						if v := os.Getenv("IOS_ORTHO_ALT"); v == "" {
 							arr = float64(480)

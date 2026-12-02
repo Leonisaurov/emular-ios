@@ -1065,17 +1065,6 @@ func decodificarThumb(palabra uint32) Instruccion {
 			Valida:    true,
 		}
 	}
-	if primera>>12 == 0xF && segunda>>12 >= 0xE && segunda&0x1000 == 0 &&
-		segunda&0xD001 != 0xC000 { // no opacar BLX inmediato a ARM
-		return Instruccion{
-			Operacion: OperacionCoproc,
-			Tamano:    4,
-			Condicion: 0xE,
-			Inmediato: uint32((primera >> 8) & 0xF),
-			Valida:    true,
-		}
-	}
-
 	// TBB [Rn, Rm]: salto con tabla de bytes.
 	if uint32(primera)&0xFFF0 == 0xE8D0 && uint32(segunda)&0xFFF0 == 0xF000 {
 		return Instruccion{
@@ -1170,7 +1159,7 @@ func decodificarThumb(palabra uint32) Instruccion {
 	// IPA, `stm.w ip!, {r0-r3}` (E8AC 000F) copia la tabla de callbacks de
 	// minizip; confundirlo con LDM deja nulo el callback de lectura.
 	prefijo, lista := primera, segunda
-	if prefijo&0xFEC0 == 0xE880 {
+	if prefijo&0xFFC0 == 0xE880 || prefijo&0xFFC0 == 0xE900 {
 		operacion := OperacionSTM
 		if prefijo&0x10 != 0 {
 			operacion = OperacionLDM
@@ -1183,6 +1172,9 @@ func decodificarThumb(palabra uint32) Instruccion {
 			RLista:          lista,
 			ModoBloque:      0b01, // IA: incremento después (Thumb LDM.W/STM.W)
 			EscribirBase:    prefijo&0x20 != 0,
+			// E900..E930 son las formas DB (decrementar antes): la familia
+			// E930 la usa `stmdb r2!,{r4,r5}` de btUnionFind::allocate.
+			Decrementar:     prefijo&0xFFC0 == 0xE900,
 			SegundoHalfword: true,
 			Valida:          true,
 		}
@@ -1548,8 +1540,11 @@ func decodificarThumb(palabra uint32) Instruccion {
 	}
 
 	// MOV.W (T3): 11110 i 0 0010 0 1111 | 0 imm3 Rd imm8. Se admite la
-	// expansión ThumbExpandImm completa de los 12 bits.
-	if primera&0xFBFF == 0xF04F {
+	// expansión ThumbExpandImm completa de los 12 bits. El bit 15 de la
+	// segunda media palabra debe ser 0: con bit 15 = 1 la codificación es
+	// un salto directo (BL/BLX). Solaparlo convertía `blx 0x709A8` de
+	// btDiscreteDynamicsWorld en `mov sp,#0x7700000` y corrompía la pila.
+	if primera&0xFBFF == 0xF04F && segunda&0x8000 == 0 {
 		bitI := uint32((primera >> 10) & 1)
 		imm3 := uint32((segunda >> 12) & 0x7)
 		rd := uint8((segunda >> 8) & 0xF)

@@ -8865,3 +8865,31 @@
   `cdp-hud-check` → `ok: true`; `engine-check` → `ok: true`. El hash canónico
   de la v1.3 cambia con estas correcciones de ISA (antes
   `929D18E4F0C0285`), y los cinco gates siguen verdes.
+
+### 2026-12-02 03:56 — BLX, STMDB y la pila: Bullet ya corre sin fallo
+- Objetivo: superar el `sp=0x7700000` dentro de `btDiscreteDynamicsWorld::
+  internalSingleStepSimulation`.
+- Hecho: la palabra `0xEDEE F04F` de `0x20DC8` era `blx 0x709A8` (cambio a
+  A32), pero MOV.W la capturaba sin exigir bit 15 = 0 y la convertía en
+  `mov sp,#0x7700000`. Ahora la guarda excluye los saltos y hay prueba que
+  verifica destino, LR impar y SP intacto. Después apareció `stmdb r2!,
+  {r4,r5}` (E922 0030) de `btUnionFind::allocate`, otra familia LDM/STM
+  (E900..E930) que no estaba implementada; se añadió con prueba. Por último,
+  una regla de coprocesador interceptaba `ldr.w lr,[r3,r1,lsl#2]` de
+  `btAlignedObjectArray::swap` porque Rt=lr pone el bit 15 en la segunda
+  media palabra: el array recibía una dirección de retorno y el ordenamiento
+  leía código. Se eliminó la regla espuria y se añadió prueba.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2R go test -p 1 ./... -count=1` (perfil real `-m 512M -s 2G`)
+- Salida: `ok nucleo/core`, `ok nucleo/cpu`, `ok nucleo/loader`, `ok nucleo/maquina`, `ok nucleo/platform`, `ok nucleo/recompilador`
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_FAULT=1 build/ipaejecutar.swap web/ipa-ref/mm3freeipad.ipa 60000000`
+- Salida: sin `FAULT`; `pasos=59999999 ... estado=pausado`; `JPEG nativo=15 fallo=0`; `TEXTURAS n=19`; `glDrawArrays:91`, `presentRenderbuffer:93`, `drawView::47`; `framebuffer pixeles=0`; PNG 320x480 en blanco.
+- Estado: **PENDIENTE**. El IPA ya no se detiene y ejecuta física y dibujo,
+  pero el framebuffer final sigue sin píxeles visibles aunque haya 91
+  `glDrawArrays`: las llamadas 2D usan `scale(-1024,-1024)`,
+  `translate(-480,0)` y `translate(1024,728)` y los vértices del VBO caen
+  fuera de la pantalla 320x480. La ortho del iPad (0,320,0,480) se respeta
+  ahora sólo Para 320x480, para no romper el HUD de la v1.3 (358x247).
+  Siguiente vía: seguir la matriz model-view real de `sio2WindowEnter2D`
+  con un test unitario del HLE y ajustar el rasterizador 2D sin tocar el
+  estado del juego ni los gates de la v1.3.
+- Gates: cdp-check `solape=false`, `medidasValidas=true`, `errores=[]`, `ok=true`; engine-check `ok=true`; cdp-web-check `ok=true`; cdp-ui-draw `ok=true` (`toqueEntregado=true`); cdp-hud-check `ok=true` (`version=57`, `metaPx=885`).

@@ -8924,3 +8924,39 @@
   la pista concreta es el par `glOrthof(0,320,0,480)` frente a
   `scale(-1024,-1024)` y `translate(1024,728)`. No se tocaron los gates de la
   v1.3: la ortho 320x480 se aplica sólo a ese caso y la v1.3 conserva su HUD.
+
+### 2026-12-02 04:55 — causa del PNG blanco: `_splash_time` se queda en 3.0
+- Objetivo: averiguar por qué `templateRender` no dibuja la escena 3D del IPA.
+- Hecho: con `IOS_FRAMEIMP=1` se confirmó que el ciclo de cuadros despacha el
+  IMP auténtico: `EAGLView drawView: -> IMP 0x5CF5` (alternando con
+  `layoutSubviews -> 0x5CB1`). Ese IMP hace una sola llamada:
+  `objc_msgSend(self->renderer, selector)`, que llega a `ES1Renderer render`.
+  Sin embargo, `sio2ResourceRender` (0x67A24) **nunca se ejecuta**: con
+  `IOS_BREAK_PC=0x67A25` en 17 M pasos no hay ni un `RANGO`. En el binario
+  sólo existe una llamada a 0x67A24, en `0x6E154`, detrás de
+  `vldr s14,[fp]; vcmp.f32 s14,#0; bne 0x6E158`.
+- `IOS_VFTRACE=1` midió `s14 = 0x40400000` (3.0) con `fp = 0x8FEA0`. Ese
+  global es **`_splash_time`**, inicializado a 3.0 en el IPA. Un watchpoint
+  (`IOS_WATCH_ADDR=0x8FEA0`) en 17 M pasos no registró **ninguna escritura**:
+  el contador del splash nunca baja, la rama `bne` se toma siempre y el juego
+  se queda dibujando únicamente el widget 2D del splash (`sio2WidgetRender`,
+  llamado desde 0x6E928/0x6E94C/0x6E96C/0x6EA34).
+- Esto explica los 91 `glDrawArrays` idénticos (`modo=6 count=4`, VBO 1,
+  `tr=(544,728)`, `scale=(-1024,-1024)`, ortho `(0,320,0,480)`): todos son
+  el cuadrado del splash, con vértices fuera de clip space.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_FRAMEIMP=1 build/ipaejecutar.frameimp web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: `FRAMEIMP ... sel=drawView: imp=0x5CF5 vista=EAGLView`; 8 cuadros,
+  sin `sio2ResourceRender`.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFTRACE=1 build/ipaejecutar.vftrace web/ipa-ref/mm3freeipad.ipa 17000000`
+- Salida: `VFTRACE pc=0x6F13C s14=40400000 fp=0x8FEA0` × 3.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WATCH_ADDR=0x8FEA0 ...`
+- Salida: ninguna línea `WATCH`.
+- Estado: **PENDIENTE**. Siguiente vía: localizar el código que decrementa
+  `_splash_time` y por qué no se ejecuta —la pista es el evento del
+  acelerómetro/temporizador (`DespacharEventoTemporizador`), que se entrega
+  cada dos eventos de bucle y no aparece en la traza de IMPs después de
+  15 M pasos—. Además, la web hoy sólo carga `manic2free.ipa`
+  (`web/arranque.js:591,790`); para que el resultado del IPA nuevo sea
+  visible hay que enrolar `mm3freeipad.ipa` en el launcher sin romper la v1.3.
+- Instrumentación temporal retirada. `go test -p 1 ./...` → ok en 7 paquetes;
+  `cdp-check` → `ok=true`, `errores=[]`; `engine-check` → `ok=true`; HTTP 200.

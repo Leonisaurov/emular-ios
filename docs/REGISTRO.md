@@ -9399,3 +9399,27 @@
   ver qué tipo de objeto se asigna y por qué su tamaño es 8 en vez del
   esperado (comparar con la build anterior, donde el equivalente sí se
   inicializa con el delta de tiempo).
+
+### 2026-12-02 10:20 — CORRECCIÓN: 0x141AD0 es la SIO2window, no un vec2
+- Objetivo: identificar qué objeto se asigna en 0x141AD0 y por qué el
+  campo +0x30 parece cero.
+- Hecho: `0x6A910` es `_sio2Vec2Init` (`calloc(1,8)`) y es llamada desde
+  `0x6B06C` = `_sio2WindowInit`, que **antes** hace `calloc(1,0x58)` en
+  `0x70b7c`. El `lr=0x6A91D` que mostró el watchpoint era el de la llamada
+  anidada al vec2, no el de la ventana; por tanto la afirmación anterior
+  («0x141AD0 es un bloque de 8 bytes y +0x30 está fuera») era **errónea**:
+  0x141AD0 es la SIO2window de 0x58 bytes y +0x30 está dentro.
+  `0x63AC: str.w r0,[r6,#0x1b8]` guarda esa ventana en el sio2, y
+  `templateRender` la recupera en 0x6FA46 para leer su campo +0x30.
+- El campo sigue valiendo 0 y el watchpoint de 0x141B00 no registra
+  escrituras; como el valor nunca cambia, no se puede distinguir entre
+  «nunca se escribe» y «se escribe 0 cada cuadro». Los flags
+  `IOS_RELOJ=1`/`IOS_WELCOME=1`/`IOS_VFP_DOUBLE=1` no lo modifican, aunque
+  `_gettimeofday` se llama 1535 veces.
+- Estado: **PENDIENTE / BLOQUEADO EN ESTE FRENTE**. No se ha tocado el
+  estado del juego. Queda corregido el registro. El objetivo sigue sin
+  cumplirse: `framebuffer pixeles=0`, `sio2ResourceRender` no se alcanza,
+  IPA no enrolado en la web, sin imagen legible ni jugabilidad.
+  Vía siguiente: instrumentar la escritura VFP en 0x141B00 para
+  distinguir «sin escritura» de «escritura de 0», y seguir el cálculo del
+  delta desde los dos `gettimeofday` de `templateRender`.

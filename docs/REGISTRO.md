@@ -8960,3 +8960,41 @@
   visible hay que enrolar `mm3freeipad.ipa` en el launcher sin romper la v1.3.
 - Instrumentación temporal retirada. `go test -p 1 ./...` → ok en 7 paquetes;
   `cdp-check` → `ok=true`, `errores=[]`; `engine-check` → `ok=true`; HTTP 200.
+
+### 2026-12-02 05:20 — el acelerómetro no se entregaba en la build iPad
+- Objetivo: explicar por qué `_splash_time` (0x8FEA0) no bajaba de 3.0.
+- Hecho: `IOS_TIMERDBG` mostró que `DespacharEventoUI` sí se llama, pero con
+  `bucles=3` de forma permanente: los 3 eventos del ciclo de vida se agotan
+  al arrancar y `EventosBucle` nunca vuelve a crecer. La condición
+  `EventosBucle%2 == 0` era siempre falsa, así que en 20 M pasos **no se
+  entregó ni un solo evento del acelerómetro**, contradictorio con el
+  comentario del propio código («se cuenta por cuadros dibujados»). Con la
+  condición corregida se entregó `imp=0x4D85` =
+  `-[test_ipadAppDelegate accelerometer:didAccelerate:]` en los cuadros 2, 4
+  y 6. Un primer intento con `Cuadros%2 == 0` repetía el evento en bucle en
+  el paso 200 (El contador de cuadros no avanza durante la entrega); se
+  comparó contra `EventosAcel` para entregarlo una sola vez por par de
+  cuadros. El cambio se limita a la build iPad (`0x81B44 == 0x819A0 &&
+  0x82094 == 0x24`) porque la v1.3 depende del comportamiento anterior:
+  sin condicionar, su hash pasaba de `0xA07F2E7C7D3B4EC7` a
+  `0xF3F81B9FD77CED31`; condicionado, vuelve a `0xA07F2E7C7D3B4EC7`.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_TIMERDBG=1 build/ipaejecutar.timer4 web/ipa-ref/mm3freeipad.ipa 17000000`
+- Salida: `TIMERCHK paso=200 bucles=3 temporizador="disable_idle"` y las
+  mismas líneas en los cuadros 1..7; cero `TIMERDBG`/`ACELDBG`.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_TIMERDBG=1 build/ipaejecutar.timerfix3 web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: `TIMERDBG paso=15180548 imp=0x4D85 ... splash=0x40400000` × 3.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G build/ipaejecutar.final2 web/ipa-ref/manic2free.ipa 35000000`
+- Salida: `framebuffer pixeles=87224 trama=0xA07F2E7C7D3B4EC7` (idéntico al
+  control `build/ipaejecutar.swap`).
+- Estado: **PENDIENTE**. El acelerómetro ya se entrega y `_splash_time` sigue
+  en 3.0: ni `IOS_WELCOME=1`, ni `IOS_RELOJ=1`, ni `IOS_VFP_DOUBLE=1` lo
+  bajan, y el watchpoint sigue sin ver escrituras en 0x8FEA0. Con todos los
+  flags de la web aparece un frente nuevo: `FAULT pc=0x80A40 ...
+  simbolo=__ZTV11btRigidBody` (escritura en PC desde procesamiento de datos
+  en A32, `@8FF14`). Siguiente vía: corregir esa escritura en PC —la vtable
+  de btRigidBody se está ejecutando como código— y después localizar el
+  `vstr` que decrementa `_splash_time`, que no aparece entre las referencias
+  directas a 0x8FEA0 (0x6E90C, 0x6F350, 0x6FBBC, 0xD64F0).
+- Verificación: `go test -p 1 ./...` ok en 7 paquetes; `cdp-check` ok;
+  `engine-check` ok. Instrumentación temporal retirada; se conserva sólo el
+  fix condicionado del temporizador.

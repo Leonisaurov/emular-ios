@@ -1623,7 +1623,18 @@ func (m *Maquina) DespacharEventoUI() bool {
 		// Se cuenta por cuadros dibujados, no por eventos de ciclo de vida:
 		// estos últimos apenas ocurren durante la partida y el acelerómetro
 		// se quedaba sin entregar.
-		if timerFrontera && m.HLE.EventosBucle%2 == 0 && m.DespacharEventoTemporizador() {
+		// En la build iPad los eventos de ciclo de vida se agotan al arrancar
+		// (3) y EventosBucle queda en 3 para siempre, así que `%2 == 0` nunca
+		// entregaba el acelerómetro y el splash no avanzaba. Se usa el número
+		// de cuadros, comparado con las entregas ya hechas para no repetir el
+		// evento en bucle. La build anterior conserva su comportamiento: su
+		// framebuffer canónico depende del acelerómetro desactivado.
+		esIPad := m.Memoria.Leer32(0x81B44) == 0x819A0 && m.Memoria.Leer32(0x82094) == 0x24
+		entregar := m.HLE.EventosBucle%2 == 0
+		if esIPad {
+			entregar = m.HLE.Cuadros/2 > m.HLE.EventosAcel
+		}
+		if timerFrontera && entregar && m.DespacharEventoTemporizador() {
 			return true
 		}
 		return m.despacharCuadro()

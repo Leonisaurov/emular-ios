@@ -8629,3 +8629,23 @@
   puede depender de una rama `unzOpenCurrentFile3` no tomada por otra
   condición mal decodificada.
 - Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.
+
+### 2026-12-03 10:00 — comparación con la minizip de v1.3
+- Objetivo: averiguar de dónde salen los punteros de función que faltan.
+- Hecho: v1.3 usa la misma `level0.sio2` y renderiza. Su `_unzReadCurrentFile`
+  (0xF0A8, A32) toma el puntero de inflate de `[state+0x10]` (`ldr ip,[r4,#0x10]; blx ip`),
+  mientras que mm3freeipad (Thumb) lo toma de `[state+0x70]` y `[state+0x64]`.
+  Son dos versiones distintas de minizip con layouts diferentes; en ambas
+  el puntero se lee de la estructura, no se llama directamente.
+  En mm3freeipad `unzOpenCurrentFile3` no contiene ningún `str` a +0x64 ni
+  a +0x70 (barrido completo de 0x601E0-0x605D0), y el volcado del buffer
+  interno apuntado desde +0x00 (0x3F0C20) está todo a cero.
+- Comando: `go run syms-unz2.go web/ipa-ref/manic2free.ipa`, capstone sobre
+  marble3free-arm 0xF0A8 y mm3freeipad 0x601E0-0x605D0.
+- Salida: v1.3 `f1a0 ldr r0,[r4,#0x1c] / f1b0 blx ip`; iPad
+  `60098 blx r6 (r6=[state+0x70]=0)`.
+- Estado: **PENDIENTE**. Siguiente vía: identificar la tabla de callbacks
+  que minizip copia al estado (posiblemente desde `fill_fopen_filefunc`,
+  0x60D24, que escribe 8 punteros en 0x00..0x1c) y por qué esa copia no
+  alcanza los campos +0x64/+0x70 del estado del iPad.
+- Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.

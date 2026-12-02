@@ -10012,7 +10012,7 @@
 ### 2026-12-03 — carril alto tras vmov.f32: descartado
 - Objetivo: corregir los NaN de `s9/s7` que llegan a `vmul d12,d4,d7`
   (0x6C216) limpiando el carril alto al copiar `s8/s6` con `vmov.f32`.
-- Hecho:宇 el primer NaN en esos carriles aparece en `0x63496/0x63502`
+- Hecho: el primer NaN en esos carriles aparece en `0x63496/0x63502`
   (`vcvt` de doble y `vadd` vectorial) en otra función, no en el `vmov` de
   `update_physics`. Limpiar el carril alto en `vfpCopiarRegistro` no cambió
   nada: `y=4.05e19`, 59127 px, 684 triángulos. Descartado y revertido.

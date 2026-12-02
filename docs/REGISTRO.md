@@ -7,14 +7,58 @@
   entrada jugable, sin inyectar estado que simule comportamiento. El IPA v1.3
   (`manic2free.ipa`) sigue siendo una referencia funcional separada; sus gates
   y sus píxeles no cuentan como resultado de este objetivo.
-- **Progreso del IPA objetivo**: detecta la vista real `EAGLView -drawView:`,
-  ejecuta UIKit y `templateRender`; el `fread` real entrega los bytes
-  comprimidos correctos del ZIP anidado y el inflate del propio IPA produce el
-  JPEG íntegro: **`JPEG nativo=15 fallo=0`**, las 15 imágenes de `level0.sio2`
-  decodificadas con cabecera `FF D8` y cola `FF D9`. Cinco causas de emulación
-  corregidas con test: banderas IT intermedias, `LSL/LSR/ASR/ROR` por registro,
-  transferencias T3 con `P/U/W`, `CBZ/CBNZ` con bit `i` y `ANDS` inmediato que
-  no es `TST`. Aún no hay cuadro.
+- **Resultado al 2026-12-02 13:40 — OBJETIVO AÚN NO CUMPLIDO**: el IPA nuevo
+  corre en nativo y en `js/wasm` (13 M pasos), decodifica 15 JPEG reales y
+  ejecuta Bullet, pero **`framebuffer pixeles=0`** y el PNG 320×480 sale en
+  blanco. Los 91 `glDrawArrays` salen sólo de `_sio2WidgetRender`
+  (`lr=0x6AE09`) con el quad fuera de clip; `sio2ResourceRender` (0x67A24)
+  nunca se ejecuta (0 `RANGO` en 0x67A25). En la web,
+  `?ipa=mm3freeipad` da `pixeles=0`/`ok=false`; todos los gates verdes
+  cubren sólo la v1.3.
+- **Correcciones verificadas y conservadas (todas con prueba o evidencia)**:
+  1. Cinco causas de ISA decoded-from-IPA: banderas IT intermedias,
+     `LSL/LSR/ASR/ROR` por registro, transferencias T3 con `P/U/W`,
+     `CBZ/CBNZ` con bit `i`, `ANDS` inmediato que no es `TST`.
+  2. `VSTR/VLDR sD` con prefijo `0xED`, `ADR` (0xA0xx), `MOV` a PC sin
+     conmutación, `BLX` inmediato no devorado por `MOV.W`, `STMDB.W`,
+     `LDR.W` con `Rt=lr`, y `glDrawArrays` con VBO y `glVertexPointer=0`.
+  3. Heap: el recorte del hueco se aplica al array vivo (dos reservas
+     vivas recibían la misma dirección y pisaban el estado de inflate).
+  4. dyld: un símbolo definido en la imagen no recibe trampolina (vptr de
+     `btDefaultMotionState`).
+  5. Acelerómetro iPad: se entrega por cuadros
+     (`Cuadros/2 > EventosAcel`) y la v1.3 conserva su trama canónica
+     `0xA07F2E7C7D3B4EC7`.
+  6. `LDMIA` con la base en la lista: ARM lo declara UNPREDICTABLE; el
+     writeback se aplica antes de la carga. Elimina el FAULT en `0x80A40`
+     sin tocar la v1.3. Dos pruebas en `cpu/ldm_base_test.go`.
+  7. Web: `?ipa=mm3freeipad` enrola el IPA nuevo sin cambiar el arranque
+     de la v1.3.
+- **Diagnósticos míos corregidos en el camino** (no se ocultan): `_splash_time`
+  no era constante 3.0 ni se reiniciaba por un `vldr` mal leído (la sonda
+  tenía argumentos duplicados); `0x141AD0` es la `SIO2window` de 0x58 bytes,
+  no un vec2 de 8; `0x4003D0` es un `btDbvtProxy`; el `LDM` writeback es
+  arquitecturalmente correcto, no un bug de ISA; la cadena `SaltoObjC →
+  SaltoSVC → cpu aplica` sí se ejecuta en wasm (el filtro del script CDP
+  descartaba los mensajes); y `ES1Renderer render` sí arranca, llega hasta
+  0x625E. Cada corrección está registrada en una entrada al final.
+- **Frente abierto**: en wasm el evento `drawView:` cierra y restaura su
+  marco poco después de entrar en `ES1Renderer render` (PC 0x6254→0x625E),
+  por lo que no se alcanzan `templateRender` (0x6EE24) ni
+  `sio2ResourceRender` (0x67A25). En nativo, además, `SIO2window+0x30`
+  tiene 7 `vldr` y 0 `vstr` en ninguna build, así que el delta de tiempo
+  no se inicializa. Siguiente vía autorizada: guard condicionado al iPad
+  en la restauración de eventos (`FinalizarEvento`, `maquina.go:532`),
+  sin tocar la v1.3.
+- **Rama / commit**: `main`, HEAD `355705f`; el wasm servido se reconstruye
+  limpio tras cada diagnóstico (`df5fb0d`). Sigue sin tocarse ni
+  commitearse el cambio ajeno en `scripts/servir.py`.
+- **Servidor / verificaciones**: `http://127.0.0.1:8766/` responde 200.
+  `go test -p 1 ./...` → ok en 7 paquetes. Gates v1.3: `cdp-check` y
+  `engine-check` ok; `cdp-web-check` con `trama=0D3BCE9C11703DDD`;
+  `cdp-hud-check` (`version=57`, `metaPx=885`) y `cdp-ui-draw`
+  (`toqueEntregado=true`) ok. No se afirma fidelidad gráfica del IPA
+  nuevo por los gates verdes de la v1.3.
 - **Histórico de optimización**: **27×** frente al perfil inicial a 30 M
   (54,74 s → 2,03 s de CPU) y **2,64×** frente al inicio de esta sesión
   (5,36 s), con PNG del framebuffer **bit a bit idéntico**
@@ -9604,3 +9648,40 @@
   limpio reconstruido (`df5fb0d`). `go test -p 1 ./...` ok en 7 paquetes;
   `cdp-check` y `engine-check` ok. Objetivo no cumplido: sin imagen legible
   ni jugabilidad del IPA nuevo.
+
+### 2026-12-02 — consolidación antes de continuar
+- Objetivo: dejar por escrito el estado completo de la sesión antes de
+  abrir el frente de `FinalizarEvento`.
+- Coronología de hallazgos y correcciones, en orden:
+  1. El IPA arranca por su ruta nativa; el ZIP anidado entrega los bytes
+     reales y el inflate propio produce 15 JPEG íntegros.
+  2. Se corrigieron diez causas de ISA/máquina (IT, desplazamientos por
+     registro, T3 P/U/W, CBZ bit i, ANDS/TST, VSTR 0xED, ADR, MOV a PC,
+     BLX inmediato, STMDB, LDR con Rt=lr), el heap y el vptr de dyld.
+  3. El acelerómetro no se entregaba en el iPad porque `EventosBucle`
+     quedaba en 3; fix condicionado al iPad que conserva la v1.3.
+  4. Apareció el FAULT en `0x80A40` por la cadena del par de bandeja
+     ancha. Se descartaron heap, reloj y decodificación; la causa era
+     `LDMIA r0!,{r0-r3}` con la base en la lista (UNPREDICTABLE en ARM).
+     Fix condicionado: writeback antes de la carga. FAULT eliminado.
+  5. Se enroló el IPA en la web con `?ipa=mm3freeipad` sin tocar la v1.3.
+  6. En wasm se trazó la cadena `objc_msgSend → SaltoObjC → SaltoSVC →
+     cpu aplica`: se ejecuta, y `ES1Renderer render` arranca (0x6254→
+     0x625E) pero el evento se cierra y restaura el marco. No se
+     alcanzan `templateRender` ni `sio2ResourceRender`.
+  7. En nativo, `SIO2window+0x30` tiene 7 `vldr` y 0 `vstr` en ambas
+     builds; el delta de tiempo no se inicializa y `_splash_time`
+     permanece en 3.0.
+- Errores de medición corregidos y documentados: sonda con argumentos
+  duplicados en `fmt.Fprintf` (falso «_splash_time = 3.0 reiniciado»),
+  filtro CDP que descartaba mensajes `WASMSALTO`, traza de PC puesta
+  dentro de `case SVC` en vez de al inicio de `Paso()`, y suposición de
+  que `0x141AD0` era un vec2 de 8 bytes (es la SIO2window de 0x58).
+- Estado: **PENDIENTE**. Siguiente vía, ya autorizada: instrumentar
+  `FinalizarEvento` (`maquina.go:532`) y aplicar un guard condicionado
+  al iPad para que el IMP de `render` no sea interrumpido por la
+  restauración del evento `drawView:`. Verificar después que
+  `sio2ResourceRender` corre, el framebuffer deja de estar vacío y los
+  toques llegan en `?ipa=mm3freeipad`, con los gates de la v1.3 verdes.
+- Instrumentación temporal retirada; wasm limpio; `go test -p 1 ./...`
+  ok en 7 paquetes; `cdp-check` y `engine-check` ok.

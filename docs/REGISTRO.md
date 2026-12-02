@@ -9297,3 +9297,26 @@
   framebuffer vacío, FAULT en 0x80A40, IPA no enrolado en la web, sin
   imagen legible ni jugabilidad.
 - Instrumentación retirada; `go test -p 1 ./...` ok en 7 paquetes.
+
+### 2026-12-02 08:45 — 0x2BAC0 es LDMIA de 16 bits: writeback real, no bug
+- Objetivo: verificar si el `0x401600` escrito como m_pProxy0 viene de una
+  decodificación errónea.
+- Hecho: `IOS_LDMDBG=1` capturó la instrucción y los registros:
+  `LDMDBG pc=0x2BAC0 op=E88CC80F r0=0x401600 r1=FFFFFFFF r2=0x3F5470
+  r3=0xA0 r4=0xA r8=0x120 arr=0x4014E0 Rn=0 lista=F WB=true modo=1
+  desc=ldm r0, !, {r0,r1,r2,r3}`.
+  Capstone desensambla los mismos 2 bytes (`0xC80F`, dirección 0x2BAC0)
+  como `ldm r0, {r0, r1, r2, r3}`; en Thumb-16 `1100 1 Rn reglist` es
+  LDMIA **con writeback** (capstone omite el `!` en el texto). Por tanto
+  WB=true es correcto y `r0 = 0x401600 + 4*4 = 0x401610` tras la carga,
+  valor que el `stm r12,{r0-r3}` de 0x2BAC2 copia al par 0x401580.
+  No hay bug de ISA: es comportamiento arquitectural (con base en la
+  lista y W=1, ARM aplica el writeback).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_LDMDBG=1 IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1 build/ipaejecutar.ldmdbg web/ipa-ref/mm3freeipad.ipa 17000000`
+- Salida: 4 líneas `LDMDBG`; las dos copias con r8=0x120 y r8=0x110.
+- Estado: **BLOQUEADO EN ESTE FRENTE**. No hay ninguna corrección que se
+  pueda aplicar al intérprete sin falsear el ISA. Todas las hipótesis
+  verificables (heap, str/ldr, reloj, ISA, createProxy) están agotadas.
+  Objetivo aún no cumplido: framebuffer vacío, FAULT en 0x80A40, sin
+  imagen legible ni jugabilidad del IPA nuevo, que además sigue sin
+  enrolarse en la web.

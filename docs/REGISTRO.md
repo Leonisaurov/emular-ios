@@ -9535,3 +9535,26 @@
   retirada y wasm limpio reconstruido (`421148c`). `go test -p 1 ./...`
   ok en 7 paquetes; `cdp-check` y `engine-check` ok. Objetivo no cumplido:
   sin imagen legible ni jugabilidad del IPA nuevo.
+
+### 2026-12-02 12:40 — SaltoObjC: la rama que fija el IMP no se ejecuta en wasm
+- Objetivo: arreglar la transferencia `objc_msgSend → IMP` para que
+  `ES1Renderer render` (0x6255) corra en wasm.
+- Hecho: añadí trazas en los tres puntos de la cadena. Ninguna disparó:
+  ni `dyld pone SaltoObjC=0x6255` (justo en la asignación), ni
+  `maquina fija SaltoSVC`, ni `cpu aplica SaltoSVC`. Sin embargo, una
+  traza previa en la entrada de `case "_objc_msgSend"` sí mostró
+  `receptor=0x40B17D0 selector="render" clase="ES1Renderer" imp=0x6255`.
+  Es decir, el mensaje llega y el IMP se puedeResolver, pero el bloque
+  `if metodos, ok := m.HLE.Metodos[clase]; ok { if imp, ok :=
+  metodos[selector]; ok && imp != 0 { m.SaltoObjC = imp; return nil } }`
+  no se alcanza en la corrida wasm. No he cambiado esa capa: está
+  compartida con la v1.3 y no hay evidencia suficiente para tocarla sin
+  riesgo.
+- Comando: construcción js con trazas `WASMSALTO` y captura CDP de
+  consola en `?ipa=mm3freeipad`.
+- Salida: `WASMSALTO total 0`, estado final `pasos=13000414, pixeles=0,
+  trama=4F2D9F141EEDA325`.
+- Estado: **BLOQUEADO EN ESTE FRENTE**. Instrumentación retirada, wasm
+  limpio reconstruido (`76c9d17`). `go test -p 1 ./...` ok en 7 paquetes;
+  `cdp-check` y `engine-check` ok. Objetivo no cumplido: sin imagen
+  legible ni jugabilidad del IPA nuevo.

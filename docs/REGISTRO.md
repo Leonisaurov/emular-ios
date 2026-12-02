@@ -9913,3 +9913,18 @@
 - Siguiente vía: corregir el carril alto `s13` en la division por cero de
   `update_camera` sin tocar el resto del banco VFP (por ejemplo limitar
   `vfpDivision` sólo cuando Rd/Rn/Rm son pares), para no romper la escena.
+
+### 2026-12-03 — saneo dirigido del carril alto: descartado
+- Objetivo: corregir el carril alto desbordado de la división de
+  `update_camera` sin tocar el resto del banco VFP.
+- Hecho: al limpiar `s13` en `vfpDivision` cuando Rd/Rn/Rm son pares y el
+  divisor es cero, y al acotar afterwards sólo los carriles altos, el nativo
+  subió a 124884 px y la Y bajó a `-1.64e12`, pero la web mostró el atlas a
+  rayas (132930 px, 104 triángulos, captura `highlane-web.png`) y el marcador
+  pegado arriba (`py=0`). Peor legibilidad que la escena reconocible de
+  59127 px, así que se descartó y revirtió junto con el saneo de UI.
+- Estado: wasm reconstruido, gate del iPad 59127 px / 101 triángulos,
+  `go test -p 1 ./...` ok en 7 paquetes.
+- Siguiente vía: el ruido no viene de un carril suelto sino de la asociación
+  de UV al reparar índices; comparar los pares (índice, UV) que la v1.3
+  entrega al rasterizador contra los del iPad para el mismo objeto.

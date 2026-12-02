@@ -9423,3 +9423,25 @@
   Vía siguiente: instrumentar la escritura VFP en 0x141B00 para
   distinguir «sin escritura» de «escritura de 0», y seguir el cálculo del
   delta desde los dos `gettimeofday` de `templateRender`.
+
+### 2026-12-02 10:45 — definitivo: 0x141B00 nunca se escribe
+- Objetivo: distinguir «sin escritura» de «escritura de 0» en el campo de
+  delta de tiempo.
+- Hecho: `IOS_DELTADBG=1` instrumentando `vldr`/`vstr` VFP sobre 0x141B00
+  produjo **7 líneas, todas `vldr`** y ninguna `vstr`:
+  `DELTA pc=0x6EE40 vldr sd=14 dir=0x141B00 base=0x141AD0 off=48 valor=00000000`
+  y la misma forma en 0x6FA4E. El campo queda en cero desde el `calloc`.
+  El desensamblado completo de `_sio2WindowInit` (0x6B06C) confirma que
+  inicializa los offsets +0x8, +0xc, +0x10, +0x14, +0x18, +0x1c y +0x20
+  de la SIO2window de 0x58 bytes, pero **nunca +0x30**. Por eso
+  `vldr s14,[r3,#0x30]` lee 0, `vsub.f32 d7,d6,d7` deja s14=3.0 y el
+  `vstr` de 0x6FA52 mantiene `_splash_time` en 3.0, sin llegar a
+  `sio2ResourceRender`.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_DELTADBG=1 IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1 build/ipaejecutar.delta web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: `grep -c '^DELTA'` → 7; `grep 'vstr'` → 0.
+- Estado: **BLOQUEADO EN ESTE FRENTE**. No se puede arreglar sin decidir
+  qué valor debería tener ese campo; rellenarlo sería inyectar estado, y
+  la app no lo calcula en ninguna ruta ejecutada. No se ha tocado código.
+  Objetivo no cumplido: framebuffer vacío, sin imagen legible ni
+  jugabilidad del IPA nuevo, y `web/arranque.js` sigue cargando sólo la
+  v1.3.

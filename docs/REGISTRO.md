@@ -9221,3 +9221,26 @@
   `btCollisionObject` en `0x4003D0`, que el watchpoint atribuyó al
   constructor de `btBroadphaseProxy`.
 - Instrumentación y test temporal retirados; `go test -p 1 ./...` ok en 7 paquetes.
+
+### 2026-12-02 07:45 — el clientObject del proxy es un btDbvtProxy
+- Objetivo: identificar la estructura que el juego pone como `userPtr` del
+  proxy y que luego aparece como vptr inválido.
+- Hecho: `0x1EDE0` es `__ZN17btBroadphaseProxyC2ERK9btVector3S2_PvssS3_+0x0`.
+  Su primera instrucción útil es `0x1EDEE: str.w r3,[lr]`, donde `lr=r0=this`
+  y `r3=userPtr`: guarda el `btCollisionObject*` en `this+0`. El único
+  llamador es `0x1EE34`, dentro de
+  `__ZN11btDbvtProxyC2ERK9btVector3S2_Pvss+0x0`, que pasa `r3` sin tocar.
+  Por tanto `0x4003D0`, escrito con `userPtr=0x3F3CE0`, es un
+  **btDbvtProxy** y `0x3F3CE0` es el objeto de colisión real.
+  En el array de pares, el elemento `0x401600` acabó conteniendo
+  `0x4003D0` como `m_pProxy0`/clientObject, de modo que
+  `needsCollision` lee `[0x4003D0] = 0x3F3CE0` y salta ahí como si fuera
+  un vptr, cuando el vptr correcto está un nivel más adentro.
+- Comandos: desensamblado de `0x1EDE0..0x1EE40` y búsqueda del único `bl`
+  a `0x1EDE0` (en `0x1EE34`), con resolución de símbolos por tabla.
+- Estado: **PENDIENTE**. No se ha parcheado: el constructor hace lo que
+  debe y la copia del array es arquitecturalmente correcta. La pregunta
+  abierta es por qué el juego inserca el btDbvtProxy en vez del
+  btCollisionObject en esa entrada del array. El objetivo sigue sin
+  cumplirse: `framebuffer pixeles=0`, FAULT en `0x80A40` con los flags
+  de la web, y el IPA nuevo no está enrolado en la web.

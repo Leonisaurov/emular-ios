@@ -8893,3 +8893,34 @@
   con un test unitario del HLE y ajustar el rasterizador 2D sin tocar el
   estado del juego ni los gates de la v1.3.
 - Gates: cdp-check `solape=false`, `medidasValidas=true`, `errores=[]`, `ok=true`; engine-check `ok=true`; cdp-web-check `ok=true`; cdp-ui-draw `ok=true` (`toqueEntregado=true`); cdp-hud-check `ok=true` (`version=57`, `metaPx=885`).
+
+### 2026-12-02 04:27 — por qué el PNG sigue en blanco: sólo se dibuja un widget 2D
+- Objetivo: explicar el `framebuffer pixeles=0` aunque el IPA ya corre 60 M pasos
+  y registra 91 `glDrawArrays`.
+- Hecho: con `IOS_DUMP_DRAW=1` se volcaron las 91 llamadas. **Todas** tienen el
+  mismo origen: `lr=0x6AE09`, dentro de `_sio2WidgetRender`; `modo=6`,
+  `count=4`, `vbo=1`, `vertexBuf=1`, `stride=8`, `size=2`, `uv=32/0`,
+  textura `0x12` de 1024x1024. Es el cuadrado de texto/HUD, no la escena 3D.
+  La matriz model-view al dibujar es `tr=(544,728)`, `scale=(-1024,-1024)`,
+  y la ortho que la app pasa es `(0,320,0,480)`. Con esos valores los cuatro
+  vértices del VBO, `(0,0),(0,1),(1,0),(0,1)`, caen fuera de `[-1,1]`:
+  `x clip = 2.4/2.4/8.8/2.4`, `y clip = 2.03/-2.23/2.03/-2.23`.
+  Por eso no hay ni un píxel distinto del color de limpieza.
+- La secuencia GL real se reconstruyó de la imagen y de los stubs:
+  `sio2WindowEnterLandscape2D` hace `glRotatef(-90,0,0,1)` y
+  `glTranslatef(-480,0,0)`; `sio2TransformBindMatrix` hace push/loadIdentity,
+  `glTranslatef(loc)`, `glRotatef(rot xyz)`, `glScalef(scale)`, `glGetFloatv`
+  y pop; `sio2TransformApply` vuelve a aplicar translate/rotate/scale al
+  dibujar. En el IPA los valores medidos son `scale=(-1024,-1024,1)` y
+  `loc=(1024,728,0)`, con `glVertexPointer(2,GL_FLOAT,0,0)` (`regs=2,1406,0,0`).
+  `templateRender` llama a `sio2ObjectRenderAction` y `sio2StateSetColor`,
+  no a `sio2ResourceRender`, por lo que la escena 3D no entra por aquí.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_DUMP_DRAW=1 IOS_DUMP_PNG=... build/ipaejecutar.draw2 web/ipa-ref/mm3freeipad.ipa 60000000`
+- Salida: `91` líneas `DRAW ... lr=0x6AE09 ... vbo=1 ... tr=544,728`,
+  `PNG ... 320x480`, `framebuffer pixeles=0`, `CUADRO llamadas=1 triangulos=1`.
+- Estado: **PENDIENTE**. Siguiente vía: no maquillar la matriz: localizar por
+  qué `templateRender`/`drawView:` no llegan a `sio2ResourceRender` (0x67A24),
+  y por qué el widget 2D usa una ortho de 320x480 con coordenadas de 1024;
+  la pista concreta es el par `glOrthof(0,320,0,480)` frente a
+  `scale(-1024,-1024)` y `translate(1024,728)`. No se tocaron los gates de la
+  v1.3: la ortho 320x480 se aplica sólo a ese caso y la v1.3 conserva su HUD.

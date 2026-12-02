@@ -10008,3 +10008,13 @@
 - Siguiente vía: rastrear quién escribe s9/s7 con NaN antes de 0x6C216
   (probablemente una conversión A32/Thumb de d4/d3), y corregir esa
   instrucción en vez de los productos.
+
+### 2026-12-03 — carril alto tras vmov.f32: descartado
+- Objetivo: corregir los NaN de `s9/s7` que llegan a `vmul d12,d4,d7`
+  (0x6C216) limpiando el carril alto al copiar `s8/s6` con `vmov.f32`.
+- Hecho:宇 el primer NaN en esos carriles aparece en `0x63496/0x63502`
+  (`vcvt` de doble y `vadd` vectorial) en otra función, no en el `vmov` de
+  `update_physics`. Limpiar el carril alto en `vfpCopiarRegistro` no cambió
+  nada: `y=4.05e19`, 59127 px, 684 triángulos. Descartado y revertido.
+- Estado: instrumentación retirada, wasm reconstruido, gate del iPad
+  59127 px / 101 triángulos, tests ok en 7 paquetes.

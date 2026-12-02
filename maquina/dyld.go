@@ -315,6 +315,15 @@ func (m *Maquina) Resolver() {
 		}
 	}
 	if m.Memoria.Tamano() > 0x110000 {
+		// La build iPad compila sio2VertexGroupGenId en Thumb: el HLE
+		// publica los índices del nivel y mantiene el marco de la llamada.
+		dirVG := uint32(0x6AB58)
+		if m.Memoria.Leer16(dirVG) == 0xB5B0 && m.Memoria.Leer16(dirVG+2) == 0xAF02 {
+			m.Memoria.Escribir16(dirVG, 0xDF00|uint16(svcVertexGroup))
+			m.Memoria.Escribir16(dirVG+2, 0x4770)
+		}
+	}
+	if m.Memoria.Tamano() > 0x110000 {
 		dir := uint32(0x3CE1C)
 		if m.Memoria.Leer32(dir) == 0xE92D40B0 {
 			m.Memoria.Escribir32(dir, 0xEF000000|svcVertexGroup)
@@ -1192,9 +1201,26 @@ func (m *Maquina) Llamar(simbolo string) error {
 					// vértices (y que las UV de otro buffer se perdieran).
 					switch m.Registros.R[0] {
 					case 0x8893: // GL_ELEMENT_ARRAY_BUFFER
-						m.HLE.VBOIndice = m.Registros.R[1]
+						idElementos := m.Registros.R[1]
+						if idElementos == 0 {
+							// La build iPad lee el id del callback de vertex
+							// group, que el emulador deja a 0; el id real
+							// está en el global sio2+0x148.
+							s := m.Memoria.Leer32(0x8FE8C)
+							if s != 0 && uint64(s)+0x14C <= uint64(m.Memoria.Tamano()) {
+								idElementos = m.Memoria.Leer32(s + 0x148)
+							}
+						}
+						m.HLE.VBOIndice = idElementos
 					default: // GL_ARRAY_BUFFER
 						m.HLE.VBOActual = m.Registros.R[1]
+						// Los VBO de objeto se enlazan desde sio2ObjectRender;
+						// el primero fija la base del reparto (un par por
+						// objeto) que permite asociar cada VBO con su objeto.
+						lr := m.Registros.R[14]
+						if lr >= 0x65D40 && lr <= 0x65D80 && m.HLE.PrimerBufferObjeto == 0 {
+							m.HLE.PrimerBufferObjeto = m.Registros.R[1]
+						}
 					}
 				case "_glBufferData":
 					// glBufferData(target, size, data, usage): copia real desde
@@ -1221,6 +1247,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 				case "_glDrawArrays":
 					m.HLE.glDrawArrays(m.Memoria, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2])
 				case "_glDrawElements":
+					if m.Memoria.Leer32(0x81B44) == 0x819A0 && m.Memoria.Leer32(0x82094) == 0x24 {
+						m.repararIndicesIPad()
+					}
 					m.HLE.glDrawElements(m.Memoria, m.Registros.R[0], m.Registros.R[1],
 						m.Registros.R[2], m.Registros.R[3])
 				case "_glBindTexture":
@@ -1602,6 +1631,7 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	if !m.iniciarEvento(imp, m.HLE.VistaObjeto, m.direccionCadena(selector), 0, false) {
 		return fmt.Errorf("no se pudo iniciar el evento de toque")
 	}
+	m.ToquesEntregados++
 	m.Diag.Evento("hle", fmt.Sprintf("toque UIKit %s en %.0f,%.0f", selector, x, y))
 	if depurarAcel {
 		fmt.Fprintf(os.Stderr, "TOQUE paso=%d sel=%s imp=0x%X x=%v y=%v\n", m.Pasos, selector, imp, x, y)

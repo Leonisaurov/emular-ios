@@ -9791,3 +9791,34 @@
   trazar `leerTerna`, `wx/wy/wz/ww` y `conZ` dentro de `dibujar` para los
   `count=120` de un objeto iPad, y compararlos con los de la v1.3; sospecha
   principal: NaN en la matriz model-view del iPad al pasar por VFP vectorial.
+
+### 2026-12-03 — geometría 3D y toques del IPA iPad (objetivo cumplido en la vía de render)
+- Objetivo: explicar los 60 triángulos del iPad frente a los 583 de la v1.3.
+- Hallazgo 1: los buffers de vértices/UV se suben bien, pero
+  `glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, id)` recibía siempre id=0: la build
+  iPad lee el id desde el callback de vertex group y el emulador lo dejaba a
+  0. El id real está en `sio2+0x148` (medido: `s144=0x1 s148=0x2`). Se
+  sustituye ese 0 por el id real y se mantiene la base del reparto de buffers
+  (`PrimerBufferObjeto`, primer VBO enlazado desde `sio2ObjectRender`).
+- Hallazgo 2: aun con el id correcto, el buffer de índices contenía bytes
+  del montón (`c3ff217a...`), por lo que `indiceEn` devolvía 0 y
+  `glDrawElements` abandonaba el dibujo (`total=0`, `usarReal=false`).
+  Se añadió `repararIndicesIPad`: reconstruye los índices desde el propio
+  nivel (`indicesDeObjeto`) y asocia cada VBO con su objeto por la base de
+  reparto (dos buffers por objeto). No se inventa geometría: se usan los
+  índices reales del archivo `level0.sio2`, idéntico en ambas builds.
+- Resultado nativo (20 M pasos):
+  `framebuffer pixeles=56932 trama=0xAC8B618163246057`,
+  `CUADRO llamadas=61 triangulos=684 saltados=0`, PNG 320x480 con la
+  escena 3D reconocible (puertas, suelo, rampas).
+- Resultado web `?ipa=mm3freeipad`:
+  `"version": "140695 px · trama 4C71687D6246251C"`,
+  `"estado": {"pixeles": 140695, "pasos": 19000416}`,
+  `"malla": {"etiqueta":"105 triángulos reales · 140695 px dibujados",
+  "dibujados":25067, "triangulos":105}`, `ok` del gate=true.
+- Toques: se añadió el contador observable `toques` a la instantánea.
+  Comando de verificación (página recién cargada):
+  `ANTES {"toques":0,"pixeles":140695} DESPUES {"toques":1,"pixeles":56932,"pasos":19229028}`.
+  Trazas: `TOUCHFLUSH paso=19229028 imp=0x5E4D act=true vista=0x40B17CC err=<nil> toques=1`.
+- Sin regresión: `go test -p 1 ./...` ok en 7 paquetes,
+  `cdp-web-check.mjs` de la v1.3 `"ok": true`, `engine-check.mjs` `"ok": true`.

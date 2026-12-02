@@ -14,6 +14,7 @@ type EstadoHLE struct {
 	VBOActual         uint32      // buffer GL_ARRAY_BUFFER enlazado (por id)
 	VBOIndice         uint32      // buffer GL_ELEMENT_ARRAY_BUFFER enlazado
 	SiguienteBuffer   uint32      // último id repartido por glGenBuffers
+	PrimerBufferObjeto uint32     // primer id de VBO de objeto (iPad: dos por objeto)
 	SiguienteTextura  uint32      // último id repartido por glGenTextures
 	FuentePixeles     uint32      // dirección del atlas TGA decodificado
 	FuenteTamanoVBO   uint32      // bytes del VBO de glifos (glifos×64)

@@ -9,6 +9,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -225,6 +226,7 @@ type Maquina struct {
 	UltimoError   string
 	terminada     bool
 	ToquesUIKit   bool
+	ToquesEntregados int // toques UIKit realmente entregados a la vista
 	tocoPendiente bool // toque en cola hasta un límite seguro del bucle
 	colaToqueX    float32
 	colaToqueY    float32
@@ -317,6 +319,9 @@ type Instantanea struct {
 	TramaHash     uint64                  `json:"trama_hash"`
 	TramaHashHex  string                  `json:"trama_hash_hex"`
 	Pixeles       int                     `json:"pixeles"`
+	Toques        int                     `json:"toques"`
+	VistaObjeto   uint32                  `json:"vista_objeto"`
+	ColaToque     bool                    `json:"cola_toque"`
 	Icono         string                  `json:"icono"`
 	Error         string                  `json:"error"`
 	Terminada     bool                    `json:"terminada"`
@@ -1021,6 +1026,76 @@ func (m *Maquina) hleVertexGroup() {
 	}
 }
 
+// repararIndicesIPad reconstruye el buffer de índices que la build iPad no
+// llega a generar: los vértices y sus UV sí se suben, pero el id de
+// GL_ELEMENT_ARRAY_BUFFER queda a 0 y el buffer contiene bytes del montón.
+// Los índices se toman del mismo objeto del nivel, igual que hace el HLE de
+// la build anterior.
+func (m *Maquina) repararIndicesIPad() {
+	id := m.HLE.VBOActual
+	indiceID := m.HLE.VBOIndice
+	count := m.Registros.R[1]
+	datos, ok := m.HLE.VBODatos[indiceID]
+	if count == 0 || count > 1<<16 {
+		return
+	}
+	longitudOriginal := len(datos)
+	if !ok || uint64(longitudOriginal) < uint64(count)*2 {
+		datos = make([]byte, count*2)
+	}
+	primero := uint32(0)
+	segundo := uint32(0)
+	if len(datos) >= 4 {
+		primero = uint32(binary.LittleEndian.Uint16(datos))
+		segundo = uint32(binary.LittleEndian.Uint16(datos[2:]))
+	}
+	sio2 := m.Memoria.Leer32(0x8FE8C)
+	if uint64(longitudOriginal) >= uint64(count)*2 && (primero != 0 || segundo != 0) &&
+		primero < 4096 && segundo < 4096 &&
+		uint64(primero)*8+8 <= uint64(len(m.HLE.VBODatos[id])) {
+		return // índices plausibles: no tocar
+	}
+	if sio2 == 0 || uint64(sio2)+0x1C4 > uint64(m.Memoria.Tamano()) {
+		return
+	}
+	recurso := m.Memoria.Leer32(sio2 + 0x1C0)
+	if recurso == 0 || uint64(recurso)+0x8C > uint64(m.Memoria.Tamano()) {
+		return
+	}
+	tabla := m.Memoria.Leer32(recurso + 0x88)
+	n := m.Memoria.Leer32(recurso + 0x84)
+	if tabla == 0 || n == 0 || n > 4096 {
+		return
+	}
+	for i := uint32(0); i < n; i++ {
+		obj := m.Memoria.Leer32(tabla + i*4)
+		if obj == 0 || uint64(obj)+0x110 > uint64(m.Memoria.Tamano()) {
+			continue
+		}
+		indices := m.indicesDeObjeto(m.leerCadena(obj))
+		base := m.HLE.PrimerBufferObjeto
+		objetivo := uint32(0)
+		if base != 0 && id >= base {
+			if (id-base)%2 == 0 {
+				objetivo = (id - base) / 2
+			} else {
+				objetivo = (id - base - 1) / 2
+			}
+		}
+		if base == 0 || i != objetivo {
+			continue
+		}
+		if len(indices) == 0 {
+			continue
+		}
+		for k := uint32(0); k < count && k < uint32(len(indices)); k++ {
+			binary.LittleEndian.PutUint16(datos[k*2:], uint16(indices[k]))
+		}
+		m.HLE.VBODatos[indiceID] = datos
+		return
+	}
+}
+
 func (m *Maquina) hleStringScanf() {
 	src := m.leerCadena(m.Registros.R[0])
 	formato := m.leerCadena(m.Registros.R[1])
@@ -1524,6 +1599,9 @@ func (m *Maquina) Instantanea() Instantanea {
 		snap.TramaHash = m.HLE.TramaHash
 		snap.Pixeles = m.HLE.Pixeles
 	}
+	snap.Toques = m.ToquesEntregados
+	snap.VistaObjeto = m.HLE.VistaObjeto
+	snap.ColaToque = m.tocoPendiente
 	snap.TramaHashHex = fmt.Sprintf("%016X", snap.TramaHash)
 	snap.Icono = base64.StdEncoding.EncodeToString(m.HLE.Icono())
 	snap.Recursos = len(m.Recursos)

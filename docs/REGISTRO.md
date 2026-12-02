@@ -9066,3 +9066,30 @@
   proxy ya existente en vez del `btCollisionObject`. Sólo después, repetir
   con `sio2ResourceRender` y `_splash_time`.
 - Instrumentación temporal retirada; `go test -p 1 ./...` ok en 7 paquetes.
+
+### 2026-12-02 06:05 — `_splash_time` sí cambia: 3.0, -30.0 y 0
+- Objetivo: comprobar la afirmación anterior de que `_splash_time` (0x8FEA0)
+  permanecía en 3.0 sin escrituras.
+- Hecho: esa afirmación era **incorrecta**. El `0x40400000` medido antes con
+  `VFTRACE` era el VF[14] cargado desde `0x6A20C`, no el contenido de
+  0x8FEA0. Con `IOS_SPLASHDBG=1` instrumentando `vldr`/`vstr` en VFP, la
+  dirección 0x8FEA0 muestra esta secuencia real:
+  `0x6E8A4 vldr val=C3F00000` (-30.0, decenas de veces),
+  `0x6F138 vldr val=00000000`,
+  `0x6F17C vldr val=C3F00000`,
+  `0x6FA42 vldr sd=12 val=8CC46FE2`,
+  `0x6FA52 vstr sd=14 val=40400000` (3.0).
+  Es decir, el contador **sí se escribe** y oscila; el watchpoint del arnés
+  era engañoso porque miraba un valor ya convergido. El `vstr` de 0x6FA52
+  guarda `s14`, que viene de `vldr s14,[r3,#0x30]` con valor 3.0: el splash
+  se reinicia a 3.0 en cada cuadro en vez de avanzar hacia 0.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_SPLASHDBG=1 IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1 build/ipaejecutar.splash web/ipa-ref/mm3freeipad.ipa 16000000`
+- Salida: 478 líneas `SPLASHVFP`, una sola `vstr` en `0x6FA52` con
+  `val=40400000`.
+- Estado: **PENDIENTE**. Se corrige el registro: no era un valor constante.
+  Siguiente vía: instrumentar `str` Entero a 0x8FEA0 en `ejecutarMemoria`
+  para encontrar quién pone -30.0 y 0, y determinar por qué `vldr s14,[r3,
+  #0x30]` devuelve siempre 3.0 (ese campo es la duración del splash; si el
+  delta de tiempo es correcto, debería decrecer). Sólo entonces revisar
+  `sio2ResourceRender` y el framebuffer.
+- Instrumentación VFP retirada; `go test -p 1 ./...` ok en 7 paquetes.

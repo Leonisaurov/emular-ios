@@ -9467,3 +9467,26 @@
   parcheado nada. Objetivo no cumplido: `framebuffer pixeles=0`,
   `sio2ResourceRender` no se ejecuta, PNG en blanco, IPA no enrolado en
   la web, sin imagen legible ni jugabilidad del IPA nuevo.
+
+### 2026-12-02 11:20 — diferencia real: v1.3 lee el campo, iPad lee _splash_time
+- Objetivo: identificar qué campo usa `templateRender` de la v1.3 para el
+  delta de tiempo en lugar de `SIO2window+0x30`.
+- Hecho: `templateRender` de la v1.3 (0xCB8C, A32) **sí lee** el mismo
+  campo: `0xCBB0: vldr s14,[r3,#0x30]`, después `vcmpe.f32 s14,s12` y
+  `bgt 0xCBD4`. Más adelante escribe en globales con
+  `0xCC18: vstr s12,[r5]` y `0xCC1C: vstr s14,[r2]`.
+  En cambio `templateRender` del iPad (Thumb) hace
+  `0x6F138: vldr s14,[fp]` con `fp=0x8FEA0` (`_splash_time`),
+  `0x6F13C: vcmp.f32 s14,#0` y `0x6F144: bne 0x6F158`, de modo que con
+  3.0 se salta el `bl 0x67A24` de 0x6F154.
+  La diferencia no es el campo sino **qué valor se prueba**: la v1.3
+  comprueba directamente el campo del window; el iPad comprueba una
+  copia en `_splash_time` que el `vstr` de 0x6FA52 reescribe con el
+  resultado de `_splash_time - delta`, y con delta=0 se queda en 3.0.
+  No se ha encontrado ninguna ruta que escriba `SIO2window+0x30` en
+  ninguna de las dos builds, así que el delta real sigue sin explicarse.
+- Comando: desensamblado de `v13-arm.bin` 0xCB90..0xCC30 con
+  `CS_MODE_ARM`, y de `mm3freeipad` 0x6F130..0x6F150 con `CS_MODE_THUMB`.
+- Estado: **BLOQUEADO EN ESTE FRENTE**. No se ha inyectado estado. Objetivo
+  no cumplido: framebuffer vacío, sin imagen legible ni jugabilidad del
+  IPA nuevo, y `web/arranque.js` sigue cargando sólo la v1.3.

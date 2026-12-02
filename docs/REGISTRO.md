@@ -9990,3 +9990,21 @@
 - Siguiente vía: la divergencia está en la traducción Thumb-2 de las
   operaciones VFP dentro de `update_physics`, no en los eventos; comparar
   los resultados de esas operaciones contra A32 con el mismo nivel.
+
+### 2026-12-03 — primera divergencia VFP dentro de update_physics
+- Objetivo: comparar los stores VFP de `update_physics` en el iPad
+  (0x6C0B8..0x6CC44) contra la v1.3 (0x8DC4..0x9CC8).
+- Hecho: el iPad produce NaN en los primeros stores vectoriales:
+  `0x6C216 reg=25 NaN op=41 rd=24 rn=8 rm=14` (`vmul.f32 d12,d4,d7`) y
+  `0x6C21A reg=27 NaN` (`vmul.f32 d13,d3,d7`). La v1.3 no produce NaN ahí;
+  su primer store grande es `0x957C reg=18 1.26e13` (`vcvt.f32.f64`).
+  El decodificador traduce correctamente las palabras `CD17FF04/DD17FF03`
+  como `vfpProductoVector` con rd=24/26, rn=8/6, rm=14.
+- Por tanto el carril alto de `d4`/`d3` (s9/s7) llega con NaN a esos
+  productos. No se aplicó un parche: acotar carriles altos ya se probó y
+  rompió la escena (turno anterior).
+- Estado: instrumentación retirada, wasm reconstruido, gate del iPad
+  59127 px / 101 triángulos, tests ok en 7 paquetes.
+- Siguiente vía: rastrear quién escribe s9/s7 con NaN antes de 0x6C216
+  (probablemente una conversión A32/Thumb de d4/d3), y corregir esa
+  instrucción en vez de los productos.

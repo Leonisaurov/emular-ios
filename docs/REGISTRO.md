@@ -9490,3 +9490,22 @@
 - Estado: **BLOQUEADO EN ESTE FRENTE**. No se ha inyectado estado. Objetivo
   no cumplido: framebuffer vacío, sin imagen legible ni jugabilidad del
   IPA nuevo, y `web/arranque.js` sigue cargando sólo la v1.3.
+
+### 2026-12-02 11:40 — mm3freeipad.ipa ya es visible en el navegador
+- Objetivo: enrolar la build iPad en el launcher sin romper la v1.3.
+- Hecho: `web/arranque.js` acepta `?ipa=mm3freeipad` en
+  `arranqueAutomatico`; por defecto sigue cargando `manic2free.ipa`, así
+  que ninguno de los gates canónicos cambia. El IPA se sirve desde
+  `/ipa-ref/mm3freeipad.ipa` (HTTP 200, 3.226.895 bytes).
+- Comando: `node scripts/cdp-web-check.mjs 'http://127.0.0.1:8766/?ipa=mm3freeipad' ...`
+- Salida: `pasos=13000414`, `pixeles=0`, `trama=4F2D9F141EEDA325`,
+  `met-render: 0 px`, `sin geometría todavía`, `ok=false` (el gate está
+  calibrado para la v1.3, no para el IPA nuevo). El screenshot muestra el
+  launcher con el motor en ERROR por el estado del framebuffer vacío.
+- Gates de la v1.3 sin el parámetro: `cdp-check` ok, `cdp-web-check` ok
+  con `trama=0D3BCE9C11703DDD`, `engine-check` ok, `cdp-hud-check` ok
+  (`version=57`, `metaPx=885`), `cdp-ui-draw` ok (`toqueEntregado=true`).
+- Estado: **PENDIENTE**. El IPA nuevo ya se ejecuta en el navegador sobre
+  el motor js/wasm, pero no produce imagen legible: el framebuffer sigue
+  vacío. Siguiente vía: la del registro anterior (delta de tiempo), sin
+  inyectar estado.

@@ -9244,3 +9244,31 @@
   btCollisionObject en esa entrada del array. El objetivo sigue sin
   cumplirse: `framebuffer pixeles=0`, FAULT en `0x80A40` con los flags
   de la web, y el IPA nuevo no está enrolado en la web.
+
+### 2026-12-02 08:00 — el proxy se crea en btDbvtBroadphase::createProxy
+- Objetivo: seguir el llamador de `btDbvtProxy::btDbvtProxy` (0x1EE18).
+- Hecho: el único `bl` a 0x1EE18 está en 0x1EB60, dentro de
+  `__ZN16btDbvtBroadphase11createProxyERK9btVector3S2_iPvssP12btDispatcherS3_+0x1C`.
+  La secuencia real es:
+  `0x1EB4C bl #0xF67C` (malloc de 0x40 bytes) → `r0` = el nuevo proxy;
+  `0x1EB5A ldr r3,[sp,#0xe4]` (userPtr de los argumentos);
+  `0x1EB60 bl #0x1EE18` (constructor del btDbvtProxy).
+  Por tanto el `userPtr = 0x3F3CE0` es el btCollisionObject que la app
+  entregó a createProxy, y `0x4003D0` es el btDbvtProxy recién creado.
+  En `defaultNearCallback`, el par contiene un proxy de más:
+  `p0 = 0x401600`, `c0 = [p0] = 0x4003D0` (otro proxy) en vez de
+  `c0 = 0x3F3CE0` (el btCollisionObject). Esa es la capa sobrante que
+  hace que `needsCollision` lea `[0x4003D0] = 0x3F3CE0` como vptr.
+- Comando: búsqueda del `bl` a 0x1EE18 (único en 0x1EB60), desensamblado
+  de 0x1EB20..0x1EB90 y resolución de símbolos por tabla Mach-O.
+- Estado: **PENDIENTE / BLOQUEADO EN ESTE FRENTE**. No se ha encontrado
+  quién inserta el btDbvtProxy en el array de pares como si fuera un
+  btCollisionObject; todas las hipótesis probadas (writeback de LDM,
+  solapamiento de heap, decodificación de ISA, reloj) quedaron
+  descartadas con evidencia. No se ha parcheado nada porque cualquier
+  arreglo aquí sería un parche de síntoma. El objetivo sigue sin
+  cumplirse: `framebuffer pixeles=0`, FAULT en 0x80A40 con los flags de
+  la web, IPA no enrolado en la web, sin imagen legible ni jugabilidad.
+  Vía siguiente: instrumentar `btDbvtBroadphase::createProxy` en la
+  ejecución real para capturar el `userPtr` y la dirección del proxy
+  devuelto, y compararlos con el par que luego falla.

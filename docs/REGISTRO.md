@@ -9320,3 +9320,25 @@
   Objetivo aún no cumplido: framebuffer vacío, FAULT en 0x80A40, sin
   imagen legible ni jugabilidad del IPA nuevo, que además sigue sin
   enrolarse en la web.
+
+### 2026-12-02 09:00 — CORRECCIÓN: `_splash_time` NO se reinicia a 3.0
+- Objetivo: seguir `vldr s14,[r3,#0x30]` que alimenta el `vstr` en 0x6FA52.
+- Hecho: una primera sonda tenía argumentos duplicados en `fmt.Fprintf`,
+  que desplazaban la salida y hacían creer que el `vstr` escribía 3.0.
+  Corregida la sonda, el estado real en 0x6FA4A es:
+  `SPLASH2 r3=0x141AD0 campo=0x141B00 val32=00000000 fp=0x8FEA0
+  s12=40400000 r4=0x8FE8C [r4]=0x1417C0`.
+  Es decir: el global `0x8FE8C` apunta correctamente a la estructura sio2
+  (`0x1417C0`), de ahí se deriva `r3=0x141AD0`, y `[r3+0x30]=0`. El
+  `vldr s14,[r3,#0x30]` carga **0**, y `vstr s14,[fp]` en 0x6FA52 escribe
+  **0** en `_splash_time`. El splash termina correctamente; la rama `bne`
+  de 0x6F144 no se toma y el código continúa hacia `bl 0x67A24`.
+  Queda corregido el registro: era erróneo afirmar que se reiniciaba a 3.0
+  cada cuadro (ese 0x40400000 era VF[12], no VF[14]).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_SPLASH2=1 IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1 build/ipaejecutar.splash3 web/ipa-ref/mm3freeipad.ipa 17000000`
+- Estado: **PENDIENTE**. Con binario limpio y `IOS_BREAK_PC=0x67A25`,
+  `grep -c '^RANGO'` sigue dando 0 porque el FAULT en `0x80A40` ocurre en
+  16,08 M pasos, antes de que se alcance `sio2ResourceRender`. El bloqueo
+  sigue siendo el vptr de btRigidBody, no el splash. Objetivo no cumplido:
+  framebuffer vacío, sin imagen legible ni jugabilidad del IPA nuevo.
+- Instrumentación retirada; `go test -p 1 ./...` ok en 7 paquetes.

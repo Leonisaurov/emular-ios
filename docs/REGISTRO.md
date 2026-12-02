@@ -8610,3 +8610,22 @@
   0x3F0980 no registra escrituras. Siguiente vía: localizar la plantilla
   o memcpy que debe poblar esa estructura al abrir el archivo del ZIP.
 - Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.
+
+### 2026-12-03 09:30 — minizip no inicializa los punteros de inflate
+- Objetivo: entender por qué `unzReadCurrentFile` llama a un `blx r6` nulo.
+- Hecho: volcado de la estructura `state=0x3F0910` en 0x60014 muestra:
+  `+0x00=0x3F0C20` (z_stream), `+0x20=0x424F40` (zalloc),
+  `+0x24=0x5FA1D` (zfree), `+0x28=0x5FA11` (opaque), `+0x3C=0x75`,
+  `+0x58=0x6D`, `+0x5C=0x90`, y **`+0x64=0`, `+0x70=0`**. No hay
+  ninguna escritura ni memcpy hacia 0x3F0910 en `unzOpenCurrentFile3`
+  ni en `unzOpenCurrentFilePassword`: el watch de escritura y el
+  instrumento de memcpy dan cero eventos. `unzReadCurrentFile` lee exactamente
+  esos dos campos como `inflate` y `memcpy` y salta a 0.
+- Comando: `env IOS_ZIPDBG=1 ... build/ipaejecutar.zipdump ... 4630000`
+- Salida: `ZIPDUMP st=0x3F0910: ... 64:00000000 68:00000000 6C:00000000
+  70:00000000 74:00000000`
+- Estado: **PENDIENTE**. Siguiente vía: identificar la rutina que en el
+  IPA inicializa esos dos campos (no está en el rango de unzOpenCurrentFile);
+  puede depender de una rama `unzOpenCurrentFile3` no tomada por otra
+  condición mal decodificada.
+- Verificación: 7 paquetes ok; cinco gates CDP verdes; HTTP 200.

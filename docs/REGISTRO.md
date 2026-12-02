@@ -9142,3 +9142,24 @@
   reasignación— y, si es así, corregir la fusión del asignador antes de
   tocar nada del juego.
 - Instrumentación retirada; `go test -p 1 ./...` ok en 7 paquetes.
+
+### 2026-12-02 06:55 — se descarta el solapamiento del heap para 0x401580/0x401600
+- Objetivo: comprobar si las direcciones del par mal formado eran dos bloques
+  vivos solapados del asignador simulado.
+- Hecho: se instrumentaron ambas rutas de `reservarHeap` (hueco reutilizado
+  y bump) para detectar solapamientos con bloques vivos y para marcar
+  específicamente las direcciones 0x401580 y 0x401600. En 17 M pasos con
+  los flags de la web la salida fue **cero líneas** `HEAPSOLAPE`: el
+  asignador nunca entregó esas direcciones ni solapó bloques. Por tanto
+  la hipótesis del heap queda descartada para este frente (no así para el
+  bug ya corregido del estado de inflate).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_HEAPSOLAPE=1 IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1 build/ipaejecutar.heapsol web/ipa-ref/mm3freeipad.ipa 17000000`
+- Salida: `grep -c '^HEAPSOLAPE'` → 0.
+- Estado: **PENDIENTE**. La cadena `pair(0x401580) → 0x401600 → 0x4003D0 →
+  0x3F3CE0 → vtable(0x80A38)` se origina en datos que el propio juego
+  copia con `stm.w` en 0x2BAC2, no en el asignador. Siguiente vía: seguir
+  la fuente de esa copia (`r0 = [r5,#0x10] + r4<<4`) y el origen del
+  array de pares, para ver por qué un elemento del array contiene la
+  dirección del elemento siguiente como `m_pProxy0`. El objetivo sigue
+  sin cumplirse: framebuffer vacío y sin imagen legible del IPA nuevo.
+- Instrumentación retirada; `go test -p 1 ./...` ok en 7 paquetes.

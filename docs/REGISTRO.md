@@ -9113,3 +9113,32 @@
   en `cpu/vfp.go`, y repetir. Mientras tanto, el objetivo sigue sin
   cumplirse: no hay imagen legible ni jugabilidad del IPA nuevo.
 - Instrumentación retirada; `go test -p 1 ./...` ok en 7 paquetes.
+
+### 2026-12-02 06:40 — quién escribe el par: `stm.w` en 0x2BAC2
+- Objetivo: seguir `r4`/`r6` en la inserción de pares para explicar la
+  cadena `pair → proxy → proxy → datos → vtable`.
+- Hecho: `IOS_PAIRINS=1` mostró 19 inserciones en `0x2B590`. En las normales,
+  `r4`/`r6` son proxys y `[r4]`/`[r6]` son los `btCollisionObject`
+  correspondientes. La última, que precede al FAULT, es:
+  `PAIRINS fp=0x401600 r4=0x3F4760 r6=0x4003D0 ... [r4]=0x40A830
+  [r6]=0x3F3CE0`: es decir, **0x401600 es un btBroadphasePair**, con
+  `m_pProxy0=0x4003D0` y `m_pProxy1=0x3F4760`. Sin embargo el par que
+  afterwards entra en `defaultNearCallback` es `pair=0x401580` con
+  `p0=[0x401580]=0x401600`: un par apuntando a otro par donde debería
+  apuntar a un `btCollisionObject`.
+- El watchpoint de `0x401580`localizó la copia final:
+  `WATCH paso=16053949 pc=0x2BAC6 dir=0x401580 de=0x401610 a=0x401600
+  r0=0x401600 r1=0x420FE0`. Ese PC corresponde a
+  `0x2BAC2: stm.w ip,{r0,r1,r2,r3}` —una copia de 16 bytes de un par a
+  otro (`ip = [r5,#0x10] + (r4<<4)`). La fuente ya contenía `0x401600`
+  como `m_pProxy0`, de modo que la copia propagó el solapamiento.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_PAIRINS=1 IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1 build/ipaejecutar.pairins web/ipa-ref/mm3freeipad.ipa 17000000`
+- Salida: 19 líneas `PAIRINS`; la última con `fp=0x401600 r6=0x4003D0`.
+- Estado: **PENDIENTE**. No se ha parcheado: el solapamiento está en los
+  datos que el juego escribe en su propio array de pares (y en los punteros
+  que copia), no en una instrucción mal decodificada. La vía siguiente es
+  comprobar si `0x401580` y `0x401600` son dos bloques de heap vivos
+  solapados —el watchpoint de `0x401600` ya mostró un `_free` seguido de
+  reasignación— y, si es así, corregir la fusión del asignador antes de
+  tocar nada del juego.
+- Instrumentación retirada; `go test -p 1 ./...` ok en 7 paquetes.

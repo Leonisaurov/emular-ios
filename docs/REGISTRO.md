@@ -9960,3 +9960,19 @@
 - Siguiente vía: abandonar los parches de gravedad y capturar la primera
   llamada a `update_camera` con `s6=0` para decidir si el divisor debe ser
   un valor de dispositivo concreto o si la app espera un framing distinto.
+
+### 2026-12-03 — divisor de update_camera: hipótesis cerrada por comparación
+- Objetivo: capturar la primera llamada con s6=0 para decidir el valor HLE.
+- Hecho: la v1.3 entra en la misma división (`0x87E4`) con
+  `s6=0, s8=0, s12=0, s14=20, rb=0xD00B40, f140=0, f144=0` y renderiza
+  bien; el iPad entra en `0x6BC20` con exactamente
+  `s6=0, s8=0, s12=0, s14=20, rb=0x40AE30, f140=0, f144=0`.
+  Por tanto el divisor cero y los campos a cero son el estado normal de
+  ambas builds y ya los gestiona el parche de `1e-20`. No hay un valor de
+  dispositivo que suministrar ahí: la hipótesis queda definitivamente
+  descartada (se probó gravedad -9.8, saturación y IEEE, todas peores).
+- Estado: instrumentación retirada, wasm reconstruido, gate del iPad
+  59127 px / 101 triángulos, tests ok en 7 paquetes.
+- Siguiente vía: abandonar update_camera; la divergencia está en el estado
+  que `update_physics` entrega al cuerpo (velocidad/transform) y en cómo el
+  HLE de eventos del iPad lo alimenta, no en el framing.

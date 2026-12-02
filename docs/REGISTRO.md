@@ -9558,3 +9558,26 @@
   limpio reconstruido (`76c9d17`). `go test -p 1 ./...` ok en 7 paquetes;
   `cdp-check` y `engine-check` ok. Objetivo no cumplido: sin imagen
   legible ni jugabilidad del IPA nuevo.
+
+### 2026-12-02 13:00 — corrección: la cadena SaltoObjC sí se ejecuta en wasm
+- Objetivo: arreglar la transferencia `objc_msgSend → IMP`.
+- Hecho: el diagnóstico anterior («la rama no se ejecuta») era **erróneo**:
+  el script de captura CDP filtraba `WASMSALTO` junto con `WASMMSG`, por
+  lo que descartaba los mensajes. Corregido el filtro, la cadena completa
+  se ejecuta cuatro veces:
+  `WASMSALTO dyld pone SaltoObjC=0x6255`,
+  `WASMSALTO maquina fija SaltoSVC`,
+  `WASMSALTO cpu aplica SaltoSVC`.
+  Pero los PCs 0x6254 (`ES1Renderer render`), 0x6EE24 (`templateRender`)
+  y 0x67A25 (`sio2ResourceRender`) **nunca** se alcanzan: algo sobrescribe
+  el PC fijado por `SaltoSVC` entre un paso y el siguiente, muy probablemente
+  la restauración del marco del evento en curso. No se ha tocado esa capa:
+  es compartida con la v1.3 y no hay evidencia suficiente para cambiarla.
+- Comando: wasm instrumentado con `WASMSALTO` y captura CDP corregida en
+  `?ipa=mm3freeipad`.
+- Salida: 12 mensajes, ningún `pc=0x6254/0x6EE24/0x67A25`; estado final
+  `pasos=13000414, pixeles=0, trama=4F2D9F141EEDA325`.
+- Estado: **BLOQUEADO EN ESTE FRENTE**. Instrumentación retirada, wasm
+  limpio reconstruido (`a42e6a8`). `go test -p 1 ./...` ok en 7 paquetes;
+  `cdp-check` y `engine-check` ok. Objetivo no cumplido: sin imagen
+  legible ni jugabilidad del IPA nuevo.

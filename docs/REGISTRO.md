@@ -9845,3 +9845,25 @@
   la v1.3 en verde. Limitación conocida: la componente Y del transform de
   Bullet sigue siendo no finita en el iPad (se sanea para UI), y las UV
   coinciden con la v1.3 pero el atlas se ve con ruido.
+
+### 2026-12-03 — VMLS de Bullet y estado del frente de la componente Y
+- Objetivo: corregir la componente Y no finita del transform de la bola.
+- Hecho: la secuencia `btQuaternion::operator*` (0x17044) y
+  `btVector3::operator+` (0x11938) usan VMLA/VMLS/vadd vectoriales. Se corrigió
+  la semántica de VMLS escalar (ARM ARM: `Vd = Vn*Vm - Vd`, no al revés) y se
+  probó un HLE del producto de quaterniones en 0x17044; el valor Y sigue
+  creciendo de forma realimentada en la física (`0x5C35F9CF`, `0x5F39B7BE`,
+  `0x600C9BC0`, ...) porque las lecturas de la pila de Bullet (0x2EF5E,
+  0x637EE, 0x173B2) se realimentan con el valor ya corrupto.
+- Se descartó con evidencia saturar el banco VFP (`guardar`): con valores
+  >1e9 forzados a 0 el framebuffer caía a 1018 px y la bola a
+  `x=1714, z=-41162`. La corrección no se conservó.
+- Estado: la UI sigue saneando Y para el marcador (`segura32` en `motor.bola()`
+  y `motor.fisica()`), sin modificar el estado del juego. Verificado con el
+  icono nuevo y con `?ipa=mm3freeipad`: 59127 px, 101 triángulos, toque
+  entregado y bola en movimiento
+  (`x=4.36,z=-18.99,px=255` → `x=4.78,z=-35.25,px=216,toques=1`).
+- Siguiente vía concreta: instrumentar la primera escritura de la pila de
+  Bullet antes de la realimentación (bucle 0x203E6 / unwind 0x2E236) para
+  identificar el frame que siembra el primer valor desbordado, y corregir la
+  restauración de SP o la traducción VFP correspondiente.

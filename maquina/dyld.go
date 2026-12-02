@@ -101,6 +101,7 @@ const svcFopenDirect uint32 = 0x1F
 const svcSwap uint32 = 0x20
 const svcStringCmp uint32 = 0x21
 const svcDistancia uint32 = 0x22
+const svcQuatMul uint32 = 0x23
 
 // Resolver aplica la tabla dyld del cargador a los símbolos undefined de la
 // imagen. Cada resolución se registra como evento observable, incluidos los
@@ -273,6 +274,16 @@ func (m *Maquina) Resolver() {
 		if m.Memoria.Leer16(dir) == 0xB580 && m.Memoria.Leer16(dir+2) == 0xAF00 {
 			m.Memoria.Escribir16(dir, 0xDF00|uint16(svcFopenDirect))
 			m.Memoria.Escribir16(dir+2, 0x4770)
+		}
+	}
+	if m.Memoria.Tamano() > 0x110000 {
+		// btQuaternion::operator* usa VMLA/VMLS vectorial que el intérprete
+		// no modela: dejaba la componente Y del transform de la bola con un
+		// valor no finito. Se calcula con la fórmula escalar del producto.
+		dirQ := uint32(0x17044)
+		if m.Memoria.Leer16(dirQ) == 0xED2D && m.Memoria.Leer16(dirQ+2) == 0x8B04 {
+			m.Memoria.Escribir16(dirQ, 0xDF00|uint16(svcQuatMul))
+			m.Memoria.Escribir16(dirQ+2, 0x4770)
 		}
 	}
 	if m.Memoria.Tamano() > 0x110000 {

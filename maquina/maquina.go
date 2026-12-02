@@ -1258,6 +1258,27 @@ func (m *Maquina) atenderSVC(numero uint32) {
 		m.Registros.R[0] = math.Float32bits(float32(dist))
 		return
 	}
+	if numero == svcQuatMul {
+		dst, a, b := m.Registros.R[0], m.Registros.R[1], m.Registros.R[2]
+		leer := func(dir uint32, k uint32) float64 {
+			if uint64(dir)+uint64(k)*4+4 > uint64(m.Memoria.Tamano()) {
+				return 0
+			}
+			return float64(math.Float32frombits(m.Memoria.Leer32(dir + k*4)))
+		}
+		ax, ay, az, aw := leer(a, 0), leer(a, 4), leer(a, 8), leer(a, 12)
+		bx, by, bz, bw := leer(b, 0), leer(b, 4), leer(b, 8), leer(b, 12)
+		x := aw*bx + ax*bw + ay*bz - az*by
+		y := aw*by - ax*bz + ay*bw + az*bx
+		z := aw*bz + ax*by - ay*bx + az*bw
+		w := aw*bw - ax*bx - ay*by - az*bz
+		for k, v := range []float64{x, y, z, w} {
+			if uint64(dst)+uint64(k)*4+4 <= uint64(m.Memoria.Tamano()) {
+				m.Memoria.Escribir32(dst+uint32(k)*4, math.Float32bits(float32(v)))
+			}
+		}
+		return
+	}
 	if numero == svcFopenDirect {
 		// Callback de zlib: (opaque, filename, mode). El wrapper original
 		// reordenaba a fopen(filename, mode); R2 es el nombre.

@@ -9445,3 +9445,25 @@
   Objetivo no cumplido: framebuffer vacío, sin imagen legible ni
   jugabilidad del IPA nuevo, y `web/arranque.js` sigue cargando sólo la
   v1.3.
+
+### 2026-12-02 11:00 — v1.3 tampoco inicializa SIO2window+0x30 en sio2WindowInit
+- Objetivo: comparar `_sio2WindowInit` de la v1.3 con la del iPad.
+- Hecho: extraje el slice ARMv7 de `manic2free.ipa`
+  (`/data/home/Develop/.tmp/mm3freeipad-run-NSa4G0/v13-arm.bin`,
+  `__TEXT vmaddr=0x1000 fileoff=0`) y localicé `_sio2WindowInit` en
+  0x3D5D8. Es código **A32** (la v1.3 compila A32, el iPad Thumb), así que
+  los desensamblados Thumb anteriores eran inválidos. Con `CS_MODE_ARM` se
+  ve que inicializa exactamente los mismos offsets que la build iPad:
+  +0x8, +0xc, +0x10, +0x14, +0x18, +0x1c y +0x20 de la SIO2window de
+  0x58 bytes. **Ninguna de las dos inicializa +0x30.**
+  Por tanto no hay una diferencia de inicialización que explicar: el IPA
+  iPad lee un campo que ni su propia `sio2WindowInit` ni la de la v1.3
+  escriben. Como la v1.3 sí funciona, su `templateRender` debe usar otro
+  campo para el delta; ésa es la comparación que queda pendiente y no la
+  he podido cerrar.
+- Comando: desensamblado de `v13-arm.bin` en 0x3D5D8 con
+  `CS_ARCH_ARM/CS_MODE_ARM` y resolución de símbolos por LC_SYMTAB.
+- Estado: **BLOQUEADO EN ESTE FRENTE**. No se ha inyectado estado ni
+  parcheado nada. Objetivo no cumplido: `framebuffer pixeles=0`,
+  `sio2ResourceRender` no se ejecuta, PNG en blanco, IPA no enrolado en
+  la web, sin imagen legible ni jugabilidad del IPA nuevo.

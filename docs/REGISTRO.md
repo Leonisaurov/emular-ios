@@ -10018,3 +10018,17 @@
   nada: `y=4.05e19`, 59127 px, 684 triángulos. Descartado y revertido.
 - Estado: instrumentación retirada, wasm reconstruido, gate del iPad
   59127 px / 101 triángulos, tests ok en 7 paquetes.
+
+### 2026-12-03 — frustum: los valores grandes son normales en ambas builds
+- Objetivo: corregir los dobles no finitos que alimentan `vcvt` en el
+  frustum (`0x63496`).
+- Hecho: `sio2CameraUpdateFrustum` produce valores grandes en **ambas**
+  builds con el mismo reloj: v1.3 `0x32BD0 val=1e20`, `0x32DA0 val=6.7e8`;
+  iPad `0x6339A val=2.5e8`, `0x633EE val=9.4e13`, `0x6340E val=9.1e20`.
+  La v1.3 renderiza bien con esos valores, así que no son la causa de la
+  Y no finita ni justifican parches en el banco VFP. Hipótesis cerrada.
+- Estado: instrumentación retirada, wasm reconstruido, gate del iPad
+  59127 px / 101 triángulos, tests ok en 7 paquetes.
+- Siguiente vía: comprobar si `CuerpoBola` lee la componente Y en el offset
+  correcto para la build iPad (estructura SIO2transform/btTransform), en
+  vez de seguir la pista de los valores VFP.

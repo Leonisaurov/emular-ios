@@ -9882,3 +9882,19 @@
   escribir el vector (`0x6C5D6..0x6C604`) y comparar la componente que lee
   (`s10`/`s18`) entre la v1.3 y el iPad, para corregir la fuente del
   acelerómetro en la build iPad.
+
+### 2026-12-03 — rama de update_physics: s10/s18 medidos
+- Objetivo: comprobar la hipótesis de que `update_physics` no escribía el
+  vector de gravedad por la comparación de aceleración.
+- Hecho: la rama `0x6C590..0x6C604` compara la magnitud de la velocidad
+  (`s18 = sqrt(vx²+vy²)`, umbral 9) y una componente de dirección `s10`.
+  Trazas: `s10=-0.65` (negativa, así que la rama de gravedad sí se toma),
+  `s18=0` al arrancar, luego `24.75`, `22.74`, `2.5e38` y `+Inf` conforme
+  la física se realimenta. Por tanto `s10` no es el bloqueo; el valor
+  infinito de `s18` es consecuencia de la Y corrupta, no su causa.
+- Estado: la hipótesis del acelerómetro queda descartada. Instrumentación
+  retirada; wasm reconstruido; gate del iPad 59127 px / 101 triángulos,
+  tests ok en 7 paquetes.
+- Siguiente vía: capturar el primer valor no finito en `s18` (velocity)
+  antes de que `update_camera` lo use, y corregir la integración VFP que lo
+  siembra, en vez de seguir las ramas de decisión.

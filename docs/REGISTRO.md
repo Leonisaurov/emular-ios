@@ -9272,3 +9272,28 @@
   Vía siguiente: instrumentar `btDbvtBroadphase::createProxy` en la
   ejecución real para capturar el `userPtr` y la dirección del proxy
   devuelto, y compararlos con el par que luego falla.
+
+### 2026-12-02 08:20 — el primer proxy es 0x4003D0 con userPtr 0x3F3CE0
+- Objetivo: capturar `userPtr` y dirección devuelta en `createProxy` real.
+- Hecho: `IOS_CREATEPROXY=1` registró 19 llamadas a `0x1EB60`
+  (`btDbvtBroadphase::createProxy`). Todas cumplen `userPtr = r3` y la
+  dirección devuelta es `r0` (el `this` recién asignado por malloc de
+  0x40 bytes). La primera es exactamente:
+  `CREATEPROXY this=0x4003D0 ... r3=0x3F3CE0 [sp+0xe4]=0x3F3CE0`.
+  Por tanto `0x4003D0` es un btDbvtProxy legítimo y `0x3F3CE0` su
+  btCollisionObject, como se sospechaba.
+- La lista completa de 19 proxys creados **no incluye 0x401600**: ése es
+  el valor que la copia con writeback de LDM puso como `m_pProxy0` del
+  par `0x401580`. Es decir, el par contiene un puntero que nunca fue un
+  proxy creado por `createProxy`, y por eso `needsCollision` recibe el
+  proxy `0x4003D0` en vez del btCollisionObject `0x3F3CE0`.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_CREATEPROXY=1 IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1 build/ipaejecutar.createproxy web/ipa-ref/mm3freeipad.ipa 17000000`
+- Salida: 19 líneas `CREATEPROXY`; la primera con `0x4003D0/0x3F3CE0`.
+- Estado: **PENDIENTE**. No se ha parcheado: el writeback de LDM es
+  arquitecturalmente correcto, así que la entrada inválida del array de
+  pares no puede arreglarse en el intérprete sin falsear el ISA. Queda
+  por averiguar por qué el juego copia esa dirección (las hipótesis de
+  heap, ISA y reloj ya están descartadas). Objetivo aún no cumplido:
+  framebuffer vacío, FAULT en 0x80A40, IPA no enrolado en la web, sin
+  imagen legible ni jugabilidad.
+- Instrumentación retirada; `go test -p 1 ./...` ok en 7 paquetes.

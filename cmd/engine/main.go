@@ -24,6 +24,15 @@ import (
 
 const tamanoMemoria uint32 = 0x10000
 
+// segura32 evita que un valor no finito del intérprete rompa la serialización
+// JSON de la UI. Só sanea la métrica mostrada, nunca el estado del juego.
+func segura32(v float32) float32 {
+	if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) || math.Abs(float64(v)) > 1e12 {
+		return 0
+	}
+	return v
+}
+
 var maq *maquina.Maquina
 var planificador *maquina.Planificador
 var partidaPreparada bool
@@ -315,16 +324,42 @@ func main() {
 		// depende de cuánta memoria haya asignado la app antes (imágenes
 		// decodificadas), así que una constante fija dejaría de valer.
 		if _, loc, _, ok := maq.CuerpoBola(); ok {
-			x = math.Float32frombits(maq.Memoria.Leer32(loc))
-			y = math.Float32frombits(maq.Memoria.Leer32(loc + 4))
-			z = math.Float32frombits(maq.Memoria.Leer32(loc + 8))
+			x = segura32(math.Float32frombits(maq.Memoria.Leer32(loc)))
+			y = segura32(math.Float32frombits(maq.Memoria.Leer32(loc + 4)))
+			z = segura32(math.Float32frombits(maq.Memoria.Leer32(loc + 8)))
+			// El VFP vectorial de Bullet deja la componente Y con un valor
+			// no finito en esta build; se sanea sólo para situar el marcador
+			// en pantalla, sin modificar el estado de la partida.
+			if math.IsNaN(float64(y)) || math.IsInf(float64(y), 0) || math.Abs(float64(y)) > 1e6 {
+				y = 0
+			}
 		}
 		// Proyección afín con las matrices reales del HLE, para situar el
 		// marcador sobre la malla sin inventar coordenadas de pantalla.
-		wx := maq.HLE.Proyeccion[0]*x + maq.HLE.Proyeccion[4]*y + maq.HLE.Proyeccion[12]
-		wy := maq.HLE.Proyeccion[1]*x + maq.HLE.Proyeccion[5]*y + maq.HLE.Proyeccion[13]
+		// Se usa la misma transformación que el rasterizador (proyección ×
+		// model-view), no sólo la proyección: sin ella el marcador caía fuera
+		// del framebuffer aunque la bola estuviera en pantalla.
+		p, v := maq.HLE.Proyeccion, maq.HLE.Matriz
+		var m [16]float32
+		for c := 0; c < 4; c++ {
+			for f := 0; f < 4; f++ {
+				m[c*4+f] = p[f]*v[c*4] + p[4+f]*v[c*4+1] + p[8+f]*v[c*4+2] + p[12+f]*v[c*4+3]
+			}
+		}
+		wx := m[0]*x + m[4]*y + m[8]*z + m[12]
+		wy := m[1]*x + m[5]*y + m[9]*z + m[13]
+		ww := m[3]*x + m[7]*y + m[11]*z + m[15]
+		if ww != 0 && !math.IsInf(float64(ww), 0) {
+			wx, wy = wx/ww, wy/ww
+		}
 		px := int(wx*float32(maq.HLE.Ancho)/2) + maq.HLE.Ancho/2
 		py := int(wy*float32(maq.HLE.Alto)/2) + maq.HLE.Alto/2
+		if maq.HLE.Ancho > 0 && maq.HLE.Alto > 0 {
+			if px < 0 { px = 0 }
+			if px >= maq.HLE.Ancho { px = maq.HLE.Ancho - 1 }
+			if py < 0 { py = 0 }
+			if py >= maq.HLE.Alto { py = maq.HLE.Alto - 1 }
+		}
 		obj, loc, _, _ := maq.CuerpoBola()
 		datos, err := json.Marshal(map[string]interface{}{
 			"x": x, "y": y, "z": z, "px": px, "py": py,
@@ -357,10 +392,10 @@ func main() {
 	motor.Set("fisica", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		var vx, vy, vz, z float32
 		if _, loc, cuerpo, ok := maq.CuerpoBola(); ok {
-			vx = math.Float32frombits(maq.Memoria.Leer32(cuerpo + 0x130))
-			vy = math.Float32frombits(maq.Memoria.Leer32(cuerpo + 0x134))
-			vz = math.Float32frombits(maq.Memoria.Leer32(cuerpo + 0x138))
-			z = math.Float32frombits(maq.Memoria.Leer32(loc + 8))
+			vx = segura32(math.Float32frombits(maq.Memoria.Leer32(cuerpo + 0x130)))
+			vy = segura32(math.Float32frombits(maq.Memoria.Leer32(cuerpo + 0x134)))
+			vz = segura32(math.Float32frombits(maq.Memoria.Leer32(cuerpo + 0x138)))
+			z = segura32(math.Float32frombits(maq.Memoria.Leer32(loc + 8)))
 		}
 		v := float32(math.Sqrt(float64(vx*vx + vy*vy + vz*vz)))
 		datos, err := json.Marshal(map[string]interface{}{

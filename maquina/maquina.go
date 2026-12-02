@@ -413,9 +413,12 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	// lo bastante lejos del final para que SP+offset no exceda la memoria.
 	if m.Memoria.Tamano() > 0x110000 {
 		if eventoPilaGrande {
-			m.pilaEvento = m.Memoria.Tamano() - 0x80000
+			m.pilaEvento = m.Memoria.Tamano() - 0x10000
 		} else {
-			m.pilaEvento = m.Memoria.Tamano() - 0x20000
+			// Por encima de la pila de la app (0x41115xx en el iPad) y por
+			// debajo del stub de retorno: 0x20000 se solapaba con los locales
+			// del juego y corrompía la componente Y del transform de la bola.
+			m.pilaEvento = m.Memoria.Tamano() - 0x8000
 		}
 	} else {
 		m.pilaEvento = m.Memoria.Tamano() / 2
@@ -1650,10 +1653,17 @@ func (m *Maquina) CuerpoBola() (objeto, loc, cuerpo uint32, ok bool) {
 	// La búsqueda se cachea: entre cuadros la lista del nivel se recoloca y
 	// una consulta de la UI puede caer en un instante sin lista válida. La
 	// dirección de la bola no cambia mientras dure el nivel.
-	if m.bolaLoc != 0 && m.Memoria.Leer32(m.bolaObjeto+0x10C) != 0 {
+	if m.bolaLoc != 0 && m.Memoria.Leer32(m.bolaObjeto+0x10C) != 0 &&
+		strings.Contains(m.leerCadena(m.bolaObjeto), "Sphere003") {
 		return m.bolaObjeto, m.bolaLoc, m.bolaCuerpo, true
 	}
 	s := m.Memoria.Leer32(0xBDBD0)
+	// La build iPad publica _sio2 en otra dirección; usar la de la v1.3
+	// dejaba la bola sin localizar (loc=0) aunque el nivel estuviera cargado.
+	esIPad := m.Memoria.Leer32(0x81B44) == 0x819A0 && m.Memoria.Leer32(0x82094) == 0x24
+	if esIPad {
+		s = m.Memoria.Leer32(0x8FE8C)
+	}
 	if s == 0 {
 		return 0, 0, 0, false
 	}
@@ -1680,11 +1690,18 @@ func (m *Maquina) CuerpoBola() (objeto, loc, cuerpo uint32, ok bool) {
 		if rb == 0 {
 			continue
 		}
+		nombre := m.leerCadena(o)
+		esBola := strings.Contains(nombre, "Sphere003")
+		if esIPad && !esBola {
+			continue
+		}
 		invm := math.Float32frombits(m.Memoria.Leer32(rb + 0x150))
 		// La bola es el único cuerpo realmente dinámico (inversa de masa alta).
 		// Otros objetos del nivel tienen 1e-4 y se quedan quietos: sin este
 		// filtro la búsqueda cacheaba un decorado y la bola "no se movía".
-		if invm <= 1 || !(invm > mejor) {
+		if esBola {
+			mejor = 1e9
+		} else if invm <= 1 || !(invm > mejor) {
 			continue
 		}
 		tr := m.Memoria.Leer32(o + 0x10C)

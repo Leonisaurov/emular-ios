@@ -506,6 +506,12 @@
         if (arranqueAutomatico) arranqueAutomatico();
         return;
       }
+      if (nombre === "Marble iPad") {
+        if (typeof window.NucleoLanzarIPA === "function") {
+          window.NucleoLanzarIPA("mm3freeipad.ipa");
+        }
+        return;
+      }
       var id = DEMOS_POR_APP[nombre];
       if (!id) return;
       if (selector) selector.value = id;
@@ -550,6 +556,7 @@
     // La build iPad se conduce con el bucle de eventos del arnés nativo; la
     // build anterior conserva su ruta Ejecutar canónica y sus gates.
     var ipaModo = new URLSearchParams(location.search).get("ipa") === "mm3freeipad";
+    var cargandoIPA = false;
     function avanzarIPA(n) {
       if (ipaModo && motor && typeof motor.ejecutarIPA === "function") {
         return motor.ejecutarIPA(n);
@@ -567,7 +574,16 @@
         modoPartida = true;
       }
       var crudo = motor.cargarIPA(aBase64(buffer));
-      var respuesta = typeof crudo === "string" ? JSON.parse(crudo) : crudo;
+      var respuesta;
+      try {
+        respuesta = typeof crudo === "string" ? JSON.parse(crudo) : crudo;
+      } catch (e) {
+        var crudoTexto = String(crudo).slice(0, 160);
+        setText("ipa-estado", "cargarIPA: " + crudoTexto);
+        logLine("IPA", "cargarIPA devolvió: " + crudoTexto);
+        cargandoIPA = false;
+        return;
+      }
       aplicarEstado(typeof crudo === "string" ? crudo : JSON.stringify(crudo));
       if (modoPartida) logLine("IPA", "modo partida activo desde el arranque");
       ipaCargada = true;
@@ -793,12 +809,13 @@
     }
 
     // La página es una aplicación: arranca sola con el IPA de referencia.
-    // `?ipa=mm3freeipad` selecciona la build iPad sin quitar la v1.3 al
-    // launcher: el arranque por defecto sigue siendo manic2free.ipa y sus
-    // gates canónicos no cambian.
-    arranqueAutomatico = function () {
-      var deseado = new URLSearchParams(location.search).get("ipa");
-      var nombreIPA = deseado === "mm3freeipad" ? "mm3freeipad.ipa" : "manic2free.ipa";
+    // `?ipa=mm3freeipad` selecciona la build iPad; el icono "Marble iPad"
+    // permite lanzarla también sin tocar la URL. El arranque por defecto
+    // sigue siendo manic2free.ipa y sus gates canónicos no cambian.
+    function lanzarIPA(nombreIPA) {
+      if (cargandoIPA) return;
+      cargandoIPA = true;
+      ipaModo = nombreIPA === "mm3freeipad.ipa";
       setText("ipa-estado", "iniciando " + nombreIPA + "…");
       logLine("APP", "arranque automático del IPA " + nombreIPA);
       fetch("/ipa-ref/" + nombreIPA, { cache: "no-store" }).then(function (respuesta) {
@@ -808,11 +825,19 @@
         instalarIPA(buffer, nombreIPA);
         return dibujarIPA();
       }).then(function () {
+        cargandoIPA = false;
         var tab = el("tab-malla");
         if (tab) tab.click();
       }).catch(function (err) {
+        cargandoIPA = false;
+        logLine("APP", "lanzarIPA fallo: " + mensaje(err));
         setText("ipa-estado", nombreIPA + " no disponible: " + mensaje(err));
       });
+    }
+    window.NucleoLanzarIPA = lanzarIPA;
+    arranqueAutomatico = function () {
+      var deseado = new URLSearchParams(location.search).get("ipa");
+      lanzarIPA(deseado === "mm3freeipad" ? "mm3freeipad.ipa" : "manic2free.ipa");
     };
   }
 

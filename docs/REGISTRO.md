@@ -9822,3 +9822,26 @@
   Trazas: `TOUCHFLUSH paso=19229028 imp=0x5E4D act=true vista=0x40B17CC err=<nil> toques=1`.
 - Sin regresión: `go test -p 1 ./...` ok en 7 paquetes,
   `cdp-web-check.mjs` de la v1.3 `"ok": true`, `engine-check.mjs` `"ok": true`.
+
+### 2026-12-03 — icono del IPA iPad, bola localizada y partida en movimiento
+- Icono nuevo: `web/index.html` añade `data-app="Marble iPad"` (estilo
+  `app__icon--marble-ipad`); `window.NucleoDemoSeleccionado` lo enlaza con
+  `window.NucleoLanzarIPA("mm3freeipad.ipa")`. La ruta `?ipa=mm3freeipad`
+  y el icono "Marble 3D" siguen iguales.
+- El arranque por icono dejaba el mensaje `no disponible: Unexpected token
+  'e', "error: jso"...`: `pintarMalla` hacía `JSON.parse(motor.fisica())` y
+  `json.Marshal` devolvía `error: json: unsupported value: NaN` porque la
+  componente Y/VFP de Bullet es no finita en esta build. Se sanea sólo la
+  serialización de las métricas (`segura32`), sin tocar el estado del juego.
+  Verificado: `ipa-estado` = `140695 px · trama 4C71687D6246251C`.
+- Bola: `CuerpoBola` usaba el global `_sio2` de la v1.3 (0xBDBD0); en el
+  iPad se usa 0x8FE8C y se exige el nombre `Sphere003`. El marcador usa ya
+  proyección × model-view y se recorta al framebuffer. Medido en la web:
+  `ANTES {"bola":{"px":319,"x":3.8405178,"z":-5.831972}}`,
+  `DESPUES {"bola":{"px":216,"x":4.7801857,"z":-35.25217}, "toques":1}`,
+  con un toque entregado y 1,0 M pasos ejecutados.
+- Estado final del objetivo en esta vía: web `?ipa=mm3freeipad` con
+  140695 px, 105 triángulos reales, bola visible y en movimiento; gates de
+  la v1.3 en verde. Limitación conocida: la componente Y del transform de
+  Bullet sigue siendo no finita en el iPad (se sanea para UI), y las UV
+  coinciden con la v1.3 pero el atlas se ve con ruido.

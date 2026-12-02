@@ -9867,3 +9867,18 @@
   Bullet antes de la realimentación (bucle 0x203E6 / unwind 0x2E236) para
   identificar el frame que siembra el primer valor desbordado, y corregir la
   restauración de SP o la traducción VFP correspondiente.
+
+### 2026-12-03 — campo de cámara a cero: hipótesis de gravedad descartada
+- Objetivo: explicar los divisores `s6/s8` de `update_camera` (0x6BC20/0x6BC24).
+- Hecho: `s6/s8` son `2 * [rb+0x140]` y `2 * [rb+0x144]` del cuerpo rígido
+  de la bola (`0x6BC06/0x6BC0A`). Esos campos los escribe `update_physics`
+  (`0x6C65A/0x6C66E`) sólo si el acelerómetro supera un umbral de -5; un
+  watchpoint mostró que en esta corrida sólo se ponen a 0 (paso 15041899,
+  store de `__Unwind_SjLj_Register`) y nunca se rellenan.
+- Se probó publicar `z=-9.8` en el UIAcceleration HLE (gravedad real del
+  dispositivo) en lugar de `-1`: sin cambio (`y=4.05e19`, 59127 px, mismos
+  684 triángulos). Hipótesis descartada y revertida.
+- Siguiente vía: instrumentar la rama de `update_physics` que decide no
+  escribir el vector (`0x6C5D6..0x6C604`) y comparar la componente que lee
+  (`s10`/`s18`) entre la v1.3 y el iPad, para corregir la fuente del
+  acelerómetro en la build iPad.

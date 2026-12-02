@@ -1159,6 +1159,27 @@ func (m *Maquina) atenderSVC(numero uint32) {
 		m.Registros.R[0] = resultado
 		return
 	}
+	if numero == svcDistancia {
+		cam, vec := m.Registros.R[0], m.Registros.R[1]
+		var x, y, z, cx, cy, cz float32
+		if uint64(vec)+12 <= uint64(m.Memoria.Tamano()) {
+			x = math.Float32frombits(m.Memoria.Leer32(vec))
+			y = math.Float32frombits(m.Memoria.Leer32(vec + 4))
+			z = math.Float32frombits(m.Memoria.Leer32(vec + 8))
+		}
+		if mv := m.Memoria.Leer32(cam + 0xB0); uint64(mv)+60 <= uint64(m.Memoria.Tamano()) {
+			cx = math.Float32frombits(m.Memoria.Leer32(mv + 12))
+			cy = math.Float32frombits(m.Memoria.Leer32(mv + 13))
+			cz = math.Float32frombits(m.Memoria.Leer32(mv + 14))
+		}
+		dx, dy, dz := x-cx, y-cy, z-cz
+		dist := math.Sqrt(float64(dx*dx + dy*dy + dz*dz))
+		if dist <= 0 {
+			dist = 1
+		}
+		m.Registros.R[0] = math.Float32bits(float32(dist))
+		return
+	}
 	if numero == svcFopenDirect {
 		// Callback de zlib: (opaque, filename, mode). El wrapper original
 		// reordenaba a fopen(filename, mode); R2 es el nombre.
@@ -1251,6 +1272,13 @@ func (m *Maquina) atenderSVC(numero uint32) {
 	switch numero {
 	case SvcSalir:
 		m.terminada = true
+		// El svc #0 del stub sintético marca la vuelta al run loop de UIKit.
+		// Si el PC avanzara al siguiente `bx lr` con un LR de otro marco,
+		// el intérprete caería en la cabecera del Mach-O. Se mantiene en el
+		// stub hasta que se despache el siguiente evento.
+		if m.Registros.R[15] >= m.Memoria.Tamano()-0x100 {
+			m.CPU.SaltoSVC = m.Registros.R[15]
+		}
 	case SvcEscribir:
 		dir := m.Registros.R[0]
 		longitud := m.Registros.R[1]

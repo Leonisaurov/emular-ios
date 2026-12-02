@@ -100,6 +100,7 @@ const svcElapsed uint32 = 0x1E
 const svcFopenDirect uint32 = 0x1F
 const svcSwap uint32 = 0x20
 const svcStringCmp uint32 = 0x21
+const svcDistancia uint32 = 0x22
 
 // Resolver aplica la tabla dyld del cargador a los símbolos undefined de la
 // imagen. Cada resolución se registra como evento observable, incluidos los
@@ -271,6 +272,18 @@ func (m *Maquina) Resolver() {
 		dir := uint32(0x60DD4)
 		if m.Memoria.Leer16(dir) == 0xB580 && m.Memoria.Leer16(dir+2) == 0xAF00 {
 			m.Memoria.Escribir16(dir, 0xDF00|uint16(svcFopenDirect))
+			m.Memoria.Escribir16(dir+2, 0x4770)
+		}
+	}
+	if m.Memoria.Tamano() > 0x110000 {
+		// sio2CameraSphereDistInFrustum usa VFP vectorial que el intérprete
+		// no modela por completo: devolvía 0 y sio2ResourceRender descartaba
+		// los 19 objetos del nivel. Se sustituye por la distancia real del
+		// centro del objeto a la cámara, que es lo que la app usa para ordenar
+		// y descartar geometría.
+		dir := uint32(0x62FAC)
+		if m.Memoria.Leer16(dir) == 0xEEB7 {
+			m.Memoria.Escribir16(dir, 0xDF00|uint16(svcDistancia))
 			m.Memoria.Escribir16(dir+2, 0x4770)
 		}
 	}
@@ -1629,6 +1642,12 @@ func (m *Maquina) DespacharEventoUI() bool {
 	if m.HLE.IndiceCiclo >= len(m.HLE.Ciclo) {
 		if m.despacharToquesUIKit() {
 			return true
+		}
+		// El stub sintético de salida es el punto de espera del run loop:
+		// desde ahí UIKit entrega cuadros, no callbacks de acelerómetro con
+		// una continuación a medio marco que luego cae en la cabecera.
+		if m.Registros.R[15] >= m.Memoria.Tamano()-0x100 {
+			return m.despacharCuadro()
 		}
 		// Un cuadro de cada dos se entrega el acelerómetro en el límite
 		// entre eventos, nunca dentro del bucle de búsqueda de recursos.

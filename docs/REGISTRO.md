@@ -9732,3 +9732,47 @@
   queda en `0x1488` en wasm, y comparar la lista de objetos de
   `sio2ResourceOpen` entre la v1.3 y la build iPad para explicar por qué
   esta última no emite geometría 3D. No se ha inyectado estado de juego.
+
+### 2026-12-03 — frente del acelerómetro y de la geometría 3D del iPad
+- Objetivo: evitar el PC `0x1488` en wasm y explicar por qué la build iPad
+  no emite la geometría 3D.
+- Hallazgo 1 (causa del PC inválido): `DespacharEventoUI` entregaba el
+  callback `accelerometer:didAccelerate:` mientras el PC estaba en el stub
+  sintético de salida (`0x41317A4`). La continuación del evento quedaba ahí;
+  al cerrarlo se ejecutaba `svc #0` y luego un `bx lr` con un LR de otro
+  marco, cayendo en `0x0` y recorriendo la cabecera del Mach-O como A32.
+  Trazas: `ACELDBG ENTRO paso=15175585 pc=0x41317A4 lr=0x4047`,
+  `ACELDBG FIN paso=15175730 cont=0x41317A4`, `pc=0x0,4,8,...`.
+  Se descartó recuperar el PC desde LR (`0x4047`): apunta al interior de
+  `0x4046..0x4048` (`pop {r4-r7,pc}`) sin su marco de pila.
+- Fix 1: el stub sintético se trata como punto de espera del run loop:
+  `DespacharEventoUI` entrega un cuadro (`despacharCuadro`) cuando el PC
+  está en esa zona, y `SvcSalir` mantiene el PC en el stub (`SaltoSVC`) en
+  vez de avanzar al `bx lr`. Comando:
+  `node avanzar2.mjs` → `[{p:15176995,px:0}, ..., {p:29000393,px:1018,tr:A110F6AED60B37B9}]`,
+  sin `error`. Antes: `p=15175832, pc=0x188, error="instrucción no implementada"`.
+- Hallazgo 2 (comparación de recursos): ambas builds tienen 19 objetos en
+  `SIO2resource+0x84/+0x88` y 38 llamadas a `sio2ObjectRender`. El campo
+  `+0x48` de `SIO2object` es la distancia de cull calculada por
+  `sio2CameraSphereDistInFrustum` (`0x62FAC` iPad, `0x327CC` v1.3), no el
+  radio del nivel (que está en `+0x44` y sí vale 91.498 en iPad).
+  En iPad esa distancia salía 0 porque los planos del frustum estaban a 0
+  en las primeras entregas y el VFP vectorial no se modela por completo;
+  v1.3 daba 114.3725. Fix 2: servicio HLE `svcDistancia` que calcula la
+  distancia real del centro al vector de traslación de la cámara. Medido:
+  `vis=200.90598` en los 19 objetos. No basta: `CUADRO triangulos=60`
+  frente a 583 en v1.3.
+- Experimentos descartados con evidencia: parchear `sio2StringScanf` Thumb
+  (`0x6A090`) con `svcScanf` rompía el parser (`error=acceso a memoria fuera
+  de rango` en `ball_to_start`, 0 píxeles); parchear `sio2VertexGroupGenId`
+  (`0x6AB58`) añadía 78 dibujos saltados sin cambiar píxeles; aplicar el
+  espejo de ortho de la v1.3 a la build iPad daba 0 píxeles. Nada de esto
+  quedó en el código.
+- Estado: **PENDIENTE**. La web ya ejecuta el IPA nuevo hasta 29 M pasos y
+  muestra 1018 px de HUD sin errores; la imagen sigue sin ser legible ni
+  jugable porque no se emite la geometría 3D. `go test -p 1 ./...` ok en
+  7 paquetes y `cdp-web-check.mjs` de la v1.3 ok. Siguiente vía concreta:
+  instrumentar los argumentos de `glDrawArrays`/`glDrawElements` y el
+  contenido del buffer de índices en `sio2ObjectRender` de ambas builds
+  para localizar el punto exacto donde la build iPad abandona el dibujo
+  (38 entradas al render, pero 60 triángulos totales frente a 583).

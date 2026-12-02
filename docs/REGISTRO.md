@@ -9976,3 +9976,17 @@
 - Siguiente vía: abandonar update_camera; la divergencia está en el estado
   que `update_physics` entrega al cuerpo (velocidad/transform) y en cómo el
   HLE de eventos del iPad lo alimenta, no en el framing.
+
+### 2026-12-03 — giroscopio y entrega de eventos: descartados como divergencia
+- Objetivo: comparar el estado que `update_physics` recibe del HLE de
+  eventos entre la v1.3 y el iPad.
+- Hecho: ambas builds entregan exactamente 0 callbacks de acelerómetro
+  (`ACEL eventoscb=0 bucle=3 temporizador="disable_idle"`) y el mismo ciclo
+  de vida de 3 eventos. No hay divergencia en la entrega de eventos.
+- Se probó alimentar el giroscopio HLE con `IOS_GIRO=0,0.5` en el iPad: la
+  bola dejó de localizarse (sin línea BOLA) y el framebuffer pasó a 149247 px
+  con 568 triángulos. Descartado.
+- Estado sin cambios: wasm limpio, gate del iPad 59127 px / 101 triángulos.
+- Siguiente vía: la divergencia está en la traducción Thumb-2 de las
+  operaciones VFP dentro de `update_physics`, no en los eventos; comparar
+  los resultados de esas operaciones contra A32 con el mismo nivel.

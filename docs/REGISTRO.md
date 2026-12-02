@@ -9163,3 +9163,29 @@
   dirección del elemento siguiente como `m_pProxy0`. El objetivo sigue
   sin cumplirse: framebuffer vacío y sin imagen legible del IPA nuevo.
 - Instrumentación retirada; `go test -p 1 ./...` ok en 7 paquetes.
+
+### 2026-12-02 07:10 — el array de pares y su rotación en 0x2BAC2
+- Objetivo: seguir la fuente de la copia `stm.w` que propaga el par malo.
+- Hecho: `IOS_PAIRSRC=1` resolvió los operandos reales. El array de pares
+  está en `0x4014E0` (`[r5+0x10]`), el índice es `r4=0xA` y el destino es
+  `0x401580` (`0x4014E0 + 0xA*0x10`). La fuente es `0x4014E0 + r8`, donde
+  `r8` toma valores `0x120` y `0x110`: es la rotación del array de pares
+  de Bullet, no un offset arbitrario. Las dos copias observadas:
+  `r8=0x120 fuente=0x401600 src=[4003D0 3F4760 43AB90 0]` y
+  `r8=0x110 fuente=0x4015F0 src=[3F4760 420FE0 43AB08 0]`.
+  Los dos primeros campos de cada fuente son proxys válidos con sus
+  `btCollisionObject` correspondientes (`[0x4003D0]=0x3F3CE0`,
+  `[0x3F4760]=0x40A830`), así que la copia en sí no inventa el vptr.
+  Queda por explicar por qué, al llegar a `defaultNearCallback`, el par
+  `0x401580` contiene `0x401600` (la dirección del propio array rotado)
+  en lugar de uno de esos proxys: la correlación con el watchpoint anterior
+  (`de=0x401610 a=0x401600`) pertenece a otra corrida y no encaja con
+  estas dos copias, así que no se ha establecido la causalidad.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_PAIRSRC=1 IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1 build/ipaejecutar.pairsrc3 web/ipa-ref/mm3freeipad.ipa 17000000`
+- Salida: las dos líneas `PAIRSRC` anteriores.
+- Estado: **PENDIENTE**. No se ha corregido nada: el objetivo sigue sin
+  cumplirse (framebuffer vacío, sin imagen legible ni jugabilidad del IPA
+  nuevo). Siguiente vía: capturar `PAIRSRC` y `WATCH` en la **misma**
+  corrida y con número de paso, para correlacionar la rotación con la
+  escritura final de `0x401580`.
+- Instrumentación retirada; `go test -p 1 ./...` ok en 7 paquetes.

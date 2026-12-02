@@ -783,21 +783,25 @@
     }
 
     // La página es una aplicación: arranca sola con el IPA de referencia.
-    // El parámetro ?demo=1 queda reservado para el banco de pruebas.
+    // `?ipa=mm3freeipad` selecciona la build iPad sin quitar la v1.3 al
+    // launcher: el arranque por defecto sigue siendo manic2free.ipa y sus
+    // gates canónicos no cambian.
     arranqueAutomatico = function () {
-      setText("ipa-estado", "iniciando manic2free.ipa…");
-      logLine("APP", "arranque automático del IPA de referencia");
-      fetch("/ipa-ref/manic2free.ipa", { cache: "no-store" }).then(function (respuesta) {
+      var deseado = new URLSearchParams(location.search).get("ipa");
+      var nombreIPA = deseado === "mm3freeipad" ? "mm3freeipad.ipa" : "manic2free.ipa";
+      setText("ipa-estado", "iniciando " + nombreIPA + "…");
+      logLine("APP", "arranque automático del IPA " + nombreIPA);
+      fetch("/ipa-ref/" + nombreIPA, { cache: "no-store" }).then(function (respuesta) {
         if (!respuesta.ok) throw new Error("HTTP " + respuesta.status);
         return respuesta.arrayBuffer();
       }).then(function (buffer) {
-        instalarIPA(buffer, "manic2free.ipa");
+        instalarIPA(buffer, nombreIPA);
         return dibujarIPA();
       }).then(function () {
         var tab = el("tab-malla");
         if (tab) tab.click();
       }).catch(function (err) {
-        setText("ipa-estado", "IPA de referencia no disponible: " + mensaje(err));
+        setText("ipa-estado", nombreIPA + " no disponible: " + mensaje(err));
       });
     };
   }

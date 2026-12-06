@@ -11947,3 +11947,20 @@
 - Estado: la referencia de imagen de la v1.3 sigue sin obtenerse; el frente
   queda bloqueado sin una imagen real del juego o del dispositivo con la que
   comparar.
+
+### 2026-12-08 02:50: el 0 px de la v1.3 sólo ocurre con el toque; sin él el render sigue igual
+- Objetivo: acotar el «0 px» del render nativo de la v1.3 tras el glRotatef fiel.
+- Hecho: sin toque, con banderas de partida, la v1.3 da `FBRESUMEN
+  total=88426 distintos=4367 top=92.1% bordes=0.072`, `FBTRI` con cuads
+  pequeños en (207,64)-(207,75)-(206,69) y `FBTRIAREA n=148 dentro=124
+  areaTotal=4746636 areaMax=2052512 media=32071.86`, `CUADRO llamadas=66
+  triangulos=446`. Son exactamente los mismos valores que antes del glRotatef
+  fiel: sin toque no hay cambio. El `0 px` aparece sólo en la ejecución con
+  toque a 12 M, donde el estado de la app cambia.
+- Lectura: el glRotatef fiel no degradó el render base; el 0 px es un estado
+  distinto inducido por el toque.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_FBCOLORS=1 ./build/ipaejecutar.bx
+  web/ipa-ref/manic2free.ipa 20000000 | tail -300`.
+- Estado: la referencia de imagen de la v1.3 sigue bloqueada sin una imagen
+  real del juego o del dispositivo.

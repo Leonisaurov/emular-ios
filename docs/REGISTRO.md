@@ -11640,3 +11640,25 @@
   web/ipa-ref/mm3freeipad.ipa 1000000`.
 - Estado: HECHO el diagnóstico; el viewport 0×0 queda como peculiaridad de la
   app sin efecto en el render.
+
+### 2026-12-07 18:40: la tabla de niveles contiene las cadenas "level1".."level8" y _currentlevel es "level0"
+- Objetivo: identificar qué representan las entradas de la tabla 0x71728.. y
+  decidir si `_currentlevel=0x75B44` debería coincidir con alguna.
+- Hecho (volcado en tiempo de ejecución a 19,9 M pasos, sonda `IOS_DUMP_TABLA`):
+  - `0x71728: 6576656C 0000316C` = `"level1"`, `0x71730: "level2"`,
+    `0x71738: "level3"`, `0x71740: "level4"`, `0x71748: "level5"`,
+    `0x71750: "level6"`, `0x71758: "level7"`, `0x71760: "level8"` (cada una
+    de 8 bytes), seguidas de otras cadenas (`"settings"`, …).
+  - `0x75B44: 6576656C 0000306C` = **`"level0"`**, seguida de
+    `"difficulty"`, `"music_off"`, `"got last good"`…
+- Conclusión: `_currentlevel` apunta a la cadena `"level0"` y la cadena de
+  `level_handler` compara con las entradas de `"level1".."level8"`. Por
+  diseño, el nivel 0 (introductorio) no ejecuta `level_end_check`. No es un
+  fallo de emulación: es identidad de nivel.
+- Para probar «nivel terminado» haría falta jugar niveles 1-8, lo que exige el
+  menú (sus botones valen 0 en nuestra emulación) o una referencia del juego.
+- Comando: `tcr ... env IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1
+  IOS_DUMP_TABLA=1 ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa
+  20000000`.
+- Estado: BLOQUEADO con evidencia: el nivel 0 no comprueba meta por diseño;
+  niveles 1+ no son alcanzables sin menú o referencia.

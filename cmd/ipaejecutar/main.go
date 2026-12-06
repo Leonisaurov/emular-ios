@@ -78,6 +78,8 @@ var (
 	puntoVistos      int
 	hookEscritura    = os.Getenv("IOS_HOOK_ESCRITURA") != ""
 	menuActivo       = os.Getenv("IOS_DUMP_MENU") != ""
+	tablaActiva      = os.Getenv("IOS_DUMP_TABLA") != ""
+	tablaHecha       bool
 	menuPaso         = 15000000
 	menuHecho        bool
 	metaActivo       = os.Getenv("IOS_DUMP_META") != ""
@@ -470,6 +472,47 @@ func main() {
 	}
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
+		if tablaActiva && !tablaHecha && i == 19900000 {
+			tablaHecha = true
+			texto := func(dir uint32) string {
+				if dir == 0 {
+					return ""
+				}
+				var b []byte
+				for k := uint32(0); k < 32; k++ {
+					c := m.Memoria.Leer8(dir + k)
+					if c == 0 || c < 32 || c > 126 {
+						break
+					}
+					b = append(b, c)
+				}
+				if len(b) < 3 {
+					return ""
+				}
+				return string(b)
+			}
+			for k := uint32(0); k < 8; k++ {
+				dir := 0x71728 + k*8
+				fmt.Printf("TABLA entrada%d dir=0x%X:", k, dir)
+				for j := uint32(0); j < 8; j++ {
+					w := m.Memoria.Leer32(dir + j*4)
+					fmt.Printf(" %08X", w)
+					if t := texto(w); t != "" {
+						fmt.Printf("(%q)", t)
+					}
+				}
+				fmt.Println()
+			}
+			fmt.Printf("TABLA actual 0x75B44:")
+			for j := uint32(0); j < 16; j++ {
+				w := m.Memoria.Leer32(0x75B44 + j*4)
+				fmt.Printf(" %08X", w)
+				if t := texto(w); t != "" {
+					fmt.Printf("(%q)", t)
+				}
+			}
+			fmt.Println()
+		}
 		if menuActivo && !menuHecho && i == menuPaso {
 			menuHecho = true
 			f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }

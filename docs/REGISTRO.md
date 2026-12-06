@@ -12261,3 +12261,19 @@
   regla casa, como ya se anotó.
 - Verificación: `go test ./cpu` ok tras el revert; árbol limpio.
 - Estado: PENDIENTE.
+
+### 2026-12-08 12:30: herramienta vfpregla (qué regla casa con una palabra)
+- Objetivo: un modo de depuración que diga qué regla del decodificador captura
+  cada palabra, para desbloquear formas como vhadd.u8 (0xF3412002).
+- Hecho: `cmd/vfpregla` lee el fuente del decodificador, extrae las condiciones
+  `palabra&MÁSCARA == PATRÓN` y las evalúa en orden contra la palabra dada,
+  indicando línea y función. Validada con `0xF2402D06`, que reporta
+  `[decodificarNEONA32] case palabra&0xFFB00F10 == 0xF2000D00` (vadd.f32).
+  Para `0xF3412002` no casa ninguna condición simple: la palabra sólo podría
+  caer en una regla compuesta o en el respaldo de coprocesador, así que vhadd.u
+  sigue sin modelo.
+- Limitación conocida: no evalúa condiciones compuestas (VLDR/VLDM) ni el
+  sentido dentro de un switch anidado; para eso haría falta instrumentar el
+  decodificador en sí.
+- Verificación: `go build ./...` ok; salida literal arriba.
+- Estado: HECHO la herramienta; vhadd.u PENDIENTE.

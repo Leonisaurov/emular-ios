@@ -10719,3 +10719,26 @@
   `... web/ipa-ref/mm3freeipad.ipa 1000000`.
 - Estado: HECHO 0x65186 (descartado como hueco real). Queda por revisar el
   repunte a 28 M y las formas NEON A32 sin modelar.
+
+### 2026-12-06 19:10 — Repunte a 27,5 M: impulso acotado; ningún op NEON/VFP sin modelar en 30 M
+- Objetivo: explicar el repunte de velocidad a 28 M y comprobar si quedan
+  formas NEON/VFP A32 ejecutadas sin modelar.
+- Hecho 1 (repunte, traza cada 100 k): entre 27,4 M y 27,5 M la velocidad pasa
+  de `1.4665238,-1.173964,1.0032187 w=0,0.4586,0.4556` a
+  `108.46073,-1.4241422,-2.4233067 w=0,26.759464,0.4361`, sin salto de
+  posición (`rb` en 81.2,-1.7,7.1 en ambos). Después decae (104, 82, 76) y la
+  bola sigue sobre el suelo (z 7-9) y dentro del nivel (x ≤ 130 a 29 M).
+  Es un impulso fuerte de un solo evento, no una divergencia: la posición
+  queda acotada y la z no se hunde.
+- Hecho 2 (cobertura): con `IOS_DEBUG_COPROC=1` en los mismos 30 M pasos no
+  se ejecuta **ninguna** instrucción VFP/NEON que caiga en el manejador
+  genérico de coprocesador (0 líneas `COPROC`). Las formas NEON A32 que la
+  auditoría estática encontró en el binario no se ejecutan en este IPA.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DEBUG_COPROC=1 IOS_BOLA_TRACE=100000
+  ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 30000000`.
+- Estado: HECHO el repunte acotado y la cobertura. Queda pendiente el valor
+  canónico de la v1.3: el propio registro indica que decidir entre
+  `b072/64171` y `42038` «exige dispositivo real», y tras las correcciones ISA
+  la v1.3 da `3525/0x1D9B27932BA9024C`. Re-fijar ese valor es una decisión del
+  usuario o requiere una referencia de dispositivo real.

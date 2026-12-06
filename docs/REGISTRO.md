@@ -11280,3 +11280,23 @@
   `sio2CameraSphereDistInFrustum` para los portones y ver si devuelve
   «fuera» (descarte legítimo) o si nunca se llama y el dibujo se salta por
   índice/VBO no resuelto.
+
+### 2026-12-07 08:50 — Los portones a 0 tampoco los excluye la distancia de frustum
+- Objetivo: sondear `sio2CameraSphereDistInFrustum` para los seis portones sin
+  triángulos.
+- Hecho: el campo `object+0x48` que ya se volcó (`OBJCAMPO`) es precisamente
+  la distancia calculada por `sio2CameraSphereDistInFrustum` (0x62FAC en el
+  iPad), según la identificación registrada el 2026-12-03. Esa distancia es
+  distinta de cero para los 19 objetos, incluidos los seis portones
+  (`door3 222.68`, `door4 279.45`, `door5 123.08`, `door6 272.03`,
+  `door7 366.06`, `door8 235.42`), y el gate documentado de
+  `sio2ResourceRender` es `flags & 1` y `dist != 0`, que todos cumplen.
+- Conclusión: el descarte de esos portones no está en la distancia de frustum
+  ni en los flags; hay que buscar dentro de `sio2ObjectRender` (resolución de
+  vertex groups/índices/VBO o un test de planos adicional).
+- Comando: datos de `OBJCAMPO` del paso anterior
+  (`IOS_DUMP_OBJ=1 ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa
+  20000000`).
+- Estado: PENDIENTE. Siguiente vía concreta: sondear dentro de
+  `sio2ObjectRender` (0x65DB4) para `door3` (0x3F20B0) los puntos de salida
+  temprana y comprobar si sus vertex groups/índices se resuelven.

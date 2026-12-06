@@ -11981,3 +11981,18 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-08 03:50: nota: VMOV Rt,Dm[x] queda tapada por otra regla
+- Objetivo: modelar `vmov.32 r4, d9[0]` (0xEE194B10) como VMOV entre registro
+  del núcleo y carril escalar.
+- Medido: `decodificarVFPEscalar(0xEE194B10, 0xE)` devuelve `ok=true op=49
+  rd=8 rn=18 rm=0` (y `rm=32` para 0xEE194B30), es decir, **otra regla anterior
+  ya la captura** antes de que se llegue a la de VMOV; los campos no son los de
+  esta forma. La implementación nueva no llegaba a ejecutarse, así que se
+  retiró (árbol limpio) en vez de dejar una prueba en rojo.
+- No afecta a la ejecución del IPA: estas formas no se ejecutan
+  (`IOS_DEBUG_COPROC` = 0 en 30 M).
+- Comando: `go test ./cpu -run TestTmpDec` con una prueba temporal que llama a
+  `decodificarVFPEscalar`.
+- Estado: PENDIENTE. Siguiente vía: identificar la regla `op=49` que captura
+  0xEE194B10 y decidir si su semántica es correcta para esta codificación.

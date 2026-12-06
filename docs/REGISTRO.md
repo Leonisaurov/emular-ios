@@ -13271,3 +13271,20 @@
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: HECHO el diagnóstico; el repunte queda explicado como transitorio
   tras un hueco de actualización, no como defecto del emulador.
+
+### 2026-12-09 21:40: la EMA no baja y el reloj efectivo no es el const de 1,4M
+- Objetivo: comprobar si tras el hueco el factor del dt vuelve a ~1.
+- Medido (IOS_DUMP_AMORT, 30 M): la EMA converge a 0,333333 (el máximo) y
+  `frm` se queda en 16,6667: los deltas por cuadro siguen siendo ~700-800,
+  muy por encima del límite 0,333333. No es transitorio: el factor 79 persiste.
+- Hecho: los cuadros están a ~700 k pasos y las marcas de tiempo avanzan 1
+  unidad por cada 1000 pasos (314 → 15174 en 14,86 M pasos), es decir un reloj
+  efectivo de 1 M pasos/s. No es `relojPasosPorSegundo` (1,4 M): al hacerlo
+  configurable con `IOS_STEPS_PER_SECOND=35000000` los valores medidos fueron
+  idénticos, así que el cambio se retiró para no dejar código muerto. Falta
+  localizar la fuente real del reloj (NSDate/CFAbsoluteTime u otro stub).
+- Consecuencia: el dt de ~0,7 s por cuadro es el que dispara el factor 79; con
+  un reloj coherente con 60 fps (~35 M pasos/s) sería ~0,02 s y el factor ~1.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO; siguiente vía: localizar el stub que entrega esa marca de
+  tiempo de 1 M pasos/s y decidir su escala.

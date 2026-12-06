@@ -11021,3 +11021,25 @@
   triángulos de la v1.3 sólo rasterizan 3525 píxeles (proyección/viewport
   frente al del iPad, que con la misma clase de geometría da 63730), que es lo
   que falta para tener una imagen de referencia válida.
+
+### 2026-12-07 02:50 — v1.3: los 19 objetos se envían, pero los triángulos son diminutos
+- Objetivo: explicar por qué 694 triángulos de la v1.3 sólo rasterizan 3525 px.
+- Hecho 1 (objetos): con `IOS_DUMP_OBJ` en la dirección de la v1.3
+  (`IOS_DUMP_OBJ_DIR=0x35C98`) y toque a 12 M, se llaman los 19 objetos del
+  nivel, **428 veces cada uno** (8132 llamadas). La escena se recorre toda.
+- Hecho 2 (geometría): los primeros triángulos en coordenadas de pantalla
+  (`FBTRI`, nuevo) son cuads de 8-16 px alrededor de
+  `(144..176, 175..183)`, con `PANTALLA frame=358x247 viewport=358x247` y un
+  framebuffer de 320×480. Es decir, la v1.3 envía los objetos pero rasteriza
+  triángulos minúsculos: hay un desajuste de encuadre/viewport, no un
+  problema de objetos ausentes.
+- Comparación: el iPad dibuja los mismos 19 objetos con 61 llamadas GL y 684
+  triángulos que rasterizan 63730 px; la v1.3 con 8132 llamadas a
+  `sio2ObjectRender` produce 694 triángulos de pocos píxeles.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_TOUCH=160,240
+  IOS_TOUCH_EVERY=12000000 IOS_DUMP_OBJ=1 IOS_DUMP_OBJ_DIR=0x35C98
+  ./build/ipaejecutar.bx web/ipa-ref/manic2free.ipa 20000000`.
+- Estado: PENDIENTE. Siguiente vía concreta: seguir la proyección y el viewport
+  de la v1.3 en el primer `sio2ObjectRender` que dibuja (matriz de proyección,
+  `frame`, `viewport` y tamaño del renderbuffer) para localizar el desajuste
+  358×247 frente a 320×480.

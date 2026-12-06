@@ -81,10 +81,11 @@ var (
 	hookVel          = os.Getenv("IOS_HOOK_VEL") != ""
 	amortActivo      = os.Getenv("IOS_DUMP_AMORT") != ""
 	amortVistos      int
-	objetoActivo     = os.Getenv("IOS_DUMP_OBJ") != ""
-	objetosVistos    = map[string]int{}
-	hookVelDesde     = 27400000
-	hookVelHasta     = 27510000
+	objetoActivo            = os.Getenv("IOS_DUMP_OBJ") != ""
+	objetoDir        uint32 = 0x65DB4
+	objetosVistos           = map[string]int{}
+	hookVelDesde            = 27400000
+	hookVelHasta            = 27510000
 	hookVelObjetivo  uint32
 	hookVelArmado    bool
 	hookVelHecho     bool
@@ -153,6 +154,11 @@ func init() {
 		var desde, hasta int
 		if _, err := fmt.Sscanf(s, "%d:%d", &desde, &hasta); err == nil && desde > 0 && hasta > desde {
 			hookVelDesde, hookVelHasta = desde, hasta
+		}
+	}
+	if s := os.Getenv("IOS_DUMP_OBJ_DIR"); s != "" {
+		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
+			objetoDir = uint32(v)
 		}
 	}
 	if s := os.Getenv("IOS_WATCH_DINAMICA_OFF"); s != "" {
@@ -580,7 +586,7 @@ func main() {
 				fmt.Printf("ESCRIBE paso=%d dir=0x%X valor=0x%X\n", i, e.dir, e.valor)
 			}
 		}
-		if objetoActivo && pc == 0x65DB4 {
+		if objetoActivo && pc == objetoDir {
 			// Entrada de sio2ObjectRender: qué objetos del nivel se dibujan.
 			o := m.Registros.R[0]
 			texto := func(dir uint32) string {
@@ -1632,6 +1638,13 @@ func main() {
 		}
 		fmt.Printf("FBRESUMEN total=%d distintos=%d top=%.1f%% bordes=%.3f\n",
 			total, len(tmp), top, densidad)
+		// Primeros triángulos en coordenadas de pantalla: distingue geometría
+		// fuera de pantalla de geometría colapsada.
+		n := len(m.HLE.TriangulosFrame) / 7
+		for k := 0; k < 5 && k < n; k++ {
+			v := m.HLE.TriangulosFrame[k*7 : k*7+6]
+			fmt.Printf("FBTRI %d %v %v | %v %v | %v %v\n", k, v[0], v[1], v[2], v[3], v[4], v[5])
+		}
 	}
 	if rutaPNG != "" {
 		datos := m.HLE.Framebuffer

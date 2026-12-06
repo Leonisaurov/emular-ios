@@ -119,3 +119,37 @@ un solo hilo cooperativo) están `CONFIRMADA` y se han respetado sin excepción.
    cuando exista un runtime WASI en el entorno.
 
 El inventario documental completo está en [`INDICE.md`](INDICE.md).
+
+## Actualización 2026-12-08
+
+Estado de los frentes tras la sesión de correcciones ISA y optimización
+(detalle con comandos y salidas literales en [`REGISTRO.md`](REGISTRO.md)).
+
+### Funciona y está verificado
+- **IPA iPad (`mm3freeipad.ipa`)**: ejecuta el nivel con física y render reales
+  - bola rodando sobre el suelo (contacto consistente, `dist=-1.1795`),
+  19/19 objetos y 19 texturas dibujados, buffer de profundidad activo.
+- **Correcciones ISA** con pruebas: VMLS/VNMLS escalares (causa del contacto
+  invertido), VDIV.F64, VSQRT.F64, campos de registro D/N/M en VFP, banco VFP
+  de 64 registros (d0-d31), VMOV Rt,Dm[x] y varias familias NEON A32 con
+  máscaras derivadas de capstone.
+- **Rendimiento**: ~37 % (caché de `os.Getenv` en la ruta caliente) + ~10 %
+  (tamaño de memoria cacheado en el intérprete), medidos con A/B interleado.
+
+### Bloqueado sin referencia externa
+- **Nivel terminado**: `level_end_check` no se ejecuta en el nivel 0 porque
+  `_currentlevel` es la cadena `"level0"` y la tabla del handler contiene
+  `"level1".."level8"`; los niveles 1-8 no son alcanzables (botones del menú a
+  0 y sin clave de nivel en NSUserDefaults). Requiere una referencia del
+  juego o del dispositivo.
+- **Referencia de imagen de la v1.3**: su framebuffer canónico documentado
+  (`42038/0x929D18E4F0C0285`) no se reproduce tras las correcciones ISA y no
+  hay imagen real con la que validar. Requiere una referencia visual externa.
+- **Repunte de 27,5 M**: explicado como `pow(1.3, _frame_rate_multiplier)` con
+  `SIO2window+0x30` sin inicializar (basura de pila recortada al máximo); sin
+  confirmación en hardware.
+- **NEON/VFP estático restante**: las familias que quedan en el binario
+  (media precisión, VLDM/VSTM de varios registros, VMOV inmediato de NEON) no
+  se ejecutan en este IPA (`IOS_DEBUG_COPROC` = 0 en 30 M pasos) y su
+  codificación es ambigua o su modelado se revirtió por corromper la carga;
+  documentadas en REGISTRO.md.

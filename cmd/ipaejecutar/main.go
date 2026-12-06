@@ -1862,7 +1862,7 @@ func main() {
 		fmt.Printf("TEXTURAS n=%d activa=0x%X usa=%v uvptr=0x%X uvtam=%d uvstride=%d\n",
 			len(m.HLE.Texturas), m.HLE.TexturaActiva, m.HLE.UsaTextura,
 			m.HLE.TexCoordPtr, m.HLE.TexCoordSize, m.HLE.TexCoordStride)
-		fmt.Printf("TEXTURIZADOS=%d planos=%d\n", m.HLE.Texturizados, m.HLE.PlanosDibujados)
+		fmt.Printf("TEXTURIZADOS=%d planos=%d zRechazados=%d\n", m.HLE.Texturizados, m.HLE.PlanosDibujados, m.HLE.FragmentosZRechazados)
 		for id, datos := range m.HLE.Texturas {
 			fmt.Printf("  textura 0x%X %dx%d bytes=%d\n", id,
 				m.HLE.TexturaAncho[id], m.HLE.TexturaAlto[id], len(datos))

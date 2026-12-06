@@ -11386,3 +11386,27 @@
 - Estado: PENDIENTE. Siguiente vía concreta: comparar el test de aristas del
   rasterizador para un triángulo grande de la v1.3 (área real, no bbox) con el
   mismo triángulo pasado a mano, y revisar el culling por winding.
+
+### 2026-12-07 11:30 — Rasterizador verificado con tests; la v1.3 rechaza el 99,5 % por profundidad
+- Objetivo: comparar el test de aristas del rasterizador con un triángulo de
+  control y revisar winding/backface.
+- Hecho 1 (revisión de código): `trianguloZ` no descarta por winding: calcula
+  `den` y `positivo := den > 0` y aplica el mismo test baricéntrico en ambos
+  sentidos, así que no hay culling por cara.
+- Hecho 2 (tests nuevos, `maquina/raster_test.go`):
+  - `TestRasterizadorCubreAreaTriangulo`: triángulo grande en un viewport de
+    64×64 → entre 1500 y 2100 píxeles pintados (área real ≈1800), **PASA**.
+  - `TestRasterizadorProfundidad`: triángulo con z=0.5 → pinta, **PASA**.
+  El rasterizador en aislamiento es correcto.
+- Hecho 3 (contador nuevo `FragmentosZRechazados`): en la v1.3 hay
+  **577689** fragmentos rechazados por el test de profundidad frente a
+  `TEXTURIZADOS=3174`; en el iPad `zRechazados=0` con 116691 píxeles
+  pintados. La imagen de la v1.3 queda dominada por un color porque casi toda
+  la geometría se descarta como «detrás», mientras que el iPad no descarta
+  nada.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_FBCOLORS=1 ./build/ipaejecutar.bx
+  web/ipa-ref/manic2free.ipa 20000000` (y el iPad).
+- Estado: PENDIENTE. Siguiente vía concreta: volcar las z/w de los primeros
+  triángulos de la v1.3 y del iPad en la tubería de vértices para ver si las z
+  de la v1.3 están fuera de [0,1) o si el problema es orden/valores del test.

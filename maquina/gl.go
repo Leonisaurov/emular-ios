@@ -395,6 +395,7 @@ func (e *EstadoHLE) trianguloZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy, cz, cw fl
 				z := (l0*az*iw0 + l1*bz*iw1 + l2*cz*iw2) / iwp
 				di := py*e.Ancho + px
 				if z >= e.Profundidad[di] {
+					e.FragmentosZRechazados++
 					continue
 				}
 				e.Profundidad[di] = z
@@ -1112,6 +1113,7 @@ func (e *EstadoHLE) trianguloTexturizadoZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy
 				z := (l0*az*iw0 + l1*bz*iw1 + l2*cz*iw2) / iwp
 				di := py*e.Ancho + px
 				if z >= e.Profundidad[di] {
+					e.FragmentosZRechazados++
 					continue
 				}
 				e.Profundidad[di] = z

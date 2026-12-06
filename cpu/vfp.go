@@ -148,6 +148,8 @@ const (
 	vfpMediaRedondeadaVector
 	vfpMaxFloatVector
 	vfpMinFloatVector
+	vfpSumaSaturadaVector
+	vfpDiferenciaAbsolutaVector
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -613,7 +615,8 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 			divisor = float32(math.Copysign(1e-20, float64(numerador)))
 		}
 		guardar(sd, numerador/divisor)
-	case vfpMaxEnteroVector, vfpMinEnteroVector, vfpMediaSumaVector, vfpMediaRestaVector, vfpMediaRedondeadaVector:
+	case vfpMaxEnteroVector, vfpMinEnteroVector, vfpMediaSumaVector, vfpMediaRestaVector, vfpMediaRedondeadaVector,
+		vfpSumaSaturadaVector, vfpDiferenciaAbsolutaVector:
 		// Operaciones enteras con signo por carril sobre los 64 bits de d.
 		leerU64 := func(reg uint8) uint64 {
 			lo, hi := uint32(0), uint32(0)
@@ -661,6 +664,21 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 				vr = (va - vb) >> 1
 			case vfpMediaRedondeadaVector:
 				vr = (va + vb + 1) >> 1
+			case vfpSumaSaturadaVector:
+				// Saturación con signo al rango del carril.
+				minimo := -(int64(1) << (bits - 1))
+				maximo := (int64(1) << (bits - 1)) - 1
+				vr = va + vb
+				if vr < minimo {
+					vr = minimo
+				} else if vr > maximo {
+					vr = maximo
+				}
+			case vfpDiferenciaAbsolutaVector:
+				vr = va - vb
+				if vr < 0 {
+					vr = -vr
+				}
 			}
 			res |= (uint64(vr) & mascara) << desp
 		}
@@ -1070,6 +1088,22 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 			return Instruccion{}, false
 		}
 		instr, ok := nueva(vfpMediaRedondeadaVector)
+		instr.Ancho = uint8(1 << tamano)
+		return instr, ok
+	case palabra&0xFFB00F10 == 0xF2200D00:
+		// vsub.f32: misma familia que vadd.f32 con el bit 21.
+		return nueva(vfpRestaVector)
+	case palabra&0xFF800F50 == 0xF2000010, palabra&0xFF800F50 == 0xF2000700:
+		// vqadd.s y vabd.s: tamaño en [21:20] (0=i8, 1=i16, 2=i32).
+		tamano := (palabra >> 20) & 0x3
+		if tamano > 2 {
+			return Instruccion{}, false
+		}
+		op := vfpSumaSaturadaVector
+		if palabra&0xFF800F50 == 0xF2000700 {
+			op = vfpDiferenciaAbsolutaVector
+		}
+		instr, ok := nueva(op)
 		instr.Ancho = uint8(1 << tamano)
 		return instr, ok
 	case palabra&0xFFB00F10 == 0xF2000F00, palabra&0xFFB00F10 == 0xF2200F00:

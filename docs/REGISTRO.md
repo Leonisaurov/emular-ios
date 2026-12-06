@@ -11738,3 +11738,20 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-07 21:30: NEON A32 vsub.f32, vqadd.s y vabd.s
+- Objetivo: seguir con el modelado NEON A32 verificable y re-verificar con
+  tests y gates.
+- Hecho: máscaras derivadas con capstone:
+  `vsub.f32`: 0xFFB00F10/0xF2200D00 (reutiliza `vfpRestaVector`, ya existente);
+  `vqadd.s`: 0xFF800F50/0xF2000010; `vabd.s`: 0xFF800F50/0xF2000700 (tamaño en
+  [21:20] → i8/i16/i32). Suboperaciones nuevas: `vfpSumaSaturadaVector`
+  (saturación con signo al rango del carril) y `vfpDiferenciaAbsolutaVector`
+  (|a-b| por carril).
+- Pruebas (`TestNEONA32SubSatDif`, palabras verificadas con capstone):
+  `vsub.f32 d0,d0,d6` (1.5-2 = -0.5); `vqadd.s8 d19,d6,d16`
+  (120+120 → 127 y -100-100 → -128); `vabd.s8 d19,d8,d7`
+  (|(-5)-3| = 8 y |7-(-2)| = 9).
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

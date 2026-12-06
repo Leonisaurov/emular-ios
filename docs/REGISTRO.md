@@ -11887,3 +11887,26 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-08 01:20: v1.3 con banderas de partida: el model-view de cámara es válido
+- Objetivo: obtener una referencia de render de la v1.3 desde un estado de
+  partida con entrada real.
+- Corrección de una medida previa: sin las banderas de partida el model-view
+  del render de objetos salía degenerante (`fila0/fila1` a cero). Con
+  `IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1` es una matriz afín válida:
+  `mv=(-0.6909,0.7229,0.0078,0; -0.7228,-0.6910,0.0082,0; 0.0113,~0,0.9999,0;
+  -12.606,-1.3e-05,-95.669,1)`, y `proy=(1.195,1.732,-1.011,…)` coherente con
+  el viewport 358×247.
+- Medido en ese estado: `CUADRO llamadas=66 triangulos=446`,
+  `framebuffer pixeles=6995` y `FBRESUMEN total=88426 distintos=4367
+  top=92.1% bordes=0.072`. Comparado con el iPad
+  (`684 triángulos → 116691 px`, proyección equivalente salvo el aspecto):
+  la cámara y la proyección son correctas, pero cada triángulo de la v1.3
+  cubre ~15 px frente a ~170 del iPad. El problema restante está en los
+  transforms por objeto o en la geometría que envía la app, no en la cámara.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_OBJPROY=1 IOS_DUMP_OBJ_DIR=0x35C98
+  IOS_FBCOLORS=1 ./build/ipaejecutar.bx web/ipa-ref/manic2free.ipa 20000000`.
+- Estado: PENDIENTE. Siguiente vía concreta: comparar el transform por objeto
+  (glMultMatrixf dentro de sio2ObjectRender) de un mismo objeto en la v1.3 y
+  en el iPad.

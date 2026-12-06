@@ -58,8 +58,13 @@ type Interpretador struct {
 	SaltoSVC    uint32              // IMP al que transferir control tras un SVC HLE
 	PilaLR      []uint32            // pila de sombra de LR en BL/BLX anidados
 	VF          [64]uint32          // banco escalar VFP (s0..s63 = d0..d31) como bits float32
-	VFPS        uint32              // banderas N/Z del FPSCR (para VMRS APSR_nzcv)
-	cache       []instruccionCache  // decodificación directa para imágenes grandes
+	// tamanoMemoria cachea Memoria.Tamano(): es una llamada de interfaz por
+	// instrucción en la comprobación de rango de la captura. La memoria no
+	// cambia de tamaño mientras vive el intérprete (se crea uno nuevo cuando
+	// la máquina reinicia su memoria).
+	tamanoMemoria uint32
+	VFPS          uint32             // banderas N/Z del FPSCR (para VMRS APSR_nzcv)
+	cache         []instruccionCache // decodificación directa para imágenes grandes
 	// pcTrasPaso es el PC que habría tras la instrucción anterior si el flujo
 	// fuera secuencial. Si al empezar el paso actual el PC no coincide, hubo un
 	// salto (BL/BX/B, POP/LDR a PC, SVC...) y el bloque IT en curso termina:
@@ -75,9 +80,10 @@ type Interpretador struct {
 // núcleo. El diagnóstico puede ser nil: en ese caso solo se devuelve el error.
 func NuevoInterpretador(registros *core.Registros, memoria core.Memoria32, diagnostico core.Diagnostico) *Interpretador {
 	i := &Interpretador{
-		Registros:   registros,
-		Memoria:     memoria,
-		Diagnostico: diagnostico,
+		tamanoMemoria: memoria.Tamano(),
+		Registros:     registros,
+		Memoria:       memoria,
+		Diagnostico:   diagnostico,
 	}
 	if memoria != nil && memoria.Tamano() > 0x110000 {
 		i.cache = make([]instruccionCache, 1<<14)
@@ -1013,7 +1019,7 @@ func (i *Interpretador) actualizarResta(a, b, resultado uint32) {
 }
 
 func (i *Interpretador) comprobarRango(direccion, ancho uint32, operacion string) error {
-	tamano := i.Memoria.Tamano()
+	tamano := i.tamanoMemoria
 	if direccion > tamano || ancho > tamano-direccion {
 		i.emitir("memoria", fmt.Sprintf("%s fuera de rango: dirección %d, ancho %d, tamaño %d", operacion, direccion, ancho, tamano))
 		return ErrFueraDeRango
@@ -1025,7 +1031,7 @@ func (i *Interpretador) comprobarRango(direccion, ancho uint32, operacion string
 // límites sin asignar y compone el mensaje de diagnóstico sólo en caso de
 // error, con el mismo texto que comprobarRango.
 func (i *Interpretador) comprobarRangoMemoria(direccion, ancho uint32, lectura bool) error {
-	tamano := i.Memoria.Tamano()
+	tamano := i.tamanoMemoria
 	if direccion <= tamano && ancho <= tamano-direccion {
 		return nil
 	}

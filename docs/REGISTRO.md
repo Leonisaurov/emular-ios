@@ -11594,3 +11594,22 @@
 - Estado: HECHO (medido y sin cambios). Siguiente vía concreta si se quiere
   más rendimiento: reducir el trabajo por paso del arnés (`main.main`, 30 %),
   que no forma parte del emulador.
+
+### 2026-12-07 17:00 — OPTIMIZACIÓN: tamaño de memoria cacheado en el intérprete
+- Objetivo: optimizar `cpu.Paso` (~20 % del perfil) con una mejora medida por
+  A/B interleado.
+- Hecho: `comprobarRango`/`comprobarRangoMemoria` llamaban a
+  `i.Memoria.Tamano()` en cada instrucción capturada; es una llamada de
+  interfaz (`Memoria32`) en la ruta más caliente. Se cachea en
+  `Interpretador.tamanoMemoria` al construirlo. Es seguro porque la memoria de
+  una máquina no cambia de tamaño mientras vive su intérprete
+  (`reiniciarEstado` crea memoria nueva y `m.CPU = NuevoInterpretador(...)` se
+  hace después, maquina.go:381 y :450).
+- A/B interleado (3 pares, 10 M pasos, banderas de partida, mismo perfil
+  `tcr`, tiempo de usuario): antes `0.59, 0.60, 0.64 s` (mediana **0.60**);
+  después `0.54, 0.53, 0.57 s` (mediana **0.54**): ≈10 % menos.
+- Verificación funcional: `go test -p 1 ./...` ok; wasm reconstruido y
+  `engine-check` (`ok=true, sinErrores=true`) y `cdp-web-check` (`ok=true`).
+- Comando: bucle con `/usr/bin/time -f '%U' tcr ... ./build/ipaejecutar.<bin>
+  web/ipa-ref/mm3freeipad.ipa 10000000`.
+- Estado: HECHO.

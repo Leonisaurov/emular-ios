@@ -320,6 +320,10 @@
   no se alcanza. Falta referencia del dispositivo para saber si el menú debe
   aparecer al arrancar.
 
+- **Actualización 2026-12-08 (VCMP y VNEG)**: `VCMP.F32/F64` ahora acepta
+  registros no consecutivos (la máscara incluía los bits D/M) y se añadió
+  `VNEG.F64`. Auditoría 107 → 101; gates y traza del iPad en verde.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -12771,3 +12775,20 @@
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: BLOQUEADO con evidencia; siguiente vía: rastrear el objeto/IMP que
   invoca `menu_handler` en hardware (o comparar con una captura del menú).
+
+### 2026-12-09 04:20: VCMP.F32/F64 con registros no consecutivos y VNEG.F64
+- Objetivo: modelar la siguiente familia válida del listado.
+- Hecho 1 (bug de máscara): las reglas de `VCMP.F32` (0x0FFF0FF0) y `VCMP.F64`
+  (0x0FFF0F50) incluían los bits D (22) y M (5) como fijos y extraían el
+  registro con `(campo)*2`, así que cualquier operando impar caía como
+  coprocesador. Ahora usan `0x0FBF0FD0` / `0x0FBF0F50` con
+  `sDesdeVD/sDesdeVM` y `dBaseVD/dBaseVM`.
+- Hecho 2: `VNEG.F64` (0x0EB10B40) con `vfpNegar64` (`Dd = -Dm`).
+- Pruebas (`cpu/vfp_escalar_extra_test.go`, palabras verificadas con capstone):
+  `0xEEB44A64 vcmp.f32 s8,s9` (1<2 da N; 2>1 da C sin N) y
+  `0xEEF40B40 vcmp.f64 d16,d0` (D puesto), y `0xEEB10B40 vneg.f64` 2.5→-2.5.
+- Auditoría NEON/VFP: `total=107` → **`total=101`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
+  framebuffer del iPad idénticos (`80283/0x571FBEDFF6649D35`).
+- Estado: HECHO.

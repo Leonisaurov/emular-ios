@@ -94,6 +94,7 @@ const (
 	vfpDeEntero
 	vfpDeNatural
 	vfpNegar
+	vfpNegar64
 	vfpAbsoluto
 	vfpAbsoluto64
 	vfpCargar
@@ -388,6 +389,10 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	if palabra&0x0FBF0FD0 == 0x0EB10A40 {
 		return nueva(vfpNegar, sDesdeVD(palabra), 0, sDesdeVM(palabra), 0, 0)
 	}
+	if palabra&0x0FBF0FD0 == 0x0EB10B40 {
+		// VNEG.F64 (capstone: 0xEEB10B40 vneg.f64 d0, d0).
+		return nueva(vfpNegar64, dBaseVD(palabra), 0, dBaseVM(palabra), 0, 0)
+	}
 	// VABS.F32: btMatrix3x3::absolute() lo usa para tomar el valor absoluto
 	// de la matriz de transformación antes de calcular el AABB. Sin él los
 	// términos negativos se propagaban y las cajas salían con min > max.
@@ -400,8 +405,8 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	// VCMP.F32 sD,sM (bits[7:4]=A) y VCMPE.F32 (bits[7:4]=C). Sin el
 	// primero, btDbvt::Intersect decidía con banderas obsoletas y el
 	// broadphase no insertaba ningún par de colisión.
-	if palabra&0x0FFF0FF0 == 0x0EB40A40 || palabra&0x0FFF0FF0 == 0x0EB40AC0 {
-		return nueva(vfpComparaRegistro, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+	if palabra&0x0FBF0FD0 == 0x0EB40A40 || palabra&0x0FBF0FD0 == 0x0EB40AC0 {
+		return nueva(vfpComparaRegistro, sDesdeVD(palabra), 0, sDesdeVM(palabra), 0, 0)
 	}
 	// VCMP.F32 sD, #0: la app decide aquí si renderiza la escena 3D y si un
 	// objeto está dentro del frustum. Comparar contra s0 daba banderas falsas.
@@ -474,8 +479,8 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	if palabra&0x0FBF0F40 == 0x0EB00B40 {
 		return nueva(vfpCopiar64, dBaseVD(palabra), 0, dBaseVM(palabra), 0, 0)
 	}
-	if palabra&0x0FFF0F50 == 0x0EB40B40 || palabra&0x0FFF0F50 == 0x0EB50B40 {
-		return nueva(vfpCompara64, uint8(((palabra>>12)&0xF)*2), 0, dBaseVM(palabra), 0, 0)
+	if palabra&0x0FBF0F50 == 0x0EB40B40 || palabra&0x0FBF0F50 == 0x0EB50B40 {
+		return nueva(vfpCompara64, dBaseVD(palabra), 0, dBaseVM(palabra), 0, 0)
 	}
 	if palabra&0x0FBF0FD0 == 0x0EB10BC0 {
 		return nueva(vfpRaiz64, dBaseVD(palabra), 0, dBaseVM(palabra), 0, 0)
@@ -1575,6 +1580,8 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 		chk(sd, i.VF[sd])
 	case vfpNegar:
 		guardar(sd, -valor(instr.Rm))
+	case vfpNegar64:
+		guardar64(sd, -valor64(instr.Rm))
 	case vfpAbsoluto:
 		if instr.Rm == sd {
 			i.VF[sd] &^= 1 << 31

@@ -2328,14 +2328,16 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		instr, ok := nueva(op)
 		instr.Ancho = uint8(1 << tamano)
 		return instr, ok
-	case palabra&0xFF800F10 == 0xF2000310, palabra&0xFF800F10 == 0xF2000300:
-		// vcge.s y vcgt.s (bit 8 distingue >= de >); tamaño en [21:20].
+	case palabra&0xFE800F10 == 0xF2000310, palabra&0xFE800F10 == 0xF2000300:
+		// vcge/vcgt (bit 8 distingue >= de >; U elige con o sin signo);
+		// tamaño en [21:20]. La máscara excluye U: con 0xFF800F10 sólo
+		// casaban las formas con signo.
 		tamano := (palabra >> 20) & 0x3
 		if tamano > 2 {
 			return Instruccion{}, false
 		}
 		op := vfpComparaMayorIgualVector
-		if palabra&0xFF800F10 == 0xF2000300 {
+		if palabra&0xFE800F10 == 0xF2000300 {
 			op = vfpComparaMayorVector
 		}
 		instr, ok := nueva(op)

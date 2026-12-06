@@ -78,3 +78,29 @@ func TestNEONA32Vqsub64(t *testing.T) {
 		t.Fatalf("vqsub.u64 prestamo = %08X %08X", i.VF[1], i.VF[0])
 	}
 }
+
+// TestNEONA32VcgtVcgeSinSigno: la máscara antigua incluía U y sólo casaba con
+// signo. Palabras verificadas con capstone:
+//
+//	0xF3010302 vcgt.u8 d0,d1,d2
+//	0xF3010312 vcge.u8 d0,d1,d2
+func TestNEONA32VcgtVcgeSinSigno(t *testing.T) {
+	// 0x80 frente a 0x7F: sin signo es mayor; con signo no.
+	i := ejecutarCarril(t, 0xF3010302, nil, map[uint8]uint32{2: 0x80808080, 4: 0x7F7F7F7F})
+	if i.VF[0] != 0xFFFFFFFF {
+		t.Fatalf("vcgt.u8 = 0x%08X, esperado 0xFFFFFFFF", i.VF[0])
+	}
+	i = ejecutarCarril(t, 0xF2010302, nil, map[uint8]uint32{2: 0x80808080, 4: 0x7F7F7F7F})
+	if i.VF[0] != 0 {
+		t.Fatalf("vcgt.s8 = 0x%08X, esperado 0", i.VF[0])
+	}
+	// Igualdad: vcge.u8 es cierto, vcgt.u8 no.
+	i = ejecutarCarril(t, 0xF3010312, nil, map[uint8]uint32{2: 0x10101010, 4: 0x10101010})
+	if i.VF[0] != 0xFFFFFFFF {
+		t.Fatalf("vcge.u8 = 0x%08X, esperado 0xFFFFFFFF", i.VF[0])
+	}
+	i = ejecutarCarril(t, 0xF3010302, nil, map[uint8]uint32{2: 0x10101010, 4: 0x10101010})
+	if i.VF[0] != 0 {
+		t.Fatalf("vcgt.u8 (iguales) = 0x%08X, esperado 0", i.VF[0])
+	}
+}

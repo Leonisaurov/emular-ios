@@ -13138,3 +13138,19 @@
   `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza y framebuffer
   del iPad idénticos (`365038/0x98E60504B3D8CFA3`).
 - Estado: HECHO.
+
+### 2026-12-09 16:40: VCGT/VCGE sin signo
+- Objetivo: modelar la siguiente familia válida del listado.
+- Hecho: la máscara de `vcge/vcgt` era `0xFF800F10`, que incluye el bit U: sólo
+  casaban las formas con signo (`0x9301F340 vcgt.u8` quedaba fuera). Pasa a
+  `0xFE800F10` con patrones `0xF2000310` (vcge) y `0xF2000300` (vcgt), y la
+  elección interna usa la misma máscara. El ejecutor no cambia: compara
+  valores extendidos y para anchos ≤ 32 bits el natural cabe positivo en
+  int64, así que `>=`/`>` ya son correctos.
+- Pruebas (`TestNEONA32VcgtVcgeSinSigno`): 0x80 frente a 0x7F da todo unos
+  sin signo y cero con signo; con iguales, vcge.u8 es cierto y vcgt.u8 no.
+- Auditoría NEON/VFP: `total=74` → **`total=73`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza y framebuffer
+  del iPad idénticos (`365038/0x98E60504B3D8CFA3`).
+- Estado: HECHO.

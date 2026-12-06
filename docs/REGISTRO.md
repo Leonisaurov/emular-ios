@@ -10742,3 +10742,29 @@
   `b072/64171` y `42038` «exige dispositivo real», y tras las correcciones ISA
   la v1.3 da `3525/0x1D9B27932BA9024C`. Re-fijar ese valor es una decisión del
   usuario o requiere una referencia de dispositivo real.
+
+### 2026-12-06 20:00 — Meta de nivel y rendimiento tras las correcciones
+- Objetivo: medir jugabilidad completa (nivel terminado) y rendimiento
+  después de las correcciones ISA.
+- Hecho 1 (meta): sonda `IOS_DUMP_META` en `level_end_check` (0x6CC44,
+  símbolo `__Z15level_end_checkff`) y en `loadnextlevel` (0x6E77C). En 40 M
+  pasos del iPad **no se llama ni una vez** a `level_end_check` ni se alcanza
+  `loadnextlevel`. La función compara la bola con la meta en x e y con un
+  umbral de 69 (medido: `vcvt.s32`, `+0x45`, `cmp #0x8a`) y pone el estado de
+  nivel a 2 al entrar; no se llega a ella porque el nivel 0 es el
+  «introductory level» (documentado ya para la v1.3: su bloque de
+  `level_handler` no la llama). Terminar un nivel exigiría jugar el circuito y
+  no hay referencia pública del recorrido: **bloqueado sin una referencia de
+  juego o decisión del usuario**.
+- Hecho 2 (rendimiento): A/B interleado, 10 M pasos con banderas de partida,
+  mismo perfil `tcr`, en amd64 nativo: antes de las correcciones de esta
+  sesión (`ipaejecutar.pre`) `user = 0.90, 0.91, 0.90 s` (mediana 0.90);
+  actual `0.98, 0.93, 0.94 s` (mediana 0.94): ~4 % más lento, atribuible al
+  banco VFP de 64 registros (copias de 256 B en vez de 128 B en cada llamada
+  nativa/evento) y a las comprobaciones de índice. Es el coste de corregir
+  bugs ISA reales; se anota para optimizarlo más adelante.
+- Comando: `env IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1
+  IOS_DUMP_META=1 ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa
+  40000000`; y `for k in 1 2 3; do ... /usr/bin/time -f '%U' tcr ...; done`.
+- Estado: meta BLOQUEADA por diseño del nivel/referencia; rendimiento medido
+  (~4 % de coste, sin regresión funcional).

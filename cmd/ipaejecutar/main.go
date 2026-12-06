@@ -76,7 +76,10 @@ var (
 	signoVistos      int
 	puntoActivo      = os.Getenv("IOS_DUMP_PUNTO") != ""
 	puntoVistos      int
-	hookEscritura    = os.Getenv("IOS_HOOK_ESCRITURA") != ""
+	hookEscritura            = os.Getenv("IOS_HOOK_ESCRITURA") != ""
+	metaActivo               = os.Getenv("IOS_DUMP_META") != ""
+	metaMin          float64 = 1e30
+	nextLevelVisto   bool
 	hookObjetivo     uint32
 	hookActivo       bool
 	hookVistos       int
@@ -377,7 +380,7 @@ func main() {
 		dbgVf14 || dbgGuard || dbgNan || dbgXform || dbgMotion ||
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo
 	if hookEscritura {
 		// Hook de escritura: a diferencia del watch por sondeo, ve cada
 		// escritura, incluso si escribe el mismo valor que ya había.
@@ -545,6 +548,23 @@ func main() {
 				m.Memoria.Escribir32(e.dir, e.valor)
 				fmt.Printf("ESCRIBE paso=%d dir=0x%X valor=0x%X\n", i, e.dir, e.valor)
 			}
+		}
+		if metaActivo && pc == 0x6CC44 {
+			// level_end_check(bolaX, bolaY): compara contra la meta global.
+			f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+			bx, by := math.Float32frombits(m.Registros.R[0]), math.Float32frombits(m.Registros.R[1])
+			fx, fy := f(0x90038), f(0x9003C)
+			dx, dy := float64(fx-bx), float64(fy-by)
+			dist := math.Sqrt(dx*dx + dy*dy)
+			if dist < metaMin {
+				metaMin = dist
+				fmt.Printf("META paso=%d bola=%v,%v meta=%v,%v dist=%v enRango=%v\n",
+					i, bx, by, fx, fy, dist, dist <= 69)
+			}
+		}
+		if metaActivo && pc == 0x6E77C && !nextLevelVisto {
+			nextLevelVisto = true
+			fmt.Printf("SIGUIENTE paso=%d loadnextlevel alcanzado\n", i)
 		}
 		if hookEscritura && pc == 0x101F8 && !hookActivo && !hookArmadaUnaVez {
 			f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }

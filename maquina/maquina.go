@@ -84,6 +84,15 @@ var fisicaForzada = os.Getenv("IOS_PHYS_FLAG") == "1"
 // interrumpir el bucle de sio2ResourceGet con un marco C++ a medio construir.
 var timerFrontera = os.Getenv("IOS_TIMER_FRONTERA") != "0"
 
+// Sondas de la ruta caliente: se cachean una vez (os.Getenv por paso costaba
+// ~36 % del perfil de CPU medido con pprof).
+var (
+	timerEventos  = os.Getenv("IOS_TIMER_EVENTS") != ""
+	verGanchoJPEG = os.Getenv("IOS_DUMP_JPEG") != ""
+	restranceSVC  = os.Getenv("IOS_RESTRACE") != ""
+	fopenChkSVC   = os.Getenv("IOS_FOPENCHK") != ""
+)
+
 var eventoLifo = os.Getenv("IOS_EVENTO_LIFO") == "1"
 
 var eventoPilaGrande = os.Getenv("IOS_EVENT_PILA") == "1"
@@ -348,7 +357,7 @@ func (m *Maquina) ejecutarGanchos(pc uint32) bool {
 	if len(m.ganchos) == 0 || m.llamada != nil {
 		return false
 	}
-	if os.Getenv("IOS_DUMP_JPEG") != "" && pc >= 0x33500 && pc < 0x33640 {
+	if verGanchoJPEG && pc >= 0x33500 && pc < 0x33640 {
 		fmt.Fprintf(os.Stderr, "GANCHOVISTA pc=0x%X paso=%d sp=0x%X lr=0x%X\n",
 			pc, m.Pasos, m.Registros.R[13], m.Registros.R[14])
 	}
@@ -693,7 +702,7 @@ func (m *Maquina) Paso() error {
 		return nil
 	}
 	m.Estado = core.Ejecutando
-	if os.Getenv("IOS_TIMER_EVENTS") != "" && m.Pasos%100 == 0 && !m.EventoActivo {
+	if timerEventos && m.Pasos%100 == 0 && !m.EventoActivo {
 		if !m.HLE.UIActiva && len(m.HLE.Metodos) > 2 {
 			m.HLE.IniciarUIKit()
 			m.HLE.UIActiva = true
@@ -1330,7 +1339,7 @@ func (m *Maquina) atenderSVC(numero uint32) {
 			mensaje = fmt.Sprintf("svc #%d -> %s", numero, simbolo)
 		}
 		m.Diag.Evento("hle", mensaje)
-		if os.Getenv("IOS_RESTRACE") != "" && strings.Contains(simbolo, "sio2Resource") {
+		if restranceSVC && strings.Contains(simbolo, "sio2Resource") {
 			sio2 := m.Memoria.Leer32(0x8FE8C)
 			campo := uint32(0)
 			if sio2 != 0 && uint64(sio2)+0x1C4 <= uint64(m.Memoria.Tamano()) {
@@ -1343,7 +1352,7 @@ func (m *Maquina) atenderSVC(numero uint32) {
 		if err := m.Llamar(simbolo); err != nil {
 			m.Diag.Evento("dyld", err.Error())
 		}
-		if os.Getenv("IOS_FOPENCHK") != "" && simbolo == "_fopen" {
+		if fopenChkSVC && simbolo == "_fopen" {
 			fmt.Fprintf(os.Stderr, "FOPENSVC salto=0x%X lr=0x%X r0=0x%X thumb=%v\n",
 				m.SaltoObjC, m.Registros.R[14], m.Registros.R[0], m.CPU.Thumb)
 		}

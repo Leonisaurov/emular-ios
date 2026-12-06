@@ -13,6 +13,7 @@ var (
 	depurarLDR    = os.Getenv("IOS_DEBUG_LDR") != ""
 	depurarBadMem = os.Getenv("IOS_DEBUG_BADMEM") != ""
 	tolerarBadPtr = os.Getenv("IOS_BADPTR_ZERO") == "1"
+	fixBLX        = os.Getenv("IOS_FIXBLX") != ""
 )
 
 // Bits de bandera del CPSR, en las posiciones definidas por ARM.
@@ -277,7 +278,7 @@ func (i *Interpretador) Paso() error {
 				fmt.Fprintf(os.Stderr, "BLX inmediato desde 0x%X a 0x%X thumb=%v\n",
 					base, destino, thumb)
 			}
-			if os.Getenv("IOS_FIXBLX") != "" {
+			if fixBLX {
 				antes := i.Registros.R[14]
 				if !i.PorTail {
 					i.LRBase = antes

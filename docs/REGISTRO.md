@@ -10768,3 +10768,28 @@
   40000000`; y `for k in 1 2 3; do ... /usr/bin/time -f '%U' tcr ...; done`.
 - Estado: meta BLOQUEADA por diseño del nivel/referencia; rendimiento medido
   (~4 % de coste, sin regresión funcional).
+
+### 2026-12-06 20:40 — OPTIMIZACIÓN: os.Getenv en la ruta caliente (36 % del perfil)
+- Objetivo: recuperar el ~4 % de rendimiento perdido tras las correcciones ISA.
+- Hecho: el perfil de CPU (`IOS_CPU_PROFILE`, pprof) mostró que el coste
+  dominante no era el banco VFP sino `os.Getenv`: `syscall.Getenv` 280 ms de
+  890 ms muestreados (36 % con `os.Getenv` 320 ms / 35,96 % acumulado), más
+  el atomico y el cerrojo del entorno. Las llamadas estaban en `Paso`
+  (`IOS_TIMER_EVENTS`, cada paso), en `ejecutarGanchos`
+  (`IOS_DUMP_JPEG`, cada paso), en la ruta SVC (`IOS_RESTRACE`,
+  `IOS_FOPENCHK`) y en el BLX inmediato (`IOS_FIXBLX`). Se cachean en
+  variables de paquete al arrancar, como ya se hacía con el resto de sondas.
+- A/B interleado (3 pares, 10 M pasos, banderas de partida, mismo perfil
+  `tcr`, amd64 nativo, tiempo de usuario): antes de esta sesión
+  (`ipaejecutar.pre`) `0.83, 0.87, 0.91 s` (mediana **0.87**); actual
+  `0.55, 0.55, 0.58 s` (mediana **0.55**): ≈37 % menos. Esto absorbe el ~4 %
+  que costaron las correcciones VFP y mejora sustancialmente el perfil
+  anterior.
+- Sin cambio de comportamiento verificado: la traza de la bola a 18 M es
+  idéntica a la anterior (`rb=3.1440082,-0.008625875,6.4162827
+  v=63.943764,-0.19147904,0.9646593`), y `go test -p 1 ./...` pasa.
+- Comando: `env IOS_CPU_PROFILE=cpu.prof IOS_WELCOME=1 IOS_RELOJ=1
+  IOS_VFP_DOUBLE=1 ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa
+  10000000`; `go tool pprof -top build/ipaejecutar.bx cpu.prof`; bucle A/B con
+  `/usr/bin/time -f '%U' tcr ...`.
+- Estado: HECHO.

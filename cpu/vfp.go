@@ -1181,7 +1181,11 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 					minimo := -(int64(1) << (bits - 1))
 					maximo := (int64(1) << (bits - 1)) - 1
 					vr = va - vb
-					if vr < minimo {
+					if vb > 0 && vr > va {
+						vr = minimo // desbordamiento negativo
+					} else if vb < 0 && vr < va {
+						vr = maximo // desbordamiento positivo
+					} else if vr < minimo {
 						vr = minimo
 					} else if vr > maximo {
 						vr = maximo
@@ -2002,9 +2006,9 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		return instr, ok
 	case palabra&0xFF800F10 == 0xF2000710, palabra&0xFF800F10 == 0xF2000210,
 		palabra&0xFF800F10 == 0xF3000610:
-		// vaba.s, vqsub.s y vmin.u: tamaño en [21:20].
+		// vaba.s, vqsub.s y vmin.u: tamaño en [21:20]. vqsub admite 64 bits.
 		tamano := (palabra >> 20) & 0x3
-		if tamano > 2 {
+		if tamano > 2 && palabra&0xFF800F10 != 0xF2000210 {
 			return Instruccion{}, false
 		}
 		var op int
@@ -2020,9 +2024,9 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		instr.Ancho = uint8(1 << tamano)
 		return instr, ok
 	case palabra&0xFF800F10 == 0xF3000600, palabra&0xFF800F10 == 0xF3000210:
-		// vmax.u y vqsub.u: tamaño en [21:20].
+		// vmax.u y vqsub.u: tamaño en [21:20]. vqsub admite 64 bits.
 		tamano := (palabra >> 20) & 0x3
-		if tamano > 2 {
+		if tamano > 2 && palabra&0xFF800F10 != 0xF3000210 {
 			return Instruccion{}, false
 		}
 		op := vfpMaxSinSignoVector

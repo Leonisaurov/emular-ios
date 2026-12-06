@@ -341,6 +341,11 @@
   enteros por carril (i8/i16/i32, Q incluido) con aritmética modular. La forma
   `vmul.p8` queda fuera por ser polinómica. Auditoría 94 → 88; gates en verde.
 
+- **Actualización 2026-12-08 (VQSUB 64 bits)**: las formas `.s64/.u64` se
+  modelan y la detección de desbordamiento con signo compara el resultado con
+  el operando (el clamp a min/max no veía el wrap de `int64`). Auditoría
+  88 → 86; gates en verde.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -12932,4 +12937,25 @@
 - Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
   `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` idéntica
   y framebuffer del perfil iPad documentado (`365038/0x98E60504B3D8CFA3`).
+- Estado: HECHO.
+
+### 2026-12-09 09:40: VQSUB de 64 bits (s y u)
+- Objetivo: modelar la siguiente familia válida del listado.
+- Hecho 1: la regla de vqsub admite tamaño 3 (64 bits) en ambas formas
+  (capstone: `0xF2310212 vqsub.s64 d0,d1,d2`, `0xF3310212 vqsub.u64`), sin
+  abrirla a vaba/vmin/vmax.
+- Hecho 2 (bug latente): el camino por carril ya opera con `uint64` y máscara
+  completa, pero la saturación con signo se detectaba con un clamp a
+  min/max, que no ve el desbordamiento de `int64` (el resultado envuelto
+  siempre cae dentro del rango). Ahora se compara el resultado con el
+  operando (`vb > 0 && vr > va` para el negativo, simétrico para el
+  positivo) y se conserva el clamp para anchos menores.
+- Pruebas (`TestNEONA32Vqsub64`): 100-30=70; MinInt64-1 satura en MinInt64;
+  MaxInt64-(-1) satura en MaxInt64; 0u-1u=0; 2^32-1 con préstamo entre
+  palabras = 0xFFFFFFFF.
+- Auditoría NEON/VFP: `total=88` → **`total=86`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
+  framebuffer idénticos a la referencia del perfil iPad
+  (`365038/0x98E60504B3D8CFA3`).
 - Estado: HECHO.

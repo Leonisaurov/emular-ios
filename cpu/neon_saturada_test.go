@@ -47,3 +47,34 @@ func TestNEONA32VorrInmediato(t *testing.T) {
 			i.VF[1], i.VF[0], rep16, 0x80000|rep16)
 	}
 }
+
+// TestNEONA32Vqsub64: 0xF2310212 vqsub.s64 d0,d1,d2 y 0xF3310212 vqsub.u64.
+func TestNEONA32Vqsub64(t *testing.T) {
+	// 100 - 30 = 70.
+	i := ejecutarCarril(t, 0xF2310212, nil, map[uint8]uint32{2: 100, 4: 30})
+	if i.VF[0] != 70 || i.VF[1] != 0 {
+		t.Fatalf("vqsub.s64 = %08X %08X, esperado 70", i.VF[1], i.VF[0])
+	}
+	// MinInt64 - 1 satura en MinInt64.
+	i = ejecutarCarril(t, 0xF2310212, nil, map[uint8]uint32{2: 0, 3: 0x80000000, 4: 1})
+	if i.VF[0] != 0 || i.VF[1] != 0x80000000 {
+		t.Fatalf("vqsub.s64 min = %08X %08X", i.VF[1], i.VF[0])
+	}
+	// MaxInt64 - (-1) satura en MaxInt64.
+	i = ejecutarCarril(t, 0xF2310212, nil, map[uint8]uint32{
+		2: 0xFFFFFFFF, 3: 0x7FFFFFFF, 4: 0xFFFFFFFF, 5: 0xFFFFFFFF,
+	})
+	if i.VF[0] != 0xFFFFFFFF || i.VF[1] != 0x7FFFFFFF {
+		t.Fatalf("vqsub.s64 max = %08X %08X", i.VF[1], i.VF[0])
+	}
+	// 0u - 1u satura en 0.
+	i = ejecutarCarril(t, 0xF3310212, nil, map[uint8]uint32{2: 0, 4: 1})
+	if i.VF[0] != 0 || i.VF[1] != 0 {
+		t.Fatalf("vqsub.u64 = %08X %08X, esperado 0", i.VF[1], i.VF[0])
+	}
+	// 2^32 - 1 = 0xFFFFFFFF con préstamo entre palabras.
+	i = ejecutarCarril(t, 0xF3310212, nil, map[uint8]uint32{2: 0, 3: 1, 4: 1})
+	if i.VF[0] != 0xFFFFFFFF || i.VF[1] != 0 {
+		t.Fatalf("vqsub.u64 prestamo = %08X %08X", i.VF[1], i.VF[0])
+	}
+}

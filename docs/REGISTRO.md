@@ -12138,3 +12138,23 @@
   por el respaldo del HLE, así que el 0×0 de la app no tiene efecto en el
   render; hacerlo fiel exige emular el ciclo de vida nativo de la vista, fuera
   del alcance del HLE actual.
+
+### 2026-12-08 08:20: auditoría diferencial repetida tras las nuevas familias NEON
+- Objetivo: medir cuánto queda sin modelar tras las adiciones de esta sesión.
+- Medido (barrido lineal de todo el binario iPad, ambos modos, palabras
+  distintas que capstone decodifica como VFP/NEON y nuestro decodificador ejecuta
+  como coprocesador): `arm=333 thumb=211 dobles=173` (antes de las adiciones:
+  `arm=472 thumb=211`). Las 173 dobles son VLDR/VSTR de precisión doble, que
+  se modelan con `IOS_VFP_DOUBLE=1`.
+- Familias restantes más frecuentes: `vldr 175`, `vmov 26`, `vstr 20`,
+  `vcvt 19`, `vhadd 18`, `vstmiaeq 16`, `vpmax 16`, `vrintx 13`, `vpmin 12`,
+  `vaddl 12`, `vnmla 9`, `vmla 8`… Muchas llevan sufijo de condición
+  (`vstmiaeq`, `vstrlt`, `vldrne`, `vfmavs`), señal de que el barrido lineal
+  está decodificando datos como código.
+- Las formas que no se ejecutan en este IPA (`IOS_DEBUG_COPROC` = 0 en 30 M):
+  media precisión, VLDM/VSTM de varios registros (revertido por corromper la
+  carga) y algunas variantes de vcvt/vpadd.
+- Verificación: `go test -p 1 ./...` ok en la ejecución previa del árbol.
+- Estado: HECHO el recuento. Las familias restantes son mayormente datos no
+  ejecutados; el objetivo de compatibilidad completa seguiría siendo un
+  proyecto abierto, con el subconjunto ejecutado ya cubierto y medido.

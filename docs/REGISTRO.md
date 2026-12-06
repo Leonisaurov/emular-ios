@@ -299,6 +299,10 @@
   `vFPInmediato`, que metía el bit de signo en el exponente (campo ≥ 8).
   Auditoría 175 → 145; gates y traza del iPad en verde.
 
+- **Actualización 2026-12-08 (redondeos y VRSQRTS)**: `VRINTR/VRINTZ.F32/F64`
+  y `VRSQRTS.F32`, con pruebas. Auditoría 145 → 136; gates y traza del iPad
+  en verde.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -12657,6 +12661,24 @@
 - Pruebas (`cpu/media_test.go`): `0xEE310902 vadd.f16 s0,s2,s4` (1+2=3) y
   `0xEE310942 vsub.f16` (1-2=-1), conservando la mitad alta.
 - Auditoría NEON/VFP: `total=175` → **`total=145`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
+  framebuffer del iPad idénticos (`80283/0x571FBEDFF6649D35`).
+- Estado: HECHO.
+
+### 2026-12-09 01:20: VRINTR/VRINTZ.F32/F64 y VRSQRTS.F32
+- Objetivo: modelar la siguiente familia válida del listado.
+- Hecho: reglas con máscara `0x0FBF0FD0` para `VRINTR` (0x0EB60A40 / doble
+  0x0EB60B40), que redondea con el modo actual (se reutiliza
+  `vfpRedondearExacto`), y `VRINTZ` (0x0EB60AC0 / 0x0EB60BC0), que trunca
+  hacia cero (nuevas `vfpTruncar`/`vfpTruncar64` con `math.Trunc`). Además
+  `VRSQRTS.F32` (máscara 0xFFB00F10, patrón 0xF2200F10; capstone
+  `0xF2200F10 vrsqrts.f32 d0,d0,d0`), ejecutada como `(3 - a*b)/2` por carril
+  (2 o 4 con Q) para el paso de Newton de 1/sqrt.
+- Pruebas (`cpu/redondeo_extra_test.go`): vrintr 2.7→3 y 2.5→2 (al par),
+  vrintz 2.7→2 y -2.7→-2, dobles -2.5→-2 y -2.7→-2; vrsqrts con carriles
+  2 y 4 → -0.5 y -6.5.
+- Auditoría NEON/VFP: `total=145` → **`total=136`**.
 - Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
   `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
   framebuffer del iPad idénticos (`80283/0x571FBEDFF6649D35`).

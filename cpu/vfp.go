@@ -182,6 +182,8 @@ const (
 	vfpMinParEnteroVector
 	// NEON A32: VEXT (extrae bytes del par concatenado).
 	vfpExtraerVector
+	// NEON A32: VRSQRTS.F32 (paso de Newton para 1/sqrt).
+	vfpRaizCuadradaReciproca
 	// VCVT.F64.S32
 	vfpCvt64DeS32
 	vfpSumaParEnteroVector
@@ -190,6 +192,8 @@ const (
 	vfpNmls64
 	vfpRedondearExacto
 	vfpRedondearExacto64
+	vfpTruncar
+	vfpTruncar64
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -515,6 +519,20 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	if palabra&0x0FBF0FD0 == 0x0EB70B40 {
 		// VRINTX.F64 (capstone: 0xEEB70B40 vrintx.f64 d0, d0).
 		return nueva(vfpRedondearExacto64, dBaseVD(palabra), 0, dBaseVM(palabra), 0, 0)
+	}
+	// VRINTR (redondeo con el modo actual) y VRINTZ (hacia cero):
+	// capstone 0xEEB60A40/0xEEB60AC0 y sus formas dobles B40/BC0.
+	if palabra&0x0FBF0FD0 == 0x0EB60A40 {
+		return nueva(vfpRedondearExacto, sDesdeVD(palabra), 0, sDesdeVM(palabra), 0, 0)
+	}
+	if palabra&0x0FBF0FD0 == 0x0EB60AC0 {
+		return nueva(vfpTruncar, sDesdeVD(palabra), 0, sDesdeVM(palabra), 0, 0)
+	}
+	if palabra&0x0FBF0FD0 == 0x0EB60B40 {
+		return nueva(vfpRedondearExacto64, dBaseVD(palabra), 0, dBaseVM(palabra), 0, 0)
+	}
+	if palabra&0x0FBF0FD0 == 0x0EB60BC0 {
+		return nueva(vfpTruncar64, dBaseVD(palabra), 0, dBaseVM(palabra), 0, 0)
 	}
 	if palabra&0x0FBF0FD0 == 0x0EB70AC0 {
 		return nueva(vfpCvtAF64, dBaseVD(palabra), 0, sDesdeVM(palabra), 0, 0)
@@ -1291,6 +1309,20 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 				guardar(instr.Rd+lane, a*b)
 			}
 		}
+	case vfpRaizCuadradaReciproca:
+		// VRSQRTS.F32: por carril, (3 - a*b)/2 (paso de Newton para 1/sqrt).
+		mitades := uint8(1)
+		if instr.Cuatro {
+			mitades = 2
+		}
+		for mitad := uint8(0); mitad < mitades; mitad++ {
+			off := mitad * 2
+			for lane := uint8(0); lane < 2; lane++ {
+				a := valor(instr.Rn + off + lane)
+				b := valor(instr.Rm + off + lane)
+				guardar(instr.Rd+off+lane, (3-a*b)*0.5)
+			}
+		}
 	case vfpSumaEscalar, vfpRestaEscalar, vfpProductoEscalar, vfpProductoNegado,
 		vfpMlaEscalar, vfpMlsEscalar, vfpNmlaEscalar, vfpNmlsEscalar:
 		if instr.Ancho == 2 {
@@ -1350,6 +1382,10 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 		guardar(sd, float32(math.RoundToEven(float64(valor(instr.Rm)))))
 	case vfpRedondearExacto64:
 		guardar64(sd, math.RoundToEven(valor64(instr.Rm)))
+	case vfpTruncar:
+		guardar(sd, float32(math.Trunc(float64(valor(instr.Rm)))))
+	case vfpTruncar64:
+		guardar64(sd, math.Trunc(valor64(instr.Rm)))
 	case vfpRaiz64:
 		guardar64(sd, math.Sqrt(valor64(instr.Rm)))
 	case vfpProducto64:
@@ -1623,6 +1659,9 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		}, true
 	}
 	switch {
+	case palabra&0xFFB00F10 == 0xF2200F10:
+		// vrsqrts.f32: Dd = (3 - Dn*Dm)/2 por carril (paso de Newton).
+		return nueva(vfpRaizCuadradaReciproca)
 	case palabra&0xFFB00F10 == 0xF2000D00:
 		return nueva(vfpSumaVector)
 	case palabra&0xFFB00F50 == 0xF2000E00:

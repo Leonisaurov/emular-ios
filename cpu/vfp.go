@@ -175,6 +175,7 @@ const (
 	// VCVT.F64.S32
 	vfpCvt64DeS32
 	vfpSumaParEnteroVector
+	vfpSumaParFloatVector
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -893,6 +894,15 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 				i.VF[instr.Rd+off+1] = uint32(res >> 32)
 			}
 		}
+	case vfpSumaParFloatVector:
+		// Par a par: D[0] = N[0]+N[1]; D[1] = M[0]+M[1].
+		for carril := uint8(0); carril < 2; carril++ {
+			base := instr.Rn
+			if carril == 1 {
+				base = instr.Rm
+			}
+			guardar(instr.Rd+carril, valor(base)+valor(base+1))
+		}
 	case vfpMaxParVector, vfpMinParVector:
 		// Par a par: D[0] = op(N[0],N[1]); D[1] = op(M[0],M[1]).
 		for carril := uint8(0); carril < 2; carril++ {
@@ -1440,6 +1450,9 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		instr.Ancho = uint8(1 << tamano)
 		instr.ConSigno = palabra&(1<<24) == 0
 		return instr, ok
+	case palabra&0xFFB00F50 == 0xF3000D00:
+		// vpadd.f32: suma por pares como vpmax/vpmin.f32 con el opcode 0xD.
+		return nueva(vfpSumaParFloatVector)
 	case palabra&0xFFB00F50 == 0xF3000F00, palabra&0xFFB00F50 == 0xF3200F00:
 		// vpmax/vpmin.f32: máximo/mínimo por pares dentro de cada operando.
 		op := vfpMaxParVector

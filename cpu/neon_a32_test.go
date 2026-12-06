@@ -617,3 +617,22 @@ func TestNEONA32ParSuma(t *testing.T) {
 		t.Fatalf("vpadd.i8 = 0x%08X 0x%08X, esperado 0x0F0B0703 0x27231F1B", i.VF[4], i.VF[5])
 	}
 }
+
+// VPADD.f32: 0xF3000D06 vpadd.f32 d0, d0, d6 (verificado con capstone).
+func TestNEONA32ParSumaFloat(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x10, eventos)
+	memoria.Escribir32(0, 0xF3000D06)
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	i.VF[0], i.VF[1] = math.Float32bits(1.5), math.Float32bits(2.5)
+	i.VF[12], i.VF[13] = math.Float32bits(-1), math.Float32bits(4)
+	if err := i.Paso(); err != nil {
+		t.Fatalf("Paso: %v", err)
+	}
+	if got := math.Float32frombits(i.VF[0]); got != 4 {
+		t.Fatalf("d0 carril 0 = %v, esperado 4", got)
+	}
+	if got := math.Float32frombits(i.VF[1]); got != 3 {
+		t.Fatalf("d0 carril 1 = %v, esperado 3", got)
+	}
+}

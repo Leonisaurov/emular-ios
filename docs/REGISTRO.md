@@ -12230,3 +12230,17 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-08 11:30: NEON A32 VPADD.f32
+- Objetivo: modelar la siguiente familia verificable.
+- Hecho: `vpadd.f32` con máscara 0xFFB00F50 y patrón 0xF3000D00 (verificado
+  con capstone: 0xF3000D06 vpadd.f32 d0,d0,d6; el bit 21 da vabd.f32). Nueva
+  suboperación `vfpSumaParFloatVector`: D[0] = N[0]+N[1] y D[1] = M[0]+M[1].
+- Prueba (`TestNEONA32ParSumaFloat`): d0 = (1.5, 2.5) y d6 = (-1, 4) →
+  d0 = (4, 3).
+- Nota de método: la constante se añadió al final del bloque con una búsqueda
+  de la última entrada (las sustituciones por texto fallaban al cambiar el
+  orden del bloque).
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

@@ -11475,3 +11475,23 @@
   IOS_VFP_DOUBLE=1 ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 20000000`.
 - Estado: PENDIENTE. Siguiente vía concreta: registrar los PC ejecutados dentro
   de level_handler en una invocación y ver dónde sale antes de las 8 llamadas.
+
+### 2026-12-07 14:00 — level_handler sale en 0x6D308 sin llamar a level_end_check
+- Objetivo: registrar los PC ejecutados de level_handler y ver dónde sale
+  antes de las 8 llamadas a level_end_check.
+- Hecho: con la sonda `LEVELPATH` (última invocación, 376 PC en rango):
+  recorre la init de objetos y llega a
+  `0x6D304 ldr r3,[r6]; cmp r3,r4; bne.w 0x6D424` → salta a 0x6D424, saltándose
+  la llamada de 0x6D420, y sigue la cadena de comparaciones
+  `0x6D428/0x6D654/0x6D782/0x6D8FA/0x6DA70/0x6DD68/0x6DF32` hasta el epílogo
+  `0x6E09E`. Ninguna de las 8 llamadas se ejecuta (`enMeta=0`).
+- Estado medido: `_currentlevel` se fija a `0x75B44` en el paso 313117
+  (watch 0x8FF00, desde 0x72BEC) y no cambia. En la ruta que entra por la
+  igualdad del primer guard, `r4` vale 0 (`movs r4,#0` en 0x6CF12), así que la
+  comparación de 0x6D306 vuelve a fallar y salta. La llamada sólo se haría en
+  la otra ruta, donde `r4` es un puntero de objeto de nivel.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 ./build/ipaejecutar.bx
+  web/ipa-ref/mm3freeipad.ipa 20000000 | tail -200`;
+  `IOS_WATCH_ADDR=0x8FF00`.
+- Estado: BLOQUEADO como jugabilidad del nivel 0: el flujo de la app no llega a level_end_check en este estado. Documentado con la secuencia exacta; seguir exigiría replicar el estado interno que la app espera (menú/partida) sin referencia.

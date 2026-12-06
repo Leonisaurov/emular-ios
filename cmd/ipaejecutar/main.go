@@ -92,6 +92,9 @@ var (
 	objPathActivo    = os.Getenv("IOS_DUMP_OBJPATH") != ""
 	objPathActual    uint32
 	objPathSets      = map[uint32]map[uint32]bool{}
+	levelPathActivo  bool
+	levelPathHecho   bool
+	levelPathSeq     []uint32
 	objDistCeros     = map[uint32][2]int{}
 	objFlag800       = map[uint32][2]int{}
 	objetosVistos    = map[string]int{}
@@ -627,6 +630,36 @@ func main() {
 				fmt.Printf("OBJPROY  fila%d proy=%v %v %v %v | mv=%v %v %v %v\n", f,
 					p[f*4], p[f*4+1], p[f*4+2], p[f*4+3],
 					v[f*4], v[f*4+1], v[f*4+2], v[f*4+3])
+			}
+		}
+		if pc == 0x6CEBC {
+			// Se guarda la ÚLTIMA invocación: el estado cambia con el tiempo.
+			levelPathActivo = true
+			levelPathSeq = levelPathSeq[:0]
+		}
+		if levelPathActivo {
+			// Las llamadas salen del rango y vuelven: no son el final. Se
+			// cierra en el epílogo (pop del marco) o al llegar al tope.
+			if pc == 0x6E0A6 || len(levelPathSeq) >= 2000 {
+				levelPathActivo = false
+			} else if pc >= 0x6CEBC && pc < 0x6E0A8 {
+				levelPathSeq = append(levelPathSeq, pc)
+			}
+		}
+		if len(levelPathSeq) > 0 {
+			enMeta := 0
+			for _, d := range levelPathSeq {
+				if d == 0x6D420 || d == 0x6D648 || d == 0x6D776 || d == 0x6D8F0 || d == 0x6DA66 || d == 0x6DD5E || d == 0x6DF28 || d == 0x6E09A {
+					enMeta++
+				}
+			}
+			fmt.Printf("LEVELPATH pasos=%d enMeta=%d\n", len(levelPathSeq), enMeta)
+			for k, d := range levelPathSeq {
+				if k >= 120 {
+					fmt.Printf("LEVELPATH ... (%d más)\n", len(levelPathSeq)-120)
+					break
+				}
+				fmt.Printf("LEVELPATH %d 0x%05X\n", k, d)
 			}
 		}
 		if objPathActivo {
@@ -1645,6 +1678,22 @@ func main() {
 	gotDir := uint32(0x475C) + m.Memoria.Leer32(0x4764)
 	fmt.Printf("GOT arranque dir=0x%X simbolo=%s valor=0x%X stubExit=0x%X stubGL=0x%X\n",
 		gotDir, img.Punteros[gotDir], m.Memoria.Leer32(gotDir), m.StubDirs["_exit"], m.StubDirs["_glNormalPointer"])
+	if len(levelPathSeq) > 0 {
+		enMeta := 0
+		for _, d := range levelPathSeq {
+			if d == 0x6D420 || d == 0x6D648 || d == 0x6D776 || d == 0x6D8F0 || d == 0x6DA66 || d == 0x6DD5E || d == 0x6DF28 || d == 0x6E09A {
+				enMeta++
+			}
+		}
+		fmt.Printf("LEVELPATH pasos=%d enMeta=%d\n", len(levelPathSeq), enMeta)
+		desde := 0
+		if len(levelPathSeq) > 80 {
+			desde = len(levelPathSeq) - 80
+		}
+		for k := desde; k < len(levelPathSeq); k++ {
+			fmt.Printf("LEVELPATH %d 0x%05X\n", k, levelPathSeq[k])
+		}
+	}
 	if objPathActivo {
 		// PCs recorridos por door1 (dibuja) que door3 (no dibuja) no recorre.
 		door1, door3 := objPathSets[0x3F1DF0], objPathSets[0x3F20B0]

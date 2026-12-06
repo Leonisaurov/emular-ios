@@ -131,6 +131,7 @@ var (
 	rutaPNG          = os.Getenv("IOS_DUMP_PNG")
 	intervaloBola    = 1000000
 	dirRotura        uint32
+	volcarPcs        = os.Getenv("IOS_DUMP_PCS") != ""
 	roturasVistas    int
 	paresVistos      int
 	colisionesVistas int
@@ -163,6 +164,15 @@ var (
 // escrituraPaso es una escritura de memoria programada en un paso concreto
 // (IOS_ESCRIBE_PASO="paso:dir_hex:valor_hex;..."): permite experimentos de
 // control con estado conocido justo antes de una instrucción.
+// pasoPC guarda la primera ejecución de una dirección: la palabra tal como
+// estaba entonces (la app parchea código) y el modo.
+type pasoPC struct {
+	palabra uint32
+	thumb   bool
+}
+
+var pcsVistos = map[uint32]pasoPC{}
+
 type escrituraPaso struct {
 	paso  int
 	dir   uint32
@@ -1700,6 +1710,15 @@ func main() {
 				primerosSaltos++
 			}
 		}
+		if volcarPcs {
+			clave := pc
+			if m.CPU.Thumb {
+				clave &^= 1
+			}
+			if _, visto := pcsVistos[clave]; !visto {
+				pcsVistos[clave] = pasoPC{m.Memoria.Leer32(clave), m.CPU.Thumb}
+			}
+		}
 		ultimos[nUltimos%capUltimos] = pasoInfo{pc, m.Registros.R[12], m.Registros.R[14], m.Registros.R[13]}
 		nUltimos++
 		if pc != anterior+4 {
@@ -2044,6 +2063,21 @@ func main() {
 	fmt.Printf("HUD widgets=%d render_point=%d fontprint=%d cargando=%d progreso=%d init=%d dibujos2D=%d\n",
 		widgets, puntos, fontprint, cargando, progreso, inicializaciones, m.HLE.Dibujos2D)
 	fmt.Printf("CICLO %v eventosBucle=%d\n", m.HLE.Ciclo, m.HLE.EventosBucle)
+	if volcarPcs {
+		claves := make([]uint32, 0, len(pcsVistos))
+		for pc := range pcsVistos {
+			claves = append(claves, pc)
+		}
+		sort.Slice(claves, func(a, b int) bool { return claves[a] < claves[b] })
+		for _, pc := range claves {
+			p := pcsVistos[pc]
+			thumb := 0
+			if p.thumb {
+				thumb = 1
+			}
+			fmt.Printf("PC 0x%X 0x%08X %d\n", pc, p.palabra, thumb)
+		}
+	}
 	fmt.Printf("PANTALLA frame=%dx%d viewport=%dx%d\n",
 		m.HLE.FrameAncho, m.HLE.FrameAlto, m.HLE.Ancho, m.HLE.Alto)
 	if esIPadEnResumen(m) {

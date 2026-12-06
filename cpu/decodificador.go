@@ -446,7 +446,9 @@ func decodificarA32(palabra uint32) Instruccion {
 			return noImplementada(4, "MLA con acumulador PC")
 		}
 		operacion := OperacionMUL
-		if ra != 0 {
+		if (palabra>>21)&1 == 1 {
+			// El bit 21 distingue MLA de MUL; Ra puede ser r0 y sigue
+			// siendo un acumulador válido.
 			operacion = OperacionMLA
 		}
 		return Instruccion{

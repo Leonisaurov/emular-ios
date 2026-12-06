@@ -359,6 +359,12 @@
   al rango del carril; el redondeo a la derecha se comparte con `VRSHL` en un
   helper. Auditoría 84 → 83; gates en verde.
 
+- **Actualización 2026-12-08 (auditoría ISA sobre PCs ejecutadas)**: sonda
+  `IOS_DUMP_PCS` + `cmd/isauditoria` + `scripts/isa_capstone.py`; en iPad y v1.3
+  no falta ninguna decodificación y ningún VFP ejecutado cae en coprocesador
+  genérico. Hallazgo corregido: `MLA` se distinguía por `Ra != 0` y con `Ra =
+  r0` se ejecutaba como `MUL`; ahora manda el bit 21.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -13019,4 +13025,28 @@
 - Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
   `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
   framebuffer idénticos a la referencia (`365038/0x98E60504B3D8CFA3`).
+- Estado: HECHO.
+
+### 2026-12-09 12:30: auditoría ISA de cobertura sobre PCs ejecutadas (y bug de MLA)
+- Objetivo: responder «¿falta cobertura? ¿instrucción mal interpretada?» con
+  las instrucciones realmente ejecutadas, no con el barrido estático.
+- Hecho 1: sonda `IOS_DUMP_PCS` del arnés (guarda la primera ejecución de cada
+  PC con la palabra de entonces y el modo), `scripts/isa_capstone.py` para
+  anotarlas con capstone y `cmd/isauditoria` para compararlas con nuestro
+  desensamblador (alias de condición/anchura, `adr≡add`, `lsl/lsr/asr/ror≡mov`).
+- iPad (20 M pasos, 24631 PCs únicas): `faltan=0`; **cero** grupos donde
+  capstone vea VFP y nosotros coprocesador genérico (con `-doble`). Las 423
+  diferencias restantes son alias (`pop≡ldm`, `push≡stm`, desplazamientos) o
+  texto vacío de operaciones que sí se ejecutan (VFP, VPOP, IT, Extender).
+- v1.3 (14 M, 25064 PCs): `faltan=0`, mismas diferencias de alias/texto; dos
+  casos a revisar: `MLA/MUL` y `LDMIB/LDM`.
+- Hecho 2 (bug real): `MLA` se distinguía de `MUL` por `Ra != 0`, pero `Ra`
+  puede ser `r0`: `0xE0200C9E mla r0, lr, ip, r0` se ejecutaba como `MUL` y se
+  perdía la acumulación. Ahora manda el bit 21. Prueba
+  `TestMLAAcumuladorCero` (5 + 3*4 = 17) y el desensamblado ya dice `mla`.
+- `LDMIB/STMIB`: el decodificador guarda `ModoBloque` (P/U) y el ejecutor lo
+  usa; sólo el texto del desensamblador no lo refleja, no es bug de ejecución.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza y framebuffer
+  del iPad idénticos (`365038/0x98E60504B3D8CFA3`).
 - Estado: HECHO.

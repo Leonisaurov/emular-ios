@@ -99,6 +99,7 @@ var (
 	objPathActivo    = os.Getenv("IOS_DUMP_OBJPATH") != ""
 	objPathActual    uint32
 	objPathSets      = map[uint32]map[uint32]bool{}
+	levelPathDump    = os.Getenv("IOS_DUMP_LEVELPATH") != ""
 	levelPathActivo  bool
 	levelPathHecho   bool
 	levelPathSeq     []uint32
@@ -418,13 +419,17 @@ func main() {
 			fmt.Printf("experimento post-reinicio: [0x%X]=0\n", d)
 		}
 	}
+	// op se lee de memoria al volcar: leerla en cada paso costaba una
+	// llamada de interfaz y una comprobación de límites por instrucción.
 	type pasoInfo struct {
-		pc, op, r12, lr, sp uint32
+		pc, r12, lr, sp uint32
 	}
 	// Buffers circulares de tamaño fijo. Con append+reslice la capacidad bajaba
 	// una unidad por paso y el tiempo de ejecución gastaba ~100 ms en
 	// growslice/memclr reasignando el backing array cada pocos pasos.
-	const capUltimos, capTraza, capSaltos = 400, 200, 8
+	// Las capacidades son potencias de dos para que el anillo use máscara en
+	// vez de división: `% 400` y `% 200` eran dos divisiones por paso.
+	const capUltimos, capTraza, capSaltos = 512, 256, 8
 	var ultimos [capUltimos]pasoInfo
 	var traza [capTraza]uint32
 	var saltos [capSaltos]uint32
@@ -713,7 +718,7 @@ func main() {
 					v[f*4], v[f*4+1], v[f*4+2], v[f*4+3])
 			}
 		}
-		if pc == 0x6CEBC {
+		if levelPathDump && pc == 0x6CEBC {
 			// Se guarda la ÚLTIMA invocación: el estado cambia con el tiempo.
 			levelPathActivo = true
 			levelPathSeq = levelPathSeq[:0]
@@ -723,24 +728,26 @@ func main() {
 			// cierra en el epílogo (pop del marco) o al llegar al tope.
 			if pc == 0x6E0A6 || len(levelPathSeq) >= 2000 {
 				levelPathActivo = false
+				if !levelPathHecho {
+					levelPathHecho = true
+					enMeta := 0
+					for _, d := range levelPathSeq {
+						if d == 0x6D420 || d == 0x6D648 || d == 0x6D776 || d == 0x6D8F0 || d == 0x6DA66 || d == 0x6DD5E || d == 0x6DF28 || d == 0x6E09A {
+							enMeta++
+						}
+					}
+					fmt.Printf("LEVELPATH pasos=%d enMeta=%d\n", len(levelPathSeq), enMeta)
+					for k, d := range levelPathSeq {
+						if k >= 120 {
+							fmt.Printf("LEVELPATH ... (%d más)\n", len(levelPathSeq)-120)
+							break
+						}
+						fmt.Printf("LEVELPATH %d 0x%05X\n", k, d)
+					}
+				}
+				levelPathSeq = levelPathSeq[:0]
 			} else if pc >= 0x6CEBC && pc < 0x6E0A8 {
 				levelPathSeq = append(levelPathSeq, pc)
-			}
-		}
-		if len(levelPathSeq) > 0 {
-			enMeta := 0
-			for _, d := range levelPathSeq {
-				if d == 0x6D420 || d == 0x6D648 || d == 0x6D776 || d == 0x6D8F0 || d == 0x6DA66 || d == 0x6DD5E || d == 0x6DF28 || d == 0x6E09A {
-					enMeta++
-				}
-			}
-			fmt.Printf("LEVELPATH pasos=%d enMeta=%d\n", len(levelPathSeq), enMeta)
-			for k, d := range levelPathSeq {
-				if k >= 120 {
-					fmt.Printf("LEVELPATH ... (%d más)\n", len(levelPathSeq)-120)
-					break
-				}
-				fmt.Printf("LEVELPATH %d 0x%05X\n", k, d)
 			}
 		}
 		if objPathActivo {
@@ -1642,7 +1649,7 @@ func main() {
 				primerosSaltos++
 			}
 		}
-		ultimos[nUltimos%capUltimos] = pasoInfo{pc, m.Memoria.Leer32(pc), m.Registros.R[12], m.Registros.R[14], m.Registros.R[13]}
+		ultimos[nUltimos%capUltimos] = pasoInfo{pc, m.Registros.R[12], m.Registros.R[14], m.Registros.R[13]}
 		nUltimos++
 		if pc != anterior+4 {
 			saltos[nSaltos%capSaltos] = anterior
@@ -1698,7 +1705,7 @@ func main() {
 		}
 		for i, p := range ordenados {
 			fmt.Printf("ultimo[%02d] pc=0x%08X op=0x%08X r0=0x%08X r12=0x%08X lr=0x%08X\n",
-				i, p.pc, p.op, 0, p.r12, p.lr)
+				i, p.pc, m.Memoria.Leer32(p.pc), 0, p.r12, p.lr)
 		}
 	}
 	{

@@ -255,6 +255,15 @@
   0xFFFFFFFF en el temporal copiado a +0x140. Referencia:
   `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b`.
 
+- **Actualización 2026-12-08 (rendimiento)**: el volcado `LEVELPATH` del
+  arnés se ejecutaba en cada paso (20 M pasos: 195,96 s → 2,50 s al ponerlo
+  tras `IOS_DUMP_LEVELPATH`); con el perfil limpio se difirió el FNV del
+  framebuffer (hash perezoso, mismos valores), se sustituyeron los borrados
+  píxel a píxel por copia duplicada y se quitaron dos divisiones por paso de
+  los anillos del arnés. 100 M pasos: CPU de usuario 10,63 s → 6,39 s
+  (−40 %), traza `BXT` y framebuffer final idénticos. Detalle en la entrada
+  del 2026-12-08 al final.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -12428,3 +12437,37 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-08 20:10: optimización medida del arnés y del HLE de cuadro (−40 % CPU)
+- Objetivo: atacar el perfil real con pprof y reducir overhead sin cambiar
+  ningún valor observable.
+- Hecho 1 (instrumentación sin puerta): el bloque `LEVELPATH` del arnés
+  imprimía hasta 120 líneas **en cada paso** tras la primera captura. Se puso
+  tras `IOS_DUMP_LEVELPATH` y se vuelca una sola vez al cerrar la captura.
+  20 M pasos con perfil: `Duration: 195.96s` → `Duration: 2.50s`.
+- Hecho 2 (métricas del framebuffer perezosas): el perfil limpio daba
+  `fnv.Write` 2,61 s (26 %) y `glClear` 3,86 s acumulados (38,8 %) en 100 M
+  pasos. Ahora `glClear` solo copia el cuadro terminado a
+  `FramebufferPendiente`; el FNV y el conteo se calculan en
+  `SincronizarTrama` con el color capturado al copiar. `TramaHash`, `Pixeles`,
+  `UltimoTramaHash` y `UltimosPixeles` valen lo mismo en todo punto de
+  observación (prueba `TestMetricasPerezosasConservanValores`).
+- Hecho 3 (borrado por duplicación): el color y la profundidad se rellenan
+  copiando el patrón y duplicando (`rellenarPatron`, `rellenar32`) en vez de
+  un store por píxel (`TestRellenosPorDuplicacion`).
+- Hecho 4 (arnés): anillos de 512/256 (potencias de dos: `%` pasa a máscara),
+  `pasoInfo` sin la palabra de instrucción (se lee al volcar) y texto de SVC
+  con `strconv.AppendUint` en vez de `fmt.Sprintf`.
+- Comando: `/usr/bin/time -f 'user=%U' tcr -r 16M -c 2 -H 256M -m 512M -s 2G
+  env IOS_VFP_DOUBLE=1 ./build/ipaejecutar.perfN web/ipa-ref/mm3freeipad.ipa
+  100000000 > /dev/null`, intercalado.
+- Salida: base `user=10.83` y `user=10.44`; final `user=6.42`, `user=6.35` y
+  `user=6.39` (medianas 10,63 s → 6,39 s, −40 %). Equivalencia a 20 M con
+  `IOS_BOLA_TRACE=1000000`: `diff` vacío entre las salidas antiguas y nuevas
+  de `^BXT|^framebuffer`; última línea `framebuffer pixeles=80283
+  trama=0x571FBEDFF6649D35`.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true`.
+- Estado: HECHO. Siguiente vía concreta: el perfil final deja el intérprete en
+  ~62 % (CPU `Paso`) y el bucle del arnés en ~20 %; el siguiente recorte
+  grande sería el despacho por instrucción, no el HLE de cuadro.

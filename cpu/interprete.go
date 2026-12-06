@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 
 	"nucleo/core"
 )
@@ -74,6 +75,15 @@ type Interpretador struct {
 	// Trazador, si no es nil, recibe el PC antes de ejecutar cada instrucción.
 	// Es diagnóstico (llamadas anidadas incluidas) y en producción es nil.
 	Trazador func(pc uint32)
+}
+
+// textoSVC compone el mensaje "svc #N" del evento de diagnóstico sin fmt:
+// es la ruta más caliente del intérprete (un SVC por llamada HLE).
+func textoSVC(numero uint32) string {
+	var b [16]byte
+	copy(b[:], "svc #")
+	t := strconv.AppendUint(b[:5], uint64(numero), 10)
+	return string(t)
 }
 
 // NuevoInterpretador crea un intérprete sobre el estado compartido con el
@@ -446,7 +456,7 @@ func (i *Interpretador) Paso() error {
 		}
 		i.emitir("cpu", fmt.Sprintf("coprocesador p%d", instruccion.Inmediato))
 	case OperacionSVC:
-		i.emitir("hle", fmt.Sprintf("svc #%d", instruccion.Inmediato))
+		i.emitir("hle", textoSVC(instruccion.Inmediato))
 		if i.AlSVC != nil {
 			i.AlSVC(instruccion.Inmediato)
 		}

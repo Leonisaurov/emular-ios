@@ -141,17 +141,21 @@ func (e *EstadoHLE) glClear(mascara uint32) {
 	// calcula aquí (una vez por cuadro) en vez de después de cada primitiva.
 	// Si es byte-idéntico al último cuadro ya medido, se reutilizan sus
 	// métricas: comparar es una pasada vectorizada, frente al FNV byte a byte.
+	// Si no, sólo se copia: la huella FNV y el conteo de píxeles se derivan
+	// bajo demanda (SincronizarTrama), porque muchos cuadros no se consultan.
 	if e.tramaSucia {
 		if e.cuadroIgualAlUltimo() {
 			e.reutilizarUltimoCuadro()
 		} else {
-			e.calcularTrama()
-			e.presentarCuadro()
+			if len(e.FramebufferPendiente) != len(e.Framebuffer) {
+				e.FramebufferPendiente = make([]byte, len(e.Framebuffer))
+			}
+			copy(e.FramebufferPendiente, e.Framebuffer)
+			e.colorPendiente = e.ColorLimpio
+			e.tramaPendiente = true
 		}
 	}
-	for i := 0; i+3 < len(e.Framebuffer); i += 4 {
-		copy(e.Framebuffer[i:i+4], e.ColorLimpio[:])
-	}
+	rellenarPatron(e.Framebuffer, e.ColorLimpio[:])
 	// Un clear de color abre cuadro nuevo: la profundidad vuelve a 1 (lejos).
 	// Se garantiza el buffer aquí: si la app nunca llama glViewport con un
 	// tamaño válido (el iPad lo llama con alto 0), sin esto el test de
@@ -159,9 +163,7 @@ func (e *EstadoHLE) glClear(mascara uint32) {
 	if len(e.Profundidad) != e.Ancho*e.Alto {
 		e.Profundidad = make([]float32, e.Ancho*e.Alto)
 	}
-	for i := range e.Profundidad {
-		e.Profundidad[i] = 1
-	}
+	rellenar32(e.Profundidad, 1)
 	// Tras limpiar no hay píxeles dibujados: se puede fijar el estado sin
 	// recorrer el framebuffer. La huella del buffer limpio se calcula una
 	// sola vez por tamaño/color.
@@ -861,13 +863,20 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 }
 
 func (e *EstadoHLE) presentarCuadro() {
+	e.presentarDatos(e.Framebuffer)
+}
+
+// presentarDatos guarda las métricas y los bytes del cuadro medido. Con el
+// hash perezoso el cuadro terminado vive en FramebufferPendiente, no en
+// Framebuffer (que ya es el cuadro nuevo en curso).
+func (e *EstadoHLE) presentarDatos(datos []byte) {
 	if e.Pixeles > 0 {
 		e.UltimosPixeles = e.Pixeles
 		e.UltimoTramaHash = e.TramaHash
-		if len(e.UltimoFramebuffer) != len(e.Framebuffer) {
-			e.UltimoFramebuffer = make([]byte, len(e.Framebuffer))
+		if len(e.UltimoFramebuffer) != len(datos) {
+			e.UltimoFramebuffer = make([]byte, len(datos))
 		}
-		copy(e.UltimoFramebuffer, e.Framebuffer)
+		copy(e.UltimoFramebuffer, datos)
 	}
 }
 
@@ -881,19 +890,26 @@ func (e *EstadoHLE) actualizarTrama() {
 
 // calcularTrama deriva la huella y el conteo de píxeles del framebuffer real.
 func (e *EstadoHLE) calcularTrama() {
+	e.medirTrama(e.Framebuffer, e.ColorLimpio)
+	e.tramaSucia = false
+}
+
+// medirTrama calcula huella y píxeles de unos bytes RGBA contra el color de
+// limpieza dado, sin tocar la marca de sucio: un cuadro pendiente se mide con
+// el color que tenía al copiarse mientras el cuadro nuevo sigue dibujándose.
+func (e *EstadoHLE) medirTrama(datos []byte, color [4]uint8) {
 	h := fnv.New64a()
-	_, _ = h.Write(e.Framebuffer)
+	_, _ = h.Write(datos)
 	e.TramaHash = h.Sum64()
 	e.Pixeles = 0
-	for i := 0; i+3 < len(e.Framebuffer); i += 4 {
-		if e.Framebuffer[i] != e.ColorLimpio[0] ||
-			e.Framebuffer[i+1] != e.ColorLimpio[1] ||
-			e.Framebuffer[i+2] != e.ColorLimpio[2] {
+	for i := 0; i+3 < len(datos); i += 4 {
+		if datos[i] != color[0] ||
+			datos[i+1] != color[1] ||
+			datos[i+2] != color[2] {
 			e.Pixeles++
 		}
 	}
-	e.pixelesColor = e.ColorLimpio
-	e.tramaSucia = false
+	e.pixelesColor = color
 }
 
 // cuadroIgualAlUltimo compara el framebuffer con el último cuadro del que se
@@ -916,6 +932,11 @@ func (e *EstadoHLE) reutilizarUltimoCuadro() {
 // SincronizarTrama refresca las métricas derivadas si el framebuffer cambió.
 // Debe llamarse antes de leer TramaHash, Pixeles o UltimoFramebuffer.
 func (e *EstadoHLE) SincronizarTrama() {
+	if e.tramaPendiente {
+		e.tramaPendiente = false
+		e.medirTrama(e.FramebufferPendiente, e.colorPendiente)
+		e.presentarDatos(e.FramebufferPendiente)
+	}
 	if !e.tramaSucia {
 		return
 	}
@@ -924,6 +945,28 @@ func (e *EstadoHLE) SincronizarTrama() {
 		return
 	}
 	e.calcularTrama()
+}
+
+// rellenarPatron repite patron en dst por duplicación: cada copia duplica lo
+// ya escrito, así que se mueven O(n) bytes con memmove vectorizado en vez de
+// un store de 4 bytes por píxel.
+func rellenarPatron(dst, patron []byte) {
+	n := copy(dst, patron)
+	for n < len(dst) {
+		n += copy(dst[n:], dst[:n])
+	}
+}
+
+// rellenar32 repite valor en dst por duplicación.
+func rellenar32[T ~uint32 | ~float32](dst []T, valor T) {
+	if len(dst) == 0 {
+		return
+	}
+	dst[0] = valor
+	n := 1
+	for n < len(dst) {
+		n += copy(dst[n:], dst[:n])
+	}
 }
 
 // Icono devuelve una miniatura RGBA de 32x48 para el debugger. Se deriva del

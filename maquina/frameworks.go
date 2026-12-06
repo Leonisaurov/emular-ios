@@ -90,6 +90,9 @@ type EstadoHLE struct {
 	pixelesColor          [4]uint8 // color de limpieza con que se contaron los píxeles
 	UltimoTramaHash       uint64
 	UltimoFramebuffer     []byte                       // copia del último cuadro dibujado
+	tramaPendiente        bool                         // hay un cuadro terminado sin métricas
+	FramebufferPendiente  []byte                       // copia del cuadro pendiente de medir
+	colorPendiente        [4]uint8                     // color de limpieza al copiarlo
 	Objetos               []uint32                     // objetos Objective-C creados por mensajes
 	Clases                map[uint32]string            // dirección de clase -> nombre
 	Metodos               map[string]map[string]uint32 // clase -> selector -> IMP

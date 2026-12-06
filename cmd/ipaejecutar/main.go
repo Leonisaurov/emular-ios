@@ -1608,7 +1608,7 @@ func leerTextoPRUEBA(leer func(uint32) byte, dir uint32) string {
 func unidadBox2(m *maquina.Maquina) {
 	entrada := uint32(0x101F8)
 	mem := m.Memoria
-	base := mem.Tamano() - 0x4000
+	base := mem.Tamano() - 0x8000
 	p1 := base
 	R1 := p1 + 0x40
 	side1 := R1 + 0x40
@@ -1622,18 +1622,28 @@ func unidadBox2(m *maquina.Maquina) {
 	output := contact + 0x200
 	vtable := output + 0x40
 	stub := vtable + 0x40
-	pila := stub + 0x100
+	// La pila va lejos de los buffers: el marco de dBoxBox2 ocupa >0x300 bytes
+	// y solaparlo con el buffer de contactos invalidaba las medidas.
+	pila := base + 0x4000
 
 	nuevaVec := func(dir uint32, v ...float32) {
 		for k, x := range v {
 			mem.Escribir32(dir+uint32(k)*4, math.Float32bits(x))
 		}
 	}
+	// Una btMatrix3x3 son tres btVector3 de 4 palabras (fila + relleno).
+	nuevaMatriz := func(dir uint32, v ...float32) {
+		for fila := 0; fila < 3; fila++ {
+			for col := 0; col < 3; col++ {
+				mem.Escribir32(dir+uint32(fila)*0x10+uint32(col)*4, math.Float32bits(v[fila*3+col]))
+			}
+		}
+	}
 	nuevaVec(p1, 0, 0, 0)
-	nuevaVec(R1, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+	nuevaMatriz(R1, 1, 0, 0, 0, 1, 0, 0, 0, 1)
 	nuevaVec(side1, 10, 10, 10)
 	nuevaVec(p2, 0, 0, 12)
-	nuevaVec(R2, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+	nuevaMatriz(R2, 1, 0, 0, 0, 1, 0, 0, 0, 1)
 	nuevaVec(side2, 2.148, 2.148, 2.148)
 	if s := os.Getenv("IOS_BOX2_UNIT"); s != "" && s != "1" {
 		// "p1x,p1y,p1z|R1(9)|s1(3)|p2(3)|R2(9)|s2(3)" en hexadecimal de bits,
@@ -1653,10 +1663,19 @@ func unidadBox2(m *maquina.Maquina) {
 				vals = append(vals, uint32(v))
 			}
 		}
-		destinos := []uint32{p1, p1 + 4, p1 + 8, R1, R1 + 4, R1 + 8, R1 + 12, R1 + 16, R1 + 20, R1 + 24, R1 + 28, R1 + 32,
-			side1, side1 + 4, side1 + 8, p2, p2 + 4, p2 + 8,
-			R2, R2 + 4, R2 + 8, R2 + 12, R2 + 16, R2 + 20, R2 + 24, R2 + 28, R2 + 32,
-			side2, side2 + 4, side2 + 8}
+		destinos := []uint32{p1, p1 + 4, p1 + 8}
+		for fila := uint32(0); fila < 3; fila++ {
+			for col := uint32(0); col < 3; col++ {
+				destinos = append(destinos, R1+fila*0x10+col*4)
+			}
+		}
+		destinos = append(destinos, side1, side1+4, side1+8, p2, p2+4, p2+8)
+		for fila := uint32(0); fila < 3; fila++ {
+			for col := uint32(0); col < 3; col++ {
+				destinos = append(destinos, R2+fila*0x10+col*4)
+			}
+		}
+		destinos = append(destinos, side2, side2+4, side2+8)
 		if len(vals) != len(destinos) {
 			fmt.Fprintf(os.Stderr, "IOS_BOX2_UNIT: %d valores, esperados %d\n", len(vals), len(destinos))
 			os.Exit(2)
@@ -1665,9 +1684,32 @@ func unidadBox2(m *maquina.Maquina) {
 			mem.Escribir32(dir, vals[k])
 		}
 	}
-	mem.Escribir16(stub, 0x4770) // bx lr
+	if v := os.Getenv("IOS_BOX2_UNIT_VF"); v != "" {
+		// Relleno del banco VFP antes de la llamada: prueba si dBoxBox2 lee
+		// registros sin escribirlos (el resultado dependería del residuo).
+		if n, err := strconv.ParseUint(strings.TrimPrefix(v, "0x"), 16, 32); err == nil {
+			for k := range m.CPU.VF {
+				m.CPU.VF[k] = uint32(n)
+			}
+			fmt.Printf("BOX2UNIT VF relleno con 0x%X\n", n)
+		}
+	}
+	// Stub de addContactPoint: guarda r1 (normal), r2 (punto) y r3
+	// (profundidad) en un buffer y vuelve. r12 es ip, que el llamador no
+	// espera conservar.
+	dirReg := depth + 0x10
+	mem.Escribir16(stub+0x0, 0x4C02) // ldr r12,[pc,#8]
+	mem.Escribir16(stub+0x2, 0x6061) // str r1,[r12]
+	mem.Escribir16(stub+0x4, 0x6162) // str r2,[r12,#4]
+	mem.Escribir16(stub+0x6, 0x6263) // str r3,[r12,#8]
+	mem.Escribir16(stub+0x8, 0x4770) // bx lr
+	mem.Escribir16(stub+0xA, 0xBF00) // nop
+	mem.Escribir32(stub+0xC, dirReg)
 	mem.Escribir32(vtable+0xC, stub)
 	mem.Escribir32(output, vtable)
+	// Marcador de retorno de dBoxBox2 (b .), distinto del stub.
+	fin := stub + 0x20
+	mem.Escribir16(fin, 0xE7FE)
 
 	// Argumentos de pila: R2, side2, normal, depth, code, maxc, contact, skip, output.
 	args := []uint32{R2, side2, normal, depth, code, 4, contact, 0, output}
@@ -1676,12 +1718,12 @@ func unidadBox2(m *maquina.Maquina) {
 	}
 	m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3] = p1, R1, side1, p2
 	m.Registros.R[13] = pila
-	m.Registros.R[14] = stub
+	m.Registros.R[14] = fin
 	m.Registros.R[15] = entrada
 	m.CPU.Thumb = true
 
 	for paso := 0; paso < 2000000; paso++ {
-		if m.Registros.R[15]&^1 == stub {
+		if m.Registros.R[15]&^1 == fin {
 			fmt.Printf("BOX2UNIT retorno en %d pasos r0=0x%X contact=0x%X\n", paso, m.Registros.R[0], contact)
 			break
 		}
@@ -1690,10 +1732,20 @@ func unidadBox2(m *maquina.Maquina) {
 			break
 		}
 	}
-	for k := uint32(0); k < 0x200; k += 4 {
-		b := mem.Leer32(contact + k)
-		if b != 0 {
-			fmt.Printf("BOX2UNIT contact+0x%02X bits=0x%08X f=%v\n", k, b, math.Float32frombits(b))
+	normalPtr, puntoPtr := mem.Leer32(dirReg), mem.Leer32(dirReg+4)
+	prof := mem.Leer32(dirReg + 8)
+	fmt.Printf("BOX2UNIT addContactPoint normal=0x%X punto=0x%X profundidad=0x%08X (%v)\n",
+		normalPtr, puntoPtr, prof, math.Float32frombits(prof))
+	for _, par := range []struct {
+		nombre string
+		dir    uint32
+	}{{"normal", normalPtr}, {"punto", puntoPtr}} {
+		if par.dir == 0 {
+			continue
 		}
+		fmt.Printf("BOX2UNIT %s=%v,%v,%v\n", par.nombre,
+			math.Float32frombits(mem.Leer32(par.dir)),
+			math.Float32frombits(mem.Leer32(par.dir+4)),
+			math.Float32frombits(mem.Leer32(par.dir+8)))
 	}
 }

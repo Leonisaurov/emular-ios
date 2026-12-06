@@ -10517,3 +10517,28 @@
   `dContactGeom` (stride 0x80) leyendo los writes a `contact` en dBoxBox2, y
   después ejecutar con este banco las entradas exactas de la llamada
   bola/suelo real para comparar con el resultado medido dentro de la app.
+
+### 2026-12-06 14:00 — Banco aislado de dBoxBox2: matrices de 12 palabras y resultado vacío
+- Objetivo: decodificar el layout real de `dContactGeom` leyendo las
+  escrituras a `contact` dentro de `dBoxBox2`, y comparar con la app.
+- Corrección de un defecto del banco: las `btMatrix3x3` son 3 filas de 4
+  palabras (12 en total), no 9. El banco escribía 9 seguidas, así que las
+  entradas de control eran matrices degeneradas. Corregido con escritura por
+  filas.
+- Hecho 1 (layout): un hook sobre `[contact, contact+0x200)` no registra
+  **ninguna** escritura de dBoxBox2 al buffer de contactos, ni en el caso
+  real (p1/R1/s1/p2/R2/s2 medidos de la llamada bola/suelo). El stub de
+  `addContactPoint` (vtable+0xC) tampoco registra argumentos distintos de
+  cero. Con el marco de dBoxBox2 lejos de los buffers (la pila se movió a
+  `base+0x4000`; antes el marco se solapaba con ellos y contaminaba la
+  lectura), la llamada termina en 2614 pasos con `r0=0x4129BA0`, que
+  coincide con la dirección del objeto output.
+- Hecho 2 (interpretación pendiente): que `r0` coincida con output y no con
+  un recuento de contactos indica que la posición de algún argumento de
+  pila del banco no coincide con la que espera la función; no se puede
+  concluir aún que dBoxBox2 no genere contactos en aislamiento.
+- Comando: `env IOS_BOX2_UNIT="$(cat caso_real.txt)"
+  ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 10`.
+- Estado: PENDIENTE. Siguiente vía concreta: confirmar el orden real de los
+  argumentos de dBoxBox2 leyendo qué slots de pila usa al principio
+  (`sp+0x30C..`), ajustar el banco y repetir el caso real.

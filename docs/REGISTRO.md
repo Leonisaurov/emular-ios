@@ -10869,3 +10869,27 @@
   `SIO2window+0x30` (watch sobre 0x141B00 en la build iPad) y decidir si debe
   recibir el delta de cuadro real; si nadie lo escribe, inicializarlo es parte
   de la emulación del reloj, no una inyección de estado.
+
+### 2026-12-06 23:10 — Corrección: 0x141B00 no es el campo de delta; es pila reutilizada
+- Objetivo: localizar quién escribe `SIO2window+0x30`.
+- Corrección de la lectura anterior: el watch sobre `0x141B00` capturó
+  `pc=0x6AFD6 escribio=0x6AFD4`, y 0x6AFD4 es `push {r4,r7,lr}`: los valores
+  observados (`0x46683000`=14860 y `0x442F4000`=701) son registros guardados
+  en la pila, no escrituras del campo. `SIO2window` (0x141AD0) está en una
+  zona de pila que el programa reutiliza.
+- Conclusión: `SIO2window+0x30` **no se inicializa** en ninguna build
+  (coincide con lo documentado el 2026-12-02: 7 `vldr` y 0 `vstr`), así que la
+  app lee basura de pila, la recorta a `[0.0166667, 0.333333]` y, con basura
+  grande, se queda en el máximo: `_frame_rate_multiplier = 0.333333/0.02 =
+  16.6667` y `pow(1.3,16.6667) = 79.25`. Es una peculiaridad del juego con un
+  campo sin inicializar, no un defecto determinista del emulador que se pueda
+  corregir sin inventar el valor que tendría el dispositivo.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_WATCH_ADDR=0x141B00
+  ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 16000000`.
+- Salida: 2 líneas `WATCH ..., escribio=0x6AFD4 ... a=0x46683000` y
+  `a=0x442F4000`.
+- Estado: DESCARTADO como defecto del emulador. Siguiente vía: los frentes que
+  quedan abiertos dependen de decisión del usuario o de referencia de
+  dispositivo (valor canónico de la v1.3) o no se ejecutan en este IPA
+  (NEON A32).

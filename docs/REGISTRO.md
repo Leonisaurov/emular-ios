@@ -13168,3 +13168,21 @@
   `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza y framebuffer
   del iPad idénticos (`365038/0x98E60504B3D8CFA3`).
 - Estado: HECHO.
+
+### 2026-12-09 18:00: la auditoría Thumb probaba el orden de medias palabras equivocado
+- Objetivo: verificar la siguiente familia y de paso la fiabilidad de la
+  auditoría.
+- Hecho: el listado guarda las medias palabras en un orden inconsistente para
+  Thumb (`vldr` 0x8A02ED94 sólo casa con h2<<16|h1; `vadd` 0xEF06ED07 sólo con
+  h1<<16|h2). `vfpauditoria` intercambiaba siempre, así que clasificaba Thumb
+  con la palabra equivocada. Ahora prueba ambos órdenes antes de dar una
+  palabra por no modelada; ARM conserva el intercambio.
+- Medido: 73 con una sola convención → **69** probando ambas. La única forma
+  restante que no es VLDM/VSTM/VMOV es `vbic.i32 q12,#0x2f00`, cuyo bit de
+  operación ORR/BIC no está resuelto.
+- Conclusión: la cola estática restante es casi toda codificación inválida o
+  ambigua; la auditoría sobre PCs ejecutadas (`cmd/isauditoria`) no encontró
+  ninguna instrucción ejecutada sin modelo.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: HECHO la corrección de la herramienta; el resto requiere referencia
+  del dispositivo.

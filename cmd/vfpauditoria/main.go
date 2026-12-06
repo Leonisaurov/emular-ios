@@ -53,10 +53,26 @@ func main() {
 		if err != nil {
 			continue
 		}
-		// El listado guarda (primera_media<<16)|segunda para ambos modos.
+		// En ARM el listado guarda las medias palabras intercambiadas y hay
+		// que invertirlas. En Thumb el orden no es consistente entre líneas
+		// (vldr solo casa de una forma y vadd de la otra), así que se prueba
+		// el otro orden antes de dar la palabra por no modelada.
 		w := uint32(w64)
-		w = (w >> 16) | (w << 16)
-		dec := (&cpu.Decodificador{Thumb: campos[1] == "thumb"}).Decodificar(w)
+		esThumb := campos[1] == "thumb"
+		decodificar := func(x uint32) cpu.Instruccion {
+			return (&cpu.Decodificador{Thumb: esThumb}).Decodificar(x)
+		}
+		var dec cpu.Instruccion
+		if esThumb {
+			dec = decodificar(w)
+			if dec.Operacion == cpu.OperacionCoproc {
+				if alt := decodificar((w >> 16) | (w << 16)); alt.Operacion != cpu.OperacionCoproc {
+					dec = alt
+				}
+			}
+		} else {
+			dec = decodificar((w >> 16) | (w << 16))
+		}
 		if !*todo && dec.Operacion != cpu.OperacionCoproc {
 			continue
 		}

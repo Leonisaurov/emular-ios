@@ -640,12 +640,13 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		case vfpMlaEscalar:
 			r = valor(sd) + a*b
 		case vfpMlsEscalar:
-			// ARM ARM: VMLS.F32 Vd,Vn,Vm => Vd = Vn*Vm - Vd (no al revés).
-			r = a*b - valor(sd)
+			// ARM ARM: VMLS.F32 Vd,Vn,Vm => Vd = Vd - Vn*Vm.
+			r = valor(sd) - a*b
 		case vfpNmlaEscalar:
 			r = -(valor(sd) + a*b)
 		case vfpNmlsEscalar:
-			r = valor(sd) - a*b
+			// VNMLS: Vd = -(Vd - Vn*Vm) = Vn*Vm - Vd.
+			r = a*b - valor(sd)
 		}
 		guardar(sd, r)
 	case vfpSuma, vfpResta, vfpProducto:

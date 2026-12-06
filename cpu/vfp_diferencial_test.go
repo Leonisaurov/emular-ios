@@ -57,9 +57,9 @@ func TestVFPAritmeticaDiferencial(t *testing.T) {
 		{"vmul", vfpProductoEscalar, func(a, b, _ float32) float32 { return a * b }, false},
 		{"vnmul", vfpProductoNegado, func(a, b, _ float32) float32 { return -(a * b) }, false},
 		{"vmla", vfpMlaEscalar, func(a, b, d float32) float32 { return d + a*b }, true},
-		{"vmls", vfpMlsEscalar, func(a, b, d float32) float32 { return a*b - d }, true},
+		{"vmls", vfpMlsEscalar, func(a, b, d float32) float32 { return d - a*b }, true},
 		{"vnmla", vfpNmlaEscalar, func(a, b, d float32) float32 { return -(d + a*b) }, true},
-		{"vnmls", vfpNmlsEscalar, func(a, b, d float32) float32 { return d - a*b }, true},
+		{"vnmls", vfpNmlsEscalar, func(a, b, d float32) float32 { return a*b - d }, true},
 	}
 	for _, o := range ops {
 		for iter := 0; iter < 300; iter++ {

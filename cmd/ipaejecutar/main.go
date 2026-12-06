@@ -1752,6 +1752,14 @@ func unidadBox2(m *maquina.Maquina) {
 	for paso := 0; paso < 2000000; paso++ {
 		ultimosPC[nPC%len(ultimosPC)] = m.Registros.R[15]
 		nPC++
+		if pc := m.Registros.R[15]; pc >= 0x11180 && pc <= 0x111D0 && tramoVisto < 120 {
+			tramoVisto++
+			fmt.Printf("BOX2UNIT bucle pc=0x%X r0=0x%X r1=0x%X r4=0x%X r5=0x%X lr=0x%X s10=%v s12=%v s14=%v\n",
+				pc, m.Registros.R[0], m.Registros.R[1], m.Registros.R[4], m.Registros.R[5],
+				m.Registros.R[14],
+				math.Float32frombits(m.CPU.VF[10]), math.Float32frombits(m.CPU.VF[12]),
+				math.Float32frombits(m.CPU.VF[14]))
+		}
 		if pc := m.Registros.R[15]; pc == 0x111CA && tramoVisto < 120 {
 			tramoVisto++
 			f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
@@ -1759,9 +1767,14 @@ func unidadBox2(m *maquina.Maquina) {
 			b := f(r4 + r0)
 			a := f(r5 + r0)
 			c := f(lr)
-			d := f(r1 - 0x10 + r0)
-			fmt.Printf("BOX2UNIT comp k=0x%X r4=0x%X r5=0x%X lr=0x%X r1=0x%X b=%v a=%v c=%v d=%v b-c*d=%v\n",
-				r0, r4, r5, lr, r1, b, a, c, d, b-c*d)
+			d := f(r1 - 0x10)
+			res := math.Float32frombits(m.CPU.VF[12])
+			var despejada float32 = 0
+			if c != 0 {
+				despejada = ((b - a) - res) / c
+			}
+			fmt.Printf("BOX2UNIT comp k=0x%X r4=0x%X r5=0x%X lr=0x%X dirD=0x%X b=%v a=%v c=%v d=%v res=%v D_despejada=%v\n",
+				r0, r4, r5, lr, r1-0x10, b, a, c, d, res, despejada)
 		}
 		if pc := m.Registros.R[15]; pc == 0x114AC && tramoVisto < 120 {
 			tramoVisto++

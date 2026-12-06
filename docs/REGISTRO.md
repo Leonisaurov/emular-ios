@@ -10662,3 +10662,36 @@
   destino para los tres k y despejar `D`, comparándolo con las filas de R1/R2
   para identificar de qué matriz sale y si la fórmula es la esperada por el
   algoritmo.
+
+### 2026-12-06 18:00 — CORRECCIÓN: VMLS y VNMLS escalares estaban intercambiados
+- Objetivo: seguir el bucle 0x1119A..0x111CE del banco aislado hasta la fuente
+  del punto y la profundidad inconsistentes.
+- Hallazgo (con valores medidos en la traza del bucle): en 0x111C0
+  `vmls.f32 s12, s10, s14` con `s12=-42.410248`, `s10=2.1480002` y
+  `s14=5.593178e-14` (producto ≈ 0), el emulador dejaba `s12=+42.410248`.
+  La implementación era `r = a*b - sd` («Vd = Vn*Vm - Vd»), que es la
+  semántica de **VNMLS**, no la de VMLS.
+- Corrección (ARM ARM): `VMLS: Vd = Vd - Vn*Vm` y
+  `VNMLS: Vd = -(Vd - Vn*Vm) = Vn*Vm - Vd`. Estaban intercambiadas; se
+  restauran. Se corrige la entrada anterior del registro que afirmaba lo
+  contrario. El fuzz diferencial se actualiza con la referencia correcta
+  (`vmls: d - a*b`, `vnmls: a*b - d`); VMLA/VNMLA/VNMUL ya eran correctas, y
+  VMLS.F64 tampoco estaba afectada.
+- Efecto medido 1 (banco aislado, entradas reales bola/suelo):
+  `profundidad=-11.70649 → -1.1795111` y
+  `punto=(85.4592,-33.52,-6.4945) → (1.278759,2.4440546,4.0324893)`, que cae
+  en la cara inferior de la bola (`6.1804895-2.148 = 4.0325`).
+- Efecto medido 2 (iPad, `IOS_BOLA_TRACE=1000000`): la bola deja de atravesar
+  el suelo. A 18 M: `rb=3.1440082,-0.008625875,6.4162827 v=63.943764,...
+  w=0,-0.53399104,...`; a 19 M: `rb=20.468967,-0.0652656,6.8911157`. Es decir,
+  queda sobre el suelo (techo 5.212 + radio ≈ 7.36) rodando en x, con `y≈0`,
+  en vez de caer a `-25286`.
+- Efecto medido 3 (v1.3, web): `met-bola` pasa de `-399482.38, 0,
+  -7424903` a `6.45, -0.04, 6.84`: la bola también queda sobre el suelo. El
+  recorte del framebuffer cambia (`2588/0xE673C89871C42649` →
+  `3525/0x1D9B27932BA9024C`) y sigue sin ser un oráculo estable.
+- Verificación: `go test -p 1 ./...` ok; `engine-check.mjs` y
+  `cdp-web-check.mjs` con `ok=true`.
+- Estado: HECHO. Siguiente vía: comprobar que la bola no se hunde con la
+  velocidad en x (63.9) y revisar los restantes `vmls/vnmls` vectoriales
+  (NEON) si aparecen.

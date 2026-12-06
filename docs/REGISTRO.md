@@ -12244,3 +12244,20 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-08 12:00: auditoría repetida (arm=313 thumb=194) y vhadd.u bloqueado por sombreado
+- Objetivo: reducir las formas NEON/VFP restantes.
+- Hecho 1: nueva auditoría diferencial tras las últimas familias:
+  `arm=313 thumb=194 dobles=173` (antes arm=333 thumb=211). Familias
+  restantes más frecuentes: vldr 175, vmov 26, vstr 20, vstmiaeq 16,
+  vhadd 15, vrintx 13, vaddl 12, vpmax 9, vnmla 9, vmla 8.
+- Hecho 2 (intento): para admitir `vhadd.u8` (0xF3412002) se excluyó el bit U
+  de la máscara (0xFE000F10) y se fijó `ConSigno` desde él. La decodificación
+  del .s sigue pasando sus pruebas, pero la palabra .u se decodifica como
+  `op=49` (otra regla la captura antes), así que el cambio no lograba nada y
+  se revirtió.
+- Pendiente de método: el número de op no es fiable a mano (el orden de las
+  constantes ha cambiado mucho); hace falta una herramienta que diga qué
+  regla casa, como ya se anotó.
+- Verificación: `go test ./cpu` ok tras el revert; árbol limpio.
+- Estado: PENDIENTE.

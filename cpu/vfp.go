@@ -159,6 +159,8 @@ const (
 	vfpProductoEnteroVector
 	vfpMlaEnteroVector
 	vfpMlsEnteroVector
+	// NEON A32: desplazamiento por registro (VSHL).
+	vfpDesplazaRegistroVector
 	vfpRestaEnteraVector
 	// NEON A32 entero con signo: vmax/vmin/vhadd/vhsub.
 	vfpMaxEnteroVector
@@ -1080,7 +1082,8 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 	case vfpMaxEnteroVector, vfpMinEnteroVector, vfpMediaSumaVector, vfpMediaRestaVector, vfpMediaRedondeadaVector,
 		vfpSumaSaturadaVector, vfpDiferenciaAbsolutaVector, vfpMaxSinSignoVector, vfpRestaSaturadaNaturalVector,
 		vfpMinSinSignoVector, vfpRestaSaturadaVector, vfpAcumulaDiferenciaAbsolutaVector,
-		vfpAndVector, vfpOrrVector, vfpEorVector, vfpBicVector, vfpComparaMayorIgualVector, vfpComparaMayorVector:
+		vfpAndVector, vfpOrrVector, vfpEorVector, vfpBicVector, vfpComparaMayorIgualVector, vfpComparaMayorVector,
+		vfpDesplazaRegistroVector:
 		// Operaciones enteras por carril. Con Q=1 (instr.Cuatro) se aplican a
 		// las dos mitades de 64 bits del registro cuádruple.
 		leerU64 := func(reg uint8) uint64 {
@@ -1164,6 +1167,20 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 					if ub > ua {
 						vr = int64(ub)
 					}
+				case vfpDesplazaRegistroVector:
+					// VSHL Dd, Dm, Dn: el dato es Vm y el desplazamiento
+					// (byte bajo con signo) es Vn. Derecha lógica.
+					n := int(int8((a >> desp) & 0xFF))
+					va := (b >> desp) & mascara
+					var r uint64
+					if n >= 0 {
+						if uint(n) < bits {
+							r = va << uint(n)
+						}
+					} else if uint(-n) < bits {
+						r = va >> uint(-n)
+					}
+					vr = int64(r & mascara)
 				case vfpRestaSaturadaNaturalVector:
 					ua, ub := (a>>desp)&mascara, (b>>desp)&mascara
 					if ua > ub {
@@ -1993,6 +2010,13 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 			op = vfpMlsEnteroVector
 		}
 		instr, ok := nueva(op)
+		instr.Ancho = uint8(1 << tamano)
+		return instr, ok
+	case palabra&0xFE800F10 == 0xF2000400:
+		// vshl por registro: tamaño en [21:20] (3 = 64 bits). El dato es Vm
+		// y la cantidad, con signo, el byte bajo de Vn.
+		tamano := (palabra >> 20) & 0x3
+		instr, ok := nueva(vfpDesplazaRegistroVector)
 		instr.Ancho = uint8(1 << tamano)
 		return instr, ok
 	case palabra&0xFF800F50 == 0xF2000810:

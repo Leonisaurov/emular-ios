@@ -346,6 +346,11 @@
   el operando (el clamp a min/max no veía el wrap de `int64`). Auditoría
   88 → 86; gates en verde.
 
+- **Actualización 2026-12-08 (VSHL por registro)**: desplazamiento por carril
+  con la cantidad, con signo, en el byte bajo de `Vn` y el dato en `Vm`;
+  positiva a la izquierda, negativa a la derecha lógica. Auditoría 86 → 85;
+  gates en verde.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -12958,4 +12963,20 @@
   `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
   framebuffer idénticos a la referencia del perfil iPad
   (`365038/0x98E60504B3D8CFA3`).
+- Estado: HECHO.
+
+### 2026-12-09 10:10: VSHL por registro
+- Objetivo: modelar la siguiente familia válida del listado.
+- Hecho: regla `0xFE800F10 == 0xF2000400` (tamaño en [21:20], U y Q variables;
+  `vshl.s` y `.u` comparten el desplazamiento de bits). El dato es `Vm` y la
+  cantidad, con signo, el byte bajo de `Vn` (capstone: `0xF2010402 vshl.s8
+  d0, d2, d1`). Nueva suboperación `vfpDesplazaRegistroVector` en el camino
+  por carril: positiva → izquierda, negativa → derecha lógica, cantidad ≥
+  ancho → 0.
+- Pruebas (`cpu/neon_shift_test.go`): +1 sobre 01 02 03 04 → 0x08060402;
+  −1 → 0x02010100; 8 → 0.
+- Auditoría NEON/VFP: `total=86` → **`total=85`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
+  framebuffer idénticos a la referencia (`365038/0x98E60504B3D8CFA3`).
 - Estado: HECHO.

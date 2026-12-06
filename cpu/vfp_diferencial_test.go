@@ -16,7 +16,7 @@ func ejecutarVFPBits(instr Instruccion, vf [64]uint32) [64]uint32 {
 	memoria := core.NuevaMemoriaPlana(0x10, eventos)
 	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
 	i.VF = vf
-	i.ejecutarVFP(instr, 0)
+	i.ejecutarVFP(&instr, 0)
 	return i.VF
 }
 

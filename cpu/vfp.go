@@ -577,7 +577,7 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	return Instruccion{}, false
 }
 
-func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
+func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 	sd := instr.Rd
 	valor := func(reg uint8) float32 {
 		if reg >= uint8(len(i.VF)) {

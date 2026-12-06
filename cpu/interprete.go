@@ -163,29 +163,33 @@ func (i *Interpretador) Paso() error {
 	if i.Thumb {
 		clave |= 0x80000000
 	}
-	var instruccion Instruccion
-	cached := false
+	// Se ejecuta directamente la instrucción de la caché (sin copiarla al
+	// marco): sólo el caso raro de IT con banderas implícitas necesita una
+	// copia, que se hace más abajo.
+	var local Instruccion
+	instr := &local
 	if len(i.cache) > 0 {
 		slot := (base >> 1) & uint32(len(i.cache)-1)
 		if i.cache[slot].clave == clave {
-			instruccion, cached = i.cache[slot].instruccion, true
+			instr = &i.cache[slot].instruccion
+		} else {
+			dec := Decodificador{Thumb: i.Thumb}
+			local = dec.Decodificar(palabra)
+			if local.Valida {
+				i.cache[slot] = instruccionCache{clave: clave, instruccion: local}
+			}
 		}
+	} else {
+		dec := Decodificador{Thumb: i.Thumb}
+		local = dec.Decodificar(palabra)
 	}
-	if !cached {
-		decodificador := Decodificador{Thumb: i.Thumb}
-		instruccion = decodificador.Decodificar(palabra)
-		if len(i.cache) > 0 && instruccion.Valida {
-			slot := (base >> 1) & uint32(len(i.cache)-1)
-			i.cache[slot] = instruccionCache{clave: clave, instruccion: instruccion}
-		}
-	}
-	if !instruccion.Valida {
-		i.emitir("no-implementado", instruccion.Motivo)
+	if !instr.Valida {
+		i.emitir("no-implementado", instr.Motivo)
 		if i.Thumb {
-			i.pcTrasPaso = base + instruccion.Tamano
+			i.pcTrasPaso = base + instr.Tamano
 			i.hayTrasPaso = true
 		}
-		i.avanzarDesde(base, instruccion.Tamano)
+		i.avanzarDesde(base, instr.Tamano)
 		return ErrNoImplementado
 	}
 
@@ -199,14 +203,14 @@ func (i *Interpretador) Paso() error {
 			// y saltaba instrucciones reales dentro de sio2SoundBufferGenId).
 			i.Registros.CPSR = escribirEstadoIT(i.Registros.CPSR, 0)
 		}
-		i.pcTrasPaso = base + instruccion.Tamano
+		i.pcTrasPaso = base + instr.Tamano
 		i.hayTrasPaso = true
 		estadoIT := leerEstadoIT(i.Registros.CPSR)
 		if mediaPalabra&0xFF00 == 0xBF00 && mediaPalabra&0xF != 0 && estadoIT == 0 {
 			condicion := uint8(mediaPalabra>>4) & 0xF
 			if condicion < 0xE {
 				i.Registros.CPSR = escribirEstadoIT(i.Registros.CPSR, condicion<<4|uint8(mediaPalabra&0xF))
-				i.avanzarDesde(base, instruccion.Tamano)
+				i.avanzarDesde(base, instr.Tamano)
 				return nil
 			}
 		}
@@ -215,7 +219,7 @@ func (i *Interpretador) Paso() error {
 			ultimaIT = estadoIT&0x7 == 0
 			i.Registros.CPSR = escribirEstadoIT(i.Registros.CPSR, avanzarEstadoIT(estadoIT))
 			if !cumpleCondicion(estadoIT>>4, i.Registros.CPSR) {
-				i.avanzarDesde(base, instruccion.Tamano)
+				i.avanzarDesde(base, instr.Tamano)
 				return nil
 			}
 		}
@@ -223,20 +227,24 @@ func (i *Interpretador) Paso() error {
 		// (como RSBS T1) no deben hacerlo en instrucciones intermedias del
 		// bloque. En el IPA, `ITT LT; rsblt r4,r4,#0; strlt ...; blt ...`
 		// usa las banderas originales para mantener el modo raw de inflate.
-		if enIT && !ultimaIT && instruccion.ActualizarFlags {
-			switch instruccion.Operacion {
+		if enIT && !ultimaIT && instr.ActualizarFlags {
+			switch instr.Operacion {
 			case OperacionCMP, OperacionCMN, OperacionTST, OperacionTEQ:
 				// Comparaciones y pruebas conservan su semántica de banderas.
 			default:
-				instruccion.ActualizarFlags = false
+				// La instrucción puede venir de la caché: se copia antes de
+				// cambiar el flag para no corromper la entrada cacheada.
+				copia := *instr
+				copia.ActualizarFlags = false
+				instr = &copia
 			}
 		}
 	}
 
 	// En A32 la condición se evalúa antes de ejecutar. En Thumb solo B<cond>
 	// es condicional; el resto de instrucciones llevan condición AL.
-	if !i.Thumb && !cumpleCondicion(instruccion.Condicion, i.Registros.CPSR) {
-		i.avanzarDesde(base, instruccion.Tamano)
+	if !i.Thumb && !cumpleCondicion(instr.Condicion, i.Registros.CPSR) {
+		i.avanzarDesde(base, instr.Tamano)
 		return nil
 	}
 	pcOperando := base + 8
@@ -244,59 +252,59 @@ func (i *Interpretador) Paso() error {
 		pcOperando = base + 4
 	}
 
-	switch instruccion.Operacion {
+	switch instr.Operacion {
 	case OperacionNOP:
 		// Sin efecto: el avance secuencial al final del paso basta.
 	case OperacionMOV, OperacionADD, OperacionSUB, OperacionAND, OperacionORR,
 		OperacionEOR, OperacionBIC, OperacionMVN, OperacionADC, OperacionSBC,
 		OperacionRSB, OperacionRSC, OperacionCMN, OperacionTST, OperacionTEQ:
-		i.ejecutarDatos(instruccion, pcOperando)
+		i.ejecutarDatos(instr, pcOperando)
 		// TST/TEQ/CMN usan Rd=15 como marcador de "sólo banderas"; en ese
 		// caso no hay salto y el avance secuencial sí debe aplicarse.
-		if instruccion.Rd == 15 && instruccion.Operacion != OperacionTST &&
-			instruccion.Operacion != OperacionTEQ && instruccion.Operacion != OperacionCMN {
+		if instr.Rd == 15 && instr.Operacion != OperacionTST &&
+			instr.Operacion != OperacionTEQ && instr.Operacion != OperacionCMN {
 			// ADD/MOV a PC son tablas de saltos: el propio ejecutor fijó
 			// el PC y el avance secuencial lo sobrescribiría.
 			return nil
 		}
 	case OperacionCMP:
-		i.ejecutarComparacion(instruccion, pcOperando)
+		i.ejecutarComparacion(instr, pcOperando)
 	case OperacionMUL, OperacionMLA:
-		i.ejecutarMultiplicacion(instruccion, pcOperando)
+		i.ejecutarMultiplicacion(instr, pcOperando)
 	case OperacionMULL:
-		i.ejecutarMultiplicacionLarga(instruccion)
+		i.ejecutarMultiplicacionLarga(instr)
 	case OperacionB, OperacionBL:
-		if i.Thumb && instruccion.Condicion != 0xE && !cumpleCondicion(instruccion.Condicion, i.Registros.CPSR) {
+		if i.Thumb && instr.Condicion != 0xE && !cumpleCondicion(instr.Condicion, i.Registros.CPSR) {
 			break // B<cond> no tomado: cae al avance normal del PC
 		}
-		if instruccion.Operacion == OperacionBL {
+		if instr.Operacion == OperacionBL {
 			i.PilaLR = append(i.PilaLR, i.Registros.R[14])
 			// Un BL propio sobrescribe LR: ya no hay una entrada BLX pendiente.
 			i.PorBLX = false
 		}
-		i.ejecutarSalto(instruccion, base, pcOperando)
+		i.ejecutarSalto(instr, base, pcOperando)
 		return nil
 	case OperacionBX:
 		// BX con registro distinto de LR puede ser una llamada de cola a una
 		// trampolina dyld. `bx lr` es un retorno ordinario y NO debe marcar
 		// entrada BLX: si lo hiciera, el próximo SVC sobrescribiría LR con
 		// la dirección de salida en vez de retornar al llamador real.
-		if instruccion.Rm != 14 {
+		if instr.Rm != 14 {
 			i.LRPrevio = i.Registros.R[14]
 			i.PorBLX = true
 			i.PorTail = true
 		}
-		i.ejecutarBX(instruccion, pcOperando)
+		i.ejecutarBX(instr, pcOperando)
 		return nil
 	case OperacionBLX:
-		if instruccion.Tipo == OperandoInmediato {
+		if instr.Tipo == OperandoInmediato {
 			// BLX inmediato: T2 cambia a Thumb, la forma ARM (0xF000C000)
 			// cambia a A32 con destino alineado a palabra.
-			destino := uint32(int32(pcOperando) + instruccion.Desplazamiento)
+			destino := uint32(int32(pcOperando) + instr.Desplazamiento)
 			thumb := true
-			if instruccion.DestinoARM {
+			if instr.DestinoARM {
 				// ARM ARM: la base es PC = dirección+4, alineada a palabra.
-				destino = uint32(int32((base+4)&^uint32(3)) + instruccion.Desplazamiento)
+				destino = uint32(int32((base+4)&^uint32(3)) + instr.Desplazamiento)
 				thumb = false
 			}
 			if depurarGL {
@@ -313,8 +321,8 @@ func (i *Interpretador) Paso() error {
 				i.PorTail = false
 			}
 			i.PilaLR = append(i.PilaLR, i.Registros.R[14])
-			retorno := base + instruccion.Tamano
-			if instruccion.DestinoARM {
+			retorno := base + instr.Tamano
+			if instr.DestinoARM {
 				retorno |= 1 // el llamador está en Thumb: BX LR debe volver a Thumb
 			}
 			i.Registros.R[14] = retorno
@@ -322,7 +330,7 @@ func (i *Interpretador) Paso() error {
 			i.Registros.R[15] = destino
 			return nil
 		}
-		dir := i.leerRegistro(instruccion.Rm, pcOperando)
+		dir := i.leerRegistro(instr.Rm, pcOperando)
 		if !i.PorTail {
 			i.LRBase = i.Registros.R[14]
 		}
@@ -330,7 +338,7 @@ func (i *Interpretador) Paso() error {
 		i.PilaLR = append(i.PilaLR, i.Registros.R[14])
 		i.PorBLX = true
 		i.PorTail = false
-		retorno := base + instruccion.Tamano
+		retorno := base + instr.Tamano
 		if i.Thumb {
 			// BLX con registro desde Thumb: LR debe conservar el bit 0 para
 			// que `bx lr` del callee vuelva a Thumb. Sin él el retorno de
@@ -342,24 +350,24 @@ func (i *Interpretador) Paso() error {
 		i.Registros.R[15] = dir &^ 1
 		return nil
 	case OperacionCBZ, OperacionCBNZ:
-		esCero := i.Registros.R[instruccion.Rt] == 0
-		if (instruccion.Operacion == OperacionCBZ && esCero) ||
-			(instruccion.Operacion == OperacionCBNZ && !esCero) {
+		esCero := i.Registros.R[instr.Rt] == 0
+		if (instr.Operacion == OperacionCBZ && esCero) ||
+			(instr.Operacion == OperacionCBNZ && !esCero) {
 			// ARM ARM CBZ/CBNZ: PC base = dirección + 4.
-			i.Registros.R[15] = uint32(int32(base+4) + instruccion.Desplazamiento)
+			i.Registros.R[15] = uint32(int32(base+4) + instr.Desplazamiento)
 			return nil
 		}
 	case OperacionTBB, OperacionTBH:
-		indice := i.Registros.R[instruccion.Rm]
+		indice := i.Registros.R[instr.Rm]
 		// Con Rn=PC la tabla NO empieza en la dirección de la instrucción
 		// sino en PC+4 (pcOperando). Usar R[15] leía la segunda media
 		// palabra de la propia TBH como si fuera una entrada.
-		tabla := i.Registros.R[instruccion.Rn]
-		if i.Thumb && instruccion.Rn == 15 {
+		tabla := i.Registros.R[instr.Rn]
+		if i.Thumb && instr.Rn == 15 {
 			tabla = pcOperando
 		}
 		var valor uint32
-		if instruccion.Operacion == OperacionTBB {
+		if instr.Operacion == OperacionTBB {
 			valor = uint32(i.Memoria.Leer8(tabla + indice))
 		} else {
 			valor = uint32(i.Memoria.Leer16(tabla + 2*indice))
@@ -367,11 +375,11 @@ func (i *Interpretador) Paso() error {
 		i.Registros.R[15] = pcOperando + 2*valor
 		return nil
 	case OperacionLDR, OperacionSTR, OperacionLDRB, OperacionSTRB, OperacionLDRH, OperacionSTRH, OperacionLDRSB, OperacionLDRSH, OperacionLDRD, OperacionSTRD:
-		if err := i.ejecutarMemoria(instruccion, pcOperando); err != nil {
-			i.avanzarDesde(base, instruccion.Tamano)
+		if err := i.ejecutarMemoria(instr, pcOperando); err != nil {
+			i.avanzarDesde(base, instr.Tamano)
 			return err
 		}
-		if instruccion.Operacion == OperacionLDR && instruccion.Rd == 15 {
+		if instr.Operacion == OperacionLDR && instr.Rd == 15 {
 			// LDR PC con bit 0 puesto cambia a Thumb (como BX).
 			if i.Registros.R[15]&1 != 0 {
 				i.Thumb = true
@@ -386,54 +394,54 @@ func (i *Interpretador) Paso() error {
 			return nil // la propia carga fijó el PC
 		}
 	case OperacionMOVW:
-		i.Registros.R[instruccion.Rd] = instruccion.Inmediato
+		i.Registros.R[instr.Rd] = instr.Inmediato
 	case OperacionMOVT:
-		i.Registros.R[instruccion.Rd] = (i.Registros.R[instruccion.Rd] & 0xFFFF) | (instruccion.Inmediato << 16)
+		i.Registros.R[instr.Rd] = (i.Registros.R[instr.Rd] & 0xFFFF) | (instr.Inmediato << 16)
 	case OperacionMRS:
-		i.Registros.R[instruccion.Rd] = i.Registros.CPSR
+		i.Registros.R[instr.Rd] = i.Registros.CPSR
 	case OperacionMSR:
-		i.escribirCPSR(instruccion.CampoCPSR, i.Registros.R[instruccion.Rm])
+		i.escribirCPSR(instr.CampoCPSR, i.Registros.R[instr.Rm])
 	case OperacionLDM, OperacionSTM, OperacionPUSH, OperacionPOP:
-		if err := i.ejecutarBloque(instruccion, pcOperando); err != nil {
-			i.avanzarDesde(base, instruccion.Tamano)
+		if err := i.ejecutarBloque(instr, pcOperando); err != nil {
+			i.avanzarDesde(base, instr.Tamano)
 			return err
 		}
-		if (instruccion.Operacion == OperacionPOP || instruccion.Operacion == OperacionLDM) &&
-			instruccion.RLista&(1<<15) != 0 {
+		if (instr.Operacion == OperacionPOP || instr.Operacion == OperacionLDM) &&
+			instr.RLista&(1<<15) != 0 {
 			return nil // la propia pila fijó el PC
 		}
 	case OperacionExtender:
-		valor := ror32(i.Registros.R[instruccion.Rm], uint(instruccion.Inmediato))
-		if instruccion.Ancho == 1 {
+		valor := ror32(i.Registros.R[instr.Rm], uint(instr.Inmediato))
+		if instr.Ancho == 1 {
 			valor &= 0xFF
-			if instruccion.ConSigno && valor&0x80 != 0 {
+			if instr.ConSigno && valor&0x80 != 0 {
 				valor |= 0xFFFFFF00
 			}
 		} else {
 			valor &= 0xFFFF
-			if instruccion.ConSigno && valor&0x8000 != 0 {
+			if instr.ConSigno && valor&0x8000 != 0 {
 				valor |= 0xFFFF0000
 			}
 		}
-		if instruccion.Tipo == OperandoRegistro {
-			valor += i.Registros.R[instruccion.Rn]
+		if instr.Tipo == OperandoRegistro {
+			valor += i.Registros.R[instr.Rn]
 		}
-		i.Registros.R[instruccion.Rd] = valor
+		i.Registros.R[instr.Rd] = valor
 	case OperacionVFPPila:
 		// VPUSH/VPOP guarda y restaura de verdad el banco VFP: d8-d15
 		// (s16-s31) son callee-saved en AAPCS. Mover sólo SP dejaba que
 		// stepSimulation sobrescribiera s16, donde sio2PhysicRender guarda
 		// el dt, y los subpasos 2 y 3 recibían 0.
 		sp := i.Registros.R[13]
-		n := uint32(instruccion.Rm)
+		n := uint32(instr.Rm)
 		dir := sp
-		if instruccion.ConSigno {
+		if instr.ConSigno {
 			dir = sp - n*8
 		}
 		if uint64(dir)+uint64(n)*8 <= uint64(i.Memoria.Tamano()) {
 			for k := uint32(0); k < n; k++ {
-				d := uint32(instruccion.Rn) + k
-				if instruccion.ConSigno {
+				d := uint32(instr.Rn) + k
+				if instr.ConSigno {
 					i.Memoria.Escribir32(dir+k*8, i.VF[d*2])
 					i.Memoria.Escribir32(dir+k*8+4, i.VF[d*2+1])
 				} else {
@@ -442,10 +450,10 @@ func (i *Interpretador) Paso() error {
 				}
 			}
 		}
-		i.Registros.R[13] = uint32(int32(sp) + int32(instruccion.Desplazamiento))
-		i.emitir("cpu", fmt.Sprintf("vfp pila %+d bytes", instruccion.Desplazamiento))
+		i.Registros.R[13] = uint32(int32(sp) + int32(instr.Desplazamiento))
+		i.emitir("cpu", fmt.Sprintf("vfp pila %+d bytes", instr.Desplazamiento))
 	case OperacionVFP:
-		i.ejecutarVFP(instruccion, pcOperando)
+		i.ejecutarVFP(instr, pcOperando)
 	case OperacionCoproc:
 		// MCR/MRC/CDP: mantenimiento de caché/MMU. El emulador no modela
 		// cachés físicas; se registra como evento observable y se continúa.
@@ -460,14 +468,14 @@ func (i *Interpretador) Paso() error {
 			if !coprocsVistos[palabra] {
 				coprocsVistos[palabra] = true
 				fmt.Fprintf(os.Stderr, "COPROC pc=0x%X p%d thumb=%v palabra=0x%08X\n",
-					dir, instruccion.Inmediato, i.Thumb, palabra)
+					dir, instr.Inmediato, i.Thumb, palabra)
 			}
 		}
-		i.emitir("cpu", fmt.Sprintf("coprocesador p%d", instruccion.Inmediato))
+		i.emitir("cpu", fmt.Sprintf("coprocesador p%d", instr.Inmediato))
 	case OperacionSVC:
-		i.emitir("hle", textoSVC(instruccion.Inmediato))
+		i.emitir("hle", textoSVC(instr.Inmediato))
 		if i.AlSVC != nil {
-			i.AlSVC(instruccion.Inmediato)
+			i.AlSVC(instr.Inmediato)
 		}
 		if i.SaltoSVC != 0 {
 			// Un proveedor HLE puede ceder el control a una implementación
@@ -479,7 +487,7 @@ func (i *Interpretador) Paso() error {
 		}
 	}
 
-	i.avanzarDesde(base, instruccion.Tamano)
+	i.avanzarDesde(base, instr.Tamano)
 	if depurarGL && i.Registros.R[15] > 0xAC000 {
 		fmt.Fprintf(os.Stderr, "salto fuera de texto: desde 0x%X op=0x%X a 0x%X thumb=%v\n",
 			base, palabra, i.Registros.R[15], i.Thumb)
@@ -509,7 +517,7 @@ func avanzarEstadoIT(estado uint8) uint8 {
 
 // ejecutarDatos cubre MOV, MVN, aritmética, lógicas y comparaciones. Escribe
 // el destino salvo en TST/TEQ/CMN, que solo actualizan banderas.
-func (i *Interpretador) ejecutarDatos(instr Instruccion, pcOperando uint32) {
+func (i *Interpretador) ejecutarDatos(instr *Instruccion, pcOperando uint32) {
 	soloFlags := instr.Operacion == OperacionTST || instr.Operacion == OperacionTEQ || instr.Operacion == OperacionCMN
 
 	var a uint32
@@ -595,13 +603,13 @@ func (i *Interpretador) ejecutarDatos(instr Instruccion, pcOperando uint32) {
 	}
 }
 
-func (i *Interpretador) ejecutarComparacion(instr Instruccion, pcOperando uint32) {
+func (i *Interpretador) ejecutarComparacion(instr *Instruccion, pcOperando uint32) {
 	a := i.leerRegistro(instr.Rn, pcOperando)
 	b, _ := i.operando2(instr, pcOperando)
 	i.actualizarResta(a, b, a-b)
 }
 
-func (i *Interpretador) ejecutarMultiplicacion(instr Instruccion, _ uint32) {
+func (i *Interpretador) ejecutarMultiplicacion(instr *Instruccion, _ uint32) {
 	valor := i.Registros.R[instr.Rm] * i.Registros.R[instr.Rs]
 	if instr.Operacion == OperacionMLA {
 		valor += i.Registros.R[instr.Ra]
@@ -615,7 +623,7 @@ func (i *Interpretador) ejecutarMultiplicacion(instr Instruccion, _ uint32) {
 // ejecutarMultiplicacionLarga cubre SMULL/UMULL/SMLAL/UMLAL. La secuencia
 // `smull + asr + sub` es el patrón que usa el compilador para dividir por
 // constantes; sin la mitad alta correcta el cociente sale enorme.
-func (i *Interpretador) ejecutarMultiplicacionLarga(instr Instruccion) {
+func (i *Interpretador) ejecutarMultiplicacionLarga(instr *Instruccion) {
 	var producto uint64
 	if instr.CampoCPSR&1 != 0 {
 		producto = uint64(i.Registros.R[instr.Rm]) * uint64(i.Registros.R[instr.Rs])
@@ -632,7 +640,7 @@ func (i *Interpretador) ejecutarMultiplicacionLarga(instr Instruccion) {
 	}
 }
 
-func (i *Interpretador) ejecutarSalto(instr Instruccion, base, pcOperando uint32) {
+func (i *Interpretador) ejecutarSalto(instr *Instruccion, base, pcOperando uint32) {
 	if instr.Operacion == OperacionBL {
 		if i.Thumb && instr.SegundoHalfword {
 			i.Registros.R[14] = (base + instr.Tamano) | 1 // dirección siguiente, en Thumb
@@ -647,7 +655,7 @@ func (i *Interpretador) ejecutarSalto(instr Instruccion, base, pcOperando uint32
 	i.Registros.R[15] = uint32(int32(pcOperando) + instr.Desplazamiento)
 }
 
-func (i *Interpretador) ejecutarBX(instr Instruccion, pcOperando uint32) {
+func (i *Interpretador) ejecutarBX(instr *Instruccion, pcOperando uint32) {
 	dir := i.leerRegistro(instr.Rm, pcOperando)
 	if depurarGL {
 		fmt.Fprintf(os.Stderr, "BX desde 0x%X a 0x%X thumb=%v\n", i.Registros.R[15], dir, dir&1 != 0)
@@ -656,7 +664,7 @@ func (i *Interpretador) ejecutarBX(instr Instruccion, pcOperando uint32) {
 	i.Registros.R[15] = dir &^ 1
 }
 
-func (i *Interpretador) ejecutarMemoria(instr Instruccion, pcOperando uint32) error {
+func (i *Interpretador) ejecutarMemoria(instr *Instruccion, pcOperando uint32) error {
 	direccionBase := i.leerRegistro(instr.Rn, pcOperando)
 	if i.Thumb && instr.Rn == 15 && !instr.OffsetRegistro {
 		direccionBase &^= 3 // LDR literal: PC alineado a palabra
@@ -775,7 +783,7 @@ func (i *Interpretador) escribirCPSR(campo uint8, valor uint32) {
 	i.Registros.CPSR = (i.Registros.CPSR &^ mascara) | (valor & mascara)
 }
 
-func (i *Interpretador) ejecutarBloque(instr Instruccion, _ uint32) error {
+func (i *Interpretador) ejecutarBloque(instr *Instruccion, _ uint32) error {
 	base := i.Registros.R[instr.Rn]
 	contar := 0
 	for reg := 0; reg < 16; reg++ {
@@ -862,7 +870,7 @@ func (i *Interpretador) ejecutarBloque(instr Instruccion, _ uint32) error {
 }
 
 // operando2 devuelve el segundo operando y el carry que sale del desplazador.
-func (i *Interpretador) operando2(instr Instruccion, pcOperando uint32) (uint32, uint32) {
+func (i *Interpretador) operando2(instr *Instruccion, pcOperando uint32) (uint32, uint32) {
 	if instr.Tipo == OperandoInmediato {
 		carry := i.carryComoUint()
 		if instr.Rotacion != 0 {

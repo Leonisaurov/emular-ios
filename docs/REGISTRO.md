@@ -272,6 +272,12 @@
   bajó a 56 bytes. 100 M pasos: CPU de usuario mediana 6,36 s → 5,63 s
   (−11,5 %), equivalencia exacta de traza y framebuffer.
 
+- **Actualización 2026-12-08 (tercera pasada de rendimiento)**: `Paso`
+  ejecuta por puntero la instrucción de la caché (copia sólo en el caso raro
+  de IT con banderas implícitas) y los ejecutores reciben `*Instruccion`.
+  100 M pasos: mediana 5,31 s → 5,09 s (−4,1 %), equivalencia exacta de traza
+  y framebuffer.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -12515,3 +12521,25 @@
 - Estado: HECHO. Siguiente vía: el perfil queda repartido entre el intérprete
   (switch y copia de `Instruccion`) y el HLE de dibujo; el siguiente paso
   grande sería ejecución por bloques básicos, que exige una decisión D5.
+
+### 2026-12-08 21:20: ejecución por puntero desde la caché de decodificación (−4,1 % de CPU)
+- Objetivo: quitar la copia de `Instruccion` en cada paso.
+- Hecho: `Paso` usa `instr := &i.cache[slot].instruccion` al acertar la caché y
+  decodifica en una local sólo al fallar; los diez ejecutores
+  (`ejecutarDatos`, `ejecutarComparacion`, `ejecutarMultiplicacion`,
+  `ejecutarMultiplicacionLarga`, `ejecutarSalto`, `ejecutarBX`,
+  `ejecutarMemoria`, `ejecutarBloque`, `operando2`, `ejecutarVFP`) reciben
+  `*Instruccion`. El único punto que mutaba el operando (IT con banderas
+  implícitas) hace una copia explícita antes de cambiar `ActualizarFlags`,
+  así que la entrada cacheada nunca se corrompe.
+- Comando: `/usr/bin/time -f 'user=%U' tcr -r 16M -c 2 -H 256M -m 512M -s 2G
+  env IOS_VFP_DOUBLE=1 ./build/ipaejecutar.base|new
+  web/ipa-ref/mm3freeipad.ipa 100000000 > /dev/null`, intercalado.
+- Salida: base (150ce7e) `user=5.46`, `user=5.21`, `user=5.31` (mediana
+  5,31 s); nuevo `user=5.01`, `user=5.09`, `user=5.23` (mediana 5,09 s)
+  → **−4,1 %**; las tres parejas mejoraron.
+- Equivalencia: `diff` vacío con la referencia de `^BXT|^framebuffer` a 20 M;
+  `framebuffer pixeles=80283 trama=0x571FBEDFF6649D35`.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true`.
+- Estado: HECHO.

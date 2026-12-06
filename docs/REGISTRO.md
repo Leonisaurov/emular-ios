@@ -12854,3 +12854,24 @@
 - Estado: HECHO. Nota: el resto del listado es mayormente codificación
   inválida o datos (vldm/vstm con imm8 fuera del banco, vmov.f32 con el
   nibble alto 0xF), así que la cola ISA ya no aporta compatibilidad real.
+
+### 2026-12-09 06:40: el viewport 0×0 era de ES1Renderer, no de EAGLView; bounds publicado
+- Objetivo: publicar bounds.size donde la app lo lee y medir el viewport.
+- Corrección de diagnóstico: en 0x63D0, `r4=0x40B17D0` es **ES1Renderer**
+  (`Instancias[r4]="ES1Renderer"`), no EAGLView: `_VistaObjeto` (la vista) es
+  0x40B17CC. Por tanto +8/+0xC son el tamaño del framebuffer del renderer.
+- Hecho 1: al crear la instancia ES1Renderer (HLE alloc) se escribe el perfil
+  de pantalla como float32 en +8/+0xC.
+- Hecho 2: `setFrame:/initWithFrame:` publica además `bounds.size` en +8/+0xC
+  de las instancias EAGLView (comportamiento fiel de UIKit); ocurre después
+  del viewport y no lo afecta.
+- Medido: `GLVIEWPORT paso=313005 args=0,0,1134559232,1139802112` =
+  **0,0,320.0,480.0** (antes `0,0,0,0`); al final `PANTALLA frame=0x0
+  viewport=320x480`. La app calcula ya su viewport.
+- Sin cambio de render: traza `BXT` y framebuffer idénticos
+  (`80283/0x571FBEDFF6649D35`); `go test -p 1 ./...` ok; `make build-js`;
+  `engine-check` `"ok": true`; `cdp-web-check` `"ok": true` (88426 px).
+- Decisión pendiente del usuario: el perfil emulado es 320×480 (iPhone) y para
+  este IPA de iPad el tamaño real sería 768×1024 (o 1024×768). Cambiarlo es
+  una decisión de perfil de dispositivo, no una corrección automática.
+- Estado: HECHO el diagnóstico y la publicación fiel; el perfil queda a decisión.

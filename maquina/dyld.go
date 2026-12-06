@@ -654,6 +654,13 @@ func (m *Maquina) Llamar(simbolo string) error {
 			if m.HLE.Vista != "" && clase == m.HLE.Vista {
 				m.HLE.VistaObjeto = objeto
 			}
+			if clase == "ES1Renderer" {
+				// El renderer guarda el tamaño del framebuffer en +8/+0xC
+				// como float32; la app los lee en sio2WindowUpdateViewport
+				// para fijar glViewport (antes recibía ceros).
+				m.Memoria.Escribir32(objeto+8, math.Float32bits(float32(m.HLE.Ancho)))
+				m.Memoria.Escribir32(objeto+0xC, math.Float32bits(float32(m.HLE.Alto)))
+			}
 			m.HLE.Objetos = append(m.HLE.Objetos, objeto)
 			m.Registros.R[0] = objeto
 		case "bounds", "frame":
@@ -690,16 +697,21 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Memoria.Escribir32(receptor+0x2C, uint32(ancho))
 				m.Memoria.Escribir32(receptor+0x30, uint32(alto))
 				// UIKit propaga el frame de la vista (EAGLView) a sus ivars;
-				// la app lee width/height de esa instancia en +0x2C/+0x30.
+				// la app lee width/height de esa instancia en +0x2C/+0x30 y,
+				// como bounds.size, en +8/+0xC (float32).
+				publicar := func(instancia uint32) {
+					m.Memoria.Escribir32(instancia+0x2C, uint32(ancho))
+					m.Memoria.Escribir32(instancia+0x30, uint32(alto))
+					m.Memoria.Escribir32(instancia+8, math.Float32bits(ancho))
+					m.Memoria.Escribir32(instancia+0xC, math.Float32bits(alto))
+				}
 				for instancia, clase := range m.HLE.Instancias {
 					if clase == "EAGLView" {
-						m.Memoria.Escribir32(instancia+0x2C, uint32(ancho))
-						m.Memoria.Escribir32(instancia+0x30, uint32(alto))
+						publicar(instancia)
 					}
 				}
 				if m.HLE.VistaObjeto != 0 {
-					m.Memoria.Escribir32(m.HLE.VistaObjeto+0x2C, uint32(ancho))
-					m.Memoria.Escribir32(m.HLE.VistaObjeto+0x30, uint32(alto))
+					publicar(m.HLE.VistaObjeto)
 				}
 			}
 			m.Registros.R[0] = receptor

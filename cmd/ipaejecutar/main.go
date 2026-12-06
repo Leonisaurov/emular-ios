@@ -502,8 +502,9 @@ func main() {
 			ivarVistos++
 			fp, r8, r4 := m.Registros.R[11], m.Registros.R[8], m.Registros.R[4]
 			off1, off2 := m.Memoria.Leer32(fp), m.Memoria.Leer32(r8)
-			fmt.Printf("IVARS paso=%d vista=0x%X fp=0x%X off1=%d [vista+off1]=%v r8=0x%X off2=%d [vista+off2]=%v\n",
-				i, r4, fp, off1, math.Float32frombits(m.Memoria.Leer32(r4+off1)),
+			fmt.Printf("IVARS paso=%d vista=0x%X clase=%q vistaObjeto=0x%X instancias=%d fp=0x%X off1=%d [vista+off1]=%v r8=0x%X off2=%d [vista+off2]=%v\n",
+				i, r4, m.HLE.Instancias[r4], m.HLE.VistaObjeto, len(m.HLE.Instancias),
+				fp, off1, math.Float32frombits(m.Memoria.Leer32(r4+off1)),
 				r8, off2, math.Float32frombits(m.Memoria.Leer32(r4+off2)))
 			if os.Getenv("IOS_VIEWPORT_FIX") != "" {
 				m.Memoria.Escribir32(r4+off1, math.Float32bits(320))

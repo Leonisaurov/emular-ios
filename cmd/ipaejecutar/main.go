@@ -104,6 +104,7 @@ var (
 	objFlag800       = map[uint32][2]int{}
 	objetosVistos    = map[string]int{}
 	objetosCampos    = map[uint32][2]uint32{}
+	objTransVistos   int
 	objetosTriang    = map[string]int{}
 	objetoClaveAnt   string
 	objetoTriPrev    int
@@ -774,6 +775,18 @@ func main() {
 			if _, ya := objetosCampos[o]; !ya {
 				// +0x48: distancia de cull; +0x6C: flags que exige el render.
 				objetosCampos[o] = [2]uint32{m.Memoria.Leer32(o + 0x48), m.Memoria.Leer32(o + 0x6C)}
+				if objTransVistos < 25 {
+					if tr := m.Memoria.Leer32(o + 0x10C); tr != 0 {
+						if d := m.Memoria.Leer32(tr); d != 0 {
+							objTransVistos++
+							f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+							fmt.Printf("OBJTRANS paso=%d obj=0x%X loc=%v,%v,%v m=%v,%v,%v,%v,%v,%v,%v,%v,%v\n",
+								i, o, f(d), f(d+4), f(d+8),
+								f(d+0x10), f(d+0x14), f(d+0x18), f(d+0x1C),
+								f(d+0x20), f(d+0x24), f(d+0x28), f(d+0x2C), f(d+0x30))
+						}
+					}
+				}
 			}
 			objetosVistos[clave]++
 		}

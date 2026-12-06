@@ -11910,3 +11910,21 @@
 - Estado: PENDIENTE. Siguiente vía concreta: comparar el transform por objeto
   (glMultMatrixf dentro de sio2ObjectRender) de un mismo objeto en la v1.3 y
   en el iPad.
+
+### 2026-12-08 01:50: transform por objeto de la v1.3 con componentes nulos
+- Objetivo: comparar el transform por objeto de la v1.3 y el iPad para
+  explicar la cobertura de ~15 px por triángulo.
+- Hecho: sonda `OBJTRANS` (primer avistamiento de cada objeto en
+  `sio2ObjectRender`): en la v1.3 los 19 objetos tienen
+  `m=0,0,0, 0,1,1,1, 0,0` leído en `transform+0x10..0x30` (con posiciones
+  `loc` reales, p. ej. `-82.184,180.875,29.887` para dfgdsgdfgg y
+  `137.36,-79.292,11.98` para door1). Es decir, el bloque de rotación/escala
+  del transform tiene ceros en la primera fila/columna, lo que colapsa una
+  dimensión y encoge los triángulos.
+- La comparación con el iPad quedó sin medida: la ejecución que la iba a
+  producir agotó el disco y su salida se perdió (se borraron los logs para
+  liberar espacio). Queda como siguiente paso con el mismo comando.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_OBJ=1 IOS_DUMP_OBJ_DIR=0x35C98
+  ./build/ipaejecutar.bx web/ipa-ref/manic2free.ipa 11000000`.
+- Estado: PENDIENTE (comparación iPad).

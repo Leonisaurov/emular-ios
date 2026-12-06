@@ -11495,3 +11495,22 @@
   web/ipa-ref/mm3freeipad.ipa 20000000 | tail -200`;
   `IOS_WATCH_ADDR=0x8FF00`.
 - Estado: BLOQUEADO como jugabilidad del nivel 0: el flujo de la app no llega a level_end_check en este estado. Documentado con la secuencia exacta; seguir exigiría replicar el estado interno que la app espera (menú/partida) sin referencia.
+
+### 2026-12-07 14:30 — level_handler compara _currentlevel con una tabla de punteros de nivel
+- Objetivo: ver de dónde sale `r4` en 0x6CF00..0x6CF14 y 0x6D304..0x6D310.
+- Hecho: en el guard inicial (0x6CEFC) se compara `_currentlevel` con
+  `0x75B44`; si no es igual, `r4 = [0x6DBE8] = 0x71728` y
+  `fp = [0x6DBEC] = 0x71730` y salta a 0x6D304. Si es igual, `r4 = 0`
+  (0x6CF12) y sigue. En 0x6D304 se compara `_currentlevel` con `r4` y, en la
+  cadena siguiente, con `fp` y con los literales de la tabla:
+  `0x71738` (0x6D652), `0x71740` (0x6D780), `0x71748` (0x6D8F8) y `0x71750`
+  (0x6DA6E). Es una tabla de punteros de nivel, no geometría.
+- Con `_currentlevel = 0x75B44` (fijado en 313117) ninguna entrada coincide,
+  así que ninguna de las 8 llamadas a `level_end_check` se ejecuta: el nivel
+  0 no dispara la comprobación de meta en este estado.
+- Comando: desensamblado con capstone del slice armv7 (0x6CEBC..0x6E0A8) y
+  watch `IOS_WATCH_ADDR=0x8FF00`.
+- Estado: BLOQUEADO como jugabilidad del nivel 0 por identidad de nivel (no
+  por geometría). Siguiente vía, si se retoma: ver qué puntero debería tener
+  `_currentlevel` para el nivel 0 en hardware; sin referencia del juego, no
+  se puede decidir desde aquí.

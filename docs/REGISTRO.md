@@ -11130,3 +11130,27 @@
   ocupa 0x3C790 (por la tabla de símbolos dinámicos y el stub que la llama) y
   qué valores de su estado dejan las filas 0 y 1 a cero, comparando con el
   iPad.
+
+### 2026-12-07 05:20 — 0x3C790 es ARM: la matriz degenerante viene de sp+0x40 (cámara)
+- Objetivo: identificar la función de la v1.3 en 0x3C790 y qué estado deja
+  las filas 0 y 1 del model-view a cero.
+- Corrección de método: 0x3C790 es **código ARM (A32)**, no Thumb; el
+  desensamblado Thumb de esa zona era basura. En ARM:
+  `0x3C78C bl 0x9F724` (stub de `glMultMatrixf`, retorno en 0x3C790) y
+  después `ldr r0/r1/r2,[r5]`, `eor #0x80000000` y `bl 0x9F7F0`.
+- Hecho: antes de la llamada (0x3C740..0x3C78C) la app construye una matriz
+  4×4 en `sp+0..0x3C` copiando componentes de `sp+0x40..0x60` (la matriz de
+  cámara) y negando algunas (`vneg.f32` de `sp+0x5C` y `sp+0x60`). Las
+  posiciones `sp+0`, `sp+0xC`, `sp+0x1C`, `sp+0x2C` no se escriben en este
+  tramo; si la fuente tiene filas nulas, la matriz entregada las hereda
+  (`[0 0 -0 0 | 0 0 -0 0 | 0 0 -1 0 | 0 0 0 1]`).
+- Comparación: en el iPad la misma ruta produce una matriz afín válida, así
+  que el problema está en la matriz de cámara fuente (`sp+0x40`) de la v1.3,
+  que proviene de `update_camera` (0x87xx), la misma zona donde ya se midieron
+  valores de 1e20 en ambas builds.
+- Comando: `tcr ... env IOS_TOUCH=160,240 IOS_TOUCH_EVERY=12000000
+  IOS_DUMP_MATRIZ=1 ./build/ipaejecutar.bx web/ipa-ref/manic2free.ipa
+  20000000`; desensamblado con capstone en modo ARM sobre el slice armv7.
+- Estado: PENDIENTE. Siguiente vía concreta: seguir quién escribe `sp+0x40`
+  en esta función y en `update_camera` de la v1.3, y comparar cada componente
+  con la del iPad.

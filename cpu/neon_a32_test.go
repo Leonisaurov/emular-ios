@@ -502,3 +502,30 @@ func TestNEONA32Comparaciones(t *testing.T) {
 		t.Fatalf("vcgt.s8 con iguales = 0x%08X 0x%08X, esperado 0", i.VF[36], i.VF[37])
 	}
 }
+
+// VMOV entre registro del núcleo y carril escalar de NEON:
+// 0xEE194B10 vmov.32 r4, d9[0] y 0xEE394B10 vmov.32 r4, d9[1] (bit 21).
+func TestNEONA32MovDesdeCarril(t *testing.T) {
+	ejecutar := func(palabra uint32, vf map[uint8]uint32) *Interpretador {
+		t.Helper()
+		eventos := &core.RegistroEventos{}
+		memoria := core.NuevaMemoriaPlana(0x10, eventos)
+		memoria.Escribir32(0, palabra)
+		i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+		for reg, b := range vf {
+			i.VF[reg] = b
+		}
+		if err := i.Paso(); err != nil {
+			t.Fatalf("0x%08X: %v", palabra, err)
+		}
+		return i
+	}
+	i := ejecutar(0xEE194B10, map[uint8]uint32{18: 0x11111111, 19: 0x22222222})
+	if i.Registros.R[4] != 0x11111111 {
+		t.Fatalf("r4 = 0x%X, esperado 0x11111111", i.Registros.R[4])
+	}
+	i = ejecutar(0xEE394B10, map[uint8]uint32{18: 0x11111111, 19: 0x22222222})
+	if i.Registros.R[4] != 0x22222222 {
+		t.Fatalf("r4 = 0x%X, esperado 0x22222222", i.Registros.R[4])
+	}
+}

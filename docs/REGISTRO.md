@@ -12013,3 +12013,22 @@
   decodificador VFP que indique qué regla casa (por ejemplo devolviendo un
   identificador por rama), o bisecar con palabras que sólo difieran en un bit
   hasta aislar la condición.
+
+### 2026-12-08 04:50: la regla que tapaba VMOV Rt,Dm[x] era la aritmética doble (máscara laxa)
+- Objetivo: aislar la regla que captura 0xEE194B10 y verificar su semántica.
+- Hecho: evaluando estáticamente todas las condiciones `palabra&máscara ==
+  patrón` de `decodificarVFPEscalar` contra la palabra, casaba
+  `0x0FB00F40 == 0x0E100B00` (la familia aritmética doble, p. ej.
+  VNMLA.F64). Esa máscara omitía el bit 4, que forma parte del opcode: en
+  `VMOV Rt,Dm[x]` vale 1 y en VNMLA.F64 vale 0. Se endureció a
+  `0x0FB00F50` (7 reglas) y se añadió `VMOV Rt, Dm[x]` (.32) con
+  `0xFFD00F7F == 0xEE100B10`: Rt = bits[15:12], Dm = M(bit 7):bits[19:16],
+  carril = bit 21.
+- Pruebas (`TestNEONA32MovDesdeCarril`): `0xEE194B10` → r4 = d9[0] y
+  `0xEE394B10` → r4 = d9[1].
+- Nota de método: bit5 no es M sino el tamaño del escalar (.16/.8); el primer
+  intento de prueba usaba `0xEE194B30`, que es `vmov.s16 r4, d9[0]`, y se
+  corrigió.
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

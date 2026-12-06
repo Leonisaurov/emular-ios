@@ -165,6 +165,8 @@ const (
 	// NEON A32 comparaciones con signo (resultado máscara por carril).
 	vfpComparaMayorIgualVector
 	vfpComparaMayorVector
+	// NEON A32: VMOV entre registro del núcleo y carril escalar.
+	vfpMovARMDesdeCarril
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -288,25 +290,25 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	// promedia y normaliza el factor de cámara en doble precisión. La máscara
 	// excluye D (bit 22), N (bit 7) y M (bit 5): son bits de registro
 	// (Dd = D:Vd, Dn = N:Vn, Dm = M:Vm), no del opcode.
-	if palabra&0x0FB00F40 == 0x0E000B00 {
+	if palabra&0x0FB00F50 == 0x0E000B00 {
 		return nueva(vfpMla64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
 	}
-	if palabra&0x0FB00F40 == 0x0E000B40 {
+	if palabra&0x0FB00F50 == 0x0E000B40 {
 		return nueva(vfpMls64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
 	}
-	if palabra&0x0FB00F40 == 0x0E100B00 {
+	if palabra&0x0FB00F50 == 0x0E100B00 {
 		return nueva(vfpMls64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
 	}
-	if palabra&0x0FB00F40 == 0x0E200B00 {
+	if palabra&0x0FB00F50 == 0x0E200B00 {
 		return nueva(vfpProducto64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
 	}
-	if palabra&0x0FB00F40 == 0x0E300B00 {
+	if palabra&0x0FB00F50 == 0x0E300B00 {
 		return nueva(vfpSuma64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
 	}
-	if palabra&0x0FB00F40 == 0x0E300B40 {
+	if palabra&0x0FB00F50 == 0x0E300B40 {
 		return nueva(vfpResta64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
 	}
-	if palabra&0x0FB00F40 == 0x0E800B00 {
+	if palabra&0x0FB00F50 == 0x0E800B00 {
 		// VDIV.F64 usa los mismos campos que VDIV.F32 (comprobado con
 		// 0xEE867A07 = VDIV.F32 s14,s12,s14): Vd en bits[15:12] y Vn en
 		// bits[19:16].
@@ -365,6 +367,13 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	}
 	// VMOV entre un double y un par de registros ARM: Rt = bits[15:12],
 	// Rt2 = bits[19:16], Dm = M:Vm.
+	if palabra&0xFFD00F7F == 0xEE100B10 {
+		// VMOV Rt, Dm[x] (.32): Rt = bits[15:12], Dm = M(bit 7):bits[19:16]
+		// y el índice del carril es el bit 21.
+		d := uint8(((palabra>>7)&1)<<4 | ((palabra >> 16) & 0xF))
+		carril := uint8((palabra >> 21) & 1)
+		return nueva(vfpMovARMDesdeCarril, uint8((palabra>>12)&0xF), d*2+carril, 0, 0, 0)
+	}
 	if palabra&0x0FF00FD0 == 0x0C400B10 {
 		return nueva(vfpMovDDesdeARM, dBaseVM(palabra), uint8((palabra>>12)&0xF), 0, 0, 0)
 	}
@@ -1053,6 +1062,10 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		i.Registros.R[sd+1] = i.VF[instr.Rn*2+1]
 	case vfpMovARM:
 		i.Registros.R[instr.Rn] = i.VF[sd]
+	case vfpMovARMDesdeCarril:
+		if instr.Rn < uint8(len(i.VF)) {
+			i.Registros.R[instr.Rd] = i.VF[instr.Rn]
+		}
 	case vfpCargarDoble, vfpGuardarDoble:
 		base := i.Registros.R[instr.Rn]
 		if instr.Rn == 15 {

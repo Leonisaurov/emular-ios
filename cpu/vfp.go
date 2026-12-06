@@ -749,7 +749,11 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 			guardar(instr.Rd+carril, r)
 		}
 	case vfpMaxFloatVector, vfpMinFloatVector:
-		for lane := uint8(0); lane < 2; lane++ {
+		carriles := uint8(2)
+		if instr.Cuatro {
+			carriles = 4
+		}
+		for lane := uint8(0); lane < carriles; lane++ {
 			a, b := valor(instr.Rn+lane), valor(instr.Rm+lane)
 			if instr.Inmediato == vfpMaxFloatVector {
 				guardar(instr.Rd+lane, float32(math.Max(float64(a), float64(b))))
@@ -796,7 +800,11 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 			i.VF[instr.Rd+1] = uint32(res >> 32)
 		}
 	case vfpMlaVector, vfpComparaIgualVector:
-		for lane := uint8(0); lane < 2; lane++ {
+		carriles := uint8(2)
+		if instr.Cuatro {
+			carriles = 4
+		}
+		for lane := uint8(0); lane < carriles; lane++ {
 			a, b := valor(instr.Rn+lane), valor(instr.Rm+lane)
 			switch instr.Inmediato {
 			case vfpMlaVector:
@@ -823,7 +831,11 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		// vmul/vadd/vsub.f32 sobre registros d operan dos carriles: cancelar
 		// la mitad alta (como en la forma escalar) corrompe los vectores de
 		// btVector3 y deja la gravedad acumulada a cero.
-		for lane := uint8(0); lane < 2; lane++ {
+		carriles := uint8(2)
+		if instr.Cuatro {
+			carriles = 4
+		}
+		for lane := uint8(0); lane < carriles; lane++ {
 			a, b := valor(instr.Rn+lane), valor(instr.Rm+lane)
 			switch instr.Inmediato {
 			case vfpSumaVector:
@@ -1096,6 +1108,7 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 			Rn:        vn,
 			Rm:        vm,
 			Inmediato: uint32(op),
+			Cuatro:    palabra&(1<<6) != 0,
 			Valida:    true,
 		}, true
 	}

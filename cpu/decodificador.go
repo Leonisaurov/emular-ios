@@ -116,6 +116,7 @@ type Instruccion struct {
 	PorRegistro     bool // la cantidad del desplazamiento sale de Rs
 	OffsetRegistro  bool // la dirección usa un registro desplazado (Rm/Rs)
 	Decrementar     bool // PUSH: decrementa SP antes de escribir
+	Cuatro          bool // NEON con Q=1: opera sobre 4 carriles (dos registros d)
 	SegundoHalfword bool // instrucción Thumb de 32 bits necesita la segunda media palabra
 	DestinoARM      bool // BLX inmediato con destino A32 (cambia de Thumb a ARM)
 	Valida          bool

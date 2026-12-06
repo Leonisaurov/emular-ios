@@ -11807,3 +11807,18 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-07 23:30: NEON A32 con Q=1 (cuatro carriles)
+- Objetivo: modelar formas NEON A32 verificables restantes, incluida Q=1.
+- Hecho: `Q` es el bit 6 (ya excluido de las máscaras derivadas). Se añadió el
+  campo `Instruccion.Cuatro`, que `decodificarNEONA32` fija desde ese bit, y
+  los bucles por carril de las operaciones float de tres registros
+  (vadd/vsub/vmul/vmla/vceq/vmax/vmin) pasan a recorrer 4 carriles cuando
+  Q=1, escribiendo `s(Rd)..s(Rd+3)`.
+- Prueba (`TestNEONA32Q`, palabra verificada con capstone):
+  `0xF2402D46 vadd.f32 q9,q0,q3` decodifica con `Cuatro=true`, `Rd=36`,
+  `Rn=0`, `Rm=12`, y al ejecutar con `q0=(1,2,3,4)` y `q3=(0,10,20,30)` da
+  `q9=(1,12,23,34)` carril a carril.
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

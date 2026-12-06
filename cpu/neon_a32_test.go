@@ -369,3 +369,27 @@ func TestNEONA32ParMaxMin(t *testing.T) {
 		t.Fatalf("vpmin.f32 = %v,%v, esperado 1,-2", a, b)
 	}
 }
+
+// NEON A32 con Q=1: 0xF2402D46 vadd.f32 q9,q0,q3 (4 carriles en d18..d21).
+func TestNEONA32Q(t *testing.T) {
+	dec := (&Decodificador{}).Decodificar(0xF2402D46)
+	if !dec.Valida || !dec.Cuatro || dec.Rd != 36 || dec.Rn != 0 || dec.Rm != 12 {
+		t.Fatalf("0xF2402D46: válida=%v cuatro=%v rd=%d rn=%d rm=%d", dec.Valida, dec.Cuatro, dec.Rd, dec.Rn, dec.Rm)
+	}
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x10, eventos)
+	memoria.Escribir32(0, 0xF2402D46)
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	for k := uint8(0); k < 4; k++ {
+		i.VF[k] = math.Float32bits(float32(k + 1))     // q0 = (1,2,3,4)
+		i.VF[12+k] = math.Float32bits(float32(10 * k)) // q3 = (0,10,20,30)
+	}
+	if err := i.Paso(); err != nil {
+		t.Fatalf("Paso: %v", err)
+	}
+	for k := uint8(0); k < 4; k++ {
+		if got, esp := math.Float32frombits(i.VF[36+k]), float32(k+1)+float32(10*k); got != esp {
+			t.Fatalf("q9 carril %d = %v, esperado %v", k, got, esp)
+		}
+	}
+}

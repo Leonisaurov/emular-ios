@@ -12173,3 +12173,17 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-08 09:20: VHADD/VHSUB con Q=1 (máscara sin el bit 6)
+- Objetivo: modelar vhadd/vhsub con Q=1.
+- Hecho: el bit 6 (Q) se excluyó de la máscara de la familia `vhadd/vhsub`
+  (`0xFF800F10 == 0xF2000000` para vhadd; vhsub ya lo tenía), de modo que las
+  formas Q=1 entran en la misma regla; el ejecutor ya recorría dos mitades.
+- Prueba (`TestNEONA32QMedia`, palabra verificada con capstone
+  `0xF248E062 vhadd.s8 q15, q4, q9`): medido `q15 = 3 4 6 8` en las cuatro
+  palabras. Mi expectativa inicial (`0x0403 0 0x0806 0`) era errónea por la
+  misma confusión de siempre: un registro d son dos palabras s y, con
+  carriles i8, `sN` cubre los carriles `4N..4N+3`.
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

@@ -581,3 +581,23 @@ func TestNEONA32ParEntero(t *testing.T) {
 		t.Fatalf("vpmax.s8 = 0x%08X 0x%08X, esperado 0x08060402 0x1412100E", i.VF[36], i.VF[37])
 	}
 }
+
+// VHADD con Q=1: 0xF248E062 vhadd.s8 q15, q4, q9 (dos mitades de 64 bits).
+func TestNEONA32QMedia(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x10, eventos)
+	memoria.Escribir32(0, 0xF248E062)
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	// q4 = d8:d9, q9 = d18:d19, q15 = d30:d31.
+	i.VF[16], i.VF[17], i.VF[18], i.VF[19] = 0x02, 0x06, 0x0A, 0x0C
+	i.VF[36], i.VF[37], i.VF[38], i.VF[39] = 0x04, 0x02, 0x02, 0x04
+	if err := i.Paso(); err != nil {
+		t.Fatalf("Paso: %v", err)
+	}
+	// Cada sN es una palabra: con carriles i8, sN cubre los carriles 4N..4N+3.
+	if i.VF[60] != 0x00000003 || i.VF[61] != 0x00000004 ||
+		i.VF[62] != 0x00000006 || i.VF[63] != 0x00000008 {
+		t.Fatalf("vhadd.s8 q15 = %08X %08X %08X %08X, esperado 3 4 6 8",
+			i.VF[60], i.VF[61], i.VF[62], i.VF[63])
+	}
+}

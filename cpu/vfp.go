@@ -1312,7 +1312,7 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		instr.Ancho = uint8(1 << tamano)
 		return instr, ok
 	case palabra&0xFF800F10 == 0xF2000600, palabra&0xFF800F50 == 0xF2000610,
-		palabra&0xFF800F50 == 0xF2000000, palabra&0xFF800F10 == 0xF2000200:
+		palabra&0xFF800F10 == 0xF2000000, palabra&0xFF800F10 == 0xF2000200:
 		// vmax, vmin, vhadd y vhsub con signo (U = bit 24 = 0);
 		// tamaño en [21:20] como en vadd entero.
 		tamano := (palabra >> 20) & 0x3
@@ -1325,7 +1325,7 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 			op = vfpMaxEnteroVector
 		case palabra&0xFF800F50 == 0xF2000610:
 			op = vfpMinEnteroVector
-		case palabra&0xFF800F50 == 0xF2000000:
+		case palabra&0xFF800F10 == 0xF2000000:
 			op = vfpMediaSumaVector
 		default:
 			op = vfpMediaRestaVector

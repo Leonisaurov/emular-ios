@@ -57,6 +57,31 @@ func matrizRotacionZ(grados float32) [16]float32 {
 	return m
 }
 
+// matrizRotacion es glRotatef para un eje arbitrario (Rodrigues), en el mismo
+// orden column-major que matrizRotacionZ.
+func matrizRotacion(grados, x, y, z float32) [16]float32 {
+	longitud := math.Sqrt(float64(x)*float64(x) + float64(y)*float64(y) + float64(z)*float64(z))
+	if longitud == 0 {
+		return matrizIdentidad()
+	}
+	x, y, z = x/float32(longitud), y/float32(longitud), z/float32(longitud)
+	a := float64(grados) * math.Pi / 180
+	c := float32(math.Cos(a))
+	s := float32(math.Sin(a))
+	t := 1 - c
+	m := matrizIdentidad()
+	m[0] = t*x*x + c
+	m[1] = t*x*y + s*z
+	m[2] = t*x*z - s*y
+	m[4] = t*x*y - s*z
+	m[5] = t*y*y + c
+	m[6] = t*y*z + s*x
+	m[8] = t*x*z + s*y
+	m[9] = t*y*z - s*x
+	m[10] = t*z*z + c
+	return m
+}
+
 func matrizEscala(x, y, z float32) [16]float32 {
 	m := matrizIdentidad()
 	m[0], m[5], m[10] = x, y, z

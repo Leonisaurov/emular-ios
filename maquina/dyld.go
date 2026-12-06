@@ -998,15 +998,11 @@ func (m *Maquina) Llamar(simbolo string) error {
 						}
 					case "_glRotatef":
 						a := math.Float32frombits(m.Registros.R[0])
-						ejeY := math.Float32frombits(m.Registros.R[1])
-						ejeZ := math.Float32frombits(m.Registros.R[2])
-						switch {
-						case ejeZ != 0:
-							if finito32(a) {
-								*activa = matrizProducto(*activa, matrizRotacionZ(a))
-							}
-						case ejeY != 0:
-							*activa = matrizProducto(*activa, matrizEscala(-1, 1, 1))
+						ejeX := math.Float32frombits(m.Registros.R[1])
+						ejeY := math.Float32frombits(m.Registros.R[2])
+						ejeZ := math.Float32frombits(m.Registros.R[3])
+						if finito32(a) && finito32(ejeX) && finito32(ejeY) && finito32(ejeZ) {
+							*activa = matrizProducto(*activa, matrizRotacion(a, ejeX, ejeY, ejeZ))
 						}
 					case "_glScalef":
 						x := math.Float32frombits(m.Registros.R[0])

@@ -11062,3 +11062,25 @@
 - Estado: PENDIENTE. Siguiente vía concreta: volcar los doce elementos del
   model-view y seguir su construcción (glLoadIdentity/glMultMatrixf,
   update_camera) para localizar qué operación deja la diagonal en (0,0,-1).
+
+### 2026-12-07 03:50 — glRotatef fiel (eje arbitrario) en la HLE de OpenGL
+- Objetivo: corregir la construcción del model-view de la v1.3 (diagonal
+  `(0,0,-1)`).
+- Hecho: la HLE de `_glRotatef` sólo aplicaba rotación si el eje era Z, y si
+  el eje era Y aplicaba un **espejo** `escala(-1,1,1)`; con eje X no hacía
+  nada. Se sustituye por una rotación de Rodrigues real para cualquier eje
+  (`matrizRotacion` en `maquina/gl.go`, mismo orden column-major que
+  `matrizRotacionZ`).
+- A/B medido (20 M pasos):
+  - iPad: `FBRESUMEN distintos=50151 top=24.0% bordes=0.743`,
+    `framebuffer pixeles=116691`, `CUADRO llamadas=61 triangulos=684`
+    (antes: 31823, 55.7 %, 0.344, 63730 px, mismo CUADRO). La escena ocupa más
+    pantalla y es más variada; el criterio es estructural, no visual.
+  - v1.3 con toque: `FBRESUMEN distintos=1 top=100% bordes=0`,
+    `framebuffer pixeles=0`, `CUADRO llamadas=13 triangulos=296` (antes
+    463 colores, 97.7 %, 0.018, 3525 px). La v1.3 desaparece: su cadena de
+    matrices restante está mal y el espejo la compensaba.
+  - Gates web: `cdp-web-check` y `engine-check` siguen en `ok=true`.
+- Estado: HECHO el glRotatef fiel. Siguiente vía concreta: explicar el 0 px de
+  la v1.3 con la rotación fiel (viewport 358×247 frente a framebuffer 320×480
+  y matriz de cámara) en vez de restaurar el espejo.

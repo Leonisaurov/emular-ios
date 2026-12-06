@@ -11200,3 +11200,22 @@
   secuencia de toques correcta (botón de inicio) para poder medir un render de
   referencia válido; si no se puede, documentar que la v1.3 sólo es jugable
   en el iPad.
+
+### 2026-12-07 06:50 — v1.3 tras el toque: la cámara sigue alineada a ejes (LookAt degenera)
+- Objetivo: llevar la v1.3 a partida con un toque y medir un render de
+  referencia.
+- Hecho: con toque a 10,5 M y sonda desde ese paso, la v1.3 sigue con
+  `up=0,0,1` y `eye=(0.0013888789, 0, 77.48)`, `center=(0.0013888789, 0,
+  48.24)`: la cámara mira exactamente a lo largo de -z, paralela a `up`, así
+  que `s = f × up = 0` y la vista es degenerante. En el iPad, en cambio,
+  `eye` y `center` difieren en x/y (`eye=-7.964,-8.332,... center=-8.276,
+  -8.658,... up=0,0,-1`) y `f` no es paralelo a `up`.
+- Interpretación: la diferencia está en los datos de la cámara (v1.3
+  perfectamente alineada a ejes), no en `sio2LookAt`. Decidir si eso es
+  estado de la app o emulación requiere un dispositivo real.
+- Comando: `tcr ... env IOS_TOUCH=160,240 IOS_TOUCH_EVERY=10500000
+  IOS_DUMP_LOOKAT=1 IOS_DUMP_LOOKAT_DIR=0x3C69C IOS_DUMP_LOOKAT_DESDE=10500000
+  ./build/ipaejecutar.bx web/ipa-ref/manic2free.ipa 13000000`.
+- Estado: BLOQUEADO sin dispositivo para confirmar la cámara de la v1.3. Se
+  continúa con la compatibilidad del render del iPad, que es el objetivo
+  principal.

@@ -87,6 +87,7 @@ var (
 	objProyVistos    int
 	lookAtActivo            = os.Getenv("IOS_DUMP_LOOKAT") != ""
 	lookAtDir        uint32 = 0x6A680
+	lookAtDesde      int
 	lookAtVistos     int
 	objetosVistos    = map[string]int{}
 	hookVelDesde     = 27400000
@@ -159,6 +160,11 @@ func init() {
 		var desde, hasta int
 		if _, err := fmt.Sscanf(s, "%d:%d", &desde, &hasta); err == nil && desde > 0 && hasta > desde {
 			hookVelDesde, hookVelHasta = desde, hasta
+		}
+	}
+	if s := os.Getenv("IOS_DUMP_LOOKAT_DESDE"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			lookAtDesde = n
 		}
 	}
 	if s := os.Getenv("IOS_DUMP_LOOKAT_DIR"); s != "" {
@@ -596,7 +602,7 @@ func main() {
 				fmt.Printf("ESCRIBE paso=%d dir=0x%X valor=0x%X\n", i, e.dir, e.valor)
 			}
 		}
-		if lookAtActivo && pc == lookAtDir && lookAtVistos < 6 {
+		if lookAtActivo && pc == lookAtDir && lookAtVistos < 40 && i >= lookAtDesde {
 			lookAtVistos++
 			f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
 			v := func(dir uint32) string { return fmt.Sprintf("%v,%v,%v", f(dir), f(dir+4), f(dir+8)) }

@@ -107,6 +107,10 @@ func main() {
 		if err := maq.Cargar(datos); err != nil {
 			return "error: " + err.Error()
 		}
+		// Perfil por familia declarada: iPad si el Info.plist incluye la 2.
+		if strings.Contains(info.Info["UIDeviceFamily"], "2") {
+			maq.HLE.ConfigurarPantalla(768, 1024)
+		}
 		// El juego está compuesto para su framebuffer nativo (358x247):
 		// forzar un viewport vertical desencuadra la cámara 3D. El lienzo
 		// CSS cubre la pantalla del teléfono y escala este framebuffer.
@@ -355,10 +359,18 @@ func main() {
 		px := int(wx*float32(maq.HLE.Ancho)/2) + maq.HLE.Ancho/2
 		py := int(wy*float32(maq.HLE.Alto)/2) + maq.HLE.Alto/2
 		if maq.HLE.Ancho > 0 && maq.HLE.Alto > 0 {
-			if px < 0 { px = 0 }
-			if px >= maq.HLE.Ancho { px = maq.HLE.Ancho - 1 }
-			if py < 0 { py = 0 }
-			if py >= maq.HLE.Alto { py = maq.HLE.Alto - 1 }
+			if px < 0 {
+				px = 0
+			}
+			if px >= maq.HLE.Ancho {
+				px = maq.HLE.Ancho - 1
+			}
+			if py < 0 {
+				py = 0
+			}
+			if py >= maq.HLE.Alto {
+				py = maq.HLE.Alto - 1
+			}
 		}
 		obj, loc, _, _ := maq.CuerpoBola()
 		datos, err := json.Marshal(map[string]interface{}{

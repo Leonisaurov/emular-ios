@@ -2,8 +2,8 @@ package loader
 
 import (
 	"archive/zip"
-	"encoding/binary"
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"testing"
 
@@ -72,10 +72,10 @@ func TestCargadorDetectaIPA(t *testing.T) {
 func TestParsearBPlist(t *testing.T) {
 	// plist binario mínimo: clave "K" -> valor "V".
 	datos := []byte("bplist00")
-	datos = append(datos, 0x51, 'K') // objeto 0
-	datos = append(datos, 0x51, 'V') // objeto 1
+	datos = append(datos, 0x51, 'K')        // objeto 0
+	datos = append(datos, 0x51, 'V')        // objeto 1
 	datos = append(datos, 0xD1, 0x00, 0x01) // objeto 2: diccionario
-	datos = append(datos, 8, 10, 12)         // tabla de offsets
+	datos = append(datos, 8, 10, 12)        // tabla de offsets
 	trailer := make([]byte, 32)
 	trailer[5] = 0 // sortVersion
 	trailer[6] = 1 // tamaño de offset
@@ -105,5 +105,28 @@ func TestLeerIPARechaza(t *testing.T) {
 	}
 	if _, err := LeerIPA(buf.Bytes()); !errors.Is(err, ErrIPANoValido) {
 		t.Fatalf("IPA sin ejecutable devolvió %v", err)
+	}
+}
+
+func TestParsearBPlistArrayEnteros(t *testing.T) {
+	// UIDeviceFamily = [2], como en el Info.plist del IPA de iPad.
+	datos := []byte("bplist00")
+	datos = append(datos, 0x5E)                // objeto 0: clave de 14 caracteres
+	datos = append(datos, "UIDeviceFamily"...) // en 8
+	datos = append(datos, 0xA1, 0x02)          // objeto 1 en 23: array de 1 elemento
+	datos = append(datos, 0x10, 0x02)          // objeto 2 en 25: entero 2
+	datos = append(datos, 0xD1, 0x00, 0x01)    // objeto 3 en 27: diccionario
+	datos = append(datos, 8, 23, 25, 27)       // tabla de offsets en 30
+	trailer := make([]byte, 32)
+	trailer[6] = 1
+	trailer[7] = 1
+	binary.BigEndian.PutUint64(trailer[8:16], 4)
+	binary.BigEndian.PutUint64(trailer[16:24], 3)
+	binary.BigEndian.PutUint64(trailer[24:32], 30)
+	datos = append(datos, trailer...)
+
+	resultado := parsearInfoPlist(datos)
+	if resultado["UIDeviceFamily"] != "2" {
+		t.Fatalf("UIDeviceFamily = %q, esperado \"2\" (%+v)", resultado["UIDeviceFamily"], resultado)
 	}
 }

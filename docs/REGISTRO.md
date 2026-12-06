@@ -332,6 +332,11 @@
   `VABS.F16` y `VMRS Rt, FPSCR` (sólo se entregan las banderas NZCV
   modeladas). Auditoría 98 → 96; gates y traza del iPad en verde.
 
+- **Actualización 2026-12-08 (perfil automático)**: el parser de bplist lee
+  arrays de enteros y el perfil se toma de `UIDeviceFamily`: iPad
+  (768×1024) si incluye 2, iPhone (320×480) si es 1. `IOS_PERFIL` sigue
+  mandando en el arnés. Render iPad a 20 M: 365038 px; gates en verde.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -12884,3 +12889,22 @@
 - Pendiente: detección automática por `UIDeviceFamily` del Info.plist (el parser de bplist aún no lee arrays) y exponer el perfil en el motor web.
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: HECHO el cambio manual; la automática queda como siguiente paso.
+
+### 2026-12-09 08:00: perfil automático desde UIDeviceFamily
+- Objetivo: completar la parte automática del perfil de dispositivo pedida
+  por el usuario.
+- Hecho 1: `parsearBPlist` interpreta también enteros (tipo 0x1) y arrays
+  (tipo 0xA, valores separados por comas), así que
+  `Info["UIDeviceFamily"]` queda disponible ("2", "1,2", …).
+- Hecho 2: `cmd/ipaejecutar` y `cmd/engine` aplican el perfil iPad
+  (768×1024) cuando `UIDeviceFamily` contiene 2; en el arnés `IOS_PERFIL`
+  sigue teniendo prioridad. La familia 1 (iPhone) conserva 320×480.
+- Prueba: `TestParsearBPlistArrayEnteros` con un bplist mínimo
+  `UIDeviceFamily = [2]`.
+- Medido: `mm3freeipad.ipa` sin variable → `PANTALLA ... viewport=768x1024`;
+  `manic2free.ipa` → `320x480`. Render iPad a 20 M pasos:
+  `framebuffer pixeles=365038 trama=0x98E60504B3D8CFA3` (a 320×480 era
+  `80283/0x571FBEDFF6649D35`).
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (v1.3, 88426 px).
+- Estado: HECHO.

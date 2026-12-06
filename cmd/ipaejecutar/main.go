@@ -426,7 +426,14 @@ func main() {
 	// permite emular iPhone o iPad. La detección automática por
 	// UIDeviceFamily del Info.plist queda como siguiente paso (el parser de
 	// bplist aún no lee arrays).
-	switch os.Getenv("IOS_PERFIL") {
+	perfil := os.Getenv("IOS_PERFIL")
+	if perfil == "" {
+		// Sin variable manda lo que declare el IPA: la familia 2 es iPad.
+		if strings.Contains(info.Info["UIDeviceFamily"], "2") {
+			perfil = "ipad"
+		}
+	}
+	switch perfil {
 	case "ipad":
 		m.HLE.ConfigurarPantalla(768, 1024)
 	case "ipad-horizontal":

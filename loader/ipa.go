@@ -167,7 +167,34 @@ func parsearBPlist(datos []byte) map[string]string {
 		}
 		marker := datos[offsets[ref]]
 		tipo, extra := marker>>4, marker&0xF
-		if tipo != 0x5 { // sólo ASCII strings
+		switch tipo {
+		case 0x1: // entero: extra = log2 del número de bytes
+			longitud := 1 << extra
+			pos := offsets[ref] + 1
+			if pos+longitud > len(datos) {
+				return ""
+			}
+			var valor uint64
+			for _, b := range datos[pos : pos+longitud] {
+				valor = valor<<8 | uint64(b)
+			}
+			return fmt.Sprintf("%d", valor)
+		case 0xA: // array: valores separados por comas
+			cantidad := int(extra)
+			pos := offsets[ref] + 1
+			if extra == 0xF && pos < len(datos) && datos[pos]>>4 == 0x1 {
+				cantidad = int(datos[pos+1])
+				pos += 2
+			}
+			partes := make([]string, 0, cantidad)
+			for k := 0; k < cantidad; k++ {
+				if texto := textoObjeto(leerRef(pos + k*tamRef)); texto != "" {
+					partes = append(partes, texto)
+				}
+			}
+			return strings.Join(partes, ",")
+		case 0x5: // ASCII string
+		default:
 			return ""
 		}
 		longitud := int(extra)

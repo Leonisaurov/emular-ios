@@ -12073,3 +12073,19 @@
   `IOS_BREAK_PC=0x63E6` y barrido capstone del binario para el llamador.
 - Estado: PENDIENTE. Siguiente vía concreta: emular `bounds` del layer/vista
   (o el ivar de tamaño del EAGLView) para que la app calcule el viewport real.
+
+### 2026-12-08 06:30: el viewport se arma en 0x62A8 leyendo dos offsets del EAGLView
+- Objetivo: identificar de dónde salen ancho y alto de `glViewport` en el iPad.
+- Hecho: la rutina que fija el viewport empieza en 0x62A8 (`push {r4,r5,r6,r7,lr}` +
+  `push.w {r8,sl,fp}`); `fp = [0x6448] = 0x821A4` y `r8 = [0x644C] = 0x821A8`
+  (dos variables de __DATA con desplazamientos), y en 0x63D0/0x63DC hace
+  `r2 = [fp]; r2 = [r4, r2]` y `r2 = [r8]; r2 = [r4, r2]` con
+  `r4 = 0x40B17D0` (EAGLView). Los dos campos del objeto valen 0 en el
+  arranque, y de ahí `glViewport(0,0,0,0)`.
+- Consecuencia práctica: el HLE conserva 320×480 (el tamaño real de pantalla),
+  así que el render es correcto; para que la app calcule un viewport real
+  habría que publicar el tamaño en esos ivars al crear el EAGLView.
+- Comando: desensamblado capstone del slice armv7, `IOS_BREAK_PC=0x63E6`.
+- Estado: PENDIENTE. Siguiente vía concreta: leer los desplazamientos
+  almacenados en 0x821A4/0x821A8 en tiempo de ejecución (sonda) y escribirlos
+  con el tamaño de pantalla en el objeto EAGLView.

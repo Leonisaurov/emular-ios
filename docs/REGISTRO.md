@@ -12089,3 +12089,18 @@
 - Estado: PENDIENTE. Siguiente vía concreta: leer los desplazamientos
   almacenados en 0x821A4/0x821A8 en tiempo de ejecución (sonda) y escribirlos
   con el tamaño de pantalla en el objeto EAGLView.
+
+### 2026-12-08 06:50: escribir 320/480 en EAGLView+8/+0xC no cambia el viewport
+- Objetivo: confirmar que los ivars del tamaño del EAGLView son +8/+0xC.
+- Hecho: con `IOS_ESCRIBE_PASO` escribiendo 320.0f y 480.0f en
+  `0x40B17D8`/`0x40B17DC` (EAGLView+8/+0xC, objeto medido en el paso 312993)
+  justo antes de la llamada, `GLVIEWPORT` sigue saliendo `args=0,0,0,0`.
+  Por tanto los desplazamientos en tiempo de ejecución **no** son los
+  estáticos 8/12 que hay en `0x821A4`/`0x821A8` (la app los cambia al
+  inicializar), y esos dos campos no son el tamaño.
+- Consecuencia: sigue sin identificarse el ivar de tamaño; el HLE conserva
+  320×480 y el render es correcto.
+- Comando: `tcr ... env IOS_ESCRIBE_PASO='313000:40B17D8:43A00000;313000:40B17DC:43F00000'
+  IOS_DUMP_VIEWPORT=1 ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 500000`.
+- Estado: PENDIENTE. Siguiente vía concreta: sonda que imprima `[fp]` y `[r8]`
+  en el paso 313000 para leer los desplazamientos reales.

@@ -76,8 +76,15 @@ var (
 	signoVistos      int
 	puntoActivo      = os.Getenv("IOS_DUMP_PUNTO") != ""
 	puntoVistos      int
-	hookEscritura            = os.Getenv("IOS_HOOK_ESCRITURA") != ""
-	metaActivo               = os.Getenv("IOS_DUMP_META") != ""
+	hookEscritura    = os.Getenv("IOS_HOOK_ESCRITURA") != ""
+	metaActivo       = os.Getenv("IOS_DUMP_META") != ""
+	hookVel          = os.Getenv("IOS_HOOK_VEL") != ""
+	hookVelDesde     = 27400000
+	hookVelHasta     = 27510000
+	hookVelObjetivo  uint32
+	hookVelArmado    bool
+	hookVelHecho     bool
+	hookVelVistos    int
 	metaMin          float64 = 1e30
 	nextLevelVisto   bool
 	hookObjetivo     uint32
@@ -135,6 +142,13 @@ func init() {
 			if _, err := fmt.Sscanf(strings.TrimSpace(trozo), "%d:%x:%x", &e.paso, &e.dir, &e.valor); err == nil {
 				escriturasPaso = append(escriturasPaso, e)
 			}
+		}
+	}
+	if s := os.Getenv("IOS_HOOK_VEL"); s != "" {
+		// "desde:hasta" en decimal para acotar la ventana del hook.
+		var desde, hasta int
+		if _, err := fmt.Sscanf(s, "%d:%d", &desde, &hasta); err == nil && desde > 0 && hasta > desde {
+			hookVelDesde, hookVelHasta = desde, hasta
 		}
 	}
 	if s := os.Getenv("IOS_WATCH_DINAMICA_OFF"); s != "" {
@@ -380,7 +394,20 @@ func main() {
 		dbgVf14 || dbgGuard || dbgNan || dbgXform || dbgMotion ||
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel
+	if hookVel {
+		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
+		// de pasos: explica impulsos como el repunte de 27,5 M.
+		m.Memoria.AlEscribir = func(dir, ancho uint32) {
+			if !hookVelArmado || dir < hookVelObjetivo || dir >= hookVelObjetivo+0x10 || hookVelVistos >= 300 {
+				return
+			}
+			hookVelVistos++
+			fmt.Printf("VELESC paso=%d pc=0x%X off=0x%X ancho=%d valor=0x%08X f=%v\n",
+				m.Pasos, m.Registros.R[15], dir-hookVelObjetivo, ancho,
+				m.Memoria.Leer32(dir), math.Float32frombits(m.Memoria.Leer32(dir)))
+		}
+	}
 	if hookEscritura {
 		// Hook de escritura: a diferencia del watch por sondeo, ve cada
 		// escritura, incluso si escribe el mismo valor que ya había.
@@ -548,6 +575,18 @@ func main() {
 				m.Memoria.Escribir32(e.dir, e.valor)
 				fmt.Printf("ESCRIBE paso=%d dir=0x%X valor=0x%X\n", i, e.dir, e.valor)
 			}
+		}
+		if hookVel && !hookVelArmado && !hookVelHecho && i >= hookVelDesde {
+			if _, _, cuerpo, ok := m.CuerpoBola(); ok {
+				hookVelObjetivo = cuerpo + 0x130
+				hookVelArmado = true
+				fmt.Printf("VELARM paso=%d cuerpo=0x%X\n", i, cuerpo)
+			}
+		}
+		if hookVel && hookVelArmado && i > hookVelHasta {
+			hookVelArmado = false
+			hookVelHecho = true
+			fmt.Printf("VELFIN paso=%d vistos=%d\n", i, hookVelVistos)
 		}
 		if metaActivo && pc == 0x6CC44 {
 			// level_end_check(bolaX, bolaY): compara contra la meta global.

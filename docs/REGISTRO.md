@@ -10793,3 +10793,27 @@
   10000000`; `go tool pprof -top build/ipaejecutar.bx cpu.prof`; bucle A/B con
   `/usr/bin/time -f '%U' tcr ...`.
 - Estado: HECHO.
+
+### 2026-12-06 21:20 — Repunte de 27,5 M: primera escritura enorme en 0x6C9E0
+- Objetivo: explicar el repunte de velocidad con una traza fina de escrituras
+  a la velocidad del cuerpo de la bola.
+- Hecho: con `IOS_HOOK_VEL` (hook de escritura sobre `rb+0x130..0x140` en la
+  ventana 27,4 M..27,51 M) las escrituras del cuerpo son, en orden:
+  `0x6C7F8` (w_x=0), `0x6C816` (vx=1.3717612), `0x6C822` (vy=-1.0981058),
+  luego `0x6C9C4` (w_x=0), **`0x6C9E0` (vx=108.719315)**,
+  `0x6C9EC` (vy=-1.4275376), y después `0x2EBB6/0x2EBCA/0x2EBD6` y
+  `0x2ECB8` copian/recalculan los mismos valores. La primera escritura enorme
+  es, por tanto, 0x6C9E0.
+- Código medido en 0x6C990..0x6C9EC: es una actualización tipo amortiguación
+  `vx = vx * f`: carga `vx`, la convierte a doble, llama a una función
+  importada (GOT 0x71068) con una constante doble y `[fp]`, multiplica, y
+  guarda en `rb+0x130`; `vy` se multiplica por la constante. Con
+  `vx` previa 1.3717 y resultado 108.719, el factor efectivo es ≈79,4, que no
+  es un valor físico razonable.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_HOOK_VEL=1 ./build/ipaejecutar.bx
+  web/ipa-ref/mm3freeipad.ipa 27520000`.
+- Estado: PENDIENTE. Siguiente vía concreta: identificar la función importada
+  del GOT 0x71068 y el valor de `[fp]` en esa llamada (break en 0x6C9C0), y
+  decidir si el factor 79,4 viene de un dato del juego o de una instrucción
+  mal emulada.

@@ -141,6 +141,20 @@ type claveTriangulo struct {
 	color                  uint32
 }
 
+// selectorValido indica si la cadena parece un selector de ObjC (texto
+// imprimible corto), para distinguir r1=_cmd de r1=self en métodos sret.
+func selectorValido(s string) bool {
+	if len(s) == 0 || len(s) > 80 {
+		return false
+	}
+	for k := 0; k < len(s); k++ {
+		if s[k] < 32 || s[k] > 126 {
+			return false
+		}
+	}
+	return true
+}
+
 func nuevoEstadoHLE() EstadoHLE {
 	return EstadoHLE{
 		GLPunteros:        make(map[string]uint32),

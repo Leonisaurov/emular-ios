@@ -11613,3 +11613,30 @@
 - Comando: bucle con `/usr/bin/time -f '%U' tcr ... ./build/ipaejecutar.<bin>
   web/ipa-ref/mm3freeipad.ipa 10000000`.
 - Estado: HECHO.
+
+### 2026-12-07 18:00 — Viewport del iPad: la app no consulta «bounds»; el tamaño sale de sus ivars
+- Objetivo: que la HLE responda a los bounds del layer/vista con el perfil de
+  pantalla para que la app calcule un viewport real.
+- Hecho 1: el despacho de `_objc_msgSend` asumía la convención sin sret
+  (selector en r1). Se añadió detección del puntero oculto de AAPCS
+  (estructuras de 16 B: r0=destino, r1=self, r2=_cmd) y un respondedor
+  `bounds`/`frame` que escribe el rect con el perfil de pantalla.
+- Hecho 2 (medido): el viewport sigue saliendo `GLVIEWPORT paso=313005
+  args=0,0,0,0`. Con la traza de mensajes
+  (`IOS_DUMP_MSG` + `IOS_DUMP_MSG_FILTRO`) en 1 M pasos, la app **nunca** envía
+  el selector `bounds`: alrededor de la llamada sólo hay
+  `drawView:`, `render`, `standardUserDefaults`,
+  `stringWithUTF8String:` e `integerForKey:`. El tamaño de respaldo lo lee de
+  sus propios ivars (fijados en el arranque por código nativo), no de la
+  capa.
+- Consecuencia: el HLE conserva el perfil 320×480 y el render es correcto;
+  el argumento 0×0 de la app no se puede corregir respondiendo a `bounds`,
+  porque esa consulta no existe. Requeriría replicar más de UIKit
+  (UIScreen/UIWindow) en el HLE.
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Comando: `tcr ... env IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1
+  IOS_DUMP_MSG=0:2000000 IOS_DUMP_MSG_FILTRO=bounds ./build/ipaejecutar.bx
+  web/ipa-ref/mm3freeipad.ipa 1000000`.
+- Estado: HECHO el diagnóstico; el viewport 0×0 queda como peculiaridad de la
+  app sin efecto en el render.

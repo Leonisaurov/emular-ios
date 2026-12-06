@@ -96,6 +96,22 @@ var heapCanario = os.Getenv("IOS_HEAP_CANARIO") == "1"
 // produce sin volcar las miles de llamadas correctas.
 var depurarMatriz = os.Getenv("IOS_DUMP_MATRIZ") != ""
 
+// Ventana de mensajes ObjC a trazar ("desde:hasta"): sirve para ver qué
+// selectores consulta la app al calcular el viewport.
+var (
+	msgVentanaTexto = os.Getenv("IOS_DUMP_MSG")
+	msgDesde        = 0
+	msgHasta        = 0
+	msgVistos       int
+	msgFiltro       = os.Getenv("IOS_DUMP_MSG_FILTRO")
+)
+
+func init() {
+	if msgVentanaTexto != "" {
+		fmt.Sscanf(msgVentanaTexto, "%d:%d", &msgDesde, &msgHasta)
+	}
+}
+
 var matricesDegeneradas int
 
 // depurarViewport traza los argumentos de glViewport: un tamaño inválido deja
@@ -491,8 +507,27 @@ func (m *Maquina) Llamar(simbolo string) error {
 		m.Diag.Evento("hle", fmt.Sprintf("objc_msgSendSuper2 %s -> 0x%X", selectorSuper, receptor))
 		return nil
 	case "_objc_msgSend":
-		receptor := m.Registros.R[0]
+		// AAPCS devuelve las estructuras grandes (CGRect, 16 B) por puntero
+		// oculto: r0 = destino, r1 = self y r2 = _cmd. Si el «selector» de r1
+		// no es texto imprimible, se prueba r2 y se marca el modo sret.
+		sret := false
 		selector := m.leerCadena(m.Registros.R[1])
+		if !selectorValido(selector) {
+			if alterno := m.leerCadena(m.Registros.R[2]); selectorValido(alterno) {
+				selector = alterno
+				sret = true
+			}
+		}
+		receptor := m.Registros.R[0]
+		if sret {
+			receptor = m.Registros.R[1]
+		}
+		if msgVentanaTexto != "" && int(m.Pasos) >= msgDesde && int(m.Pasos) <= msgHasta &&
+			(msgFiltro == "" || strings.Contains(selector, msgFiltro)) && msgVistos < 200 {
+			msgVistos++
+			fmt.Fprintf(os.Stderr, "MSG paso=%d sel=%s receptor=0x%X sret=%v r0=0x%X r1=0x%X r2=0x%X\n",
+				m.Pasos, selector, receptor, sret, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2])
+		}
 		clase := m.HLE.Clases[receptor]
 		if clase == "" {
 			clase = m.HLE.Instancias[receptor]
@@ -616,6 +651,21 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 			m.HLE.Objetos = append(m.HLE.Objetos, objeto)
 			m.Registros.R[0] = objeto
+		case "bounds", "frame":
+			// Getter de CGRect: se responde con el perfil de pantalla para que
+			// la app calcule un viewport real (en el iPad pedía 0×0).
+			if sret && uint64(m.Registros.R[0])+16 <= uint64(m.Memoria.Tamano()) {
+				ancho, alto := m.HLE.FrameAncho, m.HLE.FrameAlto
+				if ancho == 0 || alto == 0 {
+					ancho, alto = uint32(m.HLE.Ancho), uint32(m.HLE.Alto)
+				}
+				dir := m.Registros.R[0]
+				m.Memoria.Escribir32(dir, 0)
+				m.Memoria.Escribir32(dir+4, 0)
+				m.Memoria.Escribir32(dir+8, ancho)
+				m.Memoria.Escribir32(dir+0xC, alto)
+				m.Registros.R[0] = dir
+			}
 		case "setFrame:", "setBounds:", "initWithFrame:":
 			// CGRect via AAPCS: self=r0, _cmd=r1, origin=(r2,r3),
 			// size=(sp,sp+4). La app lee width/height en obj+0x2C/+0x30

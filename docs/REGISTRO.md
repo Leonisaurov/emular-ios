@@ -10398,3 +10398,34 @@
   las tres filas de `R1` (`sp+0x254` y alrededores) y las instrucciones
   `vadd/vsub/vmul` que forman `pos`, comparando cada resultado con
   `p1 + R1 * punto_local` hasta encontrar la que no aplica `R1`.
+
+### 2026-12-06 11:00 — dBoxBox2: el signo de cara es correcto; el punto local es -R1·correcto
+- Objetivo: seguir R1 y las operaciones que forman `pos` en 0x113E8..0x1164E.
+- Corrección de una lectura previa: el bloque de signo de 0x10488 no decide
+  con `sp+0x78`. La comparación que lo alimenta es `0x1047A vcmpe.f32 s6,#0`
+  con `s6 = p[2] = +7.411` (cargado de `sp+0x98`), y `r0=0` (pl) es lo
+  correcto. `sp+0x78` sólo guarda `s14` en 0x10480. Mi interpretación
+  anterior («cmp=-1.1795 con signo positivo») era errónea en el vínculo, no
+  en el valor.
+- Hecho 1 (formación de `pos`): en 0x115F2..0x11618 se lee el índice del
+  contacto (`sp+0x114`), se toma el punto de `sp+0xB4+12*idx` y se le suma
+  `[sp+0x88]`: medido, `pos - punto = p1` exactamente
+  (`(85.4592,-33.52,-6.4945) - (39.966,-17.662,-5.2635) = (45.493,-15.858,-1.231)`).
+  Es decir, `sp+0xB4` guarda puntos en el marco local del suelo y `pos` los
+  pasa a mundo sumando `p1` (sin volver a rotar).
+- Hecho 2 (quién escribe el buffer): el bucle 0x114A2..0x114D8 lo escribe con
+  `vstmia lr!, {s14}`, formando cada componente como producto matriz-vector
+  con las filas de `R1` que vienen de `[sp+0x10]`/`[sp+0x14]` y sumando
+  `d6+d7`.
+- Hecho 3 (cuánto se desvía): el punto local medido `(39.966,-17.662,-5.2635)`
+  comparado con el correcto para la cara superior y la posición de la bola,
+  `(42.410, 15.858, 6.443)` con corrección de penetración, da
+  `(x, -y, -z)` = `diag(1,-1,-1) = -R1` aplicado al correcto.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 ./build/ipaejecutar.bx
+  web/ipa-ref/mm3freeipad.ipa 18000000` con las sondas de pila ya descritas;
+  desensamblado con capstone sobre `Payload/mm3freeipad.app/mm3freeipad`.
+- Estado: PENDIENTE. Siguiente vía concreta: volcar en 0x114AC..0x114D0 los
+  valores de `[sp+0x10]`, `[sp+0x14]`, `[r0]`, `[r2]` y `[sp+0x204+ip]` para
+  la llamada bola/suelo y comprobar si la matriz usada es `-R1` en vez de
+  `R1`; si lo es, localizar de dónde sale el signo.

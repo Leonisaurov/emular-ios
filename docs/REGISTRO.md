@@ -10843,3 +10843,29 @@
   web/ipa-ref/mm3freeipad.ipa 27500000`; `IOS_WATCH_ADDR=0x8FFB8 ...`.
 - Estado: PENDIENTE / necesita referencia de dispositivo para decidir si
   16,67 ms es el valor real que la app recibe en hardware.
+
+### 2026-12-06 22:40 — La cadena del reloj: SIO2window+0x30 vale cientos y se recorta al máximo
+- Objetivo: seguir la cadena de reloj de `_frame_rate_multiplier` (0x6EE50..0x6EE94).
+- Hecho: el dt sale de `SIO2window+0x30` (`0x141AD0+0x30` en la build iPad).
+  Medido en dos cuadros: **14860** y **701**, muy por encima del rango que la
+  app espera. El código lo recorta a `[0.0166667, 0.333333]`: como el valor
+  es enorme, siempre se queda en el máximo `0.333333`. La media exponencial
+  (`(dt+prev)/2`) converge a `0.333333` y `_frame_rate_multiplier` =
+  `EMA / _target_fps` = `0.333333 / 0.02` = **16.6667** (`_target_fps` vale
+  0.02, o sea el tiempo de cuadro objetivo de 20 ms). De ahí
+  `pow(1.3, 16.6667) = 79.255` y el repunte.
+- Interpretación: si `SIO2window+0x30` trajera el delta real (~1/60 s), el
+  factor sería `pow(1.3, 0.833) = 1.24`. El campo está documentado desde el
+  2026-12-02 como «7 vldr y 0 vstr en ninguna build»: no se inicializa
+  correctamente. Es un hueco de emulación/HLE real en la cadena de tiempo, no
+  una decisión del juego.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_AMORT=1 ./build/ipaejecutar.bx
+  web/ipa-ref/mm3freeipad.ipa 16000000`.
+- Salida: `FRM paso=15174976 frm=8.750001 ema=0.17500001 target_fps=0.02
+  ventana=0x141AD0 dt=14860`; `FRM paso=15875419 frm=12.708333
+  ema=0.25416666 target_fps=0.02 ventana=0x141AD0 dt=701`.
+- Estado: PENDIENTE. Siguiente vía concreta: localizar quién escribe
+  `SIO2window+0x30` (watch sobre 0x141B00 en la build iPad) y decidir si debe
+  recibir el delta de cuadro real; si nadie lo escribe, inicializarlo es parte
+  de la emulación del reloj, no una inyección de estado.

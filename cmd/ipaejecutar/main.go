@@ -79,6 +79,8 @@ var (
 	hookEscritura    = os.Getenv("IOS_HOOK_ESCRITURA") != ""
 	metaActivo       = os.Getenv("IOS_DUMP_META") != ""
 	hookVel          = os.Getenv("IOS_HOOK_VEL") != ""
+	amortActivo      = os.Getenv("IOS_DUMP_AMORT") != ""
+	amortVistos      int
 	hookVelDesde     = 27400000
 	hookVelHasta     = 27510000
 	hookVelObjetivo  uint32
@@ -394,7 +396,7 @@ func main() {
 		dbgVf14 || dbgGuard || dbgNan || dbgXform || dbgMotion ||
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo
 	if hookVel {
 		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
 		// de pasos: explica impulsos como el repunte de 27,5 M.
@@ -575,6 +577,43 @@ func main() {
 				m.Memoria.Escribir32(e.dir, e.valor)
 				fmt.Printf("ESCRIBE paso=%d dir=0x%X valor=0x%X\n", i, e.dir, e.valor)
 			}
+		}
+		if amortActivo && pc == 0x6EE94 && amortVistos < 24 {
+			amortVistos++
+			f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+			sio2 := m.Memoria.Leer32(0x8FE8C)
+			ventana := uint32(0)
+			if sio2 != 0 {
+				ventana = m.Memoria.Leer32(sio2 + 0x1B8)
+			}
+			dt := float32(-1)
+			if ventana != 0 {
+				dt = f(ventana + 0x30)
+			}
+			fmt.Printf("FRM paso=%d frm=%v ema=%v target_fps=%v ventana=0x%X dt=%v\n", i,
+				math.Float32frombits(m.CPU.VF[14]), math.Float32frombits(m.CPU.VF[12]),
+				f(0x8FE98), ventana, dt)
+		}
+		if amortActivo && (pc == 0x6C9C0 || pc == 0x6C9C8) && amortVistos < 24 {
+			amortVistos++
+			got := m.Memoria.Leer32(0x71068)
+			nombre := ""
+			for n, d := range m.StubDirs {
+				if d == got {
+					nombre = n
+				}
+			}
+			doble := func(lo, hi uint32) float64 {
+				return math.Float64frombits(uint64(lo) | uint64(hi)<<32)
+			}
+			fp := m.Registros.R[11]
+			vx := float32(0)
+			if _, _, cuerpo, ok := m.CuerpoBola(); ok {
+				vx = math.Float32frombits(m.Memoria.Leer32(cuerpo + 0x130))
+			}
+			fmt.Printf("AMORT pc=0x%X paso=%d got=0x%X simbolo=%s fp=0x%X [fp]=%v vx=%v r0r1=%v r2r3=%v\n",
+				pc, i, got, nombre, fp, math.Float32frombits(m.Memoria.Leer32(fp)), vx,
+				doble(m.Registros.R[0], m.Registros.R[1]), doble(m.Registros.R[2], m.Registros.R[3]))
 		}
 		if hookVel && !hookVelArmado && !hookVelHecho && i >= hookVelDesde {
 			if _, _, cuerpo, ok := m.CuerpoBola(); ok {

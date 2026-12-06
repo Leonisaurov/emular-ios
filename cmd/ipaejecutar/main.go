@@ -1407,7 +1407,10 @@ func main() {
 	if pc+4 <= m.Memoria.Tamano() {
 		opcode = m.Memoria.Leer32(pc)
 	}
-	dec := (&cpu.Decodificador{}).Decodificar(opcode)
+	// El resumen debe decodificar en el modo real: con el decodificador ARM
+	// fijo, una instrucción Thumb válida salía como "no soportada" (p. ej.
+	// 0x65186 = add r7,sp,#0xc).
+	dec := (&cpu.Decodificador{Thumb: m.CPU.Thumb}).Decodificar(opcode)
 	opAnterior := uint32(0)
 	if pc >= 4 {
 		opAnterior = m.Memoria.Leer32(pc - 4)
@@ -1544,7 +1547,7 @@ func main() {
 		}
 	}
 	fmt.Printf("pasos=%d pc=0x%08X opcode=0x%08X desc=%s valida=%v motivo=%s modo64=%v simbolo=%s estado=%s error=%v terminada=%v svcs=%d enlazadas=%d\n",
-		snap.Pasos, pc, opcode, cpu.Desensamblar(opcode, false), dec.Valida, dec.Motivo, snap.Modo, simbolo, snap.Estado, snap.Error, snap.Terminada,
+		snap.Pasos, pc, opcode, cpu.Desensamblar(opcode, m.CPU.Thumb), dec.Valida, dec.Motivo, snap.Modo, simbolo, snap.Estado, snap.Error, snap.Terminada,
 		len(m.SVCs), len(snap.Ligadas))
 	if rotos := m.CanariosRotos(); len(rotos) > 0 {
 		for _, b := range rotos {

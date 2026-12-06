@@ -10695,3 +10695,27 @@
 - Estado: HECHO. Siguiente vía: comprobar que la bola no se hunde con la
   velocidad en x (63.9) y revisar los restantes `vmls/vnmls` vectoriales
   (NEON) si aparecen.
+
+### 2026-12-06 18:40 — Estabilidad de la bola tras VMLS y el «0x65186 sin decodificar»
+- Objetivo: verificar que la bola no se hunde ni diverge tras el arreglo de
+  VMLS/VNMLS, y aclarar la instrucción pendiente en 0x65186.
+- Hecho 1 (estabilidad, iPad 30 M pasos, `IOS_BOLA_TRACE=2000000`): la bola
+  se queda sobre el suelo y rueda: a 18 M `rb=3.144,-0.009,6.416
+  v=63.94,-0.19,0.96`; a 20 M `35.405,-0.126,7.172 v=47.66,-0.19,-2.59`;
+  a 22 M `58.17,-0.318,7.341 v=30.77`; a 24 M `72.41,-0.80,7.267 v=18.18`;
+  a 26 M `79.47,-1.29,7.185 v=6.57`; a 28 M `99.54,-2.28,8.910 v=104.1
+  w=13.96`. La z se mantiene en la banda del suelo (techo 5.212 + radio
+  ≈ 7.36), la y queda ≈0 y la x recorre el nivel rodando; hay un repunte a
+  28 M pero acotado. No hay hundimiento ni divergencia a 1e19.
+- Hecho 2 (0x65186): no es una instrucción sin decodificar. Las medias
+  palabras son `AF03 F84D`: en Thumb, `0xAF03` = `add r7, sp, #0xc`
+  (válida). El resumen del arnés imprimía `valida=false` porque decodificaba
+  SIEMPRE con el decodificador ARM (`condición 0xF no soportada` sobre
+  `0xF84DAF03`). Corregido: el resumen usa `m.CPU.Thumb`; verificado a 1 M
+  pasos: `desc=mov r0, r8 valida=true ... modo64=thumb16`.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_BOLA_TRACE=2000000
+  ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 30000000`;
+  `... web/ipa-ref/mm3freeipad.ipa 1000000`.
+- Estado: HECHO 0x65186 (descartado como hueco real). Queda por revisar el
+  repunte a 28 M y las formas NEON A32 sin modelar.

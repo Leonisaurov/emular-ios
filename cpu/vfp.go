@@ -176,6 +176,8 @@ const (
 	vfpCvt64DeS32
 	vfpSumaParEnteroVector
 	vfpSumaParFloatVector
+	vfpNmla64
+	vfpNmls64
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -306,7 +308,12 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		return nueva(vfpMls64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
 	}
 	if palabra&0x0FB00F50 == 0x0E100B00 {
-		return nueva(vfpMls64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
+		// VNMLS.F64 (capstone: 0xEE114B00 vnmls.f64): Dd = Dn*Dm - Dd.
+		return nueva(vfpNmls64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
+	}
+	if palabra&0x0FB00F50 == 0x0E100B40 {
+		// VNMLA.F64 (capstone: 0xEE114B40 vnmla.f64): Dd = -(Dd + Dn*Dm).
+		return nueva(vfpNmla64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
 	}
 	if palabra&0x0FB00F50 == 0x0E200B00 {
 		return nueva(vfpProducto64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
@@ -1114,6 +1121,10 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		guardar64(sd, valor64(sd)+valor64(instr.Rn)*valor64(instr.Rm))
 	case vfpMls64:
 		guardar64(sd, valor64(sd)-valor64(instr.Rn)*valor64(instr.Rm))
+	case vfpNmla64:
+		guardar64(sd, -(valor64(sd) + valor64(instr.Rn)*valor64(instr.Rm)))
+	case vfpNmls64:
+		guardar64(sd, valor64(instr.Rn)*valor64(instr.Rm)-valor64(sd))
 	case vfpMovInmediato64:
 		guardar64(sd, float64(math.Float32frombits(uint32(instr.Desplazamiento))))
 	case vfpCopiar64:

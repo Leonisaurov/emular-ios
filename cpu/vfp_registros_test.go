@@ -217,3 +217,34 @@ func TestVFPCvt64DeS32(t *testing.T) {
 		t.Fatalf("d8 = %v, esperado -7", d)
 	}
 }
+
+// VNMLS/VNMLA.F64 (capstone: 0xEE114B00 vnmls.f64 d4,d1,d0;
+// 0xEE114B40 vnmla.f64 d4,d1,d0).
+func TestVFPNml64(t *testing.T) {
+	ejecutar := func(palabra uint32, d4, d1, d0 float64) float64 {
+		t.Helper()
+		eventos := &core.RegistroEventos{}
+		memoria := core.NuevaMemoriaPlana(0x10, eventos)
+		memoria.Escribir32(0, palabra)
+		i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+		poner := func(reg uint8, v float64) {
+			b := math.Float64bits(v)
+			i.VF[reg], i.VF[reg+1] = uint32(b), uint32(b>>32)
+		}
+		poner(8, d4)
+		poner(2, d1)
+		poner(0, d0)
+		if err := i.Paso(); err != nil {
+			t.Fatalf("0x%08X: %v", palabra, err)
+		}
+		return math.Float64frombits(uint64(i.VF[8]) | uint64(i.VF[9])<<32)
+	}
+	// VNMLS: d4 = d1*d0 - d4 = 2*3 - 5 = 1.
+	if got := ejecutar(0xEE114B00, 5, 2, 3); got != 1 {
+		t.Fatalf("vnmls.f64 = %v, esperado 1", got)
+	}
+	// VNMLA: d4 = -(d4 + d1*d0) = -(5 + 6) = -11.
+	if got := ejecutar(0xEE114B40, 5, 2, 3); got != -11 {
+		t.Fatalf("vnmla.f64 = %v, esperado -11", got)
+	}
+}

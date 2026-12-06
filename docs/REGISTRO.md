@@ -12347,3 +12347,22 @@
   0.9646593`); `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-08 15:40: VNMLS/VNMLA.F64 corregidos (estaban como VMLS y sin modelo)
+- Objetivo: recuento actualizado con `cmd/vfpauditoria` y modelar la siguiente familia.
+- Hecho 1 (recuento): tras el enrutado NEON de Thumb, la auditoría completa da
+  `total=648` (`arm=485`, `thumb=163`). Familias: `vldr 246`, `vstr 51`,
+  `vmov 26`, `vstrle 19`, `vstmiaeq 16`, `vstrlt 15`, `vstrls 13`,
+  `vrintx 13`, `vldrle 10`, `vpmax 9`, `vnmla 9`, `vmla 8`… La mayoría son
+  cargas/almacenamientos (las de precisión doble se modelan con
+  `IOS_VFP_DOUBLE=1`) o datos no ejecutados.
+- Hecho 2 (bug real encontrado y corregido): `0x0E100B00` estaba mapeado a
+  `vfpMls64`, pero capstone dice `0xEE114B00 vnmls.f64` (Dd = Dn*Dm - Dd) y
+  `0xEE114B40 vnmla.f64` (Dd = -(Dd + Dn*Dm)) no estaba modelado. Se añadieron
+  `vfpNmls64`/`vfpNmla64` con sus reglas.
+- Pruebas (`TestVFPNml64`): vnmls con d4=5, d1=2, d0=3 → 1; vnmla → -11.
+- Sin regresión: la traza de la bola del iPad a 18 M sigue idéntica
+  (`rb=3.1440082,-0.008625875,6.4162827 v=63.943764,-0.19147904,0.9646593`).
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

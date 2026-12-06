@@ -11769,3 +11769,22 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-07 22:30: NEON A32 vaba.s, vqsub.s y vmin.u
+- Objetivo: continuar el modelado NEON A32 acotado y re-verificar.
+- Hecho: máscaras con capstone (tamaño en [21:20]): `vaba.s` (forma d)
+  0xFF800F10/0xF2000710; `vqsub.s` 0xFF800F10/0xF2000210; `vmin.u`
+  0xFF800F10/0xF3000610. Suboperaciones nuevas:
+  `vfpAcumulaDiferenciaAbsolutaVector` (d += |a-b|, acumulación sin signo con
+  desbordamiento modular), `vfpRestaSaturadaVector` (resta saturada con signo)
+  y `vfpMinSinSignoVector` (mínimo sin signo).
+- Pruebas (`TestNEONA32VabaQsubSMinU`, palabras verificadas con capstone):
+  `vaba.s8 d30,d0,d24` (d30 += |3-5| y |-5-3| → 0x12, 0x18); `vqsub.s8
+  d20,d16,d10` (100-(-100) → 127 y -100-100 → -128); `vmin.u8 d20,d0,d1`
+  (mín(0xFF,0x01)=0x01 y mín(0x80,0xFF)=0x80 → 0x8001).
+- Nota de método: dos expectativas iniciales estaban mal por olvidar que un
+  registro d son dos palabras s (carriles 0..3 en sN y 4..7 en sN+1); se
+  corrigieron las pruebas, no la implementación.
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

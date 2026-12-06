@@ -299,3 +299,44 @@ func TestNEONA32MaxNaturalYQsub(t *testing.T) {
 		t.Fatalf("vqsub.u8 = 0x%08X 0x%08X, esperado 0x00 0x64", i.VF[40], i.VF[41])
 	}
 }
+
+// vaba.s8, vqsub.s8 y vmin.u8 (NEON A32), verificados con capstone:
+// 0xF240E738 vaba.s8 d30,d0,d24; 0xF240429A vqsub.s8 d20,d16,d10;
+// 0xF3404610 vmin.u8 d20,d0,d0.
+func TestNEONA32VabaQsubSMinU(t *testing.T) {
+	ejecutar := func(palabra uint32, vf map[uint8]uint32) *Interpretador {
+		t.Helper()
+		eventos := &core.RegistroEventos{}
+		memoria := core.NuevaMemoriaPlana(0x10, eventos)
+		memoria.Escribir32(0, palabra)
+		i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+		for reg, b := range vf {
+			i.VF[reg] = b
+		}
+		if err := i.Paso(); err != nil {
+			t.Fatalf("0x%08X: %v", palabra, err)
+		}
+		return i
+	}
+
+	// vaba.s8 d30, d0, d24: d30 += |d0 - d24|; |3-5|=2 y |-5-3|=8.
+	i := ejecutar(0xF240E738, map[uint8]uint32{0: 0x03, 1: 0xFB, 48: 0x05, 49: 0x03, 60: 0x10, 61: 0x10})
+	if i.VF[60] != 0x12 || i.VF[61] != 0x18 {
+		t.Fatalf("vaba.s8 = 0x%08X 0x%08X, esperado 0x12 0x18", i.VF[60], i.VF[61])
+	}
+
+	// vqsub.s8 d20, d16, d10: 100-(-100) satura a 127; -100-100 satura a -128.
+	i = ejecutar(0xF240429A, map[uint8]uint32{32: 0x64, 33: 0x9C, 20: 0x9C, 21: 0x64})
+	if i.VF[40] != 0x7F || i.VF[41] != 0x80 {
+		t.Fatalf("vqsub.s8 = 0x%08X 0x%08X, esperado 0x7F 0x80", i.VF[40], i.VF[41])
+	}
+
+	// vmin.u8 d20, d0, d1: mín sin signo(0xFF,0x01)=0x01 y mín(0x80,0xFF)=0x80
+	// (con signo el primer carril daría 0xFF).
+	// Un registro d son 8 bytes: los carriles 0..3 viven en la palabra sN y
+	// los 4..7 en sN+1.
+	i = ejecutar(0xF3404611, map[uint8]uint32{0: 0x80FF, 2: 0xFF01})
+	if i.VF[40] != 0x8001 {
+		t.Fatalf("vmin.u8 = 0x%08X, esperado 0x8001", i.VF[40])
+	}
+}

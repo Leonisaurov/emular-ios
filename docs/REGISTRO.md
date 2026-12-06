@@ -10996,3 +10996,28 @@
 - Estado: HECHO. Quedan la jugabilidad completa (nivel 0 introductorio, sin
   level_end_check), el valor canónico de la v1.3 (requiere referencia de
   imagen real) y las peculiaridades de reloj ya documentadas.
+
+### 2026-12-07 02:20 — v1.3 con toque real: dibuja 694 triángulos pero casi no rasteriza
+- Objetivo: obtener una referencia válida del render de la v1.3 jugando con
+  entrada real, y confirmar por referencia externa el campo
+  `SIO2window+0x30`.
+- Hecho 1 (toque): con `IOS_TOUCH=160,240 IOS_TOUCH_EVERY=12000000` a 20 M
+  pasos, el resumen de la v1.3 pasa de `CUADRO llamadas=1 triangulos=12` a
+  `CUADRO llamadas=81 triangulos=694`: la entrada real desbloquea la ruta de
+  dibujo 3D del nivel. Sin embargo `FBRESUMEN total=153600 distintos=463
+  top=97.7% bordes=0.018` y `framebuffer pixeles=3525`: la geometría se envía
+  pero casi no se rasteriza (694 triángulos apenas producen 3525 píxeles,
+  frente a 684 triángulos → 63730 píxeles en el iPad). El problema de encuadre
+  y recorte de la v1.3 sigue presente, así que la imagen de referencia aún no
+  se obtiene por esta vía.
+- Hecho 2 (referencia externa): búsqueda web sobre el campo de delta de
+  `SIO2window`: sin resultado útil. La documentación pública del motor SIO2
+  no describe la estructura interna de la ventana, así que no hay
+  confirmación externa de para qué sirve `+0x30`.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_TOUCH=160,240
+  IOS_TOUCH_EVERY=12000000 IOS_FBCOLORS=1 ./build/ipaejecutar.bx
+  web/ipa-ref/manic2free.ipa 20000000`.
+- Estado: PENDIENTE. Siguiente vía concreta: explicar por qué los 694
+  triángulos de la v1.3 sólo rasterizan 3525 píxeles (proyección/viewport
+  frente al del iPad, que con la misma clase de geometría da 63730), que es lo
+  que falta para tener una imagen de referencia válida.

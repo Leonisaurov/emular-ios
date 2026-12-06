@@ -10341,3 +10341,31 @@
   hasta la construcción de los puntos (los cuatro `pos` en `sp+0xB4..0xE4`
   con `z=-5.2635`) para ver dónde se invierte el eje z, y corregir esa
   instrucción/rama.
+
+### 2026-12-06 09:30 — dBoxBox2: volcado completo del marco y quién escribe pos
+- Objetivo: seguir el signo (`sp+0x7C`) y el eje (`sp+0x80`) hasta los cuatro
+  `pos`.
+- Hecho 1: en el bloque de signo del eje z de la caja 1 la separación es
+  `sp+0x78 = -1.1795111` y el signo elegido es positivo; los bloques de
+  signo de la caja 2 no se ejecutan para este par. Al final del marco
+  `sp+0x7C=0` y `sp+0x80=1`, pero esos huecos se reutilizan después (el
+  último bloque de caras ejecutado fue el 3, que escribe 3), así que su
+  valor final no es fiable.
+- Hecho 2: los cuatro puntos quedan en `sp+0xB4..0xE0` con
+  `z = -5.2634892 = -(A2 - 1.1795111)`, es decir `-A2 - sep`, cuando la cara
+  medida era la superior (`+A2`); el normal almacenado es `sp+0x1FC = -1` y
+  la profundidad `sp+0x194..0x1A0 = 11.70649 = A2 + (A2 - 1.1795)`. El punto
+  final que se pasa a `addContactPoint` (0x1164E, con `r2=&sp+0x1E4`) es
+  `(85.4592,-33.52,-6.494489)`.
+- Hecho 3: un watch dinámico sobre `sp_final+0x1E4` (`IOS_WATCH_DINAMICA=1`)
+  muestra que ese hueco lo escribe un bucle con `_memcpy` (0x11686) que copia
+  desde `sp+0x88`, no una operación VFP; el valor enormemente erróneo se
+  forma antes, en el buffer de puntos.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_BOX2PILA=1
+  ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 18000000`; lo mismo con
+  `IOS_WATCH_DINAMICA=1`.
+- Estado: PENDIENTE. Siguiente vía concreta: seguir la escritura de
+  `sp+0xB4+0xC` (z del primer punto, `-A2-sep`) en el desensamblado a partir
+  del bloque 0x1048A, localizar la instrucción que niega `A2` y corregir esa
+  rama o el mapeo VFP que la alimenta.

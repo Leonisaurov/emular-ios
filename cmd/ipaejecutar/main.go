@@ -63,6 +63,8 @@ var (
 	manifoldActivo   = os.Getenv("IOS_DUMP_MANIFOLD") != ""
 	box2Activo       = os.Getenv("IOS_DUMP_BOX2") != ""
 	box2Pila         = os.Getenv("IOS_DUMP_BOX2PILA") != ""
+	watchDinamica    = os.Getenv("IOS_WATCH_DINAMICA") != ""
+	watchArmada      bool
 	signoActivo      = os.Getenv("IOS_DUMP_SIGNO") != ""
 	signoVistos      int
 	pilaDumps        int
@@ -336,7 +338,7 @@ func main() {
 		dbgVf14 || dbgGuard || dbgNan || dbgXform || dbgMotion ||
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
 
@@ -437,6 +439,18 @@ func main() {
 					m.CPU.VFPS)
 			}
 		}
+		if watchDinamica && pc == 0x101F8 && !watchArmada {
+			// Arma el watch sobre sp_final+0x1E4 (pos del contacto) en la
+			// llamada de la bola, cuando ya se conoce el marco.
+			f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+			s2 := m.Memoria.Leer32(m.Registros.R[13] + 4)
+			if f(s2) == 4.2960005 {
+				dirVigilada = m.Registros.R[13] - 0x30C + 0x1E4
+				valorVigilado = m.Memoria.Leer32(dirVigilada)
+				watchArmada = true
+				fmt.Printf("WATCHARM dir=0x%X valor=0x%X\n", dirVigilada, valorVigilado)
+			}
+		}
 		if box2Pila && pc == 0x116B6 && pilaDumps < 1 {
 			// Fin de dBoxBox2 con el marco intacto: volcar los locales como
 			// float para localizar p, q y el eje elegido. Sólo para la
@@ -448,7 +462,7 @@ func main() {
 				pilaDumps++
 				for k := uint32(0); k < 0x2AC; k += 4 {
 					v := f(sp + k)
-					if v != 0 && !(v > -2 && v < 2) || math.IsNaN(float64(v)) {
+					if v != 0 || math.IsNaN(float64(v)) {
 						fmt.Printf("BOX2P +0x%03X bits=%08X v=%v\n", k, m.Memoria.Leer32(sp+k), v)
 					}
 				}

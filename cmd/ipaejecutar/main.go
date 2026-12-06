@@ -457,6 +457,35 @@ func main() {
 	case "iphone":
 		m.HLE.ConfigurarPantalla(320, 480)
 	}
+	// IOS_DUMP_STUB resuelve direcciones de stub con el mismo mapa que usa
+	// el emulador para despachar (lista separada por comas).
+	if s := os.Getenv("IOS_DUMP_STUB"); s != "" {
+		for _, trozo := range strings.Split(s, ",") {
+			if strings.TrimSpace(trozo) == "all" {
+				nombres := make([]string, 0, len(m.StubDirs))
+				for nombre := range m.StubDirs {
+					nombres = append(nombres, nombre)
+				}
+				sort.Strings(nombres)
+				for _, nombre := range nombres {
+					fmt.Printf("STUB 0x%X -> %s\n", m.StubDirs[nombre], nombre)
+				}
+				continue
+			}
+			v, err := strconv.ParseUint(strings.TrimPrefix(strings.TrimSpace(trozo), "0x"), 16, 32)
+			if err != nil {
+				continue
+			}
+			var nombres []string
+			for nombre, dir := range m.StubDirs {
+				if dir == uint32(v) {
+					nombres = append(nombres, nombre)
+				}
+			}
+			sort.Strings(nombres)
+			fmt.Printf("STUB 0x%X -> %v\n", v, nombres)
+		}
+	}
 	if s := os.Getenv("IOS_ESCRIBE"); s != "" {
 		var dir uint32
 		var val uint32

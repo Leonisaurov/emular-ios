@@ -13288,3 +13288,21 @@
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: ABIERTO; siguiente vía: localizar el stub que entrega esa marca de
   tiempo de 1 M pasos/s y decidir su escala.
+
+### 2026-12-09 22:20: la resolución del stub 0x70C60 sigue sin método fiable
+- Objetivo: identificar el símbolo real del stub 0x70C60 con 0x71038 como control.
+- Hecho 1 (sonda nueva `IOS_DUMP_STUB`): el mapa `StubDirs` del emulador sólo
+  contiene los stubs sintéticos de ObjC en 0x1327xx (clases y selectores);
+  `0x71038`, `0x70C60` y `0x71068` no aparecen, así que la sonda no resuelve
+  los stubs de dyld.
+- Hecho 2 (tabla indirecta del Mach-O): con entradas de 12 bytes en
+  `__symbol_stub4` da `0x70C60 → _glClearColor`, `0x71038 → _select` y
+  `0x71068 → _snprintf`, pero el código y el trabajo previo muestran que
+  0x71038 es objc_msgSend y 0x71068 es pow: el mapeo no es fiable y no se
+  puede concluir el origen de la marca de tiempo por esa vía.
+- Consecuencia: la escala del reloj sigue sin decidirse y el factor 79
+  persiste (EMA 0,333333). La sonda se conserva para inspeccionar el mapa de
+  stubs sintéticos.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO; siguiente vía: volcar `m.Resoluciones` del loader (símbolo ->
+  dirección) y buscar el símbolo cuya dirección sea 0x70C60.

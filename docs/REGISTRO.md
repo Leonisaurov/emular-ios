@@ -10975,3 +10975,24 @@
 - Estado: HECHO (escena completa a nivel de objeto). Queda la jugabilidad
   completa: `level_end_check` no se llama en el nivel 0 (introductorio), por
   lo que terminarlo exigiría jugar el circuito, sin referencia del recorrido.
+
+### 2026-12-07 01:50 — Contacto bola/suelo del iPad verificado tras el fix de VMLS
+- Objetivo: localizar la instrucción que producía la normal invertida y la
+  profundidad `A2+(A2-sep)` en dBoxBox2.
+- Resultado: la causa era la semántica intercambiada de VMLS/VNMLS, ya
+  corregida y registrada. Con el intérprete actual, el manifold del iPad da:
+  `dist=-1.1795111 nrm=-0,-0,-1 pA=(39.966…44.214, 13.41…18.30, 6.443)
+  pB=(±2.148, ±2.148, -2.148) wA=(x, y, 5.212) wB=(x, y, 4.0325)`.
+  Es decir: `pA` cae en la cara superior del suelo (z=6.443 local, techo
+  mundial 5.212), `pB` son las esquinas de la caja de la bola (semieje 2.148),
+  los dos puntos de mundo comparten x,y y difieren justo la penetración en z,
+  y la profundidad es 1.1795. La normal `(0,0,-1)` es la convención de
+  `m_normalWorldOnB` (de B hacia A), no una inversión.
+- Corrección: las lecturas anteriores de `pB≈(-90,20,-12)` y profundidad
+  `11.706` eran de antes del fix.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_MANIFOLD=1 ./build/ipaejecutar.bx
+  web/ipa-ref/mm3freeipad.ipa 19000000`.
+- Estado: HECHO. Quedan la jugabilidad completa (nivel 0 introductorio, sin
+  level_end_check), el valor canónico de la v1.3 (requiere referencia de
+  imagen real) y las peculiaridades de reloj ya documentadas.

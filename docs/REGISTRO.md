@@ -10955,3 +10955,23 @@
   30000000`.
 - Estado: HECHO el instrumento y la comparación. Lo que sigue pendiente es la
   jugabilidad completa (nivel terminado), que el nivel 0 no dispara.
+
+### 2026-12-07 01:20 — Escena 3D del iPad completa a nivel de objeto: 19/19
+- Objetivo: verificar que la escena 3D del iPad se dibuja completa frente a
+  los 19 objetos del nivel y compararla con la v1.3.
+- Hecho: sonda `IOS_DUMP_OBJ` en la entrada de `sio2ObjectRender` (0x65DB4),
+  agrupando por puntero de objeto. Resultado a 20 M pasos del iPad:
+  `OBJETOS distintos=19`, cada uno con **5 llamadas**, y los punteros
+  (0x3F1C40…0x3F3B10) coinciden exactamente con los 19 objetos de la lista
+  del nivel medidos antes (dfgdsgdfgg, door1..door8, dsfasdffs, floor1..4,
+  obst1, ramp1/2, sdfasf, Sphere003). En el mismo cuadro se subieron 19
+  texturas y el resumen da `CUADRO llamadas=61 triangulos=684`.
+- Comparación con la v1.3: su resumen en la misma clase de ejecución da
+  `CUADRO llamadas=1 triangulos=12` (sólo HUD), así que el iPad dibuja los
+  19 objetos y la v1.3 ninguno.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_OBJ=1 ./build/ipaejecutar.bx
+  web/ipa-ref/mm3freeipad.ipa 20000000`.
+- Estado: HECHO (escena completa a nivel de objeto). Queda la jugabilidad
+  completa: `level_end_check` no se llama en el nivel 0 (introductorio), por
+  lo que terminarlo exigiría jugar el circuito, sin referencia del recorrido.

@@ -81,6 +81,8 @@ var (
 	hookVel          = os.Getenv("IOS_HOOK_VEL") != ""
 	amortActivo      = os.Getenv("IOS_DUMP_AMORT") != ""
 	amortVistos      int
+	objetoActivo     = os.Getenv("IOS_DUMP_OBJ") != ""
+	objetosVistos    = map[string]int{}
 	hookVelDesde     = 27400000
 	hookVelHasta     = 27510000
 	hookVelObjetivo  uint32
@@ -396,7 +398,7 @@ func main() {
 		dbgVf14 || dbgGuard || dbgNan || dbgXform || dbgMotion ||
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo
 	if hookVel {
 		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
 		// de pasos: explica impulsos como el repunte de 27,5 M.
@@ -577,6 +579,26 @@ func main() {
 				m.Memoria.Escribir32(e.dir, e.valor)
 				fmt.Printf("ESCRIBE paso=%d dir=0x%X valor=0x%X\n", i, e.dir, e.valor)
 			}
+		}
+		if objetoActivo && pc == 0x65DB4 {
+			// Entrada de sio2ObjectRender: qué objetos del nivel se dibujan.
+			o := m.Registros.R[0]
+			texto := func(dir uint32) string {
+				var b []byte
+				for k := uint32(0); k < 40; k++ {
+					c := m.Memoria.Leer8(dir + k)
+					if c == 0 || c < 32 || c > 126 {
+						break
+					}
+					b = append(b, c)
+				}
+				return string(b)
+			}
+			clave := fmt.Sprintf("0x%X", o)
+			if nombre := texto(m.Memoria.Leer32(o)) + "/" + texto(m.Memoria.Leer32(o+8)); nombre != "/" {
+				clave += " " + nombre
+			}
+			objetosVistos[clave]++
 		}
 		if amortActivo && pc == 0x6EE94 && amortVistos < 24 {
 			amortVistos++
@@ -1543,6 +1565,17 @@ func main() {
 	gotDir := uint32(0x475C) + m.Memoria.Leer32(0x4764)
 	fmt.Printf("GOT arranque dir=0x%X simbolo=%s valor=0x%X stubExit=0x%X stubGL=0x%X\n",
 		gotDir, img.Punteros[gotDir], m.Memoria.Leer32(gotDir), m.StubDirs["_exit"], m.StubDirs["_glNormalPointer"])
+	if objetoActivo {
+		nombres := make([]string, 0, len(objetosVistos))
+		for n := range objetosVistos {
+			nombres = append(nombres, n)
+		}
+		sort.Strings(nombres)
+		fmt.Printf("OBJETOS distintos=%d\n", len(nombres))
+		for _, n := range nombres {
+			fmt.Printf("OBJETO %-40s %d\n", n, objetosVistos[n])
+		}
+	}
 	if verColores {
 		conteo := map[[4]byte]int{}
 		datos := m.HLE.Framebuffer

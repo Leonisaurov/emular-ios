@@ -10542,3 +10542,32 @@
 - Estado: PENDIENTE. Siguiente vía concreta: confirmar el orden real de los
   argumentos de dBoxBox2 leyendo qué slots de pila usa al principio
   (`sp+0x30C..`), ajustar el banco y repetir el caso real.
+
+### 2026-12-06 14:40 — dBoxBox2: orden de argumentos confirmado; el banco reproduce la separación
+- Objetivo: confirmar el orden real de los argumentos de pila de dBoxBox2 y
+  ajustar el banco aislado.
+- Hecho 1 (orden confirmado leyendo los usos en el cuerpo): con la primera
+  media palabra del marco en `sp+0x30C`:
+  `arg5=R2` (0x30C, usado como matriz), `arg6=side2` (0x310),
+  `arg7=&normal` (0x314: se escribe y se niega in situ, y es `r1` del
+  `addContactPoint`), `arg8=&depth` (0x318: recibe la separación negada y es
+  `r3` del `addContactPoint`), `arg9=&return_code` (0x31C: `str r5` con el
+  código de eje), `arg10=maxc` (0x320: se compara con 4 y se reescribe),
+  `arg11=contact` y `arg12=skip` (**sin uso** en esta build) y
+  `arg13=&output` (0x32C: se desreferencia para la vtable y el slot +0xC es
+  `addContactPoint`).
+- Hecho 2 (el banco aislado coincide con la app en la parte geométrica): con
+  las entradas reales bola/suelo, al volver el marco tiene
+  `sep=-1.1795111 signo=0 eje=3`, exactamente los mismos valores medidos
+  dentro de la app.
+- Hecho 3 (diferencia pendiente): en aislamiento no se alcanza el
+  `addContactPoint` de 0x11056 dentro de los 2614 pasos de la llamada, y el
+  stub no registra ninguna llamada, mientras que la app añade 4 puntos al
+  manifold. Falta explicar qué estado cambia esa rama.
+- Comando: `env IOS_BOX2_UNIT="$(cat caso_real.txt)"
+  ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 10`.
+- Salida: `BOX2UNIT retorno en 2614 pasos r0=0x4129BA0`;
+  `BOX2UNIT marco: sep=0xBF96FA38 (-1.1795111) signo=0 eje=3`.
+- Estado: PENDIENTE. Siguiente vía concreta: instrumentar dentro de
+  unidadBox2 los saltos de la rama 0x11008..0x11060 (valores de `r6` y del
+  contador del bucle) para ver por qué en aislamiento no llega a 0x11056.

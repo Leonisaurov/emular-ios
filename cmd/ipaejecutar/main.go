@@ -1697,7 +1697,9 @@ func unidadBox2(m *maquina.Maquina) {
 	// Stub de addContactPoint: guarda r1 (normal), r2 (punto) y r3
 	// (profundidad) en un buffer y vuelve. r12 es ip, que el llamador no
 	// espera conservar.
-	dirReg := depth + 0x10
+	// dirReg no debe solaparse con ningún buffer que la función escriba:
+	// arg9 (return_code) apunta a `code = depth+0x10`, que pisaba el registro.
+	dirReg := output + 0x100
 	mem.Escribir16(stub+0x0, 0x4C02) // ldr r12,[pc,#8]
 	mem.Escribir16(stub+0x2, 0x6061) // str r1,[r12]
 	mem.Escribir16(stub+0x4, 0x6162) // str r2,[r12,#4]
@@ -1722,7 +1724,13 @@ func unidadBox2(m *maquina.Maquina) {
 	m.Registros.R[15] = entrada
 	m.CPU.Thumb = true
 
+	addcpVisto := false
 	for paso := 0; paso < 2000000; paso++ {
+		if m.Registros.R[15]&^1 == 0x11056 && !addcpVisto {
+			addcpVisto = true
+			fmt.Printf("BOX2UNIT en 0x11056 r0=0x%X r1=0x%X r2=0x%X r3=0x%X\n",
+				m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3])
+		}
 		if m.Registros.R[15]&^1 == fin {
 			fmt.Printf("BOX2UNIT retorno en %d pasos r0=0x%X contact=0x%X\n", paso, m.Registros.R[0], contact)
 			break
@@ -1732,6 +1740,10 @@ func unidadBox2(m *maquina.Maquina) {
 			break
 		}
 	}
+	marco := pila - 0x30C
+	fmt.Printf("BOX2UNIT marco: sep=0x%08X (%v) signo=%d eje=%d\n",
+		mem.Leer32(marco+0x78), math.Float32frombits(mem.Leer32(marco+0x78)),
+		mem.Leer32(marco+0x7C), mem.Leer32(marco+0x80))
 	normalPtr, puntoPtr := mem.Leer32(dirReg), mem.Leer32(dirReg+4)
 	prof := mem.Leer32(dirReg + 8)
 	fmt.Printf("BOX2UNIT addContactPoint normal=0x%X punto=0x%X profundidad=0x%08X (%v)\n",

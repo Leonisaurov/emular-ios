@@ -12198,3 +12198,19 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-08 10:20: VLDM/VSTM de varios registros: reintento descartado por el gate
+- Objetivo: modelar VLDM/VSTM con n>1 y sin writeback (el ejecutor ya lo
+  soportaba; sólo el decodificador lo restringía a n=1 con W).
+- Hecho: se relajó la condición a `sz==0 && n>=1`, con W desde el bit 21 y el
+  primer registro por `sDesdeVD`, y se añadió una prueba con
+  `0xECB00A04 vldmia r0!, {s0-s3}`, `0xEC900A04 vldmia r0, {s0-s3}` y
+  `0xECC00A04 vstmia r0, {s1-s4}` (todas verificadas con capstone) que pasaba.
+  En el iPad la traza de la bola a 18 M no cambió, pero **`cdp-web-check`
+  pasó a `ok=false`** con la v1.3 en la web.
+- Decisión: se revierte. Es la misma razón que dejó escrita el comentario del
+  código en 2025: ejecutar el resto de LDC/STC de p10/p11 corrompe la carga de
+  la v1.3. El gate vuelve a `ok=true` tras el revert.
+- Verificación: `go test -p 1 ./...` ok; `engine-check` y `cdp-web-check` con
+  `ok=true` tras el revert.
+- Estado: DESCARTADO.

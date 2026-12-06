@@ -288,6 +288,11 @@
   la v1.3 dejaba de dibujar. Auditoría 195 → 186; gates y traza del iPad en
   verde.
 
+- **Actualización 2026-12-08 (VMOV de 64 bits)**: `VMOV` entre dos registros
+  del núcleo y dos `s` (o un `d`) en ambas direcciones, y el segundo registro
+  del núcleo se toma de `Rt2` (antes se asumía `Rt+1`). Auditoría 186 → 175;
+  gates y traza del iPad en verde.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -12604,4 +12609,24 @@
 - Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
   `"ok": true`; `cdp-web-check` `"ok": true`; traza `BXT` y framebuffer del
   iPad idénticos (`pixeles=80283 trama=0x571FBEDFF6649D35`).
+- Estado: HECHO.
+
+### 2026-12-08 23:55: VMOV de 64 bits núcleo↔VFP (dos s o un d) y Rt2 real
+- Objetivo: modelar la siguiente familia válida del listado (la media
+  precisión se descartó en esta pasada: la expansión del inmediato `.f16` no
+  coincide con la regla estándar en capstone y no hay referencia fiable).
+- Hecho 1: nueva regla `palabra&0x0FE00ED0 == 0x0C400A10` con bit 8 = 0 para
+  VMOV entre dos registros del núcleo y dos `s` (capstone `0xEC412A10
+  vmov s0,s1,r2,r1` y `0xEC512A10 vmov r2,r1,s0,s1`); L = bit 20 elige la
+  dirección, `Sd=(bits3:0)*2+bit5`, `Rt=bits15:12` y `Rt2=bits19:16`. Nuevas
+  suboperaciones `vfpMovDosDesdeARM` y `vfpMovARMDosDesdeD`.
+- Hecho 2 (bug latente): `vfpMovDDesdeARM`/`vfpMovARMDesdeD` usaban `Rt+1`
+  como segundo registro del núcleo, pero la codificación lo lleva aparte en
+  bits 19:16 (`vmov d0, r2, r1`). Ahora usan `instr.Rt`.
+- Pruebas (`cpu/vfp_mov64_test.go`), las cuatro palabras verificadas con
+  capstone y con registros no consecutivos (r2, r1).
+- Auditoría: `total=186` → **`total=175`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
+  framebuffer del iPad idénticos (`80283/0x571FBEDFF6649D35`).
 - Estado: HECHO.

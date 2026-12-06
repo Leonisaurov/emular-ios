@@ -107,6 +107,8 @@ const (
 	vfpCvtAF32
 	vfpMovDDesdeARM
 	vfpMovARMDesdeD
+	vfpMovDosDesdeARM
+	vfpMovARMDosDesdeD
 	vfpCopiarRegistro
 	vfpProducto64
 	vfpSuma64
@@ -468,10 +470,28 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		return nueva(vfpMovARMDesdeCarril, uint8((palabra>>12)&0xF), d*2+carril, 0, 0, 0)
 	}
 	if palabra&0x0FF00FD0 == 0x0C400B10 {
-		return nueva(vfpMovDDesdeARM, dBaseVM(palabra), uint8((palabra>>12)&0xF), 0, 0, 0)
+		instr, ok := nueva(vfpMovDDesdeARM, dBaseVM(palabra), uint8((palabra>>12)&0xF), 0, 0, 0)
+		instr.Rt = uint8((palabra >> 16) & 0xF)
+		return instr, ok
 	}
 	if palabra&0x0FF00FD0 == 0x0C500B10 {
-		return nueva(vfpMovARMDesdeD, uint8((palabra>>12)&0xF), uint8(((palabra>>5)&1)<<4|palabra&0xF), 0, 0, 0)
+		instr, ok := nueva(vfpMovARMDesdeD, uint8((palabra>>12)&0xF), uint8(((palabra>>5)&1)<<4|palabra&0xF), 0, 0, 0)
+		instr.Rt = uint8((palabra >> 16) & 0xF)
+		return instr, ok
+	}
+	// VMOV entre dos registros del núcleo y dos registros s (64 bits):
+	// capstone 0xEC412A10 vmov s0,s1,r2,r1 y 0xEC512A10 vmov r2,r1,s0,s1.
+	// L = bit 20 elige la dirección; bit 8 = 1 es la forma de un solo d,
+	// que ya cubren las reglas anteriores.
+	if palabra&0x0FE00ED0 == 0x0C400A10 && palabra&(1<<8) == 0 {
+		sd := uint8(((palabra & 0xF) << 1) | ((palabra >> 5) & 1))
+		op := int(vfpMovDosDesdeARM)
+		if palabra&(1<<20) != 0 {
+			op = vfpMovARMDosDesdeD
+		}
+		instr, ok := nueva(op, sd, uint8((palabra>>12)&0xF), 0, 0, 0)
+		instr.Rt = uint8((palabra >> 16) & 0xF) // segundo registro del núcleo
+		return instr, ok
 	}
 	// VCVT entre float32 y enteros firmados/naturales.
 	if palabra&0x0FF00F00 == 0x0EB00A00 && (palabra>>20)&0xF == 0xB {
@@ -1300,12 +1320,18 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 				i.Registros.R[15], i.Registros.R[0], i.Registros.R[1])
 		}
 		i.VF[sd] = i.Registros.R[instr.Rn]
-		i.VF[sd+1] = i.Registros.R[instr.Rn+1]
+		i.VF[sd+1] = i.Registros.R[instr.Rt]
 		chk(sd, i.VF[sd])
 		chk(sd+1, i.VF[sd+1])
 	case vfpMovARMDesdeD:
 		i.Registros.R[sd] = i.VF[instr.Rn*2]
-		i.Registros.R[sd+1] = i.VF[instr.Rn*2+1]
+		i.Registros.R[instr.Rt] = i.VF[instr.Rn*2+1]
+	case vfpMovDosDesdeARM:
+		i.VF[sd] = i.Registros.R[instr.Rn]
+		i.VF[sd+1] = i.Registros.R[instr.Rt]
+	case vfpMovARMDosDesdeD:
+		i.Registros.R[instr.Rn] = i.VF[sd]
+		i.Registros.R[instr.Rt] = i.VF[sd+1]
 	case vfpMovARM:
 		i.Registros.R[instr.Rn] = i.VF[sd]
 	case vfpMovInmediatoNEON:

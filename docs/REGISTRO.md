@@ -11437,3 +11437,23 @@
 - Estado: HECHO. Siguiente vía concreta: comprobar si la app del iPad espera
   un `glViewport` válido (trazar sus argumentos) y, si el alto llega a 0,
   corregir de dónde sale ese tamaño.
+
+### 2026-12-07 12:40 — El iPad llama glViewport(0,0,0,0)
+- Objetivo: rastrear los argumentos de glViewport del iPad y el origen del alto cero.
+- Hecho: con `IOS_DUMP_VIEWPORT=1`: `GLVIEWPORT paso=313005 args=0,0,0,0`.
+  La app pide un viewport de tamaño cero; el HLE lo ignora (guarda
+  `ancho==0 || alto==0`) y `Ancho/Alto` quedan en el valor por defecto de
+  `nuevoEstadoHLE` (320×480), que coincide con la pantalla. Con
+  `IOS_DUMP_FRAME=1` no aparece ninguna llamada `setFrame:/setBounds:/
+  initWithFrame:` en el HLE en 1 M pasos: esos métodos los implementa el
+  propio binario (IMP nativa), así que `FrameAncho/Alto` se quedan a 0 y el
+  tamaño que lee la app antes del viewport puede ser 0.
+- Consecuencia: el buffer de profundidad ya no depende de eso (glClear lo
+  garantiza, entrada anterior). El tamaño 0 de la app no rompe el render en
+  el emulador porque el HLE conserva el perfil de pantalla.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_VIEWPORT=1 IOS_DUMP_FRAME=1
+  ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 1000000`.
+- Estado: HECHO el rastreo. Siguiente vía concreta: ver por qué la app calcula 0
+  (qué campo del layer/vista lee) para que el viewport sea el real, y volver a
+  la jugabilidad del nivel 0.

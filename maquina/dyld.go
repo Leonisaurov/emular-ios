@@ -98,6 +98,12 @@ var depurarMatriz = os.Getenv("IOS_DUMP_MATRIZ") != ""
 
 var matricesDegeneradas int
 
+// depurarViewport traza los argumentos de glViewport: un tamaño inválido deja
+// Ancho/Alto sin actualizar y, antes, también el buffer de profundidad.
+var depurarViewport = os.Getenv("IOS_DUMP_VIEWPORT") != ""
+
+var viewportsVistos int
+
 const patronCanario = 0xC5
 
 const svcScanf uint32 = 0x303
@@ -1174,6 +1180,11 @@ func (m *Maquina) Llamar(simbolo string) error {
 				case "_glClear":
 					m.HLE.glClear(m.Registros.R[0])
 				case "_glViewport":
+					if depurarViewport && viewportsVistos < 8 {
+						viewportsVistos++
+						fmt.Fprintf(os.Stderr, "GLVIEWPORT paso=%d args=%d,%d,%d,%d\n", m.Pasos,
+							m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3])
+					}
 					m.HLE.glViewport(m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3])
 				case "_glGetIntegerv":
 					if m.Registros.R[0] == 0x0BA2 {

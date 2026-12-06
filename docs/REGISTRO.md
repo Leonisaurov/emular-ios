@@ -12121,3 +12121,20 @@
 - Comando: `tcr ... env IOS_DUMP_IVARS=1 IOS_VIEWPORT_FIX=1 IOS_DUMP_VIEWPORT=1
   ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 500000`.
 - Estado: HECHO el diagnóstico; el viewport 0×0 queda sin efecto práctico.
+
+### 2026-12-08 07:50: publicación del tamaño de la vista: intento no verificable, retirado
+- Objetivo: publicar 320×480 en los ivars +8/+0xC del EAGLView desde el HLE.
+- Hecho: se añadió un bloque en el despacho de `_objc_msgSend` que, al primer
+  mensaje del objeto Vista con +8/+0xC a cero, escribía el tamaño de pantalla.
+  En la ejecución de prueba no se ejecutó (no apareció el evento «publicado»),
+  y la lectura en 0x63D0 mostró `[vista+8]=480 [vista+0xC]=0` frente a
+  `0,0` de la ejecución anterior, es decir, el contenido de esos ivars no es
+  estable entre ejecuciones: no se puede atribuir a esta ruta.
+- Decisión: se retira el cambio (no verificado, sin efecto medible) para no
+  dejar código especulativo en el HLE.
+- Comando: `tcr ... env IOS_DUMP_IVARS=1 IOS_DUMP_VIEWPORT=1
+  ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 1000000`.
+- Estado: PENDIENTE / sin vía verificable. El viewport efectivo ya es 320×480
+  por el respaldo del HLE, así que el 0×0 de la app no tiene efecto en el
+  render; hacerlo fiel exige emular el ciclo de vida nativo de la vista, fuera
+  del alcance del HLE actual.

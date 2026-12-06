@@ -140,6 +140,11 @@ const (
 	// NEON A32 de tres registros enteros (vadd/vsub, carriles i8/i16/i32).
 	vfpSumaEnteraVector
 	vfpRestaEnteraVector
+	// NEON A32 entero con signo: vmax/vmin/vhadd/vhsub.
+	vfpMaxEnteroVector
+	vfpMinEnteroVector
+	vfpMediaSumaVector
+	vfpMediaRestaVector
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -605,6 +610,61 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 			divisor = float32(math.Copysign(1e-20, float64(numerador)))
 		}
 		guardar(sd, numerador/divisor)
+	case vfpMaxEnteroVector, vfpMinEnteroVector, vfpMediaSumaVector, vfpMediaRestaVector:
+		// Operaciones enteras con signo por carril sobre los 64 bits de d.
+		leerU64 := func(reg uint8) uint64 {
+			lo, hi := uint32(0), uint32(0)
+			if reg < uint8(len(i.VF)) {
+				lo = i.VF[reg]
+			}
+			if reg+1 < uint8(len(i.VF)) {
+				hi = i.VF[reg+1]
+			}
+			return uint64(lo) | uint64(hi)<<32
+		}
+		ancho := uint(instr.Ancho)
+		if ancho == 0 {
+			ancho = 4
+		}
+		bits := ancho * 8
+		mascara := (uint64(1) << bits) - 1
+		conSigno := func(v uint64) int64 {
+			if v&(uint64(1)<<(bits-1)) != 0 {
+				return int64(v | ^mascara)
+			}
+			return int64(v)
+		}
+		a, b := leerU64(instr.Rn), leerU64(instr.Rm)
+		var res uint64
+		for carril := uint(0); carril < 8/ancho; carril++ {
+			desp := carril * ancho * 8
+			va := conSigno((a >> desp) & mascara)
+			vb := conSigno((b >> desp) & mascara)
+			var vr int64
+			switch instr.Inmediato {
+			case vfpMaxEnteroVector:
+				vr = va
+				if vb > va {
+					vr = vb
+				}
+			case vfpMinEnteroVector:
+				vr = va
+				if vb < va {
+					vr = vb
+				}
+			case vfpMediaSumaVector:
+				vr = (va + vb) >> 1
+			case vfpMediaRestaVector:
+				vr = (va - vb) >> 1
+			}
+			res |= (uint64(vr) & mascara) << desp
+		}
+		if instr.Rd < uint8(len(i.VF)) {
+			i.VF[instr.Rd] = uint32(res)
+		}
+		if instr.Rd+1 < uint8(len(i.VF)) {
+			i.VF[instr.Rd+1] = uint32(res >> 32)
+		}
 	case vfpSumaEnteraVector, vfpRestaEnteraVector:
 		// Operan sobre los 64 bits de un registro d (dos palabras s) con
 		// carriles de 1, 2 o 4 bytes y desbordamiento modular.
@@ -963,6 +1023,28 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		op := vfpSumaEnteraVector
 		if palabra&0xFF800F50 == 0xF3000800 {
 			op = vfpRestaEnteraVector
+		}
+		instr, ok := nueva(op)
+		instr.Ancho = uint8(1 << tamano)
+		return instr, ok
+	case palabra&0xFF800F10 == 0xF2000600, palabra&0xFF800F50 == 0xF2000610,
+		palabra&0xFF800F50 == 0xF2000000, palabra&0xFF800F10 == 0xF2000200:
+		// vmax, vmin, vhadd y vhsub con signo (U = bit 24 = 0);
+		// tamaño en [21:20] como en vadd entero.
+		tamano := (palabra >> 20) & 0x3
+		if tamano > 2 {
+			return Instruccion{}, false
+		}
+		var op int
+		switch {
+		case palabra&0xFF800F10 == 0xF2000600:
+			op = vfpMaxEnteroVector
+		case palabra&0xFF800F50 == 0xF2000610:
+			op = vfpMinEnteroVector
+		case palabra&0xFF800F50 == 0xF2000000:
+			op = vfpMediaSumaVector
+		default:
+			op = vfpMediaRestaVector
 		}
 		instr, ok := nueva(op)
 		instr.Ancho = uint8(1 << tamano)

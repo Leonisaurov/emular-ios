@@ -11700,3 +11700,23 @@
 - Estado: BLOQUEADO documentado. Lo demás del objetivo (emulación del nivel,
   física, render, ISA, rendimiento) está verificado en las entradas
   anteriores.
+
+### 2026-12-07 20:30: NEON A32 vmax/vmin/vhadd/vhsub con signo
+- Objetivo: ampliar el modelado NEON A32 verificable con capstone y
+  re-verificar con tests y gates.
+- Hecho: se localizaron palabras válidas del binario y se derivaron las
+  máscaras con el test de bits de capstone (excluyendo D/N/M y el tamaño
+  [21:20]; U = bit 24 fijado a 0 para las formas con signo):
+  `vmax.s`: 0xFF800F10/0xF2000600; `vmin.s`: 0xFF800F50/0xF2000610;
+  `vhadd.s`: 0xFF800F50/0xF2000000; `vhsub.s`: 0xFF800F10/0xF2000200.
+  Implementadas con las suboperaciones `vfpMaxEnteroVector`,
+  `vfpMinEnteroVector`, `vfpMediaSumaVector` y `vfpMediaRestaVector`
+  (carriles con signo de 8/16/32 bits; `VHADD/VHSUB` con desplazamiento
+  aritmético).
+- Pruebas (`TestNEONA32MaxMinMedia`, palabras verificadas con capstone):
+  `vmax.s8 d16,d6,d12` (max(-5,-8)=-5, max(3,-1)=3), `vmin.s8 d20,d1,d3`,
+  `vhadd.s8 d18,d1,d2` ((-5+3)>>1=-1, (100+100)>>1=100) y
+  `vhsub.s8 d16,d0,d12` ((3-(-5))>>1=4).
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

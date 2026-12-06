@@ -126,3 +126,65 @@ func TestNEONA32Entero(t *testing.T) {
 		t.Fatalf("vsub.i16 = 0x%08X, esperado 0xFFFF0000", i.VF[32])
 	}
 }
+
+// vmax/vmin/vhadd/vhsub enteros con signo (NEON A32), verificados con
+// capstone: 0xF246060C vmax.s8 d16,d6,d12; 0xF2414613 vmin.s8 d20,d1,d3;
+// 0xF2412002 vhadd.s8 d18,d1,d2; 0xF240020C vhsub.s8 d16,d0,d12.
+func TestNEONA32MaxMinMedia(t *testing.T) {
+	casos := []struct {
+		palabra uint32
+		desc    string
+		op      int
+	}{
+		{0xF246060C, "vmax.s8 d16, d6, d12", vfpMaxEnteroVector},
+		{0xF2414613, "vmin.s8 d20, d1, d3", vfpMinEnteroVector},
+		{0xF2412002, "vhadd.s8 d18, d1, d2", vfpMediaSumaVector},
+		{0xF240020C, "vhsub.s8 d16, d0, d12", vfpMediaRestaVector},
+	}
+	for _, c := range casos {
+		dec := (&Decodificador{}).Decodificar(c.palabra)
+		if !dec.Valida || dec.Operacion != OperacionVFP || int(dec.Inmediato) != c.op || dec.Ancho != 1 {
+			t.Fatalf("%s (0x%08X): op=%d ancho=%d válida=%v", c.desc, c.palabra, dec.Inmediato, dec.Ancho, dec.Valida)
+		}
+	}
+
+	ejecutar := func(palabra uint32, vf map[uint8]uint32) *Interpretador {
+		t.Helper()
+		eventos := &core.RegistroEventos{}
+		memoria := core.NuevaMemoriaPlana(0x10, eventos)
+		memoria.Escribir32(0, palabra)
+		i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+		for reg, b := range vf {
+			i.VF[reg] = b
+		}
+		if err := i.Paso(); err != nil {
+			t.Fatalf("0x%08X: %v", palabra, err)
+		}
+		return i
+	}
+
+	// vmax.s8 con signo: -5 (0xFB) frente a 3 → 3; y -1 (0xFF) frente a -8 → -1.
+	i := ejecutar(0xF246060C, map[uint8]uint32{12: 0x03FB03FB, 13: 0x03FB03FB, 24: 0xFFF8FFF8, 25: 0xFFF8FFF8})
+	// max(-5,-8) = -5 (0xFB) y max(3,-1) = 3 en cada byte.
+	if i.VF[32] != 0x03FB03FB || i.VF[33] != 0x03FB03FB {
+		t.Fatalf("vmax.s8 = 0x%08X 0x%08X", i.VF[32], i.VF[33])
+	}
+
+	// vmin.s8: -5 frente a 3 → -5 (0xFB).
+	i = ejecutar(0xF2414613, map[uint8]uint32{2: 0xFB, 6: 0x03})
+	if i.VF[40] != 0xFB {
+		t.Fatalf("vmin.s8 = 0x%08X, esperado 0xFB", i.VF[40])
+	}
+
+	// vhadd.s8 con negativos: (-5 + 3)>>1 = -1 (0xFF); (100 + 100)>>1 = 100.
+	i = ejecutar(0xF2412002, map[uint8]uint32{2: 0xFB, 3: 0x64, 4: 0x03, 5: 0x64})
+	if i.VF[36] != 0xFF || i.VF[37] != 0x64 {
+		t.Fatalf("vhadd.s8 = 0x%08X 0x%08X, esperado 0xFF 0x64", i.VF[36], i.VF[37])
+	}
+
+	// vhsub.s8 d16, d0, d12: d12 empieza en s24 (dN = s2N). (3 - (-5))>>1 = 4.
+	i = ejecutar(0xF240020C, map[uint8]uint32{0: 0x03, 24: 0xFB})
+	if i.VF[32] != 0x04 {
+		t.Fatalf("vhsub.s8 = 0x%08X, esperado 0x04", i.VF[32])
+	}
+}

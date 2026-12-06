@@ -11154,3 +11154,22 @@
 - Estado: PENDIENTE. Siguiente vía concreta: seguir quién escribe `sp+0x40`
   en esta función y en `update_camera` de la v1.3, y comparar cada componente
   con la del iPad.
+
+### 2026-12-07 05:50 — La matriz de cámara fuente de la v1.3 tiene las filas 0 y 1 a cero
+- Objetivo: seguir quién escribe `sp+0x40` (matriz de cámara) en la ruta de
+  0x3C78C.
+- Hecho: la sonda `IOS_DUMP_MATRIZ` imprime ahora también la fuente. En el
+  primer caso degenerante (paso 10.142.898, ARM en 0x3C790):
+  `fuente sp+0x40=[0 0 0 0 | 0 0 0 0 | 1 1.009989e-39 8.506106e-39 1.089044e-39 | 1.7382013e-36 7.3635e-41 0 0]`.
+  Las filas 0 y 1 ya vienen a cero y los valores diminutos son bits de enteros
+  o punteros interpretados como float: la fuente no es una matriz de cámara
+  válida ni de lejos.
+- Comparación: en el iPad la misma ruta produce una matriz afín válida, así
+  que la corrupción es específica del estado de la v1.3.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_TOUCH=160,240
+  IOS_TOUCH_EVERY=12000000 IOS_DUMP_MATRIZ=1 ./build/ipaejecutar.bx
+  web/ipa-ref/manic2free.ipa 11000000`.
+- Estado: PENDIENTE. Siguiente vía concreta: desensamblar en ARM el inicio de
+  la función que contiene 0x3C740 y seguir las escrituras a `sp+0x40..0x7C`
+  para localizar qué cálculo deja filas nulas y valores enteros en campos
+  float.

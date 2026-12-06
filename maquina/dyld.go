@@ -1073,6 +1073,14 @@ func (m *Maquina) Llamar(simbolo string) error {
 										m.Pasos, m.Registros.R[14], m.HLE.ModoMatriz,
 										otro[0], otro[1], otro[2], otro[3], otro[4], otro[5], otro[6], otro[7],
 										otro[8], otro[9], otro[10], otro[11], otro[12], otro[13], otro[14], otro[15])
+									// Matriz fuente que el llamador copia desde sp+0x40.
+									sf := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+									sp := m.Registros.R[13]
+									fmt.Fprintf(os.Stderr, "MATRIZDEG fuente sp+0x40=[%v %v %v %v | %v %v %v %v | %v %v %v %v | %v %v %v %v]\n",
+										sf(sp+0x40), sf(sp+0x44), sf(sp+0x48), sf(sp+0x4C),
+										sf(sp+0x50), sf(sp+0x54), sf(sp+0x58), sf(sp+0x5C),
+										sf(sp+0x60), sf(sp+0x64), sf(sp+0x68), sf(sp+0x6C),
+										sf(sp+0x70), sf(sp+0x74), sf(sp+0x78), sf(sp+0x7C))
 								}
 							}
 							if !cero && finito {

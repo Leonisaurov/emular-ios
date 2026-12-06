@@ -3,6 +3,8 @@ package cpu
 import (
 	"math"
 	"testing"
+
+	"nucleo/core"
 )
 
 func bits64(v float64) (uint32, uint32) {
@@ -46,5 +48,37 @@ func TestVNEG64(t *testing.T) {
 	got := math.Float64frombits(uint64(i.VF[0]) | uint64(i.VF[1])<<32)
 	if got != -2.5 {
 		t.Fatalf("vneg.f64 = %v, esperado -2.5", got)
+	}
+}
+
+// TestVFPMediaUnaria: 0xEEB10940 vneg.f16 y 0xEEB009C0 vabs.f16 operan sobre
+// la mitad baja y conservan la alta.
+func TestVFPMediaUnaria(t *testing.T) {
+	i := ejecutarCarril(t, 0xEEB10940, nil, map[uint8]uint32{0: 0x12344000}) // 2.0
+	if i.VF[0] != 0x1234C000 {
+		t.Fatalf("vneg.f16 = 0x%08X, esperado 0x1234C000 (-2.0)", i.VF[0])
+	}
+	i = ejecutarCarril(t, 0xEEB009C0, nil, map[uint8]uint32{0: 0x1234C000})
+	if i.VF[0] != 0x12344000 {
+		t.Fatalf("vabs.f16 = 0x%08X, esperado 0x12344000 (2.0)", i.VF[0])
+	}
+}
+
+// TestVMRSRegistro: 0xEEF17A10 vmrs r7, fpscr entrega las banderas NZCV
+// modeladas tras un VCMP.
+func TestVMRSRegistro(t *testing.T) {
+	memoria := core.NuevaMemoriaPlana(0x10, nil)
+	memoria.Escribir32(0, 0xEEB44A64) // vcmp.f32 s8, s9
+	memoria.Escribir32(4, 0xEEF17A10) // vmrs r7, fpscr
+	i := NuevoInterpretador(&core.Registros{}, memoria, nil)
+	i.VF[8] = math.Float32bits(1)
+	i.VF[9] = math.Float32bits(2)
+	for paso := 0; paso < 2; paso++ {
+		if err := i.Paso(); err != nil {
+			t.Fatalf("paso %d: %v", paso, err)
+		}
+	}
+	if i.Registros.R[7] != i.VFPS || i.Registros.R[7]&FlagN == 0 {
+		t.Fatalf("vmrs r7 = 0x%X, VFPS=0x%X (esperado N)", i.Registros.R[7], i.VFPS)
 	}
 }

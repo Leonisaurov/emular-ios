@@ -328,6 +328,10 @@
   y `VQADD.U` con saturación natural (antes sólo la forma `.s` casaba y
   saturaba con signo). Auditoría 101 → 98; gates y traza del iPad en verde.
 
+- **Actualización 2026-12-08 (unarias de media y VMRS Rt)**: `VNEG.F16`,
+  `VABS.F16` y `VMRS Rt, FPSCR` (sólo se entregan las banderas NZCV
+  modeladas). Auditoría 98 → 96; gates y traza del iPad en verde.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -12812,6 +12816,23 @@
   `0xF2010012 vqadd.s8` da 0x10; `vtst.8` con d17=0x0F0F0F0F/d8=0x00FF00FF
   → 0x00FF00FF y el segundo word a cero.
 - Auditoría NEON/VFP: `total=101` → **`total=98`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
+  framebuffer del iPad idénticos (`80283/0x571FBEDFF6649D35`).
+- Estado: HECHO.
+
+### 2026-12-09 05:30: VNEG.F16, VABS.F16 y VMRS Rt, FPSCR
+- Objetivo: modelar la siguiente familia válida del listado.
+- Hecho 1: `VNEG.F16` (0x0EB10940) y `VABS.F16` (0x0EB009C0) con máscara
+  0x0FBF0FD0; operan sólo sobre la mitad baja y conservan la alta.
+- Hecho 2: `VMRS Rt, FPSCR` (máscara 0x0FF20FFF, patrón 0x0EF00A10, Rt en
+  bits 15:12, sin Rt=15 para no sombrear la forma APSR_nzcv). Devuelve
+  `VFPS`: sólo las banderas NZCV están modeladas; modo de redondeo y
+  excepciones quedan a cero.
+- Pruebas (`cpu/vfp_escalar_extra_test.go`, palabras verificadas con
+  capstone): vneg.f16 2.0→-2.0 y vabs.f16 -2.0→2.0 conservando 0x1234 arriba;
+  vcmp.f32 + vmrs r7 → r7 = VFPS con N.
+- Auditoría NEON/VFP: `total=98` → **`total=96`**.
 - Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
   `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
   framebuffer del iPad idénticos (`80283/0x571FBEDFF6649D35`).

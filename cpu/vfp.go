@@ -95,12 +95,15 @@ const (
 	vfpDeNatural
 	vfpNegar
 	vfpNegar64
+	vfpNegarMedia
+	vfpAbsolutoMedia
 	vfpAbsoluto
 	vfpAbsoluto64
 	vfpCargar
 	vfpGuardar
 	vfpComparaCero
 	vfpVMRS
+	vfpVMRSRegistro
 	vfpMovARM
 	vfpDivision
 	vfpResta
@@ -395,6 +398,14 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		// VNEG.F64 (capstone: 0xEEB10B40 vneg.f64 d0, d0).
 		return nueva(vfpNegar64, dBaseVD(palabra), 0, dBaseVM(palabra), 0, 0)
 	}
+	if palabra&0x0FBF0FD0 == 0x0EB10940 {
+		// VNEG.F16 (capstone: 0xEEB10940): niega la mitad baja.
+		return nueva(vfpNegarMedia, sDesdeVD(palabra), 0, sDesdeVM(palabra), 0, 0)
+	}
+	if palabra&0x0FBF0FD0 == 0x0EB009C0 {
+		// VABS.F16 (capstone: 0xEEB009C0).
+		return nueva(vfpAbsolutoMedia, sDesdeVD(palabra), 0, sDesdeVM(palabra), 0, 0)
+	}
 	// VABS.F32: btMatrix3x3::absolute() lo usa para tomar el valor absoluto
 	// de la matriz de transformación antes de calcular el AABB. Sin él los
 	// términos negativos se propagaban y las cajas salían con min > max.
@@ -437,6 +448,11 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	// VMRS APSR_nzcv, FPSCR.
 	if palabra&0x0FFFFFFF == 0x0EF1FA10 {
 		return nueva(vfpVMRS, 0, 0, 0, 0, 0)
+	}
+	// VMRS Rt, FPSCR (capstone: 0xEEF17A10): sólo se modelan las banderas
+	// NZCV; modo de redondeo y excepciones quedan a cero.
+	if palabra&0x0FF20FFF == 0x0EF00A10 && (palabra>>12)&0xF != 15 {
+		return nueva(vfpVMRSRegistro, uint8((palabra>>12)&0xF), 0, 0, 0, 0)
 	}
 	// Aritmética double (sz=1, espacio de instrucciones 0xE*0B*): la app
 	// promedia y normaliza el factor de cámara en doble precisión. La máscara
@@ -1615,6 +1631,10 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 		guardar(sd, -valor(instr.Rm))
 	case vfpNegar64:
 		guardar64(sd, -valor64(instr.Rm))
+	case vfpNegarMedia:
+		i.VF[sd] = i.VF[sd]&0xFFFF0000 | (i.VF[instr.Rm]^0x8000)&0xFFFF
+	case vfpAbsolutoMedia:
+		i.VF[sd] = i.VF[sd]&0xFFFF0000 | i.VF[instr.Rm]&0x7FFF
 	case vfpAbsoluto:
 		if instr.Rm == sd {
 			i.VF[sd] &^= 1 << 31
@@ -1649,6 +1669,8 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 	case vfpVMRS:
 		i.Registros.CPSR &^= FlagN | FlagZ | FlagC | FlagV
 		i.Registros.CPSR |= i.VFPS & (FlagN | FlagZ | FlagC | FlagV)
+	case vfpVMRSRegistro:
+		i.Registros.R[instr.Rd] = i.VFPS
 	case vfpCvtAF64:
 		bits := math.Float64bits(float64(valor(instr.Rm)))
 		i.VF[sd], i.VF[sd+1] = uint32(bits), uint32(bits>>32)

@@ -42,16 +42,18 @@
   SaltoSVC → cpu aplica` sí se ejecuta en wasm (el filtro del script CDP
   descartaba los mensajes); y `ES1Renderer render` sí arranca, llega hasta
   0x625E. Cada corrección está registrada en una entrada al final.
-- **Frente abierto**: la componente Y del transform de la bola del iPad ya
-  no diverge por la gravedad: tras modelar las operaciones VFP de 64 bits del
-  solver, de 16 a 18 M la bola cae con `y=0` (`rb=2.157,0,12.314` a 17 M,
-  `3.536,0,1.961` a 18 M). A 19 M reaparece la divergencia
-  (`rb=-1060,-4445,-25286`, `v=-4346,-18149,-109767`) con la Z por debajo del
-  suelo: la bola atraviesa el suelo sin contacto. `loc` coincide con el origen
-  del `btTransform` en todo momento. Los valores VFP grandes del frustum de
-  cámara (2e21, 9.4e13, Inf) también aparecen en la v1.3 con el mismo reloj y
-  no son la causa. Siguiente vía: colisión bola/suelo en la build iPad
-  (pares del broadphase, filtros de grupo y manifold) comparando con la v1.3.
+- **Frente abierto**: la bola del iPad cae sin Y corrupta (y=0 de 16 a 18 M),
+  pero **atraviesa el suelo**. Medido: el par `floor1`/bola existe, los
+  filtros lo permiten, `btBoxBoxCollisionAlgorithm` lo procesa y el manifold
+  recibe 4 puntos con profundidad `-11.7..-5.1`; sin embargo el punto de
+  mundo es `(89.7,-34.16,-6.49)` con normal `(0,0,-1)`, a ~87 unidades de la
+  bola. `dBoxBox2` recibe transforms y semiejes correctos (medido en
+  0x101F8) y devuelve ese punto imposible: el defecto está dentro de
+  `dBoxBox2` (0x101F8..0x116D4) o en un callee suyo. La base del
+  `btTransform` de la bola es una rotación válida en ambas builds (leída
+  desde rb+4; rb+0 es el vptr). Siguiente vía: trazar `R = R1^T R2`,
+  `q = |R|` y la elección del eje de separación dentro de `dBoxBox2` hasta
+  el primer valor absurdo.
 - **Rama / commit**: `main`, HEAD `789b561` más los arreglos de esta sesión
   (mapeo de campos VFP de 64 bits, banco VFP de 64 registros y VSQRT.F64/
   VCMP.F64/VMOV.F64 modelados). A/B v1.3: `88426/0x83AEC5A9153B07FB` →
@@ -10258,3 +10260,51 @@
   A9, ARM1176 y el máximo. Se descarta y se retira el venv.
 - Estado: DESCARTADO. El oráculo de referencia sigue siendo capstone para
   encodings y la v1.3 para comportamiento funcional.
+
+### 2026-12-06 08:00 — Corrección: la base del btTransform de la bola NO está degenerada
+- Objetivo: explicar por qué la bola del iPad atraviesa el suelo.
+- Corrección de una lectura mía: el volcado `BXRBT` empezaba en `rb+0` e
+  incluía el vptr de `btCollisionObject` en la primera palabra; leído desde
+  `rb+4` el basis es una rotación válida en **ambas** builds (iPad
+  `(-0.977,-0.212,~0) (0.212,-0.977,~0) (0,~0,1)`, v1.3
+  `(0.9999,0.004,0) (0.004,-0.9999,0) (0,-1,0)`). La hipótesis de base
+  degenerada queda descartada; el origen en `rb+0x34` coincide con `loc`.
+- Estado: DESCARTADO. (La entrada anterior que apuntaba a una base corrupta
+  se corrige con esta.)
+
+### 2026-12-06 08:20 — Colisión bola/suelo iPad: hay par, contactos, pero dBoxBox2 devuelve un punto imposible
+- Objetivo: comparar pares, filtros y manifold de la bola con el suelo en el iPad.
+- Hecho 1 (broadphase): el par `floor1`/bola existe. `defaultNearCallback`
+  (0x12B14) se llama 8 veces entre los pasos 17.586 M y 18.855 M con
+  `b0=0x406880` (floor1) y `b1=0x40AE30` (bola); los filtros lo permiten
+  (`floor1 g=2 m=0xFFFD`, bola `g=1 m=0xFFFF`). AABB del proxy: floor1
+  `z∈[-7.674,5.212]`; bola con semiejes ~`(2.46,2.46,2.17)` que baja de
+  `z∈[4.01,8.35]` a `z∈[-5.22,-0.88]` mientras el par existe: el
+  solapamiento es real.
+- Hecho 2 (narrowphase): `btBoxBoxCollisionAlgorithm::processCollision`
+  (0x0FC80) procesa el par y `btPersistentManifold::addManifoldPoint`
+  (0x2C1A8) recibe hasta 4 puntos con profundidades `-11.7, -9.7, -7.5,
+  -5.1, -6.8`.
+- Hecho 3 (dónde está el fallo): los puntos del manifold son consistentes
+  entre sí (`worldA = worldB + normal*profundidad`, comprobado
+  reconstruyendo cada punto local con el transform de su cuerpo), así que
+  la conversión de `btManifoldResult` es correcta. Pero el punto de mundo es
+  `(89.7,-34.16,-6.49)` con normal `(0,0,-1)`: está dentro del suelo y a
+  ~87 unidades de la bola, que está en `(3.08,0,6.18)`.
+- Hecho 4 (dBoxBox2): sus entradas son correctas — se midió en 0x101F8:
+  `p1=45.493,-15.858,-1.231 s1=195.9,139.88,12.886` (suelo, semiejes
+  correctos) y `p2=3.08,0,6.18 s2=4.296,4.296,4.296` (bola, semiejes
+  correctos) — pero su salida no lo es. El defecto está dentro de
+  `dBoxBox2` (0x101F8..0x116D4) o en un callee suyo, no en el broadphase,
+  los filtros, el manifold ni los transforms.
+- Sondas nuevas conservadas en `cmd/ipaejecutar`:
+  `IOS_DUMP_NEAR`, `IOS_DUMP_CAJA`/`CONVEXA`/`ESFERA`, `IOS_DUMP_MANIFOLD`
+  y `IOS_DUMP_BOX2`.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_NEAR=1 IOS_DUMP_BOX2=1
+  IOS_DUMP_MANIFOLD=1 ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa
+  19000000`.
+- Estado: PENDIENTE. Siguiente vía concreta: trazar dentro de `dBoxBox2` la
+  matriz `R = R1^T R2`, su valor absoluto `q = |R|` y la selección del eje de
+  separación, buscando el primer valor absurdo (la rama elegida produce un
+  punto en el suelo y no en la bola).

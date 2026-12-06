@@ -145,6 +145,9 @@ const (
 	vfpMinEnteroVector
 	vfpMediaSumaVector
 	vfpMediaRestaVector
+	vfpMediaRedondeadaVector
+	vfpMaxFloatVector
+	vfpMinFloatVector
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -610,7 +613,7 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 			divisor = float32(math.Copysign(1e-20, float64(numerador)))
 		}
 		guardar(sd, numerador/divisor)
-	case vfpMaxEnteroVector, vfpMinEnteroVector, vfpMediaSumaVector, vfpMediaRestaVector:
+	case vfpMaxEnteroVector, vfpMinEnteroVector, vfpMediaSumaVector, vfpMediaRestaVector, vfpMediaRedondeadaVector:
 		// Operaciones enteras con signo por carril sobre los 64 bits de d.
 		leerU64 := func(reg uint8) uint64 {
 			lo, hi := uint32(0), uint32(0)
@@ -656,6 +659,8 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 				vr = (va + vb) >> 1
 			case vfpMediaRestaVector:
 				vr = (va - vb) >> 1
+			case vfpMediaRedondeadaVector:
+				vr = (va + vb + 1) >> 1
 			}
 			res |= (uint64(vr) & mascara) << desp
 		}
@@ -664,6 +669,15 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		}
 		if instr.Rd+1 < uint8(len(i.VF)) {
 			i.VF[instr.Rd+1] = uint32(res >> 32)
+		}
+	case vfpMaxFloatVector, vfpMinFloatVector:
+		for lane := uint8(0); lane < 2; lane++ {
+			a, b := valor(instr.Rn+lane), valor(instr.Rm+lane)
+			if instr.Inmediato == vfpMaxFloatVector {
+				guardar(instr.Rd+lane, float32(math.Max(float64(a), float64(b))))
+			} else {
+				guardar(instr.Rd+lane, float32(math.Min(float64(a), float64(b))))
+			}
 		}
 	case vfpSumaEnteraVector, vfpRestaEnteraVector:
 		// Operan sobre los 64 bits de un registro d (dos palabras s) con
@@ -1049,6 +1063,22 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		instr, ok := nueva(op)
 		instr.Ancho = uint8(1 << tamano)
 		return instr, ok
+	case palabra&0xFF800F50 == 0xF2000100:
+		// vrhadd con signo (U = 0); tamaño en [21:20].
+		tamano := (palabra >> 20) & 0x3
+		if tamano > 2 {
+			return Instruccion{}, false
+		}
+		instr, ok := nueva(vfpMediaRedondeadaVector)
+		instr.Ancho = uint8(1 << tamano)
+		return instr, ok
+	case palabra&0xFFB00F10 == 0xF2000F00, palabra&0xFFB00F10 == 0xF2200F00:
+		// vmax/vmin.f32 (bit 21 distingue max de min).
+		op := vfpMaxFloatVector
+		if palabra&0xFFB00F10 == 0xF2200F00 {
+			op = vfpMinFloatVector
+		}
+		return nueva(op)
 	}
 	return Instruccion{}, false
 }

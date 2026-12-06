@@ -11720,3 +11720,21 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-07 21:00: NEON A32 vrhadd.s y vmax/vmin.f32
+- Objetivo: ampliar el modelado NEON A32 verificable con capstone y
+  re-verificar con tests y gates.
+- Hecho: máscaras derivadas con capstone (excluyendo D/N/M; tamaño [21:20]
+  variable en vrhadd; U = bit 24 = 0 para la forma con signo):
+  `vrhadd.s`: 0xFF800F50/0xF2000100; `vmax.f32`: 0xFFB00F10/0xF2000F00;
+  `vmin.f32`: el mismo con el bit 21 (`0xF2200F00`). Suboperaciones nuevas:
+  `vfpMediaRedondeadaVector` (VRHADD: `(a+b+1)>>1` aritmético por carril) y
+  `vfpMaxFloatVector`/`vfpMinFloatVector` (por carril con `math.Max/Min`).
+- Pruebas (`TestNEONA32RedondeoYMaxFloat`): `vrhadd.s8 d16,d2,d1` con d2 =
+  s4:s5 y d1 = s2:s3 → `(-5+3+1)>>1 = -1` y `(3+5+1)>>1 = 4`; `vmax.f32
+  d0,d0,d6` (1.5 frente a -2.5 → 1.5, y carril alto 7 frente a 9 → 9);
+  `vmin.f32` (1.5 frente a -2.5 → -2.5). Dos expectativas iniciales estaban
+  mal (orden de carriles confundiendo dN con sN); se corrigieron las pruebas.
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

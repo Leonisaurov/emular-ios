@@ -188,3 +188,45 @@ func TestNEONA32MaxMinMedia(t *testing.T) {
 		t.Fatalf("vhsub.s8 = 0x%08X, esperado 0x04", i.VF[32])
 	}
 }
+
+// vrhadd.s8 y vmax/vmin.f32 (NEON A32), verificados con capstone:
+// 0xF2420101 vrhadd.s8 d16,d2,d1; 0xF2000F06 vmax.f32 d0,d0,d6;
+// 0xF2200F06 vmin.f32 d0,d0,d6.
+func TestNEONA32RedondeoYMaxFloat(t *testing.T) {
+	ejecutar := func(palabra uint32, vf map[uint8]uint32) *Interpretador {
+		t.Helper()
+		eventos := &core.RegistroEventos{}
+		memoria := core.NuevaMemoriaPlana(0x10, eventos)
+		memoria.Escribir32(0, palabra)
+		i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+		for reg, b := range vf {
+			i.VF[reg] = b
+		}
+		if err := i.Paso(); err != nil {
+			t.Fatalf("0x%08X: %v", palabra, err)
+		}
+		return i
+	}
+
+	// vrhadd.s8 d16, d2, d1 = (a+b+1)>>1 con d2 = s4:s5 (a) y d1 = s2:s3 (b):
+	// carril 0 (-5+3+1)>>1 = -1 (0xFF); carril 1 (3+5+1)>>1 = 4.
+	i := ejecutar(0xF2420101, map[uint8]uint32{4: 0xFB, 5: 0x03, 2: 0x03, 3: 0x05})
+	if i.VF[32] != 0xFF || i.VF[33] != 0x04 {
+		t.Fatalf("vrhadd.s8 = 0x%08X 0x%08X, esperado 0xFF 0x04", i.VF[32], i.VF[33])
+	}
+
+	// vmax.f32 d0, d0, d6: max(1.5, -2.5) = 1.5.
+	i = ejecutar(0xF2000F06, map[uint8]uint32{0: math.Float32bits(1.5), 1: math.Float32bits(7), 12: math.Float32bits(-2.5), 13: math.Float32bits(9)})
+	if got := math.Float32frombits(i.VF[0]); got != 1.5 {
+		t.Fatalf("vmax.f32 carril0 = %v, esperado 1.5", got)
+	}
+	if got := math.Float32frombits(i.VF[1]); got != 9 {
+		t.Fatalf("vmax.f32 carril1 = %v, esperado 9", got)
+	}
+
+	// vmin.f32 d0, d0, d6: min(1.5, -2.5) = -2.5.
+	i = ejecutar(0xF2200F06, map[uint8]uint32{0: math.Float32bits(1.5), 12: math.Float32bits(-2.5)})
+	if got := math.Float32frombits(i.VF[0]); got != -2.5 {
+		t.Fatalf("vmin.f32 = %v, esperado -2.5", got)
+	}
+}

@@ -66,10 +66,19 @@ var (
 	watchDinamica           = os.Getenv("IOS_WATCH_DINAMICA") != ""
 	watchDinamicaOff uint32 = 0x1E4
 	watchArmada      bool
+	hookArmadaUnaVez bool
+	slArmada         bool
+	slHecha          bool
+	slAnterior       uint32
+	slPcAnterior     uint32
 	signoActivo      = os.Getenv("IOS_DUMP_SIGNO") != ""
 	signoVistos      int
 	puntoActivo      = os.Getenv("IOS_DUMP_PUNTO") != ""
 	puntoVistos      int
+	hookEscritura    = os.Getenv("IOS_HOOK_ESCRITURA") != ""
+	hookObjetivo     uint32
+	hookActivo       bool
+	hookVistos       int
 	pilaDumps        int
 	depurarBola      = os.Getenv("IOS_DEBUG_BALL") != ""
 	depurarLoop      = os.Getenv("IOS_DEBUG_LOOP") != ""
@@ -346,7 +355,21 @@ func main() {
 		dbgVf14 || dbgGuard || dbgNan || dbgXform || dbgMotion ||
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura
+	if hookEscritura {
+		// Hook de escritura: a diferencia del watch por sondeo, ve cada
+		// escritura, incluso si escribe el mismo valor que ya había.
+		m.Memoria.AlEscribir = func(dir, ancho uint32) {
+			if !hookActivo || dir < hookObjetivo || dir >= hookObjetivo+8 {
+				return
+			}
+			hookVistos++
+			if hookVistos <= 80 {
+				fmt.Printf("HOOK paso=%d pc=0x%X dir=0x%X ancho=%d valor=0x%X\n",
+					m.Pasos, m.Registros.R[15], dir, ancho, m.Memoria.Leer32(dir))
+			}
+		}
+	}
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
 
@@ -460,6 +483,26 @@ func main() {
 					f(sp+0x1E4+r0), f(sp+0x1E8+r0), f(sp+0x1EC+r0))
 			}
 		}
+		if puntoActivo && (pc == 0x101F8 || pc == 0x11228) && puntoVistos < 200 {
+			f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+			sp := m.Registros.R[13]
+			s2dir := sp + 4
+			if pc == 0x11228 {
+				s2dir = sp + 0x310
+			}
+			s2 := m.Memoria.Leer32(s2dir)
+			if f(s2) == 4.2960005 {
+				puntoVistos++
+				ptr := m.Registros.R[1]
+				if pc == 0x11228 {
+					ptr = m.Registros.R[10]
+				}
+				fmt.Printf("TRAZA pc=0x%X paso=%d r0=0x%X r1=0x%X r2=0x%X r3=0x%X r8=0x%X sl=0x%X ptr=0x%X m=%v,%v,%v %v,%v,%v %v,%v,%v\n",
+					pc, i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3],
+					m.Registros.R[8], m.Registros.R[10], ptr,
+					f(ptr), f(ptr+4), f(ptr+8), f(ptr+0x10), f(ptr+0x14), f(ptr+0x18), f(ptr+0x20), f(ptr+0x24), f(ptr+0x28))
+			}
+		}
 		if puntoActivo && pc == 0x114AC && puntoVistos < 60 {
 			// Bucle de formación del punto local en dBoxBox2: r0 y r2 son las
 			// filas de la matriz, sb = sp+0x204+ip el vector de entrada.
@@ -475,6 +518,40 @@ func main() {
 					m.Memoria.Leer32(sp+0x10), m.Memoria.Leer32(sp+0x14))
 			}
 		}
+		if hookEscritura && pc == 0x101F8 && !hookActivo && !hookArmadaUnaVez {
+			f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+			s2 := m.Memoria.Leer32(m.Registros.R[13] + 4)
+			if f(s2) == 4.2960005 {
+				hookObjetivo = m.Registros.R[13] - 0x30C + 0x10
+				hookActivo = true
+				hookArmadaUnaVez = true
+				fmt.Printf("HOOKARM dir=0x%X valor0=0x%X valor4=0x%X\n", hookObjetivo,
+					m.Memoria.Leer32(hookObjetivo), m.Memoria.Leer32(hookObjetivo+4))
+			}
+		}
+		if hookEscritura && pc == 0x116B6 && hookActivo {
+			hookActivo = false
+			fmt.Printf("HOOKFIN vistos=%d\n", hookVistos)
+		}
+		if puntoActivo && pc == 0x101F8 && !slArmada && !slHecha {
+			f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+			if f(m.Memoria.Leer32(m.Registros.R[13]+4)) == 4.2960005 {
+				slArmada = true
+				slAnterior = m.Registros.R[10]
+				fmt.Printf("SLARM sl=0x%X\n", slAnterior)
+			}
+		}
+		if puntoActivo && slArmada {
+			if pc == 0x116B6 {
+				slArmada = false
+				slHecha = true
+			} else if m.Registros.R[10] != slAnterior {
+				fmt.Printf("SLCAMBIO paso=%d pc=0x%X pcAnt=0x%X de=0x%X a=0x%X\n",
+					i, pc, slPcAnterior, slAnterior, m.Registros.R[10])
+				slAnterior = m.Registros.R[10]
+			}
+		}
+		slPcAnterior = pc
 		if watchDinamica && pc == 0x101F8 && !watchArmada {
 			// Arma el watch sobre sp_final+offset en la llamada de la bola,
 			// cuando ya se conoce el marco. El offset se elige con

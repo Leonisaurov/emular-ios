@@ -10460,3 +10460,31 @@
   cada escritura (no sólo cambios entre pasos) para ver quién debería
   escribirlos; si nunca hay escritura, localizar en el desensamblado el
   `str` condicional que debería hacerlo y comprobar su condición con CPSR.
+
+### 2026-12-06 12:20 — dBoxBox2: la escritura de &R2 en los punteros es lógica de la app
+- Objetivo: saber quién escribe `sp+0x10`/`sp+0x14` (matriz del bucle de
+  puntos) y si falta una escritura de `&R1`.
+- Hecho 1 (hook de escritura real): `core.MemoriaPlana.AlEscribir` ya existe;
+  el arnés lo usa con `IOS_HOOK_ESCRITURA=1` para ver CADA escritura (no sólo
+  cambios entre pasos). Durante la llamada bola/suelo sólo hay dos:
+  `pc=0x11228 dir=sp+0x10 valor=0x41292AC` y
+  `pc=0x1123A dir=sp+0x14 valor=0x41292B0`, con `r8=0`.
+- Hecho 2: `0x41292AC` es `&R2` (`R1` está en `0x41292DC`, 0x30 más arriba;
+  en 0x101F8 `r1=0x41292DC` y su contenido es `diag(-1,1,1)`). No es un valor
+  heredado: lo escribe dBoxBox2 a propósito. La razón es que en 0x11080 la
+  app hace `mov sl, fp` con `fp = [sp+0x30C] = &R2` (guardando el anterior
+  en `sp+0x84`): el bucle de puntos pertenece a la fase de caras de la caja
+  2 y usar `R2` es correcto.
+- Corrección: se retira la sospecha de la entrada anterior («[sp+0x10] es un
+  valor heredado / falta escribir &R1»). El seguimiento de `sl` lo confirma:
+  `SLARM sl=0x41292AC`, `SLCAMBIO paso=17587534 pc=0x1020A de=0x41292AC
+  a=0x41292DC` (0x10208 `mov sl, r1`) y `SLCAMBIO paso=17588403 pc=0x11082
+  pcAnt=0x11080 de=0x41292DC a=0x41292AC` (0x11080 `mov sl, fp`).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_HOOK_ESCRITURA=1 IOS_DUMP_PUNTO=1
+  ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 17700000`.
+- Estado: PENDIENTE. Siguiente vía concreta: como la entrada a dBoxBox2 es
+  correcta y el algoritmo usa R2 en su fase de caja 2, medir la salida del
+  detector contra un caso de control simple (forzando transforms conocidos
+  con `IOS_ESCRIBE` antes de la llamada) para separar «dBoxBox2 mal
+  ejecutado» de «estado de entrada sutilmente distinto al de hardware».

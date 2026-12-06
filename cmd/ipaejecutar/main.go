@@ -1707,11 +1707,18 @@ func unidadBox2(m *maquina.Maquina) {
 	mem.Escribir16(stub+0x8, 0x4770) // bx lr
 	mem.Escribir16(stub+0xA, 0xBF00) // nop
 	mem.Escribir32(stub+0xC, dirReg)
-	mem.Escribir32(vtable+0xC, stub)
+	// |1: el puntero del vtable debe marcar Thumb; con bit 0 a 0 el BLX
+	// cambia a ARM y el stub se ejecuta como A32.
+	mem.Escribir32(vtable+0xC, stub|1)
 	mem.Escribir32(output, vtable)
 	// Marcador de retorno de dBoxBox2 (b .), distinto del stub.
 	fin := stub + 0x20
 	mem.Escribir16(fin, 0xE7FE)
+	fmt.Printf("BOX2UNIT stub=0x%X hw=", stub)
+	for k := uint32(0); k < 8; k++ {
+		fmt.Printf("%04X ", mem.Leer16(stub+k*2))
+	}
+	fmt.Println()
 
 	// Argumentos de pila: R2, side2, normal, depth, code, maxc, contact, skip, output.
 	args := []uint32{R2, side2, normal, depth, code, 4, contact, 0, output}
@@ -1725,7 +1732,19 @@ func unidadBox2(m *maquina.Maquina) {
 	m.CPU.Thumb = true
 
 	addcpVisto := false
+	tramoVisto := 0
+	var ultimosPC [40]uint32
+	nPC := 0
 	for paso := 0; paso < 2000000; paso++ {
+		ultimosPC[nPC%len(ultimosPC)] = m.Registros.R[15]
+		nPC++
+		if pc := m.Registros.R[15]; pc >= 0x11000 && pc <= 0x11070 && tramoVisto < 120 {
+			tramoVisto++
+			fmt.Printf("BOX2UNIT rama pc=0x%X r4=0x%X r5=0x%X r6=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X ip=0x%X sl=0x%X fp=0x%X\n",
+				pc, m.Registros.R[4], m.Registros.R[5], m.Registros.R[6], m.Registros.R[0],
+				m.Registros.R[1], m.Registros.R[2], m.Registros.R[3], m.Registros.R[12],
+				m.Registros.R[10], m.Registros.R[11])
+		}
 		if m.Registros.R[15]&^1 == 0x11056 && !addcpVisto {
 			addcpVisto = true
 			fmt.Printf("BOX2UNIT en 0x11056 r0=0x%X r1=0x%X r2=0x%X r3=0x%X\n",
@@ -1744,6 +1763,9 @@ func unidadBox2(m *maquina.Maquina) {
 	fmt.Printf("BOX2UNIT marco: sep=0x%08X (%v) signo=%d eje=%d\n",
 		mem.Leer32(marco+0x78), math.Float32frombits(mem.Leer32(marco+0x78)),
 		mem.Leer32(marco+0x7C), mem.Leer32(marco+0x80))
+	for j := 0; j < len(ultimosPC) && j < nPC; j++ {
+		fmt.Printf("BOX2UNIT ultimoPC[%d]=0x%05X\n", j, ultimosPC[(nPC-len(ultimosPC)+j)%len(ultimosPC)])
+	}
 	normalPtr, puntoPtr := mem.Leer32(dirReg), mem.Leer32(dirReg+4)
 	prof := mem.Leer32(dirReg + 8)
 	fmt.Printf("BOX2UNIT addContactPoint normal=0x%X punto=0x%X profundidad=0x%08X (%v)\n",

@@ -10571,3 +10571,24 @@
 - Estado: PENDIENTE. Siguiente vía concreta: instrumentar dentro de
   unidadBox2 los saltos de la rama 0x11008..0x11060 (valores de `r6` y del
   contador del bucle) para ver por qué en aislamiento no llega a 0x11056.
+
+### 2026-12-06 15:10 — Banco aislado operativo: el vtable necesita el bit Thumb
+- Objetivo: explicar por qué el banco aislado no llegaba a `addContactPoint`
+  y compararlo con la app.
+- Corrección: el puntero del vtable apuntaba al stub sin el bit 0. `BLX
+  <Rm>` conmuta a ARM si el bit 0 es 0, así que el stub Thumb se ejecutaba
+  como A32, su `bx lr` no volvía y el flujo caía en el literal. Con
+  `stub|1` el stub retorna a 0x115A4 y dBoxBox2 continúa hasta 0x116C8.
+  No era un bug de ISA: `OperacionBLX` de registro ya enlazaba LR
+  correctamente (0x115A5 medido). Se retira el cambio hecho en
+  `ejecutarBX`, que era código muerto, y queda
+  `cpu/blx_registro_test.go` como prueba de regresión.
+- Medido con las entradas reales bola/suelo en el banco: la llamada
+  termina en 2834 pasos, se ejecuta `addContactPoint` una vez desde
+  0x115A2 y el stub registra `normal=0x0 punto=0x412D6A8 profundidad=0`,
+  con `punto=-0,-0,-1`. El marco conserva `sep=-1.1795111 signo=0 eje=3`.
+- Estado: PENDIENTE. Siguiente vía concreta: revisar los registros
+  anotados por el stub (r1=0 y r3=0 no cuadran con
+  `add r1, sp, #0x1f4; vmov r3, s14` de 0x11598/0x1159C): puede ser
+  solapamiento del buffer de registro con otros argumentos; moverlo a una
+  zona exclusiva y repetir, y comparar los valores con los de la app.

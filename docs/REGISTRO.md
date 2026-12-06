@@ -12158,3 +12158,18 @@
 - Estado: HECHO el recuento. Las familias restantes son mayormente datos no
   ejecutados; el objetivo de compatibilidad completa seguiría siendo un
   proyecto abierto, con el subconjunto ejecutado ya cubierto y medido.
+
+### 2026-12-08 08:50: NEON A32 VPMAX/VPMIN enteros por pares
+- Objetivo: modelar la siguiente familia real del binario que aún no casaba.
+- Hecho: máscara 0xFF800F50 con patrones 0xF2000A00 (vpmax) y 0xF2000A10
+  (vpmin), derivados con capstone; tamaño en [21:20] y U = bit 24 (sin signo).
+  Suboperaciones nuevas `vfpMaxParEnteroVector`/`vfpMinParEnteroVector`: por
+  cada grupo de 64 bits, los pares de carriles de Dn generan los primeros
+  resultados y los de Dm los siguientes, con soporte de Q=1.
+- Prueba (`TestNEONA32ParEntero`, palabra verificada con capstone
+  `0xF2402A07 vpmax.s8 d18, d0, d7`): d0 = bytes 1..8 y d7 = 13..20 →
+  `d18 = 0x08060402 0x1412100E`. Una primera versión leía pares solapados
+  (paso 1 en vez de 2) y la prueba lo detectó; corregido el desplazamiento.
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

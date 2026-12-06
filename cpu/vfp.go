@@ -169,6 +169,9 @@ const (
 	vfpMovARMDesdeCarril
 	// NEON A32: VMOV con inmediato modificado.
 	vfpMovInmediatoNEON
+	// NEON A32: VPMAX/VPMIN enteros por pares.
+	vfpMaxParEnteroVector
+	vfpMinParEnteroVector
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -816,6 +819,67 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 				i.VF[instr.Rd+off+1] = uint32(res >> 32)
 			}
 		}
+	case vfpMaxParEnteroVector, vfpMinParEnteroVector:
+		// Por pares enteros: los primeros carriles salen de Dn y el resto de Dm.
+		leerU64 := func(reg uint8) uint64 {
+			lo, hi := uint32(0), uint32(0)
+			if reg < uint8(len(i.VF)) {
+				lo = i.VF[reg]
+			}
+			if reg+1 < uint8(len(i.VF)) {
+				hi = i.VF[reg+1]
+			}
+			return uint64(lo) | uint64(hi)<<32
+		}
+		ancho := uint(instr.Ancho)
+		if ancho == 0 {
+			ancho = 4
+		}
+		bits := ancho * 8
+		mascara := (uint64(1) << bits) - 1
+		conSigno := func(v uint64) int64 {
+			if instr.ConSigno && v&(uint64(1)<<(bits-1)) != 0 {
+				return int64(v | ^mascara)
+			}
+			return int64(v)
+		}
+		mitades := uint8(1)
+		if instr.Cuatro {
+			mitades = 2
+		}
+		for mitad := uint8(0); mitad < mitades; mitad++ {
+			off := mitad * 2
+			a, b := leerU64(instr.Rn+off), leerU64(instr.Rm+off)
+			var res uint64
+			carriles := 8 / ancho
+			medio := carriles / 2
+			for k := uint(0); k < medio; k++ {
+				// El par de entrada son los carriles 2k y 2k+1 del grupo, y
+				// el resultado va al carril k (o k+medio para el segundo).
+				origen := 2 * k * ancho * 8
+				for grupo, fuente := range []uint64{a, b} {
+					v0 := (fuente >> origen) & mascara
+					v1 := (fuente >> (origen + ancho*8)) & mascara
+					s0, s1 := conSigno(v0), conSigno(v1)
+					elegido := s0
+					if instr.Inmediato == vfpMaxParEnteroVector {
+						if s1 > s0 {
+							elegido = s1
+						}
+					} else if s1 < s0 {
+						elegido = s1
+					}
+					destino := (k + uint(grupo)*medio) * ancho * 8
+					res |= (uint64(elegido) & mascara) << destino
+				}
+			}
+			if instr.Rd+off < uint8(len(i.VF)) {
+				i.VF[instr.Rd+off] = uint32(res)
+			}
+			if instr.Rd+off+1 < uint8(len(i.VF)) {
+				i.VF[instr.Rd+off+1] = uint32(res >> 32)
+			}
+		}
 	case vfpMaxParVector, vfpMinParVector:
 		// Par a par: D[0] = op(N[0],N[1]); D[1] = op(M[0],M[1]).
 		for carril := uint8(0); carril < 2; carril++ {
@@ -1338,6 +1402,20 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 			op = vfpEorVector
 		}
 		return nueva(op)
+	case palabra&0xFF800F50 == 0xF2000A00, palabra&0xFF800F50 == 0xF2000A10:
+		// vpmax/vpmin enteros: tamaño en [21:20], U = bit 24 (sin signo).
+		tamano := (palabra >> 20) & 0x3
+		if tamano > 2 {
+			return Instruccion{}, false
+		}
+		op := vfpMaxParEnteroVector
+		if palabra&0xFF800F50 == 0xF2000A10 {
+			op = vfpMinParEnteroVector
+		}
+		instr, ok := nueva(op)
+		instr.Ancho = uint8(1 << tamano)
+		instr.ConSigno = palabra&(1<<24) == 0
+		return instr, ok
 	case palabra&0xFFB00F50 == 0xF3000F00, palabra&0xFFB00F50 == 0xF3200F00:
 		// vpmax/vpmin.f32: máximo/mínimo por pares dentro de cada operando.
 		op := vfpMaxParVector

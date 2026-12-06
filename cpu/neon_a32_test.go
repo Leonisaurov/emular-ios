@@ -562,3 +562,22 @@ func TestNEONA32MovInmediato(t *testing.T) {
 		t.Fatalf("vmov.i8 d0,#1 = 0x%08X 0x%08X", i.VF[0], i.VF[1])
 	}
 }
+
+// VPMAX entero por pares: 0xF2402A07 vpmax.s8 d18, d0, d7.
+func TestNEONA32ParEntero(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x10, eventos)
+	memoria.Escribir32(0, 0xF2402A07)
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	// d0 = bytes 1..8, d7 = bytes 13..20.
+	i.VF[0], i.VF[1] = 0x04030201, 0x08070605
+	i.VF[14], i.VF[15] = 0x100F0E0D, 0x14131211
+	if err := i.Paso(); err != nil {
+		t.Fatalf("Paso: %v", err)
+	}
+	// Pares de d0: max(1,2)=2, max(3,4)=4, max(5,6)=6, max(7,8)=8.
+	// Pares de d7: max(13,14)=14, max(15,16)=16, max(17,18)=18, max(19,20)=20.
+	if i.VF[36] != 0x08060402 || i.VF[37] != 0x1412100E {
+		t.Fatalf("vpmax.s8 = 0x%08X 0x%08X, esperado 0x08060402 0x1412100E", i.VF[36], i.VF[37])
+	}
+}

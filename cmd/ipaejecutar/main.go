@@ -89,6 +89,11 @@ var (
 	lookAtDir        uint32 = 0x6A680
 	lookAtDesde      int
 	lookAtVistos     int
+	objPathActivo    = os.Getenv("IOS_DUMP_OBJPATH") != ""
+	objPathActual    uint32
+	objPathSets      = map[uint32]map[uint32]bool{}
+	objDistCeros     = map[uint32][2]int{}
+	objFlag800       = map[uint32][2]int{}
 	objetosVistos    = map[string]int{}
 	objetosCampos    = map[uint32][2]uint32{}
 	objetosTriang    = map[string]int{}
@@ -424,7 +429,7 @@ func main() {
 		dbgVf14 || dbgGuard || dbgNan || dbgXform || dbgMotion ||
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo
 	if hookVel {
 		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
 		// de pasos: explica impulsos como el repunte de 27,5 M.
@@ -622,6 +627,31 @@ func main() {
 				fmt.Printf("OBJPROY  fila%d proy=%v %v %v %v | mv=%v %v %v %v\n", f,
 					p[f*4], p[f*4+1], p[f*4+2], p[f*4+3],
 					v[f*4], v[f*4+1], v[f*4+2], v[f*4+3])
+			}
+		}
+		if objPathActivo {
+			if pc == 0x65DB4 {
+				objPathActual = m.Registros.R[0]
+				c := objDistCeros[objPathActual]
+				if m.Memoria.Leer32(objPathActual+0x48) == 0 {
+					c[0]++
+				} else {
+					c[1]++
+				}
+				objDistCeros[objPathActual] = c
+				g := objFlag800[objPathActual]
+				if m.Memoria.Leer32(objPathActual+0x68)&0x800 != 0 {
+					g[0]++
+				} else {
+					g[1]++
+				}
+				objFlag800[objPathActual] = g
+			}
+			if objPathActual != 0 && pc >= 0x65DB4 && pc < 0x67A24 {
+				if objPathSets[objPathActual] == nil {
+					objPathSets[objPathActual] = map[uint32]bool{}
+				}
+				objPathSets[objPathActual][pc] = true
 			}
 		}
 		if objetoActivo && pc == objetoDir {
@@ -1615,6 +1645,34 @@ func main() {
 	gotDir := uint32(0x475C) + m.Memoria.Leer32(0x4764)
 	fmt.Printf("GOT arranque dir=0x%X simbolo=%s valor=0x%X stubExit=0x%X stubGL=0x%X\n",
 		gotDir, img.Punteros[gotDir], m.Memoria.Leer32(gotDir), m.StubDirs["_exit"], m.StubDirs["_glNormalPointer"])
+	if objPathActivo {
+		// PCs recorridos por door1 (dibuja) que door3 (no dibuja) no recorre.
+		door1, door3 := objPathSets[0x3F1DF0], objPathSets[0x3F20B0]
+		var soloDoor1 []uint32
+		for d := range door1 {
+			if !door3[d] {
+				soloDoor1 = append(soloDoor1, d)
+			}
+		}
+		sort.Slice(soloDoor1, func(a, b int) bool { return soloDoor1[a] < soloDoor1[b] })
+		fmt.Printf("OBJPATH door1=%d door3=%d soloDoor1=%d\n", len(door1), len(door3), len(soloDoor1))
+		var ds []uint32
+		for d := range objDistCeros {
+			ds = append(ds, d)
+		}
+		sort.Slice(ds, func(a, b int) bool { return ds[a] < ds[b] })
+		for _, d := range ds {
+			c := objDistCeros[d]
+			g := objFlag800[d]
+			fmt.Printf("OBJDIST 0x%X distCero=%d distNoCero=%d flag800=%d sinFlag800=%d\n", d, c[0], c[1], g[0], g[1])
+		}
+		for k, d := range soloDoor1 {
+			if k >= 60 {
+				break
+			}
+			fmt.Printf("OBJPATH soloDoor1 0x%05X\n", d)
+		}
+	}
 	if objetoActivo {
 		nombres := make([]string, 0, len(objetosVistos))
 		for n := range objetosVistos {

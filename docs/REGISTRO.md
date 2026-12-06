@@ -11300,3 +11300,20 @@
 - Estado: PENDIENTE. Siguiente vía concreta: sondear dentro de
   `sio2ObjectRender` (0x65DB4) para `door3` (0x3F20B0) los puntos de salida
   temprana y comprobar si sus vertex groups/índices se resuelven.
+
+### 2026-12-07 09:20 — Los seis portones a 0 llevan el flag 0x800 en object+0x68
+- Objetivo: saber si door3..door8 se saltan por frustum o por otro motivo.
+- Hecho: siguiendo el camino recorrido por `sio2ObjectRender` para door1
+  (dibuja) frente a door3 (no dibuja), el único tramo que door3 no recorre
+  empieza en 0x6610C, tras `s14=[r6+0x48]; vcmp s14,#0; beq 0x661B4` y
+  `r3=[r6+0x68]; tst r3,#0x800; bne 0x661B4`. La distancia de frustum es
+  distinta de cero en las 5 entradas de los 19 objetos, pero `object+0x68`
+  tiene el bit 0x800 en **door3..door8 (5/5 entradas)** y no en el resto.
+- Conclusión: los seis portones se saltan por una bandera del propio objeto
+  (0x800), no por frustum ni por un fallo de dibujo del emulador. La escena
+  del iPad queda completa para los objetos visibles.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_OBJPATH=1 ./build/ipaejecutar.bx
+  web/ipa-ref/mm3freeipad.ipa 20000000`.
+- Estado: HECHO (portones explicados). Siguiente vía: retomar la cámara de la
+  v1.3 con una referencia independiente del dispositivo.

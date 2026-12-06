@@ -11871,3 +11871,19 @@
   10000000`; `go tool pprof -top ./build/ipaejecutar.bx cpu3.prof`.
 - Estado: HECHO (medido). El frente de optimización queda en un punto estable
   con ~37 % + ~10 % de mejora acumulada medida.
+
+### 2026-12-08 00:50: NEON A32 lógicas (vand, vorr, veor, vbic)
+- Objetivo: seguir con formas NEON A32 verificables.
+- Hecho: máscara 0xFFB00F10 con patrón 0xF2000110 y los bits de opcode
+  20 (vbic), 21 (vorr) y 24 (veor) derivados con capstone. Suboperaciones
+  nuevas `vfpAndVector`, `vfpOrrVector`, `vfpEorVector` y `vfpBicVector`,
+  ejecutadas por carril (equivalente a nivel de palabra por ser lógicas).
+- Pruebas (`TestNEONA32Logicas`): decodificación de las cuatro formas y
+  ejecución de `vbic d18, d0, d2` (0xF2502112) con
+  d0=(0xFF00FF00,0x12345678) y d2=(0x0F0F0F0F,0xFFFFFFFF) →
+  d18=(0xF000F000,0x00000000).
+- Nota de método: las expectativas iniciales confundían `dN` con `sN` (d2 =
+  s4:s5) y el operando del segundo registro; se corrigieron las pruebas.
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

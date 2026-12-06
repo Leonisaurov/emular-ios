@@ -419,3 +419,43 @@ func TestNEONA32QEntero(t *testing.T) {
 		}
 	}
 }
+
+// Lógicas NEON A32: 0xF2402110 vand d18,d0,d0 y sus variantes de opcode
+// (bit 20 vbic, bit 21 vorr, bit 24 veor), verificadas con capstone.
+func TestNEONA32Logicas(t *testing.T) {
+	casos := []struct {
+		palabra uint32
+		desc    string
+		op      int
+	}{
+		{0xF2402110, "vand d18, d0, d0", vfpAndVector},
+		{0xF2502110, "vbic d18, d0, d0", vfpBicVector},
+		{0xF2602110, "vorr d18, d0, d0", vfpOrrVector},
+		{0xF3402110, "veor d18, d0, d0", vfpEorVector},
+	}
+	for _, c := range casos {
+		dec := (&Decodificador{}).Decodificar(c.palabra)
+		if !dec.Valida || int(dec.Inmediato) != c.op {
+			t.Fatalf("%s (0x%08X): op=%d válida=%v", c.desc, c.palabra, dec.Inmediato, dec.Valida)
+		}
+	}
+	ejecutar := func(palabra uint32, vf map[uint8]uint32) *Interpretador {
+		t.Helper()
+		eventos := &core.RegistroEventos{}
+		memoria := core.NuevaMemoriaPlana(0x10, eventos)
+		memoria.Escribir32(0, palabra)
+		i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+		for reg, b := range vf {
+			i.VF[reg] = b
+		}
+		if err := i.Paso(); err != nil {
+			t.Fatalf("0x%08X: %v", palabra, err)
+		}
+		return i
+	}
+	// vbic d18, d0, d2: d0 &^ d2 (d2 = s4:s5).
+	i := ejecutar(0xF2502112, map[uint8]uint32{0: 0xFF00FF00, 1: 0x12345678, 4: 0x0F0F0F0F, 5: 0xFFFFFFFF})
+	if i.VF[36] != 0xF000F000 || i.VF[37] != 0x00000000 {
+		t.Fatalf("vbic = 0x%08X 0x%08X", i.VF[36], i.VF[37])
+	}
+}

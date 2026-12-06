@@ -157,6 +157,11 @@ const (
 	vfpAcumulaDiferenciaAbsolutaVector
 	vfpMaxParVector
 	vfpMinParVector
+	// NEON A32 lógicas (sobre el registro completo).
+	vfpAndVector
+	vfpOrrVector
+	vfpEorVector
+	vfpBicVector
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -624,7 +629,8 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		guardar(sd, numerador/divisor)
 	case vfpMaxEnteroVector, vfpMinEnteroVector, vfpMediaSumaVector, vfpMediaRestaVector, vfpMediaRedondeadaVector,
 		vfpSumaSaturadaVector, vfpDiferenciaAbsolutaVector, vfpMaxSinSignoVector, vfpRestaSaturadaNaturalVector,
-		vfpMinSinSignoVector, vfpRestaSaturadaVector, vfpAcumulaDiferenciaAbsolutaVector:
+		vfpMinSinSignoVector, vfpRestaSaturadaVector, vfpAcumulaDiferenciaAbsolutaVector,
+		vfpAndVector, vfpOrrVector, vfpEorVector, vfpBicVector:
 		// Operaciones enteras por carril. Con Q=1 (instr.Cuatro) se aplican a
 		// las dos mitades de 64 bits del registro cuádruple.
 		leerU64 := func(reg uint8) uint64 {
@@ -728,6 +734,14 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 					}
 					previo := (leerU64(instr.Rd+off) >> desp) & mascara
 					vr = int64((previo + uint64(dif)) & mascara)
+				case vfpAndVector:
+					vr = int64(uint64(va) & uint64(vb))
+				case vfpOrrVector:
+					vr = int64(uint64(va) | uint64(vb))
+				case vfpEorVector:
+					vr = int64(uint64(va) ^ uint64(vb))
+				case vfpBicVector:
+					vr = int64(uint64(va) &^ uint64(vb))
 				}
 				res |= (uint64(vr) & mascara) << desp
 			}
@@ -1208,6 +1222,21 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		instr, ok := nueva(op)
 		instr.Ancho = uint8(1 << tamano)
 		return instr, ok
+	case palabra&0xFFB00F10 == 0xF2000110, palabra&0xFFB00F10 == 0xF2100110,
+		palabra&0xFFB00F10 == 0xF2200110, palabra&0xFFB00F10 == 0xF3000110:
+		// Lógicas de NEON: vand, vbic, vorr y veor (bits 20, 21 y 24).
+		var op int
+		switch palabra & 0xFFB00F10 {
+		case 0xF2000110:
+			op = vfpAndVector
+		case 0xF2100110:
+			op = vfpBicVector
+		case 0xF2200110:
+			op = vfpOrrVector
+		default:
+			op = vfpEorVector
+		}
+		return nueva(op)
 	case palabra&0xFFB00F50 == 0xF3000F00, palabra&0xFFB00F50 == 0xF3200F00:
 		// vpmax/vpmin.f32: máximo/mínimo por pares dentro de cada operando.
 		op := vfpMaxParVector

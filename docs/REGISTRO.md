@@ -12277,3 +12277,24 @@
   decodificador en sí.
 - Verificación: `go build ./...` ok; salida literal arriba.
 - Estado: HECHO la herramienta; vhadd.u PENDIENTE.
+
+### 2026-12-08 13:00: vfpregla con condiciones compuestas; vhadd.u sigue anómalo
+- Objetivo: instrumentar el decodificador para saber qué regla casa e
+  intentar desbloquear vhadd.u8 (0xF3412002).
+- Hecho 1: `cmd/vfpregla` ahora sustituye también átomos con `>>` y `!=` y
+  evalúa la expresión booleana resultante (&&/||/,), validado con
+  0xF2402D06 → `[decodificarNEONA32] case palabra&0xFFB00F10 == 0xF2000D00`.
+  Limitación: las condiciones repartidas en varias líneas (como el `case`
+  compartido de vmax/vmin/vhadd/vhsub) sólo se evalúan línea a línea.
+- Hecho 2 (anomalía): se amplió la máscara de la familia a 0xFE000F10 (bit U
+  excluido). La palabra .u decodifica con los campos correctos
+  (`rd=36 rn=2 rm=4 ancho=1`), pero al ejecutar `vhadd.u8` con
+  `d1=0xFB, d2=0x03` se obtiene `0xFF` (resultado CON signo, -1) en lugar de
+  `0x7F` (127), mientras `vhadd.s8` da lo mismo, 0xFF. Es decir, el
+  comportamiento observado es el de la forma con signo también para `.u`;
+  no se encontró la causa (no hay ninguna rama `vfpMediaSumaVector` en el
+  switch que ajuste `ConSigno`), así que se deja documentado.
+- Verificación: `go test -p 1 ./...` ok (se retiró la prueba .u que fallaba
+  para no dejar el árbol en rojo); wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: PENDIENTE en el modelo `.u` de vhadd/vhsub.

@@ -11219,3 +11219,23 @@
 - Estado: BLOQUEADO sin dispositivo para confirmar la cámara de la v1.3. Se
   continúa con la compatibilidad del render del iPad, que es el objetivo
   principal.
+
+### 2026-12-07 07:20 — Estado verificado del render del iPad tras glRotatef fiel
+- Objetivo: verificar la escena completa del iPad frente a los 19 objetos y
+  texturas, con el render actual.
+- Medido a 20 M pasos (`IOS_DUMP_OBJ=1 IOS_FBCOLORS=1`):
+  `OBJETOS distintos=19` (todos los objetos del nivel),
+  `TEXTURAS n=19` (las 19 texturas subidas), `CUADRO llamadas=61
+  triangulos=684 saltados=0 maxElementos=960`,
+  `FBRESUMEN total=153600 distintos=50151 top=24.0% bordes=0.743`,
+  `framebuffer pixeles=116691 trama=0x70CB7E579D039E9D`.
+- Comparación con la v1.3: en su estado de menú la vista degenera
+  (`LookAt` con `f` paralelo a `up`) y su framebuffer es casi todo un color
+  (`top=98.3%, bordes=0.014`), frente al iPad, que dibuja los 19 objetos con
+  50 151 colores distintos y 74 % de bordes.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_OBJ=1 IOS_FBCOLORS=1
+  ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 20000000`.
+- Estado: HECHO a nivel de objeto/textura/cuadro. Siguiente vía concreta:
+  atribuir los 684 triángulos y los píxeles por objeto (contador por objeto en
+  el HLE) para detectar si alguno de los 19 envía geometría vacía.

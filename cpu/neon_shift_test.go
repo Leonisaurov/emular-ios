@@ -40,3 +40,22 @@ func TestNEONA32VrshlRegistro(t *testing.T) {
 		t.Fatalf("vrshl -1 = 0x%08X, esperado 0x04030201", i.VF[0])
 	}
 }
+
+// TestNEONA32VqrshlRegistro: 0xF2010512 vqrshl.s8 d0,d2,d1 y 0xF3010512 .u8;
+// desplaza con redondeo y satura al rango del carril.
+func TestNEONA32VqrshlRegistro(t *testing.T) {
+	// 0x7F << 1 desborda un i8: satura en 0x7F; como u8 cabe en 0xFE.
+	i := ejecutarCarril(t, 0xF2010512, nil, map[uint8]uint32{4: 0x7F, 2: 0x01})
+	if i.VF[0]&0xFF != 0x7F {
+		t.Fatalf("vqrshl.s8 = 0x%X, esperado 0x7F (saturado)", i.VF[0]&0xFF)
+	}
+	i = ejecutarCarril(t, 0xF3010512, nil, map[uint8]uint32{4: 0x7F, 2: 0x01})
+	if i.VF[0]&0xFF != 0xFE {
+		t.Fatalf("vqrshl.u8 = 0x%X, esperado 0xFE", i.VF[0]&0xFF)
+	}
+	// A la derecha redondea igual que vrshl: (7+1)>>1 = 4.
+	i = ejecutarCarril(t, 0xF2010512, nil, map[uint8]uint32{4: 0x07, 2: 0xFF})
+	if i.VF[0]&0xFF != 0x04 {
+		t.Fatalf("vqrshl.s8 -1 = 0x%X, esperado 0x04", i.VF[0]&0xFF)
+	}
+}

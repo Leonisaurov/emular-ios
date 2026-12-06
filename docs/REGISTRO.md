@@ -355,6 +355,10 @@
   redondeo al desplazar a la derecha (media unidad antes de desplazar).
   Auditoría 85 → 84; gates en verde.
 
+- **Actualización 2026-12-08 (VQRSHL por registro)**: redondeo con saturación
+  al rango del carril; el redondeo a la derecha se comparte con `VRSHL` en un
+  helper. Auditoría 84 → 83; gates en verde.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -12995,6 +12999,23 @@
 - Prueba (`TestNEONA32VrshlRegistro`): d2 = 01 03 05 07 con cantidad −1
   → 01 02 03 04 (vshl daba 00 01 02 03).
 - Auditoría NEON/VFP: `total=85` → **`total=84`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
+  framebuffer idénticos a la referencia (`365038/0x98E60504B3D8CFA3`).
+- Estado: HECHO.
+
+### 2026-12-09 11:10: VQRSHL por registro (redondeo con saturación)
+- Objetivo: modelar la siguiente familia válida del listado.
+- Hecho: regla `0xFE800F10 == 0xF2000510` con
+  `vfpDesplazaSaturadoRedondeadoVector`. A la derecha reutiliza el redondeo de
+  VRSHL (`desplazaRedondeadoDerecha`); a la izquierda satura al rango del
+  carril (con signo o natural). La detección de desbordamiento comprueba
+  `(r>>k) != va`, bits fuera de la máscara y, con signo, que un positivo no
+  cambie el bit de signo. Capstone: `0xF2010512 vqrshl.s8 d0,d2,d1` y
+  `0xF3010512 .u8`.
+- Pruebas (`TestNEONA32VqrshlRegistro`): 0x7F<<1 → 0x7F con signo (satura) y
+  0xFE sin signo; −1 sobre 0x07 → 0x04 (redondeo de vrshl).
+- Auditoría NEON/VFP: `total=84` → **`total=83`**.
 - Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
   `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
   framebuffer idénticos a la referencia (`365038/0x98E60504B3D8CFA3`).

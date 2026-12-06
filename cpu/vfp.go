@@ -162,6 +162,7 @@ const (
 	// NEON A32: desplazamiento por registro (VSHL) y con redondeo (VRSHL).
 	vfpDesplazaRegistroVector
 	vfpDesplazaRedondeadoVector
+	vfpDesplazaSaturadoRedondeadoVector
 	vfpRestaEnteraVector
 	// NEON A32 entero con signo: vmax/vmin/vhadd/vhsub.
 	vfpMaxEnteroVector
@@ -1084,7 +1085,7 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 		vfpSumaSaturadaVector, vfpDiferenciaAbsolutaVector, vfpMaxSinSignoVector, vfpRestaSaturadaNaturalVector,
 		vfpMinSinSignoVector, vfpRestaSaturadaVector, vfpAcumulaDiferenciaAbsolutaVector,
 		vfpAndVector, vfpOrrVector, vfpEorVector, vfpBicVector, vfpComparaMayorIgualVector, vfpComparaMayorVector,
-		vfpDesplazaRegistroVector, vfpDesplazaRedondeadoVector:
+		vfpDesplazaRegistroVector, vfpDesplazaRedondeadoVector, vfpDesplazaSaturadoRedondeadoVector:
 		// Operaciones enteras por carril. Con Q=1 (instr.Cuatro) se aplican a
 		// las dos mitades de 64 bits del registro cuádruple.
 		leerU64 := func(reg uint8) uint64 {
@@ -1178,10 +1179,41 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 						if uint(n) < bits {
 							r = va << uint(n)
 						}
-					} else if k := uint(-n); k < bits {
-						r = (va + uint64(1)<<(k-1)) >> k
-					} else if k == bits && va >= uint64(1)<<(bits-1) {
-						r = 1
+					} else {
+						r = desplazaRedondeadoDerecha(va, uint(-n), bits)
+					}
+					vr = int64(r & mascara)
+				case vfpDesplazaSaturadoRedondeadoVector:
+					// VQRSHL: como VRSHL y, al desplazar a la izquierda,
+					// satura al rango del carril.
+					n := int(int8((a >> desp) & 0xFF))
+					va := (b >> desp) & mascara
+					var r uint64
+					if n < 0 {
+						r = desplazaRedondeadoDerecha(va, uint(-n), bits)
+					} else {
+						k := uint(n)
+						desborda := va != 0
+						if k < bits {
+							r = va << k
+							desborda = (r>>k) != va || r&^mascara != 0
+							// Con signo, un positivo que cambia el bit de signo
+							// también desborda.
+							if instr.ConSigno && va&(uint64(1)<<(bits-1)) == 0 &&
+								r&(uint64(1)<<(bits-1)) != 0 {
+								desborda = true
+							}
+						}
+						if desborda {
+							switch {
+							case !instr.ConSigno:
+								r = mascara
+							case va&(uint64(1)<<(bits-1)) != 0:
+								r = (mascara >> 1) + 1
+							default:
+								r = mascara >> 1
+							}
+						}
 					}
 					vr = int64(r & mascara)
 				case vfpDesplazaRegistroVector:
@@ -2029,6 +2061,12 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		instr, ok := nueva(op)
 		instr.Ancho = uint8(1 << tamano)
 		return instr, ok
+	case palabra&0xFE800F10 == 0xF2000510:
+		// vqrshl por registro: como vrshl pero saturando el resultado.
+		tamano := (palabra >> 20) & 0x3
+		instr, ok := nueva(vfpDesplazaSaturadoRedondeadoVector)
+		instr.Ancho = uint8(1 << tamano)
+		return instr, ok
 	case palabra&0xFE800F10 == 0xF2000500:
 		// vrshl por registro: como vshl pero redondea los desplazamientos a
 		// la derecha.
@@ -2172,4 +2210,16 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		return nueva(op)
 	}
 	return Instruccion{}, false
+}
+
+// desplazaRedondeadoDerecha desplaza lógicamente a la derecha redondeando al
+// más cercano (suma media unidad antes de desplazar).
+func desplazaRedondeadoDerecha(va uint64, k, bits uint) uint64 {
+	if k < bits {
+		return (va + uint64(1)<<(k-1)) >> k
+	}
+	if k == bits && va >= uint64(1)<<(bits-1) {
+		return 1
+	}
+	return 0
 }

@@ -1734,6 +1734,17 @@ func unidadBox2(m *maquina.Maquina) {
 	m.Registros.R[15] = entrada
 	m.CPU.Thumb = true
 
+	// Hook de escritura sobre el vector de entrada del bucle de puntos
+	// (sp+0x208..0x214): localiza qué instrucción siembra -p[1] y -(A2+sep).
+	marco := pila - 0x30C
+	hooked208 := 0
+	mem.AlEscribir = func(dir, ancho uint32) {
+		if dir >= marco+0x200 && dir < marco+0x220 && hooked208 < 200 {
+			hooked208++
+			fmt.Printf("BOX2UNIT esc208 pc=0x%X off=0x%X ancho=%d valor=0x%08X f=%v\n",
+				m.Registros.R[15], dir-marco, ancho, mem.Leer32(dir), math.Float32frombits(mem.Leer32(dir)))
+		}
+	}
 	addcpVisto := false
 	tramoVisto := 0
 	var ultimosPC [40]uint32
@@ -1741,6 +1752,17 @@ func unidadBox2(m *maquina.Maquina) {
 	for paso := 0; paso < 2000000; paso++ {
 		ultimosPC[nPC%len(ultimosPC)] = m.Registros.R[15]
 		nPC++
+		if pc := m.Registros.R[15]; pc == 0x111CA && tramoVisto < 120 {
+			tramoVisto++
+			f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+			r0, r1, r4, r5, lr := m.Registros.R[0], m.Registros.R[1], m.Registros.R[4], m.Registros.R[5], m.Registros.R[14]
+			b := f(r4 + r0)
+			a := f(r5 + r0)
+			c := f(lr)
+			d := f(r1 - 0x10 + r0)
+			fmt.Printf("BOX2UNIT comp k=0x%X r4=0x%X r5=0x%X lr=0x%X r1=0x%X b=%v a=%v c=%v d=%v b-c*d=%v\n",
+				r0, r4, r5, lr, r1, b, a, c, d, b-c*d)
+		}
 		if pc := m.Registros.R[15]; pc == 0x114AC && tramoVisto < 120 {
 			tramoVisto++
 			ip := m.Registros.R[12]
@@ -1776,7 +1798,6 @@ func unidadBox2(m *maquina.Maquina) {
 			break
 		}
 	}
-	marco := pila - 0x30C
 	fmt.Printf("BOX2UNIT marco: sep=0x%08X (%v) signo=%d eje=%d\n",
 		mem.Leer32(marco+0x78), math.Float32frombits(mem.Leer32(marco+0x78)),
 		mem.Leer32(marco+0x7C), mem.Leer32(marco+0x80))

@@ -10637,3 +10637,28 @@
   localizar la instrucción que siembra `-p[1]` y `-(A2+sep)`, y decidir si
   son un vector legítimo del algoritmo o un residuo de un cálculo mal
   ordenado.
+
+### 2026-12-06 17:00 — Origen del vector del bucle de puntos: (B-A) - C*D en 0x1119A
+- Objetivo: localizar qué instrucción siembra `-p[1]` y `-(A2+sep)` en
+  `sp+0x208`.
+- Hecho 1: el hook de escritura real muestra que las tres palabras se
+  escriben en `0x111CA` (`vstr s12,[ip]`):
+  `sp+0x204=42.410248`, `sp+0x208=-15.858001`, `sp+0x20C=-5.2634892`.
+- Hecho 2: el bucle 0x1119A..0x111CE calcula
+  `destino[k] = ([r4+k] - [r5+k]) - [lr]*[r1]`:
+  0x111AE carga `s12=[r4+k]`, 0x111AA deja `s14=[r5+k]`,
+  0x111B2 `vsub.f32 d6,d6,d7` resta (afecta a ambos carriles),
+  0x111B6 `s10=[lr]` (vale `2.1480002`, el semieje B2) y
+  0x111C0 `vmls s12,s10,s14` con `s14=[r1]` (la matriz que avanza 0x10).
+  Medido en k=4: `b=0 a=-15.858001 c=2.1480002`, k=8:
+  `b=6.1804895 a=-1.2310001 c=2.1480002`. `r5` apunta a `p1` (a = p1.y en
+  k=4, p1.z en k=8), de modo que `-p[1]` del vector final viene de la resta
+  con `p1`, no de una negación explícita.
+- Corrección: la cuenta anterior `b-c*d` no era la fórmula real (omitía el
+  `vsub` de dos carriles).
+- Comando: `env IOS_BOX2_UNIT="$(cat caso_real.txt)"
+  ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 10`.
+- Estado: PENDIENTE. Siguiente vía concreta: volcar `[r4+k]`, `[r1]` y el
+  destino para los tres k y despejar `D`, comparándolo con las filas de R1/R2
+  para identificar de qué matriz sale y si la fórmula es la esperada por el
+  algoritmo.

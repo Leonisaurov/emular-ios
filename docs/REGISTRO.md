@@ -10817,3 +10817,29 @@
   del GOT 0x71068 y el valor de `[fp]` en esa llamada (break en 0x6C9C0), y
   decidir si el factor 79,4 viene de un dato del juego o de una instrucción
   mal emulada.
+
+### 2026-12-06 22:00 — Factor 79,4 identificado: pow(1.3, _frame_rate_multiplier)
+- Objetivo: identificar la función importada del GOT 0x71068 y el valor de
+  `[fp]` en la llamada de 0x6C9C0.
+- Hecho: `0x71068` es un stub de enlace (contiene `E59FC000`), no el GOT.
+  En la llamada, `r0r1 = 1.3` (constante doble) y `r2r3 = 16.666424`
+  (`[fp]`, `fp=0x8FFB8`); el resultado `r0r1 = 79.25527887608193` coincide
+  exactamente con `pow(1.3, 16.666424)`. Por tanto la función es `pow` y el
+  código de 0x6C9xx hace `vx *= pow(1.3, [fp])` (y análogo con `vy` y la
+  velocidad angular).
+- `0x8FFB8` es `_frame_rate_multiplier` (símbolo del Mach-O). Su escritor es
+  0x6EE94, dentro del render de plantilla: en 0x6EE62..0x6EE94 se calcula una
+  media exponencial del delta de tiempo y se divide por una constante. Valores
+  medidos del EMA: 8.75, 12.71, 14.69, 15.68, 16.17… convergiendo a
+  16.6667 = 1000/60, es decir, milisegundos por cuadro.
+- Conclusión provisional: el repunte no viene de un dato corrupto puntual sino
+  de que el juego multiplica la velocidad por `pow(1.3, ms_por_cuadro)`
+  (×79,25) en esa ruta. La `_gettimeofday` HLE entrega segundos correctos
+  (`tv_sec`/`tv_usec`); es la app la que pasa a ms al dividir en 0x6EE8C.
+  No hay todavía evidencia de que el emulador difiera del dispositivo en este
+  punto; distinguirlo exige una referencia de dispositivo real.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_AMORT=1 ./build/ipaejecutar.bx
+  web/ipa-ref/mm3freeipad.ipa 27500000`; `IOS_WATCH_ADDR=0x8FFB8 ...`.
+- Estado: PENDIENTE / necesita referencia de dispositivo para decidir si
+  16,67 ms es el valor real que la app recibe en hardware.

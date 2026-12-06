@@ -1572,6 +1572,33 @@ func main() {
 		for k := 0; k < 8 && k < len(tmp); k++ {
 			fmt.Printf("FBCOLOR %v %d\n", tmp[k].c, tmp[k].n)
 		}
+		// Resumen compacto como referencia auto-obtenida del render, sin
+		// depender de un valor canónico: proporción del color dominante y
+		// densidad de bordes (pares horizontales que cambian de color).
+		total, bordes, pares := 0, 0, 0
+		for _, n := range tmp {
+			total += n.n
+		}
+		for y := 0; y < int(m.HLE.Alto); y++ {
+			base := y * int(m.HLE.Ancho) * 4
+			for x := 0; x+1 < int(m.HLE.Ancho); x++ {
+				a := base + x*4
+				pares++
+				if datos[a] != datos[a+4] || datos[a+1] != datos[a+5] || datos[a+2] != datos[a+6] || datos[a+3] != datos[a+7] {
+					bordes++
+				}
+			}
+		}
+		top := 0.0
+		if total > 0 && len(tmp) > 0 {
+			top = 100.0 * float64(tmp[0].n) / float64(total)
+		}
+		densidad := 0.0
+		if pares > 0 {
+			densidad = float64(bordes) / float64(pares)
+		}
+		fmt.Printf("FBRESUMEN total=%d distintos=%d top=%.1f%% bordes=%.3f\n",
+			total, len(tmp), top, densidad)
 	}
 	if rutaPNG != "" {
 		datos := m.HLE.Framebuffer

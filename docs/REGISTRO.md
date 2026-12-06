@@ -10933,3 +10933,25 @@
 - Estado: PENDIENTE. Siguiente vía: con la bola del iPad ya rodando, centrar el
   esfuerzo en que la escena 3D del IPA iPad se dibuje completa, que es lo que
   sí tiene una medida de referencia (píxeles/triángulos frente a la v1.3).
+
+### 2026-12-07 00:50 — Referencia de render auto-obtenida (FBRESUMEN) y comparación iPad/v1.3
+- Objetivo: juzgar el render sin depender del valor canónico obsoleto y medir
+  la escena 3D del IPA iPad frente a la v1.3.
+- Hecho: `IOS_FBCOLORS` imprime ahora un resumen compacto
+  (`FBRESUMEN total distintos top bordes`), donde `top` es la proporción del
+  color dominante y `bordes` la fracción de pares horizontales que cambian de
+  color (densidad de detalle).
+- Medido a 20 M pasos del iPad: `FBRESUMEN total=153600 distintos=31823
+  top=55.7% bordes=0.344`, con `CUADRO llamadas=61 triangulos=684` y
+  `framebuffer pixeles=63730`. A 30 M pasos de la v1.3: `FBRESUMEN
+  total=153600 distintos=399 top=98.3% bordes=0.014`, con `CUADRO llamadas=1
+  triangulos=12`.
+- Interpretación: el iPad dibuja una escena 3D real (61 llamadas, 684
+  triángulos, 31823 colores, 34 % de bordes), mientras la v1.3 queda casi en
+  blanco (1 llamada, 12 triángulos, 399 colores, 1,4 % de bordes). La
+  referencia útil es esta estructura, no el recorte canónico.
+- Comando: `tcr ... env IOS_FBCOLORS=1 ./build/ipaejecutar.bx
+  web/ipa-ref/mm3freeipad.ipa 20000000` y lo mismo con `manic2free.ipa
+  30000000`.
+- Estado: HECHO el instrumento y la comparación. Lo que sigue pendiente es la
+  jugabilidad completa (nivel terminado), que el nivel 0 no dispara.

@@ -12053,3 +12053,23 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-08 06:00: el viewport 0×0 viene de ivars de EAGLView a cero en el arranque
+- Objetivo: rastrear el origen del tamaño que la app del iPad usa para
+  `glViewport`.
+- Hecho: la llamada sale de `0x6AF7A blx` (stub de glViewport) con LR=0x6AF7F,
+  dentro de la función `0x6AF68` (`sio2WindowUpdateViewport`: recibe la ventana
+  en r0 y x, y, ancho, alto en r1..r3 y pila). Su único llamador es 0x63E6, en
+  una rutina de inicialización de la ventana: `r1 = r2 = r5 = 0` y
+  `r3 = [r4 + [fp]]`, `[sp] = [r4 + [r8]]` con `r4 = 0x40B17D0` (el EAGLView)
+  valiendo 0.
+- Conclusión: en el arranque los ivars de tamaño del EAGLView están a cero y
+  la app fija el viewport una sola vez (`GLVIEWPORT` aparece una vez) con
+  ceros. El HLE conserva el perfil 320×480, que coincide con la pantalla, así
+  que el render es correcto; corregirlo de forma fiel exigiría emular la
+  geometría de capa/vista de UIKit (bounds del layer), que hoy no se publica.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_DUMP_VIEWPORT=1
+  ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 500000`;
+  `IOS_BREAK_PC=0x63E6` y barrido capstone del binario para el llamador.
+- Estado: PENDIENTE. Siguiente vía concreta: emular `bounds` del layer/vista
+  (o el ivar de tamaño del EAGLView) para que la app calcule el viewport real.

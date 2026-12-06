@@ -1232,8 +1232,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 				case "_glViewport":
 					if depurarViewport && viewportsVistos < 8 {
 						viewportsVistos++
-						fmt.Fprintf(os.Stderr, "GLVIEWPORT paso=%d args=%d,%d,%d,%d\n", m.Pasos,
-							m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3])
+						fmt.Fprintf(os.Stderr, "GLVIEWPORT paso=%d args=%d,%d,%d,%d lr=0x%X\n", m.Pasos,
+							m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3],
+							m.Registros.R[14])
 					}
 					m.HLE.glViewport(m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3])
 				case "_glGetIntegerv":

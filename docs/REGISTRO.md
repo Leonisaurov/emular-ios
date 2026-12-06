@@ -293,6 +293,12 @@
   del núcleo se toma de `Rt2` (antes se asumía `Rt+1`). Auditoría 186 → 175;
   gates y traza del iPad en verde.
 
+- **Actualización 2026-12-08 (media precisión)**: `VMOV.F16` inmediato y la
+  aritmética escalar `.f16` (VMLA/VMLS/VNMLA/VNMLS/VMUL/VNMUL/VADD/VSUB), con
+  conversión half⇄float verificada sobre los 65536 valores; además se corrigió
+  `vFPInmediato`, que metía el bit de signo en el exponente (campo ≥ 8).
+  Auditoría 175 → 145; gates y traza del iPad en verde.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -12626,6 +12632,31 @@
 - Pruebas (`cpu/vfp_mov64_test.go`), las cuatro palabras verificadas con
   capstone y con registros no consecutivos (r2, r1).
 - Auditoría: `total=186` → **`total=175`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
+  framebuffer del iPad idénticos (`80283/0x571FBEDFF6649D35`).
+- Estado: HECHO.
+
+### 2026-12-09 00:40: media precisión (VMOV.F16 y aritmética .f16) y bug del inmediato F32
+- Objetivo: modelar la media precisión resolviendo la expansión del inmediato
+  con la regla real del emulador, no a ojo con capstone.
+- Hecho 1 (bug real): `vFPInmediato` calculaba el exponente con el campo
+  completo, incluido el bit de signo. Para campo ≥ 8 daba valores como -32
+  donde la referencia dice -0.125. Ahora el exponente sale de `campo&7` y el
+  bit 3 es sólo signo: `0xEEBC0A00` → -0.125 (capstone coincide).
+- Hecho 2: conversión half⇄float: `mediaAFloat32` (exacta) y
+  `mediaDeFloat64` (al par más cercano; subnormales, desbordamiento a Inf,
+  NaN y cero negativo). Prueba **exhaustiva** de los 65536 valores half de ida
+  y vuelta, más casos de empate, máximo finito, desbordamiento y -0.
+- Hecho 3: `VMOV.F16` inmediato (`0x0FF00FF0 == 0x0EB00900`); escribe sólo los
+  16 bits bajos y preserva los altos. `mediaInmediato` aplica la misma regla de
+  valor que F32: imm8 0 → 2.0, 0x70 → 1.0, 0xC0 → -0.125 (en half).
+- Hecho 4: la regla escalar acepta también `0x0E000900` y ejecuta en media
+  precisión (operandos y destino de 16 bits bajos, cálculo en float64 y un
+  único redondeo). Cubre VMLA/VMLS/VNMLA/VNMLS/VMUL/VNMUL/VADD/VSUB.F16.
+- Pruebas (`cpu/media_test.go`): `0xEE310902 vadd.f16 s0,s2,s4` (1+2=3) y
+  `0xEE310942 vsub.f16` (1-2=-1), conservando la mitad alta.
+- Auditoría NEON/VFP: `total=175` → **`total=145`**.
 - Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
   `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
   framebuffer del iPad idénticos (`80283/0x571FBEDFF6649D35`).

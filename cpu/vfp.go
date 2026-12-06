@@ -86,6 +86,7 @@ func ActivarVFPDoble() { vfpDoble = true }
 // coprocesador se ejecutaba como NOP, de modo que `%d` dejaba flags a cero.
 const (
 	vfpMovInmediato = iota + 1
+	vfpMovMedia
 	vfpMovRegistro
 	vfpSuma
 	vfpProducto
@@ -196,9 +197,12 @@ const (
 func vFPInmediato(palabra uint32) uint32 {
 	campo := (palabra >> 16) & 0xF
 	mant := palabra & 0xF
-	exponente := int(campo) + 1
-	if campo >= 4 {
-		exponente = int(campo) - 7
+	// El bit 3 es el signo y no participa en el exponente: imm8 se parte en
+	// signo (1 bit) y un campo de 3 bits.
+	c := campo & 0x7
+	exponente := int(c) + 1
+	if c >= 4 {
+		exponente = int(c) - 7
 	}
 	signo := 1.0
 	if campo >= 8 {
@@ -206,6 +210,100 @@ func vFPInmediato(palabra uint32) uint32 {
 	}
 	valor := signo * (1 + float64(mant)/16) * math.Pow(2, float64(exponente))
 	return math.Float32bits(float32(valor))
+}
+
+// mediaInmediato expande el inmediato de VMOV.F16: mismo valor que la forma
+// F32 (signo en el bit 3 del campo, exponente sobre los 3 bits restantes),
+// codificado en IEEE 754 de media precisión.
+func mediaInmediato(campo, mant uint32) uint16 {
+	c := campo & 0x7
+	exp := uint16(c) + 16
+	if c >= 4 {
+		exp = uint16(c) + 8
+	}
+	signo := uint16(0)
+	if campo >= 8 {
+		signo = 0x8000
+	}
+	return signo | exp<<10 | uint16(mant)<<6
+}
+
+// mediaAFloat32 convierte IEEE 754 de media precisión a float32. La conversión
+// es exacta: todo valor half es representable en float32.
+func mediaAFloat32(h uint16) float32 {
+	exp := int(h>>10) & 0x1F
+	mant := float64(h & 0x3FF)
+	if exp == 0x1F {
+		if mant != 0 {
+			return float32(math.NaN())
+		}
+		if h&0x8000 != 0 {
+			return float32(math.Inf(-1))
+		}
+		return float32(math.Inf(1))
+	}
+	v := math.Ldexp(mant, -24) // subnormal (o cero)
+	if exp != 0 {
+		v = math.Ldexp(1+mant/1024, exp-15)
+	}
+	if h&0x8000 != 0 {
+		v = -v
+	}
+	return float32(v)
+}
+
+// mediaDeFloat64 redondea a IEEE 754 de media precisión con el modo por
+// defecto (al par más cercano), incluidos subnormales, desbordamiento a
+// infinito y NaN.
+func mediaDeFloat64(f float64) uint16 {
+	b := math.Float64bits(f)
+	signo := uint16((b >> 48) & 0x8000)
+	exp := int((b >> 52) & 0x7FF)
+	m := b & 0xFFFFFFFFFFFFF
+	if exp == 0x7FF {
+		if m == 0 {
+			return signo | 0x7C00
+		}
+		h := signo | 0x7C00 | uint16(m>>42)
+		if h&0x3FF == 0 {
+			h |= 0x200
+		}
+		return h
+	}
+	e := exp - 1023
+	if e > 15 {
+		return signo | 0x7C00
+	}
+	if e >= -14 {
+		mh := m >> 42
+		resto := m & (1<<42 - 1)
+		mitad := uint64(1) << 41
+		if resto > mitad || (resto == mitad && mh&1 == 1) {
+			mh++
+		}
+		if mh == 0x400 {
+			mh = 0
+			e++
+		}
+		if e > 15 {
+			return signo | 0x7C00
+		}
+		return signo | uint16(e+15)<<10 | uint16(mh)
+	}
+	// Subnormal: el significando completo pesa 2^(e-52) y un half subnormal
+	// pesa 2^-24, así que hay que descartar 28-e bits.
+	completo := m | 1<<52
+	desplazamiento := uint(28 - e)
+	if desplazamiento > 53 {
+		return signo
+	}
+	h := completo >> desplazamiento
+	resto := completo & (1<<desplazamiento - 1)
+	mitad := uint64(1) << (desplazamiento - 1)
+	if resto > mitad || (resto == mitad && h&1 == 1) {
+		h++
+	}
+	return signo | uint16(h)
 }
 
 // sDesdeVM es el índice s de un operando escalar codificado en el campo Vm:
@@ -265,6 +363,12 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	if palabra&0x0FF00FF0 == 0x0EB00A00 {
 		return nueva(vfpMovInmediato, uint8(((palabra>>12)&0xF)*2), 0, 0,
 			0, uint32(int32(vFPInmediato(palabra))))
+	}
+	// VMOV.F16 sD, #inmediato: misma forma que F32 con bits[11:8]=9. Sólo se
+	// escriben los 16 bits bajos del registro s.
+	if palabra&0x0FF00FF0 == 0x0EB00900 {
+		return nueva(vfpMovMedia, uint8(((palabra>>12)&0xF)*2), 0, 0,
+			0, uint32(mediaInmediato((palabra>>16)&0xF, palabra&0xF)))
 	}
 	// VSQRT.F32: la normalización de los planos del frustum divide por
 	// sqrt(longitud^2); sin él el divisor queda a cero y sale Inf/NaN.
@@ -507,7 +611,8 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	// VMLA/VMLS/VNMLA/VNMLS/VMUL/VNMUL/VADD/VSUB.F32 sobre registros s.
 	// dBoxBox2 los usa al recortar el polígono del punto de contacto; sin
 	// ellos el punto sale desplazado y el solver aplica par incorrecto.
-	if palabra&0x0F000F00 == 0x0E000A00 && palabra&(1<<4) == 0 {
+	if (palabra&0x0F000F00 == 0x0E000A00 || palabra&0x0F000F00 == 0x0E000900) && palabra&(1<<4) == 0 {
+		media := palabra&0x0F000F00 == 0x0E000900
 		// Bits del registro: Sn = (Vn<<1)|N, Sm = (Vm<<1)|M y
 		// Sd = (Vd<<1)|D. D es el bit 22 (incluido en el nibble 23:20) y
 		// o1 el bit 23: el opcode real es o1:o2:o3, sin D.
@@ -544,7 +649,11 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 			vn := uint8(((palabra>>16)&0xF)*2) | uint8((palabra>>7)&1)
 			vm := uint8((palabra&0xF)*2) | uint8((palabra>>5)&1)
 			sd := uint8(((palabra>>12)&0xF)*2) | uint8(d)
-			return nueva(op, sd, vn, vm, 0, 0)
+			instr, ok := nueva(op, sd, vn, vm, 0, 0)
+			if media {
+				instr.Ancho = 2 // media precisión: 16 bits bajos
+			}
+			return instr, ok
 		}
 	}
 	// VLDM/VSTM (VFP, coprocesador 10/11): `vldmia r3!, {s12}` aparece en el
@@ -637,6 +746,38 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		return nueva(op, uint8(((palabra>>12)&0xF)*2), uint8((palabra>>16)&0xF), 0, 0, uint32(desplazamiento))
 	}
 	return Instruccion{}, false
+}
+
+// ejecutarMediaEscalar aplica las operaciones escalares de media precisión:
+// opera sobre los 16 bits bajos de los registros s y escribe sólo esa mitad.
+// El cálculo va en float64 (todo half es exacto ahí) y se redondea una sola
+// vez a half.
+func (i *Interpretador) ejecutarMediaEscalar(instr *Instruccion, sd uint8) {
+	a := float64(mediaAFloat32(uint16(i.VF[instr.Rn])))
+	b := float64(mediaAFloat32(uint16(i.VF[instr.Rm])))
+	d := float64(mediaAFloat32(uint16(i.VF[sd])))
+	var r float64
+	switch instr.Inmediato {
+	case vfpSumaEscalar:
+		r = a + b
+	case vfpRestaEscalar:
+		r = a - b
+	case vfpProductoEscalar:
+		r = a * b
+	case vfpProductoNegado:
+		r = -(a * b)
+	case vfpMlaEscalar:
+		r = d + a*b
+	case vfpMlsEscalar:
+		r = d - a*b
+	case vfpNmlaEscalar:
+		r = -(d + a*b)
+	case vfpNmlsEscalar:
+		r = a*b - d
+	default:
+		return
+	}
+	i.VF[sd] = i.VF[sd]&0xFFFF0000 | uint32(mediaDeFloat64(r))
 }
 
 func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
@@ -770,6 +911,9 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 	switch instr.Inmediato {
 	case vfpMovInmediato:
 		guardar(sd, math.Float32frombits(uint32(instr.Desplazamiento)))
+	case vfpMovMedia:
+		// La media precisión ocupa los 16 bits bajos; el resto no cambia.
+		i.VF[sd] = i.VF[sd]&0xFFFF0000 | uint32(instr.Desplazamiento)
 	case vfpMovRegistro:
 		i.VF[sd] = i.Registros.R[instr.Rn]
 		chk(sd, i.VF[sd])
@@ -1149,6 +1293,10 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 		}
 	case vfpSumaEscalar, vfpRestaEscalar, vfpProductoEscalar, vfpProductoNegado,
 		vfpMlaEscalar, vfpMlsEscalar, vfpNmlaEscalar, vfpNmlsEscalar:
+		if instr.Ancho == 2 {
+			i.ejecutarMediaEscalar(instr, sd)
+			break
+		}
 		a, b := valor(instr.Rn), valor(instr.Rm)
 		var r float32
 		switch instr.Inmediato {

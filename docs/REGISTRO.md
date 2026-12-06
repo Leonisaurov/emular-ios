@@ -13205,3 +13205,29 @@
   niveles; hace falta una referencia del dispositivo (captura del menú real).
 - Verificación: `go test -p 1 ./...` ok (sin cambios de código).
 - Estado: BLOQUEADO por referencia externa.
+
+### 2026-12-09 19:30: el sistema de nivel arranca tarde y las puertas sí se ejecutan
+- Objetivo: determinar si levels 1-8 son inalcanzables por diseño o por un
+  defecto del HLE, sin pedir nada al usuario.
+- Hecho 1: `level_handler` (0x6CEBC) tiene un caso especial para level0: el
+  guard inicial compara `_currentlevel` con `"level0"` (literal 0x6DBE4) y
+  ramifica a la tabla 0x71728 sólo si no coincide.
+- Hecho 2: la llamada a `level_handler` está guardada en templateRender por
+  `_paused == 0`, `_level_loaded == 1` y `_in_calibrate == 0`. A 20M pasos
+  `_level_loaded` ya vale 1 y a 30M `level_handler` se ejecutó 19 veces
+  (antes de ~20M, cero).
+- Hecho 3: `door_handler` (0x6BF50), llamado desde level_handler, se ejecuta
+  38 veces a 30M. La comprobación de proximidad casi pasa: en un cuadro
+  `r0 = 0` (X dentro) pero `r1 = -28` (Y fuera del rango 0..24). El punto que
+  guarda `_nextlevel` (0x6C048) nunca se alcanza.
+- Hecho 4: a 60M pasos `_currentlevel` sigue en "level0" y `_nextlevel` en su
+  centinela (0x72BEC). La velocidad del balón está inflada por el dt basura
+  de `SIO2window+0x30` (factor 79), lo que hace improbable que se pose en una
+  puerta.
+- Conclusión: no es un defecto de ISA/HLE de instrucciones; el flujo de
+  puertas existe y corre, pero la dinámica del balón (ligada al campo sin
+  inicializar) no lo lleva a la puerta en 60M pasos. Queda documentado como
+  frente abierto de jugabilidad, resoluble sólo entendiendo mejor el origen
+  del dt.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO con evidencia.

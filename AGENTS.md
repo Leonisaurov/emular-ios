@@ -76,6 +76,12 @@ anterior agravó la presión de memoria. Es decisión del usuario de 2026-11-27.
 - Si algo no se puede integrar, se **documenta** con el comando literal, la
   salida literal, la causa identificada y la siguiente vía concreta. No se
   disimula ni se afirma que "debería funcionar".
+- **No se piden referencias del dispositivo al usuario.** No tiene teléfono ni
+  iPad físico: este emulador es su forma de ejecutar el software. Cuando falte
+  una referencia, se obtiene por cuenta propia con documentación, referencias
+  online, trazas del propio emulador, depuración y análisis profundo, o se
+  toma una decisión razonada y se documenta. Nunca se responde "necesito una
+  captura del dispositivo".
 - Un bloqueo se entrega con evidencia y la siguiente vía; no se propone cerrar,
   aparcar ni dejarlo documentado como salida por defecto.
 

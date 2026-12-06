@@ -11964,3 +11964,20 @@
   web/ipa-ref/manic2free.ipa 20000000 | tail -300`.
 - Estado: la referencia de imagen de la v1.3 sigue bloqueada sin una imagen
   real del juego o del dispositivo.
+
+### 2026-12-08 03:20: NEON A32 vcge.s y vcgt.s
+- Objetivo: seguir modelando formas NEON A32 verificables.
+- Hecho: máscara 0xFF800F10 con patrones 0xF2000310 (vcge.s) y 0xF2000300
+  (vcgt.s), derivados con capstone desde la familia de `vand`; tamaño en
+  [21:20]. Suboperaciones nuevas `vfpComparaMayorIgualVector` y
+  `vfpComparaMayorVector`, que escriben máscara (todo unos) o cero por carril
+  con interpretación con signo.
+- Pruebas (`TestNEONA32Comparaciones`): decodificación de ambas formas y
+  ejecución con operandos iguales: `vcge.s8` marca todos los carriles
+  (0xFFFFFFFF 0xFFFFFFFF) y `vcgt.s8` no marca ninguno (0).
+- Nota de método: varias expectativas intermedias estaban mal escritas
+  (condición invertida en el test y confusión de `dN` con `sN`); se
+  corrigieron las pruebas.
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

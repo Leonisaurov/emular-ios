@@ -162,6 +162,9 @@ const (
 	vfpOrrVector
 	vfpEorVector
 	vfpBicVector
+	// NEON A32 comparaciones con signo (resultado máscara por carril).
+	vfpComparaMayorIgualVector
+	vfpComparaMayorVector
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -630,7 +633,7 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 	case vfpMaxEnteroVector, vfpMinEnteroVector, vfpMediaSumaVector, vfpMediaRestaVector, vfpMediaRedondeadaVector,
 		vfpSumaSaturadaVector, vfpDiferenciaAbsolutaVector, vfpMaxSinSignoVector, vfpRestaSaturadaNaturalVector,
 		vfpMinSinSignoVector, vfpRestaSaturadaVector, vfpAcumulaDiferenciaAbsolutaVector,
-		vfpAndVector, vfpOrrVector, vfpEorVector, vfpBicVector:
+		vfpAndVector, vfpOrrVector, vfpEorVector, vfpBicVector, vfpComparaMayorIgualVector, vfpComparaMayorVector:
 		// Operaciones enteras por carril. Con Q=1 (instr.Cuatro) se aplican a
 		// las dos mitades de 64 bits del registro cuádruple.
 		leerU64 := func(reg uint8) uint64 {
@@ -742,6 +745,14 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 					vr = int64(uint64(va) ^ uint64(vb))
 				case vfpBicVector:
 					vr = int64(uint64(va) &^ uint64(vb))
+				case vfpComparaMayorIgualVector:
+					if va >= vb {
+						vr = int64(mascara)
+					}
+				case vfpComparaMayorVector:
+					if va > vb {
+						vr = int64(mascara)
+					}
 				}
 				res |= (uint64(vr) & mascara) << desp
 			}
@@ -1218,6 +1229,19 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		op := vfpMaxSinSignoVector
 		if palabra&0xFF800F10 == 0xF3000210 {
 			op = vfpRestaSaturadaNaturalVector
+		}
+		instr, ok := nueva(op)
+		instr.Ancho = uint8(1 << tamano)
+		return instr, ok
+	case palabra&0xFF800F10 == 0xF2000310, palabra&0xFF800F10 == 0xF2000300:
+		// vcge.s y vcgt.s (bit 8 distingue >= de >); tamaño en [21:20].
+		tamano := (palabra >> 20) & 0x3
+		if tamano > 2 {
+			return Instruccion{}, false
+		}
+		op := vfpComparaMayorIgualVector
+		if palabra&0xFF800F10 == 0xF2000300 {
+			op = vfpComparaMayorVector
 		}
 		instr, ok := nueva(op)
 		instr.Ancho = uint8(1 << tamano)

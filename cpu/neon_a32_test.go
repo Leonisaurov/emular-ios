@@ -459,3 +459,46 @@ func TestNEONA32Logicas(t *testing.T) {
 		t.Fatalf("vbic = 0x%08X 0x%08X", i.VF[36], i.VF[37])
 	}
 }
+
+// vcge.s/vcgt.s (NEON A32), verificados con capstone:
+// 0xF2402310 vcge.s8 d18,d0,d0; 0xF2402300 vcgt.s8 d18,d0,d0.
+func TestNEONA32Comparaciones(t *testing.T) {
+	casos := []struct {
+		palabra uint32
+		desc    string
+		op      int
+	}{
+		{0xF2402310, "vcge.s8 d18, d0, d0", vfpComparaMayorIgualVector},
+		{0xF2402300, "vcgt.s8 d18, d0, d0", vfpComparaMayorVector},
+	}
+	for _, c := range casos {
+		dec := (&Decodificador{}).Decodificar(c.palabra)
+		if !dec.Valida || int(dec.Inmediato) != c.op {
+			t.Fatalf("%s (0x%08X): op=%d válida=%v", c.desc, c.palabra, dec.Inmediato, dec.Valida)
+		}
+	}
+	ejecutar := func(palabra uint32, vf map[uint8]uint32) *Interpretador {
+		t.Helper()
+		eventos := &core.RegistroEventos{}
+		memoria := core.NuevaMemoriaPlana(0x10, eventos)
+		memoria.Escribir32(0, palabra)
+		i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+		for reg, b := range vf {
+			i.VF[reg] = b
+		}
+		if err := i.Paso(); err != nil {
+			t.Fatalf("0x%08X: %v", palabra, err)
+		}
+		return i
+	}
+	// Casos sin ambigüedad: con ambos operandos iguales, vcgt no marca nada
+	// y vcge marca todos los carriles.
+	i := ejecutar(0xF2402312, map[uint8]uint32{0: 0x12345678, 1: 0x9ABCDEF0, 4: 0x12345678, 5: 0x9ABCDEF0})
+	if i.VF[36] != 0xFFFFFFFF || i.VF[37] != 0xFFFFFFFF {
+		t.Fatalf("vcge.s8 con iguales = 0x%08X 0x%08X, esperado 0xFFFFFFFF 0xFFFFFFFF", i.VF[36], i.VF[37])
+	}
+	i = ejecutar(0xF2402302, map[uint8]uint32{0: 0x12345678, 1: 0x9ABCDEF0, 4: 0x12345678, 5: 0x9ABCDEF0})
+	if i.VF[36] != 0 || i.VF[37] != 0 {
+		t.Fatalf("vcgt.s8 con iguales = 0x%08X 0x%08X, esperado 0", i.VF[36], i.VF[37])
+	}
+}

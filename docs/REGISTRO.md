@@ -13096,3 +13096,27 @@
   `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza y framebuffer
   del iPad idénticos (`365038/0x98E60504B3D8CFA3`).
 - Estado: HECHO.
+
+### 2026-12-09 15:10: VRSHR/VRSRA con la regla de tamaño de ARM ARM
+- Objetivo: resolver la regla de tamaño de VRSHR/VRSRA con la especificación.
+- Documentación: la ARM ARM (página A32 de VRSHR) define
+  `esize = f(L:imm6)` con L = bit 7: `0001xxx`→8, `001xxxx`→16, `01xxxxx`→32,
+  `1xxxxxx`→64; y `shift = {16,32,64} - imm6` según el caso. `L:imm6 =
+  0000xxx` es la codificación relacionada de VMOV inmediato.
+- Hecho 1: regla `0x02800F10 == 0x02800210` (VRSHR) / `0x02800310` (VRSRA,
+  bit 8) con esize y shift según la tabla, `ConSigno` desde U y ejecución con
+  redondeo aritmético si hay signo y acumulación opcional sobre el destino.
+- Hecho 2 (bug): `desplazaRedondeadoDerecha` usaba desplazamiento lógico
+  incluso para elementos con signo; VRSHL/VQRSHL lo comparten y ahora reciben
+  `ConSigno`. Para valores negativos el redondeo es aritmético.
+- Hecho 3 (bug): la regla de VMOV inmediato casaba también palabras de
+  VRSHR; ahora exige `L=0` e `imm6 < 8`, como dice ARM.
+- Pruebas (`TestNEONA32VrshrVrsra`): vrshr.s8 de -3 → -1 (0xFF) frente a
+  vrshr.u8 del mismo byte → 0x7F; vrsra.s8 (3+1)>>1 + 1 = 3; vrshr.s64 de
+  2^22 → 1 y de -2^23 → -2.
+- Auditoría NEON/VFP: `total=80` → **`total=76`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true` (un primer intento intermitente); `cdp-web-check` `"ok": true`
+  (88426 px); traza y framebuffer del iPad idénticos
+  (`365038/0x98E60504B3D8CFA3`).
+- Estado: HECHO.

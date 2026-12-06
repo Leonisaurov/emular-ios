@@ -208,6 +208,9 @@ const (
 	vfpReciprocaPaso
 	// NEON A32: VSUBHN.I16 (resta y estrecha a la mitad alta).
 	vfpRestaEstrechaAltaVector
+	// NEON A32: VRSHR/VRSRA (desplazamiento inmediato con redondeo).
+	vfpDesplazaRedondeadoInmediatoVector
+	vfpDesplazaRedondeadoAcumulaVector
 	// NEON A32: VTST (prueba de bits por carril).
 	vfpPruebaBitsVector
 	// VCVT.F64.S32
@@ -616,7 +619,8 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	}
 	// VMOV entre un double y un par de registros ARM: Rt = bits[15:12],
 	// Rt2 = bits[19:16], Dm = M:Vm.
-	if palabra&0xFF9000B0 == 0xF2800010 && (palabra>>8)&0xF != 0xF {
+	if palabra&0xFF9000B0 == 0xF2800010 && (palabra>>8)&0xF != 0xF &&
+		palabra&(1<<7) == 0 && (palabra>>16)&0x3F < 8 {
 		// VMOV (inmediato modificado de NEON). imm8 = abcdefgh con
 		// abcd = bits[19:16] y efgh = bits[3:0]; cmode = bits[11:8].
 		// Se excluye cmode 1111 (VORR/VBIC con inmediato).
@@ -1216,7 +1220,7 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 							r = va << uint(n)
 						}
 					} else {
-						r = desplazaRedondeadoDerecha(va, uint(-n), bits)
+						r = desplazaRedondeadoDerecha(va, uint(-n), bits, instr.ConSigno)
 					}
 					vr = int64(r & mascara)
 				case vfpDesplazaSaturadoRedondeadoVector:
@@ -1226,7 +1230,7 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 					va := (b >> desp) & mascara
 					var r uint64
 					if n < 0 {
-						r = desplazaRedondeadoDerecha(va, uint(-n), bits)
+						r = desplazaRedondeadoDerecha(va, uint(-n), bits, instr.ConSigno)
 					} else {
 						k := uint(n)
 						desborda := va != 0
@@ -1548,6 +1552,8 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 				guardar(instr.Rd+lane, a*b)
 			}
 		}
+	case vfpDesplazaRedondeadoInmediatoVector, vfpDesplazaRedondeadoAcumulaVector:
+		i.ejecutarDesplazaRedondeadoInmediato(instr)
 	case vfpRestaEstrechaAltaVector:
 		// Cuatro elementos de 32 bits en Qn/Qm -> cuatro mitades altas en Dd.
 		for k := uint8(0); k < 4; k++ {
@@ -2064,6 +2070,32 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		}, true
 	}
 	switch {
+	case palabra&0x02800F10 == 0x02800210, palabra&0x02800F10 == 0x02800310:
+		// VRSHR/VRSRA: esize = f(L:imm6) según ARM ARM (L = bit 7) y
+		// shift = {16,32,64} - imm6.
+		imm6 := (palabra >> 16) & 0x3F
+		l := (palabra >> 7) & 1
+		var esize, shift uint
+		switch {
+		case l == 1:
+			esize, shift = 64, uint(64-imm6)
+		case imm6 >= 32:
+			esize, shift = 32, uint(64-imm6)
+		case imm6 >= 16:
+			esize, shift = 16, uint(32-imm6)
+		case imm6 >= 8:
+			esize, shift = 8, uint(16-imm6)
+		default:
+			return Instruccion{}, false
+		}
+		op := int(vfpDesplazaRedondeadoInmediatoVector)
+		if palabra&(1<<8) != 0 {
+			op = vfpDesplazaRedondeadoAcumulaVector
+		}
+		instr, ok := nueva(op)
+		instr.Ancho = uint8(esize / 8)
+		instr.Desplazamiento = int32(shift)
+		return instr, ok
 	case palabra&0xFFB10F51 == 0xF2800600:
 		// vsubhn.i16: Dd = mitad alta de (Qn - Qm) por elemento de 32 bits.
 		return nueva(vfpRestaEstrechaAltaVector)
@@ -2305,12 +2337,62 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 
 // desplazaRedondeadoDerecha desplaza lógicamente a la derecha redondeando al
 // más cercano (suma media unidad antes de desplazar).
-func desplazaRedondeadoDerecha(va uint64, k, bits uint) uint64 {
+func desplazaRedondeadoDerecha(va uint64, k, bits uint, conSigno bool) uint64 {
+	mascara := uint64(1)<<bits - 1
+	if k == 0 {
+		return va
+	}
+	v := int64(va)
+	if conSigno && va&(uint64(1)<<(bits-1)) != 0 {
+		v = int64(va | ^mascara)
+	}
 	if k < bits {
-		return (va + uint64(1)<<(k-1)) >> k
+		v = (v + int64(1)<<(k-1)) >> k
+	} else if k == bits {
+		v = (v + int64(1)<<(k-1)) >> k
+	} else {
+		v = 0
 	}
-	if k == bits && va >= uint64(1)<<(bits-1) {
-		return 1
+	return uint64(v) & mascara
+}
+
+// ejecutarDesplazaRedondeadoInmediato aplica VRSHR/VRSRA: desplazamiento a la
+// derecha por inmediato con redondeo (aritmético si el elemento es con signo)
+// y acumulación opcional sobre el destino.
+func (i *Interpretador) ejecutarDesplazaRedondeadoInmediato(instr *Instruccion) {
+	ancho := uint(instr.Ancho)
+	if ancho == 0 {
+		ancho = 4
 	}
-	return 0
+	bits := ancho * 8
+	mascara := uint64(1)<<bits - 1
+	k := uint(instr.Desplazamiento)
+	acumula := instr.Inmediato == vfpDesplazaRedondeadoAcumulaVector
+	mitades := uint8(1)
+	if instr.Cuatro {
+		mitades = 2
+	}
+	for mitad := uint8(0); mitad < mitades; mitad++ {
+		off := mitad * 2
+		if instr.Rm+off+1 >= uint8(len(i.VF)) || instr.Rd+off+1 >= uint8(len(i.VF)) {
+			return
+		}
+		var a, d uint64
+		for w := uint8(0); w < 2; w++ {
+			a |= uint64(i.VF[instr.Rm+off+w]) << (32 * w)
+			d |= uint64(i.VF[instr.Rd+off+w]) << (32 * w)
+		}
+		var res uint64
+		for carril := uint(0); carril < 64/bits; carril++ {
+			desp := carril * bits
+			r := desplazaRedondeadoDerecha((a>>desp)&mascara, k, bits, instr.ConSigno)
+			if acumula {
+				r = (r + (d>>desp)&mascara) & mascara
+			}
+			res |= r << desp
+		}
+		for w := uint8(0); w < 2; w++ {
+			i.VF[instr.Rd+off+w] = uint32(res >> (32 * w))
+		}
+	}
 }

@@ -529,3 +529,36 @@ func TestNEONA32MovDesdeCarril(t *testing.T) {
 		t.Fatalf("r4 = 0x%X, esperado 0x22222222", i.Registros.R[4])
 	}
 }
+
+// VMOV con inmediato modificado de NEON. Palabras verificadas con capstone:
+// 0xF280FA10 vmov.i16 d15, #0; 0xF2800011 vmov.i32 d0, #1;
+// 0xF2800811 vmov.i16 d0, #1; 0xF2800E11 vmov.i8 d0, #1.
+func TestNEONA32MovInmediato(t *testing.T) {
+	ejecutar := func(palabra uint32) *Interpretador {
+		t.Helper()
+		eventos := &core.RegistroEventos{}
+		memoria := core.NuevaMemoriaPlana(0x10, eventos)
+		memoria.Escribir32(0, palabra)
+		i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+		if err := i.Paso(); err != nil {
+			t.Fatalf("0x%08X: %v", palabra, err)
+		}
+		return i
+	}
+	i := ejecutar(0xF280FA10) // vmov.i16 d15, #0
+	if i.VF[30] != 0 || i.VF[31] != 0 {
+		t.Fatalf("vmov.i16 d15,#0 = 0x%08X 0x%08X", i.VF[30], i.VF[31])
+	}
+	i = ejecutar(0xF2800011) // vmov.i32 d0, #1
+	if i.VF[0] != 1 || i.VF[1] != 1 {
+		t.Fatalf("vmov.i32 d0,#1 = 0x%08X 0x%08X", i.VF[0], i.VF[1])
+	}
+	i = ejecutar(0xF2800811) // vmov.i16 d0, #1
+	if i.VF[0] != 0x00010001 || i.VF[1] != 0x00010001 {
+		t.Fatalf("vmov.i16 d0,#1 = 0x%08X 0x%08X", i.VF[0], i.VF[1])
+	}
+	i = ejecutar(0xF2800E11) // vmov.i8 d0, #1
+	if i.VF[0] != 0x01010101 || i.VF[1] != 0x01010101 {
+		t.Fatalf("vmov.i8 d0,#1 = 0x%08X 0x%08X", i.VF[0], i.VF[1])
+	}
+}

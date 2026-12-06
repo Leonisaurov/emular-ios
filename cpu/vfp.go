@@ -167,6 +167,8 @@ const (
 	vfpComparaMayorVector
 	// NEON A32: VMOV entre registro del núcleo y carril escalar.
 	vfpMovARMDesdeCarril
+	// NEON A32: VMOV con inmediato modificado.
+	vfpMovInmediatoNEON
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -367,6 +369,48 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	}
 	// VMOV entre un double y un par de registros ARM: Rt = bits[15:12],
 	// Rt2 = bits[19:16], Dm = M:Vm.
+	if palabra&0xFF9000B0 == 0xF2800010 && (palabra>>8)&0xF != 0xF {
+		// VMOV (inmediato modificado de NEON). imm8 = abcdefgh con
+		// abcd = bits[19:16] y efgh = bits[3:0]; cmode = bits[11:8].
+		// Se excluye cmode 1111 (VORR/VBIC con inmediato).
+		imm8 := uint32((palabra>>16)&0xF)<<4 | uint32(palabra&0xF)
+		cmode := (palabra >> 8) & 0xF
+		var semilla uint32
+		ancho := uint8(4)
+		switch cmode {
+		case 0:
+			semilla = imm8
+		case 2:
+			semilla = imm8 << 8
+		case 4:
+			semilla = imm8 << 16
+		case 6:
+			semilla = imm8 << 24
+		case 8:
+			// cmode 1000 con imm8[7]=1 es VSHR/VSHL, no VMOV.
+			if imm8&0x80 != 0 {
+				return Instruccion{}, false
+			}
+			semilla, ancho = imm8, 2
+		case 10:
+			if imm8&0x80 != 0 {
+				return Instruccion{}, false
+			}
+			semilla, ancho = imm8<<8, 2
+		case 12:
+			semilla = imm8<<8 | 0xFF
+		case 13:
+			semilla = imm8<<8 | 0xFFFF
+		case 14:
+			semilla, ancho = imm8, 1
+		default:
+			// cmode 1/3/5/7/9/11 son VORR y 15 es VORR/VBIC: no se modelan.
+			return Instruccion{}, false
+		}
+		instr, ok := nueva(vfpMovInmediatoNEON, dBaseVD(palabra), 0, 0, 0, semilla)
+		instr.Ancho = ancho
+		return instr, ok
+	}
 	if palabra&0xFFD00F7F == 0xEE100B10 {
 		// VMOV Rt, Dm[x] (.32): Rt = bits[15:12], Dm = M(bit 7):bits[19:16]
 		// y el índice del carril es el bit 21.
@@ -1062,6 +1106,26 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		i.Registros.R[sd+1] = i.VF[instr.Rn*2+1]
 	case vfpMovARM:
 		i.Registros.R[instr.Rn] = i.VF[sd]
+	case vfpMovInmediatoNEON:
+		// El inmediato se replica en todos los carriles del registro d.
+		semilla := uint32(instr.Desplazamiento)
+		var palabra32 uint32
+		switch instr.Ancho {
+		case 1:
+			b := semilla & 0xFF
+			palabra32 = b * 0x01010101
+		case 2:
+			h := semilla & 0xFFFF
+			palabra32 = h | h<<16
+		default:
+			palabra32 = semilla
+		}
+		if instr.Rd < uint8(len(i.VF)) {
+			i.VF[instr.Rd] = palabra32
+		}
+		if instr.Rd+1 < uint8(len(i.VF)) {
+			i.VF[instr.Rd+1] = palabra32
+		}
 	case vfpMovARMDesdeCarril:
 		if instr.Rn < uint8(len(i.VF)) {
 			i.Registros.R[instr.Rd] = i.VF[instr.Rn]

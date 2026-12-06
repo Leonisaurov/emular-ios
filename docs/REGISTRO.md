@@ -12032,3 +12032,24 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-08 05:30: NEON A32 VMOV con inmediato modificado
+- Objetivo: modelar `VMOV` inmediato de NEON (0xF280FA10 = vmov.i16 d15,#0).
+- Hecho: se derivó la expansión del inmediato modificado observando con
+  capstone varios `cmode`/`imm8`, y se implementó sólo el subconjunto
+  verificado como VMOV: `cmode` 0/2/4/6 (i32 con `imm8 << 8k`), 8 y 10 (i16,
+  sólo si `imm8[7]=0`, porque con ese bit la codificación es VSHR/VSHL),
+  12 (`(imm8<<8)|0xFF`), 13 (`(imm8<<8)|0xFFFF`) y 14 (i8). Los `cmode`
+  1/3/5/7/9/11/15 son VORR/VBIC y se dejan como coprocesador observado.
+  Máscara `0xFF9000B0 == 0xF2800010`; registros: `Dd = D:Vd` (bit 22), y el
+  valor se replica en todos los carriles del registro d
+  (`vfpMovInmediatoNEON`).
+- Pruebas (`TestNEONA32MovInmediato`): `0xF280FA10` (i16 #0 → ceros),
+  `0xF2800011` (i32 #1), `0xF2800811` (i16 #1 → 0x00010001 replicado) y
+  `0xF2800E11` (i8 #1 → 0x01010101 replicado).
+- Nota de método: varias palabras de prueba estaban mal construidas (el
+  `cmode` va en los bits 11:8; llegué a colocar 0x800 en 19:16) y se
+  corrigieron tras comprobarlas con capstone.
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

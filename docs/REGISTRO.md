@@ -264,6 +264,14 @@
   (−40 %), traza `BXT` y framebuffer final idénticos. Detalle en la entrada
   del 2026-12-08 al final.
 
+- **Actualización 2026-12-08 (segunda pasada de rendimiento)**: sobre el
+  perfil ya limpio se abarataron la ruta HLE (`os.Getenv` por llamada,
+  `ProveedorHLE` repetido y `fmt.Sprintf` del evento), la captura Thumb (una
+  lectura de 32 bits en vez de dos de 16 con dos comprobaciones), el dibujo
+  (`glDrawArrays`/`glDrawElements` reutilizan sus slices) y `Instruccion`
+  bajó a 56 bytes. 100 M pasos: CPU de usuario mediana 6,36 s → 5,63 s
+  (−11,5 %), equivalencia exacta de traza y framebuffer.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -12471,3 +12479,39 @@
 - Estado: HECHO. Siguiente vía concreta: el perfil final deja el intérprete en
   ~62 % (CPU `Paso`) y el bucle del arnés en ~20 %; el siguiente recorte
   grande sería el despacho por instrucción, no el HLE de cuadro.
+
+### 2026-12-08 20:45: despacho del intérprete y ruta HLE (−11,5 % de CPU adicional)
+- Objetivo: reducir el coste por instrucción (`cpu.Paso` era el 62 % del
+  perfil final de la entrada anterior).
+- Hecho 1 (ruta HLE): `os.Getenv("IOS_DUMP_F61C")` se evaluaba en **cada**
+  llamada HLE (90 ms por 100 M pasos) → cacheado en `depurarF61C`;
+  `loader.ProveedorHLE` se consultaba en cada llamada aunque el símbolo ya
+  estuviera ligado (110 ms) → ahora se comprueba primero `Ligadas`; y el
+  mensaje «símbolo → proveedor» se memoriza por símbolo (`cacheProveedor`)
+  en vez de formatearlo con `fmt.Sprintf` cada vez.
+- Hecho 2 (captura Thumb): camino rápido con una sola lectura de 32 bits
+  cuando los 4 bytes caben en memoria (sirve para Thumb de 16 y de 32; en el
+  caso de 16 se descarta la mitad alta), conservando el camino exacto en el
+  borde de memoria; se eliminó la variable muerta `longitud`.
+- Hecho 3 (dibujo): `glDrawArrays` y `glDrawElements` reutilizan sus slices de
+  vértices/UV/z/w entre llamadas (cuatro `make` por dibujo; `makeslice` era
+  0,17 s) como scratch de `EstadoHLE`.
+- Hecho 4: `Instruccion` reordenada a **56 bytes** (la entrada de caché de
+  decodificación pasa de 72 a 64).
+- Prueba nueva (`TestThumbCapturaBordeMemoria`): `mov.w` por el camino
+  rápido, `movs` en los dos últimos bytes de memoria, y Thumb de 32 bits al
+  borde → `ErrFueraDeRango`.
+- Comando: `/usr/bin/time -f 'user=%U' tcr -r 16M -c 2 -H 256M -m 512M -s 2G
+  env IOS_VFP_DOUBLE=1 ./build/ipaejecutar.perfN web/ipa-ref/mm3freeipad.ipa
+  100000000 > /dev/null`, intercalado.
+- Salida: base (HEAD 63efe38) `user=6.58`, `user=6.11`, `user=6.36` (mediana
+  6,36 s); final `user=5.43`, `user=5.63`, `user=5.67` (mediana 5,63 s)
+  → **−11,5 %** de CPU de usuario.
+- Equivalencia: `diff` vacío con la salida de referencia de `^BXT|^framebuffer`
+  a 20 M pasos; última línea `framebuffer pixeles=80283
+  trama=0x571FBEDFF6649D35`.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true`.
+- Estado: HECHO. Siguiente vía: el perfil queda repartido entre el intérprete
+  (switch y copia de `Instruccion`) y el HLE de dibujo; el siguiente paso
+  grande sería ejecución por bloques básicos, que exige una decisión D5.

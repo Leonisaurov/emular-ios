@@ -90,26 +90,28 @@ const (
 // Instruccion es la descripción de una palabra de instrucción ya decodificada.
 // Tamano se mide en bytes (4 en A32, 2 en Thumb16, 4 en BL Thumb de 32 bits).
 type Instruccion struct {
+	// Campos de 4 bytes primero y los de 1 byte al final: 56 bytes en vez de
+	// 64, y la entrada de caché de decodificación queda en 64 exactos.
+	Inmediato       uint32 // valor inmediato ya rotado, o cantidad de desplazamiento
+	Desplazamiento  int32  // bytes en saltos, desplazamiento con signo en memoria
+	Tamano          uint32
+	RLista          uint16 // máscara de registros en LDM/STM
 	Operacion       Operacion
 	Tipo            TipoOperando
-	Tamano          uint32
-	Condicion       uint8  // código de condición ARM (0xE = AL)
-	Rd              uint8  // destino (Rt en LDR/STR, Rn en Thumb de alto registro)
-	Rn              uint8  // primer operando o base
-	Rm              uint8  // segundo operando registro
-	Rt              uint8  // registro probado en CBZ/CBNZ
-	Ra              uint8  // acumulador en MLA
-	Rs              uint8  // registro con la cantidad de desplazamiento
-	Inmediato       uint32 // valor inmediato ya rotado, o cantidad de desplazamiento
-	Rotacion        uint8  // rotación del inmediato A32, para conservar el bit C
-	Turno           uint8  // tipo de desplazamiento del registro
-	Desplazamiento  int32  // bytes en saltos, desplazamiento con signo en memoria
-	Ancho           uint8  // 1, 2 o 4 bytes en accesos a memoria
-	RLista          uint16 // máscara de registros en LDM/STM
-	CampoCPSR       uint8  // máscara de campos en MSR
-	ConSigno        bool   // LDRSB/LDRSH: extender el valor leído
-	NegarOperando   bool   // ORN: negar el segundo operando
-	ModoBloque      uint8  // LDM/STM: 01=IA, 11=IB, 00=DA, 10=DB
+	Condicion       uint8 // código de condición ARM (0xE = AL)
+	Rd              uint8 // destino (Rt en LDR/STR, Rn en Thumb de alto registro)
+	Rn              uint8 // primer operando o base
+	Rm              uint8 // segundo operando registro
+	Rt              uint8 // registro probado en CBZ/CBNZ
+	Ra              uint8 // acumulador en MLA
+	Rs              uint8 // registro con la cantidad de desplazamiento
+	Rotacion        uint8 // rotación del inmediato A32, para conservar el bit C
+	Turno           uint8 // tipo de desplazamiento del registro
+	Ancho           uint8 // 1, 2 o 4 bytes en accesos a memoria
+	CampoCPSR       uint8 // máscara de campos en MSR
+	ModoBloque      uint8 // LDM/STM: 01=IA, 11=IB, 00=DA, 10=DB
+	ConSigno        bool  // LDRSB/LDRSH: extender el valor leído
+	NegarOperando   bool  // ORN: negar el segundo operando
 	ActualizarFlags bool
 	EscribirBase    bool // writeback de la dirección base
 	PostIndexado    bool // indexación posterior (la base se escribe siempre)

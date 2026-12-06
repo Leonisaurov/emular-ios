@@ -231,6 +231,7 @@ type Maquina struct {
 	heapRotos        []BloqueHeap      // primeros bloques con canario roto
 	cacheSimbolos    map[string]string // símbolos ya formateados (no cambian)
 	cacheStubs       map[string]string // stubs dyld ya formateados
+	cacheProveedor   map[string]string // mensaje de proveedor por símbolo (no cambia)
 	cacheImagen      *loader.Imagen    // imagen para la que vale cacheSimbolos
 	UltimoError      string
 	terminada        bool

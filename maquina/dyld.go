@@ -63,6 +63,7 @@ var (
 	depurarHLE     = os.Getenv("IOS_DEBUG_HLE") != ""
 	depurarRealloc = os.Getenv("IOS_DEBUG_REALLOC") != ""
 	depurarAcel    = os.Getenv("IOS_DEBUG_ACEL") != ""
+	depurarF61C    = os.Getenv("IOS_DUMP_F61C") != ""
 	// El reloj HLE se activa con IOS_RELOJ=1: con él el juego cambia de estado
 	// y el framebuffer difiere del de referencia, así que no se habilita por
 	// defecto hasta verificar qué versión refleja mejor la app real.
@@ -436,7 +437,7 @@ func (m *Maquina) Resolver() {
 // Llamar despacha una llamada HLE por nombre de símbolo. Es la capa que los
 // servicios SVC y los símbolos undefined resueltos utilizan indistintamente.
 func (m *Maquina) Llamar(simbolo string) error {
-	if os.Getenv("IOS_DUMP_F61C") != "" && m.Registros.R[14] == 0xF61C {
+	if depurarF61C && m.Registros.R[14] == 0xF61C {
 		fmt.Fprintf(os.Stderr, "F61C %s r0=0x%X r1=0x%X r2=0x%X r3=0x%X\n",
 			simbolo, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3])
 	}
@@ -454,14 +455,18 @@ func (m *Maquina) Llamar(simbolo string) error {
 			simbolo, m.Registros.R[15], m.Registros.R[0], m.Registros.R[1],
 			m.Registros.R[2], m.Registros.R[3])
 	}
-	if _, proveido := loader.ProveedorHLE(simbolo); proveido && !m.Ligadas[simbolo] {
-		m.Ligadas[simbolo] = true
-		if dir, ok := m.StubDirs[simbolo]; ok {
-			if numero, ok := m.SvcReales[simbolo]; ok {
-				m.Memoria.Escribir32(dir, 0xEF000000|numero) // parcheo lazy
+	// El enlace perezoso se hace una sola vez por símbolo: comprobar primero
+	// Ligadas evita recorrer la tabla de proveedores en cada llamada.
+	if !m.Ligadas[simbolo] {
+		if _, proveido := loader.ProveedorHLE(simbolo); proveido {
+			m.Ligadas[simbolo] = true
+			if dir, ok := m.StubDirs[simbolo]; ok {
+				if numero, ok := m.SvcReales[simbolo]; ok {
+					m.Memoria.Escribir32(dir, 0xEF000000|numero) // parcheo lazy
+				}
 			}
+			m.Diag.Evento("dyld", "enlace perezoso: "+simbolo)
 		}
-		m.Diag.Evento("dyld", "enlace perezoso: "+simbolo)
 	}
 	switch simbolo {
 	case "_gettimeofday":
@@ -1500,7 +1505,17 @@ func (m *Maquina) Llamar(simbolo string) error {
 					m.HLE.guardarTextura(ancho, alto, formato, pixeles, m.Memoria)
 				}
 			}
-			m.Diag.Evento("hle", fmt.Sprintf("%s -> proveedor %s (estado registrado)", simbolo, proveedor.Proveedor))
+			// El proveedor es función pura del símbolo: se memoriza el
+			// mensaje en vez de formatearlo en cada llamada HLE.
+			texto, ok := m.cacheProveedor[simbolo]
+			if !ok {
+				texto = fmt.Sprintf("%s -> proveedor %s (estado registrado)", simbolo, proveedor.Proveedor)
+				if m.cacheProveedor == nil {
+					m.cacheProveedor = map[string]string{}
+				}
+				m.cacheProveedor[simbolo] = texto
+			}
+			m.Diag.Evento("hle", texto)
 			return nil
 		}
 		return fmt.Errorf("símbolo HLE sin manejador: %s", simbolo)

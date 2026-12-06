@@ -132,6 +132,13 @@ type EstadoHLE struct {
 	triVistas map[claveTriangulo]uint32
 	triGen    uint32
 
+	// Scratch de glDrawElements: se reutiliza entre llamadas para no asignar
+	// cuatro slices por dibujo.
+	vertsCuadro [][2]float32
+	uvsCuadro   [][2]float32
+	zsCuadro    []float32
+	wsCuadro    []float32
+
 	// Caché de spans entre cuadros: la geometría y el color fijan la cobertura,
 	// así que la segunda y siguientes apariciones escriben sin recalcular
 	// barycéntricas. Presupuesto acotado para no crecer sin límite en WASM.

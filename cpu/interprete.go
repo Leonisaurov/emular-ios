@@ -86,6 +86,13 @@ func textoSVC(numero uint32) string {
 	return string(t)
 }
 
+// esThumb32 indica si la primera media palabra abre una instrucción Thumb de
+// 32 bits: BL/B.W/MOVW/MOVT (11110), memoria 0xF8xx (11111) y el
+// procesamiento de datos 0xEAxx/0xEBxx necesitan dos media palabras.
+func esThumb32(primera uint16) bool {
+	return primera>>11 >= 0b11110 || primera&0xF800 == 0xE800 || primera&0xF800 == 0xF000
+}
+
 // NuevoInterpretador crea un intérprete sobre el estado compartido con el
 // núcleo. El diagnóstico puede ser nil: en ese caso solo se devuelve el error.
 func NuevoInterpretador(registros *core.Registros, memoria core.Memoria32, diagnostico core.Diagnostico) *Interpretador {
@@ -120,25 +127,29 @@ func (i *Interpretador) Paso() error {
 	}
 
 	var palabra uint32
-	var longitud uint32 = 4
 	if i.Thumb {
-		if err := i.comprobarRango(base, 2, "captura16"); err != nil {
-			i.avanzarDesde(base, 2)
-			return err
-		}
-		primera := i.Memoria.Leer16(base)
-		palabra = uint32(primera)
-		// BL/B.W/MOVW/MOVT (11110), memoria 0xF8xx (11111) y el
-		// procesamiento de datos 0xEAxx/0xEBxx necesitan dos media palabras.
-		if primera>>11 >= 0b11110 || primera&0xF800 == 0xE800 || primera&0xF800 == 0xF000 {
-			longitud = 4
-			if err := i.comprobarRango(base, 4, "captura32-thumb"); err != nil {
+		// Camino rápido: si los 4 bytes caben en memoria, una sola lectura de
+		// 32 bits sirve para Thumb de 16 y de 32; en el caso de 16 se descarta
+		// la mitad alta. Al borde de la memoria se usa el camino exacto.
+		if base <= i.tamanoMemoria && i.tamanoMemoria-base >= 4 {
+			palabra = i.Memoria.Leer32(base)
+			if !esThumb32(uint16(palabra)) {
+				palabra &= 0xFFFF
+			}
+		} else {
+			if err := i.comprobarRango(base, 2, "captura16"); err != nil {
 				i.avanzarDesde(base, 2)
 				return err
 			}
-			palabra |= uint32(i.Memoria.Leer16(base+2)) << 16
-		} else {
-			longitud = 2
+			primera := i.Memoria.Leer16(base)
+			palabra = uint32(primera)
+			if esThumb32(primera) {
+				if err := i.comprobarRango(base, 4, "captura32-thumb"); err != nil {
+					i.avanzarDesde(base, 2)
+					return err
+				}
+				palabra |= uint32(i.Memoria.Leer16(base+2)) << 16
+			}
 		}
 	} else {
 		if err := i.comprobarRango(base, 4, "captura32"); err != nil {
@@ -228,8 +239,6 @@ func (i *Interpretador) Paso() error {
 		i.avanzarDesde(base, instruccion.Tamano)
 		return nil
 	}
-	_ = longitud // la longitud real la fija el decodificador
-
 	pcOperando := base + 8
 	if i.Thumb {
 		pcOperando = base + 4

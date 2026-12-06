@@ -513,10 +513,10 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 		e.CuadroSaltados++
 		return
 	}
-	verts := make([][2]float32, 0, count)
-	uvs := make([][2]float32, 0, count)
-	zs := make([]float32, 0, count)
-	ws := make([]float32, 0, count)
+	verts := e.vertsCuadro[:0]
+	uvs := e.uvsCuadro[:0]
+	zs := e.zsCuadro[:0]
+	ws := e.wsCuadro[:0]
 	conTextura := e.UsaTextura && e.TexCoordPtr != 0 && e.TexCoordSize >= 2 &&
 		len(e.Texturas[e.TexturaActiva]) > 0
 	strideUV := e.TexCoordStride
@@ -589,6 +589,7 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 			ws = append(ws, ww)
 		}
 	}
+	e.vertsCuadro, e.uvsCuadro, e.zsCuadro, e.wsCuadro = verts, uvs, zs, ws
 	// Un triángulo se dibuja texturizado sólo si la app habilitó
 	// GL_TEXTURE_2D y publicó coordenadas para él; si no, conserva el color
 	// plano de su glColor4f.
@@ -786,10 +787,10 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 	if !usarReal {
 		return
 	}
-	verts := make([][2]float32, 0, count)
-	uvs := make([][2]float32, 0, count)
-	zs := make([]float32, 0, count)
-	ws := make([]float32, 0, count)
+	verts := e.vertsCuadro[:0]
+	uvs := e.uvsCuadro[:0]
+	zs := e.zsCuadro[:0]
+	ws := e.wsCuadro[:0]
 	// Coordenadas de textura por vértice: la app las entrega con
 	// glTexCoordPointer y aquí se leen en el mismo orden que los vértices.
 	conTextura := e.UsaTextura && e.TexCoordPtr != 0 && e.TexCoordSize >= 2 &&
@@ -839,6 +840,7 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 		zs = append(zs, wz)
 		ws = append(ws, ww)
 	}
+	e.vertsCuadro, e.uvsCuadro, e.zsCuadro, e.wsCuadro = verts, uvs, zs, ws
 	conZ := usarReal && len(e.Profundidad) == e.Ancho*e.Alto
 	e.CuadroTriangulos += len(verts) / 3
 	if e.ObjetoActual != 0 {

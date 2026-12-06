@@ -159,8 +159,9 @@ const (
 	vfpProductoEnteroVector
 	vfpMlaEnteroVector
 	vfpMlsEnteroVector
-	// NEON A32: desplazamiento por registro (VSHL).
+	// NEON A32: desplazamiento por registro (VSHL) y con redondeo (VRSHL).
 	vfpDesplazaRegistroVector
+	vfpDesplazaRedondeadoVector
 	vfpRestaEnteraVector
 	// NEON A32 entero con signo: vmax/vmin/vhadd/vhsub.
 	vfpMaxEnteroVector
@@ -1083,7 +1084,7 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 		vfpSumaSaturadaVector, vfpDiferenciaAbsolutaVector, vfpMaxSinSignoVector, vfpRestaSaturadaNaturalVector,
 		vfpMinSinSignoVector, vfpRestaSaturadaVector, vfpAcumulaDiferenciaAbsolutaVector,
 		vfpAndVector, vfpOrrVector, vfpEorVector, vfpBicVector, vfpComparaMayorIgualVector, vfpComparaMayorVector,
-		vfpDesplazaRegistroVector:
+		vfpDesplazaRegistroVector, vfpDesplazaRedondeadoVector:
 		// Operaciones enteras por carril. Con Q=1 (instr.Cuatro) se aplican a
 		// las dos mitades de 64 bits del registro cuádruple.
 		leerU64 := func(reg uint8) uint64 {
@@ -1167,6 +1168,22 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 					if ub > ua {
 						vr = int64(ub)
 					}
+				case vfpDesplazaRedondeadoVector:
+					// VRSHL Dd, Dm, Dn: igual que vshl con redondeo al
+					// desplazar a la derecha.
+					n := int(int8((a >> desp) & 0xFF))
+					va := (b >> desp) & mascara
+					var r uint64
+					if n >= 0 {
+						if uint(n) < bits {
+							r = va << uint(n)
+						}
+					} else if k := uint(-n); k < bits {
+						r = (va + uint64(1)<<(k-1)) >> k
+					} else if k == bits && va >= uint64(1)<<(bits-1) {
+						r = 1
+					}
+					vr = int64(r & mascara)
 				case vfpDesplazaRegistroVector:
 					// VSHL Dd, Dm, Dn: el dato es Vm y el desplazamiento
 					// (byte bajo con signo) es Vn. Derecha lógica.
@@ -2010,6 +2027,13 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 			op = vfpMlsEnteroVector
 		}
 		instr, ok := nueva(op)
+		instr.Ancho = uint8(1 << tamano)
+		return instr, ok
+	case palabra&0xFE800F10 == 0xF2000500:
+		// vrshl por registro: como vshl pero redondea los desplazamientos a
+		// la derecha.
+		tamano := (palabra >> 20) & 0x3
+		instr, ok := nueva(vfpDesplazaRedondeadoVector)
 		instr.Ancho = uint8(1 << tamano)
 		return instr, ok
 	case palabra&0xFE800F10 == 0xF2000400:

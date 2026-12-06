@@ -27,3 +27,16 @@ func TestNEONA32VshlRegistro(t *testing.T) {
 		t.Fatalf("vshl 8 = 0x%08X, esperado 0", i.VF[0])
 	}
 }
+
+// TestNEONA32VrshlRegistro: 0xF2010502 vrshl.s8 d0, d2, d1; al desplazar a la
+// derecha redondea (suma media unidad antes de desplazar).
+func TestNEONA32VrshlRegistro(t *testing.T) {
+	i := ejecutarCarril(t, 0xF2010502, nil, map[uint8]uint32{
+		4: 0x07050301, // d2: bytes 01 03 05 07
+		2: 0xFFFFFFFF, // d1: -1
+	})
+	// (1+1)>>1=1, (3+1)>>1=2, (5+1)>>1=3, (7+1)>>1=4.
+	if i.VF[0] != 0x04030201 {
+		t.Fatalf("vrshl -1 = 0x%08X, esperado 0x04030201", i.VF[0])
+	}
+}

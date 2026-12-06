@@ -601,3 +601,19 @@ func TestNEONA32QMedia(t *testing.T) {
 			i.VF[60], i.VF[61], i.VF[62], i.VF[63])
 	}
 }
+
+// VPADD entero por pares: 0xF2002B12 vpadd.i8 d2, d0, d2.
+func TestNEONA32ParSuma(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x10, eventos)
+	memoria.Escribir32(0, 0xF2002B12)
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	i.VF[0], i.VF[1] = 0x04030201, 0x08070605
+	i.VF[4], i.VF[5] = 0x100F0E0D, 0x14131211
+	if err := i.Paso(); err != nil {
+		t.Fatalf("Paso: %v", err)
+	}
+	if i.VF[4] != 0x0F0B0703 || i.VF[5] != 0x27231F1B {
+		t.Fatalf("vpadd.i8 = 0x%08X 0x%08X, esperado 0x0F0B0703 0x27231F1B", i.VF[4], i.VF[5])
+	}
+}

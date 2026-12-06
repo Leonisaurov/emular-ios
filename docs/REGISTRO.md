@@ -12214,3 +12214,19 @@
 - Verificación: `go test -p 1 ./...` ok; `engine-check` y `cdp-web-check` con
   `ok=true` tras el revert.
 - Estado: DESCARTADO.
+
+### 2026-12-08 11:00: NEON A32 VPADD entero por pares
+- Objetivo: modelar la siguiente familia verificable.
+- Hecho: `vpadd` entero con máscara 0xFF800F50 y patrón 0xF2000B10 (tamaño en
+  [21:20]), derivados con capstone desde `0xF2002B12 vpadd.i8 d2,d0,d2`.
+  Se reutiliza el ejecutor por pares de vpmax/vpmin con una rama de suma
+  (`vfpSumaParEnteroVector`), que desborda de forma modular al aplicar la
+  máscara del carril.
+- Prueba (`TestNEONA32ParSuma`, palabra verificada con capstone): d0 =
+  bytes 1..8 y d2 = 13..20 → `d2 = 0x0F0B0703 0x27231F1B`.
+- Nota de método: dos ediciones previas no se aplicaron por cambios de texto
+  (la constante y la rama del switch); se localizó y corrigió cada una antes
+  de dar el paso por bueno.
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

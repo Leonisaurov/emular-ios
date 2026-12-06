@@ -174,6 +174,7 @@ const (
 	vfpMinParEnteroVector
 	// VCVT.F64.S32
 	vfpCvt64DeS32
+	vfpSumaParEnteroVector
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -824,7 +825,7 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 				i.VF[instr.Rd+off+1] = uint32(res >> 32)
 			}
 		}
-	case vfpMaxParEnteroVector, vfpMinParEnteroVector:
+	case vfpMaxParEnteroVector, vfpMinParEnteroVector, vfpSumaParEnteroVector:
 		// Por pares enteros: los primeros carriles salen de Dn y el resto de Dm.
 		leerU64 := func(reg uint8) uint64 {
 			lo, hi := uint32(0), uint32(0)
@@ -866,13 +867,20 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 					v0 := (fuente >> origen) & mascara
 					v1 := (fuente >> (origen + ancho*8)) & mascara
 					s0, s1 := conSigno(v0), conSigno(v1)
-					elegido := s0
-					if instr.Inmediato == vfpMaxParEnteroVector {
+					var elegido int64
+					switch instr.Inmediato {
+					case vfpMaxParEnteroVector:
+						elegido = s0
 						if s1 > s0 {
 							elegido = s1
 						}
-					} else if s1 < s0 {
-						elegido = s1
+					case vfpMinParEnteroVector:
+						elegido = s0
+						if s1 < s0 {
+							elegido = s1
+						}
+					default: // vpadd
+						elegido = s0 + s1
 					}
 					destino := (k + uint(grupo)*medio) * ancho * 8
 					res |= (uint64(elegido) & mascara) << destino
@@ -1409,6 +1417,15 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 			op = vfpEorVector
 		}
 		return nueva(op)
+	case palabra&0xFF800F50 == 0xF2000B10:
+		// vpadd entero: suma por pares, tamaño en [21:20].
+		tamano := (palabra >> 20) & 0x3
+		if tamano > 2 {
+			return Instruccion{}, false
+		}
+		instr, ok := nueva(vfpSumaParEnteroVector)
+		instr.Ancho = uint8(1 << tamano)
+		return instr, ok
 	case palabra&0xFF800F50 == 0xF2000A00, palabra&0xFF800F50 == 0xF2000A10:
 		// vpmax/vpmin enteros: tamaño en [21:20], U = bit 24 (sin signo).
 		tamano := (palabra >> 20) & 0x3

@@ -11514,3 +11514,22 @@
   por geometría). Siguiente vía, si se retoma: ver qué puntero debería tener
   `_currentlevel` para el nivel 0 en hardware; sin referencia del juego, no
   se puede decidir desde aquí.
+
+### 2026-12-07 15:00 — La tabla de niveles no contiene a _currentlevel (0x75B44)
+- Objetivo: comparar la tabla de punteros de nivel con `_currentlevel` para
+  decidir si el nivel 0 debería coincidir con alguna entrada.
+- Hecho: las entradas que `level_handler` compara son las **direcciones**
+  `0x71728` (r4), `0x71730` (fp) y los literales `0x71738`, `0x71740`,
+  `0x71748`, `0x71750`; `_currentlevel` vale `0x75B44`. Ninguna coincide.
+  La tabla de símbolos del Mach-O no tiene nombres en esas direcciones (son
+  objetos estáticos locales sin símbolo en la tabla), así que no se puede
+  identificar por nombre qué representa cada entrada.
+- Decisión que no se puede tomar desde aquí: si `_currentlevel` debería ser
+  una de esas entradas en hardware (fallo de emulación) o no (el nivel 0 no
+  usa la comprobación de meta). Requiere una referencia del juego o del
+  dispositivo.
+- Comando: desensamblado capstone del slice armv7 y consulta de la tabla de
+  símbolos (LC_SYMTAB) de `Payload/mm3freeipad.app/mm3freeipad`.
+- Estado: BLOQUEADO sin referencia externa. Lo alternativo (entrar al nivel
+  desde el menú con toques) requiere además conocer la disposición de los
+  botones del menú, que no es visible sin pantalla ni referencia.

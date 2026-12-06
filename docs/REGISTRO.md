@@ -11928,3 +11928,22 @@
   IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_OBJ=1 IOS_DUMP_OBJ_DIR=0x35C98
   ./build/ipaejecutar.bx web/ipa-ref/manic2free.ipa 11000000`.
 - Estado: PENDIENTE (comparación iPad).
+
+### 2026-12-08 02:20: corrección: el bloque m del transform NO es una rotación
+- Objetivo: comparar el transform por objeto de la v1.3 y el iPad.
+- Hecho: con `OBJTRANS` en el iPad los valores de `transform+0x10..0x30` son
+  variados y no matriciales: `0x3F1C40 → 2.7e20,3.7e-41,0,…`;
+  `door1 → 6e-39,11,-11,11,-11,-11,11,-11,11`;
+  `door2 → 163,470,0,…`; `0x3F22D0 → 0.34375,1.2578125,…`. En la v1.3 el
+  mismo bloque es uniforme `0,0,0, 0,1,1,1, 0,0`.
+- Corrección: la hipótesis de que ese bloque es la rotación/escala del objeto
+  (y de que los ceros de la v1.3 «colapsan una dimensión») **no está
+  sostenida** por esta medida: en el iPad tampoco parece una matriz. Se
+  retira esa interpretación. La diferencia de tamaño aparente de los
+  triángulos (~15 px v1.3 frente a ~170 px iPad) sigue sin explicar.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_OBJ=1 ./build/ipaejecutar.bx
+  web/ipa-ref/mm3freeipad.ipa 17000000 | grep -a -E '^OBJTRANS|^OBJETOS'`.
+- Estado: la referencia de imagen de la v1.3 sigue sin obtenerse; el frente
+  queda bloqueado sin una imagen real del juego o del dispositivo con la que
+  comparar.

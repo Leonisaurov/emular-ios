@@ -190,6 +190,8 @@ const (
 	vfpExtraerVector
 	// NEON A32: VRSQRTS.F32 (paso de Newton para 1/sqrt).
 	vfpRaizCuadradaReciproca
+	// NEON A32: VTST (prueba de bits por carril).
+	vfpPruebaBitsVector
 	// VCVT.F64.S32
 	vfpCvt64DeS32
 	vfpSumaParEnteroVector
@@ -1102,13 +1104,22 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 				case vfpMediaRedondeadaVector:
 					vr = (va + vb + 1) >> 1
 				case vfpSumaSaturadaVector:
-					minimo := -(int64(1) << (bits - 1))
-					maximo := (int64(1) << (bits - 1)) - 1
-					vr = va + vb
-					if vr < minimo {
-						vr = minimo
-					} else if vr > maximo {
-						vr = maximo
+					if instr.ConSigno {
+						minimo := -(int64(1) << (bits - 1))
+						maximo := (int64(1) << (bits - 1)) - 1
+						vr = va + vb
+						if vr < minimo {
+							vr = minimo
+						} else if vr > maximo {
+							vr = maximo
+						}
+					} else {
+						// Saturación natural: 0..2^bits-1.
+						ur := ((a >> desp) & mascara) + ((b >> desp) & mascara)
+						if ur > mascara {
+							ur = mascara
+						}
+						vr = int64(ur)
 					}
 				case vfpDiferenciaAbsolutaVector:
 					vr = va - vb
@@ -1412,6 +1423,28 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 				b := valor(instr.Rm + off + lane)
 				guardar(instr.Rd+off+lane, (3-a*b)*0.5)
 			}
+		}
+	case vfpPruebaBitsVector:
+		// VTST: por carril, todo unos si (a & b) != 0; si no, cero.
+		ancho := uint(instr.Ancho)
+		if ancho == 0 {
+			ancho = 4
+		}
+		bits := ancho * 8
+		mascara := uint32(1)<<bits - 1
+		palabras := uint8(2)
+		if instr.Cuatro {
+			palabras = 4
+		}
+		for k := uint8(0); k < palabras; k++ {
+			a, b := i.VF[instr.Rn+k], i.VF[instr.Rm+k]
+			var r uint32
+			for carril := uint(0); carril < 32/bits; carril++ {
+				if ((a>>(carril*bits))&mascara)&((b>>(carril*bits))&mascara) != 0 {
+					r |= mascara << (carril * bits)
+				}
+			}
+			i.VF[instr.Rd+k] = r
 		}
 	case vfpSumaEscalar, vfpRestaEscalar, vfpProductoEscalar, vfpProductoNegado,
 		vfpMlaEscalar, vfpMlsEscalar, vfpNmlaEscalar, vfpNmlsEscalar:
@@ -1858,6 +1891,15 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		instr, ok := nueva(vfpMediaRedondeadaVector)
 		instr.Ancho = uint8(1 << tamano)
 		return instr, ok
+	case palabra&0xFF800F50 == 0xF2000810:
+		// vtst: (Dn & Dm) != 0 por carril; resultado todo unos o cero.
+		tamano := (palabra >> 20) & 0x3
+		if tamano > 2 {
+			return Instruccion{}, false
+		}
+		instr, ok := nueva(vfpPruebaBitsVector)
+		instr.Ancho = uint8(1 << tamano)
+		return instr, ok
 	case palabra&0xFF800F10 == 0xF2000710, palabra&0xFF800F10 == 0xF2000210,
 		palabra&0xFF800F10 == 0xF3000610:
 		// vaba.s, vqsub.s y vmin.u: tamaño en [21:20].
@@ -1955,8 +1997,9 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 	case palabra&0xFFB00F10 == 0xF2200D00:
 		// vsub.f32: misma familia que vadd.f32 con el bit 21.
 		return nueva(vfpRestaVector)
-	case palabra&0xFF800F50 == 0xF2000010, palabra&0xFF800F50 == 0xF2000700:
-		// vqadd.s y vabd.s: tamaño en [21:20] (0=i8, 1=i16, 2=i32).
+	case palabra&0xFE800F50 == 0xF2000010, palabra&0xFF800F50 == 0xF2000700:
+		// vqadd (s y u) y vabd.s: tamaño en [21:20] (0=i8, 1=i16, 2=i32).
+		// La máscara de vqadd excluye U: con 0xFF800F50 la forma .u no casaba.
 		tamano := (palabra >> 20) & 0x3
 		if tamano > 2 {
 			return Instruccion{}, false

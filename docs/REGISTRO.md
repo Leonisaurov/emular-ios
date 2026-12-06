@@ -324,6 +324,10 @@
   registros no consecutivos (la máscara incluía los bits D/M) y se añadió
   `VNEG.F64`. Auditoría 107 → 101; gates y traza del iPad en verde.
 
+- **Actualización 2026-12-08 (VTST y saturación sin signo)**: `VTST` por carril
+  y `VQADD.U` con saturación natural (antes sólo la forma `.s` casaba y
+  saturaba con signo). Auditoría 101 → 98; gates y traza del iPad en verde.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -12788,6 +12792,26 @@
   `0xEEB44A64 vcmp.f32 s8,s9` (1<2 da N; 2>1 da C sin N) y
   `0xEEF40B40 vcmp.f64 d16,d0` (D puesto), y `0xEEB10B40 vneg.f64` 2.5→-2.5.
 - Auditoría NEON/VFP: `total=107` → **`total=101`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
+  framebuffer del iPad idénticos (`80283/0x571FBEDFF6649D35`).
+- Estado: HECHO.
+
+### 2026-12-09 05:00: VTST por carril y VQADD.U con saturación natural
+- Objetivo: modelar la siguiente familia válida del listado.
+- Hecho 1 (bug de máscara y semántica): `vqadd` usaba `0xFF800F50`, que fija
+  el bit U: la forma `.u` no casaba nunca. La máscara pasa a `0xFE800F50`
+  para vqadd (vabd conserva la suya) y el ejecutor de suma saturada distingue
+  `ConSigno`: con signo satura en [−2^(n−1), 2^(n−1)−1] y sin signo en
+  [0, 2^n−1].
+- Hecho 2: `VTST` (máscara 0xFF800F50, patrón 0xF2000810; capstone
+  `0xF2412898 vtst.8 d18,d17,d8`) con `vfpPruebaBitsVector`: por carril, todo
+  unos si `(a & b) != 0`, si no cero; tamaño en [21:20] y Q en el bit 6.
+- Pruebas (`cpu/neon_saturada_test.go`, palabras verificadas con capstone):
+  `0xF3010012 vqadd.u8` con 0xF0+0x20 satura en 0xFF, mientras
+  `0xF2010012 vqadd.s8` da 0x10; `vtst.8` con d17=0x0F0F0F0F/d8=0x00FF00FF
+  → 0x00FF00FF y el segundo word a cero.
+- Auditoría NEON/VFP: `total=101` → **`total=98`**.
 - Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
   `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
   framebuffer del iPad idénticos (`80283/0x571FBEDFF6649D35`).

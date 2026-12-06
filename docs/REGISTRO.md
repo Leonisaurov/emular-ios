@@ -11853,3 +11853,21 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-08 00:20: perfil actual tras las optimizaciones
+- Objetivo: buscar el siguiente cuello de botella medible tras la caché de
+  tamaño de memoria.
+- Hecho: perfil nuevo (`IOS_CPU_PROFILE`, 10 M pasos del iPad, banderas de
+  partida, pprof): `total 530 ms`; `main.main 110 ms` (20,8 %, el arnés),
+  `maquina.Paso 40 ms` flat (60,4 % acumulado), `cpu.Paso 30 ms` flat (41,5 %
+  acumulado), `binary.littleEndian.Uint32 30 ms`, `MemoriaPlana.Leer32 50 ms`
+  acumulado, `comprobarRango 20 ms`, `mallocgc/memclr/memmove 60 ms` juntos.
+  `os.Getenv` sigue ausente.
+- Lectura: no hay una ganancia segura y grande pendiente; lo que queda es
+  despacho del intérprete, accesos a memoria y asignaciones del HLE. Se
+  prefiere no hacer cirugía de riesgo en el hot path sin una ventaja medida.
+- Comando: `env IOS_CPU_PROFILE=cpu3.prof IOS_WELCOME=1 IOS_RELOJ=1
+  IOS_VFP_DOUBLE=1 ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa
+  10000000`; `go tool pprof -top ./build/ipaejecutar.bx cpu3.prof`.
+- Estado: HECHO (medido). El frente de optimización queda en un punto estable
+  con ~37 % + ~10 % de mejora acumulada medida.

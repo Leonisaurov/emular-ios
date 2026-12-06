@@ -83,9 +83,11 @@ var (
 	amortVistos      int
 	objetoActivo            = os.Getenv("IOS_DUMP_OBJ") != ""
 	objetoDir        uint32 = 0x65DB4
-	objetosVistos           = map[string]int{}
-	hookVelDesde            = 27400000
-	hookVelHasta            = 27510000
+	objetoProy              = os.Getenv("IOS_DUMP_OBJPROY") != ""
+	objProyVistos    int
+	objetosVistos    = map[string]int{}
+	hookVelDesde     = 27400000
+	hookVelHasta     = 27510000
 	hookVelObjetivo  uint32
 	hookVelArmado    bool
 	hookVelHecho     bool
@@ -404,7 +406,7 @@ func main() {
 		dbgVf14 || dbgGuard || dbgNan || dbgXform || dbgMotion ||
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy
 	if hookVel {
 		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
 		// de pasos: explica impulsos como el repunte de 27,5 M.
@@ -585,6 +587,13 @@ func main() {
 				m.Memoria.Escribir32(e.dir, e.valor)
 				fmt.Printf("ESCRIBE paso=%d dir=0x%X valor=0x%X\n", i, e.dir, e.valor)
 			}
+		}
+		if objetoProy && pc == objetoDir && objProyVistos < 4 {
+			objProyVistos++
+			p, v := m.HLE.Proyeccion, m.HLE.Matriz
+			fmt.Printf("OBJPROY paso=%d obj=0x%X pantalla=%dx%d frame=%dx%d proy=[%v %v %v %v %v] mv=[%v %v %v %v %v]\n",
+				i, m.Registros.R[0], m.HLE.Ancho, m.HLE.Alto, m.HLE.FrameAncho, m.HLE.FrameAlto,
+				p[0], p[5], p[10], p[12], p[13], v[0], v[5], v[10], v[12], v[13])
 		}
 		if objetoActivo && pc == objetoDir {
 			// Entrada de sio2ObjectRender: qué objetos del nivel se dibujan.

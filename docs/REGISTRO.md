@@ -11043,3 +11043,22 @@
   de la v1.3 en el primer `sio2ObjectRender` que dibuja (matriz de proyección,
   `frame`, `viewport` y tamaño del renderbuffer) para localizar el desajuste
   358×247 frente a 320×480.
+
+### 2026-12-07 03:20 — v1.3: el model-view del render de objetos es degenerante en x,y
+- Objetivo: seguir proyección y viewport en el primer `sio2ObjectRender`
+  que dibuja de la v1.3 y localizar el desajuste.
+- Hecho: con `IOS_DUMP_OBJPROY=1` en 0x35C98 (primeros 4 objetos, paso 10.11 M):
+  `pantalla=358x247 frame=358x247` (framebuffer real 320×480),
+  `proy=[1.1950426 1.7320861 -1.0111957 0 0]` (diagonal y traslación
+  plausibles para una perspectiva) y `mv=[0 0 -1 0 0]`: la diagonal del
+  model-view es `(0, 0, -1)`, es decir, **colapsa x e y**. La proyección no es
+  la causa principal; es el model-view (matriz de cámara/objeto) el que deja
+  los triángulos en un segmento, lo que explica los 8-16 px por cuad.
+- Comparación: el iPad dibuja 684 triángulos con 63730 px; la v1.3 envía los
+  mismos 19 objetos (428 veces cada uno) pero con ese model-view.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_TOUCH=160,240
+  IOS_TOUCH_EVERY=12000000 IOS_DUMP_OBJPROY=1 IOS_DUMP_OBJ_DIR=0x35C98
+  ./build/ipaejecutar.bx web/ipa-ref/manic2free.ipa 20000000`.
+- Estado: PENDIENTE. Siguiente vía concreta: volcar los doce elementos del
+  model-view y seguir su construcción (glLoadIdentity/glMultMatrixf,
+  update_camera) para localizar qué operación deja la diagonal en (0,0,-1).

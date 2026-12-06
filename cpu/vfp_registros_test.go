@@ -174,3 +174,29 @@ func TestVFPConversionEjecuta(t *testing.T) {
 		t.Fatalf("vcvt.f64.f32: d7=%v, esperado 1.5", d)
 	}
 }
+
+// VMOV/VABS/VNEG/VSQRT.F32 también llevan D (bit 22) en el destino y M
+// (bit 5) en la fuente: Sd = (Vd<<1)|D y Sm = (Vm<<1)|M.
+func TestVFPUnRegistroCampos(t *testing.T) {
+	casos := []struct {
+		palabra    uint32
+		desc       string
+		rd, rn, rm uint8
+	}{
+		{0xEEB02A47, "vmov.f32 s4, s14", 4, 0, 14},
+		{0xEEB02A67, "vmov.f32 s4, s15 (M)", 4, 0, 15},
+		{0xEEF02A47, "vmov.f32 s5, s14 (D)", 5, 0, 14},
+		{0xEEB02AC7, "vabs.f32 s4, s14", 4, 0, 14},
+		{0xEEF02AC7, "vabs.f32 s5, s14 (D)", 5, 0, 14},
+		{0xEEB02AE7, "vabs.f32 s4, s15 (M)", 4, 0, 15},
+		{0xEEB12A67, "vneg.f32 s4, s15 (M)", 4, 0, 15},
+		{0xEEB12AC7, "vsqrt.f32 s4, s14", 4, 0, 14},
+	}
+	for _, c := range casos {
+		dec := (&Decodificador{}).Decodificar(c.palabra)
+		if !dec.Valida || dec.Rd != c.rd || dec.Rn != c.rn || dec.Rm != c.rm {
+			t.Fatalf("%s (0x%08X): rd=%d rn=%d rm=%d válida=%v, esperado %d/%d/%d",
+				c.desc, c.palabra, dec.Rd, dec.Rn, dec.Rm, dec.Valida, c.rd, c.rn, c.rm)
+		}
+	}
+}

@@ -11839,3 +11839,17 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-07 24:40: bits D/M en VMOV/VABS/VNEG/VSQRT.F32 de un registro
+- Objetivo: seguir con formas VFP verificables con capstone.
+- Hecho: estas formas también llevan `D` (bit 22) en el destino y `M`
+  (bit 5) en la fuente: `Sd = (Vd<<1)|D`, `Sm = (Vm<<1)|M` (verificado con
+  capstone: `0xEEB02A67 vmov.f32 s4,s15`, `0xEEF02A47 vmov.f32 s5,s14`,
+  `0xEEF02AC7 vabs.f32 s5,s14`, `0xEEB02AE7 vabs.f32 s4,s15`,
+  `0xEEB12A67 vneg.f32 s4,s15`). Se cambiaron las máscaras a `0x0FBF0FD0`
+  (excluyen ambos bits) y se usan `sDesdeVD`/`sDesdeVM`.
+- Prueba nueva (`TestVFPUnRegistroCampos`): 8 palabras verificadas con
+  capstone para VMOV, VABS, VNEG y VSQRT, incluidas las que activan D y M.
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

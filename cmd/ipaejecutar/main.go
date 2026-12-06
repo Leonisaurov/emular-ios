@@ -94,6 +94,8 @@ var (
 	lookAtDir        uint32 = 0x6A680
 	lookAtDesde      int
 	lookAtVistos     int
+	verIvars         = os.Getenv("IOS_DUMP_IVARS") != ""
+	ivarVistos       int
 	objPathActivo    = os.Getenv("IOS_DUMP_OBJPATH") != ""
 	objPathActual    uint32
 	objPathSets      = map[uint32]map[uint32]bool{}
@@ -473,6 +475,20 @@ func main() {
 	}
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
+		if verIvars && pc == 0x63D0 && ivarVistos < 4 {
+			// 0x63D0: ldr.w r2,[fp] / 0x63DC: ldr.w r2,[r8]; r4 es el EAGLView.
+			ivarVistos++
+			fp, r8, r4 := m.Registros.R[11], m.Registros.R[8], m.Registros.R[4]
+			off1, off2 := m.Memoria.Leer32(fp), m.Memoria.Leer32(r8)
+			fmt.Printf("IVARS paso=%d vista=0x%X fp=0x%X off1=%d [vista+off1]=%v r8=0x%X off2=%d [vista+off2]=%v\n",
+				i, r4, fp, off1, math.Float32frombits(m.Memoria.Leer32(r4+off1)),
+				r8, off2, math.Float32frombits(m.Memoria.Leer32(r4+off2)))
+			if os.Getenv("IOS_VIEWPORT_FIX") != "" {
+				m.Memoria.Escribir32(r4+off1, math.Float32bits(320))
+				m.Memoria.Escribir32(r4+off2, math.Float32bits(480))
+				fmt.Printf("IVARS paso=%d escritos 320/480 en 0x%X/0x%X\n", i, r4+off1, r4+off2)
+			}
+		}
 		if tablaActiva && !tablaHecha && i == 19900000 {
 			tablaHecha = true
 			texto := func(dir uint32) string {

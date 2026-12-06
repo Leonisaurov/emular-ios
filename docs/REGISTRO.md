@@ -12104,3 +12104,20 @@
   IOS_DUMP_VIEWPORT=1 ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 500000`.
 - Estado: PENDIENTE. Siguiente vía concreta: sonda que imprima `[fp]` y `[r8]`
   en el paso 313000 para leer los desplazamientos reales.
+
+### 2026-12-08 07:20: ivars del EAGLView identificados (+8 ancho, +0xC alto) y cadena verificada
+- Objetivo: leer los desplazamientos reales del EAGLView y escribir el tamaño de pantalla en el ivar correcto.
+- Hecho: en 0x63D0 (paso 312985) `[fp]=8` y `[r8]=12` con
+  `vista=0x40B17D0`, y `[vista+8]=[vista+0xC]=0`. Escribiendo 320.0f/480.0f en
+  `0x40B17D8`/`0x40B17DC` justo antes de la lectura, `GLVIEWPORT` pasa a
+  `args=0,0,1134559232,1139802112` (= 0x43A00000/0x43F00000 = 320.0/480.0):
+  la cadena `EAGLView+8/+0xC → glViewport` queda demostrada.
+- Nota: una inyección anterior en el paso 313000 no surtió efecto; hacerla en
+  0x63D0 (antes de la lectura) sí.
+- Consecuencia: el HLE conserva 320×480, idéntico al valor que la app
+  calcularía si los ivars estuvieran inicializados, así que el render no
+  cambia; la corrección fiel sería publicar el tamaño al crear la vista
+  (initWithFrame: lo ejecuta código nativo, fuera del HLE).
+- Comando: `tcr ... env IOS_DUMP_IVARS=1 IOS_VIEWPORT_FIX=1 IOS_DUMP_VIEWPORT=1
+  ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 500000`.
+- Estado: HECHO el diagnóstico; el viewport 0×0 queda sin efecto práctico.

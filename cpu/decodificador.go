@@ -285,6 +285,10 @@ func decodificarA32(palabra uint32) Instruccion {
 		}
 	}
 	if cond == 0xF {
+		// NEON de tres registros sobre f32 (vadd/vceq/vmla) en A32.
+		if instr, ok := decodificarNEONA32(palabra); ok {
+			return instr
+		}
 		// Espacio incondicional VFP (vmul.f32, vldr, ...): la app lo usa
 		// en sio2Perspective. No se modela el banco VFP, pero el espacio
 		// de coprocesador debe ejecutarse como observado, no rechazarse.
@@ -1167,13 +1171,13 @@ func decodificarThumb(palabra uint32) Instruccion {
 			operacion = OperacionLDM
 		}
 		return Instruccion{
-			Operacion:       operacion,
-			Tamano:          4,
-			Condicion:       0xE,
-			Rn:              uint8(prefijo & 0xF),
-			RLista:          lista,
-			ModoBloque:      0b01, // IA: incremento después (Thumb LDM.W/STM.W)
-			EscribirBase:    prefijo&0x20 != 0,
+			Operacion:    operacion,
+			Tamano:       4,
+			Condicion:    0xE,
+			Rn:           uint8(prefijo & 0xF),
+			RLista:       lista,
+			ModoBloque:   0b01, // IA: incremento después (Thumb LDM.W/STM.W)
+			EscribirBase: prefijo&0x20 != 0,
 			// E900..E930 son las formas DB (decrementar antes): la familia
 			// E930 la usa `stmdb r2!,{r4,r5}` de btUnionFind::allocate.
 			Decrementar:     prefijo&0xFFC0 == 0xE900,

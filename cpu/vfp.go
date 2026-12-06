@@ -134,6 +134,9 @@ const (
 	vfpNmlaEscalar
 	vfpNmlsEscalar
 	vfpRaiz64
+	// NEON A32 de tres registros sobre f32.
+	vfpMlaVector
+	vfpComparaIgualVector
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -599,6 +602,20 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 			divisor = float32(math.Copysign(1e-20, float64(numerador)))
 		}
 		guardar(sd, numerador/divisor)
+	case vfpMlaVector, vfpComparaIgualVector:
+		for lane := uint8(0); lane < 2; lane++ {
+			a, b := valor(instr.Rn+lane), valor(instr.Rm+lane)
+			switch instr.Inmediato {
+			case vfpMlaVector:
+				guardar(instr.Rd+lane, valor(instr.Rd+lane)+a*b)
+			case vfpComparaIgualVector:
+				if a == b {
+					guardar(instr.Rd+lane, math.Float32frombits(0xFFFFFFFF))
+				} else {
+					guardar(instr.Rd+lane, 0)
+				}
+			}
+		}
 	case vfpSumaVector, vfpRestaVector, vfpProductoVector:
 		pc := i.Registros.R[15]
 		if depurarNaN && (pc == 0x5C60 || pc == 0x5C98 || pc == 0x5CD4) {
@@ -858,4 +875,44 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 	default:
 		i.emitir("cpu", fmt.Sprintf("VFP suboperación desconocida %d", instr.Inmediato))
 	}
+}
+
+// neonA32Registros descompone los campos de registro de una instrucción NEON
+// en A32: Dd = D:Vd (D = bit 22), Dn = N:Vn (N = bit 7) y Dm = M:Vm
+// (M = bit 5). Devuelve el índice s base de cada registro doble.
+func neonA32Registros(palabra uint32) (vd, vn, vm uint8) {
+	vd = uint8(((palabra>>22)&1)<<5) | uint8(((palabra>>12)&0xF)<<1)
+	vn = uint8(((palabra>>7)&1)<<5) | uint8(((palabra>>16)&0xF)<<1)
+	vm = uint8(((palabra>>5)&1)<<5) | uint8((palabra&0xF)<<1)
+	return
+}
+
+// decodificarNEONA32 reconoce las formas NEON A32 de tres registros sobre f32
+// que aparecen en el binario (vadd, vceq y vmla). Las máscaras se derivaron
+// con capstone: se fijó un bit cada vez y se conservaron los que cambian la
+// instrucción. El resto de NEON A32 sigue como coprocesador observado.
+func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
+	nueva := func(op int) (Instruccion, bool) {
+		vd, vn, vm := neonA32Registros(palabra)
+		return Instruccion{
+			Operacion: OperacionVFP,
+			Tipo:      OperandoInmediato,
+			Tamano:    4,
+			Condicion: 0xE,
+			Rd:        vd,
+			Rn:        vn,
+			Rm:        vm,
+			Inmediato: uint32(op),
+			Valida:    true,
+		}, true
+	}
+	switch {
+	case palabra&0xFFB00F10 == 0xF2000D00:
+		return nueva(vfpSumaVector)
+	case palabra&0xFFB00F50 == 0xF2000E00:
+		return nueva(vfpComparaIgualVector)
+	case palabra&0xFFB00F50 == 0xF2000D10:
+		return nueva(vfpMlaVector)
+	}
+	return Instruccion{}, false
 }

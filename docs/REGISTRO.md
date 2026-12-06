@@ -10893,3 +10893,21 @@
   quedan abiertos dependen de decisión del usuario o de referencia de
   dispositivo (valor canónico de la v1.3) o no se ejecutan en este IPA
   (NEON A32).
+
+### 2026-12-06 23:50 — NEON A32 de tres registros modelado (vadd, vceq, vmla)
+- Objetivo: modelar las formas NEON A32 de procesamiento de datos que la
+  auditoría diferencial encontró en el binario.
+- Hecho: se derivaron las máscaras con capstone fijando un bit cada vez
+  (`vadd.f32`: 0xFFB00F10/0xF2000D00; `vceq.f32`: 0xFFB00F50/0xF2000E00;
+  `vmla.f32`: 0xFFB00F50/0xF2000D10) y se implementaron en
+  `decodificarNEONA32` (cpu/vfp.go). Los registros se descomponen con la
+  regla A32 de NEON: `Dd = D:Vd` (D = bit 22), `Dn = N:Vn` (bit 7) y
+  `Dm = M:Vm` (bit 5). Se añadieron las suboperaciones `vfpMlaVector` y
+  `vfpComparaIgualVector`; `vadd` reutiliza `vfpSumaVector`.
+- Pruebas: `cpu/neon_a32_test.go` cubre las siete palabras reales del
+  binario (registros y operación según capstone) y ejecuta `vadd` y `vmla`
+  con valores conocidos. El resto de NEON A32 sigue como coprocesador
+  observado (no se ejecuta en este IPA; `IOS_DEBUG_COPROC` da 0 en 30 M).
+- Verificación: `go test -p 1 ./...` ok; `make build-js` reconstruido y gates
+  `engine-check` y `cdp-web-check` en ok.
+- Estado: HECHO.

@@ -10911,3 +10911,25 @@
 - Verificación: `go test -p 1 ./...` ok; `make build-js` reconstruido y gates
   `engine-check` y `cdp-web-check` en ok.
 - Estado: HECHO.
+
+### 2026-12-07 00:20 — El framebuffer de la v1.3 no es un oráculo válido: casi todo es HUD
+- Objetivo: obtener por cuenta propia una referencia del render de la v1.3
+  (sin depender de un dispositivo) para decidir si el valor canónico
+  documentado sigue teniendo sentido.
+- Hecho: con `IOS_FBCOLORS=1` y `IOS_DUMP_PNG` a 30 M pasos, el histograma
+  del framebuffer (358×247 = 88426 píxeles) es: `[0 0 0 0]` 150931 cuentas de
+  4 bytes, `[255 255 255 1]` 1470, `[255 255 255 0]` 224 y el resto decenas
+  de tonos blancos con alpha pequeño. Es decir, la imagen es prácticamente
+  transparente con un HUD blanco: no hay malla del nivel. El resumen del
+  mismo arnés lo confirma: `CUADRO llamadas=1 triangulos=12`.
+- Interpretación: el valor canónico `42038/0x929D18E4F0C0285` se adoptó en
+  una época del emulador con otras correcciones ISA; hoy la v1.3 dibuja sólo
+  el HUD en estas ejecuciones (1 llamada 3D de 12 triángulos), así que su
+  recorte no distingue una regresión de un cambio de estado de la app. No se
+  fija un valor nuevo: haría falta una imagen de referencia del juego real.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_FBCOLORS=1
+  IOS_DUMP_PNG=/data/home/Develop/.tmp/bola-xform/v13.png
+  ./build/ipaejecutar.bx web/ipa-ref/manic2free.ipa 30000000`.
+- Estado: PENDIENTE. Siguiente vía: con la bola del iPad ya rodando, centrar el
+  esfuerzo en que la escena 3D del IPA iPad se dibuje completa, que es lo que
+  sí tiene una medida de referencia (píxeles/triángulos frente a la v1.3).

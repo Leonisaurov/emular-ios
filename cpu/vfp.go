@@ -186,6 +186,8 @@ const (
 	vfpMovCarrilDesdeARM
 	// NEON A32: VMOV con inmediato modificado.
 	vfpMovInmediatoNEON
+	// NEON A32: VORR con inmediato modificado (cmode impar).
+	vfpOrrInmediatoNEON
 	// NEON A32: VPMAX/VPMIN enteros por pares.
 	vfpMaxParEnteroVector
 	vfpMinParEnteroVector
@@ -576,6 +578,12 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		// Se excluye cmode 1111 (VORR/VBIC con inmediato).
 		imm8 := uint32((palabra>>16)&0xF)<<4 | uint32(palabra&0xF)
 		cmode := (palabra >> 8) & 0xF
+		// Los cmode impares 1..11 son VORR con el mismo inmediato que el
+		// cmode par anterior; 13 sigue siendo VMOV y 15 se excluye arriba.
+		esOrr := cmode&1 == 1 && cmode < 12
+		if esOrr {
+			cmode--
+		}
 		var semilla uint32
 		ancho := uint8(4)
 		switch cmode {
@@ -608,7 +616,11 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 			// cmode 1/3/5/7/9/11 son VORR y 15 es VORR/VBIC: no se modelan.
 			return Instruccion{}, false
 		}
-		instr, ok := nueva(vfpMovInmediatoNEON, dBaseVD(palabra), 0, 0, 0, semilla)
+		op := int(vfpMovInmediatoNEON)
+		if esOrr {
+			op = vfpOrrInmediatoNEON
+		}
+		instr, ok := nueva(op, dBaseVD(palabra), 0, 0, 0, semilla)
 		instr.Ancho = ancho
 		return instr, ok
 	}
@@ -1698,7 +1710,7 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 		i.Registros.R[instr.Rt] = i.VF[sd+1]
 	case vfpMovARM:
 		i.Registros.R[instr.Rn] = i.VF[sd]
-	case vfpMovInmediatoNEON:
+	case vfpMovInmediatoNEON, vfpOrrInmediatoNEON:
 		// El inmediato se replica en todos los carriles del registro d.
 		semilla := uint32(instr.Desplazamiento)
 		var palabra32 uint32
@@ -1712,12 +1724,18 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 		default:
 			palabra32 = semilla
 		}
-		if instr.Rd < uint8(len(i.VF)) {
-			i.VF[instr.Rd] = palabra32
+		aplicar := func(reg uint8) {
+			if reg >= uint8(len(i.VF)) {
+				return
+			}
+			if instr.Inmediato == vfpOrrInmediatoNEON {
+				i.VF[reg] |= palabra32
+			} else {
+				i.VF[reg] = palabra32
+			}
 		}
-		if instr.Rd+1 < uint8(len(i.VF)) {
-			i.VF[instr.Rd+1] = palabra32
-		}
+		aplicar(instr.Rd)
+		aplicar(instr.Rd + 1)
 	case vfpMovARMDesdeCarril, vfpMovCarrilDesdeARM:
 		off := uint32(instr.Desplazamiento)
 		dir := uint32(instr.Rn) + off/4

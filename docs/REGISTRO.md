@@ -12837,3 +12837,20 @@
   `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
   framebuffer del iPad idénticos (`80283/0x571FBEDFF6649D35`).
 - Estado: HECHO.
+
+### 2026-12-09 06:00: VORR con inmediato modificado (cmode impar)
+- Objetivo: modelar la siguiente familia válida del bloque de inmediatos NEON.
+- Hecho: los cmode impares 1..11 del inmediato modificado son VORR con el
+  mismo patrón que el cmode par anterior (capstone: 0xF2830115 vorr.i32
+  d0,#0x35 y 0xF2830915 vorr.i16 d0,#0x35; cmode 13 sigue siendo VMOV y 15
+  se mantiene excluido por ambigua). La regla normaliza cmode y el ejecutor
+  comparte la replicación de VMOV: OR con el valor previo en vez de sustituir.
+- Prueba (`TestNEONA32VorrInmediato`): vorr.i32 conserva 0x10000 y añade
+  0x35; vorr.i16 replica 0x35 en ambas mitades conservando 0x80000.
+- Auditoría NEON/VFP: `total=96` → **`total=94`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
+  framebuffer del iPad idénticos (`80283/0x571FBEDFF6649D35`).
+- Estado: HECHO. Nota: el resto del listado es mayormente codificación
+  inválida o datos (vldm/vstm con imm8 fuera del banco, vmov.f32 con el
+  nibble alto 0xF), así que la cola ISA ya no aporta compatibilidad real.

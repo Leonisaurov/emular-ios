@@ -31,3 +31,19 @@ func TestNEONA32Vtst(t *testing.T) {
 		t.Fatalf("vtst.8 d18[63:32] = 0x%08X, esperado 0", i.VF[37])
 	}
 }
+
+// TestNEONA32VorrInmediato: 0xF2830115 vorr.i32 d0,#0x35 y 0xF2830915
+// vorr.i16 d0,#0x35; el inmediato se replica y se OR con el valor previo.
+func TestNEONA32VorrInmediato(t *testing.T) {
+	const h = uint32(0x35)
+	i := ejecutarCarril(t, 0xF2830115, nil, map[uint8]uint32{0: 0x10000, 1: 0})
+	if i.VF[0] != 0x10000|h || i.VF[1] != h {
+		t.Fatalf("vorr.i32: d0 = %08X %08X", i.VF[1], i.VF[0])
+	}
+	rep16 := h | h<<16
+	i = ejecutarCarril(t, 0xF2830915, nil, map[uint8]uint32{0: 0x80000, 1: 0})
+	if i.VF[0] != 0x80000|rep16 || i.VF[1] != rep16 {
+		t.Fatalf("vorr.i16: d0 = %08X %08X, esperado %08X %08X",
+			i.VF[1], i.VF[0], rep16, 0x80000|rep16)
+	}
+}

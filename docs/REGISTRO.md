@@ -12366,3 +12366,18 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-08 16:10: cmd/vfpauditoria con -doble; recuento significativo total=320
+- Objetivo: elegir la siguiente familia verificable con la auditoría.
+- Hecho: se añadió `-doble` a `cmd/vfpauditoria`, que activa
+  `cpu.ActivarVFPDoble()` (VLDR/VSTR de precisión doble, modelados con
+  `IOS_VFP_DOUBLE=1`). Con eso el recuento baja de `total=648` a
+  **`total=320`**.
+- Lectura: de las 320 restantes, la mayoría son variantes de carga/almacén de
+  media precisión o con condición (`vldr/vstr.16`, `vstrle`, `vldrne`…),
+  `VLDM/VSTM` de varios registros (revertido a propósito: rompe la v1.3) y
+  ruido de datos decodificados como código en el barrido lineal. Ninguna se
+  ejecuta en este IPA (`IOS_DEBUG_COPROC` = 0 en 30 M pasos).
+- Verificación: `go build ./...` ok; `go test ./cpu` ok en la ejecución previa.
+- Estado: HECHO el recuento. El modelado NEON/VFP restante es bajo riesgo/valor
+  nulo para este IPA.

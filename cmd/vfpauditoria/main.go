@@ -23,7 +23,11 @@ func main() {
 	ruta := flag.String("f", "", "fichero de palabras (word modo texto)")
 	filtro := flag.String("filtro", "", "subcadena que debe aparecer en el texto de capstone")
 	todo := flag.Bool("todo", false, "listar todas las palabras, no sólo las que caen en coprocesador")
+	doble := flag.Bool("doble", false, "activar VLDR/VSTR de precisión doble (IOS_VFP_DOUBLE=1)")
 	flag.Parse()
+	if *doble {
+		cpu.ActivarVFPDoble()
+	}
 	if *ruta == "" {
 		fmt.Fprintln(os.Stderr, "uso: vfpauditoria -f vfp_words.txt [-filtro vhadd] [-todo]")
 		os.Exit(2)

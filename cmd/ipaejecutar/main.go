@@ -422,6 +422,18 @@ func main() {
 		fmt.Fprintln(os.Stderr, "reiniciar:", err)
 		os.Exit(1)
 	}
+	// Perfil de dispositivo: por defecto el lienzo de 320x480; IOS_PERFIL
+	// permite emular iPhone o iPad. La detección automática por
+	// UIDeviceFamily del Info.plist queda como siguiente paso (el parser de
+	// bplist aún no lee arrays).
+	switch os.Getenv("IOS_PERFIL") {
+	case "ipad":
+		m.HLE.ConfigurarPantalla(768, 1024)
+	case "ipad-horizontal":
+		m.HLE.ConfigurarPantalla(1024, 768)
+	case "iphone":
+		m.HLE.ConfigurarPantalla(320, 480)
+	}
 	if s := os.Getenv("IOS_ESCRIBE"); s != "" {
 		var dir uint32
 		var val uint32

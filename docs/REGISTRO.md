@@ -12875,3 +12875,12 @@
   este IPA de iPad el tamaño real sería 768×1024 (o 1024×768). Cambiarlo es
   una decisión de perfil de dispositivo, no una corrección automática.
 - Estado: HECHO el diagnóstico y la publicación fiel; el perfil queda a decisión.
+
+### 2026-12-09 07:20: perfil de dispositivo conmutable (IOS_PERFIL)
+- Objetivo: que el emulador pueda cambiar entre tamaños de dispositivo por decisión del usuario y, en el futuro, por lo que declare el juego.
+- Hecho: `EstadoHLE.ConfigurarPantalla(ancho, alto)` fija lienzo, viewport forzado y tamaño publicado al ES1Renderer; el arnés lo aplica tras `m.Reiniciar()` (antes lo pisaba el reinicio) con `IOS_PERFIL=iphone|ipad|ipad-horizontal` (320×480, 768×1024, 1024×768).
+- Medido: `IOS_PERFIL=ipad` → `PANTALLA ... viewport=768x1024`; sin variable → 320×480. La traza del iPad por defecto no cambia.
+- Prueba: `maquina/pantalla_test.go` (el perfil manda sobre glViewport posterior y se ignoran tamaños inválidos).
+- Pendiente: detección automática por `UIDeviceFamily` del Info.plist (el parser de bplist aún no lee arrays) y exponer el perfil en el motor web.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: HECHO el cambio manual; la automática queda como siguiente paso.

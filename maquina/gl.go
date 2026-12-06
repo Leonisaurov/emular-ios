@@ -194,6 +194,16 @@ func (e *EstadoHLE) hashLimpio() uint64 {
 	return e.hashLimpioValor
 }
 
+// ConfigurarPantalla fija el perfil de dispositivo: tamaño del lienzo y
+// viewport forzado (el que la app pida se sustituye por este).
+func (e *EstadoHLE) ConfigurarPantalla(ancho, alto uint32) {
+	if ancho == 0 || alto == 0 || ancho > 4096 || alto > 4096 {
+		return
+	}
+	e.AnchoDispositivo, e.AltoDispositivo = ancho, alto
+	e.glViewport(0, 0, ancho, alto)
+}
+
 func (e *EstadoHLE) glViewport(x, y, ancho, alto uint32) {
 	if ancho == 0 || alto == 0 || ancho > 4096 || alto > 4096 {
 		return

@@ -11457,3 +11457,21 @@
 - Estado: HECHO el rastreo. Siguiente vía concreta: ver por qué la app calcula 0
   (qué campo del layer/vista lee) para que el viewport sea el real, y volver a
   la jugabilidad del nivel 0.
+
+### 2026-12-07 13:10 — level_handler: 8 llamadas a level_end_check y _currentlevel ya coincide
+- Objetivo: determinar qué campo decide glViewport (hecho: la app pide 0×0) y si
+  level_end_check puede dispararse en el nivel 0.
+- Hecho 1: desensamblado de `level_handler` (0x6CEBC..0x6E0A6): contiene **8
+  llamadas** a `level_end_check` (0x6D420, 0x6D648, 0x6D776, 0x6D8F0, 0x6DA66,
+  0x6DD5E, 0x6DF28, 0x6E09A), cada una tras `bl 0x2ea50` (init de un objeto) y
+  `bl 0x6b4e4`. El primer guard compara `_currentlevel` (0x8FF00) con
+  `0x75B44` (`ldr r2,[r6]; cmp r2,r3; bne 0x6D304`).
+- Hecho 2: a 20 M pasos en el iPad, `_currentlevel = 0x75B44`, `level_loaded=1`,
+  `nextlevel=469996`: el guard de la igualdad **sí se cumple** en ese momento,
+  y sin embargo `level_end_check` no se ha llamado en 40 M pasos, así que hay
+  otro salto anterior que lo evita.
+- Comando: desensamblado con capstone (skipdata) del slice armv7;
+  `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1 IOS_RELOJ=1
+  IOS_VFP_DOUBLE=1 ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 20000000`.
+- Estado: PENDIENTE. Siguiente vía concreta: registrar los PC ejecutados dentro
+  de level_handler en una invocación y ver dónde sale antes de las 8 llamadas.

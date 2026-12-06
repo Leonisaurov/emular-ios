@@ -1846,6 +1846,10 @@ func main() {
 	fmt.Printf("CICLO %v eventosBucle=%d\n", m.HLE.Ciclo, m.HLE.EventosBucle)
 	fmt.Printf("PANTALLA frame=%dx%d viewport=%dx%d\n",
 		m.HLE.FrameAncho, m.HLE.FrameAlto, m.HLE.Ancho, m.HLE.Alto)
+	if esIPadEnResumen(m) {
+		fmt.Printf("NIVEL currentlevel=0x%X level_loaded=%d nextlevel=%d\n",
+			m.Memoria.Leer32(0x8FF00), m.Memoria.Leer32(0x8FEC0), m.Memoria.Leer32(0x8FF04))
+	}
 	fmt.Printf("PARTIDA aff4c=%d aff70=%d affe0=%d tiempo=%d\n",
 		m.Memoria.Leer32(0xAFF4C), m.Memoria.Leer32(0xAFF70), m.Memoria.Leer32(0xAFFE0), m.Memoria.Leer32(0xAFFBC))
 	fmt.Printf("ACEL eventoscb=%d bucle=%d temporizador=%q\n", m.HLE.EventosAcel, m.HLE.EventosBucle, m.HLE.Temporizador)
@@ -1892,6 +1896,13 @@ func main() {
 		return
 	}
 	fmt.Println("resultado=en-ejecucion")
+}
+
+// esIPadEnResumen detecta la build iPad por una firma de código ya usada en
+// CuerpoBola, para no leer globals de la v1.3 en la build equivocada.
+func esIPadEnResumen(m *maquina.Maquina) bool {
+	return m.Memoria.Tamano() > 0x90000+4 &&
+		m.Memoria.Leer32(0x81B44) == 0x819A0 && m.Memoria.Leer32(0x82094) == 0x24
 }
 
 func simboloCercano(simbolos map[string]uint32, pc uint32) string {

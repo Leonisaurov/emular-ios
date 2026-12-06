@@ -11573,3 +11573,24 @@
 - Estado: HECHO el criterio y la auditoría. Modelar las 683 formas estáticas
   restantes equivaldría a completar NEON entero, fuera del alcance del
   objetivo medible de este IPA.
+
+### 2026-12-07 16:30 — Perfil tras las correcciones: el banco VFP ya no es coste relevante
+- Objetivo: retomar la optimización del banco VFP (la copia de 256 B por
+  llamada) sin perder los 64 registros.
+- Hecho: nuevo perfil de CPU (`IOS_CPU_PROFILE`, 10 M pasos del iPad con
+  banderas de partida, pprof sobre `ipaejecutar.bx`): `total 540 ms`,
+  `main.main 160 ms flat (29,6 %)`, `cpu.Paso 110 ms (20,4 %)`,
+  `maquina.Paso 40 ms (7,4 %)`, `runtime.memmove 20 ms (3,7 %)` y
+  `comprobarRango(+Memoria) 40 ms`. El `os.Getenv` que antes dominaba (36 %)
+  ya no aparece.
+- Lectura: el coste máximo atribuible a las copias del banco VFP (memmove
+  incluye todas las copias) es ~3,7 % y está mezclado con otras; el peso
+  restante está en el propio arnés (`main.main`) y en el intérprete. No hay
+  ganancia significativa que perseguir en la copia del banco sin cirugía
+  arriesgada, así que no se cambia nada.
+- Comando: `env IOS_CPU_PROFILE=cpu2.prof IOS_WELCOME=1 IOS_RELOJ=1
+  IOS_VFP_DOUBLE=1 ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa
+  10000000`; `go tool pprof -top ./build/ipaejecutar.bx cpu2.prof`.
+- Estado: HECHO (medido y sin cambios). Siguiente vía concreta si se quiere
+  más rendimiento: reducir el trabajo por paso del arnés (`main.main`, 30 %),
+  que no forma parte del emulador.

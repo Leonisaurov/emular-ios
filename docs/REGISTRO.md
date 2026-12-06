@@ -42,23 +42,24 @@
   SaltoSVC → cpu aplica` sí se ejecuta en wasm (el filtro del script CDP
   descartaba los mensajes); y `ES1Renderer render` sí arranca, llega hasta
   0x625E. Cada corrección está registrada en una entrada al final.
-- **Frente abierto**: en wasm el evento `drawView:` cierra y restaura su
-  marco poco después de entrar en `ES1Renderer render` (PC 0x6254→0x625E),
-  por lo que no se alcanzan `templateRender` (0x6EE24) ni
-  `sio2ResourceRender` (0x67A25). En nativo, además, `SIO2window+0x30`
-  tiene 7 `vldr` y 0 `vstr` en ninguna build, así que el delta de tiempo
-  no se inicializa. Siguiente vía autorizada: guard condicionado al iPad
-  en la restauración de eventos (`FinalizarEvento`, `maquina.go:532`),
-  sin tocar la v1.3.
-- **Rama / commit**: `main`, HEAD `355705f`; el wasm servido se reconstruye
-  limpio tras cada diagnóstico (`df5fb0d`). Sigue sin tocarse ni
-  commitearse el cambio ajeno en `scripts/servir.py`.
+- **Frente abierto**: la componente Y del transform de la bola del iPad
+  diverge en partida (`2e17` a 16,6 M, `4e19` a 19 M) y `loc` coincide con
+  el origen del `btTransform`, así que la lectura es correcta y el fallo
+  está en la física/VFP. Primera escritura enorme en rb+0x34 en el paso
+  16592894 (0x2EF62) y primera velocidad Y enorme en 16467968 (0x2EBCE).
+  Los valores VFP grandes de la cámara (2e21, 9.4e13, Inf) también aparecen
+  en la v1.3 con el mismo reloj y no son la causa. Siguiente vía: fuzzing
+  diferencial del banco VFP contra aritmética Go de referencia.
+- **Rama / commit**: `main`, HEAD `04715af` (VFP escalar N/M/D corregido con
+  pruebas; A/B del arnés v1.3 idéntico: `88426/0x83AEC5A9153B07FB`). Nota:
+  el valor canónico documentado `42038/0x929D18E4F0C0285` no se reproduce
+  en el HEAD actual con el arnés por defecto; queda como pregunta abierta.
 - **Servidor / verificaciones**: `http://127.0.0.1:8766/` responde 200.
-  `go test -p 1 ./...` → ok en 7 paquetes. Gates v1.3: `cdp-check` y
-  `engine-check` ok; `cdp-web-check` con `trama=0D3BCE9C11703DDD`;
-  `cdp-hud-check` (`version=57`, `metaPx=885`) y `cdp-ui-draw`
-  (`toqueEntregado=true`) ok. No se afirma fidelidad gráfica del IPA
-  nuevo por los gates verdes de la v1.3.
+  `go test -p 1 ./...` → ok en todos los paquetes. Gates v1.3:
+  `cdp-check` ok, `engine-check` ok y `cdp-web-check` ok (19507 px,
+  `trama=64EC8A716187775E`; el valor varía entre ejecuciones web).
+  No se afirma fidelidad gráfica del IPA nuevo por los gates verdes de
+  la v1.3.
 - **Histórico de optimización**: **27×** frente al perfil inicial a 30 M
   (54,74 s → 2,03 s de CPU) y **2,64×** frente al inicio de esta sesión
   (5,36 s), con PNG del framebuffer **bit a bit idéntico**

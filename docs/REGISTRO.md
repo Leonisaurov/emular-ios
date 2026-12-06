@@ -13186,3 +13186,22 @@
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: HECHO la corrección de la herramienta; el resto requiere referencia
   del dispositivo.
+
+### 2026-12-09 18:40: VBIC del listado no es resoluble y menu_handler no tiene invocación estática
+- Objetivo: resolver la forma VBIC restante y rastrear la invocación de
+  `menu_handler`.
+- Hecho 1 (VBIC): la palabra guardada no corresponde al texto de capstone:
+  `0x837FF2C2` decodifica como `cmnhi pc,#0x2000000c` y `0xF2C27F83` no
+  decodifica; barriendo cmode 13/15 con los bits 5 y 6 en todas sus
+  combinaciones no aparece ningún `vbic` en capstone. Es una línea
+  inconsistente del listado, no una instrucción válida que modelar.
+- Hecho 2 (menu_handler): las únicas apariciones del IMP 0x43DC en el binario
+  son entradas nlist de la tabla de símbolos en __LINKEDIT; el selref
+  0x81C88 no tiene ninguna referencia de código ni de datos; el NIB y los
+  recursos de nivel no nombran `menu_handler`, `setup_buttons` ni
+  `menu_button`. No existe invocación estática: o es dinámica (invisible al
+  análisis) o es código muerto en esta build.
+- Conclusión: con la evidencia disponible no se puede desbloquear el flujo de
+  niveles; hace falta una referencia del dispositivo (captura del menú real).
+- Verificación: `go test -p 1 ./...` ok (sin cambios de código).
+- Estado: BLOQUEADO por referencia externa.

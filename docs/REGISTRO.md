@@ -10369,3 +10369,32 @@
   `sp+0xB4+0xC` (z del primer punto, `-A2-sep`) en el desensamblado a partir
   del bloque 0x1048A, localizar la instrucción que niega `A2` y corregir esa
   rama o el mapeo VFP que la alimenta.
+
+### 2026-12-06 10:10 — dBoxBox2: el polígono de contacto es la cara de la bola con y,z reflejados
+- Objetivo: localizar la instrucción que niega A2 en los puntos de contacto.
+- Hecho: con el watch dinámico sobre `sp_final+0xBC` y `+0x194`
+  (`IOS_WATCH_DINAMICA_OFF`) se ve que esos huecos los rellenan bucles de
+  `_memcpy` (0x114D4, 0x114F8) desde otros buffers; el valor erróneo se
+  calcula antes y se copia varias veces, así que un watch de un solo hueco no
+  alcanza al escritor original.
+- Lectura completa del marco al final de la llamada bola/suelo: los cuatro
+  puntos de `sp+0xB4..0xE0` forman un cuadrado de 4.296×4.296 (la cara de la
+  bola) centrado en `(p0, -p1, -(A2-1.1795)) = (42.410, -15.858, -5.2635)`.
+  El centro correcto sería `(p0, p1, +A2) = (42.410, 15.858, 6.443)` con la
+  corrección de penetración. Es decir, la y y la z salen reflejadas
+  (equivalente a aplicar `diag(1,-1,-1)`, una rotación de 180° sobre x).
+  El punto de mundo entregado a `addContactPoint` es
+  `(85.4592,-33.52,-6.4945)` y coincide con `p1 + polígono` **sin** aplicar
+  `R1=diag(-1,1,1)` (medido: `p1 + R1*(-39.966,-17.662,-5.2635)`).
+- Por tanto el defecto está en la transformación de los puntos con `R1`
+  (se aplica un número par de veces / con signos invertidos), no en la
+  selección de eje ni en la separación, que se midieron correctas.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_WATCH_DINAMICA=1
+  IOS_WATCH_DINAMICA_OFF=0xBC ./build/ipaejecutar.bx
+  web/ipa-ref/mm3freeipad.ipa 18000000` (y `OFF=0x194`).
+- Estado: PENDIENTE. Siguiente vía concreta: en el tramo 0x113E8..0x1164E
+  (construcción de los cuatro puntos y su paso a `addContactPoint`), seguir
+  las tres filas de `R1` (`sp+0x254` y alrededores) y las instrucciones
+  `vadd/vsub/vmul` que forman `pos`, comparando cada resultado con
+  `p1 + R1 * punto_local` hasta encontrar la que no aplica `R1`.

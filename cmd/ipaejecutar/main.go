@@ -56,14 +56,15 @@ var (
 	bolaXformPaso    int
 	bolaTraceCada    int
 	breakGrande      bool
-	cercaActiva      = os.Getenv("IOS_DUMP_NEAR") != ""
-	cajaActiva       = os.Getenv("IOS_DUMP_CAJA") != ""
-	convexaActiva    = os.Getenv("IOS_DUMP_CONVEXA") != ""
-	esferaActiva     = os.Getenv("IOS_DUMP_ESFERA") != ""
-	manifoldActivo   = os.Getenv("IOS_DUMP_MANIFOLD") != ""
-	box2Activo       = os.Getenv("IOS_DUMP_BOX2") != ""
-	box2Pila         = os.Getenv("IOS_DUMP_BOX2PILA") != ""
-	watchDinamica    = os.Getenv("IOS_WATCH_DINAMICA") != ""
+	cercaActiva             = os.Getenv("IOS_DUMP_NEAR") != ""
+	cajaActiva              = os.Getenv("IOS_DUMP_CAJA") != ""
+	convexaActiva           = os.Getenv("IOS_DUMP_CONVEXA") != ""
+	esferaActiva            = os.Getenv("IOS_DUMP_ESFERA") != ""
+	manifoldActivo          = os.Getenv("IOS_DUMP_MANIFOLD") != ""
+	box2Activo              = os.Getenv("IOS_DUMP_BOX2") != ""
+	box2Pila                = os.Getenv("IOS_DUMP_BOX2PILA") != ""
+	watchDinamica           = os.Getenv("IOS_WATCH_DINAMICA") != ""
+	watchDinamicaOff uint32 = 0x1E4
 	watchArmada      bool
 	signoActivo      = os.Getenv("IOS_DUMP_SIGNO") != ""
 	signoVistos      int
@@ -104,6 +105,11 @@ var (
 )
 
 func init() {
+	if s := os.Getenv("IOS_WATCH_DINAMICA_OFF"); s != "" {
+		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
+			watchDinamicaOff = uint32(v)
+		}
+	}
 	if s := os.Getenv("IOS_BOLA_XFORM"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
 			bolaXformPaso = n
@@ -440,12 +446,13 @@ func main() {
 			}
 		}
 		if watchDinamica && pc == 0x101F8 && !watchArmada {
-			// Arma el watch sobre sp_final+0x1E4 (pos del contacto) en la
-			// llamada de la bola, cuando ya se conoce el marco.
+			// Arma el watch sobre sp_final+offset en la llamada de la bola,
+			// cuando ya se conoce el marco. El offset se elige con
+			// IOS_WATCH_DINAMICA_OFF (por defecto 0x1E4, pos del contacto).
 			f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
 			s2 := m.Memoria.Leer32(m.Registros.R[13] + 4)
 			if f(s2) == 4.2960005 {
-				dirVigilada = m.Registros.R[13] - 0x30C + 0x1E4
+				dirVigilada = m.Registros.R[13] - 0x30C + watchDinamicaOff
 				valorVigilado = m.Memoria.Leer32(dirVigilada)
 				watchArmada = true
 				fmt.Printf("WATCHARM dir=0x%X valor=0x%X\n", dirVigilada, valorVigilado)

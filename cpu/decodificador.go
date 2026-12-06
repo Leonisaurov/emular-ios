@@ -1006,10 +1006,41 @@ func decodificarThumb(palabra uint32) Instruccion {
 		}
 	}
 
+	// NEON en Thumb: la codificación es la de A32 con el campo de condición
+	// plegado (h1 = 1110 1111 …). Se reconstruye la palabra A32 equivalente y
+	// se reutiliza decodificarNEONA32, de modo que todas las familias
+	// modeladas en A32 valen también en Thumb. Si no casa, se sigue con las
+	// reglas específicas de abajo.
+	if primera&0xFF00 == 0xEF00 {
+		a32 := uint32(0xF0000000) | uint32(primera&0x0FFF)<<16 | uint32(segunda)
+		if instr, ok := decodificarNEONA32(a32); ok {
+			instr.Tamano = 4
+			instr.SegundoHalfword = true
+			return instr
+		}
+	}
+
 	// Aritmética vectorial NEON de 3 registros sobre f32 (dos carriles):
 	// 0xEF0x + opcode 0xD = vadd.f32, 0xEF2x = vsub.f32,
 	// 0xFF0x = vmul.f32. Es la forma que sio2Perspective usa para la
 	// matriz de cámara. Los índices VF son el doble del registro d.
+	// NEON en Thumb (h1 = 1110 1111 …): se reordena a la palabra A32
+	// equivalente (1111 0010 …) y se reutiliza decodificarNEONA32, de modo que
+	// todas las familias modeladas en A32 valen también aquí. Si no casa, se
+	// sigue con las reglas específicas de abajo.
+	if primera&0xFF00 == 0xEF00 {
+		a32 := uint32(0xF2000000) |
+			uint32(primera&0xF)<<16 |
+			uint32((primera>>4)&3)<<20 |
+			uint32((primera>>6)&1)<<22 |
+			uint32((segunda>>12)&0xF)<<12 |
+			uint32(segunda&0x0FFF)
+		if instr, ok := decodificarNEONA32(a32); ok {
+			instr.Tamano = 4
+			instr.SegundoHalfword = true
+			return instr
+		}
+	}
 	if ((primera&0xFF00 == 0xEF00) || (primera&0xFF00 == 0xFF00)) &&
 		(segunda>>8)&0xF == 0xD {
 		sz := (uint32(primera) >> 4) & 0x3

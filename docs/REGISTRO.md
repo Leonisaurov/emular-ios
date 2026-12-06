@@ -12330,3 +12330,20 @@
 - Verificación: `go test ./cpu` ok; árbol limpio.
 - Estado: PENDIENTE de método: hace falta que la auditoría liste las palabras,
   no sólo cuente familias.
+
+### 2026-12-08 15:00: NEON en Thumb enruta por el decodificador A32 (vhadd Thumb a 0)
+- Objetivo: que la auditoría liste las palabras concretas y verificar las formas vhadd/q.
+- Hecho 1: nueva herramienta `cmd/vfpauditoria` (lista palabras, no familias). Con
+  `-filtro vhadd` mostró que las 15 restantes eran **Thumb** (p. ej.
+  `EF000007 thumb vhadd.s8 d0,d0,d7`), no A32.
+- Hecho 2: la codificación NEON de Thumb es la de A32 con los campos
+  reordenados. Se añadió en `decodificarThumb` la reconstrucción de la palabra
+  A32 equivalente (`0xF2000000 | Vn<<16 | ss<<20 | D<<22 | Vd<<12 | h2[11:0]`)
+  y se reutiliza `decodificarNEONA32`; si no casa, se mantiene la regla
+  específica anterior. Con ello la auditoría de `vhadd` pasa a `total=0` y
+  todas las familias modeladas en A32 quedan disponibles también en Thumb.
+- Sin regresión medido: la traza de la bola del iPad a 18 M es idéntica a la
+  referencia (`rb=3.1440082,-0.008625875,6.4162827 v=63.943764,-0.19147904,
+  0.9646593`); `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

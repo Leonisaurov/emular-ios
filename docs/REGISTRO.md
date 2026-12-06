@@ -283,6 +283,11 @@
   `VEXT` (D/Q y Thumb, cuyo enrutado perdía el bit 23). Traza del iPad y gates
   CDP idénticos.
 
+- **Actualización 2026-12-08 (VLDM/VSTM)**: transferencias múltiples completas
+  (IA/DB, banco S y D, writeback), con el solape `VLDR/VSTR` resuelto: sin eso
+  la v1.3 dejaba de dibujar. Auditoría 195 → 186; gates y traza del iPad en
+  verde.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -12572,4 +12577,31 @@
 - Sin regresión: traza `BXT` y framebuffer final idénticos
   (`pixeles=80283 trama=0x571FBEDFF6649D35`); `go test -p 1 ./...` ok;
   `make build-js`; `engine-check` `"ok": true`; `cdp-web-check` `"ok": true`.
+- Estado: HECHO.
+
+### 2026-12-08 23:10: VLDM/VSTM completos (IA/DB, banco S y D) sin romper la v1.3
+- Objetivo: modelar VLDM/VSTM de varios registros con semántica correcta de
+  modos, writeback y banco D.
+- Hecho: regla general para p10/p11 con `imm8` contado en **palabras** de 32
+  bits (0 = 32; en doble son imm8/2 registros d), primer registro
+  `Sd=Vd*2+D` en simple o `Dd=D:Vd` en doble, modos IA (`P=0,U=1`) y DB
+  (`P=1,U=0`), writeback de `imm8*4` bytes y comprobación de que la lista cabe
+  en el banco (s0-s31 / d0-d31). El ejecutor transfiere palabras, así que el
+  mismo bucle sirve para ambos bancos.
+- Causa del fallo anterior (evidencia): `0xED037A04` casaba como
+  `VSTMDB r3, {s?}` con n=4, pero capstone y el código que la rodea
+  (`vldr s14; ...; vstr s14,[r3,#-0x10]`) dicen que es **VSTR**: en DB sin W ni
+  L el patrón se solapa con VLDR/VSTR. Ahora ese caso prefiere VLDR/VSTR; IA
+  (P=0) nunca se solapa.
+- Pruebas (`cpu/vfp_multiple_test.go`, palabras verificadas con capstone):
+  `vldmia r0!,{s2-s5}`, `vldmia r0,{s0-s3}`, `vldmia r0!,{d16}` (r0+=8),
+  `vldmdb r0!,{s2-s5}`, `vstmia r0!,{s0-s3}`, `vstmdb r0!,{s0-s3}` y
+  `vstmia r0,{d0,d1}`.
+- v1.3: con la regla completa el gate pasaba a `ok=false` (`pixeles=0`); con
+  el solape resuelto vuelve a `"ok": true` (`pixeles=88426`). La traza VLDM de
+  la v1.3 (12 M pasos) solo muestra las mismas formas `n=1, W` de antes.
+- Auditoría: `total=195` → **`total=186`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true`; traza `BXT` y framebuffer del
+  iPad idénticos (`pixeles=80283 trama=0x571FBEDFF6649D35`).
 - Estado: HECHO.

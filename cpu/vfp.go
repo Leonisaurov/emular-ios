@@ -71,6 +71,10 @@ var vfpDoble = os.Getenv("IOS_VFP_DOUBLE") == "1"
 // punto se construye con el registro VFP anterior.
 var vfpMultiple = os.Getenv("IOS_VFP_MULT") != "0"
 
+// depurarVLDM traza las transferencias múltiples ejecutadas para distinguir
+// las reales de las palabras de datos decodificadas como VLDM/VSTM.
+var depurarVLDM = os.Getenv("IOS_DUMP_VLDM") != ""
+
 // ActivarVFPDoble habilita la ruta doble de VFP para la build web, donde no
 // hay variables de entorno. Sin ella la bola del IPA queda fija en (0,0,16.5)
 // aunque el intérprete avance; con ella el framebuffer canónico se conserva.
@@ -526,24 +530,45 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	// VLDM/VSTM (VFP, coprocesador 10/11): `vldmia r3!, {s12}` aparece en el
 	// detector box-box de Bullet al copiar vectores. Sin ella el registro VFP
 	// conserva el valor anterior y el punto de contacto sale desplazado.
+	// Sólo son VLDM/VSTM los modos IA (P=U=1) y DB (P=U=0): las formas IB/DA
+	// de LDC/STC no son transferencias múltiples de VFP y se dejan como
+	// coprocesador observado (ejecutarlas corrompía la carga de la v1.3).
 	if vfpMultiple && palabra&0x0E000000 == 0x0C000000 && (palabra>>9)&0x7 == 0x5 && (palabra>>28) != 0xF {
 		sz := (palabra >> 8) & 1
-		n := uint32(palabra & 0xFF)
-		// Sólo la forma que usa btBoxBoxDetector: una palabra `s` con writeback.
-		// El resto de LDC/STC de p10/p11 sigue tratándose como observado (NOP):
-		// ejecutarlos como VFP corrompía el retorno en sio2ActionLoad.
-		if sz == 0 && n == 1 && palabra&(1<<21) != 0 {
-			op := int(vfpCargarMultiple)
-			if palabra&(1<<20) == 0 {
-				op = vfpGuardarMultiple
+		p := (palabra >> 24) & 1
+		u := (palabra >> 23) & 1
+		// IA es P=0,U=1 y DB P=1,U=0 (igual que LDM/STM). En DB sin
+		// writeback ni carga el patrón coincide con VLDR/VSTR (p. ej.
+		// 0xED037A04 es `vstr s14,[r3,#-0x10]`), así que se prefiere VLDR/VSTR.
+		if p != u && (p == 0 || palabra&(1<<21) != 0 || palabra&(1<<20) != 0) {
+			// imm8 cuenta palabras de 32 bits (0 = 32): en simple son
+			// registros s y en doble la mitad (imm8/2 registros d).
+			n := uint32(palabra & 0xFF)
+			if n == 0 {
+				n = 32
 			}
-			rm := uint8(0)
-			if palabra&(1<<23) != 0 {
-				rm |= 1 // U: suma al avanzar
+			vd := uint8((palabra >> 12) & 0xF)
+			d := uint8((palabra >> 22) & 1)
+			inicio := vd*2 + d
+			cabe := uint32(inicio)+n <= 32
+			if sz == 1 {
+				inicio = d<<5 | vd<<1
+				cabe = n%2 == 0 && uint32(inicio)+n <= 64
 			}
-			rm |= 2 // W: writeback
-			inicio := uint8(((palabra >> 12) & 0xF) * 2)
-			return nueva(op, inicio, uint8((palabra>>16)&0xF), rm, 0, 1)
+			if cabe {
+				op := int(vfpCargarMultiple)
+				if palabra&(1<<20) == 0 {
+					op = vfpGuardarMultiple
+				}
+				rm := uint8(0)
+				if u != 0 {
+					rm |= 1 // U: suma al avanzar
+				}
+				if palabra&(1<<21) != 0 {
+					rm |= 2 // W: writeback
+				}
+				return nueva(op, inicio, uint8((palabra>>16)&0xF), rm, 0, n)
+			}
 		}
 	}
 	// VLDR/VSTR dD, [rN, #off]: la forma doble tiene bits[11:8]=0xB.
@@ -1325,13 +1350,21 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 			i.Memoria.Escribir32(dir+4, i.VF[sd+1])
 		}
 	case vfpCargarMultiple, vfpGuardarMultiple:
+		// n es el número de palabras de 32 bits transferidas (en doble, dos
+		// por registro d). El banco VFP ya está en palabras.
 		base := i.Registros.R[instr.Rn]
 		n := uint32(instr.Desplazamiento)
+		total := n * 4
 		inc := instr.Rm&1 != 0
 		escribir := instr.Inmediato == vfpGuardarMultiple
+		if depurarVLDM {
+			fmt.Fprintf(os.Stderr, "VLDM pc=0x%X palabra=0x%08X rn=%d base=0x%X n=%d inc=%v escribir=%v w=%v\n",
+				i.Registros.R[15], i.Memoria.Leer32(i.Registros.R[15]), instr.Rn, base, n, inc,
+				escribir, instr.Rm&2 != 0)
+		}
 		dir := base
 		if !inc {
-			dir = base - n*4
+			dir = base - total
 		}
 		for k := uint32(0); k < n; k++ {
 			if err := i.comprobarRango(dir+4*k, 4, "vfp-memoria-multiple"); err != nil {
@@ -1345,7 +1378,7 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 		}
 		if instr.Rm&2 != 0 {
 			if inc {
-				i.Registros.R[instr.Rn] = base + n*4
+				i.Registros.R[instr.Rn] = base + total
 			} else {
 				i.Registros.R[instr.Rn] = dir
 			}

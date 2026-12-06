@@ -155,6 +155,8 @@ const (
 	vfpMinSinSignoVector
 	vfpRestaSaturadaVector
 	vfpAcumulaDiferenciaAbsolutaVector
+	vfpMaxParVector
+	vfpMinParVector
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -730,6 +732,22 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		if instr.Rd+1 < uint8(len(i.VF)) {
 			i.VF[instr.Rd+1] = uint32(res >> 32)
 		}
+	case vfpMaxParVector, vfpMinParVector:
+		// Par a par: D[0] = op(N[0],N[1]); D[1] = op(M[0],M[1]).
+		for carril := uint8(0); carril < 2; carril++ {
+			base := instr.Rn
+			if carril == 1 {
+				base = instr.Rm
+			}
+			a, b := valor(base), valor(base+1)
+			var r float32
+			if instr.Inmediato == vfpMaxParVector {
+				r = float32(math.Max(float64(a), float64(b)))
+			} else {
+				r = float32(math.Min(float64(a), float64(b)))
+			}
+			guardar(instr.Rd+carril, r)
+		}
 	case vfpMaxFloatVector, vfpMinFloatVector:
 		for lane := uint8(0); lane < 2; lane++ {
 			a, b := valor(instr.Rn+lane), valor(instr.Rm+lane)
@@ -1164,6 +1182,13 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		instr, ok := nueva(op)
 		instr.Ancho = uint8(1 << tamano)
 		return instr, ok
+	case palabra&0xFFB00F50 == 0xF3000F00, palabra&0xFFB00F50 == 0xF3200F00:
+		// vpmax/vpmin.f32: máximo/mínimo por pares dentro de cada operando.
+		op := vfpMaxParVector
+		if palabra&0xFFB00F50 == 0xF3200F00 {
+			op = vfpMinParVector
+		}
+		return nueva(op)
 	case palabra&0xFFB00F10 == 0xF2200D00:
 		// vsub.f32: misma familia que vadd.f32 con el bit 21.
 		return nueva(vfpRestaVector)

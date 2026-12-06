@@ -11788,3 +11788,22 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-07 23:00: NEON A32 vpmax/vpmin.f32 y A/B de rendimiento repetido
+- Objetivo: re-ejecutar tests y gates, repetir el A/B interleado y seguir con
+  el modelado NEON A32 verificable.
+- Hecho 1 (A/B interleado, 3 pares, 10 M pasos, banderas de partida, mismo
+  perfil `tcr`, tiempo de usuario): `ipaejecutar.preopt` (antes de la caché de
+  tamaño de memoria y de los últimos NEON) `0.62, 0.56, 0.62` (mediana 0.62);
+  actual `0.56, 0.54, 0.56` (mediana 0.56): ≈10 % menos, sin regresión por las
+  formas NEON añadidas. Frente al inicio de la sesión (mediana 0.87) el
+  acumulado es ≈36 %.
+- Hecho 2: `vpmax.f32` (0xF3400F00) con máscara 0xFFB00F50/0xF3000F00 y
+  `vpmin.f32` (bit 21: 0xF3200F00), implementadas como `vfpMaxParVector`/
+  `vfpMinParVector` (D[0] = op(N[0],N[1]); D[1] = op(M[0],M[1])).
+- Pruebas (`TestNEONA32ParMaxMin`): con d0 = (1,5) y d1 = (-2,9),
+  `vpmax.f32 d16,d0,d1` → (5,9) y `vpmin.f32` → (1,-2). Una expectativa
+  inicial era incorrecta (la instrucción base usaba d0 en ambos operandos).
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

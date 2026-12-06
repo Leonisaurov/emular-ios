@@ -340,3 +340,32 @@ func TestNEONA32VabaQsubSMinU(t *testing.T) {
 		t.Fatalf("vmin.u8 = 0x%08X, esperado 0x8001", i.VF[40])
 	}
 }
+
+// vpmax/vpmin.f32 (NEON A32), verificados con capstone:
+// 0xF3400F01 vpmax.f32 d16,d0,d1; 0xF3600F01 vpmin.f32 d16,d0,d1.
+func TestNEONA32ParMaxMin(t *testing.T) {
+	ejecutar := func(palabra uint32, vf map[uint8]uint32) *Interpretador {
+		t.Helper()
+		eventos := &core.RegistroEventos{}
+		memoria := core.NuevaMemoriaPlana(0x10, eventos)
+		memoria.Escribir32(0, palabra)
+		i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+		for reg, b := range vf {
+			i.VF[reg] = b
+		}
+		if err := i.Paso(); err != nil {
+			t.Fatalf("0x%08X: %v", palabra, err)
+		}
+		return i
+	}
+	d0 := map[uint8]uint32{0: math.Float32bits(1), 1: math.Float32bits(5),
+		2: math.Float32bits(-2), 3: math.Float32bits(9)}
+	i := ejecutar(0xF3400F01, d0)
+	if a, b := math.Float32frombits(i.VF[32]), math.Float32frombits(i.VF[33]); a != 5 || b != 9 {
+		t.Fatalf("vpmax.f32 = %v,%v, esperado 5,9", a, b)
+	}
+	i = ejecutar(0xF3600F01, d0)
+	if a, b := math.Float32frombits(i.VF[32]), math.Float32frombits(i.VF[33]); a != 1 || b != -2 {
+		t.Fatalf("vpmin.f32 = %v,%v, esperado 1,-2", a, b)
+	}
+}

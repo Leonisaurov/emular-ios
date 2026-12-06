@@ -11681,3 +11681,22 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-07 19:50: la app no lee el nivel de NSUserDefaults (sólo "music_off")
+- Objetivo: alcanzar los niveles 1-8 o documentar la jugabilidad completa como
+  bloqueo.
+- Hecho: con la traza de defaults (`IOS_DEBUG_ACEL=1`) en 2 M pasos del iPad,
+  la única clave leída por `integerForKey:` es `"music_off"` (valor 0). No hay
+  clave de nivel que se pueda precargar para forzar un nivel, y los botones
+  del menú (`_menu_button1..7`) valen 0.
+- Conclusión: los niveles 1-8 no son alcanzables en la emulación actual:
+  no hay menú ni ajuste guardado que los seleccione, y el nivel 0 no ejecuta
+  `level_end_check` por diseño (`_currentlevel = "level0"` frente a la tabla
+  `"level1".."level8"`). La jugabilidad completa queda **bloqueada sin una
+  referencia del juego o del dispositivo**.
+- Comando: `tcr ... env IOS_WELCOME=1 IOS_RELOJ=1 IOS_VFP_DOUBLE=1
+  IOS_DEBUG_ACEL=1 ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa
+  2000000`.
+- Estado: BLOQUEADO documentado. Lo demás del objetivo (emulación del nivel,
+  física, render, ISA, rendimiento) está verificado en las entradas
+  anteriores.

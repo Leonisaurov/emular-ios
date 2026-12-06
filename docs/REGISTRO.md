@@ -11996,3 +11996,20 @@
   `decodificarVFPEscalar`.
 - Estado: PENDIENTE. Siguiente vía: identificar la regla `op=49` que captura
   0xEE194B10 y decidir si su semántica es correcta para esta codificación.
+
+### 2026-12-08 04:20: op=49 no es la regla escalar de tres operandos
+- Objetivo: identificar la regla que captura 0xEE194B10 (VMOV Rt,Dm[x]).
+- Hecho: por orden de constantes `op=49` corresponde a `vfpMlsEscalar`, pero
+  la condición de esa regla (`palabra&0x0F000F00 == 0x0E000A00`) **no** casa
+  con 0xEE194B10 (`0x0E000B00`), y sus fórmulas de registro dan `vm=1` para
+  0xEE194B30, no el `rm=32` medido. Es decir, la regla que lo captura no es la
+  escalar de tres operandos y sigue sin identificar; los números impresos
+  (`rd=8 rn=18 rm=32`) coinciden con los campos de esa familia.
+- No afecta a la ejecución del IPA: estas formas no se ejecutan
+  (`IOS_DEBUG_COPROC` = 0 en 30 M).
+- Comando: `go test ./cpu -run TestTmpDec` (prueba temporal) y lectura de
+  `cpu/vfp.go:384-426`.
+- Estado: PENDIENTE. Siguiente vía concreta: añadir un modo de depuración al
+  decodificador VFP que indique qué regla casa (por ejemplo devolviendo un
+  identificador por rama), o bisecar con palabras que sólo difieran en un bit
+  hasta aislar la condición.

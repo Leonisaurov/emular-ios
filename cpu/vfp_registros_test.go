@@ -60,3 +60,25 @@ func TestVFPEscalarSumaConRegistrosImpar(t *testing.T) {
 		t.Fatalf("s1 = %v, esperado 5 (s2+s3)", v)
 	}
 }
+
+// VDIV.F64 usa los mismos campos que VDIV.F32: Vd en bits[15:12] y Vn en
+// bits[19:16]. 0xEE871B06 es VDIV.F64 d1, d7, d6.
+func TestVFPDivision64Campos(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x10, eventos)
+	memoria.Escribir32(0, 0xEE871B06)
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	ponerDoble := func(reg uint8, v float64) {
+		bits := math.Float64bits(v)
+		i.VF[reg], i.VF[reg+1] = uint32(bits), uint32(bits>>32)
+	}
+	ponerDoble(14, 26) // d7
+	ponerDoble(12, 13) // d6
+	if err := i.Paso(); err != nil {
+		t.Fatalf("Paso: %v", err)
+	}
+	d1 := math.Float64frombits(uint64(i.VF[2]) | uint64(i.VF[3])<<32)
+	if d1 != 2 {
+		t.Fatalf("d1 = %v, esperado 2 (d7/d6 = 26/13)", d1)
+	}
+}

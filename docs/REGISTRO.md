@@ -10153,3 +10153,36 @@
 - Estado: PENDIENTE. Siguiente vía concreta: rastrear el valor de d6 antes
   de 0x6C8D6 (y su origen en el estado del juego) para decidir si el divisor
   diminuto es legítimo o consecuencia de un dato corrupto aguas arriba.
+
+### 2026-12-06 06:55 — VDIV.F64 con Vd/Vn intercambiados: causa raíz parcial de la Y
+- Objetivo: identificar la operación que siembra el valor enorme de d1 que
+  usa `0x6C8D6`.
+- Hecho: el historial de escrituras a s2/s3 mostró que el último escritor de
+  s3 antes de la división es la cámara (NEON, 0x63516, `219.2217`), y que la
+  instrucción de 0x6C8D6 es `VDIV.F64`. El decodificador de `VDIV.F64` tenía
+  **Vd y Vn intercambiados** (`Rd` desde bits[19:16] y `Rn` desde bits[15:12]),
+  a diferencia de `VDIV.F32`, que ya usaba lo correcto. La codificación real
+  es la misma para ambas: Vd en bits[15:12] y Vn en bits[19:16] (verificado
+  con `0xEE867A07 = VDIV.F32 s14,s12,s14`). Se corrigió y se añadió
+  `TestVFPDivision64Campos` (`0xEE871B06 = VDIV.F64 d1,d7,d6`, 26/13 → 2).
+- Efecto medido en el iPad (banderas de partida, traza a 1 M):
+  antes `BXT paso=17000000 rb=2.1573591,1.2276023e+18,12.314004`,
+  `paso=19000000 rb=4.3647833,2.7112266e+19,-18.990316`;
+  después `BXT paso=17000000 rb=2.1573591,7.580326,12.314004`,
+  `paso=18000000 rb=3.3503938,54.288025,1.9614613`,
+  `paso=19000000 rb=-3022.4714,307584.84,85522.945`.
+  La Y deja de ser 1e18–1e19 y pasa a valores finitos, pero la trayectoria
+  sigue siendo inestable: el arreglo es necesario y no suficiente.
+- A/B de la v1.3: sin cambio (`framebuffer pixeles=88426
+  trama=0x83AEC5A9153B07FB`), porque esa build no ejecuta el caso afectado.
+- Se probó además mover `VCVT.F32.F64`/`VCVT.S32.F64` a Vm (bits[3:0]):
+  la v1.3 bajó a `2588 px / 0xE673C89871C42649`, así que **se revirtió**.
+  Queda como pregunta abierta qué fuente real usan esas conversiones en
+  estas builds.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_BOLA_TRACE=1000000
+  ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 20000000`;
+  `go test ./cpu -run TestVFP`.
+- Estado: HECHO parcialmente. Siguiente vía: seguir destapando mapeos de
+  campos incorrectos en operaciones de 64 bits comparando cada uno con la
+  codificación ARM y con el A/B de la v1.3 (que es la referencia funcional).

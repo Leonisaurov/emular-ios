@@ -17,6 +17,27 @@ var breakGrande = os.Getenv("IOS_BREAK_BIG") != ""
 
 var grandesVistos int
 
+var divs64Vistos int
+
+// Historial corto de las últimas escrituras a s3 (carril alto de d1) y a s2:
+// d1 llega enorme a la VDIV.F64 de 0x6C8D6 y el valor se compone de dos
+// palabras de 32 bits que por separado no son grandes.
+type escrituraVF struct {
+	pc   uint32
+	bits uint32
+}
+
+var histVF [4][8]escrituraVF
+var nHistVF [4]int
+
+func anotarVF(reg uint8, pc, bits uint32) {
+	if reg > 3 {
+		return
+	}
+	histVF[reg][nHistVF[reg]%len(histVF[reg])] = escrituraVF{pc, bits}
+	nHistVF[reg]++
+}
+
 // pcCamaraGrande son las direcciones del frustum de la cámara que producen
 // valores enormes en ambas builds (v1.3 incluida) y que ya se descartaron
 // como causa de la divergencia de la bola.
@@ -218,8 +239,10 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		return nueva(vfpResta64, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2), uint8((palabra&0xF)*2), 0, 0)
 	}
 	if palabra&0x0FF00FF0 == 0x0E800B00 {
-		// VDIV.F64 codifica Vd en bits[19:16] y Vn en bits[15:12].
-		return nueva(vfpDivision64, uint8(((palabra>>16)&0xF)*2), uint8(((palabra>>12)&0xF)*2), uint8((palabra&0xF)*2), 0, 0)
+		// VDIV.F64 usa los mismos campos que VDIV.F32 (comprobado con
+		// 0xEE867A07 = VDIV.F32 s14,s12,s14): Vd en bits[15:12] y Vn en
+		// bits[19:16].
+		return nueva(vfpDivision64, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2), uint8((palabra&0xF)*2), 0, 0)
 	}
 	if palabra&0x0FF00FF0 == 0x0EB00B00 {
 		return nueva(vfpMovInmediato64, uint8(((palabra>>12)&0xF)*2), 0, 0, 0, uint32(int32(vFPInmediato(palabra))))
@@ -416,6 +439,16 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		if depurarNaN && math.IsInf(float64(v), 0) && (reg == 6 || reg == 12) {
 			fmt.Fprintf(os.Stderr, "INFVF pc=0x%X reg=%d bits=%08X\n", i.Registros.R[15], reg, math.Float32bits(v))
 		}
+		if breakGrande && reg <= 3 {
+			anotarVF(reg, i.Registros.R[15], math.Float32bits(v))
+		}
+		if breakGrande && grandesVistos < 20 && reg >= 2 && reg <= 3 &&
+			(math.IsInf(float64(v), 0) || math.Abs(float64(v)) > 1e12) {
+			grandesVistos++
+			fmt.Fprintf(os.Stderr, "SEED32 pc=0x%X reg=%d rd=%d rn=%d rm=%d raw=0x%08X v=%v\n",
+				i.Registros.R[15], reg, instr.Rd, instr.Rn, instr.Rm,
+				i.Memoria.Leer32(i.Registros.R[15]&^1), v)
+		}
 		if breakGrande && grandesVistos < 20 &&
 			(math.IsInf(float64(v), 0) || math.Abs(float64(v)) > 1e12) {
 			if !pcCamaraGrande[i.Registros.R[15]] {
@@ -433,13 +466,44 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		if depurarNaN && (reg == 12 || reg == 14) && v == 0 {
 			fmt.Fprintf(os.Stderr, "WR64-0 pc=0x%X reg=%d\n", i.Registros.R[15], reg)
 		}
+		if breakGrande && grandesVistos < 20 && reg >= 2 && reg <= 3 &&
+			(math.IsInf(v, 0) || math.Abs(v) > 1e12) {
+			grandesVistos++
+			fmt.Fprintf(os.Stderr, "SEED64 pc=0x%X reg=%d rd=%d rn=%d rm=%d raw=0x%08X v=%v\n",
+				i.Registros.R[15], reg, instr.Rd, instr.Rn, instr.Rm,
+				i.Memoria.Leer32(i.Registros.R[15]&^1), v)
+		}
 		if breakGrande && grandesVistos < 20 &&
 			(math.IsInf(v, 0) || math.Abs(v) > 1e12) {
 			grandesVistos++
-			fmt.Fprintf(os.Stderr, "BIGVF64 pc=0x%X reg=%d v=%v\n", i.Registros.R[15], reg, v)
+			fmt.Fprintf(os.Stderr, "BIGVF64 pc=0x%X reg=%d rd=%d rn=%d rm=%d raw=0x%08X v=%v\n",
+				i.Registros.R[15], reg, instr.Rd, instr.Rn, instr.Rm,
+				i.Memoria.Leer32(i.Registros.R[15]&^1), v)
 		}
 		bits := math.Float64bits(v)
 		i.VF[reg], i.VF[reg+1] = uint32(bits), uint32(bits>>32)
+		if breakGrande && reg <= 3 {
+			anotarVF(reg, i.Registros.R[15], i.VF[reg])
+			anotarVF(reg+1, i.Registros.R[15], i.VF[reg+1])
+		}
+	}
+	// chk rastrea las escrituras directas (sin pasar por guardar/guardar64)
+	// de d1 (s2:s3), el registro que llega enorme a la VDIV.F64 de 0x6C8D6.
+	chk := func(reg uint8, bits uint32) {
+		if !breakGrande || reg > 3 {
+			return
+		}
+		anotarVF(reg, i.Registros.R[15], bits)
+		if grandesVistos >= 40 {
+			return
+		}
+		v := math.Float32frombits(bits)
+		if math.IsInf(float64(v), 0) || math.Abs(float64(v)) > 1e12 {
+			grandesVistos++
+			fmt.Fprintf(os.Stderr, "SEEDDIR pc=0x%X reg=%d op=%d raw=0x%08X bits=%08X v=%v\n",
+				i.Registros.R[15], reg, instr.Inmediato,
+				i.Memoria.Leer32(i.Registros.R[15]&^1), bits, v)
+		}
 	}
 
 	switch instr.Inmediato {
@@ -447,6 +511,7 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		guardar(sd, math.Float32frombits(uint32(instr.Desplazamiento)))
 	case vfpMovRegistro:
 		i.VF[sd] = i.Registros.R[instr.Rn]
+		chk(sd, i.VF[sd])
 	case vfpDivision:
 		if depurarNaN && i.Registros.R[15] == 0x87E4 {
 			fmt.Fprintf(os.Stderr, "DIV87E4 a=0x%X (%v) b=0x%X (%v) rn=%d rm=%d\n",
@@ -547,6 +612,27 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 	case vfpResta64:
 		guardar64(sd, valor64(instr.Rn)-valor64(instr.Rm))
 	case vfpDivision64:
+		if breakGrande && i.Registros.R[15] == 0x6C8D6 && divs64Vistos < 20 {
+			divs64Vistos++
+			fmt.Fprintf(os.Stderr, "DIV64 pc=0x%X rd=%d rn=%d rm=%d num=%v den=%v s2=%08X s3=%08X f2=%v f3=%v\n",
+				i.Registros.R[15], instr.Rd, instr.Rn, instr.Rm,
+				valor64(instr.Rn), valor64(instr.Rm),
+				i.VF[2], i.VF[3],
+				math.Float32frombits(i.VF[2]), math.Float32frombits(i.VF[3]))
+			if divs64Vistos == 1 {
+				for reg := uint8(2); reg <= 3; reg++ {
+					n := nHistVF[reg]
+					if n > len(histVF[reg]) {
+						n = len(histVF[reg])
+					}
+					for k := 0; k < n; k++ {
+						e := histVF[reg][(nHistVF[reg]-n+k)%len(histVF[reg])]
+						fmt.Fprintf(os.Stderr, "HIST s%d pc=0x%X bits=%08X f=%v\n",
+							reg, e.pc, e.bits, math.Float32frombits(e.bits))
+					}
+				}
+			}
+		}
 		guardar64(sd, valor64(instr.Rn)/valor64(instr.Rm))
 	case vfpMla64:
 		if depurarNaN && i.Registros.R[15] == 0x5C6C {
@@ -571,10 +657,12 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		}
 	case vfpCvtU32De64:
 		i.VF[sd] = uint32(valor64(instr.Rm))
+		chk(sd, i.VF[sd])
 	case vfpCvt64DeU32:
 		guardar64(sd, float64(i.VF[instr.Rm]))
 	case vfpCvtS32De64:
 		i.VF[sd] = uint32(int32(valor64(instr.Rm)))
+		chk(sd, i.VF[sd])
 	case vfpNegar:
 		guardar(sd, -valor(instr.Rm))
 	case vfpAbsoluto:
@@ -624,6 +712,8 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		}
 		i.VF[sd*2] = i.Registros.R[instr.Rn]
 		i.VF[sd*2+1] = i.Registros.R[instr.Rn+1]
+		chk(sd*2, i.VF[sd*2])
+		chk(sd*2+1, i.VF[sd*2+1])
 	case vfpMovARMDesdeD:
 		i.Registros.R[sd] = i.VF[instr.Rn*2]
 		i.Registros.R[sd+1] = i.VF[instr.Rn*2+1]
@@ -640,6 +730,8 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		}
 		if instr.Inmediato == vfpCargarDoble {
 			i.VF[sd], i.VF[sd+1] = i.Memoria.Leer32(dir), i.Memoria.Leer32(dir+4)
+			chk(sd, i.VF[sd])
+			chk(sd+1, i.VF[sd+1])
 		} else {
 			i.Memoria.Escribir32(dir, i.VF[sd])
 			i.Memoria.Escribir32(dir+4, i.VF[sd+1])

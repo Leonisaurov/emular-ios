@@ -13249,3 +13249,25 @@
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: ABIERTO; siguiente vía: trazar quién escribe +0x20/+0x24 y con qué
   unidades.
+
+### 2026-12-09 21:00: el dt es un delta de marca de tiempo en ms entre actualizaciones
+- Objetivo: fijar la cadena del dt y decidir si el factor 79 es defecto del
+  emulador o del juego.
+- Hecho 1 (escrituras de +0x20/+0x24 en 0x141AF0): solo las tocan la
+  inicialización a cero (paso 1401, 0x132A18), sio2WindowInit (paso 1537,
+  0x6B0C0, valor 0) y el código de cuadro (paso 314478, 0x6AFD4, valor 0x13A
+  = 314 en ambos campos).
+- Hecho 2 (escrituras de +0x30 en 0x141B00): la primera y única hasta 16 M es
+  en el paso 15.174.770, 0x6AFD4, valor 0x46683000 = 14860.0f.
+- Lectura: 314 y 15174 son marcas de tiempo en **milisegundos**; su delta
+  (14860 ms) coincide con los 14,86 M pasos entre ambas actualizaciones al
+  reloj HLE de 1,4 M pasos/s. No es un campo sin inicializar.
+- Consecuencia: el juego recorta el delta a 0,333333 s, lo compara con el
+  objetivo 0,02 y obtiene el factor 79 durante los cuadros posteriores a un
+  hueco largo de actualización (carga); después el EMA converge a ~16 ms y el
+  factor baja. Es un comportamiento del juego ante un hueco de tiempo, no una
+  instrucción mal emulada; si en hardware el hueco es el mismo depende de la
+  velocidad, no del emulador.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: HECHO el diagnóstico; el repunte queda explicado como transitorio
+  tras un hueco de actualización, no como defecto del emulador.

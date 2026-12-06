@@ -132,6 +132,7 @@ var (
 	intervaloBola    = 1000000
 	dirRotura        uint32
 	volcarPcs        = os.Getenv("IOS_DUMP_PCS") != ""
+	spCada           int
 	roturasVistas    int
 	paresVistos      int
 	colisionesVistas int
@@ -191,6 +192,11 @@ func init() {
 			if _, err := fmt.Sscanf(strings.TrimSpace(trozo), "%d:%x:%x", &e.paso, &e.dir, &e.valor); err == nil {
 				escriturasPaso = append(escriturasPaso, e)
 			}
+		}
+	}
+	if s := os.Getenv("IOS_SP_TRACE"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			spCada = n
 		}
 	}
 	if s := os.Getenv("IOS_HOOK_DIR"); s != "" {
@@ -1709,6 +1715,9 @@ func main() {
 					pc, anterior, m.Memoria.Leer32(pc), m.Registros.R[14], i)
 				primerosSaltos++
 			}
+		}
+		if spCada > 0 && i%spCada == 0 {
+			fmt.Printf("SP paso=%d sp=0x%X\n", i, m.Registros.R[13])
 		}
 		if volcarPcs {
 			clave := pc

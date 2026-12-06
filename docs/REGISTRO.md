@@ -13231,3 +13231,21 @@
   del dt.
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: ABIERTO con evidencia.
+
+### 2026-12-09 20:20: el dt de SIO2window+0x30 no es memoria sin inicializar: lo escribe el código de tiempo
+- Objetivo: rastrear el origen del dt basura.
+- Hecho 1: la pila del emulador arranca en 0x41307C0 y se mantiene en 0x4129xxx
+  durante 30 M pasos (sonda nueva `IOS_SP_TRACE`). No hay descenso de 45 MB
+  ni solapamiento pila/heap: la explicación anterior de «pila reutilizada»
+  para la escritura en 0x141B00 no se sostiene.
+- Hecho 2: `0x141B00` es `SIO2window+0x30` y la escribe el propio código de
+  tiempo en 0x6AFD4 (función de actualización de cuadro): lee [+0x20] y
+  [+0x24], resta, convierte a float y lo guarda; [+0x34] entra como factor.
+  Los valores 14860 y 701 son deltas de marca de tiempo, no basura.
+- Consecuencia: el factor 79 no viene de un campo sin inicializar sino de que
+  el delta de tiempo (miles de unidades) se recorta al máximo 0.333333 frente
+  al objetivo 0.02. Queda por resolver la cadena de unidades (µs/ms/s) entre
+  `_gettimeofday` y [+0x20]/[+0x24], que es el siguiente paso concreto.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO; siguiente vía: trazar quién escribe +0x20/+0x24 y con qué
+  unidades.

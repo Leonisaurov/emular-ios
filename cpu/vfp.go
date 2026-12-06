@@ -205,6 +205,7 @@ const (
 	vfpExtraerVector
 	// NEON A32: VRSQRTS.F32 (paso de Newton para 1/sqrt).
 	vfpRaizCuadradaReciproca
+	vfpReciprocaPaso
 	// NEON A32: VTST (prueba de bits por carril).
 	vfpPruebaBitsVector
 	// VCVT.F64.S32
@@ -1545,6 +1546,20 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 				guardar(instr.Rd+lane, a*b)
 			}
 		}
+	case vfpReciprocaPaso:
+		// VRECPS.F32: por carril, 2 - a*b.
+		mitades := uint8(1)
+		if instr.Cuatro {
+			mitades = 2
+		}
+		for mitad := uint8(0); mitad < mitades; mitad++ {
+			off := mitad * 2
+			for lane := uint8(0); lane < 2; lane++ {
+				a := valor(instr.Rn + off + lane)
+				b := valor(instr.Rm + off + lane)
+				guardar(instr.Rd+off+lane, 2-a*b)
+			}
+		}
 	case vfpRaizCuadradaReciproca:
 		// VRSQRTS.F32: por carril, (3 - a*b)/2 (paso de Newton para 1/sqrt).
 		mitades := uint8(1)
@@ -2033,6 +2048,9 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		}, true
 	}
 	switch {
+	case palabra&0xFFB00F10 == 0xF2000F10:
+		// vrecps.f32: Dd = 2 - Dn*Dm por carril (paso de Newton para 1/x).
+		return nueva(vfpReciprocaPaso)
 	case palabra&0xFFB00F10 == 0xF2200F10:
 		// vrsqrts.f32: Dd = (3 - Dn*Dm)/2 por carril (paso de Newton).
 		return nueva(vfpRaizCuadradaReciproca)

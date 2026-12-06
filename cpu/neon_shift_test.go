@@ -1,6 +1,9 @@
 package cpu
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 // TestNEONA32VshlRegistro: 0xF2010402 vshl.s8 d0, d2, d1 (dato en d2 y
 // cantidad, con signo, en el byte bajo de d1).
@@ -57,5 +60,18 @@ func TestNEONA32VqrshlRegistro(t *testing.T) {
 	i = ejecutarCarril(t, 0xF2010512, nil, map[uint8]uint32{4: 0x07, 2: 0xFF})
 	if i.VF[0]&0xFF != 0x04 {
 		t.Fatalf("vqrshl.s8 -1 = 0x%X, esperado 0x04", i.VF[0]&0xFF)
+	}
+}
+
+// TestNEONA32Vrecps: 0xF2000F10 vrecps.f32 d0, d0, d0; por carril 2 - a*b.
+func TestNEONA32Vrecps(t *testing.T) {
+	i := ejecutarCarril(t, 0xF2000F10, nil, map[uint8]uint32{
+		0: math.Float32bits(2), 1: math.Float32bits(4),
+	})
+	if got := math.Float32frombits(i.VF[0]); got != -2 {
+		t.Fatalf("carril 0 = %v, esperado -2", got)
+	}
+	if got := math.Float32frombits(i.VF[1]); got != -14 {
+		t.Fatalf("carril 1 = %v, esperado -14", got)
 	}
 }

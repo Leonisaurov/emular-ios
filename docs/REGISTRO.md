@@ -13069,3 +13069,15 @@
   `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza y framebuffer
   del iPad idénticos (`365038/0x98E60504B3D8CFA3`).
 - Estado: HECHO.
+
+### 2026-12-09 13:50: VRECPS.F32
+- Objetivo: modelar la siguiente familia válida del listado.
+- Hecho: `vrecps.f32` (máscara 0xFFB00F10, patrón 0xF2000F10; capstone
+  `0xF2000F10 vrecps.f32 d0,d0,d0`) como paso de Newton de 1/x: por carril
+  `2 - a*b`, con 2 o 4 carriles según Q (misma estructura que VRSQRTS).
+- Prueba (`TestNEONA32Vrecps`): carriles 2 y 4 → -2 y -14.
+- Auditoría NEON/VFP: `total=82` → **`total=81`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza y framebuffer
+  del iPad idénticos (`365038/0x98E60504B3D8CFA3`).
+- Estado: HECHO.

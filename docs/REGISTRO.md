@@ -11662,3 +11662,22 @@
   20000000`.
 - Estado: BLOQUEADO con evidencia: el nivel 0 no comprueba meta por diseño;
   niveles 1+ no son alcanzables sin menú o referencia.
+
+### 2026-12-07 19:20: NEON A32 entero de tres registros (vadd/vsub i8/i16/i32)
+- Objetivo: modelar formas NEON/VFP estáticas verificables con capstone y
+  re-verificar.
+- Hecho: con el test de bits de capstone sobre `0xF2460805` (vadd.i8) se
+  fijó la máscara `0xFF800F50` (se excluyen D, N, M y los bits de tamaño
+  `[21:20]`), con patrones `0xF2000800` (vadd) y `0xF3000800` (vsub). El tamaño
+  de carril sale de `[21:20]`: 0=i8, 1=i16, 2=i32 (3 no válido).
+  Implementado en `decodificarNEONA32` y con las suboperaciones
+  `vfpSumaEnteraVector`/`vfpRestaEnteraVector`, que operan sobre los 64 bits
+  del registro d con desbordamiento modular por carril.
+- Pruebas (`TestNEONA32Entero`, palabras verificadas con capstone):
+  decodificación de las seis formas (`0xF2460805`, `0xF2560805`, `0xF2660805`,
+  `0xF3460805`, `0xF3560805`, `0xF3660805` → d16 = d6 op d5) y ejecución con
+  desbordamiento i8 (`0xFF+0x02=0x01`), i32 (`0x7FFFFFFF+1=0x80000000`,
+  `0xFFFFFFFF+2=1`) y resta i16 con préstamo independiente por carril.
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

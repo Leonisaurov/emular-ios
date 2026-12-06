@@ -66,3 +66,63 @@ func TestNEONA32Ejecuta(t *testing.T) {
 		t.Fatalf("d23 = %v, esperado 17 (5+3*4)", got)
 	}
 }
+
+// vadd/vsub enteros de NEON A32 (carriles i8/i16/i32), verificados con
+// capstone: 0xF2460805 vadd.i8 d16,d6,d5; 0xF2560805 i16; 0xF2660805 i32;
+// 0xF3460805 vsub.i8; 0xF3560805 vsub.i16; 0xF3660805 vsub.i32.
+func TestNEONA32Entero(t *testing.T) {
+	casos := []struct {
+		palabra uint32
+		desc    string
+		op      int
+		ancho   uint8
+	}{
+		{0xF2460805, "vadd.i8 d16, d6, d5", vfpSumaEnteraVector, 1},
+		{0xF2560805, "vadd.i16 d16, d6, d5", vfpSumaEnteraVector, 2},
+		{0xF2660805, "vadd.i32 d16, d6, d5", vfpSumaEnteraVector, 4},
+		{0xF3460805, "vsub.i8 d16, d6, d5", vfpRestaEnteraVector, 1},
+		{0xF3560805, "vsub.i16 d16, d6, d5", vfpRestaEnteraVector, 2},
+		{0xF3660805, "vsub.i32 d16, d6, d5", vfpRestaEnteraVector, 4},
+	}
+	for _, c := range casos {
+		dec := (&Decodificador{}).Decodificar(c.palabra)
+		if !dec.Valida || dec.Operacion != OperacionVFP || int(dec.Inmediato) != c.op ||
+			dec.Ancho != c.ancho || dec.Rd != 32 || dec.Rn != 12 || dec.Rm != 10 {
+			t.Fatalf("%s (0x%08X): op=%d ancho=%d rd=%d rn=%d rm=%d válida=%v",
+				c.desc, c.palabra, dec.Inmediato, dec.Ancho, dec.Rd, dec.Rn, dec.Rm, dec.Valida)
+		}
+	}
+
+	ejecutar := func(palabra uint32, vf map[uint8]uint32) *Interpretador {
+		t.Helper()
+		eventos := &core.RegistroEventos{}
+		memoria := core.NuevaMemoriaPlana(0x10, eventos)
+		memoria.Escribir32(0, palabra)
+		i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+		for reg, b := range vf {
+			i.VF[reg] = b
+		}
+		if err := i.Paso(); err != nil {
+			t.Fatalf("0x%08X: %v", palabra, err)
+		}
+		return i
+	}
+
+	// i8 con desbordamiento: 0xFF + 0x02 = 0x01 por byte.
+	i := ejecutar(0xF2460805, map[uint8]uint32{12: 0xFFFFFFFF, 13: 0xFFFFFFFF, 10: 0x02020202, 11: 0x02020202})
+	for reg := uint8(32); reg < 34; reg++ {
+		if i.VF[reg] != 0x01010101 {
+			t.Fatalf("vadd.i8 s%d = 0x%08X, esperado 0x01010101", reg, i.VF[reg])
+		}
+	}
+	// i32: 0x7FFFFFFF + 1 = 0x80000000 y 0xFFFFFFFF + 2 = 0x00000001.
+	i = ejecutar(0xF2660805, map[uint8]uint32{12: 0x7FFFFFFF, 13: 0xFFFFFFFF, 10: 1, 11: 2})
+	if i.VF[32] != 0x80000000 || i.VF[33] != 0x00000001 {
+		t.Fatalf("vadd.i32 = 0x%08X 0x%08X", i.VF[32], i.VF[33])
+	}
+	// i16: resta con préstamo entre carriles independientes.
+	i = ejecutar(0xF3560805, map[uint8]uint32{12: 0x00010000, 10: 0x00020000})
+	if i.VF[32] != 0xFFFF0000 {
+		t.Fatalf("vsub.i16 = 0x%08X, esperado 0xFFFF0000", i.VF[32])
+	}
+}

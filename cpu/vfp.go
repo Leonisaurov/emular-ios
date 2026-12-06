@@ -137,6 +137,9 @@ const (
 	// NEON A32 de tres registros sobre f32.
 	vfpMlaVector
 	vfpComparaIgualVector
+	// NEON A32 de tres registros enteros (vadd/vsub, carriles i8/i16/i32).
+	vfpSumaEnteraVector
+	vfpRestaEnteraVector
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -602,6 +605,44 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 			divisor = float32(math.Copysign(1e-20, float64(numerador)))
 		}
 		guardar(sd, numerador/divisor)
+	case vfpSumaEnteraVector, vfpRestaEnteraVector:
+		// Operan sobre los 64 bits de un registro d (dos palabras s) con
+		// carriles de 1, 2 o 4 bytes y desbordamiento modular.
+		leerU64 := func(reg uint8) uint64 {
+			lo, hi := uint32(0), uint32(0)
+			if reg < uint8(len(i.VF)) {
+				lo = i.VF[reg]
+			}
+			if reg+1 < uint8(len(i.VF)) {
+				hi = i.VF[reg+1]
+			}
+			return uint64(lo) | uint64(hi)<<32
+		}
+		ancho := uint(instr.Ancho)
+		if ancho == 0 {
+			ancho = 4
+		}
+		mascara := (uint64(1) << (ancho * 8)) - 1
+		a, b := leerU64(instr.Rn), leerU64(instr.Rm)
+		var res uint64
+		for carril := uint(0); carril < 8/ancho; carril++ {
+			desp := carril * ancho * 8
+			va := (a >> desp) & mascara
+			vb := (b >> desp) & mascara
+			var vr uint64
+			if instr.Inmediato == vfpSumaEnteraVector {
+				vr = (va + vb) & mascara
+			} else {
+				vr = (va - vb) & mascara
+			}
+			res |= vr << desp
+		}
+		if instr.Rd < uint8(len(i.VF)) {
+			i.VF[instr.Rd] = uint32(res)
+		}
+		if instr.Rd+1 < uint8(len(i.VF)) {
+			i.VF[instr.Rd+1] = uint32(res >> 32)
+		}
 	case vfpMlaVector, vfpComparaIgualVector:
 		for lane := uint8(0); lane < 2; lane++ {
 			a, b := valor(instr.Rn+lane), valor(instr.Rm+lane)
@@ -913,6 +954,19 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		return nueva(vfpComparaIgualVector)
 	case palabra&0xFFB00F50 == 0xF2000D10:
 		return nueva(vfpMlaVector)
+	case palabra&0xFF800F50 == 0xF2000800, palabra&0xFF800F50 == 0xF3000800:
+		// size en bits[21:20]: 0 = i8, 1 = i16, 2 = i32; 3 no es válido.
+		tamano := (palabra >> 20) & 0x3
+		if tamano > 2 {
+			return Instruccion{}, false
+		}
+		op := vfpSumaEnteraVector
+		if palabra&0xFF800F50 == 0xF3000800 {
+			op = vfpRestaEnteraVector
+		}
+		instr, ok := nueva(op)
+		instr.Ancho = uint8(1 << tamano)
+		return instr, ok
 	}
 	return Instruccion{}, false
 }

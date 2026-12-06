@@ -636,3 +636,18 @@ func TestNEONA32ParSumaFloat(t *testing.T) {
 		t.Fatalf("d0 carril 1 = %v, esperado 3", got)
 	}
 }
+
+// VHADD sin signo: 0xF3412002 vhadd.u8 d18, d1, d2 (bit 24 = U).
+func TestNEONA32MediaSinSigno(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x10, eventos)
+	memoria.Escribir32(0, 0xF3412002)
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	i.VF[2], i.VF[4] = 0xFB, 0x03
+	if err := i.Paso(); err != nil {
+		t.Fatalf("Paso: %v", err)
+	}
+	if i.VF[36] != 0x7F {
+		t.Fatalf("vhadd.u8 = 0x%X, esperado 0x7F (127)", i.VF[36])
+	}
+}

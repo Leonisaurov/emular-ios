@@ -716,7 +716,7 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		bits := ancho * 8
 		mascara := (uint64(1) << bits) - 1
 		conSigno := func(v uint64) int64 {
-			if v&(uint64(1)<<(bits-1)) != 0 {
+			if instr.ConSigno && v&(uint64(1)<<(bits-1)) != 0 {
 				return int64(v | ^mascara)
 			}
 			return int64(v)
@@ -1313,6 +1313,7 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 			Rm:        vm,
 			Inmediato: uint32(op),
 			Cuatro:    palabra&(1<<6) != 0,
+			ConSigno:  palabra&(1<<24) == 0,
 			Valida:    true,
 		}, true
 	}

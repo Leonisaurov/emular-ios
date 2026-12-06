@@ -12298,3 +12298,20 @@
   para no dejar el árbol en rojo); wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: PENDIENTE en el modelo `.u` de vhadd/vhsub.
+
+### 2026-12-08 13:40: CAUSA de vhadd.u8: el ejecutor entero siempre extendía con signo
+- Objetivo: depurar la anomalía de vhadd.u8 (se ejecutaba como la forma con
+  signo: 0xFF en vez de 0x7F).
+- Hecho: el `conSigno` del bloque entero del ejecutor **ignoraba**
+  `instr.ConSigno` y siempre extendía con signo:
+  `if v&(1<<(bits-1)) != 0 { return int64(v | ^mascara) }`. Por eso `.s` y
+  `.u` daban el mismo resultado. Corregido para respetar `instr.ConSigno`, y
+  `nueva` de `decodificarNEONA32` lo fija desde el bit U (`U=0` → con signo).
+  Con eso, vmax/vmin/vhadd/vhsub/vqadd/vqsub/vaba/vabd/.s y .u se distinguen,
+  y las operaciones modulares (vadd/vsub/vpadd) no cambian.
+- Prueba nueva (`TestNEONA32MediaSinSigno`, 0xF3412002 vhadd.u8): con
+  d1=0xFB y d2=0x03 → 0x7F (127); la forma con signo daría 0xFF.
+- Verificación: `go test -p 1 ./...` ok (todo el cpu, incluidas las pruebas previas de
+  vmax.u8, vqsub.u y vhadd.s8); wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

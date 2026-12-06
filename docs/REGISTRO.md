@@ -11084,3 +11084,27 @@
 - Estado: HECHO el glRotatef fiel. Siguiente vía concreta: explicar el 0 px de
   la v1.3 con la rotación fiel (viewport 358×247 frente a framebuffer 320×480
   y matriz de cámara) en vez de restaurar el espejo.
+
+### 2026-12-07 04:20 — El model-view degenerante de la v1.3 no viene de glRotatef
+- Objetivo: explicar el 0 px de la v1.3 con la rotación fiel de `glRotatef`.
+- Hecho: tras el `glRotatef` fiel, el model-view en el render de objetos de
+  la v1.3 es **idéntico** al de antes:
+  `fila0 mv=0 0 0 0`, `fila1 mv=0 0 0 0`, `fila2 mv=0 0 -1 0`,
+  `fila3 mv=0 0 13.053041 1`. Es decir, el HLE de `glRotatef` no era el
+  origen: la matriz de vista que la app entrega por `glMultMatrixf` ya tiene
+  dos filas nulas, y es la misma para los 19 objetos (es la vista de cámara).
+- Comparación con el iPad, cuyo render funciona:
+  `proy=(2.598,1.732,-1.011,…)` y `mv=(0.691,-0.723,~0; 0.723,0.691,~0;
+  ~0,~0,1)` con traslación `(11.98, 0.0005, -90.46)`: una matriz afín válida.
+  La proyección es la misma salvo la escala por aspecto.
+- Nota: el recorte de la v1.3 pasó de 3525 px a 0 tras el `glRotatef` fiel
+  porque esos píxeles eran casi todos HUD/2D (que sí usa rotaciones), no la
+  escena 3D, que ya era degenerante antes.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_TOUCH=160,240
+  IOS_TOUCH_EVERY=12000000 IOS_DUMP_OBJPROY=1 IOS_DUMP_OBJ_DIR=0x35C98
+  ./build/ipaejecutar.bx web/ipa-ref/manic2free.ipa 20000000`; lo mismo en el
+  iPad con la dirección por defecto.
+- Estado: PENDIENTE en la v1.3 (su matriz de cámara es degenerante). Siguiente
+  vía concreta: localizar quién escribe el model-view de la v1.3
+  (`glMultMatrixf` con la matriz de cámara) y qué cálculo deja dos filas a 0,
+  comparándolo con el iPad, donde la misma ruta da una matriz válida.

@@ -393,3 +393,29 @@ func TestNEONA32Q(t *testing.T) {
 		}
 	}
 }
+
+// Q=1 entero: 0xF2460846 vadd.i8 q8, q3, q3 (128 bits, 16 carriles i8).
+func TestNEONA32QEntero(t *testing.T) {
+	dec := (&Decodificador{}).Decodificar(0xF2460846)
+	if !dec.Valida || !dec.Cuatro || dec.Rd != 32 || dec.Rn != 12 || dec.Rm != 12 || dec.Ancho != 1 {
+		t.Fatalf("0xF2460846: válida=%v cuatro=%v rd=%d rn=%d rm=%d ancho=%d",
+			dec.Valida, dec.Cuatro, dec.Rd, dec.Rn, dec.Rm, dec.Ancho)
+	}
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x10, eventos)
+	memoria.Escribir32(0, 0xF2460846)
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	for k := uint8(0); k < 4; k++ {
+		i.VF[12+k] = 0x04030201 + uint32(k)*0x04040404 // bytes 1..16
+	}
+	if err := i.Paso(); err != nil {
+		t.Fatalf("Paso: %v", err)
+	}
+	t.Logf("q8 = %08X %08X %08X %08X", i.VF[32], i.VF[33], i.VF[34], i.VF[35])
+	esperado := []uint32{0x08060402, 0x100E0C0A, 0x18161412, 0x201E1C1A}
+	for k := uint8(0); k < 4; k++ {
+		if i.VF[32+k] != esperado[k] {
+			t.Fatalf("q8 palabra %d = 0x%08X, esperado 0x%08X", k, i.VF[32+k], esperado[k])
+		}
+	}
+}

@@ -11822,3 +11822,20 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-07 24:00: Q=1 también en las formas enteras de NEON A32
+- Objetivo: extender Q=1 a las formas enteras (128 bits) y re-verificar.
+- Hecho: el bloque entero se reestructuró con un bucle por mitades
+  (`mitades = 2` si `instr.Cuatro`), leyendo/escribiendo dos palabras s por
+  mitad en todas las operaciones (vadd/vsub, vmax/vmin, vhadd/vhsub, vrhadd,
+  vqadd/vqsub, vabd, vaba). En las máscaras de vadd/vsub entero se excluye el
+  bit 6 (Q), que antes quedaba fijo a 0 por la derivación con capstone (con
+  registros impares el flip daba una codificación inválida).
+- Prueba (`TestNEONA32QEntero`, palabra verificada con capstone):
+  `0xF2460846 vadd.i8 q8, q3, q3` decodifica con `Cuatro=true`, `Rd=32`,
+  `Rn=Rm=12`, `Ancho=1`, y al ejecutar con `q3` = bytes 1..16 da
+  `q8 = 08060402 100E0C0A 18161412 201E1C1A` (los 16 bytes duplicados con
+  desbordamiento modular).
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

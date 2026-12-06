@@ -625,7 +625,8 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 	case vfpMaxEnteroVector, vfpMinEnteroVector, vfpMediaSumaVector, vfpMediaRestaVector, vfpMediaRedondeadaVector,
 		vfpSumaSaturadaVector, vfpDiferenciaAbsolutaVector, vfpMaxSinSignoVector, vfpRestaSaturadaNaturalVector,
 		vfpMinSinSignoVector, vfpRestaSaturadaVector, vfpAcumulaDiferenciaAbsolutaVector:
-		// Operaciones enteras con signo por carril sobre los 64 bits de d.
+		// Operaciones enteras por carril. Con Q=1 (instr.Cuatro) se aplican a
+		// las dos mitades de 64 bits del registro cuádruple.
 		leerU64 := func(reg uint8) uint64 {
 			lo, hi := uint32(0), uint32(0)
 			if reg < uint8(len(i.VF)) {
@@ -648,89 +649,94 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 			}
 			return int64(v)
 		}
-		a, b := leerU64(instr.Rn), leerU64(instr.Rm)
-		var res uint64
-		for carril := uint(0); carril < 8/ancho; carril++ {
-			desp := carril * ancho * 8
-			va := conSigno((a >> desp) & mascara)
-			vb := conSigno((b >> desp) & mascara)
-			var vr int64
-			switch instr.Inmediato {
-			case vfpMaxEnteroVector:
-				vr = va
-				if vb > va {
-					vr = vb
+		mitades := uint8(1)
+		if instr.Cuatro {
+			mitades = 2
+		}
+		for mitad := uint8(0); mitad < mitades; mitad++ {
+			off := mitad * 2
+			a, b := leerU64(instr.Rn+off), leerU64(instr.Rm+off)
+			var res uint64
+			for carril := uint(0); carril < 8/ancho; carril++ {
+				desp := carril * ancho * 8
+				va := conSigno((a >> desp) & mascara)
+				vb := conSigno((b >> desp) & mascara)
+				var vr int64
+				switch instr.Inmediato {
+				case vfpMaxEnteroVector:
+					vr = va
+					if vb > va {
+						vr = vb
+					}
+				case vfpMinEnteroVector:
+					vr = va
+					if vb < va {
+						vr = vb
+					}
+				case vfpMediaSumaVector:
+					vr = (va + vb) >> 1
+				case vfpMediaRestaVector:
+					vr = (va - vb) >> 1
+				case vfpMediaRedondeadaVector:
+					vr = (va + vb + 1) >> 1
+				case vfpSumaSaturadaVector:
+					minimo := -(int64(1) << (bits - 1))
+					maximo := (int64(1) << (bits - 1)) - 1
+					vr = va + vb
+					if vr < minimo {
+						vr = minimo
+					} else if vr > maximo {
+						vr = maximo
+					}
+				case vfpDiferenciaAbsolutaVector:
+					vr = va - vb
+					if vr < 0 {
+						vr = -vr
+					}
+				case vfpMaxSinSignoVector:
+					ua, ub := (a>>desp)&mascara, (b>>desp)&mascara
+					vr = int64(ua)
+					if ub > ua {
+						vr = int64(ub)
+					}
+				case vfpRestaSaturadaNaturalVector:
+					ua, ub := (a>>desp)&mascara, (b>>desp)&mascara
+					if ua > ub {
+						vr = int64(ua - ub)
+					} else {
+						vr = 0
+					}
+				case vfpMinSinSignoVector:
+					ua, ub := (a>>desp)&mascara, (b>>desp)&mascara
+					vr = int64(ua)
+					if ub < ua {
+						vr = int64(ub)
+					}
+				case vfpRestaSaturadaVector:
+					minimo := -(int64(1) << (bits - 1))
+					maximo := (int64(1) << (bits - 1)) - 1
+					vr = va - vb
+					if vr < minimo {
+						vr = minimo
+					} else if vr > maximo {
+						vr = maximo
+					}
+				case vfpAcumulaDiferenciaAbsolutaVector:
+					dif := va - vb
+					if dif < 0 {
+						dif = -dif
+					}
+					previo := (leerU64(instr.Rd+off) >> desp) & mascara
+					vr = int64((previo + uint64(dif)) & mascara)
 				}
-			case vfpMinEnteroVector:
-				vr = va
-				if vb < va {
-					vr = vb
-				}
-			case vfpMediaSumaVector:
-				vr = (va + vb) >> 1
-			case vfpMediaRestaVector:
-				vr = (va - vb) >> 1
-			case vfpMediaRedondeadaVector:
-				vr = (va + vb + 1) >> 1
-			case vfpSumaSaturadaVector:
-				// Saturación con signo al rango del carril.
-				minimo := -(int64(1) << (bits - 1))
-				maximo := (int64(1) << (bits - 1)) - 1
-				vr = va + vb
-				if vr < minimo {
-					vr = minimo
-				} else if vr > maximo {
-					vr = maximo
-				}
-			case vfpDiferenciaAbsolutaVector:
-				vr = va - vb
-				if vr < 0 {
-					vr = -vr
-				}
-			case vfpMaxSinSignoVector:
-				// Comparación sin signo sobre el carril.
-				ua, ub := (a>>desp)&mascara, (b>>desp)&mascara
-				vr = int64(ua)
-				if ub > ua {
-					vr = int64(ub)
-				}
-			case vfpRestaSaturadaNaturalVector:
-				ua, ub := (a>>desp)&mascara, (b>>desp)&mascara
-				if ua > ub {
-					vr = int64(ua - ub)
-				} else {
-					vr = 0
-				}
-			case vfpMinSinSignoVector:
-				ua, ub := (a>>desp)&mascara, (b>>desp)&mascara
-				vr = int64(ua)
-				if ub < ua {
-					vr = int64(ub)
-				}
-			case vfpRestaSaturadaVector:
-				minimo := -(int64(1) << (bits - 1))
-				maximo := (int64(1) << (bits - 1)) - 1
-				vr = va - vb
-				if vr < minimo {
-					vr = minimo
-				} else if vr > maximo {
-					vr = maximo
-				}
-			case vfpAcumulaDiferenciaAbsolutaVector:
-				dif := va - vb
-				if dif < 0 {
-					dif = -dif
-				}
-				previo := (leerU64(instr.Rd) >> desp) & mascara
-				vr = int64((previo + uint64(dif)) & mascara)
+				res |= (uint64(vr) & mascara) << desp
 			}
-			res |= (uint64(vr) & mascara) << desp
-		}
-		if instr.Rd < uint8(len(i.VF)) {
-			i.VF[instr.Rd] = uint32(res)
-		}
-		if instr.Rd+1 < uint8(len(i.VF)) {
-			i.VF[instr.Rd+1] = uint32(res >> 32)
+			if instr.Rd+off < uint8(len(i.VF)) {
+				i.VF[instr.Rd+off] = uint32(res)
+			}
+			if instr.Rd+off+1 < uint8(len(i.VF)) {
+				i.VF[instr.Rd+off+1] = uint32(res >> 32)
+			}
 		}
 	case vfpMaxParVector, vfpMinParVector:
 		// Par a par: D[0] = op(N[0],N[1]); D[1] = op(M[0],M[1]).
@@ -762,8 +768,8 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 			}
 		}
 	case vfpSumaEnteraVector, vfpRestaEnteraVector:
-		// Operan sobre los 64 bits de un registro d (dos palabras s) con
-		// carriles de 1, 2 o 4 bytes y desbordamiento modular.
+		// Operan sobre 64 bits por mitad (dos palabras s) con carriles de 1,
+		// 2 o 4 bytes, desbordamiento modular y dos mitades si Q=1.
 		leerU64 := func(reg uint8) uint64 {
 			lo, hi := uint32(0), uint32(0)
 			if reg < uint8(len(i.VF)) {
@@ -779,25 +785,32 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 			ancho = 4
 		}
 		mascara := (uint64(1) << (ancho * 8)) - 1
-		a, b := leerU64(instr.Rn), leerU64(instr.Rm)
-		var res uint64
-		for carril := uint(0); carril < 8/ancho; carril++ {
-			desp := carril * ancho * 8
-			va := (a >> desp) & mascara
-			vb := (b >> desp) & mascara
-			var vr uint64
-			if instr.Inmediato == vfpSumaEnteraVector {
-				vr = (va + vb) & mascara
-			} else {
-				vr = (va - vb) & mascara
+		mitades := uint8(1)
+		if instr.Cuatro {
+			mitades = 2
+		}
+		for mitad := uint8(0); mitad < mitades; mitad++ {
+			off := mitad * 2
+			a, b := leerU64(instr.Rn+off), leerU64(instr.Rm+off)
+			var res uint64
+			for carril := uint(0); carril < 8/ancho; carril++ {
+				desp := carril * ancho * 8
+				va := (a >> desp) & mascara
+				vb := (b >> desp) & mascara
+				var vr uint64
+				if instr.Inmediato == vfpSumaEnteraVector {
+					vr = (va + vb) & mascara
+				} else {
+					vr = (va - vb) & mascara
+				}
+				res |= vr << desp
 			}
-			res |= vr << desp
-		}
-		if instr.Rd < uint8(len(i.VF)) {
-			i.VF[instr.Rd] = uint32(res)
-		}
-		if instr.Rd+1 < uint8(len(i.VF)) {
-			i.VF[instr.Rd+1] = uint32(res >> 32)
+			if instr.Rd+off < uint8(len(i.VF)) {
+				i.VF[instr.Rd+off] = uint32(res)
+			}
+			if instr.Rd+off+1 < uint8(len(i.VF)) {
+				i.VF[instr.Rd+off+1] = uint32(res >> 32)
+			}
 		}
 	case vfpMlaVector, vfpComparaIgualVector:
 		carriles := uint8(2)
@@ -1119,14 +1132,14 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		return nueva(vfpComparaIgualVector)
 	case palabra&0xFFB00F50 == 0xF2000D10:
 		return nueva(vfpMlaVector)
-	case palabra&0xFF800F50 == 0xF2000800, palabra&0xFF800F50 == 0xF3000800:
+	case palabra&0xFF800F10 == 0xF2000800, palabra&0xFF800F10 == 0xF3000800:
 		// size en bits[21:20]: 0 = i8, 1 = i16, 2 = i32; 3 no es válido.
 		tamano := (palabra >> 20) & 0x3
 		if tamano > 2 {
 			return Instruccion{}, false
 		}
 		op := vfpSumaEnteraVector
-		if palabra&0xFF800F50 == 0xF3000800 {
+		if palabra&0xFF800F10 == 0xF3000800 {
 			op = vfpRestaEnteraVector
 		}
 		instr, ok := nueva(op)

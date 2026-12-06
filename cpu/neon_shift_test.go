@@ -75,3 +75,15 @@ func TestNEONA32Vrecps(t *testing.T) {
 		t.Fatalf("carril 1 = %v, esperado -14", got)
 	}
 }
+
+// TestNEONA32Vsubhn: 0xF2820604 vsubhn.i16 d0, q1, q2; por elemento de 32
+// bits, la mitad alta de la diferencia.
+func TestNEONA32Vsubhn(t *testing.T) {
+	i := ejecutarCarril(t, 0xF2820604, nil, map[uint8]uint32{
+		4: 0x00030001, 5: 0x00070005, 6: 0x000B0009, 7: 0x000F000D, // q1
+		8: 0x00010001, 9: 0x00010001, 10: 0x00010001, 11: 0x00010001, // q2
+	})
+	if i.VF[0] != 0x00060002 || i.VF[1] != 0x000E000A {
+		t.Fatalf("vsubhn d0 = %08X %08X", i.VF[1], i.VF[0])
+	}
+}

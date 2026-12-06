@@ -206,6 +206,8 @@ const (
 	// NEON A32: VRSQRTS.F32 (paso de Newton para 1/sqrt).
 	vfpRaizCuadradaReciproca
 	vfpReciprocaPaso
+	// NEON A32: VSUBHN.I16 (resta y estrecha a la mitad alta).
+	vfpRestaEstrechaAltaVector
 	// NEON A32: VTST (prueba de bits por carril).
 	vfpPruebaBitsVector
 	// VCVT.F64.S32
@@ -1546,6 +1548,20 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 				guardar(instr.Rd+lane, a*b)
 			}
 		}
+	case vfpRestaEstrechaAltaVector:
+		// Cuatro elementos de 32 bits en Qn/Qm -> cuatro mitades altas en Dd.
+		for k := uint8(0); k < 4; k++ {
+			if instr.Rn+k >= uint8(len(i.VF)) || instr.Rm+k >= uint8(len(i.VF)) ||
+				instr.Rd+k/2 >= uint8(len(i.VF)) {
+				return
+			}
+			alto := uint32(uint16((i.VF[instr.Rn+k] - i.VF[instr.Rm+k]) >> 16))
+			if k%2 == 0 {
+				i.VF[instr.Rd+k/2] = alto
+			} else {
+				i.VF[instr.Rd+k/2] |= alto << 16
+			}
+		}
 	case vfpReciprocaPaso:
 		// VRECPS.F32: por carril, 2 - a*b.
 		mitades := uint8(1)
@@ -2048,6 +2064,9 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		}, true
 	}
 	switch {
+	case palabra&0xFFB10F51 == 0xF2800600:
+		// vsubhn.i16: Dd = mitad alta de (Qn - Qm) por elemento de 32 bits.
+		return nueva(vfpRestaEstrechaAltaVector)
 	case palabra&0xFFB00F10 == 0xF2000F10:
 		// vrecps.f32: Dd = 2 - Dn*Dm por carril (paso de Newton para 1/x).
 		return nueva(vfpReciprocaPaso)

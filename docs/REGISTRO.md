@@ -13081,3 +13081,18 @@
   `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza y framebuffer
   del iPad idénticos (`365038/0x98E60504B3D8CFA3`).
 - Estado: HECHO.
+
+### 2026-12-09 14:20: VSUBHN.I16
+- Objetivo: modelar la siguiente familia válida del listado.
+- Hecho: `vsubhn.i16` (máscara 0xFFB10F51, patrón 0xF2800600; capstone
+  `0xF2800600 vsubhn.i16 d0,q0,q0`) con `vfpRestaEstrechaAltaVector`: por cada
+  elemento de 32 bits de Qn/Qm se resta (modular) y se guarda la mitad alta en
+  las 16 bits correspondientes de Dd.
+- Prueba (`TestNEONA32Vsubhn` con `0xF2820604 vsubhn.i16 d0,q1,q2`):
+  q1 = {0x00030001, 0x00070005, 0x000B0009, 0x000F000D} y q2 todo 0x00010001
+  → d0 = 0x00060002 0x000E000A.
+- Auditoría NEON/VFP: `total=81` → **`total=80`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza y framebuffer
+  del iPad idénticos (`365038/0x98E60504B3D8CFA3`).
+- Estado: HECHO.

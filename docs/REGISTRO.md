@@ -11108,3 +11108,25 @@
   vía concreta: localizar quién escribe el model-view de la v1.3
   (`glMultMatrixf` con la matriz de cámara) y qué cálculo deja dos filas a 0,
   comparándolo con el iPad, donde la misma ruta da una matriz válida.
+
+### 2026-12-07 04:50 — Primera matriz degenerante entregada a glMultMatrixf: lr=0x3C790
+- Objetivo: localizar quién escribe el model-view degenerante de la v1.3.
+- Hecho: sonda `IOS_DUMP_MATRIZ` en la HLE de `_glMultMatrixf`: la primera
+  matriz con una fila entera a cero llega en el paso 10.142.898 con
+  `lr=0x3C790 modo=0x1700` (GL_MODELVIEW) y valor
+  `[0 0 -0 0 | 0 0 -0 0 | 0 0 -1 0 | 0 0 0 1]`; se repite con
+  `[0 0 -0 0 | -0 0 -0 0 | 0 0 ±1 0 | 0 0 0 1]`.
+- La dirección de retorno 0x3C790 cae en una región de __TEXT sin símbolo
+  (el símbolo más cercano es 0x3C69C, sin nombre) cuyo desensamblado no es
+  código coherente, lo que sugiere que la llamada pasa por un thunk o una
+  ruta sintética del propio emulador y no por una función normal de la app.
+- Comparación: en el iPad la misma ruta entrega una matriz afín válida
+  (`mv=(0.691,-0.723,~0; 0.723,0.691,~0; ~0,~0,1)` con traslación real), así
+  que el problema es específico de la v1.3.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_TOUCH=160,240
+  IOS_TOUCH_EVERY=12000000 IOS_DUMP_MATRIZ=1 ./build/ipaejecutar.bx
+  web/ipa-ref/manic2free.ipa 20000000`.
+- Estado: PENDIENTE. Siguiente vía concreta: identificar qué función de la app
+  ocupa 0x3C790 (por la tabla de símbolos dinámicos y el stub que la llama) y
+  qué valores de su estado dejan las filas 0 y 1 a cero, comparando con el
+  iPad.

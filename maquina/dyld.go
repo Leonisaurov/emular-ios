@@ -91,6 +91,13 @@ func (m *Maquina) DiagnosticoRama() (uint32, uint32, uint32, uint32, uint32, uin
 // de pasos. Detecta el bloque que desborda, no sólo el que resulta dañado.
 var heapCanario = os.Getenv("IOS_HEAP_CANARIO") == "1"
 
+// depurarMatriz registra las matrices degeneradas que la app entrega a
+// glMultMatrixf (alguna fila entera a cero): localiza el cálculo que las
+// produce sin volcar las miles de llamadas correctas.
+var depurarMatriz = os.Getenv("IOS_DUMP_MATRIZ") != ""
+
+var matricesDegeneradas int
+
 const patronCanario = 0xC5
 
 const svcScanf uint32 = 0x303
@@ -1052,6 +1059,21 @@ func (m *Maquina) Llamar(simbolo string) error {
 									}
 								}
 								finito = true
+							}
+							if depurarMatriz && matricesDegeneradas < 20 {
+								filaCero := false
+								for f := 0; f < 4; f++ {
+									if otro[f*4] == 0 && otro[f*4+1] == 0 && otro[f*4+2] == 0 && otro[f*4+3] == 0 {
+										filaCero = true
+									}
+								}
+								if filaCero {
+									matricesDegeneradas++
+									fmt.Fprintf(os.Stderr, "MATRIZDEG paso=%d lr=0x%X modo=0x%X m=[%v %v %v %v | %v %v %v %v | %v %v %v %v | %v %v %v %v]\n",
+										m.Pasos, m.Registros.R[14], m.HLE.ModoMatriz,
+										otro[0], otro[1], otro[2], otro[3], otro[4], otro[5], otro[6], otro[7],
+										otro[8], otro[9], otro[10], otro[11], otro[12], otro[13], otro[14], otro[15])
+								}
 							}
 							if !cero && finito {
 								*activa = matrizProducto(*activa, otro)

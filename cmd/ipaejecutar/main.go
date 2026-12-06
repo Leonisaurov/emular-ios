@@ -85,6 +85,9 @@ var (
 	objetoDir        uint32 = 0x65DB4
 	objetoProy              = os.Getenv("IOS_DUMP_OBJPROY") != ""
 	objProyVistos    int
+	lookAtActivo            = os.Getenv("IOS_DUMP_LOOKAT") != ""
+	lookAtDir        uint32 = 0x6A680
+	lookAtVistos     int
 	objetosVistos    = map[string]int{}
 	hookVelDesde     = 27400000
 	hookVelHasta     = 27510000
@@ -156,6 +159,11 @@ func init() {
 		var desde, hasta int
 		if _, err := fmt.Sscanf(s, "%d:%d", &desde, &hasta); err == nil && desde > 0 && hasta > desde {
 			hookVelDesde, hookVelHasta = desde, hasta
+		}
+	}
+	if s := os.Getenv("IOS_DUMP_LOOKAT_DIR"); s != "" {
+		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
+			lookAtDir = uint32(v)
 		}
 	}
 	if s := os.Getenv("IOS_DUMP_OBJ_DIR"); s != "" {
@@ -406,7 +414,7 @@ func main() {
 		dbgVf14 || dbgGuard || dbgNan || dbgXform || dbgMotion ||
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo
 	if hookVel {
 		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
 		// de pasos: explica impulsos como el repunte de 27,5 M.
@@ -588,12 +596,23 @@ func main() {
 				fmt.Printf("ESCRIBE paso=%d dir=0x%X valor=0x%X\n", i, e.dir, e.valor)
 			}
 		}
+		if lookAtActivo && pc == lookAtDir && lookAtVistos < 6 {
+			lookAtVistos++
+			f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+			v := func(dir uint32) string { return fmt.Sprintf("%v,%v,%v", f(dir), f(dir+4), f(dir+8)) }
+			fmt.Printf("LOOKAT paso=%d eye=%s center=%s up=%s\n", i,
+				v(m.Registros.R[0]), v(m.Registros.R[1]), v(m.Registros.R[2]))
+		}
 		if objetoProy && pc == objetoDir && objProyVistos < 4 {
 			objProyVistos++
 			p, v := m.HLE.Proyeccion, m.HLE.Matriz
-			fmt.Printf("OBJPROY paso=%d obj=0x%X pantalla=%dx%d frame=%dx%d proy=[%v %v %v %v %v] mv=[%v %v %v %v %v]\n",
-				i, m.Registros.R[0], m.HLE.Ancho, m.HLE.Alto, m.HLE.FrameAncho, m.HLE.FrameAlto,
-				p[0], p[5], p[10], p[12], p[13], v[0], v[5], v[10], v[12], v[13])
+			fmt.Printf("OBJPROY paso=%d obj=0x%X pantalla=%dx%d frame=%dx%d\n",
+				i, m.Registros.R[0], m.HLE.Ancho, m.HLE.Alto, m.HLE.FrameAncho, m.HLE.FrameAlto)
+			for f := 0; f < 4; f++ {
+				fmt.Printf("OBJPROY  fila%d proy=%v %v %v %v | mv=%v %v %v %v\n", f,
+					p[f*4], p[f*4+1], p[f*4+2], p[f*4+3],
+					v[f*4], v[f*4+1], v[f*4+2], v[f*4+3])
+			}
 		}
 		if objetoActivo && pc == objetoDir {
 			// Entrada de sio2ObjectRender: qué objetos del nivel se dibujan.

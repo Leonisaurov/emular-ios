@@ -11173,3 +11173,30 @@
   la función que contiene 0x3C740 y seguir las escrituras a `sp+0x40..0x7C`
   para localizar qué cálculo deja filas nulas y valores enteros en campos
   float.
+
+### 2026-12-07 06:20 — La v1.3 mira a lo largo de "up": LookAt degenera en el estado de menú
+- Objetivo: seguir quién escribe sp+0x40 (matriz de cámara) y compararlo con
+  el iPad.
+- Hecho 1 (función): sp+0x40..0x60 son las salidas de `_sio2LookAt`
+  (v1.3 0x3C69C, ARM; iPad 0x6A680): `f = normalize(center - eye)` en
+  sp+0x58, `s = normalize(f × up)` en sp+0x4C y `u = s × f` en sp+0x40, con
+  `memset(sp,0,0x40)` de la matriz de salida. Si `f` es paralelo a `up`, `s` y
+  `u` quedan a cero y la vista es degenerante.
+- Hecho 2 (causa concreta): sonda `IOS_DUMP_LOOKAT`:
+  - v1.3 (paso 10.142.758): `eye=-8.276,-8.658,13.053`
+    `center=-8.276,-8.658,14.4485 up=0,0,1`: la cámara mira hacia +z y `up`
+    también es +z → degenerado.
+  - iPad (paso 15.849.497): `eye=-7.964,-8.332,95.806`
+    `center=-8.276,-8.658,55.825 up=0,0,-1`: la cámara mira hacia abajo
+    (+z arriba) con `up=-z` → válido; y en pasos posteriores sigue válido.
+- Interpretación: la v1.3 está en el estado de menú/arranque (cámara en el
+  spawn mirando hacia arriba), no en partida. Su vista es degenerante por
+  datos de la app en ese estado, no por una operación mal emulada; el iPad
+  está en partida y da una vista válida.
+- Comando: `tcr ... env IOS_TOUCH=160,240 IOS_TOUCH_EVERY=12000000
+  IOS_DUMP_LOOKAT=1 IOS_DUMP_LOOKAT_DIR=0x3C69C ./build/ipaejecutar.bx
+  web/ipa-ref/manic2free.ipa 11000000`; lo mismo en el iPad sin `_DIR`.
+- Estado: PENDIENTE. Siguiente vía concreta: llevar la v1.3 a partida con la
+  secuencia de toques correcta (botón de inicio) para poder medir un render de
+  referencia válido; si no se puede, documentar que la v1.3 sólo es jugable
+  en el iPad.

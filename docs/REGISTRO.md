@@ -11410,3 +11410,30 @@
 - Estado: PENDIENTE. Siguiente vía concreta: volcar las z/w de los primeros
   triángulos de la v1.3 y del iPad en la tubería de vértices para ver si las z
   de la v1.3 están fuera de [0,1) o si el problema es orden/valores del test.
+
+### 2026-12-07 12:10: la iPad no tenía buffer de profundidad (test desactivado en silencio)
+- Objetivo: volcar z/w de los primeros triángulos de ambas builds y decidir si
+  las z de la v1.3 estaban fuera de [0,1) o el fallo era del test.
+- Hecho 1 (z/w): en ambas builds las z están en [0,1) y w > 0: v1.3
+  `z=0.867/0.586/0.867 w=70.0/23.8/70.0`; iPad `z=0.854/0.447 w=64.1/17.8`.
+  No hay z fuera de rango.
+- Hecho 2 (causa real de la diferencia): la línea `ZW` muestra en el iPad
+  `conZ=false depthTest=true prof=0 pantalla=320x480`: `e.Profundidad` estaba
+  **vacío**. El buffer sólo se creaba en `glViewport`, y en el iPad eso no
+  ocurrió con tamaño válido; `Ancho/Alto` quedaban en el valor por defecto de
+  `nuevoEstadoHLE` (320×480). Es decir, el test de profundidad estaba
+  desactivado en silencio en el iPad (todo se pintaba, gana el último
+  triángulo).
+- Corrección: `glClear` garantiza el buffer de profundidad con el tamaño
+  actual antes de reiniciarlo a 1 (el clear es por cuadro y ya lo recorría).
+- Efecto medido (iPad, 20 M): antes `zRechazados=0 FBRESUMEN distintos=50151
+  top=24.0% bordes=0.743`; ahora `zRechazados=430225 distintos=41048
+  top=47.7% bordes=0.508` (con el test de profundidad activo, como pide la
+  app al configurar `glDepthFunc`/`glDepthMask`). La v1.3 no cambia (su
+  `glViewport(358×247)` ya lo asignaba: `conZ=true`).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_ZW=1 ./build/ipaejecutar.bx
+  web/ipa-ref/mm3freeipad.ipa 17000000`; ídem `IOS_FBCOLORS=1`.
+- Estado: HECHO. Siguiente vía concreta: comprobar si la app del iPad espera
+  un `glViewport` válido (trazar sus argumentos) y, si el alto llega a 0,
+  corregir de dónde sale ese tamaño.

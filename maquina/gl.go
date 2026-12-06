@@ -153,6 +153,12 @@ func (e *EstadoHLE) glClear(mascara uint32) {
 		copy(e.Framebuffer[i:i+4], e.ColorLimpio[:])
 	}
 	// Un clear de color abre cuadro nuevo: la profundidad vuelve a 1 (lejos).
+	// Se garantiza el buffer aquí: si la app nunca llama glViewport con un
+	// tamaño válido (el iPad lo llama con alto 0), sin esto el test de
+	// profundidad quedaba desactivado en silencio.
+	if len(e.Profundidad) != e.Ancho*e.Alto {
+		e.Profundidad = make([]float32, e.Ancho*e.Alto)
+	}
 	for i := range e.Profundidad {
 		e.Profundidad[i] = 1
 	}
@@ -262,7 +268,23 @@ func (e *EstadoHLE) triangulo(ax, ay, bx, by, cx, cy float32) {
 // recorte y 1/w de cada vértice; con ellas se interpola la z correcta en
 // perspectiva (z·(1/w) dividido por el 1/w interpolado). Con conZ=false se
 // conserva el comportamiento anterior: sólo color, sin tocar la profundidad.
+// depurarZW imprime las primeras primitivas con su z/w de recorte para
+// comparar builds cuando la cobertura no cuadra con la geometría enviada.
+var depurarZW = os.Getenv("IOS_DUMP_ZW") != ""
+
+var zwVistos int
+
+func (e *EstadoHLE) trazaZW(ax, ay, az, aw, bx, by, bz, bw, cx, cy, cz, cw float32, conZ bool) {
+	if !depurarZW || zwVistos >= 8 {
+		return
+	}
+	zwVistos++
+	fmt.Fprintf(os.Stderr, "ZW A=(%v,%v,z=%v,w=%v) B=(%v,%v,z=%v,w=%v) C=(%v,%v,z=%v,w=%v) conZ=%v depthTest=%v prof=%d pantalla=%dx%d\n",
+		ax, ay, az, aw, bx, by, bz, bw, cx, cy, cz, cw, conZ, e.DepthTest, len(e.Profundidad), e.Ancho, e.Alto)
+}
+
 func (e *EstadoHLE) trianguloZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy, cz, cw float32, conZ bool) {
+	e.trazaZW(ax, ay, az, aw, bx, by, bz, bw, cx, cy, cz, cw, conZ)
 	if conZ && (len(e.Profundidad) != e.Ancho*e.Alto || aw == 0 || bw == 0 || cw == 0) {
 		conZ = false
 	}

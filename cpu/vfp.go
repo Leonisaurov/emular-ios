@@ -141,6 +141,10 @@ const (
 	vfpMlsEscalar
 	vfpNmlaEscalar
 	vfpNmlsEscalar
+	vfpFmaEscalar
+	vfpFmsEscalar
+	vfpFnmaEscalar
+	vfpFnmsEscalar
 	vfpRaiz64
 	// NEON A32 de tres registros sobre f32.
 	vfpMlaVector
@@ -675,6 +679,41 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	// VMLA/VMLS/VNMLA/VNMLS/VMUL/VNMUL/VADD/VSUB.F32 sobre registros s.
 	// dBoxBox2 los usa al recortar el polígono del punto de contacto; sin
 	// ellos el punto sale desplazado y el solver aplica par incorrecto.
+	// VFMA/VFMS/VFNMA/VFNMS (operación fusionada) en simple, doble y media
+	// precisión: la precisión va en bits[11:8] (9 media, A simple, B doble) y
+	// el bit 6 niega. Capstone: 0xEEA10A02 vfma.f32, 0xEE910A42 vfnma.f32,
+	// 0xEEA10B02 vfma.f64, 0xEEA10902 vfma.f16.
+	if patron := palabra & 0x0FB00000; patron == 0x0EA00000 || patron == 0x0E900000 {
+		var ancho uint8
+		switch (palabra >> 8) & 0xF {
+		case 0x9:
+			ancho = 2
+		case 0xA:
+			ancho = 4
+		case 0xB:
+			ancho = 8
+		default:
+			return Instruccion{}, false
+		}
+		op := int(vfpFmaEscalar)
+		switch {
+		case patron == 0x0EA00000 && palabra&(1<<6) == 0:
+			op = vfpFmaEscalar
+		case patron == 0x0EA00000:
+			op = vfpFmsEscalar
+		case palabra&(1<<6) == 0:
+			op = vfpFnmsEscalar
+		default:
+			op = vfpFnmaEscalar
+		}
+		sd, rn, rm := sDesdeVD(palabra), sDesdeVN(palabra), sDesdeVM(palabra)
+		if ancho == 8 {
+			sd, rn, rm = dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra)
+		}
+		instr, ok := nueva(op, sd, rn, rm, 0, 0)
+		instr.Ancho = ancho
+		return instr, ok
+	}
 	if (palabra&0x0F000F00 == 0x0E000A00 || palabra&0x0F000F00 == 0x0E000900) && palabra&(1<<4) == 0 {
 		media := palabra&0x0F000F00 == 0x0E000900
 		// Bits del registro: Sn = (Vn<<1)|N, Sm = (Vm<<1)|M y
@@ -1398,6 +1437,39 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 			r = a*b - valor(sd)
 		}
 		guardar(sd, r)
+	case vfpFmaEscalar, vfpFmsEscalar, vfpFnmaEscalar, vfpFnmsEscalar:
+		// Fusionadas: un único redondeo con math.FMA.
+		doble := instr.Ancho == 8
+		media := instr.Ancho == 2
+		leer := func(reg uint8) float64 {
+			if doble {
+				return valor64(reg)
+			}
+			if media {
+				return float64(mediaAFloat32(uint16(i.VF[reg])))
+			}
+			return float64(valor(reg))
+		}
+		a, b, d := leer(instr.Rn), leer(instr.Rm), leer(sd)
+		var r float64
+		switch instr.Inmediato {
+		case vfpFmaEscalar:
+			r = math.FMA(a, b, d)
+		case vfpFmsEscalar:
+			r = math.FMA(-a, b, d)
+		case vfpFnmaEscalar:
+			r = -math.FMA(a, b, d)
+		default:
+			r = math.FMA(a, b, -d)
+		}
+		switch {
+		case doble:
+			guardar64(sd, r)
+		case media:
+			i.VF[sd] = i.VF[sd]&0xFFFF0000 | uint32(mediaDeFloat64(r))
+		default:
+			guardar(sd, float32(r))
+		}
 	case vfpSuma, vfpResta, vfpProducto:
 		a, b := valor(instr.Rn), valor(instr.Rm)
 		switch instr.Inmediato {

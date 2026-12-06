@@ -308,6 +308,10 @@
   de registro `d`, unificando las dos suboperaciones. Auditoría 136 → 135;
   gates y traza del iPad en verde.
 
+- **Actualización 2026-12-08 (FMA fusionadas)**: `VFMA/VFMS/VFNMA/VFNMS` en
+  `.F32/.F64/.F16` con `math.FMA` (un solo redondeo). Auditoría 135 → 107;
+  gates y traza del iPad en verde.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -12704,6 +12708,24 @@
   `0xEE601B30 vmov.8 d0[5],r1`, `0xEE500B70 vmov.s8 r0,d0[3]` y
   `0xEED00B70 vmov.u8 r0,d0[3]` con 0x80000000 → 0xFFFFFF80 / 0x80.
 - Auditoría NEON/VFP: `total=136` → **`total=135`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
+  framebuffer del iPad idénticos (`80283/0x571FBEDFF6649D35`).
+- Estado: HECHO.
+
+### 2026-12-09 02:40: VFMA/VFMS/VFNMA/VFNMS en F32, F64 y F16
+- Objetivo: modelar la familia fusionada restante del listado.
+- Hecho: regla con patrón `palabra&0x0FB00000` en {0x0EA00000, 0x0E900000};
+  precisión en bits[11:8] (9 media, A simple, B doble) y negación en bit 6.
+  Registros por `sDesde*` en simple/media y por `dBase*` en doble.
+  El ejecutor usa `math.FMA` (un único redondeo): VFMA = FMA(a,b,d),
+  VFMS = FMA(-a,b,d), VFNMA = -FMA(a,b,d), VFNMS = FMA(a,b,-d); en media
+  escribe sólo los 16 bits bajos.
+- Pruebas (`cpu/fma_test.go`, palabras verificadas con capstone):
+  `0xEEA10A02 vfma.f32` = 7, `vfms` = -5, `vfnms` = 5, `vfnma` = -7,
+  `0xEEA10B02 vfma.f64` = 7 y `0xEEA10902 vfma.f16` = 2.0 conservando la
+  mitad alta.
+- Auditoría NEON/VFP: `total=135` → **`total=107`**.
 - Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
   `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
   framebuffer del iPad idénticos (`80283/0x571FBEDFF6649D35`).

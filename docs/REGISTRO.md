@@ -11259,3 +11259,24 @@
 - Estado: HECHO. Siguiente vía concreta: confirmar que los seis portones a 0
   están descartados por frustum (`object+0x48`/flags) y no por un fallo de
   dibujo.
+
+### 2026-12-07 08:20 — Los seis portones sin triángulos pasan los filtros flags/distancia
+- Objetivo: confirmar si door3..door8 (0 triángulos) se descartan por
+  `object+0x48`/flags o por un fallo de dibujo.
+- Hecho: con la sonda `IOS_DUMP_OBJ` extendida (`OBJCAMPO`), los 19 objetos
+  tienen `flags=0x1` y distancia de cull distinta de cero en la primera
+  observación (paso ~16,5 M): p. ej. `door3 0x3F20B0 dist=222.68 flags=0x1`,
+  `door8 0x3F2820 dist=235.42 flags=0x1`, frente a `door1 dist=159.06` y
+  `door2 dist=144.77` (que sí dibujan 200 triángulos cada uno) y
+  `Sphere003 dist=17.93` (1840).
+- Conclusión: los dos gates conocidos (`flags & 1` y `dist != 0`) los pasan
+  todos; por tanto el descarte de esos seis portones ocurre en otro punto
+  (test esférico de frustum o falta de geometría resuelta), no en estos
+  campos.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_OBJ=1 ./build/ipaejecutar.bx
+  web/ipa-ref/mm3freeipad.ipa 20000000`.
+- Estado: PENDIENTE. Siguiente vía concreta: sondear
+  `sio2CameraSphereDistInFrustum` para los portones y ver si devuelve
+  «fuera» (descarte legítimo) o si nunca se llama y el dibujo se salta por
+  índice/VBO no resuelto.

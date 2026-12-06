@@ -90,6 +90,7 @@ var (
 	lookAtDesde      int
 	lookAtVistos     int
 	objetosVistos    = map[string]int{}
+	objetosCampos    = map[uint32][2]uint32{}
 	objetosTriang    = map[string]int{}
 	objetoClaveAnt   string
 	objetoTriPrev    int
@@ -643,6 +644,10 @@ func main() {
 			}
 			// El HLE acumula los triángulos del objeto en curso.
 			m.HLE.ObjetoActual = o
+			if _, ya := objetosCampos[o]; !ya {
+				// +0x48: distancia de cull; +0x6C: flags que exige el render.
+				objetosCampos[o] = [2]uint32{m.Memoria.Leer32(o + 0x48), m.Memoria.Leer32(o + 0x6C)}
+			}
 			objetosVistos[clave]++
 		}
 		if amortActivo && pc == 0x6EE94 && amortVistos < 24 {
@@ -1619,6 +1624,16 @@ func main() {
 		fmt.Printf("OBJETOS distintos=%d\n", len(nombres))
 		for _, n := range nombres {
 			fmt.Printf("OBJETO %-40s llamadas=%d\n", n, objetosVistos[n])
+		}
+		dirsCampo := make([]uint32, 0, len(objetosCampos))
+		for d := range objetosCampos {
+			dirsCampo = append(dirsCampo, d)
+		}
+		sort.Slice(dirsCampo, func(a, b int) bool { return dirsCampo[a] < dirsCampo[b] })
+		for _, d := range dirsCampo {
+			c := objetosCampos[d]
+			fmt.Printf("OBJCAMPO 0x%X dist=%v (0x%X) flags=0x%X\n", d,
+				math.Float32frombits(c[0]), c[0], c[1])
 		}
 		dirs := make([]uint32, 0, len(m.HLE.TriangulosObjeto))
 		for d := range m.HLE.TriangulosObjeto {

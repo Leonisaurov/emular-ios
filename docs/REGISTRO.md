@@ -10592,3 +10592,29 @@
   `add r1, sp, #0x1f4; vmov r3, s14` de 0x11598/0x1159C): puede ser
   solapamiento del buffer de registro con otros argumentos; moverlo a una
   zona exclusiva y repetir, y comparar los valores con los de la app.
+
+### 2026-12-06 16:00 — Banco aislado reproduciendo la app y control con R1
+- Objetivo: que el banco aislado reproduzca exactamente el contacto de la
+  app para depurarlo sin ruido.
+- Corrección: los registros anotados por el stub parecían desplazados
+  (`r1=0`, `r3=0`) porque mi codificación a mano del stub era incorrecta: en
+  `STR (T1)` la base sólo puede ser `r0..r7` (usé `r12`, así que escribía en
+  `[r6]`) y `STR r2,[r0,#4]` es `0x6042` (imm5=1), no `0x6102` (imm5=4 →
+  desplazamiento 16). Corregido el stub (`ldr r0,[pc,#8]; str r1,[r0];
+  str r2,[r0,#4]; str r3,[r0,#8]; bx lr`) y comprobado que las operaciones
+  de memoria del emulador son correctas.
+- Medido con las entradas reales bola/suelo: el banco produce exactamente
+  el contacto de la app: `normal=-0,-0,-1`,
+  `punto=85.4592,-33.519997,-6.494489`, `profundidad=-11.70649`, y el marco
+  conserva `sep=-1.1795111 signo=0 eje=3`.
+- Control 1: con `R1` = identidad (en vez de `diag(-1,1,1)`) el resultado es
+  idéntico, incluida la separación (`-1.1795111`): como `R1` es diagonal de
+  ±1, la separación del eje z no cambia y el punto final no depende de `R1`.
+  La anomalía no está en una rama condicionada por el signo de `R1`.
+- Comando: `env IOS_BOX2_UNIT="$(cat caso_real.txt)"
+  ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 10` (y variante con
+  `R1` identidad).
+- Estado: PENDIENTE. Siguiente vía concreta: distinguir si el vector de
+  entrada del bucle de puntos `(-15.858001,-5.2634892,~0)` corresponde a
+  `-p[1]` o a `p1.y` (coinciden porque `p2.y=0`): repetir el banco con
+  `p2.y=7` y `p1.y=20`, valores donde difieren, y ver cuál aparece.

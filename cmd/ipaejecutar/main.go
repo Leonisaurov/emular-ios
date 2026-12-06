@@ -1697,13 +1697,16 @@ func unidadBox2(m *maquina.Maquina) {
 	// Stub de addContactPoint: guarda r1 (normal), r2 (punto) y r3
 	// (profundidad) en un buffer y vuelve. r12 es ip, que el llamador no
 	// espera conservar.
-	// dirReg no debe solaparse con ningún buffer que la función escriba:
-	// arg9 (return_code) apunta a `code = depth+0x10`, que pisaba el registro.
-	dirReg := output + 0x100
-	mem.Escribir16(stub+0x0, 0x4C02) // ldr r12,[pc,#8]
-	mem.Escribir16(stub+0x2, 0x6061) // str r1,[r12]
-	mem.Escribir16(stub+0x4, 0x6162) // str r2,[r12,#4]
-	mem.Escribir16(stub+0x6, 0x6263) // str r3,[r12,#8]
+	// dirReg va en una zona exclusiva, entre los buffers y la pila: ningún
+	// argumento ni hueco del marco apunta ahí.
+	dirReg := base + 0x2000
+	// Ojo: STR (T1) sólo admite base r0..r7; con r12 los registros se
+	// guardaban en [r6] y el registro parecía desplazado. Se usa r0
+	// (caller-saved) como base.
+	mem.Escribir16(stub+0x0, 0x4802) // ldr r0,[pc,#8]
+	mem.Escribir16(stub+0x2, 0x6001) // str r1,[r0]
+	mem.Escribir16(stub+0x4, 0x6042) // str r2,[r0,#4]  (imm5=1 -> 4)
+	mem.Escribir16(stub+0x6, 0x6083) // str r3,[r0,#8]  (imm5=2 -> 8)
 	mem.Escribir16(stub+0x8, 0x4770) // bx lr
 	mem.Escribir16(stub+0xA, 0xBF00) // nop
 	mem.Escribir32(stub+0xC, dirReg)
@@ -1738,6 +1741,12 @@ func unidadBox2(m *maquina.Maquina) {
 	for paso := 0; paso < 2000000; paso++ {
 		ultimosPC[nPC%len(ultimosPC)] = m.Registros.R[15]
 		nPC++
+		if pc := m.Registros.R[15]; pc == 0x115A2 && tramoVisto < 120 {
+			tramoVisto++
+			fmt.Printf("BOX2UNIT preBLX sp=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r6=0x%X\n",
+				m.Registros.R[13], m.Registros.R[0], m.Registros.R[1], m.Registros.R[2],
+				m.Registros.R[3], m.Registros.R[6])
+		}
 		if pc := m.Registros.R[15]; pc >= 0x11000 && pc <= 0x11070 && tramoVisto < 120 {
 			tramoVisto++
 			fmt.Printf("BOX2UNIT rama pc=0x%X r4=0x%X r5=0x%X r6=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X ip=0x%X sl=0x%X fp=0x%X\n",

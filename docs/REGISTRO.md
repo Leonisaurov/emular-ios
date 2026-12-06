@@ -337,6 +337,10 @@
   (768×1024) si incluye 2, iPhone (320×480) si es 1. `IOS_PERFIL` sigue
   mandando en el arnés. Render iPad a 20 M: 365038 px; gates en verde.
 
+- **Actualización 2026-12-08 (multiplicación entera NEON)**: `VMUL/VMLA/VMLS`
+  enteros por carril (i8/i16/i32, Q incluido) con aritmética modular. La forma
+  `vmul.p8` queda fuera por ser polinómica. Auditoría 94 → 88; gates en verde.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -12907,4 +12911,25 @@
   `80283/0x571FBEDFF6649D35`).
 - Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
   `"ok": true`; `cdp-web-check` `"ok": true` (v1.3, 88426 px).
+- Estado: HECHO.
+
+### 2026-12-09 09:00: multiplicación entera NEON (VMUL/VMLA/VMLS i8/i16/i32)
+- Objetivo: modelar la siguiente familia válida del listado.
+- Hecho: reglas `0xFF800F10 == 0xF2000910` (vmul), `== 0xF2000900` (vmla) y
+  `== 0xF3000900` (vmls); tamaño en [21:20] y Q en el bit 6 (capstone
+  `0xF2010912 vmul.i8 d0,d1,d2`, `0xF2010902 vmla.i8`, `0xF3010902 vmls.i8`,
+  `0xF2110912 vmul.i16`). La forma U=1 de vmul es `vmul.p8` (polinómica) y no
+  entra. Nuevas suboperaciones `vfpProductoEnteroVector`, `vfpMlaEnteroVector`
+  y `vfpMlsEnteroVector`: producto por carril con truncado a la máscara del
+  ancho y acumulación/resta modular.
+- Pruebas (`cpu/neon_mul_test.go`): 0x10*0x10 truncado a 8 bits = 0;
+  vmla 1+2*3 por byte = 0x07070707; vmls = 0xFBFBFBFB; vmul.i16
+  0x1000*0x10 truncado = 0.
+- VRSHR/VRSRA: no modeladas. El tamaño del elemento se deduce de `imm6` (y del
+  bit 7) de una forma que capstone interpreta de manera inconsistente, y no
+  hay ARM ARM en el repositorio; no se modela a ciegas.
+- Auditoría NEON/VFP: `total=94` → **`total=88`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` idéntica
+  y framebuffer del perfil iPad documentado (`365038/0x98E60504B3D8CFA3`).
 - Estado: HECHO.

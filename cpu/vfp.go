@@ -155,6 +155,10 @@ const (
 	vfpComparaIgualVector
 	// NEON A32 de tres registros enteros (vadd/vsub, carriles i8/i16/i32).
 	vfpSumaEnteraVector
+	// NEON A32: multiplicación entera por carril y acumulación.
+	vfpProductoEnteroVector
+	vfpMlaEnteroVector
+	vfpMlsEnteroVector
 	vfpRestaEnteraVector
 	// NEON A32 entero con signo: vmax/vmin/vhadd/vhsub.
 	vfpMaxEnteroVector
@@ -1474,6 +1478,39 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 			}
 			i.VF[instr.Rd+k] = r
 		}
+	case vfpProductoEnteroVector, vfpMlaEnteroVector, vfpMlsEnteroVector:
+		// Multiplicación entera modular por carril; vmla/vmls acumulan.
+		ancho := uint(instr.Ancho)
+		if ancho == 0 {
+			ancho = 4
+		}
+		bits := ancho * 8
+		mascara := uint32(1)<<bits - 1
+		palabras := uint8(2)
+		if instr.Cuatro {
+			palabras = 4
+		}
+		for k := uint8(0); k < palabras; k++ {
+			a, b, d := i.VF[instr.Rn+k], i.VF[instr.Rm+k], i.VF[instr.Rd+k]
+			var r uint32
+			for carril := uint(0); carril < 32/bits; carril++ {
+				desp := carril * bits
+				sa := (a >> desp) & mascara
+				sb := (b >> desp) & mascara
+				vd := (d >> desp) & mascara
+				var vr uint32
+				switch instr.Inmediato {
+				case vfpProductoEnteroVector:
+					vr = sa * sb
+				case vfpMlaEnteroVector:
+					vr = vd + sa*sb
+				default:
+					vr = vd - sa*sb
+				}
+				r |= (vr & mascara) << desp
+			}
+			i.VF[instr.Rd+k] = r
+		}
 	case vfpSumaEscalar, vfpRestaEscalar, vfpProductoEscalar, vfpProductoNegado,
 		vfpMlaEscalar, vfpMlsEscalar, vfpNmlaEscalar, vfpNmlsEscalar:
 		if instr.Ancho == 2 {
@@ -1929,6 +1966,29 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 			return Instruccion{}, false
 		}
 		instr, ok := nueva(vfpMediaRedondeadaVector)
+		instr.Ancho = uint8(1 << tamano)
+		return instr, ok
+	case palabra&0xFF800F10 == 0xF2000910:
+		// vmul entero: tamaño en [21:20]. La forma U=1 es vmul.p8
+		// (multiplicación polinómica) y no entra aquí.
+		tamano := (palabra >> 20) & 0x3
+		if tamano > 2 {
+			return Instruccion{}, false
+		}
+		instr, ok := nueva(vfpProductoEnteroVector)
+		instr.Ancho = uint8(1 << tamano)
+		return instr, ok
+	case palabra&0xFF800F10 == 0xF2000900, palabra&0xFF800F10 == 0xF3000900:
+		// vmla/vmls enteros (U elige acumular o restar): tamaño en [21:20].
+		tamano := (palabra >> 20) & 0x3
+		if tamano > 2 {
+			return Instruccion{}, false
+		}
+		op := vfpMlaEnteroVector
+		if palabra&0xFF800F10 == 0xF3000900 {
+			op = vfpMlsEnteroVector
+		}
+		instr, ok := nueva(op)
 		instr.Ancho = uint8(1 << tamano)
 		return instr, ok
 	case palabra&0xFF800F50 == 0xF2000810:

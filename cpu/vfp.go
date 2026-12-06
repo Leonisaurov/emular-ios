@@ -175,6 +175,7 @@ const (
 	vfpComparaMayorVector
 	// NEON A32: VMOV entre registro del núcleo y carril escalar.
 	vfpMovARMDesdeCarril
+	vfpMovCarrilDesdeARM
 	// NEON A32: VMOV con inmediato modificado.
 	vfpMovInmediatoNEON
 	// NEON A32: VPMAX/VPMIN enteros por pares.
@@ -584,12 +585,57 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		instr.Ancho = ancho
 		return instr, ok
 	}
-	if palabra&0xFFD00F7F == 0xEE100B10 {
-		// VMOV Rt, Dm[x] (.32): Rt = bits[15:12], Dm = M(bit 7):bits[19:16]
-		// y el índice del carril es el bit 21.
+	// VMOV entre registro del núcleo y carril escalar de un registro d:
+	// .32 (0xEE100B10/0xEE000B10), .8 y .16, con o sin signo al cargar.
+	// El carril se guarda como desplazamiento en bytes dentro del registro d.
+	if palabra&0x0E000F10 == 0x0E000B10 {
 		d := uint8(((palabra>>7)&1)<<4 | ((palabra >> 16) & 0xF))
-		carril := uint8((palabra >> 21) & 1)
-		return nueva(vfpMovARMDesdeCarril, uint8((palabra>>12)&0xF), d*2+carril, 0, 0, 0)
+		rt := uint8((palabra >> 12) & 0xF)
+		// Bits 23:22 son el opcode; 21 es el carril alto y 20 la dirección
+		// (1 = cargar), así que ninguno de los dos entra en el opcode.
+		op := (palabra >> 22) & 0x3
+		cargar := palabra&(1<<20) != 0
+		indiceByte := (palabra>>5)&3 | ((palabra>>21)&1)<<2
+		var ancho uint8
+		var indice uint32
+		var conSigno bool
+		if op&0x1 != 0 {
+			// .8: op 1 (almacén o carga con signo) y op 3 (carga sin signo).
+			ancho = 1
+			indice = indiceByte
+			if op == 0x3 && !cargar {
+				return Instruccion{}, false
+			}
+			conSigno = cargar && op == 0x1
+		} else if palabra&(1<<5) != 0 {
+			// .16 (bits 7:4 = 3): índice de media palabra (bit 6 y bit 21).
+			ancho = 2
+			indice = ((palabra >> 6) & 1) | ((palabra>>21)&1)<<1
+			switch op {
+			case 0x0:
+				conSigno = cargar // .s16 al cargar; almacén si no
+			case 0x2:
+				if !cargar {
+					return Instruccion{}, false
+				}
+			default:
+				return Instruccion{}, false
+			}
+		} else {
+			if op != 0x0 || palabra&(1<<6) != 0 {
+				return Instruccion{}, false
+			}
+			ancho = 4
+			indice = (palabra >> 21) & 1
+		}
+		operacion := int(vfpMovARMDesdeCarril)
+		if !cargar {
+			operacion = vfpMovCarrilDesdeARM
+		}
+		instr, ok := nueva(operacion, rt, d*2, 0, 0, indice*uint32(ancho))
+		instr.Ancho = ancho
+		instr.ConSigno = conSigno
+		return instr, ok
 	}
 	if palabra&0x0FF00FD0 == 0x0C400B10 {
 		instr, ok := nueva(vfpMovDDesdeARM, dBaseVM(palabra), uint8((palabra>>12)&0xF), 0, 0, 0)
@@ -1538,9 +1584,24 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 		if instr.Rd+1 < uint8(len(i.VF)) {
 			i.VF[instr.Rd+1] = palabra32
 		}
-	case vfpMovARMDesdeCarril:
-		if instr.Rn < uint8(len(i.VF)) {
-			i.Registros.R[instr.Rd] = i.VF[instr.Rn]
+	case vfpMovARMDesdeCarril, vfpMovCarrilDesdeARM:
+		off := uint32(instr.Desplazamiento)
+		dir := uint32(instr.Rn) + off/4
+		if dir >= uint32(len(i.VF)) {
+			return
+		}
+		desplazamiento := (off % 4) * 8
+		anchoBits := uint32(instr.Ancho) * 8
+		mascara := uint32(1)<<anchoBits - 1
+		if instr.Inmediato == vfpMovARMDesdeCarril {
+			v := (i.VF[dir] >> desplazamiento) & mascara
+			if instr.ConSigno && v&(1<<(anchoBits-1)) != 0 {
+				v |= ^mascara
+			}
+			i.Registros.R[instr.Rd] = v
+		} else {
+			v := i.Registros.R[instr.Rd] & mascara
+			i.VF[dir] = i.VF[dir]&^(mascara<<desplazamiento) | v<<desplazamiento
 		}
 	case vfpCargarDoble, vfpGuardarDoble:
 		base := i.Registros.R[instr.Rn]

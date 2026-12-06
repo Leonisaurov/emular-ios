@@ -303,6 +303,11 @@
   y `VRSQRTS.F32`, con pruebas. Auditoría 145 → 136; gates y traza del iPad
   en verde.
 
+- **Actualización 2026-12-08 (VMOV de carril)**: familia completa
+  `.8/.16/.32` con y sin signo en ambas direcciones entre el núcleo y un carril
+  de registro `d`, unificando las dos suboperaciones. Auditoría 136 → 135;
+  gates y traza del iPad en verde.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -12679,6 +12684,26 @@
   vrintz 2.7→2 y -2.7→-2, dobles -2.5→-2 y -2.7→-2; vrsqrts con carriles
   2 y 4 → -0.5 y -6.5.
 - Auditoría NEON/VFP: `total=145` → **`total=136`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
+  framebuffer del iPad idénticos (`80283/0x571FBEDFF6649D35`).
+- Estado: HECHO.
+
+### 2026-12-09 02:00: VMOV de carril NEON completo (.8/.16/.32, s/u, ambas direcciones)
+- Objetivo: modelar las formas VMOV de carril restantes del listado.
+- Hecho: regla de familia `palabra&0x0E000F10 == 0x0E000B10`. El opcode son
+  los bits 23:22, bit 20 es la dirección (cargar) y bit 21 el bit alto del
+  índice de carril; bits 7:4 = 1 agrupa `.8/.32` (bit 5 = 1 marca `.16`; `.32`
+  exige bits 6:5 = 0). Se unificaron `vfpMovARMDesdeCarril` y la nueva
+  `vfpMovCarrilDesdeARM`: `Rn = d*2`, `Desplazamiento` = offset en bytes dentro
+  del registro d, `Ancho` 1/2/4 y `ConSigno` en las cargas s8/s16. El ejecutor
+  extrae el campo, lo extiende (carga) o lo escribe conservando el resto
+  (almacén).
+- Pruebas (`cpu/vmov_carril_test.go`, palabras verificadas con capstone):
+  `0xEE380B10 vmov.32 r0,d8[1]`, `0xEE202B30 vmov.16 d0[2],r2`,
+  `0xEE601B30 vmov.8 d0[5],r1`, `0xEE500B70 vmov.s8 r0,d0[3]` y
+  `0xEED00B70 vmov.u8 r0,d0[3]` con 0x80000000 → 0xFFFFFF80 / 0x80.
+- Auditoría NEON/VFP: `total=136` → **`total=135`**.
 - Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
   `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
   framebuffer del iPad idénticos (`80283/0x571FBEDFF6649D35`).

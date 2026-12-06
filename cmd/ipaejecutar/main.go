@@ -1711,6 +1711,11 @@ func main() {
 		if m.HLE.Pixeles == 0 && len(m.HLE.UltimoFramebuffer) == len(datos) {
 			datos = m.HLE.UltimoFramebuffer
 		}
+		// El buffer sólo crece con glViewport: recortarlo al viewport activo
+		// evita contar píxeles rancios de un tamaño anterior.
+		if n := m.HLE.Ancho * m.HLE.Alto * 4; n > 0 && n <= len(datos) {
+			datos = datos[:n]
+		}
 		for i := 0; i+3 < len(datos); i += 4 {
 			conteo[[4]byte{datos[i], datos[i+1], datos[i+2], datos[i+3]}]++
 		}
@@ -1773,6 +1778,11 @@ func main() {
 		datos := m.HLE.Framebuffer
 		if m.HLE.Pixeles == 0 && len(m.HLE.UltimoFramebuffer) == len(datos) {
 			datos = m.HLE.UltimoFramebuffer
+		}
+		// El buffer sólo crece con glViewport: recortarlo al viewport activo
+		// evita contar píxeles rancios de un tamaño anterior.
+		if n := m.HLE.Ancho * m.HLE.Alto * 4; n > 0 && n <= len(datos) {
+			datos = datos[:n]
 		}
 		img := image.NewNRGBA(image.Rect(0, 0, m.HLE.Ancho, m.HLE.Alto))
 		copy(img.Pix, datos)

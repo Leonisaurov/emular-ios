@@ -11342,3 +11342,26 @@
 - Estado: HECHO el desbloqueo del estado. Siguiente vía concreta: medir el
   viewport y el tamaño del renderbuffer de la v1.3 al inicio del render y
   corregir el desajuste 358×247/320×480 si procede.
+
+### 2026-12-07 10:20 — FBRESUMEN recortado al viewport activo (la v1.3 contaba píxeles rancios)
+- Objetivo: medir viewport (358×247) y renderbuffer de la v1.3 al inicio del
+  render y corregir el desajuste si procede.
+- Hecho: el buffer del framebuffer sólo crece con `glViewport` (`if len <
+  necesario`), nunca se encoge. La v1.3 tuvo un viewport mayor antes
+  (320×480 = 153600 píxeles) y luego `glViewport(358×247)` (88426), pero el
+  resumen contaba los 153600 del buffer entero. Se recorta ahora a
+  `Ancho*Alto*4` del viewport activo.
+- Medido tras el recorte: v1.3 `FBRESUMEN total=88426 distintos=4367
+  top=92.1% bordes=0.072` (antes, contaminado, `total=153600 top=95.4%`).
+  El iPad no cambia (`total=153600`, su viewport es 320×480 = el buffer
+  entero) con `distintos=50151 top=24.0% bordes=0.743`.
+- Lectura: la imagen de la v1.3 tiene geometría válida y 4367 colores, pero
+  sigue dominada por un color (92 %). El viewport de la app (358×247) es su
+  elección y la proyección es coherente con él (`proy[0]=1.195 ≈
+  proy[5]/aspecto`), así que no hay desajuste interno que corregir en el HLE.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_FBCOLORS=1 ./build/ipaejecutar.bx
+  web/ipa-ref/manic2free.ipa 20000000`.
+- Estado: HECHO (métrica corregida). Siguiente vía concreta: comprobar si los
+  triángulos de la v1.3 caen dentro del viewport (FBTRI) y, si sí, por qué
+  cubren tan poco; después retomar la jugabilidad del nivel 0.

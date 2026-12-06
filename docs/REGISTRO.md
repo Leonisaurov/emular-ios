@@ -11755,3 +11755,17 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-07 22:00: NEON A32 vmax.u y vqsub.u
+- Objetivo: continuar el modelado NEON A32 acotado y re-verificar.
+- Hecho: máscaras con capstone: `vmax.u`: 0xFF800F10/0xF3000600;
+  `vqsub.u`: 0xFF800F10/0xF3000210 (tamaño en [21:20] → i8/i16/i32).
+  Suboperaciones nuevas: `vfpMaxSinSignoVector` (comparación sin signo por
+  carril) y `vfpRestaSaturadaNaturalVector` (resta saturada sin signo: 0 si
+  el sustraendo es mayor).
+- Pruebas (`TestNEONA32MaxNaturalYQsub`, palabras verificadas con capstone):
+  `vmax.u8 d20,d0,d0` con 0xFF y 0x80 → 0xFF (con signo habría dado 0x80);
+  `vqsub.u8 d20,d16,d10`: 3-5 satura a 0 y 200-100 = 100.
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

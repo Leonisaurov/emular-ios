@@ -268,3 +268,34 @@ func TestNEONA32SubSatDif(t *testing.T) {
 		t.Fatalf("vabd.s8 = 0x%08X 0x%08X, esperado 0x08 0x09", i.VF[38], i.VF[39])
 	}
 }
+
+// vmax.u8 y vqsub.u8 (NEON A32), verificados con capstone:
+// 0xF3404600 vmax.u8 d20,d0,d0; 0xF340429A vqsub.u8 d20,d16,d10.
+func TestNEONA32MaxNaturalYQsub(t *testing.T) {
+	ejecutar := func(palabra uint32, vf map[uint8]uint32) *Interpretador {
+		t.Helper()
+		eventos := &core.RegistroEventos{}
+		memoria := core.NuevaMemoriaPlana(0x10, eventos)
+		memoria.Escribir32(0, palabra)
+		i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+		for reg, b := range vf {
+			i.VF[reg] = b
+		}
+		if err := i.Paso(); err != nil {
+			t.Fatalf("0x%08X: %v", palabra, err)
+		}
+		return i
+	}
+
+	// vmax.u8: 0xFF frente a 0x01 → 0xFF (sin signo; con signo sería 0x01).
+	i := ejecutar(0xF3404600, map[uint8]uint32{0: 0xFF, 1: 0x80})
+	if i.VF[40] != 0xFF {
+		t.Fatalf("vmax.u8 = 0x%08X, esperado 0xFF", i.VF[40])
+	}
+
+	// vqsub.u8 d20, d16, d10: 3-5 satura a 0; 200-100 = 100.
+	i = ejecutar(0xF340429A, map[uint8]uint32{32: 0x03, 33: 0xC8, 20: 0x05, 21: 0x64})
+	if i.VF[40] != 0x00 || i.VF[41] != 0x64 {
+		t.Fatalf("vqsub.u8 = 0x%08X 0x%08X, esperado 0x00 0x64", i.VF[40], i.VF[41])
+	}
+}

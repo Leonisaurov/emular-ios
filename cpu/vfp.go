@@ -150,6 +150,8 @@ const (
 	vfpMinFloatVector
 	vfpSumaSaturadaVector
 	vfpDiferenciaAbsolutaVector
+	vfpMaxSinSignoVector
+	vfpRestaSaturadaNaturalVector
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -616,7 +618,7 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		}
 		guardar(sd, numerador/divisor)
 	case vfpMaxEnteroVector, vfpMinEnteroVector, vfpMediaSumaVector, vfpMediaRestaVector, vfpMediaRedondeadaVector,
-		vfpSumaSaturadaVector, vfpDiferenciaAbsolutaVector:
+		vfpSumaSaturadaVector, vfpDiferenciaAbsolutaVector, vfpMaxSinSignoVector, vfpRestaSaturadaNaturalVector:
 		// Operaciones enteras con signo por carril sobre los 64 bits de d.
 		leerU64 := func(reg uint8) uint64 {
 			lo, hi := uint32(0), uint32(0)
@@ -678,6 +680,20 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 				vr = va - vb
 				if vr < 0 {
 					vr = -vr
+				}
+			case vfpMaxSinSignoVector:
+				// Comparación sin signo sobre el carril.
+				ua, ub := (a>>desp)&mascara, (b>>desp)&mascara
+				vr = int64(ua)
+				if ub > ua {
+					vr = int64(ub)
+				}
+			case vfpRestaSaturadaNaturalVector:
+				ua, ub := (a>>desp)&mascara, (b>>desp)&mascara
+				if ua > ub {
+					vr = int64(ua - ub)
+				} else {
+					vr = 0
 				}
 			}
 			res |= (uint64(vr) & mascara) << desp
@@ -1088,6 +1104,19 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 			return Instruccion{}, false
 		}
 		instr, ok := nueva(vfpMediaRedondeadaVector)
+		instr.Ancho = uint8(1 << tamano)
+		return instr, ok
+	case palabra&0xFF800F10 == 0xF3000600, palabra&0xFF800F10 == 0xF3000210:
+		// vmax.u y vqsub.u: tamaño en [21:20].
+		tamano := (palabra >> 20) & 0x3
+		if tamano > 2 {
+			return Instruccion{}, false
+		}
+		op := vfpMaxSinSignoVector
+		if palabra&0xFF800F10 == 0xF3000210 {
+			op = vfpRestaSaturadaNaturalVector
+		}
+		instr, ok := nueva(op)
 		instr.Ancho = uint8(1 << tamano)
 		return instr, ok
 	case palabra&0xFFB00F10 == 0xF2200D00:

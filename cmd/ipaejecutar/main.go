@@ -71,6 +71,7 @@ var (
 	slHecha          bool
 	slAnterior       uint32
 	slPcAnterior     uint32
+	escriturasPaso   []escrituraPaso
 	signoActivo      = os.Getenv("IOS_DUMP_SIGNO") != ""
 	signoVistos      int
 	puntoActivo      = os.Getenv("IOS_DUMP_PUNTO") != ""
@@ -115,7 +116,24 @@ var (
 	accionPaso       int
 )
 
+// escrituraPaso es una escritura de memoria programada en un paso concreto
+// (IOS_ESCRIBE_PASO="paso:dir_hex:valor_hex;..."): permite experimentos de
+// control con estado conocido justo antes de una instrucción.
+type escrituraPaso struct {
+	paso  int
+	dir   uint32
+	valor uint32
+}
+
 func init() {
+	if s := os.Getenv("IOS_ESCRIBE_PASO"); s != "" {
+		for _, trozo := range strings.Split(s, ";") {
+			var e escrituraPaso
+			if _, err := fmt.Sscanf(strings.TrimSpace(trozo), "%d:%x:%x", &e.paso, &e.dir, &e.valor); err == nil {
+				escriturasPaso = append(escriturasPaso, e)
+			}
+		}
+	}
 	if s := os.Getenv("IOS_WATCH_DINAMICA_OFF"); s != "" {
 		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
 			watchDinamicaOff = uint32(v)
@@ -295,6 +313,10 @@ func main() {
 		}
 	}
 	m.CargarRecursos(info.Contenidos)
+	if os.Getenv("IOS_BOX2_UNIT") != "" {
+		unidadBox2(m)
+		return
+	}
 	antes := m.Instantanea()
 	fmt.Printf("bundle=%s arquitectura=%s entrada=0x%X memoria=%d simbolos=%d resueltas=%d/%d dependencias=%d punteros=%d\n",
 		info.Bundle, info.Arquitectura, img.Entrada, tamano, len(img.Simbolos),
@@ -516,6 +538,12 @@ func main() {
 					i, ip, r0, f(r0), f(r0+4), f(r0+8), r2, f(r2), f(r2+4), f(r2+8),
 					f(sp+0x204+ip), f(sp+0x204+ip+4), f(sp+0x204+ip+8),
 					m.Memoria.Leer32(sp+0x10), m.Memoria.Leer32(sp+0x14))
+			}
+		}
+		for _, e := range escriturasPaso {
+			if e.paso == i {
+				m.Memoria.Escribir32(e.dir, e.valor)
+				fmt.Printf("ESCRIBE paso=%d dir=0x%X valor=0x%X\n", i, e.dir, e.valor)
 			}
 		}
 		if hookEscritura && pc == 0x101F8 && !hookActivo && !hookArmadaUnaVez {
@@ -1571,4 +1599,101 @@ func leerTextoPRUEBA(leer func(uint32) byte, dir uint32) string {
 		b = append(b, c)
 	}
 	return string(b)
+}
+
+// unidadBox2 ejecuta dBoxBox2 (0x101F8 del IPA iPad) con entradas conocidas en
+// un contexto aislado: pila propia, buffers propios y un objeto Result cuyo
+// addContactPoint es un stub `bx lr`. Sirve para separar «dBoxBox2 mal
+// ejecutado» de «estado de entrada distinto», sin la app alrededor.
+func unidadBox2(m *maquina.Maquina) {
+	entrada := uint32(0x101F8)
+	mem := m.Memoria
+	base := mem.Tamano() - 0x4000
+	p1 := base
+	R1 := p1 + 0x40
+	side1 := R1 + 0x40
+	p2 := side1 + 0x40
+	R2 := p2 + 0x40
+	side2 := R2 + 0x40
+	normal := side2 + 0x40
+	depth := normal + 0x40
+	code := depth + 0x10
+	contact := code + 0x10
+	output := contact + 0x200
+	vtable := output + 0x40
+	stub := vtable + 0x40
+	pila := stub + 0x100
+
+	nuevaVec := func(dir uint32, v ...float32) {
+		for k, x := range v {
+			mem.Escribir32(dir+uint32(k)*4, math.Float32bits(x))
+		}
+	}
+	nuevaVec(p1, 0, 0, 0)
+	nuevaVec(R1, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+	nuevaVec(side1, 10, 10, 10)
+	nuevaVec(p2, 0, 0, 12)
+	nuevaVec(R2, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+	nuevaVec(side2, 2.148, 2.148, 2.148)
+	if s := os.Getenv("IOS_BOX2_UNIT"); s != "" && s != "1" {
+		// "p1x,p1y,p1z|R1(9)|s1(3)|p2(3)|R2(9)|s2(3)" en hexadecimal de bits,
+		// separados por coma y campos por barra, para casos de control.
+		// "1" a secas ejecuta el caso por defecto.
+		var vals []uint32
+		for _, campo := range strings.Split(s, "|") {
+			for _, trozo := range strings.Split(campo, ",") {
+				if trozo == "" {
+					continue
+				}
+				v, err := strconv.ParseUint(strings.TrimPrefix(trozo, "0x"), 16, 32)
+				if err != nil {
+					fmt.Fprintf(os.Stderr, "IOS_BOX2_UNIT: %q: %v\n", trozo, err)
+					os.Exit(2)
+				}
+				vals = append(vals, uint32(v))
+			}
+		}
+		destinos := []uint32{p1, p1 + 4, p1 + 8, R1, R1 + 4, R1 + 8, R1 + 12, R1 + 16, R1 + 20, R1 + 24, R1 + 28, R1 + 32,
+			side1, side1 + 4, side1 + 8, p2, p2 + 4, p2 + 8,
+			R2, R2 + 4, R2 + 8, R2 + 12, R2 + 16, R2 + 20, R2 + 24, R2 + 28, R2 + 32,
+			side2, side2 + 4, side2 + 8}
+		if len(vals) != len(destinos) {
+			fmt.Fprintf(os.Stderr, "IOS_BOX2_UNIT: %d valores, esperados %d\n", len(vals), len(destinos))
+			os.Exit(2)
+		}
+		for k, dir := range destinos {
+			mem.Escribir32(dir, vals[k])
+		}
+	}
+	mem.Escribir16(stub, 0x4770) // bx lr
+	mem.Escribir32(vtable+0xC, stub)
+	mem.Escribir32(output, vtable)
+
+	// Argumentos de pila: R2, side2, normal, depth, code, maxc, contact, skip, output.
+	args := []uint32{R2, side2, normal, depth, code, 4, contact, 0, output}
+	for k, v := range args {
+		mem.Escribir32(pila+uint32(k)*4, v)
+	}
+	m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3] = p1, R1, side1, p2
+	m.Registros.R[13] = pila
+	m.Registros.R[14] = stub
+	m.Registros.R[15] = entrada
+	m.CPU.Thumb = true
+
+	for paso := 0; paso < 2000000; paso++ {
+		if m.Registros.R[15]&^1 == stub {
+			fmt.Printf("BOX2UNIT retorno en %d pasos r0=0x%X contact=0x%X\n", paso, m.Registros.R[0], contact)
+			break
+		}
+		if err := m.Paso(); err != nil {
+			fmt.Printf("BOX2UNIT error pc=0x%X: %v\n", m.Registros.R[15], err)
+			break
+		}
+	}
+	for k := uint32(0); k < 0x200; k += 4 {
+		b := mem.Leer32(contact + k)
+		if b != 0 {
+			fmt.Printf("BOX2UNIT contact+0x%02X bits=0x%08X f=%v\n", k, b, math.Float32frombits(b))
+		}
+	}
 }

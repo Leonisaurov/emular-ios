@@ -10488,3 +10488,32 @@
   detector contra un caso de control simple (forzando transforms conocidos
   con `IOS_ESCRIBE` antes de la llamada) para separar «dBoxBox2 mal
   ejecutado» de «estado de entrada sutilmente distinto al de hardware».
+
+### 2026-12-06 13:10 — dBoxBox2 aislado: banco de pruebas propio (IOS_BOX2_UNIT)
+- Objetivo: medir dBoxBox2 con entradas conocidas sin la app alrededor,
+  después de que el forzado de transforms en el marco vivo rompiera el
+  pipeline de colisiones (IOS_ESCRIBE_PASO).
+- Hecho 1: se añadió `IOS_ESCRIBE_PASO="paso:dir_hex:valor_hex;..."` (escritura
+  temporizada). Medido: sobrescribir R1/R2/p1/p2 en el marco de
+  `getClosestPoints` por esta vía **detiene toda la colisión** (no aparece
+  ningún `MAN` ni `COLL` después del paso forzado), así que el experimento
+  de control no puede hacerse sobre el marco vivo sin dañar el estado.
+- Hecho 2: se añadió `IOS_BOX2_UNIT` a `cmd/ipaejecutar`: monta pila, buffers,
+  matrices y un objeto Result cuyo `addContactPoint` es un stub `bx lr`, y
+  llama a `dBoxBox2` (0x101F8) directamente. Entradas configurables como
+  bits hexadecimales en el formato
+  `p1(3)|R1(9)|s1(3)|p2(3)|R2(9)|s2(3)`.
+- Hecho 3 (primeras medidas del banco): caja 10³ en el origen y bola (2.148)
+  en `(0,0,20)` (separada) → `retorno en 290 pasos r0=0x0`; bola en
+  `(0,0,5)` (solapada) → `retorno en 2600 pasos r0=0x412DBA0 contact=0x412D9A0`,
+  es decir, `r0 = contact + 0x200 = contact + 4*0x80`: el valor de retorno es
+  un puntero al final del buffer y `sizeof(dContactGeom) = 0x80` en esta
+  build. El volcado del buffer muestra la z de la bola (5.0) repetida en
+  varios offsets y valores `±1.074`, pero el mapeo exacto de campos de
+  `dContactGeom` aún no está decodificado.
+- Comando: `env IOS_BOX2_UNIT=<bits> ./build/ipaejecutar.bx
+  web/ipa-ref/mm3freeipad.ipa 10`.
+- Estado: PENDIENTE. Siguiente vía concreta: decodificar el layout de
+  `dContactGeom` (stride 0x80) leyendo los writes a `contact` en dBoxBox2, y
+  después ejecutar con este banco las entradas exactas de la llamada
+  bola/suelo real para comparar con el resultado medido dentro de la app.

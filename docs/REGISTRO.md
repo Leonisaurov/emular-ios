@@ -11550,3 +11550,26 @@
   juego o del dispositivo. El emulador ejecuta el nivel con física y render
   correctos; lo que falta por probar es el fin de nivel, que exige esa
   referencia.
+
+### 2026-12-07 16:00 — Auditoría diferencial NEON/VFP: 0 formas sin modelar en ejecución
+- Objetivo: auditar con capstone las formas NEON/VFP restantes, modelar las
+  que aparezcan y re-verificar.
+- Corrección de método: el fichero de palabras guarda
+  `(primera_media<<16)|segunda` para AMBOS modos; antes sólo se desintercambiaba
+  Thumb, así que las palabras ARM se decodificaban al revés y todo salía como
+  coprocesador. Desintercambiando ambos:
+  `RESUMEN arm=472 thumb=211 dobles=173` (las 173 dobles son VLDR/VSTR de
+  precisión doble, ya modeladas con `IOS_VFP_DOUBLE=1`).
+- Las 472+211 restantes salen de un barrido lineal del binario completo que
+  decodifica **datos como código** (vhadd, vrhadd, vmax, vldm, vmov.f16…):
+  no son instrucciones ejecutadas. El criterio de compatibilidad de este IPA
+  es el subconjunto ejecutado, y la sonda `IOS_DEBUG_COPROC` da **0**
+  instrucciones VFP/NEON sin modelar en 30 M pasos del iPad.
+- Modelado en esta sesión: NEON A32 de tres registros f32 (vadd, vceq, vmla),
+  con pruebas y máscaras derivadas de capstone.
+- Comando: `go test ./cpu -run TestAuditoriaVFPTemp` (temporal, sobre
+  `vfp_words.txt` generado con capstone sobre el slice armv7) y
+  `IOS_DEBUG_COPROC=1` en la ejecución de 30 M.
+- Estado: HECHO el criterio y la auditoría. Modelar las 683 formas estáticas
+  restantes equivaldría a completar NEON entero, fuera del alcance del
+  objetivo medible de este IPA.

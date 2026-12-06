@@ -62,6 +62,10 @@ var (
 	esferaActiva     = os.Getenv("IOS_DUMP_ESFERA") != ""
 	manifoldActivo   = os.Getenv("IOS_DUMP_MANIFOLD") != ""
 	box2Activo       = os.Getenv("IOS_DUMP_BOX2") != ""
+	box2Pila         = os.Getenv("IOS_DUMP_BOX2PILA") != ""
+	signoActivo      = os.Getenv("IOS_DUMP_SIGNO") != ""
+	signoVistos      int
+	pilaDumps        int
 	depurarBola      = os.Getenv("IOS_DEBUG_BALL") != ""
 	depurarLoop      = os.Getenv("IOS_DEBUG_LOOP") != ""
 	verColores       = os.Getenv("IOS_FBCOLORS") != ""
@@ -332,7 +336,7 @@ func main() {
 		dbgVf14 || dbgGuard || dbgNan || dbgXform || dbgMotion ||
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
 
@@ -411,9 +415,44 @@ func main() {
 			s2 := m.Memoria.Leer32(m.Registros.R[13] + 4)
 			p1 := m.Registros.R[0]
 			p2 := m.Registros.R[3]
+			r1 := m.Registros.R[1]
+			r2 := m.Memoria.Leer32(m.Registros.R[13])
 			fmt.Printf("BOX2 paso=%d p1=%v,%v,%v s1=%v,%v,%v p2=%v,%v,%v s2=%v,%v,%v\n", i,
 				f(p1), f(p1+4), f(p1+8), f(s1), f(s1+4), f(s1+8),
 				f(p2), f(p2+4), f(p2+8), f(s2), f(s2+4), f(s2+8))
+			fmt.Printf("BOX2R R1=%v,%v,%v %v,%v,%v %v,%v,%v R2=%v,%v,%v %v,%v,%v %v,%v,%v\n",
+				f(r1), f(r1+4), f(r1+8), f(r1+0x10), f(r1+0x14), f(r1+0x18), f(r1+0x20), f(r1+0x24), f(r1+0x28),
+				f(r2), f(r2+4), f(r2+8), f(r2+0x10), f(r2+0x14), f(r2+0x18), f(r2+0x20), f(r2+0x24), f(r2+0x28))
+		}
+		if signoActivo && signoVistos < 200 {
+			switch pc {
+			case 0x1038E, 0x1040E, 0x1048E, 0x10502, 0x10576, 0x105EA, 0x106CA:
+				signoVistos++
+				f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+				sp := m.Registros.R[13]
+				fmt.Printf("SIGNO paso=%d r1=%d r0=%d cmp=%v p=%v,%v,%v cpsr=0x%X nzcv=%d%d%d%d vfps=0x%X\n",
+					i, m.Registros.R[1], m.Registros.R[0], f(sp+0x78), f(sp+0xA0), f(sp+0x9C), f(sp+0x98),
+					m.Registros.CPSR, (m.Registros.CPSR>>31)&1, (m.Registros.CPSR>>30)&1,
+					(m.Registros.CPSR>>29)&1, (m.Registros.CPSR>>28)&1,
+					m.CPU.VFPS)
+			}
+		}
+		if box2Pila && pc == 0x116B6 && pilaDumps < 1 {
+			// Fin de dBoxBox2 con el marco intacto: volcar los locales como
+			// float para localizar p, q y el eje elegido. Sólo para la
+			// llamada de la bola (side2 = 4.296).
+			f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+			sp := m.Registros.R[13]
+			s2p := m.Memoria.Leer32(sp + 0x310)
+			if f(s2p) == 4.2960005 {
+				pilaDumps++
+				for k := uint32(0); k < 0x2AC; k += 4 {
+					v := f(sp + k)
+					if v != 0 && !(v > -2 && v < 2) || math.IsNaN(float64(v)) {
+						fmt.Printf("BOX2P +0x%03X bits=%08X v=%v\n", k, m.Memoria.Leer32(sp+k), v)
+					}
+				}
+			}
 		}
 		if manifoldActivo && pc == 0x2C1A8 && colisionesVistas < 400 {
 			colisionesVistas++

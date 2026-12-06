@@ -10308,3 +10308,36 @@
   matriz `R = R1^T R2`, su valor absoluto `q = |R|` y la selección del eje de
   separación, buscando el primer valor absurdo (la rama elegida produce un
   punto en el suelo y no en la bola).
+
+### 2026-12-06 08:50 — dBoxBox2: p y la separación de caras son correctas; el punto sale en la cara opuesta
+- Objetivo: trazar dentro de `dBoxBox2` `R`, `q`, `p` y la elección de eje.
+- Hecho 1 (entradas): en 0x101F8, para el par bola/suelo:
+  `p1=45.493,-15.858,-1.231 R1=diag(-1,1,1) s1=195.9,139.88,12.886` y
+  `p2=3.083,0,6.180 R2=rot(z,171.4°) s2=4.296,4.296,4.296`. Todo correcto.
+- Hecho 2 (p en el marco de la caja 1, volcado de la pila en 0x116B6):
+  `R1^T(p2-p1) = (42.410, 15.858, 7.411)` aparece correcto en
+  `sp+0xA0/0x9C/0x98` y en `sp+0x274/0x278/0x27C`. Los semiejes A y B
+  también están correctos en la pila (`+0x290..+0x298` y `+0x284..+0x28C`).
+- Hecho 3 (separación de caras y signo): con la sonda `IOS_DUMP_SIGNO` en los
+  bloques de signo (`vmrs` + `ite pl` + `movpl/movmi`), para el par
+  bola/suelo la separación de la cara z de la caja 1 vale `-1.1795111` y el
+  signo elegido es `r0=0` (positivo), que es lo correcto. La separación
+  x vale `-57.98` y la y `-56.53`, también negativas (solapamiento).
+- Hecho 4 (el resultado no cuadra con eso): la profundidad escrita en el
+  contacto es `11.70649 = A2 + (A2 - 1.18)` y la posición en el marco del
+  suelo tiene `z = -5.2635 = -(A2 - 1.18)`: es el punto espejado a la cara
+  **inferior** del suelo, con normal `(0,0,-1)`, cuando la separación medida
+  corresponde a la cara superior con signo positivo. La inconsistencia
+  aparece después de elegir el signo.
+- Hecho 5 (cobertura): para este par sólo se evalúan los bloques de signo de
+  los ejes de la caja 1 (`r1=1,2,3`); los de la caja 2 (`r1=4,5,6`) no se
+  ejecutan, a diferencia de los pares puerta/suelo.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_BOX2=1 IOS_DUMP_BOX2PILA=1
+  IOS_DUMP_SIGNO=1 ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa
+  18000000`.
+- Estado: PENDIENTE. Siguiente vía concreta: seguir el valor de la variable de
+  signo (`sp+0x7C`) y de `sp+0x80` (código de eje) desde el bloque `r1=2`
+  hasta la construcción de los puntos (los cuatro `pos` en `sp+0xB4..0xE4`
+  con `z=-5.2635`) para ver dónde se invierte el eje z, y corregir esa
+  instrucción/rama.

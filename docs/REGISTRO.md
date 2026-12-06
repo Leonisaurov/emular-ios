@@ -11317,3 +11317,28 @@
   web/ipa-ref/mm3freeipad.ipa 20000000`.
 - Estado: HECHO (portones explicados). Siguiente vía: retomar la cámara de la
   v1.3 con una referencia independiente del dispositivo.
+
+### 2026-12-07 09:50 — Con las banderas de partida la v1.3 también dibuja los 19 objetos
+- Objetivo: retomar la cámara de la v1.3 con una referencia independiente del
+  dispositivo.
+- Hecho: la degeneración de `LookAt` era un artefacto de estado por **no**
+  pasar las banderas que usa el iPad. Con `IOS_WELCOME=1 IOS_RELOJ=1
+  IOS_VFP_DOUBLE=1`:
+  - `LookAt`: `eye=(147.24,21.08,14.08) center=(143.49,0.25,11.76) up=0,0,1`
+    (y los cuadros siguientes): `f` ya no es paralelo a `up`, vista válida.
+  - `OBJETOS distintos=19` y triángulos por objeto (total 9203; bola
+    `0xCF8DB0` 6053, la mayor), frente al iPad: 19 objetos, total 3420, bola
+    `0x3F3B10` 1840.
+  - `FBRESUMEN total=153600 distintos=4367 top=95.4% bordes=0.072`,
+    `CUADRO llamadas=66 triangulos=446`.
+- Comparación: el iPad da `distintos=50151 top=24.0% bordes=0.743`. La v1.3
+  ya somete la geometría pero su imagen sigue dominada por un color, lo que
+  apunta al desajuste de viewport (`358x247` frente a framebuffer `320x480`)
+  o al rasterizado.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_LOOKAT=1 IOS_DUMP_LOOKAT_DIR=0x3C69C
+  IOS_FBCOLORS=1 ./build/ipaejecutar.bx web/ipa-ref/manic2free.ipa 20000000`;
+  lo mismo con `IOS_DUMP_OBJ=1 IOS_DUMP_OBJ_DIR=0x35C98`.
+- Estado: HECHO el desbloqueo del estado. Siguiente vía concreta: medir el
+  viewport y el tamaño del renderbuffer de la v1.3 al inicio del render y
+  corregir el desajuste 358×247/320×480 si procede.

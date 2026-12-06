@@ -11533,3 +11533,20 @@
 - Estado: BLOQUEADO sin referencia externa. Lo alternativo (entrar al nivel
   desde el menú con toques) requiere además conocer la disposición de los
   botones del menú, que no es visible sin pantalla ni referencia.
+
+### 2026-12-07 15:30 — No hay menú que tocar: los botones del menú valen 0
+- Objetivo: llevar la app al estado de partida con la secuencia de toques del
+  menú para que `level_end_check` pueda ejecutarse.
+- Hecho: con `IOS_DUMP_MENU` a 15 M pasos, los siete globals
+  `_menu_button1..7` (0x8FF18..0x8FF30) valen **0**: el menú no existe en este
+  estado. La app no pasa por un menú en nuestra emulación: `_currentlevel` se
+  fija ya en el paso 313117 y el nivel se ejecuta desde el arranque, así que no
+  hay botones que pulsar para «entrar al nivel».
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_MENU=1 ./build/ipaejecutar.bx
+  web/ipa-ref/mm3freeipad.ipa 16000000`.
+- Estado: BLOQUEADO: ni la ruta del menú (no existe) ni la identidad de
+  `_currentlevel` frente a la tabla se pueden resolver sin referencia del
+  juego o del dispositivo. El emulador ejecuta el nivel con física y render
+  correctos; lo que falta por probar es el fin de nivel, que exige esa
+  referencia.

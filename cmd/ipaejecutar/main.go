@@ -77,6 +77,9 @@ var (
 	puntoActivo      = os.Getenv("IOS_DUMP_PUNTO") != ""
 	puntoVistos      int
 	hookEscritura    = os.Getenv("IOS_HOOK_ESCRITURA") != ""
+	menuActivo       = os.Getenv("IOS_DUMP_MENU") != ""
+	menuPaso         = 15000000
+	menuHecho        bool
 	metaActivo       = os.Getenv("IOS_DUMP_META") != ""
 	hookVel          = os.Getenv("IOS_HOOK_VEL") != ""
 	amortActivo      = os.Getenv("IOS_DUMP_AMORT") != ""
@@ -159,6 +162,11 @@ type escrituraPaso struct {
 }
 
 func init() {
+	if s := os.Getenv("IOS_DUMP_MENU"); s != "" && s != "1" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			menuPaso = n
+		}
+	}
 	if s := os.Getenv("IOS_ESCRIBE_PASO"); s != "" {
 		for _, trozo := range strings.Split(s, ";") {
 			var e escrituraPaso
@@ -462,6 +470,19 @@ func main() {
 	}
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
+		if menuActivo && !menuHecho && i == menuPaso {
+			menuHecho = true
+			f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+			for k := uint32(0); k < 7; k++ {
+				o := m.Memoria.Leer32(0x8FF18 + k*4)
+				if o == 0 {
+					fmt.Printf("MENU boton%d = 0\n", k+1)
+					continue
+				}
+				fmt.Printf("MENU boton%d obj=0x%X rect=(%v,%v %vx%v) campos=%v,%v,%v,%v\n", k+1, o,
+					f(o+0x24), f(o+0x28), f(o+0x2C), f(o+0x30), f(o+0x24), f(o+0x28), f(o+0x2C), f(o+0x30))
+			}
+		}
 
 		if reinicioPaso > 0 && i == reinicioPaso {
 			if err := m.Reiniciar(); err != nil {

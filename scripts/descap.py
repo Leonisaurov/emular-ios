@@ -10,8 +10,18 @@ from capstone import Cs, CS_ARCH_ARM, CS_MODE_ARM, CS_MODE_THUMB
 
 ruta, ini, fin = sys.argv[1], int(sys.argv[2], 16), int(sys.argv[3], 16)
 with zipfile.ZipFile(ruta) as z:
-    info = plistlib.loads(z.read([n for n in z.namelist() if n.endswith('Info.plist')][0]))
-    datos = z.read([n for n in z.namelist() if n.endswith('/' + info['CFBundleExecutable'])][0])
+    # Varios Info.plist posibles: el primero puede ser un placeholder.
+    datos = None
+    for entrada in z.namelist():
+        if not entrada.endswith('Info.plist'):
+            continue
+        info = plistlib.loads(z.read(entrada))
+        candidatos = [n for n in z.namelist() if n.endswith('/' + info.get('CFBundleExecutable', ''))]
+        if candidatos:
+            datos = z.read(candidatos[0])
+            break
+    if datos is None:
+        raise SystemExit('sin ejecutable en el IPA')
 if struct.unpack_from('<I', datos, 0)[0] == 0xBEBAFECA:
     n = struct.unpack_from('>I', datos, 4)[0]
     for k in range(n):
@@ -27,7 +37,10 @@ for _ in range(struct.unpack_from('<I', datos, 16)[0]):
         segmentos.append((vmaddr, vmsize, fileoff, filesize))
     pos += size
 
-md = Cs(CS_ARCH_ARM, CS_MODE_ARM)
+modo = CS_MODE_ARM
+if len(sys.argv) > 4 and sys.argv[4] == 'thumb':
+    modo = CS_MODE_THUMB
+md = Cs(CS_ARCH_ARM, modo)
 md.detail = False
 for vmaddr, vmsize, fileoff, filesize in segmentos:
     if not (vmaddr <= ini < vmaddr + filesize):

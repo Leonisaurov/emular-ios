@@ -76,9 +76,10 @@ var (
 	signoVistos      int
 	puntoActivo      = os.Getenv("IOS_DUMP_PUNTO") != ""
 	puntoVistos      int
-	hookEscritura    = os.Getenv("IOS_HOOK_ESCRITURA") != ""
-	menuActivo       = os.Getenv("IOS_DUMP_MENU") != ""
-	tablaActiva      = os.Getenv("IOS_DUMP_TABLA") != ""
+	hookEscritura           = os.Getenv("IOS_HOOK_ESCRITURA") != ""
+	hookLongitud     uint32 = 8
+	menuActivo              = os.Getenv("IOS_DUMP_MENU") != ""
+	tablaActiva             = os.Getenv("IOS_DUMP_TABLA") != ""
 	tablaHecha       bool
 	menuPaso         = 15000000
 	menuHecho        bool
@@ -122,6 +123,7 @@ var (
 	hookObjetivo     uint32
 	hookActivo       bool
 	hookVistos       int
+	hookFijo         bool
 	pilaDumps        int
 	depurarBola      = os.Getenv("IOS_DEBUG_BALL") != ""
 	depurarLoop      = os.Getenv("IOS_DEBUG_LOOP") != ""
@@ -179,6 +181,21 @@ func init() {
 			if _, err := fmt.Sscanf(strings.TrimSpace(trozo), "%d:%x:%x", &e.paso, &e.dir, &e.valor); err == nil {
 				escriturasPaso = append(escriturasPaso, e)
 			}
+		}
+	}
+	if s := os.Getenv("IOS_HOOK_DIR"); s != "" {
+		// Dirección fija a vigilar por escrituras (p. ej. una tabla de
+		// punteros del HLE); activa el hook aunque no haya ventana de bola.
+		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
+			hookObjetivo = uint32(v)
+			hookEscritura = true
+			hookActivo = true
+			hookFijo = true
+		}
+	}
+	if s := os.Getenv("IOS_HOOK_LEN"); s != "" {
+		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil && v > 0 {
+			hookLongitud = uint32(v)
 		}
 	}
 	if s := os.Getenv("IOS_HOOK_VEL"); s != "" {
@@ -468,7 +485,7 @@ func main() {
 		// Hook de escritura: a diferencia del watch por sondeo, ve cada
 		// escritura, incluso si escribe el mismo valor que ya había.
 		m.Memoria.AlEscribir = func(dir, ancho uint32) {
-			if !hookActivo || dir < hookObjetivo || dir >= hookObjetivo+8 {
+			if !hookActivo || dir < hookObjetivo || dir >= hookObjetivo+hookLongitud {
 				return
 			}
 			hookVistos++
@@ -546,6 +563,20 @@ func main() {
 				}
 				fmt.Printf("MENU boton%d obj=0x%X rect=(%v,%v %vx%v) campos=%v,%v,%v,%v\n", k+1, o,
 					f(o+0x24), f(o+0x28), f(o+0x2C), f(o+0x30), f(o+0x24), f(o+0x28), f(o+0x2C), f(o+0x30))
+			}
+			// Widgets del menú y su rectángulo: si existen, un toque en su
+			// centro debería poder abrirlo.
+			for _, g := range []struct {
+				dir    uint32
+				nombre string
+			}{{0x901C4, "menu_WIDGET"}, {0x901C8, "menu_MATERIAL"}, {0x901CC, "menu_IMAGE"}, {0x8FF34, "aTextView"}} {
+				o := m.Memoria.Leer32(g.dir)
+				if o == 0 {
+					fmt.Printf("MENU %s = 0\n", g.nombre)
+					continue
+				}
+				fmt.Printf("MENU %s obj=0x%X campos=%v,%v,%v,%v\n", g.nombre, o,
+					f(o+0x24), f(o+0x28), f(o+0x2C), f(o+0x30))
 			}
 		}
 
@@ -879,7 +910,7 @@ func main() {
 			nextLevelVisto = true
 			fmt.Printf("SIGUIENTE paso=%d loadnextlevel alcanzado\n", i)
 		}
-		if hookEscritura && pc == 0x101F8 && !hookActivo && !hookArmadaUnaVez {
+		if hookEscritura && !hookFijo && pc == 0x101F8 && !hookActivo && !hookArmadaUnaVez {
 			f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
 			s2 := m.Memoria.Leer32(m.Registros.R[13] + 4)
 			if f(s2) == 4.2960005 {

@@ -8,8 +8,20 @@ import zipfile
 ruta, destino = sys.argv[1], int(sys.argv[2], 16)
 hasta = int(sys.argv[3], 16) if len(sys.argv) > 3 else destino
 with zipfile.ZipFile(ruta) as z:
-    info = plistlib.loads(z.read([n for n in z.namelist() if n.endswith('Info.plist')][0]))
-    datos = z.read([n for n in z.namelist() if n.endswith('/' + info['CFBundleExecutable'])][0])
+    # Igual que simbusca: puede haber varios Info.plist y el primero ser un
+    # placeholder; se busca el que nombra un ejecutable presente.
+    datos = None
+    for entrada in z.namelist():
+        if not entrada.endswith('Info.plist'):
+            continue
+        info = plistlib.loads(z.read(entrada))
+        nombre = info.get('CFBundleExecutable', '')
+        candidatos = [n for n in z.namelist() if n.endswith('/' + nombre)]
+        if candidatos:
+            datos = z.read(candidatos[0])
+            break
+    if datos is None:
+        raise SystemExit('sin ejecutable en el IPA')
 fat = struct.unpack_from('<I', datos, 0)[0]
 if fat == 0xBEBAFECA:
     n = struct.unpack_from('>I', datos, 4)[0]

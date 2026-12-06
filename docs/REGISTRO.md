@@ -312,6 +312,14 @@
   `.F32/.F64/.F16` con `math.FMA` (un solo redondeo). Auditoría 135 → 107;
   gates y traza del iPad en verde.
 
+- **Actualización 2026-12-08 (flujo de niveles)**: medido que `_currentlevel`
+  sólo se escribe una vez ("level0") y que el subsistema de menú
+  (`menu_handler`, `setup_buttons`, widgets y botones) nunca se ejecuta ni se
+  inicializa en 20 M pasos; no hay BL directo a esos métodos y el NIB no los
+  referencia. No es un defecto de ISA: levels 1-8 exigen el menú, cuya entrada
+  no se alcanza. Falta referencia del dispositivo para saber si el menú debe
+  aparecer al arrancar.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -12730,3 +12738,36 @@
   `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza `BXT` y
   framebuffer del iPad idénticos (`80283/0x571FBEDFF6649D35`).
 - Estado: HECHO.
+
+### 2026-12-09 03:40: el subsistema de menú nunca se ejecuta; levels 1-8 exigen el menú
+- Objetivo: determinar si los niveles 1-8 son inalcanzables por diseño o por
+  un defecto del HLE.
+- Evidencia 1 (globals, sonda MENU a 16 M pasos): `_menu_button1..7 = 0`,
+  `_menu_WIDGET/_menu_MATERIAL/_menu_IMAGE = 0` y `_aTextView = 0`.
+- Evidencia 2 (ejecución, IOS_BREAK_PC en 20 M): `-[test_ipadAppDelegate
+  setup_buttons]` (0x51FC), `menu_handler` (0x43DC) e `hidemenu` (0x4084)
+  tienen **0 ejecuciones**.
+- Evidencia 3 (escrituras con IOS_HOOK_DIR): `_currentlevel` (0x8FF00) recibe
+  **una única** escritura, en el paso 313115, pc=0x6E590, valor 0x75B44
+  (`"level0"`). `_nextlevel` y `_unlockall_levels` no reciben ninguna.
+- Evidencia 4 (estático): el NIB no contiene `setup_buttons`, `menu_button1`
+  ni `menu_handler`; `menu_handler` referencia el selref de `setup_buttons`
+  (literal en 0x4A04), así que es él quien crea el menú. No hay ningún
+  BL/BLX directo a esos métodos y el selref de `menu_handler` no tiene
+  referencias de código localizables: la invocación es dinámica.
+- Evidencia 5: un toque en el centro de la pantalla tampoco abre el menú
+  (0 ejecuciones de 0x43DC).
+- Conclusión: no es un defecto de ISA/HLE de instrucciones. La app arranca
+  directamente en level0, cuyo nombre no está en la tabla del handler
+  ("level1".."level8"), así que `level_end_check` no puede ejecutarse y no hay
+  transición automática; los niveles 1-8 dependen del menú, que en esta
+  emulación nunca se inicializa. Falta una referencia del dispositivo para
+  decidir si el menú debería aparecer al arrancar (defecto) o si lo abre una
+  entrada que no emulamos.
+- Herramientas: `simbusca.py`, `llamadoras.py` y `descap.py` ahora aceptan IPAs
+  con varios Info.plist (el primero puede ser un placeholder) y `descap.py`
+  admite modo Thumb. Arnés: `IOS_HOOK_DIR`/`IOS_HOOK_LEN` y widgets del menú en
+  la sonda MENU.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: BLOQUEADO con evidencia; siguiente vía: rastrear el objeto/IMP que
+  invoca `menu_handler` en hardware (o comparar con una captura del menú).

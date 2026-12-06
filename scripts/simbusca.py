@@ -7,13 +7,22 @@ import zipfile
 
 ruta, patron = sys.argv[1], sys.argv[2]
 with zipfile.ZipFile(ruta) as z:
-    nombre = next(n for n in z.namelist() if n.endswith('.app/') or '.app/' in n)
-    binarios = [n for n in z.namelist() if n.endswith('.app/') and False]
-    exe = None
     import plistlib
-    info = plistlib.loads(z.read([n for n in z.namelist() if n.endswith('Info.plist')][0]))
-    exe = [n for n in z.namelist() if n.endswith('/' + info['CFBundleExecutable'])]
-    datos = z.read(exe[0])
+    # Un IPA puede traer varios Info.plist y el primero ser un placeholder
+    # (${EXECUTABLE_NAME}): se elige el que nombra un ejecutable presente.
+    exe = None
+    for entrada in z.namelist():
+        if not entrada.endswith('Info.plist'):
+            continue
+        info = plistlib.loads(z.read(entrada))
+        nombre = info.get('CFBundleExecutable', '')
+        candidatos = [n for n in z.namelist() if n.endswith('/' + nombre)]
+        if candidatos:
+            exe = candidatos[0]
+            break
+    if exe is None:
+        raise SystemExit('sin ejecutable en el IPA')
+    datos = z.read(exe)
 
 magic = struct.unpack_from('<I', datos, 0)[0]
 if magic == 0xBEBAFECA:  # Mach-O universal (bytes CA FE BA BE leídos little-endian)

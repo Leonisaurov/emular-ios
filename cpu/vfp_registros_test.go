@@ -82,3 +82,95 @@ func TestVFPDivision64Campos(t *testing.T) {
 		t.Fatalf("d1 = %v, esperado 2 (d7/d6 = 26/13)", d1)
 	}
 }
+
+// Mapeo de campos de las conversiones VFP, verificado con capstone:
+//
+//	operando en Vm: s = (Vm<<1)|M (M=bit5); doble Dm = M:Vm -> s base (M<<5)|(Vm<<1)
+//	destino en Vd:  s = (Vd<<1)|D (D=bit22); doble Dd = D:Vd -> s base (D<<5)|(Vd<<1)
+func TestVFPConversionCampos(t *testing.T) {
+	casos := []struct {
+		palabra    uint32
+		desc       string
+		rd, rn, rm uint8
+	}{
+		{0xEEB77AC7, "vcvt.f64.f32 d7, s14", 14, 0, 14},
+		{0xEEF77AC7, "vcvt.f64.f32 d23, s14 (D)", 46, 0, 14},
+		{0xEEB77AE7, "vcvt.f64.f32 d7, s15 (M)", 14, 0, 15},
+		{0xEEB77BC6, "vcvt.f32.f64 s14, d6", 14, 0, 12},
+		{0xEEF77BC6, "vcvt.f32.f64 s15, d6 (D)", 15, 0, 12},
+		{0xEEB77BE6, "vcvt.f32.f64 s14, d22 (M)", 14, 0, 44},
+		{0xEEBD0BC0, "vcvt.s32.f64 s0, d0", 0, 0, 0},
+		{0xEEBD0BC1, "vcvt.s32.f64 s0, d1", 0, 0, 2},
+		{0xEEBC0BC0, "vcvt.u32.f64 s0, d0", 0, 0, 0},
+		{0xEEBC0BE0, "vcvt.u32.f64 s0, d16 (M)", 0, 0, 32},
+		{0xEEB80B40, "vcvt.f64.u32 d0, s0", 0, 0, 0},
+		{0xEEB80B60, "vcvt.f64.u32 d0, s1 (M)", 0, 0, 1},
+	}
+	for _, c := range casos {
+		dec := (&Decodificador{}).Decodificar(c.palabra)
+		if !dec.Valida || dec.Rd != c.rd || dec.Rn != c.rn || dec.Rm != c.rm {
+			t.Fatalf("%s (0x%08X): rd=%d rn=%d rm=%d válida=%v, esperado %d/%d/%d",
+				c.desc, c.palabra, dec.Rd, dec.Rn, dec.Rm, dec.Valida, c.rd, c.rn, c.rm)
+		}
+	}
+}
+
+func TestVFPConversionEjecuta(t *testing.T) {
+	ejecutar := func(palabra uint32, vf map[uint8]uint32) *Interpretador {
+		t.Helper()
+		eventos := &core.RegistroEventos{}
+		memoria := core.NuevaMemoriaPlana(0x10, eventos)
+		memoria.Escribir32(0, palabra)
+		i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+		for reg, b := range vf {
+			i.VF[reg] = b
+		}
+		if err := i.Paso(); err != nil {
+			t.Fatalf("0x%08X: %v", palabra, err)
+		}
+		return i
+	}
+	ponerDoble := func(vf map[uint8]uint32, reg uint8, v float64) {
+		bits := math.Float64bits(v)
+		vf[reg], vf[reg+1] = uint32(bits), uint32(bits>>32)
+	}
+
+	// VCVT.F32.F64 s14, d6 = 2.5 desde s12:s13.
+	vf := map[uint8]uint32{}
+	ponerDoble(vf, 12, 2.5)
+	i := ejecutar(0xEEB77BC6, vf)
+	if v := math.Float32frombits(i.VF[14]); v != 2.5 {
+		t.Fatalf("vcvt.f32.f64: s14=%v, esperado 2.5", v)
+	}
+
+	// VCVT.S32.F64 s0, d0 = -7.
+	vf = map[uint8]uint32{}
+	ponerDoble(vf, 0, -7.9)
+	i = ejecutar(0xEEBD0BC0, vf)
+	menosSiete := int32(-7)
+	if i.VF[0] != uint32(menosSiete) {
+		t.Fatalf("vcvt.s32.f64: s0=0x%X (%d), esperado -7", i.VF[0], int32(i.VF[0]))
+	}
+
+	// VCVT.U32.F64 s0, d0 = 7.
+	vf = map[uint8]uint32{}
+	ponerDoble(vf, 0, 7.9)
+	i = ejecutar(0xEEBC0BC0, vf)
+	if i.VF[0] != 7 {
+		t.Fatalf("vcvt.u32.f64: s0=%d, esperado 7", i.VF[0])
+	}
+
+	// VCVT.F64.U32 d0, s0 = 7.0.
+	i = ejecutar(0xEEB80B40, map[uint8]uint32{0: 7})
+	d := math.Float64frombits(uint64(i.VF[0]) | uint64(i.VF[1])<<32)
+	if d != 7 {
+		t.Fatalf("vcvt.f64.u32: d0=%v, esperado 7", d)
+	}
+
+	// VCVT.F64.F32 d7, s14 = 1.5.
+	i = ejecutar(0xEEB77AC7, map[uint8]uint32{14: math.Float32bits(1.5)})
+	d = math.Float64frombits(uint64(i.VF[14]) | uint64(i.VF[15])<<32)
+	if d != 1.5 {
+		t.Fatalf("vcvt.f64.f32: d7=%v, esperado 1.5", d)
+	}
+}

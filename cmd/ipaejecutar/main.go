@@ -376,13 +376,12 @@ func main() {
 		}
 		if bolaTraceCada > 0 && i%bolaTraceCada == 0 && i >= 10000000 {
 			if _, loc, cuerpo, okBola := m.CuerpoBola(); okBola {
-				lx := math.Float32frombits(m.Memoria.Leer32(loc))
-				ly := math.Float32frombits(m.Memoria.Leer32(loc + 4))
-				lz := math.Float32frombits(m.Memoria.Leer32(loc + 8))
-				bx := math.Float32frombits(m.Memoria.Leer32(cuerpo + 0x34))
-				by := math.Float32frombits(m.Memoria.Leer32(cuerpo + 0x38))
-				bz := math.Float32frombits(m.Memoria.Leer32(cuerpo + 0x3C))
-				fmt.Printf("BXT paso=%d loc=%v,%v,%v rb=%v,%v,%v\n", i, lx, ly, lz, bx, by, bz)
+				f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+				fmt.Printf("BXT paso=%d loc=%v,%v,%v rb=%v,%v,%v v=%v,%v,%v w=%v,%v,%v\n", i,
+					f(loc), f(loc+4), f(loc+8),
+					f(cuerpo+0x34), f(cuerpo+0x38), f(cuerpo+0x3C),
+					f(cuerpo+0x130), f(cuerpo+0x134), f(cuerpo+0x138),
+					f(cuerpo+0x13C), f(cuerpo+0x140), f(cuerpo+0x144))
 			}
 		}
 		if bolaXformPaso > 0 && i == bolaXformPaso {

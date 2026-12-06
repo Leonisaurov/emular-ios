@@ -56,7 +56,7 @@ type Interpretador struct {
 	PorTail     bool                // la entrada fue BX indirecto (llamada de cola)
 	SaltoSVC    uint32              // IMP al que transferir control tras un SVC HLE
 	PilaLR      []uint32            // pila de sombra de LR en BL/BLX anidados
-	VF          [32]uint32          // banco escalar VFP (s0..s31) como bits float32
+	VF          [64]uint32          // banco escalar VFP (s0..s63 = d0..d31) como bits float32
 	VFPS        uint32              // banderas N/Z del FPSCR (para VMRS APSR_nzcv)
 	cache       []instruccionCache  // decodificación directa para imágenes grandes
 	// pcTrasPaso es el PC que habría tras la instrucción anterior si el flujo
@@ -423,11 +423,19 @@ func (i *Interpretador) Paso() error {
 	case OperacionCoproc:
 		// MCR/MRC/CDP: mantenimiento de caché/MMU. El emulador no modela
 		// cachés físicas; se registra como evento observable y se continúa.
-		if depurarCoproc && (instruccion.Inmediato == 10 || instruccion.Inmediato == 11) &&
-			!coprocsVistos[pcOperando] && len(coprocsVistos) < 80 {
-			coprocsVistos[pcOperando] = true
-			fmt.Fprintf(os.Stderr, "COPROC pc=0x%X p%d palabra=0x%08X\n",
-				pcOperando, instruccion.Inmediato, i.Memoria.Leer32(pcOperando))
+		if depurarCoproc && len(coprocsVistos) < 120 {
+			// R[15] es la dirección de la instrucción actual; pcOperando es
+			// PC+4/PC+8, así que leer ahí devolvería la instrucción siguiente.
+			dir := i.Registros.R[15]
+			palabra := i.Memoria.Leer32(dir)
+			if i.Thumb {
+				palabra = (palabra >> 16) | (palabra << 16)
+			}
+			if !coprocsVistos[palabra] {
+				coprocsVistos[palabra] = true
+				fmt.Fprintf(os.Stderr, "COPROC pc=0x%X p%d thumb=%v palabra=0x%08X\n",
+					dir, instruccion.Inmediato, i.Thumb, palabra)
+			}
 		}
 		i.emitir("cpu", fmt.Sprintf("coprocesador p%d", instruccion.Inmediato))
 	case OperacionSVC:

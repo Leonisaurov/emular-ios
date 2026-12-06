@@ -11,7 +11,7 @@ import (
 // ejecutarVFPBits ejecuta una instrucción VFP ya decodificada sobre un banco
 // inicial y devuelve el banco resultante. Prueba la semántica de ejecución,
 // separada de la decodificación.
-func ejecutarVFPBits(instr Instruccion, vf [32]uint32) [32]uint32 {
+func ejecutarVFPBits(instr Instruccion, vf [64]uint32) [64]uint32 {
 	eventos := &core.RegistroEventos{}
 	memoria := core.NuevaMemoriaPlana(0x10, eventos)
 	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
@@ -63,7 +63,7 @@ func TestVFPAritmeticaDiferencial(t *testing.T) {
 	}
 	for _, o := range ops {
 		for iter := 0; iter < 300; iter++ {
-			var vf [32]uint32
+			var vf [64]uint32
 			for k := 0; k < 32; k++ {
 				vf[k] = bitsAleatorios(r)
 			}
@@ -97,7 +97,7 @@ func TestVFPAritmeticaDiferencial(t *testing.T) {
 	}
 	for _, o := range vectoriales {
 		for iter := 0; iter < 300; iter++ {
-			var vf [32]uint32
+			var vf [64]uint32
 			for k := 0; k < 32; k++ {
 				vf[k] = bitsAleatorios(r)
 			}
@@ -117,7 +117,7 @@ func TestVFPAritmeticaDiferencial(t *testing.T) {
 
 	// Conversiones float32 <-> float64 ida y vuelta.
 	for iter := 0; iter < 300; iter++ {
-		var vf [32]uint32
+		var vf [64]uint32
 		rm := uint8(r.Intn(31))
 		vf[rm] = bitsAleatorios(r)
 		vf[rm+1] = bitsAleatorios(r)

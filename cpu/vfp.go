@@ -55,6 +55,12 @@ var depurarCoproc = os.Getenv("IOS_DEBUG_COPROC") != ""
 
 var coprocsVistos = map[uint32]bool{}
 
+// depurarCvt lista una vez por PC las conversiones VCVT ejecutadas con el
+// campo Vm real y el que usa el decodificador, para separar ambigüedades.
+var depurarCvt = os.Getenv("IOS_DEBUG_CVT") != ""
+
+var cvtsVistos = map[uint32]bool{}
+
 // vfpDoble habilita la carga/almacenamiento de registros VFP dobles. Cambia
 // el estado de cámara del IPA (y por tanto el PNG), así que se activa con
 // IOS_VFP_DOUBLE=1 mientras se valida cuál es la referencia correcta.
@@ -127,6 +133,7 @@ const (
 	vfpMlsEscalar
 	vfpNmlaEscalar
 	vfpNmlsEscalar
+	vfpRaiz64
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -144,6 +151,34 @@ func vFPInmediato(palabra uint32) uint32 {
 	}
 	valor := signo * (1 + float64(mant)/16) * math.Pow(2, float64(exponente))
 	return math.Float32bits(float32(valor))
+}
+
+// sDesdeVM es el índice s de un operando escalar codificado en el campo Vm:
+// Sm = (Vm<<1)|M, con M en el bit 5. Para un operando doble Dm = M:Vm, su
+// primer registro s es 2*Dm = (M<<5)|(Vm<<1).
+func sDesdeVM(palabra uint32) uint8 {
+	return uint8(((palabra & 0xF) << 1) | ((palabra >> 5) & 1))
+}
+
+// dBaseVM es el índice s del registro doble Dm = M:Vm.
+func dBaseVM(palabra uint32) uint8 {
+	return uint8((((palabra >> 5) & 1) << 5) | ((palabra & 0xF) << 1))
+}
+
+// sDesdeVD es el índice s de un destino escalar: Sd = (Vd<<1)|D, con D en
+// el bit 22.
+func sDesdeVD(palabra uint32) uint8 {
+	return uint8((((palabra >> 12) & 0xF) << 1) | ((palabra >> 22) & 1))
+}
+
+// dBaseVD es el índice s del registro doble destino Dd = D:Vd.
+func dBaseVD(palabra uint32) uint8 {
+	return uint8((((palabra >> 22) & 1) << 5) | (((palabra >> 12) & 0xF) << 1))
+}
+
+// dBaseVN es el índice s del registro doble Dn = N:Vn.
+func dBaseVN(palabra uint32) uint8 {
+	return uint8((((palabra >> 7) & 1) << 5) | (((palabra >> 16) & 0xF) << 1))
 }
 
 // decodificarVFPEscalar reconoce el subconjunto A32 de VFP que necesitan los
@@ -219,53 +254,55 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		return nueva(vfpVMRS, 0, 0, 0, 0, 0)
 	}
 	// Aritmética double (sz=1, espacio de instrucciones 0xE*0B*): la app
-	// promedia y normaliza el factor de cámara en doble precisión.
-	if palabra&0x0FF00FF0 == 0x0E000B00 {
-		return nueva(vfpMla64, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2), uint8((palabra&0xF)*2), 0, 0)
+	// promedia y normaliza el factor de cámara en doble precisión. La máscara
+	// excluye D (bit 22), N (bit 7) y M (bit 5): son bits de registro
+	// (Dd = D:Vd, Dn = N:Vn, Dm = M:Vm), no del opcode.
+	if palabra&0x0FB00F40 == 0x0E000B00 {
+		return nueva(vfpMla64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
 	}
-	if palabra&0x0FF00FF0 == 0x0E000B40 {
-		return nueva(vfpMls64, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2), uint8((palabra&0xF)*2), 0, 0)
+	if palabra&0x0FB00F40 == 0x0E000B40 {
+		return nueva(vfpMls64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
 	}
-	if palabra&0x0FF00FF0 == 0x0E100B00 {
-		return nueva(vfpMls64, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2), uint8((palabra&0xF)*2), 0, 0)
+	if palabra&0x0FB00F40 == 0x0E100B00 {
+		return nueva(vfpMls64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
 	}
-	if palabra&0x0FF00FF0 == 0x0E200B00 {
-		return nueva(vfpProducto64, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2), uint8((palabra&0xF)*2), 0, 0)
+	if palabra&0x0FB00F40 == 0x0E200B00 {
+		return nueva(vfpProducto64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
 	}
-	if palabra&0x0FF00FF0 == 0x0E300B00 {
-		return nueva(vfpSuma64, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2), uint8((palabra&0xF)*2), 0, 0)
+	if palabra&0x0FB00F40 == 0x0E300B00 {
+		return nueva(vfpSuma64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
 	}
-	if palabra&0x0FF00FF0 == 0x0E300B40 {
-		return nueva(vfpResta64, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2), uint8((palabra&0xF)*2), 0, 0)
+	if palabra&0x0FB00F40 == 0x0E300B40 {
+		return nueva(vfpResta64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
 	}
-	if palabra&0x0FF00FF0 == 0x0E800B00 {
+	if palabra&0x0FB00F40 == 0x0E800B00 {
 		// VDIV.F64 usa los mismos campos que VDIV.F32 (comprobado con
 		// 0xEE867A07 = VDIV.F32 s14,s12,s14): Vd en bits[15:12] y Vn en
 		// bits[19:16].
-		return nueva(vfpDivision64, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2), uint8((palabra&0xF)*2), 0, 0)
+		return nueva(vfpDivision64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
 	}
-	if palabra&0x0FF00FF0 == 0x0EB00B00 {
-		return nueva(vfpMovInmediato64, uint8(((palabra>>12)&0xF)*2), 0, 0, 0, uint32(int32(vFPInmediato(palabra))))
+	if palabra&0x0FB00FC0 == 0x0EB00B00 {
+		return nueva(vfpMovInmediato64, dBaseVD(palabra), 0, 0, 0, uint32(int32(vFPInmediato(palabra))))
 	}
-	if palabra&0x0FFF0FF0 == 0x0EB00B40 {
-		return nueva(vfpCopiar64, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+	if palabra&0x0FBF0F40 == 0x0EB00B40 {
+		return nueva(vfpCopiar64, dBaseVD(palabra), 0, dBaseVM(palabra), 0, 0)
 	}
-	if palabra&0x0FFF0FF0 == 0x0EB40BC0 || palabra&0x0FFF0FF0 == 0x0EB50BC0 {
-		return nueva(vfpCompara64, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+	if palabra&0x0FFF0F50 == 0x0EB40B40 || palabra&0x0FFF0F50 == 0x0EB50B40 {
+		return nueva(vfpCompara64, uint8(((palabra>>12)&0xF)*2), 0, dBaseVM(palabra), 0, 0)
 	}
-	if palabra&0x0FFF0FF0 == 0x0EBD0BC0 {
-		return nueva(vfpCvtS32De64, uint8(((palabra>>12)&0xF)*2), 0, uint8(((palabra>>16)&0xF)*2), 0, 0)
+	if palabra&0x0FBF0FD0 == 0x0EB10BC0 {
+		return nueva(vfpRaiz64, dBaseVD(palabra), 0, dBaseVM(palabra), 0, 0)
+	}
+	if palabra&0x0FBF0FD0 == 0x0EBD0BC0 {
+		return nueva(vfpCvtS32De64, sDesdeVD(palabra), 0, dBaseVM(palabra), 0, 0)
 	}
 
 	// Conversiones y comparación en doble precisión usadas por el AABB.
-	if palabra&0x0FFF0FF0 == 0x0EBC0BC0 {
-		return nueva(vfpCvtU32De64, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+	if palabra&0x0FBF0FD0 == 0x0EBC0BC0 {
+		return nueva(vfpCvtU32De64, sDesdeVD(palabra), 0, dBaseVM(palabra), 0, 0)
 	}
-	if palabra&0x0FFF0FF0 == 0x0EB80B40 {
-		return nueva(vfpCvt64DeU32, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
-	}
-	if palabra&0x0FFF0FF0 == 0x0EB40B40 {
-		return nueva(vfpCompara64, uint8(((palabra>>12)&0xF)*2), 0, uint8((palabra&0xF)*2), 0, 0)
+	if palabra&0x0FBF0FD0 == 0x0EB80B40 {
+		return nueva(vfpCvt64DeU32, dBaseVD(palabra), 0, sDesdeVM(palabra), 0, 0)
 	}
 	// VADD/VSUB/VMUL/VDIV.F32 sobre registros dobles (espacio incondicional).
 	if palabra&0x0FF00FF0 == 0x02000D00 {
@@ -289,18 +326,19 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	// VCVT.F64.F32 / VCVT.F32.F64: la app convierte cotas float a double
 	// antes de llamar a pow() en update_camera. Sin esto el banco doble
 	// quedaba con bits de la operación anterior y pow devolvía basura.
-	if palabra&0x0FFF0FF0 == 0x0EB70AC0 {
-		return nueva(vfpCvtAF64, uint8((palabra>>12)&0xF)*2, 0, uint8((palabra&0xF)*2), 0, 0)
+	if palabra&0x0FBF0FD0 == 0x0EB70AC0 {
+		return nueva(vfpCvtAF64, dBaseVD(palabra), 0, sDesdeVM(palabra), 0, 0)
 	}
-	if palabra&0x0FFF0FF0 == 0x0EB70BC0 {
-		return nueva(vfpCvtAF32, uint8(((palabra>>12)&0xF)*2), 0, uint8(((palabra>>16)&0xF)*2), 0, 0)
+	if palabra&0x0FBF0FD0 == 0x0EB70BC0 {
+		return nueva(vfpCvtAF32, sDesdeVD(palabra), 0, dBaseVM(palabra), 0, 0)
 	}
-	// VMOV de un double a un par de registros ARM y viceversa (r0/r1 o r2/r3).
-	if palabra&0x0FFF0FF0 == 0x0C410B10 || palabra&0x0FFF0FF0 == 0x0C430B10 {
-		return nueva(vfpMovDDesdeARM, uint8(palabra&0xF), uint8((palabra>>12)&0xF), 0, 0, 0)
+	// VMOV entre un double y un par de registros ARM: Rt = bits[15:12],
+	// Rt2 = bits[19:16], Dm = M:Vm.
+	if palabra&0x0FF00FD0 == 0x0C400B10 {
+		return nueva(vfpMovDDesdeARM, dBaseVM(palabra), uint8((palabra>>12)&0xF), 0, 0, 0)
 	}
-	if palabra&0x0FFF0FF0 == 0x0C510B10 || palabra&0x0FFF0FF0 == 0x0C530B10 {
-		return nueva(vfpMovARMDesdeD, uint8((palabra>>12)&0xF), uint8(palabra&0xF), 0, 0, 0)
+	if palabra&0x0FF00FD0 == 0x0C500B10 {
+		return nueva(vfpMovARMDesdeD, uint8((palabra>>12)&0xF), uint8(((palabra>>5)&1)<<4|palabra&0xF), 0, 0, 0)
 	}
 	// VCVT entre float32 y enteros firmados/naturales.
 	if palabra&0x0FF00F00 == 0x0EB00A00 && (palabra>>20)&0xF == 0xB {
@@ -412,16 +450,15 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 	sd := instr.Rd
 	valor := func(reg uint8) float32 {
-		if reg >= 32 {
+		if reg >= uint8(len(i.VF)) {
 			return 0
 		}
 		return math.Float32frombits(i.VF[reg])
 	}
 	guardar := func(reg uint8, v float32) {
-		// Algunas codificaciones vectoriales de armv6 producen un índice
-		// 32; el banco VF sólo tiene s0..s31. Ignorar esa escritura evita
-		// un panic y no cambia ningún registro arquitectural válido.
-		if reg >= 32 {
+		// Índices fuera del banco (codificaciones vectoriales de armv6 que
+		// pasan de s63) se ignoran para evitar un panic.
+		if reg >= uint8(len(i.VF)) {
 			return
 		}
 		if depurarVF16 && reg == 16 {
@@ -459,10 +496,21 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		i.VF[reg] = math.Float32bits(v)
 	}
 	valor64 := func(reg uint8) float64 {
-		bits := uint64(i.VF[reg]) | uint64(i.VF[reg+1])<<32
-		return math.Float64frombits(bits)
+		// El banco VF modela s0..s31 (d0..d15): un carril fuera de rango se
+		// trata como 0 en vez de desbordar el array.
+		lo, hi := uint32(0), uint32(0)
+		if reg < uint8(len(i.VF)) {
+			lo = i.VF[reg]
+		}
+		if reg+1 < uint8(len(i.VF)) {
+			hi = i.VF[reg+1]
+		}
+		return math.Float64frombits(uint64(lo) | uint64(hi)<<32)
 	}
 	guardar64 := func(reg uint8, v float64) {
+		if reg >= uint8(len(i.VF)) {
+			return
+		}
 		if depurarNaN && (reg == 12 || reg == 14) && v == 0 {
 			fmt.Fprintf(os.Stderr, "WR64-0 pc=0x%X reg=%d\n", i.Registros.R[15], reg)
 		}
@@ -481,7 +529,10 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 				i.Memoria.Leer32(i.Registros.R[15]&^1), v)
 		}
 		bits := math.Float64bits(v)
-		i.VF[reg], i.VF[reg+1] = uint32(bits), uint32(bits>>32)
+		i.VF[reg] = uint32(bits)
+		if reg+1 < uint8(len(i.VF)) {
+			i.VF[reg+1] = uint32(bits >> 32)
+		}
 		if breakGrande && reg <= 3 {
 			anotarVF(reg, i.Registros.R[15], i.VF[reg])
 			anotarVF(reg+1, i.Registros.R[15], i.VF[reg+1])
@@ -504,6 +555,24 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 				i.Registros.R[15], reg, instr.Inmediato,
 				i.Memoria.Leer32(i.Registros.R[15]&^1), bits, v)
 		}
+	}
+	// cvt lista una vez por PC las conversiones ejecutadas con el campo Vm
+	// real (bits[3:0]) y el de bits[19:16], que es fijo en la codificación.
+	cvt := func(nombre string) {
+		if !depurarCvt {
+			return
+		}
+		pc := i.Registros.R[15]
+		if cvtsVistos[pc] || len(cvtsVistos) > 40 {
+			return
+		}
+		cvtsVistos[pc] = true
+		w := i.Memoria.Leer32(pc &^ 1)
+		if i.Thumb {
+			w = (w >> 16) | (w << 16)
+		}
+		fmt.Fprintf(os.Stderr, "CVT %s pc=0x%X raw=0x%08X rd=%d rm=%d Vm=%d Vn=%d\n",
+			nombre, pc, w, instr.Rd, instr.Rm, w&0xF, (w>>16)&0xF)
 	}
 
 	switch instr.Inmediato {
@@ -605,6 +674,8 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		guardar(sd, valor(instr.Rm))
 	case vfpRaiz:
 		guardar(sd, float32(math.Sqrt(float64(valor(instr.Rm)))))
+	case vfpRaiz64:
+		guardar64(sd, math.Sqrt(valor64(instr.Rm)))
 	case vfpProducto64:
 		guardar64(sd, valor64(instr.Rn)*valor64(instr.Rm))
 	case vfpSuma64:
@@ -661,6 +732,7 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 	case vfpCvt64DeU32:
 		guardar64(sd, float64(i.VF[instr.Rm]))
 	case vfpCvtS32De64:
+		cvt("s32.f64")
 		i.VF[sd] = uint32(int32(valor64(instr.Rm)))
 		chk(sd, i.VF[sd])
 	case vfpNegar:
@@ -703,6 +775,7 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		bits := math.Float64bits(float64(valor(instr.Rm)))
 		i.VF[sd], i.VF[sd+1] = uint32(bits), uint32(bits>>32)
 	case vfpCvtAF32:
+		cvt("f32.f64")
 		bits := uint64(i.VF[instr.Rm]) | uint64(i.VF[instr.Rm+1])<<32
 		guardar(sd, float32(math.Float64frombits(bits)))
 	case vfpMovDDesdeARM:
@@ -710,10 +783,10 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 			fmt.Fprintf(os.Stderr, "MOV6 pc=0x%X r0=0x%X r1=0x%X\n",
 				i.Registros.R[15], i.Registros.R[0], i.Registros.R[1])
 		}
-		i.VF[sd*2] = i.Registros.R[instr.Rn]
-		i.VF[sd*2+1] = i.Registros.R[instr.Rn+1]
-		chk(sd*2, i.VF[sd*2])
-		chk(sd*2+1, i.VF[sd*2+1])
+		i.VF[sd] = i.Registros.R[instr.Rn]
+		i.VF[sd+1] = i.Registros.R[instr.Rn+1]
+		chk(sd, i.VF[sd])
+		chk(sd+1, i.VF[sd+1])
 	case vfpMovARMDesdeD:
 		i.Registros.R[sd] = i.VF[instr.Rn*2]
 		i.Registros.R[sd+1] = i.VF[instr.Rn*2+1]

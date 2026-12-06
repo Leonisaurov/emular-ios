@@ -42,18 +42,23 @@
   SaltoSVC → cpu aplica` sí se ejecuta en wasm (el filtro del script CDP
   descartaba los mensajes); y `ES1Renderer render` sí arranca, llega hasta
   0x625E. Cada corrección está registrada en una entrada al final.
-- **Frente abierto**: la componente Y del transform de la bola del iPad
-  diverge en partida (`2e17` a 16,6 M, `4e19` a 19 M) y `loc` coincide con
-  el origen del `btTransform`, así que la lectura es correcta y el fallo
-  está en la física/VFP. Primera escritura enorme en rb+0x34 en el paso
-  16592894 (0x2EF62) y primera velocidad Y enorme en 16467968 (0x2EBCE).
-  Los valores VFP grandes de la cámara (2e21, 9.4e13, Inf) también aparecen
-  en la v1.3 con el mismo reloj y no son la causa. Siguiente vía: fuzzing
-  diferencial del banco VFP contra aritmética Go de referencia.
-- **Rama / commit**: `main`, HEAD `04715af` (VFP escalar N/M/D corregido con
-  pruebas; A/B del arnés v1.3 idéntico: `88426/0x83AEC5A9153B07FB`). Nota:
-  el valor canónico documentado `42038/0x929D18E4F0C0285` no se reproduce
-  en el HEAD actual con el arnés por defecto; queda como pregunta abierta.
+- **Frente abierto**: la componente Y del transform de la bola del iPad ya
+  no diverge por la gravedad: tras modelar las operaciones VFP de 64 bits del
+  solver, de 16 a 18 M la bola cae con `y=0` (`rb=2.157,0,12.314` a 17 M,
+  `3.536,0,1.961` a 18 M). A 19 M reaparece la divergencia
+  (`rb=-1060,-4445,-25286`, `v=-4346,-18149,-109767`) con la Z por debajo del
+  suelo: la bola atraviesa el suelo sin contacto. `loc` coincide con el origen
+  del `btTransform` en todo momento. Los valores VFP grandes del frustum de
+  cámara (2e21, 9.4e13, Inf) también aparecen en la v1.3 con el mismo reloj y
+  no son la causa. Siguiente vía: colisión bola/suelo en la build iPad
+  (pares del broadphase, filtros de grupo y manifold) comparando con la v1.3.
+- **Rama / commit**: `main`, HEAD `789b561` más los arreglos de esta sesión
+  (mapeo de campos VFP de 64 bits, banco VFP de 64 registros y VSQRT.F64/
+  VCMP.F64/VMOV.F64 modelados). A/B v1.3: `88426/0x83AEC5A9153B07FB` →
+  `2588/0xE673C89871C42649` por la corrección de VCVT.F32.F64 (misma bola,
+  ruta más larga; el recorte es una foto, no un oráculo). El valor canónico
+  documentado `42038/0x929D18E4F0C0285` no se reproduce en el HEAD actual con
+  el arnés por defecto; queda como pregunta abierta.
 - **Servidor / verificaciones**: `http://127.0.0.1:8766/` responde 200.
   `go test -p 1 ./...` → ok en todos los paquetes. Gates v1.3:
   `cdp-check` ok, `engine-check` ok y `cdp-web-check` ok (19507 px,
@@ -10186,3 +10191,70 @@
 - Estado: HECHO parcialmente. Siguiente vía: seguir destapando mapeos de
   campos incorrectos en operaciones de 64 bits comparando cada uno con la
   codificación ARM y con el A/B de la v1.3 (que es la referencia funcional).
+
+### 2026-12-06 07:10 — Conversiones VFP: campos M/D y máscaras incorrectas
+- Objetivo: auditar los mapeos de campo de VCVT/VMOV/VCMP/aritmética F64.
+- Hecho: con capstone como oráculo se fijó la regla general: en un operando
+  codificado en Vm, `s = (Vm<<1)|M` y `d = M:Vm`; en el destino,
+  `s = (Vd<<1)|D` y `d = D:Vd`, con M en el bit 5 y D en el bit 22. Los
+  mapeos anteriores descartaban M y D y, además, las máscaras `0xFF0/0xFFF0`
+  incluían esos bits, así que cualquier registro alto caía en el manejador
+  genérico de coprocesador y se ejecutaba como NOP. Se corrigieron
+  VCVT.F32.F64, VCVT.F64.F32, VCVT.S32.F64, VCVT.U32.F64, VCVT.F64.U32,
+  VMOV.F64 (inmediato, registro y pares ARM), VCMP.F64 y VMLA/VMLS/VMUL/
+  VADD/VSUB/VDIV.F64 (Dd/Dn/Dm completos).
+- Pruebas nuevas: `TestVFPConversionCampos` (12 palabras verificadas con
+  capstone, incluidas las que activan D y M) y `TestVFPConversionEjecuta`
+  (las cinco conversiones con resultado numérico).
+- A/B v1.3: `manic2free.ipa` 30 M pasa de `framebuffer pixeles=88426
+  trama=0x83AEC5A9153B07FB` a `2588/0xE673C89871C42649`. La causa es la
+  corrección de VCVT.F32.F64: en 0x8834 la app calcula `d6 = 20 - d5*d7` y
+  convierte `d6`; antes se leía el registro `d7` (una constante cargada dos
+  instrucciones antes). Con el valor correcto la app sigue una ruta mucho más
+  larga (435 `drawView` frente a 1) y el estado de la bola es idéntico
+  (`BOLA x=0.0013888789 y=0 z=16.5 v=4.999944`). El recorte del framebuffer
+  es una foto de un instante, no un oráculo estable; se documenta el cambio
+  en vez de revertir una corrección verificada contra la ISA.
+- Estado: HECHO. `go test -p 1 ./...` ok.
+
+### 2026-12-06 07:20 — Banco VFP ampliado a 64 registros (d0-d31)
+- Objetivo: que el emulador represente el banco VFP real de ARMv7 (32 registros d).
+- Hecho: al aplicar el mapeo correcto de M/D el iPad llegó a una instrucción
+  con `d18` (`VCVT.F64.F32` con D=1) y el arnés murió con
+  `panic: index out of range [36] with length 32`. El banco era `[32]uint32`
+  (s0..s31). Se amplió a `[64]uint32` (s0..s63) en `cpu.Interpretador.VF` y en
+  los marcos de llamada y evento de `maquina`, y los accesos usan
+  `len(i.VF)` como límite.
+- Comando/salida: traza del iPad con `IOS_BOLA_TRACE` → panic arriba;
+  tras el cambio, la misma traza continúa sin panic.
+- Estado: HECHO.
+
+### 2026-12-06 07:30 — VFP no modelado en el solver de física, ahora modelado
+- Objetivo: listar las instrucciones que se ejecutaban como NOP en la ruta de
+  física del iPad y modelarlas.
+- Hecho: la sonda `IOS_DEBUG_COPROC` agrupaba por palabra pero leía en
+  `pcOperando` (PC+4), así que mostraba la instrucción siguiente; corregida
+  para leer en `R[15]` listó, en 18 M pasos, `VSQRT.F64`, `VCMP.F64`,
+  `VMUL.F64`, `VDIV.F64`, `VMOV.F64` (inmediato y registro) y `VCVT` con
+  registros altos, todas en el código de Bullet (0x6C5xx..0x6CAxx) y todas
+  silenciadas como coprocesador. Se modelaron `VSQRT.F64` (`vfpRaiz64`) y se
+  completaron las demás con los campos correctos. Tras los cambios
+  `IOS_DEBUG_COPROC` no lista **ninguna** instrucción sin modelar en 20 M pasos.
+- Efecto medido en el iPad (`IOS_BOLA_TRACE=1000000`): la Y de la bola se
+  queda a **0** de 16 a 18 M y la Z desciende como una caída real
+  (`rb=0.82,0,16.24` → `2.157,0,12.314` → `3.536,0,1.961`), frente a
+  `y=27` a 17 M y `y=5893` a 18 M antes de estos arreglos. A 19 M reaparece
+  la divergencia (`rb=-1060,-4445,-25286`,
+  `v=-4346,-18149,-109767`): la bola atraviesa el suelo y sigue cayendo.
+- Estado: HECHO el modelado. Siguiente vía concreta: colisión bola/suelo en
+  la build iPad (la Z pasa de 5 sin contacto), comparando pares y manifold
+  con la v1.3.
+
+### 2026-12-06 07:35 — unicorn descartado como oráculo de ejecución
+- Objetivo: disponer de un oráculo de ejecución independiente para fuzzear
+  el CPU completo (además de capstone, que solo desensambla).
+- Hecho: `unicorn 2.1.4` (pip, en un venv temporal) no ejecuta VFP en este
+  wheel: `vmov s0, r0` da `UC_ERR_INSN_INVALID` con los modelos Cortex-A15,
+  A9, ARM1176 y el máximo. Se descarta y se retira el venv.
+- Estado: DESCARTADO. El oráculo de referencia sigue siendo capstone para
+  encodings y la v1.3 para comportamiento funcional.

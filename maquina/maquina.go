@@ -153,7 +153,7 @@ func marcosIniciales() map[string]string {
 // restauran registros, VFP y banderas antes de continuar.
 type marcoLlamada struct {
 	reg   [16]uint32
-	vf    [32]uint32
+	vf    [64]uint32
 	cpsr  uint32
 	thumb bool
 	pc    uint32
@@ -163,7 +163,7 @@ type marcoEvento struct {
 	imp        uint32 // IMP que abrió el ámbito; identifica el evento a cerrar
 	pc, lr, sp uint32
 	reg        [16]uint32
-	vf         [32]uint32 // s16..s31 son callee-saved en AAPCS; un evento no debe borrarlos
+	vf         [64]uint32 // s16..s31 son callee-saved en AAPCS; un evento no debe borrarlos
 	cpsr       uint32     // ARM guarda CPSR en SPSR al entrar en excepción y lo restaura al volver
 	thumb      bool
 	preserva   bool
@@ -201,38 +201,38 @@ type Maquina struct {
 	continuacion   struct {
 		pc, lr, sp uint32
 		reg        [16]uint32
-		vf         [32]uint32
+		vf         [64]uint32
 		cpsr       uint32
 		thumb      bool
 	}
-	pilaEvento    uint32        // región de pila propia para el evento
-	pilaMarcos    []marcoEvento // marcos de eventos anidados (acelerómetro)
-	llamada       *marcoLlamada // llamada nativa síncrona en curso
-	ultimoImpulso uint64        // paso del último impulso entregado por el sensor
-	heap          uint32        // límite superior del asignador del heap simulado
-	heapMapa      []bloqueHeap  // bloques vivos y huecos del heap simulado
-	ganchos       []ganchoHLE   // funciones de la app resueltas en nativo
-	arenaTexturas uint32        // siguiente hueco de la arena de píxeles decodificados
-	bolaObjeto    uint32        // objeto de la bola localizado en el nivel
-	bolaLoc       uint32        // vector loc de su transform
-	bolaCuerpo    uint32        // cuerpo rígido de Bullet de la bola
-	GanchosJpeg   int           // decodificaciones JPEG resueltas en nativo
-	GanchosFallo  int           // veces que el nativo declinó y se emuló
-	heapBloques   []BloqueHeap
-	heapRotos     []BloqueHeap      // primeros bloques con canario roto
-	cacheSimbolos map[string]string // símbolos ya formateados (no cambian)
-	cacheStubs    map[string]string // stubs dyld ya formateados
-	cacheImagen   *loader.Imagen    // imagen para la que vale cacheSimbolos
-	UltimoError   string
-	terminada     bool
-	ToquesUIKit   bool
-	ToquesEntregados int // toques UIKit realmente entregados a la vista
-	tocoPendiente bool // toque en cola hasta un límite seguro del bucle
-	colaToqueX    float32
-	colaToqueY    float32
-	TocX, TocY    float32 // coordenadas del toque UIKit entregado por la UI
-	metaAuto      bool    // entregar la ruta nativa de meta cuando el reloj de nivel está activo
-	metaHecha     bool
+	pilaEvento       uint32        // región de pila propia para el evento
+	pilaMarcos       []marcoEvento // marcos de eventos anidados (acelerómetro)
+	llamada          *marcoLlamada // llamada nativa síncrona en curso
+	ultimoImpulso    uint64        // paso del último impulso entregado por el sensor
+	heap             uint32        // límite superior del asignador del heap simulado
+	heapMapa         []bloqueHeap  // bloques vivos y huecos del heap simulado
+	ganchos          []ganchoHLE   // funciones de la app resueltas en nativo
+	arenaTexturas    uint32        // siguiente hueco de la arena de píxeles decodificados
+	bolaObjeto       uint32        // objeto de la bola localizado en el nivel
+	bolaLoc          uint32        // vector loc de su transform
+	bolaCuerpo       uint32        // cuerpo rígido de Bullet de la bola
+	GanchosJpeg      int           // decodificaciones JPEG resueltas en nativo
+	GanchosFallo     int           // veces que el nativo declinó y se emuló
+	heapBloques      []BloqueHeap
+	heapRotos        []BloqueHeap      // primeros bloques con canario roto
+	cacheSimbolos    map[string]string // símbolos ya formateados (no cambian)
+	cacheStubs       map[string]string // stubs dyld ya formateados
+	cacheImagen      *loader.Imagen    // imagen para la que vale cacheSimbolos
+	UltimoError      string
+	terminada        bool
+	ToquesUIKit      bool
+	ToquesEntregados int  // toques UIKit realmente entregados a la vista
+	tocoPendiente    bool // toque en cola hasta un límite seguro del bucle
+	colaToqueX       float32
+	colaToqueY       float32
+	TocX, TocY       float32 // coordenadas del toque UIKit entregado por la UI
+	metaAuto         bool    // entregar la ruta nativa de meta cuando el reloj de nivel está activo
+	metaHecha        bool
 
 	diagDe90, diagDed4, diagDed8, diagDedc          uint32
 	diagDe90Val, diagDed4R2, diagDed4R3, diagDed4R4 uint32

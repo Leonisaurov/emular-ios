@@ -12399,3 +12399,16 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-08 17:20: el vmov.f32 con imm4 alto del listado es decodificación laxa de datos
+- Objetivo: modelar los vmov restantes de la auditoría.
+- Hecho: los `vmov.f32 sN, #imm` restantes (p. ej. 0xEEF10A01 con capstone
+  diciendo 4.25) tienen bits[23:20] = 0xF, que no corresponden a la forma
+  VMOV inmediato (1 D 1 0). Al probar un cambio de máscara para admitir imm4
+  distinto de cero, la prueba con esa palabra daba un valor distinto del de
+  capstone: capstone es laxo con codificaciones no válidas según ARM.
+- Decisión: se revierte el cambio; no se modela una codificación inválida.
+  Las palabras vmov restantes del listado son de media precisión o datos
+  decodificados con laxitud.
+- Verificación: `go test ./cpu` ok; árbol limpio.
+- Estado: DESCARTADO.

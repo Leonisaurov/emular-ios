@@ -150,3 +150,19 @@ func TestVCVTMediaCarril(t *testing.T) {
 		t.Fatalf("vcvtt.f64.f16 = %v, esperado 2", got)
 	}
 }
+
+// TestVFPDivisionMedia: 0xEE810902 vdiv.f16 s0, s2, s4; escribe sólo los 16
+// bits bajos.
+func TestVFPDivisionMedia(t *testing.T) {
+	i := ejecutarCarril(t, 0xEE810902, nil, map[uint8]uint32{
+		0: 0xDEAD0000, 2: 0x3C00, 4: 0x4000, // 1.0 / 2.0
+	})
+	if i.VF[0] != 0xDEAD3800 {
+		t.Fatalf("vdiv.f16 = 0x%08X, esperado 0xDEAD3800 (0.5)", i.VF[0])
+	}
+	// División por cero: infinito con el signo del divisor (-0.0 -> -Inf).
+	i = ejecutarCarril(t, 0xEE810902, nil, map[uint8]uint32{0: 0xDEAD0000, 2: 0x3C00, 4: 0x8000})
+	if i.VF[0] != 0xDEADFC00 {
+		t.Fatalf("vdiv.f16 por cero = 0x%08X, esperado 0xDEADFC00 (-Inf)", i.VF[0])
+	}
+}

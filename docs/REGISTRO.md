@@ -13154,3 +13154,17 @@
   `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza y framebuffer
   del iPad idénticos (`365038/0x98E60504B3D8CFA3`).
 - Estado: HECHO.
+
+### 2026-12-09 17:20: VDIV.F16
+- Objetivo: modelar la siguiente familia válida del listado.
+- Hecho: la regla de VDIV acepta también `0x0E800900` (media precisión) y
+  marca `Ancho=2`; el ejecutor divide en float64 usando los conversores half y
+  redondea una sola vez a half, escribiendo sólo los 16 bits bajos (capstone:
+  `0xEE810902 vdiv.f16 s0,s2,s4`).
+- Pruebas (`TestVFPDivisionMedia`): 1.0/2.0 = 0.5 (`0x3800`) conservando la
+  mitad alta; 1.0/-0.0 = -Inf (`0xFC00`).
+- Auditoría NEON/VFP: `total=73` → **`total=71`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza y framebuffer
+  del iPad idénticos (`365038/0x98E60504B3D8CFA3`).
+- Estado: HECHO.

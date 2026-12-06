@@ -551,11 +551,16 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		return nueva(vfpProductoVector, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2),
 			uint8((palabra&0xF)*2), 0, 0)
 	}
-	if palabra&0x0FF00F00 == 0x0E800A00 && (palabra>>20)&0xF == 0x8 {
-		// VDIV.F32 trabaja con registros s: Rd sale de bits[15:12] y Rn de
-		// bits[19:16] (al revés que VADD/VMUL sobre registros d).
-		return nueva(vfpDivision, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2),
+	if (palabra&0x0FF00F00 == 0x0E800A00 || palabra&0x0FF00F00 == 0x0E800900) &&
+		(palabra>>20)&0xF == 0x8 {
+		// VDIV.F32/F16 trabaja con registros s: Rd sale de bits[15:12] y Rn
+		// de bits[19:16] (al revés que VADD/VMUL sobre registros d).
+		instr, ok := nueva(vfpDivision, uint8(((palabra>>12)&0xF)*2), uint8(((palabra>>16)&0xF)*2),
 			uint8((palabra&0xF)*2), 0, 0)
+		if palabra&0x0F000F00 == 0x0E000900 {
+			instr.Ancho = 2
+		}
+		return instr, ok
 	}
 	// VCVT.F64.F32 / VCVT.F32.F64: la app convierte cotas float a double
 	// antes de llamar a pow() en update_camera. Sin esto el banco doble
@@ -1107,6 +1112,13 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 		i.VF[sd] = i.Registros.R[instr.Rn]
 		chk(sd, i.VF[sd])
 	case vfpDivision:
+		if instr.Ancho == 2 {
+			// Media precisión: divide en float64 y redondea una vez a half.
+			a := float64(mediaAFloat32(uint16(i.VF[instr.Rn])))
+			b := float64(mediaAFloat32(uint16(i.VF[instr.Rm])))
+			i.VF[sd] = i.VF[sd]&0xFFFF0000 | uint32(mediaDeFloat64(a/b))
+			break
+		}
 		if depurarNaN && i.Registros.R[15] == 0x87E4 {
 			fmt.Fprintf(os.Stderr, "DIV87E4 a=0x%X (%v) b=0x%X (%v) rn=%d rm=%d\n",
 				i.VF[instr.Rn], valor(instr.Rn), i.VF[instr.Rm], valor(instr.Rm), instr.Rn, instr.Rm)

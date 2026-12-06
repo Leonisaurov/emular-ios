@@ -12315,3 +12315,18 @@
   vmax.u8, vqsub.u y vhadd.s8); wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-08 14:10: auditoría tras el arreglo de ConSigno (arm=312 thumb=194)
+- Objetivo: medir el efecto del arreglo de `ConSigno` en la auditoría diferencial.
+- Hecho: `arm=312 thumb=194 dobles=173` (antes 313/194). Las familias más
+  numerosas siguen siendo `vldr 175`, `vmov 26`, `vstr 20`, `vstmiaeq 16`,
+  `vhadd 15`, `vrintx 13`, `vaddl 12`, `vpmax 9`, `vnmla 9`, `vmla 8`.
+- Observación: al comprobar las palabras `vhadd` del binario una a una contra
+  la máscara NEON actual (`0xFE000F10 == 0xF2000000`), **todas casan**, y la
+  decodificación de `0xF2412002` da `vfpMediaSumaVector` con los registros
+  correctos. Por tanto el recuento `vhadd 15` de la auditoría no se puede
+  interpretar sin comprobar palabra a palabra cuáles devuelven coprocesador
+  (probablemente formas `q`/de tamaño grande capturadas por otra regla previa).
+- Verificación: `go test ./cpu` ok; árbol limpio.
+- Estado: PENDIENTE de método: hace falta que la auditoría liste las palabras,
+  no sólo cuente familias.

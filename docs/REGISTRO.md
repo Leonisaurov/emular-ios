@@ -278,6 +278,11 @@
   100 M pasos: mediana 5,31 s → 5,09 s (−4,1 %), equivalencia exacta de traza
   y framebuffer.
 
+- **Actualización 2026-12-08 (NEON/VFP)**: auditoría estática 221 → 195 con
+  `VNMUL.F32/F64`, `VPMAX/VPMIN` sin signo (la máscara incluía el bit U) y
+  `VEXT` (D/Q y Thumb, cuyo enrutado perdía el bit 23). Traza del iPad y gates
+  CDP idénticos.
+
 ## Entradas
 
 ### 2026-11-28 02:10 — Causa raíz del salto a "sio2": bit D ignorado en Thumb
@@ -12542,4 +12547,29 @@
   `framebuffer pixeles=80283 trama=0x571FBEDFF6649D35`.
 - Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
   `"ok": true`; `cdp-web-check` `"ok": true`.
+- Estado: HECHO.
+
+### 2026-12-08 22:10: VNMUL.F32/F64, VPMAX/VPMIN sin signo y VEXT (auditoría 221 → 195)
+- Objetivo: modelar la siguiente familia verificable con capstone tras el
+  enrutado NEON de Thumb.
+- Hecho 1: `VNMUL.F32` (capstone `0xEE210A42`; máscara 0x0FB00F50, patrón
+  0x0E200A40) y `VNMUL.F64` (`0xEE210B42`, patrón 0x0E200B40). La f32 reutiliza
+  `vfpProductoNegado`; se añadió `vfpProductoNegado64` (`Dd = -(Dn*Dm)`).
+- Hecho 2 (bug real): `vpmax/vpmin` usaban máscara `0xFF800F50`, que incluye
+  el bit U (24). Las formas `.u8` no casaban nunca (eran las 14 restantes) y
+  `ConSigno` salía siempre verdadero. La máscara pasa a `0xFE800F50` (y la
+  elección interna max/min también lo excluye).
+- Hecho 3: `VEXT` (A32: máscara `0xFFB00010`, patrón `0xF2B00000`, `imm4` en
+  [11:8], Q en bit 6). El ejecutor concatena `Dm:Dn` (o `Qm:Qn`) y extrae
+  desde `imm4` bytes. En Thumb, la reconstrucción de la palabra A32 perdía el
+  bit 23 (viene de h1 bit 7): recuperado, `vext` de Thumb también decodifica.
+- Pruebas (`cpu/neon_extra_test.go`): `vpmax/vpmin .u8` frente a `.s8` con
+  0x80/0x7F (max u8 = 0x80, s8 = 0x7F; min al revés), `vnmul.f32/f64`
+  (−10 y −3), `vext` en D y Q con bytes verificados a mano, y decodificación
+  de `vext` Thumb (D y Q) con `Rd/Rn/Rm/imm` esperados.
+- Auditoría: `total=221` → **`total=195`** (21 de vnmul/vpmax/vpmin + 5 vext),
+  sin que aparezca ninguna familia nueva.
+- Sin regresión: traza `BXT` y framebuffer final idénticos
+  (`pixeles=80283 trama=0x571FBEDFF6649D35`); `go test -p 1 ./...` ok;
+  `make build-js`; `engine-check` `"ok": true`; `cdp-web-check` `"ok": true`.
 - Estado: HECHO.

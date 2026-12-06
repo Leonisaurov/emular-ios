@@ -1032,6 +1032,7 @@ func decodificarThumb(palabra uint32) Instruccion {
 	// sigue con las reglas específicas de abajo.
 	if primera&0xFF00 == 0xEF00 {
 		a32 := uint32(0xF2000000) |
+			uint32((primera>>7)&1)<<23 |
 			uint32(primera&0xF)<<16 |
 			uint32((primera>>4)&3)<<20 |
 			uint32((primera>>6)&1)<<22 |

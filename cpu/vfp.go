@@ -129,6 +129,7 @@ const (
 	vfpRestaEscalar
 	vfpProductoEscalar
 	vfpProductoNegado
+	vfpProductoNegado64
 	vfpMlaEscalar
 	vfpMlsEscalar
 	vfpNmlaEscalar
@@ -172,6 +173,8 @@ const (
 	// NEON A32: VPMAX/VPMIN enteros por pares.
 	vfpMaxParEnteroVector
 	vfpMinParEnteroVector
+	// NEON A32: VEXT (extrae bytes del par concatenado).
+	vfpExtraerVector
 	// VCVT.F64.S32
 	vfpCvt64DeS32
 	vfpSumaParEnteroVector
@@ -204,6 +207,12 @@ func vFPInmediato(palabra uint32) uint32 {
 // primer registro s es 2*Dm = (M<<5)|(Vm<<1).
 func sDesdeVM(palabra uint32) uint8 {
 	return uint8(((palabra & 0xF) << 1) | ((palabra >> 5) & 1))
+}
+
+// sDesdeVN es el índice s de un operando escalar: Sn = (Vn<<1)|N, con N en
+// el bit 7.
+func sDesdeVN(palabra uint32) uint8 {
+	return uint8((((palabra >> 16) & 0xF) << 1) | ((palabra >> 7) & 1))
 }
 
 // dBaseVM es el índice s del registro doble Dm = M:Vm.
@@ -288,6 +297,10 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	if palabra&0x0FBF0FD0 == 0x0EB00A40 {
 		return nueva(vfpCopiarRegistro, sDesdeVD(palabra), 0, sDesdeVM(palabra), 0, 0)
 	}
+	// VNMUL.F32 sD, sN, sM (capstone: 0xEE210A42): Sd = -(Sn*Sm).
+	if palabra&0x0FB00F50 == 0x0E200A40 {
+		return nueva(vfpProductoNegado, sDesdeVD(palabra), sDesdeVN(palabra), sDesdeVM(palabra), 0, 0)
+	}
 	// VMOV rN, sD y VMOV.F32 sD, rN.
 	if palabra&0x0FF00FF0 == 0x0E100A10 {
 		return nueva(vfpMovARM, uint8(((palabra>>16)&0xF)*2), uint8((palabra>>12)&0xF), 0, 0, 0)
@@ -319,6 +332,10 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	}
 	if palabra&0x0FB00F50 == 0x0E200B00 {
 		return nueva(vfpProducto64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
+	}
+	if palabra&0x0FB00F50 == 0x0E200B40 {
+		// VNMUL.F64 (capstone: 0xEE210B42): Dd = -(Dn*Dm).
+		return nueva(vfpProductoNegado64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
 	}
 	if palabra&0x0FB00F50 == 0x0E300B00 {
 		return nueva(vfpSuma64, dBaseVD(palabra), dBaseVN(palabra), dBaseVM(palabra), 0, 0)
@@ -930,6 +947,31 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 				i.VF[instr.Rd+off+1] = uint32(res >> 32)
 			}
 		}
+	case vfpExtraerVector:
+		// VEXT: concatena Dm:Dn (Q=1: Qm:Qn) y extrae desde imm4*8.
+		carriles := uint8(2)
+		if instr.Cuatro {
+			carriles = 4
+		}
+		if instr.Rd+carriles > uint8(len(i.VF)) || instr.Rn+carriles > uint8(len(i.VF)) ||
+			instr.Rm+carriles > uint8(len(i.VF)) {
+			return
+		}
+		var origen [8]uint32
+		for k := uint8(0); k < carriles; k++ {
+			origen[k] = i.VF[instr.Rn+k]
+			origen[carriles+k] = i.VF[instr.Rm+k]
+		}
+		desplazamiento := uint32(instr.Desplazamiento) // imm4 ya está en bytes
+		for k := uint8(0); k < carriles; k++ {
+			var palabra uint32
+			for b := uint32(0); b < 4; b++ {
+				pos := desplazamiento + 4*uint32(k) + b
+				origenByte := uint8(origen[pos/4] >> (8 * (pos % 4)))
+				palabra |= uint32(origenByte) << (8 * b)
+			}
+			i.VF[instr.Rd+k] = palabra
+		}
 	case vfpSumaParFloatVector:
 		// Par a par: D[0] = N[0]+N[1]; D[1] = M[0]+M[1].
 		for carril := uint8(0); carril < 2; carril++ {
@@ -1119,6 +1161,8 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 		guardar64(sd, math.Sqrt(valor64(instr.Rm)))
 	case vfpProducto64:
 		guardar64(sd, valor64(instr.Rn)*valor64(instr.Rm))
+	case vfpProductoNegado64:
+		guardar64(sd, -(valor64(instr.Rn) * valor64(instr.Rm)))
 	case vfpSuma64:
 		guardar64(sd, valor64(instr.Rn)+valor64(instr.Rm))
 	case vfpResta64:
@@ -1391,6 +1435,12 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		instr, ok := nueva(op)
 		instr.Ancho = uint8(1 << tamano)
 		return instr, ok
+	case palabra&0xFFB00010 == 0xF2B00000:
+		// vext: extrae bytes del par concatenado Dm:Dn (Q=1: Qm:Qn) desde
+		// imm4*8. Va antes de la regla laxa de vhadd, que también casaría.
+		instr, ok := nueva(vfpExtraerVector)
+		instr.Desplazamiento = int32((palabra >> 8) & 0xF)
+		return instr, ok
 	case palabra&0xFF800F10 == 0xF2000600, palabra&0xFF800F50 == 0xF2000610,
 		palabra&0xFE000F10 == 0xF2000000, palabra&0xFE000F10 == 0xF2000200:
 		// vmax, vmin, vhadd y vhsub con signo (U = bit 24 = 0);
@@ -1491,14 +1541,15 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		instr, ok := nueva(vfpSumaParEnteroVector)
 		instr.Ancho = uint8(1 << tamano)
 		return instr, ok
-	case palabra&0xFF800F50 == 0xF2000A00, palabra&0xFF800F50 == 0xF2000A10:
+	case palabra&0xFE800F50 == 0xF2000A00, palabra&0xFE800F50 == 0xF2000A10:
 		// vpmax/vpmin enteros: tamaño en [21:20], U = bit 24 (sin signo).
+		// La máscara excluye U: con 0xFF800F50 las formas .u8 nunca casaban.
 		tamano := (palabra >> 20) & 0x3
 		if tamano > 2 {
 			return Instruccion{}, false
 		}
 		op := vfpMaxParEnteroVector
-		if palabra&0xFF800F50 == 0xF2000A10 {
+		if palabra&0xFE800F50 == 0xF2000A10 {
 			op = vfpMinParEnteroVector
 		}
 		instr, ok := nueva(op)

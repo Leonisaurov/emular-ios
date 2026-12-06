@@ -211,6 +211,9 @@ const (
 	// NEON A32: VRSHR/VRSRA (desplazamiento inmediato con redondeo).
 	vfpDesplazaRedondeadoInmediatoVector
 	vfpDesplazaRedondeadoAcumulaVector
+	// NEON A32: operaciones largas con acumulación (VMLAL/VABAL).
+	vfpMultiplicaAcumulaLargaVector
+	vfpDiferenciaAbsolutaAcumulaLargaVector
 	// NEON A32: VTST (prueba de bits por carril).
 	vfpPruebaBitsVector
 	// VCVT.F64.S32
@@ -1554,6 +1557,73 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 		}
 	case vfpDesplazaRedondeadoInmediatoVector, vfpDesplazaRedondeadoAcumulaVector:
 		i.ejecutarDesplazaRedondeadoInmediato(instr)
+	case vfpMultiplicaAcumulaLargaVector, vfpDiferenciaAbsolutaAcumulaLargaVector:
+		// Destino Q (4 palabras); fuentes D con carriles de `ancho` bytes.
+		if uint32(instr.Rd)+4 > uint32(len(i.VF)) {
+			return
+		}
+		ancho := uint(instr.Ancho)
+		if ancho == 0 {
+			ancho = 4
+		}
+		anchoDestino := ancho * 2
+		mascaraFuente := uint64(1)<<(ancho*8) - 1
+		mascaraDestino := uint64(1)<<(anchoDestino*8) - 1
+		extender := func(v uint64) int64 {
+			v &= mascaraFuente
+			if instr.ConSigno && v&(uint64(1)<<(ancho*8-1)) != 0 {
+				return int64(v | ^mascaraFuente)
+			}
+			return int64(v)
+		}
+		leer := func(base uint8, off uint32) uint64 {
+			palabra := off / 4
+			desp := (off % 4) * 8
+			lo, hi := uint64(0), uint64(0)
+			if uint32(base)+palabra < uint32(len(i.VF)) {
+				lo = uint64(i.VF[base+uint8(palabra)])
+			}
+			if uint32(base)+palabra+1 < uint32(len(i.VF)) {
+				hi = uint64(i.VF[base+uint8(palabra)+1])
+			}
+			return (lo | hi<<32) >> desp
+		}
+		escribir := func(base uint8, off uint32, v uint64) {
+			palabra := off / 4
+			desp := (off % 4) * 8
+			for hecho := uint32(0); hecho < uint32(anchoDestino); {
+				idx := uint32(base) + palabra
+				if idx >= uint32(len(i.VF)) {
+					return
+				}
+				n := 4 - desp/8
+				if n > uint32(anchoDestino)-hecho {
+					n = uint32(anchoDestino) - hecho
+				}
+				mascara := uint32(1)<<(n*8) - 1
+				i.VF[idx] = i.VF[idx]&^(mascara<<desp) | (uint32(v>>(hecho*8))&mascara)<<desp
+				hecho += n
+				desp = 0
+				palabra++
+			}
+		}
+		for e := uint32(0); e < uint32(8/ancho); e++ {
+			off := e * uint32(ancho)
+			a, b := extender(leer(instr.Rn, off)), extender(leer(instr.Rm, off))
+			var v uint64
+			if instr.Inmediato == vfpMultiplicaAcumulaLargaVector {
+				v = uint64(a * b)
+			} else {
+				dif := a - b
+				if dif < 0 {
+					dif = -dif
+				}
+				v = uint64(dif)
+			}
+			offD := e * uint32(anchoDestino)
+			prev := leer(instr.Rd, offD) & mascaraDestino
+			escribir(instr.Rd, offD, (prev+v)&mascaraDestino)
+		}
 	case vfpRestaEstrechaAltaVector:
 		// Cuatro elementos de 32 bits en Qn/Qm -> cuatro mitades altas en Dd.
 		for k := uint8(0); k < 4; k++ {
@@ -2070,6 +2140,19 @@ func decodificarNEONA32(palabra uint32) (Instruccion, bool) {
 		}, true
 	}
 	switch {
+	case palabra&0xFE801F50 == 0xF2800800, palabra&0xFE801F50 == 0xF2800500:
+		// vmlal/vabal (largas con acumulación): tamaño en [21:20] y destino Q.
+		tamano := (palabra >> 20) & 0x3
+		if tamano > 2 {
+			return Instruccion{}, false
+		}
+		op := vfpMultiplicaAcumulaLargaVector
+		if palabra&0xFE801F50 == 0xF2800500 {
+			op = vfpDiferenciaAbsolutaAcumulaLargaVector
+		}
+		instr, ok := nueva(op)
+		instr.Ancho = uint8(1 << tamano)
+		return instr, ok
 	case palabra&0x02800F10 == 0x02800210, palabra&0x02800F10 == 0x02800310:
 		// VRSHR/VRSRA: esize = f(L:imm6) según ARM ARM (L = bit 7) y
 		// shift = {16,32,64} - imm6.

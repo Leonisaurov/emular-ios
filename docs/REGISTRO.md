@@ -13120,3 +13120,21 @@
   (88426 px); traza y framebuffer del iPad idénticos
   (`365038/0x98E60504B3D8CFA3`).
 - Estado: HECHO.
+
+### 2026-12-09 16:00: VMLAL/VABAL (largas con acumulación)
+- Objetivo: modelar la siguiente familia válida del listado.
+- Hecho: regla `0xFE801F50 == 0xF2800800` (vmlal) / `== 0xF2800500` (vabal),
+  con tamaño en [21:20], U para la extensión con signo o natural y destino Q
+  (4 palabras). Ejecutor genérico por carril: lee la fuente de `ancho` bytes,
+  extiende, multiplica o toma la diferencia absoluta, y acumula en el carril
+  de destino de `2*ancho` bytes escribiendo a caballo entre palabras.
+  Capstone: `0xF2804801 vmlal.s8 q2,d0,d1`, `0xF2904501 vabal.s16 q2,d0,d1`,
+  `0xF3804801 vmlal.u8 q2,d0,d1`.
+- Pruebas (`cpu/neon_larga_test.go`): vmlal.s8 con 2 y 3 por byte y destino 1
+  → 0x00070007 en las cuatro palabras; vabal.s16 |5-2|+1 = 4; vmlal.u8 de
+  0xFF*2 = 0x01FE (no -2).
+- Auditoría NEON/VFP: `total=76` → **`total=74`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza y framebuffer
+  del iPad idénticos (`365038/0x98E60504B3D8CFA3`).
+- Estado: HECHO.

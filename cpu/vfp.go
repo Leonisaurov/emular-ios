@@ -110,6 +110,8 @@ const (
 	vfpComparaRegistro
 	vfpCvtAF64
 	vfpCvtAF32
+	vfpConvertirDesdeMedia
+	vfpConvertirAMedia
 	vfpMovDDesdeARM
 	vfpMovARMDesdeD
 	vfpMovDosDesdeARM
@@ -577,6 +579,37 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	}
 	if palabra&0x0FBF0FD0 == 0x0EB70BC0 {
 		return nueva(vfpCvtAF32, sDesdeVD(palabra), 0, dBaseVM(palabra), 0, 0)
+	}
+	// VCVTB/VCVTT entre media precisión y simple/doble. El bit 7 elige la
+	// mitad (T=arriba), bit 16 la dirección (op=1: a media), bit 8 el tamaño
+	// de la otra punta (sz=1: doble). Capstone: 0xEEB30BC0 vcvtt.f16.f64,
+	// 0xEEB20BC0 vcvtt.f64.f16, 0xEEF37A64 vcvtb.f16.f32 s15,s9.
+	if palabra&0x0FB20A40 == 0x0EB20A40 {
+		doble := palabra&(1<<8) != 0
+		aMedia := palabra&(1<<16) != 0
+		arriba := palabra&(1<<7) != 0
+		sd, rm := sDesdeVD(palabra), sDesdeVM(palabra)
+		if aMedia {
+			if doble {
+				rm = dBaseVM(palabra)
+			}
+		} else if doble {
+			sd = dBaseVD(palabra)
+		}
+		op := int(vfpConvertirDesdeMedia)
+		if aMedia {
+			op = vfpConvertirAMedia
+		}
+		instr, ok := nueva(op, sd, 0, rm, 0, 0)
+		if arriba {
+			instr.Desplazamiento = 16
+		}
+		if doble {
+			instr.Ancho = 8
+		} else {
+			instr.Ancho = 4
+		}
+		return instr, ok
 	}
 	// VMOV entre un double y un par de registros ARM: Rt = bits[15:12],
 	// Rt2 = bits[19:16], Dm = M:Vm.
@@ -1793,6 +1826,27 @@ func (i *Interpretador) ejecutarVFP(instr *Instruccion, pcOperando uint32) {
 	case vfpCvtAF64:
 		bits := math.Float64bits(float64(valor(instr.Rm)))
 		i.VF[sd], i.VF[sd+1] = uint32(bits), uint32(bits>>32)
+	case vfpConvertirDesdeMedia:
+		// Media precisión -> simple/doble: el half está en la mitad elegida.
+		h := uint16((i.VF[instr.Rm] >> uint32(instr.Desplazamiento)) & 0xFFFF)
+		v := mediaAFloat32(h)
+		if instr.Ancho == 8 {
+			guardar64(sd, float64(v))
+		} else {
+			guardar(sd, v)
+		}
+	case vfpConvertirAMedia:
+		// Simple/doble -> media precisión (redondeo del FPSCR, al par por
+		// defecto); se escribe la mitad elegida y se conserva la otra.
+		desp := uint32(instr.Desplazamiento)
+		var v float64
+		if instr.Ancho == 8 {
+			v = valor64(instr.Rm)
+		} else {
+			v = float64(valor(instr.Rm))
+		}
+		h := uint32(mediaDeFloat64(v))
+		i.VF[sd] = i.VF[sd]&^(0xFFFF<<desp) | h<<desp
 	case vfpCvtAF32:
 		cvt("f32.f64")
 		bits := uint64(i.VF[instr.Rm]) | uint64(i.VF[instr.Rm+1])<<32

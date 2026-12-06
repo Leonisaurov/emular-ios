@@ -13050,3 +13050,22 @@
   `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza y framebuffer
   del iPad idénticos (`365038/0x98E60504B3D8CFA3`).
 - Estado: HECHO.
+
+### 2026-12-09 13:20: VCVTB/VCVTT entre media precisión y simple/doble
+- Objetivo: modelar la siguiente familia válida del listado.
+- Documentación: la ARM ARM (vía mikhailarkhipov.github.io/ARM-doc, A32 VCVTT)
+  define T (bit 7) sólo como mitad alta/baja; la conversión usa `FPConvert`
+  con el modo del FPSCR (por defecto al par), **no** truncamiento.
+- Hecho: regla `palabra&0x0FB20A40 == 0x0EB20A40` para las 8 formas: bit 8 =
+  punta doble, bit 16 = dirección (a media), bit 7 = mitad. Se usan
+  `mediaAFloat32` y `mediaDeFloat64`; al escribir media se conserva la otra
+  mitad. Capstone: `0xEEB30BC0 vcvtt.f16.f64`, `0xEEB20BC0 vcvtt.f64.f16`,
+  `0xEEF37A64 vcvtb.f16.f32 s15,s9`.
+- Pruebas (`TestVCVTMediaCarril`): vcvtb.f16.f32 (0xAAAA0000 → 0xAAAA3E00),
+  vcvtb.f32.f16 (0xFFFF3C00 → 1.0), vcvtt.f16.f64 (2.5 → 0x41001234) y
+  vcvtt.f64.f16 (2.0 desde la mitad alta).
+- Auditoría NEON/VFP: `total=83` → **`total=82`**.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `engine-check`
+  `"ok": true`; `cdp-web-check` `"ok": true` (88426 px); traza y framebuffer
+  del iPad idénticos (`365038/0x98E60504B3D8CFA3`).
+- Estado: HECHO.

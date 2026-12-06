@@ -68,6 +68,8 @@ var (
 	watchArmada      bool
 	signoActivo      = os.Getenv("IOS_DUMP_SIGNO") != ""
 	signoVistos      int
+	puntoActivo      = os.Getenv("IOS_DUMP_PUNTO") != ""
+	puntoVistos      int
 	pilaDumps        int
 	depurarBola      = os.Getenv("IOS_DEBUG_BALL") != ""
 	depurarLoop      = os.Getenv("IOS_DEBUG_LOOP") != ""
@@ -344,7 +346,7 @@ func main() {
 		dbgVf14 || dbgGuard || dbgNan || dbgXform || dbgMotion ||
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
 
@@ -443,6 +445,34 @@ func main() {
 					m.Registros.CPSR, (m.Registros.CPSR>>31)&1, (m.Registros.CPSR>>30)&1,
 					(m.Registros.CPSR>>29)&1, (m.Registros.CPSR>>28)&1,
 					m.CPU.VFPS)
+			}
+		}
+		if puntoActivo && pc == 0x11610 && puntoVistos < 200 {
+			// Última suma antes de guardar pos: r6 = [sp+0x88], r0 = i*4.
+			f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+			sp := m.Registros.R[13]
+			s2 := m.Memoria.Leer32(sp + 0x310)
+			if f(s2) == 4.2960005 {
+				puntoVistos++
+				r6, r0 := m.Registros.R[6], m.Registros.R[0]
+				fmt.Printf("FINAL paso=%d r6=0x%X r0=0x%X suma=%v,%v,%v posPrevia=%v,%v,%v\n",
+					i, r6, r0, f(r6), f(r6+4), f(r6+8),
+					f(sp+0x1E4+r0), f(sp+0x1E8+r0), f(sp+0x1EC+r0))
+			}
+		}
+		if puntoActivo && pc == 0x114AC && puntoVistos < 60 {
+			// Bucle de formación del punto local en dBoxBox2: r0 y r2 son las
+			// filas de la matriz, sb = sp+0x204+ip el vector de entrada.
+			f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+			sp := m.Registros.R[13]
+			s2 := m.Memoria.Leer32(sp + 0x310)
+			if f(s2) == 4.2960005 {
+				puntoVistos++
+				r0, r2, ip := m.Registros.R[0], m.Registros.R[2], m.Registros.R[12]
+				fmt.Printf("PUNTO paso=%d ip=0x%X r0=0x%X %v,%v,%v r2=0x%X %v,%v,%v sb=%v,%v,%v base10=0x%X base14=0x%X\n",
+					i, ip, r0, f(r0), f(r0+4), f(r0+8), r2, f(r2), f(r2+4), f(r2+8),
+					f(sp+0x204+ip), f(sp+0x204+ip+4), f(sp+0x204+ip+8),
+					m.Memoria.Leer32(sp+0x10), m.Memoria.Leer32(sp+0x14))
 			}
 		}
 		if watchDinamica && pc == 0x101F8 && !watchArmada {

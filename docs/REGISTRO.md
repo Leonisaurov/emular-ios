@@ -10429,3 +10429,34 @@
   valores de `[sp+0x10]`, `[sp+0x14]`, `[r0]`, `[r2]` y `[sp+0x204+ip]` para
   la llamada bola/suelo y comprobar si la matriz usada es `-R1` en vez de
   `R1`; si lo es, localizar de dónde sale el signo.
+
+### 2026-12-06 11:40 — dBoxBox2: la matriz del bucle de puntos es R2 (y es un valor heredado)
+- Objetivo: ver qué matriz usa el bucle 0x114AC..0x114D8 que forma los puntos
+  locales.
+- Hecho 1: con la sonda `IOS_DUMP_PUNTO` (0x114AC, sólo en la llamada
+  bola/suelo, detectada por `side2 = 4.296`) la matriz usada es la del
+  puntero `[sp+0x10] = 0x41292AC`, cuyas filas son exactamente `R2` (la
+  rotación de la bola: `-0.9888,-0.149,~0 / 0.149,-0.9888,~0 / ~0,~0,1`),
+  no `R1=diag(-1,1,1)`. El vector de entrada del bucle está en `sp+0x208` y
+  vale `(-15.858001, -5.2634892, ~0)`.
+- Hecho 2: un watch dinámico sobre `sp_final+0x10` muestra que ese hueco
+  **ya valía `0x41292AC` (&R2) al entrar en la llamada** y que dBoxBox2 no lo
+  escribe durante ella (las escrituras posteriores son de otras funciones al
+  reutilizar la pila). Es decir, el bucle lee un valor heredado de una
+  llamada anterior; si el código debía escribir `&R1` para la fase de caras
+  de la caja 1, esa escritura no ocurre o no se ejecuta.
+- Corrección de una lectura previa: la afirmación «pos - punto = p1» de la
+  entrada anterior **no es sólida**: los huecos `sp+0x114` que tomé como
+  índice y como punto al final de la llamada se reutilizan después, así que
+  esa resta comparaba valores de distintos momentos. Se retira.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_PUNTO=1
+  ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 18000000`; lo mismo con
+  `IOS_WATCH_DINAMICA=1 IOS_WATCH_DINAMICA_OFF=0x10`.
+- Salida: `PUNTO paso=17589638 ip=0x4 r0=0x41292AC ... base10=0x41292AC
+  base14=0x41292B0`; `WATCHARM dir=0x4128F8C valor=0x41292AC`.
+- Estado: PENDIENTE. Siguiente vía concreta: watch dinámico sobre
+  `sp_final+0x10` y `+0x14` **desde el inicio de la llamada** con volcado en
+  cada escritura (no sólo cambios entre pasos) para ver quién debería
+  escribirlos; si nunca hay escritura, localizar en el desensamblado el
+  `str` condicional que debería hacerlo y comprobar su condición con CPSR.

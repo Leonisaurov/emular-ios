@@ -1741,6 +1741,14 @@ func unidadBox2(m *maquina.Maquina) {
 	for paso := 0; paso < 2000000; paso++ {
 		ultimosPC[nPC%len(ultimosPC)] = m.Registros.R[15]
 		nPC++
+		if pc := m.Registros.R[15]; pc == 0x114AC && tramoVisto < 120 {
+			tramoVisto++
+			ip := m.Registros.R[12]
+			f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+			sp := m.Registros.R[13]
+			fmt.Printf("BOX2UNIT punto ip=0x%X v=%v,%v,%v\n", ip,
+				f(sp+0x204+ip), f(sp+0x208+ip), f(sp+0x20C+ip))
+		}
 		if pc := m.Registros.R[15]; pc == 0x115A2 && tramoVisto < 120 {
 			tramoVisto++
 			fmt.Printf("BOX2UNIT preBLX sp=0x%X r0=0x%X r1=0x%X r2=0x%X r3=0x%X r6=0x%X\n",

@@ -10618,3 +10618,22 @@
   entrada del bucle de puntos `(-15.858001,-5.2634892,~0)` corresponde a
   `-p[1]` o a `p1.y` (coinciden porque `p2.y=0`): repetir el banco con
   `p2.y=7` y `p1.y=20`, valores donde difieren, y ver cuál aparece.
+
+### 2026-12-06 16:30 — Control p2.y=7 / p1.y=20: el vector del bucle usa -p[1]
+- Objetivo: distinguir si la primera componente del vector de entrada del
+  bucle de puntos (`-15.858001` en el caso real) es `-p[1]` o `p1.y`.
+- Hecho: se repitió el banco con `p1.y=20` y `p2.y=7` (todo lo demás igual),
+  valores en los que `-p[1] = 13` y `p1.y = 20` difieren. Medido en 0x114AC:
+  `v=13,-5.2634892,0` → la componente es **`-p[1]`** (p=(42.41,-13,7.411)).
+  La segunda componente sigue siendo `-5.2634892 = -(A2+sep)` (A2 y sep no
+  cambian con el control) y la tercera es ~0.
+- El contacto de salida cambia sólo en Y
+  (`punto=85.4592,31.196003,-6.494489`), y la separación del eje z sigue
+  `-1.1795111`.
+- Comando: `env IOS_BOX2_UNIT="$(cat caso_control_py.txt)"
+  ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 10`.
+- Estado: PENDIENTE. Siguiente vía concreta: vigilar por escritura real
+  (hook `AlEscribir`) el hueco `sp+0x208` durante la llamada aislada para
+  localizar la instrucción que siembra `-p[1]` y `-(A2+sep)`, y decidir si
+  son un vector legítimo del algoritmo o un residuo de un cálculo mal
+  ordenado.

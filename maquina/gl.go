@@ -585,6 +585,12 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 			verts[c][0], verts[c][1], zs[c], ws[c], conZ)
 	}
 	e.CuadroTriangulos += len(verts) / 3
+	if e.ObjetoActual != 0 {
+		if e.TriangulosObjeto == nil {
+			e.TriangulosObjeto = map[uint32]int{}
+		}
+		e.TriangulosObjeto[e.ObjetoActual] += len(verts) / 3
+	}
 	switch modo {
 	case 4:
 		for k := 0; k+2 < len(verts); k += 3 {
@@ -810,6 +816,12 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 	}
 	conZ := usarReal && len(e.Profundidad) == e.Ancho*e.Alto
 	e.CuadroTriangulos += len(verts) / 3
+	if e.ObjetoActual != 0 {
+		if e.TriangulosObjeto == nil {
+			e.TriangulosObjeto = map[uint32]int{}
+		}
+		e.TriangulosObjeto[e.ObjetoActual] += len(verts) / 3
+	}
 	for k := 0; k+2 < len(verts); k += 3 {
 		if conTextura {
 			e.trianguloTexturizadoZ(verts[k][0], verts[k][1], zs[k], ws[k],

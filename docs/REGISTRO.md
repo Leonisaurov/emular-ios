@@ -11239,3 +11239,23 @@
 - Estado: HECHO a nivel de objeto/textura/cuadro. Siguiente vía concreta:
   atribuir los 684 triángulos y los píxeles por objeto (contador por objeto en
   el HLE) para detectar si alguno de los 19 envía geometría vacía.
+
+### 2026-12-07 07:50 — Triángulos por objeto en el render del iPad
+- Objetivo: atribuir los 684 triángulos del cuadro a cada uno de los 19
+  objetos y detectar geometría vacía.
+- Hecho: se añadieron `HLE.ObjetoActual` y `HLE.TriangulosObjeto`, y el
+  arnés marca el objeto en cada entrada a `sio2ObjectRender`; así la
+  atribución la hace el propio HLE al emitir triángulos (sin el desfase de
+  muestrear en las entradas). Medido a 20 M pasos:
+  `dfgdsgdfgg 60, door1 200, door2 200, dsfasdffs 60, floor1..4 60 cada uno,
+  obst1 640, ramp1 60, ramp2 60, sdfasf 60, Sphere003 1840` y
+  `door3..door8 = 0`; total acumulado 3420 (≈5 cuadros de 684).
+- Interpretación: ningún objeto visible envía geometría vacía; los seis
+  portones con 0 son los que quedan fuera del frustum (hay que confirmarlo
+  con la distancia de cull) y la bola es la que más triángulos aporta.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_DUMP_OBJ=1 ./build/ipaejecutar.bx
+  web/ipa-ref/mm3freeipad.ipa 20000000`.
+- Estado: HECHO. Siguiente vía concreta: confirmar que los seis portones a 0
+  están descartados por frustum (`object+0x48`/flags) y no por un fallo de
+  dibujo.

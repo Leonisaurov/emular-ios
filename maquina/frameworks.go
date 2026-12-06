@@ -9,116 +9,118 @@ import (
 // en la instantánea y se usa para dar semántica real a las llamadas, no sólo
 // para contarlas.
 type EstadoHLE struct {
-	GLPunteros        map[string]uint32 // nombre del array -> dirección
-	GLTamano          map[string]uint32
-	VBOActual         uint32      // buffer GL_ARRAY_BUFFER enlazado (por id)
-	VBOIndice         uint32      // buffer GL_ELEMENT_ARRAY_BUFFER enlazado
-	SiguienteBuffer   uint32      // último id repartido por glGenBuffers
-	PrimerBufferObjeto uint32     // primer id de VBO de objeto (iPad: dos por objeto)
-	SiguienteTextura  uint32      // último id repartido por glGenTextures
-	FuentePixeles     uint32      // dirección del atlas TGA decodificado
-	FuenteTamanoVBO   uint32      // bytes del VBO de glifos (glifos×64)
-	FuenteVBO         uint32      // id del VBO de glifos
-	FuenteTextura     uint32      // id de la textura subida desde el atlas
-	DepthTest         bool        // GL_DEPTH_TEST (activo por defecto en GL)
-	CullActivo        bool        // GL_CULL_FACE
-	CaraFrontal       uint32      // 0x900=CCW, 0x901=CW
-	CullModo          uint32      // 0x404=FRONT, 0x405=BACK, 0x408=FRONT_AND_BACK
-	TextoBaseX        float32     // base del string actual
-	TextoActual       string      // última cadena formateada para FontPrint
-	CamaraMatriz      [16]float32 // última matriz de cámara válida
-	CamaraX           float32
-	CamaraY           float32
-	CamaraZ           float32
-	CamaraValida      bool
-	VBODatos          map[uint32][]byte // id de buffer -> datos subidos con glBufferData
-	Matriz            [16]float32       // model-view (column-major)
-	Proyeccion        [16]float32       // matriz de proyección
-	ProyeccionCuadro  [16]float32       // proyección vigente al abrir el último cuadro
-	MatrizCuadro      [16]float32       // model-view vigente al abrir el último cuadro
-	CuadroValido      bool
-	cuadroDibujado    bool          // ya se capturó la cámara del cuadro
-	PilaMatriz        [][16]float32 // glPushMatrix/glPopMatrix (model-view)
-	PilaProyeccion    [][16]float32 // pila propia de GL_PROJECTION
-	ModoMatriz        uint32        // 0x1700 modelview, 0x1701 projection
-	Ancho             int           // ancho del viewport y del framebuffer
-	Alto              int           // alto del viewport y del framebuffer
-	AnchoDispositivo  uint32        // perfil de pantalla: ancho
-	AltoDispositivo   uint32        // perfil de pantalla: alto
-	ViewportX         int           // x entregado por glViewport
-	ViewportY         int           // y entregado por glViewport
-	Framebuffer       []byte        // RGBA, filas desde arriba
-	Profundidad       []float32     // z de recorte por píxel (menor = más cerca)
-	CuadroLlamadas    int           // llamadas de dibujo del cuadro en curso
-	CuadroTriangulos  int           // triángulos emitidos en el cuadro en curso
-	CuadroSaltados    int
-	Dibujos2D         int
-	Texturas2D        map[uint32]int    // llamadas de dibujo con proyección 2D               // dibujos descartados por no tener datos
-	MaximoVertices    uint32            // mayor count visto en glDrawArrays
-	MaximoElementos   uint32            // mayor count visto en glDrawElements
-	TriangulosFrame   []float32         // última malla completa: x0,y0,x1,y1,x2,y2,índice por triángulo
-	triangulosStaging []float32         // malla del cuadro en curso
-	ColorLimpio       [4]uint8          // glClearColor
-	ColorActual       [4]uint8          // glColor4f
-	Texturas          map[uint32][]byte // textura -> bytes RGBA
-	TexturaAncho      map[uint32]uint32
-	TexturaAlto       map[uint32]uint32
-	TexturaActiva     uint32 // id enlazado con glBindTexture
-	UsaTextura        bool   // glEnable(GL_TEXTURE_2D) activo
-	VertexPtr         uint32 // glVertexPointer: puntero u offset al array
-	VertexBuffer      uint32 // VBO enlazado al declarar los vértices
-	TexCoordBuffer    uint32 // VBO enlazado al declarar las UV
-	VertexStride      uint32 // bytes entre vértices
-	VertexSize        uint32 // componentes por vértice (2 o 3)
-	TexCoordPtr       uint32 // glTexCoordPointer: puntero al array
-	TexCoordSize      uint32 // componentes (2)
-	TexCoordTipo      uint32 // GL_FLOAT, GL_SHORT...
-	TexCoordStride    uint32 // bytes entre vértices
-	Texturizados      int    // triángulos dibujados con textura
-	PlanosDibujados   int    // triángulos dibujados con color plano
-	TramaHash         uint64 // huella del framebuffer, observable en la UI
-	Pixeles           int    // píxeles distintos del color de limpieza
-	tramaSucia        bool   // el framebuffer cambió desde el último cálculo de métricas
-	hashLimpioValida  bool
-	hashLimpioColor   [4]uint8
-	hashLimpioTamano  int
-	hashLimpioValor   uint64
-	UltimosPixeles    int      // último cuadro presentado con dibujo
-	pixelesColor      [4]uint8 // color de limpieza con que se contaron los píxeles
-	UltimoTramaHash   uint64
-	UltimoFramebuffer []byte                       // copia del último cuadro dibujado
-	Objetos           []uint32                     // objetos Objective-C creados por mensajes
-	Clases            map[uint32]string            // dirección de clase -> nombre
-	Metodos           map[string]map[string]uint32 // clase -> selector -> IMP
-	Instancias        map[uint32]string            // dirección de instancia -> clase
-	SiguienteObj      uint32                       // siguiente dirección del dominio Objective-C
-	Selectores        map[string]int
-	Defaults          map[string]uint32 // NSUserDefaults: valores enteros por clave
-	UIActiva          bool
-	Delegate          string
-	DelegadoAcel      uint32   // objeto registrado con setDelegate: del acelerómetro
-	ClaseAcel         string   // clase de ese delegado
-	Delegado          uint32   // instancia real creada con alloc/init
-	Ciclo             []string // selectores del ciclo de vida presentes en el delegate
-	IndiceCiclo       int
-	EventosBucle      int
-	EventosAcel       int    // callbacks de acelerómetro entregados
-	eventoAcel        bool   // el evento en curso es el acelerómetro
-	TorquesGyro       int    // pares aplicados por el giroscopio emulado
-	Vista             string // clase con drawView/layoutSubviews (la vista OpenGL)
-	VistaObjeto       uint32 // instancia real de la vista
-	VistaInicializada bool   // initWithCoder real ya ejecutado
-	Sio2Listo         bool   // sio2Init terminó
-	Sio2Pendiente     bool   // sio2Init en curso
-	TemplateInitHecho bool   // template_init real ya ejecutado (fija level0 y música)
-	FrameAncho        uint32 // CGRect.size.width publicado por UIKit
-	FrameAlto         uint32 // CGRect.size.height publicado por UIKit
-	Cuadros           int    // cuadros entregados por el bucle de renderizado
-	Temporizador      string // selector programado por scheduledTimerWithTimeInterval
-	Intervalo         uint32 // bits del float de intervalo (AAPCS R2)
-	Repeticion        bool   // argumento repeats
-	Llamadas          map[string]int
-	Archivos          map[uint32]*archivoHLE // FILE* simulados sobre recursos del bundle
+	GLPunteros         map[string]uint32 // nombre del array -> dirección
+	GLTamano           map[string]uint32
+	VBOActual          uint32      // buffer GL_ARRAY_BUFFER enlazado (por id)
+	VBOIndice          uint32      // buffer GL_ELEMENT_ARRAY_BUFFER enlazado
+	SiguienteBuffer    uint32      // último id repartido por glGenBuffers
+	PrimerBufferObjeto uint32      // primer id de VBO de objeto (iPad: dos por objeto)
+	SiguienteTextura   uint32      // último id repartido por glGenTextures
+	FuentePixeles      uint32      // dirección del atlas TGA decodificado
+	FuenteTamanoVBO    uint32      // bytes del VBO de glifos (glifos×64)
+	FuenteVBO          uint32      // id del VBO de glifos
+	FuenteTextura      uint32      // id de la textura subida desde el atlas
+	DepthTest          bool        // GL_DEPTH_TEST (activo por defecto en GL)
+	CullActivo         bool        // GL_CULL_FACE
+	CaraFrontal        uint32      // 0x900=CCW, 0x901=CW
+	CullModo           uint32      // 0x404=FRONT, 0x405=BACK, 0x408=FRONT_AND_BACK
+	TextoBaseX         float32     // base del string actual
+	TextoActual        string      // última cadena formateada para FontPrint
+	CamaraMatriz       [16]float32 // última matriz de cámara válida
+	CamaraX            float32
+	CamaraY            float32
+	CamaraZ            float32
+	CamaraValida       bool
+	VBODatos           map[uint32][]byte // id de buffer -> datos subidos con glBufferData
+	Matriz             [16]float32       // model-view (column-major)
+	Proyeccion         [16]float32       // matriz de proyección
+	ProyeccionCuadro   [16]float32       // proyección vigente al abrir el último cuadro
+	MatrizCuadro       [16]float32       // model-view vigente al abrir el último cuadro
+	CuadroValido       bool
+	cuadroDibujado     bool           // ya se capturó la cámara del cuadro
+	PilaMatriz         [][16]float32  // glPushMatrix/glPopMatrix (model-view)
+	PilaProyeccion     [][16]float32  // pila propia de GL_PROJECTION
+	ModoMatriz         uint32         // 0x1700 modelview, 0x1701 projection
+	Ancho              int            // ancho del viewport y del framebuffer
+	Alto               int            // alto del viewport y del framebuffer
+	AnchoDispositivo   uint32         // perfil de pantalla: ancho
+	AltoDispositivo    uint32         // perfil de pantalla: alto
+	ViewportX          int            // x entregado por glViewport
+	ViewportY          int            // y entregado por glViewport
+	Framebuffer        []byte         // RGBA, filas desde arriba
+	Profundidad        []float32      // z de recorte por píxel (menor = más cerca)
+	CuadroLlamadas     int            // llamadas de dibujo del cuadro en curso
+	CuadroTriangulos   int            // triángulos emitidos en el cuadro en curso
+	ObjetoActual       uint32         // SIO2object cuyo render está en curso (0 = ninguno)
+	TriangulosObjeto   map[uint32]int // triángulos acumulados por objeto
+	CuadroSaltados     int
+	Dibujos2D          int
+	Texturas2D         map[uint32]int    // llamadas de dibujo con proyección 2D               // dibujos descartados por no tener datos
+	MaximoVertices     uint32            // mayor count visto en glDrawArrays
+	MaximoElementos    uint32            // mayor count visto en glDrawElements
+	TriangulosFrame    []float32         // última malla completa: x0,y0,x1,y1,x2,y2,índice por triángulo
+	triangulosStaging  []float32         // malla del cuadro en curso
+	ColorLimpio        [4]uint8          // glClearColor
+	ColorActual        [4]uint8          // glColor4f
+	Texturas           map[uint32][]byte // textura -> bytes RGBA
+	TexturaAncho       map[uint32]uint32
+	TexturaAlto        map[uint32]uint32
+	TexturaActiva      uint32 // id enlazado con glBindTexture
+	UsaTextura         bool   // glEnable(GL_TEXTURE_2D) activo
+	VertexPtr          uint32 // glVertexPointer: puntero u offset al array
+	VertexBuffer       uint32 // VBO enlazado al declarar los vértices
+	TexCoordBuffer     uint32 // VBO enlazado al declarar las UV
+	VertexStride       uint32 // bytes entre vértices
+	VertexSize         uint32 // componentes por vértice (2 o 3)
+	TexCoordPtr        uint32 // glTexCoordPointer: puntero al array
+	TexCoordSize       uint32 // componentes (2)
+	TexCoordTipo       uint32 // GL_FLOAT, GL_SHORT...
+	TexCoordStride     uint32 // bytes entre vértices
+	Texturizados       int    // triángulos dibujados con textura
+	PlanosDibujados    int    // triángulos dibujados con color plano
+	TramaHash          uint64 // huella del framebuffer, observable en la UI
+	Pixeles            int    // píxeles distintos del color de limpieza
+	tramaSucia         bool   // el framebuffer cambió desde el último cálculo de métricas
+	hashLimpioValida   bool
+	hashLimpioColor    [4]uint8
+	hashLimpioTamano   int
+	hashLimpioValor    uint64
+	UltimosPixeles     int      // último cuadro presentado con dibujo
+	pixelesColor       [4]uint8 // color de limpieza con que se contaron los píxeles
+	UltimoTramaHash    uint64
+	UltimoFramebuffer  []byte                       // copia del último cuadro dibujado
+	Objetos            []uint32                     // objetos Objective-C creados por mensajes
+	Clases             map[uint32]string            // dirección de clase -> nombre
+	Metodos            map[string]map[string]uint32 // clase -> selector -> IMP
+	Instancias         map[uint32]string            // dirección de instancia -> clase
+	SiguienteObj       uint32                       // siguiente dirección del dominio Objective-C
+	Selectores         map[string]int
+	Defaults           map[string]uint32 // NSUserDefaults: valores enteros por clave
+	UIActiva           bool
+	Delegate           string
+	DelegadoAcel       uint32   // objeto registrado con setDelegate: del acelerómetro
+	ClaseAcel          string   // clase de ese delegado
+	Delegado           uint32   // instancia real creada con alloc/init
+	Ciclo              []string // selectores del ciclo de vida presentes en el delegate
+	IndiceCiclo        int
+	EventosBucle       int
+	EventosAcel        int    // callbacks de acelerómetro entregados
+	eventoAcel         bool   // el evento en curso es el acelerómetro
+	TorquesGyro        int    // pares aplicados por el giroscopio emulado
+	Vista              string // clase con drawView/layoutSubviews (la vista OpenGL)
+	VistaObjeto        uint32 // instancia real de la vista
+	VistaInicializada  bool   // initWithCoder real ya ejecutado
+	Sio2Listo          bool   // sio2Init terminó
+	Sio2Pendiente      bool   // sio2Init en curso
+	TemplateInitHecho  bool   // template_init real ya ejecutado (fija level0 y música)
+	FrameAncho         uint32 // CGRect.size.width publicado por UIKit
+	FrameAlto          uint32 // CGRect.size.height publicado por UIKit
+	Cuadros            int    // cuadros entregados por el bucle de renderizado
+	Temporizador       string // selector programado por scheduledTimerWithTimeInterval
+	Intervalo          uint32 // bits del float de intervalo (AAPCS R2)
+	Repeticion         bool   // argumento repeats
+	Llamadas           map[string]int
+	Archivos           map[uint32]*archivoHLE // FILE* simulados sobre recursos del bundle
 
 	// Deduplicación de triángulos dentro de un cuadro. La generación cambia
 	// cuando cambia el color de dibujo, de modo que sólo se omite una copia

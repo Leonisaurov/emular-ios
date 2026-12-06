@@ -90,6 +90,9 @@ var (
 	lookAtDesde      int
 	lookAtVistos     int
 	objetosVistos    = map[string]int{}
+	objetosTriang    = map[string]int{}
+	objetoClaveAnt   string
+	objetoTriPrev    int
 	hookVelDesde     = 27400000
 	hookVelHasta     = 27510000
 	hookVelObjetivo  uint32
@@ -638,6 +641,8 @@ func main() {
 			if nombre := texto(m.Memoria.Leer32(o)) + "/" + texto(m.Memoria.Leer32(o+8)); nombre != "/" {
 				clave += " " + nombre
 			}
+			// El HLE acumula los triángulos del objeto en curso.
+			m.HLE.ObjetoActual = o
 			objetosVistos[clave]++
 		}
 		if amortActivo && pc == 0x6EE94 && amortVistos < 24 {
@@ -1613,8 +1618,19 @@ func main() {
 		sort.Strings(nombres)
 		fmt.Printf("OBJETOS distintos=%d\n", len(nombres))
 		for _, n := range nombres {
-			fmt.Printf("OBJETO %-40s %d\n", n, objetosVistos[n])
+			fmt.Printf("OBJETO %-40s llamadas=%d\n", n, objetosVistos[n])
 		}
+		dirs := make([]uint32, 0, len(m.HLE.TriangulosObjeto))
+		for d := range m.HLE.TriangulosObjeto {
+			dirs = append(dirs, d)
+		}
+		sort.Slice(dirs, func(a, b int) bool { return dirs[a] < dirs[b] })
+		total := 0
+		for _, d := range dirs {
+			total += m.HLE.TriangulosObjeto[d]
+			fmt.Printf("OBJTRI 0x%X triangulos=%d\n", d, m.HLE.TriangulosObjeto[d])
+		}
+		fmt.Printf("OBJTRI total=%d\n", total)
 	}
 	if verColores {
 		conteo := map[[4]byte]int{}

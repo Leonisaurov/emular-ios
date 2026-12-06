@@ -10032,3 +10032,91 @@
 - Siguiente vía: comprobar si `CuerpoBola` lee la componente Y en el offset
   correcto para la build iPad (estructura SIO2transform/btTransform), en
   vez de seguir la pista de los valores VFP.
+
+### 2026-12-06 06:20 — offset de Y en iPad: CORRECTO, hipótesis descartada
+- Objetivo: comprobar si `CuerpoBola` lee la componente Y en el offset
+  correcto para la build iPad (SIO2transform/btTransform) antes de seguir
+  con los valores VFP.
+- Hecho: se añadieron al arnés dos sondas por entorno, `IOS_BOLA_XFORM=<paso>`
+  (volcado completo de `loc`, del cuerpo rígido y de la lista del nivel) e
+  `IOS_BOLA_TRACE=<intervalo>` (línea compacta `loc` vs origen del
+  `btTransform`). Con `IOS_BOLA_TRACE=1000000` en el iPad:
+  `BXT paso=15100000 loc=-8.276,-8.658,13.344001 rb=-8.276,-8.658,13.344001`,
+  `BXT paso=15200000 loc=-8.276,-8.658,13.344001 rb=0,0,16.5`, y desde
+  `paso=16500000` hasta 19M `loc=0.22904474,0,16.42596
+  rb=0.22904474,0,16.42596`. El `loc` es un vec3 en +0/+4/+8 (los mismos
+  valores que el origen del `btTransform` en rb+0x34..0x3C) y la Y es finita
+  y correcta. La lista del nivel tiene un solo `Sphere003`
+  (`invm=99.99999`), así que no hay confusión de cuerpo.
+- Además: un watch de rb+0x34 muestra que el transform de la bola deja de
+  escribirse tras el paso 16391200 (última escritura `a=0x3E6A8AB4`); después
+  la posición queda constante con velocidad `(4.818,0,-2.643)` en rb+0x130:
+  es el estado de menú de la app (física parada), no una Y corrupta.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_BOLA_TRACE=1000000 ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 20000000`;
+  `IOS_BOLA_XFORM=19000000 ...`; `IOS_WATCH_ADDR=0x40AE64 ...`.
+- Salida: ver las líneas BXT/BXOBJ/WATCH citadas; `go test` tras el cambio de
+  sondas en la entrada siguiente.
+- Estado: DESCARTADO como causa. Siguiente vía: no seguir el offset; el
+  valor Y no finito visto en la UI no se reprodujo en 15–21M (loc y rb
+  coinciden y son finitos), así que si reaparece hay que capturarlo en el
+  momento exacto de la lectura de la UI, no en el estado de física.
+
+### 2026-12-06 06:30 — CORRECCIÓN: la Y no finita SÍ se reproduce en partida
+- Objetivo: corregir la conclusión de la entrada anterior y capturar la
+  divergencia de Y en el estado de juego real.
+- Hecho: la entrada anterior midió el estado de menú (física parada). Con las
+  banderas que usa la web al pulsar jugar (`IOS_WELCOME=1 IOS_RELOJ=1
+  IOS_VFP_DOUBLE=1`) la Y explota en cuanto la bola empieza a moverse:
+  `BXT paso=16600000 loc=1.4613621,0,15.030292 rb=1.6938481,2.0488655e+17,14.278343`,
+  `paso=17000000 rb=2.1573591,1.2276023e+18,12.314004`,
+  `paso=19600000 loc=4.7801857,4.052761e+19,-35.25217 rb=4.7801857,4.052761e+19,-35.25217`.
+  `loc` y el origen del `btTransform` coinciden también aquí: el offset de
+  lectura es correcto y la divergencia es del estado de física, no de la UI.
+- Primera escritura enorme: watch de rb+0x34 → `WATCH paso=16592895
+  pc=0x2EF66 ... a=0x5C35F9CF`; en 0x2EF62 (`stm.w r4, {r0-r3}`) se escribe
+  `(r0,r1,r2,r3)=(0x3FD8D004,0x5C35F9CF,0x41647418,0)` en rb+0x34 con
+  r6=rb de la bola. La primera velocidad Y enorme se escribe antes,
+  `WATCH paso=16467968 pc=0x2EBCE ... a=0x5E5DB643`, en código que usa
+  `_cosf`/`_powf` (0x2EB9B..0x2ECC4).
+- Los primeros valores VFP grandes del proceso siguen siendo los de la
+  cámara (0x6BC20/0x6BC24 → 2e21, 0x633EA → 9.4e13, 0x6343E → +Inf), que la
+  v1.3 también produce con el mismo reloj y que ya estaban documentados como
+  normales en ambas builds. No se ha identificado aún la instrucción que
+  siembra el NaN/huge en el banco VFP de la física.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_BOLA_TRACE=100000
+  ./build/ipaejecutar.bx web/ipa-ref/mm3freeipad.ipa 20000000`;
+  `IOS_WATCH_ADDR=0x40AE34/0x40AE68`; `IOS_BREAK_BIG=1`.
+- Estado: PENDIENTE. Evidencia consolidada arriba; siguiente vía distinta:
+  fuzzing diferencial del banco VFP (operación ejecutada vs aritmética Go de
+  referencia, con carriles altos y registros impares) para encontrar un
+  desajuste semántico antes de seguir la cadena de la física.
+
+### 2026-12-06 06:35 — VFP escalar: bits N/M/D en el bit bajo del registro
+- Objetivo: corregir el mapeo de registros s en VMLA/VMLS/VNMLS/VNMLA/VMUL/
+  VNMUL/VADD/VSUB.F32 (A32 y Thumb-2 reconstruido).
+- Hallazgo: el registro s es `(Vn<<1)|N`, `(Vm<<1)|M` y `(Vd<<1)|D`, con D en
+  el bit 22. El código ponía N y M en el bit 5 del índice (32 + i → fuera del
+  banco de 32 registros, leído como 0) y descartaba D del destino y del
+  nibble de operación. Validado con la codificación canónica
+  `VADD.F32 s0,s1,s2 = 0xEE300A81` (Vn=0,N=1 → s1; Vm=1,M=0 → s2) y con
+  `VADD.F32 s1,s2,s3 = 0xEE710A21` (D=1 → s1; M=1 → s3).
+- Hecho: se separó `o1` (bit 23), `D` (bit 22) y `o2o3`, se limitó a la
+  familia `o1=0` (las 4 operaciones ya modeladas) y se añadieron los bits
+  al índice. Dos pruebas nuevas en `cpu/vfp_registros_test.go` (decodificación
+  y ejecución con registros impares).
+- A/B medido: la salida del arnés v1.3 (`manic2free.ipa`, 30 M pasos) es
+  idéntica antes y después: `framebuffer pixeles=88426 trama=0x83AEC5A9153B07FB`,
+  `BOLA x=0.0013888789 y=0 z=16.5 v=4.999944`. Es decir, esta app no ejecuta
+  esas formas con registros impares en esa ruta: la corrección es de
+  conformidad, no la causa de la Y del iPad.
+- Nota de estado: el valor canónico documentado 42038/0x929D18E4F0C0285 no se
+  reproduce en el HEAD actual (7ad724b) con el arnés por defecto; el A/B se
+  hizo contra sí mismo, no contra ese valor. Se anota como pregunta abierta.
+- Comando: `go test ./cpu -run TestVFPEscalar -v`;
+  `tcr -r 16M -c 2 -H 256M -m 512M -s 2G ./build/ipaejecutar.pre web/ipa-ref/manic2free.ipa 30000000`
+  y lo mismo con el binario con el arreglo.
+- Salida: `PASS` ambas pruebas nuevas; `go test -p 1 ./...` ok en todos los
+  paquetes; `node scripts/cdp-check.mjs` ok; `engine-check.mjs` ok;
+  `cdp-web-check.mjs` ok.
+- Estado: HECHO. Siguiente vía: fuzzing diferencial del banco VFP.

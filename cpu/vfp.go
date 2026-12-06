@@ -10,6 +10,13 @@ var depurarVF16 = os.Getenv("IOS_DEBUG_VF16") != ""
 
 var depurarNaN = os.Getenv("IOS_DEBUG_NAN") != ""
 
+// breakGrande instrumenta la primera vez que un registro VFP recibe un valor
+// enorme o infinito: localiza la instrucción que siembra la divergencia de la
+// física sin recorrer toda la cadena a mano.
+var breakGrande = os.Getenv("IOS_BREAK_BIG") != ""
+
+var grandesVistos int
+
 // vfpDoble habilita la carga/almacenamiento de registros VFP dobles. Cambia
 // el estado de cámara del IPA (y por tanto el PNG), así que se activa con
 // IOS_VFP_DOUBLE=1 mientras se valida cuál es la referencia correcta.
@@ -269,36 +276,44 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	// VMLA/VMLS/VNMLA/VNMLS/VMUL/VNMUL/VADD/VSUB.F32 sobre registros s.
 	// dBoxBox2 los usa al recortar el polígono del punto de contacto; sin
 	// ellos el punto sale desplazado y el solver aplica par incorrecto.
-	if palabra&0x0F000F00 == 0x0E000A00 && palabra&(1<<4) == 0 && (palabra>>20)&0xF < 4 {
-		opc1 := (palabra >> 20) & 0xF
+	if palabra&0x0F000F00 == 0x0E000A00 && palabra&(1<<4) == 0 {
+		// Bits del registro: Sn = (Vn<<1)|N, Sm = (Vm<<1)|M y
+		// Sd = (Vd<<1)|D. D es el bit 22 (incluido en el nibble 23:20) y
+		// o1 el bit 23: el opcode real es o1:o2:o3, sin D.
+		o1 := (palabra >> 23) & 1
+		d := (palabra >> 22) & 1
+		opc := (palabra >> 20) & 0x3
 		neg := palabra&(1<<6) != 0
 		var op int
-		switch opc1 {
-		case 0x0:
-			op = vfpMlaEscalar
-			if neg {
-				op = vfpMlsEscalar
-			}
-		case 0x1:
-			op = vfpNmlaEscalar
-			if neg {
-				op = vfpNmlsEscalar
-			}
-		case 0x2:
-			op = vfpProductoEscalar
-			if neg {
-				op = vfpProductoNegado
-			}
-		case 0x3:
-			op = vfpSumaEscalar
-			if neg {
-				op = vfpRestaEscalar
+		if o1 == 0 {
+			switch opc {
+			case 0x0:
+				op = vfpMlaEscalar
+				if neg {
+					op = vfpMlsEscalar
+				}
+			case 0x1:
+				op = vfpNmlaEscalar
+				if neg {
+					op = vfpNmlsEscalar
+				}
+			case 0x2:
+				op = vfpProductoEscalar
+				if neg {
+					op = vfpProductoNegado
+				}
+			case 0x3:
+				op = vfpSumaEscalar
+				if neg {
+					op = vfpRestaEscalar
+				}
 			}
 		}
 		if op != 0 {
-			vn := uint8(((palabra>>16)&0xF)*2) | uint8(((palabra>>7)&1)<<5)
-			vm := uint8((palabra&0xF)*2) | uint8(((palabra>>5)&1)<<5)
-			return nueva(op, uint8(((palabra>>12)&0xF)*2), vn, vm, 0, 0)
+			vn := uint8(((palabra>>16)&0xF)*2) | uint8((palabra>>7)&1)
+			vm := uint8((palabra&0xF)*2) | uint8((palabra>>5)&1)
+			sd := uint8(((palabra>>12)&0xF)*2) | uint8(d)
+			return nueva(op, sd, vn, vm, 0, 0)
 		}
 	}
 	// VLDM/VSTM (VFP, coprocesador 10/11): `vldmia r3!, {s12}` aparece en el
@@ -384,6 +399,11 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		if depurarNaN && math.IsInf(float64(v), 0) && (reg == 6 || reg == 12) {
 			fmt.Fprintf(os.Stderr, "INFVF pc=0x%X reg=%d bits=%08X\n", i.Registros.R[15], reg, math.Float32bits(v))
 		}
+		if breakGrande && grandesVistos < 20 &&
+			(math.IsInf(float64(v), 0) || math.Abs(float64(v)) > 1e12) {
+			grandesVistos++
+			fmt.Fprintf(os.Stderr, "BIGVF pc=0x%X reg=%d bits=%08X v=%v\n", i.Registros.R[15], reg, math.Float32bits(v), v)
+		}
 		i.VF[reg] = math.Float32bits(v)
 	}
 	valor64 := func(reg uint8) float64 {
@@ -393,6 +413,11 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 	guardar64 := func(reg uint8, v float64) {
 		if depurarNaN && (reg == 12 || reg == 14) && v == 0 {
 			fmt.Fprintf(os.Stderr, "WR64-0 pc=0x%X reg=%d\n", i.Registros.R[15], reg)
+		}
+		if breakGrande && grandesVistos < 20 &&
+			(math.IsInf(v, 0) || math.Abs(v) > 1e12) {
+			grandesVistos++
+			fmt.Fprintf(os.Stderr, "BIGVF64 pc=0x%X reg=%d v=%v\n", i.Registros.R[15], reg, v)
 		}
 		bits := math.Float64bits(v)
 		i.VF[reg], i.VF[reg+1] = uint32(bits), uint32(bits>>32)

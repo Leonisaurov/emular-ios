@@ -53,6 +53,9 @@ var (
 	dbgNan           = os.Getenv("IOS_DUMP_NAN") != ""
 	dbgXform         = os.Getenv("IOS_DUMP_XFORM") != ""
 	dbgMotion        = os.Getenv("IOS_DUMP_MOTION") != ""
+	bolaXformPaso    int
+	bolaTraceCada    int
+	breakGrande      bool
 	depurarBola      = os.Getenv("IOS_DEBUG_BALL") != ""
 	depurarLoop      = os.Getenv("IOS_DEBUG_LOOP") != ""
 	verColores       = os.Getenv("IOS_FBCOLORS") != ""
@@ -87,6 +90,17 @@ var (
 )
 
 func init() {
+	if s := os.Getenv("IOS_BOLA_XFORM"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			bolaXformPaso = n
+		}
+	}
+	if s := os.Getenv("IOS_BOLA_TRACE"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			bolaTraceCada = n
+		}
+	}
+	breakGrande = os.Getenv("IOS_BREAK_BIG") != ""
 	if s := os.Getenv("IOS_BALL_EVERY"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
 			intervaloBola = n
@@ -345,6 +359,101 @@ func main() {
 					math.Float32frombits(m.Memoria.Leer32(loc+8)),
 					math.Float32frombits(m.Memoria.Leer32(cuerpo+0x138)),
 					m.HLE.EventosAcel, m.HLE.EventosBucle)
+			}
+		}
+		if breakGrande && pc == 0x2EF62 && roturasVistas < 5 {
+			v := math.Float32frombits(m.Registros.R[1])
+			if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) || math.Abs(float64(v)) > 1e6 {
+				roturasVistas++
+				fmt.Printf("BIG paso=%d pc=0x%X r0=0x%X r1=0x%X r2=0x%X r4=0x%X r5=0x%X r6=0x%X r10=0x%X sp=0x%X lr=0x%X\n",
+					i, pc, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2],
+					m.Registros.R[4], m.Registros.R[5], m.Registros.R[6], m.Registros.R[10],
+					m.Registros.R[13], m.Registros.R[14])
+				for k := uint32(0); k < 0x40; k += 4 {
+					fmt.Printf("BIGSP +0x%02X = 0x%08X\n", k, m.Memoria.Leer32(m.Registros.R[13]+k))
+				}
+			}
+		}
+		if bolaTraceCada > 0 && i%bolaTraceCada == 0 && i >= 10000000 {
+			if _, loc, cuerpo, okBola := m.CuerpoBola(); okBola {
+				lx := math.Float32frombits(m.Memoria.Leer32(loc))
+				ly := math.Float32frombits(m.Memoria.Leer32(loc + 4))
+				lz := math.Float32frombits(m.Memoria.Leer32(loc + 8))
+				bx := math.Float32frombits(m.Memoria.Leer32(cuerpo + 0x34))
+				by := math.Float32frombits(m.Memoria.Leer32(cuerpo + 0x38))
+				bz := math.Float32frombits(m.Memoria.Leer32(cuerpo + 0x3C))
+				fmt.Printf("BXT paso=%d loc=%v,%v,%v rb=%v,%v,%v\n", i, lx, ly, lz, bx, by, bz)
+			}
+		}
+		if bolaXformPaso > 0 && i == bolaXformPaso {
+			// Comprobación del offset de Y: compara el transform SIO2 que usa
+			// la UI con el origen del btTransform del cuerpo rígido de Bullet
+			// (vptr 4 + matriz 0x30 => origen en rb+0x34).
+			if obj, loc, cuerpo, okBola := m.CuerpoBola(); okBola {
+				fmt.Printf("BX paso=%d obj=0x%X loc=0x%X rb=0x%X\n", i, obj, loc, cuerpo)
+				for k := uint32(0); k < 0x40; k += 4 {
+					b := m.Memoria.Leer32(loc + k)
+					fmt.Printf("BXLOC +0x%02X bits=0x%08X f=%v\n", k, b, math.Float32frombits(b))
+				}
+				for k := uint32(0x00); k < 0x50; k += 4 {
+					b := m.Memoria.Leer32(cuerpo + k)
+					fmt.Printf("BXRBT +0x%02X bits=0x%08X f=%v\n", k, b, math.Float32frombits(b))
+				}
+				for k := uint32(0xF0); k < 0x190; k += 4 {
+					b := m.Memoria.Leer32(cuerpo + k)
+					fmt.Printf("BXRBF +0x%02X bits=0x%08X f=%v\n", k, b, math.Float32frombits(b))
+				}
+				tr := m.Memoria.Leer32(obj + 0x10C)
+				for k := uint32(0); k < 0x40; k += 4 {
+					fmt.Printf("BXTR +0x%02X = 0x%X\n", k, m.Memoria.Leer32(tr+k))
+				}
+				// Lista completa del nivel: nombre, cuerpo y masa inversa de
+				// cada objeto, para saber si hay más de un Sphere003 y cuál
+				// es el dinámico.
+				s := m.Memoria.Leer32(0x8FE8C)
+				nivel := m.Memoria.Leer32(s + 0x1C0)
+				if nivel != 0 {
+					n := m.Memoria.Leer32(nivel + 0x84)
+					lista := m.Memoria.Leer32(nivel + 0x88)
+					for k := uint32(0); k < n && k < 256; k++ {
+						o := m.Memoria.Leer32(lista + k*4)
+						if o == 0 {
+							continue
+						}
+						nom := func(dir uint32) string {
+							var b []byte
+							for c := uint32(0); c < 32; c++ {
+								v := m.Memoria.Leer8(dir + c)
+								if v == 0 || v < 32 || v > 126 {
+									break
+								}
+								b = append(b, v)
+							}
+							return string(b)
+						}(o)
+						fis := m.Memoria.Leer32(o + 0x110)
+						rb := uint32(0)
+						if fis != 0 {
+							rb = m.Memoria.Leer32(fis + 0x28)
+						}
+						invm := float32(-1)
+						lx, ly, lz := float32(0), float32(0), float32(0)
+						if rb != 0 {
+							invm = math.Float32frombits(m.Memoria.Leer32(rb + 0x150))
+						}
+						if t := m.Memoria.Leer32(o + 0x10C); t != 0 {
+							if d := m.Memoria.Leer32(t); d != 0 {
+								lx = math.Float32frombits(m.Memoria.Leer32(d))
+								ly = math.Float32frombits(m.Memoria.Leer32(d + 4))
+								lz = math.Float32frombits(m.Memoria.Leer32(d + 8))
+							}
+						}
+						fmt.Printf("BXOBJ k=%d obj=0x%X nom=%q rb=0x%X invm=%v loc=%v,%v,%v\n",
+							k, o, nom, rb, invm, lx, ly, lz)
+					}
+				}
+			} else {
+				fmt.Printf("BX paso=%d bola no localizada\n", i)
 			}
 		}
 		if pc == 0x48D6C || pc == 0x48E38 || pc == 0x48DD0 {

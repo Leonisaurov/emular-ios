@@ -1045,7 +1045,9 @@ func decodificarThumb(palabra uint32) Instruccion {
 	// no-op, así que el valor parseado nunca llegaba a memoria.
 	if hw1 := primera & 0xFF00; hw1 == 0xEC00 || hw1 == 0xED00 ||
 		hw1 == 0xEE00 || hw1 == 0xEF00 {
-		if instr, ok := decodificarVFPEscalar((uint32(primera)<<16)|uint32(segunda), uint8(primera>>28)); ok {
+		// En Thumb-2 VFP no hay campo de condición (la primera media palabra
+		// es 1110 11xx): se pasa AL para que el filtro de condición no aplique.
+		if instr, ok := decodificarVFPEscalar((uint32(primera)<<16)|uint32(segunda), 0xE); ok {
 			instr.Tamano = 4
 			instr.SegundoHalfword = true
 			return instr

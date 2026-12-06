@@ -178,6 +178,8 @@ const (
 	vfpSumaParFloatVector
 	vfpNmla64
 	vfpNmls64
+	vfpRedondearExacto
+	vfpRedondearExacto64
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -378,6 +380,15 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	// VCVT.F64.F32 / VCVT.F32.F64: la app convierte cotas float a double
 	// antes de llamar a pow() en update_camera. Sin esto el banco doble
 	// quedaba con bits de la operación anterior y pow devolvía basura.
+	if palabra&0x0FBF0FD0 == 0x0EB70A40 {
+		// VRINTX.F32 (capstone: 0xEEB70A40 vrintx.f32 s0, s0): redondeo a
+		// entero con el modo actual (por defecto, al par más cercano).
+		return nueva(vfpRedondearExacto, sDesdeVD(palabra), 0, sDesdeVM(palabra), 0, 0)
+	}
+	if palabra&0x0FBF0FD0 == 0x0EB70B40 {
+		// VRINTX.F64 (capstone: 0xEEB70B40 vrintx.f64 d0, d0).
+		return nueva(vfpRedondearExacto64, dBaseVD(palabra), 0, dBaseVM(palabra), 0, 0)
+	}
 	if palabra&0x0FBF0FD0 == 0x0EB70AC0 {
 		return nueva(vfpCvtAF64, dBaseVD(palabra), 0, sDesdeVM(palabra), 0, 0)
 	}
@@ -1082,6 +1093,10 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		guardar(sd, valor(instr.Rm))
 	case vfpRaiz:
 		guardar(sd, float32(math.Sqrt(float64(valor(instr.Rm)))))
+	case vfpRedondearExacto:
+		guardar(sd, float32(math.RoundToEven(float64(valor(instr.Rm)))))
+	case vfpRedondearExacto64:
+		guardar64(sd, math.RoundToEven(valor64(instr.Rm)))
 	case vfpRaiz64:
 		guardar64(sd, math.Sqrt(valor64(instr.Rm)))
 	case vfpProducto64:

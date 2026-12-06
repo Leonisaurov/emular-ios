@@ -248,3 +248,43 @@ func TestVFPNml64(t *testing.T) {
 		t.Fatalf("vnmla.f64 = %v, esperado -11", got)
 	}
 }
+
+// VRINTX.F32/F64 (capstone: 0xEEB70A40 vrintx.f32 s0,s0; 0xEEB70B40
+// vrintx.f64 d0,d0): redondeo al entero más cercano, empates al par.
+func TestVFPRintx(t *testing.T) {
+	casos := []struct {
+		palabra uint32
+		valor   float64
+		espera  float64
+	}{
+		{0xEEB70A40, 2.5, 2},
+		{0xEEB70A40, 3.5, 4},
+		{0xEEB70A40, -2.5, -2},
+		{0xEEB70B40, 2.4, 2},
+		{0xEEB70B40, -3.6, -4},
+	}
+	for _, c := range casos {
+		eventos := &core.RegistroEventos{}
+		memoria := core.NuevaMemoriaPlana(0x10, eventos)
+		memoria.Escribir32(0, c.palabra)
+		i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+		if c.palabra == 0xEEB70A40 {
+			i.VF[0] = math.Float32bits(float32(c.valor))
+		} else {
+			b := math.Float64bits(c.valor)
+			i.VF[0], i.VF[1] = uint32(b), uint32(b>>32)
+		}
+		if err := i.Paso(); err != nil {
+			t.Fatalf("0x%08X: %v", c.palabra, err)
+		}
+		var got float64
+		if c.palabra == 0xEEB70A40 {
+			got = float64(math.Float32frombits(i.VF[0]))
+		} else {
+			got = math.Float64frombits(uint64(i.VF[0]) | uint64(i.VF[1])<<32)
+		}
+		if got != c.espera {
+			t.Fatalf("0x%08X(%v) = %v, esperado %v", c.palabra, c.valor, got, c.espera)
+		}
+	}
+}

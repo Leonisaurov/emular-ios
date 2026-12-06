@@ -12381,3 +12381,21 @@
 - Verificación: `go build ./...` ok; `go test ./cpu` ok en la ejecución previa.
 - Estado: HECHO el recuento. El modelado NEON/VFP restante es bajo riesgo/valor
   nulo para este IPA.
+
+### 2026-12-08 16:40: VRINTX.F32/F64
+- Objetivo: modelar la siguiente familia verificable.
+- Hecho: las palabras `vrintx` del listado eran datos (capstone en un barrido
+  desalineado), así que se localizaron las codificaciones reales probando la
+  familia con capstone: `0xEEB70A40 vrintx.f32 s0,s0` y
+  `0xEEB70B40 vrintx.f64 d0,d0`. Máscara derivada `0x0FBF0FD0` (sin el campo
+  de condición, como el resto de reglas de `decodificarVFPEscalar`) con esos
+  dos patrones; `Sd/Dd` por `sDesdeVD/dBaseVD` y `Sm/Dm` por
+  `sDesdeVM/dBaseVM`.
+- Suboperaciones nuevas `vfpRedondearExacto` y `vfpRedondearExacto64`, que
+  redondean al entero más cercano con empates al par
+  (`math.RoundToEven`, el modo por defecto del FPSCR).
+- Pruebas (`TestVFPRintx`): 2.5→2, 3.5→4, −2.5→−2 en f32; 2.4→2 y −3.6→−4 en
+  f64.
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

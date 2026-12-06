@@ -17,6 +17,23 @@ var breakGrande = os.Getenv("IOS_BREAK_BIG") != ""
 
 var grandesVistos int
 
+// pcCamaraGrande son las direcciones del frustum de la cámara que producen
+// valores enormes en ambas builds (v1.3 incluida) y que ya se descartaron
+// como causa de la divergencia de la bola.
+var pcCamaraGrande = map[uint32]bool{
+	0x6BC20: true, 0x6BC24: true, 0x6BC70: true,
+	0x633EA: true, 0x633EE: true, 0x633F6: true, 0x63406: true, 0x6340E: true,
+	0x63416: true, 0x6341A: true, 0x6342A: true, 0x63436: true, 0x6343E: true,
+	0x63442: true, 0x63446: true, 0x6344A: true, 0x6344E: true,
+}
+
+// depurarCoproc lista una vez por PC las instrucciones de coprocesador
+// p10/p11 que no se modelan (VFP no soportado): se ejecutan como NOP y
+// pueden explicar divergencias silenciosas.
+var depurarCoproc = os.Getenv("IOS_DEBUG_COPROC") != ""
+
+var coprocsVistos = map[uint32]bool{}
+
 // vfpDoble habilita la carga/almacenamiento de registros VFP dobles. Cambia
 // el estado de cámara del IPA (y por tanto el PNG), así que se activa con
 // IOS_VFP_DOUBLE=1 mientras se valida cuál es la referencia correcta.
@@ -401,8 +418,10 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 		}
 		if breakGrande && grandesVistos < 20 &&
 			(math.IsInf(float64(v), 0) || math.Abs(float64(v)) > 1e12) {
-			grandesVistos++
-			fmt.Fprintf(os.Stderr, "BIGVF pc=0x%X reg=%d bits=%08X v=%v\n", i.Registros.R[15], reg, math.Float32bits(v), v)
+			if !pcCamaraGrande[i.Registros.R[15]] {
+				grandesVistos++
+				fmt.Fprintf(os.Stderr, "BIGVF pc=0x%X reg=%d bits=%08X v=%v\n", i.Registros.R[15], reg, math.Float32bits(v), v)
+			}
 		}
 		i.VF[reg] = math.Float32bits(v)
 	}

@@ -10121,3 +10121,35 @@
   paquetes; `node scripts/cdp-check.mjs` ok; `engine-check.mjs` ok;
   `cdp-web-check.mjs` ok.
 - Estado: HECHO. Siguiente vía: fuzzing diferencial del banco VFP.
+
+### 2026-12-06 06:45 — fuzzing VFP y primer valor enorme de la física
+- Objetivo: buscar un desajuste semántico en el banco VFP antes de seguir
+  la cadena de la física.
+- Hecho 1 (fuzzing diferencial): `cpu/vfp_diferencial_test.go` ejecuta cada
+  operación VFP modelada (vadd/vsub/vmul/vnmul/vmla/vmls/vnmla/vnmls
+  escalares, vadd/vsub/vmul vectoriales de dos carriles y vcvt.f64.f32) con
+  operandos aleatorios (incluidos NaN, Inf, subnormales y registros impares)
+  y compara con la aritmética de referencia de Go. **PASA**: no hay
+  desajuste semántico en las operaciones modeladas.
+- Hecho 2 (cobertura): instrumentación `IOS_DEBUG_COPROC` para listar las
+  instrucciones de coprocesador p10/p11 que se ejecutan como NOP. En 17 M
+  pasos con banderas de partida: **ninguna**. No hay VFP no modelado que se
+  silencie.
+- Hecho 3 (primer enorme de la física): con `IOS_BREAK_BIG` y excluyendo
+  los PC del frustum de cámara ya descartados, el primer valor enorme del
+  banco VFP dentro de `update_physics` es `BIGVF64 pc=0x6C8D6 reg=14
+  v=1.178804477786594e+15`, seguido de `0x6C932 v=3.98e18` y `0x6C942
+  v=1.03e20`. Desensamblado (vaddr = fileoff + 0x1000): 0x6C8D6 es
+  `VDIV.F64 d1, d7, d6` (0xEE871B06). El primer enorme sale de una división
+  en doble por un divisor muy pequeño, no de una operación mal traducida.
+- Comando: `go test ./cpu -run TestVFPAritmeticaDiferencial -v`;
+  `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1 IOS_RELOJ=1
+  IOS_VFP_DOUBLE=1 IOS_DEBUG_COPROC=1 ./build/ipaejecutar.bx
+  web/ipa-ref/mm3freeipad.ipa 17000000`; lo mismo con `IOS_BREAK_BIG=1`.
+- Salida: `PASS`; sin líneas `COPROC`; `BIGVF64 pc=0x6C8D6 reg=14
+  v=1.178804477786594e+15`, `BIGVF64 pc=0x6C932 reg=14
+  v=3.984359134918688e+18`, `BIGVF64 pc=0x6C942 reg=14
+  v=1.0359331503967855e+20`.
+- Estado: PENDIENTE. Siguiente vía concreta: rastrear el valor de d6 antes
+  de 0x6C8D6 (y su origen en el estado del juego) para decidir si el divisor
+  diminuto es legítimo o consecuencia de un dato corrupto aguas arriba.

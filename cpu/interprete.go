@@ -423,6 +423,12 @@ func (i *Interpretador) Paso() error {
 	case OperacionCoproc:
 		// MCR/MRC/CDP: mantenimiento de caché/MMU. El emulador no modela
 		// cachés físicas; se registra como evento observable y se continúa.
+		if depurarCoproc && (instruccion.Inmediato == 10 || instruccion.Inmediato == 11) &&
+			!coprocsVistos[pcOperando] && len(coprocsVistos) < 80 {
+			coprocsVistos[pcOperando] = true
+			fmt.Fprintf(os.Stderr, "COPROC pc=0x%X p%d palabra=0x%08X\n",
+				pcOperando, instruccion.Inmediato, i.Memoria.Leer32(pcOperando))
+		}
 		i.emitir("cpu", fmt.Sprintf("coprocesador p%d", instruccion.Inmediato))
 	case OperacionSVC:
 		i.emitir("hle", fmt.Sprintf("svc #%d", instruccion.Inmediato))

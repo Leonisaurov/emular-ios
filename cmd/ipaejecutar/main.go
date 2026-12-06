@@ -1766,13 +1766,31 @@ func main() {
 		}
 		fmt.Printf("FBRESUMEN total=%d distintos=%d top=%.1f%% bordes=%.3f\n",
 			total, len(tmp), top, densidad)
-		// Primeros triángulos en coordenadas de pantalla: distingue geometría
-		// fuera de pantalla de geometría colapsada.
+		// Primeros triángulos en coordenadas de pantalla y estadística de área:
+		// distingue geometría fuera de pantalla de geometría colapsada.
 		n := len(m.HLE.TriangulosFrame) / 7
 		for k := 0; k < 5 && k < n; k++ {
 			v := m.HLE.TriangulosFrame[k*7 : k*7+6]
 			fmt.Printf("FBTRI %d %v %v | %v %v | %v %v\n", k, v[0], v[1], v[2], v[3], v[4], v[5])
 		}
+		areaTotal, areaMax := 0.0, 0.0
+		dentro := 0
+		anchoV, altoV := float64(m.HLE.Ancho), float64(m.HLE.Alto)
+		for k := 0; k < n; k++ {
+			v := m.HLE.TriangulosFrame[k*7 : k*7+6]
+			minX, maxX := math.Min(float64(v[0]), math.Min(float64(v[2]), float64(v[4]))), math.Max(float64(v[0]), math.Max(float64(v[2]), float64(v[4])))
+			minY, maxY := math.Min(float64(v[1]), math.Min(float64(v[3]), float64(v[5]))), math.Max(float64(v[1]), math.Max(float64(v[3]), float64(v[5])))
+			a := (maxX - minX) * (maxY - minY)
+			areaTotal += a
+			if a > areaMax {
+				areaMax = a
+			}
+			if minX >= 0 && minY >= 0 && maxX < anchoV && maxY < altoV {
+				dentro++
+			}
+		}
+		fmt.Printf("FBTRIAREA n=%d dentro=%d areaTotal=%.1f areaMax=%.1f media=%.2f\n",
+			n, dentro, areaTotal, areaMax, areaTotal/math.Max(1, float64(n)))
 	}
 	if rutaPNG != "" {
 		datos := m.HLE.Framebuffer

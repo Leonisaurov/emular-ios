@@ -11365,3 +11365,24 @@
 - Estado: HECHO (métrica corregida). Siguiente vía concreta: comprobar si los
   triángulos de la v1.3 caen dentro del viewport (FBTRI) y, si sí, por qué
   cubren tan poco; después retomar la jugabilidad del nivel 0.
+
+### 2026-12-07 10:50 — Triángulos de la v1.3: dentro del viewport y con bboxes grandes, pero poca cobertura
+- Objetivo: comprobar si los triángulos de la v1.3 caen dentro del viewport y
+  por qué cubren tan poco.
+- Hecho: nueva estadística `FBTRIAREA` sobre `TriangulosFrame` del último
+  cuadro de la v1.3 (con banderas de partida): `n=148 dentro=124
+  areaTotal=4746636.0 areaMax=2052512.0 media=32071.86`. Es decir, la mayoría
+  de triángulos caen **completamente dentro** del viewport (124/148) y sus
+  cajas son grandes (la mayor ~2 M px², 1432×1432); no es un problema de
+  geometría fuera de pantalla.
+- Lectura: con bboxes tan grandes y `saltados=0`, la baja cobertura
+  (`top=92.1%`) apunta al rasterizado por fragmento (test de aristas,
+  winding/backface o profundidad), no al viewport ni a la proyección. Los
+  ejemplos `FBTRI` (207,64)-(207,75)-(206,69) muestran además muchos triángulos
+  finos de 1 px de ancho (HUD/texto).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 IOS_FBCOLORS=1 ./build/ipaejecutar.bx
+  web/ipa-ref/manic2free.ipa 20000000`.
+- Estado: PENDIENTE. Siguiente vía concreta: comparar el test de aristas del
+  rasterizador para un triángulo grande de la v1.3 (área real, no bbox) con el
+  mismo triángulo pasado a mano, y revisar el culling por winding.

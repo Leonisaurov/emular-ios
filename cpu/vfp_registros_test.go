@@ -200,3 +200,20 @@ func TestVFPUnRegistroCampos(t *testing.T) {
 		}
 	}
 }
+
+// VCVT.F64.S32: 0xEEB88BC4 vcvt.f64.s32 d8, s8 (verificado con capstone).
+func TestVFPCvt64DeS32(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x10, eventos)
+	memoria.Escribir32(0, 0xEEB88BC4)
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	menosSiete := int32(-7)
+	i.VF[8] = uint32(menosSiete)
+	if err := i.Paso(); err != nil {
+		t.Fatalf("Paso: %v", err)
+	}
+	d := math.Float64frombits(uint64(i.VF[16]) | uint64(i.VF[17])<<32)
+	if d != -7 {
+		t.Fatalf("d8 = %v, esperado -7", d)
+	}
+}

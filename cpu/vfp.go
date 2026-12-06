@@ -172,6 +172,8 @@ const (
 	// NEON A32: VPMAX/VPMIN enteros por pares.
 	vfpMaxParEnteroVector
 	vfpMinParEnteroVector
+	// VCVT.F64.S32
+	vfpCvt64DeS32
 )
 
 // vFPInmediato expande el inmediato VFP de VMOV.F32: bits[19:16] codifican
@@ -338,6 +340,9 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	// Conversiones y comparación en doble precisión usadas por el AABB.
 	if palabra&0x0FBF0FD0 == 0x0EBC0BC0 {
 		return nueva(vfpCvtU32De64, sDesdeVD(palabra), 0, dBaseVM(palabra), 0, 0)
+	}
+	if palabra&0x0FBF0FD0 == 0x0EB80BC0 {
+		return nueva(vfpCvt64DeS32, dBaseVD(palabra), 0, sDesdeVM(palabra), 0, 0)
 	}
 	if palabra&0x0FBF0FD0 == 0x0EB80B40 {
 		return nueva(vfpCvt64DeU32, dBaseVD(palabra), 0, sDesdeVM(palabra), 0, 0)
@@ -1107,6 +1112,8 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 	case vfpCvtU32De64:
 		i.VF[sd] = uint32(valor64(instr.Rm))
 		chk(sd, i.VF[sd])
+	case vfpCvt64DeS32:
+		guardar64(sd, float64(int32(i.VF[instr.Rm])))
 	case vfpCvt64DeU32:
 		guardar64(sd, float64(i.VF[instr.Rm]))
 	case vfpCvtS32De64:

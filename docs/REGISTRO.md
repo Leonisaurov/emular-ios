@@ -12187,3 +12187,14 @@
 - Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
   `cdp-web-check` con `ok=true`.
 - Estado: HECHO.
+
+### 2026-12-08 09:50: VCVT.F64.S32
+- Objetivo: modelar la conversión entre doble y entero que faltaba.
+- Hecho: máscara `0x0FBF0FD0 == 0x0EB80BC0` (frente a `0x0EB80B40`, que ya era
+  VCVT.F64.U32), con `Dd = D:Vd` y `Sm = (Vm<<1)|M`. Nueva suboperación
+  `vfpCvt64DeS32`, que extiende con signo el entero de 32 bits del registro s.
+- Prueba (`TestVFPCvt64DeS32`, palabra verificada con capstone
+  `0xEEB88BC4 vcvt.f64.s32 d8, s8`): con s8 = bits de -7, `d8 = -7.0`.
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

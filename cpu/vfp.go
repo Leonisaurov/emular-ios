@@ -544,6 +544,24 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		return nueva(int(op), uint8(((palabra>>12)&0xF)*2), uint8((palabra>>16)&0xF),
 			0, 0, uint32(desplazamiento))
 	}
+	// VLDR.16/VSTR.16 (media precisión): U = bit 23 según ARM ARM (1 suma,
+	// 0 resta) y el desplazamiento escala por 2. Capstone interpreta el signo
+	// al revés en esta forma; se sigue la especificación.
+	if (palabra>>24)&0xF == 0xD && (palabra>>8)&0xF == 0x9 {
+		desplazamiento := int32(palabra&0xFF) * 2
+		if palabra&(1<<23) == 0 {
+			desplazamiento = -desplazamiento
+		}
+		op := vfpGuardar
+		if palabra&(1<<20) != 0 {
+			op = vfpCargar
+		}
+		// En VLDR/VSTR el registro es Vd*2 (el bit 22 no es D, como confirma
+		// capstone: 0xED860901 es s0).
+		instr, ok := nueva(op, uint8(((palabra>>12)&0xF)*2), uint8((palabra>>16)&0xF), 0, 0, uint32(desplazamiento))
+		instr.Ancho = 2
+		return instr, ok
+	}
 	// VLDR/VSTR sD, [rN, #off] (U en bit23, carga en bit20).
 	if (palabra>>24)&0xF == 0xD && (palabra>>8)&0xF == 0xA {
 		desplazamiento := int32(palabra&0xFF) * 4
@@ -1294,10 +1312,20 @@ func (i *Interpretador) ejecutarVFP(instr Instruccion, pcOperando uint32) {
 			base = pcOperando &^ 3
 		}
 		dir := uint32(int32(base) + instr.Desplazamiento)
-		if err := i.comprobarRango(dir, 4, "vfp-memoria"); err != nil {
+		ancho := uint32(4)
+		if instr.Ancho == 2 {
+			ancho = 2
+		}
+		if err := i.comprobarRango(dir, ancho, "vfp-memoria"); err != nil {
 			return
 		}
-		if instr.Inmediato == vfpCargar {
+		if instr.Inmediato == vfpCargar && ancho == 2 {
+			// VLDR.16: el valor de media precisión ocupa la mitad baja y la
+			// alta queda a cero.
+			i.VF[sd] = uint32(i.Memoria.Leer16(dir))
+		} else if instr.Inmediato == vfpGuardar && ancho == 2 {
+			i.Memoria.Escribir16(dir, uint16(i.VF[sd]))
+		} else if instr.Inmediato == vfpCargar {
 			v := i.Memoria.Leer32(dir)
 			if depurarNaN && sd == 14 && v == 0xFFC00000 {
 				fmt.Fprintf(os.Stderr, "VLDRNAN pc=0x%X dir=0x%X rn=%d off=%d\n",

@@ -288,3 +288,31 @@ func TestVFPRintx(t *testing.T) {
 		}
 	}
 }
+
+// VLDR.16/VSTR.16 (media precisión): 0xED9E0904 vldr.16 s0,[lr,#8] y
+// 0xED860901 vstr.16 s0,[r6,#2] (U = bit 23 = 1 → suma, como en ARM ARM).
+func TestVFPCargarMedia(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	memoria := core.NuevaMemoriaPlana(0x200, eventos)
+	memoria.Escribir32(0, 0xED9E0904)
+	memoria.Escribir16(0x108, 0x3C00)
+	i := NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	i.Registros.R[14] = 0x100
+	if err := i.Paso(); err != nil {
+		t.Fatalf("Paso: %v", err)
+	}
+	if i.VF[0] != 0x3C00 {
+		t.Fatalf("vldr.16 = 0x%X, esperado 0x3C00", i.VF[0])
+	}
+
+	memoria.Escribir32(0, 0xED860901)
+	i = NuevoInterpretador(&core.Registros{}, memoria, eventos)
+	i.Registros.R[6] = 0x100
+	i.VF[0] = 0x12345678
+	if err := i.Paso(); err != nil {
+		t.Fatalf("Paso: %v", err)
+	}
+	if got := memoria.Leer16(0x102); got != 0x5678 {
+		t.Fatalf("vstr.16 en 0x102 = 0x%X, esperado 0x5678", got)
+	}
+}

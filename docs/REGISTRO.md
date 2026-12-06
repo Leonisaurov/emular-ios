@@ -12412,3 +12412,19 @@
   decodificados con laxitud.
 - Verificación: `go test ./cpu` ok; árbol limpio.
 - Estado: DESCARTADO.
+
+### 2026-12-08 18:00: VLDR.16/VSTR.16 (media precisión)
+- Objetivo: modelar las formas de media precisión resolviendo la regla de
+  signo con ARM ARM.
+- Hecho: regla `(palabra>>24)&0xF == 0xD && (palabra>>8)&0xF == 0x9`, con
+  U = bit 23 (1 suma, 0 resta) y desplazamiento `imm8*2`; el registro es
+  `Vd*2` (el bit 22 no es D: capstone confirma que 0xED860901 es s0).
+  En el ejecutor, `Ancho==2` hace una carga/almacén de 2 bytes: al cargar, el
+  valor de media precisión ocupa la mitad baja y la alta queda a cero.
+- Pruebas (`TestVFPCargarMedia`): `0xED9E0904 vldr.16 s0,[lr,#8]` → s0 =
+  0x3C00; `0xED860901 vstr.16 s0,[r6,#2]` → 0x5678 en 0x102.
+- Nota de método: con la regla de signo también coincidía capstone (U=bit23=1
+  → suma); mis dudas previas venían de leer mal los dígitos del nibble.
+- Verificación: `go test -p 1 ./...` ok; wasm reconstruido; `engine-check` y
+  `cdp-web-check` con `ok=true`.
+- Estado: HECHO.

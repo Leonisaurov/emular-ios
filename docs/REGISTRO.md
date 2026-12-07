@@ -14409,3 +14409,17 @@
   (stringWithUTF8String:), cuyo resultado es un puntero, así que la lectura de
   la rama puede ser incorrecta.
 - Estado: ABIERTO.
+
+### 2026-12-12 20:30: la rama compara un puntero con 1
+- Traza de registros 0x6F9BA-0x6F9FE (pasos 16.551.311-16.551.360):
+  - 0x6F9BA: msgSend(r0=0 (clase de 0x81B54 sin enlazar),
+    r1="stringWithUTF8String:", r2="showed_welcome") → r0=0.
+  - 0x6F9C8: cmp r0,#1 con r0=0 → no salta.
+  - 0x6F9D0/0x6F9E0: más msgSend con receptores nulos; 0x6F9EC:
+    setInteger:forKey:(1, 0x40B1CD8).
+  - 0x6F9FC/0x6F9FE: _paused=1.
+- Observación: se compara el resultado de un msgSend (un puntero) con 1; en
+  hardware tampoco sería 1, así que la interpretación de la rama es dudosa o
+  el receptor debería devolver un booleano. Con [0x81B54]=0 el resultado es
+  nil.
+- Estado: ABIERTO.

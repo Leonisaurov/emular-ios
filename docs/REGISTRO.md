@@ -14231,3 +14231,14 @@
 - El hook de escrituras sigue sin ver el cambio 0→1 de _paused a 16,55 M,
   mientras el de lecturas sí lo ve (pc=0x6FAFE). Queda sin explicar.
 - Estado: ABIERTO.
+
+### 2026-12-12 05:20: el hook ancho funciona pero no ve 0x8FE94
+- Hook sobre 0x8FE90 con longitud 16 durante 20 M: captura escrituras a
+  0x8FE9C (float creciente desde 0x6FC9A) y a 0x8FEA4 (0x6E84C), pero
+  **ninguna** a 0x8FE94.
+- Revisadas las escrituras directas al slice (`PutUint*`): están en
+  herramientas, loader y dentro de Escribir16/32 (que sí llaman al hook); no
+  hay un camino que escriba 0x8FE94 sin pasar por el hook.
+- Sospechas restantes: el camino de store de VFP o un mapeo de símbolo
+  equivocado para _paused. Siguiente vía: capturar la escritura dentro del
+  propio intérprete (case de store del CPU).

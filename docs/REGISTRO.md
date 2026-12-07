@@ -13818,3 +13818,16 @@
 - Conclusión: la entrega sostenida de la inclinación no está resuelta; el
   puntero window+0x14 puede re-apuntarse a un vector nuevo cada cuadro o los
   ivars leídos son otros. Estado: ABIERTO.
+
+### 2026-12-11 01:00: el handler envía x/y/z pero nadie lee nuestro objeto
+- Hecho 1 (estático): los selrefs de 0x4D8C/0x4D9C/0x4DD0 resuelven a 'x', 'y' y 'z':
+  el handler sí pide esos mensajes.
+- Hecho 2 (ejecución): con IOS_DEBUG_ACEL, 20 M y Acel=4,0 hay **0 ACELMSG**,
+  así que el caso "x","y","z" del HLE nunca se ejecuta: los mensajes los sirve
+  un IMP nativo (getter propio de la app).
+- Hecho 3: el hook de lecturas sobre el objeto que rellenamos
+  (0x412FD00..0x412FD40) sólo ve la inicialización (0x41317A4); el getter
+  nativo lee otro objeto u otros ivars.
+- Conclusión: la entrega de la inclinación falla porque el objeto
+  `UIAcceleration` que usa el handler no es el que el HLE rellena en R3, o el
+  getter lee ivars fuera de los offsets supuestos. Estado: ABIERTO.

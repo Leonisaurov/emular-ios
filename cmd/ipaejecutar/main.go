@@ -1009,8 +1009,12 @@ func main() {
 		if trazaRestante > 0 {
 			trazaRestante--
 			op := m.Memoria.Leer32(pc)
+			texto := cpu.Desensamblar(op, m.CPU.Thumb)
+			if strings.HasPrefix(texto, " ") || strings.Contains(texto, "no-implementado") {
+				texto += " ; " + cpu.Describir(op, m.CPU.Thumb)
+			}
 			fmt.Printf("TRAZAPC %d pc=0x%X op=0x%X %s r0=0x%X r1=0x%X r2=0x%X r3=0x%X r4=0x%X r5=0x%X r10=0x%X\n",
-				i, pc, op, cpu.Desensamblar(op, m.CPU.Thumb),
+				i, pc, op, texto,
 				m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3],
 				m.Registros.R[4], m.Registros.R[5], m.Registros.R[10])
 			fmt.Printf("TRAZAVF %d pc=0x%X VF=", i, pc)

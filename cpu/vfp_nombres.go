@@ -132,6 +132,16 @@ var nombresVFPOp = [...]string{
 	122: "vfpTruncar64",
 }
 
+// Describir resume una instrucción tal como está en memoria (orden de bytes
+// del binario) con la suboperación concreta que ejecuta el intérprete.
+func Describir(palabra uint32, thumb bool) string {
+	if thumb {
+		palabra = (palabra >> 16) | (palabra << 16)
+	}
+	dec := &Decodificador{Thumb: thumb}
+	return DescribirInstruccion(dec.Decodificar(palabra))
+}
+
 // DescribirInstruccion resume una instrucción ya decodificada con los campos
 // que el intérprete ejecuta. Sirve para leer instrucciones VFP cuyo texto el
 // desensamblador todavía no reconoce: el nombre de la suboperación y los

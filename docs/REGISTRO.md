@@ -15398,3 +15398,24 @@
   los aceleradores salgan útiles: siguiente vía, leer la fórmula de los
   aceleradores con la misma técnica (des) y comprobar qué valor de Q la haría
   distinta de cero.
+
+### 2026-12-09 03:00: el thumb pad SÍ controla la bola cuando el toque cae dentro del HUD
+- Objetivo: leer la fórmula de los aceleradores del pad y ver qué valor los
+  hace útiles.
+- Hecho y medido:
+  - Traza anotada con la descripción del intérprete (TRAZAPC … ; VFP …), ya
+    legible gracias a nombresVFPOp/DescribirInstruccion.
+  - Fórmula del eje X: accel ≈ (toque.x − (P.x + Q.y/2)) / 90, con
+    P = [widget+0x40] (P.x = 470), Q.y = −128 y el signo tomado de Q.y. El
+    radio de aceptación es 110.
+  - Un toque en el centro exacto (406,99) da accel 0: por eso la medición
+    anterior decía «aceleradores ~0»; no era un fallo del pad.
+    Descentrado: (350,99) → vela=0,73; (462,99) → vela=−0,55.
+  - La bola responde: con vela=0,73 termina en (4,531,−1,409,6,416) v=11,52,
+    frente a la base (3,144,−0,009,6,416) v=63,94.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACCIONES="16500000:toggletouchpadclick:" IOS_TOUCH="350,99" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_DESDE=16600000 IOS_TOUCH_NESTED=1 IOS_BOLA_TRACE=2000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: `PAD uso=1 … vela=0.73 turn=0`; `BOLA x=4.531186 y=-1.4088697 z=6.416379 v=11.51991`.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: HECHO que el control touchpad mueve la bola con el toque dentro del
+  HUD. ABIERTO: el hit-test real que escribe Q y que el toque del usuario en
+  el navegador caiga en la zona del HUD.

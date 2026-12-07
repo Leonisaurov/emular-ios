@@ -124,6 +124,8 @@ var (
 	hookVistos       int
 	hookCap          = 80
 	hookFijo         bool
+	hookDesde        uint64
+	hookHasta        uint64
 	leerDir          uint32
 	leerLen          uint32 = 8
 	leerVistos       int
@@ -270,6 +272,16 @@ func init() {
 	if s := os.Getenv("IOS_HOOK_LEN"); s != "" {
 		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil && v > 0 {
 			hookLongitud = uint32(v)
+		}
+	}
+	if s := os.Getenv("IOS_HOOK_DESDE"); s != "" {
+		if v, err := strconv.ParseUint(s, 10, 64); err == nil {
+			hookDesde = v
+		}
+	}
+	if s := os.Getenv("IOS_HOOK_HASTA"); s != "" {
+		if v, err := strconv.ParseUint(s, 10, 64); err == nil {
+			hookHasta = v
 		}
 	}
 	if s := os.Getenv("IOS_HOOK_VEL"); s != "" {
@@ -675,9 +687,14 @@ func main() {
 	}
 	if hookEscritura {
 		// Hook de escritura: a diferencia del watch por sondeo, ve cada
-		// escritura, incluso si escribe el mismo valor que ya había.
+		// escritura, incluso si escribe el mismo valor que ya había. Con
+		// IOS_HOOK_DESDE/HASTA se acota a una ventana de pasos para que el
+		// tope no se agote antes del tramo que interesa.
 		m.Memoria.AlEscribir = func(dir, ancho uint32) {
 			if !hookActivo || dir+ancho <= hookObjetivo || dir >= hookObjetivo+hookLongitud {
+				return
+			}
+			if hookDesde != 0 && (m.Pasos < hookDesde || m.Pasos > hookHasta) {
 				return
 			}
 			hookVistos++

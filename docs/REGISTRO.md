@@ -14841,3 +14841,22 @@
 - Salida: `HOOK paso=16551585 pc=0x6F9FE dir=0x8FE94 ancho=4 valor=0x1`
 - Verificación: `go vet ./cmd/ipaejecutar` ok; `go test -p 1 ./...` ok.
 - Estado: HECHO.
+
+### 2026-12-08 01:00: el delta que anula w lo escribe el solver de contactos, no la app
+- Objetivo: localizar el store que amortigua w tras 0x3171A.
+- Hecho y medido:
+  - El hook genérico se truncaba por el tope, no por falta de escrituras.
+    Añadido `IOS_HOOK_DESDE/HASTA` para acotar por pasos.
+  - Con la ventana 20,60-20,642 M: 0x401568/6C/70 recibe cada cuadro
+    (−0,00653, −0,3275, −0,0175) justo antes de que 0x3171A haga
+    w += delta. El delta ≈ −w: anula el giro.
+  - Los escritores son 0x17350/0x17360/0x1736C, dentro de
+    `btSolverBody::applyImpulse` (0x172E4): es el solver de contactos
+    (fricción) el que cancela la velocidad angular, no un amortiguador de la
+    app.
+- Comando: `env IOS_WELCOME=1 IOS_HOOK_DIR=401568 IOS_HOOK_LEN=0x10 IOS_HOOK_DESDE=20600000 IOS_HOOK_HASTA=20642000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20642000`
+- Salida: `HOOK paso=20640833 pc=0x17350 dir=0x401568 ancho=4 valor=0xBBD611B8` …
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Siguiente vía: revisar el par contacto/fricción bola-suelo
+  (puntos de contacto y brazo) para ver por qué la fricción cancela w en vez
+  de acoplarlo a v (rodadura), antes de tocar el normalizador de 0x6C8B6.

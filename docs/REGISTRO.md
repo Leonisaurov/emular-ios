@@ -13561,3 +13561,17 @@
   Dirigir la bola exigiría aplicar el impulso dentro del marco de física, que
   es justo lo que corrompe el estado.
 - Estado: ABIERTO; ambas rutas de entrada siguen sin ser utilizables.
+
+### 2026-12-10 12:40: el vec3 del acelerómetro lo consume la calibración, no la física
+- Objetivo: seguir el vec3 escrito por accelerometer:didAccelerate: hasta quien
+  lo consume.
+- Hecho: búsqueda del par exacto `ldr.w rD,[rN,#0x1b8]` + `ldr rD,[rD,#0x14]`
+  en todo el texto: aparece en el handler (0x4DC8, 0x4E16) y en 0x6F3E6…
+  0x6F580, dentro de templateRender. Desensamblado en 0x6F3E6: lee el vec3,
+  convierte el componente a double, lo compara con umbrales
+  (`vcvt.f64.f32`, `vcmpe.f64`, `vmrs`) y llama a 0x63CB8 con cadenas de UI.
+- Conclusión: el acelerómetro llega a su consumidor, pero éste es la lógica de
+  calibración/indicación, no el motor físico de la bola. La entrada se entrega
+  correctamente; en este modo el juego no usa la inclinación para mover la
+  bola, lo que explica que la trayectoria no cambie con IOS_ACEL.
+- Estado: HECHO el rastreo de la ruta del acelerómetro.

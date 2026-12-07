@@ -627,7 +627,7 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	}
 	// VMOV entre un double y un par de registros ARM: Rt = bits[15:12],
 	// Rt2 = bits[19:16], Dm = M:Vm.
-	if palabra&0xFF9000B0 == 0xF2800010 && (palabra>>8)&0xF != 0xF &&
+	if palabra&0xFF9000B0 == 0xF2800010 &&
 		palabra&(1<<7) == 0 && (palabra>>16)&0x3F < 8 {
 		// VMOV (inmediato modificado de NEON). imm8 = abcdefgh con
 		// abcd = bits[19:16] y efgh = bits[3:0]; cmode = bits[11:8].
@@ -668,6 +668,23 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 			semilla = imm8<<8 | 0xFFFF
 		case 14:
 			semilla, ancho = imm8, 1
+		case 15:
+			if palabra&(1<<5) != 0 {
+				return Instruccion{}, false // VBIC: no modelado
+			}
+			// VMOV.F32 (inmediato): misma expansión que el banco VFP, con
+			// campo = imm8<7:4> (el bit 3 es signo) y mantisa imm8<3:0>.
+			campo := imm8 >> 4
+			c := campo & 0x7
+			exponente := int(c) + 1
+			if c >= 4 {
+				exponente = int(c) - 7
+			}
+			valor := (1 + float64(imm8&0xF)/16) * math.Pow(2, float64(exponente))
+			if campo >= 8 {
+				valor = -valor
+			}
+			semilla = math.Float32bits(float32(valor))
 		default:
 			// cmode 1/3/5/7/9/11 son VORR y 15 es VORR/VBIC: no se modelan.
 			return Instruccion{}, false

@@ -1,6 +1,9 @@
 package cpu
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 // TestNEONA32VqaddSaturacion: la forma .u satura en 0xFF y la .s en el máximo
 // con signo. Palabras verificadas con capstone:
@@ -102,5 +105,18 @@ func TestNEONA32VcgtVcgeSinSigno(t *testing.T) {
 	i = ejecutarCarril(t, 0xF3010302, nil, map[uint8]uint32{2: 0x10101010, 4: 0x10101010})
 	if i.VF[0] != 0 {
 		t.Fatalf("vcgt.u8 (iguales) = 0x%08X, esperado 0", i.VF[0])
+	}
+}
+
+// TestNEONA32VmovF32Inmediato: cmode 1111 con op=0 es VMOV.F32 (ARM ARM),
+// 0xF2820F13 (capstone: vmov.f32 d0, #9.5) tiene imm8=0x23: la misma
+// expansión que el banco VFP (0xEEB20A03 = 9.5) replicada.
+func TestNEONA32VmovF32Inmediato(t *testing.T) {
+	i := ejecutarCarril(t, 0xF2820F13, nil, nil)
+	if got := math.Float32frombits(i.VF[0]); got != 9.5 {
+		t.Fatalf("VMOV.F32 inmediato = %v, esperado 9.5", got)
+	}
+	if i.VF[1] != i.VF[0] {
+		t.Fatalf("VMOV.F32 no replicó: %08X %08X", i.VF[1], i.VF[0])
 	}
 }

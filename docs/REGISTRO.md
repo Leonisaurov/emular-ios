@@ -13586,3 +13586,20 @@
   sobre _paused no fue concluyente porque la re-armada dinámica del hook
   sobrescribe la dirección fija (limitación conocida de la sonda).
 - Estado: HECHO el dato; el bloqueo de la puerta sigue siendo la coordenada Y.
+
+### 2026-12-10 14:10: VMOV.F32 inmediato de NEON (cmode 1111 con op=0)
+- Objetivo: resolver la forma VBIC restante con la ARM ARM.
+- Documentación: en VMOV (immediate) el bit 5 es `op`; con `cmode=1111` y
+  `op=0` la instrucción es VMOV.F32 (inmediato), con `op=1` es VBIC, y los
+  cmode impares con `cmode<3:2> != 11` son VORR.
+- Hecho: se retiró la exclusión de cmode 0xF y el switch tiene caso 15 con la
+  expansión F32 del banco VFP (campo = imm8<7:4>, bit 3 = signo, mantisa =
+  imm8<3:0>); con `op=1` se rechaza por no estar modelado.
+- La palabra del listado que motivaba el VBIC (`0xF2C27F83`) no es válida
+  (bit 4 = 0), así que la auditoría no baja: era ruido de capstone.
+- Prueba (`TestNEONA32VmovF32Inmediato`): `0xF2820F13` (capstone
+  `vmov.f32 d0, #9.5`) da 9.5 replicado.
+- Verificación: `go test -p 1 ./...` ok; traza y framebuffer del iPad
+  idénticos; `make build-js`; `engine-check` `"ok": true`; `cdp-web-check`
+  `"ok": true` (88426 px).
+- Estado: HECHO.

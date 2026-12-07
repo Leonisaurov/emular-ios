@@ -15066,3 +15066,25 @@
 - Estado: ABIERTO. La vía del dt queda descartada como arreglo directo; el
   bloqueo sigue en el estado del juego que hace que el bloque de impulso de
   0x6C97E se alcance una sola vez.
+
+### 2026-12-08 11:00: traza exacta del bloque de impulso: se anula por normalizar con |w_xy|²=0
+- Objetivo: trazar por pasos el cálculo del par (s8,s14) desde w y el regulador.
+- Hecho y medido:
+  - Nueva sonda `IOS_TRACE_PC`: arranca la traza con banco VFP al pisar un PC
+    concreto (`IOS_TRACE_N` instrucciones), porque el paso exacto del hit varía
+    entre corridas y las ventanas fijas no lo capturaban.
+  - Volcado del bloque en el hit (±1,0): en 0x6C8B6 se ejecuta
+    `vdiv d7, d18, d7` con d7 = w.x² + w.y² (calculado en 0x6C878-0x6C880).
+    En ese instante la bola está al inicio de la caída con w≈0, así que d7=0:
+    la normalización degenera y todos los productos posteriores valen −0,0.
+  - Corrección de la entrada anterior: el `s13=401AAAAA` citado como
+    «componente de w no nula» es la mitad alta del double d6=6,6667, no una
+    componente de w. La diagnosis vigente vuelve a ser |w_xy|≈0 -> par (0,0,0).
+  - El par sólo se aplica en X/Y (`str r3, #0` en +0xC): un giro en Z nunca
+    puede producir par, aunque |w| no sea nulo.
+- Comando: `env IOS_ACEL_HLE=1 IOS_ACEL=1,0 IOS_ALERTA_CLICK=0:16600000 IOS_TOUCH=662,510 IOS_TOUCH_EVERY=1000000 IOS_TRACE_PC=0x6C858 IOS_TRACE_N=400 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 16720000`
+- Salida: en 0x6C8B6 `s10..s15 = 00000000 409F5D91 00000000 00000000 00000000 00000000` y más adelante todos los productos a −0,0.
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Siguiente vía: que w sea distinto de cero cuando el bloque corre
+  (la bola sólo gira alrededor de Z, que el par ignora) o encontrar la rama que
+  sí usa w.z.

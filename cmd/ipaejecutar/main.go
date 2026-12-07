@@ -184,6 +184,9 @@ var (
 	alertaClickCada  int
 	acelSecuencia    []acelEnPaso
 	accionesProg     []accionEnPaso
+	trazaPC          uint32
+	trazaN           int = 400
+	trazaRestante    int
 	dirVigilada      uint32
 	valorVigilado    uint32
 	tocX, tocY       float32
@@ -385,6 +388,18 @@ func init() {
 				e.sel = partes[1]
 				accionesProg = append(accionesProg, e)
 			}
+		}
+	}
+	if s := os.Getenv("IOS_TRACE_PC"); s != "" {
+		// Arranca la traza con banco VFP al alcanzar este PC: imprescindible
+		// cuando el paso exacto varía entre corridas.
+		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
+			trazaPC = uint32(v)
+		}
+	}
+	if s := os.Getenv("IOS_TRACE_N"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			trazaN = n
 		}
 	}
 	if s := os.Getenv("IOS_WATCH_DINAMICA_OFF"); s != "" {
@@ -714,7 +729,7 @@ func main() {
 		dbgVf14 || dbgGuard || dbgNan || dbgXform || dbgMotion ||
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || trazaPC != 0
 	if hookVel {
 		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
 		// de pasos: explica impulsos como el repunte de 27,5 M.
@@ -950,6 +965,23 @@ func main() {
 			m.PedirAccion(accionesProg[0].sel)
 			fmt.Printf("ACCION programada=%s paso=%d\n", accionesProg[0].sel, i)
 			accionesProg = accionesProg[1:]
+		}
+		// IOS_TRACE_PC: traza con banco VFP que arranca al pisar un PC.
+		if trazaPC != 0 && pc == trazaPC && trazaRestante == 0 {
+			trazaRestante = trazaN
+		}
+		if trazaRestante > 0 {
+			trazaRestante--
+			op := m.Memoria.Leer32(pc)
+			fmt.Printf("TRAZAPC %d pc=0x%X op=0x%X %s r0=0x%X r1=0x%X r2=0x%X r3=0x%X r4=0x%X r5=0x%X r10=0x%X\n",
+				i, pc, op, cpu.Desensamblar(op, m.CPU.Thumb),
+				m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3],
+				m.Registros.R[4], m.Registros.R[5], m.Registros.R[10])
+			fmt.Printf("TRAZAVF %d pc=0x%X VF=", i, pc)
+			for k := 0; k < 32 && k < len(m.CPU.VF); k++ {
+				fmt.Printf("%08X", m.CPU.VF[k])
+			}
+			fmt.Println()
 		}
 		if pc == 0x3D0DC || pc == 0x1F438 {
 			widgets++

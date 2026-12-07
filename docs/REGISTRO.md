@@ -13716,3 +13716,18 @@
 - Nota: el hook de escrituras sobre `_paused` no observó ningún cambio aunque
   su valor pasa de 1 a 0 entre 20 M y 30 M; queda como limitación de la sonda.
 - Estado: HECHO el análisis de la ruta de toque.
+
+### 2026-12-10 21:00: la guarda de level_handler lee _paused = 0; la lectura final de 1 no cuadra
+- Objetivo: localizar quién cambia _paused de 1 a 0 entre 20 M y 30 M.
+- Medido en 0x6FB4E (la guarda antes de level_handler): `r3 = 0` en 15,85 M y
+  16,55 M, es decir _paused vale 0 durante la ejecución y **no** es lo que
+  retrasa level_handler.
+- Sonda LISTA al final de 20 M: `_paused = 1`. El hook de escrituras sobre
+  0x8FE94 no observa ninguna escritura en 30 M, con el control positivo de
+  0x8FF00 funcionando (paso 313115, valor 0x75B44).
+- Corrección de la lectura anterior: la explicación «la app está pausada hasta
+  20-30 M» no se sostiene con el valor ejecutado; la lectura final de 1 debe
+  venir de otro estado o dirección y queda pendiente.
+- El filtro del hook ahora considera el solapamiento por ancho (una escritura
+  de 8 bytes en 0x8FE90 cubre el campo) en vez de solo la dirección inicial.
+- Estado: ABIERTO con la contradicción documentada.

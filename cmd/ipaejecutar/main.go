@@ -556,7 +556,7 @@ func main() {
 		// Hook de escritura: a diferencia del watch por sondeo, ve cada
 		// escritura, incluso si escribe el mismo valor que ya había.
 		m.Memoria.AlEscribir = func(dir, ancho uint32) {
-			if !hookActivo || dir < hookObjetivo || dir >= hookObjetivo+hookLongitud {
+			if !hookActivo || dir+ancho <= hookObjetivo || dir >= hookObjetivo+hookLongitud {
 				return
 			}
 			hookVistos++

@@ -14321,3 +14321,14 @@
   completa) sigue sin registrar ese store, aunque el volcado directo de la
   misma memoria sí ve el cambio.
 - Estado: HECHO el escritor; la anomalía del hook queda ABIERTA.
+
+### 2026-12-12 12:00: _paused sigue a 1 de 16,55M a 29M; _difficulty pasa a 3
+- Muestreo cada 1 M: _paused 0 hasta 16M, 1 desde 17M y hasta 29M. La pausa
+  no se deshace en esa ventana.
+- En el mismo muestreo, _difficulty (0x8FE90) pasa de 0 a 3 desde 16M.
+- Contexto del escritor (0x6F9F0-0x6F9FE): el código guarda 4 en un global y 1
+  en otros dos (uno es _paused). Corresponde al arranque de la partida.
+- Nota de método: muestreos y breaks mezclados han dado lecturas
+  contradictorias sobre si el cuerpo de la bola se mueve durante la pausa; el
+  estado de activación de Bullet no se ha identificado con certeza.
+- Estado: ABIERTO.

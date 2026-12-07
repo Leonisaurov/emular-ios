@@ -13641,3 +13641,18 @@
   listado estático; la cola restante es ruido de datos o codificaciones que no
   existen.
 - Estado: HECHO el frente ISA estático.
+
+### 2026-12-10 16:20: referencia propia del framebuffer de la v1.3 (regresión, no fidelidad)
+- Objetivo: obtener por análisis propio una referencia del framebuffer de la
+  v1.3.
+- Comando literal: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_WELCOME=1
+  IOS_RELOJ=1 IOS_VFP_DOUBLE=1 ./build/ipaejecutar.ref
+  web/ipa-ref/manic2free.ipa 14000000`
+- Salida: `framebuffer pixeles=88426 trama=0x71A1069E8A5691CB`;
+  `PANTALLA frame=358x247 viewport=358x247`. Repetido dos veces: idéntico
+  (determinista).
+- Alcance: referencia de regresión del estado actual, **no** prueba de
+  fidelidad al juego original: el valor canónico antiguo
+  `0x929D18E4F0C0285` procedía de otra época del emulador y no hay imagen real
+  con la que validar.
+- Estado: HECHO.

@@ -14387,3 +14387,14 @@
   nativa o en el estado que deja 0x667D0; invocar unpause desde el HLE no es
   viable sin rediseñar el alojamiento del run loop.
 - Estado: ABIERTO.
+
+### 2026-12-12 18:30: la pausa se decide con una comprobación == 1 (welcome)
+- Código 0x6F9A4-0x6F9EC: carga literales con nombres `showed_welcome`, envía
+  mensajes por objc_msgSend y hace `cmp r0,#1; beq 0x6FA0A`: si el resultado es
+  1, **salta** el bloque que pone `_paused=1`.
+- En nuestras corridas se toma la rama de pausa (r0 != 1), también con
+  IOS_WELCOME=1, así que la condición que evalúa no coincide con la clave que
+  fija la opción del arnés.
+- Siguiente vía: resolver los selectores y el objeto de 0x6F9BA/0x6F9C4 para
+  saber exactamente qué valor espera 1, y ajustar el HLE/Defaults para que la
+  app decida por su propio camino.

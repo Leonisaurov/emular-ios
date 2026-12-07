@@ -7,6 +7,12 @@
   entrada jugable, sin inyectar estado que simule comportamiento. El IPA v1.3
   (`manic2free.ipa`) sigue siendo una referencia funcional separada; sus gates
   y sus píxeles no cuentan como resultado de este objetivo.
+- **Última entrada**: 2026-12-07 18:40, al final del registro. Bloqueo
+  vigente: la entrada del juego (inclinación/toques) no mueve la bola. La
+  física sí integra (inyectar vx=5 en rb+0x130 la desplaza) y el cuerpo no
+  duerme (activationState=1). Con menu_handler ya vivo, la siguiente vía es
+  rastrear la fase/coordenada que espera templateScreenTap (0x6E110) y el
+  campo −128 de _touch_WIDGET (0x901A4).
 - **Resultado al 2026-12-02 13:40 — OBJETIVO AÚN NO CUMPLIDO**: el IPA nuevo
   corre en nativo y en `js/wasm` (13 M pasos), decodifica 15 JPEG reales y
   ejecuta Bullet, pero **`framebuffer pixeles=0`** y el PNG 320×480 sale en
@@ -54,17 +60,21 @@
   desde rb+4; rb+0 es el vptr). Siguiente vía: trazar `R = R1^T R2`,
   `q = |R|` y la elección del eje de separación dentro de `dBoxBox2` hasta
   el primer valor absurdo.
-- **Rama / commit**: `main`, HEAD `789b561` más los arreglos de esta sesión
+- **Rama / commit**: `main`, HEAD de esta sesión con el despacho de NSTimer de
+  la app (menu_handler/setup_buttons ya corren en la build iPad) y las sondas
+  nuevas; antes, `789b561` más los arreglos de VFP
   (mapeo de campos VFP de 64 bits, banco VFP de 64 registros y VSQRT.F64/
   VCMP.F64/VMOV.F64 modelados). A/B v1.3: `88426/0x83AEC5A9153B07FB` →
   `2588/0xE673C89871C42649` por la corrección de VCVT.F32.F64 (misma bola,
   ruta más larga; el recorte es una foto, no un oráculo). El valor canónico
   documentado `42038/0x929D18E4F0C0285` no se reproduce en el HEAD actual con
   el arnés por defecto; queda como pregunta abierta.
-- **Servidor / verificaciones**: `http://127.0.0.1:8766/` responde 200.
+- **Servidor / verificaciones (2026-12-07 18:40)**: en esta máquina 8765 y
+  8766 los ocupan otros proyectos, así que `web/` se sirve con
+  `python3 scripts/servir.py 8767` (COOP/COEP); los gates aceptan la URL.
   `go test -p 1 ./...` → ok en todos los paquetes. Gates v1.3:
-  `cdp-check` ok, `engine-check` ok y `cdp-web-check` ok (19507 px,
-  `trama=64EC8A716187775E`; el valor varía entre ejecuciones web).
+  `cdp-check` ok (`solape=false`, `errores=[]`), `engine-check` ok y
+  `cdp-web-check` ok=true (88426 px, `trama=C1BBDC7F3846FB43`).
   No se afirma fidelidad gráfica del IPA nuevo por los gates verdes de
   la v1.3.
 - **Histórico de optimización**: **27×** frente al perfil inicial a 30 M
@@ -14568,3 +14578,37 @@
 - Fases probadas y descartadas: Ended, Moved, Began+Ended, Began+Moved.
 - Estado: ABIERTO. Siguiente vía: identificar el widget GL de la bienvenida y su
   fase/coordenada esperada, o el estado de menu_handler que la cierra.
+
+### 2026-12-07 18:40: los NSTimer de la app no se entregaban; menu_handler y setup_buttons ya corren
+- Objetivo: saber por qué la inclinación no mueve la bola y si el cuerpo duerme.
+- Hecho y medido:
+  - Sonda nueva `IOS_COUNT_PC` (conteo por ventana de pasos): `stepSimulation`
+    (0x20580) sigue llamándose hasta 30M (v15=5 … v29=6 por millón). La física
+    corre; el cuerpo no duerme (activationState=1 en rb+0xD4, invm>0).
+  - Inyección directa de vx=5 en rb+0x130 a 22M: la bola se mueve
+    (x 2,2656 → 2,538 → 2,897). El cuerpo integra; la app no le aplica fuerza
+    horizontal.
+  - Con IOS_ACEL=+0,6,+0,3 y −0,6,−0,3 la traza BXT completa (22M) es idéntica:
+    la inclinación no cambia ni un bit la trayectoria.
+  - Causa de la ruta muerta: el HLE guardaba un solo temporizador y
+    `disable_idle` (5 s) pisaba a `menu_handler` (0,2 s), programados ambos
+    sobre el delegate. Sin menu_handler no corre la máquina de estados del
+    menú y `setup_buttons` nunca se ejecutaba.
+- Comando: `env IOS_WELCOME=1 IOS_TIMER_TRACE=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 1000000`
+- Salida: `TIMER paso=163 sel=menu_handler intervalo=0.2 repetir=true target=0x40B17C8` … tras el arreglo: `TIMER-EVENTO paso=314623 sel=menu_handler imp=0x43DD target=0x40B17C8 clase=test_ipadAppDelegate`
+- Implementación: `EstadoHLE.Temporizadores []TemporizadorApp` (objeto, selector,
+  intervalo double de r2/r3, repetición, siguiente paso) y
+  `DespacharTemporizadoresApp`, que entrega un vencido como evento en el punto
+  de espera del run loop. `setup_buttons` (0x51FC) pasa a ejecutarse.
+- Limitación medida: en la build v1.3 el retorno del run loop no es
+  re-entrante; un temporizador inyectado ahí deja la pila inconsistente
+  (salta a PC=0 a 781.202 pasos, mientras con IOS_TIMERES=0 llega a 2M). Por eso
+  el despacho se acota a la build iPad hasta corregir ese protocolo.
+- Herramientas: `cmd/des` en Thumb avanza por longitud de instrucción y
+  `scripts/llamadoras.py` barre BL/BLX Thumb-2 (sin esto no se veía ningún
+  llamador de setup_buttons ni de calibrate()).
+- Verificación: `go test -p 1 ./...` ok; `engine-check` ok; `cdp-web-check` ok=true (88426 px).
+- Estado: HECHO el despacho de temporizadores en iPad; la entrada (inclinación/
+  toques) sigue ABIERTA. Siguiente vía: con menu_handler vivo, repetir la
+  matriz de toques y rastrear la fase/coordenada que espera templateScreenTap
+  (0x6E110), cuyo chequeo de _touch_WIDGET (0x901A4) falla con el campo −128.

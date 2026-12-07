@@ -13911,3 +13911,15 @@
   nunca llega a ejecutarse.
 - Siguiente vía: revisar por qué el render reinicia eventos cada cuadro y si
   el del acelerómetro queda encolado o descartado por el anidamiento.
+
+### 2026-12-11 06:20: el PC del handler se pierde justo tras iniciarEvento4
+- Marca nueva EVARM al armar la traza: paso 314504, `imp=0x4D85`,
+  `pc=0x4D85`, `thumb=true`.
+- EVPC del paso siguiente (314505): `pc=0x5CF6`, `imp=0x5CF5` (drawView:).
+- Se revisó el resto de Maquina.Paso tras las compuertas (toque en cola,
+  giroscopio, estado final): nada escribe R15.
+- Conclusión: el PC del handler se sobrescribe entre el final de la compuerta
+  y el paso siguiente; el candidato son los eventos anidados del render
+  (drawView) ya en curso. El escritor exacto no está identificado.
+- Siguiente vía: traza paso a paso con el estado de pilaMarcos/continuacion en
+  los pasos 314504-314510.

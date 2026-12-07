@@ -1724,6 +1724,8 @@ func (m *Maquina) DespacharEventoTemporizador() bool {
 	}
 	if rastreoEvento > 0 {
 		rastreoEventoRestante = rastreoEvento
+		fmt.Printf("EVARM paso=%d imp=0x%X pc=0x%X thumb=%v\n",
+			m.Pasos, imp, m.Registros.R[15], m.CPU.Thumb)
 	}
 	m.HLE.EventosBucle++
 	m.HLE.EventosAcel++

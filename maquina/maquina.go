@@ -213,28 +213,30 @@ type Maquina struct {
 	Diag      *core.RegistroEventos
 	Imagen    *loader.Imagen
 
-	Estado          core.Estado
-	Pasos           uint64
-	Cargas          uint64
-	SVCs            []uint32
-	Mensajes        []string
-	Marcos          map[string]string
-	Resoluciones    []loader.ResolucionDyld
-	Dependencias    []loader.ResolucionDyld
-	Trampolinas     map[uint32]string // número SVC (>= SvcDyldBase) -> símbolo
-	MensajesSVC     map[uint32]string // número SVC -> mensaje de eventos preformateado
-	SvcReales       map[string]uint32 // símbolo -> número SVC definitivo
-	StubDirs        map[string]uint32 // símbolo -> dirección de su trampolina
-	Ligadas         map[string]bool   // enlace perezoso ya realizado
-	Enlaces         map[string]string // dyld: símbolo -> "0xDIR/proveedor"
-	HLE             EstadoHLE         // estado real de los proveedores de framework
-	Recursos        map[string][]byte // recursos del bundle IPA, por nombre de entrada
-	SaltoObjC       uint32            // IMP real al que debe saltar objc_msgSend
-	eventoRetorno   uint32            // stub svc #11 / bx lr para volver de un evento UI
-	eventoImpActual uint32            // IMP del último evento iniciado (traza)
-	EventoActivo    bool              // hay un evento HLE en curso
-	EventoPreserva  bool              // el evento debe restaurar el marco al terminar
-	continuacion    struct {
+	Estado            core.Estado
+	Pasos             uint64
+	Cargas            uint64
+	SVCs              []uint32
+	Mensajes          []string
+	Marcos            map[string]string
+	Resoluciones      []loader.ResolucionDyld
+	Dependencias      []loader.ResolucionDyld
+	Trampolinas       map[uint32]string // número SVC (>= SvcDyldBase) -> símbolo
+	MensajesSVC       map[uint32]string // número SVC -> mensaje de eventos preformateado
+	SvcReales         map[string]uint32 // símbolo -> número SVC definitivo
+	StubDirs          map[string]uint32 // símbolo -> dirección de su trampolina
+	Ligadas           map[string]bool   // enlace perezoso ya realizado
+	Enlaces           map[string]string // dyld: símbolo -> "0xDIR/proveedor"
+	HLE               EstadoHLE         // estado real de los proveedores de framework
+	Recursos          map[string][]byte // recursos del bundle IPA, por nombre de entrada
+	SaltoObjC         uint32            // IMP real al que debe saltar objc_msgSend
+	eventoRetorno     uint32            // stub svc #11 / bx lr para volver de un evento UI
+	trampolinaRunLoop uint32            // trampolina que re-entra el run loop
+	lrArranque        uint32            // LR original del retorno al arranque
+	eventoImpActual   uint32            // IMP del último evento iniciado (traza)
+	EventoActivo      bool              // hay un evento HLE en curso
+	EventoPreserva    bool              // el evento debe restaurar el marco al terminar
+	continuacion      struct {
 		pc, lr, sp uint32
 		reg        [16]uint32
 		vf         [64]uint32
@@ -443,6 +445,12 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.eventoRetorno = m.Memoria.Tamano() - 0x20
 	m.Memoria.Escribir32(m.eventoRetorno, 0xEF000000|SvcEventoFin)
 	m.Memoria.Escribir32(m.eventoRetorno+4, 0xE12FFF1E)
+	// Si el retorno de un evento lleva al código de arranque (la app
+	// retornaría de main), se desvía a esta trampolina para despachar el
+	// siguiente evento del run loop en vez de salir.
+	m.trampolinaRunLoop = m.eventoRetorno + 8
+	m.Memoria.Escribir32(m.trampolinaRunLoop, 0xEF000000|svcRunLoop)
+	m.Memoria.Escribir32(m.trampolinaRunLoop+4, 0xE12FFF1E)
 	// La pila de eventos se sitúa 1 MiB por debajo del final de la memoria:
 	// así, aunque un evento termine en el punto de salida, SP nunca cruza el
 	// límite superior y los punteros SP+offset siguen siendo válidos.
@@ -658,6 +666,12 @@ func (m *Maquina) FinalizarEvento() {
 	if rastreoEventoRestante > 0 {
 		fmt.Printf("EVCONT paso=%d pc=0x%X contPc=0x%X preserva=%v\n",
 			m.Pasos, m.Registros.R[15], m.continuacion.pc, m.EventoPreserva)
+	}
+	// El run loop de la app no debe retornar de main: si la continuación
+	// apunta al código de arranque, se re-entra el ciclo por la trampolina.
+	if m.HLE.UIActiva && !m.terminada && m.Registros.R[14] >= 0x3FD8 && m.Registros.R[14] <= 0x4050 {
+		m.lrArranque = m.Registros.R[14]
+		m.Registros.R[14] = m.trampolinaRunLoop
 	}
 	m.EventoActivo = false
 	m.EventoPreserva = false
@@ -1268,6 +1282,16 @@ func (m *Maquina) atenderSVC(numero uint32) {
 		// Reloj HLE para sio2GetElapsedTime: milisegundos transcurridos
 		// según el avance del intérprete, monótono y determinista.
 		m.Registros.R[0] = uint32(m.Pasos / uint64(pasosPorMs))
+		return
+	}
+	if numero == svcRunLoop {
+		// Re-entrada del run loop tras el retorno de un evento.
+		if m.DespacharEventoUI() {
+			m.CPU.SaltoSVC = m.Registros.R[15]
+		} else {
+			m.Registros.R[14] = m.lrArranque
+			m.terminada = true
+		}
 		return
 	}
 	if numero == svcSwap {

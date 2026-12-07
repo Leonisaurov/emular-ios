@@ -14107,3 +14107,19 @@
   re-entrar el run loop (o no cerrar el evento principal), no seguir el LR de
   arranque. Es un problema de diseño del alojamiento del run loop.
 - Estado: ABIERTO.
+
+### 2026-12-11 19:00: trampolina de run loop: el retorno de arranque re-entra el ciclo
+- Hecho: si al cerrar un evento la continuación apunta al código de arranque
+  (0x3FD8-0x4050) y la UI está activa, se redirige LR a una trampolina HLE
+  (`svc #0x24; bx lr`) escrita tras el stub de retorno. El servicio 0x24
+  despacha el siguiente evento de UIKit y, si lo hay, fija el PC con
+  `SaltoSVC`; si no, restaura el LR de arranque y marca la máquina terminada.
+- Verificado:
+  - con IOS_ACEL_HLE la corrida ya no se detiene en PC=0 (400k termina
+    `en-ejecucion`);
+  - door_handler vuelve a alcanzarse a 15,86 M (2 veces, mismas posiciones
+    que sin handler);
+  - en 0x6C238 el vec3 vale (-0,64, 0, 0), no cero: la inclinación llega a
+    update_physics;
+  - sin inclinación, traza BXT y framebuffer idénticos a la referencia.
+- Verificación: `go test -p 1 ./...` ok.

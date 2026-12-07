@@ -130,6 +130,7 @@ const svcOvInfo uint32 = 0x307
 const svcElapsed uint32 = 0x1E
 const svcFopenDirect uint32 = 0x1F
 const svcSwap uint32 = 0x20
+const svcRunLoop uint32 = 0x24
 const svcStringCmp uint32 = 0x21
 const svcDistancia uint32 = 0x22
 const svcQuatMul uint32 = 0x23

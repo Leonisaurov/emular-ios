@@ -2690,6 +2690,20 @@ func main() {
 	fmt.Printf("PAD uso=%d x=%v y=%v vela=%v turn=%v touchWidget=0x%X\n",
 		m.Memoria.Leer32(0x8FF10), fPad(0x90184), fPad(0x90188),
 		fPad(0x9018C), fPad(0x90190), m.Memoria.Leer32(0x901A4))
+	fmt.Printf("WIDGETS7")
+	for k := uint32(0); k < 7; k++ {
+		w := m.Memoria.Leer32(0xBDBDC + k*4)
+		if w == 0 {
+			fmt.Printf(" %d=0", k)
+			continue
+		}
+		fmt.Printf(" %d=0x%X(+20=%08X +24=%08X +28=%08X +2C=%08X +30=%08X +40=%08X +70=%08X +74=%08X)",
+			k, w,
+			m.Memoria.Leer32(w+0x20), m.Memoria.Leer32(w+0x24), m.Memoria.Leer32(w+0x28),
+			m.Memoria.Leer32(w+0x2C), m.Memoria.Leer32(w+0x30), m.Memoria.Leer32(w+0x40),
+			m.Memoria.Leer32(w+0x70), m.Memoria.Leer32(w+0x74))
+	}
+	fmt.Println()
 	fmt.Printf("ACEL eventoscb=%d bucle=%d temporizador=%q\n", m.HLE.EventosAcel, m.HLE.EventosBucle, m.HLE.Temporizador)
 	fmt.Printf("JPEG nativo=%d fallo=%d\n", m.GanchosJpeg, m.GanchosFallo)
 	if s := os.Getenv("IOS_SVC_NOMBRE"); s != "" {

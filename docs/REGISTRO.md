@@ -15543,3 +15543,20 @@
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: HECHO el mapa de consumidores. ABIERTO: la respuesta útil en juego
   (medir ±tilt durante una fase con w_xy≠0) y el resto de frentes.
+
+### 2026-12-09 10:00: durante el juego ±tilt diverge con w_xy≠0; la tabla 0xBDBDC no son widgets
+- Objetivo: medir ±tilt en una fase con w_xy≠0 y seguir el hit-test.
+- Hecho y medido:
+  - A/B de juego (reloj acelerado, muestreo cada 1M): con +9,8 la bola va a
+    rb=(5,00,−14,31,7,22) en 20M y (10,26,−29,14,7,18) en 23M; con −9,8 a
+    (19,87,−11,42,7,11) y (40,70,−36,79,7,09). w es no nulo (w.y hasta 7,2):
+    en fase de juego la inclinación sí mueve la bola en sentidos opuestos.
+  - La tabla 0xBDBDC del enrutado de toques contiene identificadores
+    pequeños (0x24, 0x84, 0x1…), no punteros a widgets. El bucle escribía
+    templateScreenTap en w+0x58 con esos valores, corrompiendo memoria baja;
+    ahora sólo escribe si w es un puntero plausible.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=0,±9.8 IOS_BOLA_TRACE=1000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 24000000`
+- Salida: `paso=20000000 rb=4.999859,-14.312136,7.223214 ...` frente a `rb=19.866411,-11.423912,7.109586`.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: HECHO que la inclinación mueve la bola en juego con w_xy≠0. ABIERTO:
+  el hit-test que escriba Q y el resto de frentes.

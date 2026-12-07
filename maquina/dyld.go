@@ -2178,7 +2178,10 @@ func (m *Maquina) despacharToquesUIKit() bool {
 	m.ToquesUIKit = true
 	for k := uint32(0); k < 7; k++ {
 		w := m.Memoria.Leer32(0xBDBDC + k*4)
-		if w != 0 {
+		// Sólo punteros plausibles: la tabla contiene identificadores
+		// pequeños (0x24, 0x84…), no widgets, y escribir en w+0x58 con
+		// esos valores corrompía memoria baja.
+		if w >= 0x1000 && w < m.Memoria.Tamano()-0x100 && w%4 == 0 {
 			m.Memoria.Escribir32(w+0x58, 0xB8A4) // templateScreenTap
 		}
 	}

@@ -14342,3 +14342,13 @@
 - Con IOS_TOUCH=160,240, _paused sigue 1 desde 17 M: el toque no deshace la
   pausa.
 - Estado: ABIERTO; la pausa parece esperar algo que no se emula (menú/acción).
+
+### 2026-12-12 14:00: unpause sólo se llama desde métodos del menú
+- `unpause` (0x6B948): `_paused = 0` y llama a 0x667D0 (reanudación de la
+  física).
+- Llamadores (BL Thumb): 0x4E9A, 0x4F46, 0x4F56, 0x50B0, 0x50FE, todos
+  métodos del delegate del menú (menú, salir, reiniciar…).
+- El juego se pausa al arrancar la partida (0x6F9FE) y sólo se despausa por el
+  menú; como el menú nunca se inicializa en esta emulación, la partida queda
+  pausada y la bola no integra.
+- Estado: ABIERTO; el bloqueo central es la inicialización del menú.

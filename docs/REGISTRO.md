@@ -15029,3 +15029,23 @@
 - Verificación: comparaciones con `comparar_bxt.py`; `pausa=0`; sin diferencias.
 - Estado: ABIERTO. Siguiente vía: fijar una magnitud que mantenga la calibración
   en curso para repetir el A/B, o atacar el dt saturado (0,7 s por cuadro).
+
+### 2026-12-08 09:00: con ±1,0 el impulso de 0x6C97E sigue siendo cero y el bloque sólo se alcanza una vez
+- Objetivo: A/B de calibración incompleta con una magnitud que no complete el
+  estado de calibración, midiendo w y el impulso aplicado con BREAK_VF.
+- Hecho y medido:
+  - Con ±1,0: `BREAKVF pc=0x6C97E paso=16710343 s8=00000000 s12=AAAAAAAB
+    s13=401AAAAA s14=00000000` → el par aplicado (s8,s14,0) sigue siendo
+    (0,0,0), y sólo hay UN hit del bloque en toda la corrida.
+  - La componente s13≈2,42 no es nula: el cero del impulso no es sólo por
+    «|w|≈0». El código sólo aplica par en X/Y (`str r3,#0` en +0xC); un giro
+    alrededor de Z nunca produce par.
+  - Trayectorias ±1,0 idénticas (máx. dif 0 desde 21 M) y bola retenida en
+    (0,0019, 0, 16,5) con pausa=0: la magnitud del acelerómetro vuelve a
+    cambiar el estado de la app.
+- Comando: `env IOS_ACEL_HLE=1 IOS_ACEL=1,0 IOS_ALERTA_CLICK=0:16600000 IOS_TOUCH=662,510 IOS_TOUCH_EVERY=1000000 IOS_BOLA_TRACE=500000 IOS_BREAK_PC=0x6C97E IOS_BREAK_VF=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 30000000`
+- Salida: la línea BREAKVF anterior y `BXT paso=29500000 ... loc=0.0019255877,0,16.5` idéntico en ambas.
+- Verificación: `comparar_bxt.py`; sin diferencias.
+- Estado: ABIERTO. Siguiente vía: acotar sólo la ruta de amortiguamiento
+  (`ventana+0x30`) y comparar ±tilt, o buscar la condición que hace que el
+  bloque de impulso se alcance una sola vez.

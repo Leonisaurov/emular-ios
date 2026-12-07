@@ -136,6 +136,10 @@ var (
 	dirRotura        uint32
 	volcarPcs        = os.Getenv("IOS_DUMP_PCS") != ""
 	spCada           int
+	memDir           uint32
+	memLen           uint32 = 16
+	memCada          int
+	pasoRotura       uint64
 	roturasVistas    int
 	paresVistos      int
 	colisionesVistas int
@@ -196,6 +200,17 @@ func init() {
 			var e escrituraPaso
 			if _, err := fmt.Sscanf(strings.TrimSpace(trozo), "%d:%x:%x", &e.paso, &e.dir, &e.valor); err == nil {
 				escriturasPaso = append(escriturasPaso, e)
+			}
+		}
+	}
+	if s := os.Getenv("IOS_MEM_TRACE"); s != "" {
+		// "dir:longitud:cada" en hexadecimal para dir/longitud.
+		var dir, longitud uint32
+		var cada int
+		if _, err := fmt.Sscanf(s, "%x:%x:%d", &dir, &longitud, &cada); err == nil && dir != 0 && cada > 0 {
+			memDir, memCada = dir, cada
+			if longitud > 0 {
+				memLen = longitud
 			}
 		}
 	}
@@ -335,6 +350,11 @@ func init() {
 	if s := os.Getenv("IOS_BREAK_RANGE_CAP"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
 			rangoCap = n
+		}
+	}
+	if s := os.Getenv("IOS_BREAK_STEP"); s != "" {
+		if v, err := strconv.ParseUint(s, 10, 64); err == nil && v > 0 {
+			pasoRotura = v
 		}
 	}
 	if s := os.Getenv("IOS_BREAK_RANGE"); s != "" {
@@ -622,6 +642,12 @@ func main() {
 	}
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
+		if pasoRotura != 0 && uint64(i) == pasoRotura {
+			fmt.Printf("PASOROTURA paso=%d pc=0x%X thumb=%v r0=0x%X r1=0x%X r2=0x%X r3=0x%X lr=0x%X sp=0x%X palabras=%08X %08X %08X %08X\n",
+				i, pc, m.CPU.Thumb, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2],
+				m.Registros.R[3], m.Registros.R[14], m.Registros.R[13],
+				m.Memoria.Leer32(pc), m.Memoria.Leer32(pc+4), m.Memoria.Leer32(pc+8), m.Memoria.Leer32(pc+12))
+		}
 		if verIvars && pc == 0x63D0 && ivarVistos < 4 {
 			// 0x63D0: ldr.w r2,[fp] / 0x63DC: ldr.w r2,[r8]; r4 es el EAGLView.
 			ivarVistos++
@@ -1813,6 +1839,13 @@ func main() {
 					pc, anterior, m.Memoria.Leer32(pc), m.Registros.R[14], i)
 				primerosSaltos++
 			}
+		}
+		if memCada > 0 && i%memCada == 0 {
+			fmt.Printf("MEM paso=%d", i)
+			for k := uint32(0); k < memLen; k += 4 {
+				fmt.Printf(" %08X", m.Memoria.Leer32(memDir+k))
+			}
+			fmt.Println()
 		}
 		if spCada > 0 && i%spCada == 0 {
 			fmt.Printf("SP paso=%d sp=0x%X\n", i, m.Registros.R[13])

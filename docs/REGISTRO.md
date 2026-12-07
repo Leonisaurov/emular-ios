@@ -14277,3 +14277,13 @@
   escrita después, o un fallo de la sonda de lectura.
 - Siguiente vía: volcar la ventana de 16 bytes cada 100k pasos para acotar el
   cambio y después instrumentar ese paso exacto.
+
+### 2026-12-12 08:30: _paused cambia entre los pasos 16.551.000 y 16.552.000
+- MEM_TRACE (cada 100k y luego cada 1000): el cambio 0 -> 1 está en ese
+  intervalo.
+- PASOROTURA (nueva sonda por paso) en 16.551.000: pc=0x69B38 thumb,
+  lr=0x69AE9, palabras=BD902001 AF00B580... (función en 0x69B3A).
+- Ninguna escritura hookeada, vista Rango ni segunda memoria explica el
+  cambio; el mapeo de símbolo es correcto.
+- Siguiente vía: traza por paso de la ventana 16.551.000-16.552.000 y revisar
+  los stores de ese código.

@@ -14096,3 +14096,14 @@
 - Conclusión: el run loop de la app retorna de main porque la LR guardada al
   iniciar el evento era 0. Siguiente vía: localizar por qué LR=0 en el stub al
   iniciar el evento, o re-entrar el run loop en vez de retornar.
+
+### 2026-12-11 18:40: la continuación del evento devuelve al código de arranque (LR=0x4047)
+- EVARM ampliado: contPc=0x41317A4, contLr=0x4047, contSp=0x41307C0 (no LR=0
+  como se supuso antes).
+- Al cerrar el evento se restaura pc=stub y lr=0x4047; el `bx lr` del stub
+  salta al código de arranque (0x3FD8-0x4050), que termina yendo a PC=0.
+- Conclusión: el retorno del run loop va al arranque porque el evento se
+  cierra de verdad; en hardware UIApplicationMain no retorna. Hace falta
+  re-entrar el run loop (o no cerrar el evento principal), no seguir el LR de
+  arranque. Es un problema de diseño del alojamiento del run loop.
+- Estado: ABIERTO.

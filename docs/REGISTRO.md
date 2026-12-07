@@ -14044,3 +14044,12 @@
   código de puerta (evento que no retorna o re-entrada). Siguiente vía:
   comprobar si el evento termina (EventoActivo al final o break en el stub
   0x41317A0).
+
+### 2026-12-11 15:00: el evento del acelerómetro sí termina
+- Con IOS_ACEL_HLE y 20 M: el stub 0x41317A0 se alcanza 7 veces y al final
+  `EventoActivo=false`, `eventosAcel=1`, `eventosBucle=4`.
+- No hay evento atascado: la divergencia de la ruta viene del efecto del
+  handler en la física (z=-1 siempre, más x/y al inclinar), no de un cierre
+  pendiente.
+- Siguiente vía: comparar con el handler ejecutando y Acel=0 frente a la
+  corrida sin handler (z=0 frente a z=-1) para aislar el efecto de z.

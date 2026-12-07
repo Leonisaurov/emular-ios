@@ -2153,7 +2153,8 @@ func main() {
 			fmt.Printf("PC 0x%X 0x%08X %d\n", pc, p.palabra, thumb)
 		}
 	}
-	fmt.Printf("ACELHANDLER imp=0x%X temporizador=%q eventosAcel=%d eventosBucle=%d torquesGyro=%d\n",
+	fmt.Printf("ACELHANDLER eventoActivo=%v imp=0x%X temporizador=%q eventosAcel=%d eventosBucle=%d torquesGyro=%d\n",
+		m.EventoActivo,
 		m.HLE.Metodos[m.HLE.Delegate]["accelerometer:didAccelerate:"], m.HLE.Temporizador,
 		m.HLE.EventosAcel, m.HLE.EventosBucle, m.HLE.TorquesGyro)
 	fmt.Printf("ACELMETODOS %v\n", m.HLE.Metodos["UIAcceleration"])

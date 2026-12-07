@@ -13980,3 +13980,15 @@
   una re-entrada del cierre desde la propia cadena de despacho.
 - Vía pendiente: instrumentar quién llama a DespacharEventoUI dentro de
   atenderSVC (o quién invoca FinalizarEvento en la cadena de despacho).
+
+### 2026-12-11 10:20: el arnés cerraba el evento que el paso acababa de arrancar
+- EVFIN con runtime.Caller identifica al culpable: cmd/ipaejecutar/main.go,
+  el bloque del bucle propio del arnés que tras m.Paso() hace
+  `if m.Terminada() { if m.EventoActivo { m.FinalizarEvento() } ... }`.
+  Maquina.Ejecutar, en cambio, distingue si el evento sigue en curso.
+- Se probó a espejar esa lógica en el arnés (no cerrar mientras el evento no
+  esté en su stub). Efecto medido: durante 2 M pasos ya no se entrega el
+  acelerómetro (sin EVARM), así que no se verifica como mejora y se revierte.
+- Conclusión: la re-entrada está identificada (bloque del arnés), pero la
+  corrección no es trivial porque el ciclo de eventos del arnés y el de
+  Maquina.Ejecutar difieren; hay que unificarlos en vez de parchear uno.

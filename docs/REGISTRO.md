@@ -14242,3 +14242,15 @@
 - Sospechas restantes: el camino de store de VFP o un mapeo de símbolo
   equivocado para _paused. Siguiente vía: capturar la escritura dentro del
   propio intérprete (case de store del CPU).
+
+### 2026-12-12 06:00: descartadas las explicaciones simples de la escritura invisible de _paused
+- Mapeo confirmado: el literal de 0x6FBB8 es 0x8FE94 y el símbolo _paused está ahí.
+- Sólo hay un constructor de MemoriaPlana con buffer nuevo y la máquina crea una
+  sola instancia: no hay segunda memoria sobre el mismo buffer.
+- Todos los stores del intérprete y de VFP pasan por Escribir8/16/32, que
+  llaman a AlEscribir.
+- En la corrida con hook ancho (0x8FE90, 0x16 bytes) hay 63 escrituras en la
+  ventana y `pausa=1` al final, pero ninguna a 0x8FE94.
+- Queda una contradicción sin resolver; siguiente paso en sesión nueva: punto
+  de vigilancia propio en el intérprete (IOS_CPU_WATCH) y, si tampoco dispara,
+  revisar si algún camino escribe el buffer subyacente sin pasar por MemoriaPlana.

@@ -153,3 +153,47 @@ Estado de los frentes tras la sesión de correcciones ISA y optimización
   se ejecutan en este IPA (`IOS_DEBUG_COPROC` = 0 en 30 M pasos) y su
   codificación es ambigua o su modelado se revirtió por corromper la carga;
   documentadas en REGISTRO.md.
+
+## Actualización 2026-12-10
+
+Estado de los frentes tras las sesiones de ISA, entrada y reloj (detalle con
+comandos y salidas literales en [`REGISTRO.md`](REGISTRO.md)).
+
+### Funciona y está verificado
+- **IPA iPad (`mm3freeipad.ipa`)**: ejecuta el nivel con física y render
+  reales. Perfil de dispositivo automático desde `UIDeviceFamily` (iPad
+  768×1024) o forzado con `IOS_PERFIL`; la v1.3 (familia 1) sigue en 320×480.
+- **Cobertura ISA**: la auditoría NEON/VFP estática pasó de 648 formas al
+  inicio de la sesión a 52, todas ellas codificaciones inválidas o ambiguas
+  (`VLDM/VSTM/VMOV` con imm8 fuera del banco o bit 4 = 0). La auditoría sobre
+  PCs realmente ejecutadas no encontró ninguna instrucción sin modelo.
+- **Reloj**: el dt lo calcula el HLE `svcSwap`; la app lo compara en segundos
+  (corregido, antes se guardaban milisegundos). Con `IOS_STEPS_PER_MS=42000`
+  el dt es ~16,7 ms, la EMA converge y el factor 79 desaparece. Por defecto se
+  mantiene la escala acelerada (1000) para no romper los gates.
+- **Rendimiento**: reducciones medidas de CPU de usuario (−40 %, −11,5 %,
+  −4 %) con traza y framebuffer idénticos.
+
+### Investigado y no conectado
+- **Inclinación → física**: la gravedad es constante `(0,0,-10)`
+  (`sio2PhysicSetGravity` con un único llamador), el acelerómetro alimenta la
+  calibración, el thumb-pad es vestigial (sus `x/y` no se leen) y el par del
+  giroscopio o desvía la ruta o nunca se aplica. La bola se mueve sólo por
+  pendientes.
+- **Fin de nivel**: `level_handler` corre desde ~30 M pasos (antes `_paused`
+  vale 1) y tiene un caso especial para level0. Las puertas están en
+  (137,37) y (138,−80); la bola pasa por x=137 con y≈−3,7, así que la
+  comprobación X se cumple pero la Y no.
+
+### Referencias internas
+- **Framebuffer de la v1.3**: el valor canónico antiguo
+  (`0x929D18E4F0C0285`) procedía de otra época del emulador y no es
+  reproducible. La referencia actual es propia y de regresión, no de
+  fidelidad: 14000000 pasos → `88426 px, trama=0x71A1069E8A5691CB`,
+  viewport 358×247 (ver REGISTRO).
+
+### Herramientas añadidas
+`cmd/vfpauditoria`, `cmd/isauditoria`, `cmd/vfpregla`, `scripts/isa_capstone.py`,
+`IOS_DUMP_PCS`, `IOS_DUMP_STUB`, `IOS_DUMP_VLDM`, `IOS_SP_TRACE`,
+`IOS_HOOK_DIR/LEN`, `IOS_BREAK_VF`, `IOS_BREAK_RANGE_CAP`, `IOS_PERFIL`,
+`IOS_STEPS_PER_MS`.

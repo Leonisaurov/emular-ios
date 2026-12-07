@@ -14032,3 +14032,15 @@
 - Con handler (Acel=4,0): 0 en 20 M.
 - La divergencia ocurre antes de 15,86 M. Siguiente vía: muestrear un PC
   común temprano para bisecar el punto de divergencia.
+
+### 2026-12-11 14:20: el handler ejecuta una sola vez y la ruta de puerta no vuelve
+- Bisección: 0x5CF6 (render) se alcanza en ambos casos exactamente en el paso
+  313150 con registros idénticos: la divergencia empieza en el evento
+  (~3145xx), no antes.
+- Con handler: 0x4D86 se alcanza **una** vez en 20 M y 0x6C238 no se alcanza
+  en 120 M.
+- Sin handler: door_handler 2 veces a 15,86 M.
+- Lectura: tras ejecutar el handler la app no vuelve a la ruta que alcanza el
+  código de puerta (evento que no retorna o re-entrada). Siguiente vía:
+  comprobar si el evento termina (EventoActivo al final o break en el stub
+  0x41317A0).

@@ -44,6 +44,21 @@ const (
 // nombresMarcos fija el orden estable de los proveedores HLE expuestos.
 // acelAnidado permite entregar muestras del acelerómetro mientras el bucle de
 // juego está dentro de un evento UIKit, guardando su marco en la pila.
+// pasosPorMs es la escala del reloj del juego: pasos del intérprete por
+// milisegundo emulado. Con 1000 (1 M pasos/s) los cuadros de ~700 k pasos
+// duran ~700 ms y la compensación de velocidad del juego salta al máximo
+// (factor 79). Con 42000 (42 M pasos/s, 60 fps × 700 k pasos) el dt es ~16,7
+// ms, el objetivo del propio juego. IOS_STEPS_PER_MS permite medirlo.
+var pasosPorMs uint32 = 1000
+
+func init() {
+	if s := os.Getenv("IOS_STEPS_PER_MS"); s != "" {
+		if v, err := strconv.ParseUint(s, 10, 32); err == nil && v > 0 {
+			pasosPorMs = uint32(v)
+		}
+	}
+}
+
 var acelAnidado = os.Getenv("IOS_ACEL_NESTED") != ""
 
 // Entrega de toques como evento anidado (experimental): distinto del
@@ -1199,13 +1214,13 @@ func (m *Maquina) atenderSVC(numero uint32) {
 	if numero == svcElapsed {
 		// Reloj HLE para sio2GetElapsedTime: milisegundos transcurridos
 		// según el avance del intérprete, monótono y determinista.
-		m.Registros.R[0] = uint32(m.Pasos / 1000)
+		m.Registros.R[0] = uint32(m.Pasos / uint64(pasosPorMs))
 		return
 	}
 	if numero == svcSwap {
 		ventana := m.Registros.R[0]
 		if uint64(ventana)+0x30 <= uint64(m.Memoria.Tamano()) {
-			ahora := uint32(m.Pasos / 1000)
+			ahora := uint32(m.Pasos / uint64(pasosPorMs))
 			anterior := m.Memoria.Leer32(ventana + 0x24)
 			m.Memoria.Escribir32(ventana+0x20, ahora)
 			if anterior != 0 {
@@ -1213,9 +1228,11 @@ func (m *Maquina) atenderSVC(numero uint32) {
 				// sio2GetElapsedTime y lo guarda como float en +0x30;
 				// templateRender lo resta de _splash_time. El HLE sólo
 				// escribía +0x20, dejando el delta a cero para siempre.
-				delta := float32(ahora - anterior)
-				if delta < 1 {
-					delta = 1
+				// La app compara el delta con segundos (objetivo 0.02,
+				// máximo 0.333333), así que se guarda en segundos.
+				delta := float32(ahora-anterior) / 1000
+				if delta < 0.001 {
+					delta = 0.001
 				}
 				bits := math.Float32bits(delta)
 				m.Memoria.Escribir32(ventana+0x30, bits)

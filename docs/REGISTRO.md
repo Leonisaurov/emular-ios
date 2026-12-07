@@ -13306,3 +13306,25 @@
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: ABIERTO; siguiente vía: volcar `m.Resoluciones` del loader (símbolo ->
   dirección) y buscar el símbolo cuya dirección sea 0x70C60.
+
+### 2026-12-10 00:10: el dt lo calcula el HLE (svcSwap) y estaba en ms, no en segundos
+- Objetivo: identificar el origen del reloj del dt.
+- Hecho 1: el GOT del stub demuestra `0x70C60 -> _gettimeofday`, con control
+  `0x71038 -> _objc_msgSend` y `0x71068 -> _pow` (sonda IOS_DUMP_STUB con el
+  GOT enlazado). La tabla indirecta del Mach-O era la que estaba mal.
+- Hecho 2: la escritura en SIO2window+0x20/+0x24/+0x30 viene de `svcSwap`, el
+  HLE que sustituye a sio2WindowSwapBuffers (0x6AFD4 parcheado con
+  `svc #0x20; bx lr`): `ahora := m.Pasos/1000` y `delta` en +0x30.
+- Hecho 3 (defecto): la app compara el delta con SEGUNDOS (objetivo 0.02,
+  máximo 0.333333) y el HLE guardaba milisegundos. Se guarda `delta/1000`.
+  Con la escala por defecto el valor recortado no cambia (700 ms y 0,7 s
+  saturan igual), y la traza/framebuffer del iPad siguen idénticos.
+- Hecho 4 (escala): nueva `pasosPorMs` (IOS_STEPS_PER_MS, defecto 1000). Con
+  42000 (42 M pasos/s = 60 fps × 700 k pasos) el dt pasa de 700 a ~16,7 ms,
+  la EMA converge 0,175 → 0,0266 y el factor baja de 8,75 a ~0,83: el repunte
+  de 27,5 M desaparece. Se mantiene el defecto acelerado para no romper los
+  gates (con el reloj fiel el splash de 3 s exige ~126 M pasos).
+- Verificación: `go test -p 1 ./...` ok; traza `BXT` y framebuffer idénticos
+  (`365038/0x98E60504B3D8CFA3`) con el defecto.
+- Estado: HECHO el diagnóstico y la corrección de unidad; la escala por
+  defecto es una decisión abierta (acelerada frente a fiel).

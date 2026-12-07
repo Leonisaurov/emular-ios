@@ -553,9 +553,31 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// Leer el selector de R4 daba el nombre equivocado
 			// ("sharedAccelerometer") y ningún callback se entregaba.
 			sp := m.Registros.R[13]
+			bits := uint64(m.Registros.R[2]) | uint64(m.Registros.R[3])<<32
+			intervalo := math.Float64frombits(bits)
+			objetivo := m.Memoria.Leer32(sp)
+			nombre := m.leerCadena(m.Memoria.Leer32(sp + 4))
+			repite := m.Memoria.Leer32(sp+12) != 0
 			m.HLE.Intervalo = m.Registros.R[2]
-			m.HLE.Temporizador = m.leerCadena(m.Memoria.Leer32(sp + 4))
-			m.HLE.Repeticion = m.Memoria.Leer32(sp+12) != 0
+			m.HLE.Temporizador = nombre
+			m.HLE.Repeticion = repite
+			// Se conservan todos los temporizadores: la app programa a la vez
+			// menu_handler (0,2 s) y disable_idle (5 s) sobre el mismo target,
+			// y antes el segundo pisaba al primero y el menú nunca corría.
+			if temporizadoresApp {
+				m.HLE.Temporizadores = append(m.HLE.Temporizadores, TemporizadorApp{
+					Objeto:     objetivo,
+					Selector:   nombre,
+					Intervalo:  intervalo,
+					Repeticion: repite,
+					Siguiente:  m.Pasos + pasosDeIntervalo(intervalo),
+				})
+			}
+			if os.Getenv("IOS_TIMER_TRACE") != "" {
+				fmt.Fprintf(os.Stderr, "TIMER paso=%d sel=%s intervalo=%v r2=0x%X r3=0x%X repetir=%v target=0x%X userInfo=0x%X\n",
+					m.Pasos, nombre, intervalo, m.Registros.R[2], m.Registros.R[3], repite,
+					objetivo, m.Memoria.Leer32(sp+8))
+			}
 			m.Diag.Evento("hle", fmt.Sprintf("temporizador %s cada 0x%X repetir=%v",
 				m.HLE.Temporizador, m.HLE.Intervalo, m.HLE.Repeticion))
 		}
@@ -1572,6 +1594,75 @@ func (m *Maquina) iniciarEvento(imp uint32, r0, r1, r2 uint32, preserva bool) bo
 	return m.iniciarEvento4(imp, r0, r1, r2, 0, preserva)
 }
 
+// pasosDeIntervalo convierte segundos del reloj del juego a pasos del
+// intérprete con la escala vigente (pasosPorMs).
+func pasosDeIntervalo(segundos float64) uint64 {
+	if segundos <= 0 {
+		return 1
+	}
+	pasos := uint64(segundos * 1000 * float64(pasosPorMs))
+	if pasos == 0 {
+		return 1
+	}
+	return pasos
+}
+
+// DespacharTemporizadoresApp entrega el siguiente NSTimer vencido como evento
+// sobre su target, igual que el run loop de UIKit. Sólo se llama en el punto
+// de espera del bucle (DespacharEventoUI), nunca a mitad de marco.
+func (m *Maquina) DespacharTemporizadoresApp() bool {
+	if !temporizadoresApp || !m.HLE.UIActiva {
+		return false
+	}
+	// Sólo la build iPad: en la v1.3 el retorno del run loop no es
+	// re-entrante y un evento de temporizador inyectado ahí deja la pila de
+	// la app inconsistente (medido: salta a PC=0 a 781.202 pasos; con
+	// IOS_TIMERES=0 corre hasta el final). Es una limitación abierta, no
+	// una excusa: la vía siguiente es corregir el protocolo de continuación
+	// del run loop v1.3.
+	if m.Memoria.Leer32(0x81B44) != 0x819A0 || m.Memoria.Leer32(0x82094) != 0x24 {
+		return false
+	}
+	// Nunca se anida un temporizador dentro de otro evento: el callback debe
+	// correr sobre un marco completo (una anidación sobre el retorno de un
+	// evento deja la pila del app inconsistente y salta a PC=0).
+	if m.EventoActivo {
+		return false
+	}
+	for k := 0; k < len(m.HLE.Temporizadores); k++ {
+		t := m.HLE.Temporizadores[k]
+		if m.Pasos < t.Siguiente {
+			continue
+		}
+		if t.Repeticion {
+			m.HLE.Temporizadores[k].Siguiente = m.Pasos + pasosDeIntervalo(t.Intervalo)
+		} else {
+			m.HLE.Temporizadores = append(m.HLE.Temporizadores[:k], m.HLE.Temporizadores[k+1:]...)
+			k--
+		}
+		clase := m.HLE.Clases[t.Objeto]
+		if clase == "" {
+			clase = m.HLE.Instancias[t.Objeto]
+		}
+		imp := m.HLE.Metodos[clase][t.Selector]
+		if imp == 0 {
+			continue
+		}
+		m.terminada = false
+		if m.iniciarEvento(imp, t.Objeto, m.direccionCadena(t.Selector), 0, true) {
+			m.HLE.EventosBucle++
+			if os.Getenv("IOS_TIMER_TRACE") != "" {
+				fmt.Fprintf(os.Stderr, "TIMER-EVENTO paso=%d sel=%s imp=0x%X target=0x%X clase=%s pc=0x%X lr=0x%X sp=0x%X\n",
+					m.Pasos, t.Selector, imp, t.Objeto, clase, m.Registros.R[15], m.Registros.R[14], m.Registros.R[13])
+			}
+			m.Diag.Evento("hle", fmt.Sprintf("temporizador %s -> IMP 0x%X (target 0x%X)",
+				t.Selector, imp, t.Objeto))
+			return true
+		}
+	}
+	return false
+}
+
 // iniciarEvento4 es la variante con cuarto argumento, necesaria por
 // `-accelerometer:didAccelerate:`: UIAcceleration viaja en R3.
 func (m *Maquina) iniciarEvento4(imp uint32, r0, r1, r2, r3 uint32, preserva bool) bool {
@@ -1857,12 +1948,17 @@ func (m *Maquina) DespacharEventoUI() bool {
 		if m.despacharToquesUIKit() {
 			return true
 		}
-		// El stub sintético de salida es el punto de espera del run loop:
-		// desde ahí UIKit entrega cuadros, no callbacks de acelerómetro con
-		// una continuación a medio marco que luego cae en la cabecera.
+		// Los NSTimer de la app vencen sólo en el punto de espera del run
+		// loop (el stub sintético): inyectarlos cuando la app ya está en
+		// su epílogo de salida rompe su pila. menu_handler (0,2 s) gestiona
+		// el menú/bienvenida.
 		if m.Registros.R[15] >= m.Memoria.Tamano()-0x100 {
+			if m.DespacharTemporizadoresApp() {
+				return true
+			}
 			return m.despacharCuadro()
 		}
+		// El stub sintético de salida es el punto de espera del run loop:
 		// Un cuadro de cada dos se entrega el acelerómetro en el límite
 		// entre eventos, nunca dentro del bucle de búsqueda de recursos.
 		// Se cuenta por cuadros dibujados, no por eventos de ciclo de vida:

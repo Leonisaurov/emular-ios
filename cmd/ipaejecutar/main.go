@@ -168,6 +168,9 @@ var (
 	rangoCap         int = 8
 	rangoVistos      int
 	rangoHasta       uint32
+	contarPC         uint32
+	contarCada       int = 1000000
+	cuentasPC        []int
 	dirVigilada      uint32
 	valorVigilado    uint32
 	tocX, tocY       float32
@@ -359,6 +362,16 @@ func init() {
 	if s := os.Getenv("IOS_ACTION_STEP"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
 			accionPaso = n
+		}
+	}
+	if s := os.Getenv("IOS_COUNT_PC"); s != "" {
+		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
+			contarPC = uint32(v)
+		}
+	}
+	if s := os.Getenv("IOS_COUNT_CADA"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			contarCada = n
 		}
 	}
 	if s := os.Getenv("IOS_WATCH_ADDR"); s != "" {
@@ -669,6 +682,16 @@ func main() {
 	}
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
+		// IOS_COUNT_PC: cuántas veces se ejecuta un PC en cada ventana de
+		// pasos. Sirve para saber si una función sigue llamándose después
+		// de un paso dado (p. ej. stepSimulation cuando la bola se para).
+		if contarPC != 0 && pc == contarPC {
+			v := i / contarCada
+			for len(cuentasPC) <= v {
+				cuentasPC = append(cuentasPC, 0)
+			}
+			cuentasPC[v]++
+		}
 		if pasoDesde != 0 && uint64(i) >= pasoDesde && uint64(i) <= pasoHasta && pasoVistos < 1500 {
 			pasoVistos++
 			fmt.Printf("PASO %d pc=0x%X op=0x%X %s r0=0x%X r1=0x%X r2=0x%X r3=0x%X r4=0x%X r5=0x%X r10=0x%X\n",
@@ -815,11 +838,18 @@ func main() {
 		if bolaTraceCada > 0 && i%bolaTraceCada == 0 && i >= 10000000 {
 			if _, loc, cuerpo, okBola := m.CuerpoBola(); okBola {
 				f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
-				fmt.Printf("BXT paso=%d loc=%v,%v,%v rb=%v,%v,%v v=%v,%v,%v w=%v,%v,%v\n", i,
+				fmt.Printf("BXT paso=%d rb=0x%X loc=%v,%v,%v rb=%v,%v,%v v=%v,%v,%v w=%v,%v,%v\n", i, cuerpo,
 					f(loc), f(loc+4), f(loc+8),
 					f(cuerpo+0x34), f(cuerpo+0x38), f(cuerpo+0x3C),
 					f(cuerpo+0x130), f(cuerpo+0x134), f(cuerpo+0x138),
 					f(cuerpo+0x13C), f(cuerpo+0x140), f(cuerpo+0x144))
+				// Campos del btCollisionObject/btRigidBody donde viven los
+				// flags de colisión y el estado de activación de Bullet.
+				fmt.Printf("BXTACT paso=%d", i)
+				for k := uint32(0xC0); k < 0x100; k += 4 {
+					fmt.Printf(" +0x%X=%08X", k, m.Memoria.Leer32(cuerpo+k))
+				}
+				fmt.Println()
 			}
 		}
 		if cercaActiva && pc == 0x12B14 && paresVistos < 600 {
@@ -1969,6 +1999,15 @@ func main() {
 		}
 	}
 	m.HLE.SincronizarTrama()
+	if contarPC != 0 {
+		fmt.Printf("CONTEO pc=0x%X cada=%d", contarPC, contarCada)
+		for v, n := range cuentasPC {
+			if n > 0 {
+				fmt.Printf(" v%d=%d", v, n)
+			}
+		}
+		fmt.Println()
+	}
 	snap := m.Instantanea()
 	{
 		n := nTraza

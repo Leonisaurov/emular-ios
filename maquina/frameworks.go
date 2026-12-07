@@ -108,21 +108,22 @@ type EstadoHLE struct {
 	Ciclo                 []string // selectores del ciclo de vida presentes en el delegate
 	IndiceCiclo           int
 	EventosBucle          int
-	EventosAcel           int    // callbacks de acelerómetro entregados
-	eventoAcel            bool   // el evento en curso es el acelerómetro
-	TorquesGyro           int    // pares aplicados por el giroscopio emulado
-	Vista                 string // clase con drawView/layoutSubviews (la vista OpenGL)
-	VistaObjeto           uint32 // instancia real de la vista
-	VistaInicializada     bool   // initWithCoder real ya ejecutado
-	Sio2Listo             bool   // sio2Init terminó
-	Sio2Pendiente         bool   // sio2Init en curso
-	TemplateInitHecho     bool   // template_init real ya ejecutado (fija level0 y música)
-	FrameAncho            uint32 // CGRect.size.width publicado por UIKit
-	FrameAlto             uint32 // CGRect.size.height publicado por UIKit
-	Cuadros               int    // cuadros entregados por el bucle de renderizado
-	Temporizador          string // selector programado por scheduledTimerWithTimeInterval
-	Intervalo             uint32 // bits del float de intervalo (AAPCS R2)
-	Repeticion            bool   // argumento repeats
+	EventosAcel           int               // callbacks de acelerómetro entregados
+	eventoAcel            bool              // el evento en curso es el acelerómetro
+	TorquesGyro           int               // pares aplicados por el giroscopio emulado
+	Vista                 string            // clase con drawView/layoutSubviews (la vista OpenGL)
+	VistaObjeto           uint32            // instancia real de la vista
+	VistaInicializada     bool              // initWithCoder real ya ejecutado
+	Sio2Listo             bool              // sio2Init terminó
+	Sio2Pendiente         bool              // sio2Init en curso
+	TemplateInitHecho     bool              // template_init real ya ejecutado (fija level0 y música)
+	FrameAncho            uint32            // CGRect.size.width publicado por UIKit
+	FrameAlto             uint32            // CGRect.size.height publicado por UIKit
+	Cuadros               int               // cuadros entregados por el bucle de renderizado
+	Temporizador          string            // selector programado por scheduledTimerWithTimeInterval
+	Intervalo             uint32            // bits del float de intervalo (AAPCS R2)
+	Repeticion            bool              // argumento repeats
+	Temporizadores        []TemporizadorApp // NSTimer programados por la app
 	Llamadas              map[string]int
 	Archivos              map[uint32]*archivoHLE // FILE* simulados sobre recursos del bundle
 
@@ -149,6 +150,16 @@ type EstadoHLE struct {
 type claveTriangulo struct {
 	x0, y0, x1, y1, x2, y2 int
 	color                  uint32
+}
+
+// TemporizadorApp es un NSTimer programado por la app: target, selector,
+// intervalo en segundos y si repite. Siguiente es el paso en que vence.
+type TemporizadorApp struct {
+	Objeto     uint32
+	Selector   string
+	Intervalo  float64
+	Repeticion bool
+	Siguiente  uint64
 }
 
 // selectorValido indica si la cadena parece un selector de ObjC (texto

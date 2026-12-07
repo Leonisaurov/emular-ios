@@ -100,6 +100,10 @@ var fisicaForzada = os.Getenv("IOS_PHYS_FLAG") == "1"
 // interrumpir el bucle de sio2ResourceGet con un marco C++ a medio construir.
 var timerFrontera = os.Getenv("IOS_TIMER_FRONTERA") != "0"
 
+// temporizadoresApp entrega los NSTimer de la app (menu_handler, disable_idle)
+// en el punto de espera del run loop. IOS_TIMERES=0 lo desactiva para A/B.
+var temporizadoresApp = os.Getenv("IOS_TIMERES") != "0"
+
 // Sondas de la ruta caliente: se cachean una vez (os.Getenv por paso costaba
 // ~36 % del perfil de CPU medido con pprof).
 var (

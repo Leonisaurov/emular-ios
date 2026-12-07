@@ -14495,3 +14495,31 @@
 - Estado: ABIERTO. Siguiente vía concreta: hacer visible el widget táctil por
   la ruta de la app (menú/touchpad) o localizar quién pone a 0 el campo
   s14 de _touch_WIDGET, en vez de forzar globales.
+
+### 2026-12-07 09:10: la inclinación se consume en update_physics pero no cambia el reposo
+- Objetivo: localizar al consumidor de los reguladores 0x911AC/0x911B0 y
+  comprobar si la inclinación mueve la bola.
+- Hecho y medido:
+  - `update_physics` (0x6C0B8) lee `_use_thumb_pad` en 0x6C20E y, con 0, toma
+    la rama del acelerómetro: 0x6C232-0x6C25A leen `[sio2+0x1b8]+0x14` (el vec3
+    de input) y usan x, y, z.
+  - BREAKVF en 0x6C238 con IOS_ACEL_HLE=1 IOS_ACEL=0.6,0.3: 7 hits entre
+    15,85M y 19,9M con pos del vec3 = (-0,096,-0,048,0) → (-0,576,-0,288,0).
+    La conclusión previa de «el motor nunca lee el vec3» era un artefacto del
+    hook de lecturas, que deduplica valores repetidos.
+  - Hook de lecturas en 0x911AC/0x911B0 (20M): todos los PCs son internos a
+    update_physics (0x6C468, 0x6C51E, 0x6C540, 0x6C85C, 0x6C870, 0x6CA36).
+    No hay consumidor externo de los reguladores.
+  - Con inclinación opuesta (IOS_ACEL=-0.6,-0.3) el cuerpo final es idéntico:
+    loc=2,2656481,-0,018462878,7,3599987 vel=0,-7,584546e-05,-1,6325619.
+  - update_physics sólo hace dos llamadas: bl 0x68A20 (0x6C0D6) y
+    blx 0x71068 (0x6C634); 0x71068 no está en StubDirs, es un veneer local.
+- Comando: `IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=-0.6,-0.3 IOS_DUMP_BODY=1
+  ./build/ipaejecutar web/ipa-ref/mm3freeipad.ipa 30000000`
+- Salida: `CUERPO cuerpo=0x40AE30 loc=2.2656481,-0.018462878,7.3599987 ...`
+  (idéntica a la corrida sin inclinación).
+- Estado: ABIERTO. Siguiente vía concreta: la transformación de la bola deja
+  de cambiar hacia 21M aunque el campo de velocidad no es cero; comprobar con
+  una sonda de conteo por PC si stepSimulation (0x20580) sigue llamándose
+  después de 21M o si el cuerpo quedó dormido/atascado, y si el resource
+  vuelve a estado 2 (dt=0).

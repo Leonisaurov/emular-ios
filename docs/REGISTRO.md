@@ -14025,3 +14025,10 @@
   ejecución del handler cambia el estado del juego de forma sustancial.
 - Estado: ABIERTO; siguiente vía: comparar trayectorias con IOS_BREAK_VF en
   0x6BF84 (que sí funcionaba) en vez de BXT.
+
+### 2026-12-11 13:40: A/B con BREAK_VF en 0x6BF84: 2 frente a 0
+- Sin handler: 2 invocaciones de door_handler (paso 15,86 M,
+  pos=-8,276,-8,658,13,344).
+- Con handler (Acel=4,0): 0 en 20 M.
+- La divergencia ocurre antes de 15,86 M. Siguiente vía: muestrear un PC
+  común temprano para bisecar el punto de divergencia.

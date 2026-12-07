@@ -14332,3 +14332,13 @@
   contradictorias sobre si el cuerpo de la bola se mueve durante la pausa; el
   estado de activación de Bullet no se ha identificado con certeza.
 - Estado: ABIERTO.
+
+### 2026-12-12 13:00: la pausa no se deshace con toques y la bola se congela en ambas configuraciones
+- Cuerpo de la bola a 30 M (handler activo): rb=0,229,0,16,426 y
+  vel=4,818,0,-2,643, idénticos a 20 M: no integra durante la pausa (la
+  velocidad se conserva).
+- La traza BXT de la corrida sin handler también muestra la bola parada en
+  0,229 desde 17 M: ambas configuraciones se congelan al pausarse el juego.
+- Con IOS_TOUCH=160,240, _paused sigue 1 desde 17 M: el toque no deshace la
+  pausa.
+- Estado: ABIERTO; la pausa parece esperar algo que no se emula (menú/acción).

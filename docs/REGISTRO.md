@@ -14134,3 +14134,14 @@
   despreciable. La hipótesis "inclinar mueve la bola" no está soportada por
   esta ruta, y 0x6C02A no se alcanza con ninguna inclinación probada.
 - Estado: ABIERTO.
+
+### 2026-12-11 21:00: el vec3 filtrado alimenta regulated_vel_accel en update_physics
+- 0x6C238 carga el literal `_vel_offset`; el vec3 (x, z, y) entra en el
+  cálculo de velocidad del bloque 0x6C232-0x6C2AE.
+- Los stores 0x6C2C2/0x6C302 escriben `regulated_vel_accel` (0x911B0), que
+  se usa en 10 puntos de update_physics (0x6C28A..0x6C60C). No es la cámara:
+  es el regulador de velocidad de la física.
+- Aun así la trayectoria medida de la bola no cambia con la inclinación: el
+  regulador absorbe la entrada o su efecto es despreciable.
+- Siguiente vía: registrar regulated_vel_accel con y sin inclinación para ver
+  si el valor cambia y cuánto.

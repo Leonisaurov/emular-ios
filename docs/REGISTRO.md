@@ -14053,3 +14053,13 @@
   pendiente.
 - Siguiente vía: comparar con el handler ejecutando y Acel=0 frente a la
   corrida sin handler (z=0 frente a z=-1) para aislar el efecto de z.
+
+### 2026-12-11 15:40: z=-1 no es la causa única del desvío
+- A/B con BREAK_VF en 0x6BF84 (20 M):
+  - sin handler: door_handler 2 veces a 15,86 M;
+  - con handler y Acel=0 (z=-1): 0;
+  - con handler y z=0 (experimento temporal, revertido): 0.
+- Conclusión: el desvío no viene sólo de z; la ejecución del handler
+  (consumo de pasos y efectos laterales) cambia la ruta.
+- Estado: ABIERTO; siguiente vía: correr el caso z=0 a 60 M+ para distinguir
+  retraso de divergencia.

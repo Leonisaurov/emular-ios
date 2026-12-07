@@ -14074,3 +14074,15 @@
 - Estado: ABIERTO; hace falta entender qué estado del juego cambia el handler
   además del vec3 (p. ej. contadores o widgets), comparando los globales del
   nivel con y sin handler en un paso común temprano.
+
+### 2026-12-11 17:30: tras el fin del evento del handler la app retorna a PC=0
+- Con ACEL_HLE: la secuencia termina en `objc_msgSend z`, `svc #11` (fin de
+  evento) y la ejecución salta a PC=0 (instrucción 0 → no-implementado;
+  `resultado=detenido`).
+- Con la unificación, el evento del run loop se cierra de verdad y, si no hay
+  otro evento que despachar, la app retorna de main (LR=0). Antes el arnés
+  cerraba el evento antes de ejecutarlo y lo reiniciaba, enmascarando el
+  retorno.
+- Conclusión: el siguiente arreglo es reiniciar el evento del run loop en el
+  stub (o no cerrar el evento principal), para que la app siga viva.
+- Estado: ABIERTO.

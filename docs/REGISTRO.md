@@ -13442,3 +13442,18 @@
   el factor del dt) o r4 no es la misma instancia en ambos puntos.
 - Siguiente vía: imprimir `r4` y `[r3+4]` en 0x6C014 para separar ambas.
 - Estado: ABIERTO.
+
+### 2026-12-10 07:00: el vldr de Y se pisa con el vsub de X
+- Objetivo: separar si el vector cambia o si r4 es otra instancia.
+- Medido en 0x6C014 (sonda IOS_BREAK_VF): r3 apunta a
+  (141,53, −3,67, 7,11); r4 es el mismo objeto bola en las dos invocaciones.
+  Es decir, la Y de la bola es −3,67, no −40.
+- Hallazgo: 0x6C014 hace `vldr s14,[r3+4]` pero 0x6C018 hace
+  `vsub.f32 d7,d7,d9`, que escribe s14 (mitad baja de d7) con
+  (bola_x − d8) − d9; el `vcvt` de 0x6C01C convierte ese valor, no la Y
+  cargada.
+- Descuadre pendiente: la aritmética con los valores medidos
+  (141,53 − 137 = 4,5 → 4 + 12 = 16) no explica el r1 = −28 observado, así
+  que faltan d7/d9 reales en ese instante.
+- Siguiente vía: volcado de registros paso a paso de 0x6C014 a 0x6C028.
+- Estado: ABIERTO.

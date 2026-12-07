@@ -13693,3 +13693,14 @@
   acelerómetro y thumb-pad) no afectan a la física de la bola en esta
   emulación; se mueve sólo por pendientes.
 - Estado: ABIERTO.
+
+### 2026-12-10 19:20: la rama táctil sólo regula factores de aceleración
+- Objetivo: ver qué magnitudes usa el control del thumb-pad.
+- Hecho: los literales que carga la rama de update_physics (0x6C48E-0x6C4E8)
+  son `regulated_turn_accel` (0x911AC), `_thumb_pad_vel_accel` (0x9018C),
+  `_thumb_pad_turn_accel` (0x90190) y la constante `0xBF0CCCCD` = −0,55f.
+  `_thumb_pad_x/y` no aparecen en ningún punto.
+- Conclusión: el thumb-pad está caracterizado: sus x/y son muertos y la rama
+  sólo autorregula los factores de aceleración; no existe una ruta de entrada
+  que dirija la bola en esta build.
+- Estado: HECHO el análisis del thumb-pad.

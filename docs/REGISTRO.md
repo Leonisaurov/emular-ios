@@ -13493,3 +13493,17 @@
 - Estado: ABIERTO; siguiente vía: hacer que la llamada nativa del par no rompa
   el camino (marco de evento) o dar al juego la inclinación por su propia ruta
   de acelerómetro.
+
+### 2026-12-10 09:20: la ruta del acelerómetro sigue sin localizar el cuerpo de la bola
+- Objetivo: entregar la inclinación por la ruta propia de la app y comprobar si
+  con las correcciones de la sesión deja de corromper el estado.
+- Medido (20 M pasos, IOS_ACEL_HLE=1 IOS_ACEL=4,0): no se imprime ninguna
+  traza BXT, es decir `CuerpoBola()` deja de localizar el cuerpo, aunque el
+  framebuffer final coincide con la referencia
+  (`365038/0x98E60504B3D8CFA3`).
+- Conclusión: la corrupción documentada persiste; entregar Acel por el callback
+  actual no es una vía utilizable para dirigir la bola. Las dos rutas de
+  entrada (par por applyTorqueImpulse y acelerómetro) rompen el estado de
+  juego, no la emulación ISA.
+- Estado: ABIERTO; haría falta revisar el marco del evento del sensor (por qué
+  se pierde la lista de cuerpos) antes de reintentar.

@@ -14063,3 +14063,14 @@
   (consumo de pasos y efectos laterales) cambia la ruta.
 - Estado: ABIERTO; siguiente vía: correr el caso z=0 a 60 M+ para distinguir
   retraso de divergencia.
+
+### 2026-12-11 16:10: el desvío es divergencia real, no retraso
+- Corrida de 60 M con handler y z=0 (experimento temporal, revertido):
+  door_handler 0 veces. Sin handler se alcanza a 15,86 M, así que 60 M
+  (casi 4 veces más tarde) descartan el simple retraso.
+- Conclusión: ejecutar el handler cambia la trayectoria del juego de forma
+  cualitativa. La ruta que lee ventana+0x14 en update_physics no se recorre
+  con el handler activo.
+- Estado: ABIERTO; hace falta entender qué estado del juego cambia el handler
+  además del vec3 (p. ej. contadores o widgets), comparando los globales del
+  nivel con y sin handler en un paso común temprano.

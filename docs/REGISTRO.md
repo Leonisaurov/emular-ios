@@ -14123,3 +14123,14 @@
     update_physics;
   - sin inclinación, traza BXT y framebuffer idénticos a la referencia.
 - Verificación: `go test -p 1 ./...` ok.
+
+### 2026-12-11 20:00: la inclinación llega a update_physics pero no cambia la trayectoria de la bola
+- Con la trampolina y el handler activo, en 0x6C238 el vec3 filtrado es
+  (-0,64,0,0) con Acel=4,0 y (0,-1,568,0) con Acel=0,9.8.
+- Sin embargo la posición de la bola en la ventana de puerta (0x6BF84) es
+  idéntica con Acel=0,±9,8 y sin inclinar: (-8,276,-8,658,13,344).
+- Conclusión: el valor llega a update_physics pero no dirige la bola;
+  probablemente alimenta otro cálculo (cámara u otro objeto) o el efecto es
+  despreciable. La hipótesis "inclinar mueve la bola" no está soportada por
+  esta ruta, y 0x6C02A no se alcanza con ninguna inclinación probada.
+- Estado: ABIERTO.

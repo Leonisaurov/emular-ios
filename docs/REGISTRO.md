@@ -14169,3 +14169,17 @@
   referencia antigua por histograma ya no sirve: la actual es esta.
 - Estado: HECHO el nuevo auto-oráculo; el hash antiguo `0x929D18E4F0C0285`
   sigue sin poder validarse.
+
+### 2026-12-12 00:00: el estado del juego es idéntico con y sin handler a 20M
+- LISTA/NIVEL con IOS_ACEL_HLE=4,0 y sin él: `sio2=0x1417C0
+  nivel=0x1419E0 n=19 lista=0x4C2D10 theball=0x7612C in_calibrate=0 pausa=1
+  progreso=0x3F800000` (1,0); `currentlevel="level0"`, `level_loaded=1`,
+  `nextlevel` en su centinela.
+- Es decir, el handler no cambia el estado del juego medible. La razón de que
+  la bola no coincida con las puertas es geométrica: rueda en el plano
+  horizontal con y≈0 mientras las puertas están en y=37 y y=-80, y el
+  regulador de velocidad neutraliza la inclinación.
+- Nota: las corridas largas anteriores con handler (60 M/120 M) estaban
+  detenidas en PC=0 antes de la trampolina; no medían una trayectoria
+  distinta.
+- Estado: ABIERTO (salida del nivel no alcanzable con la física actual).

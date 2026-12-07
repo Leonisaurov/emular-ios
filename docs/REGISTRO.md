@@ -15317,3 +15317,23 @@
 - Verificación: `go vet ./cmd/ipaejecutar` ok; `go test -p 1 ./...` ok.
 - Estado: ABIERTO. Siguiente vía: modelar el hit-test de widgets SIO2 (rect y
   actualización de Q al tocar) para que el pad reciba el toque.
+
+### 2026-12-08 23:00: el HLE inventaba un toque cuando no lo había (crash en touchesEnded de arranque)
+- Objetivo: modelar el hit-test del widget; antes, sanear el camino de toque.
+- Hecho y medido:
+  - El fix de `_objc_msgSend_stret` destapó un crash en el
+    `-[EAGLView touchesEnded:withEvent:]` de arranque (paso 491): el HLE
+    devolvía siempre 1 en `count` y en `countByEnumeratingWithState:…`, así que
+    el bucle iteraba con un toque inexistente y usaba pila sin inicializar.
+  - Corrección: `toqueActivo` (se activa al inyectar un toque) decide ambas
+    respuestas: 0 elementos sin toque, como en el dispositivo.
+  - Corrida base: antes moría en 491; ahora `pasos=999999`.
+  - Volcado ampliado del widget: P+0..P+0xC son vectores; Q=P+8 vale
+    (−128,−128,1,0) y el pad compara |Q| con 110. Widget +0x70/+0x74 = (128,128).
+- Comando: `./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 1000000`
+- Salida: `pasos=999999 pc=0x00064202 ...`
+- Verificación: `go test -p 1 ./...` ok (tests de enumeración y toque
+  actualizados a la semántica sin toque); engine-check, cdp-web-check y
+  cdp-check ok con trama 567405AB997D13CF.
+- Estado: HECHO el saneo del toque. ABIERTO el pad: Q sigue sin actualizarse
+  con el toque (entrada 22:30).

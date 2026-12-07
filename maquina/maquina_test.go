@@ -1133,6 +1133,8 @@ func TestObjCTouchHLE(t *testing.T) {
 	if m.Registros.R[0] != set {
 		t.Fatalf("allTouches = 0x%X, esperado 0x%X", m.Registros.R[0], set)
 	}
+	// Con un toque inyectado el conjunto tiene un elemento.
+	m.toqueActivo = true
 	m.Registros.R[0], m.Registros.R[1] = set, selectores["count"]
 	if err := m.Llamar("_objc_msgSend"); err != nil {
 		t.Fatal(err)
@@ -1307,6 +1309,11 @@ func TestEnumeracionRapidaToques(t *testing.T) {
 		}
 		return m.Registros.R[0]
 	}
+	// Sin toque inyectado el conjunto está vacío, como en el dispositivo.
+	if n := llamar(); n != 0 {
+		t.Fatalf("enumeración sin toque = %d, esperado 0", n)
+	}
+	m.toqueActivo = true
 	if n := llamar(); n != 1 {
 		t.Fatalf("primera enumeración = %d, esperado 1", n)
 	}

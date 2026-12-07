@@ -678,7 +678,15 @@ func (m *Maquina) Llamar(simbolo string) error {
 			m.Registros.R[0] = m.Memoria.Tamano() - 0x800
 		case "count":
 			if receptor == m.Memoria.Tamano()-0x800 {
-				m.Registros.R[0] = 1
+				// Sin toque inyectado el conjunto está vacío, como en el
+				// dispositivo. Devolver 1 siempre hacía que touchesEnded:
+				// iterate con un toque inexistente y leyera pila sin
+				// inicializar (crash en el arranque).
+				if m.toqueActivo {
+					m.Registros.R[0] = 1
+				} else {
+					m.Registros.R[0] = 0
+				}
 			}
 		case "anyObject":
 			m.Registros.R[0] = m.Memoria.Tamano() - 0x7C0
@@ -690,7 +698,10 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// bucle del handler usaba como límite el puntero del NSSet y
 			// añadía entradas a la cola del motor sin parar.
 			estado := m.Registros.R[2]
-			if estado != 0 && m.Memoria.Leer32(estado) == 0 {
+			if !m.toqueActivo {
+				// Conjunto vacío, como en el dispositivo sin toques.
+				m.Registros.R[0] = 0
+			} else if estado != 0 && m.Memoria.Leer32(estado) == 0 {
 				items := m.Memoria.Tamano() - 0x780
 				m.Memoria.Escribir32(items, m.Memoria.Tamano()-0x7C0)
 				m.Memoria.Escribir32(estado, 1) // estado no nulo: siguiente llamada 0
@@ -2084,6 +2095,7 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	}
 	m.TocX, m.TocY = x, y
 	m.ToquesUIKit = true
+	m.toqueActivo = true
 	// UIControl: si el toque terminado cae en un botón modelado, su
 	// target/action consume el evento como haría UIKit.
 	if selector == "touchesEnded:withEvent:" && m.despacharBotonUIKit(x, y, "envio") {

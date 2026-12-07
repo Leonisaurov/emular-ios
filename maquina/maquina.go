@@ -272,6 +272,7 @@ type Maquina struct {
 	pilaMarcos       []marcoEvento // marcos de eventos anidados (acelerómetro)
 	llamada          *marcoLlamada // llamada nativa síncrona en curso
 	ultimoImpulso    uint64        // paso del último impulso entregado por el sensor
+	toqueActivo      bool          // hay un toque inyectado en curso
 	heap             uint32        // límite superior del asignador del heap simulado
 	heapMapa         []bloqueHeap  // bloques vivos y huecos del heap simulado
 	ganchos          []ganchoHLE   // funciones de la app resueltas en nativo

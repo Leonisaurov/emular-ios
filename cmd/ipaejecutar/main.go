@@ -1079,6 +1079,12 @@ func main() {
 							for k := uint32(0); k < 0x20; k += 4 {
 								fmt.Printf(" +%X=%08X", k, m.Memoria.Leer32(p+k))
 							}
+							for k := uint32(0); k < 0x10; k += 4 {
+								v := m.Memoria.Leer32(p + k)
+								g := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+								fmt.Printf(" V%X=0x%X(%v,%v,%v,%v)", k, v,
+									g(v), g(v+4), g(v+8), g(v+12))
+							}
 							q := m.Memoria.Leer32(p + 8)
 							fmt.Printf(" Q=0x%X", q)
 							if q != 0 {

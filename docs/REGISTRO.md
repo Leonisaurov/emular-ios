@@ -15110,3 +15110,23 @@
 - Estado: ABIERTO. Siguiente vía: explicar por qué la bola adquiere giro en Z en
   vez de rodadura en Y (posible asimetría del manifold de esquinas), o dar
   utilidad al control por otra vía que no dependa de w_xy.
+
+### 2026-12-08 13:00: el giroscopio HLE llamaba a una dirección fija de la v1.3 y sin bit Thumb
+- Objetivo: dar utilidad al control por una vía que no dependa de w_xy.
+- Hecho y medido:
+  - El HLE aplicaba el par del giroscopio con
+    `llamarNativoSinEvento(0x48DD0, …)`. En la build iPad 0x48DD0 no es
+    applyTorqueImpulse sino `_consume_data+0xC4`; el símbolo real está en
+    0x175F0. Además se pasaba la dirección par (bit Thumb a 0), así que el
+    intérprete entraba en modo ARM y ejecutaba basura.
+  - Corrección: dirección resuelta por símbolo
+    `__ZN11btRigidBody18applyTorqueImpulseERK9btVector3` (v1.3 0x48DD0,
+    iPad 0x175F0) y `|1` para el bit Thumb.
+- Comando: `env IOS_WELCOME=1 IOS_GIRO=0.01,0.005 IOS_BOLA_TRACE=500000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 22000000`
+- Salida: `torquesGyro=1699` y `BXT paso=20500000 … w=0,50.00547,-6.932235`
+  (antes el contador era 0/1 y w no cambiaba). Con IOS_GIRO=5,3 la bola sale
+  disparada: el par se aplica en bruto y falta escalar la lectura del sensor.
+- Verificación: `go test -p 1 ./...` ok; v1.3 a 2 M sigue igual (`pc=0x121FC`,
+  1.999.999 pasos); `engine-check`, `cdp-web-check` y `cdp-check` ok.
+- Estado: HECHO el enlace del giroscopio al cuerpo. El control útil del juego
+  sigue ABIERTO.

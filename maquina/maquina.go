@@ -945,7 +945,18 @@ func (m *Maquina) Paso() error {
 				m.Memoria.Escribir32(torque+4, math.Float32bits(m.GiroY))
 				m.Memoria.Escribir32(torque+8, 0)
 				m.Memoria.Escribir32(torque+12, 0)
-				if m.llamarNativoSinEvento(0x48DD0, cuerpo, torque) {
+				// applyTorqueImpulse se resuelve por símbolo: la dirección
+				// fija 0x48DD0 era de la v1.3 y en la build iPad apunta a
+				// otra función (_consume_data+0xC4), así que el giroscopio
+				// no aplicaba par y la bola no adquiría giro en X/Y.
+				dirImpulso := uint32(0x48DD0)
+				if d, ok := m.Simbolo("__ZN11btRigidBody18applyTorqueImpulseERK9btVector3"); ok {
+					dirImpulso = d
+				}
+				// El código de la app es Thumb: sin el bit 0 el intérprete
+				// entra en modo ARM y ejecuta basura.
+				dirImpulso |= 1
+				if m.llamarNativoSinEvento(dirImpulso, cuerpo, torque) {
 					m.ultimoImpulso = m.Pasos
 					m.HLE.TorquesGyro++
 				}

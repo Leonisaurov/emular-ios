@@ -14378,3 +14378,12 @@
 - Además se descubrió un panic real: una instrucción de memoria con Rd=15 (LDRD, UNPREDICTABLE en ARM) indexaba R[16] fuera de rango. Ahora se rechaza con ErrNoImplementado y hay prueba (`TestEjecutarMemoriaRegistroFueraDelBanco`).
 - Conclusión: el bloqueo de fondo es el emparejamiento de marcos en FinalizarEvento, ya documentado; invocar unpause sin arreglar eso no es seguro.
 - El sondeo IOS_UNPAUSE_AT se revirtió.
+
+### 2026-12-12 17:30: la guarda de FinalizarEvento durante llamadas nativas no evita el 0x184
+- Con la guarda (si m.llamada != nil, no cerrar evento) y unpause invocado en
+  el paso 20 M, la ejecución sigue terminando en pc=0x184 ARM (LDM/STM con
+  base PC), igual que sin la guarda. Se revirtió.
+- Conclusión: el fallo no está en ese cierre sino en el retorno de la llamada
+  nativa o en el estado que deja 0x667D0; invocar unpause desde el HLE no es
+  viable sin rediseñar el alojamiento del run loop.
+- Estado: ABIERTO.

@@ -183,6 +183,7 @@ var (
 	alertaClickIdx   uint32
 	alertaClickCada  int
 	acelSecuencia    []acelEnPaso
+	accionesProg     []accionEnPaso
 	dirVigilada      uint32
 	valorVigilado    uint32
 	tocX, tocY       float32
@@ -217,6 +218,13 @@ type escrituraPaso struct {
 type acelEnPaso struct {
 	paso int
 	x, y float32
+}
+
+// accionEnPaso es un selector del delegate programado en un paso
+// (IOS_ACCIONES="paso:selector;paso:selector").
+type accionEnPaso struct {
+	paso int
+	sel  string
 }
 
 func init() {
@@ -361,6 +369,21 @@ func init() {
 			if _, err := fmt.Sscanf(strings.TrimSpace(trozo), "%d:%f,%f", &e.paso, &x, &y); err == nil {
 				e.x, e.y = float32(x), float32(y)
 				acelSecuencia = append(acelSecuencia, e)
+			}
+		}
+	}
+	if s := os.Getenv("IOS_ACCIONES"); s != "" {
+		// "paso:selector;…": acciones del delegate en pasos concretos, para
+		// encadenar p. ej. calibclick: y después closemenu: (despausar).
+		for _, trozo := range strings.Split(s, ";") {
+			partes := strings.SplitN(strings.TrimSpace(trozo), ":", 2)
+			if len(partes) != 2 || partes[1] == "" {
+				continue
+			}
+			var e accionEnPaso
+			if _, err := fmt.Sscanf(partes[0], "%d", &e.paso); err == nil {
+				e.sel = partes[1]
+				accionesProg = append(accionesProg, e)
 			}
 		}
 	}
@@ -691,7 +714,7 @@ func main() {
 		dbgVf14 || dbgGuard || dbgNan || dbgXform || dbgMotion ||
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0
 	if hookVel {
 		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
 		// de pasos: explica impulsos como el repunte de 27,5 M.
@@ -922,6 +945,11 @@ func main() {
 			m.AcelX, m.AcelY = acelSecuencia[0].x, acelSecuencia[0].y
 			fmt.Printf("ACELSEQ paso=%d x=%v y=%v\n", i, m.AcelX, m.AcelY)
 			acelSecuencia = acelSecuencia[1:]
+		}
+		if len(accionesProg) > 0 && uint64(i) == uint64(accionesProg[0].paso) {
+			m.PedirAccion(accionesProg[0].sel)
+			fmt.Printf("ACCION programada=%s paso=%d\n", accionesProg[0].sel, i)
+			accionesProg = accionesProg[1:]
 		}
 		if pc == 0x3D0DC || pc == 0x1F438 {
 			widgets++

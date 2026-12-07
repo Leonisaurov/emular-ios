@@ -14964,3 +14964,23 @@
   boton7 después de la secuencia) para medir la respuesta ±tilt con la
   calibración completa, o encontrar por qué la calibración deja el juego en
   pausa.
+
+### 2026-12-08 06:00: tras la calibración completa y despausar, el tilt vuelve a no cambiar la trayectoria
+- Objetivo: despausar tras la secuencia de calibración y medir ±tilt.
+- Hecho y medido:
+  - `IOS_ACCIONES="paso:selector;…"` en el arnés para encadenar acciones en una
+    corrida. Verificado: `ACCION despachada=calibclick: paso=16604955` y
+    `ACCION despachada=closemenu: paso=25212382`; al final `pausa=0`.
+  - Con la secuencia completa de orientaciones + 14 clics de alerta +
+    `closemenu:` + inclinación constante ±0,6,±0,3 desde 25,4 M: las trazas
+    BXT son idénticas (máx. diferencia 0,0 en 13 muestras).
+  - Antes (un solo clic, tag 5 -> firstcalib, sin completar la calibración) la
+    diferencia era Δx≈0,014. La calibración completa deja `_in_calibrate=0` y
+    anula esa respuesta.
+- Comando: `env IOS_ACEL_HLE=1 IOS_ACCIONES="16600000:calibclick:;25200000:closemenu:" IOS_ALERTA_CLICK=0:16800000:600000 IOS_ACEL_SECUENCIA="...;25400000:0.6,0.3" IOS_BOLA_TRACE=500000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 32000000`
+- Salida: `pausa=0`; `BXT paso=31500000 ... loc=2.2188954,-0.0033408422,7.3351917` idéntico en ambas.
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Siguiente vía: comprobar si tras la calibración completa el
+  vec3 de inclinación sigue llegando a 0x6C238 (BREAK_VF) o si la app usa otro
+  camino; y revisar por qué la calibración incompleta sí cambiaba la
+  trayectoria.

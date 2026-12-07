@@ -13759,3 +13759,22 @@
   exige ~126 M pasos y todos los gates y referencias están calibrados con la
   acelerada. Cambiar el defecto exige re-baselinar los gates: es una decisión
   de ingeniería pendiente de ese trabajo, no de información.
+
+### 2026-12-10 22:40: la bola no puede alcanzar ninguna puerta por su trayectoria
+- Objetivo: decidir si la bola puede físicamente llegar a la segunda
+  coordenada de alguna puerta.
+- Datos: la gravedad es (0,0,-10), así que Z es vertical y la coordenada
+  comparada (y) es horizontal. En 46 muestras hasta 32 M, x crece de forma
+  monótona (≈15 cada 2 M) e y decrece de −0,008 a −5,65; las puertas están en
+  y=37 y y=−80.
+- Lectura: y=37 exigiría subir ~40 en horizontal y la pendiente empuja al
+  revés; y=−80 se alcanzaría, si acaso, con x muy lejos de 138 (x crece sin
+  pausa). Ninguna puerta puede coincidir en ambas coordenadas.
+- La salida del nivel es la puerta (único camino que escribe _nextlevel), así
+  que el nivel no puede completarse sin dirigir la bola, y no hay ruta de
+  entrada que la dirija en esta emulación.
+- Escala del reloj: no se adopta 42000 por defecto. La escala fiel exige
+  ~126 M pasos para el splash y obligaría a re-baselinar todos los gates y
+  referencias; se mantiene 1000 (acelerada) con IOS_STEPS_PER_MS disponible.
+  Es una decisión de ingeniería: la fidelidad del dt no compensa romper la
+  base de verificación mientras no haya una re-baselinización completa.

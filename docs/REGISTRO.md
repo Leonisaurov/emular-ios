@@ -14195,3 +14195,13 @@
 - Conclusión: ninguna puerta coincide en Y con la trayectoria; sin un control
   real de la bola no hay salida. La inclinación queda neutralizada por el
   regulador de velocidad.
+
+### 2026-12-12 02:00: con el handler la bola se queda quieta en (0,23,0,16,43) de 20M a 60M
+- OBJLIST a 60 M con handler: OBJ 18 (bola, 0x3F3B10) pos=0,229,0,16,426,
+  idéntica a la de 20 M.
+- Sin handler la bola sigue rodando (a 29 M cruza x=137).
+- Es el primer efecto medible de la ruta de entrada sobre la bola: la deja
+  parada (probablemente el cuerpo duerme o el regulador la frena). El
+  regulador escribe los mismos 1,5/0,55 en ambos casos.
+- Siguiente vía: leer el estado de activación del cuerpo (o su velocidad) al
+  final y comparar con y sin handler.

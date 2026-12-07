@@ -13831,3 +13831,14 @@
 - Conclusión: la entrega de la inclinación falla porque el objeto
   `UIAcceleration` que usa el handler no es el que el HLE rellena en R3, o el
   getter lee ivars fuera de los offsets supuestos. Estado: ABIERTO.
+
+### 2026-12-11 01:40: el PC del evento va impar y el handler no se observa en el estado actual
+- Hecho: `iniciarEvento` deja PC = IMP con bit Thumb (0x4D85), así que las
+  instrucciones del handler se direccionan impares (0x4D87, 0x4D89…). Un break
+  en 0x4D84/0x4D86 no puede casar nunca.
+- Aun así, breaks en 0x4D87 (con y sin IOS_WELCOME/IOS_RELOJ/IOS_VFP_DOUBLE)
+  dan 0 en 2 M y en 20 M: el handler no se alcanza en el estado actual,
+  mientras que en una corrida anterior `eventosAcel` era 1 a 1 M.
+- Conclusión: la cadena del acelerómetro depende del estado y no está
+  resuelta. Siguiente paso fiable: instrumentar en el HLE la llamada al IMP
+  (contar y registrar r3) en vez de usar breaks por dirección.

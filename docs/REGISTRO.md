@@ -14086,3 +14086,13 @@
 - Conclusión: el siguiente arreglo es reiniciar el evento del run loop en el
   stub (o no cerrar el evento principal), para que la app siga viva.
 - Estado: ABIERTO.
+
+### 2026-12-11 18:00: el retorno del evento deja LR=0 y la app salta a PC=0
+- Traza del bucle: en el paso 314562 arranca el handler (pc=0x4D85,
+  activo=true) y DespacharEventoUI devuelve false.
+- El handler termina con `svc #11`; FinalizarEvento restaura la continuación
+  (pc=0x41317A4) y el stub hace `bx lr` con LR=0 → PC=0 → no-implementado y
+  parada de la máquina.
+- Conclusión: el run loop de la app retorna de main porque la LR guardada al
+  iniciar el evento era 0. Siguiente vía: localizar por qué LR=0 en el stub al
+  iniciar el evento, o re-entrar el run loop en vez de retornar.

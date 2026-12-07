@@ -14398,3 +14398,14 @@
 - Siguiente vía: resolver los selectores y el objeto de 0x6F9BA/0x6F9C4 para
   saber exactamente qué valor espera 1, y ajustar el HLE/Defaults para que la
   app decida por su propio camino.
+
+### 2026-12-12 19:30: escribir el stub de NSString en 0x81B54 no evita la pausa
+- Resuelto: [0x819C8]="stringWithUTF8String:", [0x819C4]="setInteger:forKey:",
+  [0x6FBA4]=0x760A0 ("showed_welcome") y [0x81B54]=0 en el fichero
+  (referencia de clase que dyld debería enlazar).
+- Con IOS_ESCRIBE_PASO=1:81B54:132800 (stub de NSString), verificado en
+  memoria, _paused sigue pasando a 1 a 16,55M.
+- Nota: el `cmp r0,#1` se hace justo tras el primer msgSend
+  (stringWithUTF8String:), cuyo resultado es un puntero, así que la lectura de
+  la rama puede ser incorrecta.
+- Estado: ABIERTO.

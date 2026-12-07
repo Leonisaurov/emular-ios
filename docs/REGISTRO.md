@@ -13790,3 +13790,20 @@
   la detección automática pero IOS_PERFIL permite elegir en el arnés, y sería
   deseable exponer el selector en la UI web.
 - Estado: HECHO el análisis visual.
+
+### 2026-12-10 23:40: la física sí lee el vec3 de inclinación, pero llega a cero
+- Objetivo: identificar qué consume realmente la posición/inclinación del
+  jugador.
+- Herramienta nueva: hook de LECTURAS (`AlLeer` en MemoriaPlana,
+  `IOS_HOOK_READ`/`IOS_HOOK_READ_LEN`), simétrico al de escrituras.
+- Medido (20 M pasos, ventana 0x141AE4..0x141AF0): leen esa zona 0x41317A4
+  (inicialización), 0x6AF5C/0x6AFA0/0x6AFB8/0x6AFD4 (campos vecinos del
+  reloj) y **update_physics en 0x6C236** (6 veces).
+- 0x6C232-0x6C25A: r3 = ventana; r2 = [ventana+0x14]; lee x, z, y del vec3 y
+  los combina con la física de la bola.
+- Pero con IOS_ACEL_HLE=1 IOS_ACEL=4,0, en 0x6C238 el vec3 es (0,0,~0): el
+  valor inyectado no persiste; el filtro del handler lo deja a cero
+  (eventosAcel=1 frente a eventosBucle=4 en 1 M).
+- Conclusión: la ruta física ← ventana+0x14 existe; lo que falla es la
+  entrega sostenida del valor. Siguiente vía: entregar Acel en cada evento o
+  evitar el zeroing.

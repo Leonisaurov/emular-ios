@@ -27,6 +27,8 @@ type MemoriaPlana struct {
 	// AlEscribir, si no es nil, recibe cada escritura con dirección y ancho.
 	// Instrumentación de diagnóstico (watchpoints); en producción es nil.
 	AlEscribir func(dir uint32, ancho uint32)
+	// AlLeer, si no es nil, recibe cada lectura con dirección y ancho.
+	AlLeer func(dir uint32, ancho uint32)
 }
 
 // NuevaMemoriaPlana crea una memoria de tamano bytes. El diagnostico puede
@@ -70,6 +72,9 @@ func (m *MemoriaPlana) Leer8(dir uint32) uint8 {
 		m.aviso("lectura8", dir, 1)
 		return 0
 	}
+	if m.AlLeer != nil {
+		m.AlLeer(dir, 1)
+	}
 	return m.datos[dir]
 }
 
@@ -79,6 +84,9 @@ func (m *MemoriaPlana) Leer16(dir uint32) uint16 {
 		m.aviso("lectura16", dir, 2)
 		return 0
 	}
+	if m.AlLeer != nil {
+		m.AlLeer(dir, 2)
+	}
 	return binary.LittleEndian.Uint16(m.datos[dir : dir+2])
 }
 
@@ -87,6 +95,9 @@ func (m *MemoriaPlana) Leer32(dir uint32) uint32 {
 	if m.fueraDeRango(dir, 4) {
 		m.aviso("lectura32", dir, 4)
 		return 0
+	}
+	if m.AlLeer != nil {
+		m.AlLeer(dir, 4)
 	}
 	return binary.LittleEndian.Uint32(m.datos[dir : dir+4])
 }

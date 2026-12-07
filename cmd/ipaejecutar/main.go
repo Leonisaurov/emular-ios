@@ -124,6 +124,9 @@ var (
 	hookActivo       bool
 	hookVistos       int
 	hookFijo         bool
+	leerDir          uint32
+	leerLen          uint32 = 8
+	leerVistos       int
 	pilaDumps        int
 	depurarBola      = os.Getenv("IOS_DEBUG_BALL") != ""
 	depurarLoop      = os.Getenv("IOS_DEBUG_LOOP") != ""
@@ -209,6 +212,16 @@ func init() {
 			hookEscritura = true
 			hookActivo = true
 			hookFijo = true
+		}
+	}
+	if s := os.Getenv("IOS_HOOK_READ"); s != "" {
+		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
+			leerDir = uint32(v)
+		}
+	}
+	if s := os.Getenv("IOS_HOOK_READ_LEN"); s != "" {
+		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil && v > 0 {
+			leerLen = uint32(v)
 		}
 	}
 	if s := os.Getenv("IOS_HOOK_LEN"); s != "" {
@@ -550,6 +563,16 @@ func main() {
 			fmt.Printf("VELESC paso=%d pc=0x%X off=0x%X ancho=%d valor=0x%08X f=%v\n",
 				m.Pasos, m.Registros.R[15], dir-hookVelObjetivo, ancho,
 				m.Memoria.Leer32(dir), math.Float32frombits(m.Memoria.Leer32(dir)))
+		}
+	}
+	if leerDir != 0 {
+		// Vigila LECTURAS de una dirección: quién consume un campo.
+		m.Memoria.AlLeer = func(dir, ancho uint32) {
+			if dir+ancho <= leerDir || dir >= leerDir+leerLen || leerVistos >= 80 {
+				return
+			}
+			leerVistos++
+			fmt.Printf("READ paso=%d pc=0x%X dir=0x%X ancho=%d\n", m.Pasos, m.Registros.R[15], dir, ancho)
 		}
 	}
 	if hookEscritura {

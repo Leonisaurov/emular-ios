@@ -139,6 +139,8 @@ var (
 	memDir           uint32
 	memLen           uint32 = 16
 	memCada          int
+	memDesde         uint64
+	memHasta         uint64
 	pasoRotura       uint64
 	pasoDesde        uint64
 	pasoHasta        uint64
@@ -205,6 +207,16 @@ func init() {
 			if _, err := fmt.Sscanf(strings.TrimSpace(trozo), "%d:%x:%x", &e.paso, &e.dir, &e.valor); err == nil {
 				escriturasPaso = append(escriturasPaso, e)
 			}
+		}
+	}
+	if s := os.Getenv("IOS_MEM_DESDE"); s != "" {
+		if v, err := strconv.ParseUint(s, 10, 64); err == nil {
+			memDesde = v
+		}
+	}
+	if s := os.Getenv("IOS_MEM_HASTA"); s != "" {
+		if v, err := strconv.ParseUint(s, 10, 64); err == nil {
+			memHasta = v
 		}
 	}
 	if s := os.Getenv("IOS_MEM_TRACE"); s != "" {
@@ -1859,7 +1871,8 @@ func main() {
 				primerosSaltos++
 			}
 		}
-		if memCada > 0 && i%memCada == 0 {
+		if memCada > 0 && i%memCada == 0 &&
+			(memDesde == 0 || (uint64(i) >= memDesde && uint64(i) <= memHasta)) {
 			fmt.Printf("MEM paso=%d", i)
 			for k := uint32(0); k < memLen; k += 4 {
 				fmt.Printf(" %08X", m.Memoria.Leer32(memDir+k))

@@ -14309,3 +14309,15 @@
   tras Reiniciar, que reemplaza la memoria) o un fallo de modelo no
   identificado.
 - Estado: ABIERTO.
+
+### 2026-12-12 11:00: el escritor de _paused es la propia app en 0x6F9FE
+- Muestreo por paso restringido a la ventana (IOS_MEM_TRACE cada paso con
+  IOS_MEM_DESDE/HASTA): el cambio aparece en el muestreo de 16.551.361, luego
+  la escritura ocurre durante el paso 16.551.360.
+- PASOROTURA en 16.551.360: pc=0x6F9FE, r1=0x8FE94, r3=1; la media palabra es
+  0x600B = `str r3, [r1, #0]`. Es un store normal del código de la app
+  (templateRender), que pausa el juego.
+- Anomalía abierta: el hook de escritura sobre 0x8FE94 (y sobre la página
+  completa) sigue sin registrar ese store, aunque el volcado directo de la
+  misma memoria sí ve el cambio.
+- Estado: HECHO el escritor; la anomalía del hook queda ABIERTA.

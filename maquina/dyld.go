@@ -106,6 +106,9 @@ var heapCanario = os.Getenv("IOS_HEAP_CANARIO") == "1"
 // produce sin volcar las miles de llamadas correctas.
 var depurarMatriz = os.Getenv("IOS_DUMP_MATRIZ") != ""
 
+// dibujosDepurados limita los volcados de IOS_DUMP_DRAW.
+var dibujosDepurados int
+
 // Ventana de mensajes ObjC a trazar ("desde:hasta"): sirve para ver qué
 // selectores consulta la app al calcular el viewport.
 var (
@@ -894,7 +897,6 @@ func (m *Maquina) Llamar(simbolo string) error {
 		m.Registros.R[0] = dst
 	case "_memcpy", "_memmove":
 		m.copiarMemoria(m.Registros.R[0], m.Registros.R[1], m.Registros.R[2])
-		m.Registros.R[0] = m.Registros.R[0]
 	case "___toupper", "_toupper":
 		c := m.Registros.R[0] & 0xFF
 		if c >= 'a' && c <= 'z' {
@@ -1250,7 +1252,12 @@ func (m *Maquina) Llamar(simbolo string) error {
 					der := float64(math.Float32frombits(m.Registros.R[1]))
 					aba := float64(math.Float32frombits(m.Registros.R[2]))
 					arr := float64(math.Float32frombits(m.Registros.R[3]))
-					if der != 320 || arr != 480 {
+					// El espejo histórico (x negativa, alto 480) sólo vale para
+					// la build v1.3. La build iPad pasa su ortho real
+					// (0,768,0,1024) y reescribirla desplazaba toda su UI fuera
+					// de pantalla (medido: quad de bienvenida en x −920..104).
+					esIPad := m.Memoria.Leer32(0x81B44) == 0x819A0 && m.Memoria.Leer32(0x82094) == 0x24
+					if !esIPad && (der != 320 || arr != 480) {
 						ancho2D := der
 						izq = -ancho2D / 4
 						der = -5 * ancho2D / 4
@@ -1413,6 +1420,18 @@ func (m *Maquina) Llamar(simbolo string) error {
 						m.HLE.VBODatos[id] = datos
 					}
 				case "_glDrawArrays":
+					if os.Getenv("IOS_DUMP_DRAW") != "" && m.Pasos > 16500000 && dibujosDepurados < 6 {
+						dibujosDepurados++
+						mv, pr := m.HLE.Matriz, m.HLE.Proyeccion
+						fmt.Fprintf(os.Stderr, "DRAW paso=%d modo=0x%X primero=%d count=%d\n",
+							m.Pasos, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2])
+						fmt.Fprintf(os.Stderr, "  MV=[%v %v %v %v | %v %v %v %v | %v %v %v %v | %v %v %v %v]\n",
+							mv[0], mv[1], mv[2], mv[3], mv[4], mv[5], mv[6], mv[7],
+							mv[8], mv[9], mv[10], mv[11], mv[12], mv[13], mv[14], mv[15])
+						fmt.Fprintf(os.Stderr, "  P =[%v %v %v %v | %v %v %v %v | %v %v %v %v | %v %v %v %v]\n",
+							pr[0], pr[1], pr[2], pr[3], pr[4], pr[5], pr[6], pr[7],
+							pr[8], pr[9], pr[10], pr[11], pr[12], pr[13], pr[14], pr[15])
+					}
 					m.HLE.glDrawArrays(m.Memoria, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2])
 				case "_glDrawElements":
 					if m.Memoria.Leer32(0x81B44) == 0x819A0 && m.Memoria.Leer32(0x82094) == 0x24 {

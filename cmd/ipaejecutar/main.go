@@ -145,6 +145,7 @@ var (
 	pasoDesde        uint64
 	pasoHasta        uint64
 	pasoVistos       int
+	pasoCap          int = 1500
 	enSondaLectura   bool
 	roturasVistas    int
 	paresVistos      int
@@ -171,6 +172,7 @@ var (
 	contarPC         uint32
 	contarCada       int = 1000000
 	cuentasPC        []int
+	touchVistos      int
 	dirVigilada      uint32
 	valorVigilado    uint32
 	tocX, tocY       float32
@@ -388,6 +390,11 @@ func init() {
 		var desde, hasta uint64
 		if _, err := fmt.Sscanf(s, "%d:%d", &desde, &hasta); err == nil {
 			pasoDesde, pasoHasta = desde, hasta
+		}
+	}
+	if s := os.Getenv("IOS_STEP_CAP"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			pasoCap = n
 		}
 	}
 	if s := os.Getenv("IOS_BREAK_STEP"); s != "" {
@@ -692,12 +699,30 @@ func main() {
 			}
 			cuentasPC[v]++
 		}
-		if pasoDesde != 0 && uint64(i) >= pasoDesde && uint64(i) <= pasoHasta && pasoVistos < 1500 {
+		// IOS_DUMP_TOUCH: fases del despachador sio2 de entrada (0x6889C)
+		// para ver qué valor recibe templateScreenTap.
+		if os.Getenv("IOS_DUMP_TOUCH") != "" && touchVistos < 300 {
+			switch pc {
+			case 0x68950, 0x6895E, 0x68982, 0x689A8, 0x689CC, 0x689D8:
+				touchVistos++
+				fmt.Printf("TOUCHD pc=0x%X paso=%d r10=0x%X r11=0x%X r0=0x%X r1=0x%X r4=0x%X r5=0x%X\n",
+					pc, i, m.Registros.R[10], m.Registros.R[11],
+					m.Registros.R[0], m.Registros.R[1], m.Registros.R[4], m.Registros.R[5])
+			}
+		}
+		if pasoDesde != 0 && uint64(i) >= pasoDesde && uint64(i) <= pasoHasta && pasoVistos < pasoCap {
 			pasoVistos++
 			fmt.Printf("PASO %d pc=0x%X op=0x%X %s r0=0x%X r1=0x%X r2=0x%X r3=0x%X r4=0x%X r5=0x%X r10=0x%X\n",
 				i, pc, m.Memoria.Leer32(pc), cpu.Desensamblar(m.Memoria.Leer32(pc), m.CPU.Thumb),
 				m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3],
 				m.Registros.R[4], m.Registros.R[5], m.Registros.R[10])
+			if os.Getenv("IOS_BREAK_VF") != "" {
+				fmt.Printf("PASOVF %d pc=0x%X VF=", i, pc)
+				for k := 0; k < 16 && k < len(m.CPU.VF); k++ {
+					fmt.Printf("%08X", m.CPU.VF[k])
+				}
+				fmt.Println()
+			}
 		}
 		if pasoRotura != 0 && uint64(i) == pasoRotura {
 			fmt.Printf("PASOROTURA paso=%d pc=0x%X thumb=%v r0=0x%X r1=0x%X r2=0x%X r3=0x%X lr=0x%X sp=0x%X palabras=%08X %08X %08X %08X\n",
@@ -849,6 +874,9 @@ func main() {
 				for k := uint32(0xC0); k < 0x100; k += 4 {
 					fmt.Printf(" +0x%X=%08X", k, m.Memoria.Leer32(cuerpo+k))
 				}
+				fmt.Printf(" uso=%d padx=%v pady=%v padv=%v padt=%v",
+					m.Memoria.Leer32(0x8FF10),
+					f(0x90184), f(0x90188), f(0x9018C), f(0x90190))
 				fmt.Println()
 			}
 		}
@@ -1388,12 +1416,16 @@ func main() {
 			if dirRotura != 0 && pc == dirRotura && roturasVistas < 400 && (dirRotura != 0x2E7C || i > 9390000) && (dirRotura != 0x3A5DC || i > 18085000) && (dirRotura != 0x364C0 || i > 17300000) && (dirRotura != 0x147430 || i > 17352000) && (dirRotura != 0x3A5B8 || i < 9500000) && (dirRotura != 0x33864 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x362C8 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x3A5F4 || i > 24900000) && (dirRotura != 0x3A5F8 || i > 24898000) && (dirRotura != 0x3A874 || i > 24903400) {
 				if os.Getenv("IOS_BREAK_VF") != "" {
 					f := func(d uint32) float32 { return math.Float32frombits(d) }
-					fmt.Printf("BREAKVF pc=0x%X paso=%d d8=%v d9=%v pos=%v,%v,%v vec3=%v,%v,%v\n",
+					fmt.Printf("BREAKVF pc=0x%X paso=%d d8=%v d9=%v pos=%v,%v,%v vec3=%v,%v,%v VF=",
 						pc, i, f(m.CPU.VF[16]), f(m.CPU.VF[18]),
 						f(m.Memoria.Leer32(m.Registros.R[2])), f(m.Memoria.Leer32(m.Registros.R[2]+4)),
 						f(m.Memoria.Leer32(m.Registros.R[2]+8)),
 						f(m.Memoria.Leer32(m.Registros.R[3])), f(m.Memoria.Leer32(m.Registros.R[3]+4)),
 						f(m.Memoria.Leer32(m.Registros.R[3]+8)))
+					for k := 0; k < 32 && k < len(m.CPU.VF); k++ {
+						fmt.Printf("%08X", m.CPU.VF[k])
+					}
+					fmt.Println()
 				}
 				roturasVistas++
 				leer := func(dir uint32) string {

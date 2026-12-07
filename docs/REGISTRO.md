@@ -14612,3 +14612,28 @@
   toques) sigue ABIERTA. Siguiente vía: con menu_handler vivo, repetir la
   matriz de toques y rastrear la fase/coordenada que espera templateScreenTap
   (0x6E110), cuyo chequeo de _touch_WIDGET (0x901A4) falla con el campo −128.
+
+### 2026-12-07 19:30: la ortho del iPad se reescribía a la de la v1.3 y dejaba su UI fuera de pantalla
+- Objetivo: explicar por qué la bienvenida dibuja 636 triángulos y deja 0 píxeles.
+- Hecho y medido:
+  - `IOS_FBCOLORS` a 16,6 M: `FBTRI 0 -920 0 | -920 2184 | 104 2184` (quad de
+    1024×2184 con origen en x=-920) y `framebuffer pixeles=0`.
+  - La app pasa `glOrthof(0,768,0,1024)`; el HLE la sustituía por la ortho
+    espejada histórica (-192,-960,0,480) porque no era exactamente 320×480
+    (`der != 320 || arr != 480`), aunque el comentario ya decía que la build
+    iPad debía usarla tal cual. Proyección medida en el draw:
+    [-1/384 0 0 0 | 0 1/240 0 0 | ... | -1.5 -1 -1 1].
+  - Corrección: el espejo histórico se aplica sólo a la build v1.3 (firma de
+    build ya usada en CuerpoBola); la iPad usa su ortho real.
+- Comando: `env IOS_FBCOLORS=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 16600000`
+- Salida: antes `FBRESUMEN total=786432 distintos=1` y `pixeles=0`; después
+  `distintos=1141 bordes=0.007`, `FBTRIAREA n=104 dentro=102`, `framebuffer pixeles=5633 trama=0x54E56F3BB0FBBC55`.
+  El contenido es sobre todo texto negro sobre fondo transparente (patrón del
+  template): el fondo texturizado de la bienvenida sigue sin dibujarse.
+- Herramientas de apoyo añadidas en esta entrada: formateo VFP/NEON en
+  `cpu.Desensamblar` (`cpu/desensamblar_vfp.go`), tope configurable
+  `IOS_STEP_CAP`, volcado de matrices en draws (`IOS_DUMP_DRAW`), fases del
+  despachador de toques (`IOS_DUMP_TOUCH`) y banco VFP en la traza por rangos.
+- Verificación: `go test -p 1 ./...` ok; `go vet ./maquina ./cpu ./cmd/...` ok;
+  v1.3 sin cambios (`cdp-web-check` ok=true, 88426 px, `trama=C1BBDC7F3846FB43`);
+  `engine-check` ok; `cdp-check` ok (`solape=false`, `errores=[]`).

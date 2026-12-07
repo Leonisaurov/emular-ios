@@ -91,6 +91,11 @@ func Desensamblar(palabra uint32, thumb bool) string {
 	if !instr.Valida {
 		return "no-implementado: " + instr.Motivo
 	}
+	if instr.Operacion == OperacionVFP || instr.Operacion == OperacionVFPPila {
+		if texto, ok := desensamblarVFP(palabra, thumb); ok {
+			return texto
+		}
+	}
 
 	nombre := nombresOperacion[instr.Operacion]
 	var operandos []string

@@ -15130,3 +15130,24 @@
   1.999.999 pasos); `engine-check`, `cdp-web-check` y `cdp-check` ok.
 - Estado: HECHO el enlace del giroscopio al cuerpo. El control útil del juego
   sigue ABIERTO.
+
+### 2026-12-08 14:00: con w_xy≠0 el bloque de impulso corre cada cuadro, pero el par sigue (0,0)
+- Objetivo: comprobar si con w_xy distinto de cero el bloque de 0x6C97E produce
+  par no nulo y si la trayectoria cambia con ±tilt.
+- Hecho y medido:
+  - Giroscopio a velocidad realista (IOS_GIRO=0,0001,0,00005): la bola
+    aterriza con w=(0, 0,46, 0,06) y el bloque 0x6C858-0x6C97E se ejecuta en
+    todos los cuadros (antes, una sola vez en toda la corrida).
+  - En 0x6C97E: s8=0, s14=0, s22=0,55 (regulador), d6=(0xAAAAAAAB,
+    0x401AAAAA)=6,6667 constante y d7=(0,0). El par (X,Y) sigue saliendo
+    (0,0).
+  - Por tanto el cero del par no se explica sólo por |w_xy|=0: la
+    combinación final de d6/d7/regulador también lo anula.
+  - La bola queda en (2,303,-0,116,7,36) y w decae a (0,026,0,013) pese al
+    giroscopio activo.
+- Comando: `env IOS_WELCOME=1 IOS_GIRO=0.0001,0.00005 IOS_BOLA_TRACE=500000 IOS_TRACE_PC=0x6C858 IOS_TRACE_N=400 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 22000000`
+- Salida: `torquesGyro=1699`; `BXT paso=20500000 ... w=0,0.4615777,0.062263083`; en el call `s8=00000000 s14=00000000 s22=3F0CCCCD`.
+- Verificación: `go test -p 1 ./...` ok; gates web ok.
+- Estado: ABIERTO. Siguiente vía: seguir d6 (6,6667 constante) y d7 en la
+  combinación final de 0x6C8F6-0x6C956 para localizar la última multiplicación
+  que los anula.

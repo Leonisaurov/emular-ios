@@ -191,6 +191,7 @@ var (
 	valorVigilado    uint32
 	tocX, tocY       float32
 	tocCada          int
+	tocDesde         int
 	tocMovimiento    bool
 	tocBegan         bool
 	tocBeganHecho    bool
@@ -460,6 +461,13 @@ func init() {
 	if s := os.Getenv("IOS_TOUCH_EVERY"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
 			tocCada = n
+		}
+	}
+	if s := os.Getenv("IOS_TOUCH_DESDE"); s != "" {
+		// Paso a partir del cual se inyectan toques: permite enviar el
+		// touchesBegan cuando la HUD del pad ya existe.
+		if n, err := strconv.Atoi(s); err == nil && n >= 0 {
+			tocDesde = n
 		}
 	}
 	if s := os.Getenv("IOS_ACTION"); s != "" {
@@ -1057,6 +1065,30 @@ func main() {
 					f(0x90184), f(0x90188), f(0x9018C), f(0x90190),
 					f(0x911AC), f(0x911B0))
 				fmt.Println()
+				if os.Getenv("IOS_DUMP_WIDGET") != "" {
+					// Estructura del widget de toque: localizar su rect.
+					if w := m.Memoria.Leer32(0x901A4); w != 0 {
+						fmt.Printf("WIDGET paso=%d obj=0x%X", i, w)
+						for k := uint32(0); k < 0x80; k += 4 {
+							fmt.Printf(" +%X=%08X", k, m.Memoria.Leer32(w+k))
+						}
+						p := m.Memoria.Leer32(w + 0x40)
+						fmt.Printf(" P=0x%X", p)
+						if p != 0 {
+							for k := uint32(0); k < 0x20; k += 4 {
+								fmt.Printf(" +%X=%08X", k, m.Memoria.Leer32(p+k))
+							}
+							q := m.Memoria.Leer32(p + 8)
+							fmt.Printf(" Q=0x%X", q)
+							if q != 0 {
+								for k := uint32(0); k < 0x10; k += 4 {
+									fmt.Printf(" +%X=%08X", k, m.Memoria.Leer32(q+k))
+								}
+							}
+						}
+						fmt.Println()
+					}
+				}
 			}
 		}
 		if cercaActiva && pc == 0x12B14 && paresVistos < 600 {
@@ -1571,7 +1603,7 @@ func main() {
 				m.PedirClicAlerta(alertaClickIdx)
 				fmt.Printf("ALERTA solicitado indice=%d paso=%d\n", alertaClickIdx, i)
 			}
-			if tocCada > 0 && i > 0 && i%tocCada == 0 {
+			if tocCada > 0 && i > 0 && i%tocCada == 0 && i >= tocDesde {
 				if tocBegan && !tocBeganHecho {
 					tocBeganHecho = true
 					_ = m.EnviarToqueInicio(tocX, tocY)

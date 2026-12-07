@@ -15283,3 +15283,24 @@
 - Estado: ABIERTO. Siguiente vía: modelar el hit-test y la actualización de
   posición de los widgets SIO2 (o encontrar el evento que escribe el vector
   del widget).
+
+### 2026-12-08 22:00: el vector Q del widget de toque sigue en (−128,−128) con el toque ya activo
+- Objetivo: instrumentar quién escribe el vector del widget de toque.
+- Hecho y medido:
+  - Se añadió `IOS_TOUCH_DESDE` para enviar el touchesBegan cuando el pad ya
+    existe (antes el began ocurría en el paso 100k, 16M pasos antes de
+    activar el touchpad). Con began en 16,6M y toques posteriores el pad
+    sigue x=0 y=0.
+  - Volcado de la estructura del widget (`IOS_DUMP_WIDGET`): widget
+    0x3F4950 con +0x70/+0x74 = (128,128), +0x40 → P=0x400560 y P+8 → Q con
+    Q=(−128,−128,1,0). La función del pad compara |Q.x| y |Q.y| con 110 y
+    descarta el toque por quedar fuera.
+  - Q vive en memoria de heap cuya dirección cambia entre corridas (el watch
+    estático 0x400FC0 resultó ser memoria reutilizada por otras estructuras),
+    así que no hay un escritor identificado posterior al init.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACCIONES="16500000:toggletouchpadclick:" IOS_TOUCH="128,896" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_DESDE=16600000 IOS_TOUCH_NESTED=1 IOS_DUMP_WIDGET=1 IOS_BOLA_TRACE=2000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: `WIDGET ... +70=43000000 +74=43000000 ... P=0x400560 ... Q=0x400FC0 +0=C3000000 +4=C3000000 +8=3F800000`; `PAD uso=1 x=0 y=0`.
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Siguiente vía: armar un watch dinámico sobre Q en la primera
+  lectura del pad para encontrar su escritor, o modelar el hit-test de
+  widgets SIO2 que debería actualizarlo.

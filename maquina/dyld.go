@@ -1713,6 +1713,10 @@ func (m *Maquina) DespacharEventoTemporizador() bool {
 	// El IMP de -accelerometer:didAccelerate: toma el objeto acelerómetro en
 	// R2 y el UIAcceleration en R3 (ver desensamblado de 0x5C20).
 	acelerometro := m.Memoria.Tamano() - 0x400
+	if depurarAcelEv {
+		fmt.Fprintf(os.Stderr, "ACELEVENT2 paso=%d imp=0x%X delegado=0x%X acel=0x%X x=%v y=%v\n",
+			m.Pasos, imp, m.HLE.Delegado, acel, m.AcelX, m.AcelY)
+	}
 	if !m.iniciarEvento4(imp, m.HLE.Delegado, m.direccionCadena(selector),
 		acelerometro, acel, true) {
 		return false

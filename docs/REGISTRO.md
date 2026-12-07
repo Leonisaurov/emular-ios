@@ -13864,3 +13864,15 @@
 - Conclusión: los x/y/z que envía el handler los sirve código nativo que lee
   ivars del objeto; el objeto que usa no coincide con el que el HLE rellena en
   R3 (el hook de lecturas no ve accesos a éste). Estado: ABIERTO.
+
+### 2026-12-11 03:40: el objeto real está en 0x41314C0 (no en 0x412FD00)
+- Hecho 1: hay **dos** funciones de despacho del acelerómetro; la sonda
+  ACELEVENT estaba sólo en la primera. ACELEVENT2 (en la segunda) muestra
+  `imp=0x4D85 delegado=0x40B17C8 acel=0x41314C0 x=4 y=0`, 207 entregas.
+- Hecho 2: el tamaño de memoria de esta corrida es 0x41317C0, no el asumido
+  0x4130000: los hooks anteriores vigilaban una dirección equivocada.
+- Hecho 3: con la dirección correcta, el hook de lecturas sólo ve un volcado
+  de 64 bytes hecho por código HLE (pc=0x41317A4, el stub de retorno durante
+  un SVC); la app no lee el objeto en 20 M.
+- Estado: ABIERTO; la siguiente vía es identificar qué código HLE vuelca el
+  objeto y por qué el getter nativo no aparece en las lecturas.

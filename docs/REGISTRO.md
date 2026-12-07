@@ -14224,3 +14224,10 @@
 - Durante la pausa la posición de la bola se congela (stepSimulation=0)
   conservando su velocidad.
 - Estado: ABIERTO.
+
+### 2026-12-12 04:40: el hook de escrituras no se explica por Rango
+- Se revisaron los usos de Memoria.Rango (texturas TGA, JPEG, HUD): ninguno
+  toca 0x8FE94.
+- El hook de escrituras sigue sin ver el cambio 0→1 de _paused a 16,55 M,
+  mientras el de lecturas sí lo ve (pc=0x6FAFE). Queda sin explicar.
+- Estado: ABIERTO.

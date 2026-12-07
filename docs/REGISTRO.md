@@ -14695,3 +14695,31 @@
   bola queda casi nula al rodar (si el sólido rueda, w=v/r) antes de tocar el
   normalizador; o comprobar si el impulso cero es el comportamiento real del
   juego sin un toque/calibración previos.
+
+### 2026-12-07 24:00: la bola patina (w≈0,33 frente a v/r≈1,15) y el menú se abre pero no persiste
+- Objetivo: explicar la velocidad angular casi nula antes del normalizador de
+  0x6C8B6 y seguir el hit test de _touch_WIDGET.
+- Hecho y medido:
+  - Muestreo fino de rb+0x140 (MEM_TRACE cada 1000 en 20,0-20,6 M):
+    20,000 M w=(0,0,1,84) en caída; 20,283 M w=(0,0385,0,0516,-0,0124) al
+    impactar; 20,457 M w=(0,0057,0,3296,0,0096) girando sobre Y (eje correcto
+    para rodar en X); 20,491 M casi igual. Magnitud 0,33 frente a v/r≈1,15
+    (r≈2,77 deducido de la inercia inversa ~32,5): rueda de menos, patina.
+  - El hook de escritura en rb+0x140 sólo ve 30 escrituras en 21,8 M
+    (construcción, 4 de la app y 7 del solver) y ninguna tras el aterrizaje,
+    aunque el valor cambia: la anomalía conocida del hook también afecta al
+    cuerpo rígido y no sirve como prueba de «nadie escribe».
+  - Menú: el bloque de apertura (0x6E2FE/0x6E316/0x6E31A) se ejecuta con los
+    toques y escribe estado 1/2 y _paused=1, pero [[0x7F054]] vuelve a 0.
+    Los 7 globales de botones (0x8FF18..0x8FF30) siguen a 0 durante 19 M
+    (sólo _aTextView 0x8FF34 recibe puntero), aunque setup_buttons recorre
+    813 PCs distintos.
+- Comando: `env IOS_WELCOME=1 IOS_MEM_TRACE=40AF70:10:1000 IOS_MEM_DESDE=20000000 IOS_MEM_HASTA=20600000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20600000`
+- Salida: `MEM paso=20457000 3BB9BB80 3EA8FC9F 3C76450E 00000000` (y las
+  anteriores de la lista).
+- Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok; gates web
+  sin cambios.
+- Estado: ABIERTO. Siguiente vía: resolver los literales de setup_buttons con
+  un desensamblador que anote `ldr rX,[pc,#imm]` (valor del literal y símbolo)
+  para ver por qué no escribe los botones, y usar MEM_TRACE por paso para el
+  escritor real de w, ya que el hook no lo ve.

@@ -14205,3 +14205,12 @@
   regulador escribe los mismos 1,5/0,55 en ambos casos.
 - Siguiente vía: leer el estado de activación del cuerpo (o su velocidad) al
   final y comparar con y sin handler.
+
+### 2026-12-12 03:00: el cuerpo no duerme; la pausa del juego congela la posición con velocidad retenida
+- Volcado CUERPO a 20 M (con y sin handler): cuerpo=0x40AE30,
+  loc=rb=(0,229,0,16,426), vel=(4,818,0,-2,643), ang=0.
+- La velocidad es idéntica en ambos y el cuerpo conserva velocidad, pero la
+  posición no cambia entre 20 M y 60 M (OBJLIST), consistente con
+  stepSimulation=0 durante la pausa (_paused=1).
+- No es sueño de Bullet: es la pausa del juego. Siguiente vía: entender el
+  estado _paused, que no se pudo instrumentar con el hook.

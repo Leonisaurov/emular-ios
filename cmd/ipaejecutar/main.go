@@ -2186,6 +2186,23 @@ func main() {
 		fmt.Printf("LISTA sio2=0x%X nivel=0x%X n=%d lista=0x%X theball=0x%X in_calibrate=%d pausa=%d progreso=%d\n",
 			sio, nivel, n, lista, m.Memoria.Leer32(0x8FF08),
 			m.Memoria.Leer32(0x8FEE8), m.Memoria.Leer32(0x8FE94), m.Memoria.Leer32(0x8FE9C))
+		if os.Getenv("IOS_DUMP_BODY") != "" {
+			if _, loc, cuerpo, ok := m.CuerpoBola(); ok {
+				f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+				fmt.Printf("CUERPO cuerpo=0x%X loc=%v,%v,%v rb=%v,%v,%v vel=%v,%v,%v ang=%v,%v,%v\n", cuerpo,
+					f(loc), f(loc+4), f(loc+8),
+					f(cuerpo+0x34), f(cuerpo+0x38), f(cuerpo+0x3C),
+					f(cuerpo+0x130), f(cuerpo+0x134), f(cuerpo+0x138),
+					f(cuerpo+0x13C), f(cuerpo+0x140), f(cuerpo+0x144))
+				fmt.Printf("CUERPO campos")
+				for k := uint32(0x100); k <= 0x148; k += 4 {
+					fmt.Printf(" +0x%X=%08X", k, m.Memoria.Leer32(cuerpo+k))
+				}
+				fmt.Println()
+			} else {
+				fmt.Printf("CUERPO no localizado\n")
+			}
+		}
 		if os.Getenv("IOS_DUMP_OBJLIST") != "" && lista != 0 {
 			cadena := func(dir uint32) string {
 				var b []byte

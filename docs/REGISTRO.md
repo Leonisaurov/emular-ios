@@ -15619,3 +15619,20 @@
 - Verificación: `go test -p 1 ./...` ok (incluye TestNombresVFPOp).
 - Estado: ABIERTO. Siguiente vía: vigilar +0x184 (entrada cruda de setGravity)
   para distinguir «control cero» de «setGravity no se llama».
+
+### 2026-12-09 14:00: setGravity sí se llama; el vector de control X/Y es cero
+- Objetivo: distinguir «control cero» de «setGravity no se llama» con reloj fiel.
+- Hecho y medido (sonda GRAVSET en 0x2EA88, filtrando el cuerpo de la bola,
+  60M pasos, +9,8, 20 ms):
+  - Sólo dos vectores distintos: (0,0,−0,1,0) en 15,043M y
+    (0,0,−0,5884,0) en 15,854M (coincide con el primer 0x6C97E).
+  - X e Y son 0; la Z −0,588 es la gravedad del nivel que el vector ya
+    traía y la app no sobrescribe.
+  - Por tanto la llamada existe y el vector de control (s8,s14) es cero:
+    se descarta «setGravity no se llama». El regulador conserva el signo
+    ±0,35 pero su efecto se anula al depender de w_xy≈0.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_RELOJ_CUADROS=1 IOS_RELOJ_MS=20 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=0,9.8 IOS_GRAV_DUMP=1 IOS_BOLA_TRACE=4000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 60000000`
+- Salida: `GRAVSET paso=15043321 cuerpo=0x40AE30 v=0,0,-0.10000001,0`; `GRAVSET paso=15854320 cuerpo=0x40AE30 v=0,0,-0.58839905,0`.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Siguiente vía: atacar el solver del contacto o la geometría
+  del proxy para que la caja adquiera w_xy (rodadura/tumbo) en juego.

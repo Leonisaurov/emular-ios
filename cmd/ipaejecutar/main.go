@@ -63,6 +63,8 @@ var (
 	manFiltro        uint32
 	manVistos        int
 	cuerposMan       map[uint32]int
+	gravVistos       int
+	gravUltimo       [4]uint32
 	box2Activo              = os.Getenv("IOS_DUMP_BOX2") != ""
 	box2Pila                = os.Getenv("IOS_DUMP_BOX2PILA") != ""
 	watchDinamica           = os.Getenv("IOS_WATCH_DINAMICA") != ""
@@ -766,7 +768,7 @@ func main() {
 		dbgVf14 || dbgGuard || dbgNan || dbgXform || dbgMotion ||
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
-		os.Getenv("IOS_WATCH_97E") != "" || os.Getenv("IOS_ZERO_PAD") != "" || os.Getenv("IOS_WATCH_PAD") != "" ||
+		os.Getenv("IOS_WATCH_97E") != "" || os.Getenv("IOS_ZERO_PAD") != "" || os.Getenv("IOS_WATCH_PAD") != "" || os.Getenv("IOS_GRAV_DUMP") != "" ||
 		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || trazaPC != 0
 	if hookVel {
 		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
@@ -1504,6 +1506,20 @@ func main() {
 					math.Float32frombits(m.Memoria.Leer32(pt+0x5C)),
 					math.Float32frombits(m.Memoria.Leer32(pt+0x60)),
 					math.Float32frombits(m.Memoria.Leer32(pt+0x64)))
+			}
+		}
+		if os.Getenv("IOS_GRAV_DUMP") != "" && pc == 0x2EA88 && gravVistos < 20 {
+			// Entrada que setGravity guarda en el cuerpo de la bola:
+			// distingue un control cero de que la función no se llame.
+			if _, _, cuerpo, okBola := m.CuerpoBola(); okBola && m.Registros.R[5] == cuerpo {
+				vector := [4]uint32{m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3]}
+				if gravVistos == 0 || vector != gravUltimo {
+					gravVistos++
+					gravUltimo = vector
+					f := func(b uint32) float32 { return math.Float32frombits(b) }
+					fmt.Printf("GRAVSET paso=%d cuerpo=0x%X v=%v,%v,%v,%v\n", i, cuerpo,
+						f(vector[0]), f(vector[1]), f(vector[2]), f(vector[3]))
+				}
 			}
 		}
 		if (cajaActiva && pc == 0x0FC80) || (convexaActiva && pc == 0x1942C) || (esferaActiva && pc == 0x3E0D4) {

@@ -1620,6 +1620,13 @@ func main() {
 					_ = m.EnviarToque(tocX, tocY)
 				}
 			}
+			if os.Getenv("IOS_ZERO_PAD") != "" && pc == 0x6E14E {
+				// Experimento: anula Q justo antes de que el pad lo lea,
+				// usando la dirección real de esta corrida.
+				dir := m.Registros.R[2]
+				m.Memoria.Escribir32(dir, 0)
+				m.Memoria.Escribir32(dir+4, 0)
+			}
 			if os.Getenv("IOS_WATCH_PAD") != "" && !watchPadArmada && pc == 0x6E168 {
 				// Primera comparación del pad: Q ya está en r2. Se vigila su
 				// contenido para encontrar quién lo escribe.

@@ -15337,3 +15337,26 @@
   cdp-check ok con trama 567405AB997D13CF.
 - Estado: HECHO el saneo del toque. ABIERTO el pad: Q sigue sin actualizarse
   con el toque (entrada 22:30).
+
+### 2026-12-09 00:00: lectura fiable de la función del pad desde la decodificación del intérprete
+- Objetivo: cerrar los huecos del desensamblador VFP para leer 0x6E110.
+- Hecho y medido:
+  - `cpu/vfp_nombres.go`: nombres de las 122 suboperaciones VFP generados
+    del bloque const de vfp.go y `DescribirInstruccion`. `cmd/des` añade esa
+    descripción cuando el texto no cubre la codificación, de modo que se lee
+    la suboperación y los registros s/d reales que ejecuta el intérprete.
+  - Lectura del pad: 0x6E116 `cmp r1,#2`; 0x6E120 `cmp _use_thumb_pad,#1`;
+    `s6=0,5`; `s10=110` (radio). Primera comprobación:
+    |s8 − (Q·0,5 + [P])| < 110, con s8 = [0x141B90] (la Y del toque: el vector
+    queda como (y,x)), Q = vector del widget y [P] = 163,0. La segunda usa el
+    otro eje con el mismo radio.
+  - Con toque (131,131) pasa la primera comprobación y falla la segunda
+    (|−275| ≥ 110): el centro y el radio corresponden al HUD del pad, no a la
+    pantalla completa, y el toque inyectado no cae en él.
+- Comando: `go run ./cmd/des web/ipa-ref/mm3freeipad.ipa 0x6E110 0x6E1D0 2 thumb`
+- Salida: `0x0006E198 ... ; VFP vfpAEntero Rd=s8(d4) ...` (antes se mostraba
+  como « r8, r0» sin nombre).
+- Verificación: `go test -p 1 ./...` ok; engine-check, cdp-web-check y
+  cdp-check ok con trama 567405AB997D13CF.
+- Estado: ABIERTO. Siguiente vía: localizar el rectángulo real del HUD del pad
+  (centro (163,·) y radio 110 en coordenadas de la vista) y tocar dentro.

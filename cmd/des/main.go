@@ -9,6 +9,7 @@ import (
 	"os"
 	"sort"
 	"strconv"
+	"strings"
 
 	"nucleo/cpu"
 	"nucleo/loader"
@@ -85,7 +86,13 @@ func main() {
 			if tam == 0 {
 				tam = 2
 			}
-			fmt.Printf("0x%08X  0x%08X  %s\n", dir, palabra, cpu.Desensamblar(palabra, true))
+			texto := cpu.Desensamblar(palabra, true)
+			if strings.HasPrefix(texto, " ") || strings.Contains(texto, "no-implementado") {
+				// El texto no cubre la codificación: se añade la lectura del
+				// intérprete (suboperación VFP y registros reales).
+				texto += "  ; " + cpu.DescribirInstruccion(instr)
+			}
+			fmt.Printf("0x%08X  0x%08X  %s\n", dir, palabra, texto)
 			anotarLiteral(m, simbolos, uint32(dir), primera, segunda)
 			dir += tam
 		}

@@ -63,11 +63,31 @@ func main() {
 		os.Exit(1)
 	}
 	thumb := len(os.Args) > 5 && os.Args[5] == "thumb"
+	if thumb {
+		// En Thumb hay instrucciones de 16 y de 32 bits: se decodifica
+		// primero una media palabra, se combina la segunda si el prefijo
+		// indica 32 bits y se avanza Tamano (nunca un paso fijo).
+		dec := &cpu.Decodificador{Thumb: true}
+		for dir := inicio; dir <= fin; {
+			primera := uint32(m.Memoria.Leer16(uint32(dir)))
+			palabra := primera
+			if prefijo := primera >> 11; prefijo == 0x1D || prefijo == 0x1E || prefijo == 0x1F {
+				if dir+2 <= fin {
+					palabra |= uint32(m.Memoria.Leer16(uint32(dir+2))) << 16
+				}
+			}
+			instr := dec.Decodificar(palabra)
+			tam := uint64(instr.Tamano)
+			if tam == 0 {
+				tam = 2
+			}
+			fmt.Printf("0x%08X  0x%08X  %s\n", dir, palabra, cpu.Desensamblar(palabra, true))
+			dir += tam
+		}
+		return
+	}
 	for dir := inicio; dir <= fin; dir += paso {
 		texto := m.Desensamblar(uint32(dir))
-		if thumb {
-			texto = cpu.Desensamblar(uint32(m.Memoria.Leer16(uint32(dir))), true)
-		}
 		fmt.Printf("0x%08X  0x%08X  %s\n", dir, m.Memoria.Leer32(uint32(dir)), texto)
 	}
 }

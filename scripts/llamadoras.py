@@ -52,3 +52,21 @@ for nombre, vmaddr, vmsize, fileoff, filesize in segmentos:
         dest = vmaddr + k + 8 + off
         if destino <= dest <= hasta:
             print('%s 0x%08X: 0x%08X -> 0x%08X cond=%X' % (nombre, vmaddr + k, w, dest, w >> 28))
+    # Thumb-2 BL/BLX: 11110 S imm10 / 11111 J1 J2 (1=BL, 0=BLX). El binario
+    # de la app es Thumb, así que sin este barrido no se ve ningún llamador.
+    for k in range(0, filesize - 4, 2):
+        h1, h2 = struct.unpack_from('<HH', datos, fileoff + k)
+        if (h1 & 0xF800) != 0xF000 or (h2 & 0xD000) not in (0xD000, 0xC000):
+            continue
+        s = (h1 >> 10) & 1
+        j1 = (h2 >> 13) & 1
+        j2 = (h2 >> 11) & 1
+        i1 = (~(j1 ^ s)) & 1
+        i2 = (~(j2 ^ s)) & 1
+        imm = (s << 24) | (i1 << 23) | (i2 << 22) | ((h1 & 0x3FF) << 12) | ((h2 & 0x7FF) << 1)
+        if s:
+            imm -= 0x2000000
+        dest = vmaddr + k + 4 + imm
+        if destino <= dest <= hasta:
+            print('%s 0x%08X: %04X %04X -> 0x%08X %s' % (
+                nombre, vmaddr + k, h1, h2, dest, 'bl' if h2 & 0x1000 else 'blx'))

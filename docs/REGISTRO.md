@@ -14363,3 +14363,12 @@
   NIB o un toque sobre un widget, y el NIB no referencia esos selectores.
 - Estado: ABIERTO; el bloqueo del menú no tiene disparador identificable en
   esta build.
+
+### 2026-12-12 15:30: el NIB no contiene ningún selector del menú
+- Búsqueda en MainWindow.nib: closemenu:, quitlevelclick:,
+  restartlevelclick:, menu_handler, setup_buttons, UIButton, unpause,
+  howtoplay:, clicktogglemusic:… todos ausentes.
+- Conclusión: los botones del menú se crean por código (setup_buttons) y
+  nada en el binario ni en el NIB invoca menu_handler; por eso no hay camino
+  propio a unpause y la partida queda pausada.
+- Estado: ABIERTO (bloqueo central documentado).

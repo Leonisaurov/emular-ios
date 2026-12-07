@@ -15246,3 +15246,28 @@
 - Estado: ABIERTO. Siguiente vía: identificar la llamada real que llena la pila del
   manejador antes de 0x5FCC (probablemente no es `locationInView:` del HLE) y
   modelarla, para que el vector reciba las coordenadas del toque.
+
+### 2026-12-08 21:00: _objc_msgSend_stret no estaba atendido; locationInView: ya entrega el toque
+- Objetivo: identificar la llamada real que llenaba la pila del manejador
+  touchesMoved: antes de 0x5FCC.
+- Hecho y medido:
+  - La llamada de 0x5FC4 va al stub 0x71050 → SVC HLE 437 =
+    `_objc_msgSend_stret` (resuelto con la sonda IOS_SVC_NOMBRE). El selector
+    está en r2=0x7287E: `memr2=0x61636F6C` = "loca", `locationInView:`.
+  - El HLE atendía `_objc_msgSend` pero no la variante stret: la llamada no
+    escribía nada y el manejador guardaba 0 en el vector 0x141B90.
+  - Corrección en maquina/dyld.go: mismo case para ambas variantes y, en
+    `locationInView:`/`previousLocationInView:`, con sret escribir el CGPoint
+    en el buffer oculto [r0] en vez de R0/R1.
+  - Medido en 0x5FE4 tras el fix: `r0=0x43C00000` (384), `r1=0x44000000`
+    (512) y el vector 0x141B90 recibe las coordenadas.
+  - El pad sigue a 0 porque compara el vector del widget de toque sintético
+    (0x400FC0 = −128) con un radio de 110 y descarta el toque por estar
+    fuera: pertenece al frente de widgets sintéticos.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACCIONES="16500000:toggletouchpadclick:" IOS_TOUCH="384,512" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_NESTED=1 IOS_BREAK_RANGE="0x6E168,0x6E16A" IOS_BREAK_RANGE_CAP=2 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: `RANGO pc=0x6E168 ... r2=0x400FC0 ... memr2=0xC3000000`; `PAD uso=1 x=0 y=0`.
+- Verificación: `go test -p 1 ./...` ok (`TestObjCTouchHLE` ampliado con la
+  variante stret); engine-check, cdp-web-check y cdp-check ok con la misma
+  trama 567405AB997D13CF.
+- Estado: HECHO el enrutado stret→locationInView:. ABIERTO el pad: el widget de
+  toque sintético queda fuera del radio de 110.

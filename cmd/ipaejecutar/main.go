@@ -2618,6 +2618,17 @@ func main() {
 		fPad(0x9018C), fPad(0x90190), m.Memoria.Leer32(0x901A4))
 	fmt.Printf("ACEL eventoscb=%d bucle=%d temporizador=%q\n", m.HLE.EventosAcel, m.HLE.EventosBucle, m.HLE.Temporizador)
 	fmt.Printf("JPEG nativo=%d fallo=%d\n", m.GanchosJpeg, m.GanchosFallo)
+	if s := os.Getenv("IOS_SVC_NOMBRE"); s != "" {
+		// Diagnóstico: número SVC -> símbolo HLE que lo atiende, útil para
+		// identificar llamadas importadas que aparecen en una traza.
+		for _, trozo := range strings.Split(s, ",") {
+			var n uint64
+			if _, err := fmt.Sscanf(strings.TrimSpace(trozo), "%d", &n); err == nil {
+				fmt.Printf("SVC %d = %q trampolina=%q mensaje=%q\n", n,
+					m.Trampolinas[uint32(n)], m.Trampolinas[uint32(n)], m.MensajesSVC[uint32(n)])
+			}
+		}
+	}
 	if _, loc, cuerpo, okBola := m.CuerpoBola(); okBola {
 		fmt.Printf("BOLA x=%v y=%v z=%v v=%v\n",
 			math.Float32frombits(m.Memoria.Leer32(loc)),

@@ -525,10 +525,12 @@ func (m *Maquina) Llamar(simbolo string) error {
 		m.Registros.R[0] = receptor
 		m.Diag.Evento("hle", fmt.Sprintf("objc_msgSendSuper2 %s -> 0x%X", selectorSuper, receptor))
 		return nil
-	case "_objc_msgSend":
+	case "_objc_msgSend", "_objc_msgSend_stret":
 		// AAPCS devuelve las estructuras grandes (CGRect, 16 B) por puntero
 		// oculto: r0 = destino, r1 = self y r2 = _cmd. Si el «selector» de r1
 		// no es texto imprimible, se prueba r2 y se marca el modo sret.
+		// La variante stret (CGPoint de locationInView:) llega por su propio
+		// símbolo; sin este case el toque nunca se escribía en la app.
 		sret := false
 		selector := m.leerCadena(m.Registros.R[1])
 		if !selectorValido(selector) {
@@ -699,8 +701,17 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = 0
 			}
 		case "locationInView:", "previousLocationInView:":
-			m.Registros.R[0] = math.Float32bits(m.TocX)
-			m.Registros.R[1] = math.Float32bits(m.TocY)
+			if sret {
+				// Retorno por buffer oculto: el llamador lee CGPoint de [r0].
+				destino := m.Registros.R[0]
+				if uint64(destino)+8 <= uint64(m.Memoria.Tamano()) {
+					m.Memoria.Escribir32(destino, math.Float32bits(m.TocX))
+					m.Memoria.Escribir32(destino+4, math.Float32bits(m.TocY))
+				}
+			} else {
+				m.Registros.R[0] = math.Float32bits(m.TocX)
+				m.Registros.R[1] = math.Float32bits(m.TocY)
+			}
 		case "tapCount":
 			m.Registros.R[0] = 1
 		case "alloc":

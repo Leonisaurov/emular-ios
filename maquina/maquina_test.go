@@ -1154,6 +1154,19 @@ func TestObjCTouchHLE(t *testing.T) {
 	if m.Registros.R[0] != math.Float32bits(340) || m.Registros.R[1] != math.Float32bits(100) {
 		t.Fatalf("locationInView: = %f,%f", math.Float32frombits(m.Registros.R[0]), math.Float32frombits(m.Registros.R[1]))
 	}
+	// Variante stret (la que usa la app para CGPoint): r0 = buffer oculto,
+	// r1 = self, r2 = selector. Debe escribir el CGPoint en el buffer.
+	buffer := uint32(0x700)
+	m.Memoria.Escribir32(buffer, 0xDEADBEEF)
+	m.Memoria.Escribir32(buffer+4, 0xDEADBEEF)
+	m.Registros.R[0], m.Registros.R[1], m.Registros.R[2] = buffer, touch, selectores["locationInView:"]
+	if err := m.Llamar("_objc_msgSend_stret"); err != nil {
+		t.Fatal(err)
+	}
+	if m.Memoria.Leer32(buffer) != math.Float32bits(340) || m.Memoria.Leer32(buffer+4) != math.Float32bits(100) {
+		t.Fatalf("stret locationInView: = %f,%f",
+			math.Float32frombits(m.Memoria.Leer32(buffer)), math.Float32frombits(m.Memoria.Leer32(buffer+4)))
+	}
 }
 
 // TestProfundidadOcultaSinImportarElOrden comprueba que el z-buffer decide qué

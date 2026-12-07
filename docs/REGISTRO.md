@@ -14145,3 +14145,14 @@
   regulador absorbe la entrada o su efecto es despreciable.
 - Siguiente vía: registrar regulated_vel_accel con y sin inclinación para ver
   si el valor cambia y cuánto.
+
+### 2026-12-11 22:00: regulated_vel_accel vale lo mismo con y sin inclinación
+- El hook de lecturas ahora muestra el valor (leído con Rango, sólo al
+  cambiar).
+- Sin inclinar: 0x911B0 pasa 0 → 0x3FC00000 (1,5) → 0x3F0CCCCD (0,55) en
+  torno a 15,85 M.
+- Con Acel=0,9.8: exactamente los mismos valores 1,5 y 0,55; sólo cambian los
+  pasos (coste del evento).
+- Conclusión: el regulador de velocidad recorta la entrada a los mismos
+  límites, así que la inclinación queda neutralizada en este estado y no es
+  una vía para dirigir la bola.

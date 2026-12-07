@@ -565,13 +565,28 @@ func main() {
 		}
 	}
 	if leerDir != 0 {
-		// Vigila LECTURAS de una dirección: quién consume un campo.
+		// Vigila LECTURAS de una dirección: quién consume un campo y con qué
+		// valor. Se lee con Rango para no re-disparar el propio hook, y sólo
+		// se imprime cuando el valor cambia.
+		var ultimo uint32
+		var primero = true
 		m.Memoria.AlLeer = func(dir, ancho uint32) {
-			if dir+ancho <= leerDir || dir >= leerDir+leerLen || leerVistos >= 80 {
+			if dir+ancho <= leerDir || dir >= leerDir+leerLen || leerVistos >= 400 {
 				return
 			}
+			b := m.Memoria.Rango(dir, ancho)
+			var valor uint32
+			for k := len(b) - 1; k >= 0; k-- {
+				valor = valor<<8 | uint32(b[k])
+			}
+			if !primero && valor == ultimo {
+				return
+			}
+			primero = false
+			ultimo = valor
 			leerVistos++
-			fmt.Printf("READ paso=%d pc=0x%X dir=0x%X ancho=%d\n", m.Pasos, m.Registros.R[15], dir, ancho)
+			fmt.Printf("READ paso=%d pc=0x%X dir=0x%X ancho=%d valor=0x%X\n",
+				m.Pasos, m.Registros.R[15], dir, ancho, valor)
 		}
 	}
 	if hookEscritura {

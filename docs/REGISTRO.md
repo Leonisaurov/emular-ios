@@ -13992,3 +13992,17 @@
 - Conclusión: la re-entrada está identificada (bloque del arnés), pero la
   corrección no es trivial porque el ciclo de eventos del arnés y el de
   Maquina.Ejecutar difieren; hay que unificarlos en vez de parchear uno.
+
+### 2026-12-11 11:00: el arnés usa el mismo ciclo de eventos que Ejecutar; el handler del acelerómetro ejecuta
+- Hecho: la lógica de eventos de `Maquina.Ejecutar` se extrajo a
+  `Maquina.AtenderFlujoEventos` y el bucle del arnés usa ese mismo método (se
+  retiró la opción IOS_FIN_STUB, que era el parche divergente).
+- Verificado con IOS_ACEL=4,0: EVPC muestra 0x4D85 → 0x4D86 → 0x4D94 →
+  objc_msgSend, y ACELSELF/ACELMSG dan receptor=0x41314C0 con x=4, y=0, z=-1.
+  Antes el handler se descartaba en el mismo paso.
+- Sin inclinación, la traza BXT y el framebuffer son idénticos a la
+  referencia (diff vacío): la unificación no altera el comportamiento por
+  defecto.
+- Pendiente: con inclinación no se alcanzó 0x6C238 en 20 M; siguiente vía una
+  corrida más larga o el hook de lecturas de ventana+0x14 para confirmar el
+  valor que llega a update_physics.

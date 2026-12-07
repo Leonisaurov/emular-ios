@@ -928,6 +928,29 @@ func (m *Maquina) Paso() error {
 	return nil
 }
 
+// AtenderFlujoEventos atiende el estado de terminación y los eventos de ciclo
+// de vida: si un evento sigue en curso (aún no volvió a su stub) se le da paso
+// en vez de cerrarlo, y si ya volvió se cierra. Devuelve true si despachó un
+// evento de ciclo de vida. La usan el bucle Ejecutar y el arnés.
+func (m *Maquina) AtenderFlujoEventos() bool {
+	if !m.terminada {
+		return false
+	}
+	if m.EventoActivo && !m.EnStubEvento() {
+		// El evento sigue en curso (la app tocó el punto de salida antes de
+		// volver): se le da paso. Cerrarlo aquí lo dejaba a medias con el
+		// marco a medio restaurar.
+		m.terminada = false
+	} else if m.EventoActivo {
+		// Llegó a su punto de retorno: se cierra y se devuelve el control al
+		// flujo principal.
+		m.FinalizarEvento()
+	}
+	// UIKit entrega los eventos de ciclo de vida aunque el flujo de arranque
+	// haya vuelto al punto de salida.
+	return m.DespacharEventoUI()
+}
+
 // Ejecutar ejecuta hasta maxPasos o hasta que la demo llame a SVC salir.
 func (m *Maquina) Ejecutar(maxPasos int) error {
 	if maxPasos < 0 {
@@ -935,19 +958,7 @@ func (m *Maquina) Ejecutar(maxPasos int) error {
 	}
 	for n := 0; n < maxPasos; n++ {
 		if m.terminada {
-			if m.EventoActivo && !m.EnStubEvento() {
-				// El evento sigue en curso (la app tocó el punto de salida
-				// antes de volver): se le da paso. Cerrarlo aquí lo dejaba a
-				// medias con el marco a medio restaurar.
-				m.terminada = false
-			} else if m.EventoActivo {
-				// Llegó a su punto de retorno: se cierra y se devuelve el
-				// control al flujo principal.
-				m.FinalizarEvento()
-			}
-			// UIKit entrega los eventos de ciclo de vida aunque el flujo de
-			// arranque haya vuelto al punto de salida.
-			if m.DespacharEventoUI() {
+			if m.AtenderFlujoEventos() {
 				continue
 			}
 			return nil

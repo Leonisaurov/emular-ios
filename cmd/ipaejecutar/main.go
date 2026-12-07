@@ -44,7 +44,6 @@ var (
 	dbgFinish        = os.Getenv("IOS_SCAN_FINISH") != ""
 	dbgName          = os.Getenv("IOS_SCAN_NAME") != ""
 	pasoScanTexto    = os.Getenv("IOS_SCAN_STEP")
-	finSoloStub      = os.Getenv("IOS_FIN_STUB") == "1"
 	dbgReloj         = os.Getenv("IOS_DUMP_RELOJ") != ""
 	dbgStart         = os.Getenv("IOS_DUMP_START") != ""
 	dbgPredict       = os.Getenv("IOS_DUMP_PREDICT") != ""
@@ -1827,15 +1826,15 @@ func main() {
 			break
 		}
 		if m.Terminada() {
-			if m.EventoActivo && (!finSoloStub || m.EnStubEvento()) {
-				m.FinalizarEvento()
-			}
-			entregado := m.DespacharEventoUI()
+			entregado := m.AtenderFlujoEventos()
 			if depurarLoop {
 				fmt.Printf("evento paso=%d entregado=%v activo=%v eventos=%d cuadros=%v pc=0x%X\n",
 					i, entregado, m.EventoActivo, m.HLE.EventosBucle, m.HLE.Cuadros, m.Registros.R[15])
 			}
-			if !entregado {
+			if entregado {
+				continue
+			}
+			if m.Terminada() {
 				break
 			}
 		}

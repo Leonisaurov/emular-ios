@@ -14183,3 +14183,15 @@
   detenidas en PC=0 antes de la trampolina; no medían una trayectoria
   distinta.
 - Estado: ABIERTO (salida del nivel no alcanzable con la física actual).
+
+### 2026-12-12 01:00: las puertas están en la lista viva en (137,-79) y (136,6,46,3)
+- Sonda nueva `IOS_DUMP_OBJLIST` (nombre y posición de los 19 objetos a 20 M).
+- OBJ 1: pos=137,36,-79,29,11,98 (la puerta que door_handler compara con y=-80).
+- OBJ 2: pos=136,645,46,271,12,07 (la otra; door_handler la compara con y=37,
+  hay desfase entre la posición del objeto y el valor comparado).
+- OBJ 18: la bola, pos=0,229,0,16,426.
+- Geometría: la bola cruza x≈137 con y≈-3,7, es decir pasa **entre** las dos
+  puertas (y=46,3 y y=-79,3); su z (7-16) está cerca del de las puertas (12).
+- Conclusión: ninguna puerta coincide en Y con la trayectoria; sin un control
+  real de la bola no hay salida. La inclinación queda neutralizada por el
+  regulador de velocidad.

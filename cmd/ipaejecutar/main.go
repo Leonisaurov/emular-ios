@@ -2186,6 +2186,33 @@ func main() {
 		fmt.Printf("LISTA sio2=0x%X nivel=0x%X n=%d lista=0x%X theball=0x%X in_calibrate=%d pausa=%d progreso=%d\n",
 			sio, nivel, n, lista, m.Memoria.Leer32(0x8FF08),
 			m.Memoria.Leer32(0x8FEE8), m.Memoria.Leer32(0x8FE94), m.Memoria.Leer32(0x8FE9C))
+		if os.Getenv("IOS_DUMP_OBJLIST") != "" && lista != 0 {
+			cadena := func(dir uint32) string {
+				var b []byte
+				for k := uint32(0); k < 40; k++ {
+					ch := m.Memoria.Leer8(dir + k)
+					if ch == 0 || ch < 32 || ch > 126 {
+						break
+					}
+					b = append(b, ch)
+				}
+				return string(b)
+			}
+			f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+			for k := uint32(0); k < n; k++ {
+				o := m.Memoria.Leer32(lista + k*4)
+				if o == 0 {
+					continue
+				}
+				nombre := cadena(m.Memoria.Leer32(o)) + "/" + cadena(m.Memoria.Leer32(o+8))
+				if tr := m.Memoria.Leer32(o + 0x10C); tr != 0 {
+					v := m.Memoria.Leer32(tr)
+					fmt.Printf("OBJ %2d 0x%X %-28s pos=%v,%v,%v\n", k, o, nombre, f(v), f(v+4), f(v+8))
+				} else {
+					fmt.Printf("OBJ %2d 0x%X %-28s sin transform\n", k, o, nombre)
+				}
+			}
+		}
 	}
 	fmt.Printf("PANTALLA frame=%dx%d viewport=%dx%d\n",
 		m.HLE.FrameAncho, m.HLE.FrameAlto, m.HLE.Ancho, m.HLE.Alto)

@@ -13521,3 +13521,18 @@
   bola (el par por applyTorqueImpulse desvía la ruta; el acelerómetro no la
   cambia), así que no se puede alcanzar ninguna puerta en esta emulación.
 - Estado: ABIERTO; no es un problema de emulación ISA.
+
+### 2026-12-10 10:40: el handler accelerometer:didAccelerate: nunca se ejecuta
+- Objetivo: explicar por qué el acelerómetro entregado no afecta a la bola.
+- Hecho 1 (formato): el HLE rellena `UIAcceleration` como tres double
+  (maquina/dyld.go:1668/1699) y el handler de la app (0x4D84) los lee como
+  double vía objc_msgSend (`vmov d7,r0,r1; vcvt.f32.f64`), así que no hay
+  desajuste float/double.
+- Hecho 2 (entrega): con IOS_ACEL_HLE=1 y break en 0x4D84 durante 2 M pasos
+  hay **0 ejecuciones**. El valor no llega nunca a la app, y por eso la
+  trayectoria de la bola es idéntica dígito a dígito a la referencia.
+- La entrega está en maquina.go:810 (requiere !EventoActivo, llamada==nil,
+  UIActiva, HLE.Temporizador != "" y pasoEvento) y usa
+  DespacharEventoTemporizador. Falta localizar en qué punto se pierde
+  (delegado del acelerómetro o selector del objeto).
+- Estado: ABIERTO.

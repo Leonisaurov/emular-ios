@@ -13476,3 +13476,20 @@
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: ABIERTO; siguiente vía: ver si el balón puede alcanzar esa coordenada
   (¿es altura con rampas o profundidad?) o si la puerta no es la vía.
+
+### 2026-12-10 08:40: dos puertas y ninguna alcanzable; cualquier par inyectado desvía la ruta
+- Objetivo: determinar si la coordenada 37 es alcanzable y si la salida es otra
+  puerta u otro camino.
+- Medido con BREAKVF corregido en 0x6BF84 (32 M pasos, reloj acelerado): las
+  invocaciones alternan **dos** puertas, `(d8,d9) = (137,37)` y `(138,-80)`.
+  La bola va de (−8,3,−8,7) a (194,5,−5,6): al cruzar x=137 está en
+  (141,5,−3,7), 40 por debajo de la primera puerta y 76 por encima de la
+  segunda.
+- Con `IOS_GIRO=0,0.2` y con `IOS_GIRO=0,0.02` la ventana de puerta **no se
+  alcanza** en 32 M pasos: el par inyectado desvía la ruta aunque sea pequeño
+  (el mecanismo aplica el impulso con `llamarNativoSinEvento`).
+- Conclusión: no hay transición porque la bola no se puede dirigir a ninguna
+  puerta con el mecanismo de inclinación actual; no es un problema de ISA.
+- Estado: ABIERTO; siguiente vía: hacer que la llamada nativa del par no rompa
+  el camino (marco de evento) o dar al juego la inclinación por su propia ruta
+  de acelerómetro.

@@ -788,14 +788,19 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 			if boton, ok := m.HLE.Botones[receptor]; ok {
 				// Rectángulo por instancia, en floats (el volcado del menú lee
-				// +0x24..+0x30 como float).
-				boton.X = math.Float32frombits(m.Registros.R[2])
-				boton.Y = math.Float32frombits(m.Registros.R[3])
-				boton.Ancho, boton.Alto = ancho, alto
-				m.Memoria.Escribir32(receptor+0x24, m.Registros.R[2])
-				m.Memoria.Escribir32(receptor+0x28, m.Registros.R[3])
-				m.Memoria.Escribir32(receptor+0x2C, math.Float32bits(ancho))
-				m.Memoria.Escribir32(receptor+0x30, math.Float32bits(alto))
+				// +0x24..+0x30 como float). Sólo se acepta un rect sano: los
+				// setFrame: con tamaño no finito vienen de un hueco de pila
+				// sin modelar y no deben pisar el último rect válido.
+				x := math.Float32frombits(m.Registros.R[2])
+				y := math.Float32frombits(m.Registros.R[3])
+				if finito32(x) && finito32(y) && ancho > 0 && ancho < 4096 && alto > 0 && alto < 4096 {
+					boton.X, boton.Y = x, y
+					boton.Ancho, boton.Alto = ancho, alto
+					m.Memoria.Escribir32(receptor+0x24, m.Registros.R[2])
+					m.Memoria.Escribir32(receptor+0x28, m.Registros.R[3])
+					m.Memoria.Escribir32(receptor+0x2C, math.Float32bits(ancho))
+					m.Memoria.Escribir32(receptor+0x30, math.Float32bits(alto))
+				}
 			} else if ancho > 0 && ancho < 4096 && alto > 0 && alto < 4096 {
 				m.HLE.FrameAncho, m.HLE.FrameAlto = uint32(ancho), uint32(alto)
 				m.Memoria.Escribir32(receptor+0x2C, uint32(ancho))
@@ -2000,7 +2005,7 @@ func (m *Maquina) despacharBotonUIKit(x, y float32, desde string) bool {
 	for objeto := range m.HLE.Botones {
 		objetos = append(objetos, objeto)
 	}
-	sort.Slice(objetos, func(a, b int) bool { return objetos[a] < objetos[b] })
+	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
 	for _, objeto := range objetos {
 		boton := m.HLE.Botones[objeto]
 		if boton.Oculto || boton.Target == 0 || boton.Accion == "" {

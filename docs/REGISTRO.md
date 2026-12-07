@@ -14799,3 +14799,27 @@
 - Estado: ABIERTO. Siguiente vía: el delta angular es ~3e-1 una vez y luego w
   decae; comprobar si el amortiguamiento posterior lo mata y si el impulso
   lineal de 0x6C97E usa el mismo delta.
+
+### 2026-12-07 28:00: la bienvenida se cierra con un toque en boton7 y _paused pasa a 0
+- Objetivo: cerrar la bienvenida usando los botones UIControl ya modelados.
+- Hecho y medido:
+  - El hit test recorre los botones de dirección mayor a menor: en UIKit el
+    último subview añadido está encima y recibe el toque. Antes ganaba siempre
+    boton4 porque los rects se solapan.
+  - `setFrame:` de un botón sólo acepta rects finitos y de 0..4096: los
+    setFrame con tamaño basura no pisan el último rectángulo válido.
+  - Con un toque en (662,510) (centro de boton7) se ejecuta
+    `-[test_ipadAppDelegate closemenu:]` (0x4E80) y `_paused` queda a 0 a 20 M
+    (antes 1 en toda la corrida).
+- Calibración: `calibclick:` (0x4188) crea una UIAlertView cuyo delegate
+  recibe `alertView:clickedButtonAtIndex:` (0x4F10); si el título del botón es
+  "2" llama a `calibrate()` (0x6B618). El HLE no modela los botones de la
+  alerta ni su UI, así que la calibración aún no se puede disparar.
+- Comando: `env IOS_TOUCH=662,510 IOS_TOUCH_EVERY=1000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `PC 0x4E80` presente en el volcado y `LISTA ... pausa=0` (antes
+  `pausa=1`).
+- Verificación: `go test -p 1 ./...` ok; `engine-check` ok; `cdp-web-check`
+  ok; `cdp-check` ok.
+- Estado: HECHO el cierre de la bienvenida por toque. Con el juego en marcha
+  (`pausa=0`) la trayectoria de la bola sigue siendo idéntica con ±inclinación:
+  ABIERTO.

@@ -781,8 +781,13 @@ func (m *Maquina) Paso() error {
 		}
 	}
 	if rastreoEventoRestante > 0 {
-		fmt.Printf("EVPC paso=%d pc=0x%X imp=0x%X eventoActivo=%v llamada=%v\n",
-			m.Pasos, m.Registros.R[15], m.eventoImpActual, m.EventoActivo, m.llamada != nil)
+		pcMarco, impMarco := uint32(0), uint32(0)
+		if n := len(m.pilaMarcos); n > 0 {
+			pcMarco, impMarco = m.pilaMarcos[n-1].pc, m.pilaMarcos[n-1].imp
+		}
+		fmt.Printf("EVPC paso=%d pc=0x%X imp=0x%X eventoActivo=%v marcos=%d topPc=0x%X topImp=0x%X contPc=0x%X\n",
+			m.Pasos, m.Registros.R[15], m.eventoImpActual, m.EventoActivo, len(m.pilaMarcos),
+			pcMarco, impMarco, m.continuacion.pc)
 		rastreoEventoRestante--
 	}
 	thumbAntes := m.CPU.Thumb

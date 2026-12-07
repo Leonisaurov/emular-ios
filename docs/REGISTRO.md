@@ -13923,3 +13923,15 @@
   (drawView) ya en curso. El escritor exacto no está identificado.
 - Siguiente vía: traza paso a paso con el estado de pilaMarcos/continuacion en
   los pasos 314504-314510.
+
+### 2026-12-11 06:50: el marco del acelerómetro se descarta en el mismo paso
+- EVPC ampliado con pila de marcos y continuación:
+  - paso 314504 (antes del despacho): eventoActivo=true, marcos=0,
+    contPc=0x41317A4 (stub de retorno del evento).
+  - EVARM en el mismo paso: imp=0x4D85, pc=0x4D85.
+  - paso 314505: pc=0x5CF6 (drawView:), imp=0x5CF5, marcos=0.
+- Lectura: el evento del acelerómetro arranca cuando ya hay un evento de
+  render activo y, al paso siguiente, no queda ningún marco: su handler se
+  descarta y se retoma el render.
+- Siguiente vía: revisar el camino anidado de iniciarEvento4 y SvcEventoFin
+  para ver quién hace el pop entre 314504 y 314505.

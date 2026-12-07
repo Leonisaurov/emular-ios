@@ -789,6 +789,12 @@ func main() {
 		if menuActivo && !menuHecho && i == menuPaso {
 			menuHecho = true
 			f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+			// Estado del menú: menu_handler conmuta sobre [[0x7F054]].
+			if puntero := m.Memoria.Leer32(0x7F054); puntero != 0 {
+				fmt.Printf("MENU estado=0x%X ptr=0x%X campos=%v,%v,%v,%v\n",
+					m.Memoria.Leer32(puntero), puntero,
+					f(puntero), f(puntero+4), f(puntero+8), f(puntero+12))
+			}
 			for k := uint32(0); k < 7; k++ {
 				o := m.Memoria.Leer32(0x8FF18 + k*4)
 				if o == 0 {

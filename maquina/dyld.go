@@ -1899,6 +1899,7 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	if !m.HLE.UIActiva || m.HLE.VistaObjeto == 0 {
 		if touchCola && selector == "touchesEnded:withEvent:" {
 			m.tocoPendiente, m.colaToqueX, m.colaToqueY = true, x, y
+			m.colaToqueSel = selector
 		}
 		return nil
 	}
@@ -1906,8 +1907,9 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	// Si el bucle está ocupado se encola hasta un límite seguro; anidar un
 	// marco nuevo corrompe los locales de la app (medido el 2026-11-30).
 	if m.EventoActivo && !acelAnidado && !touchAnidado {
-		if touchCola && selector == "touchesEnded:withEvent:" {
+		if touchCola {
 			m.tocoPendiente, m.colaToqueX, m.colaToqueY = true, x, y
+			m.colaToqueSel = selector
 		}
 		return nil
 	}

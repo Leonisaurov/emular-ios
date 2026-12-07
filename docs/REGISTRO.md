@@ -14637,3 +14637,37 @@
 - Verificación: `go test -p 1 ./...` ok; `go vet ./maquina ./cpu ./cmd/...` ok;
   v1.3 sin cambios (`cdp-web-check` ok=true, 88426 px, `trama=C1BBDC7F3846FB43`);
   `engine-check` ok; `cdp-check` ok (`solape=false`, `errores=[]`).
+
+### 2026-12-07 21:00: el toque con fase 2 ya llega; la bienvenida sigue sin cerrarse y el reloj acelerado distorsiona la física
+- Objetivo: seguir el frente de entrada de la bola y de la bienvenida.
+- Hecho y medido:
+  - `templateScreenTouchMove` (0x6E384) llama a `templateScreenTap(0, 2)`; sólo
+    la fase 2 entra en la comprobación de botones (0x6E116 `cmp r1,#2`). La cola
+    de toques del HLE sólo encolaba `touchesEnded`, así que Moved se perdía:
+    ahora encola cualquier fase (`colaToqueSel`) y se entrega en el límite
+    seguro. Verificado: `BREAK pc=0x6E110 ... r1=0x2`.
+  - Aun con fase 2, barridos en (384,512), (384,900), (100,100), (700,700) y
+    (384,100) no cierran la bienvenida (`pausa=1`) ni crean los botones del
+    menú (los 7 siguen a 0). El bloque de apertura de menú (0x6E2FE) sí se
+    ejecuta alguna vez, pero el estado `[[0x7F054]]` vuelve a 0.
+  - La app reescribe cada cuadro la velocidad horizontal de la bola:
+    `vstr s10,[rb+0x130]` (0x6C816) y `vstr s14,[rb+0x134]` (0x6C822). Es
+    amortiguación: vx_nueva = vx * factor, vy = vy * factor. El regulador
+    (`regulated_vel_accel`, 0x911B0) sí cambia con la inclinación (±0,55/0,65
+    frente a 0) pero se consume en d7 y d7 se recarga con la velocidad del
+    cuerpo, así que la inclinación no llega a la velocidad escrita.
+  - Escala de reloj: con IOS_STEPS_PER_MS=1000 las trazas BXT con ±0,6,±0,3
+    son idénticas (22 M). Con la escala 8400 (83 ms/cuadro) divergen desde el
+    paso 88 M (97 de 169 muestras). El reloj acelerado por defecto altera la
+    física dependiente de dt; no se cambia el valor por defecto porque la
+    escala fiel (42000) multiplica por 42 los pasos necesarios y exigiría
+    re-baselinar los gates.
+- Comando: `env IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=0.6,0.3 IOS_STEPS_PER_MS=8400 IOS_BOLA_TRACE=1000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 185000000` (y la variante con -0.6,-0.3).
+- Salida: `BXT paso=184000000 ... loc=0.019547991,0,17.322178` frente a
+  `loc=0.01951936,0,17.323097`; con 1000, `loc=2.2656481,...` idéntico en ambas.
+- Verificación: `go test -p 1 ./...` ok; `engine-check` ok; `cdp-web-check`
+  ok=true (88426 px, `trama=C1BBDC7F3846FB43`, igual que antes del cambio de
+  cola de toques); `cdp-check` ok.
+- Estado: ABIERTO. Siguiente vía: encontrar el estado que habilita el control
+  (el regulador no se aplica a la velocidad) o la condición del hit test de
+  `_touch_WIDGET` que abre el menú de forma persistente.

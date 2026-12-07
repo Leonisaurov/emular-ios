@@ -273,6 +273,7 @@ type Maquina struct {
 	tocoPendiente    bool // toque en cola hasta un límite seguro del bucle
 	colaToqueX       float32
 	colaToqueY       float32
+	colaToqueSel     string // selector encolado (touchesBegan/Moved/Ended)
 	TocX, TocY       float32 // coordenadas del toque UIKit entregado por la UI
 	metaAuto         bool    // entregar la ruta nativa de meta cuando el reloj de nivel está activo
 	metaHecha        bool
@@ -907,11 +908,18 @@ func (m *Maquina) Paso() error {
 		}
 	}
 	// Un toque encolado se entrega cuando el bucle no está dentro de un
-	// evento, sin anidar marcos sobre el código de la app.
+	// evento, sin anidar marcos sobre el código de la app. Se conserva la
+	// fase (Began/Moved/Ended): templateScreenTouchMove sólo llama a la
+	// plantilla con fase 2, que es la que gestiona los botones.
 	if touchCola && m.tocoPendiente && !m.EventoActivo && m.HLE.UIActiva && m.HLE.VistaObjeto != 0 {
 		x, y := m.colaToqueX, m.colaToqueY
+		sel := m.colaToqueSel
 		m.tocoPendiente = false
-		_ = m.enviarToqueSelector("touchesEnded:withEvent:", x, y)
+		m.colaToqueSel = ""
+		if sel == "" {
+			sel = "touchesEnded:withEvent:"
+		}
+		_ = m.enviarToqueSelector(sel, x, y)
 	}
 	// El giroscopio emulado se entrega como lectura de dispositivo en el
 	// límite del bucle. Se modela en el campo de velocidad angular del cuerpo

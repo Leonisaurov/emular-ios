@@ -38,7 +38,8 @@ func vfpReg(base uint32, extension uint32, doble bool) string {
 
 // vfpCargaStore formatea VLDR/VSTR escalares (simple y doble).
 func vfpCargaStore(palabra uint32) (string, bool) {
-	if (palabra>>20)&0x3 != 0x1 {
+	// [21:20] = 01 en VLDR y 00 en VSTR; bit 21 a 1 sería VLDM/VSTM.
+	if (palabra>>21)&1 != 0 {
 		return "", false
 	}
 	u := (palabra >> 23) & 1

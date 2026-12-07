@@ -618,6 +618,10 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// UIAcceleration.x/y/z son double: AAPCS devuelve el valor en
 			// R0/R1. El callback de la app hace `vmov d6,r0,r1`, así que
 			// rellenar sólo R0 dejaba la mitad alta con basura.
+			if depurarAcel {
+				fmt.Fprintf(os.Stderr, "ACELSELF paso=%d sel=%s receptor=0x%X clase=%q tam=0x%X\n",
+					m.Pasos, selector, receptor, m.HLE.Instancias[receptor], m.Memoria.Tamano())
+			}
 			if receptor == m.Memoria.Tamano()-0x300 {
 				desplazamiento := uint32(0)
 				if selector == "y" {

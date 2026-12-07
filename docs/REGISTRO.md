@@ -13853,3 +13853,14 @@
   HLE con otro receptor o un IMP nativo de otro objeto.
 - Conclusión: la configuración de referencia (WELCOME/RELOJ) desactiva el
   acelerómetro, y aun activo no se identifica el objeto. Estado: ABIERTO.
+
+### 2026-12-11 03:00: la app no pasa por el switch x/y/z aunque haya eventos
+- Sonda nueva ACELSELF (receptor y clase en cada x/y/z) y ACELMETODOS (mapa
+  de métodos de UIAcceleration).
+- Medido en la configuración con 207 eventos de acelerómetro: **0 ACELSELF**,
+  y `Metodos["UIAcceleration"]` está vacío. Registrar los objetos sintéticos
+  como instancias de UIAcceleration/UIAccelerometer tampoco lo cambia (cambio
+  revertido por no tener efecto medible).
+- Conclusión: los x/y/z que envía el handler los sirve código nativo que lee
+  ivars del objeto; el objeto que usa no coincide con el que el HLE rellena en
+  R3 (el hook de lecturas no ve accesos a éste). Estado: ABIERTO.

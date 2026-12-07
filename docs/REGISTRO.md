@@ -15655,3 +15655,23 @@
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: ABIERTO. Nota: IOS_ACEL=9,8 son 9,8 g (UIAcceleration real es ~±1);
   falta el A/B con magnitudes realistas.
+
+### 2026-12-09 16:00: A/B ±1 g a 333 ms; la magnitud del acelerómetro no cambia la física
+- Objetivo: repetir el A/B a 333 ms con magnitudes realistas de UIAcceleration (±1 g).
+- Hecho y medido (40M pasos por signo, IOS_RELOJ_MS=333, en primer plano):
+  - Idénticas hasta 20M; divergen desde 24M: en 24M (74,06,−6,16,7,18) frente a
+    (77,05,−5,82,7,34); en 32M (146,60,−142,66,−12,57) frente a
+    (234,90,−72,04,−29,10); en 36M (183,79,−252,29,−140,98) frente a una nueva
+    partida (0,34,0,18,3).
+  - Las muestras con ±1 g son idénticas, paso a paso, a las del A/B con ±9,8 g
+    (entrada 15:00): la magnitud del acelerómetro no entra en la física, sólo
+    su dirección.
+- Conclusión: la respuesta a la inclinación existe y es estable a 333 ms con
+  inclinación realista; no hace falta reajustar el solver. Lo que falta es que
+  el vector de control sea distinto de cero en el régimen inicial (reloj fiel,
+  w_xy≈0), no la magnitud.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_RELOJ_CUADROS=1 IOS_RELOJ_MS=333 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=0,±1.0 IOS_BOLA_TRACE=4000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 40000000`
+- Salida: `BXT paso=32000000 ... rb=146.59528,-142.65965,-12.567977 w=0,11.990716,11.332872` frente a `rb=234.90111,-72.04083,-29.098494 w=0,5.5615487,11.357698`.
+- Verificación: exit=0 en ambas corridas y logs con 6 muestras BXT cada uno.
+- Estado: HECHO el A/B realista. SIGUE ABIERTO: control no nulo con reloj fiel
+  al inicio, posición del HUD del pad y botones de menú sintéticos.

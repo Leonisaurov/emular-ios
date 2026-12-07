@@ -13743,3 +13743,19 @@
   lo cambia algo fuera del espacio emulado. La guarda no es la causa del
   retraso de level_handler.
 - Estado: ABIERTO (contradicción acotada).
+
+### 2026-12-10 22:00: la puerta exige bola_y en [25,49] y el reloj se queda acelerado
+- Paso a paso de 0x6C014-0x6C028 (traza de rango): 0x6C014 carga
+  s14 = bola_y; 0x6C018 hace `vsub d7,d7,d9` con d9 = 37 → s14 = bola_y − 37;
+  0x6C01C convierte a entero y 0x6C024 suma 12 → r1. Con bola_y = −3,67:
+  −40,67 → −40 → **−28**.
+- La X ya se había convertido antes en r0 (bola_x − d8 = 4,5 → 16), así que la
+  Y exige **bola_y ∈ [25, 49]**. La bola va de −0,008 a −5,6 y no puede
+  alcanzarlo sin ser dirigida, y ninguna de las rutas de entrada la dirige.
+- La salida del nivel es la puerta: es el único camino que escribe
+  _nextlevel; no hay otra ruta.
+- Reloj (decisión): se mantiene `IOS_STEPS_PER_MS=1000` por defecto. La escala
+  fiel (42000) da dt ≈ 16,7 ms y factor ≈ 0,83, pero con ella el splash de 3 s
+  exige ~126 M pasos y todos los gates y referencias están calibrados con la
+  acelerada. Cambiar el defecto exige re-baselinar los gates: es una decisión
+  de ingeniería pendiente de ese trabajo, no de información.

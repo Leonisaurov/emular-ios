@@ -15049,3 +15049,20 @@
 - Estado: ABIERTO. Siguiente vía: acotar sólo la ruta de amortiguamiento
   (`ventana+0x30`) y comparar ±tilt, o buscar la condición que hace que el
   bloque de impulso se alcance una sola vez.
+
+### 2026-12-08 10:00: acotar sólo +0x30 no desbloquea el tilt y estanca la app
+- Objetivo: aislar la ruta de amortiguamiento (dt) del resto de la física.
+- Hecho y medido:
+  - En la build iPad se acotó sólo `ventana+0x30` a 0,02 s (el delta real se
+    conserva en +0x34) y se comparó ±0,6,±0,3.
+  - Resultado: trayectoria BXT idéntica (máx. diferencia 0 desde 16 M) y el
+    objeto de la bola queda en su transform de recurso
+    (-8,276,-8,658,13,344) de 20,5 a 21,5 M, sin integrar: el dt fijado al
+    objetivo no arregla el control y además estanca el avance del juego.
+  - Se revirtió el recorte; se conserva el helper buildIPad.
+- Comando: `env IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=0.6,0.3 IOS_BOLA_TRACE=500000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 22000000`
+- Salida: `BXT paso=21500000 rb=0x40AE30 loc=-8.276,-8.658,13.344001 ...` idéntico con -0,6,-0,3.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO. La vía del dt queda descartada como arreglo directo; el
+  bloqueo sigue en el estado del juego que hace que el bloque de impulso de
+  0x6C97E se alcance una sola vez.

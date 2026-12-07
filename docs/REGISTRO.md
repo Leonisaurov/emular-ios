@@ -13549,3 +13549,15 @@
   [[sio2]+0x1B8]+0x14 no llega a la física de la bola.
 - Siguiente vía: seguir quién consume ese vec3.
 - Estado: ABIERTO.
+
+### 2026-12-10 12:00: el par del giroscopio sólo actúa dentro del evento, donde desvía la ruta
+- Objetivo: aplicar el par en un límite seguro para poder dirigir la bola.
+- Medido: con la guarda `!EventoActivo` añadida al impulso (maquina.go:861),
+  la ventana de puerta vuelve a alcanzarse y la trayectoria es idéntica a la
+  referencia, pero `TorquesGyro = 0`: nunca hay un instante a la vez seguro y
+  con el cuerpo localizable. Sin la guarda el par sí se aplica, pero desvía la
+  ruta (la ventana de puerta no se alcanza).
+- Decisión: se revierte la guarda (no aporta y dejaba la inclinación inerte).
+  Dirigir la bola exigiría aplicar el impulso dentro del marco de física, que
+  es justo lo que corrompe el estado.
+- Estado: ABIERTO; ambas rutas de entrada siguen sin ser utilizables.

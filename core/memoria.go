@@ -29,6 +29,8 @@ type MemoriaPlana struct {
 	AlEscribir func(dir uint32, ancho uint32)
 	// AlLeer, si no es nil, recibe cada lectura con dirección y ancho.
 	AlLeer func(dir uint32, ancho uint32)
+	// AlRango, si no es nil, recibe las peticiones de vista directa (Rango).
+	AlRango func(dir uint32, n uint32)
 }
 
 // NuevaMemoriaPlana crea una memoria de tamano bytes. El diagnostico puede
@@ -63,6 +65,9 @@ func (m *MemoriaPlana) aviso(operacion string, dir uint32, ancho uint32) {
 func (m *MemoriaPlana) Rango(dir, n uint32) []byte {
 	if n == 0 || uint64(dir)+uint64(n) > uint64(len(m.datos)) {
 		return nil
+	}
+	if m.AlRango != nil {
+		m.AlRango(dir, n)
 	}
 	return m.datos[dir : dir+n]
 }

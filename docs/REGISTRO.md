@@ -14266,3 +14266,14 @@
   coherente y el filtro funciona para direcciones vecinas.
 - Estado: ABIERTO; la explicación restante es un fallo de la sonda de lectura
   o un camino de escritura fuera de MemoriaPlana.
+
+### 2026-12-12 07:20: descartadas también las vistas directas: ninguna Rango solapa 0x8FE94
+- Nuevo `AlRango` en MemoriaPlana (sólo se registran vistas de más de 8 bytes que
+  solapen la dirección vigilada, para excluir las del propio hook de lecturas).
+- Durante 20 M con IOS_HOOK_READ=0x8FE94: ninguna.
+- Quedan descartados Escribir8/16/32 (hook activo y verificado en vecinas),
+  vistas Rango, segunda instancia de memoria y mapeo de símbolo. La única
+  explicación restante es una vista obtenida antes de instalar el hook y
+  escrita después, o un fallo de la sonda de lectura.
+- Siguiente vía: volcar la ventana de 16 bytes cada 100k pasos para acotar el
+  cambio y después instrumentar ese paso exacto.

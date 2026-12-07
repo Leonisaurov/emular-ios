@@ -595,6 +595,17 @@ func main() {
 				m.Pasos, m.Registros.R[15], dir, ancho, valor)
 		}
 	}
+	if leerDir != 0 {
+		// Vistas directas (Rango) que solapan la dirección vigilada: son la
+		// única escritura posible que el hook de Escribir* no vería. Se
+		// filtran las de 4 bytes del propio hook de lecturas.
+		m.Memoria.AlRango = func(dir, n uint32) {
+			if n <= 8 || dir > leerDir || leerDir >= dir+n {
+				return
+			}
+			fmt.Printf("RANGO pc=0x%X dir=0x%X n=%d\n", m.Registros.R[15], dir, n)
+		}
+	}
 	if hookEscritura {
 		// Hook de escritura: a diferencia del watch por sondeo, ve cada
 		// escritura, incluso si escribe el mismo valor que ya había.

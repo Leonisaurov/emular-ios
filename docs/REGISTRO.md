@@ -13389,3 +13389,16 @@
   puerta en este estado; coincide con lo documentado de que la inyección del
   acelerómetro corrompe el estado del juego. El fin de nivel sigue sin prueba.
 - Estado: ABIERTO.
+
+### 2026-12-10 03:40: el objeto de 0x6BF82 es la bola; el desvío de −140 es bola−puerta
+- Objetivo: identificar el objeto leído en `[r0+0x10C]` y explicar el desvío.
+- Medido (break en 0x6BF80 y sonda de objetos en la misma corrida, reloj
+  acelerado, paso 15.862.771): `r0=r4=0x3F3B10` y la cadena en `r1=0x7612C`
+  es `object/Sphere003`, es decir, la bola. Por tanto `d7 = bola_x` y
+  `d8/d9` son la posición de la puerta: `r3 = int(bola_x − puerta_x)+43`
+  en −103..−93 implica `bola_x − puerta_x ≈ −141`.
+- Lectura: la bola está ~141 unidades en −X respecto de la puerta. Para
+  explicar el desvío falta leer la posición de la puerta (d8/d9) en el mismo
+  instante y comparar su evolución con la de la bola.
+- Estado: ABIERTO; siguiente vía: imprimir d8/d9 en el break y comparar las
+  dos posiciones a lo largo del tiempo.

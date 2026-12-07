@@ -396,14 +396,14 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 	}
 
 	// VMOV.F32 sD, #inmediato (bits[23:20]=B, bits[11:8]=A, bits[7:4]=0).
-	if palabra&0x0FF00FF0 == 0x0EB00A00 {
-		return nueva(vfpMovInmediato, uint8(((palabra>>12)&0xF)*2), 0, 0,
+	if palabra&0x0FB00FD0 == 0x0EB00A00 {
+		return nueva(vfpMovInmediato, sDesdeVD(palabra), 0, 0,
 			0, uint32(int32(vFPInmediato(palabra))))
 	}
 	// VMOV.F16 sD, #inmediato: misma forma que F32 con bits[11:8]=9. Sólo se
 	// escriben los 16 bits bajos del registro s.
-	if palabra&0x0FF00FF0 == 0x0EB00900 {
-		return nueva(vfpMovMedia, uint8(((palabra>>12)&0xF)*2), 0, 0,
+	if palabra&0x0FB00FD0 == 0x0EB00900 {
+		return nueva(vfpMovMedia, sDesdeVD(palabra), 0, 0,
 			0, uint32(mediaInmediato((palabra>>16)&0xF, palabra&0xF)))
 	}
 	// VSQRT.F32: la normalización de los planos del frustum divide por

@@ -166,3 +166,12 @@ func TestVFPDivisionMedia(t *testing.T) {
 		t.Fatalf("vdiv.f16 por cero = 0x%08X, esperado 0xDEADFC00 (-Inf)", i.VF[0])
 	}
 }
+
+// TestVFPMovInmediatoRegistroImpar: 0xEEF10A01 vmov.f32 s1, #4.25. La máscara
+// antigua incluía el bit D y sólo casaba con registros s pares.
+func TestVFPMovInmediatoRegistroImpar(t *testing.T) {
+	i := ejecutarCarril(t, 0xEEF10A01, nil, nil)
+	if got := math.Float32frombits(i.VF[1]); got != 4.25 {
+		t.Fatalf("vmov.f32 s1,#4.25 = %v", got)
+	}
+}

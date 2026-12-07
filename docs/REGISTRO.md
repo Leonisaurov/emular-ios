@@ -13603,3 +13603,16 @@
   idénticos; `make build-js`; `engine-check` `"ok": true`; `cdp-web-check`
   `"ok": true` (88426 px).
 - Estado: HECHO.
+
+### 2026-12-10 14:40: el bit D sí es un registro: corrección de las máscaras de VMOV inmediato
+- Objetivo: modelar la siguiente familia válida del listado.
+- Corrección de una conclusión anterior: `bits[23:20] = 0xF` no es una
+  codificación inválida; es `1 D 1 1` con D=1. Las máscaras de VMOV.F32/F16
+  inmediato (`0x0FF00FF0`) incluían D y sólo casaban con registros s pares.
+  Ahora son `0x0FB00FD0` (excluyen D).
+- Bug adicional: el destino se calculaba como `Vd*2`, ignorando D; ahora usa
+  `sDesdeVD` (Sd = Vd<<1 | D) en F32 y F16.
+- Prueba nueva: `0xEEF10A01 vmov.f32 s1, #4.25` escribe s1 = 4.25.
+- Verificación: `go test -p 1 ./...` ok; `make build-js`; `cdp-web-check`
+  `"ok": true` (88426 px).
+- Estado: HECHO.

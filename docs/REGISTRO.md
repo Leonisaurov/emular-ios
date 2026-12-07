@@ -14860,3 +14860,24 @@
 - Estado: ABIERTO. Siguiente vía: revisar el par contacto/fricción bola-suelo
   (puntos de contacto y brazo) para ver por qué la fricción cancela w en vez
   de acoplarlo a v (rodadura), antes de tocar el normalizador de 0x6C8B6.
+
+### 2026-12-08 02:00: la bola colisiona como caja (semiextensión 2,148), no como esfera
+- Objetivo: revisar el par contacto/fricción bola-suelo y el brazo de palanca.
+- Hecho y medido:
+  - Corregido un fallo de la sonda: los `continue` del bloque de sondas
+    saltaban `m.Paso()` (las sondas corren antes de ejecutar el paso), lo que
+    invalidaba las corridas filtradas.
+  - Añadidos el censo de cuerpos del manifold (`MANBODY`) y el filtro por
+    cuerpo sin `continue`.
+  - Censo a 21 M: la bola es 0x40AE30. Con `IOS_MAN_FILTRO=0x40AE30` el par es
+    0x406880/0x40AE30, normal (0,0,-1), dist −0,246, y
+    `pB=(±2,148,±2,148,−2,148)`: los cuatro puntos son las esquinas de una
+    CAJA de semiextensión 2,148, no una esfera. El algoritmo es box-box.
+  - Consecuencia: con cuatro esquinas simétricas la fricción cancela el giro
+    (w→0) y una caja no rueda; el control por par asume rodadura.
+- Comando: `env IOS_WELCOME=1 IOS_DUMP_MANIFOLD=1 IOS_MAN_FILTRO=0x40AE30 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 21000000`
+- Salida: `MAN paso=20160802 man=0x1428E8 b0=0x406880 b1=0x40AE30 n=0 dist=-0.2462635 nrm=-0,-0,-1 pA=-40.93994,17.827656,6.4430003 pB=-2.1480007,-2.1479993,-2.1479998 wA=4.5530624,1.969655,5.2120004 wB=4.553062,1.9696549,4.965737`
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Siguiente vía: comprobar si la app crea una btSphereShape
+  para Sphere003 y el HLE la está tomando como caja (tipo de forma mal leído),
+  o si el proxy físico real es una caja y el control debe ser por fuerza.

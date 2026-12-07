@@ -55,11 +55,14 @@ var (
 	bolaXformPaso    int
 	bolaTraceCada    int
 	breakGrande      bool
-	cercaActiva             = os.Getenv("IOS_DUMP_NEAR") != ""
-	cajaActiva              = os.Getenv("IOS_DUMP_CAJA") != ""
-	convexaActiva           = os.Getenv("IOS_DUMP_CONVEXA") != ""
-	esferaActiva            = os.Getenv("IOS_DUMP_ESFERA") != ""
-	manifoldActivo          = os.Getenv("IOS_DUMP_MANIFOLD") != ""
+	cercaActiva      = os.Getenv("IOS_DUMP_NEAR") != ""
+	cajaActiva       = os.Getenv("IOS_DUMP_CAJA") != ""
+	convexaActiva    = os.Getenv("IOS_DUMP_CONVEXA") != ""
+	esferaActiva     = os.Getenv("IOS_DUMP_ESFERA") != ""
+	manifoldActivo   = os.Getenv("IOS_DUMP_MANIFOLD") != ""
+	manFiltro        uint32
+	manVistos        int
+	cuerposMan       map[uint32]int
 	box2Activo              = os.Getenv("IOS_DUMP_BOX2") != ""
 	box2Pila                = os.Getenv("IOS_DUMP_BOX2PILA") != ""
 	watchDinamica           = os.Getenv("IOS_WATCH_DINAMICA") != ""
@@ -304,6 +307,12 @@ func init() {
 	if s := os.Getenv("IOS_DUMP_OBJ_DIR"); s != "" {
 		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
 			objetoDir = uint32(v)
+		}
+	}
+	if s := os.Getenv("IOS_MAN_FILTRO"); s != "" {
+		// Cuerpo (dirección hex) al que se acota el volcado de manifold.
+		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
+			manFiltro = uint32(v)
 		}
 	}
 	if s := os.Getenv("IOS_WATCH_DINAMICA_OFF"); s != "" {
@@ -1248,10 +1257,17 @@ func main() {
 				}
 			}
 		}
-		if manifoldActivo && pc == 0x2C1A8 && colisionesVistas < 400 {
-			colisionesVistas++
+		if manifoldActivo && pc == 0x2C1A8 {
 			man := m.Registros.R[0]
 			pt := m.Registros.R[1]
+			// Censo de cuerpos que pasan por el manifold: identifica por
+			// posición cuál es la bola aunque su dirección no se conozca.
+			b0, b1 := m.Memoria.Leer32(man+0x290), m.Memoria.Leer32(man+0x294)
+			if cuerposMan == nil {
+				cuerposMan = map[uint32]int{}
+			}
+			cuerposMan[b0]++
+			cuerposMan[b1]++
 			// Reconstruye el punto de mundo a partir de cada punto local con
 			// el transform de su cuerpo (btTransform en cuerpo+4, origen +0x34).
 			mundo := func(cuerpo uint32, local uint32) (float32, float32, float32) {
@@ -1262,23 +1278,30 @@ func main() {
 				rz := f(cuerpo+0x24)*x + f(cuerpo+0x28)*y + f(cuerpo+0x2C)*z + f(cuerpo+0x3C)
 				return rx, ry, rz
 			}
-			b0, b1 := m.Memoria.Leer32(man+0x290), m.Memoria.Leer32(man+0x294)
-			wA0, wA1, wA2 := mundo(b0, pt)
-			wB0, wB1, wB2 := mundo(b1, pt+0x10)
-			fmt.Printf("MAN paso=%d man=0x%X b0=0x%X b1=0x%X n=%d dist=%v nrm=%v,%v,%v pA=%v,%v,%v pB=%v,%v,%v wA=%v,%v,%v wB=%v,%v,%v\n", i, man,
-				m.Memoria.Leer32(man+0x290), m.Memoria.Leer32(man+0x294),
-				m.Memoria.Leer32(man+0x298),
-				math.Float32frombits(m.Memoria.Leer32(pt+0x50)),
-				math.Float32frombits(m.Memoria.Leer32(pt+0x40)),
-				math.Float32frombits(m.Memoria.Leer32(pt+0x44)),
-				math.Float32frombits(m.Memoria.Leer32(pt+0x48)),
-				math.Float32frombits(m.Memoria.Leer32(pt+0x00)),
-				math.Float32frombits(m.Memoria.Leer32(pt+0x04)),
-				math.Float32frombits(m.Memoria.Leer32(pt+0x08)),
-				math.Float32frombits(m.Memoria.Leer32(pt+0x10)),
-				math.Float32frombits(m.Memoria.Leer32(pt+0x14)),
-				math.Float32frombits(m.Memoria.Leer32(pt+0x18)),
-				wA0, wA1, wA2, wB0, wB1, wB2)
+			// IOS_MAN_FILTRO acota la salida a un cuerpo (p. ej. la bola):
+			// sin filtro el tope se agota antes del aterrizaje. Nunca se usa
+			// `continue` aquí: las sondas corren antes de m.Paso() y saltarlo
+			// dejaría el paso sin ejecutar.
+			mostrar := manFiltro == 0 || b0 == manFiltro || b1 == manFiltro
+			if mostrar && manVistos < 4000 {
+				manVistos++
+				wA0, wA1, wA2 := mundo(b0, pt)
+				wB0, wB1, wB2 := mundo(b1, pt+0x10)
+				fmt.Printf("MAN paso=%d man=0x%X b0=0x%X b1=0x%X n=%d dist=%v nrm=%v,%v,%v pA=%v,%v,%v pB=%v,%v,%v wA=%v,%v,%v wB=%v,%v,%v\n", i, man,
+					m.Memoria.Leer32(man+0x290), m.Memoria.Leer32(man+0x294),
+					m.Memoria.Leer32(man+0x298),
+					math.Float32frombits(m.Memoria.Leer32(pt+0x50)),
+					math.Float32frombits(m.Memoria.Leer32(pt+0x40)),
+					math.Float32frombits(m.Memoria.Leer32(pt+0x44)),
+					math.Float32frombits(m.Memoria.Leer32(pt+0x48)),
+					math.Float32frombits(m.Memoria.Leer32(pt+0x00)),
+					math.Float32frombits(m.Memoria.Leer32(pt+0x04)),
+					math.Float32frombits(m.Memoria.Leer32(pt+0x08)),
+					math.Float32frombits(m.Memoria.Leer32(pt+0x10)),
+					math.Float32frombits(m.Memoria.Leer32(pt+0x14)),
+					math.Float32frombits(m.Memoria.Leer32(pt+0x18)),
+					wA0, wA1, wA2, wB0, wB1, wB2)
+			}
 		}
 		if (cajaActiva && pc == 0x0FC80) || (convexaActiva && pc == 0x1942C) || (esferaActiva && pc == 0x3E0D4) {
 			if colisionesVistas < 400 {
@@ -2447,6 +2470,30 @@ func main() {
 			math.Float32frombits(m.Memoria.Leer32(loc+4)),
 			math.Float32frombits(m.Memoria.Leer32(loc+8)),
 			math.Float32frombits(m.Memoria.Leer32(cuerpo+0x130)))
+	}
+	if manifoldActivo && len(cuerposMan) > 0 {
+		f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+		type par struct {
+			dir uint32
+			n   int
+		}
+		lista := make([]par, 0, len(cuerposMan))
+		for d, n := range cuerposMan {
+			lista = append(lista, par{d, n})
+		}
+		sort.Slice(lista, func(a, b int) bool {
+			if lista[a].n != lista[b].n {
+				return lista[a].n > lista[b].n
+			}
+			return lista[a].dir < lista[b].dir
+		})
+		for k, p := range lista {
+			if k >= 15 {
+				break
+			}
+			fmt.Printf("MANBODY 0x%X n=%d pos=%v,%v,%v\n", p.dir, p.n,
+				f(p.dir+0x34), f(p.dir+0x38), f(p.dir+0x3C))
+		}
 	}
 	fmt.Printf("CUADRO llamadas=%d triangulos=%d saltados=%d maxVertices=%d maxElementos=%d\n", m.HLE.CuadroLlamadas, m.HLE.CuadroTriangulos, m.HLE.CuadroSaltados, m.HLE.MaximoVertices, m.HLE.MaximoElementos)
 	if m.HLE.Texturas != nil {

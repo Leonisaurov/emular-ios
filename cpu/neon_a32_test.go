@@ -651,3 +651,24 @@ func TestNEONA32MediaSinSigno(t *testing.T) {
 		t.Fatalf("vhadd.u8 = 0x%X, esperado 0x7F (127)", i.VF[36])
 	}
 }
+
+// TestNEONThumbReconstruccion usa palabras realmente ejecutadas (orden de
+// memoria correcto) para validar la reconstrucción NEON de Thumb:
+//   0x5D07EF06 vadd.f32 d5, d6, d7
+//   0x7D07EF05 vadd.f32 d7, d5, d7
+func TestNEONThumbReconstruccion(t *testing.T) {
+	casos := []struct {
+		palabra    uint32
+		rd, rn, rm uint8 // índices s = d*2
+	}{
+		{0x5D07EF06, 10, 12, 14},
+		{0x7D07EF05, 14, 10, 14},
+	}
+	for _, c := range casos {
+		d := (&Decodificador{Thumb: true}).Decodificar(c.palabra)
+		if int(d.Inmediato) != vfpSumaVector || d.Rd != c.rd || d.Rn != c.rn || d.Rm != c.rm {
+			t.Fatalf("0x%08X: op=%d rd=%d rn=%d rm=%d, esperado vadd %d/%d/%d",
+				c.palabra, d.Inmediato, d.Rd, d.Rn, d.Rm, c.rd, c.rn, c.rm)
+		}
+	}
+}

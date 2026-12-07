@@ -13616,3 +13616,13 @@
 - Verificación: `go test -p 1 ./...` ok; `make build-js`; `cdp-web-check`
   `"ok": true` (88426 px).
 - Estado: HECHO.
+
+### 2026-12-10 15:10: la reconstrucción NEON de Thumb se valida con PCs ejecutadas
+- Objetivo: validar la reconstrucción Thumb→A32 con el listado de PCs
+  ejecutadas (orden de memoria correcto), que el listado estático no permite.
+- Medido: `0x5D07EF06` (h1=0xEF06, h2=0x5D07) reconstruye 0xF2065D07 →
+  vadd.f32 d5,d6,d7, idéntico a capstone; `0x7D07EF05` → vadd.f32 d7,d5,d7.
+  La reconstrucción es correcta; la inconsistencia anterior era del listado.
+- Prueba nueva (`TestNEONThumbReconstruccion`) con esas dos palabras.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: HECHO.

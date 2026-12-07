@@ -15224,3 +15224,25 @@
 - Verificación: `go vet ./cmd/ipaejecutar` ok; `go test -p 1 ./...` ok.
 - Estado: ABIERTO. Siguiente vía: enrutar los toques al widget SIO2 del thumb
   pad (o explicar por qué setGravity no altera el cuerpo tras el aterrizaje).
+
+### 2026-12-08 20:00: el pad no se actualiza con el toque porque el vector 0x141B90 queda a 0
+- Objetivo: enrutar los toques al widget SIO2 del thumb pad.
+- Hecho y medido:
+  - La función del pad es 0x6E110 (único llamador 0x6E384, envoltorio con
+    r0=0, r1=2). Se llama periódicamente al ritmo de los toques, incluso sin
+    IOS_LLAMADA (visto a 16.600.143 y 16.700.143).
+  - En 0x6E144 el pad lee el vector `r1=0x141B90` y `[0x141B90]=0`.
+  - En el manejador `touchesMoved:` (IMP 0x5F4D → código en 0x5F4C), en
+    0x5FE4 se escribe ese mismo vector: `r2=0x141B90`, `r1=0`, es decir, el
+    manejador guarda 0 aunque el toque inyectado es (384,512) y
+    `locationInView:` del HLE devolvería esas coordenadas.
+  - Invocar el envoltorio del pad a mano (IOS_LLAMADA=17000000:6E385:0:2)
+    ejecuta la función pero el pad sigue 0: el vector vacío lo anula.
+  - Escribir los aceleradores del pad directamente sí mueve el control
+    (entrada 19:00): el tramo que falta es sólo el vector del toque.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACCIONES="16500000:toggletouchpadclick:" IOS_TOUCH="384,512" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_NESTED=1 IOS_BREAK_RANGE="0x5FE2,0x5FE6" IOS_BREAK_RANGE_CAP=4 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: `RANGO pc=0x5FE4 paso=400068 ... r2=0x141B90 r3=0x141B70 ... memr2=0x0`; `PAD uso=1 x=0 y=0 vela=0 turn=0`.
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Siguiente vía: identificar la llamada real que llena la pila del
+  manejador antes de 0x5FCC (probablemente no es `locationInView:` del HLE) y
+  modelarla, para que el vector reciba las coordenadas del toque.

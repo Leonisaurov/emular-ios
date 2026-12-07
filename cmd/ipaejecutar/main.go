@@ -230,6 +230,17 @@ type accionEnPaso struct {
 	sel  string
 }
 
+// llamadaEnPaso permite invocar una función nativa del binario en un paso
+// concreto con R0/R1 dados: sirve para ejecutar callbacks de la app cuyo
+// llamador no está modelado (p. ej. la actualización del thumb pad).
+type llamadaEnPaso struct {
+	paso   int
+	dir    uint32
+	r0, r1 uint32
+}
+
+var llamadasProg []llamadaEnPaso
+
 func init() {
 	if s := os.Getenv("IOS_DUMP_MENU"); s != "" && s != "1" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
@@ -372,6 +383,15 @@ func init() {
 			if _, err := fmt.Sscanf(strings.TrimSpace(trozo), "%d:%f,%f", &e.paso, &x, &y); err == nil {
 				e.x, e.y = float32(x), float32(y)
 				acelSecuencia = append(acelSecuencia, e)
+			}
+		}
+	}
+	if s := os.Getenv("IOS_LLAMADA"); s != "" {
+		// "paso:dir:r0:r1;…" en hexadecimal salvo el paso.
+		for _, trozo := range strings.Split(s, ";") {
+			var e llamadaEnPaso
+			if _, err := fmt.Sscanf(strings.TrimSpace(trozo), "%d:%x:%x:%x", &e.paso, &e.dir, &e.r0, &e.r1); err == nil {
+				llamadasProg = append(llamadasProg, e)
 			}
 		}
 	}
@@ -965,6 +985,13 @@ func main() {
 			m.PedirAccion(accionesProg[0].sel)
 			fmt.Printf("ACCION programada=%s paso=%d\n", accionesProg[0].sel, i)
 			accionesProg = accionesProg[1:]
+		}
+		if len(llamadasProg) > 0 && uint64(i) == uint64(llamadasProg[0].paso) {
+			e := llamadasProg[0]
+			if m.LlamarNativoSinEvento(e.dir|1, e.r0, e.r1) {
+				fmt.Printf("LLAMADA dir=0x%X r0=0x%X r1=0x%X paso=%d\n", e.dir, e.r0, e.r1, i)
+			}
+			llamadasProg = llamadasProg[1:]
 		}
 		// IOS_TRACE_PC: traza con banco VFP que arranca al pisar un PC.
 		if trazaPC != 0 && pc == trazaPC && trazaRestante == 0 {
@@ -1577,10 +1604,16 @@ func main() {
 			}
 			if rangoDesde != 0 && pc >= rangoDesde && pc <= rangoHasta && rangoVistos < rangoCap {
 				rangoVistos++
-				fmt.Printf("RANGO pc=0x%X paso=%d r0=0x%X r1=0x%X r3=0x%X r4=0x%X r10=0x%X s14=%v\n",
-					pc, i, m.Registros.R[0], m.Registros.R[1],
+				leer := func(dir uint32) uint32 {
+					if dir+4 <= m.Memoria.Tamano() {
+						return m.Memoria.Leer32(dir)
+					}
+					return 0
+				}
+				fmt.Printf("RANGO pc=0x%X paso=%d r0=0x%X r1=0x%X r2=0x%X r3=0x%X r4=0x%X r10=0x%X s14=%v memr1=0x%X memr2=0x%X memr3=0x%X\n",
+					pc, i, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2],
 					m.Registros.R[3], m.Registros.R[4], m.Registros.R[10],
-					math.Float32frombits(m.CPU.VF[14]))
+					math.Float32frombits(m.CPU.VF[14]), leer(m.Registros.R[1]), leer(m.Registros.R[2]), leer(m.Registros.R[3]))
 				_ = spPrev
 			}
 			if dirRotura != 0 && pc == dirRotura && roturasVistas < 400 && (dirRotura != 0x2E7C || i > 9390000) && (dirRotura != 0x3A5DC || i > 18085000) && (dirRotura != 0x364C0 || i > 17300000) && (dirRotura != 0x147430 || i > 17352000) && (dirRotura != 0x3A5B8 || i < 9500000) && (dirRotura != 0x33864 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x362C8 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x3A5F4 || i > 24900000) && (dirRotura != 0x3A5F8 || i > 24898000) && (dirRotura != 0x3A874 || i > 24903400) {
@@ -2579,6 +2612,10 @@ func main() {
 	}
 	fmt.Printf("PARTIDA aff4c=%d aff70=%d affe0=%d tiempo=%d\n",
 		m.Memoria.Leer32(0xAFF4C), m.Memoria.Leer32(0xAFF70), m.Memoria.Leer32(0xAFFE0), m.Memoria.Leer32(0xAFFBC))
+	fPad := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+	fmt.Printf("PAD uso=%d x=%v y=%v vela=%v turn=%v touchWidget=0x%X\n",
+		m.Memoria.Leer32(0x8FF10), fPad(0x90184), fPad(0x90188),
+		fPad(0x9018C), fPad(0x90190), m.Memoria.Leer32(0x901A4))
 	fmt.Printf("ACEL eventoscb=%d bucle=%d temporizador=%q\n", m.HLE.EventosAcel, m.HLE.EventosBucle, m.HLE.Temporizador)
 	fmt.Printf("JPEG nativo=%d fallo=%d\n", m.GanchosJpeg, m.GanchosFallo)
 	if _, loc, cuerpo, okBola := m.CuerpoBola(); okBola {

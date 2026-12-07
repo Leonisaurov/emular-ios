@@ -14523,3 +14523,31 @@
   una sonda de conteo por PC si stepSimulation (0x20580) sigue llamándose
   después de 21M o si el cuerpo quedó dormido/atascado, y si el resource
   vuelve a estado 2 (dt=0).
+
+### 2026-12-07 10:20: _touch_WIDGET es de la pantalla de carga; los toques no cierran la bienvenida
+- Objetivo: quién hace visible el widget táctil y si eso habilita menú/touchpad.
+- Hecho y medido:
+  - Cadena resuelta: `[0x901A4]=0x3F4950`; `[0x3F4990]=0x400560`;
+    `[0x400568]=0x400FC0`; `[0x400FC4]=0xC3000000` (−128,0f) estable desde 15,17M.
+  - Hook de escrituras en 0x400FC4: 0x63BD0 (11,0), 0x6A130 (0),
+    memset 0x132A18, 0x6A40E (1,0), 0x6FE46/0x70114 (128,0) y 0x7015C
+    (−128,0 a 15.174.753). La función que lo escribe es `templateLoading`
+    (símbolo 0x6FC0C-0x70327): es el widget de la pantalla de carga, no el
+    touchpad de juego. En 0x7013C decide con `[r4]==2` ocultar; si no, mostrar.
+  - La bienvenida NO se cierra con toques: con touchesMoved cada 1M y con
+    touchesBegan+touchesEnded, `_paused` sigue a 1 desde 16,55M
+    (DEFSET showed_welcome en 16.553.295).
+  - `hidehowtoplay:` (0x420C) hace setHidden:1 sobre _aTextView (0x8FF34),
+    setHidden:0 sobre _menu_button7 (0x8FF30), removeTarget/addTarget
+    `closemenu:` para controlEvents 0x40 y setTitle:nil forState:0.
+  - `setup_buttons` crea _menu_button7 con rect {x=−208, y=480, w=630, h=60}
+    (rama alternativa {347,480,630,60} cuando [r4]==2).
+- Comando: `IOS_HOOK_DIR=400FC4 IOS_HOOK_LEN=4 ./build/ipaejecutar
+  web/ipa-ref/mm3freeipad.ipa 17000000`
+- Salida: `HOOK paso=15174753 pc=0x7015C dir=0x400FC4 ancho=4 valor=0xC3000000`
+  … `HOOKFIN vistos=18`
+- Verificación: gates CDP/engine-check verdes; captura cdp-check leída.
+- Estado: ABIERTO. Siguiente vía concreta: el botón 7 existe en el rect de la
+  prueba y ya se tocó ahí sin efecto; comprobar con BREAK en 0x420C si
+  hidehowtoplay: llega a ejecutarse en la bienvenida y, si no, qué estado del
+  menú (menu_handler) lo invoca.

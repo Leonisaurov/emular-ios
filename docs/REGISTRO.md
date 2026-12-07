@@ -14214,3 +14214,13 @@
   stepSimulation=0 durante la pausa (_paused=1).
 - No es sueño de Bullet: es la pausa del juego. Siguiente vía: entender el
   estado _paused, que no se pudo instrumentar con el hook.
+
+### 2026-12-12 04:00: _paused pasa a 1 a 16,55M y congela la bola
+- Hook de lecturas con valor sobre 0x8FE94: paso 200 (init) valor 0; a
+  16.550.000+ valor 1, leído en pc=0x6FAFE. Vuelve a 0 después de 20 M (a
+  30 M level_handler corre).
+- El hook de escrituras sigue sin observar la escritura (vistos=0) aunque el
+  valor cambia: limitación sin resolver.
+- Durante la pausa la posición de la bola se congela (stepSimulation=0)
+  conservando su velocidad.
+- Estado: ABIERTO.

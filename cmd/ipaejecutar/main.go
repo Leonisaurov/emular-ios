@@ -1072,6 +1072,9 @@ func main() {
 				for k := uint32(0xC0); k < 0x100; k += 4 {
 					fmt.Printf(" +0x%X=%08X", k, m.Memoria.Leer32(cuerpo+k))
 				}
+				if forma := m.Memoria.Leer32(cuerpo + 0xC0); forma != 0 {
+					fmt.Printf(" forma=0x%X vtable=0x%X", forma, m.Memoria.Leer32(forma))
+				}
 				fmt.Printf(" uso=%d padx=%v pady=%v padv=%v padt=%v turn=%v vela=%v",
 					m.Memoria.Leer32(0x8FF10),
 					f(0x90184), f(0x90188), f(0x9018C), f(0x90190),

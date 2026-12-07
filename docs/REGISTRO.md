@@ -15480,3 +15480,23 @@
 - Estado: ABIERTO. Siguiente vía: revisar la fricción/manifold de la bola
   para que ruede (w_xy≠0) en vez de deslizar con guiñada; luego repetir este
   A/B.
+
+### 2026-12-09 07:00: la forma de la bola es btBoxShape y el contacto son sus 4 esquinas
+- Objetivo: revisar el contacto bola-suelo para explicar w_xy≈0.
+- Hecho y medido:
+  - Forma de colisión: `forma=0x3F48D0 vtable=0x7F7F8` → `__ZTV10btBoxShape+0x8`.
+    Es una caja de verdad, no un error del HLE.
+  - Manifold bola-suelo (b0=0x406880, b1=0x40AE30): 4 puntos (n=0..3),
+    normal (0,0,−1), dist −0,106, puntos locales de la bola (±2,148, ±2,148,
+    −2,148): las 4 esquinas de la cara inferior.
+  - Consecuencia: la fricción de una cara plana sólo genera guiñada (w_z);
+    w_xy queda ≈0, y el control normaliza por w_xy, así que la gravedad
+    calculada sale 0 por mucho que el regulador cambie de signo.
+  - Masa inversa del cuerpo = 1,0 (cuerpo+0x150, 0x3F800000);
+    `integrateVelocities` hace v += masa_inversa × fuerza.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_RELOJ_CUADROS=1 IOS_WELCOME=1 IOS_DUMP_MANIFOLD=1 IOS_MAN_FILTRO=0x40AE30 IOS_BOLA_TRACE=8000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 60000000`
+- Salida: `MAN paso=42502186 ... b0=0x406880 b1=0x40AE30 n=0 dist=-0.106256485 nrm=-0,-0,-1 pB=-2.1480021,-2.1480012,-2.1480002 ...`; `BXTACT ... forma=0x3F48D0 vtable=0x7F7F8`.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Siguiente vía: comprobar la fricción combinada del manifold
+  y los impulsos laterales; si el suelo agarra, la caja debería volcar y dar
+  w_xy.

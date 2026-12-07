@@ -1111,11 +1111,13 @@ func main() {
 			if ventana != 0 {
 				dt = f(ventana + 0x30)
 			}
-			fmt.Printf("FRM paso=%d frm=%v ema=%v target_fps=%v ventana=0x%X dt=%v\n", i,
+			fmt.Printf("FRM paso=%d pc=0x%X frm=%v ema=%v target_fps=%v ventana=0x%X dt=%v factor_d10=%v,%v d6=%v,%v\n", i, pc,
 				math.Float32frombits(m.CPU.VF[14]), math.Float32frombits(m.CPU.VF[12]),
-				f(0x8FE98), ventana, dt)
+				f(0x8FE98), ventana, dt,
+				math.Float32frombits(m.CPU.VF[20]), math.Float32frombits(m.CPU.VF[21]),
+				math.Float32frombits(m.CPU.VF[12]), math.Float32frombits(m.CPU.VF[13]))
 		}
-		if amortActivo && (pc == 0x6C9C0 || pc == 0x6C9C8) && amortVistos < 24 {
+		if amortActivo && (pc&^1 == 0x6C9C0 || pc&^1 == 0x6C9C8 || pc&^1 == 0x6C9E4 || pc&^1 == 0x6C9EC) && amortVistos < 24 {
 			amortVistos++
 			got := m.Memoria.Leer32(0x71068)
 			nombre := ""

@@ -13876,3 +13876,17 @@
   un SVC); la app no lee el objeto en 20 M.
 - Estado: ABIERTO; la siguiente vía es identificar qué código HLE vuelca el
   objeto y por qué el getter nativo no aparece en las lecturas.
+
+### 2026-12-11 04:20: el evento se inicia pero el handler no ejecuta ningún mensaje
+- Con IOS_DUMP_MSG en la ventana del primer evento (314400-314700) sólo
+  aparecen `presentRenderbuffer:` (314498) y `render` (314514); **ningún**
+  mensaje del handler `accelerometer:didAccelerate:`.
+- iniciarEvento4 fija R[15] = imp (0x4D85) y devuelve true (el contador sube),
+  pero no se observa la ejecución en 0x4D85 ni en paridades vecinas, ni sus
+  x/y/z.
+- Conclusión: el evento se encola pero su PC no llega a ejecutarse (o lo
+  sobrescribe el flujo del llamador). Es un problema del mecanismo de eventos,
+  no de los ivars de UIAcceleration. Siguiente vía: trazar con IOS_DEBUG_MARCO
+  la entrada del evento y el valor de R15 en los pasos inmediatamente
+  posteriores.
+- Estado: ABIERTO.

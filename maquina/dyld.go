@@ -1256,7 +1256,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 					// la build v1.3. La build iPad pasa su ortho real
 					// (0,768,0,1024) y reescribirla desplazaba toda su UI fuera
 					// de pantalla (medido: quad de bienvenida en x −920..104).
-					esIPad := m.Memoria.Leer32(0x81B44) == 0x819A0 && m.Memoria.Leer32(0x82094) == 0x24
+					esIPad := m.buildIPad()
 					if !esIPad && (der != 320 || arr != 480) {
 						ancho2D := der
 						izq = -ancho2D / 4
@@ -1639,7 +1639,7 @@ func (m *Maquina) DespacharTemporizadoresApp() bool {
 	// IOS_TIMERES=0 corre hasta el final). Es una limitación abierta, no
 	// una excusa: la vía siguiente es corregir el protocolo de continuación
 	// del run loop v1.3.
-	if m.Memoria.Leer32(0x81B44) != 0x819A0 || m.Memoria.Leer32(0x82094) != 0x24 {
+	if !m.buildIPad() {
 		return false
 	}
 	// Nunca se anida un temporizador dentro de otro evento: el callback debe

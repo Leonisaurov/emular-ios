@@ -1775,6 +1775,13 @@ func (m *Maquina) InstantaneaJSON() (string, error) {
 	return string(datos), nil
 }
 
+// buildIPad detecta la build iPad por sus firmas de imagen (tabla de clases y
+// de stubs), las mismas que usa CuerpoBola para no leer globals de la v1.3.
+func (m *Maquina) buildIPad() bool {
+	return m.Memoria != nil && m.Memoria.Tamano() > 0x82098 &&
+		m.Memoria.Leer32(0x81B44) == 0x819A0 && m.Memoria.Leer32(0x82094) == 0x24
+}
+
 // CuerpoBola localiza la bola del nivel actual. Las direcciones del heap no se
 // pueden fijar: cuántas imágenes decodifique la app cambia cuánta memoria
 // asigna antes de crear los objetos, y con ello todas las direcciones. La bola
@@ -1797,7 +1804,7 @@ func (m *Maquina) CuerpoBola() (objeto, loc, cuerpo uint32, ok bool) {
 	s := m.Memoria.Leer32(0xBDBD0)
 	// La build iPad publica _sio2 en otra dirección; usar la de la v1.3
 	// dejaba la bola sin localizar (loc=0) aunque el nivel estuviera cargado.
-	esIPad := m.Memoria.Leer32(0x81B44) == 0x819A0 && m.Memoria.Leer32(0x82094) == 0x24
+	esIPad := m.buildIPad()
 	if esIPad {
 		s = m.Memoria.Leer32(0x8FE8C)
 	}

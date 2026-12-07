@@ -14671,3 +14671,27 @@
 - Estado: ABIERTO. Siguiente vía: encontrar el estado que habilita el control
   (el regulador no se aplica a la velocidad) o la condición del hit test de
   `_touch_WIDGET` que abre el menú de forma persistente.
+
+### 2026-12-07 23:00: el impulso de control de la bola sale exactamente cero; el dt de la app es 0,7 s
+- Objetivo: por qué `regulated_vel_accel` no llega a mover la bola.
+- Hecho y medido:
+  - Cadena: 0x6C51E lee el regulador en d5; 0x6C522 lo multiplica por d7; el
+    resultado se acota contra los límites de 0x911AC/0x911B0 (0x6C540-0x6C56C)
+    y 0x6C574 recarga d7 con la velocidad del cuerpo. Después 0x6C858-0x6C97E
+    normaliza la velocidad angular y llama a un IMP que aplica un impulso
+    (0x2EA50, escala por 1/masa y actualiza velocidad lineal y angular).
+  - En la ejecución real el impulso vale (0,0,0): s8 y s14 son 0 en 0x6C97E.
+    La normalización divide por |w|² (0x6C8B6) y la velocidad angular de la
+    bola es ~4e-5 (casi nula), así que el resultado degenera a cero.
+  - dt medido con IOS_DUMP_AMORT en 0x6C9C0: `dt=0.7` s por cuadro frente al
+    objetivo de la app `target_fps=0.02`, con `frm` creciendo 8,75→16,17.
+  - Experimento: acotar dt a 0,05 en el swap (solo iPad) reproduce el ritmo
+    fiel (la bola sigue cayendo a 22M en vez de reposar), sin beneficio de
+    control demostrado; se revirtió para no degradar la velocidad.
+- Comando: `env IOS_WELCOME=1 IOS_DUMP_AMORT=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: `FRM paso=16575748 frm=14.6875 ema=0.29375 target_fps=0.02 ventana=0x141AD0 dt=0.7`
+- Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok.
+- Estado: ABIERTO. Siguiente vía: explicar por qué la velocidad angular de la
+  bola queda casi nula al rodar (si el sólido rueda, w=v/r) antes de tocar el
+  normalizador; o comprobar si el impulso cero es el comportamiento real del
+  juego sin un toque/calibración previos.

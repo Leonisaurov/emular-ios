@@ -143,6 +143,7 @@ var (
 	pasoDesde        uint64
 	pasoHasta        uint64
 	pasoVistos       int
+	enSondaLectura   bool
 	roturasVistas    int
 	paresVistos      int
 	colisionesVistas int
@@ -609,7 +610,9 @@ func main() {
 			if dir+ancho <= leerDir || dir >= leerDir+leerLen || leerVistos >= 400 {
 				return
 			}
+			enSondaLectura = true
 			b := m.Memoria.Rango(dir, ancho)
+			enSondaLectura = false
 			var valor uint32
 			for k := len(b) - 1; k >= 0; k-- {
 				valor = valor<<8 | uint32(b[k])
@@ -629,7 +632,7 @@ func main() {
 		// única escritura posible que el hook de Escribir* no vería. Se
 		// filtran las de 4 bytes del propio hook de lecturas.
 		m.Memoria.AlRango = func(dir, n uint32) {
-			if n <= 8 || dir > leerDir || leerDir >= dir+n {
+			if enSondaLectura || dir > leerDir || leerDir >= dir+n {
 				return
 			}
 			fmt.Printf("RANGO pc=0x%X dir=0x%X n=%d\n", m.Registros.R[15], dir, n)

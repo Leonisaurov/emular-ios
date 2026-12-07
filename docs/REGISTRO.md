@@ -14298,3 +14298,14 @@
   ni de vistas Rango la explica. Las explicaciones restantes exigen revisar la
   sonda de volcado o un camino de escritura fuera del modelo actual.
 - Estado: ABIERTO.
+
+### 2026-12-12 10:00: control del volcado y última rendija de Rango cerrada
+- Control: MEM_TRACE sobre 0x8FF00 muestra 0x72BEC hasta 300k y 0x75B44 a
+  400k (la escritura conocida del paso 313115): el volcado es fiable.
+- AlRango refinado (excluye sólo las vistas del propio hook de lecturas, sin
+  filtro de tamaño): ninguna vista solapa 0x8FE94 en 20 M.
+- Conclusión: la contradicción de _paused queda cerrada a todos los caminos
+  conocidos; sólo resta una vista adquirida antes de instalar el hook (imposible
+  tras Reiniciar, que reemplaza la memoria) o un fallo de modelo no
+  identificado.
+- Estado: ABIERTO.

@@ -14287,3 +14287,14 @@
   cambio; el mapeo de símbolo es correcto.
 - Siguiente vía: traza por paso de la ventana 16.551.000-16.552.000 y revisar
   los stores de ese código.
+
+### 2026-12-12 09:00: en la ventana exacta tampoco hay store a 0x8FE94
+- IOS_STEP_RANGE (sonda nueva por rango de pasos con pc, op, desensamblado y
+  registros base) sobre 16.551.000-16.552.000: 1001 pasos, 35 stores
+  ejecutados, y ninguno con base 0x8FE8C y offset 8 (que sería 0x8FE94).
+- El volcado periódico (Leer32 directo) muestra 0 en 16.551.000 y 1 en
+  16.552.000.
+- Es una contradicción abierta: ninguna escritura del CPU, del HLE hookeado
+  ni de vistas Rango la explica. Las explicaciones restantes exigen revisar la
+  sonda de volcado o un camino de escritura fuera del modelo actual.
+- Estado: ABIERTO.

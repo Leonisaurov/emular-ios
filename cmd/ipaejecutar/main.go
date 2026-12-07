@@ -140,6 +140,9 @@ var (
 	memLen           uint32 = 16
 	memCada          int
 	pasoRotura       uint64
+	pasoDesde        uint64
+	pasoHasta        uint64
+	pasoVistos       int
 	roturasVistas    int
 	paresVistos      int
 	colisionesVistas int
@@ -350,6 +353,12 @@ func init() {
 	if s := os.Getenv("IOS_BREAK_RANGE_CAP"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
 			rangoCap = n
+		}
+	}
+	if s := os.Getenv("IOS_STEP_RANGE"); s != "" {
+		var desde, hasta uint64
+		if _, err := fmt.Sscanf(s, "%d:%d", &desde, &hasta); err == nil {
+			pasoDesde, pasoHasta = desde, hasta
 		}
 	}
 	if s := os.Getenv("IOS_BREAK_STEP"); s != "" {
@@ -642,6 +651,13 @@ func main() {
 	}
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
+		if pasoDesde != 0 && uint64(i) >= pasoDesde && uint64(i) <= pasoHasta && pasoVistos < 1500 {
+			pasoVistos++
+			fmt.Printf("PASO %d pc=0x%X op=0x%X %s r0=0x%X r1=0x%X r2=0x%X r3=0x%X r4=0x%X r5=0x%X r10=0x%X\n",
+				i, pc, m.Memoria.Leer32(pc), cpu.Desensamblar(m.Memoria.Leer32(pc), m.CPU.Thumb),
+				m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3],
+				m.Registros.R[4], m.Registros.R[5], m.Registros.R[10])
+		}
 		if pasoRotura != 0 && uint64(i) == pasoRotura {
 			fmt.Printf("PASOROTURA paso=%d pc=0x%X thumb=%v r0=0x%X r1=0x%X r2=0x%X r3=0x%X lr=0x%X sp=0x%X palabras=%08X %08X %08X %08X\n",
 				i, pc, m.CPU.Thumb, m.Registros.R[0], m.Registros.R[1], m.Registros.R[2],

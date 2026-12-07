@@ -13342,3 +13342,20 @@
   no se justifica todavía como defecto.
 - Estado: ABIERTO; siguiente vía: entregar la inclinación por el camino que usa
   la UI web (sin corromper el estado) y repetir la comprobación de puerta.
+
+### 2026-12-10 01:40: con el reloj fiel la comprobación de puerta ni se ejecuta
+- Objetivo: entregar la inclinación por el camino de la UI web y repetir la
+  comprobación de puerta.
+- Medido antes de inclinar (150 M pasos, IOS_STEPS_PER_MS=42000):
+  `door_handler` 344 veces, pero `0x6C012` **0** veces (con el reloj
+  acelerado sí se alcanzaba). En 0x6AFE2 el código hace `cbz` sobre
+  `[r4+0x24]`: con el reloj fiel ese campo vale 0 y se salta toda la
+  comprobación de proximidad.
+- La UI web (`inclinar`) sólo fija `AcelX/AcelY` y `GiroX/GiroY` (el arnés
+  ya los expone con IOS_ACEL/IOS_GIRO), pero inclinar no sirve de nada si la
+  comprobación se salta.
+- Conclusión: la escala fiel no mejora el llegar a una puerta; la acelerada
+  al menos ejecuta la comprobación (X llega a pasar, Y no). Se mantiene la
+  escala acelerada por defecto.
+- Estado: ABIERTO; la vía siguiente es identificar el objeto `r4` y quién
+  escribe `+0x24`, no la inclinación.

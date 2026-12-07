@@ -1671,8 +1671,11 @@ func (m *Maquina) iniciarEvento4(imp uint32, r0, r1, r2, r3 uint32, preserva boo
 // DispararAccion envía un selector propio del delegate por el ciclo UIKit
 // normal (sin anidamiento), con el delegate real como receptor.
 func (m *Maquina) DispararAccion(selector string) error {
-	if !m.HLE.UIActiva || m.EventoActivo {
+	if !m.HLE.UIActiva {
 		return nil
+	}
+	if m.EventoActivo && !acelAnidado && !touchAnidado {
+		return fmt.Errorf("evento en curso: %q no despachado", selector)
 	}
 	imp := m.HLE.Metodos[m.HLE.Delegate][selector]
 	if imp == 0 {

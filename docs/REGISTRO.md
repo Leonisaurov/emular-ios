@@ -14467,3 +14467,31 @@
   `node scripts/cdp-check.mjs` ok.
 - Estado: HECHO el arreglo del pipeline de toques; la dirección de la bola por
   toque sigue ABIERTA (el motor no la usa en las posiciones probadas).
+
+### 2026-12-07 08:05: la bola sólo rueda tras la carga; el botón de menú sigue oculto
+- Objetivo: aprovechar el pipeline de toques ya arreglado para habilitar el
+  menú/touchpad de la app.
+- Hecho y medido:
+  - `_level_loaded` (0x8FEC0) pasa de 0 a 1 entre 16 M y 22 M.
+  - Toque en la esquina (40,35) cada 2 M con IOS_TOUCH_NESTED: el recorrido
+    llega a 0x6E2B6 (x<80, y<70 y level_loaded==1 se cumplen) pero en
+    0x6E2BE `bgt` no se toma: s14 = [[[_touch_WIDGET]+0x40]+8]+4 <= 0, o sea
+    el widget táctil está oculto. Sin él no hay menú ni touchpad.
+  - `DispararAccion` no hacía nada (nil) si `EventoActivo`; el arnés imprimía
+    «ACCION enviada». Ahora devuelve error explícito. Intentar anidar la
+    acción (IOS_TOUCH_NESTED) también se rechaza: al profundizar, iniciarEvento
+    no permite otro marco (pilaMarcos>0). La acción no puede ejecutarse por
+    esta vía.
+  - Trayectoria de la bola con IOS_WELCOME=1 (cuerpo+0x34, cada 1 M): congelada
+    hasta 16 M (la carga aún no ha terminado), luego rueda de
+    (0,015, 0, 16,5) a (2,266, 0, 7,36) y queda en reposo hacia 21 M. Nunca se
+    acerca a las puertas (x≈137).
+- Comando: `IOS_WELCOME=1 IOS_MEM_TRACE=40AE64:C:1000000 ./build/ipaejecutar
+  web/ipa-ref/mm3freeipad.ipa 30000000`
+- Salida: `paso=16000000 pos=3C6EEA66 00000000 4183FFE4` … `paso=21000000
+  pos=401101B9 BC96636C 40E7E6CC` … `paso=29000000 pos=40110061 BC972DC2
+  40EB8512`
+- Verificación: `go test -p 1 ./...` ok; gates CDP y engine-check verdes.
+- Estado: ABIERTO. Siguiente vía concreta: hacer visible el widget táctil por
+  la ruta de la app (menú/touchpad) o localizar quién pone a 0 el campo
+  s14 de _touch_WIDGET, en vez de forzar globales.

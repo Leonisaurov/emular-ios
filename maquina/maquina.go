@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -575,7 +576,12 @@ func baseHeap(imagen *loader.Imagen, tamano uint32) uint32 {
 // evento termina llevando el control al punto de salida de la app.
 func (m *Maquina) FinalizarEvento() {
 	if rastreoEventoRestante > 0 {
-		fmt.Printf("EVFIN paso=%d lr=0x%X pc=0x%X palabra=0x%08X\n", m.Pasos, m.Registros.R[14], m.Registros.R[15], m.Memoria.Leer32(m.Registros.R[15]&^1))
+		desde := "?"
+		if _, archivo, linea, ok := runtime.Caller(1); ok {
+			desde = fmt.Sprintf("%s:%d", archivo, linea)
+		}
+		fmt.Printf("EVFIN paso=%d lr=0x%X pc=0x%X desde=%s\n",
+			m.Pasos, m.Registros.R[14], m.Registros.R[15], desde)
 	}
 	if !m.EventoActivo {
 		return

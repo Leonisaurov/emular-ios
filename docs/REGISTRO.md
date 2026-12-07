@@ -14423,3 +14423,13 @@
   el receptor debería devolver un booleano. Con [0x81B54]=0 el resultado es
   nil.
 - Estado: ABIERTO.
+
+### 2026-12-12 21:00: la pausa era la pantalla de bienvenida (resuelto)
+- MEM_TRACE con IOS_WELCOME=1: _paused permanece 0 de 0 a 19 M (antes, sin el
+  flag, pasaba a 1 a 16,55 M).
+- La rama 0x6F9C4 hace integerForKey:@"showed_welcome" y salta la pausa si
+  vale 1; el HLE ya devuelve ese valor con IOS_WELCOME=1.
+- Por tanto las corridas de referencia (con WELCOME=1) no están pausadas y la
+  bola integra; las conclusiones de «pausa terminal» eran de corridas sin el
+  flag.
+- Estado: RESUELTO.

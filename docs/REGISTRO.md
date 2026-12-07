@@ -15560,3 +15560,21 @@
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: HECHO que la inclinación mueve la bola en juego con w_xy≠0. ABIERTO:
   el hit-test que escriba Q y el resto de frentes.
+
+### 2026-12-09 11:00: Q es una fila de la matriz del widget, no una salida del hit-test
+- Objetivo: localizar la tabla real de widgets y el código que actualiza Q.
+- Hecho y medido:
+  - Todas las referencias a _touch_WIDGET en el texto: 0x6E354 (función del
+    pad), 0x6F02C/0x6F348/0x6FB88 (bind/render) y 0x7027C (init).
+  - `sio2TransformBindMatrix` (0x6A2E8) consume P+0/P+4/P+8 como filas de
+    matriz para llamadas GL; no escribe Q. El init fija Q=(−128,−128) y el
+    watch dinámico con toques no vio ninguna escritura posterior.
+  - Conclusión: Q no es una salida del hit-test; es una fila de la matriz del
+    widget, constante mientras lo sea el transform del HUD. La vía real de
+    entrada es el vector de toque (0x141B90), que ya controla el pad y la bola
+    al tocar (470,163): vela=−0,55 turn=0,64 y BOLA v 63,9→104,4.
+- Comando: `go run ./cmd/des web/ipa-ref/mm3freeipad.ipa 0x6A2E8 0x6A380 2 thumb detalle`
+- Salida: `0x0006A332 ldr r3, [r4, +0x8] ... blx` (consumo de filas de matriz).
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: HECHO que no falta ningún hit-test que escriba Q. ABIERTO: la
+  posición visible del HUD y los frentes de reloj por defecto, menú y tilt fiel.

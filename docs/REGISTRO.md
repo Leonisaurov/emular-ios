@@ -14156,3 +14156,16 @@
 - Conclusión: el regulador de velocidad recorta la entrada a los mismos
   límites, así que la inclinación queda neutralizada en este estado y no es
   una vía para dirigir la bola.
+
+### 2026-12-11 23:00: la referencia por histograma de la v1.3 está obsoleta; ahora dibuja una escena real
+- Documentado el 2026-12-07 (30 M, v1.3): `FBRESUMEN total=153600
+  distintos=399 top=98.3% bordes=0.014`, `CUADRO llamadas=1 triangulos=12`
+  (sólo HUD, 320x480).
+- Medido hoy (mismo IPA y comando, 30 M): `FBRESUMEN total=88426
+  distintos=13169 top=0.3% bordes=0.698`, `CUADRO llamadas=66 triangulos=110`,
+  `framebuffer pixeles=88426 trama=0x71A1069E8A5691CB` (viewport 358x247).
+- Interpretación: la v1.3 ya no dibuja sólo el HUD; con las correcciones de
+  esta temporada dibuja una escena rica (13k colores, 70 % de bordes). La
+  referencia antigua por histograma ya no sirve: la actual es esta.
+- Estado: HECHO el nuevo auto-oráculo; el hash antiguo `0x929D18E4F0C0285`
+  sigue sin poder validarse.

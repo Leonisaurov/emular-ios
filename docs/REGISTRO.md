@@ -13671,3 +13671,13 @@
   la bola solo rueda por pendientes, y su trayectoria horizontal pasa por x≈137
   con y≈−3,7 mientras las puertas están en y=37 y y=−80.
 - Estado: HECHO el diagnóstico de la cadena de inclinación.
+
+### 2026-12-10 18:00: el par en el límite de física tampoco se aplica
+- Objetivo: aplicar el par en un marco seguro.
+- Medido con el impulso restringido a la entrada de sio2PhysicRender
+  (0x36D38), 32 M pasos, IOS_GIRO=0,0.02: `torquesGyro=0` y trayectoria
+  idéntica a la referencia (194,51169,−5,647522,−15,112114 al final).
+- Junto a las mediciones anteriores (dentro del evento desvía la ruta; fuera
+  del evento nunca se aplica) se concluye que el par del giroscopio no puede
+  aplicarse de forma útil sin cambiar el estado del juego.
+- Estado: ABIERTO.

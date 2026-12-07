@@ -574,6 +574,9 @@ func baseHeap(imagen *loader.Imagen, tamano uint32) uint32 {
 // Se usa tanto desde SvcEventoFin como desde el bucle cuando el callback del
 // evento termina llevando el control al punto de salida de la app.
 func (m *Maquina) FinalizarEvento() {
+	if rastreoEventoRestante > 0 {
+		fmt.Printf("EVFIN paso=%d lr=0x%X pc=0x%X palabra=0x%08X\n", m.Pasos, m.Registros.R[14], m.Registros.R[15], m.Memoria.Leer32(m.Registros.R[15]&^1))
+	}
 	if !m.EventoActivo {
 		return
 	}

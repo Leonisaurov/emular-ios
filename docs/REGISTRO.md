@@ -13970,3 +13970,13 @@
 - Siguiente vía: que FinalizarEvento cierre el evento identificado en el
   momento del `svc fin` (guarda de generación capturada al entrar en
   atenderSVC), no el más reciente.
+
+### 2026-12-11 09:40: FinalizarEvento se invoca con el PC del handler y el LR del stub
+- Sonda nueva EVFIN en FinalizarEvento: paso 314504, `lr=0x41317A0` (stub de
+  retorno del evento), `pc=0x4D85`, y la palabra en 0x4D84 es `0xAF02B5B0`
+  (push; código real del handler).
+- Es decir: el cierre ocurre justo después de EVARM, con el PC del handler y
+  el LR del stub, pero sin que se haya ejecutado un `svc` en 0x4D84. Indica
+  una re-entrada del cierre desde la propia cadena de despacho.
+- Vía pendiente: instrumentar quién llama a DespacharEventoUI dentro de
+  atenderSVC (o quién invoca FinalizarEvento en la cadena de despacho).

@@ -127,7 +127,13 @@ type EstadoHLE struct {
 	Temporizadores []TemporizadorApp
 	// Botones UIKit modelados: instancia -> rectángulo, visibilidad, título y
 	// target/action con los que se despacha un toque como hace UIControl.
-	Botones  map[uint32]*BotonUI
+	Botones map[uint32]*BotonUI
+	// UIAlertView modelada: delegado y títulos de sus botones (cancelar
+	// primero) para poder entregar alertView:clickedButtonAtIndex:.
+	Alerta *AlertaUI
+	// Tags de los objetos UIKit modelados (UIControl/UIAlertView leen tag
+	// para decidir qué acción ejecutar).
+	Tags     map[uint32]uint32
 	Llamadas map[string]int
 	Archivos map[uint32]*archivoHLE // FILE* simulados sobre recursos del bundle
 
@@ -178,6 +184,15 @@ type BotonUI struct {
 	Titulo            uint32
 }
 
+// AlertaUI es una UIAlertView sintética: su delegado recibe el clic de botón
+// con alertView:clickedButtonAtIndex: como en UIKit.
+type AlertaUI struct {
+	Objeto   uint32
+	Delegado uint32
+	Titulos  []uint32 // punteros a las cadenas; el 0 es cancelButtonTitle
+	Visible  bool
+}
+
 // selectorValido indica si la cadena parece un selector de ObjC (texto
 // imprimible corto), para distinguir r1=_cmd de r1=self en métodos sret.
 func selectorValido(s string) bool {
@@ -225,6 +240,7 @@ func nuevoEstadoHLE() EstadoHLE {
 		},
 		Llamadas:        make(map[string]int),
 		Botones:         make(map[uint32]*BotonUI),
+		Tags:            make(map[uint32]uint32),
 		triVistas:       make(map[claveTriangulo]uint32, 1024),
 		triSpans:        make(map[claveTriangulo][]uint32, 512),
 		spanPresupuesto: 1 << 20,

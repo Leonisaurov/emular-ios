@@ -14907,3 +14907,31 @@
 - Estado: HECHO el tipo de proxy (caja por diseño). ABIERTO el control: el
   impulso lineal de 0x6C97E sigue saliendo cero, y la calibración depende de
   una UIAlertView cuyos botones el HLE aún no modela.
+
+### 2026-12-08 04:00: calibrate() arranca desde la UIAlertView y desbloquea la respuesta al tilt
+- Objetivo: modelar los botones de la UIAlertView para disparar `calibrate()`
+  desde `calibclick:`.
+- Hecho y medido:
+  - `AlertaUI` en el HLE (objeto, delegado, títulos de botón y visibilidad):
+    `initWithTitle:message:delegate:cancelButtonTitle:otherButtonTitles:`
+    (cancelar primero y varargs terminados en NULL), `show`,
+    `buttonTitleAtIndex:`.
+  - ivar `tag` modelado por objeto (`EstadoHLE.Tags` con `setTag:`/`tag`): el
+    delegado compara `[alert tag]` con 5/7/4/2 y con 2 llama a `calibrate()`.
+  - Valores de NSString en el HLE (`intValue`/`integerValue`/
+    `isEqualToString:`): los strings sintéticos llevan cabecera "NSKE" y los
+    constantes de la app {isa, flags, chars, length}.
+  - `IOS_ALERTA_CLICK=indice:paso` deja pendiente el clic y se entrega en el
+    hueco del run loop (mismo punto que los temporizadores).
+  - Resultado: `in_calibrate=1` al final y, con calibración iniciada, las
+    trayectorias de la bola con ±0,6,±0,3 ya DIFIEREN (reposo x=2,2393517
+    frente a 2,224974; y −0,0118 frente a −0,0099). Antes eran idénticas bit a
+    bit.
+- Comando: `env IOS_ALERTA_CLICK=0:16600000 IOS_DUMP_ALERTA=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: `ALERTACREADA paso=16553065 obj=0x40B1E18 delegado=0x40B17C8 titulos=1`; `LISTA ... in_calibrate=1`.
+- Verificación: `go test -p 1 ./...` ok; `engine-check` ok; `cdp-web-check` ok;
+  `cdp-check` ok.
+- Estado: HECHO el disparo de la calibración y HECHO que el tilt afecta a la
+  bola tras iniciarla. ABIERTO: la calibración queda en 1 de 12 (necesita la
+  secuencia de orientaciones) y el efecto del tilt es aún pequeño (Δx≈0,014);
+  el impulso lineal de 0x6C97E sigue saliendo cero.

@@ -277,6 +277,8 @@ type Maquina struct {
 	TocX, TocY       float32 // coordenadas del toque UIKit entregado por la UI
 	metaAuto         bool    // entregar la ruta nativa de meta cuando el reloj de nivel está activo
 	metaHecha        bool
+	alertaClicPend   bool // clic de UIAlertView pendiente de hueco del run loop
+	alertaClicIndice uint32
 
 	diagDe90, diagDed4, diagDed8, diagDedc          uint32
 	diagDe90Val, diagDed4R2, diagDed4R3, diagDed4R4 uint32

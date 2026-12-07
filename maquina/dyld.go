@@ -748,6 +748,67 @@ func (m *Maquina) Llamar(simbolo string) error {
 				boton.Oculto = m.Registros.R[2] != 0
 			}
 			m.Registros.R[0] = receptor
+		case "setTag:":
+			m.HLE.Tags[receptor] = m.Registros.R[2]
+			m.Registros.R[0] = receptor
+		case "tag":
+			m.Registros.R[0] = m.HLE.Tags[receptor]
+		case "initWithTitle:message:delegate:cancelButtonTitle:otherButtonTitles:":
+			// UIAlertView: se guardan el delegado y los títulos de botón
+			// (cancelar primero y luego los varargs, terminados en NULL).
+			objeto := m.HLE.SiguienteObj
+			m.HLE.SiguienteObj += 4
+			m.HLE.Instancias[objeto] = "UIAlertView"
+			alerta := &AlertaUI{Objeto: objeto}
+			sp := m.Registros.R[13]
+			alerta.Delegado = m.Memoria.Leer32(sp)
+			if titulo := m.Memoria.Leer32(sp + 4); titulo != 0 {
+				alerta.Titulos = append(alerta.Titulos, titulo)
+			}
+			for k := uint32(8); k < 0x40; k += 4 {
+				titulo := m.Memoria.Leer32(sp + k)
+				if titulo == 0 {
+					break
+				}
+				alerta.Titulos = append(alerta.Titulos, titulo)
+			}
+			m.HLE.Alerta = alerta
+			if os.Getenv("IOS_DUMP_ALERTA") != "" {
+				fmt.Fprintf(os.Stderr, "ALERTACREADA paso=%d obj=0x%X delegado=0x%X titulos=%d\n",
+					m.Pasos, objeto, alerta.Delegado, len(alerta.Titulos))
+			}
+			m.Registros.R[0] = objeto
+		case "show":
+			if alerta := m.HLE.Alerta; alerta != nil && receptor == alerta.Objeto {
+				alerta.Visible = true
+			}
+			m.Registros.R[0] = receptor
+		case "buttonTitleAtIndex:":
+			if alerta := m.HLE.Alerta; alerta != nil && receptor == alerta.Objeto {
+				if indice := m.Registros.R[2]; int(indice) < len(alerta.Titulos) {
+					m.Registros.R[0] = alerta.Titulos[indice]
+				} else {
+					m.Registros.R[0] = 0
+				}
+			}
+		case "intValue", "integerValue":
+			if texto, ok := m.hleTextoNSString(receptor); ok {
+				m.Registros.R[0] = 0
+				if n, err := strconv.Atoi(strings.TrimSpace(texto)); err == nil {
+					m.Registros.R[0] = uint32(n)
+				}
+				if os.Getenv("IOS_DUMP_ALERTA") != "" {
+					fmt.Fprintf(os.Stderr, "INTVALUE paso=%d obj=0x%X texto=%q -> %d\n",
+						m.Pasos, receptor, texto, m.Registros.R[0])
+				}
+			}
+		case "isEqualToString:":
+			a, oka := m.hleTextoNSString(receptor)
+			b, okb := m.hleTextoNSString(m.Registros.R[2])
+			m.Registros.R[0] = 0
+			if oka && okb && a == b {
+				m.Registros.R[0] = 1
+			}
 		case "bounds", "frame":
 			// Getter de CGRect: se responde con el perfil de pantalla para que
 			// la app calcule un viewport real (en el iPad pedía 0×0). Un botón
@@ -1851,6 +1912,39 @@ func (m *Maquina) DispararAccion(selector string) error {
 	return nil
 }
 
+// DispararAlerta entrega el clic del botón indice de la UIAlertView modelada a
+// su delegado, como hace UIKit con alertView:clickedButtonAtIndex:.
+func (m *Maquina) DispararAlerta(indice uint32) error {
+	alerta := m.HLE.Alerta
+	if alerta == nil || !alerta.Visible {
+		return fmt.Errorf("sin alerta visible")
+	}
+	if m.EventoActivo && !acelAnidado && !touchAnidado {
+		return fmt.Errorf("evento en curso: clic de alerta no despachado")
+	}
+	clase := m.HLE.Instancias[alerta.Delegado]
+	if clase == "" {
+		clase = m.HLE.Clases[alerta.Delegado]
+	}
+	selector := "alertView:clickedButtonAtIndex:"
+	imp := m.HLE.Metodos[clase][selector]
+	if imp == 0 {
+		return fmt.Errorf("el delegado %s no implementa %s", clase, selector)
+	}
+	if !m.iniciarEvento4(imp, alerta.Delegado, m.direccionCadena(selector),
+		alerta.Objeto, indice, true) {
+		return fmt.Errorf("no se pudo despachar el clic de alerta")
+	}
+	return nil
+}
+
+// PedirClicAlerta deja pendiente el clic del botón indice; se entrega en el
+// siguiente hueco del run loop, igual que los temporizadores.
+func (m *Maquina) PedirClicAlerta(indice uint32) {
+	m.alertaClicPend = true
+	m.alertaClicIndice = indice
+}
+
 // iniciarEventoAcelerometro entrega el callback del acelerómetro si la app
 // registró el delegado. Devuelve false si no hay nada que entregar.
 func (m *Maquina) iniciarEventoAcelerometro() bool {
@@ -2084,6 +2178,12 @@ func (m *Maquina) DespacharEventoUI() bool {
 		if m.Registros.R[15] >= m.Memoria.Tamano()-0x100 {
 			if m.DespacharTemporizadoresApp() {
 				return true
+			}
+			if m.alertaClicPend {
+				m.alertaClicPend = false
+				if err := m.DispararAlerta(m.alertaClicIndice); err == nil {
+					return true
+				}
 			}
 			return m.despacharCuadro()
 		}
@@ -2372,4 +2472,35 @@ func (m *Maquina) leerCadena(dir uint32) string {
 		texto = append(texto, valor)
 	}
 	return string(texto)
+}
+
+// hleTextoNSString devuelve el texto de un NSString modelado por el HLE. Los
+// creados por stringWithUTF8String: llevan cabecera "NSKE" y los bytes en +8;
+// los constantes de la app son {isa, flags, chars, length}. Es lo que permite
+// que intValue/isEqualToString: vean el título real de un botón de alerta.
+func (m *Maquina) hleTextoNSString(objeto uint32) (string, bool) {
+	if objeto == 0 || uint64(objeto)+16 > uint64(m.Memoria.Tamano()) {
+		return "", false
+	}
+	if m.Memoria.Leer32(objeto) == 0x4E534B45 { // "NSKE"
+		var b []byte
+		for k := uint32(8); k < 0x108; k++ {
+			c := m.Memoria.Leer8(objeto + k)
+			if c == 0 {
+				break
+			}
+			b = append(b, c)
+		}
+		return string(b), true
+	}
+	chars := m.Memoria.Leer32(objeto + 8)
+	longitud := m.Memoria.Leer32(objeto + 12)
+	if chars == 0 || longitud > 256 || uint64(chars)+uint64(longitud) > uint64(m.Memoria.Tamano()) {
+		return "", false
+	}
+	var b []byte
+	for k := uint32(0); k < longitud; k++ {
+		b = append(b, m.Memoria.Leer8(chars+k))
+	}
+	return string(b), true
 }

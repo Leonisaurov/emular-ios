@@ -178,6 +178,10 @@ var (
 	contarCada       int = 1000000
 	cuentasPC        []int
 	touchVistos      int
+	verAlerta        = os.Getenv("IOS_DUMP_ALERTA") != ""
+	alertaClickPaso  uint64
+	alertaClickIdx   uint32
+	alertaHecha      bool
 	dirVigilada      uint32
 	valorVigilado    uint32
 	tocX, tocY       float32
@@ -313,6 +317,14 @@ func init() {
 		// Cuerpo (dirección hex) al que se acota el volcado de manifold.
 		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
 			manFiltro = uint32(v)
+		}
+	}
+	if s := os.Getenv("IOS_ALERTA_CLICK"); s != "" {
+		// "indice:paso" en decimal: clic del botón índice en ese paso.
+		var indice uint32
+		var paso uint64
+		if _, err := fmt.Sscanf(s, "%d:%d", &indice, &paso); err == nil {
+			alertaClickIdx, alertaClickPaso = indice, paso
 		}
 	}
 	if s := os.Getenv("IOS_WATCH_DINAMICA_OFF"); s != "" {
@@ -642,7 +654,7 @@ func main() {
 		dbgVf14 || dbgGuard || dbgNan || dbgXform || dbgMotion ||
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0
 	if hookVel {
 		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
 		// de pasos: explica impulsos como el repunte de 27,5 M.
@@ -1426,6 +1438,11 @@ func main() {
 				} else {
 					fmt.Printf("ACCION enviada=%s paso=%d\n", accion, i)
 				}
+			}
+			if alertaClickPaso != 0 && uint64(i) >= alertaClickPaso && !alertaHecha {
+				alertaHecha = true
+				m.PedirClicAlerta(alertaClickIdx)
+				fmt.Printf("ALERTA solicitado indice=%d paso=%d\n", alertaClickIdx, i)
 			}
 			if tocCada > 0 && i > 0 && i%tocCada == 0 {
 				if tocBegan && !tocBeganHecho {
@@ -2470,6 +2487,26 @@ func main() {
 			math.Float32frombits(m.Memoria.Leer32(loc+4)),
 			math.Float32frombits(m.Memoria.Leer32(loc+8)),
 			math.Float32frombits(m.Memoria.Leer32(cuerpo+0x130)))
+	}
+	if verAlerta {
+		if a := m.HLE.Alerta; a != nil {
+			leerTexto := func(dir uint32) string {
+				var b []byte
+				for k := uint32(0); k < 64; k++ {
+					c := m.Memoria.Leer8(dir + k)
+					if c == 0 {
+						break
+					}
+					b = append(b, c)
+				}
+				return string(b)
+			}
+			fmt.Printf("ALERTA obj=0x%X delegado=0x%X visible=%v botones=%d\n",
+				a.Objeto, a.Delegado, a.Visible, len(a.Titulos))
+			for k, t := range a.Titulos {
+				fmt.Printf("ALERTA boton[%d]=%q\n", k, leerTexto(t))
+			}
+		}
 	}
 	if manifoldActivo && len(cuerposMan) > 0 {
 		f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }

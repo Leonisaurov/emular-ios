@@ -14006,3 +14006,12 @@
 - Pendiente: con inclinación no se alcanzó 0x6C238 en 20 M; siguiente vía una
   corrida más larga o el hook de lecturas de ventana+0x14 para confirmar el
   valor que llega a update_physics.
+
+### 2026-12-11 12:00: con el handler activo no se alcanza 0x6C238 en 60M
+- Control sin handler y sin WELCOME/RELOJ: 0x6C238 se alcanza 1 vez en 20 M.
+- Con IOS_ACEL_HLE (handler ejecutando, Acel=0 o 4,0): 0 en 20 M, 30 M y
+  60 M. El handler recibe bien la inclinación (x=4/y=0/z=-1), pero su
+  ejecución cambia la trayectoria del juego lo suficiente para que el código
+  de puerta no se alcance en las corridas probadas.
+- Estado: ABIERTO; siguiente vía: comparar la traza de la bola con y sin
+  handler para localizar la divergencia, o ejecutar 120 M+.

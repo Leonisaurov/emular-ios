@@ -1627,6 +1627,7 @@ func (m *Maquina) iniciarEvento4(imp uint32, r0, r1, r2, r3 uint32, preserva boo
 	}
 	m.EventoPreserva = preserva
 	m.EventoActivo = true
+	m.eventoImpActual = imp
 	saltoPila := uint32(0x4000)
 	if eventoPilaGrande {
 		saltoPila = 0x20000

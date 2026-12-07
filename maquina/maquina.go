@@ -212,27 +212,28 @@ type Maquina struct {
 	Diag      *core.RegistroEventos
 	Imagen    *loader.Imagen
 
-	Estado         core.Estado
-	Pasos          uint64
-	Cargas         uint64
-	SVCs           []uint32
-	Mensajes       []string
-	Marcos         map[string]string
-	Resoluciones   []loader.ResolucionDyld
-	Dependencias   []loader.ResolucionDyld
-	Trampolinas    map[uint32]string // número SVC (>= SvcDyldBase) -> símbolo
-	MensajesSVC    map[uint32]string // número SVC -> mensaje de eventos preformateado
-	SvcReales      map[string]uint32 // símbolo -> número SVC definitivo
-	StubDirs       map[string]uint32 // símbolo -> dirección de su trampolina
-	Ligadas        map[string]bool   // enlace perezoso ya realizado
-	Enlaces        map[string]string // dyld: símbolo -> "0xDIR/proveedor"
-	HLE            EstadoHLE         // estado real de los proveedores de framework
-	Recursos       map[string][]byte // recursos del bundle IPA, por nombre de entrada
-	SaltoObjC      uint32            // IMP real al que debe saltar objc_msgSend
-	eventoRetorno  uint32            // stub svc #11 / bx lr para volver de un evento UI
-	EventoActivo   bool              // hay un evento HLE en curso
-	EventoPreserva bool              // el evento debe restaurar el marco al terminar
-	continuacion   struct {
+	Estado          core.Estado
+	Pasos           uint64
+	Cargas          uint64
+	SVCs            []uint32
+	Mensajes        []string
+	Marcos          map[string]string
+	Resoluciones    []loader.ResolucionDyld
+	Dependencias    []loader.ResolucionDyld
+	Trampolinas     map[uint32]string // número SVC (>= SvcDyldBase) -> símbolo
+	MensajesSVC     map[uint32]string // número SVC -> mensaje de eventos preformateado
+	SvcReales       map[string]uint32 // símbolo -> número SVC definitivo
+	StubDirs        map[string]uint32 // símbolo -> dirección de su trampolina
+	Ligadas         map[string]bool   // enlace perezoso ya realizado
+	Enlaces         map[string]string // dyld: símbolo -> "0xDIR/proveedor"
+	HLE             EstadoHLE         // estado real de los proveedores de framework
+	Recursos        map[string][]byte // recursos del bundle IPA, por nombre de entrada
+	SaltoObjC       uint32            // IMP real al que debe saltar objc_msgSend
+	eventoRetorno   uint32            // stub svc #11 / bx lr para volver de un evento UI
+	eventoImpActual uint32            // IMP del último evento iniciado (traza)
+	EventoActivo    bool              // hay un evento HLE en curso
+	EventoPreserva  bool              // el evento debe restaurar el marco al terminar
+	continuacion    struct {
 		pc, lr, sp uint32
 		reg        [16]uint32
 		vf         [64]uint32
@@ -780,8 +781,8 @@ func (m *Maquina) Paso() error {
 		}
 	}
 	if rastreoEventoRestante > 0 {
-		fmt.Printf("EVPC paso=%d pc=0x%X eventoActivo=%v llamada=%v\n",
-			m.Pasos, m.Registros.R[15], m.EventoActivo, m.llamada != nil)
+		fmt.Printf("EVPC paso=%d pc=0x%X imp=0x%X eventoActivo=%v llamada=%v\n",
+			m.Pasos, m.Registros.R[15], m.eventoImpActual, m.EventoActivo, m.llamada != nil)
 		rastreoEventoRestante--
 	}
 	thumbAntes := m.CPU.Thumb

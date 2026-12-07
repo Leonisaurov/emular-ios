@@ -13901,3 +13901,13 @@
   traza por pasos no aísla el evento del acelerómetro.
 - Siguiente vía: filtrar la traza por el IMP del marco activo (guardarlo en el
   marco del evento) en vez de por pasos.
+
+### 2026-12-11 05:40: el evento del acelerómetro es sucedido de inmediato por el de render
+- Se añadió el IMP del último evento iniciado al estado y a la traza EVPC.
+- Medido: en los 200 pasos posteriores a la entrega, `imp=0x5CF5`
+  (-[EAGLView drawView:]), no 0x4D85 (accelerometer:didAccelerate:).
+- Lectura: tras iniciar el evento del acelerómetro, el evento de render (que
+  se reinicia cada cuadro) domina el estado y el handler del acelerómetro
+  nunca llega a ejecutarse.
+- Siguiente vía: revisar por qué el render reinicia eventos cada cuadro y si
+  el del acelerómetro queda encolado o descartado por el anidamiento.

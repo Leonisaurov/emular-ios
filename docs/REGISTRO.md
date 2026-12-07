@@ -13457,3 +13457,22 @@
   que faltan d7/d9 reales en ese instante.
 - Siguiente vía: volcado de registros paso a paso de 0x6C014 a 0x6C028.
 - Estado: ABIERTO.
+
+### 2026-12-10 08:00: la Y de la puerta es 37 y el balón nunca sube a esa coordenada
+- Objetivo: explicar el r1 = −28 de la comprobación Y.
+- Traza completa de la ventana 0x6C000-0x6C030 (sonda de rango ampliada) en la
+  invocación del paso 29.374.252:
+  - X: s14 = 141,52574; vsub con d8 = 137 → 4,5257; vcvt → 4; +12 → r0 = 16;
+    0x18 ≥ 16 → pasa.
+  - Y: 0x6C014 carga s14 = [r3+4] = −3,6689627; 0x6C018 hace vsub d7,d7,d9;
+    s14 = −40,668964 → **d9 = 37,0**; vcvt → −40; +12 → r1 = −28 → falla.
+- Corrección de sonda: BREAKVF imprimía `VF[17]` como d9, pero d9 = s18:s19
+  (VF[18]/VF[19]); imprimía la mitad alta de d8, de ahí el d9=0 falso. Corregido
+  a VF[18].
+- Lectura: la puerta está en (137, 37) en las dos componentes comparadas; el
+  balón pasa por (141,5, −3,7). La X coincide casi exactamente; la otra
+  componente difiere en ~40 y el balón no la alcanza en la corrida observada.
+  No hay transición de nivel sin llegar a esa coordenada.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO; siguiente vía: ver si el balón puede alcanzar esa coordenada
+  (¿es altura con rampas o profundidad?) o si la puerta no es la vía.

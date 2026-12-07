@@ -152,6 +152,8 @@ var (
 	fisApliques      int
 	reinicioPaso     int
 	rangoDesde       uint32
+	rangoCap         int = 8
+	rangoVistos      int
 	rangoHasta       uint32
 	dirVigilada      uint32
 	valorVigilado    uint32
@@ -310,6 +312,11 @@ func init() {
 	if s := os.Getenv("IOS_WATCH_ADDR"); s != "" {
 		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
 			dirVigilada = uint32(v)
+		}
+	}
+	if s := os.Getenv("IOS_BREAK_RANGE_CAP"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			rangoCap = n
 		}
 	}
 	if s := os.Getenv("IOS_BREAK_RANGE"); s != "" {
@@ -1223,22 +1230,23 @@ func main() {
 				}
 				valorVigilado = v
 			}
-			if rangoDesde != 0 && pc >= rangoDesde && pc <= rangoHasta && roturasVistas < 8 {
-				roturasVistas++
-				fmt.Printf("RANGO pc=0x%X paso=%d ballx=%v pady=%v vel=%v giromem=%v uso=%d\n",
-					pc, i, math.Float32frombits(m.Memoria.Leer32(0xBDC9C)),
-					math.Float32frombits(m.Memoria.Leer32(0xBDDD8)),
-					math.Float32frombits(m.Memoria.Leer32(0xBDDDC)),
-					math.Float32frombits(m.Memoria.Leer32(0xBDDDC)),
-					m.Memoria.Leer32(0xAFFE0))
+			if rangoDesde != 0 && pc >= rangoDesde && pc <= rangoHasta && rangoVistos < rangoCap {
+				rangoVistos++
+				fmt.Printf("RANGO pc=0x%X paso=%d r0=0x%X r1=0x%X r3=0x%X r4=0x%X r10=0x%X s14=%v\n",
+					pc, i, m.Registros.R[0], m.Registros.R[1],
+					m.Registros.R[3], m.Registros.R[4], m.Registros.R[10],
+					math.Float32frombits(m.CPU.VF[14]))
+				_ = spPrev
 			}
 			if dirRotura != 0 && pc == dirRotura && roturasVistas < 400 && (dirRotura != 0x2E7C || i > 9390000) && (dirRotura != 0x3A5DC || i > 18085000) && (dirRotura != 0x364C0 || i > 17300000) && (dirRotura != 0x147430 || i > 17352000) && (dirRotura != 0x3A5B8 || i < 9500000) && (dirRotura != 0x33864 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x362C8 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x3A5F4 || i > 24900000) && (dirRotura != 0x3A5F8 || i > 24898000) && (dirRotura != 0x3A874 || i > 24903400) {
 				if os.Getenv("IOS_BREAK_VF") != "" {
 					f := func(d uint32) float32 { return math.Float32frombits(d) }
-					fmt.Printf("BREAKVF pc=0x%X paso=%d d8=%v d9=%v pos=%v,%v,%v\n",
-						pc, i, f(m.CPU.VF[16]), f(m.CPU.VF[17]),
+					fmt.Printf("BREAKVF pc=0x%X paso=%d d8=%v d9=%v pos=%v,%v,%v vec3=%v,%v,%v\n",
+						pc, i, f(m.CPU.VF[16]), f(m.CPU.VF[18]),
 						f(m.Memoria.Leer32(m.Registros.R[2])), f(m.Memoria.Leer32(m.Registros.R[2]+4)),
-						f(m.Memoria.Leer32(m.Registros.R[2]+8)))
+						f(m.Memoria.Leer32(m.Registros.R[2]+8)),
+						f(m.Memoria.Leer32(m.Registros.R[3])), f(m.Memoria.Leer32(m.Registros.R[3]+4)),
+						f(m.Memoria.Leer32(m.Registros.R[3]+8)))
 				}
 				roturasVistas++
 				leer := func(dir uint32) string {

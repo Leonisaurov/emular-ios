@@ -617,6 +617,10 @@ func (m *Maquina) FinalizarEvento() {
 			fmt.Fprintf(os.Stderr, "POP paso=%d pc=0x%X r4=0x%X->0x%X prof=%d empieza=0x%X\n",
 				m.Pasos, m.Registros.R[15], m.Registros.R[4], marco.reg[4], n, marco.pc)
 		}
+		if rastreoEventoRestante > 0 {
+			fmt.Printf("EVPOP paso=%d pc=0x%X marcoPc=0x%X prof=%d\n",
+				m.Pasos, m.Registros.R[15], marco.pc, n)
+		}
 		m.pilaMarcos = m.pilaMarcos[:n-1]
 		copy(m.Registros.R[:], marco.reg[:])
 		m.Registros.R[15] = marco.pc
@@ -641,6 +645,10 @@ func (m *Maquina) FinalizarEvento() {
 		m.CPU.VF = m.continuacion.vf
 		m.CPU.Thumb = m.continuacion.thumb
 		m.terminada = true
+	}
+	if rastreoEventoRestante > 0 {
+		fmt.Printf("EVCONT paso=%d pc=0x%X contPc=0x%X preserva=%v\n",
+			m.Pasos, m.Registros.R[15], m.continuacion.pc, m.EventoPreserva)
 	}
 	m.EventoActivo = false
 	m.EventoPreserva = false
@@ -750,6 +758,10 @@ func (m *Maquina) Paso() error {
 	// La llamada nativa síncrona ya devolvió: se restauran registros, banco
 	// VFP y banderas antes de ejecutar la instrucción que la provocó.
 	if m.llamada != nil && m.Registros.R[15]&^1 == m.llamada.pc {
+		if rastreoEventoRestante > 0 {
+			fmt.Printf("EVREST paso=%d pc=0x%X llamadaPc=0x%X reg15Nuevo=0x%X\n",
+				m.Pasos, m.Registros.R[15], m.llamada.pc, m.llamada.reg[15])
+		}
 		guardado := m.llamada
 		m.Registros.R = guardado.reg
 		m.CPU.VF = guardado.vf

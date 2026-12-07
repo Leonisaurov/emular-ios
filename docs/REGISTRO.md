@@ -13946,3 +13946,15 @@
   continuación) que sobrescribe R15 después de iniciarEvento4.
 - Siguiente vía: instrumentar las restauraciones de R15 en SvcFinLlamada y en
   el cierre de eventos.
+
+### 2026-12-11 08:00: el cierre del evento deshace el arranque del acelerómetro
+- Sondas nuevas: EVREST (restauración de m.llamada), EVPOP (pop de marcos) y
+  EVCONT (restauración de m.continuacion).
+- Medido en el paso 314504: EVARM (pc=0x4D85) y, acto seguido, EVCONT con
+  contPc=0x41317A4; al paso siguiente el PC es 0x5CF6 y marcos=0. EVREST y
+  EVPOP no disparan.
+- Lectura: el cierre del evento del render (SVC fin) se ejecuta después de que
+  el despacho arranque el evento del acelerómetro en el mismo paso y restaura
+  la continuación base, deshaciendo el arranque.
+- Siguiente vía: hacer que el cierre use el evento activo en el momento del
+  SVC fin (o no despachar eventos nuevos durante un cierre).

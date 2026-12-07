@@ -145,9 +145,19 @@ var timerSafe = os.Getenv("IOS_TIMER_SAFE") == "1"
 // pasoEvento es el periodo del temporizador HLE en pasos del intérprete.
 var pasoEvento uint64 = 4096
 
+// rastreoEvento imprime R15 en los pasos siguientes a iniciar un evento, para
+// ver si el PC del handler se sobrescribe o se salta.
+var rastreoEvento int
+var rastreoEventoRestante int
+
 func init() {
 	if acelAnidado {
 		pasoEvento = 1 << 18 // 0,2 s a ~60 cuadros/s y ~23k pasos/cuadro
+	}
+	if s := os.Getenv("IOS_TRACE_EVENT_PC"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			rastreoEvento = n
+		}
 	}
 	if s := os.Getenv("IOS_TIMER_EVERY"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
@@ -768,6 +778,11 @@ func (m *Maquina) Paso() error {
 		if pcAntes == 0xDEDC {
 			m.diagDedc++
 		}
+	}
+	if rastreoEventoRestante > 0 {
+		fmt.Printf("EVPC paso=%d pc=0x%X eventoActivo=%v llamada=%v\n",
+			m.Pasos, m.Registros.R[15], m.EventoActivo, m.llamada != nil)
+		rastreoEventoRestante--
 	}
 	thumbAntes := m.CPU.Thumb
 	var err error

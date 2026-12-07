@@ -1721,6 +1721,9 @@ func (m *Maquina) DespacharEventoTemporizador() bool {
 		acelerometro, acel, true) {
 		return false
 	}
+	if rastreoEvento > 0 {
+		rastreoEventoRestante = rastreoEvento
+	}
 	m.HLE.EventosBucle++
 	m.HLE.EventosAcel++
 	m.HLE.eventoAcel = true

@@ -13890,3 +13890,14 @@
   la entrada del evento y el valor de R15 en los pasos inmediatamente
   posteriores.
 - Estado: ABIERTO.
+
+### 2026-12-11 05:00: tras iniciar el evento del acelerómetro se ejecuta drawView:, no su handler
+- Sonda nueva IOS_TRACE_EVENT_PC (imprime R15 en los pasos siguientes a iniciar
+  un evento del acelerómetro).
+- Medido: los PC son 0x5CF5, 0x5CF6… (identificados como
+  -[EAGLView drawView:]), no 0x4D85 (accelerometer:didAccelerate:).
+- Lectura: el evento del acelerómetro no llega a ejecutar su handler (o
+  termina de inmediato) y lo que corre es el evento de render ya activo; la
+  traza por pasos no aísla el evento del acelerómetro.
+- Siguiente vía: filtrar la traza por el IMP del marco activo (guardarlo en el
+  marco del evento) en vez de por pasos.

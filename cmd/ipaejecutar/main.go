@@ -68,6 +68,7 @@ var (
 	watchDinamica           = os.Getenv("IOS_WATCH_DINAMICA") != ""
 	watchDinamicaOff uint32 = 0x1E4
 	watchArmada      bool
+	watchPadArmada   bool
 	hookArmadaUnaVez bool
 	slArmada         bool
 	slHecha          bool
@@ -1612,6 +1613,14 @@ func main() {
 				} else {
 					_ = m.EnviarToque(tocX, tocY)
 				}
+			}
+			if os.Getenv("IOS_WATCH_PAD") != "" && !watchPadArmada && pc == 0x6E168 {
+				// Primera comparación del pad: Q ya está en r2. Se vigila su
+				// contenido para encontrar quién lo escribe.
+				watchPadArmada = true
+				dirVigilada = m.Registros.R[2]
+				valorVigilado = m.Memoria.Leer32(dirVigilada)
+				fmt.Printf("WATCHARM pad dir=0x%X valor=0x%X paso=%d\n", dirVigilada, valorVigilado, i)
 			}
 			if dirVigilada != 0 {
 				v := m.Memoria.Leer32(dirVigilada)

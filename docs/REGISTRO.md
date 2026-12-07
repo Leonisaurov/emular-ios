@@ -15304,3 +15304,16 @@
 - Estado: ABIERTO. Siguiente vía: armar un watch dinámico sobre Q en la primera
   lectura del pad para encontrar su escritor, o modelar el hit-test de
   widgets SIO2 que debería actualizarlo.
+
+### 2026-12-08 22:30: Q no se escribe nunca tras la primera lectura del pad
+- Objetivo: encontrar el escritor del vector Q del widget de toque.
+- Hecho y medido: con `IOS_WATCH_PAD` el watch se arma en la primera
+  comparación del pad (0x6E168): `WATCHARM pad dir=0x400FC0 valor=0xC3000000
+  paso=16600171`. En los 1,4M pasos restantes, con toques nested activos desde
+  16,6M, Q no cambió ni una vez (0 WATCH). Conclusión: el toque no actualiza el
+  widget; el hit-test de widgets SIO2 no está modelado.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACCIONES="16500000:toggletouchpadclick:" IOS_TOUCH="128,896" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_DESDE=16600000 IOS_TOUCH_NESTED=1 IOS_WATCH_PAD=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: `WATCHARM pad dir=0x400FC0 valor=0xC3000000 paso=16600171`; cambios=0.
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Siguiente vía: modelar el hit-test de widgets SIO2 (rect y
+  actualización de Q al tocar) para que el pad reciba el toque.

@@ -923,7 +923,10 @@ func decodificarVFPEscalar(palabra uint32, cond uint8) (Instruccion, bool) {
 		if palabra&(1<<20) != 0 {
 			op = vfpCargarDoble
 		}
-		return nueva(int(op), uint8(((palabra>>12)&0xF)*2), uint8((palabra>>16)&0xF),
+		// El registro doble es Dd = D:Vd: el bit 22 es su quinto bit. Sin
+		// él, `vldr d20,[pc,#...]` cargaba en d4 y d20 quedaba a cero.
+		sd := uint8((((palabra >> 22) & 1) << 5) | (((palabra >> 12) & 0xF) << 1))
+		return nueva(int(op), sd, uint8((palabra>>16)&0xF),
 			0, 0, uint32(desplazamiento))
 	}
 	// VLDR.16/VSTR.16 (media precisión): U = bit 23 según ARM ARM (1 suma,

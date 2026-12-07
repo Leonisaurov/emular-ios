@@ -15151,3 +15151,36 @@
 - Estado: ABIERTO. Siguiente vía: seguir d6 (6,6667 constante) y d7 en la
   combinación final de 0x6C8F6-0x6C956 para localizar la última multiplicación
   que los anula.
+
+### 2026-12-08 17:00: VLDR doble ignoraba el bit D; con el fix la inclinación mueve la bola
+- Objetivo: explicar por qué d6 se anulaba y comprobar si el control responde a
+  la inclinación.
+- Hecho y medido:
+  - 0x6C8C2 no es un clobber externo: es `vmul.f64 d6, d4, d20` de la propia
+    app, con d4 = `regulated_turn_accel` (0x911AC) y d20 un literal doble. d6
+    salía 0 porque d20 se cargaba mal, no porque d6 se perdiera.
+  - Bug del intérprete: en VLDR/VSTR doble se ignoraba el bit D (bit 22).
+    `vldr d20,[pc,#0x1E8]` (0xEDDF4B7A) cargaba en d4 y dejaba d20 a cero (lo
+    mismo d16→d0 y d19→d3). Corregido como D:Vd y fijado con
+    `TestVLDRDobleBitD`.
+  - La ruta VLDR doble exige `IOS_VFP_DOUBLE=1`; sin ella esas cargas son NOP.
+    Todas las corridas recientes de física sin ese flag medían un control
+    inerte: el A/B ±tilt idéntico de las entradas anteriores venía de ahí.
+  - Con el fix el control calcula vector no nulo: en 0x6C97E s8≈25,5 y
+    s14≈−50,7 según el cuadro.
+  - A/B ±tilt ahora DIFFIERE en el paso 18M:
+    +9,8 → rb=(5,4504,−4,6553,6,4164) v=(4,34,−14,38,0,97);
+    −9,8 → rb=(7,8597,−2,4299,6,4164) v=(18,72,−9,52,0,97).
+  - Se añadió reloj por cuadros (`IOS_RELOJ_CUADROS=1`, 20 ms/cuadro =
+    target_fps de la app) en `sio2GetElapsedTime` y en el delta del swap: la
+    puerta de 1200 ms deja de depender del ritmo del intérprete. A 20M pasos
+    sólo se simulan ~0,6 s de juego (~700k pasos/cuadro), así que la puerta
+    tarda ~60 cuadros; con el reloj acelerado se cruzaba a los 16,7M.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=0,9.8 IOS_TRACE_PC=0x6C8AA IOS_TRACE_N=14 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `d20=40000000C0339D01`, `d6=1E8DFF80401B7568` en 0x6C8C6 (antes
+  d20=0 y d6=0).
+- Verificación: `go test -p 1 ./...` ok; v1.3 a 2M sigue en pc=0x121FC;
+  engine-check, cdp-web-check y cdp-check ok.
+- Estado: HECHO el fix del registro doble. El control responde al signo de la
+  inclinación; ABIERTO afinar la magnitud (el par se aplica en bruto y con
+  dt=0,7 s el regulador satura).

@@ -978,7 +978,7 @@ func main() {
 				m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3],
 				m.Registros.R[4], m.Registros.R[5], m.Registros.R[10])
 			fmt.Printf("TRAZAVF %d pc=0x%X VF=", i, pc)
-			for k := 0; k < 32 && k < len(m.CPU.VF); k++ {
+			for k := 0; k < len(m.CPU.VF); k++ {
 				fmt.Printf("%08X", m.CPU.VF[k])
 			}
 			fmt.Println()

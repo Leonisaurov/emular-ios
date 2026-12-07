@@ -60,6 +60,26 @@ func init() {
 	}
 }
 
+// relojCuadros sustituye el reloj del juego por uno por cuadros: cada swap
+// avanza msPorCuadro, de modo que el dt que recibe la app es el objetivo del
+// propio juego (target_fps=0.02 s) con independencia del ritmo del intérprete.
+// Con el reloj por pasos un cuadro de ~700 k pasos dura ~0,7 s emulados y la
+// compensación de velocidad de la app se dispara; la puerta de 1200 ms de
+// update_physics se cruza 42× antes en tiempo de dispositivo.
+var relojCuadros = os.Getenv("IOS_RELOJ_CUADROS") == "1"
+
+// msPorCuadro es el dt objetivo del juego: 50 cuadros por segundo.
+const msPorCuadro = 20
+
+// msTranscurridos es el tiempo de dispositivo emulado, monótono y
+// determinista, que entrega sio2GetElapsedTime.
+func (m *Maquina) msTranscurridos() uint32 {
+	if relojCuadros {
+		return uint32(m.cuadros * msPorCuadro)
+	}
+	return uint32(m.Pasos / uint64(pasosPorMs))
+}
+
 var acelAnidado = os.Getenv("IOS_ACEL_NESTED") != ""
 
 // Entrega de toques como evento anidado (experimental): distinto del
@@ -219,6 +239,7 @@ type Maquina struct {
 
 	Estado            core.Estado
 	Pasos             uint64
+	cuadros           uint64 // swaps presentados, para el reloj por cuadros
 	Cargas            uint64
 	SVCs              []uint32
 	Mensajes          []string
@@ -1309,8 +1330,8 @@ func (m *Maquina) atenderSVC(numero uint32) {
 	}
 	if numero == svcElapsed {
 		// Reloj HLE para sio2GetElapsedTime: milisegundos transcurridos
-		// según el avance del intérprete, monótono y determinista.
-		m.Registros.R[0] = uint32(m.Pasos / uint64(pasosPorMs))
+		// según el avance del intérprete o el reloj por cuadros.
+		m.Registros.R[0] = m.msTranscurridos()
 		return
 	}
 	if numero == svcRunLoop {
@@ -1325,8 +1346,11 @@ func (m *Maquina) atenderSVC(numero uint32) {
 	}
 	if numero == svcSwap {
 		ventana := m.Registros.R[0]
+		if relojCuadros {
+			m.cuadros++
+		}
 		if uint64(ventana)+0x30 <= uint64(m.Memoria.Tamano()) {
-			ahora := uint32(m.Pasos / uint64(pasosPorMs))
+			ahora := m.msTranscurridos()
 			anterior := m.Memoria.Leer32(ventana + 0x24)
 			m.Memoria.Escribir32(ventana+0x20, ahora)
 			if anterior != 0 {

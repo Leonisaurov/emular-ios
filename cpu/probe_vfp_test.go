@@ -37,6 +37,17 @@ func TestVFPSecuenciaAceleracion(t *testing.T) {
 	}
 }
 
+// TestVLDRDobleBitD fija que VLDR/VSTR doble usa D:Vd: con el bit D puesto,
+// 0xEDDF4B7A (vldr d20, [pc, #0x1E8]) carga en s40 (d20), no en s8 (d4).
+func TestVLDRDobleBitD(t *testing.T) {
+	vfpDoble = true
+	defer func() { vfpDoble = false }()
+	in := (&Decodificador{}).Decodificar(0xEDDF4B7A)
+	if !in.Valida || in.Inmediato != vfpCargarDoble || in.Rd != 40 {
+		t.Fatalf("decodificación = %+v", in)
+	}
+}
+
 // TestVLDRDobleLiteral fija que la carga de un double literal del filtro
 // (0xED9F8B31 = vldr d8, [pc, #0xC4]) se decodifica y llena el par VF.
 func TestVLDRDobleLiteral(t *testing.T) {

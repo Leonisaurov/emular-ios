@@ -1178,7 +1178,7 @@ func main() {
 					m.Memoria.Leer32(hookObjetivo), m.Memoria.Leer32(hookObjetivo+4))
 			}
 		}
-		if hookEscritura && pc == 0x116B6 && hookActivo {
+		if hookEscritura && !hookFijo && pc == 0x116B6 && hookActivo {
 			hookActivo = false
 			fmt.Printf("HOOKFIN vistos=%d\n", hookVistos)
 		}

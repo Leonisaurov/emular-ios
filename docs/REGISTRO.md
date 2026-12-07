@@ -14823,3 +14823,21 @@
 - Estado: HECHO el cierre de la bienvenida por toque. Con el juego en marcha
   (`pausa=0`) la trayectoria de la bola sigue siendo idéntica con ±inclinación:
   ABIERTO.
+
+### 2026-12-08 00:00: el hook de escritura fijo se desarmaba en 0x116B6 (causa de las anomalías)
+- Objetivo: explicar por qué el hook de escritura no veía escrituras reales
+  (_paused, 0x401568, velocidad angular).
+- Hecho: `IOS_HOOK_DIR` instala un hook fijo (`hookFijo`), pero el código lo
+  desactivaba al pasar por el epílogo de `dBoxBox2` (0x116B6), que es también
+  el punto de desarme del hook dinámico de `IOS_WATCH_DINAMICA`. Ahora ese
+  desarme exige `!hookFijo`.
+- Verificado: con la corrección, `IOS_HOOK_DIR=8FE94` ve la escritura conocida
+  `HOOK paso=16551585 pc=0x6F9FE dir=0x8FE94 ancho=4 valor=0x1` (antes 0
+  vistos) y `IOS_HOOK_DIR=401568` ve sus escritores (0x17350/0x17360/0x1736C).
+- Consecuencia: las conclusiones anteriores basadas en «el hook no lo vio»
+  quedan como preguntas abiertas, no como evidencia de un camino de escritura
+  oculto. El registro es histórico y no se reescribe.
+- Comando: `env IOS_HOOK_DIR=8FE94 IOS_HOOK_LEN=4 IOS_HOOK_CAP=100 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 17000000`
+- Salida: `HOOK paso=16551585 pc=0x6F9FE dir=0x8FE94 ancho=4 valor=0x1`
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go test -p 1 ./...` ok.
+- Estado: HECHO.

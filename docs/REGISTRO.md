@@ -13374,3 +13374,18 @@
   proximidad sí se ejecuta. Con el reloj fiel esa igualdad no ocurre.
 - Estado: ABIERTO; siguiente vía: identificar qué fija `sl`/`r3` (punteros a la
   tabla de niveles) y por qué el reloj fiel no llega al mismo estado.
+
+### 2026-12-10 03:00: la inclinación medida no acerca el balón a la puerta
+- Objetivo: entregar la inclinación por el camino de la UI web y comprobar la
+  proximidad de puerta.
+- Medido con reloj fiel (150 M pasos cada corrida):
+  - Sin inclinar: `door_handler` llega a 0x6BF96 344 veces con
+    `r3 = int(deltaX)+43` en **−103..−93** (válido es 0..86): el balón está a
+    ~140 unidades del rango de la puerta.
+  - Con `IOS_ACEL=4,0 IOS_GIRO=0.2,0`: 0x6BFE0 **no** se alcanza.
+  - Con `IOS_ACEL=-4,0 IOS_GIRO=-0.2,0`: ni siquiera 0x6BF96 (0 llamadas
+    útiles).
+- Conclusión: inyectar la inclinación por `Acel`/`Giro` no guía la bola a la
+  puerta en este estado; coincide con lo documentado de que la inyección del
+  acelerómetro corrompe el estado del juego. El fin de nivel sigue sin prueba.
+- Estado: ABIERTO.

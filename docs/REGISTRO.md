@@ -14372,3 +14372,9 @@
   nada en el binario ni en el NIB invoca menu_handler; por eso no hay camino
   propio a unpause y la partida queda pausada.
 - Estado: ABIERTO (bloqueo central documentado).
+
+### 2026-12-12 16:30: el intérprete ya no entra en panic con Rd=16; invocar unpause desde el HLE acaba en 0x184
+- Se invocó la propia unpause (0x6B949, con bit Thumb) desde el HLE en el paso 20 M: la función ejecuta, pero dentro se alcanza el stub `svc #11`; el cierre restaura un marco ajeno y la ejecución salta a 0x184 en modo ARM (LDM/STM con base PC) y se detiene.
+- Además se descubrió un panic real: una instrucción de memoria con Rd=15 (LDRD, UNPREDICTABLE en ARM) indexaba R[16] fuera de rango. Ahora se rechaza con ErrNoImplementado y hay prueba (`TestEjecutarMemoriaRegistroFueraDelBanco`).
+- Conclusión: el bloqueo de fondo es el emparejamiento de marcos en FinalizarEvento, ya documentado; invocar unpause sin arreglar eso no es seguro.
+- El sondeo IOS_UNPAUSE_AT se revirtió.

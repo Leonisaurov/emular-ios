@@ -456,3 +456,14 @@ func TestDesplazamientoDeRegistro(t *testing.T) {
 		t.Fatalf("RRX debía dejar C=1 al desplazar un bit 1: 0x%08X", i2.Registros.CPSR)
 	}
 }
+
+// Un campo de registro fuera del banco (p. ej. LDRD con Rd=15, que ARM
+// declara UNPREDICTABLE) no debe indexar fuera de R y tumbar el emulador.
+func TestEjecutarMemoriaRegistroFueraDelBanco(t *testing.T) {
+	eventos := &core.RegistroEventos{}
+	i := NuevoInterpretador(&core.Registros{}, core.NuevaMemoriaPlana(0x100, eventos), eventos)
+	instr := &Instruccion{Operacion: OperacionLDR, Rd: 16, Rn: 0, Tamano: 4, Valida: true}
+	if err := i.ejecutarMemoria(instr, 0); err != ErrNoImplementado {
+		t.Fatalf("err = %v, esperado ErrNoImplementado", err)
+	}
+}

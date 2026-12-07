@@ -665,6 +665,11 @@ func (i *Interpretador) ejecutarBX(instr *Instruccion, pcOperando uint32) {
 }
 
 func (i *Interpretador) ejecutarMemoria(instr *Instruccion, pcOperando uint32) error {
+	// Un campo de registro fuera del banco (p. ej. LDRD con Rd=15, que ARM
+	// declara UNPREDICTABLE) no debe indexar fuera de R y tumbar el emulador.
+	if instr.Rd >= 16 || instr.Ra >= 16 || instr.Rn >= 16 || instr.Rm >= 16 || instr.Rt >= 16 || instr.Rs >= 16 {
+		return ErrNoImplementado
+	}
 	direccionBase := i.leerRegistro(instr.Rn, pcOperando)
 	if i.Thumb && instr.Rn == 15 && !instr.OffsetRegistro {
 		direccionBase &^= 3 // LDR literal: PC alineado a palabra

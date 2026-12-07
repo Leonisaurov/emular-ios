@@ -173,6 +173,8 @@ var (
 	tocX, tocY       float32
 	tocCada          int
 	tocMovimiento    bool
+	tocBegan         bool
+	tocBeganHecho    bool
 	accion           string
 	accionPaso       int
 )
@@ -321,6 +323,7 @@ func init() {
 		}
 	}
 	tocMovimiento = os.Getenv("IOS_TOUCH_MOVED") != ""
+	tocBegan = os.Getenv("IOS_TOUCH_BEGAN") != ""
 	if s := os.Getenv("IOS_TOUCH_EVERY"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
 			tocCada = n
@@ -1314,7 +1317,10 @@ func main() {
 				}
 			}
 			if tocCada > 0 && i > 0 && i%tocCada == 0 {
-				if tocMovimiento {
+				if tocBegan && !tocBeganHecho {
+					tocBeganHecho = true
+					_ = m.EnviarToqueInicio(tocX, tocY)
+				} else if tocMovimiento {
 					_ = m.EnviarToqueMovimiento(tocX, tocY)
 				} else {
 					_ = m.EnviarToque(tocX, tocY)

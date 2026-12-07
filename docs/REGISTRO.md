@@ -14433,3 +14433,37 @@
   bola integra; las conclusiones de «pausa terminal» eran de corridas sin el
   flag.
 - Estado: RESUELTO.
+
+### 2026-12-07 07:20: los handlers de toque no encolaban nada: UIEvent nulo y sin fast enumeration
+- Objetivo: que un toque inyectado llegue de verdad al motor sio2.
+- Hecho:
+  - `enviarToqueSelector`/`despacharToquesUIKit` pasaban `r2=0` como UIEvent.
+    El handler hace `msgSend(event, allTouches)` = nil y su bucle no añade
+    entradas. Ahora se pasa un UIEvent sintético (Tamano()-0x900).
+  - El bucle usa `countByEnumeratingWithState:objects:count:` (fast
+    enumeration), que el HLE no implementaba: el límite del bucle era el
+    puntero del NSSet y añadía entradas sin parar. Implementado: rellena
+    {state, itemsPtr, mutationsPtr}, devuelve 1 la primera vez y 0 después.
+  - Añadido `EnviarToqueInicio` (touchesBegan) e `IOS_TOUCH_BEGAN` al arnés,
+    porque sin Began el NSSet de toques está vacío (Moved/Ended sólo limpian).
+- Comando: `IOS_WELCOME=1 IOS_TOUCH=384,512 IOS_TOUCH_MOVED=1
+  IOS_TOUCH_EVERY=500000 IOS_TOUCH_NESTED=1 IOS_HOOK_DIR=141AD4
+  ./build/ipaejecutar.ev2 web/ipa-ref/mm3freeipad.ipa 3000000`
+- Salida: HOOK en 0x141AD4 valor 0→1 por evento (antes: sólo 0).
+- Comando: `... IOS_DUMP_BODY=1 ... 30000000`
+- Salida: `CUERPO cuerpo=0x40AE30 loc=2.2656481,-0.018462878,7.3599987 ...
+  vel=0,-7.584546e-05,-1.6325619` idéntico con y sin toques.
+- Hallazgos asociados:
+  - El vec3 de aceleración en input+0x14 (0x141B50) no se lee nunca en 30 M
+    (hook de lecturas): la inclinación no llega al motor.
+  - `DispararAccion` devuelve nil sin hacer nada si `EventoActivo` está a 1;
+    el arnés imprime «ACCION enviada» igualmente. La acción
+    toggletouchpadclick: nunca ejecutó (0x4EC8 no se alcanza).
+  - `_use_thumb_pad` (0x8FF10) sólo lo escribe el toggle, que no ejecuta;
+    poner `use_thumb_pad=1` en NSUserDefaults no lo cambia al arrancar.
+- Verificación: `go test -p 1 ./...` ok (incluye
+  TestEnumeracionRapidaToques y TestEnviarToquePasaEvento), `make build-js`,
+  `node scripts/engine-check.mjs` ok, `node scripts/cdp-web-check.mjs` ok,
+  `node scripts/cdp-check.mjs` ok.
+- Estado: HECHO el arreglo del pipeline de toques; la dirección de la bola por
+  toque sigue ABIERTA (el motor no la usa en las posiciones probadas).

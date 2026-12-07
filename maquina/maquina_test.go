@@ -1271,3 +1271,64 @@ func TestHeapNoEntregaDosVecesLaMismaDireccion(t *testing.T) {
 		t.Fatalf("el bloque 0x%X quedó marcado como libre tras entregarse", primera)
 	}
 }
+
+// TestEnumeracionRapidaToques fija la semántica de
+// countByEnumeratingWithState:objects:count: sobre el NSSet sintético: la
+// primera llamada entrega un elemento y la segunda cero, para que el bucle
+// `for (UITouch *t in [event allTouches])` del handler de la app termine.
+func TestEnumeracionRapidaToques(t *testing.T) {
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	sel := uint32(0x800)
+	for j, c := range "countByEnumeratingWithState:objects:count:\x00" {
+		m.Memoria.Escribir8(sel+uint32(j), byte(c))
+	}
+	estado := uint32(0x900)
+	llamar := func() uint32 {
+		m.Registros.R[0] = 0x4000
+		m.Registros.R[1] = sel
+		m.Registros.R[2] = estado
+		m.Registros.R[3] = 0x980
+		if err := m.Llamar("_objc_msgSend"); err != nil {
+			t.Fatal(err)
+		}
+		return m.Registros.R[0]
+	}
+	if n := llamar(); n != 1 {
+		t.Fatalf("primera enumeración = %d, esperado 1", n)
+	}
+	items := m.Memoria.Leer32(estado + 4)
+	if items == 0 || m.Memoria.Leer32(items) != m.Memoria.Tamano()-0x7C0 {
+		t.Fatalf("itemsPtr=0x%X no apunta al toque sintético", items)
+	}
+	if m.Memoria.Leer32(estado+8) == 0 {
+		t.Fatal("mutationsPtr sin fijar")
+	}
+	if n := llamar(); n != 0 {
+		t.Fatalf("segunda enumeración = %d, esperado 0", n)
+	}
+}
+
+// TestEnviarToquePasaEvento fija que touchesEnded:withEvent: recibe un UIEvent
+// no nulo: con r2=0 el handler hacía msgSend(nil, allTouches) y no encolaba
+// ningún toque en el motor.
+func TestEnviarToquePasaEvento(t *testing.T) {
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.HLE.UIActiva = true
+	m.HLE.Vista = "EAGLView"
+	m.HLE.VistaObjeto = 0x4000
+	m.HLE.Metodos["EAGLView"] = map[string]uint32{"touchesEnded:withEvent:": 0x5001}
+	if err := m.EnviarToque(10, 20); err != nil {
+		t.Fatal(err)
+	}
+	if evento := m.Memoria.Tamano() - 0x900; m.Registros.R[2] != evento {
+		t.Fatalf("evento = 0x%X, esperado 0x%X", m.Registros.R[2], evento)
+	}
+	if m.Registros.R[15] != 0x5001 {
+		t.Fatalf("pc = 0x%X, esperado 0x5001", m.Registros.R[15])
+	}
+	if m.TocX != 10 || m.TocY != 20 {
+		t.Fatalf("toque = %v,%v", m.TocX, m.TocY)
+	}
+}

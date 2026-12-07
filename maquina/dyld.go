@@ -27,6 +27,11 @@ var calibracionGuardada uint32 = 8
 // pone el resource en estado 2, por lo que stepSimulation recibe dt=0.
 var bienvenidaVista uint32 = 0
 
+// useThumbPad es el valor de NSUserDefaults de `use_thumb_pad`: con 1 la app
+// usa el mando táctil (touchpad) en lugar del acelerómetro. Es una preferencia
+// del usuario, no estado de partida.
+var useThumbPad uint32 = 0
+
 // MarcarBienvenidaVista salta la pantalla de instrucciones, como ocurre en el
 // dispositivo después de que el usuario la descarta. La build web no tiene
 // variables de entorno y necesita esta vía explícita para entrar en juego.
@@ -48,6 +53,9 @@ func init() {
 	}
 	if os.Getenv("IOS_WELCOME") == "1" {
 		bienvenidaVista = 1
+	}
+	if os.Getenv("IOS_TOUCHPAD") == "1" {
+		useThumbPad = 1
 	}
 	if s := os.Getenv("IOS_DIFFICULTY"); s != "" {
 		if v, err := strconv.ParseUint(s, 10, 32); err == nil {
@@ -648,6 +656,22 @@ func (m *Maquina) Llamar(simbolo string) error {
 			m.Registros.R[0] = m.Memoria.Tamano() - 0x7C0
 		case "objectAtIndex:":
 			m.Registros.R[0] = m.Memoria.Tamano() - 0x7C0
+		case "countByEnumeratingWithState:objects:count:":
+			// Fast enumeration (`for (UITouch *t in [event allTouches])`).
+			// estado->{state, itemsPtr, mutationsPtr, extra[5]}. Sin esto el
+			// bucle del handler usaba como límite el puntero del NSSet y
+			// añadía entradas a la cola del motor sin parar.
+			estado := m.Registros.R[2]
+			if estado != 0 && m.Memoria.Leer32(estado) == 0 {
+				items := m.Memoria.Tamano() - 0x780
+				m.Memoria.Escribir32(items, m.Memoria.Tamano()-0x7C0)
+				m.Memoria.Escribir32(estado, 1) // estado no nulo: siguiente llamada 0
+				m.Memoria.Escribir32(estado+4, items)
+				m.Memoria.Escribir32(estado+8, m.Memoria.Tamano()-0x740)
+				m.Registros.R[0] = 1
+			} else {
+				m.Registros.R[0] = 0
+			}
 		case "locationInView:", "previousLocationInView:":
 			m.Registros.R[0] = math.Float32bits(m.TocX)
 			m.Registros.R[1] = math.Float32bits(m.TocY)
@@ -1747,6 +1771,11 @@ func (m *Maquina) EnviarToque(x, y float32) error {
 	return m.enviarToqueSelector("touchesEnded:withEvent:", x, y)
 }
 
+// EnviarToqueInicio entrega touchesBegan: primer evento de un toque sostenido.
+func (m *Maquina) EnviarToqueInicio(x, y float32) error {
+	return m.enviarToqueSelector("touchesBegan:withEvent:", x, y)
+}
+
 // EnviarToqueMovimiento entrega touchesMoved, el evento que la app usa para
 // actualizar el thumb pad virtual (los globales _thumb_pad_x/_thumb_pad_y).
 func (m *Maquina) EnviarToqueMovimiento(x, y float32) error {
@@ -1775,7 +1804,12 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	}
 	m.TocX, m.TocY = x, y
 	m.ToquesUIKit = true
-	if !m.iniciarEvento(imp, m.HLE.VistaObjeto, m.direccionCadena(selector), 0, false) {
+	// El tercer argumento es el UIEvent: con 0 el handler hace
+	// msgSend(nil, allTouches) = nil y su bucle de toques nunca añade entradas
+	// a la cola del motor. El HLE responde allTouches/count/objectAtIndex:/
+	// locationInView: sobre sus objetos sintéticos.
+	evento := m.Memoria.Tamano() - 0x900
+	if !m.iniciarEvento(imp, m.HLE.VistaObjeto, m.direccionCadena(selector), evento, false) {
 		return fmt.Errorf("no se pudo iniciar el evento de toque")
 	}
 	m.ToquesEntregados++
@@ -1802,7 +1836,7 @@ func (m *Maquina) despacharToquesUIKit() bool {
 			m.Memoria.Escribir32(w+0x58, 0xB8A4) // templateScreenTap
 		}
 	}
-	if !m.iniciarEvento(imp, m.HLE.VistaObjeto, m.direccionCadena("touchesEnded:withEvent:"), 0, false) {
+	if !m.iniciarEvento(imp, m.HLE.VistaObjeto, m.direccionCadena("touchesEnded:withEvent:"), m.Memoria.Tamano()-0x900, false) {
 		return false
 	}
 	return true

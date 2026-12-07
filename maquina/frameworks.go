@@ -194,6 +194,7 @@ func nuevoEstadoHLE() EstadoHLE {
 			"difficulty":     dificultadPorDefecto,
 			"calibmode":      calibracionGuardada,
 			"showed_welcome": bienvenidaVista,
+			"use_thumb_pad":  useThumbPad,
 		},
 		Llamadas:        make(map[string]int),
 		triVistas:       make(map[claveTriangulo]uint32, 1024),

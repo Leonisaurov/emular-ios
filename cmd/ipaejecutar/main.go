@@ -1233,6 +1233,13 @@ func main() {
 					m.Memoria.Leer32(0xAFFE0))
 			}
 			if dirRotura != 0 && pc == dirRotura && roturasVistas < 400 && (dirRotura != 0x2E7C || i > 9390000) && (dirRotura != 0x3A5DC || i > 18085000) && (dirRotura != 0x364C0 || i > 17300000) && (dirRotura != 0x147430 || i > 17352000) && (dirRotura != 0x3A5B8 || i < 9500000) && (dirRotura != 0x33864 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x362C8 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x3A5F4 || i > 24900000) && (dirRotura != 0x3A5F8 || i > 24898000) && (dirRotura != 0x3A874 || i > 24903400) {
+				if os.Getenv("IOS_BREAK_VF") != "" {
+					f := func(d uint32) float32 { return math.Float32frombits(d) }
+					fmt.Printf("BREAKVF pc=0x%X paso=%d d8=%v d9=%v pos=%v,%v,%v\n",
+						pc, i, f(m.CPU.VF[16]), f(m.CPU.VF[17]),
+						f(m.Memoria.Leer32(m.Registros.R[2])), f(m.Memoria.Leer32(m.Registros.R[2]+4)),
+						f(m.Memoria.Leer32(m.Registros.R[2]+8)))
+				}
 				roturasVistas++
 				leer := func(dir uint32) string {
 					var b []byte

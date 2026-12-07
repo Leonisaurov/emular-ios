@@ -13402,3 +13402,17 @@
   instante y comparar su evolución con la de la bola.
 - Estado: ABIERTO; siguiente vía: imprimir d8/d9 en el break y comparar las
   dos posiciones a lo largo del tiempo.
+
+### 2026-12-10 04:20: la bola sí llega a las coordenadas de la puerta; otra condición lo impide
+- Objetivo: comparar la posición de la puerta (d8/d9) con la de la bola.
+- Medido con la sonda nueva `IOS_BREAK_VF` en 0x6BF84 (38 invocaciones, reloj
+  acelerado): d8≈137,5 y d9=0 constantes; la bola evoluciona de
+  (−8,28,−8,66) a (141,53,−3,67) en el paso 29,37 M. Ahí el delta es
+  (+4,−3,7), dentro del rango ±43 de las dos comprobaciones.
+- Pero 0x6C02A (punto que fija _nextlevel) sigue a 0 en 32 M pasos. Entre
+  medias está, entre otras, la comprobación de estado `cmp r3,#2`
+  (0x6C032).
+- Conclusión: el desvío inicial de ~−141 no es el bloqueo permanente; lo es
+  una condición de estado posterior. Siguiente vía: poner breaks en
+  0x6BFB0 y 0x6C032 para ver cuál desvía.
+- Verificación: `go test -p 1 ./...` ok.

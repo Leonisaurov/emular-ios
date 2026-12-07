@@ -13704,3 +13704,15 @@
   sólo autorregula los factores de aceleración; no existe una ruta de entrada
   que dirija la bola en esta build.
 - Estado: HECHO el análisis del thumb-pad.
+
+### 2026-12-10 20:00: _touch_* y _thumb_pad_x/y no se referencian de ninguna forma
+- Objetivo: probar la ruta de control por toque directo.
+- Hecho: además de la búsqueda de literales (0 referencias por `ldr/str pc`),
+  se barrió todo el texto Thumb-2 buscando `movw/movt` que construyan las
+  direcciones de `_touch_STREAM/WIDGET/MATERIAL/IMAGE`, `_touchdot_*` y
+  `_thumb_pad_x/y`: **ninguna**.
+- Conclusión: son globales muertos en esta build; el toque no selecciona
+  widget/material ni dirige la bola.
+- Nota: el hook de escrituras sobre `_paused` no observó ningún cambio aunque
+  su valor pasa de 1 a 0 entre 20 M y 30 M; queda como limitación de la sonda.
+- Estado: HECHO el análisis de la ruta de toque.

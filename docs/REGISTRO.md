@@ -13935,3 +13935,14 @@
   descarta y se retoma el render.
 - Siguiente vía: revisar el camino anidado de iniciarEvento4 y SvcEventoFin
   para ver quién hace el pop entre 314504 y 314505.
+
+### 2026-12-11 07:20: el avance del SVC no era el único que pisa el PC del handler
+- Se probó: en el caso SVC, si el servicio cambia R15, no ejecutar el avance
+  secuencial. Efecto medido: la continuación del evento pasa de 0x41317A4 a
+  0x132A3C, pero el PC del handler se sigue perdiendo (0x5CF6 en el paso
+  siguiente). Se revirtió por no estar verificado.
+- Conclusión: además del avance del SVC, hay otra restauración de registros
+  (probablemente el epílogo de una llamada nativa o del mecanismo de
+  continuación) que sobrescribe R15 después de iniciarEvento4.
+- Siguiente vía: instrumentar las restauraciones de R15 en SvcFinLlamada y en
+  el cierre de eventos.

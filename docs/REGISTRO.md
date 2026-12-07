@@ -14723,3 +14723,29 @@
   un desensamblador que anote `ldr rX,[pc,#imm]` (valor del literal y símbolo)
   para ver por qué no escribe los botones, y usar MEM_TRACE por paso para el
   escritor real de w, ya que el hook no lo ve.
+
+### 2026-12-07 25:00: los punteros a clases externas no se enlazaban; UIButton era nulo
+- Objetivo: por qué setup_buttons recorre 813 PCs y no escribe los botones.
+- Hecho y medido:
+  - `cmd/des` anota ahora los literales `ldr rX,[pc,#imm]` con su valor y el
+    símbolo más cercano: se lee `[0x5AD0]=0x8FF18 _menu_button1` y que el store
+    de 0x5274 guarda el resultado del msgSend.
+  - IOS_DUMP_MSG en la ventana de setup_buttons: `buttonWithType:` 7 veces con
+    `receptor=0x0`, igual que `boldSystemFontOfSize:`, `setFrame:`,
+    `addSubview:`, `setHidden:`… El receptor nulo es la clase UIButton.
+  - Causa: los punteros de datos a símbolos externos se resuelven con los
+    opcodes de enlace de dyld (LC_DYLD_INFO_ONLY, bind_size=0x61C) y el loader
+    sólo leía LC_DYSYMTAB (este IPA no trae relocaciones externas).
+  - Implementado `leerEnlaces` en el loader (DONE, SET_SYMBOL, SET_SEGMENT,
+    ADD_ADDR, DO_BIND y variantes, ULEB/SLEB) para bind y lazy bind; las
+    Relocaciones resultantes pasan por el enlazador HLE existente (clase ObjC
+    -> objeto sintético, resto -> stub si existe).
+- Comando: `env IOS_DUMP_MSG=16551780:16565000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 17000000`
+- Salida: antes `MSG paso=... sel=buttonWithType: receptor=0x0`; ahora
+  `MENU boton1 obj=0x132838` … `boton7 obj=0x132838` (antes los 7 a 0) y
+  `dir=0x81B18 simbolo=_OBJC_CLASS_$_UIButton` entre las 543 relocaciones.
+- Verificación: `go test -p 1 ./...` ok (nuevo TestLeerEnlaces); `engine-check`
+  ok; `cdp-web-check` ok=true (88426 px, la v1.3 conserva
+  `trama=C1BBDC7F3846FB43`); `cdp-check` ok (`solape=false`, `errores=[]`).
+- Estado: HECHO el enlace de clases externas; la bienvenida sigue sin cerrarse
+  con toques (ABIERTO).

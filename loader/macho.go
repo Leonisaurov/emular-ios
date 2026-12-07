@@ -136,6 +136,7 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 	var textDir uint32
 	var symoff, nsyms, stroff, strsize uint32
 	var rebaseOff, rebaseSize uint32
+	var bindOff, bindSize, lazyBindOff, lazyBindSize uint32
 	var extrelOff, extrelCantidad uint32
 	tieneSimtab := false
 	for i := uint32(0); i < ncmds; i++ {
@@ -192,6 +193,8 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 				return nil, fmt.Errorf("%w: LC_DYLD_INFO_ONLY de %d bytes", ErrMachOOrden, cmdsize)
 			}
 			rebaseOff, rebaseSize = leer(offset+8), leer(offset+12)
+			bindOff, bindSize = leer(offset+16), leer(offset+20)
+			lazyBindOff, lazyBindSize = leer(offset+32), leer(offset+36)
 		case lcLoadDylib:
 			if cmdsize < 24 {
 				return nil, fmt.Errorf("%w: LC_LOAD_DYLIB de %d bytes", ErrMachOOrden, cmdsize)
@@ -259,6 +262,23 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 		}
 	}
 	info.Relocaciones = leerRelocaciones(datos, extrelOff, extrelCantidad, info.NumSimbolos)
+	// Punteros externos resueltos por los opcodes de enlace de dyld: en este
+	// IPA las clases importadas (UIButton…) viven aquí, no en la tabla de
+	// relocaciones, así que sin interpretarlos sus slots quedan a cero.
+	if bindSize > 0 {
+		enlaces, err := leerEnlaces(datos, bindOff, bindSize, info, false)
+		if err != nil {
+			return nil, err
+		}
+		info.Relocaciones = append(info.Relocaciones, enlaces...)
+	}
+	if lazyBindSize > 0 {
+		enlaces, err := leerEnlaces(datos, lazyBindOff, lazyBindSize, info, true)
+		if err != nil {
+			return nil, err
+		}
+		info.Relocaciones = append(info.Relocaciones, enlaces...)
+	}
 	if rebaseSize > 0 {
 		rebases, err := leerRebases(datos, rebaseOff, rebaseSize, info)
 		if err != nil {
@@ -451,6 +471,141 @@ func leerRebases(datos []byte, off, tamaño uint32, info *MachOInfo) ([]uint32, 
 	return dirigidas, nil
 }
 
+// leerEnlaces interpreta los opcodes de enlace (bind) de LC_DYLD_INFO_ONLY:
+// cada DO_BIND escribe la dirección de un símbolo externo en un puntero de
+// datos. En el IPA objetivo las clases importadas (UIButton, UIWindow…) se
+// resuelven por esta vía y no por la tabla de relocaciones; sin ella sus
+// slots quedan a cero y todo mensaje a la clase va a un receptor nulo.
+// conSaltos=true se usa para el flujo de enlace perezoso, donde DONE separa
+// entradas pero no termina el flujo.
+func leerEnlaces(datos []byte, off, tamaño uint32, info *MachOInfo, conSaltos bool) ([]Relocacion, error) {
+	if uint64(off)+uint64(tamaño) > uint64(len(datos)) {
+		return nil, fmt.Errorf("%w: enlace fuera del fichero", ErrMachOOrden)
+	}
+	fin := uint64(off) + uint64(tamaño)
+	pos := uint64(off)
+	leerULEB := func() (uint64, bool) {
+		var valor uint64
+		var turno uint
+		for pos < fin && turno < 64 {
+			b := datos[pos]
+			pos++
+			valor |= uint64(b&0x7F) << turno
+			if b&0x80 == 0 {
+				return valor, true
+			}
+			turno += 7
+		}
+		return 0, false
+	}
+	leerSLEB := func() (int64, bool) {
+		var valor int64
+		var turno uint
+		var b byte
+		for pos < fin && turno < 64 {
+			b = datos[pos]
+			pos++
+			valor |= int64(b&0x7F) << turno
+			turno += 7
+			if b&0x80 == 0 {
+				if turno < 64 && b&0x40 != 0 {
+					valor |= -1 << turno
+				}
+				return valor, true
+			}
+		}
+		return 0, false
+	}
+
+	var enlaces []Relocacion
+	simbolo := ""
+	segmento := uint32(0)
+	dir := uint32(0)
+	anotar := func() {
+		enlaces = append(enlaces, Relocacion{Dir: dir, Simbolo: simbolo})
+	}
+	for pos < fin {
+		opcode := datos[pos]
+		pos++
+		switch opcode & 0xF0 {
+		case 0x00: // DONE
+			if !conSaltos {
+				return enlaces, nil
+			}
+			// En el flujo perezoso cada entrada termina en DONE; el estado
+			// se reinicia y se sigue con la siguiente.
+			simbolo, segmento, dir = "", 0, 0
+		case 0x10, 0x30: // SET_DYLIB_ORDINAL_IMM / SET_DYLIB_SPECIAL_IMM
+		case 0x20: // SET_DYLIB_ORDINAL_ULEB
+			if _, ok := leerULEB(); !ok {
+				return nil, fmt.Errorf("%w: ULEB de dylib truncado", ErrMachOOrden)
+			}
+		case 0x40: // SET_SYMBOL_TRAILING_FLAGS_IMM
+			inicio := pos
+			for pos < fin && datos[pos] != 0 {
+				pos++
+			}
+			simbolo = string(datos[inicio:pos])
+			if pos < fin {
+				pos++
+			}
+		case 0x50: // SET_TYPE_IMM
+		case 0x60: // SET_ADDEND_SLEB
+			if _, ok := leerSLEB(); !ok {
+				return nil, fmt.Errorf("%w: SLEB de addend truncado", ErrMachOOrden)
+			}
+		case 0x70: // SET_SEGMENT_AND_OFFSET_ULEB
+			segmento = uint32(opcode & 0x0F)
+			delta, ok := leerULEB()
+			if !ok {
+				return nil, fmt.Errorf("%w: ULEB de segmento truncado", ErrMachOOrden)
+			}
+			if int(segmento) >= len(info.Segmentos) {
+				return nil, fmt.Errorf("%w: segmento de enlace %d", ErrMachOOrden, segmento)
+			}
+			dir = info.Segmentos[segmento].Dir + uint32(delta)
+		case 0x80: // ADD_ADDR_ULEB
+			delta, ok := leerULEB()
+			if !ok {
+				return nil, fmt.Errorf("%w: ULEB de dirección truncado", ErrMachOOrden)
+			}
+			dir += uint32(delta)
+		case 0x90: // DO_BIND
+			anotar()
+			dir += 4
+		case 0xA0: // DO_BIND_ADD_ADDR_ULEB
+			anotar()
+			delta, ok := leerULEB()
+			if !ok {
+				return nil, fmt.Errorf("%w: ULEB de salto truncado", ErrMachOOrden)
+			}
+			dir += uint32(delta) + 4
+		case 0xB0: // DO_BIND_ADD_ADDR_IMM_SCALED
+			anotar()
+			dir += uint32(opcode&0x0F)*4 + 4
+		case 0xC0: // DO_BIND_ULEB_TIMES_SKIPPING_ULEB
+			veces, ok := leerULEB()
+			if !ok {
+				return nil, fmt.Errorf("%w: ULEB de cuenta truncado", ErrMachOOrden)
+			}
+			salto, ok := leerULEB()
+			if !ok {
+				return nil, fmt.Errorf("%w: ULEB de salto truncado", ErrMachOOrden)
+			}
+			if veces > 1<<20 {
+				return nil, fmt.Errorf("%w: cuenta de enlace desproporcionada", ErrMachOOrden)
+			}
+			for i := uint64(0); i < veces; i++ {
+				anotar()
+				dir += uint32(salto) + 4
+			}
+		default:
+			return nil, fmt.Errorf("%w: opcode de enlace 0x%X", ErrMachOOrden, opcode)
+		}
+	}
+	return enlaces, nil
+}
+
 // leerObjetosC interpreta el subconjunto de metadata Objective-C del ABI de
 // 32 bits que hace falta para despachar mensajes: clase -> nombre y tabla
 // clase -> selector -> implementación. No ejecuta nada ni lee código externo.
@@ -559,6 +714,11 @@ func (info *MachOInfo) AImagen() *Imagen {
 		secciones = append(secciones, seccion.Nombre)
 	}
 	for i := range info.Relocaciones {
+		// Las relocaciones de los opcodes de enlace ya traen su símbolo del
+		// propio flujo de dyld (no tienen índice en la tabla).
+		if info.Relocaciones[i].Simbolo != "" {
+			continue
+		}
 		indice := info.Relocaciones[i].IndiceSimbolo
 		if indice < uint32(len(info.SimbolosIndice)) {
 			info.Relocaciones[i].Simbolo = info.SimbolosIndice[indice]

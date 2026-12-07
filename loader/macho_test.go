@@ -212,8 +212,8 @@ func TestPunterosIndirectos(t *testing.T) {
 	sym := seg + segTam
 	poner32(datos, sym, lcSymtab)
 	poner32(datos, sym+4, 24)
-	poner32(datos, sym+8, 256) // symoff
-	poner32(datos, sym+12, 1)  // nsyms
+	poner32(datos, sym+8, 256)  // symoff
+	poner32(datos, sym+12, 1)   // nsyms
 	poner32(datos, sym+16, 268) // stroff
 	poner32(datos, sym+20, 12)  // strsize
 
@@ -244,10 +244,10 @@ func TestPunterosIndirectos(t *testing.T) {
 func TestLeerRelocaciones(t *testing.T) {
 	// Dos entradas: una externa de palabra y una local (debe ignorarse).
 	datos := make([]byte, 24)
-	poner32(datos, 0, 0xAFE4C)      // dirección del puntero
-	poner32(datos, 4, 1<<27|2<<25)  // externo, longitud 2, símbolo 0
+	poner32(datos, 0, 0xAFE4C)     // dirección del puntero
+	poner32(datos, 4, 1<<27|2<<25) // externo, longitud 2, símbolo 0
 	poner32(datos, 8, 0xAFE50)
-	poner32(datos, 12, 2<<25)       // local: se descarta
+	poner32(datos, 12, 2<<25) // local: se descarta
 	poner32(datos, 16, 0xAFE58)
 	poner32(datos, 20, 1<<27|2<<25|1) // símbolo 1 fuera de rango (numSimbolos=1)
 
@@ -267,6 +267,36 @@ func TestLeerRebases(t *testing.T) {
 	}
 	if len(dirs) != 2 || dirs[0] != 0x1000 || dirs[1] != 0x1004 {
 		t.Fatalf("rebases = %X", dirs)
+	}
+}
+
+func TestLeerEnlaces(t *testing.T) {
+	// SET_SEGMENT_AND_OFFSET_ULEB(seg 0, off 0x10),
+	// SET_SYMBOL_TRAILING_FLAGS_IMM "_OBJC_CLASS_$_UIButton", DO_BIND, DONE.
+	opcodes := []byte{0x70, 0x10, 0x40}
+	opcodes = append(opcodes, []byte("_OBJC_CLASS_$_UIButton\x00")...)
+	opcodes = append(opcodes, 0x90, 0x00)
+	info := &MachOInfo{Segmentos: []SegmentoMachO{{Dir: 0x1000}}}
+	enlaces, err := leerEnlaces(opcodes, 0, uint32(len(opcodes)), info, false)
+	if err != nil {
+		t.Fatalf("leerEnlaces: %v", err)
+	}
+	if len(enlaces) != 1 || enlaces[0].Dir != 0x1010 || enlaces[0].Simbolo != "_OBJC_CLASS_$_UIButton" {
+		t.Fatalf("enlaces = %+v", enlaces)
+	}
+
+	// Flujo perezoso: DONE separa entradas y no corta el resto.
+	perezoso := []byte{0x70, 0x04, 0x40}
+	perezoso = append(perezoso, []byte("_a\x00")...)
+	perezoso = append(perezoso, 0x90, 0x00, 0x70, 0x08, 0x40)
+	perezoso = append(perezoso, []byte("_b\x00")...)
+	perezoso = append(perezoso, 0x90, 0x00)
+	enlaces, err = leerEnlaces(perezoso, 0, uint32(len(perezoso)), info, true)
+	if err != nil {
+		t.Fatalf("leerEnlaces perezoso: %v", err)
+	}
+	if len(enlaces) != 2 || enlaces[0].Simbolo != "_a" || enlaces[1].Dir != 0x1008 || enlaces[1].Simbolo != "_b" {
+		t.Fatalf("enlaces perezosos = %+v", enlaces)
 	}
 }
 

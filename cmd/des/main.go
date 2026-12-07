@@ -7,6 +7,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"sort"
 	"strconv"
 
 	"nucleo/cpu"
@@ -68,12 +69,15 @@ func main() {
 		// primero una media palabra, se combina la segunda si el prefijo
 		// indica 32 bits y se avanza Tamano (nunca un paso fijo).
 		dec := &cpu.Decodificador{Thumb: true}
+		simbolos := simbolosDe(m.Imagen)
 		for dir := inicio; dir <= fin; {
 			primera := uint32(m.Memoria.Leer16(uint32(dir)))
+			segunda := uint32(0)
 			palabra := primera
 			if prefijo := primera >> 11; prefijo == 0x1D || prefijo == 0x1E || prefijo == 0x1F {
 				if dir+2 <= fin {
-					palabra |= uint32(m.Memoria.Leer16(uint32(dir+2))) << 16
+					segunda = uint32(m.Memoria.Leer16(uint32(dir + 2)))
+					palabra |= segunda << 16
 				}
 			}
 			instr := dec.Decodificar(palabra)
@@ -82,6 +86,7 @@ func main() {
 				tam = 2
 			}
 			fmt.Printf("0x%08X  0x%08X  %s\n", dir, palabra, cpu.Desensamblar(palabra, true))
+			anotarLiteral(m, simbolos, uint32(dir), primera, segunda)
 			dir += tam
 		}
 		return
@@ -90,4 +95,64 @@ func main() {
 		texto := m.Desensamblar(uint32(dir))
 		fmt.Printf("0x%08X  0x%08X  %s\n", dir, m.Memoria.Leer32(uint32(dir)), texto)
 	}
+}
+
+type simboloDir struct {
+	dir    uint32
+	nombre string
+}
+
+// simbolosDe ordena la tabla de símbolos de la imagen para resolver el valor
+// de cada literal por el símbolo más cercano.
+func simbolosDe(img *loader.Imagen) []simboloDir {
+	if img == nil {
+		return nil
+	}
+	lista := make([]simboloDir, 0, len(img.Simbolos))
+	for nombre, dir := range img.Simbolos {
+		lista = append(lista, simboloDir{dir, nombre})
+	}
+	sort.Slice(lista, func(a, b int) bool { return lista[a].dir < lista[b].dir })
+	return lista
+}
+
+func simboloCercano(lista []simboloDir, dir uint32) string {
+	nombre, base := "", uint32(0)
+	for _, s := range lista {
+		if s.dir > dir {
+			break
+		}
+		nombre, base = s.nombre, s.dir
+	}
+	if nombre == "" {
+		return ""
+	}
+	if dir == base {
+		return nombre
+	}
+	return fmt.Sprintf("%s+0x%X", nombre, dir-base)
+}
+
+// anotarLiteral muestra el valor del literal que carga un LDR pc-relativo,
+// con el símbolo más cercano: así se lee a qué global apunta cada rama.
+func anotarLiteral(m *maquina.Maquina, simbolos []simboloDir, dir, primera, segunda uint32) {
+	base := (dir + 4) &^ 3
+	var destino uint32
+	switch {
+	case primera&0xF800 == 0x4800: // ldr rX, [pc, #imm8*4]
+		destino = base + (primera&0xFF)*4
+	case primera&0xFF7F == 0xF85F: // ldr.w rX, [pc, #±imm12]
+		if primera&0x80 != 0 {
+			destino = base + segunda&0xFFF
+		} else {
+			destino = base - (segunda & 0xFFF)
+		}
+	default:
+		return
+	}
+	if uint64(destino)+4 > uint64(m.Memoria.Tamano()) {
+		return
+	}
+	valor := m.Memoria.Leer32(destino)
+	fmt.Printf("        ; [0x%08X]=0x%08X %s\n", destino, valor, simboloCercano(simbolos, valor))
 }

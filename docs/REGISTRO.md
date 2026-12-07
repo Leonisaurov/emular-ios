@@ -13328,3 +13328,17 @@
   (`365038/0x98E60504B3D8CFA3`) con el defecto.
 - Estado: HECHO el diagnóstico y la corrección de unidad; la escala por
   defecto es una decisión abierta (acelerada frente a fiel).
+
+### 2026-12-10 01:00: con el reloj fiel las puertas corren, pero el balón no entra en rango
+- Objetivo: comprobar si con dt fiel el balón cumple las dos coordenadas de una
+  puerta y fijar la escala por defecto.
+- Medido con `IOS_STEPS_PER_MS=42000`, 150 M pasos:
+  `level_loaded=1`, `door_handler` (0x6BF50) **344** ejecuciones,
+  `0x6C02A` (ambas coordenadas) **0** y `0x6C028` (X superada) **0**.
+- Lectura: el dt fiel no basta para llegar a una puerta; el balón nunca entra
+  en el rango X. La entrada del acelerómetro está desactivada por defecto
+  (`acelHLE=false`), así que la bola no recibe la inclinación del jugador.
+- Decisión: se mantiene la escala acelerada por defecto; el cambio de escala
+  no se justifica todavía como defecto.
+- Estado: ABIERTO; siguiente vía: entregar la inclinación por el camino que usa
+  la UI web (sin corromper el estado) y repetir la comprobación de puerta.

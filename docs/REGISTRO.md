@@ -13416,3 +13416,17 @@
   una condición de estado posterior. Siguiente vía: poner breaks en
   0x6BFB0 y 0x6C032 para ver cuál desvía.
 - Verificación: `go test -p 1 ./...` ok.
+
+### 2026-12-10 05:00: la X de la puerta pasa; la Y falla siempre con −28
+- Objetivo: ver qué condición desvía la ruta cuando la bola ya está dentro
+  del rango.
+- Medido con el binario actual (reloj acelerado, 32 M pasos):
+  - 0x6BF84 (46 invocaciones): la bola cruza la puerta (x de −8 a 194;
+    d8≈137,5 y d9=0 constantes).
+  - 0x6C012: r0 = −19, 0, 16, 31, 45 → la X es válida en 28,64 M y 29,37 M.
+  - 0x6C028: r1 = −28 en ambos casos (válido 0..24).
+- Al leer d8/d9 en 0x6C028 siguen siendo 137/0 y r2 ya no apunta a la
+  posición: el valor Y comparado viene de [r3+4] ≈ −40, no de la bola.
+- Conclusión: el bloqueo es el valor Y de ese objeto, no la posición de la
+  bola ni la inclinación. Siguiente vía: identificar r3 en 0x6C014.
+- Verificación: `go test -p 1 ./...` ok.

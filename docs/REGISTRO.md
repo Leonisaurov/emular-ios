@@ -14562,3 +14562,9 @@
 - Estado: ABIERTO. Siguiente vía: rastrear el widget GL que dibuja la
   bienvenida y qué fase de toque espera (Began sostenido vs Ended), usando la
   cola de toques del motor ya verificada.
+
+### 2026-12-07 11:20: el toque sostenido tampoco cierra la bienvenida
+- Con Began+Moved (sin Ended) en (512,384) cada 1M, _paused sigue a 1 desde 17M.
+- Fases probadas y descartadas: Ended, Moved, Began+Ended, Began+Moved.
+- Estado: ABIERTO. Siguiente vía: identificar el widget GL de la bienvenida y su
+  fase/coordenada esperada, o el estado de menu_handler que la cierra.

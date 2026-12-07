@@ -13536,3 +13536,16 @@
   DespacharEventoTemporizador. Falta localizar en qué punto se pierde
   (delegado del acelerómetro o selector del objeto).
 - Estado: ABIERTO.
+
+### 2026-12-10 11:20: la entrega del acelerómetro sí ocurre; el break fallaba por el bit Thumb
+- Objetivo: localizar dónde se pierde el evento del acelerómetro.
+- Corrido con IOS_ACEL_HLE=1 (sonda ACELHANDLER nueva): el IMP de
+  accelerometer:didAccelerate: es **0x4D85** (Thumb), el temporizador es
+  "disable_idle" y hay eventosAcel=1/eventosBucle=4 en 1 M pasos. La entrada
+  del evento deja el PC impar, por eso un break en 0x4D84 no casaba: la
+  conclusión anterior de "0 ejecuciones" era un artefacto de la sonda.
+- Con IOS_ACEL=4,0 la trayectoria de la bola sigue idéntica a la referencia
+  (BREAKVF, 32 M): el handler corre, pero el vec3 filtrado que escribe en
+  [[sio2]+0x1B8]+0x14 no llega a la física de la bola.
+- Siguiente vía: seguir quién consume ese vec3.
+- Estado: ABIERTO.

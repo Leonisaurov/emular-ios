@@ -2131,6 +2131,9 @@ func main() {
 			fmt.Printf("PC 0x%X 0x%08X %d\n", pc, p.palabra, thumb)
 		}
 	}
+	fmt.Printf("ACELHANDLER imp=0x%X temporizador=%q eventosAcel=%d eventosBucle=%d\n",
+		m.HLE.Metodos[m.HLE.Delegate]["accelerometer:didAccelerate:"], m.HLE.Temporizador,
+		m.HLE.EventosAcel, m.HLE.EventosBucle)
 	{
 		sio := m.Memoria.Leer32(0x8FE8C)
 		nivel := uint32(0)

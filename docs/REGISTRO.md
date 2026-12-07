@@ -15460,3 +15460,23 @@
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: HECHO que el toque en el HUD controla ambos ejes y mueve la bola.
   ABIERTO: Q real del hit-test y confirmar el rect visible del HUD.
+
+### 2026-12-09 06:00: con dt fiel el regulador conserva el signo pero la gravedad aplicada es 0
+- Objetivo: repetir el A/B ±tilt con reloj por cuadros (20 ms) cruzando la
+  puerta de 1200 ms, comparando trayectorias y par aplicado.
+- Hecho y medido (60M pasos por signo, watch en cuerpo+0x174):
+  - Reguladores: `turn=-0,35 vela=0,55` con +9,8 y `turn=+0,35 vela=0,55`
+    con −9,8: el signo de la inclinación sí llega.
+  - `m_gravity` (cuerpo+0x174): sólo los 2 cambios de inicialización; ninguna
+    escritura de setGravity con valor distinto de 0 en 60M pasos.
+  - Trayectorias BXT idénticas salvo una muestra (44M, diferencia 0,003).
+- Explicación: el bloque de control normaliza por |w_xy|² y la bola desliza
+  con w_xy≈0 (el proxy es caja: la fricción genera guiñada w.z, que el control
+  no usa). Con w_xy≈0 la gravedad calculada sale 0 aunque el regulador tenga
+  signo.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_RELOJ_CUADROS=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=0,9.8 IOS_WATCH_ADDR=0x40AFA4 IOS_BOLA_TRACE=4000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 60000000` (y el mismo con −9,8)
+- Salida: `turn=-0.35 vela=0.55` / `turn=0.35 vela=0.55`; `cambios=2` en el watch; `BXT paso=56000000 ... rb=3.3045259,-0.13405693,7.359864` idéntico en ambos.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Siguiente vía: revisar la fricción/manifold de la bola
+  para que ruede (w_xy≠0) en vez de deslizar con guiñada; luego repetir este
+  A/B.

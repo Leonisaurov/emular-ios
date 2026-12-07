@@ -14254,3 +14254,15 @@
 - Queda una contradicción sin resolver; siguiente paso en sesión nueva: punto
   de vigilancia propio en el intérprete (IOS_CPU_WATCH) y, si tampoco dispara,
   revisar si algún camino escribe el buffer subyacente sin pasar por MemoriaPlana.
+
+### 2026-12-12 06:40: inventario de escrituras de la página 0x8F000 con tope ampliado
+- Nuevo IOS_HOOK_CAP: el tope fijo de 80 invalidaba el inventario anterior.
+- Con tope 100000 y ventana 0x8F000..0x8F1000 durante 20 M se escriben:
+  _sio2 (0x8FE8C), _difficulty (0x8FE90), _progress (0x8FE9C, 61 veces),
+  _frame_rate_multiplier (0x8FFBC, 2), y muchas otras globales.
+  ** _paused (0x8FE94) no se escribe ni una vez**, aunque el hook de lecturas
+  lo ve pasar a 1 a 16,55 M.
+- Es una contradicción aislada a ese campo: el resto del inventario es
+  coherente y el filtro funciona para direcciones vecinas.
+- Estado: ABIERTO; la explicación restante es un fallo de la sonda de lectura
+  o un camino de escritura fuera de MemoriaPlana.

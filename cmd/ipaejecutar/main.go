@@ -122,6 +122,7 @@ var (
 	hookObjetivo     uint32
 	hookActivo       bool
 	hookVistos       int
+	hookCap          = 80
 	hookFijo         bool
 	leerDir          uint32
 	leerLen          uint32 = 8
@@ -221,6 +222,11 @@ func init() {
 	if s := os.Getenv("IOS_HOOK_READ_LEN"); s != "" {
 		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil && v > 0 {
 			leerLen = uint32(v)
+		}
+	}
+	if s := os.Getenv("IOS_HOOK_CAP"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			hookCap = n
 		}
 	}
 	if s := os.Getenv("IOS_HOOK_LEN"); s != "" {
@@ -597,7 +603,7 @@ func main() {
 				return
 			}
 			hookVistos++
-			if hookVistos <= 80 {
+			if hookVistos <= hookCap {
 				fmt.Printf("HOOK paso=%d pc=0x%X dir=0x%X ancho=%d valor=0x%X\n",
 					m.Pasos, m.Registros.R[15], dir, ancho, m.Memoria.Leer32(dir))
 			}

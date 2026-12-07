@@ -15360,3 +15360,21 @@
   cdp-check ok con trama 567405AB997D13CF.
 - Estado: ABIERTO. Siguiente vía: localizar el rectángulo real del HUD del pad
   (centro (163,·) y radio 110 en coordenadas de la vista) y tocar dentro.
+
+### 2026-12-09 01:00: con toque en (406,99) la función del pad calcula; guarda enteros en variables float
+- Objetivo: determinar qué condición hacía salir al pad sin calcular.
+- Hecho y medido:
+  - La condición es geométrica: el toque debe caer dentro del radio 110 del
+    centro del HUD. Con (406,99) la traza alcanza 0x6E198-0x6E19E (rama de
+    cálculo) por primera vez.
+  - En 0x6E198 el intérprete ejecuta `vfpAEntero` (VCVT.S32.F32) sobre s8: el
+    valor del toque se convierte a entero EN EL MISMO registro y 0x6E19E lo
+    guarda con `vstr s8` en `_thumb_pad_x`. El resumen da x=1,39e-43
+    (bits 0x63 = 99) e y=5,69e-43: bits enteros leídos luego como float.
+  - Los aceleradores del pad también salen denormales porque parten de ese s8.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACCIONES="16500000:toggletouchpadclick:" IOS_TOUCH="406,99" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_DESDE=16600000 IOS_TOUCH_NESTED=1 IOS_TRACE_PC=0x6E148 IOS_TRACE_N=60 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: traza con `pc=0x6E198 pc=0x6E19C pc=0x6E19E`; `PAD uso=1 x=1.39e-43 y=5.69e-43 vela=-0 turn=0`.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Siguiente vía: aclarar si `_thumb_pad_x/y` son enteros en la
+  app (y el resto del juego los convierte) o si la decodificación de 0x6E198
+  es incorrecta; después, que el hit-test escriba Q con el toque dentro del HUD.

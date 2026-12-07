@@ -14551,3 +14551,14 @@
   prueba y ya se tocó ahí sin efecto; comprobar con BREAK en 0x420C si
   hidehowtoplay: llega a ejecutarse en la bienvenida y, si no, qué estado del
   menú (menu_handler) lo invoca.
+
+### 2026-12-07 11:00: ni setup_buttons ni hidehowtoplay: corren; el perfil horizontal no cambia los taps
+- Break en 0x51FC (setup_buttons) y en 0x420C (hidehowtoplay:) durante 18M:
+  ninguno se alcanza. Los botones UIKit del menú nunca se crean en la
+  bienvenida.
+- Con IOS_PERFIL=ipad-horizontal y toques Began/Ended en (512,384) cada 1M:
+  _paused sigue a 1 desde 17M. La orientación del perfil no explica que los
+  toques no cierren la bienvenida.
+- Estado: ABIERTO. Siguiente vía: rastrear el widget GL que dibuja la
+  bienvenida y qué fase de toque espera (Began sostenido vs Ended), usando la
+  cola de toques del motor ya verificada.

@@ -15007,3 +15007,25 @@
   incompleta era un efecto real (repetir con inclinaciones mayores y mismo
   timing) o un artefacto de temporización del evento; en paralelo, el reloj
   acelerado (dt 0,7 s) sigue distorsionando todo el amortiguamiento de la app.
+
+### 2026-12-08 08:00: con ±3 y ±9,8 la trayectoria es idéntica; el tamaño del acelerómetro cambia el estado de la app
+- Objetivo: decidir si el Δx≈0,014 de la calibración incompleta (±0,6) era un
+  efecto real o un artefacto, repitiendo con inclinaciones mayores.
+- Hecho y medido:
+  - Pares ±3,0 y ±9,8,0 con el mismo timing (clic en la alerta a 16,6 M, toque
+    periódico en boton7): en ambos la trayectoria BXT es idéntica (máxima
+    diferencia 0 desde 21 M).
+  - Estado final en esos pares: `pausa=0`, `in_calibrate=0` y la bola
+    congelada en (0,0019, 0, 16,5). Con ±0,6,±0,3 el estado era
+    `in_calibrate=1` y la bola se movía (Δx≈0,014).
+  - Como el Δx no escala con la magnitud, no se sostiene como efecto de fuerza;
+    la magnitud del acelerómetro altera el propio estado de la app (con 3 y 9,8
+    la calibración termina y la bola queda retenida).
+  - Nota operativa: el disco de /data se llenó a mitad de las corridas. Se
+    detuvieron, se borraron logs propios y binarios antiguos de `build/` y
+    3,7 G de `.tmp/menu-verify`, y se relanzaron.
+- Comando: `env IOS_ACEL_HLE=1 IOS_ACEL=3,0 IOS_ALERTA_CLICK=0:16600000 IOS_TOUCH=662,510 IOS_TOUCH_EVERY=1000000 IOS_BOLA_TRACE=500000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 30000000` (y variantes -3, ±9,8).
+- Salida: `BXT paso=29500000 ... loc=0.0019255877,0,16.5` idéntico en los cuatro.
+- Verificación: comparaciones con `comparar_bxt.py`; `pausa=0`; sin diferencias.
+- Estado: ABIERTO. Siguiente vía: fijar una magnitud que mantenga la calibración
+  en curso para repetir el A/B, o atacar el dt saturado (0,7 s por cuadro).

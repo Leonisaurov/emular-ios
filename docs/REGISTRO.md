@@ -13507,3 +13507,17 @@
   juego, no la emulación ISA.
 - Estado: ABIERTO; haría falta revisar el marco del evento del sensor (por qué
   se pierde la lista de cuerpos) antes de reintentar.
+
+### 2026-12-10 10:00: la cadena de objetos no se corrompe y el acelerómetro no mueve la bola
+- Objetivo: diagnosticar por qué CuerpoBola fallaba con el acelerómetro.
+- Medido con la sonda nueva LISTA (sio2 → nivel → n/lista → _the_ball) a 20 M:
+  idéntica con y sin IOS_ACEL_HLE (`sio2=0x1417C0 nivel=0x1419E0 n=19
+  lista=0x4C2D10 theball=0x7612C`). La falta de traza BXT era un muestreo a
+  mitad de cuadro, no corrupción de la lista.
+- Medido con IOS_ACEL_HLE=1 IOS_ACEL=4,0 y BREAKVF en 0x6BF84: la posición de
+  la bola coincide dígito a dígito con la referencia (194,51169,−5,647522,
+  −15,112114 al final). El acelerómetro entregado no altera la trayectoria.
+- Conclusión: las dos rutas de entrada quedan inutilizables para dirigir la
+  bola (el par por applyTorqueImpulse desvía la ruta; el acelerómetro no la
+  cambia), así que no se puede alcanzar ninguna puerta en esta emulación.
+- Estado: ABIERTO; no es un problema de emulación ISA.

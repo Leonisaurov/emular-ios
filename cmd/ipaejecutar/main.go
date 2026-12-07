@@ -2131,6 +2131,19 @@ func main() {
 			fmt.Printf("PC 0x%X 0x%08X %d\n", pc, p.palabra, thumb)
 		}
 	}
+	{
+		sio := m.Memoria.Leer32(0x8FE8C)
+		nivel := uint32(0)
+		if sio != 0 {
+			nivel = m.Memoria.Leer32(sio + 0x1C0)
+		}
+		n, lista := uint32(0), uint32(0)
+		if nivel != 0 {
+			n, lista = m.Memoria.Leer32(nivel+0x84), m.Memoria.Leer32(nivel+0x88)
+		}
+		fmt.Printf("LISTA sio2=0x%X nivel=0x%X n=%d lista=0x%X theball=0x%X\n",
+			sio, nivel, n, lista, m.Memoria.Leer32(0x8FF08))
+	}
 	fmt.Printf("PANTALLA frame=%dx%d viewport=%dx%d\n",
 		m.HLE.FrameAncho, m.HLE.FrameAlto, m.HLE.Ancho, m.HLE.Alto)
 	if esIPadEnResumen(m) {

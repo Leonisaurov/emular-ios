@@ -108,24 +108,28 @@ type EstadoHLE struct {
 	Ciclo                 []string // selectores del ciclo de vida presentes en el delegate
 	IndiceCiclo           int
 	EventosBucle          int
-	EventosAcel           int               // callbacks de acelerómetro entregados
-	eventoAcel            bool              // el evento en curso es el acelerómetro
-	TorquesGyro           int               // pares aplicados por el giroscopio emulado
-	Vista                 string            // clase con drawView/layoutSubviews (la vista OpenGL)
-	VistaObjeto           uint32            // instancia real de la vista
-	VistaInicializada     bool              // initWithCoder real ya ejecutado
-	Sio2Listo             bool              // sio2Init terminó
-	Sio2Pendiente         bool              // sio2Init en curso
-	TemplateInitHecho     bool              // template_init real ya ejecutado (fija level0 y música)
-	FrameAncho            uint32            // CGRect.size.width publicado por UIKit
-	FrameAlto             uint32            // CGRect.size.height publicado por UIKit
-	Cuadros               int               // cuadros entregados por el bucle de renderizado
-	Temporizador          string            // selector programado por scheduledTimerWithTimeInterval
-	Intervalo             uint32            // bits del float de intervalo (AAPCS R2)
-	Repeticion            bool              // argumento repeats
-	Temporizadores        []TemporizadorApp // NSTimer programados por la app
-	Llamadas              map[string]int
-	Archivos              map[uint32]*archivoHLE // FILE* simulados sobre recursos del bundle
+	EventosAcel           int    // callbacks de acelerómetro entregados
+	eventoAcel            bool   // el evento en curso es el acelerómetro
+	TorquesGyro           int    // pares aplicados por el giroscopio emulado
+	Vista                 string // clase con drawView/layoutSubviews (la vista OpenGL)
+	VistaObjeto           uint32 // instancia real de la vista
+	VistaInicializada     bool   // initWithCoder real ya ejecutado
+	Sio2Listo             bool   // sio2Init terminó
+	Sio2Pendiente         bool   // sio2Init en curso
+	TemplateInitHecho     bool   // template_init real ya ejecutado (fija level0 y música)
+	FrameAncho            uint32 // CGRect.size.width publicado por UIKit
+	FrameAlto             uint32 // CGRect.size.height publicado por UIKit
+	Cuadros               int    // cuadros entregados por el bucle de renderizado
+	Temporizador          string // selector programado por scheduledTimerWithTimeInterval
+	Intervalo             uint32 // bits del float de intervalo (AAPCS R2)
+	Repeticion            bool   // argumento repeats
+	// Temporizadores NSTimer programados por la app (menu_handler, disable_idle…).
+	Temporizadores []TemporizadorApp
+	// Botones UIKit modelados: instancia -> rectángulo, visibilidad, título y
+	// target/action con los que se despacha un toque como hace UIControl.
+	Botones  map[uint32]*BotonUI
+	Llamadas map[string]int
+	Archivos map[uint32]*archivoHLE // FILE* simulados sobre recursos del bundle
 
 	// Deduplicación de triángulos dentro de un cuadro. La generación cambia
 	// cuando cambia el color de dibujo, de modo que sólo se omite una copia
@@ -160,6 +164,18 @@ type TemporizadorApp struct {
 	Intervalo  float64
 	Repeticion bool
 	Siguiente  uint64
+}
+
+// BotonUI es una instancia sintética de UIButton: el HLE le da identidad
+// propia, rectángulo, visibilidad, etiqueta de título y target/action para
+// poder despachar el toque como UIControl (antes los 7 botones del menú eran
+// el mismo objeto de clase y su rect era basura).
+type BotonUI struct {
+	X, Y, Ancho, Alto float32
+	Oculto            bool
+	Target            uint32
+	Accion            string
+	Titulo            uint32
 }
 
 // selectorValido indica si la cadena parece un selector de ObjC (texto
@@ -208,6 +224,7 @@ func nuevoEstadoHLE() EstadoHLE {
 			"use_thumb_pad":  useThumbPad,
 		},
 		Llamadas:        make(map[string]int),
+		Botones:         make(map[uint32]*BotonUI),
 		triVistas:       make(map[claveTriangulo]uint32, 1024),
 		triSpans:        make(map[claveTriangulo][]uint32, 512),
 		spanPresupuesto: 1 << 20,

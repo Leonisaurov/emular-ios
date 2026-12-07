@@ -14749,3 +14749,32 @@
   `trama=C1BBDC7F3846FB43`); `cdp-check` ok (`solape=false`, `errores=[]`).
 - Estado: HECHO el enlace de clases externas; la bienvenida sigue sin cerrarse
   con toques (ABIERTO).
+
+### 2026-12-07 26:00: botones UIButton reales y despacho UIControl; el toggle del touchpad ya ejecuta
+- Objetivo: que los botones del menú tengan rectángulos válidos y que un toque
+  ejecute su acción.
+- Hecho y medido:
+  - `EstadoHLE.Botones` (instancia -> BotonUI{X,Y,Ancho,Alto,Oculto,Target,
+    Accion,Titulo}). Selectores modelados: `buttonWithType:` (instancia nueva
+    por botón), `titleLabel`, `addTarget:action:forControlEvents:`,
+    `setHidden:` y `setFrame:`/`bounds`/`initWithFrame:` por instancia (antes
+    `setFrame:` publicaba el tamaño en todas las vistas y los 7 botones eran
+    el mismo objeto de clase 0x132838 con rect basura).
+  - Los 7 botones quedan distintos y con acción: howtoplay:,
+    clicktogglemusic:, toggledifficultyclick:, toggletouchpadclick:,
+    calibclick:, upgrade:, closemenu: (target el delegate).
+  - `despacharBotonUIKit` hace hit test del toque terminado y arranca
+    target/action (determinista: botones por dirección ordenada); se llama
+    desde la vía de envío del toque y desde el punto de espera del run loop.
+  - Latch `ToquesUIKit`: no se reiniciaba nunca, así que sólo se entregaba un
+    toque terminado en toda la corrida; se libera al drenar la cola.
+- Comando: `env IOS_DUMP_TOUCH=1 IOS_TOUCH=662,510 IOS_TOUCH_EVERY=1000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: `UICONTROL paso=16012736 desde=envio activo=false toque=662,510
+  boton=0x40B1BF0 rect=80,480 630x60 accion="toggletouchpadclick:"`;
+  `_use_thumb_pad` pasa a 1 en 16,1 M y vuelve a 0 en 17,1 M (PC 0x4EC8
+  ejecutado).
+- Verificación: `go test -p 1 ./...` ok; `go vet ./...` ok; `engine-check` ok;
+  `cdp-web-check` ok=true (88426 px); `cdp-check` ok; v1.3 2 M
+  `resultado=en-ejecucion`.
+- Estado: HECHO el modelo de botones UIControl; la bola sigue sin responder al
+  touchpad ni a la inclinación (ABIERTO).

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -718,15 +719,53 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 			m.HLE.Objetos = append(m.HLE.Objetos, objeto)
 			m.Registros.R[0] = objeto
+		case "buttonWithType:":
+			// Cada botón es una instancia propia con su rectángulo y su par
+			// target/action; antes los 7 del menú eran el mismo objeto de clase.
+			objeto := m.HLE.SiguienteObj
+			m.HLE.SiguienteObj += 4
+			m.HLE.Instancias[objeto] = "UIButton"
+			m.HLE.Botones[objeto] = &BotonUI{}
+			m.HLE.Objetos = append(m.HLE.Objetos, objeto)
+			m.Registros.R[0] = objeto
+		case "titleLabel":
+			if boton, ok := m.HLE.Botones[receptor]; ok {
+				if boton.Titulo == 0 {
+					boton.Titulo = m.HLE.SiguienteObj
+					m.HLE.SiguienteObj += 4
+					m.HLE.Instancias[boton.Titulo] = "UILabel"
+				}
+				m.Registros.R[0] = boton.Titulo
+			}
+		case "addTarget:action:forControlEvents:":
+			if boton, ok := m.HLE.Botones[receptor]; ok {
+				boton.Target = m.Registros.R[2]
+				boton.Accion = m.leerCadena(m.Registros.R[3])
+			}
+			m.Registros.R[0] = receptor
+		case "setHidden:":
+			if boton, ok := m.HLE.Botones[receptor]; ok {
+				boton.Oculto = m.Registros.R[2] != 0
+			}
+			m.Registros.R[0] = receptor
 		case "bounds", "frame":
 			// Getter de CGRect: se responde con el perfil de pantalla para que
-			// la app calcule un viewport real (en el iPad pedía 0×0).
+			// la app calcule un viewport real (en el iPad pedía 0×0). Un botón
+			// modelado devuelve su propio rectángulo.
 			if sret && uint64(m.Registros.R[0])+16 <= uint64(m.Memoria.Tamano()) {
+				dir := m.Registros.R[0]
+				if boton, ok := m.HLE.Botones[receptor]; ok {
+					m.Memoria.Escribir32(dir, math.Float32bits(boton.X))
+					m.Memoria.Escribir32(dir+4, math.Float32bits(boton.Y))
+					m.Memoria.Escribir32(dir+8, math.Float32bits(boton.Ancho))
+					m.Memoria.Escribir32(dir+0xC, math.Float32bits(boton.Alto))
+					m.Registros.R[0] = dir
+					break
+				}
 				ancho, alto := m.HLE.FrameAncho, m.HLE.FrameAlto
 				if ancho == 0 || alto == 0 {
 					ancho, alto = uint32(m.HLE.Ancho), uint32(m.HLE.Alto)
 				}
-				dir := m.Registros.R[0]
 				m.Memoria.Escribir32(dir, 0)
 				m.Memoria.Escribir32(dir+4, 0)
 				m.Memoria.Escribir32(dir+8, ancho)
@@ -747,7 +786,17 @@ func (m *Maquina) Llamar(simbolo string) error {
 					math.Float32frombits(m.Registros.R[2]), math.Float32frombits(m.Registros.R[3]),
 					ancho, alto)
 			}
-			if ancho > 0 && ancho < 4096 && alto > 0 && alto < 4096 {
+			if boton, ok := m.HLE.Botones[receptor]; ok {
+				// Rectángulo por instancia, en floats (el volcado del menú lee
+				// +0x24..+0x30 como float).
+				boton.X = math.Float32frombits(m.Registros.R[2])
+				boton.Y = math.Float32frombits(m.Registros.R[3])
+				boton.Ancho, boton.Alto = ancho, alto
+				m.Memoria.Escribir32(receptor+0x24, m.Registros.R[2])
+				m.Memoria.Escribir32(receptor+0x28, m.Registros.R[3])
+				m.Memoria.Escribir32(receptor+0x2C, math.Float32bits(ancho))
+				m.Memoria.Escribir32(receptor+0x30, math.Float32bits(alto))
+			} else if ancho > 0 && ancho < 4096 && alto > 0 && alto < 4096 {
 				m.HLE.FrameAncho, m.HLE.FrameAlto = uint32(ancho), uint32(alto)
 				m.Memoria.Escribir32(receptor+0x2C, uint32(ancho))
 				m.Memoria.Escribir32(receptor+0x30, uint32(alto))
@@ -1919,6 +1968,11 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	}
 	m.TocX, m.TocY = x, y
 	m.ToquesUIKit = true
+	// UIControl: si el toque terminado cae en un botón modelado, su
+	// target/action consume el evento como haría UIKit.
+	if selector == "touchesEnded:withEvent:" && m.despacharBotonUIKit(x, y, "envio") {
+		return nil
+	}
 	// El tercer argumento es el UIEvent: con 0 el handler hace
 	// msgSend(nil, allTouches) = nil y su bucle de toques nunca añade entradas
 	// a la cola del motor. El HLE responde allTouches/count/objectAtIndex:/
@@ -1935,6 +1989,45 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	return nil
 }
 
+// despacharBotonUIKit entrega un toque terminado al primer botón visible que
+// lo contiene, como hace UIControl: invoca target/action con el botón como
+// remitente. Recorre los botones por dirección ordenada (determinista).
+func (m *Maquina) despacharBotonUIKit(x, y float32, desde string) bool {
+	if !m.HLE.UIActiva || len(m.HLE.Botones) == 0 {
+		return false
+	}
+	objetos := make([]uint32, 0, len(m.HLE.Botones))
+	for objeto := range m.HLE.Botones {
+		objetos = append(objetos, objeto)
+	}
+	sort.Slice(objetos, func(a, b int) bool { return objetos[a] < objetos[b] })
+	for _, objeto := range objetos {
+		boton := m.HLE.Botones[objeto]
+		if boton.Oculto || boton.Target == 0 || boton.Accion == "" {
+			continue
+		}
+		if os.Getenv("IOS_DUMP_TOUCH") != "" {
+			fmt.Fprintf(os.Stderr, "UICONTROL paso=%d desde=%s activo=%v toque=%v,%v boton=0x%X rect=%v,%v %vx%v accion=%q\n",
+				m.Pasos, desde, m.EventoActivo, x, y, objeto, boton.X, boton.Y, boton.Ancho, boton.Alto, boton.Accion)
+		}
+		if x < boton.X || x > boton.X+boton.Ancho || y < boton.Y || y > boton.Y+boton.Alto {
+			continue
+		}
+		clase := m.HLE.Instancias[boton.Target]
+		imp := m.HLE.Metodos[clase][boton.Accion]
+		if imp == 0 {
+			continue
+		}
+		if m.iniciarEvento(imp, boton.Target, m.direccionCadena(boton.Accion), objeto, false) {
+			m.HLE.EventosBucle++
+			m.Diag.Evento("hle", fmt.Sprintf("UIControl %s -> IMP 0x%X (boton 0x%X)",
+				boton.Accion, imp, objeto))
+			return true
+		}
+	}
+	return false
+}
+
 // despacharToquesUIKit entrega touchesEnded de UIKit a la vista OpenGL.
 func (m *Maquina) despacharToquesUIKit() bool {
 	if m.ToquesUIKit || !m.HLE.UIActiva || m.HLE.VistaObjeto == 0 {
@@ -1943,6 +2036,16 @@ func (m *Maquina) despacharToquesUIKit() bool {
 	imp := m.HLE.Metodos[m.HLE.Vista]["touchesEnded:withEvent:"]
 	if imp == 0 {
 		return false
+	}
+	// UIControl: si el toque terminado cae en un botón modelado, su
+	// target/action consume el evento como haría UIKit. Se usan las
+	// coordenadas encoladas si el toque aún no se había entregado.
+	x, y := m.TocX, m.TocY
+	if m.tocoPendiente {
+		x, y = m.colaToqueX, m.colaToqueY
+	}
+	if m.despacharBotonUIKit(x, y, "idle") {
+		return true
 	}
 	m.ToquesUIKit = true
 	for k := uint32(0); k < 7; k++ {

@@ -273,7 +273,7 @@ type Maquina struct {
 	tocoPendiente    bool // toque en cola hasta un límite seguro del bucle
 	colaToqueX       float32
 	colaToqueY       float32
-	colaToqueSel     string // selector encolado (touchesBegan/Moved/Ended)
+	colaToqueSel     string  // selector encolado (touchesBegan/Moved/Ended)
 	TocX, TocY       float32 // coordenadas del toque UIKit entregado por la UI
 	metaAuto         bool    // entregar la ruta nativa de meta cuando el reloj de nivel está activo
 	metaHecha        bool
@@ -919,6 +919,9 @@ func (m *Maquina) Paso() error {
 		if sel == "" {
 			sel = "touchesEnded:withEvent:"
 		}
+		// El latch evita entregar dos veces el mismo toque; al drenar uno
+		// nuevo debe liberarse o sólo se entregaría el primero de la corrida.
+		m.ToquesUIKit = false
 		_ = m.enviarToqueSelector(sel, x, y)
 	}
 	// El giroscopio emulado se entrega como lectura de dispositivo en el

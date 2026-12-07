@@ -801,8 +801,13 @@ func main() {
 					fmt.Printf("MENU boton%d = 0\n", k+1)
 					continue
 				}
-				fmt.Printf("MENU boton%d obj=0x%X rect=(%v,%v %vx%v) campos=%v,%v,%v,%v\n", k+1, o,
-					f(o+0x24), f(o+0x28), f(o+0x2C), f(o+0x30), f(o+0x24), f(o+0x28), f(o+0x2C), f(o+0x30))
+				extra := ""
+				if b, ok := m.HLE.Botones[o]; ok {
+					extra = fmt.Sprintf(" target=0x%X accion=%q oculto=%v titulo=0x%X",
+						b.Target, b.Accion, b.Oculto, b.Titulo)
+				}
+				fmt.Printf("MENU boton%d obj=0x%X rect=(%v,%v %vx%v) campos=%v,%v,%v,%v%s\n", k+1, o,
+					f(o+0x24), f(o+0x28), f(o+0x2C), f(o+0x30), f(o+0x24), f(o+0x28), f(o+0x2C), f(o+0x30), extra)
 			}
 			// Widgets del menú y su rectángulo: si existen, un toque en su
 			// centro debería poder abrirlo.

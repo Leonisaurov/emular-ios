@@ -13681,3 +13681,15 @@
   del evento nunca se aplica) se concluye que el par del giroscopio no puede
   aplicarse de forma útil sin cambiar el estado del juego.
 - Estado: ABIERTO.
+
+### 2026-12-10 18:40: el thumb-pad tampoco mueve la bola
+- Objetivo: probar la rama `_use_thumb_pad` como vía de control propia del juego.
+- Hecho: `update_physics` sí lee `_thumb_pad_vel_accel` (0x6C49E) y
+  `_thumb_pad_turn_accel` (0x6C4D0), pero `_thumb_pad_x/y` (0x90184/88) no
+  tienen ninguna referencia literal en el binario.
+- Medido con IOS_THUMBPAD=1 y un toque en (160,240), 32 M pasos: trayectoria
+  idéntica a la referencia (194,51169,−5,647522,−15,112114 al final).
+- Conclusión: las tres rutas de entrada probadas (par del giroscopio,
+  acelerómetro y thumb-pad) no afectan a la física de la bola en esta
+  emulación; se mueve sólo por pendientes.
+- Estado: ABIERTO.

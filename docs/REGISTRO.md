@@ -14015,3 +14015,13 @@
   de puerta no se alcance en las corridas probadas.
 - Estado: ABIERTO; siguiente vía: comparar la traza de la bola con y sin
   handler para localizar la divergencia, o ejecutar 120 M+.
+
+### 2026-12-11 13:00: con el handler activo la traza BXT no consigue muestrear la bola
+- Dos corridas de 20 M con las mismas flags salvo IOS_ACEL_HLE:
+  - sin handler: 4 muestras BXT (16-19 M), con la bola en (0,229,0,16,42).
+  - con handler (Acel=4,0): 0 muestras; CuerpoBola no localiza la bola en
+    esos instantes.
+- Junto con lo anterior (0x6C238 no se alcanza con handler en 60 M), la
+  ejecución del handler cambia el estado del juego de forma sustancial.
+- Estado: ABIERTO; siguiente vía: comparar trayectorias con IOS_BREAK_VF en
+  0x6BF84 (que sí funcionaba) en vez de BXT.

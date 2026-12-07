@@ -14881,3 +14881,29 @@
 - Estado: ABIERTO. Siguiente vía: comprobar si la app crea una btSphereShape
   para Sphere003 y el HLE la está tomando como caja (tipo de forma mal leído),
   o si el proxy físico real es una caja y el control debe ser por fuerza.
+
+### 2026-12-08 03:00: el proxy físico de Sphere003 es una caja, no una esfera
+- Objetivo: decidir si la forma de colisión de la bola es un error de lectura
+  del HLE o el diseño real de la app.
+- Hecho y medido:
+  - `level0.sio2` es un ZIP interno; su miembro `object/Sphere003` declara
+    `di( 2.148 2.148 2.148 )`, `ma( 0.01 )` y una malla visual esférica de
+    radio 2.148.
+  - El manifold bola-suelo (0x406880/0x40AE30) da puntos locales en las
+    esquinas (±2.148, ±2.148, −2.148) con normal (0,0,−1): el proxy efectivo es
+    cúbico.
+  - La inercia inversa leída (~32,5) coincide con la de una caja homogénea de
+    semiextensión 2.148 y masa 0.01 (I≈0,0308), no con la de una esfera
+    (I≈0,0185 → inv 54,2).
+  - `btBoxShape::calculateLocalInertia` (0x11880) se ejecuta 10 veces, todas
+    con masa 10000 (geometría estática del nivel): la inercia de la bola no
+    pasa por ahí, se fija con setMassProps (coherente con un proxy creado por
+    sio2 a partir de las dimensiones del recurso).
+- Comando: extracción con `zipfile` de `Payload/mm3freeipad.app/level0.sio2` y
+  `env IOS_WELCOME=1 IOS_BREAK_PC=0x11880 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 17000000`
+- Salida: `di( 2.148 2.148 2.148 )` / `ma( 0.01 )`; `BREAK pc=0x11880
+  paso=14961622 r0=0x3F06D0 r1=0x461C4000 ...` (masa 10000).
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go test -p 1 ./...` ok.
+- Estado: HECHO el tipo de proxy (caja por diseño). ABIERTO el control: el
+  impulso lineal de 0x6C97E sigue saliendo cero, y la calibración depende de
+  una UIAlertView cuyos botones el HLE aún no modela.

@@ -15378,3 +15378,23 @@
 - Estado: ABIERTO. Siguiente vía: aclarar si `_thumb_pad_x/y` son enteros en la
   app (y el resto del juego los convierte) o si la decodificación de 0x6E198
   es incorrecta; después, que el hit-test escriba Q con el toque dentro del HUD.
+
+### 2026-12-09 02:00: _thumb_pad_x/y son enteros; el pad los guarda así a propósito
+- Objetivo: aclarar si 0x6E198 está mal decodificado o si el pad guarda enteros.
+- Hecho y medido:
+  - En 0x6EF46: `ldr r3, =_thumb_pad_x`; 0x6EF48 `ldr r2, [r3]`;
+    0x6EF4A `cmp r2, #0`; `beq` para saltar si es cero. El único lector del
+    global lo trata como entero de 32 bits.
+  - Por tanto 0x6E198 (`VCVT.S32.F32 s8,s8`) y 0x6E19E (`vstr s8,
+    [_thumb_pad_x]`) son intencionados: el globo es int y el pad guarda el
+    entero convertido, no un float.
+  - Con toque en (406,99) la rama de cálculo corre y guarda x=99; aun así Q
+    (0x400FC0) no cambia (watch armado: 0 cambios) y los aceleradores salen
+    ~0 (vela=-0).
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACCIONES="16500000:toggletouchpadclick:" IOS_TOUCH="406,99" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_DESDE=16600000 IOS_TOUCH_NESTED=1 IOS_WATCH_PAD=1 IOS_BOLA_TRACE=2000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: `WATCHARM pad dir=0x400FC0 valor=0xC3000000 paso=16600171`; `PAD uso=1 x=1.39e-43 y=5.69e-43 vela=-0 turn=0`.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: HECHO que _thumb_pad_x/y son enteros. ABIERTO que Q se actualice y que
+  los aceleradores salgan útiles: siguiente vía, leer la fórmula de los
+  aceleradores con la misma técnica (des) y comprobar qué valor de Q la haría
+  distinta de cero.

@@ -15636,3 +15636,22 @@
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: ABIERTO. Siguiente vía: atacar el solver del contacto o la geometría
   del proxy para que la caja adquiera w_xy (rodadura/tumbo) en juego.
+
+### 2026-12-09 15:00: a 333 ms (máximo que acepta la app) ±tilt también diverge
+- Objetivo: comprobar si la respuesta ±tilt es artefacto de superar el dt máximo de la app.
+- Hecho y medido (A/B 40M con IOS_RELOJ_MS=333):
+  - Idénticas hasta 20M y distintas desde 24M: en 24M (74,06,−6,16,7,18)
+    frente a (77,05,−5,82,7,34); en 28M (104,63,−53,18,7,01) frente a
+    (133,42,−36,67,7,35); en 32M (146,60,−142,66,−12,57) frente a
+    (234,90,−72,04,−29,10).
+  - w_xy es grande (w.y≈12, w.z≈11): la caja tumba y el control responde con
+    signo.
+- Conclusión: la divergencia ± no depende de superar el máximo de la app; se
+  reproduce con dt=0,333, que es el régimen efectivo del reloj por defecto (la
+  app acota 0,7→0,333). No hay base para tocar el solver: la caja sí adquiere
+  w_xy al moverse.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_RELOJ_CUADROS=1 IOS_RELOJ_MS=333 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=0,±9.8 IOS_BOLA_TRACE=4000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 40000000`
+- Salida: `BXT paso=32000000 ... rb=146.59528,-142.65965,-12.567977 w=0,11.990716,11.332872` frente a `rb=234.90111,-72.04083,-29.098494 w=0,5.5615487,11.357698`.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Nota: IOS_ACEL=9,8 son 9,8 g (UIAcceleration real es ~±1);
+  falta el A/B con magnitudes realistas.

@@ -2144,8 +2144,9 @@ func main() {
 		if nivel != 0 {
 			n, lista = m.Memoria.Leer32(nivel+0x84), m.Memoria.Leer32(nivel+0x88)
 		}
-		fmt.Printf("LISTA sio2=0x%X nivel=0x%X n=%d lista=0x%X theball=0x%X\n",
-			sio, nivel, n, lista, m.Memoria.Leer32(0x8FF08))
+		fmt.Printf("LISTA sio2=0x%X nivel=0x%X n=%d lista=0x%X theball=0x%X in_calibrate=%d pausa=%d\n",
+			sio, nivel, n, lista, m.Memoria.Leer32(0x8FF08),
+			m.Memoria.Leer32(0x8FEE8), m.Memoria.Leer32(0x8FE94))
 	}
 	fmt.Printf("PANTALLA frame=%dx%d viewport=%dx%d\n",
 		m.HLE.FrameAncho, m.HLE.FrameAlto, m.HLE.Ancho, m.HLE.Alto)

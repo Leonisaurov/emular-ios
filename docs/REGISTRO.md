@@ -13575,3 +13575,14 @@
   correctamente; en este modo el juego no usa la inclinación para mover la
   bola, lo que explica que la trayectoria no cambie con IOS_ACEL.
 - Estado: HECHO el rastreo de la ruta del acelerómetro.
+
+### 2026-12-10 13:20: la app está pausada hasta ~20-30 M y luego arranca la partida
+- Objetivo: comprobar si el estado de calibración bloquea el juego.
+- Medido al final de una corrida de 20 M (sonda LISTA ampliada):
+  `in_calibrate=0`, `pausa=1`. A 30 M `level_handler` ya se ejecuta 19 veces,
+  lo que exige `_paused == 0` en su guarda.
+- Lectura: entre 20 M y 30 M la app sale del estado pausado (splash/carga) y
+  empieza la partida; la calibración no es el bloqueo. El hook de escrituras
+  sobre _paused no fue concluyente porque la re-armada dinámica del hook
+  sobrescribe la dirección fija (limitación conocida de la sonda).
+- Estado: HECHO el dato; el bloqueo de la puerta sigue siendo la coordenada Y.

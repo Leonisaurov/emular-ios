@@ -15520,3 +15520,26 @@
 - Estado: ABIERTO. Siguiente vía: explicar cómo consigue w_xy la app en el
   dispositivo (¿tumbos del nivel?) o qué rama usa w.z; el control tal como está
   no puede arrancar desde una cara plana.
+
+### 2026-12-09 09:00: el acelerómetro sólo alimenta el regulador; no hay entrada independiente de w_xy
+- Objetivo: localizar en 0x6C858 una entrada que no dependa de w_xy (w_z o el
+  vector del acelerómetro) y probarla.
+- Hecho y medido:
+  - Vector real del acelerómetro localizado en 0x141B50 (r2 en 0x6C23C), no
+    0x141B90 (ese es el del toque, consumido por la función del pad).
+  - Hook de lecturas (20M): los únicos consumidores son 0x4DD6/0x4DFE
+    (`-[test_ipadAppDelegate accelerometer:didAccelerate:]`) y 0x6C23C/0x6C25A
+    (`update_physics`, el regulador). Ninguno más: el acelerómetro no inclina
+    el nivel ni el cuerpo por otra vía.
+  - w_z (rb+0x148) sólo aparece en los bloques de amortiguamiento.
+  - Conclusión: no existe entrada del control independiente de w_xy. La
+    inclinación sólo fija la magnitud del regulador (turn=∓0,35) y el control
+    se anula si la caja no rota sobre ejes horizontales. En juego real (rampas,
+    tumbos, choques) w_xy≠0 y el control actúa; el A/B en suelo plano es un
+    estado degenerado.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=0,9.8 IOS_HOOK_READ=0x141B50 IOS_HOOK_READ_LEN=8 IOS_HOOK_CAP=400 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `READ paso=15854023 pc=0x6C23C dir=0x141B50 ...`; recuento por PC
+  `7 pc=0x4DFE`, `6 pc=0x6C25A`, `6 pc=0x6C23C`, `6 pc=0x4DD6`.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: HECHO el mapa de consumidores. ABIERTO: la respuesta útil en juego
+  (medir ±tilt durante una fase con w_xy≠0) y el resto de frentes.

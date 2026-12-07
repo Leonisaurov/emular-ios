@@ -1352,3 +1352,20 @@ func TestEnviarToquePasaEvento(t *testing.T) {
 		t.Fatalf("toque = %v,%v", m.TocX, m.TocY)
 	}
 }
+
+// TestRelojPorCuadros fija que el reloj por cuadros avanza msPorCuadro por
+// swap y que sin él manda el reloj por pasos.
+func TestRelojPorCuadros(t *testing.T) {
+	m := Nueva(0x100000)
+	antReloj, antMs := relojCuadros, msPorCuadro
+	defer func() { relojCuadros, msPorCuadro = antReloj, antMs }()
+	relojCuadros, msPorCuadro = true, 100
+	m.cuadros = 7
+	if v := m.msTranscurridos(); v != 700 {
+		t.Fatalf("msTranscurridos = %d, esperado 700", v)
+	}
+	relojCuadros = false
+	if v := m.msTranscurridos(); v != 0 {
+		t.Fatalf("sin reloj por cuadros = %d, esperado 0 con 0 pasos", v)
+	}
+}

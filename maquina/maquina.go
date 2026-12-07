@@ -68,14 +68,23 @@ func init() {
 // update_physics se cruza 42× antes en tiempo de dispositivo.
 var relojCuadros = os.Getenv("IOS_RELOJ_CUADROS") == "1"
 
-// msPorCuadro es el dt objetivo del juego: 50 cuadros por segundo.
-const msPorCuadro = 20
+// msPorCuadro es el dt objetivo del juego: 50 cuadros por segundo por defecto.
+// IOS_RELOJ_MS permite elegir otro dt para el A/B (la app tolera hasta 0.333 s).
+var msPorCuadro uint32 = 20
+
+func init() {
+	if s := os.Getenv("IOS_RELOJ_MS"); s != "" {
+		if v, err := strconv.ParseUint(s, 10, 32); err == nil && v > 0 {
+			msPorCuadro = uint32(v)
+		}
+	}
+}
 
 // msTranscurridos es el tiempo de dispositivo emulado, monótono y
 // determinista, que entrega sio2GetElapsedTime.
 func (m *Maquina) msTranscurridos() uint32 {
 	if relojCuadros {
-		return uint32(m.cuadros * msPorCuadro)
+		return uint32(m.cuadros * uint64(msPorCuadro))
 	}
 	return uint32(m.Pasos / uint64(pasosPorMs))
 }

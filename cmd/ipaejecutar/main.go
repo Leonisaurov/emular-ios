@@ -1075,6 +1075,7 @@ func main() {
 				if forma := m.Memoria.Leer32(cuerpo + 0xC0); forma != 0 {
 					fmt.Printf(" forma=0x%X vtable=0x%X", forma, m.Memoria.Leer32(forma))
 				}
+				fmt.Printf(" grav=%v,%v,%v", f(cuerpo+0x174), f(cuerpo+0x178), f(cuerpo+0x17C))
 				fmt.Printf(" uso=%d padx=%v pady=%v padv=%v padt=%v turn=%v vela=%v",
 					m.Memoria.Leer32(0x8FF10),
 					f(0x90184), f(0x90188), f(0x9018C), f(0x90190),

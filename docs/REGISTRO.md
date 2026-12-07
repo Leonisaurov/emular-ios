@@ -15578,3 +15578,25 @@
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: HECHO que no falta ningún hit-test que escriba Q. ABIERTO: la
   posición visible del HUD y los frentes de reloj por defecto, menú y tilt fiel.
+
+### 2026-12-09 12:00: IOS_RELOJ_MS; con 100 ms la trayectoria ±tilt es la misma que con 20 ms
+- Objetivo: hacer configurable el dt por cuadro y repetir el A/B ±tilt a 100 ms
+  para elegir un reloj por defecto justificado.
+- Hecho y medido:
+  - `IOS_RELOJ_MS` fija `msPorCuadro` (20 por defecto); `TestRelojPorCuadros`
+    lo fija. BXTACT imprime además `grav` (cuerpo+0x174..0x17C).
+  - A/B ±9,8 a 100 ms, 30M pasos: `turn=∓0,35` ya en 16M; `grav=(0,0,−0,588)`
+    constante en ambas corridas; trayectorias BXT idénticas.
+  - Con 20 ms, el mismo resultado (entrada 06:00). Sólo con el reloj por pasos
+    (dt medido 0,7 s, acotado por la app a 0,333) divergen ± en fase de juego,
+    cuando w_xy es grande.
+- Decisión de reloj por defecto: NO se cambia. El actual ya opera al máximo
+  que admite la app (0,333 s) y es el único régimen medido con respuesta ±
+  visible para el proxy caja; el fiel (20 ms) es correcto pero cubre ~0,6 s de
+  juego por 20M pasos. IOS_RELOJ_CUADROS/IOS_RELOJ_MS quedan para A/B.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_RELOJ_CUADROS=1 IOS_RELOJ_MS=100 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=0,9.8 IOS_BOLA_TRACE=4000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 30000000`
+- Salida: `turn=-0.35 vela=0.55`; `grav=0,0,-0.58839905` en todas las muestras;
+  `BXT paso=28000000 ... rb=5.7779894,-0.15776552,7.3514113` idéntica con −9,8.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: HECHO el reloj configurable y la decisión documentada. ABIERTO: la
+  respuesta útil con reloj fiel (necesita w_xy del juego) y el resto de frentes.

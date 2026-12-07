@@ -15184,3 +15184,21 @@
 - Estado: HECHO el fix del registro doble. El control responde al signo de la
   inclinación; ABIERTO afinar la magnitud (el par se aplica en bruto y con
   dt=0,7 s el regulador satura).
+
+### 2026-12-08 18:00: con reloj fiel, ±inclinación converge a la misma trayectoria
+- Objetivo: medir la respuesta a ±tilt con dt correcto (20 ms/cuadro).
+- Hecho y medido:
+  - 80M pasos con `IOS_RELOJ_CUADROS=1 IOS_VFP_DOUBLE=1 IOS_ACEL=0,±9.8`.
+  - La bola cae, aterriza (~44M) y se desplaza en +X a v≈3,3 con w≈0.
+  - Las trazas +9,8 y −9,8 sólo difieren en la muestra de 44M (0,003 en
+    posición) y son idénticas desde 48M: el signo de la inclinación no produce
+    una respuesta sostenida.
+  - Con +9,8 el regulador queda en `turn=−0,35` y `vela=0,55` constantes
+    desde ~52M (sondeado con BOLA_TRACE, que ahora imprime los reguladores).
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_RELOJ_CUADROS=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=0,9.8 IOS_BOLA_TRACE=4000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 80000000`
+- Salida: `BXT paso=56000000 ... rb=3.3045259,-0.13405693,7.359864 v=3.458112,0.21221763,-0.19621138 w=0,-7.9354384e-10,-1.0267369e-08` idéntica
+  con −9,8; `turn=-0.35 vela=0.55`.
+- Verificación: `go test -p 1 ./...` ok (el fix VFP y su test están en fe4fd63).
+- Estado: ABIERTO. Siguiente vía: repetir con −9,8 el sondeo de `turn` para
+  saber si el regulador conserva el signo; si no lo conserva, revisar el
+  regulador o la entrega del acelerómetro tras el aterrizaje.

@@ -69,6 +69,7 @@ var (
 	watchDinamicaOff uint32 = 0x1E4
 	watchArmada      bool
 	watchPadArmada   bool
+	watch97eArmada   bool
 	hookArmadaUnaVez bool
 	slArmada         bool
 	slHecha          bool
@@ -765,6 +766,7 @@ func main() {
 		dbgVf14 || dbgGuard || dbgNan || dbgXform || dbgMotion ||
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
+		os.Getenv("IOS_WATCH_97E") != "" || os.Getenv("IOS_ZERO_PAD") != "" || os.Getenv("IOS_WATCH_PAD") != "" ||
 		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || trazaPC != 0
 	if hookVel {
 		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
@@ -1639,6 +1641,14 @@ func main() {
 				} else {
 					_ = m.EnviarToque(tocX, tocY)
 				}
+			}
+			if os.Getenv("IOS_WATCH_97E") != "" && !watch97eArmada && pc == 0x6C97E {
+				// La dirección del cuerpo varía entre corridas: se arma el
+				// watch en m_gravity (cuerpo+0x174) al ejecutarse el control.
+				watch97eArmada = true
+				dirVigilada = m.Registros.R[0] + 0x174
+				valorVigilado = m.Memoria.Leer32(dirVigilada)
+				fmt.Printf("WATCHARM 97e dir=0x%X valor=0x%X paso=%d\n", dirVigilada, valorVigilado, i)
 			}
 			if os.Getenv("IOS_ZERO_PAD") != "" && pc == 0x6E14E {
 				// Experimento: anula Q justo antes de que el pad lo lea,

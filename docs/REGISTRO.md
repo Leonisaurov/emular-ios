@@ -15600,3 +15600,22 @@
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: HECHO el reloj configurable y la decisión documentada. ABIERTO: la
   respuesta útil con reloj fiel (necesita w_xy del juego) y el resto de frentes.
+
+### 2026-12-09 13:00: con reloj fiel, m_gravity no recibe escrituras tras el control
+- Objetivo: A/B ±tilt a 20 ms durante fase de juego, muestreando m_gravity en
+  0x6C97E.
+- Hecho y medido (60M pasos por signo, watch armado en la misma corrida):
+  - `WATCHARM 97e dir=0x40AFA4 valor=0x0 paso=15854286` (+9,8) y
+    `paso=15854281` (−9,8); después, 0 cambios en ambos.
+  - BXTACT da `grav=(0,0,−0,588)` constante: las componentes X/Y del vector
+    de gravedad del cuerpo no cambian; −0,588 es la Z (gravedad del nivel),
+    que el control no toca.
+  - Conclusión: en el régimen fiel el vector de control (s8,s14) es ≈0 aunque
+    el regulador tenga signo opuesto; las trayectorias ± son idénticas a 20 y
+    100 ms. Sólo con el reloj por pasos (dt acotado a 0,333 y w grande)
+    divergen.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_RELOJ_CUADROS=1 IOS_RELOJ_MS=20 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=0,9.8 IOS_WATCH_97E=1 IOS_BOLA_TRACE=4000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 60000000`
+- Salida: `WATCHARM 97e dir=0x40AFA4 valor=0x0 paso=15854286`; `cambios=0`.
+- Verificación: `go test -p 1 ./...` ok (incluye TestNombresVFPOp).
+- Estado: ABIERTO. Siguiente vía: vigilar +0x184 (entrada cruda de setGravity)
+  para distinguir «control cero» de «setGravity no se llama».

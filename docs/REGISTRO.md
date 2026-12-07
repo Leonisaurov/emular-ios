@@ -13359,3 +13359,18 @@
   escala acelerada por defecto.
 - Estado: ABIERTO; la vía siguiente es identificar el objeto `r4` y quién
   escribe `+0x24`, no la inclinación.
+
+### 2026-12-10 02:10: corrección: 0x6AFE2 está en sio2WindowSwapBuffers (código muerto tras el parche)
+- La entrada anterior atribuyó el `cbz [r4+0x24]` a la comprobación de puerta:
+  es falso. `0x6AFD4` es `sio2WindowSwapBuffers`, parcheado con
+  `svc #0x20; bx lr`, y el código de 0x6AFE2 no llega a ejecutarse; `svcSwap`
+  no usa r4. Lo medido sigue en pie (con el reloj fiel 0x6C012 nunca se
+  alcanza), pero la causa no es ese campo.
+- Causa real en door_handler: en 0x6BFE8 se compara `[_unlockall_levels]`
+  con 1 y en 0x6BFEA se salta a 0x6C05C si `sl != r3` y el flag es 0.
+  `_unlockall_levels` vale 0 y no se escribe nunca.
+- Medido con el reloj acelerado en 0x6BFE0 (paso 28.017.466):
+  `r3=0x71728`, `sl=0x71728` → iguales, así que la comprobación de
+  proximidad sí se ejecuta. Con el reloj fiel esa igualdad no ocurre.
+- Estado: ABIERTO; siguiente vía: identificar qué fija `sl`/`r3` (punteros a la
+  tabla de niveles) y por qué el reloj fiel no llega al mismo estado.

@@ -13656,3 +13656,18 @@
   `0x929D18E4F0C0285` procedía de otra época del emulador y no hay imagen real
   con la que validar.
 - Estado: HECHO.
+
+### 2026-12-10 17:00: la gravedad es constante (0,0,-10); la inclinación no la mueve
+- Objetivo: conectar la inclinación a la física real de la bola.
+- Hecho: `sio2PhysicSetGravity` (0x66968) tiene un único llamador (0x63C8,
+  Thumb). El vector se construye en 0x6376-0x637C: dos ceros y el literal de
+  0x6468 = `0xC1200000` = **−10.0f**, es decir gravedad `(0,0,-10)`; el eje
+  vertical del juego es Z.
+- El vec3 del acelerómetro vive en `SIO2window+0x14` (0x63AC guarda
+  `sio2WindowInit()` en `sio2+0x1B8`) y ya se vio que alimenta la calibración,
+  no la gravedad.
+- Conclusión: la inclinación del jugador no puede mover la bola a través de la
+  gravedad. Ambas rutas (par y acelerómetro) están desconectadas de la física;
+  la bola solo rueda por pendientes, y su trayectoria horizontal pasa por x≈137
+  con y≈−3,7 mientras las puertas están en y=37 y y=−80.
+- Estado: HECHO el diagnóstico de la cadena de inclinación.

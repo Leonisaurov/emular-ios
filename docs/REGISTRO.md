@@ -13626,3 +13626,18 @@
 - Prueba nueva (`TestNEONThumbReconstruccion`) con esas dos palabras.
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: HECHO.
+
+### 2026-12-10 15:40: auditoría NEON/VFP estática agotada
+- Tras las correcciones de esta sesión (máscaras que excluyen D, Thumb con
+  ambos órdenes de medias palabras, VLDM/VSTM, VMOV/VCVT de carril, media
+  precisión, FMA fusionada, redondeos, multiplicaciones enteras…), el recuento
+  pasa de **648 al inicio a 52**.
+- Las 52 restantes son VLDM/VSTM/VMOV con codificaciones inválidas o ambiguas
+  (imm8 fuera del banco, bit 4 = 0, listados inconsistentes) más una línea
+  `vbic` cuyo texto no corresponde a la palabra.
+- La auditoría sobre PCs ejecutadas (cmd/isauditoria, orden de memoria
+  correcto) no encontró instrucciones ejecutadas sin modelo.
+- Conclusión: no queda ninguna familia NEON/VFP válida que modelar desde el
+  listado estático; la cola restante es ruido de datos o codificaciones que no
+  existen.
+- Estado: HECHO el frente ISA estático.

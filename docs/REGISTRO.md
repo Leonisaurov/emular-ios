@@ -13778,3 +13778,15 @@
   referencias; se mantiene 1000 (acelerada) con IOS_STEPS_PER_MS disponible.
   Es una decisión de ingeniería: la fidelidad del dt no compensa romper la
   base de verificación mientras no haya una re-baselinización completa.
+
+### 2026-12-10 23:00: comparación visual de perfiles con el PNG del framebuffer
+- Objetivo: juzgar con la imagen si el perfil iPad mejora la vista.
+- Medido (IOS_DUMP_PNG, 20 M pasos): con el perfil iPad (768x1024) la escena
+  3D ocupa una zona pequeña y centrada sobre fondo blanco (365038 px); con
+  IOS_PERFIL=iphone (320x480) la escena llena el marco (80283 px) y se ven la
+  rampa, la bola morada y los muros verdes.
+- Lectura: el contenido de este build está compuesto para un espacio pequeño;
+  el perfil iPad declarado por UIDeviceFamily no mejora la vista. Se mantiene
+  la detección automática pero IOS_PERFIL permite elegir en el arnés, y sería
+  deseable exponer el selector en la UI web.
+- Estado: HECHO el análisis visual.

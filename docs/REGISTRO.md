@@ -14935,3 +14935,32 @@
   bola tras iniciarla. ABIERTO: la calibración queda en 1 de 12 (necesita la
   secuencia de orientaciones) y el efecto del tilt es aún pequeño (Δx≈0,014);
   el impulso lineal de 0x6C97E sigue saliendo cero.
+
+### 2026-12-08 05:00: secuencia de acelerómetro por pasos y calibración dirigida desde la alerta
+- Objetivo: completar la calibración de 12 pasos alimentando orientaciones
+  sucesivas.
+- Hecho y medido:
+  - `IOS_ACEL_SECUENCIA="paso:x,y;…"`: cambia el acelerómetro en pasos
+    concretos (14 cambios aplicados con `ACELSEQ`).
+  - Las acciones UIKit y el clic de alerta se despachan ahora en el hueco del
+    run loop (`PedirAccion`/`PedirClicAlerta`); antes fallaban con «evento en
+    curso». Verificado: `ACCION despachada=calibclick: paso=16604955` y 14
+    `ALERTA despachada`.
+  - Con orientaciones cíclicas y clics cada 600 k, `calibrate()` se ejecuta
+    repetidamente y `_in_calibrate` vuelve a 0 (así termina calibrate()).
+    Pero la secuencia deja `_paused=1` y la bola congelada en
+    (0,229,0,16,426) sin integrar: la comparación ±tilt posterior no es
+    informativa.
+  - Medición anterior válida (un solo clic en la alerta, tag 5 -> firstcalib,
+    bienvenida cerrada por toque): `_paused=0`, `_in_calibrate=1` y la
+    trayectoria con ±0,6,±0,3 ya difiere (reposo x=2,2393517 frente a
+    2,224974).
+- Comando: `env IOS_ACEL_HLE=1 IOS_ACTION=calibclick: IOS_ACTION_STEP=16600000 IOS_ALERTA_CLICK=0:16800000:600000 IOS_ACEL_SECUENCIA="$(cat seq_pos.txt)" ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 32000000`
+- Salida: `ACCION despachada=calibclick: paso=16604955`; 14
+  `ALERTA despachada`; `pausa=1 in_calibrate=0` al final.
+- Verificación: `go test -p 1 ./...` ok; `engine-check` ok; `cdp-web-check`
+  ok; `cdp-check` ok.
+- Estado: ABIERTO. Siguiente vía: despausar tras la calibración (p. ej. toque en
+  boton7 después de la secuencia) para medir la respuesta ±tilt con la
+  calibración completa, o encontrar por qué la calibración deja el juego en
+  pausa.

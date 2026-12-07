@@ -181,7 +181,8 @@ var (
 	verAlerta        = os.Getenv("IOS_DUMP_ALERTA") != ""
 	alertaClickPaso  uint64
 	alertaClickIdx   uint32
-	alertaHecha      bool
+	alertaClickCada  int
+	acelSecuencia    []acelEnPaso
 	dirVigilada      uint32
 	valorVigilado    uint32
 	tocX, tocY       float32
@@ -209,6 +210,13 @@ type escrituraPaso struct {
 	paso  int
 	dir   uint32
 	valor uint32
+}
+
+// acelEnPaso es un cambio programado del acelerómetro emulado
+// (IOS_ACEL_SECUENCIA), para recorrer orientaciones durante la calibración.
+type acelEnPaso struct {
+	paso int
+	x, y float32
 }
 
 func init() {
@@ -320,11 +328,40 @@ func init() {
 		}
 	}
 	if s := os.Getenv("IOS_ALERTA_CLICK"); s != "" {
-		// "indice:paso" en decimal: clic del botón índice en ese paso.
+		// "indice:paso[:cada]" en decimal: clic del botón índice desde ese
+		// paso y, si se indica cadencia, repetido cada `cada` pasos.
 		var indice uint32
 		var paso uint64
-		if _, err := fmt.Sscanf(s, "%d:%d", &indice, &paso); err == nil {
-			alertaClickIdx, alertaClickPaso = indice, paso
+		var cada int
+		partes := strings.Split(s, ":")
+		ok := len(partes) >= 2
+		if ok {
+			if _, err := fmt.Sscanf(partes[0], "%d", &indice); err != nil {
+				ok = false
+			}
+			if _, err := fmt.Sscanf(partes[1], "%d", &paso); err != nil {
+				ok = false
+			}
+			if len(partes) > 2 {
+				if _, err := fmt.Sscanf(partes[2], "%d", &cada); err != nil {
+					cada = 0
+				}
+			}
+		}
+		if ok {
+			alertaClickIdx, alertaClickPaso, alertaClickCada = indice, paso, cada
+		}
+	}
+	if s := os.Getenv("IOS_ACEL_SECUENCIA"); s != "" {
+		// "paso:x,y;paso:x,y;…": cambia el acelerómetro en pasos concretos,
+		// necesario para recorrer las orientaciones de la calibración.
+		for _, trozo := range strings.Split(s, ";") {
+			var e acelEnPaso
+			var x, y float64
+			if _, err := fmt.Sscanf(strings.TrimSpace(trozo), "%d:%f,%f", &e.paso, &x, &y); err == nil {
+				e.x, e.y = float32(x), float32(y)
+				acelSecuencia = append(acelSecuencia, e)
+			}
 		}
 	}
 	if s := os.Getenv("IOS_WATCH_DINAMICA_OFF"); s != "" {
@@ -881,6 +918,11 @@ func main() {
 			}
 			fmt.Printf("ACELEN paso=%d x=%v y=%v giro=%v,%v\n", i, m.AcelX, m.AcelY, m.GiroX, m.GiroY)
 		}
+		if len(acelSecuencia) > 0 && uint64(i) == uint64(acelSecuencia[0].paso) {
+			m.AcelX, m.AcelY = acelSecuencia[0].x, acelSecuencia[0].y
+			fmt.Printf("ACELSEQ paso=%d x=%v y=%v\n", i, m.AcelX, m.AcelY)
+			acelSecuencia = acelSecuencia[1:]
+		}
 		if pc == 0x3D0DC || pc == 0x1F438 {
 			widgets++
 			if widgets <= 3 {
@@ -1433,14 +1475,11 @@ func main() {
 		}
 		if haySondas || pc == 0x47F8 {
 			if accion != "" && i == accionPaso {
-				if err := m.DispararAccion(accion); err != nil {
-					fmt.Printf("ACCION error=%v\n", err)
-				} else {
-					fmt.Printf("ACCION enviada=%s paso=%d\n", accion, i)
-				}
+				m.PedirAccion(accion)
+				fmt.Printf("ACCION encolada=%s paso=%d\n", accion, i)
 			}
-			if alertaClickPaso != 0 && uint64(i) >= alertaClickPaso && !alertaHecha {
-				alertaHecha = true
+			if alertaClickPaso != 0 && uint64(i) >= alertaClickPaso &&
+				(alertaClickCada == 0 || (uint64(i)-alertaClickPaso)%uint64(alertaClickCada) == 0) {
 				m.PedirClicAlerta(alertaClickIdx)
 				fmt.Printf("ALERTA solicitado indice=%d paso=%d\n", alertaClickIdx, i)
 			}

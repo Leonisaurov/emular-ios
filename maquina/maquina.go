@@ -279,6 +279,7 @@ type Maquina struct {
 	metaHecha        bool
 	alertaClicPend   bool // clic de UIAlertView pendiente de hueco del run loop
 	alertaClicIndice uint32
+	accionPend       string // selector pendiente de hueco del run loop
 
 	diagDe90, diagDed4, diagDed8, diagDedc          uint32
 	diagDe90Val, diagDed4R2, diagDed4R3, diagDed4R4 uint32

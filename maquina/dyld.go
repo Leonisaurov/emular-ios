@@ -1945,6 +1945,12 @@ func (m *Maquina) PedirClicAlerta(indice uint32) {
 	m.alertaClicIndice = indice
 }
 
+// PedirAccion deja pendiente un selector del delegate; se despacha en el
+// siguiente hueco del run loop en vez de fallar si el bucle está ocupado.
+func (m *Maquina) PedirAccion(selector string) {
+	m.accionPend = selector
+}
+
 // iniciarEventoAcelerometro entrega el callback del acelerómetro si la app
 // registró el delegado. Devuelve false si no hay nada que entregar.
 func (m *Maquina) iniciarEventoAcelerometro() bool {
@@ -2179,9 +2185,18 @@ func (m *Maquina) DespacharEventoUI() bool {
 			if m.DespacharTemporizadoresApp() {
 				return true
 			}
+			if m.accionPend != "" {
+				selector := m.accionPend
+				m.accionPend = ""
+				if err := m.DispararAccion(selector); err == nil {
+					fmt.Printf("ACCION despachada=%s paso=%d\n", selector, m.Pasos)
+					return true
+				}
+			}
 			if m.alertaClicPend {
 				m.alertaClicPend = false
 				if err := m.DispararAlerta(m.alertaClicIndice); err == nil {
+					fmt.Printf("ALERTA despachada indice=%d paso=%d\n", m.alertaClicIndice, m.Pasos)
 					return true
 				}
 			}

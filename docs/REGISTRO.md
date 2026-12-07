@@ -15202,3 +15202,25 @@
 - Estado: ABIERTO. Siguiente vía: repetir con −9,8 el sondeo de `turn` para
   saber si el regulador conserva el signo; si no lo conserva, revisar el
   regulador o la entrega del acelerómetro tras el aterrizaje.
+
+### 2026-12-08 19:00: el modo touchpad se activa con la acción real de la app; falta enrutar el toque al widget
+- Objetivo: explorar la vía «touchpad» para un control útil.
+- Hecho y medido:
+  - `-[test_ipadAppDelegate toggletouchpadclick:]` despachado con
+    IOS_ACCIONES pone `_use_thumb_pad` (0x8FF10) a 1: `uso=1` (antes 0).
+  - Escribir sólo `_thumb_pad_x` no basta: con padx=1, turn/vela siguen 0.
+  - Escribir los aceleradores del pad sí mueve el control:
+    padv=0,55 padt=−0,35 → `turn=−0,126 vela=0,73` y la bola en el paso 18M
+    queda en (4,4807,−1,4522,6,4164), distinta de la base
+    (3,1440,−0,0086,6,4163).
+  - Un toque inyectado (IOS_TOUCH=200,700) no llega al pad: padx sigue 0.
+    La HLE de toques sólo despacha a UIControl/UIButton; el thumb pad es un
+    widget SIO2 que consume los toques por otra ruta.
+  - El regulador conserva el signo con ±inclinación (turn=−0,35 con +9,8 y
+    +0,35 con −9,8), pero las trayectorias convergen tras el aterrizaje:
+    la gravedad calculada parece no afectar al cuerpo en ese estado.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ESCRIBE_PASO="17000000:8FF10:1;17000000:9018C:3F0CCCCD;17000000:90190:BEB33333" IOS_BOLA_TRACE=2000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `turn=-0.126 vela=0.73`; `BXT paso=18000000 ... rb=4.480677,-1.452247,6.416393`.
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Siguiente vía: enrutar los toques al widget SIO2 del thumb
+  pad (o explicar por qué setGravity no altera el cuerpo tras el aterrizaje).

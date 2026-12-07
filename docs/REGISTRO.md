@@ -13430,3 +13430,15 @@
 - Conclusión: el bloqueo es el valor Y de ese objeto, no la posición de la
   bola ni la inclinación. Siguiente vía: identificar r3 en 0x6C014.
 - Verificación: `go test -p 1 ./...` ok.
+
+### 2026-12-10 06:00: el Y sale del propio vector de la bola, pero discrepa del snapshot
+- Objetivo: identificar r3 en 0x6C014.
+- Estático: r3 en 0x6C014 es el mismo que en 0x6BFFC:
+  `r3 = [[r4+0x10C]]`, el puntero al vector de posición del objeto que
+  devuelve `bl 0x68a20`; r1 apunta a la cadena `object/Sphere003`, la bola.
+- Descuadre medido: en 0x6BF84 la bola vale y=−3,67 y 62 pasos después la
+  comprobación Y da r1=−28, es decir `[r3+4] = −40`.
+- Posibilidades: el vector cambia muy rápido (la velocidad está inflada por
+  el factor del dt) o r4 no es la misma instancia en ambos puntos.
+- Siguiente vía: imprimir `r4` y `[r3+4]` en 0x6C014 para separar ambas.
+- Estado: ABIERTO.

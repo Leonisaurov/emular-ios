@@ -14778,3 +14778,24 @@
   `resultado=en-ejecucion`.
 - Estado: HECHO el modelo de botones UIControl; la bola sigue sin responder al
   touchpad ni a la inclinación (ABIERTO).
+
+### 2026-12-07 27:00: el escritor de w es 0x3171A (w + delta del regulador); todas las fricciones son 0,5
+- Objetivo: localizar quién escribe la velocidad angular de la bola, ya que el
+  hook de escritura no la ve.
+- Hecho y medido:
+  - Muestreo cada 1000 pasos: el salto de w está entre 20.456.000 y 20.457.000
+    (de (0,0383,0,0514,-0,0119) a (0,0057,0,3296,0,0096)).
+  - Traza por pasos de esa ventana: 0x316E4-0x31714 prepara una llamada con
+    r1=rb+0x140 (velocidad angular) y r0=buffer; el callee 0x11938 calcula
+    d = w + [0x401568] y lo deja en 0x41290D8; 0x3171A `stm r4,{r0-r3}` con
+    r4=0x40AF70 escribe el resultado en w. El delta viene de la ruta del
+    regulador, así que la inclinación sólo llega a w por aquí.
+  - Lista de objetos a 20 M con fricción y flags: los 19 cuerpos tienen
+    fricción 0,5 (producto 0,25). No hay fricción nula que explique el
+    patinaje de la bola.
+- Comando: `env IOS_WELCOME=1 IOS_STEP_RANGE=20456000:20457000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20457000`
+- Salida: `PASO 20456571 pc=0x3171A op=0xFE884 stm r4, {r0,r1,r2,r3} r0=0x3BB9BB80 r1=0x3EA8FC9F r2=0x3C76450E r3=0 r4=0x40AF70`
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Siguiente vía: el delta angular es ~3e-1 una vez y luego w
+  decae; comprobar si el amortiguamiento posterior lo mata y si el impulso
+  lineal de 0x6C97E usa el mismo delta.

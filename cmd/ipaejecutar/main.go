@@ -2396,7 +2396,18 @@ func main() {
 				nombre := cadena(m.Memoria.Leer32(o)) + "/" + cadena(m.Memoria.Leer32(o+8))
 				if tr := m.Memoria.Leer32(o + 0x10C); tr != 0 {
 					v := m.Memoria.Leer32(tr)
-					fmt.Printf("OBJ %2d 0x%X %-28s pos=%v,%v,%v\n", k, o, nombre, f(v), f(v+4), f(v+8))
+					fisica := m.Memoria.Leer32(o + 0x110)
+					friccion := uint32(0)
+					flags := uint32(0)
+					if fisica != 0 {
+						if rb := m.Memoria.Leer32(fisica + 0x28); rb != 0 {
+							friccion = m.Memoria.Leer32(rb + 0xDC)
+							flags = m.Memoria.Leer32(rb + 0xC8)
+						}
+					}
+					fmt.Printf("OBJ %2d 0x%X %-28s pos=%v,%v,%v fric=%v flags=0x%X\n", k, o, nombre,
+						f(v), f(v+4), f(v+8),
+						math.Float32frombits(friccion), flags)
 				} else {
 					fmt.Printf("OBJ %2d 0x%X %-28s sin transform\n", k, o, nombre)
 				}

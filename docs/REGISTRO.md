@@ -15088,3 +15088,25 @@
 - Estado: ABIERTO. Siguiente vía: que w sea distinto de cero cuando el bloque corre
   (la bola sólo gira alrededor de Z, que el par ignora) o encontrar la rama que
   sí usa w.z.
+
+### 2026-12-08 12:00: w.z sólo se amortigua; el control nunca lo usa
+- Objetivo: localizar una rama que use w.z o hacer que w sea distinto de cero
+  cuando corre el bloque de impulso.
+- Hecho y medido:
+  - Desensamblado completo de update_physics (0x6C0B8-0x6CB00): rb+0x148
+    (w.z) sólo aparece en los bloques de amortiguamiento
+    (0x6C666/0x6C67A y 0x6C82C/0x6C854). El cálculo de control de 0x6C858
+    lee únicamente rb+0x140 y rb+0x144 (w.x, w.y) y aplica par sólo en X/Y.
+  - No existe rama de control que consuma w.z: un giro de la bola alrededor
+    de Z no puede producir par por diseño del código de la app.
+  - En el hit medido la bola está al inicio de la caída con w_xy≈0; más tarde
+    su giro dominante medido es Z (0x148=1,84 a 20 M), precisamente el que el
+    control ignora.
+- Comando: `go run ./cmd/des web/ipa-ref/mm3freeipad.ipa 0x6C0B8 0x6CB00 2 thumb`
+- Salida: `0x6C666 vldr s14,[r4,#+0x148]`, `0x6C67A vstr s14,[r4,#+0x148]`,
+  `0x6C82C vldr s14,[r4,#+0x148]`, `0x6C854 vstr s14,[r4,#+0x148]`; ninguna en
+  el bloque de control.
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Siguiente vía: explicar por qué la bola adquiere giro en Z en
+  vez de rodadura en Y (posible asimetría del manifold de esquinas), o dar
+  utilidad al control por otra vía que no dependa de w_xy.

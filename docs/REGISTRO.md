@@ -14984,3 +14984,26 @@
   vec3 de inclinación sigue llegando a 0x6C238 (BREAK_VF) o si la app usa otro
   camino; y revisar por qué la calibración incompleta sí cambiaba la
   trayectoria.
+
+### 2026-12-08 07:00: el vec3 llega a 0x6C238 en ambos estados, pero el tilt no altera la trayectoria
+- Objetivo: comparar el vec3 de inclinación tras la calibración completa frente
+  a la incompleta, y revisar la anulación de w.
+- Hecho y medido:
+  - `BREAK_PC=0x6C238` + `BREAK_VF` con calibración incompleta: 1 hit a
+    16,71 M con vec3=(-0,6,-0,3,0) (filtro ya convergido porque el acelerómetro
+    fue constante desde el paso 0).
+  - Con la secuencia completa: 10 hits; el vec3 converge igual
+    (-0,3192,-0,084 a 27,9 M ... -0,5782,-0,2832 a 31,3 M). La entrada SÍ llega
+    al punto de física en ambos estados.
+  - Comparación ±0,6,±0,3 tras 32 M (después del aterrizaje, muestreo cada
+    500 k hasta 35,5 M): diferencia máxima 0,0. La respuesta al tilt con la
+    calibración completa es nula, no sólo débil.
+  - La anulación de w es coherente con el proxy cúbico: 4 esquinas simétricas
+    de contacto generan pares opuestos que cancelan el giro (un cubo no rueda).
+- Comando: `env IOS_ACEL_HLE=1 IOS_ACCIONES="16600000:calibclick:;25200000:closemenu:" IOS_ALERTA_CLICK=0:16800000:600000 IOS_ACEL_SECUENCIA="...;25400000:0.6,0.3" IOS_BREAK_PC=0x6C238 IOS_BREAK_VF=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 32000000`
+- Salida: `BREAKVF pc=0x6C238 paso=31299428 ... pos=-0.57816505,-0.28320384,0`; y en la comparación `BXT paso=35500000 loc=2.2188954,-0.0033829461,7.3597155` idéntico en ambas.
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Siguiente vía: decidir si el Δx≈0,014 de la calibración
+  incompleta era un efecto real (repetir con inclinaciones mayores y mismo
+  timing) o un artefacto de temporización del evento; en paralelo, el reloj
+  acelerado (dt 0,7 s) sigue distorsionando todo el amortiguamiento de la app.

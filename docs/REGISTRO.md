@@ -13842,3 +13842,14 @@
 - Conclusión: la cadena del acelerómetro depende del estado y no está
   resuelta. Siguiente paso fiable: instrumentar en el HLE la llamada al IMP
   (contar y registrar r3) en vez de usar breaks por dirección.
+
+### 2026-12-11 02:20: la entrega del acelerómetro depende de los flags de arranque
+- Sonda nueva `IOS_DUMP_ACEL_EVENT` (ACELEVENT en DespacharEventoTemporizador).
+- Medido en 20 M: **0 entregas** con IOS_WELCOME/IOS_RELOJ/IOS_VFP_DOUBLE;
+  **207 eventos** acelerómetro con sólo IOS_ACEL_HLE (ACELHANDLER:
+  eventosAcel=207, eventosBucle=210, temporizador="disable_idle").
+- Con eventos activos, el hook de lecturas sigue sin ver accesos al objeto que
+  el HLE pasa en R3 (sólo la inicialización): las lecturas x/y/z las sirve el
+  HLE con otro receptor o un IMP nativo de otro objeto.
+- Conclusión: la configuración de referencia (WELCOME/RELOJ) desactiva el
+  acelerómetro, y aun activo no se identifica el objeto. Estado: ABIERTO.

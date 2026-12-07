@@ -63,6 +63,7 @@ var (
 	depurarHLE     = os.Getenv("IOS_DEBUG_HLE") != ""
 	depurarRealloc = os.Getenv("IOS_DEBUG_REALLOC") != ""
 	depurarAcel    = os.Getenv("IOS_DEBUG_ACEL") != ""
+	depurarAcelEv  = os.Getenv("IOS_DUMP_ACEL_EVENT") != ""
 	depurarF61C    = os.Getenv("IOS_DUMP_F61C") != ""
 	// El reloj HLE se activa con IOS_RELOJ=1: con él el juego cambia de estado
 	// y el framebuffer difiere del de referencia, así que no se habilita por
@@ -1671,6 +1672,10 @@ func (m *Maquina) iniciarEventoAcelerometro() bool {
 		m.Memoria.Escribir32(acel+uint32(k)*8+4, uint32(bits>>32))
 	}
 	acelerometro := m.Memoria.Tamano() - 0x400
+	if depurarAcelEv {
+		fmt.Fprintf(os.Stderr, "ACELEVENT paso=%d imp=0x%X delegado=0x%X acel=0x%X x=%v y=%v\n",
+			m.Pasos, imp, m.HLE.Delegado, acel, m.AcelX, m.AcelY)
+	}
 	if !m.iniciarEvento4(imp, m.HLE.Delegado, m.direccionCadena(selector),
 		acelerometro, acel, true) {
 		return false

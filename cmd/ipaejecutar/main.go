@@ -1482,7 +1482,7 @@ func main() {
 				manVistos++
 				wA0, wA1, wA2 := mundo(b0, pt)
 				wB0, wB1, wB2 := mundo(b1, pt+0x10)
-				fmt.Printf("MAN paso=%d man=0x%X b0=0x%X b1=0x%X n=%d dist=%v nrm=%v,%v,%v pA=%v,%v,%v pB=%v,%v,%v wA=%v,%v,%v wB=%v,%v,%v\n", i, man,
+				fmt.Printf("MAN paso=%d man=0x%X b0=0x%X b1=0x%X n=%d dist=%v nrm=%v,%v,%v pA=%v,%v,%v pB=%v,%v,%v wA=%v,%v,%v wB=%v,%v,%v fric=%v rest=%v imp=%v lat1=%v lat2=%v\n", i, man,
 					m.Memoria.Leer32(man+0x290), m.Memoria.Leer32(man+0x294),
 					m.Memoria.Leer32(man+0x298),
 					math.Float32frombits(m.Memoria.Leer32(pt+0x50)),
@@ -1495,7 +1495,12 @@ func main() {
 					math.Float32frombits(m.Memoria.Leer32(pt+0x10)),
 					math.Float32frombits(m.Memoria.Leer32(pt+0x14)),
 					math.Float32frombits(m.Memoria.Leer32(pt+0x18)),
-					wA0, wA1, wA2, wB0, wB1, wB2)
+					wA0, wA1, wA2, wB0, wB1, wB2,
+					math.Float32frombits(m.Memoria.Leer32(pt+0x54)),
+					math.Float32frombits(m.Memoria.Leer32(pt+0x58)),
+					math.Float32frombits(m.Memoria.Leer32(pt+0x5C)),
+					math.Float32frombits(m.Memoria.Leer32(pt+0x60)),
+					math.Float32frombits(m.Memoria.Leer32(pt+0x64)))
 			}
 		}
 		if (cajaActiva && pc == 0x0FC80) || (convexaActiva && pc == 0x1942C) || (esferaActiva && pc == 0x3E0D4) {

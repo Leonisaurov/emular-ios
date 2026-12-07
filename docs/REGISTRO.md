@@ -15500,3 +15500,23 @@
 - Estado: ABIERTO. Siguiente vía: comprobar la fricción combinada del manifold
   y los impulsos laterales; si el suelo agarra, la caja debería volcar y dar
   w_xy.
+
+### 2026-12-09 08:00: fricción 0,25 y contactos simétricos: la caja no puede cabecear
+- Objetivo: comprobar la fricción combinada del manifold bola-suelo y los
+  impulsos laterales.
+- Hecho y medido (manifold filtrado a 0x40AE30, reloj fiel, sin tilt):
+  - `fric=0.25 rest=0 imp=0.0035 lat1=0 lat2=0` (los laterales se leen al
+    actualizar el manifold, antes del solver).
+  - Los 4 puntos son simétricos (±2,148 en x e y) sobre la cara inferior: el
+    par neto de fricción sobre ejes horizontales es 0 por simetría; sólo
+    puede haber guiñada (w_z). w_xy queda ≈0 y el control, que normaliza por
+    w_xy, no genera gravedad.
+  - La fricción sí actúa: la bola desacelera de v=3,458 a 3,286 en 4M pasos
+    (~0,11 s), consistente con fricción 0,25 y g≈10. No es que no agarre: es
+    que una caja apoyada en su cara no rueda.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_RELOJ_CUADROS=1 IOS_WELCOME=1 IOS_DUMP_MANIFOLD=1 IOS_MAN_FILTRO=0x40AE30 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 60000000`
+- Salida: `MAN paso=42502186 ... fric=0.25 rest=0 imp=0.0034999999 lat1=0 lat2=0`.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Siguiente vía: explicar cómo consigue w_xy la app en el
+  dispositivo (¿tumbos del nivel?) o qué rama usa w.z; el control tal como está
+  no puede arrancar desde una cara plana.

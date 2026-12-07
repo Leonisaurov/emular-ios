@@ -13807,3 +13807,14 @@
 - Conclusión: la ruta física ← ventana+0x14 existe; lo que falla es la
   entrega sostenida del valor. Siguiente vía: entregar Acel en cada evento o
   evitar el zeroing.
+
+### 2026-12-11 00:20: la app no usa los selectores x/y/z y el vec3 sigue a cero
+- Medido con IOS_DEBUG_ACEL y Acel=4,0 durante 20 M: **0 ACELMSG**, así que
+  el caso x/y/z del HLE nunca se usa; la app lee la aceleración por otra vía
+  (ivars del objeto).
+- Se probó desplazar la escritura del HLE a +16/+24/+32 del objeto (hipótesis
+  timestamp antes de x): el vec3 leído en 0x6C238 sigue (0,0,~0). El cambio,
+  no verificado, se revirtió.
+- Conclusión: la entrega sostenida de la inclinación no está resuelta; el
+  puntero window+0x14 puede re-apuntarse a un vector nuevo cada cuadro o los
+  ivars leídos son otros. Estado: ABIERTO.

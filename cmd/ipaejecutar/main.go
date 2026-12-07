@@ -173,6 +173,7 @@ var (
 	reinicioPaso     int
 	rangoDesde       uint32
 	rangoCap         int = 8
+	rangoRo          uint32
 	rangoVistos      int
 	rangoHasta       uint32
 	contarPC         uint32
@@ -516,6 +517,12 @@ func init() {
 	if s := os.Getenv("IOS_WATCH_ADDR"); s != "" {
 		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
 			dirVigilada = uint32(v)
+		}
+	}
+	if s := os.Getenv("IOS_BREAK_RANGE_RO"); s != "" {
+		// Filtro opcional por R0: sólo imprime cuando el registro coincide.
+		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
+			rangoRo = uint32(v)
 		}
 	}
 	if s := os.Getenv("IOS_BREAK_RANGE_CAP"); s != "" {
@@ -1660,7 +1667,8 @@ func main() {
 				}
 				valorVigilado = v
 			}
-			if rangoDesde != 0 && pc >= rangoDesde && pc <= rangoHasta && rangoVistos < rangoCap {
+			if rangoDesde != 0 && pc >= rangoDesde && pc <= rangoHasta && rangoVistos < rangoCap &&
+				(rangoRo == 0 || m.Registros.R[0] == rangoRo) {
 				rangoVistos++
 				leer := func(dir uint32) uint32 {
 					if dir+4 <= m.Memoria.Tamano() {

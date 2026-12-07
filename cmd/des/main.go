@@ -87,7 +87,8 @@ func main() {
 				tam = 2
 			}
 			texto := cpu.Desensamblar(palabra, true)
-			if strings.HasPrefix(texto, " ") || strings.Contains(texto, "no-implementado") {
+			detalle := len(os.Args) > 6
+			if detalle || strings.HasPrefix(texto, " ") || strings.Contains(texto, "no-implementado") {
 				// El texto no cubre la codificación: se añade la lectura del
 				// intérprete (suboperación VFP y registros reales).
 				texto += "  ; " + cpu.DescribirInstruccion(instr)

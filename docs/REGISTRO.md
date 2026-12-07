@@ -15419,3 +15419,27 @@
 - Estado: HECHO que el control touchpad mueve la bola con el toque dentro del
   HUD. ABIERTO: el hit-test real que escribe Q y que el toque del usuario en
   el navegador caiga en la zona del HUD.
+
+### 2026-12-09 04:00: la gravedad del control sí llega al cuerpo de la bola
+- Objetivo: comprobar si `setGravity` (0x6C97E) tiene efecto real sobre el
+  cuerpo 0x40AE30.
+- Hecho y medido:
+  - `btRigidBody::applyGravity` (0x2EAA4) se llama para 0x40AE30 y comprueba
+    `[body+0xC8]` (flags de colisión: 0 en la bola, sin bits estático ni
+    cinemático), así que aplica la fuerza.
+  - `setGravity` escribe el vector en cuerpo+0x174 y cuerpo+0x184
+    (desensamblado con detalle: `add r1, r0, #0x174`); applyGravity lee
+    +0x174.
+  - El campo +0x174 cambia con el tiempo: 0x3E82A77D en el paso 16,548M y
+    0xBF085C80 en 17,962M. La gravedad del control llega al cuerpo y se
+    actualiza.
+  - Su magnitud (~0,25-0,5) es pequeña frente a las velocidades que alcanza la
+    bola con el reloj acelerado, y con el reloj fiel 80M pasos sólo cubren
+    ~2,3 s de juego (la puerta de control es a 1,2 s): la ventana de A/B es
+    corta para juzgar la respuesta.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=0,9.8 IOS_WATCH_ADDR=0x40AFA4 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: `WATCH paso=16548803 pc=0x2EA8C escribio=0x2EA88 dir=0x40AFA4 de=0x0 a=0x3E82A77D`; `WATCH paso=17962097 ... a=0xBF085C80`.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: HECHO que la gravedad del control llega al cuerpo. ABIERTO: la
+  respuesta útil de la bola (ventana corta con reloj fiel / dt grande con el
+  acelerado).

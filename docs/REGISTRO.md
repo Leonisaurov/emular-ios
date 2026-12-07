@@ -14352,3 +14352,14 @@
   menú; como el menú nunca se inicializa en esta emulación, la partida queda
   pausada y la bola no integra.
 - Estado: ABIERTO; el bloqueo central es la inicialización del menú.
+
+### 2026-12-12 14:40: el único temporizador programado es disable_idle
+- MSG (20 M): `scheduledTimerWithTimeInterval:target:selector:...` sólo dos
+  veces, ambas con selector 0x722E3 = "disable_idle".
+- Nuestro HLE entrega el callback del acelerómetro en ese temporizador (modelo
+  propio), no en un temporizador del menú.
+- No hay ningún disparador temporizado del menú; junto con la ausencia de
+  referencias a menu_handler, el menú sólo podría abrirse por una acción del
+  NIB o un toque sobre un widget, y el NIB no referencia esos selectores.
+- Estado: ABIERTO; el bloqueo del menú no tiene disparador identificable en
+  esta build.

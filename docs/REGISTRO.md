@@ -15271,3 +15271,15 @@
   trama 567405AB997D13CF.
 - Estado: HECHO el enrutado stret→locationInView:. ABIERTO el pad: el widget de
   toque sintético queda fuera del radio de 110.
+
+### 2026-12-08 21:30: tocar cerca del widget del pad tampoco lo actualiza
+- Objetivo: comprobar si el vector del widget de toque cambia al tocar su zona.
+- Hecho y medido: con uso=1 y toque en (128,896) (128,128 desde abajo, el
+  valor inicial del widget) el pad sigue x=0 y=0; el vector 0x400FC0 conserva
+  su −128 por defecto. El sistema de widgets SIO2 no está modelado: los
+  objetos son sintéticos y el toque no actualiza sus campos.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACCIONES="16500000:toggletouchpadclick:" IOS_TOUCH="128,896" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_NESTED=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: `PAD uso=1 x=0 y=0 vela=0 turn=0 touchWidget=0x3F4950`.
+- Estado: ABIERTO. Siguiente vía: modelar el hit-test y la actualización de
+  posición de los widgets SIO2 (o encontrar el evento que escribe el vector
+  del widget).

@@ -15443,3 +15443,20 @@
 - Estado: HECHO que la gravedad del control llega al cuerpo. ABIERTO: la
   respuesta útil de la bola (ventana corta con reloj fiel / dt grande con el
   acelerado).
+
+### 2026-12-09 05:00: un toque en el centro del HUD del pad da control en ambos ejes y mueve la bola
+- Objetivo: comprobar si basta enrutar el toque al rect del HUD (centro
+  (470,163), radio 110).
+- Hecho y medido:
+  - Toque en (470,163) con uso=1: `vela=-0,55 turn=0,64` (en (406,99) era
+    vela=0,73 turn=0: sólo un eje).
+  - BOLA final (3,2664566, 0,06433671, 6,416128) v=104,41932, frente a la base
+    (3,1440082, −0,008625875, 6,4162827) v=63,943764.
+  - Q sigue sin cambios (watch armado, 0 cambios). El control funciona con Q
+    fijo en −128 porque Q sólo desplaza el centro efectivo a (406,99): tocar
+    el centro visual (470,163) queda dentro del radio 110 en ambos ejes.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACCIONES="16500000:toggletouchpadclick:" IOS_TOUCH="470,163" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_DESDE=16600000 IOS_TOUCH_NESTED=1 IOS_WATCH_PAD=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: `PAD uso=1 ... vela=-0.55 turn=0.64`; `BOLA x=3.2664566 y=0.06433671 z=6.416128 v=104.41932`.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: HECHO que el toque en el HUD controla ambos ejes y mueve la bola.
+  ABIERTO: Q real del hit-test y confirmar el rect visible del HUD.

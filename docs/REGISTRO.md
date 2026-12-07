@@ -13958,3 +13958,15 @@
   la continuación base, deshaciendo el arranque.
 - Siguiente vía: hacer que el cierre use el evento activo en el momento del
   SVC fin (o no despachar eventos nuevos durante un cierre).
+
+### 2026-12-11 09:00: el cierre por SvcEventoFin cierra el evento más reciente, no el del fin
+- Se probó una guarda en Ejecutar (no cerrar un evento iniciado en el mismo
+  paso): sin efecto; el EVCONT sigue ocurriendo. Revertida.
+- Análisis: el cierre que dispara EVCONT viene de atenderSVC →
+  SvcEventoFin → FinalizarEvento, que restaura la continuación base sin
+  comprobar qué evento estaba activo cuando se ejecutó el `svc fin`. Como en
+  el mismo paso DespacharEventoUI arranca el evento del acelerómetro
+  (EVARM), el fin del render cierra el del acelerómetro.
+- Siguiente vía: que FinalizarEvento cierre el evento identificado en el
+  momento del `svc fin` (guarda de generación capturada al entrar en
+  atenderSVC), no el más reciente.

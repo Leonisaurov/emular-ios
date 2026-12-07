@@ -13731,3 +13731,15 @@
 - El filtro del hook ahora considera el solapamiento por ancho (una escritura
   de 8 bytes en 0x8FE90 cubre el campo) en vez de solo la dirección inicial.
 - Estado: ABIERTO con la contradicción documentada.
+
+### 2026-12-10 21:30: _paused no se escribe nunca; la lectura de 1 viene de otro sitio
+- Repetido con el binario de hoy: `LISTA ... pausa=1` a 20 M, mientras en la
+  guarda 0x6FB4E `r3 = 0` (15,85 M y 16,55 M).
+- Comprobado que `MemoriaPlana.Escribir8/16/32` invocan siempre a `AlEscribir`
+  (core/memoria.go:101/116/128), y el hook funciona con el control de
+  _currentlevel. Por tanto la app no escribe _paused después de 16,55 M.
+- Conclusión: la lectura final de 1 no puede ser el mismo _paused que lee la
+  guarda; o la dirección del símbolo no es la que usa la ejecución, o el valor
+  lo cambia algo fuera del espacio emulado. La guarda no es la causa del
+  retraso de level_handler.
+- Estado: ABIERTO (contradicción acotada).

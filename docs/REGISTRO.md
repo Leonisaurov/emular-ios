@@ -17240,3 +17240,18 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: vigilar _currentlevel (0x8FF00) con quitlevelclick para
   confirmar si el nivel cambia, y qué dibuja el MENU entonces.
+
+### 2026-12-13 02:00: quitlevelclick no cambia _currentlevel (única escritura en el paso 313175)
+- Objetivo: confirmar si salir de la partida cambia el nivel y qué dibuja el MENU.
+- Hecho y medido: watch de _currentlevel (0x8FF00) con
+  IOS_ACCIONES="20000000:quitlevelclick:":
+  - Única escritura: paso 313175, pc=0x6E592, de 0x72BEC a 0x75B44 ("level0"),
+    antes de la acción.
+  - La acción se despacha en 20394186 y no reescribe el nivel.
+- Conclusión: quitlevelclick: no descarga el nivel; si abre un menú, es una capa
+  sobre el mismo nivel.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACCIONES="20000000:quitlevelclick:" IOS_WATCH_ADDR=0x8FF00 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 30000000`
+- Salida: `ACCION despachada=quitlevelclick: paso=20394186`; `WATCH paso=313175 pc=0x6E592 escribio=0x6E590 dir=0x8FF00 de=0x72BEC a=0x75B44 ...`; `total=1`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: ver qué cambia al abrir el menú (widget MENU
+  visible/dibujado) para localizar sus botones.

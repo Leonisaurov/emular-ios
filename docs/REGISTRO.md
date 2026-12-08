@@ -17838,3 +17838,17 @@
   web/ipa-ref/mm3freeipad.ipa 500000000`.
 - Estado: ABIERTO. Las dos fusiones probadas (VFP+VFP y CMP+B) empeoran: el
   despacho del intérprete no es el coste dominante amortizable.
+
+### 2026-12-13 23:30: Seguimiento de pcTrasPaso sólo dentro de bloques IT: 2,5 % peor
+- Objetivo: quitar dos escrituras y una comparación por instrucción fuera de
+  los bloques IT (el seguimiento del flujo secuencial sólo hace falta allí).
+- Hecho: el bloque `pcTrasPaso`/`hayTrasPaso` se mueve dentro de
+  `if i.itEstado != 0`, inicializándolo al entrar en un bloque IT.
+- Medido A/B interleado a 100M pasos: mediana `7.41` antes → `7.60` después
+  (2,5 % peor). Revertido.
+- Lectura: el intérprete está en un óptimo local; reorganizar la ruta caliente
+  (fusiones VFP+VFP y CMP+B, spans, cargas de 32 bits, este cambio) no gana.
+  Las optimizaciones que sí rindieron fueron quitar trabajo real (Getenv,
+  ITSTATE en sombra, textura por triángulo).
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: HECHO (descartado).

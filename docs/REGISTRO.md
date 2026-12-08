@@ -16509,3 +16509,23 @@
 - Verificación: el propio gate imprime okHud=true con la barra medida; sin cambios en el motor.
 - Estado: ABIERTO. Siguiente vía: completar un nivel (o encontrar la ruta que
   muestra el mensaje) para que okMensaje pueda medirse.
+
+### 2026-12-11 09:00: inclinación sostenida hacia door1: se acerca, se pasa y reaparece; sin level_end_check
+- Objetivo: recorrer la ruta natural que muestra el mensaje de fin de nivel.
+- Hecho y medido: con IOS_ACEL=-0.5,0 sostenido (mapea a -y de la bola según el A/B),
+  60M pasos:
+  - 20M: (8.328141,-8.177253,7.0186505)
+  - 25M: (46.150127,-57.92063,6.136814)
+  - 30M: (94.21985,-165.78488,-65.8479)
+  - 40M: (-19.927004,-51.07363,7.3296485)
+  - 50M: (-1.2467537,-1.19e-08,16.507315)
+  - LEC: 0 líneas (level_end_check no se invoca). Sin ALERTA.
+- Lectura: la bola va hacia la puerta (137,-79,12), se pasa en y, cae (z negativo) y
+  reaparece cerca del inicio. La inclinación constante no basta: hace falta
+  guiado con realimentación.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=-0.5,0 IOS_BOLA_TRACE=10000000 IOS_DUMP_LEC=1 IOS_VER_ALERTA=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 60000000`
+- Salida: `paso=30000000 loc=94.21985,-165.78488,-65.8479`; `paso=50000000 loc=-1.2467537,-1.19e-08,16.507315`; LEC=0.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: autopiloto en el arnés que lea la bola y ajuste el
+  acelerómetro cada bloque (entrada legal, no el enganche de meta), midiendo antes
+  el jacobiano de ejes.

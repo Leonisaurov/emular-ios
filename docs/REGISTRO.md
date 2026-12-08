@@ -16837,3 +16837,23 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: trazar 0x5E4D en 300000:400000 con N=20000 y
   seguir la selección del widget.
+
+### 2026-12-12 03:00: el widget activo se fija una vez (0x141AD0) y touchesBegan no se entrega
+- Objetivo: seguir la selección del widget en touchesEnded.
+- Hecho y medido:
+  - Watch de 0x141978 ([contexto SIO2 0x1417C0 + 0x1B8], el widget activo): UNA
+    sola escritura en 20M pasos: paso 1543, pc=0x63AC, de 0x0 a 0x141AD0. No
+    cambia con los toques.
+  - Traza temprana de touchesEnded (ventana 300k..400k, N=20000): 0x5F2C
+    `ldr r1,[r3,+0x1B8]` con r3=0x1417C0 -> r1=0x141AD0; 0x5F32 llama a
+    sio2ResourceDispatchEvents(r0=0x1419E0, r1=0x141AD0, r2=1, r3=1).
+  - Trazas de touchesBegan (0x604C y 0x604D, con y sin ventana de pasos):
+    0 coincidencias: el began no se entrega a la app.
+- Conclusión: toda la entrada pasa por el widget de toque y el evento de inicio
+  no llega; si el menú actúa en began, nunca se activa. Siguiente: revisar la
+  cola de toques del HLE (colaToqueSel).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_TOUCH="662,510" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_NESTED=1 IOS_WATCH_ADDR=0x141978 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`; `... IOS_STEP_RANGE=300000:400000 IOS_TRACE_PC=0x5E4D IOS_TRACE_N=20000 ...`
+- Salida: `WATCH paso=1543 pc=0x63B0 escribio=0x63AC dir=0x141978 de=0x0 a=0x141AD0 ...`; `total=1`; `DispatchEvents 1`, `templateScreenTap 1` en la traza temprana.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: revisar la cola de toques del HLE (colaToqueSel)
+  y por qué el began no se despacha.

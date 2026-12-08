@@ -17515,3 +17515,22 @@
 - Estado: HECHO el 5 % y documentada la barrera del reloj fiel. Siguiente vía:
   la entrada real requiere o acelerar el intérprete ~10x (recompilación, D5)
   o un reloj intermedio (`IOS_RELOJ_MS`), que es una decisión de fidelidad.
+
+### 2026-12-13 09:30: glTexParameteri modelado: la app usa LINEAR (sin ahorro por nearest)
+- Objetivo: buscar un ahorro en el muestreo del rasterizador (si el filtro fuese
+  NEAREST bastaría un texel en vez de cuatro).
+- Hecho: el HLE ignoraba `glTexParameteri/f`. Ahora guarda `FiltroMin`/
+  `FiltroMag` con los valores por defecto de OpenGL ES 1.1
+  (NEAREST_MIPMAP_LINEAR / LINEAR). Medido con `IOS_DEBUG_GL` en 20M pasos:
+  `19 pname=0x2800 valor=0x2601` (MAG=LINEAR), `5 pname=0x2801 valor=0x2601`
+  (MIN=LINEAR), `14 pname=0x2801 valor=0x2701` (NEAREST_MIPMAP_NEAREST) y
+  `14 pname=0x8191 valor=0x1` (GENERATE_MIPMAP). La ampliación, que es la que
+  se ve en pantalla, es LINEAR: no hay ahorro por nearest.
+- Verificación: framebuffer a 20M idéntico (`pixeles=57941
+  trama=0xAAC203B22ECEFCC1`); `go test -p 1 ./...` ok; `cdp-web-check` ok=true
+  con trama `567405AB997D13CF`.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1
+  IOS_WELCOME=1 IOS_DEBUG_GL=1 ./build/ipaejecutar.sonda
+  web/ipa-ref/mm3freeipad.ipa 20000000`.
+- Estado: HECHO. Siguiente vía: el muestreo bilineal es el coste real; sólo un
+  recompilador (D5) o un framebuffer más pequeño darían un salto grande.

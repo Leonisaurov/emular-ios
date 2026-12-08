@@ -27,6 +27,8 @@ type EstadoHLE struct {
 	BlendActivo           bool                 // GL_BLEND
 	BlendSrc              uint32               // glBlendFunc: factor fuente (GL_ONE por defecto)
 	BlendDst              uint32               // glBlendFunc: factor destino (GL_ZERO por defecto)
+	FiltroMin             uint32               // glTexParameteri GL_TEXTURE_MIN_FILTER (GL_NEAREST_MIPMAP_LINEAR por defecto)
+	FiltroMag             uint32               // glTexParameteri GL_TEXTURE_MAG_FILTER (GL_LINEAR por defecto)
 	TextoBaseX            float32              // base del string actual
 	TextoActual           string               // última cadena formateada para FontPrint
 	HUDTextos             map[string][]float32 // texto del HUD 2D -> [base, x, u, v, r, g, b, a] (diagnóstico de la UI)
@@ -225,6 +227,9 @@ func nuevoEstadoHLE() EstadoHLE {
 		CullModo:          0x405,
 		BlendSrc:          1, // GL_ONE
 		BlendDst:          0, // GL_ZERO
+		// Valores por defecto de OpenGL ES 1.1 para los filtros de textura.
+		FiltroMin: 0x2703, // GL_NEAREST_MIPMAP_LINEAR
+		FiltroMag: 0x2601, // GL_LINEAR
 		Proyeccion:        matrizIdentidad(),
 		Ancho:             320,
 		Alto:              480,

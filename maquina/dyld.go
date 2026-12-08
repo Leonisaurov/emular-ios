@@ -1631,6 +1631,25 @@ func (m *Maquina) Llamar(simbolo string) error {
 					m.HLE.TexCoordStride = m.Registros.R[2]
 					m.HLE.TexCoordPtr = m.Registros.R[3]
 					m.HLE.TexCoordBuffer = m.HLE.VBOActual
+				case "_glTexParameteri", "_glTexParameterf":
+					// glTexParameteri(target, pname, param): el muestreo usa el
+					// filtro que pide la app. En la variante f el valor viaja
+					// como float en s0.
+					valor := m.Registros.R[2]
+					if simbolo == "_glTexParameterf" {
+						// La variante f pasa el parámetro como float en s0.
+						valor = m.CPU.VF[0]
+					}
+					switch m.Registros.R[1] {
+					case 0x2801: // GL_TEXTURE_MIN_FILTER
+						m.HLE.FiltroMin = valor
+					case 0x2800: // GL_TEXTURE_MAG_FILTER
+						m.HLE.FiltroMag = valor
+					}
+					if depurarGL {
+						fmt.Fprintf(os.Stderr, "TEXPARAM %s pname=0x%X valor=0x%X\n",
+							simbolo, m.Registros.R[1], valor)
+					}
 				case "_glTexImage2D":
 					if os.Getenv("IOS_DUMP_TEX") != "" && true {
 						spx := m.Registros.R[13]

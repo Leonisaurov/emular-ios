@@ -16819,3 +16819,21 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: buscar punteros a 0x141960/0x14191C en memoria
   para identificar su dueño.
+
+### 2026-12-12 02:00: sin punteros a 0x141960/0x14191C; touchesEnded ocurre en los pasos 416 y 314505
+- Objetivo: identificar el dueño del struct de template y la selección del widget.
+- Hecho y medido:
+  - IOS_SCAN_VALOR=0x141960 -> total=0. IOS_SCAN_VALOR=0x14191C -> total=0.
+    El struct es un campo interno del contexto SIO2 (su dueño es el contexto),
+    igual que 0x141B14.
+  - Dos intentos de traza de touchesEnded (0x5E4D) con IOS_STEP_RANGE en
+    16,6M..17M: 0 coincidencias. La traza anterior que sí funcionó muestra que
+    touchesEnded se ejecuta en los pasos 416 y 314505: TOUCH_DESDE no retrasa el
+    ended, así que la ventana tardía nunca lo contiene.
+- Conclusión: para analizar la selección del widget hay que trazar la ventana
+  temprana (~314k), no la del toque tardío.
+- Comando: `tcr ... env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_SCAN_VALOR=0x141960 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000` (ídem 0x14191C); `... IOS_STEP_RANGE=16600000:17000000 IOS_TRACE_PC=0x5E4D ...`
+- Salida: `SCANVALOR total=0` (dos veces); `0 TRAZAPC` en las trazas con ventana tardía.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: trazar 0x5E4D en 300000:400000 con N=20000 y
+  seguir la selección del widget.

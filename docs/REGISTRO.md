@@ -17100,3 +17100,21 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: correlacionar el vector de toque 0x141B90 con
   los constantes trazando con posiciones distintas y leyendo ese vector.
+
+### 2026-12-12 17:00: el vector de toque es (y,x); el toque en (944,698) cae en la región pero no dispara acciones
+- Objetivo: correlacionar el vector 0x141B90 con las constantes del template.
+- Hecho y medido:
+  - Hook de lecturas de 0x141B90 con IOS_TOUCH=(944,698): en el paso 16600157,
+    pc=0x6E280 lee 0x141B90 = 0x442E8000 = 698 (la Y del toque). Confirma el
+    intercambio de ejes (y,x) ya visto en el pad.
+  - Las constantes 944/698 del pool son el centro del botón en ese mismo
+    espacio; el toque enviado coincide exactamente con él.
+  - Pero IOS_COUNT_PC=0x6E5B8,0x6E77C,0x6CC44: sin ventanas. Watch de _paused
+    (0x8FE94): 0 escrituras. Ninguna acción observable.
+- Conclusión: caer en la región no basta; falta la fase o el estado que el
+  template exige para despachar la acción.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_TOUCH="944,698" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_DESDE=16600000 IOS_TOUCH_NESTED=1 IOS_WATCH_ADDR=0x8FE94 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `READ paso=16600157 pc=0x6E280 dir=0x141B90 ancho=4 valor=0x442E8000`; watch de _paused: `total=0`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: determinar la fase que espera el template (r1 de la
+  llamada) y el estado de menú (_difficulty_at_menu_open) al tocar.

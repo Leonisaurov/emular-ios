@@ -17924,3 +17924,19 @@
   la puerta. La cuantización del input reduce, no amplía, la controlabilidad.
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: ABIERTO.
+
+### 2026-12-14 22:00: Corrida de 1.200M con level2 desbloqueado por diagnóstico: sin segunda transición
+- Objetivo: completar level1 por la ruta de diagnóstico en la misma corrida
+  (para desbloquear level2) y reintentar la puerta de level2 con el controlador
+  discreto, sin escrituras de diagnóstico sobre la bola en esa fase.
+- Hecho: secuencia de la corrida - escritura de diagnóstico al paso 15.861M
+  (bola a la puerta), teletransporte a la meta (41M), clic «No Thanks» (43M) y
+  controlador discreto hacia la puerta de level2 el resto.
+- Resultado: `CONTEO pc=0x6C02A v0=46`, `CONTEO pc=0x6C050 v0=1` (todo en la
+  primera ventana, con la bola retenida por la escritura), `_currentlevel`
+  level0 → level1 en 46.473.921 y **sin segunda transición**: level2 no se
+  alcanzó con entrada real.
+- Ritmo: 1.200M pasos en `user=1615.72` (0,74M pasos/s) y 77 min de pared: la
+  caída de ritmo en level1 se confirma también en esta corrida.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO.

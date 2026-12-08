@@ -16070,3 +16070,27 @@
 - Verificación: sin cambios de código este turno; `go test -p 1 ./maquina` ok en el turno anterior con el mismo árbol.
 - Estado: ABIERTO. Siguiente vía: identificar quién consume 0x141B50 y quién fija
   m_gravity a (0,0,-0.5884), para ver dónde debería entrar la X.
+
+### 2026-12-10 12:00: m_gravity.x SÍ recibe la inclinación (tarde); el acelerómetro se entrega cada 2 cuadros
+- Objetivo: identificar quién fija m_gravity y quién consume 0x141B50.
+- Hecho y medido:
+  - Watch estático sobre rb+0x174 (0x40AFA4, x de m_gravity) con
+    IOS_ACEL=9.8,0 y IOS_BOLA_TRACE: 4 escrituras.
+    1) paso 313557: _fread escribe basura (0x7445ACDF) en memoria aún libre.
+    2) paso 15042109: 0x3858 inicializa a 0.
+    3) paso 18754345: btRigidBody::setGravity (0x2EA88) escribe x=0x3E4F802F
+       (0,2026); el vector cargado es (0,2026, 0,3759, -0,5884, 0).
+    4) paso 19557314: de nuevo setGravity, x=0xBE64260A (-0,2227).
+  - Por tanto la inclinación SÍ llega a m_gravity, pero sólo en los escasos
+    eventos de acelerómetro: los BXT de 16M/18M eran anteriores a estas
+    escrituras.
+  - Causa del ritmo: en maquina/dyld.go:2256 el evento de acelerómetro se
+    entrega cuando Cuadros/2 > EventosAcel, es decir uno cada 2 cuadros. Con el
+    reloj por defecto (dt medido ~0,7 s) eso son ~1,4 s simulados por evento:
+    sólo 4 en 17M pasos, y el filtro de la app no converge.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=9.8,0 IOS_BOLA_TRACE=2000000 IOS_WATCH_ADDR=0x40AFA4 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `WATCH paso=18754345 pc=0x2EA8C escribio=0x2EA88 dir=0x40AFA4 de=0x0 a=0x3E4F802F r0=0x3E4F802F r1=0x3EC05DFC r2=0xBF16A152 r3=0x0 r4=0x4129700 r5=0x40AE30 ...`; `WATCH paso=19557314 ... a=0xBE64260A r0=0xBE64260A r1=0x3EBBD06A r2=0xBF16A152 ...`
+- Verificación: sin cambios de código este turno; `go test -p 1 ./maquina` ok con el mismo árbol.
+- Estado: ABIERTO. Siguiente vía: probar la entrega con reloj fiel (IOS_RELOJ_CUADROS=1)
+  contando EventosAcel y vigilando m_gravity.x, para decidir si el ritmo por
+  cuadros es correcto y el fallo está en el filtro dt-dependiente.

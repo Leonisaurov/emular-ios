@@ -166,6 +166,11 @@ var (
 	autoguiaAcel     [2]float64
 	autoguiaPos      [2]float64
 	autoguiaTiene    bool
+	teleportOn       bool
+	teleportPaso     uint64
+	teleportX        float32
+	teleportY        float32
+	teleportZ        float32
 	enSondaLectura   bool
 	roturasVistas    int
 	paresVistos      int
@@ -561,6 +566,13 @@ func init() {
 	if s := os.Getenv("IOS_AUTOGUIA_OBJETIVO"); s != "" {
 		fmt.Sscanf(s, "%f,%f", &autoguiaObjX, &autoguiaObjY)
 	}
+	if s := os.Getenv("IOS_TELEPORT"); s != "" {
+		// "paso:x:y:z" (paso decimal, coordenadas float): coloca la bola en el
+		// paso indicado usando la dirección real que da CuerpoBola.
+		if _, err := fmt.Sscanf(s, "%d:%f:%f:%f", &teleportPaso, &teleportX, &teleportY, &teleportZ); err == nil {
+			teleportOn = true
+		}
+	}
 	if s := os.Getenv("IOS_BREAK_RANGE_RO"); s != "" {
 		// Filtro opcional por R0: sólo imprime cuando el registro coincide.
 		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
@@ -808,7 +820,7 @@ func main() {
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
 		os.Getenv("IOS_WATCH_97E") != "" || os.Getenv("IOS_ZERO_PAD") != "" || os.Getenv("IOS_WATCH_PAD") != "" || os.Getenv("IOS_GRAV_DUMP") != "" ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || trazaPC != 0 || autoguiaActiva
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || trazaPC != 0 || autoguiaActiva || teleportOn
 	if hookVel {
 		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
 		// de pasos: explica impulsos como el repunte de 27,5 M.
@@ -1096,6 +1108,19 @@ func main() {
 					math.Float32frombits(m.Memoria.Leer32(loc+8)),
 					math.Float32frombits(m.Memoria.Leer32(cuerpo+0x138)),
 					m.HLE.EventosAcel, m.HLE.EventosBucle)
+			}
+		}
+		if teleportOn && uint64(i) == teleportPaso {
+			// Teletransporte de diagnóstico: usa la dirección real de la bola
+			// (CuerpoBola), no una constante del heap.
+			if _, loc, _, okBola := m.CuerpoBola(); okBola {
+				m.Memoria.Escribir32(loc, math.Float32bits(teleportX))
+				m.Memoria.Escribir32(loc+4, math.Float32bits(teleportY))
+				m.Memoria.Escribir32(loc+8, math.Float32bits(teleportZ))
+				fmt.Printf("TELEPORT paso=%d loc=0x%X a=%v,%v,%v\n",
+					i, loc, teleportX, teleportY, teleportZ)
+			} else {
+				fmt.Printf("TELEPORT paso=%d sin bola\n", i)
 			}
 		}
 		if autoguiaActiva && i%autoguiaCada == 0 {

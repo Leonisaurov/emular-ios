@@ -17039,3 +17039,22 @@
 - Estado: ABIERTO. Siguiente vía: armar la escritura de forma dinámica sobre la dirección real del
   cuerpo (como IOS_WATCH_DINAMICA) para responder de una vez si el agujero dispara algo, o
   centrar el trabajo en la ruta del menú SIO2.
+
+### 2026-12-12 14:00: teletransporte dinámico a door1: el transform se escribe pero la bola no cae ni dispara nada
+- Objetivo: decidir si el agujero dispara algo colocando la bola en door1 de forma fiable.
+- Hecho: nueva opción IOS_TELEPORT="paso:x:y:z": en ese paso localiza la bola con
+  CuerpoBola y escribe su transform (no una dirección estática).
+- Medido (paso 20M, BXT cada 100k, IOS_COUNT_PC=0x6E77C,0x6CC44):
+  - `TELEPORT paso=20000000 loc=0x404500 a=137.36,-79.292,13`
+  - BXT 20,0M/20,1M/20,2M: (137.36,-79.292,13)
+  - BXT 21M: (41.694054,3.9382253,7.240173); 22M: (55.844223,13.325173,7.3399467)
+  - CONTEO de 0x6E77C y 0x6CC44: sin ventanas.
+- Lectura: la escritura es visible en el transform pero el cuerpo no se reactiva
+  (motion state/solver), así que no entra en el agujero; después sigue su
+  trayectoria antigua. No prueba definitivamente la alcanzabilidad, pero
+  refuerza que level0 no activa fin de nivel.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_TELEPORT="20000000:137.36:-79.292:13.0" IOS_BOLA_TRACE=100000 IOS_COUNT_PC=0x6E77C,0x6CC44 IOS_COUNT_CADA=10000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 24000000`
+- Salida: `TELEPORT paso=20000000 loc=0x404500 a=137.36,-79.292,13`; `paso=20000000 loc=137.36,-79.292,13`; `paso=21000000 loc=41.694054,3.9382253,7.240173`.
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go build ./cmd/ipaejecutar` ok.
+- Estado: ABIERTO. Siguiente vía: activar el cuerpo al escribir (o escribir también
+  el motion state) para un teletransporte efectivo.

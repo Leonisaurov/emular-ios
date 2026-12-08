@@ -15967,3 +15967,21 @@
 - Estado: ABIERTO. Siguiente vía: leer la matriz model-view completa en el dibujo
   del glifo para decidir si el apilado vertical es intención de la app
   (rotación) o un orden de ejes mal aplicado.
+
+### 2026-12-10 07:00: la model-view del glifo iPad es una rotación de 90°: el apilado vertical es de la app
+- Objetivo: decidir si el apilado vertical de los glifos del HUD iPad es
+  intención de la app o un orden de ejes mal aplicado por el HLE.
+- Hecho y medido: ampliada la traza D2 con [m0,m1,m4,m5,m8,m9]. En los tres
+  glifos: mv=[-6.123234e-17, 1, -1.5, -9.1848514e-17, 0, 0]. La transformación
+  resultante es x' = m0*x + m4*y + m12 = -1.5*y + 18 y
+  y' = m1*x + m5*y + m13 = x + 12: rotación de 90° con escala 1.5 en x más
+  traslación. El avance de 14 en y que se ve en la traza es el avance del texto
+  a lo largo del eje rotado, no un error de ejes del HLE.
+- Conclusión: el HLE aplica fielmente la transformación de la app. No procede
+  corrección; el apilado vertical (texto rotado) es comportamiento de la app.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_DEBUG_GL=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `D2 modo=6 primero=396 count=4 vbo=3 len=15488 vptr=0x0 vsize=2 vstride=0 traslacion=[18 40 0 1] mv=[-6.123234e-17 1 -1.5 -9.1848514e-17 0 0] proy=[0.0026041667 0.001953125 -1 -1] verts=[-11 -11 -11 11 11 -11 -11 11 11 11 11 -11 -11 11 11 -11]`
+- Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok.
+- Estado: HECHO el diagnóstico. Queda abierto el color tenue del texto (alpha del
+  atlas/mezcla), con evidencia: el atlas 512x256 tiene alphaMedia=255 y la app
+  mezcla con GL_SRC_ALPHA/GL_ONE.

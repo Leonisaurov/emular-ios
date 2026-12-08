@@ -474,10 +474,11 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 			fmt.Fprintf(os.Stderr, "D2TEX id=0x%X %dx%d bytes=%d alphaMedia=%d usa=%v color=%v\n",
 				e.TexturaActiva, e.TexturaAncho[e.TexturaActiva], e.TexturaAlto[e.TexturaActiva],
 				len(tex), media, e.UsaTextura, e.ColorActual)
-			fmt.Fprintf(os.Stderr, "D2 modo=%d primero=%d count=%d vbo=%d len=%d vptr=0x%X vsize=%d vstride=%d traslacion=%v proy=%v verts=%v\n",
+			fmt.Fprintf(os.Stderr, "D2 modo=%d primero=%d count=%d vbo=%d len=%d vptr=0x%X vsize=%d vstride=%d traslacion=%v mv=%v proy=%v verts=%v\n",
 				modo, primero, count, e.VBOActual, len(vbo),
 				e.GLPunteros["glVertexPointer"], e.VertexSize, e.VertexStride,
 				[4]float32{e.Matriz[12], e.Matriz[13], e.Matriz[14], e.Matriz[15]},
+				[6]float32{e.Matriz[0], e.Matriz[1], e.Matriz[4], e.Matriz[5], e.Matriz[8], e.Matriz[9]},
 				[4]float32{e.Proyeccion[0], e.Proyeccion[5], e.Proyeccion[12], e.Proyeccion[13]}, vs)
 		}
 	}

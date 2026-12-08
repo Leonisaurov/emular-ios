@@ -16311,3 +16311,23 @@
 - Verificación: sin cambios de código este turno; `go vet ./cmd/ipaejecutar` ok en el turno anterior.
 - Estado: ABIERTO. Siguiente vía: trazar el llamador 0x6152 (sin símbolo) en el
   toque para localizar la selección del widget por coordenadas.
+
+### 2026-12-11 00:00: el handler que despacha al widget vuelve a la trampolina HLE; touchesBegan no se ejecuta en esta configuración
+- Objetivo: seguir al llamador 0x6152 para llegar a la selección del widget.
+- Hecho y medido:
+  - Traza de 0x6152 con el toque: al retornar de sio2ResourceDispatchEvents,
+    r4=0x141AD0 (widget), r1=r2=0x141B90 (vector de toque), r3=4; la función
+    acaba en `pop.w {r4,r5,r6,r7,pc}` -> 0x41317A0 (trampolina HLE, svc #11).
+    Es el final de un callback entregado por el HLE, no un bucle de selección.
+  - Desensamblado 0x6000..0x6160: el prólogo de la zona está en 0x604C, que
+    según símbolos es -[EAGLView touchesBegan:withEvent:]; llama a 0x6AFAC
+    (zona sio2Widget*) y luego itera sobre resultados.
+  - Intentos de trazar touchesBegan en 0x604C y 0x604D: 0 coincidencias en
+    ambas corridas. En esta configuración el toque entregado no ejecuta esa
+    ruta (o entra por otra dirección), así que no se ha podido seguir por ahí.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACCIONES="16500000:toggletouchpadclick:" IOS_TOUCH="662,510" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_DESDE=16600000 IOS_TOUCH_NESTED=1 IOS_TRACE_PC=0x6152 IOS_TRACE_N=400 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 17000000`
+- Salida: `TRAZAPC 16600238 pc=0x6152 op=0xD18F1A7 sub sp, r7 r0=0x1 r1=0x141B90 r2=0x141B90 r3=0x4 r4=0x141AD0 r5=0x8FE8C r10=0x4130EC0 lr=0x688D3`; `TRAZAPC 16600240 pc=0x615A op=0xF06CBDF0 pop.w {r4,r5,r6,r7,pc}`; `TRAZAPC 16600241 pc=0x41317A0 op=0xEF00000B svc #11`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: instrumentar la lectura de widget+0x44 en el
+  HLE (registrar widget y template en cada blx) para identificar la lista de
+  widgets que se despacha, en vez de perseguir la pila del handler.

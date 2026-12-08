@@ -205,6 +205,10 @@ var (
 	autoguiaDir      int = -1
 	autoguiaMejor    float64
 	autoguiaCuenta   int
+	// Modo conmutado: alterna la dirección dominante A (sube y) y C (sube x)
+	// según la coordenada que falte para la puerta.
+	autoguiaModos      bool
+	autoguiaModoActual int
 	// Con IOS_AUTOGUIA_THETA (grados) el desfase se fija y no se estima:
 	// sirve para probar el mapeo medido sin que los rebotes lo contaminen.
 	autoguiaThetaFijo bool
@@ -618,6 +622,7 @@ func init() {
 		}
 	}
 	autoguiaDiscreto = os.Getenv("IOS_AUTOGUIA_DISCRETO") != ""
+	autoguiaModos = os.Getenv("IOS_AUTOGUIA_MODOS") != ""
 	if s := os.Getenv("IOS_AUTOGUIA_OBJETIVO"); s != "" {
 		fmt.Sscanf(s, "%f,%f", &autoguiaObjX, &autoguiaObjY)
 	}
@@ -1348,7 +1353,25 @@ func main() {
 						}
 					}
 					dist := math.Hypot(autoguiaObjX-px, autoguiaObjY-py)
-					if autoguiaDiscreto {
+					if autoguiaModos {
+						// Modos dominantes medidos: A=(0.5,0) sube y bajando x;
+						// C=(0,-2) sube x bajando y. Se alterna según la
+						// coordenada que falte, con banda para no oscilar.
+						if autoguiaModoActual == 0 {
+							if py >= autoguiaObjY-5 {
+								autoguiaModoActual = 1
+							}
+						} else {
+							if px >= autoguiaObjX-5 {
+								autoguiaModoActual = 0
+							}
+						}
+						if autoguiaModoActual == 0 {
+							m.AcelX, m.AcelY = 0.5, 0
+						} else {
+							m.AcelX, m.AcelY = 0, -2
+						}
+					} else if autoguiaDiscreto {
 						// El juego usa la dirección dominante (medido): se prueba
 						// cada una de las 8 y se conserva mientras la distancia
 						// a la puerta mejore; si no mejora en 4 sondeos, se rota.

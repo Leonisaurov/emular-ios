@@ -18000,3 +18000,17 @@
   combinación ganadora con el input cuantizado.
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: ABIERTO.
+
+### 2026-12-15 04:00: Modos conmutados A/C: mínimo 129,4 y ni siquiera la ventana ±43 de x
+- Objetivo: alinear x e y con la puerta alternando los modos dominantes medidos
+  (A=(0.5,0) sube y; C=(0,-2) sube x).
+- Hecho: `IOS_AUTOGUIA_MODOS=1` alterna A y C con banda de 5 unidades sobre la
+  coordenada objetivo.
+- Medido (2.000M pasos): distancia mínima `129,4` (paso 240M); `CONTEO` de
+  `0x6BF9A` (x ±43), `0x6BFB0` (y ±43), `0x6C02A` (±12) y `0x6C050` (disparo)
+  todos a 0; `_currentlevel` sin cambios. `user=748.43` (2B pasos, 2,7M/s).
+- Lectura: la conmutación es peor que un modo fijo: la bola pasa más tiempo
+  cambiando de dirección que viajando, y no llega ni a la ventana de ±43.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Ninguna estrategia de inclinación probada alinea x e y con
+  la puerta.

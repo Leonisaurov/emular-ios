@@ -199,6 +199,12 @@ var (
 	// autoguiaCalib cuenta las muestras de excitación inicial (patrón de
 	// cuatro direcciones) que hacen identificable el modelo.
 	autoguiaCalib int
+	// Modo discreto: el juego cuantiza la inclinación a su dirección dominante,
+	// así que se busca entre las 8 direcciones la que acerque a la puerta.
+	autoguiaDiscreto bool
+	autoguiaDir      int = -1
+	autoguiaMejor    float64
+	autoguiaCuenta   int
 	// Con IOS_AUTOGUIA_THETA (grados) el desfase se fija y no se estima:
 	// sirve para probar el mapeo medido sin que los rebotes lo contaminen.
 	autoguiaThetaFijo bool
@@ -611,6 +617,7 @@ func init() {
 			autoguiaCada = n
 		}
 	}
+	autoguiaDiscreto = os.Getenv("IOS_AUTOGUIA_DISCRETO") != ""
 	if s := os.Getenv("IOS_AUTOGUIA_OBJETIVO"); s != "" {
 		fmt.Sscanf(s, "%f,%f", &autoguiaObjX, &autoguiaObjY)
 	}
@@ -1341,7 +1348,33 @@ func main() {
 						}
 					}
 					dist := math.Hypot(autoguiaObjX-px, autoguiaObjY-py)
-					if !autoguiaThetaFijo && autoguiaCalib < 32 {
+					if autoguiaDiscreto {
+						// El juego usa la dirección dominante (medido): se prueba
+						// cada una de las 8 y se conserva mientras la distancia
+						// a la puerta mejore; si no mejora en 4 sondeos, se rota.
+						if autoguiaDir < 0 {
+							ang := math.Atan2(autoguiaObjY-py, autoguiaObjX-px)
+							autoguiaDir = int(math.Round(ang/(math.Pi/4))) % 8
+							if autoguiaDir < 0 {
+								autoguiaDir += 8
+							}
+							autoguiaMejor = dist
+							autoguiaCuenta = 0
+						} else if dist < autoguiaMejor {
+							autoguiaMejor = dist
+							autoguiaCuenta = 0
+						} else {
+							autoguiaCuenta++
+							if autoguiaCuenta >= 4 {
+								autoguiaDir = (autoguiaDir + 1) % 8
+								autoguiaMejor = dist
+								autoguiaCuenta = 0
+							}
+						}
+						ang := float64(autoguiaDir) * math.Pi / 4
+						m.AcelX = float32(2 * math.Cos(ang))
+						m.AcelY = float32(2 * math.Sin(ang))
+					} else if !autoguiaThetaFijo && autoguiaCalib < 32 {
 						// Excitación diseñada: cuatro direcciones con signo
 						// alternado por ciclo, para promediar la deriva constante
 						// (gravedad) y que AA quede bien condicionada.

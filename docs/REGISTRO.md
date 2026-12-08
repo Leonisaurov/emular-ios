@@ -17909,3 +17909,18 @@
 - Verificación: `go test -p 1 ./...` ok; framebuffer de referencia sin cambios.
 - Estado: ABIERTO. Siguiente vía: controlador discreto sobre las 8 direcciones
   dominantes (probar cada una y quedarse con la que acerque a la puerta).
+
+### 2026-12-14 21:00: Controlador discreto de 8 direcciones: mínimo 123,9, sin entrada
+- Objetivo: dirigir la bola con un controlador discreto que encaje con la
+  cuantización de la inclinación a la dirección dominante.
+- Hecho: `IOS_AUTOGUIA_DISCRETO=1` aplica la dirección dominante (magnitud 2,
+  por encima del umbral medido) y rota a la siguiente de las 8 si la distancia
+  a la puerta no mejora en 4 sondeos.
+- Medido (1.000M pasos, reloj por cuadros, objetivo (137,37)): distancia mínima
+  `123,9` (paso 325M); `0x6C02A`/`0x6C050` a 0; `_currentlevel` sin cambios.
+  Ninguna escritura de diagnóstico sobre la bola en la corrida.
+- Lectura: el mínimo cae en el mismo rango que con el control continuo
+  (122-132): ninguna estrategia de inclinación a ciegas atraviesa el hub hasta
+  la puerta. La cuantización del input reduce, no amplía, la controlabilidad.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO.

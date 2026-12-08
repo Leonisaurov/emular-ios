@@ -180,10 +180,15 @@ var (
 	autoguiaAcel     [2]float64
 	autoguiaPos      [2]float64
 	autoguiaTiene    bool
-	// Estimación por mínimos cuadrados del desfase entre la inclinación
-	// aplicada y la velocidad observada (atan2(cross, dot)).
-	autoguiaDot   float64
-	autoguiaCross float64
+	// Modelo 2x2 de respuesta (velocidad = M · inclinación) estimado en línea:
+	// AA = Σ a·aᵀ, VA = Σ v·aᵀ, M = VA·AA⁻¹; la inclinación de control es
+	// M⁻¹·e = AA·VA⁻¹·e.
+	autoguiaAA [3]float64 // aa00, aa01, aa11
+	autoguiaVA [4]float64 // va00, va01, va10, va11
+	autoguiaM  [4]float64 // m00, m01, m10, m11
+	// autoguiaCalib cuenta las muestras de excitación inicial (patrón de
+	// cuatro direcciones) que hacen identificable el modelo.
+	autoguiaCalib int
 	// Con IOS_AUTOGUIA_THETA (grados) el desfase se fija y no se estima:
 	// sirve para probar el mapeo medido sin que los rebotes lo contaminen.
 	autoguiaThetaFijo bool
@@ -1188,15 +1193,37 @@ func main() {
 					// Velocidad en unidades por millón de pasos.
 					vx := dx / float64(autoguiaCada) * 1e6
 					vy := dy / float64(autoguiaCada) * 1e6
-					if dx*dx+dy*dy > 1e-4 && dx*dx+dy*dy < 3600 && !autoguiaThetaFijo {
-						// Desfase rotacional entre la inclinación aplicada y
-						// la velocidad observada, por mínimos cuadrados
-						// (atan2 de la suma de productos cruz y escalar).
-						autoguiaDot += float64(autoguiaAcel[0])*vx + float64(autoguiaAcel[1])*vy
-						autoguiaCross += float64(autoguiaAcel[0])*vy - float64(autoguiaAcel[1])*vx
-						autoguiaTheta = math.Atan2(autoguiaCross, autoguiaDot)
+					valida := dx*dx+dy*dy > 1e-4 && dx*dx+dy*dy < 3600
+					if valida && !autoguiaThetaFijo && autoguiaCalib < 16 {
+						// Modelo 2x2 completo: AA = Σ a·aᵀ, VA = Σ v·aᵀ.
+						axA, ayA := autoguiaAcel[0], autoguiaAcel[1]
+						autoguiaAA[0] += axA * axA
+						autoguiaAA[1] += axA * ayA
+						autoguiaAA[2] += ayA * ayA
+						autoguiaVA[0] += vx * axA
+						autoguiaVA[1] += vx * ayA
+						autoguiaVA[2] += vy * axA
+						autoguiaVA[3] += vy * ayA
+						if detA := autoguiaAA[0]*autoguiaAA[2] - autoguiaAA[1]*autoguiaAA[1]; detA > 1e-12 {
+							autoguiaM[0] = (autoguiaVA[0]*autoguiaAA[2] - autoguiaVA[1]*autoguiaAA[1]) / detA
+							autoguiaM[1] = (autoguiaVA[1]*autoguiaAA[0] - autoguiaVA[0]*autoguiaAA[1]) / detA
+							autoguiaM[2] = (autoguiaVA[2]*autoguiaAA[2] - autoguiaVA[3]*autoguiaAA[1]) / detA
+							autoguiaM[3] = (autoguiaVA[3]*autoguiaAA[0] - autoguiaVA[2]*autoguiaAA[1]) / detA
+						}
 					}
 					dist := math.Hypot(autoguiaObjX-px, autoguiaObjY-py)
+					if !autoguiaThetaFijo && autoguiaCalib < 16 {
+						// Excitación de calibración: cuatro direcciones repetidas
+						// dos veces para que AA sea identificable antes de controlar.
+						ang := float64(autoguiaCalib) * math.Pi / 2
+						m.AcelX = float32(0.5 * math.Cos(ang))
+						m.AcelY = float32(0.5 * math.Sin(ang))
+						if valida {
+							// Sólo cuenta la muestra si el movimiento fue medible:
+							// durante la intro la bola está clavada y no informa.
+							autoguiaCalib++
+						}
+					} else {
 					// Velocidad deseada hacia el objetivo, acotada y frenando
 					// al acercarse para no pasarse de largo.
 					velDes := math.Min(dist*0.1, 3)
@@ -1211,12 +1238,24 @@ func main() {
 						vdx = (autoguiaObjX - px) / dist * velDes
 						vdy = (autoguiaObjY - py) / dist * velDes
 					}
-					// Error de velocidad, rotado -theta para saber qué
-					// inclinación lo produce: a = R(-theta) * e.
+					// Error de velocidad; la inclinación que lo produce sale del
+					// modelo: a = M⁻¹·e = AA·VA⁻¹·e (o la rotación fija en A/B).
 					ex, ey := vdx-vx, vdy-vy
-					c, s := math.Cos(autoguiaTheta), math.Sin(autoguiaTheta)
-					ax := ex*c + ey*s
-					ay := -ex*s + ey*c
+					var ax, ay float64
+					if autoguiaThetaFijo {
+						c, s := math.Cos(autoguiaTheta), math.Sin(autoguiaTheta)
+						ax = ex*c + ey*s
+						ay = -ex*s + ey*c
+					} else if detV := autoguiaVA[0]*autoguiaVA[3] - autoguiaVA[1]*autoguiaVA[2]; math.Abs(detV) > 1e-12 {
+						ux := (autoguiaVA[3]*ex - autoguiaVA[1]*ey) / detV
+						uy := (-autoguiaVA[2]*ex + autoguiaVA[0]*ey) / detV
+						ax = autoguiaAA[0]*ux + autoguiaAA[1]*uy
+						ay = autoguiaAA[1]*ux + autoguiaAA[2]*uy
+					} else {
+						// Sin modelo invertible todavía: se empuja en la dirección
+						// del error para excitar el sistema y poder estimarlo.
+						ax, ay = ex, ey
+					}
 					if n := math.Hypot(ax, ay); n > 1e-9 {
 						ax, ay = ax/n, ay/n
 					}
@@ -1225,6 +1264,7 @@ func main() {
 					mag := math.Min(autoguiaAmp, 0.05*math.Hypot(ex, ey)+0.02)
 					m.AcelX = float32(ax * mag)
 					m.AcelY = float32(ay * mag)
+					}
 				} else {
 					m.AcelX = float32(autoguiaAmp)
 					m.AcelY = 0
@@ -1233,8 +1273,9 @@ func main() {
 				autoguiaPos = [2]float64{px, py}
 				autoguiaAcel = [2]float64{float64(m.AcelX), float64(m.AcelY)}
 				autoguiaTiene = true
-				fmt.Printf("AUTOGUIA paso=%d pos=%v,%v,%v dist=%v acel=%v,%v theta=%v\n",
-					i, px, py, pz, dist, m.AcelX, m.AcelY, autoguiaTheta)
+				fmt.Printf("AUTOGUIA paso=%d pos=%v,%v,%v dist=%v acel=%v,%v theta=%v M=%v,%v,%v,%v\n",
+					i, px, py, pz, dist, m.AcelX, m.AcelY, autoguiaTheta,
+					autoguiaM[0], autoguiaM[1], autoguiaM[2], autoguiaM[3])
 			}
 		}
 		if breakGrande && pc == 0x2EF62 && roturasVistas < 5 {

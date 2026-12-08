@@ -17561,3 +17561,29 @@
 - Estado: ABIERTO. Siguiente vía: control con modelo completo del estado
   (posición y velocidad por eje) o entrada humana; la puerta de level1 exige
   subir en y contra la pendiente.
+
+### 2026-12-13 11:00: Controlador con modelo 2x2 completo (M = VA·AA⁻¹): converge pero sale casi rango 1
+- Objetivo: dirigir la inclinación invirtiendo el modelo completo de respuesta
+  en vez de una rotación simple.
+- Hecho: el piloto estima `AA = Σ a·aᵀ` y `VA = Σ v·aᵀ`, calcula
+  `M = VA·AA⁻¹` y aplica `a = M⁻¹·e = AA·VA⁻¹·e`. Antes de controlar hace 16
+  muestras de excitación (4 direcciones repetidas) para que `AA` sea
+  identificable; sólo cuentan las muestras con desplazamiento medible (con la
+  intro la bola está clavada y no informa).
+- Medido (1.000M pasos): con el reloj por cuadros, M converge a
+  `3.51,0.02,1.94,0.006` (segunda columna ≈0, casi rango 1) y la distancia
+  mínima a la puerta de level1 fue 129,1; con `IOS_RELOJ_MS=50`
+  (`M=5.65,-0.07,2.82,0.07`) fue 133,2. `0x6C02A`/`0x6C050` siguen a 0 y
+  `_currentlevel` no cambia.
+- Lectura: la excitación de calibración es insuficiente para estimar la
+  respuesta en y (pocas muestras, con rebotes y tramos bloqueados); con M casi
+  singular la inversa no dirige. Un experimento directo mostraba que la
+  inclinación en y sí mueve la bola (run36), así que es ruido de estimación,
+  no ausencia de respuesta.
+- Verificación: `go test -p 1 ./...` ok.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1
+  IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_AUTOGUIA=0.6 IOS_AUTOGUIA_OBJETIVO="137,37"
+  ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 1000000000`.
+- Estado: ABIERTO. Siguiente vía: más muestras de calibración por dirección o
+  excitación diseñada (pares ±) y control regularizado (Mᵀ(MMᵀ+λI)⁻¹) para no
+  invertir direcciones no alcanzables.

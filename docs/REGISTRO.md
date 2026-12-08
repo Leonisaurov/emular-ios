@@ -16673,3 +16673,25 @@
 - Estado: ABIERTO. Siguiente vía: conseguir que la app cree la alerta (ruta de
   fin de nivel o variante que la muestre) con el autopiloto o el contacto con
   door1.
+
+### 2026-12-11 17:00: level_end_check recibe coordenadas de PUERTA y la alerta la crea el llamador
+- Objetivo: conseguir que la app cree la alerta de fin de nivel.
+- Hecho y medido:
+  - El desensamblador da Thumb-2 correcto cuando se le pasa el modo (`2 thumb`):
+    antes se estaba desensamblando en ARM y por eso no cuadraba.
+  - En 0x6D3CE..0x6D420 level_handler lee [r0+0x110] (SIO2physic) y [r3+0x28]
+    (cuerpo), y escribe rb+0x130..0x14C: velocidad lineal y angular a cero
+    (r4=0) y w.z=-1,2 (0xBF99999A). Después fija _my_solve_time=0x53 y llama a
+    level_end_check en 0x6D420 con r0=0x44874000 (1082,0) y
+    r1=0xC4A68000 (-1332,0), constantes de PUERTA, no la posición de la bola.
+  - Segunda invocación nativa (IOS_LLAMADA) con las coordenadas de door1
+    (137.36,-79.29) y la bola a distancia ~8: tampoco crea alerta.
+- Conclusión: level_end_check no muestra la alerta por sí misma; devuelve un
+  valor que level_handler usa para decidirla. Una llamada directa no puede
+  validar el camino del mensaje: hace falta ejecutar la rama del handler.
+- Comando: `./build/des web/ipa-ref/mm3freeipad.ipa 0x6D3B0 0x6D428 2 thumb`; `tcr ... env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_AUTOGUIA=0.5 IOS_LLAMADA="243000000:6CC44:43095C29:C29E947B" IOS_VER_ALERTA=1 IOS_DUMP_META=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 300000000`
+- Salida: `0x0006D41C 0x186CF8DF ldr r1, [pc, +0x86C] ; [0x0006DC8C]=0xC4A68000`; `0x0006D420 0xFC10F7FF bl -0x7E0`; `LLAMADA dir=0x6CC44 r0=0x43095C29 r1=0xC29E947B paso=243000000`; sin ALERTA.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: decodificar la guarda de cada uno de los 6 sitios
+  BL (con el modo Thumb correcto) para saber qué condición de estado físico los
+  salta y satisfacerla con el autopiloto.

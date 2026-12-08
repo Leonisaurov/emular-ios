@@ -18060,3 +18060,22 @@
   `567405AB997D13CF`.
 - Comando: `node scripts/hibrido-ipa.mjs 10000` (requiere servidor en 8766 y CDP en 9222).
 - Estado: HECHO (medición negativa y decisiva para D5).
+
+### 2026-12-14 11:00: Corrida de 1.000M: la puerta de level1 dispara, pero con la bola retenida por la escritura de diagnóstico; el ritmo cae en corridas largas
+- Objetivo: entrada a la puerta con el piloto y el reloj por cuadros.
+- Resultado del experimento de 1.000M pasos: `CONTEO pc=0x6C02A v0=46`,
+  `CONTEO pc=0x6C050 v0=1`, `CONTEO pc=0x6E5B8 v0=1` y el watch de
+  `_currentlevel` muestra `level0 → level1` en el paso 46.473.970.
+- Contexto imprescindible: la escritura de diagnóstico del paso 15.861.100 sí
+  fijó la posición de la bola en esta corrida (la traza del piloto muestra
+  `pos=137,37,13.344` constante de 16M a 46M), así que el disparo **no**
+  demuestra entrada con entrada de usuario: la bola quedó retenida en la
+  puerta hasta que el estado lo permitió.
+- Hallazgo de rendimiento abierto: 1.000M pasos tardaron 33,5 min de pared y
+  ~15 min de CPU (~1M pasos/s), frente a ~12M pasos/s en corridas cortas. No
+  identificado; candidatos: acumulación de diagnóstico (`m.SVCs` con 9,8M
+  entradas en esa corrida) o un estado del juego patológico. Requiere perfil
+  de una corrida larga.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Siguiente vía: entrada real sin escritura de diagnóstico
+  (el controlador completo) y perfil de la caída de ritmo.

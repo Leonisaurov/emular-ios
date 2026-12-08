@@ -16234,3 +16234,25 @@
 - Estado: ABIERTO. Siguiente vía: volcar el contexto SIO2 alrededor de +0x354
   (lista de templates) y localizar en él los punteros a widgets y a sus
   regiones de hit-test.
+
+### 2026-12-10 20:00: contexto SIO2 volcado: los callbacks del toque viven en 0x141B10
+- Objetivo: localizar punteros a widgets y regiones de hit-test en el contexto.
+- Hecho y medido con IOS_MEM_TRACE=141AE0:120:1000000 en 18M y 19M pasos del
+  IPA iPad:
+  - 0x141B10: 0x6EE25; 0x141B14: 0x6E111 (screenTap); 0x141B18: 0x6E385
+    (touchMove); 0x141B1C: 0x6B4E1; 0x141B20: 0x6535.
+  - Auto-referencias del bloque: 0x141AE0->0x141B40, 0x141AE4->0x141B50,
+    0x141AEC->0x141B60, 0x141B48->0x141B90, y 0x141B8C..0x141B98 ->
+    0x141BA0..0x141BD0.
+  - 0x141BF0: 0x74726165 0x00000068 = "earth".
+  - Floats que cambian con el tiempo: 0x141B00/0x141B04 = 0x3F39DB23 (0,726)
+    a 18M y 0x3F4AC083 (0,792) a 19M; 0x141AF0/0x141AF4 = 0x463F -> 0x4957.
+- Lectura: los callbacks del widget de toque están en el contexto SIO2
+  (0x1417C0+0x350), no en el widget; el dueño del bloque es el propio contexto.
+  La lista no contiene punteros a los objetos de widget.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_MEM_TRACE=141AE0:120:1000000 IOS_MEM_DESDE=18000000 IOS_MEM_HASTA=20000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `MEM paso=19000000 00141B40 00141B50 3F666666 00141B60 00004957 00004957 ... 0006EE25 0006E111 0006E385 0006B4E1 00006535 ... 44400000 44800000 ... 00000300 00000400 00141B90 00141BA0 00141BB0 00141BC0 00141BD0 ... 74726165 00000068`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: rastrear quién lee 0x141B14 durante touchesEnded
+  (watch de lectura o breakpoint con pila) para llegar al hit-test que elige el
+  widget antes de despachar el template.

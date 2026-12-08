@@ -17972,3 +17972,14 @@
   `0x6C02A`/`0x6C050` a 0, sin escrituras de diagnóstico sobre la bola.
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: HECHO (aclarado).
+
+### 2026-12-15 02:00: Barrido largo de las direcciones dominantes: ninguna avanza hacia +x
+- Objetivo: ver si algún modo de inclinación (los 4 efectivos tras la
+  cuantización) lleva la bola hacia las puertas.
+- Medido (1.000M pasos por corrida, reloj por cuadros):
+  - `(0.5,0)` (modo A): termina en `-74,97,28` - viaja +y y -x.
+  - `(0,2)` (modo B): termina en `6.7,-20.2,7.36` - apenas se mueve, deriva -y.
+- Las puertas están en x≈+137 desde el arranque (x=-8): ningún modo produce
+  desplazamiento hacia +x, que es lo que exige llegar a ellas. Coherente con una
+  pendiente del hub en -x/+y.
+- Estado: ABIERTO. La entrada real a nivel no es alcanzable con el tilt actual.

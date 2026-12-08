@@ -15901,3 +15901,26 @@
 - Estado: ABIERTO. Siguiente vía concreta: decidir qué debe medir el check
   (hoy mezcla la demo HUD con el mensaje de fin de nivel del IPA) y hacer que
   el tile del IPA cargue de verdad el IPA o retirar la expectativa.
+
+### 2026-12-10 04:00: corrección: la UI vive carga manic2free.ipa (v1.3), no la demo HUD
+- Objetivo: corregir la entrada anterior (03:00) y decidir si el cambio de ortho
+  se conserva.
+- Hecho y medido:
+  - El tile "Marble 3D" no pasa por cargarDemo: NucleoDemoSeleccionado llama a
+    arranqueAutomatico(), que lanza /ipa-ref/manic2free.ipa (la v1.3). Medido
+    por CDP tras pulsar el tile: selected-app=manic2free, selected-bundle=IPA
+    local, ipa-estado="25698 px · trama 98C6D3B63C9517B8", pasos=13080362.
+  - La rama de ortho espejo del HLE existe justamente para esa build v1.3 (su
+    comentario y su historial la documentan), así que el cambio de la entrada
+    anterior se REVIERTE: se restaura la condición original y no se arriesga la
+    experiencia por defecto. La build iPad (referencia) no pasa por esa rama.
+  - Dato conservado: con el espejo, el rectángulo de FontPrint cae en
+    x≈[-447,-431]; con la ortho real de la app (0,358,0,247) en x≈[342,358].
+    El bloque de texto visible del framebuffer (x≈122..190) es idéntico en
+    ambos casos: el espejo no posiciona el texto visible, que va por otra ruta.
+- Comando: `node /data/home/Develop/.tmp/ios-fisica/que-carga.mjs`
+- Salida: `{"app":"manic2free","bundle":"IPA local","ipa":"25698 px · trama 98C6D3B63C9517B8","dispositivo":"320×568 · @2x · 18 DEMOS","pasos":13080362,"pixeles":25698}`
+- Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok.
+- Estado: HECHO la corrección. Siguiente vía concreta: repetir las medidas del
+  HUD sobre la build iPad (tile "Marble iPad"), que es la referencia, en vez de
+  sobre la v1.3.

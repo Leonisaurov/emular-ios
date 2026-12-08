@@ -15694,3 +15694,21 @@
   `R por rango: [(7, 65536)]` (igual G y B); `primer texel con alfa: b'\xff\xff\xff\x01'`.
 - Estado: HECHO el diagnóstico del atlas. ABIERTO: alerta −129 / mensaje no
   pintado y desplazamiento horizontal del HUD (accion=0).
+
+### 2026-12-09 18:00: sonda del texto 2D; el HUD de partida no se dibuja en el arnés sin toque
+- Objetivo: medir TextoBaseX y el x del vértice del texto antes de la corrección
+  heurística de gl.go (accion=0 en cdp-hud-check).
+- Hecho: sonda HUDTXT en las asignaciones de TextoBaseX (llamador 0x849FC) y
+  HUDFONT en el dibujado de quads de fuente (deduplicada por cadena).
+- Medido: en el arnés, HUDTRAN sale 323 veces con translate (−1024,0,0), pero
+  HUDTXT/HUDFONT no disparan: sin el toque que entra en partida la app no dibuja
+  el HUD de juego por esa ruta. El check del navegador sí lo dibuja (clic en
+  Marble 3D) pero allí no hay sondas de entorno.
+- Conclusión: el frente del HUD se mide en la UI (navegador) o con toque
+  inyectado en el arnés, no con una corrida pasiva.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=0,1.0 IOS_DUMP_HUD=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `grep -c '^HUDTRAN'` = 323; `grep -E '^HUDFONT|^HUDTXT'` = sin líneas.
+- Verificación: `go test -p 1 ./maquina` ok.
+- Estado: ABIERTO. Siguiente vía: inyectar el toque de entrada en el arnés
+  (IOS_TOUCH_DESDE ya existe) y repetir con IOS_DUMP_HUD para obtener las bases
+  reales, o exponer TextoBaseX desde la UI web.

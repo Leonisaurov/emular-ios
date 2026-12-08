@@ -26,6 +26,7 @@ type EstadoHLE struct {
 	CullModo              uint32      // 0x404=FRONT, 0x405=BACK, 0x408=FRONT_AND_BACK
 	TextoBaseX            float32     // base del string actual
 	TextoActual           string      // última cadena formateada para FontPrint
+	hudTextos             map[string]bool // textos del HUD ya volcados (IOS_DUMP_HUD)
 	CamaraMatriz          [16]float32 // última matriz de cámara válida
 	CamaraX               float32
 	CamaraY               float32

@@ -1253,6 +1253,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 						x := math.Float32frombits(m.Registros.R[0])
 						if m.Registros.R[14] == 0x849FC {
 							m.HLE.TextoBaseX = x
+							if os.Getenv("IOS_DUMP_HUD") != "" {
+								fmt.Fprintf(os.Stderr, "HUDTXT tran base=%v paso=%d\n", x, m.Pasos)
+							}
 						}
 						y := math.Float32frombits(m.Registros.R[1])
 						z := math.Float32frombits(m.Registros.R[2])

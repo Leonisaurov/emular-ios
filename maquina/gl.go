@@ -559,6 +559,15 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 			// La ortho compensa el espejo, pero deja los dos bloques del HUD
 			// encimados: la app pide "Accel:" en x=5 y la versión en x=141.
 			// Estas dos correcciones derivadas de esas bases los separan.
+			if os.Getenv("IOS_DUMP_HUD") != "" && i == 0 {
+				if e.hudTextos == nil {
+					e.hudTextos = map[string]bool{}
+				}
+				if !e.hudTextos[e.TextoActual] {
+					e.hudTextos[e.TextoActual] = true
+					fmt.Fprintf(os.Stderr, "HUDFONT texto=%q base=%v xVertice=%v\n", e.TextoActual, e.TextoBaseX, x)
+				}
+			}
 			if strings.Contains(e.TextoActual, "Time") || strings.Contains(e.TextoActual, "Goal") {
 				x -= 85
 			} else if e.TextoBaseX < 50 {

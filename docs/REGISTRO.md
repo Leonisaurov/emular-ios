@@ -16933,3 +16933,20 @@
 - Estado: ABIERTO. Siguiente vía: exponer la posición de los objetos en el volcado
   (altura del suelo en door1) o instrumentar el hit-test en el handler de began
   por sus escrituras/lecturas de memoria, no por la traza de PC.
+
+### 2026-12-12 08:00: alturas de objetos: door1 z=11.98 y vecinos z≈12; la bola a 16M está en z=13.34
+- Objetivo: comparar la altura del suelo con door1 (z=11.98).
+- Hecho y medido (OBJTRANS del volcado, paso 16.5M):
+  - door1 (0x3F1DF0): loc=(137.36,-79.29201,11.9800005).
+  - 0x3F1F50: loc=(136.645,46.271004,12.073001) (misma x/z con y espejada).
+  - Otros objetos: z de -1.23 a 49.59.
+  - Bola a 16M: (-8.276,-8.658,13.344001), POR ENCIMA del plano de la puerta.
+- Lectura: alcanzar z=11.98 es posible (la bola ya está por encima al inicio). En
+  las corridas del piloto, cuando la bola estaba cerca en x/y iba a z≈7: había
+  bajado a un nivel inferior. La estrategia debe mantenerla en el plano superior
+  en vez de empujarla hacia abajo.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_DUMP_OBJ=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `OBJTRANS paso=16533571 obj=0x3F1DF0 loc=137.36,-79.29201,11.9800005 m=6.063071e-39,11,-11,11,-11,-11,11,-11,11`; `OBJTRANS paso=16534228 obj=0x3F1F50 loc=136.645,46.271004,12.073001 ...`; `OBJTRANS paso=16540902 obj=0x3F3B10 loc=-8.276,-8.658,13.344001 ...`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: repetir el piloto con objetivo en el plano z≈12 y
+  sin forzar caída (amplitud pequeña, frenado), contando 0x6E77C/0x6CC44.

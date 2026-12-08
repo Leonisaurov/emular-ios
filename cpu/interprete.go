@@ -72,6 +72,9 @@ type Interpretador struct {
 	// ARMv7 exige limpiar ITSTATE cuando la ejecución abandona el bloque.
 	pcTrasPaso  uint32
 	hayTrasPaso bool
+	// itEstado es la copia autoritativa del ITSTATE de Thumb; el CPSR se
+	// sincroniza al entrar y salir del bloque IT, no en cada instrucción.
+	itEstado uint8
 	// Trazador, si no es nil, recibe el PC antes de ejecutar cada instrucción.
 	// Es diagnóstico (llamadas anidadas incluidas) y en producción es nil.
 	Trazador func(pc uint32)
@@ -195,48 +198,51 @@ func (i *Interpretador) Paso() error {
 
 	if i.Thumb {
 		mediaPalabra := uint16(palabra)
-		enIT := false
-		ultimaIT := false
-		if i.hayTrasPaso && base != i.pcTrasPaso {
+		if i.hayTrasPaso && base != i.pcTrasPaso && i.itEstado != 0 {
 			// Un salto salió del bloque IT anterior: el estado no puede
 			// sobrevivir al cambio de flujo (lo contrario dejaba EQ residual
 			// y saltaba instrucciones reales dentro de sio2SoundBufferGenId).
+			i.itEstado = 0
 			i.Registros.CPSR = escribirEstadoIT(i.Registros.CPSR, 0)
 		}
 		i.pcTrasPaso = base + instr.Tamano
 		i.hayTrasPaso = true
-		estadoIT := leerEstadoIT(i.Registros.CPSR)
-		if mediaPalabra&0xFF00 == 0xBF00 && mediaPalabra&0xF != 0 && estadoIT == 0 {
+		if mediaPalabra&0xFF00 == 0xBF00 && mediaPalabra&0xF != 0 && i.itEstado == 0 {
 			condicion := uint8(mediaPalabra>>4) & 0xF
 			if condicion < 0xE {
-				i.Registros.CPSR = escribirEstadoIT(i.Registros.CPSR, condicion<<4|uint8(mediaPalabra&0xF))
+				i.itEstado = condicion<<4 | uint8(mediaPalabra&0xF)
+				i.Registros.CPSR = escribirEstadoIT(i.Registros.CPSR, i.itEstado)
 				i.avanzarDesde(base, instr.Tamano)
 				return nil
 			}
 		}
-		if estadoIT != 0 {
-			enIT = true
-			ultimaIT = estadoIT&0x7 == 0
-			i.Registros.CPSR = escribirEstadoIT(i.Registros.CPSR, avanzarEstadoIT(estadoIT))
+		// El ITSTATE vive en i.itEstado: fuera de un bloque IT no hace falta
+		// leer ni escribir los bits del CPSR en cada instrucción (el CPSR se
+		// mantiene sincronizado al entrar y salir del bloque).
+		if i.itEstado != 0 {
+			estadoIT := i.itEstado
+			ultimaIT := estadoIT&0x7 == 0
+			i.itEstado = avanzarEstadoIT(estadoIT)
+			i.Registros.CPSR = escribirEstadoIT(i.Registros.CPSR, i.itEstado)
 			if !cumpleCondicion(estadoIT>>4, i.Registros.CPSR) {
 				i.avanzarDesde(base, instr.Tamano)
 				return nil
 			}
-		}
-		// Las formas Thumb que actualizan banderas implícitamente fuera de IT
-		// (como RSBS T1) no deben hacerlo en instrucciones intermedias del
-		// bloque. En el IPA, `ITT LT; rsblt r4,r4,#0; strlt ...; blt ...`
-		// usa las banderas originales para mantener el modo raw de inflate.
-		if enIT && !ultimaIT && instr.ActualizarFlags {
-			switch instr.Operacion {
-			case OperacionCMP, OperacionCMN, OperacionTST, OperacionTEQ:
-				// Comparaciones y pruebas conservan su semántica de banderas.
-			default:
-				// La instrucción puede venir de la caché: se copia antes de
-				// cambiar el flag para no corromper la entrada cacheada.
-				copia := *instr
-				copia.ActualizarFlags = false
-				instr = &copia
+			// Las formas Thumb que actualizan banderas implícitamente fuera de IT
+			// (como RSBS T1) no deben hacerlo en instrucciones intermedias del
+			// bloque. En el IPA, `ITT LT; rsblt r4,r4,#0; strlt ...; blt ...`
+			// usa las banderas originales para mantener el modo raw de inflate.
+			if !ultimaIT && instr.ActualizarFlags {
+				switch instr.Operacion {
+				case OperacionCMP, OperacionCMN, OperacionTST, OperacionTEQ:
+					// Comparaciones y pruebas conservan su semántica de banderas.
+				default:
+					// La instrucción puede venir de la caché: se copia antes de
+					// cambiar el flag para no corromper la entrada cacheada.
+					copia := *instr
+					copia.ActualizarFlags = false
+					instr = &copia
+				}
 			}
 		}
 	}
@@ -401,6 +407,9 @@ func (i *Interpretador) Paso() error {
 		i.Registros.R[instr.Rd] = i.Registros.CPSR
 	case OperacionMSR:
 		i.escribirCPSR(instr.CampoCPSR, i.Registros.R[instr.Rm])
+		// MSR puede tocar los bits de ITSTATE del CPSR: la copia en sombra se
+		// resincroniza sólo aquí (MSR es raro), no en cada instrucción.
+		i.itEstado = leerEstadoIT(i.Registros.CPSR)
 	case OperacionLDM, OperacionSTM, OperacionPUSH, OperacionPOP:
 		if err := i.ejecutarBloque(instr, pcOperando); err != nil {
 			i.avanzarDesde(base, instr.Tamano)

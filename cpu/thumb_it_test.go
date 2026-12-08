@@ -173,7 +173,9 @@ func TestThumb2MLAConAcumulador(t *testing.T) {
 func TestThumbSaltoLimpiaEstadoIT(t *testing.T) {
 	i, _ := nuevoThumbIT(t, 0x2001) // MOVS r0, #1
 	// Estado IT residual EQ (mask 3) y Z=0: sin limpieza la instrucción
-	// no se ejecutaría.
+	// no se ejecutaría. El ITSTATE autoritativo vive en i.itEstado, con el
+	// CPSR sincronizado.
+	i.itEstado = 0x03
 	i.Registros.CPSR = escribirEstadoIT(0, 0x03)
 	i.pcTrasPaso = 0x100
 	i.hayTrasPaso = true

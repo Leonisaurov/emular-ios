@@ -17668,3 +17668,23 @@
   IOS_WELCOME=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa
   100000000`.
 - Estado: HECHO (descartado).
+
+### 2026-12-13 16:00: ITSTATE en sombra: ~5 % nativo, sin cambio apreciable en web
+- Objetivo: quitar del paso de cada instrucción Thumb la lectura/escritura de
+  los bits de ITSTATE del CPSR cuando no hay bloque IT.
+- Hecho: el intérprete guarda el ITSTATE en `i.itEstado` (autoritativo); el
+  CPSR se sincroniza sólo al entrar en un bloque IT, en cada instrucción del
+  bloque y al salir (salto que abandona el bloque). `MSR` resincroniza la sombra
+  porque puede tocar esos bits. El test `TestThumbSaltoLimpiaEstadoIT` fija
+  ahora también `i.itEstado` (es el estado autoritativo).
+- Medido A/B interleado a 100M pasos (tiempo de usuario): `7.80/7.65/7.57`
+  antes → `7.16/7.26/7.33` después (mediana 7.65 → 7.26, ~5 %). Framebuffer a
+  20M idéntico (`0xAAC203B22ECEFCC1`).
+- Web re-medido con el wasm nuevo: régimen 3,36/3,37M pasos/s (una muestra
+  aislada 4,51M): sin cambio apreciable dentro del ruido del sandbox.
+- Verificación: `go test -p 1 ./...` ok.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1
+  IOS_WELCOME=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa
+  100000000`.
+- Estado: HECHO (conservado). Siguiente vía: el resto de `Paso` está repartido
+  sin líneas dominantes; un salto mayor exige cambiar el modelo de ejecución.

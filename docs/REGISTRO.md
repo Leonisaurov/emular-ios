@@ -17960,3 +17960,21 @@
   `cdp-web-check` ok=true con trama `567405AB997D13CF`.
 - Estado: HECHO. Siguiente vía: IT (condición estática por bloque), VFP y la
   frontera SVC/HLE para acercarse al ISA real del juego.
+
+### 2026-12-14 06:00: Bloques IT en el recompilador Thumb, verificados en el navegador
+- Objetivo: ampliar el front-end Thumb con bloques IT y medir.
+- Hecho: `CompilarThumb` ya no rechaza IT: calcula la condición estática de cada
+  instrucción del bloque (patrón del ITSTATE con `avanzarIT`), la compila como
+  `if` de wasm y desactiva la actualización de banderas en las instrucciones
+  intermedias (salvo CMP/CMN/TST/TEQ), igual que el intérprete. Las ramas bajo
+  IT se siguen rechazando.
+- Medido (`node scripts/engine-check.mjs`): bucle Thumb con `IT EQ; MOVEQ` y
+  suma de 32 elementos: las dos rutas dan `37`; `interpreterThumbMs=502.34`
+  frente a `compiladoThumbMs=0.31` (~1600x). Un primer valor de r2=6 resultó
+  ser un error de codificación del propio programa de prueba (`ADD T1` con
+  Rm/Rn intercambiados: 0x1822 en vez de 0x1912), corregido en la demo; el
+  intérprete y el compilador coincidían, señal de que ambos ejecutan lo mismo.
+- Verificación: `go test -p 1 ./...` ok (`TestCompilarThumbIT` incluido);
+  `engine-check` ok=true; `cdp-web-check` ok=true con trama `567405AB997D13CF`.
+- Estado: HECHO. Siguiente vía: la frontera SVC/HLE exige un banco de registros
+  en memoria compartida entre Go y wasm (proyecto mayor).

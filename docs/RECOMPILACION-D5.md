@@ -16,8 +16,10 @@ ARM (`BEQ/BNE/BCS/BCC/BMI/BPL/BVS/BVC/BHI/BLS/BGE/BLT/BGT/BLE`).
 `CompilarThumb` añade un front-end Thumb-2 (el IPA ejecuta 98,6 % Thumb) para
 las mismas operaciones en su forma Thumb (`MOVS/ADDS/SUBS/CMP/LDR/STR/B<cond>/
 BL/BX LR`), con las direcciones reales por instrucción de 16 o 32 bits. Los
-bloques `IT` se rechazan: su condición es estado de ejecución que el
-compilador lineal no modela.
+bloques `IT` se compilan con su condición estática (el patrón del IT se conoce
+al compilar): cada instrucción afectada se envuelve en `if` y sólo la última
+del bloque actualiza banderas, igual que el intérprete. Las ramas bajo `IT` se
+rechazan.
 
 El módulo WebAssembly generado tiene:
 
@@ -55,15 +57,15 @@ Salida literal (fase JIT; bucle A32 con BL y bucle Thumb real):
 ```json
 "jit": {
   "valorCompilado": "0x107",
-  "interpreterMs": 380.41,
+  "interpreterMs": 352.14,
   "compiladoMs": 0.01,
   "valorBucle": 512,
   "valorBucleInterp": 512,
-  "interpreterBucleMs": 2304.13,
-  "compiladoBucleMs": 3.37,
-  "valorThumb": 32,
-  "valorThumbInterp": 32,
-  "interpreterThumbMs": 430.82,
+  "interpreterBucleMs": 2020.63,
+  "compiladoBucleMs": 1.71,
+  "valorThumb": 37,
+  "valorThumbInterp": 37,
+  "interpreterThumbMs": 502.34,
   "compiladoThumbMs": 0.31
 }
 ```
@@ -71,12 +73,12 @@ Salida literal (fase JIT; bucle A32 con BL y bucle Thumb real):
 1000 ejecuciones por ruta, mismo hardware y mismos programas. El programa
 pequeño A32 (5 instrucciones), el bucle A32 (512 iteraciones con
 `LDR/BL/ADD/SUBS/CMP/BGE`) y el bucle Thumb (32 iteraciones con
-`MOVS/LDR/ADDS/SUBS/BNE`, demo `web/demos/jit-thumb.json`) dan el mismo
-resultado observable en las dos rutas (`0x107`, `512` y `32`). La comparación
-es de extremo a extremo: incluye el coste de las llamadas JS↔Go y el reinicio de
-la máquina en la ruta interpretada, que es precisamente el coste que la
-recompilación elimina. En los bucles la diferencia es de ~700x (A32) y ~1400x
-(Thumb).
+`MOVS/LDR/ADDS/SUBS/BNE` y un bloque `IT EQ; MOVEQ`, demo
+`web/demos/jit-thumb.json`) dan el mismo resultado observable en las dos rutas
+(`0x107`, `512` y `37`). La comparación es de extremo a extremo: incluye el
+coste de las llamadas JS↔Go y el reinicio de la máquina en la ruta
+interpretada, que es precisamente el coste que la recompilación elimina. En los
+bucles la diferencia es de ~1200x (A32) y ~1600x (Thumb).
 
 ## Límite
 

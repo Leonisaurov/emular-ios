@@ -321,7 +321,7 @@ const jit = await evaluar(`(async () => {
   const valorBucleInterp = parseInt(hexBucle.match(/../g).reverse().join(''), 16);
 
   // Bloque Thumb real (el IPA es 98,6 % Thumb): bucle de suma con SUBS/BNE.
-  const programaThumb = '402120230022c025086812180431013bfad12a607047';
+  const programaThumb = '002408bf0524402120230022c025086812180431013bfad112192a607047';
   const b64Thumb = window.NucleoMotor.recompilarThumb(programaThumb);
   if (typeof b64Thumb !== 'string' || b64Thumb.startsWith('error:')) {
     return { error: String(b64Thumb) };

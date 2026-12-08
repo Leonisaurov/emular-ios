@@ -120,13 +120,15 @@ func CompilarA32(palabras []uint32) ([]byte, error) {
 }
 
 // CompilarThumb genera un módulo WASM para una secuencia de medias palabras
-// Thumb (16 o 32 bits). Los bloques con IT se rechazan: el estado IT es de
-// ejecución y este compilador trabaja con bloques lineales.
+// Thumb (16 o 32 bits). Las instrucciones bajo un bloque IT se compilan como
+// `if` con su condición estática (el patrón del IT se conoce al compilar) y
+// sólo la última del bloque actualiza banderas, como hace el intérprete.
 func CompilarThumb(medias []uint16) ([]byte, error) {
 	dec := &cpu.Decodificador{Thumb: true}
 	var instrs []cpu.Instruccion
 	var dirs []uint32
 	dir := uint32(0)
+	var itEstado uint8
 	for k := 0; k < len(medias); {
 		primera := medias[k]
 		palabra := uint32(primera)
@@ -139,11 +141,34 @@ func CompilarThumb(medias []uint16) ([]byte, error) {
 			tam = 4
 		}
 		if primera&0xFF00 == 0xBF00 && primera&0xF != 0 {
-			return nil, fmt.Errorf("bloque IT no soportado (0x%X)", dir)
+			if itEstado != 0 {
+				return nil, fmt.Errorf("IT anidado no soportado (0x%X)", dir)
+			}
+			// IT: el patrón fija la condición de las siguientes instrucciones.
+			itEstado = uint8(primera&0xF) | uint8((primera>>4)&0xF)<<4
+			dir += tam
+			k += int(tam / 2)
+			continue
 		}
 		instr := dec.Decodificar(palabra)
 		if !instr.Valida {
 			return nil, fmt.Errorf("instrucción 0x%08X en 0x%X: %s", palabra, dir, instr.Motivo)
+		}
+		if itEstado != 0 {
+			if instr.Operacion == cpu.OperacionB || instr.Operacion == cpu.OperacionBL || instr.Operacion == cpu.OperacionBX {
+				return nil, fmt.Errorf("rama bajo IT no soportada (0x%X)", dir)
+			}
+			instr.Condicion = itEstado >> 4
+			// Igual que el intérprete: en instrucciones intermedias del bloque
+			// no se actualizan banderas salvo en comparaciones y pruebas.
+			if itEstado&0x7 != 0 && instr.ActualizarFlags {
+				switch instr.Operacion {
+				case cpu.OperacionCMP, cpu.OperacionCMN, cpu.OperacionTST, cpu.OperacionTEQ:
+				default:
+					instr.ActualizarFlags = false
+				}
+			}
+			itEstado = avanzarIT(itEstado)
 		}
 		instrs = append(instrs, instr)
 		dirs = append(dirs, dir)
@@ -151,6 +176,14 @@ func CompilarThumb(medias []uint16) ([]byte, error) {
 		k += int(tam / 2)
 	}
 	return compilar(instrs, dirs, true)
+}
+
+// avanzarIT pasa al siguiente estado de un bloque IT (0 cuando se agota).
+func avanzarIT(estado uint8) uint8 {
+	if estado&0x7 == 0 {
+		return 0
+	}
+	return (estado & 0xE0) | (estado << 1 & 0x1F)
 }
 
 // compilar traduce la secuencia ya decodificada. thumb decide el tamaño del PC
@@ -338,8 +371,13 @@ func compilar(instrs []cpu.Instruccion, dirs []uint32, thumb bool) ([]byte, erro
 		}
 
 		emitir := func(instr *cpu.Instruccion, indice int) error {
-			if instr.Condicion != 0xE && instr.Operacion != cpu.OperacionB {
-				return fmt.Errorf("ejecución condicional (cond 0x%X) no soportada", instr.Condicion)
+			condicional := instr.Condicion != 0xE && instr.Operacion != cpu.OperacionB
+			if condicional {
+				// Instrucción bajo IT: se ejecuta sólo si su condición se cumple.
+				if err := emitirCondicion(instr.Condicion); err != nil {
+					return err
+				}
+				codigo = append(codigo, opIf, 0x40)
 			}
 			switch instr.Operacion {
 			case cpu.OperacionMOV:
@@ -509,6 +547,9 @@ func compilar(instrs []cpu.Instruccion, dirs []uint32, thumb bool) ([]byte, erro
 				codigo = append(codigo, opBrIf, 0x00)
 			default:
 				return fmt.Errorf("operación %d no recompilable", instr.Operacion)
+			}
+			if condicional {
+				codigo = append(codigo, opEnd)
 			}
 			return nil
 		}

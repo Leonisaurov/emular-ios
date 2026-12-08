@@ -181,11 +181,21 @@ func TestCompilarThumbBucle(t *testing.T) {
 	}
 }
 
-// TestCompilarThumbRechazaIT fija que los bloques IT se rechazan (estado de
-// ejecución que el compilador lineal no modela).
-func TestCompilarThumbRechazaIT(t *testing.T) {
-	if _, err := CompilarThumb([]uint16{0xBF08, 0x2001}); err == nil {
-		t.Fatal("IT no debería ser recompilable")
+// TestCompilarThumbIT fija que un bloque IT se compila como `if` con la
+// condición estática del patrón.
+func TestCompilarThumbIT(t *testing.T) {
+	medias := []uint16{
+		0x2000, // movs r0, #0
+		0xBF08, // it eq
+		0x2001, // moveq r0, #1
+		0x4770, // bx lr
+	}
+	modulo, err := CompilarThumb(medias)
+	if err != nil {
+		t.Fatalf("CompilarThumb IT: %v", err)
+	}
+	if !bytes.Contains(modulo, []byte{opIf, 0x40}) {
+		t.Fatal("el módulo no contiene el if del bloque IT")
 	}
 }
 

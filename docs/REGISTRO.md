@@ -17852,3 +17852,31 @@
   ITSTATE en sombra, textura por triángulo).
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: HECHO (descartado).
+
+### 2026-12-14 00:00: El thumb pad SÍ produce vector (en una región concreta) y mueve la bola
+- Objetivo: identificar la región del thumb pad en `templateScreenTap` (0x6E110).
+- Hecho 1 (región): con `IOS_TOUCHPAD=1` y toques en una rejilla de 12 puntos,
+  sólo `(384,128)` produce vector distinto de cero en `padx`/`pady`
+  (0x90184/0x90188): `padx=1.8e-43 pady=5.38e-43`. No son floats: la app hace
+  `vcvt.s32.f32` y guarda el entero con `vstr`, así que el arnés los imprime
+  como float y salen denormales (el valor es el patrón de bits de un entero).
+  El centro (512,384) y las esquinas dan 0: en el centro el desplazamiento es
+  cero por definición y en las esquinas el toque cae fuera del umbral
+  (`vcmpe s14, s10; bpl`).
+- Hecho 2 (efecto): con `IOS_RELOJ_MS=100` y 60M pasos, la trayectoria de la
+  bola cambia al tocar (384,128) frente a no tocar: a 50M
+  `(15.404365,-0.48247454,7.354196)` sin toque frente a
+  `(16.1639,-1.6593922,7.346202)` con toque.
+- Lectura: el canal del pad existe y controla la bola; lo que faltaba era
+  acertar la región y usar un toque fuera del centro. El vector se calcula en
+  `templateScreenTap` a partir de la posición del toque relativa al centro del
+  widget (0x901A4) y se escribe en 0x90184/0x90188.
+- Verificación: `go test -p 1 ./...` ok.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1
+  IOS_WELCOME=1 IOS_RELOJ_MS=100 IOS_TOUCHPAD=1 IOS_TOUCH="384,128"
+  IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=500000
+  IOS_BOLA_TRACE=10000000 ./build/ipaejecutar.sonda
+  web/ipa-ref/mm3freeipad.ipa 60000000`.
+- Estado: HECHO (región hallada). Siguiente vía: pilotar con el pad escribiendo
+  0x90184/0x90188 por paso (como el autopiloto hace con el acelerómetro) y
+  llevar la bola a la puerta de level1.

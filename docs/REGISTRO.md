@@ -17222,3 +17222,21 @@
 - Verificación: `go vet ./cmd/ipaejecutar` ok; `go build ./cmd/ipaejecutar` ok.
 - Estado: ABIERTO. Siguiente vía: confirmar la semántica de +0xC0 (m_collisionShape
   frente a m_rootCollisionShape) y el tipo real por símbolo antes de usar el dato.
+
+### 2026-12-13 01:00: door1 y la bola son btBoxShape sólidos; quitlevelclick no cambia el widget activo
+- Objetivo: confirmar la semántica de rb+0xC0 y el tipo de forma, y probar la vuelta al menú.
+- Hecho y medido:
+  - La vtable 0x7F7F8 es __ZTV10btBoxShape (0x7F7F0) + 8, el vptr de los
+    objetos btBoxShape. Todas las formas volcadas (door1, bola, suelos) son
+    btBoxShape: door1 es una caja sólida, no un anillo. El fin de nivel debe ser
+    una comprobación de proximidad, no una caída física.
+  - IOS_ACCIONES="20000000:quitlevelclick:": despachada en el paso 20394186.
+    Watch de 0x141978 (widget activo): única escritura en el paso 1601
+    (0x0 -> 0x141AD0). El widget activo no cambia al salir del nivel.
+- Conclusión: salir del nivel no activa otro widget de toque; el menú no pasa
+  por ese campo.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACCIONES="20000000:quitlevelclick:" IOS_WATCH_ADDR=0x141978 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 30000000`
+- Salida: `ACCION despachada=quitlevelclick: paso=20394186`; `WATCH paso=1601 pc=0x63B0 escribio=0x63AC dir=0x141978 de=0x0 a=0x141AD0 ...`; `total=1`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: vigilar _currentlevel (0x8FF00) con quitlevelclick para
+  confirmar si el nivel cambia, y qué dibuja el MENU entonces.

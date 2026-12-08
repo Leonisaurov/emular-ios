@@ -1371,6 +1371,7 @@ func (e *EstadoHLE) trianguloTexturizadoZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy
 	ancho, alto := int(e.TexturaAncho[e.TexturaActiva]), int(e.TexturaAlto[e.TexturaActiva])
 	anchoF, altoF := float32(ancho), float32(alto)
 	fb := e.Framebuffer
+	conMezcla := e.BlendActivo
 	// En cada fila los tres tests baricéntricos son afines en px: se despeja el
 	// intervalo que puede estar cubierto y se recorre sólo ese tramo. El margen
 	// de un píxel absorbe el truncado y los tests por píxel siguen decidiendo.
@@ -1489,13 +1490,37 @@ func (e *EstadoHLE) trianguloTexturizadoZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy
 			f01 := (y1*ancho + x0) * 4
 			f11 := (y1*ancho + x1) * 4
 			var c [4]uint8
-			for k := 0; k < 4; k++ {
-				a := float32(datos[f00+k])*ufx + float32(datos[f10+k])*ffx
-				b := float32(datos[f01+k])*ufx + float32(datos[f11+k])*ffx
-				c[k] = uint8(a*ufy + b*ffy)
+			// Con pesos nulos el bilineal es exactamente el texel: t*1+t'*0
+			// da t en coma flotante, así que se puede saltar la aritmética
+			// sin cambiar ni un bit.
+			if ffx == 0 && ffy == 0 {
+				for k := 0; k < 4; k++ {
+					c[k] = datos[f00+k]
+				}
+			} else if ffx == 0 {
+				for k := 0; k < 4; k++ {
+					a := float32(datos[f00+k])
+					b := float32(datos[f01+k])
+					c[k] = uint8(a*ufy + b*ffy)
+				}
+			} else if ffy == 0 {
+				for k := 0; k < 4; k++ {
+					a := float32(datos[f00+k])*ufx + float32(datos[f10+k])*ffx
+					c[k] = uint8(a)
+				}
+			} else {
+				for k := 0; k < 4; k++ {
+					a := float32(datos[f00+k])*ufx + float32(datos[f10+k])*ffx
+					b := float32(datos[f01+k])*ufx + float32(datos[f11+k])*ffx
+					c[k] = uint8(a*ufy + b*ffy)
+				}
 			}
 			i := baseFila + px*4
-			e.mezclarPixel(fb[i:i+4], c)
+			if conMezcla {
+				e.mezclarPixel(fb[i:i+4], c)
+			} else {
+				fb[i], fb[i+1], fb[i+2], fb[i+3] = c[0], c[1], c[2], c[3]
+			}
 		}
 	}
 }

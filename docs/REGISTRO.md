@@ -18049,3 +18049,17 @@
   pasarse (run122).
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: ABIERTO.
+
+### 2026-12-15 07:00: Recorte exacto del fragmento del rasterizador: ~10 % (conservado)
+- Objetivo: recortar el pipeline por fragmento (textura/mezcla/Z) sin cambiar la imagen.
+- Hecho: en `trianguloTexturizadoZ` (1) con peso bilineal nulo se salta la
+  aritmética (t·1+t'·0 = t bit a bit, con el porqué en el comentario) y (2) sin
+  mezcla activa se escribe el píxel directamente en vez de llamar a
+  `mezclarPixel` (su rama sin mezcla hace exactamente esas 4 asignaciones).
+- Equivalencia: 20M pasos, `framebuffer pixeles=57941 trama=0xAAC203B22ECEFCC1`
+  idéntica antes y después.
+- Medido (A/B interleado, 100M pasos, tiempo de usuario, 3 pares):
+  antes `7.25/7.42/7.37` (mediana 7.37) → después `6.65/6.59/6.77` (mediana
+  6.65): ~10 %. Se conserva.
+- Verificación: `make verificar` ok; `go test -p 1 ./...` ok.
+- Estado: HECHO.

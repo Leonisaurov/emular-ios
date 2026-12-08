@@ -214,6 +214,17 @@ var (
 	autoguiaVelModos  bool
 	autoguiaVelModo   int
 	autoguiaVelCuenta int
+	// Modo thumb pad: en vez de escribir el acelerómetro, entrega toques reales
+	// al pad virtual con coordenadas calculadas en el bucle a partir de la
+	// posición de la bola y la puerta. El pad guarda (touch_y, touch_x) enteros
+	// y sólo acepta toques dentro de ±90 de su centro medido (384,128).
+	autoguiaPad      bool
+	autoguiaPadBegan bool
+	autoguiaPadX     float64
+	autoguiaPadY     float64
+	autoguiaPadVela  float64
+	autoguiaPadTurn  float64
+	autoguiaPadSigno float64 = 1
 	// Con IOS_AUTOGUIA_THETA (grados) el desfase se fija y no se estima:
 	// sirve para probar el mapeo medido sin que los rebotes lo contaminen.
 	autoguiaThetaFijo bool
@@ -629,6 +640,12 @@ func init() {
 	autoguiaDiscreto = os.Getenv("IOS_AUTOGUIA_DISCRETO") != ""
 	autoguiaModos = os.Getenv("IOS_AUTOGUIA_MODOS") != ""
 	autoguiaVelModos = os.Getenv("IOS_AUTOGUIA_VELMODOS") != ""
+	autoguiaPad = os.Getenv("IOS_AUTOGUIA_PAD") != ""
+	if s := os.Getenv("IOS_AUTOGUIA_PAD_SIGNO"); s != "" {
+		if v, err := strconv.ParseFloat(s, 64); err == nil {
+			autoguiaPadSigno = v
+		}
+	}
 	if s := os.Getenv("IOS_AUTOGUIA_OBJETIVO"); s != "" {
 		fmt.Sscanf(s, "%f,%f", &autoguiaObjX, &autoguiaObjY)
 	}
@@ -1331,11 +1348,54 @@ func main() {
 			// Piloto automático de inclinación: lee la bola, estima el desfase
 			// entre la dirección aplicada y el movimiento observado (theta) y
 			// orienta el acelerómetro hacia el objetivo. Sólo toca AcelX/AcelY.
-			if _, loc, _, okBola := m.CuerpoBola(); okBola {
+			if _, loc, cuerpo, okBola := m.CuerpoBola(); okBola {
 				px := float64(math.Float32frombits(m.Memoria.Leer32(loc)))
 				py := float64(math.Float32frombits(m.Memoria.Leer32(loc + 4)))
 				pz := float64(math.Float32frombits(m.Memoria.Leer32(loc + 8)))
-				if autoguiaTiene {
+				if autoguiaPad {
+					// Joystick real del pad: centro efectivo medido
+					// (406,99), radio de aceptación 110; los ejes son
+					// vela (avance) y turn (giro), ≈ −(touch_x−406)/90 y
+					// +(touch_y−99)/90. Se calcula el rumbo desde la
+					// velocidad del cuerpo y se persigue la puerta.
+					ux, uy := autoguiaObjX-px, autoguiaObjY-py
+					distP := math.Hypot(ux, uy)
+					if distP > 1e-6 {
+						ux, uy = ux/distP, uy/distP
+					}
+					vx := float64(math.Float32frombits(m.Memoria.Leer32(cuerpo + 0x130)))
+					vy := float64(math.Float32frombits(m.Memoria.Leer32(cuerpo + 0x134)))
+					vela, turn := 0.0, 0.0
+					if pv := math.Hypot(vx, vy); pv > 0.05 {
+						dot := (vx*ux + vy*uy) / pv
+						cruz := (vx*uy - vy*ux) / pv
+						err := math.Atan2(cruz, dot)
+						turn = math.Max(-1, math.Min(1, err*2)) * autoguiaPadSigno
+						// Velocidad objetivo: crece con la distancia y se
+						// frena al acercarse, para no pasarse de largo.
+						velDes := math.Min(distP*0.4, 30)
+						if pv < velDes {
+							vela = 1
+						} else {
+							vela = -1
+						}
+					} else {
+						vela = 1
+					}
+					autoguiaPadVela, autoguiaPadTurn = vela, turn
+					// La región del pad es un cuadrado de ±110 por eje
+					// (las dos comprobaciones son independientes), así que
+					// se saturan los ejes por separado y no en un círculo.
+					ox, oy := -90*vela, 100*turn
+					tx, ty := 406+ox, 99+oy
+					autoguiaPadX, autoguiaPadY = tx, ty
+					if !autoguiaPadBegan {
+						autoguiaPadBegan = true
+						_ = m.EnviarToqueInicio(float32(tx), float32(ty))
+					} else {
+						_ = m.EnviarToqueMovimiento(float32(tx), float32(ty))
+					}
+				} else if autoguiaTiene {
 					dx, dy := px-autoguiaPos[0], py-autoguiaPos[1]
 					// Velocidad en unidades por millón de pasos.
 					vx := dx / float64(autoguiaCada) * 1e6
@@ -1491,9 +1551,14 @@ func main() {
 				autoguiaPos = [2]float64{px, py}
 				autoguiaAcel = [2]float64{float64(m.AcelX), float64(m.AcelY)}
 				autoguiaTiene = true
-				fmt.Printf("AUTOGUIA paso=%d pos=%v,%v,%v dist=%v acel=%v,%v theta=%v M=%v,%v,%v,%v\n",
-					i, px, py, pz, dist, m.AcelX, m.AcelY, autoguiaTheta,
-					autoguiaM[0], autoguiaM[1], autoguiaM[2], autoguiaM[3])
+				if autoguiaPad {
+					fmt.Printf("AUTOGUIA paso=%d pos=%v,%v,%v dist=%v pad=%v,%v vela=%v turn=%v\n",
+						i, px, py, pz, dist, autoguiaPadX, autoguiaPadY, autoguiaPadVela, autoguiaPadTurn)
+				} else {
+					fmt.Printf("AUTOGUIA paso=%d pos=%v,%v,%v dist=%v acel=%v,%v theta=%v M=%v,%v,%v,%v\n",
+						i, px, py, pz, dist, m.AcelX, m.AcelY, autoguiaTheta,
+						autoguiaM[0], autoguiaM[1], autoguiaM[2], autoguiaM[3])
+				}
 			}
 		}
 		if breakGrande && pc == 0x2EF62 && roturasVistas < 5 {

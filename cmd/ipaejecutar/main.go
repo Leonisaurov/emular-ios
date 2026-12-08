@@ -190,9 +190,9 @@ var (
 	rangoRo          uint32
 	rangoVistos      int
 	rangoHasta       uint32
-	contarPC         uint32
+	contarPCs        []uint32
 	contarCada       int = 1000000
-	cuentasPC        []int
+	cuentasPC        map[uint32][]int
 	touchVistos      int
 	verAlerta        = os.Getenv("IOS_DUMP_ALERTA") != ""
 	alertaClickPaso  uint64
@@ -519,9 +519,13 @@ func init() {
 		}
 	}
 	if s := os.Getenv("IOS_COUNT_PC"); s != "" {
-		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
-			contarPC = uint32(v)
+		// Lista separada por comas: cuenta varios PCs en la misma corrida.
+		for _, trozo := range strings.Split(s, ",") {
+			if v, err := strconv.ParseUint(strings.TrimPrefix(strings.TrimSpace(trozo), "0x"), 16, 32); err == nil {
+				contarPCs = append(contarPCs, uint32(v))
+			}
 		}
+		cuentasPC = make(map[uint32][]int, len(contarPCs))
 	}
 	if s := os.Getenv("IOS_COUNT_CADA"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
@@ -880,12 +884,19 @@ func main() {
 		// IOS_COUNT_PC: cuántas veces se ejecuta un PC en cada ventana de
 		// pasos. Sirve para saber si una función sigue llamándose después
 		// de un paso dado (p. ej. stepSimulation cuando la bola se para).
-		if contarPC != 0 && pc == contarPC {
-			v := i / contarCada
-			for len(cuentasPC) <= v {
-				cuentasPC = append(cuentasPC, 0)
+		if len(contarPCs) > 0 {
+			for _, cp := range contarPCs {
+				if pc != cp {
+					continue
+				}
+				v := i / contarCada
+				cuentas := cuentasPC[cp]
+				for len(cuentas) <= v {
+					cuentas = append(cuentas, 0)
+				}
+				cuentas[v]++
+				cuentasPC[cp] = cuentas
 			}
-			cuentasPC[v]++
 		}
 		// IOS_DUMP_TOUCH: fases del despachador sio2 de entrada (0x6889C)
 		// para ver qué valor recibe templateScreenTap.
@@ -2420,14 +2431,16 @@ func main() {
 		}
 	}
 	m.HLE.SincronizarTrama()
-	if contarPC != 0 {
-		fmt.Printf("CONTEO pc=0x%X cada=%d", contarPC, contarCada)
-		for v, n := range cuentasPC {
-			if n > 0 {
-				fmt.Printf(" v%d=%d", v, n)
+	if len(contarPCs) > 0 {
+		for _, cp := range contarPCs {
+			fmt.Printf("CONTEO pc=0x%X cada=%d", cp, contarCada)
+			for v, n := range cuentasPC[cp] {
+				if n > 0 {
+					fmt.Printf(" v%d=%d", v, n)
+				}
 			}
+			fmt.Println()
 		}
-		fmt.Println()
 	}
 	snap := m.Instantanea()
 	{

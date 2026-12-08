@@ -16598,3 +16598,22 @@
 - Estado: ABIERTO. Siguiente vía: desensamblar level_end_check (0x6CC44) para
   entender sus argumentos y condiciones, o instrumentar cuál de los 6 sitios BL
   se alcanza con la bola dentro del agujero (z/contacto).
+
+### 2026-12-11 13:00: ninguno de los 6 sitios BL de level_end_check se alcanza en 300M pasos
+- Objetivo: instrumentar cuál de los 6 sitios BL se alcanza con la bola en el agujero.
+- Hecho y medido:
+  - IOS_COUNT_PC generalizado a una lista separada por comas (varios PCs por
+    corrida, con CONTEO por PC).
+  - Con el autopiloto y la bola a distancia ~8 de door1 en 243M: los 6 CONTEO
+    salen sin ventanas, es decir, ninguna de las 6 llamadas se ejecuta.
+  - El volcado de código previo al primer BL (0x6D3D0..0x6D428) muestra cargas
+    de campos rb+0x130..0x148 (velocidad angular del cuerpo), así que la guarda
+    parece depender del estado físico de la bola, no sólo de su posición.
+- Conclusión: la proximidad x/y no basta; hace falta reproducir el contacto
+  real con el agujero (estado físico).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_AUTOGUIA=0.5 IOS_COUNT_PC=0x6D420,0x6D648,0x6D776,0x6D8F0,0x6DA66,0x6DD5E IOS_COUNT_CADA=10000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 300000000`
+- Salida: `CONTEO pc=0x6D420 cada=10000000` (y los otros cinco, sin ventanas).
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go build ./cmd/ipaejecutar` ok.
+- Estado: ABIERTO. Siguiente vía: decodificar la guarda con un decodificador
+  Thumb32 propio, o comprobar con break-range si se alcanza la región 0x6D400
+  para ver la rama que salta las llamadas.

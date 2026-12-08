@@ -1111,14 +1111,20 @@ func main() {
 			}
 		}
 		if teleportOn && uint64(i) == teleportPaso {
-			// Teletransporte de diagnóstico: usa la dirección real de la bola
-			// (CuerpoBola), no una constante del heap.
-			if _, loc, _, okBola := m.CuerpoBola(); okBola {
-				m.Memoria.Escribir32(loc, math.Float32bits(teleportX))
-				m.Memoria.Escribir32(loc+4, math.Float32bits(teleportY))
-				m.Memoria.Escribir32(loc+8, math.Float32bits(teleportZ))
-				fmt.Printf("TELEPORT paso=%d loc=0x%X a=%v,%v,%v\n",
-					i, loc, teleportX, teleportY, teleportZ)
+			// Teletransporte efectivo: se construye un btTransform (base
+			// identidad + origen) y se llama a proceedToTransform (actualiza
+			// transform, interpolación y AABB) y a activate para despertar el
+			// cuerpo. Una escritura cruda del transform no reactivaba nada.
+			if _, _, cuerpo, okBola := m.CuerpoBola(); okBola {
+				scratch := m.Memoria.Tamano() - 0x600
+				vals := []float32{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, teleportX, teleportY, teleportZ, 0}
+				for k, v := range vals {
+					m.Memoria.Escribir32(scratch+uint32(k)*4, math.Float32bits(v))
+				}
+				okTransform := m.LlamarNativoSinEvento(0x2EF74|1, cuerpo, scratch)
+				okActiva := m.LlamarNativoSinEvento(0x13160|1, cuerpo, 1)
+				fmt.Printf("TELEPORT paso=%d cuerpo=0x%X a=%v,%v,%v transform=%v activa=%v\n",
+					i, cuerpo, teleportX, teleportY, teleportZ, okTransform, okActiva)
 			} else {
 				fmt.Printf("TELEPORT paso=%d sin bola\n", i)
 			}

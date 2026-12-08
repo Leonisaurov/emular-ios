@@ -17058,3 +17058,23 @@
 - Verificación: `go vet ./cmd/ipaejecutar` ok; `go build ./cmd/ipaejecutar` ok.
 - Estado: ABIERTO. Siguiente vía: activar el cuerpo al escribir (o escribir también
   el motion state) para un teletransporte efectivo.
+
+### 2026-12-12 15:00: teletransporte efectivo con proceedToTransform: la bola cae desde door1 y no dispara nada
+- Objetivo: decidir si door1 dispara algo con un teletransporte efectivo.
+- Hecho: IOS_TELEPORT reescrito: construye un btTransform (base identidad +
+  origen) en memoria y llama por símbolo a btRigidBody::proceedToTransform
+  (0x2EF74) y a btCollisionObject::activate (0x13160).
+- Medido (paso 20M, BXT cada 100k, IOS_COUNT_PC=0x6E77C,0x6CC44):
+  - `TELEPORT paso=20000000 cuerpo=0x40AE30 a=137.36,-79.292,13 transform=true activa=false`
+  - BXT 20,0M/20,1M/20,2M: aún la posición antigua (30.485224,1.096718,7.0674195)
+    (el efecto llega en el siguiente paso de física).
+  - BXT 21M: (142.84872,-77.611855,12.503359): ya en el plano de door1.
+  - BXT 22M: (159.40735,-66.96151,2.6362648): cae a z≈2,6.
+  - CONTEO de 0x6E77C y 0x6CC44: sin ventanas.
+- Conclusión: la bola pasa por door1 y cae de z≈12,5 a z≈2,6 sin que se dispare
+  ningún fin de nivel. door1 no es trigger de fin de nivel en level0,
+  coherente con que level0 no contenga BL a level_end_check.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_TELEPORT="20000000:137.36:-79.292:13.0" IOS_BOLA_TRACE=100000 IOS_COUNT_PC=0x6E77C,0x6CC44 IOS_COUNT_CADA=10000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 24000000`
+- Salida: `TELEPORT paso=20000000 cuerpo=0x40AE30 a=137.36,-79.292,13 transform=true activa=false`; `paso=21000000 loc=142.84872,-77.611855,12.503359`; `paso=22000000 loc=159.40735,-66.96151,2.6362648`.
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go build ./cmd/ipaejecutar` ok.
+- Estado: HECHO el diagnóstico para level0. Para el mensaje de fin de nivel hay que entrar a level1+ (menú).

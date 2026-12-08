@@ -16772,3 +16772,18 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: si level0 debe terminar por contacto con la
   puerta, localizar el callback de colisión de door1 (no el transform).
+
+### 2026-12-11 22:00: afinar el frenado del autopiloto no mejora la distancia mínima; se revierte
+- Objetivo: aumentar la precisión cerca de door1 para meter la bola en el agujero.
+- Hecho y medido: frenado más suave (umbral 40, tope 0,15, ganancia 2) y corrida
+  de 300M: distancia mínima muestreada 14,96 (paso 29M,
+  pos=137.50148010253906,-94.24824523925781) frente a 8,21 de la corrida con el
+  ajuste anterior (paso 243M). META=0, sin alerta.
+- Conclusión: el muestreo cada 1M no distingue mejoras en una dinámica caótica y
+  el nivel 0 no tiene fin de nivel, así que el ajuste no tiene una verificación
+  que lo sostenga. Se REVIERTE (git checkout de cmd/ipaejecutar/main.go).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_AUTOGUIA=0.5 IOS_DUMP_META=1 IOS_VER_ALERTA=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 300000000`
+- Salida: `min dist: 14.958914307435325`; `AUTOGUIA paso=29000000 pos=137.50148010253906,-94.24824523925781,5.4295783042907715 dist=14.958914307435325 ...`; META=0.
+- Verificación: `go vet ./cmd/ipaejecutar` ok; reconstruida la sonda tras revertir.
+- Estado: ABIERTO. Siguiente vía: el bloqueo real es el diseño de level0 (sin BL) y el
+  menú; sin una de esas dos rutas el mensaje no puede aparecer.

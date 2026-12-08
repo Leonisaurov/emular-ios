@@ -16912,3 +16912,24 @@
 - Estado: ABIERTO. Siguiente vía: analizar la geometría del nivel (altura del
   suelo en door1) para saber si la bola puede alcanzar z=11.98 o si la puerta está
   en un plano superior.
+
+### 2026-12-12 07:00: el volcado de objetos no da alturas; el widget activo sólo se lee al inicializar
+- Objetivo: geometría del nivel (altura en door1) y selección del widget en
+  touchesBegan.
+- Hecho y medido:
+  - IOS_DUMP_OBJ a 20M: OBJETOS distintos=19. Las entradas OBJETO salen sin
+    nombre (0x3F1C40 ... llamadas=5) y OBJCAMPO da distancia y flags:
+    door1 (0x3F1DF0) dist=159.05505 flags=0x1; mínimo 144.77092 en 0x3F1F50.
+    Este volcado no incluye la altura del suelo.
+  - IOS_HOOK_READ=0x141978 (widget activo, 4 bytes): 2 lecturas.
+    paso 200 pc=0x41317A4 valor=0x0 (init); paso 312986 pc=0x63D6
+    valor=0x141AD0. Ninguna durante los toques.
+- Conclusión: ni touchesBegan ni touchesEnded consultan el widget activo; la
+  selección del menú no pasa por ese campo, y el volcado actual no permite
+  comparar alturas.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_DUMP_OBJ=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`; `... IOS_TOUCH="662,510" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_NESTED=1 IOS_HOOK_READ=0x141978 IOS_HOOK_READ_LEN=4 ... 2000000`
+- Salida: `OBJETOS distintos=19`; `OBJCAMPO 0x3F1DF0 dist=159.05505 (0x431F0E18) flags=0x1`; `READ paso=312986 pc=0x63D6 dir=0x141978 ancho=4 valor=0x141AD0`; `total=2`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: exponer la posición de los objetos en el volcado
+  (altura del suelo en door1) o instrumentar el hit-test en el handler de began
+  por sus escrituras/lecturas de memoria, no por la traza de PC.

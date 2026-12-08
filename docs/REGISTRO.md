@@ -16118,3 +16118,27 @@
   jugable ya decidido, o atacar la velocidad del intérprete (D5: recompilación a
   WASM sólo si un benchmark la justifica) para que el reloj fiel quepa en una
   sesión.
+
+### 2026-12-10 14:00: coste por cuadro medido; se mantiene el reloj por defecto como compromiso jugable
+- Objetivo: decidir con datos entre mantener el reloj por defecto o atacar la
+  velocidad del intérprete (D5).
+- Hecho y medido:
+  - Pasos por cuadro del IPA iPad: 20M pasos con 9 cuadros (watch-mgrav-x) y
+    10 cuadros (reloj fiel) => ~2M pasos por cuadro.
+  - Velocidad del intérprete nativo: 2M pasos en 0,551 s reales (0,27 s user)
+    => ~3,6M pasos/s. En la UI del navegador (WASM) se observaron ~0,4M pasos/s
+    (13M pasos en ~31 s de bucle cooperativo).
+  - El bench existente (cmd/bench) imprime 43.718 pasos/s, pero mide sobre todo
+    la creación y carga de una máquina nueva por repetición (100 pasos por rep);
+    no es la velocidad del bucle y no se usa para la decisión.
+  - Requisito del reloj fiel en tiempo real: 50 cuadros/s x ~2,2M pasos =
+    ~110M pasos/s => ~30x el nativo y ~275x el navegador.
+- Decisión: se MANTIENE el reloj por defecto (dt medido ~0,7 s acotado por la
+  app a 0,333) como compromiso jugable documentado. La recompilación a WASM
+  (D5) podría reducir overhead (2-5x esperable) pero no cerrar un hueco de
+  ~30-275x, así que no se emprende como vía para el control en tiempo real.
+- Comando: `time tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 2000000 > /dev/null`
+- Salida: `real 0m0.551s user 0m0.270s sys 0m0.044s`
+- Verificación: `go test -p 1 ./maquina` ok (sin cambios de código).
+- Estado: HECHO la medición y la decisión. Queda abierto el resto (cdp-hud-check,
+  botones de menú, congelación de la UI sin toques).

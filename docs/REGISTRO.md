@@ -18180,3 +18180,28 @@
 - Verificación: framebuffer a 20M idéntico (`0xAAC203B22ECEFCC1`) durante la
   prueba; `go test -p 1 ./...` ok.
 - Estado: HECHO (descartado por no mejorar).
+
+### 2026-12-14 17:00: Acceso directo a la memoria plana en la captura: sin ganancia
+- Objetivo: quitar el despacho de interfaz de la captura de instrucción
+  (`Memoria32.Leer32`) usando la vista `[]byte` subyacente cuando no hay hook
+  de lecturas.
+- Hecho: `MemoriaPlana.Datos()` y un atajo en el intérprete que lee la palabra
+  con `binary.LittleEndian.Uint32` si `AlLeer` es nil.
+- Medido A/B interleado a 100M pasos: mediana `7.96` antes → `7.98` después.
+  Sin ganancia (el compilador ya optimizaba bien la interfaz con una sola
+  implementación enlazada); se revierte.
+- Verificación: framebuffer a 20M idéntico (`0xAAC203B22ECEFCC1`).
+- Estado: HECHO (descartado).
+
+### 2026-12-14 17:20: Muestreo bilineal entero: no es exacto por construcción
+- Objetivo: pesos bilineales en punto fijo con test exhaustivo de equivalencia.
+- Análisis: la ruta actual hace aritmética float32 (sa, productos y truncado a
+  uint8). Un test exhaustivo exigiría recorrer 256⁴ combinaciones de texeles por
+  cada par de pesos, lo que no es factible; y la aritmética entera no puede
+  reproducir exactamente el redondeo intermedio de float32 (a diferencia de la
+  mezcla, que se reduce a round(n/255) y sí resultó equivalente). Cualquier
+  versión entera cambiaría píxeles ±1.
+- Decisión: no se implementa sin evidencia de que compense; el muestreo ya se
+  optimizó sin libm y los intentos de recorte por píxel (32 bits por texel,
+  classes runtime) no dieron ganancia.
+- Estado: HECHO (analizado, no implementado).

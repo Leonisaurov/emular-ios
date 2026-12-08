@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"nucleo/cpu"
 	"nucleo/loader"
@@ -702,11 +703,31 @@ func recompilableA32(instr cpu.Instruccion) bool {
 }
 
 func main() {
+	// El perfil de CPU puede arrancar tarde (IOS_CPU_PROFILE_DESDE): así se
+	// compara la ventana inicial con una tardía de la misma corrida.
+	var perfilDesde uint64
+	var perfilRuta string
+	var perfilArchivo *os.File
+	defer func() {
+		if perfilArchivo != nil {
+			pprof.StopCPUProfile()
+			_ = perfilArchivo.Close()
+		}
+	}()
 	if ruta := os.Getenv("IOS_CPU_PROFILE"); ruta != "" {
-		if f, err := os.Create(ruta); err == nil {
-			defer f.Close()
-			_ = pprof.StartCPUProfile(f)
-			defer pprof.StopCPUProfile()
+		if s := os.Getenv("IOS_CPU_PROFILE_DESDE"); s != "" {
+			if v, err := strconv.ParseUint(s, 10, 64); err == nil {
+				perfilDesde = v
+			}
+		}
+		if perfilDesde == 0 {
+			if f, err := os.Create(ruta); err == nil {
+				defer f.Close()
+				_ = pprof.StartCPUProfile(f)
+				defer pprof.StopCPUProfile()
+			}
+		} else {
+			perfilRuta = ruta
 		}
 	}
 	if ruta := os.Getenv("IOS_HEAP_PROFILE"); ruta != "" {
@@ -1001,11 +1022,19 @@ func main() {
 			}
 		}
 	}
+	inicioCorrida := time.Now()
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
+		if perfilRuta != "" && uint64(i) == perfilDesde {
+			if f, err := os.Create(perfilRuta); err == nil {
+				perfilArchivo = f
+				_ = pprof.StartCPUProfile(f)
+			}
+		}
 		if memResumenCada > 0 && i%memResumenCada == 0 {
-			// Resumen del estado acumulado para diagnosticar caídas de ritmo.
-			fmt.Printf("MEMRES paso=%d %s\n", i, m.ResumenMemoria())
+			// Resumen del estado acumulado para diagnosticar caídas de ritmo:
+			// el tiempo desde el arranque muestra el coste de cada ventana.
+			fmt.Printf("MEMRES paso=%d t=%.1fs %s\n", i, time.Since(inicioCorrida).Seconds(), m.ResumenMemoria())
 		}
 		if muestreoPC > 0 && i%muestreoPC == 0 {
 			// Cobertura ponderada por ejecución del subconjunto recompilable:

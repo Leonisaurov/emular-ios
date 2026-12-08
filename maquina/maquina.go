@@ -508,7 +508,14 @@ func Nueva(tamanoMemoria uint32) *Maquina {
 
 func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.Diag = &core.RegistroEventos{}
-	m.Memoria = core.NuevaMemoriaPlana(tamanoMemoria, m.Diag)
+	// La memoria se reutiliza si ya tiene el tamaño pedido: crear otra copia
+	// dejaba dos buffers de decenas de MB vivos (medido en el perfil de heap:
+	// 130 MB para una memoria emulada de 65 MB).
+	if m.Memoria != nil && m.Memoria.Tamano() == tamanoMemoria {
+		m.Memoria.Reiniciar(m.Diag)
+	} else {
+		m.Memoria = core.NuevaMemoriaPlana(tamanoMemoria, m.Diag)
+	}
 	m.Registros = &core.Registros{}
 	m.Estado = core.Apagado
 	m.Pasos = 0
@@ -1427,10 +1434,10 @@ func (m *Maquina) ResumenMemoria() string {
 			}
 		}
 	}
-	return fmt.Sprintf("heapMapa=%d heapBloques=%d instancias=%d objetos=%d botones=%d defaults=%d svcs=%d mensajes=%d llamadasHLE=%d marcos=%d objetosNivel=%d conFisica=%d heapGoMB=%d gc=%d",
+	return fmt.Sprintf("heapMapa=%d heapBloques=%d instancias=%d objetos=%d botones=%d defaults=%d svcs=%d mensajes=%d llamadasHLE=%d marcos=%d temporizadores=%d objetosNivel=%d conFisica=%d heapGoMB=%d gc=%d",
 		len(m.heapMapa), len(m.heapBloques), len(m.HLE.Instancias), len(m.HLE.Objetos),
 		len(m.HLE.Botones), len(m.HLE.Defaults), len(m.SVCs), len(m.Mensajes),
-		len(m.HLE.Llamadas), len(m.Marcos), n, conFisica, ms.HeapAlloc>>20, ms.NumGC)
+		len(m.HLE.Llamadas), len(m.Marcos), len(m.HLE.Temporizadores), n, conFisica, ms.HeapAlloc>>20, ms.NumGC)
 }
 
 func (m *Maquina) atenderSVC(numero uint32) {

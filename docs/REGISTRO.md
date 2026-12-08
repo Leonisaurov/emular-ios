@@ -18125,3 +18125,23 @@
 - Estado: ABIERTO. Siguiente vía: buscar el dueño de la segunda memoria (65 MB)
   y perfilar por ventanas de tiempo en vez de al final, para ver qué crece
   mientras la corrida avanza.
+
+### 2026-12-14 14:00: La caída de ritmo se debe al rasterizador, que pasa a dominar en level1
+- Objetivo: localizar la caída superlineal de rendimiento en corridas largas.
+- Hecho 1: memoria emulada duplicada eliminada. `reiniciarEstado` reutiliza el
+  buffer si ya tiene el tamaño pedido (`MemoriaPlana.Reiniciar`) en vez de
+  asignar otro: el heap al arrancar baja de 266 MB a 150 MB (perfil de heap
+  antes: 130,39 MB en `NuevaMemoriaPlana` = dos copias de 65 MB).
+- Hecho 2: perfil de CPU por ventana (`IOS_CPU_PROFILE_DESDE=N`). En la ventana
+  100M-200M de la corrida con level1: `trianguloTexturizadoZ` 12,14 s de 21 s
+  planos (57,8 %, 65,8 % acumulado) frente al intérprete `Paso` 81,9 %
+  acumulado; en la ventana inicial el rasterizador era ~10-20 %.
+- Lectura: la caída viene del coste creciente del rasterizado software (más
+  triángulos/píxeles cubiertos por cuadro en level1 y texturas), no de fugas en
+  la lista del nivel, del heap emulado ni de las estructuras de diagnóstico.
+  Optimizar el rasterizador es ahora lo de más valor para jugabilidad.
+- Verificación: `go test -p 1 ./...` ok; framebuffer de referencia sin cambios
+  (`0xAAC203B22ECEFCC1` a 20M).
+- Estado: HECHO (causa localizada). Siguiente vía: reducir el trabajo del
+  rasterizador (mezcla entera, spans a nivel de píxel cubierto) y volver a
+  medir por ventanas.

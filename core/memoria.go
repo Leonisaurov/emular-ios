@@ -47,6 +47,19 @@ func (m *MemoriaPlana) Tamano() uint32 {
 	return uint32(len(m.datos))
 }
 
+// Reiniciar vacía la memoria y reapunta el diagnóstico, para reutilizar el
+// buffer entre reinicios de la máquina sin asignar otra copia de decenas de MB.
+// Los hooks de instrumentación se sueltan, como cuando se creaba una memoria
+// nueva en cada reinicio.
+func (m *MemoriaPlana) Reiniciar(diag Diagnostico) {
+	if diagnosticoNulo(diag) {
+		diag = nil
+	}
+	m.diag = diag
+	clear(m.datos)
+	m.AlEscribir, m.AlLeer, m.AlRango = nil, nil, nil
+}
+
 func (m *MemoriaPlana) fueraDeRango(dir uint32, ancho uint32) bool {
 	return dir > uint32(len(m.datos)) || ancho > uint32(len(m.datos))-dir
 }

@@ -17153,3 +17153,19 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: comprobar en la traza larga qué valores compara la rama de
   región (0x6E25A..) y qué global de estado decide si es botón, en vez de probar coordenadas.
+
+### 2026-12-12 20:00: la rama de región son dos botones de dificultad en las esquinas, no de nivel
+- Objetivo: saber qué compara la rama 0x6E25A.. y qué decide si el toque es botón.
+- Hecho y medido (traza larga del template + desensamblado):
+  - r2 = [[[contexto]+0x1B8]+8] -> vec4 del toque en 0x141B90, que guarda (y,x).
+  - Esquina A: si vec.x<80 y vec.y<70 y _level_loaded==1, lee vec.y; si >0 va al
+    bloque de _difficulty (0x6E2FE).
+  - Esquina B: si vec.x>944 y vec.y>698 y _level_loaded==1, lee vec.y; si <0 va al
+    mismo bloque; si no, retorna.
+- Conclusión: las regiones son botones de dificultad (+/-), no de inicio de
+  nivel. Por eso los toques en ellas no producen loadlevel/loadnextlevel/paused.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_TOUCH="944,698" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_DESDE=16600000 IOS_TOUCH_NESTED=1 IOS_TRACE_PC=0x6E110 IOS_TRACE_N=20000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida (análisis de la traza): `0x6E25E str r2,[r3]`; `0x6E278 ldr r3,[r3,+0x1B8]`; `0x6E280 vldr s10,[r2]`; `0x6E284 vcmp s10,s14` (80); `0x6E296 vcmp s12,s14` (70); `0x6E2A4 cmp r3,#1` (_level_loaded); `0x6E2C4 vcmp s10,s14` (944); `0x6E2D6 vcmp s12,s14` (698); `0x6E2FE ldr r3,[pc,+0x6C] ; _difficulty`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: el botón de inicio de partida no está en este template;
+  buscarlo en el widget MENU (sio2WidgetRender) o en el flujo UIKit del delegate.

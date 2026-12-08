@@ -15752,3 +15752,17 @@
 - Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok; build.sh js ok.
 - Estado: ABIERTO. Evidencia consolidada; la vía siguiente es el enlazado real de
   textura por glifo.
+
+### 2026-12-09 21:00: 0xBDDC0 (alerta del check) no recibe escrituras: es un valor estático
+- Objetivo: trazar el código de retorno −129 que el check lee como alerta.
+- Hecho y medido: meta() lee Memoria.Leer32(0xBDDC0). Con IOS_WATCH_ADDR
+  vigilando esa dirección durante 20M pasos del arnés: 0 escrituras. El valor
+  0xFFFFFF7F (−129) ya está en memoria tras la carga.
+- Conclusión: −129 no es una alerta producida por la app en ejecución sino un
+  dato estático del binario; el check lo interpreta como alerta y además exige
+  píxeles del mensaje de fin de nivel tras un solo toque de 1,2 s, estado al
+  que la app no llega tan rápido. No es un fallo del HLE.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=0,1.0 IOS_WATCH_ADDR=0xBDDC0 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `total=0` (ninguna línea WATCH).
+- Estado: HECHO el diagnóstico. Para ver el mensaje de fin de nivel hay que
+  completar un nivel jugando; el check actual no lo consigue con un toque.

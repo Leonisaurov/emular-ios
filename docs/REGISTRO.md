@@ -17880,3 +17880,19 @@
 - Estado: HECHO (región hallada). Siguiente vía: pilotar con el pad escribiendo
   0x90184/0x90188 por paso (como el autopiloto hace con el acelerómetro) y
   llevar la bola a la puerta de level1.
+
+### 2026-12-14 02:00: El thumb pad es un vector de toque casi constante: no sirve para dirigir
+- Objetivo: pilotar la bola con el thumb pad.
+- Hecho 1 (mapeo exacto): `padx`/`pady` son enteros iguales a `(touch_y,
+  touch_x)`. Medido con watch de 0x90184: toque `(384,128)` → `0x80` (128),
+  `(300,100)` → `0x64` (100), `(450,180)` → `0xB4` (180), `(384,64)` → `0x40`
+  (64); `(128,128)`, `(384,256)` y `(128,384)` no escriben (región).
+- Hecho 2 (región): en `templateScreenTap` se resta el rect del widget y se
+  exige `|x| < 90` y `|y| < 90` (constante 90.0 del pool) antes de guardar el
+  vector; encaja con que sólo pasen toques a ±90 del centro ~(384,128).
+- Hecho 3: dentro de esa región la dirección del vector sólo varía ~17°, y
+  escribir los globales por paso no afecta a la bola (el vector se consume en
+  el handler del toque). No es un joystick utilizable.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: HECHO (descartado como canal de dirección). El único canal de
+  dirección real sigue siendo la inclinación.

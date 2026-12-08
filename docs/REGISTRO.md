@@ -16718,3 +16718,21 @@
 - Verificación: `go vet ./cmd/ipaejecutar` ok; `go build ./cmd/ipaejecutar` ok.
 - Estado: ABIERTO. Siguiente vía: seguir el bloque del nivel 0 hasta su final para
   ver qué condición interna lo termina (o si el nivel 0 no tiene fin de nivel).
+
+### 2026-12-11 19:00: el bloque del nivel 0 no contiene ningún BL a level_end_check
+- Objetivo: seguir el bloque del nivel 0 hasta su final.
+- Hecho y medido (misma traza del cuadro 243.102.666, sin nueva corrida):
+  secuencia de transiciones del handler:
+  0x6D308->0x6D424, 0x6D428->0x6D64C, 0x6D654->0x6D77A, 0x6D782->0x6D8F4,
+  0x6D8FA->0x6DA6A, 0x6DA70->0x6DD62, 0x6DD68->0x6DF2C, 0x6DF32->0x6E09E,
+  0x6E0A6->0x6EE24. Los 8 BL a level_end_check se saltan.
+  - El bloque de level0 (0x6CF0C..0x6D304, tras la comparación "level0"
+    coincidente en 0x6CEFC) no contiene ningún BL a level_end_check.
+- Conclusión: en level0 el mensaje de fin de nivel no puede aparecer por esta
+  ruta; hace falta estar en level1 o superior.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_AUTOGUIA=0.5 IOS_STEP_RANGE=243102666:243102700 IOS_TRACE_PC=0x6CEBC IOS_TRACE_N=20000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 250000000`
+- Salida (análisis de las transiciones de la traza): 394 instrucciones del
+  handler, 13 transiciones, las 9 listadas arriba.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: llevar el juego a level1 (cargar el nivel por la
+  función de carga o terminar level0 por la ruta que corresponda) y repetir.

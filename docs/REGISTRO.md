@@ -16804,3 +16804,18 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: watch de LECTURAS de 0x141964 durante un toque
   para ver quién lo consume y con qué widget, y así atribuir el struct del MENU.
+
+### 2026-12-12 01:00: 0x141964 solo se lee en el arranque (0x6966C); ningún consumidor en el toque
+- Objetivo: atribuir el struct de template de 0x141960 al widget MENU.
+- Hecho y medido: watch de lecturas de 0x141964 (4 bytes) con un toque
+  entregado desde 16,6M; 2 lecturas:
+  - paso 200 pc=0x41317A4 dir=0x141964 ancho=4 valor=0x0 (inicialización).
+  - paso 313564 pc=0x6966C dir=0x141964 ancho=4 valor=0x6B1FD (arranque; los
+    símbolos sitúan 0x6964C en sio2SoundBufferGenId, sin atribución fiable).
+- Conclusión: no se observa ningún consumidor del struct 0x141960 durante el
+  toque; su atribución al MENU sigue sin probar.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_TOUCH="662,510" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_DESDE=16600000 IOS_TOUCH_NESTED=1 IOS_HOOK_READ=0x141964 IOS_HOOK_READ_LEN=4 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `READ paso=200 pc=0x41317A4 dir=0x141964 ancho=4 valor=0x0`; `READ paso=313564 pc=0x6966C dir=0x141964 ancho=4 valor=0x6B1FD`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: buscar punteros a 0x141960/0x14191C en memoria
+  para identificar su dueño.

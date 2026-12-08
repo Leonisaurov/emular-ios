@@ -17437,3 +17437,49 @@
   `(() => { const t0 = performance.now(); window.NucleoMotor.ejecutar(1000000); return performance.now() - t0; })()`.
 - Estado: HECHO. Siguiente vía: optimizar el intérprete (domina el perfil) si
   se quiere más velocidad en el navegador.
+
+### 2026-12-13 08:00: Quién escribe SIO2window+0x30: el propio HLE (svcSwap); reloj por cuadros por defecto
+- Objetivo: identificar al escritor del campo de delta de cuadro que dispara la
+  compensación de velocidad de la app (factor 79).
+- Hecho 1 (atribución): con `IOS_HOOK_PILA=1` la pila Go del emulador muestra
+  `maquina.(*Maquina).atenderSVC:1436` → `MemoriaPlana.Escribir32` al escribir
+  0x141B00/0x141B04 con 0x416DC28F (14,86). No había basura de pila: es el HLE
+  de `sio2WindowSwapBuffers`, que guarda en +0x30 el delta entre lecturas del
+  reloj. Con el reloj por pasos (1M pasos/s) un cuadro de ~830k pasos dura
+  ~0,83 s emulados: la app lo recorta a 0,333 y aplica `pow(1.3, 16,67)=79`.
+- Hecho 2 (reloj por cuadros): `IOS_RELOJ_CUADROS=1` hace que cada swap avance
+  20 ms de tiempo de dispositivo. Medido en la build iPad (60M pasos, sin
+  piloto): con el reloj por pasos la bola vuela (30M: 77,1,73,8,-37,8); con el
+  reloj por cuadros se queda en el arranque durante la intro (-8,276,-8,658,
+  13,344) y luego rueda en tiempo de dispositivo (140M: -4,75,3,08,7,36).
+  Es el comportamiento esperado del juego a ~60 fps con dt≈16,7 ms.
+- Decisión: el reloj por cuadros pasa a ser el defecto (`relojCuadros =
+  IOS_RELOJ_CUADROS != "0"`); `IOS_RELOJ_CUADROS=0` recupera el reloj por pasos
+  para A/B. Justificación: en el iPad el dt que ve la app es el de un cuadro a
+  60 fps; el reloj por pasos multiplica el tiempo 20x y hacía la partida
+  incontrolable.
+- Verificación: `go test -p 1 ./...` ok; `cdp-web-check` ok=true con la misma
+  trama `567405AB997D13CF` (el cuadro canónico no depende del reloj).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1
+  IOS_WELCOME=1 [IOS_RELOJ_CUADROS=1] IOS_BOLA_TRACE=10000000
+  ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 60000000`.
+- Estado: HECHO. Siguiente vía: retocar el piloto con este reloj (la bola ahora
+  responde despacio y de forma estable) para entrar a la puerta con entrada real.
+
+### 2026-12-13 08:20: La puerta de level2 está bloqueada por NSUserDefaults; la de level1 no
+- Objetivo: entender por qué la puerta alcanzada no disparaba.
+- Hecho: sonda nueva `IOS_PUERTA` (imprime la posición que ve `door_handler` en
+  las ventanas de ±43). En una corrida con el piloto, para la puerta de level2
+  se llegó a `dx=10,76 dy=1,46` (dentro de ±12) pero 0x6C02A no se ejecutó. Las
+  cadenas del bloque de decisión son "standardUserDefaults"/"integerForKey:"/
+  "stringWithUTF8String:": la puerta de level2+ exige progreso guardado (o
+  `_unlockall_levels=1`); la de level1 se salta la comprobación porque su nombre
+  coincide. Completar level1 guarda `level1=8` en los defaults (medido:
+  `DEFSET paso=41105076 clave="level1" valor=8 lr=0x6CD4D`).
+- Lectura: en el hub las puertas a level2+ están cerradas hasta completar el
+  nivel anterior; no es un fallo del emulador. La puerta a level1 está siempre
+  abierta pero cae en y=+37, donde la bola casi nunca está.
+- Comando: `tcr ... IOS_AUTOGUIA=1.0 IOS_PUERTA=1 ./build/ipaejecutar.sonda
+  web/ipa-ref/mm3freeipad.ipa 80000000`.
+- Estado: HECHO (aclarado). Siguiente vía: con el reloj por cuadros, llevar la
+  bola a la puerta de level1 (y=37) con el piloto.

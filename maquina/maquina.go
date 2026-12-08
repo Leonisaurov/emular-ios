@@ -63,10 +63,12 @@ func init() {
 // relojCuadros sustituye el reloj del juego por uno por cuadros: cada swap
 // avanza msPorCuadro, de modo que el dt que recibe la app es el objetivo del
 // propio juego (target_fps=0.02 s) con independencia del ritmo del intérprete.
-// Con el reloj por pasos un cuadro de ~700 k pasos dura ~0,7 s emulados y la
-// compensación de velocidad de la app se dispara; la puerta de 1200 ms de
-// update_physics se cruza 42× antes en tiempo de dispositivo.
-var relojCuadros = os.Getenv("IOS_RELOJ_CUADROS") == "1"
+// Es el modelo fiel al dispositivo: en el iPad la app corre a ~60 fps y recibe
+// dt≈16,7 ms; con el reloj por pasos un cuadro de ~830 k pasos dura ~0,83 s
+// emulados y la compensación de velocidad de la app (pow(1.3, dt/0.02)) se
+// dispara al máximo (factor 79), con la bola desbocada e incontrolable.
+// IOS_RELOJ_CUADROS=0 recupera el reloj por pasos para el A/B.
+var relojCuadros = os.Getenv("IOS_RELOJ_CUADROS") != "0"
 
 // msPorCuadro es el dt objetivo del juego: 50 cuadros por segundo por defecto.
 // IOS_RELOJ_MS permite elegir otro dt para el A/B (la app tolera hasta 0.333 s).

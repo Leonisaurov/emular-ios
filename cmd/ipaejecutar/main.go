@@ -12,6 +12,7 @@ import (
 	"image/png"
 	"math"
 	"os"
+	"runtime"
 	"runtime/pprof"
 	"sort"
 	"strconv"
@@ -152,6 +153,9 @@ var (
 	watch97eActivo    = os.Getenv("IOS_WATCH_97E") != ""
 	zeroPadActivo     = os.Getenv("IOS_ZERO_PAD") != ""
 	watchPadActivo    = os.Getenv("IOS_WATCH_PAD") != ""
+	// IOS_PUERTA: imprime la posición de la bola que ve el chequeo de puerta
+	// (door_handler) justo cuando pasa las ventanas de x e y.
+	puertaActiva = os.Getenv("IOS_PUERTA") != ""
 	dirRotura        uint32
 	volcarPcs        = os.Getenv("IOS_DUMP_PCS") != ""
 	spCada           int
@@ -221,6 +225,7 @@ var (
 	alertaClickPaso  uint64
 	alertaClickIdx   uint32
 	alertaClickCada  int
+	alertaClickHecho bool
 	acelSecuencia    []acelEnPaso
 	accionesProg     []accionEnPaso
 	trazaPC          uint32
@@ -913,6 +918,17 @@ func main() {
 			if hookVistos <= hookCap {
 				fmt.Printf("HOOK paso=%d pc=0x%X dir=0x%X ancho=%d valor=0x%X\n",
 					m.Pasos, m.Registros.R[15], dir, ancho, m.Memoria.Leer32(dir))
+				if os.Getenv("IOS_HOOK_PILA") != "" {
+					// Quién escribe, en términos del código Go del HLE: la pila
+					// del emulador en ese instante, no el PC emulado anterior.
+					for n := 1; n < 10; n++ {
+						p, _, linea, ok := runtime.Caller(n)
+						if !ok {
+							break
+						}
+						fmt.Printf("HOOKPILA %d %s:%d\n", n, runtime.FuncForPC(p).Name(), linea)
+					}
+				}
 			}
 		}
 	}
@@ -1563,6 +1579,36 @@ func main() {
 			hookVelHecho = true
 			fmt.Printf("VELFIN paso=%d vistos=%d\n", i, hookVelVistos)
 		}
+		if puertaActiva && (pc == 0x6BF9A || pc == 0x6BFB0) {
+			// La bola que ve door_handler: [r2], [r2+4]; la puerta va en s16/s18.
+			f := func(d uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(d)) }
+			bx, by := f(m.Registros.R[2]), f(m.Registros.R[2]+4)
+			px := math.Float32frombits(m.CPU.VF[16])
+			py := math.Float32frombits(m.CPU.VF[18])
+			fmt.Printf("PUERTA paso=%d pc=0x%X puerta=%v,%v bola=%v,%v dx=%v dy=%v\n",
+				i, pc, px, py, bx, by, bx-px, by-py)
+			if pc == 0x6BFB0 {
+				// Cadenas que decide la comparación de la puerta (bloqueada o no).
+				leer := func(d uint32) string {
+					p := m.Memoria.Leer32(d)
+					if p == 0 || p+32 > m.Memoria.Tamano() {
+						return ""
+					}
+					var b []byte
+					for k := uint32(0); k < 32; k++ {
+						c := m.Memoria.Leer8(p + k)
+						if c == 0 {
+							break
+						}
+						b = append(b, c)
+					}
+					return string(b)
+				}
+				fmt.Printf("PUERTACAD paso=%d 81B50=%q 819CC=%q 81B00=%q 819C8=%q desbloquea=%d\n",
+					i, leer(0x81B50), leer(0x819CC), leer(0x81B00), leer(0x819C8),
+					m.Memoria.Leer32(0x8FF0C))
+			}
+		}
 		if metaActivo && pc == 0x6CC44 {
 			// level_end_check(bolaX, bolaY): compara contra la meta global.
 			f := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
@@ -1830,10 +1876,15 @@ func main() {
 				m.PedirAccion(accion)
 				fmt.Printf("ACCION encolada=%s paso=%d\n", accion, i)
 			}
-			if alertaClickPaso != 0 && uint64(i) >= alertaClickPaso &&
+			if alertaClickPaso != 0 && !alertaClickHecho && uint64(i) >= alertaClickPaso &&
 				(alertaClickCada == 0 || (uint64(i)-alertaClickPaso)%uint64(alertaClickCada) == 0) {
 				m.PedirClicAlerta(alertaClickIdx)
 				fmt.Printf("ALERTA solicitado indice=%d paso=%d\n", alertaClickIdx, i)
+				if alertaClickCada == 0 {
+					// Sin cadencia el clic es único: con `>=` se pedía en cada
+					// paso y el evento se reinyectaba sin parar.
+					alertaClickHecho = true
+				}
 			}
 			if tocCada > 0 && i > 0 && i%tocCada == 0 && i >= tocDesde {
 				if tocBegan && !tocBeganHecho {

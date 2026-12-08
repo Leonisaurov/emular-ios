@@ -18223,3 +18223,18 @@
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: ABIERTO. Siguiente vía: acotar el umbral entre 0,5 y 5 y comprobar si
   el juego amplifica la inclinación con el reloj fiel.
+
+### 2026-12-14 19:00: Umbral de inclinación acotado (entre 1 y 2 g) y piloto con amplitud eficaz: mínimo 122,2
+- Objetivo: acotar el umbral de respuesta a la inclinación y reintentar level1
+  con amplitud por encima de él, sin escrituras de diagnóstico sobre la bola.
+- Medido (BXT a 200M, reloj por cuadros): base `11.032315,0.72804064`;
+  ±0,5 y 1,0 → idéntico (sin efecto); 2,0 → `-7.1081743,5.0743423`;
+  3,0 y 5,0 → `-7.2921367,5.0913167` (satura). El umbral está entre 1 y 2 g.
+- Hecho: el piloto pide magnitudes por encima del umbral (ganancia
+  `0,5·|e|+0,5` en vez de `0,05·|e|+0,02`, que producía inclinaciones inefectivas).
+- Medido con el piloto (600M pasos, objetivo (137,37)): distancia mínima
+  `122,2` en 599M; `0x6C02A`/`0x6C050` a 0; `_currentlevel` sin cambios.
+- Lectura: la inclinación ya actúa, pero el control 2D ciego no fija la posición
+  contra la pendiente del hub. La entrada real a nivel sigue sin ocurrir.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO.

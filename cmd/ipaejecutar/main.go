@@ -1402,7 +1402,7 @@ func main() {
 					}
 					// Magnitud proporcional al error: corrección suave cerca
 					// del objetivo y saturación lejos.
-					mag := math.Min(autoguiaAmp, 0.05*math.Hypot(ex, ey)+0.02)
+					mag := math.Min(autoguiaAmp, 0.5*math.Hypot(ex, ey)+0.5)
 					m.AcelX = float32(ax * mag)
 					m.AcelY = float32(ay * mag)
 					}

@@ -17955,3 +17955,20 @@
   texturas del juego.
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: causa acotada; no corregible sin cambiar el modelo de rasterizado.
+
+### 2026-12-15 01:00: El vector del acelerómetro llega bien; el umbral de 1-2 g es de la app
+- Objetivo: aclarar el umbral de respuesta al acelerómetro revisando si el HLE
+  entrega el vector correcto (x/y y acoplamiento con z) frente al callback.
+- Revisión del callback (0x4D84): sólo consulta `[UIAcceleration x]` y
+  `[UIAcceleration y]` por objc_msgSend; nunca lee z. El HLE entrega los tres
+  como double (x, y y z=-1) en el buffer de la pila de eventos, y las pruebas
+  directas muestran que variar x cambia la trayectoria mientras y se ignora por
+  la cuantización a eje dominante del propio juego; z ya se probó inerte y se
+  revirtió (2026-12-12).
+- Conclusión: el vector entregado es correcto; el umbral de 1-2 g y la
+  cuantización salen del filtrado y el mapeo de la app, no del HLE. No hay una
+  «inclinación corregida» que aplicar.
+- Reintento de la puerta con inclinación efectiva (ya hecho): mínimo `122,2`,
+  `0x6C02A`/`0x6C050` a 0, sin escrituras de diagnóstico sobre la bola.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: HECHO (aclarado).

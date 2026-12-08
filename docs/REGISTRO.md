@@ -17978,3 +17978,25 @@
   `engine-check` ok=true; `cdp-web-check` ok=true con trama `567405AB997D13CF`.
 - Estado: HECHO. Siguiente vía: la frontera SVC/HLE exige un banco de registros
   en memoria compartida entre Go y wasm (proyecto mayor).
+
+### 2026-12-14 07:00: Frontera SVC/HLE con marco de registros en memoria lineal compartida
+- Objetivo: diseñar la frontera SVC/HLE para que un bloque compilado devuelva el
+  control a Go y se reanude.
+- Hecho: los registros siguen en globales de wasm dentro del bloque, pero en la
+  frontera se sincronizan con un marco en memoria lineal (base 0x1000: r0..r7,
+  N/Z/C/V, PC del SVC, motivo y número de servicio). El módulo exporta
+  `entrar`/`salir` y cada bloque tras un SVC es una función exportada
+  (`bloque1`, `bloque2`…). Al llegar a un SVC el bloque publica el marco,
+  llama a `salir` y retorna; el anfitrión atiende el servicio y re-entra al
+  bloque siguiente. En A32/Thumb el SVC ya no es «no recompilable»: es la
+  frontera.
+- Medido en el navegador (`error-check` fase JIT): programa Thumb
+  `movs r0,#0; movs r1,#1; svc #5; adds r0,r0,r1; bx lr` con el «HLE» en JS
+  sumando el número de SVC a r0: `valorFrontera=6` (5+1) y `fronteraMs=0.2`
+  para 1000 idas y vueltas completas (entrar + bloque + salir).
+- Verificación: `go test -p 1 ./...` ok (`TestCompilarFronteraSVC` incluido);
+  `engine-check` ok=true; `cdp-web-check` ok=true con trama
+  `567405AB997D13CF`.
+- Estado: HECHO el diseño y la prueba de mecanismo. Falta integrarlo en el motor
+  Go real (sincronizar también CPSR/VFP/Thumb y llamar al HLE) y medir pasos/s
+  del IPA completo; eso es el proyecto de recompilación general.

@@ -34,6 +34,21 @@ El módulo WebAssembly generado tiene:
 El codificador LEB128 y las secciones (tipo, función, memoria, exportación y
 código) se generan en el proyecto; no se usa una librería externa.
 
+## Frontera SVC/HLE
+
+El banco de registros vive en globales de wasm dentro de cada bloque, y en la
+frontera SVC se sincroniza con un **marco en memoria lineal** compartida con el
+intérprete Go (base 0x1000): r0..r7 en +0x00, banderas N/Z/C/V en +0x20, PC del
+SVC en +0x30, motivo en +0x34 y número de servicio en +0x38. El módulo exporta
+`entrar` y `salir` para el intercambio, y cada bloque posterior a un SVC es una
+función exportada (`bloque1`, `bloque2`…) que se reanuda donde quedó.
+
+Al llegar a un SVC el bloque publica el marco, llama a `salir` y retorna a Go,
+que atiende el servicio y vuelve a entrar al bloque siguiente. Medido en el
+navegador con un programa Thumb con SVC: `valorFrontera=6` (el «HLE» suma el
+número de SVC a r0 y el bloque siguiente suma r1) y `fronteraMs=0.2` para 1000
+idas y vueltas completas.
+
 ## API en el motor
 
 ```js

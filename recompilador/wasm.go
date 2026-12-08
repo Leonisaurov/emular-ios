@@ -50,6 +50,15 @@ const (
 	maxRegistro = 7
 )
 
+// Marco de intercambio con el intérprete Go en la frontera SVC: registros,
+// banderas, PC, motivo y número de servicio en memoria lineal compartida.
+const (
+	marcoBase   = 0x1000
+	marcoPC     = 0x30
+	marcoMotivo = 0x34
+	marcoSVC    = 0x38
+)
+
 func uleb(valor uint32) []byte {
 	var salida []byte
 	for {
@@ -202,24 +211,31 @@ func compilar(instrs []cpu.Instruccion, dirs []uint32, thumb bool) ([]byte, erro
 		return k, ok
 	}
 
-	// Descubrimiento de rutinas: la principal en 0 y cada destino de BL.
+	// Descubrimiento de rutinas: la principal en 0, cada destino de BL y la
+	// instrucción siguiente a un SVC (frontera HLE: el bloque devuelve el
+	// control a Go y luego se reanuda en otra función).
 	type rutina struct {
 		inicio, fin int
 	}
 	rutinas := []rutina{{inicio: 0}}
 	rutinaEn := map[int]uint32{0: 0}
-	for k := range instrs {
-		if instrs[k].Operacion != cpu.OperacionBL {
-			continue
-		}
-		dirDestino := dirs[k] + pcExtra + uint32(instrs[k].Desplazamiento)
-		destino, ok := indiceDeDir(dirDestino)
-		if !ok {
-			return nil, fmt.Errorf("BL a 0x%X sin instrucción", dirDestino)
-		}
+	anadirRutina := func(destino int) {
 		if _, ok := rutinaEn[destino]; !ok {
 			rutinaEn[destino] = uint32(len(rutinas))
 			rutinas = append(rutinas, rutina{inicio: destino})
+		}
+	}
+	for k := range instrs {
+		if instrs[k].Operacion == cpu.OperacionBL {
+			dirDestino := dirs[k] + pcExtra + uint32(instrs[k].Desplazamiento)
+			destino, ok := indiceDeDir(dirDestino)
+			if !ok {
+				return nil, fmt.Errorf("BL a 0x%X sin instrucción", dirDestino)
+			}
+			anadirRutina(destino)
+		}
+		if instrs[k].Operacion == cpu.OperacionSVC && k+1 < len(instrs) {
+			anadirRutina(k + 1)
 		}
 	}
 	for fi := range rutinas {
@@ -233,6 +249,10 @@ func compilar(instrs []cpu.Instruccion, dirs []uint32, thumb bool) ([]byte, erro
 				}
 			}
 			if instrs[k].Operacion == cpu.OperacionBX && instrs[k].Rm == 14 {
+				fin = k + 1
+				break
+			}
+			if instrs[k].Operacion == cpu.OperacionSVC {
 				fin = k + 1
 				break
 			}
@@ -545,6 +565,23 @@ func compilar(instrs []cpu.Instruccion, dirs []uint32, thumb bool) ([]byte, erro
 					return err
 				}
 				codigo = append(codigo, opBrIf, 0x00)
+			case cpu.OperacionSVC:
+				// Frontera HLE: se publica el estado en el marco de memoria
+				// compartido y se vuelve a Go, que atiende el SVC y reanuda en
+				// otra función (bloque siguiente).
+				publicar := func(desp uint32, valor uint32) {
+					codigo = append(codigo, opI32Const)
+					codigo = append(codigo, sleb(int32(marcoBase+desp))...)
+					codigo = append(codigo, opI32Const)
+					codigo = append(codigo, sleb(int32(valor))...)
+					codigo = append(codigo, opI32Store, 0x02, 0x00)
+				}
+				publicar(marcoPC, dirs[indice])
+				publicar(marcoMotivo, 1)
+				publicar(marcoSVC, instr.Inmediato)
+				codigo = append(codigo, opCall)
+				codigo = append(codigo, uleb(uint32(len(rutinas)+1))...) // salir
+				codigo = append(codigo, opReturn)
 			default:
 				return fmt.Errorf("operación %d no recompilable", instr.Operacion)
 			}
@@ -602,10 +639,36 @@ func compilar(instrs []cpu.Instruccion, dirs []uint32, thumb bool) ([]byte, erro
 		cuerpos[fi] = codigo
 	}
 
+	// entrar/salir sincronizan los globales con el marco en memoria lineal, que
+	// es el punto de intercambio con el intérprete Go en cada frontera SVC.
+	entrar := []byte{0x00}
+	salir := []byte{0x00}
+	for k := uint32(0); k < 8; k++ {
+		dir := marcoBase + 4*k
+		entrar = append(entrar, opI32Const)
+		entrar = append(entrar, sleb(int32(dir))...)
+		entrar = append(entrar, opI32Load, 0x02, 0x00, opGlobalSet, uint8(k))
+		salir = append(salir, opI32Const)
+		salir = append(salir, sleb(int32(dir))...)
+		salir = append(salir, opGlobalGet, uint8(k), opI32Store, 0x02, 0x00)
+	}
+	for j, g := range []uint32{globalZ, globalN, globalC, globalV} {
+		dir := marcoBase + 0x20 + 4*uint32(j)
+		entrar = append(entrar, opI32Const)
+		entrar = append(entrar, sleb(int32(dir))...)
+		entrar = append(entrar, opI32Load, 0x02, 0x00, opGlobalSet, uint8(g))
+		salir = append(salir, opI32Const)
+		salir = append(salir, sleb(int32(dir))...)
+		salir = append(salir, opGlobalGet, uint8(g), opI32Store, 0x02, 0x00)
+	}
+	entrar = append(entrar, opEnd)
+	salir = append(salir, opEnd)
+	cuerpos = append(cuerpos, entrar, salir)
+
 	modulo := []byte{0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00}
 	modulo = append(modulo, seccion(1, []byte{0x01, 0x60, 0x00, 0x00})...)
-	tipos := uleb(uint32(len(rutinas)))
-	for range rutinas {
+	tipos := uleb(uint32(len(cuerpos)))
+	for range cuerpos {
 		tipos = append(tipos, 0x00)
 	}
 	modulo = append(modulo, seccion(3, tipos)...)
@@ -618,9 +681,18 @@ func compilar(instrs []cpu.Instruccion, dirs []uint32, thumb bool) ([]byte, erro
 	modulo = append(modulo, seccion(6, globales)...)
 
 	var exportaciones []byte
-	exportaciones = append(exportaciones, uleb(2)...)
-	exportaciones = append(exportaciones, nombre("run")...)
-	exportaciones = append(exportaciones, 0x00, 0x00) // función 0 (principal)
+	exportaciones = append(exportaciones, uleb(uint32(4+len(rutinas)-1))...)
+	exportarFunc := func(nom string, ind uint32) {
+		exportaciones = append(exportaciones, nombre(nom)...)
+		exportaciones = append(exportaciones, 0x00)
+		exportaciones = append(exportaciones, uleb(ind)...)
+	}
+	exportarFunc("run", 0) // función 0 (bloque principal)
+	exportarFunc("entrar", uint32(len(rutinas)))
+	exportarFunc("salir", uint32(len(rutinas)+1))
+	for k := 1; k < len(rutinas); k++ {
+		exportarFunc(fmt.Sprintf("bloque%d", k), uint32(k))
+	}
 	exportaciones = append(exportaciones, nombre("memory")...)
 	exportaciones = append(exportaciones, 0x02, 0x00) // memoria 0
 	modulo = append(modulo, seccion(7, exportaciones)...)

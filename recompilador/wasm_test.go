@@ -50,8 +50,9 @@ func TestCompilarLogicas(t *testing.T) {
 }
 
 func TestCompilarRechazaNoRecompilable(t *testing.T) {
-	if _, err := CompilarA32([]uint32{0xEF000000}); err == nil {
-		t.Fatal("SVC no debería ser recompilable en este subconjunto")
+	// PUSH no está en el subconjunto (el SVC sí: es la frontera HLE).
+	if _, err := CompilarA32([]uint32{0xE92D4800}); err == nil {
+		t.Fatal("PUSH no debería ser recompilable en este subconjunto")
 	}
 }
 
@@ -178,6 +179,31 @@ func TestCompilarThumbBucle(t *testing.T) {
 	}
 	if !bytes.Contains(modulo, []byte{opLoop, 0x40}) {
 		t.Fatal("el módulo no contiene el bucle Thumb")
+	}
+}
+
+// TestCompilarFronteraSVC fija el diseño de frontera HLE: el bloque devuelve el
+// control en el SVC y se reanuda en otra función exportada, con el marco de
+// registros en memoria lineal (entrar/salir).
+func TestCompilarFronteraSVC(t *testing.T) {
+	medias := []uint16{
+		0x2000, // movs r0, #0
+		0x2101, // movs r1, #1
+		0xDF05, // svc #5
+		0x1840, // adds r0, r0, r1
+		0x4770, // bx lr
+	}
+	modulo, err := CompilarThumb(medias)
+	if err != nil {
+		t.Fatalf("CompilarThumb frontera: %v", err)
+	}
+	for _, nom := range []string{"run", "entrar", "salir", "bloque1"} {
+		if !bytes.Contains(modulo, []byte(nom)) {
+			t.Fatalf("falta la exportación %q", nom)
+		}
+	}
+	if !bytes.Contains(modulo, []byte{opCall}) {
+		t.Fatal("falta la llamada a salir en la frontera")
 	}
 }
 

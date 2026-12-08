@@ -18063,3 +18063,18 @@
   6.65): ~10 %. Se conserva.
 - Verificación: `make verificar` ok; `go test -p 1 ./...` ok.
 - Estado: HECHO.
+
+### 2026-12-15 08:00: Frenado por velocidad objetivo: peor (mínimo 130,6)
+- Objetivo: evitar que el joystick del pad se pase de largo, frenando cuando la
+  velocidad supera la deseada (proporcional a la distancia).
+- Hecho: `velDes = min(dist*0.4, 30)`; si la velocidad del cuerpo la supera,
+  `vela = −1` (freno) en vez de avance.
+- Medido (1.500M pasos): distancia mínima `130,6` (paso 362M); `CONTEO` de
+  `0x6BF9A`, `0x6BFB0`, `0x6C02A` y `0x6C050` todos a 0; `_currentlevel` sin
+  cambios. `user=154.81`.
+- Lectura: el frenado impide coger la energía necesaria para salir del cuenco;
+  el avance permanente (run121, mínimo 92) es mejor. Se vuelve al avance y se
+  mantiene el giro máximo (la región del pad es un cuadrado de ±110 por eje,
+  así que turn puede llegar a ±1 en vez de quedarse en ±0,785).
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: HECHO (frenado descartado).

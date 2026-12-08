@@ -1212,12 +1212,18 @@ func main() {
 						}
 					}
 					dist := math.Hypot(autoguiaObjX-px, autoguiaObjY-py)
-					if !autoguiaThetaFijo && autoguiaCalib < 16 {
-						// Excitación de calibración: cuatro direcciones repetidas
-						// dos veces para que AA sea identificable antes de controlar.
-						ang := float64(autoguiaCalib) * math.Pi / 2
-						m.AcelX = float32(0.5 * math.Cos(ang))
-						m.AcelY = float32(0.5 * math.Sin(ang))
+					if !autoguiaThetaFijo && autoguiaCalib < 32 {
+						// Excitación diseñada: cuatro direcciones con signo
+						// alternado por ciclo, para promediar la deriva constante
+						// (gravedad) y que AA quede bien condicionada.
+						p := autoguiaCalib % 4
+						signo := 1.0
+						if (autoguiaCalib/4)%2 == 1 {
+							signo = -1
+						}
+						ang := float64(p) * math.Pi / 2
+						m.AcelX = float32(signo * 0.5 * math.Cos(ang))
+						m.AcelY = float32(signo * 0.5 * math.Sin(ang))
 						if valida {
 							// Sólo cuenta la muestra si el movimiento fue medible:
 							// durante la intro la bola está clavada y no informa.
@@ -1238,23 +1244,29 @@ func main() {
 						vdx = (autoguiaObjX - px) / dist * velDes
 						vdy = (autoguiaObjY - py) / dist * velDes
 					}
-					// Error de velocidad; la inclinación que lo produce sale del
-					// modelo: a = M⁻¹·e = AA·VA⁻¹·e (o la rotación fija en A/B).
+					// Error de velocidad; la inclinación sale del modelo con
+					// inversa regularizada: a = Mᵀ(MMᵀ+λI)⁻¹e, que no amplifica
+					// las direcciones que la bola no alcanza.
 					ex, ey := vdx-vx, vdy-vy
 					var ax, ay float64
 					if autoguiaThetaFijo {
 						c, s := math.Cos(autoguiaTheta), math.Sin(autoguiaTheta)
 						ax = ex*c + ey*s
 						ay = -ex*s + ey*c
-					} else if detV := autoguiaVA[0]*autoguiaVA[3] - autoguiaVA[1]*autoguiaVA[2]; math.Abs(detV) > 1e-12 {
-						ux := (autoguiaVA[3]*ex - autoguiaVA[1]*ey) / detV
-						uy := (-autoguiaVA[2]*ex + autoguiaVA[0]*ey) / detV
-						ax = autoguiaAA[0]*ux + autoguiaAA[1]*uy
-						ay = autoguiaAA[1]*ux + autoguiaAA[2]*uy
 					} else {
-						// Sin modelo invertible todavía: se empuja en la dirección
-						// del error para excitar el sistema y poder estimarlo.
-						ax, ay = ex, ey
+						m00, m01, m10, m11 := autoguiaM[0], autoguiaM[1], autoguiaM[2], autoguiaM[3]
+						g00 := m00*m00 + m01*m01
+						g01 := m00*m10 + m01*m11
+						g11 := m10*m10 + m11*m11
+						lambda := 0.01 * (g00 + g11)
+						if d := (g00+lambda)*(g11+lambda) - g01*g01; d > 1e-12 {
+							ux := ((g11+lambda)*ex - g01*ey) / d
+							uy := (-g01*ex + (g00+lambda)*ey) / d
+							ax = m00*ux + m10*uy
+							ay = m01*ux + m11*uy
+						} else {
+							ax, ay = ex, ey
+						}
 					}
 					if n := math.Hypot(ax, ay); n > 1e-9 {
 						ax, ay = ax/n, ay/n

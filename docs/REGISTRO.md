@@ -17587,3 +17587,27 @@
 - Estado: ABIERTO. Siguiente vía: más muestras de calibración por dirección o
   excitación diseñada (pares ±) y control regularizado (Mᵀ(MMᵀ+λI)⁻¹) para no
   invertir direcciones no alcanzables.
+
+### 2026-12-13 12:00: Excitación ±32 muestras e inversa regularizada: M sigue casi rango 1
+- Objetivo: mejorar la estimación del modelo 2x2 y controlar con
+  `Mᵀ(MMᵀ+λI)⁻¹` en vez de invertir M directamente.
+- Hecho: la calibración pasa a 32 muestras válidas con las cuatro direcciones
+  y signo alternado por ciclo (promedia la deriva constante); el control usa la
+  inversa regularizada con `λ = 0,01·traza(MMᵀ)`.
+- Medido (1.500M pasos, reloj por cuadros, objetivo puerta level1 (137,37),
+  0xAUTOGUIA=0,6): M converge a `3.51,-0.02,1.94,-0.001`: la segunda columna
+  sigue ≈0, es decir, la velocidad observada casi no responde a la inclinación
+  en y. Mínimo 131,8; `0x6C02A`/`0x6C050` a 0.
+- Lectura: con ±32 muestras el resultado es estable, así que la respuesta
+  dominante de la bola es unidireccional (rueda por la pendiente del hub y la
+  inclinación modula sobre todo esa dirección). Un control 2D ciego no puede
+  fijar la posición contra la pendiente.
+- Verificación: `go test -p 1 ./...` ok.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1
+  IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_AUTOGUIA=0.6
+  IOS_AUTOGUIA_OBJETIVO="137,37" ./build/ipaejecutar.sonda
+  web/ipa-ref/mm3freeipad.ipa 1500000000`.
+- Estado: ABIERTO. Siguiente vía: control con realimentación de posición
+  completa dentro del nivel (no sólo el vector de error) o la ruta del menú
+  SIO2 de selección de nivel; la entrada a level1 con inclinación no es
+  alcanzable sin superar la pendiente.

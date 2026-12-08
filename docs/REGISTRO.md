@@ -17169,3 +17169,22 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: el botón de inicio de partida no está en este template;
   buscarlo en el widget MENU (sio2WidgetRender) o en el flujo UIKit del delegate.
+
+### 2026-12-12 21:00: teletransporte con velocidad cero: la puerta expulsa la bola hacia arriba, no la traga
+- Objetivo: meter la bola en el agujero de door1 con un teletransporte limpio.
+- Hecho: tras proceedToTransform y activate se ponen a cero rb+0x130..0x14C
+  (velocidad lineal y angular) para que caiga en reposo; destino
+  (137.36,-79.292,12.2).
+- Medido (BXT cada 100k, IOS_COUNT_PC=0x6E77C,0x6CC44):
+  - `TELEPORT paso=20000000 cuerpo=0x40AE30 a=137.36,-79.292,12.2 transform=true activa=false`
+  - 21M: (137.36197,-79.28799,13.881379)
+  - 22M: (176.79214,-78.826454,24.96817)
+  - CONTEO de 0x6E77C y 0x6CC44: sin ventanas.
+- Lectura: la geometría de door1 expulsa la bola (contacto sólido) en vez de
+  tragarla; sube en z y avanza en x. El radio de la bola (half extent 4,296
+  medido en el contacto de caja) podría ser mayor que el hueco.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_TELEPORT="20000000:137.36:-79.292:12.2" IOS_BOLA_TRACE=100000 IOS_COUNT_PC=0x6E77C,0x6CC44 IOS_COUNT_CADA=10000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 24000000`
+- Salida: `paso=21000000 loc=137.36197,-79.28799,13.881379`; `paso=22000000 loc=176.79214,-78.826454,24.96817`.
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go build ./cmd/ipaejecutar` ok.
+- Estado: ABIERTO. Siguiente vía: comprobar el radio del agujero (forma de door1) o
+  probar una caída desde más arriba.

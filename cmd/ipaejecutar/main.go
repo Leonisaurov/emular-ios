@@ -1123,6 +1123,11 @@ func main() {
 				}
 				okTransform := m.LlamarNativoSinEvento(0x2EF74|1, cuerpo, scratch)
 				okActiva := m.LlamarNativoSinEvento(0x13160|1, cuerpo, 1)
+				// Sin esto la bola conserva su velocidad y sale volando del
+				// teletransporte; se deja cayendo en reposo sobre el agujero.
+				for k := uint32(0x130); k <= 0x14C; k += 4 {
+					m.Memoria.Escribir32(cuerpo+k, 0)
+				}
 				fmt.Printf("TELEPORT paso=%d cuerpo=0x%X a=%v,%v,%v transform=%v activa=%v\n",
 					i, cuerpo, teleportX, teleportY, teleportZ, okTransform, okActiva)
 			} else {

@@ -16736,3 +16736,21 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: llevar el juego a level1 (cargar el nivel por la
   función de carga o terminar level0 por la ruta que corresponda) y repetir.
+
+### 2026-12-11 20:00: loadnextlevel() y loadlevel("level1") no son invocables en crudo: detienen la máquina
+- Objetivo: llevar el juego a level1 para repetir la medición del fin de nivel.
+- Hecho y medido:
+  - loadnextlevel() (0x6E77C) invocado a 20M: `resultado=detenido`, lectura
+    fuera de rango en 0x3F80003F (el patrón float 1.0 usado como puntero).
+  - loadlevel("level1") (0x6E5B8 con r0=0x71728): `resultado=detenido`, lectura
+    fuera de rango en 0x2931A2E5.
+  - _enterlevel (0x4D09C) no es un cargador simple: opera sobre un objeto de UI
+    (campos +0x1C/+0x20) y compara con 0xC8.
+- Conclusión: la transición de nivel depende del contexto de la app
+  (probablemente su bucle de eventos); no se puede forzar con una llamada
+  nativa aislada.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_LLAMADA="20000000:6E77C:0:0" IOS_STEP_RANGE=20000000:24000000 IOS_TRACE_PC=0x6CEBC IOS_TRACE_N=400 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 30000000`; ídem con `IOS_LLAMADA="20000000:6E5B8:71728:0"`.
+- Salida: `LLAMADA dir=0x6E77C r0=0x0 r1=0x0 paso=20000000`; `resultado=detenido`; `evento [memoria] lecturapalabra fuera de rango: dirección 1065353279, ancho 4`. Segunda: `LLAMADA dir=0x6E5B8 r0=0x71728 r1=0x0 paso=20000000`; `resultado=detenido`; `... dirección 691060709 ...`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: volver a la entrada de la bola en el agujero
+  (contacto real) o al hit-test del menú, que son las rutas que la app usa de verdad.

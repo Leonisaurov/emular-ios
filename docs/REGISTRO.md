@@ -18022,3 +18022,21 @@
 - Estado: HECHO el mecanismo con estado completo de banderas. Falta la
   integración en el motor Go (que necesita exponer todo el estado y orquestar
   los bloques desde JS) y la medición del IPA completo.
+
+### 2026-12-14 09:00: Frontera SVC integrada con el motor Go real (marco completo y vuelta)
+- Objetivo: exponer el estado completo de la máquina al orquestador JS y
+  alternar bloques recompilados con el intérprete en un SVC.
+- Hecho: `Maquina.MarcoRegistros`/`FijarMarco` intercambian r0..r15, CPSR, bit
+  Thumb y banco VFP (64 palabras); el motor web expone `marcoLeer()` y
+  `marcoFijar(hex)`. En `engine-check` se ejecuta un programa Thumb con SVC:
+  el intérprete Go corre hasta el SVC, se pasa el marco al bloque wasm
+  (`entrar` → `bloque1` → `salir`), se devuelve el marco al intérprete y se
+  compara el estado con una corrida puramente interpretada.
+- Medido: `marcoPuro = 17,1,0,0,0,0,0,0` y `marcoHibrido = 17,1,0,0,0,0,0,0`
+  (r0=0x11, r1=1, resto 0) - idénticos, `hibridoIgual = true`. El CPSR también
+  coincide (campos comparados: r0..r7 y CPSR).
+- Verificación: `go test -p 1 ./...` ok; `engine-check` ok=true;
+  `cdp-web-check` ok=true con trama `567405AB997D13CF`.
+- Estado: HECHO el mecanismo de integración por SVC con el motor real. Falta el
+  gestor de bloques sobre el IPA completo para medir pasos/s de la ruta
+  recompilada; eso es el proyecto de recompilación general.

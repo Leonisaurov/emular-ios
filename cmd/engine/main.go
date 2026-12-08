@@ -596,6 +596,34 @@ func main() {
 		}
 		return fmt.Sprintf("%d", maq.Memoria.Leer32(0xBDC00))
 	}))
+	// marcoLeer/marcoFijar intercambian el estado completo de ejecución
+	// (r0..r15, CPSR, Thumb y banco VFP) con un orquestador que alterna bloques
+	// recompilados en wasm con el intérprete en cada frontera SVC/HLE.
+	motor.Set("marcoLeer", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		marco := maq.MarcoRegistros()
+		bytes := make([]byte, len(marco)*4)
+		for k, v := range marco {
+			binary.LittleEndian.PutUint32(bytes[k*4:], v)
+		}
+		return strings.ToUpper(hex.EncodeToString(bytes))
+	}))
+	motor.Set("marcoFijar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if len(args) == 0 {
+			return "error: falta el marco"
+		}
+		bytes, err := hex.DecodeString(args[0].String())
+		if err != nil || len(bytes)%4 != 0 {
+			return "error: marco inválido"
+		}
+		marco := make([]uint32, len(bytes)/4)
+		for k := range marco {
+			marco[k] = binary.LittleEndian.Uint32(bytes[k*4:])
+		}
+		if !maq.FijarMarco(marco) {
+			return "error: marco incompleto"
+		}
+		return "ok"
+	}))
 	motor.Set("reiniciar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		// No se reinicia: en wasm el reinicio deja el PC a 0 («instrucción no
 		// implementada») tras unos cientos de pasos. El estado ya es válido

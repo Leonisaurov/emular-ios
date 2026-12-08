@@ -377,6 +377,64 @@ const jit = await evaluar(`(async () => {
     cpsrFrontera = memoriaFrontera[marco + (0x3C >> 2)];
   }
   const fronteraMs = performance.now() - inicio;
+
+  // Híbrido real: intérprete Go hasta el SVC, bloque recompilado y vuelta al
+  // intérprete con el marco completo (r0..r15, CPSR, Thumb, VFP).
+  const demoHibrido = {
+    id: 'demo.nucleo.jit-hibrido', bundle: 'demo.nucleo.jit-hibrido', version: '1.0.0',
+    entry: '0x8000', modo: 'thumb16',
+    segments: [{ addr: '0x8000', data: '012105df401800df' }],
+    simbolos: { entrada: '0x8000' }
+  };
+  const palabrasDeHex = (h) => {
+    const b = h.match(/../g) || [];
+    const w = [];
+    for (let k = 0; k + 4 <= b.length; k += 4) {
+      w.push(parseInt(b[k + 3] + b[k + 2] + b[k + 1] + b[k], 16) >>> 0);
+    }
+    return w;
+  };
+  const hexDePalabras = (w) => w.map((v) => [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF]
+    .map((x) => x.toString(16).padStart(2, '0')).join('')).join('');
+  const fijarR0 = (r0) => {
+    const w = palabrasDeHex(window.NucleoMotor.marcoLeer());
+    w[0] = r0;
+    return window.NucleoMotor.marcoFijar(hexDePalabras(w));
+  };
+  // Ruta pura: el intérprete ejecuta todo, SVC incluido.
+  window.NucleoMotor.cargar(JSON.stringify(demoHibrido));
+  window.NucleoMotor.reiniciar();
+  fijarR0(0x10);
+  for (let k = 0; k < 50; k++) {
+    const e = JSON.parse(window.NucleoMotor.paso(1));
+    if (parseInt(e.registros[15], 16) === 0x8006) break;
+  }
+  const marcoPuro = palabrasDeHex(window.NucleoMotor.marcoLeer());
+  // Ruta híbrida: Go hasta el SVC, bloque wasm, y de vuelta a Go.
+  window.NucleoMotor.cargar(JSON.stringify(demoHibrido));
+  window.NucleoMotor.reiniciar();
+  fijarR0(0x10);
+  for (let k = 0; k < 50; k++) {
+    const e = JSON.parse(window.NucleoMotor.paso(1));
+    if (parseInt(e.registros[15], 16) === 0x8002) break;
+  }
+  const antes = palabrasDeHex(window.NucleoMotor.marcoLeer());
+  for (let k = 0; k < 8; k++) memoriaFrontera[marco + k] = antes[k];
+  memoriaFrontera[marco + (0x3C >> 2)] = antes[16];
+  expFrontera.entrar();
+  expFrontera.bloque1();
+  expFrontera.salir();
+  const despues = antes.slice();
+  for (let k = 0; k < 8; k++) despues[k] = memoriaFrontera[marco + k];
+  despues[16] = memoriaFrontera[marco + (0x3C >> 2)];
+  despues[15] = 0x8006;
+  window.NucleoMotor.marcoFijar(hexDePalabras(despues));
+  const marcoHibrido = palabrasDeHex(window.NucleoMotor.marcoLeer());
+  const camposMarco = [0, 1, 2, 3, 4, 5, 6, 7, 16];
+  let hibridoIgual = true;
+  for (const k of camposMarco) {
+    if (marcoPuro[k] !== marcoHibrido[k]) hibridoIgual = false;
+  }
   return {
     valorCompilado: '0x' + valorCompilado.toString(16).toUpperCase(),
     interpreterMs: Number(interpreterMs.toFixed(2)),
@@ -391,7 +449,10 @@ const jit = await evaluar(`(async () => {
     compiladoThumbMs: Number(compiladoThumbMs.toFixed(2)),
     valorFrontera,
     cpsrFrontera,
-    fronteraMs: Number(fronteraMs.toFixed(2))
+    fronteraMs: Number(fronteraMs.toFixed(2)),
+    hibridoIgual,
+    marcoPuro: marcoPuro.slice(0, 8).join(','),
+    marcoHibrido: marcoHibrido.slice(0, 8).join(',')
   };
 })()`);
 
@@ -492,7 +553,7 @@ const jitOk = jit.valorCompilado === '0x107' && jit.compiladoMs < jit.interprete
   jit.valorThumb > 0 && jit.valorThumb === jit.valorThumbInterp &&
   jit.compiladoThumbMs < jit.interpreterThumbMs &&
   jit.valorFrontera === 0 && (jit.cpsrFrontera >>> 28) === 0x6 &&
-  (jit.cpsrFrontera & 0x0FFFFFFF) === 0x40A;
+  (jit.cpsrFrontera & 0x0FFFFFFF) === 0x40A && jit.hibridoIgual === true;
 const pilaOk = pila.app === 'Pila' && pila.modo === 'thumb16' &&
   pila.r0 === '00000011' && pila.r1 === '00000022' &&
   pila.sp === '00000200' && pila.terminada;

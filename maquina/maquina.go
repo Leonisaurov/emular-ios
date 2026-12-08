@@ -2126,3 +2126,32 @@ func (m *Maquina) CuerpoBola() (objeto, loc, cuerpo uint32, ok bool) {
 	}
 	return objeto, loc, cuerpo, mejor > 0
 }
+
+// MarcoRegistros devuelve el estado de ejecución en palabras: r0..r15, CPSR,
+// bit Thumb y el banco VFP (64 palabras). Es el formato de intercambio con un
+// bloque recompilado en wasm en la frontera SVC/HLE.
+func (m *Maquina) MarcoRegistros() []uint32 {
+	marco := make([]uint32, 0, 18+64)
+	marco = append(marco, m.Registros.R[:]...)
+	marco = append(marco, m.Registros.CPSR)
+	thumb := uint32(0)
+	if m.CPU.Thumb {
+		thumb = 1
+	}
+	marco = append(marco, thumb)
+	marco = append(marco, m.CPU.VF[:]...)
+	return marco
+}
+
+// FijarMarco restaura el estado que devuelve MarcoRegistros. Devuelve false si
+// el arreglo es demasiado corto (no se toca nada en ese caso).
+func (m *Maquina) FijarMarco(marco []uint32) bool {
+	if len(marco) < 18+64 {
+		return false
+	}
+	copy(m.Registros.R[:], marco[:16])
+	m.Registros.CPSR = marco[16]
+	m.CPU.Thumb = marco[17] != 0
+	copy(m.CPU.VF[:], marco[18:18+64])
+	return true
+}

@@ -259,6 +259,8 @@ type Maquina struct {
 	cuadros           uint64 // swaps presentados, para el reloj por cuadros
 	Cargas            uint64
 	SVCs              []uint32
+	// SVCTotal cuenta todos los SVC desde el arranque aunque SVCs se recorte.
+	SVCTotal          uint64
 	Mensajes          []string
 	Marcos            map[string]string
 	Resoluciones      []loader.ResolucionDyld
@@ -585,7 +587,7 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.CPU.AlSVC = m.atenderSVC
 	m.CPU64 = aarch64.Nueva(m.Memoria)
 	m.CPU64.AlSVC = func(numero uint16) {
-		m.SVCs = append(m.SVCs, uint32(numero))
+		m.registrarSVC(uint32(numero))
 		m.Diag.Evento("hle", fmt.Sprintf("aarch64 svc #%d", numero))
 		if numero == 0 {
 			m.CPU64.Terminada = true
@@ -1380,6 +1382,37 @@ func (m *Maquina) hleStringScanf() {
 	m.Registros.R[0] = uint32(k)
 }
 
+// registrarSVC cuenta el servicio y guarda su número en la cola acotada.
+// Las corridas largas acumulaban millones de entradas vivas y el GC se volvía
+// cuadrático respecto de los pasos; los consumidores sólo miran la cola.
+func (m *Maquina) registrarSVC(numero uint32) {
+	m.SVCTotal++
+	m.SVCs = append(m.SVCs, numero)
+	if len(m.SVCs) > 8192 {
+		m.SVCs = append(m.SVCs[:0], m.SVCs[len(m.SVCs)-1024:]...)
+	}
+}
+
+// registrarMensaje guarda un mensaje de diagnóstico con el mismo criterio de
+// cola acotada que los SVC.
+func (m *Maquina) registrarMensaje(texto string) {
+	m.Mensajes = append(m.Mensajes, texto)
+	if len(m.Mensajes) > 4096 {
+		m.Mensajes = append(m.Mensajes[:0], m.Mensajes[len(m.Mensajes)-1024:]...)
+	}
+}
+
+// ResumenMemoria devuelve un resumen compacto del estado acumulado, para
+// diagnosticar caídas de ritmo en corridas largas (estructuras que crecen).
+func (m *Maquina) ResumenMemoria() string {
+	var ms runtime.MemStats
+	runtime.ReadMemStats(&ms)
+	return fmt.Sprintf("heapMapa=%d heapBloques=%d instancias=%d objetos=%d botones=%d defaults=%d svcs=%d mensajes=%d llamadasHLE=%d marcos=%d heapGoMB=%d gc=%d",
+		len(m.heapMapa), len(m.heapBloques), len(m.HLE.Instancias), len(m.HLE.Objetos),
+		len(m.HLE.Botones), len(m.HLE.Defaults), len(m.SVCs), len(m.Mensajes),
+		len(m.HLE.Llamadas), len(m.Marcos), ms.HeapAlloc>>20, ms.NumGC)
+}
+
 func (m *Maquina) atenderSVC(numero uint32) {
 	if numero == svcVertexGroup {
 		m.hleVertexGroup()
@@ -1525,7 +1558,7 @@ func (m *Maquina) atenderSVC(numero uint32) {
 			m.Memoria.Escribir32(0xAFF64, 0)
 		}
 	}
-	m.SVCs = append(m.SVCs, numero)
+	m.registrarSVC(numero)
 	// Los SVC del rango dyld son trampolinas enlazadas: se resuelve el
 	// símbolo por su número y se despacha por nombre.
 	if numero >= core.SvcDyldBase {
@@ -1617,7 +1650,7 @@ func (m *Maquina) atenderSVC(numero uint32) {
 			texto.WriteByte(m.Memoria.Leer8(dir + k))
 		}
 		mensaje := texto.String()
-		m.Mensajes = append(m.Mensajes, mensaje)
+		m.registrarMensaje(mensaje)
 		m.Diag.Evento("hle", "demo: "+mensaje)
 	case SvcRendir:
 		// El modelo es mono-hilo cooperativo: ceder es un NOP observado.

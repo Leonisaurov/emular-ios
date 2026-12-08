@@ -513,7 +513,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 		m.Registros.R[0] = 0
 	case "_NSLog", "_NSLogv":
 		texto := m.leerCadena(m.Registros.R[0])
-		m.Mensajes = append(m.Mensajes, texto)
+		m.registrarMensaje(texto)
 		m.Diag.Evento("hle", "NSLog: "+texto)
 	case "_objc_msgSendSuper2":
 		// objc_super2 = {id receiver; Class current_class}. La superclase
@@ -1191,7 +1191,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 		// UIKit se considera activo aunque el binario no traiga un delegate:
 		// la función del framework existe y el estado se registra igual.
 		m.HLE.UIActiva = true
-		m.Mensajes = append(m.Mensajes, "UI listo")
+		m.registrarMensaje("UI listo")
 		m.Diag.Evento("hle", "UIApplicationMain: delegate "+delegate)
 	default:
 		if strings.HasPrefix(simbolo, "_OBJC_CLASS_$_") {

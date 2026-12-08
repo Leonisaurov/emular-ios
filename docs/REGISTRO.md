@@ -18079,3 +18079,29 @@
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: ABIERTO. Siguiente vía: entrada real sin escritura de diagnóstico
   (el controlador completo) y perfil de la caída de ritmo.
+
+### 2026-12-14 12:00: La caída de ritmo en corridas largas no es por los acumuladores de diagnóstico
+- Objetivo: perfilar y corregir la caída de rendimiento en corridas largas.
+- Hecho 1: los acumuladores de diagnóstico crecían sin límite (`m.SVCs`,
+  `m.Mensajes`: millones de entradas vivas). Ahora se recortan a una cola
+  acotada (`registrarSVC`/`registrarMensaje`; los consumidores ya sólo miraban
+  la cola) y `m.SVCTotal` conserva el conteo real que imprime el resumen.
+- Hecho 2 (sonda nueva): `IOS_MEM_RESUMEN=N` imprime cada N pasos un resumen
+  del estado acumulado (`Maquina.ResumenMemoria`: bloques de heap, instancias,
+  objetos, defaults, SVC, mensajes, llamadas HLE, marcos, heap de Go y GC).
+- Medido: el recorte de acumuladores NO cambia el tiempo (200M pasos:
+  `user=34.59` antes del cambio de tope, `user=34.12` en la referencia), así
+  que la caída no viene de ahí. Ritmo según longitud: 60M → 10,8M pasos/s;
+  200M → 5,8M; 1.000M → ~1,1M (crecimiento superlineal del tiempo).
+- Datos del resumen (200M): heap de Go 266 MB al arrancar y oscilando hasta
+  ~342 MB; `gc` apenas sube (7→8); `heapMapa` estable en 1597 bloques;
+  `instancias` crece de 23 a 304 (+~75 por 25M). Con `tcr -m 2G` el tiempo es el
+  mismo (`user=33.20`) que con 512M, así que no es el límite de memoria del
+  contenedor; el hueco pared/CPU (75 s pared vs 33 s CPU) sí es carga del host.
+- Lectura: hay crecimiento de objetos HLE por paso (candidato principal),
+  pero la causa de la caída no está confirmada; hace falta seguir `instancias`
+  y el coste de `stepSimulation` en una corrida larga.
+- Verificación: `go test -p 1 ./...` ok; `cdp-web-check` ok=true con trama
+  `567405AB997D13CF`.
+- Estado: ABIERTO (causa no identificada; acumuladores acotados y sonda
+  añadida).

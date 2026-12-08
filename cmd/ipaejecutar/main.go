@@ -165,6 +165,7 @@ var (
 	muestrasRecompTotal int
 	muestrasRecompSi    int
 	muestrasThumb       int
+	memResumenCada      int
 	muestrasRacha       []int // longitud de la racha recompilable desde el PC muestreado
 	spCada           int
 	memDir           uint32
@@ -342,6 +343,11 @@ func init() {
 	if s := os.Getenv("IOS_MUESTREO_RECOMP"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
 			muestreoPC = n
+		}
+	}
+	if s := os.Getenv("IOS_MEM_RESUMEN"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			memResumenCada = n
 		}
 	}
 	if s := os.Getenv("IOS_HOOK_DIR"); s != "" {
@@ -987,6 +993,10 @@ func main() {
 	}
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
+		if memResumenCada > 0 && i%memResumenCada == 0 {
+			// Resumen del estado acumulado para diagnosticar caídas de ritmo.
+			fmt.Printf("MEMRES paso=%d %s\n", i, m.ResumenMemoria())
+		}
 		if muestreoPC > 0 && i%muestreoPC == 0 {
 			// Cobertura ponderada por ejecución del subconjunto recompilable:
 			// qué parte del tiempo lo pasa la app en código traducible, y qué
@@ -3233,7 +3243,7 @@ func main() {
 	}
 	fmt.Printf("pasos=%d pc=0x%08X opcode=0x%08X desc=%s valida=%v motivo=%s modo64=%v simbolo=%s estado=%s error=%v terminada=%v svcs=%d enlazadas=%d\n",
 		snap.Pasos, pc, opcode, cpu.Desensamblar(opcode, m.CPU.Thumb), dec.Valida, dec.Motivo, snap.Modo, simbolo, snap.Estado, snap.Error, snap.Terminada,
-		len(m.SVCs), len(snap.Ligadas))
+		m.SVCTotal, len(snap.Ligadas))
 	if rotos := m.CanariosRotos(); len(rotos) > 0 {
 		for _, b := range rotos {
 			fmt.Printf("CANARIO dir=0x%X tam=%d lr=0x%X sym=%s\n",

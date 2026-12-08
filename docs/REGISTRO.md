@@ -15945,3 +15945,25 @@
   (WIDGET paso=17000000 P=0x400560 Q=0x400FC0).
 - Estado: HECHO el pad (posición y transform confirmados). Siguiente vía: sondear
   la ruta del HUD del iPad, que no pasa por FontPrint.
+
+### 2026-12-10 06:00: ruta real del HUD iPad: quads 2D del atlas de fuente 512x256, no FontPrint
+- Objetivo: localizar dónde pinta el iPad su texto visible, ya que FontPrint no
+  se llama.
+- Hecho y medido:
+  - Traza GL del arnés (IOS_DEBUG_GL=1) sobre mm3freeipad.ipa: los primeros
+    dibujos 2D son quads texturizados en abanico (modo=6).
+  - Primero id 0x12 (1024x1024, fondo/UI); después id 0x1 (512x256,
+    alphaMedia=255, color blanco), que es el atlas de fuente.
+  - Glifos: quads de 22x22 (vértices ±11) con traslación (18,12), (18,26),
+    (18,40)...: x constante y avance de 14 en y.
+  - proy=[1/384, 1/512, -1, -1] = ortho (0,768,0,1024), la real del iPad
+    (esIPad no la reescribe).
+  - Volcado del framebuffer (768x1024) en la UI viva: los glifos aparecen
+    arriba a la izquierda (filas 0..90, columnas 0..80), apilados cada ~14
+    filas y tenues; la zona inferior izquierda está vacía.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_DEBUG_GL=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `D2TEX id=0x1 512x256 bytes=524288 alphaMedia=255 usa=true color=[255 255 255 255]`; `D2 modo=6 primero=396 count=4 vbo=3 len=15488 vptr=0x0 vsize=2 vstride=0 traslacion=[18 40 0 1] proy=[0.0026041667 0.001953125 -1 -1] verts=[-11 -11 -11 11 11 -11 -11 11 11 11 11 -11 -11 11 11 -11]`
+- Verificación: volcado vivo `ancho=768 alto=1024 pasos=16000416 pixeles=57941`; `go test -p 1 ./maquina` ok.
+- Estado: ABIERTO. Siguiente vía: leer la matriz model-view completa en el dibujo
+  del glifo para decidir si el apilado vertical es intención de la app
+  (rotación) o un orden de ejes mal aplicado.

@@ -17118,3 +17118,20 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: determinar la fase que espera el template (r1 de la
   llamada) y el estado de menú (_difficulty_at_menu_open) al tocar.
+
+### 2026-12-12 18:00: traza larga del template: usa _use_thumb_pad y _level_loaded; no toca los globales de menú
+- Objetivo: determinar la fase y el estado de menú que espera templateScreenTap.
+- Hecho y medido (traza de 0x6E110, N=20000, toque en 944,698):
+  - _use_thumb_pad en 0x6E11E (paso 16600148).
+  - _level_loaded en 0x6E2A2 (paso 314600, init).
+  - _currentlevel en 0x6FC48 (paso 315183, fuera del template).
+  - _paused, _show_alert y _difficulty_at_menu_open no aparecen en la ventana.
+  - Hook de lecturas de _difficulty_at_menu_open (0x8FFB4): valor 0 (el hook
+    sólo reimprime cambios, así que no prueba que no se lea).
+- Conclusión: la rama del toque que se ejecuta consulta _use_thumb_pad; los
+  globales de menú viven en ramas no alcanzadas con este toque.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_TOUCH="944,698" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_DESDE=16600000 IOS_TOUCH_NESTED=1 IOS_TRACE_PC=0x6E110 IOS_TRACE_N=20000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `_use_thumb_pad pc=0x6E11E paso=16600148`; `_level_loaded pc=0x6E2A2 paso=314600`; `_currentlevel pc=0x6FC48 paso=315183`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: leer la condición de 0x6E11E y probar con
+  _use_thumb_pad=1 (IOS_ACCIONES toggletouchpadclick) para separar las ramas.

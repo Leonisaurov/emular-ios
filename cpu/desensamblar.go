@@ -5,8 +5,7 @@ import (
 	"strings"
 )
 
-var nombresOperacion = map[Operacion]string{
-	OperacionNoImplementada: "?",
+var nombresOperacion = map[Operacion]string{	OperacionNoImplementada: "?",
 	OperacionMOV:            "mov",
 	OperacionADD:            "add",
 	OperacionSUB:            "sub",
@@ -237,4 +236,13 @@ func desensamblarOperando2(instr Instruccion) string {
 
 func nombreCondicion(cond uint8) string {
 	return [...]string{"EQ", "NE", "CS", "CC", "MI", "PL", "VS", "VC", "HI", "LS", "GE", "LT", "GT", "LE", "AL", "NV"}[cond&0xF]
+}
+
+// NombreOperacion devuelve el nombre legible de una operación (o su número si
+// no tiene nombre). Lo usa el volcado de pares de operaciones.
+func NombreOperacion(o Operacion) string {
+	if n, ok := nombresOperacion[o]; ok {
+		return n
+	}
+	return fmt.Sprintf("op%d", uint32(o))
 }

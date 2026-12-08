@@ -3032,6 +3032,11 @@ func main() {
 		fmt.Printf("MUESTREO cada=%d total=%d recompilables=%d pct=%.1f rachaMedia=%.2f rachaMax=%d rachas8=%d\n",
 			muestreoPC, muestrasRecompTotal, muestrasRecompSi, pct, media, maximo, largos)
 	}
+	if os.Getenv("IOS_PARES_OPS") != "" {
+		for _, linea := range cpu.VolcarParesOps(30) {
+			fmt.Printf("PAR %s\n", linea)
+		}
+	}
 	fmt.Printf("ACELHANDLER eventoActivo=%v imp=0x%X temporizador=%q eventosAcel=%d eventosBucle=%d torquesGyro=%d\n",
 		m.EventoActivo,
 		m.HLE.Metodos[m.HLE.Delegate]["accelerometer:didAccelerate:"], m.HLE.Temporizador,

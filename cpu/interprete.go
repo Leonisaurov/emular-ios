@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"sort"
 	"strconv"
 
 	"nucleo/core"
@@ -15,6 +16,10 @@ var (
 	depurarBadMem = os.Getenv("IOS_DEBUG_BADMEM") != ""
 	tolerarBadPtr = os.Getenv("IOS_BADPTR_ZERO") == "1"
 	fixBLX        = os.Getenv("IOS_FIXBLX") != ""
+	// contarPares cuenta pares de operaciones consecutivas para medir qué
+	// superinstrucciones valdría la pena implementar.
+	contarPares = os.Getenv("IOS_PARES_OPS") != ""
+	paresOps    = map[uint64]uint64{}
 )
 
 // Bits de bandera del CPSR, en las posiciones definidas por ARM.
@@ -75,6 +80,9 @@ type Interpretador struct {
 	// itEstado es la copia autoritativa del ITSTATE de Thumb; el CPSR se
 	// sincroniza al entrar y salir del bloque IT, no en cada instrucción.
 	itEstado uint8
+	// ultimaOp es la operación ejecutada antes, para el conteo de pares
+	// (IOS_PARES_OPS) que decide qué superinstrucciones valen la pena.
+	ultimaOp Operacion
 	// Trazador, si no es nil, recibe el PC antes de ejecutar cada instrucción.
 	// Es diagnóstico (llamadas anidadas incluidas) y en producción es nil.
 	Trazador func(pc uint32)
@@ -194,6 +202,11 @@ func (i *Interpretador) Paso() error {
 		}
 		i.avanzarDesde(base, instr.Tamano)
 		return ErrNoImplementado
+	}
+	if contarPares {
+		// Pares consecutivos (op1, op2) para elegir superinstrucciones.
+		paresOps[uint64(i.ultimaOp)<<32|uint64(instr.Operacion)]++
+		i.ultimaOp = instr.Operacion
 	}
 
 	if i.Thumb {
@@ -1108,4 +1121,26 @@ func (i *Interpretador) emitir(categoria, mensaje string) {
 	if i.Diagnostico != nil {
 		i.Diagnostico.Evento(categoria, mensaje)
 	}
+}
+
+// VolcarParesOps devuelve los pares de operaciones consecutivas más frecuentes
+// (IOS_PARES_OPS), de mayor a menor, para elegir superinstrucciones.
+func VolcarParesOps(limite int) []string {
+	type entrada struct {
+		clave uint64
+		n     uint64
+	}
+	lista := make([]entrada, 0, len(paresOps))
+	for k, n := range paresOps {
+		lista = append(lista, entrada{k, n})
+	}
+	sort.Slice(lista, func(a, b int) bool { return lista[a].n > lista[b].n })
+	salida := make([]string, 0, limite)
+	for k := 0; k < limite && k < len(lista); k++ {
+		clave := lista[k].clave
+		salida = append(salida, fmt.Sprintf("%s+%s %d",
+			NombreOperacion(Operacion(uint32(clave>>32))),
+			NombreOperacion(Operacion(uint32(clave))), lista[k].n))
+	}
+	return salida
 }

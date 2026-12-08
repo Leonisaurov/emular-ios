@@ -17799,3 +17799,22 @@
 - Estado: ABIERTO (canal no utilizable por ahora). Siguiente vía: identificar
   la región del pad en `templateScreenTap`, o pasar a superinstrucciones
   medidas A/B en el intérprete.
+
+### 2026-12-13 22:00: Pares de operaciones más frecuentes; fusión VFP+VFP medida y descartada
+- Objetivo: elegir superinstrucciones con datos y medir la mejor candidata A/B.
+- Hecho 1 (medición): sonda `IOS_PARES_OPS` que cuenta pares de operaciones
+  consecutivas y `cpu.VolcarParesOps`. En 20M pasos del IPA iPad los más
+  frecuentes son: `VFP+VFP` 1.735.636 (8,7 %), `cmp+b` 1.168.629 (5,8 %),
+  `ldr+ldr` 757.849, `mov+add` 672.555, `b+ldr` 662.980, `ldr+add` 630.153,
+  `add+ldrb` 583.116, `add+add` 559.413, `mov+mov` 489.718, `cmp+nop` 400.223.
+- Hecho 2 (fusión VFP+VFP): si la siguiente instrucción VFP ya está en la caché
+  de decodificación y no hay bloque IT, se ejecutan las dos en un paso. A/B a
+  100M pasos: mediana `7.88` antes → `8.90` después (13 % peor): las
+  comprobaciones extra en la ruta caliente cuestan más de lo que ahorra la
+  fusión. Se revierte; se conserva sólo el contador de pares.
+- Verificación: `go test -p 1 ./...` ok.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1
+  IOS_WELCOME=1 IOS_PARES_OPS=1 ./build/ipaejecutar.sonda
+  web/ipa-ref/mm3freeipad.ipa 20000000`.
+- Estado: HECHO. Siguiente vía: probar `cmp+b` (5,8 %) sólo si se mide que la
+  fusión no añade comprobaciones a la ruta común.

@@ -17023,3 +17023,19 @@
 - Estado: ABIERTO. Siguiente vía: confirmar el orden escritura/volcado con una traza
   más fina, o aceptar que level0 no tiene fin de nivel y centrar el objetivo en
   level1+ (menú).
+
+### 2026-12-12 13:00: el teletransporte de diagnóstico no surte efecto: 0x40AE30 no era el cuerpo en esa configuración
+- Objetivo: confirmar el orden escritura/volcado del teletransporte a door1.
+- Hecho y medido con muestreo cada 100k alrededor del paso 20M:
+  - 19,9M, 20,0M, 20,1M y 20,2M: loc=(30.485224,1.096718,7.0674195) idéntica
+    antes y después de las escrituras en 0x40AE64/68/6C.
+- Conclusión: la escritura no llegó al transform de la bola; la dirección
+  estática 0x40AE30 provenía de corridas con otras flags y no es válida aquí.
+  El movimiento a z=-76 de la corrida anterior (40M) no fue consecuencia del
+  teletransporte. El orden volcado/escritura queda descartado como causa.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ESCRIBE_PASO="20000000:40AE64:43095C29;20000000:40AE68:C29E9581;20000000:40AE6C:41500000" IOS_BOLA_TRACE=100000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 21000000`
+- Salida: `paso=19900000 loc=30.485224,1.096718,7.0674195`; `paso=20200000 loc=30.485224,1.096718,7.0674195`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: armar la escritura de forma dinámica sobre la dirección real del
+  cuerpo (como IOS_WATCH_DINAMICA) para responder de una vez si el agujero dispara algo, o
+  centrar el trabajo en la ruta del menú SIO2.

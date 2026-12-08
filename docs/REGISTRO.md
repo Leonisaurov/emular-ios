@@ -15675,3 +15675,22 @@
 - Verificación: exit=0 en ambas corridas y logs con 6 muestras BXT cada uno.
 - Estado: HECHO el A/B realista. SIGUE ABIERTO: control no nulo con reloj fiel
   al inicio, posición del HUD del pad y botones de menú sintéticos.
+
+### 2026-12-09 17:00: el atlas de fuente es blanco con cobertura en alfa
+- Objetivo: decidir si el HUD gris (~160) es fallo del motor o decisión de la app,
+  antes de tocar mezcla o solver.
+- Hecho y medido (default16x16.tga extraído del IPA y analizado):
+  - 256×256, cabecera 18, R/G/B constantes a 255 en los 65536 texeles; el alfa
+    sí varía (la mayoría 0, glifos con alfa parcial).
+  - Primer texel con alfa: ff ff ff 01 (blanco, alfa 1).
+  - El HUD renderizado da RGB≈160 con A=255: 160 ≈ 255×0,63, es decir, blanco
+    con cobertura 0,63 compuesto sobre negro. El valor es coherente con el
+    atlas; el umbral >180 del check cuenta sólo 5 píxeles.
+- Conclusión: el texto del HUD no está roto por falta de mezcla; el atlas y la
+  composición son coherentes. Lo que falla es el umbral del check y, sobre
+  todo, la segunda parte (mensaje de fin de nivel, metaPx=0 con alerta −129).
+- Comando: `python3 - << 'EOF' ... zipfile ... default16x16.tga ... EOF` (workdir del repo)
+- Salida: `A (alfa) por rango de 32: [(0, 57580), (1, 1426), ..., (7, 408)]`;
+  `R por rango: [(7, 65536)]` (igual G y B); `primer texel con alfa: b'\xff\xff\xff\x01'`.
+- Estado: HECHO el diagnóstico del atlas. ABIERTO: alerta −129 / mensaje no
+  pintado y desplazamiento horizontal del HUD (accion=0).

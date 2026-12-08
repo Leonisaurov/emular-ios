@@ -16878,3 +16878,21 @@
 - Verificación: tests y gate web arriba.
 - Estado: ABIERTO. Siguiente vía: instrumentar el drenaje (selector entregado o
   error) y comprobar si Metodos[Vista] tiene touchesBegan.
+
+### 2026-12-12 05:00: CORRECCIÓN: touchesBegan SÍ se entrega (IMP 0x604D); la traza es la que no coincide
+- Objetivo: instrumentar el drenaje de la cola de toques y comprobar Metodos[Vista].
+- Hecho y medido (traza de entrega con IOS_DUMP_TOUCH):
+  - paso 99999: sel=touchesBegan:withEvent: imp=0x604D x=662 y=510 vista=EAGLView.
+  - pasos 199999, 299999...: sel=touchesMoved:withEvent: imp=0x5F4D (19 entregas
+    en 2M pasos).
+  - Ninguna entrega cae en la rama IMP=0: Metodos[Vista] resuelve ambas fases.
+- CORRECCIÓN de la entrada anterior: touchesBegan SÍ se entrega; la afirmación
+  "no se entrega" venía de que la traza en 0x604C/0x604D no produce líneas aun
+  en la misma corrida en que la entrega ocurre. La causa de esa no-coincidencia
+  no está identificada (la traza de touchesEnded en 0x5E4D sí coincide).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_TOUCH="662,510" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_NESTED=1 IOS_DUMP_TOUCH=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 2000000`
+- Salida: `TOQUE paso=99999 sel=touchesBegan:withEvent: imp=0x604D x=662 y=510 vista=EAGLView`; `TOQUE paso=199999 sel=touchesMoved:withEvent: imp=0x5F4D ...`; `total=19`.
+- Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok.
+- Estado: ABIERTO. Siguiente vía: averiguar por qué la traza no coincide en 0x604D
+  (p. ej. entrada por otra dirección del stub) y seguir el hit-test del menú en
+  el handler de touchesBegan.

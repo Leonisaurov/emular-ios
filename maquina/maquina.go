@@ -1010,6 +1010,10 @@ func (m *Maquina) Paso() error {
 		// El latch evita entregar dos veces el mismo toque; al drenar uno
 		// nuevo debe liberarse o sólo se entregaría el primero de la corrida.
 		m.ToquesUIKit = false
+		if os.Getenv("IOS_DUMP_TOUCH") != "" {
+			fmt.Fprintf(os.Stderr, "TOQUECOLA paso=%d sel=%s x=%v y=%v pendientes=%d\n",
+				m.Pasos, t.sel, t.x, t.y, len(m.colaToques))
+		}
 		_ = m.enviarToqueSelector(t.sel, t.x, t.y)
 	}
 	// El giroscopio emulado se entrega como lectura de dispositivo en el

@@ -2112,7 +2112,15 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		return nil
 	}
 	imp := m.HLE.Metodos[m.HLE.Vista][selector]
+	if os.Getenv("IOS_DUMP_TOUCH") != "" {
+		fmt.Fprintf(os.Stderr, "TOQUE paso=%d sel=%s imp=0x%X x=%v y=%v vista=%s\n",
+			m.Pasos, selector, imp, x, y, m.HLE.Vista)
+	}
 	if imp == 0 {
+		if os.Getenv("IOS_DUMP_TOUCH") != "" {
+			fmt.Fprintf(os.Stderr, "TOQUE sin IMP sel=%s vista=%s metodos=%v paso=%d\n",
+				selector, m.HLE.Vista, m.HLE.Metodos[m.HLE.Vista], m.Pasos)
+		}
 		return fmt.Errorf("sin %s en %s", selector, m.HLE.Vista)
 	}
 	m.TocX, m.TocY = x, y

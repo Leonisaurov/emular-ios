@@ -17078,3 +17078,25 @@
 - Salida: `TELEPORT paso=20000000 cuerpo=0x40AE30 a=137.36,-79.292,13 transform=true activa=false`; `paso=21000000 loc=142.84872,-77.611855,12.503359`; `paso=22000000 loc=159.40735,-66.96151,2.6362648`.
 - Verificación: `go vet ./cmd/ipaejecutar` ok; `go build ./cmd/ipaejecutar` ok.
 - Estado: HECHO el diagnóstico para level0. Para el mensaje de fin de nivel hay que entrar a level1+ (menú).
+
+### 2026-12-12 16:00: pool y símbolos de templateScreenTap; 0x6E280 corre siempre, no es hit-test
+- Objetivo: localizar cómo un toque activa el widget MENU.
+- Hecho y medido:
+  - Literales de templateScreenTap (0x6E110..0x6E384) volcados de memoria:
+    0x6E330=110 (radio del pad), 0x6E334=90, 0x6E338=-100, 0x6E33C=80,
+    0x6E340=70, 0x6E344=944, 0x6E348=698.
+  - Referencias simbólicas del pool: _use_thumb_pad, _touch_WIDGET,
+    _thumb_pad_x/y/vel_accel/turn_accel, _level_loaded, _difficulty,
+    _difficulty_at_menu_open, _currentlevel, "level0" (0x75B44), _show_alert,
+    _paused. Es el handler central del juego, no sólo del pad.
+  - 944=1024-80 y 698=768-70 casan con el widget MENU (V0=(1024,768),
+    Q=(-74,-74)), pero la comprobación de 0x6E280 se ejecuta también en init y
+    con cualquier toque (4000 líneas = 20 trazas): no es un hit-test que
+    dependa de la posición.
+- Conclusión: el handler consulta nivel/pausa/alerta/dificultad; el umbral de
+  región no distingue aún el botón de menú.
+- Comando: `./build/des web/ipa-ref/mm3freeipad.ipa 0x6E110 0x6E384 2 thumb`; `tcr ... env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_TOUCH="944,698" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_DESDE=16600000 IOS_TOUCH_NESTED=1 IOS_TRACE_PC=0x6E280 IOS_TRACE_N=200 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`; `... IOS_MEM_TRACE=6E32C:20:1000000 ...`
+- Salida: `0x6E330: 42DC0000  110`; `0x6E344: 446C0000  944`; `0x6E348: 442E8000  698`; `TRAZAPC 314590 pc=0x6E280 ... r2=0x141B90 r3=0x141B70`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: correlacionar el vector de toque 0x141B90 con
+  los constantes trazando con posiciones distintas y leyendo ese vector.

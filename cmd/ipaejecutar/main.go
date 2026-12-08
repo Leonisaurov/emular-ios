@@ -1194,8 +1194,6 @@ func main() {
 						// (atan2 de la suma de productos cruz y escalar).
 						autoguiaDot += float64(autoguiaAcel[0])*vx + float64(autoguiaAcel[1])*vy
 						autoguiaCross += float64(autoguiaAcel[0])*vy - float64(autoguiaAcel[1])*vx
-						autoguiaDot *= 0.98
-						autoguiaCross *= 0.98
 						autoguiaTheta = math.Atan2(autoguiaCross, autoguiaDot)
 					}
 					dist := math.Hypot(autoguiaObjX-px, autoguiaObjY-py)

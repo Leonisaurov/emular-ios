@@ -629,12 +629,10 @@ func (m *Maquina) Llamar(simbolo string) error {
 			m.Registros.R[0] = objeto
 		case "integerForKey:":
 			obj := m.Registros.R[2]
-			clave := m.leerCadena(obj)
-			if m.Memoria.Leer32(obj) == 0x4E534B45 {
-				clave = m.leerCadena(obj + 8)
-			}
+			clave := m.claveDeObjeto(obj)
 			if depurarAcel {
-				fmt.Fprintf(os.Stderr, "DEFAULTS paso=%d clave=%q valor=%d\n", m.Pasos, clave, m.HLE.Defaults[clave])
+				fmt.Fprintf(os.Stderr, "DEFAULTS paso=%d clave=%q valor=%d obj=0x%X w=%08X,%08X,%08X,%08X\n", m.Pasos, clave, m.HLE.Defaults[clave], obj,
+					m.Memoria.Leer32(obj), m.Memoria.Leer32(obj+4), m.Memoria.Leer32(obj+8), m.Memoria.Leer32(obj+12))
 			}
 			if v, ok := m.HLE.Defaults[clave]; ok {
 				m.Registros.R[0] = v
@@ -643,10 +641,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 		case "setInteger:forKey:":
 			obj := m.Registros.R[3]
-			clave := m.leerCadena(obj)
-			if m.Memoria.Leer32(obj) == 0x4E534B45 {
-				clave = m.leerCadena(obj + 8)
-			}
+			clave := m.claveDeObjeto(obj)
 			m.HLE.Defaults[clave] = m.Registros.R[2]
 			if os.Getenv("IOS_DEBUG_DEFAULTS_SET") != "" {
 				fmt.Fprintf(os.Stderr, "DEFSET paso=%d clave=%q valor=%d lr=0x%X\n", m.Pasos, clave, m.Registros.R[2], m.Registros.R[14])
@@ -2610,4 +2605,33 @@ func (m *Maquina) TextoHLE(objeto uint32) string {
 		return texto
 	}
 	return ""
+}
+
+// textoImprimible indica si la cadena parece texto ASCII: descarta los bytes
+// de un puntero isa leídos como si fueran una cadena C.
+func textoImprimible(s string) bool {
+	for k := 0; k < len(s); k++ {
+		if s[k] < 32 || s[k] > 126 {
+			return false
+		}
+	}
+	return true
+}
+
+// claveDeObjeto interpreta el NSString que la app pasa como clave a
+// NSUserDefaults. Cubre las tres formas vistas en el binario: cadena C
+// directa, NSString sintético con cabecera "NSKE" (bytes en +8) y constante de
+// la app {isa, flags, chars, length}.
+func (m *Maquina) claveDeObjeto(objeto uint32) string {
+	clave := m.leerCadena(objeto)
+	if m.Memoria.Leer32(objeto) == 0x4E534B45 {
+		return m.leerCadena(objeto + 8)
+	}
+	if textoImprimible(clave) {
+		return clave
+	}
+	if texto, ok := m.hleTextoNSString(objeto); ok {
+		return texto
+	}
+	return clave
 }

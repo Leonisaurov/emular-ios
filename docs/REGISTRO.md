@@ -17534,3 +17534,30 @@
   web/ipa-ref/mm3freeipad.ipa 20000000`.
 - Estado: HECHO. Siguiente vía: el muestreo bilineal es el coste real; sólo un
   recompilador (D5) o un framebuffer más pequeño darían un salto grande.
+
+### 2026-12-13 10:00: Con reloj intermedio la bola no llega a la puerta de level1; clave NSString de NSUserDefaults
+- Objetivo: entrar a level1 con entrada real usando un reloj intermedio
+  (`IOS_RELOJ_MS`) que acelere la partida sin el caos del reloj por pasos.
+- Hecho 1 (reloj intermedio, piloto PD con theta estimado): `IOS_RELOJ_MS=100`
+  400M pasos → mínimo 125,6; con theta acumulado sin olvido → 122,7;
+  `IOS_RELOJ_MS=50` 500M pasos → mínimo 128,6 (x dentro de ±43 pasa 275 veces,
+  y sólo 6). `0x6C02A`/`0x6C050` siguen a 0 y `_currentlevel` no cambia.
+- Hecho 2 (clave de NSUserDefaults): el chequeo de la puerta construye la clave
+  con `stringWithUTF8String:` sobre la cadena vacía de 0x72BEC (el nombre de
+  nivel sin fijar), así que `integerForKey:("")` devuelve 0 y la puerta de
+  level2+ queda cerrada; level1 se permite por nombre. Se corrigió la lectura
+  de claves NSString del HLE (`claveDeObjeto`): cubre cadena C directa,
+  NSString sintético "NSKE" y constante `{isa, flags, chars, length}`, sin
+  romper `TestNSUserDefaultsHLE`.
+- Lectura: la puerta de level1 está a y=+37, contra la deriva natural de la
+  bola (-y); la de level2 está en la deriva pero bloqueada. Un controlador 2D a
+  ciegas no la alcanza en un presupuesto razonable de pasos.
+- Verificación: `go test -p 1 ./...` ok; `cdp-web-check` ok=true con trama
+  `567405AB997D13CF`.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1
+  IOS_WELCOME=1 IOS_RELOJ_MS=50 IOS_ACEL_HLE=1 IOS_AUTOGUIA=0.5
+  IOS_AUTOGUIA_OBJETIVO="137,37" IOS_COUNT_PC=0x6BF9A,0x6BFB0,0x6C02A,0x6C050
+  ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 500000000`.
+- Estado: ABIERTO. Siguiente vía: control con modelo completo del estado
+  (posición y velocidad por eje) o entrada humana; la puerta de level1 exige
+  subir en y contra la pendiente.

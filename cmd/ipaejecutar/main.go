@@ -164,6 +164,7 @@ var (
 	muestreoPC          int
 	muestrasRecompTotal int
 	muestrasRecompSi    int
+	muestrasRacha       []int // longitud de la racha recompilable desde el PC muestreado
 	spCada           int
 	memDir           uint32
 	memLen           uint32 = 16
@@ -987,16 +988,32 @@ func main() {
 		pc := m.Registros.R[15]
 		if muestreoPC > 0 && i%muestreoPC == 0 {
 			// Cobertura ponderada por ejecución del subconjunto recompilable:
-			// qué parte del tiempo lo pasa la app en código traducible.
+			// qué parte del tiempo lo pasa la app en código traducible, y qué
+			// longitud tiene la racha recompilable que empieza en el PC.
 			base := pc
 			if m.CPU.Thumb {
 				base &^= 1
 			}
 			dec := cpu.Decodificador{Thumb: m.CPU.Thumb}
+			instr := dec.Decodificar(m.Memoria.Leer32(base))
 			muestrasRecompTotal++
-			if recompilableA32(dec.Decodificar(m.Memoria.Leer32(base))) {
+			largo := 0
+			if recompilableA32(instr) {
 				muestrasRecompSi++
+				dir := base
+				for largo < 16 {
+					ins := dec.Decodificar(m.Memoria.Leer32(dir))
+					if !recompilableA32(ins) {
+						break
+					}
+					largo++
+					dir += ins.Tamano
+					if ins.Operacion == cpu.OperacionB || ins.Operacion == cpu.OperacionBX {
+						break
+					}
+				}
 			}
+			muestrasRacha = append(muestrasRacha, largo)
 		}
 		// IOS_COUNT_PC: cuántas veces se ejecuta un PC en cada ventana de
 		// pasos. Sirve para saber si una función sigue llamándose después
@@ -2998,8 +3015,22 @@ func main() {
 		if muestrasRecompTotal > 0 {
 			pct = 100 * float64(muestrasRecompSi) / float64(muestrasRecompTotal)
 		}
-		fmt.Printf("MUESTREO cada=%d total=%d recompilables=%d pct=%.1f\n",
-			muestreoPC, muestrasRecompTotal, muestrasRecompSi, pct)
+		suma, maximo, largos := 0, 0, 0
+		for _, n := range muestrasRacha {
+			suma += n
+			if n > maximo {
+				maximo = n
+			}
+			if n >= 8 {
+				largos++
+			}
+		}
+		media := 0.0
+		if len(muestrasRacha) > 0 {
+			media = float64(suma) / float64(len(muestrasRacha))
+		}
+		fmt.Printf("MUESTREO cada=%d total=%d recompilables=%d pct=%.1f rachaMedia=%.2f rachaMax=%d rachas8=%d\n",
+			muestreoPC, muestrasRecompTotal, muestrasRecompSi, pct, media, maximo, largos)
 	}
 	fmt.Printf("ACELHANDLER eventoActivo=%v imp=0x%X temporizador=%q eventosAcel=%d eventosBucle=%d torquesGyro=%d\n",
 		m.EventoActivo,

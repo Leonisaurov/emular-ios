@@ -17753,3 +17753,26 @@
 - Verificación: `go test -p 1 ./...` ok; `engine-check` ok=true;
   `cdp-web-check` ok=true.
 - Estado: HECHO.
+
+### 2026-12-13 20:00: BL con banco de registros en globals de wasm; racha recompilable media 0,04
+- Objetivo: ampliar el recompilador a llamadas BL y medir un fragmento caliente
+  real del IPA frente al intérprete.
+- Hecho 1: r0..r7 y la bandera Z pasan de locales a globales i32 mutables; cada
+  destino de BL se compila como función wasm propia (descubrimiento
+  transitivo, solapamientos rechazados), `BL` emite `call` y `BX LR` emite
+  `return`. Se corrige la codificación de la sección de globales (cada global se
+  declara individualmente, no como grupo de locales).
+- Hecho 2 (benchmark del bucle con subrutina, engine-check): `valorBucle=512`
+  y `valorBucleInterp=512`; `interpreterBucleMs=1814.07` frente a
+  `compiladoBucleMs=0.92` (1000 corridas, ~2000x; la ruta interpretada incluye
+  reinicio y llamadas JS↔Go).
+- Hecho 3 (fragmento caliente real): el muestreo mide ahora la racha
+  recompilable desde el PC: `MUESTREO cada=1000 total=100000 recompilables=4019
+  pct=4.0 rachaMedia=0.04 rachaMax=16 rachas8=6`. La media es de 0,04
+  instrucciones y sólo 6 de 100.000 muestras tienen rachas de 8 o más: no hay
+  fragmentos calientes contiguos que recompilar.
+- Verificación: `go test -p 1 ./...` ok; `engine-check` ok=true;
+  `cdp-web-check` ok=true con trama `567405AB997D13CF`.
+- Comando: `node scripts/engine-check.mjs`;
+  `IOS_MUESTREO_RECOMP=1000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 100000000`.
+- Estado: HECHO.

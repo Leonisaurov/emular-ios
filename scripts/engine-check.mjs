@@ -293,7 +293,7 @@ const jit = await evaluar(`(async () => {
 
   // Bucle representativo: suma un arreglo de 64 palabras con LDR/ADD/SUBS/BNE.
   // El mismo programa se ejecuta recompilado y por el intérprete del motor.
-  const programaBucle = '011ca0e3023ca0e30020a0e30a5ca0e3000091e5000050e30000000a002082e0041081e2013053e2f8ffff1a002085e5';
+  const programaBucle = '011ca0e3023ca0e30020a0e30a5ca0e3000091e5040000eb041081e2013053e2faffff1a002085e51eff2fe1002082e01eff2fe1';
   const b64Bucle = window.NucleoMotor.recompilar(programaBucle);
   if (typeof b64Bucle !== 'string' || b64Bucle.startsWith('error:')) {
     return { error: String(b64Bucle) };
@@ -302,7 +302,7 @@ const jit = await evaluar(`(async () => {
   const moduloBucle = await WebAssembly.instantiate(bytesBucle, {});
   const runBucle = moduloBucle.instance.exports.run;
   const memoriaBucle = new Uint32Array(moduloBucle.instance.exports.memory.buffer);
-  for (let k = 0; k < 512; k++) memoriaBucle[(0x100 >> 2) + k] = k < 256 ? 1 : 0;
+  for (let k = 0; k < 512; k++) memoriaBucle[(0x100 >> 2) + k] = 1;
   inicio = performance.now();
   for (let i = 0; i < 1000; i++) { memoriaBucle[0xA00 >> 2] = 0; runBucle(); }
   const compiladoBucleMs = performance.now() - inicio;

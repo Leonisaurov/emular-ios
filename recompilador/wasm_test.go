@@ -33,7 +33,7 @@ func TestCompilarLogicas(t *testing.T) {
 		0xE3A0100C, // MOV r1, #0x0C
 		0xE0012001, // AND r2, r1, r1 -> 0x0C
 		0xE1813000, // ORR r3, r1, r0 -> 0xFC
-		0xE2614001, // RSB? no; BIC r4, r1, r1 -> 0 (se rechaza por r4)
+		0xE2618001, // BIC r8, r1, r1 -> 0 (se rechaza por r8)
 	}
 	_, err := CompilarA32(programa)
 	if err == nil {
@@ -104,6 +104,36 @@ func TestCompilarRamaAdelanteA32(t *testing.T) {
 	}
 	if !bytes.Contains(modulo, []byte{opIf, 0x40}) {
 		t.Fatal("el módulo no contiene el if de la rama hacia adelante")
+	}
+}
+
+// TestCompilarLlamadaA32 compila una llamada BL a una subrutina que termina en
+// BX LR: el banco de registros es compartido (globals de wasm).
+func TestCompilarLlamadaA32(t *testing.T) {
+	programa := []uint32{
+		0xE3A01C01, // MOV r1, #0x100
+		0xE3A03C02, // MOV r3, #0x200
+		0xE3A02000, // MOV r2, #0
+		0xE3A05C0A, // MOV r5, #0xA00
+		0xE5910000, // LDR r0, [r1]
+		0xEB000004, // BL sub (índice 11)
+		0xE2811004, // ADD r1, r1, #4
+		0xE2533001, // SUBS r3, r3, #1
+		0x1AFFFFFA, // BNE -6
+		0xE5852000, // STR r2, [r5]
+		0xE12FFF1E, // BX LR
+		0xE0822000, // sub: ADD r2, r2, r0
+		0xE12FFF1E, // BX LR
+	}
+	modulo, err := CompilarA32(programa)
+	if err != nil {
+		t.Fatalf("CompilarA32 llamada: %v", err)
+	}
+	if !bytes.Contains(modulo, []byte{opCall, 0x01}) {
+		t.Fatal("el módulo no contiene la llamada a la subrutina 1")
+	}
+	if !bytes.Contains(modulo, []byte{opReturn}) {
+		t.Fatal("el módulo no contiene el retorno BX LR")
 	}
 }
 

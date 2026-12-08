@@ -16695,3 +16695,26 @@
 - Estado: ABIERTO. Siguiente vía: decodificar la guarda de cada uno de los 6 sitios
   BL (con el modo Thumb correcto) para saber qué condición de estado físico los
   salta y satisfacerla con el autopiloto.
+
+### 2026-12-11 18:00: la guarda de los BL es una cadena por nivel: se salta si el nivel actual no coincide
+- Objetivo: decodificar la guarda de los sitios BL de level_end_check.
+- Hecho y medido:
+  - IOS_STEP_RANGE ahora también acota el arranque de IOS_TRACE_PC (antes sólo
+    filtraba el volcado de pasos).
+  - Traza del cuadro que empieza en 243.102.666 (al entrar en level_handler
+    r0=0x40AE30, el cuerpo de la bola):
+    - 0x6CEFC: cmp [r6]("level0"=0x75B44) con 0x75B44 -> igual;
+      0x6CF08 b.wne NO tomada: el nivel 0 entra en su bloque.
+    - 0x6D306: cmp con "level1" (0x71728) -> distinto; 0x6D308 b.wne +0x118
+      salta a 0x6D424, por encima del BL de 0x6D420.
+    - 0x6DD68: b.wne +0x1C0 salta a 0x6DF2C, por encima del BL de 0x6DF28.
+  - Ampliado el volcado de código a 0x2000 bytes: 8 sitios BL a level_end_check
+    (0x6D420, 0x6D648, 0x6D776, 0x6D8F0, 0x6DA66, 0x6DD5E, 0x6DF28, 0x6E09A),
+    uno por nivel. Ninguno se ejecuta en ese cuadro.
+- Conclusión: la guarda es una cadena `if (nivel == "levelK")` por bloque; el
+  nivel actual es level0 y los bloques de los demás niveles se saltan.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_AUTOGUIA=0.5 IOS_STEP_RANGE=243102666:243102700 IOS_TRACE_PC=0x6CEBC IOS_TRACE_N=20000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 250000000`
+- Salida: `TRAZAPC 243102688 pc=0x6CEFC op=0xBF1C429A cmp r2, r2, r3 r2=0x75B44 r3=0x75B44`; `TRAZAPC 243122393 pc=0x6D308 op=0x808CF040 b.wne +0x118 ... r3=0x75B44 r4=0x71728`; `TRAZAPC 243122416 pc=0x6DD68 op=0x80E0F040 b.wne +0x1C0 ...`.
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go build ./cmd/ipaejecutar` ok.
+- Estado: ABIERTO. Siguiente vía: seguir el bloque del nivel 0 hasta su final para
+  ver qué condición interna lo termina (o si el nivel 0 no tiene fin de nivel).

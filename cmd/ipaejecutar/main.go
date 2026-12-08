@@ -1060,7 +1060,9 @@ func main() {
 			llamadasProg = llamadasProg[1:]
 		}
 		// IOS_TRACE_PC: traza con banco VFP que arranca al pisar un PC.
-		if trazaPC != 0 && pc == trazaPC && trazaRestante == 0 {
+		// IOS_STEP_RANGE acota la ventana de pasos en la que puede arrancar.
+		if trazaPC != 0 && pc == trazaPC && trazaRestante == 0 &&
+			(pasoDesde == 0 || (uint64(i) >= pasoDesde && uint64(i) <= pasoHasta)) {
 			trazaRestante = trazaN
 		}
 		if trazaRestante > 0 {

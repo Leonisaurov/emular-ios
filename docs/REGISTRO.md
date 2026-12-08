@@ -16350,3 +16350,27 @@
 - Estado: ABIERTO. Siguiente vía: comprobar si los botones del menú son UIButton
   del HLE (contar Botones) o localizar la acción del menú por la estructura MENU
   (0x400590) en vez de por los templates de toque.
+
+### 2026-12-11 02:00: el iPad no registra UIButton; la UI viva avanza con toques y la bola coincide con el arnés a 16M
+- Objetivo: comprobar si los botones del menú son UIButton del HLE.
+- Hecho y medido:
+  - Sonda botones_ui nueva en la instantánea (objeto, rect, oculto, acción, título):
+    0 botones en la UI viva del IPA iPad. El menú tampoco pasa por UIButton.
+  - Prueba de jugabilidad (script bola-responde.mjs): cargar Marble iPad y enviar
+    toques reales al canvas en (20,284) y (300,284) con pointerdown/move/up.
+    pasos 2.000.416 -> 10.000.416 -> 16.000.416.
+  - A 16M la bola queda localizada: loc=4211968 obj=4143888
+    pos=(-8.276,-8.658,13.344001) px=767 py=1023. Ese valor coincide
+    EXACTAMENTE con el BXT del arnés a 16M (loc=-8.276,-8.658,13.344001):
+    determinismo entre el motor nativo y el WASM del navegador.
+  - uso del thumb-pad sigue 0: los toques a media altura no caen en el pad.
+- Conclusión: la UI viva del iPad no está congelada de forma terminal: los toques
+  la desbloquean y la partida simula. (La congelación a 13,08M registrada antes
+  era de la v1.3.)
+- Comando: `node /data/home/Develop/.tmp/ios-fisica/bola-responde.mjs`
+- Salida: `antes {"pasos":2000416,"uso":0,"bola":{"loc":0,...}}`; `tras inclinar izquierda {"pasos":10000416,...}`; `tras inclinar derecha {"pasos":16000416,...,"bola":{"loc":4211968,"obj":4143888,"px":767,"py":1023,"x":-8.276,"y":-8.658,"z":13.344001}}`
+- Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok; `./scripts/build.sh js` ok.
+- Estado: ABIERTO. Siguiente vía: A/B de inclinación en la UI con el mismo número
+  de pasos por rama para medir la respuesta de la bola (el arnés ya diverge a
+  333 ms), y revisar por qué el bucle de entrarEnPartida sigue avanzando en
+  segundo plano tras el primer toque.

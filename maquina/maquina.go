@@ -370,18 +370,28 @@ func (m *Maquina) comprobarCanarios() {
 // PadWidget es el volcado del estado del thumb-pad y de la tabla de widgets
 // SIO2, equivalente a las sondas PAD/WIDGET/WIDGETS7 del arnés.
 type PadWidget struct {
-	Objeto  uint32       `json:"objeto,omitempty"`
-	P       uint32       `json:"p,omitempty"`
-	Q       uint32       `json:"q,omitempty"`
-	QV      [4]float32   `json:"qv,omitempty"`
-	Uso     uint32       `json:"uso"`
-	X       float32      `json:"x"`
-	Y       float32      `json:"y"`
-	Vela    float32      `json:"vela"`
-	Turn    float32      `json:"turn"`
-	Menu    *WidgetVista `json:"menu,omitempty"`
-	Splash  *WidgetVista `json:"splash,omitempty"`
-	Widgets []WidgetSIO2 `json:"widgets,omitempty"`
+	Objeto    uint32       `json:"objeto,omitempty"`
+	P         uint32       `json:"p,omitempty"`
+	Q         uint32       `json:"q,omitempty"`
+	QV        [4]float32   `json:"qv,omitempty"`
+	Uso       uint32       `json:"uso"`
+	X         float32      `json:"x"`
+	Y         float32      `json:"y"`
+	Vela      float32      `json:"vela"`
+	Turn      float32      `json:"turn"`
+	Menu      *WidgetVista `json:"menu,omitempty"`
+	Splash    *WidgetVista `json:"splash,omitempty"`
+	BotonesUI []BotonVista `json:"botones_ui,omitempty"`
+	Widgets   []WidgetSIO2 `json:"widgets,omitempty"`
+}
+
+// BotonVista es un UIButton modelado por el HLE con su rectángulo en pantalla.
+type BotonVista struct {
+	Objeto uint32     `json:"objeto"`
+	Rect   [4]float32 `json:"rect"` // x, y, ancho, alto
+	Oculto bool       `json:"oculto"`
+	Accion string     `json:"accion,omitempty"`
+	Titulo string     `json:"titulo,omitempty"`
 }
 
 // WidgetVista es un widget SIO2 global (menu/splash) con su transform y los
@@ -1911,6 +1921,26 @@ func (m *Maquina) Instantanea() Instantanea {
 				}
 			}
 			pad.Widgets = append(pad.Widgets, e)
+		}
+		// UIButton modelados por el HLE con su rectángulo: es la vía por la
+		// que se despacha un toque de menú como UIControl.
+		objetosBoton := make([]uint32, 0, len(m.HLE.Botones))
+		for obj := range m.HLE.Botones {
+			objetosBoton = append(objetosBoton, obj)
+		}
+		sort.Slice(objetosBoton, func(a, b int) bool { return objetosBoton[a] < objetosBoton[b] })
+		for _, obj := range objetosBoton {
+			b := m.HLE.Botones[obj]
+			v := BotonVista{
+				Objeto: obj,
+				Rect:   [4]float32{b.X, b.Y, b.Ancho, b.Alto},
+				Oculto: b.Oculto,
+				Accion: b.Accion,
+			}
+			if b.Titulo != 0 {
+				v.Titulo = m.leerCadena(b.Titulo)
+			}
+			pad.BotonesUI = append(pad.BotonesUI, v)
 		}
 		snap.Pad = pad
 	}

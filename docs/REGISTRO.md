@@ -17818,3 +17818,23 @@
   web/ipa-ref/mm3freeipad.ipa 20000000`.
 - Estado: HECHO. Siguiente vía: probar `cmp+b` (5,8 %) sólo si se mide que la
   fusión no añade comprobaciones a la ruta común.
+
+### 2026-12-13 23:00: Fusión CMP+B medida 4 % peor y descartada; puerta con RELOJ_MS=100 sigue lejos (110,3)
+- Objetivo: fusionar el par `cmp+b` (5,8 % de los pasos) sin tocar la ruta
+  común, y reintentar la puerta con el controlador regularizado.
+- Hecho 1 (fusión): en el caso `OperacionCMP`, si la siguiente instrucción ya
+  está en la caché de decodificación y es `B<cond>` y no hay bloque IT, se
+  ejecuta la rama en el mismo paso (condición, salto o avance) replicando la
+  semántica del caso `B`. A/B interleado a 100M pasos: mediana `7.85` antes →
+  `8.16` después (4 % peor). Se revierte.
+- Hecho 2 (puerta): `IOS_RELOJ_MS=100`, controlador 2x2 regularizado (32
+  muestras de calibración), objetivo puerta level1 (137,37), 500M pasos:
+  `M=4.42,-0.33,1.88,0.17` (otra vez casi rango 1), distancia mínima `110,3` en
+  el paso 76M; `0x6C02A`/`0x6C050` a 0 y `_currentlevel` sin cambios.
+- Verificación: `go test -p 1 ./...` ok.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1
+  IOS_WELCOME=1 IOS_RELOJ_MS=100 IOS_ACEL_HLE=1 IOS_AUTOGUIA=0.6
+  IOS_AUTOGUIA_OBJETIVO="137,37" ./build/ipaejecutar.sonda
+  web/ipa-ref/mm3freeipad.ipa 500000000`.
+- Estado: ABIERTO. Las dos fusiones probadas (VFP+VFP y CMP+B) empeoran: el
+  despacho del intérprete no es el coste dominante amortizable.

@@ -17636,3 +17636,20 @@
   ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 26000000`.
 - Estado: HECHO (aclarado). La vía que queda es controlar la bola hasta la
   puerta.
+
+### 2026-12-13 14:00: Relleno por spans descartado (sin ganancia) y velocidad web re-medida (3,4M pasos/s)
+- Objetivo: optimizar el bucle del triángulo con relleno por spans de scanline
+  y volver a medir el motor web.
+- Hecho 1: se despeja por fila el intervalo de px cubierto (los tres tests
+  baricéntricos son afines en px), con margen conservador de un píxel y el test
+  por píxel intacto. Framebuffer idéntico (`0xAAC203B22ECEFCC1` a 20M). A/B a
+  100M pasos, mediana: `7.46` antes → `7.61` después. Sin ganancia: el
+  rectángulo envolvente ya era estrecho y el despeje por fila cuesta lo que
+  ahorra; se revierte.
+- Hecho 2 (web): `medir-web.mjs` (3 muestras de 1M pasos, `performance.now()`
+  alrededor de `NucleoMotor.ejecutar(1000000)`): régimen `3,37/3,45` y
+  `3,48/3,47`M pasos/s (la primera muestra es calentamiento, ~2,4M). Frente a
+  ~15,9M nativo, el navegador es ~4,6x más lento.
+- Comando: `node /data/home/Develop/.tmp/ios-tools/medir-web.mjs`.
+- Estado: HECHO. La siguiente ganancia grande exige cambiar el modelo de
+  ejecución (recompilación, D5) o reducir el trabajo por cuadro del juego.

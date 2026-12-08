@@ -17188,3 +17188,20 @@
 - Verificación: `go vet ./cmd/ipaejecutar` ok; `go build ./cmd/ipaejecutar` ok.
 - Estado: ABIERTO. Siguiente vía: comprobar el radio del agujero (forma de door1) o
   probar una caída desde más arriba.
+
+### 2026-12-12 22:00: caída desde z=30 sobre door1: la bola se desvía lateralmente y no entra
+- Objetivo: comprobar la forma del agujero de door1 por caída desde más arriba.
+- Hecho y medido (teleport a (137.36,-79.292,30) con velocidad cero, BXT 100k):
+  - 20,3M: (137.28548,-79.16931,29.803207)
+  - 21M: (115.92917,-78.573586,27.039806)
+  - 22M: (98.08321,-77.04091,21.126911)
+  - 22,3M: (79.86831,-73.95659,12.087042)
+  - CONTEO de 0x6E77C y 0x6CC44: sin ventanas.
+- Lectura: la bola cae desviándose en x (de 137 a 80) pese a la velocidad inicial
+  cero, así que no cae por el centro de door1 y este método no decide el radio del
+  agujero.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_TELEPORT="20000000:137.36:-79.292:30.0" IOS_BOLA_TRACE=100000 IOS_COUNT_PC=0x6E77C,0x6CC44 IOS_COUNT_CADA=10000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 24000000`
+- Salida: `TELEPORT paso=20000000 cuerpo=0x40AE30 a=137.36,-79.292,30 transform=true activa=false`; `paso=22300000 loc=79.86831,-73.95659,12.087042`.
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go build ./cmd/ipaejecutar` ok.
+- Estado: ABIERTO. Siguiente vía: leer la forma de colisión de door1 (rb+0xC0) para
+  saber si es sólida o un anillo, en vez de deducirlo por caídas.

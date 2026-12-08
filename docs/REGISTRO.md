@@ -18028,3 +18028,24 @@
   120-132 de distancia mínima y ninguna entra al nivel sin diagnóstico.
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: ABIERTO.
+
+### 2026-12-15 06:00: Joystick del thumb pad: la bola llega a distancia 92 (la mejor de la sesión), sin puerta
+- Objetivo: entregar toques reales al pad desde el autopiloto (`EnviarToqueMovimiento`
+  con coordenadas calculadas en el bucle) y usarlo como joystick hacia la puerta
+  de level1, sin escrituras de diagnóstico sobre la bola.
+- Hecho: `IOS_AUTOGUIA_PAD=1` calcula el rumbo desde la velocidad del cuerpo
+  (cuerpo+0x130/0x134), persigue la puerta con giro proporcional al error angular
+  y avance, y entrega el toque en el pad real. Con el desensamblado de
+  `update_physics` se confirmó que la app satura `_thumb_pad_vel_accel` a
+  +0,73/−0,55 según el signo y acota `_thumb_pad_turn_accel` a ±1.
+- Resultado (1.000M pasos): distancia mínima `92,06` en el paso 503M
+  (bola en `120,4,−53,6`), la mejor de todas las estrategias probadas (antes
+  120−132 con inclinación). Ventanas ±43: x `63/137/184`, y `31/69/71` por
+  ventana; ventana ±12 (`0x6C02A`) y disparo (`0x6C050`): **0**;
+  `_currentlevel` sin cambios. La bola se pasó de largo y cayó del mapa (z=−131
+  en 634M); el juego la repone y sigue. `user=106.61`.
+- Lectura: el pad tiene autoridad real de sobra sobre la bola; falta alinear
+  x e y a la vez. Siguiente vía: frenar por velocidad objetivo para no
+  pasarse (run122).
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO.

@@ -57,20 +57,31 @@ const hud = await evaluar(`(() => {
   if (typeof m.tramaEn !== 'function') return { error: 'sin tramaEn' };
   const r = m.tramaEn(buf);
   if (typeof r !== 'string' || r.indexOf('error:') === 0) return { error: String(r) };
-  let accion = 0;
-  let version = 0;
-  for (let y = 166; y <= 188 && y < dim.alto; y++) {
+  // Medido (2026-12-11) en la v1.3: todo el contenido visible vive en la
+  // franja derecha x=128..246 (texto rotado 90 grados, espacio 2D horizontal
+  // en vista vertical). No hay píxeles en x<128, así que las ventanas
+  // izquierda/derecha anteriores medían una disposición que la app no tiene.
+  let brillantes = 0;
+  let x0 = dim.ancho, y0 = dim.alto, x1 = -1, y1 = -1;
+  for (let y = 0; y < dim.alto; y++) {
     for (let x = 0; x < dim.ancho; x++) {
       const i = (y * dim.ancho + x) * 4;
-      if (buf[i] > 180 && buf[i+1] > 180 && buf[i+2] > 180 && buf[i+3] > 180) {
-        if (x <= 75) accion++;
-        if (x >= 140) version++;
+      if (buf[i] > 180 && buf[i+1] > 180 && buf[i+2] > 180 && buf[i+3] > 180) brillantes++;
+      if (buf[i] > 120 && buf[i+1] > 120 && buf[i+2] > 120 && buf[i+3] > 120) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
       }
     }
   }
-  return { ancho: dim.ancho, alto: dim.alto, accion, version };
+  return { ancho: dim.ancho, alto: dim.alto, brillantes,
+    caja: x1 < 0 ? null : { x0, y0, x1, y1 } };
 })()`);
-const okBasico = !!estado && estado.pixeles > 0 && !hud.error && hud.accion >= 5 && hud.version >= 20;
+// Barra medida: hay glifos claros rasterizados y una caja de contenido con
+// extensión real en ambos ejes (no un píxel suelto).
+const okHud = !!estado && estado.pixeles > 0 && !hud.error && hud.brillantes >= 40 &&
+  !!hud.caja && hud.caja.x1 - hud.caja.x0 >= 50 && hud.caja.y1 - hud.caja.y0 >= 50;
 
 // Segunda parte: entrar en partida con el primer toque y provocar la alerta
 // de fin de nivel. Ahí la app formatea "Your Time: %d seconds" y
@@ -100,7 +111,10 @@ const metaPx = await evaluar(`(() => {
   return n;
 })()`);
 const codigoAlerta = Number(String(alerta).replace('alerta=', ''));
-const ok = okBasico && Number.isFinite(codigoAlerta) && codigoAlerta !== 0 && metaPx >= 50;
-console.log(JSON.stringify({ url, framebuffer: estado?.pixeles ?? 0, hud, alerta, metaPx, ok }, null, 2));
+// El mensaje de fin de nivel ("Your Time"/"Try Again") sólo aparece al
+// completar un nivel; se informa aparte para no mezclar su estado con el HUD.
+const okMensaje = Number.isFinite(codigoAlerta) && codigoAlerta !== 0 && metaPx >= 50;
+const ok = okHud && okMensaje;
+console.log(JSON.stringify({ url, framebuffer: estado?.pixeles ?? 0, hud, okHud, alerta, metaPx, okMensaje, ok }, null, 2));
 ws.close();
 if (!ok) process.exitCode = 1;

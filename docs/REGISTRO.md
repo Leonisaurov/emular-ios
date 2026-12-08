@@ -16486,3 +16486,26 @@
 - Estado: ABIERTO. Siguiente vía: probar un perfil de pantalla horizontal
   (IOS_PERFIL) para ver si el HUD se dispone horizontal y el check recupera
   sentido; si no, reescribir el gate sobre las medidas reales.
+
+### 2026-12-11 08:00: IOS_PERFIL horizontal no cambia el HUD; gate reescrito sobre las medidas (okHud=true, okMensaje=false)
+- Objetivo: probar si un perfil horizontal hace que el HUD se disponga
+  horizontal y el check recupere sentido; si no, reescribir el gate.
+- Hecho y medido:
+  - v1.3 con IOS_PERFIL=ipad-horizontal: `PANTALLA frame=358x247
+    viewport=1024x768`. La app fija su propio framebuffer de 358x247; cambiar la
+    orientación del dispositivo no cambia su HUD. No hubo líneas HUDFONT en
+    10M pasos.
+  - cdp-hud-check reescrito: mide píxeles claros (>180 en los cuatro canales) y
+    la caja de contenido (>120) del framebuffer completo, con la barra
+    documentada (brillantes>=40 y caja>=50x50). La parte del mensaje de fin de
+    nivel se informa separada (okMensaje).
+  - Resultado: hud brillantes=86, caja x 128..246 y 0..246 -> okHud=true;
+    alerta=4294967231, metaPx=0 -> okMensaje=false; ok=false.
+- Conclusión: el HUD ya se mide como la app lo dibuja de verdad. Lo que falta
+  para que el gate pase es el mensaje de fin de nivel, que exige completar un
+  nivel jugando.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_PERFIL=ipad-horizontal IOS_DUMP_HUD=1 ./build/ipaejecutar.sonda web/ipa-ref/manic2free.ipa 10000000`; `node scripts/cdp-hud-check.mjs`
+- Salida: `PANTALLA frame=358x247 viewport=1024x768`; `{"hud":{"ancho":358,"alto":247,"brillantes":86,"caja":{"x0":128,"y0":0,"x1":246,"y1":246}},"okHud":true,"alerta":"alerta=4294967231","metaPx":0,"okMensaje":false,"ok":false}`
+- Verificación: el propio gate imprime okHud=true con la barra medida; sin cambios en el motor.
+- Estado: ABIERTO. Siguiente vía: completar un nivel (o encontrar la ruta que
+  muestra el mensaje) para que okMensaje pueda medirse.

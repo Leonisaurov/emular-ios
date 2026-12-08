@@ -2,397 +2,50 @@
 
 ## Estado actual
 
-- **Vigente 2026-12-13 04:00** (resumen; detalle en las entradas finales):
-  - Ciclo completo de nivel verificado en la build iPad: la puerta del hub
-    (`door_handler` 0x6BF50) dispara con |bola−puerta| ≤ 12 en x,y, carga
-    `level1` (`loadnextlevel`), la meta de `level1` crea la `UIAlertView`
-    («Nice Work - You Beat the Level») y «No Thanks.» devuelve al hub.
-  - `CuerpoBola` ya no devuelve la bola del nivel anterior tras un cambio de
-    nivel (caché validada contra la lista del nivel); el giroscopio aplica el
-    par al cuerpo correcto.
-  - El frente heredado «dBoxBox2 / la bola atraviesa el suelo» está resuelto
-    desde la corrección de VMLS/VNMLS (contacto verificado el 2026-12-07).
-  - Siguiente frente: la velocidad de la bola en `level1`
-    (`pow(1.3, ms_por_cuadro)` con el reloj sin inicializar) y la entrada real
-    a las puertas con el piloto 2D.
+- **Vigente 2026-12-14** (detalle y comandos en las entradas finales; el
+  histórico completo queda en las entradas).
+- **Objetivo vigente**: terminar el IPA objetivo `web/ipa-ref/mm3freeipad.ipa`
+  sobre el emulador, con render legible y entrada jugable, sin inyectar estado
+  que simule comportamiento.
+- **Funciona y está verificado**:
+  - Ejecución del IPA, render 3D + HUD, física de la bola y transición de nivel
+    completa por diagnóstico: puerta del hub (`door_handler` 0x6BF50, ventana
+    ±12 en x,y) → `level1` → meta → `UIAlertView` («Nice Work - You Beat the
+    Level») → «No Thanks.» → vuelta al hub.
+  - Gates: `go test -p 1 ./...`, `cdp-web-check` (trama
+    `567405AB997D13CF`), `engine-check` y `cdp-check`. `cdp-hud-check` da
+    `okHud=true` y falla sólo `okMensaje` (la alerta no se alcanza en level0).
+- **Rendimiento**: nativo ~15,9M pasos/s; web ~3,4M; el juego espera ~50M.
+  Optimizaciones conservadas (~25-30 % acumulado): `os.Getenv` por paso
+  eliminado, ITSTATE en sombra, textura resuelta por triángulo, muestreo
+  bilineal sin libm, spans de píxeles cubiertos (~13 % en carga con level1) y
+  memoria emulada reutilizada (-116 MB). Intentos descartados con su A/B:
+  caché de decodificación 64k, fusiones VFP+VFP y CMP+B, cargas de 32 bits por
+  texel, mezcla entera, acceso directo a memoria, seguimiento pcTrasPaso.
+- **Jugabilidad real**: no demostrada. El control 2D ciego no converge: la
+  respuesta de la bola está dominada por la pendiente del hub (modelo 2x2
+  medido casi rango 1) y el umbral de respuesta a la inclinación está entre 1 y
+  2 g. La inclinación sí se entrega y actúa por encima del umbral. El thumb pad
+  se activa (`uso=1`) pero no produce vector. El MENU SIO2 es el menú de pausa,
+  no un selector de nivel. La entrada real a level1 nunca ocurrió sin
+  escrituras de diagnóstico (mínimos medidos 10,35 / 74,2 / ~132 / 110,3 /
+  122,2 según configuración).
+- **Recompilador (D5)**: subconjunto A32 y Thumb-2 con IT, BL, banderas
+  N/Z/C/V, condiciones ARM completas y frontera SVC/HLE con marco en memoria
+  lineal (verificado en el motor real: ida y vuelta idéntica al intérprete).
+  Cobertura sobre el IPA: 4 % ponderada por ejecución, racha media 0,04; el
+  gestor de bloques híbrido midió 0/360 bloques compilables y 1,25M pasos/s
+  (más lento que el intérprete).
+- **Caída de ritmo en corridas largas**: localizada en el rasterizador (57,8 %
+  de la ventana tardía, perfil 100M-200M), no corregida; el heap emulado
+  duplicado ya está corregido.
+- **Decisión pendiente (del usuario)**: reabrir D5 (recompilación general) para
+  cerrar el hueco de velocidad, o mantener el intérprete y aceptar que la
+  jugabilidad en tiempo real no se alcanza con el modelo actual.
+- Entorno: Rocky Linux, Go 1.27.4, `tcr -r 16M -c 2 -H 256M -m 512M -s 2G` para
+  operaciones pesadas, temporales en `~/Develop/.tmp`. Servidor del proyecto en
+  8766 (también 8767), CDP en 9222.
 
-- **Objetivo vigente**: terminar el IPA objetivo
-  **`web/ipa-ref/mm3freeipad.ipa`** sobre el emulador, con render legible y
-  entrada jugable, sin inyectar estado que simule comportamiento. El IPA v1.3
-  (`manic2free.ipa`) sigue siendo una referencia funcional separada; sus gates
-  y sus píxeles no cuentan como resultado de este objetivo.
-- **Última entrada**: 2026-12-13, al final del registro. Snapshot completo en
-  [`TRASPASO-2026-12-13.md`](TRASPASO-2026-12-13.md). Resumen: el HUD iPad está
-  diagnosticado (quads del atlas 512×256, rotación de 90° de la app, atlas
-  blanco con alfa opaco); `cdp-hud-check` mide ya el HUD real (`okHud=true`) y
-  falla solo por `okMensaje` (no hay `UIAlertView`, `ui=0`); `level0` no tiene
-  BL a `level_end_check`, `door1` es una caja sólida y el teletransporte
-  efectivo no dispara nada; el acelerómetro entrega x,y (no z) y con reloj fiel
-  `m_gravity.x` no cambia en 20M pasos; el widget activo SIO2 se fija una vez y
-  el template sólo despacha el pad. Frente principal heredado y prioritario:
-  la bola atraviesa el suelo (defecto dentro de `dBoxBox2`,
-  `0x101F8..0x116D4`).
-- **Resultado al 2026-12-02 13:40 — OBJETIVO AÚN NO CUMPLIDO**: el IPA nuevo
-  corre en nativo y en `js/wasm` (13 M pasos), decodifica 15 JPEG reales y
-  ejecuta Bullet, pero **`framebuffer pixeles=0`** y el PNG 320×480 sale en
-  blanco. Los 91 `glDrawArrays` salen sólo de `_sio2WidgetRender`
-  (`lr=0x6AE09`) con el quad fuera de clip; `sio2ResourceRender` (0x67A24)
-  nunca se ejecuta (0 `RANGO` en 0x67A25). En la web,
-  `?ipa=mm3freeipad` da `pixeles=0`/`ok=false`; todos los gates verdes
-  cubren sólo la v1.3.
-- **Correcciones verificadas y conservadas (todas con prueba o evidencia)**:
-  1. Cinco causas de ISA decoded-from-IPA: banderas IT intermedias,
-     `LSL/LSR/ASR/ROR` por registro, transferencias T3 con `P/U/W`,
-     `CBZ/CBNZ` con bit `i`, `ANDS` inmediato que no es `TST`.
-  2. `VSTR/VLDR sD` con prefijo `0xED`, `ADR` (0xA0xx), `MOV` a PC sin
-     conmutación, `BLX` inmediato no devorado por `MOV.W`, `STMDB.W`,
-     `LDR.W` con `Rt=lr`, y `glDrawArrays` con VBO y `glVertexPointer=0`.
-  3. Heap: el recorte del hueco se aplica al array vivo (dos reservas
-     vivas recibían la misma dirección y pisaban el estado de inflate).
-  4. dyld: un símbolo definido en la imagen no recibe trampolina (vptr de
-     `btDefaultMotionState`).
-  5. Acelerómetro iPad: se entrega por cuadros
-     (`Cuadros/2 > EventosAcel`) y la v1.3 conserva su trama canónica
-     `0xA07F2E7C7D3B4EC7`.
-  6. `LDMIA` con la base en la lista: ARM lo declara UNPREDICTABLE; el
-     writeback se aplica antes de la carga. Elimina el FAULT en `0x80A40`
-     sin tocar la v1.3. Dos pruebas en `cpu/ldm_base_test.go`.
-  7. Web: `?ipa=mm3freeipad` enrola el IPA nuevo sin cambiar el arranque
-     de la v1.3.
-- **Diagnósticos míos corregidos en el camino** (no se ocultan): `_splash_time`
-  no era constante 3.0 ni se reiniciaba por un `vldr` mal leído (la sonda
-  tenía argumentos duplicados); `0x141AD0` es la `SIO2window` de 0x58 bytes,
-  no un vec2 de 8; `0x4003D0` es un `btDbvtProxy`; el `LDM` writeback es
-  arquitecturalmente correcto, no un bug de ISA; la cadena `SaltoObjC →
-  SaltoSVC → cpu aplica` sí se ejecuta en wasm (el filtro del script CDP
-  descartaba los mensajes); y `ES1Renderer render` sí arranca, llega hasta
-  0x625E. Cada corrección está registrada en una entrada al final.
-- **Frente abierto**: la bola del iPad cae sin Y corrupta (y=0 de 16 a 18 M),
-  pero **atraviesa el suelo**. Medido: el par `floor1`/bola existe, los
-  filtros lo permiten, `btBoxBoxCollisionAlgorithm` lo procesa y el manifold
-  recibe 4 puntos con profundidad `-11.7..-5.1`; sin embargo el punto de
-  mundo es `(89.7,-34.16,-6.49)` con normal `(0,0,-1)`, a ~87 unidades de la
-  bola. `dBoxBox2` recibe transforms y semiejes correctos (medido en
-  0x101F8) y devuelve ese punto imposible: el defecto está dentro de
-  `dBoxBox2` (0x101F8..0x116D4) o en un callee suyo. La base del
-  `btTransform` de la bola es una rotación válida en ambas builds (leída
-  desde rb+4; rb+0 es el vptr). Siguiente vía: trazar `R = R1^T R2`,
-  `q = |R|` y la elección del eje de separación dentro de `dBoxBox2` hasta
-  el primer valor absurdo.
-- **Rama / commit**: `main`, HEAD de esta sesión con el despacho de NSTimer de
-  la app (menu_handler/setup_buttons ya corren en la build iPad) y las sondas
-  nuevas; antes, `789b561` más los arreglos de VFP
-  (mapeo de campos VFP de 64 bits, banco VFP de 64 registros y VSQRT.F64/
-  VCMP.F64/VMOV.F64 modelados). A/B v1.3: `88426/0x83AEC5A9153B07FB` →
-  `2588/0xE673C89871C42649` por la corrección de VCVT.F32.F64 (misma bola,
-  ruta más larga; el recorte es una foto, no un oráculo). El valor canónico
-  documentado `42038/0x929D18E4F0C0285` no se reproduce en el HEAD actual con
-  el arnés por defecto; queda como pregunta abierta.
-- **Servidor / verificaciones (2026-12-07 18:40)**: en esta máquina 8765 y
-  8766 los ocupan otros proyectos, así que `web/` se sirve con
-  `python3 scripts/servir.py 8767` (COOP/COEP); los gates aceptan la URL.
-  `go test -p 1 ./...` → ok en todos los paquetes. Gates v1.3:
-  `cdp-check` ok (`solape=false`, `errores=[]`), `engine-check` ok y
-  `cdp-web-check` ok=true (88426 px, `trama=C1BBDC7F3846FB43`).
-  No se afirma fidelidad gráfica del IPA nuevo por los gates verdes de
-  la v1.3.
-- **Histórico de optimización**: **27×** frente al perfil inicial a 30 M
-  (54,74 s → 2,03 s de CPU) y **2,64×** frente al inicio de esta sesión
-  (5,36 s), con PNG del framebuffer **bit a bit idéntico**
-  (42038/0x929D18E4F0C0285) y salida del arnés byte a byte idéntica. Optimizaciones
-  8–12 del 2026-11-30 (aristas precalculadas, deduplicación de triángulos,
-  reutilización de cuadro idéntico, guardia única de sondas y caché de spans).
-  La web sirve y pinta el framebuffer 3D real. El toque se encola y se entrega
-  a la app en un límite seguro; el puntero mueve el acelerómetro y el
-  giroscopio emulados. Por defecto el estado canónico sigue siendo
-  `42038/0x929D18E4F0C0285`, y con interacción el framebuffer cambia
-  (`59521/0x7685997C6861998C` en el arnés, 60261 píxeles en la web) mientras
-  la bola sigue avanzando sin NaN. El impulso lo aplica el código nativo de
-  Bullet `applyTorqueImpulse` (0x48DD0), sin escribir `cuerpo+0x140/+0x144`
-  directamente. `cdp-ui-draw.mjs` verifica `cambioVisible`.
-- **Avance 2026-11-29 09:30**: perfil estacionario (11 M pasos) mostró el
-  71 % del tiempo en `triangulo` + FNV del framebuffer. Se diferiron las
-  métricas derivadas hasta su observación, se cambió el rasterizado a spans
-  por fila con test baricéntrico exacto y se eliminó la asignación por acceso
-  a memoria. Ver entradas al final con comandos y salidas literales.
-- **Rama / commit**: `main`, HEAD `8b6480b` más los arreglos de esta sesión en
-  `cpu/` y `maquina/` (seis de ISA y dos de máquina, todos con prueba). Sigue
-  sin tocarse ni commitearse el cambio ajeno en `scripts/servir.py`.
-- **Bloqueo activo**: el IPA carga el nivel completo —61 entradas del ZIP, 15
-  JPEG decodificados por su propio zlib, 59 objetos con `flags` correctos y 19
-  texturas subidas— y entra en `btDiscreteDynamicsWorld::
-  internalSingleStepSimulation`, donde muere con `sp=0x7700000` al llamar
-  `bl 0x2d234`. Aún no hay cuadro (`CUADRO llamadas=0`).
-- **Servidor / verificaciones**: el servidor de desarrollo autorizado usa
-  `http://127.0.0.1:8766/`; no se afirma fidelidad gráfica del IPA nuevo por
-  los gates verdes de la v1.3.
-- **Avance 2026-11-30**: dos bugs HLE reales corregidos — `_vsprintf` no
-  escribía los nombres de recursos (582–690 llamadas) y los eventos no
-  restauraban CPSR (el `beq` de `level_end_check` tomaba una rama falsa).
-  Con todos los flags la ejecución pasó de morir en `sio2ObjectLoad` (17,35 M)
-  a llegar a 26 M sin error y a 27,88 M con un frente nuevo en
-  `templateRender`; sin flags el PNG sigue 42038. Detalle al final.
-- **Avance 2026-11-30 (narrowphase)**: corregidos tres bugs de ISA medidos:
-  `VCMP/VMRS` no fijaban C/V (ya corregido antes), `VLDM/VSTM` y
-  `SMULL/UMULL` **no existían** (se ejecutaban como NOP/genérico) y las
-  operaciones VFP escalares (`vmls`, `vnmul`, `vmla`, `vadd`, `vsub`) tampoco.
-  Con ellas el detector box-box entrega contactos reales: 4 puntos alrededor
-  de la bola (`x∈[-0.05,5.16]`, `y∈[-2.6,2.6]`, `z=3.41`) con profundidad
-  `-0.80`, y la bola **se apoya y rueda despacio** (`z=5.56` a 12 M,
-  `z≈7.3` de 16 a 20 M) en vez de caer a `-266`. El framebuffer canónico
-  sigue `42038/0x929D18E4F0C0285` y el coste medido no sube
-  (2,00 s de media a 30 M frente a 1,99 s). Detalle y comandos al final.
-- **Visibilidad 2026-11-30 108:00**: la web muestra `met-fisica`
-  (`NucleoMotor.fisica()`): velocidad del cuerpo rígido real
-  (objeto 0xCB4460 → física +0x110 → cuerpo +0x28 → +0x130) y si la bola
-  está apoyada. Medido en el estado canónico:
-  `|v|=4.42 · en vuelo · z=16.50`.
-- **Visibilidad 2026-11-30 113:00**: la web muestra `met-contactos`
-  (`NucleoMotor.contactos()`), leído del manifold real del par bola/suelo
-  (`0x157318`): `n=4`, `d0=-1.80` con la bola apoyada en el arnés; `0`
-  cuando la bola está en el aire, que es lo correcto.
-- **Contacto verificado 2026-11-30 115:00**: con la bola apoyada, el
-  manifold da profundidad `-0.0210` y el punto cae en `z=6.443` (cara
-  superior exacta del suelo) y `pB=(-2.148,-2.148,2.148)` (esquina exacta
-  de la caja de la bola). La penetración analítica es `0.0325`. El punto
-  **coincide** con la geometría; la diferencia de 0,01 es el desfase de un
-  substep.
-- **Visual 2026-11-30 118:00**: el cuadro **no** parece el juego (polígono
-  gris). Cadena medida: el rasterizador no muestrea texturas; el juego
-  sube con `glTexSubImage2D`; el decodificador de imagen no se invocaba
-  porque `___toupper` (mayúsculas para comparar con `".JPG"`) era no-op.
-  Con `toupper` arreglado el JPEG **se invoca pero se atora en libjpeg**
-  (`_read_markers` a 90 M pasos, 0 px, `Texturas=1`), y la búsqueda de
-  recursos insensible a mayúsculas no lo cambió: el búfer entregado a
-  libjpeg parece vacío (`memcpy … 0 bytes`). Cambios revertidos para
-  conservar `42038/0x929D18E4F0C0285` y los gates.
-- **Bloqueo**: la alerta natural no se alcanza y la causa está acotada a
-  **diseño del juego**: el nivel 0 es el «introductory level» (App Store),
-  su bloque de `level_handler` no llama a `level_end_check`, `door1` es una
-  caja sólida, no hay colliders *trigger*, y la app **no lee** el manifold
-  (las 20 cargas de `manifold+0x298` están todas en Bullet, ninguna en el
-  código de juego). Completar un nivel 1+ exige jugar el circuito; no hay
-  referencia pública del recorrido. No se afirma emulación completa ni
-  validación en dispositivo.
-- **Optimización 2026-11-30 92:00**: `motor.paso()` llamaba
-  `maquina.Instantanea()` en cada paso (formatea 16 registros, desensambla
-  y crea dos mapas); ahora usa `maquina.Terminada()`. Medido por CDP:
-  `paso(20000)` pasó de **66–72 s** a **82–148 ms** (≈500–870×) sin
-  cambiar el cuadro canónico.
-- **Optimización 2026-11-30 109:00**: quitar el control de límites
-  redundante en LDR/STR con despacho estático sobre `*MemoriaPlana` se
-  midió interleavado y **no dio ganancia reproducible** (con carga baja
-  era ~4 % más lenta), así que se revirtió. El cuadro canónico y los
-  gates quedaron intactos.
-- **Perfil web 2026-11-30 110:00**: la página servida ejecuta
-  `ejecutar(2000000)` en **167-225 ns/paso** con carga baja. El A/B
-  interleado de la ruta rápida de memoria (wasm viejo vs nuevo, caché
-  desactivada) dio medianas **188,84 vs 189,05 ns/paso**: sin ganancia.
-  El coste dominante es el trabajo emulado (física/rasterizado), no el
-  intérprete de memoria.
-- **Optimización medida 2026-11-30 111:00**: la instantánea costaba
-  **132,8 ms** por llamada (1,9 MB de JSON: 90.000 SVCs, 3.355 símbolos,
-  HLE embebido). Con SVCs/mensajes acotados a 64, símbolos y stubs
-  cacheados y `snap.HLE` fuera, queda en **13,6 ms en frío y ~1,1-1,4 ms
-  en caliente** (JSON 59 KB); `ejecutar(50000)` pasa de **134,4 a
-  38,1 ms**. El intento de cachear además el icono dio A/B **nulo** y se
-  revirtió.
-- **Optimización medida 2026-11-30 112:00**: `trama()` (base64+JSON de
-  471 KB + `atob` + bucle en JS) tardaba **20-24 ms** por fotograma; ahora
-  `tramaEn(Uint8Array)` copia los bytes con `js.CopyBytesToJS` en
-  **0,08-0,12 ms** (≈200×, 3 rondas, A/B en la página). Coste por
-  fotograma completo: ~153 ms → **~13,7 ms**. Canónico y gates intactos.
-- **Referencia canónica (decisión del usuario 2026-11-30)**: adoptar el estado
-  determinista `42038/0x929D18E4F0C0285`, PNG
-  `02a26d56120dba78e3b42ab45e32997fb4e4553792f866dd2496117d05b2e74d`,
-  verificado visualmente (malla gris del nivel). El histórico
-  `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b`
-  (64171) provenía de la aritmética vectorial errónea; queda como registro
-  histórico, no como referencia vigente.
-- **Avance 2026-11-29 14:10**: `glDrawElements` ya usa la proyección real de
-  la app cuando es afín y finita; el caso degenerado/perspectivo del IPA
-  sigue con encuadre por caja. PNG de referencia inalterado.
-- **Avance 2026-11-29 15:20**: causa de la física estática localizada y
-  medida: `_gettimeofday` era un NOP HLE, el selector del temporizador se
-  leía de R4 en vez de `[sp+4]`, y el bucle de juego corre dentro de un
-  evento que impide entregar el acelerómetro. Reloj y eventos anidados
-  quedan tras flags experimentales; el fix AAPCS del temporizador sí se
-  activó por defecto sin cambiar el PNG.
-- **Avance 2026-11-29 16:30**: con capstone se identificó el guardián real
-  del bloque de física (`[0xAFF64]`) y la firma real del callback del
-  acelerómetro (UIAcceleration en R3). `update_physics` (0x8DC4) ya se
-  ejecuta con `IOS_PHYS_FLAG=1`, y el callback recibe el vector correcto,
-  pero la bola sigue en (0,0,0) por la normalización interna de
-  UIAcceleration.
-- **Avance 2026-11-29 17:40**: los mensajes Objective-C `x/y/z` que el
-  callback envía al `UIAcceleration` ya se modelan y devuelven el vector
-  real (`R0=0x3F800000` para x=1.0), con test unitario. La bola sigue en
-  (0,0,0) incluso con física y vector activos: falta integrar el estado
-  interno del juego que consume la aceleración filtrada.
-- **Avance 2026-11-29 18:20**: el rastro de datos del callback mostró que el
-  valor filtrado queda en `VF[12]` pero `vstr s14,[r3]` escribe `VF[14]` (0),
-  por desajuste de indexación VFP en la secuencia vcvt/vmla/vstr. Con reloj
-  HLE (monótono o incluso fijo a cero) el framebuffer es determinista
-  `47567/0xF430EB7395CB232C` (3/3 en ambos casos); sin reloj es
-  `64171`/`64487`. No se cambia el valor por defecto para conservar el PNG
-  de referencia.
-- **Avance 2026-11-29 19:10**: test unitario de la secuencia VFP real del
-  callback (`vcvt.f64.f32 → vmla.f64 → vcvt.f32.f64 → vstr`) demostró que la
-  secuencia en sí funciona; lo que faltaba era `vldr d8,[pc,…]`
-  (`0xED9F8B31`), decodificado antes como coprocesador. Se añadió VLDR/VSTR
-  doble con test, tras `IOS_VFP_DOUBLE=1` porque cambia el framebuffer de
-  referencia. Con todos los flags activos el juego llega más lejos pero
-  cae en 0xE1CC con opcode `0xFFFF3AFF`.
-- **Avance 2026-11-29 20:00**: causa del opcode inválido en 0xE1CC medida:
-  un `fread(dst=0, n=65554)` de `touch.tga` sobrescribía `__TEXT`. Se añadió
-  protección de memoria en la HLE con test; con todos los flags el juego ya
-  no ejecuta datos, pero cae en 0xE474 con acceso fuera de rango. La
-  referencia canónica sigue siendo 64171 (PNG b072…); 47567 exige reloj real
-  y 64588 exige VFP doble, sin validación en dispositivo.
-- **Avance 2026-11-29 20:40**: el acceso inválido con todos los flags está
-  localizado en 0xE470 (`str sl,[r3]`), con `r3=0x616C7073` ("spla" de
-  "splash"): la app usa bytes de una cadena como puntero, por divergencia de
-  estado con VFP doble. No es una instrucción mal decodificada ni un fallo
-  HLE puntual; no se ha falsificado estado para sortearlo.
-- **Avance 2026-11-29 21:20**: el ivar `_splash_WIDGET` (0xBDE24) no
-  contenía "splash" por una escritura HLE, sino que se puso a cero porque
-  el asignador bump agotó su margen de 16 MiB y `realloc` devolvió NULL. Con
-  64 MiB de margen la ejecución con todos los flags llega a 20 M pasos sin
-  error. Se adoptó ese margen en el arnés y en el motor js/wasm; el PNG por
-  defecto sigue siendo `64171/0x67146111408752E1`.
-- **Avance 2026-11-29 22:10**: `_the_ball` (0xAFFD8)	resulta ser un puntero
-  al nombre `"object/Sphere003"`, no al objeto; el objeto se localiza por el
-  nombre inline en 0xCB4460 y su transform en +0x10C. Con todos los flags y
-  `IOS_ACEL=1,0` la bola sigue en (0,0,0) de 10 M a 18 M pasos: el vector
-  llega pero la física no integra el desplazamiento. No hay dispositivo para
-  validar qué estado (64171/47567/64588) es la referencia correcta.
-- **Avance 2026-11-29 22:50**: causa real de la física detenida: la app
-  consulta `integerForKey:` a NSUserDefaults y la HLE no lo modelaba, por lo
-  que `_difficulty` recibía un puntero basura (0x146F30) en vez de 2/3 y
-  nunca se llamaba a `sio2PhysicRender` ni a `stepSimulation`. Con el
-  servicio implementado, ambos se ejecutan con `dt=1/60`; los tres estados
-  observados corresponden a dificultad 1→64487, 2→47567 y 3→64171. Se fijó
-  3 por defecto para preservar la referencia canónica.
-- **Avance 2026-11-29 23:40**: con `stepSimulation` ya activo se midió la
-  velocidad del cuerpo rígido de Sphere003 (phys=0xCB4660, rb=0xCBD690,
-  campos +0x140/+0x144/+0x148): `NaN,NaN,NaN`, copiados por un `stm` desde
-  un temporal de pila con 0xFFFFFFFF. Sin velocidad finita Bullet no
-  integra, así que la bola sigue quieta aunque el reloj y la física estén
-  activos. No se ha sobrescrito la velocidad desde la HLE para no falsificar
-  el estado interno del juego.
-- **Siguiente vía concreta**: rastrear el cálculo vectorial que produce
-  0xFFFFFFFF en el temporal copiado a +0x140. Referencia:
-  `b072239aa044c8b1aa7e21203317f845099fd69a90d6a42e51bb28d25a9a303b`.
-
-- **Actualización 2026-12-08 (rendimiento)**: el volcado `LEVELPATH` del
-  arnés se ejecutaba en cada paso (20 M pasos: 195,96 s → 2,50 s al ponerlo
-  tras `IOS_DUMP_LEVELPATH`); con el perfil limpio se difirió el FNV del
-  framebuffer (hash perezoso, mismos valores), se sustituyeron los borrados
-  píxel a píxel por copia duplicada y se quitaron dos divisiones por paso de
-  los anillos del arnés. 100 M pasos: CPU de usuario 10,63 s → 6,39 s
-  (−40 %), traza `BXT` y framebuffer final idénticos. Detalle en la entrada
-  del 2026-12-08 al final.
-
-- **Actualización 2026-12-08 (segunda pasada de rendimiento)**: sobre el
-  perfil ya limpio se abarataron la ruta HLE (`os.Getenv` por llamada,
-  `ProveedorHLE` repetido y `fmt.Sprintf` del evento), la captura Thumb (una
-  lectura de 32 bits en vez de dos de 16 con dos comprobaciones), el dibujo
-  (`glDrawArrays`/`glDrawElements` reutilizan sus slices) y `Instruccion`
-  bajó a 56 bytes. 100 M pasos: CPU de usuario mediana 6,36 s → 5,63 s
-  (−11,5 %), equivalencia exacta de traza y framebuffer.
-
-- **Actualización 2026-12-08 (tercera pasada de rendimiento)**: `Paso`
-  ejecuta por puntero la instrucción de la caché (copia sólo en el caso raro
-  de IT con banderas implícitas) y los ejecutores reciben `*Instruccion`.
-  100 M pasos: mediana 5,31 s → 5,09 s (−4,1 %), equivalencia exacta de traza
-  y framebuffer.
-
-- **Actualización 2026-12-08 (NEON/VFP)**: auditoría estática 221 → 195 con
-  `VNMUL.F32/F64`, `VPMAX/VPMIN` sin signo (la máscara incluía el bit U) y
-  `VEXT` (D/Q y Thumb, cuyo enrutado perdía el bit 23). Traza del iPad y gates
-  CDP idénticos.
-
-- **Actualización 2026-12-08 (VLDM/VSTM)**: transferencias múltiples completas
-  (IA/DB, banco S y D, writeback), con el solape `VLDR/VSTR` resuelto: sin eso
-  la v1.3 dejaba de dibujar. Auditoría 195 → 186; gates y traza del iPad en
-  verde.
-
-- **Actualización 2026-12-08 (VMOV de 64 bits)**: `VMOV` entre dos registros
-  del núcleo y dos `s` (o un `d`) en ambas direcciones, y el segundo registro
-  del núcleo se toma de `Rt2` (antes se asumía `Rt+1`). Auditoría 186 → 175;
-  gates y traza del iPad en verde.
-
-- **Actualización 2026-12-08 (media precisión)**: `VMOV.F16` inmediato y la
-  aritmética escalar `.f16` (VMLA/VMLS/VNMLA/VNMLS/VMUL/VNMUL/VADD/VSUB), con
-  conversión half⇄float verificada sobre los 65536 valores; además se corrigió
-  `vFPInmediato`, que metía el bit de signo en el exponente (campo ≥ 8).
-  Auditoría 175 → 145; gates y traza del iPad en verde.
-
-- **Actualización 2026-12-08 (redondeos y VRSQRTS)**: `VRINTR/VRINTZ.F32/F64`
-  y `VRSQRTS.F32`, con pruebas. Auditoría 145 → 136; gates y traza del iPad
-  en verde.
-
-- **Actualización 2026-12-08 (VMOV de carril)**: familia completa
-  `.8/.16/.32` con y sin signo en ambas direcciones entre el núcleo y un carril
-  de registro `d`, unificando las dos suboperaciones. Auditoría 136 → 135;
-  gates y traza del iPad en verde.
-
-- **Actualización 2026-12-08 (FMA fusionadas)**: `VFMA/VFMS/VFNMA/VFNMS` en
-  `.F32/.F64/.F16` con `math.FMA` (un solo redondeo). Auditoría 135 → 107;
-  gates y traza del iPad en verde.
-
-- **Actualización 2026-12-08 (flujo de niveles)**: medido que `_currentlevel`
-  sólo se escribe una vez ("level0") y que el subsistema de menú
-  (`menu_handler`, `setup_buttons`, widgets y botones) nunca se ejecuta ni se
-  inicializa en 20 M pasos; no hay BL directo a esos métodos y el NIB no los
-  referencia. No es un defecto de ISA: levels 1-8 exigen el menú, cuya entrada
-  no se alcanza. Falta referencia del dispositivo para saber si el menú debe
-  aparecer al arrancar.
-
-- **Actualización 2026-12-08 (VCMP y VNEG)**: `VCMP.F32/F64` ahora acepta
-  registros no consecutivos (la máscara incluía los bits D/M) y se añadió
-  `VNEG.F64`. Auditoría 107 → 101; gates y traza del iPad en verde.
-
-- **Actualización 2026-12-08 (VTST y saturación sin signo)**: `VTST` por carril
-  y `VQADD.U` con saturación natural (antes sólo la forma `.s` casaba y
-  saturaba con signo). Auditoría 101 → 98; gates y traza del iPad en verde.
-
-- **Actualización 2026-12-08 (unarias de media y VMRS Rt)**: `VNEG.F16`,
-  `VABS.F16` y `VMRS Rt, FPSCR` (sólo se entregan las banderas NZCV
-  modeladas). Auditoría 98 → 96; gates y traza del iPad en verde.
-
-- **Actualización 2026-12-08 (perfil automático)**: el parser de bplist lee
-  arrays de enteros y el perfil se toma de `UIDeviceFamily`: iPad
-  (768×1024) si incluye 2, iPhone (320×480) si es 1. `IOS_PERFIL` sigue
-  mandando en el arnés. Render iPad a 20 M: 365038 px; gates en verde.
-
-- **Actualización 2026-12-08 (multiplicación entera NEON)**: `VMUL/VMLA/VMLS`
-  enteros por carril (i8/i16/i32, Q incluido) con aritmética modular. La forma
-  `vmul.p8` queda fuera por ser polinómica. Auditoría 94 → 88; gates en verde.
-
-- **Actualización 2026-12-08 (VQSUB 64 bits)**: las formas `.s64/.u64` se
-  modelan y la detección de desbordamiento con signo compara el resultado con
-  el operando (el clamp a min/max no veía el wrap de `int64`). Auditoría
-  88 → 86; gates en verde.
-
-- **Actualización 2026-12-08 (VSHL por registro)**: desplazamiento por carril
-  con la cantidad, con signo, en el byte bajo de `Vn` y el dato en `Vm`;
-  positiva a la izquierda, negativa a la derecha lógica. Auditoría 86 → 85;
-  gates en verde.
-
-- **Actualización 2026-12-08 (VRSHL por registro)**: desplazamiento con
-  redondeo al desplazar a la derecha (media unidad antes de desplazar).
-  Auditoría 85 → 84; gates en verde.
-
-- **Actualización 2026-12-08 (VQRSHL por registro)**: redondeo con saturación
-  al rango del carril; el redondeo a la derecha se comparte con `VRSHL` en un
-  helper. Auditoría 84 → 83; gates en verde.
-
-- **Actualización 2026-12-08 (auditoría ISA sobre PCs ejecutadas)**: sonda
-  `IOS_DUMP_PCS` + `cmd/isauditoria` + `scripts/isa_capstone.py`; en iPad y v1.3
-  no falta ninguna decodificación y ningún VFP ejecutado cae en coprocesador
-  genérico. Hallazgo corregido: `MLA` se distinguía por `Ra != 0` y con `Ra =
-  r0` se ejecutaba como `MUL`; ahora manda el bit 21.
 
 ## Entradas
 

@@ -158,7 +158,7 @@ var (
 	scanValor        uint32
 	scanValorOn      bool
 	autoguiaActiva   bool
-	autoguiaCada     int     = 4000000
+	autoguiaCada     int     = 1000000
 	autoguiaAmp      float64 = 0.5
 	autoguiaObjX     float64 = 137.36
 	autoguiaObjY     float64 = -79.29
@@ -1092,6 +1092,7 @@ func main() {
 			if _, loc, _, okBola := m.CuerpoBola(); okBola {
 				px := float64(math.Float32frombits(m.Memoria.Leer32(loc)))
 				py := float64(math.Float32frombits(m.Memoria.Leer32(loc + 4)))
+				pz := float64(math.Float32frombits(m.Memoria.Leer32(loc + 8)))
 				if autoguiaTiene {
 					dx, dy := px-autoguiaPos[0], py-autoguiaPos[1]
 					if dx*dx+dy*dy > 1e-4 {
@@ -1104,17 +1105,33 @@ func main() {
 						for dif < -math.Pi {
 							dif += 2 * math.Pi
 						}
-						autoguiaTheta += 0.5 * dif
+						autoguiaTheta += 0.1 * dif
 					}
 				}
-				des := math.Atan2(autoguiaObjY-py, autoguiaObjX-px) - autoguiaTheta
-				m.AcelX = float32(autoguiaAmp * math.Cos(des))
-				m.AcelY = float32(autoguiaAmp * math.Sin(des))
+				dist := math.Hypot(autoguiaObjX-px, autoguiaObjY-py)
+				ampEf := autoguiaAmp
+				dirX, dirY := autoguiaObjX-px, autoguiaObjY-py
+				if autoguiaTiene {
+					vx := (px - autoguiaPos[0]) / float64(autoguiaCada)
+					vy := (py - autoguiaPos[1]) / float64(autoguiaCada)
+					if dist < 30 && vx*vx+vy*vy > 1e-12 {
+						// Cerca del objetivo se frena en vez de seguir
+						// empujando: el chequeo del nivel corre una vez por
+						// cuadro y necesita la bola dentro de la ventana.
+						dirX, dirY = -vx, -vy
+						if a := math.Hypot(vx, vy) * float64(autoguiaCada) * 4; a < ampEf {
+							ampEf = a
+						}
+					}
+				}
+				des := math.Atan2(dirY, dirX) - autoguiaTheta
+				m.AcelX = float32(ampEf * math.Cos(des))
+				m.AcelY = float32(ampEf * math.Sin(des))
 				autoguiaPos = [2]float64{px, py}
 				autoguiaAcel = [2]float64{float64(m.AcelX), float64(m.AcelY)}
 				autoguiaTiene = true
-				fmt.Printf("AUTOGUIA paso=%d pos=%v,%v acel=%v,%v theta=%v\n",
-					i, px, py, m.AcelX, m.AcelY, autoguiaTheta)
+				fmt.Printf("AUTOGUIA paso=%d pos=%v,%v,%v dist=%v acel=%v,%v theta=%v\n",
+					i, px, py, pz, dist, m.AcelX, m.AcelY, autoguiaTheta)
 			}
 		}
 		if breakGrande && pc == 0x2EF62 && roturasVistas < 5 {

@@ -16553,3 +16553,26 @@
 - Estado: ABIERTO. Siguiente vía: refinar el control (cadencia 1M, amplitud
   proporcional a la distancia, theta amortiguado) y comparar la z de la bola con
   la de la puerta.
+
+### 2026-12-11 11:00: level_handler corre una vez por cuadro pero level_end_check no se invoca ni a distancia 8
+- Objetivo: refinar el autopiloto y comparar z con la puerta para disparar el
+  fin de nivel natural.
+- Hecho y medido:
+  - CORRECCIÓN: 0xA0F8/0x9CC8 eran direcciones de la v1.3. En el binario iPad
+    level_handler=0x6CEBC y level_end_check=0x6CC44. Además la sonda LEC se
+    activa con IOS_DUMP_META (IOS_DUMP_LEC no hacía nada), así que los LEC=0
+    anteriores no probaban nada.
+  - CONTEO de 0x6CEBC: v1=6, v2=14, v3=14... por ventana de 10M: level_handler
+    corre ~una vez por cuadro.
+  - Autopiloto refinado (cadencia 1M, frenado cerca del objetivo): la bola llega
+    a dist=8.21 en 243M: (129.434204,-77.14772,7.220683) frente a door1
+    (137.36,-79.29,11.98).
+  - META=0 líneas: level_end_check no se invoca.
+- Conclusión: la condición de fin de nivel no es sólo proximidad x/y; con z=7,2
+  frente a 11,98 lo más probable es que exija entrar en el agujero (contacto/z).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_AUTOGUIA=0.5 IOS_DUMP_META=1 IOS_VER_ALERTA=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 300000000`; `... IOS_COUNT_PC=0x6CEBC IOS_COUNT_CADA=10000000 ... 50000000`
+- Salida: `CONTEO pc=0x6CEBC cada=10000000 v1=6 v2=14 v3=14 v4=15 ...`; `AUTOGUIA paso=243000000 pos=129.4342041015625,-77.14772033691406,7.2206830978393555 dist=8.210213321136093 ...`; META=0.
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go build ./cmd/ipaejecutar` ok.
+- Estado: ABIERTO. Siguiente vía: instrumentar los sitios de llamada de
+  level_end_check dentro de level_handler, o invocarlo con la posición real para
+  validar el camino del mensaje.

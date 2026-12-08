@@ -16419,3 +16419,24 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: hacer coherente el vector de aceleración
   (z=-sqrt(max(0,1-x²-y²)) en g o la escala que corresponda) y repetir el A/B.
+
+### 2026-12-11 05:00: la app no usa la componente z de UIAcceleration; el vector coherente es inerte
+- Objetivo: hacer coherente el vector de aceleración (z=-1 fijo frente a x,y hasta
+  ±9,8) y ver si el A/B se vuelve proporcional.
+- Hecho y medido:
+  - Se implementó z=-sqrt(max(0,9,8²-x²-y²)) en un helper único usado por las dos
+    rutas de entrega, se reconstruyeron WASM y sonda y se repitió el A/B ±4,9:
+    salida IDÉNTICA a la anterior (x=97.371895/97.46787, z=211.83842/207.2358).
+  - Watch de m_gravity.x con IOS_ACEL=9.8,0: se repiten exactamente las mismas
+    escrituras 0x3E4F802F (paso 18754345) y 0xBE64260A (paso 19557314) con el
+    mismo número de eventos (eventoscb=8 frente a 4 en la corrida corta previa;
+    las escrituras de m_gravity son idénticas).
+  - Conclusión: la app consume x,y y no z; cambiar z no altera la física. El
+    cambio se REVIRTIÓ para no dejar código inerte (git checkout de
+    maquina/dyld.go; el WASM se restauró al committed).
+- Comando: `node /data/home/Develop/.tmp/ios-fisica/ab-escala.mjs 'http://127.0.0.1:8766/' 4.9`; `tcr ... env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=9.8,0 IOS_BOLA_TRACE=2000000 IOS_WATCH_ADDR=0x40AFA4 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `despues":{"loc":4211968,"obj":4143888,"px":0,"py":437,"x":97.371895,"y":18.08167,"z":211.83842}`; `WATCH paso=18754345 ... a=0x3E4F802F ...`; `WATCH paso=19557314 ... a=0xBE64260A ...`.
+- Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok; árbol limpio tras revertir.
+- Estado: ABIERTO. Siguiente vía: el desborde no viene de la escala del vector sino de
+  la ganancia del par/impulso en la app (o del filtro); medir la ganancia con
+  inclinaciones pequeñas (±0,1, ±0,5) que no saturen la física.

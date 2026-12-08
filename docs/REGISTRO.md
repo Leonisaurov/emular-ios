@@ -16984,3 +16984,21 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: atacar la ventana del plano superior justo tras el
   respawn (los primeros ~4M pasos), donde la bola sí está a z≈13.
+
+### 2026-12-12 11:00: la ventana del plano superior dura <2M pasos: la bola cae aunque se la sostenga
+- Objetivo: pilotar hacia door1 en la ventana del plano superior (z≈13) tras el arranque.
+- Hecho y medido con el autopiloto apuntando al punto de arranque
+  (-8.276,-8.658), amplitud 0,1, y BXT cada 2M:
+  - 16M: (-8.276,-8.658,13.344001)
+  - 18M: (6.657415,-3.5740309,6.416392)
+  - 20M: (8.506286,-7.8696194,7.0182447)
+  - 22M: (18.795435,-22.463047,7.0343976)
+- Lectura: la plataforma superior no retiene la bola: cae en ~2M pasos, menos de
+  lo necesario para recorrer los ~150 hasta door1. El plano de la puerta
+  (z=11,98) coincide con el de arranque, no con el piso de juego (z≈7).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_AUTOGUIA=0.1 IOS_AUTOGUIA_OBJETIVO="-8.276,-8.658" IOS_BOLA_TRACE=2000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 24000000`
+- Salida: `paso=16000000 loc=-8.276,-8.658,13.344001`; `paso=18000000 loc=6.657415,-3.5740309,6.416392`; `paso=20000000 loc=8.506286,-7.8696194,7.0182447`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: determinar si el agujero es alcanzable desde el
+  piso inferior (contacto con la geometría de door1 desde abajo) o si level0 no
+  es jugable.

@@ -18105,3 +18105,23 @@
   `567405AB997D13CF`.
 - Estado: ABIERTO (causa no identificada; acumuladores acotados y sonda
   añadida).
+
+### 2026-12-14 13:00: Perfil de heap a 200M: dos copias de la memoria emulada (130 MB) y sin fuga en la lista del nivel
+- Objetivo: seguir la caída de ritmo por crecimiento de instancias y coste de
+  stepSimulation.
+- Hecho 1: el resumen de memoria incluye ahora objetos del nivel y cuántos
+  tienen cuerpo físico. Medido cada 25M en una corrida de 200M:
+  `objetosNivel=57 conFisica=57` estable desde 75M (level1 cargado): no hay
+  fuga de cuerpos en la lista del nivel.
+- Hecho 2: perfil de heap al terminar (`IOS_HEAP_PROFILE`, `pprof -top
+  -inuse_space`): 174,7 MB en uso; 130,4 MB son de `core.NuevaMemoriaPlana`
+  (¡dos copias de los 65 MB de memoria emulada!), 28,7 MB del Mach-O y 4,1 MB
+  de buffers. Es decir, se retiene una segunda memoria completa (65 MB); no se
+  ha identificado aún quién la referencia.
+- Ritmo: misma corrida de 200M, `user=33.14` (5,9M pasos/s) frente a 10,8M a
+  60M y ~1,1M a 1.000M: el crecimiento superlineal del coste sigue sin causa
+  confirmada.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Siguiente vía: buscar el dueño de la segunda memoria (65 MB)
+  y perfilar por ventanas de tiempo en vez de al final, para ver qué crece
+  mientras la corrida avanza.

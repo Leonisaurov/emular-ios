@@ -709,6 +709,16 @@ func main() {
 			defer pprof.StopCPUProfile()
 		}
 	}
+	if ruta := os.Getenv("IOS_HEAP_PROFILE"); ruta != "" {
+		// Perfil de memoria al terminar: qué estructuras retienen el heap en
+		// corridas largas.
+		defer func() {
+			if f, err := os.Create(ruta); err == nil {
+				defer f.Close()
+				_ = pprof.WriteHeapProfile(f)
+			}
+		}()
+	}
 	if ruta := os.Getenv("IOS_MEM_PROFILE"); ruta != "" {
 		if f, err := os.Create(ruta); err == nil {
 			defer func() { _ = pprof.WriteHeapProfile(f); _ = f.Close() }()

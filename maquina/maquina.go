@@ -1407,10 +1407,30 @@ func (m *Maquina) registrarMensaje(texto string) {
 func (m *Maquina) ResumenMemoria() string {
 	var ms runtime.MemStats
 	runtime.ReadMemStats(&ms)
-	return fmt.Sprintf("heapMapa=%d heapBloques=%d instancias=%d objetos=%d botones=%d defaults=%d svcs=%d mensajes=%d llamadasHLE=%d marcos=%d heapGoMB=%d gc=%d",
+	// Objetos del nivel actual y cuántos tienen cuerpo físico: si crecen con
+	// el tiempo, el coste de stepSimulation crece y explica la caída de ritmo.
+	s := m.Memoria.Leer32(0xBDBD0)
+	if m.buildIPad() {
+		s = m.Memoria.Leer32(0x8FE8C)
+	}
+	nivel, n, conFisica := uint32(0), uint32(0), 0
+	if s != 0 {
+		nivel = m.Memoria.Leer32(s + 0x1C0)
+	}
+	if nivel != 0 {
+		n = m.Memoria.Leer32(nivel + 0x84)
+		lista := m.Memoria.Leer32(nivel + 0x88)
+		for k := uint32(0); k < n && k < 8192; k++ {
+			o := m.Memoria.Leer32(lista + k*4)
+			if o != 0 && m.Memoria.Leer32(o+0x110) != 0 {
+				conFisica++
+			}
+		}
+	}
+	return fmt.Sprintf("heapMapa=%d heapBloques=%d instancias=%d objetos=%d botones=%d defaults=%d svcs=%d mensajes=%d llamadasHLE=%d marcos=%d objetosNivel=%d conFisica=%d heapGoMB=%d gc=%d",
 		len(m.heapMapa), len(m.heapBloques), len(m.HLE.Instancias), len(m.HLE.Objetos),
 		len(m.HLE.Botones), len(m.HLE.Defaults), len(m.SVCs), len(m.Mensajes),
-		len(m.HLE.Llamadas), len(m.Marcos), ms.HeapAlloc>>20, ms.NumGC)
+		len(m.HLE.Llamadas), len(m.Marcos), n, conFisica, ms.HeapAlloc>>20, ms.NumGC)
 }
 
 func (m *Maquina) atenderSVC(numero uint32) {

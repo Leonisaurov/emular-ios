@@ -17135,3 +17135,21 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: leer la condición de 0x6E11E y probar con
   _use_thumb_pad=1 (IOS_ACCIONES toggletouchpadclick) para separar las ramas.
+
+### 2026-12-12 19:00: fases del template (2=toque inicial, 1=ended) y pruebas del botón de menú sin acción
+- Objetivo: separar las ramas del template y despachar el botón de menú.
+- Hecho y medido:
+  - Fases de entrada a 0x6E110: r1=1 en init (314568) y en los eventos
+    posteriores al primero (16700124+); r1=2 en el toque inicial (16600142).
+    En 0x6E116 `cmp r1,#2`: con r1!=2 salta a 0x6E25A (comprobaciones de región
+    con el vector de toque).
+  - IOS_ESCRIBE_PASO=17000000:8FE94:1 (_paused=1) con toques ended en
+    (944,698): no dispara loadlevel/loadnextlevel/level_end_check.
+  - Toque (698,944) (para que el vector (y,x) valga (944,698)): tampoco.
+- Conclusión: el botón de menú no actúa en estos estados; caer en la región no
+  basta.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_TOUCH="698,944" IOS_TOUCH_BEGAN=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_DESDE=16600000 IOS_TOUCH_NESTED=1 IOS_COUNT_PC=0x6E5B8,0x6E77C,0x6CC44 IOS_COUNT_CADA=1000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`; ídem con `IOS_ESCRIBE_PASO="17000000:8FE94:1"` y `IOS_TOUCH="944,698"`.
+- Salida: `CONTEO pc=0x6E5B8 cada=1000000`; `CONTEO pc=0x6E77C cada=1000000`; `CONTEO pc=0x6CC44 cada=1000000` en ambas.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: comprobar en la traza larga qué valores compara la rama de
+  región (0x6E25A..) y qué global de estado decide si es botón, en vez de probar coordenadas.

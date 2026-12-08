@@ -17710,3 +17710,27 @@
 - Estado: HECHO. Siguiente vía: si se quiere velocidad, extender la
   recompilación por bloques básicos (ramas, cargas, banderas) o reducir el
   trabajo por cuadro; las micro-optimizaciones del intérprete ya rinden 5 %.
+
+### 2026-12-13 18:00: Recompilador ampliado a bucle con LDR/SUBS/BNE: benchmark del bucle ~800x
+- Objetivo: medir si la recompilación A32→wasm puede cerrar el hueco de
+  velocidad, dado que la cobertura del subconjunto era 5,8 %.
+- Hecho 1: `recompilador/wasm.go` amplía el subconjunto: r0..r7 como locales,
+  bandera Z en su propio local, `LDR`/`STR` de palabra con offset, `CMP`,
+  `ADD`/`SUB` con banderas y un único bucle hacia atrás (`B`/`BEQ`/`BNE`).
+  Se corrige `sleb`: el valor 64 (0x40) se codificaba como -64 (faltaba el
+  byte de continuación cuando el bit 6 del último byte era 1); con test de
+  ida y vuelta y test de compilación del bucle.
+- Hecho 2: demo `web/demos/jit-bucle.json` (bucle de 512 iteraciones que suma
+  un arreglo de 512 palabras con `LDR/ADD/SUBS/BNE`) y fase JIT de
+  `engine-check` ampliada: misma memoria y mismo resultado en las dos rutas.
+- Medido (`node scripts/engine-check.mjs`): `valorBucle=512` y
+  `valorBucleInterp=512`; `interpreterBucleMs=473.45` frente a
+  `compiladoBucleMs=0.59` (~800x; la ruta interpretada incluye reinicio de
+  máquina y llamadas JS↔Go por corrida).
+- Lectura: dentro del subconjunto la recompilación da ~800x; el límite es la
+  cobertura (5,8 % de los PCs ejecutados del IPA), no la ganancia por
+  instrucción. Ejecutar el juego recompilado exige bloques básicos generales
+  (ramas hacia adelante, llamadas, VFP, SVC).
+- Verificación: `go test -p 1 ./...` ok; `engine-check` ok=true.
+- Comando: `node scripts/engine-check.mjs`.
+- Estado: HECHO.

@@ -54,3 +54,56 @@ func TestCompilarRechazaNoRecompilable(t *testing.T) {
 		t.Fatal("SVC no debería ser recompilable en este subconjunto")
 	}
 }
+
+// slebDecodificar deshace la codificación con signo para comprobar el ida y
+// vuelta (el caso 64 = 0x40 necesita un byte extra para no leerse como -64).
+func slebDecodificar(b []byte) int32 {
+	var valor int32
+	var desp uint
+	for _, c := range b {
+		valor |= int32(c&0x7F) << desp
+		desp += 7
+		if c&0x80 == 0 {
+			if desp < 32 && c&0x40 != 0 {
+				valor |= -1 << desp
+			}
+			break
+		}
+	}
+	return valor
+}
+
+func TestSLEBIdaYVuelta(t *testing.T) {
+	for _, v := range []int32{0, 1, 7, 0x40, 0x100, 1000, -1, -64, -0x200} {
+		if got := slebDecodificar(sleb(v)); got != v {
+			t.Fatalf("sleb(%d) decodifica %d (bytes % X)", v, got, sleb(v))
+		}
+	}
+}
+
+// TestCompilarBucleA32 compila un bucle con LDR/ADD/SUBS/BNE: el mismo programa
+// que usa el benchmark del motor (demos/jit-bucle.json).
+func TestCompilarBucleA32(t *testing.T) {
+	programa := []uint32{
+		0xE3A01C01, // MOV r1, #0x100
+		0xE3A03040, // MOV r3, #64
+		0xE3A02000, // MOV r2, #0
+		0xE3A05C02, // MOV r5, #0x200
+		0xE5910000, // LDR r0, [r1]
+		0xE0822000, // ADD r2, r2, r0
+		0xE2811004, // ADD r1, r1, #4
+		0xE2533001, // SUBS r3, r3, #1
+		0x1AFFFFFA, // BNE -6
+		0xE5852000, // STR r2, [r5]
+	}
+	modulo, err := CompilarA32(programa)
+	if err != nil {
+		t.Fatalf("CompilarA32 bucle: %v", err)
+	}
+	if !bytes.Contains(modulo, []byte{opLoop, 0x40}) {
+		t.Fatal("el módulo no contiene el bucle")
+	}
+	if !bytes.Contains(modulo, []byte{opI32Load, 0x02, 0x00}) {
+		t.Fatal("el módulo no contiene la carga de memoria")
+	}
+}

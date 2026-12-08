@@ -7,12 +7,15 @@
 ## Subconjunto recompilable
 
 `recompilador/wasm.go` traduce A32 `MOV` (inmediato o registro desplazado),
-`ADD`, `SUB` y `STR` de palabra a un módulo WebAssembly con:
+`ADD`, `SUB`, `AND`, `ORR`, `EOR`, `BIC`, `MVN`, `CMP`, `LDR` y `STR` de palabra,
+más un único bucle hacia atrás (`B`, `BEQ`, `BNE` con la bandera Z), a un módulo
+WebAssembly con:
 
 - una memoria exportada de una página (64 KiB);
 - una función exportada `run` sin argumentos;
-- r0..r3 como locales `i32`, con `i32.add`, `i32.sub`, `i32.and`, `i32.or`,
-  `i32.xor`, `i32.not`, desplazamientos e `i32.store` para la memoria.
+- r0..r7 como locales `i32`, la bandera Z en otro local, con `i32.add`,
+  `i32.sub`, `i32.eqz`, `i32.and`, `i32.or`, `i32.xor`, `i32.not`,
+  desplazamientos, `i32.load`/`i32.store`, `loop` y `br`/`br_if`.
 
 El codificador LEB128 y las secciones (tipo, función, memoria, exportación y
 código) se generan en el proyecto; no se usa una librería externa.
@@ -35,25 +38,33 @@ Comando literal:
 node scripts/engine-check.mjs
 ```
 
-Salida literal (fase JIT):
+Salida literal (fase JIT, con el bucle de 512 iteraciones):
 
 ```json
 "jit": {
   "valorCompilado": "0x107",
-  "interpreterMs": 2590.02,
-  "compiladoMs": 0.04
+  "interpreterMs": 309.32,
+  "compiladoMs": 0.01,
+  "valorBucle": 512,
+  "valorBucleInterp": 512,
+  "interpreterBucleMs": 473.45,
+  "compiladoBucleMs": 0.59
 }
 ```
 
-1000 ejecuciones por ruta, mismo hardware y mismo programa. La comparación es
-de extremo a extremo: incluye el coste de las llamadas JS↔Go del intérprete,
-que es precisamente el coste que la recompilación elimina. El módulo compilado
-produjo el mismo valor observable (`0x107`) que la demo interpretada.
+1000 ejecuciones por ruta, mismo hardware y mismos programas. El programa
+pequeño (5 instrucciones) y el bucle (512 iteraciones sobre un arreglo de 512
+palabras con `LDR/ADD/SUBS/BNE`, demo `web/demos/jit-bucle.json`) dan el mismo
+resultado observable en las dos rutas (`0x107` y `512`). La comparación es de
+extremo a extremo: incluye el coste de las llamadas JS↔Go y el reinicio de la
+máquina en la ruta interpretada, que es precisamente el coste que la
+recompilación elimina. En el bucle la diferencia es ~800x.
 
 ## Límite
 
-No son recompilables los saltos, la pila, las cargas con signo ni los
-accesos a registros fuera de r0..r3. Ampliar el
-recompilador exige añadir traducción, test en `recompilador/wasm_test.go`,
-vector y verificación CDP; mientras tanto el intérprete cubre el ISA completo
-implementado.
+No son recompilables las llamadas, la pila, las cargas con signo, VFP, SVC, ni
+más de un bucle, ni ramas hacia adelante. La cobertura medida del subconjunto
+sobre los PCs ejecutados de un IPA real es del 5,8 % (`COBERTURA pcs=24031
+recompilables=1396`), así que ejecutar el juego recompilado exige ampliar el
+traductor a bloques básicos generales, no un ajuste. Mientras tanto el
+intérprete cubre el ISA completo implementado.

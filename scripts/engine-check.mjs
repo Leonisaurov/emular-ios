@@ -290,10 +290,43 @@ const jit = await evaluar(`(async () => {
   inicio = performance.now();
   for (let i = 0; i < 1000; i++) run();
   const compiladoMs = performance.now() - inicio;
+
+  // Bucle representativo: suma un arreglo de 64 palabras con LDR/ADD/SUBS/BNE.
+  // El mismo programa se ejecuta recompilado y por el intérprete del motor.
+  const programaBucle = '011ca0e3023ca0e30020a0e30a5ca0e3000091e5002082e0041081e2013053e2faffff1a002085e5';
+  const b64Bucle = window.NucleoMotor.recompilar(programaBucle);
+  if (typeof b64Bucle !== 'string' || b64Bucle.startsWith('error:')) {
+    return { error: String(b64Bucle) };
+  }
+  const bytesBucle = Uint8Array.from(atob(b64Bucle), (c) => c.charCodeAt(0));
+  const moduloBucle = await WebAssembly.instantiate(bytesBucle, {});
+  const runBucle = moduloBucle.instance.exports.run;
+  const memoriaBucle = new Uint32Array(moduloBucle.instance.exports.memory.buffer);
+  for (let k = 0; k < 512; k++) memoriaBucle[(0x100 >> 2) + k] = 1;
+  inicio = performance.now();
+  for (let i = 0; i < 1000; i++) { memoriaBucle[0xA00 >> 2] = 0; runBucle(); }
+  const compiladoBucleMs = performance.now() - inicio;
+  const valorBucle = memoriaBucle[0xA00 >> 2];
+  const jsonBucle = await (await fetch('demos/jit-bucle.json', { cache: 'no-store' })).text();
+  window.NucleoMotor.cargar(jsonBucle);
+  inicio = performance.now();
+  for (let i = 0; i < 1000; i++) {
+    window.NucleoMotor.reiniciar();
+    window.NucleoMotor.ejecutar(2600);
+  }
+  const interpreterBucleMs = performance.now() - inicio;
+  // memoria(dir,n) devuelve los bytes en orden de memoria: se invierte para
+  // reconstruir el entero little-endian (0xA00 = 2560).
+  const hexBucle = window.NucleoMotor.memoria('2560', 4);
+  const valorBucleInterp = parseInt(hexBucle.match(/../g).reverse().join(''), 16);
   return {
     valorCompilado: '0x' + valorCompilado.toString(16).toUpperCase(),
     interpreterMs: Number(interpreterMs.toFixed(2)),
-    compiladoMs: Number(compiladoMs.toFixed(2))
+    compiladoMs: Number(compiladoMs.toFixed(2)),
+    valorBucle,
+    valorBucleInterp,
+    interpreterBucleMs: Number(interpreterBucleMs.toFixed(2)),
+    compiladoBucleMs: Number(compiladoBucleMs.toFixed(2))
   };
 })()`);
 
@@ -388,7 +421,9 @@ const workersOk = workers.aislado === true && workers.sab === true && workers.wo
 const a64cOk = a64c.app === 'A64-Pares' && a64c.modo === 'aarch64' &&
   a64c.x3 === '0000000000000011' && a64c.x4 === '0000000000000023' &&
   a64c.x5 === '0000000000008024' && a64c.terminada;
-const jitOk = jit.valorCompilado === '0x107' && jit.compiladoMs < jit.interpreterMs;
+const jitOk = jit.valorCompilado === '0x107' && jit.compiladoMs < jit.interpreterMs &&
+  jit.valorBucle > 0 && jit.valorBucle === jit.valorBucleInterp &&
+  jit.compiladoBucleMs < jit.interpreterBucleMs;
 const pilaOk = pila.app === 'Pila' && pila.modo === 'thumb16' &&
   pila.r0 === '00000011' && pila.r1 === '00000022' &&
   pila.sp === '00000200' && pila.terminada;

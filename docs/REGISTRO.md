@@ -16331,3 +16331,22 @@
 - Estado: ABIERTO. Siguiente vía: instrumentar la lectura de widget+0x44 en el
   HLE (registrar widget y template en cada blx) para identificar la lista de
   widgets que se despacha, en vez de perseguir la pila del handler.
+
+### 2026-12-11 01:00: DispatchEvents sólo despacha el widget del pad (0x141AD0); el menú no pasa por ahí
+- Objetivo: instrumentar la lectura de widget+0x44 para identificar la lista de
+  widgets despachados.
+- Hecho y medido: break-range del arnés en 0x688C8/0x688CA (donde se lee
+  widget+0x44) durante la corrida con toque. Sólo 4 impactos = 2 llamadas:
+  - paso 314563/314564 (init): r1=0x141AD0, template 0x6E111.
+  - paso 16600137/16600138 (toque): r1=0x141AD0, template 0x6E111.
+  En ambos casos el widget despachado es el mismo y el template es el del pad.
+- Conclusión: el menú (MENU en 0x901C4 -> 0x400590, cuyo +0x44=0x402330 no es
+  código) no se despacha por sio2ResourceDispatchEvents. Sus botones no son
+  widgets template de SIO2, o la selección nunca los elige. La hipótesis de
+  modelar el hit-test en esta ruta no se sostiene con la evidencia.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACCIONES="16500000:toggletouchpadclick:" IOS_TOUCH="662,510" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_DESDE=16600000 IOS_TOUCH_NESTED=1 IOS_BREAK_RANGE="0x688C8,0x688CA" IOS_BREAK_RANGE_CAP=50 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 17000000`
+- Salida: `RANGO pc=0x688C8 paso=16600137 r0=0x1419E0 r1=0x141AD0 r2=0x1 r3=0x2 r4=0x141AD0 r10=0x1`; `RANGO pc=0x688CA paso=16600138 ... r3=0x6E111`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: comprobar si los botones del menú son UIButton
+  del HLE (contar Botones) o localizar la acción del menú por la estructura MENU
+  (0x400590) en vez de por los templates de toque.

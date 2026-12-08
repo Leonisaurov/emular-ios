@@ -42,11 +42,12 @@ const (
 // wasm (índices 0..12): los locales de wasm son por función y una llamada BL
 // comparte registros entre funciones.
 const (
-	globalZ    = 8
-	globalN    = 9
-	globalC    = 10
-	globalV    = 11
-	globalTemp = 12
+	globalZ     = 8
+	globalN     = 9
+	globalC     = 10
+	globalV     = 11
+	globalTemp  = 12
+	globalTemp2 = 13
 	maxRegistro = 7
 )
 
@@ -57,6 +58,8 @@ const (
 	marcoPC     = 0x30
 	marcoMotivo = 0x34
 	marcoSVC    = 0x38
+	marcoCPSR   = 0x3C
+	marcoThumb  = 0x40
 )
 
 func uleb(valor uint32) []byte {
@@ -418,7 +421,9 @@ func compilar(instrs []cpu.Instruccion, dirs []uint32, thumb bool) ([]byte, erro
 				if err := recompilableRegistro(instr.Rn); err != nil {
 					return err
 				}
-				codigo = append(codigo, opGlobalGet, instr.Rn)
+				// Se guarda el primer operando: con Rd == Rn la escritura del
+				// resultado lo pisaría y C/V se calcularían con el valor nuevo.
+				codigo = append(codigo, opGlobalGet, instr.Rn, opGlobalSet, globalTemp, opGlobalGet, globalTemp)
 				if err := fuente(instr); err != nil {
 					return err
 				}
@@ -432,10 +437,10 @@ func compilar(instrs []cpu.Instruccion, dirs []uint32, thumb bool) ([]byte, erro
 					guardarNZ(instr.Rd)
 					if instr.Operacion == cpu.OperacionADD {
 						// C = resultado < a (acarreo sin signo).
-						codigo = append(codigo, opGlobalGet, instr.Rd, opGlobalGet, instr.Rn,
+						codigo = append(codigo, opGlobalGet, instr.Rd, opGlobalGet, globalTemp,
 							opI32LtU, opGlobalSet, globalC)
 						// V = ((a ^ res) & (b ^ res)) >> 31.
-						codigo = append(codigo, opGlobalGet, instr.Rn, opGlobalGet, instr.Rd, opI32Xor)
+						codigo = append(codigo, opGlobalGet, globalTemp, opGlobalGet, instr.Rd, opI32Xor)
 						if err := fuente(instr); err != nil {
 							return err
 						}
@@ -443,17 +448,17 @@ func compilar(instrs []cpu.Instruccion, dirs []uint32, thumb bool) ([]byte, erro
 							opI32Const, 0x1F, opI32ShrU, opGlobalSet, globalV)
 					} else {
 						// C = a >= b (sin préstamo).
-						codigo = append(codigo, opGlobalGet, instr.Rn)
+						codigo = append(codigo, opGlobalGet, globalTemp)
 						if err := fuente(instr); err != nil {
 							return err
 						}
 						codigo = append(codigo, opI32GeU, opGlobalSet, globalC)
 						// V = ((a ^ b) & (a ^ res)) >> 31.
-						codigo = append(codigo, opGlobalGet, instr.Rn)
+						codigo = append(codigo, opGlobalGet, globalTemp)
 						if err := fuente(instr); err != nil {
 							return err
 						}
-						codigo = append(codigo, opI32Xor, opGlobalGet, instr.Rn,
+						codigo = append(codigo, opI32Xor, opGlobalGet, globalTemp,
 							opGlobalGet, instr.Rd, opI32Xor, opI32And,
 							opI32Const, 0x1F, opI32ShrU, opGlobalSet, globalV)
 					}
@@ -462,25 +467,25 @@ func compilar(instrs []cpu.Instruccion, dirs []uint32, thumb bool) ([]byte, erro
 				if err := recompilableRegistro(instr.Rn); err != nil {
 					return err
 				}
-				codigo = append(codigo, opGlobalGet, instr.Rn)
+				codigo = append(codigo, opGlobalGet, instr.Rn, opGlobalSet, globalTemp, opGlobalGet, globalTemp)
 				if err := fuente(instr); err != nil {
 					return err
 				}
-				codigo = append(codigo, opI32Sub, opGlobalSet, globalTemp)
-				guardarNZ(globalTemp)
+				codigo = append(codigo, opI32Sub, opGlobalSet, globalTemp2)
+				guardarNZ(globalTemp2)
 				// C = a >= b.
-				codigo = append(codigo, opGlobalGet, instr.Rn)
+				codigo = append(codigo, opGlobalGet, globalTemp)
 				if err := fuente(instr); err != nil {
 					return err
 				}
 				codigo = append(codigo, opI32GeU, opGlobalSet, globalC)
 				// V = ((a ^ b) & (a ^ res)) >> 31.
-				codigo = append(codigo, opGlobalGet, instr.Rn)
+				codigo = append(codigo, opGlobalGet, globalTemp)
 				if err := fuente(instr); err != nil {
 					return err
 				}
-				codigo = append(codigo, opI32Xor, opGlobalGet, instr.Rn,
-					opGlobalGet, globalTemp, opI32Xor, opI32And,
+				codigo = append(codigo, opI32Xor, opGlobalGet, globalTemp,
+					opGlobalGet, globalTemp2, opI32Xor, opI32And,
 					opI32Const, 0x1F, opI32ShrU, opGlobalSet, globalV)
 			case cpu.OperacionAND, cpu.OperacionORR, cpu.OperacionEOR, cpu.OperacionBIC:
 				if err := recompilableRegistro(instr.Rd); err != nil {
@@ -652,15 +657,33 @@ func compilar(instrs []cpu.Instruccion, dirs []uint32, thumb bool) ([]byte, erro
 		salir = append(salir, sleb(int32(dir))...)
 		salir = append(salir, opGlobalGet, uint8(k), opI32Store, 0x02, 0x00)
 	}
-	for j, g := range []uint32{globalZ, globalN, globalC, globalV} {
-		dir := marcoBase + 0x20 + 4*uint32(j)
+	// CPSR → banderas al entrar; banderas → CPSR al salir conservando los bits
+	// que no son N/Z/C/V (p. ej. ITSTATE), para que el intérprete Go reanude
+	// con el estado exacto.
+	banderaDesdeCPSR := func(g uint32, desplazamiento uint32, conMascara bool) {
 		entrar = append(entrar, opI32Const)
-		entrar = append(entrar, sleb(int32(dir))...)
-		entrar = append(entrar, opI32Load, 0x02, 0x00, opGlobalSet, uint8(g))
-		salir = append(salir, opI32Const)
-		salir = append(salir, sleb(int32(dir))...)
-		salir = append(salir, opGlobalGet, uint8(g), opI32Store, 0x02, 0x00)
+		entrar = append(entrar, sleb(int32(marcoBase+marcoCPSR))...)
+		entrar = append(entrar, opI32Load, 0x02, 0x00, opI32Const, byte(desplazamiento), opI32ShrU)
+		if conMascara {
+			entrar = append(entrar, opI32Const, 0x01, opI32And)
+		}
+		entrar = append(entrar, opGlobalSet, uint8(g))
 	}
+	banderaDesdeCPSR(globalN, 31, false)
+	banderaDesdeCPSR(globalZ, 30, true)
+	banderaDesdeCPSR(globalC, 29, true)
+	banderaDesdeCPSR(globalV, 28, true)
+	salir = append(salir, opI32Const)
+	salir = append(salir, sleb(int32(marcoBase+marcoCPSR))...)
+	salir = append(salir, opI32Const)
+	salir = append(salir, sleb(int32(marcoBase+marcoCPSR))...)
+	salir = append(salir, opI32Load, 0x02, 0x00, opI32Const)
+	salir = append(salir, sleb(0x0FFFFFFF)...)
+	salir = append(salir, opI32And)
+	for j, g := range []uint32{globalN, globalZ, globalC, globalV} {
+		salir = append(salir, opGlobalGet, uint8(g), opI32Const, byte(31-j), opI32Shl, opI32Or)
+	}
+	salir = append(salir, opI32Store, 0x02, 0x00)
 	entrar = append(entrar, opEnd)
 	salir = append(salir, opEnd)
 	cuerpos = append(cuerpos, entrar, salir)
@@ -673,9 +696,9 @@ func compilar(instrs []cpu.Instruccion, dirs []uint32, thumb bool) ([]byte, erro
 	}
 	modulo = append(modulo, seccion(3, tipos)...)
 	modulo = append(modulo, seccion(5, []byte{0x01, 0x00, 0x01})...)
-	// Trece globales i32 mutables (r0..r7, N/Z/C/V y un temporal) a cero.
-	globales := []byte{0x0D}
-	for k := 0; k < 13; k++ {
+	// Catorce globales i32 mutables (r0..r7, N/Z/C/V y dos temporales) a cero.
+	globales := []byte{0x0E}
+	for k := 0; k < 14; k++ {
 		globales = append(globales, 0x7F, 0x01, 0x41, 0x00, 0x0B)
 	}
 	modulo = append(modulo, seccion(6, globales)...)

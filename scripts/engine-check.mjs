@@ -348,8 +348,9 @@ const jit = await evaluar(`(async () => {
 
   // Frontera SVC/HLE: el bloque compilado devuelve el control en el SVC y se
   // reanuda en otra función exportada, con el marco de registros en memoria
-  // lineal (entrar/salir). El "HLE" aquí es JS: suma el número de SVC a r0.
-  const programaFrontera = '0020012105df40187047';
+  // lineal (entrar/salir). El CPSR viaja en el marco: al salir se conservan los
+  // bits que no son N/Z/C/V y se actualizan las banderas.
+  const programaFrontera = '012105df40187047';
   const b64Frontera = window.NucleoMotor.recompilarThumb(programaFrontera);
   if (typeof b64Frontera !== 'string' || b64Frontera.startsWith('error:')) {
     return { error: String(b64Frontera) };
@@ -360,18 +361,20 @@ const jit = await evaluar(`(async () => {
   const memoriaFrontera = new Uint32Array(expFrontera.memory.buffer);
   const marco = 0x1000 >> 2;
   let valorFrontera = 0;
+  let cpsrFrontera = 0;
   inicio = performance.now();
   for (let i = 0; i < 1000; i++) {
-    memoriaFrontera[marco] = 0;     // r0
-    memoriaFrontera[marco + 1] = 1; // r1
+    memoriaFrontera[marco] = 0;              // r0
+    memoriaFrontera[marco + 1] = 0;          // r1
+    memoriaFrontera[marco + (0x3C >> 2)] = 0x40A; // CPSR con bits IT
     expFrontera.entrar();
-    expFrontera.run();             // corre hasta el SVC
-    const svc = memoriaFrontera[marco + (0x38 >> 2)];
-    memoriaFrontera[marco] += svc;  // "HLE": r0 += número de SVC
+    expFrontera.run();                      // corre hasta el SVC
+    memoriaFrontera[marco] = 0xFFFFFFFF;     // r0 para que la suma desborde
     expFrontera.entrar();
-    expFrontera.bloque1();
+    expFrontera.bloque1();                  // adds r0, r0, r1
     expFrontera.salir();
     valorFrontera = memoriaFrontera[marco];
+    cpsrFrontera = memoriaFrontera[marco + (0x3C >> 2)];
   }
   const fronteraMs = performance.now() - inicio;
   return {
@@ -387,6 +390,7 @@ const jit = await evaluar(`(async () => {
     interpreterThumbMs: Number(interpreterThumbMs.toFixed(2)),
     compiladoThumbMs: Number(compiladoThumbMs.toFixed(2)),
     valorFrontera,
+    cpsrFrontera,
     fronteraMs: Number(fronteraMs.toFixed(2))
   };
 })()`);
@@ -486,7 +490,9 @@ const jitOk = jit.valorCompilado === '0x107' && jit.compiladoMs < jit.interprete
   jit.valorBucle > 0 && jit.valorBucle === jit.valorBucleInterp &&
   jit.compiladoBucleMs < jit.interpreterBucleMs &&
   jit.valorThumb > 0 && jit.valorThumb === jit.valorThumbInterp &&
-  jit.compiladoThumbMs < jit.interpreterThumbMs && jit.valorFrontera === 6;
+  jit.compiladoThumbMs < jit.interpreterThumbMs &&
+  jit.valorFrontera === 0 && (jit.cpsrFrontera >>> 28) === 0x6 &&
+  (jit.cpsrFrontera & 0x0FFFFFFF) === 0x40A;
 const pilaOk = pila.app === 'Pila' && pila.modo === 'thumb16' &&
   pila.r0 === '00000011' && pila.r1 === '00000022' &&
   pila.sp === '00000200' && pila.terminada;

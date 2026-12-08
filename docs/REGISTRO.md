@@ -18000,3 +18000,25 @@
 - Estado: HECHO el diseño y la prueba de mecanismo. Falta integrarlo en el motor
   Go real (sincronizar también CPSR/VFP/Thumb y llamar al HLE) y medir pasos/s
   del IPA completo; eso es el proyecto de recompilación general.
+
+### 2026-12-14 08:00: CPSR en el marco de la frontera SVC y corrección de C/V con Rd == Rn
+- Objetivo: integrar la frontera SVC/HLE con el estado necesario (CPSR,
+  banderas, Thumb) para que el intérprete Go pueda reanudar.
+- Hecho 1: el marco lleva el CPSR en +0x3C y el bit Thumb en +0x40. `entrar`
+  deriva N/Z/C/V del CPSR y `salir` reconstruye el CPSR conservando los bits
+  que no son N/Z/C/V (p. ej. ITSTATE), de modo que el ida y vuelta es sin
+  pérdida.
+- Hecho 2 (defecto real corregido): al calcular C/V tras ADD/SUB/CMP se leía
+  `Rn` DESPUÉS de escribir el resultado; con `Rd == Rn` (habitual) el operando
+  ya estaba pisado y C/V salían mal. Ahora el primer operando se guarda en un
+  temporal antes de operar.
+- Medido en el navegador (`engine-check`): programa Thumb
+  `movs r1,#1; svc #5; adds r0,r0,r1; bx lr` con r0=0xFFFFFFFF al reanudar y
+  CPSR inicial 0x40A: el bloque deja r0=0 y CPSR=0x6000040A (Z y C puestos,
+  bits IT conservados); antes del arreglo C no se ponía (0x4000040A).
+  `fronteraMs=0.19` para 1000 idas y vueltas.
+- Verificación: `go test -p 1 ./...` ok; `engine-check` ok=true;
+  `cdp-web-check` ok=true con trama `567405AB997D13CF`.
+- Estado: HECHO el mecanismo con estado completo de banderas. Falta la
+  integración en el motor Go (que necesita exponer todo el estado y orquestar
+  los bloques desde JS) y la medición del IPA completo.

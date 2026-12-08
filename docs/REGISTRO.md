@@ -18205,3 +18205,21 @@
   optimizó sin libm y los intentos de recorte por píxel (32 bits por texel,
   classes runtime) no dieron ganancia.
 - Estado: HECHO (analizado, no implementado).
+
+### 2026-12-14 18:00: La inclinación sólo mueve la bola a partir de cierto umbral
+- Objetivo: entrada real a la puerta con inclinación constante bajo el reloj
+  por cuadros, sin ninguna escritura de diagnóstico.
+- Medido (1.000M pasos con `IOS_ACEL_HLE=1`):
+  - `IOS_ACEL=0.5,0` y `IOS_ACEL=-0.5,0` dan trayectorias **idénticas** a la
+    base (mismos BXT en 100M, 200M, 300M, 400M…).
+  - `IOS_ACEL=5.0,0` sí difiere a 200M: `(-7.2921367,5.0913167,7.36)` frente a
+    `(11.032315,0.72804064,7.36)` de la base.
+  - El callback del acelerómetro se entrega (contador `acel` creciendo: 53,
+    114, 174… por cada 50M pasos), así que el canal existe.
+- Consecuencia: por debajo de un umbral la inclinación no cambia la física de la
+  bola; la de un jugador real (±1 g) está cerca de ese umbral, lo que explica
+  que un controlador ciego no logre dirigirla de forma fiable.
+- `0x6C02A`/`0x6C050` a 0 y `_currentlevel` sin cambios en las tres corridas.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Siguiente vía: acotar el umbral entre 0,5 y 5 y comprobar si
+  el juego amplifica la inclinación con el reloj fiel.

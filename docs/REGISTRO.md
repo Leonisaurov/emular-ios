@@ -16463,3 +16463,26 @@
 - Estado: ABIERTO. La calibración lineal no da más de sí: el comportamiento es el
   de la app (saturación + dinámica). Se pasa el foco a otros frentes medibles
   (cdp-hud-check, botones de menú) hasta tener una vía nueva para el reloj.
+
+### 2026-12-11 07:00: volcado fino del HUD v1.3: todo el contenido visible vive en la franja derecha x=128..246
+- Objetivo: reconciliar cdp-hud-check con lo que la app dibuja de verdad.
+- Hecho y medido (1 píxel por carácter, framebuffer 358x247 de la v1.3):
+  - BBox de píxeles con los tres canales >120: n=15469, x0=128, y0=0,
+    x1=246, y1=246. Con >180: n=86, x0=134, y0=0, x1=238, y1=239.
+  - No hay NADA dibujado en x<128: la ventana x<=75 del check no puede
+    contener píxeles por construcción.
+  - La franja visible (bloque '+' en x≈136..186 y columnas ':'/'.' hasta ~215)
+    es vertical, coherente con texto rotado 90° (la modelview del glifo medida
+    en el iPad es una rotación) y con un espacio 2D horizontal renderizado en
+    una vista vertical.
+  - Con la ortho real de la app el texto de FontPrint cae en x≈334..366 (borde
+    derecho, medido en el turno anterior); con el espejo histórico, x≈−447.
+- Conclusión: la geometría del check (filas 166-188, x<=75 / x>=140) no
+  corresponde al layout real de la app. No es un problema de umbral sino de una
+  suposición de orientación.
+- Comando: `node /data/home/Develop/.tmp/ios-fisica/hud-dump-fino.mjs`
+- Salida: `ancho=358 alto=247 >120={"n":15469,"x0":128,"y0":0,"x1":246,"y1":246} >180={"n":86,"x0":134,"y0":0,"x1":238,"y1":239}`
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: probar un perfil de pantalla horizontal
+  (IOS_PERFIL) para ver si el HUD se dispone horizontal y el check recupera
+  sentido; si no, reescribir el gate sobre las medidas reales.

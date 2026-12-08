@@ -577,6 +577,20 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 						registro = append(registro, float32(texel[0]), float32(texel[1]),
 							float32(texel[2]), float32(texel[3]))
 					}
+					// Mismo muestreo con la textura que la app enlazó de
+					// verdad (antes del forzado a FuenteTextura).
+					e.TexturaActiva = texGuardada
+					if texel, okTexel := e.texturaDe(uu, vv); okTexel {
+						registro = append(registro, float32(texel[0]), float32(texel[1]),
+							float32(texel[2]), float32(texel[3]))
+					}
+					e.TexturaActiva = e.FuenteTextura
+					if conTextura {
+						registro = append(registro, 1)
+					} else {
+						registro = append(registro, 0)
+					}
+					registro = append(registro, float32(e.ColorActual[0]), float32(e.ColorActual[1]), float32(e.ColorActual[2]), float32(e.ColorActual[3]))
 					e.HUDTextos[e.TextoActual] = registro
 				}
 			}
@@ -615,6 +629,17 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 			var u, v float32
 			if conTextura {
 				u, v = leerUV(uvVBO, e.TexCoordPtr, primero+i, strideUV, e.TexCoordTipo, memoria)
+				// Atlas de la fuente partido en páginas 256×256: la V global
+				// lleva la fila completa (v=1.3125 = fila 21), así que la
+				// página es floor(v) y la V local el resto. Medido con la
+				// sonda hud: página 2 con v−1 da alfa 255, la forzada alfa 1.
+				if e.TexCoordBuffer == e.FuenteVBO && e.FuenteVBO != 0 && v >= 1 {
+					pagina := uint32(v)
+					v -= float32(pagina)
+					if len(e.Texturas[e.FuenteTextura+pagina]) > 0 {
+						e.TexturaActiva = e.FuenteTextura + pagina
+					}
+				}
 			}
 			verts = append(verts, [2]float32{x, y})
 			uvs = append(uvs, [2]float32{u, v})

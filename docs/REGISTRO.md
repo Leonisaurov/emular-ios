@@ -15766,3 +15766,23 @@
 - Salida: `total=0` (ninguna línea WATCH).
 - Estado: HECHO el diagnóstico. Para ver el mensaje de fin de nivel hay que
   completar un nivel jugando; el check actual no lo consigue con un toque.
+
+### 2026-12-09 22:00: el texto se texturiza; la app no enlaza textura (id 0) y la UV no cae en el glifo
+- Objetivo: interceptar el enlazado real de textura por glifo para el HUD.
+- Hecho y medido (sonda hud ampliada y leída por CDP):
+  - La textura realmente enlazada por la app al dibujar el texto es 0: el
+    enlazado por sio2ImageBind no pasa por glBindTexture y el HLE no lo ve.
+  - El texto SÍ se texturiza (conTextura=1); ColorActual=(255,255,255,0).
+  - UV del primer vértice: u=0.0625 v=1.3125. Barrido de páginas 256×256 con
+    V local: página 1 -> alfa 1; páginas 2, 3 y 4 con v−1, v−2, v−3 -> alfa 255.
+    El atlas está partido en páginas y la fila global viaja en v.
+  - Se implementó página = floor(v), v local = v − floor(v), pero la salida del
+    HUD no cambió: en esa llamada TexCoordBuffer no es el VBO de la fuente (la
+    condición no se cumple) o el dibujo del texto no usa esta ruta.
+- Conclusión: tres hipótesis de color descartadas (atlas tenue, falta de mezcla,
+    página por v). Se consolida: el siguiente paso es registrar TexCoordBuffer y
+    FuenteVBO en la sonda y aplicar la página también en glDrawElements.
+- Comando: `node /data/home/Develop/.tmp/ios-fisica/hud-estado.mjs` (CDP 9222, UI 8766)
+- Salida: `[5, -8, 0.0625, 1.3125, 255, 255, 255, 1, 1, 255, 255, 255, 0]`
+- Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok; build.sh js ok.
+- Estado: ABIERTO con evidencia consolidada.

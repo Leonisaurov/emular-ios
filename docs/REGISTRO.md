@@ -16754,3 +16754,21 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: volver a la entrada de la bola en el agujero
   (contacto real) o al hit-test del menú, que son las rutas que la app usa de verdad.
+
+### 2026-12-11 21:00: level_handler no lee el transform de door1 en 20M pasos
+- Objetivo: localizar la comprobación de entrada de la bola en door1 leyendo su
+  transform.
+- Hecho y medido:
+  - IOS_SCAN_VALOR=0x43095C29 (137,36f) en 20M pasos: 6 copias del transform de
+    door1 (0x3F1F40, 0x3F3F24, 0x3F3FA4, 0x401330, 0x404234, 0x404274), con
+    vecinos (-79,29, 11,88) en las de tipo btTransform.
+  - Hook de lecturas sobre el origen de 0x401330 (8 bytes): 32 lecturas y
+    NINGUNA desde level_handler (PCs 0x132AF8, 0x41317A4...).
+- Conclusión: coherente con que el bloque de level0 no tenga BL: la ruta de fin
+  de nivel no consume el transform de la puerta en level0. Si level0 termina por
+  contacto con la puerta, no es por esta lectura.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_SCAN_VALOR=0x43095C29 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`; ídem con `IOS_HOOK_READ=0x401330 IOS_HOOK_READ_LEN=0x8`.
+- Salida: `SCANVALOR dir=0x401330 -4:42FC3A62 -3:43AA7DB7 -2:422CB94E -1:3F800000 +0:43095C29 +1:C29E9582 +2:413E2EE2 +3:00000000`; `SCANVALOR total=6`; `READ paso=4632723 pc=0x132AF8 dir=0x401332 ancho=1 valor=0x30`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: si level0 debe terminar por contacto con la
+  puerta, localizar el callback de colisión de door1 (no el transform).

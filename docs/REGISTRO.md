@@ -17983,3 +17983,20 @@
   desplazamiento hacia +x, que es lo que exige llegar a ellas. Coherente con una
   pendiente del hub en -x/+y.
 - Estado: ABIERTO. La entrada real a nivel no es alcanzable con el tilt actual.
+
+### 2026-12-15 03:00: Mapa direccional completo: ningún modo alinea con la puerta
+- Objetivo: completar el mapa de los 4 modos efectivos de inclinación.
+- Medido (1.000M pasos por corrida):
+  - `(-2,0)`: termina en `-74,97,28`, idéntico al modo `(0.5,0)` en el paso
+    900M (mismo atractor: la entrada deja de distinguirse).
+  - `(0,-2)`: es el que más viaja; en el paso 900M estaba en
+    `129.65,-164.07,-45.13`.
+- Medido además `(0,-2)` durante 2.000M pasos con conteo: x dentro de ±43 en
+  `141` chequeos (ventana 500M-1B, `CONTEO 0x6BF9A v1=141`); y dentro de ±43
+  **nunca** (`0x6BFB0` a 0); `0x6C02A`/`0x6C050` a 0; `_currentlevel` sin
+  cambios.
+- Lectura: la puerta exige x e y a la vez. Ningún modo alinea la y con la
+  puerta en los momentos en que la x coincide. El mapa completo no ofrece una
+  combinación ganadora con el input cuantizado.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO.

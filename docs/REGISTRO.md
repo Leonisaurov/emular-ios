@@ -15845,3 +15845,32 @@
 - Salida: `WIDGET paso=17000000 obj=0x3F4950 ... +70=43000000 +74=43000000 +78=3F800000 ... P=0x400560 ... V0=0x400A20(163,470,0,0) ... V8=0x400FC0(-128,-128,1,0) ...`; `PAD uso=1 x=0 y=0 vela=0 turn=0 touchWidget=0x3F4950`.
 - Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok (`ok nucleo/maquina 0.026s`); `./scripts/build.sh js` ok; dos lecturas por CDP de la UI viva.
 - Estado: HECHO. Siguiente frente: control con reloj fiel (X/Y=0 con w_xy~0).
+
+### 2026-12-10 02:00: mezcla GL real; el texto de FontPrint queda fuera de pantalla (x~-447)
+- Objetivo: explicar el color tenue del HUD y situar cada cadena en pantalla.
+- Hecho y medido:
+  - La app usa mezcla: en el dibujo del texto, GL_BLEND activo con
+    glBlendFunc(0x302=GL_SRC_ALPHA, 1=GL_ONE) (aditiva). El HLE no modelaba
+    ni GL_BLEND ni glBlendFunc: el rasterizador sobrescribía el destino.
+  - Implementado en el HLE el estado de mezcla (glEnable/glDisable(GL_BLEND),
+    glBlendFunc) y la mezcla por píxel en los dos rasterizadores (texturizado y
+    plano), con los factores GL habituales. Con mezcla activa se desactivan la
+    deduplicación de triángulos y la caché de spans, porque dibujar dos veces
+    ya no es idempotente.
+  - La sonda hud ahora guarda la ÚLTIMA aparición de cada cadena (antes la
+    primera, del fotograma previo a fijar la ortho) y su rectángulo en píxeles.
+  - Medido: "Accel:" base 5 -> x en [-447,-431], y en [100,108]; "Accel:---"
+    -> x en [-447,-431], y en [87,96]; "Manic Marble 3 Free - v1.3" base 140
+    -> x en [-447,-431], y en [-52,-44]. Las tres con vértice x=-8 pese a
+    tener bases 5 y 140: la base por cadena no llega a la geometría del VBO.
+    Todo el texto de FontPrint cae fuera de pantalla a la izquierda; el texto
+    visible en el framebuffer procede de otra ruta.
+  - Se retiró el mapeo de páginas del atlas: texturaDe ya envuelve con módulo
+    (v=1.3125 muestrea la fila 79, igual que 0.3125) y el mapeo mutaba
+    TexturaActiva vértice a vértice sin cambiar la salida.
+- Comando: `node /data/home/Develop/.tmp/ios-fisica/hud-estado.mjs` (CDP 9222, UI 8766)
+- Salida: `"Accel:": [5, -8, 0.625, 1.1875, ..., 350, 202, 1, 255, 255, 255, 0, 1, 770, 1, -447, 100, -431, 108]`; `"Manic Marble 3 Free - v1.3": [140, -8, 0.1875, 1.1875, ..., 350, -93, ..., -447, -52, -431, -44]`
+- Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok; `./scripts/build.sh js` ok; `node scripts/cdp-check.mjs` ok; `node scripts/cdp-web-check.mjs` ok con la misma trama 567405AB997D13CF.
+- Estado: ABIERTO. Siguiente vía concreta: aplicar la base de cada cadena a la
+  geometría (la ruta que posiciona el texto no pasa por el VBO medido) y ver
+  si la app dibuja el HUD en un FBO antes de componerlo.

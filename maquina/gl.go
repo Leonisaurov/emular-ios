@@ -333,7 +333,9 @@ func (e *EstadoHLE) trianguloZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy, cz, cw fl
 	// color es idempotente siempre que entre las dos copias no haya cambiado
 	// el color de dibujo (triGen lo registra). En el IPA de referencia la
 	// mitad de los triángulos de cada cuadro son copias exactas.
-	if e.triVistas != nil {
+	// Con mezcla activa dibujar dos veces el mismo triángulo no es idempotente,
+	// así que no se deduplica ni se reutilizan coberturas.
+	if e.triVistas != nil && !e.BlendActivo {
 		if gen, ok := e.triVistas[clave]; ok && gen == e.triGen {
 			return
 		}
@@ -341,14 +343,14 @@ func (e *EstadoHLE) trianguloZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy, cz, cw fl
 	}
 	// La misma geometría vuelve a aparecer en cada cuadro. Si ya se midió su
 	// cobertura, se reescriben esos píxeles sin volver a resolver aristas.
-	if e.triSpans != nil {
+	if e.triSpans != nil && !e.BlendActivo {
 		if spans, ok := e.triSpans[clave]; ok {
 			escribirSpans(e.Framebuffer, spans, c)
 			return
 		}
 	}
 	var spans []uint32
-	if e.triSpans != nil && e.spanPresupuesto > 0 {
+	if e.triSpans != nil && !e.BlendActivo && e.spanPresupuesto > 0 {
 		spans = make([]uint32, 0, 64)
 	}
 	// Rasterizado por spans: en cada fila se resuelven las tres ecuaciones
@@ -436,10 +438,7 @@ func (e *EstadoHLE) trianguloZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy, cz, cw fl
 			if spans != nil {
 				spans = append(spans, uint32(i))
 			}
-			if fb[i] != color[0] || fb[i+1] != color[1] ||
-				fb[i+2] != color[2] || fb[i+3] != color[3] {
-				fb[i], fb[i+1], fb[i+2], fb[i+3] = color[0], color[1], color[2], color[3]
-			}
+			e.mezclarPixel(fb[i:i+4], color)
 		}
 	}
 	if len(spans) > 0 && e.triSpans != nil {
@@ -564,7 +563,10 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 				if e.HUDTextos == nil {
 					e.HUDTextos = map[string][]float32{}
 				}
-				if _, visto := e.HUDTextos[e.TextoActual]; !visto {
+				{
+					// Última aparición: se sobrescribe la anterior para que
+					// la sonda refleje la posición vigente, no la del primer
+					// fotograma (antes de fijar la ortho del HUD).
 					// Se guarda también la UV del primer vértice y el texel
 					// que devuelve el muestreo: distingue «el atlas es tenue»
 					// de «la UV cae en el borde de la celda del glifo».
@@ -596,6 +598,12 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 						registro = append(registro, 0)
 					}
 					registro = append(registro, float32(e.ColorActual[0]), float32(e.ColorActual[1]), float32(e.ColorActual[2]), float32(e.ColorActual[3]))
+					if e.BlendActivo {
+						registro = append(registro, 1)
+					} else {
+						registro = append(registro, 0)
+					}
+					registro = append(registro, float32(e.BlendSrc), float32(e.BlendDst))
 					e.HUDTextos[e.TextoActual] = registro
 				}
 			}
@@ -634,22 +642,36 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 			var u, v float32
 			if conTextura {
 				u, v = leerUV(uvVBO, e.TexCoordPtr, primero+i, strideUV, e.TexCoordTipo, memoria)
-				// Atlas de la fuente partido en páginas 256×256: la V global
-				// lleva la fila completa (v=1.3125 = fila 21), así que la
-				// página es floor(v) y la V local el resto. Medido con la
-				// sonda hud: página 2 con v−1 da alfa 255, la forzada alfa 1.
-				if e.TexCoordBuffer == e.FuenteVBO && e.FuenteVBO != 0 && v >= 1 {
-					pagina := uint32(v)
-					v -= float32(pagina)
-					if len(e.Texturas[e.FuenteTextura+pagina]) > 0 {
-						e.TexturaActiva = e.FuenteTextura + pagina
-					}
-				}
 			}
 			verts = append(verts, [2]float32{x, y})
 			uvs = append(uvs, [2]float32{u, v})
 			zs = append(zs, wz)
 			ws = append(ws, ww)
+		}
+	}
+	// Rectángulo en píxeles del texto dibujado: se pasa cada vértice por el
+	// mismo mapeo NDC->píxel del rasterizador y se anexa a la entrada de la
+	// sonda hud como [minX, minY, maxX, maxY] para situar cada cadena.
+	if e.TextoActual != "" && e.TexCoordBuffer == e.FuenteVBO && e.FuenteVBO != 0 && len(verts) > 0 {
+		if reg, visto := e.HUDTextos[e.TextoActual]; visto && len(reg) < 32 {
+			px0, py0 := e.pixNDC(verts[0][0], verts[0][1])
+			minPX, maxPX, minPY, maxPY := px0, px0, py0, py0
+			for _, v := range verts[1:] {
+				px, py := e.pixNDC(v[0], v[1])
+				if px < minPX {
+					minPX = px
+				}
+				if px > maxPX {
+					maxPX = px
+				}
+				if py < minPY {
+					minPY = py
+				}
+				if py > maxPY {
+					maxPY = py
+				}
+			}
+			e.HUDTextos[e.TextoActual] = append(reg, float32(minPX), float32(minPY), float32(maxPX), float32(maxPY))
 		}
 	}
 	e.vertsCuadro, e.uvsCuadro, e.zsCuadro, e.wsCuadro = verts, uvs, zs, ws
@@ -897,15 +919,6 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 		var u, v float32
 		if conTextura {
 			u, v = leerUV(uvDatos, e.TexCoordPtr, indice, strideUV, e.TexCoordTipo, memoria)
-			// Mismo mapeo de páginas que glDrawArrays: la V global lleva la
-			// fila del atlas (ver comentario allí).
-			if e.TexCoordBuffer == e.FuenteVBO && e.FuenteVBO != 0 && v >= 1 {
-				pagina := uint32(v)
-				v -= float32(pagina)
-				if len(e.Texturas[e.FuenteTextura+pagina]) > 0 {
-					e.TexturaActiva = e.FuenteTextura + pagina
-				}
-			}
 		}
 		verts = append(verts, [2]float32{wx, wy})
 		uvs = append(uvs, [2]float32{u, v})
@@ -1133,6 +1146,67 @@ func (e *EstadoHLE) guardarTextura(ancho, alto, formato, pixeles uint32, memoria
 	e.TexturaAlto[e.TexturaActiva] = alto
 }
 
+// factorMezcla evalúa un factor de glBlendFunc para un canal.
+func factorMezcla(enum uint32, src, dst [4]uint8, canal int) float32 {
+	s := float32(src[canal]) / 255
+	d := float32(dst[canal]) / 255
+	sa := float32(src[3]) / 255
+	da := float32(dst[3]) / 255
+	switch enum {
+	case 0x0: // GL_ZERO
+		return 0
+	case 0x1: // GL_ONE
+		return 1
+	case 0x300: // GL_SRC_COLOR
+		return s
+	case 0x301: // GL_ONE_MINUS_SRC_COLOR
+		return 1 - s
+	case 0x302: // GL_SRC_ALPHA
+		return sa
+	case 0x303: // GL_ONE_MINUS_SRC_ALPHA
+		return 1 - sa
+	case 0x304: // GL_DST_ALPHA
+		return da
+	case 0x305: // GL_ONE_MINUS_DST_ALPHA
+		return 1 - da
+	case 0x306: // GL_DST_COLOR
+		return d
+	case 0x307: // GL_ONE_MINUS_DST_COLOR
+		return 1 - d
+	case 0x308: // GL_SRC_ALPHA_SATURATE
+		if canal == 3 {
+			return 1
+		}
+		if sa < 1-da {
+			return sa
+		}
+		return 1 - da
+	}
+	return 0
+}
+
+// mezclarPixel escribe src en dst aplicando la mezcla GL vigente.
+func (e *EstadoHLE) mezclarPixel(dst []byte, src [4]uint8) {
+	if !e.BlendActivo {
+		dst[0], dst[1], dst[2], dst[3] = src[0], src[1], src[2], src[3]
+		return
+	}
+	var d [4]uint8
+	copy(d[:], dst[:4])
+	for k := 0; k < 4; k++ {
+		fs := factorMezcla(e.BlendSrc, src, d, k)
+		fd := factorMezcla(e.BlendDst, src, d, k)
+		v := float32(src[k])*fs + float32(d[k])*fd
+		if v < 0 {
+			v = 0
+		}
+		if v > 255 {
+			v = 255
+		}
+		dst[k] = uint8(v + 0.5)
+	}
+}
+
 // texturaDe muestrea la textura activa con repetición y filtro bilineal, el
 // estado que deja la app con glTexParameteri.
 func (e *EstadoHLE) texturaDe(u, v float32) ([4]uint8, bool) {
@@ -1262,7 +1336,7 @@ func (e *EstadoHLE) trianguloTexturizadoZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy
 				return
 			}
 			i := baseFila + px*4
-			fb[i], fb[i+1], fb[i+2], fb[i+3] = c[0], c[1], c[2], c[3]
+			e.mezclarPixel(fb[i:i+4], c)
 		}
 	}
 }

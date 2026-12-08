@@ -24,6 +24,9 @@ type EstadoHLE struct {
 	CullActivo            bool                 // GL_CULL_FACE
 	CaraFrontal           uint32               // 0x900=CCW, 0x901=CW
 	CullModo              uint32               // 0x404=FRONT, 0x405=BACK, 0x408=FRONT_AND_BACK
+	BlendActivo           bool                 // GL_BLEND
+	BlendSrc              uint32               // glBlendFunc: factor fuente (GL_ONE por defecto)
+	BlendDst              uint32               // glBlendFunc: factor destino (GL_ZERO por defecto)
 	TextoBaseX            float32              // base del string actual
 	TextoActual           string               // última cadena formateada para FontPrint
 	HUDTextos             map[string][]float32 // texto del HUD 2D -> [base, x, u, v, r, g, b, a] (diagnóstico de la UI)
@@ -218,6 +221,8 @@ func nuevoEstadoHLE() EstadoHLE {
 		DepthTest:         true,
 		CaraFrontal:       0x900,
 		CullModo:          0x405,
+		BlendSrc:          1, // GL_ONE
+		BlendDst:          0, // GL_ZERO
 		Proyeccion:        matrizIdentidad(),
 		Ancho:             320,
 		Alto:              480,

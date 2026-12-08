@@ -1443,6 +1443,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 					m.HLE.glClearColor(m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3])
 				case "_glColor4f":
 					m.HLE.glColor(m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3])
+				case "_glBlendFunc":
+					m.HLE.BlendSrc = m.Registros.R[0]
+					m.HLE.BlendDst = m.Registros.R[1]
 				case "_glClear":
 					m.HLE.glClear(m.Registros.R[0])
 				case "_glViewport":
@@ -1601,6 +1604,10 @@ func (m *Maquina) Llamar(simbolo string) error {
 				case "_glEnable", "_glDisable":
 					if m.Registros.R[0] == 0xB44 {
 						m.HLE.CullActivo = simbolo == "_glEnable"
+					}
+					// GL_BLEND decide si el rasterizador mezcla con el destino.
+					if m.Registros.R[0] == 0xBE2 {
+						m.HLE.BlendActivo = simbolo == "_glEnable"
 					}
 					// GL_DEPTH_TEST separa el pase 3D del pase 2D del HUD.
 					if m.Registros.R[0] == 0x0B71 {

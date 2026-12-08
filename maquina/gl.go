@@ -483,13 +483,23 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 				strideUV = e.TexCoordSize * 4
 			}
 			var uvs []float32
+			var pares [4][2]float32
 			for k := uint32(0); k < 4; k++ {
 				u, v := leerUV(uvBuf, e.TexCoordPtr, primero+k, strideUV, e.TexCoordTipo, memoria)
+				pares[k] = [2]float32{u, v}
 				uvs = append(uvs, u, v)
 				if texel, okTexel := e.texturaDe(u, v); okTexel {
 					uvs = append(uvs, float32(texel[0]), float32(texel[1]),
 						float32(texel[2]), float32(texel[3]))
 				}
+			}
+			// Centro del quad: las esquinas de la celda son fondo; el centro
+			// sí cae sobre el trazo del glifo.
+			uc := (pares[0][0] + pares[1][0] + pares[2][0] + pares[3][0]) / 4
+			vc := (pares[0][1] + pares[1][1] + pares[2][1] + pares[3][1]) / 4
+			if texel, okTexel := e.texturaDe(uc, vc); okTexel {
+				uvs = append(uvs, uc, vc, float32(texel[0]), float32(texel[1]),
+					float32(texel[2]), float32(texel[3]))
 			}
 			fmt.Fprintf(os.Stderr, "D2 modo=%d primero=%d count=%d vbo=%d len=%d vptr=0x%X vsize=%d vstride=%d traslacion=%v mv=%v proy=%v verts=%v uvs=%v\n",
 				modo, primero, count, e.VBOActual, len(vbo),
@@ -1162,6 +1172,15 @@ func (e *EstadoHLE) guardarTextura(ancho, alto, formato, pixeles uint32, memoria
 	e.Texturas[e.TexturaActiva] = rgba
 	e.TexturaAncho[e.TexturaActiva] = ancho
 	e.TexturaAlto[e.TexturaActiva] = alto
+	// Volcado opcional del atlas a disco para analizarlo fuera del emulador.
+	if dir := os.Getenv("IOS_DUMP_TEX_FILE"); dir != "" {
+		if err := os.MkdirAll(dir, 0o755); err == nil {
+			ruta := fmt.Sprintf("%s/tex-%d-%dx%d.rgba", dir, e.TexturaActiva, ancho, alto)
+			if err := os.WriteFile(ruta, rgba, 0o644); err == nil {
+				fmt.Fprintf(os.Stderr, "TEXDUMP id=0x%X %dx%d -> %s\n", e.TexturaActiva, ancho, alto, ruta)
+			}
+		}
+	}
 }
 
 // factorMezcla evalúa un factor de glBlendFunc para un canal.

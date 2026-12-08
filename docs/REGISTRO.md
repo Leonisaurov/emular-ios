@@ -16006,3 +16006,25 @@
 - Verificación: `go vet ./maquina` ok.
 - Estado: ABIERTO. Siguiente vía: muestrear el centro del quad del glifo y/o
   volcar el atlas 512x256 a disco desde el arnés para analizar la celda entera.
+
+### 2026-12-10 09:00: el atlas del iPad es blanco sobre negro con alfa opaco; el texto no es tenue por un fallo
+- Objetivo: determinar el color real del trazo del glifo iPad y el origen del
+  aspecto tenue.
+- Hecho y medido:
+  - Centro del quad (muestreo bilineal del emulador): (127,127,127,255). 127 es
+    la media de una frontera 0/255 (tx=428.5), no un color plano.
+  - Volcado del atlas a disco con IOS_DUMP_TEX_FILE (tex-1-512x256.rgba) y
+    análisis: R tiene 7 valores distintos, máximo 255 (255 en 5831 px,
+    0 en 117588, intermedios 116/72/191/156 = antialiasing); A es 255 en todos
+    los píxeles.
+  - Celda del primer glifo (x 418..440, y 44..66): R máximo 255, A máximo 255,
+    R medio 19.1: trazos blancos sobre fondo negro.
+  - Con mezcla aditiva (GL_SRC_ALPHA, GL_ONE) y alfa opaco, el texto sale blanco
+    fino antialiasado: el aspecto tenue es grosor de trazo y tamaño, no textura
+    ni color erróneos.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_DEBUG_GL=1 IOS_DUMP_TEX_FILE=/data/home/Develop/.tmp/ios-fisica/atlas-ipad ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `uvs=[..., 0.8378906 1.2148438 127 127 127 255]`; `R: max=255 distintos=7`; `A: max=255 distintos=1`; `R mas frecuentes: [(0, 117588), (255, 5831), (116, 2015), (72, 1917), (191, 1681), (156, 1606)]`; `celda x 418..440 y 44..66`; `celda R max=255 A max=255 R medio=19.1`.
+- Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok.
+- Estado: HECHO el diagnóstico del color del HUD iPad: la textura y la mezcla
+  son correctas y no procede corrección en esa ruta. Queda abierto el resto
+  (cdp-hud-check, control fiel, reloj por defecto, botones de menú).

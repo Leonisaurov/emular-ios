@@ -17611,3 +17611,28 @@
   completa dentro del nivel (no sólo el vector de error) o la ruta del menú
   SIO2 de selección de nivel; la entrada a level1 con inclinación no es
   alcanzable sin superar la pendiente.
+
+### 2026-12-13 13:00: El MENU SIO2 es el menú de pausa, no un selector de nivel
+- Objetivo: explorar la ruta de selección de nivel del menú (7 botones del
+  widget MENU) para entrar a level1 sin vencer la pendiente.
+- Hecho y medido:
+  - A 15M los globales del menú están a 0 (`_menu_WIDGET`, `_menu_button1..7`).
+  - Tras `quitlevelclick:` (despachado en el paso 20507847) se crean
+    `menu_WIDGET=0x400590`, `menu_MATERIAL`, `menu_IMAGE`, pero
+    `_menu_button1..7` siguen a 0 y un watch de `_menu_button1` (0x8FF18) no ve
+    ninguna escritura en 30M pasos.
+  - Las acciones del delegate son de pausa/menú: `closemenu:`,
+    `quitlevelclick:`, `restartlevelclick:`, `howtoplay:`, `hidemenu`,
+    `clicktogglemusic:`, `toggletouchpadclick:`, `toggledifficultyclick:`; no
+    hay ninguna de selección de nivel.
+  - El propio texto del juego lo dice: «Select a level by rolling through one
+    of the doors (rotating cylinders). Begin with Level 1 - marked with
+    'Start.'».
+- Conclusión: la única vía de entrada a un nivel es la puerta del hub; el menú
+  no selecciona niveles. El frente del «botón de inicio» queda cerrado como
+  mal planteado, y con él la vía «menú SIO2» propuesta para entrar a level1.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1
+  IOS_WELCOME=1 IOS_ACCIONES="20000000:quitlevelclick:" IOS_DUMP_MENU=25000000
+  ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 26000000`.
+- Estado: HECHO (aclarado). La vía que queda es controlar la bola hasta la
+  puerta.

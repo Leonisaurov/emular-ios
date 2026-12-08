@@ -1407,25 +1407,34 @@ func (e *EstadoHLE) trianguloTexturizadoZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy
 			}
 			tx := (l0*ua+l1*ub+l2*uc)*anchoF - 0.5
 			ty := (l0*va+l1*vb+l2*vc)*altoF - 0.5
-			ix := int(math.Floor(float64(tx)))
-			iy := int(math.Floor(float64(ty)))
+			// Floor sin math.Floor: en wasm la llamada a la libm es cara y el
+			// truncado hacia cero sólo difiere para negativos no enteros.
+			ix := int(tx)
+			if tx < 0 && tx != float32(ix) {
+				ix--
+			}
+			iy := int(ty)
+			if ty < 0 && ty != float32(iy) {
+				iy--
+			}
 			ffx := tx - float32(ix)
 			ffy := ty - float32(iy)
+			ufx, ufy := 1-ffx, 1-ffy
 			x0 := ix % ancho
 			if x0 < 0 {
 				x0 += ancho
 			}
-			x1 := (ix + 1) % ancho
-			if x1 < 0 {
-				x1 += ancho
+			x1 := x0 + 1
+			if x1 == ancho {
+				x1 = 0
 			}
 			y0 := iy % alto
 			if y0 < 0 {
 				y0 += alto
 			}
-			y1 := (iy + 1) % alto
-			if y1 < 0 {
-				y1 += alto
+			y1 := y0 + 1
+			if y1 == alto {
+				y1 = 0
 			}
 			f00 := (y0*ancho + x0) * 4
 			f10 := (y0*ancho + x1) * 4
@@ -1433,9 +1442,9 @@ func (e *EstadoHLE) trianguloTexturizadoZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy
 			f11 := (y1*ancho + x1) * 4
 			var c [4]uint8
 			for k := 0; k < 4; k++ {
-				a := float32(datos[f00+k])*(1-ffx) + float32(datos[f10+k])*ffx
-				b := float32(datos[f01+k])*(1-ffx) + float32(datos[f11+k])*ffx
-				c[k] = uint8(a*(1-ffy) + b*ffy)
+				a := float32(datos[f00+k])*ufx + float32(datos[f10+k])*ffx
+				b := float32(datos[f01+k])*ufx + float32(datos[f11+k])*ffx
+				c[k] = uint8(a*ufy + b*ffy)
 			}
 			i := baseFila + px*4
 			e.mezclarPixel(fb[i:i+4], c)

@@ -17483,3 +17483,35 @@
   web/ipa-ref/mm3freeipad.ipa 80000000`.
 - Estado: HECHO (aclarado). Siguiente vía: con el reloj por cuadros, llevar la
   bola a la puerta de level1 (y=37) con el piloto.
+
+### 2026-12-13 09:00: Rasterizador sin math.Floor (bit a bit idéntico, ~5 % nativo); caché de decodificación sin ganancia
+- Objetivo: optimizar el intérprete/HLE, que domina los 3,2M pasos/s del navegador.
+- Perfil por líneas (100M pasos, IPA iPad): lo más caliente ahora es el
+  rasterizador (gl.go:1436-1441, muestreo bilineal; mezclarPixel 1235-1243) y
+  el intérprete queda difuso (cache 173, Thumb 163, avanzarDesde 1095,
+  esThumb32 93; ninguno pasa del 2 %).
+- Hecho 1: en `trianguloTexturizadoZ` se sustituye `math.Floor(float64(x))` por
+  truncado + corrección de negativos (en wasm la libm es cara), se calculan una
+  vez `1-fx`/`1-fy` y el envolvente usa `x0+1` con recorte en vez de un segundo
+  módulo.
+- Verificación de equivalencia: 20M pasos, `framebuffer pixeles=57941
+  trama=0xAAC203B22ECEFCC1` idéntico antes y después.
+- Medido (A/B interleado, 100M pasos, tiempo de usuario): antes
+  `8.31/8.39/8.12` (mediana 8.31) → después `8.19/7.89/7.78` (mediana 7.89):
+  ~5 %.
+- Hecho 2: se probó la caché de decodificación con 64k entradas en vez de 16k:
+  `7.60/7.51/7.50` → `7.47/7.30/7.59` (sin ganancia medible); se revierte para
+  no gastar memoria.
+- Hecho 3 (entrada real, reloj por cuadros): con el reloj fiel la partida avanza
+  en tiempo de dispositivo y la bola tarda miles de millones de pasos en
+  cruzar el hub: con 1.500M pasos y el piloto la distancia mínima a la puerta de
+  level1 fue 74,2 (x dentro de ±43 en 255 chequeos, y en 82) y 0x6C02A sigue a
+  0. La entrada real a level1 exige acercarse 10-15x más en pasos.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1
+  IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_AUTOGUIA=3.0 IOS_AUTOGUIA_OBJETIVO="137,37"
+  IOS_COUNT_PC=0x6BF9A,0x6BFB0,0x6C02A,0x6C050 IOS_COUNT_CADA=50000000
+  IOS_WATCH_ADDR=0x8FF00 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa
+  1500000000`.
+- Estado: HECHO el 5 % y documentada la barrera del reloj fiel. Siguiente vía:
+  la entrada real requiere o acelerar el intérprete ~10x (recompilación, D5)
+  o un reloj intermedio (`IOS_RELOJ_MS`), que es una decisión de fidelidad.

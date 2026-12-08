@@ -16576,3 +16576,25 @@
 - Estado: ABIERTO. Siguiente vía: instrumentar los sitios de llamada de
   level_end_check dentro de level_handler, o invocarlo con la posición real para
   validar el camino del mensaje.
+
+### 2026-12-11 12:00: 6 sitios BL a level_end_check; invocarlo con la posición real no crea alerta
+- Objetivo: localizar la condición que bloquea level_end_check o validar su
+  camino con la posición real.
+- Hecho y medido:
+  - Volcado del código de level_handler (0x6CEBC, 0x1000 bytes) y decodificación
+    propia de BL Thumb: 6 sitios de llamada a level_end_check (0x6CC44):
+    0x6D420, 0x6D648, 0x6D776, 0x6D8F0, 0x6DA66 y 0x6DD5E.
+  - Invocación nativa con IOS_LLAMADA en el paso 243M con la posición real de la
+    bola (129.434204,-77.14772): `LLAMADA dir=0x6CC44 r0=0x43016F28
+    r1=0xC29A4BA2 paso=243000000`. No apareció ninguna línea ALERTA (el HLE no
+    registró alerta creada) y la posición de la bola en ese paso coincide con la
+    corrida anterior (determinismo).
+- Conclusión: level_end_check no basta con (x,y) de la bola para mostrar el
+  mensaje: depende de más estado del juego (probablemente el contacto con el
+  agujero o el tiempo de nivel). No es un fallo del HLE de mensajes.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_AUTOGUIA=0.5 IOS_LLAMADA="243000000:6CC44:43016F28:C29A4BA2" IOS_VER_ALERTA=1 IOS_DUMP_META=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 300000000`
+- Salida: `LLAMADA dir=0x6CC44 r0=0x43016F28 r1=0xC29A4BA2 paso=243000000`; `AUTOGUIA paso=243000000 pos=129.4342041015625,-77.14772033691406,7.2206830978393555 dist=8.210213321136093 ...`; sin ALERTA.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: desensamblar level_end_check (0x6CC44) para
+  entender sus argumentos y condiciones, o instrumentar cuál de los 6 sitios BL
+  se alcanza con la bola dentro del agujero (z/contacto).

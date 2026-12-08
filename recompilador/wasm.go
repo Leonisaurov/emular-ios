@@ -23,6 +23,10 @@ const (
 	opI32Store  = 0x36
 	opI32Const  = 0x41
 	opI32Eqz    = 0x45
+	opI32Eq     = 0x46
+	opI32Ne     = 0x47
+	opI32LtU    = 0x49
+	opI32GeU    = 0x4F
 	opI32Add    = 0x6A
 	opI32Sub    = 0x6B
 	opI32And    = 0x71
@@ -34,12 +38,16 @@ const (
 	opI32Not    = 0x67
 )
 
-// Los registros r0..r7 y la bandera Z son globales de wasm (índices 0..8): los
-// locales de wasm son por función y una llamada BL comparte registros entre
-// funciones.
+// Los registros r0..r7 y las banderas N/Z/C/V más un temporal son globales de
+// wasm (índices 0..12): los locales de wasm son por función y una llamada BL
+// comparte registros entre funciones.
 const (
-	globalBanderaZ = 8
-	maxRegistro    = 7
+	globalZ    = 8
+	globalN    = 9
+	globalC    = 10
+	globalV    = 11
+	globalTemp = 12
+	maxRegistro = 7
 )
 
 func uleb(valor uint32) []byte {
@@ -95,10 +103,11 @@ func recompilableRegistro(r uint8) error {
 }
 
 // CompilarA32 genera un módulo WASM con una función `run` sin argumentos y
-// una memoria exportada. Los registros A32 r0..r7 y la bandera Z son globales
-// i32 compartidos; cada rutina (la principal y las alcanzadas por BL) es una
-// función wasm. Soporta bucles hacia atrás, una rama condicional hacia
-// adelante por rutina y llamadas BL directas, además de
+// una memoria exportada. Los registros A32 r0..r7 y las banderas N/Z/C/V son
+// globales i32 compartidos; cada rutina (la principal y las alcanzadas por BL)
+// es una función wasm. Soporta bucles hacia atrás, una rama condicional hacia
+// adelante por rutina, códigos de condición ARM completos sobre las banderas
+// modeladas y llamadas BL directas, además de
 // MOV/MVN/ADD/SUB/lógicas/CMP/LDR/STR.
 func CompilarA32(palabras []uint32) ([]byte, error) {
 	dec := &cpu.Decodificador{}
@@ -201,47 +210,96 @@ func CompilarA32(palabras []uint32) ([]byte, error) {
 	for fi := range rutinas {
 		r := rutinas[fi]
 		var codigo []byte
-		codigo = append(codigo, 0x00) // sin locales: registros en globals
+		codigo = append(codigo, 0x00) // sin locales: registros y banderas en globals
+
+		fuente := func(instr *cpu.Instruccion) error {
+			if instr.Tipo == cpu.OperandoInmediato {
+				codigo = append(codigo, opI32Const)
+				codigo = append(codigo, sleb(int32(instr.Inmediato))...)
+				return nil
+			}
+			if err := recompilableRegistro(instr.Rm); err != nil {
+				return err
+			}
+			codigo = append(codigo, opGlobalGet, instr.Rm)
+			if instr.Tipo == cpu.OperandoRegistroDesplazado && instr.Inmediato != 0 {
+				codigo = append(codigo, opI32Const)
+				codigo = append(codigo, sleb(int32(instr.Inmediato))...)
+				switch instr.Turno {
+				case cpu.DesplazamientoLSL:
+					codigo = append(codigo, opI32Shl)
+				case cpu.DesplazamientoLSR:
+					codigo = append(codigo, opI32ShrU)
+				case cpu.DesplazamientoASR:
+					codigo = append(codigo, opI32ShrS)
+				default:
+					return fmt.Errorf("rotación ROR no soportada en la recompilación")
+				}
+			}
+			return nil
+		}
+		// guardarNZ deja Z y N del valor del global dado.
+		guardarNZ := func(reg uint8) {
+			codigo = append(codigo, opGlobalGet, reg, opI32Eqz, opGlobalSet, globalZ)
+			codigo = append(codigo, opGlobalGet, reg, opI32Const, 0x1F, opI32ShrU, opGlobalSet, globalN)
+		}
+		// emitirCondicion deja en la pila 1 si se cumple el código ARM.
+		emitirCondicion := func(cond uint8) error {
+			switch cond {
+			case 0x0: // EQ
+				codigo = append(codigo, opGlobalGet, globalZ)
+			case 0x1: // NE
+				codigo = append(codigo, opGlobalGet, globalZ, opI32Eqz)
+			case 0x2: // CS/HS
+				codigo = append(codigo, opGlobalGet, globalC)
+			case 0x3: // CC/LO
+				codigo = append(codigo, opGlobalGet, globalC, opI32Eqz)
+			case 0x4: // MI
+				codigo = append(codigo, opGlobalGet, globalN)
+			case 0x5: // PL
+				codigo = append(codigo, opGlobalGet, globalN, opI32Eqz)
+			case 0x6: // VS
+				codigo = append(codigo, opGlobalGet, globalV)
+			case 0x7: // VC
+				codigo = append(codigo, opGlobalGet, globalV, opI32Eqz)
+			case 0x8: // HI
+				codigo = append(codigo, opGlobalGet, globalC, opGlobalGet, globalZ, opI32Eqz, opI32And)
+			case 0x9: // LS
+				codigo = append(codigo, opGlobalGet, globalC, opI32Eqz, opGlobalGet, globalZ, opI32Or)
+			case 0xA: // GE
+				codigo = append(codigo, opGlobalGet, globalN, opGlobalGet, globalV, opI32Eq)
+			case 0xB: // LT
+				codigo = append(codigo, opGlobalGet, globalN, opGlobalGet, globalV, opI32Ne)
+			case 0xC: // GT
+				codigo = append(codigo, opGlobalGet, globalZ, opI32Eqz,
+					opGlobalGet, globalN, opGlobalGet, globalV, opI32Eq, opI32And)
+			case 0xD: // LE
+				codigo = append(codigo, opGlobalGet, globalZ,
+					opGlobalGet, globalN, opGlobalGet, globalV, opI32Ne, opI32Or)
+			case 0xE: // AL
+				codigo = append(codigo, opI32Const, 0x01)
+			default:
+				return fmt.Errorf("condición 0x%X no soportada", cond)
+			}
+			return nil
+		}
 
 		emitir := func(instr *cpu.Instruccion, indice int) error {
 			if instr.Condicion != 0xE && instr.Operacion != cpu.OperacionB {
 				return fmt.Errorf("ejecución condicional (cond 0x%X) no soportada", instr.Condicion)
-			}
-			fuente := func() error {
-				if instr.Tipo == cpu.OperandoInmediato {
-					codigo = append(codigo, opI32Const)
-					codigo = append(codigo, sleb(int32(instr.Inmediato))...)
-					return nil
-				}
-				if err := recompilableRegistro(instr.Rm); err != nil {
-					return err
-				}
-				codigo = append(codigo, opGlobalGet, instr.Rm)
-				if instr.Tipo == cpu.OperandoRegistroDesplazado && instr.Inmediato != 0 {
-					codigo = append(codigo, opI32Const)
-					codigo = append(codigo, sleb(int32(instr.Inmediato))...)
-					switch instr.Turno {
-					case cpu.DesplazamientoLSL:
-						codigo = append(codigo, opI32Shl)
-					case cpu.DesplazamientoLSR:
-						codigo = append(codigo, opI32ShrU)
-					case cpu.DesplazamientoASR:
-						codigo = append(codigo, opI32ShrS)
-					default:
-						return fmt.Errorf("rotación ROR no soportada en la recompilación")
-					}
-				}
-				return nil
 			}
 			switch instr.Operacion {
 			case cpu.OperacionMOV:
 				if err := recompilableRegistro(instr.Rd); err != nil {
 					return err
 				}
-				if err := fuente(); err != nil {
+				if err := fuente(instr); err != nil {
 					return err
 				}
 				codigo = append(codigo, opGlobalSet, instr.Rd)
+				if instr.ActualizarFlags {
+					guardarNZ(instr.Rd)
+				}
 			case cpu.OperacionADD, cpu.OperacionSUB:
 				if err := recompilableRegistro(instr.Rd); err != nil {
 					return err
@@ -250,7 +308,7 @@ func CompilarA32(palabras []uint32) ([]byte, error) {
 					return err
 				}
 				codigo = append(codigo, opGlobalGet, instr.Rn)
-				if err := fuente(); err != nil {
+				if err := fuente(instr); err != nil {
 					return err
 				}
 				if instr.Operacion == cpu.OperacionADD {
@@ -260,18 +318,59 @@ func CompilarA32(palabras []uint32) ([]byte, error) {
 				}
 				codigo = append(codigo, opGlobalSet, instr.Rd)
 				if instr.ActualizarFlags {
-					// Sólo se modela Z: basta para BEQ/BNE.
-					codigo = append(codigo, opGlobalGet, instr.Rd, opI32Eqz, opGlobalSet, globalBanderaZ)
+					guardarNZ(instr.Rd)
+					if instr.Operacion == cpu.OperacionADD {
+						// C = resultado < a (acarreo sin signo).
+						codigo = append(codigo, opGlobalGet, instr.Rd, opGlobalGet, instr.Rn,
+							opI32LtU, opGlobalSet, globalC)
+						// V = ((a ^ res) & (b ^ res)) >> 31.
+						codigo = append(codigo, opGlobalGet, instr.Rn, opGlobalGet, instr.Rd, opI32Xor)
+						if err := fuente(instr); err != nil {
+							return err
+						}
+						codigo = append(codigo, opGlobalGet, instr.Rd, opI32Xor, opI32And,
+							opI32Const, 0x1F, opI32ShrU, opGlobalSet, globalV)
+					} else {
+						// C = a >= b (sin préstamo).
+						codigo = append(codigo, opGlobalGet, instr.Rn)
+						if err := fuente(instr); err != nil {
+							return err
+						}
+						codigo = append(codigo, opI32GeU, opGlobalSet, globalC)
+						// V = ((a ^ b) & (a ^ res)) >> 31.
+						codigo = append(codigo, opGlobalGet, instr.Rn)
+						if err := fuente(instr); err != nil {
+							return err
+						}
+						codigo = append(codigo, opI32Xor, opGlobalGet, instr.Rn,
+							opGlobalGet, instr.Rd, opI32Xor, opI32And,
+							opI32Const, 0x1F, opI32ShrU, opGlobalSet, globalV)
+					}
 				}
 			case cpu.OperacionCMP:
 				if err := recompilableRegistro(instr.Rn); err != nil {
 					return err
 				}
 				codigo = append(codigo, opGlobalGet, instr.Rn)
-				if err := fuente(); err != nil {
+				if err := fuente(instr); err != nil {
 					return err
 				}
-				codigo = append(codigo, opI32Sub, opI32Eqz, opGlobalSet, globalBanderaZ)
+				codigo = append(codigo, opI32Sub, opGlobalSet, globalTemp)
+				guardarNZ(globalTemp)
+				// C = a >= b.
+				codigo = append(codigo, opGlobalGet, instr.Rn)
+				if err := fuente(instr); err != nil {
+					return err
+				}
+				codigo = append(codigo, opI32GeU, opGlobalSet, globalC)
+				// V = ((a ^ b) & (a ^ res)) >> 31.
+				codigo = append(codigo, opGlobalGet, instr.Rn)
+				if err := fuente(instr); err != nil {
+					return err
+				}
+				codigo = append(codigo, opI32Xor, opGlobalGet, instr.Rn,
+					opGlobalGet, globalTemp, opI32Xor, opI32And,
+					opI32Const, 0x1F, opI32ShrU, opGlobalSet, globalV)
 			case cpu.OperacionAND, cpu.OperacionORR, cpu.OperacionEOR, cpu.OperacionBIC:
 				if err := recompilableRegistro(instr.Rd); err != nil {
 					return err
@@ -280,7 +379,7 @@ func CompilarA32(palabras []uint32) ([]byte, error) {
 					return err
 				}
 				codigo = append(codigo, opGlobalGet, instr.Rn)
-				if err := fuente(); err != nil {
+				if err := fuente(instr); err != nil {
 					return err
 				}
 				if instr.Operacion == cpu.OperacionBIC {
@@ -296,6 +395,9 @@ func CompilarA32(palabras []uint32) ([]byte, error) {
 					}
 				}
 				codigo = append(codigo, opGlobalSet, instr.Rd)
+				if instr.ActualizarFlags {
+					return fmt.Errorf("banderas de operaciones lógicas no soportadas")
+				}
 			case cpu.OperacionMVN:
 				if err := recompilableRegistro(instr.Rm); err != nil {
 					return err
@@ -304,6 +406,9 @@ func CompilarA32(palabras []uint32) ([]byte, error) {
 					return err
 				}
 				codigo = append(codigo, opGlobalGet, instr.Rm, opI32Not, opGlobalSet, instr.Rd)
+				if instr.ActualizarFlags {
+					guardarNZ(instr.Rd)
+				}
 			case cpu.OperacionLDR:
 				if instr.EscribirBase || instr.PostIndexado || instr.PorRegistro || instr.OffsetRegistro {
 					return fmt.Errorf("forma de LDR no soportada")
@@ -346,16 +451,10 @@ func CompilarA32(palabras []uint32) ([]byte, error) {
 				if indice != bucleFin {
 					return fmt.Errorf("rama no soportada")
 				}
-				switch instr.Condicion {
-				case 0xE: // B
-					codigo = append(codigo, opBr, 0x00)
-				case 0x0: // BEQ
-					codigo = append(codigo, opGlobalGet, globalBanderaZ, opBrIf, 0x00)
-				case 0x1: // BNE
-					codigo = append(codigo, opGlobalGet, globalBanderaZ, opI32Eqz, opBrIf, 0x00)
-				default:
-					return fmt.Errorf("condición 0x%X no soportada", instr.Condicion)
+				if err := emitirCondicion(instr.Condicion); err != nil {
+					return err
 				}
+				codigo = append(codigo, opBrIf, 0x00)
 			default:
 				return fmt.Errorf("operación %d no recompilable", instr.Operacion)
 			}
@@ -366,15 +465,10 @@ func CompilarA32(palabras []uint32) ([]byte, error) {
 		emitirRango = func(desde, hasta int) error {
 			for k := desde; k < hasta; k++ {
 				if k == ramaIni {
-					// if (!cond) { cuerpo } end: la rama original salta el
-					// cuerpo cuando su condición se cumple.
-					switch instrs[k].Condicion {
-					case 0x0: // BEQ: cuerpo si Z == 0
-						codigo = append(codigo, opGlobalGet, globalBanderaZ, opI32Eqz)
-					case 0x1: // BNE: cuerpo si Z != 0
-						codigo = append(codigo, opGlobalGet, globalBanderaZ)
-					default:
-						return fmt.Errorf("condición 0x%X no soportada", instrs[k].Condicion)
+					// if (condición invertida) { cuerpo } end: la rama original
+					// salta el cuerpo cuando su condición se cumple.
+					if err := emitirCondicion(instrs[k].Condicion ^ 1); err != nil {
+						return err
 					}
 					codigo = append(codigo, opIf, 0x40)
 					if err := emitirRango(k+1, ramaFin); err != nil {
@@ -423,9 +517,9 @@ func CompilarA32(palabras []uint32) ([]byte, error) {
 	}
 	modulo = append(modulo, seccion(3, tipos)...)
 	modulo = append(modulo, seccion(5, []byte{0x01, 0x00, 0x01})...)
-	// Nueve globales i32 mutables (r0..r7 y Z), inicializadas a cero.
-	globales := []byte{0x09}
-	for k := 0; k < 9; k++ {
+	// Trece globales i32 mutables (r0..r7, N/Z/C/V y un temporal) a cero.
+	globales := []byte{0x0D}
+	for k := 0; k < 13; k++ {
 		globales = append(globales, 0x7F, 0x01, 0x41, 0x00, 0x0B)
 	}
 	modulo = append(modulo, seccion(6, globales)...)

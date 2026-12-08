@@ -7,7 +7,7 @@
   "segments": [
     {
       "addr": "0x8000",
-      "data": "011ca0e3023ca0e30020a0e30a5ca0e3000091e5040000eb041081e2013053e2faffff1a002085e51eff2fe1002082e01eff2fe1"
+      "data": "011ca0e3023ca0e30020a0e30a5ca0e3000091e5050000eb041081e2013053e2010053e3f9ffffaa002085e51eff2fe1002082e01eff2fe1"
     },
     {
       "addr": "0x0100",

@@ -17896,3 +17896,24 @@
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: HECHO (descartado como canal de dirección). El único canal de
   dirección real sigue siendo la inclinación.
+
+### 2026-12-14 03:00: Banderas N/Z/C/V completas en el recompilador y BGE verificado en ejecución
+- Objetivo: ampliar el recompilador con el modelo completo de banderas y ramas
+  por código de condición, y medirlo.
+- Hecho: se modelan N, Z, C y V para ADD/SUB/CMP (C por acarreo/préstamo sin
+  signo, V por la fórmula estándar), con los catorce códigos de condición ARM
+  (EQ/NE/CS/CC/MI/PL/VS/VC/HI/LS/GE/LT/GT/LE) emitidos como expresiones i32.
+  Los registros y banderas viven en 13 globales de wasm.
+- Verificado en ejecución (engine-check): el bucle de 512 iteraciones usa
+  `SUBS/CMP/BGE` y una subrutina `BL`: las dos rutas dan `512`;
+  `interpreterBucleMs=2414.75` frente a `compiladoBucleMs=1.42` (~1700x).
+- Verificado en Go: `TestCompilarBanderasA32` (bloque BGE compilado) y el resto
+  de tests del paquete ok.
+- Lectura para D5: el subconjunto ya cubre banderas y condiciones completas,
+  pero la cobertura medida del IPA sigue siendo 4 % con racha media 0,04: el
+  cuello no es el modelo de banderas sino el ISA que usa el juego (VFP, SVC,
+  IT, cargas/escrituras con writeback, llamadas indirectas).
+- Verificación: `go test -p 1 ./...` ok; `engine-check` ok=true;
+  `cdp-web-check` ok=true con trama `567405AB997D13CF`.
+- Comando: `node scripts/engine-check.mjs`.
+- Estado: HECHO.

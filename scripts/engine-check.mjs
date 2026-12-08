@@ -293,7 +293,7 @@ const jit = await evaluar(`(async () => {
 
   // Bucle representativo: suma un arreglo de 64 palabras con LDR/ADD/SUBS/BNE.
   // El mismo programa se ejecuta recompilado y por el intérprete del motor.
-  const programaBucle = '011ca0e3023ca0e30020a0e30a5ca0e3000091e5040000eb041081e2013053e2faffff1a002085e51eff2fe1002082e01eff2fe1';
+  const programaBucle = '011ca0e3023ca0e30020a0e30a5ca0e3000091e5050000eb041081e2013053e2010053e3f9ffffaa002085e51eff2fe1002082e01eff2fe1';
   const b64Bucle = window.NucleoMotor.recompilar(programaBucle);
   if (typeof b64Bucle !== 'string' || b64Bucle.startsWith('error:')) {
     return { error: String(b64Bucle) };

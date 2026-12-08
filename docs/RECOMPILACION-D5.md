@@ -9,15 +9,17 @@
 `recompilador/wasm.go` traduce A32 `MOV` (inmediato o registro desplazado),
 `ADD`, `SUB`, `AND`, `ORR`, `EOR`, `BIC`, `MVN`, `CMP`, `LDR` y `STR` de palabra,
 `BL`/`BX LR` (cada rutina destino es una función wasm), más un único bucle
-hacia atrás (`B`, `BEQ`, `BNE` con la bandera Z) y una única rama condicional
-hacia adelante (`BEQ`/`BNE` if sin else) por rutina, a un módulo WebAssembly
-con:
+hacia atrás, una única rama condicional hacia adelante (`if` sin else) por
+rutina, con las banderas N/Z/C/V modeladas y todos los códigos de condición
+ARM (`BEQ/BNE/BCS/BCC/BMI/BPL/BVS/BVC/BHI/BLS/BGE/BLT/BGT/BLE`), a un módulo
+WebAssembly con:
 
 - una memoria exportada de una página (64 KiB);
 - una función exportada `run` sin argumentos (la rutina principal);
-- r0..r7 y la bandera Z como **globales** i32 mutables compartidos entre
-  funciones (los locales de wasm son por función), con `i32.add`, `i32.sub`,
-  `i32.eqz`, `i32.and`, `i32.or`, `i32.xor`, `i32.not`, desplazamientos,
+- r0..r7 y las banderas N/Z/C/V más un temporal como **globales** i32 mutables
+  compartidos entre funciones (los locales de wasm son por función), con
+  `i32.add`, `i32.sub`, `i32.eqz`, `i32.eq`, `i32.ne`, `i32.lt_u`, `i32.ge_u`,
+  `i32.and`, `i32.or`, `i32.xor`, `i32.not`, desplazamientos,
   `i32.load`/`i32.store`, `loop`, `if`, `br`/`br_if`, `call` y `return`.
 
 El codificador LEB128 y las secciones (tipo, función, memoria, exportación y
@@ -42,28 +44,28 @@ node scripts/engine-check.mjs
 ```
 
 Salida literal (fase JIT; el bucle de 512 iteraciones llama por BL a una
-subrutina):
+subrutina y sale con BGE sobre N/V):
 
 ```json
 "jit": {
   "valorCompilado": "0x107",
-  "interpreterMs": 625.36,
-  "compiladoMs": 0.01,
+  "interpreterMs": 799,
+  "compiladoMs": 0.02,
   "valorBucle": 512,
   "valorBucleInterp": 512,
-  "interpreterBucleMs": 1814.07,
-  "compiladoBucleMs": 0.92
+  "interpreterBucleMs": 2414.75,
+  "compiladoBucleMs": 1.42
 }
 ```
 
 1000 ejecuciones por ruta, mismo hardware y mismos programas. El programa
 pequeño (5 instrucciones) y el bucle (512 iteraciones sobre 512 palabras con
-`LDR/BL/ADD/SUBS/BNE`, subrutina con `BX LR`, demo
+`LDR/BL/ADD/SUBS/CMP/BGE`, subrutina con `BX LR`, demo
 `web/demos/jit-bucle.json`) dan el mismo resultado observable en las dos rutas
 (`0x107` y `512`). La comparación es de extremo a extremo: incluye el coste de
 las llamadas JS↔Go y el reinicio de la máquina en la ruta interpretada, que es
 precisamente el coste que la recompilación elimina. En el bucle con llamada la
-diferencia es ~2000x.
+diferencia es ~1700x.
 
 ## Límite
 

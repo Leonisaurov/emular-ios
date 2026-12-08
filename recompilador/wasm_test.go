@@ -107,6 +107,26 @@ func TestCompilarRamaAdelanteA32(t *testing.T) {
 	}
 }
 
+// TestCompilarBanderasA32 compila un bucle que usa BGE (N == V) sobre las
+// banderas modeladas N/Z/C/V.
+func TestCompilarBanderasA32(t *testing.T) {
+	programa := []uint32{
+		0xE3A01005, // MOV r1, #5
+		0xE3A02000, // MOV r2, #0
+		0xE0822001, // ADD r2, r2, r1
+		0xE2511001, // SUBS r1, r1, #1
+		0xE3510002, // CMP r1, #2
+		0xAAFFFFFA, // BGE -5
+	}
+	modulo, err := CompilarA32(programa)
+	if err != nil {
+		t.Fatalf("CompilarA32 banderas: %v", err)
+	}
+	if !bytes.Contains(modulo, []byte{opBrIf}) {
+		t.Fatal("el módulo no contiene la rama condicional")
+	}
+}
+
 // TestCompilarLlamadaA32 compila una llamada BL a una subrutina que termina en
 // BX LR: el banco de registros es compartido (globals de wasm).
 func TestCompilarLlamadaA32(t *testing.T) {

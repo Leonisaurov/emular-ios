@@ -16966,3 +16966,21 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: medir la respuesta tilt->z para añadir un término
   que mantenga la bola en el plano superior, o localizar la rampa que sube.
+
+### 2026-12-12 10:00: la inclinación sostenida no sube la bola de plano (z≈7 igual que la base)
+- Objetivo: medir la respuesta tilt->z para mantener la bola en el plano z≈12.
+- Hecho y medido: IOS_ACEL=2.0,0 sostenido con BXT cada 5M:
+  - 20M: (6.7501297,-4.0749984,6.890626)
+  - 25M: (84.337105,-5.3092113,7.250859)
+  - 30M: (123.39852,15.04993,7.0598884)
+  - 35M: (111.489265,34.30895,7.140422)
+  Base sin inclinación (0,0): 20M z=7.0186505; 25M z=6.136814.
+- Lectura: z no responde a la inclinación en el piso inferior: se queda en ~7. El plano
+  superior (z≈12-13) sólo existe al arranque (16M: z=13.344); la bola cae pronto
+  al inferior y no vuelve. Los saltos de z vistos en la UI viva con ±9,8 son otra
+  dinámica (lanzamiento), no una subida controlada.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=2.0,0 IOS_BOLA_TRACE=5000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 40000000`
+- Salida: `paso=20000000 loc=6.7501297,-4.0749984,6.890626`; `paso=35000000 loc=111.489265,34.30895,7.140422`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: atacar la ventana del plano superior justo tras el
+  respawn (los primeros ~4M pasos), donde la bola sí está a z≈13.

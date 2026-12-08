@@ -17776,3 +17776,26 @@
 - Comando: `node scripts/engine-check.mjs`;
   `IOS_MUESTREO_RECOMP=1000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 100000000`.
 - Estado: HECHO.
+
+### 2026-12-13 21:00: Thumb pad: se activa (uso=1) pero no produce vector con toques en centro ni esquinas
+- Objetivo: probar el thumb pad como canal de entrada alternativo para llevar
+  la bola a la puerta de level1.
+- Hecho: con `IOS_TOUCHPAD=1` (NSUserDefaults `use_thumb_pad=1`; el arnés
+  confirma `uso=1`) y toques en `(100,100)`, `(900,100)`, `(100,700)`,
+  `(900,700)`, `(512,384)` y `(512,700)` con began+moved cada 500k pasos,
+  `padx`/`pady` (0x90184/0x90188) quedan a **0** en todos los casos.
+  `templateScreenTap` sí se ejecuta (65 veces en 40M) y
+  `templateScreenTouchMove` (0x6E384) es sólo un envoltorio de
+  `templateScreenTap(0,2)`.
+- Lectura: el vector del pad se calcula dentro de `templateScreenTap`, pero la
+  región/estado que lo activa no se identificó; sin vector el pad no es canal
+  de entrada utilizable. `IOS_THUMBPAD=1` escribe otro global (0xAFFE0) y no
+  activa `_use_thumb_pad` (0x8FF10), que es lo que consulta el juego.
+- Verificación: `go test -p 1 ./...` ok.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1
+  IOS_WELCOME=1 IOS_TOUCHPAD=1 IOS_TOUCH="512,384" IOS_TOUCH_BEGAN=1
+  IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=500000 IOS_BOLA_TRACE=2000000
+  ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 22000000`.
+- Estado: ABIERTO (canal no utilizable por ahora). Siguiente vía: identificar
+  la región del pad en `templateScreenTap`, o pasar a superinstrucciones
+  medidas A/B en el intérprete.

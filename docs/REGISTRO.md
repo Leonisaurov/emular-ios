@@ -17653,3 +17653,18 @@
 - Comando: `node /data/home/Develop/.tmp/ios-tools/medir-web.mjs`.
 - Estado: HECHO. La siguiente ganancia grande exige cambiar el modelo de
   ejecución (recompilación, D5) o reducir el trabajo por cuadro del juego.
+
+### 2026-12-13 15:00: Cargas de 32 bits por texel: idéntico pero sin ganancia
+- Objetivo: reducir el trabajo por píxel del muestreo bilineal.
+- Hecho: en el bucle del triángulo se leen los cuatro texeles con un acceso
+  uint32 y se extrae cada canal con desplazamientos, manteniendo la aritmética
+  float (resultado idéntico).
+- Medido: framebuffer idéntico (`0xAAC203B22ECEFCC1` a 20M); A/B a 100M pasos,
+  mediana `7.55` antes → `7.60` después. Sin ganancia (los accesos de 8 bits ya
+  eran aciertos de L1); se revierte.
+- Lectura: el coste del rasterizador está repartido entre muestreo, mezcla y Z
+  por píxel cubierto, sin una línea dominante que admita un recorte grande.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1
+  IOS_WELCOME=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa
+  100000000`.
+- Estado: HECHO (descartado).

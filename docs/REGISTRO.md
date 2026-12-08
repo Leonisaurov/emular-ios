@@ -2,6 +2,20 @@
 
 ## Estado actual
 
+- **Vigente 2026-12-13 04:00** (resumen; detalle en las entradas finales):
+  - Ciclo completo de nivel verificado en la build iPad: la puerta del hub
+    (`door_handler` 0x6BF50) dispara con |bola−puerta| ≤ 12 en x,y, carga
+    `level1` (`loadnextlevel`), la meta de `level1` crea la `UIAlertView`
+    («Nice Work - You Beat the Level») y «No Thanks.» devuelve al hub.
+  - `CuerpoBola` ya no devuelve la bola del nivel anterior tras un cambio de
+    nivel (caché validada contra la lista del nivel); el giroscopio aplica el
+    par al cuerpo correcto.
+  - El frente heredado «dBoxBox2 / la bola atraviesa el suelo» está resuelto
+    desde la corrección de VMLS/VNMLS (contacto verificado el 2026-12-07).
+  - Siguiente frente: la velocidad de la bola en `level1`
+    (`pow(1.3, ms_por_cuadro)` con el reloj sin inicializar) y la entrada real
+    a las puertas con el piloto 2D.
+
 - **Objetivo vigente**: terminar el IPA objetivo
   **`web/ipa-ref/mm3freeipad.ipa`** sobre el emulador, con render legible y
   entrada jugable, sin inyectar estado que simule comportamiento. El IPA v1.3
@@ -17274,3 +17288,42 @@
 - Estado: ABIERTO. Siguiente vía: inspeccionar el render del widget MENU
   (sio2WidgetRender) para saber si se dibuja y con qué rect, o descartar la ruta
   del menú por inactiva en esta build.
+
+### 2026-12-13 04:00: Ciclo completo de nivel verificado: puerta del hub -> level1 -> meta -> alerta -> hub
+- Objetivo: comprobar si la puerta del hub cambia de nivel y si el fin de
+  nivel de level1 llega a la UIAlertView.
+- Hecho 1 (puerta): `door_handler` (0x6BF50) se llama 2 veces por cuadro desde
+  `level_handler` (0x6D260/0x6D27A) con `door_handler(x,y,"level1","...Level 1",...)`
+  y `(...,"level2",...)`. Usa la posición de la bola
+  (`[[Sphere003+0x10C]]`→vec3) y compara con la puerta en dos ventanas: ±43
+  (aproximación) y ±12 (entrada). Escribiendo el vec3 de posición de la bola
+  (0x404500; escritura de diagnóstico, paso 15.861.100) a (137,37), la ventana de
+  ±12 se cumple: `_after_sparkle=2` en 0x6C052 y en el cuadro siguiente
+  `level_handler` ejecuta `loadnextlevel`: `loadlevel`(0x6E5B8)=1,
+  `loadnextlevel`(0x6E77C)=1 y `_currentlevel` pasa de "level0" a "level1" en el
+  paso 17.262.347.
+- Hecho 2 (meta y alerta): en level1 se llama `level_end_check` (0x6CC44) con
+  la meta (1082,-1332) y compara con la posición de la bola (globales
+  0x90038/0x9003C). Teletransportando la bola a la meta (paso 41M,
+  `proceedToTransform`): `ALERTACREADA paso=41103032` con título
+  "Nice Work - You Beat the Level", mensaje "Would you like to visit the App
+  Store to get more levels?\n" y botones "I want more!"/"No Thanks." (tag=8).
+- Hecho 3 (cierre del ciclo): clic en "No Thanks." (índice 1) →
+  `alertView:clickedButtonAtIndex:` (0x4F10) → `unpause` (0x6B948) y en el paso
+  46.137.901 `_currentlevel` vuelve a "level0" (`loadlevel` y `loadnextlevel`
+  otra vez).
+- Correcciones:
+  - `CuerpoBola` validaba la caché sólo por nombre; tras cargar otro nivel
+    devolvía la bola anterior (congelada) y el giroscopio aplicaba el par al
+    cuerpo viejo. Ahora exige que el objeto esté en la lista del nivel actual
+    (`objetoEnNivelActual`).
+  - El clic de alerta se despacha antes que los NSTimer (en UIKit la entrada
+    precede a los timers); antes `menu_handler` ganaba siempre el hueco y el
+    clic no se entregaba.
+  - Sondas: `ALERTA` muestra título/mensaje/botones con `TextoHLE` (NSString
+    real) y `tag`; `ALERTACREADA` incluye el texto.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ESCRIBE_PASO="15861100:404500:43090000;15861100:404504:42140000" IOS_TELEPORT="41000000:1082:-1332:10" IOS_ALERTA_CLICK="1:43000000:10000000" IOS_WATCH_ADDR=0x8FF00 IOS_COUNT_PC=0x4F11,0x6B948,0x6E5B8,0x6E77C,0x6E798 IOS_COUNT_CADA=5000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 60000000`
+- Salida: `WATCH paso=46137901 pc=0x6E6E6 ... dir=0x8FF00 de=0x71728 a=0x75B44`; `CONTEO pc=0x6B948 cada=5000000 v8=1`; `ALERTA ... tag=8 titulo="Nice Work - You Beat the Level" mensaje="Would you like to visit the App Store to get more levels?\n"`.
+- Verificación: `go test -p 1 ./...` ok en todos los paquetes.
+- Estado: HECHO. Siguiente vía: velocidad/reloj de la bola en level1
+  (`pow(1.3, ms_por_cuadro)`) y entrada real a las puertas con el piloto 2D.

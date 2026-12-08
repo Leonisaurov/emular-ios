@@ -2902,21 +2902,11 @@ func main() {
 	}
 	if verAlerta {
 		if a := m.HLE.Alerta; a != nil {
-			leerTexto := func(dir uint32) string {
-				var b []byte
-				for k := uint32(0); k < 64; k++ {
-					c := m.Memoria.Leer8(dir + k)
-					if c == 0 {
-						break
-					}
-					b = append(b, c)
-				}
-				return string(b)
-			}
-			fmt.Printf("ALERTA obj=0x%X delegado=0x%X visible=%v botones=%d\n",
-				a.Objeto, a.Delegado, a.Visible, len(a.Titulos))
+			fmt.Printf("ALERTA obj=0x%X delegado=0x%X visible=%v botones=%d tag=%d titulo=%q mensaje=%q\n",
+				a.Objeto, a.Delegado, a.Visible, len(a.Titulos), m.HLE.Tags[a.Objeto],
+				m.TextoHLE(a.Titulo), m.TextoHLE(a.Mensaje))
 			for k, t := range a.Titulos {
-				fmt.Printf("ALERTA boton[%d]=%q\n", k, leerTexto(t))
+				fmt.Printf("ALERTA boton[%d]=%q\n", k, m.TextoHLE(t))
 			}
 		}
 	}

@@ -798,8 +798,10 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 			m.HLE.Alerta = alerta
 			if os.Getenv("IOS_DUMP_ALERTA") != "" {
-				fmt.Fprintf(os.Stderr, "ALERTACREADA paso=%d obj=0x%X delegado=0x%X titulos=%d\n",
-					m.Pasos, objeto, alerta.Delegado, len(alerta.Titulos))
+				titulo, _ := m.hleTextoNSString(alerta.Titulo)
+				mensaje, _ := m.hleTextoNSString(alerta.Mensaje)
+				fmt.Fprintf(os.Stderr, "ALERTACREADA paso=%d obj=0x%X delegado=0x%X titulos=%d titulo=%q mensaje=%q\n",
+					m.Pasos, objeto, alerta.Delegado, len(alerta.Titulos), titulo, mensaje)
 			}
 			m.Registros.R[0] = objeto
 		case "show":
@@ -2238,6 +2240,18 @@ func (m *Maquina) DespacharEventoUI() bool {
 		// su epílogo de salida rompe su pila. menu_handler (0,2 s) gestiona
 		// el menú/bienvenida.
 		if m.Registros.R[15] >= m.Memoria.Tamano()-0x100 {
+			// El clic de una alerta es entrada del usuario (un toque en el
+			// botón), así que va antes que los temporizadores, igual que las
+			// fuentes de entrada preceden a los timers en el run loop de
+			// UIKit. Si no, un temporizador periódico (menu_handler) siempre
+			// gana el hueco y el clic nunca se entrega.
+			if m.alertaClicPend {
+				m.alertaClicPend = false
+				if err := m.DispararAlerta(m.alertaClicIndice); err == nil {
+					fmt.Printf("ALERTA despachada indice=%d paso=%d\n", m.alertaClicIndice, m.Pasos)
+					return true
+				}
+			}
 			if m.DespacharTemporizadoresApp() {
 				return true
 			}
@@ -2246,13 +2260,6 @@ func (m *Maquina) DespacharEventoUI() bool {
 				m.accionPend = ""
 				if err := m.DispararAccion(selector); err == nil {
 					fmt.Printf("ACCION despachada=%s paso=%d\n", selector, m.Pasos)
-					return true
-				}
-			}
-			if m.alertaClicPend {
-				m.alertaClicPend = false
-				if err := m.DispararAlerta(m.alertaClicIndice); err == nil {
-					fmt.Printf("ALERTA despachada indice=%d paso=%d\n", m.alertaClicIndice, m.Pasos)
 					return true
 				}
 			}
@@ -2574,4 +2581,14 @@ func (m *Maquina) hleTextoNSString(objeto uint32) (string, bool) {
 		b = append(b, m.Memoria.Leer8(chars+k))
 	}
 	return string(b), true
+}
+
+// TextoHLE devuelve el texto de un objeto de cadena modelado por el HLE
+// (NSString sintético o constante de la app). Es para sondas de diagnóstico:
+// leer esos punteros como cadenas C da el isa del objeto, no el texto.
+func (m *Maquina) TextoHLE(objeto uint32) string {
+	if texto, ok := m.hleTextoNSString(objeto); ok {
+		return texto
+	}
+	return ""
 }

@@ -2006,6 +2006,37 @@ func (m *Maquina) EsBuildIPad() bool {
 	return m.buildIPad()
 }
 
+// objetoEnNivelActual indica si el objeto pertenece a la lista del nivel
+// cargado ahora mismo. Sirve para invalidar la caché de la bola al cambiar de
+// nivel, donde el objeto anterior sigue en memoria pero ya no se simula.
+func (m *Maquina) objetoEnNivelActual(o uint32) bool {
+	if o == 0 || m.Memoria == nil {
+		return false
+	}
+	s := m.Memoria.Leer32(0xBDBD0)
+	if m.buildIPad() {
+		s = m.Memoria.Leer32(0x8FE8C)
+	}
+	if s == 0 {
+		return false
+	}
+	nivel := m.Memoria.Leer32(s + 0x1C0)
+	if nivel == 0 {
+		return false
+	}
+	n := m.Memoria.Leer32(nivel + 0x84)
+	lista := m.Memoria.Leer32(nivel + 0x88)
+	if lista == 0 || n == 0 || n > 4096 {
+		return false
+	}
+	for k := uint32(0); k < n; k++ {
+		if m.Memoria.Leer32(lista+k*4) == o {
+			return true
+		}
+	}
+	return false
+}
+
 // CuerpoBola localiza la bola del nivel actual. Las direcciones del heap no se
 // pueden fijar: cuántas imágenes decodifique la app cambia cuánta memoria
 // asigna antes de crear los objetos, y con ello todas las direcciones. La bola
@@ -2021,8 +2052,14 @@ func (m *Maquina) CuerpoBola() (objeto, loc, cuerpo uint32, ok bool) {
 	// La búsqueda se cachea: entre cuadros la lista del nivel se recoloca y
 	// una consulta de la UI puede caer en un instante sin lista válida. La
 	// dirección de la bola no cambia mientras dure el nivel.
+	//
+	// La caché se valida contra la lista del nivel actual: al cargar otro nivel
+	// el objeto antiguo sigue en memoria con su nombre y su transform, así que
+	// comprobar sólo el nombre devolvía la bola del nivel anterior (congelada)
+	// y el giroscopio aplicaba el par al cuerpo equivocado.
 	if m.bolaLoc != 0 && m.Memoria.Leer32(m.bolaObjeto+0x10C) != 0 &&
-		strings.Contains(m.leerCadena(m.bolaObjeto), "Sphere003") {
+		strings.Contains(m.leerCadena(m.bolaObjeto), "Sphere003") &&
+		m.objetoEnNivelActual(m.bolaObjeto) {
 		return m.bolaObjeto, m.bolaLoc, m.bolaCuerpo, true
 	}
 	s := m.Memoria.Leer32(0xBDBD0)

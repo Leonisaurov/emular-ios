@@ -15985,3 +15985,24 @@
 - Estado: HECHO el diagnóstico. Queda abierto el color tenue del texto (alpha del
   atlas/mezcla), con evidencia: el atlas 512x256 tiene alphaMedia=255 y la app
   mezcla con GL_SRC_ALPHA/GL_ONE.
+
+### 2026-12-10 08:00: UV reales de los glifos iPad y texel de sus esquinas
+- Objetivo: localizar el origen del color tenue muestreando las UV de los
+  glifos contra el atlas.
+- Hecho y medido (traza D2 ampliada con uv + texel RGBA por vértice):
+  - Glifo 1: UV (0.81640625,1.2578125), (0.859375,1.2578125),
+    (0.859375,1.171875), (0.81640625,1.171875) -> texel (0,0,0,255).
+  - Glifo 2 y 3: UV (0.30078125,1.4296875), (0.34375,1.4296875),
+    (0.34375,1.34375), (0.30078125,1.34375) -> texel (0,0,0,255).
+  - La V supera 1: el muestreo envuelve (texturaDe aplica módulo), así que la
+    celda real es v mod 1 (0.2578 y 0.4297).
+  - El primer dibujo 2D (id 0x12, 1024x1024) también muestrea (0,0,0,255) en
+    sus esquinas.
+- Lectura: las cuatro esquinas de una celda de glifo son fondo del atlas, así
+  que (0,0,0,255) no decide todavía el color del trazo; hace falta muestrear el
+  centro del quad o volcar el atlas completo.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_DEBUG_GL=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `D2 modo=6 primero=396 ... uvs=[0.30078125 1.4296875 0 0 0 255 0.34375 1.4296875 0 0 0 255 0.34375 1.34375 0 0 0 255 0.30078125 1.34375 0 0 0 255]`
+- Verificación: `go vet ./maquina` ok.
+- Estado: ABIERTO. Siguiente vía: muestrear el centro del quad del glifo y/o
+  volcar el atlas 512x256 a disco desde el arnés para analizar la celda entera.

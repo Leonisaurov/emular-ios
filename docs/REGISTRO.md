@@ -18164,3 +18164,19 @@
 - Verificación: `go test -p 1 ./...` ok; `cdp-web-check` ok=true con trama
   `567405AB997D13CF`.
 - Estado: HECHO.
+
+### 2026-12-14 16:00: Mezcla entera equivalente a la float (0 desacuerdos) pero sin ganancia medible
+- Objetivo: reducir el coste por píxel de la mezcla del rasterizador con
+  aritmética entera.
+- Hecho: se implementaron los caminos enteros `min(255,(n+127)/255)` para
+  `(GL_SRC_ALPHA, GL_ONE)` y `(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)` y un test
+  exhaustivo que los compara con la ruta float para los 256×256×256 valores de
+  canal, destino y alfa: **0 desacuerdos en ambos modos** (el primer intento
+  del modo ONE desbordaba a 256 y el test lo detectó: faltaba el recorte).
+- Medido A/B interleado a 200M pasos con la secuencia de level1:
+  `28.35/28.27` antes → `27.96/28.41` después (mediana 28,31 → 28,19, dentro
+  del ruido). Sin mejora medible: se revierte según la regla del proyecto,
+  conservando el registro de la equivalencia exacta.
+- Verificación: framebuffer a 20M idéntico (`0xAAC203B22ECEFCC1`) durante la
+  prueba; `go test -p 1 ./...` ok.
+- Estado: HECHO (descartado por no mejorar).

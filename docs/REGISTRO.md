@@ -15712,3 +15712,22 @@
 - Estado: ABIERTO. Siguiente vía: inyectar el toque de entrada en el arnés
   (IOS_TOUCH_DESDE ya existe) y repetir con IOS_DUMP_HUD para obtener las bases
   reales, o exponer TextoBaseX desde la UI web.
+
+### 2026-12-09 19:00: bases reales del HUD (5 y 141); la heurística lo desplazaba
+- Objetivo: capturar TextoBaseX real por cadena y decidir el desplazamiento del HUD.
+- Hecho:
+  - La instantánea del motor incluye `hud` (texto -> [base, x del vértice]),
+    leíble por CDP desde la UI.
+  - Medido en la UI: "Accel:" base=5 x=−8; "Accel:---" base=5 x=−8;
+    "Manic Marble 3 Free - v1.3" base=141.
+  - La heurística de gl.go restaba 140 a todo texto con base<50: "Accel:"
+    acababa en x≈−148, fuera de pantalla. Se elimina la heurística ±135/140
+    (la ortho ya deja cada bloque en su sitio; el check espera Accel en x<=75
+    y la versión en x>=140, justo las bases de la app).
+- Comando: `node /data/home/Develop/.tmp/ios-fisica/hud-estado.mjs` (CDP 9222, UI 8766)
+- Salida: `"hud": { "Accel:": [5, -8], "Accel:---": [5, -8], "Manic Marble 3 Free - v1.3": [141, ...] }`
+- Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok; build.sh js ok.
+- Estado: la POSICIÓN queda corregida. El check sigue en accion=0/version=3
+  porque el texto se compone a ~160 y el umbral del check es 180 (histograma ya
+  registrado: 1032 píxeles >120, sólo 5 >180). Siguiente vía: el color del HUD
+  (texturaDe / ColorActual) y el mensaje de fin de nivel (alerta −129).

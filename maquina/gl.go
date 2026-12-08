@@ -7,7 +7,6 @@ import (
 	"hash/fnv"
 	"math"
 	"os"
-	"strings"
 
 	"nucleo/core"
 )
@@ -556,24 +555,27 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 			continue
 		}
 		if e.TexCoordBuffer == e.FuenteVBO && e.FuenteVBO != 0 {
-			// La ortho compensa el espejo, pero deja los dos bloques del HUD
-			// encimados: la app pide "Accel:" en x=5 y la versión en x=141.
-			// Estas dos correcciones derivadas de esas bases los separan.
-			if os.Getenv("IOS_DUMP_HUD") != "" && i == 0 {
-				if e.hudTextos == nil {
-					e.hudTextos = map[string]bool{}
+			// La ortho ya deja los dos bloques del HUD en sus posiciones de
+			// pantalla: "Accel:" con base 5 y la versión con base 141. Las
+			// correcciones ±135/140 de antes movían "Accel:" a x≈−148
+			// (fuera de pantalla) y la versión al borde derecho; por eso el
+			// check contaba accion=0. Medido en la UI con la sonda hud.
+			if e.TextoActual != "" && (e.HUDTextos == nil || len(e.HUDTextos) < 32) {
+				if e.HUDTextos == nil {
+					e.HUDTextos = map[string][2]float32{}
 				}
-				if !e.hudTextos[e.TextoActual] {
-					e.hudTextos[e.TextoActual] = true
-					fmt.Fprintf(os.Stderr, "HUDFONT texto=%q base=%v xVertice=%v\n", e.TextoActual, e.TextoBaseX, x)
+				if _, visto := e.HUDTextos[e.TextoActual]; !visto {
+					e.HUDTextos[e.TextoActual] = [2]float32{e.TextoBaseX, x}
 				}
 			}
-			if strings.Contains(e.TextoActual, "Time") || strings.Contains(e.TextoActual, "Goal") {
-				x -= 85
-			} else if e.TextoBaseX < 50 {
-				x -= 140
-			} else {
-				x += 135
+			if os.Getenv("IOS_DUMP_HUD") != "" && i == 0 {
+				if e.hudVistos == nil {
+					e.hudVistos = map[string]bool{}
+				}
+				if !e.hudVistos[e.TextoActual] {
+					e.hudVistos[e.TextoActual] = true
+					fmt.Fprintf(os.Stderr, "HUDFONT texto=%q base=%v xVertice=%v\n", e.TextoActual, e.TextoBaseX, x)
+				}
 			}
 		}
 		if e.TexCoordBuffer == e.FuenteVBO && e.FuenteVBO != 0 {

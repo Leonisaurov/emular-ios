@@ -16047,3 +16047,26 @@
 - Verificación: `go test -p 1 ./maquina` ok.
 - Estado: ABIERTO. Siguiente vía: trazar el callback 0x4D84 con IOS_ACEL=9.8,0 y ver
   qué hace con x antes de escribir el global que lee sio2PhysicSetGravity.
+
+### 2026-12-10 11:00: la inclinación X llega al callback del acelerómetro pero no a m_gravity de la bola
+- Objetivo: seguir la X desde -[test_ipadAppDelegate accelerometer:didAccelerate:]
+  hasta la gravedad de la bola.
+- Hecho y medido:
+  - El callback entra en 0x4D85 (IMP con bit Thumb; trazar 0x4D84 no coincide).
+    Con IOS_ACEL=9.8,0, [acceleration x] devuelve el double 9.8
+    (r0=0xA0000000 r1=0x40239999 = 9.800000190734863).
+  - Watch de 0x141B50 (global que el callback escribe en 0x4DE2): 4 escrituras.
+    La primera en el paso 314604: de 0x0 a 0x407AE148 (=3,92 = 9,8·0,4).
+    Después -1,568, -4,86 y -6,84 en 15,17M/15,87M/16,57M.
+  - CORRECCIÓN de la entrada anterior: la gravedad (0,0,-40) trazada en los
+    pasos 313k era la inicial, ANTES del primer evento de acelerómetro
+    (314.563); no demuestra que la X se pierda en SIO2.
+  - BXT con IOS_ACEL=9.8,0 en 16M y 18M: m_gravity de la bola =
+    (0,0,-0.58839905). La X no llega a la bola; coincide con lo ya observado
+    (control con X/Y=0). El mundo pasa de (0,0,-40) a (0,0,-0.5884): hay otra
+    fuente que fija esa gravedad.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=9.8,0 IOS_WATCH_ADDR=0x141B50 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 17000000`; y `... IOS_BOLA_TRACE=2000000 ... 20000000`.
+- Salida: `WATCH paso=314604 pc=0x4DE6 escribio=0x4DE2 dir=0x141B50 de=0x0 a=0x407AE148 ...`; `grav=0,0,-0.58839905 uso=0 ...`.
+- Verificación: sin cambios de código este turno; `go test -p 1 ./maquina` ok en el turno anterior con el mismo árbol.
+- Estado: ABIERTO. Siguiente vía: identificar quién consume 0x141B50 y quién fija
+  m_gravity a (0,0,-0.5884), para ver dónde debería entrar la X.

@@ -16896,3 +16896,19 @@
 - Estado: ABIERTO. Siguiente vía: averiguar por qué la traza no coincide en 0x604D
   (p. ej. entrada por otra dirección del stub) y seguir el hit-test del menú en
   el handler de touchesBegan.
+
+### 2026-12-12 06:00: con amplitud 0,2 la bola llega a 9,58 de door1 y ni loadnextlevel ni level_end_check se ejecutan
+- Objetivo: repetir la medición del fin de nivel con otra dinámica del piloto.
+- Hecho y medido: IOS_AUTOGUIA=0.2, IOS_COUNT_PC=0x6E77C,0x6CC44,
+  IOS_COUNT_CADA=10000000, 300M pasos:
+  - CONTEO de 0x6E77C (loadnextlevel) y 0x6CC44 (level_end_check): sin ventanas.
+  - Distancia mínima 9,58 en 47M: pos=(141.2508544921875,-70.53424072265625,
+    7.346415042877197). door1 está en z=11.98: la bola pasa ~4,6 por debajo.
+- Conclusión: sumado a que level0 no contiene BL a level_end_check, entrar en el
+  agujero (si existe) exige alcanzar la z de la puerta; el piloto 2D no controla z.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_AUTOGUIA=0.2 IOS_COUNT_PC=0x6E77C,0x6CC44 IOS_COUNT_CADA=10000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 300000000`
+- Salida: `CONTEO pc=0x6E77C cada=10000000`; `CONTEO pc=0x6CC44 cada=10000000`; `AUTOGUIA paso=47000000 pos=141.2508544921875,-70.53424072265625,7.346415042877197 dist=9.581339635049307 acel=0.026245704,-0.19827043 theta=-1.9925914`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: analizar la geometría del nivel (altura del
+  suelo en door1) para saber si la bola puede alcanzar z=11.98 o si la puerta está
+  en un plano superior.

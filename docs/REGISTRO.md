@@ -16293,3 +16293,21 @@
 - Verificación: `go vet ./cmd/ipaejecutar` ok; `go build ./cmd/ipaejecutar` ok.
 - Estado: ABIERTO. Siguiente vía: trazar 0x6889C completo con un toque y localizar
   la comparación de coordenadas que selecciona el widget y la lista que recorre.
+
+### 2026-12-10 23:00: el template está en widget+0x44; sio2ResourceDispatchEvents sólo despacha al widget ya elegido
+- Objetivo: localizar la comparación de coordenadas que selecciona el widget.
+- Hecho y medido: traza completa de 0x6889C con el toque entregado a 16,6M.
+  - Entrada: r0=0x1419E0 (recurso), r1=0x141AD0 (widget), r2=1, r3=2
+    (tipo de evento), lr=0x6153.
+  - 0x688B6..0x688C6: conmutador por tipo de evento (compara r10 con 2, 3, 1).
+  - 0x688C8: `ldr r3,[r1,+0x44]` -> r3=0x6E111: EL TEMPLATE ESTÁ EN
+    widget+0x44. Después `blx r3` (0x688D0) lo llama con r0=widget, r1=2.
+- Corrección de la entrada anterior: sio2ResourceDispatchEvents NO hace el
+  hit-test. Recibe el widget ya seleccionado; la selección ocurre en el
+  llamador (retorno 0x6153), una zona sin símbolos (0x5E4C..0x68xxx no tiene
+  nombres en la tabla del binario).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACCIONES="16500000:toggletouchpadclick:" IOS_TOUCH="662,510" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_DESDE=16600000 IOS_TOUCH_NESTED=1 IOS_TRACE_PC=0x6889C IOS_TRACE_N=500 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 17000000`
+- Salida: `TRAZAPC 16600137 pc=0x688C8 op=0xB14B6C4B ldr r3, [r1, +0x44] r0=0x1419E0 r1=0x141AD0 r2=0x1 r3=0x2 r4=0x141AD0 r5=0x141AD0 r10=0x1 lr=0x6153 sp=0x412570C`; `TRAZAPC 16600138 pc=0x688CA op=0x4608B14B cbz r3, +0x12 ... r3=0x6E111`; `TRAZAPC 16600141 pc=0x688D0 op=0xE0054798 blx r3 ... r3=0x6E111`.
+- Verificación: sin cambios de código este turno; `go vet ./cmd/ipaejecutar` ok en el turno anterior.
+- Estado: ABIERTO. Siguiente vía: trazar el llamador 0x6152 (sin símbolo) en el
+  toque para localizar la selección del widget por coordenadas.

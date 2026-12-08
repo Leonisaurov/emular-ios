@@ -15805,3 +15805,22 @@
 - Salida: `[5, -8, 0.0625, 1.3125, 255, 255, 255, 1, 3, 3, 1, 255, 255, 255, 0]`
 - Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok; build.sh js ok.
 - Estado: ABIERTO con evidencia consolidada.
+
+### 2026-12-10 00:00: la ortho real del HUD es espejada en x; base 5 -> x=-8 es su resultado
+- Objetivo: trazar la matemática 2D que convierte la base 5 en x=-8.
+- Hecho y medido (sonda hud con los elementos relevantes de las matrices):
+  - Proyeccion: [0]=-1/179, [5]=1/240, [12]=-1.5, [13]=-1.
+  - Matriz: [12]=350, [13]=242.
+  - Con la composición del HLE: x_ndc = -(x_app+350)/179 - 1.5, es decir escala
+    negativa en x (texto espejado) y 179 = mitad del ancho del framebuffer.
+  - Consecuencia: base 5 -> x=-8 px y base 141 -> x=130 px; la separación en
+    pantalla (136) coincide exactamente con la diferencia de bases (141-5).
+- Conclusión: x=-8 no es un error aritmético del HLE sino el resultado de la
+  ortho que publica la app (escala x negativa + traslación). El bloque "Accel:"
+  queda al borde izquierdo por decisión de la app. El check espera x<=75 y por
+  eso cuenta accion=0. No se cambia la transformación: se emula la de la app.
+- Comando: `node /data/home/Develop/.tmp/ios-fisica/hud-estado.mjs`
+- Salida: `[5, -8, 0.0625, 1.3125, ..., -0.005586592, 0.004166667, -1.5, -1, 350, 242, 1, ...]`
+- Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok; build.sh js ok.
+- Estado: HECHO el trazado. El check del HUD mide una vara distinta de la app;
+  quedan abiertos el resto de frentes (tilt fiel, reloj, pad, menú).

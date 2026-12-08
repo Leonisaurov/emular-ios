@@ -586,6 +586,10 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 					}
 					e.TexturaActiva = e.FuenteTextura
 					registro = append(registro, float32(e.TexCoordBuffer), float32(e.FuenteVBO))
+					// Matrices que producen la x: se registran para poder
+					// reconstruir el mapeo base 5 -> x de pantalla.
+					registro = append(registro, e.Proyeccion[0], e.Proyeccion[5],
+						e.Proyeccion[12], e.Proyeccion[13], e.Matriz[12], e.Matriz[13])
 					if conTextura {
 						registro = append(registro, 1)
 					} else {

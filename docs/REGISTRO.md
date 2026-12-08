@@ -16787,3 +16787,20 @@
 - Verificación: `go vet ./cmd/ipaejecutar` ok; reconstruida la sonda tras revertir.
 - Estado: ABIERTO. Siguiente vía: el bloqueo real es el diseño de level0 (sin BL) y el
   menú; sin una de esas dos rutas el mensaje no puede aparecer.
+
+### 2026-12-12 00:00: dos structs de template en el contexto SIO2 (0x141960 y 0x141B10)
+- Objetivo: localizar el objeto de template del widget MENU buscando punteros a
+  callbacks en el contexto SIO2.
+- Hecho y medido: volcado de 0x141800..0x141C00 y búsqueda de punteros Thumb a
+  código (bit 0 puesto, destino 0x40000..0x8FFFF):
+  - 0x141960: 0x6B255; 0x141964: 0x6B1FD; 0x141968: 0x6B0D9; 0x14196C: 0x6B0D1.
+  - 0x141B10: 0x6FC0D; 0x141B14: 0x6E111 (templateScreenTap);
+    0x141B18: 0x6E385 (templateScreenTouchMove); 0x141B1C: 0x6B4E1.
+- Lectura: el struct de 0x141B10 es el del widget de toque (lo confirma
+  0x6E111). El de 0x141960 contiene callbacks de la zona sio2Widget
+  (0x6B0D1..0x6B255) y es el candidato al template del MENU.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_MEM_TRACE=141800:A00:1000000 IOS_MEM_DESDE=1000000 IOS_MEM_HASTA=1000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 2000000`
+- Salida: `0x141960: 0x6B255`, `0x141964: 0x6B1FD`, `0x141968: 0x6B0D9`, `0x14196C: 0x6B0D1`, `0x141B14: 0x6E111`, `0x141B18: 0x6E385`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: watch de LECTURAS de 0x141964 durante un toque
+  para ver quién lo consume y con qué widget, y así atribuir el struct del MENU.

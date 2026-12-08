@@ -15824,3 +15824,24 @@
 - Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok; build.sh js ok.
 - Estado: HECHO el trazado. El check del HUD mide una vara distinta de la app;
   quedan abiertos el resto de frentes (tilt fiel, reloj, pad, menú).
+
+### 2026-12-10 01:00: rectángulo visible del pad confirmado con el volcado del widget
+- Objetivo: confirmar la posición visible del HUD del pad en vez de inferirla.
+- Hecho y medido:
+  - La sonda pad de la instantánea viva a 13.080.362 pasos: uso, x, y y la matriz
+    son basura sin inicializar (p.ej. uso=3813867524, x=-8.79e22). Dos lecturas
+    seguidas dan exactamente pasos=13080362: la UI viva está congelada en el
+    menú esperando un toque de menú, no en partida; el pad aún no existe.
+  - En el arnés con thumb-pad encendido (16,5M) el volcado WIDGET es
+    determinista en 16M y 17M:
+    obj=0x3F4950; +0x70/+0x74=0x43000000 (=128,128) media extensión;
+    P=0x400560; P+0 -> V0=(163,470,0,0) idéntico antes y después del toque
+    (luego es la posición del widget, no la del dedo); P+8 -> Q=(-128,-128,1,0).
+  - Rectángulo visible en coordenadas de vista: x en [35,291], y en [342,598],
+    centro (163,470) y radio de control 110. El centro medido empíricamente en
+    la UI viva, (470,163), coincide con (163,470) salvo el orden de ejes que usa
+    la app: posición CONFIRMADA.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACCIONES="16500000:toggletouchpadclick:" IOS_TOUCH="128,896" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_DESDE=16600000 IOS_TOUCH_NESTED=1 IOS_DUMP_WIDGET=1 IOS_BOLA_TRACE=1000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 18000000`
+- Salida: `WIDGET paso=17000000 obj=0x3F4950 ... +70=43000000 +74=43000000 +78=3F800000 ... P=0x400560 ... V0=0x400A20(163,470,0,0) ... V8=0x400FC0(-128,-128,1,0) ...`; `PAD uso=1 x=0 y=0 vela=0 turn=0 touchWidget=0x3F4950`.
+- Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok (`ok nucleo/maquina 0.026s`); `./scripts/build.sh js` ok; dos lecturas por CDP de la UI viva.
+- Estado: HECHO. Siguiente frente: control con reloj fiel (X/Y=0 con w_xy~0).

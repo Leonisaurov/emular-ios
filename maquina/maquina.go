@@ -367,6 +367,28 @@ func (m *Maquina) comprobarCanarios() {
 	}
 }
 
+// PadWidget es el volcado del estado del thumb-pad y de la tabla de widgets
+// SIO2, equivalente a las sondas PAD/WIDGET/WIDGETS7 del arnés.
+type PadWidget struct {
+	Objeto  uint32       `json:"objeto,omitempty"`
+	P       uint32       `json:"p,omitempty"`
+	Q       uint32       `json:"q,omitempty"`
+	QV      [4]float32   `json:"qv,omitempty"`
+	Uso     uint32       `json:"uso"`
+	X       float32      `json:"x"`
+	Y       float32      `json:"y"`
+	Vela    float32      `json:"vela"`
+	Turn    float32      `json:"turn"`
+	Widgets []WidgetSIO2 `json:"widgets,omitempty"`
+}
+
+// WidgetSIO2 es una entrada de la tabla de widgets de pantalla con los campos
+// que el arnés vuelca en WIDGETS7.
+type WidgetSIO2 struct {
+	W      uint32    `json:"w"`
+	Campos [8]uint32 `json:"campos"` // +20 +24 +28 +2C +30 +40 +70 +74
+}
+
 // Instantanea es la serialización canónica del estado observable.
 type Instantanea struct {
 	Estado        string                  `json:"estado"`
@@ -382,6 +404,7 @@ type Instantanea struct {
 	Desensamblado string                  `json:"desensamblado"`
 	Simbolos      map[string]string       `json:"simbolos"`
 	HUD           map[string][]float32    `json:"hud,omitempty"`
+	Pad           *PadWidget              `json:"pad,omitempty"`
 	Eventos       []core.Evento           `json:"eventos"`
 	SVCs          []uint32                `json:"svcs"`
 	Mensajes      []string                `json:"mensajes"`
@@ -1792,6 +1815,44 @@ func (m *Maquina) Instantanea() Instantanea {
 		snap.Pixeles = m.HLE.Pixeles
 	}
 	snap.Toques = m.ToquesEntregados
+	if m.Memoria != nil && m.Memoria.Tamano() > 0x901A8 {
+		// Estado del thumb-pad y tabla de widgets SIO2: mismos datos que las
+		// sondas PAD/WIDGET/WIDGETS7 del arnés, expuestos para confirmar el
+		// rectángulo visible del pad desde la UI.
+		fl := func(dir uint32) float32 { return math.Float32frombits(m.Memoria.Leer32(dir)) }
+		pad := &PadWidget{
+			Uso:  m.Memoria.Leer32(0x8FF10),
+			X:    fl(0x90184),
+			Y:    fl(0x90188),
+			Vela: fl(0x9018C),
+			Turn: fl(0x90190),
+		}
+		plausible := func(d uint32) bool { return d >= 0x1000 && d < m.Memoria.Tamano()-0x100 }
+		if w := m.Memoria.Leer32(0x901A4); plausible(w) {
+			pad.Objeto = w
+			if p := m.Memoria.Leer32(w + 0x40); plausible(p) {
+				pad.P = p
+				if q := m.Memoria.Leer32(p + 8); plausible(q) {
+					pad.Q = q
+					for k := 0; k < 4; k++ {
+						pad.QV[k] = math.Float32frombits(m.Memoria.Leer32(q + uint32(k*4)))
+					}
+				}
+			}
+		}
+		offs := [8]uint32{0x20, 0x24, 0x28, 0x2C, 0x30, 0x40, 0x70, 0x74}
+		for k := uint32(0); k < 7; k++ {
+			w := m.Memoria.Leer32(0xBDBDC + k*4)
+			e := WidgetSIO2{W: w}
+			if plausible(w) {
+				for j, off := range offs {
+					e.Campos[j] = m.Memoria.Leer32(w + off)
+				}
+			}
+			pad.Widgets = append(pad.Widgets, e)
+		}
+		snap.Pad = pad
+	}
 	if len(m.HLE.HUDTextos) > 0 {
 		snap.HUD = make(map[string][]float32, len(m.HLE.HUDTextos))
 		for texto, base := range m.HLE.HUDTextos {

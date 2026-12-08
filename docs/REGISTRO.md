@@ -17385,3 +17385,55 @@
   frente del botón de inicio se cierra como mal planteado.
 - Comando: el del 2026-12-13 04:00.
 - Estado: HECHO (aclarado). Lo que queda es la entrada real con el piloto.
+
+### 2026-12-13 07:00: Piloto PD con desfase estimado; mínimo 10,35 de la puerta sin disparo
+- Objetivo: entrar a level1 con entrada real (inclinación) en vez de la
+  escritura de diagnóstico.
+- Hecho 1 (mapa inclinación→movimiento): con IOS_ACEL fijo y IOS_ACEL_HLE=1,
+  comparado con la base: (2,0) desplaza la bola ≈(-1,58,+4,10) y (0,2)
+  ≈(-3,05,-3,77) a 20M pasos: el desfase ronda +120° (rotación), no 0.
+  Con IOS_ACEL=0.3,0 o 1.0,0 la posición a 20M es idéntica a la base aunque
+  la gravedad del cuerpo cambie: la respuesta útil aparece con entradas
+  grandes.
+- Hecho 2 (piloto): se sustituye el control proporcional con theta incremental
+  por un control de velocidad (v deseada hacia el objetivo, acotada y frenando
+  al acercarse) con desfase estimado por mínimos cuadrados
+  (atan2(Σcruz,Σescalar)). IOS_AUTOGUIA_CADA menor de un cuadro no aporta: la
+  posición de la bola sólo cambia una vez por cuadro (~750k pasos).
+- Medido, 300M pasos por corrida: mínimo de distancia a la puerta 27,5
+  (adaptativo), 36,1 (theta fijo 90°), 36,4 (120°), 8,37 (cada=100k), 10,35
+  (amplitud 1,0 y ganancia de frenado 0,05).
+- Conteo de la corrida de 10,35 (300M): x dentro de ±43 pasa a menudo
+  (0x6BF9A), y dentro de ±43 pasa 20 veces (0x6BFB0), pero 0x6C02A (x e y
+  dentro de ±12) sigue a 0: el chequeo corre una vez por cuadro, antes de la
+  actualización de posición, y la bola no permanece dos cuadros dentro de la
+  ventana.
+- Conclusión: la entrada real aún no entra a level1. Falta retener la bola en
+  la ventana (frenado que aguante dos cuadros) o un control más fino.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1
+  IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_AUTOGUIA=1.0
+  IOS_COUNT_PC=0x6BF9A,0x6BFB0,0x6C02A,0x6C050 IOS_COUNT_CADA=10000000
+  ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 300000000`.
+- Estado: ABIERTO. Siguiente vía: control con memorización de la ventana
+  (si el chequeo va antes de la actualización, apuntar a que la bola esté
+  dentro dos cuadros seguidos) o probar el thumb pad como entrada alternativa.
+
+### 2026-12-13 07:30: El motor web corre a ~3,2M pasos/s, no 0,44M
+- Objetivo: medir la velocidad real del motor js/wasm antes de decidir si el
+  navegador es jugable.
+- Hecho: la cifra anterior (~0,44M pasos/s) se derivó del avance total de
+  `cdp-web-check`, que incluye carga y los 16 lotes de 1M del arranque de
+  partida. Medido en la propia página con
+  `performance.now()` alrededor de `NucleoMotor.ejecutar(1000000)`
+  (3 muestras): 392/311/310 ms por millón en frío y ~310 ms en régimen
+  → 3,22M pasos/s (0,31 µs/paso). Nativo amd64: ~15,9M pasos/s.
+- Lectura: wasm es ~5x más lento que nativo, no 35x. Con ~714k pasos por
+  cuadro (medido por las llamadas a door_handler), un cuadro tarda ~0,22 s
+  en este sandbox: ~4,5 fps; en un navegador de escritorio normal será más.
+- A/B del wasm: con `web/sonda.wasm` de 0032981 → 3,16/3,35M pasos/s; con el
+  actual → 3,22M. Las optimizaciones no cambian la velocidad web de forma
+  apreciable (el intérprete domina); se conserva el actual.
+- Comando: script CDP que evalúa
+  `(() => { const t0 = performance.now(); window.NucleoMotor.ejecutar(1000000); return performance.now() - t0; })()`.
+- Estado: HECHO. Siguiente vía: optimizar el intérprete (domina el perfil) si
+  se quiere más velocidad en el navegador.

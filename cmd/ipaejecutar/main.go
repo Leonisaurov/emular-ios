@@ -176,6 +176,14 @@ var (
 	autoguiaAcel     [2]float64
 	autoguiaPos      [2]float64
 	autoguiaTiene    bool
+	// Estimación por mínimos cuadrados del desfase entre la inclinación
+	// aplicada y la velocidad observada (atan2(cross, dot)).
+	autoguiaDot   float64
+	autoguiaCross float64
+	// Con IOS_AUTOGUIA_THETA (grados) el desfase se fija y no se estima:
+	// sirve para probar el mapeo medido sin que los rebotes lo contaminen.
+	autoguiaThetaFijo bool
+	autoguiaThetaGrad float64
 	teleportOn       bool
 	teleportPaso     uint64
 	teleportX        float32
@@ -575,6 +583,13 @@ func init() {
 	}
 	if s := os.Getenv("IOS_AUTOGUIA_OBJETIVO"); s != "" {
 		fmt.Sscanf(s, "%f,%f", &autoguiaObjX, &autoguiaObjY)
+	}
+	if s := os.Getenv("IOS_AUTOGUIA_THETA"); s != "" {
+		if v, err := strconv.ParseFloat(s, 64); err == nil {
+			autoguiaThetaFijo = true
+			autoguiaThetaGrad = v
+			autoguiaTheta = v * math.Pi / 180
+		}
 	}
 	if s := os.Getenv("IOS_TELEPORT"); s != "" {
 		// "paso:x:y:z" (paso decimal, coordenadas float): coloca la bola en el
@@ -1154,38 +1169,53 @@ func main() {
 				pz := float64(math.Float32frombits(m.Memoria.Leer32(loc + 8)))
 				if autoguiaTiene {
 					dx, dy := px-autoguiaPos[0], py-autoguiaPos[1]
-					if dx*dx+dy*dy > 1e-4 {
-						obs := math.Atan2(dy, dx)
-						apl := math.Atan2(autoguiaAcel[1], autoguiaAcel[0])
-						dif := obs - apl
-						for dif > math.Pi {
-							dif -= 2 * math.Pi
-						}
-						for dif < -math.Pi {
-							dif += 2 * math.Pi
-						}
-						autoguiaTheta += 0.1 * dif
+					// Velocidad en unidades por millón de pasos.
+					vx := dx / float64(autoguiaCada) * 1e6
+					vy := dy / float64(autoguiaCada) * 1e6
+					if dx*dx+dy*dy > 1e-4 && dx*dx+dy*dy < 3600 && !autoguiaThetaFijo {
+						// Desfase rotacional entre la inclinación aplicada y
+						// la velocidad observada, por mínimos cuadrados
+						// (atan2 de la suma de productos cruz y escalar).
+						autoguiaDot += float64(autoguiaAcel[0])*vx + float64(autoguiaAcel[1])*vy
+						autoguiaCross += float64(autoguiaAcel[0])*vy - float64(autoguiaAcel[1])*vx
+						autoguiaDot *= 0.98
+						autoguiaCross *= 0.98
+						autoguiaTheta = math.Atan2(autoguiaCross, autoguiaDot)
 					}
+					dist := math.Hypot(autoguiaObjX-px, autoguiaObjY-py)
+					// Velocidad deseada hacia el objetivo, acotada y frenando
+					// al acercarse para no pasarse de largo.
+					velDes := math.Min(dist*0.1, 3)
+					if dist < 15 {
+						// Muy cerca: velocidad deseada nula. Frenar dentro de la
+						// ventana deja la bola quieta varios cuadros y la puerta
+						// la ve en alguno de sus chequeos.
+						velDes = 0
+					}
+					vdx, vdy := 0.0, 0.0
+					if dist > 1e-6 {
+						vdx = (autoguiaObjX - px) / dist * velDes
+						vdy = (autoguiaObjY - py) / dist * velDes
+					}
+					// Error de velocidad, rotado -theta para saber qué
+					// inclinación lo produce: a = R(-theta) * e.
+					ex, ey := vdx-vx, vdy-vy
+					c, s := math.Cos(autoguiaTheta), math.Sin(autoguiaTheta)
+					ax := ex*c + ey*s
+					ay := -ex*s + ey*c
+					if n := math.Hypot(ax, ay); n > 1e-9 {
+						ax, ay = ax/n, ay/n
+					}
+					// Magnitud proporcional al error: corrección suave cerca
+					// del objetivo y saturación lejos.
+					mag := math.Min(autoguiaAmp, 0.05*math.Hypot(ex, ey)+0.02)
+					m.AcelX = float32(ax * mag)
+					m.AcelY = float32(ay * mag)
+				} else {
+					m.AcelX = float32(autoguiaAmp)
+					m.AcelY = 0
 				}
 				dist := math.Hypot(autoguiaObjX-px, autoguiaObjY-py)
-				ampEf := autoguiaAmp
-				dirX, dirY := autoguiaObjX-px, autoguiaObjY-py
-				if autoguiaTiene {
-					vx := (px - autoguiaPos[0]) / float64(autoguiaCada)
-					vy := (py - autoguiaPos[1]) / float64(autoguiaCada)
-					if dist < 30 && vx*vx+vy*vy > 1e-12 {
-						// Cerca del objetivo se frena en vez de seguir
-						// empujando: el chequeo del nivel corre una vez por
-						// cuadro y necesita la bola dentro de la ventana.
-						dirX, dirY = -vx, -vy
-						if a := math.Hypot(vx, vy) * float64(autoguiaCada) * 4; a < ampEf {
-							ampEf = a
-						}
-					}
-				}
-				des := math.Atan2(dirY, dirX) - autoguiaTheta
-				m.AcelX = float32(ampEf * math.Cos(des))
-				m.AcelY = float32(ampEf * math.Sin(des))
 				autoguiaPos = [2]float64{px, py}
 				autoguiaAcel = [2]float64{float64(m.AcelX), float64(m.AcelY)}
 				autoguiaTiene = true

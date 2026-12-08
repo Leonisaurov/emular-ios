@@ -16256,3 +16256,21 @@
 - Estado: ABIERTO. Siguiente vía: rastrear quién lee 0x141B14 durante touchesEnded
   (watch de lectura o breakpoint con pila) para llegar al hit-test que elige el
   widget antes de despachar el template.
+
+### 2026-12-10 21:00: touchesEnded usa 0x141B30/0x141B40 del contexto, no 0x141B14
+- Objetivo: llegar al hit-test que elige el widget antes de despachar el template.
+- Hecho y medido: traza de 0x5E4D (touchesEnded con bit Thumb) con un toque
+  entregado desde 16,6M: 8000 instrucciones (2 eventos x 4000).
+  - En el handler aparecen r0=0x141B30 y r0=0x141B40 (contexto+0x370/+0x380),
+    con r10=0x8FE8C (global _sio2).
+  - No hay ningún acceso al offset 0x354 ni a los punteros 0x6E111/0x6E385 en
+    la ventana trazada.
+- Conclusión: la ruta de touchesEnded no lee la lista de templates en las
+  primeras 4000 instrucciones de cada evento; el despacho al template ocurre
+  más tarde o por otra ruta.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_TOUCH="662,510" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_DESDE=16600000 IOS_TOUCH_NESTED=1 IOS_TRACE_PC=0x5E4D IOS_TRACE_N=4000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `TRAZAPC 1415 pc=0x132A1C op=0xE12FFF1E bx lr r0=0x141B30 ... r10=0x8FE8C`; `TRAZAPC 1427 pc=0x132A1C ... r0=0x141B40 ...`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: trazar la llamada a templateScreenTap (0x6E111)
+  con un toque dentro del pad y seguir el LR hacia atrás para identificar el
+  dispatcher.

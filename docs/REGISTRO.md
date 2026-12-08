@@ -18040,3 +18040,23 @@
 - Estado: HECHO el mecanismo de integración por SVC con el motor real. Falta el
   gestor de bloques sobre el IPA completo para medir pasos/s de la ruta
   recompilada; eso es el proyecto de recompilación general.
+
+### 2026-12-14 10:00: Gestor de bloques sobre el IPA: 0 de 360 bloques compilan y la ruta híbrida es 2,7x más lenta
+- Objetivo: medir pasos/s de la ruta híbrida (bloques recompilados + intérprete) frente
+  al intérprete puro en el IPA real del navegador.
+- Hecho: `scripts/hibrido-ipa.mjs` arranca el IPA, y en bucle compila bajo demanda el
+  bloque del PC actual desde la memoria emulada (`memoria` → `recompilarThumb`), lo
+  ejecuta en wasm con el marco completo, devuelve el marco a Go y, si el bloque no
+  compila, cae al intérprete. Ventana fija de 10 s.
+- Medido: `pasosGo=12.459.998` en 10 s → **1,25M pasos/s** (el intérprete puro en la
+  misma página corre a ~3,4M), `bloques=0`, `compilables=0` de `cacheBloques=360`,
+  `caidas=623`, `fronteras=0`. Es decir: ningún bloque del IPA intentado pudo
+  recompilarse con el subconjunto actual, y el intento por bloque cuesta ~2,7x el
+  tiempo que ahorra.
+- Lectura: el gestor de bloques sobre el IPA no mejora la velocidad; primero habría
+  que cubrir el ISA real (IT, VFP, SVC, cargas con writeback, llamadas indirectas,
+  registros altos) y reducir el coste de compilación/consulta por bloque.
+- Verificación: `go test -p 1 ./...` ok; `cdp-web-check` ok=true con trama
+  `567405AB997D13CF`.
+- Comando: `node scripts/hibrido-ipa.mjs 10000` (requiere servidor en 8766 y CDP en 9222).
+- Estado: HECHO (medición negativa y decisiva para D5).

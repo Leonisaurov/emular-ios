@@ -17351,3 +17351,37 @@
   web/ipa-ref/mm3freeipad.ipa 100000000`; A/B con `/usr/bin/time -f '%U'`.
 - Estado: HECHO. Siguiente vía: el intérprete (`Paso`) sigue siendo el mayor
   coste; perfilarlo línea a línea.
+
+### 2026-12-13 06:00: La inclinación funciona en level1 con IOS_ACEL_HLE=1; sin esa bandera no se entrega nada
+- Objetivo: comprobar si el acelerómetro emulado controla la bola también
+  después de entrar en level1.
+- Hecho 1: sin `IOS_ACEL_HLE=1` las trayectorias con `IOS_ACEL=2.0,0` y sin
+  inclinación son idénticas en level0 y en level1 (BXT al mismo paso, mismos
+  loc/v): ese vector sólo se entrega por el evento del acelerómetro, que en ese
+  modo no se despacha (`EventosAcel=0`). No es una limitación de level1.
+- Hecho 2: con `IOS_ACEL_HLE=1` la trayectoria cambia en ambos niveles. En
+  level0 a 20M: base `(8.328141,-8.177253,7.0186505)` frente a inclinado
+  `(6.7501297,-4.0749984,6.890626)`. En level1 (tras el disparo de puerta
+  forzado) a 40M: base `(60.46476,-56.858776,-84.41635)` frente a inclinado
+  `(-6.405435,10.011419,-84.41635)`.
+- Conclusión: la vía de control por inclinación llega a la app en level1; el
+  giroscopio/acelerómetro HLE no necesita nada específico del nivel.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1
+  IOS_WELCOME=1 IOS_ACEL_HLE=1 [IOS_ACEL=2.0,0]
+  IOS_ESCRIBE_PASO="15861100:404500:43090000;15861100:404504:42140000"
+  IOS_BOLA_TRACE=4000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa
+  60000000`.
+- Estado: HECHO. Siguiente vía: usar esta vía de control para llevar la bola a
+  una puerta con entrada real (sin la escritura de diagnóstico).
+
+### 2026-12-13 06:20: La selección de nivel es por puertas del hub; no hay botón de inicio
+- Objetivo: cerrar el frente «botón de inicio» heredado del 2026-12-13 03:00.
+- Hecho: `door_handler(x,y,"level1","...Level 1",...)` y
+  `(...,"level2",...)` se llama por cuadro desde `level_handler`; con la bola
+  dentro de ±12 en x,y dispara `_after_sparkle=2` y `loadnextlevel` (medido el
+  2026-12-13 04:00). Es decir, se entra a un nivel rodando la bola a su puerta
+  en el hub (level0); el «botón de inicio» no existe como tal.
+- Conclusión: la ruta del MENU/widget no es necesaria para jugar niveles; el
+  frente del botón de inicio se cierra como mal planteado.
+- Comando: el del 2026-12-13 04:00.
+- Estado: HECHO (aclarado). Lo que queda es la entrada real con el piloto.

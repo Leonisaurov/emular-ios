@@ -393,6 +393,7 @@ type WidgetVista struct {
 	QV     [4]float32 `json:"qv,omitempty"`
 	V0     [4]float32 `json:"v0,omitempty"`
 	Campos [8]uint32  `json:"campos"`
+	Crudo  []uint32   `json:"crudo,omitempty"`
 }
 
 // WidgetSIO2 es una entrada de la tabla de widgets de pantalla con los campos
@@ -1864,6 +1865,10 @@ func (m *Maquina) Instantanea() Instantanea {
 			}
 			for j, off := range offs {
 				v.Campos[j] = m.Memoria.Leer32(w + off)
+			}
+			v.Crudo = make([]uint32, 32)
+			for k := uint32(0); k < 32; k++ {
+				v.Crudo[k] = m.Memoria.Leer32(w + k*4)
 			}
 			return v
 		}

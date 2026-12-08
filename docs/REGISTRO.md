@@ -16163,3 +16163,21 @@
 - Estado: ABIERTO. Siguiente vía: volcar la memoria del widget de menú
   (0x4005D0..0x400650) para localizar su template callback y su lista de hijos,
   y despachar el template cuando el toque caiga en su región.
+
+### 2026-12-10 16:00: memoria cruda del widget MENU: nombre "MENU" y referencias estáticas de datos
+- Objetivo: localizar el template callback y la lista de hijos del widget de menú.
+- Hecho y medido: la sonda ahora vuelca los primeros 0x80 bytes de cada widget
+  global. En la UI viva del iPad:
+  - MENU (0x400590 en esta corrida; la dirección de heap varía): +00=0x554E454D
+    ("MENU"); +40=P=0x400A70; +44..+4C otros transforms; +50=1;
+    +60=0x3F49D0 (heap); +70=0x7480C; +7C=0x906B.
+  - splash: +00="spla"; +70=0xC2940000 (float -74,0).
+- Lectura: 0x7480C cae en la región de datos constantes y 0x906B dentro de
+  gProfileClock (0x90680), así que +70/+7C no son callbacks. El template del
+  menú no está en esos campos.
+- Comando: `node /data/home/Develop/.tmp/ios-fisica/hud-estado.mjs 'http://127.0.0.1:8766/' 'Marble iPad'`
+- Salida: `+00 554E454D`; `+40 00400A70`; `+60 003F49D0`; `+70 0007480C`; `+7C 0000906B`.
+- Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok; `./scripts/build.sh js` ok.
+- Estado: ABIERTO. Siguiente vía: volcar el objeto de +60 (0x3F49D0) y 0x7480C,
+  y buscar en memoria el puntero 0x6E111 (templateScreenTap con bit Thumb) para
+  localizar el campo template de los widgets.

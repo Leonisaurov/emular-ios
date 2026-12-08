@@ -16028,3 +16028,22 @@
 - Estado: HECHO el diagnóstico del color del HUD iPad: la textura y la mezcla
   son correctas y no procede corrección en esa ruta. Queda abierto el resto
   (cdp-hud-check, control fiel, reloj por defecto, botones de menú).
+
+### 2026-12-10 10:00: con inclinación en X, la gravedad que recibe SIO2 sigue siendo (0,0,-40)
+- Objetivo: anclar dónde se pierde la inclinación en el camino del acelerómetro.
+- Hecho y medido:
+  - Mapa de física confirmado por símbolos del binario iPad: 0x2EA50
+    btRigidBody::setGravity, 0x2EAA4 applyGravity, 0x2EB68 integrateVelocities,
+    0x6C0B8 update_physics, 0x911AC/0x911B0 regulated_turn_accel/vel_accel.
+  - Traza de sio2PhysicSetGravity (0x66968) con IOS_ACEL=9.8,0: el vec3 que
+    recibe es (0,0,-40) (x=0, y=0, z=0xC1200000). btDiscreteDynamicsWorld::
+    setGravity (0x2116C) recibe después el mismo (0,0,-40).
+  - Los getters HLE de UIAcceleration.x/y/z devuelven los tres double escritos
+    por el HLE (0x4D84 es -[test_ipadAppDelegate accelerometer:didAccelerate:]),
+    así que la X no se pierde en esa frontera sino antes de construir el vec3
+    de gravedad de SIO2.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=9.8,0 IOS_TRACE_PC=0x66968 IOS_TRACE_N=60 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 17000000`
+- Salida: `TRAZAPC 313002 pc=0x6697A ... ldr r3,[r1] r3=0x80E00`; `TRAZAPC 313003 ... str r3,[sp] r3=0x0`; `TRAZAPC 313006 ... ldr r3,[r1,+0x8] r3=0x0`; `TRAZAPC 313007 ... r3=0xC1200000`; `TRAZAPC 313016 pc=0x21178 ... ldm r1,!,{r0,r1,r2,r3} r0=0x0 r1=0x0 r2=0xC1200000 r3=0x0`.
+- Verificación: `go test -p 1 ./maquina` ok.
+- Estado: ABIERTO. Siguiente vía: trazar el callback 0x4D84 con IOS_ACEL=9.8,0 y ver
+  qué hace con x antes de escribir el global que lee sio2PhysicSetGravity.

@@ -16617,3 +16617,17 @@
 - Estado: ABIERTO. Siguiente vía: decodificar la guarda con un decodificador
   Thumb32 propio, o comprobar con break-range si se alcanza la región 0x6D400
   para ver la rama que salta las llamadas.
+
+### 2026-12-11 14:00: el bloque de fin de nivel no se ejecuta: tampoco las escrituras en rb+0x140..0x14C
+- Objetivo: decodificar la guarda que salta los 6 BL de level_end_check.
+- Hecho y medido: break-range del arnés en 0x6D3D4..0x6D3E4 (las escrituras
+  str.w en rb+0x140..0x14C vistas en el volcado) durante 50M pasos: 0 impactos.
+- Conclusión: no es una guarda que salte las llamadas sino que el flujo nunca
+  entra en el bloque de fin de nivel. La condición previa (probablemente el
+  contacto/entrada de la bola en el agujero) no se cumple; la proximidad x/y no
+  basta.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_BREAK_RANGE="0x6D3D4,0x6D3E4" IOS_BREAK_RANGE_CAP=16 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 50000000`
+- Salida: sin líneas RANGO.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: controlar z para meter la bola en el agujero
+  (el piloto 2D no lo hace) o localizar la comprobación de colisión con door1.

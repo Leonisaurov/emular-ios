@@ -1397,7 +1397,12 @@ func (m *Maquina) Llamar(simbolo string) error {
 					// (0,768,0,1024) y reescribirla desplazaba toda su UI fuera
 					// de pantalla (medido: quad de bienvenida en x −920..104).
 					esIPad := m.buildIPad()
-					if !esIPad && (der != 320 || arr != 480) {
+					// El espejo histórico sólo se aplica si se pide con
+					// IOS_ORTHO_ESPEJO=1: las demos publican su ortho real y
+					// reescribirla las desplaza fuera de pantalla (medido: el
+					// texto de FontPrint acaba en x≈-447 con la ortho espejo
+					// de 358x480). Se conserva para reproducir la v1.3.
+					if !esIPad && (der != 320 || arr != 480) && os.Getenv("IOS_ORTHO_ESPEJO") == "1" {
 						ancho2D := der
 						izq = -ancho2D / 4
 						der = -5 * ancho2D / 4

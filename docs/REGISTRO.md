@@ -15874,3 +15874,30 @@
 - Estado: ABIERTO. Siguiente vía concreta: aplicar la base de cada cadena a la
   geometría (la ruta que posiciona el texto no pasa por el VBO medido) y ver
   si la app dibuja el HUD en un FBO antes de componerlo.
+
+### 2026-12-10 03:00: la UI vive carga la demo HUD, no el IPA; la ortho espejo la desplazaba
+- Objetivo: explicar por qué el texto de FontPrint quedaba fuera de pantalla.
+- Hecho y medido:
+  - web/demos.js no tiene entrada para `ipa.marble3` (ni para `ipa.marble3.ipad`);
+    porId devuelve DEMOS[0], así que el tile "Marble 3D" carga la demo HUD
+    (demos/hud.json). Todo lo medido en la UI viva con ese tile es la demo,
+    no el IPA de referencia.
+  - La ortho que el HLE aplicaba a la demo coincidía EXACTAMENTE con su rama
+    de respaldo histórica para la build no-iPad: con ancho2D=358 da izq=-89,5,
+    der=-447,5, aba=0, arr=480, de donde p0=-1/179, p5=1/240, p12=-1,5,
+    p13=-1 (los valores que registra la sonda). No era la ortho de la app.
+  - Ese espejo se aplicaba a cualquier app que no pasara exactamente
+    (320,480). Ahora sólo se aplica con IOS_ORTHO_ESPEJO=1; por defecto se usa
+    la ortho publicada por la app.
+  - Con la ortho real de la demo (0,358,0,247: p0=+1/179, p5=1/123,5,
+    p12=p13=-1) el rectángulo en píxeles de FontPrint pasa de x≈[-447,-431]
+    a x≈[342,358] (borde derecho) y la versión a y≈[-101,-85].
+  - cdp-hud-check sigue fallando: accion=0, version=5, metaPx=0. La demo HUD no
+    produce el mensaje de fin de nivel que el check espera y su texto visible
+    (x≈122..190) no procede de FontPrint.
+- Comando: `node scripts/cdp-hud-check.mjs`; `node /data/home/Develop/.tmp/ios-fisica/hud-estado.mjs`
+- Salida: `{"ancho":358,"alto":247,"accion":0,"version":5}`, `"metaPx": 0`, `"ok": false`; sonda: `[..., 0.005586592, 0.008097166, -1, -1, 350, 202, ..., 342, 169, 358, 185]`
+- Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok; `./scripts/build.sh js` ok.
+- Estado: ABIERTO. Siguiente vía concreta: decidir qué debe medir el check
+  (hoy mezcla la demo HUD con el mensaje de fin de nivel del IPA) y hacer que
+  el tile del IPA cargue de verdad el IPA o retirar la expectativa.

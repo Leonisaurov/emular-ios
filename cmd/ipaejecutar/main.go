@@ -157,6 +157,15 @@ var (
 	pasoCap          int = 1500
 	scanValor        uint32
 	scanValorOn      bool
+	autoguiaActiva   bool
+	autoguiaCada     int     = 4000000
+	autoguiaAmp      float64 = 0.5
+	autoguiaObjX     float64 = 137.36
+	autoguiaObjY     float64 = -79.29
+	autoguiaTheta    float64
+	autoguiaAcel     [2]float64
+	autoguiaPos      [2]float64
+	autoguiaTiene    bool
 	enSondaLectura   bool
 	roturasVistas    int
 	paresVistos      int
@@ -532,6 +541,22 @@ func init() {
 			scanValorOn = true
 		}
 	}
+	if s := os.Getenv("IOS_AUTOGUIA"); s != "" {
+		// Piloto automático de inclinación: sólo mueve el acelerómetro (entrada
+		// legal), nunca el enganche de meta.
+		autoguiaActiva = true
+		if v, err := strconv.ParseFloat(s, 64); err == nil && v > 0 {
+			autoguiaAmp = v
+		}
+	}
+	if s := os.Getenv("IOS_AUTOGUIA_CADA"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			autoguiaCada = n
+		}
+	}
+	if s := os.Getenv("IOS_AUTOGUIA_OBJETIVO"); s != "" {
+		fmt.Sscanf(s, "%f,%f", &autoguiaObjX, &autoguiaObjY)
+	}
 	if s := os.Getenv("IOS_BREAK_RANGE_RO"); s != "" {
 		// Filtro opcional por R0: sólo imprime cuando el registro coincide.
 		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
@@ -779,7 +804,7 @@ func main() {
 		depurarBola || verColores || accion != "" || tocCada > 0 ||
 		dirVigilada != 0 || rangoDesde != 0 || dirRotura != 0 ||
 		os.Getenv("IOS_WATCH_97E") != "" || os.Getenv("IOS_ZERO_PAD") != "" || os.Getenv("IOS_WATCH_PAD") != "" || os.Getenv("IOS_GRAV_DUMP") != "" ||
-		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || trazaPC != 0
+		pasoScanTexto != "" || cercaActiva || cajaActiva || convexaActiva || esferaActiva || manifoldActivo || box2Activo || box2Pila || signoActivo || watchDinamica || puntoActivo || hookEscritura || metaActivo || hookVel || amortActivo || objetoActivo || objetoProy || lookAtActivo || objPathActivo || alertaClickPaso != 0 || len(accionesProg) > 0 || trazaPC != 0 || autoguiaActiva
 	if hookVel {
 		// Hook sobre la velocidad lineal del cuerpo de la bola en una ventana
 		// de pasos: explica impulsos como el repunte de 27,5 M.
@@ -1058,6 +1083,38 @@ func main() {
 					math.Float32frombits(m.Memoria.Leer32(loc+8)),
 					math.Float32frombits(m.Memoria.Leer32(cuerpo+0x138)),
 					m.HLE.EventosAcel, m.HLE.EventosBucle)
+			}
+		}
+		if autoguiaActiva && i%autoguiaCada == 0 {
+			// Piloto automático de inclinación: lee la bola, estima el desfase
+			// entre la dirección aplicada y el movimiento observado (theta) y
+			// orienta el acelerómetro hacia el objetivo. Sólo toca AcelX/AcelY.
+			if _, loc, _, okBola := m.CuerpoBola(); okBola {
+				px := float64(math.Float32frombits(m.Memoria.Leer32(loc)))
+				py := float64(math.Float32frombits(m.Memoria.Leer32(loc + 4)))
+				if autoguiaTiene {
+					dx, dy := px-autoguiaPos[0], py-autoguiaPos[1]
+					if dx*dx+dy*dy > 1e-4 {
+						obs := math.Atan2(dy, dx)
+						apl := math.Atan2(autoguiaAcel[1], autoguiaAcel[0])
+						dif := obs - apl
+						for dif > math.Pi {
+							dif -= 2 * math.Pi
+						}
+						for dif < -math.Pi {
+							dif += 2 * math.Pi
+						}
+						autoguiaTheta += 0.5 * dif
+					}
+				}
+				des := math.Atan2(autoguiaObjY-py, autoguiaObjX-px) - autoguiaTheta
+				m.AcelX = float32(autoguiaAmp * math.Cos(des))
+				m.AcelY = float32(autoguiaAmp * math.Sin(des))
+				autoguiaPos = [2]float64{px, py}
+				autoguiaAcel = [2]float64{float64(m.AcelX), float64(m.AcelY)}
+				autoguiaTiene = true
+				fmt.Printf("AUTOGUIA paso=%d pos=%v,%v acel=%v,%v theta=%v\n",
+					i, px, py, m.AcelX, m.AcelY, autoguiaTheta)
 			}
 		}
 		if breakGrande && pc == 0x2EF62 && roturasVistas < 5 {

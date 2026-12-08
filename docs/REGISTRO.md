@@ -16529,3 +16529,27 @@
 - Estado: ABIERTO. Siguiente vía: autopiloto en el arnés que lea la bola y ajuste el
   acelerómetro cada bloque (entrada legal, no el enganche de meta), midiendo antes
   el jacobiano de ejes.
+
+### 2026-12-11 10:00: autopiloto de inclinación implementado; pasa a ~15 de door1 pero level_end_check no se invoca
+- Objetivo: llegar a door1 con entrada legal (sólo acelerómetro) para que
+  level_end_check se invoque de forma natural.
+- Hecho: nueva opción del arnés IOS_AUTOGUIA (amplitud), IOS_AUTOGUIA_CADA
+  (periodo, 4M por defecto) e IOS_AUTOGUIA_OBJETIVO (x,y; por defecto door1).
+  Cada bloque lee la bola, estima theta (desfase entre la dirección aplicada y
+  el movimiento observado) y orienta el acelerómetro. Sólo escribe AcelX/AcelY:
+  no toca el enganche de meta.
+- Medido en 300M pasos:
+  - 28M: pos=(123.356834,-85.035873), door1=(137.36,-79.29): distancia ~15.
+  - 32M: (215.658569,-145.110977): se pasa. Después reaparece y repite el ciclo.
+  - theta oscila hasta ±3,7 (estimación inestable).
+  - LEC=0 líneas: level_end_check no se invoca. Sin ALERTA.
+- Conclusión: el guiado funciona en x/y pero el control es demasiado grueso
+  (4M pasos por bloque ≈ 2 cuadros) y no se ha logrado disparar el fin de nivel;
+  la comprobación parece requerir además coincidencia en z/altura o caer en el
+  agujero.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_AUTOGUIA=0.5 IOS_DUMP_LEC=1 IOS_VER_ALERTA=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 300000000`
+- Salida: `AUTOGUIA paso=28000000 pos=123.3568344116211,-85.03587341308594 acel=0.49623013,0.061283525 theta=0.2665008987153591`; `AUTOGUIA paso=32000000 pos=215.6585693359375,-145.11097717285156 ...`; LEC=0.
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go build ./cmd/ipaejecutar` ok.
+- Estado: ABIERTO. Siguiente vía: refinar el control (cadencia 1M, amplitud
+  proporcional a la distancia, theta amortiguado) y comparar la z de la bola con
+  la de la puerta.

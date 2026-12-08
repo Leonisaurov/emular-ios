@@ -15924,3 +15924,24 @@
 - Estado: HECHO la corrección. Siguiente vía concreta: repetir las medidas del
   HUD sobre la build iPad (tile "Marble iPad"), que es la referencia, en vez de
   sobre la v1.3.
+
+### 2026-12-10 05:00: pad confirmado en la UI viva del IPA iPad; el HUD del iPad no usa FontPrint
+- Objetivo: confirmar la posición del pad sobre la build de referencia (iPad),
+  no sobre la v1.3.
+- Hecho y medido (tile "Marble iPad", mm3freeipad.ipa, UI viva por CDP):
+  - objeto=0x3F4950, P=0x400560, Q=0x400FC0, QV=(-128,-128,1,0), uso=0,
+    x=y=vela=turn=0. Idéntico al volcado WIDGET del arnés
+    (paso=17000000): el mismo widget con el mismo transform.
+  - uso=0 y los enteros a 0 son legítimos: el thumb-pad está apagado por
+    defecto; la basura de las medidas anteriores venía de la v1.3, cuyo layout
+    de globals es distinto.
+  - La tabla 0xBDBDC da los mismos ids pequeños que WIDGETS7
+    (36=0x24, 132=0x84, 1, 334=0x14E, ...): no son punteros a widgets.
+  - El campo hud no aparece en la instantánea del iPad: en 19M pasos no se
+    registró ninguna llamada FontPrint. El HUD del iPad va por otra ruta.
+- Comando: `node /data/home/Develop/.tmp/ios-fisica/hud-estado.mjs 'http://127.0.0.1:8766/' 'Marble iPad'`
+- Salida: `{"pasos":19000416,"pixeles":707196,"pad":{"objeto":4147536,"p":4195680,"q":4198336,"qv":[-128,-128,1,0],"uso":0,"x":0,"y":0,"vela":0,"turn":0,...}}`
+- Verificación: `go test -p 1 ./maquina` ok; la misma evidencia del arnés
+  (WIDGET paso=17000000 P=0x400560 Q=0x400FC0).
+- Estado: HECHO el pad (posición y transform confirmados). Siguiente vía: sondear
+  la ruta del HUD del iPad, que no pasa por FontPrint.

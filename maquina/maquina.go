@@ -381,7 +381,7 @@ type Instantanea struct {
 	PC64          string                  `json:"pc64"`
 	Desensamblado string                  `json:"desensamblado"`
 	Simbolos      map[string]string       `json:"simbolos"`
-	HUD           map[string][2]float32   `json:"hud,omitempty"`
+	HUD           map[string][]float32    `json:"hud,omitempty"`
 	Eventos       []core.Evento           `json:"eventos"`
 	SVCs          []uint32                `json:"svcs"`
 	Mensajes      []string                `json:"mensajes"`
@@ -1793,7 +1793,7 @@ func (m *Maquina) Instantanea() Instantanea {
 	}
 	snap.Toques = m.ToquesEntregados
 	if len(m.HLE.HUDTextos) > 0 {
-		snap.HUD = make(map[string][2]float32, len(m.HLE.HUDTextos))
+		snap.HUD = make(map[string][]float32, len(m.HLE.HUDTextos))
 		for texto, base := range m.HLE.HUDTextos {
 			snap.HUD[texto] = base
 		}

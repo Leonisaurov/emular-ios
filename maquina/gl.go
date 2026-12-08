@@ -562,10 +562,22 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 			// check contaba accion=0. Medido en la UI con la sonda hud.
 			if e.TextoActual != "" && (e.HUDTextos == nil || len(e.HUDTextos) < 32) {
 				if e.HUDTextos == nil {
-					e.HUDTextos = map[string][2]float32{}
+					e.HUDTextos = map[string][]float32{}
 				}
 				if _, visto := e.HUDTextos[e.TextoActual]; !visto {
-					e.HUDTextos[e.TextoActual] = [2]float32{e.TextoBaseX, x}
+					// Se guarda también la UV del primer vértice y el texel
+					// que devuelve el muestreo: distingue «el atlas es tenue»
+					// de «la UV cae en el borde de la celda del glifo».
+					var uu, vv float32
+					if conTextura {
+						uu, vv = leerUV(uvVBO, e.TexCoordPtr, primero+i, strideUV, e.TexCoordTipo, memoria)
+					}
+					registro := []float32{e.TextoBaseX, x, uu, vv}
+					if texel, okTexel := e.texturaDe(uu, vv); okTexel {
+						registro = append(registro, float32(texel[0]), float32(texel[1]),
+							float32(texel[2]), float32(texel[3]))
+					}
+					e.HUDTextos[e.TextoActual] = registro
 				}
 			}
 			if os.Getenv("IOS_DUMP_HUD") != "" && i == 0 {

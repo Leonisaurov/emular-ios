@@ -15731,3 +15731,24 @@
   porque el texto se compone a ~160 y el umbral del check es 180 (histograma ya
   registrado: 1032 píxeles >120, sólo 5 >180). Siguiente vía: el color del HUD
   (texturaDe / ColorActual) y el mensaje de fin de nivel (alerta −129).
+
+### 2026-12-09 20:00: la UV del texto no cae en el glifo; el atlas real es 512x256
+- Objetivo: medir el texel del atlas en la UV real del HUD para localizar el gris ~160.
+- Hecho:
+  - La sonda hud guarda [base, x, u, v, r, g, b, a] del primer vértice de cada cadena.
+  - Medido en la UI: "Accel:" u=0.0625 v=1.3125 texel=(255,255,255,1);
+    la versión u=0.8125, mismo v y texel.
+  - v>1 queda fuera del atlas; con envolver cae en una zona vacía (alfa 1).
+  - Las texturas que sube la app: la primera es 512x256 (id=1, píxeles a cero);
+    después muchas 256x256 (id=2..12). FuenteTextura se asigna a la primera
+    256x256 (id=2), no al 512x256, porque la condición exige R[3]==256 y alto==256.
+- Conclusión: el gris ~160 no viene del atlas ni de la mezcla, sino de que el
+  muestreo usa una textura/página equivocada para los glifos del texto (la app
+  enlaza texturas por sio2ImageBind, que el HLE no ve). Siguiente vía: registrar
+  el id de textura real por glifo (contexto GL de la app) en lugar de forzar una
+  sola FuenteTextura.
+- Comando: `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=0,1.0 IOS_DUMP_TEX=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000` y `node /data/home/Develop/.tmp/ios-fisica/hud-estado.mjs`
+- Salida: `TEXIMG paso=4618087 lr=0x64433 id=1 w=512 h=256 pix=0x4C2210 bytes=00000000`; `"Accel:": [5, -8, 0.0625, 1.3125, 255, 255, 255, 1]`
+- Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok; build.sh js ok.
+- Estado: ABIERTO. Evidencia consolidada; la vía siguiente es el enlazado real de
+  textura por glifo.

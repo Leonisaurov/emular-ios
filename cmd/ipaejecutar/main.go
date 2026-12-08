@@ -647,6 +647,41 @@ func init() {
 	}
 }
 
+// recompilableA32 replica el subconjunto que acepta recompilador.CompilarA32
+// (registros r0..r3, sin actualizar banderas). Sirve para medir qué parte del
+// código que de verdad se ejecuta podría recompilarse tal cual.
+func recompilableA32(instr cpu.Instruccion) bool {
+	if !instr.Valida || instr.ActualizarFlags {
+		return false
+	}
+	regs := func(lista ...uint8) bool {
+		for _, r := range lista {
+			if r > 3 {
+				return false
+			}
+		}
+		return true
+	}
+	fuente := func() bool {
+		if instr.Tipo == cpu.OperandoInmediato {
+			return true
+		}
+		return regs(instr.Rm)
+	}
+	switch instr.Operacion {
+	case cpu.OperacionMOV:
+		return regs(instr.Rd) && fuente()
+	case cpu.OperacionADD, cpu.OperacionSUB, cpu.OperacionAND, cpu.OperacionORR,
+		cpu.OperacionEOR, cpu.OperacionBIC:
+		return regs(instr.Rd, instr.Rn) && fuente()
+	case cpu.OperacionMVN:
+		return regs(instr.Rd, instr.Rm)
+	case cpu.OperacionSTR:
+		return regs(instr.Rd, instr.Rn)
+	}
+	return false
+}
+
 func main() {
 	if ruta := os.Getenv("IOS_CPU_PROFILE"); ruta != "" {
 		if f, err := os.Create(ruta); err == nil {
@@ -2921,6 +2956,18 @@ func main() {
 			}
 			fmt.Printf("PC 0x%X 0x%08X %d\n", pc, p.palabra, thumb)
 		}
+		// Cobertura del subconjunto recompilable de D5 sobre el código que de
+		// verdad se ejecuta (PC distintos): si ni el código caliente cae en el
+		// subconjunto, ampliar el recompilador es un proyecto, no un ajuste.
+		recompilables := 0
+		for _, pc := range claves {
+			p := pcsVistos[pc]
+			dec := cpu.Decodificador{Thumb: p.thumb}
+			if recompilableA32(dec.Decodificar(p.palabra)) {
+				recompilables++
+			}
+		}
+		fmt.Printf("COBERTURA pcs=%d recompilables=%d\n", len(claves), recompilables)
 	}
 	fmt.Printf("ACELHANDLER eventoActivo=%v imp=0x%X temporizador=%q eventosAcel=%d eventosBucle=%d torquesGyro=%d\n",
 		m.EventoActivo,

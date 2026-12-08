@@ -17688,3 +17688,25 @@
   100000000`.
 - Estado: HECHO (conservado). Siguiente vía: el resto de `Paso` está repartido
   sin líneas dominantes; un salto mayor exige cambiar el modelo de ejecución.
+
+### 2026-12-13 17:00: Cobertura del recompilador sembrado sobre el código ejecutado: 6 %
+- Objetivo: decidir con un benchmark si la recompilación A32→wasm sembrada en
+  `recompilador/wasm.go` puede atacar el cuello de botella del IPA.
+- Hecho: el volcado de PCs ejecutados (`IOS_DUMP_PCS`) clasifica ahora cada PC
+  distinto con la misma condición que acepta `CompilarA32` (registros r0..r3,
+  sin actualizar banderas, MOV/ADD/SUB/lógicas/MVN/STR).
+- Medido (20M pasos del IPA iPad): `COBERTURA pcs=24031 recompilables=1396`,
+  es decir, 5,8 % de los sitios ejecutados.
+- Lectura: el juego pasa casi todo el tiempo en ramas, cargas, operaciones con
+  banderas, VFP y SVC, que el recompilador no traduce. La premisa de D5 ya se
+  cumple (el intérprete no alcanza el objetivo: 3,4M frente a ~50M pasos/s),
+  pero la semilla actual no es un atajo: ampliarla al ISA real del IPA es un
+  proyecto, no un ajuste.
+- Verificación: `go test -p 1 ./...` ok; `cdp-web-check` ok=true (el wasm no
+  cambia: la sonda vive en el arnés nativo).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1
+  IOS_WELCOME=1 IOS_DUMP_PCS=1 ./build/ipaejecutar.sonda
+  web/ipa-ref/mm3freeipad.ipa 20000000`.
+- Estado: HECHO. Siguiente vía: si se quiere velocidad, extender la
+  recompilación por bloques básicos (ramas, cargas, banderas) o reducir el
+  trabajo por cuadro; las micro-optimizaciones del intérprete ya rinden 5 %.

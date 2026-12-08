@@ -16440,3 +16440,26 @@
 - Estado: ABIERTO. Siguiente vía: el desborde no viene de la escala del vector sino de
   la ganancia del par/impulso en la app (o del filtro); medir la ganancia con
   inclinaciones pequeñas (±0,1, ±0,5) que no saturen la física.
+
+### 2026-12-11 06:00: ganancia a inclinaciones pequeñas: signo correcto y saturación temprana
+- Objetivo: medir la ganancia con inclinaciones pequeñas que no saturen la física.
+- Hecho y medido (mismo protocolo: base idéntica a 16M y 4M pasos después):
+  | tilt | x | y | z |
+  | 0 | 63.976677 | 27.230736 | 7.0544715 |
+  | -0,1 | 81.62299 | -16.93824 | 8.075042 |
+  | +0,1 | 75.44016 | 31.821148 | 7.091808 |
+  | -0,5 | 87.45974 | -16.852722 | 6.5713387 |
+  | +0,5 | 88.00153 | 34.749466 | 7.9734592 |
+  - A ±0,1 la respuesta ya casi iguala a la de ±0,5 (y -16,9 frente a -16,85;
+    +31,8 frente a +34,7) y z se queda en la base (~7).
+  - El signo del tilt se refleja en y de forma consistente.
+- Lectura: la entrada se consume con signo correcto pero satura pronto; a partir
+  de ±4,9 la bola sale disparada (z 200-450), lo que explica el desborde como
+  consecuencia de la dinámica del nivel (rebotes) y no como un error de escala
+  del vector.
+- Comando: `node /data/home/Develop/.tmp/ios-fisica/ab-escala.mjs 'http://127.0.0.1:8766/' 0.1` y `... 0.5`
+- Salida: `izquierda {... "despues":{...,"x":87.45974,"y":-16.852722,"z":6.5713387},"pasos":24000409}`; `derecha {... "x":88.00153,"y":34.749466,"z":7.9734592 ...}`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. La calibración lineal no da más de sí: el comportamiento es el
+  de la app (saturación + dinámica). Se pasa el foco a otros frentes medibles
+  (cdp-hud-check, botones de menú) hasta tener una vía nueva para el reloj.

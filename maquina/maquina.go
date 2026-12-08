@@ -387,13 +387,15 @@ type PadWidget struct {
 // WidgetVista es un widget SIO2 global (menu/splash) con su transform y los
 // campos que el arnés vuelca en WIDGET: +20 +24 +28 +2C +30 +40 +70 +74.
 type WidgetVista struct {
-	Objeto uint32     `json:"objeto,omitempty"`
-	P      uint32     `json:"p,omitempty"`
-	Q      uint32     `json:"q,omitempty"`
-	QV     [4]float32 `json:"qv,omitempty"`
-	V0     [4]float32 `json:"v0,omitempty"`
-	Campos [8]uint32  `json:"campos"`
-	Crudo  []uint32   `json:"crudo,omitempty"`
+	Objeto   uint32     `json:"objeto,omitempty"`
+	P        uint32     `json:"p,omitempty"`
+	Q        uint32     `json:"q,omitempty"`
+	QV       [4]float32 `json:"qv,omitempty"`
+	V0       [4]float32 `json:"v0,omitempty"`
+	Campos   [8]uint32  `json:"campos"`
+	Crudo    []uint32   `json:"crudo,omitempty"`
+	Hijo     []uint32   `json:"hijo,omitempty"`
+	Estatico []uint32   `json:"estatico,omitempty"`
 }
 
 // WidgetSIO2 es una entrada de la tabla de widgets de pantalla con los campos
@@ -1869,6 +1871,20 @@ func (m *Maquina) Instantanea() Instantanea {
 			v.Crudo = make([]uint32, 32)
 			for k := uint32(0); k < 32; k++ {
 				v.Crudo[k] = m.Memoria.Leer32(w + k*4)
+			}
+			// Objeto hijo (+0x60) y referencia estática (+0x70): ahí puede vivir
+			// el template callback del widget.
+			if h := m.Memoria.Leer32(w + 0x60); plausible(h) {
+				v.Hijo = make([]uint32, 64)
+				for k := uint32(0); k < 64; k++ {
+					v.Hijo[k] = m.Memoria.Leer32(h + k*4)
+				}
+			}
+			if est := m.Memoria.Leer32(w + 0x70); plausible(est) {
+				v.Estatico = make([]uint32, 32)
+				for k := uint32(0); k < 32; k++ {
+					v.Estatico[k] = m.Memoria.Leer32(est + k*4)
+				}
 			}
 			return v
 		}

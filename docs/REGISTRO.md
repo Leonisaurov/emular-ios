@@ -16181,3 +16181,21 @@
 - Estado: ABIERTO. Siguiente vía: volcar el objeto de +60 (0x3F49D0) y 0x7480C,
   y buscar en memoria el puntero 0x6E111 (templateScreenTap con bit Thumb) para
   localizar el campo template de los widgets.
+
+### 2026-12-10 17:00: MENU+0x60 es otro objeto homónimo y 0x7480C una tabla de cadenas; 0x6E111 no aparece
+- Objetivo: localizar el template callback del widget MENU.
+- Hecho y medido (sonda con volcado de +0x60 de 64 palabras y +0x70 de 32):
+  - MENU: el objeto de +0x60 empieza por "MENU" (0x554E454D): es otro objeto
+    homónimo (copia o entrada de lista). 0x7480C contiene texto ASCII
+    concatenado (tabla de cadenas de nombres), no código.
+  - splash: su +0x60 empieza por "spla"; su +0x70 no es un puntero.
+  - Búsqueda de 0x6E110/0x6E111/0x6E384/0x6E385 en crudo, hijo y estático de
+    ambos widgets: 0 coincidencias.
+- Conclusión: el template callback no vive en esos objetos; hay que buscar el
+  puntero en toda la memoria.
+- Comando: `node /data/home/Develop/.tmp/ios-fisica/hud-estado.mjs 'http://127.0.0.1:8766/' 'Marble iPad'`
+- Salida: `hijo n=64 hits=[]` para MENU y splash; `estatico` de MENU = `766C6F73 6E6F4365 61727473 73746E69 ...`.
+- Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok; `./scripts/build.sh js` ok.
+- Estado: ABIERTO. Siguiente vía: añadir al arnés una búsqueda de un valor de
+  32 bits en toda la memoria (IOS_SCAN_VALOR) y buscar 0x6E111 para localizar
+  el campo template.

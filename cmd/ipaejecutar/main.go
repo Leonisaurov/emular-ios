@@ -1453,6 +1453,19 @@ func main() {
 								i, o, f(d), f(d+4), f(d+8),
 								f(d+0x10), f(d+0x14), f(d+0x18), f(d+0x1C),
 								f(d+0x20), f(d+0x24), f(d+0x28), f(d+0x2C), f(d+0x30))
+							// Cadena objeto->física->cuerpo->forma: distingue
+							// sólidos de anillos/agujeros por tipo de forma.
+							if fisica := m.Memoria.Leer32(o + 0x110); fisica != 0 {
+								if rb := m.Memoria.Leer32(fisica + 0x28); rb != 0 {
+									if forma := m.Memoria.Leer32(rb + 0xC0); forma != 0 {
+										fmt.Printf("OBJFORMA obj=0x%X rb=0x%X forma=0x%X", o, rb, forma)
+										for k := uint32(0); k < 0x20; k += 4 {
+											fmt.Printf(" +%X=%08X", k, m.Memoria.Leer32(forma+k))
+										}
+										fmt.Println()
+									}
+								}
+							}
 						}
 					}
 				}

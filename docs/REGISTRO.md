@@ -17205,3 +17205,20 @@
 - Verificación: `go vet ./cmd/ipaejecutar` ok; `go build ./cmd/ipaejecutar` ok.
 - Estado: ABIERTO. Siguiente vía: leer la forma de colisión de door1 (rb+0xC0) para
   saber si es sólida o un anillo, en vez de deducirlo por caídas.
+
+### 2026-12-12 23:00: formas de colisión volcadas: todas comparten vtable 0x7F7F8
+- Objetivo: leer la forma de door1 para saber si es sólida o un anillo.
+- Hecho: nueva sonda OBJFORMA en el volcado (objeto -> +0x110 -> +0x28 ->
+  +0xC0) con los primeros 0x20 bytes de la forma.
+- Medido:
+  - door1 (rb=0x404200): forma=0x3F06D0 vtable=0x7F7F8 +C/+10/+14=1.0 +18=0
+    +1C=0x40CE76CA (≈6,45).
+  - Bola (rb=0x40AE30): forma=0x3F48D0 vtable=0x7F7F8.
+  - Todos los objetos comparten la misma vtable de forma.
+- Lectura: el dato no distingue sólido de anillo y hace dudar de que rb+0xC0
+  sea m_collisionShape. No se concluye nada sobre el agujero.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_DUMP_OBJ=1 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `OBJFORMA obj=0x3F1DF0 rb=0x404200 forma=0x3F06D0 +0=0007F7F8 +4=00000000 +8=00000000 +C=3F800000 +10=3F800000 +14=3F800000 +18=00000000 +1C=40CE76CA`.
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go build ./cmd/ipaejecutar` ok.
+- Estado: ABIERTO. Siguiente vía: confirmar la semántica de +0xC0 (m_collisionShape
+  frente a m_rootCollisionShape) y el tipo real por símbolo antes de usar el dato.

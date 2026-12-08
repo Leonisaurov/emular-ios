@@ -1992,6 +1992,12 @@ func (m *Maquina) buildIPad() bool {
 		m.Memoria.Leer32(0x81B44) == 0x819A0 && m.Memoria.Leer32(0x82094) == 0x24
 }
 
+// EsBuildIPad informa si el ejecutable cargado es la build iPad. Los destinos
+// (p. ej. el motor web) lo usan para elegir direcciones propias de esa build.
+func (m *Maquina) EsBuildIPad() bool {
+	return m.buildIPad()
+}
+
 // CuerpoBola localiza la bola del nivel actual. Las direcciones del heap no se
 // pueden fijar: cuántas imágenes decodifique la app cambia cuánta memoria
 // asigna antes de crear los objetos, y con ello todas las direcciones. La bola

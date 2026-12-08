@@ -16651,3 +16651,25 @@
 - Estado: ABIERTO. Siguiente vía: exponer el estado real de HLE.Alerta
   (existencia y texto) en meta() y exigir eso en el check, en vez de contar
   píxeles arbitrarios de una banda.
+
+### 2026-12-11 16:00: okMensaje mide la alerta real (ui=0) en vez de píxeles arbitrarios
+- Objetivo: exponer el estado real de HLE.Alerta en meta() y exigirlo en el check.
+- Hecho:
+  - AlertaUI guarda Titulo y Mensaje (R2/R3 de
+    initWithTitle:message:delegate:cancelButtonTitle:otherButtonTitles:).
+  - Maquina.EsBuildIPad() exporta la detección de build.
+  - meta() elige level_end_check por build (iPad 0x6CC44; v1.3 0x9CC8), omite
+    _level_time (0xAFFBC, dirección de la v1.3) en el iPad y devuelve
+    `alerta=<0xBDDC0> ui=<0|1> objeto= visible= titulo= mensaje= botones=`.
+  - cdp-hud-check parsea ese texto y exige ui=1 con mensaje no vacío; metaPx
+    queda como dato informativo.
+- Medido (`node scripts/cdp-hud-check.mjs`, v1.3):
+  okHud=true; alerta="alerta=4294967231 ui=0"; uiAlerta=false;
+  mensajeAlerta=""; metaPx=0; okMensaje=false; ok=false.
+- Conclusión: el gate ya no puede dar un falso positivo por píxeles de la banda
+  118-135; ahora dice exactamente que la app no creó alerta.
+- Verificación: `go vet ./maquina ./cmd/engine` ok; `go test -p 1 ./maquina` ok;
+  `./scripts/build.sh js` ok.
+- Estado: ABIERTO. Siguiente vía: conseguir que la app cree la alerta (ruta de
+  fin de nivel o variante que la muestre) con el autopiloto o el contacto con
+  door1.

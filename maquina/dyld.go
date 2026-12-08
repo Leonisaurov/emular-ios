@@ -783,6 +783,8 @@ func (m *Maquina) Llamar(simbolo string) error {
 			m.HLE.Instancias[objeto] = "UIAlertView"
 			alerta := &AlertaUI{Objeto: objeto}
 			sp := m.Registros.R[13]
+			alerta.Titulo = m.Registros.R[2]
+			alerta.Mensaje = m.Registros.R[3]
 			alerta.Delegado = m.Memoria.Leer32(sp)
 			if titulo := m.Memoria.Leer32(sp + 4); titulo != 0 {
 				alerta.Titulos = append(alerta.Titulos, titulo)

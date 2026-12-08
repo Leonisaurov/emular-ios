@@ -194,6 +194,8 @@ type BotonUI struct {
 type AlertaUI struct {
 	Objeto   uint32
 	Delegado uint32
+	Titulo   uint32   // puntero al título de la alerta
+	Mensaje  uint32   // puntero al mensaje ("Your Time…", "Try Again"…)
 	Titulos  []uint32 // punteros a las cadenas; el 0 es cancelButtonTitle
 	Visible  bool
 }

@@ -110,11 +110,14 @@ const metaPx = await evaluar(`(() => {
   }
   return n;
 })()`);
-const codigoAlerta = Number(String(alerta).replace('alerta=', ''));
-// El mensaje de fin de nivel ("Your Time"/"Try Again") sólo aparece al
-// completar un nivel; se informa aparte para no mezclar su estado con el HUD.
-const okMensaje = Number.isFinite(codigoAlerta) && codigoAlerta !== 0 && metaPx >= 50;
+const textoAlerta = String(alerta);
+const codigoAlerta = Number((textoAlerta.match(/alerta=(-?\d+)/) || [])[1]);
+const uiAlerta = /(^| )ui=1( |$)/.test(textoAlerta);
+const mensajeAlerta = (textoAlerta.match(/mensaje="([^"]*)"/) || [])[1] || '';
+// okMensaje exige una UIAlertView real creada por la app con mensaje, no
+// píxeles arbitrarios en una banda: metaPx queda como dato informativo.
+const okMensaje = uiAlerta && mensajeAlerta.length > 0;
 const ok = okHud && okMensaje;
-console.log(JSON.stringify({ url, framebuffer: estado?.pixeles ?? 0, hud, okHud, alerta, metaPx, okMensaje, ok }, null, 2));
+console.log(JSON.stringify({ url, framebuffer: estado?.pixeles ?? 0, hud, okHud, alerta: textoAlerta, codigoAlerta, uiAlerta, mensajeAlerta, metaPx, okMensaje, ok }, null, 2));
 ws.close();
 if (!ok) process.exitCode = 1;

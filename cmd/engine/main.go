@@ -489,10 +489,15 @@ func main() {
 		if !encontrada {
 			return "sin-bola"
 		}
-		if maq.Memoria.Leer32(0xAFFBC) == 0 {
+		// level_end_check está en 0x6CC44 en la build iPad y en 0x9CC8 en la
+		// v1.3; _level_time (0xAFFBC) sólo se conoce de la v1.3.
+		dirMeta := uint32(0x9CC8)
+		if maq.EsBuildIPad() {
+			dirMeta = 0x6CC44
+		} else if maq.Memoria.Leer32(0xAFFBC) == 0 {
 			return "sin-tiempo"
 		}
-		ok := maq.LlamarNativoSinEvento(0x9CC8,
+		ok := maq.LlamarNativoSinEvento(dirMeta,
 			maq.Memoria.Leer32(loc), maq.Memoria.Leer32(loc+4))
 		if !ok {
 			return "error: llamada no entregada"
@@ -502,7 +507,24 @@ func main() {
 		for k := 0; k < 24; k++ {
 			maq.Ejecutar(100000)
 		}
-		return fmt.Sprintf("alerta=%d", maq.Memoria.Leer32(0xBDDC0))
+		codigo := maq.Memoria.Leer32(0xBDDC0)
+		alerta := maq.HLE.Alerta
+		if alerta == nil {
+			return fmt.Sprintf("alerta=%d ui=0", codigo)
+		}
+		leer := func(d uint32) string {
+			var b []byte
+			for k := uint32(0); k < 64 && d != 0; k++ {
+				c := maq.Memoria.Leer8(d + k)
+				if c == 0 {
+					break
+				}
+				b = append(b, c)
+			}
+			return string(b)
+		}
+		return fmt.Sprintf("alerta=%d ui=1 objeto=%d visible=%v titulo=%q mensaje=%q botones=%d",
+			codigo, alerta.Objeto, alerta.Visible, leer(alerta.Titulo), leer(alerta.Mensaje), len(alerta.Titulos))
 	}))
 	motor.Set("diagRama", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		a, v, b, r2, r3, r4, d8, dc := maq.DiagnosticoRama()

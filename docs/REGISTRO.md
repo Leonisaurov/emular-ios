@@ -16631,3 +16631,23 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: controlar z para meter la bola en el agujero
   (el piloto 2D no lo hace) o localizar la comprobación de colisión con door1.
+
+### 2026-12-11 15:00: metaPx no mide el mensaje: la banda 118-135 tiene cientos de píxeles claros en un cuadro normal
+- Objetivo: explicar metaPx=0 del gate.
+- Hecho y medido (réplica del preámbulo del check con conteo propio, canales
+  >120 en los cuatro):
+  - antes (13.080.362 pasos): total=15469, banda 118..135=1367.
+  - tras el toque (14.257.891): total=4353, banda=395.
+  - a 2,4 s del toque (mismo estado): total=4353, banda=395.
+  - tras un cuadro completo (15.257.888): total=14508, banda=1128.
+  - El check imprime metaPx=0 en la misma secuencia: no se reproduce con esos
+    pasos, así que la lectura depende del instante exacto (buffer a medias).
+- Conclusión: en cualquier caso, la banda contiene contenido normal del HUD;
+  metaPx>=50 no probaría que apareció el mensaje de fin de nivel. okMensaje no
+  mide el mensaje.
+- Comando: `node /data/home/Develop/.tmp/ios-fisica/meta-diagnostico.mjs`
+- Salida: `antes {"pasos":13080362,"pixeles":20451,"total":15469,"banda":1367}`; `tras toque {"pasos":14257891,...,"banda":395}`; `a 2.4s {...395}`; `tras cuadro {"pasos":15257888,...,"banda":1128}`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: exponer el estado real de HLE.Alerta
+  (existencia y texto) en meta() y exigir eso en el check, en vez de contar
+  píxeles arbitrarios de una banda.

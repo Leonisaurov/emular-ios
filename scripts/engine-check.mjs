@@ -319,6 +319,32 @@ const jit = await evaluar(`(async () => {
   // reconstruir el entero little-endian (0xA00 = 2560).
   const hexBucle = window.NucleoMotor.memoria('2560', 4);
   const valorBucleInterp = parseInt(hexBucle.match(/../g).reverse().join(''), 16);
+
+  // Bloque Thumb real (el IPA es 98,6 % Thumb): bucle de suma con SUBS/BNE.
+  const programaThumb = '402120230022c025086812180431013bfad12a607047';
+  const b64Thumb = window.NucleoMotor.recompilarThumb(programaThumb);
+  if (typeof b64Thumb !== 'string' || b64Thumb.startsWith('error:')) {
+    return { error: String(b64Thumb) };
+  }
+  const bytesThumb = Uint8Array.from(atob(b64Thumb), (c) => c.charCodeAt(0));
+  const moduloThumb = await WebAssembly.instantiate(bytesThumb, {});
+  const runThumb = moduloThumb.instance.exports.run;
+  const memoriaThumb = new Uint32Array(moduloThumb.instance.exports.memory.buffer);
+  for (let k = 0; k < 32; k++) memoriaThumb[(0x40 >> 2) + k] = 1;
+  inicio = performance.now();
+  for (let i = 0; i < 1000; i++) { memoriaThumb[0xC0 >> 2] = 0; runThumb(); }
+  const compiladoThumbMs = performance.now() - inicio;
+  const valorThumb = memoriaThumb[0xC0 >> 2];
+  const jsonThumb = await (await fetch('demos/jit-thumb.json', { cache: 'no-store' })).text();
+  window.NucleoMotor.cargar(jsonThumb);
+  inicio = performance.now();
+  for (let i = 0; i < 1000; i++) {
+    window.NucleoMotor.reiniciar();
+    window.NucleoMotor.ejecutar(400);
+  }
+  const interpreterThumbMs = performance.now() - inicio;
+  const hexThumb = window.NucleoMotor.memoria('192', 4);
+  const valorThumbInterp = parseInt(hexThumb.match(/../g).reverse().join(''), 16);
   return {
     valorCompilado: '0x' + valorCompilado.toString(16).toUpperCase(),
     interpreterMs: Number(interpreterMs.toFixed(2)),
@@ -326,7 +352,11 @@ const jit = await evaluar(`(async () => {
     valorBucle,
     valorBucleInterp,
     interpreterBucleMs: Number(interpreterBucleMs.toFixed(2)),
-    compiladoBucleMs: Number(compiladoBucleMs.toFixed(2))
+    compiladoBucleMs: Number(compiladoBucleMs.toFixed(2)),
+    valorThumb,
+    valorThumbInterp,
+    interpreterThumbMs: Number(interpreterThumbMs.toFixed(2)),
+    compiladoThumbMs: Number(compiladoThumbMs.toFixed(2))
   };
 })()`);
 
@@ -423,7 +453,9 @@ const a64cOk = a64c.app === 'A64-Pares' && a64c.modo === 'aarch64' &&
   a64c.x5 === '0000000000008024' && a64c.terminada;
 const jitOk = jit.valorCompilado === '0x107' && jit.compiladoMs < jit.interpreterMs &&
   jit.valorBucle > 0 && jit.valorBucle === jit.valorBucleInterp &&
-  jit.compiladoBucleMs < jit.interpreterBucleMs;
+  jit.compiladoBucleMs < jit.interpreterBucleMs &&
+  jit.valorThumb > 0 && jit.valorThumb === jit.valorThumbInterp &&
+  jit.compiladoThumbMs < jit.interpreterThumbMs;
 const pilaOk = pila.app === 'Pila' && pila.modo === 'thumb16' &&
   pila.r0 === '00000011' && pila.r1 === '00000022' &&
   pila.sp === '00000200' && pila.terminada;

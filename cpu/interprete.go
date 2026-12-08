@@ -104,6 +104,11 @@ func esThumb32(primera uint16) bool {
 	return primera>>11 >= 0b11110 || primera&0xF800 == 0xE800 || primera&0xF800 == 0xF000
 }
 
+// EsThumb32 expone esThumb32 para quien compila o desensambla código Thumb.
+func EsThumb32(primera uint16) bool {
+	return esThumb32(primera)
+}
+
 // NuevoInterpretador crea un intérprete sobre el estado compartido con el
 // núcleo. El diagnóstico puede ser nil: en ese caso solo se devuelve el error.
 func NuevoInterpretador(registros *core.Registros, memoria core.Memoria32, diagnostico core.Diagnostico) *Interpretador {

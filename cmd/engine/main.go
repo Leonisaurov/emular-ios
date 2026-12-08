@@ -137,6 +137,27 @@ func main() {
 		}
 		return base64.StdEncoding.EncodeToString(modulo)
 	}))
+	motor.Set("recompilarThumb", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if len(args) == 0 {
+			return "error: falta el programa en hexadecimal"
+		}
+		bytes, err := hex.DecodeString(args[0].String())
+		if err != nil {
+			return "error: hex inválido: " + err.Error()
+		}
+		if len(bytes)%2 != 0 {
+			return "error: se esperaban medias palabras de 16 bits"
+		}
+		medias := make([]uint16, len(bytes)/2)
+		for i := range medias {
+			medias[i] = binary.LittleEndian.Uint16(bytes[i*2 : i*2+2])
+		}
+		modulo, err := recompilador.CompilarThumb(medias)
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return base64.StdEncoding.EncodeToString(modulo)
+	}))
 	motor.Set("crearHilos", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		n := 2
 		if len(args) > 0 {

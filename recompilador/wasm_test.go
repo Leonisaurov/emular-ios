@@ -157,6 +157,38 @@ func TestCompilarLlamadaA32(t *testing.T) {
 	}
 }
 
+// TestCompilarThumbBucle compila el bucle Thumb de suma con SUBS/BNE.
+func TestCompilarThumbBucle(t *testing.T) {
+	medias := []uint16{
+		0x2140, // movs r1, #0x40
+		0x2320, // movs r3, #32
+		0x2200, // movs r2, #0
+		0x2580, // movs r5, #0x80
+		0x6808, // ldr r0, [r1]
+		0x1812, // adds r2, r2, r0
+		0x3104, // adds r1, #4
+		0x3B01, // subs r3, #1
+		0xD1FA, // bne -12
+		0x602A, // str r2, [r5]
+		0x4770, // bx lr
+	}
+	modulo, err := CompilarThumb(medias)
+	if err != nil {
+		t.Fatalf("CompilarThumb: %v", err)
+	}
+	if !bytes.Contains(modulo, []byte{opLoop, 0x40}) {
+		t.Fatal("el módulo no contiene el bucle Thumb")
+	}
+}
+
+// TestCompilarThumbRechazaIT fija que los bloques IT se rechazan (estado de
+// ejecución que el compilador lineal no modela).
+func TestCompilarThumbRechazaIT(t *testing.T) {
+	if _, err := CompilarThumb([]uint16{0xBF08, 0x2001}); err == nil {
+		t.Fatal("IT no debería ser recompilable")
+	}
+}
+
 // TestCompilarBucleA32 compila un bucle con LDR/ADD/SUBS/BNE.
 func TestCompilarBucleA32(t *testing.T) {
 	programa := []uint32{

@@ -103,21 +103,70 @@ func recompilableRegistro(r uint8) error {
 }
 
 // CompilarA32 genera un módulo WASM con una función `run` sin argumentos y
-// una memoria exportada. Los registros A32 r0..r7 y las banderas N/Z/C/V son
-// globales i32 compartidos; cada rutina (la principal y las alcanzadas por BL)
-// es una función wasm. Soporta bucles hacia atrás, una rama condicional hacia
-// adelante por rutina, códigos de condición ARM completos sobre las banderas
-// modeladas y llamadas BL directas, además de
-// MOV/MVN/ADD/SUB/lógicas/CMP/LDR/STR.
+// una memoria exportada para un programa A32.
 func CompilarA32(palabras []uint32) ([]byte, error) {
 	dec := &cpu.Decodificador{}
 	instrs := make([]cpu.Instruccion, len(palabras))
+	dirs := make([]uint32, len(palabras))
 	for k, palabra := range palabras {
 		instr := dec.Decodificar(palabra)
 		if !instr.Valida {
 			return nil, fmt.Errorf("instrucción 0x%08X: %s", palabra, instr.Motivo)
 		}
 		instrs[k] = instr
+		dirs[k] = uint32(k) * 4
+	}
+	return compilar(instrs, dirs, false)
+}
+
+// CompilarThumb genera un módulo WASM para una secuencia de medias palabras
+// Thumb (16 o 32 bits). Los bloques con IT se rechazan: el estado IT es de
+// ejecución y este compilador trabaja con bloques lineales.
+func CompilarThumb(medias []uint16) ([]byte, error) {
+	dec := &cpu.Decodificador{Thumb: true}
+	var instrs []cpu.Instruccion
+	var dirs []uint32
+	dir := uint32(0)
+	for k := 0; k < len(medias); {
+		primera := medias[k]
+		palabra := uint32(primera)
+		tam := uint32(2)
+		if cpu.EsThumb32(primera) {
+			if k+1 >= len(medias) {
+				return nil, fmt.Errorf("instrucción Thumb-2 truncada en 0x%X", dir)
+			}
+			palabra |= uint32(medias[k+1]) << 16
+			tam = 4
+		}
+		if primera&0xFF00 == 0xBF00 && primera&0xF != 0 {
+			return nil, fmt.Errorf("bloque IT no soportado (0x%X)", dir)
+		}
+		instr := dec.Decodificar(palabra)
+		if !instr.Valida {
+			return nil, fmt.Errorf("instrucción 0x%08X en 0x%X: %s", palabra, dir, instr.Motivo)
+		}
+		instrs = append(instrs, instr)
+		dirs = append(dirs, dir)
+		dir += tam
+		k += int(tam / 2)
+	}
+	return compilar(instrs, dirs, true)
+}
+
+// compilar traduce la secuencia ya decodificada. thumb decide el tamaño del PC
+// implícito (4 en Thumb, 8 en A32) para resolver destinos de rama.
+func compilar(instrs []cpu.Instruccion, dirs []uint32, thumb bool) ([]byte, error) {
+	pcExtra := uint32(8)
+	if thumb {
+		pcExtra = 4
+	}
+	dirAIndice := make(map[uint32]int, len(dirs))
+	for k, d := range dirs {
+		dirAIndice[d] = k
+	}
+	indiceDeDir := func(d uint32) (int, bool) {
+		k, ok := dirAIndice[d]
+		return k, ok
 	}
 
 	// Descubrimiento de rutinas: la principal en 0 y cada destino de BL.
@@ -125,17 +174,18 @@ func CompilarA32(palabras []uint32) ([]byte, error) {
 		inicio, fin int
 	}
 	rutinas := []rutina{{inicio: 0}}
-	indiceDe := map[int]uint32{0: 0}
+	rutinaEn := map[int]uint32{0: 0}
 	for k := range instrs {
 		if instrs[k].Operacion != cpu.OperacionBL {
 			continue
 		}
-		destino := k + 2 + int(instrs[k].Desplazamiento)/4
-		if destino < 0 || destino >= len(instrs) {
-			return nil, fmt.Errorf("BL a 0x%X fuera del programa", destino)
+		dirDestino := dirs[k] + pcExtra + uint32(instrs[k].Desplazamiento)
+		destino, ok := indiceDeDir(dirDestino)
+		if !ok {
+			return nil, fmt.Errorf("BL a 0x%X sin instrucción", dirDestino)
 		}
-		if _, ok := indiceDe[destino]; !ok {
-			indiceDe[destino] = uint32(len(rutinas))
+		if _, ok := rutinaEn[destino]; !ok {
+			rutinaEn[destino] = uint32(len(rutinas))
 			rutinas = append(rutinas, rutina{inicio: destino})
 		}
 	}
@@ -144,7 +194,7 @@ func CompilarA32(palabras []uint32) ([]byte, error) {
 		fin := len(instrs)
 		for k := r.inicio; k < len(instrs); k++ {
 			if k > r.inicio {
-				if _, esInicio := indiceDe[k]; esInicio {
+				if _, esInicio := rutinaEn[k]; esInicio {
 					fin = k
 					break
 				}
@@ -182,7 +232,10 @@ func CompilarA32(palabras []uint32) ([]byte, error) {
 		if instr.Operacion != cpu.OperacionB {
 			continue
 		}
-		destino := k + 2 + int(instr.Desplazamiento)/4
+		destino, ok := indiceDeDir(dirs[k] + pcExtra + uint32(instr.Desplazamiento))
+		if !ok {
+			return nil, fmt.Errorf("rama a 0x%X sin instrucción", dirs[k]+pcExtra+uint32(instr.Desplazamiento))
+		}
 		if destino > k {
 			if instr.Condicion == 0xE {
 				return nil, fmt.Errorf("B hacia adelante no soportada")
@@ -435,13 +488,12 @@ func CompilarA32(palabras []uint32) ([]byte, error) {
 				codigo = append(codigo, opGlobalGet, instr.Rn, opGlobalGet, instr.Rd, opI32Store, 0x02)
 				codigo = append(codigo, uleb(uint32(instr.Desplazamiento))...)
 			case cpu.OperacionBL:
-				destino := indice + 2 + int(instr.Desplazamiento)/4
-				ind, ok := indiceDe[destino]
+				ind, ok := indiceDeDir(dirs[indice] + pcExtra + uint32(instr.Desplazamiento))
 				if !ok {
-					return fmt.Errorf("BL a 0x%X sin rutina", destino)
+					return fmt.Errorf("BL sin rutina destino")
 				}
 				codigo = append(codigo, opCall)
-				codigo = append(codigo, uleb(ind)...)
+				codigo = append(codigo, uleb(rutinaEn[ind])...)
 			case cpu.OperacionBX:
 				if instr.Rm != 14 {
 					return fmt.Errorf("BX distinto de LR no soportado")

@@ -17940,3 +17940,23 @@
   web/ipa-ref/mm3freeipad.ipa 100000000`.
 - Estado: HECHO (corrección de alcance). Siguiente vía: front-end Thumb-2 del
   recompilador o decisión del usuario sobre D5.
+
+### 2026-12-14 05:00: Front-end Thumb-2 en el recompilador; bucle Thumb real medido (~1400x)
+- Objetivo: añadir Thumb al recompilador (el IPA es 98,6 % Thumb) y medir un
+  bloque real frente al intérprete.
+- Hecho 1: `CompilarThumb(medias []uint16)` decodifica instrucciones Thumb de 16
+  y 32 bits (con `cpu.EsThumb32` expuesto) y el compilador pasa a trabajar con
+  direcciones reales por instrucción (mapa dirección→índice) en vez de índices
+  de 4 bytes, válido para A32 (`PC+8`) y Thumb (`PC+4`). Los bloques IT se
+  rechazan explícitamente.
+- Hecho 2: API `window.NucleoMotor.recompilarThumb(hex)` y demo
+  `web/demos/jit-thumb.json` (bucle Thumb de suma con `MOVS/LDR/ADDS/SUBS/BNE`).
+- Medido (`node scripts/engine-check.mjs`): las dos rutas dan `32`;
+  `interpreterThumbMs=430.82` frente a `compiladoThumbMs=0.31` (~1400x; la ruta
+  interpretada incluye reinicio y llamadas JS↔Go). El bucle A32 con BL y BGE
+  sigue en `512` (2304,13 frente a 3,37 ms).
+- Verificación: `go test -p 1 ./...` ok (`TestCompilarThumbBucle`,
+  `TestCompilarThumbRechazaIT` incluidos); `engine-check` ok=true;
+  `cdp-web-check` ok=true con trama `567405AB997D13CF`.
+- Estado: HECHO. Siguiente vía: IT (condición estática por bloque), VFP y la
+  frontera SVC/HLE para acercarse al ISA real del juego.

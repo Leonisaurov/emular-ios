@@ -16142,3 +16142,24 @@
 - Verificación: `go test -p 1 ./maquina` ok (sin cambios de código).
 - Estado: HECHO la medición y la decisión. Queda abierto el resto (cdp-hud-check,
   botones de menú, congelación de la UI sin toques).
+
+### 2026-12-10 15:00: widgets globales del iPad volcados: menu, splash y touch con sus transforms
+- Objetivo: modelar el hit-test de los botones de menú SIO2.
+- Hecho y medido: ampliada la sonda pad para volcar _menu_WIDGET (0x901C4),
+  _splash_WIDGET (0x901D4) y el V0 del transform de cada widget, leída en la UI
+  viva del IPA iPad (19.000.416 pasos):
+  - touch (0x3F4950): P=0x400560, Q=(-128,-128,1,0), V0=(163,470,0,0).
+  - menu (0x4005D0): P=0x4009B0, Q=(-74,-74,1,0), V0=(1024,768,0,0),
+    +0x70=477196.
+  - splash (0x4014E0): P=0x402310, Q=(-1024,-1024,1,0), V0=(1024,728,0,0).
+  - La tabla 0xBDBDC contiene ids pequeños, no punteros a widgets.
+- Lectura: V0=(1024,768) coincide con el tamaño de pantalla del iPad en
+  horizontal; no se interpreta aún como posición del botón. El template del
+  menú y sus hijos no están identificados, así que el hit-test no se ha
+  modelado todavía.
+- Comando: `node /data/home/Develop/.tmp/ios-fisica/hud-estado.mjs 'http://127.0.0.1:8766/' 'Marble iPad'`
+- Salida: `menu = {"objeto":4195728,"p":4196976,"q":4199632,"qv":[-74,-74,1,0],"v0":[1024,768,0,0],"campos":[0,0,0,0,0,4196976,477196,0]}`; `splash = {"objeto":4202144,"p":4203280,"q":4205664,"qv":[-1024,-1024,1,0],"v0":[1024,728,0,0],...}`
+- Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok; `./scripts/build.sh js` ok.
+- Estado: ABIERTO. Siguiente vía: volcar la memoria del widget de menú
+  (0x4005D0..0x400650) para localizar su template callback y su lista de hijos,
+  y despachar el template cuando el toque caiga en su región.

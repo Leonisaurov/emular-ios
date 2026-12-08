@@ -379,7 +379,20 @@ type PadWidget struct {
 	Y       float32      `json:"y"`
 	Vela    float32      `json:"vela"`
 	Turn    float32      `json:"turn"`
+	Menu    *WidgetVista `json:"menu,omitempty"`
+	Splash  *WidgetVista `json:"splash,omitempty"`
 	Widgets []WidgetSIO2 `json:"widgets,omitempty"`
+}
+
+// WidgetVista es un widget SIO2 global (menu/splash) con su transform y los
+// campos que el arnés vuelca en WIDGET: +20 +24 +28 +2C +30 +40 +70 +74.
+type WidgetVista struct {
+	Objeto uint32     `json:"objeto,omitempty"`
+	P      uint32     `json:"p,omitempty"`
+	Q      uint32     `json:"q,omitempty"`
+	QV     [4]float32 `json:"qv,omitempty"`
+	V0     [4]float32 `json:"v0,omitempty"`
+	Campos [8]uint32  `json:"campos"`
 }
 
 // WidgetSIO2 es una entrada de la tabla de widgets de pantalla con los campos
@@ -1828,6 +1841,32 @@ func (m *Maquina) Instantanea() Instantanea {
 			Turn: fl(0x90190),
 		}
 		plausible := func(d uint32) bool { return d >= 0x1000 && d < m.Memoria.Tamano()-0x100 }
+		offs := [8]uint32{0x20, 0x24, 0x28, 0x2C, 0x30, 0x40, 0x70, 0x74}
+		leerWidget := func(dir uint32) *WidgetVista {
+			w := m.Memoria.Leer32(dir)
+			if !plausible(w) {
+				return nil
+			}
+			v := &WidgetVista{Objeto: w}
+			if p := m.Memoria.Leer32(w + 0x40); plausible(p) {
+				v.P = p
+				if v0 := m.Memoria.Leer32(p); plausible(v0) {
+					for k := 0; k < 4; k++ {
+						v.V0[k] = math.Float32frombits(m.Memoria.Leer32(v0 + uint32(k*4)))
+					}
+				}
+				if q := m.Memoria.Leer32(p + 8); plausible(q) {
+					v.Q = q
+					for k := 0; k < 4; k++ {
+						v.QV[k] = math.Float32frombits(m.Memoria.Leer32(q + uint32(k*4)))
+					}
+				}
+			}
+			for j, off := range offs {
+				v.Campos[j] = m.Memoria.Leer32(w + off)
+			}
+			return v
+		}
 		if w := m.Memoria.Leer32(0x901A4); plausible(w) {
 			pad.Objeto = w
 			if p := m.Memoria.Leer32(w + 0x40); plausible(p) {
@@ -1840,7 +1879,8 @@ func (m *Maquina) Instantanea() Instantanea {
 				}
 			}
 		}
-		offs := [8]uint32{0x20, 0x24, 0x28, 0x2C, 0x30, 0x40, 0x70, 0x74}
+		pad.Menu = leerWidget(0x901C4)
+		pad.Splash = leerWidget(0x901D4)
 		for k := uint32(0); k < 7; k++ {
 			w := m.Memoria.Leer32(0xBDBDC + k*4)
 			e := WidgetSIO2{W: w}

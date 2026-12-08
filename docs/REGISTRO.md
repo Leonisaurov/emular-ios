@@ -17002,3 +17002,24 @@
 - Estado: ABIERTO. Siguiente vía: determinar si el agujero es alcanzable desde el
   piso inferior (contacto con la geometría de door1 desde abajo) o si level0 no
   es jugable.
+
+### 2026-12-12 12:00: teletransporte de diagnóstico a door1: sin disparo; la bola cae a z=-76 y reaparece
+- Objetivo: determinar si el agujero es alcanzable desde el piso inferior o si
+  level0 no es jugable.
+- Hecho y medido: IOS_ESCRIBE_PASO sobre el transform del cuerpo
+  (0x40AE64/68/6C) en el paso 20M con (137.36,-79.292,13.0), BXT cada 5M y
+  IOS_COUNT_PC=0x6E77C,0x6CC44:
+  - 20M: (30.485224,1.096718,7.0674195)
+  - 25M: (170.79025,-17.074938,-76.15389)
+  - 30M: (-1.4985161,4.242954,7.019912) (reaparece)
+  - CONTEO de 0x6E77C y 0x6CC44: sin ventanas.
+- Lectura: aunque la bola acaba muy por debajo del plano (z=-76), no se dispara
+  ningún fin de nivel. El agujero de door1 no activa la ruta de fin de nivel en
+  level0, coherente con que level0 no contenga BL a level_end_check. El
+  teletransporte exacto no se puede confirmar por el orden volcado/escritura.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ESCRIBE_PASO="20000000:40AE64:43095C29;20000000:40AE68:C29E9581;20000000:40AE6C:41500000" IOS_BOLA_TRACE=5000000 IOS_COUNT_PC=0x6E77C,0x6CC44 IOS_COUNT_CADA=10000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 40000000`
+- Salida: `paso=25000000 loc=170.79025,-17.074938,-76.15389`; `CONTEO pc=0x6E77C cada=10000000`; `CONTEO pc=0x6CC44 cada=10000000`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: confirmar el orden escritura/volcado con una traza
+  más fina, o aceptar que level0 no tiene fin de nivel y centrar el objetivo en
+  level1+ (menú).

@@ -17255,3 +17255,17 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: ver qué cambia al abrir el menú (widget MENU
   visible/dibujado) para localizar sus botones.
+
+### 2026-12-13 03:00: quitlevelclick no escribe _difficulty_at_menu_open
+- Objetivo: observar qué cambia al abrir el menú.
+- Hecho y medido: watch de _difficulty_at_menu_open (0x8FFB4) con
+  IOS_ACCIONES="20000000:quitlevelclick:": 0 escrituras en 30M pasos, aunque la
+  acción se despacha en el paso 20394186.
+- Conclusión: la acción ni descarga el nivel ni abre el estado de menú que
+  consulta templateScreenTap.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACCIONES="20000000:quitlevelclick:" IOS_WATCH_ADDR=0x8FFB4 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 30000000`
+- Salida: `ACCION despachada=quitlevelclick: paso=20394186`; `total=0`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: inspeccionar el render del widget MENU
+  (sio2WidgetRender) para saber si se dibuja y con qué rect, o descartar la ruta
+  del menú por inactiva en esta build.

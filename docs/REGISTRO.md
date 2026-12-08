@@ -16374,3 +16374,25 @@
   de pasos por rama para medir la respuesta de la bola (el arnés ya diverge a
   333 ms), y revisar por qué el bucle de entrarEnPartida sigue avanzando en
   segundo plano tras el primer toque.
+
+### 2026-12-11 03:00: A/B de inclinación en la UI viva del iPad: la bola responde
+- Objetivo: medir si la bola responde a la inclinación en la UI viva con el
+  mismo número de pasos por rama.
+- Procedimiento (script ab-inclinacion.mjs): esperar a que los pasos se
+  estabilicen (fin del bucle asíncrono de entrarEnPartida), avanzar hasta
+  16.000.000 con motor.ejecutar(1M), leer la bola, motor.inclinar(±9,8,0),
+  avanzar 4M más (>=2 cuadros, garantiza eventos de acelerómetro) y leer.
+- Hecho y medido:
+  - Ambas ramas parten del MISMO estado a 16M: bola
+    (17.25458,-0.053470958,6.7739987), px=0, py=519 (determinismo).
+  - A 24.000.409 pasos:
+    izquierda (-9,8): (80.700195,61.478096,453.54617), px=227, py=392.
+    derecha (+9,8): (94.94716,28.463572,40.4293), px=0, py=0.
+- Conclusión: la inclinación SÍ cambia la trayectoria de la bola en la UI viva.
+  La respuesta es desmesurada (z salta a 453 en una rama), lo que apunta a que
+  el escalado de la lectura del acelerómetro/par no está ajustado.
+- Comando: `node /data/home/Develop/.tmp/ios-fisica/ab-inclinacion.mjs`
+- Salida: `izquierda {"signo":-1,"antes":{"loc":4211968,...,"px":0,"py":519,"x":17.25458,"y":-0.053470958,"z":6.7739987},"despues":{"loc":4211968,...,"px":227,"py":392,"x":80.700195,"y":61.478096,"z":453.54617},"pasos":24000409}`; `derecha {"signo":1,...,"despues":{"px":0,"py":0,"x":94.94716,"y":28.463572,"z":40.4293},"pasos":24000409}`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: calibrar el escalado de la inclinación (la
+  respuesta existe pero desborda) y explicar el salto de z.

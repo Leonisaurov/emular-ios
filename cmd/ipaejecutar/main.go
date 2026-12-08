@@ -1034,10 +1034,11 @@ func main() {
 			if strings.HasPrefix(texto, " ") || strings.Contains(texto, "no-implementado") {
 				texto += " ; " + cpu.Describir(op, m.CPU.Thumb)
 			}
-			fmt.Printf("TRAZAPC %d pc=0x%X op=0x%X %s r0=0x%X r1=0x%X r2=0x%X r3=0x%X r4=0x%X r5=0x%X r10=0x%X\n",
+			fmt.Printf("TRAZAPC %d pc=0x%X op=0x%X %s r0=0x%X r1=0x%X r2=0x%X r3=0x%X r4=0x%X r5=0x%X r10=0x%X lr=0x%X sp=0x%X\n",
 				i, pc, op, texto,
 				m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3],
-				m.Registros.R[4], m.Registros.R[5], m.Registros.R[10])
+				m.Registros.R[4], m.Registros.R[5], m.Registros.R[10],
+				m.Registros.R[14], m.Registros.R[13])
 			fmt.Printf("TRAZAVF %d pc=0x%X VF=", i, pc)
 			for k := 0; k < len(m.CPU.VF); k++ {
 				fmt.Printf("%08X", m.CPU.VF[k])

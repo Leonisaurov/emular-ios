@@ -16274,3 +16274,22 @@
 - Estado: ABIERTO. Siguiente vía: trazar la llamada a templateScreenTap (0x6E111)
   con un toque dentro del pad y seguir el LR hacia atrás para identificar el
   dispatcher.
+
+### 2026-12-10 22:00: el dispatcher del hit-test es sio2ResourceDispatchEvents (0x6889C); templateScreenTap se llama desde 0x688D2
+- Objetivo: identificar el dispatcher que elige el widget antes de llamar al
+  template.
+- Hecho y medido: la traza ahora imprime LR y SP. Trazando 0x6E110 con un toque
+  en el pad (thumb-pad encendido a 16,5M):
+  - paso 314568 (init): r0=0x141AD0 r1=0x1 r2=0x1 lr=0x688D3.
+  - paso 16600142 (tras el toque): r0=0x141AD0 r1=0x2 r2=0x1 lr=0x688D3.
+  - paso 16700125: templateTouchMove (0x6E384) llamado desde 0x6E391, dentro de
+    templateScreenTap, con r0=0x0 r1=0x2 r2=0x2.
+  - El retorno 0x688D3 cae en sio2ResourceDispatchEvents
+    (0x6889C..0x689F8, símbolo del binario).
+- Conclusión: el hit-test que elige el widget vive en sio2ResourceDispatchEvents;
+  el widget despachado al toque es 0x141AD0 (zona del contexto SIO2).
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACCIONES="16500000:toggletouchpadclick:" IOS_TOUCH="662,510" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_DESDE=16600000 IOS_TOUCH_NESTED=1 IOS_TRACE_PC=0x6E110 IOS_TRACE_N=40 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 17000000`
+- Salida: `TRAZAPC 16600142 pc=0x6E110 op=0xAF00B580 push.w {r7,lr} r0=0x141AD0 r1=0x2 r2=0x1 r3=0x6E111 r4=0x141AD0 r5=0x141AD0 r10=0x1 lr=0x688D3 sp=0x412570C`; `TRAZAPC 16700125 pc=0x6E110 ... r0=0x0 r1=0x2 r2=0x2 r3=0x6E385 r4=0x1 r5=0x141AD0 r10=0x2 lr=0x6E391 sp=0x4125704`.
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go build ./cmd/ipaejecutar` ok.
+- Estado: ABIERTO. Siguiente vía: trazar 0x6889C completo con un toque y localizar
+  la comparación de coordenadas que selecciona el widget y la lista que recorre.

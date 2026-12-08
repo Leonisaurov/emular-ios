@@ -11,6 +11,7 @@ import (
 
 const (
 	opLoop     = 0x03
+	opIf       = 0x04
 	opLocalGet = 0x20
 	opLocalSet = 0x21
 	opI32Load  = 0x28
@@ -89,12 +90,14 @@ func recompilableRegistro(r uint8) error {
 
 // CompilarA32 genera un módulo WASM con una función `run` sin argumentos y
 // una memoria exportada. Los registros A32 r0..r7 se mapean a locales i32 y la
-// bandera Z a otro local. Soporta un único bucle hacia atrás (B/BEQ/BNE) con
-// cuerpo lineal, además de MOV/MVN/ADD/SUB/lógicas/CMP/LDR/STR.
+// bandera Z a otro local. Soporta un único bucle hacia atrás (B/BEQ/BNE) y una
+// única rama condicional hacia adelante (if sin else), además de
+// MOV/MVN/ADD/SUB/lógicas/CMP/LDR/STR.
 func CompilarA32(palabras []uint32) ([]byte, error) {
 	dec := &cpu.Decodificador{}
 	instrs := make([]cpu.Instruccion, len(palabras))
 	bucleIni, bucleFin := -1, -1
+	ramaIni, ramaFin := -1, -1
 	for k, palabra := range palabras {
 		instr := dec.Decodificar(palabra)
 		if !instr.Valida {
@@ -105,12 +108,29 @@ func CompilarA32(palabras []uint32) ([]byte, error) {
 			// En A32 el destino es PC+8+Desplazamiento: índice k+2+d/4.
 			destino := k + 2 + int(instr.Desplazamiento)/4
 			if destino > k {
-				return nil, fmt.Errorf("rama hacia adelante no soportada")
+				if instr.Condicion == 0xE {
+					return nil, fmt.Errorf("B hacia adelante no soportada")
+				}
+				if ramaIni != -1 {
+					return nil, fmt.Errorf("más de una rama hacia adelante no soportada")
+				}
+				ramaIni, ramaFin = k, destino
+				continue
 			}
 			if bucleIni != -1 {
 				return nil, fmt.Errorf("más de un bucle no soportado")
 			}
 			bucleIni, bucleFin = destino, k
+		}
+	}
+	// El if se emite dentro de un único tramo (antes del bucle, en el cuerpo o
+	// después); cruzar un límite exigiría estructurar bloques anidados.
+	if ramaIni != -1 && bucleIni != -1 {
+		enPre := ramaFin <= bucleIni
+		enCuerpo := ramaIni >= bucleIni && ramaFin <= bucleFin
+		enPost := ramaIni > bucleFin
+		if !enPre && !enCuerpo && !enPost {
+			return nil, fmt.Errorf("la rama cruza el límite del bucle")
 		}
 	}
 
@@ -266,28 +286,53 @@ func CompilarA32(palabras []uint32) ([]byte, error) {
 	}
 
 	fin := len(instrs)
-	inicioCuerpo := 0
-	if bucleIni != -1 {
-		for k := 0; k < bucleIni; k++ {
+	var emitirRango func(desde, hasta int) error
+	emitirRango = func(desde, hasta int) error {
+		for k := desde; k < hasta; k++ {
+			if k == ramaIni {
+				// if (!cond) { cuerpo } end: la rama original salta el cuerpo
+				// cuando su condición se cumple.
+				switch instrs[k].Condicion {
+				case 0x0: // BEQ: cuerpo si Z == 0
+					codigo = append(codigo, opLocalGet, localBanderaZ, opI32Eqz)
+				case 0x1: // BNE: cuerpo si Z != 0
+					codigo = append(codigo, opLocalGet, localBanderaZ)
+				default:
+					return fmt.Errorf("condición 0x%X no soportada", instrs[k].Condicion)
+				}
+				codigo = append(codigo, opIf, 0x40)
+				if err := emitirRango(k+1, ramaFin); err != nil {
+					return err
+				}
+				codigo = append(codigo, opEnd)
+				k = ramaFin - 1
+				continue
+			}
 			if err := emitir(&instrs[k], k); err != nil {
-				return nil, err
+				return err
 			}
 		}
-		codigo = append(codigo, opLoop, 0x40) // loop vacío (sin resultados)
-		inicioCuerpo = bucleIni
-		fin = bucleFin + 1
+		return nil
 	}
-	for k := inicioCuerpo; k < fin; k++ {
-		if err := emitir(&instrs[k], k); err != nil {
+
+	if bucleIni == -1 {
+		if err := emitirRango(0, fin); err != nil {
 			return nil, err
 		}
-	}
-	if bucleIni != -1 {
+	} else {
+		if err := emitirRango(0, bucleIni); err != nil {
+			return nil, err
+		}
+		codigo = append(codigo, opLoop, 0x40) // loop vacío (sin resultados)
+		if err := emitirRango(bucleIni, bucleFin); err != nil {
+			return nil, err
+		}
+		if err := emitir(&instrs[bucleFin], bucleFin); err != nil {
+			return nil, err
+		}
 		codigo = append(codigo, opEnd)
-		for k := bucleFin + 1; k < len(instrs); k++ {
-			if err := emitir(&instrs[k], k); err != nil {
-				return nil, err
-			}
+		if err := emitirRango(bucleFin+1, fin); err != nil {
+			return nil, err
 		}
 	}
 	codigo = append(codigo, opEnd)

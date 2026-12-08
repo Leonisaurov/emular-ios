@@ -17734,3 +17734,22 @@
 - Verificación: `go test -p 1 ./...` ok; `engine-check` ok=true.
 - Comando: `node scripts/engine-check.mjs`.
 - Estado: HECHO.
+
+### 2026-12-13 19:00: Cobertura ponderada por ejecución (4,0 %) y rama hacia adelante en el recompilador
+- Objetivo: decidir si generalizar el recompilador con evidencia del IPA real.
+- Hecho 1: sonda `IOS_MUESTREO_RECOMP=N` que clasifica el PC ejecutado cada N
+  pasos contra el subconjunto recompilable. Medido a 100M pasos:
+  `MUESTREO cada=1000 total=100000 recompilables=4019 pct=4.0` (frente al
+  5,8 % de PCs distintos: ponderado por ejecución sigue siendo ~4 %).
+- Hecho 2: el recompilador soporta una única rama condicional hacia adelante
+  (`BEQ`/`BNE` como `if` de wasm sin else) dentro o fuera del bucle, validando
+  que no cruza el límite del bucle. `web/demos/jit-bucle.json` pasa a un bucle
+  con if que suma sólo los elementos no nulos: las dos rutas dan `256`;
+  compilado `0,59 ms` frente a intérprete `519,75 ms` por 1000 corridas
+  (~880x; la ruta interpretada incluye reinicio y llamadas JS↔Go).
+- Límite: `BL` no es recompilable en el modelo actual (los locales de wasm son
+  por función); exige un banco de registros compartido o inline de un único
+  sitio de llamada.
+- Verificación: `go test -p 1 ./...` ok; `engine-check` ok=true;
+  `cdp-web-check` ok=true.
+- Estado: HECHO.

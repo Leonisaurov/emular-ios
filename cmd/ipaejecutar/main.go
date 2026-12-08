@@ -158,6 +158,12 @@ var (
 	puertaActiva = os.Getenv("IOS_PUERTA") != ""
 	dirRotura        uint32
 	volcarPcs        = os.Getenv("IOS_DUMP_PCS") != ""
+	// muestreoPC: cada cuántos pasos se clasifica el PC ejecutado contra el
+	// subconjunto recompilable de D5 (0 = desactivado). Da cobertura ponderada
+	// por ejecución, no por PC distinto.
+	muestreoPC          int
+	muestrasRecompTotal int
+	muestrasRecompSi    int
 	spCada           int
 	memDir           uint32
 	memLen           uint32 = 16
@@ -329,6 +335,11 @@ func init() {
 	if s := os.Getenv("IOS_SP_TRACE"); s != "" {
 		if n, err := strconv.Atoi(s); err == nil && n > 0 {
 			spCada = n
+		}
+	}
+	if s := os.Getenv("IOS_MUESTREO_RECOMP"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			muestreoPC = n
 		}
 	}
 	if s := os.Getenv("IOS_HOOK_DIR"); s != "" {
@@ -974,6 +985,19 @@ func main() {
 	}
 	for i := 0; i < pasos; i++ {
 		pc := m.Registros.R[15]
+		if muestreoPC > 0 && i%muestreoPC == 0 {
+			// Cobertura ponderada por ejecución del subconjunto recompilable:
+			// qué parte del tiempo lo pasa la app en código traducible.
+			base := pc
+			if m.CPU.Thumb {
+				base &^= 1
+			}
+			dec := cpu.Decodificador{Thumb: m.CPU.Thumb}
+			muestrasRecompTotal++
+			if recompilableA32(dec.Decodificar(m.Memoria.Leer32(base))) {
+				muestrasRecompSi++
+			}
+		}
 		// IOS_COUNT_PC: cuántas veces se ejecuta un PC en cada ventana de
 		// pasos. Sirve para saber si una función sigue llamándose después
 		// de un paso dado (p. ej. stepSimulation cuando la bola se para).
@@ -2968,6 +2992,14 @@ func main() {
 			}
 		}
 		fmt.Printf("COBERTURA pcs=%d recompilables=%d\n", len(claves), recompilables)
+	}
+	if muestreoPC > 0 {
+		pct := 0.0
+		if muestrasRecompTotal > 0 {
+			pct = 100 * float64(muestrasRecompSi) / float64(muestrasRecompTotal)
+		}
+		fmt.Printf("MUESTREO cada=%d total=%d recompilables=%d pct=%.1f\n",
+			muestreoPC, muestrasRecompTotal, muestrasRecompSi, pct)
 	}
 	fmt.Printf("ACELHANDLER eventoActivo=%v imp=0x%X temporizador=%q eventosAcel=%d eventosBucle=%d torquesGyro=%d\n",
 		m.EventoActivo,

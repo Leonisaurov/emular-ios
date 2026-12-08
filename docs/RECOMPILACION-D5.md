@@ -8,7 +8,8 @@
 
 `recompilador/wasm.go` traduce A32 `MOV` (inmediato o registro desplazado),
 `ADD`, `SUB`, `AND`, `ORR`, `EOR`, `BIC`, `MVN`, `CMP`, `LDR` y `STR` de palabra,
-más un único bucle hacia atrás (`B`, `BEQ`, `BNE` con la bandera Z), a un módulo
+más un único bucle hacia atrás (`B`, `BEQ`, `BNE` con la bandera Z) y una única
+rama condicional hacia adelante (`BEQ`/`BNE` if sin else), a un módulo
 WebAssembly con:
 
 - una memoria exportada de una página (64 KiB);
@@ -38,33 +39,36 @@ Comando literal:
 node scripts/engine-check.mjs
 ```
 
-Salida literal (fase JIT, con el bucle de 512 iteraciones):
+Salida literal (fase JIT, con el bucle de 512 iteraciones y un if):
 
 ```json
 "jit": {
   "valorCompilado": "0x107",
-  "interpreterMs": 309.32,
+  "interpreterMs": 692.19,
   "compiladoMs": 0.01,
-  "valorBucle": 512,
-  "valorBucleInterp": 512,
-  "interpreterBucleMs": 473.45,
+  "valorBucle": 256,
+  "valorBucleInterp": 256,
+  "interpreterBucleMs": 519.75,
   "compiladoBucleMs": 0.59
 }
 ```
 
 1000 ejecuciones por ruta, mismo hardware y mismos programas. El programa
-pequeño (5 instrucciones) y el bucle (512 iteraciones sobre un arreglo de 512
-palabras con `LDR/ADD/SUBS/BNE`, demo `web/demos/jit-bucle.json`) dan el mismo
-resultado observable en las dos rutas (`0x107` y `512`). La comparación es de
+pequeño (5 instrucciones) y el bucle (512 iteraciones sobre 512 palabras con
+`LDR/CMP/BEQ/ADD/SUBS/BNE`, demo `web/demos/jit-bucle.json`) dan el mismo
+resultado observable en las dos rutas (`0x107` y `256`). La comparación es de
 extremo a extremo: incluye el coste de las llamadas JS↔Go y el reinicio de la
 máquina en la ruta interpretada, que es precisamente el coste que la
-recompilación elimina. En el bucle la diferencia es ~800x.
+recompilación elimina. En el bucle con rama la diferencia es ~880x.
 
 ## Límite
 
-No son recompilables las llamadas, la pila, las cargas con signo, VFP, SVC, ni
-más de un bucle, ni ramas hacia adelante. La cobertura medida del subconjunto
-sobre los PCs ejecutados de un IPA real es del 5,8 % (`COBERTURA pcs=24031
-recompilables=1396`), así que ejecutar el juego recompilado exige ampliar el
-traductor a bloques básicos generales, no un ajuste. Mientras tanto el
-intérprete cubre el ISA completo implementado.
+No son recompilables las llamadas (`BL`), la pila, las cargas con signo, VFP,
+SVC, más de un bucle, más de una rama hacia adelante ni ramas anidadas. `BL`
+exige un banco de registros compartido entre funciones wasm (los locales son
+por función) o el inline de un único sitio de llamada. La cobertura medida del
+subconjunto sobre los PCs ejecutados de un IPA real es del 5,8 % (y 4,0 %
+ponderada por ejecución: `MUESTREO total=100000 recompilables=4019 pct=4.0`),
+así que ejecutar el juego recompilado exige ampliar el traductor a bloques
+básicos generales, no un ajuste. Mientras tanto el intérprete cubre el ISA
+completo implementado.

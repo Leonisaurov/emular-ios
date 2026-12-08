@@ -81,8 +81,33 @@ func TestSLEBIdaYVuelta(t *testing.T) {
 	}
 }
 
-// TestCompilarBucleA32 compila un bucle con LDR/ADD/SUBS/BNE: el mismo programa
-// que usa el benchmark del motor (demos/jit-bucle.json).
+// TestCompilarRamaAdelanteA32 compila un bucle con un if (BEQ hacia adelante):
+// suma sólo los elementos no nulos de un arreglo.
+func TestCompilarRamaAdelanteA32(t *testing.T) {
+	programa := []uint32{
+		0xE3A01C01, // MOV r1, #0x100
+		0xE3A03C02, // MOV r3, #0x200
+		0xE3A02000, // MOV r2, #0
+		0xE3A05C0A, // MOV r5, #0xA00
+		0xE5910000, // LDR r0, [r1]
+		0xE3500000, // CMP r0, #0
+		0x0A000000, // BEQ +0 (salta el ADD)
+		0xE0822000, // ADD r2, r2, r0
+		0xE2811004, // ADD r1, r1, #4
+		0xE2533001, // SUBS r3, r3, #1
+		0x1AFFFFF8, // BNE -8
+		0xE5852000, // STR r2, [r5]
+	}
+	modulo, err := CompilarA32(programa)
+	if err != nil {
+		t.Fatalf("CompilarA32 rama: %v", err)
+	}
+	if !bytes.Contains(modulo, []byte{opIf, 0x40}) {
+		t.Fatal("el módulo no contiene el if de la rama hacia adelante")
+	}
+}
+
+// TestCompilarBucleA32 compila un bucle con LDR/ADD/SUBS/BNE.
 func TestCompilarBucleA32(t *testing.T) {
 	programa := []uint32{
 		0xE3A01C01, // MOV r1, #0x100

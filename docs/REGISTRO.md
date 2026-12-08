@@ -16396,3 +16396,26 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: calibrar el escalado de la inclinación (la
   respuesta existe pero desborda) y explicar el salto de z.
+
+### 2026-12-11 04:00: barrido de magnitud de inclinación: respuesta no monótona y z crece con |tilt|
+- Objetivo: calibrar el escalado de la inclinación y explicar el salto de z.
+- Hecho y medido con el mismo protocolo (base idéntica a 16M, 4M pasos después):
+  | tilt | x | y | z |
+  | 0 | 63.976677 | 27.230736 | 7.0544715 |
+  | -4,9 | 97.371895 | 18.08167 | 211.83842 |
+  | +4,9 | 97.46787 | 5.9406176 | 207.2358 |
+  | -9,8 | 80.700195 | 61.478096 | 453.54617 |
+  | +9,8 | 94.94716 | 28.463572 | 40.4293 |
+  - Con 0 las dos ramas son idénticas (control). Con ±4,9 casi coinciden y con
+    ±9,8 divergen mucho: la posición final no es una función limpia del tilt
+    porque la bola rebota en el nivel.
+- Hipótesis concreta derivada de los datos: el HLE entrega siempre z=-1
+  mientras x,y pueden valer ±9,8 (dos ocurrencias en maquina/dyld.go). El vector
+  de aceleración queda inconsistente: UIAcceleration es en g y en un
+  dispositivo real |a|≈1, con z=-cos del tilt. Esa mezcla sesga la dirección
+  hacia x y puede explicar el desborde.
+- Comando: `node /data/home/Develop/.tmp/ios-fisica/ab-escala.mjs 'http://127.0.0.1:8766/' 0` y `... 4.9` (el ±9,8 es de la entrada anterior).
+- Salida: `izquierda {... "despues":{...,"x":97.371895,"y":18.08167,"z":211.83842},"pasos":24000408}`; `derecha {... "x":97.46787,"y":5.9406176,"z":207.2358 ...}`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: hacer coherente el vector de aceleración
+  (z=-sqrt(max(0,1-x²-y²)) en g o la escala que corresponda) y repetir el A/B.

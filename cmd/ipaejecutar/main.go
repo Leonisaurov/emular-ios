@@ -164,6 +164,7 @@ var (
 	muestreoPC          int
 	muestrasRecompTotal int
 	muestrasRecompSi    int
+	muestrasThumb       int
 	muestrasRacha       []int // longitud de la racha recompilable desde el PC muestreado
 	spCada           int
 	memDir           uint32
@@ -997,6 +998,9 @@ func main() {
 			dec := cpu.Decodificador{Thumb: m.CPU.Thumb}
 			instr := dec.Decodificar(m.Memoria.Leer32(base))
 			muestrasRecompTotal++
+			if m.CPU.Thumb {
+				muestrasThumb++
+			}
 			largo := 0
 			if recompilableA32(instr) {
 				muestrasRecompSi++
@@ -3029,8 +3033,9 @@ func main() {
 		if len(muestrasRacha) > 0 {
 			media = float64(suma) / float64(len(muestrasRacha))
 		}
-		fmt.Printf("MUESTREO cada=%d total=%d recompilables=%d pct=%.1f rachaMedia=%.2f rachaMax=%d rachas8=%d\n",
-			muestreoPC, muestrasRecompTotal, muestrasRecompSi, pct, media, maximo, largos)
+		fmt.Printf("MUESTREO cada=%d total=%d recompilables=%d pct=%.1f thumbPct=%.1f rachaMedia=%.2f rachaMax=%d rachas8=%d\n",
+			muestreoPC, muestrasRecompTotal, muestrasRecompSi, pct,
+			100*float64(muestrasThumb)/float64(muestrasRecompTotal), media, maximo, largos)
 	}
 	if os.Getenv("IOS_PARES_OPS") != "" {
 		for _, linea := range cpu.VolcarParesOps(30) {

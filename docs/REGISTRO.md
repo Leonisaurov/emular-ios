@@ -17917,3 +17917,26 @@
   `cdp-web-check` ok=true con trama `567405AB997D13CF`.
 - Comando: `node scripts/engine-check.mjs`.
 - Estado: HECHO.
+
+### 2026-12-14 04:00: El IPA ejecuta 98,6 % Thumb y el recompilador es sólo A32: cobertura real ~0
+- Objetivo: ampliar el recompilador a las operaciones dominantes del juego (IT,
+  VFP, frontera SVC/HLE) e integrarlo como ruta opcional.
+- Hecho: el muestreo mide ahora también el modo de ejecución:
+  `MUESTREO cada=1000 total=100000 recompilables=4019 pct=4.0 thumbPct=98.6
+  rachaMedia=0.04 rachaMax=16 rachas8=6`. El 98,6 % de las instrucciones
+  ejecutadas son Thumb, pero `recompilador/wasm.go` construye siempre
+  `cpu.Decodificador{}` (A32): nunca compila Thumb.
+- Corrección de una lectura previa: las cifras de cobertura de 4-5,8 %
+  clasificaban con el decodificador del modo actual; al ser el recompilador
+  sólo A32, la cobertura real sobre este IPA es ~0 (sólo el 1,4 % de muestras
+  A32 podría contar). Antes de IT/VFP/SVC hace falta un front-end Thumb-2.
+- Lectura para D5: el hueco es mayor de lo anotado (Thumb-2 + IT + VFP +
+  frontera HLE). Con ~1700x dentro del subconjunto, un recompilador general
+  probablemente sí cerraría el hueco de velocidad, pero es un proyecto de
+  semanas y la decisión de reabrir D5 es del usuario.
+- Verificación: `go test -p 1 ./...` ok.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1
+  IOS_WELCOME=1 IOS_MUESTREO_RECOMP=1000 ./build/ipaejecutar.sonda
+  web/ipa-ref/mm3freeipad.ipa 100000000`.
+- Estado: HECHO (corrección de alcance). Siguiente vía: front-end Thumb-2 del
+  recompilador o decisión del usuario sobre D5.

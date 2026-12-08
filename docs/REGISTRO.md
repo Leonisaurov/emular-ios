@@ -17940,3 +17940,18 @@
   caída de ritmo en level1 se confirma también en esta corrida.
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: ABIERTO.
+
+### 2026-12-15 00:00: El conjunto de texturas crece con la partida (29 texturas, 13 MB), coherente con la caída del rasterizador
+- Objetivo: acotar la caída de ritmo más allá de «localizada en el rasterizador».
+- Hecho: el resumen de memoria añade texturas, MB de textura y MB de VBO.
+- Medido (120M pasos con la secuencia de la puerta, resumen cada 10M):
+  `texturas` 1 → 29, `texMB` 0 → 13, `heapGoMB` 150 → 231; tiempo por ventana
+  de 10M de 1,4 s a 6,3 s (oscilando con la carga del host).
+- Lectura: el conjunto de texturas que muestrea el rasterizador crece durante
+  la partida, así que el muestreo bilineal pasa de caber en caché a golpear
+  memoria; junto con el heap creciente explica que el rasterizador sea el
+  57,8 % de la ventana tardía. No es una fuga (las texturas son los recursos
+  reales del nivel): es el coste del rasterizado software sobre el conjunto de
+  texturas del juego.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: causa acotada; no corregible sin cambiar el modelo de rasterizado.

@@ -1434,10 +1434,19 @@ func (m *Maquina) ResumenMemoria() string {
 			}
 		}
 	}
-	return fmt.Sprintf("heapMapa=%d heapBloques=%d instancias=%d objetos=%d botones=%d defaults=%d svcs=%d mensajes=%d llamadasHLE=%d marcos=%d temporizadores=%d objetosNivel=%d conFisica=%d heapGoMB=%d gc=%d",
+	texBytes := 0
+	for _, datos := range m.HLE.Texturas {
+		texBytes += len(datos)
+	}
+	vboBytes := 0
+	for _, datos := range m.HLE.VBODatos {
+		vboBytes += len(datos)
+	}
+	return fmt.Sprintf("heapMapa=%d heapBloques=%d instancias=%d objetos=%d botones=%d defaults=%d svcs=%d mensajes=%d llamadasHLE=%d marcos=%d temporizadores=%d objetosNivel=%d conFisica=%d texturas=%d texMB=%d vboMB=%d heapGoMB=%d gc=%d",
 		len(m.heapMapa), len(m.heapBloques), len(m.HLE.Instancias), len(m.HLE.Objetos),
 		len(m.HLE.Botones), len(m.HLE.Defaults), len(m.SVCs), len(m.Mensajes),
-		len(m.HLE.Llamadas), len(m.Marcos), len(m.HLE.Temporizadores), n, conFisica, ms.HeapAlloc>>20, ms.NumGC)
+		len(m.HLE.Llamadas), len(m.Marcos), len(m.HLE.Temporizadores), n, conFisica,
+		len(m.HLE.Texturas), texBytes>>20, vboBytes>>20, ms.HeapAlloc>>20, ms.NumGC)
 }
 
 func (m *Maquina) atenderSVC(numero uint32) {

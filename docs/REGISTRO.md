@@ -16199,3 +16199,23 @@
 - Estado: ABIERTO. Siguiente vía: añadir al arnés una búsqueda de un valor de
   32 bits en toda la memoria (IOS_SCAN_VALOR) y buscar 0x6E111 para localizar
   el campo template.
+
+### 2026-12-10 18:00: IOS_SCAN_VALOR localiza 0x6E111 en la tabla de templates y en una estructura viva
+- Objetivo: localizar el campo template de los widgets.
+- Hecho y medido: añadida al arnés la búsqueda de un valor de 32 bits en toda la
+  memoria al final de la corrida (IOS_SCAN_VALOR, con ±4 palabras de contexto).
+  Con 0x6E111 (templateScreenTap con bit Thumb) en el IPA iPad a 20M pasos:
+  - 0x7F080: tabla estática de callbacks. Vecinos: 0x132CF0, 0x132CE0,
+    0x132CE8, 0x6E385 (touchMove), 0x6E111 (screenTap), 0x6E589, 0x6B4E1,
+    0x132938.
+  - 0x141B14: estructura en memoria de la app. Vecinos: 0x6EE25, 0x6E111,
+    0x6E385, 0x6B4E1, 0x6535.
+  - total=2.
+  - En los volcados de MENU/splash no hay ningún puntero a 0x141B14: el dueño de
+    la estructura está en otra parte.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_SCAN_VALOR=0x6E111 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `SCANVALOR dir=0x7F080 -4:00132CF0 -3:00132CE0 -2:00132CE8 -1:0006E385 +0:0006E111 +1:0006E589 +2:0006B4E1 +3:00132938`; `SCANVALOR dir=0x141B14 -4:3F4D4FDF -3:00000000 -2:00000000 -1:0006EE25 +0:0006E111 +1:0006E385 +2:0006B4E1 +3:00006535`; `SCANVALOR total=2`.
+- Verificación: `go vet ./cmd/ipaejecutar` ok; `go build ./cmd/ipaejecutar` ok.
+- Estado: ABIERTO. Siguiente vía: buscar 0x141B14 con IOS_SCAN_VALOR para
+  identificar el dueño de la estructura (si la dirección es determinista entre
+  corridas), o volcar el widget touch completo con la misma sonda.

@@ -155,6 +155,8 @@ var (
 	pasoHasta        uint64
 	pasoVistos       int
 	pasoCap          int = 1500
+	scanValor        uint32
+	scanValorOn      bool
 	enSondaLectura   bool
 	roturasVistas    int
 	paresVistos      int
@@ -520,6 +522,14 @@ func init() {
 	if s := os.Getenv("IOS_WATCH_ADDR"); s != "" {
 		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
 			dirVigilada = uint32(v)
+		}
+	}
+	if s := os.Getenv("IOS_SCAN_VALOR"); s != "" {
+		// Búsqueda de un valor de 32 bits en toda la memoria al final de la
+		// corrida: localiza punteros a callbacks (p.ej. templates de widgets).
+		if v, err := strconv.ParseUint(strings.TrimPrefix(s, "0x"), 16, 32); err == nil {
+			scanValor = uint32(v)
+			scanValorOn = true
 		}
 	}
 	if s := os.Getenv("IOS_BREAK_RANGE_RO"); s != "" {
@@ -2796,6 +2806,30 @@ func main() {
 		}
 	}
 	fmt.Printf("CUADRO llamadas=%d triangulos=%d saltados=%d maxVertices=%d maxElementos=%d\n", m.HLE.CuadroLlamadas, m.HLE.CuadroTriangulos, m.HLE.CuadroSaltados, m.HLE.MaximoVertices, m.HLE.MaximoElementos)
+	if scanValorOn {
+		// Cada coincidencia se imprime con cuatro palabras de contexto a cada
+		// lado: el campo que contiene el valor queda identificable por vecinos.
+		encontrados, limite := uint32(0), uint32(64)
+		tam := m.Memoria.Tamano()
+		for dir := uint32(0); dir+4 <= tam; dir += 4 {
+			if m.Memoria.Leer32(dir) != scanValor {
+				continue
+			}
+			encontrados++
+			if encontrados > limite {
+				continue
+			}
+			fmt.Printf("SCANVALOR dir=0x%X", dir)
+			for k := int32(-4); k < 4; k++ {
+				d := int64(dir) + int64(k)*4
+				if d >= 0 && d+4 <= int64(tam) {
+					fmt.Printf(" %+d:%08X", k, m.Memoria.Leer32(uint32(d)))
+				}
+			}
+			fmt.Println()
+		}
+		fmt.Printf("SCANVALOR total=%d\n", encontrados)
+	}
 	if m.HLE.Texturas != nil {
 		fmt.Printf("TEXTURAS n=%d activa=0x%X usa=%v uvptr=0x%X uvtam=%d uvstride=%d\n",
 			len(m.HLE.Texturas), m.HLE.TexturaActiva, m.HLE.UsaTextura,

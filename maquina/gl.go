@@ -1228,6 +1228,33 @@ func (e *EstadoHLE) mezclarPixel(dst []byte, src [4]uint8) {
 		dst[0], dst[1], dst[2], dst[3] = src[0], src[1], src[2], src[3]
 		return
 	}
+	// Caminos rápidos para las combinaciones que usa la app, equivalentes al
+	// bucle genérico pero sin un switch por canal: (SRC_ALPHA, ONE) y
+	// (SRC_ALPHA, ONE_MINUS_SRC_ALPHA).
+	if e.BlendSrc == 0x302 {
+		sa := float32(src[3]) / 255
+		switch e.BlendDst {
+		case 0x1: // GL_ONE
+			for k := 0; k < 4; k++ {
+				v := float32(src[k])*sa + float32(dst[k])
+				if v > 255 {
+					v = 255
+				}
+				dst[k] = uint8(v + 0.5)
+			}
+			return
+		case 0x303: // GL_ONE_MINUS_SRC_ALPHA
+			inv := 1 - sa
+			for k := 0; k < 4; k++ {
+				v := float32(src[k])*sa + float32(dst[k])*inv
+				if v > 255 {
+					v = 255
+				}
+				dst[k] = uint8(v + 0.5)
+			}
+			return
+		}
+	}
 	var d [4]uint8
 	copy(d[:], dst[:4])
 	for k := 0; k < 4; k++ {
@@ -1338,6 +1365,11 @@ func (e *EstadoHLE) trianguloTexturizadoZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy
 	invDen := 1 / den
 	a0, b0 := fy1-fy2, fx2-fx1
 	a1, b1 := fy2-fy0, fx0-fx2
+	// La textura activa se resuelve una vez por triángulo y no por píxel: los
+	// tres mapas del estado y la llamada por píxel dominaban el perfil.
+	datos := e.Texturas[e.TexturaActiva]
+	ancho, alto := int(e.TexturaAncho[e.TexturaActiva]), int(e.TexturaAlto[e.TexturaActiva])
+	anchoF, altoF := float32(ancho), float32(alto)
 	fb := e.Framebuffer
 	for py := minY; py <= maxY; py++ {
 		fy := float32(py) + 0.5
@@ -1368,9 +1400,42 @@ func (e *EstadoHLE) trianguloTexturizadoZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy
 				}
 				e.Profundidad[di] = z
 			}
-			c, ok := e.texturaDe(l0*ua+l1*ub+l2*uc, l0*va+l1*vb+l2*vc)
-			if !ok {
+			// Sin textura válida el muestreo falla en el primer píxel cubierto
+			// y se abandona el triángulo (igual que antes, tras escribir Z).
+			if len(datos) == 0 || ancho == 0 || alto == 0 {
 				return
+			}
+			tx := (l0*ua+l1*ub+l2*uc)*anchoF - 0.5
+			ty := (l0*va+l1*vb+l2*vc)*altoF - 0.5
+			ix := int(math.Floor(float64(tx)))
+			iy := int(math.Floor(float64(ty)))
+			ffx := tx - float32(ix)
+			ffy := ty - float32(iy)
+			x0 := ix % ancho
+			if x0 < 0 {
+				x0 += ancho
+			}
+			x1 := (ix + 1) % ancho
+			if x1 < 0 {
+				x1 += ancho
+			}
+			y0 := iy % alto
+			if y0 < 0 {
+				y0 += alto
+			}
+			y1 := (iy + 1) % alto
+			if y1 < 0 {
+				y1 += alto
+			}
+			f00 := (y0*ancho + x0) * 4
+			f10 := (y0*ancho + x1) * 4
+			f01 := (y1*ancho + x0) * 4
+			f11 := (y1*ancho + x1) * 4
+			var c [4]uint8
+			for k := 0; k < 4; k++ {
+				a := float32(datos[f00+k])*(1-ffx) + float32(datos[f10+k])*ffx
+				b := float32(datos[f01+k])*(1-ffx) + float32(datos[f11+k])*ffx
+				c[k] = uint8(a*(1-ffy) + b*ffy)
 			}
 			i := baseFila + px*4
 			e.mezclarPixel(fb[i:i+4], c)

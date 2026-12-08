@@ -17327,3 +17327,27 @@
 - Verificación: `go test -p 1 ./...` ok en todos los paquetes.
 - Estado: HECHO. Siguiente vía: velocidad/reloj de la bola en level1
   (`pow(1.3, ms_por_cuadro)`) y entrada real a las puertas con el piloto 2D.
+
+### 2026-12-13 05:00: Rendimiento: Getenv por paso eliminado y rasterizador con textura resuelta por triángulo
+- Objetivo: bajar el coste de CPU del intérprete y del HLE sin cambiar el
+  framebuffer.
+- Hecho 1: quedaban `os.Getenv` por paso en el bucle del arnés
+  (`IOS_DUMP_TOUCH`, `IOS_BREAK_VF`, `IOS_VIEWPORT_FIX`, `IOS_DUMP_WIDGET`,
+  `IOS_GRAV_DUMP`, `IOS_WATCH_97E`, `IOS_ZERO_PAD`, `IOS_WATCH_PAD`); se cachean
+  en variables de paquete como el resto. En el perfil de 100M pasos
+  `syscall.Getenv` era el mayor consumidor de CPU.
+- Hecho 2: `trianguloTexturizadoZ` resuelve la textura activa una vez por
+  triángulo (antes eran tres accesos a mapa por píxel) y muestrea bilineal en
+  línea; `mezclarPixel` tiene caminos rápidos para `(GL_SRC_ALPHA, GL_ONE)` y
+  `(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)` equivalentes al bucle genérico.
+- Medido (A/B interleado, amd64 nativo, `tcr`, tiempo de usuario): 20M pasos
+  `1.19/1.18/1.21` → `1.12/1.12/1.13`; 100M pasos `7.09/7.03` → `6.30/6.27`.
+- Sin cambio de salida: `cdp-web-check` ok=true con la misma trama
+  `567405AB997D13CF`; `go test -p 1 ./...` ok. En este sandbox el motor web
+  avanza ~0,44M pasos/s (frente a ~15,9M nativo): es el límite real de
+  jugabilidad en el navegador y el motivo de seguir optimizando.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1
+  IOS_WELCOME=1 IOS_CPU_PROFILE=... ./build/ipaejecutar.sonda
+  web/ipa-ref/mm3freeipad.ipa 100000000`; A/B con `/usr/bin/time -f '%U'`.
+- Estado: HECHO. Siguiente vía: el intérprete (`Paso`) sigue siendo el mayor
+  coste; perfilarlo línea a línea.

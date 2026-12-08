@@ -142,6 +142,16 @@ var (
 	verColores       = os.Getenv("IOS_FBCOLORS") != ""
 	rutaPNG          = os.Getenv("IOS_DUMP_PNG")
 	intervaloBola    = 1000000
+	// Sondas consultadas por paso dentro del bucle: se cachean una vez como
+	// las demás (os.Getenv por paso dominaba el perfil de CPU).
+	dumpToqueActivo   = os.Getenv("IOS_DUMP_TOUCH") != ""
+	breakVFActivo     = os.Getenv("IOS_BREAK_VF") != ""
+	viewportFixActivo = os.Getenv("IOS_VIEWPORT_FIX") != ""
+	dumpWidgetActivo  = os.Getenv("IOS_DUMP_WIDGET") != ""
+	gravDumpActivo    = os.Getenv("IOS_GRAV_DUMP") != ""
+	watch97eActivo    = os.Getenv("IOS_WATCH_97E") != ""
+	zeroPadActivo     = os.Getenv("IOS_ZERO_PAD") != ""
+	watchPadActivo    = os.Getenv("IOS_WATCH_PAD") != ""
 	dirRotura        uint32
 	volcarPcs        = os.Getenv("IOS_DUMP_PCS") != ""
 	spCada           int
@@ -912,7 +922,7 @@ func main() {
 		}
 		// IOS_DUMP_TOUCH: fases del despachador sio2 de entrada (0x6889C)
 		// para ver qué valor recibe templateScreenTap.
-		if os.Getenv("IOS_DUMP_TOUCH") != "" && touchVistos < 300 {
+		if dumpToqueActivo && touchVistos < 300 {
 			switch pc {
 			case 0x68950, 0x6895E, 0x68982, 0x689A8, 0x689CC, 0x689D8:
 				touchVistos++
@@ -927,7 +937,7 @@ func main() {
 				i, pc, m.Memoria.Leer32(pc), cpu.Desensamblar(m.Memoria.Leer32(pc), m.CPU.Thumb),
 				m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3],
 				m.Registros.R[4], m.Registros.R[5], m.Registros.R[10])
-			if os.Getenv("IOS_BREAK_VF") != "" {
+			if breakVFActivo {
 				fmt.Printf("PASOVF %d pc=0x%X VF=", i, pc)
 				for k := 0; k < 16 && k < len(m.CPU.VF); k++ {
 					fmt.Printf("%08X", m.CPU.VF[k])
@@ -950,7 +960,7 @@ func main() {
 				i, r4, m.HLE.Instancias[r4], m.HLE.VistaObjeto, len(m.HLE.Instancias),
 				fp, off1, math.Float32frombits(m.Memoria.Leer32(r4+off1)),
 				r8, off2, math.Float32frombits(m.Memoria.Leer32(r4+off2)))
-			if os.Getenv("IOS_VIEWPORT_FIX") != "" {
+			if viewportFixActivo {
 				m.Memoria.Escribir32(r4+off1, math.Float32bits(320))
 				m.Memoria.Escribir32(r4+off2, math.Float32bits(480))
 				fmt.Printf("IVARS paso=%d escritos 320/480 en 0x%X/0x%X\n", i, r4+off1, r4+off2)
@@ -1219,7 +1229,7 @@ func main() {
 					f(0x90184), f(0x90188), f(0x9018C), f(0x90190),
 					f(0x911AC), f(0x911B0))
 				fmt.Println()
-				if os.Getenv("IOS_DUMP_WIDGET") != "" {
+				if dumpWidgetActivo {
 					// Estructura del widget de toque: localizar su rect.
 					if w := m.Memoria.Leer32(0x901A4); w != 0 {
 						fmt.Printf("WIDGET paso=%d obj=0x%X", i, w)
@@ -1655,7 +1665,7 @@ func main() {
 					math.Float32frombits(m.Memoria.Leer32(pt+0x64)))
 			}
 		}
-		if os.Getenv("IOS_GRAV_DUMP") != "" && pc == 0x2EA88 && gravVistos < 20 {
+		if gravDumpActivo && pc == 0x2EA88 && gravVistos < 20 {
 			// Entrada que setGravity guarda en el cuerpo de la bola:
 			// distingue un control cero de que la función no se llame.
 			if _, _, cuerpo, okBola := m.CuerpoBola(); okBola && m.Registros.R[5] == cuerpo {
@@ -1805,7 +1815,7 @@ func main() {
 					_ = m.EnviarToque(tocX, tocY)
 				}
 			}
-			if os.Getenv("IOS_WATCH_97E") != "" && !watch97eArmada && pc == 0x6C97E {
+			if watch97eActivo && !watch97eArmada && pc == 0x6C97E {
 				// La dirección del cuerpo varía entre corridas: se arma el
 				// watch en m_gravity (cuerpo+0x174) al ejecutarse el control.
 				watch97eArmada = true
@@ -1813,14 +1823,14 @@ func main() {
 				valorVigilado = m.Memoria.Leer32(dirVigilada)
 				fmt.Printf("WATCHARM 97e dir=0x%X valor=0x%X paso=%d\n", dirVigilada, valorVigilado, i)
 			}
-			if os.Getenv("IOS_ZERO_PAD") != "" && pc == 0x6E14E {
+			if zeroPadActivo && pc == 0x6E14E {
 				// Experimento: anula Q justo antes de que el pad lo lea,
 				// usando la dirección real de esta corrida.
 				dir := m.Registros.R[2]
 				m.Memoria.Escribir32(dir, 0)
 				m.Memoria.Escribir32(dir+4, 0)
 			}
-			if os.Getenv("IOS_WATCH_PAD") != "" && !watchPadArmada && pc == 0x6E168 {
+			if watchPadActivo && !watchPadArmada && pc == 0x6E168 {
 				// Primera comparación del pad: Q ya está en r2. Se vigila su
 				// contenido para encontrar quién lo escribe.
 				watchPadArmada = true
@@ -1865,7 +1875,7 @@ func main() {
 				_ = spPrev
 			}
 			if dirRotura != 0 && pc == dirRotura && roturasVistas < 400 && (dirRotura != 0x2E7C || i > 9390000) && (dirRotura != 0x3A5DC || i > 18085000) && (dirRotura != 0x364C0 || i > 17300000) && (dirRotura != 0x147430 || i > 17352000) && (dirRotura != 0x3A5B8 || i < 9500000) && (dirRotura != 0x33864 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x362C8 || (i > 6000000 && i < 9500000)) && (dirRotura != 0x3A5F4 || i > 24900000) && (dirRotura != 0x3A5F8 || i > 24898000) && (dirRotura != 0x3A874 || i > 24903400) {
-				if os.Getenv("IOS_BREAK_VF") != "" {
+				if breakVFActivo {
 					f := func(d uint32) float32 { return math.Float32frombits(d) }
 					fmt.Printf("BREAKVF pc=0x%X paso=%d d8=%v d9=%v pos=%v,%v,%v vec3=%v,%v,%v VF=",
 						pc, i, f(m.CPU.VF[16]), f(m.CPU.VF[18]),

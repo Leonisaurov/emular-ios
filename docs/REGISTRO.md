@@ -16950,3 +16950,19 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: repetir el piloto con objetivo en el plano z≈12 y
   sin forzar caída (amplitud pequeña, frenado), contando 0x6E77C/0x6CC44.
+
+### 2026-12-12 09:00: amplitud 0,1: dist 8,08 con z=7,37; sigue sin disparar
+- Objetivo: piloto suave en el plano z≈12 sin forzar caída.
+- Hecho y medido: IOS_AUTOGUIA=0.1, IOS_COUNT_PC=0x6E77C,0x6CC44,
+  IOS_COUNT_CADA=10000000, 300M pasos:
+  - CONTEO de 0x6E77C y 0x6CC44: sin ventanas.
+  - 146M: pos=(136.49549865722656,-71.2575912475586,7.369093894958496),
+    dist=8.07879650306619.
+- Lectura: la bola se acerca en x/y pero siempre en el piso inferior
+  (z≈7,3) frente al plano de la puerta (11,98). El piloto no controla z y la
+  gravedad la baja; no basta con reducir la amplitud.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_AUTOGUIA=0.1 IOS_COUNT_PC=0x6E77C,0x6CC44 IOS_COUNT_CADA=10000000 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 300000000`
+- Salida: `CONTEO pc=0x6E77C cada=10000000`; `CONTEO pc=0x6CC44 cada=10000000`; `AUTOGUIA paso=146000000 pos=136.49549865722656,-71.2575912475586,7.369093894958496 dist=8.07879650306619 acel=-0.06989504,-0.07151702 theta=-1.034263051294474`.
+- Verificación: sin cambios de código este turno.
+- Estado: ABIERTO. Siguiente vía: medir la respuesta tilt->z para añadir un término
+  que mantenga la bola en el plano superior, o localizar la rampa que sube.

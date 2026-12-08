@@ -1371,11 +1371,59 @@ func (e *EstadoHLE) trianguloTexturizadoZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy
 	ancho, alto := int(e.TexturaAncho[e.TexturaActiva]), int(e.TexturaAlto[e.TexturaActiva])
 	anchoF, altoF := float32(ancho), float32(alto)
 	fb := e.Framebuffer
+	// En cada fila los tres tests baricéntricos son afines en px: se despeja el
+	// intervalo que puede estar cubierto y se recorre sólo ese tramo. El margen
+	// de un píxel absorbe el truncado y los tests por píxel siguen decidiendo.
+	ka0, ka1 := a0*invDen, a1*invDen
 	for py := minY; py <= maxY; py++ {
 		fy := float32(py) + 0.5
 		dy := fy - fy2
 		baseFila := (py * e.Ancho) * 4
-		for px := minX; px <= maxX; px++ {
+		kb0 := (a0*(0.5-fx2) + b0*dy) * invDen
+		kb1 := (a1*(0.5-fx2) + b1*dy) * invDen
+		lo, hi := minX, maxX
+		if ka0 > 0 {
+			if v := int(-kb0 / ka0); v > lo {
+				lo = v
+			}
+		} else if ka0 < 0 {
+			if v := int(-kb0 / ka0); v < hi {
+				hi = v
+			}
+		} else if kb0 < 0 {
+			continue
+		}
+		if ka1 > 0 {
+			if v := int(-kb1 / ka1); v > lo {
+				lo = v
+			}
+		} else if ka1 < 0 {
+			if v := int(-kb1 / ka1); v < hi {
+				hi = v
+			}
+		} else if kb1 < 0 {
+			continue
+		}
+		if kas, kbs := ka0+ka1, kb0+kb1; kas > 0 {
+			if v := int((1 - kbs) / kas); v < hi {
+				hi = v
+			}
+		} else if kas < 0 {
+			if v := int((1 - kbs) / kas); v > lo {
+				lo = v
+			}
+		} else if kbs > 1 {
+			continue
+		}
+		lo--
+		hi++
+		if lo < minX {
+			lo = minX
+		}
+		if hi > maxX {
+			hi = maxX
+		}
+		for px := lo; px <= hi; px++ {
 			fx := float32(px) + 0.5
 			dx := fx - fx2
 			l0 := (a0*dx + b0*dy) * invDen

@@ -18145,3 +18145,22 @@
 - Estado: HECHO (causa localizada). Siguiente vía: reducir el trabajo del
   rasterizador (mezcla entera, spans a nivel de píxel cubierto) y volver a
   medir por ventanas.
+
+### 2026-12-14 15:00: Spans de píxeles cubiertos en el rasterizador: ~13 % en la carga con level1
+- Objetivo: reducir el trabajo por píxel del rasterizador, que en la ventana
+  tardía ocupaba el 57,8 % del tiempo.
+- Hecho: en cada fila se despeja el intervalo de px que puede estar cubierto
+  (los tres tests baricéntricos son afines en px), con margen conservador de un
+  píxel y los tests por píxel intactos: el resultado es idéntico por
+  construcción. Framebuffer a 20M idéntico (`0xAAC203B22ECEFCC1`).
+- Medido por ventana (perfil 100M-200M, `IOS_CPU_PROFILE_DESDE=100000000`):
+  `trianguloTexturizadoZ` baja de `12.14s` (57,75 % planos) a `8.74s`
+  (53,07 %) en la misma ventana.
+- A/B interleado a 200M pasos con la secuencia de level1 (tiempo de usuario):
+  `32.44/35.08` antes → `29.40/29.16` después (mediana 33,76 → 29,28, ~13 %).
+- Lectura: a diferencia del intento en el hub (triángulos pequeños, sin
+  ganancia), en level1 los triángulos son grandes y el despeje de spans sí
+  recorta trabajo. Se conserva.
+- Verificación: `go test -p 1 ./...` ok; `cdp-web-check` ok=true con trama
+  `567405AB997D13CF`.
+- Estado: HECHO.

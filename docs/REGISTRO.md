@@ -17891,3 +17891,21 @@
   contra la pendiente del hub. La entrada real a nivel sigue sin ocurrir.
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: ABIERTO.
+
+### 2026-12-14 20:00: Mapa direccional de la inclinación: el eje y domina y la magnitud se cuantiza
+- Objetivo: entender la respuesta direccional para dar al controlador una
+  estrategia de retención.
+- Medido (barrido de 8 direcciones con |a|=2, 210M pasos, posición a 200M):
+  - `(2,0)` → `-7.1081743,5.0743423`
+  - `(0,2)` = `(1.4,1.4)` = `(-1.4,1.4)` → `11.177474,-0.4304629`
+  - `(0,-2)` = `(-1.4,-1.4)` = `(1.4,-1.4)` → `8.114317,0.028078638`
+  - `(-2,0)` → `11.032315,0.72804064` (≈ base)
+- Lectura: con `y ≠ 0` el resultado no depende ni de `x` ni de la magnitud; el
+  juego usa la **dirección dominante** del vector (con el umbral de ~1 g ya
+  acotado), no el vector fino. Un controlador continuo no puede dirigir porque
+  su salida se cuantiza: sólo cuentan la dirección dominante y el signo.
+- Además se midió un recorte del contador de rechazos de Z a variable local:
+  mediana `19.01` → `19.89` (4,6 % peor), revertido.
+- Verificación: `go test -p 1 ./...` ok; framebuffer de referencia sin cambios.
+- Estado: ABIERTO. Siguiente vía: controlador discreto sobre las 8 direcciones
+  dominantes (probar cada una y quedarse con la que acerque a la puerta).

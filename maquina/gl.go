@@ -585,6 +585,7 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 							float32(texel[2]), float32(texel[3]))
 					}
 					e.TexturaActiva = e.FuenteTextura
+					registro = append(registro, float32(e.TexCoordBuffer), float32(e.FuenteVBO))
 					if conTextura {
 						registro = append(registro, 1)
 					} else {
@@ -892,6 +893,15 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 		var u, v float32
 		if conTextura {
 			u, v = leerUV(uvDatos, e.TexCoordPtr, indice, strideUV, e.TexCoordTipo, memoria)
+			// Mismo mapeo de páginas que glDrawArrays: la V global lleva la
+			// fila del atlas (ver comentario allí).
+			if e.TexCoordBuffer == e.FuenteVBO && e.FuenteVBO != 0 && v >= 1 {
+				pagina := uint32(v)
+				v -= float32(pagina)
+				if len(e.Texturas[e.FuenteTextura+pagina]) > 0 {
+					e.TexturaActiva = e.FuenteTextura + pagina
+				}
+			}
 		}
 		verts = append(verts, [2]float32{wx, wy})
 		uvs = append(uvs, [2]float32{u, v})

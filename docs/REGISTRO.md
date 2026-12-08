@@ -15786,3 +15786,22 @@
 - Salida: `[5, -8, 0.0625, 1.3125, 255, 255, 255, 1, 1, 255, 255, 255, 0]`
 - Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok; build.sh js ok.
 - Estado: ABIERTO con evidencia consolidada.
+
+### 2026-12-09 23:00: TexCoordBuffer==FuenteVBO; el mapeo de páginas ya está en ambos rasterizadores
+- Objetivo: aplicar el mapeo de página del atlas en glDrawElements y confirmar
+  la ruta del texto.
+- Hecho y medido:
+  - Sonda hud ampliada: para "Accel:" TexCoordBuffer=3 y FuenteVBO=3 (misma
+    ruta), conTextura=1, ColorActual=(255,255,255,0).
+  - El mapeo página=floor(v), v local=v−floor(v) está ya en glDrawArrays y en
+    glDrawElements.
+  - La salida visible del HUD no cambia (accion=0, version=3).
+- Conclusión: la ruta del texto es la correcta y la condición se cumple; el
+  color tenue no se explica sólo por la página muestreada. Evidencia
+  consolidada. La siguiente vía concreta es la matemática de la ortho que
+  convierte la base 5 en x=−8 (el bloque izquierdo del HUD acaba fuera de
+  pantalla), no más barridos de textura.
+- Comando: `node /data/home/Develop/.tmp/ios-fisica/hud-estado.mjs`
+- Salida: `[5, -8, 0.0625, 1.3125, 255, 255, 255, 1, 3, 3, 1, 255, 255, 255, 0]`
+- Verificación: `go vet ./maquina` ok; `go test -p 1 ./maquina` ok; build.sh js ok.
+- Estado: ABIERTO con evidencia consolidada.

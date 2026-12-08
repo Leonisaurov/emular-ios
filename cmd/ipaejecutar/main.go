@@ -209,6 +209,11 @@ var (
 	// según la coordenada que falte para la puerta.
 	autoguiaModos      bool
 	autoguiaModoActual int
+	// Conmutación por velocidad: se cambia de modo si la velocidad observada no
+	// apunta al objetivo, en vez de esperar a que la posición mejore.
+	autoguiaVelModos  bool
+	autoguiaVelModo   int
+	autoguiaVelCuenta int
 	// Con IOS_AUTOGUIA_THETA (grados) el desfase se fija y no se estima:
 	// sirve para probar el mapeo medido sin que los rebotes lo contaminen.
 	autoguiaThetaFijo bool
@@ -623,6 +628,7 @@ func init() {
 	}
 	autoguiaDiscreto = os.Getenv("IOS_AUTOGUIA_DISCRETO") != ""
 	autoguiaModos = os.Getenv("IOS_AUTOGUIA_MODOS") != ""
+	autoguiaVelModos = os.Getenv("IOS_AUTOGUIA_VELMODOS") != ""
 	if s := os.Getenv("IOS_AUTOGUIA_OBJETIVO"); s != "" {
 		fmt.Sscanf(s, "%f,%f", &autoguiaObjX, &autoguiaObjY)
 	}
@@ -1353,7 +1359,22 @@ func main() {
 						}
 					}
 					dist := math.Hypot(autoguiaObjX-px, autoguiaObjY-py)
-					if autoguiaModos {
+					if autoguiaVelModos {
+						// Modos dominantes medidos; se conmuta si la velocidad
+						// observada no apunta al objetivo (el modo no ayuda).
+						modos := [4][2]float64{{0.5, 0}, {0, -2}, {-0.5, 0}, {0, 2}}
+						if vx*(autoguiaObjX-px)+vy*(autoguiaObjY-py) <= 0 {
+							autoguiaVelCuenta++
+						} else {
+							autoguiaVelCuenta = 0
+						}
+						if autoguiaVelCuenta >= 8 {
+							autoguiaVelModo = (autoguiaVelModo + 1) % len(modos)
+							autoguiaVelCuenta = 0
+						}
+						m.AcelX = float32(modos[autoguiaVelModo][0])
+						m.AcelY = float32(modos[autoguiaVelModo][1])
+					} else if autoguiaModos {
 						// Modos dominantes medidos: A=(0.5,0) sube y bajando x;
 						// C=(0,-2) sube x bajando y. Se alterna según la
 						// coordenada que falte, con banda para no oscilar.

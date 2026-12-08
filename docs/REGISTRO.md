@@ -18014,3 +18014,17 @@
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: ABIERTO. Ninguna estrategia de inclinación probada alinea x e y con
   la puerta.
+
+### 2026-12-15 05:00: Conmutación de modos por velocidad: mínimo 130,5
+- Objetivo: probar una estrategia nueva que conmute los modos dominantes según
+  la velocidad observada en vez de la posición.
+- Hecho: `IOS_AUTOGUIA_VELMODOS=1` aplica los cuatro modos medidos y cambia al
+  siguiente si `v·(objetivo−pos) ≤ 0` durante 8 sondeos.
+- Medido (1.000M pasos): distancia mínima `130,5` (paso 413M); `CONTEO` de
+  `0x6BF9A`, `0x6BFB0`, `0x6C02A` y `0x6C050` a 0; `_currentlevel` sin cambios.
+- Lectura: séptima estrategia de control probada (proporcional con rotación,
+  2x2, regularizado, discreto de 8 direcciones, modos conmutados por posición,
+  barridos fijos y conmutación por velocidad); todas quedan en la banda
+  120-132 de distancia mínima y ninguna entra al nivel sin diagnóstico.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO.

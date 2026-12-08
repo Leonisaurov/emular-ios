@@ -16219,3 +16219,18 @@
 - Estado: ABIERTO. Siguiente vía: buscar 0x141B14 con IOS_SCAN_VALOR para
   identificar el dueño de la estructura (si la dirección es determinista entre
   corridas), o volcar el widget touch completo con la misma sonda.
+
+### 2026-12-10 19:00: nadie apunta a 0x141B14; es un campo del contexto SIO2 (0x1417C0+0x354)
+- Objetivo: identificar el dueño de la estructura del template.
+- Hecho y medido:
+  - IOS_SCAN_VALOR=0x141B14 en el IPA iPad a 20M pasos: total=0. Ningún
+    puntero almacenado apunta a esa dirección.
+  - El símbolo _sio2 está en el global 0x8FE8C; en las trazas de ejecución
+    [0x8FE8C]=0x1417C0. Por tanto 0x141B14 = 0x1417C0 + 0x354: es un campo del
+    contexto SIO2, no un objeto referenciado por separado.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_SCAN_VALOR=0x141B14 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `SCANVALOR total=0`.
+- Verificación: sin cambios de código este turno; `go vet ./cmd/ipaejecutar` ok en el turno anterior.
+- Estado: ABIERTO. Siguiente vía: volcar el contexto SIO2 alrededor de +0x354
+  (lista de templates) y localizar en él los punteros a widgets y a sus
+  regiones de hit-test.

@@ -2083,11 +2083,22 @@ func (m *Maquina) EnviarToqueMovimiento(x, y float32) error {
 	return m.enviarToqueSelector("touchesMoved:withEvent:", x, y)
 }
 
+// encolarToque guarda una fase de toque para entregarla cuando el bucle tenga
+// hueco, conservando el orden began -> moved -> ended. El límite evita que la
+// cola crezca sin fin si la vista nunca llega a estar lista.
+func (m *Maquina) encolarToque(selector string, x, y float32) {
+	if len(m.colaToques) >= 16 {
+		return
+	}
+	m.colaToques = append(m.colaToques, toqueEnCola{x: x, y: y, sel: selector})
+	m.tocoPendiente, m.colaToqueX, m.colaToqueY = true, x, y
+	m.colaToqueSel = selector
+}
+
 func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	if !m.HLE.UIActiva || m.HLE.VistaObjeto == 0 {
-		if touchCola && selector == "touchesEnded:withEvent:" {
-			m.tocoPendiente, m.colaToqueX, m.colaToqueY = true, x, y
-			m.colaToqueSel = selector
+		if touchCola {
+			m.encolarToque(selector, x, y)
 		}
 		return nil
 	}
@@ -2096,8 +2107,7 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	// marco nuevo corrompe los locales de la app (medido el 2026-11-30).
 	if m.EventoActivo && !acelAnidado && !touchAnidado {
 		if touchCola {
-			m.tocoPendiente, m.colaToqueX, m.colaToqueY = true, x, y
-			m.colaToqueSel = selector
+			m.encolarToque(selector, x, y)
 		}
 		return nil
 	}

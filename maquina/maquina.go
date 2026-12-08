@@ -237,6 +237,12 @@ type marcoEvento struct {
 	preserva   bool
 }
 
+// toqueEnCola es una fase de toque pendiente de entregar a la vista.
+type toqueEnCola struct {
+	x, y float32
+	sel  string
+}
+
 // Maquina es una instancia de ejecución. Un solo hilo cooperativo (D6).
 type Maquina struct {
 	Memoria   *core.MemoriaPlana
@@ -304,9 +310,10 @@ type Maquina struct {
 	tocoPendiente    bool // toque en cola hasta un límite seguro del bucle
 	colaToqueX       float32
 	colaToqueY       float32
-	colaToqueSel     string  // selector encolado (touchesBegan/Moved/Ended)
-	TocX, TocY       float32 // coordenadas del toque UIKit entregado por la UI
-	metaAuto         bool    // entregar la ruta nativa de meta cuando el reloj de nivel está activo
+	colaToqueSel     string        // selector encolado (touchesBegan/Moved/Ended)
+	colaToques       []toqueEnCola // FIFO de fases pendientes (began/moved/ended)
+	TocX, TocY       float32       // coordenadas del toque UIKit entregado por la UI
+	metaAuto         bool          // entregar la ruta nativa de meta cuando el reloj de nivel está activo
 	metaHecha        bool
 	alertaClicPend   bool // clic de UIAlertView pendiente de hueco del run loop
 	alertaClicIndice uint32
@@ -993,20 +1000,17 @@ func (m *Maquina) Paso() error {
 	}
 	// Un toque encolado se entrega cuando el bucle no está dentro de un
 	// evento, sin anidar marcos sobre el código de la app. Se conserva la
-	// fase (Began/Moved/Ended): templateScreenTouchMove sólo llama a la
-	// plantilla con fase 2, que es la que gestiona los botones.
-	if touchCola && m.tocoPendiente && !m.EventoActivo && m.HLE.UIActiva && m.HLE.VistaObjeto != 0 {
-		x, y := m.colaToqueX, m.colaToqueY
-		sel := m.colaToqueSel
+	// fase y el orden (Began/Moved/Ended): templateScreenTouchMove sólo llama
+	// a la plantilla con fase 2, que es la que gestiona los botones.
+	if touchCola && len(m.colaToques) > 0 && !m.EventoActivo && m.HLE.UIActiva && m.HLE.VistaObjeto != 0 {
+		t := m.colaToques[0]
+		m.colaToques = m.colaToques[1:]
 		m.tocoPendiente = false
 		m.colaToqueSel = ""
-		if sel == "" {
-			sel = "touchesEnded:withEvent:"
-		}
 		// El latch evita entregar dos veces el mismo toque; al drenar uno
 		// nuevo debe liberarse o sólo se entregaría el primero de la corrida.
 		m.ToquesUIKit = false
-		_ = m.enviarToqueSelector(sel, x, y)
+		_ = m.enviarToqueSelector(t.sel, t.x, t.y)
 	}
 	// El giroscopio emulado se entrega como lectura de dispositivo en el
 	// límite del bucle. Se modela en el campo de velocidad angular del cuerpo

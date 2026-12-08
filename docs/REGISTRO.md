@@ -16857,3 +16857,24 @@
 - Verificación: sin cambios de código este turno.
 - Estado: ABIERTO. Siguiente vía: revisar la cola de toques del HLE (colaToqueSel)
   y por qué el began no se despacha.
+
+### 2026-12-12 04:00: cola de toques FIFO implementada; touchesBegan sigue sin ejecutarse
+- Objetivo: revisar la cola de toques del HLE y por qué no se despacha touchesBegan.
+- Hecho:
+  - enviarToqueSelector sólo encolaba touchesEnded cuando la vista no estaba
+    lista; began/moved se descartaban. Ahora encola cualquier fase en una FIFO
+    (máximo 16) y el bucle la drena en orden began -> moved -> ended cuando no
+    hay evento activo.
+- Medido:
+  - `go test -p 1 ./maquina` ok.
+  - `node scripts/cdp-web-check.mjs` ok con la misma trama 567405AB997D13CF
+    (la cola no cambia el cuadro canónico).
+  - La traza de touchesBegan (0x604D) sigue en 0 en 20M pasos: el began no llega
+    a ejecutarse.
+- Hipótesis pendiente: Metodos[Vista] no contiene "touchesBegan:withEvent:"
+  (IMP 0) o el drenaje nunca encuentra hueco para esa fase.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_TOUCH="662,510" IOS_TOUCH_BEGAN=1 IOS_TOUCH_MOVED=1 IOS_TOUCH_EVERY=100000 IOS_TOUCH_NESTED=1 IOS_TRACE_PC=0x604D IOS_TRACE_N=200 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `0 TRAZAPC`.
+- Verificación: tests y gate web arriba.
+- Estado: ABIERTO. Siguiente vía: instrumentar el drenaje (selector entregado o
+  error) y comprobar si Metodos[Vista] tiene touchesBegan.

@@ -7,12 +7,17 @@
   entrada jugable, sin inyectar estado que simule comportamiento. El IPA v1.3
   (`manic2free.ipa`) sigue siendo una referencia funcional separada; sus gates
   y sus píxeles no cuentan como resultado de este objetivo.
-- **Última entrada**: 2026-12-07 18:40, al final del registro. Bloqueo
-  vigente: la entrada del juego (inclinación/toques) no mueve la bola. La
-  física sí integra (inyectar vx=5 en rb+0x130 la desplaza) y el cuerpo no
-  duerme (activationState=1). Con menu_handler ya vivo, la siguiente vía es
-  rastrear la fase/coordenada que espera templateScreenTap (0x6E110) y el
-  campo −128 de _touch_WIDGET (0x901A4).
+- **Última entrada**: 2026-12-13, al final del registro. Snapshot completo en
+  [`TRASPASO-2026-12-13.md`](TRASPASO-2026-12-13.md). Resumen: el HUD iPad está
+  diagnosticado (quads del atlas 512×256, rotación de 90° de la app, atlas
+  blanco con alfa opaco); `cdp-hud-check` mide ya el HUD real (`okHud=true`) y
+  falla solo por `okMensaje` (no hay `UIAlertView`, `ui=0`); `level0` no tiene
+  BL a `level_end_check`, `door1` es una caja sólida y el teletransporte
+  efectivo no dispara nada; el acelerómetro entrega x,y (no z) y con reloj fiel
+  `m_gravity.x` no cambia en 20M pasos; el widget activo SIO2 se fija una vez y
+  el template sólo despacha el pad. Frente principal heredado y prioritario:
+  la bola atraviesa el suelo (defecto dentro de `dBoxBox2`,
+  `0x101F8..0x116D4`).
 - **Resultado al 2026-12-02 13:40 — OBJETIVO AÚN NO CUMPLIDO**: el IPA nuevo
   corre en nativo y en `js/wasm` (13 M pasos), decodifica 15 JPEG reales y
   ejecuta Bullet, pero **`framebuffer pixeles=0`** y el PNG 320×480 sale en

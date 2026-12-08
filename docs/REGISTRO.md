@@ -16094,3 +16094,27 @@
 - Estado: ABIERTO. Siguiente vía: probar la entrega con reloj fiel (IOS_RELOJ_CUADROS=1)
   contando EventosAcel y vigilando m_gravity.x, para decidir si el ritmo por
   cuadros es correcto y el fallo está en el filtro dt-dependiente.
+
+### 2026-12-10 13:00: con reloj fiel hay más eventos de acelerómetro (9) pero m_gravity.x no cambia en 20M pasos
+- Objetivo: decidir si el ritmo de eventos por cuadros es correcto y si el fallo
+  está en el filtro dependiente de dt.
+- Hecho y medido:
+  - Reloj fiel (IOS_RELOJ_CUADROS=1), mismo entorno y watch 0x40AFA4: sólo 2
+    escrituras (basura de _fread en 313557 e init a 0 en 15042109); ninguna de
+    btRigidBody::setGravity. EventosAcel=9.
+  - Reloj por defecto: 4 eventos y 2 escrituras de setGravity con x=0,2026 y
+    x=-0,2227 en 18,75M/19,55M.
+  - Lectura: el reloj fiel entrega MÁS eventos (9>4) pero el avance por evento
+    es menor (dt pequeño), así que el filtro no llega a mover la gravedad en
+    20M pasos. El reloj por defecto comprime el tiempo (dt acotado a 0,333) y
+    converge antes en número de pasos, a costa de un dt irreal.
+  - El ritmo de uno cada 2 cuadros no es el cuello principal: el coste real es
+    la velocidad del intérprete (~0,5-0,7M pasos por cuadro), que limita el
+    tiempo simulado que cabe en una sesión.
+- Comando: `tcr -r 16M -c 2 -H 256M -m 512M -s 2G env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=9.8,0 IOS_RELOJ_CUADROS=1 IOS_BOLA_TRACE=2000000 IOS_WATCH_ADDR=0x40AFA4 ./build/ipaejecutar.sonda web/ipa-ref/mm3freeipad.ipa 20000000`
+- Salida: `ACEL eventoscb=9 bucle=22 temporizador="disable_idle"`; watch: `total=2` (sólo _fread y el init).
+- Verificación: sin cambios de código este turno; `go test -p 1 ./maquina` ok con el mismo árbol.
+- Estado: ABIERTO. Siguiente vía: o mantener el reloj por defecto como compromiso
+  jugable ya decidido, o atacar la velocidad del intérprete (D5: recompilación a
+  WASM sólo si un benchmark la justifica) para que el reloj fiel quepa en una
+  sesión.

@@ -39,6 +39,10 @@
   medidos 10,35 / 74,2 / ~132 / 110,3 / 122,2 / 92,06 / 109,7 / 111,7 según
   configuración). Un humano con feedback visual sí puede jugar: la UI web
   entrega inclinación con arrastre y flechas.
+- **2026-12-09**: apuntar el pad a la puerta 2 `(138,-80)` (antes siempre
+  `(137,37)`) baja el mínimo a **9,35** y mantiene la bola dentro de ±12 más de
+  100M pasos; el bloqueo restante es la guarda `integerForKey:@"level1"` de la
+  transición, no el control de la bola.
 - **Recompilador (D5)**: subconjunto A32 y Thumb-2 con IT, BL, banderas
   N/Z/C/V, condiciones ARM completas y frontera SVC/HLE con marco en memoria
   lineal (verificado en el motor real: ida y vuelta idéntica al intérprete).
@@ -18257,3 +18261,43 @@
   `"version": "20451 px · trama 567405AB997D13CF", "ok": true`; cdp
   `"solape": false, "medidasValidas": true, "errores": [], "ok": true`.
 - Estado: HECHO. Árbol listo para commit en `main`.
+
+### 2026-12-09 02:05 — Pad apuntado a la puerta 2: mínimo 9,35 y más de 100M pasos dentro de ±12, sin transición
+- Objetivo: probar como objetivo la segunda puerta `(138,-80)`, que nunca se
+  había usado (todas las estrategias anteriores apuntaban a `(137,37)`), con el
+  joystick real del thumb pad y sin escrituras de diagnóstico sobre la bola.
+- Hecho: `IOS_AUTOGUIA_PAD=1 IOS_AUTOGUIA_OBJETIVO="138,-80"` (más el pad
+  habilitado por `toggletouchpadclick`), corrida de 1.500M pasos.
+- Medido: distancia mínima **9,35** en el paso 1.235B (bola en
+  `128,74,-81,29,7,36`); la bola se mantuvo con distancia <12 (dentro de la
+  ventana conjunta) desde ~1,231B hasta ~1,335B (>100M pasos) y después quedó
+  atascada en `122,46,-78,49`. `CONTEO`: `0x6BF9A` (x±43) y `0x6BFB0` (y±43)
+  con decenas de cruces por ventana; `0x6C02A` (±12 conjunto) y `0x6C050`
+  (disparo) a 0; `_currentlevel` sin cambios.
+- Lectura: el posicionamiento de la bola ya no es el problema. El bloqueo está
+  en la guarda que protege el bloque de transición.
+- Estado: ABIERTO.
+
+### 2026-12-09 02:15 — La guarda de la transición es una preferencia guardada: `integerForKey:@"level1"`
+- Objetivo: explicar por qué `0x6C02A` no se ejecuta ni con la bola dentro de
+  ±12 en ambos ejes.
+- Hecho: desensamblado con capstone y volcado de literales del bloque
+  `0x6BF50..0x6C07A`; `IOS_BREAK_RANGE=0x6BFDA` en la corrida del pad (r0=0
+  siempre); `IOS_BREAK_PC` en `0x6BFB8`/`0x6BFD6` para leer los selectores
+  (`sel="standardUserDefaults"`, `sel="integerForKey:"`); `IOS_DEBUG_ACEL=1`
+  para leer la clave (`DEFAULTS paso=663262633 clave="level1" valor=0`);
+  `IOS_DUMP_STUB` para resolver los stubs.
+- Resultado: tras las comprobaciones ±43 (0x6BF84/0x6BF9A), el bloque ±12
+  (`0x6BFF8..`) sólo se ejecuta si se cumple una de:
+  (a) `[[NSUserDefaults standardUserDefaults] integerForKey:@"level1"] > 0`
+  (0x6BFDA),
+  (b) `sl == 0x1728` (0x6BFE0),
+  (c) `_unlockall_levels == 1` (0x6BFEA).
+  Con instalación limpia (a) vale 0, y en la corrida (b) y (c) no se dieron.
+- Lectura: la puerta del hub exige que el nivel destino figure desbloqueado en
+  NSUserDefaults; si no, se salta la transición aunque la bola esté en la
+  ventana. Las condiciones (b)/(c) explican por qué la transición sí ocurrió en
+  las corridas con diagnóstico.
+- Verificación: `go test -p 1 ./...` ok (sin cambios de código).
+- Estado: ABIERTO. Siguiente vía: determinar qué escribe `level1` (o qué valor
+  trae un dispositivo real) sin inyectar estado que simule comportamiento.

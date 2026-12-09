@@ -4,6 +4,12 @@
 
 - **Vigente 2026-12-14** (detalle y comandos en las entradas finales; el
   histórico completo queda en las entradas).
+- **Actualizado 2026-12-15**: el thumb pad sí produce vector y mueve la bola
+  con toques reales (joystick: vela/turn). Mejor mínimo de distancia a la puerta
+  de level1: 92,06 (joystick), 109,7 (giro máximo), 111,7 (búsqueda adaptativa
+  de modos), 130,6 (frenado). Ninguna corrida cruzó la ventana conjunta ±12 ni
+  cambió `_currentlevel` sin escrituras de diagnóstico. Rasterizador: recorte
+  exacto del fragmento (~10 % medido A/B, trama canónica idéntica).
 - **Objetivo vigente**: terminar el IPA objetivo `web/ipa-ref/mm3freeipad.ipa`
   sobre el emulador, con render legible y entrada jugable, sin inyectar estado
   que simule comportamiento.
@@ -16,20 +22,23 @@
     `567405AB997D13CF`), `engine-check` y `cdp-check`. `cdp-hud-check` da
     `okHud=true` y falla sólo `okMensaje` (la alerta no se alcanza en level0).
 - **Rendimiento**: nativo ~15,9M pasos/s; web ~3,4M; el juego espera ~50M.
-  Optimizaciones conservadas (~25-30 % acumulado): `os.Getenv` por paso
+  Optimizaciones conservadas (~35 % acumulado): `os.Getenv` por paso
   eliminado, ITSTATE en sombra, textura resuelta por triángulo, muestreo
-  bilineal sin libm, spans de píxeles cubiertos (~13 % en carga con level1) y
-  memoria emulada reutilizada (-116 MB). Intentos descartados con su A/B:
+  bilineal sin libm, spans de píxeles cubiertos (~13 % en carga con level1),
+  memoria emulada reutilizada (-116 MB) y recorte exacto del fragmento del
+  rasterizador (~10 % A/B). Intentos descartados con su A/B:
   caché de decodificación 64k, fusiones VFP+VFP y CMP+B, cargas de 32 bits por
   texel, mezcla entera, acceso directo a memoria, seguimiento pcTrasPaso.
-- **Jugabilidad real**: no demostrada. El control 2D ciego no converge: la
-  respuesta de la bola está dominada por la pendiente del hub (modelo 2x2
-  medido casi rango 1) y el umbral de respuesta a la inclinación está entre 1 y
-  2 g. La inclinación sí se entrega y actúa por encima del umbral. El thumb pad
-  se activa (`uso=1`) pero no produce vector. El MENU SIO2 es el menú de pausa,
-  no un selector de nivel. La entrada real a level1 nunca ocurrió sin
-  escrituras de diagnóstico (mínimos medidos 10,35 / 74,2 / ~132 / 110,3 /
-  122,2 según configuración).
+- **Jugabilidad real**: no demostrada entrada a nivel sin diagnóstico. El
+  thumb pad sí produce vector y mueve la bola (mejor mínimo 92,06); el control
+  ciego por inclinación no converge: la respuesta de la bola está dominada por
+  la pendiente del hub (modelo 2x2 medido casi rango 1) y el umbral de respuesta
+  a la inclinación está entre 1 y 2 g. La inclinación sí se entrega y actúa por
+  encima del umbral. El MENU SIO2 es el menú de pausa, no un selector de nivel.
+  La entrada real a level1 nunca ocurrió sin escrituras de diagnóstico (mínimos
+  medidos 10,35 / 74,2 / ~132 / 110,3 / 122,2 / 92,06 / 109,7 / 111,7 según
+  configuración). Un humano con feedback visual sí puede jugar: la UI web
+  entrega inclinación con arrastre y flechas.
 - **Recompilador (D5)**: subconjunto A32 y Thumb-2 con IT, BL, banderas
   N/Z/C/V, condiciones ARM completas y frontera SVC/HLE con marco en memoria
   lineal (verificado en el motor real: ida y vuelta idéntica al intérprete).
@@ -18092,3 +18101,15 @@
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: ABIERTO. Última vía ciega: búsqueda adaptativa sobre los 6 modos
   (vela × giro) del pad.
+
+### 2026-12-15 10:00: Búsqueda adaptativa de los 6 modos del pad: mínimo 111,7
+- Objetivo: última estrategia ciega: rotar entre los 6 modos (vela × giro) y
+  quedarse en el que mejore el mínimo de distancia.
+- Medido (1.400M pasos): distancia mínima `111,7` (paso 1.12B, bola en
+  `118,4,−73,1`); ventanas ±43: x `399/766`, y `199/383` por ventana; ventana
+  conjunta ±12 (`0x6C02A`) y disparo (`0x6C050`): **0**; `_currentlevel` sin
+  cambios. `user=298.65` (4,7M pasos/s).
+- Lectura: el corredor ±43 se cruza muchas veces en ambos ejes, pero nunca a
+  la vez en ±12; el azimut de la órbita no llega a la puerta con ningún modo.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO.

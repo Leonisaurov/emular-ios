@@ -218,13 +218,20 @@ var (
 	// al pad virtual con coordenadas calculadas en el bucle a partir de la
 	// posición de la bola y la puerta. El pad guarda (touch_y, touch_x) enteros
 	// y sólo acepta toques dentro de ±90 de su centro medido (384,128).
-	autoguiaPad      bool
-	autoguiaPadBegan bool
+	autoguiaPad       bool
+	autoguiaPadBusca  bool
+	autoguiaPadBegan  bool
 	autoguiaPadX     float64
 	autoguiaPadY     float64
 	autoguiaPadVela  float64
 	autoguiaPadTurn  float64
 	autoguiaPadSigno float64 = 1
+	// Búsqueda ciega sobre los modos del pad (vela × giro): se mantiene el modo
+	// mientras mejore la distancia y se rota tras una ventana sin mejora.
+	autoguiaPadModo   int
+	autoguiaPadDwell  int
+	autoguiaPadMejor  float64 = math.Inf(1)
+	autoguiaPadDwellN int     = 100
 	// Con IOS_AUTOGUIA_THETA (grados) el desfase se fija y no se estima:
 	// sirve para probar el mapeo medido sin que los rebotes lo contaminen.
 	autoguiaThetaFijo bool
@@ -641,6 +648,7 @@ func init() {
 	autoguiaModos = os.Getenv("IOS_AUTOGUIA_MODOS") != ""
 	autoguiaVelModos = os.Getenv("IOS_AUTOGUIA_VELMODOS") != ""
 	autoguiaPad = os.Getenv("IOS_AUTOGUIA_PAD") != ""
+	autoguiaPadBusca = os.Getenv("IOS_AUTOGUIA_PAD_BUSCA") != ""
 	if s := os.Getenv("IOS_AUTOGUIA_PAD_SIGNO"); s != "" {
 		if v, err := strconv.ParseFloat(s, 64); err == nil {
 			autoguiaPadSigno = v
@@ -1366,18 +1374,34 @@ func main() {
 					vx := float64(math.Float32frombits(m.Memoria.Leer32(cuerpo + 0x130)))
 					vy := float64(math.Float32frombits(m.Memoria.Leer32(cuerpo + 0x134)))
 					vela, turn := 0.0, 0.0
-					if pv := math.Hypot(vx, vy); pv > 0.05 {
+					if autoguiaPadBusca {
+						// Búsqueda ciega: se conserva el modo mientras el
+						// mínimo de distancia mejore un 2 %; si no, se rota.
+						if distP < autoguiaPadMejor*0.98 {
+							autoguiaPadMejor = distP
+							autoguiaPadDwell = 0
+						} else {
+							autoguiaPadDwell++
+							if autoguiaPadDwell >= autoguiaPadDwellN {
+								autoguiaPadModo = (autoguiaPadModo + 1) % 6
+								autoguiaPadDwell = 0
+								autoguiaPadMejor = distP
+							}
+						}
+						modos := [6][2]float64{{1, 1}, {1, -1}, {1, 0}, {-1, 1}, {-1, -1}, {-1, 0}}
+						vela, turn = modos[autoguiaPadModo][0], modos[autoguiaPadModo][1]
+					} else if pv := math.Hypot(vx, vy); pv > 0.05 {
 						dot := (vx*ux + vy*uy) / pv
 						cruz := (vx*uy - vy*ux) / pv
 						err := math.Atan2(cruz, dot)
 						turn = math.Max(-1, math.Min(1, err*2)) * autoguiaPadSigno
-						// Velocidad objetivo: crece con la distancia y se
-						// frena al acercarse, para no pasarse de largo.
-						velDes := math.Min(distP*0.4, 30)
-						if pv < velDes {
-							vela = 1
-						} else {
+						// Avance siempre para poder salir del cuenco; se frena
+						// dentro del corredor de ±43 de la puerta, donde la
+						// gravedad puede arrastrarla por la ventana de ±12.
+						if math.Abs(autoguiaObjX-px) < 43 && math.Abs(autoguiaObjY-py) < 43 {
 							vela = -1
+						} else {
+							vela = 1
 						}
 					} else {
 						vela = 1
@@ -1552,8 +1576,8 @@ func main() {
 				autoguiaAcel = [2]float64{float64(m.AcelX), float64(m.AcelY)}
 				autoguiaTiene = true
 				if autoguiaPad {
-					fmt.Printf("AUTOGUIA paso=%d pos=%v,%v,%v dist=%v pad=%v,%v vela=%v turn=%v\n",
-						i, px, py, pz, dist, autoguiaPadX, autoguiaPadY, autoguiaPadVela, autoguiaPadTurn)
+					fmt.Printf("AUTOGUIA paso=%d pos=%v,%v,%v dist=%v pad=%v,%v vela=%v turn=%v modo=%d\n",
+						i, px, py, pz, dist, autoguiaPadX, autoguiaPadY, autoguiaPadVela, autoguiaPadTurn, autoguiaPadModo)
 				} else {
 					fmt.Printf("AUTOGUIA paso=%d pos=%v,%v,%v dist=%v acel=%v,%v theta=%v M=%v,%v,%v,%v\n",
 						i, px, py, pz, dist, m.AcelX, m.AcelY, autoguiaTheta,

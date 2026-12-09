@@ -18129,3 +18129,18 @@
 - Verificación: `go test -p 1 ./...` ok; árbol limpio.
 - Estado: ABIERTO (cerrada la línea del pad; la entrada real a nivel sigue sin
   demostrarse con ningún canal).
+
+### 2026-12-15 12:00: Barrido de tamaño de lote en el navegador: 5,2M → 6,2M pasos/s
+- Objetivo: localizar el hueco nativo→web por tamaño de lote de ejecución.
+- Hecho: `scripts/cdp-pasos.mjs` (nuevo, commit 79cb572) mide 100M pasos con
+  lotes de 100k a 20M en la página del IPA, servidor 8766 y CDP 9222.
+- Medido: lote 100k `5.225.250` pasos/s; 500k `5.556.315`; 1M `5.875.682`;
+  5M `6.112.217`; 20M `6.209.830`. El coste por lote es real pero modesta: el
+  techo ronda 6,2M pasos/s, 2,6x por debajo del intérprete nativo (15,9M).
+- Lectura: la cifra web de 3,4M corresponde a escenas pesadas (level1 con el
+  rasterizador); en la ventana inicial el motor rinde 6,2M. Con lotes grandes
+  se gana ~19 %; no explica el hueco principal, que es el coste por paso del
+  wasm frente al nativo.
+- Verificación: salida del propio barrido; `node --check` ok.
+- Estado: ABIERTO. Siguiente vía: perfil a nivel de wasm (Profiler de CDP) para
+  ver qué funciones dominan el coste por paso.

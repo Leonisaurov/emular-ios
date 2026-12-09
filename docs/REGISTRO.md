@@ -18113,3 +18113,19 @@
   la vez en ±12; el azimut de la órbita no llega a la puerta con ningún modo.
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: ABIERTO.
+
+### 2026-12-15 11:00: Freno dentro del corredor ±43: mínimo 109,7; línea del pad cerrada
+- Objetivo: última variante del pad: frenar sólo cuando la bola está dentro del
+  corredor ±43 en ambos ejes, para que la gravedad la deje caer por la ventana ±12.
+- Medido (1.500M pasos): distancia mínima `109,7` (paso 1.297B, bola en
+  `101,6,−66,8`); ventanas ±43: x `113/334/453`, y `56/99/202` por ventana;
+  ventana conjunta ±12 (`0x6C02A`) y disparo (`0x6C050`): **0**; `_currentlevel`
+  sin cambios. `user=216.91`.
+- Balance de la línea del pad (4 variantes, entrada real sin escrituras de
+  diagnóstico): joystick simple `92,06` (la mejor), giro máximo `109,7`,
+  búsqueda adaptativa de modos `111,7`, freno en corredor `109,7`, frenado por
+  velocidad `130,6`. La ventana ±12 conjunta nunca se cruzó: el azimut de la
+  órbita no llega a la puerta con el control disponible.
+- Verificación: `go test -p 1 ./...` ok; árbol limpio.
+- Estado: ABIERTO (cerrada la línea del pad; la entrada real a nivel sigue sin
+  demostrarse con ningún canal).

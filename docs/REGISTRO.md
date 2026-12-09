@@ -54,6 +54,15 @@
 - Entorno: Rocky Linux, Go 1.27.4, `tcr -r 16M -c 2 -H 256M -m 512M -s 2G` para
   operaciones pesadas, temporales en `~/Develop/.tmp`. Servidor del proyecto en
   8766 (también 8767), CDP en 9222.
+- **Sesión 2026-12-09 (reloj real de la máquina)**: cuatro frentes a
+  petición del usuario («adelante con todo»): (1) rasterizador: se conservó
+  una micro-ganancia (~0,5 %, envoltura de textura sin `%` en el caso común);
+  intentos peores revertidos; (2) caída de ritmo: causa ya acotada al conjunto
+  de texturas y heap creciente, sin corrección estructural; (3) botón de
+  inicio del menú: **no existe** (análisis estático: `loadlevel` sólo se
+  alcanza desde `level_handler` y sus parientes); (4) D5: evidencia de
+  benchmark reunida, la decisión sigue siendo del usuario. Detalle y salidas
+  literales en las entradas finales.
 
 
 ## Entradas
@@ -18161,3 +18170,90 @@
 - Verificación: salida del propio perfil; `node --check` ok.
 - Estado: ABIERTO. Siguiente vía: recortar `mezclarPixel` (camino rápido de
   mezcla con enteros exactos o menos conversiones por canal).
+
+### 2026-12-09 01:20 — Plan de la sesión: cuatro frentes abiertos
+- Objetivo: anotar y atacar todo lo pendiente que no esté bloqueado por una
+  referencia externa, por petición del usuario («anota todo y adelante con
+  todo»).
+- Hecho: frentes abiertos en esta sesión: (1) rasterizador `mezclarPixel`
+  (camino entero exacto, con A/B y trama canónica como gate); (2) caída de
+  ritmo en corridas largas (localizada en el rasterizador, sin corregir);
+  (3) botón de inicio del menú (`sio2WidgetRender`/MENU/UIKit) para entrar a
+  `level1+` sin escrituras de diagnóstico; (4) benchmark de recompilación como
+  evidencia para la decisión D5 del usuario. No se toca lo bloqueado sin
+  referencia externa (framebuffer de la v1.3, familias NEON restantes,
+  repunte de 27,5M).
+- Comando: `date '+%Y-%m-%d %H:%M %Z'`
+- Salida: `2026-12-09 01:17 UTC`
+- Estado: EN CURSO. Siguiente vía: camino entero de `mezclarPixel`.
+
+### 2026-12-09 01:22 — Rasterizador: sacar b·dy del bucle por píxel no mejora (revertido)
+- Objetivo: recortar dos multiplicaciones por píxel en `trianguloTexturizadoZ`
+  sin reasociar la aritmética (mismos operandos y orden).
+- Hecho: `m0, m1 := b0*dy, b1*dy` por fila, y `prof := e.Profundidad` /
+  `anchoPx` fuera del bucle.
+- Medido (A/B interleado, 100M pasos, 3 pares, tiempo de usuario): antes
+  `6.25/6.25/6.24` → después `6.48/6.37/6.34` (mediana 6,25 → 6,37): ~2 % peor.
+  Revertido.
+- Verificación: trama canónica a 20M idéntica antes de revertir
+  (`framebuffer pixeles=57941 trama=0xAAC203B22ECEFCC1`).
+- Estado: HECHO (descartado). Nota: la mezcla entera de `mezclarPixel` del
+  plan ya se había probado y descartado (entrada 2026-12-14 16:00), no se
+  repite.
+
+### 2026-12-09 01:26 — Envoltura de textura sin % en el caso común: ~0,5 % (conservado)
+- Objetivo: quitar las dos divisiones enteras (`%`) por texel del bucle del
+  rasterizador: en wasm `i32.rem_s` es caro y casi siempre el índice ya cae
+  dentro de la textura.
+- Hecho: `x0 := ix; if x0 < 0 || x0 >= ancho { x0 %= ancho; if x0 < 0 {
+  x0 += ancho } }` (igual para y). Fuera de rango se conserva el resto exacto.
+- Medido (A/B interleado, 100M pasos): 8 pares, los 8 favorecen el cambio;
+  mediana `6,23` → `6,20` (~0,5 %).
+- Verificación: trama canónica a 20M idéntica
+  (`framebuffer pixeles=57941 trama=0xAAC203B22ECEFCC1`); `go test -p 1 ./...`
+  ok.
+- Estado: HECHO. El mismo cambio aplicado a `texturaDe` (ruta 2D) dio
+  `6,23` → `6,34` (~2 % peor) y se revirtió.
+
+### 2026-12-09 01:28 — Botón de inicio del menú: no existe tal botón (análisis estático)
+- Objetivo: encontrar la ruta de UI que carga un nivel para entrar a
+  `level1+` sin escrituras de diagnóstico.
+- Hecho: `scripts/llamadoras.py` sobre `enterlevel=0x4D09C` devuelve dos
+  llamadores en `0x4D8F4` y `0x4E0CC`, dentro del parser de Lua (símbolos
+  vecinos `_codestring`, `_singlevar`): es el `enterlevel` de Lua, no del
+  juego. Sobre `loadlevel=0x6E5B8`: sólo `0x6E784` (dentro de
+  `loadnextlevel`), `0x6E7B4` (`restartlevel`) y `0x6E7E2` (`quitlevel`); y
+  `loadnextlevel` sólo se llama desde `level_handler` (`0x6ED3A`).
+- Lectura: no hay botón de inicio que cargue nivel; se pasa de nivel por
+  `level_handler` al cruzar la puerta. Coherente con que el MENU SIO2 sea el
+  menú de pausa. La hipótesis «botón de inicio» queda descartada.
+- Comando: `python3 scripts/llamadoras.py web/ipa-ref/mm3freeipad.ipa 0x4D09C`
+  (y `0x6E5B8`, `0x6E77C`).
+- Estado: HECHO (hallazgo negativo). La vía sin diagnóstico sigue siendo la
+  bola por la puerta.
+
+### 2026-12-09 01:29 — D5: evidencia vigente para la decisión (sin reabrir)
+- Objetivo: reunir la evidencia de benchmark que la decisión D5 del usuario
+  necesita.
+- Medido: bench nativo en esta VM `motor=intérprete demo=hud repeticiones=200
+  pasos=9200 tiempo=41.387076ms pasos_por_segundo=222292 ns_por_paso=4498.6`
+  (la línea base de `BENCH-D5.md` era 637k en otra máquina: no comparable
+  entre entornos). En el navegador: intérprete ~6,2M pasos/s en la ventana
+  inicial; gestor híbrido sobre el IPA 1,25M pasos/s con 0/360 bloques
+  compilables (evidencia previa del registro).
+- Lectura: el intérprete sigue siendo ~5x más rápido que la ruta híbrida
+  medida; el hueco frente al ritmo del juego (~50M) no lo cierra la
+  recompilación actual. No se reabre D5; la decisión sigue siendo del usuario.
+- Verificación: salida del propio bench; `go test -p 1 ./...` ok.
+- Estado: HECHO (evidencia entregada).
+
+### 2026-12-09 01:32 — Verificación final de la sesión
+- Objetivo: cerrar los gates con el único cambio conservado (envoltura sin %).
+- Comando: `./scripts/build.sh js`; `./scripts/build.sh wasi`;
+  `node scripts/engine-check.mjs`; `node scripts/cdp-web-check.mjs`;
+  `node scripts/cdp-check.mjs`.
+- Salida: ambos builds WASM sin error; engine
+  `"errores": [], "ok": true`; web
+  `"version": "20451 px · trama 567405AB997D13CF", "ok": true`; cdp
+  `"solape": false, "medidasValidas": true, "errores": [], "ok": true`.
+- Estado: HECHO. Árbol listo para commit en `main`.

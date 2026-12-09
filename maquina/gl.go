@@ -1469,17 +1469,26 @@ func (e *EstadoHLE) trianguloTexturizadoZ(ax, ay, az, aw, bx, by, bz, bw, cx, cy
 			ffx := tx - float32(ix)
 			ffy := ty - float32(iy)
 			ufx, ufy := 1-ffx, 1-ffy
-			x0 := ix % ancho
-			if x0 < 0 {
-				x0 += ancho
+			// La envoltura con % es una división entera por píxel (dos por
+			// texel): en el caso común el índice ya cae dentro y basta la
+			// rama. El resto conserva el resultado exacto para UV fuera.
+			x0 := ix
+			if x0 < 0 || x0 >= ancho {
+				x0 %= ancho
+				if x0 < 0 {
+					x0 += ancho
+				}
 			}
 			x1 := x0 + 1
 			if x1 == ancho {
 				x1 = 0
 			}
-			y0 := iy % alto
-			if y0 < 0 {
-				y0 += alto
+			y0 := iy
+			if y0 < 0 || y0 >= alto {
+				y0 %= alto
+				if y0 < 0 {
+					y0 += alto
+				}
 			}
 			y1 := y0 + 1
 			if y1 == alto {

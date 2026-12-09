@@ -18078,3 +18078,17 @@
   así que turn puede llegar a ±1 en vez de quedarse en ±0,785).
 - Verificación: `go test -p 1 ./...` ok.
 - Estado: HECHO (frenado descartado).
+
+### 2026-12-15 09:00: Giro máximo y avance permanente, 2.144B pasos: mínimo 109,7, sin puerta
+- Objetivo: con el giro saturado a ±1 (la región del pad es un cuadrado de
+  ±110 por eje) y avance permanente, dar más tiempo a la órbita.
+- Hecho: `oy = 100·turn`; freno sólo a menos de 25 de la puerta.
+- Medido (corrida de 3.000M cortada por el límite de 30 min en 2.144M):
+  distancia mínima `109,7` (paso 1.297B, bola en `101,6,−66,8`); al final
+  `126,7,−74,0` (x ya cerca de la puerta, y muy lejos); `0x6C02A`/`0x6C050`
+  sin disparar; `_currentlevel` sin cambios.
+- Lectura: más giro no cambia el azimut de la órbita; la bola se queda en el
+  cuarto cuadrante (y siempre negativa) aunque x llegue a la altura de la puerta.
+- Verificación: `go test -p 1 ./...` ok.
+- Estado: ABIERTO. Última vía ciega: búsqueda adaptativa sobre los 6 modos
+  (vela × giro) del pad.

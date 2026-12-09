@@ -36,6 +36,8 @@ await send('Page.navigate', { url });
 await esperar(1500);
 await evaluar(`document.querySelector('.app[data-app="Marble 3D"]').click()`);
 await esperar(3000);
+const perfilar = process.env.PERFIL === '1';
+if (perfilar) { await send('Profiler.enable'); await send('Profiler.start'); }
 for (const lote of lotes) {
   const r = await evaluar(`(() => {
     const m = window.NucleoMotor;
@@ -49,5 +51,19 @@ for (const lote of lotes) {
   })()`);
   if (r.error) { console.log(JSON.stringify(r)); continue; }
   console.log(JSON.stringify({ ...r, pasosPorSegundo: Math.round(r.pasos / r.segundos) }));
+}
+if (perfilar) {
+  const { profile } = await send('Profiler.stop');
+  const nodos = new Map(profile.nodes.map((n) => [n.id, n]));
+  const dt = profile.timeDeltas || [];
+  const porFuncion = new Map();
+  for (let i = 0; i < profile.samples.length; i++) {
+    const n = nodos.get(profile.samples[i]);
+    const cf = n && n.callFrame ? n.callFrame : {};
+    const clave = (cf.functionName || '(anónima)') + ' ' + (cf.url || '');
+    porFuncion.set(clave, (porFuncion.get(clave) || 0) + (dt[i] || 0));
+  }
+  const top = [...porFuncion.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15);
+  for (const [k, us] of top) console.log((us / 1000).toFixed(0) + 'ms', k);
 }
 ws.close();

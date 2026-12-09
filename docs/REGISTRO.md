@@ -18144,3 +18144,20 @@
 - Verificación: salida del propio barrido; `node --check` ok.
 - Estado: ABIERTO. Siguiente vía: perfil a nivel de wasm (Profiler de CDP) para
   ver qué funciones dominan el coste por paso.
+
+### 2026-12-15 13:00: Perfil wasm por funciones: el rasterizador domina también en la ventana inicial
+- Objetivo: localizar qué domina el coste por paso del wasm con el Profiler de CDP.
+- Hecho: `scripts/cdp-pasos.mjs` acepta `PERFIL=1` y agrega tiempos propios por
+  función (muestras × deltas del perfil). Ejecutado con lotes 1M y 5M,
+  24M pasos, servidor 8766 y CDP 9222.
+- Medido (tiempo propio, top): `trianguloTexturizadoZ` 625ms, `Paso` 625ms,
+  `mezclarPixel` 578ms, `Maquina.Paso` 439ms, `ejecutarVFP` 272ms,
+  `MemoriaPlana.Leer32` 250ms, `ejecutarMemoria` 159ms, `ejecutarGanchos`
+  141ms, `ejecutarDatos` 77ms. Ritmo del barrido: 6,39M y 6,33M pasos/s.
+- Lectura: el rasterizador (triángulo + mezcla = 1,2s) es el mayor consumidor
+  incluso en la ventana inicial, por delante del intérprete. Optimizar el
+  fragmento sigue siendo lo de más valor, coherente con el ~10 % ya medido al
+  saltarse la mezcla inactiva y los pesos nulos.
+- Verificación: salida del propio perfil; `node --check` ok.
+- Estado: ABIERTO. Siguiente vía: recortar `mezclarPixel` (camino rápido de
+  mezcla con enteros exactos o menos conversiones por canal).

@@ -725,7 +725,7 @@
       "prioridad": 4,
       "dependencias": ["C10-READBACK-WEBGL"],
       "criterios_aceptacion": ["frame presentado WebGL por readback comparado por píxel/histograma contra software a igualdad de pasos", "coste de render y de readback declarados por separado", "sin tocar cmd/engine ni el defecto (grep de llamantes)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "C",
       "archivos": ["cmd/sonda/*", "cmd/c2escena/*", "maquina/gl_backend_webgl*.go"],
       "commit_base": "da19a0a",
@@ -744,6 +744,19 @@
       "commit_base": "da19a0a",
       "evidencia": "re-corrida orquestador: antes OK (spawn, 16,0M), todos los hitos null desde arrastre1@300, interferido=true por guarda de nulos",
       "proxima_accion": "Reproducir en corta y clasificar los nulos antes de reintentar larga50"
+    },
+    {
+      "id": "C12-CORRIDA-LIMPIA",
+      "objetivo": "Re-ejecutar el modo engine del arnés IPA sin carga paralela (ventana serializada coordinada por el orquestador, sin otros frentes en el 9222) para obtener costes comparables con C8 y totales con finish simetrizados; hasta entonces ningún coste C11/C12 es evidencia de ventaja",
+      "prioridad": 4,
+      "dependencias": ["C11-READBACK-ENGINE"],
+      "criterios_aceptacion": ["corrida engine limpia (sin interferencia declarada) con medianas/rangos por chunk y readback separados", "comparativa con C8 solo si la carga lo permite (declarar si no)", "defecto de producto intacto"],
+      "estado": "EN_CURSO",
+      "responsable": "C",
+      "archivos": ["cmd/c2escena/*", "scripts/c2-*"],
+      "commit_base": "da19a0a",
+      "evidencia": "C11: corridas con load ≈3,5/4 vCPU invalidadas para costes (rotulado corregido); determinismo de píxeles sí verificado",
+      "proxima_accion": "Preparar la corrida y esperar la ventana serializada del orquestador (no ejecutarla en paralelo)"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

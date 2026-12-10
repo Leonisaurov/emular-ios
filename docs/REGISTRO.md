@@ -18636,6 +18636,15 @@
 - Salida: cherry-picks aplicados; selftest `ok:true` 8/8; re-corrida `interferido=true` por nulos desde el primer hito, sin usarla como evidencia de dosis.
 - Estado: HECHO. Siguiente vía: A18-fix/D16 en curso; B11/C11 en curso.
 
+### 2026-12-10 21:52 — C11 integrada (readback engine; costes fuera de comparativa hasta corrida limpia)
+- Objetivo: integrar C11 (modo engine del arnés) tras corregir el rotulado de ventana.
+- Hecho: cherry-pick `5f320eb`..`26073b3` → `main` (`fd82f39`..`215b323`); gate `./maquina` verde en destino y grep sin el rotulado antiguo («17 chunks de 1M»/«espeja ese bucle» = 0). El crítico reprodujo los hashes deterministas en su re-corrida (chunk 2 idéntico 100 %, chunk 17 exactos 98,51 %) y confirmó que los costes inflados por carga paralela quedan fuera de toda comparativa hasta C12 (corrida limpia en ventana serializada, ya creada y asignada en modo preparación).
+- Comando: `git cherry-pick 5f320eb 04c9eda 26073b3`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`;
+  `grep -rn '17 chunks de 1M|espeja ese bucle' cmd/c2escena/main.go docs/agents/C.md` (0 resultados).
+- Salida: cherry-pick limpio; tests `ok`; grep vacío.
+- Estado: HECHO. Siguiente vía: A18-fix/B11/C12-prep/D16 en curso.
+
 ### 2026-12-10 21:17 — D13 integrada (invalidada por contención, clasificado); D14 asignada
 - Objetivo: integrar D13 (modo larga del script de entrada) con sus condiciones.
 - Hecho: cherry-pick `861840e`+`b7d01b2` → `main` (`2456e6f`, `55b8b76`); ambas corridas largas quedaron invalidadas por interferencia del CDP compartido (detectada —recarga externa a manic2free— y declarada, sin usarlas como evidencia de movimiento); `COMPATIBILIDAD.md` anota la salvedad. Creada D14 (endurecer la guarda hito-a-hito y parar antes de la re-corrida serializada) asignada a D.

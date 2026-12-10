@@ -622,3 +622,35 @@
     LDR/STR es el siguiente escalón natural sobre el ABI actual) solo si
     el integrador lo prioriza; la medida de velocidad de ejecución sigue
     siendo A/B posterior con el punto de conexión, no de este prototipo.
+
+- A15-EMISOR-MEMORIA (2026-12-10; commits `aa57037` emisor+Node,
+  `77bc8a8` DISENO §8; sin push, sin enchufar, sin afirmar velocidad):
+  - Emisor ampliado a LDR/STR simples sobre la memoria lineal exportada:
+    palabra/byte/media (con/sin signo), offset inmediato ±, por registro
+    con desplazamiento inmediato y signo, literal Thumb, post-indexado
+    y writeback —misma semántica de direccionamiento que
+    `ejecutarMemoriaIR`—. El chequeo de rango va **en ejecución**: acceso
+    fuera de rango para antes de tocar nada, deja estado=1 en la palabra
+    68 del marco e id=-2 (frontera precisa, como `EjecutarIR`); BX LR
+    sale con estado 0. Fuera del subconjunto siguen LDRD/STRD, pila,
+    BL/BLX, SVC, VFP, extender, tablas y coproc (error de emisión).
+  - Diferenciales Node vs `EjecutarIR` (estado completo + memoria):
+    LDR con writeback, STR con la base en el registro destino, offset
+    por registro LSL#2 y fuera de rango (estado=1, memoria intacta) en
+    `TestEmitirWASMMemoria`. Bug cazado por la primera corrida: la
+    palabra de estado en el offset 68 se emitía como byte sleb directo
+    (68 = −60) y atrapaba fuera de rango en toda corrida; corregido con
+    `sleb(68)` antes del verde.
+  - Condiciones del crítico A14 cerradas ejecutando: (a)
+    `TestEmitirWASMCMPOverflowV` —CMP 1−0x80000000 (V=1,C=0) + MOVS con
+    shifter LSL#2: CPSR completo comparado, V conservada, C del
+    shifter—; (b) `TestEmitirWASMBucleCBZMultiIteracion` —contador
+    3→0 con CBZ por iteración y B hacia atrás: 3 vueltas reales del
+    dispatcher, r0=3/r1=0 idénticos en ambas rutas—.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.898s` / `ok      nucleo/cpu 0.081s`.
+  - Siguiente tarea concreta: solo si el integrador prioriza el emisor,
+    LDRD/STRD y pila sobre el mismo ABI (ranges chequeados iguales); la
+    velocidad de ejecución sigue siendo A/B posterior con el punto de
+    conexión en el motor, no de este prototipo.

@@ -1913,3 +1913,44 @@ Verificación sin navegar (`node scripts/cdp-entrada-check.mjs
 → `ok nucleo/loader 0.002s` / `ok nucleo/maquina 0.309s` (2026-12-10).
 Sin cambios en `web/` ni en el motor (solo `scripts/` + este handoff).
 
+## Entrega D15-DOSIS-50MS (2026-12-10) — modo larga50 listo; corrida invalidada por contención del CDP
+
+Veredicto: **sin corrida larga válida en esta sesión — bloqueo por
+contención del CDP compartido, declarado sin usarla como evidencia**. El
+script queda extendido y listo para la ventana realmente serializada.
+
+Script: nuevo modo `larga50` en `scripts/cdp-entrada-check.mjs` (sin
+tocar `web/` ni el motor): eventos espaciados 150ms en arrastre1 x1800,
+giro sostenido 30s y arrastre2 x1200, con checkpoints de
+loc/pasos por tramo (cada 300/250 moves y al salir de cada segmento) y la
+guarda de interferencia de D14 (obj entre muestras consecutivas +
+retroceso de pasos). Dosis teórica sin coalescencia: ~165M pasos
+atribuibles. `node --check` limpio y `--selftest` en verde (7/7).
+
+Corrida ejecutada (`node scripts/cdp-entrada-check.mjs
+http://127.0.0.1:8766/ /data/home/Develop/.tmp/cdp-entrada-larga50.png
+larga50`, serie): `interferido=true`, `movio=false`. Checkpoints
+literales: `arrastre1@300/@600/@900` en pasos=19000416 con la bola en el
+spawn `(-8.276,-8.658,13.344001)` (solo +3.0M atribuibles en los primeros
+300 moves: el handler no ejecutó lote por move en esta corrida
+contendida); en `@1200` los pasos retroceden a 13080362 y la bola pasa al
+objeto de manic2free `(6.4483414,-0.036673766,6.839843)` —recarga externa
+del target compartido a mitad de secuencia—; desde `@1800` las métricas
+son nulas (motor ausente en la página). Salida completa en
+`~/Develop/.tmp/cdp-entrada-larga50.json`, captura en
+`~/Develop/.tmp/cdp-entrada-larga50.png`. **Corrida invalidada: no se usa
+como evidencia de movimiento ni de dosis.**
+
+Contexto que se mantiene: la re-corrida serializada del orquestador
+(D14, ventana exclusiva) entregó +69,2M pasos a reloj 20ms con
+`interferido=false` y la bola sin salir del spawn (captura
+`~/Develop/.tmp/d14-larga.png`, verificada: escena de intro en spawn a
+85.2M pasos); D10 salió del cuenco a 58–62M pasos con reloj 50ms en el
+arnés nativo. La dosis larga espaciada queda preparada para repetirse
+cuando la ventana de CDP esté realmente libre de otros frentes; hasta
+entonces «Interactiva» en web sigue sin demostrarse por esta vía.
+
+Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
+→ `ok nucleo/loader 0.003s` / `ok nucleo/maquina 0.301s` (2026-12-10). Sin
+cambios en `web/` ni en el motor (solo `scripts/` + este handoff).
+

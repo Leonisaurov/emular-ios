@@ -158,11 +158,22 @@ func (e *EstadoHLE) cargarDefaultsSandbox() {
 		if err != nil {
 			motivo = err.Error()
 		}
+		errorPrevio := e.ErrorSandbox
 		respaldo := e.resguardarCorrupto(ruta)
-		detalleRespaldo := e.ErrorSandbox // lo que resguardarCorrupto acaba de registrar, si falló
+		// Detalle que el propio respaldo acaba de registrar (p. ej. el
+		// Remove tras un Link bueno): se anexa también CON respaldo para
+		// que no se pierda al componer el mensaje (condición 2ª ronda B4);
+		// sin cambio durante el respaldo no hay detalle que anexar.
+		detalleRespaldo := ""
+		if e.ErrorSandbox != errorPrevio {
+			detalleRespaldo = e.ErrorSandbox
+		}
 		e.ErrorSandbox = "prefs corruptas: " + motivo
 		if respaldo != "" {
 			e.ErrorSandbox += "; copia en " + respaldo
+			if detalleRespaldo != "" {
+				e.ErrorSandbox += " (" + detalleRespaldo + ")"
+			}
 		} else {
 			// Sin respaldo NO se persistirá sobre el corrupto (quedaría
 			// destruido sin copia): la sesión sigue sólo en memoria
@@ -197,7 +208,11 @@ func (e *EstadoHLE) cargarDefaultsSandbox() {
 // fallara tras un Link bueno, la copia ya está a salvo en el candidato
 // (error registrado; queda un duplicado inocuo en la ruta original).
 func (e *EstadoHLE) resguardarCorrupto(ruta string) string {
-	return e.resguardarCorruptoCon(ruta, os.Link)
+	enlazar := e.enlazarRespaldo
+	if enlazar == nil {
+		enlazar = os.Link
+	}
+	return e.resguardarCorruptoCon(ruta, enlazar)
 }
 
 // resguardarCorruptoCon es resguardarCorrupto con el enlazado inyectable

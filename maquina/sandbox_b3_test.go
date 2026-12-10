@@ -227,6 +227,50 @@ func TestSandboxReintentaRespaldoAlLiberarHueco(t *testing.T) {
 	}
 }
 
+// TestSandboxDetalleRemoveTrasRespaldo (condición 2ª ronda B4): si el
+// Remove posterior a un Link bueno falla DURANTE la carga, el detalle
+// queda anexado en ErrorSandbox (con respaldo) y llega al Diag, sin
+// perder ni la copia ni el mensaje de corrupto. El enlazador inyectado
+// simula el fallo: tras enlazar de verdad, sustituye la ruta por un
+// directorio no vacío para que el Remove real falle.
+func TestSandboxDetalleRemoveTrasRespaldo(t *testing.T) {
+	raiz := sandboxTemporal(t)
+	const appID = "com.nucleo.contador"
+	ruta := escribirPrefsCrudas(t, raiz, appID, "basura-original")
+
+	m := cargarContador(t, raiz, appID)
+	m.HLE.enlazarRespaldo = func(origen, destino string) error {
+		if err := os.Link(origen, destino); err != nil {
+			return err
+		}
+		if err := os.Remove(origen); err != nil {
+			return err
+		}
+		if err := os.Mkdir(origen, 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(origen, "hijo"), []byte("x"), 0o644)
+	}
+	bombearContador(t, m, func() bool { return textoContador(m) == "0" })
+
+	if raw, err := os.ReadFile(ruta + ".corrupto"); err != nil || string(raw) != "basura-original" {
+		t.Fatalf("respaldo tras Link bueno = %q err=%v", raw, err)
+	}
+	if !strings.Contains(m.HLE.ErrorSandbox, "copia en "+ruta+".corrupto") ||
+		!strings.Contains(m.HLE.ErrorSandbox, "retirar corrupto tras respaldar") {
+		t.Fatalf("ErrorSandbox perdió el detalle del Remove: %q", m.HLE.ErrorSandbox)
+	}
+	encontrado := false
+	for _, e := range m.Diag.Eventos() {
+		if e.Categoria == "sandbox" && strings.Contains(e.Mensaje, "retirar corrupto tras respaldar") {
+			encontrado = true
+		}
+	}
+	if !encontrado {
+		t.Fatalf("el Diag sandbox no recibió el detalle del Remove; ErrorSandbox=%q", m.HLE.ErrorSandbox)
+	}
+}
+
 // TestSandboxErrorDeRenameQuedaRegistrado: si el rename final falla, el
 // error no se traga: queda en ErrorSandbox y el valor sigue en memoria.
 func TestSandboxErrorDeRenameQuedaRegistrado(t *testing.T) {

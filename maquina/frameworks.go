@@ -115,6 +115,9 @@ type EstadoHLE struct {
 	// ErrorSandbox: último error de E/S del sandbox registrado y visible
 	// para el host (B3: ningún fallo de persistencia se traga en silencio).
 	ErrorSandbox string
+	// enlazarRespaldo inyecta el enlazado del respaldo de corruptos en
+	// tests (nil = os.Link). Sólo lo tocan los tests del sandbox.
+	enlazarRespaldo func(origen, destino string) error
 	// PantallaUIScreen: instancia singleton de UIScreen (0 = aún no creada).
 	PantallaUIScreen uint32
 	// OrientacionPantalla: "portrait" (defecto) o "landscape" (B3).

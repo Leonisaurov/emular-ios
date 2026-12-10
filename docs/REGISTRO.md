@@ -18560,6 +18560,14 @@
 - Salida: cherry-picks limpios; tests `ok`; CDP trama `567405AB997D13CF`, `ok:true`.
 - Estado: HECHO. Siguiente vía: A9 (tests discriminantes), B8, D9 en curso; C libre hasta C6.
 
+### 2026-12-10 20:42 — D9 integrada (spawn clasificado, condiciones aplicadas); D10 asignada
+- Objetivo: integrar D9 (mm3 puerta 1) cumpliendo las condiciones bloqueantes del crítico (env literal, re-ejecuciones, citas).
+- Hecho: env completo por corrida sin elipsis (incl. `IOS_AUTOGUIA_OBJETIVO="137,37"` y fuente REGISTRO de la constante), re-ejecuciones en serie (0,0)/(0,2) @20M con BXT idénticas del orquestador verificadas por grep (0 hits TELEPORT/ESCRIBE en los 7 logs; líneas BXT literales coincidentes en logs archivados). Cherry-pick `a14ff4c`+`ad50281` → `main` (`4f2699f`, `e10b4f6`); `COMPATIBILIDAD.md` anota el bloqueo en el spawn. Creada D10 (régimen IOS_RELOJ_MS=50 a horizontes largos) asignada a D.
+- Comando: `git cherry-pick a14ff4c ad50281`;
+  `grep -cE 'TELEPORT|ESCRIBE' ~/Develop/.tmp/d9mm3/*.log` (0 en los 7 citados).
+- Salida: cherry-pick limpio; grep 0×7 con BXT@20M idénticas entre (0,0) y (0,2).
+- Estado: HECHO. Siguiente vía: D10 en curso; A10/B8-fix/C6 en curso.
+
 ### 2026-12-10 20:35 — B6, A8, C4 y D8 integradas; A9/B7/C5/D9 en curso
 - Objetivo: integrar las entregas B6 (condiciones B5), A8 (discriminantes CBZ-IT + métrica VFP), C4 (gancho activo) y D8 (barrido Δv) con gates en destino.
 - Hecho: B6 (`83e61b6`..`825702e`) y A8 (`fbb8347`..`7e7a315`) cherry-pick limpios con gates verdes; C4 cherry-pick SOLO `7e0cb14`+`c27ce46` (saltando andamiajes `371ed01`/`53e8ca4`, confirmado limpio por el crítico) con arnés CDP re-ejecutado en destino idéntico (exactos 53,34 %, histograma, `subidasLote=30/1`, vistas padre/hijo exactas, `errores=[]`) y trama del IPA intacta; D8 (`5a3f506`, `ee34a93`) con coordenadas/distancias corregidas y vía diagonal abierta en `COMPATIBILIDAD.md`. Creadas C5 (semántica de hash en `presentarCuadro`), B7 (ciclo/removeSubview), A9 (RSB/TST/ADC) y D9 (mm3 puerta 1 natural), asignadas. WASM reconstruido desde el HEAD integrado y trama verificada.

@@ -400,7 +400,7 @@
       "prioridad": 3,
       "dependencias": ["D8-BARRIDO-CONTROL"],
       "criterios_aceptacion": ["trazas literales de posición/vector y de la estrategia (con ráfagas/dosificación si la tabla Δv la sugiere)", "transición natural verificada o bloqueo clasificado con evidencia", "env/binario exactos por corrida"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "D",
       "archivos": ["cmd/ipaejecutar/*", "docs/agents/D.md"],
       "commit_base": "da19a0a",
@@ -445,6 +445,19 @@
       "commit_base": "da19a0a",
       "evidencia": "A9: 314 no soportadas (vfp=123 ldr=93 blx=46 extender=18 vfp-pila=14 mul=10...)",
       "proxima_accion": "LDR a PC + extender con diferenciales"
+    },
+    {
+      "id": "D10-SPAWN-RELOJMS",
+      "objetivo": "Reproducir en el arnés el régimen histórico que sí movía la bola en mm3 (IOS_RELOJ_MS=50, horizontes de 300M–1.5B pasos) para salir del cuenco del spawn y, desde ahí, atacar la ventana ±12 de la puerta 1 solo con entrada legítima; o clasificar por qué ese régimen ya no reproduce",
+      "prioridad": 3,
+      "dependencias": ["D9-MM3-PUERTA1"],
+      "criterios_aceptacion": ["salida del spawn demostrada con trazas literales o bloqueo clasificado con la diferencia de régimen probada", "env/binario exactos por corrida (sha único)", "sin inyección (grep TELEPORT/ESCRIBE en logs citados)"],
+      "estado": "EN_CURSO",
+      "responsable": "D",
+      "archivos": ["cmd/ipaejecutar/*", "docs/agents/D.md"],
+      "commit_base": "da19a0a",
+      "evidencia": "D9: Δv=0 en spawn a reloj por cuadros (re-ejecutado); histórico D1 con RELOJ_MS=50 llegó a 74,2 de puerta (REGISTRO:17072-17074)",
+      "proxima_accion": "Reproducir IOS_RELOJ_MS=50 a horizonte largo y medir la salida del spawn"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

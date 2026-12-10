@@ -2016,7 +2016,9 @@ func (m *Maquina) Instantanea() Instantanea {
 				Oculto: b.Oculto,
 				Accion: b.Accion,
 			}
-			if b.Titulo != 0 {
+			if b.TituloTexto != "" {
+				v.Titulo = b.TituloTexto
+			} else if b.Titulo != 0 {
 				v.Titulo = m.leerCadena(b.Titulo)
 			}
 			pad.BotonesUI = append(pad.BotonesUI, v)

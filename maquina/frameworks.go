@@ -135,6 +135,14 @@ type EstadoHLE struct {
 	// Botones UIKit modelados: instancia -> rectángulo, visibilidad, título y
 	// target/action con los que se despacha un toque como hace UIControl.
 	Botones map[uint32]*BotonUI
+	// Vistas UIKit modeladas (UIWindow/UIView/UILabel y subclases propias):
+	// instancia -> clase, rectángulo, texto si es UILabel y jerarquía. Es la
+	// evidencia observable de que la app montó su interfaz con vistas reales
+	// del HLE, no con un decorado del host.
+	Vistas map[uint32]*VistaUI
+	// Ventana clave (`makeKeyAndVisible:`) y si se hizo visible.
+	Ventana        uint32
+	VentanaVisible bool
 	// UIAlertView modelada: delegado y títulos de sus botones (cancelar
 	// primero) para poder entregar alertView:clickedButtonAtIndex:.
 	Alerta *AlertaUI
@@ -188,7 +196,24 @@ type BotonUI struct {
 	Oculto            bool
 	Target            uint32
 	Accion            string
-	Titulo            uint32
+	Titulo            uint32 // NSString del título (`setTitle:forState:`)
+	TituloTexto       string // título ya resuelto (el puntero solo no basta para la vista)
+}
+
+// VistaUI es una UIView modelada por el HLE: UIWindow, UILabel o una vista
+// propia de la app. Guarda clase, rectángulo, texto (UILabel), visibilidad y
+// jerarquía (`addSubview:`) para que el arranque y los eventos sean
+// observables sin inventar valores: lo que no se modela no aparece aquí.
+type VistaUI struct {
+	Objeto    uint32     `json:"objeto"`
+	Clase     string     `json:"clase"`
+	Rect      [4]float32 `json:"rect"` // x, y, ancho, alto
+	Oculto    bool       `json:"oculto"`
+	Visible   bool       `json:"visible,omitempty"`
+	Texto     string     `json:"texto,omitempty"` // UILabel: texto de `setText:`
+	TextoPtr  uint32     `json:"-"`               // NSString pasado a `setText:` (getter `text`)
+	Padre     uint32     `json:"padre,omitempty"`
+	Subvistas []uint32   `json:"subvistas,omitempty"`
 }
 
 // AlertaUI es una UIAlertView sintética: su delegado recibe el clic de botón
@@ -200,6 +225,33 @@ type AlertaUI struct {
 	Mensaje  uint32   // puntero al mensaje ("Your Time…", "Try Again"…)
 	Titulos  []uint32 // punteros a las cadenas; el 0 es cancelButtonTitle
 	Visible  bool
+}
+
+// obtenerVista devuelve la VistaUI de una instancia, creándola con su clase
+// si el HLE aún no la conoce. La clase puede llegar vacía si el receptor era
+// un objeto sin clase registrada; se completa en la primera mención.
+func (e *EstadoHLE) obtenerVista(objeto uint32, clase string) *VistaUI {
+	if e.Vistas == nil {
+		e.Vistas = make(map[uint32]*VistaUI)
+	}
+	if v, ok := e.Vistas[objeto]; ok {
+		if v.Clase == "" {
+			v.Clase = clase
+		}
+		return v
+	}
+	v := &VistaUI{Objeto: objeto, Clase: clase}
+	e.Vistas[objeto] = v
+	return v
+}
+
+func containsUint32(lista []uint32, valor uint32) bool {
+	for _, v := range lista {
+		if v == valor {
+			return true
+		}
+	}
+	return false
 }
 
 // selectorValido indica si la cadena parece un selector de ObjC (texto
@@ -254,6 +306,7 @@ func nuevoEstadoHLE() EstadoHLE {
 		},
 		Llamadas:        make(map[string]int),
 		Botones:         make(map[uint32]*BotonUI),
+		Vistas:          make(map[uint32]*VistaUI),
 		Tags:            make(map[uint32]uint32),
 		triVistas:       make(map[claveTriangulo]uint32, 1024),
 		triSpans:        make(map[claveTriangulo][]uint32, 512),

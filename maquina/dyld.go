@@ -724,6 +724,13 @@ func (m *Maquina) Llamar(simbolo string) error {
 			objeto := m.HLE.SiguienteObj
 			m.HLE.SiguienteObj += 4
 			m.HLE.Instancias[objeto] = clase
+			if clase == "UIButton" {
+				// `[[UIButton alloc] initWithFrame:]` también es un botón
+				// despachable, no sólo `buttonWithType:`.
+				if _, ok := m.HLE.Botones[objeto]; !ok {
+					m.HLE.Botones[objeto] = &BotonUI{}
+				}
+			}
 			if m.HLE.Vista != "" && clase == m.HLE.Vista {
 				m.HLE.VistaObjeto = objeto
 			}
@@ -760,9 +767,68 @@ func (m *Maquina) Llamar(simbolo string) error {
 				boton.Accion = m.leerCadena(m.Registros.R[3])
 			}
 			m.Registros.R[0] = receptor
+		case "setText:":
+			// UILabel: el argumento es un NSString (sintético NSKE o
+			// constante {isa,flags,chars,len}); si no, una cadena C. Se
+			// guarda resuelto y el puntero para el getter `text`.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.TextoPtr = m.Registros.R[2]
+			if texto, ok := m.hleTextoNSString(m.Registros.R[2]); ok {
+				vista.Texto = texto
+			} else {
+				vista.Texto = m.leerCadena(m.Registros.R[2])
+			}
+			m.Registros.R[0] = receptor
+		case "text":
+			if vista, ok := m.HLE.Vistas[receptor]; ok {
+				m.Registros.R[0] = vista.TextoPtr
+			} else {
+				m.Registros.R[0] = 0
+			}
+		case "setTitle:forState:":
+			// UIButton: título NSString en r2; el estado (r3) no se
+			// modela por separado (un solo título observable).
+			if boton, ok := m.HLE.Botones[receptor]; ok {
+				boton.Titulo = m.Registros.R[2]
+				if texto, ok := m.hleTextoNSString(m.Registros.R[2]); ok {
+					boton.TituloTexto = texto
+				} else {
+					boton.TituloTexto = m.leerCadena(m.Registros.R[2])
+				}
+			}
+			m.Registros.R[0] = receptor
+		case "titleForState:":
+			if boton, ok := m.HLE.Botones[receptor]; ok {
+				m.Registros.R[0] = boton.Titulo
+			} else {
+				m.Registros.R[0] = 0
+			}
+		case "addSubview:":
+			// UIView: jerarquía real padre -> hijo, sin duplicados.
+			padre := m.HLE.obtenerVista(receptor, clase)
+			hijoDir := m.Registros.R[2]
+			claseHijo := m.HLE.Instancias[hijoDir]
+			if claseHijo == "" {
+				claseHijo = m.HLE.Clases[hijoDir]
+			}
+			hijo := m.HLE.obtenerVista(hijoDir, claseHijo)
+			hijo.Padre = receptor
+			if !containsUint32(padre.Subvistas, hijoDir) {
+				padre.Subvistas = append(padre.Subvistas, hijoDir)
+			}
+			m.Registros.R[0] = receptor
+		case "makeKeyAndVisible":
+			// UIWindow: esta instancia pasa a ser la ventana clave visible.
+			m.HLE.Ventana = receptor
+			m.HLE.VentanaVisible = true
+			m.HLE.obtenerVista(receptor, clase).Visible = true
+			m.Registros.R[0] = receptor
 		case "setHidden:":
 			if boton, ok := m.HLE.Botones[receptor]; ok {
 				boton.Oculto = m.Registros.R[2] != 0
+			}
+			if vista, ok := m.HLE.Vistas[receptor]; ok {
+				vista.Oculto = m.Registros.R[2] != 0
 			}
 			m.Registros.R[0] = receptor
 		case "setTag:":
@@ -844,6 +910,14 @@ func (m *Maquina) Llamar(simbolo string) error {
 					m.Registros.R[0] = dir
 					break
 				}
+				if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Rect != [4]float32{} {
+					m.Memoria.Escribir32(dir, math.Float32bits(vista.Rect[0]))
+					m.Memoria.Escribir32(dir+4, math.Float32bits(vista.Rect[1]))
+					m.Memoria.Escribir32(dir+8, math.Float32bits(vista.Rect[2]))
+					m.Memoria.Escribir32(dir+0xC, math.Float32bits(vista.Rect[3]))
+					m.Registros.R[0] = dir
+					break
+				}
 				ancho, alto := m.HLE.FrameAncho, m.HLE.FrameAlto
 				if ancho == 0 || alto == 0 {
 					ancho, alto = uint32(m.HLE.Ancho), uint32(m.HLE.Alto)
@@ -862,6 +936,11 @@ func (m *Maquina) Llamar(simbolo string) error {
 			altoBits := m.Memoria.Leer32(m.Registros.R[13] + 4)
 			ancho := math.Float32frombits(anchoBits)
 			alto := math.Float32frombits(altoBits)
+			if clase == "UIButton" {
+				if _, ok := m.HLE.Botones[receptor]; !ok {
+					m.HLE.Botones[receptor] = &BotonUI{}
+				}
+			}
 			if os.Getenv("IOS_DUMP_FRAME") != "" {
 				fmt.Fprintf(os.Stderr, "FRAME paso=%d sel=%s lr=0x%X receptor=0x%X clase=%q rect=(%v,%v %vx%v)\n",
 					m.Pasos, selector, m.Registros.R[14], receptor, clase,
@@ -878,12 +957,20 @@ func (m *Maquina) Llamar(simbolo string) error {
 				if finito32(x) && finito32(y) && ancho > 0 && ancho < 4096 && alto > 0 && alto < 4096 {
 					boton.X, boton.Y = x, y
 					boton.Ancho, boton.Alto = ancho, alto
+					m.HLE.obtenerVista(receptor, clase).Rect = [4]float32{x, y, ancho, alto}
 					m.Memoria.Escribir32(receptor+0x24, m.Registros.R[2])
 					m.Memoria.Escribir32(receptor+0x28, m.Registros.R[3])
 					m.Memoria.Escribir32(receptor+0x2C, math.Float32bits(ancho))
 					m.Memoria.Escribir32(receptor+0x30, math.Float32bits(alto))
 				}
 			} else if ancho > 0 && ancho < 4096 && alto > 0 && alto < 4096 {
+				// Rectángulo por vista (UIWindow/UILabel/UIView propias):
+				// observable en Vistas y en el getter `frame`/`bounds`.
+				x := math.Float32frombits(m.Registros.R[2])
+				y := math.Float32frombits(m.Registros.R[3])
+				if finito32(x) && finito32(y) {
+					m.HLE.obtenerVista(receptor, clase).Rect = [4]float32{x, y, ancho, alto}
+				}
 				m.HLE.FrameAncho, m.HLE.FrameAlto = uint32(ancho), uint32(alto)
 				m.Memoria.Escribir32(receptor+0x2C, uint32(ancho))
 				m.Memoria.Escribir32(receptor+0x30, uint32(alto))

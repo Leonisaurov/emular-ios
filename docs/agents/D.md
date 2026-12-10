@@ -998,3 +998,86 @@ sin-proveedor: ___strcat_chk
 sin-proveedor: ___strncat_chk
 sin-proveedor: _fabsf
 sin-proveedor: dyld_stub_binder
+
+## Entrega D3-EJECUTAR-MANIC2 (2026-12-10) — manic2free ejecuta y renderiza
+
+Clasificación: **Cargable ✓ · Inicializa ✓ · Renderiza ✓ · Interactiva parcial**
+(sin demostrar movimiento de bola con entrada real en esta entrega).
+Sin defecto HLE nuevo que corregir; sin tocar código en esta tarea.
+CDP no usado (arnés nativo solamente, según el encargo).
+
+### Comandos literales (workdir = este worktree; IPA solo lectura)
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go build -o /data/home/Develop/.tmp/d3manic/ipaejecutar ./cmd/ipaejecutar
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M /data/home/Develop/.tmp/d3manic/ipaejecutar /data/home/Develop/Emular/IOS/web/ipa-ref/manic2free.ipa 20000000
+env IOS_RELOJ=1 IOS_WELCOME=1 IOS_VFP_DOUBLE=1 IOS_DUMP_PNG=/data/home/Develop/.tmp/d3manic/manic-canon.png tcr -c 3 -m 2G -H 1536M -s 1G -r 512M /data/home/Develop/.tmp/d3manic/ipaejecutar /data/home/Develop/Emular/IOS/web/ipa-ref/manic2free.ipa 20000000
+env IOS_RELOJ=1 IOS_WELCOME=1 IOS_VFP_DOUBLE=1 IOS_TOUCH=300,100 tcr -c 3 -m 2G -H 1536M -s 1G -r 512M /data/home/Develop/.tmp/d3manic/ipaejecutar /data/home/Develop/Emular/IOS/web/ipa-ref/manic2free.ipa 20000000
+env IOS_RELOJ=1 IOS_WELCOME=1 IOS_VFP_DOUBLE=1 tcr -c 3 -m 2G -H 1536M -s 1G -r 512M /data/home/Develop/.tmp/d3manic/ipaejecutar /data/home/Develop/Emular/IOS/web/ipa-ref/manic2free-204.ipa 20000000
+```
+
+### Salidas literales esenciales
+
+- Cabecera (todas las corridas de manic2free):
+  `bundle=marble3free arquitectura=armv7 entrada=0x471C memoria=68443856 simbolos=3355 resueltas=214/214 dependencias=11 punteros=187`
+- Sin flags de perfil, 100M pasos: `resultado=en-ejecucion`,
+  `framebuffer pixeles=0 trama=0x4F2D9F141EEDA325` (idéntica a 20M);
+  PNG volcado 358×247 con **1 solo color** (`00000000`, 88426 píxeles).
+  El bucle sí avanza: `_glDrawElements` 6572 (20M) → 59023 (100M),
+  `_objc_msgSend` 66838 → 80823. Primer bloqueo = estado howtoplay de
+  instalación limpia: con `showed_welcome=0` la app muestra las instrucciones
+  y `stepSimulation` recibe dt=0 (`maquina/dyld.go:26-29`); no es un defecto
+  HLE — es interacción pendiente (descartar la bienvenida), igual que en
+  dispositivo sin tocar.
+- Con perfil canónico del proyecto (`IOS_RELOJ=1 IOS_WELCOME=1 IOS_VFP_DOUBLE=1`,
+  el mismo de las corridas históricas en `docs/REGISTRO.md:7401`), 20M pasos:
+  `PNG ... 358x247`, `framebuffer pixeles=25559 trama=0x7463702723C1DAB5`,
+  `HUD widgets=22 render_point=0 fontprint=66 cargando=1 progreso=61 init=1 dibujos2D=1361`,
+  `JPEG nativo=15 fallo=0`; PNG con **8710 colores distintos**.
+  PC final en física Bullet: `pasos=19999999 pc=0x00063428 ... simbolo=__ZNK11btTransform8invXformERK9btVector3 ... resultado=en-ejecucion`.
+  Textos dibujados: `"Accel:"`, `"Manic Marble 3 Free - v1.3"`.
+- Con toque (`IOS_TOUCH=300,100`): `framebuffer pixeles=25564 trama=0x32882F5F058ACC8E`
+  (trama distinta) y aparece el texto `"Accel:---"`: el evento táctil llega
+  (`touchesEnded:`) y el HUD responde, pero el movimiento de la bola con
+  entrada real no quedó demostrado en esta entrega (el registro histórico
+  `docs/REGISTRO.md:2383-2391` ya midió que el toque no desplaza la bola;
+  mueve el vector de aceleración).
+- Control mm3freeipad con el mismo arnés: `framebuffer pixeles=57941 trama=0xAAC203B22ECEFCC1`, 257 colores — el rasterizador general está sano; el `pixeles=0` de manic2 sin flags es de estado de la app, no del GL.
+
+### Primeras llamadas HLE (distintas de mm3, del mapa `llamadas` del arnés)
+
+110 símbolos distintos despachados en manic2free (102 en mm3). Solo en
+manic2free: `_CGAffineTransformMakeRotation`, `___error`, `_acosf`, `_atan2f`,
+`_glColorPointer`, `_glDeleteFramebuffersOES`, `_glDeleteRenderbuffersOES`,
+`_glDrawElements`, `_memchr`, `_vsprintf`. Arranque: `_UIApplicationMain:1`,
+`__Unwind_SjLj_Register:4653` (unwind SjLj de esta build A32),
+`___cxa_guard_acquire:38`, OpenAL (`_alGenSources:1`, `_alSourcePlay:1`).
+Ningún símbolo nuevo quedó sin proveedor en ejecución (214/214); no hubo
+que tratar ninguno «uno a uno» ni sustituir éxito silencioso alguno.
+
+### Comparación con manic2free-204 (mismo entorno canónico, 20M)
+
+`bundle=marble3free … entrada=0x21D4 … simbolos=4 resueltas=219/225`,
+`framebuffer pixeles=0 trama=0x4F2D9F141EEDA325`, `resultado=en-ejecucion`
+sin renderizar. Con datos: **manic2free (armv7) es mejor candidato** que el
+204 (armv6, symtab recortado, 6 imports sin proveedor); no hay que insistir
+en el 204 para esta línea.
+
+### Propuesta de texto para COMPATIBILIDAD.md (integra el orquestador en main)
+
+| IPA | Slice | Carga | Inicializa | Renderiza | Interactúa | Notas |
+| --- | --- | --- | --- | --- | --- | --- |
+| `manic2free.ipa` (marble3free, 2.653.904 B) | fat armv6+armv7 → armv7, entry LC_UNIXTHREAD 0x471C | ✓ 214/214 resueltas | ✓ UIKit/OpenAL/SIO2, sin errores en 100M pasos | ✓ 25559 píxeles, 8710 colores, HUD 22 widgets (perfil bienvenida vista) | Parcial: toque llega (`Accel:---`), bola sin demostrar | Sin flags se queda en howtoplay (dt=0) por diseño; 0 imports sin proveedor por prefijo (D2) |
+| `manic2free-204.ipa` | thin armv6, entry 0x21D4 | ✓ 219/225 | ✓ bucle vivo | ✗ pixeles=0 con el mismo perfil | — | 6 sin proveedor; peor candidato que manic2free |
+
+### Gate y siguiente acción
+
+Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
+→ `ok nucleo/loader 0.006s` / `ok nucleo/maquina 0.037s` (2026-12-10).
+Sin cambios de código en D3 (solo este handoff); logs en
+`~/Develop/.tmp/d3manic/{run20m,run100m,runcanonical,runtouch,run204}.log` y
+PNGs `manic-canon.png`/`manic20m.png`/`mm3control.png`.
+
+Siguiente acción concreta: demostrar entrada real en manic2free vía vector
+de aceleración del arnés/UI (no toque), con sonda de posición/velocidad de la
+bola en el nivel ya renderizado, para cerrar «Interactiva» como en mm3.

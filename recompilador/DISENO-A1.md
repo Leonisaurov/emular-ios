@@ -195,10 +195,13 @@ banderas salvo MOVW/MOVT que el intérprete no toca; ADC suma el carry de
 entrada y TST nunca escribe destino, como el intérprete), B/BL directos,
 BLX inmediato, BX LR, SVC como frontera, LDR/STR de un registro
 (palabra/byte/media, con signo en cargas, offset inmediato ±, writeback,
-post-indexado y offset por registro), LDM/STM/PUSH/POP (todos los modos,
+post-indexado y offset por registro; LDR palabra a PC con interworking por
+el bit 0 como LDM-PC, A10 —las cargas a PC no-palabra siguen fuera: el
+intérprete solo salta en LDR palabra—), LDM/STM/PUSH/POP (todos los modos,
 writeback con la base en la lista incluido el quirk anticipado del
-intérprete, y PC en lista con interworking) y CBZ/CBNZ (A6, familia
-dominante del desglose: 211/735). Todo lo demás (LDRD/STRD, multiplicación,
+intérprete, y PC en lista con interworking), CBZ/CBNZ (A6, familia
+dominante del desglose: 211/735) y la familia extender UXTB/SXTB/UXTH/SXTH
+con acumulativos (A10). Todo lo demás (LDRD/STRD, multiplicación,
 VFP/NEON…): `IROpNoSoportada` (descubierto, no ejecutado).
 
 Estado tras A6 (misma ventana determinista de 10M, predicado propio,
@@ -216,16 +219,16 @@ ponderada 73,81 % (visitas 7381486; +568 sobre A6), bloques compilables
 caliente 27 en 5 bloques (sin cambio: MOVW no está en la cadena de
 arranque). Sin afirmar velocidad.
 
-Estado tras A9 (RSB/TST/ADC en la IR; misma ventana/predicado):
-ponderada 87,57 % (visitas 8757377), bloques compilables 1787/1992, no
-soportadas 314 (vfp 123, ldr 93, blx 46, extender 18, vfp-pila 14…),
-pasosIR caliente 27 en 5 bloques (sin cambio: la cadena de arranque para
-en el mismo sitio). La decisión VFP sigue C con métrica (§7: 0,12 % de
-visitas frente al umbral del 5 %, invariante en A9).
+Estado tras A10 (LDR-PC y extender en la IR; misma ventana/predicado):
+ponderada 91,27 % (visitas 9127136), bloques compilables 1895/1992, no
+soportadas 203 (vfp 123, blx 46, vfp-pila 14, mul 10, tbb 4…), pasosIR
+caliente 27 en 5 bloques (la cadena de arranque ahora para por
+sin-bloque, no por no-soportada). La decisión VFP sigue C con métrica
+(§7: 0,12 % de visitas frente al umbral del 5 %, invariante en A10).
 
-Siguiente acción concreta: LDR a PC (93 no soportadas, la mayoría por
-`escribirPC`) con interworking por el bit 0 como LDM-PC, y extender
-(18, trivial); la decisión VFP se reabre solo con una ventana de gameplay
+Siguiente acción concreta: BLX por registro (46; destino dinámico como
+BXLR pero enlazando LR, mismo patrón interworking) y MUL/MLA (12,
+triviales); la decisión VFP se reabre solo con una ventana de gameplay
 del frente D que supere el 5 %. Solo tras eso plantear el backend WASM
 sobre la IR y medir pasos/s frente al intérprete en igualdad de
 condiciones.

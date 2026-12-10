@@ -179,7 +179,7 @@
       "prioridad": 3,
       "dependencias": ["A3-VENTANA-LARGA"],
       "criterios_aceptacion": ["IR de memoria con diferenciales de estado completo+memoria en verde", "re-perfil 10M determinista con pasosIR efectivos y nuevo % ponderado", "sin velocidad afirmada sin A/B equivalente; nada enchufado por defecto"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/*"],
       "commit_base": "da19a0a",
@@ -211,6 +211,19 @@
       "commit_base": "da19a0a",
       "evidencia": "crítico B3 APROBAR: condiciones no bloqueantes (a)(b)(c) para B4; contrato InstantaneaVistas determinista ya integrado",
       "proxima_accion": "Tests (a)(b) + decisión (c); pintura tras el gancho de C2"
+    },
+    {
+      "id": "A5-IR-PILA-Y-ENCHUFE",
+      "objetivo": "Ampliar la IR a pila (PUSH/POP/LDM/STM) con diferenciales y cerrar las condiciones previas a enchufar del crítico A4: test mid-IT con snapshot real + contrato DISENO §5 corregido, diferenciales de memoria Rn==Rd/LDRSB-SH/literal Thumb/offset-reg con desplazamiento, aserción de memoria intacta en frontera fuera-de-rango; decisión sobre la API pública sin cotas",
+      "prioridad": 3,
+      "dependencias": ["A4-IR-MEMORIA"],
+      "criterios_aceptacion": ["PUSH/POP/LDM/STM con diferenciales ejecutados vs intérprete (estado+memoria)", "condiciones (a)(b)(c) del crítico A4 cerradas con tests o decisión documentada verificable", "re-perfil 10M determinista; sin A/B de velocidad hasta enchufar con equivalencia"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/*"],
+      "commit_base": "da19a0a",
+      "evidencia": "A4: 71,65 % ponderada (predicado propio), compilables 1186/1992, pasosIR=11; condiciones pre-enchufado anotadas (DISENO §5, API pública)",
+      "proxima_accion": "PUSH/POP/LDM/STM + cerrar condiciones (a)(b)(c) antes de pensar en enchufar"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

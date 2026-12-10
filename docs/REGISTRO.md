@@ -18489,6 +18489,15 @@
 - Salida: 6 paquetes `ok`; engine `ok:true`; web-check trama `567405AB997D13CF`, `ok:true`.
 - Estado: HECHO. Siguiente vía: B4 (tests previos + plan de raster con C2); A4/C2/D5 en curso.
 
+### 2026-12-10 20:14 — A4 integrada inerte (71,65 % ponderada propia, verificada en destino); A5 asignada
+- Objetivo: integrar A4 (IR de memoria + lógicas) con las condiciones del crítico (todas previas a enchufar, ninguna bloqueante para lo inerte).
+- Hecho: cherry-pick `34d100f`..`b4de4cf` → `main` (`912ab26`..`a3754c3`); gate verde en `main` y perfil de 10M re-ejecutado en destino con cifras idénticas (71,65 %, 1186/1992 compilables, 1129 no soportadas). Anotadas para A5 las condiciones (a) snapshot real mid-IT + DISENO §5, (b) huecos diferenciales de memoria, (c) API pública sin cotas — antes de cualquier enchufado.
+- Comando: `git cherry-pick 34d100f 598a597 1fd9fba 55a4022 b4de4cf`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./recompilador/perfil /data/home/Develop/Emular/IOS/web/ipa-ref/mm3freeipad.ipa 10000000`.
+- Salida: cherry-pick limpio; tests `ok`; destino `COBERTURA ponderada=71.65%`, `BLOQUES totales=1992 compilables=1186 instrucciones=8447 soportadas=7318 nosoportadas=1129`.
+- Estado: HECHO. Siguiente vía: A5 (PUSH/POP/LDM/STM + condiciones pre-enchufado); B4/C2/D5 en curso. Sin afirmar velocidad en ningún paso.
+
 ### 2026-12-10 20:08 — A3 integrada (ventana 10M verificada en destino); D4 devuelta por crítica
 - Objetivo: integrar A3 cumpliendo las condiciones (cherry-pick limpio + re-ejecución en destino) y tramitar el veredicto D4.
 - Hecho: A3 cherry-pick `45646f5`..`0d6766b` → `main` (`c8463f8`..`0de4451`) sin conflictos pese a la divergencia de base señalada; gate verde y perfil de 10M re-ejecutado en `main` con salida idéntica a la del worktree (10000000 pasos, 8382 PCs, 4,57 %, 520/1992, `pcFinal=0x62A24`; solo varían TIEMPO). Causa raíz del corte a 417: no re-comprobar `Terminada()` tras `AtenderFlujoEventos()` (patrón del arnés), ya corregido en el instrumento sin inyectar entrada. A4 (IR a memoria) asignada a A. D4 **rechazada** por su crítico (sin presupuesto para capturar `BXT` en paralelo y «refutada» por «no demostrada»): confirmadas la entrega con receptor 0 en y/z (781130) y las citas de `dyld.go`; devuelta a D con re-ejecuciones en serie y suavizado del lenguaje.

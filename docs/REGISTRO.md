@@ -18325,3 +18325,30 @@
 - Comando: `gh repo view Leonisaurov/emular-ios --json nameWithOwner,visibility,url,defaultBranchRef,description`
 - Salida: `{"defaultBranchRef":{"name":"main"},"description":"Emulador de iOS en Go -> WebAssembly (ARMv7 A32+Thumb, enfoque HLE), escrito desde cero","nameWithOwner":"Leonisaurov/emular-ios","url":"https://github.com/Leonisaurov/emular-ios","visibility":"PUBLIC"}`.
 - Estado: HECHO. Upstream público: https://github.com/Leonisaurov/emular-ios (solo `main`).
+
+### 2026-12-10 19:32 — Auditoría de derechos: ningún recurso de terceros en el historial ni en el remoto
+- Objetivo: asegurar que ningún recurso sin permiso de distribución (IPA del
+  juego, assets, fuentes, audio) esté en commits anteriores o en el upstream
+  público recién creado.
+- Hecho 1 (árbol actual): `git ls-files` = 202 rutas; únicos binarios:
+  `testdata/bin/demo_dyld.{bin,ipa}` y `web/bin/demo_dyld.{bin,ipa}`
+  (636 B/492 B, generados por `cmd/genbin`, código propio según su cabecera)
+  y `web/sonda.wasm` (build propio, versionado a propósito). Sin png/jpg,
+  audio ni fuentes.
+- Hecho 2 (historial completo): 205 rutas únicas en todos los commits; los
+  únicos `.ipa` que han existido son las dos demos propias. Sin `Payload/`,
+  sin `ipa-ref/`, sin `.app/`. Blobs mayores (todo el historial): versiones
+  de `web/sonda.wasm` (~6,8 MB, propias), `docs/REGISTRO.md` (~1,2 MB) y un
+  binario propio histórico `ipaejecutar` (4,8 MB; añadido en `968a4d4`,
+  retirado e ignorado en `98ffb85`); el resto es fuente propia.
+- Hecho 3 (remoto): `gh api .../branches` devuelve solo `main`; el árbol
+  publicado (`git/trees/main?recursive=1`, 202 blobs) coincide exactamente
+  con `git ls-files` local (diff vacío tras ordenar).
+- Comando: `git log --all --name-only --pretty=format: | sort -u`;
+  `git rev-list --objects --all | git cat-file --batch-check=...`;
+  `gh api repos/Leonisaurov/emular-ios/git/trees/main?recursive=1`.
+- Salida: véanse los conteos y blobs citados arriba; ningún blob ni ruta de
+  terceros en ninguna de las tres auditorías.
+- Estado: HECHO. Nada de terceros ha ido en commits ni está en el remoto;
+  solo quedan artefactos propios versionados (wasm y demos) y, en el
+  historial empaquetado, el binario propio retirado `ipaejecutar`.

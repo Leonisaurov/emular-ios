@@ -431,3 +431,20 @@
   - Siguiente tarea concreta: LDR a PC (93 no soportadas, interworking
     por bit 0 como LDM-PC) y extender (18) con diferenciales; VFP solo si
     una ventana de gameplay del frente D supera el 5 % de visitas.
+  - Condición del crítico A9 (solo tests; cero cambios en producción):
+    tres casos nuevos en `bloques_test.go` —ADC sin S terminado
+    inmediatamente con CPSR centinela 0xF0000000, TST terminado tras la
+    instrucción con centinela 0xDEADBEEF en Rd, RSBS A32 aislado con
+    préstamo (C) y overflow (V) sin ADCS posterior— y evidencia de
+    mutantes en copia desechable (`~/Develop/.tmp/mut-a9`, borrada tras
+    usarla): MUT2 (ADC siempre banderas) →
+    `bloques_test.go:1544: ADC sin S: CPSR IR=0x00000000 intérprete=0xF0000000` FAIL;
+    MUT3 (TST escribe Rd) →
+    `bloques_test.go:1573: TST sin escritura: R[0] IR=0x00000000 intérprete=0xDEADBEEF` FAIL;
+    mutante RSB sin banderas →
+    `RSBS aislado prestamo: CPSR IR=0x00000000 intérprete=0x80000000` y
+    `overflow: CPSR IR=0x00000000 intérprete=0x90000000` FAIL. En el
+    worktree real el gate queda verde (ver abajo). Nota de codificación
+    verificada con el desensamblador del proyecto: en ADC el carry de
+    entrada se suma también sin S (r0=14, no 13) y en RSBS el minuendo
+    es Rm/el inmediato (overflow con Rm=0x7FFFFFFF, Rn=0xFFFFFFFF).

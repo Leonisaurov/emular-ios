@@ -1518,6 +1518,107 @@ func TestBloquesRsbAdcThumbDiferencial(t *testing.T) {
 	}
 }
 
+// TestBloquesAdcSinSNoTocaBanderas mata el mutante MUT2 (actualizar
+// banderas también en ADC sin S): el programa termina inmediatamente
+// tras el ADC con un CPSR centinela 0xF0000000 que no debe cambiar.
+func TestBloquesAdcSinSNoTocaBanderas(t *testing.T) {
+	programa := []uint32{0xE0A10002, 0xE12FFF1E} // adc r0,r1,r2 (sin S); bx lr
+	memoria := core.NuevaMemoriaPlana(0x100, nil)
+	for i, p := range programa {
+		memoria.Escribir32(uint32(i)*4, p)
+	}
+	bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0}, 4096)
+	if err != nil {
+		t.Fatalf("DescubrirBloques: %v", err)
+	}
+	nuevo := func() *core.Registros {
+		return &core.Registros{R: [16]uint32{0: 0x1111, 1: 3, 2: 10, 14: 0x1000}, CPSR: 0xF0000000}
+	}
+	regInterp := nuevo()
+	correrHastaCentinelaA32(t, cpu.NuevoInterpretador(regInterp, memoria, nil), 0x1000)
+	regIR := nuevo()
+	fr := EjecutarIR(regIR, memoria, bloques, ClaveBloque{Dir: 0}, 100)
+	if fr.Motivo != FronteraSinBloque {
+		t.Fatalf("frontera IR = %+v", fr)
+	}
+	compararEstado(t, "ADC sin S", regIR, regInterp)
+	if regIR.CPSR != 0xF0000000 || regIR.R[0] != 14 {
+		t.Fatalf("CPSR=0x%08X r0=0x%X, esperado CPSR centinela intacto y r0=14 (3+10+carry)", regIR.CPSR, regIR.R[0])
+	}
+}
+
+// TestBloquesTstNoEscribeDestino mata el mutante MUT3 (TST escribe Rd):
+// el programa termina tras el TST con centinela 0xDEADBEEF en Rd (el
+// campo Rd del decodificador para TST), que debe quedar intacto.
+func TestBloquesTstNoEscribeDestino(t *testing.T) {
+	programa := []uint32{0xE31100F0, 0xE12FFF1E} // tst r1,#0xF0; bx lr
+	memoria := core.NuevaMemoriaPlana(0x100, nil)
+	for i, p := range programa {
+		memoria.Escribir32(uint32(i)*4, p)
+	}
+	bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0}, 4096)
+	if err != nil {
+		t.Fatalf("DescubrirBloques: %v", err)
+	}
+	nuevo := func() *core.Registros {
+		return &core.Registros{R: [16]uint32{0: 0xDEADBEEF, 1: 3, 14: 0x1000}, CPSR: cpu.FlagC}
+	}
+	regInterp := nuevo()
+	correrHastaCentinelaA32(t, cpu.NuevoInterpretador(regInterp, memoria, nil), 0x1000)
+	regIR := nuevo()
+	fr := EjecutarIR(regIR, memoria, bloques, ClaveBloque{Dir: 0}, 100)
+	if fr.Motivo != FronteraSinBloque {
+		t.Fatalf("frontera IR = %+v", fr)
+	}
+	compararEstado(t, "TST sin escritura", regIR, regInterp)
+	if regIR.R[0] != 0xDEADBEEF {
+		t.Fatalf("r0=0x%08X, centinela Rd tocado (MUT3)", regIR.R[0])
+	}
+	if regIR.CPSR != cpu.FlagZ|cpu.FlagC {
+		t.Fatalf("CPSR=0x%08X, esperado Z|C (3&0xF0=0, carry del shifter intacto)", regIR.CPSR)
+	}
+}
+
+// TestBloquesRsbsA32Aislado fija las banderas de RSBS en A32 sin ningún
+// ADCS posterior que las enmascare: préstamo (C=0) y overflow (V=1).
+func TestBloquesRsbsA32Aislado(t *testing.T) {
+	for _, caso := range []struct {
+		nombre     string
+		programa   []uint32
+		r1, r2     uint32
+		esperaR0   uint32
+		esperaCPSR uint32
+	}{
+		{"prestamo", []uint32{0xE2710002, 0xE12FFF1E}, 5, 0, 0xFFFFFFFD, cpu.FlagN},
+		{"overflow", []uint32{0xE0720001, 0xE12FFF1E}, 0x7FFFFFFF, 0xFFFFFFFF, 0x80000000, cpu.FlagN | cpu.FlagV},
+	} {
+		t.Run(caso.nombre, func(t *testing.T) {
+			memoria := core.NuevaMemoriaPlana(0x100, nil)
+			for i, p := range caso.programa {
+				memoria.Escribir32(uint32(i)*4, p)
+			}
+			bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0}, 4096)
+			if err != nil {
+				t.Fatalf("DescubrirBloques: %v", err)
+			}
+			nuevo := func() *core.Registros {
+				return &core.Registros{R: [16]uint32{1: caso.r1, 2: caso.r2, 14: 0x1000}}
+			}
+			regInterp := nuevo()
+			correrHastaCentinelaA32(t, cpu.NuevoInterpretador(regInterp, memoria, nil), 0x1000)
+			regIR := nuevo()
+			fr := EjecutarIR(regIR, memoria, bloques, ClaveBloque{Dir: 0}, 100)
+			if fr.Motivo != FronteraSinBloque {
+				t.Fatalf("frontera IR = %+v", fr)
+			}
+			compararEstado(t, "RSBS aislado "+caso.nombre, regIR, regInterp)
+			if regIR.R[0] != caso.esperaR0 || regIR.CPSR != caso.esperaCPSR {
+				t.Fatalf("r0=0x%08X CPSR=0x%08X, esperado %08X/0x%08X", regIR.R[0], regIR.CPSR, caso.esperaR0, caso.esperaCPSR)
+			}
+		})
+	}
+}
+
 func clavesDe(bloques map[ClaveBloque]*Bloque) []ClaveBloque {
 	out := make([]ClaveBloque, 0, len(bloques))
 	for k := range bloques {

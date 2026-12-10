@@ -829,6 +829,7 @@ func ejecutarVentanaEngine(datos []byte, canvas js.Value) map[string]interface{}
 			"render por chunk = Paso + SincronizarTrama, sin finish() de WebGL por chunk; " +
 			"captura: ultimo frame presentado por chunk con avance de contador (1 captura/chunk si Cuadros avanzo; frames intermedios no capturados); " +
 			"WebGL: PresentarLote explicito y LeerPixeles cronometrados aparte del render (el readback incluye el Sincronizar/finish interno de LeerPixeles + readPixels + copia); " +
+			"C12: readback por captura y por chunk nominal separados; sin finish por chunk separado en este modo (el unico finish va dentro del readback de las capturas y no se aisla de readPixels+copia, asi que no se publica un total con-finish tipo IPA; la suma render+PresentarLote+readback va explicita y aparte como msTotalPresentacionMasReadback); " +
 			"comparativa por captura a igualdad de chunk y de pasos (exactos, histograma y hash por captura); sin afirmacion de ventaja sin GPU real.",
 	}
 	// --- Corrida A: software (defecto) ---
@@ -925,11 +926,23 @@ func ejecutarVentanaEngine(datos []byte, canvas js.Value) map[string]interface{}
 	ponerTiemposChunk(gl, tiemposB)
 	if total, ok := gl["msTotal"].(float64); ok {
 		gl["msRenderTotal"] = total
+		// C12: totales sin/con finish sin mezclar. El render de
+		// chunk no incluye finish por chunk (sin finish); el único
+		// finish de este modo va dentro del readback de las
+		// capturas y no se aísla de readPixels+copia, así que no
+		// hay un total con-finish tipo IPA (C7/C8): la suma
+		// explícita render+PresentarLote+readback se publica
+		// aparte y declarada como tal.
+		gl["msRenderSinFinishTotal"] = total
+		gl["msTotalPresentacionMasReadback"] = redondear(total + presentarMs + readbackMs)
 	}
 	gl["presentarLoteMsTotal"] = redondear(presentarMs)
 	gl["readbackMsTotal"] = redondear(readbackMs)
 	if len(capsGL) > 0 {
 		gl["readbackMsPorCaptura"] = redondear(readbackMs / float64(len(capsGL)))
+	}
+	if len(tiemposB) > 0 {
+		gl["readbackMsPorChunkNominal"] = redondear(readbackMs / float64(len(tiemposB)))
 	}
 	resultados["webgl2"] = gl
 
@@ -972,8 +985,17 @@ func ejecutarVentanaEngine(datos []byte, canvas js.Value) map[string]interface{}
 	if total, ok := gl["msRenderTotal"].(float64); ok {
 		costes["renderWebGLMsTotal"] = total
 	}
+	if total, ok := gl["msRenderSinFinishTotal"].(float64); ok {
+		costes["renderWebGLSinFinishMsTotal"] = total
+	}
+	if total, ok := gl["msTotalPresentacionMasReadback"].(float64); ok {
+		costes["presentacionMasReadbackWebGLMsTotal"] = total
+	}
 	if len(capsGL) > 0 {
 		costes["readbackWebGLMsPorCaptura"] = redondear(readbackMs / float64(len(capsGL)))
+	}
+	if len(tiemposB) > 0 {
+		costes["readbackWebGLMsPorChunkNominal"] = redondear(readbackMs / float64(len(tiemposB)))
 	}
 	resultados["engine"] = map[string]interface{}{
 		"seleccion":              "UsarBackendEnSesion opt-in (C9) solo en la corrida WebGL del arnés; defecto software intacto, sin llamante nuevo en producto",

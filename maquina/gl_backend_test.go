@@ -85,9 +85,10 @@ func TestBackendSoftwareTexturizadoEquivaleAlDirecto(t *testing.T) {
 	mismosBuffers(t, directo, adaptado)
 }
 
-// TestInstantaneaGLCapturaYCopia: la instantánea refleja el estado
-// rasterizable en el momento de la captura y no cambia cuando el
-// frontend muta el estado después (es una copia por valor).
+// TestInstantaneaGLCapturaYCopia: los escalares de la instantánea
+// reflejan el estado en el momento de la captura y no cambian cuando el
+// frontend muta el estado después (copia por valor). La textura es la
+// excepción documentada: ver TestInstantaneaGLDatosTexturaCompartidos.
 func TestInstantaneaGLCapturaYCopia(t *testing.T) {
 	e := estadoParaBackend()
 	e.BlendActivo, e.BlendSrc, e.BlendDst = true, 0x302, 0x303
@@ -112,6 +113,190 @@ func TestInstantaneaGLCapturaYCopia(t *testing.T) {
 	if inst2 := e.instantaneaGL(); inst2.ConProfundidad {
 		t.Fatalf("sin buffer de profundidad la instantánea debe decir ConProfundidad=false")
 	}
+}
+
+// TestInstantaneaGLDatosTexturaCompartidos documenta el aliasing conocido
+// del contrato síncrono (corrección C1, crítica modo B): DatosTextura
+// comparte el array subyacente con EstadoHLE.Texturas[id], así que mutar
+// la textura tras capturar cambia la instantánea ya construida. La copia
+// de bytes en cada captura se descartó porque costaría O(tamaño de
+// textura) por primitiva en la ruta caliente; el frontend actual consume
+// la instantánea en el mismo stack, antes de mutar nada. Si en el futuro
+// se copia al capturar, este test debe invertirse deliberadamente.
+func TestInstantaneaGLDatosTexturaCompartidos(t *testing.T) {
+	e := estadoParaBackend()
+	e.Texturas[7] = []byte{10, 20, 30, 255}
+	e.TexturaAncho[7], e.TexturaAlto[7] = 1, 1
+	e.TexturaActiva = 7
+
+	inst := e.instantaneaGL()
+	e.Texturas[7][0] = 99
+	if inst.DatosTextura[0] != 99 {
+		t.Fatalf("aliasing esperado y documentado: inst.DatosTextura[0]=%d, "+
+			"esperado 99 (comparte array con EstadoHLE); si se copia al capturar, invertir este test", inst.DatosTextura[0])
+	}
+}
+
+// TestBackendSoftwarePuntoEquivaleAlDirecto: GL_POINTS del software vía
+// contrato produce los mismos bytes que punto() directo.
+func TestBackendSoftwarePuntoEquivaleAlDirecto(t *testing.T) {
+	directo := estadoParaBackend()
+	directo.punto(0.5, 0)
+	directo.punto(-0.5, 0.25)
+
+	adaptado := estadoParaBackend()
+	backend := adaptado.backendGL()
+	backend.Punto(adaptado.instantaneaGL(), VerticeGL{X: 0.5, Y: 0})
+	backend.Punto(adaptado.instantaneaGL(), VerticeGL{X: -0.5, Y: 0.25})
+	mismosBuffers(t, directo, adaptado)
+	pintados := 0
+	for k := 3; k < len(adaptado.Framebuffer); k += 4 {
+		if adaptado.Framebuffer[k] != 0 {
+			pintados++
+		}
+	}
+	if pintados != 2 {
+		t.Fatalf("puntos pintados = %d, esperados 2", pintados)
+	}
+}
+
+// TestBackendSoftwareConZFalseEquivaleAlDirecto: con ConZ=false el
+// adaptador produce los mismos bytes que trianguloZ histórico, pinta el
+// triángulo y no toca la profundidad.
+func TestBackendSoftwareConZFalseEquivaleAlDirecto(t *testing.T) {
+	directo := estadoParaBackend()
+	directo.trianguloZ(-0.9, -0.9, 0.5, 1, 0.9, -0.9, 0.5, 1, -0.9, 0.9, 0.5, 1, false)
+
+	adaptado := estadoParaBackend()
+	inst := adaptado.instantaneaGL()
+	inst.ConZ = false
+	adaptado.backendGL().TrianguloPlano(inst,
+		VerticeGL{X: -0.9, Y: -0.9, Z: 0.5, W: 1},
+		VerticeGL{X: 0.9, Y: -0.9, Z: 0.5, W: 1},
+		VerticeGL{X: -0.9, Y: 0.9, Z: 0.5, W: 1})
+	mismosBuffers(t, directo, adaptado)
+	for k, z := range adaptado.Profundidad {
+		if z != 1 {
+			t.Fatalf("con ConZ=false la profundidad no debe tocarse: [%d]=%v", k, z)
+		}
+	}
+	pintados := 0
+	for k := 3; k < len(adaptado.Framebuffer); k += 4 {
+		if adaptado.Framebuffer[k] != 0 {
+			pintados++
+		}
+	}
+	if pintados == 0 {
+		t.Fatalf("con ConZ=false el triángulo debe pintar igual que sin profundidad")
+	}
+}
+
+// prepararMaquinaElements deja una Maquina con un triángulo indexado
+// listo para _glDrawElements: viewport 100x100, vértices triples en el
+// VBO 1, índices ushort en el 2, proyección escala(0.5) sobre identidad
+// y color blanco. Los vértices NDC resultantes son (0.4,0), (-0.4,0) y
+// (0,0.4) con z=0, w=1.
+func prepararMaquinaElements(t *testing.T) *Maquina {
+	t.Helper()
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3] = 0, 0, 100, 100
+	if err := m.Llamar("_glViewport"); err != nil {
+		t.Fatalf("glViewport: %v", err)
+	}
+	const vertices, indices = 0x2000, 0x3000
+	for k, v := range []float32{0.8, 0, 0, -0.8, 0, 0, 0, 0.8, 0} {
+		m.Memoria.Escribir32(vertices+uint32(k)*4, math.Float32bits(v))
+	}
+	for k, idx := range []uint16{0, 1, 2} {
+		m.Memoria.Escribir16(indices+uint32(k)*2, idx)
+	}
+	m.Registros.R[0], m.Registros.R[1] = 0x8892, 1
+	if err := m.Llamar("_glBindBuffer"); err != nil {
+		t.Fatalf("glBindBuffer ARRAY: %v", err)
+	}
+	m.Registros.R[0], m.Registros.R[1], m.Registros.R[2] = 0x8892, 36, vertices
+	if err := m.Llamar("_glBufferData"); err != nil {
+		t.Fatalf("glBufferData ARRAY: %v", err)
+	}
+	m.Registros.R[0], m.Registros.R[1] = 0x8893, 2
+	if err := m.Llamar("_glBindBuffer"); err != nil {
+		t.Fatalf("glBindBuffer ELEMENT: %v", err)
+	}
+	m.Registros.R[0], m.Registros.R[1], m.Registros.R[2] = 0x8893, 6, indices
+	if err := m.Llamar("_glBufferData"); err != nil {
+		t.Fatalf("glBufferData ELEMENT: %v", err)
+	}
+	m.HLE.VertexSize = 3
+	m.HLE.Proyeccion = matrizEscala(0.5, 0.5, 1)
+	m.HLE.Matriz = matrizIdentidad()
+	m.HLE.ColorActual = [4]uint8{255, 255, 255, 255}
+	return m
+}
+
+// compararElements compara el framebuffer 100x100 de una Maquina (cuyo
+// buffer conserva el tamaño del perfil 320x480) con el de un EstadoHLE
+// directo de 100x100, y la profundidad completa.
+func compararElements(t *testing.T, m *Maquina, directo *EstadoHLE) {
+	t.Helper()
+	n := 100 * 100 * 4
+	if len(directo.Framebuffer) != n {
+		t.Fatalf("directo: framebuffer de %d bytes, esperado %d", len(directo.Framebuffer), n)
+	}
+	if !bytes.Equal(m.HLE.Framebuffer[:n], directo.Framebuffer) {
+		t.Fatalf("Elements: el framebuffer 100x100 difiere del directo")
+	}
+	if len(m.HLE.Profundidad) != len(directo.Profundidad) {
+		t.Fatalf("Elements: profundidad %d frente a %d", len(m.HLE.Profundidad), len(directo.Profundidad))
+	}
+	for k := range directo.Profundidad {
+		if m.HLE.Profundidad[k] != directo.Profundidad[k] {
+			t.Fatalf("Elements: profundidad[%d] = %v frente a %v", k, m.HLE.Profundidad[k], directo.Profundidad[k])
+		}
+	}
+}
+
+func estadoDirecto100() *EstadoHLE {
+	e := nuevoEstadoHLE()
+	e.glViewport(0, 0, 100, 100)
+	// glViewport no encoge el buffer del perfil 320x480: se recorta para
+	// que la comparación byte a byte sea sobre exactamente 100x100.
+	e.Framebuffer = make([]byte, 100*100*4)
+	e.ColorLimpio = [4]uint8{0, 0, 0, 0}
+	e.glClear(0x4000)
+	e.ColorActual = [4]uint8{255, 255, 255, 255}
+	return &e
+}
+
+// TestGlDrawElementsEquivaleAlDirecto: la ruta _glDrawElements ->
+// backend software produce los mismos bytes que trianguloZ directo con
+// los vértices ya transformados (incluida conZ=true, decisión histórica
+// de Elements que no consulta DepthTest).
+func TestGlDrawElementsEquivaleAlDirecto(t *testing.T) {
+	m := prepararMaquinaElements(t)
+	m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3] = 4, 3, 0x1403, 0
+	if err := m.Llamar("_glDrawElements"); err != nil {
+		t.Fatalf("glDrawElements: %v", err)
+	}
+	directo := estadoDirecto100()
+	directo.trianguloZ(0.4, 0, 0, 1, -0.4, 0, 0, 1, 0, 0.4, 0, 1, true)
+	compararElements(t, m, directo)
+}
+
+// TestGlDrawElementsPuntoEquivaleAlDirecto: la rama GL_POINTS de
+// _glDrawElements (backend.Punto) produce los mismos bytes que punto()
+// directo sobre los vértices transformados.
+func TestGlDrawElementsPuntoEquivaleAlDirecto(t *testing.T) {
+	m := prepararMaquinaElements(t)
+	m.Registros.R[0], m.Registros.R[1], m.Registros.R[2], m.Registros.R[3] = 0, 3, 0x1403, 0
+	if err := m.Llamar("_glDrawElements"); err != nil {
+		t.Fatalf("glDrawElements POINTS: %v", err)
+	}
+	directo := estadoDirecto100()
+	directo.punto(0.4, 0)
+	directo.punto(-0.4, 0)
+	directo.punto(0, 0.4)
+	compararElements(t, m, directo)
 }
 
 // backendRegistrador implements BackendGL anotando cada llamada: prueba

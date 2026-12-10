@@ -14,11 +14,17 @@ package maquina
 //     en píxeles. El primer backend es el rasterizador software histórico
 //     (BackendSoftware), que sigue siendo la referencia y el fallback:
 //     su salida debe conservarse exacta (hash canónico de la línea base).
+//     El contrato es SÍNCRONO en esta etapa: la llamada al backend ocurre
+//     en el mismo stack que capturó la instantánea, y el backend software
+//     lee EstadoHLE vivo durante la llamada (ver BackendSoftware). No hay
+//     entrega diferida ni copia de recursos entre captura y dibujo.
 //
 // Un backend acelerado (C2, prototipo WebGL 2) debe implementar esta misma
 // interfaz sin cambiar la semántica que el invitado observa: el frontend
 // le entrega los mismos vértices NDC, la misma instantánea y los mismos
-// recursos ya subidos por el invitado.
+// recursos ya subidos por el invitado. Si C2 difiere el trabajo, deberá
+// copiar/subir los recursos en su punto de envío explícito: la
+// instantánea por sí sola no garantiza independencia (ver InstantaneaGL).
 //
 // Acoplamiento que queda fuera de este contrato (ver docs/agents/C.md):
 // dyld.go despacha los símbolos GL escribiendo directamente campos de
@@ -52,12 +58,24 @@ type VerticeGL struct {
 	U, V float32
 }
 
-// InstantaneaGL es una copia por valor del estado rasterizable en el
-// instante de emitir una primitiva. Un backend desacoplado (WebGL) no
-// necesita leer EstadoHLE: todo lo que el rasterizador software consulta
-// por píxel está aquí. DatosTextura comparte el array subyacente con el
-// mapa de texturas (cabecera de slice, sin copia): el backend solo debe
-// leerlo durante la llamada.
+// InstantaneaGL captura los escalares del estado rasterizable por valor
+// en el instante de emitir una primitiva. OJO — aliasing: DatosTextura
+// NO es una copia; comparte el array subyacente con
+// EstadoHLE.Texturas[TexturaID] (la captura asigna la cabecera del slice
+// en instantaneaGL). Mutar la textura tras capturar cambia
+// inst.DatosTextura: la instantánea NO es independiente en texturas (lo
+// documenta TestInstantaneaGLDatosTexturaCompartidos). Por eso el
+// contrato es síncrono: el backend debe consumir la instantánea durante
+// la llamada, antes de que el frontend mute estado o texturas; diferir
+// el trabajo sin copiar sería un bug. Copiar los bytes en cada captura
+// costaría O(tamaño de textura) por primitiva en la ruta caliente, así
+// que no se copia aquí: un backend diferido copiará en su envío.
+//
+// Además, que los escalares viajen en la instantánea no significa que el
+// backend software los use: BackendSoftware ignora casi toda la
+// instantánea salvo ConZ y lee EstadoHLE vivo (ver su doc). La
+// instantánea es el contrato que C2 consumirá; no una independencia ya
+// ejercida por el software.
 //
 // ConZ es la decisión del frontend para esta llamada de dibujo, no el
 // estado crudo: glDrawArrays exige además GL_DEPTH_TEST y que cada
@@ -118,10 +136,10 @@ func (e *EstadoHLE) instantaneaGL() InstantaneaGL {
 	}
 }
 
-// BackendGL es el contrato entre el frontend invitado y el ejecutor de
-// primitivas. Los métodos reciben vértices NDC ya transformados y la
-// instantánea del estado; no leen registros, memoria del invitado ni
-// punteros GL. La presentación al anfitrión (framebuffer observable,
+// BackendGL es el contrato síncrono entre el frontend invitado y el
+// ejecutor de primitivas. Los métodos reciben vértices NDC ya
+// transformados y la instantánea del estado; no leen registros, memoria
+// del invitado ni punteros GL. La presentación al anfitrión (framebuffer observable,
 // hash, icono) queda, en C1, en el frontend para el backend software;
 // un backend acelerado deberá entregar sus píxeles a esa misma
 // presentación o sustituirla conservando el hash canónico donde la
@@ -130,20 +148,24 @@ type BackendGL interface {
 	Nombre() string
 	// Punto rasteriza un GL_POINTS ya transformado.
 	Punto(inst InstantaneaGL, v VerticeGL)
-	// TrianguloPlano rasteriza con el color plano de inst.
+	// TrianguloPlano rasteriza un triángulo plano ya transformado.
 	TrianguloPlano(inst InstantaneaGL, a, b, c VerticeGL)
-	// TrianguloTexturizado rasteriza muestreando la textura de inst.
+	// TrianguloTexturizado rasteriza un triángulo texturizado.
 	TrianguloTexturizado(inst InstantaneaGL, a, b, c VerticeGL)
 }
 
 // BackendSoftware es el rasterizador software histórico adaptado al
 // contrato. Delega en trianguloZ/trianguloTexturizadoZ/punto sin cambiar
 // ni una operación: es la referencia de fidelidad y el fallback de C2.
-// Sigue leyendo el framebuffer, la profundidad, las cachés de spans y los
-// contadores desde EstadoHLE porque esas estructuras aún viven ahí (ver
-// el acoplamiento descrito arriba); la instantánea manda solo en ConZ,
-// que es la decisión de profundidad ya tomada por el frontend y que el
-// software aplicaba como parámetro conZ de las primitivas.
+// No consume la instantánea: la ignora salvo ConZ (la decisión de
+// profundidad ya tomada por el frontend, que el software aplicaba como
+// parámetro conZ) y lee EstadoHLE vivo —color actual, blend, cull,
+// textura activa y sus datos, framebuffer, profundidad, cachés de spans
+// y contadores— porque esas estructuras aún viven ahí (ver el
+// acoplamiento descrito arriba). Por eso el contrato es síncrono: entre
+// la captura de la instantánea y el dibujo no debe mutar nada de lo que
+// el software lee, y el frontend actual cumple eso llamando al backend
+// dentro de la misma emisión de la primitiva.
 type BackendSoftware struct {
 	e *EstadoHLE
 }

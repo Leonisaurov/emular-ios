@@ -276,6 +276,152 @@ func TestBloquesDestinoDentroDeIT(t *testing.T) {
 	}
 }
 
+// TestBloquesSVCMitadDeIT es la regresión F1 de la crítica modo B: un SVC
+// en mitad de una secuencia IT (no es su última instrucción) no puede ser
+// frontera de bloque, porque la caída perdería el ITSTATE y la siguiente
+// instrucción se ejecutaría sin condición (r0=7 en vez de r0=1). La vía
+// elegida: error duro de descubrimiento (fallback íntegro al intérprete) y
+// ningún bloque ejecutable.
+func TestBloquesSVCMitadDeIT(t *testing.T) {
+	medias := []uint16{
+		0x2001, // movs r0,#1 (Z=0)
+		0xBF04, // IT EQ (2 instrucciones)
+		0xDF05, // svc #5   <- en mitad del IT
+		0x2007, // moveq r0,#7
+		0x4770, // bx lr
+	}
+	memoria := core.NuevaMemoriaPlana(0x100, nil)
+	for i, m := range medias {
+		memoria.Escribir16(uint32(i*2), m)
+	}
+	bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0, Thumb: true}, 0)
+	if err == nil || !strings.Contains(err.Error(), "SVC en mitad de bloque IT") {
+		t.Fatalf("err = %v, esperado error duro por SVC en mitad de IT", err)
+	}
+	if bloques != nil {
+		t.Fatalf("con error de descubrimiento no debe haber bloques ejecutables, hay %d", len(bloques))
+	}
+	// Referencia: el intérprete deja r0=1 (svc y moveq saltados por IT EQ, Z=0).
+	regInterp := &core.Registros{}
+	regInterp.R[14] = 0x1001
+	interp := cpu.NuevoInterpretador(regInterp, memoria, nil)
+	interp.Thumb = true
+	for pasos := 0; regInterp.R[15] != 0x1000; pasos++ {
+		if pasos > 20 {
+			t.Fatalf("el intérprete no llegó al centinela (PC=0x%X)", regInterp.R[15])
+		}
+		if err := interp.Paso(); err != nil {
+			t.Fatalf("paso %d: %v (PC=0x%X)", pasos, err, regInterp.R[15])
+		}
+	}
+	if regInterp.R[0] != 1 {
+		t.Fatalf("referencia del intérprete: r0=0x%X, esperado 1 (sin ejecutar el MOV)", regInterp.R[0])
+	}
+}
+
+// TestBloquesMaxInstrsPorBloque es la regresión F2: un sled de NOPs sin
+// terminador cercano no debe recorrerse entero; el límite por bloque
+// devuelve error y el mismo sled con límite suficiente sí descubre.
+func TestBloquesMaxInstrsPorBloque(t *testing.T) {
+	const nops = 200
+	memoria := core.NuevaMemoriaPlana((nops+1)*4, nil)
+	for i := 0; i < nops; i++ {
+		memoria.Escribir32(uint32(i)*4, 0xE1A00000) // mov r0,r0 (NOP)
+	}
+	memoria.Escribir32(nops*4, 0xE12FFF1E) // bx lr
+
+	if _, err := DescubrirBloquesConLimites(memoria, ClaveBloque{Dir: 0}, 0, 64); err == nil ||
+		!strings.Contains(err.Error(), "maxInstrsPorBloque=64") {
+		t.Fatalf("err = %v, esperado error al exceder maxInstrsPorBloque=64 en el sled", err)
+	}
+	bloques, err := DescubrirBloquesConLimites(memoria, ClaveBloque{Dir: 0}, 0, 4096)
+	if err != nil {
+		t.Fatalf("con límite suficiente: %v", err)
+	}
+	if got := len(bloques[ClaveBloque{Dir: 0}].Instrs); got != nops+1 {
+		t.Fatalf("instrucciones del bloque sled = %d, esperado %d", got, nops+1)
+	}
+}
+
+// TestBloquesBLXThumbARMadoDiferencial es la regresión F3 (parte BLX): el
+// BLX inmediato Thumb→ARM se EJECUTA por la IR, el callee A32 retorna con
+// BX LR y el estado completo (incluido LR) coincide con el intérprete.
+func TestBloquesBLXThumbARMadoDiferencial(t *testing.T) {
+	memoria := core.NuevaMemoriaPlana(0x71000, nil)
+	memoria.Escribir16(0x20DC8, 0xF04F)
+	memoria.Escribir16(0x20DCA, 0xEDEE)     // blx 0x709A8 (Thumb->ARM)
+	memoria.Escribir16(0x20DCC, 0x4770)     // caída: bx lr
+	memoria.Escribir32(0x709A8, 0xE2800002) // add r0, r0, #2
+	memoria.Escribir32(0x709AC, 0xE12FFF1E) // bx lr
+
+	bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0x20DC8, Thumb: true}, 0)
+	if err != nil {
+		t.Fatalf("DescubrirBloques: %v", err)
+	}
+
+	regInterp := &core.Registros{}
+	regInterp.R[15], regInterp.R[0] = 0x20DC8, 5
+	interp := cpu.NuevoInterpretador(regInterp, memoria, nil)
+	interp.Thumb = true
+	for paso := 0; paso < 3; paso++ { // BLX, ADD, BX LR
+		if err := interp.Paso(); err != nil {
+			t.Fatalf("paso %d del intérprete: %v (PC=0x%X thumb=%v)", paso, err, regInterp.R[15], interp.Thumb)
+		}
+	}
+	if !interp.Thumb || regInterp.R[15] != 0x20DCC || regInterp.R[14] != 0x20DCD || regInterp.R[0] != 7 {
+		t.Fatalf("intérprete: thumb=%v PC=0x%X LR=0x%X r0=0x%X, esperado Thumb en 0x20DCC LR=0x20DCD r0=7",
+			interp.Thumb, regInterp.R[15], regInterp.R[14], regInterp.R[0])
+	}
+
+	regIR := &core.Registros{}
+	regIR.R[15], regIR.R[0] = 0x20DC8, 5
+	fr := EjecutarIR(regIR, bloques, ClaveBloque{Dir: 0x20DC8, Thumb: true}, 3)
+	if fr.Motivo != FronteraLimite || fr.PC != 0x20DCC || !fr.Thumb || fr.Instrucciones != 3 {
+		t.Fatalf("frontera IR = %+v, esperado límite en 0x20DCC Thumb tras 3 instrucciones", fr)
+	}
+	compararEstado(t, "BLX Thumb->ARM con retorno", regIR, regInterp)
+}
+
+// TestBloquesCMPOverflowV es la regresión F3 (parte V): CMP 0x80000000,#1
+// desborda en coma con signo (0x7FFFFFFF) y debe dejar V=1 en ambas rutas.
+func TestBloquesCMPOverflowV(t *testing.T) {
+	programa := []uint32{0xE3500001, 0xE12FFF1E} // cmp r0,#1; bx lr
+	memoria := core.NuevaMemoriaPlana(0x100, nil)
+	for i, p := range programa {
+		memoria.Escribir32(uint32(i)*4, p)
+	}
+	bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0}, 0)
+	if err != nil {
+		t.Fatalf("DescubrirBloques: %v", err)
+	}
+
+	regInterp := &core.Registros{}
+	regInterp.R[0], regInterp.R[14] = 0x80000000, 0x1000
+	interp := cpu.NuevoInterpretador(regInterp, memoria, nil)
+	for pasos := 0; regInterp.R[15] != 0x1000; pasos++ {
+		if pasos > 10 {
+			t.Fatalf("el intérprete no llegó al centinela (PC=0x%X)", regInterp.R[15])
+		}
+		if err := interp.Paso(); err != nil {
+			t.Fatalf("paso %d: %v", pasos, err)
+		}
+	}
+
+	regIR := &core.Registros{}
+	regIR.R[0], regIR.R[14] = 0x80000000, 0x1000
+	fr := EjecutarIR(regIR, bloques, ClaveBloque{Dir: 0}, 100)
+	if fr.Motivo != FronteraSinBloque || fr.PC != 0x1000 {
+		t.Fatalf("frontera IR = %+v, esperado sin-bloque en 0x1000", fr)
+	}
+	compararEstado(t, "CMP overflow", regIR, regInterp)
+	if regIR.CPSR&cpu.FlagV == 0 {
+		t.Fatalf("CPSR=0x%08X, esperado V=1 tras CMP 0x80000000,#1", regIR.CPSR)
+	}
+	if regIR.CPSR != cpu.FlagV|cpu.FlagC {
+		t.Fatalf("CPSR=0x%08X, esperado exactamente V|C=0x%08X", regIR.CPSR, cpu.FlagV|cpu.FlagC)
+	}
+}
+
 func clavesDe(bloques map[ClaveBloque]*Bloque) []ClaveBloque {
 	out := make([]ClaveBloque, 0, len(bloques))
 	for k := range bloques {

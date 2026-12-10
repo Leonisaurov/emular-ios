@@ -291,15 +291,25 @@ type recorrido struct {
 	servicio  uint32
 }
 
+// MaxInstrsPorBloqueDefecto acota las instrucciones recorridas al descubrir
+// un bloque cuando el llamador no fija un límite propio: sin él, un sled de
+// NOPs/padding se recorrería entero (coste bloques×longitud).
+const MaxInstrsPorBloqueDefecto = 4096
+
 // recorrer decodifica desde inicio hasta el terminador, el siguiente líder
 // conocido o el fin de una secuencia IT. La instrucción IT no genera IR: se
 // fusiona con las siguientes (misma regla que CompilarThumb) y no se acepta
-// ningún líder en mitad de la secuencia.
-func recorrer(memoria core.Memoria32, inicio ClaveBloque, lideres map[ClaveBloque]bool) (recorrido, error) {
+// ningún líder en mitad de la secuencia. Una rama o un SVC que no sea la
+// última instrucción de la secuencia IT es error duro de descubrimiento: la
+// frontera de bloque perdería el ITSTATE y la instrucción siguiente se
+// ejecutaría sin condición; se degrada la región entera al intérprete.
+// maxInstrsPorBloque (>0) acota el recorrido: al excederse devuelve error.
+func recorrer(memoria core.Memoria32, inicio ClaveBloque, lideres map[ClaveBloque]bool, maxInstrsPorBloque int) (recorrido, error) {
 	dec := cpu.Decodificador{Thumb: inicio.Thumb}
 	res := recorrido{termino: TerminoCaida}
 	pc := inicio.Dir
 	var itEstado uint8
+	numInstrs := 0
 	for {
 		if pc != inicio.Dir {
 			clave := ClaveBloque{Dir: pc &^ 1, Thumb: inicio.Thumb}
@@ -310,6 +320,10 @@ func recorrer(memoria core.Memoria32, inicio ClaveBloque, lideres map[ClaveBloqu
 				res.sucesores = []ClaveBloque{clave}
 				return res, nil
 			}
+		}
+		numInstrs++
+		if maxInstrsPorBloque > 0 && numInstrs > maxInstrsPorBloque {
+			return res, fmt.Errorf("bloque en %s supera maxInstrsPorBloque=%d (en 0x%X)", inicio, maxInstrsPorBloque, pc)
 		}
 		palabra, tamFetch, err := capturar(memoria, pc, inicio.Thumb)
 		if err != nil {
@@ -355,11 +369,10 @@ func recorrer(memoria core.Memoria32, inicio ClaveBloque, lideres map[ClaveBloqu
 				instr.Operacion == cpu.OperacionCBZ || instr.Operacion == cpu.OperacionCBNZ
 			ir := traducir(instr, pc, inicio.Thumb)
 			if esRama && !ultimaIT {
-				ir.Op = IROpNoSoportada
-				ir.Motivo = "rama en mitad de bloque IT no soportada"
-				res.instrs = append(res.instrs, ir)
-				res.termino = TerminoInvalida
-				return res, nil
+				return res, fmt.Errorf("rama en mitad de bloque IT en 0x%X: no recompilable", pc)
+			}
+			if instr.Operacion == cpu.OperacionSVC && !ultimaIT {
+				return res, fmt.Errorf("SVC en mitad de bloque IT en 0x%X: no recompilable (la frontera de bloque perdería el ITSTATE; fallback íntegro al intérprete)", pc)
 			}
 			itEstado = avanzarIT(itEstado)
 			if terminadorDirectoIR(ir, instr) {
@@ -467,11 +480,19 @@ func esTerminadorIndirecto(instr cpu.Instruccion) bool {
 // entrada siguiendo el flujo de control real (ver DISENO-A1.md §3). Dos
 // fases: primero se reúne el conjunto completo de líderes por demanda, luego
 // se emite cada bloque cortando en el siguiente líder. maxBloques acota el
-// conjunto (<=0 significa sin límite práctico hasta agotar la memoria).
+// conjunto (<=0 significa sin límite práctico hasta agotar la memoria) y
+// MaxInstrsPorBloqueDefecto acota las instrucciones de cada bloque.
 //
 // La entrada debe ser un inicio de bloque: no se soporta entrar en mitad de
 // una secuencia IT (error si una rama cae ahí).
 func DescubrirBloques(memoria core.Memoria32, entrada ClaveBloque, maxBloques int) (map[ClaveBloque]*Bloque, error) {
+	return DescubrirBloquesConLimites(memoria, entrada, maxBloques, MaxInstrsPorBloqueDefecto)
+}
+
+// DescubrirBloquesConLimites es DescubrirBloques con límites explícitos:
+// maxBloques para el número de bloques y maxInstrsPorBloque para las
+// instrucciones recorridas por bloque (<=0 desactiva cada límite).
+func DescubrirBloquesConLimites(memoria core.Memoria32, entrada ClaveBloque, maxBloques int, maxInstrsPorBloque int) (map[ClaveBloque]*Bloque, error) {
 	if memoria == nil {
 		return nil, fmt.Errorf("memoria nil")
 	}
@@ -485,7 +506,7 @@ func DescubrirBloques(memoria core.Memoria32, entrada ClaveBloque, maxBloques in
 		}
 		clave := cola[0]
 		cola = cola[1:]
-		rec, err := recorrer(memoria, clave, lideres)
+		rec, err := recorrer(memoria, clave, lideres, maxInstrsPorBloque)
 		if err != nil {
 			return nil, err
 		}
@@ -499,7 +520,7 @@ func DescubrirBloques(memoria core.Memoria32, entrada ClaveBloque, maxBloques in
 	// Fase 2: emisión con el conjunto completo de líderes.
 	bloques := make(map[ClaveBloque]*Bloque, len(lideres))
 	for clave := range lideres {
-		rec, err := recorrer(memoria, clave, lideres)
+		rec, err := recorrer(memoria, clave, lideres, maxInstrsPorBloque)
 		if err != nil {
 			return nil, err
 		}

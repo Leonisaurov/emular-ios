@@ -1,0 +1,683 @@
+// Emisor IR→WASM del prototipo A14 (sin enchufar al motor).
+//
+// ABI del módulo emitido (documentado en DISENO-A1.md §8):
+//   - Memoria lineal exportada ("memory", 1 página). Marco en el offset 0:
+//     r0..r15 como 16 palabras LE en 0..63 y el CPSR en 64 (4 bytes LE).
+//   - Función exportada "run" sin parámetros: carga el marco a globales,
+//     ejecuta los bloques alcanzables desde la entrada con un dispatcher
+//     por variable de bloque, y guarda registros+CPSR de vuelta en el
+//     marco (conservando los bits bajos del CPSR del marco).
+//
+// Subconjunto emitido (ver EmitirWASM): datos MOV/MOVW/MOVT/ADD/SUB/CMP,
+// lógicas AND/ORR/EOR/BIC/MVN, RSB/ADC/TST, ramas B/CBZ/CBNZ y BX LR como
+// salida. Todo lo demás (memoria, pila, BLX, SVC/fronteras, VFP, extender,
+// tablas, coproc, desplazamientos por registro y escritura a PC) es error
+// explícito del emisor: nunca se emite algo incorrecto en silencio.
+
+package recompilador
+
+import (
+	"fmt"
+
+	"nucleo/cpu"
+)
+
+const (
+	opBlock     = 0x02
+	opElse      = 0x05
+	opI32GtU    = 0x4B
+	opI32Rotl   = 0x77
+	opI32Rotr   = 0x78
+	opI32LeU    = 0x4D
+	opI32GeugeU = 0x4F
+)
+
+// Globales del módulo emitido: r0..r15 (0..15), N/Z/C/V (16..19),
+// temporales de cálculo (20=b, 21=a, 22=res, 23=carryIn) e id de bloque (24).
+const (
+	egN       = 16
+	egZ       = 17
+	egC       = 18
+	egV       = 19
+	egTmpB    = 20
+	egTmpA    = 21
+	egTmpRes  = 22
+	egTmpCin  = 23
+	egBloque  = 24
+	egNumGlob = 25
+	egMarco   = 0 // base del marco en memoria lineal
+	egCPSR    = 64
+)
+
+// MinimoBloquesEmisor no aplica; el subconjunto se valida por instrucción.
+const maxBloquesEmisor = 100000
+
+// EmitirWASM traduce los bloques IR alcanzables desde entrada a un módulo
+// WebAssembly ejecutable con el ABI descrito arriba. Devuelve error ante
+// cualquier bloque u operación fuera del subconjunto emitido.
+func EmitirWASM(bloques map[ClaveBloque]*Bloque, entrada ClaveBloque) ([]byte, error) {
+	if bloques == nil {
+		return nil, fmt.Errorf("emisor: bloques nil")
+	}
+	entrada.Dir &^= 1
+	// Alcanzables desde la entrada por sucesores estáticos, en orden BFS
+	// determinista (orden de Sucesores tal como los descubrió DescubrirBloques).
+	orden := []ClaveBloque{}
+	indice := map[ClaveBloque]int{entrada: 0}
+	cola := []ClaveBloque{entrada}
+	vistos := map[ClaveBloque]bool{entrada: true}
+	for len(cola) > 0 {
+		clave := cola[0]
+		cola = cola[1:]
+		blk, ok := bloques[clave]
+		if !ok || blk == nil {
+			return nil, fmt.Errorf("emisor: bloque sucesor %s no descubierto", clave)
+		}
+		idx := len(orden)
+		indice[clave] = idx
+		orden = append(orden, clave)
+		if len(orden) > maxBloquesEmisor {
+			return nil, fmt.Errorf("emisor: demasiados bloques alcanzables")
+		}
+		for _, suc := range blk.Sucesores {
+			if !vistos[suc] {
+				vistos[suc] = true
+				cola = append(cola, suc)
+			}
+		}
+	}
+	// Validación completa antes de emitir nada.
+	for _, clave := range orden {
+		if err := validarEmision(bloques[clave]); err != nil {
+			return nil, err
+		}
+	}
+	em := &emisor{indice: indice, bloques: bloques}
+	cuerpos := make([][]byte, 0, len(orden)+3)
+	for _, clave := range orden {
+		cuerpos = append(cuerpos, em.cuerpoBloque(bloques[clave]))
+	}
+	idxCargar := uint32(len(cuerpos))
+	cuerpos = append(cuerpos, em.cuerpoCargar())
+	idxGuardar := uint32(len(cuerpos))
+	cuerpos = append(cuerpos, em.cuerpoGuardar())
+	idxRun := uint32(len(cuerpos))
+	cuerpos = append(cuerpos, em.cuerpoRun(idxCargar, idxGuardar))
+
+	numFuncs := uint32(len(cuerpos))
+	modulo := []byte{0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00}
+	tipoPayload := uleb(1)
+	tipoPayload = append(tipoPayload, 0x60, 0x00, 0x00)
+	modulo = append(modulo, seccion(1, tipoPayload)...)
+	funcPayload := uleb(numFuncs)
+	for range cuerpos {
+		funcPayload = append(funcPayload, 0x00)
+	}
+	modulo = append(modulo, seccion(3, funcPayload)...)
+	modulo = append(modulo, seccion(5, []byte{0x01, 0x00, 0x01})...)
+	globales := uleb(egNumGlob)
+	for i := 0; i < egNumGlob; i++ {
+		globales = append(globales, 0x7F, 0x01, 0x41, 0x00, 0x0B)
+	}
+	modulo = append(modulo, seccion(6, globales)...)
+	exportes := uleb(3)
+	exportes = append(exportes, nombre("memory")...)
+	exportes = append(exportes, 0x02, 0x00)
+	exportes = append(exportes, nombre("run")...)
+	exportes = append(exportes, 0x00)
+	exportes = append(exportes, uleb(idxRun)...)
+	exportes = append(exportes, nombre("cargar")...)
+	exportes = append(exportes, 0x00)
+	exportes = append(exportes, uleb(idxCargar)...)
+	modulo = append(modulo, seccion(7, exportes)...)
+	codigos := uleb(numFuncs)
+	for _, cuerpo := range cuerpos {
+		codigos = append(codigos, uleb(uint32(len(cuerpo)))...)
+		codigos = append(codigos, cuerpo...)
+	}
+	modulo = append(modulo, seccion(10, codigos)...)
+	return modulo, nil
+}
+
+// validarEmision comprueba que el bloque solo contiene operaciones del
+// subconjunto emitido y que sus terminadores son emitibles.
+func validarEmision(blk *Bloque) error {
+	for i, ins := range blk.Instrs {
+		ultima := i == len(blk.Instrs)-1
+		switch ins.Op {
+		case IROpMov, IROpMovw, IROpMovt, IROpAdd, IROpSub, IROpCmp,
+			IROpAnd, IROpOrr, IROpEor, IROpBic, IROpMvn, IROpRsb, IROpAdc, IROpTst:
+			if ins.Rd >= 15 && ins.Op != IROpCmp && ins.Op != IROpTst {
+				return fmt.Errorf("emisor: %s escribe PC en %s (fuera del subconjunto)", ins.Op, blk.Clave)
+			}
+			if ins.Rd >= 16 || ins.Rn >= 16 || ins.Rm >= 16 {
+				return fmt.Errorf("emisor: registro fuera del banco en %s", blk.Clave)
+			}
+			if ins.PorRegistro {
+				return fmt.Errorf("emisor: desplazamiento por registro en %s (fuera del subconjunto)", blk.Clave)
+			}
+		case IROpB, IROpCbz, IROpCbnz:
+			if !ultima {
+				return fmt.Errorf("emisor: rama no terminal en %s", blk.Clave)
+			}
+			if ins.Rt >= 16 {
+				return fmt.Errorf("emisor: Rt fuera del banco en %s", blk.Clave)
+			}
+		case IROpBXLR:
+			if !ultima {
+				return fmt.Errorf("emisor: BX LR no terminal en %s", blk.Clave)
+			}
+		default:
+			return fmt.Errorf("emisor: operación %s (OpCPU %d) fuera del subconjunto en %s", ins.Op, ins.OpCPU, blk.Clave)
+		}
+	}
+	switch blk.Termino {
+	case TerminoCaida:
+		if len(blk.Instrs) == 0 {
+			return fmt.Errorf("emisor: bloque vacío en %s", blk.Clave)
+		}
+	case TerminoRamaDirecta:
+		// La última instrucción ya se validó como rama; BL está fuera.
+	case TerminoIndirecto:
+		if len(blk.Instrs) == 0 || blk.Instrs[len(blk.Instrs)-1].Op != IROpBXLR {
+			return fmt.Errorf("emisor: terminador indirecto distinto de BX LR en %s (frontera fuera del subconjunto)", blk.Clave)
+		}
+	default:
+		return fmt.Errorf("emisor: término %v fuera del subconjunto en %s", blk.Termino, blk.Clave)
+	}
+	return nil
+}
+
+type emisor struct {
+	indice  map[ClaveBloque]int
+	bloques map[ClaveBloque]*Bloque
+}
+
+// --- cuerpo de carga/guardado del marco ---
+
+func (em *emisor) cuerpoCargar() []byte {
+	codigo := []byte{0x00}
+	// r0..r15 desde el marco.
+	for r := uint32(0); r < 16; r++ {
+		codigo = append(codigo, opI32Const)
+		codigo = append(codigo, sleb(int32(egMarco+4*r))...)
+		codigo = append(codigo, opI32Load, 0x02, 0x00, opGlobalSet, uint8(r))
+	}
+	// Banderas desde el CPSR del marco (bits 31..28).
+	for i, g := range []uint32{egN, egZ, egC, egV} {
+		desp := uint32(31 - i)
+		codigo = append(codigo, opI32Const)
+		codigo = append(codigo, sleb(int32(egCPSR))...)
+		codigo = append(codigo, opI32Load, 0x02, 0x00, opI32Const, byte(desp), opI32ShrU)
+		if i > 0 {
+			codigo = append(codigo, opI32Const, 0x01, opI32And)
+		}
+		codigo = append(codigo, opGlobalSet, uint8(g))
+	}
+	return append(codigo, opEnd)
+}
+
+func (em *emisor) cuerpoGuardar() []byte {
+	codigo := []byte{0x00}
+	for r := uint32(0); r < 16; r++ {
+		codigo = append(codigo, opI32Const)
+		codigo = append(codigo, sleb(int32(egMarco+4*r))...)
+		codigo = append(codigo, opGlobalGet, uint8(r), opI32Store, 0x02, 0x00)
+	}
+	// CPSR = (marco & 0x0FFFFFFF) | banderas.
+	codigo = append(codigo, opI32Const)
+	codigo = append(codigo, sleb(int32(egCPSR))...)
+	codigo = append(codigo, opI32Const)
+	codigo = append(codigo, sleb(int32(egCPSR))...)
+	codigo = append(codigo, opI32Load, 0x02, 0x00, opI32Const)
+	codigo = append(codigo, sleb(0x0FFFFFFF)...)
+	codigo = append(codigo, opI32And)
+	for i, g := range []uint32{egN, egZ, egC, egV} {
+		codigo = append(codigo, opGlobalGet, uint8(g), opI32Const, byte(31-i), opI32Shl, opI32Or)
+	}
+	codigo = append(codigo, opI32Store, 0x02, 0x00)
+	return append(codigo, opEnd)
+}
+
+// cuerpoRun: cargar; dispatcher por id de bloque; guardar.
+func (em *emisor) cuerpoRun(idxCargar, idxGuardar uint32) []byte {
+	codigo := []byte{0x00}
+	codigo = append(codigo, opCall)
+	codigo = append(codigo, uleb(idxCargar)...)
+	codigo = append(codigo, opBlock, 0x40, opLoop, 0x40)
+	// br_if $done (id == -1)
+	codigo = append(codigo, opGlobalGet, egBloque, opI32Const, 0x7F, opI32Eq, opBrIf, 0x01)
+	// Cadena if/else sobre el id (el bloque 0 es la entrada).
+	orden := make([]ClaveBloque, len(em.indice))
+	for clave, i := range em.indice {
+		orden[i] = clave
+	}
+	var emitirCadena func(i int)
+	emitirCadena = func(i int) {
+		codigo = append(codigo, opGlobalGet, egBloque, opI32Const)
+		codigo = append(codigo, sleb(int32(i))...)
+		codigo = append(codigo, opI32Eq, opIf, 0x40, opCall)
+		codigo = append(codigo, uleb(uint32(i))...)
+		if i+1 < len(orden) {
+			codigo = append(codigo, opElse)
+			emitirCadena(i + 1)
+		}
+		codigo = append(codigo, opEnd)
+	}
+	if len(orden) > 0 {
+		emitirCadena(0)
+	}
+	codigo = append(codigo, opBr, 0x00, opEnd, opEnd, opCall)
+	codigo = append(codigo, uleb(idxGuardar)...)
+	return append(codigo, opEnd)
+}
+
+// --- emisión de bloques ---
+
+func (em *emisor) cuerpoBloque(blk *Bloque) []byte {
+	codigo := []byte{0x00}
+	n := len(blk.Instrs)
+	for i, ins := range blk.Instrs {
+		ultima := i == n-1
+		codigo = em.emitirInstr(codigo, blk, ins, ultima)
+	}
+	if blk.Termino == TerminoCaida {
+		codigo = em.emitirSetBloque(codigo, blk.Sucesores[0])
+	}
+	return append(codigo, opEnd)
+}
+
+func (em *emisor) emitirSetBloque(codigo []byte, clave ClaveBloque) []byte {
+	codigo = append(codigo, opI32Const)
+	codigo = append(codigo, sleb(int32(em.indice[clave]))...)
+	return append(codigo, opGlobalSet, egBloque)
+}
+
+func (em *emisor) emitirInstr(codigo []byte, blk *Bloque, ins InstrIR, ultima bool) []byte {
+	// Ramas y salida: gestionan el id de bloque.
+	switch ins.Op {
+	case IROpBXLR:
+		codigo = append(codigo, opI32Const, 0x7F, opGlobalSet, egBloque)
+		return codigo
+	case IROpB:
+		destino := destinoDe(ins)
+		caida := ClaveBloque{Dir: (ins.PC + ins.Tamano) &^ 1, Thumb: ins.Thumb}
+		return em.emitirSaltoCondicional(codigo, ins, destino, caida)
+	case IROpCbz, IROpCbnz:
+		destino := destinoDe(ins)
+		caida := ClaveBloque{Dir: (ins.PC + ins.Tamano) &^ 1, Thumb: ins.Thumb}
+		codigo = em.emitirCondicion(codigo, ins.Cond, true)
+		codigo = append(codigo, opIf, 0x40)
+		// test del registro (Rt=15 lee el PC de la instrucción)
+		if ins.Rt == 15 {
+			codigo = append(codigo, opI32Const)
+			codigo = append(codigo, sleb(int32(ins.PC))...)
+		} else {
+			codigo = append(codigo, opGlobalGet, ins.Rt)
+		}
+		if ins.Op == IROpCbz {
+			codigo = append(codigo, opI32Eqz)
+		}
+		codigo = append(codigo, opIf, 0x40)
+		codigo = em.emitirSetBloque(codigo, destino)
+		codigo = append(codigo, opElse)
+		codigo = em.emitirSetBloque(codigo, caida)
+		codigo = append(codigo, opEnd, opElse)
+		codigo = em.emitirSetBloque(codigo, caida)
+		codigo = append(codigo, opEnd)
+		return codigo
+	}
+	// Datos: envueltos en if si la condición (ARM o de IT) no es AL.
+	condicional := ins.Cond != 0xE
+	if condicional {
+		codigo = em.emitirCondicion(codigo, ins.Cond, true)
+		codigo = append(codigo, opIf, 0x40)
+	}
+	codigo = em.emitirDatos(codigo, ins)
+	if condicional {
+		codigo = append(codigo, opEnd)
+	}
+	return codigo
+}
+
+// emitirSaltoCondicional emite id = destino si se cumple Cond, si no caída.
+func (em *emisor) emitirSaltoCondicional(codigo []byte, ins InstrIR, destino, caida ClaveBloque) []byte {
+	if ins.Cond == 0xE {
+		return em.emitirSetBloque(codigo, destino)
+	}
+	codigo = em.emitirCondicion(codigo, ins.Cond, true)
+	codigo = append(codigo, opIf, 0x40)
+	codigo = em.emitirSetBloque(codigo, destino)
+	codigo = append(codigo, opElse)
+	codigo = em.emitirSetBloque(codigo, caida)
+	return append(codigo, opEnd)
+}
+
+// emitirCondicion deja 1/0 en la pila según el código de condición.
+func (em *emisor) emitirCondicion(codigo []byte, cond uint8, _ bool) []byte {
+	get := func(x uint32) {
+		codigo = append(codigo, opGlobalGet, uint8(x))
+	}
+	switch cond {
+	case 0x0:
+		get(egZ)
+	case 0x1:
+		get(egZ)
+		codigo = append(codigo, opI32Eqz)
+	case 0x2:
+		get(egC)
+	case 0x3:
+		get(egC)
+		codigo = append(codigo, opI32Eqz)
+	case 0x4:
+		get(egN)
+	case 0x5:
+		get(egN)
+		codigo = append(codigo, opI32Eqz)
+	case 0x6:
+		get(egV)
+	case 0x7:
+		get(egV)
+		codigo = append(codigo, opI32Eqz)
+	case 0x8:
+		get(egC)
+		get(egZ)
+		codigo = append(codigo, opI32Eqz, opI32And)
+	case 0x9:
+		get(egC)
+		codigo = append(codigo, opI32Eqz)
+		get(egZ)
+		codigo = append(codigo, opI32Or)
+	case 0xA:
+		get(egN)
+		get(egV)
+		codigo = append(codigo, opI32Eq)
+	case 0xB:
+		get(egN)
+		get(egV)
+		codigo = append(codigo, opI32Ne)
+	case 0xC:
+		get(egZ)
+		codigo = append(codigo, opI32Eqz)
+		get(egN)
+		get(egV)
+		codigo = append(codigo, opI32Eq, opI32And)
+	case 0xD:
+		get(egZ)
+		get(egN)
+		get(egV)
+		codigo = append(codigo, opI32Ne, opI32Or)
+	default:
+		codigo = append(codigo, opI32Const, 0x01)
+	}
+	return codigo
+}
+
+func pcOperandoEmisor(ins InstrIR) uint32 {
+	if ins.Thumb {
+		return (ins.PC + 4) &^ 1
+	}
+	return ins.PC + 8
+}
+
+// leerRegEmisor: registro como operando (15 = PC del operando).
+func leerRegEmisor(codigo []byte, ins InstrIR, r uint8) []byte {
+	if r == 15 {
+		codigo = append(codigo, opI32Const)
+		return append(codigo, sleb(int32(pcOperandoEmisor(ins)))...)
+	}
+	return append(codigo, opGlobalGet, r)
+}
+
+func constEmisor(codigo []byte, v uint32) []byte {
+	codigo = append(codigo, opI32Const)
+	return append(codigo, sleb(int32(v))...)
+}
+
+// baseOperando2 emite el valor base del multiplicador (sin desplazar).
+func baseOperando2(codigo []byte, ins InstrIR) []byte {
+	if ins.Tipo == cpu.OperandoInmediato {
+		return constEmisor(codigo, ins.Inmediato)
+	}
+	return leerRegEmisor(codigo, ins, ins.Rm)
+}
+
+// valorOperando2 emite el segundo operando ya desplazado.
+func valorOperando2(codigo []byte, ins InstrIR) []byte {
+	if ins.Tipo == cpu.OperandoRegistroDesplazado {
+		// Casos saturantes en tiempo de emisión (sin emitir la base).
+		if ins.Turno == cpu.DesplazamientoLSL && ins.Inmediato > 31 {
+			return constEmisor(codigo, 0)
+		}
+		if ins.Turno == cpu.DesplazamientoLSR && (ins.Inmediato == 0 || ins.Inmediato >= 32) {
+			return constEmisor(codigo, 0)
+		}
+	}
+	codigo = baseOperando2(codigo, ins)
+	if ins.Tipo != cpu.OperandoRegistroDesplazado {
+		return codigo
+	}
+	n := ins.Inmediato
+	switch ins.Turno {
+	case cpu.DesplazamientoLSL:
+		if n == 0 {
+			return codigo
+		}
+		return append(codigo, opI32Const, byte(n), opI32Shl)
+	case cpu.DesplazamientoLSR:
+		return append(codigo, opI32Const, byte(n), opI32ShrU)
+	case cpu.DesplazamientoASR:
+		m := n
+		if m == 0 {
+			m = 32
+		}
+		if m > 31 {
+			m = 31
+		}
+		return append(codigo, opI32Const, byte(m), opI32ShrS)
+	default: // ROR / RRX
+		if n == 0 {
+			// (C<<31)|(base>>1)
+			out := []byte{}
+			out = append(out, opGlobalGet, egC, opI32Const, 31, opI32Shl)
+			out = append(out, codigo...)
+			out = append(out, opI32Const, 1, opI32ShrU, opI32Or)
+			return out
+		}
+		rot := n % 32
+		if rot == 0 {
+			return codigo
+		}
+		return append(codigo, opI32Const, byte(rot), opI32Rotr)
+	}
+}
+
+// carryOperando2 emite el carry que sale del desplazador (espejo de desplazarIR).
+func carryOperando2(codigo []byte, ins InstrIR) []byte {
+	if ins.Tipo == cpu.OperandoInmediato {
+		if ins.Rotacion != 0 {
+			return constEmisor(codigo, ins.Inmediato>>31)
+		}
+		return append(codigo, opGlobalGet, egC)
+	}
+	codigo = baseOperando2(codigo, ins)
+	if ins.Tipo != cpu.OperandoRegistroDesplazado {
+		_ = codigo
+		return []byte{opGlobalGet, egC}
+	}
+	n := ins.Inmediato
+	switch ins.Turno {
+	case cpu.DesplazamientoLSL:
+		if n == 0 {
+			return []byte{opGlobalGet, egC}
+		}
+		if n > 31 {
+			return constEmisor(nil, 0)
+		}
+		return append(codigo, opI32Const, byte(32-n), opI32ShrU, opI32Const, 0x01, opI32And)
+	case cpu.DesplazamientoLSR:
+		m := n
+		if m == 0 {
+			m = 32
+		}
+		if m >= 32 {
+			return append(codigo, opI32Const, 31, opI32ShrU, opI32Const, 0x01, opI32And)
+		}
+		return append(codigo, opI32Const, byte(m-1), opI32ShrU, opI32Const, 0x01, opI32And)
+	case cpu.DesplazamientoASR:
+		m := n
+		if m == 0 {
+			m = 32
+		}
+		if m >= 32 {
+			return append(codigo, opI32Const, 31, opI32ShrU, opI32Const, 0x01, opI32And)
+		}
+		return append(codigo, opI32Const, byte(m-1), opI32ShrU, opI32Const, 0x01, opI32And)
+	default:
+		if n == 0 {
+			return append(codigo, opI32Const, 0x01, opI32And)
+		}
+		rot := n % 32
+		if rot == 0 {
+			return append(codigo, opI32Const, 31, opI32ShrU, opI32Const, 0x01, opI32And)
+		}
+		return append(codigo, opI32Const, byte(rot-1), opI32ShrU, opI32Const, 0x01, opI32And)
+	}
+}
+
+// emitirDatos emite una operación sin rama (la condición ya la envuelve el llamador).
+func (em *emisor) emitirDatos(codigo []byte, ins InstrIR) []byte {
+	guardarNZ := func(codigo []byte) []byte {
+		codigo = append(codigo, opGlobalGet, egTmpRes, opI32Eqz, opGlobalSet, egZ)
+		codigo = append(codigo, opGlobalGet, egTmpRes, opI32Const, 31, opI32ShrU, opGlobalSet, egN)
+		return codigo
+	}
+	switch ins.Op {
+	case IROpMovw:
+		codigo = constEmisor(codigo, ins.Inmediato)
+		return append(codigo, opGlobalSet, ins.Rd)
+	case IROpMovt:
+		codigo = append(codigo, opGlobalGet, ins.Rd)
+		codigo = constEmisor(codigo, 0xFFFF)
+		codigo = append(codigo, opI32And)
+		codigo = constEmisor(codigo, ins.Inmediato<<16)
+		codigo = append(codigo, opI32Or, opGlobalSet, ins.Rd)
+		return codigo
+	case IROpMov, IROpMvn, IROpAnd, IROpOrr, IROpEor, IROpBic:
+		// carry -> tmpCin (antes de escribir destino) si hay banderas.
+		if ins.ActualizarFlags {
+			codigo = carryOperando2(codigo, ins)
+			codigo = append(codigo, opGlobalSet, egTmpCin)
+		}
+		switch ins.Op {
+		case IROpMov:
+			codigo = valorOperando2(codigo, ins)
+		case IROpMvn:
+			codigo = valorOperando2(codigo, ins)
+			codigo = append(codigo, opI32Not)
+		default:
+			codigo = leerRegEmisor(codigo, ins, ins.Rn)
+			codigo = valorOperando2(codigo, ins)
+			switch ins.Op {
+			case IROpAnd:
+				codigo = append(codigo, opI32And)
+			case IROpOrr:
+				codigo = append(codigo, opI32Or)
+			case IROpEor:
+				codigo = append(codigo, opI32Xor)
+			case IROpBic:
+				codigo = append(codigo, opI32Not, opI32And)
+			}
+		}
+		codigo = append(codigo, opGlobalSet, egTmpRes)
+		if ins.ActualizarFlags {
+			codigo = guardarNZ(codigo)
+			codigo = append(codigo, opGlobalGet, egTmpCin, opGlobalSet, egC)
+		}
+		codigo = append(codigo, opGlobalGet, egTmpRes, opGlobalSet, ins.Rd)
+		return codigo
+	case IROpAdd, IROpAdc, IROpSub, IROpRsb:
+		// a -> tmpA, b -> tmpB, res -> tmpRes
+		cinAntes := ins.Op == IROpAdc
+		if cinAntes {
+			codigo = append(codigo, opGlobalGet, egC, opGlobalSet, egTmpCin)
+		}
+		codigo = leerRegEmisor(codigo, ins, ins.Rn)
+		if (ins.Op == IROpAdd || ins.Op == IROpAdc) && ins.Rn == 15 && ins.Tipo == cpu.OperandoInmediato {
+			// ADR: la base se alinea a palabra (como el intérprete).
+			codigo = append(codigo, opI32Const)
+			codigo = append(codigo, sleb(-4)...)
+			codigo = append(codigo, opI32And)
+		}
+		codigo = append(codigo, opGlobalSet, egTmpA)
+		codigo = valorOperando2(codigo, ins)
+		codigo = append(codigo, opGlobalSet, egTmpB)
+		if ins.Op == IROpRsb {
+			// res = b - a (minuendo = segundo operando)
+			codigo = append(codigo, opGlobalGet, egTmpB, opGlobalGet, egTmpA, opI32Sub)
+		} else {
+			codigo = append(codigo, opGlobalGet, egTmpA, opGlobalGet, egTmpB)
+			switch ins.Op {
+			case IROpAdd:
+				codigo = append(codigo, opI32Add)
+			case IROpAdc:
+				codigo = append(codigo, opI32Add, opGlobalGet, egTmpCin, opI32Add)
+			case IROpSub:
+				codigo = append(codigo, opI32Sub)
+			}
+		}
+		codigo = append(codigo, opGlobalSet, egTmpRes)
+		if ins.ActualizarFlags {
+			codigo = guardarNZ(codigo)
+			switch ins.Op {
+			case IROpAdd:
+				// C = res < a
+				codigo = append(codigo, opGlobalGet, egTmpRes, opGlobalGet, egTmpA, opI32LtU, opGlobalSet, egC)
+				// V = ((a^res)&(b^res))>>31
+				codigo = append(codigo, opGlobalGet, egTmpA, opGlobalGet, egTmpRes, opI32Xor, opGlobalGet, egTmpB, opGlobalGet, egTmpRes, opI32Xor, opI32And, opI32Const, 31, opI32ShrU, opGlobalSet, egV)
+			case IROpAdc:
+				// C = (res<a) | (cin & (res==a))
+				codigo = append(codigo, opGlobalGet, egTmpRes, opGlobalGet, egTmpA, opI32LtU)
+				codigo = append(codigo, opGlobalGet, egTmpCin, opGlobalGet, egTmpRes, opGlobalGet, egTmpA, opI32Eq, opI32And, opI32Or, opGlobalSet, egC)
+				codigo = append(codigo, opGlobalGet, egTmpA, opGlobalGet, egTmpRes, opI32Xor, opGlobalGet, egTmpB, opGlobalGet, egTmpRes, opI32Xor, opI32And, opI32Const, 31, opI32ShrU, opGlobalSet, egV)
+			case IROpSub:
+				// C = a>=b ; V = ((a^b)&(a^res))>>31
+				codigo = append(codigo, opGlobalGet, egTmpA, opGlobalGet, egTmpB, opI32GeU, opGlobalSet, egC)
+				codigo = append(codigo, opGlobalGet, egTmpA, opGlobalGet, egTmpB, opI32Xor, opGlobalGet, egTmpA, opGlobalGet, egTmpRes, opI32Xor, opI32And, opI32Const, 31, opI32ShrU, opGlobalSet, egV)
+			case IROpRsb:
+				// C = b>=a ; V = ((b^a)&(b^res))>>31
+				codigo = append(codigo, opGlobalGet, egTmpB, opGlobalGet, egTmpA, opI32GeU, opGlobalSet, egC)
+				codigo = append(codigo, opGlobalGet, egTmpB, opGlobalGet, egTmpA, opI32Xor, opGlobalGet, egTmpB, opGlobalGet, egTmpRes, opI32Xor, opI32And, opI32Const, 31, opI32ShrU, opGlobalSet, egV)
+			}
+		}
+		codigo = append(codigo, opGlobalGet, egTmpRes, opGlobalSet, ins.Rd)
+		return codigo
+	case IROpCmp, IROpTst:
+		codigo = leerRegEmisor(codigo, ins, ins.Rn)
+		codigo = append(codigo, opGlobalSet, egTmpA)
+		if ins.Op == IROpTst && ins.ActualizarFlags {
+			codigo = carryOperando2(codigo, ins)
+			codigo = append(codigo, opGlobalSet, egTmpCin)
+		}
+		codigo = valorOperando2(codigo, ins)
+		codigo = append(codigo, opGlobalSet, egTmpB)
+		codigo = append(codigo, opGlobalGet, egTmpA, opGlobalGet, egTmpB)
+		if ins.Op == IROpCmp {
+			codigo = append(codigo, opI32Sub)
+		} else {
+			codigo = append(codigo, opI32And)
+		}
+		codigo = append(codigo, opGlobalSet, egTmpRes)
+		if ins.ActualizarFlags {
+			codigo = guardarNZ(codigo)
+			if ins.Op == IROpCmp {
+				codigo = append(codigo, opGlobalGet, egTmpA, opGlobalGet, egTmpB, opI32GeU, opGlobalSet, egC)
+				codigo = append(codigo, opGlobalGet, egTmpA, opGlobalGet, egTmpB, opI32Xor, opGlobalGet, egTmpA, opGlobalGet, egTmpRes, opI32Xor, opI32And, opI32Const, 31, opI32ShrU, opGlobalSet, egV)
+			} else {
+				codigo = append(codigo, opGlobalGet, egTmpCin, opGlobalSet, egC)
+			}
+		}
+		return codigo
+	}
+	return codigo
+}

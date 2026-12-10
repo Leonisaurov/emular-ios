@@ -18552,6 +18552,14 @@
 - Salida: cherry-pick limpio; tests `ok`; CDP trama `567405AB997D13CF`, `ok:true`.
 - Estado: HECHO. Siguiente vía: A10/B8/C6 en curso; D9 pendiente de env literal + re-ejecución (condiciones del crítico).
 
+### 2026-12-10 20:45 — A10, D10 y C6 integradas; A11/C7/D11 asignadas
+- Objetivo: integrar A10 (LDR-PC+extender con fix LDRB-PC), D10 (spawn bajo RELOJ_MS) y C6 (WebGL2 opt-in sobre el IPA) con sus condiciones.
+- Hecho: A10 cherry-pick `df9d9c1`..`4fdd3a5` → `main` (`1e3c2d1`..`2218529`) tras verificar en destino los 3 tests nuevos (condición-falsa LDR-PC, frontera LDRB-PC, rotación/Rd15 extender); D10 cherry-pick `53b7f35` → `main` (`16a08a2`) con la salvedad «mínimos calculados» en `COMPATIBILIDAD.md`; C6 cherry-pick `2fb23d3`..`6aba471` → `main` (`5dbb8ed`..`c39a4bc`) con la fábrica confinada al arnés (grep del orquestador: solo `cmd/c2escena` fuera de tests/definición) y sin tocar el defecto. Gates en destino: suites `ok`, WASM reconstruido, trama `567405AB997D13CF`. Creadas A11 (BLX-reg/MUL), C7 (medición simétrica) y D11 (horizonte largo), asignadas.
+- Comando: `git cherry-pick df9d9c1 0d07ff6 6ab3fd3 51480ee 4fdd3a5`; `git cherry-pick 53b7f35`; `git cherry-pick 2fb23d3 9c76108 6aba471`;
+  `tcr … go test -count=1 -p 1 ./recompilador ./cpu ./loader ./maquina`; `make build-js`; `node scripts/cdp-web-check.mjs`.
+- Salida: cherry-picks limpios; suites `ok`; CDP trama intacta, `ok:true`.
+- Estado: HECHO. Siguiente vía: A11/B9-crítica/C7/D11 en curso.
+
 ### 2026-12-10 20:36 — B7 y C5 integradas (árbol completo; semántica de hash fijada)
 - Objetivo: integrar B7 (ciclo/remove/reparentado con tests ejecutados) y C5 (hash en `presentarCuadro`) con gates en destino.
 - Hecho: B7 cherry-pick `2397bb3`..`1993ab6` → `main` (`2cc711d`..`06534ce`) tras verificar en destino los tests wrong-parent/re-add (el modelo ya era correcto; solo tests). C5 cherry-pick `1005084`+`724aee7` → `main` (`27c54d1`, `6725573`): test que fija que en `presentarCuadro` el hash almacenado es el del cuadro GL sin vistas mientras lo presentado lleva los fondos compuestos; cambio en `gl.go` solo comentario (confirmado por el crítico); nadie del producto usa esa ruta (arnés+tests). Suite `./maquina` verde en destino y trama del IPA intacta (web-check). A9 queda devuelta solo para casos de test que maten MUT2/MUT3 (el código ya es correcto según sondas del crítico). Creada B8 (glifos de texto propios) asignada a B.

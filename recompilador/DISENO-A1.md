@@ -215,11 +215,11 @@ ponderada 73,81 % (visitas 7381486; +568 sobre A6), bloques compilables
 caliente 27 en 5 bloques (sin cambio: MOVW no está en la cadena de
 arranque). Sin afirmar velocidad.
 
-Siguiente acción concreta: la decisión VFP de §7 (pendiente de medir
-visitas en bloques con VFP antes de implementar nada) y, en paralelo
-barato, RSB/TST/ADC (113 entre los tres, misma familia de datos). Solo
-tras eso plantear el backend WASM sobre la IR y medir pasos/s frente al
-intérprete en igualdad de condiciones.
+Siguiente acción concreta: RSB/TST/ADC (113 entre los tres, misma familia
+de datos) con diferenciales; la decisión VFP queda C con métrica (§7:
+0,12 % de visitas frente al umbral del 5 %). Solo tras eso plantear el
+backend WASM sobre la IR y medir pasos/s frente al intérprete en igualdad
+de condiciones.
 
 ## 7. Decisión pendiente: banco VFP en la frontera IR (sin implementar)
 
@@ -252,11 +252,15 @@ descubiertas, 137/8447 = 1,6 % estático):
   fuera (clasificado no compilable). Coste cero de implementación y cero
   riesgo de divergencia FP.
 
-**Recomendación:** C hasta disponer de la métrica que falta —añadir al
-perfil las visitas cuyo bloque contiene VFP (con el predicado actual esa
-cifra acota el beneficio máximo de implementar VFP)—; si esa ponderada
-supera un umbral que el integrador fije (p. ej. >5 % de visitas),
-implementar **A** como mecanismo (banco en el estado del ejecutor,
-copiado al intérprete en cada frontera) y **B** incrementalmente
-(transferencias primero, aritmética después, cada familia con su
-diferencial). Sin esa métrica, implementar VFP sería decidir a ciegas.
+**Recomendación (cerrada en A8 con métrica):** el perfil ya emite
+`VISITAS_BLOQUES_VFP` (visitas en bloques con ≥1 instrucción
+VFP/vfp-pila por `OpCPU`, predicado de compilable intacto). Umbral fijado
+aquí: **>5 % de las visitas** de la ventana de 10M dispararía implementar
+**A** (banco en el estado del ejecutor, copiado al intérprete en cada
+frontera) y **B** incrementalmente (transferencias primero, aritmética
+después, cada familia con su diferencial). Medido en A8 (x2 idéntico):
+**11791 visitas = 0,12 %** (254 PCs únicas, 37 bloques) — muy por debajo
+del umbral: **se mantiene C (fallback), sin implementar VFP**. Salvedad:
+la ventana es arranque+menú sin entrada de gameplay; si una ventana de
+partida (frente D) eleva esa cifra sobre el 5 %, la decisión se reabre
+con la misma métrica.

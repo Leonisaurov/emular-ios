@@ -590,3 +590,32 @@
     ok  	nucleo/maquina	0.132s
     ok  	nucleo/loader	0.002s
     ```
+
+- Condiciones del crítico B7 (commit `77c3191`, sólo tests — ningún
+  caso destapó defecto del modelo de B7, no se tocó código):
+
+  - `TestRemoveSubviewPadreFalsoB7`: `removeSubview:` desde la vista
+    raíz (padre falso) no altera el `Padre` del botón ni la
+    `Subvistas` de la ventana, la lista del falso padre sigue vacía
+    y el botón se sigue pintando en su sitio.
+  - `TestReAddSubviewMismoPadreB7`: re-añadir la etiqueta a la
+    ventana la mueve al frente (última) sin duplicarla (longitud
+    estable 3, un ejemplar) y el solape etiqueta/botón (botón movido
+    por `setFrame:` real al rect de la etiqueta) pasa de taparlo a
+    ser tapado por la etiqueta re-añadida.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestRemoveSubviewPadreFalsoB7|TestReAddSubviewMismoPadreB7' -v ./maquina/
+    === RUN   TestRemoveSubviewPadreFalsoB7
+        vistas2d_test.go:436: falso-padre: boton(160,122)=#08A17BFF ventana-subs=[16948 16432 16952]
+    --- PASS: TestRemoveSubviewPadreFalsoB7 (0.00s)
+    === RUN   TestReAddSubviewMismoPadreB7
+        vistas2d_test.go:471: re-add: comun(40,30)=#E91B47FF subs=[16948 16952 16432]
+    --- PASS: TestReAddSubviewMismoPadreB7 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.008s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.145s
+    ok  	nucleo/loader	0.003s
+    ```

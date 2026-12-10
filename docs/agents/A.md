@@ -402,3 +402,32 @@
   - Siguiente tarea concreta: RSB/TST/ADC (misma familia de datos,
     113 entre las tres en el desglose A6) con diferenciales; antes de
     backend WASM o A/B de velocidad.
+
+- A9-RSB-TST-ADC (2026-12-10; commits `9b8e720` código+tests,
+  `803709e` DISENO; sin push, inerte, VFP sin implementar):
+  - RSB/TST/ADC en la IR siguiendo a `ejecutarDatos` del intérprete:
+    RSB resta invertida (b−a, banderas como resta b,a), ADC suma el
+    carry de entrada leído antes de escribir y actualiza con
+    `actualizarAdicionCarry` (C por suma total, V por signos), TST solo
+    banderas sin escribir destino (lógicas con carry del shifter).
+    Diferenciales ejecutados A32 (carry inicial, sin S, inmediato y
+    registro, TST inmediato y con desplazamiento LSL, overflow V en el
+    último ADCS) y Thumb (RSBS con cero interno del decodificador,
+    ADCS con acarreo propagado): estado completo en verde.
+  - Re-perfil 10M (mismo comando, x2 idéntico salvo TIEMPO):
+    `COBERTURA ponderada=87.57% visitasCubiertas=8757377 unicasCubiertas=5152 rachaMediaCubierta=20.301 rachas=431367 rachaMaxCubierta=1572885`
+    `BLOQUES totales=1992 compilables=1787 instrucciones=8447 soportadas=8133 nosoportadas=314 servicios=0`
+    `NOSOPORTADAS_POR_OP vfp(49)=123 ldr(7)=93 blx(46)=46 extender(50)=18 vfp-pila(48)=14 mul(21)=10 tbb(42)=4 mla(22)=2 tbh(43)=2 ldrd(40)=1 coproc(47)=1`
+    `VISITAS_BLOQUES_VFP visitas=11791 pct=0.12% unicas=254 bloquesConVFP=37`
+    `TIEMPO ... pasosIR=27 bloquesIR=5 fronteraIR=no-soportada`
+    Antes (A8): 73,81 %, 1695 compilables, 427 no soportadas. Ahora:
+    **87,57 %**, **1787** compilables, **314** no soportadas (las 113 de
+    RSB/TST/ADC fuera del desglose), pasosIR 27 (la cadena de arranque no
+    pasa por ellas). VFP sigue en fallback C por métrica (0,12 % < 5 %,
+    DISENO §7). Sin afirmar velocidad.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.002s` / `ok      nucleo/cpu 0.009s`.
+  - Siguiente tarea concreta: LDR a PC (93 no soportadas, interworking
+    por bit 0 como LDM-PC) y extender (18) con diferenciales; VFP solo si
+    una ventana de gameplay del frente D supera el 5 % de visitas.

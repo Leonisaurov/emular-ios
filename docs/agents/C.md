@@ -802,11 +802,104 @@ Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
 (`tcr -c 2 -H 512M -m 1G -s 1G -r 256M env GOOS=js GOARCH=wasm go build -o build/c2/c2escena.wasm ./cmd/c2escena`)
 → sin salida (exit 0).
 
+## Preparación C12 — Corrida limpia engine (solo preparación, sin ejecutar)
+
+Alcance de esta ronda: solo preparación. **No** se ha lanzado el
+navegador ni el servidor ni se ha usado el CDP 9222. Registro de
+carga en preparación (sin CDP, `read` de `/proc/loadavg`):
+`6.73 4.27 3.86 4/2026 3420091` —load de 1 min 6,73 en 4 vCPU—:
+con ese load la ventana no sería limpia, así que la corrida queda
+para la ventana serializada del orquestador, con los criterios
+predeclarados de abajo.
+
+Desglose verificado y añadido (solo arnés, `ejecutarVentanaEngine`):
+
+- **Render por chunk** (software y WebGL): `ponerTiemposChunk`
+  publica `msChunkMedia/Mediana/Min/Max` (mediana y rango) y
+  `msTotal`, con alias `msRenderTotal` en ambos lados —ya existía—.
+- **Totales sin/con finish, sin mezclar:** el render WebGL de
+  chunk no incluye `finish()` por chunk; nuevo
+  `msRenderSinFinishTotal` (= `msRenderTotal`). No hay un total
+  «con finish» tipo IPA (C7/C8) en este modo, declarado en el
+  `metodo`: el único `finish()` va dentro del `LeerPixeles` de las
+  capturas y no se aísla de `readPixels`+copia. En su lugar se
+  publica aparte y declarada como suma explícita
+  `msTotalPresentacionMasReadback` = render sin finish +
+  `PresentarLote` pre-readback + readback.
+- **`PresentarLote` pre-readback aparte:** `presentarLoteMsTotal`.
+- **Readback aparte:** `readbackMsTotal`, `readbackMsPorCaptura`
+  (por frame capturado: último frame presentado por chunk con
+  avance de contador) y nuevo `readbackMsPorChunkNominal` (total /
+  chunks nominales ejecutados).
+- Espejo de todo ello en `engine.costesSeparados`
+  (`renderSoftwareMsTotal`, `renderWebGLMsTotal`,
+  `renderWebGLSinFinishMsTotal`, `presentarLotePreReadbackMsTotal`,
+  `readbackWebGLMsTotal/PorCaptura/PorChunkNominal`,
+  `presentacionMasReadbackWebGLMsTotal`), sin mezclar categorías.
+
+Comparabilidad definicional con C8: el render por chunk engine es
+Paso + `SincronizarTrama` cerrado antes de captura y sin finish
+por chunk, la misma definición que el chunk sin finish de C8. Los
+costes C11 siguen fuera de toda comparativa con C8 y de toda
+afirmación de ventaja (condición intacta); solo una corrida C12
+limpia podrá compararse definicionalmente, y aun así sin afirmar
+ventaja sin GPU real (SwiftShader).
+
+Ventana esperada (determinista, la misma de C6–C11): 16.000.416
+pasos en ambos lados, 17 chunks nominales con break temprano en
+el 1.º (como `ejecutarIPA`: retorna al primer
+`!DespacharEventoUI`) e inserción de `SincronizarTrama()` por
+chunk en el arnés; total 16.000.416 pasos (no 17M literales), 4
+cuadros, 768×1024. Capturas esperadas: chunk 2 (1.000.416 pasos,
+hash `3FE01B4ACFE22325` en ambos lados, 786432 exactos/100 %) y
+chunk 17 (16.000.416 pasos, hashes `AAC203B22ECEFCC1` software /
+`A8866AC70B02DEBD` WebGL, exactos 774706 (98,51 %), histograma
+`[774706,3193,1493,1089,1706,4245,0]`).
+
+Comando exacto de la corrida limpia (orquestador, en ventana
+serializada; assets en `build/c2/`: `c2-webgl.html`,
+`wasm_exec.js`, `mm3freeipad.ipa` y `c2escena.wasm` recién
+compilado; CDP 9222 ya vivo vía `scripts/lanzar-cdp.sh` si hiciera
+falta; servidor 8769 propio en segundo plano y parado al acabar,
+verificado con curl `000`):
+
+```
+cat /proc/loadavg
+python3 -m http.server 8769 --directory build/c2
+curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8769/c2-webgl.html
+cat /proc/loadavg
+node scripts/c2-medir.mjs "http://127.0.0.1:8769/c2-webgl.html?ipa=1&engine=1"
+cat /proc/loadavg
+```
+
+Criterios predeclarados de interferencia/invalidez (fijados antes
+de la corrida; si se cumple alguno, la corrida no es evidencia de
+costes y solo se repite en una ventana serializada nueva):
+
+1. **Load:** registrar `/proc/loadavg` antes y después (comandos
+   arriba). Si el load de 1 min previo/posterior es > 2,0 (mitad
+   de las 4 vCPU), ventana no limpia: no ejecutar o invalidar.
+2. **Tiempos:** mediana de render por chunk software > 163 ms o
+   WebGL > 153 ms (> 1,5× las referencias C8 de la misma
+   definición, 108,7/102,0 ms) ⇒ interferida, inválida para
+   costes. Readback por captura > 156 ms (> 1,5× la referencia
+   limpia del crítico en C10, 104,05 ms) ⇒ interferencia también
+   en readback.
+3. **Determinismo:** pasos finales ≠ 16.000.416 en algún lado,
+   capturas ≠ {2, 17}, hashes o histograma del chunk 17 ≠ los
+   esperados, o `pasosIguales:false` ⇒ divergencia; inválida como
+   confirmación.
+4. **CDP:** `errores` ≠ `[]` o ausencia de `__C2RESULTS` ⇒ inválida.
+
+listo para ventana serializada
+`node scripts/c2-medir.mjs "http://127.0.0.1:8769/c2-webgl.html?ipa=1&engine=1"`
+
 ## Siguiente acción
 
-C12: repetir la corrida C11 sin carga paralela (o con GPU real)
-para obtener evidencia de costes, y cerrar los bloqueos de producto
-que quedan —blend/cull y z-buffer real por segmento en
+Orquestador: ejecutar la corrida C12 limpia en ventana serializada
+con el comando exacto y los criterios de § Preparación C12; tras
+una corrida limpia (o con GPU real), cerrar los bloqueos de
+producto que quedan —blend/cull y z-buffer real por segmento en
 `BackendWebGL2`, superficie de readback en producto (framebuffer o
 canvas en UI) decidida con el orquestador—, repitiendo el control
 de backpressure con varias corridas. La selección ya es por sesión

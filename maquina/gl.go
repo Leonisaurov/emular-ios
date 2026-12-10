@@ -102,6 +102,12 @@ func (e *EstadoHLE) glClear(mascara uint32) {
 	// se guarda la que estaba vigente al abrirlo: es la que sirve para situar
 	// la bola sobre la malla que se acaba de pintar.
 	e.cuadroDibujado = false
+	// C6: un backend con limpieza propia (WebGL2) limpia su lienzo en
+	// este mismo borde de cuadro. El software no implementa la
+	// interfaz: para la ruta por defecto es un no-op estricto.
+	if b, ok := e.backendGL().(BackendConLimpieza); ok {
+		b.Limpiar(e.ColorLimpio)
+	}
 }
 
 // hashLimpio devuelve la huella FNV del framebuffer totalmente limpio. Como
@@ -908,6 +914,11 @@ func (e *EstadoHLE) presentarCuadro() {
 // hash perezoso el cuadro terminado vive en FramebufferPendiente, no en
 // Framebuffer (que ya es el cuadro nuevo en curso).
 func (e *EstadoHLE) presentarDatos(datos []byte) {
+	// C6: un backend con lote pendiente (WebGL2) lo descarga al
+	// presentar; el software no implementa la interfaz (no-op).
+	if b, ok := e.backendGL().(BackendConPresentacion); ok {
+		b.PresentarLote()
+	}
 	// C4: componer los fondos de la jerarquía de B sobre el cuadro que
 	// se presenta ANTES de copiarlo (sin jerarquía es no-op estricto).
 	// Ver gl_presentar_vistas.go.

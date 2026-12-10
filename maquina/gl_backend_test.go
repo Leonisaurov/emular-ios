@@ -378,3 +378,27 @@ func TestGlDrawArraysEntregaPrimitivasAlBackend(t *testing.T) {
 		t.Fatalf("color en la instantánea = %v", ll.inst.ColorActual)
 	}
 }
+
+// TestSoftwareSinGanchosYSetterRestauraDefecto (C6): el backend por
+// defecto no implementa los ganchos opcionales de limpieza ni de
+// presentación (los hooks de glClear/presentarDatos son no-op con él),
+// y EstablecerFabricaBackend(nil) restaura el defecto software.
+func TestSoftwareSinGanchosYSetterRestauraDefecto(t *testing.T) {
+	e := estadoParaBackend()
+	if _, ok := e.backendGL().(BackendConLimpieza); ok {
+		t.Fatalf("el software no debe implementar BackendConLimpieza (hook no-op por defecto)")
+	}
+	if _, ok := e.backendGL().(BackendConPresentacion); ok {
+		t.Fatalf("el software no debe implementar BackendConPresentacion (hook no-op por defecto)")
+	}
+	fake := &backendRegistrador{}
+	EstablecerFabricaBackend(func(e2 *EstadoHLE) BackendGL { return fake })
+	defer EstablecerFabricaBackend(nil)
+	if got := e.backendGL(); got != BackendGL(fake) {
+		t.Fatalf("con la fábrica puesta, backendGL = %T, esperado el registrador", got)
+	}
+	EstablecerFabricaBackend(nil)
+	if _, ok := e.backendGL().(*BackendSoftware); !ok {
+		t.Fatalf("con nil la fábrica debe restaurar el software por defecto")
+	}
+}

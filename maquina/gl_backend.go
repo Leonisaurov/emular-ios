@@ -202,3 +202,36 @@ var nuevoBackendGL = func(e *EstadoHLE) BackendGL {
 func (e *EstadoHLE) backendGL() BackendGL {
 	return nuevoBackendGL(e)
 }
+
+// BackendConLimpieza es el gancho opcional de borde de cuadro: quien lo
+// implementa (BackendWebGL2) limpia su propio lienzo/profundidad y
+// reinicia su orden de pintor cuando el frontend hace glClear
+// (gl.go). El software no lo implementa: para él el hook es un
+// type-assert fallido y cero coste semántico.
+type BackendConLimpieza interface {
+	Limpiar(color [4]uint8)
+}
+
+// BackendConPresentacion es el gancho opcional de presentación: quien
+// lo implementa descarga su lote pendiente cuando el frontend presenta
+// el cuadro (presentarDatos). El software no lo implementa.
+type BackendConPresentacion interface {
+	PresentarLote()
+}
+
+// EstablecerFabricaBackend selecciona la fábrica de backend de sesión
+// (opt-in explícito del llamador, p. ej. el arnés C6). NO cambia el
+// defecto: sin llamarla —o con nil— nuevoBackendGL sigue devolviendo
+// el rasterizador software. La selección de producto (flag por sesión
+// en EstadoHLE, decidida con el orquestador) queda como vía futura
+// documentada en el handoff C6; esta función existe para que un arnés
+// pueda sustituir el backend sin tocar dyld.go ni el defecto.
+func EstablecerFabricaBackend(f func(*EstadoHLE) BackendGL) {
+	if f == nil {
+		nuevoBackendGL = func(e *EstadoHLE) BackendGL {
+			return &BackendSoftware{e: e}
+		}
+		return
+	}
+	nuevoBackendGL = f
+}

@@ -595,7 +595,7 @@
       "prioridad": 3,
       "dependencias": ["A13-TESTS-PREENCHUFE"],
       "criterios_aceptacion": ["módulo WASM emitido que Node instancia y ejecuta con resultados idénticos a EjecutarIR en los bloques del prototipo", "coste de emisión medido (µs/bloque) frente al frío de descubrimiento actual", "sin enchufar al motor ni afirmar velocidad (eso exige A/B posterior)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/*"],
       "commit_base": "da19a0a",
@@ -614,6 +614,19 @@
       "commit_base": "da19a0a",
       "evidencia": "D12: UI entrega (variable ~15× por carga/coalescencia) pero bola no sale en ventana corta; D10 necesitó ~4s de dispositivo (58-62M pasos a 50ms)",
       "proxima_accion": "Arrastre sostenido sin ráfaga hasta ~4s de dispositivo con checkpoints"
+    },
+    {
+      "id": "A15-EMISOR-MEMORIA",
+      "objetivo": "Ampliar el emisor WASM a LDR/STR sobre el ABI actual (memoria lineal del marco) con diferenciales Node vs EjecutarIR, cerrando las 2 condiciones del crítico A14: caso CMP/lógica-S con shifter y V=1 comparando CPSR completo, y bucle CBZ/CBNZ con ≥2 iteraciones reales del dispatcher; frontera explícita para el resto",
+      "prioridad": 3,
+      "dependencias": ["A14-EMISOR-WASM"],
+      "criterios_aceptacion": ["LDR/STR emitidos ejecutan en Node idénticos a EjecutarIR (estado+memoria) en los casos del prototipo", "los 2 casos Node del crítico en verde", "fuera del subconjunto sigue errorando; sin enchufar ni afirmar velocidad"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/emisor*.go", "recompilador/DISENO-A1.md"],
+      "commit_base": "da19a0a",
+      "evidencia": "A14: emisión ~1µs/bloque; sin casos Node con V=1 ni bucle >1 vuelta (crítico A14)",
+      "proxima_accion": "LDR/STR en el emisor + casos Node V=1 y bucle real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

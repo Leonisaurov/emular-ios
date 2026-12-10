@@ -18601,6 +18601,15 @@
 - Salida: cherry-picks con conflicto resuelto; tests `ok`.
 - Estado: HECHO. Siguiente vía: A14/B11/C8/D13 en curso.
 
+### 2026-12-10 21:06 — A14 integrada inerte (emisor WASM verificado en Node en destino)
+- Objetivo: integrar el prototipo emisor IR→WASM tras crítica APROBAR CON CONDICIONES (pre-enchufe).
+- Hecho: cherry-pick `b5a67c4`..`44610e7` → `main` (`7b58c95`..`fd140b6`); en destino, `TestEmitirWASMNodeBloques` (recto/CBZ/IT) y `TestEmitirFueraDeSubconjunto` PASS, coste de emisión reproducido (2,7 µs/módulo de 3 bloques, n=201, ≈50× más barato que el frío de descubrimiento); gate completo verde y trama del IPA intacta. Quedan para A15: caso Node con V=1/shifter y bucle CBZ de ≥2 iteraciones, más LDR/STR en el emisor.
+- Comando: `git cherry-pick b5a67c4 064d6e0 44610e7`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -run TestEmitir -v ./recompilador/`;
+  `make build-js`; `node scripts/cdp-web-check.mjs`.
+- Salida: cherry-pick limpio; tests Node PASS en destino; CDP `trama 567405AB997D13CF`, `ok:true`.
+- Estado: HECHO. Siguiente vía: A15/B11/C8/D13 en curso. Nada enchufado al motor.
+
 ### 2026-12-10 20:50 — A11 integrada inerte (BLX-reg/MUL, salvedad pre-enchufe en DISENO §6)
 - Objetivo: integrar A11 tras crítica APROBAR (condiciones solo para el enchufe futuro).
 - Hecho: cherry-pick `7c188b9`..`2981859` → `main` (`3e99fb0`..`2318a30`); gate verde en destino y perfil re-ejecutado idéntico (91,68 %, 1948 compilables, 145 no soportadas: vfp=123, vfp-pila=14, tbb=4, tbh=2, ldrd/coproc=1). WASM reconstruido con trama intacta. Quedan como pre-enchufe (DISENO §6): sincronizar la contabilidad BLX del intérprete o evitar BLX-reg→SVC, y el diferencial Rm=15 (pasa a A12). Creada A12 (TBB/TBH/LDRD/coproc + BLX Rm=15) asignada a A.

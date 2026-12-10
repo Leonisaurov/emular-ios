@@ -200,9 +200,19 @@ el bit 0 como LDM-PC, A10 —las cargas a PC no-palabra siguen fuera: el
 intérprete solo salta en LDR palabra—), LDM/STM/PUSH/POP (todos los modos,
 writeback con la base en la lista incluido el quirk anticipado del
 intérprete, y PC en lista con interworking), CBZ/CBNZ (A6, familia
-dominante del desglose: 211/735) y la familia extender UXTB/SXTB/UXTH/SXTH
-con acumulativos (A10). Todo lo demás (LDRD/STRD, multiplicación,
+dominante del desglose: 211/735), la familia extender UXTB/SXTB/UXTH/SXTH
+con acumulativos (A10), BLX por registro enlazando LR con interworking
+(A11) y MUL/MLA (A11). Todo lo demás (LDRD/STRD, TBB/TBH…,
 VFP/NEON…): `IROpNoSoportada` (descubierto, no ejecutado).
+
+Salvedad BLX-reg (A11): la IR replica el estado arquitectónico observable
+(LR enlazado, PC y modo por el bit 0), pero **no** la contabilidad interna
+del intérprete tras un BLX (`PorBLX`, `PilaLR`, `LRPrevio`, `LRBase` en
+`cpu/interprete.go` caso BLX por registro), que el HLE usa para resolver
+el SVC siguiente a una entrada BLX. Antes de enchufar, el punto de
+conexión debe sincronizar esos campos o evitar bloques con BLX-reg
+seguido de SVC; los diferenciales A11 comparan estado de registros/modo,
+que es lo observable sin esa contabilidad.
 
 Estado tras A6 (misma ventana determinista de 10M, predicado propio,
 topes del instrumento como en §1; desglose `NOSOPORTADAS_POR_OP` en la
@@ -226,10 +236,16 @@ caliente 27 en 5 bloques (la cadena de arranque ahora para por
 sin-bloque, no por no-soportada). La decisión VFP sigue C con métrica
 (§7: 0,12 % de visitas frente al umbral del 5 %, invariante en A10).
 
-Siguiente acción concreta: BLX por registro (46; destino dinámico como
-BXLR pero enlazando LR, mismo patrón interworking) y MUL/MLA (12,
-triviales); la decisión VFP se reabre solo con una ventana de gameplay
-del frente D que supere el 5 %. Solo tras eso plantear el backend WASM
+Estado tras A11 (BLX-reg y MUL/MLA en la IR; misma ventana/predicado):
+ponderada 91,68 % (visitas 9168195), bloques compilables 1948/1992, no
+soportadas 145 (vfp 123, vfp-pila 14, tbb 4, tbh 2, ldrd 1, coproc 1),
+pasosIR caliente 27 en 5 bloques (sin cambio de pasos; la frontera sigue
+siendo sin-bloque). La decisión VFP sigue C con métrica (§7: 0,12 % de
+visitas frente al umbral del 5 %, invariante en A11).
+
+Siguiente acción concreta: TBB/TBH (6; tablas de salto dinámicas, mismo
+patrón indirecto) y LDRD/STRD residuales son colas pequeñas; el grueso
+residual es VFP-decisión (§7). Solo tras eso plantear el backend WASM
 sobre la IR y medir pasos/s frente al intérprete en igualdad de
 condiciones.
 

@@ -21,12 +21,16 @@ import (
 // salvo colisión de hash. Es una superficie de depuración del modelo,
 // no una apariencia iOS.
 //
-// Texto: NO se pinta ningún glifo. `Texto`/`Titulo` viajan en el contrato
-// pero los fixtures no traen atlas en bundle (`default16x16.tga` sólo
-// existe en el bundle del juego) y el rasterizador de glifos vive en el
-// camino GL de C. Hasta que C exponga un blitter de glifos (o se acuerden
-// las métricas 16x16 leyendo el atlas ya subido), etiqueta y botón se
-// representan únicamente por el fondo de su rect. Nada de texto falso.
+// Texto (B8): los glifos salen de la tabla propia 5x7 de fuente2d.go
+// (dibujados en código, sin atlas de bundle). Se pinta `Texto` de cada
+// vista y `Titulo` de cada botón DENTRO de su rect, con recorte al rect
+// y al buffer: UILabel alineada a la izquierda (con 2*escala de
+// padding) y UIButton centrada, ambas centradas en vertical; escala 2
+// si el texto cabe a esa escala, si no 1. Carácter sin tabla: avanza en
+// blanco (nunca se inventa un glifo). Color de texto fijo blanco opaco
+// (ColorTexto2D), elección de esta superficie, no de UIKit. El gancho
+// de producción ya existe en main vía C4 (presentarDatos); esta rama
+// no toca gl.go.
 //
 // Reglas de pintado (las mismas que el contrato anuncia para C):
 //   - Orden: el de InstantaneaVistas (padres antes que hijos): un hijo
@@ -181,6 +185,80 @@ func PintarJerarquiaEn(destino []byte, ancho, alto int, j JerarquiaVistas) {
 			continue
 		}
 		rellenarRect2D(destino, ancho, alto, v.Rect, ColorVista2D(v.Clase, v.Objeto))
+		texto := v.Texto
+		if v.EsBoton && v.Titulo != "" {
+			texto = v.Titulo
+		}
+		if texto != "" {
+			pintarTexto2D(destino, ancho, alto, v.Rect, texto, v.EsBoton)
+		}
+	}
+}
+
+// ColorTexto2D es el color fijo de los glifos en esta superficie (B8):
+// blanco opaco, elección declarada de B (no un color de UIKit).
+var ColorTexto2D = [4]uint8{0xFF, 0xFF, 0xFF, 0xFF}
+
+// pintarTexto2D dibuja texto con la fuente 5x7 dentro de rect.
+// centrada=false: pegado a la izquierda con padding 2*escala.
+// centrada=true: centrado horizontal. Vertical siempre centrada.
+// Escala: 2 si todo el texto cabe a escala 2 en el rect, si no 1 (y se
+// recorta por el borde derecho del rect). Ningún píxel de glifo sale
+// del rect ni del buffer.
+func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto string, centrada bool) {
+	runas := []rune(texto)
+	if len(runas) == 0 {
+		return
+	}
+	rx0, ry0 := int(rect[0]), int(rect[1])
+	rx1, ry1 := int(rect[0]+rect[2]), int(rect[1]+rect[3])
+	anchoRect, altoRect := rx1-rx0, ry1-ry0
+	if anchoRect <= 0 || altoRect <= 0 {
+		return
+	}
+	escala := 1
+	anchoEscala2 := len(runas)*6*escala*2 - escala*2
+	if altoRect >= 14 && anchoRect >= anchoEscala2 {
+		escala = 2
+	}
+	anchoTexto := len(runas)*6*escala - escala
+	inicioX := rx0 + 2*escala
+	if centrada {
+		inicioX = rx0 + (anchoRect-anchoTexto)/2
+		if inicioX < rx0 {
+			inicioX = rx0
+		}
+	}
+	inicioY := ry0 + (altoRect-7*escala)/2
+	if inicioY < ry0 {
+		inicioY = ry0
+	}
+	for i, r := range runas {
+		glifo, ok := glifos5x7[r]
+		if !ok {
+			continue // sin tabla: avanza en blanco, no se inventa
+		}
+		baseX := inicioX + i*6*escala
+		for gy := 0; gy < 7; gy++ {
+			for gx := 0; gx < 5; gx++ {
+				if glifo[gy][gx] != '#' {
+					continue
+				}
+				for dy := 0; dy < escala; dy++ {
+					for dx := 0; dx < escala; dx++ {
+						px := baseX + gx*escala + dx
+						py := inicioY + gy*escala + dy
+						if px < rx0 || px >= rx1 || py < ry0 || py >= ry1 ||
+							px < 0 || py < 0 || px >= ancho || py >= alto {
+							continue
+						}
+						j := (py*ancho + px) * 4
+						destino[j], destino[j+1], destino[j+2], destino[j+3] =
+							ColorTexto2D[0], ColorTexto2D[1], ColorTexto2D[2], ColorTexto2D[3]
+					}
+				}
+			}
+		}
 	}
 }
 

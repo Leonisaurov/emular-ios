@@ -1514,3 +1514,76 @@ Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./ma
 re-ejecución tras el retoque de la crítica). Sin
 cambios de código en D8 (solo este handoff); mm3 no verificado por no tocar
 el HLE en esta tarea (así consta en el encargo).
+
+## Entrega D9-MM3-PUERTA1 (2026-12-10) — bola clavada en el spawn; puerta 1 no alcanzada
+
+Veredicto: **fracaso honesto — bloqueo en el spawn clasificado con trazas**
+(sin transición en ninguna corrida; ninguna entrada legítima del arnés
+saca la bola de su posición inicial en 100M pasos). Sin defecto HLE nuevo
+(la entrega de acelerómetro de D6 funciona; no se tocó código). Sin
+inyección de estado: solo sondas de lectura (`BXT`) y entrada legítima
+(`IOS_ACEL`/`IOS_ACEL_HLE`, autoguiá accel/pad del arnés). Logs en
+`~/Develop/.tmp/d9mm3/{sw30-00,sw30-20,sw30-m20,sw30-02,base100,guia-pad,guia-acel}.log`.
+
+Reproducibilidad: **un solo binario para todas las corridas**,
+`/data/home/Develop/.tmp/d9mm3/ipaejecutar`,
+`sha256=b57e0cec44761654feabba16e4bd3abf1dddc2eeae7a905146b34d3faed38645`
+(compilado en D9 desde HEAD `2d274d2`). Entorno común:
+`env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 … tcr -c 3 -m 2G -H 1536M -s 1G -r 512M
+/data/home/Develop/.tmp/d9mm3/ipaejecutar
+/data/home/Develop/Emular/IOS/web/ipa-ref/mm3freeipad.ipa <pasos>`,
+con `IOS_ACEL_HLE=1 IOS_ACEL=<vector> IOS_BOLA_TRACE=2000000` en el
+barrido y `IOS_AUTOGUIA*`/`IOS_WATCH_ADDR=0x8FF00` en el control.
+
+Hallazgo previo de medida: el nivel de mm3 termina de cargar hacia los
+~15.9M pasos (las BXT empiezan a los 16M); corridas de 16M no muestran
+bola. A 30M–100M la bola permanece en `loc=(-8.276,-8.658,13.344001)`
+(vz se asienta ≈−0.2: reposo en el spawn) en **todas** las corridas:
+base (0,0) 100M, vectores (±2,0)/(0,2) 30M, autoguiá pad 100M y autoguiá
+accel amplitud 3.0 100M — en todas, 1 sola muestra `loc` distinta y
+distancia 2D calculada a puerta 1 (137,37) siempre 152.28, sin ningún
+`WATCH` de cambio de nivel (`_currentlevel` `0x8FF00` solo registra su
+escritura inicial a `level0`), con `framebuffer pixeles=57941
+trama=0xAAC203B22ECEFCC1` canónico en todas.
+
+### Tabla de control en mm3 (Δv@20M/24M frente a base con entrega (0,0))
+
+| Vector | loc@20M | Δv@20M vs base | Lectura |
+| --- | --- | --- | --- |
+| `(0,0)` (base) | (-8.276,-8.658,13.344) | — | reposo en spawn |
+| `(2,0)` | idéntica a base | (0,0,0) | inerte en spawn |
+| `(-2,0)` | idéntica a base | (0,0,0) | ídem (distinto que en manic2free) |
+| `(0,2)` | idéntica a base | (0,0,0) | ídem |
+
+Es decir: en mm3 el mapa accel→Δv **no** es el de manic2free medido en D8
+(allí (0,±2) daban ∓53 de Δvy y (−2,0) frenaba vx): aquí, con la bola en
+el cuenco del spawn, ningún vector ≤2g la mueve en 30M pasos. Esto no
+contradice D1: allí la bola **fuera** del spawn sí respondía a (2,0)
+(Δ≈(−1.58,+4.10) a 20M tras teletransporte diagnóstico de la época, hoy
+prohibido como evidencia) y el autoguiá con reloj intermedio
+(`IOS_RELOJ_MS=50`, 1.5B pasos) llegó a 74.2 de la puerta 1. Lo que no se
+reprodujo en D9 es la salida del spawn con lazos del arnés a reloj por
+cuadros en 100M pasos (~140 cuadros).
+
+### Clasificación y siguiente vía
+
+Bloqueo de control en el spawn (umbral/pendiente locales: la inclinación
+entregada —constante ≤2g y autoguiá hasta amplitud 3.0, pad dirigido—
+no basta para sacar la bola de `(-8.276,-8.658,13.344)` en el horizonte
+probado; no se fuerza el vector más allá de la entrada legítima). Vía
+siguiente concreta: **UI web con arrastre/flechas como entrada humana**
+con feedback visual (la vía que sí jugó en mm3 según el registro: «Un
+humano con feedback visual sí puede jugar: la UI web entrega inclinación
+con arrastre y flechas»), o reproducir en el arnés la configuración de
+autoguía de D1 (`IOS_RELOJ_MS=50`, horizontes de 300M–1.5B pasos) para
+salir del spawn antes de atacar la ventana ±12.
+
+Propuesta COMPATIBILIDAD: fila mm3freeipad, Interactúa «acelerómetro al
+delegado registrado ✓ (D6); puerta 1 no alcanzada por control (D9): la
+bola no sale del spawn (-8.276,-8.658,13.344) con ninguna entrada del
+arnés en 100M pasos; Δv en spawn ≡ 0 para (0/±1/±2) por eje —distinta de
+manic2free (D8)—; vía siguiente: UI web humana o autoguía D1 con reloj
+intermedio». Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
+→ `ok nucleo/loader 0.003s` / `ok nucleo/maquina 0.047s` (2026-12-10). Sin
+cambios de código en D9 (solo este handoff); manic2free no reverificado
+por no tocar el HLE en esta tarea.

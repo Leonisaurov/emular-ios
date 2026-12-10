@@ -668,3 +668,32 @@
     C|V asertado (un mutante «MOVS no toca C» daría solo V y falla).
     Ningún caso destapó divergencia nueva en producción además del
     export del id, que era la decisión pedida.
+
+- A16-EMISOR-PILA-LDRD (2026-12-10; commits `000aa3e` emisor+tests,
+  `9ef12ff` DISENO §8; sin push, sin enchufar, sin afirmar velocidad):
+  - Emisor ampliado a pila LDM/STM/PUSH/POP en todos los modos sobre el
+    ABI vigente (semántica de `ejecutarBloqueIR`: direcciones por modo,
+    Decrementar fuerza DB, rango completo chequeado antes de tocar
+    nada, writeback anticipado con la base en lista —en STM se almacena
+    la base ya actualizada; en LDM prevalece la carga— y posterior si la
+    base no está en lista) y a LDRD/STRD con chequeo de rango de 8 bytes
+    previo (frontera estado=1/id=-2 sin efectos parciales). PC en lista
+    (LDM/POP) queda **fuera** del subconjunto emitido: error de emisión
+    (test `TestEmitirFueraDeSubconjunto` con LDM-PC), nunca emisión
+    incorrecta.
+  - Diferenciales Node vs `EjecutarIR` (estado completo + memoria +
+    centinelas): pila A32 completa (STMDB/LDMIA/STMIA/LDMDA), STM y LDM
+    con base en lista, PUSH/POP Thumb, LDRD/STRD dentro de rango
+    (vectores Thumb-2) y frontera de segunda palabra fuera de rango en
+    ambas (ni registros ni primera palabra tocados, id=-2 asertado).
+  - Re-perfil 10M (mismo comando, x2 idéntico salvo TIEMPO) sin cambios
+    de cobertura IR (el perfil no usa el emisor): ponderada 91,70 %,
+    compilables 1955/1992, no soportadas 137 (solo VFP: 123+14),
+    pasosIR 27. VFP sigue C por métrica (0,12 % < 5 %).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.204s` / `ok      nucleo/cpu 0.090s`.
+  - Siguiente tarea concreta: nada de ISA pendiente salvo VFP-decisión
+    (§7, solo con ventana de gameplay >5 %); el emisor solo crece si el
+    integrador lo prioriza (siguiente escalón natural: BL con retorno
+    por dispatcher o PC-en-lista vía id de bloque dinámico).

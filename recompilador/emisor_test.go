@@ -199,10 +199,10 @@ func TestEmitirWASMNodeBloques(t *testing.T) {
 // correrMemoriaA32 ejecuta un programa A32 de memoria por EjecutarIR (con
 // memoria clonada) y por el módulo WASM en Node, comparando registros,
 // CPSR, las palabras pedidas y la palabra de estado (68).
-func correrMemoriaA32(t *testing.T, nombre string, programa []uint32, inicial *core.Registros, datos map[uint32]uint32, addrs []uint32, estadoEsperado uint32) marcoSalida {
+func correrMemoriaA32(t *testing.T, nombre string, programa []uint32, inicial *core.Registros, datos map[uint32]uint32, addrs []uint32, tamanoMem uint32, estadoEsperado uint32) marcoSalida {
 	t.Helper()
 	crear := func() *core.MemoriaPlana {
-		mem := core.NuevaMemoriaPlana(0x400, nil)
+		mem := core.NuevaMemoriaPlana(tamanoMem, nil)
 		for i, p := range programa {
 			mem.Escribir32(uint32(i)*4, p)
 		}
@@ -255,7 +255,7 @@ func TestEmitirWASMMemoria(t *testing.T) {
 			[]uint32{0xE5B10004, 0xE12FFF1E},
 			&core.Registros{R: [16]uint32{1: 0x100, 14: 0x1000}},
 			map[uint32]uint32{0x100: 0x11111111, 0x104: 0xCAFEBABE, 0x108: 0x22222222},
-			[]uint32{0x104, 0x100, 0x108}, 0)
+			[]uint32{0x104, 0x100, 0x108}, 0x400, 0)
 	})
 	t.Run("STR base igual a destino", func(t *testing.T) {
 		// str r0,[r0,#4] ; bx lr  (Rn == Rd == r0; centinelas 0x100/0x108)
@@ -263,7 +263,7 @@ func TestEmitirWASMMemoria(t *testing.T) {
 			[]uint32{0xE5810004, 0xE12FFF1E},
 			&core.Registros{R: [16]uint32{0: 0x100, 14: 0x1000}},
 			map[uint32]uint32{0x100: 0xDEAD0001, 0x108: 0x22222222},
-			[]uint32{0x104, 0x100, 0x108}, 0)
+			[]uint32{0x104, 0x100, 0x108}, 0x400, 0)
 	})
 	t.Run("offset por registro desplazado", func(t *testing.T) {
 		// ldr r0,[r1,r2,lsl#2] ; bx lr  (r1=0x100, r2=4 -> [0x110]; centinelas)
@@ -271,7 +271,7 @@ func TestEmitirWASMMemoria(t *testing.T) {
 			[]uint32{0xE7910102, 0xE12FFF1E},
 			&core.Registros{R: [16]uint32{1: 0x100, 2: 4, 14: 0x1000}},
 			map[uint32]uint32{0x100: 0x11111111, 0x108: 0x22222222, 0x110: 0x0BADF00D},
-			[]uint32{0x110, 0x100, 0x108}, 0)
+			[]uint32{0x110, 0x100, 0x108}, 0x400, 0)
 	})
 	t.Run("fuera de rango para antes", func(t *testing.T) {
 		// ldr r0,[r1,#4] con r1=0x20000: fuera de la memoria del módulo (1 pág.)
@@ -279,7 +279,7 @@ func TestEmitirWASMMemoria(t *testing.T) {
 			[]uint32{0xE5910004, 0xE12FFF1E},
 			&core.Registros{R: [16]uint32{0: 0xDEAD, 1: 0x20000, 14: 0x1000}},
 			map[uint32]uint32{0x100: 0xCAFEBABE},
-			[]uint32{0x100}, 1)
+			[]uint32{0x100}, 0x400, 1)
 		if got := wasm.Mem["72"]; got != 0xFFFFFFFE {
 			t.Fatalf("fuera de rango: id en marco = 0x%08X, esperado 0xFFFFFFFE (-2)", got)
 		}
@@ -296,7 +296,7 @@ func TestEmitirWASMMemoria(t *testing.T) {
 			[]uint32{0xE3B00007, 0xE5910004, 0xE12FFF1E},
 			&core.Registros{R: [16]uint32{1: 0x20000, 14: 0x1000}},
 			map[uint32]uint32{0x100: 0xCAFEBABE},
-			[]uint32{0x100}, 1)
+			[]uint32{0x100}, 0x400, 1)
 		if wasm.Regs[0] != 7 {
 			t.Fatalf("previo+OOR: r0=0x%X, esperado 7 (MOVS previo aplicado, LDR no ejecutado)", wasm.Regs[0])
 		}
@@ -309,7 +309,7 @@ func TestEmitirWASMMemoria(t *testing.T) {
 			[]uint32{0xE3A00007, 0xE12FFF1E},
 			&core.Registros{R: [16]uint32{14: 0x1000}},
 			map[uint32]uint32{0x100: 0xCAFEBABE},
-			[]uint32{0x100}, 0)
+			[]uint32{0x100}, 0x400, 0)
 		if got := wasm.Mem["72"]; got != 0xFFFFFFFF {
 			t.Fatalf("salida normal: id en marco = 0x%08X, esperado 0xFFFFFFFF (-1)", got)
 		}
@@ -388,15 +388,146 @@ func TestEmitirWASMBucleCBZMultiIteracion(t *testing.T) {
 	}
 }
 
+// TestEmitirWASMPilaYLdrd cubre los diferenciales Node de A16: pila
+// (modos y base-en-lista con la semántica del intérprete) y dobles
+// palabra dentro de rango, comparando estado completo y memoria con
+// centinelas intactas.
+func TestEmitirWASMPilaYLdrd(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skipf("node no disponible para el harness WASM del emisor: %v", err)
+	}
+	t.Run("pila A32 todos los modos", func(t *testing.T) {
+		programa := []uint32{
+			0xE92D4003, // stmdb sp!,{r0,r1,lr}
+			0xE3A00000, // mov r0,#0
+			0xE8BD0005, // ldmia sp!,{r0,r2}
+			0xE8A1000D, // stmia r1!,{r0,r2,r3}
+			0xE8310030, // ldmda r1!,{r4,r5}
+			0xE12FFF1E, // bx lr
+		}
+		reg := &core.Registros{}
+		reg.R[0], reg.R[1], reg.R[2], reg.R[3], reg.R[13], reg.R[14] = 0x11111111, 0x100, 0x22222222, 0x33333333, 0x200, 0x1000
+		correrMemoriaA32(t, "pila A32",
+			programa, reg,
+			map[uint32]uint32{0x110: 0xDEAD0001},
+			[]uint32{0x1F4, 0x1F8, 0x100, 0x104, 0x108, 0x110}, 0x400, 0)
+	})
+	t.Run("STM base en lista prevalece destino ya actualizado", func(t *testing.T) {
+		correrMemoriaA32(t, "STM base-en-lista",
+			[]uint32{0xE8A00005, 0xE12FFF1E}, // stmia r0!,{r0,r2}; bx lr
+			&core.Registros{R: [16]uint32{0: 0x300, 2: 0x2222, 14: 0x1000}},
+			map[uint32]uint32{0x310: 0xDEAD0001},
+			[]uint32{0x300, 0x304, 0x310}, 0x400, 0)
+	})
+	t.Run("LDM base en lista prevalece la carga", func(t *testing.T) {
+		correrMemoriaA32(t, "LDM base-en-lista",
+			[]uint32{0xE8B00005, 0xE12FFF1E}, // ldmia r0!,{r0,r2}; bx lr
+			&core.Registros{R: [16]uint32{0: 0x300, 14: 0x1000}},
+			map[uint32]uint32{0x300: 0xAAAA, 0x304: 0xBBBB, 0x310: 0xDEAD0001},
+			[]uint32{0x300, 0x304, 0x310}, 0x400, 0)
+	})
+	t.Run("PUSH POP Thumb", func(t *testing.T) {
+		medias := []uint16{0xB501, 0x2000, 0xBC01, 0x4770} // push{r0,lr}; movs r0,#0; pop{r0}; bx lr
+		crear := func() *core.MemoriaPlana {
+			mem := core.NuevaMemoriaPlana(0x400, nil)
+			for i, m := range medias {
+				mem.Escribir16(uint32(i*2), m)
+			}
+			return mem
+		}
+		memIR := crear()
+		bloques, err := DescubrirBloques(memIR, ClaveBloque{Dir: 0, Thumb: true}, 4096)
+		if err != nil {
+			t.Fatalf("DescubrirBloques: %v", err)
+		}
+		inicial := &core.Registros{R: [16]uint32{0: 0x1234, 13: 0x200, 14: 0x1001}}
+		regEsperado := *inicial
+		EjecutarIR(&regEsperado, memIR, bloques, ClaveBloque{Dir: 0, Thumb: true}, 100)
+		modulo, err := EmitirWASM(bloques, ClaveBloque{Dir: 0, Thumb: true})
+		if err != nil {
+			t.Fatalf("EmitirWASM: %v", err)
+		}
+		wasm := ejecutarWASMNode(t, modulo, inicial, []uint32{0x1F8, 0x1FC, 0x200}, map[uint32]uint32{0x200: 0xDEAD0001})
+		compararMarco(t, "push/pop Thumb", wasm, marcoJSON{Regs: regEsperado.R, CPSR: regEsperado.CPSR}, inicial)
+		if wasm.Mem["504"] != 0x1234 || wasm.Mem["508"] != 0x1001 || wasm.Mem["512"] != 0xDEAD0001 {
+			t.Fatalf("mem1F8=0x%X mem1FC=0x%X mem200(centinela)=0x%X", wasm.Mem["504"], wasm.Mem["508"], wasm.Mem["512"])
+		}
+	})
+	t.Run("LDRD STRD dentro de rango Thumb", func(t *testing.T) {
+		medias := []uint16{
+			0xF240, 0x1000, // movw r0,#0x100
+			0xF240, 0x0111, // movw r1,#0x11
+			0xF240, 0x0222, // movw r2,#0x22
+			0xE940, 0x1202, // strd r1,r2,[r0,#8]
+			0xF240, 0x0100, // movw r1,#0
+			0xF240, 0x0200, // movw r2,#0
+			0xE9C0, 0x3402, // ldrd r3,r4,[r0,#8]
+			0x4770, // bx lr
+		}
+		crear := func() *core.MemoriaPlana {
+			mem := core.NuevaMemoriaPlana(0x400, nil)
+			for i, m := range medias {
+				mem.Escribir16(uint32(i*2), m)
+			}
+			mem.Escribir32(0x110, 0xDEAD0001)
+			return mem
+		}
+		memIR := crear()
+		bloques, err := DescubrirBloques(memIR, ClaveBloque{Dir: 0, Thumb: true}, 4096)
+		if err != nil {
+			t.Fatalf("DescubrirBloques: %v", err)
+		}
+		inicial := &core.Registros{R: [16]uint32{14: 0x1001}}
+		regEsperado := *inicial
+		EjecutarIR(&regEsperado, memIR, bloques, ClaveBloque{Dir: 0, Thumb: true}, 100)
+		modulo, err := EmitirWASM(bloques, ClaveBloque{Dir: 0, Thumb: true})
+		if err != nil {
+			t.Fatalf("EmitirWASM: %v", err)
+		}
+		wasm := ejecutarWASMNode(t, modulo, inicial, []uint32{0x108, 0x10C, 0x110}, map[uint32]uint32{0x110: 0xDEAD0001})
+		compararMarco(t, "LDRD/STRD Thumb", wasm, marcoJSON{Regs: regEsperado.R, CPSR: regEsperado.CPSR}, inicial)
+		if wasm.Mem["264"] != 0x11 || wasm.Mem["268"] != 0x22 || wasm.Mem["272"] != 0xDEAD0001 {
+			t.Fatalf("mem108=0x%X mem10C=0x%X centinela110=0x%X", wasm.Mem["264"], wasm.Mem["268"], wasm.Mem["272"])
+		}
+	})
+	t.Run("LDRD segunda palabra fuera de rango", func(t *testing.T) {
+		// ldrd r2,r3,[r1] con r1=0xFFFC: la 1ª palabra cabe, la 2ª no.
+		wasm := correrMemoriaA32(t, "LDRD OOR",
+			[]uint32{0xE1C120D0, 0xE12FFF1E},
+			&core.Registros{R: [16]uint32{1: 0xFFFC, 2: 0xAAAA, 3: 0xBBBB, 14: 0x1000}},
+			map[uint32]uint32{0xFFFC: 0x11223344, 0x100: 0xCAFEBABE},
+			[]uint32{0xFFFC, 0x100}, 0x10000, 1)
+		if got := wasm.Mem["72"]; got != 0xFFFFFFFE {
+			t.Fatalf("LDRD OOR: id en marco = 0x%08X, esperado -2 (−2)", got)
+		}
+		if wasm.Regs[2] != 0xAAAA || wasm.Regs[3] != 0xBBBB {
+			t.Fatalf("LDRD OOR: r2/r3 tocados (0x%X/0x%X)", wasm.Regs[2], wasm.Regs[3])
+		}
+	})
+	t.Run("STRD segunda palabra fuera de rango", func(t *testing.T) {
+		wasm := correrMemoriaA32(t, "STRD OOR",
+			[]uint32{0xE1C120F0, 0xE12FFF1E},
+			&core.Registros{R: [16]uint32{1: 0xFFFC, 2: 0xAA, 3: 0xBB, 14: 0x1000}},
+			map[uint32]uint32{0xFFFC: 0xCAFEBABE, 0x100: 0xDEAD0001},
+			[]uint32{0xFFFC, 0x100}, 0x10000, 1)
+		if got := wasm.Mem["72"]; got != 0xFFFFFFFE {
+			t.Fatalf("STRD OOR: id en marco = 0x%08X, esperado -2", got)
+		}
+		if wasm.Mem["65532"] != 0xCAFEBABE {
+			t.Fatalf("STRD OOR: la primera palabra se escribió pese a la frontera: 0x%08X", wasm.Mem["65532"])
+		}
+	})
+}
+
 // TestEmitirFueraDeSubconjunto fija la frontera del prototipo: doble
-// palabra, SVC y BL hacen fallar la emisión (nunca se emite algo
-// incorrecto en silencio). El LDR simple ya se emite desde A15.
+// palabra compleja, PC en lista, SVC y BL hacen fallar la emisión (nunca se emite algo
+// incorrecto en silencio). El LDR simple y la pila sin PC ya se emiten.
 func TestEmitirFueraDeSubconjunto(t *testing.T) {
 	casos := []struct {
 		nombre   string
 		programa []uint32
 	}{
-		{"LDRD", []uint32{0xE1C120D0, 0xE12FFF1E}},
+		{"LDM-PC", []uint32{0xE8BD8010, 0xE12FFF1E}},
 		{"SVC", []uint32{0xEF000005, 0xE12FFF1E}},
 		{"BL", []uint32{0xEB000000, 0xE12FFF1E, 0xE12FFF1E}},
 	}

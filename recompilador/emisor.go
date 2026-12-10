@@ -179,17 +179,21 @@ func validarEmision(blk *Bloque) error {
 				return fmt.Errorf("emisor: Rt fuera del banco en %s", blk.Clave)
 			}
 		case IROpLDR, IROpSTR:
-			if ins.OpCPU == cpu.OperacionLDRD || ins.OpCPU == cpu.OperacionSTRD {
-				return fmt.Errorf("emisor: doble palabra fuera del subconjunto en %s", blk.Clave)
-			}
 			if ins.Rd >= 15 {
 				return fmt.Errorf("emisor: carga/almacenamiento a PC en %s (fuera del subconjunto)", blk.Clave)
 			}
-			if ins.Rd >= 16 || ins.Rn >= 16 || ins.Rm >= 16 {
+			if ins.Rd >= 16 || ins.Rn >= 16 || ins.Rm >= 16 || ins.Ra >= 16 {
 				return fmt.Errorf("emisor: registro fuera del banco en %s", blk.Clave)
 			}
 			if ins.PorRegistro {
 				return fmt.Errorf("emisor: desplazamiento por registro en %s (fuera del subconjunto)", blk.Clave)
+			}
+		case IROpLdm, IROpStm:
+			if ins.RLista&(1<<15) != 0 {
+				return fmt.Errorf("emisor: PC en lista en %s (fuera del subconjunto emitido)", blk.Clave)
+			}
+			if ins.Rn >= 16 {
+				return fmt.Errorf("emisor: registro fuera del banco en %s", blk.Clave)
 			}
 		case IROpBXLR:
 			if !ultima {
@@ -333,6 +337,14 @@ func (em *emisor) emitirSetBloque(codigo []byte, clave ClaveBloque) []byte {
 func (em *emisor) emitirInstr(codigo []byte, blk *Bloque, ins InstrIR, ultima bool) []byte {
 	// Ramas y salida: gestionan el id de bloque.
 	switch ins.Op {
+	case IROpLdm, IROpStm:
+		if ins.Cond != 0xE {
+			codigo = em.emitirCondicion(codigo, ins.Cond, true)
+			codigo = append(codigo, opIf, 0x40)
+			codigo = em.emitirPila(codigo, ins)
+			return append(codigo, opEnd)
+		}
+		return em.emitirPila(codigo, ins)
 	case IROpLDR, IROpSTR:
 		if ins.Cond != 0xE {
 			codigo = em.emitirCondicion(codigo, ins.Cond, true)
@@ -590,6 +602,89 @@ func carryOperando2(codigo []byte, ins InstrIR) []byte {
 	}
 }
 
+// emitirPila emite un LDM/STM/PUSH/POP con la semántica de ejecutarBloqueIR:
+// direcciones por modo (Decrementar fuerza DB), chequeo de rango de todo el
+// bloque antes de tocar nada (frontera estado=1/id=-2 sin efectos), writeback
+// anticipado si la base está en la lista y posterior si no. PC en lista ya
+// lo rechazó validarEmision.
+func (em *emisor) emitirPila(codigo []byte, ins InstrIR) []byte {
+	contar := 0
+	for r := 0; r < 16; r++ {
+		if ins.RLista&(1<<uint(r)) != 0 {
+			contar++
+		}
+	}
+	modo := ins.ModoBloque
+	if ins.Decrementar {
+		modo = 0b10
+	}
+	// base -> tmpA (Rn=15 es el PC de la instrucción, como en el intérprete)
+	if ins.Rn == 15 {
+		codigo = constEmisor(codigo, ins.PC)
+	} else {
+		codigo = append(codigo, opGlobalGet, ins.Rn)
+	}
+	codigo = append(codigo, opGlobalSet, egTmpA)
+	// inicio -> tmpB ; destinoBase -> tmpRes
+	getA := func(c []byte) []byte { return append(c, opGlobalGet, egTmpA) }
+	switch modo {
+	case 0b11: // IB
+		codigo = getA(codigo)
+		codigo = append(codigo, opI32Const, 0x04, opI32Add, opGlobalSet, egTmpB)
+		codigo = getA(codigo)
+		codigo = constEmisor(codigo, uint32(contar*4))
+		codigo = append(codigo, opI32Add, opGlobalSet, egTmpRes)
+	case 0b00: // DA
+		codigo = getA(codigo)
+		codigo = constEmisor(codigo, uint32((contar-1)*4))
+		codigo = append(codigo, opI32Sub, opGlobalSet, egTmpB)
+		codigo = getA(codigo)
+		codigo = constEmisor(codigo, uint32(contar*4))
+		codigo = append(codigo, opI32Sub, opGlobalSet, egTmpRes)
+	case 0b10: // DB
+		codigo = getA(codigo)
+		codigo = constEmisor(codigo, uint32(contar*4))
+		codigo = append(codigo, opI32Sub, opGlobalSet, egTmpB)
+		codigo = append(codigo, opGlobalGet, egTmpB, opGlobalSet, egTmpRes)
+	default: // IA
+		codigo = append(codigo, opGlobalGet, egTmpA, opGlobalSet, egTmpB)
+		codigo = getA(codigo)
+		codigo = constEmisor(codigo, uint32(contar*4))
+		codigo = append(codigo, opI32Add, opGlobalSet, egTmpRes)
+	}
+	// Chequeo de rango completo antes de cualquier efecto.
+	codigo = append(codigo, opMemSize, 0x00, opI32Const)
+	codigo = append(codigo, sleb(65536)...)
+	codigo = append(codigo, opI32Mul, opGlobalSet, egTmpCin)
+	codigo = append(codigo, opGlobalGet, egTmpB, opGlobalGet, egTmpCin)
+	codigo = constEmisor(codigo, uint32(contar*4))
+	codigo = append(codigo, opI32Sub, opI32GtU, opIf, 0x40)
+	codigo = append(codigo, opI32Const, 0x01, opGlobalSet, egEstado)
+	codigo = append(codigo, opI32Const, 0x7E, opGlobalSet, egBloque)
+	codigo = append(codigo, opReturn, opEnd)
+	// Writeback anticipado si la base está en la lista.
+	if ins.EscribirBase && ins.RLista&(1<<uint(ins.Rn)) != 0 {
+		codigo = append(codigo, opGlobalGet, egTmpRes, opGlobalSet, ins.Rn)
+	}
+	// Cursor en tmpCin: reutilizado como dirección corriente.
+	codigo = append(codigo, opGlobalGet, egTmpB, opGlobalSet, egTmpCin)
+	for r := 0; r < 16; r++ {
+		if ins.RLista&(1<<uint(r)) == 0 {
+			continue
+		}
+		if ins.Op == IROpLdm {
+			codigo = append(codigo, opGlobalGet, egTmpCin, opI32Load, 0x02, 0x00, opGlobalSet, uint8(r))
+		} else {
+			codigo = append(codigo, opGlobalGet, egTmpCin, opGlobalGet, uint8(r), opI32Store, 0x02, 0x00)
+		}
+		codigo = append(codigo, opGlobalGet, egTmpCin, opI32Const, 0x04, opI32Add, opGlobalSet, egTmpCin)
+	}
+	if ins.EscribirBase && ins.RLista&(1<<uint(ins.Rn)) == 0 {
+		codigo = append(codigo, opGlobalGet, egTmpRes, opGlobalSet, ins.Rn)
+	}
+	return codigo
+}
+
 // emitirMemoria emite un LDR/STR simple con chequeo de rango en ejecución:
 // si la dirección efectiva sale de la memoria lineal, deja estado=1 e
 // id=-2 y retorna de la función del bloque SIN tocar nada más de esta
@@ -598,7 +693,9 @@ func carryOperando2(codigo []byte, ins InstrIR) []byte {
 // desplazamiento inmediato, post-indexado y writeback posterior).
 func (em *emisor) emitirMemoria(codigo []byte, ins InstrIR) []byte {
 	ancho := ins.Ancho
-	if ancho == 0 {
+	if ins.OpCPU == cpu.OperacionLDRD || ins.OpCPU == cpu.OperacionSTRD {
+		ancho = 8
+	} else if ancho == 0 {
 		ancho = 4
 	}
 	// base -> tmpA (literal Thumb alineado si Rn=15 sin offset por registro)
@@ -672,8 +769,14 @@ func (em *emisor) emitirMemoria(codigo []byte, ins InstrIR) []byte {
 	codigo = append(codigo, opI32Const, 0x7E, opGlobalSet, egBloque) // -2
 	codigo = append(codigo, opReturn, opEnd)
 	// Acceso
-	codigo = append(codigo, opGlobalGet, egTmpRes)
-	if ins.Op == IROpLDR {
+	if ins.OpCPU == cpu.OperacionLDRD {
+		codigo = append(codigo, opGlobalGet, egTmpRes, opI32Load, 0x02, 0x00, opGlobalSet, ins.Rd)
+		codigo = append(codigo, opGlobalGet, egTmpRes, opI32Const, 0x04, opI32Add, opI32Load, 0x02, 0x00, opGlobalSet, ins.Ra)
+	} else if ins.OpCPU == cpu.OperacionSTRD {
+		codigo = append(codigo, opGlobalGet, egTmpRes, opGlobalGet, ins.Rd, opI32Store, 0x02, 0x00)
+		codigo = append(codigo, opGlobalGet, egTmpRes, opI32Const, 0x04, opI32Add, opGlobalGet, ins.Ra, opI32Store, 0x02, 0x00)
+	} else if ins.Op == IROpLDR {
+		codigo = append(codigo, opGlobalGet, egTmpRes)
 		var op byte
 		switch ancho {
 		case 1:
@@ -693,7 +796,7 @@ func (em *emisor) emitirMemoria(codigo []byte, ins InstrIR) []byte {
 		}
 		codigo = append(codigo, op, 0x00, 0x00, opGlobalSet, ins.Rd)
 	} else {
-		codigo = append(codigo, opGlobalGet, ins.Rd)
+		codigo = append(codigo, opGlobalGet, egTmpRes, opGlobalGet, ins.Rd)
 		var op byte
 		switch ancho {
 		case 1:

@@ -619,3 +619,54 @@
     ok  	nucleo/maquina	0.145s
     ok  	nucleo/loader	0.003s
     ```
+
+- Entrega B8 (2026-12-10, misma rama, sin push; commits `f753ebe`
+  fuente+pintor, `3e74213` tests — este handoff va en el siguiente):
+
+  - Fuente propia (`maquina/fuente2d.go`): tabla 5x7 dibujada en
+    código (`map[rune][7]string`, `#`/`.`), PROCEDENCIA declarada en
+    cabecera: ningún fichero de fuente de terceros ni asset
+    descargado. Cubre espacio, `-`/`+`, dígitos 0-9 y las letras de
+    los fixtures (H U P I, a c d e i k l m n o r s t u); extensible
+    con una entrada por carácter; sin entrada = avanza en blanco.
+  - Pintado (`maquina/vistas2d.go`): `Texto` (UILabel, pegado a la
+    izquierda con padding 2·escala) y `Titulo` (UIButton, centrado
+    horizontal), ambos centrados en vertical, escala 2 si todo cabe
+    a escala 2 en el rect (si no 1) y recorte estricto al rect y al
+    buffer. Color de texto fijo blanco opaco `ColorTexto2D`
+    (declarado, no de UIKit). Mismas reglas de oculto efectivo y
+    ventana que B6/B7. Como el pintor ya está cableado vía C4 en
+    main, con jerarquía el texto ahora SÍ se presenta; sin jerarquía
+    (IPA) no cambia nada (ningún llamante nuevo en esta rama).
+  - Ajuste B5 justificado: el centro del botón de HelloUIKit
+    (160,122) pasó de fondo `#099B23FF` a glifo blanco `#FFFFFFFF`
+    (cae en la `l` centrada de «Pulsa») y el buffer-del-host igual;
+    el centro del botón del Contador (160,122) sigue siendo fondo
+    (hueco entre vástagos de la `m`). Todo lo demás del volcado B5
+    queda idéntico (vista, esquinas de etiqueta, ventana de color).
+  - Volcado literal de texto:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPintarTextoHelloB8|TestPintarTextoContadorB8|TestPintarTextoRecorteB8|TestFuente2DCoberturaB8' -v ./maquina/
+    === RUN   TestFuente2DCoberturaB8
+    --- PASS: TestFuente2DCoberturaB8 (0.00s)
+    === RUN   TestPintarTextoHelloB8
+        texto_b8_test.go:80: texto Hello: etiqueta tinta=400 fondo=10800, boton tinta=252 fondo=4148
+    --- PASS: TestPintarTextoHelloB8 (0.00s)
+    === RUN   TestPintarTextoContadorB8
+        texto_b8_test.go:96: texto Contador: cero(26,33)=#FFFFFFFF i(128,118)=#FFFFFFFF
+    --- PASS: TestPintarTextoContadorB8 (0.00s)
+    === RUN   TestPintarTextoRecorteB8
+        texto_b8_test.go:136: recorte: 39 px de glifo, todos dentro de [10 10 20 14]
+    --- PASS: TestPintarTextoRecorteB8 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.013s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.131s
+    ok  	nucleo/loader	0.002s
+    ```
+
+  - Limitaciones restantes: cobertura de caracteres limitada a la
+    tabla (sin entrada = blanco que avanza); escala entera 1/2 sin
+    suavizado; `scale` de UIScreen sigue fijo en 1 (la fuente no
+    escala con perfiles @2x/@3x todavía).

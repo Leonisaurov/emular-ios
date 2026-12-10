@@ -139,6 +139,94 @@ func TestSandboxRespaldoAgotadoNoSobrescribe(t *testing.T) {
 	}
 }
 
+// TestSandboxRespaldoColisionNoPisa (B4, vía a: os.Link atómico): si otro
+// escritor crea el candidato entre la reclamación y el enlace, el Link
+// falla con EEXIST y el respaldo ajeno NO se pisa: se usa el hueco siguiente.
+func TestSandboxRespaldoColisionNoPisa(t *testing.T) {
+	raiz := sandboxTemporal(t)
+	ruta := filepath.Join(raiz, "app.json")
+	if err := os.WriteFile(ruta, []byte("basura-original"), 0o644); err != nil {
+		t.Fatalf("crear corrupto: %v", err)
+	}
+	// Enlazador que simula la colisión: crea el primer candidato con
+	// contenido ajeno justo antes de enlazar de verdad.
+	golpeado := false
+	enlazar := func(origen, destino string) error {
+		if !golpeado {
+			golpeado = true
+			if err := os.WriteFile(destino, []byte("del otro escritor"), 0o644); err != nil {
+				return err
+			}
+		}
+		return os.Link(origen, destino)
+	}
+	e := &EstadoHLE{}
+	got := e.resguardarCorruptoCon(ruta, enlazar)
+	if got != ruta+".corrupto-1" {
+		t.Fatalf("respaldo con colisión = %q, esperado %q", got, ruta+".corrupto-1")
+	}
+	if raw, _ := os.ReadFile(ruta + ".corrupto"); string(raw) != "del otro escritor" {
+		t.Fatalf("el candidato ajeno fue pisado: %q", raw)
+	}
+	if raw, _ := os.ReadFile(got); string(raw) != "basura-original" {
+		t.Fatalf("el corrupto no quedó en el hueco siguiente: %q", raw)
+	}
+	if _, err := os.Stat(ruta); !os.IsNotExist(err) {
+		t.Fatalf("el corrupto debió retirarse de la ruta original (err=%v)", err)
+	}
+	if e.ErrorSandbox != "" {
+		t.Fatalf("la colisión resuelta no es error: %q", e.ErrorSandbox)
+	}
+}
+
+// TestSandboxReintentaRespaldoAlLiberarHueco (B4, vía a): sin huecos al
+// cargar, la sesión es sólo memoria; al liberar un candidato a mitad de
+// sesión, la siguiente escritura respalda el corrupto y ya persiste.
+func TestSandboxReintentaRespaldoAlLiberarHueco(t *testing.T) {
+	raiz := sandboxTemporal(t)
+	const appID = "com.nucleo.contador"
+	ruta := escribirPrefsCrudas(t, raiz, appID, "basura-original")
+	for i := 0; i < 100; i++ {
+		candidato := ruta + ".corrupto"
+		if i > 0 {
+			candidato += "-" + itoa(i)
+		}
+		if err := os.WriteFile(candidato, []byte("ocupado"), 0o644); err != nil {
+			t.Fatalf("ocupar respaldo %d: %v", i, err)
+		}
+	}
+	m := cargarContador(t, raiz, appID)
+	bombearContador(t, m, func() bool { return textoContador(m) == "0" })
+	if m.HLE.defaultsEnDisco != nil {
+		t.Fatal("sin hueco, el disco debió quedar inhibido (nil)")
+	}
+
+	// El host libera un hueco a mitad de sesión y la app vuelve a escribir.
+	if err := os.Remove(ruta + ".corrupto-37"); err != nil {
+		t.Fatalf("liberar hueco: %v", err)
+	}
+	pulsarContador(t, m)
+	bombearContador(t, m, func() bool { return textoContador(m) == "1" })
+
+	if raw, err := os.ReadFile(ruta + ".corrupto-37"); err != nil || string(raw) != "basura-original" {
+		t.Fatalf("hueco liberado tras reintento = %q err=%v, esperado el corrupto original", raw, err)
+	}
+	raw, err := os.ReadFile(ruta)
+	if err != nil {
+		t.Fatalf("prefs persistidas tras reintentar: %v", err)
+	}
+	var archivo struct {
+		Formato int               `json:"formato"`
+		Valores map[string]uint32 `json:"valores"`
+	}
+	if err := json.Unmarshal(raw, &archivo); err != nil || archivo.Valores["contador"] != 1 {
+		t.Fatalf("prefs tras reintento = %s (%+v, err=%v)", raw, archivo, err)
+	}
+	if raw, _ := os.ReadFile(ruta + ".corrupto"); string(raw) != "ocupado" {
+		t.Fatalf("un respaldo ajeno fue pisado: %q", raw)
+	}
+}
+
 // TestSandboxErrorDeRenameQuedaRegistrado: si el rename final falla, el
 // error no se traga: queda en ErrorSandbox y el valor sigue en memoria.
 func TestSandboxErrorDeRenameQuedaRegistrado(t *testing.T) {

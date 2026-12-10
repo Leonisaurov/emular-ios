@@ -28,9 +28,11 @@ import (
 //     (primer sufijo libre: .corrupto, .corrupto-1, ...), se registra el
 //     error y la sesión continúa con las preferencias vacías; la
 //     siguiente escritura crea un fichero nuevo sin tocar la copia. Si
-//     no hay hueco de respaldo (100 ocupados o el rename falla), el
+//     no hay hueco de respaldo (100 ocupados o el enlace falla), el
 //     corrupto NO se sobrescribe jamás: sin disco (nil) la sesión sigue
-//     sólo en memoria hasta que el host libere un hueco.
+//     sólo en memoria y CADA escritura posterior reintenta el respaldo
+//     (basta liberar un candidato a mitad de sesión: la siguiente
+//     escritura ya persiste, sin reiniciar la máquina).
 //   - Error de lectura distinto de "no existe", o de escritura/rename:
 //     se registra en ErrorSandbox y el valor queda en memoria para la
 //     sesión (en js/wasm todo read/write falla así, sin romper nada).
@@ -163,9 +165,10 @@ func (e *EstadoHLE) cargarDefaultsSandbox() {
 			e.ErrorSandbox += "; copia en " + respaldo
 		} else {
 			// Sin respaldo NO se persistirá sobre el corrupto (quedaría
-			// destruido sin copia): la sesión sigue sólo en
-			// memoria (defaultsEnDisco=nil inhibe guardar) con el error
-			// visible, hasta que el host libere un hueco de respaldo.
+			// destruido sin copia): la sesión sigue sólo en memoria
+			// (defaultsEnDisco=nil) con el error visible, y cada
+			// setInteger:forKey: posterior reintenta el respaldo
+			// (reintentarRespaldoCorrupto desde guardarDefaultsSandbox).
 			e.defaultsEnDisco = nil
 			e.ErrorSandbox += "; sin respaldo"
 			if detalleRespaldo != "" {
@@ -183,25 +186,41 @@ func (e *EstadoHLE) cargarDefaultsSandbox() {
 	}
 }
 
-// resguardarCorrupto renombra el fichero corrupto a la primera ruta de
+// resguardarCorrupto mueve el fichero corrupto a la primera ruta de
 // respaldo libre (<ruta>.corrupto, .corrupto-1, ...) sin sobrescribir
 // respaldos anteriores. Devuelve la ruta usada o "" si no se pudo.
+//
+// Sin ventana TOCTOU (vía a del crítico B4): no hay Stat previo; la
+// reclamación del candidato es `os.Link`, que FALLA con EEXIST si el
+// candidato ya existe (también si otro escritor lo crea entre medias),
+// y sólo entonces se retira el original con Remove. Si el Remove
+// fallara tras un Link bueno, la copia ya está a salvo en el candidato
+// (error registrado; queda un duplicado inocuo en la ruta original).
 func (e *EstadoHLE) resguardarCorrupto(ruta string) string {
+	return e.resguardarCorruptoCon(ruta, os.Link)
+}
+
+// resguardarCorruptoCon es resguardarCorrupto con el enlazado inyectable
+// para poder probar la colisión determinista (B4): el test sustituye
+// enlazar por uno que crea el candidato entre la reclamación y el Link.
+func (e *EstadoHLE) resguardarCorruptoCon(ruta string, enlazar func(origen, destino string) error) string {
 	for i := 0; i < 100; i++ {
 		candidato := ruta + ".corrupto"
 		if i > 0 {
 			candidato += "-" + itoa(i)
 		}
-		if _, err := os.Stat(candidato); os.IsNotExist(err) {
-			if err := os.Rename(ruta, candidato); err != nil {
-				e.registrarErrorSandbox("respaldar prefs corruptas", err)
-				return ""
+		err := enlazar(ruta, candidato)
+		if err == nil {
+			if err := os.Remove(ruta); err != nil {
+				e.registrarErrorSandbox("retirar corrupto tras respaldar", err)
 			}
 			return candidato
-		} else if err != nil {
-			e.registrarErrorSandbox("comprobar respaldo", err)
-			return ""
 		}
+		if os.IsExist(err) {
+			continue // candidato ocupado (o creado por otro escritor): siguiente hueco, jamás pisarlo
+		}
+		e.registrarErrorSandbox("respaldar prefs corruptas", err)
+		return ""
 	}
 	e.ErrorSandbox = "respaldar prefs corruptas: sin hueco en 100 intentos"
 	return ""
@@ -254,11 +273,46 @@ func (e *EstadoHLE) persistirDefaultsSandbox() error {
 // subconjunto persistido y lo guarda ya, para que un reinicio inmediato
 // de la máquina lo vea. Si el guardado falla, el error queda registrado
 // en ErrorSandbox (persistirDefaultsSandbox ya lo anotó).
+//
+// Si la carga dejó el disco inhibido por falta de respaldo
+// (defaultsEnDisco=nil, corrupto aún en su ruta), cada guardado
+// REINTENTA el respaldo (reintentarRespaldoCorrupto): basta que el host
+// libere un candidato a mitad de sesión para que la siguiente escritura
+// respalde el corrupto y persista ya en disco, sin reiniciar la máquina.
 func (e *EstadoHLE) guardarDefaultsSandbox(clave string, valor uint32) {
 	e.cargarDefaultsSandbox()
 	if e.defaultsEnDisco == nil {
-		return
+		if !e.reintentarRespaldoCorrupto() {
+			return
+		}
 	}
 	e.defaultsEnDisco[clave] = valor
 	e.persistirDefaultsSandbox()
+}
+
+// reintentarRespaldoCorrupto reintenta respaldar el corrupto que la carga
+// no pudo respaldar. Devuelve true si ya hay disco utilizable (respaldo
+// conseguido y mapa vacío listo); false si sigue sin respaldo, si el
+// fichero ya no está, o si alguien lo dejó válido por otra vía (esta
+// sesión sigue en memoria y lo cargará el próximo arranque).
+func (e *EstadoHLE) reintentarRespaldoCorrupto() bool {
+	ruta := e.rutaPrefsSandbox()
+	if ruta == "" {
+		return false
+	}
+	datos, err := os.ReadFile(ruta)
+	if err != nil {
+		return false
+	}
+	var archivo archivoDefaults
+	if json.Unmarshal(datos, &archivo) == nil && archivo.Formato == 1 {
+		return false
+	}
+	respaldo := e.resguardarCorrupto(ruta)
+	if respaldo == "" {
+		return false
+	}
+	e.defaultsEnDisco = make(map[string]uint32)
+	e.ErrorSandbox += "; respaldo al reintentar en " + respaldo
+	return true
 }

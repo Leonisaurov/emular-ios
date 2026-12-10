@@ -202,8 +202,11 @@ writeback con la base en la lista incluido el quirk anticipado del
 intérprete, y PC en lista con interworking), CBZ/CBNZ (A6, familia
 dominante del desglose: 211/735), la familia extender UXTB/SXTB/UXTH/SXTH
 con acumulativos (A10), BLX por registro enlazando LR con interworking
-(A11) y MUL/MLA (A11). Todo lo demás (LDRD/STRD, TBB/TBH…,
-VFP/NEON…): `IROpNoSoportada` (descubierto, no ejecutado).
+(A11), MUL/MLA (A11), TBB/TBH por tabla (A12; fuera de rango = frontera
+precisa, divergencia documentada frente al Leer8=0 del intérprete),
+LDRD/STRD (A12) y coprocesador como no-op (A12: el intérprete solo emite
+diagnóstico; la IR no emite el evento, divergencia solo observable ahí).
+Todo lo demás (VFP/NEON…): `IROpNoSoportada` (descubierto, no ejecutado).
 
 Salvedad BLX-reg (A11): la IR replica el estado arquitectónico observable
 (LR enlazado, PC y modo por el bit 0), pero **no** la contabilidad interna
@@ -236,18 +239,19 @@ caliente 27 en 5 bloques (la cadena de arranque ahora para por
 sin-bloque, no por no-soportada). La decisión VFP sigue C con métrica
 (§7: 0,12 % de visitas frente al umbral del 5 %, invariante en A10).
 
-Estado tras A11 (BLX-reg y MUL/MLA en la IR; misma ventana/predicado):
-ponderada 91,68 % (visitas 9168195), bloques compilables 1948/1992, no
-soportadas 145 (vfp 123, vfp-pila 14, tbb 4, tbh 2, ldrd 1, coproc 1),
-pasosIR caliente 27 en 5 bloques (sin cambio de pasos; la frontera sigue
-siendo sin-bloque). La decisión VFP sigue C con métrica (§7: 0,12 % de
-visitas frente al umbral del 5 %, invariante en A11).
+Estado tras A12 (TBB/TBH, LDRD/STRD y coproc-noop en la IR; misma
+ventana/predicado): ponderada 91,70 % (visitas 9170131), bloques
+compilables 1955/1992, no soportadas **137, todas de la familia VFP**
+(vfp 123 + vfp-pila 14), pasosIR caliente 27 en 5 bloques (sin cambio;
+BLX con Rm=15 verificado ejecutado en A32 y Thumb, sin rechazo del
+decodificador). La decisión VFP sigue C con métrica (§7: 0,12 % de
+visitas frente al umbral del 5 %, invariante en A12).
 
-Siguiente acción concreta: TBB/TBH (6; tablas de salto dinámicas, mismo
-patrón indirecto) y LDRD/STRD residuales son colas pequeñas; el grueso
-residual es VFP-decisión (§7). Solo tras eso plantear el backend WASM
-sobre la IR y medir pasos/s frente al intérprete en igualdad de
-condiciones.
+Siguiente acción concreta: con el desglose reducido a VFP, la única
+familia pendiente es la decisión §7 (solo se reabre con ventana de
+gameplay >5 %); el resto del trabajo es el backend WASM sobre la IR y la
+medida A/B de velocidad frente al intérprete en igualdad de condiciones,
+que este diseño aún no justifica por sí solo.
 
 ## 7. Decisión pendiente: banco VFP en la frontera IR (sin implementar)
 

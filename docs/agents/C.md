@@ -441,9 +441,78 @@ del presentador). Gate completo tras el cambio:
 comentario, la trama no se ve afectada (el orquestador puede
 re-verificarla igualmente al integrar).
 
+## Entrega C6 — Ventana IPA real con WebGL2 seleccionado (arnés)
+
+Método: `cmd/c2escena` en modo `?ipa=1` descarga `mm3freeipad.ipa`
+(copia local en `build/c2/`, 3,1 MB desde el `ipa-ref` del checkout
+principal; no commiteada), fija las banderas de partida como
+`web/arranque.js` (`prepararPartida` antes de cargar y `jugar()` tras
+cargar: sin ellas la app no dibuja geometría en la ventana — primera
+corrida: `dibujos=0, pixeles=0`—) y avanza con el bucle `ejecutarIPA`
+del engine en chunks de 1M pasos sincronizando la trama tras cada
+chunk. Captura al primer chunk con ≥13,08M pasos y ≥4 cuadros
+entregados (determinista e independiente del backend): ambas corridas
+capturaron en **16.000.416 pasos, 17 chunks, 4 cuadros, 768×1024**.
+La corrida B selecciona `BackendWebGL2` vía
+`EstablecerFabricaBackend` (singleton para el lote; restaurada a nil
+al acabar); el defecto software no se ha tocado.
+
+Comparativa literal (CDP serializado, server 8769 parado; errores
+`[]`): exactos **98,51 %**, discrepantes (±16) **0,90 %**,
+histograma `[774706,3193,1493,1089,1706,4245,0]`, p99=9, media 0,48.
+Ojo: es un frame mayormente fondo (píxeles de juego software:
+57.941/786.432 = 7,4 %), así que el 98,51 % no extrapola a escenas
+densas. Renderer: `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device
+(Subzero) (0x0000C0DE)), SwiftShader driver)`. Lote en la corrida B:
+`subidasLote=1, dibujos=1, subidasTextura=1` (la geometría solo llega
+en el último frame presentado; los flushes vacíos no cuentan).
+Tiempos por chunk de 1M pasos (mediana/rango): software
+**110,1 ms (98,1–326,9; total 2307 ms)**; WebGL **113,8 ms
+(96,2–869,7; total 2864 ms)**. Sin afirmar ventaja: medianas parejas
+en SwiftShader y totales peores en WebGL por picos de sincronización;
+el «ms por cuadro entregado» no es la unidad honesta aquí (4 cuadros
+en 16M pasos: dominan los pasos en idle, no el rasterizado). JSON
+completo:
+
+```
+{"comparativa":{"dentroTolerancia":779392,"dentroToleranciaPct":99.1,"diferenciaMaxima":127,"diferenciaMedia":0.48,"discrepantes":7040,"discrepantesPct":0.9,"exactos":774706,"exactosPct":98.51,"histograma":[774706,3193,1493,1089,1706,4245,0],"p50":0,"p90":0,"p99":9,"pixeles":786432},"comparativaNota":"WebGL2 dibuja al canvas; la trama comparada es readback GL del último flush vs framebuffer software presentado. Las vistas 2D componen solo sobre el software (presentarDatos), no sobre el canvas GL: esa diferencia va incluida en la discrepancia.","modo":"ipa","pasosObjetivo":13080000,"pasosPorChunk":1000000,"software":{"alto":1024,"ancho":768,"chunks":17,"cuadros":4,"hashFnv":"AAC203B22ECEFCC1","msChunkMax":326.9,"msChunkMedia":135.72,"msChunkMediana":110.1,"msChunkMin":98.1,"msTotal":2307.19,"pasos":16000416,"pixeles":57941},"tolerancia":16,"webgl2":{"chunks":17,"cuadros":4,"dibujos":1,"disponible":true,"hashFnv":"A8866AC70B02DEBD","msChunkMax":869.7,"msChunkMedia":168.47,"msChunkMediana":113.8,"msChunkMin":96.2,"msTotal":2863.99,"pasos":16000416,"renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","subidasLote":1,"subidasTextura":1}}
+{"errores":[]}
+```
+
+Bloqueos exactos para sustituir al software en la ruta real sin
+arnés (sin cambiar el defecto, como se pidió):
+
+- **Presentación:** el engine lee la trama de `EstadoHLE.Framebuffer/
+  UltimoFramebuffer` (`trama()`/`InstantaneaJSON`); el canvas WebGL
+  nunca impresiona el framebuffer del juego. La comparativa exigió
+  `LeerPixeles` explícito del arnés tras el último flush. Sustituir en
+  producto = readback por frame o superficie canvas en la UI
+  (`web/*`, no tocado aquí).
+- **Profundidad:** el lote preserva el orden con z decreciente por
+  orden de envío (painter), no con el z-buffer real
+  (`inst.ConZ`/`Profundidad`) que el software aplica en 3D: con envío
+  fuera de orden, la oclusión diferirá (en esta ventana quedó dentro
+  del 0,90 % discrepante).
+- **Blend/cull:** el backend WebGL ignora `BlendActivo`/factores y
+  cull de la instantánea (blend deshabilitado, sin cull): el HUD
+  mezclado saldría sin componer; la instantánea lleva los campos,
+  falta aplicarlos por segmento en el backend.
+- **Vistas 2D:** componen solo sobre el software en `presentarDatos`;
+  el canvas GL no las incluye (incluido en la discrepancia).
+- **Selección:** hoy es un setter global de sesión opt-in del arnés.
+  La vía limpia es un flag por sesión en `EstadoHLE` decidido con el
+  orquestador (no tocado: tocar la selección por defecto estaba
+  prohibido en esta tarea).
+
+Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
+→ `ok  nucleo/maquina 0.125s`; build js del arnés exit 0. Hash FNV
+del frame software capturado `AAC203B22ECEFCC1` (frame de esta
+ventana; la trama canónica del check la re-verifica el orquestador).
+
 ## Siguiente acción
 
-B6/C: blitter de glifos sobre el atlas ya subido (lado C: `gl.go`/
-`gl_texturas.go`) para que texto/título dejen de ser solo fondo, y
-medición en GPU real del lote. Al integrar C4 en `main`, descartar los
-andamiajes `371ed01` y `53e8ca4` (B1/B3/B5 ya están allí completos).
+C7: cerrar los bloqueos de arriba en orden —aplicar blend/cull y
+z-buffer real por segmento en `BackendWebGL2`, readback por frame a
+`EstadoHLE.Framebuffer` o superficie canvas decidida con el
+orquestador, flag de sesión en `EstadoHLE`— y re-medir con GPU real.
+B6/C en paralelo: blitter de glifos sobre el atlas ya subido.

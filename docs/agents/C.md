@@ -894,15 +894,106 @@ costes y solo se repite en una ventana serializada nueva):
 listo para ventana serializada
 `node scripts/c2-medir.mjs "http://127.0.0.1:8769/c2-webgl.html?ipa=1&engine=1"`
 
+## Entrega C13 — Vistas 2D compuestas sobre el frame WebGL presentado (arnés)
+
+Método (solo arnés; el presentador de producto queda intacto).
+Tras el readback por chunk de C11/C12, sobre una **copia** del
+último frame leído del canvas (chunk 17), el arnés compone
+`PintarVistas2D` (el pintor de B en `maquina/vistas2d.go`, el
+mismo núcleo que consume el gancho C4) con una jerarquía
+sintética determinista —UIView 41, rect `[4,16,120,60]`, y UILabel
+42, rect `[36,30,60,30]` con padre 41 (el patrón de la escena
+propia C4)— sobre un `EstadoHLE` fresco (`NuevoEstadoBackend`).
+La copia del frame va fuera del crono; la composición se
+cronometra aparte del render y del readback
+(`vistasWebGL.costeComposicionMs`, con espejo de control en
+`engine.costesSeparados.composicionVistasWebGLMs`). Control
+idéntico sobre una copia del último frame software capturado.
+Verificación por píxel con la convención de índices de fila de la
+comparativa sin volteo: muestras en (20,20) —padre fuera del
+hijo—, (40,35) —hijo— y (700,900) —fuera de ambos rects—, conteos
+exactos del color esperado (`ColorVista2D`) en los rects
+completos, `fueraIntacto` frente al original e igualdad de zonas
+frente al software compuesto. **No ha hecho falta tocar
+`gl_presentar_vistas.go`** (cambio aditivo innecesario): se usa el
+mismo pintor, con destino la copia del readback en el arnés. En
+producto el bloqueo sigue tal cual: las vistas componen sobre el
+framebuffer software en `presentarDatos` y el canvas GL no se
+impresiona con ellas (C6, bloqueo 4); lo de aquí es composición
+post-readback del arnés, no superficie de producto (declarado en
+`comparativaNota` y en el `metodo` del JSON). Sin afirmar ventaja.
+
+**Interferencia declarada: corrida inválida como evidencia de
+costes.** `/proc/loadavg` antes/después: `4.84 4.40 3.96` al
+preparar, `5.22 4.49 3.99` antes y `5.61 4.71 4.09` después (4
+vCPU), muy por encima del criterio C12 (>2,0); medianas de render
+por chunk 304,6 ms (software) / 277,5 ms (WebGL) frente a
+108,7/102,0 ms de C8 (≈2,8×/2,7×; umbrales C12: 163/153 ms). Por
+los criterios predeclarados de § Preparación C12, **ningún tiempo
+de esta corrida** (render, `PresentarLote`, readback ni
+composición) se usa como evidencia ni sostiene magnitud ni
+ventaja alguna; los tiempos de abajo son solo registro literal
+interferido y la corrida deberá repetirse en la ventana limpia
+serializada de C12 (el mismo comando ya ejecuta esta
+verificación). Lo determinista sí se reproduce (pasos/hashes como
+en C6–C11 y conteos de zona forzados por construcción —el pintor
+rellena los rects opacos completos y no toca fuera de ellos—),
+pero, con la corrida declarada interferida, ni eso se presenta
+como evidencia de ventana limpia.
+
+Registro literal de la corrida (CDP serializado, 9222 ya vivo,
+Chrome/154; servidor 8769 propio parado al acabar, verificado
+`000`; `{"errores":[]}`): pasos 16.000.416 en ambos lados,
+17 chunks nominales con break temprano en el 1.º (como
+`ejecutarIPA`: retorna al primer `!DespacharEventoUI`) e
+inserción de `SincronizarTrama()` por chunk en el arnés; total
+16.000.416 pasos (no 17M literales), 4 cuadros, capturas en
+chunks 2 y 17 con los hashes y la comparativa conocidos de
+C6–C11 (chunk 17: exactos 774706 (98,51 %), histograma
+`[774706,3193,1493,1089,1706,4245,0]`).
+
+- **Zona de vista sobre WebGL** (`vistasWebGL`, origen = último
+  frame leído, chunk 17, hash `A8866AC70B02DEBD`): muestra padre
+  (20,20) = `[124,138,189,255]` = `ColorVista2D("UIView",41)`;
+  muestra hijo (40,35) = `[190,250,175,255]` =
+  `ColorVista2D("UILabel",42)`; conteos en rect completo: padre
+  **5400/5400**, hijo **1800/1800**; fuera (700,900) compuesto =
+  original = `[0,0,0,255]`, `fueraIntacto:true`;
+  `zonasIgualesEnSoftwareCompuesto:true` (mismas muestras y
+  conteos componiendo sobre el último frame software);
+  hashes compuestos WebGL `795CA41DFC3FB2BD` / software
+  `9541213112A26A01`.
+- **Costes literales interferidos (no evidencia):** composición
+  WebGL 0,6 ms / software 0,1 ms (control); render total software
+  6800,59 ms, WebGL sin finish 5273,89 ms, `PresentarLote`
+  pre-readback 1577,1 ms, readback total 198,8 ms (99,4 ms por
+  captura, 11,69 ms por chunk nominal), suma
+  render+presentación+readback 7049,79 ms.
+
+Comando de la corrida: `python3 -m http.server 8769 --directory
+build/c2` en segundo plano (curl `200 1866`; parado al acabar) y
+`node scripts/c2-medir.mjs "http://127.0.0.1:8769/c2-webgl.html?ipa=1&engine=1"`.
+
+Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
+→ `ok  nucleo/maquina 0.586s`; build js del arnés
+(`tcr -c 2 -H 512M -m 1G -s 1G -r 256M env GOOS=js GOARCH=wasm go build -o build/c2/c2escena.wasm ./cmd/c2escena`)
+→ sin salida (exit 0). Sin cambios en el presentador: con backend
+software el comportamiento no varía (el arnés compone solo sobre
+copias en su propio proceso; la suite `./maquina` queda en verde
+sin tocar `gl_presentar_vistas.go`).
+
 ## Siguiente acción
 
-Orquestador: ejecutar la corrida C12 limpia en ventana serializada
-con el comando exacto y los criterios de § Preparación C12; tras
-una corrida limpia (o con GPU real), cerrar los bloqueos de
-producto que quedan —blend/cull y z-buffer real por segmento en
-`BackendWebGL2`, superficie de readback en producto (framebuffer o
-canvas en UI) decidida con el orquestador—, repitiendo el control
-de backpressure con varias corridas. La selección ya es por sesión
-(C9): promoverla en el engine solo exige decidir la política
-(opt-in por parámetro de sesión), sin tocar el defecto software.
-B6/C en paralelo: blitter de glifos sobre el atlas ya subido.
+Orquestador: ejecutar la corrida limpia C12/C13 en ventana
+serializada con el comando exacto y los criterios de
+§ Preparación C12 (el modo engine ya verifica también la zona de
+vistas compuesta sobre WebGL); tras una corrida limpia (o con GPU
+real), cerrar los bloqueos de producto que quedan —blend/cull y
+z-buffer real por segmento en `BackendWebGL2`, superficie de
+readback en producto (framebuffer o canvas en UI, incluidas las
+vistas 2D sobre el canvas) decidida con el orquestador—,
+repitiendo el control de backpressure con varias corridas. La
+selección ya es por sesión (C9): promoverla en el engine solo
+exige decidir la política (opt-in por parámetro de sesión), sin
+tocar el defecto software. B6/C en paralelo: blitter de glifos
+sobre el atlas ya subido.

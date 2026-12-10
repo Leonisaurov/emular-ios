@@ -60,6 +60,7 @@ const (
 	IROpRsb
 	IROpAdc
 	IROpTst
+	IROpExtender
 )
 
 func (o OpIR) String() string {
@@ -114,6 +115,8 @@ func (o OpIR) String() string {
 		return "adc"
 	case IROpTst:
 		return "tst"
+	case IROpExtender:
+		return "extender"
 	default:
 		return "no-soportada"
 	}
@@ -407,15 +410,24 @@ func traducir(instr cpu.Instruccion, pc uint32, thumb bool) InstrIR {
 		return soporte(IROpTst, "")
 	case cpu.OperacionSVC:
 		return soporte(IROpSVC, "")
-	case cpu.OperacionLDR, cpu.OperacionLDRB, cpu.OperacionLDRH,
+	case cpu.OperacionLDR:
+		// Rd=PC incluido: interworking por el bit 0 como el intérprete
+		// (el descubrimiento ya lo marca terminador indirecto).
+		if instr.Rd >= 16 || instr.Rn >= 16 || instr.Rm >= 16 {
+			return soporte(IROpNoSoportada, "registro fuera del banco en LDR")
+		}
+		return soporte(IROpLDR, "")
+	case cpu.OperacionLDRB, cpu.OperacionLDRH,
 		cpu.OperacionLDRSB, cpu.OperacionLDRSH:
 		if escribirPC {
-			return soporte(IROpNoSoportada, "LDR a PC: salto dinámico (interworking) fuera del subconjunto IR")
+			return soporte(IROpNoSoportada, "carga a PC no-palabra fuera del subconjunto IR (solo LDR palabra tiene interworking)")
 		}
 		if instr.Rd >= 16 || instr.Rn >= 16 || instr.Rm >= 16 {
 			return soporte(IROpNoSoportada, "registro fuera del banco en LDR")
 		}
 		return soporte(IROpLDR, "")
+	case cpu.OperacionExtender:
+		return soporte(IROpExtender, "")
 	case cpu.OperacionSTR, cpu.OperacionSTRB, cpu.OperacionSTRH:
 		if instr.Rd >= 16 || instr.Rn >= 16 || instr.Rm >= 16 {
 			return soporte(IROpNoSoportada, "registro fuera del banco en STR")
@@ -938,9 +950,20 @@ func EjecutarIR(regs *core.Registros, memoria core.Memoria32, bloques map[ClaveB
 				}
 			case IROpMov, IROpAdd, IROpSub, IROpCmp, IROpAnd, IROpOrr, IROpEor, IROpBic, IROpMvn, IROpRsb, IROpAdc, IROpTst:
 				ejecutarDatosIR(regs, ins)
+			case IROpExtender:
+				if ins.Rd >= 16 || ins.Rm >= 16 {
+					return parar(FronteraNoSoportada, ins.PC, ins.Thumb, "registro fuera del banco en extender")
+				}
+				ejecutarExtenderIR(regs, ins)
 			case IROpLDR, IROpSTR:
-				if mensaje, pararMem := ejecutarMemoriaIR(regs, memoria, ins); pararMem {
+				mensaje, pararMem, thumbPC := ejecutarMemoriaIR(regs, memoria, ins)
+				if pararMem {
 					return parar(FronteraNoSoportada, ins.PC, ins.Thumb, mensaje)
+				}
+				if ins.Op == IROpLDR && ins.OpCPU == cpu.OperacionLDR && ins.Rd == 15 {
+					dest := ClaveBloque{Dir: regs.R[15] &^ 1, Thumb: thumbPC}
+					siguiente = &dest
+					terminoNormal = false
 				}
 			case IROpB:
 				dest := destinoDe(ins)
@@ -1070,6 +1093,32 @@ func ejecutarBloqueIR(regs *core.Registros, memoria core.Memoria32, ins InstrIR)
 	return "", false, thumbPC
 }
 
+// ejecutarExtenderIR aplica UXTB/SXTB/UXTH/SXTH y variantes acumulativas
+// como el intérprete (caso OperacionExtender): rota Rm por la cantidad del
+// decodificador, recorta a 1/2 bytes, extiende signo si aplica, suma Rn en
+// la forma acumulativa y escribe Rd. Sin banderas.
+func ejecutarExtenderIR(regs *core.Registros, ins InstrIR) {
+	valor := regs.R[ins.Rm]
+	if rot := uint(ins.Inmediato); rot != 0 {
+		valor = (valor >> rot) | (valor << (32 - rot))
+	}
+	if ins.Ancho == 1 {
+		valor &= 0xFF
+		if ins.ConSigno && valor&0x80 != 0 {
+			valor |= 0xFFFFFF00
+		}
+	} else {
+		valor &= 0xFFFF
+		if ins.ConSigno && valor&0x8000 != 0 {
+			valor |= 0xFFFF0000
+		}
+	}
+	if ins.Tipo == cpu.OperandoRegistro {
+		valor += regs.R[ins.Rn]
+	}
+	regs.R[ins.Rd] = valor
+}
+
 // ejecutarMemoriaIR aplica un LDR/STR de un registro con la semántica de
 // direccionamiento del intérprete (cpu/interprete.go ejecutarMemoria):
 // base con PC de operando (literal Thumb alineado a palabra si Rn=15 sin
@@ -1077,12 +1126,13 @@ func ejecutarBloqueIR(regs *core.Registros, memoria core.Memoria32, ins InstrIR)
 // (desplazado solo si la instrucción ocupa 4 bytes; el signo va en
 // Desplazamiento como multiplicador ±1), acceso en la dirección efectiva
 // (la base original si es post-indexado) y writeback posterior salvo Rn=15.
-// Devuelve (mensaje, true) para parar ANTES de la instrucción sin tocarla
-// (memoria nil o acceso fuera de rango): divergencia deliberada frente al
-// intérprete, que en error avanza el PC; aquí la frontera es precisa.
-func ejecutarMemoriaIR(regs *core.Registros, memoria core.Memoria32, ins InstrIR) (string, bool) {
+// Devuelve (mensaje, pararAntes, thumbPC) para parar ANTES de la
+// instrucción sin tocarla (memoria nil o acceso fuera de rango): divergencia
+// deliberada frente al intérprete, que en error avanza el PC; aquí la
+// frontera es precisa. thumbPC solo es válido para LDR palabra a PC.
+func ejecutarMemoriaIR(regs *core.Registros, memoria core.Memoria32, ins InstrIR) (string, bool, bool) {
 	if memoria == nil {
-		return "LDR/STR sin memoria en el ejecutor IR", true
+		return "LDR/STR sin memoria en el ejecutor IR", true, false
 	}
 	ancho := ins.Ancho
 	if ancho == 0 {
@@ -1106,8 +1156,9 @@ func ejecutarMemoriaIR(regs *core.Registros, memoria core.Memoria32, ins InstrIR
 	}
 	tam := memoria.Tamano()
 	if direccion > tam || uint32(ancho) > tam-direccion {
-		return fmt.Sprintf("acceso de memoria fuera de rango en 0x%X (ancho %d)", direccion, ancho), true
+		return fmt.Sprintf("acceso de memoria fuera de rango en 0x%X (ancho %d)", direccion, ancho), true, false
 	}
+	thumbPC := false
 	switch ins.Op {
 	case IROpLDR:
 		var valor uint32
@@ -1126,6 +1177,11 @@ func ejecutarMemoriaIR(regs *core.Registros, memoria core.Memoria32, ins InstrIR
 				valor = uint32(int32(int16(uint16(valor))))
 			}
 		}
+		if ins.OpCPU == cpu.OperacionLDR && ins.Rd == 15 {
+			// Interworking como el Paso del intérprete: bit 0 = destino.
+			thumbPC = valor&1 != 0
+			valor &^= 1
+		}
 		regs.R[ins.Rd] = valor
 	case IROpSTR:
 		switch ancho {
@@ -1140,7 +1196,7 @@ func ejecutarMemoriaIR(regs *core.Registros, memoria core.Memoria32, ins InstrIR
 	if ins.EscribirBase && ins.Rn != 15 {
 		regs.R[ins.Rn] = uint32(int32(base) + desplazamiento)
 	}
-	return "", false
+	return "", false, thumbPC
 }
 
 // leerRegistroIR lee un registro con la semántica de PC+8 (A32) / PC+4 (Thumb).

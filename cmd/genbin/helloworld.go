@@ -55,11 +55,18 @@ func (c *constructorDatos) poner32(va, valor uint32) {
 	binary.LittleEndian.PutUint32(c.buf[off:off+4], valor)
 }
 
+// refSalto es un salto B<cond> o BL a una etiqueta aún sin resolver.
+type refSalto struct {
+	indice   int
+	etiqueta string
+}
+
 // ensambladorA32 emite instrucciones A32 con etiquetas para los IMP.
 type ensambladorA32 struct {
-	base      uint32
-	palabras  []uint32
-	etiquetas map[string]uint32
+	base       uint32
+	palabras   []uint32
+	etiquetas  map[string]uint32
+	pendientes []refSalto
 }
 
 func (a *ensambladorA32) emitir(w uint32) { a.palabras = append(a.palabras, w) }
@@ -111,6 +118,50 @@ func (a *ensambladorA32) ajustarSP(delta int, restar bool) {
 
 func (a *ensambladorA32) push(lista uint32) { a.emitir(0xE92D0000 | lista) }
 func (a *ensambladorA32) pop(lista uint32)  { a.emitir(0xE8BD0000 | lista) }
+
+// Condiciones A32 para saltos etiquetados.
+const (
+	condEQ uint32 = 0x0
+	condNE uint32 = 0x1
+	condLT uint32 = 0xB
+)
+
+// saltarA emite B<cond> a una etiqueta (resuelta en resolverSaltos).
+func (a *ensambladorA32) saltarA(cond uint32, etiqueta string) {
+	a.pendientes = append(a.pendientes, refSalto{indice: len(a.palabras), etiqueta: etiqueta})
+	a.emitir(cond<<28 | 0x0A000000)
+}
+
+// llamarA emite BL a una etiqueta (resuelta en resolverSaltos).
+func (a *ensambladorA32) llamarA(etiqueta string) {
+	a.pendientes = append(a.pendientes, refSalto{indice: len(a.palabras), etiqueta: etiqueta})
+	a.emitir(0xEB000000)
+}
+
+// resolverSaltos parchea los imm24 de saltos/BL ya etiquetados.
+func (a *ensambladorA32) resolverSaltos() {
+	for _, ref := range a.pendientes {
+		pc := a.base + uint32(ref.indice*4)
+		despl := int32(a.etiquetas[ref.etiqueta]) - int32(pc+8)
+		a.palabras[ref.indice] |= uint32(despl>>2) & 0xFFFFFF
+	}
+}
+
+func (a *ensambladorA32) compararInmediato(reg, valor uint32) {
+	a.emitir(0xE3500000 | reg<<16 | valor) // cmp reg, #valor
+}
+
+func (a *ensambladorA32) sumarInmediato(dst, src, valor uint32) {
+	a.emitir(0xE2800000 | src<<16 | dst<<12 | valor)
+}
+
+func (a *ensambladorA32) restarInmediato(dst, src, valor uint32) {
+	a.emitir(0xE2400000 | src<<16 | dst<<12 | valor)
+}
+
+func (a *ensambladorA32) guardarByte(src, base uint32) {
+	a.emitir(0xE5C00000 | base<<16 | src<<12) // strb src, [base]
+}
 
 const (
 	insnBXLR  = 0xE12FFF1E

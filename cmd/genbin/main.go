@@ -194,4 +194,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B2: app Contador propia (NSUserDefaults persistente) en testdata/bin.
+	if err := escribirContadorApp(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

@@ -582,12 +582,25 @@
       "prioridad": 4,
       "dependencias": ["A12-TBB-LDRD-COLAS"],
       "criterios_aceptacion": ["los 3 casos ejecutados vs intérprete en verde (o divergencia corregida en general con test cayendo antes)", "sin tocar producción salvo divergencia real demostrada", "gate recompilador/cpu verde"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/bloques_test.go"],
       "commit_base": "da19a0a",
       "evidencia": "crítico A12: código correcto por lectura en los 3 casos; sin ejecución que los fije",
       "proxima_accion": "Añadir los 3 diferenciales de frontera/IT"
+    },
+    {
+      "id": "A14-EMISOR-WASM",
+      "objetivo": "Prototipo de emisor IR→WASM del subconjunto ya soportado (sin enchufar al motor): módulo válido ejecutado en Node sobre al menos tres bloques (recto aritmético, bucle CBZ/CBNZ, condicional) con diferencial contra EjecutarIR y coste de emisión medido; VFP sigue fallback C",
+      "prioridad": 3,
+      "dependencias": ["A13-TESTS-PREENCHUFE"],
+      "criterios_aceptacion": ["módulo WASM emitido que Node instancia y ejecuta con resultados idénticos a EjecutarIR en los bloques del prototipo", "coste de emisión medido (µs/bloque) frente al frío de descubrimiento actual", "sin enchufar al motor ni afirmar velocidad (eso exige A/B posterior)"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/*"],
+      "commit_base": "da19a0a",
+      "evidencia": "A12/A13: IR completa salvo familia VFP (137 instr., 0,12% visitas < umbral 5% §7); backend WASM es el siguiente paso H3",
+      "proxima_accion": "Emisor WASM mínimo + diferencial ejecutable en Node"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

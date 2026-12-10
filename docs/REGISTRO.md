@@ -18578,6 +18578,14 @@
 - Salida: cherry-pick limpio; tests `ok`; engine-check `ok:true`; web-check canónico en la corrida final (`ok:true`).
 - Estado: HECHO. Siguiente vía: A13/B11/C8/D12-crítica en curso.
 
+### 2026-12-10 20:56 — A13 integrada (tests pre-enchufe cerrados); A14 asignada
+- Objetivo: integrar los 3 tests diferenciales pendientes de A12 sin tocar producción.
+- Hecho: cherry-pick `f76b4f7` → `main` (`192d48e`); los tres casos nuevos verificados en destino por el orquestador (`TestBloquesTablaMitadDeIT`, `TestBloquesLdrdStrdSegundaFueraDeRango`, `TestBloquesTbhDesalineadoYFueraDeRango` PASS) y ningún caso destapó divergencia (producción intacta). Creada A14 (prototipo emisor IR→WASM ejecutable en Node, sin enchufar) asignada a A.
+- Comando: `git cherry-pick f76b4f7`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -run 'TestBloquesTablaMitadDeIT|TestBloquesLdrdStrdSegundaFueraDeRango|TestBloquesTbhDesalineadoYFueraDeRango' -v ./recompilador/`.
+- Salida: cherry-pick limpio; 3 tests PASS en destino.
+- Estado: HECHO. Siguiente vía: A14/B11/C8/D12-crítica en curso.
+
 ### 2026-12-10 20:52 — D11 integrada (confinamiento a 1.5B confirmado); D12 asignada
 - Objetivo: integrar D11 (horizonte largo) aplicando las 2 condiciones textuales del crítico.
 - Hecho: cherry-pick `1e7ad1d` → `main` (`5128ba2`); corregidos en la integración el fragmento duplicado de `agents/D.md` y la precisión del único WATCH (inicialización paso 313175). El crítico reprodujo el checkpoint de 100M bit a bit y recalculó el mínimo 128.30. `COMPATIBILIDAD.md` anota la salvedad. Creada D12 (entrada humana por CDP sobre 8766) asignada a D.

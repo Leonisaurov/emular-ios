@@ -328,6 +328,32 @@ Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
 → sin salida (exit 0). Hash software de la escena intacto
 (`D9B13E1A3B345D1A`): el lote solo afecta al backend WebGL.
 
+### Correcciones de la crítica C3 (contador separado y guarda nil)
+
+1. **Contador de lote separado.** El antiguo `subidas` sumaba
+   `bufferData` y `texImage2D`. Ahora hay dos contadores:
+   `subidasLote` (solo `bufferData` del lote, la métrica de lote por
+   cuadro) y `subidasTextura` (`texImage2D`), con
+   `EstadisticasLote()` devolviendo los tres valores. **Renombre
+   declarado:** la clave histórica `subidas=30` pasa a llamarse
+   `subidasLote=30` y sigue siendo reproducible: al re-medir
+   (CDP serializado, server 8769 parado al acabar) la ventana medida
+   dio `"subidasLote":30,"subidasLotePorCuadro":1,"subidasTextura":0`
+   (la textura ya estaba cacheada del calentamiento). Tiempos de esa
+   re-medición, con dispersión: software mediana 3,9 ms (3,8–4,4),
+   WebGL mediana 3,35 ms (2,9–26,2) —misma lectura honesta que en C3:
+   sin ventaja afirmada sin GPU real—.
+2. **Snapshot solo con pintor (vía (a)).** `consumirInstantaneaVistas`
+   comprueba `pintarVistas2D != nil` **antes** de construir
+   `InstantaneaVistas()` y devuelve si consumió: sin pintor (o sin
+   jerarquía) no construye nada, coste cero. No hay evidencia de que
+   B4 necesite la instantánea sin pintor asignado (el pintor es el
+   consumidor). Tests: `TestPresentadorSinPintorNoConsume` fija el
+   retorno false sin pintor pese a haber jerarquía y true con pintor;
+   la suite del presentador queda en 3 PASS. Gate tras ambas
+   correcciones: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
+   → `ok  nucleo/maquina 0.056s` (build js del arnés también verde).
+
 ## Siguiente acción
 
 C4: medición en GPU real (o declararla bloqueada si el entorno no la

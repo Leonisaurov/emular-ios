@@ -587,3 +587,38 @@
     el intérprete lee 0 y salta a pcOp—; ambas conductas reales fijadas
     por test, sin criterio nuevo. Ningún caso destapó divergencia
     producción nueva: el gate queda verde sin tocar `bloques.go`.
+
+- A14-EMISOR-WASM (2026-12-10; commits `b5a67c4` emisor+test Node,
+  `064d6e0` DISENO §8; sin push, SIN enchufar al motor, sin afirmar
+  velocidad de ejecución):
+  - `EmitirWASM` en `recompilador/emisor.go`: ABI documentada en DISENO
+    §8 (marco r0-r15+CPSR en memoria lineal exportada offset 0/64,
+    `run` con dispatcher por id de bloque y una función por bloque;
+    banderas N/Z/C/V como enteros 0/1 en globales). Subconjunto:
+    MOV/MOVW/MOVT, ADD/SUB/CMP, lógicas AND/ORR/EOR/BIC/MVN, RSB/ADC/TST
+    (carry del desplazador incluido; shifts por registro no), B, CBZ/CBNZ,
+    BX LR como salida e IT/condición ARM envolviendo instrucciones.
+    Fuera del subconjunto (memoria, pila, BL/BLX, SVC/fronteras, VFP,
+    extender, tablas, coproc, escritura a PC): error explícito, nunca
+    emisión silenciosa (test `TestEmitirFueraDeSubconjunto` con
+    LDR/SVC/BL).
+  - Verificación ejecutable en Node v22
+    (`TestEmitirWASMNodeBloques`, salta con mensaje si falta node):
+    bloque recto A32 (MOVW/MOVT/ADCS/RSBS/TST), bucle CBZ Thumb e IT
+    tomado/no-tomado comparan r0-r14+CPSR contra `EjecutarIR` en verde.
+    Bug cazado por la primera corrida: los índices de función asignaban
+    `run` a `cargar` (el módulo no ejecutaba nada); corregido antes del
+    verde.
+  - Coste medido: emisión mediana **2,9 µs/módulo de 3 bloques** (n=201,
+    `TestEmitirCosteMediana`), ≈1 µs/bloque, frente al descubrimiento
+    frío del perfil de A12 (~47 µs/bloque): emitir ≈50× más barato que
+    descubrir. No se afirma velocidad de ejecución: eso es A/B posterior
+    en el motor con el punto de conexión.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.227s` / `ok      nucleo/cpu 0.091s`
+    (incluye el harness Node; con `-v` se ve también la línea de coste).
+  - Siguiente tarea concreta: ampliar el subconjunto emitido (memoria
+    LDR/STR es el siguiente escalón natural sobre el ABI actual) solo si
+    el integrador lo prioriza; la medida de velocidad de ejecución sigue
+    siendo A/B posterior con el punto de conexión, no de este prototipo.

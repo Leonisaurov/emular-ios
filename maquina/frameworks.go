@@ -232,15 +232,19 @@ type BotonUI struct {
 // jerarquía (`addSubview:`) para que el arranque y los eventos sean
 // observables sin inventar valores: lo que no se modela no aparece aquí.
 type VistaUI struct {
-	Objeto    uint32     `json:"objeto"`
-	Clase     string     `json:"clase"`
-	Rect      [4]float32 `json:"rect"` // x, y, ancho, alto
-	Oculto    bool       `json:"oculto"`
-	Visible   bool       `json:"visible,omitempty"`
-	Texto     string     `json:"texto,omitempty"` // UILabel: texto de `setText:`
-	TextoPtr  uint32     `json:"-"`               // NSString pasado a `setText:` (getter `text`)
-	Padre     uint32     `json:"padre,omitempty"`
-	Subvistas []uint32   `json:"subvistas,omitempty"`
+	Objeto   uint32     `json:"objeto"`
+	Clase    string     `json:"clase"`
+	Rect     [4]float32 `json:"rect"` // x, y, ancho, alto
+	Oculto   bool       `json:"oculto"`
+	Visible  bool       `json:"visible,omitempty"`
+	Texto    string     `json:"texto,omitempty"` // UILabel: texto de `setText:`
+	TextoPtr uint32     `json:"-"`               // NSString pasado a `setText:` (getter `text`)
+	// NumeroLineas de UILabel (B11): >0 = máximo, <0 = ilimitado
+	// (setNumberOfLines:0 de UIKit), 0 = sin declarar (efectivo 1).
+	// obtenerVista lo crea en 1 (defecto UIKit).
+	NumeroLineas int      `json:"numero_lineas,omitempty"`
+	Padre        uint32   `json:"padre,omitempty"`
+	Subvistas    []uint32 `json:"subvistas,omitempty"`
 }
 
 // AlertaUI es una UIAlertView sintética: su delegado recibe el clic de botón
@@ -267,9 +271,21 @@ func (e *EstadoHLE) obtenerVista(objeto uint32, clase string) *VistaUI {
 		}
 		return v
 	}
-	v := &VistaUI{Objeto: objeto, Clase: clase}
+	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: 1}
 	e.Vistas[objeto] = v
 	return v
+}
+
+// NumeroLineasEfectivo normaliza el campo: <0 ilimitado (-1), 0 sin
+// declarar → 1 (defecto UIKit), >0 tal cual.
+func (v *VistaUI) NumeroLineasEfectivo() int {
+	if v.NumeroLineas < 0 {
+		return -1
+	}
+	if v.NumeroLineas == 0 {
+		return 1
+	}
+	return v.NumeroLineas
 }
 
 // quitarDeSubvistas devuelve la lista sin las apariciones de objeto

@@ -815,6 +815,27 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else {
 				m.Registros.R[0] = 0
 			}
+		case "setNumberOfLines:":
+			// UILabel (B11): 0 en UIKit es ilimitado -> interno -1;
+			// negativo se guarda como ilimitado; >0 tal cual.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			if n := int32(m.Registros.R[2]); n <= 0 {
+				vista.NumeroLineas = -1
+			} else {
+				vista.NumeroLineas = int(n)
+			}
+			m.Registros.R[0] = receptor
+		case "numberOfLines":
+			// Getter UIKit: ilimitado se devuelve como 0; sin declarar, 1.
+			if vista, ok := m.HLE.Vistas[receptor]; ok {
+				if vista.NumeroLineasEfectivo() < 0 {
+					m.Registros.R[0] = 0
+				} else {
+					m.Registros.R[0] = uint32(vista.NumeroLineasEfectivo())
+				}
+			} else {
+				m.Registros.R[0] = 1
+			}
 		case "setTitle:forState:":
 			// UIButton: título NSString en r2; el estado (r3) no se
 			// modela por separado (un solo título observable).

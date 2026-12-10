@@ -35,6 +35,9 @@ type VistaPlana struct {
 	Oculto bool
 	// Texto es el contenido de una UILabel (`setText:` ya resuelto).
 	Texto string
+	// NumeroLineas (B11): >0 máximo, <0 ilimitado, 0 = sin declarar
+	// (el pintor lo trata como 1, defecto UIKit).
+	NumeroLineas int
 	// Titulo es el título de un UIButton (`setTitle:forState:` ya
 	// resuelto; "" si nunca se fijó). Sólo presente si EsBoton.
 	Titulo string
@@ -82,6 +85,7 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 			vp.Rect = v.Rect
 			vp.Oculto = v.Oculto
 			vp.Texto = v.Texto
+			vp.NumeroLineas = v.NumeroLineas
 			vp.Padre = v.Padre
 			vp.Subvistas = append(vp.Subvistas, v.Subvistas...)
 		}

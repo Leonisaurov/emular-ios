@@ -3,6 +3,7 @@ package maquina
 import (
 	"encoding/binary"
 	"hash/fnv"
+	"strings"
 )
 
 // Pintura software de la jerarquía de vistas (B5, sin glifos todavía).
@@ -207,7 +208,7 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			texto = v.Titulo
 		}
 		if texto != "" {
-			pintarTexto2D(destino, ancho, alto, v.Rect, texto, v.EsBoton, esc)
+			pintarTexto2D(destino, ancho, alto, v.Rect, texto, v.EsBoton, esc, v.NumeroLineas)
 		}
 	}
 }
@@ -216,20 +217,32 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 // blanco opaco, elección declarada de B (no un color de UIKit).
 var ColorTexto2D = [4]uint8{0xFF, 0xFF, 0xFF, 0xFF}
 
+// interlineado2D es el hueco entre líneas en unidades de glifo (×escala
+// de texto): alto de línea = (7 + interlineado2D) * escala. Constante
+// declarada (B11), sin inventar métricas de UIKit.
+const interlineado2D = 1
+
 // pintarTexto2D dibuja texto con la fuente 5x7 dentro de rect (en
 // PUNTOS; escalaPantalla convierte a píxeles del buffer, B9).
 // centrada=false: pegado a la izquierda con padding 2*escala.
-// centrada=true: centrado horizontal. Vertical siempre centrada.
-// Escala de texto: 2 si todo el texto cabe a escala 2 en el rect
-// CONTANDO el padding a la izquierda (sólo cuando no es centrada), si
-// no 1 (y a escala 1 aún puede recortarse por el borde derecho). Cada
-// píxel de glifo ocupa escala*escalaPantalla píxeles del buffer (bloques
-// enteros, sin suavizado). Ningún píxel de glifo sale del rect ni del
-// buffer.
-func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto string, centrada bool, escalaPantalla int) {
-	runas := []rune(texto)
-	if len(runas) == 0 {
+// centrada=true: centrado horizontal por línea. Vertical: bloque
+// multilínea centrado en el rect.
+// Escala de texto: 2 si cabe a escala 2 en el rect CONTANDO el padding
+// a la izquierda (sólo cuando no es centrada) —con una línea, el texto
+// entero; en multilínea, la palabra más ancha—, si no 1 (y a escala 1
+// aún puede recortarse por el borde derecho). Cada píxel de glifo ocupa
+// escala*escalaPantalla píxeles del buffer (bloques enteros, sin
+// suavizado). Ningún píxel de glifo sale del rect ni del buffer.
+// maxLineas: 0→1 (defecto), <0 ilimitado, >0 máximo. Los '\n' explícitos
+// siempre parten líneas. En modo multilínea el ajuste es por palabras
+// al ancho interior (padding incluido): una palabra más larga que la
+// línea va sola en la suya y se recorta por el borde (como B8).
+func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto string, centrada bool, escalaPantalla int, maxLineas int) {
+	if texto == "" {
 		return
+	}
+	if maxLineas == 0 {
+		maxLineas = 1
 	}
 	rx0, ry0 := int(rect[0]), int(rect[1])
 	rx1, ry1 := int(rect[0]+rect[2]), int(rect[1]+rect[3])
@@ -237,56 +250,123 @@ func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto strin
 	if anchoRect <= 0 || altoRect <= 0 {
 		return
 	}
+	segmentos := strings.Split(texto, "\n")
+	// Escala de texto (B8-condiciones extendida a multilínea: manda la
+	// pieza más ancha que debe caber en una línea).
 	escala := 1
-	anchoEscala2 := len(runas)*6*escala*2 - escala*2
-	// El padding cuenta en el «cabe» (B8-condiciones): a la izquierda el
-	// texto empieza en rx0+2*escala, así que a escala 2 necesita además
-	// 4 px de padding; si no cabe con padding se baja a escala 1 y se lee
-	// entero antes que amputar la cola. Centrada no lleva padding.
-	cabeEscala2 := altoRect >= 14 && anchoRect >= anchoEscala2
-	if !centrada {
-		cabeEscala2 = cabeEscala2 && anchoRect >= anchoEscala2+4
-	}
-	if cabeEscala2 {
-		escala = 2
-	}
-	anchoTexto := len(runas)*6*escala - escala
-	inicioX := rx0 + 2*escala
-	if centrada {
-		inicioX = rx0 + (anchoRect-anchoTexto)/2
-		if inicioX < rx0 {
-			inicioX = rx0
+	if maxLineas == 1 {
+		anchoEscala2 := len([]rune(segmentos[0]))*12 - 2
+		cabeEscala2 := altoRect >= 14 && anchoRect >= anchoEscala2
+		if !centrada {
+			cabeEscala2 = cabeEscala2 && anchoRect >= anchoEscala2+4
+		}
+		if cabeEscala2 {
+			escala = 2
+		}
+	} else {
+		palabraMasAncha := 0
+		for _, seg := range segmentos {
+			for _, pal := range strings.Fields(seg) {
+				if n := len([]rune(pal)); n > palabraMasAncha {
+					palabraMasAncha = n
+				}
+			}
+		}
+		anchoPalabra2 := palabraMasAncha*12 - 2
+		cabeEscala2 := altoRect >= 14 && anchoRect >= anchoPalabra2
+		if !centrada {
+			cabeEscala2 = cabeEscala2 && anchoRect >= anchoPalabra2+4
+		}
+		if cabeEscala2 {
+			escala = 2
 		}
 	}
-	inicioY := ry0 + (altoRect-7*escala)/2
+	// Líneas finales: 1 línea = primer segmento tal cual (B8/B10);
+	// multilínea = wrap por palabras de cada segmento explícito.
+	var lineas []string
+	if maxLineas == 1 {
+		lineas = segmentos[:1]
+	} else {
+		anchoInterior := anchoRect
+		if !centrada {
+			anchoInterior -= 2 * escala
+		}
+		maxCeldas := anchoInterior / escala // en puntos a escala 1 por línea
+		for _, seg := range segmentos {
+			palabras := strings.Fields(seg)
+			if len(palabras) == 0 {
+				lineas = append(lineas, "")
+				continue
+			}
+			actual := ""
+			for _, pal := range palabras {
+				if actual == "" {
+					actual = pal
+					continue
+				}
+				anchoActual := len([]rune(actual))*6 - 1
+				anchoPal := len([]rune(pal))*6 - 1
+				if anchoActual+6+anchoPal <= maxCeldas {
+					actual += " " + pal
+				} else {
+					lineas = append(lineas, actual)
+					actual = pal
+				}
+			}
+			lineas = append(lineas, actual)
+		}
+		if maxLineas > 0 && len(lineas) > maxLineas {
+			lineas = lineas[:maxLineas]
+		}
+	}
+	altoBloque := 0
+	if len(lineas) > 0 {
+		altoBloque = len(lineas)*7*escala + (len(lineas)-1)*interlineado2D*escala
+	}
+	inicioY := ry0 + (altoRect-altoBloque)/2
 	if inicioY < ry0 {
 		inicioY = ry0
 	}
 	bloque := escala * escalaPantalla
 	rx0px, ry0px := rx0*escalaPantalla, ry0*escalaPantalla
 	rx1px, ry1px := rx1*escalaPantalla, ry1*escalaPantalla
-	for i, r := range runas {
-		glifo, ok := glifos5x7[r]
-		if !ok {
-			continue // sin tabla: avanza en blanco, no se inventa
+	for li, linea := range lineas {
+		runasLinea := []rune(linea)
+		if len(runasLinea) == 0 {
+			continue
 		}
-		baseX := inicioX + i*6*escala
-		for gy := 0; gy < 7; gy++ {
-			for gx := 0; gx < 5; gx++ {
-				if glifo[gy][gx] != '#' {
-					continue
-				}
-				for dy := 0; dy < bloque; dy++ {
-					for dx := 0; dx < bloque; dx++ {
-						px := (baseX+gx*escala)*escalaPantalla + dx
-						py := (inicioY+gy*escala)*escalaPantalla + dy
-						if px < rx0px || px >= rx1px || py < ry0px || py >= ry1px ||
-							px < 0 || py < 0 || px >= ancho || py >= alto {
-							continue
+		anchoLinea := len(runasLinea)*6*escala - escala
+		inicioX := rx0 + 2*escala
+		if centrada {
+			inicioX = rx0 + (anchoRect-anchoLinea)/2
+			if inicioX < rx0 {
+				inicioX = rx0
+			}
+		}
+		yLinea := inicioY + li*(7+interlineado2D)*escala
+		for i, r := range runasLinea {
+			glifo, ok := glifos5x7[r]
+			if !ok {
+				continue // sin tabla: avanza en blanco, no se inventa
+			}
+			baseX := inicioX + i*6*escala
+			for gy := 0; gy < 7; gy++ {
+				for gx := 0; gx < 5; gx++ {
+					if glifo[gy][gx] != '#' {
+						continue
+					}
+					for dy := 0; dy < bloque; dy++ {
+						for dx := 0; dx < bloque; dx++ {
+							px := (baseX+gx*escala)*escalaPantalla + dx
+							py := (yLinea+gy*escala)*escalaPantalla + dy
+							if px < rx0px || px >= rx1px || py < ry0px || py >= ry1px ||
+								px < 0 || py < 0 || px >= ancho || py >= alto {
+								continue
+							}
+							j := (py*ancho + px) * 4
+							destino[j], destino[j+1], destino[j+2], destino[j+3] =
+								ColorTexto2D[0], ColorTexto2D[1], ColorTexto2D[2], ColorTexto2D[3]
 						}
-						j := (py*ancho + px) * 4
-						destino[j], destino[j+1], destino[j+2], destino[j+3] =
-							ColorTexto2D[0], ColorTexto2D[1], ColorTexto2D[2], ColorTexto2D[3]
 					}
 				}
 			}

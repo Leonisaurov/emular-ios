@@ -10,6 +10,10 @@
 //   larga  dosis larga SIN RÁFAGA: eventos espaciados 100 ms (sin
 //          coalescencia) y checkpoints de métricas por tramo, hasta
 //          acumular ~140M pasos atribuibles a la entrada.
+//   larga50 como larga pero con espaciado de 150 ms entre eventos y
+//          dosis mayor (~165M pasos atribuibles potenciales), para
+//          aproximar el tiempo de dispositivo (4 s a 50 ms/cuadro) en
+//          el que el arnés nativo salió del spawn (D10).
 // Salida: JSON por stdout. Código de salida 0 solo si la bola se movió.
 // --selftest: ejercita la guarda de interferencia sobre secuencias
 // sintéticas de métricas, sin navegar (no toca el CDP compartido).
@@ -128,7 +132,8 @@ const rectGiro = await evaluar(`(() => {
 const raton = (type, x, y, extra = {}) => send('Input.dispatchMouseEvent',
   { type, x, y, button: 'left', clickCount: 1, ...extra });
 const eventos = [];
-const larga = process.argv[4] === 'larga';
+const larga50 = process.argv[4] === 'larga50';
+const larga = larga50 || process.argv[4] === 'larga';
 const hitos = [];
 const checkpoint = async (tramo) => {
   const m = await metricas();
@@ -142,14 +147,14 @@ const checkpoint = async (tramo) => {
 //    coalescencia, cada move cuenta) y hay checkpoint cada 300 moves.
 const ax = rectCanvas.x + rectCanvas.w * 0.60;
 const ay = rectCanvas.y + rectCanvas.h * 0.50;
-const nDrag1 = larga ? 1500 : 1200;
+const nDrag1 = larga50 ? 1800 : larga ? 1500 : 1200;
 await raton('mousePressed', ax, ay);
 eventos.push(`mousePressed canvas (${Math.round(ax)},${Math.round(ay)})`);
 for (let i = 1; i <= nDrag1; i++) {
   const x = ax + (rectCanvas.w * 0.97 - ax) * (i / nDrag1);
   await raton('mouseMoved', x, ay, { buttons: 1 });
   if (larga) {
-    await esperar(100);
+    await esperar(larga50 ? 150 : 100);
     if (i % 300 === 0) await checkpoint(`arrastre1@${i}`);
   } else if (i % 200 === 0) await esperar(120);
 }
@@ -169,13 +174,13 @@ if (rectGiro) {
 }
 if (larga) await checkpoint('tras-giro');
 // 3) Segundo arrastre a la derecha para asentar el empuje.
-const nDrag2 = larga ? 1000 : 600;
+const nDrag2 = larga50 ? 1200 : larga ? 1000 : 600;
 await raton('mousePressed', ax, ay);
 for (let i = 1; i <= nDrag2; i++) {
   const x = ax + (rectCanvas.w * 0.97 - ax) * (i / nDrag2);
   await raton('mouseMoved', x, ay, { buttons: 1 });
   if (larga) {
-    await esperar(100);
+    await esperar(larga50 ? 150 : 100);
     if (i % 250 === 0) await checkpoint(`arrastre2@${i}`);
   }
 }
@@ -192,6 +197,6 @@ const movio = !interferido && !!(antes?.bola && despues?.bola &&
   (Math.abs(despues.bola.x - antes.bola.x) > 0.5 || Math.abs(despues.bola.y - antes.bola.y) > 0.5));
 const cap = await send('Page.captureScreenshot', { format: 'png' });
 writeFileSync(rutaPng, Buffer.from(cap.data, 'base64'));
-console.log(JSON.stringify({ url, modo: larga ? 'larga' : 'corta', eventos, antes, hitos, despues, movio, interferido, captura: rutaPng }, null, 2));
+console.log(JSON.stringify({ url, modo: larga50 ? 'larga50' : larga ? 'larga' : 'corta', eventos, antes, hitos, despues, movio, interferido, captura: rutaPng }, null, 2));
 ws.close();
 if (!movio) process.exitCode = 1;

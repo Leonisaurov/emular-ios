@@ -14,9 +14,12 @@ import (
 	"fmt"
 	"hash/fnv"
 	"sort"
+	"strings"
 	"syscall/js"
 	"time"
 
+	"nucleo/cpu"
+	"nucleo/loader"
 	"nucleo/maquina"
 )
 
@@ -36,6 +39,23 @@ func main() {
 	canvas.Set("height", lienzoAlto)
 	canvas.Set("style", "width:320px;height:240px;border:1px solid #333")
 	doc.Get("body").Call("appendChild", canvas)
+
+	// Modo IPA (C6): la página (scripts/c2-webgl.html?ipa) descarga el
+	// IPA y nos lo pasa; ejecutamos la misma ventana que cdp-web-check
+	// primero con el software (defecto) y luego seleccionando WebGL2
+	// vía EstablecerFabricaBackend (sin tocar el defecto).
+	if strings.Contains(js.Global().Get("location").Get("search").String(), "ipa") {
+		js.Global().Set("__C2ejecutarIPA", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+			datos := make([]byte, args[0].Length())
+			js.CopyBytesToGo(datos, args[0])
+			resultados := ejecutarVentanaIPA(datos, canvas)
+			texto, _ := json.Marshal(resultados)
+			js.Global().Set("__C2RESULTS", string(texto))
+			fmt.Println("C2RESULTS " + string(texto))
+			return nil
+		}))
+		select {}
+	}
 
 	escena := maquina.EscenaC2(primitivas)
 	texturados := 0
@@ -329,4 +349,225 @@ func medirWebGL(backend *maquina.BackendWebGL2, render func(), resultados map[st
 	gl["dibujos"] = dibujos
 	gl["subidasLotePorCuadro"] = redondear(float64(subidasLote) / cuadrosMedidos)
 	gl["dibujosPorCuadro"] = redondear(float64(dibujos) / cuadrosMedidos)
+}
+
+// --- Modo IPA (C6): misma ventana que cdp-web-check, dos backends ---
+
+// pasosVentanaIPA es el objetivo de pasos de la ventana (~13,08M, la
+// que el check estabiliza en el destino).
+const pasosVentanaIPA = 13080000
+
+// cargarMaquinaIPA replica la secuencia de carga de cmd/engine
+// (cargarIPA): Mach-O, tamaño con margen, perfil iPad si la familia
+// lo declara y recursos del bundle.
+func cargarMaquinaIPA(datos []byte) (*maquina.Maquina, error) {
+	// Mismas banderas que instalarIPA (web/arranque.js) fija vía
+	// prepararPartida ANTES de cargar el binario; sin ellas la app se
+	// queda en la bienvenida y no dibuja geometría (medido: primera
+	// corrida C6 con dibujos=0).
+	maquina.MarcarBienvenidaVista()
+	maquina.ActivarReloj()
+	cpu.ActivarVFPDoble()
+	info, err := loader.LeerIPA(datos)
+	if err != nil {
+		return nil, err
+	}
+	img, err := loader.CargarMachO(info.Binario)
+	if err != nil {
+		return nil, err
+	}
+	var fin uint64
+	for dir, segmento := range img.Segmentos {
+		if uint64(dir)+uint64(len(segmento)) > fin {
+			fin = uint64(dir) + uint64(len(segmento))
+		}
+	}
+	tamano := uint32(fin + 0x4000000)
+	if tamano < 0x10000 {
+		tamano = 0x10000
+	}
+	m := maquina.Nueva(tamano)
+	if err := m.Cargar(datos); err != nil {
+		return nil, err
+	}
+	if strings.Contains(info.Info["UIDeviceFamily"], "2") {
+		m.HLE.ConfigurarPantalla(768, 1024)
+	}
+	m.CargarRecursos(info.Contenidos)
+	// jugar() de la UI vuelve a fijar las banderas tras la carga.
+	maquina.MarcarBienvenidaVista()
+	maquina.ActivarReloj()
+	cpu.ActivarVFPDoble()
+	return m, nil
+}
+
+// ventanaIPA avanza la máquina con el bucle de ejecutarIPA del engine
+// en chunks de 1M pasos, sincronizando la trama tras cada chunk (que
+// es donde el presentador descarga el lote WebGL vía hook). Captura al
+// primer chunk con pasos >= pasosObjetivo y >=4 cuadros entregados
+// por el bucle de eventos (contador independiente del backend:
+// Pixeles no sirve, en la corrida WebGL el framebuffer software se
+// queda en el color de limpieza). Tope de 40M pasos. Devuelve los ms
+// por chunk (con su sincronización incluida).
+func ventanaIPA(m *maquina.Maquina, trasChunk func()) ([]float64, error) {
+	var tiempos []float64
+	for m.Pasos < 40000000 {
+		instante := time.Now()
+		ejecutados := 0
+		for k := 0; k < 1000000; k++ {
+			if err := m.Paso(); err != nil {
+				return tiempos, err
+			}
+			ejecutados++
+			if m.Terminada() {
+				if m.EventoActivo && m.EnStubEvento() {
+					m.FinalizarEvento()
+				}
+				if !m.DespacharEventoUI() {
+					break
+				}
+			}
+		}
+		m.HLE.SincronizarTrama()
+		if trasChunk != nil {
+			trasChunk()
+		}
+		tiempos = append(tiempos, float64(time.Since(instante).Microseconds())/1000)
+		if ejecutados == 0 {
+			break
+		}
+		if m.Pasos >= pasosVentanaIPA && m.HLE.Cuadros >= 4 {
+			break
+		}
+	}
+	return tiempos, nil
+}
+
+// tramaPresentada replica la selección de bytes de NucleoMotor.trama:
+// framebuffer vigente, o el último presentado si no hay píxeles.
+func tramaPresentada(m *maquina.Maquina) []byte {
+	m.HLE.SincronizarTrama()
+	datos := m.HLE.Framebuffer
+	if m.HLE.Pixeles == 0 && len(m.HLE.UltimoFramebuffer) == len(datos) {
+		datos = m.HLE.UltimoFramebuffer
+	}
+	n := m.HLE.Ancho * m.HLE.Alto * 4
+	if len(datos) > n {
+		datos = datos[:n]
+	}
+	return append([]byte(nil), datos...)
+}
+
+func ponerTiemposChunk(destino map[string]interface{}, tiempos []float64) {
+	if len(tiempos) == 0 {
+		return
+	}
+	media, mediana, minimo, maximo := resumenTiempos(tiempos)
+	destino["chunks"] = len(tiempos)
+	destino["msChunkMedia"] = redondear(media)
+	destino["msChunkMediana"] = redondear(mediana)
+	destino["msChunkMin"] = redondear(minimo)
+	destino["msChunkMax"] = redondear(maximo)
+	total := 0.0
+	for _, t := range tiempos {
+		total += t
+	}
+	destino["msTotal"] = redondear(total)
+}
+
+// ejecutarVentanaIPA corre la ventana dos veces: primero con el
+// software (defecto) y después seleccionando WebGL2 vía
+// EstablecerFabricaBackend (la fábrica devuelve siempre la misma
+// instancia: el lote es estado del backend entre llamadas). Al acabar
+// restaura el defecto con nil.
+func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
+	resultados := map[string]interface{}{
+		"modo":            "ipa",
+		"pasosObjetivo":   pasosVentanaIPA,
+		"pasosPorChunk":   1000000,
+		"tolerancia":      toleranciaPixeles,
+		"comparativaNota": "WebGL2 dibuja al canvas; la trama comparada es readback GL del último flush vs framebuffer software presentado. Las vistas 2D componen solo sobre el software (presentarDatos), no sobre el canvas GL: esa diferencia va incluida en la discrepancia.",
+	}
+	// --- Corrida A: software (defecto) ---
+	maqA, err := cargarMaquinaIPA(datos)
+	if err != nil {
+		resultados["error"] = "software: " + err.Error()
+		return resultados
+	}
+	tiemposA, errA := ventanaIPA(maqA, nil)
+	tramaA := tramaPresentada(maqA)
+	h := fnv.New64a()
+	_, _ = h.Write(tramaA)
+	sw := map[string]interface{}{
+		"hashFnv": fmt.Sprintf("%016X", h.Sum64()),
+		"pasos":   maqA.Pasos,
+		"cuadros": maqA.HLE.Cuadros,
+		"ancho":   maqA.HLE.Ancho,
+		"alto":    maqA.HLE.Alto,
+		"pixeles": maqA.HLE.Pixeles,
+	}
+	if errA != nil {
+		sw["error"] = errA.Error()
+	}
+	ponerTiemposChunk(sw, tiemposA)
+	resultados["software"] = sw
+
+	// --- Corrida B: WebGL2 seleccionado explícitamente ---
+	canvas.Set("width", maqA.HLE.Ancho)
+	canvas.Set("height", maqA.HLE.Alto)
+	backendGL, errGL := maquina.NuevoBackendWebGL2(canvas)
+	if errGL != nil {
+		resultados["webgl2"] = map[string]interface{}{
+			"disponible": false,
+			"error":      errGL.Error(),
+			"fallback":   "software (defecto)",
+		}
+		return resultados
+	}
+	maquina.EstablecerFabricaBackend(func(e *maquina.EstadoHLE) maquina.BackendGL {
+		return backendGL
+	})
+	defer maquina.EstablecerFabricaBackend(nil)
+	maqB, err := cargarMaquinaIPA(datos)
+	if err != nil {
+		resultados["webgl2"] = map[string]interface{}{"disponible": true, "error": "carga B: " + err.Error()}
+		return resultados
+	}
+	backendGL.ReiniciarEstadisticasLote()
+	tiemposB, errB := ventanaIPA(maqB, func() { backendGL.Sincronizar() })
+	maquina.EstablecerFabricaBackend(nil)
+	backendGL.Sincronizar()
+	tramaB := backendGL.LeerPixeles(maqB.HLE.Ancho, maqB.HLE.Alto)
+	subidasLote, subidasTextura, dibujos := backendGL.EstadisticasLote()
+	gl := map[string]interface{}{
+		"disponible":     true,
+		"renderer":       backendGL.InformacionRenderizador(),
+		"pasos":          maqB.Pasos,
+		"cuadros":        maqB.HLE.Cuadros,
+		"hashFnv":        fmt.Sprintf("%016X", hashDe(tramaB)),
+		"subidasLote":    subidasLote,
+		"subidasTextura": subidasTextura,
+		"dibujos":        dibujos,
+	}
+	if errB != nil {
+		gl["error"] = errB.Error()
+	}
+	ponerTiemposChunk(gl, tiemposB)
+	resultados["webgl2"] = gl
+
+	if len(tramaA) == len(tramaB) && len(tramaA) > 0 {
+		comp := maquina.CompararTramasC2(tramaA, tramaB, toleranciaPixeles)
+		resultados["comparativa"] = mapaComparativa(comp)
+	} else {
+		resultados["comparativa"] = map[string]interface{}{
+			"error": fmt.Sprintf("tamaños distintos software=%d webgl=%d", len(tramaA), len(tramaB)),
+		}
+	}
+	return resultados
+}
+
+func hashDe(datos []byte) uint64 {
+	h := fnv.New64a()
+	_, _ = h.Write(datos)
+	return h.Sum64()
 }

@@ -18,6 +18,24 @@
   WebAssembly.instantiateStreaming(fetch("c2escena.wasm"), go.importObject)
     .then((r) => go.run(r.instance))
     .catch((e) => { document.getElementById("c2estado").textContent = "error: " + e; });
+  if (location.search.includes("ipa")) {
+    // C6: descargar el IPA (copia local para el arnés, servida junto a
+    // esta página) y entregarlo al arnés Go cuando se registre.
+    document.getElementById("c2estado").textContent = "descargando IPA…";
+    fetch("mm3freeipad.ipa")
+      .then((r) => r.arrayBuffer())
+      .then((buf) => {
+        const bytes = new Uint8Array(buf);
+        const esperar = setInterval(() => {
+          if (typeof window.__C2ejecutarIPA === "function") {
+            clearInterval(esperar);
+            document.getElementById("c2estado").textContent = "ejecutando ventana IPA (software + WebGL2)…";
+            window.__C2ejecutarIPA(bytes);
+          }
+        }, 100);
+      })
+      .catch((e) => { document.getElementById("c2estado").textContent = "error IPA: " + e; });
+  }
   const intervalo = setInterval(() => {
     if (window.__C2RESULTS) {
       clearInterval(intervalo);

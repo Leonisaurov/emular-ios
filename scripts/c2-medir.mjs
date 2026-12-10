@@ -56,7 +56,7 @@ await send('Runtime.enable');
 await send('Page.enable');
 await send('Page.navigate', { url });
 
-const limite = Date.now() + 240000;
+const limite = Date.now() + 900000;
 let resultados = null;
 while (Date.now() < limite) {
   const r = await send('Runtime.evaluate', {
@@ -70,7 +70,7 @@ while (Date.now() < limite) {
   await new Promise((res) => setTimeout(res, 500));
 }
 if (!resultados) {
-  console.log(JSON.stringify({ ok: false, error: 'sin __C2RESULTS tras 240s', errores }, null, 2));
+  console.log(JSON.stringify({ ok: false, error: 'sin __C2RESULTS tras 900s', errores }, null, 2));
   process.exit(1);
 }
 console.log(resultados);

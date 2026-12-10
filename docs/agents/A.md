@@ -760,3 +760,17 @@
     pendiente salvo VFP-decisión (§7); el siguiente paso con sentido es
     el A/B de velocidad en el motor con el punto de conexión, o PC-en-
     lista vía id dinámico en el emisor si se prioriza.
+  - Bug CONFIRMADO del crítico A18 corregido + tests: en `emisionTomada`
+    LR se fijaba antes del chequeo de desborde de la pila del dispatcher,
+    así que la 65ª llamada mutaba r14 pese a no ejecutarse. Ahora el
+    chequeo SP<64 va primero (frontera estado=1/id=-2 con registros
+    intactos); de paso se cazó que la constante 64 se emitía como byte
+    crudo sleb −64 en ese chequeo (comparación siempre falsa) y se
+    sustituyó por `constEmisor`. Tests nuevos:
+    `TestEmitirWASMBlDesbordePila` (cadena de 65 BLs: estado=1, id=-2 en
+    marco, LR intacto en 508 del 64º enlace, r0 centinela intacto),
+    `TestEmitirWASMBlCalleeLeeLR` (callee hace `mov r0,lr` en A32 y
+    Thumb: r0=8 y r0=7-impar asertados; un emisor que no fije LR o borre
+    el bit 0 falla) y caso BLX-imm en `TestEmitirFueraDeSubconjunto`.
+    Gate tras el fix: `ok nucleo/recompilador 1.864s` (suite completa en
+    el commit).

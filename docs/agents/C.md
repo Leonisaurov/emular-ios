@@ -509,10 +509,62 @@ Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
 del frame software capturado `AAC203B22ECEFCC1` (frame de esta
 ventana; la trama canónica del check la re-verifica el orquestador).
 
+## Entrega C7 — Medición simétrica, cota de z y diseño de selección por sesión
+
+1. **Medición simétrica (corrige las medianas C6).** El `finish()` de
+   WebGL salía del chunk medido en ambos modos (IPA: tras cerrar el
+   tiempo del chunk tras `SincronizarTrama`, su coste se suma aparte
+   en `msFinishFuera*`; escena: un único `finish()` tras el bucle
+   cronometrado). El software no tiene cola diferida: su raster
+   síncrono va completo dentro del chunk —equivalente declarado—.
+   Las medianas C6 (110,1 / 113,8 ms) eran **asimétricas** y quedan
+   sustituidas por esta re-medición (CDP serializado, 8769 parado):
+   IPA — software **118,9 ms (95,3–290,2; media 141,06; total
+   2398 ms)** por chunk de 1M pasos; WebGL **101,8 ms (90,5–200,7;
+   media 115,09; total 1957 ms)** más `msFinishFueraTotal=606,9`
+   (35,7/chunk). Escena propia: software mediana **3,95 ms
+   (3,8–4,6)**; WebGL **3,3 ms (2,8–43,6; media 6,93)**.
+   Sin afirmar ventaja: en el chunk medido (sin finish) la mediana
+   favorece a WebGL en ambas corridas, pero el total IPA con finish
+   (2564 ms) supera al software (2398 ms), SwiftShader no es GPU
+   real y la dispersión entre corridas ya movía estas cifras en C6.
+   Comparativa/histograma IPA idénticos a C6 (misma captura
+   determinista: exactos 98,51 %, histograma
+   `[774706,3193,1493,1089,1706,4245,0]`).
+2. **`zDeOrden` acotado.** Nueva `zDeOrdenC2` en el núcleo común con
+   **saturación en 0**: z=0 exacto desde la primitiva 1.000.000 del
+   cuadro (índice 999999) y compartido después —nunca fuera de clip
+   (sin saturar, o≥2.000.000 recortaría entero)—; degeneración exacta:
+   a partir de ahí las profundidades empatan y `LESS` descarta lo
+   posterior en solapes. `TestZDeOrdenC2Acotado` fija rango,
+   monotonía y el punto exacto de saturación.
+3. **Selección por sesión: diseño (no implementado).** Decisión:
+   documentar, no implementar en C7, porque el campo viviría en
+   `EstadoHLE` (`frameworks.go`, fichero de B en `main` y fuera de la
+   reserva `gl*.go` de C) y la promoción a producto exige además
+   decisión del orquestador. Diseño propuesto: campo no exportado
+   `backendSesion BackendGL` en `EstadoHLE` + método
+   `UsarBackendEnSesion(b BackendGL)`/`QuitarBackendEnSesion()` en
+   `gl_backend.go`; precedencia en `backendGL()`: sesión > fábrica
+   global > software; ciclo de vida ligado a la `Maquina` (se fija
+   tras cargar, muere con ella, `reiniciar` lo limpia); el arnés
+   seguiría optando igual, sin setter global. Coste estimado:
+   8 bytes/estado + una rama por llamada a `backendGL()` (por llamada
+   de dibujo y por hook de clear/present —despreciable frente al
+   raster—); migración ~40 líneas (frameworks+gl_backend+2 tests de
+   aislamiento entre dos `EstadoHLE`). Mientras tanto la fábrica
+   global sigue confinada al arnés —grep verificado—: definición en
+   `maquina/gl_backend.go:229`; usos solo en `cmd/c2escena/main.go`
+   y en `maquina/gl_backend_test.go` (tests), más estas notas.
+
+Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
+→ `ok  nucleo/maquina 0.085s`; build js del arnés exit 0.
+
 ## Siguiente acción
 
-C7: cerrar los bloqueos de arriba en orden —aplicar blend/cull y
-z-buffer real por segmento en `BackendWebGL2`, readback por frame a
+C8: cerrar los bloqueos de C6 en orden —blend/cull y z-buffer real
+por segmento en `BackendWebGL2`, readback por frame a
 `EstadoHLE.Framebuffer` o superficie canvas decidida con el
-orquestador, flag de sesión en `EstadoHLE`— y re-medir con GPU real.
-B6/C en paralelo: blitter de glifos sobre el atlas ya subido.
+orquestador, flag de sesión en `EstadoHLE` según el diseño de C7— y
+re-medir con GPU real. B6/C en paralelo: blitter de glifos sobre el
+atlas ya subido.

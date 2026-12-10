@@ -319,18 +319,29 @@ y no sustituye a `wasm.go`.
 **Subconjunto emitido:** MOV/MOVW/MOVT, ADD/SUB/CMP, AND/ORR/EOR/BIC/MVN,
 RSB/ADC/TST (con el carry del desplazador cuando hay banderas; shifts
 inmediatos sí, por registro no), B condicional/incondicional, CBZ/CBNZ,
-BX LR como salida, y condiciones ARM/IT envolviendo instrucciones.
+BX LR como salida, condiciones ARM/IT envolviendo instrucciones y, desde
+A15, LDR/STR simples (palabra/byte/media, con signo en cargas, offset
+inmediato y por registro con desplazamiento inmediato, post-indexado y
+writeback) sobre la memoria lineal exportada. Un acceso fuera de rango
+**para antes de ejecutarse**: deja 1 en la palabra de estado del marco
+(offset 68) e id=-2, con el resto del estado ya aplicado —frontera
+precisa, como `EjecutarIR`—; BX LR sale con estado 0.
 
 **Frontera explícita (error, nunca emisión silenciosa incorrecta):**
-memoria (LDR/STR/LDRD…), pila (LDM/STM/PUSH/POP), BL/BLX (inmediato y por
-registro), SVC y demás fronteras HLE, VFP/coproc, extender, tablas
-TBB/TBH y cualquier terminador indirecto distinto de BX LR. El test
-`TestEmitirFueraDeSubconjunto` fija LDR/SVC/BL como errores.
+dobles palabra (LDRD/STRD), pila (LDM/STM/PUSH/POP), BL/BLX (inmediato y
+por registro), SVC y demás fronteras HLE, VFP/coproc, extender, tablas
+TBB/TBH, cargas a PC y cualquier terminador indirecto distinto de BX LR.
+El test `TestEmitirFueraDeSubconjunto` fija LDRD/SVC/BL como errores.
 
-**Verificación ejecutable (A14):** `TestEmitirWASMNodeBloques` instancia
-el módulo en Node (v22 en esta VM; sin node el test salta con mensaje),
-ejecuta bloque recto A32, bucle CBZ Thumb y condicional IT (tomado/no
-tomado), y compara r0-r14+CPSR contra `EjecutarIR` —en verde—.
+**Verificación ejecutable (A14/A15):** `TestEmitirWASMNodeBloques`
+instancia el módulo en Node (v22 en esta VM; sin node el test salta con
+mensaje), ejecuta bloque recto A32, bucle CBZ Thumb y condicional IT
+(tomado/no tomado), y compara r0-r14+CPSR contra `EjecutarIR` —en verde—.
+A15 añade: memoria (`TestEmitirWASMMemoria`: writeback, STR con base en el
+destino, offset por registro y fuera de rango con estado=1, comparando
+también la memoria afectada), CMP desbordado con V=1 + MOVS con shifter
+(conserva V, CPSR completo) y bucle CBZ de 3 iteraciones reales del
+dispatcher (contador 3→0, condiciones (a) y (b) del crítico A14).
 
 **Coste medido (sin afirmar velocidad de ejecución):** emisión mediana
 2,9 µs por módulo de 3 bloques (n=201, test `TestEmitirCosteMediana`),

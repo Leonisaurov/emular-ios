@@ -560,6 +560,19 @@ ventana; la trama canónica del check la re-verifica el orquestador).
 Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
 → `ok  nucleo/maquina 0.085s`; build js del arnés exit 0.
 
+### Corrección crítica C7 — desborde en `zDeOrdenC2`
+
+Defecto confirmado: con `o=MaxUint32`, el `o+1` de la fórmula
+envolvía a 0 y `z` salía 1,0, rompiendo saturación y monotonía
+declaradas. Arreglo (commit `fbaffb1`): la saturación se comprueba
+**antes** de cualquier aritmética —`if o >= 999999 { return 0 }`—,
+manteniendo el punto exacto declarado (primitiva 1.000.000 → z=0) y
+la monotonía. `TestZDeOrdenC2Acotado` ampliado con `4294967295`
+(z=0 explícito y dentro de la secuencia monótona de muestras):
+`tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run TestZDeOrdenC2Acotado -v ./maquina`
+→ `--- PASS: TestZDeOrdenC2Acotado`, `ok nucleo/maquina 0.004s`.
+Gate completo tras el fix: → `ok  nucleo/maquina 0.063s`.
+
 ## Siguiente acción
 
 C8: cerrar los bloqueos de C6 en orden —blend/cull y z-buffer real

@@ -61,6 +61,9 @@ const (
 	IROpAdc
 	IROpTst
 	IROpExtender
+	IROpBlxReg
+	IROpMul
+	IROpMla
 )
 
 func (o OpIR) String() string {
@@ -117,6 +120,12 @@ func (o OpIR) String() string {
 		return "tst"
 	case IROpExtender:
 		return "extender"
+	case IROpBlxReg:
+		return "blx-reg"
+	case IROpMul:
+		return "mul"
+	case IROpMla:
+		return "mla"
 	default:
 		return "no-soportada"
 	}
@@ -132,6 +141,7 @@ type InstrIR struct {
 	Cond            uint8
 	Rn, Rd, Rm, Rs  uint8
 	Rt              uint8 // registro probado en CBZ/CBNZ
+	Ra              uint8 // acumulador en MLA
 	Tipo            cpu.TipoOperando
 	Inmediato       uint32
 	Desplazamiento  int32
@@ -295,7 +305,7 @@ func esEscrituraPC(instr cpu.Instruccion) bool {
 func traducir(instr cpu.Instruccion, pc uint32, thumb bool) InstrIR {
 	base := InstrIR{
 		PC: pc, Thumb: thumb, Cond: instr.Condicion,
-		Rn: instr.Rn, Rd: instr.Rd, Rm: instr.Rm, Rs: instr.Rs, Rt: instr.Rt,
+		Rn: instr.Rn, Rd: instr.Rd, Rm: instr.Rm, Rs: instr.Rs, Rt: instr.Rt, Ra: instr.Ra,
 		Tipo: instr.Tipo, Inmediato: instr.Inmediato,
 		Desplazamiento: instr.Desplazamiento, Tamano: instr.Tamano,
 		Turno: instr.Turno, Rotacion: instr.Rotacion,
@@ -340,7 +350,20 @@ func traducir(instr cpu.Instruccion, pc uint32, thumb bool) InstrIR {
 		if instr.Tipo == cpu.OperandoInmediato {
 			return soporte(IROpBLX, "")
 		}
-		return soporte(IROpNoSoportada, "BLX por registro: destino dinámico")
+		if instr.Rm >= 16 {
+			return soporte(IROpNoSoportada, "registro fuera del banco en BLX por registro")
+		}
+		return soporte(IROpBlxReg, "")
+	case cpu.OperacionMUL:
+		if instr.Rd >= 16 || instr.Rm >= 16 || instr.Rs >= 16 {
+			return soporte(IROpNoSoportada, "registro fuera del banco en MUL")
+		}
+		return soporte(IROpMul, "")
+	case cpu.OperacionMLA:
+		if instr.Rd >= 16 || instr.Rm >= 16 || instr.Rs >= 16 || instr.Ra >= 16 {
+			return soporte(IROpNoSoportada, "registro fuera del banco en MLA")
+		}
+		return soporte(IROpMla, "")
 	case cpu.OperacionBX:
 		if instr.Rm == 14 {
 			return soporte(IROpBXLR, "")
@@ -905,7 +928,7 @@ func EjecutarIR(regs *core.Registros, memoria core.Memoria32, bloques map[ClaveB
 				continue
 			}
 			if !condCumple {
-				if ins.Op == IROpB || ins.Op == IROpBL || ins.Op == IROpBLX || ins.Op == IROpCbz || ins.Op == IROpCbnz {
+				if ins.Op == IROpB || ins.Op == IROpBL || ins.Op == IROpBLX || ins.Op == IROpCbz || ins.Op == IROpCbnz || ins.Op == IROpBlxReg {
 					// Rama no tomada (en B<cond> o CBZ/CBNZ bajo IT): cae a la siguiente.
 					// BL/BLX son incondicionales en el decodificador.
 					dest := ClaveBloque{Dir: (ins.PC + ins.Tamano) &^ 1, Thumb: ins.Thumb}
@@ -915,6 +938,35 @@ func EjecutarIR(regs *core.Registros, memoria core.Memoria32, bloques map[ClaveB
 				continue
 			}
 			switch ins.Op {
+			case IROpBlxReg:
+				if ins.Rm >= 16 {
+					return parar(FronteraNoSoportada, ins.PC, ins.Thumb, "registro fuera del banco en BLX por registro")
+				}
+				// Como el Paso del intérprete (observable): LR enlaza la
+				// siguiente instrucción (con bit 0 en Thumb) y el destino
+				// manda en el modo. La contabilidad interna del intérprete
+				// (PorBLX/PilaLR/LRPrevio) no forma parte del estado IR.
+				dir := leerRegistroIR(regs, ins, ins.Rm)
+				lr := ins.PC + ins.Tamano
+				if ins.Thumb {
+					lr |= 1
+				}
+				regs.R[14] = lr
+				dest := ClaveBloque{Dir: dir &^ 1, Thumb: dir&1 != 0}
+				siguiente = &dest
+				terminoNormal = false
+			case IROpMul, IROpMla:
+				if ins.Rd >= 16 || ins.Rm >= 16 || ins.Rs >= 16 || (ins.Op == IROpMla && ins.Ra >= 16) {
+					return parar(FronteraNoSoportada, ins.PC, ins.Thumb, "registro fuera del banco en MUL/MLA")
+				}
+				valor := regs.R[ins.Rm] * regs.R[ins.Rs]
+				if ins.Op == IROpMla {
+					valor += regs.R[ins.Ra]
+				}
+				regs.R[ins.Rd] = valor
+				if ins.ActualizarFlags {
+					fijarNZ(regs, valor)
+				}
 			case IROpMovw, IROpMovt:
 				if ins.Rd >= 16 {
 					return parar(FronteraNoSoportada, ins.PC, ins.Thumb, "registro destino fuera del banco en MOVW/MOVT")

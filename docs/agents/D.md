@@ -2013,6 +2013,19 @@ attach por origen, un robo de target ajeno ya no produce nulos silenciosos:
 o se adjunta el 8766 correcto o se crea uno dedicado, y cualquier
 navegación externa posterior queda registrada por `href`/guarda). Gate:
 `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
-→ `ok nucleo/loader 0.003s` / `ok nucleo/maquina 0.180s` (2026-12-10). Sin
+→ `ok nucleo/loader 0.003s` / `ok nucleo/maquina 0.384s` (2026-12-10,
+re-ejecución tras el retoque de la crítica). Sin
 cambios en `web/` ni en el motor (solo `scripts/` + este handoff).
+
+Correcciones de la crítica D16 (solo script, sin navegar): (1) la
+selección de target usa ahora igualdad de origen real
+(`new URL(t.url).origin === origen`, con try/catch) vía la función pura
+`mismoOrigen`, en vez de `startsWith` sin frontera —que aceptaba
+`http://127.0.0.1:8766@evil.example/x` y `…:87660/x` siendo orígenes
+distintos—; casos `host-trampa-arroba`→false y `puerto-87660`→false en
+el selftest, junto a exacto/path/query→true y URL inválida→false.
+(2) Cada checkpoint conserva `href` (antes `checkpoint()` lo descartaba),
+para que una navegación externa intermedia quede visible por tramo.
+Verificado sin navegar: `node --check` exit 0 y `--selftest` 8/8 guardas
++ 6/6 orígenes, `ok:true`.
 

@@ -121,6 +121,103 @@ func TestPintarOrdenYOcultosB5(t *testing.T) {
 	}
 }
 
+// TestPintarSolapeEntreHermanosB6: en la zona común de dos hermanos
+// manda el añadido en último lugar (orden de Subvistas), en ambos sentidos.
+func TestPintarSolapeEntreHermanosB6(t *testing.T) {
+	const winObj, tempranoObj, tardioObj = 0x4014, 0x4100, 0x4200
+	colorWin := ColorVista2D("UIWindow", winObj)
+	colorTemprano := ColorVista2D("UILabel", tempranoObj)
+	colorTardio := ColorVista2D("UIButton", tardioObj)
+	if colorTemprano == colorTardio || colorWin == colorTemprano {
+		t.Fatalf("colisión de hash en ids de prueba: win=%v temprano=%v tardio=%v", colorWin, colorTemprano, colorTardio)
+	}
+	snapshot := func(subvistas []uint32) JerarquiaVistas {
+		return JerarquiaVistas{
+			Pantalla:       [4]float32{0, 0, 100, 100},
+			Ventana:        winObj,
+			VentanaVisible: true,
+			Vistas: []VistaPlana{
+				{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 100, 100}, Nivel: 0, Subvistas: append([]uint32(nil), subvistas...)},
+				{Objeto: tempranoObj, Clase: "UILabel", Rect: [4]float32{10, 10, 40, 40}, Padre: winObj, Nivel: 1},
+				{Objeto: tardioObj, Clase: "UIButton", Rect: [4]float32{30, 30, 40, 40}, Padre: winObj, Nivel: 1},
+			},
+		}
+	}
+	// Temprano añadido primero: el tardío tapa la zona común [30,50)x[30,50).
+	s := &Superficie2D{Pixeles: make([]byte, 100*100*4), Ancho: 100, Alto: 100}
+	PintarJerarquiaEn(s.Pixeles, 100, 100, snapshot([]uint32{tempranoObj, tardioObj}))
+	t.Logf("hermanos (temprano,tardio): comun(40,40)=%s solo-temprano(15,15)=%s solo-tardio(65,65)=%s",
+		hex102(s.Pixel(40, 40)), hex102(s.Pixel(15, 15)), hex102(s.Pixel(65, 65)))
+	if got := s.Pixel(40, 40); got != colorTardio {
+		t.Fatalf("zona común = %v, esperado hermano tardío %v", got, colorTardio)
+	}
+	if got := s.Pixel(15, 15); got != colorTemprano {
+		t.Fatalf("sólo temprano = %v, esperado %v", got, colorTemprano)
+	}
+	if got := s.Pixel(65, 65); got != colorTardio {
+		t.Fatalf("sólo tardío = %v, esperado %v", got, colorTardio)
+	}
+	// Orden inverso de alta: ahora el temprano (añadido último) tapa.
+	PintarJerarquiaEn(s.Pixeles, 100, 100, snapshot([]uint32{tardioObj, tempranoObj}))
+	if got := s.Pixel(40, 40); got != colorTemprano {
+		t.Fatalf("zona común (orden inverso) = %v, esperado %v", got, colorTemprano)
+	}
+}
+
+// TestPintarOcultoDesordenadoB6: el oculto efectivo se calcula por la
+// cadena de padres, no por el orden de la lista: nieto primero y padre
+// oculto al final tampoco pinta.
+func TestPintarOcultoDesordenadoB6(t *testing.T) {
+	const winObj, padreObj, nietoObj = 0x4014, 0x4100, 0x4200
+	colorWin := ColorVista2D("UIWindow", winObj)
+	j := JerarquiaVistas{
+		Pantalla:       [4]float32{0, 0, 100, 100},
+		Ventana:        winObj,
+		VentanaVisible: true,
+		Vistas: []VistaPlana{
+			{Objeto: nietoObj, Clase: "UIButton", Rect: [4]float32{30, 30, 20, 20}, Padre: padreObj, Nivel: 2},
+			{Objeto: padreObj, Clase: "UIView", Rect: [4]float32{20, 20, 60, 60}, Padre: winObj, Oculto: true, Nivel: 1},
+			{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 100, 100}, Nivel: 0, Subvistas: []uint32{padreObj}},
+		},
+	}
+	s := &Superficie2D{Pixeles: make([]byte, 100*100*4), Ancho: 100, Alto: 100}
+	PintarJerarquiaEn(s.Pixeles, 100, 100, j)
+	t.Logf("desordenado: nieto(40,40)=%s padre(25,25)=%s ventana(5,5)=%s",
+		hex102(s.Pixel(40, 40)), hex102(s.Pixel(25, 25)), hex102(s.Pixel(5, 5)))
+	if got := s.Pixel(40, 40); got != colorWin {
+		t.Fatalf("nieto de oculto (lista desordenada) = %v, esperado ventana %v", got, colorWin)
+	}
+	if got := s.Pixel(25, 25); got != colorWin {
+		t.Fatalf("padre oculto = %v, esperado ventana %v", got, colorWin)
+	}
+}
+
+// TestPintarVentanaNoVisibleB6: con clave conocida y VentanaVisible=false
+// no se pinta nada; sin clave conocida se pinta lo visible (fail-open).
+func TestPintarVentanaNoVisibleB6(t *testing.T) {
+	const winObj = 0x4014
+	mk := func(ventana uint32, visible bool) JerarquiaVistas {
+		return JerarquiaVistas{
+			Pantalla:       [4]float32{0, 0, 100, 100},
+			Ventana:        ventana,
+			VentanaVisible: visible,
+			Vistas: []VistaPlana{
+				{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 100, 100}, Nivel: 0},
+			},
+		}
+	}
+	s := &Superficie2D{Pixeles: make([]byte, 100*100*4), Ancho: 100, Alto: 100}
+	PintarJerarquiaEn(s.Pixeles, 100, 100, mk(winObj, false))
+	if got := s.Pixel(50, 50); got != [4]uint8{} {
+		t.Fatalf("ventana clave no visible pintó %v, esperado transparente", got)
+	}
+	PintarJerarquiaEn(s.Pixeles, 100, 100, mk(0, false))
+	if got := s.Pixel(50, 50); got != ColorVista2D("UIWindow", winObj) {
+		t.Fatalf("sin clave conocida no pintó lo visible: %v", got)
+	}
+	t.Logf("ventana-no-visible: con clave=false (arriba) vs sin clave pinta=%s", hex102(s.Pixel(50, 50)))
+}
+
 // TestPintarVentanaOcultaNoPintaNada (B5): con la ventana oculta vía
 // setHidden: real, la superficie queda transparente en toda la jerarquía.
 func TestPintarVentanaOcultaNoPintaNada(t *testing.T) {

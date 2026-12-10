@@ -753,3 +753,37 @@
     `PintarVistas2D` en main; con perfil retina declarado por el
     host, el mismo buffer del framebuffer recibe la versión
     escalada sin cambiar la firma.
+
+- Entrega B10 (2026-12-10, misma rama, sin push; commits `577085e`
+  tabla, `688ddef` tests — este handoff va en el siguiente):
+
+  - Fuente completa a los **95 imprimibles ASCII (32..126)** en
+    `maquina/fuente2d.go`: 64 glifos nuevos dibujados en código en el
+    mismo estilo 5x7 (31 entradas previas intactas). Declarado en
+    cabecera: el avance en blanco sin tinta es SÓLO para fuera del
+    rango imprimible (controles/no-ASCII); dentro, todo carácter
+    tiene glifo propio (sin aproximaciones inventadas).
+  - Tests: cobertura por rango completo 32..126 + recuento == 95
+    (`TestFuente2DCobertura95B10`, sin lista a mano); cadena mixta
+    «Hola, Mundo! 123» con tinta en posiciones de glifo de H, o, coma,
+    M, !, 1 y 3 y avance correcto (hueco entre celdas en fondo);
+    recorte y borde-padding de B8-condiciones siguen verdes tal cual.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPintarTextoMixtoB10|TestFuente2DCobertura95B10' -v ./maquina/
+    === RUN   TestFuente2DCobertura95B10
+    --- PASS: TestFuente2DCobertura95B10 (0.00s)
+    === RUN   TestPintarTextoMixtoB10
+        texto_b8_test.go:175: mixto: H(14,13)=#FFFFFFFF coma(66,21)=#FFFFFFFF M(86,13)=#FFFFFFFF !(150,13)=#FFFFFFFF 1(174,13)=#FFFFFFFF 3(196,13)=#FFFFFFFF
+    --- PASS: TestPintarTextoMixtoB10 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.498s
+    ok  	nucleo/loader	0.021s
+    ```
+
+  - Sin regresión: volcados B5/B8/B9 idénticos donde aplica (suite
+    completa verde lo prueba: mismos píxeles clave en los tests de
+    pintado previos; las entradas previas de la tabla no cambian).

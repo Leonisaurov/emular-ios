@@ -18627,6 +18627,15 @@
 - Salida: cherry-picks limpios tras resolución; tests `ok`; CDP `trama 567405AB997D13CF`, `ok:true`.
 - Estado: HECHO. Siguiente vía: A18/B11/C10/D15 en curso.
 
+### 2026-12-10 21:41 — D15 integrada (larga50 listo); re-corrida serializada invalidada por nulos
+- Objetivo: integrar D15 (modo larga50 + fixes de etiqueta/hito nulo) y ejecutar la evidencia larga en ventana serializada.
+- Hecho: cherry-pick `d8e09d8`..`cba6e26` → `main` (`f1baf82`..`35bf4f3`) resolviendo dos conflictos de append en `agents/D.md`; selftest 8/8 en destino. Re-corrida del orquestador (`larga50`, sin otros usuarios de CDP en esa ventana): `antes` válido (spawn, 16,0M) pero TODOS los hitos null desde `arrastre1@300` (guardia de nulos de D15 marcando `interferido=true`, `movio=false`, exit 1; captura en `.tmp/d15-larga50.png`) — la dosis larga sigue sin evidencia válida y la causa de los nulos queda como diagnóstico D16. Creada D16 asignada a D.
+- Comando: `git cherry-pick d8e09d8 db723c2 859ff74 cba6e26` (conflictos de append resueltos);
+  `node scripts/cdp-entrada-check.mjs --selftest`;
+  `node scripts/cdp-entrada-check.mjs http://127.0.0.1:8766/ ~/Develop/.tmp/d15-larga50.png larga50`.
+- Salida: cherry-picks aplicados; selftest `ok:true` 8/8; re-corrida `interferido=true` por nulos desde el primer hito, sin usarla como evidencia de dosis.
+- Estado: HECHO. Siguiente vía: A18-fix/D16 en curso; B11/C11 en curso.
+
 ### 2026-12-10 21:17 — D13 integrada (invalidada por contención, clasificado); D14 asignada
 - Objetivo: integrar D13 (modo larga del script de entrada) con sus condiciones.
 - Hecho: cherry-pick `861840e`+`b7d01b2` → `main` (`2456e6f`, `55b8b76`); ambas corridas largas quedaron invalidadas por interferencia del CDP compartido (detectada —recarga externa a manic2free— y declarada, sin usarlas como evidencia de movimiento); `COMPATIBILIDAD.md` anota la salvedad. Creada D14 (endurecer la guarda hito-a-hito y parar antes de la re-corrida serializada) asignada a D.

@@ -251,3 +251,52 @@
     `go vet ./recompilador ./recompilador/perfil` (con `tcr`) → sin salida.
   - Siguiente tarea concreta: PUSH/POP/LDM/STM en la IR con diferenciales
     (prólogos y retorno del BLX de arranque), antes de backend WASM o A/B.
+
+- A5-IR-PILA-Y-ENCHUFE (2026-12-10; commits `28c5bb2` código+tests,
+  `150bf6a` DISENO; sin push, nada enchufado todavía):
+  - IR de pila: LDM/STM/PUSH/POP en todos los modos con la semántica del
+    intérprete (chequeo de rango previo de todo el bloque, writeback
+    anticipado con base en lista —en STM se almacena la base ya
+    actualizada—, PC en lista con interworking por bit 0). Diferenciales
+    ejecutados con casos límite: lista completa (14 registros), lista
+    vacía (rechazada por el decodificador compartido: la IR para antes y
+    el intérprete errora), base en lista en ambos sentidos, PC en
+    POP/LDM (A32→Thumb y Thumb→Thumb), PUSH/POP Thumb.
+  - (a) Mid-IT con snapshot REAL (`TestBloquesReanudarMidIT` reescrito):
+    snapshot registros+memoria en la entrada del bloque → IR sobre copias
+    vivas para mid-IT → restaura snapshot → intérprete hasta el mismo
+    estado final que la referencia. DISENO §5 corregido: garantiza
+    equivalencia **con snapshot de entrada**; reanudar en el PC de la
+    frontera rompería la ITSTATE (sin snapshot no hay reanudación mid-IT
+    válida). El anterior test (intérprete dos veces desde cero) queda
+    sustituido.
+  - (b) Diferenciales de memoria que faltaban
+    (`TestBloquesMemoriaCasosCritico`): Rn==Rd con writeback (rechazado
+    por el decodificador compartido en ambas rutas; la IR para antes sin
+    tocar r1), LDRSB/LDRSH con extensión de signo, literal Thumb Rn=15
+    (PC alineado +8), offset por registro con desplazamiento LSL#2 y
+    signo menos, STR post-indexado fuera de rango (Rn intacto y memoria
+    intacta en la frontera, asertado).
+  - (c) API sin cotas — decisión ejecutada: **toda** la API pública exige
+    cotas positivas (`DescubrirBloques*` errora con ≤0; `EjecutarIR`
+    devuelve frontera límite inmediata con `maxInstrs<=0` sin ejecutar
+    nada). Firmas intactas; actualizados tests (4096) y perfil
+    (descubrimiento principal con 1 000 000). Ya no existe vía pública
+    «sin límite» que un enchufe pueda tomar por accidente; los wrappers
+    `*ParaEjecucion` quedan como punto de conexión nominal reforzado.
+  - Re-perfil 10M (mismo comando, x2 idéntico salvo TIEMPO):
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./recompilador/perfil /data/home/Develop/Emular/IOS/web/ipa-ref/mm3freeipad.ipa 10000000`
+    `COBERTURA ponderada=73.18% visitasCubiertas=7317702 unicasCubiertas=4122 rachaMediaCubierta=13.365 rachas=547546 rachaMaxCubierta=1572883`
+    `BLOQUES totales=1992 compilables=1431 instrucciones=8447 soportadas=7712 nosoportadas=735 servicios=0`
+    `FALLBACKS visitas=2682298 unicas=4260 erroresDescubrimiento=2365 llamadasDescubrimientoExtra=2651`
+    `TIEMPO frioDescubrimiento=91.112646ms frioPorBloque=45.739µs calienteInterpTraza=309.33508ms calienteEjecucionIR=10.796µs pasosIR=27 bloquesIR=5 fronteraIR=no-soportada`
+    Antes (A4): 71,65 %, 1186 compilables, 1129 no soportadas, pasosIR=11.
+    Ahora: **73,18 %**, **1431** compilables, **735** no soportadas,
+    pasosIR **27 en 5 bloques**. Sin afirmar velocidad (sin A/B).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.002s` / `ok      nucleo/cpu 0.010s`.
+    `go vet ./recompilador ./recompilador/perfil` (con `tcr`) → sin salida.
+  - Siguiente tarea concreta: desglosar las 735 no soportadas por `OpCPU`
+    en el perfil y atacar la familia dominante (probable multiplicación/
+    VFP/LDRD) con diferenciales, antes de backend WASM o A/B de velocidad.

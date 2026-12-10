@@ -276,15 +276,6 @@ func quitarDeSubvistas(lista []uint32, objeto uint32) []uint32 {
 	return salida
 }
 
-func containsUint32(lista []uint32, valor uint32) bool {
-	for _, v := range lista {
-		if v == valor {
-			return true
-		}
-	}
-	return false
-}
-
 // selectorValido indica si la cadena parece un selector de ObjC (texto
 // imprimible corto), para distinguir r1=_cmd de r1=self en métodos sret.
 func selectorValido(s string) bool {

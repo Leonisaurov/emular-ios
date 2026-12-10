@@ -111,7 +111,12 @@ func PintarJerarquiaEn(destino []byte, ancho, alto int, j JerarquiaVistas) {
 	}
 	// Oculto efectivo siguiendo la cadena de padres de cada vista (B6):
 	// independiente del orden de la lista y de Nivel. Un ciclo o un
-	// ancestro no modelado corta la cadena sin ocultar por lo desconocido.
+	// ancestro no modelado corta la cadena sin ocultar por lo desconocido
+	// (fail-open del pintor, B7): pintar los rects de un árbol corrupto es
+	// inocuo (superficie de depuración). ASIMETRÍA deliberada con el
+	// hit-test (botonAlcanzable en dyld.go), que ante un ciclo NO despacha:
+	// entregar una acción de app sobre una jerarquía corrupta sí tiene
+	// efecto observable, así que allí se cierra (fail-closed).
 	oculto := make(map[uint32]bool, len(j.Vistas))
 	for _, v := range j.Vistas {
 		visitados := map[uint32]bool{}

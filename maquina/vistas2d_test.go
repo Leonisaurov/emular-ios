@@ -218,6 +218,131 @@ func TestPintarVentanaNoVisibleB6(t *testing.T) {
 	t.Logf("ventana-no-visible: con clave=false (arriba) vs sin clave pinta=%s", hex102(s.Pixel(50, 50)))
 }
 
+// TestPintarCicloPadresB7: un ciclo Padre A->B->A termina sin colgar y
+// pinta ambos (fail-open del pintor ante lo desconocido; el hit-test es
+// fail-closed ante ciclos a propósito — ver comentario en vistas2d.go).
+func TestPintarCicloPadresB7(t *testing.T) {
+	const aObj, bObj = 0x4100, 0x4200
+	colorA := ColorVista2D("UIView", aObj)
+	colorB := ColorVista2D("UILabel", bObj)
+	if colorA == colorB {
+		t.Fatalf("colisión de hash en ids de prueba: %v", colorA)
+	}
+	j := JerarquiaVistas{
+		Pantalla: [4]float32{0, 0, 100, 100},
+		// Sin ventana clave: el filtro de raíz no enmascara el ciclo.
+		Vistas: []VistaPlana{
+			{Objeto: aObj, Clase: "UIView", Rect: [4]float32{10, 10, 20, 20}, Padre: bObj, Nivel: 0, Subvistas: []uint32{bObj}},
+			{Objeto: bObj, Clase: "UILabel", Rect: [4]float32{40, 40, 20, 20}, Padre: aObj, Nivel: 1, Subvistas: []uint32{aObj}},
+		},
+	}
+	s := &Superficie2D{Pixeles: make([]byte, 100*100*4), Ancho: 100, Alto: 100}
+	PintarJerarquiaEn(s.Pixeles, 100, 100, j) // si colgara, el test no terminaría
+	t.Logf("ciclo: A(20,20)=%s B(50,50)=%s", hex102(s.Pixel(20, 20)), hex102(s.Pixel(50, 50)))
+	if got := s.Pixel(20, 20); got != colorA {
+		t.Fatalf("A en ciclo = %v, esperado %v", got, colorA)
+	}
+	if got := s.Pixel(50, 50); got != colorB {
+		t.Fatalf("B en ciclo = %v, esperado %v", got, colorB)
+	}
+}
+
+// TestPintarAncestroDesconocidoSobreOcultoB7: cadena nieto -> padre
+// oculto -> ancestro desconocido (0x9999): el efectivo ya es true al
+// llegar al break, así que el nieto tampoco pinta.
+func TestPintarAncestroDesconocidoSobreOcultoB7(t *testing.T) {
+	const raizObj, padreObj, nietoObj = 0x4000, 0x4100, 0x4200
+	colorRaiz := ColorVista2D("UIView", raizObj)
+	j := JerarquiaVistas{
+		Pantalla: [4]float32{0, 0, 100, 100},
+		Vistas: []VistaPlana{
+			{Objeto: raizObj, Clase: "UIView", Rect: [4]float32{0, 0, 100, 100}, Nivel: 0, Subvistas: []uint32{padreObj}},
+			{Objeto: padreObj, Clase: "UIView", Rect: [4]float32{20, 20, 60, 60}, Padre: 0x9999, Oculto: true, Nivel: 1, Subvistas: []uint32{nietoObj}},
+			{Objeto: nietoObj, Clase: "UIButton", Rect: [4]float32{30, 30, 20, 20}, Padre: padreObj, Nivel: 2},
+		},
+	}
+	s := &Superficie2D{Pixeles: make([]byte, 100*100*4), Ancho: 100, Alto: 100}
+	PintarJerarquiaEn(s.Pixeles, 100, 100, j)
+	t.Logf("desconocido-sobre-oculto: nieto(40,40)=%s padre(25,25)=%s raiz(5,5)=%s",
+		hex102(s.Pixel(40, 40)), hex102(s.Pixel(25, 25)), hex102(s.Pixel(5, 5)))
+	if got := s.Pixel(40, 40); got != colorRaiz {
+		t.Fatalf("nieto bajo oculto+desconocido = %v, esperado raíz %v (no pintó)", got, colorRaiz)
+	}
+	if got := s.Pixel(25, 25); got != colorRaiz {
+		t.Fatalf("padre oculto = %v, esperado raíz %v", got, colorRaiz)
+	}
+	if got := s.Pixel(5, 5); got != colorRaiz {
+		t.Fatalf("raíz visible = %v, esperado %v", got, colorRaiz)
+	}
+}
+
+// TestRemoveSubviewYReparentadoB7: removeSubview: quita del medio
+// conservando el orden; reparentar mueve al hijo entre padres sin
+// dejar entrada obsoleta y su oculto efectivo sigue a la nueva cadena.
+func TestRemoveSubviewYReparentadoB7(t *testing.T) {
+	m := cargarContador(t, sandboxTemporal(t), "com.nucleo.contador")
+	bombearContador(t, m, func() bool { return textoContador(m) == "0" })
+
+	ventana := m.HLE.Vistas[m.HLE.Ventana]
+	etiqueta := etiquetaContador(m)
+	var botonObj uint32
+	for obj := range m.HLE.Botones {
+		botonObj = obj
+	}
+	ordenInicial := append([]uint32(nil), ventana.Subvistas...)
+	if len(ordenInicial) != 3 || ordenInicial[0] != m.HLE.VistaObjeto || ordenInicial[1] != etiqueta.Objeto || ordenInicial[2] != botonObj {
+		t.Fatalf("orden inicial de Subvistas = %v (vista=0x%X etiqueta=0x%X boton=0x%X)",
+			ordenInicial, m.HLE.VistaObjeto, etiqueta.Objeto, botonObj)
+	}
+
+	// Quitar del medio: [vista, etiqueta, botón] -> [vista, botón].
+	enviarMensajeHLE(t, m, m.HLE.Ventana, "removeSubview:", etiqueta.Objeto, 0, 0)
+	if got := ventana.Subvistas; len(got) != 2 || got[0] != m.HLE.VistaObjeto || got[1] != botonObj {
+		t.Fatalf("tras quitar del medio: Subvistas=%v", got)
+	}
+	if etiqueta.Padre != 0 {
+		t.Fatalf("la etiqueta quitada conserva Padre=0x%X", etiqueta.Padre)
+	}
+
+	// Reparentar el botón a la vista raíz: sale de la ventana sin obsoleta.
+	enviarMensajeHLE(t, m, m.HLE.VistaObjeto, "addSubview:", botonObj, 0, 0)
+	if got := ventana.Subvistas; len(got) != 1 || got[0] != m.HLE.VistaObjeto {
+		t.Fatalf("tras reparentar, ventana Subvistas=%v", got)
+	}
+	if got := m.HLE.Vistas[m.HLE.VistaObjeto].Subvistas; len(got) != 1 || got[0] != botonObj {
+		t.Fatalf("vista raíz Subvistas tras reparentar=%v", got)
+	}
+	if m.HLE.Vistas[botonObj].Padre != m.HLE.VistaObjeto {
+		t.Fatalf("Padre del botón = 0x%X", m.HLE.Vistas[botonObj].Padre)
+	}
+
+	// Oculto efectivo tras reparentar: ocultar la vista raíz bloquea el
+	// toque al botón (control negativo) y desocultar lo restaura.
+	enviarMensajeHLE(t, m, m.HLE.VistaObjeto, "setHidden:", 1, 0, 0)
+	pulsarContador(t, m)
+	for i := 0; i < 8; i++ {
+		if err := m.Ejecutar(4000); err != nil {
+			t.Fatalf("bombeo con raíz oculta: %v", err)
+		}
+	}
+	if got := textoContador(m); got != "0" {
+		t.Fatalf("botón reparentado bajo raíz oculta incrementó a %q", got)
+	}
+	enviarMensajeHLE(t, m, m.HLE.VistaObjeto, "setHidden:", 0, 0, 0)
+	pulsarContador(t, m)
+	bombearContador(t, m, func() bool { return textoContador(m) == "1" })
+
+	// Quitar el botón de la vista raíz: Padre a 0, sin tocar la ventana.
+	enviarMensajeHLE(t, m, m.HLE.VistaObjeto, "removeSubview:", botonObj, 0, 0)
+	if m.HLE.Vistas[botonObj].Padre != 0 {
+		t.Fatalf("botón quitado conserva Padre=0x%X", m.HLE.Vistas[botonObj].Padre)
+	}
+	if got := m.HLE.Vistas[m.HLE.VistaObjeto].Subvistas; len(got) != 0 {
+		t.Fatalf("vista raíz tras quitar el botón: Subvistas=%v", got)
+	}
+	t.Logf("arbol B7: ventana=%v", ventana.Subvistas)
+}
+
 // TestPintarVentanaOcultaNoPintaNada (B5): con la ventana oculta vía
 // setHidden: real, la superficie queda transparente en toda la jerarquía.
 func TestPintarVentanaOcultaNoPintaNada(t *testing.T) {

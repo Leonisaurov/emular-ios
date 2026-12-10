@@ -112,6 +112,13 @@ type EstadoHLE struct {
 	// Layout y reglas de aislamiento en maquina/sandbox.go.
 	SandboxRaiz string
 	AppID       string
+	// ErrorSandbox: último error de E/S del sandbox registrado y visible
+	// para el host (B3: ningún fallo de persistencia se traga en silencio).
+	ErrorSandbox string
+	// PantallaUIScreen: instancia singleton de UIScreen (0 = aún no creada).
+	PantallaUIScreen uint32
+	// OrientacionPantalla: "portrait" (defecto) o "landscape" (B3).
+	OrientacionPantalla string
 	// defaultsSandboxCargado: el fichero de preferencias ya se fusionó.
 	// defaultsEnDisco: subconjunto persistido (cargado + escrito en sesión).
 	defaultsSandboxCargado bool

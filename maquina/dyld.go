@@ -633,7 +633,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// claves viven en HLE.Defaults con respaldo en sandbox.
 			m.Registros.R[0] = receptor
 		case "integerForKey:":
+			errorPrevio := m.HLE.ErrorSandbox
 			m.HLE.cargarDefaultsSandbox()
+			m.registrarErrorSandboxSiNuevo(errorPrevio)
 			obj := m.Registros.R[2]
 			clave := m.claveDeObjeto(obj)
 			if depurarAcel {
@@ -646,11 +648,13 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = 0
 			}
 		case "setInteger:forKey:":
+			errorPrevio := m.HLE.ErrorSandbox
 			m.HLE.cargarDefaultsSandbox()
 			obj := m.Registros.R[3]
 			clave := m.claveDeObjeto(obj)
 			m.HLE.Defaults[clave] = m.Registros.R[2]
 			m.HLE.guardarDefaultsSandbox(clave, m.Registros.R[2])
+			m.registrarErrorSandboxSiNuevo(errorPrevio)
 			if os.Getenv("IOS_DEBUG_DEFAULTS_SET") != "" {
 				fmt.Fprintf(os.Stderr, "DEFSET paso=%d clave=%q valor=%d lr=0x%X\n", m.Pasos, clave, m.Registros.R[2], m.Registros.R[14])
 			}
@@ -904,12 +908,28 @@ func (m *Maquina) Llamar(simbolo string) error {
 			if oka && okb && a == b {
 				m.Registros.R[0] = 1
 			}
+		case "mainScreen":
+			// UIScreen (B3): singleton del perfil, misma instancia siempre.
+			m.Registros.R[0] = m.HLE.PantallaPrincipal()
+		case "scale":
+			m.Registros.R[0] = math.Float32bits(1)
+		case "applicationFrame":
+			if sret && m.HLE.esPantallaUIScreen(receptor) {
+				m.escribirCGRectSret(m.Registros.R[0], m.HLE.ApplicationFramePantalla())
+			}
 		case "bounds", "frame":
 			// Getter de CGRect: se responde con el perfil de pantalla para que
 			// la app calcule un viewport real (en el iPad pedía 0×0). Un botón
 			// modelado devuelve su propio rectángulo.
 			if sret && uint64(m.Registros.R[0])+16 <= uint64(m.Memoria.Tamano()) {
 				dir := m.Registros.R[0]
+				if m.HLE.esPantallaUIScreen(receptor) {
+					// UIScreen.bounds: el perfil manda (B3), no el frame
+					// que la app haya publicado antes.
+					m.escribirCGRectSret(dir, m.HLE.BoundsPantalla())
+					m.Registros.R[0] = dir
+					break
+				}
 				if boton, ok := m.HLE.Botones[receptor]; ok {
 					m.Memoria.Escribir32(dir, math.Float32bits(boton.X))
 					m.Memoria.Escribir32(dir+4, math.Float32bits(boton.Y))

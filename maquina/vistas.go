@@ -1,0 +1,125 @@
+package maquina
+
+import "sort"
+
+// Contrato de vistas para rasterizar (B3, para C2/B4).
+//
+// InstantaneaVistas() expone, ya resuelto a datos planos, todo lo que un
+// presentador necesita consumir desde EstadoHLE.presentarCuadro (gl.go,
+// reserva de C): jerarquía con niveles, rect por vista, ocultos, texto
+// de UILabel, título/acción de UIButton y bounds del perfil. B no toca
+// gl*.go: este fichero es la interfaz; C decide el punto de pintado
+// (presentarCuadro/Icono) y los glifos (atlas del HUD, también en gl.go).
+//
+// Semántica para el presentador:
+//   - Coordenadas en puntos del perfil (BoundsPantalla), escala 1:
+//     el rect de cada vista es directamente píxel del lienzo modelado.
+//   - Vistas ordenadas por (Nivel, Objeto): pintar en ese orden respeta
+//     padres antes que hijos. Nivel 0 = raíz (sin padre modelado).
+//   - Oculto es sólo el flag propio de cada vista: el presentador debe
+//     saltar subárboles completos si un ancestro está oculto (se puede
+//     calcular con Padre/Nivel; el hit-test ya lo hace en dyld.go).
+//   - Texto/Titulo vienen ya resueltos a string (sin punteros NSString);
+//     un botón sin setTitle:forState: tiene Titulo "".
+//   - Sin píxeles todavía: este contrato no rasteriza nada (B4/C2).
+
+// VistaPlana es una vista (o botón) en forma plana para presentadores.
+type VistaPlana struct {
+	Objeto uint32
+	Clase  string
+	Rect   [4]float32 // x, y, ancho, alto (puntos del perfil)
+	Oculto bool
+	// Texto es el contenido de una UILabel (`setText:` ya resuelto).
+	Texto string
+	// Titulo es el título de un UIButton (`setTitle:forState:` ya
+	// resuelto; "" si nunca se fijó). Sólo presente si EsBoton.
+	Titulo string
+	// EsBoton/Accion: el botón es despachable y su selector de acción.
+	EsBoton bool
+	Accion  string
+	// Padre es la instancia contenedora modelada (0 = raíz).
+	Padre uint32
+	// Nivel es la profundidad en la jerarquía modelada (0 = raíz).
+	Nivel int
+}
+
+// JerarquiaVistas es la instantánea completa para el presentador.
+type JerarquiaVistas struct {
+	// Pantalla son los bounds del perfil de dispositivo (UIScreen).
+	Pantalla [4]float32
+	// Ventana es la ventana clave (`makeKeyAndVisible`), 0 si ninguna.
+	Ventana uint32
+	// VentanaVisible indica si la ventana clave se hizo visible.
+	VentanaVisible bool
+	// Vistas ordenadas por (Nivel, Objeto). Incluye toda VistaUI
+	// modelada y todo botón aunque no se le haya modelado vista.
+	Vistas []VistaPlana
+}
+
+// InstantaneaVistas construye el contrato plano desde el estado HLE.
+func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
+	objetos := make(map[uint32]bool)
+	for obj := range e.Vistas {
+		objetos[obj] = true
+	}
+	for obj := range e.Botones {
+		objetos[obj] = true
+	}
+	planas := make([]VistaPlana, 0, len(objetos))
+	for obj := range objetos {
+		vp := VistaPlana{Objeto: obj}
+		if v, ok := e.Vistas[obj]; ok {
+			vp.Clase = v.Clase
+			vp.Rect = v.Rect
+			vp.Oculto = v.Oculto
+			vp.Texto = v.Texto
+			vp.Padre = v.Padre
+		}
+		if b, ok := e.Botones[obj]; ok {
+			vp.EsBoton = true
+			vp.Accion = b.Accion
+			vp.Titulo = b.TituloTexto
+			if vp.Clase == "" {
+				vp.Clase = "UIButton"
+			}
+			if _, tieneVista := e.Vistas[obj]; !tieneVista {
+				vp.Rect = [4]float32{b.X, b.Y, b.Ancho, b.Alto}
+				vp.Oculto = b.Oculto
+			}
+		}
+		vp.Nivel = e.nivelVista(obj)
+		planas = append(planas, vp)
+	}
+	sort.Slice(planas, func(i, j int) bool {
+		if planas[i].Nivel != planas[j].Nivel {
+			return planas[i].Nivel < planas[j].Nivel
+		}
+		return planas[i].Objeto < planas[j].Objeto
+	})
+	return JerarquiaVistas{
+		Pantalla:       e.BoundsPantalla(),
+		Ventana:        e.Ventana,
+		VentanaVisible: e.VentanaVisible,
+		Vistas:         planas,
+	}
+}
+
+// nivelVista calcula la profundidad de una vista en la jerarquía
+// modelada (0 = raíz o sin entrada). Un ciclo cuenta como raíz llamante
+// para no colgar al presentador.
+func (e *EstadoHLE) nivelVista(objeto uint32) int {
+	nivel := 0
+	visitados := map[uint32]bool{objeto: true}
+	for {
+		v, ok := e.Vistas[objeto]
+		if !ok || v.Padre == 0 {
+			return nivel
+		}
+		if visitados[v.Padre] {
+			return nivel
+		}
+		visitados[v.Padre] = true
+		objeto = v.Padre
+		nivel++
+	}
+}

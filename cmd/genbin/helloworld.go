@@ -5,9 +5,9 @@
 //
 // La app: `_start` llama a `_UIApplicationMain`; el HLE entrega
 // `applicationDidFinishLaunching:` al IMP de `HelloAppDelegate`, que crea
-// una UIWindow, una UILabel ("Hola UIKit"), una HelloView ([[UIScreen]]
-// evitado a propósito: el rect explícito es 320x480, el perfil por defecto
-// del HLE; ver LIMITACIONES en docs/agents/B.md) y un UIButton ("Pulsa")
+// una UIWindow y una HelloView con el rect de `[[UIScreen mainScreen]
+// bounds]` del perfil vigente (B3; por defecto 320x480), una UILabel
+// ("Hola UIKit") y un UIButton ("Pulsa")
 // con target/action `pulsado:`. Ese IMP cambia el texto de la etiqueta a
 // "Pulsado" vía `setText:`. Toolchain legal: sólo Go de este repo, sin SDK.
 
@@ -190,15 +190,17 @@ func generarHolaUIKit() ([]byte, error) {
 	roVistaVA := datos.reservar(24, 4)
 	methDelegateVA := datos.reservar(8+3*12, 4)
 	methVistaVA := datos.reservar(8+2*12, 4)
-	classrefsVA := datos.reservar(16, 4) // UIWindow, UILabel, UIButton, NSString
+	classrefsVA := datos.reservar(20, 4) // UIWindow, UILabel, UIButton, NSString, UIScreen
 	slotVentanaVA := classrefsVA
 	slotEtiquetaVA := classrefsVA + 4
 	slotBotonVA := classrefsVA + 8
 	slotTextoVA := classrefsVA + 12
+	slotPantallaVA := classrefsVA + 16
 	nlVA := datos.reservar(8, 4) // _objc_msgSend, _UIApplicationMain
 	slotMsgVA := nlVA
 	slotAppVA := nlVA + 4
 	globalesVA := datos.reservar(16, 4) // ventana, etiqueta, botón, vista
+	rectBufVA := datos.reservar(16, 4)  // CGRect de UIScreen.bounds (sret)
 	cadenasVA := datos.base + uint32(len(datos.buf))
 
 	textoVacio := datos.cadena("")
@@ -207,7 +209,8 @@ func generarHolaUIKit() ([]byte, error) {
 		"alloc", "initWithFrame:", "stringWithUTF8String:", "setText:",
 		"buttonWithType:", "setTitle:forState:", "setFrame:",
 		"addTarget:action:forControlEvents:", "addSubview:",
-		"makeKeyAndVisible", "applicationDidFinishLaunching:",
+		"makeKeyAndVisible", "mainScreen", "bounds",
+		"applicationDidFinishLaunching:",
 		"applicationDidBecomeActive:", "pulsado:", "drawView",
 		"touchesEnded:withEvent:",
 	} {
@@ -264,6 +267,32 @@ func generarHolaUIKit() ([]byte, error) {
 		asm.ajustarSP(8, false)
 		asm.moverRegistro(reg, 0)
 	}
+	// initConMarcoPantalla: initWithFrame: con [[UIScreen mainScreen] bounds]
+	// (sret a rectBufVA; el HLE escribe el rect del perfil vigente).
+	initConMarcoPantalla := func(reg uint32) {
+		asm.cargarInmediato(0, slotPantallaVA)
+		asm.cargarDesdeRegistro(0, 0)
+		asm.cargarInmediato(1, sel["mainScreen"])
+		llamarMsg()
+		asm.moverRegistro(10, 0)
+		asm.cargarInmediato(0, rectBufVA)
+		asm.moverRegistro(1, 10)
+		asm.cargarInmediato(2, sel["bounds"])
+		llamarMsg()
+		asm.cargarInmediato(11, rectBufVA)
+		asm.cargarDesdeRegistroDespl(2, 11, 0)
+		asm.cargarDesdeRegistroDespl(3, 11, 4)
+		asm.cargarDesdeRegistroDespl(9, 11, 8)
+		asm.cargarDesdeRegistroDespl(10, 11, 12)
+		asm.moverRegistro(0, reg)
+		asm.cargarInmediato(1, sel["initWithFrame:"])
+		asm.ajustarSP(8, true)
+		asm.guardarEnRegistro(9, 13, 0)
+		asm.guardarEnRegistro(10, 13, 4)
+		llamarMsg()
+		asm.ajustarSP(8, false)
+		asm.moverRegistro(reg, 0)
+	}
 	allocClase := func(reg uint32, cargarClase func()) {
 		cargarClase()
 		asm.cargarInmediato(1, sel["alloc"])
@@ -292,7 +321,7 @@ func generarHolaUIKit() ([]byte, error) {
 	asm.moverRegistro(4, 0)
 	// ventana
 	allocClase(5, desdeSlot(slotVentanaVA))
-	initConMarco(5, 0, 0, 320, 480)
+	initConMarcoPantalla(5)
 	// etiqueta
 	allocClase(6, desdeSlot(slotEtiquetaVA))
 	initConMarco(6, 20, 20, 280, 40)
@@ -303,7 +332,7 @@ func generarHolaUIKit() ([]byte, error) {
 	llamarMsg()
 	// vista propia (será la Vista del HLE por su drawView)
 	allocClase(8, func() { asm.cargarInmediato(0, claseVistaVA) })
-	initConMarco(8, 0, 0, 320, 480)
+	initConMarcoPantalla(8)
 	// botón
 	desdeSlot(slotBotonVA)()
 	asm.cargarInmediato(1, sel["buttonWithType:"])
@@ -403,6 +432,7 @@ func generarHolaUIKit() ([]byte, error) {
 		{slotEtiquetaVA, "_OBJC_CLASS_$_UILabel"},
 		{slotBotonVA, "_OBJC_CLASS_$_UIButton"},
 		{slotTextoVA, "_OBJC_CLASS_$_NSString"},
+		{slotPantallaVA, "_OBJC_CLASS_$_UIScreen"},
 	} {
 		binds = append(binds, 0x40)
 		binds = append(binds, slot.simbolo...)
@@ -507,7 +537,7 @@ func generarHolaUIKit() ([]byte, error) {
 	baseSec := off + 56
 	offDatos := func(va uint32) uint32 { return datosOff + (va - holaDatosVA) }
 	seccion(baseSec+0*68, "__objc_classlist", "__DATA", classlistVA, 8, offDatos(classlistVA), 0, 0)
-	seccion(baseSec+1*68, "__objc_classrefs", "__DATA", classrefsVA, 16, offDatos(classrefsVA), 0, 0)
+	seccion(baseSec+1*68, "__objc_classrefs", "__DATA", classrefsVA, 20, offDatos(classrefsVA), 0, 0)
 	seccion(baseSec+2*68, "__nl_symbol_ptr", "__DATA", nlVA, 8, offDatos(nlVA), 0x6, 0)
 	seccion(baseSec+3*68, "__data", "__DATA", globalesVA, 16, offDatos(globalesVA), 0, 0)
 	seccion(baseSec+4*68, "__cstring", "__DATA", cadenasVA, tamCadenas, offDatos(cadenasVA), 0x2, 0)

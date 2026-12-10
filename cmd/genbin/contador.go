@@ -32,16 +32,18 @@ func generarContador() ([]byte, error) {
 	roVistaVA := datos.reservar(24, 4)
 	methDelegateVA := datos.reservar(8+3*12, 4)
 	methVistaVA := datos.reservar(8+2*12, 4)
-	classrefsVA := datos.reservar(20, 4)
+	classrefsVA := datos.reservar(24, 4)
 	slotVentanaVA := classrefsVA
 	slotEtiquetaVA := classrefsVA + 4
 	slotBotonVA := classrefsVA + 8
 	slotTextoVA := classrefsVA + 12
 	slotDefaultsVA := classrefsVA + 16
+	slotPantallaVA := classrefsVA + 20
 	nlVA := datos.reservar(8, 4)
 	slotMsgVA := nlVA
 	slotAppVA := nlVA + 4
 	globalesVA := datos.reservar(16, 4)
+	rectBufVA := datos.reservar(16, 4)
 	bufVA := datos.reservar(16, 1)
 	cadenasVA := datos.base + uint32(len(datos.buf))
 
@@ -51,7 +53,7 @@ func generarContador() ([]byte, error) {
 		"alloc", "initWithFrame:", "stringWithUTF8String:", "setText:",
 		"buttonWithType:", "setTitle:forState:", "setFrame:",
 		"addTarget:action:forControlEvents:", "addSubview:",
-		"makeKeyAndVisible", "standardUserDefaults", "integerForKey:",
+		"makeKeyAndVisible", "mainScreen", "bounds", "standardUserDefaults", "integerForKey:",
 		"setInteger:forKey:", "applicationDidFinishLaunching:",
 		"applicationDidBecomeActive:", "pulsado:", "drawView",
 		"touchesEnded:withEvent:",
@@ -113,6 +115,31 @@ func generarContador() ([]byte, error) {
 		asm.ajustarSP(8, false)
 		asm.moverRegistro(reg, 0)
 	}
+	// initConMarcoPantalla: initWithFrame: con [[UIScreen mainScreen] bounds] (B3).
+	initConMarcoPantalla := func(reg uint32) {
+		asm.cargarInmediato(0, slotPantallaVA)
+		asm.cargarDesdeRegistro(0, 0)
+		asm.cargarInmediato(1, sel["mainScreen"])
+		llamarMsg()
+		asm.moverRegistro(10, 0)
+		asm.cargarInmediato(0, rectBufVA)
+		asm.moverRegistro(1, 10)
+		asm.cargarInmediato(2, sel["bounds"])
+		llamarMsg()
+		asm.cargarInmediato(11, rectBufVA)
+		asm.cargarDesdeRegistroDespl(2, 11, 0)
+		asm.cargarDesdeRegistroDespl(3, 11, 4)
+		asm.cargarDesdeRegistroDespl(9, 11, 8)
+		asm.cargarDesdeRegistroDespl(10, 11, 12)
+		asm.moverRegistro(0, reg)
+		asm.cargarInmediato(1, sel["initWithFrame:"])
+		asm.ajustarSP(8, true)
+		asm.guardarEnRegistro(9, 13, 0)
+		asm.guardarEnRegistro(10, 13, 4)
+		llamarMsg()
+		asm.ajustarSP(8, false)
+		asm.moverRegistro(reg, 0)
+	}
 	allocCon := func(reg uint32, cargarClase func()) {
 		cargarClase()
 		asm.cargarInmediato(1, sel["alloc"])
@@ -140,13 +167,13 @@ func generarContador() ([]byte, error) {
 	asm.push(0x4FF0)
 	asm.moverRegistro(4, 0)
 	allocCon(5, desdeSlot(slotVentanaVA))
-	initConMarco(5, 0, 0, 320, 480)
+	initConMarcoPantalla(5)
 	allocCon(6, desdeSlot(slotEtiquetaVA))
 	initConMarco(6, 20, 20, 280, 40)
 	asm.moverRegistro(0, 6)
 	asm.llamarA("mostrarContador")
 	allocCon(8, func() { asm.cargarInmediato(0, claseVistaVA) })
-	initConMarco(8, 0, 0, 320, 480)
+	initConMarcoPantalla(8)
 	desdeSlot(slotBotonVA)()
 	asm.cargarInmediato(1, sel["buttonWithType:"])
 	asm.moverInmediato(2, 0)
@@ -325,6 +352,7 @@ func generarContador() ([]byte, error) {
 		{slotBotonVA, "_OBJC_CLASS_$_UIButton"},
 		{slotTextoVA, "_OBJC_CLASS_$_NSString"},
 		{slotDefaultsVA, "_OBJC_CLASS_$_NSUserDefaults"},
+		{slotPantallaVA, "_OBJC_CLASS_$_UIScreen"},
 	} {
 		binds = append(binds, 0x40)
 		binds = append(binds, slot.simbolo...)
@@ -424,7 +452,7 @@ func generarContador() ([]byte, error) {
 	baseSec := off + 56
 	offDatos := func(va uint32) uint32 { return datosOff + (va - holaDatosVA) }
 	seccion(baseSec+0*68, "__objc_classlist", "__DATA", classlistVA, 8, offDatos(classlistVA), 0, 0)
-	seccion(baseSec+1*68, "__objc_classrefs", "__DATA", classrefsVA, 20, offDatos(classrefsVA), 0, 0)
+	seccion(baseSec+1*68, "__objc_classrefs", "__DATA", classrefsVA, 24, offDatos(classrefsVA), 0, 0)
 	seccion(baseSec+2*68, "__nl_symbol_ptr", "__DATA", nlVA, 8, offDatos(nlVA), 0x6, 0)
 	seccion(baseSec+3*68, "__data", "__DATA", globalesVA, 16, offDatos(globalesVA), 0, 0)
 	seccion(baseSec+4*68, "__cstring", "__DATA", cadenasVA, tamCadenas, offDatos(cadenasVA), 0x2, 0)

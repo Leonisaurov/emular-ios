@@ -13,11 +13,13 @@
 //     precisa, como EjecutarIR). BX LR sale con id -1 y estado 0.
 //
 // Subconjunto emitido (ver EmitirWASM): datos MOV/MOVW/MOVT/ADD/SUB/CMP,
-// lógicas AND/ORR/EOR/BIC/MVN, RSB/ADC/TST, memoria simple LDR/STR (con
-// chequeo de rango en ejecución), ramas B/CBZ/CBNZ y BX LR como salida.
-// Todo lo demás (pila, BLX, SVC/fronteras, VFP, extender, tablas, coproc,
-// dobles palabra, desplazamientos por registro y escritura a PC) es error
-// explícito del emisor: nunca se emite algo incorrecto en silencio.
+// lógicas AND/ORR/EOR/BIC/MVN, RSB/ADC/TST, memoria simple LDR/STR,
+// pila LDM/STM/PUSH/POP sin PC en lista, dobles palabra LDRD/STRD, ramas
+// B/CBZ/CBNZ, BL directo con pila de retorno en globales (profundidad 64)
+// y BX LR como retorno/salida. Todo lo demás (BLX, SVC/fronteras, VFP,
+// extender, tablas, coproc, PC en lista o como destino, desplazamientos
+// por registro) es error explícito del emisor: nunca se emite algo
+// incorrecto en silencio.
 
 package recompilador
 
@@ -59,7 +61,9 @@ const (
 	egTmpCin  = 23
 	egBloque  = 24
 	egEstado  = 25
-	egNumGlob = 26
+	egRetBase = 26 // pila de retorno del dispatcher: 64 ids en globales 26..89
+	egRetSP   = 90
+	egNumGlob = 91
 	egMarco   = 0 // base del marco en memoria lineal
 	egCPSR    = 64
 )
@@ -171,7 +175,7 @@ func validarEmision(blk *Bloque) error {
 			if ins.PorRegistro {
 				return fmt.Errorf("emisor: desplazamiento por registro en %s (fuera del subconjunto)", blk.Clave)
 			}
-		case IROpB, IROpCbz, IROpCbnz:
+		case IROpB, IROpCbz, IROpCbnz, IROpBL:
 			if !ultima {
 				return fmt.Errorf("emisor: rama no terminal en %s", blk.Clave)
 			}
@@ -236,6 +240,7 @@ type emisor struct {
 func (em *emisor) cuerpoCargar() []byte {
 	codigo := []byte{0x00}
 	codigo = append(codigo, opI32Const, 0x00, opGlobalSet, egEstado)
+	codigo = append(codigo, opI32Const, 0x00, opGlobalSet, egRetSP)
 	// r0..r15 desde el marco.
 	for r := uint32(0); r < 16; r++ {
 		codigo = append(codigo, opI32Const)
@@ -359,9 +364,32 @@ func (em *emisor) emitirInstr(codigo []byte, blk *Bloque, ins InstrIR, ultima bo
 			return append(codigo, opEnd)
 		}
 		return em.emitirMemoria(codigo, ins)
+	case IROpBL:
+		// Enlace como EjecutarIR: LR = PC+Tamano (|1 en Thumb con 2ª mitad),
+		// apila el id de la caída y salta al destino en el dispatcher.
+		destino := destinoDe(ins)
+		caida := ClaveBloque{Dir: (ins.PC + ins.Tamano) &^ 1, Thumb: ins.Thumb}
+		lrValor := ins.PC + ins.Tamano
+		if ins.Thumb && ins.SegundoHalfword {
+			lrValor |= 1
+		}
+		emisionTomada := func(c []byte) []byte {
+			c = constEmisor(c, lrValor)
+			c = append(c, opGlobalSet, 14)
+			c = em.emitirPushRet(c, em.indice[caida])
+			return em.emitirSetBloque(c, destino)
+		}
+		if ins.Cond == 0xE {
+			return emisionTomada(codigo)
+		}
+		codigo = em.emitirCondicion(codigo, ins.Cond, true)
+		codigo = append(codigo, opIf, 0x40)
+		codigo = emisionTomada(codigo)
+		codigo = append(codigo, opElse)
+		codigo = em.emitirSetBloque(codigo, caida)
+		return append(codigo, opEnd)
 	case IROpBXLR:
-		codigo = append(codigo, opI32Const, 0x7F, opGlobalSet, egBloque)
-		return codigo
+		return em.emitirPopRet(codigo)
 	case IROpB:
 		destino := destinoDe(ins)
 		caida := ClaveBloque{Dir: (ins.PC + ins.Tamano) &^ 1, Thumb: ins.Thumb}
@@ -401,6 +429,50 @@ func (em *emisor) emitirInstr(codigo []byte, blk *Bloque, ins InstrIR, ultima bo
 		codigo = append(codigo, opEnd)
 	}
 	return codigo
+}
+
+// emitirPushRet apila el id de retorno en el nivel actual de la pila de
+// retornos (globales); si la profundidad llega a 64, frontera precisa
+// (estado=1, id=-2) y retorno de la función del bloque.
+func (em *emisor) emitirPushRet(codigo []byte, idxRetorno int) []byte {
+	var rec func(c []byte, i int) []byte
+	rec = func(c []byte, i int) []byte {
+		if i >= 64 {
+			c = append(c, opI32Const, 0x01, opGlobalSet, egEstado)
+			c = append(c, opI32Const, 0x7E, opGlobalSet, egBloque)
+			return append(c, opReturn)
+		}
+		c = append(c, opGlobalGet, egRetSP, opI32Const, byte(i), opI32Eq, opIf, 0x40)
+		c = constEmisor(c, uint32(idxRetorno))
+		c = append(c, opGlobalSet, uint8(egRetBase+i))
+		c = constEmisor(c, uint32(i+1))
+		// Sin return: tras la cadena la ejecución continúa en el setBloque
+		// del llamador (el return solo va en la rama de desborde).
+		c = append(c, opGlobalSet, egRetSP, opElse)
+		c = rec(c, i+1)
+		return append(c, opEnd)
+	}
+	return rec(codigo, 0)
+}
+
+// emitirPopRet desapila el id de retorno a egBloque; sin nivel (salida de
+// nivel superior) deja id=-1, como el BX LR de nivel cero de EjecutarIR.
+func (em *emisor) emitirPopRet(codigo []byte) []byte {
+	codigo = append(codigo, opGlobalGet, egRetSP, opI32Eqz, opIf, 0x40)
+	codigo = append(codigo, opI32Const, 0x7F, opGlobalSet, egBloque, opElse)
+	codigo = append(codigo, opGlobalGet, egRetSP, opI32Const, 0x01, opI32Sub, opGlobalSet, egRetSP)
+	var rec func(c []byte, i int) []byte
+	rec = func(c []byte, i int) []byte {
+		if i >= 64 {
+			return append(c, opI32Const, 0x7F, opGlobalSet, egBloque)
+		}
+		c = append(c, opGlobalGet, egRetSP, opI32Const, byte(i), opI32Eq, opIf, 0x40)
+		c = append(c, opGlobalGet, uint8(egRetBase+i), opGlobalSet, egBloque, opElse)
+		c = rec(c, i+1)
+		return append(c, opEnd)
+	}
+	codigo = rec(codigo, 0)
+	return append(codigo, opEnd)
 }
 
 // emitirSaltoCondicional emite id = destino si se cumple Cond, si no caída.

@@ -520,6 +520,124 @@ func TestEmitirWASMPilaYLdrd(t *testing.T) {
 	})
 }
 
+// TestEmitirWASMBl cubre BL directo con retorno por la pila del dispatcher:
+// llamada simple con continuación tras el retorno, BL anidado en BL y
+// BL Thumb-2, comparando contra EjecutarIR (LR incluido).
+func TestEmitirWASMBl(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skipf("node no disponible para el harness WASM del emisor: %v", err)
+	}
+	t.Run("A32 llamada y retorno con continuacion", func(t *testing.T) {
+		// Salva LR en r4 antes del BL y lo restaura al volver (como el
+		// código real; sin eso el BX final realimentaría la caída).
+		programa := []uint32{
+			0xE1A0400E, // 0x00 mov r4,lr
+			0xEB000003, // 0x04 bl -> 0x18
+			0xE3A02007, // 0x08 mov r2,#7 (caída)
+			0xE280000A, // 0x0C add r0,r0,#10
+			0xE1A0E004, // 0x10 mov lr,r4
+			0xE12FFF1E, // 0x14 bx lr
+			0xE2810001, // 0x18 destino: add r0,r1,#1
+			0xE12FFF1E, // 0x1C bx lr
+		}
+		memoria := core.NuevaMemoriaPlana(0x100, nil)
+		for i, p := range programa {
+			memoria.Escribir32(uint32(i)*4, p)
+		}
+		bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0}, 4096)
+		if err != nil {
+			t.Fatalf("DescubrirBloques: %v", err)
+		}
+		inicial := &core.Registros{R: [16]uint32{1: 6, 14: 0x1000}}
+		modulo, err := EmitirWASM(bloques, ClaveBloque{Dir: 0})
+		if err != nil {
+			t.Fatalf("EmitirWASM: %v", err)
+		}
+		wasm := ejecutarWASMNode(t, modulo, inicial, nil, nil)
+		esperado := ejecutarIRReferencia(t, bloques, ClaveBloque{Dir: 0}, inicial)
+		compararMarco(t, "BL A32", wasm, esperado, inicial)
+		if wasm.Regs[0] != 17 || wasm.Regs[2] != 7 || wasm.Regs[14] != 0x1000 {
+			t.Fatalf("r0=0x%X r2=0x%X LR=0x%X, esperado r0=17 r2=7 LR restaurado 0x1000", wasm.Regs[0], wasm.Regs[2], wasm.Regs[14])
+		}
+	})
+	t.Run("BL anidado en BL", func(t *testing.T) {
+		// Cada nivel salva LR (r4 exterior, r5 interior) y lo restaura al volver.
+		programa := []uint32{
+			0xE1A0400E, // 0x00 mov r4,lr
+			0xEB000003, // 0x04 bl -> 0x18 (sub1)
+			0xE2800064, // 0x08 add r0,r0,#100 (caída exterior)
+			0xE1A0E004, // 0x0C mov lr,r4
+			0xE12FFF1E, // 0x10 bx lr
+			0xE12FFF1E, // 0x14 (relleno no alcanzado)
+			0xE1A0500E, // 0x18 sub1: mov r5,lr
+			0xEB000002, // 0x1C bl -> 0x2C (sub2)
+			0xE280000A, // 0x20 add r0,r0,#10 (caída sub1)
+			0xE1A0E005, // 0x24 mov lr,r5
+			0xE12FFF1E, // 0x28 bx lr
+			0xE0810000, // 0x2C sub2: add r0,r1,r0
+			0xE12FFF1E, // 0x30 bx lr
+		}
+		memoria := core.NuevaMemoriaPlana(0x100, nil)
+		for i, p := range programa {
+			memoria.Escribir32(uint32(i)*4, p)
+		}
+		bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0}, 4096)
+		if err != nil {
+			t.Fatalf("DescubrirBloques: %v", err)
+		}
+		inicial := &core.Registros{R: [16]uint32{1: 2, 14: 0x1000}}
+		modulo, err := EmitirWASM(bloques, ClaveBloque{Dir: 0})
+		if err != nil {
+			t.Fatalf("EmitirWASM: %v", err)
+		}
+		wasm := ejecutarWASMNode(t, modulo, inicial, nil, nil)
+		esperado := ejecutarIRReferencia(t, bloques, ClaveBloque{Dir: 0}, inicial)
+		compararMarco(t, "BL anidado", wasm, esperado, inicial)
+		if wasm.Regs[0] != 112 {
+			t.Fatalf("r0=%d, esperado 112 (2+10+100 por la cadena de retornos)", wasm.Regs[0])
+		}
+	})
+	t.Run("Thumb BL con LR impar", func(t *testing.T) {
+		// mov r4,lr; bl +12 -> 0x12; movs r2,#7; mov lr,r4; bx; pad; pad; pad; adds r0,r1; bx
+		medias := []uint16{0x4674, 0xF000, 0xF806, 0x2207, 0x46A6, 0x4770, 0x2100, 0x2100, 0x2100, 0x1808, 0x4770}
+		memoria := core.NuevaMemoriaPlana(0x200, nil)
+		for i, m := range medias {
+			memoria.Escribir16(uint32(i*2), m)
+		}
+		bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0, Thumb: true}, 4096)
+		if err != nil {
+			t.Fatalf("DescubrirBloques: %v", err)
+		}
+		inicial := &core.Registros{R: [16]uint32{1: 6, 14: 0x1001}}
+		modulo, err := EmitirWASM(bloques, ClaveBloque{Dir: 0, Thumb: true})
+		if err != nil {
+			t.Fatalf("EmitirWASM: %v", err)
+		}
+		wasm := ejecutarWASMNode(t, modulo, inicial, nil, nil)
+		esperado := ejecutarIRReferencia(t, bloques, ClaveBloque{Dir: 0, Thumb: true}, inicial)
+		compararMarco(t, "BL Thumb", wasm, esperado, inicial)
+		if wasm.Regs[0] != 6 || wasm.Regs[2] != 7 || wasm.Regs[14] != 0x1001 {
+			t.Fatalf("r0=0x%X r2=0x%X LR=0x%X, esperado 6/7/LR restaurado 0x1001", wasm.Regs[0], wasm.Regs[2], wasm.Regs[14])
+		}
+	})
+	t.Run("destino no descubierto errora", func(t *testing.T) {
+		programa := []uint32{0xEB000001, 0xE12FFF1E, 0xE12FFF1E, 0xE12FFF1E} // bl +4 -> 12; bx; bx; destino bx
+		memoria := core.NuevaMemoriaPlana(0x400, nil)
+		for i, p := range programa {
+			memoria.Escribir32(uint32(i)*4, p)
+		}
+		bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0}, 4096)
+		if err != nil {
+			t.Fatalf("DescubrirBloques: %v", err)
+		}
+		delete(bloques, ClaveBloque{Dir: 12})
+		if _, err := EmitirWASM(bloques, ClaveBloque{Dir: 0}); err == nil ||
+			!strings.Contains(err.Error(), "no descubierto") {
+			t.Fatalf("EmitirWASM con destino ausente: err=%v, esperado «no descubierto»", err)
+		}
+	})
+}
+
 // TestEmitirFueraDeSubconjunto fija la frontera del prototipo: doble
 // palabra compleja, PC en lista, SVC y BL hacen fallar la emisión (nunca se emite algo
 // incorrecto en silencio). El LDR simple y la pila sin PC ya se emiten.
@@ -530,7 +648,7 @@ func TestEmitirFueraDeSubconjunto(t *testing.T) {
 	}{
 		{"LDM-PC", []uint32{0xE8BD8010, 0xE12FFF1E}},
 		{"SVC", []uint32{0xEF000005, 0xE12FFF1E}},
-		{"BL", []uint32{0xEB000000, 0xE12FFF1E, 0xE12FFF1E}},
+		{"BLX-reg", []uint32{0xE12FFF31, 0xE12FFF1E}},
 	}
 	for _, caso := range casos {
 		memoria := core.NuevaMemoriaPlana(0x100, nil)

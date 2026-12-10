@@ -573,11 +573,53 @@ la monotonía. `TestZDeOrdenC2Acotado` ampliado con `4294967295`
 → `--- PASS: TestZDeOrdenC2Acotado`, `ok nucleo/maquina 0.004s`.
 Gate completo tras el fix: → `ok  nucleo/maquina 0.063s`.
 
+## Entrega C8 — Finish agregado por modo, copia fuera de la medida y control de backpressure
+
+1. **Finish agregado también en escena** (en IPA ya se publicaba
+   aparte desde C7; ahora además los totales con/sin finish en ambos
+   modos). Escena (30 cuadros + calentamiento, medianas sin finish):
+   software **3,8 ms (3,8–4,2; media 3,85)**; WebGL **3,5 ms
+   (2,8–26,9; media 5,49)**, `msFinishFueraTotal=0,1 ms` (el único
+   finish tras el bucle llega con la cola ya drenada: totales
+   sin/con finish 164,79 / 164,89 ms). IPA (chunks de 1M pasos):
+   software **108,7 ms (94,6–303,7; total 2270 ms)**; WebGL
+   **102,0 ms (92,8–203,3; total sin finish 1954,29 ms)** +
+   `msFinishFueraTotal=533,4` (31,38/chunk) = **total con finish
+   2487,69 ms**. Sin afirmar ventaja: la mediana sin finish favorece
+   a WebGL en ambas corridas y el total con finish en IPA favorece
+   al software; SwiftShader, sin GPU real.
+2. **Copia de framebuffer del software fuera de la medida.** El
+   render medido ya no copia (devuelve la referencia; las capturas
+   copian fuera del crono) y su coste se cuantifica aparte con
+   micro-bench propio en el arnés (1000 ops, 307200 B):
+   **`copiaFramebufferMsPorOp=0,07`**. Neto publicado arriba (3,8 ms
+   frente a 3,95 ms en C7 con la copia dentro: la diferencia es del
+   orden de la propia copia y del ruido entre corridas). En IPA la
+   copia solo existe al capturar (`tramaPresentada`, tras el bucle),
+   nunca dentro de un chunk.
+3. **Backpressure: incierto, con evidencia.** Control en escena con
+   `finish()` por cuadro (30 cuadros, mismo método):
+   **mediana 3,2 ms, media 5,16 ms, máx 22,8 ms**, frente a sin
+   finish por cuadro mediana 3,5 ms, media 5,49 ms, máx 26,9 ms. El
+   control **no** infló las colas en esta corrida (máx similar o
+   menor), pero hay una sola corrida, en SwiftShader, con colas
+   dominadas por ruido de la VM (máx ≈7× la mediana en ambos modos):
+   **no se afirma ausencia de backpressure**; queda acotado solo
+   para esta escena/carga.
+
+Comparativa de píxeles intacta tras los cambios de medición: escena
+exactos 40968 e histograma `[40968,1467,5806,7479,9172,8438,3470]`
+idénticos a C7 (hash software `D9B13E1A3B345D1A`); IPA misma captura
+(16.000.416 pasos, exactos 98,51 %). Gate:
+`tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
+→ `ok  nucleo/maquina 0.068s`; build js del arnés exit 0.
+
 ## Siguiente acción
 
-C8: cerrar los bloqueos de C6 en orden —blend/cull y z-buffer real
-por segmento en `BackendWebGL2`, readback por frame a
+C9: cerrar los bloqueos de arriba en orden —aplicar blend/cull y
+z-buffer real por segmento en `BackendWebGL2`, readback por frame a
 `EstadoHLE.Framebuffer` o superficie canvas decidida con el
 orquestador, flag de sesión en `EstadoHLE` según el diseño de C7— y
-re-medir con GPU real. B6/C en paralelo: blitter de glifos sobre el
+re-medir con GPU real, incluyendo repetir el control de backpressure
+con varias corridas. B6/C en paralelo: blitter de glifos sobre el
 atlas ya subido.

@@ -890,6 +890,16 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 	e.actualizarTrama()
 }
 
+// presentarCuadro presenta el framebuffer vigente SIN remediar: el
+// hash que queda almacenado (UltimoTramaHash, en presentarDatos) es
+// e.TramaHash vigente, calculado sobre el cuadro GL antes de componer
+// las vistas (en la ruta pendiente lo mide SincronizarTrama antes de
+// presentar; aquí esta función no mide). Semántica fijada por
+// TestPresentarCuadroHashEsDeGLSinVistas: UltimoFramebuffer sí lleva
+// las vistas compuestas, pero su FNV no coincide con el
+// UltimoTramaHash almacenado. No es la ruta de producto del IPA (la
+// instantánea del motor pasa por SincronizarTrama); la usa el arnés
+// vía PresentarCuadro exportado y los tests de este paquete.
 func (e *EstadoHLE) presentarCuadro() {
 	e.presentarDatos(e.Framebuffer)
 }

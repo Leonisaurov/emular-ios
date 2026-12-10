@@ -2,6 +2,7 @@ package maquina
 
 import (
 	"bytes"
+	"hash/fnv"
 	"testing"
 	"time"
 )
@@ -168,4 +169,51 @@ func TestCosteInstantaneaVistasVaciaLog(t *testing.T) {
 		t.Fatalf("sin jerarquía consumir siempre debe ser false: %d", consumidas)
 	}
 	t.Logf("consumirInstantaneaVistas sin jerarquia (pintor activo): %d ns/op (%d ops)", time.Since(inicio).Nanoseconds()/n, n)
+}
+
+// TestPresentarCuadroHashEsDeGLSinVistas (C5, condición 2 del crítico
+// C4, vía (a)): en la ruta presentarCuadro —que no remide— el hash
+// almacenado (UltimoTramaHash) es el e.TramaHash vigente, calculado
+// sobre el cuadro GL ANTES de componer las vistas; lo presentado
+// (UltimoFramebuffer) sí lleva los fondos de B y su FNV difiere del
+// hash almacenado. Misma semántica que la ruta pendiente
+// (SincronizarTrama mide antes de presentar), fijada aquí con
+// aserciones explícitas en vez de dejarla incierta.
+func TestPresentarCuadroHashEsDeGLSinVistas(t *testing.T) {
+	e := nuevoEstadoHLE()
+	e.ColorLimpio = [4]uint8{10, 20, 30, 255}
+	e.glClear(0x4000)
+	// Un píxel de "juego" distinto del fondo y medición previa del
+	// cuadro GL (lo que haría SincronizarTrama en la ruta pendiente).
+	copy(e.Framebuffer[0:4], []byte{200, 0, 0, 255})
+	e.calcularTrama()
+	hashGL := e.TramaHash
+	if e.Pixeles != 1 {
+		t.Fatalf("preparación: Pixeles=%d, esperado 1", e.Pixeles)
+	}
+	// La jerarquía entra DESPUÉS de medir el cuadro GL.
+	e.Vistas[5] = &VistaUI{Clase: "UIView", Rect: [4]float32{10, 10, 40, 20}}
+
+	e.presentarCuadro()
+
+	// El hash almacenado sigue siendo el del cuadro GL sin vistas.
+	if e.UltimoTramaHash != hashGL {
+		t.Fatalf("UltimoTramaHash = 0x%X, esperado el hash GL previo 0x%X", e.UltimoTramaHash, hashGL)
+	}
+	// Lo presentado sí lleva el fondo de B compuesto...
+	i := (12*e.Ancho + 15) * 4
+	fondo := ColorVista2D("UIView", 5)
+	if got := [4]uint8{e.UltimoFramebuffer[i], e.UltimoFramebuffer[i+1], e.UltimoFramebuffer[i+2], e.UltimoFramebuffer[i+3]}; got != fondo {
+		t.Fatalf("UltimoFramebuffer en (15,12) = %v, esperado fondo %v", got, fondo)
+	}
+	// ...y por tanto su huella ya no es la almacenada.
+	h := fnv.New64a()
+	_, _ = h.Write(e.UltimoFramebuffer)
+	if h.Sum64() == e.UltimoTramaHash {
+		t.Fatalf("el FNV de lo presentado (con vistas) no debe igualar el hash GL almacenado")
+	}
+	// El píxel de juego sigue presente fuera de los rects.
+	if e.UltimoFramebuffer[0] != 200 {
+		t.Fatalf("el píxel de juego presentó %d, esperado 200", e.UltimoFramebuffer[0])
+	}
 }

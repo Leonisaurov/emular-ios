@@ -655,21 +655,26 @@ Salida literal: `-run 'SeleccionSesion|SoftwareSinGanchos' -v` →
 → `ok  nucleo/maquina 0.275s`; build js del arnés exit 0. Sin CDP en
 esta tarea (el orquestador serializa si re-mide).
 
-## Entrega C10 — Readback por cuadro presentado en la ventana IPA
+## Entrega C10 — Readback del último cuadro por chunk en la ventana IPA
 
 Método (arnés `?ipa=1`, misma ventana determinista de C6: captura a
 los 16.000.416 pasos, 4 cuadros, 768×1024): tras cada chunk (1M
 pasos) y su `SincronizarTrama`, fuera de la medición del chunk, el
-arnés captura el cuadro presentado cuando el contador de cuadros
-avanza —software: copia con la selección del engine
+arnés captura el **último frame presentado por chunk con avance de
+contador (1 captura/chunk si Cuadros avanzó; frames intermedios no
+capturados)** —software: copia con la selección del engine
 (`tramaPresentada`); WebGL: `LeerPixeles` real del canvas tras el
-flush del presentador, cronometrado aparte—. Se comparan los frames
-presentados capturados por lado y se publican los hashes por frame.
+flush del presentador, cronometrado aparte—. La lectura final de
+reserva solo se ejecuta si no hubo captura por chunk y se cronometra
+dentro de `readbackMs`, para que ningún readback quede fuera del
+total declarado. Se comparan las últimas capturas por chunk de cada
+lado y se publican los hashes por captura.
 
 Resultado literal (última corrida; las tres corridas C10 dieron
 pasos/hash/comparativa idénticos):
 
-- Presentados capturados: **2 por lado**. Hashes software:
+- Capturas por chunk (último frame presentado por chunk con avance
+  de contador): **2 por lado**. Hashes software:
   `[3FE01B4ACFE22325, AAC203B22ECEFCC1]`; WebGL:
   `[3FE01B4ACFE22325, A8866AC70B02DEBD]` —el primer frame (solo
   clear) coincide byte a byte; el último difiere como en C6—.
@@ -677,12 +682,20 @@ pasos/hash/comparativa idénticos):
   exactos **774706 (98,51 %)**, histograma
   `[774706,3193,1493,1089,1706,4245,0]`, p99=9, media 0,48.
 - **Coste de readback separado** (no mezclado con el render):
-  **132,7 ms por frame presentado** (total 265,4 ms / 2), incluye el
+  **132,7 ms por captura** (total 265,4 ms / 2 capturas por chunk;
+  cada captura es el último frame presentado por chunk con avance
+  de contador, no cada frame presentado), incluye el
   `Sincronizar` interno de `LeerPixeles` + `readPixels` 768×1024 +
-  copia. Antes de esta tarea el bucle byte a byte JS↔Go costó
-  563,95 ms/frame en la primera corrida C10; sustituido por
-  `CopyBytesToGo` (copia en bloque, commit `7916abe`) bajó a los
-  132,7 ms citados —sigue siendo caro en SwiftShader—.
+  copia. **Sin A/B causal de `CopyBytesToGo`:** «564→133 ms/frame»
+  no es un efecto causal medido: las magnitudes 563,95 ms/frame
+  (primera corrida C10, bucle byte a byte) y 132,7 ms/captura
+  (tras `CopyBytesToGo`, copia en bloque, commit `7916abe`) son
+  corridas interferidas (~3×, ver abajo), no un A/B controlado;
+  la dirección bloque>byte es verificable por código (copia en
+  bloque frente a un `Index` por byte), la magnitud causal no.
+  Como magnitud limpia de referencia —sin presentarla como
+  ganancia medida— se cita la re-corrida limpia del crítico del
+  mismo código final: **104,05 ms/frame**.
 - **Interferencia declarada:** otras frentes usaban la VM en
   paralelo durante estas corridas. Los resultados no salieron
   interferidos (pasos 16.000.416 y hashes/comparativa idénticos a

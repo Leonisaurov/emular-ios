@@ -18431,3 +18431,15 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina` (en main).
 - Salida: cherry-pick limpio (4 commits); `ok nucleo/loader 0.002s`, `ok nucleo/maquina 0.040s`.
 - Estado: D1 HECHO; A/C correcciones EN CURSO; B entregando. Siguiente vía: integrar C tras su fix + gate CDP serializado en 8766 (hash `567405AB997D13CF`), re-criticar A, y seguir con B/D2.
+
+### 2026-12-10 19:56 — C1 integrada: BackendGL software con trama idéntica verificada por CDP
+- Objetivo: integrar la entrega `agent/graphics` corregida (contrato síncrono sin copia de textura documentado; equivalencias Elements/Punto/ConZ=false) con la condición del crítico: CDP serializado y hash exacto.
+- Hecho: cherry-pick de `6a6a84c`, `805ef9d`, `9f1dafd`, `f916c12`, `c8ebf50` → `main` (`ef05f8e`..`9b9a296`); gate Go verde en `main`; `make build-js` reconstruye `web/sonda.wasm` desde el código integrado; `cdp-web-check` en el CDP compartido (8766) devuelve la trama histórica exacta. C1 → INTEGRADA; C2 → EN_CURSO con el mismo trabajador.
+- Comando: `git cherry-pick 6a6a84c 805ef9d 9f1dafd f916c12 c8ebf50`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`;
+  `tcr -c 2 -H 512M -m 1G -s 1G -r 256M make build-js`;
+  `node scripts/cdp-web-check.mjs`.
+- Salida: `ok nucleo/maquina 0.064s`; build sin salida (exit 0); CDP
+  `"version": "20451 px · trama 567405AB997D13CF"`, `pasos=13080362`,
+  `"ok": true` — idéntica a la línea base previa al refactor.
+- Estado: HECHO. Siguiente vía: C2 prototipo WebGL 2 sobre `BackendGL` (copia/subida de texturas en el envío del backend diferido); en paralelo, correcciones F1–F4 de A, entrega de B y D2.

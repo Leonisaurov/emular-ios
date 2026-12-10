@@ -354,6 +354,35 @@ func main() {
 			compilables++
 		}
 	}
+	// Métrica de decisión VFP (§7 de DISENO): visitas de la traza que caen
+	// en bloques que contienen al menos una instrucción VFP/vfp-pila,
+	// clasificados por la operación decodificada original (OpCPU), sin
+	// tocar el predicado de compilable.
+	vfpPCs := map[recompilador.ClaveBloque]bool{}
+	bloquesConVFP := 0
+	for _, blk := range bloques {
+		conVFP := false
+		for _, ins := range blk.Instrs {
+			if ins.OpCPU == cpu.OperacionVFP || ins.OpCPU == cpu.OperacionVFPPila {
+				conVFP = true
+				break
+			}
+		}
+		if conVFP {
+			bloquesConVFP++
+			for _, ins := range blk.Instrs {
+				vfpPCs[recompilador.ClaveBloque{Dir: ins.PC &^ 1, Thumb: ins.Thumb}] = true
+			}
+		}
+	}
+	visitasVFP := 0
+	unicasVFP := map[recompilador.ClaveBloque]bool{}
+	for _, c := range traza {
+		if vfpPCs[c] {
+			visitasVFP++
+			unicasVFP[c] = true
+		}
+	}
 
 	// Ejecución IR caliente: mismo estado inicial y mismo presupuesto de
 	// pasos que la traza; se detiene en la primera frontera (o al agotar).
@@ -408,6 +437,12 @@ func main() {
 		partesOp = append(partesOp, fmt.Sprintf("%s(%d)=%d", nombreOpCPU(op), op, porOp[op]))
 	}
 	fmt.Printf("NOSOPORTADAS_POR_OP %s\n", strings.Join(partesOp, " "))
+	pctVFP := 0.0
+	if total > 0 {
+		pctVFP = 100 * float64(visitasVFP) / float64(total)
+	}
+	fmt.Printf("VISITAS_BLOQUES_VFP visitas=%d pct=%.2f%% unicas=%d bloquesConVFP=%d\n",
+		visitasVFP, pctVFP, len(unicasVFP), bloquesConVFP)
 	fmt.Printf("TIEMPO frioDescubrimiento=%s frioPorBloque=%s calienteInterpTraza=%s calienteEjecucionIR=%s pasosIR=%d bloquesIR=%d fronteraIR=%s\n",
 		tiempoDesc, porBloque, tiempoInterp, tiempoHot, fr.Instrucciones, fr.Bloques, fr.Motivo)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")

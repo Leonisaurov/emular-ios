@@ -1393,6 +1393,13 @@ func TestBloquesCbzBajoITDiferencial(t *testing.T) {
 		{"cbz it eq no tomado", []uint16{0x2001, 0xBF08, 0xB109, 0x2207, 0x4770, 0x2209, 0x4770}, 5, 5, 7},
 		{"cbnz it ne tomado", []uint16{0x2001, 0xBF18, 0xB909, 0x2207, 0x4770, 0x2209, 0x4770}, 3, 3, 9},
 		{"cbnz it ne no tomado", []uint16{0x2001, 0xBF18, 0xB909, 0x2207, 0x4770, 0x2209, 0x4770}, 0, 0, 7},
+		// Casos discriminantes (crítico A7): aquí la condición IT es FALSA y
+		// el test por registro daría salto; un mutante que ignore la
+		// condición IT saltaría a r2=9, el correcto cae a r2=7. En los
+		// cuatro casos anteriores condCumple y el test coinciden, así que
+		// ese mutante pasaría inadvertido.
+		{"cbz it ne falso con r=0 no salta", []uint16{0x2000, 0xBF18, 0xB109, 0x2207, 0x4770, 0x2209, 0x4770}, 0, 0, 7},
+		{"cbnz it eq falso con r!=0 no salta", []uint16{0x2001, 0xBF08, 0xB909, 0x2207, 0x4770, 0x2209, 0x4770}, 3, 3, 7},
 	} {
 		t.Run(caso.nombre, func(t *testing.T) {
 			crear := func() (*core.MemoriaPlana, blockState) {

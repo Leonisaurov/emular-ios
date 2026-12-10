@@ -326,7 +326,10 @@ y no sustituye a `wasm.go`.
 **Subconjunto emitido:** MOV/MOVW/MOVT, ADD/SUB/CMP, AND/ORR/EOR/BIC/MVN,
 RSB/ADC/TST (con el carry del desplazador cuando hay banderas; shifts
 inmediatos sí, por registro no), B condicional/incondicional, CBZ/CBNZ,
-BX LR como salida, condiciones ARM/IT envolviendo instrucciones, LDR/STR
+BL directo con pila de retorno en globales (profundidad 64; el desborde es
+frontera estado=1 con id=-2 sin ejecutar la llamada) y BX LR como
+retorno que desapila (o salida con id=-1 si la pila está vacía),
+condiciones ARM/IT envolviendo instrucciones, LDR/STR
 simples (palabra/byte/media, con signo en cargas, offset inmediato y por
 registro con desplazamiento inmediato, post-indexado y writeback) y,
 desde A16, pila LDM/STM/PUSH/POP en todos los modos (writeback según
@@ -338,10 +341,13 @@ del estado ya aplicado —frontera precisa, como `EjecutarIR`—; BX LR sale
 con estado 0 e id=-1 también exportado en +72.
 
 **Frontera explícita (error, nunca emisión silenciosa incorrecta):**
-PC en lista (LDM/POP con PC), BL/BLX (inmediato y por registro), SVC y
+PC en lista (LDM/POP con PC), BLX (inmediato y por registro), SVC y
 demás fronteras HLE, VFP/coproc, extender, tablas TBB/TBH, cargas a PC y
 cualquier terminador indirecto distinto de BX LR. El test
-`TestEmitirFueraDeSubconjunto` fija LDM-PC/SVC/BL como errores.
+`TestEmitirFueraDeSubconjunto` fija LDM-PC/SVC/BLX-reg como errores;
+BL (directo) se emite desde A18 con retorno por la pila del dispatcher
+(diferenciales Node: llamada simple con continuación, BL anidado y
+Thumb con LR impar; destino ausente del conjunto emitido = error).
 
 **Verificación ejecutable (A14/A15):** `TestEmitirWASMNodeBloques`
 instancia el módulo en Node (v22 en esta VM; sin node el test salta con

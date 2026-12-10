@@ -189,8 +189,9 @@ Esa es la propiedad que hace seguro intercalar prototipo e intérprete.
 
 ## 6. Subconjunto IR v3 y siguiente paso
 
-Soportado en ejecución (A5): MOV, ADD, SUB, CMP, AND, ORR, EOR, BIC, MVN
-(inmediato, registro y registro desplazado, con banderas), B/BL directos,
+Soportado en ejecución (A7): MOV, ADD, SUB, CMP, AND, ORR, EOR, BIC, MVN,
+MOVW, MOVT (inmediato, registro y registro desplazado, con banderas salvo
+MOVW/MOVT que el intérprete no toca), B/BL directos,
 BLX inmediato, BX LR, SVC como frontera, LDR/STR de un registro
 (palabra/byte/media, con signo en cargas, offset inmediato ±, writeback,
 post-indexado y offset por registro), LDM/STM/PUSH/POP (todos los modos,
@@ -208,8 +209,54 @@ IR caliente de **27 pasos en 5 bloques** —CBZ/CBNZ no está en la cadena
 de arranque, así que el hot path no se mueve—. Sin afirmar velocidad ni
 equivalencia con lo heredado (otro predicado/definición).
 
-Siguiente acción concreta: decisión de diseño para VFP (su banco vive en
-el objeto intérprete, fuera de Registros/memoria: la IR necesita decidir
-dónde reside ese estado) y, en paralelo barato, MOVW/MOVT (97 de MOVW en
-el desglose; MOVT no aparece) sin efectos especiales. Solo tras eso plantear el backend WASM sobre la
-IR y medir pasos/s frente al intérprete en igualdad de condiciones.
+Estado tras A7 (MOVW/MOVT ya en la IR; misma ventana/predicado):
+ponderada 73,81 % (visitas 7381486; +568 sobre A6), bloques compilables
+1695/1992, no soportadas 427 (vfp 123 encabeza el desglose), pasosIR
+caliente 27 en 5 bloques (sin cambio: MOVW no está en la cadena de
+arranque). Sin afirmar velocidad.
+
+Siguiente acción concreta: la decisión VFP de §7 (pendiente de medir
+visitas en bloques con VFP antes de implementar nada) y, en paralelo
+barato, RSB/TST/ADC (113 entre los tres, misma familia de datos). Solo
+tras eso plantear el backend WASM sobre la IR y medir pasos/s frente al
+intérprete en igualdad de condiciones.
+
+## 7. Decisión pendiente: banco VFP en la frontera IR (sin implementar)
+
+El banco VFP (64 registros s/d como bits float32 y las banderas FPSCR)
+vive en el objeto `cpu.Interpretador` (`VF`, `VFPS`:
+`cpu/interprete.go:66,72`), **fuera** de `core.Registros` y de la memoria:
+hoy `EjecutarIR` solo recibe registros+memoria, así que cualquier op VFP
+sería incorrecta o incompleta en silencio. Opciones, con su coste
+medible en esta ventana de 10M (vfp=123 y vfp-pila=14 instrucciones
+descubiertas, 137/8447 = 1,6 % estático):
+
+- **A. Estado VF en la frontera (snapshot).** El ejecutor recibe un
+  `EstadoVF` (banco 256 B + banderas) que posee durante la corrida y
+  devuelve al llamador en cada frontera; al volver al intérprete se copia
+  a `Interpretador.VF`/`VFPS` (campos exportados). Coste medible: una
+  copia de ~260 B por entrada/salida de ejecución IR (no por bloque: el
+  banco persiste encadenado), frente a ~45-55 µs/bloque de descubrimiento
+  frío medidos — despreciable en frío; en caliente hay que medirlo con el
+  A/B que aún no existe. Riesgo: olvidar copiar en algún camino de
+  frontera (cubrir con diferenciales de mezcla VFP/no-VFP).
+- **B. Ops FP propias sobre el banco dentro del ejecutor.** Es la
+  implementación natural de A por familias (VMOV/VLDR/VSTR primero,
+  aritmética después): cada familia exige su diferencial ejecutado y la
+  superficie del intérprete (`cpu/vfp.go`) es grande (redondeos, NaN,
+  flags FPSCR). Coste: implementación+tests por familia, sin cota clara
+  hoy porque **no se conocen las visitas ponderadas que caen en bloques
+  con VFP** (el desglose cuenta instrucciones descubiertas, no visitas).
+- **C. VFP siempre fallback (estado actual).** Coste medido hoy: 137
+  instrucciones no compilables y todo bloque que las contiene queda
+  fuera (clasificado no compilable). Coste cero de implementación y cero
+  riesgo de divergencia FP.
+
+**Recomendación:** C hasta disponer de la métrica que falta —añadir al
+perfil las visitas cuyo bloque contiene VFP (con el predicado actual esa
+cifra acota el beneficio máximo de implementar VFP)—; si esa ponderada
+supera un umbral que el integrador fije (p. ej. >5 % de visitas),
+implementar **A** como mecanismo (banco en el estado del ejecutor,
+copiado al intérprete en cada frontera) y **B** incrementalmente
+(transferencias primero, aritmética después, cada familia con su
+diferencial). Sin esa métrica, implementar VFP sería decidir a ciegas.

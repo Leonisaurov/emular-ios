@@ -470,7 +470,11 @@ func cargarMaquinaIPA(datos []byte) (*maquina.Maquina, error) {
 // fuera de la medición y su coste se devuelve aparte (fueraMs). El
 // software no tiene cola diferida: su raster síncrono va completo
 // dentro del chunk y trasChunk es nil —equivalente declarado—.
-func ventanaIPA(m *maquina.Maquina, trasChunk func() float64) (tiempos []float64, fueraMs float64, err error) {
+// capturar, si no es nil, se llama tras trasChunk (fuera de la
+// medición del chunk) para leer el cuadro presentado de este chunk
+// (readback WebGL o copia del presentado software): su coste va
+// aparte y no infla los ms/chunk.
+func ventanaIPA(m *maquina.Maquina, trasChunk func() float64, capturar func(m *maquina.Maquina)) (tiempos []float64, fueraMs float64, err error) {
 	for m.Pasos < 40000000 {
 		instante := time.Now()
 		ejecutados := 0
@@ -492,6 +496,9 @@ func ventanaIPA(m *maquina.Maquina, trasChunk func() float64) (tiempos []float64
 		tiempos = append(tiempos, float64(time.Since(instante).Microseconds())/1000)
 		if trasChunk != nil {
 			fueraMs += trasChunk()
+		}
+		if capturar != nil {
+			capturar(m)
 		}
 		if ejecutados == 0 {
 			break
@@ -555,7 +562,28 @@ func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
 		resultados["error"] = "software: " + err.Error()
 		return resultados
 	}
-	tiemposA, _, errA := ventanaIPA(maqA, nil)
+	// C10: captura por cuadro presentado (software): copia de
+	// UltimoFramebuffer cada vez que Cuadros avanza en el chunk
+	// (fuera de la medición del chunk).
+	var framesSW [][]byte
+	var hashesSW []uint64
+	ultimoCuadroSW := 0
+	// Captura con la misma selección que el engine (tramaPresentada):
+	// el frame dibujado vigente medido, o el último presentado si el
+	// vigente es el clear del siguiente. (UltimoFramebuffer por sí
+	// solo no sirve aquí: los frames de solo clear nunca se copian a
+	// él —Pixeles=0 en presentarDatos— y el dibujado se presenta al
+	// siguiente glClear, un chunk más tarde.)
+	capturaSW := func(m *maquina.Maquina) {
+		if m.HLE.Cuadros == ultimoCuadroSW {
+			return
+		}
+		ultimoCuadroSW = m.HLE.Cuadros
+		frame := tramaPresentada(m)
+		framesSW = append(framesSW, frame)
+		hashesSW = append(hashesSW, hashDe(frame))
+	}
+	tiemposA, _, errA := ventanaIPA(maqA, nil, capturaSW)
 	tramaA := tramaPresentada(maqA)
 	h := fnv.New64a()
 	_, _ = h.Write(tramaA)
@@ -596,13 +624,36 @@ func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
 	backendGL.ReiniciarEstadisticasLote()
 	// El finish() va FUERA del chunk medido (trasChunk): su coste se
 	// devuelve aparte y no infla los ms/chunk de WebGL (simetría C7).
+	// C10: readback real del canvas por cuadro presentado, cronometrado
+	// aparte (readbackMs): tras el finish del chunk, LeerPixeles
+	// incluye su propia sincronización + copia fuera del GPU.
+	var framesGL [][]byte
+	var hashesGL []uint64
+	ultimoCuadroGL := 0
+	readbackMs := 0.0
+	capturaGL := func(m *maquina.Maquina) {
+		if m.HLE.Cuadros == ultimoCuadroGL {
+			return
+		}
+		ultimoCuadroGL = m.HLE.Cuadros
+		instante := time.Now()
+		pix := backendGL.LeerPixeles(m.HLE.Ancho, m.HLE.Alto)
+		readbackMs += float64(time.Since(instante).Microseconds()) / 1000
+		framesGL = append(framesGL, pix)
+		hashesGL = append(hashesGL, hashDe(pix))
+	}
 	tiemposB, fueraB, errB := ventanaIPA(maqB, func() float64 {
 		instante := time.Now()
 		backendGL.Sincronizar()
 		return float64(time.Since(instante).Microseconds()) / 1000
-	})
+	}, capturaGL)
 	backendGL.Sincronizar()
+	// La trama WebGL comparada es el último cuadro presentado leído
+	// (capturaGL); solo si no hubo ninguna se lee al final como antes.
 	tramaB := backendGL.LeerPixeles(maqB.HLE.Ancho, maqB.HLE.Alto)
+	if len(framesGL) > 0 {
+		tramaB = framesGL[len(framesGL)-1]
+	}
 	subidasLote, subidasTextura, dibujos := backendGL.EstadisticasLote()
 	gl := map[string]interface{}{
 		"disponible":     true,
@@ -638,7 +689,41 @@ func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
 			"error": fmt.Sprintf("tamaños distintos software=%d webgl=%d", len(tramaA), len(tramaB)),
 		}
 	}
+	// C10: frames presentados capturados por chunk en ambas corridas.
+	// La comparativa de presentados usa el último par capturado en
+	// cada lado (misma ventana determinista: deben coincidir en
+	// número y en paso de captura; si no, se declara en el mapa).
+	presentados := map[string]interface{}{
+		"framesSoftware":       len(framesSW),
+		"framesWebGL":          len(framesGL),
+		"hashesSoftware":       hashesHex(hashesSW),
+		"hashesWebGL":          hashesHex(hashesGL),
+		"readbackMsTotal":      redondear(readbackMs),
+		"readbackFramesLeidos": len(framesGL),
+	}
+	if len(framesGL) > 0 {
+		presentados["readbackMsPorFrame"] = redondear(readbackMs / float64(len(framesGL)))
+	}
+	if len(framesSW) > 0 && len(framesGL) == len(framesSW) {
+		ultSW := framesSW[len(framesSW)-1]
+		ultGL := framesGL[len(framesGL)-1]
+		if len(ultSW) == len(ultGL) {
+			presentados["comparativaUltimoPar"] = mapaComparativa(
+				maquina.CompararTramasC2(ultSW, ultGL, toleranciaPixeles))
+			presentados["hashUltimoSoftware"] = fmt.Sprintf("%016X", hashesSW[len(hashesSW)-1])
+			presentados["hashUltimoWebGL"] = fmt.Sprintf("%016X", hashesGL[len(hashesGL)-1])
+		}
+	}
+	resultados["presentados"] = presentados
 	return resultados
+}
+
+func hashesHex(hashes []uint64) []string {
+	salida := make([]string, len(hashes))
+	for i, h := range hashes {
+		salida[i] = fmt.Sprintf("%016X", h)
+	}
+	return salida
 }
 
 func hashDe(datos []byte) uint64 {

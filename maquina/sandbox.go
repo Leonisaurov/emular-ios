@@ -27,7 +27,10 @@ import (
 //     un mapa vacío. El original se renombra a `<AppID>.json.corrupto`
 //     (primer sufijo libre: .corrupto, .corrupto-1, ...), se registra el
 //     error y la sesión continúa con las preferencias vacías; la
-//     siguiente escritura crea un fichero nuevo sin tocar la copia.
+//     siguiente escritura crea un fichero nuevo sin tocar la copia. Si
+//     no hay hueco de respaldo (100 ocupados o el rename falla), el
+//     corrupto NO se sobrescribe jamás: sin disco (nil) la sesión sigue
+//     sólo en memoria hasta que el host libere un hueco.
 //   - Error de lectura distinto de "no existe", o de escritura/rename:
 //     se registra en ErrorSandbox y el valor queda en memoria para la
 //     sesión (en js/wasm todo read/write falla así, sin romper nada).
@@ -154,9 +157,20 @@ func (e *EstadoHLE) cargarDefaultsSandbox() {
 			motivo = err.Error()
 		}
 		respaldo := e.resguardarCorrupto(ruta)
+		detalleRespaldo := e.ErrorSandbox // lo que resguardarCorrupto acaba de registrar, si falló
 		e.ErrorSandbox = "prefs corruptas: " + motivo
 		if respaldo != "" {
 			e.ErrorSandbox += "; copia en " + respaldo
+		} else {
+			// Sin respaldo NO se persistirá sobre el corrupto (quedaría
+			// destruido sin copia): la sesión sigue sólo en
+			// memoria (defaultsEnDisco=nil inhibe guardar) con el error
+			// visible, hasta que el host libere un hueco de respaldo.
+			e.defaultsEnDisco = nil
+			e.ErrorSandbox += "; sin respaldo"
+			if detalleRespaldo != "" {
+				e.ErrorSandbox += " (" + detalleRespaldo + ")"
+			}
 		}
 		return
 	}

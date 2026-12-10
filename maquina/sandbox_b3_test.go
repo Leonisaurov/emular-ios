@@ -82,6 +82,63 @@ func TestSandboxCorruptoSeRespalda(t *testing.T) {
 	}
 }
 
+// TestSandboxDobleCorrupcionMismaRaiz (B4): dos corrupciones seguidas en
+// la MISMA raíz/app respaldan en .corrupto y .corrupto-1, con el primero
+// intacto.
+func TestSandboxDobleCorrupcionMismaRaiz(t *testing.T) {
+	raiz := sandboxTemporal(t)
+	const appID = "com.nucleo.contador"
+	ruta := escribirPrefsCrudas(t, raiz, appID, "basura-uno")
+
+	m1 := cargarContador(t, raiz, appID)
+	bombearContador(t, m1, func() bool { return textoContador(m1) == "0" })
+	if raw, err := os.ReadFile(ruta + ".corrupto"); err != nil || string(raw) != "basura-uno" {
+		t.Fatalf("primer respaldo = %q err=%v", raw, err)
+	}
+
+	escribirPrefsCrudas(t, raiz, appID, "basura-dos")
+	m2 := cargarContador(t, raiz, appID)
+	bombearContador(t, m2, func() bool { return textoContador(m2) == "0" })
+	if raw, err := os.ReadFile(ruta + ".corrupto"); err != nil || string(raw) != "basura-uno" {
+		t.Fatalf("el primer respaldo fue tocado: %q err=%v", raw, err)
+	}
+	if raw, err := os.ReadFile(ruta + ".corrupto-1"); err != nil || string(raw) != "basura-dos" {
+		t.Fatalf("segundo respaldo = %q err=%v, esperado basura-dos", raw, err)
+	}
+}
+
+// TestSandboxRespaldoAgotadoNoSobrescribe (B4): si no hay hueco de
+// respaldo (100 candidatos ocupados), el corrupto original NO se
+// sobrescribe al persistir; la sesión sigue en memoria con error visible.
+func TestSandboxRespaldoAgotadoNoSobrescribe(t *testing.T) {
+	raiz := sandboxTemporal(t)
+	const appID = "com.nucleo.contador"
+	ruta := escribirPrefsCrudas(t, raiz, appID, "basura-original")
+	for i := 0; i < 100; i++ {
+		candidato := ruta + ".corrupto"
+		if i > 0 {
+			candidato += "-" + itoa(i)
+		}
+		if err := os.WriteFile(candidato, []byte("ocupado"), 0o644); err != nil {
+			t.Fatalf("ocupar respaldo %d: %v", i, err)
+		}
+	}
+
+	m := cargarContador(t, raiz, appID)
+	bombearContador(t, m, func() bool { return textoContador(m) == "0" })
+	if !strings.Contains(m.HLE.ErrorSandbox, "hueco") && !strings.Contains(m.HLE.ErrorSandbox, "respaldar") {
+		t.Fatalf("ErrorSandbox sin fallo de respaldo = %q", m.HLE.ErrorSandbox)
+	}
+	pulsarContador(t, m)
+	bombearContador(t, m, func() bool { return textoContador(m) == "1" })
+	if raw, err := os.ReadFile(ruta); err != nil || string(raw) != "basura-original" {
+		t.Fatalf("el corrupto fue sobrescrito pese a no tener respaldo: %q err=%v", raw, err)
+	}
+	if m.HLE.Defaults["contador"] != 1 {
+		t.Fatalf("la sesión no conservó el valor en memoria: %d", m.HLE.Defaults["contador"])
+	}
+}
+
 // TestSandboxErrorDeRenameQuedaRegistrado: si el rename final falla, el
 // error no se traga: queda en ErrorSandbox y el valor sigue en memoria.
 func TestSandboxErrorDeRenameQuedaRegistrado(t *testing.T) {

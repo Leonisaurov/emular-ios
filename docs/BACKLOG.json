@@ -764,12 +764,25 @@
       "prioridad": 4,
       "dependencias": ["C12-CORRIDA-LIMPIA"],
       "criterios_aceptacion": ["frame WebGL con vistas compuestas verificado por píxel en la zona de la vista (arnés, CDP serializado)", "coste de la composición declarado por separado", "sin tocar cmd/engine ni el defecto software"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "C",
       "archivos": ["cmd/c2escena/*", "maquina/gl_presentar_vistas*.go"],
       "commit_base": "da19a0a",
       "evidencia": "C6: vistas 2D solo componen sobre software (bloqueo 4); C4: gancho activo con pintor de B sobre datos software",
       "proxima_accion": "Componer vistas sobre el readback WebGL en el arnés engine"
+    },
+    {
+      "id": "C14-CORRIDA-LIMPIA",
+      "objetivo": "Re-ejecutar en ventana serializada (sin carga paralela, coordinada por el orquestador) el modo engine del arnés IPA + composición de vistas (C13) para obtener costes comparables con C8; hasta entonces ningún coste C11-C13 es evidencia de ventaja o de coste",
+      "prioridad": 4,
+      "dependencias": ["C13-VISTAS-WEBGL"],
+      "criterios_aceptacion": ["corrida engine limpia con loadavg registrado antes/después dentro de los criterios de interferencia predeclarados en C12", "medianas/rangos de render, PresentarLote, readback y composición por separado; comparativa con C8 solo si la carga lo permite", "defecto de producto intacto"],
+      "estado": "PENDIENTE",
+      "responsable": "C",
+      "archivos": ["cmd/c2escena/*", "docs/agents/C.md"],
+      "commit_base": "da19a0a",
+      "evidencia": "C11/C13: corridas interferidas invalidadas para costes; C12: preparación y criterios predeclarados listos",
+      "proxima_accion": "Esperar ventana serializada del orquestador y ejecutar la corrida limpia"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

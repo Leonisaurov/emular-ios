@@ -18730,3 +18730,10 @@
 - Salida: cherry-picks aplicados; selftest `ok:true`.
 - Estado: HECHO. Siguiente vía: re-corrida larga50 serializada del orquestador; A18-fix/B11/C13-crítica en curso.
 - Nota de orden: esta entrada quedó al final del fichero aunque el registro tiene entradas previas insertadas por ancla; el contenido está completo en `agents/D.md`.
+
+### 2026-12-10 21:56 — C13 integrada (vistas sobre WebGL en arnés; costes no-evidencia)
+- Objetivo: integrar C13 tras crítica APROBAR CON CONDICIONES (corrida limpia pendiente, sin tocar CDP durante la dosis larga del orquestador).
+- Hecho: cherry-pick `c38b09a`+`2fb5eb4` → `main` (`51afa74`, `6d50e6e`); composición de PintarVistas2D sobre copia del readback WebGL verificada por el crítico por lectura/recomputo (padre neto 5400 e hijo 1800 por orden pre-order), con la corrida CDP del autor declarada interferida e invalidada para costes. Creada C14 (corrida limpia serializada) en PENDIENTE a la espera de ventana del orquestador.
+- Comando: `git cherry-pick c38b09a 2fb5eb4`.
+- Salida: cherry-pick limpio (arnés+docs, sin cambio de producto).
+- Estado: HECHO. Siguiente vía: A18-fix/B11/D16-larga50-en-curso/C14-pendiente.

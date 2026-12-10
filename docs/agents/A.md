@@ -160,3 +160,50 @@
     (diferencial NoSoportada mid-IT y cotas en la API pública) es previa
     a enchufar, no a esta integración; queda anotada para la fase de
     conexión.
+
+- A3-VENTANA-LARGA (2026-12-10; commits `45646f5` patrón de eventos,
+  `3663f77` DISENO; sin push, sin backend, nada enchufado):
+  - Causa raíz del corte a 417 en A2 localizada en el propio arnés: tras
+    `AtenderFlujoEventos()` hay que re-comprobar `Terminada()`
+    (`cmd/ipaejecutar/main.go:2881`); si el evento sigue en curso,
+    `Atender` limpia `terminada` aunque no entregue nada y la ventana
+    sigue. El perfil cortaba en el primer falso. Corregido al patrón
+    exacto, sin inyectar entrada ni estado de juego (solo eventos del
+    propio motor). Ventana elegida: 10 000 000 de iteraciones del bucle
+    (la habitual del arnés acotada por coste: traza caliente ≈0,31 s bajo
+    `tcr`; descubrimiento frío ≈0,11 s).
+  - Comando literal (x2, idéntico salvo TIEMPO):
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./recompilador/perfil /data/home/Develop/Emular/IOS/web/ipa-ref/mm3freeipad.ipa 10000000`
+    Salida literal corrida 1:
+    `PERFIL_A2 pasosTraza=10000000 erroresInterp=0 eventosEntregados=7 pcsUnicas=8382 entrada=arm:0x3FD8 pasosMaquina=9999999 pcFinal=0x62A24 eventosBucle=4`
+    `COBERTURA ponderada=4.57% visitasCubiertas=456796 unicasCubiertas=706 rachaMediaCubierta=2.370 rachas=192754 rachaMaxCubierta=12`
+    `BLOQUES totales=1992 compilables=520 instrucciones=8447 soportadas=4128 nosoportadas=4319 servicios=0`
+    `FALLBACKS visitas=9543204 unicas=7676 erroresDescubrimiento=2365 llamadasDescubrimientoExtra=2651`
+    `TIEMPO frioDescubrimiento=119.190443ms frioPorBloque=59.834µs calienteInterpTraza=316.013832ms calienteEjecucionIR=801ns pasosIR=1 bloquesIR=1 fronteraIR=no-soportada`
+    Corrida 2: mismos pasos/pcsUnicas/cobertura/bloques/fallbacks/pcFinal;
+    solo varían los TIEMPO (frío 113.840964ms, traza 310.564154ms).
+    Referencias intermedias de la misma ventana: 100000 pasos →
+    ponderada 26.35 % (2108 únicas); 1000000 → 10.97 % (5259 únicas): la
+    ponderada cae al crecer la ventana al entrar código más diverso.
+  - Lectura honesta: con predicado propio (bloque IR totalmente soportado;
+    SVC cuenta como frontera) la cobertura ponderada en 10M es **4,57 %**
+    (456796/10000000 visitas; 706/8382 PCs únicas), racha media de visitas
+    cubiertas 2,370 (definición A3: visitasCubiertas/nºRachas; no es la
+    racha-desde-PC-muestreado heredada de 0,04), bloques 520/1992
+    compilables, fallbacks 9543204 visitas (7676 únicas; 2365 errores de
+    descubrimiento en llamadas extra con tope 64). Descubrimiento frío:
+    ~0,11 s total, ~57–60 µs/bloque (con ~2651 llamadas extra). La
+    ejecución IR caliente sigue parando en el primer paso
+    (`pasosIR=1`, frontera no-soportada): la primera instrucción desde la
+    entrada no tiene semántica IR. Por tanto **no se afirma velocidad ni
+    equivalencia con el 4,0 %/0,04 heredados** (predicado, ventana y
+    definición de racha distintos; sin entrega de entrada táctil, la
+    ventana es la sesión de arranque+menú que el motor recorre solo).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.002s` / `ok      nucleo/cpu 0.011s`.
+    `go vet ./recompilador ./recompilador/perfil` (con `tcr`) → sin salida.
+  - Siguiente tarea concreta propuesta (sin enchufar): ampliar la IR a
+    memoria (LDR/STR, el hueco dominante: 4319/8447 instrucciones
+    descubiertas no soportadas) con diferenciales contra el intérprete,
+    antes de cualquier backend WASM sobre la IR o medida de velocidad A/B.

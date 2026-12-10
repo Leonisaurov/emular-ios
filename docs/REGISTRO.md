@@ -18543,6 +18543,16 @@
 - Salida: cherry-picks limpios; suites `ok`; CDP trama `567405AB997D13CF` intacta tras C3+B5.
 - Estado: HECHO. Siguiente vía: A8/B6/C4/D8 en curso; E1 opcional sigue pendiente.
 
+### 2026-12-10 20:35 — B6, A8, C4 y D8 integradas; A9/B7/C5/D9 en curso
+- Objetivo: integrar las entregas B6 (condiciones B5), A8 (discriminantes CBZ-IT + métrica VFP), C4 (gancho activo) y D8 (barrido Δv) con gates en destino.
+- Hecho: B6 (`83e61b6`..`825702e`) y A8 (`fbb8347`..`7e7a315`) cherry-pick limpios con gates verdes; C4 cherry-pick SOLO `7e0cb14`+`c27ce46` (saltando andamiajes `371ed01`/`53e8ca4`, confirmado limpio por el crítico) con arnés CDP re-ejecutado en destino idéntico (exactos 53,34 %, histograma, `subidasLote=30/1`, vistas padre/hijo exactas, `errores=[]`) y trama del IPA intacta; D8 (`5a3f506`, `ee34a93`) con coordenadas/distancias corregidas y vía diagonal abierta en `COMPATIBILIDAD.md`. Creadas C5 (semántica de hash en `presentarCuadro`), B7 (ciclo/removeSubview), A9 (RSB/TST/ADC) y D9 (mm3 puerta 1 natural), asignadas. WASM reconstruido desde el HEAD integrado y trama verificada.
+- Comando: `git cherry-pick f7d008d aa86840 5b579b7`; `git cherry-pick 30f7944 3387026 99dd509`;
+  `git cherry-pick 7e0cb14 c27ce46`; `git cherry-pick 9388c01 2d274d2`;
+  `tcr … go test -count=1 -p 1 ./maquina ./loader ./recompilador ./cpu`; `make build-js`;
+  `node scripts/cdp-web-check.mjs`; `node scripts/c2-medir.mjs http://127.0.0.1:8769/c2-webgl.html` (servidor propio parado tras medir).
+- Salida: cherry-picks limpios (sin hashes de andamiaje en main); suites `ok`; CDP `trama 567405AB997D13CF`, `ok:true`; arnés `errores=[]` con cifras idénticas a C2/C3.
+- Estado: HECHO. Siguiente vía: A9/B7/C5/D9 en curso; E1 sigue siendo el quinto trabajador opcional sin activar.
+
 ### 2026-12-10 20:08 — A3 integrada (ventana 10M verificada en destino); D4 devuelta por crítica
 - Objetivo: integrar A3 cumpliendo las condiciones (cherry-pick limpio + re-ejecución en destino) y tramitar el veredicto D4.
 - Hecho: A3 cherry-pick `45646f5`..`0d6766b` → `main` (`c8463f8`..`0de4451`) sin conflictos pese a la divergencia de base señalada; gate verde y perfil de 10M re-ejecutado en `main` con salida idéntica a la del worktree (10000000 pasos, 8382 PCs, 4,57 %, 520/1992, `pcFinal=0x62A24`; solo varían TIEMPO). Causa raíz del corte a 417: no re-comprobar `Terminada()` tras `AtenderFlujoEventos()` (patrón del arnés), ya corregido en el instrumento sin inyectar entrada. A4 (IR a memoria) asignada a A. D4 **rechazada** por su crítico (sin presupuesto para capturar `BXT` en paralelo y «refutada» por «no demostrada»): confirmadas la entrega con receptor 0 en y/z (781130) y las citas de `dyld.go`; devuelta a D con re-ejecuciones en serie y suavizado del lenguaje.

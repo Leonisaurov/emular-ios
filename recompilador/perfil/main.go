@@ -82,6 +82,14 @@ func main() {
 		salirErr("cargar en máquina: %v", err)
 	}
 	m.CargarRecursos(info.Contenidos)
+	// Cebado idéntico al arnés (cmd/ipaejecutar:879): hasta 24 pasos antes
+	// de reiniciar; el estado HLE que registran persiste tras el reinicio y
+	// es lo que permite a la traza larga seguir entregando eventos.
+	for i := 0; i < 24; i++ {
+		if err := m.Paso(); err != nil || m.Instantanea().Terminada {
+			break
+		}
+	}
 	if err := m.Reiniciar(); err != nil {
 		salirErr("reiniciar: %v", err)
 	}
@@ -118,14 +126,17 @@ func main() {
 			break
 		}
 		if m.Terminada() {
+			// Patrón exacto del arnés (cmd/ipaejecutar:2881): si el evento
+			// sigue en curso, AtenderFlujoEventos limpia `terminada` aunque
+			// no entregue nada nuevo y el bucle debe seguir; solo se corta
+			// si sigue terminada tras atender.
 			if m.AtenderFlujoEventos() {
 				eventos++
 				continue
 			}
-			// Sin evento entregable la app espera entrada externa: la
-			// traza corta ahí (ventana de arranque reproducible; abrir la
-			// de gameplay exige entrega de entrada, fuera de este perfil).
-			break
+			if m.Terminada() {
+				break
+			}
 		}
 	}
 	tiempoInterp := time.Since(inicioInterp)
@@ -243,8 +254,8 @@ func main() {
 	if len(bloques) > 0 {
 		porBloque = tiempoDesc / time.Duration(len(bloques))
 	}
-	fmt.Printf("PERFIL_A2 pasosTraza=%d erroresInterp=%d eventosEntregados=%d pcsUnicas=%d entrada=%s\n",
-		total, erroresInterp, eventos, len(ordenUnicas), entrada)
+	fmt.Printf("PERFIL_A2 pasosTraza=%d erroresInterp=%d eventosEntregados=%d pcsUnicas=%d entrada=%s pasosMaquina=%d pcFinal=0x%X eventosBucle=%d\n",
+		total, erroresInterp, eventos, len(ordenUnicas), entrada, m.Pasos, m.Registros.R[15], m.HLE.EventosBucle)
 	fmt.Printf("COBERTURA ponderada=%.2f%% visitasCubiertas=%d unicasCubiertas=%d rachaMediaCubierta=%.3f rachas=%d rachaMaxCubierta=%d\n",
 		pctCubierto, visitasCubiertas, unicasCubiertas, rachaMedia, rachas, rachaMax)
 	fmt.Printf("BLOQUES totales=%d compilables=%d instrucciones=%d soportadas=%d nosoportadas=%d servicios=%d\n",

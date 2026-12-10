@@ -898,6 +898,10 @@ func (e *EstadoHLE) presentarCuadro() {
 // hash perezoso el cuadro terminado vive en FramebufferPendiente, no en
 // Framebuffer (que ya es el cuadro nuevo en curso).
 func (e *EstadoHLE) presentarDatos(datos []byte) {
+	// C4: componer los fondos de la jerarquía de B sobre el cuadro que
+	// se presenta ANTES de copiarlo (sin jerarquía es no-op estricto).
+	// Ver gl_presentar_vistas.go.
+	e.consumirInstantaneaVistas(datos)
 	if e.Pixeles > 0 {
 		e.UltimosPixeles = e.Pixeles
 		e.UltimoTramaHash = e.TramaHash
@@ -906,9 +910,6 @@ func (e *EstadoHLE) presentarDatos(datos []byte) {
 		}
 		copy(e.UltimoFramebuffer, datos)
 	}
-	// C3: el presentador consume el contrato de vistas de B (sin pintar
-	// todavía; B4 asignará pintarVistas2D). Ver gl_presentar_vistas.go.
-	e.consumirInstantaneaVistas()
 }
 
 // actualizarTrama sólo marca el framebuffer como modificado. Calcular la

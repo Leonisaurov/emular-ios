@@ -154,6 +154,42 @@ func main() {
 	}
 
 	medirSoftware(renderSoftware, resultados)
+
+	// C4: jerarquía propia observable a píxeles en lo presentado. Se
+	// añaden un padre UIView y su hijo UILabel al estado software ya
+	// renderizado, se presenta, y se lee UltimoFramebuffer (la copia
+	// presentada, con los fondos de B ya compuestos).
+	if estado.Vistas == nil {
+		estado.Vistas = make(map[uint32]*maquina.VistaUI)
+	}
+	estado.Vistas[41] = &maquina.VistaUI{Clase: "UIView", Rect: [4]float32{16, 16, 120, 60}}
+	estado.Vistas[42] = &maquina.VistaUI{Clase: "UILabel", Rect: [4]float32{36, 30, 60, 30}, Padre: 41, Texto: "C4"}
+	estado.Pixeles = 1
+	estado.PresentarCuadro()
+	pixelPresentado := func(x, y int) []int {
+		i := (y*lienzoAncho + x) * 4
+		fb := estado.UltimoFramebuffer
+		return []int{int(fb[i]), int(fb[i+1]), int(fb[i+2]), int(fb[i+3])}
+	}
+	igualColor := func(p []int, c [4]uint8) bool {
+		return p[0] == int(c[0]) && p[1] == int(c[1]) && p[2] == int(c[2]) && p[3] == int(c[3])
+	}
+	esperadoPadre := maquina.ColorVista2D("UIView", 41)
+	esperadoHijo := maquina.ColorVista2D("UILabel", 42)
+	fueraX, fueraY := 300, 220
+	indiceFuera := (fueraY*lienzoAncho + fueraX) * 4
+	fueraIntacto := estado.UltimoFramebuffer[indiceFuera] == tramaSW[indiceFuera] &&
+		estado.UltimoFramebuffer[indiceFuera+3] == tramaSW[indiceFuera+3]
+	resultados["vistas2d"] = map[string]interface{}{
+		"padre":            pixelPresentado(20, 20),
+		"padreEsperado":    esperadoPadre,
+		"hijo":             pixelPresentado(40, 35),
+		"hijoEsperado":     esperadoHijo,
+		"pintaPadre":       igualColor(pixelPresentado(20, 20), esperadoPadre),
+		"pintaHijo":        igualColor(pixelPresentado(40, 35), esperadoHijo),
+		"fueraIntacto":     fueraIntacto,
+		"sinGlifosTodavia": true,
+	}
 	resultados["metodo"] = "misma escena y lienzo; 3 cuadros de calentamiento no contados; " +
 		"30 cuadros medidos por backend con tiempos por cuadro (mediana/rango); " +
 		"WebGL en lote (1 subida por cuadro) y sincroniza (finish) dentro de cada cuadro; " +

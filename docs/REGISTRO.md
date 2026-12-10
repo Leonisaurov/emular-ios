@@ -18610,6 +18610,13 @@
 - Salida: cherry-pick limpio; tests `ok` (1,016s recompilador con Node); CDP `trama 567405AB997D13CF`, `ok:true`.
 - Estado: HECHO. Siguiente vía: A16/B11/C8/D13 en curso. Nada enchufado al motor.
 
+### 2026-12-10 21:17 — D13 integrada (invalidada por contención, clasificado); D14 asignada
+- Objetivo: integrar D13 (modo larga del script de entrada) con sus condiciones.
+- Hecho: cherry-pick `861840e`+`b7d01b2` → `main` (`2456e6f`, `55b8b76`); ambas corridas largas quedaron invalidadas por interferencia del CDP compartido (detectada —recarga externa a manic2free— y declarada, sin usarlas como evidencia de movimiento); `COMPATIBILIDAD.md` anota la salvedad. Creada D14 (endurecer la guarda hito-a-hito y parar antes de la re-corrida serializada) asignada a D.
+- Comando: `git cherry-pick 861840e b7d01b2`.
+- Salida: cherry-pick limpio (script+docs); crítico sin re-ejecutar dosis por instrucción (CDP compartido).
+- Estado: HECHO. Siguiente vía: A16/B11/C8-crítica/D14-guarda en curso; la re-corrida larga se lanzará en ventana serializada del orquestador.
+
 ### 2026-12-10 21:06 — A14 integrada inerte (emisor WASM verificado en Node en destino)
 - Objetivo: integrar el prototipo emisor IR→WASM tras crítica APROBAR CON CONDICIONES (pre-enchufe).
 - Hecho: cherry-pick `b5a67c4`..`44610e7` → `main` (`7b58c95`..`fd140b6`); en destino, `TestEmitirWASMNodeBloques` (recto/CBZ/IT) y `TestEmitirFueraDeSubconjunto` PASS, coste de emisión reproducido (2,7 µs/módulo de 3 bloques, n=201, ≈50× más barato que el frío de descubrimiento); gate completo verde y trama del IPA intacta. Quedan para A15: caso Node con V=1/shifter y bucle CBZ de ≥2 iteraciones, más LDR/STR en el emisor.

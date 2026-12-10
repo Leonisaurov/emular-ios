@@ -608,7 +608,7 @@
       "prioridad": 3,
       "dependencias": ["D12-ENTRADA-UI-WEB"],
       "criterios_aceptacion": ["secuencia con esperas entre eventos y pasos/loc por tramo literales (sin interferencia: guarda interferido=false)", "captura legible de la escena tras la dosis", "sin tocar estado del emulador por dentro"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "D",
       "archivos": ["scripts/cdp-entrada-check.mjs", "docs/agents/D.md"],
       "commit_base": "da19a0a",
@@ -640,6 +640,19 @@
       "commit_base": "da19a0a",
       "evidencia": "A15: LDR/STR simples emitidos con chequeo en ejecución e id exportado (+72); pila/LDRD eran frontera explícita",
       "proxima_accion": "Emitir PUSH/POP/LDM/STM y LDRD/STRD con diferenciales Node"
+    },
+    {
+      "id": "D14-GUARDA-Y-RECORRIDA",
+      "objetivo": "Endurecer la guarda de interferencia hito-a-hito del script de entrada (obj de la bola distinto entre hitos = interferido, además de retroceso de pasos) y dejar el script listo para la re-corrida larga serializada que lanzará el orquestador en ventana exclusiva de CDP",
+      "prioridad": 3,
+      "dependencias": ["D13-DOSIS-LARGA"],
+      "criterios_aceptacion": ["guarda hito-a-hito implementada con test de lógica (secuencia sintética de hitos con cambio de obj a mitad → interferido) sin ejecutar la dosis larga", "script sin cambios de comportamiento salvo la guarda", "re-corrida larga NO ejecutada en esta tarea (ventana serializada del orquestador)"],
+      "estado": "EN_CURSO",
+      "responsable": "D",
+      "archivos": ["scripts/cdp-entrada-check.mjs", "docs/agents/D.md"],
+      "commit_base": "da19a0a",
+      "evidencia": "crítico D13: guarda actual solo compara antes→después (obj) y pasos entre hitos; recarga transitoria que vuelve a la app original no se caza",
+      "proxima_accion": "Endurecer la guarda por hitos y parar antes de re-correr (avisar al orquestador)"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

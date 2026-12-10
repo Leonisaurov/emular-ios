@@ -115,6 +115,68 @@ func pintarEtiquetaB8(rectLab [4]float32, texto string) *Superficie2D {
 	return s
 }
 
+// TestFuente2DCobertura95B10: los 95 imprimibles ASCII (32..126) tienen
+// entrada, asertado por rango (sin lista a mano de 95 casos) y recuento.
+func TestFuente2DCobertura95B10(t *testing.T) {
+	if len(glifos5x7) != 95 {
+		t.Fatalf("la tabla tiene %d entradas, esperado 95 imprimibles", len(glifos5x7))
+	}
+	for r := rune(32); r <= 126; r++ {
+		if _, ok := Glifo2D(r); !ok {
+			t.Fatalf("sin glifo para el imprimible %q (%d)", r, r)
+		}
+	}
+	// Fuera del rango imprimible no hay entradas (avanzan en blanco).
+	for _, r := range []rune{'\t', '\n', 'Ω', 'ñ'} {
+		if _, ok := Glifo2D(r); ok {
+			t.Fatalf("%q no debería tener glifo (fuera de 32..126)", r)
+		}
+	}
+}
+
+// TestPintarTextoMixtoB10: cadena mixta representativa con tinta en
+// posiciones de glifo de varios caracteres distintos y avance correcto.
+func TestPintarTextoMixtoB10(t *testing.T) {
+	const winObj, labObj = 0x4014, 0x4100
+	colorFondo := ColorVista2D("UILabel", labObj)
+	rect := [4]float32{10, 10, 300, 20} // escala 2: inicio (14,13), avance 12
+	j := JerarquiaVistas{
+		Pantalla:       [4]float32{0, 0, 320, 100},
+		Ventana:        winObj,
+		VentanaVisible: true,
+		Vistas: []VistaPlana{
+			{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 320, 100}, Nivel: 0, Subvistas: []uint32{labObj}},
+			{Objeto: labObj, Clase: "UILabel", Rect: rect, Padre: winObj, Nivel: 1, Texto: "Hola, Mundo! 123"},
+		},
+	}
+	s := &Superficie2D{Pixeles: make([]byte, 320*100*4), Ancho: 320, Alto: 100}
+	PintarJerarquiaEn(s.Pixeles, 320, 100, j)
+
+	casos := []struct {
+		nombre string
+		x, y   int
+	}{
+		{"H", 14, 13},
+		{"o", 28, 17},
+		{",", 66, 21},
+		{"M", 86, 13},
+		{"!", 150, 13},
+		{"1", 174, 13},
+		{"3", 196, 13},
+	}
+	for _, tc := range casos {
+		if got := s.Pixel(tc.x, tc.y); got != ColorTexto2D {
+			t.Fatalf("glifo %s en (%d,%d) = %v, esperado texto %v", tc.nombre, tc.x, tc.y, got, ColorTexto2D)
+		}
+	}
+	if got := s.Pixel(24, 13); got != colorFondo {
+		t.Fatalf("hueco de avance en (24,13) = %v, esperado fondo %v", got, colorFondo)
+	}
+	t.Logf("mixto: H(14,13)=%s coma(66,21)=%s M(86,13)=%s !(150,13)=%s 1(174,13)=%s 3(196,13)=%s",
+		hex102(s.Pixel(14, 13)), hex102(s.Pixel(66, 21)), hex102(s.Pixel(86, 13)),
+		hex102(s.Pixel(150, 13)), hex102(s.Pixel(174, 13)), hex102(s.Pixel(196, 13)))
+}
+
 // TestPintarCaracterSinTablaB8 (condición 1): "ΩH" — Ω (fuera de la tabla
 // 5x7) no pinta ningún píxel y la 'H' aparece desplazada una celda de
 // avance respecto a pintar "H" a secas.

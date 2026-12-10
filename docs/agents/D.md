@@ -1951,6 +1951,17 @@ cuando la ventana de CDP esté realmente libre de otros frentes; hasta
 entonces «Interactiva» en web sigue sin demostrarse por esta vía.
 
 Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
-→ `ok nucleo/loader 0.003s` / `ok nucleo/maquina 0.301s` (2026-12-10). Sin
+→ `ok nucleo/loader 0.003s` / `ok nucleo/maquina 0.204s` (2026-12-10,
+re-ejecución tras el retoque de la crítica). Sin
 cambios en `web/` ni en el motor (solo `scripts/` + este handoff).
+
+Correcciones de la crítica D15 (solo texto/lógica de guarda, sin ejecutar
+la dosis larga): (1) la etiqueta de eventos del arrastre ahora dice
+«espaciados 150ms» en modo `larga50` y «100ms» en `larga` (ternario según
+modo; antes decía 100ms también en larga50). (2) `detectarInterferencia`
+ahora marca también si **cualquier** muestra intermedia es nula
+(`antes`/hito/`despues` sin bola): antes los hitos nulos se filtraban y
+no contaban. Verificado sin navegar con el `--selftest` del script
+(8/8, exit 0): los 7 casos previos más `hito-nulo-intermedio`
+([obj1, null, obj1] → interferido=true).
 

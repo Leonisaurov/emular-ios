@@ -1528,12 +1528,26 @@ inyección de estado: solo sondas de lectura (`BXT`) y entrada legítima
 Reproducibilidad: **un solo binario para todas las corridas**,
 `/data/home/Develop/.tmp/d9mm3/ipaejecutar`,
 `sha256=b57e0cec44761654feabba16e4bd3abf1dddc2eeae7a905146b34d3faed38645`
-(compilado en D9 desde HEAD `2d274d2`). Entorno común:
-`env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 … tcr -c 3 -m 2G -H 1536M -s 1G -r 512M
+(compilado en D9 desde HEAD `2d274d2`; verificado sin cambios al
+re-ejecutar tras la crítica). Env **literal** de cada corrida (sufijo común
+a todas: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M
 /data/home/Develop/.tmp/d9mm3/ipaejecutar
-/data/home/Develop/Emular/IOS/web/ipa-ref/mm3freeipad.ipa <pasos>`,
-con `IOS_ACEL_HLE=1 IOS_ACEL=<vector> IOS_BOLA_TRACE=2000000` en el
-barrido y `IOS_AUTOGUIA*`/`IOS_WATCH_ADDR=0x8FF00` en el control.
+/data/home/Develop/Emular/IOS/web/ipa-ref/mm3freeipad.ipa <pasos>`):
+
+- `sw30-00` (base, 30000000): `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=0,0 IOS_BOLA_TRACE=2000000`
+- `sw30-20` (30000000): `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=2,0 IOS_BOLA_TRACE=2000000`
+- `sw30-m20` (30000000): `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=-2,0 IOS_BOLA_TRACE=2000000`
+- `sw30-02` (30000000): `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_VFP_DOUBLE=1 IOS_ACEL_HLE=1 IOS_ACEL=0,2 IOS_BOLA_TRACE=2000000` (VFP duplicado tal cual se ejecutó)
+- `base100` (100000000): `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_ACEL=0,0 IOS_BOLA_TRACE=2000000`
+- `guia-pad` (100000000): `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_TOUCHPAD=1 IOS_AUTOGUIA=1.0 IOS_AUTOGUIA_PAD=1 IOS_AUTOGUIA_OBJETIVO="137,37" IOS_WATCH_ADDR=0x8FF00 IOS_BOLA_TRACE=2000000`
+- `guia-acel` (100000000): `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_AUTOGUIA=3.0 IOS_AUTOGUIA_OBJETIVO="137,37" IOS_WATCH_ADDR=0x8FF00 IOS_BOLA_TRACE=2000000`
+
+El objetivo `(137,37)` de las dos corridas de control es override explícito
+(`IOS_AUTOGUIA_OBJETIVO`), no el default del código `(137.36,-79.29)`
+(`cmd/ipaejecutar/main.go:187-188`): la distancia 152.28 solo cuadra con
+el primero (dx=145.276, dy=45.658 desde el spawn). Fuente de la constante
+de puerta 1: las invocaciones del handler alternan «(d8,d9) = (137,37) y
+(138,-80)» (`docs/REGISTRO.md:13193`).
 
 Hallazgo previo de medida: el nivel de mm3 termina de cargar hacia los
 ~15.9M pasos (las BXT empiezan a los 16M); corridas de 16M no muestran
@@ -1560,10 +1574,27 @@ Es decir: en mm3 el mapa accel→Δv **no** es el de manic2free medido en D8
 el cuenco del spawn, ningún vector ≤2g la mueve en 30M pasos. Esto no
 contradice D1: allí la bola **fuera** del spawn sí respondía a (2,0)
 (Δ≈(−1.58,+4.10) a 20M tras teletransporte diagnóstico de la época, hoy
-prohibido como evidencia) y el autoguiá con reloj intermedio
+prohibido como evidencia; `docs/REGISTRO.md:17042-17046` y
+`docs/REGISTRO.md:17072-17074`) y el autoguiá con reloj intermedio
 (`IOS_RELOJ_MS=50`, 1.5B pasos) llegó a 74.2 de la puerta 1. Lo que no se
 reprodujo en D9 es la salida del spawn con lazos del arnés a reloj por
 cuadros en 100M pasos (~140 cuadros).
+
+Re-ejecución en serie tras la crítica (mismo binario, `sha256` verificado
+`b57e0cec…` antes de correr; env literal de arriba, 30000000 pasos).
+Líneas `BXT paso=20000000` literales, idénticas en loc/v en ambas:
+
+```
+BXT paso=20000000 rb=0x40AE30 loc=-8.276,-8.658,13.344001 rb=0.47190458,0,16.27825 v=4.8452344,0,-5.199321 w=0,0,0
+```
+
+(la de `(0,2)` es byte a byte la misma; el único `diff` entre ambas
+corridas está en las líneas `BXTACT`: `turn=-0.35` con `(0,2)` frente a
+`turn=0` con `(0,0)` —la entrega sí llega a la app, la bola no se mueve—).
+Sin teletransporte ni escrituras en ninguna corrida citada: `grep -cE
+"TELEPORT|ESCRIBE"` sobre los 7 logs de D9 (`sw30-00`, `sw30-20`,
+`sw30-m20`, `sw30-02`, `base100`, `guia-pad`, `guia-acel`) devuelve **0 en
+los siete** (verificado en esta re-ejecución).
 
 ### Clasificación y siguiente vía
 
@@ -1584,6 +1615,7 @@ bola no sale del spawn (-8.276,-8.658,13.344) con ninguna entrada del
 arnés en 100M pasos; Δv en spawn ≡ 0 para (0/±1/±2) por eje —distinta de
 manic2free (D8)—; vía siguiente: UI web humana o autoguía D1 con reloj
 intermedio». Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
-→ `ok nucleo/loader 0.003s` / `ok nucleo/maquina 0.047s` (2026-12-10). Sin
+→ `ok nucleo/loader 0.002s` / `ok nucleo/maquina 0.037s` (2026-12-10,
+re-ejecución tras el retoque de la crítica). Sin
 cambios de código en D9 (solo este handoff); manic2free no reverificado
 por no tocar el HLE en esta tarea.

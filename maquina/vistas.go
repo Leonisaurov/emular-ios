@@ -14,8 +14,12 @@ import "sort"
 // Semántica para el presentador:
 //   - Coordenadas en puntos del perfil (BoundsPantalla), escala 1:
 //     el rect de cada vista es directamente píxel del lienzo modelado.
-//   - Vistas ordenadas por (Nivel, Objeto): pintar en ese orden respeta
-//     padres antes que hijos. Nivel 0 = raíz (sin padre modelado).
+//   - La lista va ordenada por (Nivel, Objeto) para lectura estable,
+//     pero el orden de PINTADO de un presentador debe ser el pre-order
+//     del árbol: raíz, luego cada hijo en el orden de `Subvistas`
+//     (el de las llamadas a `addSubview:`), como hace UIKit de
+//     fondo a frente. Así lo hace PintarJerarquiaEn (vistas2d.go).
+//     Nivel 0 = raíz (sin padre modelado).
 //   - Oculto es sólo el flag propio de cada vista: el presentador debe
 //     saltar subárboles completos si un ancestro está oculto (se puede
 //     calcular con Padre/Nivel; el hit-test ya lo hace en dyld.go).
@@ -39,6 +43,9 @@ type VistaPlana struct {
 	Accion  string
 	// Padre es la instancia contenedora modelada (0 = raíz).
 	Padre uint32
+	// Subvistas son los hijos en el orden en que la app los añadió
+	// (`addSubview:`): el orden de pintado entre hermanos.
+	Subvistas []uint32
 	// Nivel es la profundidad en la jerarquía modelada (0 = raíz).
 	Nivel int
 }
@@ -74,6 +81,7 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 			vp.Oculto = v.Oculto
 			vp.Texto = v.Texto
 			vp.Padre = v.Padre
+			vp.Subvistas = append(vp.Subvistas, v.Subvistas...)
 		}
 		if b, ok := e.Botones[obj]; ok {
 			vp.EsBoton = true

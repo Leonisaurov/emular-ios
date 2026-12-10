@@ -1719,8 +1719,9 @@ log de la larga conserva los checkpoints por tramo si hubiera corte.
 | 1.5B | (-21.025368, -13.188618, 7.359999) | 165.80 |
 
 0 muestras con loc distinta dentro de la ventana de transición ±12;
-mismo cuerpo `rb=0x40AE30` en todo el horizonte; ningún `WATCH` de cambio
-de nivel; `resultado=en-ejecucion` al final de ambas. La corrida de 800M
+mismo cuerpo `rb=0x40AE30` en todo el horizonte; único `WATCH` en la
+inicialización (paso 313175) y ninguno posterior de cambio de nivel;
+`resultado=en-ejecucion` al final de ambas. La corrida de 800M
 y la de 1.5B comparten prefijo determinista hasta ~700M (mínima idéntica:
 128.30 @704M en ambas).
 
@@ -1741,5 +1742,4 @@ a 1.5B pasos, dist. mín. 2D calculada 128.30 contra (137,37); vía
 siguiente: UI web humana». Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
 → `ok nucleo/loader 0.003s` / `ok nucleo/maquina 0.055s` (2026-12-10). Sin
 cambios de código en D11 (solo este handoff); manic2free no reverificado
-por no tocar el HLE en esta tarea.
 por no tocar el HLE en esta tarea.

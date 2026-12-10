@@ -18480,6 +18480,15 @@
 - Salida: 6 paquetes `ok` (maquina 0.112s); CDP `"ok": true`, bola `6.45, -0.04, 6.84` (trama canónica sin cambios observables).
 - Estado: HECHO. Siguiente vía: B3 en curso; A3/C2/D4 siguen en sus frentes.
 
+### 2026-12-10 20:13 — B3 integrada (sandbox robusto + UIScreen + contrato); B4 asignada
+- Objetivo: integrar B3 (crítico APROBAR) y abrir B4 con sus condiciones no bloqueantes.
+- Hecho: cherry-pick `f497944`..`3a85d96` → `main` (`d731714`..`397055a`); suite `./...` verde en `main`; WASM reconstruido con `engine-check` y `cdp-web-check` verdes (trama `567405AB997D13CF` intacta). Sandbox: corrupto respaldado sin pisar y errores registrados (sin fsync, declarado); UIScreen por perfil con fixtures byte-idénticos; `InstantaneaVistas` determinista para C. Quedan para B4: doble-corrupción misma raíz, asserts Diag/`scale`/`applicationFrame`, decisión fail-open y la pintura (tras el gancho de C2).
+- Comando: `git cherry-pick f497944 caaf800 3a85d96`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./...`;
+  `make build-js`; `node scripts/engine-check.mjs`; `node scripts/cdp-web-check.mjs`.
+- Salida: 6 paquetes `ok`; engine `ok:true`; web-check trama `567405AB997D13CF`, `ok:true`.
+- Estado: HECHO. Siguiente vía: B4 (tests previos + plan de raster con C2); A4/C2/D5 en curso.
+
 ### 2026-12-10 20:08 — A3 integrada (ventana 10M verificada en destino); D4 devuelta por crítica
 - Objetivo: integrar A3 cumpliendo las condiciones (cherry-pick limpio + re-ejecución en destino) y tramitar el veredicto D4.
 - Hecho: A3 cherry-pick `45646f5`..`0d6766b` → `main` (`c8463f8`..`0de4451`) sin conflictos pese a la divergencia de base señalada; gate verde y perfil de 10M re-ejecutado en `main` con salida idéntica a la del worktree (10000000 pasos, 8382 PCs, 4,57 %, 520/1992, `pcFinal=0x62A24`; solo varían TIEMPO). Causa raíz del corte a 417: no re-comprobar `Terminada()` tras `AtenderFlujoEventos()` (patrón del arnés), ya corregido en el instrumento sin inyectar entrada. A4 (IR a memoria) asignada a A. D4 **rechazada** por su crítico (sin presupuesto para capturar `BXT` en paralelo y «refutada» por «no demostrada»): confirmadas la entrega con receptor 0 en y/z (781130) y las citas de `dyld.go`; devuelta a D con re-ejecuciones en serie y suavizado del lenguaje.

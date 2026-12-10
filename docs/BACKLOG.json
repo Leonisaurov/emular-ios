@@ -166,7 +166,7 @@
       "prioridad": 3,
       "dependencias": ["B2-CONTADOR-PERSISTENCIA"],
       "criterios_aceptacion": ["tests del sandbox corrupto/rename en verde", "UIScreen responde bounds por perfil iPhone/iPad con test", "contrato de vistas documentado y consumido sin tocar maquina/gl*.go (reserva de C); limitación de píxeles sigue declarada hasta B4"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/sandbox.go", "maquina/dyld.go", "maquina/frameworks.go", "maquina/maquina.go"],
       "commit_base": "da19a0a",
@@ -198,6 +198,19 @@
       "commit_base": "da19a0a",
       "evidencia": "D4: ACELEVENT2@781130 delegado=0x40C5ED4, objc_msgSend y/z->0x0, pc=0 en 781217 (reproducido por crítico 2ª ronda)",
       "proxima_accion": "Trazar el registro del delegado del acelerómetro y localizar dónde se pierde la identidad"
+    },
+    {
+      "id": "B4-RASTERIZADO-VISTAS",
+      "objetivo": "Presentar las vistas UIKit a píxeles consumiendo InstantaneaVistas desde el presentador de C (coordinación C2/B4, sin invadir gl*.go desde B): primero tests pendientes del crítico B3 (doble corrupción misma raíz; asserts Diag/scale/applicationFrame) y decisión sobre fail-open sin ancestros modelados; la pintura en sí se integra cuando C2 exponga el gancho",
+      "prioridad": 3,
+      "dependencias": ["B3-UISCREEN-CONTRATO", "C2-WEBGL2-PROTOTIPO"],
+      "criterios_aceptacion": ["tests (a) doble-corrupción y (b) Diag/scale/applicationFrame en verde antes de pintar", "escena propia (HelloUIKit/Contador) visible a píxeles con captura real o limitación exacta si C2 aún no expone el gancho", "decisión fail-open documentada (dyld.go)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/sandbox*.go", "maquina/uiscreen*.go", "maquina/vistas*.go", "maquina/dyld.go (solo decisión fail-open)"],
+      "commit_base": "da19a0a",
+      "evidencia": "crítico B3 APROBAR: condiciones no bloqueantes (a)(b)(c) para B4; contrato InstantaneaVistas determinista ya integrado",
+      "proxima_accion": "Tests (a)(b) + decisión (c); pintura tras el gancho de C2"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -501,3 +501,35 @@
     traducen a NoSoportada y cierran el bloque como indirectas). Tras el
     fix el gate queda verde y el re-perfil 10M de control es idéntico a
     A10 (91,27 %, 1895 compilables, 203 no soportadas).
+
+- A11-BLXREG-MUL (2026-12-10; commits `7c188b9` código+tests,
+  `f72d098` DISENO; sin push, inerte):
+  - BLX por registro en la IR: enlaza LR (PC+Tamano, con bit 0 en Thumb
+    como el Paso del intérprete), interworking por el bit 0 del destino
+    leído con semántica PC+8/+4 si Rm=15, terminador indirecto sin
+    sucesores inventados (verificado por test). Diferenciales ejecutados
+    A32 par/impar, Thumb par (a ARM) y cadena Thumb completa
+    BLX→MOVS→BX LR→caída (descubrimiento fusionado por tramos, como el
+    perfil), estado completo + modo. Salvedad DISENO §6: la contabilidad
+    interna del intérprete tras BLX (`PorBLX`/`PilaLR`/`LRPrevio`/
+    `LRBase`) no se replica; el punto de conexión deberá sincronizarla o
+    evitar BLX-reg seguido de SVC antes de enchufar.
+  - MUL/MLA: semántica del intérprete (producto Rm×Rs, suma del
+    acumulador leída antes de escribir Rd, banderas solo N/Z con S y
+    C/V intactas). Diferenciales A32 (MUL/MULS/MLA, enlace Rd==Rm==Ra),
+    Thumb MULS. El test de fallback antiguo ahora usa SBC (el MUL ya
+    está soportado).
+  - Re-perfil 10M (mismo comando, x2 idéntico salvo TIEMPO):
+    `COBERTURA ponderada=91.68% visitasCubiertas=9168195 unicasCubiertas=5657 rachaMediaCubierta=21.858 rachas=419444 rachaMaxCubierta=1572885`
+    `BLOQUES totales=1992 compilables=1948 instrucciones=8447 soportadas=8302 nosoportadas=145 servicios=0`
+    `NOSOPORTADAS_POR_OP vfp(49)=123 vfp-pila(48)=14 tbb(42)=4 tbh(43)=2 ldrd(40)=1 coproc(47)=1`
+    `TIEMPO ... pasosIR=27 bloquesIR=5 fronteraIR=sin-bloque`
+    Antes (A10): 91,27 %, 1895 compilables, 203 no soportadas (blx 46 y
+    mul/mla 12 fuera del desglose). VFP sigue C por métrica (0,12 %).
+    Sin afirmar velocidad.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.003s` / `ok      nucleo/cpu 0.014s`.
+  - Siguiente tarea concreta: TBB/TBH (6, tablas dinámicas mismo patrón
+    indirecto) y colas LDRD/coproc (1+1); el grueso residual es la
+    decisión VFP (§7), que solo se reabre con ventana de gameplay >5 %.

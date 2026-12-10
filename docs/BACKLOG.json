@@ -738,7 +738,7 @@
       "prioridad": 3,
       "dependencias": ["D15-DOSIS-50MS"],
       "criterios_aceptacion": ["causa de los nulos clasificada con trazas (handler/motor/CDP) y corrida corta válida o bloqueo clasificado", "sin tocar web/ ni el motor salvo defecto general con test", "env/binario exactos por corrida"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "D",
       "archivos": ["scripts/cdp-entrada-check.mjs", "docs/agents/D.md"],
       "commit_base": "da19a0a",
@@ -757,6 +757,19 @@
       "commit_base": "da19a0a",
       "evidencia": "C11: corridas con load ≈3,5/4 vCPU invalidadas para costes (rotulado corregido); determinismo de píxeles sí verificado",
       "proxima_accion": "Preparar la corrida y esperar la ventana serializada del orquestador (no ejecutarla en paralelo)"
+    },
+    {
+      "id": "C13-VISTAS-WEBGL",
+      "objetivo": "Componer las vistas 2D también sobre el frame WebGL presentado (hoy solo componen sobre software): en el arnés engine, tras readback, componer PintarVistas2D de B sobre los píxeles leídos y verificar la captura resultante; sin tocar el defecto de producto",
+      "prioridad": 4,
+      "dependencias": ["C12-CORRIDA-LIMPIA"],
+      "criterios_aceptacion": ["frame WebGL con vistas compuestas verificado por píxel en la zona de la vista (arnés, CDP serializado)", "coste de la composición declarado por separado", "sin tocar cmd/engine ni el defecto software"],
+      "estado": "EN_CURSO",
+      "responsable": "C",
+      "archivos": ["cmd/c2escena/*", "maquina/gl_presentar_vistas*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "C6: vistas 2D solo componen sobre software (bloqueo 4); C4: gancho activo con pintor de B sobre datos software",
+      "proxima_accion": "Componer vistas sobre el readback WebGL en el arnés engine"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -651,7 +651,7 @@
     === RUN   TestFuente2DCoberturaB8
     --- PASS: TestFuente2DCoberturaB8 (0.00s)
     === RUN   TestPintarTextoHelloB8
-        texto_b8_test.go:80: texto Hello: etiqueta tinta=400 fondo=10800, boton tinta=252 fondo=4148
+        texto_b8_test.go:80: texto Hello: etiqueta tinta=456 fondo=10744, boton tinta=252 fondo=4148 (456 desde B9; el volcado B8 original decía 400/10800)
     --- PASS: TestPintarTextoHelloB8 (0.00s)
     === RUN   TestPintarTextoContadorB8
         texto_b8_test.go:96: texto Contador: cero(26,33)=#FFFFFFFF i(128,118)=#FFFFFFFF
@@ -690,7 +690,7 @@
     alternativa descartada aquí: nuestro texto se lee entero
     siempre que quepa a escala 1). Centrada no lleva padding y no
     cambia. Volcado B5 idéntico donde había texto (etiqueta
-    `tinta=400` sin cambios: su rect sobra para padding+escala 2).
+    `tinta=456` sin cambios desde B9: su rect sobra para padding+escala 2).
   - Salidas literales:
 
     ```

@@ -18721,3 +18721,12 @@
   gates del crítico en serie sobre el arnés recompilado en `.tmp` (salidas literales en `agents/D.md`).
 - Salida: cherry-pick limpio (2 commits docs); crítico: 3 condiciones cumplidas, veredicto APROBAR.
 - Estado: HECHO. Siguiente vía: D5 traza `setDelegate:` y corrige en general; A4/B3/C2 en curso.
+
+### 2026-12-10 21:55 — D16 integrada (causa de nulos clasificada; attach por origen)
+- Objetivo: integrar D16 (diagnóstico de nulos + attach por origen con target dedicado) con sus condiciones aplicadas.
+- Hecho: cherry-pick `b823cc5`..`ddc1d6b` → `main` (`bbd2130`..`86f6b7d`) resolviendo dos conflictos de append en `agents/D.md`; causa probada: la captura de la re-corrida muestra la página C2 del frente C (target compartido robado a mitad de secuencia; el script adjuntaba al primer `page`). Fixes: selección por origen exacto (`new URL().origin`, con casos anti-trampa en selftest) y `href` conservado en cada checkpoint. La re-corrida `larga50` serializada queda para ventana exclusiva tras esta integración.
+- Comando: `git cherry-pick b823cc5 4eb58fa c04a6c0 ddc1d6b` (conflictos de append resueltos conservando ambas secciones);
+  `node scripts/cdp-entrada-check.mjs --selftest` (8/8 guardas + 6/6 orígenes, verificado en destino).
+- Salida: cherry-picks aplicados; selftest `ok:true`.
+- Estado: HECHO. Siguiente vía: re-corrida larga50 serializada del orquestador; A18-fix/B11/C13-crítica en curso.
+- Nota de orden: esta entrada quedó al final del fichero aunque el registro tiene entradas previas insertadas por ancla; el contenido está completo en `agents/D.md`.

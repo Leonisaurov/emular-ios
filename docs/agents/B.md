@@ -358,3 +358,47 @@
     `presentarCuadro` y exponga/acuerde el blitter de glifos, B4
     implementa `PintarVistas2D` (fondos + texto) con test de píxeles
     (hash/rects sobre `UltimoFramebuffer`) sin tocar `gl*.go`.
+
+- Condiciones del crítico B4 (APROBAR CON CONDICIONES), commit
+  `a7824b4`. Vías elegidas explícitamente: **1(a) y 2(a)**:
+
+  - 1. TOCTOU Stat→Rename: **vía (a)**. `resguardarCorrupto` ya no
+    hace Stat: reclama cada candidato con `os.Link` (falla con
+    `EEXIST` si existe, también si otro escritor lo crea entre
+    medias) y sólo tras un Link bueno retira el original con
+    `Remove`; si el Remove fallara, la copia ya está a salvo (error
+    registrado, duplicado inocuo). Sin sobrescritura de respaldos
+    ajenos ni en ventana de carrera. Test determinista
+    `TestSandboxRespaldoColisionNoPisa`: enlazador inyectado
+    (`resguardarCorruptoCon`) que crea el candidato con contenido
+    ajeno justo antes del Link real; el ajeno queda intacto y el
+    corrupto va al hueco siguiente.
+  - 2. Texto «hasta que el host libere un hueco»: **vía (a)**,
+    reintento real. `guardarDefaultsSandbox` llama a
+    `reintentarRespaldoCorrupto` en cada escritura mientras el disco
+    esté inhibido: si el host liberó un candidato a mitad de sesión,
+    la siguiente escritura respalda el corrupto y ya persiste, sin
+    reiniciar la máquina. Comentarios de cabecera y de la rama
+    «sin respaldo» reescritos con esa semántica exacta. Test
+    `TestSandboxReintentaRespaldoAlLiberarHueco`: 100 huecos
+    ocupados → carga en memoria → se libera `.corrupto-37` → la
+    pulsación respalda el corrupto ahí, persiste `contador=1` y no
+    pisa ningún respaldo ajeno.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.100s
+    ok  	nucleo/loader	0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -run 'TestSandboxRespaldoColisionNoPisa|TestSandboxReintentaRespaldoAlLiberarHueco|TestSandboxDobleCorrupcionMismaRaiz|TestSandboxRespaldoAgotadoNoSobrescribe|TestSandboxCorruptoSeRespalda' -v ./maquina/
+    --- PASS: TestSandboxCorruptoSeRespalda (0.00s)
+    --- PASS: TestSandboxDobleCorrupcionMismaRaiz (0.00s)
+    --- PASS: TestSandboxRespaldoAgotadoNoSobrescribe (0.00s)
+    --- PASS: TestSandboxRespaldoColisionNoPisa (0.00s)
+    --- PASS: TestSandboxReintentaRespaldoAlLiberarHueco (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.018s
+    ```
+
+  - Sin cambios en `gl*.go`, `BACKLOG.json` ni `REGISTRO.md`;
+    pintado a píxeles sigue diferido a B4/C2 según lo declarado.

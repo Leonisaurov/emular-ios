@@ -319,20 +319,22 @@ y no sustituye a `wasm.go`.
 **Subconjunto emitido:** MOV/MOVW/MOVT, ADD/SUB/CMP, AND/ORR/EOR/BIC/MVN,
 RSB/ADC/TST (con el carry del desplazador cuando hay banderas; shifts
 inmediatos sí, por registro no), B condicional/incondicional, CBZ/CBNZ,
-BX LR como salida, condiciones ARM/IT envolviendo instrucciones y, desde
-A15, LDR/STR simples (palabra/byte/media, con signo en cargas, offset
-inmediato y por registro con desplazamiento inmediato, post-indexado y
-writeback) sobre la memoria lineal exportada. Un acceso fuera de rango
-**para antes de ejecutarse**: deja 1 en la palabra de estado del marco
-(offset 68) e id=-2 exportado en el marco (offset 72), con el resto del
-estado ya aplicado —frontera precisa, como `EjecutarIR`—; BX LR sale con
-estado 0 e id=-1 también exportado en +72.
+BX LR como salida, condiciones ARM/IT envolviendo instrucciones, LDR/STR
+simples (palabra/byte/media, con signo en cargas, offset inmediato y por
+registro con desplazamiento inmediato, post-indexado y writeback) y,
+desde A16, pila LDM/STM/PUSH/POP en todos los modos (writeback según
+`ejecutarBloqueIR`, incluida la base en lista) y dobles palabra
+LDRD/STRD con chequeo de rango de 8 bytes previo. Un acceso fuera de
+rango **para antes de ejecutarse**: deja 1 en la palabra de estado del
+marco (offset 68) e id=-2 exportado en el marco (offset 72), con el resto
+del estado ya aplicado —frontera precisa, como `EjecutarIR`—; BX LR sale
+con estado 0 e id=-1 también exportado en +72.
 
 **Frontera explícita (error, nunca emisión silenciosa incorrecta):**
-dobles palabra (LDRD/STRD), pila (LDM/STM/PUSH/POP), BL/BLX (inmediato y
-por registro), SVC y demás fronteras HLE, VFP/coproc, extender, tablas
-TBB/TBH, cargas a PC y cualquier terminador indirecto distinto de BX LR.
-El test `TestEmitirFueraDeSubconjunto` fija LDRD/SVC/BL como errores.
+PC en lista (LDM/POP con PC), BL/BLX (inmediato y por registro), SVC y
+demás fronteras HLE, VFP/coproc, extender, tablas TBB/TBH, cargas a PC y
+cualquier terminador indirecto distinto de BX LR. El test
+`TestEmitirFueraDeSubconjunto` fija LDM-PC/SVC/BL como errores.
 
 **Verificación ejecutable (A14/A15):** `TestEmitirWASMNodeBloques`
 instancia el módulo en Node (v22 en esta VM; sin node el test salta con
@@ -343,6 +345,9 @@ destino, offset por registro y fuera de rango con estado=1, comparando
 también la memoria afectada), CMP desbordado con V=1 + MOVS con shifter
 (conserva V, CPSR completo) y bucle CBZ de 3 iteraciones reales del
 dispatcher (contador 3→0, condiciones (a) y (b) del crítico A14).
+A16 añade pila y dobles (`TestEmitirWASMPilaYLdrd`: todos los modos,
+base-en-lista en ambos sentidos, PUSH/POP Thumb y frontera de 8 bytes
+sin efectos parciales, con centinelas intactas).
 
 **Coste medido (sin afirmar velocidad de ejecución):** emisión mediana
 2,9 µs por módulo de 3 bloques (n=201, test `TestEmitirCosteMediana`),

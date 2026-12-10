@@ -18397,3 +18397,29 @@
 - Estado: HECHO. Siguiente vía: commit H0 en `main`, crear worktrees
   `agent/*` desde ese HEAD y lanzar trabajadores A/B/C (D al confirmar
   capacidad), cerrando H0.7–H0.9 con la prueba de reanudación de sesión.
+
+### 2026-12-10 19:49 — H0.7–H0.9: worktrees, trabajadores A–D y continuidad comprobada
+- Objetivo: aislamiento por trabajador y recuperación real de sesiones.
+- Hecho: commit `b98eb64` en `main` (15 ficheros, +532/−45, sin push).
+  Worktrees desde ese HEAD: `IOS-wt/cpu-recompiler` (agent/cpu-recompiler),
+  `IOS-wt/ios-frameworks`, `IOS-wt/graphics`, `IOS-wt/compatibility`, todos
+  limpios; sin copias de IPA (`web/ipa-ref` ausente en los worktrees, acceso
+  de D solo por ruta absoluta de solo lectura). Lanzados 4 trabajadores
+  `builder` con sesión movida a su worktree (A `ses_d9e7fb5d7ffeesNP0KJfYsUNnC`,
+  B `ses_d9e7fb5d6ffeLK12pgbLp1oVIr`, C `ses_d9e7fb5d5ffe5cimoCEP3u2dz5`,
+  D `ses_d9e7f80aaffeuUcprOiUBaQ4Gd`); capacidad verificada antes de D
+  (3,7 GiB disponibles, presión avg60 0,00, carga 1,21). Continuidad:
+  `scripts/orquestador-estado.sh` imprime el estado desde disco; prueba real
+  de recuperación con dos invocaciones separadas de `opencode run` sobre la
+  misma sesión.
+- Comando: `git worktree add -b agent/cpu-recompiler ... b98eb64` (×4);
+  `opencode run --archived --session ses_h0recup1 "Responde solo con la
+  palabra: RECUPERADO"`;
+  `opencode run --session ses_h0recup1 "Que palabra respondiste...?"`;
+  `bash scripts/orquestador-estado.sh`.
+- Salida: worktrees creados en `b98eb64`; primera invocación `RECUPERADO`;
+  segunda invocación (sesión reanudada) `RECUPERADO` — contexto conservado;
+  supervisor: 5 EN_CURSO (H0 + A1/B1/C1/D1), web 8766 `200 36398`, CDP `200`.
+- Estado: HECHO (H0 completo). Siguiente vía: revisar las entregas de A–D al
+  quedar inactivos, pasarlas por `critico`, integrar en `main` con gates
+  serializados (CDP 9222) y reasignar la siguiente tarea de cada frente.

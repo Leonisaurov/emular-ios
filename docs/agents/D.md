@@ -1082,7 +1082,7 @@ Siguiente acción concreta: demostrar entrada real en manic2free vía vector
 de aceleración del arnés/UI (no toque), con sonda de posición/velocidad de la
 bola en el nivel ya renderizado, para cerrar «Interactiva» como en mm3.
 
-## Entrega D4-ENTRADA-REAL (2026-12-10) — «Interactiva» REFUTADA en manic2free
+## Entrega D4-ENTRADA-REAL (2026-12-10) — «Interactiva» no demostrada en manic2free
 
 Clasificación: **Cargable ✓ · Inicializa ✓ · Renderiza ✓ · Interactiva ✗
 (no demostrada)**. Sin teletransportes ni escrituras de estado: solo sondas
@@ -1090,7 +1090,10 @@ de lectura (`IOS_BOLA_TRACE`, líneas `BXT` vía `CuerpoBola`) y entrada
 legítima del arnés (`IOS_ACEL`/`IOS_ACEL_HLE`, `IOS_TOUCHPAD`/`IOS_TOUCH`).
 Sin cambios de código (defecto candidato localizado pero sin causa raíz
 confirmada: no se parchea a ciegas). CDP no usado. Logs en
-`~/Develop/.tmp/d4entrada/{base30m,acelsinhle,acel2x,aceldebug,touchpad,touchizq,padsolo}.log`.
+`~/Develop/.tmp/d4entrada/{base30m,acelsinhle,acel2x,aceldebug,touchpad,touchizq,padsolo}.log`
+y, de la re-ejecución en serie tras la crítica,
+`~/Develop/.tmp/d4entrada/{re-base,re-acelsinhle,re-padsolo,re-touchpad,re-aceldebug}.log`
+(binario recompilado en `.tmp` para esa re-ejecución).
 
 Comandos (build una vez en `.tmp/d4entrada/ipaejecutar`):
 
@@ -1111,6 +1114,29 @@ Base: `BXT paso=12000000 … loc=3.0267284,-0.003236402,6.707876 v=17.081942,-0.
 (rueda por la pendiente — `grav=-2.2310128,0.017848102,-0.588399` —, cae y
 respawnea en ciclos; `framebuffer pixeles=9692` a 30M).
 
+Re-ejecución **en serie** tras la crítica (16M pasos, líneas literales):
+
+```
+BXT paso=14000000 rb=0xD00B40 loc=-13.084458,0.009312777,6.9134445 rb=-20.17317,0.047118403,6.858947 v=-108.42446,0.62420857,-5.2461267 w=0,-1.027307,1.3670696
+```
+
+(base y `IOS_ACEL=2,0` sin entrega: la línea anterior es **idéntica en ambas**
+y el `diff` de todas las líneas BXT entre ambas corridas devuelve 0:
+bit-idénticas en loc y en v. Sin entrega por evento, el vector no llega.)
+
+```
+BXT paso=14000000 rb=0xD00B40 loc=10.418856,-0.15798539,6.952748 rb=10.705782,-0.19367708,7.036722 v=3.6911047,-0.45914772,-3.4647849 w=0,-0.27192897,0.06443074
+```
+
+(pad-solo y pad+toque-derecha `(300,120)`: **bit-idénticas en loc y v a
+los 14M** —y a los 12M/16M—; el único `diff` entre ambas es `v` a los 10M,
+antes de activarse el pad: `4.975059,0,-1.2209239` sin toque frente a
+`4.983359,0,-0.8146275` con toque, con loc idéntica en ambos casos. Es
+decir: el **modo pad sí tiene efecto real** —`grav.x` pasa de −2.231 a 0 y
+la loc a los 14M es (10.418856,…,6.952748) frente a (−13.084458,…,6.9134445)
+de la base— pero la **coordenada del toque no dirige**: sin toque, toque a
+la derecha y toque a la izquierda dan la misma trayectoria).
+
 | Corrida | loc @14M | loc @16M | Lectura |
 | --- | --- | --- | --- |
 | Base (sin entrada) | -13.084458,0.0093,6.9134 | -114.982216,1.209,-8.256 | pendiente, cae |
@@ -1121,16 +1147,25 @@ respawnea en ciclos; `framebuffer pixeles=9692` a 30M).
 
 ### Bloqueo 1 (acelerómetro): la entrega por evento mata la corrida
 
-`ACELEVENT2 paso=781130 imp=0x5C20 delegado=0x40C5ED4 acel=0x4145BD0 x=2 y=0`
-seguido de `evento [hle] objc_msgSend  y -> 0x0`, `z -> 0x0` y
-`pasos=781217 pc=0x00000000 … estado=error error=instrucción no implementada … resultado=detenido`.
+Salida literal completa de la re-ejecución (una sola corrida, `2M` pasos):
+
+```
+ACELEVENT2 paso=781130 imp=0x5C20 delegado=0x40C5ED4 acel=0x4145BD0 x=2 y=0
+pasos=781217 pc=0x00000000 opcode=0x3F4CCCCD desc=svc #5033165 valida=true motivo= modo64=a32 simbolo=? estado=error error=instrucción no implementada terminada=false svcs=65104 enlazadas=5
+evento [hle] objc_msgSend  y -> 0x0
+evento [hle] objc_msgSend  z -> 0x0
+resultado=detenido
+```
 El HLE construye el `UIAcceleration` sintético correcto (dobles en
 `Tamano()-0x300`, `maquina/dyld.go:2050`) y despacha al IMP con R2/R3
 correctos (`iniciarEvento4`, `maquina/dyld.go:1852`), pero dentro del
 callback de esta build la app mensajéa `y/z` con **receptor 0** y la
-ejecución salta a PC=0 a los 87 pasos. Candidato a defecto HLE general en la
-identidad delegado/objeto-acelerómetro de la ruta de registro de esta build
-(el delegado capturado `0x40C5ED4` cae en la zona de widgets del HLE);
+ejecución salta a PC=0 a los 87 pasos. **Hecho probado:** receptor 0 en los
+`objc_msgSend` de `y/z` dentro del callback. **Hipótesis sin traza** (no
+verificada): que la identidad delegado/objeto-acelerómetro de la ruta de
+registro de esta build sea la causa —que el delegado capturado `0x40C5ED4`
+caiga en la zona de widgets del HLE es solo una conjetura a partir de la
+dirección, sin sonda que la confirme—;
 `iniciarEventoAcelerometro` (`maquina/dyld.go:2006`) además no tiene
 ningún llamante. No se aplica parche especulativo sin trazar
 `setDelegate:` de `UIAccelerometer` en esta build.
@@ -1146,20 +1181,23 @@ comparar con umbral/pendiente (a ese bloqueo nunca se llega).
 
 ### Clasificación y propuesta para COMPATIBILIDAD.md
 
-«Interactiva» queda **refutada para manic2free.ipa en esta entrega** (no por
-el umbral de 1–2 g ni por la pendiente —documentados en mm3—, sino antes:
-el vector de aceleración no llega utilizable a la física). Texto propuesto
+«Interactiva» queda **no demostrada para manic2free.ipa en esta entrega**
+(no por el umbral de 1–2 g ni por la pendiente —documentados en mm3—, sino
+antes: el vector de aceleración no llega utilizable a la física; y el modo
+pad sí cambia la trayectoria —`grav.x=0`, loc distinta de la base— sin que
+la coordenada del toque tenga efecto direccional). Texto propuesto
 para sustituir la fila de manic2free en `COMPATIBILIDAD.md`:
 
 | IPA | Slice | Carga | Inicializa | Renderiza | Interactúa | Notas |
 | --- | --- | --- | --- | --- | --- | --- |
-| `manic2free.ipa` | fat armv6+armv7 → armv7, entry 0x471C | ✓ 214/214 | ✓ | ✓ (perfil bienvenida) | ✗ refutada D4: entrega accel se detiene a los 781k pasos (receptor 0 en y/z); toque sin efecto direccional (solo modo pad) | Sin flags se queda en howtoplay (dt=0) por diseño |
+| `manic2free.ipa` | fat armv6+armv7 → armv7, entry 0x471C | ✓ 214/214 | ✓ | ✓ (perfil bienvenida) | ✗ no demostrada D4: entrega accel se detiene a 781k (receptor 0 en y/z); coordenada de toque sin efecto direccional (modo pad sí cambia grav.x) | Sin flags se queda en howtoplay (dt=0) por diseño |
 
 ### Gate y siguiente acción
 
 Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
-→ `ok nucleo/loader 0.005s` / `ok nucleo/maquina 0.037s` (2026-12-10).
-Sin cambios de código en D4 (solo este handoff); commit único de docs.
+→ `ok nucleo/loader 0.005s` / `ok nucleo/maquina 0.034s` (2026-12-10,
+re-ejecución en serie tras la crítica).
+Sin cambios de código en D4 (solo este handoff); commits solo de docs.
 
 Siguiente acción concreta (defecto HLE candidato): trazar el registro del
 delegado del acelerómetro en manic2free (`setDelegate:`/`setUpdateInterval:`

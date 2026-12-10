@@ -18525,6 +18525,15 @@
 - Salida: cherry-picks limpios; 6 paquetes `ok`; CDP `20451 px · trama 567405AB997D13CF`, `ok:true`.
 - Estado: HECHO. Siguiente vía: A6/B5/C3/D7 en curso; E1 (validación independiente) sigue PENDIENTE como quinto trabajador opcional.
 
+### 2026-12-10 20:23 — A6 integrada inerte (desglose OpCPU + CBZ/CBNZ); A7 asignada
+- Objetivo: integrar A6 (familia dominante CBZ/CBNZ) tras crítica APROBAR.
+- Hecho: desglose reproducible por el crítico (735→524 exactos; predicado intacto) y diferencial CBZ/CBNZ real vs intérprete. Cherry-pick `60f3e41`..`3b6530e` → `main` (`2b05ae5`..`629a786`); gate verde y perfil re-ejecutado en destino idéntico (73,81 %, 1633/1992, `vfp=123 movw=97 ldr=93 rsb=66`...). Condiciones pre-enchufe anotadas para A7 (guarda Rt, CBZ bajo IT, decisión VFP).
+- Comando: `git cherry-pick 60f3e41 4eaa983 3b6530e`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./recompilador/perfil /data/home/Develop/Emular/IOS/web/ipa-ref/mm3freeipad.ipa 10000000`.
+- Salida: cherry-pick limpio; tests `ok`; destino `ponderada=73.81%`, `compilables=1633`, desglose idéntico.
+- Estado: HECHO. Siguiente vía: A7 en curso; B5/C3/D7 en curso. Nada enchufado por defecto.
+
 ### 2026-12-10 20:08 — A3 integrada (ventana 10M verificada en destino); D4 devuelta por crítica
 - Objetivo: integrar A3 cumpliendo las condiciones (cherry-pick limpio + re-ejecución en destino) y tramitar el veredicto D4.
 - Hecho: A3 cherry-pick `45646f5`..`0d6766b` → `main` (`c8463f8`..`0de4451`) sin conflictos pese a la divergencia de base señalada; gate verde y perfil de 10M re-ejecutado en `main` con salida idéntica a la del worktree (10000000 pasos, 8382 PCs, 4,57 %, 520/1992, `pcFinal=0x62A24`; solo varían TIEMPO). Causa raíz del corte a 417: no re-comprobar `Terminada()` tras `AtenderFlujoEventos()` (patrón del arnés), ya corregido en el instrumento sin inyectar entrada. A4 (IR a memoria) asignada a A. D4 **rechazada** por su crítico (sin presupuesto para capturar `BXT` en paralelo y «refutada» por «no demostrada»): confirmadas la entrega con receptor 0 en y/z (781130) y las citas de `dyld.go`; devuelta a D con re-ejecuciones en serie y suavizado del lenguaje.

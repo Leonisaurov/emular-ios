@@ -257,7 +257,7 @@
       "prioridad": 3,
       "dependencias": ["A5-IR-PILA-Y-ENCHUFE"],
       "criterios_aceptacion": ["perfil con desglose por OpCPU literal y determinista", "familia dominante implementada con diferenciales (estado+memoria) en verde", "DISENO/handoff sin la afirmación falsa de API totalmente acotada"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/*"],
       "commit_base": "da19a0a",
@@ -289,6 +289,19 @@
       "commit_base": "da19a0a",
       "evidencia": "D5/D6: bola responde al vector (BXT@14M reproducido); sin autoguía demostrada",
       "proxima_accion": "Autoguía por eventos sobre manic2free con sonda de posición"
+    },
+    {
+      "id": "A7-MOVW-Y-PREENCHUFE",
+      "objetivo": "MOVW/MOVT en la IR (97 no soportadas) con diferenciales, más las dos condiciones pre-enchufe del crítico A6: guarda Rt>=16 en traducir CBZ con test y diferencial CBZ/CBNZ bajo IT; decisión de diseño VFP (banco fuera de Registros/memoria) documentada para la siguiente familia",
+      "prioridad": 3,
+      "dependencias": ["A6-FAMILIA-DOMINANTE"],
+      "criterios_aceptacion": ["MOVW/MOVT con diferenciales ejecutados vs intérprete en verde", "guarda Rt y CBZ-bajo-IT cubiertos por tests (o incierto declarado con vía)", "DISENO con decisión VFP escrita; re-perfil 10M sin afirmar velocidad"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/*"],
+      "commit_base": "da19a0a",
+      "evidencia": "A6: desglose 524 restantes (vfp=123 movw=97 ldr=93 rsb=66...); crítico: 2 inciertos pre-enchufe",
+      "proxima_accion": "MOVW/MOVT + guarda Rt + CBZ bajo IT"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

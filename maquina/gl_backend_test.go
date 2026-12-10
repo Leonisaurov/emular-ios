@@ -402,3 +402,53 @@ func TestSoftwareSinGanchosYSetterRestauraDefecto(t *testing.T) {
 		t.Fatalf("con nil la fábrica debe restaurar el software por defecto")
 	}
 }
+
+// TestSeleccionSesionAislaEntreEstados (C9): la selección por sesión
+// de un EstadoHLE no contamina a otro simultáneo; nil en sesión
+// restaura la precedencia previa (fábrica global o defecto software).
+func TestSeleccionSesionAislaEntreEstados(t *testing.T) {
+	EstablecerFabricaBackend(nil)
+	defer EstablecerFabricaBackend(nil)
+	a := estadoParaBackend()
+	b := estadoParaBackend()
+	fakeA := &backendRegistrador{}
+	vert := func() (VerticeGL, VerticeGL, VerticeGL) {
+		return VerticeGL{X: -0.9, Y: -0.9, Z: 0, W: 1},
+			VerticeGL{X: 0.9, Y: -0.9, Z: 0, W: 1},
+			VerticeGL{X: -0.9, Y: 0.9, Z: 0, W: 1}
+	}
+	// Sin selección ni fábrica: ambos en software.
+	if _, ok := a.backendGL().(*BackendSoftware); !ok {
+		t.Fatalf("a sin selección debe ser software")
+	}
+	if _, ok := b.backendGL().(*BackendSoftware); !ok {
+		t.Fatalf("b sin selección debe ser software")
+	}
+	// Sesión solo en a: b sigue en software y dibuja ahí (su fake
+	// registrador no recibe nada de b).
+	a.UsarBackendEnSesion(fakeA)
+	v1, v2, v3 := vert()
+	b.backendGL().TrianguloPlano(b.instantaneaGL(), v1, v2, v3)
+	if len(fakeA.planos) != 0 {
+		t.Fatalf("el dibujo de b contaminó la sesión de a: %d planos", len(fakeA.planos))
+	}
+	a.backendGL().TrianguloPlano(a.instantaneaGL(), v1, v2, v3)
+	if len(fakeA.planos) != 1 {
+		t.Fatalf("el dibujo de a no llegó a su backend de sesión: %d", len(fakeA.planos))
+	}
+	// Sesión manda sobre la fábrica global...
+	EstablecerFabricaBackend(func(e *EstadoHLE) BackendGL { return &backendRegistrador{} })
+	if got := a.backendGL(); got != BackendGL(fakeA) {
+		t.Fatalf("la sesión debe mandar sobre la fábrica global")
+	}
+	// ...y nil en sesión restaura el comportamiento previo (aquí, la
+	// fábrica global; sin fábrica, el defecto software).
+	a.UsarBackendEnSesion(nil)
+	if _, ok := a.backendGL().(*backendRegistrador); !ok {
+		t.Fatalf("tras nil en sesión debe valer la fábrica global")
+	}
+	EstablecerFabricaBackend(nil)
+	if _, ok := a.backendGL().(*BackendSoftware); !ok {
+		t.Fatalf("tras nil en sesión y sin fábrica debe valer el software")
+	}
+}

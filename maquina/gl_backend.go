@@ -198,9 +198,23 @@ var nuevoBackendGL = func(e *EstadoHLE) BackendGL {
 
 // backendGL devuelve el backend vigente para este estado. Se obtiene una
 // vez por llamada de dibujo (glDrawArrays/glDrawElements), nunca por
-// píxel ni por triángulo.
+// píxel ni por triángulo. Es el único choke point de selección:
+// precedencia sesión (UsarBackendEnSesion) > fábrica global
+// (nuevoBackendGL) > software por defecto.
 func (e *EstadoHLE) backendGL() BackendGL {
+	if e.backendSesion != nil {
+		return e.backendSesion
+	}
 	return nuevoBackendGL(e)
+}
+
+// UsarBackendEnSesion fija (o con nil quita) el backend de esta sesión
+// de estado: solo afecta a este EstadoHLE, no a otros ni al defecto.
+// Sin selección ni fábrica puesta, backendGL() sigue devolviendo el
+// software. La selección de producto por sesión llega con este método
+// (diseño C7); la fábrica global queda para el arnés/tests.
+func (e *EstadoHLE) UsarBackendEnSesion(b BackendGL) {
+	e.backendSesion = b
 }
 
 // BackendConLimpieza es el gancho opcional de borde de cuadro: quien lo

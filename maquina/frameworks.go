@@ -166,6 +166,10 @@ type EstadoHLE struct {
 	// Ventana clave (`makeKeyAndVisible:`) y si se hizo visible.
 	Ventana        uint32
 	VentanaVisible bool
+	// Backend de sesión (C9, diseño C7): nil = sin selección (manda la
+	// fábrica global y, en su defecto, el software). Solo lo fija
+	// UsarBackendEnSesion (gl_backend.go); ver precedencia allí.
+	backendSesion BackendGL
 	// UIAlertView modelada: delegado y títulos de sus botones (cancelar
 	// primero) para poder entregar alertView:clickedButtonAtIndex:.
 	Alerta *AlertaUI
@@ -296,18 +300,18 @@ func selectorValido(s string) bool {
 
 func nuevoEstadoHLE() EstadoHLE {
 	return EstadoHLE{
-		GLPunteros:        make(map[string]uint32),
-		GLTamano:          make(map[string]uint32),
-		VBODatos:          make(map[uint32][]byte),
-		Matriz:            matrizIdentidad(),
-		DepthTest:         true,
-		CaraFrontal:       0x900,
-		CullModo:          0x405,
-		BlendSrc:          1, // GL_ONE
-		BlendDst:          0, // GL_ZERO
+		GLPunteros:  make(map[string]uint32),
+		GLTamano:    make(map[string]uint32),
+		VBODatos:    make(map[uint32][]byte),
+		Matriz:      matrizIdentidad(),
+		DepthTest:   true,
+		CaraFrontal: 0x900,
+		CullModo:    0x405,
+		BlendSrc:    1, // GL_ONE
+		BlendDst:    0, // GL_ZERO
 		// Valores por defecto de OpenGL ES 1.1 para los filtros de textura.
-		FiltroMin: 0x2703, // GL_NEAREST_MIPMAP_LINEAR
-		FiltroMag: 0x2601, // GL_LINEAR
+		FiltroMin:         0x2703, // GL_NEAREST_MIPMAP_LINEAR
+		FiltroMag:         0x2601, // GL_LINEAR
 		Proyeccion:        matrizIdentidad(),
 		Ancho:             320,
 		Alto:              480,

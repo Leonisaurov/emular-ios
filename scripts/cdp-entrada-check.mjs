@@ -11,8 +11,47 @@
 //          coalescencia) y checkpoints de métricas por tramo, hasta
 //          acumular ~140M pasos atribuibles a la entrada.
 // Salida: JSON por stdout. Código de salida 0 solo si la bola se movió.
+// --selftest: ejercita la guarda de interferencia sobre secuencias
+// sintéticas de métricas, sin navegar (no toca el CDP compartido).
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+
+// Guarda de interferencia (pura, testeable): el 9222 es compartido y otro
+// frente puede recargar la página a mitad de secuencia. Se marca
+// interferido si el objeto de la bola cambia entre muestras consecutivas
+// (ántes→hito1, hito→hito o último hito→después: cubre la recarga
+// transitoria que vuelve a la app original con pasos ya superados) o si
+// los pasos retroceden en cualquier tramo consecutivo.
+function detectarInterferencia(antes, hitos, despues) {
+  if (!despues?.bola || despues.pasos == null) return true;
+  const seq = [antes, ...(hitos || []), despues].filter((m) => m && m.bola);
+  for (let i = 1; i < seq.length; i++) {
+    const a = seq[i - 1], b = seq[i];
+    if (a.bola.obj !== b.bola.obj) return true;
+    if (a.pasos != null && b.pasos != null && b.pasos < a.pasos) return true;
+  }
+  return false;
+}
+
+if (process.argv.includes('--selftest')) {
+  const mk = (obj, pasos) => ({ bola: { obj, x: 0, y: 0 }, pasos });
+  const casos = [
+    ['limpio', mk(1, 100), [mk(1, 200), mk(1, 300)], mk(1, 400), false],
+    ['obj-a-mitad-temporal', mk(1, 100), [mk(1, 200), mk(2, 300), mk(1, 400)], mk(1, 500), true],
+    ['retroceso-pasos', mk(1, 100), [mk(1, 300), mk(1, 200)], mk(1, 400), true],
+    ['retroceso-antes-a-hito1', mk(1, 500), [mk(1, 100)], mk(1, 600), true],
+    ['obj-cambia-y-no-vuelve', mk(1, 100), [mk(1, 200)], mk(2, 300), true],
+    ['despues-nulo', mk(1, 100), [mk(1, 200)], null, true],
+    ['sin-hitos-limpio', mk(1, 100), [], mk(1, 200), false],
+  ];
+  const resultados = casos.map(([nombre, a, h, d, esperado]) => {
+    const obtenido = detectarInterferencia(a, h, d);
+    return { nombre, esperado, obtenido, ok: obtenido === esperado };
+  });
+  const ok = resultados.every((r) => r.ok);
+  console.log(JSON.stringify({ selftest: true, casos: resultados, ok }, null, 2));
+  process.exit(ok ? 0 : 1);
+}
 
 const url = process.argv[2] || 'http://127.0.0.1:8766/';
 const rutaPng = resolve(process.argv[3] || 'captura-entrada.png');
@@ -146,13 +185,9 @@ await esperar(800);
 
 const despues = await metricas();
 // El 9222 es compartido: si otro frente recarga la página a mitad de
-// secuencia, los pasos retroceden o el motor desaparece. Eso se marca
-// como interferencia, no como movimiento de la bola.
-const interferido = !despues?.bola || despues.pasos == null || despues.pasos < (antes?.pasos ?? 0) ||
-  // Una recarga externa a mitad de secuencia cambia el objeto de la bola
-  // (y puede dejar otra app por defecto): no es movimiento atribuible.
-  (antes?.bola && despues?.bola && despues.bola.obj !== antes.bola.obj) ||
-  hitos.some((h, i) => i > 0 && h.pasos != null && hitos[i - 1].pasos != null && h.pasos < hitos[i - 1].pasos);
+// secuencia (aunque vuelva luego a la misma app), la guarda por tramos
+// consecutivos lo marca como interferencia, no como movimiento.
+const interferido = detectarInterferencia(antes, hitos, despues);
 const movio = !interferido && !!(antes?.bola && despues?.bola &&
   (Math.abs(despues.bola.x - antes.bola.x) > 0.5 || Math.abs(despues.bola.y - antes.bola.y) > 0.5));
 const cap = await send('Page.captureScreenshot', { format: 'png' });

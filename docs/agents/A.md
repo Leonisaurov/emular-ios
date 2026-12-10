@@ -654,3 +654,17 @@
     LDRD/STRD y pila sobre el mismo ABI (ranges chequeados iguales); la
     velocidad de ejecución sigue siendo A/B posterior con el punto de
     conexión en el motor, no de este prototipo.
+  - Condiciones del crítico A15 (solo tests + exportar el id en el marco
+    en `guardar`): (1) los tres casos NO-OOR de memoria llevan ahora
+    centinelas presetadas en 0x100/0x108 añadidas a las `addrs`
+    comparadas, asertadas intactas en ambas rutas (toda dirección
+    presetada en `datos` debe quedar intacta en WASM); (2) nuevo caso
+    previo-aplicado+OOR: MOVS r0,#7 seguido de LDR fuera de rango deja
+    r0=7 en ambas rutas y destino intacto, con el **id exportado en el
+    marco (offset 72) asertado=-2** (y −1 en salida normal); DISENO §8
+    actualizado en consecuencia —no se rebaja el claim, se hace
+    verificable—; (3) `TestEmitirWASMShifterCarryEscribeC`: CMP con
+    C=0,V=1 seguido de MOVS r0,r2,lsl#2 con bit30 de r2=1 → CPSR exacto
+    C|V asertado (un mutante «MOVS no toca C» daría solo V y falla).
+    Ningún caso destapó divergencia nueva en producción además del
+    export del id, que era la decisión pedida.

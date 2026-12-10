@@ -324,8 +324,9 @@ A15, LDR/STR simples (palabra/byte/media, con signo en cargas, offset
 inmediato y por registro con desplazamiento inmediato, post-indexado y
 writeback) sobre la memoria lineal exportada. Un acceso fuera de rango
 **para antes de ejecutarse**: deja 1 en la palabra de estado del marco
-(offset 68) e id=-2, con el resto del estado ya aplicado —frontera
-precisa, como `EjecutarIR`—; BX LR sale con estado 0.
+(offset 68) e id=-2 exportado en el marco (offset 72), con el resto del
+estado ya aplicado —frontera precisa, como `EjecutarIR`—; BX LR sale con
+estado 0 e id=-1 también exportado en +72.
 
 **Frontera explícita (error, nunca emisión silenciosa incorrecta):**
 dobles palabra (LDRD/STRD), pila (LDM/STM/PUSH/POP), BL/BLX (inmediato y

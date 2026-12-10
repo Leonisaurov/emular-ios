@@ -2281,10 +2281,18 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 // botonAlcanzable aplica el hit-test de UIKit sobre la jerarquía modelada:
 // un botón dentro de un ancestro oculto (`setHidden:` en cualquier nivel)
 // no recibe el toque, y si su ventana raíz es la ventana clave conocida, el
-// punto debe caer también dentro de su rect. Lo desconocido no bloquea: un
-// botón sin VistaUI o con una cadena que sale de lo modelado conserva el
-// comportamiento anterior (los botones del juego previo a VistaUI no deben
-// dejar de recibir toques por una ventana que nunca se modeló).
+// punto debe caer también dentro de su rect.
+//
+// DECISIÓN B4 (fail-open ante lo desconocido, fail-closed ante lo conocido):
+// se conserva fail-open cuando la jerarquía no es conocible —botón sin
+// VistaUI, cadena que sale de lo modelado, o ventana raíz sin clave
+// conocida— y se cierra en cuanto un hecho es conocido (ancestro oculto,
+// otra ventana clave, punto fuera del rect de la clave). Motivo: hay
+// botones reales (menú del juego previo a VistaUI, ventanas que nunca
+// hacen makeKeyAndVisible en el HLE) cuya ventana el modelo no conoce;
+// cerrarlos por ese hueco rompería apps correctas, mientras que un
+// ancestro oculto SÍ es un hecho de la app. Cubierto por
+// TestHitTestFronteraB4 y, de extremo a extremo, por TestHitTestJerarquiaB2.
 func (m *Maquina) botonAlcanzable(objeto uint32, x, y float32) bool {
 	vista, ok := m.HLE.Vistas[objeto]
 	if !ok {

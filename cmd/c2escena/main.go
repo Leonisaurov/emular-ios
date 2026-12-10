@@ -236,7 +236,7 @@ func main() {
 	}
 	resultados["metodo"] = "misma escena y lienzo; 3 cuadros de calentamiento no contados; " +
 		"30 cuadros medidos por backend con tiempos por cuadro (mediana/rango); " +
-		"WebGL en lote (1 subida por cuadro) con finish() FUERA del tiempo por cuadro medido y agregado aparte (msFinishFueraTotal; totales con/sin finish por separado; el software no tiene cola diferida: su raster sincrono va incluido y su copia de 307200 B va FUERA de la medida, cuantificada en copiaFramebufferMsPorOp); control adicional con finish por cuadro (controlConFinish*) para acotar backpressure; " +
+		"WebGL en lote (1 subida por cuadro) con finish() FUERA del tiempo por cuadro medido y agregado aparte (msFinishFueraTotal; totales con/sin finish por separado; en escena hay UN único Sincronizar() (finish) tras el bucle (cola pipelined), asi que el total-con-finish de escena no comparable con el del modo IPA (finish por chunk, drena cada 1M pasos); el software no tiene cola diferida: su raster sincrono va incluido y su copia de 307200 B va FUERA de la medida, cuantificada en copiaFramebufferMsPorOp); control adicional con finish por cuadro (controlConFinish*) para acotar backpressure; " +
 		"la comparativa manda por histograma (la tolerancia +-16 queda como cubo descriptivo, no umbral de paso)"
 	texto, _ := json.Marshal(resultados)
 	js.Global().Set("__C2RESULTS", string(texto))

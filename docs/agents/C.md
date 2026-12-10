@@ -587,7 +587,11 @@ Gate completo tras el fix: → `ok  nucleo/maquina 0.063s`.
    `msFinishFueraTotal=533,4` (31,38/chunk) = **total con finish
    2487,69 ms**. Sin afirmar ventaja: la mediana sin finish favorece
    a WebGL en ambas corridas y el total con finish en IPA favorece
-   al software; SwiftShader, sin GPU real.
+   al software; SwiftShader, sin GPU real. Ojo comparabilidad: en
+   escena hay un único finish tras el bucle (cola pipelined, 0,1 ms)
+   y en IPA se drena por chunk (31,38 ms/chunk): los totales-con-finish
+   **no son comparables entre modos** aunque compartan el nombre
+   `msTotalConFinish`.
 2. **Copia de framebuffer del software fuera de la medida.** El
    render medido ya no copia (devuelve la referencia; las capturas
    copian fuera del crono) y su coste se cuantifica aparte con

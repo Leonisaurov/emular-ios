@@ -1670,4 +1670,76 @@ ventana ±12: extender autoguía-régimen a horizontes del orden de D1
 —fuera del presupuesto de D10—. Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
 → `ok nucleo/loader 0.002s` / `ok nucleo/maquina 0.038s` (2026-12-10). Sin
 cambios de código en D10 (solo este handoff).
+
+## Entrega D11-HORIZONTE-LARGO (2026-12-10) — confinamiento en la cuenca del spawn a 1.5B
+
+Veredicto: **fracaso honesto — bloqueo de navegación clasificado** (sin
+transición a level1; la bola oscila confinada cerca del spawn incluso a
+1.5B pasos en el régimen D10). Sin defecto HLE (no se tocó código; la
+entrega de D6 funciona y el spawn se abandona como en D10). Sin inyección:
+`grep -cE "TELEPORT|ESCRIBE"` = **0** en ambos logs citados. Logs en
+`~/Develop/.tmp/d11largo/{run800,run1500}.log`.
+
+Reproducibilidad: **un solo binario para todas las corridas**,
+`/data/home/Develop/.tmp/d11largo/ipaejecutar`,
+`sha256=aa974c07b2bec50e17586bf03202f7125628a8f1c95fac0a5e8e4b655c87db42`
+(compilado en D11 desde HEAD `53b7f35`). Env literal idéntico en ambas
+(sufijo común `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M
+/data/home/Develop/.tmp/d11largo/ipaejecutar
+/data/home/Develop/Emular/IOS/web/ipa-ref/mm3freeipad.ipa <pasos>`):
+
+- `run800`: `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_RELOJ_MS=50 IOS_AUTOGUIA=3.0 IOS_AUTOGUIA_OBJETIVO="137,37" IOS_WATCH_ADDR=0x8FF00 IOS_BOLA_TRACE=2000000` … 800000000 pasos
+- `run1500`: mismo env … 1500000000 pasos
+
+Coste justificado: la corrida de 800M (tramo intermedio) mostró
+oscilación sin tendencia (128→171→128 por checkpoint), así que se
+extendió al horizonte histórico D1 (1.5B) en una segunda corrida
+completa; ambas terminaron `exit=0` dentro de timeouts explícitos y el
+log de la larga conserva los checkpoints por tramo si hubiera corte.
+
+### Tabla de checkpoints (loc = última muestra BXT ≤ checkpoint; dist. 2D calculada contra (137,37))
+
+| Paso | loc | Dist. 2D calc. |
+| --- | --- | --- |
+| 100M | (12.255904, 5.646091, 7.359636) | 128.62 |
+| 200M | (-0.9351751, -2.3788402, 11.762155) | 143.45 |
+| 300M | (-18.06525, -2.112291, 7.3599963) | 159.92 |
+| 400M | (-28.5632, -6.7278385, 7.3599443) | 171.24 |
+| 500M | (-13.060758, -7.677297, 7.359937) | 156.57 |
+| 600M | (1.4555594, -11.3496, 9.651681) | 143.91 |
+| 700M | (16.925386, -9.003306, 7.359996) | 128.59 |
+| 704M | (17.028795, -8.485901, 7.3599606) | **128.30 (mínima de toda la corrida)** |
+| 800M | (1.4275659, -9.244378, 7.359911) | 143.24 |
+| 900M | (-10.150537, -15.35512, 7.357784) | 156.19 |
+| 1.0B | (-23.910025, -15.568507, 7.359796) | 169.28 |
+| 1.1B | (-27.683733, -25.213182, 7.3592687) | 176.04 |
+| 1.2B | (-13.7084, -19.22443, 7.3599215) | 160.85 |
+| 1.3B | (1.1343014, -19.412804, 7.3573084) | 147.11 |
+| 1.4B | (-17.118034, -14.226215, 7.3597074) | 162.41 |
+| 1.5B | (-21.025368, -13.188618, 7.359999) | 165.80 |
+
+0 muestras con loc distinta dentro de la ventana de transición ±12;
+mismo cuerpo `rb=0x40AE30` en todo el horizonte; ningún `WATCH` de cambio
+de nivel; `resultado=en-ejecucion` al final de ambas. La corrida de 800M
+y la de 1.5B comparten prefijo determinista hasta ~700M (mínima idéntica:
+128.30 @704M en ambas).
+
+### Clasificación y siguiente vía
+
+Bloqueo de navegación en la cuenca del spawn: con el autoguía actual la
+bola sale del punto exacto de spawn (D10) pero queda confinada a
+x∈[−28,17], y∈[−25,6] durante 1.5B pasos (~2100 cuadros equivalentes),
+sin tendencia hacia la puerta; no reproduce el 74.2 de D1 a igual
+horizonte (diferencia sin explicar en esta entrega: código del autoguía
+evolucionado desde entonces en main, no presente en esta rama). **UI web
+con arrastre/flechas como entrada humana** sigue siendo la vía siguiente
+concreta (feedback visual; la que sí jugó en mm3 según el registro).
+Propuesta COMPATIBILIDAD: Interactúa mm3freeipad «acelerómetro al
+delegado registrado ✓ (D6); salida del spawn ✓ solo con `IOS_RELOJ_MS=50`
+(D10); puerta 1 no alcanzada (D11): confinamiento en la cuenca del spawn
+a 1.5B pasos, dist. mín. 2D calculada 128.30 contra (137,37); vía
+siguiente: UI web humana». Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
+→ `ok nucleo/loader 0.003s` / `ok nucleo/maquina 0.055s` (2026-12-10). Sin
+cambios de código en D11 (solo este handoff); manic2free no reverificado
+por no tocar el HLE en esta tarea.
 por no tocar el HLE en esta tarea.

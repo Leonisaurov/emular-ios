@@ -238,7 +238,7 @@ func main() {
 	// pasos que la traza; se detiene en la primera frontera (o al agotar).
 	regsHot := regsIniciales
 	inicioHot := time.Now()
-	fr := recompilador.EjecutarIR(&regsHot, bloques, entrada, len(traza))
+	fr := recompilador.EjecutarIR(&regsHot, memSnap, bloques, entrada, len(traza))
 	tiempoHot := time.Since(inicioHot)
 
 	total := len(traza)

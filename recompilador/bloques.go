@@ -44,6 +44,8 @@ const (
 	IROpBLX
 	IROpBXLR
 	IROpSVC
+	IROpLDR
+	IROpSTR
 )
 
 func (o OpIR) String() string {
@@ -66,6 +68,10 @@ func (o OpIR) String() string {
 		return "bx-lr"
 	case IROpSVC:
 		return "svc"
+	case IROpLDR:
+		return "ldr"
+	case IROpSTR:
+		return "str"
 	default:
 		return "no-soportada"
 	}
@@ -90,7 +96,17 @@ type InstrIR struct {
 	PorRegistro     bool
 	SegundoHalfword bool
 	DestinoARM      bool
-	Motivo          string // solo en IROpNoSoportada
+	// Memoria (A4): ancho de acceso (1/2/4; 0 = 4), extensión con signo en
+	// cargas, writeback de la base, indexación posterior y desplazamiento
+	// por registro. OpCPU conserva la operación decodificada original para
+	// estadísticas del perfil.
+	Ancho          uint8
+	ConSigno       bool
+	EscribirBase   bool
+	PostIndexado   bool
+	OffsetRegistro bool
+	OpCPU          cpu.Operacion
+	Motivo         string // solo en IROpNoSoportada
 }
 
 // TerminoBloque describe por qué acaba un bloque básico.
@@ -233,6 +249,9 @@ func traducir(instr cpu.Instruccion, pc uint32, thumb bool) InstrIR {
 		Turno: instr.Turno, Rotacion: instr.Rotacion,
 		ActualizarFlags: instr.ActualizarFlags, PorRegistro: instr.PorRegistro,
 		SegundoHalfword: instr.SegundoHalfword, DestinoARM: instr.DestinoARM,
+		Ancho: instr.Ancho, ConSigno: instr.ConSigno,
+		EscribirBase: instr.EscribirBase, PostIndexado: instr.PostIndexado,
+		OffsetRegistro: instr.OffsetRegistro, OpCPU: instr.Operacion,
 	}
 	escribirPC := esEscrituraPC(instr)
 	soporte := func(op OpIR, motivo string) InstrIR {
@@ -276,6 +295,20 @@ func traducir(instr cpu.Instruccion, pc uint32, thumb bool) InstrIR {
 		return soporte(IROpNoSoportada, "BX por registro distinto de LR: destino dinámico")
 	case cpu.OperacionSVC:
 		return soporte(IROpSVC, "")
+	case cpu.OperacionLDR, cpu.OperacionLDRB, cpu.OperacionLDRH,
+		cpu.OperacionLDRSB, cpu.OperacionLDRSH:
+		if escribirPC {
+			return soporte(IROpNoSoportada, "LDR a PC: salto dinámico (interworking) fuera del subconjunto IR")
+		}
+		if instr.Rd >= 16 || instr.Rn >= 16 || instr.Rm >= 16 {
+			return soporte(IROpNoSoportada, "registro fuera del banco en LDR")
+		}
+		return soporte(IROpLDR, "")
+	case cpu.OperacionSTR, cpu.OperacionSTRB, cpu.OperacionSTRH:
+		if instr.Rd >= 16 || instr.Rn >= 16 || instr.Rm >= 16 {
+			return soporte(IROpNoSoportada, "registro fuera del banco en STR")
+		}
+		return soporte(IROpSTR, "")
 	default:
 		return soporte(IROpNoSoportada, fmt.Sprintf("operación %d fuera del subconjunto IR", instr.Operacion))
 	}
@@ -485,6 +518,12 @@ func esTerminadorIndirecto(instr cpu.Instruccion) bool {
 //
 // La entrada debe ser un inicio de bloque: no se soporta entrar en mitad de
 // una secuencia IT (error si una rama cae ahí).
+//
+// Decisión de API (A4, en DISENO-A1.md §3): DescubrirBloques y
+// DescubrirBloquesConLimites son la API de bajo nivel para análisis
+// (perfil/tests) y admiten límites <=0 = sin límite a propósito; el punto
+// de conexión con un ejecutor real es DescubrirParaEjecucion, que exige
+// cotas positivas. Nada de esto está enchufado por defecto.
 func DescubrirBloques(memoria core.Memoria32, entrada ClaveBloque, maxBloques int) (map[ClaveBloque]*Bloque, error) {
 	return DescubrirBloquesConLimites(memoria, entrada, maxBloques, MaxInstrsPorBloqueDefecto)
 }
@@ -665,10 +704,32 @@ func desplazarIR(valor uint32, turno uint8, cantidad uint32, carryEntrada uint32
 	}
 }
 
-// EjecutarIR ejecuta bloques IR sobre regs hasta una frontera precisa o
-// hasta agotar maxInstrs instrucciones. Es la referencia ejecutable del
-// prototipo, no la ruta por defecto del motor.
-func EjecutarIR(regs *core.Registros, bloques map[ClaveBloque]*Bloque, entrada ClaveBloque, maxInstrs int) Frontera {
+// EjecutarParaEjecucion es el punto de conexión futuro para ejecutar: exige
+// memoria y presupuesto positivos (sin cota no hay punto de conexión) y
+// delega en EjecutarIR. Es la pareja de DescubrirParaEjecucion.
+func EjecutarParaEjecucion(regs *core.Registros, memoria core.Memoria32, bloques map[ClaveBloque]*Bloque, entrada ClaveBloque, maxInstrs int) (Frontera, error) {
+	if regs == nil {
+		return Frontera{}, fmt.Errorf("punto de conexión: registros nil")
+	}
+	if memoria == nil {
+		return Frontera{}, fmt.Errorf("punto de conexión: memoria nil")
+	}
+	if bloques == nil {
+		return Frontera{}, fmt.Errorf("punto de conexión: bloques nil")
+	}
+	if maxInstrs <= 0 {
+		return Frontera{}, fmt.Errorf("punto de conexión: maxInstrs debe ser >0 (recibido %d)", maxInstrs)
+	}
+	return EjecutarIR(regs, memoria, bloques, entrada, maxInstrs), nil
+}
+
+// EjecutarIR ejecuta bloques IR sobre regs (y memoria, para LDR/STR) hasta
+// una frontera precisa o hasta agotar maxInstrs instrucciones (<=0 sin
+// límite: API de bajo nivel para análisis; el punto de conexión es
+// EjecutarParaEjecucion). Es la referencia ejecutable del prototipo, no la
+// ruta por defecto del motor. Con memoria nil, todo acceso LDR/STR es
+// frontera no-soportada sin tocar el estado de esa instrucción.
+func EjecutarIR(regs *core.Registros, memoria core.Memoria32, bloques map[ClaveBloque]*Bloque, entrada ClaveBloque, maxInstrs int) Frontera {
 	entrada.Dir &^= 1
 	clave := entrada
 	fr := Frontera{}
@@ -718,6 +779,10 @@ func EjecutarIR(regs *core.Registros, bloques map[ClaveBloque]*Bloque, entrada C
 			switch ins.Op {
 			case IROpMov, IROpAdd, IROpSub, IROpCmp:
 				ejecutarDatosIR(regs, ins)
+			case IROpLDR, IROpSTR:
+				if mensaje, pararMem := ejecutarMemoriaIR(regs, memoria, ins); pararMem {
+					return parar(FronteraNoSoportada, ins.PC, ins.Thumb, mensaje)
+				}
 			case IROpB:
 				dest := destinoDe(ins)
 				siguiente = &dest
@@ -772,6 +837,79 @@ func proximoPC(blk *Bloque, clave ClaveBloque) uint32 {
 		return (ult.PC + ult.Tamano) &^ 1
 	}
 	return clave.Dir
+}
+
+// ejecutarMemoriaIR aplica un LDR/STR de un registro con la semántica de
+// direccionamiento del intérprete (cpu/interprete.go ejecutarMemoria):
+// base con PC de operando (literal Thumb alineado a palabra si Rn=15 sin
+// offset por registro), offset inmediato con signo o por registro
+// (desplazado solo si la instrucción ocupa 4 bytes; el signo va en
+// Desplazamiento como multiplicador ±1), acceso en la dirección efectiva
+// (la base original si es post-indexado) y writeback posterior salvo Rn=15.
+// Devuelve (mensaje, true) para parar ANTES de la instrucción sin tocarla
+// (memoria nil o acceso fuera de rango): divergencia deliberada frente al
+// intérprete, que en error avanza el PC; aquí la frontera es precisa.
+func ejecutarMemoriaIR(regs *core.Registros, memoria core.Memoria32, ins InstrIR) (string, bool) {
+	if memoria == nil {
+		return "LDR/STR sin memoria en el ejecutor IR", true
+	}
+	ancho := ins.Ancho
+	if ancho == 0 {
+		ancho = 4
+	}
+	base := leerRegistroIR(regs, ins, ins.Rn)
+	if ins.Thumb && ins.Rn == 15 && !ins.OffsetRegistro {
+		base &^= 3
+	}
+	desplazamiento := ins.Desplazamiento
+	if ins.OffsetRegistro {
+		valor := regs.R[ins.Rm&(15)]
+		if ins.Tamano == 4 {
+			valor, _ = desplazarIR(valor, ins.Turno, ins.Inmediato, 0)
+		}
+		desplazamiento = int32(valor) * ins.Desplazamiento
+	}
+	direccion := uint32(int32(base) + desplazamiento)
+	if ins.PostIndexado {
+		direccion = base
+	}
+	tam := memoria.Tamano()
+	if direccion > tam || uint32(ancho) > tam-direccion {
+		return fmt.Sprintf("acceso de memoria fuera de rango en 0x%X (ancho %d)", direccion, ancho), true
+	}
+	switch ins.Op {
+	case IROpLDR:
+		var valor uint32
+		switch ancho {
+		case 1:
+			valor = uint32(memoria.Leer8(direccion))
+		case 2:
+			valor = uint32(memoria.Leer16(direccion))
+		default:
+			valor = memoria.Leer32(direccion)
+		}
+		if ins.ConSigno {
+			if ancho == 1 {
+				valor = uint32(int32(int8(uint8(valor))))
+			} else if ancho == 2 {
+				valor = uint32(int32(int16(uint16(valor))))
+			}
+		}
+		regs.R[ins.Rd] = valor
+	case IROpSTR:
+		switch ancho {
+		case 1:
+			memoria.Escribir8(direccion, uint8(regs.R[ins.Rd]))
+		case 2:
+			memoria.Escribir16(direccion, uint16(regs.R[ins.Rd]))
+		default:
+			memoria.Escribir32(direccion, regs.R[ins.Rd])
+		}
+	}
+	if ins.EscribirBase && ins.Rn != 15 {
+		regs.R[ins.Rn] = uint32(int32(base) + desplazamiento)
+	}
+	return "", false
 }
 
 // leerRegistroIR lee un registro con la semántica de PC+8 (A32) / PC+4 (Thumb).

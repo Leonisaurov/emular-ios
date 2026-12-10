@@ -1,0 +1,221 @@
+package maquina
+
+// Piezas comunes del prototipo C2 (sin syscall/js): escena propia
+// reproducible, textura determinista, comparativa software↔GPU y la
+// superficie mínima exportada para que el arnés js/wasm (cmd/c2escena)
+// seleccione backend sin tocar dyld.go ni EstadoHLE desde fuera. El
+// backend software sigue siendo el defecto en las rutas del producto:
+// estas funciones solo se usan si el llamador pide otro backend.
+//
+// Recuerdo del contrato síncrono (C1): el backend WebGL2 recibe
+// InstantaneaGL con DatosTextura compartiendo array con EstadoHLE; por
+// eso copia/subir la textura en su envío explícito (ver
+// gl_backend_webgl.go) en vez de asumir que la instantánea es suya.
+
+// TrianguloC2 es una primitiva de la escena propia de C2: vértices NDC
+// (con UV si Texturizado) y color plano para la ruta sin textura.
+type TrianguloC2 struct {
+	A, B, C     VerticeGL
+	Texturizado bool
+	Color       [4]uint8
+}
+
+var paletaC2 = [][4]uint8{
+	{220, 60, 60, 255},
+	{60, 200, 120, 255},
+	{80, 120, 230, 255},
+	{240, 200, 80, 255},
+	{200, 120, 230, 255},
+	{120, 220, 220, 255},
+	{250, 250, 250, 255},
+	{90, 90, 90, 255},
+}
+
+// EscenaC2 genera una escena determinista de `total` triángulos NDC:
+// primero un triángulo plano grande y un cuad texturizado central, y
+// el resto triángulos pequeños con posiciones/colores derivados de un
+// xorshift fijo (sin aleatoriedad de tiempo ni del proceso). Cada tres
+// triángulos del relleno es texturizado con UV (0,0),(1,0),(0.5,1).
+// Mismo `total` ⇒ misma escena, byte a byte, en cualquier backend.
+func EscenaC2(total int) []TrianguloC2 {
+	if total < 3 {
+		total = 3
+	}
+	escena := make([]TrianguloC2, 0, total)
+	escena = append(escena, TrianguloC2{
+		A:     VerticeGL{X: -1, Y: -1, Z: 0, W: 1},
+		B:     VerticeGL{X: 1, Y: -1, Z: 0, W: 1},
+		C:     VerticeGL{X: 0, Y: 1, Z: 0, W: 1},
+		Color: [4]uint8{32, 96, 160, 255},
+	})
+	bl := VerticeGL{X: -0.45, Y: -0.45, Z: 0, W: 1, U: 0, V: 0}
+	br := VerticeGL{X: 0.45, Y: -0.45, Z: 0, W: 1, U: 1, V: 0}
+	tr := VerticeGL{X: 0.45, Y: 0.45, Z: 0, W: 1, U: 1, V: 1}
+	tl := VerticeGL{X: -0.45, Y: 0.45, Z: 0, W: 1, U: 0, V: 1}
+	escena = append(escena,
+		TrianguloC2{A: bl, B: br, C: tr, Texturizado: true},
+		TrianguloC2{A: bl, B: tr, C: tl, Texturizado: true})
+	semilla := uint32(2166136261)
+	siguiente := func() float32 {
+		semilla ^= semilla << 13
+		semilla ^= semilla >> 17
+		semilla ^= semilla << 5
+		return float32(semilla%10000) / 10000
+	}
+	for i := 3; len(escena) < total; i++ {
+		cx := -0.95 + 1.9*siguiente()
+		cy := -0.95 + 1.9*siguiente()
+		s := 0.03 + 0.05*siguiente()
+		tri := TrianguloC2{
+			A:     VerticeGL{X: cx - s, Y: cy - s, Z: 0, W: 1},
+			B:     VerticeGL{X: cx + s, Y: cy - s*0.6, Z: 0, W: 1},
+			C:     VerticeGL{X: cx - s*0.3, Y: cy + s, Z: 0, W: 1},
+			Color: paletaC2[i%len(paletaC2)],
+		}
+		if i%3 == 0 {
+			tri.Texturizado = true
+			tri.A.U, tri.A.V = 0, 0
+			tri.B.U, tri.B.V = 1, 0
+			tri.C.U, tri.C.V = 0.5, 1
+		}
+		escena = append(escena, tri)
+	}
+	return escena
+}
+
+// TexturaC2 devuelve la textura determinista 8x8 RGBA de la escena
+// (patrón por fórmula, alfa 255). Es la textura que el backend WebGL2
+// copia/subirá en su envío y que el software muestrea desde el mapa.
+func TexturaC2() (datos []byte, ancho, alto uint32) {
+	ancho, alto = 8, 8
+	datos = make([]byte, int(ancho*alto*4))
+	for y := uint32(0); y < alto; y++ {
+		for x := uint32(0); x < ancho; x++ {
+			i := int((y*ancho + x) * 4)
+			datos[i+0] = uint8((x*32 + y*16) % 256)
+			datos[i+1] = uint8((x*16 + y*32 + 80) % 256)
+			datos[i+2] = uint8((x*48 + y*48 + 160) % 256)
+			datos[i+3] = 255
+		}
+	}
+	return datos, ancho, alto
+}
+
+// ComparativaC2 resume el parecido entre dos tramas RGBA del mismo
+// tamaño. La tolerancia se aplica a la diferencia máxima por canal de
+// cada píxel: justificada porque el raster de GPU (SwiftShader o GPU
+// real) y el baricéntrico entero del software pueden discrepar en
+// píxeles de borde y en el último bit del filtrado bilineal, mientras
+// que el interior debe coincidir dentro de pocos niveles.
+type ComparativaC2 struct {
+	Pixeles          int
+	Exactos          int // dif. máxima = 0 en los 4 canales
+	DentroTolerancia int // dif. máxima <= tolerancia (incluye exactos)
+	Discrepantes     int // dif. máxima > tolerancia
+	DiferenciaMedia  float64
+	DiferenciaMaxima int
+}
+
+// CompararTramasC2 compara `software` y `otra` píxel a píxel (RGBA,
+// mismo tamaño esperado; si difieren, se comparan hasta el menor).
+func CompararTramasC2(software, otra []byte, tolerancia int) ComparativaC2 {
+	n := len(software)
+	if len(otra) < n {
+		n = len(otra)
+	}
+	npix := n / 4
+	r := ComparativaC2{Pixeles: npix}
+	suma := 0
+	for p := 0; p < npix; p++ {
+		maximo := 0
+		for c := 0; c < 4; c++ {
+			a := int(software[p*4+c])
+			b := int(otra[p*4+c])
+			d := a - b
+			if d < 0 {
+				d = -d
+			}
+			suma += d
+			if d > maximo {
+				maximo = d
+			}
+		}
+		if maximo == 0 {
+			r.Exactos++
+		}
+		if maximo <= tolerancia {
+			r.DentroTolerancia++
+		} else {
+			r.Discrepantes++
+		}
+		if maximo > r.DiferenciaMaxima {
+			r.DiferenciaMaxima = maximo
+		}
+	}
+	if npix > 0 {
+		r.DiferenciaMedia = float64(suma) / float64(npix*4)
+	}
+	return r
+}
+
+// Porcentaje devuelve n como % de Pixeles (0 si no hay píxeles).
+func (r ComparativaC2) Porcentaje(n int) float64 {
+	if r.Pixeles == 0 {
+		return 0
+	}
+	return 100 * float64(n) / float64(r.Pixeles)
+}
+
+// VoltearVerticalC2 invierte el orden de filas de una trama RGBA. El
+// readback de WebGL devuelve filas de abajo arriba y el framebuffer del
+// software guarda la fila 0 arriba (pixNDC crece con Y y la UI lo
+// presenta así): tras voltear, ambos se comparan en la misma orientación.
+func VoltearVerticalC2(src []byte, ancho, alto int) []byte {
+	dst := make([]byte, len(src))
+	fila := ancho * 4
+	for y := 0; y < alto; y++ {
+		copy(dst[y*fila:(y+1)*fila], src[(alto-1-y)*fila:(alto-y)*fila])
+	}
+	return dst
+}
+
+// --- Superficie de selección para el arnés C2 ---
+//
+// Estas tres funciones son el punto de selección del prototipo: el
+// producto sigue usando el backend software por defecto
+// (nuevoBackendGL) y dyld.go no cambia. Un backend acelerado se crea
+// con NuevoBackendWebGL2 (solo js/wasm) y se le entregan primitivas por
+// la interfaz BackendGL, igual que aquí se crea el software.
+
+// NuevoBackendSoftware devuelve el rasterizador software ligado a e.
+func NuevoBackendSoftware(e *EstadoHLE) BackendGL {
+	return &BackendSoftware{e: e}
+}
+
+// NuevoEstadoBackend crea un EstadoHLE para renderizar con un backend
+// en un lienzo ancho×alto: perfil de dispositivo a ese tamaño,
+// framebuffer recortado a exactamente ancho*alto*4 y color de limpieza
+// fijo, ya limpio.
+func NuevoEstadoBackend(ancho, alto int) *EstadoHLE {
+	e := nuevoEstadoHLE()
+	e.ConfigurarPantalla(uint32(ancho), uint32(alto))
+	if len(e.Framebuffer) > ancho*alto*4 {
+		e.Framebuffer = e.Framebuffer[:ancho*alto*4]
+	}
+	e.ColorLimpio = [4]uint8{12, 16, 24, 255}
+	e.glClear(0x4000)
+	return &e
+}
+
+// LimpiarBackend limpia el framebuffer del estado con su ColorLimpio
+// (equivalente por cuadro a la llamada de limpieza del backend WebGL
+// en las mediciones de C2).
+func (e *EstadoHLE) LimpiarBackend() {
+	e.glClear(0x4000)
+}
+
+// InstantaneaBackend captura la instantánea contractual vigente
+// (escalares por valor; DatosTextura aliasing —ver InstantaneaGL—).
+func (e *EstadoHLE) InstantaneaBackend() InstantaneaGL {
+	return e.instantaneaGL()
+}

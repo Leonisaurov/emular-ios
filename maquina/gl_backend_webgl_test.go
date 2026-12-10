@@ -1,0 +1,96 @@
+package maquina
+
+import "testing"
+
+// TestEscenaC2Reproducible: la escena es determinista y mezcla rutas.
+func TestEscenaC2Reproducible(t *testing.T) {
+	a := EscenaC2(300)
+	b := EscenaC2(300)
+	if len(a) != 300 || len(b) != 300 {
+		t.Fatalf("longitud = %d/%d, esperada 300", len(a), len(b))
+	}
+	planos, texturizados := 0, 0
+	for i := range a {
+		if a[i] != b[i] {
+			t.Fatalf("triángulo %d no reproducible: %+v frente a %+v", i, a[i], b[i])
+		}
+		if a[i].Texturizado {
+			texturizados++
+		} else {
+			planos++
+		}
+	}
+	if planos == 0 || texturizados == 0 {
+		t.Fatalf("escena sin ambas rutas: planos=%d texturizados=%d", planos, texturizados)
+	}
+	// Primer triángulo: el grande plano de fondo.
+	if a[0].Texturizado || a[0].A.X != -1 || a[0].C.Y != 1 {
+		t.Fatalf("triángulo base inesperado: %+v", a[0])
+	}
+}
+
+// TestTexturaC2 determinista 8x8.
+func TestTexturaC2(t *testing.T) {
+	datos, ancho, alto := TexturaC2()
+	if ancho != 8 || alto != 8 || len(datos) != 8*8*4 {
+		t.Fatalf("textura %dx%d (%d bytes)", ancho, alto, len(datos))
+	}
+	if datos[0] != 0 || datos[1] != 80 || datos[2] != 160 || datos[3] != 255 {
+		t.Fatalf("primer texel = %v, esperado [0 80 160 255]", datos[:4])
+	}
+}
+
+// TestCompararTramasC2 con valores conocidos: un píxel exacto y otro a
+// distancia 8 en un canal.
+func TestCompararTramasC2(t *testing.T) {
+	a := []byte{10, 20, 30, 255, 100, 100, 100, 255}
+	b := []byte{10, 20, 30, 255, 108, 100, 100, 255}
+	r := CompararTramasC2(a, b, 8)
+	if r.Pixeles != 2 || r.Exactos != 1 || r.DentroTolerancia != 2 || r.Discrepantes != 0 {
+		t.Fatalf("comparativa tol=8: %+v", r)
+	}
+	if r.DiferenciaMaxima != 8 || r.DiferenciaMedia != 1 {
+		t.Fatalf("diferencias: max=%d media=%v, esperadas 8 y 1", r.DiferenciaMaxima, r.DiferenciaMedia)
+	}
+	r4 := CompararTramasC2(a, b, 4)
+	if r4.Discrepantes != 1 || r4.Porcentaje(r4.Discrepantes) != 50 {
+		t.Fatalf("comparativa tol=4: %+v (%v%%)", r4, r4.Porcentaje(r4.Discrepantes))
+	}
+}
+
+// TestVoltearVerticalC2 invierte el orden de filas.
+func TestVoltearVerticalC2(t *testing.T) {
+	src := []byte{1, 1, 1, 255, 2, 2, 2, 255, 3, 3, 3, 255, 4, 4, 4, 255}
+	dst := VoltearVerticalC2(src, 2, 2)
+	esperado := []byte{3, 3, 3, 255, 4, 4, 4, 255, 1, 1, 1, 255, 2, 2, 2, 255}
+	for i := range esperado {
+		if dst[i] != esperado[i] {
+			t.Fatalf("volteo: %v, esperado %v", dst, esperado)
+		}
+	}
+}
+
+// TestNuevoEstadoBackend: lienzo exacto, limpio y repetible.
+func TestNuevoEstadoBackend(t *testing.T) {
+	e := NuevoEstadoBackend(16, 8)
+	if len(e.Framebuffer) != 16*8*4 {
+		t.Fatalf("framebuffer = %d bytes, esperados %d", len(e.Framebuffer), 16*8*4)
+	}
+	for i := 0; i < 4; i++ {
+		if e.Framebuffer[i] != e.ColorLimpio[i] {
+			t.Fatalf("no limpio: %v frente a %v", e.Framebuffer[:4], e.ColorLimpio)
+		}
+	}
+	if len(e.Profundidad) != 16*8 {
+		t.Fatalf("profundidad = %d, esperada %d", len(e.Profundidad), 16*8)
+	}
+	e.Framebuffer[0] = 99
+	e.LimpiarBackend()
+	if e.Framebuffer[0] != e.ColorLimpio[0] {
+		t.Fatalf("LimpiarBackend no restauró el color de limpieza")
+	}
+	inst := e.InstantaneaBackend()
+	if inst.Ancho != 16 || inst.Alto != 8 {
+		t.Fatalf("instantánea = %dx%d", inst.Ancho, inst.Alto)
+	}
+}

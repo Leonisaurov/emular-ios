@@ -21,6 +21,23 @@ import (
 // y las escritas por la app en la sesión; los valores sembrados por el
 // HLE (dificultad, etc.) no se vuelcan.
 //
+// Semántica de errores (B3, ningún fallo se traga en silencio: el último
+// queda en EstadoHLE.ErrorSandbox y se emite como evento Diag):
+//   - Fichero corrupto (JSON inválido o formato != 1): NO se da por bueno
+//     un mapa vacío. El original se renombra a `<AppID>.json.corrupto`
+//     (primer sufijo libre: .corrupto, .corrupto-1, ...), se registra el
+//     error y la sesión continúa con las preferencias vacías; la
+//     siguiente escritura crea un fichero nuevo sin tocar la copia.
+//   - Error de lectura distinto de "no existe", o de escritura/rename:
+//     se registra en ErrorSandbox y el valor queda en memoria para la
+//     sesión (en js/wasm todo read/write falla así, sin romper nada).
+//
+// Durabilidad: NO hay fsync (ni del fichero temporal antes del rename ni
+// del directorio después). La atomicidad es sólo frente a lectores
+// concurrentes del rename; una pérdida de energía puede perder la
+// última escritura o dejar el .tmp huérfano. Declarado a propósito en
+// B3; endurecerlo es trabajo futuro si el host lo necesita.
+//
 // Aislamiento: la app no elige ninguna ruta. La raíz la pone el host; el
 // AppID lo pone el host desde el manifiesto del bundle (o, si no lo pone,
 // se deriva del delegate ya iniciado) y se sanea antes de construir la
@@ -94,11 +111,25 @@ func (e *EstadoHLE) rutaPrefsSandbox() string {
 	return filepath.Join(raiz, id, "Library", "Preferences", id+".json")
 }
 
+// registrarErrorSandbox guarda el último fallo de E/S del sandbox con su
+// operación, para que el host lo vea (campo ErrorSandbox).
+func (e *EstadoHLE) registrarErrorSandbox(operacion string, err error) {
+	e.ErrorSandbox = operacion + ": " + err.Error()
+}
+
+// registrarErrorSandboxSiNuevo emite un evento Diag cuando el acceso a
+// NSUserDefaults acaba de producir un ErrorSandbox distinto del previo.
+func (m *Maquina) registrarErrorSandboxSiNuevo(previo string) {
+	if m.HLE.ErrorSandbox != "" && m.HLE.ErrorSandbox != previo {
+		m.Diag.Evento("sandbox", m.HLE.ErrorSandbox)
+	}
+}
+
 // cargarDefaultsSandbox fusiona el fichero persistido sobre Defaults (lo
 // persistido gana a lo sembrado, como en iOS). Si aún no hay raíz o
 // identidad resolubles no marca cargado y se reintenta en el siguiente
-// acceso. Un fichero ausente o corrupto equivale a "sin preferencias".
-// En js/wasm la lectura falla y queda el comportamiento en memoria.
+// acceso. Corrupto: se respalda y se sigue con mapa vacío (ver cabecera).
+// En js/wasm la lectura falla, se registra y queda la memoria.
 func (e *EstadoHLE) cargarDefaultsSandbox() {
 	if e.defaultsSandboxCargado {
 		return
@@ -111,10 +142,22 @@ func (e *EstadoHLE) cargarDefaultsSandbox() {
 	e.defaultsEnDisco = make(map[string]uint32)
 	datos, err := os.ReadFile(ruta)
 	if err != nil {
+		if !os.IsNotExist(err) {
+			e.registrarErrorSandbox("leer prefs", err)
+		}
 		return
 	}
 	var archivo archivoDefaults
-	if json.Unmarshal(datos, &archivo) != nil || archivo.Formato != 1 {
+	if err := json.Unmarshal(datos, &archivo); err != nil || archivo.Formato != 1 {
+		motivo := "formato no soportado"
+		if err != nil {
+			motivo = err.Error()
+		}
+		respaldo := e.resguardarCorrupto(ruta)
+		e.ErrorSandbox = "prefs corruptas: " + motivo
+		if respaldo != "" {
+			e.ErrorSandbox += "; copia en " + respaldo
+		}
 		return
 	}
 	if e.Defaults == nil {
@@ -126,32 +169,77 @@ func (e *EstadoHLE) cargarDefaultsSandbox() {
 	}
 }
 
+// resguardarCorrupto renombra el fichero corrupto a la primera ruta de
+// respaldo libre (<ruta>.corrupto, .corrupto-1, ...) sin sobrescribir
+// respaldos anteriores. Devuelve la ruta usada o "" si no se pudo.
+func (e *EstadoHLE) resguardarCorrupto(ruta string) string {
+	for i := 0; i < 100; i++ {
+		candidato := ruta + ".corrupto"
+		if i > 0 {
+			candidato += "-" + itoa(i)
+		}
+		if _, err := os.Stat(candidato); os.IsNotExist(err) {
+			if err := os.Rename(ruta, candidato); err != nil {
+				e.registrarErrorSandbox("respaldar prefs corruptas", err)
+				return ""
+			}
+			return candidato
+		} else if err != nil {
+			e.registrarErrorSandbox("comprobar respaldo", err)
+			return ""
+		}
+	}
+	e.ErrorSandbox = "respaldar prefs corruptas: sin hueco en 100 intentos"
+	return ""
+}
+
+func itoa(i int) string {
+	if i == 0 {
+		return "0"
+	}
+	var d []byte
+	for i > 0 {
+		d = append([]byte{byte('0' + i%10)}, d...)
+		i /= 10
+	}
+	return string(d)
+}
+
 // persistirDefaultsSandbox escribe el subconjunto en disco de forma
-// atómica. Sin sandbox resuelto es un no-op. Los errores (p. ej. js/wasm)
-// se ignoran: el valor ya quedó en memoria para esta sesión.
-func (e *EstadoHLE) persistirDefaultsSandbox() {
+// atómica (tmp + rename, SIN fsync: ver cabecera). Sin sandbox resuelto
+// es un no-op nil. Todo error se registra en ErrorSandbox y se devuelve.
+func (e *EstadoHLE) persistirDefaultsSandbox() error {
 	ruta := e.rutaPrefsSandbox()
 	if ruta == "" || e.defaultsEnDisco == nil {
-		return
+		return nil
 	}
 	datos, err := json.Marshal(archivoDefaults{Formato: 1, Valores: e.defaultsEnDisco})
 	if err != nil {
-		return
+		e.registrarErrorSandbox("serializar prefs", err)
+		return err
 	}
 	dir := filepath.Dir(ruta)
-	if os.MkdirAll(dir, 0o700) != nil {
-		return
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		e.registrarErrorSandbox("crear dir prefs", err)
+		return err
 	}
 	tmp := ruta + ".tmp"
-	if os.WriteFile(tmp, datos, 0o600) != nil {
-		return
+	if err := os.WriteFile(tmp, datos, 0o600); err != nil {
+		e.registrarErrorSandbox("escribir tmp", err)
+		return err
 	}
-	_ = os.Rename(tmp, ruta)
+	if err := os.Rename(tmp, ruta); err != nil {
+		e.registrarErrorSandbox("renombrar tmp", err)
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 // guardarDefaultsSandbox carga (si falta), aplica la escritura al
 // subconjunto persistido y lo guarda ya, para que un reinicio inmediato
-// de la máquina lo vea.
+// de la máquina lo vea. Si el guardado falla, el error queda registrado
+// en ErrorSandbox (persistirDefaultsSandbox ya lo anotó).
 func (e *EstadoHLE) guardarDefaultsSandbox(clave string, valor uint32) {
 	e.cargarDefaultsSandbox()
 	if e.defaultsEnDisco == nil {

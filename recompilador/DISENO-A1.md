@@ -208,14 +208,21 @@ LDRD/STRD (A12) y coprocesador como no-op (A12: el intérprete solo emite
 diagnóstico; la IR no emite el evento, divergencia solo observable ahí).
 Todo lo demás (VFP/NEON…): `IROpNoSoportada` (descubierto, no ejecutado).
 
-Salvedad BLX-reg (A11): la IR replica el estado arquitectónico observable
-(LR enlazado, PC y modo por el bit 0), pero **no** la contabilidad interna
-del intérprete tras un BLX (`PorBLX`, `PilaLR`, `LRPrevio`, `LRBase` en
-`cpu/interprete.go` caso BLX por registro), que el HLE usa para resolver
-el SVC siguiente a una entrada BLX. Antes de enchufar, el punto de
-conexión debe sincronizar esos campos o evitar bloques con BLX-reg
-seguido de SVC; los diferenciales A11 comparan estado de registros/modo,
-que es lo observable sin esa contabilidad.
+Garantía BLX-reg (A17, vía b ejecutada): la IR replica el estado
+arquitectónico observable de BLX-reg (LR enlazado, PC y modo por el bit
+0), pero **no** la contabilidad interna del intérprete tras un BLX
+(`PorBLX`, `PilaLR`, `LRPrevio`, `LRBase` en `cpu/interprete.go`), que el
+HLE usa para resolver el SVC siguiente a una entrada BLX. Por diseño, el
+punto de conexión (`DescubrirParaEjecucion`/`EjecutarParaEjecucion`)
+**rechaza toda ventana que contenga BLX por registro y SVC a la vez**
+(error antes de ejecutar nada; fallback íntegro al intérprete, cuya
+contabilidad sí gobierna ese SVC). Se eligió evitar frente a sincronizar
+porque la IR para en toda frontera SVC de todos modos: replicar
+`PorBLX`/`PilaLR` en el ejecutor solo serviría para el instante de la
+parada, y el coste de hacerlo mal (LR del llamador corrompido en el SVC)
+supera al del rechazo. `EjecutarIR` de bajo nivel sigue ejecutando
+BLX-reg sin SVC (diferenciales A11); el emisor WASM sigue errorando
+BL/BLX sin cambios.
 
 Estado tras A6 (misma ventana determinista de 10M, predicado propio,
 topes del instrumento como en §1; desglose `NOSOPORTADAS_POR_OP` en la

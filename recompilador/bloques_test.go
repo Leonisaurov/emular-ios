@@ -2566,6 +2566,74 @@ func TestBloquesTbhDesalineadoYFueraDeRango(t *testing.T) {
 	})
 }
 
+// TestConexionBlxSvcVentana fija la garantía (b) de A17: una ventana con
+// BLX por registro Y SVC nunca se ejecuta en IR desde el punto de
+// conexión (error en ambos wrappers, registros intactos); cada op por
+// separado sí puede ejecutarse por esa vía.
+func TestConexionBlxSvcVentana(t *testing.T) {
+	// cbz r0,+2 -> blx; svc #5; bx; blx r1; bx
+	medias := []uint16{0xB109, 0xDF05, 0x4770, 0x4788, 0x4770}
+	memoria := core.NuevaMemoriaPlana(0x200, nil)
+	for i, m := range medias {
+		memoria.Escribir16(uint32(i*2), m)
+	}
+	entrada := ClaveBloque{Dir: 0, Thumb: true}
+	if bloques, err := DescubrirParaEjecucion(memoria, entrada, 4096, 4096); err == nil || bloques != nil ||
+		!strings.Contains(err.Error(), "BLX por registro y SVC") {
+		t.Fatalf("DescubrirParaEjecucion: bloques=%v err=%v, esperado rechazo BLX+SVC", bloques, err)
+	}
+	// El descubrimiento de bajo nivel sí funciona (es el análisis), pero el
+	// ejecutor de conexión debe negarse sin tocar los registros.
+	bloques, err := DescubrirBloques(memoria, entrada, 4096)
+	if err != nil {
+		t.Fatalf("DescubrirBloques (bajo nivel): %v", err)
+	}
+	reg := &core.Registros{R: [16]uint32{1: 0x101, 14: 0x1001}, CPSR: cpu.FlagC}
+	antes := *reg
+	if _, err := EjecutarParaEjecucion(reg, memoria, bloques, entrada, 100); err == nil ||
+		!strings.Contains(err.Error(), "BLX por registro y SVC") {
+		t.Fatalf("EjecutarParaEjecucion err=%v, esperado rechazo BLX+SVC", err)
+	}
+	if reg.R != antes.R || reg.CPSR != antes.CPSR {
+		t.Fatalf("registros tocados pese al rechazo: %+v", reg)
+	}
+
+	t.Run("BLX sin SVC ejecuta por conexion", func(t *testing.T) {
+		mem := core.NuevaMemoriaPlana(0x400, nil)
+		mem.Escribir16(0, 0x4788)     // blx r1
+		mem.Escribir16(2, 0x2007)     // movs r0,#7 (caída)
+		mem.Escribir16(4, 0x4770)     // bx lr
+		mem.Escribir16(0x100, 0x2005) // destino: movs r0,#5
+		mem.Escribir16(0x102, 0x4770) // bx lr
+		fusionados := fusionarBloques(t, mem, entrada, ClaveBloque{Dir: 2, Thumb: true}, ClaveBloque{Dir: 0x100, Thumb: true})
+		reg := &core.Registros{R: [16]uint32{1: 0x101}}
+		fr, err := EjecutarParaEjecucion(reg, mem, fusionados, entrada, 3)
+		if err != nil {
+			t.Fatalf("EjecutarParaEjecucion BLX sin SVC: %v", err)
+		}
+		if fr.Motivo != FronteraLimite || fr.PC != 2 || reg.R[0] != 5 {
+			t.Fatalf("fr=%+v r0=0x%X, esperado límite en la caída con r0=5", fr, reg.R[0])
+		}
+	})
+	t.Run("SVC sin BLX ejecuta por conexion", func(t *testing.T) {
+		mem := core.NuevaMemoriaPlana(0x200, nil)
+		mem.Escribir16(0, 0xDF05) // svc #5
+		mem.Escribir16(2, 0x4770) // bx lr
+		bloques, err := DescubrirParaEjecucion(mem, entrada, 4096, 4096)
+		if err != nil {
+			t.Fatalf("DescubrirParaEjecucion SVC solo: %v", err)
+		}
+		reg := &core.Registros{}
+		fr, err := EjecutarParaEjecucion(reg, mem, bloques, entrada, 100)
+		if err != nil {
+			t.Fatalf("EjecutarParaEjecucion SVC solo: %v", err)
+		}
+		if fr.Motivo != FronteraSVC || fr.Servicio != 5 || fr.PC != 0 {
+			t.Fatalf("fr=%+v, esperado frontera SVC#5 en 0", fr)
+		}
+	})
+}
+
 func clavesDe(bloques map[ClaveBloque]*Bloque) []ClaveBloque {
 	out := make([]ClaveBloque, 0, len(bloques))
 	for k := range bloques {

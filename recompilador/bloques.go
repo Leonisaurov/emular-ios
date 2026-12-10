@@ -704,11 +704,39 @@ func DescubrirBloques(memoria core.Memoria32, entrada ClaveBloque, maxBloques in
 	return DescubrirBloquesConLimites(memoria, entrada, maxBloques, MaxInstrsPorBloqueDefecto)
 }
 
+// ventanaBlxSVCContiene busca BLX por registro y SVC en el conjunto de
+// bloques dado (ventana de ejecución completa del punto de conexión).
+func ventanaBlxSVCContiene(bloques map[ClaveBloque]*Bloque) (hayBlxReg, haySVC bool) {
+	for _, blk := range bloques {
+		if blk == nil {
+			continue
+		}
+		for _, ins := range blk.Instrs {
+			switch ins.Op {
+			case IROpBlxReg:
+				hayBlxReg = true
+			case IROpSVC:
+				haySVC = true
+			}
+		}
+	}
+	return hayBlxReg, haySVC
+}
+
+// errorVentanaBlxSVC es el rechazo de la vía (b) de A17: con BLX-reg y SVC
+// en la misma ventana, la IR nunca se ejecuta (fallback íntegro al
+// intérprete, cuya contabilidad PorBLX/PilaLR sí gobierna el SVC).
+func errorVentanaBlxSVC() error {
+	return fmt.Errorf("punto de conexión: ventana con BLX por registro y SVC: fallback al intérprete (contabilidad BLX no replicada en la IR)")
+}
+
 // DescubrirParaEjecucion es el punto de conexión futuro con un ejecutor
 // (condición no bloqueante (2) de la re-crítica A1, exigible antes de
 // enchufar el prototipo): exige cotas positivas y falla sin ellas, para que
 // ningún llamador descubra sin acotar el coste en caliente. maxBloques<=0 o
-// maxInstrsPorBloque<=0 son error, no «sin límite».
+// maxInstrsPorBloque<=0 son error, no «sin límite». Además (A17, vía b):
+// si el conjunto descubierto contiene BLX por registro y SVC, falla antes
+// de entregar bloques ejecutables.
 func DescubrirParaEjecucion(memoria core.Memoria32, entrada ClaveBloque, maxBloques int, maxInstrsPorBloque int) (map[ClaveBloque]*Bloque, error) {
 	if maxBloques <= 0 {
 		return nil, fmt.Errorf("punto de conexión: maxBloques debe ser >0 (recibido %d)", maxBloques)
@@ -716,7 +744,14 @@ func DescubrirParaEjecucion(memoria core.Memoria32, entrada ClaveBloque, maxBloq
 	if maxInstrsPorBloque <= 0 {
 		return nil, fmt.Errorf("punto de conexión: maxInstrsPorBloque debe ser >0 (recibido %d)", maxInstrsPorBloque)
 	}
-	return DescubrirBloquesConLimites(memoria, entrada, maxBloques, maxInstrsPorBloque)
+	bloques, err := DescubrirBloquesConLimites(memoria, entrada, maxBloques, maxInstrsPorBloque)
+	if err != nil {
+		return nil, err
+	}
+	if hayBlx, haySVC := ventanaBlxSVCContiene(bloques); hayBlx && haySVC {
+		return nil, errorVentanaBlxSVC()
+	}
+	return bloques, nil
 }
 
 // DescubrirBloquesConLimites es DescubrirBloques con límites explícitos:
@@ -888,7 +923,9 @@ func desplazarIR(valor uint32, turno uint8, cantidad uint32, carryEntrada uint32
 
 // EjecutarParaEjecucion es el punto de conexión futuro para ejecutar: exige
 // memoria y presupuesto positivos (sin cota no hay punto de conexión) y
-// delega en EjecutarIR. Es la pareja de DescubrirParaEjecucion.
+// delega en EjecutarIR. Es la pareja de DescubrirParaEjecucion. Incluye la
+// misma garantía BLX+SVC (vía b): con ambas ops en el mapa recibido, falla
+// sin ejecutar nada en IR.
 func EjecutarParaEjecucion(regs *core.Registros, memoria core.Memoria32, bloques map[ClaveBloque]*Bloque, entrada ClaveBloque, maxInstrs int) (Frontera, error) {
 	if regs == nil {
 		return Frontera{}, fmt.Errorf("punto de conexión: registros nil")
@@ -901,6 +938,9 @@ func EjecutarParaEjecucion(regs *core.Registros, memoria core.Memoria32, bloques
 	}
 	if maxInstrs <= 0 {
 		return Frontera{}, fmt.Errorf("punto de conexión: maxInstrs debe ser >0 (recibido %d)", maxInstrs)
+	}
+	if hayBlx, haySVC := ventanaBlxSVCContiene(bloques); hayBlx && haySVC {
+		return Frontera{}, errorVentanaBlxSVC()
 	}
 	return EjecutarIR(regs, memoria, bloques, entrada, maxInstrs), nil
 }

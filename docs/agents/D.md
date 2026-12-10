@@ -1430,3 +1430,74 @@ de control ya conocido. Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -co
 → `ok nucleo/loader 0.005s` / `ok nucleo/maquina 0.035s` (2026-12-10,
 re-ejecución tras el retoque de la crítica). Sin
 cambios de código en D7 (solo este handoff).
+
+## Entrega D8-BARRIDO-CONTROL (2026-12-10) — tabla Δv medida; ráfagas sin permanencia en ventana
+
+Veredicto: **fracaso honesto — bloqueo de control clasificado con la tabla
+Δv** (sin transición en ninguna corrida). Sin defecto HLE (no se tocó
+código; entrega de D6 verificada en cada corrida). Sin inyección de estado:
+solo vector de aceleración por eventos, fijo o por fases
+(`IOS_ACEL_SECUENCIA`), trazas de lectura `BXT`. Logs en
+`~/Develop/.tmp/d8barrido/{sw-00,sw-20,sw-m20,sw-02,sw-0m2,sw-10,sw-01,burst1,burst2}.log`.
+
+Reproducibilidad (lección D7): **un solo binario para todas las corridas**,
+`/data/home/Develop/.tmp/d8barrido/ipaejecutar`,
+`sha256=3f5f2e75cc0ec5d3c379a28779f179563e40c15385b826aa12ffb5d04f2daadc`
+(compilado en D8 desde HEAD `749849a`). Entorno común de cada corrida:
+`env IOS_RELOJ=1 IOS_WELCOME=1 IOS_VFP_DOUBLE=1 IOS_ACEL_HLE=1
+IOS_BOLA_TRACE=<cadencia> tcr -c 3 -m 2G -H 1536M -s 1G -r 512M
+/data/home/Develop/.tmp/d8barrido/ipaejecutar
+/data/home/Develop/Emular/IOS/web/ipa-ref/manic2free.ipa <pasos>`,
+con `IOS_ACEL=<vector>` (barrido) o `IOS_ACEL_SECUENCIA=<fases>`
+(ráfagas) según la fila.
+
+### Tabla accel→Δv (vector constante, 16M pasos, Δv@14M frente a base con entrega (0,0); v@14M base = (165.50632,-1.3140253,-4.0199313))
+
+| Vector | loc@14M | Δv@14M vs base | Lectura |
+| --- | --- | --- | --- |
+| `(0,0)` (base) | (72.77548,-0.542,7.198) | — | referencia |
+| `(2,0)` | idéntica a base | (0,0,0) | accelX ≥0: inerte |
+| `(1,0)` | idéntica a base | (0,0,0) | ídem (cuantiza por signo/umbral) |
+| `(-2,0)` | (-13.084458,0.009,6.913) | (-273.93,+1.94,-1.23) | ≡ sin entrega (D4): frena/revierte vx |
+| `(0,2)` | (73.095436,19.867,7.163) | (+0.81,+53.10,-0.01) | accelY>0: sube vy |
+| `(0,1)` | idéntica a `(0,2)` | (+0.81,+53.10,-0.01) | magnitud inerte: solo signo |
+| `(0,-2)` | (72.883286,-20.765,7.219) | (+0.10,-53.01,-0.08) | accelY<0: baja vy |
+
+En las siete, loc@12M idéntica (`(3.0267284,-0.003236402,6.707876)`) y la
+pendiente aporta Δvx≈+128 por ventana de 12M→14M en todas menos `(-2,0)`.
+
+### Ráfagas diseñadas desde la tabla (30M pasos, traza 200k)
+
+- `burst1`: `(0,2)` → `(-2,0)`@14M. Dist. mín. 2D (calculada) a puerta 1:
+  17.99 @15M — loc **idéntica** a la de vector constante `(0,2)`: el freno
+  tardío no muerde antes del cruce. 0 muestras en la ventana ±12.
+- `burst2`: pulsos `(0,2)`/`(-2,0)` cada 2M (12M→24M). Dist. mín. 16.07
+  @14.4M, loc `(129.78062,31.721193,7.259374)` con vz ya +154.94 (rebote en
+  la malla de la puerta antes del centro); 0 muestras con loc distinta
+  dentro de ±12. El segundo cuerpo `rb=0x17F4950` @24.2M es respawn tras
+  caer (`loc=(18.786,-11.684,14.256) v=0`), no transición. Sin cambio de
+  nivel en ninguna corrida (`resultado=en-ejecucion`).
+
+### Clasificación y siguiente vía
+
+Bloqueo de control, no de entrega: la autoridad lateral existe
+(`accelY` ±53 de Δvy, solo signo) pero la velocidad de cruce la fija la
+pendiente (+128 vx/2M) y ningún freno probado la baja antes de la puerta
+(`accelX=-2` solo equivale a quitar la entrega). A esa velocidad la bola
+salta la ventana de transición ±12 entre muestras `loc` y rebota en la
+malla antes del centro. Siguiente vía concreta: **UI web con arrastre como
+entrada humana** (feedback visual para dosificar el cruce, la vía que sí
+jugó en mm3) o mm3 puerta 1 como objetivo ya conocido; en el arnés nativo
+haría falta un controlador que modere la velocidad *antes* del tramo final
+con la tabla Δv de arriba (fuera del alcance de esta entrega).
+
+### Propuesta COMPATIBILIDAD y gate
+
+Fila manic2free: Interactúa «✓ (D6) acelerómetro al delegado registrado;
+✗ meta no alcanzada (D7/D8): bloqueo de control —Δv por eje medido
+(accelY solo signo ±53, accelX≥0 inerte, freno −2x ≡ sin entrega);
+cruce de la ventana ±12 entre muestras a velocidad de pendiente—».
+Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
+→ `ok nucleo/loader 0.004s` / `ok nucleo/maquina 0.046s` (2026-12-10). Sin
+cambios de código en D8 (solo este handoff); mm3 no verificado por no tocar
+el HLE en esta tarea (así consta en el encargo).

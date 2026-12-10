@@ -14,3 +14,9 @@ cdp-profile/
 
 # IPA de referencia local (no se distribuye en el repositorio)
 web/ipa-ref/
+
+# Ningún otro IPA entra en git. Excepción: las demos propias que genera
+# cmd/genbin y que consumen los tests (maquina) y la UI web.
+*.ipa
+!testdata/bin/demo_dyld.ipa
+!web/bin/demo_dyld.ipa

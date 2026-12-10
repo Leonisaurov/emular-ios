@@ -2,14 +2,12 @@
 
 ## Estado actual
 
-- **Vigente 2026-12-14** (detalle y comandos en las entradas finales; el
-  histórico completo queda en las entradas).
-- **Actualizado 2026-12-15**: el thumb pad sí produce vector y mueve la bola
-  con toques reales (joystick: vela/turn). Mejor mínimo de distancia a la puerta
-  de level1: 92,06 (joystick), 109,7 (giro máximo), 111,7 (búsqueda adaptativa
-  de modos), 130,6 (frenado). Ninguna corrida cruzó la ventana conjunta ±12 ni
-  cambió `_currentlevel` sin escrituras de diagnóstico. Rasterizador: recorte
-  exacto del fragmento (~10 % medido A/B, trama canónica idéntica).
+- **Vigente 2026-12-10** (reloj de la máquina; detalle y comandos en las
+  entradas finales y en [`ESTADO.md`](ESTADO.md), actualizado el 2026-12-10).
+  Esta cabecera sustituye a las de 2026-12-14/15: el mínimo 92,06 era
+  contra la puerta 1; contra la puerta 2 el pad llegó a 9,35 y sostuvo ±12
+  durante >100M pasos, y el bloqueo restante es la guarda
+  `integerForKey:@"level1"` (ver bullet de 2026-12-09 más abajo).
 - **Objetivo vigente**: terminar el IPA objetivo `web/ipa-ref/mm3freeipad.ipa`
   sobre el emulador, con render legible y entrada jugable, sin inyectar estado
   que simule comportamiento.

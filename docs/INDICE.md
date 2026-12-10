@@ -1,17 +1,17 @@
 # Índice documental — Emular/IOS
 
 Documentos del proyecto. Se mantiene al día cuando se añade, renombra o cambia
-de estado un documento. Los recuentos de líneas de `docs/` se verificaron con
-`wc -l docs/*.md` el 2026-11-27.
+de estado un documento. Los recuentos de líneas se actualizan al tocar cada
+documento (última revisión: 2026-12-10).
 
 | Documento | Líneas | Propósito | Estado |
 | --- | --- | --- | --- |
 | [`../AGENTS.md`](../AGENTS.md) | — | Reglas de trabajo del directorio: decisiones vinculantes, fases, puerto fijo 8765, trabajo directo sin subagentes por límite de RAM, verificación y seguridad. | Marco vigente |
 | [`../README.md`](../README.md) | — | Carta del proyecto: visión, objetivos y no-objetivos, fases, criterios de «hecho», límites legales y glosario. | Marco vigente |
 | [`VISION.md`](VISION.md) | 105 | Visión, principios rectores, fases, criterios de terminación y glosario operativo. | Marco vigente (D1–D6 sincronizadas) |
-| [`DECISIONES.md`](DECISIONES.md) | 50 | Registro ID / decisión / estado / impacto / fecha de D1–D6. | **6 CONFIRMADA / 0 ABIERTA** |
-| [`INDICE.md`](INDICE.md) | 74 | Este índice documental. | Actualizado |
-| [`ESTADO.md`](ESTADO.md) | 121 | Estado ejecutivo: fases, auditorías, `make verificar-todo`, entregables y siguiente paso. | Actualizado |
+| [`DECISIONES.md`](DECISIONES.md) | 74 | Registro ID / decisión / estado / impacto / fecha de D1–D6 + reapertura autorizada. | D1/D3/D5/D6 **REABIERTA** paso a paso; D2 y D4 CONFIRMADA |
+| [`INDICE.md`](INDICE.md) | — | Este índice documental. | Actualizado 2026-12-10 |
+| [`ESTADO.md`](ESTADO.md) | 164 | Estado ejecutivo vigente: qué funciona, jugabilidad, rendimiento, D5, bloqueos, upstream y siguientes vías. | Actualizado 2026-12-10 (sustituye la foto de 2026-11-27) |
 | [`FASE3-FUNCIONAL.md`](FASE3-FUNCIONAL.md) | 233 | Motor ARMv7 real en `js/wasm`: capacidades, API `NucleoMotor`, 11 demos, Thumb-2 ampliado, trampolinas dyld/HLE, Mach-O/IPA y evidencia literal. | Fase 3 CERRADA |
 | [`LIMITES-D1-D6.md`](LIMITES-D1-D6.md) | — | Límites D1/D3/D5/D6 y codificaciones pendientes con comandos, salidas literales y condición de cierre. | Vigente |
 | [`VECTORES-A64.md`](VECTORES-A64.md) | — | Vectores dorados AArch64: codificaciones, estados y demo integrada en el navegador. | Vigente |
@@ -43,7 +43,8 @@ de estado un documento. Los recuentos de líneas de `docs/` se verificaron con
 
 - Las rutas son relativas a este directorio (`docs/`).
 - Una decisión confirmada se marca con su ID (D1–D6) y el estado `CONFIRMADA`;
-  6 CONFIRMADA / 0 ABIERTA a 2026-11-27.
+  D1, D3, D5 y D6 están **REABIERTA** por autorización del usuario
+  (2026-11-27) para trabajo posterior, una a la vez con evidencia.
 - Los comandos pesados (`go test`, `go build`, `go vet`) usan el perfil vigente
   `tcr -r 16M -c 2 -H 256M -m 512M -s 2G`; el detalle está en
   [`ESTADO.md`](ESTADO.md).
@@ -53,18 +54,18 @@ de estado un documento. Los recuentos de líneas de `docs/` se verificaron con
   el momento de la revisión y no se reescriben cuando cambia una decisión. El
   estado vigente es el de [`DECISIONES.md`](DECISIONES.md) y `AGENTS.md`.
 
-## Estado de las decisiones (2026-11-27)
+## Estado de las decisiones (2026-12-10)
 
-- **D1–D4 CONFIRMADA**: 32-bit ARMv7/A32+Thumb primero con AArch64 diferido;
-  navegador `js/wasm` primario con `wasip1` para CI/tests; demos propias
-  primero con IPA diferidas; launcher + debugger visibles.
-- **D5 y D6 CONFIRMADA**: intérprete para V1 y V3, con recompilación a WASM
-  solo si un benchmark la justifica; un solo hilo cooperativo, con
-  `SharedArrayBuffer` y workers diferidos.
+- **D2 y D4 CONFIRMADA**: navegador `js/wasm` primario con `wasip1` para
+  CI/tests; launcher + debugger visibles.
+- **D1, D3, D5 y D6 REABIERTA** («Todo, pero ve paso por paso», 2026-11-27):
+  D3 con las demos propias cerradas e IPA de terceros en curso; D1 con
+  AArch64 integrado sin paridad; D5 con el subconjunto recompilado verificado
+  y decisión pendiente; D6 con workers/SAB verificados sin paridad.
 
-Resumen: **6 CONFIRMADA / 0 ABIERTA**. El detalle está en
+Resumen: **D2/D4 CONFIRMADA; D1/D3/D5/D6 REABIERTA**. El detalle está en
 [`DECISIONES.md`](DECISIONES.md); la fotografía de ejecución, en
-[`ESTADO.md`](ESTADO.md).
+[`ESTADO.md`](ESTADO.md) y en el «Estado actual» de [`REGISTRO.md`](REGISTRO.md).
 
 ## Estado de las fases
 
@@ -73,7 +74,9 @@ Resumen: **6 CONFIRMADA / 0 ABIERTA**. El detalle está en
 - Fase 1 — servida en el puerto fijo 8765; sin cierre formal declarado.
 - Fase 2 — **CERRADA** sin condición: `AUDITORIA-CODIGO-R2.md` dio `APROBAR`
   con 0 hallazgos `CONFIRMADO` nuevos; `make verificar` sin `FAIL`.
-- Fase 3 — en curso: `cmd/nucleo`, demo V1 y contratos de UI/vectores dorados.
+- Fase 3 — cerrada con evidencia y ampliada después (IPA objetivo, AArch64,
+  recompilación del subconjunto, workers). El trabajo vigente es el del
+  «Estado actual» de [`REGISTRO.md`](REGISTRO.md) y [`ESTADO.md`](ESTADO.md) §12.
 
 ## Referencias externas (solo ideas, no código)
 

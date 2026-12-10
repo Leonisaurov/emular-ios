@@ -2,6 +2,13 @@
 
 ## Estado actual
 
+- **Mandato integral 2026-12-10 (vigente)**: desarrollo autónomo orquestado
+  con subagentes y worktrees (`agent/*`, puertos 8767–8770), D1/D3/D5/D6
+  activos, D2/D4 intactas. Programa: `PLAN-MAESTRO.md`; reservas:
+  `BACKLOG.json`; handoffs: `agents/`. VM real: instabox 4 vCPU/8192 MiB
+  (no 764 MiB); vista principal 8766 (el 8765 es otro proyecto). Línea base
+  2026-12-10 reproducida: tests/builds/engine/cdp/web en verde; `hud-check`
+  sigue con `okMensaje:false` (guarda `level1`, tarea D1 sin forzar unlock).
 - **Vigente 2026-12-10** (reloj de la máquina; detalle y comandos en las
   entradas finales y en [`ESTADO.md`](ESTADO.md), actualizado el 2026-12-10).
   Esta cabecera sustituye a las de 2026-12-14/15: el mínimo 92,06 era
@@ -18352,3 +18359,41 @@
 - Estado: HECHO. Nada de terceros ha ido en commits ni está en el remoto;
   solo quedan artefactos propios versionados (wasm y demos) y, en el
   historial empaquetado, el binario propio retirado `ipaejecutar`.
+
+### 2026-12-10 19:47 — H0: recuperación, línea base y reconciliación con el mandato integral
+- Objetivo: ejecutar la primera ejecución obligatoria del mandato (repo,
+  recursos, OpenCode/Ember, reconciliación de `AGENTS.md`/`DECISIONES.md`,
+  coordinación persistente y línea base) antes de crear worktrees.
+- Hecho: repo en `/data/home/Develop/Emular/IOS`, rama `main` en `da19a0a`,
+  limpio, remoto `Leonisaurov/emular-ios`, ramas `ui-*` locales sin publicar.
+  VM real: instabox 4 vCPU / 8192 MiB (no 764 MiB), `/data` 20 GiB al 89 %
+  (2,2 GiB libres), presión de memoria avg60 ~16 % por Chromium residuales,
+  Go 1.27.4, Node v22.23.3, OpenCode v2.4.2. Vista 8766 = esta UI (200,
+  36398 B); 8765 = otro proyecto; CDP 9222 vivo (Chrome/154). `web/ipa-ref/`
+  contiene `mm3freeipad.ipa` (3,1M), `manic2free.ipa` (3,7M) y
+  `manic2free-204.ipa` (3,5M). Reconciliados `AGENTS.md` (§2/§4/§5/§7/§11),
+  `DECISIONES.md` (sección mandato), `ESTADO.md` §11 y el perfil `tcr` de
+  `scripts/build.sh` (antes 512 MiB fijo; ahora `-c 2 -H 512M -m 1G -s 1G
+  -r 256M`, sobreescribible con `$TCR`; un error de sintaxis al mover la
+  asignación dentro del `case` se detectó con el build y se corrigió).
+  Creados `PLAN-MAESTRO.md`, `BACKLOG.json`, `COMPATIBILIDAD.md`,
+  `RENDIMIENTO.md`, `agents/{README,A,B,C,D}.md` y
+  `scripts/orquestador-estado.sh` (solo lectura; probado).
+- Comando: `git status -sb`; `nproc; free -h; df -h .`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./...`;
+  `make build-js` / `make build-wasi`; `node scripts/engine-check.mjs`;
+  `node scripts/cdp-check.mjs`; `node scripts/cdp-web-check.mjs`;
+  `node scripts/cdp-hud-check.mjs`; `python3 -m json.tool docs/BACKLOG.json`;
+  `bash scripts/orquestador-estado.sh`.
+- Salida: tests `ok` en aarch64/core/cpu/loader/maquina/platform/
+  recompilador (0,001–0,033 s); builds js/wasi sin error
+  (`web/sonda.wasm` 6.867.292 B, revertido el ruido de build);
+  `engine-check` `"ok": true, "errores": []`; `cdp-check` `"ok": true`;
+  `cdp-web-check` `"ok": true`, 20451 px, trama `567405AB997D13CF`
+  (idéntica a la línea base heredada); `cdp-hud-check` `okHud:true`,
+  `okMensaje:false`, `ok:false` (fallo conocido de la guarda `level1`, sin
+  cambio); `BACKLOG_JSON_OK`; supervisor imprime backlog (1 EN_CURSO,
+  4 RESERVADA, 5 PENDIENTE), web 8766 `200 36398` y CDP 9222 `200`.
+- Estado: HECHO. Siguiente vía: commit H0 en `main`, crear worktrees
+  `agent/*` desde ese HEAD y lanzar trabajadores A/B/C (D al confirmar
+  capacidad), cerrando H0.7–H0.9 con la prueba de reanudación de sesión.

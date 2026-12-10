@@ -9,15 +9,18 @@ esac
 cd "$raiz"
 
 objetivo=${1:-}
+# Perfil tcr de la VM actual (instabox 4 vCPU/8 GiB, medido 2026-12-10);
+# $TCR permite ajustarlo por entorno sin editar el script.
+TCR=${TCR:-tcr -c 2 -H 512M -m 1G -s 1G -r 256M}
 case "$objetivo" in
 	js)
 		mkdir -p build
-		tcr -r 16M -c 2 -H 256M -m 512M -s 2G env GOOS=js GOARCH=wasm go build -o build/sonda.wasm ./cmd/engine
+		$TCR env GOOS=js GOARCH=wasm go build -o build/sonda.wasm ./cmd/engine
 		cp build/sonda.wasm web/sonda.wasm
 		;;
 	wasi)
 		mkdir -p build
-		tcr -r 16M -c 2 -H 256M -m 512M -s 2G env GOOS=wasip1 GOARCH=wasm go build -o build/sonda.wasi.wasm ./cmd/sonda
+		$TCR env GOOS=wasip1 GOARCH=wasm go build -o build/sonda.wasi.wasm ./cmd/sonda
 		;;
 	*)
 		echo "uso: $0 js|wasi" >&2

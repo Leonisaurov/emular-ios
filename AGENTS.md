@@ -33,6 +33,16 @@ No se reabren D1–D6. Lo que necesite recompilación a WASM o hilos es fase
 posterior y debe justificarse con evidencia. No se intenta arrancar iOS real,
 restaurar firmware ni eludir DRM; solo software obtenido legalmente.
 
+**Actualización 2026-12-10 (mandato integral del usuario).** El mandato
+«Desarrollo integral y autónomo del emulador de iOS» autoriza expresamente el
+desarrollo activo y coordinado de D1 (AArch64 y compatibilidad IPA), D3 (apps
+reales), D5 (recompilador) y D6 (concurrencia), con subagentes, ramas y
+worktrees en paralelo (§5). D2 (navegador `js/wasm` primario) y D4 (launcher +
+debugger) se mantienen. Las rutas experimentales avanzan con pruebas y no
+sustituyen a las estables sin evidencia. El historial anterior de este párrafo
+queda sustituido; el detalle está en `docs/DECISIONES.md` («Mandato integral
+2026-12-10») y en `docs/PLAN-MAESTRO.md`.
+
 ## 3. Orden de fases
 
 1. **Que el diseño se vea** — mockup en `web/`: launcher + debugger servidos y
@@ -45,31 +55,44 @@ restaurar firmware ni eludir DRM; solo software obtenido legalmente.
 No se salta una fase. Cada fase termina con un comando ejecutado y su salida
 literal pegada en el informe.
 
-## 4. Servidor local: puerto fijo 8765
+## 4. Servidor local: puerto fijo 8766 (8765 ocupado en esta VM)
 
-**Toda vista previa y toda prueba HTTP usa siempre el puerto 8765.** No se
-inventa otro puerto ni se lanza un segundo servidor.
+**La vista principal de este repo usa siempre el puerto 8766** en la VM actual
+(verificado el 2026-12-10: el 8765 sirve otro proyecto —«Minecraftsito
+Patatero»— y el 8766 sirve esta UI; los checks CDP ya usan 8766 por defecto).
+El mandato integral asigna a cada worktree un puerto propio (8767–8770) vía el
+argumento de `scripts/servir.py`; nunca se pisa el 8766 de integración ni se
+lanza un segundo servidor sobre el mismo puerto.
 
 ```
-python3 -m http.server 8765 --directory web
+python3 scripts/servir.py 8766
 ```
 
 Se lanza en segundo plano. Verificación obligatoria:
 
 ```
-curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8765/index.html
+curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8766/index.html
 ```
 
 Salida esperada: `200 <tamaño>`. Si el puerto está ocupado o el código no es
 200, se reporta con la salida literal y se pregunta antes de cambiar de puerto.
 Un artefacto visible sin servidor vivo no está terminado.
 
-## 5. Forma de trabajar: directo, sin subagentes
+## 5. Forma de trabajar: orquestación con subagentes y worktrees (2026-12-10)
 
-El trabajo se hace **en esta sesión, directamente en `main`**. No se delega en
-subagentes, no se crean worktrees y no se mantienen colas de trabajo: la RAM
-total del dispositivo es **764 MiB** (verificado con `free -h`) y el paralelismo
-anterior agravó la presión de memoria. Es decisión del usuario de 2026-11-27.
+El trabajo se organiza como un **orquestador** que integra en `main` y
+**trabajadores** en ramas/worktrees aislados (`agent/cpu-recompiler`,
+`agent/ios-frameworks`, `agent/graphics`, `agent/compatibility`,
+`agent/verification`), cada uno con puerto, temporales y perfil propios. Es
+la autorización expresa del mandato integral del 2026-12-10, que sustituye la
+restricción de la VM de 764 MiB (decisión del 2026-11-27, ya no vigente: la VM
+actual es un instabox de **4 vCPU y 8192 MiB**, medido el 2026-12-10 con
+`nproc`/`free -h`). Máximo **5 trabajadores** simultáneos; solo el orquestador
+crea subagentes, integra en `main` y actualiza `docs/BACKLOG.json` y
+`docs/REGISTRO.md`. Programa, reservas y handoffs: `docs/PLAN-MAESTRO.md`,
+`docs/BACKLOG.json`, `docs/agents/`. Los trabajadores no delegan ni hacen
+`git push`; entregan commits pequeños y verificados en su rama con comando y
+salida literal en su handoff.
 
 - Si un cambio se puede hacer en un paso, se hace; la complejidad se añade solo
   si una prueba o un fallo concreto la justifica.
@@ -100,7 +123,7 @@ pequeños y verificados. No se hace `git push` sin confirmación.
 Para cambios de UI, la verificación es obligatoria con CDP:
 `node scripts/cdp-check.mjs` → exige `"solape": false`, `"medidasValidas": true`,
 `"errores": []`, `"ok": true` y exit 0. Para el motor: `make verificar` y
-`tcr -r 16M -c 2 -H 256M -m 512M -s 2G go test -p 1 ./...`.
+`tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -p 1 ./...`.
 
 Regla de depuración (revisada 2026-11-28 por decisión explícita del usuario):
 tras 2 hipótesis descartadas o ~20 tool-calls sin causa confirmada, **no se
@@ -115,25 +138,26 @@ debe probar una hipótesis nueva y distinta.
 
 ## 7. Toolchain y entorno
 
-- Rocky Linux 9.9. Go **1.27.4** instalado con `sudo dnf install -y golang`.
+- VM **instabox** (Firecracker): 4 vCPU, 8192 MiB RAM, raíz 16 GiB y `/data`
+  20 GiB (`~/MACHINE.md`; medido el 2026-12-10: 4,1 GiB disponibles, presión de
+  memoria avg60 ~16 % por Chromium residuales de sesiones anteriores). Go
+  **1.27.4**, Node **v22.23.3**, Python 3.13.5, OpenCode **v2.4.2**.
 - Targets confirmados con `go tool dist list`: `js/wasm` y `wasip1/wasm`.
-- `tcr` en `/home/rocky/.local/bin/tcr`. **Prefijar con `tcr` toda operación
-  pesada**: `go test`, `go build`, `go vet` sobre el árbol completo y suites.
-  No se pasa `-j`; `tcr` calcula los jobs. Las variables de entorno van con
-  `env` delante de `go` (tcr necesita un ejecutable como primer argumento).
-- RAM total 764 MiB: el perfil quiet de `tcr` (reserva 1 GiB) mata la tarea con
-  exit 137. **Perfil operativo:**
-  `tcr -r 16M -c 2 -H 256M -m 512M -s 2G <cmd>` (con `go test -p 1` en suites).
-  No se modifica `vm.swappiness` (sigue en 30). Sí se ajustaron
-  `vm.page-cluster=0` y zram a 512 MiB; motivo y evidencia en §11. Si aparece
-  137, se reporta y se ajusta con evidencia.
-- **Node v26.13.1** y **pnpm 12.23.0** en `~/.local/bin`. `node --check`
-  disponible. No hay runtime WASI (`wasmtime`/`wasmer`).
-- Verificación visual: `chrome-headless-shell` (Chrome for Testing 159.0.8154.6)
-  en `~/.cache/ms-playwright/chromium_headless_shell-1255/
-  chrome-headless-shell-linux64/chrome-headless-shell`. **No se usa Playwright**:
-  se habla por **CDP** con el `WebSocket` global de Node. Perfil en
-  `~/Develop/.tmp/cdp-profile`, puerto CDP **9222**, puerto HTTP **8765**.
+- `tcr` en `~/.local/bin/tcr`. **Prefijar con `tcr` toda operación pesada**:
+  `go test`, `go build`, `go vet` sobre el árbol completo y suites. No se pasa
+  `-j`; `tcr` calcula los jobs. Las variables de entorno van con `env` delante
+  de `go` (tcr necesita un ejecutable como primer argumento).
+- **Perfil operativo actual** (sustituye al de 512 MiB de la VM antigua):
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M <cmd>` para suites completas (con
+  `go test -p 1`), y `tcr -c 2 -H 512M -m 1G -s 1G -r 256M` en builds de un
+  paquete (`scripts/build.sh` ya usa este último, sobreescribible con
+  `$TCR`). Si aparece 137, se reporta y se ajusta con evidencia; no se toca
+  `vm.swappiness` del anfitrión. **Disco `/data` al 89 %** (2,2 GiB libres) el
+  2026-12-10: los worktrees no deben copiar `build/` ni IPA privados.
+- `node --check` disponible. No hay runtime WASI (`wasmtime`/`wasmer`).
+- Verificación visual por **CDP** (sin Playwright) con el navegador ya
+  corriendo en el puerto **9222** (Chrome/154 headless, perfil
+  `~/Develop/.tmp/cdp-profile`; ver §11). Puerto HTTP principal **8766** (§4).
 - Un comando por tool-call de shell: sin `&&`, `;` ni `cd X && ...`. El
   directorio se indica con el parámetro `workdir`.
 
@@ -175,9 +199,10 @@ formato JSON de demo (`id`, `bundle`, `version`, `entry`, `segments`,
 
 ## 11. Navegador CDP en VM free tier: flags obligatorios
 
-La VM tiene 764 MiB de RAM y `chrome-headless-shell` es el segundo consumidor.
-Sin estos flags el sistema entra en swap continuo (`si/so`) y el CDP se vuelve
-intermitente. **Todo arranque del navegador de verificación usa
+Aunque la VM actual tiene 8192 MiB, el navegador sigue siendo un consumidor
+pesado y en esta instancia conviven Chromium residuales de sesiones anteriores
+(presión de memoria avg60 ~16 % medida el 2026-12-10). Estos flags mantienen
+un único renderer ligero y el CDP predecible; se conservan tal cual. **Todo arranque del navegador de verificación usa
 `scripts/lanzar-cdp.sh`**; no se improvisa un comando, no se lanza un segundo
 navegador y no se cambia el puerto 9222.
 

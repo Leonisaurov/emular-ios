@@ -72,3 +72,27 @@ dorados (`VECTORES-A64.md`). D5 cuenta con benchmark y recompilación A32→WASM
 D6 cuenta con planificador cooperativo y Web Workers reales con
 SharedArrayBuffer, verificados en el navegador con COOP/COEP.
 Queda ampliar cada uno hasta paridad funcional.
+
+## Mandato integral 2026-12-10 (autorización de desarrollo activo)
+
+El usuario emitió el mandato «DESARROLLO INTEGRAL Y AUTÓNOMO DEL EMULADOR DE
+IOS» (2026-12-10), que sustituye la restricción operativa de trabajar solo en
+`main` sin subagentes ni worktrees (motivada por la antigua VM de 764 MiB; la
+VM actual medida el 2026-12-10 es un instabox de 4 vCPU y 8192 MiB). Estado
+vigente tras el mandato:
+
+| ID | Decisión | Estado desde 2026-12-10 |
+| --- | --- | --- |
+| D1 | 32 bits primero; AArch64 posterior | **ACTIVO**: desarrollo AArch64 con integración funcional real (H6), sin abandonar ARMv7 |
+| D2 | Navegador `js/wasm` primario; `wasip1` CI/tests | CONFIRMADA (sin cambio) |
+| D3 | Demos propias primero; IPA reales después | **ACTIVO**: compatibilidad con IPA reales (H1/H8) junto a fixtures propios |
+| D4 | Launcher + debugger | CONFIRMADA (sin cambio) |
+| D5 | Intérprete V1/V3; recompilación solo con benchmark | **ACTIVO**: recompilador dinámico general con pruebas diferenciales y criterios de aceptación; el intérprete sigue siendo la referencia y la ruta por defecto hasta que la híbrida sea beneficiosa en cargas reales |
+| D6 | Un hilo cooperativo; workers/SAB diferidos | **ACTIVO**: concurrencia incremental (planificador, workers/SAB) con fallback sin aislamiento cross-origin |
+
+Condiciones que no cambian: implementación independiente desde cero (sin leer
+ni copiar código fuente externo), sin firmware/SDK/claves propietarios, sin
+eludir DRM/FairPlay, sin publicar IPA de terceros, `main` como rama de
+integración estable y `git push` solo con autorización explícita. Programa,
+frentes A–E y criterios de aceptación: `PLAN-MAESTRO.md`; tareas e reservas:
+`BACKLOG.json`.

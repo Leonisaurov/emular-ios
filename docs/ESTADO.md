@@ -140,17 +140,21 @@ documentados en `REGISTRO.md` con comando y salida.
 
 ## 11. Entorno y verificación
 
-- Go 1.27.4; targets `js/wasm` y `wasip1/wasm`. Operaciones pesadas con
-  `tcr -r 16M -c 2 -H 256M -m 512M -s 2G` (sin `-j`); temporales en
-  `~/Develop/.tmp`.
-- Servidor del proyecto: **8765** fijo según `AGENTS.md`, pero los scripts
-  actuales usan **8766** (también 8767) y CDP en **9222** con
-  `scripts/lanzar-cdp.sh`. Verificación visual obligatoria por CDP
+- Go 1.27.4; targets `js/wasm` y `wasip1/wasm`. VM instabox 4 vCPU/8192 MiB
+  (medida 2026-12-10). Operaciones pesadas con
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M` (sin `-j`); temporales en
+  `~/Develop/.tmp`. Perfil antiguo de 512 MiB retirado (ver `AGENTS.md` §7).
+- Servidor del proyecto: **8766** (el 8765 de esta VM sirve otro proyecto;
+  `AGENTS.md` §4 actualizado el 2026-12-10) y CDP en **9222** con
+  `scripts/lanzar-cdp.sh`. Worktrees del mandato: puertos 8767–8770. Verificación visual obligatoria por CDP
   (`solape:false`, `medidasValidas:true`, `errores:[]`, `ok:true`).
-- Trabajo **directo en `main`, sin subagentes ni worktrees** (decisión del
-  usuario por presión de memoria; `AGENTS.md` §5). Commits pequeños y
-  verificados; sin `git push` sin confirmación (el upstream de §6 se crea
-  a petición expresa del usuario el 2026-12-10).
+- Trabajo **orquestado con subagentes, ramas y worktrees** desde el mandato
+  integral del 2026-12-10 (sustituye el trabajo directo en `main` de la VM de
+  764 MiB; VM actual: instabox 4 vCPU/8192 MiB). `main` sigue siendo la rama
+  de integración, integrada solo por el orquestador. Commits pequeños y
+  verificados; sin `git push` sin confirmación (el upstream de §6 se creó
+  a petición expresa del usuario el 2026-12-10). Programa y reservas:
+  [`PLAN-MAESTRO.md`](PLAN-MAESTRO.md) y [`BACKLOG.json`](BACKLOG.json).
 
 ## 12. Siguientes vías (priorizadas)
 

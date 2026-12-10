@@ -573,3 +573,17 @@
     el siguiente paso con sentido es el backend WASM sobre la IR solo si
     el integrador lo prioriza, o la ventana de gameplay del frente D para
     reabrir §7 con métrica >5 %.
+  - Condición del crítico A12 (solo tests, sin tocar producción):
+    (1) `TestBloquesTablaMitadDeIT` —TBB y TBH en mitad de un IT (no
+    últimos): error duro de descubrimiento y ningún bloque ejecutable,
+    como SVC-en-IT—; (2) `TestBloquesLdrdStrdSegundaFueraDeRango` —con la
+    segunda palabra fuera de rango, frontera precisa sin tocar ni
+    registros ni memoria en ambas rutas (en LDRD no cargan Rd/Ra; en
+    STRD ni la primera palabra se escribe; el intérprete también falla
+    el rango completo antes de tocar nada)—; (3)
+    `TestBloquesTbhDesalineadoYFueraDeRango` —base impar 0x101: lectura
+    desalineada coincidente con el intérprete (mismo Leer16 por bytes);
+    tabla fuera de rango: la IR para antes (documentado en DISENO §6) y
+    el intérprete lee 0 y salta a pcOp—; ambas conductas reales fijadas
+    por test, sin criterio nuevo. Ningún caso destapó divergencia
+    producción nueva: el gate queda verde sin tocar `bloques.go`.

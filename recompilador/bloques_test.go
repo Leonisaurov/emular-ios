@@ -2400,6 +2400,172 @@ func TestBloquesBlxPcDiferencial(t *testing.T) {
 	})
 }
 
+// TestBloquesTablaMitadDeIT (condición del crítico A12, caso 1): una tabla
+// TBB/TBH que NO es la última instrucción de un bloque IT es error duro de
+// descubrimiento, igual que SVC-en-IT: partir la secuencia perdería el
+// ITSTATE y la siguiente instrucción se ejecutaría sin condición.
+func TestBloquesTablaMitadDeIT(t *testing.T) {
+	for _, caso := range []struct {
+		nombre  string
+		segunda uint16
+	}{
+		{"TBB", 0xF001},
+		{"TBH", 0xF011},
+	} {
+		t.Run(caso.nombre, func(t *testing.T) {
+			// movs r0,#0; ITE EQ (2 instr); tbb/tbh [r3,r1] (1ª, no última); movs r2,#7; bx lr
+			medias := []uint16{0x2000, 0xBF0C, 0xE8D3, caso.segunda, 0x2207, 0x4770}
+			memoria := core.NuevaMemoriaPlana(0x400, nil)
+			for i, m := range medias {
+				memoria.Escribir16(uint32(i*2), m)
+			}
+			bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0, Thumb: true}, 4096)
+			if err == nil || !strings.Contains(err.Error(), "mitad de bloque IT") {
+				t.Fatalf("err = %v, esperado error duro por tabla en mitad de IT", err)
+			}
+			if bloques != nil {
+				t.Fatalf("con error de descubrimiento no debe haber bloques ejecutables, hay %d", len(bloques))
+			}
+		})
+	}
+}
+
+// TestBloquesLdrdStrdSegundaFueraDeRango (condición del crítico A12,
+// caso 2): con la segunda palabra fuera de rango, la frontera es precisa
+// —ni la primera palabra se escribe (STRD) ni se cargan registros
+// (LDRD)—; el rango completo se chequea antes de tocar nada, igual que
+// comprobarRangoMemoria en el intérprete.
+func TestBloquesLdrdStrdSegundaFueraDeRango(t *testing.T) {
+	t.Run("LDRD", func(t *testing.T) {
+		programa := []uint32{0xE1C120D0, 0xE12FFF1E}  // ldrd r2,r3,[r1]; bx lr
+		memoria := core.NuevaMemoriaPlana(0x104, nil) // 2ª palabra en 0x104 fuera
+		for i, p := range programa {
+			memoria.Escribir32(uint32(i)*4, p)
+		}
+		memoria.Escribir32(0x100, 0x11223344)
+		bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0}, 4096)
+		if err != nil {
+			t.Fatalf("DescubrirBloques: %v", err)
+		}
+		reg := &core.Registros{R: [16]uint32{1: 0x100, 2: 0xAAAA, 3: 0xBBBB, 14: 0x1000}}
+		fr := EjecutarIR(reg, memoria, bloques, ClaveBloque{Dir: 0}, 100)
+		if fr.Motivo != FronteraNoSoportada || fr.PC != 0 || !strings.Contains(fr.Mensaje, "fuera de rango") {
+			t.Fatalf("fr=%+v, esperado parada antes del LDRD", fr)
+		}
+		if reg.R[2] != 0xAAAA || reg.R[3] != 0xBBBB || memoria.Leer32(0x100) != 0x11223344 {
+			t.Fatalf("r2=0x%X r3=0x%X mem100=0x%08X: todo intacto obligatoriamente", reg.R[2], reg.R[3], memoria.Leer32(0x100))
+		}
+		it := cpu.NuevoInterpretador(&core.Registros{R: [16]uint32{1: 0x100, 2: 0xAAAA, 3: 0xBBBB, 14: 0x1000}}, memoria, nil)
+		if err := it.Paso(); err == nil {
+			t.Fatal("el intérprete también debe fallar el rango completo antes de cargar")
+		}
+	})
+	t.Run("STRD", func(t *testing.T) {
+		programa := []uint32{0xE1C120F0, 0xE12FFF1E} // strd r2,r3,[r1]; bx lr
+		memoria := core.NuevaMemoriaPlana(0x104, nil)
+		for i, p := range programa {
+			memoria.Escribir32(uint32(i)*4, p)
+		}
+		memoria.Escribir32(0x100, 0xCAFEBABE)
+		bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0}, 4096)
+		if err != nil {
+			t.Fatalf("DescubrirBloques: %v", err)
+		}
+		reg := &core.Registros{R: [16]uint32{1: 0x100, 2: 0xAA, 3: 0xBB, 14: 0x1000}}
+		fr := EjecutarIR(reg, memoria, bloques, ClaveBloque{Dir: 0}, 100)
+		if fr.Motivo != FronteraNoSoportada || fr.PC != 0 || !strings.Contains(fr.Mensaje, "fuera de rango") {
+			t.Fatalf("fr=%+v, esperado parada antes del STRD", fr)
+		}
+		if memoria.Leer32(0x100) != 0xCAFEBABE {
+			t.Fatalf("mem100=0x%08X: la primera palabra tampoco debió escribirse", memoria.Leer32(0x100))
+		}
+		it := cpu.NuevoInterpretador(&core.Registros{R: [16]uint32{1: 0x100, 2: 0xAA, 3: 0xBB, 14: 0x1000}}, memoria, nil)
+		if err := it.Paso(); err == nil {
+			t.Fatal("el intérprete también debe fallar el rango completo antes de almacenar")
+		}
+		if memoria.Leer32(0x100) != 0xCAFEBABE {
+			t.Fatalf("el intérprete tocó mem100 pese al error: 0x%08X", memoria.Leer32(0x100))
+		}
+	})
+}
+
+// TestBloquesTbhDesalineadoYFueraDeRango (condición del crítico A12,
+// caso 3): TBH con base impar lee la entrada desalineada igual que el
+// intérprete (Leer16 por bytes de core.MemoriaPlana); con la tabla fuera
+// de rango manda lo documentado en DISENO §6 (frontera precisa en la IR,
+// Leer16=0 con salto a pcOp en el intérprete) y el test fija ambas
+// conductas reales sin inventar criterio nuevo.
+func TestBloquesTbhDesalineadoYFueraDeRango(t *testing.T) {
+	t.Run("base impar coincide", func(t *testing.T) {
+		crear := func() (*core.MemoriaPlana, *core.Registros) {
+			mem := core.NuevaMemoriaPlana(0x400, nil)
+			// tbh [r3,r1] en 0 (r3=0x101 impar, r1=1: entrada en 0x103 = 5)
+			mem.Escribir16(0, 0xE8D3)
+			mem.Escribir16(2, 0xF011)
+			mem.Escribir16(4, 0x2207)  // movs r2,#7 (caída)
+			mem.Escribir16(6, 0x4770)  // bx lr
+			mem.Escribir16(14, 0x2209) // movs r2,#9 (destino: pcOp 4 + 2*5 = 14)
+			mem.Escribir16(16, 0x4770) // bx lr
+			mem.Escribir16(0x103, 0x0005)
+			return mem, &core.Registros{R: [16]uint32{1: 1, 3: 0x101, 14: 0x1001}}
+		}
+		memInterp, regInterp := crear()
+		memIR, regIR := crear()
+		bloques := fusionarBloques(t, memIR,
+			ClaveBloque{Dir: 0, Thumb: true}, ClaveBloque{Dir: 4, Thumb: true}, ClaveBloque{Dir: 14, Thumb: true})
+		it := cpu.NuevoInterpretador(regInterp, memInterp, nil)
+		it.Thumb = true
+		for pasos := 0; regInterp.R[15] != 0x1000; pasos++ {
+			if pasos > 50 {
+				t.Fatalf("sin centinela (PC=0x%X)", regInterp.R[15])
+			}
+			if err := it.Paso(); err != nil {
+				t.Fatalf("paso intérprete %d: %v", pasos, err)
+			}
+		}
+		fr := EjecutarIR(regIR, memIR, bloques, ClaveBloque{Dir: 0, Thumb: true}, 100)
+		if fr.Motivo != FronteraSinBloque || fr.PC != 0x1000 {
+			t.Fatalf("fr=%+v", fr)
+		}
+		compararEstado(t, "TBH base impar", regIR, regInterp)
+		if regIR.R[2] != 9 {
+			t.Fatalf("r2=0x%X, esperado 9 (entrada desalineada leída igual)", regIR.R[2])
+		}
+	})
+	t.Run("tabla fuera de rango", func(t *testing.T) {
+		crear := func() (*core.MemoriaPlana, *core.Registros) {
+			mem := core.NuevaMemoriaPlana(0x400, nil)
+			mem.Escribir16(0, 0xE8D3)
+			mem.Escribir16(2, 0xF011) // tbh [r3,r1]
+			// r3=0x3FE dentro de la memoria de 0x400: entrada 1 en 0x400 (fuera)
+			return mem, &core.Registros{R: [16]uint32{1: 1, 3: 0x3FE, 14: 0x1001}}
+		}
+		memInterp, regInterp := crear()
+		memIR, regIR := crear()
+		bloques, err := DescubrirBloques(memIR, ClaveBloque{Dir: 0, Thumb: true}, 4096)
+		if err != nil {
+			t.Fatalf("DescubrirBloques: %v", err)
+		}
+		// IR: frontera precisa antes de leer, registros intactos.
+		fr := EjecutarIR(regIR, memIR, bloques, ClaveBloque{Dir: 0, Thumb: true}, 100)
+		if fr.Motivo != FronteraNoSoportada || fr.PC != 0 || !strings.Contains(fr.Mensaje, "fuera de rango") {
+			t.Fatalf("fr=%+v, esperado parada antes del TBH", fr)
+		}
+		if regIR.R[1] != 1 || regIR.R[3] != 0x3FE {
+			t.Fatalf("registros tocados en la frontera: r1=0x%X r3=0x%X", regIR.R[1], regIR.R[3])
+		}
+		// Intérprete: Leer16 fuera de rango devuelve 0 y salta a pcOp+0=4.
+		it := cpu.NuevoInterpretador(regInterp, memInterp, nil)
+		it.Thumb = true
+		if err := it.Paso(); err != nil {
+			t.Fatalf("paso intérprete: %v", err)
+		}
+		if regInterp.R[15] != 4 {
+			t.Fatalf("intérprete PC=0x%X, esperado 4 (pcOp con entrada 0)", regInterp.R[15])
+		}
+	})
+}
+
 func clavesDe(bloques map[ClaveBloque]*Bloque) []ClaveBloque {
 	out := make([]ClaveBloque, 0, len(bloques))
 	for k := range bloques {

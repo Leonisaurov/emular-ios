@@ -18543,6 +18543,15 @@
 - Salida: cherry-picks limpios; suites `ok`; CDP trama `567405AB997D13CF` intacta tras C3+B5.
 - Estado: HECHO. Siguiente vía: A8/B6/C4/D8 en curso; E1 opcional sigue pendiente.
 
+### 2026-12-10 20:38 — A9 integrada inerte (87,57 % ponderada propia); A10 asignada
+- Objetivo: integrar A9 (RSB/TST/ADC) cumpliendo la condición de tests del crítico.
+- Hecho: A aportó los casos que matan MUT2 (ADC sin S con CPSR centinela), MUT3 (TST con centinela en Rd) y RSBS A32 aislado, con evidencia de mutantes ejecutados en copia desechable (los tres mutantes pasan de PASS inadvertido a FAIL literal); solo tests+handoff, cero código de producción. Cherry-pick `9b8e720`..`e09bb3f` → `main` (`708e5c7`..`a85de60`); gate verde en destino («87,57 %» es ponderada del predicado propio sobre la ventana de 10M, sin afirmar velocidad); WASM reconstruido y trama intacta. Creada A10 (LDR-PC + extender) asignada a A.
+- Comando: `git cherry-pick 9b8e720 803709e 9ac81b1 e09bb3f`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`;
+  `make build-js`; `node scripts/cdp-web-check.mjs`.
+- Salida: cherry-pick limpio; tests `ok`; CDP trama `567405AB997D13CF`, `ok:true`.
+- Estado: HECHO. Siguiente vía: A10/B8/C6 en curso; D9 pendiente de env literal + re-ejecución (condiciones del crítico).
+
 ### 2026-12-10 20:36 — B7 y C5 integradas (árbol completo; semántica de hash fijada)
 - Objetivo: integrar B7 (ciclo/remove/reparentado con tests ejecutados) y C5 (hash en `presentarCuadro`) con gates en destino.
 - Hecho: B7 cherry-pick `2397bb3`..`1993ab6` → `main` (`2cc711d`..`06534ce`) tras verificar en destino los tests wrong-parent/re-add (el modelo ya era correcto; solo tests). C5 cherry-pick `1005084`+`724aee7` → `main` (`27c54d1`, `6725573`): test que fija que en `presentarCuadro` el hash almacenado es el del cuadro GL sin vistas mientras lo presentado lleva los fondos compuestos; cambio en `gl.go` solo comentario (confirmado por el crítico); nadie del producto usa esa ruta (arnés+tests). Suite `./maquina` verde en destino y trama del IPA intacta (web-check). A9 queda devuelta solo para casos de test que maten MUT2/MUT3 (el código ya es correcto según sondas del crítico). Creada B8 (glifos de texto propios) asignada a B.

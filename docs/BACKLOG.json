@@ -374,7 +374,7 @@
       "prioridad": 3,
       "dependencias": ["A8-CBZ-IT-Y-VFP-MEDIDA"],
       "criterios_aceptacion": ["RSB/TST/ADC con diferenciales de estado completo en verde", "re-perfil 10M determinista sin afirmar velocidad", "nada enchufado por defecto"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/*"],
       "commit_base": "da19a0a",
@@ -432,6 +432,19 @@
       "commit_base": "da19a0a",
       "evidencia": "C2/C3: WebGL2 funcional en escena propia (SwiftShader, sin ventaja afirmada); único llamante de NuevoBackendWebGL2 es el arnés",
       "proxima_accion": "Seleccionar WebGL2 en el arnés sobre la escena del IPA y medir"
+    },
+    {
+      "id": "A10-LDRPC-EXTENDER",
+      "objetivo": "LDR a PC en la IR (interworking por bit 0 como LDM-PC; hoy fuera por salto dinámico) y familia extender (18 no soportadas), con diferenciales ejecutados vs intérprete; re-perfil sin afirmar velocidad",
+      "prioridad": 3,
+      "dependencias": ["A9-RSB-TST-ADC"],
+      "criterios_aceptacion": ["LDR-PC y extender con diferenciales de estado completo en verde (incl. cambio ARM/Thumb por bit 0)", "re-perfil 10M determinista con desglose actualizado", "nada enchufado por defecto"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/*"],
+      "commit_base": "da19a0a",
+      "evidencia": "A9: 314 no soportadas (vfp=123 ldr=93 blx=46 extender=18 vfp-pila=14 mul=10...)",
+      "proxima_accion": "LDR a PC + extender con diferenciales"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -542,6 +543,29 @@ func TestEmitirFueraDeSubconjunto(t *testing.T) {
 		}
 		if _, err := EmitirWASM(bloques, ClaveBloque{Dir: 0}); err == nil {
 			t.Fatalf("%s: EmitirWASM debió errorar fuera del subconjunto", caso.nombre)
+		}
+	}
+	// Ra=15 en dobles palabra Thumb (condición CONFIRMADA del crítico A16):
+	// el emisor no fija el global 15 por instrucción como EjecutarIR, así
+	// que emitir STRD/LDRD con Ra=PC guardaría otro valor que el intérprete.
+	for _, caso := range []struct {
+		nombre string
+		medias []uint16
+	}{
+		{"STRD Ra=15", []uint16{0xE941, 0x0F00, 0x4770}}, // strd r0,r15,[r1,#0]; bx lr
+		{"LDRD Ra=15", []uint16{0xE9C1, 0xEF00, 0x4770}}, // ldrd r14,r15,[r1]; bx lr
+	} {
+		memoria := core.NuevaMemoriaPlana(0x100, nil)
+		for i, m := range caso.medias {
+			memoria.Escribir16(uint32(i*2), m)
+		}
+		bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0, Thumb: true}, 4096)
+		if err != nil {
+			t.Fatalf("%s: DescubrirBloques: %v", caso.nombre, err)
+		}
+		if _, err := EmitirWASM(bloques, ClaveBloque{Dir: 0, Thumb: true}); err == nil ||
+			!strings.Contains(err.Error(), "Ra=PC") {
+			t.Fatalf("%s: EmitirWASM err=%v, esperado error por Ra=PC", caso.nombre, err)
 		}
 	}
 }

@@ -182,6 +182,12 @@ func validarEmision(blk *Bloque) error {
 			if ins.Rd >= 15 {
 				return fmt.Errorf("emisor: carga/almacenamiento a PC en %s (fuera del subconjunto)", blk.Clave)
 			}
+			if (ins.OpCPU == cpu.OperacionLDRD || ins.OpCPU == cpu.OperacionSTRD) && ins.Ra >= 15 {
+				// Ra=15 leería/escribiría el global PC, que el emisor no
+				// fija por instrucción como hace EjecutarIR (regs.R[15]=PC):
+				// emitirlo guardaría un valor distinto del intérprete.
+				return fmt.Errorf("emisor: doble palabra con Ra=PC en %s (fuera del subconjunto)", blk.Clave)
+			}
 			if ins.Rd >= 16 || ins.Rn >= 16 || ins.Rm >= 16 || ins.Ra >= 16 {
 				return fmt.Errorf("emisor: registro fuera del banco en %s", blk.Clave)
 			}

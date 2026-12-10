@@ -22,12 +22,12 @@ const (
 	machoMagicBE = uint32(0xFEEDFACE)
 	cpuTypeARM   = uint32(12)
 
-	lcSegment    = uint32(0x1)
-	lcSymtab     = uint32(0x2)
-	lcLoadDylib  = uint32(0xC)
-	lcDysymtab   = uint32(0xB)
-	lcMain       = uint32(0x80000028)
-	lcUnixThread = uint32(0x5)
+	lcSegment      = uint32(0x1)
+	lcSymtab       = uint32(0x2)
+	lcLoadDylib    = uint32(0xC)
+	lcDysymtab     = uint32(0xB)
+	lcMain         = uint32(0x80000028)
+	lcUnixThread   = uint32(0x5)
 	lcDyldInfoOnly = uint32(0x80000022)
 )
 
@@ -44,10 +44,14 @@ type SegmentoMachO struct {
 	Dir     uint32
 	Tamano  uint32
 	Archivo uint32
+	// TamanoMem es el vmsize declarado (puede superar al tamaño en fichero
+	// en segmentos .bss); Tamano sigue siendo el filesize.
+	TamanoMem uint32
 }
 
 // SeccionMachO describe una sección dentro de un LC_SEGMENT.
 type SeccionMachO struct {
+	Segmento   string
 	Nombre     string
 	Dir        uint32
 	Archivo    uint32
@@ -60,28 +64,28 @@ type SeccionMachO struct {
 // del símbolo resuelto. Es distinta de la tabla indirecta: ésta última son
 // GOT/lazy pointers, aquélla son punteros en secciones como __objc_const.
 type Relocacion struct {
-	Dir          uint32
+	Dir           uint32
 	IndiceSimbolo uint32
-	Simbolo      string
+	Simbolo       string
 }
 
 // MachOInfo es el resultado de inspeccionar un Mach-O de 32 bits.
 type MachOInfo struct {
-	CPUType      uint32
-	FileType     uint32
-	Entrada      uint32
-	Segmentos    []SegmentoMachO
-	Simbolos     map[string]uint32 // símbolos N_SECT resueltos
-	Indefinidos  []string          // símbolos N_UNDF pendientes de dyld
-	Dependencias []string          // dylibs de LC_LOAD_DYLIB
+	CPUType        uint32
+	FileType       uint32
+	Entrada        uint32
+	Segmentos      []SegmentoMachO
+	Simbolos       map[string]uint32 // símbolos N_SECT resueltos
+	Indefinidos    []string          // símbolos N_UNDF pendientes de dyld
+	Dependencias   []string          // dylibs de LC_LOAD_DYLIB
 	NumSimbolos    uint32            // entradas totales de LC_SYMTAB
 	SimbolosIndice []string          // nombre de cada entrada nlist
 	Indirectos     []uint32          // tabla indirecta de LC_DYSYMTAB
 	Secciones      []SeccionMachO
 	ObjCClases     map[uint32]string
 	ObjCMetodos    map[string]map[string]uint32 // clase -> selector -> IMP
-	Rebases        []uint32                      // direcciones de punteros a reelocalizar
-	Relocaciones   []Relocacion                  // punteros de datos resueltos por dyld
+	Rebases        []uint32                     // direcciones de punteros a reelocalizar
+	Relocaciones   []Relocacion                 // punteros de datos resueltos por dyld
 	Ordenes        uint32
 }
 
@@ -166,7 +170,7 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 				return nil, fmt.Errorf("%w: segmento %q con filesize > vmsize", ErrMachOOrden, nombre)
 			}
 			info.Segmentos = append(info.Segmentos, SegmentoMachO{
-				Nombre: nombre, Dir: vmaddr, Tamano: filesize, Archivo: fileoff,
+				Nombre: nombre, Dir: vmaddr, Tamano: filesize, Archivo: fileoff, TamanoMem: vmsize,
 			})
 			if nombre == "__TEXT" {
 				textDir = vmaddr
@@ -180,6 +184,7 @@ func LeerMachO(datos []byte) (*MachOInfo, error) {
 					return nil, fmt.Errorf("%w: sección %d truncada", ErrMachOOrden, s)
 				}
 				info.Secciones = append(info.Secciones, SeccionMachO{
+					Segmento:   nombre,
 					Nombre:     strings.TrimRight(string(datos[inicio:inicio+16]), "\x00"),
 					Dir:        leer(inicio + 32),
 					Archivo:    leer(inicio + 40),

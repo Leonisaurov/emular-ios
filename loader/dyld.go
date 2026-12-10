@@ -168,11 +168,14 @@ func ResolverDependencias(dependencias []string) []ResolucionDyld {
 }
 
 // ResolucionDyld es el resultado observable de resolver un símbolo undefined.
+// Exacta distingue la tabla de servicios concretos (serviciosDyld) de las
+// reglas por prefijo (serviciosDyldPatrones).
 type ResolucionDyld struct {
 	Nombre    string `json:"nombre"`
 	Proveedor string `json:"proveedor"`
 	Servicio  uint32 `json:"servicio"`
 	Resuelta  bool   `json:"resuelta"`
+	Exacta    bool   `json:"exacta"`
 }
 
 // ProveedorHLE consulta la tabla sin modificar nada.
@@ -200,6 +203,14 @@ func ResolverDyld(indefinidos []string) []ResolucionDyld {
 			continue
 		}
 		vistos[nombre] = true
+		if _, exacta := serviciosDyld[nombre]; exacta {
+			proveedor, _ := ProveedorHLE(nombre)
+			resultado = append(resultado, ResolucionDyld{
+				Nombre: nombre, Proveedor: proveedor.Proveedor,
+				Servicio: proveedor.Servicio, Resuelta: true, Exacta: true,
+			})
+			continue
+		}
 		proveedor, ok := ProveedorHLE(nombre)
 		if !ok {
 			resultado = append(resultado, ResolucionDyld{Nombre: nombre, Proveedor: "sin proveedor", Resuelta: false})

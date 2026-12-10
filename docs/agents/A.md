@@ -482,3 +482,22 @@
   - Siguiente tarea concreta: BLX por registro (46; destino dinámico
     enlazando LR como BXLR+enlace) y MUL/MLA (12) con diferenciales;
     VFP solo si una ventana de gameplay supera el 5 % de visitas.
+  - Condición del crítico A10 (tests; con UN fix de producción mínimo,
+    ver abajo): (1) `TestBloquesLdrPcCondicionalFalso` —LDRNE pc con
+    Z=1 cae a la continuación sin cambio de modo ni interworking
+    espurio, PC/Thumb/CPSR iguales al intérprete—; (2)
+    `TestBloquesLdrbPcFrontera` —carga a PC no-palabra: motivo
+    NoSoportada, PC en la instrucción, carga no ejecutada (memoria y
+    registros intactos salvo el MOV previo del bloque; contrato de
+    frontera precisa/replay de DISENO §5)—; (3)
+    `TestBloquesExtenderRotacionYR15` —UXTB ROR#8 y SXTH ROR#16
+    ejecutados vs intérprete, Rd=15 (escribe PC y sigue secuencial en
+    ambas rutas, sin guarda nueva: es lo que hace el intérprete) y Rm=15
+    (lee el PC de la instrucción en ambas rutas)—.
+    **Divergencia real destapada y corregida aquí:** el caso 2 falló al
+    principio porque `esEscrituraPC` no incluía LDRB/LDRH/LDRSB/LDRSH y
+    la IR ejecutaba la carga a PC en vez de parar; fix general en
+    `bloques.go` (esas cargas con Rd=15 ahora son escritura-a-PC: se
+    traducen a NoSoportada y cierran el bloque como indirectas). Tras el
+    fix el gate queda verde y el re-perfil 10M de control es idéntico a
+    A10 (91,27 %, 1895 compilables, 203 no soportadas).

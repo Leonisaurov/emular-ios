@@ -110,6 +110,13 @@ func main() {
 	}
 	regsIniciales := *m.Registros
 	entrada := recompilador.ClaveBloque{Dir: m.Registros.R[15] &^ 1, Thumb: m.CPU.Thumb}
+	// Instantánea completa para la ejecución IR caliente: la pila y los
+	// datos viven fuera de los segmentos y la instantánea de código no
+	// basta para los accesos LDR/STR del arranque.
+	memHot := core.NuevaMemoriaPlana(tamano, nil)
+	if dst, src := memHot.Rango(0, tamano), m.Memoria.Rango(0, tamano); dst != nil && src != nil {
+		copy(dst, src)
+	}
 
 	// Traza con el intérprete (referencia): PC+Thumb antes de cada Paso, con
 	// el mismo patrón de eventos que cmd/ipaejecutar (si la máquina queda a
@@ -238,7 +245,7 @@ func main() {
 	// pasos que la traza; se detiene en la primera frontera (o al agotar).
 	regsHot := regsIniciales
 	inicioHot := time.Now()
-	fr := recompilador.EjecutarIR(&regsHot, memSnap, bloques, entrada, len(traza))
+	fr := recompilador.EjecutarIR(&regsHot, memHot, bloques, entrada, len(traza))
 	tiempoHot := time.Since(inicioHot)
 
 	total := len(traza)

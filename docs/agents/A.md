@@ -338,3 +338,38 @@
     en el objeto intérprete, fuera de Registros/memoria: decidir dónde
     reside ese estado en la IR) y MOVW/MOVT (trivial, 97 de MOVW); antes
     de backend WASM o A/B de velocidad.
+
+- A7-MOVW-Y-PREENCHUFE (2026-12-10; commits `d8831a1` código+tests,
+  `0e1dca2` DISENO VFP; sin push, inerte):
+  - MOVW/MOVT en la IR con diferenciales ejecutados A32+Thumb
+    (`TestBloquesMovwMovtDiferencial`): las banderas quedan como el
+    preset en ambas rutas —se sigue al intérprete (casos MOVW/MOVT en
+    `cpu/interprete.go` sin tocar banderas), no a ARM ARM de memoria—.
+  - Pre-enchufe 1 (Rt≥16 en CBZ): guarda en `traducir` (→NoSoportada) y
+    defensa gemela en el ejecutor; `TestBloquesCbzRtFueraDeBanco`
+    construye la IR a mano con Rt=16 y aserta frontera sin panicar. Vía
+    decodificador es inalcanzable (Rt 0-7 en CBZ Thumb).
+  - Pre-enchufe 2 (CBZ/CBNZ bajo IT ejecutado):
+    `TestBloquesCbzBajoITDiferencial` —CBZ bajo IT EQ y CBNZ bajo IT NE,
+    tomados y no tomados contra el intérprete, estado completo—.
+  - VFP (sin implementar): decisión en DISENO §7 —opciones A (snapshot
+    del banco en la frontera IR, copia ~260 B por entrada/salida), B
+    (ops FP propias por familias sobre ese banco) y C (fallback actual;
+    coste medido: 137/8447 instrucciones)—, recomendación: C hasta medir
+    visitas en bloques con VFP (métrica que falta); si superan el umbral
+    que fije el integrador, A como mecanismo y B incremental
+    (transferencias antes que aritmética).
+  - Re-perfil 10M (mismo comando, x2 idéntico salvo TIEMPO): ponderada
+    73,81 % (visitas 7381486), compilables **1695/1992**, no soportadas
+    **427** (`NOSOPORTADAS_POR_OP vfp(49)=123 ldr(7)=93 rsb(16)=66
+    blx(46)=46 tst(19)=45 extender(50)=18 vfp-pila(48)=14 mul(21)=10
+    tbb(42)=4 adc(14)=2 mla(22)=2 tbh(43)=2 ldrd(40)=1 coproc(47)=1`),
+    pasosIR 27 en 5 bloques (sin cambio). Antes (A6): 1633 compilables,
+    524 no soportadas. Sin afirmar velocidad.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.005s` / `ok      nucleo/cpu 0.013s`.
+  - Siguiente tarea concreta: medir visitas en bloques con VFP en el
+    perfil (criterio de la decisión §7) y RSB/TST/ADC (113 entre las
+    tres, misma familia de datos) con diferenciales; antes de backend
+    WASM o A/B de velocidad.

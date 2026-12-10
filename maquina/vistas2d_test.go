@@ -57,8 +57,14 @@ func TestPintarVistasHelloYContador(t *testing.T) {
 	if got := s.Pixel(21, 21); got != colorLab {
 		t.Fatalf("esquina de etiqueta = %v, esperado fondo uniforme %v", got, colorLab)
 	}
-	if got := s.Pixel(160, 122); got != colorBot {
-		t.Fatalf("centro de botón = %v, esperado %v", got, colorBot)
+	// Centro del botón: desde B8 cae sobre la 'l' de "Pulsa" (escala 2,
+	// título centrado) => píxel de glifo, no fondo (volcado B5 previo
+	// cambió sólo donde ahora hay texto; ver handoff B8).
+	if got := s.Pixel(160, 122); got != ColorTexto2D {
+		t.Fatalf("centro de botón = %v, esperado glifo %v", got, ColorTexto2D)
+	}
+	if got := s.Pixel(112, 102); got != colorBot {
+		t.Fatalf("esquina de botón (sin texto) = %v, esperado fondo %v", got, colorBot)
 	}
 	// Bajo etiqueta y botón (y sin cubrirlos) manda la vista raíz.
 	if got := s.Pixel(160, 200); got != colorVista {
@@ -77,8 +83,14 @@ func TestPintarVistasHelloYContador(t *testing.T) {
 	if got := sc.Pixel(160, 40); got != ColorVista2D(labC.Clase, labC.Objeto) {
 		t.Fatalf("centro etiqueta Contador = %v", got)
 	}
+	// Centro del botón del Contador (160,122): cae en el hueco entre los
+	// vástagos de la 'm' de "Incrementar" (escala 1, fila 4) => fondo B5
+	// intacto ahí; el glifo 'I' inicial se aserta en texto_b8_test.go.
 	if got := sc.Pixel(160, 122); got != ColorVista2D(botC.Clase, botC.Objeto) {
-		t.Fatalf("centro botón Contador = %v", got)
+		t.Fatalf("centro botón Contador = %v, esperado fondo %v", got, ColorVista2D(botC.Clase, botC.Objeto))
+	}
+	if got := sc.Pixel(112, 102); got != ColorVista2D(botC.Clase, botC.Objeto) {
+		t.Fatalf("esquina botón Contador (sin texto) = %v", got)
 	}
 }
 
@@ -368,10 +380,9 @@ func TestPintarVistasEnBufferDelHost(t *testing.T) {
 	buf := make([]byte, 320*480*4)
 	m.HLE.PintarVistas2D(buf, 320, 480)
 	s := &Superficie2D{Pixeles: buf, Ancho: 320, Alto: 480}
-	j := m.HLE.InstantaneaVistas()
-	bot := buscarPlana(t, j, "UIButton")
-	if got := s.Pixel(160, 122); got != ColorVista2D(bot.Clase, bot.Objeto) {
-		t.Fatalf("buffer del host: botón = %v", got)
+	// Centro del botón: glifo de la 'l' de "Pulsa" desde B8 (ver B5 test).
+	if got := s.Pixel(160, 122); got != ColorTexto2D {
+		t.Fatalf("buffer del host: botón = %v, esperado glifo %v", got, ColorTexto2D)
 	}
 	// Buffer corto o medidas inválidas: no-op sin panic.
 	m.HLE.PintarVistas2D(make([]byte, 16), 320, 480)

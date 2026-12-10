@@ -1618,4 +1618,56 @@ intermedio». Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1
 → `ok nucleo/loader 0.002s` / `ok nucleo/maquina 0.037s` (2026-12-10,
 re-ejecución tras el retoque de la crítica). Sin
 cambios de código en D9 (solo este handoff); manic2free no reverificado
+
+## Entrega D10-SPAWN-RELOJMS (2026-12-10) — salida del spawn demostrada bajo el régimen D1
+
+Veredicto: **salida del spawn demostrada** bajo `IOS_RELOJ_MS=50` (la bola
+abandona `(-8.276,-8.658,13.344001)` hacia el nivel de la pista z≈7.36 sin
+teletransporte en ambas corridas de régimen); **puerta 1 no alcanzada** (el
+autoguía no converge hacia ella en 300M pasos: distancia mínima 2D
+calculada 128.55). Sin defecto HLE (la entrega de D6 funciona; no se tocó
+código). Justificación de coste: 2 corridas de 300M pasos (~420 cuadros
+equivalentes a ~714k pasos/cuadro, `docs/REGISTRO.md:17109-17112`) en el
+régimen del histórico D1; el resto de la entrega reutiliza trazas de D9.
+
+Reproducibilidad: **un solo binario para todas las corridas de D10**,
+`/data/home/Develop/.tmp/d10reloj/ipaejecutar`,
+`sha256=552be36ea0c408e75b6e19f4f7139ea25435b2d4de24d0be11545e2812da6e29`
+(compilado en D10 desde HEAD `ad50281`). Env completo por corrida
+(sufijo común: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M
+/data/home/Develop/.tmp/d10reloj/ipaejecutar
+/data/home/Develop/Emular/IOS/web/ipa-ref/mm3freeipad.ipa <pasos>`):
+
+- `regimen` (300000000): `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_RELOJ_MS=50 IOS_AUTOGUIA=3.0 IOS_AUTOGUIA_OBJETIVO="137,37" IOS_WATCH_ADDR=0x8FF00 IOS_BOLA_TRACE=2000000`
+- `fijo20` (300000000): `env IOS_VFP_DOUBLE=1 IOS_WELCOME=1 IOS_ACEL_HLE=1 IOS_RELOJ_MS=50 IOS_ACEL=2,0 IOS_BOLA_TRACE=2000000`
+
+Logs en `~/Develop/.tmp/d10reloj/{regimen,fijo20}.log`; `grep -cE
+"TELEPORT|ESCRIBE"` = **0 en ambos** (verificado). Distancias a puerta 1:
+2D calculadas sobre `loc` contra (137,37) (constantes del handler,
+`docs/REGISTRO.md:13193`).
+
+| Régimen | Primera loc ≠ spawn | Dist. mín. 2D calc. a (137,37) | loc final | Cuadros equiv. |
+| --- | --- | --- | --- | --- |
+| `IOS_RELOJ_MS=50` + autoguía 3.0 | paso 62000000, loc `(8.634741,-0.08008335,7.359999)` | 128.55 @102M `(12.323586,5.672504,7.359939)` | 298M `(-18.01986,-1.8268496,7.359976)` | ≈420 en 300M |
+| `IOS_RELOJ_MS=50` + fijo `(2,0)` | paso 58000000, loc `(-4.196537,1.6175771,7.359981)` | 141.94 @194M `(-0.0374796,0,18.338013)` | 252M `(-1.822483,-0.00013295896,7.359999)` | ≈420 en 300M |
+
+Referencia D9 (reloj por cuadros 20ms, 100M ≈140 cuadros): 1 sola loc
+distinta (el spawn) en todas las corridas, Δv≡0. El histórico D1 movía la
+bola fuera del spawn con este régimen y teletransporte diagnóstico
+(`docs/REGISTRO.md:17042-17046`, `:17072-17074`); D10 reproduce la salida
+**sin** teletransporte: lo que cambia frente a D9 es el tiempo de
+dispositivo por cuadro (50ms frente a 20ms) acumulado en horizontes
+largos, no la entrega (idéntico `turn` en BXTACT ya en D9).
+
+### Propuesta COMPATIBILIDAD y siguiente vía
+
+Interactúa mm3freeipad: «acelerómetro al delegado registrado ✓ (D6);
+salida del spawn ✓ solo bajo `IOS_RELOJ_MS=50` en horizontes ≥300M pasos
+(D10, sin teletransporte); puerta 1 no alcanzada: el autoguía no converge
+en 300M (histórico D1: mínimo 74.2 a 1.5B pasos)». Siguiente paso hacia la
+ventana ±12: extender autoguía-régimen a horizontes del orden de D1
+(1.5B pasos, coste ≈5× esta entrega) o UI web humana con feedback visual
+—fuera del presupuesto de D10—. Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
+→ `ok nucleo/loader 0.002s` / `ok nucleo/maquina 0.038s` (2026-12-10). Sin
+cambios de código en D10 (solo este handoff).
 por no tocar el HLE en esta tarea.

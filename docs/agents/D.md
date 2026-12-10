@@ -1298,3 +1298,54 @@ Siguiente acción concreta: (1) deuda de identidad —guardar/usar el objeto de
 de una app cuyo delegado de acelerómetro no sea el app delegate—; (2) control
 cerrado (autoguía del arnés o UI web) sobre manic2free ya interactivo, hasta
 la meta del nivel —mismo frente que en mm3—.
+
+## Entrega D6-DELEGADO-REGISTRADO (2026-12-10) — la entrega consume setDelegate:
+
+Deuda de D5 cerrada en general: el objeto registrado con `setDelegate:`
+sobre el `UIAccelerometer` queda en `HLE.DelegadoAcel`/`HLE.ClaseAcel` y la
+entrega despacha a **ese** objeto con el IMP de su clase; sin registro se
+conserva el despacho histórico al app delegate.
+
+### Cambios (`maquina/dyld.go`, sin caso especial de juego ni de build)
+
+- `sharedAccelerometer` devuelve un singleton sintético registrado como
+  instancia `UIAccelerometer` (antes devolvía el receptor tal cual, sin
+  clase reconocible).
+- `setDelegate:` sobre un receptor de clase `UIAccelerometer` guarda
+  `DelegadoAcel = R2` y `ClaseAcel = nombreClaseDe(R2)`; cualquier otro
+  `setDelegate:` conserva el comportamiento por defecto.
+- `destinoAcelerometro(selector)`: si hay delegado registrado y su clase
+  implementa el selector, entrega a ese objeto con su IMP; si no, al app
+  delegate (`HLE.Delegado`/`HLE.Delegate`) como hasta ahora. Lo usan tanto
+  `DespacharEventoTemporizador` como `iniciarEventoAcelerometro`.
+
+### Test (`TestDelegadoAcelerometroRegistrado`, falla antes / pasa después)
+
+App delegate (`0x5000`, IMP `0x7000`) y delegado de acelerómetro distinto
+(`0x4000`, clase `AccelDelegate`, IMP `0x7100`): tras
+`sharedAccelerometer` + `setDelegate:` la entrega va a `0x7100`/`0x4000`
+(antes: `sharedAccelerometer devolvio 0x6000 (clase ""), esperaba el
+singleton UIAccelerometer` — FAIL). Segunda parte: sin `setDelegate:`
+previo, entrega a `0x7000`/`0x5000` (comportamiento histórico intacto).
+
+### Verificación en serie (arnés recompilado en `~/Develop/.tmp/d6delegado/`)
+
+- manic2free (`IOS_ACEL_HLE=1 IOS_ACEL=2,0`, 30M): 82 entregas
+  `ACELEVENT2 … imp=0x5C20 delegado=0x40C5ED4` (ahora desde el registro),
+  `resultado=en-ejecucion`, y la bola responde igual que en D5:
+  `BXT paso=14000000 … loc=72.77548,-0.54229987,7.197606 v=165.50632,-1.3140253,-4.0199313`,
+  `framebuffer pixeles=191 trama=0xC698CDDC647A67CC` — idénticos a D5.
+- mm3freeipad (20M, entorno canónico D3): `framebuffer pixeles=57941
+  trama=0xAAC203B22ECEFCC1`, `resultado=en-ejecucion` — trama canónica
+  idéntica, sin regresión.
+- Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
+  → `ok nucleo/loader 0.002s` / `ok nucleo/maquina 0.039s` (2026-12-10).
+
+### Propuesta COMPATIBILIDAD y siguiente acción
+
+La fila de manic2free propuesta en D5 queda igual, retirando la deuda:
+«✓ acelerómetro entrega al app-delegate (coincide con el registrado)…»
+pasa a «✓ acelerómetro entrega al objeto registrado con `setDelegate:` de
+`UIAccelerometer` (`DelegadoAcel`), con valores correctos y la bola
+responde al vector». Siguiente acción: control cerrado (autoguía/UI web)
+sobre manic2free hasta la meta del nivel —mismo frente que en mm3—.

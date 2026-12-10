@@ -539,3 +539,54 @@
     ok  	nucleo/platform	0.001s
     ok  	nucleo/recompilador	0.003s
     ```
+
+- Entrega B7 (condición pre-cableado del crítico B6 + gap de árbol;
+  commits `2397bb3` modelo, `2a49f08` tests — este handoff va en el
+  siguiente):
+
+  - 1a) Ciclo Padre A→B→A EJECUTADO en suite
+    (`TestPintarCicloPadresB7`): termina y pinta ambos rects.
+    Semántica declarada en código (`maquina/vistas2d.go`): el pintor
+    es fail-open ante ciclos (cortan la cadena sin ocultar; pintar
+    rects de un árbol corrupto es inocuo en una superficie de
+    depuración), ASIMÉTRICO a propósito con el hit-test, que ante un
+    ciclo es fail-closed (`botonAlcanzable` no despacha: una acción
+    de app sobre jerarquía corrupta sí es observable). Comentarios
+    cruzados en ambos sitios.
+  - 1b) Ancestro desconocido SOBRE padre oculto
+    (`TestPintarAncestroDesconocidoSobreOcultoB7`): cadena
+    nieto→padre oculto→0x9999 (sin modelar): el efectivo ya es true
+    al llegar al break, el nieto no pinta.
+  - 2) Modelo de árbol: `removeSubview:` modelado en el HLE
+    (`maquina/dyld.go`) y reparentado limpio en `addSubview:` (sale
+    de la lista del padre anterior; en el mismo padre se mueve al
+    frente como UIKit). `Subvistas` ya no queda obsoleta desde el
+    HLE; la guarda `hijo.Padre==padre` del pintor queda como defensa
+    para snapshots construidos a mano (documentado en
+    `maquina/vistas.go`). Test `TestRemoveSubviewYReparentadoB7` de
+    extremo a extremo sobre Contador: orden tras quitar del medio
+    ([vista,etiqueta,botón]→[vista,botón]), reparentado sin entrada
+    obsoleta en la ventana, oculto efectivo tras reparentar
+    (raíz oculta bloquea la pulsación y desocultar la restaura) y
+    quitar el botón deja `Padre=0` sin tocar la ventana.
+  - Volcado B5 idéntico (suite completa verde lo prueba); salidas:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -run 'TestPintarCicloPadresB7|TestPintarAncestroDesconocidoSobreOcultoB7|TestRemoveSubviewYReparentadoB7|TestHitTestJerarquiaB2' -v ./maquina/
+    === RUN   TestHitTestJerarquiaB2
+    --- PASS: TestHitTestJerarquiaB2 (0.03s)
+    === RUN   TestPintarCicloPadresB7
+        vistas2d_test.go:241: ciclo: A(20,20)=#ABDBDFFF B(50,50)=#E16B77FF
+    --- PASS: TestPintarCicloPadresB7 (0.00s)
+    === RUN   TestPintarAncestroDesconocidoSobreOcultoB7
+        vistas2d_test.go:266: desconocido-sobre-oculto: nieto(40,40)=#6CF52CFF padre(25,25)=#6CF52CFF raiz(5,5)=#6CF52CFF
+    --- PASS: TestPintarAncestroDesconocidoSobreOcultoB7 (0.00s)
+    === RUN   TestRemoveSubviewYReparentadoB7
+        vistas2d_test.go:343: arbol B7: ventana=[16948]
+    --- PASS: TestRemoveSubviewYReparentadoB7 (0.01s)
+    PASS
+    ok  	nucleo/maquina	0.047s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.132s
+    ok  	nucleo/loader	0.002s
+    ```

@@ -424,3 +424,66 @@
     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -run 'Sandbox|Contador|HitTest|HelloUIKit' ./maquina/
     ok  	nucleo/maquina	0.092s
     ```
+
+- Entrega B5 (2026-12-10, misma rama, sin push; sin esperar a C3):
+
+  - Commits: `c5007c6` (pintor + contrato), `d202a20` (tests).
+    Este handoff va en el siguiente.
+  - `maquina/vistas2d.go` (nuevo): `PintarJerarquiaEn(destino, ancho,
+    alto, InstantaneaVistas())`, `(*EstadoHLE).PintarVistas2D(destino,
+    ancho, alto)` y `RenderizarVistas()` (buffer propio del tamaño del
+    perfil). C3 lo consume desde `presentarCuadro` sin que B toque
+    `gl*.go`: `e.PintarVistas2D(e.Framebuffer, e.Ancho, e.Alto)`.
+    Nadie lo llama aún en producción; la trama GL del IPA queda
+    intacta (gate completa verde, sin tocar nada compartido salvo el
+    campo aditivo `VistaPlana.Subvistas` en `maquina/vistas.go`).
+  - Orden: pre-order del árbol (padre → hijos en orden de
+    `addSubview:` vía el nuevo campo `Subvistas`), no el de la lista
+    del contrato (Nivel, Objeto), que se conserva. Oculto efectivo
+    por subárbol; con ventana clave conocida sólo su subárbol pinta.
+    Rects recortados al buffer, puntos == píxeles (escala 1).
+  - Colores (correspondencia declarada): NO son de UIKit. Cada vista
+    lleva un opaco determinista `ColorVista2D(clase, objeto)` =
+    FNV-1a(clase, 0x00, objeto LE) → (bits 31..24, 23..16, 15..8, 255).
+    Misma identidad ⇒ mismo color siempre; es superficie de
+    depuración del modelo, pendiente de apariencia real.
+  - TEXTO: **no se pintan glifos** (nada falseado). Los fixtures no
+    traen atlas en bundle (`default16x16.tga` sólo está en el bundle
+    del juego; su rasterizador vive en `gl.go` vía `fuente_tga.go`).
+    Etiqueta/botón se representan por el fondo uniforme de su rect
+    (el test lo certifica: esquina == centro). Vía: blitter de glifos
+    de C en C3 o métricas 16x16 acordadas leyendo el atlas subido,
+    según el plan de B4 ya dejado aquí.
+  - Volcado de píxeles (salida literal de los tests):
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -run 'TestPintar' -v ./maquina/
+    === RUN   TestPintarVistasHelloYContador
+        vistas2d_test.go:43: HelloUIKit pixeles: vista(5,5)=#EE0E20FF etiqueta(160,40)=#A5A65AFF esquina(21,21)=#A5A65AFF boton(160,122)=#099B23FF ventana=#BF065BFF
+        vistas2d_test.go:74: Contador pixeles: etiqueta(160,40)=#E91B47FF boton(160,122)=#08A17BFF vista(5,5)=#8A1D45FF
+    --- PASS: TestPintarVistasHelloYContador (0.00s)
+    === RUN   TestPintarOrdenYOcultosB5
+        vistas2d_test.go:107: orden/ocultos: padre(5,5)=#0DBFABFF solape(20,20)=#E09AD7FF oculto(75,75)=#0DBFABFF nieto(70,70)=#0DBFABFF
+    --- PASS: TestPintarOrdenYOcultosB5 (0.00s)
+    === RUN   TestPintarVentanaOcultaNoPintaNada
+        vistas2d_test.go:137: ventana oculta: boton(160,122)=#00000000 ventana(5,5)=#00000000
+    --- PASS: TestPintarVentanaOcultaNoPintaNada (0.00s)
+    === RUN   TestPintarVistasEnBufferDelHost
+    --- PASS: TestPintarVistasEnBufferDelHost (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.006s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.118s
+    ok  	nucleo/loader	0.002s
+    ```
+
+  - Cobertura: píxeles clave de ventana/vista/etiqueta/botón en
+    HelloUIKit y Contador según sus rects; orden padre→hijo en
+    solape; subárbol oculto (y su nieto) no pinta; ventana oculta por
+    `setHidden:` real deja la superficie transparente; buffer del
+    host (ruta de C3) y defensas ante buffer corto/medidas cero.
+    Trama del IPA sin cambios: `./...` verde sin tocar `gl*.go` ni
+    el camino GL (ningún llamante nuevo en producción).
+  - Siguiente acción: C3 integra la llamada en `presentarCuadro` y
+    acuerda el blitter de glifos; con eso, B5b pinta texto sobre
+    estos fondos sin falsearlo.

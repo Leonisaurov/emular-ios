@@ -131,8 +131,10 @@ func main() {
 					backendGL.TrianguloPlano(inst, tri.A, tri.B, tri.C)
 				}
 			}
+			// C7: sin finish() aquí —la espera a GPU va fuera de la
+			// medición por cuadro (ver medirWebGL)—; el comparativo
+			// lee píxeles con LeerPixeles, que sí sincroniza.
 			backendGL.PresentarLote()
-			backendGL.Sincronizar()
 		}
 		renderWebGL := func() { renderWebGLLista(escena) }
 		for i := 0; i < 3; i++ {
@@ -212,7 +214,7 @@ func main() {
 	}
 	resultados["metodo"] = "misma escena y lienzo; 3 cuadros de calentamiento no contados; " +
 		"30 cuadros medidos por backend con tiempos por cuadro (mediana/rango); " +
-		"WebGL en lote (1 subida por cuadro) y sincroniza (finish) dentro de cada cuadro; " +
+		"WebGL en lote (1 subida por cuadro) con finish() FUERA del tiempo por cuadro medido (el software no tiene cola diferida: su raster sincrono va incluido); " +
 		"la comparativa manda por histograma (la tolerancia +-16 queda como cubo descriptivo, no umbral de paso)"
 	texto, _ := json.Marshal(resultados)
 	js.Global().Set("__C2RESULTS", string(texto))
@@ -339,6 +341,10 @@ func medirWebGL(backend *maquina.BackendWebGL2, render func(), resultados map[st
 		render()
 		tiempos = append(tiempos, float64(time.Since(instante).Microseconds())/1000)
 	}
+	// Simetría C7: un único finish al salir del bucle medido (fuera de
+	// los tiempos por cuadro); el software no paga equivalente porque
+	// no tiene cola diferida (su coste ya fue síncrono en cada cuadro).
+	backend.Sincronizar()
 	subidasLote, subidasTextura, dibujos := backend.EstadisticasLote()
 	ponerTiempos(resultados["webgl2"].(map[string]interface{}), tiempos)
 	gl := resultados["webgl2"].(map[string]interface{})
@@ -407,16 +413,21 @@ func cargarMaquinaIPA(datos []byte) (*maquina.Maquina, error) {
 // primer chunk con pasos >= pasosObjetivo y >=4 cuadros entregados
 // por el bucle de eventos (contador independiente del backend:
 // Pixeles no sirve, en la corrida WebGL el framebuffer software se
-// queda en el color de limpieza). Tope de 40M pasos. Devuelve los ms
-// por chunk (con su sincronización incluida).
-func ventanaIPA(m *maquina.Maquina, trasChunk func()) ([]float64, error) {
-	var tiempos []float64
+// queda en el color de limpieza). Tope de 40M pasos.
+//
+// Medición simétrica (C7): el tiempo del chunk se cierra tras
+// SincronizarTrama (presentación+flush de lote incluidos) y ANTES de
+// trasChunk; trasChunk (el finish() de WebGL, que espera a la GPU) va
+// fuera de la medición y su coste se devuelve aparte (fueraMs). El
+// software no tiene cola diferida: su raster síncrono va completo
+// dentro del chunk y trasChunk es nil —equivalente declarado—.
+func ventanaIPA(m *maquina.Maquina, trasChunk func() float64) (tiempos []float64, fueraMs float64, err error) {
 	for m.Pasos < 40000000 {
 		instante := time.Now()
 		ejecutados := 0
 		for k := 0; k < 1000000; k++ {
 			if err := m.Paso(); err != nil {
-				return tiempos, err
+				return tiempos, fueraMs, err
 			}
 			ejecutados++
 			if m.Terminada() {
@@ -429,10 +440,10 @@ func ventanaIPA(m *maquina.Maquina, trasChunk func()) ([]float64, error) {
 			}
 		}
 		m.HLE.SincronizarTrama()
-		if trasChunk != nil {
-			trasChunk()
-		}
 		tiempos = append(tiempos, float64(time.Since(instante).Microseconds())/1000)
+		if trasChunk != nil {
+			fueraMs += trasChunk()
+		}
 		if ejecutados == 0 {
 			break
 		}
@@ -440,7 +451,7 @@ func ventanaIPA(m *maquina.Maquina, trasChunk func()) ([]float64, error) {
 			break
 		}
 	}
-	return tiempos, nil
+	return tiempos, fueraMs, nil
 }
 
 // tramaPresentada replica la selección de bytes de NucleoMotor.trama:
@@ -487,6 +498,7 @@ func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
 		"pasosPorChunk":   1000000,
 		"tolerancia":      toleranciaPixeles,
 		"comparativaNota": "WebGL2 dibuja al canvas; la trama comparada es readback GL del último flush vs framebuffer software presentado. Las vistas 2D componen solo sobre el software (presentarDatos), no sobre el canvas GL: esa diferencia va incluida en la discrepancia.",
+		"metodo":          "chunks de 1M pasos; finish() de WebGL FUERA del chunk medido (coste aparte en msFinishFuera*); el software no tiene cola diferida: su raster sincrono va incluido en el chunk. Medianas/rango por chunk; sin afirmacion de ventaja sin GPU real.",
 	}
 	// --- Corrida A: software (defecto) ---
 	maqA, err := cargarMaquinaIPA(datos)
@@ -494,7 +506,7 @@ func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
 		resultados["error"] = "software: " + err.Error()
 		return resultados
 	}
-	tiemposA, errA := ventanaIPA(maqA, nil)
+	tiemposA, _, errA := ventanaIPA(maqA, nil)
 	tramaA := tramaPresentada(maqA)
 	h := fnv.New64a()
 	_, _ = h.Write(tramaA)
@@ -534,7 +546,13 @@ func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
 		return resultados
 	}
 	backendGL.ReiniciarEstadisticasLote()
-	tiemposB, errB := ventanaIPA(maqB, func() { backendGL.Sincronizar() })
+	// El finish() va FUERA del chunk medido (trasChunk): su coste se
+	// devuelve aparte y no infla los ms/chunk de WebGL (simetría C7).
+	tiemposB, fueraB, errB := ventanaIPA(maqB, func() float64 {
+		instante := time.Now()
+		backendGL.Sincronizar()
+		return float64(time.Since(instante).Microseconds()) / 1000
+	})
 	maquina.EstablecerFabricaBackend(nil)
 	backendGL.Sincronizar()
 	tramaB := backendGL.LeerPixeles(maqB.HLE.Ancho, maqB.HLE.Alto)
@@ -551,6 +569,10 @@ func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
 	}
 	if errB != nil {
 		gl["error"] = errB.Error()
+	}
+	gl["msFinishFueraTotal"] = redondear(fueraB)
+	if len(tiemposB) > 0 {
+		gl["msFinishFueraPorChunk"] = redondear(fueraB / float64(len(tiemposB)))
 	}
 	ponerTiemposChunk(gl, tiemposB)
 	resultados["webgl2"] = gl

@@ -157,12 +157,104 @@ de dispositivo, `SincronizarTrama`, HUDTextos y el forzado de
 un campo en `EstadoHLE` y tocar el despacho de `dyld.go`: es el paso de
 coordinación con D/integración, y el punto de partida natural de C2.
 
+## Entrega C2 — Prototipo WebGL 2 tras `BackendGL` (agent/graphics)
+
+Nota de integración: esta rama (`c8ebf50` + commits C2) no contiene los
+commits posteriores de `main` (C1 integrada hasta `8484c7d`, con CDP
+verificado por el orquestador: trama `567405AB997D13CF`). No se ha
+reescrito historia: el orquestador integra los commits C2 sobre `main`
+(cherry-pick; el contenido C1 de partida es el mismo que ya está en
+`main`). Sin push; no se ha tocado `web/*` (ni sus IDs `NucleoUI`),
+`dyld.go`, `BACKLOG.json`, `REGISTRO.md` ni `RENDIMIENTO.md`.
+
+Qué se entrega:
+
+- `maquina/gl_backend_webgl.go` (`js&&wasm`): `BackendWebGL2` implementa
+  `BackendGL` (Punto/plano/texturizado) sobre un canvas, con dos
+  programas (uniforme / sampler). **Copia en el envío**: `subirTextura`
+  copia `inst.DatosTextura` (que comparte array con `EstadoHLE`, ver C1)
+  a un `Uint8Array` nuevo en el momento de subirla; desde la subida,
+  mutar el slice Go ya no afecta a lo dibujado. Caché por identidad
+  (id/tamaño/puntero/longitud) como limitación de prototipo. Sin
+  `FLIP_Y`: la fila 0 de datos va en v≈0 en ambos lados (con flip, la
+  comparativa caía a 46 % discrepante; sin él, ver abajo). El readback
+  no se voltea: `readPixels` (fila 0 = NDC −1) ya coincide con el
+  indexado de `pixNDC` (voltear fue el primer bug de la medición:
+  92,94 % discrepante).
+- `maquina/gl_backend_webgl_comun.go`: escena propia determinista
+  (`EscenaC2`, 1200 primitivas: triángulo plano grande + cuad
+  texturizado + relleno plano/texturizado), `TexturaC2` 8×8,
+  `CompararTramasC2`/`VoltearVerticalC2` y la superficie de selección
+  (`NuevoBackendSoftware`, `NuevoEstadoBackend`, `LimpiarBackend`,
+  `InstantaneaBackend`). Tests nativos en
+  `maquina/gl_backend_webgl_test.go` (escena/textura/comparativa/volteo/
+  estado). El defecto del producto no cambia: sin instanciar el WebGL
+  explícitamente se sigue en el software (`nuevoBackendGL` intacto).
+- Arnés reproducible sin tocar `web/`: `cmd/c2escena/main.go`
+  (`js&&wasm`; crea su canvas, renderiza la escena con ambos backends,
+  compara y mide, publica `window.__C2RESULTS`), `scripts/c2-webgl.html`
+  (página anfitriona mínima, sin IDs NucleoUI) y `scripts/c2-medir.mjs`
+  (CDP 9222: navega, espera `__C2RESULTS`, cierra el WS e imprime el
+  JSON literal y los errores). Assets a `build/c2/` (gitignored) con:
+  `mkdir -p build/c2`, `cp scripts/c2-webgl.html build/c2/`,
+  `cp web/wasm_exec.js build/c2/` (copia de solo lectura),
+  `tcr -c 2 -H 512M -m 1G -s 1G -r 256M env GOOS=js GOARCH=wasm go build -o build/c2/c2escena.wasm ./cmd/c2escena`
+  (sin salida, exit 0). Servido en el puerto propio con
+  `python3 -m http.server 8769 --directory build/c2` en segundo plano
+  (curl: `200 1045` sobre `/c2-webgl.html`; servidor parado al acabar)
+  y medición serializada con `node scripts/c2-medir.mjs http://127.0.0.1:8769/c2-webgl.html`
+  sobre el CDP compartido ya vivo (Chrome/154 en 9222; no se lanzó otro).
+
+Método de medición (equivalente en ambos lados): misma escena, lienzo
+320×240 y `ConZ=false`; 3 cuadros de calentamiento no contados y 30
+cuadros cronometrados por backend con la escena completa (1200
+primitivas/cuadro). El software limpia y rasteriza síncrono en cada
+cuadro; WebGL sube cada triángulo (`bufferData` por primitiva, diseño
+del prototipo) y sincroniza con `finish()` dentro de cada cuadro
+antes de cerrar el crono —no se compara enqueue contra cómputo—.
+
+Comparativa (literal, última corrida): **no hay igualdad binaria entre
+implementaciones** y no se afirma: exactos 53,34 % y, con tolerancia
+justificada de ±16 por canal (filtrado bilineal/último bit y redondeo
+a 8 bits), dentro de tolerancia 62,81 % y **discrepantes 37,19 %**
+(media 12,37, máxima 248). Desglose que justifica la tolerancia: solo
+planos exactos 78,26 % / discrepantes 21,73 % (la cobertura ya discrepa
+sin textura: el software trunca los vértices a píxel entero en
+`pixNDC` y GL rasteriza con precisión subpíxel; en triángulos de
+10–26 px la banda de borde es gran parte del área), y solo
+texturizados exactos 42,46 % / discrepantes 36,26 % (el mismo
+desplazamiento de ≤1 px se amplifica por el gradiente UV). Salida
+literal completa:
+
+```
+{"comparativa":{"dentroTolerancia":48241,"dentroToleranciaPct":62.81,"diferenciaMaxima":248,"diferenciaMedia":12.37,"discrepantes":28559,"discrepantesPct":37.19,"exactos":40968,"exactosPct":53.34,"pixeles":76800},"comparativaSoloPlanos":{"dentroTolerancia":60109,"dentroToleranciaPct":78.27,"diferenciaMaxima":238,"diferenciaMedia":9.42,"discrepantes":16691,"discrepantesPct":21.73,"exactos":60105,"exactosPct":78.26,"pixeles":76800},"comparativaSoloTexturizados":{"dentroTolerancia":48955,"dentroToleranciaPct":63.74,"diferenciaMaxima":223,"diferenciaMedia":10.56,"discrepantes":27845,"discrepantesPct":36.26,"exactos":32612,"exactosPct":42.46,"pixeles":76800},"escena":{"lienzo":"320x240","planos":799,"primitivasPorCuadro":1200,"texturizados":401,"tolerancia":16},"metodo":"misma escena y lienzo; 3 cuadros de calentamiento no contados; 30 cuadros medidos por backend; WebGL sincroniza (finish) dentro de cada cuadro","software":{"cuadrosMedidos":30,"fps":118.48,"hashFnv":"D9B13E1A3B345D1A","msPorCuadro":8.44},"webgl2":{"cuadrosMedidos":30,"disponible":true,"fps":33.09,"msPorCuadro":30.22,"renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"}}
+{"errores":[]}
+```
+
+Tiempos (misma corrida): software **8,44 ms/cuadro (118,48 FPS)**;
+WebGL 2 **30,22 ms/cuadro (33,09 FPS)** sobre **SwiftShader**
+(ANGLE/Vulkan, CPU: el Chrome headless de CDP no tiene GPU real).
+Entre corridas el software fue estable (7,59–8,44 ms) y WebGL varió
+(21,83–30,22 ms) con la carga de la VM. Conclusión honesta: el
+prototipo es funcional en navegador, pero **no es más rápido** que el
+software en este entorno; las causas identificadas son el renderer
+SwiftShader por CPU, un `bufferData` por triángulo y el `finish()` por
+cuadro. Hash FNV de la escena software (`D9B13E1A3B345D1A`) idéntico en
+todas las corridas. Fallback: si `getContext("webgl2")` es nulo,
+`NuevoBackendWebGL2` devuelve error y el arnés lo registra como
+`webgl2.disponible=false, fallback=software (defecto)`; en el producto
+el defecto no se ha tocado, así que la trama del IPA
+(`567405AB997D13CF`, verificada por el orquestador al integrar C1) no
+cambia por C2.
+
+Gate Go: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
+→ `ok  nucleo/maquina 0.041s`.
+
 ## Siguiente acción
 
-C2 — prototipo de backend WebGL 2 (`js/wasm`, con build tags; en nativo y
-en tests seguirá el software): implementar `BackendGL` consumiendo
-`VerticeGL`+`InstantaneaGL`, selección coordinada (campo en `EstadoHLE`
-al integrar), fallback al software por defecto y comparativa software↔GPU
-con tolerancias justificadas. Antes o en la integración: ejecutar
-`node scripts/cdp-web-check.mjs http://127.0.0.1:8766/` con el CDP
-liberado y exigir trama `567405AB997D13CF`.
+C3: lote por cuadro (un único `bufferData` con toda la escena y una
+sincronización por cuadro ya existente) y medición en GPU real además
+de SwiftShader; con eso, selección coordinada del backend en el
+producto (campo en `EstadoHLE` + despacho en `dyld.go`, con D) para
+llevar la comparativa a una escena del IPA sin cambiar el defecto:
+software por defecto y fallback intacto hasta demostrar ventaja.

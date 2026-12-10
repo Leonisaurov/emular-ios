@@ -18601,6 +18601,15 @@
 - Salida: cherry-picks con conflicto resuelto; tests `ok`.
 - Estado: HECHO. Siguiente vía: A14/B11/C8/D13 en curso.
 
+### 2026-12-10 21:13 — A15 integrada inerte (emisor con memoria verificado en Node en destino)
+- Objetivo: integrar A15 (LDR/STR emitidos) tras cerrar las 3 condiciones de tests del crítico.
+- Hecho: cherry-pick `aa57037`..`64b73d2` → `main` (`fd9152e`..`4f6a9d3`), incluidas las condiciones: centinelas en los casos no-OOR, previo-aplicado+OOR con `id` exportado (+72), y carry del shifter discriminado (variante bit30). Gate completo verde en destino (con diferenciales Node) y trama del IPA intacta tras reconstruir el WASM. Creada A16 (pila + LDRD/STRD en el emisor) asignada a A.
+- Comando: `git cherry-pick aa57037 77bc8a8 48361ad 7cb1f69 64b73d2`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`;
+  `make build-js`; `node scripts/cdp-web-check.mjs`.
+- Salida: cherry-pick limpio; tests `ok` (1,016s recompilador con Node); CDP `trama 567405AB997D13CF`, `ok:true`.
+- Estado: HECHO. Siguiente vía: A16/B11/C8/D13 en curso. Nada enchufado al motor.
+
 ### 2026-12-10 21:06 — A14 integrada inerte (emisor WASM verificado en Node en destino)
 - Objetivo: integrar el prototipo emisor IR→WASM tras crítica APROBAR CON CONDICIONES (pre-enchufe).
 - Hecho: cherry-pick `b5a67c4`..`44610e7` → `main` (`7b58c95`..`fd140b6`); en destino, `TestEmitirWASMNodeBloques` (recto/CBZ/IT) y `TestEmitirFueraDeSubconjunto` PASS, coste de emisión reproducido (2,7 µs/módulo de 3 bloques, n=201, ≈50× más barato que el frío de descubrimiento); gate completo verde y trama del IPA intacta. Quedan para A15: caso Node con V=1/shifter y bucle CBZ de ≥2 iteraciones, más LDR/STR en el emisor.

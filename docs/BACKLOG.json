@@ -621,12 +621,25 @@
       "prioridad": 3,
       "dependencias": ["A14-EMISOR-WASM"],
       "criterios_aceptacion": ["LDR/STR emitidos ejecutan en Node idénticos a EjecutarIR (estado+memoria) en los casos del prototipo", "los 2 casos Node del crítico en verde", "fuera del subconjunto sigue errorando; sin enchufar ni afirmar velocidad"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/emisor*.go", "recompilador/DISENO-A1.md"],
       "commit_base": "da19a0a",
       "evidencia": "A14: emisión ~1µs/bloque; sin casos Node con V=1 ni bucle >1 vuelta (crítico A14)",
       "proxima_accion": "LDR/STR en el emisor + casos Node V=1 y bucle real"
+    },
+    {
+      "id": "A16-EMISOR-PILA-LDRD",
+      "objetivo": "Ampliar el emisor WASM a operaciones de pila (PUSH/POP/LDM/STM) y LDRD/STRD sobre el ABI actual, con diferenciales Node vs EjecutarIR (estado+memoria, incluidos base-en-lista y frontera de rango); el resto sigue errorando la emisión",
+      "prioridad": 3,
+      "dependencias": ["A15-EMISOR-MEMORIA"],
+      "criterios_aceptacion": ["pila y LDRD/STRD emitidos ejecutan en Node idénticos a EjecutarIR en los casos del prototipo (incl. writeback tras acceso y rango previo)", "fuera del subconjunto sigue errorando; sin enchufar ni afirmar velocidad", "DISENO §8 actualizado con el subconjunto emitido resultante"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/emisor*.go", "recompilador/DISENO-A1.md"],
+      "commit_base": "da19a0a",
+      "evidencia": "A15: LDR/STR simples emitidos con chequeo en ejecución e id exportado (+72); pila/LDRD eran frontera explícita",
+      "proxima_accion": "Emitir PUSH/POP/LDM/STM y LDRD/STRD con diferenciales Node"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

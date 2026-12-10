@@ -18560,6 +18560,15 @@
 - Salida: cherry-picks limpios; suites `ok`; CDP trama intacta, `ok:true`.
 - Estado: HECHO. Siguiente vía: A11/B9-crítica/C7/D11 en curso.
 
+### 2026-12-10 20:47 — B9 integrada (escala UIScreen real); B10 asignada
+- Objetivo: integrar B9 (separación puntos/píxeles + pintura escalada) tras crítica APROBAR.
+- Hecho: cherry-pick `c819a48`..`b4ec6a8` → `main` (`7d882ff`..`88d8405`); suite `./maquina ./loader` verde en destino, WASM reconstruido y `cdp-web-check` con trama intacta (con scale=1 el volcado B5/B8 no cambia; la firma que C llama queda intacta). Pregunta abierta no bloqueante del crítico: guarda `+Inf` en `PintarJerarquiaEnEscala` (inalcanzable: la escala efectiva solo devuelve 1/2/3). Creada B10 (cobertura ASCII de la fuente) asignada a B.
+- Comando: `git cherry-pick c819a48 c5bddf7 b4ec6a8`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `make build-js`; `node scripts/cdp-web-check.mjs`.
+- Salida: cherry-pick limpio; tests `ok`; CDP `20451 px · trama 567405AB997D13CF`, `ok:true`.
+- Estado: HECHO. Siguiente vía: A11/B10/C7/D11 en curso.
+
 ### 2026-12-10 20:36 — B7 y C5 integradas (árbol completo; semántica de hash fijada)
 - Objetivo: integrar B7 (ciclo/remove/reparentado con tests ejecutados) y C5 (hash en `presentarCuadro`) con gates en destino.
 - Hecho: B7 cherry-pick `2397bb3`..`1993ab6` → `main` (`2cc711d`..`06534ce`) tras verificar en destino los tests wrong-parent/re-add (el modelo ya era correcto; solo tests). C5 cherry-pick `1005084`+`724aee7` → `main` (`27c54d1`, `6725573`): test que fija que en `presentarCuadro` el hash almacenado es el del cuadro GL sin vistas mientras lo presentado lleva los fondos compuestos; cambio en `gl.go` solo comentario (confirmado por el crítico); nadie del producto usa esa ruta (arnés+tests). Suite `./maquina` verde en destino y trama del IPA intacta (web-check). A9 queda devuelta solo para casos de test que maten MUT2/MUT3 (el código ya es correcto según sondas del crítico). Creada B8 (glifos de texto propios) asignada a B.

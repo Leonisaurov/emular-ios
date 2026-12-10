@@ -465,7 +465,7 @@
       "prioridad": 4,
       "dependencias": ["B8-TEXTO-GLIFOS"],
       "criterios_aceptacion": ["scale por perfil con tests de bounds/applicationFrame/scale por dispatch", "pintura a escala 2 verificada en píxeles (fondo y glifo escalados sin recorte espurio)", "por defecto (perfil sin escala) el volcado B5/B8 no cambia"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/uiscreen*.go", "maquina/vistas2d*.go", "maquina/fuente2d.go"],
       "commit_base": "da19a0a",
@@ -510,6 +510,19 @@
       "commit_base": "da19a0a",
       "evidencia": "crítico C6: finish WebGL dentro del chunk (sesgo); zDeOrden sin cota probado; selección global de paquete",
       "proxima_accion": "Medición simétrica + cota zDeOrden + diseño de selección por sesión"
+    },
+    {
+      "id": "B10-COBERTURA-FUENTE",
+      "objetivo": "Cobertura ASCII imprimible completa en fuente2d (definida por código) con tests de pintado de cadena mixta (mayúsculas, minúsculas, dígitos, signos comunes) y avance/recorte verificados; lo no cubierto sigue avanzando en blanco declarado",
+      "prioridad": 4,
+      "dependencias": ["B9-ESCALA-UISCREEN"],
+      "criterios_aceptacion": ["los 95 imprimibles ASCII tienen glifo o constan como blanco declarado por diseño", "test de pintado de cadena mixta con píxeles de tinta por carácter representativo", "sin regresión B5-B9 (volcados idénticos a escala 1 y 2)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/fuente2d.go", "maquina/texto_b8_test.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B8: cobertura limitada a fixtures con avance en blanco; B9: escala real integrada",
+      "proxima_accion": "Completar glifos ASCII imprimibles con tests"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

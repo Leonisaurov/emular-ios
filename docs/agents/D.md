@@ -1081,3 +1081,88 @@ PNGs `manic-canon.png`/`manic20m.png`/`mm3control.png`.
 Siguiente acción concreta: demostrar entrada real en manic2free vía vector
 de aceleración del arnés/UI (no toque), con sonda de posición/velocidad de la
 bola en el nivel ya renderizado, para cerrar «Interactiva» como en mm3.
+
+## Entrega D4-ENTRADA-REAL (2026-12-10) — «Interactiva» REFUTADA en manic2free
+
+Clasificación: **Cargable ✓ · Inicializa ✓ · Renderiza ✓ · Interactiva ✗
+(no demostrada)**. Sin teletransportes ni escrituras de estado: solo sondas
+de lectura (`IOS_BOLA_TRACE`, líneas `BXT` vía `CuerpoBola`) y entrada
+legítima del arnés (`IOS_ACEL`/`IOS_ACEL_HLE`, `IOS_TOUCHPAD`/`IOS_TOUCH`).
+Sin cambios de código (defecto candidato localizado pero sin causa raíz
+confirmada: no se parchea a ciegas). CDP no usado. Logs en
+`~/Develop/.tmp/d4entrada/{base30m,acelsinhle,acel2x,aceldebug,touchpad,touchizq,padsolo}.log`.
+
+Comandos (build una vez en `.tmp/d4entrada/ipaejecutar`):
+
+```
+env IOS_RELOJ=1 IOS_WELCOME=1 IOS_VFP_DOUBLE=1 IOS_BOLA_TRACE=2000000 tcr -c 3 -m 2G -H 1536M -s 1G -r 512M /data/home/Develop/.tmp/d4entrada/ipaejecutar /data/home/Develop/Emular/IOS/web/ipa-ref/manic2free.ipa 30000000   # base
+env IOS_RELOJ=1 IOS_WELCOME=1 IOS_VFP_DOUBLE=1 IOS_ACEL=2,0 IOS_BOLA_TRACE=2000000 tcr … 30000000        # campos sin entrega
+env IOS_RELOJ=1 IOS_WELCOME=1 IOS_VFP_DOUBLE=1 IOS_ACEL_HLE=1 IOS_ACEL=2,0 IOS_DUMP_ACEL_EVENT=1 tcr … 2000000   # entrega por evento
+env IOS_RELOJ=1 IOS_WELCOME=1 IOS_VFP_DOUBLE=1 IOS_TOUCHPAD=1 IOS_TOUCH=300,120 IOS_TOUCH_EVERY=200000 IOS_BOLA_TRACE=2000000 tcr … 30000000   # pad + toque derecha
+env IOS_RELOJ=1 IOS_WELCOME=1 IOS_VFP_DOUBLE=1 IOS_TOUCHPAD=1 IOS_TOUCH=50,120 IOS_TOUCH_EVERY=200000 IOS_BOLA_TRACE=2000000 tcr … 30000000    # pad + toque izquierda
+env IOS_RELOJ=1 IOS_WELCOME=1 IOS_VFP_DOUBLE=1 IOS_TOUCHPAD=1 IOS_BOLA_TRACE=2000000 tcr … 30000000        # solo modo pad (control)
+```
+
+### Trazas literales (loc / v de la bola, mismo arnés)
+
+Base: `BXT paso=12000000 … loc=3.0267284,-0.003236402,6.707876 v=17.081942,-0.053840283,-2.2053492`;
+`paso=14000000 loc=-13.084458,0.009312777,6.9134445 v=-108.42446,0.62420857,-5.2461267`;
+`paso=16000000 loc=-114.982216,1.209182,-8.256312 v=-115.62035,3.0182087,-70.914`
+(rueda por la pendiente — `grav=-2.2310128,0.017848102,-0.588399` —, cae y
+respawnea en ciclos; `framebuffer pixeles=9692` a 30M).
+
+| Corrida | loc @14M | loc @16M | Lectura |
+| --- | --- | --- | --- |
+| Base (sin entrada) | -13.084458,0.0093,6.9134 | -114.982216,1.209,-8.256 | pendiente, cae |
+| `IOS_ACEL=2,0` sin `IOS_ACEL_HLE` | **bit-idéntica a base** | **bit-idéntica a base** | campos inertes sin entrega por evento |
+| `IOS_TOUCHPAD=1` sin toque | 10.418856,-0.158,6.9527 | 67.46313,0.124,7.412 | modo pad: `grav.x=0`, rueda +x en suelo |
+| Pad + toque (300,120) | idéntica a pad-solo | idéntica a pad-solo | la coordenada no dirige |
+| Pad + toque (50,120) | idéntica a pad-solo | idéntica a pad-solo | ídem, lado opuesto sin efecto |
+
+### Bloqueo 1 (acelerómetro): la entrega por evento mata la corrida
+
+`ACELEVENT2 paso=781130 imp=0x5C20 delegado=0x40C5ED4 acel=0x4145BD0 x=2 y=0`
+seguido de `evento [hle] objc_msgSend  y -> 0x0`, `z -> 0x0` y
+`pasos=781217 pc=0x00000000 … estado=error error=instrucción no implementada … resultado=detenido`.
+El HLE construye el `UIAcceleration` sintético correcto (dobles en
+`Tamano()-0x300`, `maquina/dyld.go:2050`) y despacha al IMP con R2/R3
+correctos (`iniciarEvento4`, `maquina/dyld.go:1852`), pero dentro del
+callback de esta build la app mensajéa `y/z` con **receptor 0** y la
+ejecución salta a PC=0 a los 87 pasos. Candidato a defecto HLE general en la
+identidad delegado/objeto-acelerómetro de la ruta de registro de esta build
+(el delegado capturado `0x40C5ED4` cae en la zona de widgets del HLE);
+`iniciarEventoAcelerometro` (`maquina/dyld.go:2006`) además no tiene
+ningún llamante. No se aplica parche especulativo sin trazar
+`setDelegate:` de `UIAccelerometer` en esta build.
+
+### Bloqueo 2 (thumb pad): el modo cambia la gravedad, la coordenada no
+
+`IOS_TOUCHPAD=1` pone `grav.x=0` (frente a −2.231 de la base) y la bola rueda
++x sobre el suelo sea cual sea el toque — incluida la corrida sin toque,
+bit-idéntica en loc/v a derecha e izquierda. Es decir: el pad no está
+cableado a la posición del toque en el modelo HLE actual, solo el modo.
+Tampoco se fuerza aquí: sin dirección desde la entrada no hay vector que
+comparar con umbral/pendiente (a ese bloqueo nunca se llega).
+
+### Clasificación y propuesta para COMPATIBILIDAD.md
+
+«Interactiva» queda **refutada para manic2free.ipa en esta entrega** (no por
+el umbral de 1–2 g ni por la pendiente —documentados en mm3—, sino antes:
+el vector de aceleración no llega utilizable a la física). Texto propuesto
+para sustituir la fila de manic2free en `COMPATIBILIDAD.md`:
+
+| IPA | Slice | Carga | Inicializa | Renderiza | Interactúa | Notas |
+| --- | --- | --- | --- | --- | --- | --- |
+| `manic2free.ipa` | fat armv6+armv7 → armv7, entry 0x471C | ✓ 214/214 | ✓ | ✓ (perfil bienvenida) | ✗ refutada D4: entrega accel se detiene a los 781k pasos (receptor 0 en y/z); toque sin efecto direccional (solo modo pad) | Sin flags se queda en howtoplay (dt=0) por diseño |
+
+### Gate y siguiente acción
+
+Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
+→ `ok nucleo/loader 0.005s` / `ok nucleo/maquina 0.037s` (2026-12-10).
+Sin cambios de código en D4 (solo este handoff); commit único de docs.
+
+Siguiente acción concreta (defecto HLE candidato): trazar el registro del
+delegado del acelerómetro en manic2free (`setDelegate:`/`setUpdateInterval:`
+sobre `UIAccelerometer`, sonda tipo `IOS_TIMER_TRACE`/`MSG` ya existente),
+corregir la identidad delegado/objeto en general con test —y verificar que
+mm3 (cuya entrega sí funciona) no regresa— antes de reintentar D4.

@@ -202,9 +202,10 @@ var ColorTexto2D = [4]uint8{0xFF, 0xFF, 0xFF, 0xFF}
 // pintarTexto2D dibuja texto con la fuente 5x7 dentro de rect.
 // centrada=false: pegado a la izquierda con padding 2*escala.
 // centrada=true: centrado horizontal. Vertical siempre centrada.
-// Escala: 2 si todo el texto cabe a escala 2 en el rect, si no 1 (y se
-// recorta por el borde derecho del rect). Ningún píxel de glifo sale
-// del rect ni del buffer.
+// Escala: 2 si todo el texto cabe a escala 2 en el rect CONTANDO el
+// padding a la izquierda (sólo cuando no es centrada), si no 1 (y a
+// escala 1 aún puede recortarse por el borde derecho). Ningún píxel de
+// glifo sale del rect ni del buffer.
 func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto string, centrada bool) {
 	runas := []rune(texto)
 	if len(runas) == 0 {
@@ -218,7 +219,15 @@ func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto strin
 	}
 	escala := 1
 	anchoEscala2 := len(runas)*6*escala*2 - escala*2
-	if altoRect >= 14 && anchoRect >= anchoEscala2 {
+	// El padding cuenta en el «cabe» (B8-condiciones): a la izquierda el
+	// texto empieza en rx0+2*escala, así que a escala 2 necesita además
+	// 4 px de padding; si no cabe con padding se baja a escala 1 y se lee
+	// entero antes que amputar la cola. Centrada no lleva padding.
+	cabeEscala2 := altoRect >= 14 && anchoRect >= anchoEscala2
+	if !centrada {
+		cabeEscala2 = cabeEscala2 && anchoRect >= anchoEscala2+4
+	}
+	if cabeEscala2 {
 		escala = 2
 	}
 	anchoTexto := len(runas)*6*escala - escala

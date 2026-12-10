@@ -478,7 +478,7 @@
       "prioridad": 3,
       "dependencias": ["A10-LDRPC-EXTENDER"],
       "criterios_aceptacion": ["BLX-reg y MUL/MLA con diferenciales de estado completo en verde (incl. cambio de modo y LR)", "re-perfil 10M determinista con desglose actualizado", "nada enchufado por defecto"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/*"],
       "commit_base": "da19a0a",
@@ -523,6 +523,19 @@
       "commit_base": "da19a0a",
       "evidencia": "B8: cobertura limitada a fixtures con avance en blanco; B9: escala real integrada",
       "proxima_accion": "Completar glifos ASCII imprimibles con tests"
+    },
+    {
+      "id": "A12-TBB-LDRD-COLAS",
+      "objetivo": "TBB/TBH (6), LDRD (1) y coproc (1) en la IR con diferenciales ejecutados vs intérprete, más el diferencial BLX Rm=15 pre-enchufe del crítico A11; el grueso residual queda en la decisión VFP (§7, fallback C salvo reapertura por métrica)",
+      "prioridad": 4,
+      "dependencias": ["A11-BLXREG-MUL"],
+      "criterios_aceptacion": ["TBB/TBH/LDRD/coproc con diferenciales de estado completo en verde (o rechazo conjunto documentado si el decodificador no los emite en este perfil)", "diferencial BLX Rm=15 ejecutado A32/Thumb", "re-perfil 10M determinista; nada enchufado"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/*"],
+      "commit_base": "da19a0a",
+      "evidencia": "A11: 145 no soportadas (vfp=123 vfp-pila=14 tbb=4 tbh=2 ldrd=1 coproc=1); salvedad BLX §6 pre-enchufe",
+      "proxima_accion": "TBB/TBH/LDRD/coproc + diferencial BLX Rm=15"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

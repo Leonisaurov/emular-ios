@@ -18569,6 +18569,15 @@
 - Salida: cherry-pick limpio; tests `ok`; CDP `20451 px · trama 567405AB997D13CF`, `ok:true`.
 - Estado: HECHO. Siguiente vía: A11/B10/C7/D11 en curso.
 
+### 2026-12-10 20:50 — A11 integrada inerte (BLX-reg/MUL, salvedad pre-enchufe en DISENO §6)
+- Objetivo: integrar A11 tras crítica APROBAR (condiciones solo para el enchufe futuro).
+- Hecho: cherry-pick `7c188b9`..`2981859` → `main` (`3e99fb0`..`2318a30`); gate verde en destino y perfil re-ejecutado idéntico (91,68 %, 1948 compilables, 145 no soportadas: vfp=123, vfp-pila=14, tbb=4, tbh=2, ldrd/coproc=1). WASM reconstruido con trama intacta. Quedan como pre-enchufe (DISENO §6): sincronizar la contabilidad BLX del intérprete o evitar BLX-reg→SVC, y el diferencial Rm=15 (pasa a A12). Creada A12 (TBB/TBH/LDRD/coproc + BLX Rm=15) asignada a A.
+- Comando: `git cherry-pick 7c188b9 f72d098 2981859`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`;
+  `make build-js`; `node scripts/cdp-web-check.mjs`.
+- Salida: cherry-pick limpio; tests `ok`; CDP `trama 567405AB997D13CF`, `ok:true`.
+- Estado: HECHO. Siguiente vía: A12/B10-crítica/C7-fix/D11-crítica en curso.
+
 ### 2026-12-10 20:36 — B7 y C5 integradas (árbol completo; semántica de hash fijada)
 - Objetivo: integrar B7 (ciclo/remove/reparentado con tests ejecutados) y C5 (hash en `presentarCuadro`) con gates en destino.
 - Hecho: B7 cherry-pick `2397bb3`..`1993ab6` → `main` (`2cc711d`..`06534ce`) tras verificar en destino los tests wrong-parent/re-add (el modelo ya era correcto; solo tests). C5 cherry-pick `1005084`+`724aee7` → `main` (`27c54d1`, `6725573`): test que fija que en `presentarCuadro` el hash almacenado es el del cuadro GL sin vistas mientras lo presentado lleva los fondos compuestos; cambio en `gl.go` solo comentario (confirmado por el crítico); nadie del producto usa esa ruta (arnés+tests). Suite `./maquina` verde en destino y trama del IPA intacta (web-check). A9 queda devuelta solo para casos de test que maten MUT2/MUT3 (el código ya es correcto según sondas del crítico). Creada B8 (glifos de texto propios) asignada a B.

@@ -92,7 +92,12 @@ func main() {
 				backendSW.TrianguloPlano(inst, tri.A, tri.B, tri.C)
 			}
 		}
-		return append([]byte(nil), estado.Framebuffer[:lienzoAncho*lienzoAlto*4]...)
+		// C8: sin copia del framebuffer en la ruta medida (antes esta
+		// copia de 307200 B iba dentro del tiempo por cuadro del
+		// software). Se devuelve la referencia; quien capture copia
+		// explícitamente fuera de la medición (ver abajo) y su coste
+		// se cuantifica aparte con micro-bench.
+		return estado.Framebuffer[:lienzoAncho*lienzoAlto*4]
 	}
 	renderSoftware := func() []byte { return renderSoftwareLista(escena) }
 
@@ -100,7 +105,7 @@ func main() {
 	for i := 0; i < 3; i++ {
 		renderSoftware()
 	}
-	tramaSW := renderSoftware()
+	tramaSW := append([]byte(nil), renderSoftware()...)
 	h := fnv.New64a()
 	_, _ = h.Write(tramaSW)
 	resultados["software"] = map[string]interface{}{
@@ -177,6 +182,23 @@ func main() {
 
 	medirSoftware(renderSoftware, resultados)
 
+	// C8: micro-bench de la copia de framebuffer (307200 B) que antes
+	// iba dentro del render medido del software. No se suma a las
+	// medianas netas publicadas; se reporta su coste por operación.
+	{
+		const opsCopia = 1000
+		inicio := time.Now()
+		var destino []byte
+		for i := 0; i < opsCopia; i++ {
+			destino = append([]byte(nil), estado.Framebuffer[:lienzoAncho*lienzoAlto*4]...)
+		}
+		_ = destino
+		sw := resultados["software"].(map[string]interface{})
+		sw["copiaFramebufferBytes"] = lienzoAncho * lienzoAlto * 4
+		sw["copiaFramebufferMsPorOp"] = redondear(float64(time.Since(inicio).Microseconds()) / 1000 / opsCopia)
+		sw["copiaFueraDeLaMedida"] = true
+	}
+
 	// C4: jerarquía propia observable a píxeles en lo presentado. Se
 	// añaden un padre UIView y su hijo UILabel al estado software ya
 	// renderizado, se presenta, y se lee UltimoFramebuffer (la copia
@@ -214,7 +236,7 @@ func main() {
 	}
 	resultados["metodo"] = "misma escena y lienzo; 3 cuadros de calentamiento no contados; " +
 		"30 cuadros medidos por backend con tiempos por cuadro (mediana/rango); " +
-		"WebGL en lote (1 subida por cuadro) con finish() FUERA del tiempo por cuadro medido (el software no tiene cola diferida: su raster sincrono va incluido); " +
+		"WebGL en lote (1 subida por cuadro) con finish() FUERA del tiempo por cuadro medido y agregado aparte (msFinishFueraTotal; totales con/sin finish por separado; el software no tiene cola diferida: su raster sincrono va incluido y su copia de 307200 B va FUERA de la medida, cuantificada en copiaFramebufferMsPorOp); control adicional con finish por cuadro (controlConFinish*) para acotar backpressure; " +
 		"la comparativa manda por histograma (la tolerancia +-16 queda como cubo descriptivo, no umbral de paso)"
 	texto, _ := json.Marshal(resultados)
 	js.Global().Set("__C2RESULTS", string(texto))
@@ -341,10 +363,13 @@ func medirWebGL(backend *maquina.BackendWebGL2, render func(), resultados map[st
 		render()
 		tiempos = append(tiempos, float64(time.Since(instante).Microseconds())/1000)
 	}
-	// Simetría C7: un único finish al salir del bucle medido (fuera de
-	// los tiempos por cuadro); el software no paga equivalente porque
-	// no tiene cola diferida (su coste ya fue síncrono en cada cuadro).
+	// Simetría C7/C8: un único finish al salir del bucle medido (fuera
+	// de los tiempos por cuadro, coste agregado aparte); el software
+	// no paga equivalente porque no tiene cola diferida (su coste ya
+	// fue síncrono en cada cuadro).
+	inicioFinish := time.Now()
 	backend.Sincronizar()
+	finishFueraMs := float64(time.Since(inicioFinish).Microseconds()) / 1000
 	subidasLote, subidasTextura, dibujos := backend.EstadisticasLote()
 	ponerTiempos(resultados["webgl2"].(map[string]interface{}), tiempos)
 	gl := resultados["webgl2"].(map[string]interface{})
@@ -355,6 +380,30 @@ func medirWebGL(backend *maquina.BackendWebGL2, render func(), resultados map[st
 	gl["dibujos"] = dibujos
 	gl["subidasLotePorCuadro"] = redondear(float64(subidasLote) / cuadrosMedidos)
 	gl["dibujosPorCuadro"] = redondear(float64(dibujos) / cuadrosMedidos)
+	// Totales por separado (C8): sin finish (suma de cuadros medidos) y
+	// con finish (sin finish + el único finish agregado tras el bucle).
+	totalSinFinish := 0.0
+	for _, t := range tiempos {
+		totalSinFinish += t
+	}
+	gl["msTotalSinFinish"] = redondear(totalSinFinish)
+	gl["msFinishFueraTotal"] = redondear(finishFueraMs)
+	gl["msTotalConFinish"] = redondear(totalSinFinish + finishFueraMs)
+	// Control de backpressure (C8): 30 cuadros con finish() por cuadro
+	// (render + Sincronizar cronometrados juntos). Si la cola diferida
+	// inflara las colas, el máx con finish por cuadro debería sostener
+	// el del bucle sin finish; si no, queda declarado incierto.
+	tiemposCtrl := make([]float64, 0, cuadrosMedidos)
+	for i := 0; i < cuadrosMedidos; i++ {
+		instante := time.Now()
+		render()
+		backend.Sincronizar()
+		tiemposCtrl = append(tiemposCtrl, float64(time.Since(instante).Microseconds())/1000)
+	}
+	mediaCtrl, medianaCtrl, _, maxCtrl := resumenTiempos(tiemposCtrl)
+	gl["controlConFinishMsMedia"] = redondear(mediaCtrl)
+	gl["controlConFinishMsMediana"] = redondear(medianaCtrl)
+	gl["controlConFinishMsMax"] = redondear(maxCtrl)
 }
 
 // --- Modo IPA (C6): misma ventana que cdp-web-check, dos backends ---
@@ -498,7 +547,7 @@ func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
 		"pasosPorChunk":   1000000,
 		"tolerancia":      toleranciaPixeles,
 		"comparativaNota": "WebGL2 dibuja al canvas; la trama comparada es readback GL del último flush vs framebuffer software presentado. Las vistas 2D componen solo sobre el software (presentarDatos), no sobre el canvas GL: esa diferencia va incluida en la discrepancia.",
-		"metodo":          "chunks de 1M pasos; finish() de WebGL FUERA del chunk medido (coste aparte en msFinishFuera*); el software no tiene cola diferida: su raster sincrono va incluido en el chunk. Medianas/rango por chunk; sin afirmacion de ventaja sin GPU real.",
+		"metodo":          "chunks de 1M pasos; finish() de WebGL FUERA del chunk medido (coste aparte en msFinishFuera*; totales con/sin finish por separado en msTotalConFinish/msTotalSinFinish); el software no tiene cola diferida: su raster sincrono va incluido en el chunk. Medianas/rango por chunk; sin afirmacion de ventaja sin GPU real.",
 	}
 	// --- Corrida A: software (defecto) ---
 	maqA, err := cargarMaquinaIPA(datos)
@@ -575,6 +624,12 @@ func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
 		gl["msFinishFueraPorChunk"] = redondear(fueraB / float64(len(tiemposB)))
 	}
 	ponerTiemposChunk(gl, tiemposB)
+	// Totales por separado (C8): msTotal ya es sin finish; con finish
+	// se publica como suma explícita para comparar contra el software.
+	if total, ok := gl["msTotal"].(float64); ok {
+		gl["msTotalSinFinish"] = total
+		gl["msTotalConFinish"] = redondear(total + fueraB)
+	}
 	resultados["webgl2"] = gl
 
 	if len(tramaA) == len(tramaB) && len(tramaA) > 0 {

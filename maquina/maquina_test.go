@@ -954,11 +954,22 @@ func TestNSUserDefaultsNSStringSintetico(t *testing.T) {
 		t.Fatalf("Defaults[nivel_superado] = %d, esperado 8 (mapa: %v)", got, m.HLE.Defaults)
 	}
 
-	// Una clave nueva con el mismo texto debe leer el valor guardado.
+	// El lector crea su propio NSString con el mismo texto (como la app:
+	// escritor y lector no comparten objeto) y debe leer el valor guardado.
+	m.Registros.R[0] = 0x4000
+	m.Registros.R[1] = 0x900
+	m.Registros.R[2] = 0xA00
+	if err := m.Llamar("_objc_msgSend"); err != nil {
+		t.Fatal(err)
+	}
+	claveLectura := m.Registros.R[0]
+	if claveLectura == clavePaso {
+		t.Fatalf("stringWithUTF8String: reutilizo el objeto escritor 0x%X", clavePaso)
+	}
 	escribir(0xC00, "integerForKey:")
 	m.Registros.R[0] = 0x4000
 	m.Registros.R[1] = 0xC00
-	m.Registros.R[2] = clavePaso
+	m.Registros.R[2] = claveLectura
 	if err := m.Llamar("_objc_msgSend"); err != nil {
 		t.Fatal(err)
 	}

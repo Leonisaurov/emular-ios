@@ -906,6 +906,9 @@ func (e *EstadoHLE) presentarDatos(datos []byte) {
 		}
 		copy(e.UltimoFramebuffer, datos)
 	}
+	// C3: el presentador consume el contrato de vistas de B (sin pintar
+	// todavía; B4 asignará pintarVistas2D). Ver gl_presentar_vistas.go.
+	e.consumirInstantaneaVistas()
 }
 
 // actualizarTrama sólo marca el framebuffer como modificado. Calcular la

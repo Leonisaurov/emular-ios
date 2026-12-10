@@ -107,6 +107,15 @@ type EstadoHLE struct {
 	SiguienteObj          uint32                       // siguiente dirección del dominio Objective-C
 	Selectores            map[string]int
 	Defaults              map[string]uint32 // NSUserDefaults: valores enteros por clave
+	// Sandbox virtual por app (B2): raíz que pone el HOST (nunca la app) y
+	// bundle id de la app cargada. Vacío = sólo memoria (build web).
+	// Layout y reglas de aislamiento en maquina/sandbox.go.
+	SandboxRaiz string
+	AppID       string
+	// defaultsSandboxCargado: el fichero de preferencias ya se fusionó.
+	// defaultsEnDisco: subconjunto persistido (cargado + escrito en sesión).
+	defaultsSandboxCargado bool
+	defaultsEnDisco        map[string]uint32
 	UIActiva              bool
 	Delegate              string
 	DelegadoAcel          uint32   // objeto registrado con setDelegate: del acelerómetro

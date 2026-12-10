@@ -627,7 +627,13 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 			m.HLE.Instancias[objeto] = "NSString"
 			m.Registros.R[0] = objeto
+		case "standardUserDefaults":
+			// Singleton por máquina: en el HLE el receptor (la clase o el
+			// objeto ya entregado) hace las veces de instancia; las
+			// claves viven en HLE.Defaults con respaldo en sandbox.
+			m.Registros.R[0] = receptor
 		case "integerForKey:":
+			m.HLE.cargarDefaultsSandbox()
 			obj := m.Registros.R[2]
 			clave := m.claveDeObjeto(obj)
 			if depurarAcel {
@@ -640,9 +646,11 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = 0
 			}
 		case "setInteger:forKey:":
+			m.HLE.cargarDefaultsSandbox()
 			obj := m.Registros.R[3]
 			clave := m.claveDeObjeto(obj)
 			m.HLE.Defaults[clave] = m.Registros.R[2]
+			m.HLE.guardarDefaultsSandbox(clave, m.Registros.R[2])
 			if os.Getenv("IOS_DEBUG_DEFAULTS_SET") != "" {
 				fmt.Fprintf(os.Stderr, "DEFSET paso=%d clave=%q valor=%d lr=0x%X\n", m.Pasos, clave, m.Registros.R[2], m.Registros.R[14])
 			}
@@ -2250,6 +2258,52 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	return nil
 }
 
+// botonAlcanzable aplica el hit-test de UIKit sobre la jerarquía modelada:
+// un botón dentro de un ancestro oculto (`setHidden:` en cualquier nivel)
+// no recibe el toque, y si su ventana raíz es la ventana clave conocida, el
+// punto debe caer también dentro de su rect. Lo desconocido no bloquea: un
+// botón sin VistaUI o con una cadena que sale de lo modelado conserva el
+// comportamiento anterior (los botones del juego previo a VistaUI no deben
+// dejar de recibir toques por una ventana que nunca se modeló).
+func (m *Maquina) botonAlcanzable(objeto uint32, x, y float32) bool {
+	vista, ok := m.HLE.Vistas[objeto]
+	if !ok {
+		return true
+	}
+	visitados := map[uint32]bool{objeto: true}
+	raiz := vista
+	for padre := vista.Padre; padre != 0; {
+		if visitados[padre] {
+			return false // ciclo en la jerarquía: no despachar sobre datos corruptos
+		}
+		visitados[padre] = true
+		pv, ok := m.HLE.Vistas[padre]
+		if !ok {
+			break // ancestro no modelado: no bloquear por lo desconocido
+		}
+		if pv.Oculto {
+			return false
+		}
+		raiz = pv
+		padre = pv.Padre
+	}
+	if raiz.Clase == "UIWindow" && m.HLE.Ventana != 0 {
+		// Hay ventana clave conocida: el botón debe colgar de ella y el
+		// punto caer dentro de su rect (un botón desbordado por fuera de
+		// la ventana no es alcanzable, como en UIKit).
+		if raiz.Objeto != m.HLE.Ventana || !m.HLE.VentanaVisible {
+			return false
+		}
+		if raiz.Rect != [4]float32{} {
+			if x < raiz.Rect[0] || x > raiz.Rect[0]+raiz.Rect[2] ||
+				y < raiz.Rect[1] || y > raiz.Rect[1]+raiz.Rect[3] {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // despacharBotonUIKit entrega un toque terminado al primer botón visible que
 // lo contiene, como hace UIControl: invoca target/action con el botón como
 // remitente. Recorre los botones por dirección ordenada (determinista).
@@ -2272,6 +2326,13 @@ func (m *Maquina) despacharBotonUIKit(x, y float32, desde string) bool {
 				m.Pasos, desde, m.EventoActivo, x, y, objeto, boton.X, boton.Y, boton.Ancho, boton.Alto, boton.Accion)
 		}
 		if x < boton.X || x > boton.X+boton.Ancho || y < boton.Y || y > boton.Y+boton.Alto {
+			continue
+		}
+		if !m.botonAlcanzable(objeto, x, y) {
+			if os.Getenv("IOS_DUMP_TOUCH") != "" {
+				fmt.Fprintf(os.Stderr, "UICONTROL-BLOQUEADO paso=%d toque=%v,%v boton=0x%X (jerarquia)\n",
+					m.Pasos, x, y, objeto)
+			}
 			continue
 		}
 		clase := m.HLE.Instancias[boton.Target]

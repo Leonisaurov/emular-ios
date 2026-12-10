@@ -534,7 +534,12 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.StubDirs = make(map[string]uint32)
 	m.Ligadas = make(map[string]bool)
 	m.Enlaces = make(map[string]string)
+	// La configuración del sandbox la pone el host y sobrevive al reinicio
+	// de la máquina (los valores vuelven a cargarse del disco al primer
+	// acceso a NSUserDefaults); sin ella, un reinicio perdería la identidad.
+	sandboxRaizPrevia, appIDPrevio := m.HLE.SandboxRaiz, m.HLE.AppID
 	m.HLE = nuevoEstadoHLE()
+	m.HLE.SandboxRaiz, m.HLE.AppID = sandboxRaizPrevia, appIDPrevio
 	// El dominio Objective-C sintético debe vivir fuera de __TEXT: en 0x4000
 	// las escrituras de la app a los campos del objeto borraban instrucciones
 	// reales (observado en 0x404C, que pasó de 0xE59D3008 a 0). Se sitúa por

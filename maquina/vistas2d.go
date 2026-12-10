@@ -32,7 +32,13 @@ import (
 //   - Orden: el de InstantaneaVistas (padres antes que hijos): un hijo
 //     pinta sobre su padre en los solapes.
 //   - Oculto efectivo: una vista con ancestro oculto no pinta (ni ella
-//     ni su subárbol), como en el hit-test.
+//     ni su subárbol), como en el hit-test. Se calcula siguiendo la
+//     cadena de padres de cada vista (B6): no depende del orden de la
+//     lista ni de los niveles declarados.
+//   - Ventana no visible: si hay ventana clave conocida y no es visible
+//     (`VentanaVisible=false`), no se pinta nada. Sin clave conocida se
+//     pinta lo visible (fail-open de ventana desconocida, como el
+//     hit-test).
 //   - Con ventana clave conocida, sólo pinta el subárbol de esa ventana
 //     (raíz de la cadena de padres); sin clave conocida, todo lo visible.
 //   - Rects recortados al buffer; coords fijadas con truncamiento
@@ -93,15 +99,34 @@ func PintarJerarquiaEn(destino []byte, ancho, alto int, j JerarquiaVistas) {
 	if ancho <= 0 || alto <= 0 || len(destino) < ancho*alto*4 {
 		return
 	}
+	// Ventana clave conocida pero NO visible: no se pinta nada (B6).
+	// En producción Ventana/VentanaVisible van juntas (makeKeyAndVisible
+	// fija ambas, dyld.go); sin clave conocida se pinta lo visible.
+	if j.Ventana != 0 && !j.VentanaVisible {
+		return
+	}
 	porObjeto := make(map[uint32]VistaPlana, len(j.Vistas))
 	for _, v := range j.Vistas {
 		porObjeto[v.Objeto] = v
 	}
-	// Oculto efectivo por propagación padre->hijo (el orden por nivel
-	// garantiza que el padre ya se procesó).
+	// Oculto efectivo siguiendo la cadena de padres de cada vista (B6):
+	// independiente del orden de la lista y de Nivel. Un ciclo o un
+	// ancestro no modelado corta la cadena sin ocultar por lo desconocido.
 	oculto := make(map[uint32]bool, len(j.Vistas))
 	for _, v := range j.Vistas {
-		oculto[v.Objeto] = v.Oculto || (v.Padre != 0 && oculto[v.Padre])
+		visitados := map[uint32]bool{}
+		actual := v
+		efectivo := false
+		for {
+			efectivo = efectivo || actual.Oculto
+			visitados[actual.Objeto] = true
+			padre, ok := porObjeto[actual.Padre]
+			if actual.Padre == 0 || !ok || visitados[actual.Padre] {
+				break
+			}
+			actual = padre
+		}
+		oculto[v.Objeto] = efectivo
 	}
 	raizDe := func(v VistaPlana) uint32 {
 		visitados := map[uint32]bool{v.Objeto: true}

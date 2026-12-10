@@ -2,6 +2,7 @@ package maquina
 
 import (
 	"fmt"
+	"math"
 	"testing"
 )
 
@@ -375,4 +376,100 @@ func TestPintarVistasEnBufferDelHost(t *testing.T) {
 	// Buffer corto o medidas inválidas: no-op sin panic.
 	m.HLE.PintarVistas2D(make([]byte, 16), 320, 480)
 	m.HLE.PintarVistas2D(buf, 0, 0)
+}
+
+// objetoDeClaseB7 devuelve el objeto de la primera vista de esa clase.
+func objetoDeClaseB7(t *testing.T, m *Maquina, clase string) uint32 {
+	t.Helper()
+	for obj, v := range m.HLE.Vistas {
+		if v.Clase == clase {
+			return obj
+		}
+	}
+	t.Fatalf("sin vista %s en el modelo", clase)
+	return 0
+}
+
+func contarEnLista(lista []uint32, valor uint32) int {
+	n := 0
+	for _, v := range lista {
+		if v == valor {
+			n++
+		}
+	}
+	return n
+}
+
+// TestRemoveSubviewPadreFalsoB7 (condición B7): removeSubview: lanzado
+// desde un padre que NO es el real no altera ni el Padre del hijo ni la
+// Subvistas del padre real, el hijo sigue pintando y la lista del falso
+// padre no gana nada.
+func TestRemoveSubviewPadreFalsoB7(t *testing.T) {
+	m := cargarContador(t, sandboxTemporal(t), "com.nucleo.contador")
+	bombearContador(t, m, func() bool { return textoContador(m) == "0" })
+
+	botonObj := objetoDeClaseB7(t, m, "UIButton")
+	ventana := m.HLE.Vistas[m.HLE.Ventana]
+	subsAntes := append([]uint32(nil), ventana.Subvistas...)
+	if m.HLE.Vistas[botonObj].Padre != m.HLE.Ventana {
+		t.Fatalf("precondición: Padre del botón = 0x%X, esperado ventana 0x%X", m.HLE.Vistas[botonObj].Padre, m.HLE.Ventana)
+	}
+
+	// removeSubview: desde la vista raíz (padre falso para el botón).
+	enviarMensajeHLE(t, m, m.HLE.VistaObjeto, "removeSubview:", botonObj, 0, 0)
+
+	if got := m.HLE.Vistas[botonObj].Padre; got != m.HLE.Ventana {
+		t.Fatalf("remove desde falso padre cambió Padre a 0x%X", got)
+	}
+	if got := ventana.Subvistas; len(got) != len(subsAntes) || contarEnLista(got, botonObj) != 1 {
+		t.Fatalf("Subvistas del padre real tras remove falso = %v (antes %v)", got, subsAntes)
+	}
+	if got := m.HLE.Vistas[m.HLE.VistaObjeto].Subvistas; len(got) != 0 {
+		t.Fatalf("la lista del falso padre ganó algo: %v", got)
+	}
+	// Y el hijo sigue pintando en su sitio.
+	s := m.HLE.RenderizarVistas()
+	bot := buscarPlana(t, m.HLE.InstantaneaVistas(), "UIButton")
+	if got := s.Pixel(160, 122); got != ColorVista2D(bot.Clase, bot.Objeto) {
+		t.Fatalf("el botón dejó de pintar tras remove falso: %v", got)
+	}
+	t.Logf("falso-padre: boton(160,122)=%s ventana-subs=%v", hex102(s.Pixel(160, 122)), ventana.Subvistas)
+}
+
+// TestReAddSubviewMismoPadreB7 (condición B7): re-añadir la etiqueta a su
+// MISMO padre la mueve al final (frente) sin duplicarla; el solape con el
+// botón pasa de taparlo a tapar al botón.
+func TestReAddSubviewMismoPadreB7(t *testing.T) {
+	m := cargarContador(t, sandboxTemporal(t), "com.nucleo.contador")
+	bombearContador(t, m, func() bool { return textoContador(m) == "0" })
+
+	etiqueta := etiquetaContador(m)
+	botonObj := objetoDeClaseB7(t, m, "UIButton")
+	ventana := m.HLE.Vistas[m.HLE.Ventana]
+	colorEtiqueta := ColorVista2D("UILabel", etiqueta.Objeto)
+	colorBoton := ColorVista2D("UIButton", botonObj)
+
+	// Solapar el botón sobre la etiqueta (setFrame: real, mismo rect).
+	const scratch = 0x9500
+	m.Memoria.Escribir32(scratch, math.Float32bits(280))
+	m.Memoria.Escribir32(scratch+4, math.Float32bits(40))
+	enviarMensajeHLE(t, m, botonObj, "setFrame:", math.Float32bits(20), math.Float32bits(20), scratch)
+	s := m.HLE.RenderizarVistas()
+	if got := s.Pixel(40, 30); got != colorBoton {
+		t.Fatalf("antes del re-add, la zona común = %v, esperado botón %v (tardío inicial)", got, colorBoton)
+	}
+
+	// Re-add de la etiqueta a la ventana: al frente, un solo ejemplar.
+	enviarMensajeHLE(t, m, m.HLE.Ventana, "addSubview:", etiqueta.Objeto, 0, 0)
+	if len(ventana.Subvistas) != 3 || contarEnLista(ventana.Subvistas, etiqueta.Objeto) != 1 {
+		t.Fatalf("tras re-add: Subvistas=%v, esperado 3 con la etiqueta una sola vez", ventana.Subvistas)
+	}
+	if ultimo := ventana.Subvistas[len(ventana.Subvistas)-1]; ultimo != etiqueta.Objeto {
+		t.Fatalf("la etiqueta re-añadida no quedó la última: %v", ventana.Subvistas)
+	}
+	s = m.HLE.RenderizarVistas()
+	t.Logf("re-add: comun(40,30)=%s subs=%v", hex102(s.Pixel(40, 30)), ventana.Subvistas)
+	if got := s.Pixel(40, 30); got != colorEtiqueta {
+		t.Fatalf("tras re-add, la zona común = %v, esperado etiqueta %v (ahora tardía)", got, colorEtiqueta)
+	}
 }

@@ -554,7 +554,7 @@ func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
 		"pasosPorChunk":   1000000,
 		"tolerancia":      toleranciaPixeles,
 		"comparativaNota": "WebGL2 dibuja al canvas; la trama comparada es readback GL del último flush vs framebuffer software presentado. Las vistas 2D componen solo sobre el software (presentarDatos), no sobre el canvas GL: esa diferencia va incluida en la discrepancia.",
-		"metodo":          "chunks de 1M pasos; finish() de WebGL FUERA del chunk medido (coste aparte en msFinishFuera*; totales con/sin finish por separado en msTotalConFinish/msTotalSinFinish); el software no tiene cola diferida: su raster sincrono va incluido en el chunk. Medianas/rango por chunk; sin afirmacion de ventaja sin GPU real.",
+		"metodo":          "chunks de 1M pasos; finish() de WebGL FUERA del chunk medido (coste aparte en msFinishFuera*; totales con/sin finish por separado en msTotalConFinish/msTotalSinFinish); el software no tiene cola diferida: su raster sincrono va incluido en el chunk. Medianas/rango por chunk; captura: ultimo frame presentado por chunk con avance de contador (1 captura/chunk si Cuadros avanzo; frames intermedios no capturados); sin afirmacion de ventaja sin GPU real.",
 	}
 	// --- Corrida A: software (defecto) ---
 	maqA, err := cargarMaquinaIPA(datos)
@@ -562,9 +562,10 @@ func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
 		resultados["error"] = "software: " + err.Error()
 		return resultados
 	}
-	// C10: captura por cuadro presentado (software): copia de
-	// UltimoFramebuffer cada vez que Cuadros avanza en el chunk
-	// (fuera de la medición del chunk).
+	// C10: captura del último frame presentado por chunk con
+	// avance de contador (software; 1 captura/chunk si Cuadros
+	// avanzó; frames intermedios no capturados), fuera de la
+	// medición del chunk.
 	var framesSW [][]byte
 	var hashesSW []uint64
 	ultimoCuadroSW := 0
@@ -624,9 +625,12 @@ func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
 	backendGL.ReiniciarEstadisticasLote()
 	// El finish() va FUERA del chunk medido (trasChunk): su coste se
 	// devuelve aparte y no infla los ms/chunk de WebGL (simetría C7).
-	// C10: readback real del canvas por cuadro presentado, cronometrado
-	// aparte (readbackMs): tras el finish del chunk, LeerPixeles
-	// incluye su propia sincronización + copia fuera del GPU.
+	// C10: readback real del canvas del último frame presentado
+	// por chunk con avance de contador (1 captura/chunk si
+	// Cuadros avanzó; frames intermedios no capturados),
+	// cronometrado aparte (readbackMs): tras el finish del
+	// chunk, LeerPixeles incluye su propia sincronización +
+	// copia fuera del GPU.
 	var framesGL [][]byte
 	var hashesGL []uint64
 	ultimoCuadroGL := 0
@@ -648,11 +652,18 @@ func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
 		return float64(time.Since(instante).Microseconds()) / 1000
 	}, capturaGL)
 	backendGL.Sincronizar()
-	// La trama WebGL comparada es el último cuadro presentado leído
-	// (capturaGL); solo si no hubo ninguna se lee al final como antes.
-	tramaB := backendGL.LeerPixeles(maqB.HLE.Ancho, maqB.HLE.Alto)
+	// La trama WebGL comparada es la última captura por chunk
+	// (capturaGL). La lectura final solo ocurre si no hubo
+	// ninguna captura por chunk y va cronometrada en readbackMs,
+	// para que ningún readback quede fuera de readbackMsTotal;
+	// si ya hubo capturas, esa lectura se descartaría y no se hace.
+	var tramaB []byte
 	if len(framesGL) > 0 {
 		tramaB = framesGL[len(framesGL)-1]
+	} else {
+		instante := time.Now()
+		tramaB = backendGL.LeerPixeles(maqB.HLE.Ancho, maqB.HLE.Alto)
+		readbackMs += float64(time.Since(instante).Microseconds()) / 1000
 	}
 	subidasLote, subidasTextura, dibujos := backendGL.EstadisticasLote()
 	gl := map[string]interface{}{

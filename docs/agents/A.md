@@ -709,3 +709,27 @@
     el error «Ra=PC». No se relaja la guarda: ningún caso legítimo con
     Ra=15 debía emitirse (con PC ya fijado en el marco solo acertaría en
     la primera instrucción y por casualidad de estado inicial).
+
+- A17-SYNC-BLX (2026-12-10; commits `ba501d7` guarda+tests, `d0ab5d8`
+  DISENO §6; sin push, sin enchufar; emisor sigue errorando BL/BLX):
+  - Vía elegida: **(b) evitar por diseño**. `DescubrirParaEjecucion` y
+    `EjecutarParaEjecucion` rechazan con error toda ventana (conjunto de
+    bloques recibido/descubierto) que contenga a la vez BLX por registro
+    y SVC, **antes de ejecutar nada en IR** (fallback íntegro al
+    intérprete, cuya contabilidad `PorBLX`/`PilaLR`/`LRPrevio`/`LRBase`
+    sí gobierna el SVC siguiente a un BLX). Justificación frente a (a):
+    la IR para en toda frontera SVC de todos modos; replicar esa
+    contabilidad solo serviría en el instante de la parada y el coste de
+    hacerlo mal (LR del llamador corrompido en el SVC) supera al del
+    rechazo de la ventana.
+  - Test `TestConexionBlxSvcVentana`: ventana CBZ/SVC/BLX Thumb rechazada
+    en ambos wrappers con registros intactos tras el intento; controles
+    BLX-sin-SVC (cadena Thumb ejecuta por conexión, límite en la caída
+    con r0=5) y SVC-sin-BLX (frontera SVC#5 normal) ejecutan por la vía
+    de conexión.
+  - DISENO §6 sin salvedad abierta: la salvedad BLX-reg queda sustituida
+    por esta garantía ejecutada. `EjecutarIR` de bajo nivel sigue
+    ejecutando BLX-reg sin SVC (diferenciales A11 intactos).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.506s` / `ok      nucleo/cpu 0.010s`.

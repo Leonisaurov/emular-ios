@@ -4,9 +4,12 @@
 // arrastre sostenido sobre el canvas del juego y pulsación del botón de
 // giro— sin tocar el estado del emulador por dentro. Al terminar vuelve a
 // leer las métricas y guarda una captura PNG de la página.
-// Uso: node scripts/cdp-entrada-check.mjs [url] [ruta-png]
+// Uso: node scripts/cdp-entrada-check.mjs [url] [ruta-png] [larga]
 //   url    por defecto http://127.0.0.1:8766/
 //   ruta   por defecto ./captura-entrada.png
+//   larga  dosis larga SIN RÁFAGA: eventos espaciados 100 ms (sin
+//          coalescencia) y checkpoints de métricas por tramo, hasta
+//          acumular ~140M pasos atribuibles a la entrada.
 // Salida: JSON por stdout. Código de salida 0 solo si la bola se movió.
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -86,52 +89,74 @@ const rectGiro = await evaluar(`(() => {
 const raton = (type, x, y, extra = {}) => send('Input.dispatchMouseEvent',
   { type, x, y, button: 'left', clickCount: 1, ...extra });
 const eventos = [];
+const larga = process.argv[4] === 'larga';
+const hitos = [];
+const checkpoint = async (tramo) => {
+  const m = await metricas();
+  hitos.push({ tramo, pasos: m?.pasos ?? null, bola: m?.bola ?? null, pixeles: m?.pixeles ?? null });
+};
 // Secuencia documentada, como un humano sobre la vista del juego:
 // 1) Arrastre en el canvas hacia la derecha (inclinación sostenida):
-//    pulsación al 60% del ancho y 1200 movimientos hasta el 97%
-//    (cada move del handler inclina y ejecuta un lote corto de 50000
-//    pasos; el total busca el tiempo de dispositivo en el que el arnés
-//    nativo salió del spawn bajo IOS_RELOJ_MS=50, D10).
+//    pulsación al 60% del ancho y movimientos hasta el 97% (cada move del
+//    handler inclina y ejecuta un lote corto de 50000 pasos). En modo
+//    larga los eventos van espaciados 100 ms (sin ráfaga: sin
+//    coalescencia, cada move cuenta) y hay checkpoint cada 300 moves.
 const ax = rectCanvas.x + rectCanvas.w * 0.60;
 const ay = rectCanvas.y + rectCanvas.h * 0.50;
+const nDrag1 = larga ? 1500 : 1200;
 await raton('mousePressed', ax, ay);
 eventos.push(`mousePressed canvas (${Math.round(ax)},${Math.round(ay)})`);
-for (let i = 1; i <= 1200; i++) {
-  const x = ax + (rectCanvas.w * 0.97 - ax) * (i / 1200);
+for (let i = 1; i <= nDrag1; i++) {
+  const x = ax + (rectCanvas.w * 0.97 - ax) * (i / nDrag1);
   await raton('mouseMoved', x, ay, { buttons: 1 });
-  if (i % 200 === 0) await esperar(120);
+  if (larga) {
+    await esperar(100);
+    if (i % 300 === 0) await checkpoint(`arrastre1@${i}`);
+  } else if (i % 200 === 0) await esperar(120);
 }
-eventos.push('mouseMoved x1200 hacia el borde derecho (botón pulsado)');
+eventos.push(`mouseMoved x${nDrag1} hacia el borde derecho (botón pulsado)${larga ? ' espaciados 100ms' : ''}`);
 await raton('mouseReleased', rectCanvas.x + rectCanvas.w * 0.97, ay);
 eventos.push('mouseReleased canvas');
-// 2) Botón de giro a la derecha mantenido 20 s (intervalo de la UI:
+if (larga) await checkpoint('tras-arrastre1');
+// 2) Botón de giro a la derecha mantenido (intervalo de la UI:
 //    inclinar + ejecutar cada 100 ms mientras dura la pulsación).
+const msGiro = larga ? 30000 : 20000;
 if (rectGiro) {
   await raton('mousePressed', rectGiro.x, rectGiro.y);
   eventos.push(`mousePressed giro[data-giro=right] (${Math.round(rectGiro.x)},${Math.round(rectGiro.y)})`);
-  await esperar(20000);
+  await esperar(msGiro);
   await raton('mouseReleased', rectGiro.x, rectGiro.y);
-  eventos.push('mouseReleased giro tras 20 s');
+  eventos.push(`mouseReleased giro tras ${msGiro / 1000} s`);
 }
-// 3) Segundo arrastre a la derecha, más corto, para asentar el empuje.
+if (larga) await checkpoint('tras-giro');
+// 3) Segundo arrastre a la derecha para asentar el empuje.
+const nDrag2 = larga ? 1000 : 600;
 await raton('mousePressed', ax, ay);
-for (let i = 1; i <= 600; i++) {
-  const x = ax + (rectCanvas.w * 0.97 - ax) * (i / 600);
+for (let i = 1; i <= nDrag2; i++) {
+  const x = ax + (rectCanvas.w * 0.97 - ax) * (i / nDrag2);
   await raton('mouseMoved', x, ay, { buttons: 1 });
+  if (larga) {
+    await esperar(100);
+    if (i % 250 === 0) await checkpoint(`arrastre2@${i}`);
+  }
 }
 await raton('mouseReleased', rectCanvas.x + rectCanvas.w * 0.97, ay);
-eventos.push('arrastre2: mousePressed + mouseMoved x600 + mouseReleased');
+eventos.push(`arrastre2: mousePressed + mouseMoved x${nDrag2} + mouseReleased`);
 await esperar(800);
 
 const despues = await metricas();
 // El 9222 es compartido: si otro frente recarga la página a mitad de
 // secuencia, los pasos retroceden o el motor desaparece. Eso se marca
 // como interferencia, no como movimiento de la bola.
-const interferido = !despues?.bola || despues.pasos == null || despues.pasos < (antes?.pasos ?? 0);
+const interferido = !despues?.bola || despues.pasos == null || despues.pasos < (antes?.pasos ?? 0) ||
+  // Una recarga externa a mitad de secuencia cambia el objeto de la bola
+  // (y puede dejar otra app por defecto): no es movimiento atribuible.
+  (antes?.bola && despues?.bola && despues.bola.obj !== antes.bola.obj) ||
+  hitos.some((h, i) => i > 0 && h.pasos != null && hitos[i - 1].pasos != null && h.pasos < hitos[i - 1].pasos);
 const movio = !interferido && !!(antes?.bola && despues?.bola &&
   (Math.abs(despues.bola.x - antes.bola.x) > 0.5 || Math.abs(despues.bola.y - antes.bola.y) > 0.5));
 const cap = await send('Page.captureScreenshot', { format: 'png' });
 writeFileSync(rutaPng, Buffer.from(cap.data, 'base64'));
-console.log(JSON.stringify({ url, eventos, antes, despues, movio, interferido, captura: rutaPng }, null, 2));
+console.log(JSON.stringify({ url, modo: larga ? 'larga' : 'corta', eventos, antes, hitos, despues, movio, interferido, captura: rutaPng }, null, 2));
 ws.close();
 if (!movio) process.exitCode = 1;

@@ -374,6 +374,15 @@ func (em *emisor) emitirInstr(codigo []byte, blk *Bloque, ins InstrIR, ultima bo
 			lrValor |= 1
 		}
 		emisionTomada := func(c []byte) []byte {
+			// Desborde ANTES de cualquier mutación de la llamada (LR
+			// incluido): con SP>=64 la frontera para sin ejecutarla, como
+			// en EjecutarIR los accesos fuera de rango.
+			c = append(c, opGlobalGet, egRetSP)
+			c = constEmisor(c, 64)
+			c = append(c, opI32GeU, opIf, 0x40)
+			c = append(c, opI32Const, 0x01, opGlobalSet, egEstado)
+			c = append(c, opI32Const, 0x7E, opGlobalSet, egBloque)
+			c = append(c, opReturn, opEnd)
 			c = constEmisor(c, lrValor)
 			c = append(c, opGlobalSet, 14)
 			c = em.emitirPushRet(c, em.indice[caida])

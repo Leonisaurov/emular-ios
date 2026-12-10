@@ -916,6 +916,88 @@ func TestNSUserDefaultsHLE(t *testing.T) {
 	}
 }
 
+// TestNSUserDefaultsNSStringSintetico fija el camino que usan las puertas de
+// nivel y el guardado de progreso de la app de referencia: la clave llega
+// como NSString creado con stringWithUTF8String: (cabecera "NSKE" + bytes en
+// +8), no como cadena C directa. Sin resolver esa clave, setInteger:forKey:
+// escribiría bajo "" y integerForKey: nunca vería el progreso guardado.
+func TestNSUserDefaultsNSStringSintetico(t *testing.T) {
+	m := Nueva(0x20000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	escribir := func(dir uint32, s string) {
+		for j := 0; j < len(s); j++ {
+			m.Memoria.Escribir8(dir+uint32(j), s[j])
+		}
+		m.Memoria.Escribir8(dir+uint32(len(s)), 0)
+	}
+	// NSString *claveDePaso = [NSString stringWithUTF8String:"nivel_superado"]
+	escribir(0x900, "stringWithUTF8String:")
+	escribir(0xA00, "nivel_superado")
+	m.Registros.R[0] = 0x4000
+	m.Registros.R[1] = 0x900
+	m.Registros.R[2] = 0xA00
+	if err := m.Llamar("_objc_msgSend"); err != nil {
+		t.Fatal(err)
+	}
+	clavePaso := m.Registros.R[0]
+
+	// [defaults setInteger:8 forKey:claveDePaso]
+	escribir(0xB00, "setInteger:forKey:")
+	m.Registros.R[0] = 0x5000
+	m.Registros.R[1] = 0xB00
+	m.Registros.R[2] = 8
+	m.Registros.R[3] = clavePaso
+	if err := m.Llamar("_objc_msgSend"); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.HLE.Defaults["nivel_superado"]; got != 8 {
+		t.Fatalf("Defaults[nivel_superado] = %d, esperado 8 (mapa: %v)", got, m.HLE.Defaults)
+	}
+
+	// Una clave nueva con el mismo texto debe leer el valor guardado.
+	escribir(0xC00, "integerForKey:")
+	m.Registros.R[0] = 0x4000
+	m.Registros.R[1] = 0xC00
+	m.Registros.R[2] = clavePaso
+	if err := m.Llamar("_objc_msgSend"); err != nil {
+		t.Fatal(err)
+	}
+	if m.Registros.R[0] != 8 {
+		t.Fatalf("integerForKey: tras setInteger = %d, esperado 8", m.Registros.R[0])
+	}
+
+	// Clave vacia (NSString de "") y clave no guardada: 0, como en Apple.
+	escribir(0xD00, "")
+	m.Registros.R[1] = 0x900
+	m.Registros.R[2] = 0xD00
+	if err := m.Llamar("_objc_msgSend"); err != nil {
+		t.Fatal(err)
+	}
+	vacia := m.Registros.R[0]
+	escribir(0xE00, "nivel_siguiente")
+	m.Registros.R[1] = 0x900
+	m.Registros.R[2] = 0xE00
+	if err := m.Llamar("_objc_msgSend"); err != nil {
+		t.Fatal(err)
+	}
+	otra := m.Registros.R[0]
+	m.Registros.R[1] = 0xC00
+	m.Registros.R[2] = vacia
+	if err := m.Llamar("_objc_msgSend"); err != nil {
+		t.Fatal(err)
+	}
+	if m.Registros.R[0] != 0 {
+		t.Fatalf("integerForKey:(\"\") = %d, esperado 0", m.Registros.R[0])
+	}
+	m.Registros.R[2] = otra
+	if err := m.Llamar("_objc_msgSend"); err != nil {
+		t.Fatal(err)
+	}
+	if m.Registros.R[0] != 0 {
+		t.Fatalf("integerForKey: sin guardar = %d, esperado 0", m.Registros.R[0])
+	}
+}
+
 func TestFreadDestinoInvalido(t *testing.T) {
 	m := Nueva(0x1200000)
 	m.Imagen = &loader.Imagen{Entrada: 0x1000}

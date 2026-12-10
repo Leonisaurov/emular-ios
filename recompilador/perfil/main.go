@@ -174,7 +174,7 @@ func main() {
 	tiempoDesc := time.Duration(0)
 	inicioDesc := time.Now()
 	if descubiertos, err := recompilador.DescubrirBloquesConLimites(
-		memSnap, entrada, 0, recompilador.MaxInstrsPorBloqueDefecto); err == nil {
+		memSnap, entrada, 1000000, recompilador.MaxInstrsPorBloqueDefecto); err == nil {
 		fusionar(descubiertos)
 	} else {
 		erroresDesc++

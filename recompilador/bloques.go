@@ -51,6 +51,8 @@ const (
 	IROpEor
 	IROpBic
 	IROpMvn
+	IROpLdm
+	IROpStm
 )
 
 func (o OpIR) String() string {
@@ -87,6 +89,10 @@ func (o OpIR) String() string {
 		return "bic"
 	case IROpMvn:
 		return "mvn"
+	case IROpLdm:
+		return "ldm"
+	case IROpStm:
+		return "stm"
 	default:
 		return "no-soportada"
 	}
@@ -121,7 +127,12 @@ type InstrIR struct {
 	PostIndexado   bool
 	OffsetRegistro bool
 	OpCPU          cpu.Operacion
-	Motivo         string // solo en IROpNoSoportada
+	// Pila (A5): lista de registros LDM/STM/PUSH/POP, modo de bloque
+	// (01=IA, 11=IB, 00=DA, 10=DB) y decremento previo (PUSH).
+	RLista      uint16
+	ModoBloque  uint8
+	Decrementar bool
+	Motivo      string // solo en IROpNoSoportada
 }
 
 // TerminoBloque describe por qué acaba un bloque básico.
@@ -267,6 +278,7 @@ func traducir(instr cpu.Instruccion, pc uint32, thumb bool) InstrIR {
 		Ancho: instr.Ancho, ConSigno: instr.ConSigno,
 		EscribirBase: instr.EscribirBase, PostIndexado: instr.PostIndexado,
 		OffsetRegistro: instr.OffsetRegistro, OpCPU: instr.Operacion,
+		RLista: instr.RLista, ModoBloque: instr.ModoBloque, Decrementar: instr.Decrementar,
 	}
 	escribirPC := esEscrituraPC(instr)
 	soporte := func(op OpIR, motivo string) InstrIR {
@@ -333,6 +345,12 @@ func traducir(instr cpu.Instruccion, pc uint32, thumb bool) InstrIR {
 			return soporte(IROpNoSoportada, "MVN a PC: salto dinámico fuera del subconjunto IR")
 		}
 		return soporte(IROpMvn, "")
+	case cpu.OperacionSTM, cpu.OperacionPUSH:
+		return soporte(IROpStm, "")
+	case cpu.OperacionLDM, cpu.OperacionPOP:
+		// Con PC en la lista es terminador indirecto en el descubrimiento,
+		// pero la carga sí se ejecuta (salto interworking por el bit 0).
+		return soporte(IROpLdm, "")
 	case cpu.OperacionSVC:
 		return soporte(IROpSVC, "")
 	case cpu.OperacionLDR, cpu.OperacionLDRB, cpu.OperacionLDRH,
@@ -559,11 +577,12 @@ func esTerminadorIndirecto(instr cpu.Instruccion) bool {
 // La entrada debe ser un inicio de bloque: no se soporta entrar en mitad de
 // una secuencia IT (error si una rama cae ahí).
 //
-// Decisión de API (A4, en DISENO-A1.md §3): DescubrirBloques y
-// DescubrirBloquesConLimites son la API de bajo nivel para análisis
-// (perfil/tests) y admiten límites <=0 = sin límite a propósito; el punto
-// de conexión con un ejecutor real es DescubrirParaEjecucion, que exige
-// cotas positivas. Nada de esto está enchufado por defecto.
+// Decisión de API (ejecutada en A5, en DISENO-A1.md §3): toda la API
+// pública de descubrimiento exige cotas positivas (maxBloques>0 y, vía
+// DescubrirBloquesConLimites, maxInstrsPorBloque>0); ≤0 es error, nunca
+// «sin límite» — el análisis (perfil/tests) pasa cotas grandes explícitas.
+// DescubrirParaEjecucion/EjecutarParaEjecucion quedan como punto de
+// conexión nominal con validación propia. Nada está enchufado por defecto.
 func DescubrirBloques(memoria core.Memoria32, entrada ClaveBloque, maxBloques int) (map[ClaveBloque]*Bloque, error) {
 	return DescubrirBloquesConLimites(memoria, entrada, maxBloques, MaxInstrsPorBloqueDefecto)
 }
@@ -585,10 +604,16 @@ func DescubrirParaEjecucion(memoria core.Memoria32, entrada ClaveBloque, maxBloq
 
 // DescubrirBloquesConLimites es DescubrirBloques con límites explícitos:
 // maxBloques para el número de bloques y maxInstrsPorBloque para las
-// instrucciones recorridas por bloque (<=0 desactiva cada límite).
+// instrucciones recorridas por bloque. Ambos deben ser >0 (decisión A5).
 func DescubrirBloquesConLimites(memoria core.Memoria32, entrada ClaveBloque, maxBloques int, maxInstrsPorBloque int) (map[ClaveBloque]*Bloque, error) {
 	if memoria == nil {
 		return nil, fmt.Errorf("memoria nil")
+	}
+	if maxBloques <= 0 {
+		return nil, fmt.Errorf("maxBloques debe ser >0 (recibido %d)", maxBloques)
+	}
+	if maxInstrsPorBloque <= 0 {
+		return nil, fmt.Errorf("maxInstrsPorBloque debe ser >0 (recibido %d)", maxInstrsPorBloque)
 	}
 	entrada.Dir &^= 1
 	lideres := map[ClaveBloque]bool{entrada: true}
@@ -764,13 +789,19 @@ func EjecutarParaEjecucion(regs *core.Registros, memoria core.Memoria32, bloques
 }
 
 // EjecutarIR ejecuta bloques IR sobre regs (y memoria, para LDR/STR) hasta
-// una frontera precisa o hasta agotar maxInstrs instrucciones (<=0 sin
-// límite: API de bajo nivel para análisis; el punto de conexión es
-// EjecutarParaEjecucion). Es la referencia ejecutable del prototipo, no la
-// ruta por defecto del motor. Con memoria nil, todo acceso LDR/STR es
-// frontera no-soportada sin tocar el estado de esa instrucción.
+// una frontera precisa o hasta agotar maxInstrs instrucciones. Exige
+// maxInstrs>0 (decisión A5): con ≤0 devuelve frontera límite inmediata sin
+// ejecutar nada. Es la referencia ejecutable del prototipo, no la ruta por
+// defecto del motor. Con memoria nil, todo acceso de memoria es frontera
+// no-soportada sin tocar el estado de esa instrucción. El punto de
+// conexión nominal es EjecutarParaEjecucion (misma exigencia).
 func EjecutarIR(regs *core.Registros, memoria core.Memoria32, bloques map[ClaveBloque]*Bloque, entrada ClaveBloque, maxInstrs int) Frontera {
 	entrada.Dir &^= 1
+	if maxInstrs <= 0 {
+		regs.R[15] = entrada.Dir
+		return Frontera{Motivo: FronteraLimite, PC: entrada.Dir, Thumb: entrada.Thumb,
+			Mensaje: fmt.Sprintf("maxInstrs debe ser >0 (recibido %d)", maxInstrs)}
+	}
 	clave := entrada
 	fr := Frontera{}
 	parar := func(m MotivoFrontera, pc uint32, thumb bool, mensaje string) Frontera {
@@ -817,6 +848,16 @@ func EjecutarIR(regs *core.Registros, memoria core.Memoria32, bloques map[ClaveB
 				continue
 			}
 			switch ins.Op {
+			case IROpLdm, IROpStm:
+				mensaje, pararBloque, thumbPC := ejecutarBloqueIR(regs, memoria, ins)
+				if pararBloque {
+					return parar(FronteraNoSoportada, ins.PC, ins.Thumb, mensaje)
+				}
+				if ins.Op == IROpLdm && ins.RLista&(1<<15) != 0 {
+					dest := ClaveBloque{Dir: regs.R[15] &^ 1, Thumb: thumbPC}
+					siguiente = &dest
+					terminoNormal = false
+				}
 			case IROpMov, IROpAdd, IROpSub, IROpCmp, IROpAnd, IROpOrr, IROpEor, IROpBic, IROpMvn:
 				ejecutarDatosIR(regs, ins)
 			case IROpLDR, IROpSTR:
@@ -877,6 +918,78 @@ func proximoPC(blk *Bloque, clave ClaveBloque) uint32 {
 		return (ult.PC + ult.Tamano) &^ 1
 	}
 	return clave.Dir
+}
+
+// ejecutarBloqueIR aplica un LDM/STM/PUSH/POP con la semántica del
+// intérprete (cpu/interprete.go ejecutarBloque): direcciones según el modo
+// (Decrementar fuerza DB), chequeo de rango de todo el bloque antes de
+// tocar memoria ni registros, writeback anticipado si la base está en la
+// lista (la carga lo prevalece en LDM; en STM se almacena la base ya
+// actualizada), y PC cargado con interworking por el bit 0. Devuelve
+// (mensaje, pararAntes, thumbDelPC): pararAntes = frontera precisa sin
+// tocar nada de esta instrucción.
+func ejecutarBloqueIR(regs *core.Registros, memoria core.Memoria32, ins InstrIR) (string, bool, bool) {
+	if memoria == nil {
+		return "LDM/STM sin memoria en el ejecutor IR", true, false
+	}
+	if ins.Rn >= 16 {
+		return "registro base fuera del banco en LDM/STM", true, false
+	}
+	base := regs.R[ins.Rn]
+	contar := 0
+	for reg := 0; reg < 16; reg++ {
+		if ins.RLista&(1<<uint(reg)) != 0 {
+			contar++
+		}
+	}
+	modo := ins.ModoBloque
+	if ins.Decrementar {
+		modo = 0b10 // DB
+	}
+	inicio := base
+	destinoBase := base + uint32(contar)*4
+	switch modo {
+	case 0b01: // IA
+		destinoBase = base + uint32(contar)*4
+	case 0b11: // IB
+		inicio = base + 4
+		destinoBase = base + uint32(contar)*4
+	case 0b00: // DA
+		inicio = base - uint32(contar-1)*4
+		destinoBase = base - uint32(contar)*4
+	case 0b10: // DB
+		inicio = base - uint32(contar)*4
+		destinoBase = inicio
+	}
+	tam := memoria.Tamano()
+	if inicio > tam || uint32(contar)*4 > tam-inicio {
+		return fmt.Sprintf("LDM/STM fuera de rango en 0x%X (%d registros)", inicio, contar), true, false
+	}
+	if ins.EscribirBase && ins.RLista&(1<<uint(ins.Rn)) != 0 {
+		regs.R[ins.Rn] = destinoBase
+	}
+	thumbPC := false
+	direccion := inicio
+	for reg := 0; reg < 16; reg++ {
+		if ins.RLista&(1<<uint(reg)) == 0 {
+			continue
+		}
+		if ins.Op == IROpLdm {
+			valor := memoria.Leer32(direccion)
+			if reg == 15 {
+				thumbPC = valor&1 != 0
+				valor &^= 1
+			}
+			regs.R[reg] = valor
+		} else {
+			memoria.Escribir32(direccion, regs.R[reg])
+		}
+		direccion += 4
+	}
+	if ins.EscribirBase && ins.RLista&(1<<uint(ins.Rn)) == 0 {
+		regs.R[ins.Rn] = destinoBase
+	}
+	return "", false, thumbPC
 }
 
 // ejecutarMemoriaIR aplica un LDR/STR de un registro con la semántica de

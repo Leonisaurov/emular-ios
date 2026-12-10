@@ -250,11 +250,88 @@ cambia por C2.
 Gate Go: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
 → `ok  nucleo/maquina 0.041s`.
 
+## Entrega C3 — Lote, invalidación de textura, gancho de vistas e histograma
+
+Integración/cherry-picks (sin reescribir historia): los commits C2 de
+`main` (`185223c`, `f4cc96e`, `62bfff6`) ya están en esta rama como los
+originales `74edaea`, `38530cd`, `52ad1b0` —verificado:
+`git diff HEAD 62bfff6 --stat -- <ficheros C2>` vacío—, así que no se
+duplican. Del contrato de B (`a59c2a6`) se hizo cherry-pick **parcial**
+como andamiaje local (commit `371ed01`): el cherry-pick íntegro
+conflictuó (`cmd/genbin/*` y `testdata/bin/*` modify/delete en esta
+base, contenido en `dyld.go`/`frameworks.go`) y se abortó; el andamiaje
+trae `vistas.go`+`uiscreen.go` verbatim de `main` más los campos
+mínimos en `frameworks.go` para compilar, y **debe descartarse al
+integrar** (en `main` B1/B3 ya existen completos). Los commits nuevos
+C3 son `c176521`, `7f06b4b`, `037b4a6` y este handoff. Sin push; sin
+tocar `dyld.go` (el andamiaje tampoco lo toca), BACKLOG/REGISTRO/
+RENDIMIENTO ni `web/*`.
+
+1. **Lote por cuadro (1 subida).** `BackendWebGL2` acumula planos,
+   texturizados y puntos en segmentos entrelazados `[x,y,z,u,v,r,g,b,a]`
+   y `PresentarLote()` los descarga con **una sola `bufferData`** y
+   como máximo tres `drawArrays`. El orden de pintor entre segmentos
+   se preserva por profundidad (z decreciente por orden de envío,
+   `DEPTH_TEST LESS`; límite documentado ~10⁶ primitivas/cuadro y una
+   textura por flush: cambiar de identidad fuerza flush previo).
+   Verificado por contador en la medición: `subidas=30,
+   subidasPorCuadro=1, dibujos=60, dibujosPorCuadro=2` en 30 cuadros.
+2. **Invalidación de caché de textura.** `CacheTexturaC2` (clave =
+   id/tamaño/puntero/longitud) detecta buffer nuevo, pero **no** una
+   mutación in-place; la vía elegida es `InvalidarTextura()` explícito
+   (la resubida se copia en el envío, como en C2). Hash de contenido
+   por primitiva descartado: releería la textura en cada envío (en el
+   producto, texturas de MB × miles de triángulos); el emisor ya sabe
+   cuándo muta, igual que un TexSubImage real. Test js en el arnés
+   (literal): centro del cuad `[169,112,171,255]` → mutado in-place a
+   rojo sólido sin invalidar `[169,112,171,255]` (patrón cacheado) →
+   tras `InvalidarTextura()` `[255,0,0,255]`
+   (`invalidacionTextura` en el JSON: `sinInvalidarConservaPatron:true,
+   trasInvalidarEsRojo:true`).
+3. **Gancho del presentador.** `presentarDatos` (gl.go) consume
+   `InstantaneaVistas()` vía `consumirInstantaneaVistas()`
+   (`maquina/gl_presentar_vistas.go`) y lo entrega a `pintarVistas2D`
+   si B4 la asigna; en C3 es nil y no se pinta nada. Tests
+   `TestPresentadorConsumeVistasSinPintar` (recibe jerarquía ordenada
+   y el framebuffer queda byte a byte intacto) y
+   `TestPresentadorSinVistasNoConsume`.
+4. **Histograma y tiempos con dispersión.** La tolerancia ±16 se
+   retira como umbral de paso: manda el histograma de la diferencia
+   máxima por píxel (cubos 0, 1–4, 5–16, 17–32, 33–64, 65–128,
+   129–255) y P50/P90/P99. Literal (escena completa):
+   `histograma=[40968,1467,5806,7479,9172,8438,3470], p50=0, p90=89,
+   p99=184` (exactos 53,34 %; el cubo 5–16 es solo descriptivo).
+   Solo-planos: `[60105,0,4,1546,5460,6139,3546]` —sin diferencias
+   pequeñas: o exacto o borde de otro triángulo, lo que confirma la
+   lectura de cobertura de C2—; solo-texturizados:
+   `[32612,6473,9870,10018,8887,6618,2322], p50=3, p90=72, p99=169`.
+   Tiempos por cuadro (30 corridas, mediana y rango; `finish()` por
+   cuadro en WebGL): software **mediana 4,0 ms (min 3,8, max 8,9,
+   media 4,38; 250 FPS por mediana)**; WebGL **mediana 3,15 ms
+   (min 2,9, max 33, media 5,39; 317,51 FPS por mediana)**. Sin
+   afirmar ventaja: la mediana de esta corrida favorece a WebGL y la
+   media al software (un pico de 33 ms en SwiftShader), el renderer
+   sigue siendo SwiftShader por CPU, y el crítico midió antes del
+   lote SW 7,01 vs WebGL 19,6 ms —hay variabilidad entre corridas y
+   no hay GPU real en este entorno—.
+
+Salida literal de la corrida (CDP serializado sobre 9222 ya vivo,
+server 8769 parado al acabar; `node scripts/c2-medir.mjs http://127.0.0.1:8769/c2-webgl.html`):
+
+```
+{"comparativa":{"dentroTolerancia":48241,"dentroToleranciaPct":62.81,"diferenciaMaxima":248,"diferenciaMedia":12.37,"discrepantes":28559,"discrepantesPct":37.19,"exactos":40968,"exactosPct":53.34,"histograma":[40968,1467,5806,7479,9172,8438,3470],"p50":0,"p90":89,"p99":184,"pixeles":76800},"comparativaSoloPlanos":{"dentroTolerancia":60109,"dentroToleranciaPct":78.27,"diferenciaMaxima":238,"diferenciaMedia":9.42,"discrepantes":16691,"discrepantesPct":21.73,"exactos":60105,"exactosPct":78.26,"histograma":[60105,0,4,1546,5460,6139,3546],"p50":0,"p90":84,"p99":204,"pixeles":76800},"comparativaSoloTexturizados":{"dentroTolerancia":48955,"dentroToleranciaPct":63.74,"diferenciaMaxima":223,"diferenciaMedia":10.56,"discrepantes":27845,"discrepantesPct":36.26,"exactos":32612,"exactosPct":42.46,"histograma":[32612,6473,9870,10018,8887,6618,2322],"p50":3,"p90":72,"p99":169,"pixeles":76800},"escena":{"lienzo":"320x240","planos":799,"primitivasPorCuadro":1200,"texturizados":401,"tolerancia":16},"invalidacionTextura":{"centroOriginal":[169,112,171,255],"centroSinInvalidar":[169,112,171,255],"centroTrasInvalidar":[255,0,0,255],"sinInvalidarConservaPatron":true,"trasInvalidarEsRojo":true},"metodo":"misma escena y lienzo; 3 cuadros de calentamiento no contados; 30 cuadros medidos por backend con tiempos por cuadro (mediana/rango); WebGL en lote (1 subida por cuadro) y sincroniza (finish) dentro de cada cuadro; la comparativa manda por histograma (la tolerancia +-16 queda como cubo descriptivo, no umbral de paso)","software":{"cuadrosMedidos":30,"fpsMediana":250,"hashFnv":"D9B13E1A3B345D1A","msMax":8.9,"msMedia":4.38,"msMediana":4,"msMin":3.8},"webgl2":{"cuadrosMedidos":30,"dibujos":60,"dibujosPorCuadro":2,"disponible":true,"fpsMediana":317.51,"msMax":33,"msMedia":5.39,"msMediana":3.15,"msMin":2.9,"renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","subidas":30,"subidasPorCuadro":1}}
+{"errores":[]}
+```
+
+Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
+→ `ok  nucleo/maquina 0.052s`; build js del arnés con `tcr -c 2 ... env GOOS=js GOARCH=wasm go build -o build/c2/c2escena.wasm ./cmd/c2escena`
+→ sin salida (exit 0). Hash software de la escena intacto
+(`D9B13E1A3B345D1A`): el lote solo afecta al backend WebGL.
+
 ## Siguiente acción
 
-C3: lote por cuadro (un único `bufferData` con toda la escena y una
-sincronización por cuadro ya existente) y medición en GPU real además
-de SwiftShader; con eso, selección coordinada del backend en el
-producto (campo en `EstadoHLE` + despacho en `dyld.go`, con D) para
-llevar la comparativa a una escena del IPA sin cambiar el defecto:
-software por defecto y fallback intacto hasta demostrar ventaja.
+C4: medición en GPU real (o declararla bloqueada si el entorno no la
+ofrece) con el lote ya puesto, y —coordinado con B/D— que B4 pinte
+`vistas2d.go` asignando `pintarVistas2D` y que el producto seleccione
+backend sin cambiar el defecto software. Al integrar C3 en `main`,
+descartar el andamiaje `371ed01` (su contenido ya existe vía B1/B3).

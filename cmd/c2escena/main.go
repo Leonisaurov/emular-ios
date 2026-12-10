@@ -44,11 +44,19 @@ func main() {
 	// IPA y nos lo pasa; ejecutamos la misma ventana que cdp-web-check
 	// primero con el software (defecto) y luego seleccionando WebGL2
 	// por sesión (sin tocar el defecto ni la fábrica global).
-	if strings.Contains(js.Global().Get("location").Get("search").String(), "ipa") {
+	busqueda := js.Global().Get("location").Get("search").String()
+	if strings.Contains(busqueda, "ipa") {
 		js.Global().Set("__C2ejecutarIPA", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 			datos := make([]byte, args[0].Length())
 			js.CopyBytesToGo(datos, args[0])
-			resultados := ejecutarVentanaIPA(datos, canvas)
+			// C11: ?ipa=1&engine=1 corre la ventana tipo engine
+			// (chunks fijos); ?ipa=1 a secas conserva C6-C10.
+			var resultados map[string]interface{}
+			if strings.Contains(busqueda, "engine") {
+				resultados = ejecutarVentanaEngine(datos, canvas)
+			} else {
+				resultados = ejecutarVentanaIPA(datos, canvas)
+			}
 			texto, _ := json.Marshal(resultados)
 			js.Global().Set("__C2RESULTS", string(texto))
 			fmt.Println("C2RESULTS " + string(texto))
@@ -726,6 +734,251 @@ func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
 		}
 	}
 	resultados["presentados"] = presentados
+	return resultados
+}
+
+// --- Modo engine (C11): ventana fija tipo engine en el arnés ---
+
+// chunksVentanaEngine es el presupuesto fijo de la ventana tipo
+// engine: 17 chunks de 1M pasos, la misma ventana determinista que
+// C6-C10 estabilizó (16.000.416 pasos, 4 cuadros), pero fijada por
+// conteo de chunks en vez de por objetivo de pasos.
+const chunksVentanaEngine = 17
+
+// capturaEngine es una captura por chunk: el último frame presentado
+// del chunk si el contador Cuadros avanzó (1 captura/chunk; los
+// frames intermedios presentados dentro del chunk no se capturan).
+type capturaEngine struct {
+	chunk   int
+	pasos   uint64
+	cuadros int
+	hash    string
+	frame   []byte
+}
+
+// ventanaEngine avanza la máquina nChunks de 1M pasos con el bucle
+// de ejecutarIPA del engine (cmd/engine, sin tocarlo): cada chunk
+// ejecuta Paso() cerrando eventos UIKit en su punto de retorno y
+// cierra con SincronizarTrama, como la UI al pedir la trama. El
+// tiempo de chunk (render) se cierra tras SincronizarTrama y antes
+// de capturar; capturar va fuera de la medida del chunk.
+func ventanaEngine(m *maquina.Maquina, nChunks int, capturar func(m *maquina.Maquina, chunk int)) ([]float64, error) {
+	tiempos := make([]float64, 0, nChunks)
+	for chunk := 1; chunk <= nChunks; chunk++ {
+		instante := time.Now()
+		for k := 0; k < 1000000; k++ {
+			if err := m.Paso(); err != nil {
+				return tiempos, err
+			}
+			if m.Terminada() {
+				if m.EventoActivo && m.EnStubEvento() {
+					m.FinalizarEvento()
+				}
+				if !m.DespacharEventoUI() {
+					break
+				}
+			}
+		}
+		m.HLE.SincronizarTrama()
+		tiempos = append(tiempos, float64(time.Since(instante).Microseconds())/1000)
+		if capturar != nil {
+			capturar(m, chunk)
+		}
+	}
+	return tiempos, nil
+}
+
+func listaCapturasEngine(caps []capturaEngine) []map[string]interface{} {
+	salida := make([]map[string]interface{}, 0, len(caps))
+	for _, c := range caps {
+		salida = append(salida, map[string]interface{}{
+			"chunk": c.chunk, "pasos": c.pasos, "cuadros": c.cuadros, "hash": c.hash,
+		})
+	}
+	return salida
+}
+
+// ejecutarVentanaEngine corre la ventana fija dos veces a igualdad
+// de chunks y de pasos: primero software (defecto) y después WebGL2
+// seleccionado por sesión (opt-in C9, UsarBackendEnSesion sobre la
+// segunda máquina; ni el defecto ni la fábrica global se tocan). En
+// la corrida WebGL el frame presentado de cada captura se obtiene
+// con LeerPixeles tras un PresentarLote explícito, ambos fuera de la
+// medida del chunk y cronometrados aparte; el render de chunk no
+// incluye finish() por chunk (el de las capturas va dentro del
+// readback, que incluye el Sincronizar interno de LeerPixeles).
+func ejecutarVentanaEngine(datos []byte, canvas js.Value) map[string]interface{} {
+	resultados := map[string]interface{}{
+		"modo":          "ipa-engine",
+		"chunks":        chunksVentanaEngine,
+		"pasosPorChunk": 1000000,
+		"tolerancia":    toleranciaPixeles,
+		"comparativaNota": "WebGL2 dibuja al canvas; la captura WebGL es LeerPixeles del canvas " +
+			"tras PresentarLote explicito y la software es la trama presentada del engine " +
+			"(tramaPresentada). Las vistas 2D componen solo sobre el software " +
+			"(presentarDatos), no sobre el canvas GL: esa diferencia va incluida en la discrepancia.",
+		"metodo": "ventana fija de 17 chunks de 1M pasos, a igualdad de pasos entre corridas (verificado y declarado); " +
+			"seleccion WebGL2 opt-in por sesion (UsarBackendEnSesion, C9), defecto software intacto; " +
+			"render por chunk = Paso + SincronizarTrama, sin finish() de WebGL por chunk; " +
+			"captura: ultimo frame presentado por chunk con avance de contador (1 captura/chunk si Cuadros avanzo; frames intermedios no capturados); " +
+			"WebGL: PresentarLote explicito y LeerPixeles cronometrados aparte del render (el readback incluye el Sincronizar/finish interno de LeerPixeles + readPixels + copia); " +
+			"comparativa por captura a igualdad de chunk y de pasos (exactos, histograma y hash por captura); sin afirmacion de ventaja sin GPU real.",
+	}
+	// --- Corrida A: software (defecto) ---
+	maqA, err := cargarMaquinaIPA(datos)
+	if err != nil {
+		resultados["error"] = "software: " + err.Error()
+		return resultados
+	}
+	var capsSW []capturaEngine
+	ultimoCuadroSW := 0
+	capturaSW := func(m *maquina.Maquina, chunk int) {
+		if m.HLE.Cuadros == ultimoCuadroSW {
+			return
+		}
+		ultimoCuadroSW = m.HLE.Cuadros
+		frame := tramaPresentada(m)
+		capsSW = append(capsSW, capturaEngine{
+			chunk: chunk, pasos: m.Pasos, cuadros: m.HLE.Cuadros,
+			hash: fmt.Sprintf("%016X", hashDe(frame)), frame: frame,
+		})
+	}
+	tiemposA, errA := ventanaEngine(maqA, chunksVentanaEngine, capturaSW)
+	sw := map[string]interface{}{
+		"pasos": maqA.Pasos, "cuadros": maqA.HLE.Cuadros,
+		"ancho": maqA.HLE.Ancho, "alto": maqA.HLE.Alto, "pixeles": maqA.HLE.Pixeles,
+	}
+	if errA != nil {
+		sw["error"] = errA.Error()
+	}
+	ponerTiemposChunk(sw, tiemposA)
+	if total, ok := sw["msTotal"].(float64); ok {
+		sw["msRenderTotal"] = total
+	}
+	resultados["software"] = sw
+
+	// --- Corrida B: WebGL2 opt-in por sesión (C9) ---
+	canvas.Set("width", maqA.HLE.Ancho)
+	canvas.Set("height", maqA.HLE.Alto)
+	backendGL, errGL := maquina.NuevoBackendWebGL2(canvas)
+	if errGL != nil {
+		resultados["webgl2"] = map[string]interface{}{
+			"disponible": false,
+			"error":      errGL.Error(),
+			"fallback":   "software (defecto)",
+		}
+		return resultados
+	}
+	maqB, err := cargarMaquinaIPA(datos)
+	if err != nil {
+		resultados["webgl2"] = map[string]interface{}{"disponible": true, "error": "carga B: " + err.Error()}
+		return resultados
+	}
+	maqB.HLE.UsarBackendEnSesion(backendGL)
+	backendGL.ReiniciarEstadisticasLote()
+	var capsGL []capturaEngine
+	ultimoCuadroGL := 0
+	presentarMs := 0.0
+	readbackMs := 0.0
+	capturaGL := func(m *maquina.Maquina, chunk int) {
+		if m.HLE.Cuadros == ultimoCuadroGL {
+			return
+		}
+		ultimoCuadroGL = m.HLE.Cuadros
+		// PresentarLote explícito antes del readback: descarga el
+		// lote si presentarDatos aún no lo hizo (SincronizarTrama);
+		// sin lote pendiente es un no-op. Su coste va aparte.
+		instante := time.Now()
+		backendGL.PresentarLote()
+		presentarMs += float64(time.Since(instante).Microseconds()) / 1000
+		instante = time.Now()
+		pix := backendGL.LeerPixeles(m.HLE.Ancho, m.HLE.Alto)
+		readbackMs += float64(time.Since(instante).Microseconds()) / 1000
+		capsGL = append(capsGL, capturaEngine{
+			chunk: chunk, pasos: m.Pasos, cuadros: m.HLE.Cuadros,
+			hash: fmt.Sprintf("%016X", hashDe(pix)), frame: pix,
+		})
+	}
+	tiemposB, errB := ventanaEngine(maqB, chunksVentanaEngine, capturaGL)
+	subidasLote, subidasTextura, dibujos := backendGL.EstadisticasLote()
+	gl := map[string]interface{}{
+		"disponible":     true,
+		"renderer":       backendGL.InformacionRenderizador(),
+		"pasos":          maqB.Pasos,
+		"cuadros":        maqB.HLE.Cuadros,
+		"ancho":          maqB.HLE.Ancho,
+		"alto":           maqB.HLE.Alto,
+		"subidasLote":    subidasLote,
+		"subidasTextura": subidasTextura,
+		"dibujos":        dibujos,
+	}
+	if errB != nil {
+		gl["error"] = errB.Error()
+	}
+	ponerTiemposChunk(gl, tiemposB)
+	if total, ok := gl["msTotal"].(float64); ok {
+		gl["msRenderTotal"] = total
+	}
+	gl["presentarLoteMsTotal"] = redondear(presentarMs)
+	gl["readbackMsTotal"] = redondear(readbackMs)
+	if len(capsGL) > 0 {
+		gl["readbackMsPorCaptura"] = redondear(readbackMs / float64(len(capsGL)))
+	}
+	resultados["webgl2"] = gl
+
+	// Comparativa por captura a igualdad de chunk: ambas corridas
+	// deben capturar en el mismo chunk y al mismo paso; si no, se
+	// declara en la entrada en vez de comparar frames desalineados.
+	porChunkSW := make(map[int]capturaEngine, len(capsSW))
+	for _, c := range capsSW {
+		porChunkSW[c.chunk] = c
+	}
+	comparativas := make([]map[string]interface{}, 0, len(capsGL))
+	for _, g := range capsGL {
+		s, ok := porChunkSW[g.chunk]
+		if !ok {
+			continue
+		}
+		entrada := map[string]interface{}{
+			"chunk":         g.chunk,
+			"pasosSoftware": s.pasos,
+			"pasosWebGL":    g.pasos,
+			"pasosIguales":  s.pasos == g.pasos,
+			"hashSoftware":  s.hash,
+			"hashWebGL":     g.hash,
+		}
+		if len(s.frame) == len(g.frame) && len(s.frame) > 0 {
+			entrada["comparativa"] = mapaComparativa(
+				maquina.CompararTramasC2(s.frame, g.frame, toleranciaPixeles))
+		} else {
+			entrada["error"] = fmt.Sprintf("tamaños distintos software=%d webgl=%d", len(s.frame), len(g.frame))
+		}
+		comparativas = append(comparativas, entrada)
+	}
+	costes := map[string]interface{}{
+		"presentarLotePreReadbackMsTotal": redondear(presentarMs),
+		"readbackWebGLMsTotal":            redondear(readbackMs),
+	}
+	if total, ok := sw["msRenderTotal"].(float64); ok {
+		costes["renderSoftwareMsTotal"] = total
+	}
+	if total, ok := gl["msRenderTotal"].(float64); ok {
+		costes["renderWebGLMsTotal"] = total
+	}
+	if len(capsGL) > 0 {
+		costes["readbackWebGLMsPorCaptura"] = redondear(readbackMs / float64(len(capsGL)))
+	}
+	resultados["engine"] = map[string]interface{}{
+		"seleccion":              "UsarBackendEnSesion opt-in (C9) solo en la corrida WebGL del arnés; defecto software intacto, sin llamante nuevo en producto",
+		"chunks":                 chunksVentanaEngine,
+		"pasosSoftware":          maqA.Pasos,
+		"pasosWebGL":             maqB.Pasos,
+		"pasosFinalesIguales":    maqA.Pasos == maqB.Pasos,
+		"capturasSoftware":       listaCapturasEngine(capsSW),
+		"capturasWebGL":          listaCapturasEngine(capsGL),
+		"comparativasPorCaptura": comparativas,
+		"costesSeparados":        costes,
+	}
 	return resultados
 }
 

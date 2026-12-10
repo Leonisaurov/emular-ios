@@ -10,7 +10,7 @@
       "prioridad": 1,
       "dependencias": [],
       "criterios_aceptacion": ["AGENTS.md/DECISIONES.md actualizados con el mandato 2026-12-10", "scripts/orquestador-estado.sh imprime estado real desde disco", "sesión de prueba creada y reanudada con opencode run -s conservando contexto", "línea base literal en REGISTRO.md"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "orquestador",
       "archivos": ["AGENTS.md", "docs/DECISIONES.md", "docs/ESTADO.md", "docs/PLAN-MAESTRO.md", "docs/BACKLOG.json", "docs/agents/*", "scripts/build.sh", "scripts/orquestador-estado.sh"],
       "commit_base": "da19a0a",

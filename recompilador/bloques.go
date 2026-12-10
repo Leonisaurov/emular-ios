@@ -57,6 +57,9 @@ const (
 	IROpCbnz
 	IROpMovw
 	IROpMovt
+	IROpRsb
+	IROpAdc
+	IROpTst
 )
 
 func (o OpIR) String() string {
@@ -105,6 +108,12 @@ func (o OpIR) String() string {
 		return "movw"
 	case IROpMovt:
 		return "movt"
+	case IROpRsb:
+		return "rsb"
+	case IROpAdc:
+		return "adc"
+	case IROpTst:
+		return "tst"
 	default:
 		return "no-soportada"
 	}
@@ -384,6 +393,18 @@ func traducir(instr cpu.Instruccion, pc uint32, thumb bool) InstrIR {
 			return soporte(IROpNoSoportada, "registro probado fuera del banco en CBNZ")
 		}
 		return soporte(IROpCbnz, "")
+	case cpu.OperacionRSB:
+		if escribirPC {
+			return soporte(IROpNoSoportada, "RSB a PC: salto dinámico fuera del subconjunto IR")
+		}
+		return soporte(IROpRsb, "")
+	case cpu.OperacionADC:
+		if escribirPC {
+			return soporte(IROpNoSoportada, "ADC a PC: salto dinámico fuera del subconjunto IR")
+		}
+		return soporte(IROpAdc, "")
+	case cpu.OperacionTST:
+		return soporte(IROpTst, "")
 	case cpu.OperacionSVC:
 		return soporte(IROpSVC, "")
 	case cpu.OperacionLDR, cpu.OperacionLDRB, cpu.OperacionLDRH,
@@ -915,7 +936,7 @@ func EjecutarIR(regs *core.Registros, memoria core.Memoria32, bloques map[ClaveB
 					siguiente = &dest
 					terminoNormal = false
 				}
-			case IROpMov, IROpAdd, IROpSub, IROpCmp, IROpAnd, IROpOrr, IROpEor, IROpBic, IROpMvn:
+			case IROpMov, IROpAdd, IROpSub, IROpCmp, IROpAnd, IROpOrr, IROpEor, IROpBic, IROpMvn, IROpRsb, IROpAdc, IROpTst:
 				ejecutarDatosIR(regs, ins)
 			case IROpLDR, IROpSTR:
 				if mensaje, pararMem := ejecutarMemoriaIR(regs, memoria, ins); pararMem {
@@ -1183,8 +1204,12 @@ func actualizarLogicaIR(regs *core.Registros, resultado, carry uint32) {
 }
 
 func actualizarAdicionIR(regs *core.Registros, a, b, resultado uint32) {
+	actualizarAdicionCarryIR(regs, a, b, 0, resultado)
+}
+
+func actualizarAdicionCarryIR(regs *core.Registros, a, b, carryEntrada, resultado uint32) {
 	fijarNZ(regs, resultado)
-	if uint64(a)+uint64(b) > 0xFFFFFFFF {
+	if uint64(a)+uint64(b)+uint64(carryEntrada) > 0xFFFFFFFF {
 		regs.CPSR |= cpu.FlagC
 	} else {
 		regs.CPSR &^= cpu.FlagC
@@ -1210,13 +1235,23 @@ func actualizarRestaIR(regs *core.Registros, a, b, resultado uint32) {
 	}
 }
 
-// ejecutarDatosIR aplica MOV/ADD/SUB/CMP y las lógicas AND/ORR/EOR/BIC/MVN
-// con su semántica de banderas (lógicas: N/Z/C del desplazador, V intacta).
+// ejecutarDatosIR aplica MOV/ADD/SUB/CMP, las lógicas AND/ORR/EOR/BIC/MVN
+// y RSB/ADC/TST con la semántica del intérprete (lógicas: N/Z/C del
+// desplazador, V intacta; ADC suma el carry de entrada; TST solo banderas).
 func ejecutarDatosIR(regs *core.Registros, ins InstrIR) {
 	if ins.Op == IROpCmp {
 		a := leerRegistroIR(regs, ins, ins.Rn)
 		b, _ := operando2IR(regs, ins)
 		actualizarRestaIR(regs, a, b, a-b)
+		return
+	}
+	if ins.Op == IROpTst {
+		// Solo banderas (igual que el intérprete): nunca escribe Rd.
+		a := leerRegistroIR(regs, ins, ins.Rn)
+		b, carry := operando2IR(regs, ins)
+		if ins.ActualizarFlags {
+			actualizarLogicaIR(regs, a&b, carry)
+		}
 		return
 	}
 	b, carry := operando2IR(regs, ins)
@@ -1251,6 +1286,23 @@ func ejecutarDatosIR(regs *core.Registros, ins InstrIR) {
 		regs.R[ins.Rd] = resultado
 		if ins.ActualizarFlags {
 			actualizarRestaIR(regs, a, b, resultado)
+		}
+		return
+	case IROpRsb:
+		a := leerRegistroIR(regs, ins, ins.Rn)
+		resultado = b - a
+		regs.R[ins.Rd] = resultado
+		if ins.ActualizarFlags {
+			actualizarRestaIR(regs, b, a, resultado)
+		}
+		return
+	case IROpAdc:
+		a := leerRegistroIR(regs, ins, ins.Rn)
+		carryEntrada := carryIR(regs)
+		resultado = a + b + carryEntrada
+		regs.R[ins.Rd] = resultado
+		if ins.ActualizarFlags {
+			actualizarAdicionCarryIR(regs, a, b, carryEntrada, resultado)
 		}
 		return
 	}

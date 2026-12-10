@@ -283,11 +283,14 @@ func medirWebGL(backend *maquina.BackendWebGL2, render func(), resultados map[st
 		render()
 		tiempos = append(tiempos, float64(time.Since(instante).Microseconds())/1000)
 	}
-	subidas, dibujos := backend.EstadisticasLote()
+	subidasLote, subidasTextura, dibujos := backend.EstadisticasLote()
 	ponerTiempos(resultados["webgl2"].(map[string]interface{}), tiempos)
 	gl := resultados["webgl2"].(map[string]interface{})
-	gl["subidas"] = subidas
+	// Renombre C3: la métrica de lote es subidasLote (solo bufferData);
+	// las texImage2D van separadas y no inflan el lote por cuadro.
+	gl["subidasLote"] = subidasLote
+	gl["subidasTextura"] = subidasTextura
 	gl["dibujos"] = dibujos
-	gl["subidasPorCuadro"] = redondear(float64(subidas) / cuadrosMedidos)
+	gl["subidasLotePorCuadro"] = redondear(float64(subidasLote) / cuadrosMedidos)
 	gl["dibujosPorCuadro"] = redondear(float64(dibujos) / cuadrosMedidos)
 }

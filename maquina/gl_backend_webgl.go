@@ -60,8 +60,12 @@ type BackendWebGL2 struct {
 	cacheTex  CacheTexturaC2
 	renderer  string
 
-	subidas int
-	dibujos int
+	// Contadores separados (crítica C3): subidasLote cuenta SOLO los
+	// bufferData del lote; las texImage2D van aparte en
+	// subidasTextura y no inflan la métrica de lote por cuadro.
+	subidasLote    int
+	subidasTextura int
+	dibujos        int
 }
 
 // vertsPorLoteMax acota el lote en memoria: al alcanzarlo se hace
@@ -141,14 +145,23 @@ func (b *BackendWebGL2) InformacionRenderizador() string { return b.renderer }
 // para mutaciones in-place del slice (ver CacheTexturaC2).
 func (b *BackendWebGL2) InvalidarTextura() { b.cacheTex.Invalidar() }
 
-// EstadisticasLote devuelve las subidas (bufferData) y dibujos
-// (drawArrays) acumulados desde la última ReiniciarEstadisticasLote.
-func (b *BackendWebGL2) EstadisticasLote() (subidas, dibujos int) {
-	return b.subidas, b.dibujos
+// EstadisticasLote devuelve, desde la última
+// ReiniciarEstadisticasLote: subidas de lote (bufferData, la métrica
+// de lote por cuadro), subidas de textura (texImage2D, separadas a
+// propósito: no son subidas de lote) y dibujos (drawArrays).
+// Renombre C3: antes un solo contador `subidas` sumaba ambas cosas
+// pese a documentarse como bufferData; la comparativa histórica
+// (subidas=30 en 30 cuadros, con la textura ya cacheada) sigue siendo
+// reproducible como subidasLote=30 porque en la ventana medida no hay
+// texImage2D (subidasTextura=0).
+func (b *BackendWebGL2) EstadisticasLote() (subidasLote, subidasTextura, dibujos int) {
+	return b.subidasLote, b.subidasTextura, b.dibujos
 }
 
 // ReiniciarEstadisticasLote pone a cero los contadores del lote.
-func (b *BackendWebGL2) ReiniciarEstadisticasLote() { b.subidas, b.dibujos = 0, 0 }
+func (b *BackendWebGL2) ReiniciarEstadisticasLote() {
+	b.subidasLote, b.subidasTextura, b.dibujos = 0, 0, 0
+}
 
 func (b *BackendWebGL2) informacionRenderizador() string {
 	ext := b.gl.Call("getExtension", "WEBGL_debug_renderer_info")
@@ -288,7 +301,7 @@ func (b *BackendWebGL2) PresentarLote() {
 	combined = append(combined, b.puntosLote...)
 	b.gl.Call("bindBuffer", b.gl.Get("ARRAY_BUFFER"), b.bufLote)
 	b.gl.Call("bufferData", b.gl.Get("ARRAY_BUFFER"), arregloF32(combined), b.gl.Get("DYNAMIC_DRAW"))
-	b.subidas++
+	b.subidasLote++
 	stride := floatsPorVertice * 4
 	// Plano (y puntos, mismo programa): aPos@0 (3), aColor@20 (4).
 	if nPlano > 0 || nPuntos > 0 {
@@ -359,7 +372,7 @@ func (b *BackendWebGL2) subirTextura(inst InstantaneaGL) {
 		int(inst.TexturaAncho), int(inst.TexturaAlto), 0,
 		b.gl.Get("RGBA"), b.gl.Get("UNSIGNED_BYTE"), arr)
 	b.cacheTex.Registrar(inst)
-	b.subidas++
+	b.subidasTextura++
 }
 
 // Limpiar descarga lo pendiente, limpia color+profundidad y reinicia

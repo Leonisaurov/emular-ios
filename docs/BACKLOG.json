@@ -218,7 +218,7 @@
       "prioridad": 3,
       "dependencias": ["A4-IR-MEMORIA"],
       "criterios_aceptacion": ["PUSH/POP/LDM/STM con diferenciales ejecutados vs intérprete (estado+memoria)", "condiciones (a)(b)(c) del crítico A4 cerradas con tests o decisión documentada verificable", "re-perfil 10M determinista; sin A/B de velocidad hasta enchufar con equivalencia"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/*"],
       "commit_base": "da19a0a",
@@ -250,6 +250,19 @@
       "commit_base": "da19a0a",
       "evidencia": "C2: exactos 53,34 %, SW 8,44ms vs WebGL 30,22ms en SwiftShader (crítico: 7,01 vs 19,6; asimetrías favorables a WebGL); caché por identidad sin contenido",
       "proxima_accion": "Lote por cuadro + invalidación por contenido + gancho presentarCuadro"
+    },
+    {
+      "id": "A6-FAMILIA-DOMINANTE",
+      "objetivo": "Desglosar por OpCPU las 735 instrucciones no soportadas de la ventana de 10M en el perfil, atacar la familia dominante con diferenciales ejecutados vs intérprete, y cerrar las correcciones documentales del crítico A5 (alcance «toda la API pública»: cotas en Compilar* o frase limitada a Descubrir*/Ejecutar*; redacción snapshot=replay desde entrada) antes de cualquier enchufado",
+      "prioridad": 3,
+      "dependencias": ["A5-IR-PILA-Y-ENCHUFE"],
+      "criterios_aceptacion": ["perfil con desglose por OpCPU literal y determinista", "familia dominante implementada con diferenciales (estado+memoria) en verde", "DISENO/handoff sin la afirmación falsa de API totalmente acotada"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/*"],
+      "commit_base": "da19a0a",
+      "evidencia": "A5: 73,18 % ponderada (predicado propio), compilables 1431/1992, no soportadas 735, pasosIR=27",
+      "proxima_accion": "Añadir desglose por OpCPU al perfil y atacar la familia dominante"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -18506,6 +18506,15 @@
 - Salida: cherry-picks limpios; suites `ok`; CDP `20451 px · trama 567405AB997D13CF`, `ok:true`.
 - Estado: HECHO. Siguiente vía: A5 crítica en curso; B4 (correcciones sandbox), C3 y D6 asignadas.
 
+### 2026-12-10 20:18 — A5 integrada inerte (71,65%→73,18% ponderada propia); A6 asignada
+- Objetivo: integrar A5 (pila + condiciones pre-enchufado) tras su crítica.
+- Hecho: crítico con overlay externo en casos pila extra (STMIB/DB/DA, POP Thumb→ARM) PASS vs intérprete; perfil 10M reproducido 2×; gate verde. Cherry-pick `28c5bb2`..`f4b6abd` → `main` (`60611eb`..`848d6eb`); perfil re-ejecutado en destino con cifras idénticas (73,18 %, 1431/1992, 735 no soportadas). Condiciones documentales anotadas para A6 (alcance «toda la API» frente a `Compilar*` sin cota; snapshot=replay, no restore; DISENO §5 como contrato vigente).
+- Comando: `git cherry-pick 28c5bb2 150bf6a f4b6abd`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./recompilador/perfil /data/home/Develop/Emular/IOS/web/ipa-ref/mm3freeipad.ipa 10000000`.
+- Salida: cherry-pick limpio; tests `ok`; destino `ponderada=73.18%`, `compilables=1431`.
+- Estado: HECHO. Siguiente vía: A6 (desglose por OpCPU + familia dominante); B4-fix/C3/D6 en curso. Nada enchufado por defecto.
+
 ### 2026-12-10 20:08 — A3 integrada (ventana 10M verificada en destino); D4 devuelta por crítica
 - Objetivo: integrar A3 cumpliendo las condiciones (cherry-pick limpio + re-ejecución en destino) y tramitar el veredicto D4.
 - Hecho: A3 cherry-pick `45646f5`..`0d6766b` → `main` (`c8463f8`..`0de4451`) sin conflictos pese a la divergencia de base señalada; gate verde y perfil de 10M re-ejecutado en `main` con salida idéntica a la del worktree (10000000 pasos, 8382 PCs, 4,57 %, 520/1992, `pcFinal=0x62A24`; solo varían TIEMPO). Causa raíz del corte a 417: no re-comprobar `Terminada()` tras `AtenderFlujoEventos()` (patrón del arnés), ya corregido en el instrumento sin inyectar entrada. A4 (IR a memoria) asignada a A. D4 **rechazada** por su crítico (sin presupuesto para capturar `BXT` en paralelo y «refutada» por «no demostrada»): confirmadas la entrega con receptor 0 en y/z (781130) y las citas de `dyld.go`; devuelta a D con re-ejecuciones en serie y suavizado del lenguaje.

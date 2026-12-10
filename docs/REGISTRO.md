@@ -18443,3 +18443,11 @@
   `"version": "20451 px · trama 567405AB997D13CF"`, `pasos=13080362`,
   `"ok": true` — idéntica a la línea base previa al refactor.
 - Estado: HECHO. Siguiente vía: C2 prototipo WebGL 2 sobre `BackendGL` (copia/subida de texturas en el envío del backend diferido); en paralelo, correcciones F1–F4 de A, entrega de B y D2.
+
+### 2026-12-10 19:58 — A1 integrada (prototipo inerte tras re-crítica APROBAR); B en crítica
+- Objetivo: cerrar el ciclo de A1 (rechazada en ronda 1 por F1–F4) y asignar A2.
+- Hecho: A corrigió F1 (error duro SVC no-último en IT + diferencial), F2 (`maxInstrsPorBloque` + test sled), F3 (BLX ejecutado y CMP/V=1 contra el intérprete) y F4 (número discriminante en `DISENO-A1.md`); re-crítica (sesión nueva) **APROBAR** la integración del prototipo inerte, con 2 condiciones no bloqueantes para A2 (diferencial SVC-última-IT y exigir `maxBloques>0` al enchufar). Cherry-pick `a772e42`..`3c31baf` → `main` (`88c9230`..`368b91e`); gate verde en `main`. A1 → INTEGRADA; A2 → EN_CURSO con el mismo trabajador. B1 entregado (fixture Mach-O + HLE UIKit + test) y en crítica.
+- Comando: `git cherry-pick a772e42 3ed770e 444fe86 c4409cb 63e8009 3c31baf`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio (6 commits); `ok nucleo/recompilador 0.002s`, `ok nucleo/cpu 0.010s`.
+- Estado: HECHO. Siguiente vía: integrar B1 tras su crítica; A2 mide cobertura real sobre el IPA antes de plantear backend WASM.

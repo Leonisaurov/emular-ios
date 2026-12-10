@@ -296,3 +296,45 @@ del umbral: **se mantiene C (fallback), sin implementar VFP**. Salvedad:
 la ventana es arranque+menú sin entrada de gameplay; si una ventana de
 partida (frente D) eleva esa cifra sobre el 5 %, la decisión se reabre
 con la misma métrica.
+
+## 8. Emisor IR→WASM del prototipo (A14, sin enchufar)
+
+`recompilador/emisor.go` (`EmitirWASM`) traduce los bloques IR alcanzables
+desde una entrada a un módulo WebAssembly. **No está enchufado al motor**
+y no sustituye a `wasm.go`.
+
+**ABI del módulo emitido:**
+
+- Memoria lineal exportada (`memory`, 1 página). Marco en el offset 0:
+  r0..r15 como 16 palabras little-endian en 0..63 y el CPSR en 64.
+- `run()` sin parámetros: carga el marco a globales (r0-r15, N/Z/C/V como
+  enteros 0/1, temporales e id de bloque), ejecuta un dispatcher por
+  id de bloque sobre una función WASM por bloque básico, y guarda
+  registros+CPSR de vuelta (conservando los bits bajos del CPSR del
+  marco). El PC no es resultado: vive en el id de bloque; BX LR sale con
+  id=-1. Las lecturas de r15 como operando se materializan como la
+  constante PC+8 (A32) o PC+4 (Thumb) de la instrucción, igual que
+  `leerRegistro` del intérprete.
+
+**Subconjunto emitido:** MOV/MOVW/MOVT, ADD/SUB/CMP, AND/ORR/EOR/BIC/MVN,
+RSB/ADC/TST (con el carry del desplazador cuando hay banderas; shifts
+inmediatos sí, por registro no), B condicional/incondicional, CBZ/CBNZ,
+BX LR como salida, y condiciones ARM/IT envolviendo instrucciones.
+
+**Frontera explícita (error, nunca emisión silenciosa incorrecta):**
+memoria (LDR/STR/LDRD…), pila (LDM/STM/PUSH/POP), BL/BLX (inmediato y por
+registro), SVC y demás fronteras HLE, VFP/coproc, extender, tablas
+TBB/TBH y cualquier terminador indirecto distinto de BX LR. El test
+`TestEmitirFueraDeSubconjunto` fija LDR/SVC/BL como errores.
+
+**Verificación ejecutable (A14):** `TestEmitirWASMNodeBloques` instancia
+el módulo en Node (v22 en esta VM; sin node el test salta con mensaje),
+ejecuta bloque recto A32, bucle CBZ Thumb y condicional IT (tomado/no
+tomado), y compara r0-r14+CPSR contra `EjecutarIR` —en verde—.
+
+**Coste medido (sin afirmar velocidad de ejecución):** emisión mediana
+2,9 µs por módulo de 3 bloques (n=201, test `TestEmitirCosteMediana`),
+≈1 µs/bloque, frente al descubrimiento frío del perfil (~47 µs/bloque
+en A12): emitir es ~50× más barato que descubrir. La velocidad de
+ejecución del código emitido es A/B posterior en el motor, con el punto
+de conexión, y no se afirma aquí.

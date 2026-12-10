@@ -655,13 +655,56 @@ Salida literal: `-run 'SeleccionSesion|SoftwareSinGanchos' -v` →
 → `ok  nucleo/maquina 0.275s`; build js del arnés exit 0. Sin CDP en
 esta tarea (el orquestador serializa si re-mide).
 
+## Entrega C10 — Readback por cuadro presentado en la ventana IPA
+
+Método (arnés `?ipa=1`, misma ventana determinista de C6: captura a
+los 16.000.416 pasos, 4 cuadros, 768×1024): tras cada chunk (1M
+pasos) y su `SincronizarTrama`, fuera de la medición del chunk, el
+arnés captura el cuadro presentado cuando el contador de cuadros
+avanza —software: copia con la selección del engine
+(`tramaPresentada`); WebGL: `LeerPixeles` real del canvas tras el
+flush del presentador, cronometrado aparte—. Se comparan los frames
+presentados capturados por lado y se publican los hashes por frame.
+
+Resultado literal (última corrida; las tres corridas C10 dieron
+pasos/hash/comparativa idénticos):
+
+- Presentados capturados: **2 por lado**. Hashes software:
+  `[3FE01B4ACFE22325, AAC203B22ECEFCC1]`; WebGL:
+  `[3FE01B4ACFE22325, A8866AC70B02DEBD]` —el primer frame (solo
+  clear) coincide byte a byte; el último difiere como en C6—.
+  Comparativa del último par presentado = la final conocida:
+  exactos **774706 (98,51 %)**, histograma
+  `[774706,3193,1493,1089,1706,4245,0]`, p99=9, media 0,48.
+- **Coste de readback separado** (no mezclado con el render):
+  **132,7 ms por frame presentado** (total 265,4 ms / 2), incluye el
+  `Sincronizar` interno de `LeerPixeles` + `readPixels` 768×1024 +
+  copia. Antes de esta tarea el bucle byte a byte JS↔Go costó
+  563,95 ms/frame en la primera corrida C10; sustituido por
+  `CopyBytesToGo` (copia en bloque, commit `7916abe`) bajó a los
+  132,7 ms citados —sigue siendo caro en SwiftShader—.
+- **Interferencia declarada:** otras frentes usaban la VM en
+  paralelo durante estas corridas. Los resultados no salieron
+  interferidos (pasos 16.000.416 y hashes/comparativa idénticos a
+  C6–C8 en las tres corridas; ninguna con pasos retrocedidos ni app
+  equivocada), pero los tiempos sí están inflados (≈3×: medianas
+  por chunk 415/301,5 ms frente a 108,7/102,0 en C8) y **no son
+  comparables en absoluto** con C8; solo relativos dentro de la
+  corrida y con cautela. Sin afirmar ventaja (SwiftShader).
+
+Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
+→ `ok  nucleo/maquina 0.213s`; build js del arnés exit 0. Defecto de
+producto intacto (software); la corrida WebGL entra por la selección
+de sesión de C9.
+
 ## Siguiente acción
 
-C10: cerrar los bloqueos de producto que quedan —blend/cull y
+C11: cerrar los bloqueos de producto que quedan —blend/cull y
 z-buffer real por segmento en `BackendWebGL2`, readback por frame a
 `EstadoHLE.Framebuffer` o superficie canvas decidida con el
-orquestador— y re-medir con GPU real, incluyendo repetir el control
-de backpressure con varias corridas. La selección ya es por sesión:
-promoverla en el engine solo exige decidir la política (opt-in por
-parámetro de sesión), sin tocar el defecto software. B6/C en
-paralelo: blitter de glifos sobre el atlas ya subido.
+orquestador— y re-medir con GPU real en una VM sin carga paralela,
+repitiendo el control de backpressure con varias corridas. La
+selección ya es por sesión (C9): promoverla en el engine solo exige
+decidir la política (opt-in por parámetro de sesión), sin tocar el
+defecto software. B6/C en paralelo: blitter de glifos sobre el atlas
+ya subido.

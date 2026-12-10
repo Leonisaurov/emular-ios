@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/fnv"
+	"sort"
 	"syscall/js"
 	"time"
 
@@ -110,12 +111,17 @@ func main() {
 					backendGL.TrianguloPlano(inst, tri.A, tri.B, tri.C)
 				}
 			}
+			backendGL.PresentarLote()
 			backendGL.Sincronizar()
 		}
 		renderWebGL := func() { renderWebGLLista(escena) }
 		for i := 0; i < 3; i++ {
 			renderWebGL()
 		}
+		// C3: mutación in-place de la textura —sin invalidar se ve la
+		// caché; tras InvalidarTextura(), la resubida se ve en píxeles—.
+		resultados["invalidacionTextura"] = probarInvalidacionTextura(backendGL, instBase, estado, escena)
+		renderWebGL()
 		pixelesGL := backendGL.LeerPixeles(lienzoAncho, lienzoAlto)
 		comp := maquina.CompararTramasC2(tramaSW, pixelesGL, toleranciaPixeles)
 		resultados["comparativa"] = mapaComparativa(comp)
@@ -149,7 +155,9 @@ func main() {
 
 	medirSoftware(renderSoftware, resultados)
 	resultados["metodo"] = "misma escena y lienzo; 3 cuadros de calentamiento no contados; " +
-		"30 cuadros medidos por backend; WebGL sincroniza (finish) dentro de cada cuadro"
+		"30 cuadros medidos por backend con tiempos por cuadro (mediana/rango); " +
+		"WebGL en lote (1 subida por cuadro) y sincroniza (finish) dentro de cada cuadro; " +
+		"la comparativa manda por histograma (la tolerancia +-16 queda como cubo descriptivo, no umbral de paso)"
 	texto, _ := json.Marshal(resultados)
 	js.Global().Set("__C2RESULTS", string(texto))
 	fmt.Println("C2RESULTS " + string(texto))
@@ -167,6 +175,61 @@ func mapaComparativa(comp maquina.ComparativaC2) map[string]interface{} {
 		"discrepantesPct":     redondear(comp.Porcentaje(comp.Discrepantes)),
 		"diferenciaMedia":     redondear(comp.DiferenciaMedia),
 		"diferenciaMaxima":    comp.DiferenciaMaxima,
+		// C3: histograma de la diferencia máxima por píxel en cubos
+		// [0, 1-4, 5-16, 17-32, 33-64, 65-128, 129-255] y percentiles.
+		"histograma": comp.Histograma,
+		"p50":        comp.P50,
+		"p90":        comp.P90,
+		"p99":        comp.P99,
+	}
+}
+
+// probarInvalidacionTextura demuestra en píxeles la caché de textura:
+// dibuja el cuad texturizado central, muta el slice Go in-place (misma
+// identidad: la clave ptr/len no cambia) y comprueba que sin invalidar
+// se sigue viendo el patrón cacheado y que tras InvalidarTextura() se
+// ve la mutación (rojo sólido). Restaura el patrón al salir.
+func probarInvalidacionTextura(backend *maquina.BackendWebGL2, instBase maquina.InstantaneaGL,
+	estado *maquina.EstadoHLE, escena []maquina.TrianguloC2) map[string]interface{} {
+	quad := escena[1:3]
+	dibujarCentrado := func() []byte {
+		backend.Limpiar(estado.ColorLimpio)
+		for _, tri := range quad {
+			backend.TrianguloTexturizado(instBase, tri.A, tri.B, tri.C)
+		}
+		backend.PresentarLote()
+		return backend.LeerPixeles(lienzoAncho, lienzoAlto)
+	}
+	centro := func(pix []byte) []int {
+		i := ((lienzoAlto/2)*lienzoAncho + lienzoAncho/2) * 4
+		return []int{int(pix[i]), int(pix[i+1]), int(pix[i+2]), int(pix[i+3])}
+	}
+	antes := dibujarCentrado()
+	datos := estado.Texturas[7]
+	rojo := [4]byte{255, 0, 0, 255}
+	for i := range datos {
+		datos[i] = rojo[i%4]
+	}
+	sinInvalidar := dibujarCentrado()
+	backend.InvalidarTextura()
+	trasInvalidar := dibujarCentrado()
+	fresco, _, _ := maquina.TexturaC2()
+	copy(datos, fresco)
+	backend.InvalidarTextura()
+	cAntes, cSin, cTras := centro(antes), centro(sinInvalidar), centro(trasInvalidar)
+	iguales := true
+	for i := range cAntes {
+		if cAntes[i] != cSin[i] {
+			iguales = false
+		}
+	}
+	esRojo := cTras[0] > 250 && cTras[1] < 5 && cTras[2] < 5 && cTras[3] > 250
+	return map[string]interface{}{
+		"centroOriginal":             cAntes,
+		"centroSinInvalidar":         cSin,
+		"centroTrasInvalidar":        cTras,
+		"sinInvalidarConservaPatron": iguales,
+		"trasInvalidarEsRojo":        esRojo,
 	}
 }
 
@@ -174,26 +237,57 @@ func redondear(v float64) float64 {
 	return float64(int(v*100+0.5)) / 100
 }
 
-func medirSoftware(render func() []byte, resultados map[string]interface{}) {
-	instante := time.Now()
-	for i := 0; i < cuadrosMedidos; i++ {
-		render()
+// resumenTiempos devuelve media/mediana/mínimo/máximo de ms por cuadro.
+func resumenTiempos(tiempos []float64) (media, mediana, minimo, maximo float64) {
+	suma := 0.0
+	for _, t := range tiempos {
+		suma += t
 	}
-	ms := float64(time.Since(instante).Microseconds()) / 1000 / cuadrosMedidos
-	sw := resultados["software"].(map[string]interface{})
-	sw["msPorCuadro"] = redondear(ms)
-	sw["fps"] = redondear(1000 / ms)
-	sw["cuadrosMedidos"] = cuadrosMedidos
+	ordenados := append([]float64(nil), tiempos...)
+	sort.Float64s(ordenados)
+	n := len(ordenados)
+	minimo, maximo = ordenados[0], ordenados[n-1]
+	if n%2 == 1 {
+		mediana = ordenados[n/2]
+	} else {
+		mediana = (ordenados[n/2-1] + ordenados[n/2]) / 2
+	}
+	return suma / float64(n), mediana, minimo, maximo
+}
+
+func ponerTiempos(destino map[string]interface{}, tiempos []float64) {
+	media, mediana, minimo, maximo := resumenTiempos(tiempos)
+	destino["msMedia"] = redondear(media)
+	destino["msMediana"] = redondear(mediana)
+	destino["msMin"] = redondear(minimo)
+	destino["msMax"] = redondear(maximo)
+	destino["fpsMediana"] = redondear(1000 / mediana)
+	destino["cuadrosMedidos"] = cuadrosMedidos
+}
+
+func medirSoftware(render func() []byte, resultados map[string]interface{}) {
+	tiempos := make([]float64, 0, cuadrosMedidos)
+	for i := 0; i < cuadrosMedidos; i++ {
+		instante := time.Now()
+		render()
+		tiempos = append(tiempos, float64(time.Since(instante).Microseconds())/1000)
+	}
+	ponerTiempos(resultados["software"].(map[string]interface{}), tiempos)
 }
 
 func medirWebGL(backend *maquina.BackendWebGL2, render func(), resultados map[string]interface{}) {
-	instante := time.Now()
+	backend.ReiniciarEstadisticasLote()
+	tiempos := make([]float64, 0, cuadrosMedidos)
 	for i := 0; i < cuadrosMedidos; i++ {
+		instante := time.Now()
 		render()
+		tiempos = append(tiempos, float64(time.Since(instante).Microseconds())/1000)
 	}
-	ms := float64(time.Since(instante).Microseconds()) / 1000 / cuadrosMedidos
+	subidas, dibujos := backend.EstadisticasLote()
+	ponerTiempos(resultados["webgl2"].(map[string]interface{}), tiempos)
 	gl := resultados["webgl2"].(map[string]interface{})
-	gl["msPorCuadro"] = redondear(ms)
-	gl["fps"] = redondear(1000 / ms)
-	gl["cuadrosMedidos"] = cuadrosMedidos
+	gl["subidas"] = subidas
+	gl["dibujos"] = dibujos
+	gl["subidasPorCuadro"] = redondear(float64(subidas) / cuadrosMedidos)
+	gl["dibujosPorCuadro"] = redondear(float64(dibujos) / cuadrosMedidos)
 }

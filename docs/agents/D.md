@@ -1349,3 +1349,50 @@ pasa a «✓ acelerómetro entrega al objeto registrado con `setDelegate:` de
 `UIAccelerometer` (`DelegadoAcel`), con valores correctos y la bola
 responde al vector». Siguiente acción: control cerrado (autoguía/UI web)
 sobre manic2free hasta la meta del nivel —mismo frente que en mm3—.
+
+## Entrega D7-CONTROL-META (2026-12-10) — bloqueo de control clasificado; meta no alcanzada
+
+Veredicto: **meta no alcanzada por flujo natural en esta entrega**. La bola
+llega a cruzar la caja de la puerta 1, pero a velocidad de frame-step que la
+salta sin persistir dos frames en la ventana, sin transición de nivel. Sin
+defecto HLE (la entrega de D6 funciona); sin inyección de estado: solo
+vector de aceleración por eventos (`IOS_ACEL_HLE=1`, fijo o por fases con
+`IOS_ACEL_SECUENCIA`) y trazas de lectura `BXT`. Logs en
+`~/Develop/.tmp/d7control/{explore,guia-door2,guia-pad1,guia-modos,fases1,fases2,fases3}.log`.
+
+La «meta» del nivel actual es la puerta siguiente del hub (objetos
+`(136.645,46.271,12.073)` y `(137.36,-79.292,11.98)` en el volcado de
+objetos a los 10M); la bola sale de `(-8.276,-8.658,13.344)`.
+
+| Corrida (60M salvo fases, 30M) | Estrategia | Dist. mín. a puerta 1 (136.6,46.27) | Hito literal |
+| --- | --- | --- | --- |
+| `guia-door2` | Autoguía accel → puerta 2 (137.36,-79.29), ganancia 1.0 | 81.45 (a puerta 2) | loc `(161.1385,-1.383,6.762)` @22M: x sí, y no |
+| `guia-pad1` | Autoguía pad (toque dirigido) → puerta 1 | 45.59 | loc `(135.28958,0.703,7.045)` @50M: x de puerta, y≈0 |
+| `guia-modos` | Autoguía accel ganancia 3.0 + modos cíclicos → puerta 1 | 53.21 | rango y en 60M: [−8.66, ~0]; rango x hasta 743 (cae/respawnea) |
+| `fases1` | `(0,2)` → `(-2,0)`@14M → `(0,0)`@17M, traza 200k | 17.99 | `(154.18764,42.476482,7.3085833)` @15M |
+| `fases2` | `(0,2)`→coast→`(0,2)`→coast, traza 200k | **12.64** | `(125.68534,39.887306,6.825046)` @21.8M; siguiente frame `(165.83627,52.79301,38.63682)` (rebote en puerta, vz salta a +155); mismo `rb=0xD00B30`, sin transición |
+| `fases3` | `(0,2)` → `(0,-2)`@14M → `(0,0)`@22M | 17.99 | loc@15M **idéntica** a fases1: el freno no reduce vx antes del cruce |
+
+Lectura (con trazas, no por el umbral en abstracto): el vector fijo sí mueve
+la bola en +y (D6: `(0,2)` → y=60.76 @16M), pero el lazo cerrado del
+autoguía no coordina (respuesta casi rango 1, como en mm3: la y corregida
+nunca despega de ~0). Y a cielo abierto la bola cruza la ventana ±12 entre
+frames (Δx≈43/frame a esa velocidad; loc salta de `(111.5,31.8)` a
+`(154.2,42.5)`), así que el chequeo de puerta por frame no la ve dentro dos
+frames seguidos; los frenados `(-2,0)` y `(0,-2)` probados no bajan vx
+antes del cruce (loc@15M bit-idéntica entre fases1/fases3). No hubo
+transición en ninguna corrida (`resultado=en-ejecucion`, mismo cuerpo
+`rb`, mismos textos `"Accel:"`/`"Manic Marble 3 Free - v1.3"`).
+
+### Propuesta COMPATIBILIDAD y siguiente vía
+
+Fila manic2free: añadir a Interactúa «✓ (D6) acelerómetro al delegado
+registrado; ✗ meta no alcanzada D7: bloqueo de control —cruce de puerta
+entre frames a velocidad de frame-step; autoguiá rango-1 en y—». Siguiente
+vía concreta (en orden): (1) mapear accel→Δv por eje con barrido ±2g a
+traza fina y diseñar ráfagas que crucen la ventana a <24 u/frame (persistir
+≥2 frames en caja); (2) UI web con arrastre como entrada humana con
+feedback visual (la vía que sí jugó en mm3); (3) mm3 puerta 1 como objetivo
+de control ya conocido. Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
+→ `ok nucleo/loader 0.003s` / `ok nucleo/maquina 0.038s` (2026-12-10). Sin
+cambios de código en D7 (solo este handoff).

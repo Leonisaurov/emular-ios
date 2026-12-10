@@ -15,11 +15,13 @@ import (
 	"encoding/binary"
 	"fmt"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"nucleo/core"
+	"nucleo/cpu"
 	"nucleo/loader"
 	"nucleo/maquina"
 	"nucleo/recompilador"
@@ -28,6 +30,118 @@ import (
 func salirErr(formato string, args ...any) {
 	fmt.Fprintf(os.Stderr, formato+"\n", args...)
 	os.Exit(1)
+}
+
+// nombreOpCPU etiqueta una operación decodificada para el desglose.
+func nombreOpCPU(op cpu.Operacion) string {
+	switch op {
+	case cpu.OperacionNoImplementada:
+		return "no-implementada"
+	case cpu.OperacionMOV:
+		return "mov"
+	case cpu.OperacionADD:
+		return "add"
+	case cpu.OperacionSUB:
+		return "sub"
+	case cpu.OperacionCMP:
+		return "cmp"
+	case cpu.OperacionB:
+		return "b"
+	case cpu.OperacionBL:
+		return "bl"
+	case cpu.OperacionLDR:
+		return "ldr"
+	case cpu.OperacionSTR:
+		return "str"
+	case cpu.OperacionAND:
+		return "and"
+	case cpu.OperacionORR:
+		return "orr"
+	case cpu.OperacionEOR:
+		return "eor"
+	case cpu.OperacionBIC:
+		return "bic"
+	case cpu.OperacionMVN:
+		return "mvn"
+	case cpu.OperacionADC:
+		return "adc"
+	case cpu.OperacionSBC:
+		return "sbc"
+	case cpu.OperacionRSB:
+		return "rsb"
+	case cpu.OperacionRSC:
+		return "rsc"
+	case cpu.OperacionCMN:
+		return "cmn"
+	case cpu.OperacionTST:
+		return "tst"
+	case cpu.OperacionTEQ:
+		return "teq"
+	case cpu.OperacionMUL:
+		return "mul"
+	case cpu.OperacionMLA:
+		return "mla"
+	case cpu.OperacionMULL:
+		return "mull"
+	case cpu.OperacionSVC:
+		return "svc"
+	case cpu.OperacionBX:
+		return "bx"
+	case cpu.OperacionLDRB:
+		return "ldrb"
+	case cpu.OperacionSTRB:
+		return "strb"
+	case cpu.OperacionLDRH:
+		return "ldrh"
+	case cpu.OperacionSTRH:
+		return "strh"
+	case cpu.OperacionLDM:
+		return "ldm"
+	case cpu.OperacionSTM:
+		return "stm"
+	case cpu.OperacionLDRSB:
+		return "ldrsb"
+	case cpu.OperacionLDRSH:
+		return "ldrsh"
+	case cpu.OperacionMRS:
+		return "mrs"
+	case cpu.OperacionMSR:
+		return "msr"
+	case cpu.OperacionMOVW:
+		return "movw"
+	case cpu.OperacionMOVT:
+		return "movt"
+	case cpu.OperacionPUSH:
+		return "push"
+	case cpu.OperacionPOP:
+		return "pop"
+	case cpu.OperacionLDRD:
+		return "ldrd"
+	case cpu.OperacionSTRD:
+		return "strd"
+	case cpu.OperacionTBB:
+		return "tbb"
+	case cpu.OperacionTBH:
+		return "tbh"
+	case cpu.OperacionCBZ:
+		return "cbz"
+	case cpu.OperacionCBNZ:
+		return "cbnz"
+	case cpu.OperacionBLX:
+		return "blx"
+	case cpu.OperacionCoproc:
+		return "coproc"
+	case cpu.OperacionVFPPila:
+		return "vfp-pila"
+	case cpu.OperacionVFP:
+		return "vfp"
+	case cpu.OperacionExtender:
+		return "extender"
+	case cpu.OperacionNOP:
+		return "nop"
+	default:
+		return "otra"
+	}
 }
 
 // bloqueCompilable: todas las instrucciones tienen semántica IR (el SVC
@@ -269,6 +383,31 @@ func main() {
 		len(bloques), compilables, resumen.Instrucciones, resumen.Soportadas, resumen.NoSoportadas, resumen.Servicios)
 	fmt.Printf("FALLBACKS visitas=%d unicas=%d erroresDescubrimiento=%d llamadasDescubrimientoExtra=%d\n",
 		total-visitasCubiertas, len(ordenUnicas)-unicasCubiertas, erroresDesc, llamadasExtra)
+	// Desglose determinista de no soportadas por operación decodificada:
+	// cuenta desc, desempate por número de operación ascendente.
+	porOp := map[cpu.Operacion]int{}
+	for _, blk := range bloques {
+		for _, ins := range blk.Instrs {
+			if ins.Op == recompilador.IROpNoSoportada {
+				porOp[ins.OpCPU]++
+			}
+		}
+	}
+	tiposOp := make([]cpu.Operacion, 0, len(porOp))
+	for op := range porOp {
+		tiposOp = append(tiposOp, op)
+	}
+	sort.Slice(tiposOp, func(i, j int) bool {
+		if porOp[tiposOp[i]] != porOp[tiposOp[j]] {
+			return porOp[tiposOp[i]] > porOp[tiposOp[j]]
+		}
+		return tiposOp[i] < tiposOp[j]
+	})
+	partesOp := make([]string, 0, len(tiposOp))
+	for _, op := range tiposOp {
+		partesOp = append(partesOp, fmt.Sprintf("%s(%d)=%d", nombreOpCPU(op), op, porOp[op]))
+	}
+	fmt.Printf("NOSOPORTADAS_POR_OP %s\n", strings.Join(partesOp, " "))
 	fmt.Printf("TIEMPO frioDescubrimiento=%s frioPorBloque=%s calienteInterpTraza=%s calienteEjecucionIR=%s pasosIR=%d bloquesIR=%d fronteraIR=%s\n",
 		tiempoDesc, porBloque, tiempoInterp, tiempoHot, fr.Instrucciones, fr.Bloques, fr.Motivo)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")

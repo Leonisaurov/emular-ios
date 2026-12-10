@@ -1233,6 +1233,64 @@ func TestBloquesMemoriaCasosCritico(t *testing.T) {
 	})
 }
 
+// TestBloquesCbzCbnzDiferencial cubre la familia dominante del desglose A6
+// (211/735 no soportadas): CBZ/CBNZ hacia adelante, tomados y no tomados.
+func TestBloquesCbzCbnzDiferencial(t *testing.T) {
+	correr := func(t *testing.T, nombre string, medias []uint16, reg *core.Registros, mem *core.MemoriaPlana) *core.Registros {
+		t.Helper()
+		it := cpu.NuevoInterpretador(reg, mem, nil)
+		it.Thumb = true
+		for pasos := 0; reg.R[15] != 0x1000; pasos++ {
+			if pasos > 50 {
+				t.Fatalf("%s: sin centinela (PC=0x%X)", nombre, reg.R[15])
+			}
+			if err := it.Paso(); err != nil {
+				t.Fatalf("%s: paso intérprete %d: %v", nombre, pasos, err)
+			}
+		}
+		return reg
+	}
+	for _, caso := range []struct {
+		nombre     string
+		medias     []uint16
+		r0, r1, r2 uint32
+		esperaR0   uint32
+		esperaR1   uint32
+		esperaR2   uint32
+	}{
+		{"cbz tomado", []uint16{0xB110, 0x2007, 0x2101, 0x4770, 0x2202, 0x4770}, 0, 0, 0, 0, 0, 2},
+		{"cbz no tomado", []uint16{0xB110, 0x2007, 0x2101, 0x4770, 0x2202, 0x4770}, 9, 0, 0, 7, 1, 0},
+		{"cbnz tomado", []uint16{0xB911, 0x2109, 0x4770, 0x2100, 0x2205, 0x4770}, 0, 3, 0, 0, 3, 5},
+		{"cbnz no tomado", []uint16{0xB911, 0x2109, 0x4770, 0x2100, 0x2205, 0x4770}, 0, 0, 0, 0, 9, 0},
+	} {
+		t.Run(caso.nombre, func(t *testing.T) {
+			crear := func() (*core.MemoriaPlana, *core.Registros) {
+				mem := core.NuevaMemoriaPlana(0x200, nil)
+				for i, m := range caso.medias {
+					mem.Escribir16(uint32(i*2), m)
+				}
+				reg := &core.Registros{R: [16]uint32{0: caso.r0, 1: caso.r1, 2: caso.r2, 14: 0x1001}}
+				return mem, reg
+			}
+			memInterp, regInterp := crear()
+			memIR, regIR := crear()
+			bloques, err := DescubrirBloques(memIR, ClaveBloque{Dir: 0, Thumb: true}, 4096)
+			if err != nil {
+				t.Fatalf("DescubrirBloques: %v", err)
+			}
+			correr(t, caso.nombre, caso.medias, regInterp, memInterp)
+			fr := EjecutarIR(regIR, memIR, bloques, ClaveBloque{Dir: 0, Thumb: true}, 1000)
+			if fr.Motivo != FronteraSinBloque || fr.PC != 0x1000 || !fr.Thumb {
+				t.Fatalf("frontera IR = %+v", fr)
+			}
+			compararEstado(t, caso.nombre, regIR, regInterp)
+			if regIR.R[0] != caso.esperaR0 || regIR.R[1] != caso.esperaR1 || regIR.R[2] != caso.esperaR2 {
+				t.Fatalf("r0=0x%X r1=0x%X r2=0x%X, esperado %X/%X/%X", regIR.R[0], regIR.R[1], regIR.R[2], caso.esperaR0, caso.esperaR1, caso.esperaR2)
+			}
+		})
+	}
+}
+
 func clavesDe(bloques map[ClaveBloque]*Bloque) []ClaveBloque {
 	out := make([]ClaveBloque, 0, len(bloques))
 	for k := range bloques {

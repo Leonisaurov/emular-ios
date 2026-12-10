@@ -53,6 +53,8 @@ const (
 	IROpMvn
 	IROpLdm
 	IROpStm
+	IROpCbz
+	IROpCbnz
 )
 
 func (o OpIR) String() string {
@@ -93,6 +95,10 @@ func (o OpIR) String() string {
 		return "ldm"
 	case IROpStm:
 		return "stm"
+	case IROpCbz:
+		return "cbz"
+	case IROpCbnz:
+		return "cbnz"
 	default:
 		return "no-soportada"
 	}
@@ -107,6 +113,7 @@ type InstrIR struct {
 	Op              OpIR
 	Cond            uint8
 	Rn, Rd, Rm, Rs  uint8
+	Rt              uint8 // registro probado en CBZ/CBNZ
 	Tipo            cpu.TipoOperando
 	Inmediato       uint32
 	Desplazamiento  int32
@@ -269,7 +276,7 @@ func esEscrituraPC(instr cpu.Instruccion) bool {
 func traducir(instr cpu.Instruccion, pc uint32, thumb bool) InstrIR {
 	base := InstrIR{
 		PC: pc, Thumb: thumb, Cond: instr.Condicion,
-		Rn: instr.Rn, Rd: instr.Rd, Rm: instr.Rm, Rs: instr.Rs,
+		Rn: instr.Rn, Rd: instr.Rd, Rm: instr.Rm, Rs: instr.Rs, Rt: instr.Rt,
 		Tipo: instr.Tipo, Inmediato: instr.Inmediato,
 		Desplazamiento: instr.Desplazamiento, Tamano: instr.Tamano,
 		Turno: instr.Turno, Rotacion: instr.Rotacion,
@@ -351,6 +358,10 @@ func traducir(instr cpu.Instruccion, pc uint32, thumb bool) InstrIR {
 		// Con PC en la lista es terminador indirecto en el descubrimiento,
 		// pero la carga sí se ejecuta (salto interworking por el bit 0).
 		return soporte(IROpLdm, "")
+	case cpu.OperacionCBZ:
+		return soporte(IROpCbz, "")
+	case cpu.OperacionCBNZ:
+		return soporte(IROpCbnz, "")
 	case cpu.OperacionSVC:
 		return soporte(IROpSVC, "")
 	case cpu.OperacionLDR, cpu.OperacionLDRB, cpu.OperacionLDRH,
@@ -518,7 +529,7 @@ func terminadorDirectoIR(ir InstrIR, instr cpu.Instruccion) bool {
 // sucesores estáticos calculables (rama directa, BL/BLX inmediato o SVC).
 func (ir InstrIR) EsTerminadorDirecto() bool {
 	switch ir.Op {
-	case IROpB, IROpBL, IROpBLX, IROpSVC:
+	case IROpB, IROpBL, IROpBLX, IROpSVC, IROpCbz, IROpCbnz:
 		return true
 	}
 	return false
@@ -838,8 +849,8 @@ func EjecutarIR(regs *core.Registros, memoria core.Memoria32, bloques map[ClaveB
 				continue
 			}
 			if !condCumple {
-				if ins.Op == IROpB || ins.Op == IROpBL || ins.Op == IROpBLX {
-					// Rama no tomada (en B<cond>): cae a la siguiente.
+				if ins.Op == IROpB || ins.Op == IROpBL || ins.Op == IROpBLX || ins.Op == IROpCbz || ins.Op == IROpCbnz {
+					// Rama no tomada (en B<cond> o CBZ/CBNZ bajo IT): cae a la siguiente.
 					// BL/BLX son incondicionales en el decodificador.
 					dest := ClaveBloque{Dir: (ins.PC + ins.Tamano) &^ 1, Thumb: ins.Thumb}
 					siguiente = &dest
@@ -864,6 +875,18 @@ func EjecutarIR(regs *core.Registros, memoria core.Memoria32, bloques map[ClaveB
 				if mensaje, pararMem := ejecutarMemoriaIR(regs, memoria, ins); pararMem {
 					return parar(FronteraNoSoportada, ins.PC, ins.Thumb, mensaje)
 				}
+			case IROpCbz, IROpCbnz:
+				esCero := regs.R[ins.Rt] == 0
+				if (ins.Op == IROpCbz && esCero) || (ins.Op == IROpCbnz && !esCero) {
+					dest := destinoDe(ins)
+					siguiente = &dest
+				} else {
+					// No tomado: cae a la siguiente instrucción (el bloque
+					// termina aquí; Sucesores[0] sería el destino).
+					dest := ClaveBloque{Dir: (ins.PC + ins.Tamano) &^ 1, Thumb: ins.Thumb}
+					siguiente = &dest
+				}
+				terminoNormal = false
 			case IROpB:
 				dest := destinoDe(ins)
 				siguiente = &dest

@@ -18619,6 +18619,14 @@
 - Salida: cherry-picks limpios tras resolución; suites `ok`; CDP canónico `567405AB997D13CF` (con el flake de muestreo ya documentado); dosis larga `movio=false, interferido=false`, captura en `.tmp/d14-larga.png`.
 - Estado: HECHO. Siguiente vía: A17/B11/C9/D15 en curso.
 
+### 2026-12-10 21:21 — A17 y C9 integradas (pre-enchufe BLX cerrado; selección por sesión)
+- Objetivo: integrar A17 (vía b BLX+SVC) y C9 (selección de backend por sesión) con gates en destino.
+- Hecho: A17 cherry-pick `ba501d7`..`92af5b2` → `main` (`d98c2f1`..`b277e4e`); C9 cherry-pick `3ac563d`..`8592975` → `main` (`0177e6d`..`4da98f6`) resolviendo el conflicto de `frameworks.go` conservando los campos de main (Vistas/Ventana de B + Pantalla ya existentes) y añadiendo solo `backendSesion`; duplicados por la secuencia de picks saltados y documentados en la sesión. Verificado en destino: suites `ok`, fábrica global confinada a definición+tests (sin llamantes en producto ni arnés), WASM reconstruido y trama intacta. Creadas A18 (BL en el emisor) y C10 (readback WebGL) asignadas.
+- Comando: `git cherry-pick ba501d7 d0ab5d8 92af5b2`; `git cherry-pick 3ac563d 67483d3 8592975` (conflicto frameworks.go resuelto: campo de sesión sobre la estructura de main);
+  `tcr … go test -count=1 -p 1 ./maquina ./recompilador ./cpu`; `grep EstablecerFabricaBackend` (solo definición); `make build-js`; `node scripts/cdp-web-check.mjs`.
+- Salida: cherry-picks limpios tras resolución; tests `ok`; CDP `trama 567405AB997D13CF`, `ok:true`.
+- Estado: HECHO. Siguiente vía: A18/B11/C10/D15 en curso.
+
 ### 2026-12-10 21:17 — D13 integrada (invalidada por contención, clasificado); D14 asignada
 - Objetivo: integrar D13 (modo larga del script de entrada) con sus condiciones.
 - Hecho: cherry-pick `861840e`+`b7d01b2` → `main` (`2456e6f`, `55b8b76`); ambas corridas largas quedaron invalidadas por interferencia del CDP compartido (detectada —recarga externa a manic2free— y declarada, sin usarlas como evidencia de movimiento); `COMPATIBILIDAD.md` anota la salvedad. Creada D14 (endurecer la guarda hito-a-hito y parar antes de la re-corrida serializada) asignada a D.

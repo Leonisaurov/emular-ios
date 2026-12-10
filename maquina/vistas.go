@@ -44,7 +44,9 @@ type VistaPlana struct {
 	// Padre es la instancia contenedora modelada (0 = raíz).
 	Padre uint32
 	// Subvistas son los hijos en el orden en que la app los añadió
-	// (`addSubview:`): el orden de pintado entre hermanos.
+	// (`addSubview:`; `removeSubview:`/reparentado las mantienen sin
+	// entradas obsoletas, B7): el orden de pintado entre hermanos. El
+	// pintor además guarda hijo.Padre==padre ante snapshots a mano.
 	Subvistas []uint32
 	// Nivel es la profundidad en la jerarquía modelada (0 = raíz).
 	Nivel int

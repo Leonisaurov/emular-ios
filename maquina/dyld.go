@@ -834,7 +834,12 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = 0
 			}
 		case "addSubview:":
-			// UIView: jerarquía real padre -> hijo, sin duplicados.
+			// UIView: jerarquía real padre -> hijo (B7: reparentado y
+			// orden). Si el hijo colgaba de otro padre se le quita de su
+			// lista de Subvistas (sin dejar entradas obsoletas); si ya
+			// estaba en este padre se mueve al final (bring-to-front de
+			// UIKit). La guarda hijo.Padre==padre del pintor queda como
+			// defensa para snapshots construidos a mano.
 			padre := m.HLE.obtenerVista(receptor, clase)
 			hijoDir := m.Registros.R[2]
 			claseHijo := m.HLE.Instancias[hijoDir]
@@ -842,9 +847,24 @@ func (m *Maquina) Llamar(simbolo string) error {
 				claseHijo = m.HLE.Clases[hijoDir]
 			}
 			hijo := m.HLE.obtenerVista(hijoDir, claseHijo)
+			if hijo.Padre != 0 && hijo.Padre != receptor {
+				if vieja, ok := m.HLE.Vistas[hijo.Padre]; ok {
+					vieja.Subvistas = quitarDeSubvistas(vieja.Subvistas, hijoDir)
+				}
+			}
 			hijo.Padre = receptor
-			if !containsUint32(padre.Subvistas, hijoDir) {
-				padre.Subvistas = append(padre.Subvistas, hijoDir)
+			padre.Subvistas = quitarDeSubvistas(padre.Subvistas, hijoDir)
+			padre.Subvistas = append(padre.Subvistas, hijoDir)
+			m.Registros.R[0] = receptor
+		case "removeSubview:":
+			// UIView: quita al hijo de este padre (lista y Padre), sin
+			// tocarlo si colgaba de otro padre.
+			hijoDir := m.Registros.R[2]
+			if padre, ok := m.HLE.Vistas[receptor]; ok {
+				padre.Subvistas = quitarDeSubvistas(padre.Subvistas, hijoDir)
+			}
+			if hijo, ok := m.HLE.Vistas[hijoDir]; ok && hijo.Padre == receptor {
+				hijo.Padre = 0
 			}
 			m.Registros.R[0] = receptor
 		case "makeKeyAndVisible":
@@ -2359,7 +2379,9 @@ func (m *Maquina) botonAlcanzable(objeto uint32, x, y float32) bool {
 	raiz := vista
 	for padre := vista.Padre; padre != 0; {
 		if visitados[padre] {
-			return false // ciclo en la jerarquía: no despachar sobre datos corruptos
+			// Ciclo: fail-closed aquí (a diferencia del pintor 2D, que es
+			// fail-open ante ciclos; ver vistas2d.go, B7).
+			return false
 		}
 		visitados[padre] = true
 		pv, ok := m.HLE.Vistas[padre]

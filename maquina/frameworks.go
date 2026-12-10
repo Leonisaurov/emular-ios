@@ -264,6 +264,18 @@ func (e *EstadoHLE) obtenerVista(objeto uint32, clase string) *VistaUI {
 	return v
 }
 
+// quitarDeSubvistas devuelve la lista sin las apariciones de objeto
+// (modelo de removeSubview:/reparentado, B7).
+func quitarDeSubvistas(lista []uint32, objeto uint32) []uint32 {
+	salida := lista[:0]
+	for _, v := range lista {
+		if v != objeto {
+			salida = append(salida, v)
+		}
+	}
+	return salida
+}
+
 func containsUint32(lista []uint32, valor uint32) bool {
 	for _, v := range lista {
 		if v == valor {

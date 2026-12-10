@@ -1353,8 +1353,9 @@ sobre manic2free hasta la meta del nivel —mismo frente que en mm3—.
 ## Entrega D7-CONTROL-META (2026-12-10) — bloqueo de control clasificado; meta no alcanzada
 
 Veredicto: **meta no alcanzada por flujo natural en esta entrega**. La bola
-llega a cruzar la caja de la puerta 1, pero a velocidad de frame-step que la
-salta sin persistir dos frames en la ventana, sin transición de nivel. Sin
+llega a cruzar la ventana de transición (±12, ver nota de ventanas abajo),
+pero las muestras `loc` consecutivas la saltan sin que dos queden dentro,
+sin transición de nivel. Sin
 defecto HLE (la entrega de D6 funciona); sin inyección de estado: solo
 vector de aceleración por eventos (`IOS_ACEL_HLE=1`, fijo o por fases con
 `IOS_ACEL_SECUENCIA`) y trazas de lectura `BXT`. Logs en
@@ -1364,35 +1365,68 @@ La «meta» del nivel actual es la puerta siguiente del hub (objetos
 `(136.645,46.271,12.073)` y `(137.36,-79.292,11.98)` en el volcado de
 objetos a los 10M); la bola sale de `(-8.276,-8.658,13.344)`.
 
-| Corrida (60M salvo fases, 30M) | Estrategia | Dist. mín. a puerta 1 (136.6,46.27) | Hito literal |
+Nota de ventanas (D1): ±43 es la comprobación amplia de aproximación que
+abre el bloque de guarda; ±12 es la ventana del bloque de transición. En
+esta entrega se verificó la de transición (±12, término único en adelante)
+contra el centro objeto de la puerta 1, (136.6,46.27). Las distancias de la
+tabla son **2D calculadas sobre `loc` (x,y)** de las muestras BXT —la
+distancia 3D sería mayor—, salvo `guia-pad1`, cuyo 45.59 es literal del
+propio probe del arnés (ver su fila).
+
+| Corrida (60M salvo fases, 30M) | Estrategia | Dist. mín. 2D calculada a puerta 1 (136.6,46.27) | Hito literal |
 | --- | --- | --- | --- |
 | `guia-door2` | Autoguía accel → puerta 2 (137.36,-79.29), ganancia 1.0 | 81.45 (a puerta 2) | loc `(161.1385,-1.383,6.762)` @22M: x sí, y no |
-| `guia-pad1` | Autoguía pad (toque dirigido) → puerta 1 | 45.59 | loc `(135.28958,0.703,7.045)` @50M: x de puerta, y≈0 |
+| `guia-pad1` | Autoguía pad (toque dirigido) → puerta 1 | 45.59 (literal del probe: `dist=45.58546686987584 pad=316,199`, `guia-pad1.log:139`; loc en `:140`) | `BXT paso=50000000 … loc=135.28958,0.70337194,7.0447497 …`: x de puerta, y≈0 |
 | `guia-modos` | Autoguía accel ganancia 3.0 + modos cíclicos → puerta 1 | 53.21 | rango y en 60M: [−8.66, ~0]; rango x hasta 743 (cae/respawnea) |
 | `fases1` | `(0,2)` → `(-2,0)`@14M → `(0,0)`@17M, traza 200k | 17.99 | `(154.18764,42.476482,7.3085833)` @15M |
-| `fases2` | `(0,2)`→coast→`(0,2)`→coast, traza 200k | **12.64** | `(125.68534,39.887306,6.825046)` @21.8M; siguiente frame `(165.83627,52.79301,38.63682)` (rebote en puerta, vz salta a +155); mismo `rb=0xD00B30`, sin transición |
+| `fases2` | `(0,2)`→coast→`(0,2)`→coast, traza 200k | **12.64 (2D calculada sobre loc; 3D ≈13.7)** | `(125.68534,39.887306,6.825046)` @21.8M (`fases2.log:181`, con vz ya +155.41731); @22.0M (`:183`) esa misma loc se repite mientras el campo `rb` avanza a `(151.15747,48.07114,28.353493)`; @22.2M (`:185`) loc=`(165.83627,52.79301,38.63682)`. Mismo `rb=0xD00B30` en las tres, sin transición |
 | `fases3` | `(0,2)` → `(0,-2)`@14M → `(0,0)`@22M | 17.99 | loc@15M **idéntica** a fases1: el freno no reduce vx antes del cruce |
+
+Sobre `loc` frente a `rb` en `fases2` (sin atribuir cadencia de frames a
+ninguno de los dos): en las muestras de 21.8M→22.2M, `loc` (la posición del
+transform que imprime `BXT`) se repite en 21.8M y 22.0M y salta en la de
+22.2M, mientras el campo `rb` (origen del cuerpo en +0x34) avanza en las
+tres. A los 21.8M `vz` ya es +155.41731 (no «salta después»): la bola ya
+viene rebotando al pasar por la caja.
 
 Lectura (con trazas, no por el umbral en abstracto): el vector fijo sí mueve
 la bola en +y (D6: `(0,2)` → y=60.76 @16M), pero el lazo cerrado del
 autoguía no coordina (respuesta casi rango 1, como en mm3: la y corregida
-nunca despega de ~0). Y a cielo abierto la bola cruza la ventana ±12 entre
-frames (Δx≈43/frame a esa velocidad; loc salta de `(111.5,31.8)` a
-`(154.2,42.5)`), así que el chequeo de puerta por frame no la ve dentro dos
-frames seguidos; los frenados `(-2,0)` y `(0,-2)` probados no bajan vx
-antes del cruce (loc@15M bit-idéntica entre fases1/fases3). No hubo
-transición en ninguna corrida (`resultado=en-ejecucion`, mismo cuerpo
-`rb`, mismos textos `"Accel:"`/`"Manic Marble 3 Free - v1.3"`).
+nunca despega de ~0). Y a cielo abierto hay un salto de `loc` entre
+muestras BXT (cadencia 200k) de `(111.5,31.8)` a `(154.2,42.5)` —Δx≈43
+entre muestras con loc distinta— que atraviesa la ventana de transición
+±12 sin que dos muestras `loc` consecutivas queden dentro; los frenados
+`(-2,0)` y `(0,-2)` probados no bajan vx antes del cruce (loc@15M
+bit-idéntica entre fases1/fases3). No hubo transición en ninguna corrida
+(`resultado=en-ejecucion`, mismo cuerpo `rb`, mismos textos
+`"Accel:"`/`"Manic Marble 3 Free - v1.3"`).
+
+Reproducibilidad de `fases2` (tras la crítica modo B): la corrida se hizo
+con exactamente este entorno y binario (tcr como en el resto de entregas):
+
+```
+env IOS_RELOJ=1 IOS_WELCOME=1 IOS_VFP_DOUBLE=1 IOS_ACEL_HLE=1 IOS_ACEL_SECUENCIA="0:0,2;12000000:0,0;16000000:0,2;20000000:0,0" IOS_BOLA_TRACE=200000 tcr -c 3 -m 2G -H 1536M -s 1G -r 512M /data/home/Develop/.tmp/d7control/ipaejecutar /data/home/Develop/Emular/IOS/web/ipa-ref/manic2free.ipa 30000000
+binario: /data/home/Develop/.tmp/d7control/ipaejecutar
+sha256=96272b467e84b74e3dd64a2409a3b11cd8c493654e4c32d72baab9a3a5e74b16
+```
+
+El crítico **no reprodujo** `fases2` con los flags documentados en la
+tabla (bola en origen; `eventosAcel=861` frente a 34 en mi corrida; ver
+`~/Develop/.tmp/d7control-critico-fases2.log` del crítico): queda **no
+reproducida con los flags documentados**, con la divergencia sin explicar
+en esta entrega. Las cifras de `fases2` son de mi corrida con el env y el
+hash de arriba.
 
 ### Propuesta COMPATIBILIDAD y siguiente vía
 
 Fila manic2free: añadir a Interactúa «✓ (D6) acelerómetro al delegado
-registrado; ✗ meta no alcanzada D7: bloqueo de control —cruce de puerta
-entre frames a velocidad de frame-step; autoguiá rango-1 en y—». Siguiente
+registrado; ✗ meta no alcanzada D7: bloqueo de control —cruce de la ventana
+de transición entre muestras BXT; autoguiá rango-1 en y—». Siguiente
 vía concreta (en orden): (1) mapear accel→Δv por eje con barrido ±2g a
-traza fina y diseñar ráfagas que crucen la ventana a <24 u/frame (persistir
-≥2 frames en caja); (2) UI web con arrastre como entrada humana con
+traza fina y diseñar ráfagas que crucen la ventana despacio (que dos
+muestras `loc` consecutivas queden dentro); (2) UI web con arrastre como entrada humana con
 feedback visual (la vía que sí jugó en mm3); (3) mm3 puerta 1 como objetivo
 de control ya conocido. Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
-→ `ok nucleo/loader 0.003s` / `ok nucleo/maquina 0.038s` (2026-12-10). Sin
+→ `ok nucleo/loader 0.005s` / `ok nucleo/maquina 0.035s` (2026-12-10,
+re-ejecución tras el retoque de la crítica). Sin
 cambios de código en D7 (solo este handoff).

@@ -950,7 +950,8 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// UIScreen (B3): singleton del perfil, misma instancia siempre.
 			m.Registros.R[0] = m.HLE.PantallaPrincipal()
 		case "scale":
-			m.Registros.R[0] = math.Float32bits(1)
+			// UIScreen.scale: píxeles por punto del perfil (B9; 1 por defecto).
+			m.Registros.R[0] = math.Float32bits(m.HLE.EscalaPantallaEfectiva())
 		case "applicationFrame":
 			if sret && m.HLE.esPantallaUIScreen(receptor) {
 				m.escribirCGRectSret(m.Registros.R[0], m.HLE.ApplicationFramePantalla())

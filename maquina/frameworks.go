@@ -122,6 +122,10 @@ type EstadoHLE struct {
 	PantallaUIScreen uint32
 	// OrientacionPantalla: "portrait" (defecto) o "landscape" (B3).
 	OrientacionPantalla string
+	// EscalaPantalla: píxeles por punto del perfil (B9); 0 = sin declarar
+	// (efectiva 1). AnchoDispositivo/AltoDispositivo son PÍXELES (gl.go);
+	// los bounds de UIScreen son PUNTOS (píxeles/escala).
+	EscalaPantalla float32
 	// defaultsSandboxCargado: el fichero de preferencias ya se fusionó.
 	// defaultsEnDisco: subconjunto persistido (cargado + escrito en sesión).
 	defaultsSandboxCargado bool

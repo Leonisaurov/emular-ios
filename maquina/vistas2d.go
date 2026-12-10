@@ -45,8 +45,11 @@ import (
 //     hit-test).
 //   - Con ventana clave conocida, sólo pinta el subárbol de esa ventana
 //     (raíz de la cadena de padres); sin clave conocida, todo lo visible.
-//   - Rects recortados al buffer; coords fijadas con truncamiento
-//     (puntos == píxeles, escala 1).
+//   - Rects recortados al buffer; coords fijadas con truncamiento.
+//     Los rects del contrato están en PUNTOS: con escala de perfil
+//     (B9) se multiplican por la escala entero (bloques enteros, sin
+//     suavizado) y el buffer destino debe ser en píxeles. A escala 1
+//     el resultado es el de B5/B8.
 
 // ColorVista2D es la correspondencia color declarado: FNV-1a(clase, 0x00,
 // objeto en little-endian) y RGBA = (bits 31..24, 23..16, 15..8, 255).
@@ -79,27 +82,40 @@ func (s *Superficie2D) Pixel(x, y int) [4]uint8 {
 	return [4]uint8{s.Pixeles[i], s.Pixeles[i+1], s.Pixeles[i+2], s.Pixeles[i+3]}
 }
 
-// RenderizarVistas crea una superficie nueva con el tamaño de los bounds
-// del perfil y pinta en ella la jerarquía vigente.
+// RenderizarVistas crea una superficie nueva con el tamaño en PÍXELES
+// del perfil (puntos × escala, B9) y pinta en ella la jerarquía vigente.
 func (e *EstadoHLE) RenderizarVistas() *Superficie2D {
-	b := e.BoundsPantalla()
-	ancho, alto := int(b[2]), int(b[3])
+	ancho, alto := e.DimensionesPixelesPantalla()
 	s := &Superficie2D{Pixeles: make([]byte, ancho*alto*4), Ancho: ancho, Alto: alto}
 	e.PintarVistas2D(s.Pixeles, ancho, alto)
 	return s
 }
 
 // PintarVistas2D pinta la jerarquía vigente del HLE sobre destino
-// (RGBA, ancho*alto*4). Es el punto de consumo previsto para C3:
-// `e.PintarVistas2D(e.Framebuffer, e.Ancho, e.Alto)` desde
-// presentarCuadro, antes de presentar/hashear el cuadro.
+// (RGBA en PÍXELES, ancho*alto*4) con la escala del perfil. Es el punto
+// de consumo de C3/C4: `e.PintarVistas2D(e.Framebuffer, e.Ancho,
+// e.Alto)` desde presentarCuadro, antes de presentar/hashear el cuadro.
 func (e *EstadoHLE) PintarVistas2D(destino []byte, ancho, alto int) {
-	PintarJerarquiaEn(destino, ancho, alto, e.InstantaneaVistas())
+	PintarJerarquiaEnEscala(destino, ancho, alto, e.InstantaneaVistas(), e.EscalaPantallaEfectiva())
 }
 
-// PintarJerarquiaEn pinta una instantánea ya tomada sobre un buffer dado.
+// PintarJerarquiaEn pinta una instantánea ya tomada sobre un buffer dado
+// a escala 1 (puntos == píxeles; compatible con los volcados B5/B8).
 // Si el buffer es menor que ancho*alto*4 no hace nada.
 func PintarJerarquiaEn(destino []byte, ancho, alto int, j JerarquiaVistas) {
+	PintarJerarquiaEnEscala(destino, ancho, alto, j, 1)
+}
+
+// PintarJerarquiaEnEscala pinta como PintarJerarquiaEn pero convirtiendo
+// los rects (puntos) a píxeles del buffer con escalaPantalla píxeles por
+// punto (2 en retina): rects y glifos se escalan en bloques enteros sin
+// suavizado. Una escala <1, NaN o no finita se trata como 1; una
+// fraccionaria se trunca a su entero (>=1).
+func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas, escalaPantalla float32) {
+	esc := 1
+	if escalaPantalla >= 1 {
+		esc = int(escalaPantalla)
+	}
 	if ancho <= 0 || alto <= 0 || len(destino) < ancho*alto*4 {
 		return
 	}
@@ -184,13 +200,14 @@ func PintarJerarquiaEn(destino []byte, ancho, alto int, j JerarquiaVistas) {
 		if j.Ventana != 0 && raizDe(v) != j.Ventana {
 			continue
 		}
-		rellenarRect2D(destino, ancho, alto, v.Rect, ColorVista2D(v.Clase, v.Objeto))
+		rectPx := [4]float32{v.Rect[0] * float32(esc), v.Rect[1] * float32(esc), v.Rect[2] * float32(esc), v.Rect[3] * float32(esc)}
+		rellenarRect2D(destino, ancho, alto, rectPx, ColorVista2D(v.Clase, v.Objeto))
 		texto := v.Texto
 		if v.EsBoton && v.Titulo != "" {
 			texto = v.Titulo
 		}
 		if texto != "" {
-			pintarTexto2D(destino, ancho, alto, v.Rect, texto, v.EsBoton)
+			pintarTexto2D(destino, ancho, alto, v.Rect, texto, v.EsBoton, esc)
 		}
 	}
 }
@@ -199,14 +216,17 @@ func PintarJerarquiaEn(destino []byte, ancho, alto int, j JerarquiaVistas) {
 // blanco opaco, elección declarada de B (no un color de UIKit).
 var ColorTexto2D = [4]uint8{0xFF, 0xFF, 0xFF, 0xFF}
 
-// pintarTexto2D dibuja texto con la fuente 5x7 dentro de rect.
+// pintarTexto2D dibuja texto con la fuente 5x7 dentro de rect (en
+// PUNTOS; escalaPantalla convierte a píxeles del buffer, B9).
 // centrada=false: pegado a la izquierda con padding 2*escala.
 // centrada=true: centrado horizontal. Vertical siempre centrada.
-// Escala: 2 si todo el texto cabe a escala 2 en el rect CONTANDO el
-// padding a la izquierda (sólo cuando no es centrada), si no 1 (y a
-// escala 1 aún puede recortarse por el borde derecho). Ningún píxel de
-// glifo sale del rect ni del buffer.
-func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto string, centrada bool) {
+// Escala de texto: 2 si todo el texto cabe a escala 2 en el rect
+// CONTANDO el padding a la izquierda (sólo cuando no es centrada), si
+// no 1 (y a escala 1 aún puede recortarse por el borde derecho). Cada
+// píxel de glifo ocupa escala*escalaPantalla píxeles del buffer (bloques
+// enteros, sin suavizado). Ningún píxel de glifo sale del rect ni del
+// buffer.
+func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto string, centrada bool, escalaPantalla int) {
 	runas := []rune(texto)
 	if len(runas) == 0 {
 		return
@@ -242,6 +262,9 @@ func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto strin
 	if inicioY < ry0 {
 		inicioY = ry0
 	}
+	bloque := escala * escalaPantalla
+	rx0px, ry0px := rx0*escalaPantalla, ry0*escalaPantalla
+	rx1px, ry1px := rx1*escalaPantalla, ry1*escalaPantalla
 	for i, r := range runas {
 		glifo, ok := glifos5x7[r]
 		if !ok {
@@ -253,11 +276,11 @@ func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto strin
 				if glifo[gy][gx] != '#' {
 					continue
 				}
-				for dy := 0; dy < escala; dy++ {
-					for dx := 0; dx < escala; dx++ {
-						px := baseX + gx*escala + dx
-						py := inicioY + gy*escala + dy
-						if px < rx0 || px >= rx1 || py < ry0 || py >= ry1 ||
+				for dy := 0; dy < bloque; dy++ {
+					for dx := 0; dx < bloque; dx++ {
+						px := (baseX+gx*escala)*escalaPantalla + dx
+						py := (inicioY+gy*escala)*escalaPantalla + dy
+						if px < rx0px || px >= rx1px || py < ry0px || py >= ry1px ||
 							px < 0 || py < 0 || px >= ancho || py >= alto {
 							continue
 						}

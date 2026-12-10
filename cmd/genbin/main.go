@@ -188,4 +188,10 @@ func main() {
 		}
 		fmt.Printf("%s: %d bytes\n", rutaIPA, zipBuf.Len())
 	}
+
+	// B1: app UIKit propia ejecutable (HelloUIKit) en testdata/bin.
+	if err := escribirHolaUIKit(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

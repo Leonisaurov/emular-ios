@@ -18451,3 +18451,14 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio (6 commits); `ok nucleo/recompilador 0.002s`, `ok nucleo/cpu 0.010s`.
 - Estado: HECHO. Siguiente vía: integrar B1 tras su crítica; A2 mide cobertura real sobre el IPA antes de plantear backend WASM.
+
+### 2026-12-10 20:00 — B1 y D2 integradas (críticas APROBAR CON CONDICIONES); B2 y D3 asignadas
+- Objetivo: integrar B1 (UIKit Mach-O) y D2 (inventario IPA) cumpliendo las condiciones de sus críticos.
+- Hecho: B1 cherry-pick `f671b70`..`29ccc0c` → `main` (`ab1fb13`..`41b088a`) como **hecho-con-limitación** (visible en modelo HLE, sin rasterizar ni CDP; backlog B1 anotado, sin excepción `.gitignore` para el .ipa — el `.bin` es el artefacto); F1 (hit-test sin ancestros) pasa a criterio de B2. Gates en `main`: `go test ./maquina ./loader`, `engine-check` y `cdp-web-check` verdes con trama `567405AB997D13CF`. D2 según crítico: cherry-pick solo `04b1f55`+`9d77b79` (`982e386`, `65d1bfb`), handoff adaptado desde la rama con la nota falsa corregida y `TestNSUserDefaultsNSStringSintetico` verificado único; conteos reproducidos por el crítico (mm3 845/622 sin proveedor, manic2free 214/0, manic2free-204 225/6). `COMPATIBILIDAD.md` actualizado con el inventario; D2 → INTEGRADA y creada D3 (ejecutar manic2free). B2 (contador+persistencia sandbox+hit-test jerárquico) y D3 asignadas a sus trabajadores.
+- Comando: `git cherry-pick f671b70 11b3f27 955157b 29ccc0c`; `git cherry-pick 04b1f55 9d77b79`;
+  `git checkout agent/compatibility -- docs/agents/D.md` (adaptación posterior del orquestador);
+  `make build-js`; `node scripts/engine-check.mjs`; `node scripts/cdp-web-check.mjs`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader` (por entrega y en main).
+- Salida: gates verdes en todos los pasos; CDP `trama 567405AB997D13CF`, `ok:true`;
+  `grep -c 'func TestNSUserDefaultsNSStringSintetico' maquina/maquina_test.go` → `1`.
+- Estado: HECHO. Siguiente vía: entregas A2 (perfil IPA), B2, C2 (WebGL2) y D3 (segundo IPA) en curso; cada una con crítica antes de integrar.

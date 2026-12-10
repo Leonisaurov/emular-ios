@@ -49,25 +49,25 @@
       "prioridad": 2,
       "dependencias": ["H0-INFRA"],
       "criterios_aceptacion": ["binario Mach-O propio generado reproduciblemente por cmd/genbin", "arranque con ventana/etiqueta/botón visibles y evento comprobado por test o CDP", "sin recrear la pantalla a mano en HTML", "go test de los paquetes tocados verde con salida literal"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/* (UIKit/ObjC)", "cmd/genbin/*", "testdata/*"],
       "commit_base": "da19a0a",
-      "evidencia": "",
-      "proxima_accion": "Generar el fixture Mach-O y su test de arranque/evento"
+      "evidencia": "hecho-con-limitación (crítico B): visible a nivel de modelo HLE (VentanaVisible), SIN rasterizar a píxeles ni CDP — condición previa de B2/C, no cerrada como «visible en pantalla»; fixture Mach-O sha256 e778208b reproducido byte a byte; TestHelloUIKitB1 PASS; gates en main: go test ./maquina ./loader, engine-check y cdp-web-check (trama 567405AB997D13CF) verdes 2026-12-10; .gitignore sin excepción para helloworld_uikit.ipa (decisión orquestador; el .bin 2748 B es el artefacto versionado)",
+      "proxima_accion": "Ver B2 (incluye F1 hit-test con jerarquía y rasterización coordinada con C)"
     },
     {
       "id": "B2-CONTADOR-PERSISTENCIA",
       "objetivo": "App propia de contador con botones y persistencia NSUserDefaults/NSFileManager (sandbox por app), con test de reinicio",
       "prioridad": 4,
       "dependencias": ["B1-HELLOWORLD-Uikit"],
-      "criterios_aceptacion": ["contador incrementa con pulsaciones reales", "valor persiste tras reinicio de la máquina emulada con sandbox propio", "test automático en verde"],
-      "estado": "PENDIENTE",
+      "criterios_aceptacion": ["contador incrementa con pulsaciones reales", "hit-test respeta jerarquía/ocultos (F1 del crítico B1: ancestro oculto o fuera de ventana no recibe el toque)", "valor persiste tras reinicio de la máquina emulada con sandbox propio por app", "rasterización a píxeles verificable o limitación declarada con vía (coordinar C/CoreGraphics)", "test automático en verde"],
+      "estado": "EN_CURSO",
       "responsable": "B",
       "archivos": ["maquina/*", "cmd/genbin/*", "testdata/*"],
       "commit_base": "da19a0a",
-      "evidencia": "",
-      "proxima_accion": "Tras B1: implementar servicio de persistencia aislado y la app"
+      "evidencia": "B1 integrada con limitación (visible solo en modelo); NSUserDefaults hoy en memoria sin persistencia entre sesiones (anotado en D1)",
+      "proxima_accion": "Implementar persistencia aislada + contador + hit-test jerárquico, con test de reinicio"
     },
     {
       "id": "C1-BACKEND-INTERFAZ",
@@ -114,12 +114,25 @@
       "prioridad": 4,
       "dependencias": ["D1-GUARDA-LEVEL1"],
       "criterios_aceptacion": ["comando que lista símbolos no resueltos sin sustituirlos por éxito silencioso", "informe generado para mm3freeipad y, si existe en disco, manic2free", "sin copiar IPA privados a worktrees ni a git"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "D",
       "archivos": ["loader/*", "cmd/ipainfo/*", "docs/COMPATIBILIDAD.md (vía orquestador)"],
       "commit_base": "da19a0a",
       "evidencia": "verificado en disco 2026-12-10 (ls -lh web/ipa-ref/): mm3freeipad.ipa 3,1M, manic2free.ipa 3,7M, manic2free-204.ipa 3,5M; arquitecturas por inventariar",
       "proxima_accion": "Publicar el inventario de símbolos/arquitecturas de los tres IPA y su salida literal"
+    },
+    {
+      "id": "D3-EJECUTAR-MANIC2",
+      "objetivo": "Ejecutar manic2free.ipa (slice armv7, entry LC_UNIXTHREAD 0x471C, 0 sin proveedor por prefijo) con cmd/ipaejecutar como segundo IPA de la matriz H8: informar dónde arranca/se detiene con trazas literales; manic2free-204 (armv6) solo si el armv7 no arranca",
+      "prioridad": 3,
+      "dependencias": ["D2-INVENTARIO-SIMBOLOS"],
+      "criterios_aceptacion": ["comando literal y salida (pasos, PC de parada, llamadas HLE nuevas) sin copiar el IPA al worktree", "clasificación COMPATIBILIDAD actualizada con evidencia (Cargable/Inicializa/Renderiza/...)", "defectos HLE encontrados como correcciones generales con test, sin caso especial del juego"],
+      "estado": "EN_CURSO",
+      "responsable": "D",
+      "archivos": ["loader/*", "maquina/* (solo servicios generales que falten)", "cmd/ipaejecutar/* (sondas)"],
+      "commit_base": "da19a0a",
+      "evidencia": "D2: manic2free fat armv6+armv7, 214 imports 0 sin proveedor por prefijo (agents/D.md)",
+      "proxima_accion": "Correr ipaejecutar sobre manic2free y registrar el primer bloqueo real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

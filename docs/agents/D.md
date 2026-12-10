@@ -139,3 +139,862 @@ en memoria (`maquina/frameworks.go:249`), sin persistencia entre sesiones.
 2. **Cita**: `docs/REGISTRO.md:17157` corregida a `docs/REGISTRO.md:17158`.
 3. **Reproducibilidad**: sección «Reproducibilidad del desensamblado» arriba,
    con comandos literales y salida esencial re-ejecutada tras la crítica.
+
+## Entrega D2-INVENTARIO-SIMBOLOS (2026-12-10) — inventario automático por IPA
+
+Sobre lo ya existente (`loader.LeerMachO`, `ResolverDyld`, `ipainfo` con la
+lista truncada a 60), sin duplicar:
+
+- `loader/fat.go`: `ArquitecturasMachO`/`EtiquetaArquitectura`/`SliceElegido` —
+  lista **todos** los slices fat o thin (32/64 bits) y marca el elegido con la
+  misma regla que `SeleccionarSliceMachO` (primer armv7; si no, primer ARM 32).
+- `loader/macho.go`: `SegmentoMachO.TamanoMem` (vmsize; `Tamano` sigue siendo
+  filesize) y `SeccionMachO.Segmento`.
+- `loader/ipa.go`: `IPAInfo.EjecutableCrudo` (bytes originales del ejecutable).
+- `loader/dyld.go`: `ResolucionDyld.Exacta` (tabla exacta vs. regla por prefijo).
+- `loader/inventario.go` (nuevo): `InventarioMachO`, `InventarioDesdeMachO`,
+  `InventarioIPA`, `ArquitecturasIPA` (reserva para fat solo-64: lista las
+  arquitecturas y devuelve error explícito, nunca éxito silencioso).
+  Imports = símbolos N_UNDF ∪ nombres de los opcodes de enlace dyld.
+- `cmd/ipainfo/main.go`: reescrito como inventario determinista (arquitecturas
+  → segmentos/secciones → inicializadores → dependencias → conteos →
+  **todos** los símbolos sin proveedor; el argumento 2 filtra por subcadena
+  sin cambiar el conteo).
+
+Comando único por IPA (build una vez; salidas completas en
+`~/Develop/.tmp/d2inventario/{mm3,manic2,manic204}.txt` y reproducidas abajo):
+
+```
+tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go build -o /data/home/Develop/.tmp/d2inventario/ipainfo ./cmd/ipainfo
+/data/home/Develop/.tmp/d2inventario/ipainfo /data/home/Develop/Emular/IOS/web/ipa-ref/mm3freeipad.ipa
+/data/home/Develop/.tmp/d2inventario/ipainfo /data/home/Develop/Emular/IOS/web/ipa-ref/manic2free.ipa
+/data/home/Develop/.tmp/d2inventario/ipainfo /data/home/Develop/Emular/IOS/web/ipa-ref/manic2free-204.ipa
+```
+
+Reproducibilidad comprobada: segunda corrida sobre `mm3freeipad.ipa` →
+`diff` contra la primera sin diferencias (`diff-exit=0`).
+
+### Resumen por IPA (de las salidas completas siguientes)
+
+| IPA | Arquitecturas | Slice | Entrada | Inicializadores | Dependencias sin proveedor | Imports: exactas / patrón / sin prov. | Definidos / símbolos |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `mm3freeipad.ipa` | thin armv7 | armv7 | 0x3FD8 | `__mod_init_func`: 11 punteros | 7 de 12 (CoreGraphics, CoreLocation, OpenAL, OpenGLES, QuartzCore, libgcc_s.1, libstdc++.6) | 845 = 7 / 216 / **622** | 3363 / 16103 |
+| `manic2free.ipa` | fat armv6 + armv7 | armv7 | 0x471C (LC_UNIXTHREAD) | `__mod_init_func`: 12 punteros | 5 de 9 (CoreGraphics, OpenAL, OpenGLES, QuartzCore, libgcc_s.1) | 214 = 7 / 207 / **0** | 3355 / 16084 |
+| `manic2free-204.ipa` | thin armv6 | armv6 | 0x21D4 | `__mod_init_func`: 7 punteros | 4 de 8 (CoreGraphics, OpenAL, OpenGLES, QuartzCore) | 225 = 7 / 212 / **6** | 4 / 231 (symtab recortado) |
+
+Los 6 sin proveedor de `manic2free-204.ipa` (lista completa en su salida):
+`__ZSt9terminatev`, `___snprintf_chk`, `___strcat_chk`, `___strncat_chk`,
+`_fabsf`, `dyld_stub_binder`. Los 622 de `mm3freeipad.ipa` se listan enteros
+en su salida (mayoría `__ZN…`/`__ZGV…` de C++ enlazado en el propio binario).
+
+Lectura honesta de la clasificación: «por patrón» significa prefijo en la
+tabla de `loader/dyld.go` (`_gl`, `_NS`, `_CG`, …): cuenta como resuelto
+estructural, **sin** garantizar servicio exacto en `maquina/`. Las exactas
+son solo las 7 de la tabla concreta en los tres IPA. Las dependencias se
+clasifican por subcadena (`ResolverDependencias`): CoreFoundation cae en
+Foundation por contener «Foundation.framework»; se reporta tal cual.
+
+### Propuesta de texto para COMPATIBILIDAD.md (integra el orquestador en main)
+
+| IPA (procedencia local, fuera de git) | Arquitecturas | Slice ejecutable por el lector | Dependencias | Imports sin proveedor HLE | Estado |
+| --- | --- | --- | --- | --- | --- |
+| `mm3freeipad.ipa` | thin armv7 (32 bits) | armv7 | 12 LC_LOAD_DYLIB (7 sin proveedor estructural) | 622 de 845 | Referencia H1: ejecuta nivel/HUD; transición natural pendiente de control (D1) |
+| `manic2free.ipa` | fat armv6 + armv7 | armv7 (entry LC_UNIXTHREAD 0x471C) | 9 (5 sin proveedor) | 0 de 214 por prefijo (7 exactas) | Inventariado; ejecución no intentada aún |
+| `manic2free-204.ipa` | thin armv6 | armv6 | 8 (4 sin proveedor) | 6 de 225 (`__ZSt9terminatev`, `___snprintf_chk`, `___strcat_chk`, `___strncat_chk`, `_fabsf`, `dyld_stub_binder`) | Inventariado; symtab recortado (231 símbolos) |
+
+### Tests (fixtures propios, nunca los IPA privados)
+
+`loader/inventario_test.go`: `TestArquitecturasMachO` (thin + fat mixto con
+slice arm64 simulado que se lista sin elegirse), `TestInventarioDesdeMachO`
+(unión de imports, exactas/patrón/sin-proveedor, inicializadores),
+`TestLeerMachOSeccionInicializadora` (vmsize y segmento de sección),
+`TestInventarioIPAFat`, `TestInventarioIPASolo64` (error explícito con
+arquitecturas listadas).
+
+Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
+→ `ok nucleo/loader 0.003s` / `ok nucleo/maquina 0.041s` (2026-12-10).
+
+### Siguiente acción concreta
+
+Ejecutar `manic2free.ipa` (slice armv7, 0 sin proveedor por prefijo) con
+`cmd/ipaejecutar` como segundo IPA de la matriz (H8): arranque desde
+`LC_UNIXTHREAD` 0x471C y registro de dónde se detiene. `manic2free-204`
+queda como candidato de fricción mínima de símbolos si el slice armv7 de
+`manic2free` no arranca. Nota de integración (corregida al integrar, crítica D2): la rama SÍ llevaba `b517071`/`a994bd6` (equivalentes ya en main como `3835ccc`/`6056dad`); se integraron solo el código de D2 (`04b1f55`, `9d77b79`) y esta sección, verificando `TestNSUserDefaultsNSStringSintetico` presente exactamente una vez.
+
+### Salida completa: mm3freeipad.ipa
+ipa=/data/home/Develop/Emular/IOS/web/ipa-ref/mm3freeipad.ipa bundle=mm3freeipad ejecutable=Payload/mm3freeipad.app/mm3freeipad archivos=36 recursos=34
+arquitectura 0: cpu=0xC subtype=0x9 bits=32 etiqueta=armv7 offset=0x0 tamano=0x12E7C0 [elegido]
+slice-elegido=armv7
+entrada=0x3FD8
+segmento __PAGEZERO vmaddr=0x0 vmsize=0x1000 fileoff=0x0 filesize=0x0
+segmento __TEXT vmaddr=0x1000 vmsize=0x7E000 fileoff=0x0 filesize=0x7E000
+segmento __DATA vmaddr=0x7F000 vmsize=0x13000 fileoff=0x7E000 filesize=0x11000
+segmento __LINKEDIT vmaddr=0x92000 vmsize=0xA0000 fileoff=0x8F000 filesize=0x9F7C0
+seccion __TEXT,__text dir=0x2D38 size=0x6DC4C flags=0x80000400
+seccion __TEXT,__symbol_stub4 dir=0x70984 size=0x864 flags=0x80000408
+seccion __TEXT,__cstring dir=0x711E8 size=0x513F flags=0x2
+seccion __TEXT,__const dir=0x76328 size=0x7EF8 flags=0x0
+seccion __TEXT,__stub_helper dir=0x7E220 size=0x888 flags=0x80000400
+seccion __TEXT,__gcc_except_tab dir=0x7EAA8 size=0x558 flags=0x0
+seccion __DATA,__program_vars dir=0x7F000 size=0x14 flags=0x0
+seccion __DATA,__mod_init_func dir=0x7F014 size=0x2C flags=0x9
+seccion __DATA,__nl_symbol_ptr dir=0x7F040 size=0x3C0 flags=0x6
+seccion __DATA,__la_symbol_ptr dir=0x7F400 size=0x2CC flags=0x7
+seccion __DATA,__const dir=0x7F6CC size=0x1F40 flags=0x0
+seccion __DATA,__cfstring dir=0x8160C size=0x330 flags=0x0
+seccion __DATA,__objc_data dir=0x8193C size=0x78 flags=0x0
+seccion __DATA,__objc_selrefs dir=0x819B4 size=0x150 flags=0x5
+seccion __DATA,__objc_classrefs dir=0x81B04 size=0x54 flags=0x0
+seccion __DATA,__objc_superrefs dir=0x81B58 size=0xC flags=0x0
+seccion __DATA,__objc_const dir=0x81B64 size=0x678 flags=0x0
+seccion __DATA,__objc_classlist dir=0x821DC size=0xC flags=0x0
+seccion __DATA,__objc_protolist dir=0x821E8 size=0x10 flags=0x0
+seccion __DATA,__objc_imageinfo dir=0x821F8 size=0x8 flags=0x0
+seccion __DATA,__data dir=0x82200 size=0xDD18 flags=0x0
+seccion __DATA,__common dir=0x8FF18 size=0x2D0 flags=0x1
+seccion __DATA,__bss dir=0x901E8 size=0xFE4 flags=0x1
+inicializador __DATA,__mod_init_func dir=0x7F014 punteros=11
+inicializadores=1
+dependencia /System/Library/Frameworks/CoreFoundation.framework/CoreFoundation -> Foundation
+dependencia /System/Library/Frameworks/CoreGraphics.framework/CoreGraphics -> sin proveedor
+dependencia /System/Library/Frameworks/CoreLocation.framework/CoreLocation -> sin proveedor
+dependencia /System/Library/Frameworks/Foundation.framework/Foundation -> Foundation
+dependencia /System/Library/Frameworks/OpenAL.framework/OpenAL -> sin proveedor
+dependencia /System/Library/Frameworks/OpenGLES.framework/OpenGLES -> sin proveedor
+dependencia /System/Library/Frameworks/QuartzCore.framework/QuartzCore -> sin proveedor
+dependencia /System/Library/Frameworks/UIKit.framework/UIKit -> UIKit
+dependencia /usr/lib/libSystem.B.dylib -> LibSystem
+dependencia /usr/lib/libgcc_s.1.dylib -> sin proveedor
+dependencia /usr/lib/libobjc.A.dylib -> Objective-C
+dependencia /usr/lib/libstdc++.6.dylib -> sin proveedor
+imports=845 exactas=7 por-patron=216 sin-proveedor=622 definidos=3363 simbolos=16103 objc-clases=3 objc-metodos=43
+sin-proveedor: _OBJC_IVAR_$_test_ipadAppDelegate.glView
+sin-proveedor: _OBJC_IVAR_$_test_ipadAppDelegate.window
+sin-proveedor: _SIO2_RESOURCE_PATH
+sin-proveedor: __SIO2font
+sin-proveedor: __SIO2soundstream
+sin-proveedor: __SIO2thread
+sin-proveedor: __ZGVZN11btMatrix3x311getIdentityEvE14identityMatrix
+sin-proveedor: __ZGVZN11btTransform11getIdentityEvE17identityTransform
+sin-proveedor: __ZGVZNK10btSoftBody4Body15invWorldInertiaEvE3iwi
+sin-proveedor: __ZGVZNK10btSoftBody4Body5xformEvE8identity
+sin-proveedor: __ZGVZNK15btSoftColliders13CollideSDF_RS6DoNodeERN10btSoftBody4NodeEE9iwiStatic
+sin-proveedor: __ZGVZNK24btSoftBodyCollisionShape15getLocalScalingEvE5dummy
+sin-proveedor: __ZN15CProfileManager11CurrentNodeE
+sin-proveedor: __ZN15CProfileManager12FrameCounterE
+sin-proveedor: __ZN15CProfileManager4RootE
+sin-proveedor: __ZN15CProfileManager9ResetTimeE
+sin-proveedor: __ZTI10btBoxShape
+sin-proveedor: __ZTI10btSoftBody
+sin-proveedor: __ZTI11btConeShape
+sin-proveedor: __ZTI11btRigidBody
+sin-proveedor: __ZTI12btConeShapeZ
+sin-proveedor: __ZTI12btConvexCast
+sin-proveedor: __ZTI12btDispatcher
+sin-proveedor: __ZTI13btConvexShape
+sin-proveedor: __ZTI13btMotionState
+sin-proveedor: __ZTI13btSphereShape
+sin-proveedor: __ZTI14btConcaveShape
+sin-proveedor: __ZTI14btOptimizedBvh
+sin-proveedor: __ZTI14btQuantizedBvh
+sin-proveedor: __ZTI14btTriangleMesh
+sin-proveedor: __ZTI15btCylinderShape
+sin-proveedor: __ZTI15btDynamicsWorld
+sin-proveedor: __ZTI15btGjkConvexCast
+sin-proveedor: __ZTI15btTriangleShape
+sin-proveedor: __ZTI16btBU_Simplex1to4
+sin-proveedor: __ZTI16btBoxBoxDetector
+sin-proveedor: __ZTI16btCollisionShape
+sin-proveedor: __ZTI16btCollisionWorld
+sin-proveedor: __ZTI16btCylinderShapeZ
+sin-proveedor: __ZTI16btDbvtBroadphase
+sin-proveedor: __ZTI16btEmptyAlgorithm
+sin-proveedor: __ZTI16btManifoldResult
+sin-proveedor: __ZTI16btPointCollector
+sin-proveedor: __ZTI17DebugDrawcallback
+sin-proveedor: __ZTI17btCollisionObject
+sin-proveedor: __ZTI17btConvexHullShape
+sin-proveedor: __ZTI17btGjkPairDetector
+sin-proveedor: __ZTI17btOverlapCallback
+sin-proveedor: __ZTI17btTriangleShapeEx
+sin-proveedor: __ZTI18btConstraintSolver
+sin-proveedor: __ZTI18btDbvtTreeCollider
+sin-proveedor: __ZTI18btTriangleCallback
+sin-proveedor: __ZTI19BroadphaseRayTester
+sin-proveedor: __ZTI19btSingleRayCallback
+sin-proveedor: __ZTI19btTriangleMeshShape
+sin-proveedor: __ZTI20btCollisionAlgorithm
+sin-proveedor: __ZTI20btDefaultMotionState
+sin-proveedor: __ZTI20btTetrahedronShapeEx
+sin-proveedor: __ZTI21SupportVertexCallback
+sin-proveedor: __ZTI21btBroadphaseInterface
+sin-proveedor: __ZTI21btCollisionDispatcher
+sin-proveedor: __ZTI21btConvexInternalShape
+sin-proveedor: __ZTI21btNodeOverlapCallback
+sin-proveedor: __ZTI21btSingleSweepCallback
+sin-proveedor: __ZTI22GIM_STANDARD_ALLOCATOR
+sin-proveedor: __ZTI22SphereTriangleDetector
+sin-proveedor: __ZTI22btBvhTriangleMeshShape
+sin-proveedor: __ZTI22btCompoundLeafCallback
+sin-proveedor: __ZTI22btGenericPoolAllocator
+sin-proveedor: __ZTI22btOverlappingPairCache
+sin-proveedor: __ZTI22btSubsimplexConvexCast
+sin-proveedor: __ZTI23btBroadphaseRayCallback
+sin-proveedor: __ZTI23btCollisionPairCallback
+sin-proveedor: __ZTI23btConvexConvexAlgorithm
+sin-proveedor: __ZTI23btDiscreteDynamicsWorld
+sin-proveedor: __ZTI23btPolyhedralConvexShape
+sin-proveedor: __ZTI23btStridingMeshInterface
+sin-proveedor: __ZTI24btCollisionConfiguration
+sin-proveedor: __ZTI24btConvexTriangleCallback
+sin-proveedor: __ZTI24btPerturbedContactResult
+sin-proveedor: __ZTI24btSoftBodyCollisionShape
+sin-proveedor: __ZTI24btSoftRigidDynamicsWorld
+sin-proveedor: __ZTI25btGImpactTriangleCallback
+sin-proveedor: __ZTI25btOverlappingPairCallback
+sin-proveedor: __ZTI25btSimulationIslandManager
+sin-proveedor: __ZTI25btTriangleRaycastCallback
+sin-proveedor: __ZTI26btBoxBoxCollisionAlgorithm
+sin-proveedor: __ZTI26btSoftBodyTriangleCallback
+sin-proveedor: __ZTI26btTriangleIndexVertexArray
+sin-proveedor: __ZTI27btContinuousConvexCollision
+sin-proveedor: __ZTI27btGImpactCollisionAlgorithm
+sin-proveedor: __ZTI27btSoftClusterCollisionShape
+sin-proveedor: __ZTI28btCompoundCollisionAlgorithm
+sin-proveedor: __ZTI28btHashedOverlappingPairCache
+sin-proveedor: __ZTI28btSoftSoftCollisionAlgorithm
+sin-proveedor: __ZTI28btTriangleConvexcastCallback
+sin-proveedor: __ZTI29btSoftRigidCollisionAlgorithm
+sin-proveedor: __ZTI30btActivatingCollisionAlgorithm
+sin-proveedor: __ZTI30btCollisionAlgorithmCreateFunc
+sin-proveedor: __ZTI30btConvexPenetrationDepthSolver
+sin-proveedor: __ZTI30btGjkEpaPenetrationDepthSolver
+sin-proveedor: __ZTI31btConvexPlaneCollisionAlgorithm
+sin-proveedor: __ZTI31btDefaultCollisionConfiguration
+sin-proveedor: __ZTI31btInternalTriangleIndexCallback
+sin-proveedor: __ZTI32btSphereSphereCollisionAlgorithm
+sin-proveedor: __ZTI33btConvexConcaveCollisionAlgorithm
+sin-proveedor: __ZTI33btMinkowskiPenetrationDepthSolver
+sin-proveedor: __ZTI34btClosestNotMeConvexResultCallback
+sin-proveedor: __ZTI34btPolyhedralConvexAabbCachingShape
+sin-proveedor: __ZTI34btSphereTriangleCollisionAlgorithm
+sin-proveedor: __ZTI35btSequentialImpulseConstraintSolver
+sin-proveedor: __ZTI35btSoftBodyConcaveCollisionAlgorithm
+sin-proveedor: __ZTI36btDiscreteCollisionDetectorInterface
+sin-proveedor: __ZTI41btSoftBodyRigidBodyCollisionConfiguration
+sin-proveedor: __ZTIN10btSoftBody5JointE
+sin-proveedor: __ZTIN10btSoftBody6CJointE
+sin-proveedor: __ZTIN12btConvexCast10CastResultE
+sin-proveedor: __ZTIN15btSoftColliders11ClusterBaseE
+sin-proveedor: __ZTIN15btSoftColliders12CollideCL_RSE
+sin-proveedor: __ZTIN15btSoftColliders12CollideCL_SSE
+sin-proveedor: __ZTIN15btSoftColliders12CollideVF_SSE
+sin-proveedor: __ZTIN15btSoftColliders13CollideSDF_RSE
+sin-proveedor: __ZTIN16btCollisionWorld17RayResultCallbackE
+sin-proveedor: __ZTIN16btCollisionWorld20ConvexResultCallbackE
+sin-proveedor: __ZTIN16btCollisionWorld24ClosestRayResultCallbackE
+sin-proveedor: __ZTIN16btCollisionWorld27ClosestConvexResultCallbackE
+sin-proveedor: __ZTIN16btEmptyAlgorithm10CreateFuncE
+sin-proveedor: __ZTIN18GIM_ShapeRetriever19ChildShapeRetrieverE
+sin-proveedor: __ZTIN18GIM_ShapeRetriever19TetraShapeRetrieverE
+sin-proveedor: __ZTIN18GIM_ShapeRetriever22TriangleShapeRetrieverE
+sin-proveedor: __ZTIN23btConvexConvexAlgorithm10CreateFuncE
+sin-proveedor: __ZTIN25btSimulationIslandManager14IslandCallbackE
+sin-proveedor: __ZTIN26btBoxBoxCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTIN27btGImpactCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTIN28btCompoundCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTIN28btCompoundCollisionAlgorithm17SwappedCreateFuncE
+sin-proveedor: __ZTIN28btSoftSoftCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTIN29btSoftRigidCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTIN31btConvexPlaneCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTIN32btSphereSphereCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTIN33btConvexConcaveCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTIN33btConvexConcaveCollisionAlgorithm17SwappedCreateFuncE
+sin-proveedor: __ZTIN34btSphereTriangleCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTIN35btSoftBodyConcaveCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTIN35btSoftBodyConcaveCollisionAlgorithm17SwappedCreateFuncE
+sin-proveedor: __ZTIN36btDiscreteCollisionDetectorInterface6ResultE
+sin-proveedor: __ZTIN6btDbvt8ICollideE
+sin-proveedor: __ZTIZN14btOptimizedBvh5buildEP23btStridingMeshInterfacebRK9btVector3S4_E20NodeTriangleCallback
+sin-proveedor: __ZTIZN14btOptimizedBvh5buildEP23btStridingMeshInterfacebRK9btVector3S4_E29QuantizedNodeTriangleCallback
+sin-proveedor: __ZTIZN16btCollisionWorld13rayTestSingleERK11btTransformS2_P17btCollisionObjectPK16btCollisionShapeS2_RNS_17RayResultCallbackEE29BridgeTriangleRaycastCallback
+sin-proveedor: __ZTIZN16btCollisionWorld13rayTestSingleERK11btTransformS2_P17btCollisionObjectPK16btCollisionShapeS2_RNS_17RayResultCallbackEE29BridgeTriangleRaycastCallback_0
+sin-proveedor: __ZTIZN16btCollisionWorld17objectQuerySingleEPK13btConvexShapeRK11btTransformS5_P17btCollisionObjectPK16btCollisionShapeS5_RNS_20ConvexResultCallbackEfE32BridgeTriangleConvexcastCallback
+sin-proveedor: __ZTIZN16btCollisionWorld17objectQuerySingleEPK13btConvexShapeRK11btTransformS5_P17btCollisionObjectPK16btCollisionShapeS5_RNS_20ConvexResultCallbackEfE32BridgeTriangleConvexcastCallback_0
+sin-proveedor: __ZTIZN22btBvhTriangleMeshShape14performRaycastEP18btTriangleCallbackRK9btVector3S4_E21MyNodeOverlapCallback
+sin-proveedor: __ZTIZN22btBvhTriangleMeshShape17performConvexcastEP18btTriangleCallbackRK9btVector3S4_S4_S4_E21MyNodeOverlapCallback
+sin-proveedor: __ZTIZN23btDiscreteDynamicsWorld16solveConstraintsER19btContactSolverInfoE27InplaceSolverIslandCallback
+sin-proveedor: __ZTIZN23btStridingMeshInterface23calculateAabbBruteForceER9btVector3S1_E23AabbCalculationCallback
+sin-proveedor: __ZTIZN28btHashedOverlappingPairCache19cleanProxyFromPairsEP17btBroadphaseProxyP12btDispatcherE17CleanPairCallback
+sin-proveedor: __ZTIZN28btHashedOverlappingPairCache37removeOverlappingPairsContainingProxyEP17btBroadphaseProxyP12btDispatcherE18RemovePairCallback
+sin-proveedor: __ZTIZN33btConvexConcaveCollisionAlgorithm21calculateTimeOfImpactEP17btCollisionObjectS1_RK16btDispatcherInfoP16btManifoldResultE31LocalTriangleSphereCastCallback
+sin-proveedor: __ZTIZN33btMinkowskiPenetrationDepthSolver12calcPenDepthER22btVoronoiSimplexSolverPK13btConvexShapeS4_RK11btTransformS7_R9btVector3S9_S9_P12btIDebugDrawP12btStackAllocE20btIntermediateResult
+sin-proveedor: __ZTIZN35btSoftBodyConcaveCollisionAlgorithm21calculateTimeOfImpactEP17btCollisionObjectS1_RK16btDispatcherInfoP16btManifoldResultE31LocalTriangleSphereCastCallback
+sin-proveedor: __ZTIZNK19btTriangleMeshShape19processAllTrianglesEP18btTriangleCallbackRK9btVector3S4_E16FilteredCallback
+sin-proveedor: __ZTIZNK22btBvhTriangleMeshShape19processAllTrianglesEP18btTriangleCallbackRK9btVector3S4_E21MyNodeOverlapCallback
+sin-proveedor: __ZTS10btBoxShape
+sin-proveedor: __ZTS10btSoftBody
+sin-proveedor: __ZTS11btConeShape
+sin-proveedor: __ZTS11btRigidBody
+sin-proveedor: __ZTS12btConeShapeZ
+sin-proveedor: __ZTS12btConvexCast
+sin-proveedor: __ZTS12btDispatcher
+sin-proveedor: __ZTS13btConvexShape
+sin-proveedor: __ZTS13btMotionState
+sin-proveedor: __ZTS13btSphereShape
+sin-proveedor: __ZTS14btConcaveShape
+sin-proveedor: __ZTS14btOptimizedBvh
+sin-proveedor: __ZTS14btQuantizedBvh
+sin-proveedor: __ZTS14btTriangleMesh
+sin-proveedor: __ZTS15btCylinderShape
+sin-proveedor: __ZTS15btDynamicsWorld
+sin-proveedor: __ZTS15btGjkConvexCast
+sin-proveedor: __ZTS15btTriangleShape
+sin-proveedor: __ZTS16btBU_Simplex1to4
+sin-proveedor: __ZTS16btBoxBoxDetector
+sin-proveedor: __ZTS16btCollisionShape
+sin-proveedor: __ZTS16btCollisionWorld
+sin-proveedor: __ZTS16btCylinderShapeZ
+sin-proveedor: __ZTS16btDbvtBroadphase
+sin-proveedor: __ZTS16btEmptyAlgorithm
+sin-proveedor: __ZTS16btManifoldResult
+sin-proveedor: __ZTS16btPointCollector
+sin-proveedor: __ZTS17DebugDrawcallback
+sin-proveedor: __ZTS17btCollisionObject
+sin-proveedor: __ZTS17btConvexHullShape
+sin-proveedor: __ZTS17btGjkPairDetector
+sin-proveedor: __ZTS17btOverlapCallback
+sin-proveedor: __ZTS17btTriangleShapeEx
+sin-proveedor: __ZTS18btConstraintSolver
+sin-proveedor: __ZTS18btDbvtTreeCollider
+sin-proveedor: __ZTS18btTriangleCallback
+sin-proveedor: __ZTS19BroadphaseRayTester
+sin-proveedor: __ZTS19btSingleRayCallback
+sin-proveedor: __ZTS19btTriangleMeshShape
+sin-proveedor: __ZTS20btCollisionAlgorithm
+sin-proveedor: __ZTS20btDefaultMotionState
+sin-proveedor: __ZTS20btTetrahedronShapeEx
+sin-proveedor: __ZTS21SupportVertexCallback
+sin-proveedor: __ZTS21btBroadphaseInterface
+sin-proveedor: __ZTS21btCollisionDispatcher
+sin-proveedor: __ZTS21btConvexInternalShape
+sin-proveedor: __ZTS21btNodeOverlapCallback
+sin-proveedor: __ZTS21btSingleSweepCallback
+sin-proveedor: __ZTS22GIM_STANDARD_ALLOCATOR
+sin-proveedor: __ZTS22SphereTriangleDetector
+sin-proveedor: __ZTS22btBvhTriangleMeshShape
+sin-proveedor: __ZTS22btCompoundLeafCallback
+sin-proveedor: __ZTS22btGenericPoolAllocator
+sin-proveedor: __ZTS22btOverlappingPairCache
+sin-proveedor: __ZTS22btSubsimplexConvexCast
+sin-proveedor: __ZTS23btBroadphaseRayCallback
+sin-proveedor: __ZTS23btCollisionPairCallback
+sin-proveedor: __ZTS23btConvexConvexAlgorithm
+sin-proveedor: __ZTS23btDiscreteDynamicsWorld
+sin-proveedor: __ZTS23btPolyhedralConvexShape
+sin-proveedor: __ZTS23btStridingMeshInterface
+sin-proveedor: __ZTS24btCollisionConfiguration
+sin-proveedor: __ZTS24btConvexTriangleCallback
+sin-proveedor: __ZTS24btPerturbedContactResult
+sin-proveedor: __ZTS24btSoftBodyCollisionShape
+sin-proveedor: __ZTS24btSoftRigidDynamicsWorld
+sin-proveedor: __ZTS25btGImpactTriangleCallback
+sin-proveedor: __ZTS25btOverlappingPairCallback
+sin-proveedor: __ZTS25btSimulationIslandManager
+sin-proveedor: __ZTS25btTriangleRaycastCallback
+sin-proveedor: __ZTS26btBoxBoxCollisionAlgorithm
+sin-proveedor: __ZTS26btSoftBodyTriangleCallback
+sin-proveedor: __ZTS26btTriangleIndexVertexArray
+sin-proveedor: __ZTS27btContinuousConvexCollision
+sin-proveedor: __ZTS27btGImpactCollisionAlgorithm
+sin-proveedor: __ZTS27btSoftClusterCollisionShape
+sin-proveedor: __ZTS28btCompoundCollisionAlgorithm
+sin-proveedor: __ZTS28btHashedOverlappingPairCache
+sin-proveedor: __ZTS28btSoftSoftCollisionAlgorithm
+sin-proveedor: __ZTS28btTriangleConvexcastCallback
+sin-proveedor: __ZTS29btSoftRigidCollisionAlgorithm
+sin-proveedor: __ZTS30btActivatingCollisionAlgorithm
+sin-proveedor: __ZTS30btCollisionAlgorithmCreateFunc
+sin-proveedor: __ZTS30btConvexPenetrationDepthSolver
+sin-proveedor: __ZTS30btGjkEpaPenetrationDepthSolver
+sin-proveedor: __ZTS31btConvexPlaneCollisionAlgorithm
+sin-proveedor: __ZTS31btDefaultCollisionConfiguration
+sin-proveedor: __ZTS31btInternalTriangleIndexCallback
+sin-proveedor: __ZTS32btSphereSphereCollisionAlgorithm
+sin-proveedor: __ZTS33btConvexConcaveCollisionAlgorithm
+sin-proveedor: __ZTS33btMinkowskiPenetrationDepthSolver
+sin-proveedor: __ZTS34btClosestNotMeConvexResultCallback
+sin-proveedor: __ZTS34btPolyhedralConvexAabbCachingShape
+sin-proveedor: __ZTS34btSphereTriangleCollisionAlgorithm
+sin-proveedor: __ZTS35btSequentialImpulseConstraintSolver
+sin-proveedor: __ZTS35btSoftBodyConcaveCollisionAlgorithm
+sin-proveedor: __ZTS36btDiscreteCollisionDetectorInterface
+sin-proveedor: __ZTS41btSoftBodyRigidBodyCollisionConfiguration
+sin-proveedor: __ZTSN10btSoftBody5JointE
+sin-proveedor: __ZTSN10btSoftBody6CJointE
+sin-proveedor: __ZTSN12btConvexCast10CastResultE
+sin-proveedor: __ZTSN15btSoftColliders11ClusterBaseE
+sin-proveedor: __ZTSN15btSoftColliders12CollideCL_RSE
+sin-proveedor: __ZTSN15btSoftColliders12CollideCL_SSE
+sin-proveedor: __ZTSN15btSoftColliders12CollideVF_SSE
+sin-proveedor: __ZTSN15btSoftColliders13CollideSDF_RSE
+sin-proveedor: __ZTSN16btCollisionWorld17RayResultCallbackE
+sin-proveedor: __ZTSN16btCollisionWorld20ConvexResultCallbackE
+sin-proveedor: __ZTSN16btCollisionWorld24ClosestRayResultCallbackE
+sin-proveedor: __ZTSN16btCollisionWorld27ClosestConvexResultCallbackE
+sin-proveedor: __ZTSN16btEmptyAlgorithm10CreateFuncE
+sin-proveedor: __ZTSN18GIM_ShapeRetriever19ChildShapeRetrieverE
+sin-proveedor: __ZTSN18GIM_ShapeRetriever19TetraShapeRetrieverE
+sin-proveedor: __ZTSN18GIM_ShapeRetriever22TriangleShapeRetrieverE
+sin-proveedor: __ZTSN23btConvexConvexAlgorithm10CreateFuncE
+sin-proveedor: __ZTSN25btSimulationIslandManager14IslandCallbackE
+sin-proveedor: __ZTSN26btBoxBoxCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTSN27btGImpactCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTSN28btCompoundCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTSN28btCompoundCollisionAlgorithm17SwappedCreateFuncE
+sin-proveedor: __ZTSN28btSoftSoftCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTSN29btSoftRigidCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTSN31btConvexPlaneCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTSN32btSphereSphereCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTSN33btConvexConcaveCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTSN33btConvexConcaveCollisionAlgorithm17SwappedCreateFuncE
+sin-proveedor: __ZTSN34btSphereTriangleCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTSN35btSoftBodyConcaveCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTSN35btSoftBodyConcaveCollisionAlgorithm17SwappedCreateFuncE
+sin-proveedor: __ZTSN36btDiscreteCollisionDetectorInterface6ResultE
+sin-proveedor: __ZTSN6btDbvt8ICollideE
+sin-proveedor: __ZTSZN14btOptimizedBvh5buildEP23btStridingMeshInterfacebRK9btVector3S4_E20NodeTriangleCallback
+sin-proveedor: __ZTSZN14btOptimizedBvh5buildEP23btStridingMeshInterfacebRK9btVector3S4_E29QuantizedNodeTriangleCallback
+sin-proveedor: __ZTSZN16btCollisionWorld13rayTestSingleERK11btTransformS2_P17btCollisionObjectPK16btCollisionShapeS2_RNS_17RayResultCallbackEE29BridgeTriangleRaycastCallback
+sin-proveedor: __ZTSZN16btCollisionWorld13rayTestSingleERK11btTransformS2_P17btCollisionObjectPK16btCollisionShapeS2_RNS_17RayResultCallbackEE29BridgeTriangleRaycastCallback_0
+sin-proveedor: __ZTSZN16btCollisionWorld17objectQuerySingleEPK13btConvexShapeRK11btTransformS5_P17btCollisionObjectPK16btCollisionShapeS5_RNS_20ConvexResultCallbackEfE32BridgeTriangleConvexcastCallback
+sin-proveedor: __ZTSZN16btCollisionWorld17objectQuerySingleEPK13btConvexShapeRK11btTransformS5_P17btCollisionObjectPK16btCollisionShapeS5_RNS_20ConvexResultCallbackEfE32BridgeTriangleConvexcastCallback_0
+sin-proveedor: __ZTSZN22btBvhTriangleMeshShape14performRaycastEP18btTriangleCallbackRK9btVector3S4_E21MyNodeOverlapCallback
+sin-proveedor: __ZTSZN22btBvhTriangleMeshShape17performConvexcastEP18btTriangleCallbackRK9btVector3S4_S4_S4_E21MyNodeOverlapCallback
+sin-proveedor: __ZTSZN23btDiscreteDynamicsWorld16solveConstraintsER19btContactSolverInfoE27InplaceSolverIslandCallback
+sin-proveedor: __ZTSZN23btStridingMeshInterface23calculateAabbBruteForceER9btVector3S1_E23AabbCalculationCallback
+sin-proveedor: __ZTSZN28btHashedOverlappingPairCache19cleanProxyFromPairsEP17btBroadphaseProxyP12btDispatcherE17CleanPairCallback
+sin-proveedor: __ZTSZN28btHashedOverlappingPairCache37removeOverlappingPairsContainingProxyEP17btBroadphaseProxyP12btDispatcherE18RemovePairCallback
+sin-proveedor: __ZTSZN33btConvexConcaveCollisionAlgorithm21calculateTimeOfImpactEP17btCollisionObjectS1_RK16btDispatcherInfoP16btManifoldResultE31LocalTriangleSphereCastCallback
+sin-proveedor: __ZTSZN33btMinkowskiPenetrationDepthSolver12calcPenDepthER22btVoronoiSimplexSolverPK13btConvexShapeS4_RK11btTransformS7_R9btVector3S9_S9_P12btIDebugDrawP12btStackAllocE20btIntermediateResult
+sin-proveedor: __ZTSZN35btSoftBodyConcaveCollisionAlgorithm21calculateTimeOfImpactEP17btCollisionObjectS1_RK16btDispatcherInfoP16btManifoldResultE31LocalTriangleSphereCastCallback
+sin-proveedor: __ZTSZNK19btTriangleMeshShape19processAllTrianglesEP18btTriangleCallbackRK9btVector3S4_E16FilteredCallback
+sin-proveedor: __ZTSZNK22btBvhTriangleMeshShape19processAllTrianglesEP18btTriangleCallbackRK9btVector3S4_E21MyNodeOverlapCallback
+sin-proveedor: __ZTV10btBoxShape
+sin-proveedor: __ZTV10btSoftBody
+sin-proveedor: __ZTV11btConeShape
+sin-proveedor: __ZTV11btRigidBody
+sin-proveedor: __ZTV12btConeShapeZ
+sin-proveedor: __ZTV12btConvexCast
+sin-proveedor: __ZTV12btDispatcher
+sin-proveedor: __ZTV13btConvexShape
+sin-proveedor: __ZTV13btSphereShape
+sin-proveedor: __ZTV14btConcaveShape
+sin-proveedor: __ZTV14btOptimizedBvh
+sin-proveedor: __ZTV14btQuantizedBvh
+sin-proveedor: __ZTV14btTriangleMesh
+sin-proveedor: __ZTV15btCylinderShape
+sin-proveedor: __ZTV15btDynamicsWorld
+sin-proveedor: __ZTV15btGjkConvexCast
+sin-proveedor: __ZTV15btTriangleShape
+sin-proveedor: __ZTV16btBU_Simplex1to4
+sin-proveedor: __ZTV16btBoxBoxDetector
+sin-proveedor: __ZTV16btCollisionWorld
+sin-proveedor: __ZTV16btCylinderShapeZ
+sin-proveedor: __ZTV16btDbvtBroadphase
+sin-proveedor: __ZTV16btEmptyAlgorithm
+sin-proveedor: __ZTV16btManifoldResult
+sin-proveedor: __ZTV16btPointCollector
+sin-proveedor: __ZTV17DebugDrawcallback
+sin-proveedor: __ZTV17btCollisionObject
+sin-proveedor: __ZTV17btConvexHullShape
+sin-proveedor: __ZTV17btGjkPairDetector
+sin-proveedor: __ZTV17btTriangleShapeEx
+sin-proveedor: __ZTV18btDbvtTreeCollider
+sin-proveedor: __ZTV18btTriangleCallback
+sin-proveedor: __ZTV19BroadphaseRayTester
+sin-proveedor: __ZTV19btSingleRayCallback
+sin-proveedor: __ZTV19btTriangleMeshShape
+sin-proveedor: __ZTV20btCollisionAlgorithm
+sin-proveedor: __ZTV20btDefaultMotionState
+sin-proveedor: __ZTV20btTetrahedronShapeEx
+sin-proveedor: __ZTV21SupportVertexCallback
+sin-proveedor: __ZTV21btBroadphaseInterface
+sin-proveedor: __ZTV21btCollisionDispatcher
+sin-proveedor: __ZTV21btConvexInternalShape
+sin-proveedor: __ZTV21btSingleSweepCallback
+sin-proveedor: __ZTV22GIM_STANDARD_ALLOCATOR
+sin-proveedor: __ZTV22SphereTriangleDetector
+sin-proveedor: __ZTV22btBvhTriangleMeshShape
+sin-proveedor: __ZTV22btCompoundLeafCallback
+sin-proveedor: __ZTV22btGenericPoolAllocator
+sin-proveedor: __ZTV22btOverlappingPairCache
+sin-proveedor: __ZTV22btSubsimplexConvexCast
+sin-proveedor: __ZTV23btCollisionPairCallback
+sin-proveedor: __ZTV23btConvexConvexAlgorithm
+sin-proveedor: __ZTV23btDiscreteDynamicsWorld
+sin-proveedor: __ZTV23btPolyhedralConvexShape
+sin-proveedor: __ZTV23btStridingMeshInterface
+sin-proveedor: __ZTV24btCollisionConfiguration
+sin-proveedor: __ZTV24btConvexTriangleCallback
+sin-proveedor: __ZTV24btPerturbedContactResult
+sin-proveedor: __ZTV24btSoftBodyCollisionShape
+sin-proveedor: __ZTV24btSoftRigidDynamicsWorld
+sin-proveedor: __ZTV25btGImpactTriangleCallback
+sin-proveedor: __ZTV25btSimulationIslandManager
+sin-proveedor: __ZTV25btTriangleRaycastCallback
+sin-proveedor: __ZTV26btBoxBoxCollisionAlgorithm
+sin-proveedor: __ZTV26btSoftBodyTriangleCallback
+sin-proveedor: __ZTV26btTriangleIndexVertexArray
+sin-proveedor: __ZTV27btContinuousConvexCollision
+sin-proveedor: __ZTV27btGImpactCollisionAlgorithm
+sin-proveedor: __ZTV27btSoftClusterCollisionShape
+sin-proveedor: __ZTV28btCompoundCollisionAlgorithm
+sin-proveedor: __ZTV28btHashedOverlappingPairCache
+sin-proveedor: __ZTV28btSoftSoftCollisionAlgorithm
+sin-proveedor: __ZTV28btTriangleConvexcastCallback
+sin-proveedor: __ZTV29btSoftRigidCollisionAlgorithm
+sin-proveedor: __ZTV30btActivatingCollisionAlgorithm
+sin-proveedor: __ZTV30btCollisionAlgorithmCreateFunc
+sin-proveedor: __ZTV30btConvexPenetrationDepthSolver
+sin-proveedor: __ZTV30btGjkEpaPenetrationDepthSolver
+sin-proveedor: __ZTV31btConvexPlaneCollisionAlgorithm
+sin-proveedor: __ZTV31btDefaultCollisionConfiguration
+sin-proveedor: __ZTV31btInternalTriangleIndexCallback
+sin-proveedor: __ZTV32btSphereSphereCollisionAlgorithm
+sin-proveedor: __ZTV33btConvexConcaveCollisionAlgorithm
+sin-proveedor: __ZTV33btMinkowskiPenetrationDepthSolver
+sin-proveedor: __ZTV34btClosestNotMeConvexResultCallback
+sin-proveedor: __ZTV34btPolyhedralConvexAabbCachingShape
+sin-proveedor: __ZTV34btSphereTriangleCollisionAlgorithm
+sin-proveedor: __ZTV35btSequentialImpulseConstraintSolver
+sin-proveedor: __ZTV35btSoftBodyConcaveCollisionAlgorithm
+sin-proveedor: __ZTV41btSoftBodyRigidBodyCollisionConfiguration
+sin-proveedor: __ZTVN10btSoftBody5JointE
+sin-proveedor: __ZTVN10btSoftBody6CJointE
+sin-proveedor: __ZTVN12btConvexCast10CastResultE
+sin-proveedor: __ZTVN15btSoftColliders11ClusterBaseE
+sin-proveedor: __ZTVN15btSoftColliders12CollideCL_RSE
+sin-proveedor: __ZTVN15btSoftColliders12CollideCL_SSE
+sin-proveedor: __ZTVN15btSoftColliders12CollideVF_SSE
+sin-proveedor: __ZTVN15btSoftColliders13CollideSDF_RSE
+sin-proveedor: __ZTVN16btCollisionWorld17RayResultCallbackE
+sin-proveedor: __ZTVN16btCollisionWorld20ConvexResultCallbackE
+sin-proveedor: __ZTVN16btCollisionWorld24ClosestRayResultCallbackE
+sin-proveedor: __ZTVN16btCollisionWorld27ClosestConvexResultCallbackE
+sin-proveedor: __ZTVN16btEmptyAlgorithm10CreateFuncE
+sin-proveedor: __ZTVN18GIM_ShapeRetriever19ChildShapeRetrieverE
+sin-proveedor: __ZTVN18GIM_ShapeRetriever19TetraShapeRetrieverE
+sin-proveedor: __ZTVN18GIM_ShapeRetriever22TriangleShapeRetrieverE
+sin-proveedor: __ZTVN23btConvexConvexAlgorithm10CreateFuncE
+sin-proveedor: __ZTVN26btBoxBoxCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTVN27btGImpactCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTVN28btCompoundCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTVN28btCompoundCollisionAlgorithm17SwappedCreateFuncE
+sin-proveedor: __ZTVN28btSoftSoftCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTVN29btSoftRigidCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTVN31btConvexPlaneCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTVN32btSphereSphereCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTVN33btConvexConcaveCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTVN33btConvexConcaveCollisionAlgorithm17SwappedCreateFuncE
+sin-proveedor: __ZTVN34btSphereTriangleCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTVN35btSoftBodyConcaveCollisionAlgorithm10CreateFuncE
+sin-proveedor: __ZTVN35btSoftBodyConcaveCollisionAlgorithm17SwappedCreateFuncE
+sin-proveedor: __ZTVZN14btOptimizedBvh5buildEP23btStridingMeshInterfacebRK9btVector3S4_E20NodeTriangleCallback
+sin-proveedor: __ZTVZN14btOptimizedBvh5buildEP23btStridingMeshInterfacebRK9btVector3S4_E29QuantizedNodeTriangleCallback
+sin-proveedor: __ZTVZN16btCollisionWorld13rayTestSingleERK11btTransformS2_P17btCollisionObjectPK16btCollisionShapeS2_RNS_17RayResultCallbackEE29BridgeTriangleRaycastCallback
+sin-proveedor: __ZTVZN16btCollisionWorld13rayTestSingleERK11btTransformS2_P17btCollisionObjectPK16btCollisionShapeS2_RNS_17RayResultCallbackEE29BridgeTriangleRaycastCallback_0
+sin-proveedor: __ZTVZN16btCollisionWorld17objectQuerySingleEPK13btConvexShapeRK11btTransformS5_P17btCollisionObjectPK16btCollisionShapeS5_RNS_20ConvexResultCallbackEfE32BridgeTriangleConvexcastCallback
+sin-proveedor: __ZTVZN16btCollisionWorld17objectQuerySingleEPK13btConvexShapeRK11btTransformS5_P17btCollisionObjectPK16btCollisionShapeS5_RNS_20ConvexResultCallbackEfE32BridgeTriangleConvexcastCallback_0
+sin-proveedor: __ZTVZN22btBvhTriangleMeshShape14performRaycastEP18btTriangleCallbackRK9btVector3S4_E21MyNodeOverlapCallback
+sin-proveedor: __ZTVZN22btBvhTriangleMeshShape17performConvexcastEP18btTriangleCallbackRK9btVector3S4_S4_S4_E21MyNodeOverlapCallback
+sin-proveedor: __ZTVZN23btDiscreteDynamicsWorld16solveConstraintsER19btContactSolverInfoE27InplaceSolverIslandCallback
+sin-proveedor: __ZTVZN23btStridingMeshInterface23calculateAabbBruteForceER9btVector3S1_E23AabbCalculationCallback
+sin-proveedor: __ZTVZN28btHashedOverlappingPairCache19cleanProxyFromPairsEP17btBroadphaseProxyP12btDispatcherE17CleanPairCallback
+sin-proveedor: __ZTVZN28btHashedOverlappingPairCache37removeOverlappingPairsContainingProxyEP17btBroadphaseProxyP12btDispatcherE18RemovePairCallback
+sin-proveedor: __ZTVZN33btConvexConcaveCollisionAlgorithm21calculateTimeOfImpactEP17btCollisionObjectS1_RK16btDispatcherInfoP16btManifoldResultE31LocalTriangleSphereCastCallback
+sin-proveedor: __ZTVZN33btMinkowskiPenetrationDepthSolver12calcPenDepthER22btVoronoiSimplexSolverPK13btConvexShapeS4_RK11btTransformS7_R9btVector3S9_S9_P12btIDebugDrawP12btStackAllocE20btIntermediateResult
+sin-proveedor: __ZTVZN35btSoftBodyConcaveCollisionAlgorithm21calculateTimeOfImpactEP17btCollisionObjectS1_RK16btDispatcherInfoP16btManifoldResultE31LocalTriangleSphereCastCallback
+sin-proveedor: __ZTVZNK19btTriangleMeshShape19processAllTrianglesEP18btTriangleCallbackRK9btVector3S4_E16FilteredCallback
+sin-proveedor: __ZTVZNK22btBvhTriangleMeshShape19processAllTrianglesEP18btTriangleCallbackRK9btVector3S4_E21MyNodeOverlapCallback
+sin-proveedor: __ZZN11btMatrix3x311getIdentityEvE14identityMatrix
+sin-proveedor: __ZZN11btTransform11getIdentityEvE17identityTransform
+sin-proveedor: __ZZN12gjkepa2_impl3EPA6expandEjPNS_3GJK3sSVEPNS0_5sFaceEjRNS0_8sHorizonEE4i1m3
+sin-proveedor: __ZZN12gjkepa2_impl3EPA6expandEjPNS_3GJK3sSVEPNS0_5sFaceEjRNS0_8sHorizonEE4i2m3
+sin-proveedor: __ZZN12gjkepa2_impl3GJK13projectoriginERK9btVector3S3_S3_PfRjE4imd3
+sin-proveedor: __ZZN12gjkepa2_impl3GJK13projectoriginERK9btVector3S3_S3_S3_PfRjE4imd3
+sin-proveedor: __ZZN15btSoftColliders12CollideCL_SS7ProcessEPK10btDbvtNodeS3_E5count
+sin-proveedor: __ZZNK10btSoftBody4Body15invWorldInertiaEvE3iwi
+sin-proveedor: __ZZNK10btSoftBody4Body5xformEvE8identity
+sin-proveedor: __ZZNK15btSoftColliders13CollideSDF_RS6DoNodeERN10btSoftBody4NodeEE9iwiStatic
+sin-proveedor: __ZZNK24btSoftBodyCollisionShape15getLocalScalingEvE5dummy
+sin-proveedor: __floor_P
+sin-proveedor: __mapping_P
+sin-proveedor: __residue_P
+sin-proveedor: __song
+sin-proveedor: __soundBuffer
+sin-proveedor: _aTextView
+sin-proveedor: _after_sparkle
+sin-proveedor: _after_splash
+sin-proveedor: _ball_transported
+sin-proveedor: _ballx
+sin-proveedor: _bally
+sin-proveedor: _best
+sin-proveedor: _calibmode
+sin-proveedor: _cam_target
+sin-proveedor: _center_label
+sin-proveedor: _center_label2
+sin-proveedor: _currentlevel
+sin-proveedor: _difficulty
+sin-proveedor: _difficulty_at_menu_open
+sin-proveedor: _disableCcd
+sin-proveedor: _final_time
+sin-proveedor: _frame_rate_multiplier
+sin-proveedor: _gAddedPairs
+sin-proveedor: _gContactAddedCallback
+sin-proveedor: _gContactBreakingThreshold
+sin-proveedor: _gContactDestroyedCallback
+sin-proveedor: _gContactProcessedCallback
+sin-proveedor: _gContactThresholdFactor
+sin-proveedor: _gDeactivationTime
+sin-proveedor: _gDisableDeactivation
+sin-proveedor: _gFindPairs
+sin-proveedor: _gNumAlignedAllocs
+sin-proveedor: _gNumAlignedFree
+sin-proveedor: _gNumClampedCcdMotions
+sin-proveedor: _gNumDeepPenetrationChecks
+sin-proveedor: _gNumGjkChecks
+sin-proveedor: _gNumManifold
+sin-proveedor: _gNumSplitImpulseRecoveries
+sin-proveedor: _gOverlappingPairs
+sin-proveedor: _gRemovePairs
+sin-proveedor: _g_gimpact_cf
+sin-proveedor: _g_main_allocator
+sin-proveedor: _get_last_timer
+sin-proveedor: _i
+sin-proveedor: _in_calibrate
+sin-proveedor: _in_reverse
+sin-proveedor: _jpeg_natural_order
+sin-proveedor: _jpeg_std_message_table
+sin-proveedor: _last_good_index_to_use
+sin-proveedor: _last_good_x
+sin-proveedor: _last_good_x_avel
+sin-proveedor: _last_good_x_avel_tmp
+sin-proveedor: _last_good_x_tmp
+sin-proveedor: _last_good_x_vel
+sin-proveedor: _last_good_x_vel_tmp
+sin-proveedor: _last_good_y
+sin-proveedor: _last_good_y_avel
+sin-proveedor: _last_good_y_avel_tmp
+sin-proveedor: _last_good_y_tmp
+sin-proveedor: _last_good_y_vel
+sin-proveedor: _last_good_y_vel_tmp
+sin-proveedor: _last_good_z
+sin-proveedor: _last_good_z_avel
+sin-proveedor: _last_good_z_avel_tmp
+sin-proveedor: _last_good_z_tmp
+sin-proveedor: _last_good_z_vel
+sin-proveedor: _last_good_z_vel_tmp
+sin-proveedor: _lastcam_x
+sin-proveedor: _lastcam_y
+sin-proveedor: _lastcam_z
+sin-proveedor: _level_loaded
+sin-proveedor: _level_time
+sin-proveedor: _luaO_nilobject_
+sin-proveedor: _luaP_opmodes
+sin-proveedor: _luaT_typenames
+sin-proveedor: _luaX_tokens
+sin-proveedor: _mapping0_exportbundle
+sin-proveedor: _maxIterations
+sin-proveedor: _menu_IMAGE
+sin-proveedor: _menu_MATERIAL
+sin-proveedor: _menu_STREAM
+sin-proveedor: _menu_WIDGET
+sin-proveedor: _menu_button1
+sin-proveedor: _menu_button2
+sin-proveedor: _menu_button3
+sin-proveedor: _menu_button4
+sin-proveedor: _menu_button5
+sin-proveedor: _menu_button6
+sin-proveedor: _menu_button7
+sin-proveedor: _menu_setup_done
+sin-proveedor: _music_off
+sin-proveedor: _my_solve_time
+sin-proveedor: _nextlevel
+sin-proveedor: _orientation
+sin-proveedor: _par
+sin-proveedor: _paused
+sin-proveedor: _png_IDAT
+sin-proveedor: _png_IEND
+sin-proveedor: _png_IHDR
+sin-proveedor: _png_PLTE
+sin-proveedor: _png_bKGD
+sin-proveedor: _png_cHRM
+sin-proveedor: _png_gAMA
+sin-proveedor: _png_hIST
+sin-proveedor: _png_iCCP
+sin-proveedor: _png_libpng_ver
+sin-proveedor: _png_oFFs
+sin-proveedor: _png_pCAL
+sin-proveedor: _png_pHYs
+sin-proveedor: _png_pass_dsp_mask
+sin-proveedor: _png_pass_inc
+sin-proveedor: _png_pass_mask
+sin-proveedor: _png_pass_start
+sin-proveedor: _png_pass_yinc
+sin-proveedor: _png_pass_ystart
+sin-proveedor: _png_sBIT
+sin-proveedor: _png_sCAL
+sin-proveedor: _png_sPLT
+sin-proveedor: _png_sRGB
+sin-proveedor: _png_tEXt
+sin-proveedor: _png_tIME
+sin-proveedor: _png_tRNS
+sin-proveedor: _png_zTXt
+sin-proveedor: _pos
+sin-proveedor: _progress
+sin-proveedor: _refresh_thread
+sin-proveedor: _residue0_exportbundle
+sin-proveedor: _residue1_exportbundle
+sin-proveedor: _residue2_exportbundle
+sin-proveedor: _show_alert
+sin-proveedor: _sio2
+sin-proveedor: _sparkle_is_on
+sin-proveedor: _speed
+sin-proveedor: _splash_IMAGE
+sin-proveedor: _splash_MATERIAL
+sin-proveedor: _splash_STREAM
+sin-proveedor: _splash_WIDGET
+sin-proveedor: _splash_time
+sin-proveedor: _start_sparkle
+sin-proveedor: _target_fps
+sin-proveedor: _the_ball
+sin-proveedor: _throttle
+sin-proveedor: _thumb_pad_turn_accel
+sin-proveedor: _thumb_pad_vel_accel
+sin-proveedor: _thumb_pad_x
+sin-proveedor: _thumb_pad_y
+sin-proveedor: _time_at_ball_to_start
+sin-proveedor: _time_at_level_load
+sin-proveedor: _tmp_argc
+sin-proveedor: _tmp_argv
+sin-proveedor: _touch_IMAGE
+sin-proveedor: _touch_MATERIAL
+sin-proveedor: _touch_STREAM
+sin-proveedor: _touch_WIDGET
+sin-proveedor: _touchdot_IMAGE
+sin-proveedor: _touchdot_MATERIAL
+sin-proveedor: _touchdot_STREAM
+sin-proveedor: _touchdot_WIDGET
+sin-proveedor: _unlockall_levels
+sin-proveedor: _use_thumb_pad
+sin-proveedor: _vel_offset
+sin-proveedor: dyld_stub_binder
+
+### Salida completa: manic2free.ipa
+ipa=/data/home/Develop/Emular/IOS/web/ipa-ref/manic2free.ipa bundle=marble3free ejecutable=Payload/marble3free.app/marble3free archivos=35 recursos=32
+arquitectura 0: cpu=0xC subtype=0x6 bits=32 etiqueta=armv6 offset=0x1000 tamano=0x142EC0
+arquitectura 1: cpu=0xC subtype=0x9 bits=32 etiqueta=armv7 offset=0x144000 tamano=0x143ED0 [elegido]
+slice-elegido=armv7
+entrada=0x471C
+segmento __PAGEZERO vmaddr=0x0 vmsize=0x1000 fileoff=0x0 filesize=0x0
+segmento __TEXT vmaddr=0x1000 vmsize=0xAC000 fileoff=0x0 filesize=0xAC000
+segmento __DATA vmaddr=0xAD000 vmsize=0x12000 fileoff=0xAC000 filesize=0x11000
+segmento __LINKEDIT vmaddr=0xBF000 vmsize=0x87000 fileoff=0xBD000 filesize=0x86ED0
+seccion __TEXT,__text dir=0x2DD0 size=0x9C438 flags=0x80000400
+seccion __TEXT,__symbol_stub4 dir=0x9F208 size=0x870 flags=0x80000408
+seccion __TEXT,__objc_methname dir=0x9FA78 size=0x934 flags=0x2
+seccion __TEXT,__cstring dir=0xA03AC size=0x46AB flags=0x2
+seccion __TEXT,__objc_methtype dir=0xA4A57 size=0x102 flags=0x2
+seccion __TEXT,__objc_classname dir=0xA4B59 size=0x54 flags=0x2
+seccion __TEXT,__const dir=0xA4BB0 size=0x7EF8 flags=0x0
+seccion __TEXT,__gcc_except_tab dir=0xACAA8 size=0x558 flags=0x0
+seccion __DATA,__dyld dir=0xAD000 size=0x1C flags=0x0
+seccion __DATA,__mod_init_func dir=0xAD01C size=0x30 flags=0x9
+seccion __DATA,__nl_symbol_ptr dir=0xAD04C size=0x19C flags=0x6
+seccion __DATA,__la_symbol_ptr dir=0xAD1E8 size=0x2D0 flags=0x7
+seccion __DATA,__const dir=0xAD4B8 size=0x1EFC flags=0x0
+seccion __DATA,__cfstring dir=0xAF3B4 size=0x360 flags=0x0
+seccion __DATA,__objc_classlist dir=0xAF714 size=0x8 flags=0x0
+seccion __DATA,__objc_protolist dir=0xAF71C size=0xC flags=0x0
+seccion __DATA,__objc_imageinfo dir=0xAF728 size=0x8 flags=0x0
+seccion __DATA,__objc_const dir=0xAF730 size=0x590 flags=0x0
+seccion __DATA,__objc_selrefs dir=0xAFCC0 size=0x158 flags=0x5
+seccion __DATA,__objc_classrefs dir=0xAFE18 size=0x44 flags=0x0
+seccion __DATA,__objc_superrefs dir=0xAFE5C size=0x8 flags=0x0
+seccion __DATA,__objc_data dir=0xAFE64 size=0x50 flags=0x0
+seccion __DATA,__data dir=0xAFEB4 size=0xDD20 flags=0x0
+seccion __DATA,__common dir=0xBDBD4 size=0x2D4 flags=0x1
+seccion __DATA,__bss dir=0xBDEA8 size=0xFE4 flags=0x1
+inicializador __DATA,__mod_init_func dir=0xAD01C punteros=12
+inicializadores=1
+dependencia /System/Library/Frameworks/CoreFoundation.framework/CoreFoundation -> Foundation
+dependencia /System/Library/Frameworks/CoreGraphics.framework/CoreGraphics -> sin proveedor
+dependencia /System/Library/Frameworks/Foundation.framework/Foundation -> Foundation
+dependencia /System/Library/Frameworks/OpenAL.framework/OpenAL -> sin proveedor
+dependencia /System/Library/Frameworks/OpenGLES.framework/OpenGLES -> sin proveedor
+dependencia /System/Library/Frameworks/QuartzCore.framework/QuartzCore -> sin proveedor
+dependencia /System/Library/Frameworks/UIKit.framework/UIKit -> UIKit
+dependencia /usr/lib/libSystem.B.dylib -> LibSystem
+dependencia /usr/lib/libgcc_s.1.dylib -> sin proveedor
+dependencia /usr/lib/libobjc.A.dylib -> Objective-C
+dependencia /usr/lib/libstdc++.6.dylib -> sin proveedor
+imports=214 exactas=7 por-patron=207 sin-proveedor=0 definidos=3355 simbolos=16084 objc-clases=2 objc-metodos=46
+
+### Salida completa: manic2free-204.ipa
+ipa=/data/home/Develop/Emular/IOS/web/ipa-ref/manic2free-204.ipa bundle=marble3free ejecutable=Payload/marble3free.app/marble3free archivos=32 recursos=31
+arquitectura 0: cpu=0xC subtype=0x6 bits=32 etiqueta=armv6 offset=0x0 tamano=0xD8B80 [elegido]
+slice-elegido=armv6
+entrada=0x21D4
+segmento __PAGEZERO vmaddr=0x0 vmsize=0x1000 fileoff=0x0 filesize=0x0
+segmento __TEXT vmaddr=0x1000 vmsize=0xC0000 fileoff=0x0 filesize=0xC0000
+segmento __DATA vmaddr=0xC1000 vmsize=0x12000 fileoff=0xC0000 filesize=0x12000
+segmento __LINKEDIT vmaddr=0xD3000 vmsize=0x7000 fileoff=0xD2000 filesize=0x6B80
+seccion __TEXT,__text dir=0x21D4 size=0xB2380 flags=0x80000400
+seccion __TEXT,__stub_helper dir=0xB4554 size=0x8DC flags=0x80000400
+seccion __TEXT,__objc_methname dir=0xB4E30 size=0xACC flags=0x2
+seccion __TEXT,__cstring dir=0xB58FC size=0x3D0B flags=0x2
+seccion __TEXT,__objc_classname dir=0xB9607 size=0x54 flags=0x2
+seccion __TEXT,__objc_methtype dir=0xB965B size=0x102 flags=0x2
+seccion __TEXT,__const dir=0xB9760 size=0x64B8 flags=0x0
+seccion __TEXT,__gcc_except_tab dir=0xBFC18 size=0x10FC flags=0x0
+seccion __TEXT,__symbolstub1 dir=0xC0D14 size=0x2E8 flags=0x80000408
+seccion __DATA,__lazy_symbol dir=0xC1000 size=0x2E8 flags=0x7
+seccion __DATA,__program_vars dir=0xC12F0 size=0x14 flags=0x0
+seccion __DATA,__nl_symbol_ptr dir=0xC1304 size=0x170 flags=0x6
+seccion __DATA,__mod_init_func dir=0xC1474 size=0x1C flags=0x9
+seccion __DATA,__objc_classlist dir=0xC1490 size=0x8 flags=0x10000000
+seccion __DATA,__objc_protolist dir=0xC1498 size=0xC flags=0x0
+seccion __DATA,__objc_imageinfo dir=0xC14A4 size=0x8 flags=0x0
+seccion __DATA,__objc_const dir=0xC14B0 size=0x5C8 flags=0x0
+seccion __DATA,__objc_selrefs dir=0xC1A78 size=0x190 flags=0x10000005
+seccion __DATA,__objc_classrefs dir=0xC1C08 size=0x54 flags=0x10000000
+seccion __DATA,__objc_superrefs dir=0xC1C5C size=0x8 flags=0x10000000
+seccion __DATA,__objc_data dir=0xC1C64 size=0x50 flags=0x0
+seccion __DATA,__cfstring dir=0xC1CB4 size=0x490 flags=0x0
+seccion __DATA,__objc_ivar dir=0xC2144 size=0x28 flags=0x0
+seccion __DATA,__data dir=0xC2170 size=0xEC08 flags=0x0
+seccion __DATA,__const dir=0xD0D80 size=0x1750 flags=0x0
+seccion __DATA,__common dir=0xD24D0 size=0x3A4 flags=0x1
+seccion __DATA,__bss dir=0xD2880 size=0x718 flags=0x1
+inicializador __DATA,__mod_init_func dir=0xC1474 punteros=7
+inicializadores=1
+dependencia /System/Library/Frameworks/CoreFoundation.framework/CoreFoundation -> Foundation
+dependencia /System/Library/Frameworks/CoreGraphics.framework/CoreGraphics -> sin proveedor
+dependencia /System/Library/Frameworks/Foundation.framework/Foundation -> Foundation
+dependencia /System/Library/Frameworks/OpenAL.framework/OpenAL -> sin proveedor
+dependencia /System/Library/Frameworks/OpenGLES.framework/OpenGLES -> sin proveedor
+dependencia /System/Library/Frameworks/QuartzCore.framework/QuartzCore -> sin proveedor
+dependencia /System/Library/Frameworks/UIKit.framework/UIKit -> UIKit
+dependencia /usr/lib/libSystem.B.dylib -> LibSystem
+dependencia /usr/lib/libgcc_s.1.dylib -> sin proveedor
+dependencia /usr/lib/libobjc.A.dylib -> Objective-C
+dependencia /usr/lib/libstdc++.6.dylib -> sin proveedor
+imports=225 exactas=7 por-patron=212 sin-proveedor=6 definidos=4 simbolos=231 objc-clases=2 objc-metodos=52
+sin-proveedor: __ZSt9terminatev
+sin-proveedor: ___snprintf_chk
+sin-proveedor: ___strcat_chk
+sin-proveedor: ___strncat_chk
+sin-proveedor: _fabsf
+sin-proveedor: dyld_stub_binder

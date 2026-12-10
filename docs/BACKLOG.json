@@ -153,7 +153,7 @@
       "prioridad": 3,
       "dependencias": ["D3-EJECUTAR-MANIC2"],
       "criterios_aceptacion": ["trazas literales de posición/velocidad antes/después de aplicar aceleración legítima", "sin escrituras de diagnóstico como evidencia de jugabilidad", "si hay defecto HLE: corrección general con test"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "D",
       "archivos": ["cmd/ipaejecutar/*", "maquina/* (solo servicios generales)"],
       "commit_base": "da19a0a",
@@ -185,6 +185,19 @@
       "commit_base": "da19a0a",
       "evidencia": "A3: 10M pasos, 4,57 % ponderada (predicado propio), compilables 520/1992, IR para en paso 1",
       "proxima_accion": "Ampliar IR a LDR/STR con diferenciales y re-perfilar"
+    },
+    {
+      "id": "D5-ACELEROMETRO-DELEGADO",
+      "objetivo": "Corregir en general la entrega de UIAccelerometer: trazar setDelegate:/setUpdateInterval: en esta build y la identidad delegado/objeto (hoy receptor 0 en y/z a los 781130 pasos), con test general y verificación de que mm3freeipad no regresa; solo entonces reintentar la entrada real (D4)",
+      "prioridad": 3,
+      "dependencias": ["D4-ENTRADA-REAL"],
+      "criterios_aceptacion": ["traza literal de registro de delegado e intervalo", "test general del defecto (sin caso del juego) en verde", "gate ./loader ./maquina verde y arnés mm3 sin regresión observable"],
+      "estado": "EN_CURSO",
+      "responsable": "D",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "D4: ACELEVENT2@781130 delegado=0x40C5ED4, objc_msgSend y/z->0x0, pc=0 en 781217 (reproducido por crítico 2ª ronda)",
+      "proxima_accion": "Trazar el registro del delegado del acelerómetro y localizar dónde se pierde la identidad"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

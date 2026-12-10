@@ -18488,3 +18488,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./recompilador/perfil /data/home/Develop/Emular/IOS/web/ipa-ref/mm3freeipad.ipa 10000000`.
 - Salida: cherry-pick limpio; tests `ok`; perfil en destino idéntico (salvo TIEMPO 117 ms frío).
 - Estado: A3 HECHO; D4 EN CURSO (correcciones). Siguiente vía: A4/B3/C2 en curso; D4 re-presentada tras re-ejecuciones en serie.
+
+### 2026-12-10 20:11 — D4 integrada (no demostrada, re-crítica APROBAR); D5 asignada
+- Objetivo: cerrar D4 con sus 3 condiciones y abrir la corrección subyacente.
+- Hecho: re-ejecuciones en serie de D reproducidas por el crítico (BXT bit-idénticas base/acel-sin-entrega y pad/pad+toque @14M; crash completo `pasos=781217 pc=0x00000000` con receptor 0 en y/z) y lenguaje suavizado a «no demostrada» (efecto real del modo pad reconocido). Cherry-pick `a784c6c`+`c7052a9` → `main` (`8d5f83f`, `76994b7`); fila de `COMPATIBILIDAD.md` actualizada con el texto verificado. Creada D5 (identidad del delegado de `UIAccelerometer`) asignada a D.
+- Comando: `git cherry-pick a784c6c c7052a9`;
+  gates del crítico en serie sobre el arnés recompilado en `.tmp` (salidas literales en `agents/D.md`).
+- Salida: cherry-pick limpio (2 commits docs); crítico: 3 condiciones cumplidas, veredicto APROBAR.
+- Estado: HECHO. Siguiente vía: D5 traza `setDelegate:` y corrige en general; A4/B3/C2 en curso.

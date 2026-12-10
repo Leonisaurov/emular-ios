@@ -64,9 +64,17 @@ if (process.argv.includes('--selftest')) {
 
 const url = process.argv[2] || 'http://127.0.0.1:8766/';
 const rutaPng = resolve(process.argv[3] || 'captura-entrada.png');
-const targets = await (await fetch('http://127.0.0.1:9222/json/list')).json();
-const page = targets.find((t) => t.type === 'page');
-if (!page) throw new Error('No hay target de tipo page en 9222/json/list');
+// El 9222 es compartido: NO vale el primer target `page` (otro frente
+// puede tener su página primero y el attach/navegación cruzados producen
+// nulos espurios, D16). Se adjunta solo el target de NUESTRO origen; si
+// no existe ninguno, se crea uno dedicado (propio, no se roba el ajeno).
+const origen = new URL(url).origin;
+let targets = await (await fetch('http://127.0.0.1:9222/json/list')).json();
+let page = targets.find((t) => t.type === 'page' && t.url.startsWith(origen));
+if (!page) {
+  page = await (await fetch(`http://127.0.0.1:9222/json/new?${encodeURIComponent(url)}`, { method: 'PUT' })).json();
+}
+if (!page?.webSocketDebuggerUrl) throw new Error('Sin target eligible ni creable para ' + origen);
 
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 const pending = new Map();
@@ -97,7 +105,7 @@ const metricas = async () => await evaluar(`(() => {
   try { bola = m && m.bola ? JSON.parse(m.bola()) : null; } catch (e) { bola = String(e); }
   try { estado = m ? JSON.parse(m.estado()) : null; } catch (e) { estado = String(e); }
   try { entrada = m && m.entrada ? JSON.parse(m.entrada()) : null; } catch (e) { entrada = null; }
-  return { bolaTxt, bola, pixeles: estado?.pixeles ?? null, pasos: estado?.pasos ?? null, entrada };
+  return { href: window.location.href, bolaTxt, bola, pixeles: estado?.pixeles ?? null, pasos: estado?.pasos ?? null, entrada };
 })()`);
 
 await send('Page.enable');

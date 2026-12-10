@@ -670,3 +670,39 @@
     tabla (sin entrada = blanco que avanza); escala entera 1/2 sin
     suavizado; `scale` de UIScreen sigue fijo en 1 (la fuente no
     escala con perfiles @2x/@3x todavía).
+
+- Condiciones del crítico B8 (commits `7ffb6e7` fix, `dc585a8`
+  tests; este handoff va en el siguiente):
+
+  - 1) Carácter sin tabla PINTADO (`TestPintarCaracterSinTablaB8`):
+    con «ΩH», Ω no pinta ni un píxel de tinta en su celda y la `H`
+    aparece desplazada exactamente una celda de avance (12 px a
+    escala 2) respecto a pintar «H» a secas. El avance por índice de
+    runa ya era el declarado: el test lo fija, sin cambio de código
+    para este punto.
+  - 2) Borde padding/escala 2 (`TestPintarBordePaddingEscalaB8`):
+    antes del fix el test caía (rect de ancho exactamente el texto a
+    escala 2 → inicio en rx0+4 amputaba la cola). Decisión fijada:
+    **el padding cuenta en el «cabe»** cuando no es centrada —si el
+    texto a escala 2 más el padding 2·escala no cabe en el rect, se
+    baja a escala 1 y se lee entero— porque amputar es peor que ir
+    más pequeño (semántica UILabel de una línea que trunca es la
+    alternativa descartada aquí: nuestro texto se lee entero
+    siempre que quepa a escala 1). Centrada no lleva padding y no
+    cambia. Volcado B5 idéntico donde había texto (etiqueta
+    `tinta=400` sin cambios: su rect sobra para padding+escala 2).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPintarCaracterSinTablaB8|TestPintarBordePaddingEscalaB8' -v ./maquina/
+    === RUN   TestPintarCaracterSinTablaB8
+    --- PASS: TestPintarCaracterSinTablaB8 (0.00s)
+    === RUN   TestPintarBordePaddingEscalaB8
+        texto_b8_test.go:184: borde-padding: H(12,16)=#FFFFFFFF a(31,18)=#FFFFFFFF
+    --- PASS: TestPintarBordePaddingEscalaB8 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.010s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.163s
+    ok  	nucleo/loader	0.002s
+    ```

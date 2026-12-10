@@ -8,9 +8,9 @@
 //     por variable de bloque, y guarda registros+CPSR de vuelta en el
 //     marco (conservando los bits bajos del CPSR del marco). Un acceso de
 //     memoria fuera de rango para ANTES de ejecutarse: deja 1 en la
-//     palabra de estado del marco (offset 68), id de bloque -2 y el resto
-//     del estado ya aplicado (frontera precisa, como EjecutarIR). BX LR
-//     sale con id -1 y estado 0.
+//     palabra de estado del marco (offset 68), id de bloque -2 exportado
+//     en el marco (offset 72) y el resto del estado ya aplicado (frontera
+//     precisa, como EjecutarIR). BX LR sale con id -1 y estado 0.
 //
 // Subconjunto emitido (ver EmitirWASM): datos MOV/MOVW/MOVT/ADD/SUB/CMP,
 // lógicas AND/ORR/EOR/BIC/MVN, RSB/ADC/TST, memoria simple LDR/STR (con
@@ -265,10 +265,14 @@ func (em *emisor) cuerpoGuardar() []byte {
 		codigo = append(codigo, opGlobalGet, uint8(g), opI32Const, byte(31-i), opI32Shl, opI32Or)
 	}
 	codigo = append(codigo, opI32Store, 0x02, 0x00)
-	// Estado de frontera (0 = normal, 1 = fuera de rango) en el marco+68.
+	// Estado de frontera (0 = normal, 1 = fuera de rango) en el marco+68,
+	// e id de bloque final en +72 (-1 salida normal, -2 frontera).
 	codigo = append(codigo, opI32Const)
 	codigo = append(codigo, sleb(68)...)
 	codigo = append(codigo, opGlobalGet, egEstado, opI32Store, 0x02, 0x00)
+	codigo = append(codigo, opI32Const)
+	codigo = append(codigo, sleb(72)...)
+	codigo = append(codigo, opGlobalGet, egBloque, opI32Store, 0x02, 0x00)
 	return append(codigo, opEnd)
 }
 

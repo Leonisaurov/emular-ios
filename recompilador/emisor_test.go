@@ -199,7 +199,7 @@ func TestEmitirWASMNodeBloques(t *testing.T) {
 // correrMemoriaA32 ejecuta un programa A32 de memoria por EjecutarIR (con
 // memoria clonada) y por el módulo WASM en Node, comparando registros,
 // CPSR, las palabras pedidas y la palabra de estado (68).
-func correrMemoriaA32(t *testing.T, nombre string, programa []uint32, inicial *core.Registros, datos map[uint32]uint32, addrs []uint32, estadoEsperado uint32) {
+func correrMemoriaA32(t *testing.T, nombre string, programa []uint32, inicial *core.Registros, datos map[uint32]uint32, addrs []uint32, estadoEsperado uint32) marcoSalida {
 	t.Helper()
 	crear := func() *core.MemoriaPlana {
 		mem := core.NuevaMemoriaPlana(0x400, nil)
@@ -222,16 +222,24 @@ func correrMemoriaA32(t *testing.T, nombre string, programa []uint32, inicial *c
 	}
 	regEsperado := *inicial
 	EjecutarIR(&regEsperado, memIR, bloques, ClaveBloque{Dir: 0}, 100000)
-	wasm := ejecutarWASMNode(t, modulo, inicial, append(append([]uint32{}, addrs...), 68), datos)
+	wasm := ejecutarWASMNode(t, modulo, inicial, append(append([]uint32{}, addrs...), 68, 72), datos)
 	compararMarco(t, nombre, wasm, marcoJSON{Regs: regEsperado.R, CPSR: regEsperado.CPSR}, inicial)
 	for _, dir := range addrs {
 		if got, want := wasm.Mem[fmt.Sprint(dir)], memIR.Leer32(dir); got != want {
 			t.Fatalf("%s: mem[0x%X] WASM=0x%08X esperado=0x%08X", nombre, dir, got, want)
 		}
+		// Centinelas: toda dirección presetada (datos) debe quedar intacta
+		// en la ruta WASM (las escrituras van a direcciones no presetadas).
+		if preset, esSentinela := datos[dir]; esSentinela {
+			if got := wasm.Mem[fmt.Sprint(dir)]; got != preset {
+				t.Fatalf("%s: centinela mem[0x%X] tocada en WASM: 0x%08X, preset 0x%08X", nombre, dir, got, preset)
+			}
+		}
 	}
 	if got := wasm.Mem["68"]; got != estadoEsperado {
 		t.Fatalf("%s: estado en marco = %d, esperado %d", nombre, got, estadoEsperado)
 	}
+	return wasm
 }
 
 // TestEmitirWASMMemoria cubre los diferenciales de memoria exigidos en A15:
@@ -242,36 +250,69 @@ func TestEmitirWASMMemoria(t *testing.T) {
 		t.Skipf("node no disponible para el harness WASM del emisor: %v", err)
 	}
 	t.Run("LDR con writeback", func(t *testing.T) {
-		// ldr r0,[r1,#4]! ; bx lr
+		// ldr r0,[r1,#4]! ; bx lr (centinelas en 0x100 y 0x108 intactas)
 		correrMemoriaA32(t, "LDR writeback",
 			[]uint32{0xE5B10004, 0xE12FFF1E},
 			&core.Registros{R: [16]uint32{1: 0x100, 14: 0x1000}},
-			map[uint32]uint32{0x104: 0xCAFEBABE},
-			[]uint32{0x104}, 0)
+			map[uint32]uint32{0x100: 0x11111111, 0x104: 0xCAFEBABE, 0x108: 0x22222222},
+			[]uint32{0x104, 0x100, 0x108}, 0)
 	})
 	t.Run("STR base igual a destino", func(t *testing.T) {
-		// str r0,[r0,#4] ; bx lr  (Rn == Rd == r0)
+		// str r0,[r0,#4] ; bx lr  (Rn == Rd == r0; centinelas 0x100/0x108)
 		correrMemoriaA32(t, "STR base=destino",
 			[]uint32{0xE5810004, 0xE12FFF1E},
 			&core.Registros{R: [16]uint32{0: 0x100, 14: 0x1000}},
-			nil,
-			[]uint32{0x104}, 0)
+			map[uint32]uint32{0x100: 0xDEAD0001, 0x108: 0x22222222},
+			[]uint32{0x104, 0x100, 0x108}, 0)
 	})
 	t.Run("offset por registro desplazado", func(t *testing.T) {
-		// ldr r0,[r1,r2,lsl#2] ; bx lr  (r1=0x100, r2=4 -> [0x110])
+		// ldr r0,[r1,r2,lsl#2] ; bx lr  (r1=0x100, r2=4 -> [0x110]; centinelas)
 		correrMemoriaA32(t, "LDR offset registro",
 			[]uint32{0xE7910102, 0xE12FFF1E},
 			&core.Registros{R: [16]uint32{1: 0x100, 2: 4, 14: 0x1000}},
-			map[uint32]uint32{0x110: 0x0BADF00D},
-			[]uint32{0x110}, 0)
+			map[uint32]uint32{0x100: 0x11111111, 0x108: 0x22222222, 0x110: 0x0BADF00D},
+			[]uint32{0x110, 0x100, 0x108}, 0)
 	})
 	t.Run("fuera de rango para antes", func(t *testing.T) {
 		// ldr r0,[r1,#4] con r1=0x20000: fuera de la memoria del módulo (1 pág.)
-		correrMemoriaA32(t, "fuera de rango",
+		wasm := correrMemoriaA32(t, "fuera de rango",
 			[]uint32{0xE5910004, 0xE12FFF1E},
 			&core.Registros{R: [16]uint32{0: 0xDEAD, 1: 0x20000, 14: 0x1000}},
 			map[uint32]uint32{0x100: 0xCAFEBABE},
 			[]uint32{0x100}, 1)
+		if got := wasm.Mem["72"]; got != 0xFFFFFFFE {
+			t.Fatalf("fuera de rango: id en marco = 0x%08X, esperado 0xFFFFFFFE (-2)", got)
+		}
+		if wasm.Regs[0] != 0xDEAD {
+			t.Fatalf("fuera de rango: r0=0x%X tocado antes de la frontera", wasm.Regs[0])
+		}
+	})
+	t.Run("previo aplicado y luego fuera de rango", func(t *testing.T) {
+		// movs r0,#7 ; ldr r0,[r1,#4] ; bx lr  (r1 fuera de rango)
+		// Contrato: lo anterior del bloque queda aplicado en ambas rutas
+		// (r0=7), el destino de la carga queda intacto (sigue siendo 7) y
+		// la parada es antes del acceso (estado=1, id=-2 exportado).
+		wasm := correrMemoriaA32(t, "previo+OOR",
+			[]uint32{0xE3B00007, 0xE5910004, 0xE12FFF1E},
+			&core.Registros{R: [16]uint32{1: 0x20000, 14: 0x1000}},
+			map[uint32]uint32{0x100: 0xCAFEBABE},
+			[]uint32{0x100}, 1)
+		if wasm.Regs[0] != 7 {
+			t.Fatalf("previo+OOR: r0=0x%X, esperado 7 (MOVS previo aplicado, LDR no ejecutado)", wasm.Regs[0])
+		}
+		if got := wasm.Mem["72"]; got != 0xFFFFFFFE {
+			t.Fatalf("previo+OOR: id en marco = 0x%08X, esperado 0xFFFFFFFE (-2)", got)
+		}
+	})
+	t.Run("salida normal deja id -1 y estado 0", func(t *testing.T) {
+		wasm := correrMemoriaA32(t, "salida normal",
+			[]uint32{0xE3A00007, 0xE12FFF1E},
+			&core.Registros{R: [16]uint32{14: 0x1000}},
+			map[uint32]uint32{0x100: 0xCAFEBABE},
+			[]uint32{0x100}, 0)
+		if got := wasm.Mem["72"]; got != 0xFFFFFFFF {
+			t.Fatalf("salida normal: id en marco = 0x%08X, esperado 0xFFFFFFFF (-1)", got)
+		}
 	})
 }
 
@@ -371,6 +412,43 @@ func TestEmitirFueraDeSubconjunto(t *testing.T) {
 		if _, err := EmitirWASM(bloques, ClaveBloque{Dir: 0}); err == nil {
 			t.Fatalf("%s: EmitirWASM debió errorar fuera del subconjunto", caso.nombre)
 		}
+	}
+}
+
+// TestEmitirWASMShifterCarryEscribeC discrimina el carry del shifter en
+// una lógica-S: tras un CMP que deja C=0 (y V=1), un MOVS con LSL#2 cuyo
+// bit 30 sale como carry debe poner C=1 conservando V. Un mutante que no
+// toque C en las lógicas dejaría C=0 y fallaría este CPSR exacto.
+func TestEmitirWASMShifterCarryEscribeC(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skipf("node no disponible para el harness WASM del emisor: %v", err)
+	}
+	programa := []uint32{
+		0xE1520001, // cmp r2,r1 (0x40000001 - 0x80000000 -> N=1, C=0, V=1)
+		0xE1B00102, // movs r0,r2,lsl#2 (r0=4, C=bit30=1, V intacta)
+		0xE12FFF1E, // bx lr
+	}
+	memoria := core.NuevaMemoriaPlana(0x100, nil)
+	for i, p := range programa {
+		memoria.Escribir32(uint32(i)*4, p)
+	}
+	bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0}, 4096)
+	if err != nil {
+		t.Fatalf("DescubrirBloques: %v", err)
+	}
+	inicial := &core.Registros{R: [16]uint32{1: 0x80000000, 2: 0x40000001, 14: 0x1000}}
+	modulo, err := EmitirWASM(bloques, ClaveBloque{Dir: 0})
+	if err != nil {
+		t.Fatalf("EmitirWASM: %v", err)
+	}
+	wasm := ejecutarWASMNode(t, modulo, inicial, nil, nil)
+	esperado := ejecutarIRReferencia(t, bloques, ClaveBloque{Dir: 0}, inicial)
+	compararMarco(t, "shifter C=1", wasm, esperado, inicial)
+	if wasm.CPSR != cpu.FlagC|cpu.FlagV {
+		t.Fatalf("CPSR WASM=0x%08X, esperado C|V (el MOVS sí escribe C desde el shifter)", wasm.CPSR)
+	}
+	if wasm.Regs[0] != 4 {
+		t.Fatalf("r0=0x%X, esperado 4", wasm.Regs[0])
 	}
 }
 

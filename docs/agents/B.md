@@ -787,3 +787,56 @@
   - Sin regresión: volcados B5/B8/B9 idénticos donde aplica (suite
     completa verde lo prueba: mismos píxeles clave en los tests de
     pintado previos; las entradas previas de la tabla no cambian).
+
+- Entrega B11 (2026-12-10, misma rama, sin push; commits `b35b839`
+  modelo+pintor, `9e1d51c` tests — este handoff va en el siguiente):
+
+  - Modelo: `VistaUI.NumeroLineas` + `setNumberOfLines:`/
+    `numberOfLines` en el HLE (`maquina/dyld.go`): defecto 1 (las
+    vistas creadas nacen en 1), `setNumberOfLines:0` de UIKit se
+    guarda como ilimitado (-1) y el getter lo devuelve como 0.
+    El contrato `VistaPlana.NumeroLineas` lo expone tal cual
+    (0 = sin declarar → el pintor lo trata como 1).
+  - Pintado multilínea (`maquina/vistas2d.go`): segmentos por `\n`
+    siempre respetados; en modo multilínea (>1 o ilimitado) ajuste
+    por palabras al ancho interior (padding incluido en el «cabe»
+    de B8-condiciones también por línea: la escala 2 se elige si la
+    palabra más ancha cabe con padding). Palabra más larga que la
+    línea: va sola y se recorta por la derecha, sin desbordar.
+    Interlineado declarado en constante `interlineado2D = 1`
+    (unidades de glifo): alto de línea = (7+1)·escala, bloque
+    centrado en vertical y recorte por píxel al rect (las líneas
+    que no caben quedan recortadas fuera). Con numberOfLines
+    efectivo 1 el camino es el de B8/B10 byte a byte (el volcado
+    previo no cambia: suite completa verde lo prueba).
+  - Tests (`maquina/multiline_b11_test.go`): wrap con segunda línea
+    donde toca según el ancho, `\n` explícito (incluida línea vacía
+    intermedia), palabra larga recortada sin tinta fuera del rect,
+    altura insuficiente con recorte vertical, y dispatch
+    setter/getter sobre la etiqueta real del Contador. Volcado:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPintarWrapB11|TestPintarSaltoExplicitoB11|TestPintarPalabraLargaRecorteB11|TestPintarAlturaInsuficienteB11|TestNumberOfLinesDispatchB11' -v ./maquina/
+    === RUN   TestPintarWrapB11
+        multiline_b11_test.go:54: wrap: H(14,15)=#FFFFFFFF M(14,31)=#FFFFFFFF u(26,35)=#FFFFFFFF o(64,35)=#FFFFFFFF hueco(14,29)=#20522BFF
+    --- PASS: TestPintarWrapB11 (0.00s)
+    === RUN   TestPintarSaltoExplicitoB11
+        multiline_b11_test.go:73: salto-explicito: M(14,31)=#FFFFFFFF M3(14,49)=#FFFFFFFF
+    --- PASS: TestPintarSaltoExplicitoB11 (0.00s)
+    === RUN   TestPintarPalabraLargaRecorteB11
+        multiline_b11_test.go:93: palabra-larga: S(13,16)=#FFFFFFFF
+    --- PASS: TestPintarPalabraLargaRecorteB11 (0.00s)
+    === RUN   TestPintarAlturaInsuficienteB11
+        multiline_b11_test.go:115: altura-insuficiente: H(12,10)=#FFFFFFFF M(12,18)=#FFFFFFFF
+    --- PASS: TestPintarAlturaInsuficienteB11 (0.00s)
+    === RUN   TestNumberOfLinesDispatchB11
+    --- PASS: TestNumberOfLinesDispatchB11 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.025s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.136s
+    ok  	nucleo/loader	0.002s
+    ```
+  - Limitación declarada: en modo multilínea los espacios repetidos
+    se colapsan a uno (`strings.Fields` para el wrap); el modo
+    1-línea conserva el texto tal cual carácter a carácter.

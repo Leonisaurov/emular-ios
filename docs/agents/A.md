@@ -148,3 +148,15 @@
     bloques calientes lo justifica, ampliar la IR (LDR/STR y formas de
     memoria) antes de plantear el backend WASM sobre la IR. El backend
     WASM **no** está justificado por el perfil actual.
+  - Salvedad registrada (corrección documental previa a integrar A2,
+    crítica modo B 2ª ronda): `recompilador/DISENO-A1.md` §1 y §6 ya no
+    dicen «a reverificar en A2»; queda escrito que los datos heredados
+    (4 % ponderado / racha 0,04 / híbrido 0-de-360 a 1,25M pasos/s) quedan
+    NO reverificados en condiciones equivalentes, y que el 4,32 % medido
+    es sobre la ventana reproducible de 417 pasos de arranque, con
+    predicado propio (bloque IR totalmente soportado) y universo acotado
+    por los topes del instrumento (maxBloques=0 en descubrimiento
+    principal, 64 llamadas extra). La condición 2 del crítico
+    (diferencial NoSoportada mid-IT y cotas en la API pública) es previa
+    a enchufar, no a esta integración; queda anotada para la fase de
+    conexión.

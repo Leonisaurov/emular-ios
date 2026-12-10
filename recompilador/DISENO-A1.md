@@ -5,7 +5,7 @@
 > referencia y la ruta por defecto (D5). Nada de este diseño se enchufa al
 > motor sin benchmark que lo justifique (ver `docs/BENCH-D5.md`).
 
-## 1. Problema heredado (a reverificar en A2)
+## 1. Problema heredado (estado tras A2)
 
 Datos previos (`docs/RECOMPILACION-D5.md` §Límite): el traductor existente
 (`wasm.go`) cubre ~4 % ponderado del IPA real, con racha media 0,04
@@ -13,6 +13,13 @@ instrucciones recompilables consecutivas, y admite como máximo un bucle hacia
 atrás y una rama hacia adelante por rutina. No hay fragmentos calientes
 contiguos que recompilar con ese modelo: hace falta descubrir **bloques
 básicos** por el flujo de control real, no rutinas lineales.
+
+Estado tras A2 (`recompilador/perfil`): esos datos heredados (4 % ponderado /
+racha 0,04 / híbrido 0-de-360 a 1,25M pasos/s) quedan **NO reverificados en
+condiciones equivalentes**; el 4,32 % medido es sobre la ventana reproducible
+de 417 pasos de arranque, con predicado propio (bloque IR totalmente
+soportado) y universo acotado por los topes del instrumento
+(maxBloques=0 en descubrimiento principal, 64 llamadas extra).
 
 ## 2. Alternativas evaluadas (criterio medible)
 
@@ -146,8 +153,16 @@ Soportado en ejecución: MOV, ADD, SUB, CMP (inmediato, registro y registro
 desplazado, con banderas), B/BL directos, BLX inmediato, BX LR, SVC como
 frontera. Todo lo demás: `IROpNoSoportada` (descubierto, no ejecutado).
 
-Siguiente acción concreta — **A2**: perfil de bloques calientes reproducible
-sobre el IPA real (contadores por clave de bloque) para reverificar cobertura
-ponderada ~4 % / racha 0,04 / híbrido 0-360 con el descubrimiento nuevo, y
-medir pasos/s del prototipo frente al intérprete en igualdad de condiciones
-(misma máquina recién creada por ruta fuera del bucle medido).
+Estado tras A2: el perfil reproducible sobre el IPA real ya existe
+(`recompilador/perfil`), pero los datos heredados (4 % ponderado / racha
+0,04 / híbrido 0-de-360 a 1,25M pasos/s) quedan **NO reverificados en
+condiciones equivalentes**; el 4,32 % medido es sobre la ventana
+reproducible de 417 pasos de arranque, con predicado propio (bloque IR
+totalmente soportado) y universo acotado por los topes del instrumento
+(maxBloques=0 en descubrimiento principal, 64 llamadas extra).
+
+Siguiente acción concreta: abrir una ventana de traza de gameplay
+reproducible (entrega de entrada al motor o ventana de muestreo sobre el
+arnés largo existente) y, solo si esa ponderada con bloques calientes lo
+justifica, ampliar la IR (memoria) antes de plantear el backend WASM sobre
+la IR y de medir pasos/s frente al intérprete en igualdad de condiciones.

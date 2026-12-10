@@ -18462,3 +18462,11 @@
 - Salida: gates verdes en todos los pasos; CDP `trama 567405AB997D13CF`, `ok:true`;
   `grep -c 'func TestNSUserDefaultsNSStringSintetico' maquina/maquina_test.go` → `1`.
 - Estado: HECHO. Siguiente vía: entregas A2 (perfil IPA), B2, C2 (WebGL2) y D3 (segundo IPA) en curso; cada una con crítica antes de integrar.
+
+### 2026-12-10 20:04 — A2 y D3 integradas (perfil honesto; segundo IPA renderiza)
+- Objetivo: integrar A2 (instrumento de cobertura) y D3 (manic2free) con sus condiciones de crítica.
+- Hecho: A2 corregida (`DISENO-A1.md` sin promesa de reverificación: heredados **no** reverificados; 4,32 % solo ventana de 417 pasos) e integrada (`002ccc6`..`4b4b93c`); crítico reprodujo el perfil 2× idéntico (417 pasos, 124 bloques, 27 compilables) y cerró las condiciones SVC-última-IT/cotas. D3 integrada (`72463bf`, solo docs): manic2free **Cargable·Inicializa·Renderiza·Interactiva parcial** (214/214; trama canónica `0x7463702723C1DAB5` reproducida por el crítico; toque cambia trama 25559→25564 sin demostrar bola). Aplicadas las condiciones en `COMPATIBILIDAD.md`: sin citar `Accel:---` como evidencia de toque y con la salvedad de la bienvenida pre-sembrada (`IOS_WELCOME`). Creadas A3 (ventana larga reproducible + re-perfil) y D4 (sonda de posición/entrada real), asignadas a A y D.
+- Comando: `git cherry-pick 2a7e75c`; `git cherry-pick ec51ae8 7981bb3 8ad4b74 b4d181b ee95216`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu ./loader ./maquina`.
+- Salida: cherry-picks limpios; `ok` en recompilador/cpu/loader/maquina.
+- Estado: HECHO. Siguiente vía: A3/D4 en curso junto a B2 y C2; backend WASM sigue **no justificado** por el perfil (sin ventana de gameplay representativa).

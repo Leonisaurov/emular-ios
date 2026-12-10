@@ -569,7 +569,7 @@
       "prioridad": 3,
       "dependencias": ["D11-HORIZONTE-LARGO"],
       "criterios_aceptacion": ["script CDP serializado con eventos de puntero/teclado sobre la UI real y captura grande legible", "loc/métricas del debugger muestran salida del spawn atribuible a la entrada enviada", "trama canónica y gates existentes intactos"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "D",
       "archivos": ["scripts/cdp-*.mjs (nuevo o extensión)", "web/ (solo si falta superficie de entrada; coordinar)"],
       "commit_base": "da19a0a",
@@ -601,6 +601,19 @@
       "commit_base": "da19a0a",
       "evidencia": "A12/A13: IR completa salvo familia VFP (137 instr., 0,12% visitas < umbral 5% §7); backend WASM es el siguiente paso H3",
       "proxima_accion": "Emisor WASM mínimo + diferencial ejecutable en Node"
+    },
+    {
+      "id": "D13-DOSIS-LARGA",
+      "objetivo": "Dosis larga sin ráfaga sobre la UI web (esperas entre eventos para evitar coalescencia) hasta acumular ~4s de dispositivo equivalente, midiendo loc/pasos por tramo; salida del spawn atribuible a la entrada o bloqueo clasificado con la dosis realmente entregada",
+      "prioridad": 3,
+      "dependencias": ["D12-ENTRADA-UI-WEB"],
+      "criterios_aceptacion": ["secuencia con esperas entre eventos y pasos/loc por tramo literales (sin interferencia: guarda interferido=false)", "captura legible de la escena tras la dosis", "sin tocar estado del emulador por dentro"],
+      "estado": "EN_CURSO",
+      "responsable": "D",
+      "archivos": ["scripts/cdp-entrada-check.mjs", "docs/agents/D.md"],
+      "commit_base": "da19a0a",
+      "evidencia": "D12: UI entrega (variable ~15× por carga/coalescencia) pero bola no sale en ventana corta; D10 necesitó ~4s de dispositivo (58-62M pasos a 50ms)",
+      "proxima_accion": "Arrastre sostenido sin ráfaga hasta ~4s de dispositivo con checkpoints"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

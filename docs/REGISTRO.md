@@ -18593,6 +18593,14 @@
 - Salida: cherry-pick limpio; verificación del crítico con reproducción @100M y grep 0/0.
 - Estado: HECHO. Siguiente vía: A12/B11/C8/D12 en curso.
 
+### 2026-12-10 21:04 — D12 integrada (entrada UI despachada, sin movimiento); D13 asignada
+- Objetivo: integrar D12 (script CDP de entrada + docs) con las condiciones textuales del crítico aplicadas.
+- Hecho: cherry-pick `915a4af`+`2f93d60`+`8eb980b` → `main` (`78322ce`, `53b248f`, `da7ecbc`) con conflicto de append en `agents/D.md` resuelto conservando la sección D12 sobre la de D11 (el fix de dosis variable y comentario 20 s llegó en el tercer commit, auto-mergeado); gate verde tras la resolución. La corrida limpia del crítico confirmó la conclusión (UI entrega, +44M pasos, loc idéntica, sin interferencia) y la varianza de dosis (~15×). Creada D13 (dosis larga sin ráfaga) asignada a D.
+- Comando: `git cherry-pick 915a4af 2f93d60 8eb980b` (resolución manual del conflicto de append);
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`.
+- Salida: cherry-picks con conflicto resuelto; tests `ok`.
+- Estado: HECHO. Siguiente vía: A14/B11/C8/D13 en curso.
+
 ### 2026-12-10 20:50 — A11 integrada inerte (BLX-reg/MUL, salvedad pre-enchufe en DISENO §6)
 - Objetivo: integrar A11 tras crítica APROBAR (condiciones solo para el enchufe futuro).
 - Hecho: cherry-pick `7c188b9`..`2981859` → `main` (`3e99fb0`..`2318a30`); gate verde en destino y perfil re-ejecutado idéntico (91,68 %, 1948 compilables, 145 no soportadas: vfp=123, vfp-pila=14, tbb=4, tbh=2, ldrd/coproc=1). WASM reconstruido con trama intacta. Quedan como pre-enchufe (DISENO §6): sincronizar la contabilidad BLX del intérprete o evitar BLX-reg→SVC, y el diferencial Rm=15 (pasa a A12). Creada A12 (TBB/TBH/LDRD/coproc + BLX Rm=15) asignada a A.

@@ -1750,8 +1750,11 @@ Veredicto: **entrada humana verificable despachada, bola sin movimiento**
 (en ninguna corrida válida sale del spawn). Bloqueo clasificado: el
 tiempo de dispositivo que la UI entrega por evento (reloj por cuadros,
 dispatcher serializado) no basta para el cuenco del spawn —el mismo
-bloqueo de D9 en el arnés—, agravado por la coalescencia de eventos del
-navegador bajo ráfagas. Sin tocar estado del emulador: solo eventos CDP
+bloqueo de D9 en el arnés—. La magnitud entregada por dosis es
+**variable** según la carga/coalescencia del navegador compartido (la
+crítica obtuvo +44,0M pasos a igual dosis larga con `interferido=false`
+frente a +2,88M en mi corrida 4: varianza ~15×; el lote fijo por cuadro
+no quedó verificado). Sin tocar estado del emulador: solo eventos CDP
 `Input.dispatchMouseEvent` sobre el canvas y el botón de giro, como un
 humano. Script nuevo en esta rama: `scripts/cdp-entrada-check.mjs`
 (mide `met-bola`/`motor.bola()` antes/después, detecta interferencia del
@@ -1783,17 +1786,23 @@ navegan pestañas): la entrada es puntero/giro, como en el uso humano.
 - Corrida 3: mismo secuestro (pasos retroceden 19.0M→1.08M al recargar
   otro frente la página): descartada, no es movimiento de la bola.
 - Corrida 4 (limpia, dosis larga 1200+600 moves + giro 20s):
-  `interferido=false`, `movio=false`; pasos 18000416→20880368 (solo
-  +2.88M: el navegador coalesce los `mouseMoved` más rápido de lo que el
-  hilo principal ejecuta lotes), loc idéntica `(-8.276,-8.658,13.344)`.
-  Captura: `/data/home/Develop/.tmp/cdp-entrada-captura4.png`.
+  `interferido=false`, `movio=false`; pasos 18000416→20880368 (+2.88M en
+  esta corrida), loc idéntica `(-8.276,-8.658,13.344)`. Captura:
+  `/data/home/Develop/.tmp/cdp-entrada-captura4.png`. La crítica repitió
+  la misma dosis larga obteniendo **+44,0M pasos** con `interferido=false`
+  y la misma loc idéntica: la magnitud entregada es variable por
+  carga/coalescencia (varianza ~15× entre corridas iguales) y el lote
+  fijo por cuadro no quedó verificado — no se afirma una cifra estable
+  de cuadros/segundos.
 
 Es decir: la UI **sí** entrega la entrada al motor (los pasos avanzan por
-los lotes del handler y `entrada.toquesUIKit=true`), pero en el régimen
-web (20ms/cuadro) la dosis despachable antes de la coalescencia no da el
-tiempo de dispositivo que en D10 hizo falta para salir del cuenco
-(58–62M pasos a 50ms ≈ 4s de dispositivo; aquí 23.3M pasos válidos ≈
-33 cuadros ≈ 0.66s en la corrida 1). No se tocó `web/` (la superficie de
+los lotes del handler y `entrada.toquesUIKit=true` en todas las corridas
+válidas, incluida la limpia del crítico), pero en el régimen web
+(20ms/cuadro) la dosis de dispositivo entregada en esta ventana —variable
+según carga/coalescencia, no una estimación fija— no saca la bola del
+cuenco, igual que en D9/D10 sin reloj por ms. Conclusión cualitativa
+intacta y confirmada por la corrida limpia del crítico: la UI entrega, la
+bola no sale del spawn en esta ventana. No se tocó `web/` (la superficie de
 entrada existe: arrastre + giro; no falta nada que proponer).
 
 ### No regresión
@@ -1808,12 +1817,15 @@ el check canónico (navega y recarga él mismo al empezar).
 mm3freeipad Interactúa: «acelerómetro al delegado registrado ✓ (D6);
 salida del spawn ✓ solo con `IOS_RELOJ_MS=50` en arnés (D10, 58M pasos);
 entrada humana web despachada y medida ✓ pero sin movimiento (D12):
-bloqueo por dosis/tiempo de dispositivo y coalescencia de eventos;
+bloqueo por dosis/tiempo de dispositivo entregado (variable por
+carga/coalescencia del navegador; la UI entrega, la bola no sale del
+spawn en esta ventana);
 siguiente vía: arrastre humano sostenido con esperas entre eventos
 (sin ráfaga) hasta ≈4s de dispositivo, o exponer el reloj por ms en la
 UI web». Puerta 1 sigue sin alcanzarse (D11). Gate:
 `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
-→ `ok nucleo/loader 0.002s` / `ok nucleo/maquina 0.035s` (2026-12-10). Sin
+→ `ok nucleo/loader 0.002s` / `ok nucleo/maquina 0.195s` (2026-12-10,
+re-ejecución tras el retoque de la crítica). Sin
 cambios en `web/` ni en el motor (solo `scripts/` + este handoff).
 por no tocar el HLE en esta tarea.
 

@@ -104,7 +104,7 @@ for (let i = 1; i <= 1200; i++) {
 eventos.push('mouseMoved x1200 hacia el borde derecho (botón pulsado)');
 await raton('mouseReleased', rectCanvas.x + rectCanvas.w * 0.97, ay);
 eventos.push('mouseReleased canvas');
-// 2) Botón de giro a la derecha mantenido 6 s (intervalo de la UI:
+// 2) Botón de giro a la derecha mantenido 20 s (intervalo de la UI:
 //    inclinar + ejecutar cada 100 ms mientras dura la pulsación).
 if (rectGiro) {
   await raton('mousePressed', rectGiro.x, rectGiro.y);

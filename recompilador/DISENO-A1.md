@@ -189,9 +189,10 @@ Esa es la propiedad que hace seguro intercalar prototipo e intérprete.
 
 ## 6. Subconjunto IR v3 y siguiente paso
 
-Soportado en ejecución (A7): MOV, ADD, SUB, CMP, AND, ORR, EOR, BIC, MVN,
-MOVW, MOVT (inmediato, registro y registro desplazado, con banderas salvo
-MOVW/MOVT que el intérprete no toca), B/BL directos,
+Soportado en ejecución (A9): MOV, ADD, SUB, CMP, AND, ORR, EOR, BIC, MVN,
+MOVW, MOVT, RSB, ADC, TST (inmediato, registro y registro desplazado, con
+banderas salvo MOVW/MOVT que el intérprete no toca; ADC suma el carry de
+entrada y TST nunca escribe destino, como el intérprete), B/BL directos,
 BLX inmediato, BX LR, SVC como frontera, LDR/STR de un registro
 (palabra/byte/media, con signo en cargas, offset inmediato ±, writeback,
 post-indexado y offset por registro), LDM/STM/PUSH/POP (todos los modos,
@@ -215,11 +216,19 @@ ponderada 73,81 % (visitas 7381486; +568 sobre A6), bloques compilables
 caliente 27 en 5 bloques (sin cambio: MOVW no está en la cadena de
 arranque). Sin afirmar velocidad.
 
-Siguiente acción concreta: RSB/TST/ADC (113 entre los tres, misma familia
-de datos) con diferenciales; la decisión VFP queda C con métrica (§7:
-0,12 % de visitas frente al umbral del 5 %). Solo tras eso plantear el
-backend WASM sobre la IR y medir pasos/s frente al intérprete en igualdad
-de condiciones.
+Estado tras A9 (RSB/TST/ADC en la IR; misma ventana/predicado):
+ponderada 87,57 % (visitas 8757377), bloques compilables 1787/1992, no
+soportadas 314 (vfp 123, ldr 93, blx 46, extender 18, vfp-pila 14…),
+pasosIR caliente 27 en 5 bloques (sin cambio: la cadena de arranque para
+en el mismo sitio). La decisión VFP sigue C con métrica (§7: 0,12 % de
+visitas frente al umbral del 5 %, invariante en A9).
+
+Siguiente acción concreta: LDR a PC (93 no soportadas, la mayoría por
+`escribirPC`) con interworking por el bit 0 como LDM-PC, y extender
+(18, trivial); la decisión VFP se reabre solo con una ventana de gameplay
+del frente D que supere el 5 %. Solo tras eso plantear el backend WASM
+sobre la IR y medir pasos/s frente al intérprete en igualdad de
+condiciones.
 
 ## 7. Decisión pendiente: banco VFP en la frontera IR (sin implementar)
 

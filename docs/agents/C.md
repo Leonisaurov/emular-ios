@@ -354,10 +354,64 @@ Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
    correcciones: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
    → `ok  nucleo/maquina 0.056s` (build js del arnés también verde).
 
+## Entrega C4 — Gancho activo: fondos de B en el presentador
+
+Andamiaje (commit `53e8ca4`, a descartar al integrar igual que
+`371ed01`): `vistas2d.go` y el `vistas.go` actual de `main` (ref.
+`96f3670`, B5) traídos verbatim para compilar en esta rama, más el
+campo `Subvistas` en la `VistaUI` de andamiaje. No se ha tocado
+`vistas2d.go` (reserva de B) ni `dyld.go`/`web/*`.
+
+Cableado (commit `7e0cb14`): `init()` asigna el pintor por defecto
+(`PintarJerarquiaEn(datos, e.Ancho, e.Alto, j)`, fondos sin glifos de
+B) y `presentarDatos` lo invoca **antes** de copiar `datos` a
+`UltimoFramebuffer`, así lo presentado ya lleva los fondos. El hash
+del juego se calcula antes del gancho en la ruta pendiente
+(`SincronizarTrama` mide y luego presenta): las vistas componen tras
+la presentación, no son parte del hash —documentado en
+`gl_presentar_vistas.go`—.
+
+1. **No-op estricto sin jerarquía (ruta IPA).** Con pintor activo,
+   `consumirInstantaneaVistas` devuelve false sin construir snapshot
+   ni tocar `datos` cuando no hay vistas ni botones modelados.
+   `TestPresentarSinJerarquiaNoOpEstricto`: framebuffer y
+   `UltimoFramebuffer` byte a byte idénticos tras presentar. Por
+   construcción la trama del juego no cambia; el orquestador la
+   re-verifica con cdp-web-check al integrar (misma
+   `567405AB997D13CF` exigida; no lo he ejecutado yo).
+2. **Coste por cuadro.** La guarda nil ya no ahorra en producto (el
+   pintor viene asignado por `init`), pero la segunda guarda
+   (jerarquía vacía) sí: medido con
+   `TestCosteInstantaneaVistasVaciaLog` (solo log):
+   `InstantaneaVistas vacia: 58 ns/op (20000 ops)` y
+   `consumirInstantaneaVistas sin jerarquia (pintor activo): 1 ns/op (20000 ops)`
+   —es decir, en la ruta vacía no se construye snapshot y el coste es
+   el de dos `len()`. Con jerarquía, el coste es construir+ordenar la
+   instantánea una vez por cuadro presentado (declarado en el código;
+   cachear por generación queda para B6 si molesta).
+3. **Jerarquía propia visible a píxeles.** Nativo:
+   `TestPresentarPintaFondosVistas` (padre `UIView` 5 e hijo
+   `UILabel` 7 con los colores `ColorVista2D` de B, juego intacto
+   fuera de los rects). En navegador (arnés `c2escena`, CDP
+   serializado en 8769, server parado al acabar; errores `[]`):
+
+```
+"vistas2d":{"fueraIntacto":true,"hijo":[190,250,175,255],"hijoEsperado":[190,250,175,255],"padre":[124,138,189,255],"padreEsperado":[124,138,189,255],"pintaHijo":true,"pintaPadre":true,"sinGlifosTodavia":true}
+```
+
+   (padre `UIView` ob. 41 en (20,20) e hijo `UILabel` ob. 42 en
+   (40,35) de `UltimoFramebuffer`, píxeles exactos a `ColorVista2D`;
+   fuera de los rects, trama intacta). Sin glifos todavía: solo
+   fondos, como anuncia B5.
+
+Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
+→ `ok  nucleo/maquina 0.054s`; build js del arnés verde (exit 0).
+Hash software de la escena C2 intacto (`D9B13E1A3B345D1A` en la misma
+corrida).
+
 ## Siguiente acción
 
-C4: medición en GPU real (o declararla bloqueada si el entorno no la
-ofrece) con el lote ya puesto, y —coordinado con B/D— que B4 pinte
-`vistas2d.go` asignando `pintarVistas2D` y que el producto seleccione
-backend sin cambiar el defecto software. Al integrar C3 en `main`,
-descartar el andamiaje `371ed01` (su contenido ya existe vía B1/B3).
+B6/C: blitter de glifos sobre el atlas ya subido (lado C: `gl.go`/
+`gl_texturas.go`) para que texto/título dejen de ser solo fondo, y
+medición en GPU real del lote. Al integrar C4 en `main`, descartar los
+andamiajes `371ed01` y `53e8ca4` (B1/B3/B5 ya están allí completos).

@@ -18515,6 +18515,16 @@
 - Salida: cherry-pick limpio; tests `ok`; destino `ponderada=73.18%`, `compilables=1431`.
 - Estado: HECHO. Siguiente vía: A6 (desglose por OpCPU + familia dominante); B4-fix/C3/D6 en curso. Nada enchufado por defecto.
 
+### 2026-12-10 20:21 — B4 y D6 integradas (sandbox atómico; delegado registrado consumido)
+- Objetivo: integrar B4 (condiciones de 2 rondas de crítica) y D6 (delegado de acelerómetro registrado) con gates completos.
+- Hecho: B4 cherry-pick `c9c2fc7`..`0d85638` → `main` (`2742ede`..`09c402a`): doble-corrupción misma raíz, respaldo atómico con `os.Link`, reintento al liberar hueco y `detalleRespaldo` conservado con respaldo (verificado por grep + batería filtrada del orquestador). D6 cherry-pick `1e40bb2`+`36705ec` → `main` (`061bd96`, `60c6fe7`): la entrega va al objeto registrado con `setDelegate:` (crítico APROBAR con re-ejecuciones bit-idénticas en manic2free y mm3); `COMPATIBILIDAD.md` retira la deuda `DelegadoAcel`. Suite `./...` verde en `main`, WASM reconstruido y `cdp-web-check` con trama intacta. Creadas B5 (pintar vistas2d software) y D7 (control cerrado a meta), asignadas.
+- Comando: `git cherry-pick c9c2fc7 07b7e06 5a70afa a7824b4 32b1831 cfd8d62 0d85638`;
+  `git cherry-pick 1e40bb2 36705ec`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./...`;
+  `make build-js`; `node scripts/cdp-web-check.mjs`.
+- Salida: cherry-picks limpios; 6 paquetes `ok`; CDP `20451 px · trama 567405AB997D13CF`, `ok:true`.
+- Estado: HECHO. Siguiente vía: A6/B5/C3/D7 en curso; E1 (validación independiente) sigue PENDIENTE como quinto trabajador opcional.
+
 ### 2026-12-10 20:08 — A3 integrada (ventana 10M verificada en destino); D4 devuelta por crítica
 - Objetivo: integrar A3 cumpliendo las condiciones (cherry-pick limpio + re-ejecución en destino) y tramitar el veredicto D4.
 - Hecho: A3 cherry-pick `45646f5`..`0d6766b` → `main` (`c8463f8`..`0de4451`) sin conflictos pese a la divergencia de base señalada; gate verde y perfil de 10M re-ejecutado en `main` con salida idéntica a la del worktree (10000000 pasos, 8382 PCs, 4,57 %, 520/1992, `pcFinal=0x62A24`; solo varían TIEMPO). Causa raíz del corte a 417: no re-comprobar `Terminada()` tras `AtenderFlujoEventos()` (patrón del arnés), ya corregido en el instrumento sin inyectar entrada. A4 (IR a memoria) asignada a A. D4 **rechazada** por su crítico (sin presupuesto para capturar `BXT` en paralelo y «refutada» por «no demostrada»): confirmadas la entrega con receptor 0 en y/z (781130) y las citas de `dyld.go`; devuelta a D con re-ejecuciones en serie y suavizado del lenguaje.

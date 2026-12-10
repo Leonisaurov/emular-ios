@@ -26,6 +26,17 @@ import { resolve } from 'node:path';
 // (ántes→hito1, hito→hito o último hito→después: cubre la recarga
 // transitoria que vuelve a la app original con pasos ya superados) o si
 // los pasos retroceden en cualquier tramo consecutivo.
+// Coincidencia de origen real (no prefijo de cadena): `startsWith`
+// aceptaría `http://127.0.0.1:8766@evil.example/x` (host evil.example) y
+// `…:87660/x` (otro puerto), que son orígenes distintos del nuestro.
+function mismoOrigen(urlCandidata, origen) {
+  try {
+    return new URL(urlCandidata).origin === origen;
+  } catch {
+    return false;
+  }
+}
+
 function detectarInterferencia(antes, hitos, despues) {
   if (!despues?.bola || despues.pasos == null) return true;
   const seq = [antes, ...(hitos || []), despues];
@@ -57,8 +68,19 @@ if (process.argv.includes('--selftest')) {
     const obtenido = detectarInterferencia(a, h, d);
     return { nombre, esperado, obtenido, ok: obtenido === esperado };
   });
-  const ok = resultados.every((r) => r.ok);
-  console.log(JSON.stringify({ selftest: true, casos: resultados, ok }, null, 2));
+  const origenCasos = [
+    ['origen-exacto', 'http://127.0.0.1:8766/', true],
+    ['origen-con-path', 'http://127.0.0.1:8766/index.html', true],
+    ['origen-con-query', 'http://127.0.0.1:8766/?ipa=mm3freeipad', true],
+    ['host-trampa-arroba', 'http://127.0.0.1:8766@evil.example/x', false],
+    ['puerto-87660', 'http://127.0.0.1:87660/x', false],
+    ['url-invalida', '::sin-url::', false],
+  ].map(([nombre, u, esperado]) => {
+    const obtenido = mismoOrigen(u, 'http://127.0.0.1:8766');
+    return { nombre, url: u, esperado, obtenido, ok: obtenido === esperado };
+  });
+  const ok = resultados.every((r) => r.ok) && origenCasos.every((r) => r.ok);
+  console.log(JSON.stringify({ selftest: true, casos: resultados, origenCasos, ok }, null, 2));
   process.exit(ok ? 0 : 1);
 }
 
@@ -70,7 +92,7 @@ const rutaPng = resolve(process.argv[3] || 'captura-entrada.png');
 // no existe ninguno, se crea uno dedicado (propio, no se roba el ajeno).
 const origen = new URL(url).origin;
 let targets = await (await fetch('http://127.0.0.1:9222/json/list')).json();
-let page = targets.find((t) => t.type === 'page' && t.url.startsWith(origen));
+let page = targets.find((t) => t.type === 'page' && mismoOrigen(t.url, origen));
 if (!page) {
   page = await (await fetch(`http://127.0.0.1:9222/json/new?${encodeURIComponent(url)}`, { method: 'PUT' })).json();
 }
@@ -150,7 +172,7 @@ const larga = larga50 || process.argv[4] === 'larga';
 const hitos = [];
 const checkpoint = async (tramo) => {
   const m = await metricas();
-  hitos.push({ tramo, pasos: m?.pasos ?? null, bola: m?.bola ?? null, pixeles: m?.pixeles ?? null });
+  hitos.push({ tramo, href: m?.href ?? null, pasos: m?.pasos ?? null, bola: m?.bola ?? null, pixeles: m?.pixeles ?? null });
 };
 // Secuencia documentada, como un humano sobre la vista del juego:
 // 1) Arrastre en el canvas hacia la derecha (inclinación sostenida):

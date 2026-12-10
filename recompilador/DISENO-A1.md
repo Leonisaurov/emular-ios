@@ -18,9 +18,22 @@ básicos** por el flujo de control real, no rutinas lineales.
 
 | Alternativa | Idea | Medida para decidir | Resultado en A1 |
 |---|---|---|---|
-| A. Directo A32/Thumb → WASM (existente) | Un emisor WASM por frontend (A32 y Thumb duplican `fuente`, banderas y condición en `wasm.go`) | Nº de emisores por operación; tests diferenciales por frontend | Funciona hoy en navegador, pero cada operación nueva cuesta dos emisores y el descubrimiento es por rutina (1 bucle + 1 rama máx.) |
-| B. IR única + backend(s) | Decodificar a una IR pequeña compartida; un ejecutor/emisor por operación; el descubrimiento se hace una sola vez sobre la IR | Mismos tests diferenciales A32 y Thumb pasan por **un** camino; `Resumen` cuenta instrucciones soportadas/NoSoportadas/SVC por bloque | **Elegida para el prototipo**: `TraducirA_IR` + `EjecutarIR` en `bloques.go`; el backend WASM futuro consumiría la misma IR |
+| A. Directo A32/Thumb → WASM (existente) | Emisor WASM único sobre `cpu.Instruccion` (`compilar` en `wasm.go`) con frontends de decodificación A32/Thumb | Nº de grupos de operación en el emisor y re-emisiones de operando (ver párrafo siguiente); tests diferenciales por frontend | Funciona hoy en navegador, pero el descubrimiento es por rutina (1 bucle + 1 rama máx.) y añadir un segundo backend ejecutable (p. ej. ejecutor Go) exigiría reimplementar la semántica de esos grupos fuera de `wasm.go` |
+| B. IR única + backend(s) | Decodificar a una IR pequeña compartida; un ejecutor/emisor por operación; el descubrimiento se hace una sola vez sobre la IR | Mismos tests diferenciales A32 y Thumb pasan por **un** camino; `Resumen` cuenta instrucciones soportadas/NoSoportadas/SVC por bloque; conteo de grupos en el párrafo siguiente | **Elegida para el prototipo**: `traducir`→IR + `EjecutarIR` en `bloques.go` (9 casos de operación en `traducir`); el backend WASM futuro consumiría la misma IR |
 | C. Superinstrucciones sobre el intérprete | Fusionar pares frecuentes en el bucle interpretado | Pares (`IOS_PARES_OPS`) y pasos/s A/B | Fuera de A1: es optimización del intérprete, no recompilación; queda como vía si el perfil A2 muestra pares calientes cortos |
+
+Número discriminante (verificable con grep sobre el estado A1, corrección
+F4 de la crítica modo B): en `recompilador/wasm.go` hay 15 coincidencias de
+`case cpu.Operacion`, de las que 11 grupos están en el switch del emisor
+(`wasm.go:406` MOV, `:417` ADD/SUB, `:466` CMP, `:490` AND/ORR/EOR/BIC,
+`:517` MVN, `:528` LDR, `:541` STR, `:553` BL, `:560` BX, `:565` B, `:573`
+SVC), y **9 sitios de re-emisión** `fuente(instr)` (`wasm.go:410,427,444,452,
+458,471,478,484,498`) solo para recalcular banderas. Un segundo backend
+directo habría tenido que reimplementar esos 11 grupos; con IR el coste es
+1 caso de traducción por operación en `traducir` (`bloques.go`) más 1
+semántica compartida A32/Thumb en `EjecutarIR`. Esto discrimina en coste de
+mantenimiento, no en velocidad: el discriminante de rendimiento (pasos/s
+IR vs intérprete) queda **pendiente de A2** y no se afirma en este diseño.
 
 Criterio de aceptación de B en este hito (medible, no opinable): el mismo
 ejecutor IR reproduce el estado final (R0..R15 + CPSR, incluido PC) del
@@ -53,7 +66,10 @@ la ejecución para en la frontera (§5).
 
 Lista de miembros de cada bloque: se recorren en orden de descubrimiento
 (anchura desde la entrada). Los `Sucesores` estáticos son claves ya
-descubiertas; los dinámicos se resuelven al ejecutar.
+descubiertas; los dinámicos se resuelven al ejecutar. El recorrido acota
+las instrucciones por bloque (`maxInstrsPorBloque`, corrección F2: sin cota,
+un sled de NOPs/padding se recorrería entero en cada fase); al excederse,
+error de descubrimiento.
 
 ### IT (Thumb)
 
@@ -65,8 +81,14 @@ salvo CMP/CMN/TST/TEQ, se le suprime la actualización de banderas — espejo de
 `cpu/interprete.go:240`. Una rama como última instrucción IT sí cierra el
 bloque (es el patrón `ITT …; BLT destino` del intérprete) y el destino es
 líder normal. Si una rama directa cae **en mitad** de una secuencia IT
-fusionada, el descubrimiento devuelve error: partir ahí perdería el estado
-ITSTATE; la vía correcta es no recompilar ese tramo (fallback, §5).
+fusionada, o una rama/SVC ocupan una posición IT que no es la última, el
+descubrimiento devuelve error duro (corrección F1 de la crítica modo B): la
+frontera perdería el ITSTATE —el intérprete lo lleva en sombra y lo escribe
+en el CPSR al entrar/salir (`cpu/interprete.go:228`)— y la instrucción
+siguiente se ejecutaría sin condición. La vía correcta es no recompilar esa
+región: fallback íntegro al intérprete desde el inicio del bloque (§5). Un
+SVC como **última** instrucción IT sí es frontera válida, porque la secuencia
+se agota antes de la caída.
 
 ## 4. IR (`InstrIR`)
 
@@ -93,7 +115,9 @@ instrucciones previas ya aplicados):
 
 - `FronteraSVC`: SVC no ejecutado; el llamador lo atiende (HLE) y reanuda
   donde quedó — el marco `entrar/salir` de `wasm.go:647` es el análogo WASM
-  ya existente para esta misma frontera.
+  ya existente para esta misma frontera. Solo es alcanzable para un SVC
+  fuera de IT o como última instrucción IT; un SVC en mitad de un IT es
+  error de descubrimiento (F1, §3), nunca una frontera silenciosa.
 - `FronteraNoSoportada`: op fuera del subconjunto IR (p. ej. LDR); PC en esa
   instrucción, lista para que el intérprete la ejecute.
 - `FronteraIndirecta`: BX/BLX por registro o BX LR cuyo destino no es un

@@ -1886,3 +1886,30 @@ re-ejecución tras el retoque de la crítica). Sin
 cambios en `web/` ni en el motor (solo `scripts/` + este handoff).
 por no tocar el HLE en esta tarea.
 
+## Entrega D14-GUARDA-Y-RECORRIDA (2026-12-10) — guarda endurecida; PARADA antes de la dosis larga
+
+**Listo para ventana serializada.** No se ejecutó el modo larga ni se
+navegó el 9222 en esta tarea: la re-corrida serializada la lanza el
+orquestador en ventana exclusiva de CDP.
+
+Hueco corregido en `scripts/cdp-entrada-check.mjs`: la guarda anterior
+solo comparaba `antes→despues` el `obj` y los pasos entre hitos
+consecutivos sueltos, así que una recarga transitoria que volvía a la app
+original con pasos ya superados pasaba inadvertida. Ahora la detección
+es una función pura, `detectarInterferencia(antes, hitos, despues)`, que
+recorre la secuencia completa `[antes, …hitos, despues]` y marca
+interferencia si el `obj` de la bola cambia entre muestras consecutivas
+(ántes→hito1, hito→hito, último hito→después) o si los pasos retroceden
+en cualquier tramo consecutivo; sin registro (`despues` nulo) también
+marca. En modo corto (sin hitos) la secuencia es `[antes, despues]` y el
+comportamiento es el de D12.
+
+Verificación sin navegar (`node scripts/cdp-entrada-check.mjs
+--selftest`, exit 0, `ok:true`, 7/7 casos): `limpio`→false,
+`obj-a-mitad-temporal`→true, `retroceso-pasos`→true,
+`retroceso-antes-a-hito1`→true, `obj-cambia-y-no-vuelve`→true,
+`despues-nulo`→true, `sin-hitos-limpio`→false. Gate:
+`tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
+→ `ok nucleo/loader 0.002s` / `ok nucleo/maquina 0.309s` (2026-12-10).
+Sin cambios en `web/` ni en el motor (solo `scripts/` + este handoff).
+

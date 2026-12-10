@@ -710,14 +710,92 @@ Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
 producto intacto (software); la corrida WebGL entra por la selección
 de sesión de C9.
 
+## Entrega C11 — Readback tipo engine (modo engine del arnés IPA)
+
+Implementado un modo tipo engine en el arnés existente
+(`cmd/c2escena/main.go`, `?ipa=1&engine=1`; sin tocar `cmd/engine`,
+`web/` ni `cmd/sonda`: esta es el ejecutable wasip1/nativo sin
+canvas, y el backend WebGL2 es solo `js&&wasm`,
+`cmd/sonda/main.go:1-11`):
+
+- **Selección opt-in por sesión (C9):** la corrida WebGL fija
+  `UsarBackendEnSesion(backendGL)` solo sobre su máquina del arnés
+  (`ejecutarVentanaEngine`, `cmd/c2escena/main.go:877` con
+  `NuevoBackendWebGL2` en `:863`); el defecto de producto sigue en
+  software. Grep en `*.go` de `UsarBackendEnSesion`/
+  `NuevoBackendWebGL2`: llamantes solo en `cmd/c2escena/main.go`
+  (arnés ya existente en C9/C10) más definiciones y tests en
+  `maquina/`; **ningún llamante nuevo en producto**.
+- **Ventana fija tipo engine:** 17 chunks de 1M pasos con el bucle
+  de `ejecutarIPA` del engine (`Paso()` cerrando eventos UIKit y
+  `SincronizarTrama()` por chunk; `ventanaEngine` espeja ese bucle
+  sin tocar `cmd/engine`), a igualdad de pasos verificada entre
+  corridas. El render por chunk (Paso + `SincronizarTrama`) se
+  cronometra sin `finish()` de WebGL por chunk y sin la captura.
+- **Captura por chunk:** último frame presentado por chunk con
+  avance de contador (1 captura/chunk si `Cuadros` avanzó; frames
+  intermedios no capturados), fuera de la medida del chunk —
+  software: copia de `tramaPresentada` (la selección del engine);
+  WebGL: `PresentarLote()` explícito y después `LeerPixeles()`
+  (que incluye su `Sincronizar`/`finish` interno + `readPixels` +
+  copia), cronometrados aparte del render. Comparativa **por
+  captura** a igualdad de chunk y de pasos (`pasosIguales`), con
+  exactos, histograma y hash por captura en
+  `engine.comparativasPorCaptura`; costes separados en
+  `engine.costesSeparados` (render software, render WebGL,
+  `PresentarLote` pre-readback, readback total y por captura).
+
+**Interferencia declarada: corridas invalidadas como evidencia de
+coste.** Dos corridas por CDP en serie (9222 ya vivo, Chrome/154;
+servidor propio 8769 parado al acabar; `errores=[]` en ambas). La
+VM iba cargada durante la medición (load average ≈3,5 en 4 vCPU) y
+las medianas de render por chunk salen infladas frente a C8:
+software 273,4/224,8 ms y WebGL 276,7/284,3 ms (corrida 1/2) frente
+a 108,7/102,0 ms en C8 (≈2,1–2,8×), con el readback por captura
+oscilando entre corridas (108,05/61,95 ms). **No se usan** como
+evidencia de coste de render, de `PresentarLote` ni de readback, ni
+se afirma magnitud ni ventaja alguna (SwiftShader, sin GPU real);
+los valores de abajo quedan como registro literal de corridas
+interferidas. Los pasos/hashes/histograma reproducen exactamente
+los valores limpios ya establecidos en C6–C10, pero esa coincidencia
+no limpia los tiempos de esta corrida.
+
+Valores literales deterministas de ambas corridas (idénticos entre
+sí y a C6–C10): pasos finales 16.000.416 en ambos lados
+(`pasosFinalesIguales:true`), 17 chunks, 4 cuadros, 768×1024;
+lote WebGL `subidasLote=1, subidasTextura=1, dibujos=1`. Capturas:
+chunk 2 (pasos 1.000.416, `Cuadros`=2), hash software=WebGL
+`3FE01B4ACFE22325`, comparativa exactos 786432 (100 %),
+histograma `[786432,0,0,0,0,0,0]` (solo clear); chunk 17 (pasos
+16.000.416, `Cuadros`=4), hash software `AAC203B22ECEFCC1` y WebGL
+`A8866AC70B02DEBD`, exactos 774706 (98,51 %), histograma
+`[774706,3193,1493,1089,1706,4245,0]`, p99=9, media 0,48.
+Costes literales **interferidos** (no evidencia; corrida 1/2):
+render software 5717,69/4597,99 ms, render WebGL 5522,5/4816,09 ms,
+`PresentarLote` pre-readback 1477,1/1467,2 ms, readback total
+216,1/123,9 ms (108,05/61,95 ms por captura).
+Repetir la corrida sin carga paralela (o con GPU real) para tener
+evidencia de costes: queda como siguiente vía expresa.
+
+Comandos de la corrida: `python3 -m http.server 8769 --directory
+build/c2` en segundo plano (curl `200 1866` sobre
+`/c2-webgl.html`; parado al acabar, verificado `000`) y
+`node scripts/c2-medir.mjs "http://127.0.0.1:8769/c2-webgl.html?ipa=1&engine=1"`
+(×2, `{"errores":[]}`).
+
+Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
+→ `ok  nucleo/maquina 0.407s`; build js del arnés
+(`tcr -c 2 -H 512M -m 1G -s 1G -r 256M env GOOS=js GOARCH=wasm go build -o build/c2/c2escena.wasm ./cmd/c2escena`)
+→ sin salida (exit 0).
+
 ## Siguiente acción
 
-C11: cerrar los bloqueos de producto que quedan —blend/cull y
-z-buffer real por segmento en `BackendWebGL2`, readback por frame a
-`EstadoHLE.Framebuffer` o superficie canvas decidida con el
-orquestador— y re-medir con GPU real en una VM sin carga paralela,
-repitiendo el control de backpressure con varias corridas. La
-selección ya es por sesión (C9): promoverla en el engine solo exige
-decidir la política (opt-in por parámetro de sesión), sin tocar el
-defecto software. B6/C en paralelo: blitter de glifos sobre el atlas
-ya subido.
+C12: repetir la corrida C11 sin carga paralela (o con GPU real)
+para obtener evidencia de costes, y cerrar los bloqueos de producto
+que quedan —blend/cull y z-buffer real por segmento en
+`BackendWebGL2`, superficie de readback en producto (framebuffer o
+canvas en UI) decidida con el orquestador—, repitiendo el control
+de backpressure con varias corridas. La selección ya es por sesión
+(C9): promoverla en el engine solo exige decidir la política
+(opt-in por parámetro de sesión), sin tocar el defecto software.
+B6/C en paralelo: blitter de glifos sobre el atlas ya subido.

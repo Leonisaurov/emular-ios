@@ -62,3 +62,35 @@
     `DescubrirBloques`+`Resumen`), reverificar cobertura ponderada ~4 % /
     racha 0,04 / híbrido 0-360, y medir pasos/s IR vs intérprete en igualdad
     de condiciones antes de plantear el backend WASM sobre la IR.
+
+- Correcciones a la crítica modo B (2026-12-10; commits `c4409cb` F1–F3 y
+  `63e8009` F4; sin push, nada enchufado por defecto):
+  - F1 (ALTA) SVC en mitad de IT: `2001 BF04 DF05 2007 4770` ya no ejecuta
+    el `moveq` sin condición. Vía elegida y documentada en
+    `recompilador/DISENO-A1.md` §3/§5: error duro de descubrimiento
+    (`SVC en mitad de bloque IT en 0x%X... fallback íntegro al intérprete`),
+    igual que una rama no-última en IT; un SVC como última instrucción IT
+    sí es frontera. Test `TestBloquesSVCMitadDeIT`: aserta el error, que no
+    hay bloques ejecutables y que la referencia del intérprete deja r0=1.
+  - F2 (MEDIA) instrucciones por bloque: `recorrer` cuenta y devuelve error
+    al exceder `maxInstrsPorBloque` (`DescubrirBloquesConLimites`;
+    `DescubrirBloques` usa `MaxInstrsPorBloqueDefecto=4096`). Test
+    `TestBloquesMaxInstrsPorBloque`: sled de 200 NOP A32 con límite 64 →
+    error `maxInstrsPorBloque=64`; con 4096 descubre los 201.
+  - F3 (MEDIA) diferenciales ejecutados: `TestBloquesBLXThumbARMadoDiferencial`
+    ejecuta BLX Thumb→ARM por la IR con retorno BX LR a la caída Thumb,
+    comparando estado completo incluido LR=0x20DCD y PC=0x20DCC;
+    `TestBloquesCMPOverflowV`: CMP 0x80000000,#1 deja exactamente V|C en
+    ambas rutas.
+  - F4 (BAJA) número discriminante en `DISENO-A1.md` §2: 15 `case
+    cpu.Operacion` en `wasm.go`, 11 grupos en el emisor (`wasm.go:406`–`:573`)
+    y 9 re-emisiones `fuente(instr)`; frente a 9 casos en `traducir`. Se
+    degrada explícitamente a «discrimina en coste de mantenimiento; el
+    discriminante de rendimiento queda pendiente de A2».
+  - Gate literal (tras F1–F4):
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.002s` / `ok      nucleo/cpu 0.012s`.
+    `tcr -c 2 -m 1G -s 512M -r 256M go vet ./recompilador` → sin salida.
+  - Pendiente sin cambio: A2 (perfil de bloques calientes y pasos/s) tal
+    como está descrito arriba; el cargo anterior «no acota instrucciones
+    por bloque» queda cerrado por F2.

@@ -489,6 +489,21 @@ func DescubrirBloques(memoria core.Memoria32, entrada ClaveBloque, maxBloques in
 	return DescubrirBloquesConLimites(memoria, entrada, maxBloques, MaxInstrsPorBloqueDefecto)
 }
 
+// DescubrirParaEjecucion es el punto de conexión futuro con un ejecutor
+// (condición no bloqueante (2) de la re-crítica A1, exigible antes de
+// enchufar el prototipo): exige cotas positivas y falla sin ellas, para que
+// ningún llamador descubra sin acotar el coste en caliente. maxBloques<=0 o
+// maxInstrsPorBloque<=0 son error, no «sin límite».
+func DescubrirParaEjecucion(memoria core.Memoria32, entrada ClaveBloque, maxBloques int, maxInstrsPorBloque int) (map[ClaveBloque]*Bloque, error) {
+	if maxBloques <= 0 {
+		return nil, fmt.Errorf("punto de conexión: maxBloques debe ser >0 (recibido %d)", maxBloques)
+	}
+	if maxInstrsPorBloque <= 0 {
+		return nil, fmt.Errorf("punto de conexión: maxInstrsPorBloque debe ser >0 (recibido %d)", maxInstrsPorBloque)
+	}
+	return DescubrirBloquesConLimites(memoria, entrada, maxBloques, maxInstrsPorBloque)
+}
+
 // DescubrirBloquesConLimites es DescubrirBloques con límites explícitos:
 // maxBloques para el número de bloques y maxInstrsPorBloque para las
 // instrucciones recorridas por bloque (<=0 desactiva cada límite).

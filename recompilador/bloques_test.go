@@ -422,6 +422,125 @@ func TestBloquesCMPOverflowV(t *testing.T) {
 	}
 }
 
+// TestBloquesSVUltimaITDiferencial es la condición (1) de A2, antes de
+// cualquier enchufado: un SVC como ÚLTIMA (y única) instrucción de un IT es
+// frontera válida. Con condición verdadera la IR para en el SVC (frontera
+// exacta) y el intérprete avanza tras atenderlo; con condición falsa ambos
+// se saltan el SVC y siguen por la caída, con el mismo estado final.
+func TestBloquesSVUltimaITDiferencial(t *testing.T) {
+	for _, caso := range []struct {
+		nombre  string
+		movs    uint16 // movs r0,#imm: fija Z
+		espera  uint32 // r0 final en la ruta que ejecuta el BX LR
+		cumplir bool   // IT EQ se cumple (Z=1)
+	}{
+		{"condicion verdadera", 0x2000, 0, true},
+		{"condicion falsa", 0x2001, 1, false},
+	} {
+		t.Run(caso.nombre, func(t *testing.T) {
+			medias := []uint16{caso.movs, 0xBF08, 0xDF05, 0x4770} // movs; it eq; svc #5 (última IT); bx lr
+			memoria := core.NuevaMemoriaPlana(0x100, nil)
+			for i, m := range medias {
+				memoria.Escribir16(uint32(i*2), m)
+			}
+			bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0, Thumb: true}, 0)
+			if err != nil {
+				t.Fatalf("DescubrirBloques: %v", err)
+			}
+			blk, ok := bloques[ClaveBloque{Dir: 0, Thumb: true}]
+			if !ok || blk.Termino != TerminoSVC || blk.Servicio != 5 {
+				t.Fatalf("bloque = %+v, esperado terminador SVC#5 en el bloque inicial", blk)
+			}
+
+			nuevoInterp := func() (*cpu.Interpretador, *core.Registros) {
+				reg := &core.Registros{}
+				reg.R[14] = 0x1001
+				it := cpu.NuevoInterpretador(reg, memoria, nil)
+				it.Thumb = true
+				return it, reg
+			}
+			paso := func(it *cpu.Interpretador, reg *core.Registros, n int) {
+				t.Helper()
+				for k := 0; k < n; k++ {
+					if err := it.Paso(); err != nil {
+						t.Fatalf("paso intérprete %d tras %d: %v (PC=0x%X)", k, n, err, reg.R[15])
+					}
+				}
+			}
+
+			regIR := &core.Registros{}
+			regIR.R[14] = 0x1001
+			fr := EjecutarIR(regIR, bloques, ClaveBloque{Dir: 0, Thumb: true}, 100)
+			if caso.cumplir {
+				// Frontera exacta en el SVC (PC=4), antes de ejecutarlo.
+				if fr.Motivo != FronteraSVC || fr.PC != 4 || fr.Servicio != 5 || regIR.R[0] != caso.espera {
+					t.Fatalf("frontera IR = %+v r0=0x%X, esperado SVC en 4 con r0=0x%X", fr, regIR.R[0], caso.espera)
+				}
+				// El intérprete llega al mismo estado tras MOVS+IT y su
+				// paso de SVC avanza a la caída (6). Se comparan registros
+				// y banderas sin los bits ITSTATE del CPSR (máscara
+				// 0x0600FC00 de cpu): la IR fusiona el IT como condición
+				// estática por instrucción y no materializa ITSTATE en el
+				// CPSR; al ser el SVC la última instrucción IT no queda
+				// estado IT vivo tras la frontera.
+				it, regInterp := nuevoInterp()
+				paso(it, regInterp, 2)
+				for i := 0; i < 16; i++ {
+					if regIR.R[i] != regInterp.R[i] {
+						t.Fatalf("antes del SVC: R[%d] IR=0x%08X intérprete=0x%08X", i, regIR.R[i], regInterp.R[i])
+					}
+				}
+				const mascaraIT = 0x0600FC00
+				if regIR.CPSR&^mascaraIT != regInterp.CPSR&^mascaraIT {
+					t.Fatalf("antes del SVC: CPSR sin ITSTATE IR=0x%08X intérprete=0x%08X",
+						regIR.CPSR&^mascaraIT, regInterp.CPSR&^mascaraIT)
+				}
+				paso(it, regInterp, 1)
+				if regInterp.R[15] != 6 {
+					t.Fatalf("tras el SVC el intérprete dejó PC=0x%X, esperado 6", regInterp.R[15])
+				}
+			} else {
+				// SVC saltado: IR y intérprete terminan igual tras el BX LR.
+				if fr.Motivo != FronteraSinBloque || fr.PC != 0x1000 || !fr.Thumb {
+					t.Fatalf("frontera IR = %+v, esperado sin-bloque Thumb en 0x1000", fr)
+				}
+				it, regInterp := nuevoInterp()
+				for pasos := 0; regInterp.R[15] != 0x1000; pasos++ {
+					if pasos > 20 {
+						t.Fatalf("el intérprete no llegó al centinela (PC=0x%X)", regInterp.R[15])
+					}
+					paso(it, regInterp, 1)
+				}
+				compararEstado(t, "SVC última IT falsa (final)", regIR, regInterp)
+				if regIR.R[0] != caso.espera {
+					t.Fatalf("r0=0x%X, esperado 0x%X", regIR.R[0], caso.espera)
+				}
+			}
+		})
+	}
+}
+
+// TestDescubrirParaEjecucionExigeCotas es la condición (2) de A2: el punto
+// de conexión futuro falla sin cotas positivas en vez de descubrir sin
+// límite, y con cotas válidas descubre igual que DescubrirBloques.
+func TestDescubrirParaEjecucionExigeCotas(t *testing.T) {
+	memoria := core.NuevaMemoriaPlana(0x100, nil)
+	memoria.Escribir32(0, 0xE3A00001) // mov r0,#1
+	memoria.Escribir32(4, 0xE12FFF1E) // bx lr
+	for _, cotas := range [][2]int{{0, 16}, {-1, 16}, {16, 0}, {16, -3}, {0, 0}} {
+		if bloques, err := DescubrirParaEjecucion(memoria, ClaveBloque{Dir: 0}, cotas[0], cotas[1]); err == nil || bloques != nil {
+			t.Fatalf("cotas %v: bloques=%v err=%v, esperado error sin bloques", cotas, bloques, err)
+		}
+	}
+	bloques, err := DescubrirParaEjecucion(memoria, ClaveBloque{Dir: 0}, 16, 16)
+	if err != nil {
+		t.Fatalf("con cotas válidas: %v", err)
+	}
+	if bloques[ClaveBloque{Dir: 0}] == nil {
+		t.Fatal("faltaba el bloque inicial con cotas válidas")
+	}
+}
+
 func clavesDe(bloques map[ClaveBloque]*Bloque) []ClaveBloque {
 	out := make([]ClaveBloque, 0, len(bloques))
 	for k := range bloques {

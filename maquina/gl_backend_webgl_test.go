@@ -54,7 +54,7 @@ func TestZDeOrdenC2Acotado(t *testing.T) {
 		t.Fatalf("z(999999)=%v, esperado 0 exacto (primitiva 1.000.000)", zDeOrdenC2(999999))
 	}
 	anterior := zDeOrdenC2(0)
-	for _, o := range []uint32{1, 10, 1000, 500000, 999999, 1000000, 2000000, 4000000000} {
+	for _, o := range []uint32{1, 10, 1000, 500000, 999999, 1000000, 2000000, 4000000000, 4294967295} {
 		z := zDeOrdenC2(o)
 		if z < 0 || z > 1 {
 			t.Fatalf("z(%d)=%v fuera de [0,1]", o, z)
@@ -66,6 +66,11 @@ func TestZDeOrdenC2Acotado(t *testing.T) {
 	}
 	if zDeOrdenC2(2000000) != 0 {
 		t.Fatalf("saturación: z(2000000)=%v, esperado 0", zDeOrdenC2(2000000))
+	}
+	// MaxUint32: o+1 envolvería a 0 sin la saturación previa; debe dar
+	// 0 como el resto de la zona saturada (monotonía intacta).
+	if zDeOrdenC2(4294967295) != 0 {
+		t.Fatalf("z(MaxUint32)=%v, esperado 0 (sin envoltura de o+1)", zDeOrdenC2(4294967295))
 	}
 }
 

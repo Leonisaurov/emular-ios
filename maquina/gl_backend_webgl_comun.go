@@ -220,12 +220,14 @@ func CompararTramasC2(software, otra []byte, tolerancia int) ComparativaC2 {
 // número exacto de degeneración es, pues, 1.000.000 primitivas por
 // cuadro (con marcador de orden por primitiva: puntos cuentan 1).
 // Sin saturar, o≥2.000.000 daría z≤−1 y recorte total de la primitiva.
+// La saturación se comprueba ANTES de cualquier aritmética: con
+// o=MaxUint32, o+1 envolvería a 0 y z saldría 1,0 rompiendo cota y
+// monotonía (defecto reproducido por el crítico C7).
 func zDeOrdenC2(o uint32) float32 {
-	z := 1 - float32(o+1)*1e-6
-	if z < 0 {
+	if o >= 999999 {
 		return 0
 	}
-	return z
+	return 1 - float32(o+1)*1e-6
 }
 
 // CacheTexturaC2 es la máquina de caché de subida de textura del

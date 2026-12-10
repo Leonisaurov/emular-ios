@@ -71,6 +71,14 @@ las instrucciones por bloque (`maxInstrsPorBloque`, corrección F2: sin cota,
 un sled de NOPs/padding se recorrería entero en cada fase); al excederse,
 error de descubrimiento.
 
+**Contrato del punto de conexión (condición (2) de A2, exigible antes de
+enchufar):** la única vía hacia un ejecutor real es
+`DescubrirParaEjecucion(memoria, entrada, maxBloques, maxInstrsPorBloque)`,
+que **falla si alguna cota es ≤ 0** — nunca descubre sin acotar el coste en
+caliente. `DescubrirBloques`/`DescubrirBloquesConLimites` (que admiten «sin
+límite») quedan para herramientas de análisis como el perfil A2, no para el
+camino de ejecución.
+
 ### IT (Thumb)
 
 Un bloque nunca se parte dentro de una secuencia IT: se fusiona la
@@ -88,7 +96,11 @@ en el CPSR al entrar/salir (`cpu/interprete.go:228`)— y la instrucción
 siguiente se ejecutaría sin condición. La vía correcta es no recompilar esa
 región: fallback íntegro al intérprete desde el inicio del bloque (§5). Un
 SVC como **última** instrucción IT sí es frontera válida, porque la secuencia
-se agota antes de la caída.
+se agota antes de la caída. Nota de fidelidad (diferencial A2): la IR
+fusionada no materializa los bits ITSTATE del CPSR (condición estática por
+instrucción); el intérprete sí los sincroniza en el CPSR
+(`cpu/interprete.go:228`). Con SVC-última-IT no queda IT vivo tras la
+frontera, así que la diferencia es solo de espejo, no de ejecución.
 
 ## 4. IR (`InstrIR`)
 

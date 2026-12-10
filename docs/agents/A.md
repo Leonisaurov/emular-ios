@@ -697,3 +697,15 @@
     (§7, solo con ventana de gameplay >5 %); el emisor solo crece si el
     integrador lo prioriza (siguiente escalón natural: BL con retorno
     por dispatcher o PC-en-lista vía id de bloque dinámico).
+  - Condición CONFIRMADA del crítico A16 (bug real, fix mínimo en
+    `validarEmision`): Ra=15 en LDRD/STRD Thumb se emitía en silencio
+    (`EmitirWASM err=<nil>` en la sonda del crítico:
+    STRD r0,r15,[r1] y LDRD r14,r15) porque solo se rechazaba Rd>=15; el
+    emisor lee el global 15 sin fijarlo por instrucción como hace
+    `EjecutarIR` (`regs.R[15]=ins.PC`), así que STRD con Ra=15 no primero
+    almacenaría otro valor que el intérprete. Ahora Ra>=15 en dobles
+    palabra errora la emisión (mismo criterio que Rd), con casos
+    STRD Ra=15 y LDRD Ra=15 en `TestEmitirFueraDeSubconjunto` asertando
+    el error «Ra=PC». No se relaja la guarda: ningún caso legítimo con
+    Ra=15 debía emitirse (con PC ya fijado en el marco solo acertaría en
+    la primera instrucción y por casualidad de estado inicial).

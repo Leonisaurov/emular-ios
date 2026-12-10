@@ -778,6 +778,50 @@ func TestEjecutarParaEjecucionExigeCotas(t *testing.T) {
 	}
 }
 
+// TestBloquesLogicasDiferencial cubre AND/ORR/EOR/BIC/MVN (el bloqueo que
+// quedaba tras la memoria en la entrada del IPA: BIC sp) con banderas.
+func TestBloquesLogicasDiferencial(t *testing.T) {
+	programa := []uint32{
+		0xE3A000F0, // mov r0,#0xF0
+		0xE3A0100C, // mov r1,#0x0C
+		0xE0102001, // ands r2,r0,r1
+		0xE1803001, // orr r3,r0,r1
+		0xE0304001, // eors r4,r0,r1
+		0xE1C05001, // bic r5,r0,r1
+		0xE1E06001, // mvn r6,r1
+		0xE12FFF1E, // bx lr
+	}
+	memoria := core.NuevaMemoriaPlana(0x100, nil)
+	for i, p := range programa {
+		memoria.Escribir32(uint32(i)*4, p)
+	}
+	bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0}, 0)
+	if err != nil {
+		t.Fatalf("DescubrirBloques: %v", err)
+	}
+	nuevo := func() *core.Registros { return &core.Registros{R: [16]uint32{14: 0x1000}, CPSR: cpu.FlagC} }
+	regInterp := nuevo()
+	interp := cpu.NuevoInterpretador(regInterp, memoria, nil)
+	for pasos := 0; regInterp.R[15] != 0x1000; pasos++ {
+		if pasos > 50 {
+			t.Fatalf("el intérprete no llegó al centinela (PC=0x%X)", regInterp.R[15])
+		}
+		if err := interp.Paso(); err != nil {
+			t.Fatalf("paso intérprete %d: %v (PC=0x%X)", pasos, err, regInterp.R[15])
+		}
+	}
+	regIR := nuevo()
+	fr := EjecutarIR(regIR, memoria, bloques, ClaveBloque{Dir: 0}, 1000)
+	if fr.Motivo != FronteraSinBloque || fr.PC != 0x1000 {
+		t.Fatalf("frontera IR = %+v, esperado sin-bloque en 0x1000", fr)
+	}
+	compararEstado(t, "logicas A32", regIR, regInterp)
+	if regIR.R[2] != 0x00 || regIR.R[3] != 0xFC || regIR.R[4] != 0xFC || regIR.R[5] != 0xF0 || regIR.R[6] != 0xFFFFFFF3 {
+		t.Fatalf("r2=0x%X r3=0x%X r4=0x%X r5=0x%X r6=0x%08X, esperado 00/FC/FC/F0/FFFFFFF3 (¿codificación?)",
+			regIR.R[2], regIR.R[3], regIR.R[4], regIR.R[5], regIR.R[6])
+	}
+}
+
 func clavesDe(bloques map[ClaveBloque]*Bloque) []ClaveBloque {
 	out := make([]ClaveBloque, 0, len(bloques))
 	for k := range bloques {

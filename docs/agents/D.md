@@ -1743,3 +1743,77 @@ siguiente: UI web humana». Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test
 → `ok nucleo/loader 0.003s` / `ok nucleo/maquina 0.055s` (2026-12-10). Sin
 cambios de código en D11 (solo este handoff); manic2free no reverificado
 por no tocar el HLE en esta tarea.
+
+## Entrega D12-ENTRADA-UI-WEB (2026-12-10) — entrada humana despachada; la bola no sale del spawn en web
+
+Veredicto: **entrada humana verificable despachada, bola sin movimiento**
+(en ninguna corrida válida sale del spawn). Bloqueo clasificado: el
+tiempo de dispositivo que la UI entrega por evento (reloj por cuadros,
+dispatcher serializado) no basta para el cuenco del spawn —el mismo
+bloqueo de D9 en el arnés—, agravado por la coalescencia de eventos del
+navegador bajo ráfagas. Sin tocar estado del emulador: solo eventos CDP
+`Input.dispatchMouseEvent` sobre el canvas y el botón de giro, como un
+humano. Script nuevo en esta rama: `scripts/cdp-entrada-check.mjs`
+(mide `met-bola`/`motor.bola()` antes/después, detecta interferencia del
+CDP compartido si los pasos retroceden, y guarda captura PNG).
+
+Comando: `node scripts/cdp-entrada-check.mjs http://127.0.0.1:8766/
+<ruta-png>` (serializado en el 9222 compartido; sin lanzar otro navegador).
+
+Secuencia documentada por corrida: arrastre en `#phone-frame` al 97% del
+ancho (inclinación hasta el borde, `web/arranque.js:705-794`: cada move
+inclina y ejecuta 50000 pasos), giro derecha sostenido (`web/arranque.js:965-984`:
+inclinar ±4.9 + ejecutar cada 100ms), segundo arrastre. No hay superficie
+de teclado para inclinar en la UI actual (las flechas de `web/app.js`
+navegan pestañas): la entrada es puntero/giro, como en el uso humano.
+
+### Evidencia (corridas en serie sobre el 9222 compartido)
+
+- Corrida 1 (dosis corta, válida): `movio=false`, captura legible
+  `/data/home/Develop/.tmp/cdp-entrada-captura.png` (página completa
+  1400×1000, escena en spawn). Antes `bola={x:-8.276,y:-8.658,z:13.344001}`,
+  `pixeles=57941`, `pasos=18000416`; después **misma loc**, `pasos=41306560`
+  (+23.3M pasos atribuibles a los lotes de los eventos, con
+  `toquesUIKit=true`); `acelX/Y=0` al final por diseño («soltar» pone
+  `inclinar(0,0)`, `web/arranque.js:804`).
+- Corrida 2 (dosis larga): invalidada por **interferencia del CDP
+  compartido** (otro frente navegó el mismo target a su página C2 a mitad
+  de secuencia; métricas «después» nulas) — detectada por el propio script
+  tras añadir la guarda `interferido`. No se usa como evidencia.
+- Corrida 3: mismo secuestro (pasos retroceden 19.0M→1.08M al recargar
+  otro frente la página): descartada, no es movimiento de la bola.
+- Corrida 4 (limpia, dosis larga 1200+600 moves + giro 20s):
+  `interferido=false`, `movio=false`; pasos 18000416→20880368 (solo
+  +2.88M: el navegador coalesce los `mouseMoved` más rápido de lo que el
+  hilo principal ejecuta lotes), loc idéntica `(-8.276,-8.658,13.344)`.
+  Captura: `/data/home/Develop/.tmp/cdp-entrada-captura4.png`.
+
+Es decir: la UI **sí** entrega la entrada al motor (los pasos avanzan por
+los lotes del handler y `entrada.toquesUIKit=true`), pero en el régimen
+web (20ms/cuadro) la dosis despachable antes de la coalescencia no da el
+tiempo de dispositivo que en D10 hizo falta para salir del cuenco
+(58–62M pasos a 50ms ≈ 4s de dispositivo; aquí 23.3M pasos válidos ≈
+33 cuadros ≈ 0.66s en la corrida 1). No se tocó `web/` (la superficie de
+entrada existe: arrastre + giro; no falta nada que proponer).
+
+### No regresión
+
+`cdp-web-check` en corrida limpia sin mi entrada: `ok:true`,
+`trama=567405AB997D13CF` canónica, `exit=0` (salida en
+`~/Develop/.tmp/cdp-web-check-d12.json`). El script de entrada no altera
+el check canónico (navega y recarga él mismo al empezar).
+
+### Propuesta COMPATIBILIDAD y siguiente vía
+
+mm3freeipad Interactúa: «acelerómetro al delegado registrado ✓ (D6);
+salida del spawn ✓ solo con `IOS_RELOJ_MS=50` en arnés (D10, 58M pasos);
+entrada humana web despachada y medida ✓ pero sin movimiento (D12):
+bloqueo por dosis/tiempo de dispositivo y coalescencia de eventos;
+siguiente vía: arrastre humano sostenido con esperas entre eventos
+(sin ráfaga) hasta ≈4s de dispositivo, o exponer el reloj por ms en la
+UI web». Puerta 1 sigue sin alcanzarse (D11). Gate:
+`tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
+→ `ok nucleo/loader 0.002s` / `ok nucleo/maquina 0.035s` (2026-12-10). Sin
+cambios en `web/` ni en el motor (solo `scripts/` + este handoff).
+por no tocar el HLE en esta tarea.
+

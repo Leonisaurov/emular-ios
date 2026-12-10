@@ -18498,6 +18498,14 @@
 - Salida: cherry-pick limpio; tests `ok`; destino `COBERTURA ponderada=71.65%`, `BLOQUES totales=1992 compilables=1186 instrucciones=8447 soportadas=7318 nosoportadas=1129`.
 - Estado: HECHO. Siguiente vía: A5 (PUSH/POP/LDM/STM + condiciones pre-enchufado); B4/C2/D5 en curso. Sin afirmar velocidad en ningún paso.
 
+### 2026-12-10 20:16 — D5 y C2 integradas (acelerómetro corregido; WebGL2 prototipo sin afirmar ventaja)
+- Objetivo: integrar D5 (fix general de la guarda de arranque) y C2 (backend WebGL2 tras `BackendGL`) con sus condiciones.
+- Hecho: D5 cherry-pick `49e758c`..`cb15c6b` → `main` (`47f57db`..`82d3041`) con la redacción §1 corregida (coincidencia numérica ≠ consumo de `setDelegate:`); `COMPATIBILIDAD.md` pasa manic2free a **Interactiva ✓** con la coletilla «entrega al app-delegate (coincide con el registrado)» y la deuda `DelegadoAcel` como D6. C2 cherry-pick `74edaea`..`52ad1b0` → `main` (`185223c`..`62bfff6`) como prototipo: software sigue por defecto; el crítico reprodujo la comparativa (exactos 53,34 %) y la medición con asimetrías favorables a WebGL aun perdiendo en SwiftShader (7,01 vs 19,6 ms propios). C3 recoge lote por cuadro, invalidación de caché e histograma/dispersión. Gates en `main`: tests, build js y `cdp-web-check` con trama `567405AB997D13CF` intacta tras ambas integraciones.
+- Comando: `git cherry-pick 49e758c db50c0c cb15c6b`; `git cherry-pick 74edaea 38530cd 52ad1b0`;
+  `tcr … go test -count=1 -p 1 ./loader ./maquina` y `./maquina`; `make build-js`; `node scripts/cdp-web-check.mjs`.
+- Salida: cherry-picks limpios; suites `ok`; CDP `20451 px · trama 567405AB997D13CF`, `ok:true`.
+- Estado: HECHO. Siguiente vía: A5 crítica en curso; B4 (correcciones sandbox), C3 y D6 asignadas.
+
 ### 2026-12-10 20:08 — A3 integrada (ventana 10M verificada en destino); D4 devuelta por crítica
 - Objetivo: integrar A3 cumpliendo las condiciones (cherry-pick limpio + re-ejecución en destino) y tramitar el veredicto D4.
 - Hecho: A3 cherry-pick `45646f5`..`0d6766b` → `main` (`c8463f8`..`0de4451`) sin conflictos pese a la divergencia de base señalada; gate verde y perfil de 10M re-ejecutado en `main` con salida idéntica a la del worktree (10000000 pasos, 8382 PCs, 4,57 %, 520/1992, `pcFinal=0x62A24`; solo varían TIEMPO). Causa raíz del corte a 417: no re-comprobar `Terminada()` tras `AtenderFlujoEventos()` (patrón del arnés), ya corregido en el instrumento sin inyectar entrada. A4 (IR a memoria) asignada a A. D4 **rechazada** por su crítico (sin presupuesto para capturar `BXT` en paralelo y «refutada» por «no demostrada»): confirmadas la entrega con receptor 0 en y/z (781130) y las citas de `dyld.go`; devuelta a D con re-ejecuciones en serie y suavizado del lenguaje.

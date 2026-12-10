@@ -18470,3 +18470,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu ./loader ./maquina`.
 - Salida: cherry-picks limpios; `ok` en recompilador/cpu/loader/maquina.
 - Estado: HECHO. Siguiente vía: A3/D4 en curso junto a B2 y C2; backend WASM sigue **no justificado** por el perfil (sin ventana de gameplay representativa).
+
+### 2026-12-10 20:06 — B2 integrada (hecho-con-limitación); B3 asignada
+- Objetivo: integrar B2 (contador + persistencia sandbox + hit-test jerárquico) con las condiciones del crítico.
+- Hecho: cherry-pick `9a4d281`..`bfcfbf4` → `main` (`18981e1`..`8bb7495`); suite `./...` verde en `main` (incl. `TestHelloUIKitB1` y persistencia entre recreaciones desde disco); WASM reconstruido y `cdp-web-check` con `ok:true` (trama del IPA intacta). Registrado como **hecho-con-limitación**: sin rasterización ni CDP de la app (pendiente B3/C2); anotadas las limitaciones menores (fail-open sin ancestros modelados; rename sin fsync y error tragado) como seguimiento en B3 (robustez sandbox + UIScreen + contrato de vistas, sin tocar `gl*.go` de C).
+- Comando: `git cherry-pick 9a4d281 ad95c33 e0d9091 bfcfbf4`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./...`;
+  `make build-js`; `node scripts/cdp-web-check.mjs`.
+- Salida: 6 paquetes `ok` (maquina 0.112s); CDP `"ok": true`, bola `6.45, -0.04, 6.84` (trama canónica sin cambios observables).
+- Estado: HECHO. Siguiente vía: B3 en curso; A3/C2/D4 siguen en sus frentes.

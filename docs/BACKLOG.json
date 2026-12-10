@@ -62,12 +62,12 @@
       "prioridad": 4,
       "dependencias": ["B1-HELLOWORLD-Uikit"],
       "criterios_aceptacion": ["contador incrementa con pulsaciones reales", "hit-test respeta jerarquía/ocultos (F1 del crítico B1: ancestro oculto o fuera de ventana no recibe el toque)", "valor persiste tras reinicio de la máquina emulada con sandbox propio por app", "rasterización a píxeles verificable o limitación declarada con vía (coordinar C/CoreGraphics)", "test automático en verde"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*", "cmd/genbin/*", "testdata/*"],
       "commit_base": "da19a0a",
-      "evidencia": "B1 integrada con limitación (visible solo en modelo); NSUserDefaults hoy en memoria sin persistencia entre sesiones (anotado en D1)",
-      "proxima_accion": "Implementar persistencia aislada + contador + hit-test jerárquico, con test de reinicio"
+      "evidencia": "hecho-con-limitación (crítico B2): persistencia e hit-test modelado verificados; SIN rasterización ni CDP (app no visible como píxeles, pendiente B3/C2). Sandbox por app (0600, rename atómico) + contador Mach-O sha256 803f8258 reproducido; suite ./... verde en main. Limitaciones conocidas: fail-open con ancestros no modelados (dyld.go:2281-2290) y rename sin fsync/error tragado + fichero corrupto dado por cargado (sandbox.go:110-149) → seguimiento en B3",
+      "proxima_accion": "Ver B3 (robustez sandbox menor + UIScreen + contrato de vistas para rasterizar con C)"
     },
     {
       "id": "C1-BACKEND-INTERFAZ",
@@ -159,6 +159,19 @@
       "commit_base": "da19a0a",
       "evidencia": "D3: toque cambia trama (25559→25564 px) pero bola no demostrada; sin sonda de posición en .tmp/d3manic",
       "proxima_accion": "Sonda de posición con aceleración legítima en manic2free ya renderizado"
+    },
+    {
+      "id": "B3-UISCREEN-CONTRATO",
+      "objetivo": "Preparar la rasterización UIKit sin invadir el frente C: (a) robustez menor del sandbox (error de rename propagado, fichero corrupto no dado por cargado, sin fsync declarado), (b) modelo UIScreen con bounds reales por perfil (sustituye el rect 320x480 literal), (c) contrato de estado de vistas (jerarquía, textos, títulos) consumible por el presentador de C para pintar a píxeles en B4/C2",
+      "prioridad": 3,
+      "dependencias": ["B2-CONTADOR-PERSISTENCIA"],
+      "criterios_aceptacion": ["tests del sandbox corrupto/rename en verde", "UIScreen responde bounds por perfil iPhone/iPad con test", "contrato de vistas documentado y consumido sin tocar maquina/gl*.go (reserva de C); limitación de píxeles sigue declarada hasta B4"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/sandbox.go", "maquina/dyld.go", "maquina/frameworks.go", "maquina/maquina.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "crítico B2: limitaciones 2b/3b anotadas; UIScreen ausente desde B1",
+      "proxima_accion": "Cerrar robustez menor y modelar UIScreen + contrato de vistas"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

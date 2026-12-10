@@ -528,6 +528,7 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 		e.TexturaActiva = e.FuenteTextura
 		defer func() { e.TexturaActiva = texGuardada }()
 	}
+	backend := e.backendGL()
 	dir, ok := e.GLPunteros["glVertexPointer"]
 	// Con un VBO enlazado los vértices viven en el buffer (el puntero, si lo
 	// hay, es un desplazamiento); sin él, en la memoria de la app.
@@ -665,7 +666,7 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 		x, y = wx, wy
 		switch modo {
 		case 0: // GL_POINTS
-			e.punto(x, y)
+			backend.Punto(e.instantaneaGL(), VerticeGL{X: x, Y: y})
 		case 4, 5, 6: // TRIANGLES / TRIANGLE_FAN / TRIANGLE_STRIP
 			var u, v float32
 			if conTextura {
@@ -709,19 +710,22 @@ func (e *EstadoHLE) glDrawArrays(memoria *core.MemoriaPlana, modo, primero, coun
 	// La app desactiva GL_DEPTH_TEST para el pase 2D del HUD: sin esto el
 	// texto se ocultaba detrás de la geometría 3D y sólo asomaban fragmentos.
 	conZ := e.DepthTest && len(e.Profundidad) == e.Ancho*e.Alto && len(ws) == len(verts)
+	// El frontend ya transformó los vértices a NDC: el backend solo
+	// rasteriza. La instantánea se captura por triángulo, como el
+	// rasterizador software leía el estado hasta C1.
 	tri := func(a, b, c int) {
+		inst := e.instantaneaGL()
+		inst.ConZ = conZ
+		vert := func(k int) VerticeGL {
+			return VerticeGL{X: verts[k][0], Y: verts[k][1], Z: zs[k], W: ws[k], U: uvs[k][0], V: uvs[k][1]}
+		}
 		if conTextura {
 			e.Texturizados++
-			e.trianguloTexturizadoZ(verts[a][0], verts[a][1], zs[a], ws[a],
-				verts[b][0], verts[b][1], zs[b], ws[b],
-				verts[c][0], verts[c][1], zs[c], ws[c],
-				uvs[a][0], uvs[a][1], uvs[b][0], uvs[b][1], uvs[c][0], uvs[c][1], conZ)
+			backend.TrianguloTexturizado(inst, vert(a), vert(b), vert(c))
 			return
 		}
 		e.PlanosDibujados++
-		e.trianguloZ(verts[a][0], verts[a][1], zs[a], ws[a],
-			verts[b][0], verts[b][1], zs[b], ws[b],
-			verts[c][0], verts[c][1], zs[c], ws[c], conZ)
+		backend.TrianguloPlano(inst, vert(a), vert(b), vert(c))
 	}
 	e.CuadroTriangulos += len(verts) / 3
 	if e.ObjetoActual != 0 {
@@ -919,6 +923,7 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 	if strideUV == 0 {
 		strideUV = e.TexCoordSize * componentesUV
 	}
+	backend := e.backendGL()
 	for k := uint32(0); k < count; k++ {
 		indice, ok := indiceEn(vertices, indices, indir, k, tam)
 		if !ok {
@@ -941,7 +946,7 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 			continue
 		}
 		if modo == 0 {
-			e.punto(wx, wy)
+			backend.Punto(e.instantaneaGL(), VerticeGL{X: wx, Y: wy})
 			continue
 		}
 		var u, v float32
@@ -963,16 +968,16 @@ func (e *EstadoHLE) glDrawElements(memoria *core.MemoriaPlana, modo, count, tipo
 		e.TriangulosObjeto[e.ObjetoActual] += len(verts) / 3
 	}
 	for k := 0; k+2 < len(verts); k += 3 {
+		inst := e.instantaneaGL()
+		inst.ConZ = conZ
+		vert := func(n int) VerticeGL {
+			return VerticeGL{X: verts[n][0], Y: verts[n][1], Z: zs[n], W: ws[n], U: uvs[n][0], V: uvs[n][1]}
+		}
 		if conTextura {
-			e.trianguloTexturizadoZ(verts[k][0], verts[k][1], zs[k], ws[k],
-				verts[k+1][0], verts[k+1][1], zs[k+1], ws[k+1],
-				verts[k+2][0], verts[k+2][1], zs[k+2], ws[k+2],
-				uvs[k][0], uvs[k][1], uvs[k+1][0], uvs[k+1][1], uvs[k+2][0], uvs[k+2][1], conZ)
+			backend.TrianguloTexturizado(inst, vert(k), vert(k+1), vert(k+2))
 			continue
 		}
-		e.trianguloZ(verts[k][0], verts[k][1], zs[k], ws[k],
-			verts[k+1][0], verts[k+1][1], zs[k+1], ws[k+1],
-			verts[k+2][0], verts[k+2][1], zs[k+2], ws[k+2], conZ)
+		backend.TrianguloPlano(inst, vert(k), vert(k+1), vert(k+2))
 	}
 	e.actualizarTrama()
 }

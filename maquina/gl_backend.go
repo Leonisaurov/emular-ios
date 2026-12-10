@@ -1,0 +1,182 @@
+package maquina
+
+// Contrato de backend gráfico (C1). Este archivo separa el *frontend*
+// invitado de la ejecución/rasterizado:
+//
+//   - Frontend (sigue en dyld.go + EstadoHLE + los métodos gl* de gl.go):
+//     despacho de símbolos GL, estado del invitado (matrices, viewport,
+//     blend, cull, textura activa), validación de punteros/buffers/VBOs,
+//     lectura de vértices y UV desde la memoria de la app o los VBOs,
+//     transformaciones a NDC y decisiones por llamada (¿texturizado?,
+//     ¿con profundidad?) más la contabilidad observable del cuadro.
+//   - Backend (esta interfaz): recibe primitivas ya transformadas a NDC
+//     junto con una instantánea del estado rasterizable y las convierte
+//     en píxeles. El primer backend es el rasterizador software histórico
+//     (BackendSoftware), que sigue siendo la referencia y el fallback:
+//     su salida debe conservarse exacta (hash canónico de la línea base).
+//
+// Un backend acelerado (C2, prototipo WebGL 2) debe implementar esta misma
+// interfaz sin cambiar la semántica que el invitado observa: el frontend
+// le entrega los mismos vértices NDC, la misma instantánea y los mismos
+// recursos ya subidos por el invitado.
+//
+// Acoplamiento que queda fuera de este contrato (ver docs/agents/C.md):
+// dyld.go despacha los símbolos GL escribiendo directamente campos de
+// EstadoHLE (glGenBuffers/glBindBuffer/glBufferData, glVertexPointer,
+// glTexCoordPointer, glTexImage2D/glTexSubImage2D, glEnable/glDisable,
+// glBlendFunc, glCullFace/glFrontFace, pilas de matrices vía
+// glMatrixMode/glLoadIdentity/glPushMatrix/glPopMatrix/glTranslatef/
+// glRotatef/glScalef/glMultMatrixf/glOrthof, glGetIntegerv/glGetFloatv y
+// el retorno fijo de glCheckFramebufferStatusOES). EstadoHLE vive en
+// frameworks.go y el rasterizador software lee de él el framebuffer, la
+// profundidad y los mapas de texturas/VBOs. Mover esa propiedad al backend
+// exige tocar frameworks.go/dyld.go, reservados a otro frente: es el paso
+// de coordinación con D, no parte de C1. La costura temporal es
+// nuevoBackendGL (una variable de paquete), sustituible por un campo
+// del estado cuando se coordine.
+
+// VerticeGL es un vértice ya transformado por el frontend a coordenadas
+// de recorte. Los campos reproducen exactamente las magnitudes que el
+// rasterizador software consume hoy desde los arrays zsCuadro/wsCuadro/
+// vertsCuadro/uvsCuadro:
+//
+//   - X, Y: NDC tras la división de perspectiva (se dividen por W antes
+//     de construir el VerticeGL, igual que hace glDrawArrays hoy).
+//   - Z: z de recorte ya dividida por W (el `wz` de glDrawArrays).
+//   - W: w de recorte sin dividir (el `ww`); el rasterizador interpola
+//     1/W y reconstruye la z en perspectiva a partir de Z y W.
+//   - U, V: coordenadas de textura del vértice (0 si no hay textura).
+type VerticeGL struct {
+	X, Y float32
+	Z, W float32
+	U, V float32
+}
+
+// InstantaneaGL es una copia por valor del estado rasterizable en el
+// instante de emitir una primitiva. Un backend desacoplado (WebGL) no
+// necesita leer EstadoHLE: todo lo que el rasterizador software consulta
+// por píxel está aquí. DatosTextura comparte el array subyacente con el
+// mapa de texturas (cabecera de slice, sin copia): el backend solo debe
+// leerlo durante la llamada.
+//
+// ConZ es la decisión del frontend para esta llamada de dibujo, no el
+// estado crudo: glDrawArrays exige además GL_DEPTH_TEST y que cada
+// vértice tenga W, mientras que glDrawElements históricamente no consulta
+// DepthTest. Esa diferencia se conserva tal cual (el frontend la decide,
+// el backend la obedece). ConProfundidad es len(Profundidad)==Ancho*Alto
+// en el momento de la captura, el otro requisito que el software comprueba.
+type InstantaneaGL struct {
+	Ancho, Alto    int
+	ViewportX      int
+	ViewportY      int
+	ColorActual    [4]uint8
+	BlendActivo    bool
+	BlendSrc       uint32
+	BlendDst       uint32
+	DepthTest      bool
+	ConZ           bool
+	ConProfundidad bool
+	CullActivo     bool
+	CaraFrontal    uint32
+	CullModo       uint32
+	// Proyeccion00 es Proyeccion[0]: esCaraTrasera no recorta el pase 2D
+	// (proyección ortográfica, |Proyeccion[0]| pequeño) observando ese
+	// elemento.
+	Proyeccion00 float32
+	TexturaID    uint32
+	TexturaAncho uint32
+	TexturaAlto  uint32
+	DatosTextura []byte
+	UsaTextura   bool
+}
+
+// instantaneaGL captura el estado rasterizable vigente. No muta nada:
+// el color de limpieza, el framebuffer y las métricas siguen siendo
+// responsabilidad del frontend (presentación), como hasta C1.
+func (e *EstadoHLE) instantaneaGL() InstantaneaGL {
+	id := e.TexturaActiva
+	return InstantaneaGL{
+		Ancho:          e.Ancho,
+		Alto:           e.Alto,
+		ViewportX:      e.ViewportX,
+		ViewportY:      e.ViewportY,
+		ColorActual:    e.ColorActual,
+		BlendActivo:    e.BlendActivo,
+		BlendSrc:       e.BlendSrc,
+		BlendDst:       e.BlendDst,
+		DepthTest:      e.DepthTest,
+		ConProfundidad: len(e.Profundidad) == e.Ancho*e.Alto && e.Ancho > 0 && e.Alto > 0,
+		CullActivo:     e.CullActivo,
+		CaraFrontal:    e.CaraFrontal,
+		CullModo:       e.CullModo,
+		Proyeccion00:   e.Proyeccion[0],
+		TexturaID:      id,
+		TexturaAncho:   e.TexturaAncho[id],
+		TexturaAlto:    e.TexturaAlto[id],
+		DatosTextura:   e.Texturas[id],
+		UsaTextura:     e.UsaTextura,
+	}
+}
+
+// BackendGL es el contrato entre el frontend invitado y el ejecutor de
+// primitivas. Los métodos reciben vértices NDC ya transformados y la
+// instantánea del estado; no leen registros, memoria del invitado ni
+// punteros GL. La presentación al anfitrión (framebuffer observable,
+// hash, icono) queda, en C1, en el frontend para el backend software;
+// un backend acelerado deberá entregar sus píxeles a esa misma
+// presentación o sustituirla conservando el hash canónico donde la
+// salida deba ser exacta.
+type BackendGL interface {
+	Nombre() string
+	// Punto rasteriza un GL_POINTS ya transformado.
+	Punto(inst InstantaneaGL, v VerticeGL)
+	// TrianguloPlano rasteriza con el color plano de inst.
+	TrianguloPlano(inst InstantaneaGL, a, b, c VerticeGL)
+	// TrianguloTexturizado rasteriza muestreando la textura de inst.
+	TrianguloTexturizado(inst InstantaneaGL, a, b, c VerticeGL)
+}
+
+// BackendSoftware es el rasterizador software histórico adaptado al
+// contrato. Delega en trianguloZ/trianguloTexturizadoZ/punto sin cambiar
+// ni una operación: es la referencia de fidelidad y el fallback de C2.
+// Sigue leyendo el framebuffer, la profundidad, las cachés de spans y los
+// contadores desde EstadoHLE porque esas estructuras aún viven ahí (ver
+// el acoplamiento descrito arriba); la instantánea manda solo en ConZ,
+// que es la decisión de profundidad ya tomada por el frontend y que el
+// software aplicaba como parámetro conZ de las primitivas.
+type BackendSoftware struct {
+	e *EstadoHLE
+}
+
+var _ BackendGL = (*BackendSoftware)(nil)
+
+func (b *BackendSoftware) Nombre() string { return "software" }
+
+func (b *BackendSoftware) Punto(inst InstantaneaGL, v VerticeGL) {
+	b.e.punto(v.X, v.Y)
+}
+
+func (b *BackendSoftware) TrianguloPlano(inst InstantaneaGL, a, bb, c VerticeGL) {
+	b.e.trianguloZ(a.X, a.Y, a.Z, a.W, bb.X, bb.Y, bb.Z, bb.W, c.X, c.Y, c.Z, c.W, inst.ConZ)
+}
+
+func (b *BackendSoftware) TrianguloTexturizado(inst InstantaneaGL, a, bb, c VerticeGL) {
+	b.e.trianguloTexturizadoZ(a.X, a.Y, a.Z, a.W, bb.X, bb.Y, bb.Z, bb.W,
+		c.X, c.Y, c.Z, c.W, a.U, a.V, bb.U, bb.V, c.U, c.V, inst.ConZ)
+}
+
+// nuevoBackendGL construye el backend por defecto. Es una variable para
+// permitir backends alternativos en pruebas y en C2 sin añadir un campo a
+// EstadoHLE (frameworks.go, fuera de la reserva de C); cuando C2 fije la
+// selección, pasará a un campo coordinado con D. El software es el
+// defecto y el fallback.
+var nuevoBackendGL = func(e *EstadoHLE) BackendGL {
+	return &BackendSoftware{e: e}
+}
+
+// backendGL devuelve el backend vigente para este estado. Se obtiene una
+// vez por llamada de dibujo (glDrawArrays/glDrawElements), nunca por
+// píxel ni por triángulo.
+func (e *EstadoHLE) backendGL() BackendGL {
+	return nuevoBackendGL(e)
+}

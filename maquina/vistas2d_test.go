@@ -1,0 +1,156 @@
+package maquina
+
+import (
+	"fmt"
+	"testing"
+)
+
+func buscarPlana(t *testing.T, j JerarquiaVistas, clase string) VistaPlana {
+	t.Helper()
+	for _, v := range j.Vistas {
+		if v.Clase == clase {
+			return v
+		}
+	}
+	t.Fatalf("sin vista %s en el contrato: %+v", clase, j.Vistas)
+	return VistaPlana{}
+}
+
+func hex102(p [4]uint8) string {
+	return fmt.Sprintf("#%02X%02X%02X%02X", p[0], p[1], p[2], p[3])
+}
+
+// TestPintarVistasHelloYContador (B5): píxeles clave en etiqueta y botón
+// (centro y esquinas según sus rects), con volcado para el handoff. El
+// relleno uniforme del rect de la etiqueta certifica que NO se fingen
+// glifos: sin atlas en bundle sólo se pinta el fondo.
+func TestPintarVistasHelloYContador(t *testing.T) {
+	m := cargarHelloConPerfil(t, nil)
+	s := m.HLE.RenderizarVistas()
+	if s.Ancho != 320 || s.Alto != 480 || len(s.Pixeles) != 320*480*4 {
+		t.Fatalf("superficie = %dx%d (%d px)", s.Ancho, s.Alto, len(s.Pixeles))
+	}
+	j := m.HLE.InstantaneaVistas()
+	win := buscarPlana(t, j, "UIWindow")
+	lab := buscarPlana(t, j, "UILabel")
+	bot := buscarPlana(t, j, "UIButton")
+	vistaRaiz := buscarPlana(t, j, "HelloView")
+
+	colorWin := ColorVista2D(win.Clase, win.Objeto)
+	colorLab := ColorVista2D(lab.Clase, lab.Objeto)
+	colorBot := ColorVista2D(bot.Clase, bot.Objeto)
+	colorVista := ColorVista2D(vistaRaiz.Clase, vistaRaiz.Objeto)
+	t.Logf("HelloUIKit pixeles: vista(5,5)=%s etiqueta(160,40)=%s esquina(21,21)=%s boton(160,122)=%s ventana=%s",
+		hex102(s.Pixel(5, 5)), hex102(s.Pixel(160, 40)), hex102(s.Pixel(21, 21)), hex102(s.Pixel(160, 122)), hex102(colorWin))
+	_ = colorWin
+
+	// (5,5) lo cubre la HelloView a pantalla completa (hija de la ventana,
+	// añadida antes que etiqueta y botón): pinta sobre la ventana.
+	if got := s.Pixel(5, 5); got != colorVista {
+		t.Fatalf("pixel de vista raíz (5,5) = %v, esperado %v", got, colorVista)
+	}
+	// Etiqueta: centro y esquina con el mismo color de fondo (sin glifos).
+	if got := s.Pixel(160, 40); got != colorLab {
+		t.Fatalf("centro de etiqueta = %v, esperado fondo %v", got, colorLab)
+	}
+	if got := s.Pixel(21, 21); got != colorLab {
+		t.Fatalf("esquina de etiqueta = %v, esperado fondo uniforme %v", got, colorLab)
+	}
+	if got := s.Pixel(160, 122); got != colorBot {
+		t.Fatalf("centro de botón = %v, esperado %v", got, colorBot)
+	}
+	// Bajo etiqueta y botón (y sin cubrirlos) manda la vista raíz.
+	if got := s.Pixel(160, 200); got != colorVista {
+		t.Fatalf("pixel bajo el botón = %v, esperado vista raíz %v", got, colorVista)
+	}
+
+	// Contador: misma comprobación sobre su fixture.
+	mc := cargarContador(t, sandboxTemporal(t), "com.nucleo.contador")
+	bombearContador(t, mc, func() bool { return textoContador(mc) == "0" })
+	sc := mc.HLE.RenderizarVistas()
+	jc := mc.HLE.InstantaneaVistas()
+	labC := buscarPlana(t, jc, "UILabel")
+	botC := buscarPlana(t, jc, "UIButton")
+	t.Logf("Contador pixeles: etiqueta(160,40)=%s boton(160,122)=%s vista(5,5)=%s",
+		hex102(sc.Pixel(160, 40)), hex102(sc.Pixel(160, 122)), hex102(sc.Pixel(5, 5)))
+	if got := sc.Pixel(160, 40); got != ColorVista2D(labC.Clase, labC.Objeto) {
+		t.Fatalf("centro etiqueta Contador = %v", got)
+	}
+	if got := sc.Pixel(160, 122); got != ColorVista2D(botC.Clase, botC.Objeto) {
+		t.Fatalf("centro botón Contador = %v", got)
+	}
+}
+
+// TestPintarOrdenYOcultosB5: padre→hijo en solapes, subárbol oculto no
+// pinta, y una raíz ajena a la ventana clave queda fuera.
+func TestPintarOrdenYOcultosB5(t *testing.T) {
+	const winObj, hijoObj, ocultoObj, nietoObj, huerfanoObj = 0x4014, 0x4018, 0x401C, 0x4020, 0x4999
+	colorWin := ColorVista2D("UIWindow", winObj)
+	colorHijo := ColorVista2D("UILabel", hijoObj)
+	if colorWin == colorHijo {
+		t.Fatalf("colisión de hash en ids de prueba win=%v hijo=%v", colorWin, colorHijo)
+	}
+	j := JerarquiaVistas{
+		Pantalla:       [4]float32{0, 0, 100, 100},
+		Ventana:        winObj,
+		VentanaVisible: true,
+		Vistas: []VistaPlana{
+			{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 100, 100}, Nivel: 0, Subvistas: []uint32{hijoObj, ocultoObj}},
+			{Objeto: hijoObj, Clase: "UILabel", Rect: [4]float32{10, 10, 50, 50}, Padre: winObj, Nivel: 1},
+			{Objeto: ocultoObj, Clase: "UIView", Rect: [4]float32{60, 60, 30, 30}, Padre: winObj, Oculto: true, Nivel: 1},
+			{Objeto: nietoObj, Clase: "UIButton", Rect: [4]float32{65, 65, 10, 10}, Padre: ocultoObj, Nivel: 2},
+			{Objeto: huerfanoObj, Clase: "UILabel", Rect: [4]float32{0, 0, 10, 10}, Nivel: 0},
+		},
+	}
+	s := &Superficie2D{Pixeles: make([]byte, 100*100*4), Ancho: 100, Alto: 100}
+	PintarJerarquiaEn(s.Pixeles, 100, 100, j)
+	t.Logf("orden/ocultos: padre(5,5)=%s solape(20,20)=%s oculto(75,75)=%s nieto(70,70)=%s",
+		hex102(s.Pixel(5, 5)), hex102(s.Pixel(20, 20)), hex102(s.Pixel(75, 75)), hex102(s.Pixel(70, 70)))
+
+	if got := s.Pixel(5, 5); got != colorWin {
+		t.Fatalf("(5,5) = %v, esperado ventana %v (huérfano fuera de la clave)", got, colorWin)
+	}
+	if got := s.Pixel(20, 20); got != colorHijo {
+		t.Fatalf("solape (20,20) = %v, esperado hijo %v (padre→hijo)", got, colorHijo)
+	}
+	if got := s.Pixel(75, 75); got != colorWin {
+		t.Fatalf("zona oculta (75,75) = %v, esperado ventana %v (oculto no pinta)", got, colorWin)
+	}
+	if got := s.Pixel(70, 70); got != colorWin {
+		t.Fatalf("nieto de oculto (70,70) = %v, esperado ventana %v", got, colorWin)
+	}
+}
+
+// TestPintarVentanaOcultaNoPintaNada (B5): con la ventana oculta vía
+// setHidden: real, la superficie queda transparente en toda la jerarquía.
+func TestPintarVentanaOcultaNoPintaNada(t *testing.T) {
+	m := cargarContador(t, sandboxTemporal(t), "com.nucleo.contador")
+	bombearContador(t, m, func() bool { return textoContador(m) == "0" })
+	enviarMensajeHLE(t, m, m.HLE.Ventana, "setHidden:", 1, 0, 0)
+	s := m.HLE.RenderizarVistas()
+	if got := s.Pixel(160, 122); got != [4]uint8{} {
+		t.Fatalf("botón con ventana oculta pintó %v, esperado transparente", got)
+	}
+	if got := s.Pixel(5, 5); got != [4]uint8{} {
+		t.Fatalf("ventana oculta pintó %v, esperado transparente", got)
+	}
+	t.Logf("ventana oculta: boton(160,122)=%s ventana(5,5)=%s", hex102(s.Pixel(160, 122)), hex102(s.Pixel(5, 5)))
+}
+
+// TestPintarVistasEnBufferDelHost (B5): el punto de consumo de C3,
+// PintarVistas2D sobre un buffer ajeno (como e.Framebuffer), recorta y
+// respeta el tamaño dado sin tocar fuera.
+func TestPintarVistasEnBufferDelHost(t *testing.T) {
+	m := cargarHelloConPerfil(t, nil)
+	buf := make([]byte, 320*480*4)
+	m.HLE.PintarVistas2D(buf, 320, 480)
+	s := &Superficie2D{Pixeles: buf, Ancho: 320, Alto: 480}
+	j := m.HLE.InstantaneaVistas()
+	bot := buscarPlana(t, j, "UIButton")
+	if got := s.Pixel(160, 122); got != ColorVista2D(bot.Clase, bot.Objeto) {
+		t.Fatalf("buffer del host: botón = %v", got)
+	}
+	// Buffer corto o medidas inválidas: no-op sin panic.
+	m.HLE.PintarVistas2D(make([]byte, 16), 320, 480)
+	m.HLE.PintarVistas2D(buf, 0, 0)
+}

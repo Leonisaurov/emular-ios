@@ -1204,3 +1204,80 @@ delegado del acelerómetro en manic2free (`setDelegate:`/`setUpdateInterval:`
 sobre `UIAccelerometer`, sonda tipo `IOS_TIMER_TRACE`/`MSG` ya existente),
 corregir la identidad delegado/objeto en general con test —y verificar que
 mm3 (cuya entrega sí funciona) no regresa— antes de reintentar D4.
+
+## Entrega D5-ACELEROMETRO-DELEGADO (2026-12-10) — identidad corregida; la bola responde
+
+**Causa raíz probada (refuta la hipótesis «delegado en zona de widgets»):**
+el registro del delegado era correcto y el crash era la guarda de
+retorno-al-arranque de `FinalizarEvento`, con el rango de `_start` de mm3
+hardcoded. Con la corrección, la entrega llega y la bola responde al vector.
+
+### 1. Traza literal del registro (re-ejecución en serie, `IOS_DEBUG_ACEL=1 IOS_DUMP_MSG=0:2000000 IOS_DUMP_MSG_FILTRO=Delegate`)
+
+```
+ACEL-SEL paso=136 sel=sharedAccelerometer receptor=0x146F38 clase="" r2=0x3 r3=0x0
+ACEL-SEL paso=152 sel=sharedAccelerometer receptor=0x146F38 clase="" r2=0x20000000 r3=0x3FB11111
+MSG paso=160 sel=setDelegate: receptor=0x146F38 sret=false r0=0x146F38 r1=0x9FEC7 r2=0x40C5ED4
+ACELEVENT2 paso=781130 imp=0x5C20 delegado=0x40C5ED4 acel=0x4145BD0 x=2 y=0
+ACELMSG paso=781140 sel=x valor=2
+ACELMSG paso=781162 sel=y valor=0
+ACELMSG paso=781180 sel=z valor=-1
+```
+
+El delegado que recibe la entrega (`0x40C5ED4`) es **el mismo objeto que la
+app pasó a `setDelegate:`** a los 160 pasos: identidad correcta. Los valores
+`x/y/z` llegan correctos (los `-> 0x0` de D4 eran la palabra baja del
+`double` en R0, no el receptor). El crash venía después, en la vuelta del
+callback: `pop {…,pc}` → stub svc #11 (`0x4145EB0`) → `bx lr` →
+`0x47F4` (epílogo de `_start` de esta build, Entrada `0x471C`) →
+`ldm sp!, {r4,r5,r6,r7,pc}` saca `pc=0`. La guarda que desvía ese retorno a
+la trampolina del run loop buscaba el LR en `[0x3FD8, 0x4050]` —el
+`_start` de mm3— (`maquina/maquina.go`, antes de la corrección), así que en
+manic2free no saltaba nunca.
+
+### 2. Corrección general + test
+
+`maquina/maquina.go` (`FinalizarEvento`): la ventana de arranque se deriva
+de `Imagen.Entrada` (`[Entrada, Entrada+0x100)`, enmascarando el bit 0 del
+LR), con el rango legado como fallback solo si la Entrada es 0. Sin caso
+especial de juego ni de build. Test nuevo
+`TestFinalizarEventoRedirigeRetornoAlArranque` (`maquina/maquina_test.go`):
+con Entrada `0x471C` y LR restaurado `0x47F4` — **antes** de la corrección:
+`LR=0x47F4, esperaba la trampolina del run loop 0x1FFE8 (lrArranque=0x0)`
+(FAIL); **después**: PASS, y un LR fuera del arranque no se redirige.
+
+### 3. Reintento de la entrega (manic2free, 30M pasos)
+
+```
+ACELEVENT2 … (82 entregas en 30M pasos, sin crash)
+BXT paso=14000000 rb=0xD00B40 loc=72.77548,-0.54229987,7.197606 rb=84.02173,-0.6314905,7.238426 v=165.50632,-1.3140253,-4.0199313 w=0,-0.08239414,-0.5001699
+```
+
+(`IOS_ACEL=2,0`: frente a la base loc@14M `(-13.084458,…,6.9134445)`
+v=`(-108.42446,…)`; `resultado=en-ejecucion` a 30M.) Con `IOS_ACEL=0,2`:
+`loc=73.095436,19.86654,7.162773 v=166.32033,51.78486,-4.0342374` — la
+respuesta es dependiente del vector (vy pasa de −1.31 a +51.78). Llega al
+delegado con receptor válido (valores `x/y/z` correctos en `ACELMSG`) y la
+bola responde.
+
+### 4. No regresión en mm3freeipad (20M pasos, entorno canónico D3)
+
+```
+bundle=mm3freeipad arquitectura= entrada=0x3FD8 … resueltas=215/216 …
+framebuffer pixeles=57941 trama=0xAAC203B22ECEFCC1
+resultado=en-ejecucion
+```
+
+Idéntica al control previo a la corrección (misma trama canónica).
+
+### Gate y propuesta COMPATIBILIDAD
+
+Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
+→ `ok nucleo/loader 0.003s` / `ok nucleo/maquina 0.038s` (2026-12-10).
+Fila propuesta para sustituir la de manic2free en `COMPATIBILIDAD.md`:
+
+| `manic2free.ipa` | fat armv6+armv7 → armv7, entry 0x471C | ✓ 214/214 | ✓ | ✓ (perfil bienvenida) | ✓ acelerómetro: entrega al delegado con valores correctos y la bola responde al vector (D5; fix general de la ventana de arranque en `FinalizarEvento`) | Sin flags se queda en howtoplay (dt=0) por diseño; control humano hasta la meta pendiente de demostrar |
+
+Siguiente acción concreta: control cerrado (autoguía del arnés o UI web)
+sobre manic2free ya interactivo, hasta la meta del nivel —mismo frente que
+en mm3—, sin tocar la entrega.

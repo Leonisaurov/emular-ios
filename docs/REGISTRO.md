@@ -18568,6 +18568,15 @@
 - Salida: cherry-pick limpio; grep 0×7 con BXT@20M idénticas entre (0,0) y (0,2).
 - Estado: HECHO. Siguiente vía: D10 en curso; A10/B8-fix/C6 en curso.
 
+### 2026-12-10 20:44 — B8 integrada (texto legible en lo presentado; trama IPA intacta)
+- Objetivo: integrar B8 (fuente bitmap propia + glifos) tras sus condiciones de tests (Ω y borde de padding).
+- Hecho: cherry-pick `f753ebe`..`338d1f2` → `main` (`3f61da9`..`f8489eb`), incluidas las condiciones: carácter sin tabla avanza en blanco fijado por test, y el padding cuenta en el «cabe» a escala 2 (escala 1 antes que amputar; caía antes del fix). Suite `./...` verde en destino; WASM reconstruido y `cdp-web-check` con trama `567405AB997D13CF` (el texto solo se pinta con jerarquía; el IPA no tiene). Creada B9 (escala UIScreen real) asignada a B.
+- Comando: tests filtrados `TestPintarCaracterSinTablaB8|TestPintarBordePaddingEscalaB8` en el wt (PASS);
+  `git cherry-pick f753ebe 3e74213 469e2e8 dc585a8 7ffb6e7 338d1f2`;
+  `tcr … go test -count=1 -p 1 ./...`; `make build-js`; `node scripts/cdp-web-check.mjs`.
+- Salida: cherry-pick limpio; 6 paquetes `ok`; CDP `20451 px · trama 567405AB997D13CF`, `ok:true`.
+- Estado: HECHO. Siguiente vía: B9 en curso; críticas de C6/D10 y A10-fix en curso.
+
 ### 2026-12-10 20:35 — B6, A8, C4 y D8 integradas; A9/B7/C5/D9 en curso
 - Objetivo: integrar las entregas B6 (condiciones B5), A8 (discriminantes CBZ-IT + métrica VFP), C4 (gancho activo) y D8 (barrido Δv) con gates en destino.
 - Hecho: B6 (`83e61b6`..`825702e`) y A8 (`fbb8347`..`7e7a315`) cherry-pick limpios con gates verdes; C4 cherry-pick SOLO `7e0cb14`+`c27ce46` (saltando andamiajes `371ed01`/`53e8ca4`, confirmado limpio por el crítico) con arnés CDP re-ejecutado en destino idéntico (exactos 53,34 %, histograma, `subidasLote=30/1`, vistas padre/hijo exactas, `errores=[]`) y trama del IPA intacta; D8 (`5a3f506`, `ee34a93`) con coordenadas/distancias corregidas y vía diagonal abierta en `COMPATIBILIDAD.md`. Creadas C5 (semántica de hash en `presentarCuadro`), B7 (ciclo/removeSubview), A9 (RSB/TST/ADC) y D9 (mm3 puerta 1 natural), asignadas. WASM reconstruido desde el HEAD integrado y trama verificada.

@@ -413,7 +413,7 @@
       "prioridad": 3,
       "dependencias": ["B7-CICLO-Y-ARBOL", "C4-GANCHO-ACTIVO"],
       "criterios_aceptacion": ["glifos ASCII imprimibles necesarios para los fixtures, definidos en código, con test de píxeles (zona de texto ≠ fondo uniforme)", "recorte/alineación documentados; texto fuera del rect no se pinta", "trama del IPA intacta tras integrar (reverifica orquestador)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/vistas2d*.go"],
       "commit_base": "da19a0a",
@@ -458,6 +458,19 @@
       "commit_base": "da19a0a",
       "evidencia": "D9: Δv=0 en spawn a reloj por cuadros (re-ejecutado); histórico D1 con RELOJ_MS=50 llegó a 74,2 de puerta (REGISTRO:17072-17074)",
       "proxima_accion": "Reproducir IOS_RELOJ_MS=50 a horizonte largo y medir la salida del spawn"
+    },
+    {
+      "id": "B9-ESCALA-UISCREEN",
+      "objetivo": "Escala real de UIScreen por perfil (scale ≠ 1 cuando el perfil lo declare) con bounds/applicationFrame acordes y pintura de vistas/texto a esa escala en vistas2d (tests de píxeles a escala 2), sin romper el defecto 320×480@1 de los fixtures",
+      "prioridad": 4,
+      "dependencias": ["B8-TEXTO-GLIFOS"],
+      "criterios_aceptacion": ["scale por perfil con tests de bounds/applicationFrame/scale por dispatch", "pintura a escala 2 verificada en píxeles (fondo y glifo escalados sin recorte espurio)", "por defecto (perfil sin escala) el volcado B5/B8 no cambia"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/uiscreen*.go", "maquina/vistas2d*.go", "maquina/fuente2d.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B3/B8: scale fijo en 1 declarado; pintura actual asume escala de coordenadas del perfil",
+      "proxima_accion": "Escala por perfil en UIScreen + pintura escalada con tests"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

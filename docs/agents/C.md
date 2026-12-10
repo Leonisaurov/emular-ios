@@ -726,12 +726,20 @@ canvas, y el backend WebGL2 es solo `js&&wasm`,
   `NuevoBackendWebGL2`: llamantes solo en `cmd/c2escena/main.go`
   (arnés ya existente en C9/C10) más definiciones y tests en
   `maquina/`; **ningún llamante nuevo en producto**.
-- **Ventana fija tipo engine:** 17 chunks de 1M pasos con el bucle
-  de `ejecutarIPA` del engine (`Paso()` cerrando eventos UIKit y
-  `SincronizarTrama()` por chunk; `ventanaEngine` espeja ese bucle
-  sin tocar `cmd/engine`), a igualdad de pasos verificada entre
-  corridas. El render por chunk (Paso + `SincronizarTrama`) se
-  cronometra sin `finish()` de WebGL por chunk y sin la captura.
+- **Ventana nominal tipo engine (no espejo literal de
+  `ejecutarIPA`):** 17 chunks nominales con break temprano en el
+  1.º (como `ejecutarIPA`: retorna al primer `!DespacharEventoUI`)
+  e inserción de `SincronizarTrama()` por chunk en el arnés; total
+  16.000.416 pasos (no 17M literales). Divergencia confirmada por
+  el crítico: el engine retorna al primer `!DespacharEventoUI()`
+  mientras `ventanaEngine` continúa al chunk siguiente (sin tocar
+  `cmd/engine`); el chunk 1 sale truncado (≈416 pasos; la captura
+  del chunk 2 va a 1.000.416 pasos). La A/B sigue siendo válida
+  —mismo bucle en ambos lados y hashes reproducidos también por
+  el crítico—; solo cambia el rotulado. A igualdad de pasos
+  verificada entre corridas, el render por chunk (Paso +
+  `SincronizarTrama`) se cronometra sin `finish()` de WebGL por
+  chunk y sin la captura.
 - **Captura por chunk:** último frame presentado por chunk con
   avance de contador (1 captura/chunk si `Cuadros` avanzó; frames
   intermedios no capturados), fuera de la medida del chunk —
@@ -756,13 +764,18 @@ oscilando entre corridas (108,05/61,95 ms). **No se usan** como
 evidencia de coste de render, de `PresentarLote` ni de readback, ni
 se afirma magnitud ni ventaja alguna (SwiftShader, sin GPU real);
 los valores de abajo quedan como registro literal de corridas
-interferidas. Los pasos/hashes/histograma reproducen exactamente
+interferidas. **Reafirmado tras la crítica C11:** estos costes
+(inflados ≈2–3× por carga paralela, también en la re-corrida del
+crítico) quedan **fuera de toda comparativa con C8** —la mención a
+las medianas de C8 de arriba es solo el criterio de detección de
+la interferencia, no una comparativa— **y de toda afirmación de
+ventaja**, hasta la corrida limpia C12 ya propuesta. Los pasos/hashes/histograma reproducen exactamente
 los valores limpios ya establecidos en C6–C10, pero esa coincidencia
 no limpia los tiempos de esta corrida.
 
 Valores literales deterministas de ambas corridas (idénticos entre
 sí y a C6–C10): pasos finales 16.000.416 en ambos lados
-(`pasosFinalesIguales:true`), 17 chunks, 4 cuadros, 768×1024;
+(`pasosFinalesIguales:true`), 17 chunks nominales, 4 cuadros, 768×1024;
 lote WebGL `subidasLote=1, subidasTextura=1, dibujos=1`. Capturas:
 chunk 2 (pasos 1.000.416, `Cuadros`=2), hash software=WebGL
 `3FE01B4ACFE22325`, comparativa exactos 786432 (100 %),
@@ -770,7 +783,8 @@ histograma `[786432,0,0,0,0,0,0]` (solo clear); chunk 17 (pasos
 16.000.416, `Cuadros`=4), hash software `AAC203B22ECEFCC1` y WebGL
 `A8866AC70B02DEBD`, exactos 774706 (98,51 %), histograma
 `[774706,3193,1493,1089,1706,4245,0]`, p99=9, media 0,48.
-Costes literales **interferidos** (no evidencia; corrida 1/2):
+Costes literales **interferidos** (no evidencia y fuera de toda
+comparativa con C8 y de toda afirmación de ventaja; corrida 1/2):
 render software 5717,69/4597,99 ms, render WebGL 5522,5/4816,09 ms,
 `PresentarLote` pre-readback 1477,1/1467,2 ms, readback total
 216,1/123,9 ms (108,05/61,95 ms por captura).

@@ -737,12 +737,14 @@ func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
 	return resultados
 }
 
-// --- Modo engine (C11): ventana fija tipo engine en el arnés ---
+// --- Modo engine (C11): ventana nominal tipo engine en el arnés ---
 
-// chunksVentanaEngine es el presupuesto fijo de la ventana tipo
-// engine: 17 chunks de 1M pasos, la misma ventana determinista que
-// C6-C10 estabilizó (16.000.416 pasos, 4 cuadros), pero fijada por
-// conteo de chunks en vez de por objetivo de pasos.
+// chunksVentanaEngine es el presupuesto nominal de la ventana tipo
+// engine: 17 chunks nominales con break temprano en el 1.º (como
+// ejecutarIPA: retorna al primer !DespacharEventoUI) e inserción
+// de SincronizarTrama por chunk en el arnés; total 16.000.416
+// pasos (no 17M literales). Es la misma ventana determinista que
+// C6-C10 estabilizó (4 cuadros), fijada por conteo de chunks.
 const chunksVentanaEngine = 17
 
 // capturaEngine es una captura por chunk: el último frame presentado
@@ -756,12 +758,16 @@ type capturaEngine struct {
 	frame   []byte
 }
 
-// ventanaEngine avanza la máquina nChunks de 1M pasos con el bucle
-// de ejecutarIPA del engine (cmd/engine, sin tocarlo): cada chunk
-// ejecuta Paso() cerrando eventos UIKit en su punto de retorno y
-// cierra con SincronizarTrama, como la UI al pedir la trama. El
-// tiempo de chunk (render) se cierra tras SincronizarTrama y antes
-// de capturar; capturar va fuera de la medida del chunk.
+// ventanaEngine avanza la máquina hasta nChunks nominales de 1M
+// pasos siguiendo el bucle de ejecutarIPA del engine (cmd/engine,
+// sin tocarlo) con una divergencia declarada: el engine retorna al
+// primer !DespacharEventoUI, mientras este bucle break-ea al chunk
+// siguiente e inserta SincronizarTrama por chunk (en el 1.º hay
+// break temprano, ≈416 pasos, de ahí un total de 16.000.416 y no
+// 17M literales). Cada chunk ejecuta Paso() cerrando eventos UIKit
+// en su punto de retorno; el tiempo de chunk (render) se cierra
+// tras SincronizarTrama y antes de capturar; capturar va fuera de
+// la medida del chunk.
 func ventanaEngine(m *maquina.Maquina, nChunks int, capturar func(m *maquina.Maquina, chunk int)) ([]float64, error) {
 	tiempos := make([]float64, 0, nChunks)
 	for chunk := 1; chunk <= nChunks; chunk++ {
@@ -798,8 +804,9 @@ func listaCapturasEngine(caps []capturaEngine) []map[string]interface{} {
 	return salida
 }
 
-// ejecutarVentanaEngine corre la ventana fija dos veces a igualdad
-// de chunks y de pasos: primero software (defecto) y después WebGL2
+// ejecutarVentanaEngine corre la ventana nominal dos veces a
+// igualdad de chunks nominales y de pasos: primero software
+// (defecto) y después WebGL2
 // seleccionado por sesión (opt-in C9, UsarBackendEnSesion sobre la
 // segunda máquina; ni el defecto ni la fábrica global se tocan). En
 // la corrida WebGL el frame presentado de cada captura se obtiene
@@ -817,7 +824,7 @@ func ejecutarVentanaEngine(datos []byte, canvas js.Value) map[string]interface{}
 			"tras PresentarLote explicito y la software es la trama presentada del engine " +
 			"(tramaPresentada). Las vistas 2D componen solo sobre el software " +
 			"(presentarDatos), no sobre el canvas GL: esa diferencia va incluida en la discrepancia.",
-		"metodo": "ventana fija de 17 chunks de 1M pasos, a igualdad de pasos entre corridas (verificado y declarado); " +
+		"metodo": "17 chunks nominales con break temprano en el primero (como ejecutarIPA: retorna al primer !DespacharEventoUI) e insercion de SincronizarTrama por chunk en el arnes; total 16000416 pasos (no 17M literales); a igualdad de pasos entre corridas (verificado y declarado); " +
 			"seleccion WebGL2 opt-in por sesion (UsarBackendEnSesion, C9), defecto software intacto; " +
 			"render por chunk = Paso + SincronizarTrama, sin finish() de WebGL por chunk; " +
 			"captura: ultimo frame presentado por chunk con avance de contador (1 captura/chunk si Cuadros avanzo; frames intermedios no capturados); " +

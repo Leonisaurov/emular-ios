@@ -1744,6 +1744,63 @@ siguiente: UI web humana». Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test
 cambios de código en D11 (solo este handoff); manic2free no reverificado
 por no tocar el HLE en esta tarea.
 
+## Entrega D13-DOSIS-LARGA (2026-12-10) — dosis larga invalidada por contención del CDP; sin movimiento en la evidencia válida
+
+Veredicto: **fracaso honesto — ninguna corrida larga limpia completada en
+esta sesión** por contención del CDP 9222 compartido (dos intentos
+invalidados con checkpoints literales); la evidencia válida previa (D12,
+corrida 1: +23.3M pasos por eventos, bola idéntica en el spawn) se
+mantiene como única medida limpia de dosis web. Sin tocar estado del
+emulador: solo eventos CDP sobre la UI. Script extendido en esta rama
+con modo `larga` (eventos espaciados 100ms sin ráfaga + checkpoints por
+tramo + guarda de interferencia por retroceso de pasos o cambio de
+objeto de la bola). Salidas en `~/Develop/.tmp/cdp-entrada-larga{,2}.json`,
+capturas `~/Develop/.tmp/cdp-entrada-larga{,2}.png`.
+
+Comando: `node scripts/cdp-entrada-check.mjs http://127.0.0.1:8766/
+<ruta-png> larga` (serializado; sin lanzar otro navegador).
+
+Secuencia larga: arrastre1 x1500 espaciado 100ms hacia el borde derecho
+(checkpoint cada 300), giro derecha 30s, arrastre2 x1000 espaciado 100ms
+(checkpoint cada 250). Dosis teórica si ningún evento se pierde:
+1500×50000 + 300×50000 (giro) + 1000×50000 ≈ 140M pasos atribuibles.
+
+### Intentos (en serie)
+
+- **Intento 1 (invalidado):** checkpoints `arrastre1@300/@600/@900` con
+  pasos 19000416 y loc de spawn; en `@1200` los pasos retroceden a
+  13080362 y la bola pasa al objeto `13602224` en
+  `(6.4483414,-0.036673766,6.839843)` — la página del target compartido
+  fue recargada por otro frente a manic2free por defecto a mitad de
+  secuencia (la captura final muestra esa otra sesión). El
+  `movio=true` de esa corrida es falso positivo por cambio de app/sesión,
+  no movimiento atribuible a la entrada.
+- **Intento 2 (invalidado, con la guarda nueva):** `interferido=true`;
+  checkpoints `arrastre1@300…@1500` y `tras-arrastre1` congelados en
+  pasos=19000416 con loc de spawn (los pasos dejaron de avanzar durante
+  el arrastre: el handler no ejecutó lotes —contención/coalescencia no
+  acotada en esta corrida—); en `tras-giro` los pasos caen a 10080367 y
+  la bola vuelve a ser la de manic2free `(6.4483414,-0.036673766,6.839843)`
+  en `arrastre2@250` en adelante: recarga externa de nuevo.
+- **Evidencia válida que queda:** la corrida 1 de D12 (dosis corta
+  espaciada): +23.3M pasos por eventos, loc idéntica en spawn,
+  `interferido=false` — y la corrida limpia del crítico en D12 (+44.0M,
+  loc idéntica). Ninguna dosis web medida saca la bola del spawn; la
+  magnitud entregada por dosis sigue variable por carga/coalescencia
+  (D12: varianza ~15×), y en los intentos D13 el propio 9222 compartido
+  impidió completar una dosis larga limpia.
+
+### Clasificación y siguiente vía
+
+Bloqueo de **contención del CDP compartido** para la evidencia (no del
+control en sí): hacen falta dos reintentos largos en una ventana con el
+9222 serializado de verdad por el orquestador; el script ya detecta y
+descarta la interferencia (retroceso de pasos o cambio de objeto), así
+que la próxima corrida larga limpia será interpretable sin ambigüedad.
+Puerta 1 sigue sin alcanzarse (D11). Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
+→ `ok nucleo/loader 0.002s` / `ok nucleo/maquina 0.119s` (2026-12-10). Sin
+cambios en `web/` ni en el motor (solo `scripts/` + este handoff).
+
 ## Entrega D12-ENTRADA-UI-WEB (2026-12-10) — entrada humana despachada; la bola no sale del spawn en web
 
 Veredicto: **entrada humana verificable despachada, bola sin movimiento**

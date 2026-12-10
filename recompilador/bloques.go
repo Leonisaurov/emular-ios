@@ -279,7 +279,8 @@ func esEscrituraPC(instr cpu.Instruccion) bool {
 	case cpu.OperacionMOV, cpu.OperacionADD, cpu.OperacionSUB, cpu.OperacionAND,
 		cpu.OperacionORR, cpu.OperacionEOR, cpu.OperacionBIC, cpu.OperacionMVN,
 		cpu.OperacionADC, cpu.OperacionSBC, cpu.OperacionRSB, cpu.OperacionRSC,
-		cpu.OperacionLDR:
+		cpu.OperacionLDR, cpu.OperacionLDRB, cpu.OperacionLDRH,
+		cpu.OperacionLDRSB, cpu.OperacionLDRSH:
 		return instr.Rd == 15
 	case cpu.OperacionPOP, cpu.OperacionLDM:
 		return instr.RLista&(1<<15) != 0

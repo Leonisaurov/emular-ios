@@ -1293,6 +1293,145 @@ func TestBloquesCbzCbnzDiferencial(t *testing.T) {
 	}
 }
 
+// TestBloquesMovwMovtDiferencial cubre MOVW/MOVT en A32 y Thumb-2 con
+// diferenciales ejecutados; las banderas se quedan como las dejó el
+// preset en ambas rutas (el intérprete no las toca en MOVW/MOVT).
+func TestBloquesMovwMovtDiferencial(t *testing.T) {
+	t.Run("A32", func(t *testing.T) {
+		programa := []uint32{0xE3010234, 0xE34A0BCD, 0xE12FFF1E} // movw r0,#0x1234; movt r0,#0xABCD; bx lr
+		memoria := core.NuevaMemoriaPlana(0x100, nil)
+		for i, p := range programa {
+			memoria.Escribir32(uint32(i)*4, p)
+		}
+		bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0}, 4096)
+		if err != nil {
+			t.Fatalf("DescubrirBloques: %v", err)
+		}
+		nuevo := func() *core.Registros {
+			return &core.Registros{R: [16]uint32{0: 0xDEAD0000, 14: 0x1000}, CPSR: cpu.FlagN | cpu.FlagC}
+		}
+		regInterp := nuevo()
+		correrHastaCentinelaA32(t, cpu.NuevoInterpretador(regInterp, memoria, nil), 0x1000)
+		regIR := nuevo()
+		fr := EjecutarIR(regIR, memoria, bloques, ClaveBloque{Dir: 0}, 100)
+		if fr.Motivo != FronteraSinBloque {
+			t.Fatalf("frontera IR = %+v", fr)
+		}
+		compararEstado(t, "MOVW/MOVT A32", regIR, regInterp)
+		if regIR.R[0] != 0xABCD1234 || regIR.CPSR != cpu.FlagN|cpu.FlagC {
+			t.Fatalf("r0=0x%08X CPSR=0x%08X, esperado ABCD1234 y banderas preset intactas", regIR.R[0], regIR.CPSR)
+		}
+	})
+	t.Run("Thumb", func(t *testing.T) {
+		medias := []uint16{0xF241, 0x2034, 0xF6CA, 0x30CD, 0x4770} // movw r0,#0x1234; movt r0,#0xABCD; bx lr
+		memoria := core.NuevaMemoriaPlana(0x100, nil)
+		for i, m := range medias {
+			memoria.Escribir16(uint32(i*2), m)
+		}
+		bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0, Thumb: true}, 4096)
+		if err != nil {
+			t.Fatalf("DescubrirBloques: %v", err)
+		}
+		nuevo := func() *core.Registros {
+			return &core.Registros{R: [16]uint32{0: 0xDEAD0000, 14: 0x1001}, CPSR: cpu.FlagN | cpu.FlagC}
+		}
+		regInterp := nuevo()
+		it := cpu.NuevoInterpretador(regInterp, memoria, nil)
+		it.Thumb = true
+		for pasos := 0; regInterp.R[15] != 0x1000; pasos++ {
+			if pasos > 20 {
+				t.Fatalf("sin centinela (PC=0x%X)", regInterp.R[15])
+			}
+			if err := it.Paso(); err != nil {
+				t.Fatalf("paso intérprete %d: %v", pasos, err)
+			}
+		}
+		regIR := nuevo()
+		fr := EjecutarIR(regIR, memoria, bloques, ClaveBloque{Dir: 0, Thumb: true}, 100)
+		if fr.Motivo != FronteraSinBloque {
+			t.Fatalf("frontera IR = %+v", fr)
+		}
+		compararEstado(t, "MOVW/MOVT Thumb", regIR, regInterp)
+		if regIR.R[0] != 0xABCD1234 || regIR.CPSR != cpu.FlagN|cpu.FlagC {
+			t.Fatalf("r0=0x%08X CPSR=0x%08X", regIR.R[0], regIR.CPSR)
+		}
+	})
+}
+
+// TestBloquesCbzRtFueraDeBanco es la condición pre-enchufe 1: el Rt>=16 es
+// inalcanzable vía decodificador (CBZ Thumb trae 0-7), pero una IR
+// construida a mano no debe panicar el ejecutor: guarda en traducir y
+// defensa gemela en ejecución → frontera no-soportada.
+func TestBloquesCbzRtFueraDeBanco(t *testing.T) {
+	bloques := map[ClaveBloque]*Bloque{
+		{Dir: 0, Thumb: true}: {
+			Clave:   ClaveBloque{Dir: 0, Thumb: true},
+			Termino: TerminoRamaDirecta,
+			Instrs: []InstrIR{
+				{PC: 0, Thumb: true, Op: IROpCbz, Cond: 0xE, Rt: 16, Tamano: 2, Desplazamiento: 4},
+			},
+		},
+	}
+	reg := &core.Registros{}
+	fr := EjecutarIR(reg, nil, bloques, ClaveBloque{Dir: 0, Thumb: true}, 100)
+	if fr.Motivo != FronteraNoSoportada || fr.PC != 0 || !strings.Contains(fr.Mensaje, "fuera del banco") {
+		t.Fatalf("fr=%+v, esperado no-soportada por Rt fuera del banco sin panicar", fr)
+	}
+}
+
+// TestBloquesCbzBajoITDiferencial es la condición pre-enchufe 2: CBZ/CBNZ
+// como única instrucción de un bloque IT, ejecutados (no solo leídos).
+func TestBloquesCbzBajoITDiferencial(t *testing.T) {
+	for _, caso := range []struct {
+		nombre   string
+		medias   []uint16
+		r1       uint32
+		esperaR1 uint32
+		esperaR2 uint32
+	}{
+		{"cbz it eq tomado", []uint16{0x2000, 0xBF08, 0xB109, 0x2207, 0x4770, 0x2209, 0x4770}, 0, 0, 9},
+		{"cbz it eq no tomado", []uint16{0x2001, 0xBF08, 0xB109, 0x2207, 0x4770, 0x2209, 0x4770}, 5, 5, 7},
+		{"cbnz it ne tomado", []uint16{0x2001, 0xBF18, 0xB909, 0x2207, 0x4770, 0x2209, 0x4770}, 3, 3, 9},
+		{"cbnz it ne no tomado", []uint16{0x2001, 0xBF18, 0xB909, 0x2207, 0x4770, 0x2209, 0x4770}, 0, 0, 7},
+	} {
+		t.Run(caso.nombre, func(t *testing.T) {
+			crear := func() (*core.MemoriaPlana, blockState) {
+				mem := core.NuevaMemoriaPlana(0x100, nil)
+				for i, m := range caso.medias {
+					mem.Escribir16(uint32(i*2), m)
+				}
+				return mem, blockState{reg: &core.Registros{R: [16]uint32{1: caso.r1, 14: 0x1001}}}
+			}
+			memInterp, estadoInterp := crear()
+			memIR, estadoIR := crear()
+			bloques, err := DescubrirBloques(memIR, ClaveBloque{Dir: 0, Thumb: true}, 4096)
+			if err != nil {
+				t.Fatalf("DescubrirBloques: %v", err)
+			}
+			it := cpu.NuevoInterpretador(estadoInterp.reg, memInterp, nil)
+			it.Thumb = true
+			for pasos := 0; estadoInterp.reg.R[15] != 0x1000; pasos++ {
+				if pasos > 50 {
+					t.Fatalf("sin centinela (PC=0x%X)", estadoInterp.reg.R[15])
+				}
+				if err := it.Paso(); err != nil {
+					t.Fatalf("paso intérprete %d: %v", pasos, err)
+				}
+			}
+			fr := EjecutarIR(estadoIR.reg, memIR, bloques, ClaveBloque{Dir: 0, Thumb: true}, 1000)
+			if fr.Motivo != FronteraSinBloque || fr.PC != 0x1000 || !fr.Thumb {
+				t.Fatalf("frontera IR = %+v", fr)
+			}
+			compararEstado(t, caso.nombre, estadoIR.reg, estadoInterp.reg)
+			if estadoIR.reg.R[1] != caso.esperaR1 || estadoIR.reg.R[2] != caso.esperaR2 {
+				t.Fatalf("r1=0x%X r2=0x%X, esperado %X/%X", estadoIR.reg.R[1], estadoIR.reg.R[2], caso.esperaR1, caso.esperaR2)
+			}
+		})
+	}
+}
+
+type blockState struct{ reg *core.Registros }
+
 func clavesDe(bloques map[ClaveBloque]*Bloque) []ClaveBloque {
 	out := make([]ClaveBloque, 0, len(bloques))
 	for k := range bloques {

@@ -55,6 +55,8 @@ const (
 	IROpStm
 	IROpCbz
 	IROpCbnz
+	IROpMovw
+	IROpMovt
 )
 
 func (o OpIR) String() string {
@@ -99,6 +101,10 @@ func (o OpIR) String() string {
 		return "cbz"
 	case IROpCbnz:
 		return "cbnz"
+	case IROpMovw:
+		return "movw"
+	case IROpMovt:
+		return "movt"
 	default:
 		return "no-soportada"
 	}
@@ -358,9 +364,25 @@ func traducir(instr cpu.Instruccion, pc uint32, thumb bool) InstrIR {
 		// Con PC en la lista es terminador indirecto en el descubrimiento,
 		// pero la carga sí se ejecuta (salto interworking por el bit 0).
 		return soporte(IROpLdm, "")
+	case cpu.OperacionMOVW:
+		if instr.Rd >= 16 {
+			return soporte(IROpNoSoportada, "registro fuera del banco en MOVW")
+		}
+		return soporte(IROpMovw, "")
+	case cpu.OperacionMOVT:
+		if instr.Rd >= 16 {
+			return soporte(IROpNoSoportada, "registro fuera del banco en MOVT")
+		}
+		return soporte(IROpMovt, "")
 	case cpu.OperacionCBZ:
+		if instr.Rt >= 16 {
+			return soporte(IROpNoSoportada, "registro probado fuera del banco en CBZ")
+		}
 		return soporte(IROpCbz, "")
 	case cpu.OperacionCBNZ:
+		if instr.Rt >= 16 {
+			return soporte(IROpNoSoportada, "registro probado fuera del banco en CBNZ")
+		}
 		return soporte(IROpCbnz, "")
 	case cpu.OperacionSVC:
 		return soporte(IROpSVC, "")
@@ -859,6 +881,30 @@ func EjecutarIR(regs *core.Registros, memoria core.Memoria32, bloques map[ClaveB
 				continue
 			}
 			switch ins.Op {
+			case IROpMovw, IROpMovt:
+				if ins.Rd >= 16 {
+					return parar(FronteraNoSoportada, ins.PC, ins.Thumb, "registro destino fuera del banco en MOVW/MOVT")
+				}
+				// Sin banderas: el intérprete no las toca en MOVW/MOVT
+				// (cpu/interprete.go casos MOVW/MOVT).
+				if ins.Op == IROpMovw {
+					regs.R[ins.Rd] = ins.Inmediato
+				} else {
+					regs.R[ins.Rd] = (regs.R[ins.Rd] & 0xFFFF) | (ins.Inmediato << 16)
+				}
+			case IROpCbz, IROpCbnz:
+				if ins.Rt >= 16 {
+					return parar(FronteraNoSoportada, ins.PC, ins.Thumb, "registro probado fuera del banco en CBZ/CBNZ")
+				}
+				esCero := regs.R[ins.Rt] == 0
+				if (ins.Op == IROpCbz && esCero) || (ins.Op == IROpCbnz && !esCero) {
+					dest := destinoDe(ins)
+					siguiente = &dest
+				} else {
+					dest := ClaveBloque{Dir: (ins.PC + ins.Tamano) &^ 1, Thumb: ins.Thumb}
+					siguiente = &dest
+				}
+				terminoNormal = false
 			case IROpLdm, IROpStm:
 				mensaje, pararBloque, thumbPC := ejecutarBloqueIR(regs, memoria, ins)
 				if pararBloque {
@@ -875,18 +921,6 @@ func EjecutarIR(regs *core.Registros, memoria core.Memoria32, bloques map[ClaveB
 				if mensaje, pararMem := ejecutarMemoriaIR(regs, memoria, ins); pararMem {
 					return parar(FronteraNoSoportada, ins.PC, ins.Thumb, mensaje)
 				}
-			case IROpCbz, IROpCbnz:
-				esCero := regs.R[ins.Rt] == 0
-				if (ins.Op == IROpCbz && esCero) || (ins.Op == IROpCbnz && !esCero) {
-					dest := destinoDe(ins)
-					siguiente = &dest
-				} else {
-					// No tomado: cae a la siguiente instrucción (el bloque
-					// termina aquí; Sucesores[0] sería el destino).
-					dest := ClaveBloque{Dir: (ins.PC + ins.Tamano) &^ 1, Thumb: ins.Thumb}
-					siguiente = &dest
-				}
-				terminoNormal = false
 			case IROpB:
 				dest := destinoDe(ins)
 				siguiente = &dest

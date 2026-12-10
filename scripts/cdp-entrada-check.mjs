@@ -28,7 +28,11 @@ import { resolve } from 'node:path';
 // los pasos retroceden en cualquier tramo consecutivo.
 function detectarInterferencia(antes, hitos, despues) {
   if (!despues?.bola || despues.pasos == null) return true;
-  const seq = [antes, ...(hitos || []), despues].filter((m) => m && m.bola);
+  const seq = [antes, ...(hitos || []), despues];
+  // Cualquier muestra nula (antes, hito intermedio o despues) invalida la
+  // secuencia: un hito perdido en medio es una recarga o una caída de la
+  // página, aunque los extremos vuelvan a coincidir.
+  if (seq.some((m) => !m || !m.bola)) return true;
   for (let i = 1; i < seq.length; i++) {
     const a = seq[i - 1], b = seq[i];
     if (a.bola.obj !== b.bola.obj) return true;
@@ -46,6 +50,7 @@ if (process.argv.includes('--selftest')) {
     ['retroceso-antes-a-hito1', mk(1, 500), [mk(1, 100)], mk(1, 600), true],
     ['obj-cambia-y-no-vuelve', mk(1, 100), [mk(1, 200)], mk(2, 300), true],
     ['despues-nulo', mk(1, 100), [mk(1, 200)], null, true],
+    ['hito-nulo-intermedio', mk(1, 100), [mk(1, 200), null, mk(1, 400)], mk(1, 500), true],
     ['sin-hitos-limpio', mk(1, 100), [], mk(1, 200), false],
   ];
   const resultados = casos.map(([nombre, a, h, d, esperado]) => {
@@ -143,8 +148,8 @@ const checkpoint = async (tramo) => {
 // 1) Arrastre en el canvas hacia la derecha (inclinación sostenida):
 //    pulsación al 60% del ancho y movimientos hasta el 97% (cada move del
 //    handler inclina y ejecuta un lote corto de 50000 pasos). En modo
-//    larga los eventos van espaciados 100 ms (sin ráfaga: sin
-//    coalescencia, cada move cuenta) y hay checkpoint cada 300 moves.
+//    larga/larga50 los eventos van espaciados 100/150 ms (sin ráfaga:
+//    sin coalescencia, cada move cuenta) y hay checkpoint cada 300 moves.
 const ax = rectCanvas.x + rectCanvas.w * 0.60;
 const ay = rectCanvas.y + rectCanvas.h * 0.50;
 const nDrag1 = larga50 ? 1800 : larga ? 1500 : 1200;
@@ -158,7 +163,7 @@ for (let i = 1; i <= nDrag1; i++) {
     if (i % 300 === 0) await checkpoint(`arrastre1@${i}`);
   } else if (i % 200 === 0) await esperar(120);
 }
-eventos.push(`mouseMoved x${nDrag1} hacia el borde derecho (botón pulsado)${larga ? ' espaciados 100ms' : ''}`);
+eventos.push(`mouseMoved x${nDrag1} hacia el borde derecho (botón pulsado)${larga50 ? ' espaciados 150ms' : larga ? ' espaciados 100ms' : ''}`);
 await raton('mouseReleased', rectCanvas.x + rectCanvas.w * 0.97, ay);
 eventos.push('mouseReleased canvas');
 if (larga) await checkpoint('tras-arrastre1');

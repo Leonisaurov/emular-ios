@@ -402,3 +402,25 @@
 
   - Sin cambios en `gl*.go`, `BACKLOG.json` ni `REGISTRO.md`;
     pintado a píxeles sigue diferido a B4/C2 según lo declarado.
+
+- Condición del crítico, 2ª ronda B4 (commit `cfd8d62`): en
+  `cargarDefaultsSandbox` el detalle registrado por
+  `resguardarCorruptoCon` (p. ej. un `Remove` fallido tras un Link
+  bueno, «retirar corrupto tras respaldar») se perdía al componer
+  `ErrorSandbox` cuando SÍ había respaldo (sólo se anexaba en la
+  rama sin respaldo). Corregido: `detalleRespaldo` (sólo si el
+  respaldo cambió `ErrorSandbox`) se anexa también con respaldo, y
+  llega al Diag vía `registrarErrorSandboxSiNuevo` en `dyld.go`.
+  Test `TestSandboxDetalleRemoveTrasRespaldo`: enlazador inyectado
+  (`EstadoHLE.enlazarRespaldo`) que tras enlazar de verdad convierte
+  la ruta en directorio no vacío para que el `Remove` real falle;
+  aserta respaldo intacto, detalle en `ErrorSandbox` (junto a
+  «copia en ...») y evento Diag `sandbox` con el detalle. Salidas:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.109s
+    ok  	nucleo/loader	0.003s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -run 'Sandbox|Contador|HitTest|HelloUIKit' ./maquina/
+    ok  	nucleo/maquina	0.092s
+    ```

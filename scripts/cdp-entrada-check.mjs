@@ -1,0 +1,137 @@
+// Entrada HUMANA verificable sobre la UI real: carga mm3freeipad en el
+// emulador web (puerto 8766), lee la posición de la bola (met-bola /
+// motor.bola()) y despacha eventos de puntero CDP como un humano —
+// arrastre sostenido sobre el canvas del juego y pulsación del botón de
+// giro— sin tocar el estado del emulador por dentro. Al terminar vuelve a
+// leer las métricas y guarda una captura PNG de la página.
+// Uso: node scripts/cdp-entrada-check.mjs [url] [ruta-png]
+//   url    por defecto http://127.0.0.1:8766/
+//   ruta   por defecto ./captura-entrada.png
+// Salida: JSON por stdout. Código de salida 0 solo si la bola se movió.
+import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const url = process.argv[2] || 'http://127.0.0.1:8766/';
+const rutaPng = resolve(process.argv[3] || 'captura-entrada.png');
+const targets = await (await fetch('http://127.0.0.1:9222/json/list')).json();
+const page = targets.find((t) => t.type === 'page');
+if (!page) throw new Error('No hay target de tipo page en 9222/json/list');
+
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+const pending = new Map();
+let seq = 0;
+ws.addEventListener('message', (e) => {
+  const m = JSON.parse(e.data);
+  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+});
+await new Promise((resolvePromise, reject) => {
+  ws.addEventListener('open', resolvePromise, { once: true });
+  ws.addEventListener('error', reject, { once: true });
+});
+const send = (method, params = {}) => new Promise((resolvePromise, reject) => {
+  const id = ++seq;
+  pending.set(id, (m) => (m.error ? reject(new Error(JSON.stringify(m.error))) : resolvePromise(m.result)));
+  ws.send(JSON.stringify({ id, method, params }));
+});
+const evaluar = async (expression) => {
+  const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+  return r.result.value;
+};
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+const metricas = async () => await evaluar(`(() => {
+  const m = window.NucleoMotor;
+  const bolaTxt = document.getElementById('met-bola')?.textContent || '';
+  let bola = null, estado = null, entrada = null;
+  try { bola = m && m.bola ? JSON.parse(m.bola()) : null; } catch (e) { bola = String(e); }
+  try { estado = m ? JSON.parse(m.estado()) : null; } catch (e) { estado = String(e); }
+  try { entrada = m && m.entrada ? JSON.parse(m.entrada()) : null; } catch (e) { entrada = null; }
+  return { bolaTxt, bola, pixeles: estado?.pixeles ?? null, pasos: estado?.pasos ?? null, entrada };
+})()`);
+
+await send('Page.enable');
+await send('Network.enable');
+await send('Network.setCacheDisabled', { cacheDisabled: true });
+await send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 1000, deviceScaleFactor: 1, mobile: false });
+await send('Page.navigate', { url });
+await esperar(1500);
+for (let i = 0; i < 30; i++) {
+  const listo = await evaluar(`!!(window.NucleoMotor && window.NucleoDemos &&
+    document.querySelector('.app[data-app="Marble iPad"]'))`);
+  if (listo) break;
+  await esperar(300);
+}
+await evaluar(`document.querySelector('.app[data-app="Marble iPad"]').click()`);
+let antes = null;
+for (let i = 0; i < 40; i++) {
+  await esperar(700);
+  antes = await metricas();
+  if (antes && antes.pixeles > 0) break;
+}
+
+const rectCanvas = await evaluar(`(() => {
+  const c = document.getElementById('phone-frame');
+  if (!c) return null;
+  const r = c.getBoundingClientRect();
+  return { x: r.x, y: r.y, w: r.width, h: r.height };
+})()`);
+if (!rectCanvas) throw new Error('sin canvas #phone-frame');
+const rectGiro = await evaluar(`(() => {
+  const b = document.querySelector('.giro__btn[data-giro="right"]');
+  if (!b) return null;
+  const r = b.getBoundingClientRect();
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+})()`);
+
+const raton = (type, x, y, extra = {}) => send('Input.dispatchMouseEvent',
+  { type, x, y, button: 'left', clickCount: 1, ...extra });
+const eventos = [];
+// Secuencia documentada, como un humano sobre la vista del juego:
+// 1) Arrastre en el canvas hacia la derecha (inclinación sostenida):
+//    pulsación al 60% del ancho y 1200 movimientos hasta el 97%
+//    (cada move del handler inclina y ejecuta un lote corto de 50000
+//    pasos; el total busca el tiempo de dispositivo en el que el arnés
+//    nativo salió del spawn bajo IOS_RELOJ_MS=50, D10).
+const ax = rectCanvas.x + rectCanvas.w * 0.60;
+const ay = rectCanvas.y + rectCanvas.h * 0.50;
+await raton('mousePressed', ax, ay);
+eventos.push(`mousePressed canvas (${Math.round(ax)},${Math.round(ay)})`);
+for (let i = 1; i <= 1200; i++) {
+  const x = ax + (rectCanvas.w * 0.97 - ax) * (i / 1200);
+  await raton('mouseMoved', x, ay, { buttons: 1 });
+  if (i % 200 === 0) await esperar(120);
+}
+eventos.push('mouseMoved x1200 hacia el borde derecho (botón pulsado)');
+await raton('mouseReleased', rectCanvas.x + rectCanvas.w * 0.97, ay);
+eventos.push('mouseReleased canvas');
+// 2) Botón de giro a la derecha mantenido 6 s (intervalo de la UI:
+//    inclinar + ejecutar cada 100 ms mientras dura la pulsación).
+if (rectGiro) {
+  await raton('mousePressed', rectGiro.x, rectGiro.y);
+  eventos.push(`mousePressed giro[data-giro=right] (${Math.round(rectGiro.x)},${Math.round(rectGiro.y)})`);
+  await esperar(20000);
+  await raton('mouseReleased', rectGiro.x, rectGiro.y);
+  eventos.push('mouseReleased giro tras 20 s');
+}
+// 3) Segundo arrastre a la derecha, más corto, para asentar el empuje.
+await raton('mousePressed', ax, ay);
+for (let i = 1; i <= 600; i++) {
+  const x = ax + (rectCanvas.w * 0.97 - ax) * (i / 600);
+  await raton('mouseMoved', x, ay, { buttons: 1 });
+}
+await raton('mouseReleased', rectCanvas.x + rectCanvas.w * 0.97, ay);
+eventos.push('arrastre2: mousePressed + mouseMoved x600 + mouseReleased');
+await esperar(800);
+
+const despues = await metricas();
+// El 9222 es compartido: si otro frente recarga la página a mitad de
+// secuencia, los pasos retroceden o el motor desaparece. Eso se marca
+// como interferencia, no como movimiento de la bola.
+const interferido = !despues?.bola || despues.pasos == null || despues.pasos < (antes?.pasos ?? 0);
+const movio = !interferido && !!(antes?.bola && despues?.bola &&
+  (Math.abs(despues.bola.x - antes.bola.x) > 0.5 || Math.abs(despues.bola.y - antes.bola.y) > 0.5));
+const cap = await send('Page.captureScreenshot', { format: 'png' });
+writeFileSync(rutaPng, Buffer.from(cap.data, 'base64'));
+console.log(JSON.stringify({ url, eventos, antes, despues, movio, interferido, captura: rutaPng }, null, 2));
+ws.close();
+if (!movio) process.exitCode = 1;

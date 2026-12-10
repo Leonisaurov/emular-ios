@@ -64,6 +64,8 @@ const (
 	IROpBlxReg
 	IROpMul
 	IROpMla
+	IROpTabla
+	IROpCoproc
 )
 
 func (o OpIR) String() string {
@@ -126,6 +128,10 @@ func (o OpIR) String() string {
 		return "mul"
 	case IROpMla:
 		return "mla"
+	case IROpTabla:
+		return "tabla"
+	case IROpCoproc:
+		return "coproc"
 	default:
 		return "no-soportada"
 	}
@@ -432,6 +438,26 @@ func traducir(instr cpu.Instruccion, pc uint32, thumb bool) InstrIR {
 		return soporte(IROpAdc, "")
 	case cpu.OperacionTST:
 		return soporte(IROpTst, "")
+	case cpu.OperacionTBB, cpu.OperacionTBH:
+		if instr.Rn >= 16 || instr.Rm >= 16 {
+			return soporte(IROpNoSoportada, "registro fuera del banco en TBB/TBH")
+		}
+		return soporte(IROpTabla, "")
+	case cpu.OperacionLDRD:
+		if instr.Rd >= 16 || instr.Ra >= 16 || instr.Rn >= 16 || instr.Rm >= 16 {
+			return soporte(IROpNoSoportada, "registro fuera del banco en LDRD")
+		}
+		return soporte(IROpLDR, "")
+	case cpu.OperacionSTRD:
+		if instr.Rd >= 16 || instr.Ra >= 16 || instr.Rn >= 16 || instr.Rm >= 16 {
+			return soporte(IROpNoSoportada, "registro fuera del banco en STRD")
+		}
+		return soporte(IROpSTR, "")
+	case cpu.OperacionCoproc:
+		// El intérprete solo emite un evento de diagnóstico y continúa:
+		// sin efecto arquitectónico. La IR lo ejecuta como no-op (la
+		// divergencia observable es solo el evento, ver DISENO §6).
+		return soporte(IROpCoproc, "")
 	case cpu.OperacionSVC:
 		return soporte(IROpSVC, "")
 	case cpu.OperacionLDR:
@@ -547,7 +573,8 @@ func recorrer(memoria core.Memoria32, inicio ClaveBloque, lideres map[ClaveBloqu
 			}
 			esRama := instr.Operacion == cpu.OperacionB || instr.Operacion == cpu.OperacionBL ||
 				instr.Operacion == cpu.OperacionBX || instr.Operacion == cpu.OperacionBLX ||
-				instr.Operacion == cpu.OperacionCBZ || instr.Operacion == cpu.OperacionCBNZ
+				instr.Operacion == cpu.OperacionCBZ || instr.Operacion == cpu.OperacionCBNZ ||
+				instr.Operacion == cpu.OperacionTBB || instr.Operacion == cpu.OperacionTBH
 			ir := traducir(instr, pc, inicio.Thumb)
 			if esRama && !ultimaIT {
 				return res, fmt.Errorf("rama en mitad de bloque IT en 0x%X: no recompilable", pc)
@@ -928,7 +955,7 @@ func EjecutarIR(regs *core.Registros, memoria core.Memoria32, bloques map[ClaveB
 				continue
 			}
 			if !condCumple {
-				if ins.Op == IROpB || ins.Op == IROpBL || ins.Op == IROpBLX || ins.Op == IROpCbz || ins.Op == IROpCbnz || ins.Op == IROpBlxReg {
+				if ins.Op == IROpB || ins.Op == IROpBL || ins.Op == IROpBLX || ins.Op == IROpCbz || ins.Op == IROpCbnz || ins.Op == IROpBlxReg || ins.Op == IROpTabla {
 					// Rama no tomada (en B<cond> o CBZ/CBNZ bajo IT): cae a la siguiente.
 					// BL/BLX son incondicionales en el decodificador.
 					dest := ClaveBloque{Dir: (ins.PC + ins.Tamano) &^ 1, Thumb: ins.Thumb}
@@ -938,6 +965,45 @@ func EjecutarIR(regs *core.Registros, memoria core.Memoria32, bloques map[ClaveB
 				continue
 			}
 			switch ins.Op {
+			case IROpCoproc:
+				// Sin efecto arquitectónico (ver traducir).
+			case IROpTabla:
+				if ins.Rn >= 16 || ins.Rm >= 16 {
+					return parar(FronteraNoSoportada, ins.PC, ins.Thumb, "registro fuera del banco en TBB/TBH")
+				}
+				if memoria == nil {
+					return parar(FronteraNoSoportada, ins.PC, ins.Thumb, "TBB/TBH sin memoria en el ejecutor IR")
+				}
+				// Como el Paso del intérprete: índice Rm directo, tabla en
+				// Rn (PC+4 si Rn=15 en Thumb), destino pcOperando+2*entrada.
+				// Fuera de rango se para antes (el intérprete leería 0).
+				pcOp := ins.PC + 4
+				if !ins.Thumb {
+					pcOp = ins.PC + 8
+				}
+				tabla := regs.R[ins.Rn]
+				if ins.Thumb && ins.Rn == 15 {
+					tabla = pcOp
+				}
+				indice := regs.R[ins.Rm]
+				var valor uint32
+				if ins.OpCPU == cpu.OperacionTBB {
+					dir := tabla + indice
+					if dir >= memoria.Tamano() {
+						return parar(FronteraNoSoportada, ins.PC, ins.Thumb, "tabla TBB fuera de rango")
+					}
+					valor = uint32(memoria.Leer8(dir))
+				} else {
+					dir := tabla + 2*indice
+					if dir+1 >= memoria.Tamano() || dir+2 > memoria.Tamano() {
+						return parar(FronteraNoSoportada, ins.PC, ins.Thumb, "tabla TBH fuera de rango")
+					}
+					valor = uint32(memoria.Leer16(dir))
+				}
+				destino := (pcOp + 2*valor) &^ 1
+				dest := ClaveBloque{Dir: destino, Thumb: ins.Thumb}
+				siguiente = &dest
+				terminoNormal = false
 			case IROpBlxReg:
 				if ins.Rm >= 16 {
 					return parar(FronteraNoSoportada, ins.PC, ins.Thumb, "registro fuera del banco en BLX por registro")
@@ -1188,7 +1254,9 @@ func ejecutarMemoriaIR(regs *core.Registros, memoria core.Memoria32, ins InstrIR
 		return "LDR/STR sin memoria en el ejecutor IR", true, false
 	}
 	ancho := ins.Ancho
-	if ancho == 0 {
+	if ins.OpCPU == cpu.OperacionLDRD || ins.OpCPU == cpu.OperacionSTRD {
+		ancho = 8
+	} else if ancho == 0 {
 		ancho = 4
 	}
 	base := leerRegistroIR(regs, ins, ins.Rn)
@@ -1214,6 +1282,12 @@ func ejecutarMemoriaIR(regs *core.Registros, memoria core.Memoria32, ins InstrIR
 	thumbPC := false
 	switch ins.Op {
 	case IROpLDR:
+		if ins.OpCPU == cpu.OperacionLDRD {
+			// Como el intérprete: Rd la primera palabra, Ra la segunda.
+			regs.R[ins.Rd] = memoria.Leer32(direccion)
+			regs.R[ins.Ra] = memoria.Leer32(direccion + 4)
+			break
+		}
 		var valor uint32
 		switch ancho {
 		case 1:
@@ -1237,6 +1311,11 @@ func ejecutarMemoriaIR(regs *core.Registros, memoria core.Memoria32, ins InstrIR
 		}
 		regs.R[ins.Rd] = valor
 	case IROpSTR:
+		if ins.OpCPU == cpu.OperacionSTRD {
+			memoria.Escribir32(direccion, regs.R[ins.Rd])
+			memoria.Escribir32(direccion+4, regs.R[ins.Ra])
+			break
+		}
 		switch ancho {
 		case 1:
 			memoria.Escribir8(direccion, uint8(regs.R[ins.Rd]))

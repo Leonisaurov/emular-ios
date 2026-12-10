@@ -2142,6 +2142,264 @@ func TestBloquesMulMlaDiferencial(t *testing.T) {
 	})
 }
 
+// fusionarBloques une descubrimientos por tramos (destinos dinámicos).
+func fusionarBloques(t *testing.T, memoria *core.MemoriaPlana, entradas ...ClaveBloque) map[ClaveBloque]*Bloque {
+	t.Helper()
+	out := map[ClaveBloque]*Bloque{}
+	for _, entrada := range entradas {
+		parcial, err := DescubrirBloques(memoria, entrada, 4096)
+		if err != nil {
+			t.Fatalf("DescubrirBloques %s: %v", entrada, err)
+		}
+		for k, v := range parcial {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+// TestBloquesTbbTbhDiferencial cubre las tablas Thumb-2 TBB/TBH con Rn=PC
+// y Rn por registro, más TBB como última instrucción de un IT.
+func TestBloquesTbbTbhDiferencial(t *testing.T) {
+	correrThumb := func(t *testing.T, nombre string, regInterp *core.Registros, memInterp *core.MemoriaPlana) {
+		t.Helper()
+		it := cpu.NuevoInterpretador(regInterp, memInterp, nil)
+		it.Thumb = true
+		for pasos := 0; regInterp.R[15] != 0x1000; pasos++ {
+			if pasos > 50 {
+				t.Fatalf("%s: sin centinela (PC=0x%X)", nombre, regInterp.R[15])
+			}
+			if err := it.Paso(); err != nil {
+				t.Fatalf("%s: paso intérprete %d: %v", nombre, pasos, err)
+			}
+		}
+	}
+	t.Run("TBB registro indice 1", func(t *testing.T) {
+		crear := func() (*core.MemoriaPlana, *core.Registros) {
+			mem := core.NuevaMemoriaPlana(0x400, nil)
+			// movw r0,#0x100; movs r1,#1; tbb [r0,r1]; en 0x1C: movs r2,#7; bx lr
+			for i, m := range []uint16{0xF240, 0x1000, 0x2101, 0xE8D0, 0xF001} {
+				mem.Escribir16(uint32(i*2), m)
+			}
+			mem.Escribir16(0x1C, 0x2207)
+			mem.Escribir16(0x1E, 0x4770)
+			mem.Escribir8(0x101, 9) // entrada 1: destino PC+4(0xA)+18=0x1C
+			return mem, &core.Registros{R: [16]uint32{14: 0x1001}}
+		}
+		memInterp, regInterp := crear()
+		memIR, regIR := crear()
+		bloques := fusionarBloques(t, memIR, ClaveBloque{Dir: 0, Thumb: true}, ClaveBloque{Dir: 0x1C, Thumb: true})
+		correrThumb(t, "TBB", regInterp, memInterp)
+		fr := EjecutarIR(regIR, memIR, bloques, ClaveBloque{Dir: 0, Thumb: true}, 100)
+		if fr.Motivo != FronteraSinBloque || fr.PC != 0x1000 {
+			t.Fatalf("fr=%+v", fr)
+		}
+		compararEstado(t, "TBB registro", regIR, regInterp)
+		if regIR.R[2] != 7 {
+			t.Fatalf("r2=0x%X, esperado 7 (destino de tabla)", regIR.R[2])
+		}
+	})
+	t.Run("TBH PC indice 1", func(t *testing.T) {
+		crear := func() (*core.MemoriaPlana, *core.Registros) {
+			mem := core.NuevaMemoriaPlana(0x400, nil)
+			// tbh [pc,r1] en 0; tabla de medias en 4: [2,5,...]
+			mem.Escribir16(0, 0xE8DF)
+			mem.Escribir16(2, 0xF011)
+			mem.Escribir16(4, 0x0002)  // entrada 0 -> 4+4=8
+			mem.Escribir16(6, 0x0005)  // entrada 1 -> 4+10=14
+			mem.Escribir16(8, 0x2207)  // movs r2,#7 (destino 0)
+			mem.Escribir16(10, 0x4770) // bx lr
+			mem.Escribir16(14, 0x2209) // movs r2,#9 (destino 1)
+			mem.Escribir16(16, 0x4770) // bx lr
+			return mem, &core.Registros{R: [16]uint32{1: 1, 14: 0x1001}}
+		}
+		memInterp, regInterp := crear()
+		memIR, regIR := crear()
+		bloques := fusionarBloques(t, memIR, ClaveBloque{Dir: 0, Thumb: true}, ClaveBloque{Dir: 8, Thumb: true}, ClaveBloque{Dir: 14, Thumb: true})
+		correrThumb(t, "TBH", regInterp, memInterp)
+		fr := EjecutarIR(regIR, memIR, bloques, ClaveBloque{Dir: 0, Thumb: true}, 100)
+		if fr.Motivo != FronteraSinBloque || fr.PC != 0x1000 {
+			t.Fatalf("fr=%+v", fr)
+		}
+		compararEstado(t, "TBH PC", regIR, regInterp)
+		if regIR.R[2] != 9 {
+			t.Fatalf("r2=0x%X, esperado 9 (entrada 1 de la tabla)", regIR.R[2])
+		}
+	})
+	t.Run("TBB ultima de IT tomado y no tomado", func(t *testing.T) {
+		for _, caso := range []struct {
+			nombre   string
+			movs     uint16
+			esperaR2 uint32
+		}{
+			{"condicion verdadera", 0x2000, 9},
+			{"condicion falsa", 0x2001, 7},
+		} {
+			// movs r0,#imm; it eq; tbb [r3,r1]; movs r2,#7; bx; destino: movs r2,#9; bx
+			// Tabla en r3=0x100: byte0=1 -> destino pcOp(8)+2=10?? pcOp=addr TBB(4)+4=8; entrada 1 -> 8+2=10
+			// Layout: 0 movs,2 it,4 tbb,8 movs r2#7,10 bx,12 movs r2#9,14 bx
+			// Con entrada 1 el destino es 10 (el BX): ajustamos entrada=2 -> 12.
+			medias := []uint16{caso.movs, 0xBF08, 0xE8D3, 0xF001, 0x2207, 0x4770, 0x2209, 0x4770}
+			crear := func() (*core.MemoriaPlana, *core.Registros) {
+				mem := core.NuevaMemoriaPlana(0x400, nil)
+				for i, m := range medias {
+					mem.Escribir16(uint32(i*2), m)
+				}
+				mem.Escribir8(0x100, 2)
+				return mem, &core.Registros{R: [16]uint32{1: 0, 3: 0x100, 14: 0x1001}}
+			}
+			memInterp, regInterp := crear()
+			memIR, regIR := crear()
+			bloques := fusionarBloques(t, memIR, ClaveBloque{Dir: 0, Thumb: true}, ClaveBloque{Dir: 8, Thumb: true}, ClaveBloque{Dir: 12, Thumb: true})
+			correrThumb(t, caso.nombre, regInterp, memInterp)
+			fr := EjecutarIR(regIR, memIR, bloques, ClaveBloque{Dir: 0, Thumb: true}, 100)
+			if fr.Motivo != FronteraSinBloque || fr.PC != 0x1000 {
+				t.Fatalf("%s: fr=%+v", caso.nombre, fr)
+			}
+			compararEstado(t, "TBB bajo IT "+caso.nombre, regIR, regInterp)
+			if regIR.R[2] != caso.esperaR2 {
+				t.Fatalf("%s: r2=0x%X, esperado %d", caso.nombre, regIR.R[2], caso.esperaR2)
+			}
+		}
+	})
+}
+
+// TestBloquesLdrdStrdDiferencial reutiliza los vectores Thumb-2 verificados
+// de cpu/ampliado4_test.go (STRD + LDRD con desplazamiento 8).
+func TestBloquesLdrdStrdDiferencial(t *testing.T) {
+	medias := []uint16{
+		0xF240, 0x1000, // movw r0,#0x100
+		0xF240, 0x0111, // movw r1,#0x11
+		0xF240, 0x0222, // movw r2,#0x22
+		0xE940, 0x1202, // strd r1,r2,[r0,#8]
+		0xF240, 0x0100, // movw r1,#0
+		0xF240, 0x0200, // movw r2,#0
+		0xE9C0, 0x3402, // ldrd r3,r4,[r0,#8]
+		0xDF00, // svc #0 (frontera en ambas rutas)
+		0x4770, // bx lr (cierra el bloque tras el SVC para el descubrimiento)
+	}
+	crear := func() *core.MemoriaPlana {
+		mem := core.NuevaMemoriaPlana(0x400, nil)
+		for i, m := range medias {
+			mem.Escribir16(uint32(i*2), m)
+		}
+		return mem
+	}
+	memInterp, memIR := crear(), crear()
+	bloques, err := DescubrirBloques(memIR, ClaveBloque{Dir: 0, Thumb: true}, 4096)
+	if err != nil {
+		t.Fatalf("DescubrirBloques: %v", err)
+	}
+	regInterp := &core.Registros{}
+	it := cpu.NuevoInterpretador(regInterp, memInterp, nil)
+	it.Thumb = true
+	for pasos := 0; regInterp.R[15] != 0x1C; pasos++ {
+		if pasos > 50 {
+			t.Fatalf("sin llegar al SVC (PC=0x%X)", regInterp.R[15])
+		}
+		if err := it.Paso(); err != nil {
+			t.Fatalf("paso intérprete %d: %v", pasos, err)
+		}
+	}
+	regIR := &core.Registros{}
+	fr := EjecutarIR(regIR, memIR, bloques, ClaveBloque{Dir: 0, Thumb: true}, 100)
+	if fr.Motivo != FronteraSVC || fr.PC != 0x1C {
+		t.Fatalf("fr=%+v, esperado frontera SVC en 0x1C", fr)
+	}
+	compararEstado(t, "LDRD/STRD", regIR, regInterp)
+	if memIR.Leer32(0x108) != 0x11 || memIR.Leer32(0x10C) != 0x22 || regIR.R[3] != 0x11 || regIR.R[4] != 0x22 {
+		t.Fatalf("mem108=0x%X mem10C=0x%X r3=0x%X r4=0x%X", memIR.Leer32(0x108), memIR.Leer32(0x10C), regIR.R[3], regIR.R[4])
+	}
+}
+
+// TestBloquesCoprocDiferencial: el coproc del intérprete solo emite un
+// evento y continúa; en la IR es no-op secuencial (la divergencia es solo
+// el evento de diagnóstico, que el ejecutor IR no emite).
+func TestBloquesCoprocDiferencial(t *testing.T) {
+	medias := []uint16{0xEEB8, 0xF000, 0x4770} // coproc (0xF000EEB8); bx lr
+	memoria := core.NuevaMemoriaPlana(0x100, nil)
+	for i, m := range medias {
+		memoria.Escribir16(uint32(i*2), m)
+	}
+	bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0, Thumb: true}, 4096)
+	if err != nil {
+		t.Fatalf("DescubrirBloques: %v", err)
+	}
+	nuevo := func() *core.Registros {
+		return &core.Registros{R: [16]uint32{0: 0x55, 14: 0x1001}, CPSR: cpu.FlagC}
+	}
+	regInterp := nuevo()
+	it := cpu.NuevoInterpretador(regInterp, memoria, nil)
+	it.Thumb = true
+	for pasos := 0; regInterp.R[15] != 0x1000; pasos++ {
+		if pasos > 20 {
+			t.Fatalf("sin centinela (PC=0x%X)", regInterp.R[15])
+		}
+		if err := it.Paso(); err != nil {
+			t.Fatalf("paso intérprete %d: %v", pasos, err)
+		}
+	}
+	regIR := nuevo()
+	fr := EjecutarIR(regIR, memoria, bloques, ClaveBloque{Dir: 0, Thumb: true}, 100)
+	if fr.Motivo != FronteraSinBloque || fr.PC != 0x1000 {
+		t.Fatalf("frontera IR = %+v", fr)
+	}
+	compararEstado(t, "coproc noop", regIR, regInterp)
+}
+
+// TestBloquesBlxPcDiferencial es la condición pre-enchufe 3 del crítico
+// A11 (incierta por lectura): BLX con Rm=15 se ejecuta en ambas rutas —
+// A32 lee PC+8, Thumb PC+4 alineado— con enlace LR y modo resultantes.
+func TestBloquesBlxPcDiferencial(t *testing.T) {
+	t.Run("A32 BLX pc", func(t *testing.T) {
+		memoria := core.NuevaMemoriaPlana(0x400, nil)
+		memoria.Escribir32(0, 0xE12FFF3F) // blx pc -> PC+8 = 8
+		memoria.Escribir32(8, 0xE12FFF1E) // bx lr (destino, no ejecutado aquí)
+		bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0}, 4096)
+		if err != nil {
+			t.Fatalf("DescubrirBloques: %v", err)
+		}
+		regInterp := &core.Registros{}
+		it := cpu.NuevoInterpretador(regInterp, memoria, nil)
+		if err := it.Paso(); err != nil {
+			t.Fatalf("paso intérprete: %v", err)
+		}
+		regIR := &core.Registros{}
+		fr := EjecutarIR(regIR, memoria, bloques, ClaveBloque{Dir: 0}, 100)
+		if fr.Motivo != FronteraSinBloque || fr.PC != 8 || fr.Thumb || it.Thumb {
+			t.Fatalf("fr=%+v thumbInterp=%v, esperado sin-bloque en 8 A32", fr, it.Thumb)
+		}
+		compararEstado(t, "BLX pc A32", regIR, regInterp)
+		if regIR.R[14] != 4 {
+			t.Fatalf("LR=0x%X, esperado 4", regIR.R[14])
+		}
+	})
+	t.Run("Thumb BLX pc", func(t *testing.T) {
+		memoria := core.NuevaMemoriaPlana(0x400, nil)
+		memoria.Escribir16(0, 0x47F8)     // blx pc -> (PC+4)&^1 = 4
+		memoria.Escribir32(4, 0xE12FFF1E) // bx lr en ARM (destino, no ejecutado)
+		bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0, Thumb: true}, 4096)
+		if err != nil {
+			t.Fatalf("DescubrirBloques: %v", err)
+		}
+		regInterp := &core.Registros{}
+		it := cpu.NuevoInterpretador(regInterp, memoria, nil)
+		it.Thumb = true
+		if err := it.Paso(); err != nil {
+			t.Fatalf("paso intérprete: %v", err)
+		}
+		regIR := &core.Registros{}
+		fr := EjecutarIR(regIR, memoria, bloques, ClaveBloque{Dir: 0, Thumb: true}, 100)
+		if fr.Motivo != FronteraSinBloque || fr.PC != 4 || fr.Thumb || it.Thumb {
+			t.Fatalf("fr=%+v thumbInterp=%v, esperado sin-bloque ARM en 4", fr, it.Thumb)
+		}
+		compararEstado(t, "BLX pc Thumb", regIR, regInterp)
+		if regIR.R[14] != 3 {
+			t.Fatalf("LR=0x%X, esperado 3 (retorno Thumb con bit 0)", regIR.R[14])
+		}
+	})
+}
+
 func clavesDe(bloques map[ClaveBloque]*Bloque) []ClaveBloque {
 	out := make([]ClaveBloque, 0, len(bloques))
 	for k := range bloques {

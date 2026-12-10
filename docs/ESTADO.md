@@ -81,9 +81,9 @@ confirmadas.
   tests y la UI. Además, `.gitignore` ignora todo `*.ipa` salvo esas dos.
 - Comprobado el 2026-12-10: **no existía upstream** (sin remotos en el repo
   local y sin repositorio del proyecto en la cuenta de GitHub). Se crea el
-  upstream privado `Leonisaurov/emular-ios` y se publica `main` en esta
-  sesión; la verificación literal queda en `REGISTRO.md`. Las ramas `ui-*`
-  locales antiguas no se publican.
+  upstream **público** «Leonisaurov/emular-ios» (a petición del usuario) y se
+  publica `main` en esta sesión; la verificación literal queda en
+  `REGISTRO.md`. Las ramas `ui-*` locales antiguas no se publican.
 
 ## 7. Jugabilidad: dónde está el bloqueo real
 

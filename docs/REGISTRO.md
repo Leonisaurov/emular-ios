@@ -18299,3 +18299,29 @@
 - Verificación: `go test -p 1 ./...` ok (sin cambios de código).
 - Estado: ABIERTO. Siguiente vía: determinar qué escribe `level1` (o qué valor
   trae un dispositivo real) sin inyectar estado que simule comportamiento.
+
+### 2026-12-10 19:30 — Documentación completa, .gitignore de IPA y upstream público creado
+- Objetivo: documentar el estado general del proyecto, comprobar si ya
+  existía un upstream y, mientras tanto, dejar los IPA fuera de git.
+- Hecho 1 (documentación): `docs/ESTADO.md` reescrito como fotografía
+  vigente completa (qué es, D1–D6, fases, mapa, qué funciona, jugabilidad,
+  rendimiento, D5, bloqueos, entorno y siguientes vías); `docs/INDICE.md`
+  corregido (DECISIONES/ESTADO desactualizados, decisiones REABIERTA, Fase 3);
+  cabecera del «Estado actual» de este registro refrescada a 2026-12-10.
+- Hecho 2 (IPA fuera de git): comprobado que los IPA de terceros nunca se
+  versionaron (`git ls-files` sin `web/ipa-ref/`, `git log -- web/ipa-ref`
+  vacío, `git check-ignore` casa `web/ipa-ref/`); `.gitignore` añade `*.ipa`
+  global con excepción de las dos demos propias de `cmd/genbin`
+  (`testdata/bin/demo_dyld.ipa`, `web/bin/demo_dyld.ipa`, versionadas a
+  propósito). Verificado con `git check-ignore -v`.
+- Hecho 3 (upstream): no existía ninguno — `git remote -v` y `git branch -r`
+  vacíos, `gh repo list Leonisaurov` sin este proyecto y
+  `gh repo view Leonisaurov/emular-ios` con error «Could not resolve».
+  Creado con `gh repo create emular-ios --private --source=. --remote=origin
+  --push` (commit `e9d2580` incluido, solo `main`; las ramas `ui-*` no se
+  publican) y pasado a público a petición del usuario con
+  `gh repo edit Leonisaurov/emular-ios --visibility public
+  --accept-visibility-change-consequences`.
+- Comando: `gh repo view Leonisaurov/emular-ios --json nameWithOwner,visibility,url,defaultBranchRef,description`
+- Salida: `{"defaultBranchRef":{"name":"main"},"description":"Emulador de iOS en Go -> WebAssembly (ARMv7 A32+Thumb, enfoque HLE), escrito desde cero","nameWithOwner":"Leonisaurov/emular-ios","url":"https://github.com/Leonisaurov/emular-ios","visibility":"PUBLIC"}`.
+- Estado: HECHO. Upstream público: https://github.com/Leonisaurov/emular-ios (solo `main`).

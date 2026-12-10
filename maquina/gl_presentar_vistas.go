@@ -11,16 +11,17 @@ package maquina
 //     después de guardar métricas y bytes del cuadro GL. Así, cuando
 //     B4 pinte, lo hará sobre un cuadro ya presentado y sin alterar la
 //     geometría GL ni su hash: las vistas se compondrán encima.
-//   - pintarVistas2D es nil en C3: la instantánea se construye y se
-//     descarta. Sin vistas ni botones modelados ni siquiera se
-//     construye (guarda barata: dos len()).
-//   - Coste actual: InstantaneaVistas ordena las vistas modeladas
-//     (n log n, n = vistas+botones) una vez por cuadro presentado con
-//     Pixeles>0 —presentarDatos solo copia si hay píxeles; el consumo
-//     va fuera de ese if para que B4 reciba también cuadros vacíos si
-//     los necesita, pero solo cuando hay jerarquía que pintar—.
-//     Si ese coste molesta en el bucle del motor, B4 puede mover la
-//     guarda o cachear por generación de jerarquía; queda anotado.
+//   - pintarVistas2D es nil en C3 y la guarda va ANTES de construir la
+//     instantánea (vía (a) de la crítica C3): sin pintor no se construye
+//     ni se consume nada —coste cero por cuadro—; tampoco sin vistas ni
+//     botones modelados. El retorno de consumirInstantaneaVistas lo
+//     hace observable en test (false = no construida/no consumida).
+//   - Coste solo con pintor asignado: InstantaneaVistas ordena las
+//     vistas modeladas (n log n, n = vistas+botones) una vez por cuadro
+//     presentado por presentarDatos. Si ese coste molesta en el bucle
+//     del motor, B4 puede cachear por generación de jerarquía; queda
+//     anotado. No hay evidencia de que B4 necesite la instantánea sin
+//     pintor asignado: el pintor es quien la consume.
 //
 // No tocar sin coordinar con B: el contrato (JerarquiaVistas/VistaPlana)
 // es de B; C solo decide dónde se consume.
@@ -29,14 +30,18 @@ package maquina
 // datos planos en el momento de presentar el cuadro. Nil = no pintar.
 var pintarVistas2D func(e *EstadoHLE, j JerarquiaVistas)
 
-// consumirInstantaneaVistas construye la instantánea de vistas y la
-// entrega al pintador si existe. En C3 no pinta nada (a propósito).
-func (e *EstadoHLE) consumirInstantaneaVistas() {
+// consumirInstantaneaVistas construye la instantánea de vistas solo
+// si hay pintor asignado y jerarquía que entregar, y la entrega a ese
+// pintor. Devuelve si consumió (construyó y entregó): false sin
+// pintor o sin vistas —en ambos casos sin construir la instantánea—.
+func (e *EstadoHLE) consumirInstantaneaVistas() bool {
+	if pintarVistas2D == nil {
+		return false
+	}
 	if len(e.Vistas) == 0 && len(e.Botones) == 0 {
-		return
+		return false
 	}
 	j := e.InstantaneaVistas()
-	if pintarVistas2D != nil {
-		pintarVistas2D(e, j)
-	}
+	pintarVistas2D(e, j)
+	return true
 }

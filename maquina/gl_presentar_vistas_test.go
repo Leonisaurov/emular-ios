@@ -56,6 +56,33 @@ func TestPresentadorConsumeVistasSinPintar(t *testing.T) {
 	}
 }
 
+// TestPresentadorSinPintorNoConsume fija la vía (a) de la crítica C3:
+// con pintarVistas2D a nil no se construye ni se consume la
+// instantánea aunque haya jerarquía (retorno false; coste cero). Con
+// pintor asignado y jerarquía, consumir devuelve true exactamente una
+// vez por llamada.
+func TestPresentadorSinPintorNoConsume(t *testing.T) {
+	original := pintarVistas2D
+	defer func() { pintarVistas2D = original }()
+
+	e := nuevoEstadoHLE()
+	e.Vistas[5] = &VistaUI{Clase: "UILabel", Rect: [4]float32{0, 0, 10, 10}, Texto: "X"}
+
+	pintarVistas2D = nil
+	if e.consumirInstantaneaVistas() {
+		t.Fatalf("sin pintor no debe construir ni consumir la instantánea")
+	}
+
+	llamadas := 0
+	pintarVistas2D = func(e2 *EstadoHLE, j JerarquiaVistas) { llamadas++ }
+	if !e.consumirInstantaneaVistas() {
+		t.Fatalf("con pintor y jerarquía debe consumir")
+	}
+	if llamadas != 1 {
+		t.Fatalf("pintarVistas2D llamado %d veces, esperado 1", llamadas)
+	}
+}
+
 // TestPresentadorSinVistasNoConsume: sin jerarquía modelada el gancho
 // ni se llama (guarda barata documentada en gl_presentar_vistas.go).
 func TestPresentadorSinVistasNoConsume(t *testing.T) {

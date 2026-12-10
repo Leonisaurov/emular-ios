@@ -56,6 +56,44 @@ func TestCompararTramasC2(t *testing.T) {
 	if r4.Discrepantes != 1 || r4.Porcentaje(r4.Discrepantes) != 50 {
 		t.Fatalf("comparativa tol=4: %+v (%v%%)", r4, r4.Porcentaje(r4.Discrepantes))
 	}
+	// Histograma C3: cubo 0 = exacto, cubo 2 = dif. 8 (5–16).
+	if r.Histograma[0] != 1 || r.Histograma[2] != 1 {
+		t.Fatalf("histograma = %v, esperado [1 0 1 0 0 0 0]", r.Histograma)
+	}
+	if r.P50 != 0 || r.P90 != 8 || r.P99 != 8 {
+		t.Fatalf("percentiles = %d/%d/%d, esperados 0/8/8", r.P50, r.P90, r.P99)
+	}
+}
+
+// TestCacheTexturaC2: identidad nueva resube; mutación in-place no (es
+// el límite documentado: hace falta Invalidar, explícito).
+func TestCacheTexturaC2(t *testing.T) {
+	datos := []byte{1, 2, 3, 255}
+	inst := InstantaneaGL{TexturaID: 7, TexturaAncho: 1, TexturaAlto: 1, DatosTextura: datos}
+	var c CacheTexturaC2
+	if !c.DebeSubir(inst) {
+		t.Fatalf("primera vez debe subir")
+	}
+	c.Registrar(inst)
+	if c.DebeSubir(inst) {
+		t.Fatalf("misma identidad no debe resubir")
+	}
+	datos[0] = 99 // mutación in-place: misma identidad
+	if c.DebeSubir(inst) {
+		t.Fatalf("la identidad no detecta mutación in-place (documentado)")
+	}
+	c.Invalidar()
+	if !c.DebeSubir(inst) {
+		t.Fatalf("tras Invalidar debe resubir")
+	}
+	c.Registrar(inst)
+	otra := InstantaneaGL{TexturaID: 7, TexturaAncho: 1, TexturaAlto: 1, DatosTextura: []byte{5, 6, 7, 255}}
+	if !c.DebeSubir(otra) {
+		t.Fatalf("buffer nuevo (TexSubImage con otro slice) debe resubir")
+	}
+	if c.DebeSubir(InstantaneaGL{}) {
+		t.Fatalf("sin datos no hay subida")
+	}
 }
 
 // TestVoltearVerticalC2 invierte el orden de filas.

@@ -7,64 +7,95 @@ import (
 	"syscall/js"
 )
 
-// BackendWebGL2 es el prototipo acelerado de C2: implementa BackendGL
-// contra un contexto WebGL 2 del navegador, para la escena propia de
-// EscenaC2 (plana y texturizada). No sustituye al software en el
-// producto: se instancia explícitamente (NuevoBackendWebGL2) y el
-// defecto sigue siendo BackendSoftware (ver gl_backend_webgl_comun.go).
+// BackendWebGL2 es el prototipo acelerado de C2/C3: implementa
+// BackendGL contra un contexto WebGL 2 del navegador, para la escena
+// propia de EscenaC2 (plana y texturizada). No sustituye al software
+// en el producto: se instancia explícitamente (NuevoBackendWebGL2) y
+// el defecto sigue siendo BackendSoftware (ver
+// gl_backend_webgl_comun.go).
 //
 // Contrato síncrono y aliasing (el punto clave de C1): la llamada llega
 // con la InstantaneaGL del momento, cuyo DatosTextura comparte array
 // con EstadoHLE. Este backend lo asume y actúa en consecuencia en su
 // envío explícito: `subirTextura` copia los bytes a un Uint8Array nuevo
-// del lado JS y los sube con texImage2D en ese momento. A partir de la
-// subida, mutar el slice Go ya no afecta a lo dibujado (sin aliasing
-// accidental). La subida se cachea por (id, tamaño, puntero al primer
-// byte, longitud): limitación del prototipo —mutar la textura in-place
-// con la misma identidad no la resube—; la escena C2 usa una textura
-// inmutable tras crearla. Orientación: sin FLIP_Y la primera fila de
-// bytes queda en v≈0, igual que en el muestreo del software
+// del lado JS y los sube con texImage2D en el flush del lote. A partir
+// de la subida, mutar el slice Go ya no afecta a lo dibujado (sin
+// aliasing accidental). La caché es CacheTexturaC2: detecta identidad
+// nueva (otro slice/TexSubImage) y la mutación in-place solo vía
+// InvalidarTextura() explícito. Orientación: sin FLIP_Y la primera
+// fila de bytes queda en v≈0, igual que en el muestreo del software
 // (ty=v*alto−0,5 sobre el mismo array); con FLIP_Y la comparativa caía
 // al 46 % de píxeles discrepantes (textura invertida).
+//
+// LOTE por cuadro (C3): las primitivas no se suben al momento; se
+// acumulan en tres segmentos Go (planos, texturizados, puntos) con el
+// vértice entrelazado [x,y,z,u,v,r,g,b,a] y se descargan con UNA sola
+// bufferData por flush (PresentarLote: al presentarse el cuadro, al
+// sincronizar/leer, al cambiar de textura a mitad de lote o al superar
+// vertsPorLoteMax). Del buffer único se emiten como máximo tres
+// drawArrays (uno por segmento). El orden de pintor entre segmentos
+// (el envío entrelaza planos y texturizados) se preserva con
+// profundidad: cada primitiva recibe z = 1−(orden+1)·10⁻⁶ decreciente
+// en orden de envío y el lote se dibuja plano→textura→puntos con
+// DEPTH_TEST LESS; el orden lo resuelve el test, no la secuencia de
+// draw. Límite del prototipo: orden < ~10⁶ por cuadro (z>0) y una
+// textura por flush (cambiar de identidad fuerza flush previo).
 type BackendWebGL2 struct {
-	gl     js.Value
-	canvas js.Value
-	plano  programaGL
-	tex    programaGL
-	bufPos js.Value
-	bufUv  js.Value
-	ancho  int
-	alto   int
+	gl      js.Value
+	canvas  js.Value
+	plano   programaGL
+	tex     programaGL
+	bufLote js.Value
+	ancho   int
+	alto    int
+
+	planoLote  []float32
+	texLote    []float32
+	puntosLote []float32
+	orden      uint32
+	texPend    InstantaneaGL
+	texPendOK  bool
 
 	texturaGL js.Value
-	claveTex  string
+	cacheTex  CacheTexturaC2
 	renderer  string
+
+	subidas int
+	dibujos int
 }
+
+// vertsPorLoteMax acota el lote en memoria: al alcanzarlo se hace
+// flush a mitad de cuadro (el orden por profundidad se conserva:
+// `orden` no se reinicia, solo se reinicia en Limpiar).
+const vertsPorLoteMax = 65536
 
 type programaGL struct {
 	prog   js.Value
 	aPos   int
 	aUv    int
-	uColor js.Value
+	aColor int
 	uTex   js.Value
 }
 
 var _ BackendGL = (*BackendWebGL2)(nil)
 
 const vertC2 = `
-attribute vec2 aPos;
+attribute vec3 aPos;
 attribute vec2 aUv;
+attribute vec4 aColor;
 varying vec2 vUv;
+varying vec4 vColor;
 void main() {
 	vUv = aUv;
-	gl_Position = vec4(aPos, 0.0, 1.0);
+	vColor = aColor;
+	gl_Position = vec4(aPos, 1.0);
 	gl_PointSize = 1.0;
 }`
 
 const fragPlanoC2 = `
 precision mediump float;
-uniform vec4 uColor;
-void main() { gl_FragColor = uColor; }`
+varying vec4 vColor;
+void main() { gl_FragColor = vColor; }`
 
 const fragTexC2 = `
 precision mediump float;
@@ -88,12 +119,12 @@ func NuevoBackendWebGL2(canvas js.Value) (*BackendWebGL2, error) {
 	if b.tex, err = b.compilarPrograma(fragTexC2); err != nil {
 		return nil, fmt.Errorf("programa texturizado: %w", err)
 	}
-	b.bufPos = gl.Call("createBuffer")
-	b.bufUv = gl.Call("createBuffer")
+	b.bufLote = gl.Call("createBuffer")
 	b.renderer = b.informacionRenderizador()
-	// Escena 2D por orden de pintor, como la ruta comparada del software
-	// (inst.ConZ=false): sin blend ni depthtest entre ambos lados.
-	gl.Call("disable", gl.Get("DEPTH_TEST"))
+	// Sin blend; profundidad activa solo para preservar el orden de
+	// pintor entre segmentos del lote (z decreciente por envío).
+	gl.Call("enable", gl.Get("DEPTH_TEST"))
+	gl.Call("depthFunc", gl.Get("LESS"))
 	gl.Call("disable", gl.Get("BLEND"))
 	return b, nil
 }
@@ -104,6 +135,20 @@ func (b *BackendWebGL2) Nombre() string { return "webgl2" }
 // (p. ej. SwiftShader en el Chrome headless de CDP o la GPU real), para
 // que la medición no atribuya a «GPU» lo que quizá sea software GL.
 func (b *BackendWebGL2) InformacionRenderizador() string { return b.renderer }
+
+// InvalidarTextura fuerza la resubida de la textura en el siguiente
+// envío aunque su identidad (puntero/longitud) no cambie: es la vía
+// para mutaciones in-place del slice (ver CacheTexturaC2).
+func (b *BackendWebGL2) InvalidarTextura() { b.cacheTex.Invalidar() }
+
+// EstadisticasLote devuelve las subidas (bufferData) y dibujos
+// (drawArrays) acumulados desde la última ReiniciarEstadisticasLote.
+func (b *BackendWebGL2) EstadisticasLote() (subidas, dibujos int) {
+	return b.subidas, b.dibujos
+}
+
+// ReiniciarEstadisticasLote pone a cero los contadores del lote.
+func (b *BackendWebGL2) ReiniciarEstadisticasLote() { b.subidas, b.dibujos = 0, 0 }
 
 func (b *BackendWebGL2) informacionRenderizador() string {
 	ext := b.gl.Call("getExtension", "WEBGL_debug_renderer_info")
@@ -147,7 +192,7 @@ func (b *BackendWebGL2) compilarPrograma(frag string) (programaGL, error) {
 	}
 	p.aPos = b.gl.Call("getAttribLocation", p.prog, "aPos").Int()
 	p.aUv = b.gl.Call("getAttribLocation", p.prog, "aUv").Int()
-	p.uColor = b.gl.Call("getUniformLocation", p.prog, "uColor")
+	p.aColor = b.gl.Call("getAttribLocation", p.prog, "aColor").Int()
 	p.uTex = b.gl.Call("getUniformLocation", p.prog, "uTex")
 	return p, nil
 }
@@ -161,6 +206,25 @@ func arregloF32(valores []float32) js.Value {
 	return arr
 }
 
+func zDeOrden(o uint32) float32 { return 1 - float32(o+1)*1e-6 }
+
+const floatsPorVertice = 9
+
+func agregarVertice(dst []float32, v VerticeGL, z float32, c [4]uint8) []float32 {
+	return append(dst, v.X, v.Y, z, v.U, v.V,
+		float32(c[0])/255, float32(c[1])/255, float32(c[2])/255, float32(c[3])/255)
+}
+
+func (b *BackendWebGL2) totalLote() int {
+	return (len(b.planoLote) + len(b.texLote) + len(b.puntosLote)) / floatsPorVertice
+}
+
+func (b *BackendWebGL2) trasAgregar() {
+	if b.totalLote() >= vertsPorLoteMax {
+		b.PresentarLote()
+	}
+}
+
 // prepararViewport fija el viewport si el lienzo lógico cambió.
 func (b *BackendWebGL2) prepararViewport(inst InstantaneaGL) {
 	if inst.Ancho != b.ancho || inst.Alto != b.alto {
@@ -169,59 +233,101 @@ func (b *BackendWebGL2) prepararViewport(inst InstantaneaGL) {
 	}
 }
 
-func (b *BackendWebGL2) enlazarPosiciones(p programaGL, verts []VerticeGL) {
-	xyz := make([]float32, 0, len(verts)*2)
-	for _, v := range verts {
-		xyz = append(xyz, v.X, v.Y)
-	}
-	b.gl.Call("bindBuffer", b.gl.Get("ARRAY_BUFFER"), b.bufPos)
-	b.gl.Call("bufferData", b.gl.Get("ARRAY_BUFFER"), arregloF32(xyz), b.gl.Get("DYNAMIC_DRAW"))
-	b.gl.Call("enableVertexAttribArray", p.aPos)
-	b.gl.Call("vertexAttribPointer", p.aPos, 2, b.gl.Get("FLOAT"), false, 0, 0)
-}
-
-func (b *BackendWebGL2) enlazarUV(p programaGL, verts []VerticeGL) {
-	uv := make([]float32, 0, len(verts)*2)
-	for _, v := range verts {
-		uv = append(uv, v.U, v.V)
-	}
-	b.gl.Call("bindBuffer", b.gl.Get("ARRAY_BUFFER"), b.bufUv)
-	b.gl.Call("bufferData", b.gl.Get("ARRAY_BUFFER"), arregloF32(uv), b.gl.Get("DYNAMIC_DRAW"))
-	b.gl.Call("enableVertexAttribArray", p.aUv)
-	b.gl.Call("vertexAttribPointer", p.aUv, 2, b.gl.Get("FLOAT"), false, 0, 0)
-}
-
 func (b *BackendWebGL2) Punto(inst InstantaneaGL, v VerticeGL) {
 	b.prepararViewport(inst)
-	b.gl.Call("useProgram", b.plano.prog)
-	b.enlazarPosiciones(b.plano, []VerticeGL{v})
-	c := inst.ColorActual
-	b.gl.Call("uniform4f", b.plano.uColor,
-		float64(c[0])/255, float64(c[1])/255, float64(c[2])/255, float64(c[3])/255)
-	b.gl.Call("drawArrays", b.gl.Get("POINTS"), 0, 1)
+	z := zDeOrden(b.orden)
+	b.orden++
+	b.puntosLote = agregarVertice(b.puntosLote, v, z, inst.ColorActual)
+	b.trasAgregar()
 }
 
 func (b *BackendWebGL2) TrianguloPlano(inst InstantaneaGL, a, bb, c VerticeGL) {
-	// La profundidad se decide en el frontend (inst.ConZ); la escena C2
-	// compara con el software en ConZ=false y aquí el depth test está
-	// desactivado desde el constructor: orden de pintor en ambos lados.
 	b.prepararViewport(inst)
-	b.gl.Call("useProgram", b.plano.prog)
-	b.enlazarPosiciones(b.plano, []VerticeGL{a, bb, c})
-	col := inst.ColorActual
-	b.gl.Call("uniform4f", b.plano.uColor,
-		float64(col[0])/255, float64(col[1])/255, float64(col[2])/255, float64(col[3])/255)
-	b.gl.Call("drawArrays", b.gl.Get("TRIANGLES"), 0, 3)
+	z := zDeOrden(b.orden)
+	b.orden++
+	for _, v := range []VerticeGL{a, bb, c} {
+		b.planoLote = agregarVertice(b.planoLote, v, z, inst.ColorActual)
+	}
+	b.trasAgregar()
 }
 
 func (b *BackendWebGL2) TrianguloTexturizado(inst InstantaneaGL, a, bb, c VerticeGL) {
 	b.prepararViewport(inst)
-	b.subirTextura(inst)
-	b.gl.Call("useProgram", b.tex.prog)
-	b.enlazarPosiciones(b.tex, []VerticeGL{a, bb, c})
-	b.enlazarUV(b.tex, []VerticeGL{a, bb, c})
-	b.gl.Call("uniform1i", b.tex.uTex, 0)
-	b.gl.Call("drawArrays", b.gl.Get("TRIANGLES"), 0, 3)
+	// Una textura por flush: cambiar de identidad descarga el lote
+	// pendiente (con la instantánea anterior) antes de acumular.
+	if b.texPendOK && len(b.texLote) > 0 && ClaveTexturaC2(inst) != ClaveTexturaC2(b.texPend) {
+		b.PresentarLote()
+	}
+	b.texPend, b.texPendOK = inst, true
+	z := zDeOrden(b.orden)
+	b.orden++
+	blanco := [4]uint8{255, 255, 255, 255}
+	for _, v := range []VerticeGL{a, bb, c} {
+		b.texLote = agregarVertice(b.texLote, v, z, blanco)
+	}
+	b.trasAgregar()
+}
+
+// PresentarLote descarga el lote acumulado con UNA bufferData y como
+// máximo tres drawArrays (planos, texturizados, puntos), en ese orden
+// de programa pero con el orden de pintor resuelto por profundidad.
+// Sin lote pendiente es un no-op (y no cuenta subida).
+func (b *BackendWebGL2) PresentarLote() {
+	nPlano := len(b.planoLote) / floatsPorVertice
+	nTex := len(b.texLote) / floatsPorVertice
+	nPuntos := len(b.puntosLote) / floatsPorVertice
+	if nPlano+nTex+nPuntos == 0 {
+		return
+	}
+	if nTex > 0 {
+		b.subirTextura(b.texPend)
+	}
+	combined := make([]float32, 0, len(b.planoLote)+len(b.texLote)+len(b.puntosLote))
+	combined = append(combined, b.planoLote...)
+	combined = append(combined, b.texLote...)
+	combined = append(combined, b.puntosLote...)
+	b.gl.Call("bindBuffer", b.gl.Get("ARRAY_BUFFER"), b.bufLote)
+	b.gl.Call("bufferData", b.gl.Get("ARRAY_BUFFER"), arregloF32(combined), b.gl.Get("DYNAMIC_DRAW"))
+	b.subidas++
+	stride := floatsPorVertice * 4
+	// Plano (y puntos, mismo programa): aPos@0 (3), aColor@20 (4).
+	if nPlano > 0 || nPuntos > 0 {
+		b.gl.Call("useProgram", b.plano.prog)
+		b.ponerAtributo(b.plano.aPos, 3, 0, stride)
+		b.ponerAtributo(b.plano.aColor, 4, 5*4, stride)
+	}
+	if nPlano > 0 {
+		b.gl.Call("drawArrays", b.gl.Get("TRIANGLES"), 0, nPlano)
+		b.dibujos++
+	}
+	if nTex > 0 {
+		b.gl.Call("useProgram", b.tex.prog)
+		b.ponerAtributo(b.tex.aPos, 3, 0, stride)
+		b.ponerAtributo(b.tex.aUv, 2, 3*4, stride)
+		b.gl.Call("activeTexture", b.gl.Get("TEXTURE0"))
+		b.gl.Call("bindTexture", b.gl.Get("TEXTURE_2D"), b.texturaGL)
+		b.gl.Call("uniform1i", b.tex.uTex, 0)
+		b.gl.Call("drawArrays", b.gl.Get("TRIANGLES"), nPlano, nTex)
+		b.dibujos++
+	}
+	if nPuntos > 0 {
+		b.gl.Call("useProgram", b.plano.prog)
+		b.ponerAtributo(b.plano.aPos, 3, 0, stride)
+		b.ponerAtributo(b.plano.aColor, 4, 5*4, stride)
+		b.gl.Call("drawArrays", b.gl.Get("POINTS"), nPlano+nTex, nPuntos)
+		b.dibujos++
+	}
+	b.planoLote, b.texLote, b.puntosLote = b.planoLote[:0], b.texLote[:0], b.puntosLote[:0]
+	b.texPendOK = false
+}
+
+// ponerAtributo enlaza un atributo al buffer del lote ya enlazado.
+func (b *BackendWebGL2) ponerAtributo(loc, tamanho, desplazamiento, stride int) {
+	if loc < 0 {
+		return
+	}
+	b.gl.Call("enableVertexAttribArray", loc)
+	b.gl.Call("vertexAttribPointer", loc, tamanho, b.gl.Get("FLOAT"), false, stride, desplazamiento)
 }
 
 // subirTextura es el envío explícito del contrato: copia los bytes de
@@ -229,14 +335,9 @@ func (b *BackendWebGL2) TrianguloTexturizado(inst InstantaneaGL, a, bb, c Vertic
 // con el slice Go) y los sube con texImage2D, sin FLIP_Y (la fila 0 de
 // los datos va en v≈0 en ambos lados; ver la nota del tipo). El wrap es
 // REPEAT y el filtro lineal, los dos del muestreo histórico
-// (texturaDe). Cache: si la identidad no cambia, no se resube.
+// (texturaDe). CacheTexturaC2 decide si toca resubir.
 func (b *BackendWebGL2) subirTextura(inst InstantaneaGL) {
-	if len(inst.DatosTextura) == 0 || inst.TexturaAncho == 0 || inst.TexturaAlto == 0 {
-		return
-	}
-	clave := fmt.Sprintf("%d:%dx%d:%p:%d", inst.TexturaID, inst.TexturaAncho, inst.TexturaAlto,
-		&inst.DatosTextura[0], len(inst.DatosTextura))
-	if clave == b.claveTex && b.texturaGL.Truthy() {
+	if !b.cacheTex.DebeSubir(inst) {
 		return
 	}
 	copia := append([]byte(nil), inst.DatosTextura...)
@@ -257,13 +358,15 @@ func (b *BackendWebGL2) subirTextura(inst InstantaneaGL) {
 	b.gl.Call("texImage2D", b.gl.Get("TEXTURE_2D"), 0, b.gl.Get("RGBA"),
 		int(inst.TexturaAncho), int(inst.TexturaAlto), 0,
 		b.gl.Get("RGBA"), b.gl.Get("UNSIGNED_BYTE"), arr)
-	b.claveTex = clave
+	b.cacheTex.Registrar(inst)
+	b.subidas++
 }
 
-// Limpiar rellena el lienzo WebGL con color (equivalente por cuadro al
-// glClear del software en las mediciones). No forma parte de BackendGL:
-// la limpieza sigue siendo del frontend; aquí es apoyo del arnés.
+// Limpiar descarga lo pendiente, limpia color+profundidad y reinicia
+// el orden de pintor del cuadro. No forma parte de BackendGL: la
+// limpieza sigue siendo del frontend; aquí es apoyo del arnés.
 func (b *BackendWebGL2) Limpiar(color [4]uint8) {
+	b.PresentarLote()
 	ancho, alto := b.canvas.Get("width").Int(), b.canvas.Get("height").Int()
 	if ancho != b.ancho || alto != b.alto {
 		b.gl.Call("viewport", 0, 0, ancho, alto)
@@ -271,13 +374,15 @@ func (b *BackendWebGL2) Limpiar(color [4]uint8) {
 	}
 	b.gl.Call("clearColor",
 		float64(color[0])/255, float64(color[1])/255, float64(color[2])/255, float64(color[3])/255)
-	b.gl.Call("clear", b.gl.Get("COLOR_BUFFER_BIT"))
+	b.gl.Call("clear", b.gl.Get("COLOR_BUFFER_BIT").Int()|b.gl.Get("DEPTH_BUFFER_BIT").Int())
+	b.orden = 0
 }
 
-// Sincronizar espera a que la GPU termine el trabajo encolado
-// (finish, si el contexto lo expone): sin esto, medir solo el enqueue
-// Js compararía mal contra el software síncrono.
+// Sincronizar descarga el lote y espera a que la GPU termine el
+// trabajo encolado (finish, si el contexto lo expone): sin esto,
+// medir solo el enqueue compararía mal contra el software síncrono.
 func (b *BackendWebGL2) Sincronizar() {
+	b.PresentarLote()
 	if b.gl.Get("finish").Type() == js.TypeFunction {
 		b.gl.Call("finish")
 	} else {

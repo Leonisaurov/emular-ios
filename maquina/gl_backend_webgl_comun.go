@@ -1,5 +1,10 @@
 package maquina
 
+import (
+	"fmt"
+	"sort"
+)
+
 // Piezas comunes del prototipo C2 (sin syscall/js): escena propia
 // reproducible, textura determinista, comparativa software↔GPU y la
 // superficie mínima exportada para que el arnés js/wasm (cmd/c2escena)
@@ -106,7 +111,11 @@ func TexturaC2() (datos []byte, ancho, alto uint32) {
 // cada píxel: justificada porque el raster de GPU (SwiftShader o GPU
 // real) y el baricéntrico entero del software pueden discrepar en
 // píxeles de borde y en el último bit del filtrado bilineal, mientras
-// que el interior debe coincidir dentro de pocos niveles.
+// que el interior debe coincidir dentro de pocos niveles. En C3 la
+// tolerancia deja de ser umbral de paso: manda el histograma por
+// cubos de la diferencia máxima (0, 1–4, 5–16, 17–32, 33–64,
+// 65–128, 129–255) y los percentiles P50/P90/P99 exactos; el cubo
+// 5–16 es solo la referencia descriptiva que antes era «±16».
 type ComparativaC2 struct {
 	Pixeles          int
 	Exactos          int // dif. máxima = 0 en los 4 canales
@@ -114,6 +123,29 @@ type ComparativaC2 struct {
 	Discrepantes     int // dif. máxima > tolerancia
 	DiferenciaMedia  float64
 	DiferenciaMaxima int
+	Histograma       [7]int
+	P50, P90, P99    int
+}
+
+// cuboDiferencia devuelve el cubo del histograma para una diferencia
+// máxima por canal.
+func cuboDiferencia(d int) int {
+	switch {
+	case d == 0:
+		return 0
+	case d <= 4:
+		return 1
+	case d <= 16:
+		return 2
+	case d <= 32:
+		return 3
+	case d <= 64:
+		return 4
+	case d <= 128:
+		return 5
+	default:
+		return 6
+	}
 }
 
 // CompararTramasC2 compara `software` y `otra` píxel a píxel (RGBA,
@@ -125,6 +157,7 @@ func CompararTramasC2(software, otra []byte, tolerancia int) ComparativaC2 {
 	}
 	npix := n / 4
 	r := ComparativaC2{Pixeles: npix}
+	diferencias := make([]int, npix)
 	suma := 0
 	for p := 0; p < npix; p++ {
 		maximo := 0
@@ -151,12 +184,71 @@ func CompararTramasC2(software, otra []byte, tolerancia int) ComparativaC2 {
 		if maximo > r.DiferenciaMaxima {
 			r.DiferenciaMaxima = maximo
 		}
+		r.Histograma[cuboDiferencia(maximo)]++
+		diferencias[p] = maximo
 	}
 	if npix > 0 {
 		r.DiferenciaMedia = float64(suma) / float64(npix*4)
+		sort.Ints(diferencias)
+		// Percentiles por rango más cercano (nearest-rank).
+		percentil := func(p int) int {
+			i := (p*npix+99)/100 - 1
+			if i < 0 {
+				i = 0
+			}
+			if i >= npix {
+				i = npix - 1
+			}
+			return diferencias[i]
+		}
+		r.P50 = percentil(50)
+		r.P90 = percentil(90)
+		r.P99 = percentil(99)
 	}
 	return r
 }
+
+// CacheTexturaC2 es la máquina de caché de subida de textura del
+// backend WebGL2 (C3). La clave es la identidad del buffer
+// (id, tamaño, puntero al primer byte, longitud): detecta una textura
+// nueva o un TexSubImage que publique otro slice, pero NO una mutación
+// in-place del mismo array —para eso está Invalidar(), explícito—.
+// Hash de contenido por primitiva se descartó: releería la textura
+// entera en cada envío (en el producto hay texturas de MB repetidas
+// por miles de triángulos); la resubida tras mutar es responsabilidad
+// del emisor, que ya conoce cuándo muta (igual que un TexSubImage real
+// pasa por el frontend). El arnés js lo demuestra mutando in-place:
+// sin invalidar se ve la textura vieja; tras Invalidar(), la nueva.
+type CacheTexturaC2 struct {
+	clave    string
+	invalida bool
+}
+
+// ClaveTexturaC2 identifica el buffer de una instantánea; "" si no hay
+// datos (nada que subir).
+func ClaveTexturaC2(inst InstantaneaGL) string {
+	if len(inst.DatosTextura) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d:%dx%d:%p:%d", inst.TexturaID, inst.TexturaAncho, inst.TexturaAlto,
+		&inst.DatosTextura[0], len(inst.DatosTextura))
+}
+
+// DebeSubir indica si hay que (re)subir la textura de inst.
+func (c *CacheTexturaC2) DebeSubir(inst InstantaneaGL) bool {
+	k := ClaveTexturaC2(inst)
+	return k != "" && (c.invalida || k != c.clave)
+}
+
+// Registrar marca la textura de inst como ya subida.
+func (c *CacheTexturaC2) Registrar(inst InstantaneaGL) {
+	c.clave = ClaveTexturaC2(inst)
+	c.invalida = false
+}
+
+// Invalidar fuerza la resubida en el siguiente envío aunque la
+// identidad del buffer no cambie (mutación in-place).
+func (c *CacheTexturaC2) Invalidar() { c.invalida = true }
 
 // Porcentaje devuelve n como % de Pixeles (0 si no hay píxeles).
 func (r ComparativaC2) Porcentaje(n int) float64 {
@@ -166,10 +258,11 @@ func (r ComparativaC2) Porcentaje(n int) float64 {
 	return 100 * float64(n) / float64(r.Pixeles)
 }
 
-// VoltearVerticalC2 invierte el orden de filas de una trama RGBA. El
-// readback de WebGL devuelve filas de abajo arriba y el framebuffer del
-// software guarda la fila 0 arriba (pixNDC crece con Y y la UI lo
-// presenta así): tras voltear, ambos se comparan en la misma orientación.
+// VoltearVerticalC2 invierte el orden de filas de una trama RGBA. No
+// la usa la comparativa C2 (el readback fila 0 = NDC −1 ya coincide con
+// el indexado del software, ver LeerPixeles en gl_backend_webgl.go);
+// queda como utilidad para presentar una trama en orientación UI
+// (fila 0 arriba), como hace Icono con el framebuffer software.
 func VoltearVerticalC2(src []byte, ancho, alto int) []byte {
 	dst := make([]byte, len(src))
 	fila := ancho * 4

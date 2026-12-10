@@ -1965,3 +1965,54 @@ no contaban. Verificado sin navegar con el `--selftest` del script
 (8/8, exit 0): los 7 casos previos más `hito-nulo-intermedio`
 ([obj1, null, obj1] → interferido=true).
 
+## Entrega D16-DIAG-NULOS (2026-12-10) — los nulos son navegación externa del target; script endurecido
+
+Veredicto: **causa clasificada — recarga/navegación externa del target
+compartido (hipótesis b), no handler colgado ni excepción JS**. Con el
+script corregido (attach por origen), las corridas cortas completan
+limpias con `interferido=false`. Sin tocar `web/` ni el motor; la dosis
+larga sigue sin ejecutarse (la lanza el orquestador en ventana
+serializada, script ya listo).
+
+Evidencia:
+- La captura final de la re-corrida del orquestador
+  (`~/Develop/.tmp/d15-larga50.png`, verificada visualmente) muestra la
+  página **C2 del frente C** (resultados WebGL), no la UI 8766: el target
+  fue navegado fuera del emulador a mitad de secuencia, y desde ahí
+  `NucleoMotor` no existe → todas las métricas null (la guarda de D15 los
+  marcó correctamente como interferencia).
+- `GET 9222/json/list` en esta sesión: dos targets `page` (8766 emulador
+  y 8769 C2). El script adjuntaba al **primer** `page` de la lista y
+  navegaba ese target a 8766: dos frentes peleando por el mismo target
+  se roban la página mutuamente en cuanto uno navega.
+- Corrida corta de diagnóstico con el script anterior (en serie):
+  `interferido=false`, métricas vivas antes/después (`pasos`
+  16000416→60037670, +44.0M atribuibles), bola en el spawn
+  `(-8.276,-8.658,13.344001)` sin moverse. Quedan refutadas (a) handler
+  de inclinación colgado por la ráfaga/espaciado y (c) excepción JS /
+  crash del renderer durante el arrastre: con el target estable en 8766
+  el motor responde en cada checkpoint (salida en
+  `~/Develop/.tmp/cdp-diag-corta.json`).
+
+Corrección del script (`scripts/cdp-entrada-check.mjs`, único cambio de
+código de esta tarea): el attach selecciona el target cuyo `url` empieza
+por nuestro origen (8766) y, si no existe, **crea uno dedicado** vía
+`/json/new` (PUT) en vez de robar el primer `page`; además cada lectura
+de métricas incluye `href` para que una navegación externa quede visible
+en la evidencia. `--selftest` sigue en verde (8/8, sin navegar) tras el
+cambio y `node --check` exit 0.
+
+Re-verificación post-fix (corrida corta, en serie): `interferido=false`,
+`antes.href=http://127.0.0.1:8766/` pasos=16000416, `despues.href`
+idéntico en 8766 pasos=60009359 (+44.0M atribuibles, mismo orden que la
+corrida limpia del crítico en D12), bola sin moverse del spawn
+(`movio=false`). Captura: `~/Develop/.tmp/cdp-diag-corta2.png`.
+
+Siguiente vía: re-correr `larga50` en ventana serializada real (con el
+attach por origen, un robo de target ajeno ya no produce nulos silenciosos:
+o se adjunta el 8766 correcto o se crea uno dedicado, y cualquier
+navegación externa posterior queda registrada por `href`/guarda). Gate:
+`tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
+→ `ok nucleo/loader 0.003s` / `ok nucleo/maquina 0.180s` (2026-12-10). Sin
+cambios en `web/` ni en el motor (solo `scripts/` + este handoff).
+

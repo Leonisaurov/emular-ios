@@ -43,7 +43,7 @@ func main() {
 	// Modo IPA (C6): la página (scripts/c2-webgl.html?ipa) descarga el
 	// IPA y nos lo pasa; ejecutamos la misma ventana que cdp-web-check
 	// primero con el software (defecto) y luego seleccionando WebGL2
-	// vía EstablecerFabricaBackend (sin tocar el defecto).
+	// por sesión (sin tocar el defecto ni la fábrica global).
 	if strings.Contains(js.Global().Get("location").Get("search").String(), "ipa") {
 		js.Global().Set("__C2ejecutarIPA", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 			datos := make([]byte, args[0].Length())
@@ -536,10 +536,10 @@ func ponerTiemposChunk(destino map[string]interface{}, tiempos []float64) {
 }
 
 // ejecutarVentanaIPA corre la ventana dos veces: primero con el
-// software (defecto) y después seleccionando WebGL2 vía
-// EstablecerFabricaBackend (la fábrica devuelve siempre la misma
-// instancia: el lote es estado del backend entre llamadas). Al acabar
-// restaura el defecto con nil.
+// software (defecto) y después seleccionando WebGL2 por sesión sobre
+// la segunda máquina (UsarBackendEnSesion: la misma instancia entre
+// llamadas, porque el lote es estado del backend). Sin tocar la
+// fábrica global ni el defecto.
 func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
 	resultados := map[string]interface{}{
 		"modo":            "ipa",
@@ -585,15 +585,14 @@ func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
 		}
 		return resultados
 	}
-	maquina.EstablecerFabricaBackend(func(e *maquina.EstadoHLE) maquina.BackendGL {
-		return backendGL
-	})
-	defer maquina.EstablecerFabricaBackend(nil)
 	maqB, err := cargarMaquinaIPA(datos)
 	if err != nil {
 		resultados["webgl2"] = map[string]interface{}{"disponible": true, "error": "carga B: " + err.Error()}
 		return resultados
 	}
+	// Selección por sesión (C9): solo esta máquina; el defecto y la
+	// fábrica global quedan intactos para cualquier otro estado.
+	maqB.HLE.UsarBackendEnSesion(backendGL)
 	backendGL.ReiniciarEstadisticasLote()
 	// El finish() va FUERA del chunk medido (trasChunk): su coste se
 	// devuelve aparte y no infla los ms/chunk de WebGL (simetría C7).
@@ -602,7 +601,6 @@ func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
 		backendGL.Sincronizar()
 		return float64(time.Since(instante).Microseconds()) / 1000
 	})
-	maquina.EstablecerFabricaBackend(nil)
 	backendGL.Sincronizar()
 	tramaB := backendGL.LeerPixeles(maqB.HLE.Ancho, maqB.HLE.Alto)
 	subidasLote, subidasTextura, dibujos := backendGL.EstadisticasLote()

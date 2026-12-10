@@ -361,7 +361,7 @@
       "prioridad": 4,
       "dependencias": ["B6-CONDICIONES-B5"],
       "criterios_aceptacion": ["tests de ciclo y desconocido-sobre-oculto ejecutados en verde (terminación + semántica declarada)", "removeSubview: modelado con test o limitación documentada con vía", "sin regresión B1-B6 (volcado B5 idéntico)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/vistas2d*.go", "maquina/dyld.go", "maquina/frameworks.go"],
       "commit_base": "da19a0a",
@@ -387,7 +387,7 @@
       "prioridad": 4,
       "dependencias": ["C4-GANCHO-ACTIVO"],
       "criterios_aceptacion": ["test ejecutado que fija el hash de la ruta presentarCuadro con jerarquía, o texto DISENO/código que lo excluya explícitamente", "trama del IPA intacta (reverifica orquestador si hay código)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "C",
       "archivos": ["maquina/gl_presentar_vistas*.go", "maquina/gl.go"],
       "commit_base": "da19a0a",
@@ -406,6 +406,19 @@
       "commit_base": "da19a0a",
       "evidencia": "D1: puerta 1 siempre abierta (igualdad de puntero); control histórico mm3 con pad a 9,35 de puerta 2 (REGISTRO)",
       "proxima_accion": "Autoguía mm3 puerta 1 con entrada legítima y trazas"
+    },
+    {
+      "id": "B8-TEXTO-GLIFOS",
+      "objetivo": "Pintar texto de vistas (Texto de UILabel, título de UIButton) en vistas2d.go con una fuente de bitmap definida por código (sin assets de terceros), de modo que HelloUIKit/Contador se lean en la superficie presentada; la trama del IPA sin jerarquía no cambia",
+      "prioridad": 3,
+      "dependencias": ["B7-CICLO-Y-ARBOL", "C4-GANCHO-ACTIVO"],
+      "criterios_aceptacion": ["glifos ASCII imprimibles necesarios para los fixtures, definidos en código, con test de píxeles (zona de texto ≠ fondo uniforme)", "recorte/alineación documentados; texto fuera del rect no se pinta", "trama del IPA intacta tras integrar (reverifica orquestador)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/vistas2d*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B5: sin glifos (fixtures sin atlas); C4: pintor ya activo en presentador (fondo visible, texto pendiente)",
+      "proxima_accion": "Fuente bitmap propia + pintura de Texto/títulos con tests"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

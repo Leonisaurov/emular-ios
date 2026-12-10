@@ -18543,6 +18543,14 @@
 - Salida: cherry-picks limpios; suites `ok`; CDP trama `567405AB997D13CF` intacta tras C3+B5.
 - Estado: HECHO. Siguiente vía: A8/B6/C4/D8 en curso; E1 opcional sigue pendiente.
 
+### 2026-12-10 20:36 — B7 y C5 integradas (árbol completo; semántica de hash fijada)
+- Objetivo: integrar B7 (ciclo/remove/reparentado con tests ejecutados) y C5 (hash en `presentarCuadro`) con gates en destino.
+- Hecho: B7 cherry-pick `2397bb3`..`1993ab6` → `main` (`2cc711d`..`06534ce`) tras verificar en destino los tests wrong-parent/re-add (el modelo ya era correcto; solo tests). C5 cherry-pick `1005084`+`724aee7` → `main` (`27c54d1`, `6725573`): test que fija que en `presentarCuadro` el hash almacenado es el del cuadro GL sin vistas mientras lo presentado lleva los fondos compuestos; cambio en `gl.go` solo comentario (confirmado por el crítico); nadie del producto usa esa ruta (arnés+tests). Suite `./maquina` verde en destino y trama del IPA intacta (web-check). A9 queda devuelta solo para casos de test que maten MUT2/MUT3 (el código ya es correcto según sondas del crítico). Creada B8 (glifos de texto propios) asignada a B.
+- Comando: `git cherry-pick 2397bb3 2a49f08 b1960c9 77c3191 1993ab6`; `git cherry-pick 1005084 724aee7`;
+  `tcr … go test -count=1 -p 1 ./maquina ./loader`; `make build-js`; `node scripts/cdp-web-check.mjs`.
+- Salida: cherry-picks limpios; tests `ok`; CDP trama `567405AB997D13CF`, `ok:true`.
+- Estado: HECHO. Siguiente vía: A9 (tests discriminantes), B8, D9 en curso; C libre hasta C6.
+
 ### 2026-12-10 20:35 — B6, A8, C4 y D8 integradas; A9/B7/C5/D9 en curso
 - Objetivo: integrar las entregas B6 (condiciones B5), A8 (discriminantes CBZ-IT + métrica VFP), C4 (gancho activo) y D8 (barrido Δv) con gates en destino.
 - Hecho: B6 (`83e61b6`..`825702e`) y A8 (`fbb8347`..`7e7a315`) cherry-pick limpios con gates verdes; C4 cherry-pick SOLO `7e0cb14`+`c27ce46` (saltando andamiajes `371ed01`/`53e8ca4`, confirmado limpio por el crítico) con arnés CDP re-ejecutado en destino idéntico (exactos 53,34 %, histograma, `subidasLote=30/1`, vistas padre/hijo exactas, `errores=[]`) y trama del IPA intacta; D8 (`5a3f506`, `ee34a93`) con coordenadas/distancias corregidas y vía diagonal abierta en `COMPATIBILIDAD.md`. Creadas C5 (semántica de hash en `presentarCuadro`), B7 (ciclo/removeSubview), A9 (RSB/TST/ADC) y D9 (mm3 puerta 1 natural), asignadas. WASM reconstruido desde el HEAD integrado y trama verificada.

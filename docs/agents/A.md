@@ -373,3 +373,32 @@
     perfil (criterio de la decisión §7) y RSB/TST/ADC (113 entre las
     tres, misma familia de datos) con diferenciales; antes de backend
     WASM o A/B de velocidad.
+
+- A8-CBZ-IT-Y-VFP-MEDIDA (2026-12-10; commits `30f7944` casos+métrica,
+  `3387026` DISENO §7; sin push, inerte):
+  - Casos discriminantes CBZ/CBNZ bajo IT añadidos a
+    `TestBloquesCbzBajoITDiferencial`: CBZ con Rt=0 bajo IT NE con Z=1
+    (condición falsa; sin IT saltaría) y CBNZ con Rt≠0 bajo IT EQ con
+    Z=0 (condición falsa; sin IT saltaría), inmediatos de MOVS
+    intercambiados respecto a A7. Discriminan el mutante que ignora la
+    condición IT porque en los 4 casos A7 `condCumple` coincidía siempre
+    con el test de cero (el mutante pasaba); aquí difieren y el mutante
+    daría r2=9 donde el correcto da r2=7 (asertado contra el intérprete
+    ejecutado, estado completo).
+  - Métrica §7 en el perfil (predicado intacto), salida literal x2
+    idéntica: `VISITAS_BLOQUES_VFP visitas=11791 pct=0.12% unicas=254
+    bloquesConVFP=37`.
+  - Decisión con número (DISENO §7): umbral **>5 % de visitas** en
+    bloques con VFP para implementar A+B; medido **0,12 %** → **se
+    mantiene C (fallback), sin implementar VFP**. Salvedad en DISENO:
+    ventana arranque+menú sin entrada de gameplay; si la ventana de
+    partida del frente D supera el 5 %, se reabre con la misma métrica.
+  - Re-perfil 10M sin cambios de cobertura (73,81 %, compilables 1695,
+    no soportadas 427, pasosIR 27); el desglose ya no encabeza VFP por
+    visitas sino por instrucciones descubiertas (123).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.002s` / `ok      nucleo/cpu 0.012s`.
+  - Siguiente tarea concreta: RSB/TST/ADC (misma familia de datos,
+    113 entre las tres en el desglose A6) con diferenciales; antes de
+    backend WASM o A/B de velocidad.

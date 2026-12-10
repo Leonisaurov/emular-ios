@@ -533,3 +533,43 @@
   - Siguiente tarea concreta: TBB/TBH (6, tablas dinámicas mismo patrón
     indirecto) y colas LDRD/coproc (1+1); el grueso residual es la
     decisión VFP (§7), que solo se reabre con ventana de gameplay >5 %.
+
+- A12-TBB-LDRD-COLAS (2026-12-10; commits `6d30560` código+tests,
+  `36299c6` DISENO; sin push, inerte):
+  - TBB/TBH en la IR (decodificador sí los emite: Thumb-2): semántica
+    del Paso del intérprete (índice Rm directo, tabla en Rn o PC+4 si
+    Rn=15, destino pcOp+2·entrada), terminador indirecto; además guard
+    nueva: TBB/TBH no-últimos bajo IT ahora son error duro de
+    descubrimiento como el resto de ramas (antes no estaban en la lista
+    `esRama` de `recorrer`). Diferenciales: TBB [r0,r1] (vector de
+    `cpu/ampliado5_test.go`), TBH [pc,r1], y TBB como última de IT
+    tomado/no-tomado (TBB no estaba cubierto bajo IT por ningún test).
+    Fuera de rango de tabla = frontera precisa (divergencia documentada
+    frente al Leer8=0 del intérprete).
+  - LDRD/STRD en la IR (vectores Thumb-2 de `cpu/ampliado4_test.go`):
+    Rd primera palabra, Ra ([64] Rd+1 en el decodificador) segunda,
+    rango de 8 bytes chequeado antes. Coproc: el decodificador sí lo
+    emite (`0xF000EEB8`) y el intérprete solo emite diagnóstico sin
+    efecto arquitectónico → IR no-op secuencial con diferencial de
+    estado (divergencia solo en el evento, documentada en DISENO §6).
+  - BLX Rm=15 (condición pre-enchufe del crítico A11): ejecutado en
+    ambas rutas —A32 lee PC+8 (destino 8, LR=4) y Thumb (PC+4)&^1
+    (destino 4, LR=3)—; el decodificador lo acepta (no UNPREDICTABLE en
+    esta implementación), así que no hay guarda nueva: diferencial
+    directo (`TestBloquesBlxPcDiferencial`).
+  - Re-perfil 10M (mismo comando, x2 idéntico salvo TIEMPO):
+    `COBERTURA ponderada=91.70% visitasCubiertas=9170131 unicasCubiertas=5664 rachaMediaCubierta=21.866 rachas=419388 rachaMaxCubierta=1572885`
+    `BLOQUES totales=1992 compilables=1955 instrucciones=8447 soportadas=8310 nosoportadas=137 servicios=0`
+    `NOSOPORTADAS_POR_OP vfp(49)=123 vfp-pila(48)=14`
+    `VISITAS_BLOQUES_VFP visitas=11791 pct=0.12% unicas=254 bloquesConVFP=37`
+    `TIEMPO ... pasosIR=27 bloquesIR=5 fronteraIR=sin-bloque`
+    Antes (A11): 91,68 %, 1948 compilables, 145 no soportadas. **Todo lo
+    no soportado restante es familia VFP** (decisión C por métrica,
+    0,12 % < 5 %). Sin afirmar velocidad.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.006s` / `ok      nucleo/cpu 0.013s`.
+  - Siguiente tarea concreta: ninguna familia ISA pendiente salvo VFP;
+    el siguiente paso con sentido es el backend WASM sobre la IR solo si
+    el integrador lo prioriza, o la ventana de gameplay del frente D para
+    reabrir §7 con métrica >5 %.

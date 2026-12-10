@@ -18610,6 +18610,15 @@
 - Salida: cherry-pick limpio; tests `ok` (1,016s recompilador con Node); CDP `trama 567405AB997D13CF`, `ok:true`.
 - Estado: HECHO. Siguiente vía: A16/B11/C8/D13 en curso. Nada enchufado al motor.
 
+### 2026-12-10 21:20 — A16, C8 y D14 integradas; re-corrida larga serializada ejecutada por el orquestador
+- Objetivo: integrar A16 (pila/LDRD en el emisor, con fix Ra=15), C8 (medición completa) y D14 (guarda endurecida) y ejecutar la evidencia larga en ventana serializada.
+- Hecho: A16 cherry-pick `000aa3e`..`d9737b5` → `main` (`2424bec`..`c5bf83a`) tras el fix confirmado por el crítico (Ra≥15 en LDRD/STRD ahora errora la emisión, con tests de la sonda reproducidos); C8 cherry-pick `a7384ac`..`4e4a562` → `main` (`985da64`..`d4c5b4d`) con la nota de no-comparabilidad entre modos; D14 cherry-pick `a464812`+`43e2846` → `main` (`324f480`, `ce3f819`) resolviendo el conflicto de append en `agents/D.md`. Re-corrida larga del orquestador en ventana exclusiva (selftest 7/7 antes): `interferido=false`, pasos 16.000.416→85.196.482 (+69,2M atribuibles a la dosis), loc idéntica en el spawn en los 11 checkpoints — la UI entrega, la bola no sale a reloj 20ms ni con dosis larga limpia. Gates en destino verdes y trama intacta. Creadas A17 (sync BLX), C9 (selección por sesión) y D15 (dosis 50ms simulada).
+- Comando: `git cherry-pick 000aa3e 9ef12ff 744fdff 0c17bec d9737b5`; `git cherry-pick a7384ac 8138d7d 4e4a562`; `git cherry-pick a464812 43e2846` (conflicto append resuelto);
+  `node scripts/cdp-entrada-check.mjs --selftest`; `node scripts/cdp-entrada-check.mjs http://127.0.0.1:8766/ ~/Develop/.tmp/d14-larga.png larga`;
+  `tcr … go test … ./recompilador ./cpu ./maquina ./loader`; `make build-js`; `node scripts/cdp-web-check.mjs`.
+- Salida: cherry-picks limpios tras resolución; suites `ok`; CDP canónico `567405AB997D13CF` (con el flake de muestreo ya documentado); dosis larga `movio=false, interferido=false`, captura en `.tmp/d14-larga.png`.
+- Estado: HECHO. Siguiente vía: A17/B11/C9/D15 en curso.
+
 ### 2026-12-10 21:17 — D13 integrada (invalidada por contención, clasificado); D14 asignada
 - Objetivo: integrar D13 (modo larga del script de entrada) con sus condiciones.
 - Hecho: cherry-pick `861840e`+`b7d01b2` → `main` (`2456e6f`, `55b8b76`); ambas corridas largas quedaron invalidadas por interferencia del CDP compartido (detectada —recarga externa a manic2free— y declarada, sin usarlas como evidencia de movimiento); `COMPATIBILIDAD.md` anota la salvedad. Creada D14 (endurecer la guarda hito-a-hito y parar antes de la re-corrida serializada) asignada a D.

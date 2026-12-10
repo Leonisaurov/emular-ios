@@ -781,7 +781,17 @@ func (m *Maquina) FinalizarEvento() {
 	}
 	// El run loop de la app no debe retornar de main: si la continuación
 	// apunta al código de arranque, se re-entra el ciclo por la trampolina.
-	if m.HLE.UIActiva && !m.terminada && m.Registros.R[14] >= 0x3FD8 && m.Registros.R[14] <= 0x4050 {
+	// La ventana del arranque se deriva de la Entrada de la imagen
+	// (_start es su primera función): un rango fijo de otra build deja
+	// pasar el retorno al epílogo de _start y la app sale con PC=0 en la
+	// primera entrega anidada (p. ej. una muestra de acelerómetro).
+	lrArranque := m.Registros.R[14]
+	enArranque := lrArranque >= 0x3FD8 && lrArranque <= 0x4050 // legado sin Entrada conocida
+	if m.Imagen != nil && m.Imagen.Entrada != 0 {
+		base := lrArranque &^ 1
+		enArranque = base >= m.Imagen.Entrada && base < m.Imagen.Entrada+0x100
+	}
+	if m.HLE.UIActiva && !m.terminada && enArranque {
 		m.lrArranque = m.Registros.R[14]
 		m.Registros.R[14] = m.trampolinaRunLoop
 	}

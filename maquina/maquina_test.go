@@ -737,6 +737,46 @@ func TestEventoTemporizadorPreservaMarco(t *testing.T) {
 	}
 }
 
+// TestFinalizarEventoRedirigeRetornoAlArranque fija que el retorno de un
+// evento cuya continuación apunta al epílogo de _start se desvía a la
+// trampolina del run loop derivando la ventana de la Entrada de la imagen,
+// no de un rango fijo: con la ventana fija de otra build, una entrega de
+// acelerómetro durante el arranque reanudaba en el epílogo y sacaba PC=0.
+func TestFinalizarEventoRedirigeRetornoAlArranque(t *testing.T) {
+	m := Nueva(0x20000)
+	m.Imagen = &loader.Imagen{Entrada: 0x471C}
+	m.HLE.UIActiva = true
+	m.EventoActivo = true
+	m.EventoPreserva = true
+	m.continuacion.pc = m.eventoRetorno + 4
+	m.continuacion.lr = 0x471C + 0xD8 // epílogo de _start de esta build
+	m.continuacion.reg[15] = m.continuacion.pc
+	m.continuacion.reg[14] = m.continuacion.lr
+	m.FinalizarEvento()
+	if m.Registros.R[14] != m.trampolinaRunLoop {
+		t.Fatalf("LR=0x%X, esperaba la trampolina del run loop 0x%X (lrArranque=0x%X)",
+			m.Registros.R[14], m.trampolinaRunLoop, m.lrArranque)
+	}
+	if m.lrArranque != 0x471C+0xD8 {
+		t.Fatalf("lrArranque=0x%X, esperaba 0x%X", m.lrArranque, 0x471C+0xD8)
+	}
+
+	// Un LR fuera del código de arranque no se redirige.
+	m2 := Nueva(0x20000)
+	m2.Imagen = &loader.Imagen{Entrada: 0x471C}
+	m2.HLE.UIActiva = true
+	m2.EventoActivo = true
+	m2.EventoPreserva = true
+	m2.continuacion.pc = m2.eventoRetorno + 4
+	m2.continuacion.lr = 0x6000
+	m2.continuacion.reg[15] = m2.continuacion.pc
+	m2.continuacion.reg[14] = m2.continuacion.lr
+	m2.FinalizarEvento()
+	if m2.Registros.R[14] != 0x6000 {
+		t.Fatalf("LR fuera del arranque redirigido: 0x%X", m2.Registros.R[14])
+	}
+}
+
 func TestMemoriaHLE(t *testing.T) {
 	m := Nueva(0x10000)
 	for i, b := range []byte("abcabc") {

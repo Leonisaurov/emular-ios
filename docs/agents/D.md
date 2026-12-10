@@ -1468,11 +1468,18 @@ pendiente aporta Δvx≈+128 por ventana de 12M→14M en todas menos `(-2,0)`.
 
 ### Ráfagas diseñadas desde la tabla (30M pasos, traza 200k)
 
-- `burst1`: `(0,2)` → `(-2,0)`@14M. Dist. mín. 2D (calculada) a puerta 1:
-  17.99 @15M — loc **idéntica** a la de vector constante `(0,2)`: el freno
-  tardío no muerde antes del cruce. 0 muestras en la ventana ±12.
-- `burst2`: pulsos `(0,2)`/`(-2,0)` cada 2M (12M→24M). Dist. mín. 16.07
-  @14.4M, loc `(129.78062,31.721193,7.259374)` con vz ya +154.94 (rebote en
+- `burst1`: `(0,2)` → `(-2,0)`@14M. Dist. mín. a puerta 1: **17.99 (2D
+  calculada)** contra la coordenada redondeada (136.6,46.27) usada en el
+  cálculo; contra la coordenada exacta del volcado de objetos de D7,
+  `BALL obj=0xABEC10 loc=136.645004,46.271000,12.073000`
+  (`~/Develop/.tmp/d7control/explore.log:49`), la misma muestra
+  `(154.18764,42.476482)` @15M da **17.95 (2D calculada)** — loc **idéntica**
+  a la de vector constante `(0,2)`: el freno tardío no muerde antes del
+  cruce. 0 muestras en la ventana ±12.
+- `burst2`: pulsos `(0,2)`/`(-2,0)` cada 2M (12M→24M). Dist. mín.: **16.07
+  (2D calculada)** contra (136.6,46.27); **16.09 (2D calculada)** contra la
+  exacta (136.645004,46.271) de `explore.log:49`, sobre la loc
+  `(129.78062,31.721193)` @14.4M, con vz ya +154.94 (rebote en
   la malla de la puerta antes del centro); 0 muestras con loc distinta
   dentro de ±12. El segundo cuerpo `rb=0x17F4950` @24.2M es respawn tras
   caer (`loc=(18.786,-11.684,14.256) v=0`), no transición. Sin cambio de
@@ -1485,7 +1492,9 @@ Bloqueo de control, no de entrega: la autoridad lateral existe
 pendiente (+128 vx/2M) y ningún freno probado la baja antes de la puerta
 (`accelX=-2` solo equivale a quitar la entrega). A esa velocidad la bola
 salta la ventana de transición ±12 entre muestras `loc` y rebota en la
-malla antes del centro. Siguiente vía concreta: **UI web con arrastre como
+malla antes del centro. Vía abierta **no probada** (no se afirma
+imposibilidad): freno diagonal sostenido (-2,+2) y dosificación antes de
+12M. Siguiente vía concreta: **UI web con arrastre como
 entrada humana** (feedback visual para dosificar el cruce, la vía que sí
 jugó en mm3) o mm3 puerta 1 como objetivo ya conocido; en el arnés nativo
 haría falta un controlador que modere la velocidad *antes* del tramo final
@@ -1496,8 +1505,12 @@ con la tabla Δv de arriba (fuera del alcance de esta entrega).
 Fila manic2free: Interactúa «✓ (D6) acelerómetro al delegado registrado;
 ✗ meta no alcanzada (D7/D8): bloqueo de control —Δv por eje medido
 (accelY solo signo ±53, accelX≥0 inerte, freno −2x ≡ sin entrega);
-cruce de la ventana ±12 entre muestras a velocidad de pendiente—».
+cruce de la ventana ±12 entre muestras a velocidad de pendiente;
+distancias 2D calculadas contra la coordenada exacta de puerta 1
+(136.645004,46.271) del volcado D7 (`explore.log:49`); vía abierta: freno
+diagonal sostenido (-2,+2) y dosificación antes de 12M no probados—».
 Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina`
-→ `ok nucleo/loader 0.004s` / `ok nucleo/maquina 0.046s` (2026-12-10). Sin
+→ `ok nucleo/loader 0.005s` / `ok nucleo/maquina 0.043s` (2026-12-10,
+re-ejecución tras el retoque de la crítica). Sin
 cambios de código en D8 (solo este handoff); mm3 no verificado por no tocar
 el HLE en esta tarea (así consta en el encargo).

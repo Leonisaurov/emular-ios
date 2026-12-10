@@ -14,12 +14,16 @@ atrás y una rama hacia adelante por rutina. No hay fragmentos calientes
 contiguos que recompilar con ese modelo: hace falta descubrir **bloques
 básicos** por el flujo de control real, no rutinas lineales.
 
-Estado tras A2 (`recompilador/perfil`): esos datos heredados (4 % ponderado /
-racha 0,04 / híbrido 0-de-360 a 1,25M pasos/s) quedan **NO reverificados en
-condiciones equivalentes**; el 4,32 % medido es sobre la ventana reproducible
-de 417 pasos de arranque, con predicado propio (bloque IR totalmente
-soportado) y universo acotado por los topes del instrumento
-(maxBloques=0 en descubrimiento principal, 64 llamadas extra).
+Estado tras A2/A3 (`recompilador/perfil`): esos datos heredados (4 %
+ponderado / racha 0,04 / híbrido 0-de-360 a 1,25M pasos/s) quedan **NO
+reverificados en condiciones equivalentes estrictas** —predicado y ventana
+distintos—. Con A3 el instrumento corre la ventana larga reproducible de
+10 000 000 pasos del bucle del arnés (sin inyectar entrada: solo el patrón
+de eventos `AtenderFlujoEventos` de `cmd/ipaejecutar`) y mide ponderada
+4,57 % con predicado propio (bloque IR totalmente soportado) y universo
+acotado por los topes del instrumento (maxBloques=0 en descubrimiento
+principal, 64 en llamadas extra); dos corridas dan métricas idénticas. La
+ventana de 417 pasos de A2 quedó como caso de arranque reproducible.
 
 ## 2. Alternativas evaluadas (criterio medible)
 
@@ -153,16 +157,16 @@ Soportado en ejecución: MOV, ADD, SUB, CMP (inmediato, registro y registro
 desplazado, con banderas), B/BL directos, BLX inmediato, BX LR, SVC como
 frontera. Todo lo demás: `IROpNoSoportada` (descubierto, no ejecutado).
 
-Estado tras A2: el perfil reproducible sobre el IPA real ya existe
-(`recompilador/perfil`), pero los datos heredados (4 % ponderado / racha
-0,04 / híbrido 0-de-360 a 1,25M pasos/s) quedan **NO reverificados en
-condiciones equivalentes**; el 4,32 % medido es sobre la ventana
-reproducible de 417 pasos de arranque, con predicado propio (bloque IR
-totalmente soportado) y universo acotado por los topes del instrumento
-(maxBloques=0 en descubrimiento principal, 64 llamadas extra).
+Estado tras A3: la ventana larga reproducible ya existe (10 000 000 pasos,
+dos corridas con métricas idénticas; ponderada 4,57 % con predicado propio
+y topes del instrumento como en §1). Los datos heredados siguen **NO
+reverificados en condiciones equivalentes estrictas** (otro predicado —
+bloque IR totalmente soportado frente al subconjunto WASM— y otra
+definición de racha), y la ejecución IR caliente se para en el primer paso
+(primera instrucción no soportada).
 
-Siguiente acción concreta: abrir una ventana de traza de gameplay
-reproducible (entrega de entrada al motor o ventana de muestreo sobre el
-arnés largo existente) y, solo si esa ponderada con bloques calientes lo
-justifica, ampliar la IR (memoria) antes de plantear el backend WASM sobre
-la IR y de medir pasos/s frente al intérprete en igualdad de condiciones.
+Siguiente acción concreta: ampliar la IR a memoria (LDR/STR) —es el hueco
+dominante: 4319 de 8447 instrucciones descubiertas no soportadas— y solo
+tras eso plantear el backend WASM sobre la IR y medir pasos/s frente al
+intérprete en igualdad de condiciones. Sin esa ampliación, la cobertura
+efectiva en caliente es ~0 aunque la ponderada estática sea 4,57 %.

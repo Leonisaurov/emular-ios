@@ -1,0 +1,117 @@
+# A1 — Recompilador dinámico general: diseño del prototipo
+
+> Estado: prototipo en Go (IR propia ejecutable en `bloques.go`), **no activo
+> por defecto**. El intérprete (`cpu.Interpretador`) sigue siendo la
+> referencia y la ruta por defecto (D5). Nada de este diseño se enchufa al
+> motor sin benchmark que lo justifique (ver `docs/BENCH-D5.md`).
+
+## 1. Problema heredado (a reverificar en A2)
+
+Datos previos (`docs/RECOMPILACION-D5.md` §Límite): el traductor existente
+(`wasm.go`) cubre ~4 % ponderado del IPA real, con racha media 0,04
+instrucciones recompilables consecutivas, y admite como máximo un bucle hacia
+atrás y una rama hacia adelante por rutina. No hay fragmentos calientes
+contiguos que recompilar con ese modelo: hace falta descubrir **bloques
+básicos** por el flujo de control real, no rutinas lineales.
+
+## 2. Alternativas evaluadas (criterio medible)
+
+| Alternativa | Idea | Medida para decidir | Resultado en A1 |
+|---|---|---|---|
+| A. Directo A32/Thumb → WASM (existente) | Un emisor WASM por frontend (A32 y Thumb duplican `fuente`, banderas y condición en `wasm.go`) | Nº de emisores por operación; tests diferenciales por frontend | Funciona hoy en navegador, pero cada operación nueva cuesta dos emisores y el descubrimiento es por rutina (1 bucle + 1 rama máx.) |
+| B. IR única + backend(s) | Decodificar a una IR pequeña compartida; un ejecutor/emisor por operación; el descubrimiento se hace una sola vez sobre la IR | Mismos tests diferenciales A32 y Thumb pasan por **un** camino; `Resumen` cuenta instrucciones soportadas/NoSoportadas/SVC por bloque | **Elegida para el prototipo**: `TraducirA_IR` + `EjecutarIR` en `bloques.go`; el backend WASM futuro consumiría la misma IR |
+| C. Superinstrucciones sobre el intérprete | Fusionar pares frecuentes en el bucle interpretado | Pares (`IOS_PARES_OPS`) y pasos/s A/B | Fuera de A1: es optimización del intérprete, no recompilación; queda como vía si el perfil A2 muestra pares calientes cortos |
+
+Criterio de aceptación de B en este hito (medible, no opinable): el mismo
+ejecutor IR reproduce el estado final (R0..R15 + CPSR, incluido PC) del
+intérprete en (a) un bucle A32 con rama condicional hacia adelante y hacia
+atrás, y (b) un bloque Thumb con IT. Si B no iguala al intérprete, no se
+amplía el subconjunto; se corrige o se abandona.
+
+## 3. Descubrimiento de bloques básicos (`DescubrirBloques`)
+
+Clave de bloque: `{Dir, Thumb}` con `Dir` alineado (bit 0 a cero). El mismo
+bytes en ARM y en Thumb son bloques distintos (interworking).
+
+Líderes (inicio de bloque), por demanda desde un punto de entrada:
+
+- el punto de entrada;
+- el destino de toda rama directa (B/BL/BLX inmediato/CBZ/CBNZ), calculado
+  como el intérprete: A32 `PC+8+desp`, Thumb `PC+4+desp`; BLX inmediato
+  Thumb→ARM alinea el destino a palabra y produce clave A32
+  (`DestinoARM`, ver `cpu/decodificador.go:1714`), BLX inmediato A32→Thumb
+  clave Thumb;
+- la instrucción siguiente a toda rama condicional y a todo SVC;
+- la siguiente cuando el flujo cae en un líder ya conocido (el bloque
+  anterior termina ahí sin terminador propio: `TerminoCaida`).
+
+Un bloque termina en: rama directa o indirecta (B/BL/BX/BLX/CBZ/CBNZ/TBB/TBH),
+SVC, instrucción que escribe PC (MOV/ADD a PC, LDR a PC, POP/LDM con PC en la
+lista), instrucción inválida, o caída en el siguiente líder. Los destinos
+indirectos **no** se inventan: el bloque queda con sucesor dinámico marcado y
+la ejecución para en la frontera (§5).
+
+Lista de miembros de cada bloque: se recorren en orden de descubrimiento
+(anchura desde la entrada). Los `Sucesores` estáticos son claves ya
+descubiertas; los dinámicos se resuelven al ejecutar.
+
+### IT (Thumb)
+
+Un bloque nunca se parte dentro de una secuencia IT: se fusiona la
+instrucción IT con las `n` siguientes (máscara = nº de instrucciones) en el
+mismo bloque, igual que `CompilarThumb` (`wasm.go:155`). A cada instrucción
+fusionada se le asigna la condición de su posición IT y, salvo la última y
+salvo CMP/CMN/TST/TEQ, se le suprime la actualización de banderas — espejo de
+`cpu/interprete.go:240`. Una rama como última instrucción IT sí cierra el
+bloque (es el patrón `ITT …; BLT destino` del intérprete) y el destino es
+líder normal. Si una rama directa cae **en mitad** de una secuencia IT
+fusionada, el descubrimiento devuelve error: partir ahí perdería el estado
+ITSTATE; la vía correcta es no recompilar ese tramo (fallback, §5).
+
+## 4. IR (`InstrIR`)
+
+IR mínima por instrucción (`bloques.go`): `Op` (MOV/ADD/SUB/CMP/B/BL/BLX/BXLR/
+SVC/NoSoportada), condición ARM, Rn/Rd/Rm, tipo e inmediato ya decodificados
+por `cpu.Decodificador` (incluida rotación del inmediato A32 y desplazamiento
+del multiplicador), `ActualizarFlags`, PC y Thumb de origen. Reutilizar
+`cpu.Instruccion` como IR cruda se descartó: filtra campos ajenos (VFP, NEON)
+y acopla el backend a la representación del intérprete; la IR propia es el
+contrato estable entre descubrimiento y backend (hoy ejecutor Go de
+referencia, mañana emisor WASM).
+
+El ejecutor de referencia aplica la semántica de las ops soportadas
+(banderas N/Z/C/V con acarreo del desplazador, igual que
+`cpu/interprete.go:905` y `:1024`) directamente sobre `*core.Registros`.
+No toca `cpu.*`: el contrato intérprete↔prototipo es solo estado
+(`core.Registros`) y memoria de solo lectura de código.
+
+## 5. Fronteras y fallback preciso
+
+La ejecución por bloques devuelve un `Frontera` con el estado ya parado
+**antes** de la instrucción frontera (PC exacto, registros y CPSR de las
+instrucciones previas ya aplicados):
+
+- `FronteraSVC`: SVC no ejecutado; el llamador lo atiende (HLE) y reanuda
+  donde quedó — el marco `entrar/salir` de `wasm.go:647` es el análogo WASM
+  ya existente para esta misma frontera.
+- `FronteraNoSoportada`: op fuera del subconjunto IR (p. ej. LDR); PC en esa
+  instrucción, lista para que el intérprete la ejecute.
+- `FronteraIndirecta`: BX/BLX por registro o BX LR cuyo destino no es un
+  bloque descubierto; PC ya fijado al destino y Thumb resuelto por el bit 0.
+- `FronteraLimite`: presupuesto de bloques/instrucciones agotado.
+
+Nunca se ejecuta parcialmente una instrucción frontera: o la instrucción IR
+completa está soportada y se aplica, o se para antes con el PC en ella.
+Esa es la propiedad que hace seguro intercalar prototipo e intérprete.
+
+## 6. Subconjunto IR v1 y siguiente paso
+
+Soportado en ejecución: MOV, ADD, SUB, CMP (inmediato, registro y registro
+desplazado, con banderas), B/BL directos, BLX inmediato, BX LR, SVC como
+frontera. Todo lo demás: `IROpNoSoportada` (descubierto, no ejecutado).
+
+Siguiente acción concreta — **A2**: perfil de bloques calientes reproducible
+sobre el IPA real (contadores por clave de bloque) para reverificar cobertura
+ponderada ~4 % / racha 0,04 / híbrido 0-360 con el descubrimiento nuevo, y
+medir pasos/s del prototipo frente al intérprete en igualdad de condiciones
+(misma máquina recién creada por ruta fuera del bucle medido).

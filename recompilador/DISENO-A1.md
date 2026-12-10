@@ -115,20 +115,33 @@ frontera, así que la diferencia es solo de espejo, no de ejecución.
 
 ## 4. IR (`InstrIR`)
 
-IR mínima por instrucción (`bloques.go`): `Op` (MOV/ADD/SUB/CMP/B/BL/BLX/BXLR/
-SVC/NoSoportada), condición ARM, Rn/Rd/Rm, tipo e inmediato ya decodificados
+IR mínima por instrucción (`bloques.go`): `Op` (MOV/ADD/SUB/CMP, lógicas
+AND/ORR/EOR/BIC/MVN, LDR/STR de un registro, B/BL/BLX/BXLR, SVC,
+NoSoportada), condición ARM, Rn/Rd/Rm, tipo e inmediato ya decodificados
 por `cpu.Decodificador` (incluida rotación del inmediato A32 y desplazamiento
-del multiplicador), `ActualizarFlags`, PC y Thumb de origen. Reutilizar
-`cpu.Instruccion` como IR cruda se descartó: filtra campos ajenos (VFP, NEON)
-y acopla el backend a la representación del intérprete; la IR propia es el
-contrato estable entre descubrimiento y backend (hoy ejecutor Go de
-referencia, mañana emisor WASM).
+del multiplicador), `ActualizarFlags`, PC y Thumb de origen. Desde A4 la IR
+conserva además ancho/signo/writeback/post-indexado/offset-por-registro
+para LDR/STR (incl. LDRB/STRB/LDRH/STRH/LDRSB/LDRSH; LDR a PC sigue fuera:
+salto dinámico) y la operación decodificada original (`OpCPU`) para
+estadísticas del perfil. Reutilizar `cpu.Instruccion` como IR cruda se
+descartó: filtra campos ajenos (VFP, NEON) y acopla el backend a la
+representación del intérprete; la IR propia es el contrato estable entre
+descubrimiento y backend (hoy ejecutor Go de referencia, mañana emisor WASM).
 
 El ejecutor de referencia aplica la semántica de las ops soportadas
 (banderas N/Z/C/V con acarreo del desplazador, igual que
-`cpu/interprete.go:905` y `:1024`) directamente sobre `*core.Registros`.
-No toca `cpu.*`: el contrato intérprete↔prototipo es solo estado
-(`core.Registros`) y memoria de solo lectura de código.
+`cpu/interprete.go:905` y `:1024`; direccionamiento de memoria igual que
+`cpu/interprete.go:694` ejecutarMemoria, incluido el literal Thumb y el
+writeback tras el acceso) directamente sobre `*core.Registros` y la
+`core.Memoria32` recibida. No toca `cpu.*`: el contrato
+intérprete↔prototipo es solo estado y memoria.
+
+API pública (decisión A4, explícita): `DescubrirBloques`,
+`DescubrirBloquesConLimites` y `EjecutarIR` son API de **bajo nivel para
+análisis** (admiten límites ≤0 = sin límite; las usa el perfil y los
+tests). El punto de conexión futuro son `DescubrirParaEjecucion` y
+`EjecutarParaEjecucion`, que **exigen cotas positivas y memoria no nil** y
+fallan antes de ejecutar nada. Nada de esto está enchufado por defecto.
 
 ## 5. Fronteras y fallback preciso
 
@@ -141,8 +154,19 @@ instrucciones previas ya aplicados):
   ya existente para esta misma frontera. Solo es alcanzable para un SVC
   fuera de IT o como última instrucción IT; un SVC en mitad de un IT es
   error de descubrimiento (F1, §3), nunca una frontera silenciosa.
-- `FronteraNoSoportada`: op fuera del subconjunto IR (p. ej. LDR); PC en esa
-  instrucción, lista para que el intérprete la ejecute.
+- `FronteraNoSoportada`: op fuera del subconjunto IR, acceso LDR/STR fuera
+  de rango o sin memoria; PC en esa instrucción y estado intacto de esa
+  instrucción (en fuera-de-rango esto diverge a propósito del intérprete,
+  que avanza el PC en error). Fuera de una secuencia IT, reanudar con el
+  intérprete en ese PC es correcto. **Dentro** de una secuencia IT no lo
+  es: la ITSTATE del intérprete (en sombra) solo se reconstruye ejecutando
+  la secuencia desde su inicio, y la IR fusionada no la materializa en el
+  CPSR. Contrato (diferencial ejecutado A4
+  `TestBloquesReanudarMidIT`): si la frontera cae dentro de un bloque IT,
+  se reanuda **desde la entrada del bloque** con el intérprete, nunca desde
+  el PC de la frontera. Con ese contrato, el caso mid-IT no necesita más
+  maquinaria: el bloque completo se re-ejecuta interpretado y el estado
+  final coincide (verificado).
 - `FronteraIndirecta`: BX/BLX por registro o BX LR cuyo destino no es un
   bloque descubierto; PC ya fijado al destino y Thumb resuelto por el bit 0.
 - `FronteraLimite`: presupuesto de bloques/instrucciones agotado.
@@ -151,22 +175,25 @@ Nunca se ejecuta parcialmente una instrucción frontera: o la instrucción IR
 completa está soportada y se aplica, o se para antes con el PC en ella.
 Esa es la propiedad que hace seguro intercalar prototipo e intérprete.
 
-## 6. Subconjunto IR v1 y siguiente paso
+## 6. Subconjunto IR v2 y siguiente paso
 
-Soportado en ejecución: MOV, ADD, SUB, CMP (inmediato, registro y registro
-desplazado, con banderas), B/BL directos, BLX inmediato, BX LR, SVC como
-frontera. Todo lo demás: `IROpNoSoportada` (descubierto, no ejecutado).
+Soportado en ejecución (A4): MOV, ADD, SUB, CMP, AND, ORR, EOR, BIC, MVN
+(inmediato, registro y registro desplazado, con banderas), B/BL directos,
+BLX inmediato, BX LR, SVC como frontera, y LDR/STR de un registro
+(palabra/byte/media, con signo en cargas, offset inmediato ±, writeback,
+post-indexado y offset por registro). Todo lo demás (PUSH/POP/LDM/STM,
+LDRD/STRD, multiplicación, VFP/NEON…): `IROpNoSoportada` (descubierto, no
+ejecutado).
 
-Estado tras A3: la ventana larga reproducible ya existe (10 000 000 pasos,
-dos corridas con métricas idénticas; ponderada 4,57 % con predicado propio
-y topes del instrumento como en §1). Los datos heredados siguen **NO
-reverificados en condiciones equivalentes estrictas** (otro predicado —
-bloque IR totalmente soportado frente al subconjunto WASM— y otra
-definición de racha), y la ejecución IR caliente se para en el primer paso
-(primera instrucción no soportada).
+Estado tras A4 (misma ventana determinista de 10M del perfil, predicado
+propio, topes del instrumento como en §1): ponderada 71,65 % (antes
+4,57 %), racha media de visitas cubiertas 13,321, bloques compilables
+1186/1992, no soportadas 1129/8447, y ejecución IR caliente de **11 pasos
+en 4 bloques** antes de la primera frontera (antes 1 paso). Los datos
+heredados siguen sin equivalencia estricta (otro predicado y otra
+definición de racha); no se afirma velocidad sin A/B equivalente.
 
-Siguiente acción concreta: ampliar la IR a memoria (LDR/STR) —es el hueco
-dominante: 4319 de 8447 instrucciones descubiertas no soportadas— y solo
-tras eso plantear el backend WASM sobre la IR y medir pasos/s frente al
-intérprete en igualdad de condiciones. Sin esa ampliación, la cobertura
-efectiva en caliente es ~0 aunque la ponderada estática sea 4,57 %.
+Siguiente acción concreta: PUSH/POP y LDM/STM (prólogos/epílogos y la
+cadena de bloques tras el BLX de arranque), con diferenciales; solo tras
+eso plantear el backend WASM sobre la IR y medir pasos/s frente al
+intérprete en igualdad de condiciones.

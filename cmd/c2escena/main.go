@@ -794,6 +794,28 @@ func ventanaEngine(m *maquina.Maquina, nChunks int, capturar func(m *maquina.Maq
 	return tiempos, nil
 }
 
+// pixelRGBA devuelve el RGBA en (x, y) de un buffer por índices de
+// fila, la misma convención sin volteo de la comparativa C2/C10.
+func pixelRGBA(datos []byte, ancho, x, y int) []int {
+	i := (y*ancho + x) * 4
+	return []int{int(datos[i]), int(datos[i+1]), int(datos[i+2]), int(datos[i+3])}
+}
+
+// contarColorEnRect cuenta los píxeles de un rect exactamente
+// iguales a color (verificación por píxel de la zona compuesta).
+func contarColorEnRect(datos []byte, ancho, x, y, w, h int, color [4]uint8) int {
+	n := 0
+	for yy := y; yy < y+h; yy++ {
+		for xx := x; xx < x+w; xx++ {
+			p := pixelRGBA(datos, ancho, xx, yy)
+			if p[0] == int(color[0]) && p[1] == int(color[1]) && p[2] == int(color[2]) && p[3] == int(color[3]) {
+				n++
+			}
+		}
+	}
+	return n
+}
+
 func listaCapturasEngine(caps []capturaEngine) []map[string]interface{} {
 	salida := make([]map[string]interface{}, 0, len(caps))
 	for _, c := range caps {
@@ -822,14 +844,17 @@ func ejecutarVentanaEngine(datos []byte, canvas js.Value) map[string]interface{}
 		"tolerancia":    toleranciaPixeles,
 		"comparativaNota": "WebGL2 dibuja al canvas; la captura WebGL es LeerPixeles del canvas " +
 			"tras PresentarLote explicito y la software es la trama presentada del engine " +
-			"(tramaPresentada). Las vistas 2D componen solo sobre el software " +
-			"(presentarDatos), no sobre el canvas GL: esa diferencia va incluida en la discrepancia.",
+			"(tramaPresentada). En el camino de producto las vistas 2D componen solo sobre " +
+			"el software (presentarDatos) y no sobre el canvas GL (esa diferencia va incluida " +
+			"en la discrepancia); C13 las compone en el arnes sobre una copia del frame leido " +
+			"(vistasWebGL), sin tocar el canvas ni el producto.",
 		"metodo": "17 chunks nominales con break temprano en el primero (como ejecutarIPA: retorna al primer !DespacharEventoUI) e insercion de SincronizarTrama por chunk en el arnes; total 16000416 pasos (no 17M literales); a igualdad de pasos entre corridas (verificado y declarado); " +
 			"seleccion WebGL2 opt-in por sesion (UsarBackendEnSesion, C9), defecto software intacto; " +
 			"render por chunk = Paso + SincronizarTrama, sin finish() de WebGL por chunk; " +
 			"captura: ultimo frame presentado por chunk con avance de contador (1 captura/chunk si Cuadros avanzo; frames intermedios no capturados); " +
 			"WebGL: PresentarLote explicito y LeerPixeles cronometrados aparte del render (el readback incluye el Sincronizar/finish interno de LeerPixeles + readPixels + copia); " +
 			"C12: readback por captura y por chunk nominal separados; sin finish por chunk separado en este modo (el unico finish va dentro del readback de las capturas y no se aisla de readPixels+copia, asi que no se publica un total con-finish tipo IPA; la suma render+PresentarLote+readback va explicita y aparte como msTotalPresentacionMasReadback); " +
+			"C13: tras el readback, PintarVistas2D de una jerarquia sintetica sobre una copia del ultimo frame WebGL, con coste de composicion aparte del render y del readback (vistasWebGL); " +
 			"comparativa por captura a igualdad de chunk y de pasos (exactos, histograma y hash por captura); sin afirmacion de ventaja sin GPU real.",
 	}
 	// --- Corrida A: software (defecto) ---
@@ -975,6 +1000,99 @@ func ejecutarVentanaEngine(datos []byte, canvas js.Value) map[string]interface{}
 		}
 		comparativas = append(comparativas, entrada)
 	}
+	// C13: vistas 2D sobre el frame WebGL presentado. Se compone
+	// PintarVistas2D (el pintor de B; mismo núcleo que consume el
+	// gancho C4 en presentarDatos) de una jerarquia sintetica sobre una
+	// copia del ultimo frame leido del canvas; la copia va fuera
+	// del crono y la composicion se cronometra aparte del render
+	// y del readback. Control: la misma composicion sobre una
+	// copia del ultimo frame software capturado. No toca el
+	// canvas GL ni el presentador de producto.
+	var vistasGL map[string]interface{}
+	composicionMs := 0.0
+	composicionSWMs := 0.0
+	if len(capsGL) > 0 && len(capsSW) > 0 {
+		estadoVistas := maquina.NuevoEstadoBackend(maqB.HLE.Ancho, maqB.HLE.Alto)
+		estadoVistas.Vistas = map[uint32]*maquina.VistaUI{
+			41: {Clase: "UIView", Rect: [4]float32{4, 16, 120, 60}},
+			42: {Clase: "UILabel", Rect: [4]float32{36, 30, 60, 30}, Padre: 41},
+		}
+		ultGL := capsGL[len(capsGL)-1]
+		ultSW := capsSW[len(capsSW)-1]
+		compuestoGL := append([]byte(nil), ultGL.frame...)
+		instante := time.Now()
+		estadoVistas.PintarVistas2D(compuestoGL, maqB.HLE.Ancho, maqB.HLE.Alto)
+		composicionMs = float64(time.Since(instante).Microseconds()) / 1000
+		compuestoSW := append([]byte(nil), ultSW.frame...)
+		instante = time.Now()
+		estadoVistas.PintarVistas2D(compuestoSW, maqA.HLE.Ancho, maqA.HLE.Alto)
+		composicionSWMs = float64(time.Since(instante).Microseconds()) / 1000
+		colorPadre := maquina.ColorVista2D("UIView", 41)
+		colorHijo := maquina.ColorVista2D("UILabel", 42)
+		colorSalida := func(c [4]uint8) []int {
+			return []int{int(c[0]), int(c[1]), int(c[2]), int(c[3])}
+		}
+		mismaMuestra := func(a, b []int) bool {
+			if len(a) != len(b) {
+				return false
+			}
+			for i := range a {
+				if a[i] != b[i] {
+					return false
+				}
+			}
+			return true
+		}
+		ancho := maqB.HLE.Ancho
+		muestraPadreGL := pixelRGBA(compuestoGL, ancho, 20, 20)
+		muestraHijoGL := pixelRGBA(compuestoGL, ancho, 40, 35)
+		muestraPadreSW := pixelRGBA(compuestoSW, ancho, 20, 20)
+		muestraHijoSW := pixelRGBA(compuestoSW, ancho, 40, 35)
+		fueraOriginal := pixelRGBA(ultGL.frame, ancho, 700, 900)
+		fueraCompuesto := pixelRGBA(compuestoGL, ancho, 700, 900)
+		conteoPadre := contarColorEnRect(compuestoGL, ancho, 4, 16, 120, 60, colorPadre)
+		conteoHijo := contarColorEnRect(compuestoGL, ancho, 36, 30, 60, 30, colorHijo)
+		conteoPadreSW := contarColorEnRect(compuestoSW, ancho, 4, 16, 120, 60, colorPadre)
+		conteoHijoSW := contarColorEnRect(compuestoSW, ancho, 36, 30, 60, 30, colorHijo)
+		vistasGL = map[string]interface{}{
+			"metodo": "PintarVistas2D de una jerarquia sintetica UIView/UILabel sobre una copia del ultimo frame leido del canvas (ultima captura por chunk); coste de composicion cronometrado aparte del render y del readback, copia del frame fuera del crono; control identico sobre el ultimo frame software; sin tocar el canvas ni el producto",
+			"frameOrigenWebGL": map[string]interface{}{
+				"chunk": ultGL.chunk, "pasos": ultGL.pasos, "cuadros": ultGL.cuadros, "hash": ultGL.hash,
+			},
+			"frameOrigenSoftware": map[string]interface{}{
+				"chunk": ultSW.chunk, "pasos": ultSW.pasos, "cuadros": ultSW.cuadros, "hash": ultSW.hash,
+			},
+			"vistaSintetica": map[string]interface{}{
+				"padre": map[string]interface{}{"objeto": 41, "clase": "UIView", "rect": []float32{4, 16, 120, 60}},
+				"hijo":  map[string]interface{}{"objeto": 42, "clase": "UILabel", "rect": []float32{36, 30, 60, 30}, "padre": 41},
+			},
+			"esperados": map[string]interface{}{
+				"padre": colorSalida(colorPadre), "hijo": colorSalida(colorHijo),
+			},
+			"muestrasWebGL": map[string]interface{}{
+				"padre_20_20":             muestraPadreGL,
+				"hijo_40_35":              muestraHijoGL,
+				"fuera_700_900_compuesto": fueraCompuesto,
+				"fuera_700_900_original":  fueraOriginal,
+			},
+			"conteosWebGL": map[string]interface{}{
+				"padre": conteoPadre, "padreEsperado": 5400,
+				"hijo": conteoHijo, "hijoEsperado": 1800,
+			},
+			"fueraIntacto": mismaMuestra(fueraCompuesto, fueraOriginal),
+			"zonasIgualesEnSoftwareCompuesto": mismaMuestra(muestraPadreGL, muestraPadreSW) &&
+				mismaMuestra(muestraHijoGL, muestraHijoSW) &&
+				conteoPadre == conteoPadreSW && conteoHijo == conteoHijoSW,
+			"costeComposicionMs":         redondear(composicionMs),
+			"costeComposicionSoftwareMs": redondear(composicionSWMs),
+			"hashCompuestoWebGL":         fmt.Sprintf("%016X", hashDe(compuestoGL)),
+			"hashCompuestoSoftware":      fmt.Sprintf("%016X", hashDe(compuestoSW)),
+		}
+	} else {
+		vistasGL = map[string]interface{}{
+			"error": fmt.Sprintf("sin capturas para componer: software=%d webgl=%d", len(capsSW), len(capsGL)),
+		}
+	}
 	costes := map[string]interface{}{
 		"presentarLotePreReadbackMsTotal": redondear(presentarMs),
 		"readbackWebGLMsTotal":            redondear(readbackMs),
@@ -990,6 +1108,10 @@ func ejecutarVentanaEngine(datos []byte, canvas js.Value) map[string]interface{}
 	}
 	if total, ok := gl["msTotalPresentacionMasReadback"].(float64); ok {
 		costes["presentacionMasReadbackWebGLMsTotal"] = total
+	}
+	if vistasGL != nil {
+		costes["composicionVistasWebGLMs"] = redondear(composicionMs)
+		costes["composicionVistasSoftwareMs"] = redondear(composicionSWMs)
 	}
 	if len(capsGL) > 0 {
 		costes["readbackWebGLMsPorCaptura"] = redondear(readbackMs / float64(len(capsGL)))
@@ -1007,6 +1129,9 @@ func ejecutarVentanaEngine(datos []byte, canvas js.Value) map[string]interface{}
 		"capturasWebGL":          listaCapturasEngine(capsGL),
 		"comparativasPorCaptura": comparativas,
 		"costesSeparados":        costes,
+	}
+	if vistasGL != nil {
+		resultados["vistasWebGL"] = vistasGL
 	}
 	return resultados
 }

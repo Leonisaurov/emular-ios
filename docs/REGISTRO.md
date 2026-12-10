@@ -18534,6 +18534,15 @@
 - Salida: cherry-pick limpio; tests `ok`; destino `ponderada=73.81%`, `compilables=1633`, desglose idéntico.
 - Estado: HECHO. Siguiente vía: A7 en curso; B5/C3/D7 en curso. Nada enchufado por defecto.
 
+### 2026-12-10 20:29 — C3, B5, A7 y D7 integradas; A8/D8 asignadas
+- Objetivo: integrar las cuatro entregas con veredictos APROBAR/APROBAR CON CONDICIONES cumplidas y gates en destino.
+- Hecho: C3 (solo commits C3 saltando el andamiaje 371ed01, contador de lote separado y guarda nil con test; `d1b2538`..`729c873`) y B5 (pintura software inerte, colores declarados no-UIKit; `96f3670`..`3ad7400`) integradas con trama intacta; D7 (docs, bloqueo de control clasificado con las correcciones de redacción del crítico —distancias calculadas, muestras BXT, env/binario registrados y nota de no-reproducción—; `0fc7cdd`, `2dbf8aa`); A7 (MOVW/MOVT + guarda Rt + decisión VFP, inerte; `9da7506`..`67ce584`) con gate literal en destino. Condiciones vivas: discriminantes CBZ-IT y métrica VFP (A8), gancho activo con pintor real (C4), condiciones B5 pre-gancho (B6), barrido de control (D8). Creadas C4/B6/A8/D8 y asignadas.
+- Comando: `git cherry-pick c176521 7f06b4b 037b4a6 0ddbaa7 d133819 39d13d5 0a57831`;
+  `git cherry-pick c5007c6 d202a20 3a756b3`; `git cherry-pick 0d3cf17 749849a`; `git cherry-pick d8831a1 0e1dca2 3edfb70`;
+  `tcr … go test -count=1 -p 1 ./recompilador ./cpu ./loader ./maquina`; `make build-js`; `node scripts/cdp-web-check.mjs`.
+- Salida: cherry-picks limpios; suites `ok`; CDP trama `567405AB997D13CF` intacta tras C3+B5.
+- Estado: HECHO. Siguiente vía: A8/B6/C4/D8 en curso; E1 opcional sigue pendiente.
+
 ### 2026-12-10 20:08 — A3 integrada (ventana 10M verificada en destino); D4 devuelta por crítica
 - Objetivo: integrar A3 cumpliendo las condiciones (cherry-pick limpio + re-ejecución en destino) y tramitar el veredicto D4.
 - Hecho: A3 cherry-pick `45646f5`..`0d6766b` → `main` (`c8463f8`..`0de4451`) sin conflictos pese a la divergencia de base señalada; gate verde y perfil de 10M re-ejecutado en `main` con salida idéntica a la del worktree (10000000 pasos, 8382 PCs, 4,57 %, 520/1992, `pcFinal=0x62A24`; solo varían TIEMPO). Causa raíz del corte a 417: no re-comprobar `Terminada()` tras `AtenderFlujoEventos()` (patrón del arnés), ya corregido en el instrumento sin inyectar entrada. A4 (IR a memoria) asignada a A. D4 **rechazada** por su crítico (sin presupuesto para capturar `BXT` en paralelo y «refutada» por «no demostrada»): confirmadas la entrega con receptor 0 en y/z (781130) y las citas de `dyld.go`; devuelta a D con re-ejecuciones en serie y suavizado del lenguaje.

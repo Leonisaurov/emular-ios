@@ -140,7 +140,7 @@
       "prioridad": 3,
       "dependencias": ["A2-PERFIL-COBERTURA"],
       "criterios_aceptacion": ["comando literal determinista (2 corridas idénticas en pasos/pcs/cobertura) con ventana >>417 pasos", "perfil re-ejecutado sobre esa ventana con % ponderado/racha/fallbacks", "sin afirmar velocidad sin A/B equivalente; backend WASM solo si el perfil lo justifica"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/*", "cmd/ipaejecutar/* (solo lectura del patrón de entrada)"],
       "commit_base": "da19a0a",
@@ -172,6 +172,19 @@
       "commit_base": "da19a0a",
       "evidencia": "crítico B2: limitaciones 2b/3b anotadas; UIScreen ausente desde B1",
       "proxima_accion": "Cerrar robustez menor y modelar UIScreen + contrato de vistas"
+    },
+    {
+      "id": "A4-IR-MEMORIA",
+      "objetivo": "Ampliar la IR a operaciones de memoria (LDR/STR y variantes dominantes entre las 4319/8447 no soportadas de la ventana de 10M) con diferenciales ejecutados contra el intérprete, incluyendo la condición previa de reanudación tras frontera NoSoportada mid-IT; re-perfilar y solo entonces valorar backend WASM",
+      "prioridad": 3,
+      "dependencias": ["A3-VENTANA-LARGA"],
+      "criterios_aceptacion": ["IR de memoria con diferenciales de estado completo+memoria en verde", "re-perfil 10M determinista con pasosIR efectivos y nuevo % ponderado", "sin velocidad afirmada sin A/B equivalente; nada enchufado por defecto"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/*"],
+      "commit_base": "da19a0a",
+      "evidencia": "A3: 10M pasos, 4,57 % ponderada (predicado propio), compilables 520/1992, IR para en paso 1",
+      "proxima_accion": "Ampliar IR a LDR/STR con diferenciales y re-perfilar"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -448,3 +448,37 @@
     verificada con el desensamblador del proyecto: en ADC el carry de
     entrada se suma también sin S (r0=14, no 13) y en RSBS el minuendo
     es Rm/el inmediato (overflow con Rm=0x7FFFFFFF, Rn=0xFFFFFFFF).
+
+- A10-LDRPC-EXTENDER (2026-12-10; commits `df9d9c1` código+tests,
+  `0d07ff6` DISENO; sin push, inerte):
+  - LDR palabra a PC en la IR (`OperacionLDR` con Rd=15 ya no se traduce
+    a NoSoportada): interworking por bit 0 como LDM-PC (Thumb según el
+    bit 0 cargado, PC almacenado con el bit limpio), solo para LDR
+    palabra —LDRB/LDRH/LDRSB/LDRSH a PC siguen fuera porque el Paso del
+    intérprete solo salta en `OperacionLDR`—. El descubrimiento ya lo
+    trataba como terminador indirecto: verificado por test (bloque
+    indirecto sin sucesores estáticos inventados; con condición A32 el
+    sucesor es solo la caída). Diferenciales ejecutados A32 par/impar y
+    Thumb par/impar contra el intérprete, estado completo + modo Thumb.
+  - Familia extender (18): UXTB/SXTB/UXTH/SXTH y acumulativos
+    (UXTAB/SXTAB/UXTAH/SXTAH) replicando el caso `OperacionExtender`
+    del intérprete (rotación del decodificador, recorte y signo,
+    suma de Rn solo en la forma acumulativa, sin banderas).
+    Diferenciales A32 (cadena de los 5 vectores de
+    `cpu/decodificador_test.go`, r1 final 0x0000FFA0) y Thumb
+    (SXTH+UXTB), estado completo.
+  - Re-perfil 10M (mismo comando, x2 idéntico salvo TIEMPO):
+    `COBERTURA ponderada=91.27% visitasCubiertas=9127136 unicasCubiertas=5383 rachaMediaCubierta=21.569 rachas=423169 rachaMaxCubierta=1572885`
+    `BLOQUES totales=1992 compilables=1895 instrucciones=8447 soportadas=8244 nosoportadas=203 servicios=0`
+    `NOSOPORTADAS_POR_OP vfp(49)=123 blx(46)=46 vfp-pila(48)=14 mul(21)=10 tbb(42)=4 mla(22)=2 tbh(43)=2 ldrd(40)=1 coproc(47)=1`
+    `TIEMPO ... pasosIR=27 bloquesIR=5 fronteraIR=sin-bloque`
+    Antes (A9): 87,57 %, 1787 compilables, 314 no soportadas (ldr 93 y
+    extender 18 fuera del desglose). La frontera caliente pasa de
+    no-soportada a sin-bloque (mismos 27 pasos). VFP sigue C por métrica
+    (0,12 %). Sin afirmar velocidad.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.003s` / `ok      nucleo/cpu 0.013s`.
+  - Siguiente tarea concreta: BLX por registro (46; destino dinámico
+    enlazando LR como BXLR+enlace) y MUL/MLA (12) con diferenciales;
+    VFP solo si una ventana de gameplay supera el 5 % de visitas.

@@ -409,6 +409,38 @@ Gate: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
 Hash software de la escena C2 intacto (`D9B13E1A3B345D1A` en la misma
 corrida).
 
+### C5 — Semántica de hash en `presentarCuadro` fijada por test (vía (a))
+
+La condición 2 del crítico C4 quedaba `incierto` para la ruta
+`presentarCuadro`: no remite y guarda `e.TramaHash` vigente. Se cierra
+por la **vía (a)** (test viable sin tocar `dyld.go`), commit
+`1005084` (solo comentario en `gl.go` + test nuevo; **sin cambio de
+comportamiento** en la ruta del presentador):
+
+- `TestPresentarCuadroHashEsDeGLSinVistas` fija la semántica real con
+  aserciones: tras medir el cuadro GL (`calcularTrama`) y añadir una
+  jerarquía, `presentarCuadro()` deja
+  `UltimoTramaHash == hash GL previo (sin vistas)`, mientras
+  `UltimoFramebuffer` sí lleva el fondo de B compuesto y su FNV
+  **difiere** del hash almacenado. Es decir: en ambas rutas (pendiente
+  vía `SincronizarTrama`, que mide antes de presentar, y
+  `presentarCuadro`, que no remite) el hash almacenado describe el
+  cuadro GL y las vistas son composición posterior de presentación.
+- Quién la usa en producto: nadie en la ruta del IPA —la instantánea
+  del motor pasa por `SincronizarTrama` (`maquina.go`); `presentarCuadro`
+  solo lo alcanzan el wrapper exportado `PresentarCuadro` (arnés
+  `cmd/c2escena`) y los tests—. Queda además comentado en la propia
+  función (`gl.go`, `presentarCuadro`).
+
+Salida literal:
+`tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run 'Presentar|Presentador' -v ./maquina`
+→ `--- PASS: TestPresentarCuadroHashEsDeGLSinVistas` (6/6 en el grupo
+del presentador). Gate completo tras el cambio:
+`tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
+→ `ok  nucleo/maquina 0.084s`. Al ser el cambio en `gl.go` solo un
+comentario, la trama no se ve afectada (el orquestador puede
+re-verificarla igualmente al integrar).
+
 ## Siguiente acción
 
 B6/C: blitter de glifos sobre el atlas ya subido (lado C: `gl.go`/

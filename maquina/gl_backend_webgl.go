@@ -38,8 +38,10 @@ import (
 // profundidad: cada primitiva recibe z = 1−(orden+1)·10⁻⁶ decreciente
 // en orden de envío y el lote se dibuja plano→textura→puntos con
 // DEPTH_TEST LESS; el orden lo resuelve el test, no la secuencia de
-// draw. Límite del prototipo: orden < ~10⁶ por cuadro (z>0) y una
-// textura por flush (cambiar de identidad fuerza flush previo).
+// draw. Límite del prototipo: zDeOrdenC2 satura en 0 desde la
+// primitiva 1.000.000 del cuadro (sin recorte; el orden entre
+// saturadas degenera a profundidades iguales) y una textura por
+// flush (cambiar de identidad fuerza flush previo).
 type BackendWebGL2 struct {
 	gl      js.Value
 	canvas  js.Value
@@ -219,7 +221,8 @@ func arregloF32(valores []float32) js.Value {
 	return arr
 }
 
-func zDeOrden(o uint32) float32 { return 1 - float32(o+1)*1e-6 }
+// zDeOrden vive en el núcleo común (zDeOrdenC2, con saturación en 0
+// documentada y test nativo); aquí solo se consume.
 
 const floatsPorVertice = 9
 
@@ -248,7 +251,7 @@ func (b *BackendWebGL2) prepararViewport(inst InstantaneaGL) {
 
 func (b *BackendWebGL2) Punto(inst InstantaneaGL, v VerticeGL) {
 	b.prepararViewport(inst)
-	z := zDeOrden(b.orden)
+	z := zDeOrdenC2(b.orden)
 	b.orden++
 	b.puntosLote = agregarVertice(b.puntosLote, v, z, inst.ColorActual)
 	b.trasAgregar()
@@ -256,7 +259,7 @@ func (b *BackendWebGL2) Punto(inst InstantaneaGL, v VerticeGL) {
 
 func (b *BackendWebGL2) TrianguloPlano(inst InstantaneaGL, a, bb, c VerticeGL) {
 	b.prepararViewport(inst)
-	z := zDeOrden(b.orden)
+	z := zDeOrdenC2(b.orden)
 	b.orden++
 	for _, v := range []VerticeGL{a, bb, c} {
 		b.planoLote = agregarVertice(b.planoLote, v, z, inst.ColorActual)
@@ -272,7 +275,7 @@ func (b *BackendWebGL2) TrianguloTexturizado(inst InstantaneaGL, a, bb, c Vertic
 		b.PresentarLote()
 	}
 	b.texPend, b.texPendOK = inst, true
-	z := zDeOrden(b.orden)
+	z := zDeOrdenC2(b.orden)
 	b.orden++
 	blanco := [4]uint8{255, 255, 255, 255}
 	for _, v := range []VerticeGL{a, bb, c} {

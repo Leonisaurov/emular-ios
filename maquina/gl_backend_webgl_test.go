@@ -40,6 +40,35 @@ func TestTexturaC2(t *testing.T) {
 	}
 }
 
+// TestZDeOrdenC2Acotado fija la cota de la profundidad de pintor: en
+// [0,1] siempre, decreciente, 0 exacto desde la primitiva 1.000.000
+// (índice 999999) y saturado después (nunca fuera de clip).
+func TestZDeOrdenC2Acotado(t *testing.T) {
+	if zDeOrdenC2(0) != 1-1e-6 {
+		t.Fatalf("z(0)=%v, esperado %v", zDeOrdenC2(0), 1-1e-6)
+	}
+	if zDeOrdenC2(999998) <= 0 {
+		t.Fatalf("z(999998)=%v, aún debe ser >0", zDeOrdenC2(999998))
+	}
+	if zDeOrdenC2(999999) != 0 {
+		t.Fatalf("z(999999)=%v, esperado 0 exacto (primitiva 1.000.000)", zDeOrdenC2(999999))
+	}
+	anterior := zDeOrdenC2(0)
+	for _, o := range []uint32{1, 10, 1000, 500000, 999999, 1000000, 2000000, 4000000000} {
+		z := zDeOrdenC2(o)
+		if z < 0 || z > 1 {
+			t.Fatalf("z(%d)=%v fuera de [0,1]", o, z)
+		}
+		if z > anterior {
+			t.Fatalf("z no monótona en %d: %v > %v", o, z, anterior)
+		}
+		anterior = z
+	}
+	if zDeOrdenC2(2000000) != 0 {
+		t.Fatalf("saturación: z(2000000)=%v, esperado 0", zDeOrdenC2(2000000))
+	}
+}
+
 // TestCompararTramasC2 con valores conocidos: un píxel exacto y otro a
 // distancia 8 en un canal.
 func TestCompararTramasC2(t *testing.T) {

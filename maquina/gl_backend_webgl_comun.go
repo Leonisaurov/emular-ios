@@ -208,6 +208,26 @@ func CompararTramasC2(software, otra []byte, tolerancia int) ComparativaC2 {
 	return r
 }
 
+// zDeOrdenC2 asigna la profundidad de pintor del lote WebGL2 según el
+// orden de envío dentro del cuadro: z decreciente desde ~1 (con
+// DEPTH_TEST LESS y clear a 1, lo último enviado queda más cerca).
+// COTA (C7): saturación en 0. Valores: o=0 → 0,999999; se alcanza 0
+// exactamente en o=999999 (la primitiva 1.000.000 del cuadro) y de ahí
+// en adelante todas comparten z=0 (profundidad 0,5): nada sale de
+// clip ([-1,1] en z) y ninguna primitiva se pierde por recorte, pero
+// el orden entre saturadas ya no lo distingue el depth test (LESS con
+// profundidades iguales descarta lo posterior en los solapes). El
+// número exacto de degeneración es, pues, 1.000.000 primitivas por
+// cuadro (con marcador de orden por primitiva: puntos cuentan 1).
+// Sin saturar, o≥2.000.000 daría z≤−1 y recorte total de la primitiva.
+func zDeOrdenC2(o uint32) float32 {
+	z := 1 - float32(o+1)*1e-6
+	if z < 0 {
+		return 0
+	}
+	return z
+}
+
 // CacheTexturaC2 es la máquina de caché de subida de textura del
 // backend WebGL2 (C3). La clave es la identidad del buffer
 // (id, tamaño, puntero al primer byte, longitud): detecta una textura

@@ -207,3 +207,47 @@
     memoria (LDR/STR, el hueco dominante: 4319/8447 instrucciones
     descubiertas no soportadas) con diferenciales contra el intérprete,
     antes de cualquier backend WASM sobre la IR o medida de velocidad A/B.
+
+- A4-IR-MEMORIA (2026-12-10; commits `34d100f` memoria+mid-IT+conexión,
+  `598a597` lógicas/MVN; DISENO en el commit siguiente; sin push, sin
+  enchufar):
+  - IR ampliada: LDR/STR de un registro (palabra/byte/media, signo en
+    LDRSB/LDRSH, offset inmediato ±, writeback tras acceso, post-indexado,
+    offset por registro con el quirk Tamano==4 del intérprete, literal
+    Thumb Rn=15 alineado) y AND/ORR/EOR/BIC/MVN con banderas lógicas.
+    `EjecutarIR` recibe ahora la memoria; acceso fuera de rango o memoria
+    nil = frontera precisa antes de la instrucción (documentado).
+  - Diferenciales EJECUTADOS vs intérprete (estado completo + memoria):
+    `TestBloquesMemoriaA32Diferencial`, `TestBloquesMemoriaThumbDiferencial`,
+    `TestBloquesLogicasDiferencial`, `TestBloquesMemoriaFueraDeRangoYNil`.
+  - Condición previa del crítico A2 (antes de enchufar):
+    `TestBloquesReanudarMidIT` — frontera NoSoportada en mitad de un IT
+    (MUL bajo ITE EQ): la IR para en su PC con el estado previo aplicado y
+    la reanudación **desde la entrada del bloque** con el intérprete
+    reproduce el estado final exacto de la referencia completa. Queda
+    como contrato en DISENO §5: dentro de un IT nunca se reanuda en el PC
+    de la frontera; con esa vía el caso no necesita maquinaria extra.
+  - API (decisión explícita en DISENO §4 y GoDoc): `DescubrirBloques*` y
+    `EjecutarIR` quedan como API de bajo nivel para análisis (límites
+    ≤0 = sin límite, a propósito); el punto de conexión es
+    `DescubrirParaEjecucion` + `EjecutarParaEjecucion` (cotas >0 y memoria
+    obligatorias; test `TestEjecutarParaEjecucionExigeCotas`).
+  - Re-perfil 10M (mismo comando determinista; dos corridas idénticas
+    salvo TIEMPO) — literal corrida 1:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./recompilador/perfil /data/home/Develop/Emular/IOS/web/ipa-ref/mm3freeipad.ipa 10000000`
+    `COBERTURA ponderada=71.65% visitasCubiertas=7164615 unicasCubiertas=3143 rachaMediaCubierta=13.321 rachas=537863 rachaMaxCubierta=1572883`
+    `BLOQUES totales=1992 compilables=1186 instrucciones=8447 soportadas=7318 nosoportadas=1129 servicios=0`
+    `FALLBACKS visitas=2835385 unicas=5239 erroresDescubrimiento=2365 llamadasDescubrimientoExtra=2651`
+    `TIEMPO frioDescubrimiento=92.061435ms frioPorBloque=46.215µs calienteInterpTraza=309.356933ms calienteEjecucionIR=5.058µs pasosIR=11 bloquesIR=4 fronteraIR=no-soportada`
+    Antes (A3): ponderada 4,57 %, compilables 520/1992, no soportadas
+    4319, pasosIR=1. Ahora: ponderada **71,65 %**, compilables **1186**,
+    no soportadas **1129**, pasosIR efectivos **11 en 4 bloques** hasta la
+    primera frontera (el hot path se para tras el BLX de arranque; el
+    siguiente hueco dominante en caliente será PUSH/LDM/STM). Sin afirmar
+    velocidad: no hay A/B equivalente todavía.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.002s` / `ok      nucleo/cpu 0.011s`.
+    `go vet ./recompilador ./recompilador/perfil` (con `tcr`) → sin salida.
+  - Siguiente tarea concreta: PUSH/POP/LDM/STM en la IR con diferenciales
+    (prólogos y retorno del BLX de arranque), antes de backend WASM o A/B.

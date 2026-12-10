@@ -94,3 +94,57 @@
   - Pendiente sin cambio: A2 (perfil de bloques calientes y pasos/s) tal
     como está descrito arriba; el cargo anterior «no acota instrucciones
     por bloque» queda cerrado por F2.
+
+- A2-PERFIL-COBERTURA (2026-12-10; commits `ec51ae8` (1)+(2) tests/API,
+  `7981bb3` contrato en diseño, `8ad4b74` instrumento; sin push, prototipo
+  inerte, nada enchufado):
+  - (1) Diferencial SVC-última-IT EJECUTADO vs intérprete
+    (`TestBloquesSVUltimaITDiferencial`): condición verdadera → frontera
+    SVC exacta en PC=4 con el estado previo igual al intérprete tras
+    MOVS+IT (salvo bits ITSTATE del CPSR, no materializados por la IR
+    fusionada; documentado en `DISENO-A1.md` §3); falsa → ambos se saltan
+    el SVC y terminan igual tras BX LR.
+  - (2) Contrato del punto de conexión: `DescubrirParaEjecucion` falla si
+    `maxBloques<=0` o `maxInstrsPorBloque<=0` (test
+    `TestDescubrirParaEjecucionExigeCotas`); documentado en
+    `DISENO-A1.md` §3. `DescubrirBloques*` sin cota queda solo para análisis.
+  - Instrumento: `recompilador/perfil/main.go` (paquete `main` bajo la
+    reserva `recompilador/*`; no toca contratos compartidos: reutiliza el
+    patrón de sonda de `cmd/ipaejecutar` —PC+Thumb antes de cada
+    `m.Paso()` con `AtenderFlujoEventos` al terminar— y la carga
+    `loader.LeerIPA/CargarMachO` + `maquina.Nueva/Cargar/Reiniciar`).
+    IPA solo leído de `/data/home/Develop/Emular/IOS/web/ipa-ref/mm3freeipad.ipa`
+    (3,2 MB; nunca copiado al worktree ni a git).
+  - Comando literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./recompilador/perfil /data/home/Develop/Emular/IOS/web/ipa-ref/mm3freeipad.ipa 100000`
+    Salida literal:
+    `PERFIL_A2 pasosTraza=417 erroresInterp=0 eventosEntregados=5 pcsUnicas=319 entrada=arm:0x3FD8`
+    `COBERTURA ponderada=4.32% visitasCubiertas=18 unicasCubiertas=18 rachaMediaCubierta=2.571 rachas=7 rachaMaxCubierta=6`
+    `BLOQUES totales=124 compilables=27 instrucciones=536 soportadas=215 nosoportadas=321 servicios=0`
+    `FALLBACKS visitas=399 unicas=301 erroresDescubrimiento=18 llamadasDescubrimientoExtra=25`
+    `TIEMPO frioDescubrimiento=297.948µs frioPorBloque=2.402µs calienteInterpTraza=36.486563ms calienteEjecucionIR=310ns pasosIR=1 bloquesIR=1 fronteraIR=no-soportada`
+  - Lectura frente a lo heredado (definiciones distintas, no comparables
+    sin más): la traza reproducible **corta a 417 pasos** de arranque
+    (presupuesto 100000 no alcanzado: tras 5 eventos la app espera entrada
+    externa; inyectar toques por la API pública solo llegó a 550 pasos con
+    error, así que el instrumento no inyecta). La ponderada 4,32 % es sobre
+    esa ventana de 417 y con el criterio «bloque IR totalmente soportado»;
+    la heredada 4,0 % era muestreo cada 1000 pasos sobre presupuesto 100M
+    con el predicado del subconjunto WASM anterior, y su racha media 0,04
+    medía la racha recompilable desde el PC muestreado (tope 16), mientras
+    que la de A2 es visitasCubiertas/nºRachas (2,571). Conclusión honesta:
+    **la racha 0,04 y el híbrido 0/360 a 1,25M pasos/s NO quedan
+    reverificados** en condiciones equivalentes; queda reverificado que el
+    instrumento corre sobre el IPA real y que, en arranque, la IR se para
+    en el primer paso (primera instrucción no soportada) y solo el 4,32 %
+    de visitas cae en bloques plenamente soportados.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.002s` / `ok      nucleo/cpu 0.010s`.
+    `tcr -c 2 -m 1G -s 512M -r 256M go vet ./recompilador ./recompilador/perfil` → sin salida.
+  - Siguiente acción concreta: abrir una ventana de traza de gameplay
+    reproducible (entrega de entrada al motor —frente D— o ventana de
+    muestreo sobre el arnés largo existente) y, solo si esa ponderada con
+    bloques calientes lo justifica, ampliar la IR (LDR/STR y formas de
+    memoria) antes de plantear el backend WASM sobre la IR. El backend
+    WASM **no** está justificado por el perfil actual.

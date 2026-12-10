@@ -487,3 +487,55 @@
   - Siguiente acción: C3 integra la llamada en `presentarCuadro` y
     acuerda el blitter de glifos; con eso, B5b pinta texto sobre
     estos fondos sin falsearlo.
+
+- Condiciones no bloqueantes B5 → B6 (commits `f7d008d`, `aa86840`;
+  este handoff va en el siguiente):
+
+  - 1) Solape ENTRE HERMANOS fijado en suite
+    (`TestPintarSolapeEntreHermanosB6`): en la zona común manda el
+    hermano añadido en último lugar (`Subvistas`), verificado en
+    ambos órdenes de alta.
+  - 2) Oculto efectivo independiente del orden de la lista
+    (decisión: corregir, no documentar precondición):
+    `PintarJerarquiaEn` ya no propaga en orden de lista; sigue la
+    cadena de padres de cada vista (ciclo o ancestro desconocido
+    cortan sin ocultar por lo desconocido). Test
+    `TestPintarOcultoDesordenadoB6` con snapshot desordenado (nieto
+    primero, padre oculto al final): el nieto no pinta.
+  - 3) `VentanaVisible=false` respetado: con ventana clave conocida
+    y no visible no se pinta nada (una línea al inicio de
+    `PintarJerarquiaEn`); sin clave conocida (`Ventana==0`) se pinta
+    lo visible, como el fail-open del hit-test. Test
+    `TestPintarVentanaNoVisibleB6` con ambos casos. En producción
+    `Ventana`/`VentanaVisible` van juntas (`dyld.go`
+    `makeKeyAndVisible`), así que nada cambia para los fixtures.
+  - Volcado B5 idéntico tras los cambios (salida literal:
+    `HelloUIKit pixeles: vista(5,5)=#EE0E20FF etiqueta(160,40)=#A5A65AFF esquina(21,21)=#A5A65AFF boton(160,122)=#099B23FF ventana=#BF065BFF`;
+    `Contador pixeles: etiqueta(160,40)=#E91B47FF boton(160,122)=#08A17BFF vista(5,5)=#8A1D45FF`;
+    nuevos: `hermanos (temprano,tardio): comun(40,40)=#873F82FF solo-temprano(15,15)=#20522BFF solo-tardio(65,65)=#873F82FF`;
+    `desordenado: nieto(40,40)=#0DBFABFF padre(25,25)=#0DBFABFF ventana(5,5)=#0DBFABFF`).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -run 'TestPintar' -v ./maquina/
+    --- PASS: TestPintarVistasHelloYContador (0.00s)
+    --- PASS: TestPintarOrdenYOcultosB5 (0.00s)
+    --- PASS: TestPintarSolapeEntreHermanosB6 (0.00s)
+    --- PASS: TestPintarOcultoDesordenadoB6 (0.00s)
+    --- PASS: TestPintarVentanaNoVisibleB6 (0.00s)
+    --- PASS: TestPintarVentanaOcultaNoPintaNada (0.00s)
+    --- PASS: TestPintarVistasEnBufferDelHost (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.006s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.100s
+    ok  	nucleo/loader	0.004s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./...
+    ok  	nucleo/aarch64	0.002s
+    ok  	nucleo/core	0.002s
+    ok  	nucleo/cpu	0.013s
+    ok  	nucleo/loader	0.003s
+    ok  	nucleo/maquina	0.096s
+    ok  	nucleo/platform	0.001s
+    ok  	nucleo/recompilador	0.003s
+    ```

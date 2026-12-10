@@ -421,6 +421,19 @@
       "proxima_accion": "Fuente bitmap propia + pintura de Texto/títulos con tests"
     },
     {
+      "id": "C6-WEBGL-OPTOUT-IPA",
+      "objetivo": "Ejercitar BackendWebGL2 (opt-in explícito, software sigue por defecto) sobre la escena real del IPA en el arnés: misma ventana de pasos que cdp-web-check, comparativa por píxel contra la trama software canónica con histograma y tiempos por cuadro; sin cambiar el defecto ni la trama servida",
+      "prioridad": 4,
+      "dependencias": ["C4-GANCHO-ACTIVO"],
+      "criterios_aceptacion": ["arnés/comando literal que selecciona WebGL2 sin tocar el defecto y reporta hash/píxeles de la escena del IPA", "comparativa con histograma (exactos+dispersión) sin afirmar igualdad binaria entre implementaciones", "con software por defecto la trama servida sigue 567405AB997D13CF"],
+      "estado": "EN_CURSO",
+      "responsable": "C",
+      "archivos": ["cmd/c2escena/*", "scripts/c2-*", "maquina/gl_backend_webgl*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "C2/C3: WebGL2 funcional en escena propia (SwiftShader, sin ventaja afirmada); único llamante de NuevoBackendWebGL2 es el arnés",
+      "proxima_accion": "Seleccionar WebGL2 en el arnés sobre la escena del IPA y medir"
+    },
+    {
       "id": "E1-REGRESION-SEGURIDAD",
       "objetivo": "Suite de regresión y robustez independiente: fuzzing acotado de loader/Mach-O/ZIP, límites de memoria y rutas, fugas en sesiones largas (sin calificar crecimiento como fuga sin demostrarlo)",
       "prioridad": 5,

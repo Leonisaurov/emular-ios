@@ -530,7 +530,7 @@
       "prioridad": 4,
       "dependencias": ["A11-BLXREG-MUL"],
       "criterios_aceptacion": ["TBB/TBH/LDRD/coproc con diferenciales de estado completo en verde (o rechazo conjunto documentado si el decodificador no los emite en este perfil)", "diferencial BLX Rm=15 ejecutado A32/Thumb", "re-perfil 10M determinista; nada enchufado"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/*"],
       "commit_base": "da19a0a",
@@ -575,6 +575,19 @@
       "commit_base": "da19a0a",
       "evidencia": "D11: autoguía no converge a 1.5B (confinamiento); histórico: la UI web con arrastre/flechas sí jugó según REGISTRO",
       "proxima_accion": "Script CDP con arrastre/flechas sobre 8766 y medición de loc"
+    },
+    {
+      "id": "A13-TESTS-PREENCHUFE",
+      "objetivo": "Los 3 tests diferenciales que el crítico A12 dejó como condición pre-enchufe: TBB/TBH en mitad de IT (error duro de descubrimiento sin ejecutar), LDRD/STRD con 2ª palabra fuera de rango (sin tocar memoria ni registros), TBH con índice impar y tabla fuera de rango (coincidir con el intérprete o parar según lo documentado)",
+      "prioridad": 4,
+      "dependencias": ["A12-TBB-LDRD-COLAS"],
+      "criterios_aceptacion": ["los 3 casos ejecutados vs intérprete en verde (o divergencia corregida en general con test cayendo antes)", "sin tocar producción salvo divergencia real demostrada", "gate recompilador/cpu verde"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/bloques_test.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "crítico A12: código correcto por lectura en los 3 casos; sin ejecución que los fije",
+      "proxima_accion": "Añadir los 3 diferenciales de frontera/IT"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

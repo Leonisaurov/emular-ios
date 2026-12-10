@@ -18569,6 +18569,15 @@
 - Salida: cherry-pick limpio; tests `ok`; CDP `20451 px · trama 567405AB997D13CF`, `ok:true`.
 - Estado: HECHO. Siguiente vía: A11/B10/C7/D11 en curso.
 
+### 2026-12-10 20:53 — A12 integrada inerte (solo queda VFP); A13 asignada
+- Objetivo: integrar A12 (TBB/TBH/LDRD/coproc + BLX Rm=15) tras crítica APROBAR CON CONDICIONES de tests pre-enchufe.
+- Hecho: cherry-pick `6d30560`..`f38ece5` → `main` (`9ab755c`..`1bd0f3d`); gate verde en destino y perfil idéntico (91,70 %, 1955 compilables, 137 no soportadas = solo familia VFP). Nota de verificación: una corrida de `cdp-web-check` tras la integración dio `ok:false` con trama posterior (57941 px a 49M pasos) y otra con el WASM anterior también `ok:false` (trama canónica a 20,8M): el muestreo del check depende del reloj de pared (espera pasos estables entre encuestas) y varía con la carga de la máquina; la corrida siguiente con el WASM de A12 volvió a la canónica exacta (20451 px, `567405AB997D13CF`, 13.080.362 pasos, `ok:true`) y `engine-check` dio `ok:true` — sin regresión atribuible (la IR sigue inerte y el diff no toca la ruta del engine). Creada A13 (3 tests pre-enchufe) asignada a A.
+- Comando: `git cherry-pick 6d30560 36299c6 f38ece5`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`;
+  `make build-js`; `node scripts/engine-check.mjs`; `node scripts/cdp-web-check.mjs` (×3 con resultados citados).
+- Salida: cherry-pick limpio; tests `ok`; engine-check `ok:true`; web-check canónico en la corrida final (`ok:true`).
+- Estado: HECHO. Siguiente vía: A13/B11/C8/D12-crítica en curso.
+
 ### 2026-12-10 20:52 — D11 integrada (confinamiento a 1.5B confirmado); D12 asignada
 - Objetivo: integrar D11 (horizonte largo) aplicando las 2 condiciones textuales del crítico.
 - Hecho: cherry-pick `1e7ad1d` → `main` (`5128ba2`); corregidos en la integración el fragmento duplicado de `agents/D.md` y la precisión del único WATCH (inicialización paso 313175). El crítico reprodujo el checkpoint de 100M bit a bit y recalculó el mínimo 128.30. `COMPATIBILIDAD.md` anota la salvedad. Creada D12 (entrada humana por CDP sobre 8766) asignada a D.

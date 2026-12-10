@@ -618,12 +618,50 @@ idénticos a C7 (hash software `D9B13E1A3B345D1A`); IPA misma captura
 `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
 → `ok  nucleo/maquina 0.068s`; build js del arnés exit 0.
 
+## Entrega C9 — Selección de backend por sesión (diseño C7 implementado)
+
+Implementado (no solo diseño; commits `3ac563d` núcleo, `67483d3`
+arnés):
+
+- **Campo mínimo en `EstadoHLE`** (`maquina/frameworks.go`, un solo
+  campo aditivo + comentario; `frameworks.go` es de B en `main`: en
+  esta rama el campo va junto al bloque de andamiaje de vistas ya
+  presente —al integrar en `main` el hunk aplicable es solo el campo
+  `backendSesion BackendGL`, nil por defecto—).
+- **`UsarBackendEnSesion(b)`** (`maquina/gl_backend.go`): fija/quita
+  (nil) el backend de esa sesión, sin tocar otras instancias ni el
+  defecto. Precedencia en el único choke point `backendGL()`:
+  **sesión > fábrica global > software**. Los hooks opcionales de
+  `glClear`/`presentarDatos` heredan la precedencia porque pasan por
+  `backendGL()`.
+- **Aislamiento probado** (`TestSeleccionSesionAislaEntreEstados`):
+  dos `EstadoHLE` simultáneos —uno con registrador por sesión dibuja
+  ahí; el otro sigue en software y no contamina al primero—; la
+  sesión manda sobre la fábrica global puesta, y `nil` en sesión
+  restaura la precedencia previa (fábrica, o defecto software sin
+  fábrica). Sin selección ni fábrica, `backendGL()` sigue devolviendo
+  el software (suite existente en verde).
+- **Arnés migrado:** la corrida IPA de `cmd/c2escena` selecciona
+  WebGL2 con `UsarBackendEnSesion` sobre su máquina; ya no usa la
+  fábrica global. Confinamiento verificado por grep en `*.go`:
+  `EstablecerFabricaBackend` aparece solo en su definición
+  (`gl_backend.go:243`) y en tests (`gl_backend_test.go`); cero usos
+  en `cmd/c2escena` ni en el resto del código.
+
+Salida literal: `-run 'SeleccionSesion|SoftwareSinGanchos' -v` →
+`--- PASS: TestSoftwareSinGanchosYSetterRestauraDefecto`,
+`--- PASS: TestSeleccionSesionAislaEntreEstados`. Gate completo:
+`tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina`
+→ `ok  nucleo/maquina 0.275s`; build js del arnés exit 0. Sin CDP en
+esta tarea (el orquestador serializa si re-mide).
+
 ## Siguiente acción
 
-C9: cerrar los bloqueos de arriba en orden —aplicar blend/cull y
+C10: cerrar los bloqueos de producto que quedan —blend/cull y
 z-buffer real por segmento en `BackendWebGL2`, readback por frame a
 `EstadoHLE.Framebuffer` o superficie canvas decidida con el
-orquestador, flag de sesión en `EstadoHLE` según el diseño de C7— y
-re-medir con GPU real, incluyendo repetir el control de backpressure
-con varias corridas. B6/C en paralelo: blitter de glifos sobre el
-atlas ya subido.
+orquestador— y re-medir con GPU real, incluyendo repetir el control
+de backpressure con varias corridas. La selección ya es por sesión:
+promoverla en el engine solo exige decidir la política (opt-in por
+parámetro de sesión), sin tocar el defecto software. B6/C en
+paralelo: blitter de glifos sobre el atlas ya subido.

@@ -6,12 +6,17 @@
 //   - Función exportada "run" sin parámetros: carga el marco a globales,
 //     ejecuta los bloques alcanzables desde la entrada con un dispatcher
 //     por variable de bloque, y guarda registros+CPSR de vuelta en el
-//     marco (conservando los bits bajos del CPSR del marco).
+//     marco (conservando los bits bajos del CPSR del marco). Un acceso de
+//     memoria fuera de rango para ANTES de ejecutarse: deja 1 en la
+//     palabra de estado del marco (offset 68), id de bloque -2 y el resto
+//     del estado ya aplicado (frontera precisa, como EjecutarIR). BX LR
+//     sale con id -1 y estado 0.
 //
 // Subconjunto emitido (ver EmitirWASM): datos MOV/MOVW/MOVT/ADD/SUB/CMP,
-// lógicas AND/ORR/EOR/BIC/MVN, RSB/ADC/TST, ramas B/CBZ/CBNZ y BX LR como
-// salida. Todo lo demás (memoria, pila, BLX, SVC/fronteras, VFP, extender,
-// tablas, coproc, desplazamientos por registro y escritura a PC) es error
+// lógicas AND/ORR/EOR/BIC/MVN, RSB/ADC/TST, memoria simple LDR/STR (con
+// chequeo de rango en ejecución), ramas B/CBZ/CBNZ y BX LR como salida.
+// Todo lo demás (pila, BLX, SVC/fronteras, VFP, extender, tablas, coproc,
+// dobles palabra, desplazamientos por registro y escritura a PC) es error
 // explícito del emisor: nunca se emite algo incorrecto en silencio.
 
 package recompilador
@@ -30,6 +35,15 @@ const (
 	opI32Rotr   = 0x78
 	opI32LeU    = 0x4D
 	opI32GeugeU = 0x4F
+	opI32LtS    = 0x48
+	opI32Mul    = 0x6C
+	opMemSize   = 0x3F
+	opLoad8S    = 0x29
+	opLoad8U    = 0x2A
+	opLoad16S   = 0x2B
+	opLoad16U   = 0x2C
+	opStore8    = 0x3A
+	opStore16   = 0x3B
 )
 
 // Globales del módulo emitido: r0..r15 (0..15), N/Z/C/V (16..19),
@@ -44,7 +58,8 @@ const (
 	egTmpRes  = 22
 	egTmpCin  = 23
 	egBloque  = 24
-	egNumGlob = 25
+	egEstado  = 25
+	egNumGlob = 26
 	egMarco   = 0 // base del marco en memoria lineal
 	egCPSR    = 64
 )
@@ -163,6 +178,19 @@ func validarEmision(blk *Bloque) error {
 			if ins.Rt >= 16 {
 				return fmt.Errorf("emisor: Rt fuera del banco en %s", blk.Clave)
 			}
+		case IROpLDR, IROpSTR:
+			if ins.OpCPU == cpu.OperacionLDRD || ins.OpCPU == cpu.OperacionSTRD {
+				return fmt.Errorf("emisor: doble palabra fuera del subconjunto en %s", blk.Clave)
+			}
+			if ins.Rd >= 15 {
+				return fmt.Errorf("emisor: carga/almacenamiento a PC en %s (fuera del subconjunto)", blk.Clave)
+			}
+			if ins.Rd >= 16 || ins.Rn >= 16 || ins.Rm >= 16 {
+				return fmt.Errorf("emisor: registro fuera del banco en %s", blk.Clave)
+			}
+			if ins.PorRegistro {
+				return fmt.Errorf("emisor: desplazamiento por registro en %s (fuera del subconjunto)", blk.Clave)
+			}
 		case IROpBXLR:
 			if !ultima {
 				return fmt.Errorf("emisor: BX LR no terminal en %s", blk.Clave)
@@ -197,6 +225,7 @@ type emisor struct {
 
 func (em *emisor) cuerpoCargar() []byte {
 	codigo := []byte{0x00}
+	codigo = append(codigo, opI32Const, 0x00, opGlobalSet, egEstado)
 	// r0..r15 desde el marco.
 	for r := uint32(0); r < 16; r++ {
 		codigo = append(codigo, opI32Const)
@@ -236,6 +265,10 @@ func (em *emisor) cuerpoGuardar() []byte {
 		codigo = append(codigo, opGlobalGet, uint8(g), opI32Const, byte(31-i), opI32Shl, opI32Or)
 	}
 	codigo = append(codigo, opI32Store, 0x02, 0x00)
+	// Estado de frontera (0 = normal, 1 = fuera de rango) en el marco+68.
+	codigo = append(codigo, opI32Const)
+	codigo = append(codigo, sleb(68)...)
+	codigo = append(codigo, opGlobalGet, egEstado, opI32Store, 0x02, 0x00)
 	return append(codigo, opEnd)
 }
 
@@ -245,8 +278,8 @@ func (em *emisor) cuerpoRun(idxCargar, idxGuardar uint32) []byte {
 	codigo = append(codigo, opCall)
 	codigo = append(codigo, uleb(idxCargar)...)
 	codigo = append(codigo, opBlock, 0x40, opLoop, 0x40)
-	// br_if $done (id == -1)
-	codigo = append(codigo, opGlobalGet, egBloque, opI32Const, 0x7F, opI32Eq, opBrIf, 0x01)
+	// br_if $done (id < 0: -1 salida normal, -2 frontera fuera de rango)
+	codigo = append(codigo, opGlobalGet, egBloque, opI32Const, 0x00, opI32LtS, opBrIf, 0x01)
 	// Cadena if/else sobre el id (el bloque 0 es la entrada).
 	orden := make([]ClaveBloque, len(em.indice))
 	for clave, i := range em.indice {
@@ -296,6 +329,14 @@ func (em *emisor) emitirSetBloque(codigo []byte, clave ClaveBloque) []byte {
 func (em *emisor) emitirInstr(codigo []byte, blk *Bloque, ins InstrIR, ultima bool) []byte {
 	// Ramas y salida: gestionan el id de bloque.
 	switch ins.Op {
+	case IROpLDR, IROpSTR:
+		if ins.Cond != 0xE {
+			codigo = em.emitirCondicion(codigo, ins.Cond, true)
+			codigo = append(codigo, opIf, 0x40)
+			codigo = em.emitirMemoria(codigo, ins)
+			return append(codigo, opEnd)
+		}
+		return em.emitirMemoria(codigo, ins)
 	case IROpBXLR:
 		codigo = append(codigo, opI32Const, 0x7F, opGlobalSet, egBloque)
 		return codigo
@@ -543,6 +584,128 @@ func carryOperando2(codigo []byte, ins InstrIR) []byte {
 		}
 		return append(codigo, opI32Const, byte(rot-1), opI32ShrU, opI32Const, 0x01, opI32And)
 	}
+}
+
+// emitirMemoria emite un LDR/STR simple con chequeo de rango en ejecución:
+// si la dirección efectiva sale de la memoria lineal, deja estado=1 e
+// id=-2 y retorna de la función del bloque SIN tocar nada más de esta
+// instrucción (frontera precisa, como EjecutarIR). Direccionamiento igual
+// que ejecutarMemoriaIR (base, offset inmediato o por registro con
+// desplazamiento inmediato, post-indexado y writeback posterior).
+func (em *emisor) emitirMemoria(codigo []byte, ins InstrIR) []byte {
+	ancho := ins.Ancho
+	if ancho == 0 {
+		ancho = 4
+	}
+	// base -> tmpA (literal Thumb alineado si Rn=15 sin offset por registro)
+	codigo = leerRegEmisor(codigo, ins, ins.Rn)
+	if ins.Thumb && ins.Rn == 15 && !ins.OffsetRegistro {
+		codigo = append(codigo, opI32Const)
+		codigo = append(codigo, sleb(-4)...)
+		codigo = append(codigo, opI32And)
+	}
+	codigo = append(codigo, opGlobalSet, egTmpA)
+	// desplazamiento -> tmpB
+	if ins.OffsetRegistro {
+		// Valor de Rm directo (Rm=15 es el PC de la instrucción, como en
+		// el intérprete), desplazado solo si ocupa 4 bytes.
+		if ins.Rm == 15 {
+			codigo = constEmisor(codigo, ins.PC)
+		} else {
+			codigo = append(codigo, opGlobalGet, ins.Rm)
+		}
+		if ins.Tamano == 4 {
+			switch ins.Turno {
+			case cpu.DesplazamientoLSL:
+				if ins.Inmediato != 0 {
+					codigo = append(codigo, opI32Const, byte(ins.Inmediato), opI32Shl)
+				}
+			case cpu.DesplazamientoLSR:
+				m := ins.Inmediato
+				if m == 0 {
+					m = 32
+				}
+				if m < 32 {
+					codigo = append(codigo, opI32Const, byte(m), opI32ShrU)
+				}
+			case cpu.DesplazamientoASR:
+				m := ins.Inmediato
+				if m == 0 {
+					m = 32
+				}
+				if m > 31 {
+					m = 31
+				}
+				codigo = append(codigo, opI32Const, byte(m), opI32ShrS)
+			default:
+				rot := ins.Inmediato % 32
+				if rot != 0 {
+					codigo = append(codigo, opI32Const, byte(rot), opI32Rotr)
+				}
+			}
+		}
+		codigo = constEmisor(codigo, uint32(ins.Desplazamiento))
+		codigo = append(codigo, opI32Mul, opGlobalSet, egTmpB)
+	} else {
+		codigo = constEmisor(codigo, uint32(ins.Desplazamiento))
+		codigo = append(codigo, opGlobalSet, egTmpB)
+	}
+	// dirección efectiva -> tmpRes
+	if ins.PostIndexado {
+		codigo = append(codigo, opGlobalGet, egTmpA)
+	} else {
+		codigo = append(codigo, opGlobalGet, egTmpA, opGlobalGet, egTmpB, opI32Add)
+	}
+	codigo = append(codigo, opGlobalSet, egTmpRes)
+	// Chequeo: dir >u (memSize - ancho) -> frontera (estado=1, id=-2, return)
+	codigo = append(codigo, opMemSize, 0x00, opI32Const)
+	codigo = append(codigo, sleb(65536)...)
+	codigo = append(codigo, opI32Mul, opGlobalSet, egTmpCin)
+	codigo = append(codigo, opGlobalGet, egTmpRes, opGlobalGet, egTmpCin)
+	codigo = constEmisor(codigo, uint32(ancho))
+	codigo = append(codigo, opI32Sub, opI32GtU, opIf, 0x40)
+	codigo = append(codigo, opI32Const, 0x01, opGlobalSet, egEstado)
+	codigo = append(codigo, opI32Const, 0x7E, opGlobalSet, egBloque) // -2
+	codigo = append(codigo, opReturn, opEnd)
+	// Acceso
+	codigo = append(codigo, opGlobalGet, egTmpRes)
+	if ins.Op == IROpLDR {
+		var op byte
+		switch ancho {
+		case 1:
+			if ins.ConSigno {
+				op = opLoad8S
+			} else {
+				op = opLoad8U
+			}
+		case 2:
+			if ins.ConSigno {
+				op = opLoad16S
+			} else {
+				op = opLoad16U
+			}
+		default:
+			op = opI32Load
+		}
+		codigo = append(codigo, op, 0x00, 0x00, opGlobalSet, ins.Rd)
+	} else {
+		codigo = append(codigo, opGlobalGet, ins.Rd)
+		var op byte
+		switch ancho {
+		case 1:
+			op = opStore8
+		case 2:
+			op = opStore16
+		default:
+			op = opI32Store
+		}
+		codigo = append(codigo, op, 0x00, 0x00)
+	}
+	// Writeback posterior (salvo Rn=15), como ejecutarMemoriaIR.
+	if ins.EscribirBase && ins.Rn != 15 {
+		codigo = append(codigo, opGlobalGet, egTmpA, opGlobalGet, egTmpB, opI32Add, opGlobalSet, ins.Rn)
+	}
+	return codigo
 }
 
 // emitirDatos emite una operación sin rama (la condición ya la envuelve el llamador).

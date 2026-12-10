@@ -138,15 +138,19 @@ writeback tras el acceso) directamente sobre `*core.Registros` y la
 `core.Memoria32` recibida. No toca `cpu.*`: el contrato
 intérprete↔prototipo es solo estado y memoria.
 
-API pública (decisión ejecutada en A5): **toda** la API pública exige
-cotas positivas —`DescubrirBloques*` falla con `maxBloques<=0` o
-`maxInstrsPorBloque<=0`, y `EjecutarIR` devuelve frontera límite inmediata
-con `maxInstrs<=0` sin ejecutar nada—. No hay vía pública «sin límite» que
-un futuro enchufe pueda tomar por accidente: el análisis pasa cotas
-grandes explícitas (perfil: 1 000 000 de bloques en el descubrimiento
-principal). `DescubrirParaEjecucion`/`EjecutarParaEjecucion` quedan como
-punto de conexión nominal con la misma exigencia reforzada (memoria y
-bloques no nil incluidos). Nada está enchufado por defecto.
+API de bloques (decisión ejecutada en A5, alcance corregido en A6):
+`Descubrir*`/`Ejecutar*` exigen cotas positivas —`DescubrirBloques*` falla
+con `maxBloques<=0` o `maxInstrsPorBloque<=0`, y `EjecutarIR` devuelve
+frontera límite inmediata con `maxInstrs<=0` sin ejecutar nada—. Dentro de
+esta API no hay vía «sin límite» que un futuro enchufe pueda tomar por
+accidente: el análisis pasa cotas grandes explícitas (perfil: 1 000 000 de
+bloques en el descubrimiento principal).
+`DescubrirParaEjecucion`/`EjecutarParaEjecucion` quedan como punto de
+conexión nominal con la misma exigencia reforzada (memoria y bloques no
+nil incluidos). **Fuera de este alcance**: `CompilarA32`/`CompilarThumb`
+(`wasm.go`) no tienen cota de tamaño de programa —limitación conocida del
+traductor histórico, no corregida aquí— y esta afirmación no los cubre.
+Nada está enchufado por defecto.
 
 ## 5. Fronteras y fallback preciso
 
@@ -189,19 +193,23 @@ Soportado en ejecución (A5): MOV, ADD, SUB, CMP, AND, ORR, EOR, BIC, MVN
 (inmediato, registro y registro desplazado, con banderas), B/BL directos,
 BLX inmediato, BX LR, SVC como frontera, LDR/STR de un registro
 (palabra/byte/media, con signo en cargas, offset inmediato ±, writeback,
-post-indexado y offset por registro) y LDM/STM/PUSH/POP (todos los modos,
+post-indexado y offset por registro), LDM/STM/PUSH/POP (todos los modos,
 writeback con la base en la lista incluido el quirk anticipado del
-intérprete, y PC en lista con interworking). Todo lo demás (LDRD/STRD,
-multiplicación, VFP/NEON…): `IROpNoSoportada` (descubierto, no ejecutado).
+intérprete, y PC en lista con interworking) y CBZ/CBNZ (A6, familia
+dominante del desglose: 211/735). Todo lo demás (LDRD/STRD, multiplicación,
+VFP/NEON…): `IROpNoSoportada` (descubierto, no ejecutado).
 
-Estado tras A5 (misma ventana determinista de 10M, predicado propio,
-topes del instrumento como en §1): ponderada 73,18 % (antes 71,65 % en
-A4), racha media de visitas cubiertas 13,365, bloques compilables
-1431/1992, no soportadas 735/8447, y ejecución IR caliente de **27 pasos
-en 5 bloques** antes de la primera frontera (antes 11 en 4). Sin afirmar
-velocidad ni equivalencia con lo heredado (otro predicado/definición).
+Estado tras A6 (misma ventana determinista de 10M, predicado propio,
+topes del instrumento como en §1; desglose `NOSOPORTADAS_POR_OP` en la
+salida del perfil): ponderada 73,81 % (antes 73,18 % en A5), racha media
+de visitas cubiertas 13,746, bloques compilables 1633/1992, no soportadas
+524/8447 (vfp 123, movw 97, ldr 93, rsb 66, blx 46, tst 45…), y ejecución
+IR caliente de **27 pasos en 5 bloques** —CBZ/CBNZ no está en la cadena
+de arranque, así que el hot path no se mueve—. Sin afirmar velocidad ni
+equivalencia con lo heredado (otro predicado/definición).
 
-Siguiente acción concreta: desglosar en el perfil las 735 no soportadas
-por `OpCPU` y atacar la familia dominante siguiente con diferenciales;
-solo tras eso plantear el backend WASM sobre la IR y medir pasos/s frente
-al intérprete en igualdad de condiciones.
+Siguiente acción concreta: decisión de diseño para VFP (su banco vive en
+el objeto intérprete, fuera de Registros/memoria: la IR necesita decidir
+dónde reside ese estado) y, en paralelo barato, MOVW/MOVT (97 de MOVW en
+el desglose; MOVT no aparece) sin efectos especiales. Solo tras eso plantear el backend WASM sobre la
+IR y medir pasos/s frente al intérprete en igualdad de condiciones.

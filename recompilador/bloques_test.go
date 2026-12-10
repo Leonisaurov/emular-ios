@@ -700,9 +700,10 @@ func TestBloquesMemoriaFueraDeRangoYNil(t *testing.T) {
 // de enchufar, con snapshot REAL (corrección A5: el test anterior corría el
 // intérprete dos veces desde cero y era tautológico). Procedimiento:
 // snapshot de registros+memoria en la ENTRADA del bloque → la IR trabaja
-// sobre una copia viva y para en mitad del IT → se restaura el snapshot →
-// el intérprete desde el snapshot llega al mismo estado final que la
-// referencia completa. Lo que esto garantiza: con snapshot previo
+// sobre una copia viva y para en mitad del IT → replay desde el snapshot
+// de entrada (el intérprete re-ejecuta el bloque desde su inicio sobre el
+// estado del snapshot; no es un mecanismo de restore en el motor) llega al
+// mismo estado final que la referencia completa. Lo que esto garantiza: con snapshot previo
 // completo, el fallback mid-IT es exacto. Lo que NO garantiza: reanudar en
 // el PC de la frontera —eso ejecutaría el resto del IT sin ITSTATE en el
 // intérprete (su sombra itEstado no se reconstruye)—; por eso el contrato
@@ -760,8 +761,9 @@ func TestBloquesReanudarMidIT(t *testing.T) {
 	if fr.Motivo != FronteraNoSoportada || fr.PC != 4 || regIR.R[0] != 1 {
 		t.Fatalf("frontera IR = %+v r0=0x%X, esperado parada en el MUL mid-IT con r0=1", fr, regIR.R[0])
 	}
-	// Restaurar el snapshot (ni la IR ni el MOV mid-IT dejan rastro) y
-	// ejecutar con el intérprete hasta el mismo estado final.
+	// Replay desde el snapshot de entrada (la copia viva de la IR se
+	// descarta; ni el MOV mid-IT deja rastro) con el intérprete hasta el
+	// mismo estado final.
 	correrInterp(snapRegs, snapMem)
 	compararEstado(t, "snapshot mid-IT restaurado", snapRegs, regRef)
 }

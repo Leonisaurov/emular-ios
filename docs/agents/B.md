@@ -706,3 +706,50 @@
     ok  	nucleo/maquina	0.163s
     ok  	nucleo/loader	0.002s
     ```
+
+- Entrega B9 (2026-12-10, misma rama, sin push; commits `c819a48`
+  escala+pintado, `c5bddf7` tests — este handoff va en el siguiente):
+
+  - Separación puntos/píxeles (`maquina/uiscreen.go`): lo que fija
+    `ConfigurarPantalla` (gl.go) son PÍXELES del dispositivo; la
+    escala del perfil (`EscalaPantalla`, 0=sin declarar→1, válida
+    1/2/3) convierte: `bounds`/`applicationFrame` responden en
+    PUNTOS (píxeles/escala) como hasta ahora, `scale` devuelve la
+    escala efectiva y `DimensionesPixelesPantalla()` da el lienzo en
+    píxeles. Nuevo `ConfigurarPerfilPantalla(anchoPx, altoPx, escala)`
+    (delega en `ConfigurarPantalla` + escala) y
+    `ConfigurarEscalaPantalla` (inválida se ignora). Sin declarar,
+    escala 1 y todo queda como estaba (320x480 por defecto,
+    768x1024 del engine sin cambios).
+  - Pintado escalado (`maquina/vistas2d.go`): nueva
+    `PintarJerarquiaEnEscala(destino, anchoPx, altoPx, j, escala)`
+    (entero truncado ≥1, NaN/<1 → 1); `PintarJerarquiaEn` delega con
+    escala 1 (firma intacta para C4) y `PintarVistas2D` (misma firma)
+    usa la escala del perfil del HLE. Rects y glifos 5x7 se escalan
+    en bloques enteros sin suavizado (bloque = escalaTexto ×
+    escalaPantalla), recorte al rect en píxeles y al buffer.
+    `RenderizarVistas()` dimensiona en píxeles del perfil.
+  - Volcado a escala 2 (literal):
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestUIScreenEscalaDispatchB9|TestPintarEscala2B9|TestPintarJerarquiaEscalaManualB9' -v ./maquina/
+    === RUN   TestUIScreenEscalaDispatchB9
+    --- PASS: TestUIScreenEscalaDispatchB9 (0.00s)
+    === RUN   TestPintarEscala2B9
+        escala_b9_test.go:88: escala2: vista(10,10)=#EE0E20FF H(48,66)=#FFFFFFFF boton(320,244)=#FFFFFFFF esquina(224,204)=#099B23FF
+    --- PASS: TestPintarEscala2B9 (0.00s)
+    === RUN   TestPintarJerarquiaEscalaManualB9
+        escala_b9_test.go:143: manual escala2: hijo(24,24)=#20522BFF ventana(10,10)=#0DBFABFF
+    --- PASS: TestPintarJerarquiaEscalaManualB9 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.010s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.119s
+    ok  	nucleo/loader	0.002s
+    ```
+
+  - Con scale=1 el volcado B5/B8 queda idéntico (mismos píxeles
+    clave en la suite). Sin tocar `gl*.go`: C3/C4 ya llama a
+    `PintarVistas2D` en main; con perfil retina declarado por el
+    host, el mismo buffer del framebuffer recibe la versión
+    escalada sin cambiar la firma.

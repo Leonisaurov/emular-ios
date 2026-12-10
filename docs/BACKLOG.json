@@ -101,7 +101,7 @@
       "prioridad": 2,
       "dependencias": ["H0-INFRA"],
       "criterios_aceptacion": ["informe con causa clasificada (servicio HLE incorrecto / interacción incompleta / restricción legítima) y evidencia literal", "si es servicio HLE: corrección general con test, sin caso especial del juego", "cdp-hud-check okMensaje solo se afirma con recorrido natural desde perfil limpio"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "D",
       "archivos": ["maquina/dyld.go (reserva temporal exclusiva de esta tarea)", "loader/*", "cmd/ipaejecutar/* (sondas)"],
       "commit_base": "da19a0a",
@@ -114,12 +114,12 @@
       "prioridad": 4,
       "dependencias": ["D1-GUARDA-LEVEL1"],
       "criterios_aceptacion": ["comando que lista símbolos no resueltos sin sustituirlos por éxito silencioso", "informe generado para mm3freeipad y, si existe en disco, manic2free", "sin copiar IPA privados a worktrees ni a git"],
-      "estado": "PENDIENTE",
+      "estado": "EN_CURSO",
       "responsable": "D",
       "archivos": ["loader/*", "cmd/ipainfo/*", "docs/COMPATIBILIDAD.md (vía orquestador)"],
       "commit_base": "da19a0a",
-      "evidencia": "verificar en disco qué IPA existen realmente (web/ipa-ref/) y sus arquitecturas",
-      "proxima_accion": "Tras D1: publicar el inventario y su salida literal"
+      "evidencia": "verificado en disco 2026-12-10 (ls -lh web/ipa-ref/): mm3freeipad.ipa 3,1M, manic2free.ipa 3,7M, manic2free-204.ipa 3,5M; arquitecturas por inventariar",
+      "proxima_accion": "Publicar el inventario de símbolos/arquitecturas de los tres IPA y su salida literal"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

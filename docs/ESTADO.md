@@ -90,12 +90,18 @@ confirmadas.
 - El control ya **no** es el problema: el thumb pad con toques reales,
   apuntado a la puerta 2 `(138,-80)`, dejó la bola a **9,35** de la puerta y
   **dentro de ±12 en ambos ejes durante >100M pasos** (1,231B–1,335B).
-- El bloqueo es la **guarda** del bloque de transición (`door_handler`,
-  `0x6BF50`): tras las comprobaciones ±43, el bloque ±12 solo se ejecuta si
-  se cumple (a) `[[NSUserDefaults standardUserDefaults] integerForKey:@"level1"] > 0`,
-  (b) `sl == 0x1728`, o (c) `_unlockall_levels == 1`. Con instalación limpia
-  las tres fallan; por eso la ventana ±12 conjunto nunca disparó sin
-  diagnóstico.
+- **Corrección 2026-12-10 (tarea D1 integrada)**: no hay defecto HLE en la
+  transición; es una **restricción legítima de la app**. La puerta 1 (destino
+  `"level1"`) pasa siempre por igualdad de puntero (`sl == 0x71728`, literal
+  en `0x6BFDE`; el anterior «`sl == 0x1728`» era la cola decimal truncada de
+  ese puntero). La puerta 2 (destino `"level2"`, rótulo «Locked (Make Goal
+  Time on Level 1)») exige `integerForKey:@"level1" > 0`, que la propia app
+  escribe en `level_end_check` al completar la meta de level1
+  (`setInteger:forKey:` con `_currentlevel`); `_unlockall_levels` nadie lo
+  escribe en flujo normal. El bloqueo restante es de **control** (llegar a la
+  puerta 1 / meta con entrada legítima), no de guarda. Evidencia y
+  reproducibilidad: `agents/D.md` (rama compatibility) y entrada de registro
+  de la integración D1.
 - **No hay botón de inicio**: `loadlevel` solo se alcanza desde
   `level_handler`/`loadnextlevel`/`restartlevel`/`quitlevel`; el MENU SIO2 es
   el menú de pausa. La inclinación actúa por encima de un umbral de 1–2 g
@@ -158,9 +164,11 @@ documentados en `REGISTRO.md` con comando y salida.
 
 ## 12. Siguientes vías (priorizadas)
 
-1. **Guarda de transición**: trazar quién escribe `level1`/`_unlockall_levels`
-   y qué es `sl=0x1728` en `door_handler`, para entrar a `level1+` por el
-   flujo real de la app (y con ello `okMensaje` de `cdp-hud-check`).
+1. **Control hasta puerta/meta (guarda resuelta, D1 integrada 2026-12-10)**:
+   la puerta 1 siempre abre; completar su meta con entrada legítima hace que
+   la app escriba `level1>0` y abra la puerta 2 (ver §7 corregido). Siguiente
+   palanca: control verificable por CDP hasta `(137,37)` y la meta (no más
+   diagnóstico de guarda); `okMensaje` solo con recorrido natural.
 2. **Rasterizador**: seguir recortando el fragmento con A/B y trama
    canónica; perfilar la ventana tardía con level1 cargado.
 3. **D5**: decisión del usuario con la evidencia de §9.

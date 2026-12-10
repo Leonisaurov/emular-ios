@@ -18423,3 +18423,11 @@
 - Estado: HECHO (H0 completo). Siguiente vía: revisar las entregas de A–D al
   quedar inactivos, pasarlas por `critico`, integrar en `main` con gates
   serializados (CDP 9222) y reasignar la siguiente tarea de cada frente.
+
+### 2026-12-10 19:54 — D1 integrada (restricción legítima), A en corrección F1–F4, C en corrección de aliasing
+- Objetivo: revisar entregas A/C/D con gates propios + `critico` modo B e integrar solo lo aprobado.
+- Hecho: D (causa raíz guarda) aprobada con condiciones menores, corregidas por el propio D (NSString fresco en lectura, cita :17158, reproducibilidad del desensamblado con comandos en .tmp/d1guarda) e integrada cherry-pick en `main` (`6ad2ea9`, `2d8e312`, `3835ccc`, `6056dad`); gate en `main` verde. Conclusión D1: puerta 1 siempre abierta (igualdad de puntero `0x71728`); puerta 2 exige `level1>0` que la app escribe legítimamente al completar level1; **no hay defecto HLE**. Corregidos en `ESTADO.md` §7/§12 el anterior «`sl == 0x1728`» (cola truncada del puntero). D1 → INTEGRADA; D2 (inventario en los 3 IPA: mm3freeipad/manic2free/manic2free-204) → asignada a D. C aprobada condicionada: corregido el claim de aliasing/`DatosTextura` y añadidos por C los tests Elements/`Punto`/`ConZ=false`; CDP en integración a cargo del orquestador. A **rechazada** por crítica (F1 alta: SVC en mitad de IT ejecuta sin condición; F2 cota por bloque; F3 cobertura BLX/V; F4 justificación IR sin número): prototipo queda en su rama sin integrar ni enchufar; correcciones devueltas al mismo trabajador.
+- Comando: `git cherry-pick fa01a90 f76f199 b517071 a994bd6`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./loader ./maquina` (en main).
+- Salida: cherry-pick limpio (4 commits); `ok nucleo/loader 0.002s`, `ok nucleo/maquina 0.040s`.
+- Estado: D1 HECHO; A/C correcciones EN CURSO; B entregando. Siguiente vía: integrar C tras su fix + gate CDP serializado en 8766 (hash `567405AB997D13CF`), re-criticar A, y seguir con B/D2.

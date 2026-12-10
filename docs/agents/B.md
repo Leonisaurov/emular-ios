@@ -271,3 +271,90 @@
   - Siguiente acción (B4/C2, coordinada con C): pintar desde
     `InstantaneaVistas()` al presentar (gl.go es de C) con rects y
     texto vía el atlas del HUD; B aporta el contrato ya expuesto.
+
+- Entrega B4 (2026-12-10, misma rama, sin push; SIN pintar todavía):
+
+  - Commits: `c9c2fc7` (sandbox doble-corrupción), `07b7e06`
+    (dispatch/fail-open). Este handoff va en el siguiente.
+  - **La pintura a píxeles NO está implementada en esta ronda**,
+    explícitamente: el gancho de C2 no está integrado en esta rama
+    (verificado por grep: `InstantaneaVistas` sólo aparece en
+    `maquina/vistas.go` y tests; ningún sitio en `gl.go` lo llama) y
+    `maquina/gl*.go` es reserva de C. Pintar ahora sería código
+    muerto o pelear con el presente/hash de C.
+  - 1) Doble corrupción MISMA raíz (`maquina/sandbox_b3_test.go`):
+    corrupto-1 → `.corrupto`, corrupto-2 (misma raíz/app) →
+    `.corrupto-1` con el primero intacto: el bucle de
+    `resguardarCorrupto` era correcto. El test hermano destapó un
+    defecto real: con los 100 huecos de respaldo ocupados, el error
+    de respaldo se perdía (sobrescrito por el mensaje de corrupto) y
+    la siguiente escritura habría sobrescrito el corrupto sin copia.
+    Corregido en general: sin respaldo, `defaultsEnDisco=nil` (la
+    sesión sigue sólo en memoria, el corrupto jamás se sobrescribe)
+    y `ErrorSandbox` conserva ambos motivos. Test:
+    `TestSandboxRespaldoAgotadoNoSobrescribe` (fallaba antes del fix).
+  - 2) Asserts de dispatch (`maquina/despacho_b4_test.go`): evento
+    Diag categoría `sandbox` con «renombrar» tras pulsación real con
+    rename forzado a fallar; y `scale`(==1.0), `bounds` y
+    `applicationFrame` de UIScreen vía `_objc_msgSend` (sret
+    incluido), no sólo métodos Go.
+  - 3) Decisión fail-open (documentada en `botonAlcanzable`,
+    `maquina/dyld.go`): se **conserva** fail-open sólo ante lo
+    desconocido (botón sin `VistaUI`, ancestro no modelado, ventana
+    sin clave conocida) y fail-closed ante hechos conocidos
+    (ancestro oculto, otra clave, fuera del rect de la clave).
+    Motivo: botones reales previos a `VistaUI` y ventanas que nunca
+    hacen `makeKeyAndVisible` en el HLE no deben perder toques por
+    un hueco del modelo. Frontera cubierta por
+    `TestHitTestFronteraB4` (5 casos) + B2 de extremo a extremo.
+  - 4) Plan de consumo para C2 (contrato exacto para C):
+    * Punto de llamada: desde `(*EstadoHLE).presentarCuadro`
+      (`maquina/gl.go`, C2), tras asentar el framebuffer y ANTES de
+      `presentarDatos`/hash, llamar a `e.InstantaneaVistas()`
+      (`maquina/vistas.go`). B4 pondrá
+      `func (e *EstadoHLE) PintarVistas2D()` en un fichero nuevo
+      `maquina/vistas2d.go` (B, no-gl) y C sólo añade esa llamada;
+      debe marcar `tramaSucia` al pintar.
+    * Datos: `JerarquiaVistas{Pantalla, Ventana, VentanaVisible,
+      Vistas[]VistaPlana}`, orden (Nivel, Objeto), coords en puntos
+      del perfil == píxeles (escala 1), recortar al lienzo
+      (`Ancho`/`Alto`), saltar subárboles con ancestro `Oculto`,
+      `Texto` (UILabel) y `Titulo` (UIButton) ya resueltos.
+    * Glifos (qué necesitará B4 de C): hoy los píxeles de texto sólo
+      existen como quads texturizados que emite la app sobre el
+      atlas `default16x16.tga` (decodificado en
+      `maquina/fuente_tga.go` a memoria emulada; rasterizado en
+      `gl.go`), y los fixtures B1/B2 **no traen atlas en su bundle**.
+      B4 necesita que C exponga UN blitter de glifos Go-side
+      (p. ej. `pintarTexto2D(fb, ancho, alto, x, y, texto, px, color)`
+      usando los píxeles del atlas ya subido
+      `Texturas[FuenteTextura]` o una fuente incorporada), o que
+      acepte que B duplique las métricas de la rejilla 16x16 leyendo
+      ese atlas. Rects/fondos sí puede pintarlos B4 solo; el texto
+      espera esa decisión de C2.
+  - Comandos y salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -run 'TestSandboxDiagRenameViaPulsacion|TestUIScreenDispatchB4|TestHitTestFronteraB4' -v ./maquina/
+    --- PASS: TestSandboxDiagRenameViaPulsacion (0.00s)
+    --- PASS: TestUIScreenDispatchB4 (0.00s)
+    --- PASS: TestHitTestFronteraB4 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.008s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.108s
+    ok  	nucleo/loader	0.003s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./...
+    ok  	nucleo/aarch64	0.005s
+    ok  	nucleo/core	0.002s
+    ok  	nucleo/cpu	0.013s
+    ok  	nucleo/loader	0.002s
+    ok  	nucleo/maquina	0.124s
+    ok  	nucleo/platform	0.003s
+    ok  	nucleo/recompilador	0.001s
+    ```
+
+  - Siguiente acción: cuando C2 integre el gancho en
+    `presentarCuadro` y exponga/acuerde el blitter de glifos, B4
+    implementa `PintarVistas2D` (fondos + texto) con test de píxeles
+    (hash/rects sobre `UltimoFramebuffer`) sin tocar `gl*.go`.

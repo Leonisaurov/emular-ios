@@ -421,8 +421,13 @@ func (b *BackendWebGL2) LeerPixeles(ancho, alto int) []byte {
 	arr := js.Global().Get("Uint8Array").New(ancho * alto * 4)
 	b.gl.Call("readPixels", 0, 0, ancho, alto, b.gl.Get("RGBA"), b.gl.Get("UNSIGNED_BYTE"), arr)
 	crudo := make([]byte, ancho*alto*4)
-	for i := range crudo {
-		crudo[i] = byte(arr.Index(i).Int())
+	// C10: copia en bloque (CopyBytesToGo) en vez de un Index por byte:
+	// el bucle por byte costó ~564 ms por frame de 768×1024 medido en
+	// el arnés; la copia en bloque es la vía medida tras el arreglo.
+	if n := js.CopyBytesToGo(crudo, arr); n != len(crudo) {
+		for i := range crudo {
+			crudo[i] = byte(arr.Index(i).Int())
+		}
 	}
 	return crudo
 }

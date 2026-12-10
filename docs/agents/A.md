@@ -300,3 +300,41 @@
   - Siguiente tarea concreta: desglosar las 735 no soportadas por `OpCPU`
     en el perfil y atacar la familia dominante (probable multiplicación/
     VFP/LDRD) con diferenciales, antes de backend WASM o A/B de velocidad.
+
+- A6-FAMILIA-DOMINANTE (2026-12-10; commits `60f3e41` desglose+CBZ/CBNZ,
+  `4eaa983` correcciones documentales; sin push, inerte):
+  - Desglose añadido al instrumento (salida determinista
+    `NOSOPORTADAS_POR_OP`, sin cambiar el predicado de compilable).
+    Literal pre-CBZ (suma 735): `cbz(44)=155 vfp(49)=123 movw(36)=97
+    ldr(7)=93 rsb(16)=66 cbnz(45)=56 blx(46)=46 tst(19)=45 extender(50)=18
+    vfp-pila(48)=14 mul(21)=10 tbb(42)=4 adc(14)=2 mla(22)=2 tbh(43)=2
+    ldrd(40)=1 coproc(47)=1`.
+  - Familia dominante implementada: **CBZ/CBNZ** (211/735). IR con
+    `Rt` y ops propias; el no-tomado cae explícito a la siguiente
+    instrucción (bug cazado por el diferencial: sin eso el bloque elegía
+    el destino). Diferencial `TestBloquesCbzCbnzDiferencial` (tomado/no
+    tomado en ambas, estado completo). Sin efectos especiales que
+    decidir: es una rama directa ya descubierta en A1.
+  - Correcciones del crítico A5: (a) DISENO §4 acota la frase a
+    `Descubrir*`/`Ejecutar*` y declara fuera de alcance
+    `CompilarA32`/`CompilarThumb` (sin cota en `wasm.go`, limitación
+    conocida no tocada); la afirmación anterior «toda la API pública»
+    queda corregida. (b) Test/comentarios mid-IT reformulados como
+    «replay desde snapshot de entrada» (no mecanismo de restore); DISENO
+    §5 ya acotaba bien y no cambia de fondo. En esta entrada de handoff
+    la frase A5 «toda la API pública exige cotas» debe leerse acotada a
+    `Descubrir*`/`Ejecutar*`.
+  - Re-perfil 10M (mismo comando, x2 idéntico salvo TIEMPO):
+    `COBERTURA ponderada=73.81% visitasCubiertas=7380918 unicasCubiertas=4579 rachaMediaCubierta=13.746 rachas=536969 rachaMaxCubierta=1572885`
+    `BLOQUES totales=1992 compilables=1633 instrucciones=8447 soportadas=7923 nosoportadas=524 servicios=0`
+    `NOSOPORTADAS_POR_OP vfp(49)=123 movw(36)=97 ldr(7)=93 rsb(16)=66 blx(46)=46 tst(19)=45 extender(50)=18 vfp-pila(48)=14 mul(21)=10 tbb(42)=4 adc(14)=2 mla(22)=2 tbh(43)=2 ldrd(40)=1 coproc(47)=1`
+    `TIEMPO ... pasosIR=27 bloquesIR=5 fronteraIR=no-soportada` (el hot
+    path no pasa por CBZ/CBNZ: sin cambio). Antes (A5): 73,18 %, 1431
+    compilables, 735 no soportadas. Sin afirmar velocidad.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.002s` / `ok      nucleo/cpu 0.010s`.
+  - Siguiente tarea concreta: decisión de diseño para VFP (su banco vive
+    en el objeto intérprete, fuera de Registros/memoria: decidir dónde
+    reside ese estado en la IR) y MOVW/MOVT (trivial, 97 de MOVW); antes
+    de backend WASM o A/B de velocidad.

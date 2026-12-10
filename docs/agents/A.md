@@ -733,3 +733,30 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.506s` / `ok      nucleo/cpu 0.010s`.
+
+- A18-EMISOR-BL (2026-12-10; commits `42343c0` emisor+tests,
+  `c01c0bb` DISENO §8; sin push, sin enchufar, sin afirmar velocidad):
+  - BL directo en el emisor con retorno por pila del dispatcher en
+    globales (profundidad 64): BL enlaza LR como `EjecutarIR` (PC+Tam,
+    |1 en Thumb con segunda mitad), apila el id de la caída y salta al
+    destino; BX LR desapila (pila vacía = salida id=-1 como antes). El
+    desborde de profundidad es frontera precisa (estado=1, id=-2) sin
+    ejecutar la llamada. BL anidado funciona sin rediseño (pila).
+  - Diferenciales Node vs `EjecutarIR` (estado completo, LR incluido):
+    llamada A32 con continuación tras el retorno (salva/restaura LR en
+    r4 como el código real), BL anidado en BL (2+10+100=112) y BL Thumb
+    con LR impar restaurado. Destino de BL ausente del conjunto emitido
+    = error claro («no descubierto») en vez de salto inventado.
+    Bug cazado por la primera corrida: el `return` de éxito de la cadena
+    de push saltaba el `setBloque` posterior (re-entrada y desborde); el
+    éxito ahora cae al final de la cadena y solo el desborde retorna.
+  - BLX-reg/BLX-imm siguen errorando la emisión (frontera intacta, test
+    `TestEmitirFueraDeSubconjunto` con BLX-reg) y la ventana BLX+SVC de
+    A17 sigue rechazada en la conexión (suite verde lo prueba).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 2.183s` / `ok      nucleo/cpu 0.013s`.
+  - Siguiente tarea concreta: ninguna familia del subconjunto emitido
+    pendiente salvo VFP-decisión (§7); el siguiente paso con sentido es
+    el A/B de velocidad en el motor con el punto de conexión, o PC-en-
+    lista vía id dinámico en el emisor si se prioriza.

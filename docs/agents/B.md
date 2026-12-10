@@ -184,3 +184,90 @@
     `VistaUI`/`Botones` (rects + texto con el atlas del HUD) al
     presentar, sin tocar `gl*.go` desde B; antes, el orquestador debe
     decidir el punto de integración en `presentarCuadro`/`Icono`.
+
+- Entrega B3 (2026-12-10, misma rama, sin push; sin rasterizar: B4/C2):
+
+  - Commits: `f497944` (sandbox robusto), `caaf800` (UIScreen +
+    contrato + fixtures). Este handoff va en el siguiente.
+  - Sandbox (`maquina/sandbox.go`, hallazgo 2b): ningún error de E/S
+    se traga — el último queda en `EstadoHLE.ErrorSandbox`, se emite
+    como evento Diag `sandbox` al cambiar (desde
+    `integerForKey:`/`setInteger:forKey:` en `maquina/dyld.go`) y
+    `persistirDefaultsSandbox` devuelve el error. Semántica ante
+    corrupto DECIDIDA: JSON inválido o formato != 1 NO se da por
+    cargado como mapa vacío bueno; el original se renombra a
+    `<AppID>.json.corrupto` (primer sufijo libre, sin sobrescribir
+    respaldos), se registra y la sesión sigue con mapa vacío; la
+    siguiente escritura crea fichero nuevo sin tocar la copia.
+    Declarado en cabecera: SIN fsync (ni de fichero ni de directorio);
+    atomicidad sólo de rename frente a lectores.
+  - UIScreen (`maquina/uiscreen.go`): singleton estable
+    (`mainScreen`), `bounds` = perfil (`ConfigurarPantalla` de gl.go;
+    defecto 320x480), `applicationFrame` = bounds − 20 pt,
+    `scale` = 1, orientación vía `ConfigurarOrientacionPantalla`
+    (`portrait`/`landscape` intercambia; inválida se ignora).
+    Fixtures HelloUIKit y Contador piden
+    `[[UIScreen mainScreen] bounds]` (sret) para ventana y vista raíz;
+    etiqueta/botón conservan sus rects literales de layout. Sus tests
+    NO cambian ningún assert: con el perfil por defecto el rect sigue
+    siendo 320x480, ahora procedente del HLE; el test nuevo prueba
+    768x1024 (iPad) y 1024x768 (landscape). Fixtures regenerados:
+    helloworld 2949 B sha256
+    `df7b4c579b3abc191ddb5d134c148b2b13de9edf416745980a62d78dc564af60`,
+    contador 3412 B sha256
+    `41f6cacf2af2783beb0a42f1cfba21989d1a9333ecf60e286965e9ff7df54b29`
+    (idénticos en dos generaciones).
+  - Contrato para C (`maquina/vistas.go`): `InstantaneaVistas()`
+    devuelve `JerarquiaVistas{Pantalla, Ventana, VentanaVisible,
+    Vistas []VistaPlana}` con clase/rect/oculto/texto/título/acción/
+    padre/nivel por vista, ordenado por (nivel, objeto); incluye
+    botones sin `VistaUI`. Documentado para consumo desde
+    `presentarCuadro` (gl.go, C) en C2/B4: coordenadas en puntos del
+    perfil (escala 1), saltar subárboles ocultos por Ancestro,
+    textos ya resueltos. Sin píxeles todavía (limitación mantenida).
+  - Comandos y salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -run 'TestHelloUIKitB1|TestContadorPersisteEntreReinicios|TestHitTestJerarquiaB2|TestSandboxCorruptoSeRespalda|TestSandboxErrorDeRenameQuedaRegistrado|TestUIScreenBoundsPorPerfil|TestHelloUIKitUsaBoundsDelPerfil|TestContratoVistasB3' -v ./maquina/
+    === RUN   TestContadorPersisteEntreReinicios
+    --- PASS: TestContadorPersisteEntreReinicios (0.01s)
+    === RUN   TestHitTestJerarquiaB2
+    --- PASS: TestHitTestJerarquiaB2 (0.03s)
+    === RUN   TestHelloUIKitB1
+    --- PASS: TestHelloUIKitB1 (0.00s)
+    === RUN   TestSandboxCorruptoSeRespalda
+    --- PASS: TestSandboxCorruptoSeRespalda (0.00s)
+    === RUN   TestSandboxErrorDeRenameQuedaRegistrado
+    --- PASS: TestSandboxErrorDeRenameQuedaRegistrado (0.00s)
+    === RUN   TestUIScreenBoundsPorPerfil
+    --- PASS: TestUIScreenBoundsPorPerfil (0.00s)
+    === RUN   TestHelloUIKitUsaBoundsDelPerfil
+    --- PASS: TestHelloUIKitUsaBoundsDelPerfil (0.01s)
+    === RUN   TestContratoVistasB3
+    --- PASS: TestContratoVistasB3 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.054s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.103s
+    ok  	nucleo/loader	0.003s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./...
+    ok  	nucleo/aarch64	0.002s
+    ok  	nucleo/core	0.002s
+    ok  	nucleo/cpu	0.010s
+    ok  	nucleo/loader	0.003s
+    ok  	nucleo/maquina	0.082s
+    ok  	nucleo/platform	0.002s
+    ok  	nucleo/recompilador	0.001s
+    $ sha256sum testdata/bin/helloworld_uikit.bin testdata/bin/contador_uikit.bin
+    df7b4c579b3abc191ddb5d134c148b2b13de9edf416745980a62d78dc564af60  testdata/bin/helloworld_uikit.bin
+    41f6cacf2af2783beb0a42f1cfba21989d1a9333ecf60e286965e9ff7df54b29  testdata/bin/contador_uikit.bin
+    ```
+
+  - Limitaciones restantes: (1) sin píxeles hasta B4/C2 (ver arriba);
+    (2) sin fsync en el sandbox (declarado); (3) `scale` fijo 1 y
+    orientación sólo portrait/landscape del perfil (no hay sensor ni
+    rotación por evento todavía); (4) `applicationFrame` resta 20 pt
+    constantes (sin barra de estado modelada como vista).
+  - Siguiente acción (B4/C2, coordinada con C): pintar desde
+    `InstantaneaVistas()` al presentar (gl.go es de C) con rects y
+    texto vía el atlas del HUD; B aporta el contrato ya expuesto.

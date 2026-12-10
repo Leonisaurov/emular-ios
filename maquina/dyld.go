@@ -755,6 +755,24 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 			m.HLE.Objetos = append(m.HLE.Objetos, objeto)
 			m.Registros.R[0] = objeto
+		case "sharedAccelerometer":
+			// Singleton del acelerómetro: un único objeto sintético con
+			// clase UIAccelerometer, para que setDelegate: posterior se
+			// reconozca como registro del acelerómetro y no como un
+			// mensaje genérico a otros objetos.
+			m.Registros.R[0] = m.objetoAcelerometro()
+			if m.Registros.R[0] == 0 {
+				m.Registros.R[0] = receptor
+			}
+		case "setDelegate:":
+			// Solo el registro sobre el UIAccelerometer alimenta la
+			// entrega de muestras; otros setDelegate: conservan el
+			// comportamiento por defecto (devolver el receptor).
+			if clase == "UIAccelerometer" {
+				m.HLE.DelegadoAcel = m.Registros.R[2]
+				m.HLE.ClaseAcel = m.nombreClaseDe(m.Registros.R[2])
+			}
+			m.Registros.R[0] = receptor
 		case "buttonWithType:":
 			// Cada botón es una instancia propia con su rectángulo y su par
 			// target/action; antes los 7 del menú eran el mismo objeto de clase.
@@ -2116,6 +2134,45 @@ func (m *Maquina) PedirAccion(selector string) {
 	m.accionPend = selector
 }
 
+// objetoAcelerometro devuelve el singleton sintético del UIAccelerometer
+// (el mismo objeto que viaja en R2 en cada muestra) y lo registra con su
+// clase para que los mensajes posteriores se reconozcan por clase.
+func (m *Maquina) objetoAcelerometro() uint32 {
+	if m.Memoria.Tamano() <= 0x400 {
+		return 0
+	}
+	dir := m.Memoria.Tamano() - 0x400
+	if m.HLE.Instancias[dir] == "" {
+		m.HLE.Instancias[dir] = "UIAccelerometer"
+	}
+	return dir
+}
+
+// nombreClaseDe resuelve la clase de un objeto o dirección de clase.
+func (m *Maquina) nombreClaseDe(dir uint32) string {
+	if nombre := m.HLE.Instancias[dir]; nombre != "" {
+		return nombre
+	}
+	return m.HLE.Clases[dir]
+}
+
+// destinoAcelerometro elige el receptor y el IMP de una muestra: el objeto
+// registrado con setDelegate: sobre el UIAccelerometer (con el IMP de su
+// propia clase) si lo hay y su clase implementa el selector; en cualquier
+// otro caso, el app delegate histórico.
+func (m *Maquina) destinoAcelerometro(selector string) (uint32, uint32) {
+	if m.HLE.DelegadoAcel != 0 {
+		clase := m.HLE.ClaseAcel
+		if clase == "" {
+			clase = m.nombreClaseDe(m.HLE.DelegadoAcel)
+		}
+		if imp := m.HLE.Metodos[clase][selector]; imp != 0 {
+			return m.HLE.DelegadoAcel, imp
+		}
+	}
+	return m.HLE.Delegado, m.HLE.Metodos[m.HLE.Delegate][selector]
+}
+
 // iniciarEventoAcelerometro entrega el callback del acelerómetro si la app
 // registró el delegado. Devuelve false si no hay nada que entregar.
 func (m *Maquina) iniciarEventoAcelerometro() bool {
@@ -2123,7 +2180,7 @@ func (m *Maquina) iniciarEventoAcelerometro() bool {
 		return false
 	}
 	selector := "accelerometer:didAccelerate:"
-	imp := m.HLE.Metodos[m.HLE.Delegate][selector]
+	destino, imp := m.destinoAcelerometro(selector)
 	if imp == 0 {
 		return false
 	}
@@ -2133,12 +2190,12 @@ func (m *Maquina) iniciarEventoAcelerometro() bool {
 		m.Memoria.Escribir32(acel+uint32(k)*8, uint32(bits))
 		m.Memoria.Escribir32(acel+uint32(k)*8+4, uint32(bits>>32))
 	}
-	acelerometro := m.Memoria.Tamano() - 0x400
+	acelerometro := m.objetoAcelerometro()
 	if depurarAcelEv {
 		fmt.Fprintf(os.Stderr, "ACELEVENT paso=%d imp=0x%X delegado=0x%X acel=0x%X x=%v y=%v\n",
-			m.Pasos, imp, m.HLE.Delegado, acel, m.AcelX, m.AcelY)
+			m.Pasos, imp, destino, acel, m.AcelX, m.AcelY)
 	}
-	if !m.iniciarEvento4(imp, m.HLE.Delegado, m.direccionCadena(selector),
+	if !m.iniciarEvento4(imp, destino, m.direccionCadena(selector),
 		acelerometro, acel, true) {
 		return false
 	}
@@ -2155,7 +2212,7 @@ func (m *Maquina) DespacharEventoTemporizador() bool {
 		return false
 	}
 	selector := "accelerometer:didAccelerate:"
-	imp := m.HLE.Metodos[m.HLE.Delegate][selector]
+	destino, imp := m.destinoAcelerometro(selector)
 	if imp == 0 {
 		return false
 	}
@@ -2170,12 +2227,12 @@ func (m *Maquina) DespacharEventoTemporizador() bool {
 	}
 	// El IMP de -accelerometer:didAccelerate: toma el objeto acelerómetro en
 	// R2 y el UIAcceleration en R3 (ver desensamblado de 0x5C20).
-	acelerometro := m.Memoria.Tamano() - 0x400
+	acelerometro := m.objetoAcelerometro()
 	if depurarAcelEv {
 		fmt.Fprintf(os.Stderr, "ACELEVENT2 paso=%d imp=0x%X delegado=0x%X acel=0x%X x=%v y=%v\n",
-			m.Pasos, imp, m.HLE.Delegado, acel, m.AcelX, m.AcelY)
+			m.Pasos, imp, destino, acel, m.AcelX, m.AcelY)
 	}
-	if !m.iniciarEvento4(imp, m.HLE.Delegado, m.direccionCadena(selector),
+	if !m.iniciarEvento4(imp, destino, m.direccionCadena(selector),
 		acelerometro, acel, true) {
 		return false
 	}

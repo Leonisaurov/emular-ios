@@ -777,6 +777,81 @@ func TestFinalizarEventoRedirigeRetornoAlArranque(t *testing.T) {
 	}
 }
 
+// TestDelegadoAcelerometroRegistrado fija que la muestra del acelerómetro
+// se entrega al objeto registrado con setDelegate: sobre el
+// UIAccelerometer (con el IMP de su propia clase), aunque no sea el app
+// delegate; sin ese registro se conserva el despacho histórico al app
+// delegate.
+func TestDelegadoAcelerometroRegistrado(t *testing.T) {
+	preparar := func() *Maquina {
+		m := Nueva(0x20000)
+		m.Imagen = &loader.Imagen{Entrada: 0x1000}
+		m.HLE.UIActiva = true
+		m.HLE.Delegate = "AppDelegate"
+		m.HLE.Delegado = 0x5000
+		m.HLE.Instancias[0x5000] = "AppDelegate"
+		m.HLE.Instancias[0x4000] = "AccelDelegate"
+		m.HLE.Metodos["AppDelegate"] = map[string]uint32{
+			"accelerometer:didAccelerate:": 0x7000,
+		}
+		m.HLE.Metodos["AccelDelegate"] = map[string]uint32{
+			"accelerometer:didAccelerate:": 0x7100,
+		}
+		m.HLE.Temporizador = "accelerometer"
+		return m
+	}
+	msgSend := func(m *Maquina, dirSel uint32, receptor, arg2 uint32) uint32 {
+		m.Registros.R[0] = receptor
+		m.Registros.R[1] = dirSel
+		m.Registros.R[2] = arg2
+		if err := m.Llamar("_objc_msgSend"); err != nil {
+			t.Fatal(err)
+		}
+		return m.Registros.R[0]
+	}
+	escribirSel := func(m *Maquina, dir uint32, sel string) {
+		for j := 0; j < len(sel); j++ {
+			m.Memoria.Escribir8(dir+uint32(j), sel[j])
+		}
+		m.Memoria.Escribir8(dir+uint32(len(sel)), 0)
+	}
+
+	m := preparar()
+	escribirSel(m, 0x800, "sharedAccelerometer")
+	gestor := msgSend(m, 0x800, 0x6000, 0)
+	if got := m.HLE.Instancias[gestor]; got != "UIAccelerometer" {
+		t.Fatalf("sharedAccelerometer devolvio 0x%X (clase %q), esperaba el singleton UIAccelerometer", gestor, got)
+	}
+	escribirSel(m, 0x900, "setDelegate:")
+	msgSend(m, 0x900, gestor, 0x4000)
+	if m.HLE.DelegadoAcel != 0x4000 {
+		t.Fatalf("DelegadoAcel = 0x%X, esperaba el objeto registrado 0x4000", m.HLE.DelegadoAcel)
+	}
+	if m.HLE.ClaseAcel != "AccelDelegate" {
+		t.Fatalf("ClaseAcel = %q, esperaba AccelDelegate", m.HLE.ClaseAcel)
+	}
+	if !m.DespacharEventoTemporizador() {
+		t.Fatal("la entrega del acelerometro no se despacho")
+	}
+	if m.Registros.R[15] != 0x7100 {
+		t.Fatalf("IMP entregado = 0x%X, esperaba el del delegado registrado (0x7100), no el del app delegate (0x7000)", m.Registros.R[15])
+	}
+	if m.Registros.R[0] != 0x4000 {
+		t.Fatalf("receptor de la entrega = 0x%X, esperaba el delegado registrado 0x4000", m.Registros.R[0])
+	}
+
+	// Sin setDelegate: previo se conserva el comportamiento historico:
+	// entrega al app delegate con su IMP.
+	m2 := preparar()
+	if !m2.DespacharEventoTemporizador() {
+		t.Fatal("sin registro, la entrega no se despacho")
+	}
+	if m2.Registros.R[15] != 0x7000 || m2.Registros.R[0] != 0x5000 {
+		t.Fatalf("sin registro: IMP=0x%X receptor=0x%X, esperaba el app delegate (0x7000/0x5000)",
+			m2.Registros.R[15], m2.Registros.R[0])
+	}
+}
+
 func TestMemoriaHLE(t *testing.T) {
 	m := Nueva(0x10000)
 	for i, b := range []byte("abcabc") {

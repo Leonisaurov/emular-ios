@@ -1838,6 +1838,19 @@
       "proxima_accion": "Entrada UIKit 10 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
+      "id": "B51-UIPROGRESSVIEW",
+      "objetivo": "Modelo UIProgressView mínimo: progress por despacho (setProgress:animated:/progress con floats r2/r0 como en el slider B30), clamp declarado a [0,1] en setter y en cualquier animación ignorada (animated ignorado declarado), pintado de pista+relleno proporcional al progreso con recorte al rect; sin target/action ni eventos que inventar",
+      "prioridad": 4,
+      "dependencias": ["B50-DEMO-SWIPE"],
+      "criterios_aceptacion": ["setProgress:/progress round-trip por _objc_msgSend con floats discriminantes; valores fuera de [0,1] clampea (fijado por test: −0,5→0, 1,5→1)", "pintado: relleno proporcional en píxeles exactos (volcado al 0 %, 25 %, 100 %) y track visible; sin frame rect cero declarado", "sin regresión B1-B50 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/*_test.go"],
+      "commit_base": "75f9673",
+      "evidencia": "B50 integrada (escena swipe verificada en destino); UIProgressView no modelado en el catálogo HLE",
+      "proxima_accion": "ProgressView mínimo: progress con clamp y relleno proporcional pintado"
+    },
+    {
       "id": "E1-REGRESION-SEGURIDAD",
       "objetivo": "Suite de regresión y robustez independiente: fuzzing acotado de loader/Mach-O/ZIP, límites de memoria y rutas, fugas en sesiones largas (sin calificar crecimiento como fuga sin demostrarlo)",
       "prioridad": 5,

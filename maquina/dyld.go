@@ -4532,15 +4532,19 @@ func (m *Maquina) hleTextoNSString(objeto uint32) (string, bool) {
 		// 0x108 de B29: los creadores escriben la cadena terminada y
 		// el dominio de objetos nunca se reutiliza, así que el nul
 		// llega antes que el fin de la memoria en todo caso real).
+		// Endurecido (B30): si se llega al fin SIN hallar el nul, no
+		// es un NSString válido — ("", false), sin leer fuera de la
+		// memoria emulada ni devolver la cola de RAM como texto. Un
+		// nul en el último byte legible sí cierra la cadena.
 		var b []byte
 		for k := uint32(8); uint64(objeto)+uint64(k) < uint64(m.Memoria.Tamano()); k++ {
 			c := m.Memoria.Leer8(objeto + k)
 			if c == 0 {
-				break
+				return string(b), true
 			}
 			b = append(b, c)
 		}
-		return string(b), true
+		return "", false
 	}
 	chars := m.Memoria.Leer32(objeto + 8)
 	longitud := m.Memoria.Leer32(objeto + 12)

@@ -1629,3 +1629,67 @@
     ok  	nucleo/maquina	0.415s
     ok  	nucleo/loader	0.002s
     ```
+
+- Entrega B23 (2026-12-11, misma rama, sin push; commits `1ba2f6e`
+  modelo+pintado+hit-test, `0fa33df` tests —este handoff va en el
+  siguiente):
+
+  - Semántica DECLARADA: `presentViewController:animated:completion:`
+    (presentado=r2, animated=r3, completion en [sp]) y
+    `dismissViewControllerAnimated:completion:` (animated=r2,
+    completion=r3) por `_objc_msgSend` real, sin IMP registrado
+    para el selector en la clase del receptor (pre-check habitual).
+    La animación se IGNORA: el cambio de pila es instantáneo, sin
+    temporizador; lo único diferido es la entrega del completion,
+    que se encola (patrón `accionPend`) y se despacha en el siguiente
+    hueco del run loop (`DespacharEventoUI`, antes que los toques)
+    si el bloque tiene IMP (`invoke` en +12 del Block_literal_1
+    ARM32); sin bloque/IMP no crashea (Diag visible, el cambio de
+    estado vale igual). Getters `presentedViewController` /
+    `presentingViewController` sobre la pila.
+  - El objeto presentado hace las veces de raíz de su vista en
+    `VistaUI` (Rect = rect de la modal, Subvistas = contenido, como
+    `VistaObjeto`): no hay objeto VC separado con `view` asociado ni
+    ciclo viewDidLoad (simplificación declarada en código).
+    Presentar dos veces SIN dismiss APILA (la segunda queda encima;
+    elegirla «desde la presentada» es lo habitual). Dismiss sobre
+    la presentada se cierra a sí misma (y lo apilado encima); sobre
+    el presentador cierra lo presentado y su cadena: manda la
+    entrada más baja en la que el receptor sea presentador o
+    presentado. Presentado nil: no apila ni encola (Diag);
+    ya-presentado/uno mismo: ignorado con Diag, completion sí
+    encolado. Dismiss en vacío: sin cambio, completion encolado.
+  - Pintado: `JerarquiaVistas.Modales` (orden de apilado); la pasada
+    base excluye los subárboles presentados y éstos se pintan
+    encima en orden, recortados cada uno a su Rect efectivo (clip =
+    rect de la raíz): pantalla completa ⇒ base tapada; parcial ⇒
+    base visible fuera del rect, desborde de contenido recortado.
+    Hit-test: nada bajo una modal que cubra el punto despacha
+    (`botonAlcanzable`); fuera del rect de las superiores, la base
+    sigue alcanzable (modal parcial declarada).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestModal' -v ./maquina/
+    === RUN   TestModalDispatchB23
+        modal_b23_test.go:139: modal-dispatch: present encolado y ejecutado PC=0x7300 pila=[{Presentador:40960 Presentado:45312}]
+    --- PASS: TestModalDispatchB23 (0.00s)
+    === RUN   TestModalPintadoB23
+        modal_b23_test.go:216: modal-pintado: modal(250,230)=#6D409BFF base(22,22)=#16A1B4FF btnModal(82,182)=#D36601FF fuera(269,125)=#FCD918FF
+        modal_b23_test.go:252: modal-restaurado: zona(250,230)=#FCD918FF base(22,22)=#16A1B4FF
+    --- PASS: TestModalPintadoB23 (0.01s)
+    === RUN   TestModalPantallaCompletaB23
+        modal_b23_test.go:272: modal-full: base(22,22)=#6D409BFF centro(250,230)=#6D409BFF
+    --- PASS: TestModalPantallaCompletaB23 (0.00s)
+    === RUN   TestModalDoblePresentacionB23
+        modal_b23_test.go:296: modal-doble: zona(240,230)=#B08C81FF
+    --- PASS: TestModalDoblePresentacionB23 (0.01s)
+    === RUN   TestModalHitTestB23
+        modal_b23_test.go:356: modal-hit: bloqueado=0x7100 base=0x7000 modal=0x7010
+    --- PASS: TestModalHitTestB23 (0.08s)
+    PASS
+    ok  	nucleo/maquina	0.178s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.999s
+    ok  	nucleo/loader	0.006s
+    ```

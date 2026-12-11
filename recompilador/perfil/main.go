@@ -270,6 +270,55 @@ func medirWASMNodeA24(modulo []byte, inicial core.Registros, imagen []byte, iter
 	return salida, hash, nil
 }
 
+// scriptNodeInstA38 solo instancia el módulo y devuelve los µs de
+// WebAssembly.instantiate (el arranque del proceso Node queda fuera).
+const scriptNodeInstA38 = `
+const fs = require('fs');
+const bytes = fs.readFileSync(process.argv[2]);
+(async () => {
+  const t0 = performance.now();
+  await WebAssembly.instantiate(bytes, {});
+  console.log((performance.now() - t0) * 1000);
+})().catch((e) => { console.error(String(e)); process.exit(1); });
+`
+
+// medirInstanciacionA38 cronometra la instanciación de un módulo en Node
+// (proceso por llamada; solo el instantiate dentro del proceso cuenta).
+func medirInstanciacionA38(modulo []byte) (time.Duration, error) {
+	if _, err := exec.LookPath("node"); err != nil {
+		return 0, fmt.Errorf("node no disponible: %v", err)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return 0, fmt.Errorf("home del usuario: %v", err)
+	}
+	dir := filepath.Join(home, "Develop", ".tmp", fmt.Sprintf("perfil-inst-a38-%d", os.Getpid()))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return 0, err
+	}
+	defer os.RemoveAll(dir)
+	rutaWasm := filepath.Join(dir, "mod.wasm")
+	rutaScript := filepath.Join(dir, "instanciar.js")
+	if err := os.WriteFile(rutaWasm, modulo, 0o644); err != nil {
+		return 0, err
+	}
+	if err := os.WriteFile(rutaScript, []byte(scriptNodeInstA38), 0o644); err != nil {
+		return 0, err
+	}
+	salidaCmd, err := exec.Command("node", rutaScript, rutaWasm).Output()
+	if err != nil {
+		if ee, ok := err.(*exec.ExitError); ok {
+			return 0, fmt.Errorf("node: %v stderr=%s", err, ee.Stderr)
+		}
+		return 0, err
+	}
+	us, err := strconv.ParseFloat(strings.TrimSpace(string(salidaCmd)), 64)
+	if err != nil {
+		return 0, fmt.Errorf("salida de instanciación inválida (%q): %v", salidaCmd, err)
+	}
+	return time.Duration(us * 1000), nil
+}
+
 // pasoMaquinaExacto ejecuta UN paso de instrucción con el mismo patrón
 // de eventos que la traza del perfil: Paso + (si queda terminada)
 // AtenderFlujoEventos, reintentando en iteraciones sin paso ejecutado
@@ -1887,6 +1936,117 @@ func main() {
 		}
 	}
 
+	// Coste fijo por ventana (A38): en cada ventana entre fronteras
+	// seleccionadas se cuentan los bloques COMPILABLES nuevos que la
+	// ruta mixta necesita por primera vez (cache de bloques ejecutados,
+	// sin cambiar su semántica: solo se cronometra) frente a reutilizados,
+	// y se cronometran emisión+instanciación de los módulos acumulativos
+	// cache∪nuevos∪cierre-de-sucesores en el mapa —modelo declarado en
+	// la salida—. Sin bloques nuevos no hay emisión ni instanciación
+	// (tiempo 0). Esto no ejecuta los módulos por ventana ni altera las
+	// rutas medidas de A36/A37 en esta misma corrida.
+	type ventanaA38 struct {
+		pasoLimite     int
+		nuevos         int
+		reutilizados   int
+		tEmision       time.Duration
+		tInstanciacion time.Duration
+		errEmision     bool
+	}
+	ventanasA38 := []ventanaA38{}
+	cacheBloquesA38 := map[recompilador.ClaveBloque]bool{}
+	prevPasoA38 := 0
+	for _, objetivo := range seleccionadas36 {
+		neededA38 := map[recompilador.ClaveBloque]bool{}
+		for paso := prevPasoA38; paso < objetivo && paso < len(traza); paso++ {
+			if blk := bloquePorPC[traza[paso]]; blk != nil && bloqueCompilable(blk) {
+				neededA38[blk.Clave] = true
+			}
+		}
+		nuevosA38 := []recompilador.ClaveBloque{}
+		reutilizadosA38 := 0
+		for clave := range neededA38 {
+			if cacheBloquesA38[clave] {
+				reutilizadosA38++
+			} else {
+				nuevosA38 = append(nuevosA38, clave)
+			}
+		}
+		for _, clave := range nuevosA38 {
+			cacheBloquesA38[clave] = true
+		}
+		va := ventanaA38{pasoLimite: objetivo, nuevos: len(nuevosA38), reutilizados: reutilizadosA38}
+		if len(nuevosA38) > 0 {
+			conjuntoA38 := map[recompilador.ClaveBloque]*recompilador.Bloque{}
+			for clave := range cacheBloquesA38 {
+				if blk := bloques[clave]; blk != nil {
+					conjuntoA38[clave] = blk
+				}
+			}
+			colaA38 := make([]recompilador.ClaveBloque, 0, len(conjuntoA38))
+			for clave := range conjuntoA38 {
+				colaA38 = append(colaA38, clave)
+			}
+			for len(colaA38) > 0 {
+				c := colaA38[0]
+				colaA38 = colaA38[1:]
+				for _, suc := range conjuntoA38[c].Sucesores {
+					if _, ok := conjuntoA38[suc]; !ok {
+						if sb := bloques[suc]; sb != nil {
+							conjuntoA38[suc] = sb
+							colaA38 = append(colaA38, suc)
+						}
+					}
+				}
+			}
+			inicioEmi38 := time.Now()
+			moduloA38, errEmi38 := recompilador.EmitirWASMConPaginas(conjuntoA38, entrada, paginasWasm)
+			va.tEmision = time.Since(inicioEmi38)
+			if errEmi38 != nil {
+				va.errEmision = true
+			} else {
+				if tInst, errInst := medirInstanciacionA38(moduloA38); errInst == nil {
+					va.tInstanciacion = tInst
+				} else {
+					va.errEmision = true
+				}
+			}
+		}
+		ventanasA38 = append(ventanasA38, va)
+		prevPasoA38 = objetivo
+	}
+	ventanasSinNuevos38 := 0
+	ventanasError38 := 0
+	var tiempoEmisionTotal38, tiempoInstTotal38 time.Duration
+	tiemposEmi38 := []time.Duration{}
+	tiemposInst38 := []time.Duration{}
+	for _, va := range ventanasA38 {
+		if va.nuevos == 0 {
+			ventanasSinNuevos38++
+		}
+		if va.errEmision {
+			ventanasError38++
+		}
+		tiempoEmisionTotal38 += va.tEmision
+		tiempoInstTotal38 += va.tInstanciacion
+		if va.nuevos > 0 {
+			tiemposEmi38 = append(tiemposEmi38, va.tEmision)
+		}
+		if !va.errEmision && va.nuevos > 0 {
+			tiemposInst38 = append(tiemposInst38, va.tInstanciacion)
+		}
+	}
+	mediana38 := func(tiempos []time.Duration) time.Duration {
+		if len(tiempos) == 0 {
+			return 0
+		}
+		copia := append([]time.Duration(nil), tiempos...)
+		sort.Slice(copia, func(i, j int) bool { return copia[i] < copia[j] })
+		return copia[(len(copia)-1)/2]
+	}
+	medianaEmision38 := mediana38(tiemposEmi38)
+	medianaInst38 := mediana38(tiemposInst38)
+
 	total := len(traza)
 	pctCubierto := 0.0
 	rachaMedia := 0.0
@@ -2046,5 +2206,7 @@ func main() {
 	}
 	fmt.Printf("A36_CONTROL_PURO_PURO seleccionadas=%d comparadas=%d identicas=%d primerDivergente=%d tiempoControlA=%s tiempoControlB=%s nota=mismoProtocoloSegmentadoSecuencialSinTramoWasm\n",
 		len(seleccionadas36), len(seleccionadas36), identicasControl36, primerDivergenteControl36, tiempoControlA, tiempoControlB)
+	fmt.Printf("A38_VENTANAS ventanas=%d bloquesNuevosTotales=%d ventanasCon0Nuevos=%d ventanasErrorEmision=%d tiempoEmisionTotal=%s tiempoInstanciacionTotal=%s medianaEmisionVentana=%s medianaInstanciacionVentana=%s nota=modeloAcumulativoCacheMasCierreSucesores_sinNuevosNoEmiteNiInstancia_cronometroSoloEntreFases\n",
+		len(ventanasA38), len(cacheBloquesA38), ventanasSinNuevos38, ventanasError38, tiempoEmisionTotal38, tiempoInstTotal38, medianaEmision38, medianaInst38)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

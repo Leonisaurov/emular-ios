@@ -19489,3 +19489,11 @@
 - Comando: `git cherry-pick 223435d 2203130`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit15-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 77 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A47/B60 en curso; el frente V queda libre tras V20 (las quince demos B34–B59 están registradas y verificadas en destino).
+
+### 2026-12-11 07:28 — B60 integrada (rotation recognizer); B61 asignada
+- Objetivo: integrar B60 (UIRotationGestureRecognizer) cumpliendo las condiciones de tests de su crítico.
+- Hecho: cherry-pick `ccf5792`..`0883ac8` → `main` (`6b0ec54`..`676ea44` en la línea integrada): rotation sobre la maquinaria B42/B45/B47/B49 y el segundo toque acotado de B58 (misma costura EnviarToquePinch enrutada por tipo; la ruta de un toque intacta), began al segundo dedo con ángulo inicial fijado, changed por moved de cualquier dedo, ended liberando ambos, rotation = ángulo actual menos inicial normalizada a (−π,π] con signo horario-positivo declarado (atan2(dy,dx), y hacia abajo) leída dentro del IMP con tolerancia 1e-4, dedo 0 simétrico (moved/ended fijados), signo negativo y wrap fijados por tests discriminantes (cruce ≈170°→−170° lee ≈+0,3435 rad, no −5,94), distancia cero cancelada y exclusión rotation-vs-pinch en ambas órdenes. Gate `./maquina ./loader` verde en destino y WASM reconstruido (`UIRotationGestureRecognizer` ×3 en el binario). Creada B61 (escena demo con rotation) asignada a B.
+- Comando: `git cherry-pick ccf5792 aae1030 c2879f6 d41f5de 0883ac8`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A47-crítica/B61 en curso; el frente V queda libre tras V20.

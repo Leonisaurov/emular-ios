@@ -18826,3 +18826,11 @@
 - Comando: `git cherry-pick a8b90d2 4fe461a 017b4cd`.
 - Salida: cherry-pick limpio (3 commits, solo perfil/DISENO/handoff; sin cambio de producto).
 - Estado: HECHO. Siguiente vía: A24/B18-fix en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 02:45 — B18 integrada (UIImageView); B19 asignada
+- Objetivo: integrar B18 (UIImageView) tras sus condiciones (initWithData corrupto→nil, getter honesto, recorte fijado).
+- Hecho: cherry-pick `6bec202`..`73c8bce` → `main` (`482c431`..`73c8bce`); gate `./maquina ./loader` verde en destino y WASM reconstruido (el web-check de cierre sigue diferido hasta que termine la dosis larga50 en curso, sin tocar el 9222). Creada B19 (UINavigationBar básica) asignada a B.
+- Comando: `git cherry-pick 6bec202 325a24b fa9ce50 364ef1c 09bc271 649dd1d`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A24/B19 en curso; dosis larga50 del orquestador corriendo en segundo plano.

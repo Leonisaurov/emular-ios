@@ -933,7 +933,7 @@
       "prioridad": 4,
       "dependencias": ["B17-COMBINADO-SCROLL"],
       "criterios_aceptacion": ["UIImageView con imagen de recurso carga y pinta píxeles correctos (muestreo declarado) en el rect", "recurso ausente/corrupto: sin imagen, fondo de vista, sin éxito silencioso (error registrado o vacío declarado)", "sin regresión B1-B17 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "loader/* (solo lectura de recursos si hace falta)"],
       "commit_base": "da19a0a",
@@ -952,6 +952,19 @@
       "commit_base": "da19a0a",
       "evidencia": "A23: emisión 0/201 en la ventana (sucesores fuera de ruta, cargaPC, SVC 435); desbloqueo exige tarea sobre emisor.go",
       "proxima_accion": "LDR-PC dinámico + SVC-frontera + cierre de sucesores en el emisor, y re-medición"
+    },
+    {
+      "id": "B19-NAVIGATIONBAR",
+      "objetivo": "Modelo UINavigationBar/UINavigationItem básico en el HLE (title, left/right bar button items como botones despachables de tu sistema UIControl existente) con pintado de barra/título/botones en vistas2d y tests de despacho y píxeles",
+      "prioridad": 4,
+      "dependencias": ["B18-UIIMAGEVIEW"],
+      "criterios_aceptacion": ["setTitle:/title y left/rightBarButtonItem (como botones) despachados vía _objc_msgSend con tests", "pintado: barra con título centrado y botones laterales en píxeles exactos, recortado al rect", "sin regresión B1-B18 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B18: UIImageView integrado; sin UINavigationBar en el modelo (hueco de catálogo H2: navegación)",
+      "proxima_accion": "Modelar barra de navegación (título + botones laterales) con pintado y tests"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

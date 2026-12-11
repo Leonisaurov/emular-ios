@@ -1206,7 +1206,7 @@
       "prioridad": 4,
       "dependencias": ["A31-TRAYECTOS-BLX-SVC"],
       "criterios_aceptacion": ["conteos A31 re-emitidos con los pasos sin op decodificados (BLX-reg/SVC/otros) y suma total 10000000 verificable", "si aparece un SVC no mapeado, el segmento final se reparte y se declara el cambio en pasosA/claseA; si no, se declara con la decodificación ejecutada", "predicado y snapshots A26/A27 intactos; guarda A17 sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "da19a0a",
@@ -1238,6 +1238,19 @@
       "commit_base": "da19a0a",
       "evidencia": "B30 integrada (slider + NSKE); UITextField no modelado: el almacenamiento B28 y la edición B29 son de UITextView",
       "proxima_accion": "UITextField con texto, entrada segura enmascarada y edición al final"
+    },
+    {
+      "id": "A33-BLX-DESTINOS",
+      "objetivo": "Medir en la traza de 10M los destinos ejecutados de los BLX-reg (PC destino leído del registro Rm en el paso BLX), global y restringido a los segmentos clase A de A32 (BLX-reg previo al SVC del segmento), para informar si los destinos de clase A son stubs/bloques identificables o valores dispersos; solo instrumento de perfil, sin tocar la guarda de conexión",
+      "prioridad": 4,
+      "dependencias": ["A32-SINOP-DECODIFICADOS"],
+      "criterios_aceptacion": ["distribución literal de destinos BLX-reg (conteo total 3516 mapeados + decodificados si los hubiera, top destinos con conteo, destinos distintos) determinista ×2", "lectura honesta: qué fracción de los BLX-reg de clase A va a destinos repetidos/identificables frente a dispersos, sin implementar guarda por trayecto ni afirmar velocidad", "snapshots A26/A27, predicado y guarda A17 intactos"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "da19a0a",
+      "evidencia": "A32: clase A = 250552 pasos (2,51 %) con BLX-reg previo al SVC del segmento; conteoBLXreg=3516 en la traza; destinos no medidos",
+      "proxima_accion": "Registrar destinos PC de cada BLX-reg en la traza de 10M"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

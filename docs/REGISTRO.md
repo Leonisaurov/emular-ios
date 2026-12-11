@@ -19014,3 +19014,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A32-fix/B31/D17 en curso (D17 con el CDP en exclusiva).
+
+### 2026-12-11 04:28 — A32 integrada (sin-op decodificados); A33 asignada
+- Objetivo: integrar A32 (clasificación de los 818063 pasos sin op por decodificación real) con su precisión editorial de alcance.
+- Hecho: cherry-pick `b6e56e0`..`a53ae65` → `main` (`044bfbf`..`8d1c9a6`), nunca merge; `git diff --stat HEAD~4..HEAD` = solo `recompilador/perfil/main.go`, `recompilador/DISENO-A1.md`, `docs/agents/A.md`. Resultado integrado: 145317 ejecuciones SVC decodificadas entre los sin-op (0 BLX-reg, residual 0, suma de clases = 10M verificable); segmentos 37→145354 y clase A 9999386→250552 pasos (99,99 %→2,51 %), con el alcance rotulado real («sin-op decodificados sobre la imagen inicial; mapeados según el mapa»). Gate `./recompilador ./cpu` verde en destino. Creada A33 (destinos ejecutados de los BLX-reg, global y en clase A) asignada a A.
+- Comando: `git cherry-pick b6e56e0 60713cd 209ba80 a53ae65`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A33/B31/D17 en curso (D17 con el CDP en exclusiva).

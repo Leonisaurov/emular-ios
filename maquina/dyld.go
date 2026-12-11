@@ -865,6 +865,11 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 		case "setContentSize:":
 			// UIScrollView (B13): CGSize en r2/r3 (ancho, alto) en puntos.
+			// Semántica al encoger DECIDIDA (condición B13): el clamp se
+			// aplica SÓLO en setContentOffset:; encoger el contenido no
+			// re-clampea un offset ya fijado (puede exceder el máximo
+			// hasta el siguiente setContentOffset:). El pintor desplaza
+			// por el offset almacenado tal cual, coherente con el getter.
 			vista := m.HLE.obtenerVista(receptor, clase)
 			vista.ContentAncho = math.Float32frombits(m.Registros.R[2])
 			vista.ContentAlto = math.Float32frombits(m.Registros.R[3])

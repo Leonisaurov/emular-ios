@@ -138,3 +138,132 @@ func TestPintarScrollDesplazaYRecortaB13(t *testing.T) {
 	t.Logf("scroll: H(24,43)=%s fondo(54,43)=%s H2(24,108)=%s scroll(110,30)=%s",
 		hex102(s.Pixel(24, 43)), hex102(s.Pixel(54, 43)), hex102(s.Pixel(24, 108)), hex102(s.Pixel(110, 30)))
 }
+
+// montarScrollDispatchB13 crea un scroll por dispatch (init en el
+// scratch) y devuelve máquina y objeto para los casos de clamp.
+func montarScrollDispatchB13(t *testing.T, anchoRect, altoRect float32) (*Maquina, uint32) {
+	t.Helper()
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.HLE.Clases[0x6000] = "UIScrollView"
+	enviarMensajeHLE(t, m, 0x6000, "alloc", 0, 0, 0)
+	scroll := m.Registros.R[0]
+	const scratch = 0x9000
+	m.Memoria.Escribir32(scratch, math.Float32bits(anchoRect))
+	m.Memoria.Escribir32(scratch+4, math.Float32bits(altoRect))
+	enviarMensajeHLE(t, m, scroll, "initWithFrame:", 0, 0, scratch)
+	return m, scroll
+}
+
+func leerParB13(t *testing.T, m *Maquina, scroll uint32, selector string) (float32, float32) {
+	t.Helper()
+	const dest = 0x9100
+	m.Registros.R[0] = dest
+	m.Registros.R[1] = scroll
+	m.Registros.R[2] = m.direccionCadena(selector)
+	if err := m.Llamar("_objc_msgSend"); err != nil {
+		t.Fatalf("msgSend sret %s: %v", selector, err)
+	}
+	return math.Float32frombits(m.Memoria.Leer32(dest)),
+		math.Float32frombits(m.Memoria.Leer32(dest + 4))
+}
+
+// TestScrollContenidoMenorQueBoundsB13 (condición 1): contenido 50x30 en
+// bounds 100x40 ⇒ cualquier offset clampea a (0,0) vía dispatch+sret.
+func TestScrollContenidoMenorQueBoundsB13(t *testing.T) {
+	m, scroll := montarScrollDispatchB13(t, 100, 40)
+	enviarMensajeHLE(t, m, scroll, "setContentSize:", math.Float32bits(50), math.Float32bits(30), 0)
+	enviarMensajeHLE(t, m, scroll, "setContentOffset:", math.Float32bits(80), math.Float32bits(80), 0)
+	if x, y := leerParB13(t, m, scroll, "contentOffset"); x != 0 || y != 0 {
+		t.Fatalf("offset con contenido<bounds = %v,%v, esperado 0,0", x, y)
+	}
+}
+
+// TestPintarScrollsAnidadosB13 (condición 2): outer→inner→hijo con
+// offsets distintos: la tinta cae en la posición acumulada exacta y
+// nada sale de la intersección de ambos viewports.
+func TestPintarScrollsAnidadosB13(t *testing.T) {
+	const winObj, outerObj, innerObj, labObj = 0x4014, 0x4300, 0x4400, 0x4100
+	j := JerarquiaVistas{
+		Pantalla:       [4]float32{0, 0, 200, 200},
+		Ventana:        winObj,
+		VentanaVisible: true,
+		Vistas: []VistaPlana{
+			{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 200, 200}, Nivel: 0, Subvistas: []uint32{outerObj}},
+			{Objeto: outerObj, Clase: "UIScrollView", Rect: [4]float32{10, 10, 150, 150}, Padre: winObj, Nivel: 1,
+				ContentAncho: 400, ContentAlto: 400, ContentOffsetX: 20, ContentOffsetY: 10, ScrollHabilitado: true,
+				Subvistas: []uint32{innerObj}},
+			{Objeto: innerObj, Clase: "UIScrollView", Rect: [4]float32{30, 30, 100, 100}, Padre: outerObj, Nivel: 2,
+				ContentAncho: 300, ContentAlto: 300, ContentOffsetX: 15, ContentOffsetY: 25, ScrollHabilitado: true,
+				Subvistas: []uint32{labObj}},
+			{Objeto: labObj, Clase: "UILabel", Rect: [4]float32{60, 70, 80, 20}, Padre: innerObj, Nivel: 3, Texto: "Hola"},
+		},
+	}
+	s := &Superficie2D{Pixeles: make([]byte, 200*200*4), Ancho: 200, Alto: 200}
+	PintarJerarquiaEn(s.Pixeles, 200, 200, j)
+
+	// Offset acumulado (35,35): la 'H' de la etiqueta cae en (29,38).
+	if got := s.Pixel(29, 38); got != ColorTexto2D {
+		t.Fatalf("H anidada (29,38) = %v, esperado texto (suma de offsets)", got)
+	}
+	// El inner desplazado sólo por el outer: su fondo en (15,25).
+	if got := s.Pixel(15, 25); got != ColorVista2D("UIScrollView", innerObj) {
+		t.Fatalf("fondo del inner (15,25) = %v, esperado %v", got, ColorVista2D("UIScrollView", innerObj))
+	}
+	// Barrido: ninguna tinta fuera de la interseccion de viewports
+	// (outer (10,10,150,150) ∩ inner efectivo (10,20,100,100)).
+	for y := 0; y < 200; y++ {
+		for x := 0; x < 200; x++ {
+			if s.Pixel(x, y) == ColorTexto2D &&
+				(x < 10 || x >= 110 || y < 20 || y >= 120) {
+				t.Fatalf("tinta fuera de la interseccion en (%d,%d)", x, y)
+			}
+		}
+	}
+	t.Logf("anidados: H(29,38)=%s inner(15,25)=%s", hex102(s.Pixel(29, 38)), hex102(s.Pixel(15, 25)))
+}
+
+// TestScrollEncogerTrasFijarB13 (condición 3, semántica b): encoger el
+// contenido tras fijar un offset NO lo re-clampea (getter y pintado
+// siguen usando el offset almacenado); el siguiente setContentOffset:
+// sí clampea al nuevo máximo.
+func TestScrollEncogerTrasFijarB13(t *testing.T) {
+	m, scroll := montarScrollDispatchB13(t, 100, 40)
+	enviarMensajeHLE(t, m, scroll, "setContentSize:", math.Float32bits(300), math.Float32bits(200), 0)
+	enviarMensajeHLE(t, m, scroll, "setContentOffset:", math.Float32bits(50), math.Float32bits(9999), 0)
+	if x, y := leerParB13(t, m, scroll, "contentOffset"); x != 50 || y != 160 {
+		t.Fatalf("offset previo a encoger = %v,%v, esperado 50,160", x, y)
+	}
+	enviarMensajeHLE(t, m, scroll, "setContentSize:", math.Float32bits(120), math.Float32bits(50), 0)
+	if x, y := leerParB13(t, m, scroll, "contentOffset"); x != 50 || y != 160 {
+		t.Fatalf("tras encoger sin re-clampear = %v,%v, esperado 50,160 (semántica b)", x, y)
+	}
+	// El siguiente set sí clampea al nuevo máximo (20,10).
+	enviarMensajeHLE(t, m, scroll, "setContentOffset:", math.Float32bits(50), math.Float32bits(160), 0)
+	if x, y := leerParB13(t, m, scroll, "contentOffset"); x != 20 || y != 10 {
+		t.Fatalf("tras re-fijar con contenido encogido = %v,%v, esperado 20,10", x, y)
+	}
+
+	// Coherencia con el pintado: con el offset almacenado (50,160) aunque
+	// exceda el máximo, el hijo se desplaza por él entero.
+	const winObj, scrObj, labObj = 0x4014, 0x4300, 0x4100
+	j := JerarquiaVistas{
+		Pantalla:       [4]float32{0, 0, 200, 200},
+		Ventana:        winObj,
+		VentanaVisible: true,
+		Vistas: []VistaPlana{
+			{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 200, 200}, Nivel: 0, Subvistas: []uint32{scrObj}},
+			{Objeto: scrObj, Clase: "UIScrollView", Rect: [4]float32{10, 10, 100, 40}, Padre: winObj, Nivel: 1,
+				ContentAncho: 120, ContentAlto: 50, ContentOffsetX: 50, ContentOffsetY: 160, ScrollHabilitado: true,
+				Subvistas: []uint32{labObj}},
+			{Objeto: labObj, Clase: "UILabel", Rect: [4]float32{60, 170, 80, 20}, Padre: scrObj, Nivel: 2, Texto: "Hola"},
+		},
+	}
+	s := &Superficie2D{Pixeles: make([]byte, 200*200*4), Ancho: 200, Alto: 200}
+	PintarJerarquiaEn(s.Pixeles, 200, 200, j)
+	// Efectiva (10,10): la 'H' en (14,13) dentro del viewport (10,10,100,40).
+	if got := s.Pixel(14, 13); got != ColorTexto2D {
+		t.Fatalf("H con offset excedente (14,13) = %v, esperado texto", got)
+	}
+	t.Logf("encoger: H-desplazada(14,13)=%s", hex102(s.Pixel(14, 13)))
+}

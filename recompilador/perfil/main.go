@@ -1393,23 +1393,81 @@ func main() {
 		}
 	}
 	conteoSVC31, conteoBLX31, pasosSinOp31 := 0, 0, 0
+	decodificados31, decSVC31, decBLX31, residualFuera31, residualInvalida31 := 0, 0, 0, 0, 0
 	primerSVC31, primerBLX31 := -1, -1
 	segCountA31 := map[string]int{"a": 0, "b": 0, "c": 0, "d": 0}
 	segPasosA31 := map[string]int{"a": 0, "b": 0, "c": 0, "d": 0}
 	inicioSeg31 := 0
 	primerBlxSeg31 := -1
+	// A32: los pasos sin op en el mapa se clasifican por DECODIFICACIÓN
+	// REAL del opcode en la palabra de la imagen inicial en ese PC
+	// (Thumb/ARM según el modo del paso; cacheado por PC). Clases:
+	// 0=otro, 1=SVC, 2=BLX-reg, 3=decodificación inválida, 4=fuera de imagen.
+	decARM := &cpu.Decodificador{}
+	decThumb := &cpu.Decodificador{Thumb: true}
+	cacheDec31 := map[recompilador.ClaveBloque]byte{}
+	clasificarDec31 := func(c recompilador.ClaveBloque) byte {
+		if v, ok := cacheDec31[c]; ok {
+			return v
+		}
+		var clase byte
+		dir := c.Dir
+		if uint64(dir)+4 > uint64(len(memInicial)) {
+			clase = 4
+		} else {
+			var ins cpu.Instruccion
+			if c.Thumb {
+				primera := binary.LittleEndian.Uint16(memInicial[dir:])
+				palabra := uint32(primera)
+				if cpu.EsThumb32(primera) {
+					palabra |= uint32(binary.LittleEndian.Uint16(memInicial[dir+2:])) << 16
+				}
+				ins = decThumb.Decodificar(palabra)
+			} else {
+				ins = decARM.Decodificar(binary.LittleEndian.Uint32(memInicial[dir:]))
+			}
+			switch {
+			case !ins.Valida:
+				clase = 3
+			case ins.Operacion == cpu.OperacionSVC:
+				clase = 1
+			case ins.Operacion == cpu.OperacionBLX && ins.Tipo != cpu.OperandoInmediato:
+				clase = 2
+			}
+		}
+		cacheDec31[c] = clase
+		return clase
+	}
 	for i, c := range traza {
 		op, clasificado := opPorPCFull[c]
+		esSVC := clasificado && op == recompilador.IROpSVC
+		esBLX := clasificado && op == recompilador.IROpBlxReg
 		if !clasificado {
 			pasosSinOp31++
+			switch clasificarDec31(c) {
+			case 1:
+				esSVC = true
+				decodificados31++
+				decSVC31++
+			case 2:
+				esBLX = true
+				decodificados31++
+				decBLX31++
+			case 0:
+				decodificados31++
+			case 3:
+				residualInvalida31++
+			case 4:
+				residualFuera31++
+			}
 		}
-		if op == recompilador.IROpSVC {
+		if esSVC {
 			conteoSVC31++
 			if primerSVC31 < 0 {
 				primerSVC31 = i
 			}
 		}
-		if op == recompilador.IROpBlxReg {
+		if esBLX {
 			conteoBLX31++
 			if primerBLX31 < 0 {
 				primerBLX31 = i
@@ -1418,7 +1476,7 @@ func main() {
 				primerBlxSeg31 = i
 			}
 		}
-		if op == recompilador.IROpSVC {
+		if esSVC {
 			clase := "b"
 			if primerBlxSeg31 >= 0 {
 				clase = "a"
@@ -1581,8 +1639,8 @@ func main() {
 		prevGoodObservadoA29, primerDivergenteA29, eqEnPrevGoodA30, pasoExactoA30, pcMixAntesA30, pcPuraAntesA30, palabraMixA30, palabraPuraA30, thumbMixAntesA30, thumbPuraAntesA30, eqRegsA30, eqCpsrA30, eqPcA30, eqThumbA30, eqMemA30, primerByteDiffA30, localizacionA30)
 	fmt.Printf("A31_PRIMERA_APARICION pasoPrimeraSVC=%d pasoPrimerBLXreg=%d claseGlobal=%s conteoSVC=%d conteoBLXreg=%d pasosSinOpEnMapa=%d\n",
 		primerSVC31, primerBLX31, claseGlobal31, conteoSVC31, conteoBLX31, pasosSinOp31)
-	fmt.Printf("A31_SEGMENTOS segmentos=%d claseA=%d claseB=%d claseC=%d claseD=%d pasosA=%d pasosB=%d pasosC=%d pasosD=%d notaD=svcInalcanzableNoMedibleSinRutaHipotetica_d0PorDefinicionDeSegmento\n",
-		totalSegA31, segCountA31["a"], segCountA31["b"], segCountA31["c"], segCountA31["d"], segPasosA31["a"], segPasosA31["b"], segPasosA31["c"], segPasosA31["d"])
+	fmt.Printf("A31_SEGMENTOS segmentos=%d claseA=%d claseB=%d claseC=%d claseD=%d pasosA=%d pasosB=%d pasosC=%d pasosD=%d decodificados=%d decSVC=%d decBLXreg=%d residualFueraImagen=%d residualInvalida=%d sumaClases=%d totalTraza=%d notaD=svcInalcanzableNoMedibleSinRutaHipotetica_d0PorDefinicionDeSegmento\n",
+		totalSegA31, segCountA31["a"], segCountA31["b"], segCountA31["c"], segCountA31["d"], segPasosA31["a"], segPasosA31["b"], segPasosA31["c"], segPasosA31["d"], decodificados31, decSVC31, decBLX31, residualFuera31, residualInvalida31, segPasosA31["a"]+segPasosA31["b"]+segPasosA31["c"]+segPasosA31["d"], len(traza))
 	fmt.Printf("A31_GUARDA_LECTURA pctPasosTrayectoA=%.2f%% sobreTotalDeTraza nota=guardaConjuntoCompletoRechazariaEl100PorCentoComoUnaVentanaSiContieneAmbos_sinImplementarGuardaPorTrayectoNiAfirmarVelocidad\n",
 		pctPasosA31)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")

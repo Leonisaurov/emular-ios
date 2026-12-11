@@ -19085,3 +19085,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A35-crítica/B34/D17-fix en curso; el cdp-check conjunto de V1+V2/D17 se ejecuta al integrar D17.
+
+### 2026-12-11 05:02 — A35 integrada (llegadas verificadas); A36 asignada
+- Objetivo: integrar A35 (llegada del BLX verificada en la traza) con su etiqueta editorial histórica.
+- Hecho: cherry-pick `dec5152`..`1eabe07` → `main` (`053fa2d`..`f2fc3c9`); diff de la cadena = solo `recompilador/perfil/main.go`, `recompilador/DISENO-A1.md`, `docs/agents/A.md`. Resultado integrado: 3516/3516 llegadas verificadas (`traza[paso+1]==destino` en Dir+Thumb, sin tautología por re-derivación), con el caso `0x60DD4` decidido con la traza (llega a su propio PC 2/2 pero el paso allí no es SVC clasificado; sin afirmar automodificación más allá de traza+imagen); la definición vigente de distancia/A34 («ASUMIDA») queda etiquetada como histórica sustituida (criterio grep del crítico). Gate `./recompilador ./cpu` verde en destino. Creada A36 (equivalencia por trayecto: tramos WASM→intérprete cortados en fronteras entre SVC) asignada a A. Nota de proceso: el bloque A36 se insertó duplicado en BACKLOG por un error de script del orquestador; corregido a una sola entrada y verificado por JSON.
+- Comando: `git cherry-pick dec5152 1a736a3 28713f6 1eabe07`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A36/B34/D17-fix en curso; el cdp-check conjunto se ejecuta al integrar D17.

@@ -13,6 +13,22 @@ import (
 // defectuosas mediante sustitución de fragmentos.
 const demoValida = `{"id":"com.nucleo.demo","bundle":"Demo.app","version":"1.0","entry":"0x8000","segments":[{"addr":"0x8000","data":"0102"}],"simbolos":{"s":"0x8000"}}`
 
+// TestDemoJSONClasesB34: el campo opcional «clases» (B34) puebla
+// ObjCClases dirección→nombre; sin el campo queda nil (retrocompatible).
+func TestDemoJSONClasesB34(t *testing.T) {
+	img := cargarTexto(t, `{"id":"com.nucleo.demo","bundle":"Demo.app","version":"1.0","entry":"0x8000","segments":[{"addr":"0x8000","data":"0102"}],"simbolos":{"s":"0x8000"},"clases":{"0x5000":"UIButton","0x5004":"UISlider"}}`)
+	if img.ObjCClases[0x5000] != "UIButton" || img.ObjCClases[0x5004] != "UISlider" {
+		t.Fatalf("ObjCClases = %+v", img.ObjCClases)
+	}
+	sinClases := cargarTexto(t, demoValida)
+	if sinClases.ObjCClases != nil {
+		t.Fatalf("sin campo clases: ObjCClases = %+v, esperado nil", sinClases.ObjCClases)
+	}
+	if _, err := (&Cargador{}).Cargar([]byte(`{"id":"com.nucleo.demo","bundle":"Demo.app","version":"1.0","entry":"0x8000","segments":[{"addr":"0x8000","data":"0102"}],"simbolos":{"s":"0x8000"},"clases":{"xyz":"UIButton"}}`)); err == nil {
+		t.Fatal("clases con dirección no hex no devolvió error")
+	}
+}
+
 func cargarTexto(t *testing.T, texto string) *Imagen {
 	t.Helper()
 	img, err := (&Cargador{}).Cargar([]byte(texto))
@@ -77,7 +93,7 @@ func TestCargarJSONInvalido(t *testing.T) {
 
 func TestCargarCampoFaltante(t *testing.T) {
 	casos := []struct {
-		nombre   string
+		nombre    string
 		documento string
 	}{
 		{"id", strings.Replace(demoValida, `"id":"com.nucleo.demo",`, "", 1)},
@@ -103,9 +119,9 @@ func TestCargarCampoFaltante(t *testing.T) {
 
 func TestCargarHexMalFormado(t *testing.T) {
 	casos := []struct {
-		nombre   string
+		nombre    string
 		documento string
-		campo    string
+		campo     string
 	}{
 		{"entry", strings.Replace(demoValida, `"entry":"0x8000"`, `"entry":"0xzz"`, 1), "entry"},
 		{"addr", strings.Replace(demoValida, `"addr":"0x8000"`, `"addr":"zz"`, 1), "segments[0].addr"},

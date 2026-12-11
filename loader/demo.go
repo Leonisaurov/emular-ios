@@ -36,6 +36,11 @@ type demoJSON struct {
 	Modo     *string        `json:"modo"`
 	Segments []segmentoJSON `json:"segments"`
 	Simbolos *simbolosJSON  `json:"simbolos"`
+	// Clases (B34, opcional): dirección hex -> nombre de clase ObjC
+	// que el Resolver registra en el HLE (HLE.Clases) para que el
+	// código de la demo pueda alocar clases UIKit por _objc_msgSend
+	// (svc #7) sin trampolinas dyld. Ausente en las demos previas.
+	Clases map[string]string `json:"clases"`
 }
 
 type segmentoJSON struct {
@@ -154,7 +159,7 @@ func (c *Cargador) Cargar(datos []byte) (*Imagen, error) {
 	}
 
 	for _, campo := range []struct {
-		valor *string
+		valor  *string
 		nombre string
 	}{
 		{doc.ID, "id"},
@@ -234,10 +239,26 @@ func (c *Cargador) Cargar(datos []byte) (*Imagen, error) {
 		simbolos[nombre] = dir
 	}
 
+	var clasesObjC map[uint32]string
+	if len(doc.Clases) > 0 {
+		clasesObjC = make(map[uint32]string, len(doc.Clases))
+		for textoDir, nombreClase := range doc.Clases {
+			dir, err := parsearDireccion(textoDir, "clases")
+			if err != nil {
+				return nil, err
+			}
+			if nombreClase == "" {
+				return nil, fmt.Errorf("%w: clases[%q]: nombre vacío", ErrJSONInvalido, textoDir)
+			}
+			clasesObjC[dir] = nombreClase
+		}
+	}
+
 	return &Imagen{
-		Entrada:   entrada,
-		Modo:      modo,
-		Segmentos: segmentos,
-		Simbolos:  simbolos,
+		Entrada:    entrada,
+		Modo:       modo,
+		Segmentos:  segmentos,
+		Simbolos:   simbolos,
+		ObjCClases: clasesObjC,
 	}, nil
 }

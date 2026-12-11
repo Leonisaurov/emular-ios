@@ -757,6 +757,13 @@
 
     function instalarIPA(buffer, nombre) {
       if (!motor) { setText("ipa-estado", "motor no listo"); return; }
+      // Segunda carga en la misma sesión: la partida de la app anterior
+      // no cuenta como iniciada para la recién instalada (si no,
+      // entrarEnPartida y el hold-through del pointermove —que exigen
+      // !jugando— no volverían a disparar nunca). Las mismas banderas
+      // que fija entrarEnPartida al entrar.
+      jugando = false;
+      modoPartida = false;
       // Las banderas de partida (reloj HLE, bienvenida vista, VFP doble) se
       // fijan ANTES de cargar el binario: si se aplican después, la app ya
       // arrancó en modo bienvenida y el cuadro se queda en el fondo del menú.

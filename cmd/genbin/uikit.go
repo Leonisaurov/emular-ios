@@ -7,8 +7,7 @@
 // registra en el HLE los nombres de las clases en esas direcciones
 // para que alloc resuelva la clase del receptor. B43: el botón
 // «Pulsa» registra addTarget:action:forControlEvents: con la
-// ventana como target y un IMP ARM real (campo «metodos») que deja
-// una marca observable en la palabra de datos «marca».
+// ventana como target y un IMP ARM real (campo «metodos») que marca vía _NSLog («PULSADO» en Mensajes, visible en el log del motor, no estado UI).
 //
 // Uso: go run ./cmd/genbin (escribe web/demos/uikit.json).
 package main

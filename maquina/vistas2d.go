@@ -260,6 +260,14 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			pintarImagen2D(destino, ancho, alto, rectPx, clipPx, v.Imagen)
 			continue
 		}
+		if v.Clase == "UINavigationBar" {
+			// Título del item centrado (B19); los botones laterales ya
+			// pintan como botones en sus huecos. Sin título: sólo fondo.
+			if v.TituloItem != "" {
+				pintarTexto2D(destino, ancho, alto, rectEffPt, v.TituloItem, true, esc, clipPx, 1)
+			}
+			continue
+		}
 		if v.Clase == "UITextField" {
 			// Campo de texto (B12): una línea siempre. Con texto real
 			// seguro se pintan puntos; vacío se pinta el placeholder

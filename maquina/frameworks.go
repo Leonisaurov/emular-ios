@@ -111,6 +111,9 @@ type EstadoHLE struct {
 	// de memoria emulada (dirección de objeto -> contenido).
 	Imagenes map[uint32]*Imagen2D
 	DatosND  map[uint32][]byte
+	// ItemsNav (B19): UINavigationItem por objeto (título y botones
+	// laterales como botones UIButton del sistema existente).
+	ItemsNav map[uint32]*ItemNav
 	// Sandbox virtual por app (B2): raíz que pone el HOST (nunca la app) y
 	// bundle id de la app cargada. Vacío = sólo memoria (build web).
 	// Layout y reglas de aislamiento en maquina/sandbox.go.
@@ -218,6 +221,36 @@ type TemporizadorApp struct {
 	Siguiente  uint64
 }
 
+// anchoSlotNav es el ancho del hueco lateral de una barra de
+// navegación en este modelo (B19), declarado en el código.
+const anchoSlotNav = 60
+
+// ItemNav es un UINavigationItem modelado (B19): título y botones
+// laterales. Los laterales son botones UIButton del sistema existente
+// (mismo registro target/action que B2/B15), no un sistema paralelo.
+type ItemNav struct {
+	Titulo    string
+	TituloPtr uint32
+	Izquierda uint32 // objeto botón izquierdo (0 = ninguno)
+	Derecha   uint32 // objeto botón derecho (0 = ninguno)
+}
+
+// obtenerItemNav devuelve (creándolo si falta) el item de un objeto.
+func (e *EstadoHLE) obtenerItemNav(objeto uint32) *ItemNav {
+	if e.ItemsNav == nil {
+		e.ItemsNav = make(map[uint32]*ItemNav)
+	}
+	if it, ok := e.ItemsNav[objeto]; ok {
+		return it
+	}
+	it := &ItemNav{}
+	e.ItemsNav[objeto] = it
+	if _, ok := e.Instancias[objeto]; !ok {
+		e.Instancias[objeto] = "UINavigationItem"
+	}
+	return it
+}
+
 // BotonUI es una instancia sintética de UIButton: el HLE le da identidad
 // propia, rectángulo, visibilidad, etiqueta de título y target/action para
 // poder despachar el toque como UIControl (antes los 7 botones del menú eran
@@ -265,16 +298,19 @@ type VistaUI struct {
 	SwitchOn bool `json:"switch_on,omitempty"`
 	// Target/action del switch (B15): se despacha al alternar por
 	// toque, como UIControl en un botón.
-	SwitchTarget uint32   `json:"-"`
-	SwitchAccion string   `json:"switch_accion,omitempty"`
+	SwitchTarget uint32 `json:"-"`
+	SwitchAccion string `json:"switch_accion,omitempty"`
+	// UINavigationBar (B19): objeto UINavigationItem asociado (0 = aún
+	// no creado; se crea perezoso en el getter navigationItem).
+	NavItemObj uint32 `json:"-"`
 	// UIImageView (B18): imagen decodificada asignada con setImage:
 	// (nil = sin imagen: fondo de vista como hasta ahora) y puntero al
 	// objeto UIImage pasado.
-	Imagen     *Imagen2D `json:"-"`
-	ImagenPtr  uint32    `json:"-"`
-	ImagenError string   `json:"imagen_error,omitempty"`
-	Padre        uint32   `json:"padre,omitempty"`
-	Subvistas    []uint32 `json:"subvistas,omitempty"`
+	Imagen      *Imagen2D `json:"-"`
+	ImagenPtr   uint32    `json:"-"`
+	ImagenError string    `json:"imagen_error,omitempty"`
+	Padre       uint32    `json:"padre,omitempty"`
+	Subvistas   []uint32  `json:"subvistas,omitempty"`
 }
 
 // AlertaUI es una UIAlertView sintética: su delegado recibe el clic de botón
@@ -383,6 +419,7 @@ func nuevoEstadoHLE() EstadoHLE {
 		Llamadas:        make(map[string]int),
 		Imagenes:        make(map[uint32]*Imagen2D),
 		DatosND:         make(map[uint32][]byte),
+		ItemsNav:        make(map[uint32]*ItemNav),
 		Botones:         make(map[uint32]*BotonUI),
 		Vistas:          make(map[uint32]*VistaUI),
 		Tags:            make(map[uint32]uint32),

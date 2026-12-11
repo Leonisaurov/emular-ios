@@ -55,6 +55,9 @@ type VistaPlana struct {
 	// SwitchOn de UISwitch (B14): el pintor coloca el thumb a la
 	// izquierda (off) o a la derecha (on) del Rect.
 	SwitchOn bool
+	// TituloItem de UINavigationBar (B19): título del navigationItem
+	// asociado, centrado por el pintor; "" = barra sin título.
+	TituloItem string
 	// Imagen de UIImageView (B18): nil = sin imagen (fondo de vista).
 	Imagen *Imagen2D
 	// Titulo es el título de un UIButton (`setTitle:forState:` ya
@@ -114,6 +117,11 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 			vp.ScrollHabilitado = v.ScrollHabilitado
 			vp.SwitchOn = v.SwitchOn
 			vp.Imagen = v.Imagen
+			if v.Clase == "UINavigationBar" && v.NavItemObj != 0 {
+				if it, ok := e.ItemsNav[v.NavItemObj]; ok {
+					vp.TituloItem = it.Titulo
+				}
+			}
 			vp.Padre = v.Padre
 			vp.Subvistas = append(vp.Subvistas, v.Subvistas...)
 		}

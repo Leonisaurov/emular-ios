@@ -943,6 +943,101 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else {
 				m.Registros.R[0] = 1
 			}
+		case "navigationItem":
+			// UINavigationBar (B19): item perezoso único por barra.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			if vista.NavItemObj == 0 {
+				objeto := m.HLE.SiguienteObj
+				m.HLE.SiguienteObj += 0x10
+				m.HLE.Instancias[objeto] = "UINavigationItem"
+				m.HLE.obtenerItemNav(objeto)
+				vista.NavItemObj = objeto
+			}
+			m.Registros.R[0] = vista.NavItemObj
+		case "setNavigationItem:":
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.NavItemObj = m.Registros.R[2]
+			if m.Registros.R[2] != 0 {
+				m.HLE.obtenerItemNav(m.Registros.R[2])
+			}
+			m.Registros.R[0] = receptor
+		case "setTitle:":
+			// UINavigationItem (B19): título del item (otros receptores
+			// sin item registrado quedan en el default de la cola).
+			if item, ok := m.HLE.ItemsNav[receptor]; ok {
+				item.TituloPtr = m.Registros.R[2]
+				if texto, ok := m.hleTextoNSString(m.Registros.R[2]); ok {
+					item.Titulo = texto
+				} else {
+					item.Titulo = m.leerCadena(m.Registros.R[2])
+				}
+				m.Registros.R[0] = receptor
+			} else {
+				m.Registros.R[0] = receptor
+			}
+		case "title":
+			if item, ok := m.HLE.ItemsNav[receptor]; ok {
+				m.Registros.R[0] = item.TituloPtr
+			} else {
+				m.Registros.R[0] = 0
+			}
+		case "setLeftBarButtonItem:", "setRightBarButtonItem:":
+			// Laterales (B19): botones UIButton del sistema existente.
+			// Al asignarlos ocupan su hueco (anchoSlotNav) en el rect de
+			// la barra asociada y cuelgan de ella en la jerarquía; el
+			// hueco se fija en este momento (mover la barra después no
+			// reubica los huecos: limitación declarada).
+			item, ok := m.HLE.ItemsNav[receptor]
+			if !ok {
+				m.Registros.R[0] = receptor
+				break
+			}
+			esIzquierdo := selector == "setLeftBarButtonItem:"
+			nuevo := m.Registros.R[2]
+			if esIzquierdo {
+				item.Izquierda = nuevo
+			} else {
+				item.Derecha = nuevo
+			}
+			if nuevo != 0 {
+				if boton, existe := m.HLE.Botones[nuevo]; existe {
+					for _, bv := range m.HLE.Vistas {
+						if bv.NavItemObj != receptor {
+							continue
+						}
+						slotX := bv.Rect[0]
+						if !esIzquierdo {
+							slotX = bv.Rect[0] + bv.Rect[2] - anchoSlotNav
+						}
+						boton.X, boton.Y = slotX, bv.Rect[1]
+						boton.Ancho, boton.Alto = anchoSlotNav, bv.Rect[3]
+						bb := m.HLE.obtenerVista(nuevo, "UIButton")
+						bb.Rect = [4]float32{slotX, bv.Rect[1], anchoSlotNav, bv.Rect[3]}
+						if bb.Padre != 0 && bb.Padre != bv.Objeto {
+							if vieja, ok2 := m.HLE.Vistas[bb.Padre]; ok2 {
+								vieja.Subvistas = quitarDeSubvistas(vieja.Subvistas, nuevo)
+							}
+						}
+						bb.Padre = bv.Objeto
+						bv.Subvistas = quitarDeSubvistas(bv.Subvistas, nuevo)
+						bv.Subvistas = append(bv.Subvistas, nuevo)
+						break
+					}
+				} else {
+					m.Diag.Evento("hle", fmt.Sprintf("UINavigationItem %s: objeto 0x%X no es un boton modelado", selector, nuevo))
+				}
+			}
+			m.Registros.R[0] = receptor
+		case "leftBarButtonItem", "rightBarButtonItem":
+			if item, ok := m.HLE.ItemsNav[receptor]; ok {
+				if selector == "leftBarButtonItem" {
+					m.Registros.R[0] = item.Izquierda
+				} else {
+					m.Registros.R[0] = item.Derecha
+				}
+			} else {
+				m.Registros.R[0] = 0
+			}
 		case "setContentSize:":
 			// UIScrollView (B13): CGSize en r2/r3 (ancho, alto) en puntos.
 			// Semántica al encoger DECIDIDA (condición B13): el clamp se

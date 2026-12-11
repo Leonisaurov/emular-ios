@@ -1802,3 +1802,36 @@
     ok  	nucleo/maquina	0.995s
     ok  	nucleo/loader	0.002s
     ```
+
+- Condiciones C3 del crítico B24 (commit `c3f5763`, solo tests: ningún caso destapó divergencia y no hubo cambio de producción):
+
+  - 1) Precedencia modal>top>base fijada por píxeles
+    (`TestModalSobreNavTopB24`): con VC2 de top y modal parcial
+    encima, el solape pinta la modal (su fondo y el de su etiqueta,
+    con glifos), fuera de su rect se ve el top y tras dismiss el
+    top vuelve en las tres zonas asertadas.
+  - 2) Legacy sin VistaUI bajo el top (`TestNavLegacySinVistaB24`):
+    botón solo `BotonUI` en un punto que el top VC2 (pantalla
+    completa) cubre y la raíz VC1 parcial no: sin push despacha
+    (0x7020), con el top encima no (0x7100, llega a la vista) y
+    tras pop vuelve a despachar (0x7020). Limitación vigente
+    declarada: sin VistaUI no hay capa conocible, así que si el
+    top revelado también cubriera el punto, el legacy seguiría
+    bloqueado (simétrico a la limitación de B23-condiciones).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestModalSobreNavTopB24|TestNavLegacySinVistaB24' -v ./maquina/
+    === RUN   TestModalSobreNavTopB24
+        nav_b24_test.go:281: modal-sobre-top: solape(250,230)=#6D409BFF etiqueta(81,81)=#2ACE05FF fuera(300,470)=#7BCE1FFF
+        nav_b24_test.go:310: modal-sobre-top-restaurado: solape(250,230)=#7BCE1FFF etiqueta(81,81)=#7BCE1FFF
+    --- PASS: TestModalSobreNavTopB24 (0.08s)
+    === RUN   TestNavLegacySinVistaB24
+        nav_b24_test.go:368: nav-legacy: bloqueado=0x7100 restaurado=0x7020
+    --- PASS: TestNavLegacySinVistaB24 (0.01s)
+    PASS
+    ok  	nucleo/maquina	0.090s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.786s
+    ok  	nucleo/loader	0.002s
+    ```

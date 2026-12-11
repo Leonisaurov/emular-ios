@@ -2106,6 +2106,8 @@ func main() {
 	// su clave sustituida. Fuera del predicado compilable se cuenta
 	// aparte (el instrumento sí los separa).
 	noEmisibles38 := map[recompilador.ClaveBloque]bool{}
+	fueraDePredicadoSet38 := map[recompilador.ClaveBloque]bool{}
+	singletonEmisibles38 := []recompilador.ClaveBloque{}
 	gruposCausa38 := map[string]int{}
 	compilables38, emisibles38, fueraDePredicado38 := 0, 0, 0
 	for _, clave := range clavesOrdenadas {
@@ -2115,6 +2117,7 @@ func main() {
 		}
 		if !bloqueCompilable(blk) {
 			fueraDePredicado38++
+			fueraDePredicadoSet38[clave] = true
 			continue
 		}
 		compilables38++
@@ -2122,6 +2125,7 @@ func main() {
 		_, errO := recompilador.EmitirWASMConPaginas(singleton38, clave, 1)
 		if errO == nil || strings.Contains(errO.Error(), "no descubierto") {
 			emisibles38++
+			singletonEmisibles38 = append(singletonEmisibles38, clave)
 		} else {
 			noEmisibles38[clave] = true
 			gruposCausa38[strings.ReplaceAll(errO.Error(), clave.String(), "BLOQUE")]++
@@ -2165,6 +2169,83 @@ func main() {
 	partesGrupos38 := []string{}
 	for _, grupo := range gruposClaves38 {
 		partesGrupos38 = append(partesGrupos38, fmt.Sprintf("%dx[%s]", gruposCausa38[grupo], grupo))
+	}
+	// Cierres limpios (A40): para cada bloque singleton-emisible de A39,
+	// cierre transitivo de sucesores con la misma noción que el modelo
+	// acumulativo de A38 (BFS desde la semilla, solo sucesores presentes
+	// en el mapa). Definición declarada: el cierre INCLUYE el propio
+	// bloque; se expande por Sucesores mientras el nodo esté en el mapa;
+	// un conjunto de visitados garantiza la terminación sobre el mapa
+	// finito (los ciclos se absorben en visitados, no se asume nada más:
+	// «reencuentro» = arista examinada hacia un nodo ya visitado). Los
+	// sucesores fuera del mapa no se expanden (como en A38) y se cuentan.
+	// Limpio = ningún miembro de los 103 no emisibles de A39 en el cierre;
+	// contaminado = al menos uno. Se cuenta además, aparte, cuántos
+	// cierres contienen algún bloque fuera del predicado compilable.
+	pasosPorBloque40 := map[recompilador.ClaveBloque]int{}
+	for _, c := range traza {
+		if blk := bloquePorPC[c]; blk != nil {
+			pasosPorBloque40[blk.Clave]++
+		}
+	}
+	limpios40, contaminados40 := 0, 0
+	limpiosSinFuera40 := 0
+	pasosLimpios40, pasosContaminados40 := 0, 0
+	pasosLimpiosSinFuera40 := 0
+	cierresConReencuentro40 := 0
+	cierresConSucesorFuera40 := 0
+	cierresConFueraPredicado40 := 0
+	sucesoresFueraDistintos40 := map[recompilador.ClaveBloque]bool{}
+	for _, clave := range singletonEmisibles38 {
+		visitados40 := map[recompilador.ClaveBloque]bool{clave: true}
+		cola40 := []recompilador.ClaveBloque{clave}
+		contaminado40 := false
+		reencuentro40 := false
+		conSucesorFuera40 := false
+		conFueraPredicado40 := false
+		for len(cola40) > 0 {
+			c40 := cola40[0]
+			cola40 = cola40[1:]
+			if noEmisibles38[c40] {
+				contaminado40 = true
+			}
+			if fueraDePredicadoSet38[c40] {
+				conFueraPredicado40 = true
+			}
+			for _, suc := range bloques[c40].Sucesores {
+				if bloques[suc] == nil {
+					conSucesorFuera40 = true
+					sucesoresFueraDistintos40[suc] = true
+					continue
+				}
+				if visitados40[suc] {
+					reencuentro40 = true
+					continue
+				}
+				visitados40[suc] = true
+				cola40 = append(cola40, suc)
+			}
+		}
+		if contaminado40 {
+			contaminados40++
+			pasosContaminados40 += pasosPorBloque40[clave]
+		} else {
+			limpios40++
+			pasosLimpios40 += pasosPorBloque40[clave]
+			if !conFueraPredicado40 {
+				limpiosSinFuera40++
+				pasosLimpiosSinFuera40 += pasosPorBloque40[clave]
+			}
+		}
+		if reencuentro40 {
+			cierresConReencuentro40++
+		}
+		if conSucesorFuera40 {
+			cierresConSucesorFuera40++
+		}
+		if conFueraPredicado40 {
+			cierresConFueraPredicado40++
+		}
 	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
@@ -2424,5 +2505,7 @@ func main() {
 		primerErrorPaso38, culpableStr38, primerErrorEntrada38, ofensorPc38, ofensorOp38, reglaOfensor38, primerErrorTexto38)
 	fmt.Printf("A39_CENSO compilables=%d emisibles=%d noEmisibles=%d fueraDePredicado=%d pasosEnNoEmisibles=%d blxEnNoEmisibles=%d svcEnNoEmisibles=%d grupos=[%s] nota=oraculoSingletonEmitirWASMConPaginas1_suExitoEsEmisibleEnConjuntoCerrado\n",
 		compilables38, emisibles38, len(noEmisibles38), fueraDePredicado38, pasosNoEmisibles38, blxEnNoEmisibles38, svcEnNoEmisibles38, strings.Join(partesGrupos38, ";"))
+	fmt.Printf("A40_CIERRES singletonEmisibles=%d limpios=%d contaminados=%d suma=%d pasosLimpios=%d pasosContaminados=%d pasosSingletonEmisibles=%d limpiosSinFueraDePredicado=%d pasosLimpiosSinFueraDePredicado=%d cierresConFueraDePredicado=%d cierresConReencuentro=%d cierresConSucesorFueraDelMapa=%d sucesoresFueraDelMapaDistintos=%d nota=cierreIncluyePropioBFSConVisitados_siempreTerminaEnMapaFinito_reencuentroAristaAVisitado_sucesorFueraNoExpandidoComoA38\n",
+		len(singletonEmisibles38), limpios40, contaminados40, limpios40+contaminados40, pasosLimpios40, pasosContaminados40, pasosLimpios40+pasosContaminados40, limpiosSinFuera40, pasosLimpiosSinFuera40, cierresConFueraPredicado40, cierresConReencuentro40, cierresConSucesorFuera40, len(sucesoresFueraDistintos40))
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

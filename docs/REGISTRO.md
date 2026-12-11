@@ -18779,3 +18779,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A19/B12/C14-pendiente en curso; dosis larga50 del orquestador corriendo en segundo plano (sin tocar el 9222 hasta que termine).
+
+### 2026-12-11 02:27 — B13 integrada (UIScrollView); B14 asignada
+- Objetivo: integrar B13 (UIScrollView) tras sus condiciones de clamp/anidado/encoger.
+- Hecho: cherry-pick `5428436`..`b8bff8c` → `main` (`c2dee25`..`680f9a1`), incluidas las condiciones: contenido<bounds clampea a (0,0), dos scrolls anidados con offset acumulado e intersección de viewports asertados, y semántica de encoger declarada (solo clampea al fijar offset; fijado por test). Gate `./maquina ./loader` verde en destino y WASM reconstruido; el `cdp-web-check` de cierre queda diferido hasta que termine la dosis larga50 en curso (no se toca el 9222). Creada B14 (UISwitch básico) asignada a B.
+- Comando: `git cherry-pick 5428436 ba1a392 36e2ac1 3189bb3 b8bff8c`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A21/B14 en curso; dosis larga50 del orquestador corriendo en segundo plano.

@@ -829,7 +829,7 @@
       "prioridad": 4,
       "dependencias": ["B12-UITEXTFIELD"],
       "criterios_aceptacion": ["despacho real setContentSize:/setContentOffset: con clamp verificado por test", "pintado: hijo parcialmente fuera del viewport se recorta por píxel y el offset desplaza (volcado literal)", "sin regresión B1-B12 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
       "commit_base": "da19a0a",
@@ -848,6 +848,19 @@
       "commit_base": "da19a0a",
       "evidencia": "A20: emisor completo salvo VFP/BLX-reg; conexión con cotas y rechazo BLX+SVC fijados (A17); velocidad nunca medida en condiciones equivalentes",
       "proxima_accion": "A/B misma-ventana intérprete vs conexión IR con equivalencia de estado"
+    },
+    {
+      "id": "B14-UISWITCH",
+      "objetivo": "Modelo UISwitch básico en el HLE (on, setOn:animated: con la animación ignorada declarada, onTintColor aplazado si no hay color real en el modelo) con pintado on/off verificable en píxeles (thumb a izquierda/derecha) y tests de despacho",
+      "prioridad": 4,
+      "dependencias": ["B13-UISCROLLVIEW"],
+      "criterios_aceptacion": ["despacho setOn:/isOn y gesto básico modelado con tests vía _objc_msgSend", "pintado on/off distinguible en píxeles exactos (thumb en extremos opuestos)", "sin regresión B1-B13 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B13: UIScrollView integrado; UISwitch no modelado (hueco de catálogo de controles H2)",
+      "proxima_accion": "Modelar UISwitch (on/setOn:) y pintar on/off con tests"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

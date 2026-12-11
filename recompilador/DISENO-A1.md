@@ -508,7 +508,9 @@ la misma ventana: caliente puro 54,1/52,5 µs, guarda aparte
 395,4/394,7 µs, frío 86,9/86,4 ms. Equivalencia WASM↔IR verificada en
 la frontera SVC (registros/CPSR/PC-dir/thumb/memoria fuera del marco
 [0,76) por solape del ABI, estado=1/id=-2): `true` en todo. Bug real
-cazado por esta re-medición y corregido con test cayendo antes/después:
+cazado por esta re-medición y corregido con test cayendo antes/después
+(en `emisor.go`; el mismo defecto vivo del legado `wasm.go` se corrigió
+en la condición posterior, abajo):
 el antiguo `opI32Not=0x67` es `i32.clz` (WASM no tiene `i32.not`), así
 que BIC/MVN emitían `clz` en vez de negar —`bic sp,sp,#7` dejaba sp=0 y
 el push Thumb paraba fuera de rango—; ahora emiten `xor` con −1
@@ -517,3 +519,22 @@ prohibido extrapolar a los 10M, sin ventaja afirmada (con instanciación
 incluida, la ruta WASM por ventana es más cara que el caliente IR-Go;
 sin ella, la ejecución Node de 27 pasos no es extrapolable). Nada
 enchufado al motor.
+
+**Condiciones del crítico A24 (confirmado):** (1) El mismo defecto
+`opI32Not=0x67` estaba vivo en el emisor legado `wasm.go` (BIC/MVN),
+que sí usa el producto vía `CompilarA32/Thumb` (`cmd/engine`): corregido
+en general sustituyendo la supuesta NOT por `xor` con −1 (`negarWasm`,
+sin cambiar la estructura pública) y retirada la constante. Test
+`TestCompilarLegadoBicMvnNode`: compila vía `CompilarA32`, ejecuta en
+Node (entrar/run/salir por el marco) y compara contra el intérprete
+(`bic r0,r1,#0x10` = 0xE0, `mvn` = ~r1; sin el fix daría clz), además de
+fijar las secuencias emitidas y la ausencia del patrón `clz,and`.
+Limitación declarada: el subconjunto legado solo tiene globales
+r0..r7, así que el caso literal `bic sp,sp,#7` no es compilable ahí
+(se fija su rechazo «fuera del subconjunto»); el patrón discriminante
+equivalente se ejecuta en registros bajos. Este cambio toca el binario
+del engine; su re-verificación engine/web queda para el orquestador
+(usa CDP, fuera de esta tarea). (2) En el perfil, `equivalenciaWasm`
+pasa a exigir también `estado==1 && id==-2` (antes se imprimían sin
+gatear el booleano); la corrida de verificación sigue dando `true` con
+1/−2.

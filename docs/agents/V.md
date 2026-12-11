@@ -788,3 +788,52 @@ Verificación V12 (literal): `node --check web/demos.js` y
 clave `"UIKit 7": "uikit7"` y de la opción `value="uikit7"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V13 — Registro de la octava demo UIKit de B46 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B45/B46: tap gesture, demo uikit8 y tests);
+nada de V1–V12 se perdió al hacer `git reset --hard main` (punta tras
+la integración B46), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V12 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit8"`, nombre visible «UIKit 8»,
+  `bundle "demo.nucleo.uikit8"`, `archivo "demos/uikit8.json"`, `tipo
+  demo`, icono del sistema existente (`app__icon--galeria` reutilizada,
+  SVG propio de gesto tap sin CSS nuevo), `categoria "Sistema"` (la
+  misma que las demos UIKit anteriores), `arquitectura "ARMv7"`,
+  `descripcion "gesto tap UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 22`, siguiente al de «UIKit 7»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  `UITapGestureRecognizer` adjunto con tap limpio reconocido (estado 3
+  leído en el callback) y arrastre a +35 sin dispatch
+  (`TestDemoUIKit8B46`, `docs/agents/B.md:3399-3404`); ruta HTTP 200
+  (1421 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 8": "uikit8"` en `DEMOS_POR_APP`, junto a
+  «UIKit 7» (nunca por bundle).
+- `web/index.html`: `<option value="uikit8">UIKit 8 · gesto tap</option>`
+  en `#demo-select`, tras la de UIKit 7.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node):
+antes home 21 / dock 4 / total 27; después **home 22 / dock 4 /
+total 28**. El dock (HUD/Bloc/Tono/Terminal) no se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v13.mjs`): click en
+`.app[data-app="UIKit 8"]` → Ejecutar (un lote; la demo termina en 77
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit8`, eventos `UITapGestureRecognizer alloc` /
+`initWithTarget:action:` / `addGestureRecognizer:` reales,
+`errores=[]`. Captura `~/Develop/.tmp/v13-uikit8.png`: la vista objetivo
+del tap visible en el teléfono. El gate conjunto en destino (8766,
+`cdp-check` + click «UIKit 8») lo ejecuta el orquestador al integrar.
+
+Verificación V13 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit8.json` → `200 1421`;
+`curl …/demos.js` → `200 28155` (8772 de este worktree); grep de la
+clave `"UIKit 8": "uikit8"` y de la opción `value="uikit8"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

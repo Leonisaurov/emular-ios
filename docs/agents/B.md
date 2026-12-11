@@ -3127,6 +3127,15 @@
     ok  	nucleo/loader  0.002s
     ```
 
+- Condición menor del crítico B43 (commit `739a74b`, solo
+  comentario): la cabecera de `cmd/genbin/uikit.go` decía que el IMP
+  dejaba marca en la «palabra de datos «marca»»; el mecanismo real
+  es vía `_NSLog` («PULSADO» en Mensajes, visible en el log del
+  motor, no estado UI). Comentario corregido sin tocar código del
+  generador ni regenerar: `sha256sum web/demos/uikit.json` idéntico
+  antes/después (`8d8fcdfe…29e5`), grep de la frase nueva en
+  `uikit.go:10` y gate en verde.
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -2007,3 +2007,57 @@
     ok  	nucleo/maquina	0.706s
     ok  	nucleo/loader	0.072s
     ```
+
+- Entrega B27 (2026-12-11, misma rama, sin push; commits `0e61b5e`
+  gesto pan, `872a3fe` tests —este handoff va en el siguiente):
+
+  - Gesto pan sobre el UIScrollView de B13, en los tres caminos por
+    los que llegan fases (directo, cola del run loop vía
+    `enviarToqueSelector` e idle en `despacharToquesUIKit`).
+    CONVENCIÓN DE SIGNO declarada (la de UIKit):
+    `offset = offsetAlEmpezar − traslación` — arrastrar hacia arriba
+    (dy<0) SUBE el contenido y offsetY aumenta; hacia la izquierda
+    (dx<0) offsetX aumenta. El clamp de B13
+    `[0, max(0, contenido−bounds)]` se aplica por eje en CADA paso
+    (moved y ended). Un eje sin contenido desplazable conserva su
+    offset tal cual.
+  - Candidato: scroll habilitado con contenido>bounds en algún eje,
+    punto en su rect efectivo y alcanzable (`botonAlcanzable`: se
+    respetan oculto/ventana/modal/nav). `began` lo captura y las
+    fases `moved`/`ended` con desplazamiento las consume el gesto
+    (no llegan a la vista ni a los despachadores de tap), declarado.
+    Un `ended` SIN desplazamiento es un tap y sigue el camino normal
+    con su precedencia intacta (Boton>TabBar>Tabla>Coleccion>Switch).
+    `scrollEnabled=false` o contenido ≤ bounds: no hay candidato, el
+    arrastre no cambia el offset y las fases caen a la vista como
+    hasta ahora (declarado y fijado por test). Un solo toque modelado
+    (estado en `Maquina.pan*`); un nuevo `began` reinicia el ancla.
+  - Pintado/hit-test posteriores siguen la posición desplazada por
+    el offset almacenado (B13/B16), fijado por píxeles y por PC.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestScrollPan' -v ./maquina/
+    === RUN   TestScrollPanDesplazamientoB27
+        scroll_pan_b27_test.go:87: pan-arriba: offsetY=50
+        scroll_pan_b27_test.go:108: pan-direcciones: arriba=50 abajo=0 izquierda=50
+    --- PASS: TestScrollPanDesplazamientoB27 (0.00s)
+    === RUN   TestScrollPanClampB27
+        scroll_pan_b27_test.go:133: pan-clamp: maxY=160 minY=0 maxX=80
+    --- PASS: TestScrollPanClampB27 (0.00s)
+    === RUN   TestScrollPanTapB27
+        scroll_pan_b27_test.go:163: pan-tap: botón=0x7000 vacío=0x7100 offset intacto
+    --- PASS: TestScrollPanTapB27 (0.00s)
+    === RUN   TestScrollPanInerteB27
+        scroll_pan_b27_test.go:194: pan-inerte: deshabilitado y sin-contenido sin cambio de offset
+    --- PASS: TestScrollPanInerteB27 (0.00s)
+    === RUN   TestScrollPanPintadoEHitTestB27
+        scroll_pan_b27_test.go:214: pan-pintado: nuevo(22,52)=#16A1B4FF viejo(22,102)=#C7D140FF
+        scroll_pan_b27_test.go:236: pan-hit: desplazado=0x7000 viejo=0x7100
+    --- PASS: TestScrollPanPintadoEHitTestB27 (0.01s)
+    PASS
+    ok  	nucleo/maquina	0.092s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	1.102s
+    ok  	nucleo/loader	0.005s
+    ```

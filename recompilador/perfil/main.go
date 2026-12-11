@@ -15,6 +15,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -163,11 +164,14 @@ func bloqueCompilable(b *recompilador.Bloque) bool {
 // scriptNodeA24 mide EN NODE, con cronómetros separados dentro del
 // proceso: instanciación (solo WebAssembly.instantiate) y ejecución
 // (solo run()); la carga de imagen/marco entre ambas queda fuera de los
-// dos cronómetros. Devuelve medianas en µs, marco final y la memoria
-// lineal final en un fichero binario aparte.
+// dos cronómetros. Devuelve medianas en µs, marco final y el SHA-256 de
+// la memoria lineal final fuera del marco [76,tamano) —sin escribirla a
+// disco, para no duplicar la huella temporal de la imagen guest—.
 const scriptNodeA24 = `
 const fs = require('fs');
-const [wasmPath, framePath, imgPath, outPath, itersStr] = process.argv.slice(2);
+const crypto = require('crypto');
+const [wasmPath, framePath, imgPath, tamanoStr, itersStr] = process.argv.slice(2);
+const tamano = parseInt(tamanoStr, 10);
 const iters = parseInt(itersStr || '21', 10);
 const frame = JSON.parse(fs.readFileSync(framePath, 'utf8'));
 const bytes = fs.readFileSync(wasmPath);
@@ -192,74 +196,78 @@ function mediana(a) { const s = [...a].sort((x, y) => x - y); return s[Math.floo
   }
   const regs = [];
   for (let i = 0; i < 16; i++) regs.push(dvUltimo.getUint32(i * 4, true));
-  fs.writeFileSync(outPath, Buffer.from(ultimo.exports.memory.buffer));
+  const memHash = crypto.createHash('sha256')
+    .update(Buffer.from(ultimo.exports.memory.buffer, 76, tamano - 76)).digest('hex');
   console.log(JSON.stringify({
     regs, cpsr: dvUltimo.getUint32(64, true),
     estado: dvUltimo.getUint32(68, true), id: dvUltimo.getInt32(72, true),
-    instUs: mediana(inst), runUs: mediana(runs),
+    instUs: mediana(inst), runUs: mediana(runs), memHash,
   }));
 })().catch((e) => { console.error(String(e)); process.exit(1); });
 `
 
 type salidaWASMNodeA24 struct {
-	Regs   []uint32 `json:"regs"`
-	CPSR   uint32   `json:"cpsr"`
-	Estado uint32   `json:"estado"`
-	Id     int32    `json:"id"`
-	InstUs float64  `json:"instUs"`
-	RunUs  float64  `json:"runUs"`
+	Regs    []uint32 `json:"regs"`
+	CPSR    uint32   `json:"cpsr"`
+	Estado  uint32   `json:"estado"`
+	Id      int32    `json:"id"`
+	InstUs  float64  `json:"instUs"`
+	RunUs   float64  `json:"runUs"`
+	MemHash string   `json:"memHash"`
 }
 
 // medirWASMNodeA24 instancia y ejecuta el módulo en Node sobre la imagen
-// guest inicial (memoria lineal multipágina) y devuelve marco final,
-// memoria final y las medianas con cronómetro propio por fase.
-func medirWASMNodeA24(modulo []byte, inicial core.Registros, imagen []byte, iteraciones int) (salidaWASMNodeA24, []byte, error) {
+// guest inicial (memoria lineal multipágina) y devuelve marco final, el
+// SHA-256 de la memoria final fuera del marco y las medianas con
+// cronómetro propio por fase.
+func medirWASMNodeA24(modulo []byte, inicial core.Registros, imagen []byte, iteraciones int) (salidaWASMNodeA24, [32]byte, error) {
 	var salida salidaWASMNodeA24
+	var hash [32]byte
 	if _, err := exec.LookPath("node"); err != nil {
-		return salida, nil, fmt.Errorf("node no disponible: %v", err)
+		return salida, hash, fmt.Errorf("node no disponible: %v", err)
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return salida, nil, fmt.Errorf("home del usuario: %v", err)
+		return salida, hash, fmt.Errorf("home del usuario: %v", err)
 	}
 	dir := filepath.Join(home, "Develop", ".tmp", fmt.Sprintf("perfil-wasm-a24-%d", os.Getpid()))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return salida, nil, err
+		return salida, hash, err
 	}
 	defer os.RemoveAll(dir)
 	rutaWasm := filepath.Join(dir, "mod.wasm")
 	rutaMarco := filepath.Join(dir, "marco.json")
 	rutaImg := filepath.Join(dir, "imagen.bin")
 	rutaScript := filepath.Join(dir, "correr.js")
-	rutaOut := filepath.Join(dir, "memoria.bin")
 	for ruta, datos := range map[string][]byte{
 		rutaWasm:   modulo,
 		rutaImg:    imagen,
 		rutaScript: []byte(scriptNodeA24),
 	} {
 		if err := os.WriteFile(ruta, datos, 0o644); err != nil {
-			return salida, nil, err
+			return salida, hash, err
 		}
 	}
 	datosMarco, _ := json.Marshal(map[string]any{"regs": inicial.R, "cpsr": inicial.CPSR})
 	if err := os.WriteFile(rutaMarco, datosMarco, 0o644); err != nil {
-		return salida, nil, err
+		return salida, hash, err
 	}
-	salidaCmd, err := exec.Command("node", rutaScript, rutaWasm, rutaMarco, rutaImg, rutaOut, strconv.Itoa(iteraciones)).Output()
+	salidaCmd, err := exec.Command("node", rutaScript, rutaWasm, rutaMarco, rutaImg, strconv.Itoa(len(imagen)), strconv.Itoa(iteraciones)).Output()
 	if err != nil {
 		if ee, ok := err.(*exec.ExitError); ok {
-			return salida, nil, fmt.Errorf("node: %v stderr=%s", err, ee.Stderr)
+			return salida, hash, fmt.Errorf("node: %v stderr=%s", err, ee.Stderr)
 		}
-		return salida, nil, err
+		return salida, hash, err
 	}
 	if err := json.Unmarshal(bytes.TrimSpace(salidaCmd), &salida); err != nil {
-		return salida, nil, fmt.Errorf("JSON de node inválido (%q): %v", salidaCmd, err)
+		return salida, hash, fmt.Errorf("JSON de node inválido (%q): %v", salidaCmd, err)
 	}
-	memOut, err := os.ReadFile(rutaOut)
-	if err != nil {
-		return salida, nil, err
+	rawHash, err := hex.DecodeString(salida.MemHash)
+	if err != nil || len(rawHash) != 32 {
+		return salida, hash, fmt.Errorf("memHash inválido (%q): %v", salida.MemHash, err)
 	}
-	return salida, memOut, nil
+	copy(hash[:], rawHash)
+	return salida, hash, nil
 }
 
 // pasoMaquinaExacto ejecuta UN paso de instrucción con el mismo patrón
@@ -862,12 +870,12 @@ func main() {
 	equivalenciaWasm := false
 	// Marco WASM de esta medición, reutilizado por el traspaso A27.
 	var wasmSalida salidaWASMNodeA24
-	var wasmMemOut []byte
+	var wasmHash [32]byte
 	if errEmision != nil {
 		errEmisionStr = errEmision.Error()
 	} else if exitosEmision > 0 {
 		var errNode error
-		wasmSalida, wasmMemOut, errNode = medirWASMNodeA24(moduloWasm, regsIniciales, memInicial, iteracionesNodeA24)
+		wasmSalida, wasmHash, errNode = medirWASMNodeA24(moduloWasm, regsIniciales, memInicial, iteracionesNodeA24)
 		if errNode != nil {
 			instanciacionStr = fmt.Sprintf("error(%v)", errNode)
 			ejecucionWasmStr = instanciacionStr
@@ -898,10 +906,9 @@ func main() {
 					}
 				}
 			}
-			if uint32(len(wasmMemOut)) >= tamano {
-				// Fuera del marco ABI [0,76): solape declarado del marco.
-				eqWasmMem = bytes.Equal(wasmMemOut[76:tamano], memHot.Rango(0, tamano)[76:])
-			}
+			// Fuera del marco ABI [0,76): solape declarado del marco,
+			// comparado por SHA-256 de ese rango en ambas memorias.
+			eqWasmMem = wasmHash == sha256.Sum256(memHot.Rango(0, tamano)[76:])
 			// Condición del crítico A24: estado/id también gatean el
 			// booleano (antes se imprimían 1/-2 sin exigirlos).
 			equivalenciaWasm = eqWasmRegs && eqWasmCPSR && eqWasmPCDir && eqWasmThumb && eqWasmMem && wasmEstado == 1 && wasmId == -2
@@ -1041,7 +1048,7 @@ func main() {
 	}
 	hechosPuraFina := 0
 	localizacionWasm := "sinDivergencia"
-	if len(wasmSalida.Regs) == 16 && uint32(len(wasmMemOut)) >= tamano {
+	if len(wasmSalida.Regs) == 16 && wasmHash != [32]byte{} {
 		mWasm := nuevaMaquina()
 		mWasmMixto = mWasm
 		inicioDriveWasm := time.Now()
@@ -1063,7 +1070,7 @@ func main() {
 				}
 			}
 		}
-		eqTraspasoWasmMem = bytes.Equal(wasmMemOut[76:tamano], mWasm.Memoria.Rango(0, tamano)[76:])
+		eqTraspasoWasmMem = wasmHash == sha256.Sum256(mWasm.Memoria.Rango(0, tamano)[76:])
 		eqTraspasoWasm = eqTraspasoWasmRegs && eqTraspasoWasmCPSR && eqTraspasoWasmPC && eqTraspasoWasmThumb && eqTraspasoWasmMem && wasmEstado == 1 && wasmId == -2
 		// Continuación por incrementos de 100k grabando el snapshot de
 		// cada hito (solo avanza la mixta; la pura fina contrasta después
@@ -1364,6 +1371,85 @@ func main() {
 		}
 	}
 
+	// Clasificación de trayectos BLX/SVC (A31, solo lectura de la traza;
+	// guarda A17 intacta, predicado intacto): orden de primera aparición
+	// global y por segmentos entre SVC (cada SVC cierra su segmento; el
+	// tramo final sin SVC es el último segmento). La clase (d) «ambos
+	// pero SVC inalcanzable» no es medible sin ejecutar una ruta
+	// hipotética: por construcción el SVC es el terminador alcanzado de
+	// su segmento, así que d=0 por definición de segmento (declarado en
+	// la salida, sin inventar alcanzabilidad contrafactual).
+	opPorPCFull := map[recompilador.ClaveBloque]recompilador.OpIR{}
+	for _, clave := range clavesOrdenadas {
+		blk := bloques[clave]
+		if blk == nil {
+			continue
+		}
+		for _, ins := range blk.Instrs {
+			c := recompilador.ClaveBloque{Dir: ins.PC &^ 1, Thumb: ins.Thumb}
+			if _, existe := opPorPCFull[c]; !existe {
+				opPorPCFull[c] = ins.Op
+			}
+		}
+	}
+	conteoSVC31, conteoBLX31, pasosSinOp31 := 0, 0, 0
+	primerSVC31, primerBLX31 := -1, -1
+	segCountA31 := map[string]int{"a": 0, "b": 0, "c": 0, "d": 0}
+	segPasosA31 := map[string]int{"a": 0, "b": 0, "c": 0, "d": 0}
+	inicioSeg31 := 0
+	primerBlxSeg31 := -1
+	for i, c := range traza {
+		op, clasificado := opPorPCFull[c]
+		if !clasificado {
+			pasosSinOp31++
+		}
+		if op == recompilador.IROpSVC {
+			conteoSVC31++
+			if primerSVC31 < 0 {
+				primerSVC31 = i
+			}
+		}
+		if op == recompilador.IROpBlxReg {
+			conteoBLX31++
+			if primerBLX31 < 0 {
+				primerBLX31 = i
+			}
+			if primerBlxSeg31 < 0 {
+				primerBlxSeg31 = i
+			}
+		}
+		if op == recompilador.IROpSVC {
+			clase := "b"
+			if primerBlxSeg31 >= 0 {
+				clase = "a"
+			}
+			segCountA31[clase]++
+			segPasosA31[clase] += i - inicioSeg31 + 1
+			inicioSeg31 = i + 1
+			primerBlxSeg31 = -1
+		}
+	}
+	if inicioSeg31 < len(traza) {
+		clase := "c"
+		if primerBlxSeg31 >= 0 {
+			clase = "a"
+		}
+		segCountA31[clase]++
+		segPasosA31[clase] += len(traza) - inicioSeg31
+	}
+	claseGlobal31 := "c"
+	switch {
+	case primerBLX31 >= 0 && (primerSVC31 < 0 || primerBLX31 < primerSVC31):
+		claseGlobal31 = "a"
+	case primerSVC31 >= 0:
+		claseGlobal31 = "b"
+	}
+	totalSegA31 := segCountA31["a"] + segCountA31["b"] + segCountA31["c"] + segCountA31["d"]
+	pctPasosA31 := 0.0
+	if len(traza) > 0 {
+		pctPasosA31 = 100 * float64(segPasosA31["a"]) / float64(len(traza))
+	}
+
 	total := len(traza)
 	pctCubierto := 0.0
 	rachaMedia := 0.0
@@ -1493,5 +1579,11 @@ func main() {
 		len(checkpointsControl), len(checkpointsControl), todosTrueControl, primerDivergenteControl)
 	fmt.Printf("A30_LOCKSTEP intervalo=(%d,%d] eqEnPrevGood=%v pasoExacto=%d pcMixtaAntes=0x%X pcPuraAntes=0x%X palabraMixta=0x%08X palabraPura=0x%08X thumbMixtaAntes=%v thumbPuraAntes=%v registros=%v cpsr=%v pc=%v thumb=%v memoria=%v primerByteDiff=%d localizacion=%s\n",
 		prevGoodObservadoA29, primerDivergenteA29, eqEnPrevGoodA30, pasoExactoA30, pcMixAntesA30, pcPuraAntesA30, palabraMixA30, palabraPuraA30, thumbMixAntesA30, thumbPuraAntesA30, eqRegsA30, eqCpsrA30, eqPcA30, eqThumbA30, eqMemA30, primerByteDiffA30, localizacionA30)
+	fmt.Printf("A31_PRIMERA_APARICION pasoPrimeraSVC=%d pasoPrimerBLXreg=%d claseGlobal=%s conteoSVC=%d conteoBLXreg=%d pasosSinOpEnMapa=%d\n",
+		primerSVC31, primerBLX31, claseGlobal31, conteoSVC31, conteoBLX31, pasosSinOp31)
+	fmt.Printf("A31_SEGMENTOS segmentos=%d claseA=%d claseB=%d claseC=%d claseD=%d pasosA=%d pasosB=%d pasosC=%d pasosD=%d notaD=svcInalcanzableNoMedibleSinRutaHipotetica_d0PorDefinicionDeSegmento\n",
+		totalSegA31, segCountA31["a"], segCountA31["b"], segCountA31["c"], segCountA31["d"], segPasosA31["a"], segPasosA31["b"], segPasosA31["c"], segPasosA31["d"])
+	fmt.Printf("A31_GUARDA_LECTURA pctPasosTrayectoA=%.2f%% sobreTotalDeTraza nota=guardaConjuntoCompletoRechazariaEl100PorCentoComoUnaVentanaSiContieneAmbos_sinImplementarGuardaPorTrayectoNiAfirmarVelocidad\n",
+		pctPasosA31)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

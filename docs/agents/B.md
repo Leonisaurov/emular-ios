@@ -2812,6 +2812,54 @@
     ok  	nucleo/loader	0.004s
     ```
 
+- Entrega B38 (2026-12-11, misma rama, sin push; commits `4603e4e`
+  selección de tabla por mensaje, `a3f0224` demo+generador,
+  `944e912` test —este handoff va en el siguiente). Tercera escena
+  web como DEMO HERMANA `web/demos/uikit3.json` (bundle
+  `demo.nucleo.uikit3`, NO registrada en `web/demos.js`): generador
+  nuevo `cmd/genbin/uikit3.go` reutilizando el mini-ensamblador de
+  genbin y los campos `clases`/`metodos` del loader; las escenas
+  B34/B37 y sus volcados quedan byte a byte intactos (verificados
+  en la misma corrida). Su ARM crea por `_objc_msgSend`/`svc #7`:
+  ventana + `UINavigationController` (`initWithRootViewController:`
+  con VC «Primero» y `pushViewController:animated:` de VC
+  «Segundo», cada uno con su barra B19 y título), y dentro de un
+  `UIScrollView` ancestro (hijo del top VC) con
+  `setContentOffset:` (0,66) de B13, una `UITableView`
+  multi-sección (setters de B22) con la selección fijada desde el
+  código demo por mensaje — eslabón que NO existía y se añadió en
+  `4603e4e`: `indexPathForRow:inSection:` (devuelve el IndexPath
+  modelado) + `selectRow:atIndexPath:animated:scrollPosition:`
+  (índice en r2; fuera de rango ignorado conservando, con Diag;
+  animated/scrollPosition ignorados declarados). Determinismo
+  verificado: dos regeneraciones seguidas dejan el árbol limpio y
+  el mismo sha256 (`945043c6…1f56`); el resto de fixtures de genbin
+  sin diff. Servida en el 8773 de B34/B37 (sigue vivo):
+  `curl …/demos/uikit3.json` → `200 3944`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestDemoUIKit3B38|TestDemoUIKitB34|TestDemoUIKit2B37|TestTablaSelectRowPorMensajeB38' -v ./maquina/
+    === RUN   TestDemoUIKit3B38
+        uikit3_demo_b38_test.go:55: uikit3-nav: pila=[16388 16400] top=0x4010 titulo-top="Segundo"
+        uikit3_demo_b38_test.go:81: uikit3-tabla: secciones=2 seleccion=(1,1) offsetY=66
+        uikit3_demo_b38_test.go:89: uikit3-pixeles: tituloTop=380 selTabla(24,300)=#399233FF filasDesc=804
+    --- PASS: TestDemoUIKit3B38 (0.00s)
+    === RUN   TestTablaSelectRowPorMensajeB38
+        uikit3_demo_b38_test.go:135: tabla-selectrow-mensaje: (2,0) fijada por mensaje, fuera-de-rango conserva
+    --- PASS: TestTablaSelectRowPorMensajeB38 (0.00s)
+    === RUN   TestDemoUIKitB34
+        uikit_demo_b34_test.go:60: uikit-demo: ventana+etiqueta+boton+slider creados por la demo
+    --- PASS: TestDemoUIKitB34 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.013s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit3.json
+    200 3944
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.216s
+    ok  	nucleo/loader	0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

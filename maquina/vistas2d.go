@@ -33,6 +33,12 @@ import (
 // de producción ya existe en main vía C4 (presentarDatos); esta rama
 // no toca gl.go.
 //
+// UITextView (B28): entra por el MISMO camino que la UILabel
+// multilínea (sin rama propia): su clase lo hace multilínea por
+// definición (ilimitado), con el mismo wrap por palabras/interlineado
+// —y el mismo colapso de espacios repetidos de B11 en multilínea— y
+// el mismo recorte. Editable/selección: fuera de alcance declarado.
+//
 // UITextField (B12): siempre una línea. Con `Texto` vacío se pinta el
 // `Placeholder` tal cual (y sin cursor); con texto real se pinta el
 // texto —o tantos '•' como caracteres si `Secure`— y un cursor básico
@@ -421,7 +427,16 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			texto = v.Titulo
 		}
 		if texto != "" {
-			pintarTexto2D(destino, ancho, alto, rectEffPt, texto, v.EsBoton, esc, clipPx, v.NumeroLineas)
+			// UITextView (B28) entra por ESTE MISMO camino que la
+			// UILabel (sin rama propia): es multilínea por definición,
+			// así que su clase manda ilimitado aunque el snapshot
+			// traiga NumeroLineas 0. El ajuste por palabras colapsa
+			// los espacios repetidos como en B11 multilínea.
+			lineas := v.NumeroLineas
+			if v.Clase == "UITextView" {
+				lineas = -1
+			}
+			pintarTexto2D(destino, ancho, alto, rectEffPt, texto, v.EsBoton, esc, clipPx, lineas)
 		}
 	}
 	// Pasada base: como hasta B22, sin los subárboles presentados ni

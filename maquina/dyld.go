@@ -810,9 +810,15 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 			m.Registros.R[0] = receptor
 		case "setText:":
-			// UILabel: el argumento es un NSString (sintético NSKE o
-			// constante {isa,flags,chars,len}); si no, una cadena C. Se
-			// guarda resuelto y el puntero para el getter `text`.
+			// UILabel y UITextView (B28, mismo almacenamiento): el
+			// argumento es un NSString (sintético NSKE o constante
+			// {isa,flags,chars,len}); si no, una cadena C. Se guarda
+			// resuelto VERBATIM (con \n y espacios repetidos; el
+			// colapso de espacios al pintar es cosa del ajuste
+			// multilínea de B11) y el puntero para el getter `text`.
+			// FUERA DE ALCANCE declarado en UITextView: editable,
+			// selección de rango, teclado y scroll propio — no se
+			// finge ningún editor, sólo texto + pintado multilínea.
 			vista := m.HLE.obtenerVista(receptor, clase)
 			vista.TextoPtr = m.Registros.R[2]
 			if texto, ok := m.hleTextoNSString(m.Registros.R[2]); ok {

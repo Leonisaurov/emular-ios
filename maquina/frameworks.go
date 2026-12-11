@@ -403,8 +403,9 @@ type VistaUI struct {
 	TextoPtr uint32     `json:"-"`               // NSString pasado a `setText:` (getter `text`)
 	// NumeroLineas de UILabel (B11): >0 = máximo, <0 = ilimitado
 	// (setNumberOfLines:0 de UIKit), 0 = sin declarar (efectivo 1).
-	// obtenerVista lo crea en 1 (defecto UIKit).
-	NumeroLineas int `json:"numero_lineas,omitempty"`
+	// obtenerVista lo crea en 1 (defecto UIKit), salvo UITextView
+	// (B28) que nace en -1 por ser multilínea por definición.
+	NumeroLineas int `json:"numero_lineas,omitempty"` // UITextView (B28) nace en -1: multilínea por definición
 	// UITextField (B12): placeholder ya resuelto + su NSString, y
 	// secure (el valor guardado no cambia; sólo cambia la pintura).
 	Placeholder    string `json:"placeholder,omitempty"`
@@ -502,7 +503,11 @@ func (e *EstadoHLE) obtenerVista(objeto uint32, clase string) *VistaUI {
 		}
 		return v
 	}
-	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1}
+	lineas := 1
+	if clase == "UITextView" {
+		lineas = -1 // B28: multilínea por definición (editable/selección fuera de alcance, sin editor fingido)
+	}
+	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: lineas, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1}
 	e.Vistas[objeto] = v
 	return v
 }

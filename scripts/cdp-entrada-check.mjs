@@ -180,12 +180,101 @@ const raton = (type, x, y, extra = {}) => send('Input.dispatchMouseEvent',
   { type, x, y, button: 'left', clickCount: 1, ...extra });
 const eventos = [];
 const larga50 = process.argv[4] === 'larga50';
-const larga = larga50 || process.argv[4] === 'larga';
+// sonda17 (D17): muestreo DURANTE los moves del arrastre (entrada
+// acel/giro, contadores HLE de motor.acel(), loc fresca sin caché vía
+// memoria(), símbolos de estado de la app y contadores del handler JS
+// envueltos sobre motor.inclinar/ejecutar/ejecutarIPA/tocar). Dosis
+// reducida pero misma cadencia (150 ms) y misma geometría que larga50.
+const sonda = process.argv[4] === 'sonda17';
+const larga = larga50 || sonda || process.argv[4] === 'larga';
 const hitos = [];
 const checkpoint = async (tramo) => {
   const m = await metricas();
-  hitos.push({ tramo, href: m?.href ?? null, pasos: m?.pasos ?? null, bola: m?.bola ?? null, pixeles: m?.pixeles ?? null });
+  hitos.push({ tramo, href: m?.href ?? null, pasos: m?.pasos ?? null, bola: m?.bola ?? null, pixeles: m?.pixeles ?? null, entrada: m?.entrada ?? null });
 };
+// --- Sonda D17 (solo lectura: envuelve métodos y cuenta eventos; no
+// altera argumentos ni resultados; la loc "fresca" se re-lee desde el
+// objeto vía memoria() sin usar la caché de CuerpoBola) ---
+const muestras17 = [];
+const instalarSonda = async () => await evaluar(`(() => {
+  const m = window.NucleoMotor;
+  if (!m) return 'sin-motor';
+  if (window.__sonda) return 'ya-instalada';
+  const pasosDe = (txt) => { const ms = [...String(txt).matchAll(/"pasos"\\s*:\\s*(\\d+)/g)]; return ms.length ? Number(ms[ms.length - 1][1]) : null; };
+  const S = window.__sonda = { inclinar: 0, ejecutar: 0, ejecutarPasos: 0, ejecutarUltDelta: 0,
+    ultEjecutarN: null, ultPasos: pasosDe(m.estado()), ejecutarIPA: 0, tocar: 0, ultInclinar: '',
+    pmVentana: 0, pmMarco: 0, pdMarco: 0, puVentana: 0, pcVentana: 0, blur: 0, ultTarget: '', inst: Date.now() };
+  const origInclinar = m.inclinar.bind(m);
+  m.inclinar = (x, y) => { S.inclinar++; S.ultInclinar = x + ',' + y; return origInclinar(x, y); };
+  const origEjecutar = m.ejecutar.bind(m);
+  m.ejecutar = (n) => { const r = origEjecutar(n); const p = pasosDe(r); S.ejecutar++; S.ultEjecutarN = n;
+    if (S.ultPasos != null && p != null) { S.ejecutarUltDelta = p - S.ultPasos; S.ejecutarPasos += p - S.ultPasos; }
+    S.ultPasos = p; return r; };
+  const origEjecutarIPA = m.ejecutarIPA.bind(m);
+  m.ejecutarIPA = (n) => { S.ejecutarIPA++; return origEjecutarIPA(n); };
+  const origTocar = m.tocar.bind(m);
+  m.tocar = (x, y) => { S.tocar++; return origTocar(x, y); };
+  const marco = document.getElementById('phone-frame');
+  if (marco) {
+    marco.addEventListener('pointermove', (e) => { S.pmMarco++; S.ultTarget = (e.target && (e.target.id || e.target.tagName)) || ''; });
+    marco.addEventListener('pointerdown', () => { S.pdMarco++; });
+  }
+  window.addEventListener('pointermove', () => { S.pmVentana++; });
+  window.addEventListener('pointerup', () => { S.puVentana++; });
+  window.addEventListener('pointercancel', () => { S.pcVentana++; });
+  window.addEventListener('blur', () => { S.blur++; });
+  return 'ok';
+})()`);
+const muestra17 = async (tramo, move) => {
+  try {
+    const m = await evaluar(`(() => {
+  const m = window.NucleoMotor;
+  const S = window.__sonda || {};
+  const out = { href: location.href, contadores: { ...S },
+    ipaEstado: document.getElementById('ipa-estado')?.textContent || '',
+    progresoIpa: document.getElementById('progreso-ipa')?.value ?? null };
+  try { out.bola = JSON.parse(m.bola()); } catch (e) { out.bola = String(e); }
+  try { out.entrada = JSON.parse(m.entrada()); } catch (e) { out.entrada = null; }
+  try { out.fisica = JSON.parse(m.fisica()); } catch (e) { out.fisica = null; }
+  try { out.acel = m.acel(); } catch (e) { out.acel = String(e); }
+  try { const e2 = JSON.parse(m.estado()); out.pasos = e2.pasos ?? null; out.pixeles = e2.pixeles ?? null; out.trama = e2.trama_hash_hex || null; out.pc = e2.pc ?? null; out.terminada = e2.terminada ?? null; out.thumb = e2.modo ?? null; } catch (e) { /* sin estado */ }
+  try {
+    const le32 = (hex) => { let v = 0; for (let i = hex.length - 2; i >= 0; i -= 2) v = v * 256 + parseInt(hex.slice(i, i + 2), 16); return v >>> 0; };
+    const f32 = (u) => { const b = new Uint8Array(4); const dv = new DataView(b.buffer); dv.setUint32(0, u, true); return dv.getFloat32(0, true); };
+    const mem = (dir, n) => m.memoria('0x' + dir.toString(16), n);
+    const obj = (out.bola && out.bola.obj) || 0;
+    if (obj) {
+      // CuerpoBola: tr = Leer32(obj+0x10C); loc = Leer32(tr). La fresca
+      // re-deriva ambos punteros ahora mismo, sin la caché bolaLoc.
+      const tr = le32(mem(obj + 0x10C, 4));
+      const locF = tr ? le32(mem(tr, 4)) : 0;
+      const rawLoc = locF ? mem(locF, 12) : '';
+      const xyz = locF ? [0, 1, 2].map((k) => f32(le32(rawLoc.slice(k * 8, k * 8 + 8)))) : null;
+      const fisObj = le32(mem(obj + 0x110, 4));
+      const cuerpo = fisObj ? le32(mem(fisObj + 0x28, 4)) : 0;
+      let vel = null;
+      if (cuerpo) { const rawVel = mem(cuerpo + 0x130, 12); vel = [0, 1, 2].map((k) => f32(le32(rawVel.slice(k * 8, k * 8 + 8)))); }
+      out.fresca = { tr, locF, xyz, cuerpo, vel };
+    }
+  } catch (e) { out.fresca = String(e); }
+  try {
+    // leerSimbolo devuelve el VALOR almacenado en el global (escalares
+    // tal cual; _ballx/_bally llegan como bits float32; punteros como
+    // dirección). No hay que desreferenciar de nuevo.
+    out.simbolos = {};
+    for (const n of ['_paused', '_level_loaded', '_use_thumb_pad', '_ballx', '_bally', '_currentlevel', '_the_ball', '_sio2', '_level_time']) {
+      const a = m.leerSimbolo(n);
+      out.simbolos[n] = a ? parseInt(a, 16) >>> 0 : null;
+    }
+  } catch (e) { out.simbolos = String(e); }
+  return out;
+})()`);
+    muestras17.push({ tramo, move, ...m });
+  } catch (e) {
+    muestras17.push({ tramo, move, error: String(e) });
+  }
+};
+
 // Secuencia documentada, como un humano sobre la vista del juego:
 // 1) Arrastre en el canvas hacia la derecha (inclinación sostenida):
 //    pulsación al 60% del ancho y movimientos hasta el 97% (cada move del
@@ -194,15 +283,17 @@ const checkpoint = async (tramo) => {
 //    sin coalescencia, cada move cuenta) y hay checkpoint cada 300 moves.
 const ax = rectCanvas.x + rectCanvas.w * 0.60;
 const ay = rectCanvas.y + rectCanvas.h * 0.50;
-const nDrag1 = larga50 ? 1800 : larga ? 1500 : 1200;
+const nDrag1 = sonda ? 600 : larga50 ? 1800 : larga ? 1500 : 1200;
+if (sonda) { await instalarSonda(); await muestra17('pre-arrastre1', 0); }
 await raton('mousePressed', ax, ay);
 eventos.push(`mousePressed canvas (${Math.round(ax)},${Math.round(ay)})`);
 for (let i = 1; i <= nDrag1; i++) {
   const x = ax + (rectCanvas.w * 0.97 - ax) * (i / nDrag1);
   await raton('mouseMoved', x, ay, { buttons: 1 });
   if (larga) {
-    await esperar(larga50 ? 150 : 100);
+    await esperar(larga50 || sonda ? 150 : 100);
     if (i % 300 === 0) await checkpoint(`arrastre1@${i}`);
+    if (sonda && i % 10 === 0) await muestra17('arrastre1', i);
   } else if (i % 200 === 0) await esperar(120);
 }
 eventos.push(`mouseMoved x${nDrag1} hacia el borde derecho (botón pulsado)${larga50 ? ' espaciados 150ms' : larga ? ' espaciados 100ms' : ''}`);
@@ -211,24 +302,26 @@ eventos.push('mouseReleased canvas');
 if (larga) await checkpoint('tras-arrastre1');
 // 2) Botón de giro a la derecha mantenido (intervalo de la UI:
 //    inclinar + ejecutar cada 100 ms mientras dura la pulsación).
-const msGiro = larga ? 30000 : 20000;
+const msGiro = sonda ? 8000 : larga ? 30000 : 20000;
 if (rectGiro) {
   await raton('mousePressed', rectGiro.x, rectGiro.y);
   eventos.push(`mousePressed giro[data-giro=right] (${Math.round(rectGiro.x)},${Math.round(rectGiro.y)})`);
-  await esperar(msGiro);
+  if (sonda) { for (let w = 0; w < msGiro; w += 2000) { await esperar(2000); await muestra17('giro', w + 2000); } }
+  else await esperar(msGiro);
   await raton('mouseReleased', rectGiro.x, rectGiro.y);
   eventos.push(`mouseReleased giro tras ${msGiro / 1000} s`);
 }
 if (larga) await checkpoint('tras-giro');
 // 3) Segundo arrastre a la derecha para asentar el empuje.
-const nDrag2 = larga50 ? 1200 : larga ? 1000 : 600;
+const nDrag2 = sonda ? 250 : larga50 ? 1200 : larga ? 1000 : 600;
 await raton('mousePressed', ax, ay);
 for (let i = 1; i <= nDrag2; i++) {
   const x = ax + (rectCanvas.w * 0.97 - ax) * (i / nDrag2);
   await raton('mouseMoved', x, ay, { buttons: 1 });
   if (larga) {
-    await esperar(larga50 ? 150 : 100);
+    await esperar(larga50 || sonda ? 150 : 100);
     if (i % 250 === 0) await checkpoint(`arrastre2@${i}`);
+    if (sonda && i % 25 === 0) await muestra17('arrastre2', i);
   }
 }
 await raton('mouseReleased', rectCanvas.x + rectCanvas.w * 0.97, ay);
@@ -244,6 +337,6 @@ const movio = !interferido && !!(antes?.bola && despues?.bola &&
   (Math.abs(despues.bola.x - antes.bola.x) > 0.5 || Math.abs(despues.bola.y - antes.bola.y) > 0.5));
 const cap = await send('Page.captureScreenshot', { format: 'png' });
 writeFileSync(rutaPng, Buffer.from(cap.data, 'base64'));
-console.log(JSON.stringify({ url, modo: larga50 ? 'larga50' : larga ? 'larga' : 'corta', eventos, antes, hitos, despues, movio, interferido, captura: rutaPng }, null, 2));
+console.log(JSON.stringify({ url, modo: sonda ? 'sonda17' : larga50 ? 'larga50' : larga ? 'larga' : 'corta', eventos, antes, hitos, despues, movio, interferido, muestras17: sonda ? muestras17 : undefined, captura: rutaPng }, null, 2));
 ws.close();
 if (!movio) process.exitCode = 1;

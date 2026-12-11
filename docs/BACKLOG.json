@@ -1115,12 +1115,25 @@
       "prioridad": 4,
       "dependencias": ["B25-UICOLLECTION-MIN"],
       "criterios_aceptacion": ["selección y delegate reportan section/item correctos con ≥2 secciones (test por dispatch con R3 capturado)", "pintado: celdas de cada sección en píxeles exactos con recorte al rect de la colección", "sección única de B25 conserva su comportamiento (suite en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
       "commit_base": "da19a0a",
       "evidencia": "B25: colección de una sección integrada con simplificación declarada",
       "proxima_accion": "Secciones múltiples en la colección con IndexPaths correctos"
+    },
+    {
+      "id": "B27-SCROLL-PAN",
+      "objetivo": "Gesto de arrastre (pan) sobre UIScrollView modelado en el hit-test: arrastrar dentro de un scroll con contenido desplazable cambia su contentOffset (clamp de B13) y el pintado sigue el desplazamiento; sin contenido desplazable o con scrollEnabled=false no-op declarado",
+      "prioridad": 4,
+      "dependencias": ["B26-COLECCION-SECCIONES"],
+      "criterios_aceptacion": ["arrastre dentro/fuera del rango desplaza contentOffset con clamp exacto y pintado coherente (tests de píxeles)", "scrollEnabled=false o contenido ≤ bounds: sin desplazamiento (declarado y fijado)", "sin regresión B1-B26 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B13: offset programático con clamp; B26: colección multi-sección integrada. Sin gesto de arrastre modelado",
+      "proxima_accion": "Pan sobre scroll: arrastre → contentOffset con clamp y pintado"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

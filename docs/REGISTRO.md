@@ -18937,3 +18937,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A30/B26-fix en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 03:45 — B26 integrada (colección por secciones); B27 asignada
+- Objetivo: integrar B26 (colección multi-sección) tras sus condiciones C1/C2.
+- Hecho: cherry-pick `a25f737`..`48813db` → `main` (`a602b7a`..`48813db`), incluidos los tests de preservación tras hueco (selección previa intacta) y scroll multi ejecutado vía InstantaneaVistas real (sin divergencia de producción destapada). Gate `./maquina ./loader` verde en destino y WASM reconstruido; el web-check de cierre sigue diferido hasta que termine la dosis larga50 en curso. Creada B27 (pan sobre scroll) asignada a B.
+- Comando: `git cherry-pick a25f737 e2c2292 1fea4ef 0c617d0 fdbacf3`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A30/B27 en curso; dosis larga50 del orquestador corriendo en segundo plano.

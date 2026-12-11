@@ -644,9 +644,8 @@ mixta-WASM y la pura se comparan en 100 checkpoints de 100k pasos
 (estado completo: registros exactos y SHA-256 de la memoria completa,
 CPSR/PC/thumb; 100 comparaciones declaradas) en dos fases secuenciales
 —la mixta graba snapshot+hash por hito sin otra máquina en marcha y la
-pura fina los contrasta después— porque entrelazar dos máquinas en
-incrementos cortos perturba los globales de temporizadores compartidos
-de la máquina. Resultado de la corrida fina tras las condiciones del
+pura fina los contrasta después— (dos fases secuenciales, sin entrelazar
+máquinas). Resultado de la corrida fina tras las condiciones del
 crítico A29: `todosTrue=false` —el primer checkpoint, en 100000, ya
 diverge (registros/CPSR/PC y memoria distintos, con
 `hechosMixto=100000` y `hechosPura=100000` impresos y exigidos por la
@@ -661,7 +660,7 @@ la ruta mixta, y así se declara; nada de «paso exacto» sin probarlo—.
 Control puro-vs-puro con el mismo protocolo segmentado-secuencial y
 sin segmento WASM: **equivale en los 100 checkpoints**
 (`todosTrue=true`). Lockstep real de A30 sobre `(99999,100000]`:
-ambas máquinas (drive-historia frente a directa, re-derivadas hasta
+ambas máquinas (drive-historia frente a directa, sin re-ejecución WASM en el lockstep, re-derivadas hasta
 99999 con estado idéntico allí) avanzan instrucción a instrucción con
 el mismo patrón de eventos por paso y, tras el paso 100000
 (PC `0x1F488`, palabra `0x23012300` en ambas), siguen idénticas en
@@ -671,13 +670,7 @@ Queda así probada en ambos extremos en sus protocolos: bueno en 99999
 (sondas secuenciales de la bisección y lockstep) y divergente en 100000
 (checkpoint segmentado de la corrida principal); el paso exacto de la
 divergencia *segmentada* no se afirma más allá de esa cota de ancho 1.
-Lectura causal (A30): la divergencia depende del protocolo de
-comparación (secuencial con globales de temporizadores compartidos
-entre instancias frente a entrelazado paso a paso), no de una
-divergencia arquitectónica sostenida de la ruta mixta; con el control
-puro-vs-puro en verde, tampoco es sensibilidad genérica entre puras
-secuenciales. La causa mecánica fina dentro del historial
-drive+segmentación queda «incierto» más allá de la cota. Los snapshots
+Lectura causal (A30): la equivalencia WASM queda transitiva vía el traspaso de A27 verificado en la misma corrida; acotado a la continuación post-traspaso: el lockstep entrelazado no reproduce la divergencia segmentada; el paso exacto segmentado sigue siendo cota inferida de ancho 1. Con el control puro-vs-puro en verde, tampoco es sensibilidad genérica entre puras secuenciales. causa mecánica fina: incierto (historial/época de la instancia mixta no aislados del entrelazado). Los snapshots
 de contadores de A26/A27 quedan intactos
 (`pasosPuro=1000000`, `pasosMixtoWasm=1000000` en la re-corrida) y el
 predicado no cambia. Coste: una sola corrida fina de 10M tras los

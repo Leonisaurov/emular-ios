@@ -1257,9 +1257,8 @@
   snapshots A26/A27 intactos): checkpoints refinados a 100k (100
   comparaciones de estado completo: registros exactos + SHA-256 de la
   memoria completa por fase secuencial —la mixta graba snapshot+hash
-  sin otra máquina en marcha y la pura fina contrasta después; entrelazar
-  dos máquinas en incrementos cortos perturba los globales de
-  temporizadores compartidos de la máquina y se evitó a propósito—).
+  sin otra máquina en marcha y la pura fina contrasta después; dos
+  fases secuenciales sin entrelazar máquinas—).
   Una sola corrida fina de 10M entregada como evidencia (las de A28 a
   grano de 1M quedan como control ya documentado); coste del orden de
   decenas de segundos bajo carga (traza 10M + dos recorridos a 10M +
@@ -1322,7 +1321,7 @@
   `75b7595` DISENO §8; sin push, sin enchufar, predicado y snapshots
   A26/A27 intactos): lockstep REAL instrucción a instrucción sobre el
   intervalo acotado `(99999,100000]`, con el mismo patrón de eventos por
-  paso (setup excluido de tiempos), comparando estado completo
+  paso (setup excluido de tiempos; drive-historia frente a directa, sin re-ejecución WASM en el lockstep), comparando estado completo
   (registros/CPSR/PC/thumb/memoria) tras cada paso ejecutado.
   - Tabla literal (misma corrida de 10M de la condición A29, con el
     lockstep añadido en esa ejecución):
@@ -1333,20 +1332,34 @@
     pc=true thumb=true memoria=true primerByteDiff=-1
     localizacion=lockstepNoReproduce_segmentadoSi_cotaConAmbosExtremosProbadosEnSusProtocolos`.
   - Lectura: el lockstep entrelazado (máquinas avanzando alternas paso
-    a paso, compartiendo los globales de temporizadores en la misma
-    línea temporal) **no reproduce** la divergencia del protocolo
+    a paso) **no reproduce** la divergencia del protocolo
     segmentado-secuencial: en 99999 ambas máquinas son idénticas y tras
-    el paso 100000 siguen idénticas en todo. Queda la cota probada en
+    el paso 100000 siguen idénticas en todo. La equivalencia WASM queda transitiva vía el traspaso de A27 verificado en la misma corrida;
+    acotado a la continuación post-traspaso: el lockstep entrelazado no
+    reproduce la divergencia segmentada; el paso exacto segmentado
+    sigue siendo cota inferida de ancho 1. Queda la cota probada en
     ambos extremos en sus protocolos —bueno en 99999 (sondas
     secuenciales de bisección y lockstep), divergente en 100000
     (checkpoint segmentado de la corrida principal)— sin afirmar paso
     exacto de la divergencia segmentada más allá de ese intervalo de
-    ancho 1. La divergencia depende del protocolo de comparación
-    (secuencial con globales compartidos frente a entrelazado), no de
-    una divergencia arquitectónica sostenida de la ruta mixta; el
-    control puro-vs-puro segmentado-secuencial (100/100) descarta que
-    sea sensibilidad genérica entre puras. Causa mecánica fina:
-    «incierto» más allá de la cota.
+    ancho 1. El control puro-vs-puro segmentado-secuencial (100/100)
+    descarta que sea sensibilidad genérica entre puras. causa mecánica fina: incierto (historial/época de la instancia mixta no aislados del entrelazado).
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 5.686s` / `ok      nucleo/cpu 0.096s`.
+  - Condición editorial del crítico A30 (solo texto en DISENO §8 y este
+    handoff, sin tocar código): retirada la atribución causal anterior
+    a globales compartidos entre instancias como mecanismo (el control
+    puro-vs-puro secuencial no diverge, así que lo que distingue a la
+    mixta es su época/historial, no aislado del entrelazado, y los
+    globales citados están tras flags off por defecto); causa mecánica
+    fina: incierto (historial/época de la instancia mixta no aislados
+    del entrelazado). Lockstep acotado: drive-historia frente a directa,
+    sin re-ejecución WASM en el lockstep; la equivalencia WASM queda
+    transitiva vía el traspaso de A27 verificado en la misma corrida;
+    «no divergencia arquitectónica» queda acotada a la continuación
+    post-traspaso (el lockstep entrelazado no reproduce la divergencia
+    segmentada; el paso exacto segmentado sigue siendo cota inferida
+    de ancho 1). Gate de la condición:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 3.097s` / `ok      nucleo/cpu 0.009s`.

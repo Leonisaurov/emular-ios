@@ -839,3 +839,24 @@ fronteras muestreadas, no sobre ese paso concreto. Los snapshots de
 A26/A27 (`pasosPuro=1000000`,
 `pasosMixtoWasm=1000000`) y el predicado quedan intactos; nada queda
 enchufado al motor.
+
+**Tiempos por ruta en las mismas fronteras (A37):** con el mismo
+protocolo secuencial de A36 se cronometra solo `correrHastaMaquina` por
+tramo (el cronómetro lee el reloj entre segmentos; snapshots, hashes y
+comparaciones quedan fuera, y la medición no toca la máquina medida:
+la equivalencia sigue 229/229 con `eqTraspasoWasm=true` en ambas
+corridas y los snapshots de 1M intactos). Totales hasta la última
+frontera seleccionada (paso 9060093, mismo número de pasos en ambas
+rutas): mixta **897,98 / 698,44 ms** y pura **1018,06 / 1050,96 ms** en
+las corridas 1/2; control puro-vs-puro (misma ruta repetida) A/B:
+**752,89 / 1247,81 ms** en la corrida 1 y 943,83 / 973,82 ms en la 2.
+La diferencia mixta−pura (−120 / −353 ms) es **menor que la
+variabilidad de la misma ruta** (dispersión control A−B de 495 ms en la
+corrida 1; dispersión entre corridas de la propia mixta, 200 ms): se
+declara **sin ventaja medida** en esta escala, sin extrapolar a otras
+trazas. Los tiempos de este bloque son solo la continuación en
+intérprete por tramos entre fronteras; la emisión/instanciación/
+ejecución del tramo WASM inicial se cronometra aparte en las líneas
+A25/A27 de la misma corrida (instanciación solo-instantiate ~1–3 ms,
+ejecución Node ~10 µs en 27 pasos) y dominan el coste por ventana del
+primer tramo, como en A24/A25.

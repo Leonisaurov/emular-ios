@@ -743,6 +743,13 @@ func (m *Maquina) Llamar(simbolo string) error {
 					m.HLE.Botones[objeto] = &BotonUI{}
 				}
 			}
+			if clase == "UIStepper" {
+				// B32-condiciones: la vista nace en alloc (solo esta
+				// clase) para que los defectos UIKit 0/100/1 existan
+				// desde el nacimiento, con o sin initWithFrame:.
+				// El rect queda a cero hasta que llegue el frame.
+				m.HLE.obtenerVista(objeto, clase)
+			}
 			if m.HLE.Vista != "" && clase == m.HLE.Vista {
 				m.HLE.VistaObjeto = objeto
 			}
@@ -1620,13 +1627,13 @@ func (m *Maquina) Llamar(simbolo string) error {
 			vista.SliderValor = vista.sliderClamado(vista.SliderValor)
 			m.Registros.R[0] = receptor
 		case "minimumValue":
-			if vista, ok := m.HLE.Vistas[receptor]; ok {
+			if vista := m.vistaNumericaControl(receptor, clase); vista != nil {
 				m.Registros.R[0] = math.Float32bits(vista.SliderMinimo)
 			} else {
 				m.Registros.R[0] = 0
 			}
 		case "maximumValue":
-			if vista, ok := m.HLE.Vistas[receptor]; ok {
+			if vista := m.vistaNumericaControl(receptor, clase); vista != nil {
 				m.Registros.R[0] = math.Float32bits(vista.SliderMaximo)
 			} else {
 				m.Registros.R[0] = 0
@@ -1639,7 +1646,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 			vista.SliderValor = vista.sliderClamado(math.Float32frombits(m.Registros.R[2]))
 			m.Registros.R[0] = receptor
 		case "value":
-			if vista, ok := m.HLE.Vistas[receptor]; ok {
+			if vista := m.vistaNumericaControl(receptor, clase); vista != nil {
 				m.Registros.R[0] = math.Float32bits(vista.SliderValor)
 			} else {
 				m.Registros.R[0] = 0
@@ -1652,7 +1659,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 			vista.StepperPaso = math.Float32frombits(m.Registros.R[2])
 			m.Registros.R[0] = receptor
 		case "stepValue":
-			if vista, ok := m.HLE.Vistas[receptor]; ok {
+			if vista := m.vistaNumericaControl(receptor, clase); vista != nil {
 				m.Registros.R[0] = math.Float32bits(vista.StepperPaso)
 			} else {
 				m.Registros.R[0] = 0
@@ -1662,7 +1669,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 			vista.StepperWraps = m.Registros.R[2] != 0
 			m.Registros.R[0] = receptor
 		case "wraps":
-			if vista, ok := m.HLE.Vistas[receptor]; ok && vista.StepperWraps {
+			if vista := m.vistaNumericaControl(receptor, clase); vista != nil && vista.StepperWraps {
 				m.Registros.R[0] = 1
 			} else {
 				m.Registros.R[0] = 0
@@ -1942,6 +1949,11 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// en el manejador por defecto devolviendo cero.
 			m.Registros.R[0] = receptor
 		case "init":
+			if clase == "UIStepper" {
+				// B32-condiciones: igual que en alloc (solo esta
+				// clase), por si el objeto no pasó por nuestro alloc.
+				m.HLE.obtenerVista(receptor, clase)
+			}
 			m.Registros.R[0] = receptor // init devuelve el mismo objeto
 		default:
 			m.Registros.R[0] = receptor
@@ -4158,6 +4170,22 @@ func (m *Maquina) despacharColeccionUIKit(x, y float32, desde string) bool {
 		return true
 	}
 	return false
+}
+
+// vistaNumericaControl (B32-condiciones): vista de un control
+// numérico (UISlider/UIStepper) para sus getters, creándola vía
+// obtenerVista (con los defectos de nacimiento) si aún no existe Y
+// la clase del receptor es una de las dos; para cualquier otra clase
+// devuelve nil sin crear nada (los getters conservan su 0 histórico
+// fuera de slider/stepper).
+func (m *Maquina) vistaNumericaControl(receptor uint32, clase string) *VistaUI {
+	if vista, ok := m.HLE.Vistas[receptor]; ok {
+		return vista
+	}
+	if clase == "UISlider" || clase == "UIStepper" {
+		return m.HLE.obtenerVista(receptor, clase)
+	}
+	return nil
 }
 
 // sliderCandidato (B30): UISlider alcanzable con el punto en su rect

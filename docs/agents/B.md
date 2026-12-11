@@ -3413,6 +3413,75 @@
     ok  	nucleo/loader	0.002s
     ```
 
+- Entrega B47 (2026-12-11, misma rama, sin push; commits `c0cdd04`
+  modelo, `b0aed95` tests —este handoff va en el siguiente).
+  `UILongPressGestureRecognizer` mínimo reutilizando la maquinaria
+  B42/B45 sin camino paralelo: mismo registro (`PanRecogUI` con
+  `EsLongPress` junto a `EsTap`), misma adjunción (segunda
+  adjunción ignorada), mismo slot único de tracking y misma
+  selección por objeto mayor; el tipo lo fija la clase del receptor
+  en `alloc`/`initWithTarget:`/`addTarget:` (que reasigna).
+  Lo declarado:
+  - Duración mínima: **100 pasos** de ejecución del modelo
+    (`Maquina.Pasos`, el reloj de instrucciones entre eventos;
+    `duracionMinimaLongPressPasos = 100`). El arnés de tests avanza
+    pasos entre eventos con un bucle inocuo `b .` (pasos directos
+    `Paso()`); la condición se evalúa en moved/ended.
+  - Tolerancia: **10 pt euclídeos** desde el began (mismo valor que
+    el umbral de tap B45; `toleranciaLongPressPuntos = 10`).
+  - Estados: began inicia el tracking SIN despachar (estado
+    `possible`, `PasosBegan` fijado); al cumplirse duración dentro
+    de tolerancia en un moved, despacha `began` UNA vez
+    (estado=began leído dentro del callback vía getter `state` por
+    svc #7); los moved posteriores (ya reconocido, aunque se aleje)
+    despachan `changed`; el ended despacha `ended` una vez y vuelve
+    a `possible`. Colapsado declarado: si el primer evento tras
+    cumplirse la duración es el ended, despacha `began` una vez y
+    queda en `began` (legible en el callback) hasta el siguiente
+    began, que rearma.
+  - Cancelación: soltar antes de la duración mínima ⇒ sin dispatch
+    (soltado pronto, fijado); moverse más allá de la tolerancia
+    antes de reconocer (en moved o en el propio ended) ⇒ cancelado
+    sin dispatch y tracking terminado (fijado en ambas vías);
+    ended suelto sin began ⇒ sin dispatch; sin IMP rastrea y fija
+    estados sin crash.
+  - Exclusión/precedencia: misma posición que pan/tap (tras la
+    alerta, antes que …, controles y pan de scroll). Tap y
+    long-press en la misma vista se excluyen por objeto mayor
+    (slot único): long-press mayor ⇒ el gesto es del long-press
+    (reconoce por duración, sin tap); tap mayor ⇒ tap limpio del
+    tap y el long-press nunca participa (ambas órdenes fijadas).
+    Segundo began de otro recognizer: roba el slot y resetea al
+    previo (semántica B45-condiciones, conservada e incluida en el
+    reset `Reconocido`/`PasosBegan`).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestLongPress' -v ./maquina/
+    === RUN   TestLongPressSecuenciaB47
+        longpress_b47_test.go:236: longpress-secuencia: began(1)->changed(2)->ended->possible con duración 120>=100
+        longpress_b47_test.go:257: longpress-colapsado: ended tras duración despacha began una vez y termina
+    --- PASS: TestLongPressSecuenciaB47 (0.00s)
+    === RUN   TestLongPressSoltadoProntoB47
+        longpress_b47_test.go:290: longpress-pronto: 40<100 pasos suelta sin dispatch (con y sin moved)
+    --- PASS: TestLongPressSoltadoProntoB47 (0.00s)
+    === RUN   TestLongPressToleranciaB47
+        longpress_b47_test.go:337: longpress-tolerancia: +25/+40/+12 sobre 10 pt cancelan sin dispatch
+    --- PASS: TestLongPressToleranciaB47 (0.01s)
+    === RUN   TestLongPressEndedSueltoYSinImpB47
+        longpress_b47_test.go:375: longpress-suelto-sinimp: ended suelto no despacha; sin IMP rastrea sin crash
+    --- PASS: TestLongPressEndedSueltoYSinImpB47 (0.08s)
+    === RUN   TestLongPressVsTapB47
+        longpress_b47_test.go:406: lp-vs-tap: long-press mayor reconoce por duración; el tap no participa
+        longpress_b47_test.go:429: lp-vs-tap: tap mayor se queda el tap limpio; el long-press no participa
+    --- PASS: TestLongPressVsTapB47 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.099s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	1.188s
+    ok  	nucleo/loader	0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

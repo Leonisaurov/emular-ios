@@ -19206,3 +19206,10 @@
 - Comando: `git cherry-pick d152dd9 670525b`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit5-click-probe.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 137 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A38-fix/B42 en curso; el frente V queda libre para registrar uikit6 cuando el orquestador lo asigne.
+
+### 2026-12-11 06:00 — V10 integrada (registro de uikit6); gate con click «UIKit 6» en destino
+- Objetivo: integrar V10 (sexta demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `88d12ad`+`2dea046` → `main` (`bc40650`..`b8c4722`): entrada «UIKit 6» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), home 20/dock 4/total 26, estado verificada a la evidencia Go de B41 (items Inicio/Medio/Fin, badge «5», selección en Fin). Gate en destino: `cdp-check` del 8766 `"ok": true` y sonda propia del orquestador: click `.app[data-app="UIKit 6"]` → `sel="UIKit 6"`, `bundle=demo.nucleo.uikit6`, `pasos=139`, `pixeles=153600`, evento real `objc_msgSend UITabBar setSelectedItem:`.
+- Comando: `git cherry-pick 88d12ad 2dea046`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit6-click-probe.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 139 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A38/B42 en curso (V10 era la última demo de la serie B34–B41; el frente V queda libre para la siguiente visibilidad que se asigne).

@@ -36,10 +36,10 @@ func main() {
 	total := dataOff + dataTam
 	d := make([]byte, total)
 
-	poner32(d, 0, 0xCEFAEDFE) // MH_MAGIC little-endian
-	poner32(d, 4, 12)         // CPU_TYPE_ARM
-	poner32(d, 8, 9)          // CPU_SUBTYPE_ARM_V7
-	poner32(d, 12, 2)         // MH_EXECUTE
+	poner32(d, 0, 0xCEFAEDFE)   // MH_MAGIC little-endian
+	poner32(d, 4, 12)           // CPU_TYPE_ARM
+	poner32(d, 8, 9)            // CPU_SUBTYPE_ARM_V7
+	poner32(d, 12, 2)           // MH_EXECUTE
 	poner32(d, 16, 4+numDylibs) // ncmds
 	poner32(d, 20, 2*segmento+principal+simtabTam+numDylibs*dylibTam)
 
@@ -197,6 +197,12 @@ func main() {
 
 	// B2: app Contador propia (NSUserDefaults persistente) en testdata/bin.
 	if err := escribirContadorApp(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
+
+	// B34: demo web UIKit (JSON de segmentos A32) en web/demos.
+	if err := escribirUIKitDemo(); err != nil {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}

@@ -942,3 +942,53 @@
     y mismas métricas salvo TIEMPO. Gate de la condición:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.810s` / `ok      nucleo/cpu 0.011s`.
+
+- A23-AB-EMISOR-WASM (2026-12-11; commits `a8b90d2` instrumento,
+  `4fe461a` DISENO §8; sin push, sin enchufar, sin afirmar velocidad ni
+  extrapolar a los 10M):
+  - Instrumento (solo `recompilador/perfil`, predicado intacto): tras la
+    equivalencia A21/A22 en la ventana de 27 pasos, intenta emitir con
+    `EmitirWASM` el conjunto de bloques EJECUTADOS en esa ventana
+    (reconstruido deterministamente desde `traza[:27]`), con mediana de
+    201 intentos cronometrada aparte y diagnósticos de incompatibilidad
+    espejo de `validarEmision`. La rama `RUTA_IR_CONEXION RECHAZADA`
+    publica ahora también `tiempoCalientePuro`.
+  - Tabla literal (corrida 1 de 2; la 2ª da métricas idénticas salvo
+    TIEMPO):
+    `A23_IR_GO ventanaPasos=27 bloquesIR=5
+    tiempoCalientePuro=56.305µs tiempoGuardia=426.83µs
+    tiempoFrioDescubrimiento=86.113794ms tiempoDescDinamico=10.666µs
+    equivalenciaConInterprete=true`;
+    `A23_WASM_EMITIDO bloquesRuta=5
+    clavesRuta=[arm:0x3FD8,arm:0x3FF0,arm:0x3FFC,thumb:0x4004,arm:0x71038]
+    intentosEmision=201 exitosEmision=0 tamModulo=0
+    tiempoEmisionMediana=521ns
+    errorEmision="emisor: bloque sucesor arm:0x4000 no descubierto"
+    incompatiblesRuta=arm:0x3FFC(sucesorFueraRuta=arm:0x4000);
+    thumb:0x4004(sucesorFueraRuta=thumb:0x4024);
+    arm:0x71038(cargaPC@0x7103C,termino-indirecto-no-emitible)
+    destinoAnadido=arm:0x132D58(term=svc,svc=435,instrs=1)
+    instanciacionNode=no-aplica(sin-modulo)
+    ejecucionNode=no-aplica(sin-modulo)
+    equivalenciaWASM=no-verificable(sin-modulo)`;
+    `A23_DECLARACION ventanaComparable=27pasos declarada;
+    prohibidoExtrapolarA10M; sinVentajaAfirmada`.
+    Cobertura intacta: ponderada 91,70 %, 1955/1992, 137 no soportadas.
+  - Lectura honesta: la ruta WASM no produce módulo en esta ventana real
+    (primer error: sucesor de caída `arm:0x4000` fuera de la ruta; en la
+    propia ruta hay además `ldr pc` en `0x7103C` con terminador indirecto
+    no emitible, y el destino añadido es término SVC). La mediana de
+    521 ns es de intentos fallidos hasta el primer error de validación,
+    no coste de emisión completa. La instanciación no domina aquí porque
+    no existe módulo que instanciar; ejecución en Node y equivalencia
+    WASM quedan no-aplica/no verificables sin inventar un módulo
+    recortado (fuera del alcance solo-perfil: tocar el emisor exige otra
+    autorización). El ABI de 1 página queda además como revisión previa
+    documentada en DISENO §8, sin afirmar OOR concreto.
+  - Siguiente vía concreta: tarea que autorice `emisor.go` (LDR-PC por
+    id dinámico, SVC como frontera de estado ABI, política de cierre de
+    sucesores, ABI de memoria) y re-medición A23 con instanciación en
+    Node cronometrada aparte de la ejecución.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.951s` / `ok      nucleo/cpu 0.014s`.

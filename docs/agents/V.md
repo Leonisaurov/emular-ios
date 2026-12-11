@@ -72,7 +72,12 @@ Worktree: `/data/home/.local/share/opencode/worktree/e123da/visual-launcher`.
   demanda); se omite FPS y se muestra la velocidad medida: Δpasos entre
   dos lecturas de `estado()` separadas ≥0,9 s (muestreo cada 1000 ms),
   en pasos/s con su ventana. Con el motor parado dará 0: es la medida
-  honesta, no un defecto.
+  honesta, no un defecto. Guarda (condición del crítico V1): si
+  `snap.pasos < velBase.pasos` entre lecturas (app reiniciada o cambiada),
+  la base se rehace con la instantánea actual y se muestra «sin medir
+  (pasos no monótonos…)» hasta la siguiente ventana válida; además la
+  base se resetea al cargar una demo/IPA y al reiniciar
+  (`resetearVelocidad()` en `web/arranque.js`).
 - **Últimas mejoras**: lista de entradas del manifiesto con `mejora: true`
   (Dyld, Launcher/IPA propio, Galería/frameworks, Ajustes/servicios,
   AArch64, JIT). Sin fechas: el manifiesto no declara ninguna y no se

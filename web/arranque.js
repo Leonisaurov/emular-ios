@@ -115,6 +115,11 @@
      Δpasos entre dos lecturas de estado() separadas ≥0,9 s
      (muestreo cada 1000 ms), mostrada con su ventana. */
   var velBase = null;
+
+  function resetearVelocidad() {
+    velBase = null;
+    setText("des-velocidad", "sin medir todavía");
+  }
   var medicionDesarrolloIniciada = false;
 
   function textoONoExpuesto(valor) {
@@ -145,7 +150,13 @@
     setText("des-memoria", textoONoExpuesto(snap.memoria_total || snap.memoria));
     if (typeof snap.pasos === "number") {
       var ahoraMs = ahora();
-      if (velBase && ahoraMs - velBase.t >= 900) {
+      if (velBase && snap.pasos < velBase.pasos) {
+        /* La app se reinició o se cargó otra entre lecturas: Δpasos
+           negativo daría una tasa falsa. Nueva base y hasta la
+           siguiente ventana válida, «sin medir». */
+        velBase = { pasos: snap.pasos, t: ahoraMs };
+        setText("des-velocidad", "sin medir (pasos no monótonos: app reiniciada o cambiada)");
+      } else if (velBase && ahoraMs - velBase.t >= 900) {
         var dt = (ahoraMs - velBase.t) / 1000;
         var tasa = (snap.pasos - velBase.pasos) / dt;
         setText("des-velocidad", Math.round(tasa) + " pasos/s (ventana " + dt.toFixed(1) + " s)");
@@ -650,6 +661,7 @@
       var respuesta = resultado.binario
         ? motor.cargarBinario(aBase64(resultado.bytes))
         : motor.cargar(resultado.json);
+      resetearVelocidad();
       aplicarEstado(respuesta);
       if (modoPartida) logLine("IPA", "modo partida activo desde el arranque");
       logLine("DEMO", resultado.demo.nombre + " (" + resultado.demo.bundle + ") cargada");
@@ -717,6 +729,7 @@
          if (marco) marco.hidden = true;
          var inicio = el("home-screen");
          if (inicio) inicio.hidden = false;
+         resetearVelocidad();
          aplicarEstado(motor.reiniciar());
         logLine("SYS", "máquina reiniciada");
      }]
@@ -762,6 +775,7 @@
         cargandoIPA = false;
         return;
       }
+      resetearVelocidad();
       aplicarEstado(typeof crudo === "string" ? crudo : JSON.stringify(crudo));
       if (modoPartida) logLine("IPA", "modo partida activo desde el arranque");
       ipaCargada = true;

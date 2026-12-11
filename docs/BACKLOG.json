@@ -785,6 +785,19 @@
       "proxima_accion": "Esperar ventana serializada del orquestador y ejecutar la corrida limpia"
     },
     {
+      "id": "A19-EMISOR-BLXIMM",
+      "objetivo": "Emitir BLX inmediato en el emisor WASM (enlace LR + salto directo con interworking por bit 0 del destino calculado) sobre el ABI/dispatcher actuales, con diferenciales Node vs EjecutarIR; BLX por registro sigue errorando (ventana A17) y sin enchufar al motor",
+      "prioridad": 3,
+      "dependencias": ["A18-EMISOR-BL"],
+      "criterios_aceptacion": ["BLX-imm emitido ejecuta en Node idéntico a EjecutarIR (LR/modo/estado) en A32 y Thumb", "destino fuera del conjunto emitido = error claro, nunca salto inventado", "BLX-reg sigue errorando y la ventana BLX-reg+SVC de A17 intacta"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/emisor*.go", "recompilador/DISENO-A1.md"],
+      "commit_base": "da19a0a",
+      "evidencia": "A18: BL emitido con pila de retorno (64); BLX-imm era frontera explícita del emisor, ya fijado por test de frontera en A18-fix",
+      "proxima_accion": "Emitir BLX-imm con diferenciales Node"
+    },
+    {
       "id": "E1-REGRESION-SEGURIDAD",
       "objetivo": "Suite de regresión y robustez independiente: fuzzing acotado de loader/Mach-O/ZIP, límites de memoria y rutas, fugas en sesiones largas (sin calificar crecimiento como fuga sin demostrarlo)",
       "prioridad": 5,

@@ -1693,3 +1693,60 @@
     ok  	nucleo/maquina	0.999s
     ok  	nucleo/loader	0.006s
     ```
+
+- Condiciones del crítico B23 (commits `77185eb` fix, `3d8f12b`
+  tests —este handoff va en el siguiente). Corrige dos afirmaciones
+  de la entrega B23 anterior:
+
+  - 1) Excepción legacy CORREGIDA: la nota B23 decía «nada bajo una
+    modal que cubra el punto despacha» sin matiz, pero un botón SOLO
+    `BotonUI` sin `VistaUI` escapaba (retorno anticipado `true`).
+    Ahora el bloqueo modal aplica también sin VistaUI: si alguna
+    modal cubre el punto (rect efectivo de su raíz), el legacy
+    queda bloqueado igual; fuera de toda modal se conserva el
+    fail-open de B4. Limitación declarada: sin VistaUI no hay capa
+    conocible, así que cualquier modal que cubra el punto bloquea
+    (también si el legacy viviera dentro de la modal sin vista
+    modelada; con VistaUI la capa sí se distingue). Test
+    `TestModalLegacySinVistaB23`: sin modal despacha (0x7020), bajo
+    completa y parcial no (0x7100), tras dismiss sí. La precedencia
+    Boton>TabBar>Tabla>Switch no se tocó.
+  - 2) `completion=nil` ahora emite Diag visible («completion
+    ausente (nil): no encolado», categoría `hle`), como el caso
+    sin IMP: la afirmación B23 «sin bloque/IMP … (Diag visible)»
+    pasa a ser cierta también para nil. Asertado sobre
+    `Diag.Eventos()` en `TestModalDispatchB23`.
+  - 3) `TestModalPantallaCompletaB23` añade barrido completo
+    320×480: ningún píxel con colores de la base (ventana ni sus
+    dos botones).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestModal' -v ./maquina/
+    === RUN   TestModalDispatchB23
+        modal_b23_test.go:140: modal-dispatch: present encolado y ejecutado PC=0x7300 pila=[{Presentador:40960 Presentado:45312}]
+        modal_b23_test.go:159: modal-diag-nil: evento completion ausente presente
+    --- PASS: TestModalDispatchB23 (0.00s)
+    === RUN   TestModalPintadoB23
+        modal_b23_test.go:228: modal-pintado: modal(250,230)=#6D409BFF base(22,22)=#16A1B4FF btnModal(82,182)=#D36601FF fuera(269,125)=#FCD918FF
+        modal_b23_test.go:264: modal-restaurado: zona(250,230)=#FCD918FF base(22,22)=#16A1B4FF
+    --- PASS: TestModalPintadoB23 (0.01s)
+    === RUN   TestModalPantallaCompletaB23
+        modal_b23_test.go:284: modal-full: base(22,22)=#6D409BFF centro(250,230)=#6D409BFF
+        modal_b23_test.go:311: modal-full-barrido: sin píxeles de la base en 320x480
+    --- PASS: TestModalPantallaCompletaB23 (0.00s)
+    === RUN   TestModalDoblePresentacionB23
+        modal_b23_test.go:329: modal-doble: zona(240,230)=#B08C81FF
+    --- PASS: TestModalDoblePresentacionB23 (0.07s)
+    === RUN   TestModalHitTestB23
+        modal_b23_test.go:389: modal-hit: bloqueado=0x7100 base=0x7000 modal=0x7010
+    --- PASS: TestModalHitTestB23 (0.00s)
+    === RUN   TestModalLegacySinVistaB23
+        modal_b23_test.go:449: modal-legacy: bloqueado=0x7100 restaurado=0x7020
+    --- PASS: TestModalLegacySinVistaB23 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.088s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	1.111s
+    ok  	nucleo/loader	0.005s
+    ```

@@ -1440,7 +1440,7 @@
       "prioridad": 3,
       "dependencias": ["V4-DIBUJO-DEMOS-VISTAS"],
       "criterios_aceptacion": ["sonda CDP: toque en el botón pintado de la demo UIKit ⇒ evento/dispatch observable en el motor (estado()/eventos) con píxeles coherentes; toque fuera del botón sin efecto (declarado)", "ruta IPA y home sin regresión (sondas cortas citadas); node --check limpio y gate Go verde si se toca el motor", "estadoDetalle del manifiesto actualizado solo con la interacción demostrada (nada afirmado sin sonda)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/arranque.js", "web/demos.js", "cmd/engine/main.go", "docs/agents/V.md"],
       "commit_base": "a81d0eb",

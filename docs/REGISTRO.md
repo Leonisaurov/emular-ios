@@ -19142,3 +19142,11 @@
   `curl -s http://127.0.0.1:8766/demos/uikit2.json` (200).
 - Salida: cherry-pick limpio; tests `ok`; build js ok; `200 3050`.
 - Estado: HECHO. Siguiente vía: A37/B38/V5-fix en curso.
+
+### 2026-12-11 05:40 — V5 integrada (toque demo en el canvas); V1–V5 cerradas
+- Objetivo: integrar V5 (el toque sobre el canvas en modo demo despacha a la jerarquía) tras su test de regresión Go y el matiz documental.
+- Hecho: cherry-pick `259401a`..`2e1eeea` → `main` (`15a7198`..`edf4c3d`): rama demo en `pointerdown` (tap vía `motor.tocar` sin inclinación/partida/lotes; `pointermove` sigue exigiendo IPA) y en `enviarToqueSelector` promoción por ventana clave visible + fallback `imp==0` observable tras la cadena de controles (con IMP presente el comportamiento es el mismo solo bajo la precondición IPA `UIActiva && VistaObjeto!=0`, matizado en V.md y fijado por `maquina/toque_demo_v5_test.go` por la vía real de la demo: promoción, fallback sin IMP y descarte sin ventana visible). Veredicto honesto conservado: el tap llega a la ventana/HLE, pero «Pulsa» no dispara UIControl porque la demo no define `addTarget:action:` (declarado en el manifiesto). Gate `./maquina ./loader` verde en destino, WASM reconstruido y `cdp-check` del 8766 `"ok": true`.
+- Comando: `git cherry-pick 259401a b6b497a ee93b59 2e1eeea` (wasm conservado y reconstruido; V.md union conservando el matiz);
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`; `node scripts/cdp-check.mjs`.
+- Salida: cadena aplicada; tests `ok`; build js ok; cdp-check `"ok": true`.
+- Estado: HECHO. Siguiente vía: A37-crítica/B38 en curso; el frente V queda libre para la siguiente visibilidad (registro de uikit2 en el manifiesto cuando el orquestador lo asigne).

@@ -19294,3 +19294,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio (auto-merge de dyld.go); tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A42/B46 en curso; el frente V queda libre tras V12.
+
+### 2026-12-11 06:35 — V13 integrada (registro de uikit8); gate con click «UIKit 8» en destino
+- Objetivo: integrar V13 (octava demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `5704829`+`f1a2aee` → `main` (`608394f`..`22296f2`): entrada «UIKit 8» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), home 22/dock 4/total 28, estado verificada a la evidencia Go de B46 (tap reconocido estado 3 leído en el callback, arrastre a +35 sin dispatch). Gate en destino: `cdp-check` del 8766 `"ok": true` y sonda propia del orquestador: click `.app[data-app="UIKit 8"]` → `sel="UIKit 8"`, `bundle=demo.nucleo.uikit8`, `pasos=77`, `pixeles=153600`, evento real `addGestureRecognizer: 0x4008 adjunto a 0x4004`. Nota de proceso: el commit incluye los flips/bloques de backlog de B46/B47/V13 que quedaron sin commitear en el paso anterior (verificado por diff antes de commitear).
+- Comando: `git cherry-pick 5704829 f1a2aee`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit8-click-probe.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 77 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A42-crítica/B47 en curso; el frente V queda libre tras V13 (las ocho demos B34–B46 están registradas y verificadas en destino).

@@ -1048,3 +1048,59 @@ Verificación V17 (literal): `node --check web/demos.js` y
 clave `"UIKit 12": "uikit12"` y de la opción `value="uikit12"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V18 — Registro de la decimotercera demo UIKit de B55 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B55: escena de recognizers, demo uikit13 y
+test); nada de V1–V17 se perdió al hacer `git reset --hard main`
+(punta tras la integración B55), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V17 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit13"`, nombre visible
+  «UIKit 13», `bundle "demo.nucleo.uikit13"`, `archivo
+  "demos/uikit13.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de rejilla 2×2 sin CSS
+  nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "cuatro gestos
+  UIKit"`, `mejora: true`, `enLauncher: true` (`ordenLauncher: 27`,
+  siguiente al de «UIKit 12»), sin dock. `estado: "verificada"` con
+  `estadoDetalle` literal a la evidencia Go: cuatro recognizers
+  (pan/tap/long-press/swipe) en vistas disjuntas despachando solo al
+  suyo con la secuencia de marcas exacta `[PAN PAN PAN TAP LP LP
+  SWIPE]` y control negativo cruzado (`TestDemoUIKit13B55`,
+  `docs/agents/B.md:3983-3990`); ruta HTTP 200 (3154 B);
+  click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 13": "uikit13"` en `DEMOS_POR_APP`, junto a
+  «UIKit 12» (nunca por bundle).
+- `web/index.html`: `<option value="uikit13">UIKit 13 · cuatro
+  gestos</option>` en `#demo-select`, tras la de UIKit 12.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16/V17): antes grid generado 26
+items (22 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 32; después **grid generado 27 items (23 sin dock + 4
+duplicadas) / dock 4 / lista 33**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v18.mjs`): click en
+`.app[data-app="UIKit 13"]` → Ejecutar (un lote; la demo termina en 219
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit13`, eventos de los cuatro recognizers reales
+(`UILongPressGestureRecognizer`/`UISwipeGestureRecognizer` con
+`initWithTarget:action:` y `addGestureRecognizer:` por vista),
+`errores=[]`. Captura `~/Develop/.tmp/v18-uikit13.png`: las cuatro
+vistas en rejilla 2×2 visibles en el teléfono. El gate conjunto en
+destino (8766, `cdp-check` + click «UIKit 13») lo ejecuta el orquestador
+al integrar.
+
+Verificación V18 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit13.json` → `200 3154`;
+`curl …/demos.js` → `200 34739` (8772 de este worktree); grep de la
+clave `"UIKit 13": "uikit13"` y de la opción `value="uikit13"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

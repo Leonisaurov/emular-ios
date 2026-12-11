@@ -790,7 +790,7 @@
       "prioridad": 3,
       "dependencias": ["A18-EMISOR-BL"],
       "criterios_aceptacion": ["BLX-imm emitido ejecuta en Node idéntico a EjecutarIR (LR/modo/estado) en A32 y Thumb", "destino fuera del conjunto emitido = error claro, nunca salto inventado", "BLX-reg sigue errorando y la ventana BLX-reg+SVC de A17 intacta"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/emisor*.go", "recompilador/DISENO-A1.md"],
       "commit_base": "da19a0a",
@@ -809,6 +809,19 @@
       "commit_base": "da19a0a",
       "evidencia": "B11: multilínea integrada; UITextField no existía en el modelo (solo UILabel/botón)",
       "proxima_accion": "Modelar UITextField (texto/placeholder/secure) con pintado y tests"
+    },
+    {
+      "id": "A20-EMISOR-PC-LISTA",
+      "objetivo": "Emitir PC-en-lista (LDM/POP con PC) vía id dinámico en el dispatcher (el valor cargado manda, con interworking por bit 0), con diferenciales Node vs EjecutarIR; cerrar además los 2 huecos menores del crítico A19 (callee Thumb→ARM que lea LR impar asertado, y desborde vía BLX-imm con cadena de 65)",
+      "prioridad": 3,
+      "dependencias": ["A19-EMISOR-BLXIMM"],
+      "criterios_aceptacion": ["PC-en-lista emitido ejecuta en Node idéntico a EjecutarIR (LR/PC/modo) en los casos del prototipo", "los 2 huecos de cobertura de A19 quedan fijados por test ejecutado", "sin enchufar al motor ni afirmar velocidad"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/emisor*.go", "recompilador/DISENO-A1.md"],
+      "commit_base": "da19a0a",
+      "evidencia": "A19: BLX-imm emitido APROBAR; huecos: callee Thumb→ARM no lee LR en el diferencial, desborde BLX-imm sin test (código espejo correcto por lectura)",
+      "proxima_accion": "PC-en-lista vía id dinámico + 2 tests de cobertura A19"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

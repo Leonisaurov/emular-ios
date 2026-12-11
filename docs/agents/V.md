@@ -1159,3 +1159,57 @@ Verificación V19 (literal): `node --check web/demos.js` y
 clave `"UIKit 14": "uikit14"` y de la opción `value="uikit14"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V20 — Registro de la decimoquinta demo UIKit de B59 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B58/B59: pinch gesture, demo uikit15 y
+tests); nada de V1–V19 se perdió al hacer `git reset --hard main`
+(punta tras la integración B59), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V19 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit15"`, nombre visible
+  «UIKit 15», `bundle "demo.nucleo.uikit15"`, `archivo
+  "demos/uikit15.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de pinch sin CSS
+  nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "pellizco UIKit"`,
+  `mejora: true`, `enLauncher: true` (`ordenLauncher: 29`, siguiente al
+  de «UIKit 14»), sin dock. `estado: "verificada"` con `estadoDetalle`
+  literal a la evidencia Go: `UIPinchGestureRecognizer` adjunto con
+  began (scale=1 leído en callback), changed (scale exacto 1,5) y
+  ended liberando ambos dedos, un solo dedo sin dispatch
+  (`TestDemoUIKit15B59`, `docs/agents/B.md:4267-4273`); ruta HTTP 200
+  (1441 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 15": "uikit15"` en `DEMOS_POR_APP`, junto a
+  «UIKit 14» (nunca por bundle).
+- `web/index.html`: `<option value="uikit15">UIKit 15 · gesto
+  pinch</option>` en `#demo-select`, tras la de UIKit 14.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V19): antes grid generado 28
+items (24 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 34; después **grid generado 29 items (25 sin dock + 4
+duplicadas) / dock 4 / lista 35**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v20.mjs`): click en
+`.app[data-app="UIKit 15"]` → Ejecutar (un lote; la demo termina en 77
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit15`, eventos `UIPinchGestureRecognizer alloc` /
+`initWithTarget:action:` / `addGestureRecognizer:` reales,
+`errores=[]`. Captura `~/Develop/.tmp/v20-uikit15.png`: la vista
+objetivo del pinch visible en el teléfono. El gate conjunto en destino
+(8766, `cdp-check` + click «UIKit 15») lo ejecuta el orquestador al
+integrar.
+
+Verificación V20 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit15.json` → `200 1441`;
+`curl …/demos.js` → `200 37444` (8772 de este worktree); grep de la
+clave `"UIKit 15": "uikit15"` y de la opción `value="uikit15"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

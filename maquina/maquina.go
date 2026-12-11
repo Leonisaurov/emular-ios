@@ -961,6 +961,7 @@ func (m *Maquina) Paso() error {
 	m.prepararImagenFuente(pcAntes)
 	if m.ejecutarGanchos(pcAntes) {
 		m.Pasos++
+		m.HLE.Pasos = m.Pasos // B53: espejo para el derivado de fase del pintor
 		m.Estado = core.Ejecutando
 		return nil
 	}
@@ -1001,6 +1002,7 @@ func (m *Maquina) Paso() error {
 		err = m.CPU.Paso()
 	}
 	m.Pasos++
+	m.HLE.Pasos = m.Pasos // B53: espejo para el derivado de fase del pintor
 
 	if m.HLE.Sio2Pendiente && !m.EventoActivo {
 		m.HLE.Sio2Pendiente = false

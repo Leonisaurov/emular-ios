@@ -22,6 +22,11 @@ type EstadoHLE struct {
 	FuenteTextura         uint32               // id de la textura subida desde el atlas
 	DepthTest             bool                 // GL_DEPTH_TEST (activo por defecto en GL)
 	CullActivo            bool                 // GL_CULL_FACE
+	// Pasos (B53): espejo del reloj de pasos del modelo
+	// (Maquina.Pasos), sincronizado en Paso() para que el pintor —
+	// que trabaja solo sobre el contrato del EstadoHLE — derive la
+	// fase del indicador sin camino paralelo.
+	Pasos uint64
 	CaraFrontal           uint32               // 0x900=CCW, 0x901=CW
 	CullModo              uint32               // 0x404=FRONT, 0x405=BACK, 0x408=FRONT_AND_BACK
 	BlendActivo           bool                 // GL_BLEND
@@ -504,6 +509,13 @@ type VistaUI struct {
 	// declarado, sin animación modelada). Sin target/action ni
 	// eventos. Sin frame: rect a cero (declarado, como B28/B31).
 	Progreso float32 `json:"progreso,omitempty"`
+	// UIActivityIndicatorView mínimo (B53): estado animando y
+	// hidesWhenStopped (defecto true de UIKit al nacer vía
+	// obtenerVista). Sin target/action ni eventos. Sin frame: rect
+	// a cero (declarado, como B28/B31). La fase NO se almacena: se
+	// deriva de Pasos en el contrato (ver faseIndicador).
+	Animando       bool `json:"animando,omitempty"`
+	OcultaAlParar  bool `json:"oculta_al_parar"`
 	// UIStepper (B32): comparte el rango/valor/target de arriba con
 	// UISlider (mismos helpers de clamp y de disparo); añade paso
 	// (defecto UIKit 1) y wraps (defecto false: en los extremos el
@@ -585,6 +597,24 @@ const (
 	umbralSwipePuntos                 float32 = 30
 	toleranciaTransversalSwipePuntos  float32 = 15
 )
+
+// Fase del indicador (B53, DECLARADO): no hay reloj real en el
+// modelo; la fase se deriva de los pasos de ejecución
+// (Maquina.Pasos, espejados en EstadoHLE.Pasos):
+// fase = (Pasos / pasosPorFaseIndicador) mod fasesIndicador, con
+// pasosPorFaseIndicador = 10 y fasesIndicador = 12 radios. El
+// brillo de cada radio decrece con su edad tras la cabeza:
+// 255 - edad*pasoBrilloIndicador (declarado en el pintor).
+const (
+	pasosPorFaseIndicador uint64 = 10
+	fasesIndicador               = 12
+	pasoBrilloIndicador          = 16
+)
+
+// faseIndicador (B53) deriva la fase vigente de unos pasos dados.
+func faseIndicador(pasos uint64) int {
+	return int((pasos / pasosPorFaseIndicador) % uint64(fasesIndicador))
+}
 
 // PanRecogUI es un UIPanGestureRecognizer mínimo (B42) y, con EsTap,
 // EsLongPress o EsSwipe, un UITapGestureRecognizer (B45), un
@@ -710,6 +740,9 @@ func (e *EstadoHLE) obtenerVista(objeto uint32, clase string) *VistaUI {
 			if clase == "UISegmentedControl" {
 				v.SegmentoSeleccionado = -1 // B33: sin selección al fijarse la clase tarde
 			}
+			if clase == "UIActivityIndicatorView" {
+				v.OcultaAlParar = true // B53: defecto UIKit también con clase tardía
+			}
 		}
 		return v
 	}
@@ -719,6 +752,10 @@ func (e *EstadoHLE) obtenerVista(objeto uint32, clase string) *VistaUI {
 	}
 	maxSlider := float32(0)
 	pasoStepper := float32(0)
+	ocultaAlParar := false
+	if clase == "UIActivityIndicatorView" {
+		ocultaAlParar = true // B53: hidesWhenStopped por defecto true (UIKit)
+	}
 	if clase == "UISlider" {
 		maxSlider = 1 // B30: defecto UIKit min=0, max=1, value=0
 	}
@@ -726,7 +763,7 @@ func (e *EstadoHLE) obtenerVista(objeto uint32, clase string) *VistaUI {
 		maxSlider = 100 // B32: defecto UIKit min=0, max=100, step=1, wraps=false
 		pasoStepper = 1
 	}
-	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: lineas, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1, SliderMaximo: maxSlider, StepperPaso: pasoStepper, SegmentoSeleccionado: -1}
+	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: lineas, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1, SliderMaximo: maxSlider, StepperPaso: pasoStepper, SegmentoSeleccionado: -1, OcultaAlParar: ocultaAlParar}
 	e.Vistas[objeto] = v
 	return v
 }

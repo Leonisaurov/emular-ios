@@ -3,6 +3,7 @@ package maquina
 import (
 	"encoding/binary"
 	"hash/fnv"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -132,6 +133,40 @@ func (e *EstadoHLE) PintarVistas2D(destino []byte, ancho, alto int) {
 // Si el buffer es menor que ancho*alto*4 no hace nada.
 func PintarJerarquiaEn(destino []byte, ancho, alto int, j JerarquiaVistas) {
 	PintarJerarquiaEnEscala(destino, ancho, alto, j, 1)
+}
+
+// pintarIndicador2D (B53) dibuja el indicador como fasesIndicador
+// radios de 1 px desde el 35% del radio al borde, con el radio 0
+// apuntando hacia arriba; el brillo de cada radio decrece con su
+// edad tras la cabeza de la fase: 255-edad*pasoBrilloIndicador
+// (declarado). Muestreo por píxel entero a lo largo de cada radio,
+// recortado por clipPx como el resto.
+func pintarIndicador2D(destino []byte, ancho, alto int, rectPx [4]float32, clipPx [4]float32, fase int) {
+	radio := rectPx[2]
+	if rectPx[3] < radio {
+		radio = rectPx[3]
+	}
+	radio /= 2
+	if radio <= 0 {
+		return
+	}
+	cx := rectPx[0] + rectPx[2]/2
+	cy := rectPx[1] + rectPx[3]/2
+	for i := 0; i < fasesIndicador; i++ {
+		edad := (fase - i) % fasesIndicador
+		if edad < 0 {
+			edad += fasesIndicador
+		}
+		brillo := uint8(255 - edad*pasoBrilloIndicador)
+		ang := -math.Pi/2 + float64(i)*2*math.Pi/float64(fasesIndicador)
+		cosA, sinA := math.Cos(ang), math.Sin(ang)
+		for t := radio * 0.35; t <= radio; t++ {
+			x := cx + float32(cosA)*t
+			y := cy + float32(sinA)*t
+			rellenarRect2D(destino, ancho, alto, [4]float32{float32(int(x)), float32(int(y)), 1, 1},
+				[4]uint8{brillo, brillo, brillo, 0xFF}, clipPx)
+		}
+	}
 }
 
 // PintarJerarquiaEnEscala pinta como PintarJerarquiaEn pero convirtiendo
@@ -502,6 +537,19 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			if anchoRelleno > 0 {
 				rellenarRect2D(destino, ancho, alto,
 					[4]float32{rectPx[0], rectPx[1], anchoRelleno, rectPx[3]}, ColorTexto2D, clipPx)
+			}
+			return
+		}
+		if v.Clase == "UIActivityIndicatorView" {
+			// Indicador (B53): el fondo ya pintado es la pista
+			// vacía; parado SIN hidesWhenStopped se pinta estático
+			// en fase 0 (declarado), parado CON hides no se dibuja
+			// ningún radio. rectPx/clipPx ya traen el scroll
+			// ancestro y la escala (camino compartido).
+			if v.IndicadorAnimando {
+				pintarIndicador2D(destino, ancho, alto, rectPx, clipPx, v.IndicadorFase)
+			} else if !v.IndicadorOculta {
+				pintarIndicador2D(destino, ancho, alto, rectPx, clipPx, 0)
 			}
 			return
 		}

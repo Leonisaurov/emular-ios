@@ -1778,6 +1778,38 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else {
 				m.Registros.R[0] = 0
 			}
+		case "startAnimating":
+			// UIActivityIndicatorView (B53): sin frame la vista nace
+			// con rect a cero vía obtenerVista (declarado B28/B31).
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.Animando = true
+			m.Registros.R[0] = receptor
+		case "stopAnimating":
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.Animando = false
+			m.Registros.R[0] = receptor
+		case "setAnimating:":
+			// Equivalente declarado: bool en r2 (0/1 como isAnimating).
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.Animando = m.Registros.R[2] != 0
+			m.Registros.R[0] = receptor
+		case "isAnimating":
+			if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Animando {
+				m.Registros.R[0] = 1
+			} else {
+				m.Registros.R[0] = 0
+			}
+		case "setHidesWhenStopped:":
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.OcultaAlParar = m.Registros.R[2] != 0
+			m.Registros.R[0] = receptor
+		case "hidesWhenStopped":
+			// Sin vista aún: defecto UIKit true (sin crear nada).
+			if vista, ok := m.HLE.Vistas[receptor]; ok && !vista.OcultaAlParar {
+				m.Registros.R[0] = 0
+			} else {
+				m.Registros.R[0] = 1
+			}
 		case "setStepValue:":
 			// UIStepper (B32): float en r2, patrón B30. Se guarda tal
 			// cual (un paso ≤0 invierte/no mueve por aritmética del

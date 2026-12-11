@@ -65,6 +65,13 @@ type VistaPlana struct {
 	// pintor rellena la fracción entera progreso×ancho desde la
 	// izquierda sobre la pista (fondo derivado).
 	Progreso float32
+	// UIActivityIndicatorView (B53): animando, hidesWhenStopped y
+	// la fase YA derivada de EstadoHLE.Pasos en la instantánea
+	// (faseIndicador); parado con !hides se pinta estático en
+	// fase 0 (declarado), parado con hides no se pintan radios.
+	IndicadorAnimando bool
+	IndicadorOculta   bool
+	IndicadorFase     int
 	// UISegmentedControl (B33): títulos ya resueltos y selección
 	// vigente (-1 = ninguna); el pintor reparte el Rect en segmentos
 	// iguales (entero) con la franja resto a la derecha sin segmento.
@@ -184,6 +191,11 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 			vp.SliderMaximo = v.SliderMaximo
 			vp.SliderValor = v.SliderValor
 			vp.Progreso = v.Progreso
+			vp.IndicadorAnimando = v.Animando
+			vp.IndicadorOculta = v.OcultaAlParar
+			if v.Clase == "UIActivityIndicatorView" {
+				vp.IndicadorFase = faseIndicador(e.Pasos)
+			}
 			vp.SegTitulos = append(vp.SegTitulos, v.SegmentoTitulos...)
 			vp.SegSeleccionado = v.SegmentoSeleccionado
 			if ctrl := e.AlertaCtrl; ctrl != nil && ctrl.Objeto == obj {

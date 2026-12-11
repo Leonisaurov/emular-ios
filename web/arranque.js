@@ -983,9 +983,26 @@
         });
       }
       marco.addEventListener("pointerdown", function (evento) {
-        if (!motor || !ipaRenderActiva || typeof motor.tocar !== "function") return;
+        if (!motor || typeof motor.tocar !== "function") return;
         var p = coordsPuntero(evento);
         if (!p) return;
+        if (!ipaRenderActiva) {
+          // Demo con jerarquía pintada (p. ej. UIKit): el toque se entrega
+          // a la vista como tap (touchesEnded vía motor.tocar), sin
+          // inclinación ni entrada en partida —eso es solo de la ruta IPA—.
+          // Sin canvas visible (demo sin vistas) no hay qué tocar.
+          if (marco.hidden) return;
+          tocando = true;
+          senalar(evento);
+          var enviadoDemo = motor.tocar(p.x, p.y);
+          if (typeof enviadoDemo === "string" && enviadoDemo.indexOf("error:") === 0) {
+            fallar(enviadoDemo);
+            return;
+          }
+          aplicarEstado(enviadoDemo);
+          logLine("UI", "toque demo " + Math.round(p.x) + "," + Math.round(p.y) + " -> vista");
+          return;
+        }
         // El gesto se registra y la inclinación se entrega siempre, incluso
         // si el motor está ocupado (p. ej. durante los lotes de dibujarIPA
         // al cargar): descartar el pointerdown dejaba tocando=false y

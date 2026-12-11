@@ -3497,10 +3497,21 @@ func (m *Maquina) aplicarPan(x, y float32) {
 
 func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	if !m.HLE.UIActiva || m.HLE.VistaObjeto == 0 {
-		if touchCola {
-			m.encolarToque(selector, x, y)
+		// Demo con ventana clave visible (makeKeyAndVisible vía svc #7):
+		// la ventana visible ES la UI activa a efectos de toque —los
+		// tests B2x/B3x fijan UIActiva/VistaObjeto a mano para esto—.
+		// Sin ventana visible sigue el descarte/encolado de siempre.
+		if m.HLE.VentanaVisible && m.HLE.Ventana != 0 && len(m.HLE.Vistas) > 0 {
+			m.HLE.UIActiva = true
+			if m.HLE.VistaObjeto == 0 {
+				m.HLE.VistaObjeto = m.HLE.Ventana
+			}
+		} else {
+			if touchCola {
+				m.encolarToque(selector, x, y)
+			}
+			return nil
 		}
-		return nil
 	}
 	// UIKit entrega el toque en el run loop, no dentro de un evento en curso.
 	// Si el bucle está ocupado se encola hasta un límite seguro; anidar un
@@ -3700,13 +3711,10 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		fmt.Fprintf(os.Stderr, "TOQUE paso=%d sel=%s imp=0x%X x=%v y=%v vista=%s\n",
 			m.Pasos, selector, imp, x, y, m.HLE.Vista)
 	}
-	if imp == 0 {
-		if os.Getenv("IOS_DUMP_TOUCH") != "" {
-			fmt.Fprintf(os.Stderr, "TOQUE sin IMP sel=%s vista=%s metodos=%v paso=%d\n",
-				selector, m.HLE.Vista, m.HLE.Metodos[m.HLE.Vista], m.Pasos)
-		}
-		return fmt.Errorf("sin %s en %s", selector, m.HLE.Vista)
-	}
+	// Sin IMP en la vista todavía no es error: los controles del modelo
+	// (botón, slider, …) despachan antes que el handler genérico de la
+	// vista GL, y una demo JSON no trae clase GL con touchesEnded. El
+	// chequeo imp==0 queda como fallback tras la cadena de controles.
 	m.TocX, m.TocY = x, y
 	m.ToquesUIKit = true
 	m.toqueActivo = true
@@ -3747,6 +3755,15 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.despacharSwitchUIKit(x, y, "envio") {
+		return nil
+	}
+	if imp == 0 {
+		// Ningún control lo consumió y la vista no tiene handler
+		// (demo sin clase GL): el toque llegó a la ventana visible y
+		// se entrega sin handler —default de UIResponder—, observable
+		// en ToquesEntregados/Diag en vez de error.
+		m.ToquesEntregados++
+		m.Diag.Evento("hle", fmt.Sprintf("toque UIKit %s en %.0f,%.0f (sin handler en la vista)", selector, x, y))
 		return nil
 	}
 	// El tercer argumento es el UIEvent: con 0 el handler hace

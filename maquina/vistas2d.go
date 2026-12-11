@@ -52,6 +52,10 @@ import (
 //     hit-test).
 //   - Con ventana clave conocida, sólo pinta el subárbol de esa ventana
 //     (raíz de la cadena de padres); sin clave conocida, todo lo visible.
+//   - Modal (B23): los subárboles de `Modales` no se pintan en la
+//     pasada base; se pintan después, en orden de apilado, cada uno
+//     recortado a su Rect (una modal a pantalla completa tapa la
+//     base; una parcial deja ver la base fuera de su rect).
 //   - Rects recortados al buffer; coords fijadas con truncamiento.
 //     Los rects del contrato están en PUNTOS: con escala de perfil
 //     (B9) se multiplican por la escala entero (bloques enteros, sin
@@ -225,14 +229,48 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 		}
 		return dx, dy, clip
 	}
-	for _, v := range orden {
-		if oculto[v.Objeto] {
-			continue
+	// Modal (B23): subárboles presentados (pre-order desde cada raíz
+	// de Modales, con el mismo criterio Padre==padre de `visitar`).
+	// La pasada base los excluye SIEMPRE (aunque cuelguen de la
+	// ventana en Padre/Subvistas) y la pasada modal los pinta
+	// encima, en orden de apilado, recortados al rect de SU raíz:
+	// una modal a pantalla completa tapa la base en toda la
+	// pantalla; una parcial deja ver la base fuera de su rect.
+	subarbolDe := func(raizObj uint32) []VistaPlana {
+		raiz, ok := porObjeto[raizObj]
+		if !ok {
+			return nil
 		}
-		if j.Ventana != 0 && raizDe(v) != j.Ventana {
-			continue
+		salida := []VistaPlana{}
+		vistos := map[uint32]bool{}
+		var recorrer func(w VistaPlana)
+		recorrer = func(w VistaPlana) {
+			if vistos[w.Objeto] {
+				return
+			}
+			vistos[w.Objeto] = true
+			salida = append(salida, w)
+			for _, hijoObj := range w.Subvistas {
+				if hijo, ok := porObjeto[hijoObj]; ok && hijo.Padre == w.Objeto {
+					recorrer(hijo)
+				}
+			}
 		}
+		recorrer(raiz)
+		return salida
+	}
+	enModal := make(map[uint32]bool)
+	for _, raizObj := range j.Modales {
+		for _, w := range subarbolDe(raizObj) {
+			enModal[w.Objeto] = true
+		}
+	}
+	// pintarUna pinta UNA vista (su fondo y su contenido especial), con
+	// el clip de scroll de siempre intersectado con clipLimite (para
+	// la base, el buffer; para una modal, el rect de su raíz).
+	pintarUna := func(v VistaPlana, clipLimite [4]float32) {
 		dxPt, dyPt, clipPx := transformadaDe(v, map[uint32]bool{})
+		clipPx = interseccionRectPx(clipPx, clipLimite)
 		rectEffPt := [4]float32{v.Rect[0] + dxPt, v.Rect[1] + dyPt, v.Rect[2], v.Rect[3]}
 		rectPx := [4]float32{rectEffPt[0] * float32(esc), rectEffPt[1] * float32(esc), rectEffPt[2] * float32(esc), rectEffPt[3] * float32(esc)}
 		rellenarRect2D(destino, ancho, alto, rectPx, ColorVista2D(v.Clase, v.Objeto), clipPx)
@@ -251,14 +289,14 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			}
 			rellenarRect2D(destino, ancho, alto,
 				[4]float32{thumbX, rectPx[1], lado, rectPx[3]}, ColorTexto2D, clipPx)
-			continue
+			return
 		}
 		if v.Clase == "UIImageView" && v.Imagen != nil {
 			// Imagen escalada al rect (B18): muestreo por bloques
 			// enteros (punto más cercano, sin suavizado), recorte al rect
 			// efectivo y al clip del viewport/scroll como el resto.
 			pintarImagen2D(destino, ancho, alto, rectPx, clipPx, v.Imagen)
-			continue
+			return
 		}
 		if v.Clase == "UINavigationBar" {
 			// Título del item centrado (B19); los botones laterales ya
@@ -266,7 +304,7 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			if v.TituloItem != "" {
 				pintarTexto2D(destino, ancho, alto, rectEffPt, v.TituloItem, true, esc, clipPx, 1)
 			}
-			continue
+			return
 		}
 		if v.Clase == "UITabBar" {
 			// Items (B20): el seleccionado lleva su color derivado
@@ -289,7 +327,7 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 					pintarTexto2D(destino, ancho, alto, badge, it.Badge, true, esc, clipPx, 1)
 				}
 			}
-			continue
+			return
 		}
 		if v.Clase == "UITableView" {
 			// Filas (B21): rect aplicado con el desplazamiento del
@@ -322,7 +360,7 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 				sep := [4]float32{rectFilaPx[0], rectFilaPx[1] + rectFilaPx[3] - float32(esc), rectFilaPx[2], float32(esc)}
 				rellenarRect2D(destino, ancho, alto, sep, ColorTexto2D, clipFilas)
 			}
-			continue
+			return
 		}
 		if v.Clase == "UITextField" {
 			// Campo de texto (B12): una línea siempre. Con texto real
@@ -343,7 +381,7 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 					pintarCursor2D(destino, ancho, alto, rectPx, clipPx, finX, y0, escTexto, esc)
 				}
 			}
-			continue
+			return
 		}
 		texto := v.Texto
 		if v.EsBoton && v.Titulo != "" {
@@ -351,6 +389,34 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 		}
 		if texto != "" {
 			pintarTexto2D(destino, ancho, alto, rectEffPt, texto, v.EsBoton, esc, clipPx, v.NumeroLineas)
+		}
+	}
+	// Pasada base: como hasta B22, sin los subárboles presentados.
+	for _, v := range orden {
+		if oculto[v.Objeto] || enModal[v.Objeto] {
+			continue
+		}
+		if j.Ventana != 0 && raizDe(v) != j.Ventana {
+			continue
+		}
+		pintarUna(v, clipBuffer)
+	}
+	// Pasada modal (B23): cada presentada encima de la anterior, con
+	// su subárbol recortado a su rect efectivo. El oculto efectivo se
+	// reutiliza (la cadena de Padre manda, incluido ocultar la raíz).
+	for _, raizObj := range j.Modales {
+		raiz, ok := porObjeto[raizObj]
+		if !ok {
+			continue
+		}
+		dxR, dyR, _ := transformadaDe(raiz, map[uint32]bool{})
+		rectRaizPx := [4]float32{(raiz.Rect[0] + dxR) * float32(esc), (raiz.Rect[1] + dyR) * float32(esc),
+			raiz.Rect[2] * float32(esc), raiz.Rect[3] * float32(esc)}
+		for _, w := range subarbolDe(raizObj) {
+			if oculto[w.Objeto] {
+				continue
+			}
+			pintarUna(w, rectRaizPx)
 		}
 	}
 }

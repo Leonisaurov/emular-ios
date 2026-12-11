@@ -114,6 +114,12 @@ type JerarquiaVistas struct {
 	// Vistas ordenadas por (Nivel, Objeto). Incluye toda VistaUI
 	// modelada y todo botón aunque no se le haya modelado vista.
 	Vistas []VistaPlana
+	// Modales (B23): raíces de las vistas presentadas, de la primera
+	// a la última (orden de apilado). El presentador debe pintarlas
+	// DESPUÉS de la base, en este orden, recortadas cada una a su
+	// Rect; sus subárboles no pertenecen a la base aunque cuelguen
+	// de ella en Padre/Subvistas.
+	Modales []uint32
 }
 
 // InstantaneaVistas construye el contrato plano desde el estado HLE.
@@ -212,11 +218,16 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 		}
 		return planas[i].Objeto < planas[j].Objeto
 	})
+	modales := make([]uint32, 0, len(e.ModalPila))
+	for _, mp := range e.ModalPila {
+		modales = append(modales, mp.Presentado)
+	}
 	return JerarquiaVistas{
 		Pantalla:       e.BoundsPantalla(),
 		Ventana:        e.Ventana,
 		VentanaVisible: e.VentanaVisible,
 		Vistas:         planas,
+		Modales:        modales,
 	}
 }
 

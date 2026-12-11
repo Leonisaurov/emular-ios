@@ -322,6 +322,12 @@ type Maquina struct {
 	alertaClicPend   bool // clic de UIAlertView pendiente de hueco del run loop
 	alertaClicIndice uint32
 	accionPend       string // selector pendiente de hueco del run loop
+	// completionsPend (B23): bloques completion de present/dismiss
+	// con IMP (invoke), en orden; se entregan en el siguiente hueco
+	// del run loop (DespacharEventoUI), como accionPend. La animación
+	// se ignora declarada: el estado modal cambia al instante y lo
+	// único diferido es la entrega del bloque.
+	completionsPend []uint32
 
 	diagDe90, diagDed4, diagDed8, diagDedc          uint32
 	diagDe90Val, diagDed4R2, diagDed4R3, diagDed4R4 uint32

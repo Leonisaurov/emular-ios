@@ -188,6 +188,13 @@ type EstadoHLE struct {
 	// UIAlertView modelada: delegado y títulos de sus botones (cancelar
 	// primero) para poder entregar alertView:clickedButtonAtIndex:.
 	Alerta *AlertaUI
+	// ModalPila (B23): pila de presentaciones modales vivas, de la
+	// primera a la última (la última pinta encima y tapa a las demás
+	// en su rect). El objeto presentado hace las veces de raíz de su
+	// vista en VistaUI (Rect = rect de su vista, Subvistas = su
+	// contenido): no hay objeto VC separado con `view` asociado en
+	// este modelo (simplificación declarada en dyld.go).
+	ModalPila []ModalPres
 	// Tags de los objetos UIKit modelados (UIControl/UIAlertView leen tag
 	// para decidir qué acción ejecutar).
 	Tags     map[uint32]uint32
@@ -405,6 +412,13 @@ type VistaUI struct {
 	ImagenError string    `json:"imagen_error,omitempty"`
 	Padre       uint32    `json:"padre,omitempty"`
 	Subvistas   []uint32  `json:"subvistas,omitempty"`
+}
+
+// ModalPres es una presentación modal viva (B23): el presentador y el
+// VC presentado (su objeto hace las veces de raíz de su vista).
+type ModalPres struct {
+	Presentador uint32
+	Presentado  uint32
 }
 
 // AlertaUI es una UIAlertView sintética: su delegado recibe el clic de botón

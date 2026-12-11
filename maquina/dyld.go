@@ -1236,6 +1236,88 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = 0
 			}
 
+		case "presentViewController:animated:completion:":
+			// Presentación modal (B23): el presentador apila al
+			// presentado en ModalPila y el cambio es INSTANTÁNEO
+			// (la animación `animated:` se ignora declarada, sin
+			// temporizador). AApcs: presentado=r2, animated=r3,
+			// completion en [sp] (bloque, ver encolarCompletion).
+			// Simplificación declarada: el objeto presentado hace
+			// las veces de raíz de su vista en VistaUI (su Rect es
+			// el rect de la modal y sus Subvistas su contenido,
+			// como VistaObjeto); no hay un objeto VC separado con
+			// `view` asociado ni ciclo viewDidLoad. Presentar dos
+			// veces SIN dismiss APILA (la segunda modal queda
+			// encima, como presentar desde la presentada). Sin
+			// presentado (nil) no apila y no encola completion
+			// (Diag visible); presentarse a sí mismo o un objeto
+			// ya presentado se ignora (Diag) pero el completion
+			// sí se encola, porque la llamada «vuelve».
+			presentado := m.Registros.R[2]
+			completion := m.Memoria.Leer32(m.Registros.R[13])
+			if presentado == 0 {
+				m.Diag.Evento("hle", fmt.Sprintf("presentViewController sobre 0x%X con presentado nil: ignorado (completion no encolado)", receptor))
+			} else {
+				duplicado := presentado == receptor
+				for _, mp := range m.HLE.ModalPila {
+					if mp.Presentado == presentado {
+						duplicado = true
+					}
+				}
+				if duplicado {
+					m.Diag.Evento("hle", fmt.Sprintf("presentViewController sobre 0x%X presenta 0x%X ya presentado o a sí mismo: ignorado (no apila)", receptor, presentado))
+				} else {
+					m.HLE.obtenerVista(presentado, m.HLE.Instancias[presentado])
+					m.HLE.ModalPila = append(m.HLE.ModalPila, ModalPres{Presentador: receptor, Presentado: presentado})
+					m.Diag.Evento("hle", fmt.Sprintf("presentViewController: 0x%X presenta 0x%X (pila=%d, animated ignorado)", receptor, presentado, len(m.HLE.ModalPila)))
+				}
+				m.encolarCompletion(completion)
+			}
+			m.Registros.R[0] = receptor
+		case "dismissViewControllerAnimated:completion:":
+			// Cierre modal (B23): animated=r2 (ignorado declarado),
+			// completion=r3. Vale sobre la presentada (se cierra a
+			// sí misma y lo apilado encima) y sobre el presentador
+			// (cierra lo que presentó y su cadena): se busca la
+			// entrada MÁS BAJA en la que el receptor sea presentador
+			// o presentado y se retiran esa y las de encima. Sin
+			// coincidencia no cambia nada (Diag visible). El
+			// completion se encola siempre que haya IMP, también
+			// sin nada que cerrar (la llamada «vuelve»).
+			cerrada := false
+			for i, mp := range m.HLE.ModalPila {
+				if mp.Presentador == receptor || mp.Presentado == receptor {
+					m.HLE.ModalPila = m.HLE.ModalPila[:i]
+					cerrada = true
+					m.Diag.Evento("hle", fmt.Sprintf("dismissViewController sobre 0x%X: cerradas desde la entrada %d (pila=%d, animated ignorado)", receptor, i, len(m.HLE.ModalPila)))
+					break
+				}
+			}
+			if !cerrada {
+				m.Diag.Evento("hle", fmt.Sprintf("dismissViewController sobre 0x%X sin modal que cerrar", receptor))
+			}
+			m.encolarCompletion(m.Registros.R[3])
+			m.Registros.R[0] = receptor
+		case "presentedViewController":
+			// Lo presentado DIRECTAMENTE por el receptor (la entrada
+			// más baja en la que es presentador); 0 si ninguna.
+			m.Registros.R[0] = 0
+			for _, mp := range m.HLE.ModalPila {
+				if mp.Presentador == receptor {
+					m.Registros.R[0] = mp.Presentado
+					break
+				}
+			}
+		case "presentingViewController":
+			// Quién presentó al receptor (su entrada en la pila);
+			// 0 si nadie lo presentó.
+			m.Registros.R[0] = 0
+			for _, mp := range m.HLE.ModalPila {
+				if mp.Presentado == receptor {
+					m.Registros.R[0] = mp.Presentador
+					break
+				}
+			}
 		case "setLeftBarButtonItem:", "setRightBarButtonItem:":
 			// Laterales (B19): botones UIButton del sistema existente.
 			// Al asignarlos ocupan su hueco (anchoSlotNav) en el rect de
@@ -2730,6 +2812,58 @@ func (m *Maquina) destinoAcelerometro(selector string) (uint32, uint32) {
 		}
 	}
 	return m.HLE.Delegado, m.HLE.Metodos[m.HLE.Delegate][selector]
+// impDeBloque Completion (B23): IMP de un bloque ObjC en ARM32. El
+// Block_literal_1 de 32 bits es {isa, flags, reserved, invoke, ...}:
+// el puntero `invoke` vive en +12. Otros layouts (64 bits, bloques
+// copiados con descriptor distinto) no se modelan: sin invoke en +12
+// se trata como «sin IMP». nil o fuera de memoria = 0.
+func (m *Maquina) impDeBloqueCompletion(bloque uint32) uint32 {
+	if bloque == 0 || uint64(bloque)+16 > uint64(m.Memoria.Tamano()) {
+		return 0
+	}
+	return m.Memoria.Leer32(bloque + 12)
+}
+
+// encolarCompletion (B23) deja un bloque completion pendiente de hueco
+// del run loop si tiene IMP; sin bloque o sin IMP no encola nada (Diag
+// visible, sin crash y sin silencio), igual que un delegate sin IMP en
+// los controles de B15-B22: el cambio de estado ya aplicado no depende
+// del completion.
+func (m *Maquina) encolarCompletion(bloque uint32) {
+	if bloque == 0 {
+		return
+	}
+	if m.impDeBloqueCompletion(bloque) == 0 {
+		m.Diag.Evento("hle", fmt.Sprintf("completion 0x%X sin IMP (invoke@+12=0): no despachado", bloque))
+		return
+	}
+	m.completionsPend = append(m.completionsPend, bloque)
+	m.Diag.Evento("hle", fmt.Sprintf("completion 0x%X encolado (pendientes=%d)", bloque, len(m.completionsPend)))
+}
+
+// despacharCompletionPend entrega el primer bloque completion vivo con
+// IMP, en orden, como un evento más del run loop (patrón accionPend).
+// Devuelve false si la cola queda vacía. Sólo se llama en Despachar-
+// EventoUI en el punto de espera (PC en el stub sintético), nunca a
+// mitad del _objc_msgSend que lo originó.
+func (m *Maquina) despacharCompletionPend() bool {
+	for len(m.completionsPend) > 0 {
+		bloque := m.completionsPend[0]
+		m.completionsPend = m.completionsPend[1:]
+		imp := m.impDeBloqueCompletion(bloque)
+		if imp == 0 {
+			m.Diag.Evento("hle", fmt.Sprintf("completion 0x%X ya sin IMP al entregar: descartado", bloque))
+			continue
+		}
+		if m.iniciarEvento(imp, bloque, 0, 0, false) {
+			m.HLE.EventosBucle++
+			m.Diag.Evento("hle", fmt.Sprintf("completion 0x%X -> IMP 0x%X", bloque, imp))
+			return true
+		}
+		m.Diag.Evento("hle", fmt.Sprintf("completion 0x%X: no se pudo iniciar el evento (IMP 0x%X)", bloque, imp))
+		return false
+	}
+	return false
 }
 
 // iniciarEventoAcelerometro entrega el callback del acelerómetro si la app
@@ -2905,10 +3039,50 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	return nil
 }
 
+// capaModalDe (B23) devuelve la capa modal de un objeto: el índice en
+// ModalPila de la modal MÁS INTERNA que lo contiene a él o a un ancestro
+// suyo (cadena de Padre), o -1 si cuelga de la base. Sin pila, -1.
+func (m *Maquina) capaModalDe(objeto uint32) int {
+	if len(m.HLE.ModalPila) == 0 {
+		return -1
+	}
+	visitados := map[uint32]bool{}
+	actual := objeto
+	for actual != 0 && !visitados[actual] {
+		visitados[actual] = true
+		for i, mp := range m.HLE.ModalPila {
+			if mp.Presentado == actual {
+				return i
+			}
+		}
+		vista, ok := m.HLE.Vistas[actual]
+		if !ok {
+			return -1
+		}
+		actual = vista.Padre
+	}
+	return -1
+}
+
+// puntoEnRectModal (B23) dice si (x,y) cae en el rect efectivo de la
+// vista raíz de una modal (descontados los scroll ancestros, criterio
+// [x,x+w) del pintor). Sin VistaUI modelada de la raíz: false.
+func (m *Maquina) puntoEnRectModal(raiz uint32, x, y float32) bool {
+	vista, ok := m.HLE.Vistas[raiz]
+	if !ok {
+		return false
+	}
+	dx, dy, _ := m.transformadaScrollHit(raiz)
+	ex, ey := vista.Rect[0]+dx, vista.Rect[1]+dy
+	return x >= ex && x < ex+vista.Rect[2] && y >= ey && y < ey+vista.Rect[3]
+}
+
 // botonAlcanzable aplica el hit-test de UIKit sobre la jerarquía modelada:
 // un botón dentro de un ancestro oculto (`setHidden:` en cualquier nivel)
 // no recibe el toque, y si su ventana raíz es la ventana clave conocida, el
-// punto debe caer también dentro de su rect.
+// punto debe caer también dentro de su rect. Con modal viva (B23),
+// además: nada bajo una modal que cubra el punto es alcanzable (ver
+// el bloque B23 más abajo).
 //
 // DECISIÓN B4 (fail-open ante lo desconocido, fail-closed ante lo conocido):
 // se conserva fail-open cuando la jerarquía no es conocible —botón sin
@@ -2949,6 +3123,24 @@ func (m *Maquina) botonAlcanzable(objeto uint32, x, y float32) bool {
 		}
 		raiz = pv
 		padre = pv.Padre
+	}
+	// Modal (B23): un control de la base o de una modal baja no recibe
+	// el toque bajo una modal superior que cubre el punto (rect
+	// efectivo de su raíz, [x,x+w)); un control dentro de una modal
+	// sólo es alcanzable con el punto dentro del rect de SU modal
+	// (espejo del recorte de pintado al rect del presentado). Fuera
+	// del rect de la(s) modal(es) superior(es), la base sigue
+	// recibiendo (modal parcial declarada).
+	if len(m.HLE.ModalPila) > 0 {
+		capa := m.capaModalDe(objeto)
+		if capa >= 0 && !m.puntoEnRectModal(m.HLE.ModalPila[capa].Presentado, x, y) {
+			return false
+		}
+		for j := capa + 1; j < len(m.HLE.ModalPila); j++ {
+			if m.puntoEnRectModal(m.HLE.ModalPila[j].Presentado, x, y) {
+				return false
+			}
+		}
 	}
 	if raiz.Clase == "UIWindow" && m.HLE.Ventana != 0 {
 		// Hay ventana clave conocida: el botón debe colgar de ella y el
@@ -3466,6 +3658,15 @@ func (m *Maquina) DespacharEventoUI() bool {
 		return false
 	}
 	if m.HLE.IndiceCiclo >= len(m.HLE.Ciclo) {
+		// Completion de present/dismiss (B23): en el punto de espera
+		// y ANTES que los toques (es la vuelta de una llamada que la
+		// app ya hizo, no entrada nueva). Con la cola vacía no
+		// cambia el orden histórico de este bucle.
+		if m.Registros.R[15] >= m.Memoria.Tamano()-0x100 && len(m.completionsPend) > 0 {
+			if m.despacharCompletionPend() {
+				return true
+			}
+		}
 		if m.despacharToquesUIKit() {
 			return true
 		}

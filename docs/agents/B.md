@@ -3725,6 +3725,52 @@
     ok  	nucleo/loader	0.003s
     ```
 
+- Entrega B51 (2026-12-11, misma rama, sin push; commits `4237e64`
+  modelo+pintado, `4d26ac3` tests —este handoff va en el
+  siguiente). `UIProgressView` mínimo reutilizando los patrones de
+  floats del slider B30 (r2→r0) sin camino paralelo:
+  `setProgress:animated:`/`progress` por `_objc_msgSend` real, con
+  el flag animated IGNORADO declarado (sin animación modelada: el
+  valor se fija ya, también con animated=1; un r3 basura no altera
+  el valor, que sigue solo a r2). Clamp declarado a **[0,1]** en el
+  setter (−0,5→0, 1,5→1 fijados por test; NaN→0 declarado). Sin
+  target/action ni eventos (nada de valueChanged inventado). Sin
+  frame (alloc sin `initWithFrame:`): rect a cero declarado
+  (B28/B31) y getter operativo (0 sin vista previa).
+  Pintado (`vistas2d`, espejo del slider): la pista es el fondo
+  derivado ya pintado en todo el rect; el relleno es blanco
+  (`ColorTexto2D`) desde la izquierda con ancho entero
+  `int(progreso × anchoPx)` truncado — el resto queda pista; al
+  100% cubre todo el ancho. Volcado al 0 % (todo pista), 25 %
+  (borde exacto en x=70 para ancho 200) y 100 % (relleno completo).
+  Scroll ancestro HEREDADO del camino compartido (`rectPx`/
+  `clipPx` del pintor, como en el slider): con `offsetY=50` el
+  relleno se pinta desplazado y recortado al viewport (fijado por
+  test); sin scroll propio modelado. Contrato plano:
+  `VistaPlana.Progreso` ya clampeado.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestProgress' -v ./maquina/
+    === RUN   TestProgressDispatchB51
+        progress_b51_test.go:88: progress-dispatch: round-trip exacto, animated ignorado (r3 basura no manda), clamp [0,1] y NaN->0
+    --- PASS: TestProgressDispatchB51 (0.00s)
+    === RUN   TestProgressSinFrameB51
+        progress_b51_test.go:108: progress-sinframe: rect cero declarado y progreso 0.5 operativo
+    --- PASS: TestProgressSinFrameB51 (0.00s)
+    === RUN   TestProgressPintadoB51
+        progress_b51_test.go:152: progress-pintado: 0% pista, 25% borde en x=70, 100% relleno completo
+    --- PASS: TestProgressPintadoB51 (0.02s)
+    === RUN   TestProgressScrollAncestroB51
+        progress_b51_test.go:193: progress-scroll: relleno desplazado por offsetY=50 y recortado al viewport
+    --- PASS: TestProgressScrollAncestroB51 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.103s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	2.484s
+    ok  	nucleo/loader	0.006s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -717,7 +717,7 @@
   var DEMOS_POR_APP = {
     "HUD": "hud", "Bloc": "bloc", "Crono": "bucles-thumb", "Calcula": "calcula",
     "Terminal": "terminal", "Galería": "frameworks", "Tono": "terminal", "Brújula": "bucles-thumb",
-    "Señal": "senal", "Mapa": "mapa", "Ajustes": "servicios", "Archivo": "archivo", "UIKit": "uikit", "UIKit 2": "uikit2", "UIKit 3": "uikit3", "UIKit 4": "uikit4", "UIKit 5": "uikit5", "UIKit 6": "uikit6", "UIKit 7": "uikit7", "UIKit 8": "uikit8", "UIKit 9": "uikit9", "UIKit 10": "uikit10", "UIKit 11": "uikit11", "UIKit 12": "uikit12", "UIKit 13": "uikit13", "UIKit 14": "uikit14"
+    "Señal": "senal", "Mapa": "mapa", "Ajustes": "servicios", "Archivo": "archivo", "UIKit": "uikit", "UIKit 2": "uikit2", "UIKit 3": "uikit3", "UIKit 4": "uikit4", "UIKit 5": "uikit5", "UIKit 6": "uikit6", "UIKit 7": "uikit7", "UIKit 8": "uikit8", "UIKit 9": "uikit9", "UIKit 10": "uikit10", "UIKit 11": "uikit11", "UIKit 12": "uikit12", "UIKit 13": "uikit13", "UIKit 14": "uikit14", "UIKit 15": "uikit15"
   };
 
   function initControles() {

@@ -837,3 +837,54 @@ Verificación V13 (literal): `node --check web/demos.js` y
 clave `"UIKit 8": "uikit8"` y de la opción `value="uikit8"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V14 — Registro de la novena demo UIKit de B48 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B47/B48: long-press, demo uikit9 y tests);
+nada de V1–V13 se perdió al hacer `git reset --hard main` (punta tras
+la integración B48), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V13 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit9"`, nombre visible «UIKit 9»,
+  `bundle "demo.nucleo.uikit9"`, `archivo "demos/uikit9.json"`, `tipo
+  demo`, icono del sistema existente (`app__icon--galeria` reutilizada,
+  SVG propio de pulsación larga sin CSS nuevo), `categoria "Sistema"`
+  (la misma que las demos UIKit anteriores), `arquitectura "ARMv7"`,
+  `descripcion "pulsación larga UIKit"`, `mejora: true`,
+  `enLauncher: true` (`ordenLauncher: 23`, siguiente al de «UIKit 8»),
+  sin dock. `estado: "verificada"` con `estadoDetalle` literal a la
+  evidencia Go: `UILongPressGestureRecognizer` adjunto con
+  began/changed/ended y estados leídos en el callback tras 120≥100
+  pasos, y soltado a 40 pasos sin dispatch (`TestDemoUIKit9B48`,
+  `docs/agents/B.md:3531-3537`); ruta HTTP 200 (1437 B);
+  click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 9": "uikit9"` en `DEMOS_POR_APP`, junto a
+  «UIKit 8» (nunca por bundle).
+- `web/index.html`: `<option value="uikit9">UIKit 9 · pulsación
+  larga</option>` en `#demo-select`, tras la de UIKit 8.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node):
+antes home 22 / dock 4 / total 28; después **home 23 / dock 4 /
+total 29**. El dock (HUD/Bloc/Tono/Terminal) no se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v14.mjs`): click en
+`.app[data-app="UIKit 9"]` → Ejecutar (un lote; la demo termina en 77
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit9`, eventos `UILongPressGestureRecognizer alloc` /
+`initWithTarget:action:` / `addGestureRecognizer:` reales,
+`errores=[]`. Captura `~/Develop/.tmp/v14-uikit9.png`: la vista objetivo
+de la pulsación larga visible en el teléfono. El gate conjunto en
+destino (8766, `cdp-check` + click «UIKit 9») lo ejecuta el orquestador
+al integrar.
+
+Verificación V14 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit9.json` → `200 1437`;
+`curl …/demos.js` → `200 29521` (8772 de este worktree); grep de la
+clave `"UIKit 9": "uikit9"` y de la opción `value="uikit9"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

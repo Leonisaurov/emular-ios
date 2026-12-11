@@ -1791,7 +1791,7 @@
       "prioridad": 4,
       "dependencias": ["B48-DEMO-LONGPRESS", "V13-REGISTRO-UIKIT8"],
       "criterios_aceptacion": ["entrada uikit9 («UIKit 9») con estado verificada solo a la evidencia Go (long-press adjunto, began/changed/ended con estados leídos en callback tras 120≥100 pasos, soltado a 40 sin dispatch de TestDemoUIKit9B48) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "home 23/dock 4/total 29 con conteos citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "9f73fa2",

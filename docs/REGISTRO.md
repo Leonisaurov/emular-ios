@@ -19325,3 +19325,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `sha256sum web/demos/uikit9.json`.
 - Salida: cherry-pick limpio; tests `ok`; sha coincidente; `200 1437`.
 - Estado: HECHO. Siguiente vía: A43/B49/V14 en curso.
+
+### 2026-12-11 06:42 — V14 integrada (registro de uikit9); gate con click «UIKit 9» en destino
+- Objetivo: integrar V14 (novena demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `8e5b6da`+`48fde8e` → `main` (`109f6e2`..`ea4252a`): entrada «UIKit 9» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), home 23/dock 4/total 29, estado verificada a la evidencia Go de B48 (long-press adjunto con began/changed/ended y estados leídos en callback tras 120≥100 pasos, soltado a 40 sin dispatch). Gate en destino: `cdp-check` del 8766 `"ok": true` y sonda propia del orquestador: click `.app[data-app="UIKit 9"]` → `sel="UIKit 9"`, `bundle=demo.nucleo.uikit9`, `pasos=77`, `pixeles=153600`, evento real `addGestureRecognizer: 0x4008 adjunto a 0x4004`.
+- Comando: `git cherry-pick 8e5b6da 48fde8e`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit9-click-probe.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 77 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A43/B49-crítica en curso; el frente V queda libre tras V14 (las nueve demos B34–B48 están registradas y verificadas en destino).

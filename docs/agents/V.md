@@ -1072,7 +1072,7 @@ nombre:
   (pan/tap/long-press/swipe) en vistas disjuntas despachando solo al
   suyo con la secuencia de marcas exacta `[PAN PAN PAN TAP LP LP
   SWIPE]` y control negativo cruzado (`TestDemoUIKit13B55`,
-  `docs/agents/B.md:3983-3990`); ruta HTTP 200 (3154 B);
+  `docs/agents/B.md:3967-3994` (secuencia de marcas en 3967-3979; volcado del test en 3983-3994)); ruta HTTP 200 (3154 B);
   click-through verificado por sonda propia.
 - `web/arranque.js`: `"UIKit 13": "uikit13"` en `DEMOS_POR_APP`, junto a
   «UIKit 12» (nunca por bundle).

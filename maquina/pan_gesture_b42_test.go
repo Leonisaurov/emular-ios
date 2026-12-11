@@ -293,3 +293,201 @@ func TestPanPrecedenciaYAdjuncionB42(t *testing.T) {
 	_ = r2
 	t.Logf("pan-en-scroll: recognizer captura, offset intacto")
 }
+
+// TestPanAddTargetReasignaB42 (condición 1): addTarget:action:
+// reasigna target/acción — el gesto despacha el IMP NUEVO (B), no el
+// de initWithTarget:action: inicial (A).
+func TestPanAddTargetReasignaB42(t *testing.T) {
+	m, vistaObj, recogObj := crearPanB42(t, true) // A: alMover: -> 0x7700
+	// Nuevo target con otro IMP/acción vía addTarget:action:.
+	m.HLE.Instancias[0x6006] = "DelegadoPanB"
+	m.HLE.Metodos["DelegadoPanB"] = map[string]uint32{"otro:": 0x7710}
+	enviarMensajeHLE(t, m, 0x6004, "alloc", 0, 0, 0)
+	delegB := m.Registros.R[0]
+	// Ojo: el alloc anterior usó la clase 0x6004 (DelegadoPan); el
+	// objeto nuevo debe ser de DelegadoPanB: se corrige su clase.
+	m.HLE.Instancias[delegB] = "DelegadoPanB"
+	const dirAccion = 0x9A00
+	for i, c := range []byte("otro:") {
+		m.Memoria.Escribir8(dirAccion+uint32(i), c)
+	}
+	m.Memoria.Escribir8(dirAccion+uint32(len("otro:")), 0)
+	enviarMensajeHLE(t, m, recogObj, "addTarget:action:", delegB, dirAccion, 0)
+	if got := m.HLE.PanRecogs[recogObj]; got.Target != delegB || got.Accion != "otro:" {
+		t.Fatalf("reasignación no aplicada: %+v", got)
+	}
+
+	enviarPanB27(t, m, "began", 100, 100)
+	if m.Registros.R[15] != 0x7710 {
+		t.Fatalf("began tras reasignar: PC=0x%X, esperado el IMP nuevo B 0x7710 (no A 0x7700)", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+	enviarPanB27(t, m, "ended", 100, 100)
+	_ = vistaObj
+	t.Logf("pan-addtarget: reasigna A->B y despacha B")
+}
+
+// TestPanTranslationDesdeCallbackB42 (condición 2): un IMP ARM real
+// registrado como acción del recognizer lee translationInView:
+// DURANTE el callback (svc #7 al getter) y captura el valor en ese
+// instante; se aseveran los exactos por evento desde esa captura.
+func TestPanTranslationDesdeCallbackB42(t *testing.T) {
+	m, vistaObj, recogObj := crearPanB42(t, false)
+	// IMP real en 0x7700: guarda r2 (recognizer), llama al getter
+	// translationInView: (svc #7) y vuelca r0/r1 en 0x9B00.
+	const impAddr = 0x7700
+	const selDir = 0x9A00
+	const capDir = 0x9B00
+	for i, c := range []byte("translationInView:") {
+		m.Memoria.Escribir8(selDir+uint32(i), c)
+	}
+	m.Memoria.Escribir8(selDir+uint32(len("translationInView:")), 0)
+	movw := func(reg, valor uint32) []uint32 {
+		return []uint32{
+			0xE3000000 | ((valor>>12)&0xF)<<16 | reg<<12 | (valor & 0xFFF),
+			0xE3400000 | ((valor>>28)&0xF)<<16 | reg<<12 | ((valor >> 16) & 0xFFF),
+		}
+	}
+	prog := []uint32{0xE1A04002} // mov r4, r2
+	prog = append(prog, movw(0, recogObj)...)
+	prog = append(prog, movw(1, selDir)...)
+	prog = append(prog, 0xEF000007) // svc #7: translationInView: -> r0=dx, r1=dy
+	prog = append(prog, movw(5, capDir)...)
+	prog = append(prog,
+		0xE5805000, // str r0, [r5]
+		0xE5805004, // str r1, [r5, #4]
+		0xE12FFF1E, // bx lr
+	)
+	for i, palabra := range prog {
+		m.Memoria.Escribir32(impAddr+uint32(i*4), palabra)
+	}
+	// Target/acción apuntando al IMP real recién escrito.
+	enviarMensajeHLE(t, m, 0x6004, "alloc", 0, 0, 0)
+	deleg := m.Registros.R[0]
+	m.HLE.Metodos["DelegadoPan"] = map[string]uint32{"alMover:": impAddr}
+	const dirAccion = 0x9A80
+	for i, c := range []byte("alMover:") {
+		m.Memoria.Escribir8(dirAccion+uint32(i), c)
+	}
+	m.Memoria.Escribir8(dirAccion+uint32(len("alMover:")), 0)
+	enviarMensajeHLE(t, m, recogObj, "initWithTarget:action:", deleg, dirAccion, 0)
+
+	capturado := func(esperadoX, esperadoY float32, fase string) {
+		t.Helper()
+		if m.Registros.R[15] != impAddr {
+			t.Fatalf("%s: PC=0x%X, esperado el IMP real 0x%X", fase, m.Registros.R[15], impAddr)
+		}
+		// El IMP corre hasta justo tras su svc #7 al getter
+		// (impAddr+0x18): en ese instante r0/r1 son los valores que
+		// el callback acaba de leer — la lectura es DURANTE el IMP,
+		// no tras el hecho. Después se drena hasta el retorno.
+		for i := 0; i < 40 && m.Registros.R[15] != impAddr+0x18; i++ {
+			_ = m.Ejecutar(1)
+		}
+		if m.Registros.R[15] != impAddr+0x18 {
+			t.Fatalf("%s: el IMP no alcanzó el retorno del getter (PC=0x%X)", fase, m.Registros.R[15])
+		}
+		gotX := math.Float32frombits(m.Registros.R[0])
+		gotY := math.Float32frombits(m.Registros.R[1])
+		for i := 0; i < 60 && m.EventoActivo; i++ {
+			_ = m.Ejecutar(1)
+		}
+		if m.EventoActivo {
+			t.Fatalf("%s: el IMP no retornó (evento sigue activo)", fase)
+		}
+		if gotX != esperadoX || gotY != esperadoY {
+			t.Fatalf("%s: translation leída en el callback=(%v,%v), esperado (%v,%v)", fase, gotX, gotY, esperadoX, esperadoY)
+		}
+	}
+
+	enviarPanB27(t, m, "began", 100, 100)
+	capturado(0, 0, "began")
+	enviarPanB27(t, m, "moved", 130, 120)
+	capturado(30, 20, "moved")
+	enviarPanB27(t, m, "ended", 90, 60)
+	capturado(-10, -40, "ended")
+	_ = vistaObj
+	t.Logf("pan-translation-callback: valores exactos leídos durante el IMP")
+}
+
+// TestPanDosRecognizersMismaVistaB42 (condición 3): dos recognizers
+// adjuntos a la MISMA vista están permitidos; gana el de objeto
+// mayor (candidato descendente, criterio declarado en dyld.go).
+func TestPanDosRecognizersMismaVistaB42(t *testing.T) {
+	m, vistaObj, recogA := crearPanB42(t, true)
+	// Segundo recognizer (objeto mayor: alloc posterior) con IMP B.
+	m.HLE.Instancias[0x6006] = "DelegadoPanB"
+	m.HLE.Metodos["DelegadoPanB"] = map[string]uint32{"otro:": 0x7710}
+	enviarMensajeHLE(t, m, 0x6000, "alloc", 0, 0, 0)
+	recogB := m.Registros.R[0]
+	if recogB <= recogA {
+		t.Fatalf("el segundo recognizer (0x%X) no es mayor que el primero (0x%X)", recogB, recogA)
+	}
+	enviarMensajeHLE(t, m, 0x6004, "alloc", 0, 0, 0)
+	delegB := m.Registros.R[0]
+	m.HLE.Instancias[delegB] = "DelegadoPanB"
+	const dirAccion = 0x9A00
+	for i, c := range []byte("otro:") {
+		m.Memoria.Escribir8(dirAccion+uint32(i), c)
+	}
+	m.Memoria.Escribir8(dirAccion+uint32(len("otro:")), 0)
+	enviarMensajeHLE(t, m, recogB, "initWithTarget:action:", delegB, dirAccion, 0)
+	enviarMensajeHLE(t, m, vistaObj, "addGestureRecognizer:", recogB, 0, 0)
+	if n := len(m.HLE.Vistas[vistaObj].Gestos); n != 2 {
+		t.Fatalf("gestos adjuntos a la misma vista = %d, esperado 2 permitidos", n)
+	}
+
+	enviarPanB27(t, m, "began", 150, 150)
+	if m.Registros.R[15] != 0x7710 {
+		t.Fatalf("began con dos recognizers: PC=0x%X, esperado el de objeto mayor (B 0x7710)", m.Registros.R[15])
+	}
+	if got := estadoPanB42(t, m, recogA); got != gestoPosible {
+		t.Fatalf("el recognizer menor quedó en estado %d, esperado possible sin capturar", got)
+	}
+	if got := estadoPanB42(t, m, recogB); got != gestoBegan {
+		t.Fatalf("el recognizer mayor quedó en estado %d, esperado began", got)
+	}
+	cerrarEventoPanB27(m)
+	enviarPanB27(t, m, "ended", 150, 150)
+	t.Logf("pan-dos-recognizers: gana el de objeto mayor (0x%X > 0x%X)", recogB, recogA)
+}
+
+// TestPanSolapeSliderB42 (condición 4): gesto que empieza sobre un
+// UISlider dentro de la vista con recognizer adjunto ⇒ el recognizer
+// captura (began/changed/ended) y el slider NO recibe el gesto
+// (valor intacto tras el arrastre); tras ended, un tap posterior
+// sobre el slider (ended suelto, sin began del recognizer) vuelve a
+// responderle (su ended-suelto de B30 intacto).
+func TestPanSolapeSliderB42(t *testing.T) {
+	m, vistaObj, recogObj := crearPanB42(t, true)
+	// Slider hijo de la vista del recognizer, valor 25.
+	const sliderObj = 0x4900
+	m.HLE.Instancias[sliderObj] = "UISlider"
+	m.HLE.Vistas[sliderObj] = &VistaUI{Objeto: sliderObj, Clase: "UISlider", Rect: [4]float32{20, 100, 200, 32},
+		Padre: vistaObj, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1, SegmentoSeleccionado: -1,
+		SliderMaximo: 100, SliderValor: 25}
+	m.HLE.Vistas[vistaObj].Subvistas = append(m.HLE.Vistas[vistaObj].Subvistas, sliderObj)
+
+	// Arrastre empezando sobre el slider (150,116): recognizer gana.
+	enviarPanB27(t, m, "began", 150, 116)
+	if m.Registros.R[15] != 0x7700 {
+		t.Fatalf("began sobre slider: PC=0x%X, esperado el recognizer 0x7700", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+	enviarPanB27(t, m, "moved", 120, 116)
+	cerrarEventoPanB27(m)
+	enviarPanB27(t, m, "ended", 120, 116)
+	cerrarEventoPanB27(m)
+	if got := m.HLE.Vistas[sliderObj].SliderValor; got != 25 {
+		t.Fatalf("el arrastre del recognizer movió el slider: valor=%v, esperado 25 intacto", got)
+	}
+	_ = recogObj
+
+	// Tap posterior sobre el slider (ended suelto vía tocarB15, sin
+	// began capturado por el recognizer): el slider responde (B30).
+	tocarB15(t, m, 120, 116) // x=120 -> fracción (120-20)/200=0.5 -> 50
+	if got := m.HLE.Vistas[sliderObj].SliderValor; got != 50 {
+		t.Fatalf("tap posterior sobre el slider: valor=%v, esperado 50", got)
+	}
+	t.Logf("pan-solape-slider: recognizer gana el arrastre, ended-suelto devuelve el slider")
+}

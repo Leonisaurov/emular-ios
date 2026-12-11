@@ -19133,3 +19133,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader ./recompilador ./cpu`; `make build-js`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit-click-probe.mjs`.
 - Salida: cadenas aplicadas; tests `ok`; cdp-check `"ok": true`; sonda `pixeles=153600` con ventana visible en captura.
 - Estado: HECHO. Siguiente vía: A37/B37/V5 en curso (V5 extrema el toque sobre el canvas demo, no probado aún).
+
+### 2026-12-11 05:35 — B37 integrada (segunda escena UIKit); B38 asignada
+- Objetivo: integrar B37 (demo hermana uikit2 con picker y alerta) tras su condición de validación del loader.
+- Hecho: cherry-pick `85c500e`..`3196ec4` → `main` (`85c500e`..`835e421` en la línea integrada; diff de la cadena = `loader/demo.go`, su test, `cmd/genbin/{main,uikit2}.go`, `web/demos/uikit2.json`, su test en `maquina/` y `docs/agents/B.md`). Resultado integrado: campo opcional `metodos` en el loader (clase→selector→IMP, retrocompatible, con rechazo de clase/selector vacíos e IMP malformado y asserts de nil/error), demo `uikit2` generada determinista (sha verificado por el crítico en scratch) que crea window + UIPickerView 2×3 con selección fila 2/comp 1 + UIAlertController «Aviso» con IMPs 0x7600/0x7610 por la vía real de carga; escena B34 byte a byte intacta. Gate `./maquina ./loader` verde en destino, WASM reconstruido y el 8766 sirve la ruta nueva (`200 3050`), aún sin entrada en el manifiesto. Creada B38 (tercera escena: navegación push + tabla en scroll) asignada a B.
+- Comando: `git cherry-pick 85c500e 8b8bf5c 42f2fd8 6418739 8546985 db6620b 3196ec4`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`;
+  `curl -s http://127.0.0.1:8766/demos/uikit2.json` (200).
+- Salida: cherry-pick limpio; tests `ok`; build js ok; `200 3050`.
+- Estado: HECHO. Siguiente vía: A37/B38/V5-fix en curso.

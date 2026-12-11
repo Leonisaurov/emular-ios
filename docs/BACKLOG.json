@@ -1427,7 +1427,7 @@
       "prioridad": 4,
       "dependencias": ["B36-UIALERT"],
       "criterios_aceptacion": ["la escena se carga por la vía de demos y el test Go asevera picker (componente/fila) y alerta (botones) creados con volcado literal", "generador determinista (regeneración byte-idéntica verificada) y sin regresión en la demo B34 ni fixtures previos", "sin regresión B1-B36 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "c9bb043",
@@ -1446,6 +1446,19 @@
       "commit_base": "a81d0eb",
       "evidencia": "V4 integrada: las vistas demo ya se pintan en el canvas (destino verificado: pixeles=153600, captura con ventana visible); el toque sobre esas vistas en modo demo no está probado (la sonda usó click de icono + btn-ejecutar, no puntero sobre el canvas)",
       "proxima_accion": "Mapear pointer→motor en modo demo y despachar a la vista tocada"
+    },
+    {
+      "id": "B38-DEMO-UIKIT3",
+      "objetivo": "Tercera escena web ejecutable (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que crea una navegación con pila (push dos niveles con título en barra) y una tabla multi-sección desplazable dentro de un UIScrollView ancestro, verificado por la vía real de carga con volcado de vistas/píxeles y scroll aplicado",
+      "prioridad": 4,
+      "dependencias": ["B37-DEMO-Uikit2"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera: pila de navegación con top/título correctos tras push, tabla con secciones/filas declaradas y contentOffset del scroll ancestro aplicado en modelo y pintado", "generador determinista (regeneración byte-idéntica) sin regresión en escenas B34/B37 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B37 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "b2e8027",
+      "evidencia": "B37 integrada (demo uikit2 picker+alerta, 200 en el 8766); navegación B24 y tablas B21/scroll B13-B27 no tienen escena web todavía (tabla V2)",
+      "proxima_accion": "Generar escena 3 (nav push + tabla en scroll) con test por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

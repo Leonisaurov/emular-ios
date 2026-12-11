@@ -1471,3 +1471,43 @@
   ok  	nucleo/maquina	0.138s
   ok  	nucleo/loader	0.002s
   ```
+
+- Entrega B21 (2026-12-11, misma rama, sin push; commits `2bb349a`
+  modelo+pintado, `c83128f` tests —este handoff va en el siguiente):
+
+  - Simplificación DECLARADA (sin fingir protocolos): una sola
+    sección; las filas las define la app con `setRowTitles:` (setter
+    propio de este modelo que toma un NSArray de NSString y lo
+    resuelve a títulos ya resueltos; NO es API de UIKit ni hay
+    dataSource con callbacks que no existen). Alto de fila constante
+    `altoFilaTabla=44` pt.
+  - Selección: toque en fila visible ⇒ exclusiva (interna sección
+    0), `indexPathForSelectedRow` con `NSIndexPath` modelado
+    (`section`/`row`), delegate opcional
+    `tableView:didSelectRowAtIndexPath:` despachado si hay IMP
+    (mismo patrón que B20); sin delegate la selección vale igual.
+    Toque fuera de filas/viewport: sin cambio, sigue a la vista.
+    Scroll: la tabla NO implementa scroll propio; el desplazamiento
+    lo aporta un UIScrollView ancestro si lo hay (transformada de
+    B13, incluido hit-test) y sin ancestro las filas fuera del rect
+    se recortan por píxel. Orden de despacho declarado:
+    Boton>TabBar>Tabla>Switch.
+  - Pintado: filas con su texto 5x7, separador blanco de 1px×escala
+    en el borde inferior y fila seleccionada con fondo derivado
+    `UITableView#sel` de la tabla (declarado, no de UIKit), recorte
+    al rect/viewport como el resto.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestTablaDispatchB21|TestPintarTablaB21' -v ./maquina/
+    === RUN   TestTablaDispatchB21
+    --- PASS: TestTablaDispatchB21 (0.01s)
+    === RUN   TestPintarTablaB21
+        tabla_b21_test.go:145: tabla: U(24,25)=#FFFFFFFF sel(100,90)=#F6EDE6FF sep(100,53)=#FFFFFFFF fondo(100,40)=#00515AFF
+    --- PASS: TestPintarTablaB21 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.015s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.710s
+    ok  	nucleo/loader	0.070s
+    ```

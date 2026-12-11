@@ -1065,6 +1065,12 @@ func main() {
 		tMixto time.Duration
 		tPuro  time.Duration
 	}
+	// Snapshot de contadores ANTES del bucle A28 (condición del crítico
+	// A28): el bucle muta hechosPuro/hechosMixtoWasm hasta la ventana
+	// completa, pero las líneas A26/A27 deben seguir reportando su
+	// ventana de 1M.
+	hechosPuroA27 := hechosPuro
+	hechosMixtoWasmA27 := hechosMixtoWasm
 	checkpointsA28 := []checkpointA28{}
 	primerDivergenteA28 := -1
 	if mWasmMixto != nil {
@@ -1202,7 +1208,7 @@ func main() {
 	fmt.Printf("A26_TRASPASO pasos=%d tiempoDrive=%s estadoIdentico=%v registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v notaSetupExcluido=comoEnA21\n",
 		hechosTraspaso, tiempoTraspaso, eqTraspaso, eqTraspasoRegs, eqTraspasoCPSR, eqTraspasoPC, eqTraspasoThumb, eqTraspasoMem)
 	fmt.Printf("A26_CONTINUACION ventanaExtendida=%d pasosMixto=%d tiempoInterpDespues=%s tiempoInterpPuroReferencia=%s pasosPuro=%d\n",
-		ventanaExtendidaA26, hechosMixto, tiempoInterpDespues, tiempoInterpPuro, hechosPuro)
+		ventanaExtendidaA26, hechosMixto, tiempoInterpDespues, tiempoInterpPuro, hechosPuroA27)
 	fmt.Printf("A26_EQUIVALENCIA_FINAL_MIXTA registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v equivalenciaMixta=%v pasoDivergente=%d\n",
 		eqFinalRegs, eqFinalCPSR, eqFinalPC, eqFinalThumb, eqFinalMem, eqFinalMixta, pasoDivergenteA26)
 	fmt.Println("A26_DECLARACION ventanaMixtaDeclarada=1MpasosOEsperaDeclaradaSinExtrapolar10M; sinVentajaAfirmada; tramosCronometradosAparte; guardaA17Intacta")
@@ -1211,7 +1217,7 @@ func main() {
 	fmt.Printf("A27_TRASPASO pasos=%d tiempoDrive=%s estadoIdentico=%v registros=%v cpsr=%v pc=%v thumb=%v memoriaFueraMarco=%v notaSetupExcluido=comoEnA26 notaMetodo=driveRealSinTrasplante\n",
 		hechosTraspasoWasm, tiempoDriveWasm, eqTraspasoWasm, eqTraspasoWasmRegs, eqTraspasoWasmCPSR, eqTraspasoWasmPC, eqTraspasoWasmThumb, eqTraspasoWasmMem)
 	fmt.Printf("A27_CONTINUACION ventanaExtendida=%d pasosMixtoWasm=%d tiempoInterpDespues=%s\n",
-		ventanaExtendidaA26, hechosMixtoWasm, tiempoInterpDespuesWasm)
+		ventanaExtendidaA26, hechosMixtoWasmA27, tiempoInterpDespuesWasm)
 	fmt.Printf("A27_EQUIVALENCIA_FINAL_MIXTA_WASM registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v equivalenciaMixtaWasm=%v pasoDivergente=-1 localizacion=%s\n",
 		eqFinalWasmRegs, eqFinalWasmCPSR, eqFinalWasmPC, eqFinalWasmThumb, eqFinalWasmMem, eqFinalMixtaWasm, localizacionWasm)
 	fmt.Println("A27_DECLARACION ventanaMixtaWasmDeclarada=1Mpasos_sinExtrapolar10M; sinVentajaAfirmada; instanciacionDominaCostePorVentanaMedido; emision_instanciacion_ejecucion_aparte")

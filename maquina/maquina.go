@@ -358,6 +358,9 @@ type Maquina struct {
 	// distancia inicial entre ellos para el scale vigente.
 	pinchDedos   [2]pinchDedoEstado
 	pinchDistIni float32
+	// Rotation (B60): ángulo inicial entre dedos (atan2 con y hacia
+	// abajo) fijado al apoyar el segundo dedo.
+	rotAngIni float32
 	TocX, TocY       float32 // coordenadas del toque UIKit entregado por la UI
 	metaAuto         bool    // entregar la ruta nativa de meta cuando el reloj de nivel está activo
 	metaHecha        bool

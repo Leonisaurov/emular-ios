@@ -641,6 +641,7 @@ type PanRecogUI struct {
 	EsLongPress bool
 	EsSwipe     bool
 	EsPinch     bool
+	EsRotation  bool
 	// Swipe (B49): máscara de direcciones configurada con
 	// setDirection: (0 por defecto = ninguna, declarado).
 	Direcciones uint32
@@ -648,6 +649,11 @@ type PanRecogUI struct {
 	// inicial entre dedos; 1 por defecto al capturar el primer
 	// dedo), legible vía el getter scale durante el callback.
 	Escala float32
+	// Rotation (B60): snapshot de rotation vigente en radianes
+	// (ángulo actual entre dedos menos el inicial, normalizado a
+	// (-π,π]; positivo horario en pantalla con y hacia abajo),
+	// legible vía el getter rotation durante el callback.
+	Rotacion float32
 	Estado      int
 	OrigenX     float32
 	OrigenY     float32

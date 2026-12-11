@@ -617,17 +617,20 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			}
 			return
 		}
-		if v.Clase == "UITextField" {
-			// Campo de texto (B12/B31): una línea siempre — el
-			// almacenamiento conserva el texto completo, pero el
-			// pintado muestra sólo la primera línea (lo que haya tras
-			// el primer \n se recorta, declarado). Con texto real
-			// seguro se pintan puntos por runa de esa primera línea;
-			// vacío se pinta el placeholder tal cual (también en
-			// seguro). Cursor sólo tras texto real (nunca con
-			// placeholder): ver pintarCursor2D.
+		if v.Clase == "UITextField" || v.Clase == "UISearchBar" {
+			// Campo de texto (B12/B31) y UISearchBar (B56, mismo
+			// camino de una línea sin rama paralela): una línea
+			// siempre — el almacenamiento conserva el texto
+			// completo, pero el pintado muestra sólo la primera
+			// línea (lo que haya tras el primer \n se recorta,
+			// declarado). Con texto real seguro se pintan puntos
+			// por runa de esa primera línea; vacío se pinta el
+			// placeholder tal cual (también en seguro). Cursor
+			// visual B12 sólo en UITextField tras texto real
+			// (nunca con placeholder) — la search bar no modela
+			// cursor de edición (declarado B56): ver pintarCursor2D.
 			visible := v.Texto
-			conCursor := visible != ""
+			conCursor := visible != "" && v.Clase == "UITextField"
 			if v.Secure && visible != "" {
 				// Una línea (B31): la máscara cuenta sólo las runas
 				// de la PRIMERA línea (el texto tras el primer \n no
@@ -637,7 +640,7 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 					primera = visible[:i]
 				}
 				visible = strings.Repeat("•", len([]rune(primera)))
-				conCursor = primera != ""
+				conCursor = primera != "" && v.Clase == "UITextField"
 			} else if visible == "" {
 				visible = v.Placeholder
 				conCursor = false

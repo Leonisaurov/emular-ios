@@ -534,6 +534,11 @@ type VistaUI struct {
 	PickerComponentes [][]string `json:"picker_componentes,omitempty"`
 	PickerSeleccion   []int      `json:"picker_seleccion,omitempty"`
 	PickerDelegado    uint32     `json:"-"`
+	// UISearchBar mínimo (B56): reutiliza Texto/Placeholder de
+	// B28/B31 (caso genérico setText:/text y setPlaceholder: ya
+	// despachado) y su delegate searchBar:textDidChange: (solo por
+	// edición insert/delete, nunca por setText: programático).
+	BuscadorDelegado uint32 `json:"-"`
 	// UITabBar (B20): objetos item en orden, seleccionado y delegate.
 	TabItems        []uint32 `json:"tab_items,omitempty"`
 	TabSeleccionado uint32   `json:"-"`

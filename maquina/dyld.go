@@ -819,6 +819,12 @@ func (m *Maquina) Llamar(simbolo string) error {
 				vista.ColeccionDelegado = m.Registros.R[2]
 			} else if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Clase == "UIPickerView" {
 				vista.PickerDelegado = m.Registros.R[2]
+			} else if clase == "UISearchBar" {
+				// B56: delegate de búsqueda (searchBar:textDidChange:
+				// solo por edición insert/delete, ver su caso). Nace
+				// la vista sin frame (rect cero) para que un
+				// setDelegate: previo al frame no se pierda.
+				m.HLE.obtenerVista(receptor, clase).BuscadorDelegado = m.Registros.R[2]
 			} else if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Clase == "UIAlertController" {
 				// B36: delegate de la alerta (acciones de botones).
 				m.alertaCtrlDe(receptor).Delegado = m.Registros.R[2]
@@ -888,30 +894,40 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = 0
 			}
 		case "insertText:":
-			// Edición mínima de UITextView/UITextField (B29/B31): inserta al FINAL
+			// Edición mínima de UITextView/UITextField (B29/B31) y
+			// UISearchBar (B56, guarda generalizada): inserta al FINAL
 			// del texto visible. Sin selección ni cursor modelados
 			// (declarado): el punto de inserción es siempre el final.
 			// Sin teclado fingido: sólo este selector del modelo.
-			// Fuera de UITextView se ignora con Diag visible.
+			// Fuera de esas clases se ignora con Diag visible (UILabel
+			// sigue ignorándolo). En UISearchBar, SOLO esta edición
+			// (y deleteBackward:) dispara searchBar:textDidChange:
+			// al delegate si hay IMP; setText: programático nunca.
 			vista := m.HLE.obtenerVista(receptor, clase)
-			if vista.Clase != "UITextView" && vista.Clase != "UITextField" {
-				m.Diag.Evento("hle", fmt.Sprintf("insertText: sobre %s 0x%X ignorado (sólo UITextView/UITextField en este modelo)", vista.Clase, receptor))
+			if vista.Clase != "UITextView" && vista.Clase != "UITextField" && vista.Clase != "UISearchBar" {
+				m.Diag.Evento("hle", fmt.Sprintf("insertText: sobre %s 0x%X ignorado (sólo UITextView/UITextField/UISearchBar en este modelo)", vista.Clase, receptor))
 			} else if inserto := m.textoDeArgHLE(m.Registros.R[2]); inserto != "" {
 				vista.Texto += inserto
 				vista.TextoPtr = m.sintetizarNSString(vista.Texto)
-				m.Diag.Evento("hle", fmt.Sprintf("UITextView 0x%X insertText: → %q", receptor, vista.Texto))
+				m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X insertText: → %q", vista.Clase, receptor, vista.Texto))
+				if vista.Clase == "UISearchBar" {
+					m.dispararBuscadorDidChange(receptor)
+				}
 			}
 			m.Registros.R[0] = receptor
 		case "deleteBackward:":
 			// B29: borra la última RUNA si hay texto (como UIKit);
 			// sin texto no hace nada. Mismo alcance que insertText:.
 			vista := m.HLE.obtenerVista(receptor, clase)
-			if vista.Clase != "UITextView" && vista.Clase != "UITextField" {
-				m.Diag.Evento("hle", fmt.Sprintf("deleteBackward: sobre %s 0x%X ignorado (sólo UITextView/UITextField en este modelo)", vista.Clase, receptor))
+			if vista.Clase != "UITextView" && vista.Clase != "UITextField" && vista.Clase != "UISearchBar" {
+				m.Diag.Evento("hle", fmt.Sprintf("deleteBackward: sobre %s 0x%X ignorado (sólo UITextView/UITextField/UISearchBar en este modelo)", vista.Clase, receptor))
 			} else if runas := []rune(vista.Texto); len(runas) > 0 {
 				vista.Texto = string(runas[:len(runas)-1])
 				vista.TextoPtr = m.sintetizarNSString(vista.Texto)
-				m.Diag.Evento("hle", fmt.Sprintf("UITextView 0x%X deleteBackward: → %q", receptor, vista.Texto))
+				m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X deleteBackward: → %q", vista.Clase, receptor, vista.Texto))
+				if vista.Clase == "UISearchBar" {
+					m.dispararBuscadorDidChange(receptor)
+				}
 			}
 			m.Registros.R[0] = receptor
 		case "setPlaceholder:":
@@ -5304,6 +5320,27 @@ func (m *Maquina) aplicarPickerDesdeXY(objeto uint32, x, y float32) {
 	}
 	vista.PickerSeleccion[componente] = fila
 	m.dispararPickerDidSelect(objeto, fila, componente)
+}
+
+// dispararBuscadorDidChange (B56): searchBar:textDidChange: SOLO
+// tras una edición real (insertText:/deleteBackward:) de una
+// UISearchBar, y solo con IMP registrado. Args: r2=searchbar,
+// r3=TextoPtr vigente (ya resincronizado por la edición). El
+// setText: programático nunca pasa por aquí (declarado UIKit).
+func (m *Maquina) dispararBuscadorDidChange(objeto uint32) {
+	vista, ok := m.HLE.Vistas[objeto]
+	if !ok || vista.BuscadorDelegado == 0 {
+		return
+	}
+	clase := m.HLE.Instancias[vista.BuscadorDelegado]
+	imp := m.HLE.Metodos[clase]["searchBar:textDidChange:"]
+	if imp == 0 {
+		return
+	}
+	if m.iniciarEvento4(imp, vista.BuscadorDelegado, m.direccionCadena("searchBar:textDidChange:"), objeto, vista.TextoPtr, false) {
+		m.HLE.EventosBucle++
+		m.Diag.Evento("hle", fmt.Sprintf("UISearchBar 0x%X textDidChange: -> IMP 0x%X", objeto, imp))
+	}
 }
 
 // dispararPickerDidSelect (B35): pickerView:didSelectRow:inComponent:

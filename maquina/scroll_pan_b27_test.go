@@ -235,3 +235,42 @@ func TestScrollPanPintadoEHitTestB27(t *testing.T) {
 	}
 	t.Logf("pan-hit: desplazado=0x7000 viejo=0x7100")
 }
+
+// TestScrollPanIdleIntercaladoB27 (condición CONFIRMADA B27):
+// began→moved con desplazamiento→DespacharEventoUI() (idle) intercalado
+// →ended real: el idle NO debe cerrar el pan en curso; el ended se
+// consume como el final del arrastre sin despachar ningún tap (ni PC
+// de botón ni de vista) y el offset final es el del arrastre.
+func TestScrollPanIdleIntercaladoB27(t *testing.T) {
+	m, esc := crearScrollPanB27(t, 400, 400, true, 0, 0)
+	vista := m.HLE.Vistas[esc.scroll]
+
+	enviarPanB27(t, m, "began", 160, 200)
+	enviarPanB27(t, m, "moved", 160, 150) // dy=-50 -> offsetY=50
+	if vista.ContentOffsetY != 50 {
+		t.Fatalf("tras moved: offsetY=%v, esperado 50", vista.ContentOffsetY)
+	}
+	if !m.panActivo {
+		t.Fatal("tras moved: el pan no está activo")
+	}
+
+	// Idle intercalado: NO es un ended; el pan en curso sigue vivo.
+	m.DespacharEventoUI()
+	if !m.panActivo {
+		t.Fatal("el idle intercalado cerró el pan en curso (defecto B27)")
+	}
+
+	// Ended real en el punto desplazado: lo consume el gesto, cero
+	// despachos de tap (ni botón 0x7000 ni vista 0x7100 alcanzados).
+	enviarPanB27(t, m, "ended", 160, 150)
+	if pc := m.Registros.R[15]; pc == 0x7000 || pc == 0x7100 {
+		t.Fatalf("el ended del arrastre despachó un tap: PC=0x%X", pc)
+	}
+	if vista.ContentOffsetY != 50 || vista.ContentOffsetX != 0 {
+		t.Fatalf("offset final=(%v,%v), esperado (0,50)", vista.ContentOffsetX, vista.ContentOffsetY)
+	}
+	if m.panActivo {
+		t.Fatal("tras el ended real el pan sigue activo")
+	}
+	t.Logf("pan-idle-intercalado: sin tap, offsetY=50, PC=0x%X", m.Registros.R[15])
+}

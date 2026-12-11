@@ -2029,3 +2029,72 @@ para que una navegación externa intermedia quede visible por tramo.
 Verificado sin navegar: `node --check` exit 0 y `--selftest` 8/8 guardas
 + 6/6 orígenes, `ok:true`.
 
+## Entrega D17-BOLA-INMOVIL-LARGA (2026-12-11) — lectura y handler refutados; entrega accel web y gesto durante la carga reparados; la bola sigue en el cuenco (régimen D9)
+
+Veredicto por hipótesis (tabla literal abajo): **H1 (lectura) refutada,
+H2 (handler JS→Go) refutada, H2b (entrega Go→app del callback de
+acelerómetro) confirmada como defecto web y reparada, H3 (estado/régimen
+de la app) confirmada como causa restante de la bola inmóvil, anomalía A
+confirmada (mecanismo `motorOcupado` de `dibujarIPA`) y reparada.**
+`movio=false` en todas las corridas sonda: no se afirma jugabilidad por
+pasos ejecutados. Sin forzar `_unlockall_levels`, teletransportes ni
+inyección de estado (solo eventos CDP/UI y lecturas vía
+`motor.memoria`/`leerSimbolo`/`acel`/`fisica`).
+
+Declaraciones de método:
+
+- Servido desde este worktree en puerto propio **8771**
+  (`scripts/servir.py 8771`, nunca el 8766); CDP 9222 en exclusiva.
+  El worktree no tenía `web/ipa-ref/` (gitignored): se enlazó en local
+  al del repo principal solo para servir (`ln -s`, retirado al cerrar;
+  nunca a git).
+- Estrategia sobre script propio: se portó **solo** el timeout de 60 s de
+  `send()` desde main (`scripts/cdp-entrada-check.mjs`, cuelgue de
+  larga50c) y se añadió el modo `sonda17` (muestreo **durante** los moves:
+  `entrada`, contadores del handler envueltos sobre
+  `motor.inclinar/ejecutar/ejecutarIPA/tocar`, contadores HLE de
+  `motor.acel()`, loc fresca re-derivada sin caché vía `memoria()`,
+  símbolos de estado vía `leerSimbolo`). Dosis sonda17: arrastre1 ×600
+  moves @150 ms (muestra cada 10), giro 8 s (muestra cada 2 s), arrastre2
+  ×250 @150 ms (muestra cada 25); misma geometría que larga50.
+- Comandos (workdir `IOS-wt/compatibility`):
+  `node scripts/cdp-entrada-check.mjs http://127.0.0.1:8771/ /data/home/Develop/.tmp/d17-sonda{2,3,4}.png sonda17`
+  (salidas `~/Develop/.tmp/d17-sonda{2,3,4}.json`, exit=1 por `movio=false`)
+  y experimento A en dos fases (antes/después del arreglo de
+  `arranque.js`): `node /data/home/Develop/.tmp/d17-aexp.mjs` y
+  `d17-aexp2.mjs` contra el target 8771 (salidas
+  `~/Develop/.tmp/d17-aexp{1,2}.json`).
+
+### Tabla por hipótesis (cifras literales de las salidas citadas)
+
+| Hipótesis | Evidencia ejecutada | Veredicto |
+| --- | --- | --- |
+| H1 lectura: `bola()` devuelve loc/obj fijo que la física no actualiza | En sonda2/3/4 (75 muestras c/u) la loc **fresca** —re-derivada en cada muestra como `Leer32(obj+0x10C)` → `Leer32(tr)`, sin la caché `bolaLoc`— coincide con la caché en las 75/75: `locF=4211968` único, `xyz` único `(-8.276,-8.658,13.344)` (bits float idénticos), `obj=4143888` único. `px=767,py=1023` también idénticos porque son proyección de esa misma loc. | **Refutada.** La lectura es fiel: el vector loc del objeto Sphere003 está realmente en el spawn; no hay puntero caché obsoleto (si lo hubiera, fresca y caché discreparían). |
+| H2 handler JS: el tilt del arrastre no llega al HLE durante el arrastre | Contadores envueltos durante arrastre1 (sonda2/3/4): `pmMarco=pmVentana` = nº moves (600/600), `inclinar` = moves+1 (601; el +1 es el pointerdown), `ejecutar` con delta exacto de 50000 pasos/move (p. ej. pasos 20656434@10 → +500000 por cada 10 moves), `tocar=1` en el pointerdown, `pu/pc/blur=0` durante el arrastre. `entrada` **durante** los moves: `acelX∈[-5.018,4.9]`, `giroX=acelX*0.05≠0` (en los hitos @300/@600: `-1.529`/`-5.018`); los ceros de antes/después son el `inclinar(0,0)` de `soltar` al soltar (`web/arranque.js:804`), ya documentado. | **Refutada** en su tramo JS→campos Go. (Observación no tocada en D17: por el letterbox de `coordsPuntero` (`web/arranque.js:690-703`) el `gx` del arrastre a la derecha cruza cero ~move170 y llega a -5.0; el tilt entregado no es monótono, pero su magnitud es ≠0 y el giro el botón entrega +4.9 sostenido sin mover la bola tampoco.) |
+| H2b entrega Go→app: el callback `accelerometer:didAccelerate:` se entrega durante la partida web | `motor.acel()` (EventosAcel, EventosBucle, giro=TorquesGyro, cuadros) por muestra. **Antes del arreglo** (sonda2/3): `EventosAcel=0` en 75/75 muestras pese a ~48M pasos con tilt≠0 (la rama de `Paso` que entrega está gateada por `acelHLE`, que nace de `IOS_ACEL_HLE` ausente en wasm; la vía de frontera `timerFrontera` apenas se visita durante la partida, `maquina/maquina.go:981`). El par de giroscopio sí se aplicaba (`TorquesGyro` 0→11674; la velocidad del cuerpo responde en cada muestra). **Tras el arreglo** (sonda4): `EventosAcel` 7@arrastre1:10 → 53@600 → 84 al final, entregando durante los arrastres. | **Confirmada como defecto web y reparada en general:** setter `maquina.ActivarAcelerometroHLE()` (`maquina/dyld.go`, equivalente a `IOS_ACEL_HLE=1`) activado desde `cmd/engine/main.go` (`prepararPartida`, `jugar`, y tras `cargarIPA`) **solo si `EsBuildIPad()`** — la build anterior conserva el acelerómetro apagado de su cuadro canónico. Test rojo→verde `TestAcelerometroHLEEntregaEnPaso` (`maquina/maquina_test.go`): rojo literal `undefined: ActivarAcelerometroHLE` / `FAIL [build failed]`; verde `ok nucleo/maquina 0.003s`. `web/sonda.wasm` reconstruido con `scripts/build.sh js`. |
+| H3 app: Marble está en un estado insensible al tilt aunque ejecute pasos | Tras reparar H2b, sonda4 sigue con la loc fresca en el spawn en 75/75 muestras (~46M pasos atribuibles: arrastre1 600×50k + giro + arrastre2 250×50k), con: `_paused=0`, `_level_loaded=1`, `_use_thumb_pad=0` (modo acelerómetro, no thumb-pad), `_currentlevel`/`_the_ball`/`_sio2` punteros estables, `_level_time` 0→1 a mitad de corrida, `terminada=False` siempre, 64 PC distintos (la app ejecuta código variado, no está enganchada), `EventosAcel=84` entregados con el tilt vigente, `TorquesGyro=11232` y velocidad del cuerpo cambiante en cada muestra (\|v\| máx. 96.9 tras el arreglo; 362 antes, con explosión entre los moves 390–420 de sonda2). La trama permanece constante (`AAC203B22ECEFCC1`, 57941 px) y `cuadros` avanza 5→85: ~700k pasos/cuadro a `msPorCuadro=20` por defecto en web (sin `IOS_RELOJ_MS`), frente a ~23k/cuadro del arnés. | **Confirmada como causa restante — bloqueo de control familia D7–D11, sub-tipo régimen D9:** con la entrega ya reparada, la bola no sale del cuenco del spawn en el régimen web de 20 ms/cuadro, igual que D9 en el arnés (100M pasos, 1 loc) y en contraposición a D10 (50 ms/cuadro: salida del spawn a 58–62M sin teletransporte). No es un defecto de lectura ni de handler: es la física/tiempo de dispositivo que la app integra por cuadro. **Siguiente vía concreta (no forzada aquí):** exponer en web el reloj de 50 ms/cuadro equivalente a `IOS_RELOJ_MS=50` (setter en `maquina` activado solo para build iPad, como el de H2b) y re-medir con la misma tabla sonda17; cambia el régimen, así que queda como decisión de integración, no de este arreglo. |
+| Anomalía A: el arrastre 1 deja de ejecutar lotes y el 2 ejecuta 50000/move exactos | Experimento A fase 1 (antes del arreglo, sobre página viva con la sonda instalada): se pulsa `btn-dibujar-ipa` (UI real; `motorOcupado=true` durante sus 20 lotes con yields rAF) y se despacha pointerdown+8 moves: los eventos **llegan** al canvas (`pdMarco+1`, `pmMarco+8`) pero `inclinar+0`, `tocar+0`, `ejecutar+0`; al terminar `dibujarIPA`, moves sin nuevo pointerdown siguen a +0. Fase 2 (tras el arreglo): durante `dibujarIPA`, `inclinar+9` con `entrada.acelX=3.64` vigente y `ejecutar/tocar+0` diferidos hasta liberarse. Esto reproduce el patrón de larga50d: el pointerdown de arrastre1 cayó dentro de la ventana de carga (`motorOcupado`, `web/arranque.js:643`) y se descartó entero; `tocando` nunca se puso, así que los 1500 moves siguientes no ejecutaron lote (los pasos solo avanzaron por los lotes de la propia carga: en larga50d y en sonda2/3 el valor congelado es el mismo `19000416` = pasos pre-arrastre1). El giro avanzó porque su timer no consulta `tocando` ni `motorOcupado`; el arrastre2, porque su pointerdown ya encontró el motor libre. En sonda2/3/4 el pointerdown cayó tras la carga (la instalación de la sonda da margen) y no hubo congelamiento: 50000/move exactos en todo el arrastre1. | **Confirmada (mecanismo) y reparada en general:** en `web/arranque.js` el `pointerdown` ya registra el gesto (`tocando=true`) y entrega la inclinación aunque el motor esté ocupado, y el `pointermove` inclina siempre; solo se difieren `tocar`/`entrarEnPartida`/`ejecutar` mientras `motorOcupado` (sin reentrar ejecución síncrona). Verificado con el experimento A fase 2 (salida anterior). |
+
+### Verificación de esta entrega
+
+- Tests Go: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`
+  → `ok nucleo/maquina 0.059s` / `ok nucleo/loader 0.003s` (2026-12-11;
+  el test nuevo rojo→verde consta en la fila H2b).
+- Script: `node --check scripts/cdp-entrada-check.mjs` exit 0 y
+  `--selftest` `ok:true` (sin navegar).
+- Gate CDP canónico sobre este worktree (puerto 8771, carga por defecto
+  manic2free): `node scripts/cdp-check.mjs http://127.0.0.1:8771/` →
+  exit 0, `"ok": true`, `"errores": []` (el arreglo accel está gateado a
+  la build iPad; la trama canónica de la build anterior no cambia).
+- Sonda post-arreglo (sonda4): `interferido=false`, `movio=false`, bola
+  en el spawn `(-8.276,-8.658,13.344001)` en las 75 muestras frescas;
+  captura `~/Develop/.tmp/d17-sonda4.png`.
+
+Propuesta COMPATIBILIDAD: mm3freeipad Interactúa: «acelerómetro al
+delegado registrado ✓ también en web (D17: antes EventosAcel=0 en 48M
+pasos; reparado y medido 0→84); arrastre durante la carga ya no se
+pierde (D17/A); salida del spawn sigue sin demostrarse en web: régimen
+20 ms/cuadro = D9 (loc fresca = caché en 75/75 muestras, nivel cargado y
+sin pausa); siguiente vía: reloj 50 ms/cuadro en web para build iPad y
+re-medida con sonda17». Sin cambios en el HLE de servicios; manic2free
+conserva su gate canónico en verde.

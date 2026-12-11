@@ -945,3 +945,40 @@
     ok  	nucleo/maquina	0.893s
     ok  	nucleo/loader	0.002s
     ```
+
+- Entrega B13 (2026-12-10, misma rama, sin push; commits `5428436`
+  modelo+pintado, `ba1a392` tests — este handoff va en el siguiente):
+
+  - Modelo UIScrollView (`maquina/dyld.go`, campos en `VistaUI` y
+    contrato `VistaPlana`): `setContentSize:`/`contentSize` (sret),
+    `setContentOffset:`/`contentOffset` (sret) con clamp UIKit
+    `offset ∈ [0, max(0, contenido − bounds)]` por eje,
+    `setScrollEnabled:`/`isScrollEnabled` (defecto YES). Decisión
+    fijada por test: con `scrollEnabled=false` el offset
+    programático SÍ se aplica (como en UIKit real, donde el flag
+    sólo bloquea el scroll de usuario), siempre con clamp.
+  - Pintado (`maquina/vistas2d.go`): transformada por cadena de
+    scrolls ancestros —hijos desplazados por −contentOffset
+    acumulado y recortados por píxel a la intersección de los
+    viewports de esos scroll (fondo, texto y cursor)—, respetando
+    oculto efectivo/ventana de B6/B7. Sin scrolls ancestros el clip
+    es el buffer entero: volcados B5–B12 idénticos.
+  - Tests (`maquina/scrollview_b13_test.go`): dispatch completo con
+    clamp en ambos bordes (negativo→0, exceso→máx) y offset
+    programático deshabilitado; píxeles con offset en posiciones
+    exactas y barrido sin tinta fuera del viewport.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestScrollViewDispatchB13|TestPintarScrollDesplazaYRecortaB13' -v ./maquina/
+    === RUN   TestScrollViewDispatchB13
+    --- PASS: TestScrollViewDispatchB13 (0.00s)
+    === RUN   TestPintarScrollDesplazaYRecortaB13
+        scrollview_b13_test.go:138: scroll: H(24,43)=#FFFFFFFF fondo(54,43)=#20522BFF H2(24,108)=#FFFFFFFF scroll(110,30)=#C7D140FF
+    --- PASS: TestPintarScrollDesplazaYRecortaB13 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.004s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.139s
+    ok  	nucleo/loader	0.002s
+    ```

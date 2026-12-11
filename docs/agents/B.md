@@ -1316,3 +1316,48 @@
     ok  	nucleo/maquina	0.141s
     ok  	nucleo/loader	0.003s
     ```
+
+- Condiciones del crítico B19 (commits `3b7ba48` fix, `44d0f41`
+  tests —este handoff va en el siguiente). Dos defectos confirmados,
+  corregidos; la afirmación de B19 «el hueco se fija al asignar»
+  queda corregida por lo de abajo (el hueco se (re)aplica al entrar
+  el item en la barra y al reasignar):
+
+  - 1) Item externo pre-configurado perdía todo: `setTitle:`/
+    `setLeft…:`/`setRight…:` sobre un `UINavigationItem` aún no
+    registrado eran no-op. Ahora `itemNavDeReceptor` registra el
+    item al primer setter si el receptor es de clase
+    `UINavigationItem`, y `setNavigationItem:` transfiere título y
+    laterales pre-configurados aplicando sus huecos en la barra.
+    Test `TestNavItemPreconfiguradoB19` (título `X` pintado y
+    lateral despachable tras la asignación tardía).
+  - 2) Reasignar/nil no retiraba al anterior: quedaba hijo pintable
+    y despachable en el hueco. Ahora reasignar o pasar nil retira al
+    anterior de `Subvistas` de la barra y lo marca oculto en ambos
+    registros (ni pinta ni despacha; si el mismo botón pasa de un
+    lado al otro se limpia el lado origen). Tests
+    `TestNavBarReasignaYLimpiaLateralesB19` (el viejo no despacha ni
+    pinta; el nuevo sí; nil deja el hueco vacío sin crash).
+  - 3) C3: doble `navigationItem` devuelve el MISMO objeto
+    (perezoso único, asertado) y lateral sin título pinta sólo su
+    fondo (sin texto inventado), ambos en
+    `TestNavBarItemUnicoYSinTituloLateralB19`.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestNavItemPreconfiguradoB19|TestNavBarReasignaYLimpiaLateralesB19|TestNavBarItemUnicoYSinTituloLateralB19' -v ./maquina/
+    === RUN   TestNavItemPreconfiguradoB19
+        navcond_b19_test.go:80: preconfigurado: X(155,15)=#FFFFFFFF
+    --- PASS: TestNavItemPreconfiguradoB19 (0.00s)
+    === RUN   TestNavBarReasignaYLimpiaLateralesB19
+        navcond_b19_test.go:127: reasigna/nil: hueco-vacio(30,22)=#5490D7FF
+    --- PASS: TestNavBarReasignaYLimpiaLateralesB19 (0.00s)
+    === RUN   TestNavBarItemUnicoYSinTituloLateralB19
+        navcond_b19_test.go:162: sin-titulo: lateral(50,32)=#C62635FF titulo(81,25)=#FFFFFFFF
+    --- PASS: TestNavBarItemUnicoYSinTituloLateralB19 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.005s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.150s
+    ok  	nucleo/loader	0.002s
+    ```

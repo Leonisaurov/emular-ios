@@ -1007,9 +1007,11 @@ func main() {
 	hechosTraspasoWasm := 0
 	hechosMixtoWasm := 0
 	var tiempoDriveWasm, tiempoInterpDespuesWasm time.Duration
+	var mWasmMixto *maquina.Maquina // continuación reutilizada por A28
 	localizacionWasm := "sinDivergencia"
 	if len(wasmSalida.Regs) == 16 && uint32(len(wasmMemOut)) >= tamano {
 		mWasm := nuevaMaquina()
+		mWasmMixto = mWasm
 		inicioDriveWasm := time.Now()
 		hechosTraspasoWasm = correrHastaMaquina(mWasm, ejecutadosAntesFrontera, 0)
 		tiempoDriveWasm = time.Since(inicioDriveWasm)
@@ -1044,6 +1046,64 @@ func main() {
 			localizacionWasm = "noLocalizada(sinLockstepWasmPasoAPaso)"
 		}
 	}
+
+	// Extensión a la ventana completa (A28): la continuación mixta-WASM y
+	// la pura avanzan por millones hasta len(traza) comparando el estado
+	// COMPLETO en cada checkpoint. La divergencia, si la hay, se localiza
+	// al primer checkpoint divergente (granularidad de 1M, sin afirmar
+	// lockstep paso a paso que este instrumento no ejecuta sobre el tramo
+	// WASM); la fórmula gateada de A27 (eqFinal exige eqTraspaso) queda
+	// intacta y es el checkpoint de 1M.
+	type checkpointA28 struct {
+		paso   int
+		regs   bool
+		cpsr   bool
+		pc     bool
+		thumb  bool
+		mem    bool
+		eq     bool
+		tMixto time.Duration
+		tPuro  time.Duration
+	}
+	checkpointsA28 := []checkpointA28{}
+	primerDivergenteA28 := -1
+	if mWasmMixto != nil {
+		checkpointsA28 = append(checkpointsA28, checkpointA28{
+			paso: hechosMixtoWasm, regs: eqFinalWasmRegs, cpsr: eqFinalWasmCPSR,
+			pc: eqFinalWasmPC, thumb: eqFinalWasmThumb, mem: eqFinalWasmMem,
+			eq: eqFinalMixtaWasm, tMixto: tiempoInterpDespuesWasm, tPuro: tiempoInterpPuro,
+		})
+		if !eqFinalMixtaWasm {
+			primerDivergenteA28 = hechosMixtoWasm
+		}
+		objetivoFinalA28 := len(traza)
+		compararCheckpoint := func(objetivo int) {
+			inicioM := time.Now()
+			hechosMixtoWasm = correrHastaMaquina(mWasmMixto, objetivo, hechosMixtoWasm)
+			tM := time.Since(inicioM)
+			inicioP := time.Now()
+			hechosPuro = correrHastaMaquina(mPuro, objetivo, hechosPuro)
+			tP := time.Since(inicioP)
+			cp := checkpointA28{paso: objetivo, tMixto: tM, tPuro: tP,
+				regs:  mWasmMixto.Registros.R == mPuro.Registros.R,
+				cpsr:  mWasmMixto.Registros.CPSR == mPuro.Registros.CPSR,
+				pc:    mWasmMixto.Registros.R[15] == mPuro.Registros.R[15],
+				thumb: mWasmMixto.CPU.Thumb == mPuro.CPU.Thumb,
+				mem:   bytes.Equal(mWasmMixto.Memoria.Rango(0, tamano), mPuro.Memoria.Rango(0, tamano))}
+			cp.eq = cp.regs && cp.cpsr && cp.pc && cp.thumb && cp.mem && hechosMixtoWasm == hechosPuro && hechosMixtoWasm == objetivo
+			checkpointsA28 = append(checkpointsA28, cp)
+			if !cp.eq && primerDivergenteA28 < 0 {
+				primerDivergenteA28 = objetivo
+			}
+		}
+		for objetivo := hechosMixtoWasm + 1000000; objetivo <= objetivoFinalA28; objetivo += 1000000 {
+			compararCheckpoint(objetivo)
+		}
+		if hechosMixtoWasm < objetivoFinalA28 {
+			compararCheckpoint(objetivoFinalA28)
+		}
+	}
+	todosTrueA28 := len(checkpointsA28) > 0 && primerDivergenteA28 < 0
 
 	total := len(traza)
 	pctCubierto := 0.0
@@ -1155,5 +1215,11 @@ func main() {
 	fmt.Printf("A27_EQUIVALENCIA_FINAL_MIXTA_WASM registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v equivalenciaMixtaWasm=%v pasoDivergente=-1 localizacion=%s\n",
 		eqFinalWasmRegs, eqFinalWasmCPSR, eqFinalWasmPC, eqFinalWasmThumb, eqFinalWasmMem, eqFinalMixtaWasm, localizacionWasm)
 	fmt.Println("A27_DECLARACION ventanaMixtaWasmDeclarada=1Mpasos_sinExtrapolar10M; sinVentajaAfirmada; instanciacionDominaCostePorVentanaMedido; emision_instanciacion_ejecucion_aparte")
+	for _, cp := range checkpointsA28 {
+		fmt.Printf("A28_CHECKPOINT paso=%d registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v equivalencia=%v tiempoMixtoTramo=%s tiempoPuroTramo=%s\n",
+			cp.paso, cp.regs, cp.cpsr, cp.pc, cp.thumb, cp.mem, cp.eq, cp.tMixto, cp.tPuro)
+	}
+	fmt.Printf("A28_MIXTO_10M checkpoints=%d todosTrue=%v primerCheckpointDivergente=%d nota=comparacionPorMillon_sinLockstepPasoAPaso declaracion=ventanaCompletaDeLaTraza_sinExtrapolarMasAlla_sinVentajaAfirmada\n",
+		len(checkpointsA28), todosTrueA28, primerDivergenteA28)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

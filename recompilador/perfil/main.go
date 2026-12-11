@@ -441,7 +441,7 @@ func main() {
 	tiempoDescDinamico := time.Duration(0)
 	pasosTotalIR := 0
 	bloquesTotalIR := 0
-	bloquesDescDinamico := 0
+	bloquesDesdeDestino := 0
 	detalleBloquesDinamicos := []string{}
 	destinosAnadidos := []recompilador.ClaveBloque{}
 	anadidos := map[recompilador.ClaveBloque]bool{}
@@ -473,7 +473,7 @@ func main() {
 		if errDesc != nil {
 			break
 		}
-		bloquesDescDinamico += len(nuevos)
+		bloquesDesdeDestino += len(nuevos)
 		if blkDest := nuevos[destino]; blkDest != nil {
 			detalleBloquesDinamicos = append(detalleBloquesDinamicos,
 				fmt.Sprintf("%s(term=%s,svc=%d,instrs=%d)", destino, blkDest.Termino, blkDest.Servicio, len(blkDest.Instrs)))
@@ -487,9 +487,12 @@ func main() {
 		claveActual = destino
 	}
 
-	// Instrucciones ejecutadas antes de la frontera: EjecutarIR cuenta la
-	// instrucción frontera SVC/NoSoportada (para antes de ejecutarla, con
-	// el PC en ella), así que la equivalencia lleva al intérprete hasta
+	// Instrucciones ejecutadas antes de la frontera: descuento GENÉRICO
+	// que solo aplica si la frontera fuera SVC/NoSoportada (EjecutarIR
+	// cuenta esa instrucción frontera pero para antes de ejecutarla, con
+	// el PC en ella). Si el motivo es otro (p. ej. sin-bloque, como en
+	// A22), el descuento no se dispara y el conteo ya excluye la SVC
+	// nunca alcanzada. La equivalencia lleva al intérprete hasta
 	// ejecutadosAntesFrontera, no hasta el conteo bruto.
 	ejecutadosAntesFrontera := pasosTotalIR
 	if (fr.Motivo == recompilador.FronteraSVC || fr.Motivo == recompilador.FronteraNoSoportada) && ejecutadosAntesFrontera > 0 {
@@ -611,8 +614,8 @@ func main() {
 	if len(detalleBloquesDinamicos) > 0 {
 		detalleBloques = strings.Join(detalleBloquesDinamicos, ",")
 	}
-	fmt.Printf("VENTANA_DINAMICA destinosAnadidos=%d detalle=%s bloquesDescubiertos=%d detalleBloques=%s guardaPreBlxReg=%v guardaPreSVC=%v blxRegPrefijoEjecutado=%d ejecutadosAntesFrontera=%d tiempoDescDinamico=%s\n",
-		len(destinosAnadidos), detalleDestinos, bloquesDescDinamico, detalleBloques, hayBlxPre, haySVCPre, blxRegPrefijo, ejecutadosAntesFrontera, tiempoDescDinamico)
+	fmt.Printf("VENTANA_DINAMICA destinosAnadidos=%d detalle=%s bloquesDesdeDestino=%d detalleBloques=%s guardaPreBlxReg=%v guardaPreSVC=%v blxRegPrefijoEjecutado=%d ejecutadosAntesFrontera=%d tiempoDescDinamico=%s\n",
+		len(destinosAnadidos), detalleDestinos, bloquesDesdeDestino, detalleBloques, hayBlxPre, haySVCPre, blxRegPrefijo, ejecutadosAntesFrontera, tiempoDescDinamico)
 	fmt.Printf("FALLBACK_CONEXION pasosInterpretador=%d restoVentana=%d declaracion=ventanaComparableHastaFrontera\n",
 		ejecutadosAntesFrontera, total-ejecutadosAntesFrontera)
 	fmt.Printf("EQUIVALENCIA_EN_FRONTERA ventanaHastaPasos=%d registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v\n",

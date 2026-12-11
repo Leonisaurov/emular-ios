@@ -406,7 +406,16 @@ la instantánea de código), se fusiona y se re-chequea la guarda
 inventa y el predicado de cobertura se publica desde la foto previa a la
 extensión. Resultado determinista en dos corridas (solo varía TIEMPO):
 `destinosAnadidos=1` (`arm:0x132D58:visitas=36`,
-`bloquesDescubiertos=2`, bloque destino `term=svc,svc=435,instrs=1`).
+`bloquesDesdeDestino=2`, bloque destino `term=svc,svc=435,instrs=1`).
+Semántica del campo (condición editorial del crítico A22, con el número
+verificado por sonda fuera del commit): `bloquesDesdeDestino` son los
+bloques del grafo descubierto desde el destino añadido (antes de
+fusionar; netamente nuevos tras fusionar: 2) —suma de `len(nuevos)` por
+descubrimiento, antes de que `fusionar` omita claves ya presentes; en
+esta corrida ambas claves eran nuevas (`0x132D58` y su sucesor
+`0x132D5C`), contra el «1» sugerido inicialmente, que la sonda descartó
+(`SONDA nuevos=2 netos=2`). El nombre anterior `bloquesDescubiertos`
+quedaba sustituido por este para no sugerir conteo neto tras fusionar.
 La **nueva frontera declarada** es el rechazo de la guarda extendida en
 la misma ventana ejecutada: paso 27 (`ejecutadosAntesFrontera=27`,
 5 bloques), PC `0x132D58`. Antes de añadir la guarda pasaba
@@ -418,8 +427,14 @@ el prefijo comparable; aun así la guarda vigente es sobre la ventana
 completa, no por trayecto, y refinarla es decisión del punto de conexión
 fuera del alcance solo-perfil de A22. Además el destino es en sí una
 frontera SVC y `EjecutarIR` para antes de ella: superada la guarda,
-pararía en el mismo PC con 27 ejecutadas (el instrumento descuenta la
-SVC contada como frontera en `ejecutadosAntesFrontera`). Equivalencia
+pararía en el mismo PC con 27 ejecutadas. Precisión sobre el descuento
+(condición editorial del crítico A22): el ajuste de
+`ejecutadosAntesFrontera` es **genérico/hipotético** —solo restaría uno
+si la frontera fuera SVC/NoSoportada (instrucción contada y no
+ejecutada)— y **en A22 no se disparó**: `fr.Motivo=sin-bloque`, la SVC
+nunca contó y el 27 ya excluye la SVC por construcción pre-extensión
+(la ejecución paró antes de descubrirla). No se descontó nada en esta
+corrida. Equivalencia
 exacta en esta frontera (registros/CPSR/PC/modo/memoria completa, mismo
 método A21) y cobertura intacta (91,70 %, 1955 compilables sobre 1992
 previos, 137 no soportadas). Sin afirmar velocidad ni extrapolar: el

@@ -884,30 +884,40 @@
     `memSnap`), fusiona, re-chequea la guarda `ComprobarVentanaBlxSVC`
     cronometrada aparte y acumulada en `tiempoGuardia`, y continúa solo
     si pasa. Cobertura publicada desde la foto previa a la extensión.
-    `ejecutadosAntesFrontera` descuenta la instrucción frontera
-    SVC/NoSoportada (contada por `EjecutarIR`, no ejecutada) para la
-    equivalencia.
-  - Tabla literal (corrida 1 de 2; la 2ª da métricas idénticas salvo
-    TIEMPO):
+    `ejecutadosAntesFrontera` incluye un descuento GENÉRICO que solo
+    aplica si la frontera fuera SVC/NoSoportada (instrucción contada por
+    `EjecutarIR` pero no ejecutada); en A22 NO se disparó
+    (`fr.Motivo=sin-bloque`, la SVC nunca contó y el 27 ya excluye la SVC
+    por construcción pre-extensión) —no se descontó nada en esta corrida
+    (precisión de la condición editorial del crítico A22)—.
+  - Tabla literal (corrida con el campo ya renombrado en la condición
+    editorial; las corridas A22 dan métricas idénticas salvo TIEMPO):
     `COBERTURA ponderada=91.70% visitasCubiertas=9170131` /
     `BLOQUES totales=1992 compilables=1955 ... nosoportadas=137` /
-    intérprete 10000000 pasos en 328.318197ms;
+    intérprete 10000000 pasos en 330.854212ms;
     `TIEMPO ... pasosIR=27 bloquesIR=5 fronteraIR=sin-bloque`;
     `RUTA_IR_CONEXION ... RECHAZADA error="punto de conexión: ventana
-    con BLX por registro y SVC: ..." pasosIR=27 tiempoGuardia=442.644µs`;
+    con BLX por registro y SVC: ..." pasosIR=27 tiempoGuardia=426.57µs`;
     `VENTANA_DINAMICA destinosAnadidos=1
-    detalle=arm:0x132D58:visitas=36 bloquesDescubiertos=2
+    detalle=arm:0x132D58:visitas=36 bloquesDesdeDestino=2
     detalleBloques=arm:0x132D58(term=svc,svc=435,instrs=1)
     guardaPreBlxReg=true guardaPreSVC=false
     blxRegPrefijoEjecutado=0 ejecutadosAntesFrontera=27
-    tiempoDescDinamico=9.845µs`;
+    tiempoDescDinamico=10.416µs`;
     `FALLBACK_CONEXION pasosInterpretador=27 restoVentana=9999973`;
     `EQUIVALENCIA_EN_FRONTERA ventanaHastaPasos=27 registros=true
     cpsr=true pc=true thumb=true memoriaCompleta=true`.
   - Nueva frontera declarada (no hay extrapolación): paso 27 ejecutado,
     PC 0x132D58, motivo rechazo de la guarda extendida tras añadir el
-    destino observado (1 destino, 36 visitas en traza, 2 bloques
-    descubiertos, el destino es `svc 435` de una instrucción). La guarda
+    destino observado (1 destino, 36 visitas en traza, el destino es
+    `svc 435` de una instrucción). Semántica del campo renombrado
+    (condición editorial): `bloquesDesdeDestino=2` son los bloques del
+    grafo descubierto desde el destino añadido (antes de fusionar;
+    netamente nuevos tras fusionar: 2) —suma de `len(nuevos)` antes de
+    que `fusionar` omita existentes; verificado con sonda temporal fuera
+    del commit (`SONDA nuevos=2 netos=2`, claves `0x132D58` y
+    `0x132D5C`, ninguna preexistente), contra el «1» sugerido en la
+    condición, que la sonda descartó—. La guarda
     previa pasaba solo porque el mapa previo no tenía SVC; el BLX-reg
     preexistente del mapa no se ejecutó en el prefijo
     (`blxRegPrefijoEjecutado=0`), pero la guarda vigente (§6) es sobre
@@ -921,3 +931,14 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.868s` / `ok      nucleo/cpu 0.012s`.
+  - Condición editorial del crítico A22 (solo texto + renombre de campo
+    de salida, sin cambio de comportamiento): descuento SVC precisado
+    como genérico/hipotético no disparado en A22 (arriba y en DISENO §8);
+    campo `bloquesDescubiertos` renombrado a `bloquesDesdeDestino` en
+    salida, DISENO y este handoff a la vez, con la semántica verificada
+    por sonda temporal (`nuevos=2 netos=2`; el «netamente nuevos tras
+    fusionar: 1» sugerido quedó descartado por esa sonda). Re-perfil con
+    el campo nuevo: `bloquesDesdeDestino=2 ... fronteraIR=sin-bloque`
+    y mismas métricas salvo TIEMPO. Gate de la condición:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.810s` / `ok      nucleo/cpu 0.011s`.

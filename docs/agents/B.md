@@ -4374,6 +4374,68 @@
     ok  	nucleo/maquina	0.007s
     ```
 
+- Entrega B61 (2026-12-11, misma rama, sin push; commits `51af7fb`
+  escena 16 generador+JSON, `2bad3d7` test —este handoff va en el
+  siguiente). Decimosexta escena web ejecutable con rotation
+  `web/demos/uikit16.json` (bundle `demo.nucleo.uikit16`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit16.json`, 1444 B, sha256 nuevo
+  `da27d882…b4d1717`), generada por `cmd/genbin/uikit16.go`
+  reutilizando el mini-ensamblador y los campos `clases`/`metodos`
+  (escenas 1–15 y demás fixtures de genbin byte a byte intactos:
+  mismos sha256 tras regenerar — en la misma corrida, `git status`
+  limpio tras regenerar dos veces). Mapa: el ARM de la demo crea
+  por `_objc_msgSend` (svc #7) la ventana clave visible y una
+  `UIView` objetivo (20,20,280,280), crea un
+  `UIRotationGestureRecognizer` con `initWithTarget:action:`
+  (target = la ventana creada por la demo; acción `alGirar:`) y lo
+  adjunta con `addGestureRecognizer:` — selectores y semántica
+  exactos de B60 (began al segundo dedo, rotation normalizada a
+  (−π,π] con positivo horario en pantalla leída vía getter
+  `rotation` durante el callback, ended libera ambos dedos). El
+  IMP de `alGirar:` es ARM real (clase `UIWindow` en `metodos`):
+  lee `rotation` vía svc #7 DURANTE el callback y deja marca
+  «ROTACION» vía `_NSLog` (svc #6, como en
+  B43/B44/B46/B48/B50/B57/B59). Layout fijo del IMP (mov r0,r2 +
+  movw/movt r1 + svc #7 = 4 instrucciones): al retornar el getter
+  el PC es IMP+0x10, con r0 = rotation en bits — el test avanza
+  instrucción a instrucción hasta ese PC y lee el registro EN ese
+  instante, dentro del IMP (mismo método que
+  B42-condiciones/B44/B48/B59; tolerancia de comparación float
+  declarada 1e-4 rad, la de B60(condiciones)). Test por la vía
+  real (`TestDemoUIKit16B61`: loader JSON → `Ejecutar`, sin montar
+  HLE a mano ni fijar `UIActiva` — la promoción V5 actúa en el
+  primer toque, como en B44/B46/B48) y DESPUÉS la secuencia de dos
+  dedos con la API interna de pinch/rotation de B58/B60
+  (`EnviarToquePinch`): par dentro de la vista ⇒ began
+  (rotation=0 leído dentro del IMP), moved de un dedo ⇒ changed
+  con rotation exacta (+π/2), ended de un dedo ⇒ ended una vez y
+  vuelta a `possible` con ambos dedos liberados; control negativo
+  en carga fresca: un solo dedo sobre la vista sin dispatch ni
+  marca. Determinismo: dos regeneraciones seguidas dejan el árbol
+  limpio y el mismo sha256. Servida en el 8773 (sigue vivo): `curl
+  …/demos/uikit16.json` → `200 1444`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit16B61 -v ./maquina/
+    === RUN   TestDemoUIKit16B61
+        uikit16_demo_b61_test.go:140: uikit16-demo: ventana=0x4000 vista=0x4004 rotation=0x4008 IMP=0x8138
+        uikit16_demo_b61_test.go:167: uikit16-rotation: began con rotation=0 leído dentro del IMP
+        uikit16_demo_b61_test.go:194: uikit16-rotation: changed +π/2 leído en callback; ended libera ambos dedos
+        uikit16_demo_b61_test.go:214: uikit16-rotation-undedo: un solo dedo sin dispatch ni marca
+    --- PASS: TestDemoUIKit16B61 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.087s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit16.json
+    200 1444
+    $ sha256sum web/demos/uikit16.json
+    da27d8824ae868c214680c6d70f77385d240d6e076c590b5ef56dac19b4d1717  web/demos/uikit16.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	5.201s
+    ok  	nucleo/loader	0.004s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

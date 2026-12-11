@@ -334,7 +334,10 @@ es no-op), y el gate Go sigue verde.
 Gate Go literal: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test
 -count=1 -p 1 ./maquina ./loader` → `ok nucleo/maquina 0.224s`,
 `ok nucleo/loader 0.003s`. `node --check web/arranque.js` y
-`web/demos.js` limpios. Detalle cosmético: la etiqueta de `#gl-frame`
-muestra el hash de la instantánea previa en el primer frame de demo (se
-actualiza en la siguiente); el canvas del teléfono, que es la superficie
-de la tarea, se pinta en el acto.
+`web/demos.js` limpios. Condición cosmética del crítico V4 (resuelta):
+la etiqueta de `#gl-frame` usaba el hash de la instantánea previa a
+`presentarDemo` (ceros en el primer frame); ahora tras componer se
+refresca `estado.trama_hash_hex`/`trama_hash` releyendo `motor.estado()`
+(solo JS, sin tocar Go ni la rama IPA). Re-sonda en 8772: etiqueta
+`153600 px · 0BBB94453FB52815` (el hash real del cuadro compuesto),
+`pixeles=153600` intactos, `errores=[]`, HUD sin cambios.

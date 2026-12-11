@@ -514,6 +514,14 @@
         var pd = JSON.parse(motor.presentarDemo());
         if (pd && pd.pixeles > 0) {
           estado.pixeles = pd.pixeles;
+          /* La instantánea llegó antes de componer: su hash es el
+             previo (ceros en la primera presentación de demo). Se
+             refresca desde el motor, que ya midió el cuadro compuesto. */
+          try {
+            var fresco = JSON.parse(motor.estado());
+            if (fresco.trama_hash_hex) estado.trama_hash_hex = fresco.trama_hash_hex;
+            if (typeof fresco.trama_hash === "number") estado.trama_hash = fresco.trama_hash;
+          } catch (e2) { /* la etiqueta conserva el hash de la instantánea */ }
           pintarTramaTelefono();
         } else if (pd) {
           var marcoDemo = el("phone-frame");

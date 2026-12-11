@@ -19166,3 +19166,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -run 'DemoUIKit4|ColeccionSelectItem' -v ./maquina/`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; filtrada PASS ×4; sha coincidente; `200 2727`.
 - Estado: HECHO. Siguiente vía: A38/B40/V7-crítica en curso.
+
+### 2026-12-11 05:48 — V7 integrada (registro de uikit3); gate con click «UIKit 3» en destino
+- Objetivo: integrar V7 (tercera demo UIKit en el manifiesto) tras crítica APROBAR CON CONDICIONES del integrador.
+- Hecho: cherry-pick SOLO `ffab3e0`+`251b8ec` → `main` (`68be5aa`..`b4f7ade`), sin arrastrar el `docs/BACKLOG.json` modificado sin commitear que el crítico vio en el worktree visual (higiene de la condición 1). Entrada «UIKit 3» con cableado completo por nombre (`DEMOS_POR_APP` + opción demo-select), home 17/dock 4/total 23, estado verificada a la evidencia Go de B38 (pila/título-top, tabla 2 secciones selección (1,1), offsetY=66). Gate en destino: `cdp-check` del 8766 `"ok": true` y sonda propia del orquestador: click `.app[data-app="UIKit 3"]` → `sel="UIKit 3"`, `bundle=demo.nucleo.uikit3`, `pasos=328`, `pixeles=153600`, evento real `objc_msgSend UITableView selectRow:atIndexPath:…`. Nota informativa del crítico asentada: el título «Segundo» de la barra queda tapado por el notch en la captura (existe en el raster del motor, `tituloTop=380` en Go), no se afirma legible en pantalla.
+- Comando: `git cherry-pick ffab3e0 251b8ec`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit3-click-probe.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 328 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A38/B40 en curso; el frente V queda libre para registrar uikit4 cuando B39 cierre su registro (tarea V8 al asignarla).

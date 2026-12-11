@@ -1505,7 +1505,7 @@
       "prioridad": 4,
       "dependencias": ["B38-DEMO-UIKIT3", "V6-REGISTRO-UIKIT2"],
       "criterios_aceptacion": ["entrada uikit3 («UIKit 3») con estado verificada solo a la evidencia Go (sha/tope/tabla/offset de TestDemoUIKit3B38) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código", "home 17/dock 4 con conteos citados; entradas previas intactas; node --check limpio", "click-through pintado en destino lo demuestra la sonda del orquestador antes de cerrar la tarea"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "5033862",

@@ -946,12 +946,17 @@
         });
       }
       marco.addEventListener("pointerdown", function (evento) {
-        if (!motor || motorOcupado || !ipaRenderActiva || typeof motor.tocar !== "function") return;
+        if (!motor || !ipaRenderActiva || typeof motor.tocar !== "function") return;
         var p = coordsPuntero(evento);
         if (!p) return;
+        // El gesto se registra y la inclinación se entrega siempre, incluso
+        // si el motor está ocupado (p. ej. durante los lotes de dibujarIPA
+        // al cargar): descartar el pointerdown dejaba tocando=false y
+        // todos los moves siguientes se perdían hasta el próximo toque.
         tocando = true;
         senalar(evento);
         inclinar(evento, p);
+        if (motorOcupado) return;
         // El primer toque entra en la partida: se reinicia la máquina con el
         // reloj y la bienvenida descartada, y se avanza hasta el primer cuadro.
         // El estado canónico previo se conserva intacto para la verificación.
@@ -974,12 +979,15 @@
         logLine("UI", "toque " + Math.round(p.x) + "," + Math.round(p.y) + " -> app");
       });
       marco.addEventListener("pointermove", function (evento) {
-        if (!tocando || !ipaRenderActiva || motorOcupado ||
+        if (!tocando || !ipaRenderActiva ||
             typeof motor.ejecutar !== "function") return;
         var p = coordsPuntero(evento);
         if (!p) return;
         senalar(evento);
+        // La inclinación llega aunque el motor esté ocupado; solo se
+        // difiere el lote de ejecución hasta que quede libre.
         inclinar(evento, p);
+        if (motorOcupado) return;
         // La inclinación llega al acelerómetro, pero sin avanzar la máquina
         // la bola no responde: cada gesto ejecuta un lote corto para que el
         // toque tenga consecuencia visible en la malla y en el framebuffer.

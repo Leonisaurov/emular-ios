@@ -18921,3 +18921,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A29/B25 en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 03:40 — B25 integrada (UICollectionView mínima); B26 asignada
+- Objetivo: integrar B25 (colección mínima) tras sus condiciones de selector item y bordes.
+- Hecho: cherry-pick `28ee90c`..`0322913` → `main` (`8aaa3c6`..`32ce15b`) resolviendo en la integración el `setDelegate:` duplicado (fusionado en el case único de main con la rama UICollectionView→ColeccionDelegado, sin duplicar campos ya presentes). Gate `./maquina ./loader` verde en destino y WASM reconstruido; el web-check de cierre sigue diferido hasta que termine la dosis larga50 en curso. Creada B26 (colección por secciones) asignada a B.
+- Comando: `git cherry-pick 28ee90c f6759bf b458590 899f2ee e829d9c 0322913` (fusión manual del case setDelegate en la integración);
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick aplicado con resolución; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A29/B26 en curso; dosis larga50 del orquestador corriendo en segundo plano.

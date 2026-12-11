@@ -1102,12 +1102,25 @@
       "prioridad": 4,
       "dependencias": ["B24-NAVEGACION-PUSH"],
       "criterios_aceptacion": ["despacho real (registro de celdas, selección por toque con IndexPath item correcto al delegate) con tests vía _objc_msgSend", "pintado: rejilla con textos, seleccionada distinguible y recorte al rect (volcado literal)", "sin regresión B1-B24 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
       "commit_base": "da19a0a",
       "evidencia": "B24: pila de navegación integrada; UICollectionView no modelada (hueco de catálogo H2 junto a la tabla ya cubierta)",
       "proxima_accion": "Modelar colección mínima en rejilla con selección y pintado"
+    },
+    {
+      "id": "B26-COLECCION-SECCIONES",
+      "objetivo": "Extender la colección mínima de B25 a múltiples secciones declaradas por la app (secciones con sus celdas), con IndexPath (sección,item) correctos en selección/getter/delegate y pintado por secciones recortado como en B21/B22",
+      "prioridad": 4,
+      "dependencias": ["B25-UICOLLECTION-MIN"],
+      "criterios_aceptacion": ["selección y delegate reportan section/item correctos con ≥2 secciones (test por dispatch con R3 capturado)", "pintado: celdas de cada sección en píxeles exactos con recorte al rect de la colección", "sección única de B25 conserva su comportamiento (suite en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B25: colección de una sección integrada con simplificación declarada",
+      "proxima_accion": "Secciones múltiples en la colección con IndexPaths correctos"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

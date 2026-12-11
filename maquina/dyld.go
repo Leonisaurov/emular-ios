@@ -759,10 +759,12 @@ func (m *Maquina) Llamar(simbolo string) error {
 			objeto := m.HLE.SiguienteObj
 			m.HLE.SiguienteObj += 4
 			m.HLE.Instancias[objeto] = clase
-			if clase == "UITapGestureRecognizer" || clase == "UIPanGestureRecognizer" {
-				// B45: el tipo del recognizer (tap o pan) nace con la
-				// clase; initWithTarget:action:/addTarget: lo reafirman.
+			if clase == "UITapGestureRecognizer" || clase == "UIPanGestureRecognizer" || clase == "UILongPressGestureRecognizer" {
+				// B45/B47: el tipo del recognizer (tap, pan o
+				// long-press) nace con la clase;
+				// initWithTarget:action:/addTarget: lo reafirman.
 				m.panRecogDe(objeto).EsTap = clase == "UITapGestureRecognizer"
+				m.panRecogDe(objeto).EsLongPress = clase == "UILongPressGestureRecognizer"
 			}
 			if clase == "UIButton" {
 				// `[[UIButton alloc] initWithFrame:]` también es un botón
@@ -1881,12 +1883,14 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// clase del receptor.
 			recog := m.panRecogDe(receptor)
 			recog.EsTap = clase == "UITapGestureRecognizer"
+			recog.EsLongPress = clase == "UILongPressGestureRecognizer"
 			recog.Target = m.Registros.R[2]
 			recog.Accion = m.leerCadena(m.Registros.R[3])
 			m.Registros.R[0] = receptor
 		case "addTarget:action:":
 			recog := m.panRecogDe(receptor)
 			recog.EsTap = clase == "UITapGestureRecognizer"
+			recog.EsLongPress = clase == "UILongPressGestureRecognizer"
 			recog.Target = m.Registros.R[2]
 			recog.Accion = m.leerCadena(m.Registros.R[3])
 			m.Registros.R[0] = receptor
@@ -3696,8 +3700,20 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	// recognized fijado durante el callback (queda recognized
 	// hasta el siguiente began, que lo rearma a possible). Un
 	// ended que ya supera el umbral sin moved previo también
-	// cancela (consumido, sin dispatch). cancelled vuelve a
-	// possible sin dispatch en ambos. Un segundo began sin ended
+	// cancela (consumido, sin dispatch). Long-press (B47): began
+	// tampoco despacha (estado possible, PasosBegan = pasos del
+	// modelo); la condición duración ≥ duracionMinimaLongPressPasos
+	// dentro de toleranciaLongPressPuntos se evalúa en moved/ended:
+	// al cumplirse en un moved despacha began UNA vez (Reconocido),
+	// los moved posteriores despachan changed y el ended despacha
+	// ended una vez y vuelve a possible; si el primer evento tras
+	// cumplirse es el ended, se despacha began una vez (colapsado:
+	// queda en began, legible en el callback, hasta el siguiente
+	// began que rearma), y si el ended llega antes de la duración
+	// mínima es un soltado pronto sin dispatch. Moverse más allá
+	// de la tolerancia antes de reconocer cancela sin dispatch.
+	// cancelled vuelve a possible sin dispatch en los tres. Un
+	// segundo began sin ended
 	// reinicia el origen; si es OTRO recognizer (distinto objeto),
 	// roba el slot y el previo vuelve a possible sin quedar zombie
 	// (B45-condiciones).
@@ -3710,6 +3726,8 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		nombreRecog := "UIPanGestureRecognizer"
 		if recog.EsTap {
 			nombreRecog = "UITapGestureRecognizer"
+		} else if recog.EsLongPress {
+			nombreRecog = "UILongPressGestureRecognizer"
 		}
 		m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X cancelled (vuelve a possible sin dispatch)", nombreRecog, recog.Objeto))
 		return nil
@@ -3724,9 +3742,13 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 				previo := m.panRecogDe(m.panRecogObj)
 				previo.Estado = gestoPosible
 				previo.TransX, previo.TransY = 0, 0
+				previo.Reconocido = false
+				previo.PasosBegan = 0
 				nombrePrev := "UIPanGestureRecognizer"
 				if previo.EsTap {
 					nombrePrev = "UITapGestureRecognizer"
+				} else if previo.EsLongPress {
+					nombrePrev = "UILongPressGestureRecognizer"
 				}
 				m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X robado por un segundo began: vuelve a possible sin ended", nombrePrev, previo.Objeto))
 			}
@@ -3739,6 +3761,11 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 			if recog.EsTap {
 				recog.Estado = gestoPosible
 				m.Diag.Evento("hle", fmt.Sprintf("UITapGestureRecognizer 0x%X gesto iniciado en %.0f,%.0f (sin dispatch hasta reconocer)", obj, x, y))
+			} else if recog.EsLongPress {
+				recog.Estado = gestoPosible
+				recog.Reconocido = false
+				recog.PasosBegan = m.Pasos
+				m.Diag.Evento("hle", fmt.Sprintf("UILongPressGestureRecognizer 0x%X gesto iniciado en %.0f,%.0f (sin dispatch hasta cumplir la duración)", obj, x, y))
 			} else {
 				m.despacharPanRecog(obj, x, y, gestoBegan)
 			}
@@ -3760,6 +3787,26 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 			}
 			return nil
 		}
+		if recog.EsLongPress {
+			dx, dy := x-recog.OrigenX, y-recog.OrigenY
+			recog.TransX, recog.TransY = dx, dy
+			if !recog.Reconocido {
+				if dx*dx+dy*dy > toleranciaLongPressPuntos*toleranciaLongPressPuntos {
+					recog.Estado = gestoPosible
+					m.panRecogActivo = false
+					m.panRecogObj = 0
+					m.Diag.Evento("hle", fmt.Sprintf("UILongPressGestureRecognizer 0x%X cancelado: desplazamiento %.0f,%.0f supera la tolerancia %.0f antes de reconocer (sin dispatch)", recog.Objeto, dx, dy, toleranciaLongPressPuntos))
+					return nil
+				}
+				if m.Pasos-recog.PasosBegan >= duracionMinimaLongPressPasos {
+					recog.Reconocido = true
+					m.despacharPanRecog(m.panRecogObj, x, y, gestoBegan)
+				}
+				return nil
+			}
+			m.despacharPanRecog(m.panRecogObj, x, y, gestoChanged)
+			return nil
+		}
 		m.despacharPanRecog(m.panRecogObj, x, y, gestoChanged)
 		return nil
 	}
@@ -3778,6 +3825,30 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 				recog.Estado = gestoPosible
 				m.Diag.Evento("hle", fmt.Sprintf("UITapGestureRecognizer 0x%X cancelado en ended: desplazamiento %.0f,%.0f supera el umbral %.0f (sin dispatch)", obj, dx, dy, umbralTapPuntos))
 			}
+			return nil
+		}
+		if recog.EsLongPress {
+			dx, dy := x-recog.OrigenX, y-recog.OrigenY
+			if !recog.Reconocido {
+				switch {
+				case dx*dx+dy*dy > toleranciaLongPressPuntos*toleranciaLongPressPuntos:
+					recog.Estado = gestoPosible
+					m.Diag.Evento("hle", fmt.Sprintf("UILongPressGestureRecognizer 0x%X cancelado en ended: desplazamiento %.0f,%.0f supera la tolerancia %.0f (sin dispatch)", obj, dx, dy, toleranciaLongPressPuntos))
+				case m.Pasos-recog.PasosBegan >= duracionMinimaLongPressPasos:
+					// Colapsado (declarado en B47): el primer
+					// evento tras cumplirse la duración es el
+					// ended: began una vez y el estado queda
+					// began (legible en el callback) hasta el
+					// siguiente began, que rearma.
+					recog.Reconocido = true
+					m.despacharPanRecog(obj, x, y, gestoBegan)
+				default:
+					m.Diag.Evento("hle", fmt.Sprintf("UILongPressGestureRecognizer 0x%X soltado antes de la duración mínima %d pasos (sin dispatch)", obj, duracionMinimaLongPressPasos))
+				}
+				return nil
+			}
+			m.despacharPanRecog(obj, x, y, gestoEnded)
+			recog.Estado = gestoPosible
 			return nil
 		}
 		m.despacharPanRecog(obj, x, y, gestoEnded)
@@ -5313,6 +5384,8 @@ func (m *Maquina) despacharPanRecog(objeto uint32, x, y float32, nuevoEstado int
 			nombreRecog := "UIPanGestureRecognizer"
 			if recog.EsTap {
 				nombreRecog = "UITapGestureRecognizer"
+			} else if recog.EsLongPress {
+				nombreRecog = "UILongPressGestureRecognizer"
 			}
 			m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X estado=%d translation=%.0f,%.0f -> IMP 0x%X", nombreRecog, objeto, nuevoEstado, recog.TransX, recog.TransY, imp))
 		}

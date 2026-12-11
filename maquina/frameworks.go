@@ -551,9 +551,22 @@ const (
 // propio ended cancela el reconocimiento sin dispatch.
 const umbralTapPuntos float32 = 10
 
-// PanRecogUI es un UIPanGestureRecognizer mínimo (B42) y, con EsTap,
-// un UITapGestureRecognizer mínimo (B45) sobre el MISMO registro y
-// la MISMA maquinaria (adjunción, target/acción, estados, slot
+// Reconocimiento del long-press (B47, DECLARADO): la pulsación
+// debe mantenerse dentro de toleranciaLongPressPuntos (radio
+// euclídeo en puntos desde el began, el mismo valor que el umbral
+// de tap) durante al menos duracionMinimaLongPressPasos PASOS de
+// ejecución del modelo (Maquina.Pasos, el reloj de instrucciones
+// del intérprete entre eventos). La condición se evalúa en los
+// eventos moved/ended.
+const (
+	toleranciaLongPressPuntos     float32 = 10
+	duracionMinimaLongPressPasos  uint64  = 100
+)
+
+// PanRecogUI es un UIPanGestureRecognizer mínimo (B42) y, con EsTap
+// o EsLongPress, un UITapGestureRecognizer (B45) o un
+// UILongPressGestureRecognizer (B47) mínimo sobre el MISMO registro
+// y la MISMA maquinaria (adjunción, target/acción, estados, slot
 // único de tracking — ver enviarToqueSelector): el tipo lo fija la
 // clase del receptor en alloc/initWithTarget:/addTarget:.
 // Objetivo adjunto (0 = ninguno), target/acción registrados y
@@ -565,12 +578,17 @@ type PanRecogUI struct {
 	Vista   uint32
 	Target  uint32
 	Accion  string
-	EsTap   bool
-	Estado  int
-	OrigenX float32
-	OrigenY float32
-	TransX  float32
-	TransY  float32
+	EsTap       bool
+	EsLongPress bool
+	Estado      int
+	OrigenX     float32
+	OrigenY     float32
+	TransX      float32
+	TransY      float32
+	// Long-press (B47): pasos del modelo en el began y si el
+	// reconocimiento (dispatch began) ya ocurrió en este gesto.
+	PasosBegan uint64
+	Reconocido bool
 }
 
 // BotonAlertaCtrl es un botón de la alerta mínima (B36): título i y

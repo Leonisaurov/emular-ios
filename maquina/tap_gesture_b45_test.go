@@ -418,3 +418,164 @@ func TestTapVsPanMismaVistaB45(t *testing.T) {
 	}
 	t.Logf("tap-vs-pan: pan mayor se queda el gesto; el tap no participa")
 }
+
+// TestTapRearmeYBotonVivoB45 (condición 1 del crítico): un segundo
+// tap limpio tras el primero despacha UNA segunda vez (el began
+// rearma desde recognized vía gestoPosible) y el botón hijo sigue
+// vivo: un tap posterior sobre el botón (ended sin began del
+// recognizer) despacha SU IMP (PC capturado), no el del tap.
+func TestTapRearmeYBotonVivoB45(t *testing.T) {
+	m, esc := crearTapB45(t, 0, true)
+
+	// Primer tap limpio.
+	enviarPanB27(t, m, "began", 100, 100)
+	enviarPanB27(t, m, "ended", 101, 101)
+	if dentro := ejecutarTapYaB45(t, m, "primer tap"); dentro != gestoRecognized {
+		t.Fatalf("primer tap: estado en callback=%d, esperado recognized(3)", dentro)
+	}
+	if len(m.Mensajes) != 1 {
+		t.Fatalf("tras el primer tap: marcas=%q, esperado 1", m.Mensajes)
+	}
+	if got := estadoPanB42(t, m, esc.tap); got != gestoRecognized {
+		t.Fatalf("precondición rearme: estado=%d, esperado recognized(3)", got)
+	}
+
+	// Segundo tap limpio: el began rearma a possible y el ended
+	// reconoce otra vez.
+	enviarPanB27(t, m, "began", 100, 100)
+	if !m.panRecogActivo || m.panRecogObj != esc.tap {
+		t.Fatal("el segundo began no capturó el tap")
+	}
+	if m.Registros.R[15] == impTapB45 {
+		t.Fatal("el segundo began despachó (debe esperar al ended)")
+	}
+	if got := estadoPanB42(t, m, esc.tap); got != gestoPosible {
+		t.Fatalf("el began no rearmó: estado=%d, esperado possible(0)", got)
+	}
+	enviarPanB27(t, m, "ended", 102, 103)
+	if dentro := ejecutarTapYaB45(t, m, "segundo tap"); dentro != gestoRecognized {
+		t.Fatalf("segundo tap: estado en callback=%d, esperado recognized(3)", dentro)
+	}
+	if len(m.Mensajes) != 2 || m.Mensajes[0] != "TAP" || m.Mensajes[1] != "TAP" {
+		t.Fatalf("tras el segundo tap: marcas=%q, esperado [TAP TAP]", m.Mensajes)
+	}
+
+	// El botón hijo sigue vivo: un ended posterior sobre el botón
+	// (60,40 dentro de su rect), sin began del recognizer,
+	// despacha SU IMP.
+	enviarPanB27(t, m, "ended", 60, 40)
+	if m.Registros.R[15] != impBotonB45 {
+		t.Fatalf("tap posterior sobre el botón: PC=0x%X, esperado el IMP del botón 0x%X",
+			m.Registros.R[15], impBotonB45)
+	}
+	cerrarEventoPanB27(m)
+	t.Logf("tap-rearme: segundo tap reconoce otra vez y el botón despacha su IMP 0x%X", impBotonB45)
+}
+
+// TestDobleBeganRobaSlotB45 (condición 3 del crítico): began A →
+// began B sin ended previo (dos vistas solapadas, dos panes): al
+// robar el slot, A vuelve a possible (sin estado zombie) y no
+// despacha ended tardío; B rastrea normal hasta su ended.
+func TestDobleBeganRobaSlotB45(t *testing.T) {
+	const impA, impB = 0x7700, 0x7710
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.HLE.UIActiva = true
+	m.HLE.Clases[0x6000] = "UIPanGestureRecognizer"
+	m.HLE.Clases[0x6001] = "UIView"
+	m.HLE.Clases[0x6010] = "DelegadoPanA"
+	m.HLE.Clases[0x6011] = "DelegadoPanB"
+	m.HLE.Metodos["DelegadoPanA"] = map[string]uint32{"alMover:": impA}
+	m.HLE.Metodos["DelegadoPanB"] = map[string]uint32{"alMover:": impB}
+	const winObj = 0x8000
+	m.HLE.Vistas[winObj] = &VistaUI{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 320, 480}, Visible: true, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1, SegmentoSeleccionado: -1}
+	m.HLE.Ventana, m.HLE.VentanaVisible = winObj, true
+	m.HLE.Vista = "VistaPrueba"
+	m.HLE.VistaObjeto = 0x9000
+	m.HLE.Instancias[0x9000] = "VistaPrueba"
+	m.HLE.Metodos["VistaPrueba"] = map[string]uint32{
+		"touchesEnded:withEvent:":     0x7100,
+		"touchesMoved:withEvent:":     0x7101,
+		"touchesBegan:withEvent:":     0x7102,
+		"touchesCancelled:withEvent:": 0x7103,
+	}
+	crearVista := func(x, y, ancho, alto float32) uint32 {
+		enviarMensajeHLE(t, m, 0x6001, "alloc", 0, 0, 0)
+		obj := m.Registros.R[0]
+		const scratch = 0x9100
+		m.Memoria.Escribir32(scratch, math.Float32bits(ancho))
+		m.Memoria.Escribir32(scratch+4, math.Float32bits(alto))
+		enviarMensajeHLE(t, m, obj, "initWithFrame:", math.Float32bits(x), math.Float32bits(y), scratch)
+		m.HLE.Vistas[obj].Padre = winObj
+		return obj
+	}
+	crearPan := func(vistaObj, delegClaseAddr, dirAccion uint32) uint32 {
+		enviarMensajeHLE(t, m, 0x6000, "alloc", 0, 0, 0)
+		obj := m.Registros.R[0]
+		enviarMensajeHLE(t, m, delegClaseAddr, "alloc", 0, 0, 0)
+		deleg := m.Registros.R[0]
+		escribirCadenaTapB45(m, dirAccion, "alMover:")
+		enviarMensajeHLE(t, m, obj, "initWithTarget:action:", deleg, dirAccion, 0)
+		enviarMensajeHLE(t, m, vistaObj, "addGestureRecognizer:", obj, 0, 0)
+		return obj
+	}
+	vistaA := crearVista(20, 20, 200, 200)
+	vistaB := crearVista(120, 120, 120, 120)
+	m.HLE.Vistas[winObj].Subvistas = []uint32{vistaA, vistaB}
+	panA := crearPan(vistaA, 0x6010, 0x9300)
+	panB := crearPan(vistaB, 0x6011, 0x9380)
+	if !(panB > panA) {
+		t.Fatalf("precondición orden: panB=0x%X panA=0x%X", panB, panA)
+	}
+
+	// Began solo en A (60,60): A rastrea y despacha began.
+	enviarPanB27(t, m, "began", 60, 60)
+	if m.Registros.R[15] != impA || m.panRecogObj != panA {
+		t.Fatalf("began en A: PC=0x%X track=0x%X, esperado IMP A rastreando A",
+			m.Registros.R[15], m.panRecogObj)
+	}
+	if got := estadoPanB42(t, m, panA); got != gestoBegan {
+		t.Fatalf("estado de A tras su began = %d, esperado began(1)", got)
+	}
+	cerrarEventoPanB27(m)
+
+	// Began en B sin ended previo: B roba el slot; A vuelve a
+	// possible (sin zombie) y B rastrea normal.
+	enviarPanB27(t, m, "began", 150, 150)
+	if m.Registros.R[15] != impB || m.panRecogObj != panB {
+		t.Fatalf("began en B: PC=0x%X track=0x%X, esperado IMP B rastreando B",
+			m.Registros.R[15], m.panRecogObj)
+	}
+	if got := estadoPanB42(t, m, panA); got != gestoPosible {
+		t.Fatalf("al robar el slot A quedó en estado %d (zombie), esperado possible(0)", got)
+	}
+	if got := estadoPanB42(t, m, panB); got != gestoBegan {
+		t.Fatalf("estado de B tras su began = %d, esperado began(1)", got)
+	}
+	cerrarEventoPanB27(m)
+
+	enviarPanB27(t, m, "moved", 160, 155)
+	if m.Registros.R[15] != impB {
+		t.Fatalf("moved de B: PC=0x%X, esperado el IMP de B", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+	enviarPanB27(t, m, "ended", 160, 155)
+	if m.Registros.R[15] != impB {
+		t.Fatalf("ended de B: PC=0x%X, esperado el IMP de B", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+	if got := estadoPanB42(t, m, panB); got != gestoPosible {
+		t.Fatalf("estado de B tras ended = %d, esperado possible(0)", got)
+	}
+
+	// Ended tardío sobre A: ni A ni B despachan (slot libre).
+	enviarPanB27(t, m, "ended", 60, 60)
+	if m.Registros.R[15] == impA || m.Registros.R[15] == impB {
+		t.Fatalf("ended tardío despachó un recognizer: PC=0x%X", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+	if got := estadoPanB42(t, m, panA); got != gestoPosible {
+		t.Fatalf("estado final de A = %d, esperado possible(0)", got)
+	}
+	t.Logf("doble-began: B roba el slot, A vuelve a possible sin zombie y B termina normal")
+}

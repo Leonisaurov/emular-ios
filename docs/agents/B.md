@@ -3664,6 +3664,67 @@
     ok  	nucleo/loader	0.005s
     ```
 
+- Entrega B50 (2026-12-11, misma rama, sin push; commits `c797a93`
+  escena 10 generador+JSON, `8d06d8e` test —este handoff va en el
+  siguiente). Décima escena web ejecutable
+  `web/demos/uikit10.json` (bundle `demo.nucleo.uikit10`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit10.json`, 1506 B, sha256 nuevo
+  `8ccf1b7e…cf8ec`), generada por `cmd/genbin/uikit10.go`
+  reutilizando el mini-ensamblador y los campos `clases`/`metodos`
+  (escenas 1–9 byte a byte intactas: mismos sha256 tras regenerar).
+  Mapa: el ARM de la demo crea por `_objc_msgSend` (svc #7) la
+  ventana clave visible y una `UIView` objetivo (20,20,280,280),
+  crea un `UISwipeGestureRecognizer` con `initWithTarget:action:`
+  (target = la propia ventana creada por la demo; acción
+  `alDeslizar:`), le configura la dirección Right con
+  `setDirection:` y lo adjunta con `addGestureRecognizer:` —
+  selectores y semántica exactos de B49 (umbral longitudinal ≥30 pt,
+  transversal ≤15 pt declarados en el modelo), sin eslabón
+  simulado. El IMP de `alDeslizar:` (clase `UIWindow`, campo
+  `metodos`) es ARM real: mueve el recognizer de r2 a r0, llama al
+  getter `state` vía svc #7 DURANTE el callback y deja marca
+  «SWIPE» vía `_NSLog` (svc #6, como B43/B44/B46/B48). Layout fijo
+  del IMP (mov r0,r2 + movw/movt r1 + svc #7 = 4 instrucciones): al
+  retornar el getter el PC es IMP+0x10, con r0 = estado — el test
+  avanza instrucción a instrucción hasta ese PC y lee el registro
+  EN ese instante, dentro del IMP (mismo método que
+  B42-condiciones/B44/B46/B48; no se usa captura por STR a
+  memoria). Lo declarado: el estado vale `recognized` (3) durante
+  el callback porque el dispatch lo fija antes del salto con el
+  snapshot del moved (semántica B49); tras reconocer queda en
+  `recognized` hasta el ended, que vuelve a `possible` sin segundo
+  dispatch. Test por la vía real (`TestDemoUIKit10B50`: loader
+  JSON → `Ejecutar`, sin montar HLE a mano ni fijar `UIActiva` —
+  la promoción V5 actúa en el primer toque, como en
+  B44/B46/B48): la demo deja `direction == Right` leído por el
+  getter; (a) swipe began+moved a +35/+2 ⇒ reconocimiento una vez
+  con estado 3 leído en el callback y marca «SWIPE», ended a
+  `possible` sin re-despacho; (b) control negativo en carga fresca:
+  desplazamiento +18 (< 30) ⇒ sin dispatch ni marca. Determinismo:
+  dos regeneraciones seguidas dejan el árbol limpio y el mismo
+  sha256. Servida en el 8773 (sigue vivo): `curl
+  …/demos/uikit10.json` → `200 1506`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit10B50 -v ./maquina/
+    === RUN   TestDemoUIKit10B50
+        uikit10_demo_b50_test.go:134: uikit10-demo: ventana=0x4000 vista=0x4004 swipe=0x4008 IMP=0x814C dir=Right
+        uikit10_demo_b50_test.go:172: uikit10-swipe: Right +35/+2 reconocido con estado 3 en callback; ended a possible
+        uikit10_demo_b50_test.go:193: uikit10-swipe-bajoumbral: +18 suelta sin dispatch ni marca
+    --- PASS: TestDemoUIKit10B50 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.007s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit10.json
+    200 1506
+    $ sha256sum web/demos/uikit10.json
+    8ccf1b7ee0826f6e8dd39e08ed73bb3f80b0f19d95ce9e9bd2cdacad6abcf8ec  web/demos/uikit10.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	2.098s
+    ok  	nucleo/loader	0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

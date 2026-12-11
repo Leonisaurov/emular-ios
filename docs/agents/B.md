@@ -3999,6 +3999,38 @@
     ok  	nucleo/loader	0.005s
     ```
 
+- Condición del crítico B55 (commit `d3438f7`, solo test):
+  completados los asserts de estado de los recognizers ajenos tras
+  las fases long-press y swipe. Matiz destapado al añadirlos con el
+  valor literal `possible`: el TAP ajeno NO está en `possible`
+  tras LP ni tras swipe — queda en `recognized` (3), que es la
+  persistencia DECLARADA de B45 (confirmada en su condición 1:
+  queda recognized hasta su siguiente began, que lo rearma; el
+  test de B45 asevera exactamente ese estado tras reconocer). No
+  es participación en el gesto ajeno (sin dispatch suyo: la
+  secuencia de marcas sigue exacta) ni divergencia nueva, así que
+  no se corrigió producción: los asserts fijan los valores
+  correctos —pan y swipe en `possible` tras el LP; pan y
+  long-press en `possible` tras el swipe; tap en `recognized`
+  (persistencia B45) en ambas fases— y la frase del handoff B55
+  («los demás en possible tras cada gesto») queda precisada: el
+  tap es la única excepción, por su persistencia declarada. Sin
+  tocar producción, el test focalizado basta (sin gate completo).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -run TestDemoUIKit13B55 -v ./maquina/
+    === RUN   TestDemoUIKit13B55
+        uikit13_demo_b55_test.go:151: uikit13-demo: 4 vistas disjuntas con pan/tap/lp/swipe adjuntos IMPs 0x8370/0x8390/0x83B0/0x83D0
+        uikit13_demo_b55_test.go:234: uikit13-lp: began tras 120>=100 pasos (1 en callback) y ended; solo el lp
+        uikit13_demo_b55_test.go:266: uikit13-swipe: Right +35/+2 reconocido (3 en callback); secuencia exacta sin cruces
+    --- PASS: TestDemoUIKit13B55 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.084s
+    # evidencia del matiz (assert literal possible antes de ajustar):
+    # tras la secuencia del lp, tap no está en possible: estado=3 --- FAIL
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

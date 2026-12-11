@@ -759,13 +759,17 @@ func (m *Maquina) Llamar(simbolo string) error {
 			objeto := m.HLE.SiguienteObj
 			m.HLE.SiguienteObj += 4
 			m.HLE.Instancias[objeto] = clase
-			if clase == "UITapGestureRecognizer" || clase == "UIPanGestureRecognizer" || clase == "UILongPressGestureRecognizer" || clase == "UISwipeGestureRecognizer" {
+			if clase == "UITapGestureRecognizer" || clase == "UIPanGestureRecognizer" || clase == "UILongPressGestureRecognizer" || clase == "UISwipeGestureRecognizer" || clase == "UIPinchGestureRecognizer" {
 				// B45/B47: el tipo del recognizer (tap, pan o
 				// long-press) nace con la clase;
 				// initWithTarget:action:/addTarget: lo reafirman.
 				m.panRecogDe(objeto).EsTap = clase == "UITapGestureRecognizer"
 				m.panRecogDe(objeto).EsLongPress = clase == "UILongPressGestureRecognizer"
 				m.panRecogDe(objeto).EsSwipe = clase == "UISwipeGestureRecognizer"
+				m.panRecogDe(objeto).EsPinch = clase == "UIPinchGestureRecognizer"
+				if clase == "UIPinchGestureRecognizer" {
+					m.panRecogDe(objeto).Escala = 1 // B58: scale por defecto al nacer
+				}
 			}
 			if clase == "UIButton" {
 				// `[[UIButton alloc] initWithFrame:]` también es un botón
@@ -1955,6 +1959,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 			recog.EsTap = clase == "UITapGestureRecognizer"
 			recog.EsLongPress = clase == "UILongPressGestureRecognizer"
 			recog.EsSwipe = clase == "UISwipeGestureRecognizer"
+			recog.EsPinch = clase == "UIPinchGestureRecognizer"
 			recog.Target = m.Registros.R[2]
 			recog.Accion = m.leerCadena(m.Registros.R[3])
 			m.Registros.R[0] = receptor
@@ -1963,6 +1968,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 			recog.EsTap = clase == "UITapGestureRecognizer"
 			recog.EsLongPress = clase == "UILongPressGestureRecognizer"
 			recog.EsSwipe = clase == "UISwipeGestureRecognizer"
+			recog.EsPinch = clase == "UIPinchGestureRecognizer"
 			recog.Target = m.Registros.R[2]
 			recog.Accion = m.leerCadena(m.Registros.R[3])
 			m.Registros.R[0] = receptor
@@ -2244,8 +2250,15 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// UIScreen (B3): singleton del perfil, misma instancia siempre.
 			m.Registros.R[0] = m.HLE.PantallaPrincipal()
 		case "scale":
-			// UIScreen.scale: píxeles por punto del perfil (B9; 1 por defecto).
-			m.Registros.R[0] = math.Float32bits(m.HLE.EscalaPantallaEfectiva())
+			if clase == "UIPinchGestureRecognizer" {
+				// B58: snapshot vigente del pinch (distancia actual /
+				// inicial), legible durante el callback como la
+				// translation del pan (B42).
+				m.Registros.R[0] = math.Float32bits(m.panRecogDe(receptor).Escala)
+			} else {
+				// UIScreen.scale: píxeles por punto del perfil (B9; 1 por defecto).
+				m.Registros.R[0] = math.Float32bits(m.HLE.EscalaPantallaEfectiva())
+			}
 		case "applicationFrame":
 			if sret && m.HLE.esPantallaUIScreen(receptor) {
 				m.escribirCGRectSret(m.Registros.R[0], m.HLE.ApplicationFramePantalla())
@@ -3646,6 +3659,142 @@ func (m *Maquina) EnviarToqueMovimiento(x, y float32) error {
 	return m.enviarToqueSelector("touchesMoved:withEvent:", x, y)
 }
 
+// pinchDedoEstado (B58): posición y apoyo de un dedo del pinch.
+type pinchDedoEstado struct {
+	x, y  float32
+	abajo bool
+}
+
+// reiniciarPinch (B58) libera ambos dedos y la distancia inicial.
+func (m *Maquina) reiniciarPinch() {
+	m.pinchDedos = [2]pinchDedoEstado{}
+	m.pinchDistIni = 0
+}
+
+// EnviarToquePinch (B58) es la ÚNICA extensión de dos toques, y solo
+// para la ruta de recognizers pinch (alcance acotado declarado): el
+// dispatcher compartido sigue siendo de un solo puntero para
+// pan/tap/long-press/swipe/scroll y controles (firmas intactas).
+// indice 0 es el primer dedo: su "began" entra por la captura
+// normal de enviarToqueSelector (promoción V5, robo de slot y
+// captura silenciosa del pinch incluidos); moved/ended de cualquier
+// dedo y el began del segundo dedo (indice 1) pasan por toquePinch.
+// Fuera de un pinch en tracking, los eventos de esta API se ignoran
+// (sin caer al dispatcher de un toque), salvo el began del dedo 0,
+// que delega en el camino normal. fase: "began"/"moved"/"ended".
+func (m *Maquina) EnviarToquePinch(indice int, fase string, x, y float32) error {
+	if indice < 0 || indice > 1 {
+		return fmt.Errorf("EnviarToquePinch: índice %d fuera de [0,1]", indice)
+	}
+	switch fase {
+	case "began":
+		if indice == 0 {
+			return m.enviarToqueSelector("touchesBegan:withEvent:", x, y)
+		}
+		if !m.panRecogActivo {
+			return nil
+		}
+		recog := m.panRecogDe(m.panRecogObj)
+		if !recog.EsPinch {
+			return nil
+		}
+		return m.toquePinch(m.panRecogObj, 1, "touchesBegan:withEvent:", x, y)
+	case "moved", "ended":
+		if !m.panRecogActivo {
+			return nil
+		}
+		recog := m.panRecogDe(m.panRecogObj)
+		if !recog.EsPinch {
+			return nil
+		}
+		sel := "touchesMoved:withEvent:"
+		if fase == "ended" {
+			sel = "touchesEnded:withEvent:"
+		}
+		return m.toquePinch(m.panRecogObj, indice, sel, x, y)
+	default:
+		return fmt.Errorf("EnviarToquePinch: fase %q no soportada (began/moved/ended)", fase)
+	}
+}
+
+// toquePinch (B58) aplica un evento de dedo sobre el pinch en
+// tracking: began del segundo dedo fija la distancia inicial y
+// despacha began una vez (scale=1); cada moved despacha changed
+// con el scale vigente; el ended de cualquier dedo despacha ended
+// una vez y libera ambos dedos (el que queda apoyado no
+// re-despacha hasta un nuevo par completo). Sin segundo dedo, el
+// pinch nunca despacha. Segundo dedo fuera de la vista adjunta o
+// sin primer dedo apoyado: ignorado. Distancia inicial cero al
+// apoyar el segundo dedo: cancelado sin dispatch declarado.
+func (m *Maquina) toquePinch(objeto uint32, indice int, selector string, x, y float32) error {
+	recog := m.panRecogDe(objeto)
+	m.TocX, m.TocY = x, y
+	m.ToquesUIKit = true
+	distancia := func() float32 {
+		dx := m.pinchDedos[0].x - m.pinchDedos[1].x
+		dy := m.pinchDedos[0].y - m.pinchDedos[1].y
+		return float32(math.Sqrt(float64(dx*dx + dy*dy)))
+	}
+	switch selector {
+	case "touchesBegan:withEvent:":
+		if indice != 1 || !m.pinchDedos[0].abajo {
+			return nil
+		}
+		vistaObj := recog.Vista
+		vista, ok := m.HLE.Vistas[vistaObj]
+		if !ok {
+			return nil
+		}
+		dx, dy, _ := m.transformadaScrollHit(vistaObj)
+		effX, effY := vista.Rect[0]+dx, vista.Rect[1]+dy
+		if x < effX || x > effX+vista.Rect[2] || y < effY || y > effY+vista.Rect[3] {
+			return nil // segundo dedo fuera de la vista adjunta: ignorado
+		}
+		if !m.botonAlcanzable(vistaObj, x, y) {
+			return nil
+		}
+		m.pinchDedos[1] = pinchDedoEstado{x: x, y: y, abajo: true}
+		m.pinchDistIni = distancia()
+		if m.pinchDistIni <= 0 {
+			recog.Estado = gestoPosible
+			recog.Reconocido = false
+			recog.Escala = 1
+			m.panRecogActivo = false
+			m.panRecogObj = 0
+			m.reiniciarPinch()
+			m.Diag.Evento("hle", fmt.Sprintf("UIPinchGestureRecognizer 0x%X cancelado: distancia inicial cero al apoyar el segundo dedo (sin dispatch)", objeto))
+			return nil
+		}
+		recog.Reconocido = true
+		recog.Escala = 1
+		m.despacharPanRecog(objeto, m.pinchDedos[0].x, m.pinchDedos[0].y, gestoBegan)
+		return nil
+	case "touchesMoved:withEvent:":
+		m.pinchDedos[indice].x, m.pinchDedos[indice].y = x, y
+		if !recog.Reconocido {
+			return nil // aún sin par completo: nada que despachar
+		}
+		recog.Escala = distancia() / m.pinchDistIni
+		m.despacharPanRecog(objeto, m.pinchDedos[0].x, m.pinchDedos[0].y, gestoChanged)
+		return nil
+	case "touchesEnded:withEvent:":
+		m.pinchDedos[indice].x, m.pinchDedos[indice].y = x, y
+		m.pinchDedos[indice].abajo = false
+		if recog.Reconocido {
+			recog.Escala = distancia() / m.pinchDistIni
+			m.despacharPanRecog(objeto, m.pinchDedos[0].x, m.pinchDedos[0].y, gestoEnded)
+		}
+		recog.Estado = gestoPosible
+		recog.Reconocido = false
+		recog.Escala = 1
+		m.panRecogActivo = false
+		m.panRecogObj = 0
+		m.reiniciarPinch()
+		return nil
+	}
+	return nil
+}
+
 // encolarToque guarda una fase de toque para entregarla cuando el bucle tenga
 // hueco, conservando el orden began -> moved -> ended. El límite evita que la
 // cola crezca sin fin si la vista nunca llega a estar lista.
@@ -3800,6 +3949,16 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	// terminan el tracking; soltar bajo el umbral no despacha. Si
 	// la condición se cumple justo en el ended, despacha recognized
 	// una vez y queda recognized hasta el siguiente began (rearma).
+	// Pinch (B58): el primer dedo tampoco despacha (captura
+	// silenciosa); el segundo dedo —solo vía EnviarToquePinch
+	// indice 1, alcance acotado a esta ruta— dentro de la vista
+	// adjunta fija la distancia inicial y despacha began una vez
+	// (scale=1); cada moved de cualquier dedo despacha changed con
+	// el scale vigente (distancia/inicial, legible vía getter scale
+	// en el callback); el ended de cualquier dedo despacha ended
+	// una vez y vuelve a possible liberando ambos dedos (el que
+	// queda no re-despacha hasta un nuevo par completo). Distancia
+	// inicial cero cancela sin dispatch.
 	// Long-press (B47): began
 	// tampoco despacha (estado possible, PasosBegan = pasos del
 	// modelo); la condición duración ≥ duracionMinimaLongPressPasos
@@ -3830,6 +3989,11 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 			nombreRecog = "UILongPressGestureRecognizer"
 		} else if recog.EsSwipe {
 			nombreRecog = "UISwipeGestureRecognizer"
+		} else if recog.EsPinch {
+			nombreRecog = "UIPinchGestureRecognizer"
+			recog.Reconocido = false
+			recog.Escala = 1
+			m.reiniciarPinch()
 		}
 		m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X cancelled (vuelve a possible sin dispatch)", nombreRecog, recog.Objeto))
 		return nil
@@ -3846,6 +4010,7 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 				previo.TransX, previo.TransY = 0, 0
 				previo.Reconocido = false
 				previo.PasosBegan = 0
+				previo.Escala = 1
 				nombrePrev := "UIPanGestureRecognizer"
 				if previo.EsTap {
 					nombrePrev = "UITapGestureRecognizer"
@@ -3853,6 +4018,9 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 					nombrePrev = "UILongPressGestureRecognizer"
 				} else if previo.EsSwipe {
 					nombrePrev = "UISwipeGestureRecognizer"
+				} else if previo.EsPinch {
+					nombrePrev = "UIPinchGestureRecognizer"
+					m.reiniciarPinch()
 				}
 				m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X robado por un segundo began: vuelve a possible sin ended", nombrePrev, previo.Objeto))
 			}
@@ -3869,6 +4037,13 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 				recog.Estado = gestoPosible
 				recog.Reconocido = false
 				m.Diag.Evento("hle", fmt.Sprintf("UISwipeGestureRecognizer 0x%X gesto iniciado en %.0f,%.0f (sin dispatch hasta superar el umbral en dirección configurada)", obj, x, y))
+			} else if recog.EsPinch {
+				recog.Estado = gestoPosible
+				recog.Reconocido = false
+				recog.Escala = 1
+				m.pinchDedos = [2]pinchDedoEstado{{x: x, y: y, abajo: true}, {}}
+				m.pinchDistIni = 0
+				m.Diag.Evento("hle", fmt.Sprintf("UIPinchGestureRecognizer 0x%X gesto iniciado con el primer dedo en %.0f,%.0f (sin dispatch hasta el segundo dedo)", obj, x, y))
 			} else if recog.EsLongPress {
 				recog.Estado = gestoPosible
 				recog.Reconocido = false
@@ -3938,6 +4113,11 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 				m.Diag.Evento("hle", fmt.Sprintf("UISwipeGestureRecognizer 0x%X cancelado: dirección %d no configurada (máscara %d, sin dispatch)", recog.Objeto, dir, recog.Direcciones))
 			}
 			return nil
+		}
+		if recog.EsPinch {
+			// B58: el moved de un toque (el dedo 0 por la vía normal;
+			// el 1 entra por EnviarToquePinch) va al handler pinch.
+			return m.toquePinch(m.panRecogObj, 0, "touchesMoved:withEvent:", x, y)
 		}
 		m.despacharPanRecog(m.panRecogObj, x, y, gestoChanged)
 		return nil
@@ -4010,6 +4190,12 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 				m.Diag.Evento("hle", fmt.Sprintf("UISwipeGestureRecognizer 0x%X soltado bajo el umbral %.0f (sin dispatch)", obj, umbralSwipePuntos))
 			}
 			return nil
+		}
+		if recog.EsPinch {
+			// B58: el ended del dedo 0 por la vía normal va al
+			// handler pinch (el slot ya se limpió arriba; el
+			// handler libera ambos dedos).
+			return m.toquePinch(obj, 0, "touchesEnded:withEvent:", x, y)
 		}
 		m.despacharPanRecog(obj, x, y, gestoEnded)
 		m.panRecogDe(obj).Estado = gestoPosible
@@ -5595,6 +5781,8 @@ func (m *Maquina) despacharPanRecog(objeto uint32, x, y float32, nuevoEstado int
 				nombreRecog = "UILongPressGestureRecognizer"
 			} else if recog.EsSwipe {
 				nombreRecog = "UISwipeGestureRecognizer"
+			} else if recog.EsPinch {
+				nombreRecog = "UIPinchGestureRecognizer"
 			}
 			m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X estado=%d translation=%.0f,%.0f -> IMP 0x%X", nombreRecog, objeto, nuevoEstado, recog.TransX, recog.TransY, imp))
 		}

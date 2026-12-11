@@ -353,6 +353,11 @@ type Maquina struct {
 	// pan interno del scroll, declarado).
 	panRecogActivo bool
 	panRecogObj    uint32
+	// Pinch (B58): posiciones de los dos dedos del gesto en curso
+	// (tipos definidos junto a EnviarToquePinch en dyld.go) y la
+	// distancia inicial entre ellos para el scale vigente.
+	pinchDedos   [2]pinchDedoEstado
+	pinchDistIni float32
 	TocX, TocY       float32 // coordenadas del toque UIKit entregado por la UI
 	metaAuto         bool    // entregar la ruta nativa de meta cuando el reloj de nivel está activo
 	metaHecha        bool

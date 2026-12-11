@@ -622,9 +622,9 @@ func faseIndicador(pasos uint64) int {
 }
 
 // PanRecogUI es un UIPanGestureRecognizer mínimo (B42) y, con EsTap,
-// EsLongPress o EsSwipe, un UITapGestureRecognizer (B45), un
-// UILongPressGestureRecognizer (B47) o un UISwipeGestureRecognizer
-// (B49) mínimo sobre el MISMO registro
+// EsLongPress, EsSwipe o EsPinch, un UITapGestureRecognizer (B45),
+// un UILongPressGestureRecognizer (B47), un UISwipeGestureRecognizer
+// (B49) o un UIPinchGestureRecognizer (B58) mínimo sobre el MISMO registro
 // y la MISMA maquinaria (adjunción, target/acción, estados, slot
 // único de tracking — ver enviarToqueSelector): el tipo lo fija la
 // clase del receptor en alloc/initWithTarget:/addTarget:.
@@ -640,9 +640,14 @@ type PanRecogUI struct {
 	EsTap       bool
 	EsLongPress bool
 	EsSwipe     bool
+	EsPinch     bool
 	// Swipe (B49): máscara de direcciones configurada con
 	// setDirection: (0 por defecto = ninguna, declarado).
 	Direcciones uint32
+	// Pinch (B58): snapshot de scale vigente (distancia actual /
+	// inicial entre dedos; 1 por defecto al capturar el primer
+	// dedo), legible vía el getter scale durante el callback.
+	Escala float32
 	Estado      int
 	OrigenX     float32
 	OrigenY     float32

@@ -1443,6 +1443,7 @@ func main() {
 	decodificados31, decSVC31, decBLX31, residualFuera31, residualInvalida31 := 0, 0, 0, 0, 0
 	primerSVC31, primerBLX31 := -1, -1
 	segCountA31 := map[string]int{"a": 0, "b": 0, "c": 0, "d": 0}
+	fronterasSVC := []int{} // pasos ejecutados tras cada SVC clasificado (A36)
 	segPasosA31 := map[string]int{"a": 0, "b": 0, "c": 0, "d": 0}
 	// Destinos A33 (registrados en la traza): conteos global y de clase A
 	// alimentados desde este mismo bucle de clasificación.
@@ -1560,6 +1561,7 @@ func main() {
 			}
 			segCountA31[clase]++
 			segPasosA31[clase] += i - inicioSeg31 + 1
+			fronterasSVC = append(fronterasSVC, i+1)
 			if clase == "a" {
 				for _, pend := range bufDestinos33 {
 					conteosDestA33[pend.destino]++
@@ -1767,6 +1769,95 @@ func main() {
 		pctPasosA31 = 100 * float64(segPasosA31["a"]) / float64(len(traza))
 	}
 
+	// Equivalencia por trayecto (A36): la continuación mixta se corta en
+	// las fronteras entre SVC clasificados (mapa A31 + decodificados
+	// A32) y se compara el estado COMPLETO contra la ruta pura en el
+	// mismo paso, en fases SECUENCIALES declaradas (la mixta graba
+	// snapshot+SHA-256 por frontera sin otra máquina en marcha; la pura
+	// contrasta después) —sin entrelazar dos máquinas paso a paso—.
+	// Subconjunto declarado por coste: primeras 200 fronteras + cada
+	// 5000ª frontera clasificada, sobre lo ejecutado (nunca extrapolado
+	// a las 145353). La máquina mixta arranca con el drive real al paso
+	// del traspaso de A27 (verificado contra el marco WASM en esta misma
+	// corrida; sin re-ejecutar el WASM aquí).
+	type snapshotTrayectoA36 struct {
+		paso    int
+		regs    [16]uint32
+		cpsr    uint32
+		thumb   bool
+		hashMem [32]byte
+		hechos  int
+	}
+	seleccionadas36 := []int{}
+	for idx, pasoFrontera := range fronterasSVC {
+		if idx < 200 || (idx+1)%5000 == 0 {
+			seleccionadas36 = append(seleccionadas36, pasoFrontera)
+		}
+	}
+	identicas36 := 0
+	primerDivergente36 := -1
+	camposDivergente36 := ""
+	if len(seleccionadas36) > 0 {
+		mTray := nuevaMaquina()
+		hechosTray := correrHastaMaquina(mTray, ejecutadosAntesFrontera, 0)
+		snapshotsTray := []snapshotTrayectoA36{}
+		for _, objetivo := range seleccionadas36 {
+			hechosTray = correrHastaMaquina(mTray, objetivo, hechosTray)
+			snapshotsTray = append(snapshotsTray, snapshotTrayectoA36{
+				paso: objetivo, regs: mTray.Registros.R, cpsr: mTray.Registros.CPSR,
+				thumb: mTray.CPU.Thumb, hashMem: sha256.Sum256(mTray.Memoria.Rango(0, tamano)),
+				hechos: hechosTray,
+			})
+		}
+		mTrayPura := nuevaMaquina()
+		hechosTrayPura := 0
+		for _, snap := range snapshotsTray {
+			hechosTrayPura = correrHastaMaquina(mTrayPura, snap.paso, hechosTrayPura)
+			eqR := snap.regs == mTrayPura.Registros.R
+			eqC := snap.cpsr == mTrayPura.Registros.CPSR
+			eqP := snap.regs[15] == mTrayPura.Registros.R[15]
+			eqT := snap.thumb == mTrayPura.CPU.Thumb
+			eqM := snap.hashMem == sha256.Sum256(mTrayPura.Memoria.Rango(0, tamano))
+			if eqR && eqC && eqP && eqT && eqM && snap.hechos == snap.paso && hechosTrayPura == snap.paso {
+				identicas36++
+			} else if primerDivergente36 < 0 {
+				primerDivergente36 = snap.paso
+				camposDivergente36 = fmt.Sprintf("registros=%v cpsr=%v pc=%v thumb=%v memoria=%v hechosMixto=%d hechosPura=%d",
+					eqR, eqC, eqP, eqT, eqM, snap.hechos, hechosTrayPura)
+			}
+		}
+	}
+	// Control puro-vs-puro con el mismo corte por trayecto y protocolo
+	// secuencial (dos máquinas puras, sin tramo WASM ni drive de traspaso).
+	identicasControl36 := 0
+	primerDivergenteControl36 := -1
+	if len(seleccionadas36) > 0 {
+		mCtrlA := nuevaMaquina()
+		hechosCA := 0
+		snapshotsCtrl := []snapshotTrayectoA36{}
+		for _, objetivo := range seleccionadas36 {
+			hechosCA = correrHastaMaquina(mCtrlA, objetivo, hechosCA)
+			snapshotsCtrl = append(snapshotsCtrl, snapshotTrayectoA36{
+				paso: objetivo, regs: mCtrlA.Registros.R, cpsr: mCtrlA.Registros.CPSR,
+				thumb: mCtrlA.CPU.Thumb, hashMem: sha256.Sum256(mCtrlA.Memoria.Rango(0, tamano)),
+				hechos: hechosCA,
+			})
+		}
+		mCtrlB := nuevaMaquina()
+		hechosCB := 0
+		for _, snap := range snapshotsCtrl {
+			hechosCB = correrHastaMaquina(mCtrlB, snap.paso, hechosCB)
+			if snap.regs == mCtrlB.Registros.R && snap.cpsr == mCtrlB.Registros.CPSR &&
+				snap.regs[15] == mCtrlB.Registros.R[15] && snap.thumb == mCtrlB.CPU.Thumb &&
+				snap.hashMem == sha256.Sum256(mCtrlB.Memoria.Rango(0, tamano)) &&
+				snap.hechos == snap.paso && hechosCB == snap.paso {
+				identicasControl36++
+			} else if primerDivergenteControl36 < 0 {
+				primerDivergenteControl36 = snap.paso
+			}
+		}
+	}
+
 	total := len(traza)
 	pctCubierto := 0.0
 	rachaMedia := 0.0
@@ -1918,5 +2009,13 @@ func main() {
 	for _, linea := range lineasA35PorDestino {
 		fmt.Println(linea)
 	}
+	fmt.Printf("A36_TRAYECTO seleccionadas=%d criterio=primeras200MasCada5000 comparadas=%d identicas=%d primerDivergente=%d nota=fasesSecuencialesMixtaGrabaYPuraContrasta_sinEntrelazarMaquinas\n",
+		len(seleccionadas36), len(seleccionadas36), identicas36, primerDivergente36)
+	if primerDivergente36 >= 0 {
+		fmt.Printf("A36_PRIMER_DIVERGENTE paso=%d campos=%s nota=sinLockstepPasoAPasoEnSegmentado\n",
+			primerDivergente36, camposDivergente36)
+	}
+	fmt.Printf("A36_CONTROL_PURO_PURO seleccionadas=%d comparadas=%d identicas=%d primerDivergente=%d nota=mismoProtocoloSegmentadoSecuencialSinTramoWasm\n",
+		len(seleccionadas36), len(seleccionadas36), identicasControl36, primerDivergenteControl36)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

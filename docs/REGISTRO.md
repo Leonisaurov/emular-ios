@@ -18990,3 +18990,12 @@
 - Comando: `df -h /data`; `du -sh ~/.cache/go-build ~/Develop/.tmp/*`; `go clean -cache`; `df -h /data`.
 - Salida: antes `80M 100%`; después `3.9G 81%`.
 - Estado: HECHO. Siguiente vía: A31-crítica y B29-fix en curso; si el disco vuelve a llenarse, los candidatos son los subdirs viejos de `~/Develop/.tmp` (evidencia ya integrada) con autorización por tarea.
+
+### 2026-12-11 04:12 — B29 y A31 integradas; B30 y A32 asignadas
+- Objetivo: integrar B29 (editable mínimo + esquina, tras re-crítica APROBAR) y A31 (trayectos BLX/SVC, tras su precisión editorial), y mantener ocupados los frentes B y A.
+- Hecho: B29 por cherry-pick `0c68c5e`..`4125aae` → `main` (`9bddff7`..`89c3c93`): edición por runa con round-trip, tope de 240 B suprimido en general (paso derivado de la longitud; lector NSKE acotado por memoria emulada), tests de runas multibyte, >240 B y delete en UILabel. A31 por cherry-pick `36c6d4c`..`5dbe80b` → `main` (`e3704b8`..`c98415a`), nunca merge: `git diff --stat HEAD~4..HEAD` = solo `recompilador/perfil/main.go`, `recompilador/DISENO-A1.md`, `docs/agents/A.md`; conteos de segmentos cualificados «según el mapa de bloques (818063 pasos sin op)». Gates `./maquina ./loader ./recompilador ./cpu` verdes en destino y WASM reconstruido. Creadas B30 (UISlider + endurecimiento NSKE sin nul) y A32 (decodificar por opcode los pasos sin op de A31) asignadas a B y A respectivamente.
+- Comando: `git cherry-pick 0c68c5e 1140771 d7ac5d3 eb1d771 8e57788 4125aae`;
+  `git cherry-pick 36c6d4c e42215b 0512b54 5dbe80b`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu ./maquina ./loader`; `make build-js`.
+- Salida: cherry-picks limpios; tests `ok` en los cuatro paquetes; build js ok.
+- Estado: HECHO. Siguiente vía: A32/B30 en curso; dosis larga50d del orquestador corriendo en segundo plano sobre el 9222.

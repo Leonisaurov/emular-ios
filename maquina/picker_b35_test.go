@@ -347,3 +347,136 @@ func TestPintarPickerB35(t *testing.T) {
 	}
 	t.Logf("picker-vacio: sin tinta inventada")
 }
+
+// TestPickerDelegateDiscriminanteB35 (C1): gesto que selecciona
+// fila≠componente (fila 2, componente 1) asertando desde lo capturado
+// en el callback ANTES de todo getter: R3=fila=2 y [sp]=componente=1.
+// Un intercambio R3↔[sp] en producción daría R3=1/[sp]=2 y fallaría.
+func TestPickerDelegateDiscriminanteB35(t *testing.T) {
+	m, pickerObj := crearPickerB35(t, true, componentesB35)
+	// comp1 (x[180,340)) fila2 (y[92,128)): began+ended en (200,110).
+	enviarPanB27(t, m, "began", 200, 110)
+	enviarPanB27(t, m, "ended", 200, 110)
+	if m.Registros.R[15] != 0x7500 {
+		t.Fatalf("PC=0x%X, esperado delegate 0x7500", m.Registros.R[15])
+	}
+	if got := m.Registros.R[3]; got != 2 {
+		t.Fatalf("R3 capturado (fila) = %d, esperado 2 (swap daría 1)", got)
+	}
+	if got := m.Memoria.Leer32(m.Registros.R[13]); got != 1 {
+		t.Fatalf("[sp] capturado (componente) = %d, esperado 1 (swap daría 2)", got)
+	}
+	// Recién ahora el getter confirma el estado.
+	if got := filaSeleccionadaB35(t, m, pickerObj, 1); got != 2 {
+		t.Fatalf("getter comp1=%d, esperado 2", got)
+	}
+	t.Logf("picker-delegate-discriminante: R3=2 [sp]=1 sin swap")
+}
+
+// fabricaPickerRestoB35 monta un picker manual de 200pt con 3
+// componentes (anchoComp=66 entero; franja resto x[218,220)).
+func fabricaPickerRestoB35(t *testing.T) (*Maquina, uint32) {
+	t.Helper()
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.HLE.UIActiva = true
+	const winObj, pickerObj = 0x8000, 0x4700
+	m.HLE.Vistas[winObj] = &VistaUI{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 320, 480}, Visible: true, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1, SegmentoSeleccionado: -1}
+	m.HLE.Ventana, m.HLE.VentanaVisible = winObj, true
+	m.HLE.Vista = "VistaPrueba"
+	m.HLE.VistaObjeto = 0x9000
+	m.HLE.Instancias[0x9000] = "VistaPrueba"
+	m.HLE.Metodos["VistaPrueba"] = map[string]uint32{
+		"touchesEnded:withEvent:": 0x7100,
+		"touchesMoved:withEvent:": 0x7101,
+		"touchesBegan:withEvent:": 0x7102,
+	}
+	m.HLE.Instancias[pickerObj] = "UIPickerView"
+	m.HLE.Vistas[pickerObj] = &VistaUI{Objeto: pickerObj, Clase: "UIPickerView", Rect: [4]float32{20, 20, 200, 180},
+		Padre: winObj, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1, SegmentoSeleccionado: -1,
+		PickerComponentes: [][]string{
+			{"Uno", "Dos", "Tres"},
+			{"Rojo", "Verde", "Azul"},
+			{"Sol", "Luna", "Estrella"},
+		}, PickerSeleccion: []int{-1, -1, -1}}
+	m.HLE.Vistas[winObj].Subvistas = []uint32{pickerObj}
+	return m, pickerObj
+}
+
+// TestPickerRestoCruzadoB35 (C2a+C2b): (a) la franja resto sin
+// componente completo no selecciona al tocar en ella; (b) el gesto
+// cruzado began-en-comp0 → ended-en-comp1(fila2) selecciona en el
+// componente del ENDED con su fila (capturada R3=2/[sp]=1).
+func TestPickerRestoCruzadoB35(t *testing.T) {
+	// (a) Franja resto x[218,220) en el fixture de 200pt/3 comp.
+	m, pickerObj := fabricaPickerRestoB35(t)
+	enviarPanB27(t, m, "began", 219, 50)
+	enviarPanB27(t, m, "ended", 219, 50)
+	for c := 0; c < 3; c++ {
+		if got := filaSeleccionadaB35(t, m, pickerObj, c); got != -1 {
+			t.Fatalf("franja resto: comp%d=%d, esperado -1 (sin componente)", c, got)
+		}
+	}
+	// Control positivo en la misma máquina: comp2 fila0 sí selecciona.
+	enviarPanB27(t, m, "began", 160, 30)
+	enviarPanB27(t, m, "ended", 160, 30)
+	if got := filaSeleccionadaB35(t, m, pickerObj, 2); got != 0 {
+		t.Fatalf("control positivo comp2: %d, esperado 0", got)
+	}
+
+	// (b) Cruzado con delegate: began comp0 (60,30) → ended comp1
+	// fila2 (200,110): aplica el ended (comp1=2), con args capturados.
+	m2, p2 := crearPickerB35(t, true, componentesB35)
+	enviarPanB27(t, m2, "began", 60, 30)
+	enviarPanB27(t, m2, "ended", 200, 110)
+	if m2.Registros.R[15] != 0x7500 {
+		t.Fatalf("cruzado: PC=0x%X, esperado delegate 0x7500", m2.Registros.R[15])
+	}
+	if got := m2.Registros.R[3]; got != 2 {
+		t.Fatalf("cruzado: R3 (fila del ended) = %d, esperado 2", got)
+	}
+	if got := m2.Memoria.Leer32(m2.Registros.R[13]); got != 1 {
+		t.Fatalf("cruzado: [sp] (componente del ended) = %d, esperado 1", got)
+	}
+	if got := filaSeleccionadaB35(t, m2, p2, 1); got != 2 {
+		t.Fatalf("cruzado: comp1=%d, esperado 2", got)
+	}
+	if got := filaSeleccionadaB35(t, m2, p2, 0); got != -1 {
+		t.Fatalf("cruzado contaminó comp0: %d, esperado -1", got)
+	}
+	t.Logf("picker-resto-cruzado: franja sin componente, cruzado por ended")
+}
+
+// TestPintarPickerRealB35 (C2c): pintado vía el contrato REAL
+// (InstantaneaVistas desde el modelo, RenderizarVistas): la
+// seleccionada de cada componente aparece en su píxel efectivo y la
+// franja resto no pinta título de celda alguna.
+func TestPintarPickerRealB35(t *testing.T) {
+	m, pickerObj := fabricaPickerRestoB35(t)
+	vista := m.HLE.Vistas[pickerObj]
+	vista.PickerSeleccion = []int{1, -1, 0}
+	s := m.HLE.RenderizarVistas()
+	colorSel := ColorVista2D("UIPickerView#sel", pickerObj)
+	colorPista := ColorVista2D("UIPickerView", pickerObj)
+	t.Logf("picker-real: sel0(22,58)=%s sel2(154,22)=%s resto(219,30)=%s",
+		hex102(s.Pixel(22, 58)), hex102(s.Pixel(154, 22)), hex102(s.Pixel(219, 30)))
+	// comp0 fila1 seleccionada: celda (20,56,66,36).
+	if got := s.Pixel(22, 58); got != colorSel {
+		t.Fatalf("seleccionada comp0 (22,58) = %v, esperado fondo derivado", got)
+	}
+	// comp2 fila0 seleccionada: celda (152,20,66,36).
+	if got := s.Pixel(154, 22); got != colorSel {
+		t.Fatalf("seleccionada comp2 (154,22) = %v, esperado fondo derivado", got)
+	}
+	// Franja resto x[218,220): jamás título ni fondo de celda seleccionada.
+	for y := 20; y < 200; y++ {
+		for x := 218; x < 220; x++ {
+			if p := s.Pixel(x, y); p == ColorTexto2D || p == colorSel {
+				t.Fatalf("franja resto con tinta de celda en (%d,%d)=%s", x, y, hex102(p))
+			}
+		}
+	}
+	if got := s.Pixel(219, 30); got != colorPista {
+		t.Fatalf("franja resto (219,30) = %v, esperado fondo de pista", got)
+	}
+}

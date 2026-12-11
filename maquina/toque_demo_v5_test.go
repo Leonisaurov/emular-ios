@@ -64,9 +64,8 @@ func TestToqueDemoVisiblePromueveYEntregaV5(t *testing.T) {
 
 	// (a) Promoción + botón CON handler (B43): el toque en el centro
 	// del botón lo consume UIControl — PC del IMP `pulsa:` y, al
-	// ejecutarlo, la marca «PULSADO» por _NSLog. El contador de
-	// fallback (ToquesEntregados) NO incrementa: solo cuenta el
-	// camino sin handler de la vista (semántica previa de la cadena).
+	// ejecutarlo, la marca «PULSADO» por _NSLog. ToquesEntregados
+	// no incrementa aquí: con imp de vista=0 en esta demo, el único incremento alcanzable es el fallback.
 	impPulsa := m.HLE.Metodos["UIWindow"]["pulsa:"]
 	if impPulsa == 0 {
 		t.Fatal("precondición: la demo no registró el IMP de «Pulsa»")

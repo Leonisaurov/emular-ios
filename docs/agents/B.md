@@ -3154,11 +3154,13 @@
   conservando su intención (la ruta nueva de V5): toque en el botón
   ⇒ promoción intacta + dispatch al IMP `pulsa:` (PC capturado y
   marca «PULSADO» tras ejecutarlo, como en `TestDemoUIKitB34`),
-  con `ToquesEntregados` quedando a 0 porque el contador solo
-  incrementa en el fallback sin handler (semántica previa: el
-  control que consume no cuenta entrega a la vista — análisis por
-  lectura de `enviarToqueSelector`, sin divergencia de producción
-  que corregir más allá del puerto); cobertura de fallback
+  con `ToquesEntregados` quedando a 0: con imp de vista=0 en esta demo,
+  el único incremento alcanzable es el fallback sin handler (con
+  handler genérico de vista también incrementaría en `dyld.go`;
+  semántica previa: el control que consume no cuenta entrega a la
+  vista — análisis por lectura de `enviarToqueSelector`, sin
+  divergencia de producción que corregir más allá del puerto);
+  cobertura de fallback
   conservada con el toque fuera de controles (160,430):
   `ToquesEntregados` incrementa a 1 sin dispatch a IMP. Descarte
   sin ventana visible intacto. Escena 1 sin cambio de sha

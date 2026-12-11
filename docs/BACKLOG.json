@@ -1500,6 +1500,19 @@
       "proxima_accion": "Contar bloques compilables nuevos por frontera y cronometrar su emisión/instanciación"
     },
     {
+      "id": "V7-REGISTRO-UIKIT3",
+      "objetivo": "Registrar en el manifiesto la tercera demo UIKit de B38 (web/demos/uikit3.json, bundle demo.nucleo.uikit3, navegación push + tabla en scroll) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B38-DEMO-UIKIT3", "V6-REGISTRO-UIKIT2"],
+      "criterios_aceptacion": ["entrada uikit3 («UIKit 3») con estado verificada solo a la evidencia Go (sha/tope/tabla/offset de TestDemoUIKit3B38) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código", "home 17/dock 4 con conteos citados; entradas previas intactas; node --check limpio", "click-through pintado en destino lo demuestra la sonda del orquestador antes de cerrar la tarea"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "5033862",
+      "evidencia": "B38 integrada en main (demo uikit3 verificada por loader+Ejecutar, sha256 945043c6…1f56 reverificado en destino, ruta 200 3944 en el 8766) sin entrada en el manifiesto; patrón V3/V6 ya probado dos veces",
+      "proxima_accion": "Entrada UIKit 3 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
       "id": "E1-REGRESION-SEGURIDAD",
       "objetivo": "Suite de regresión y robustez independiente: fuzzing acotado de loader/Mach-O/ZIP, límites de memoria y rutas, fugas en sesiones largas (sin calificar crecimiento como fuga sin demostrarlo)",
       "prioridad": 5,

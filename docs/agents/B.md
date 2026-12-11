@@ -3795,6 +3795,53 @@
     ok  	nucleo/maquina	0.109s
     ```
 
+- Entrega B52 (2026-12-11, misma rama, sin push; commits `06fdfe4`
+  escena 11 generador+JSON, `b26a15d` test —este handoff va en el
+  siguiente). Undécima escena web ejecutable
+  `web/demos/uikit11.json` (bundle `demo.nucleo.uikit11`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit11.json`, 1068 B, sha256 nuevo
+  `1ae06167…9c4ced5`), generada por `cmd/genbin/uikit11.go`
+  reutilizando el mini-ensamblador y el campo `clases` (sin
+  `metodos`: el progress view no tiene IMP que registrar; escenas
+  1–10 y demás fixtures de genbin byte a byte intactos: mismos
+  sha256 tras regenerar — en la misma corrida, `git status` limpio
+  tras regenerar dos veces). Mapa: el ARM de la demo crea por
+  `_objc_msgSend` (svc #7) la ventana clave visible y un
+  `UIProgressView` con frame (20,20,280,20), y fija su progreso
+  DESDE la propia demo con `setProgress:animated:` a **0,37**
+  (animated=1, ignorado declarado en B51: se fija ya; el float
+  viaja en r2 como en los tests B30/B51) — sin eslabón simulado.
+  Test por la vía real (`TestDemoUIKit11B52`: loader JSON →
+  `Ejecutar`, sin montar HLE a mano): el progreso del modelo es el
+  0,37 exacto fijado por la demo (bits `0x3EBD70A4` por contrato
+  plano y por el getter `progress` tras ejecutar) y los píxeles del
+  relleno caen en el borde exacto de la truncación entera de B51:
+  `int(0,37×280)=103` px desde el origen ⇒ último píxel de relleno
+  en x=122, primero de pista en x=123, pista hasta el final del
+  rect en x=299. Determinismo: dos regeneraciones seguidas dejan
+  el árbol limpio y el mismo sha256. Servida en el 8773 (sigue
+  vivo): `curl …/demos/uikit11.json` → `200 1068`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit11B52 -v ./maquina/
+    === RUN   TestDemoUIKit11B52
+        uikit11_demo_b52_test.go:40: uikit11-vista: clase="UIProgressView" rect=[20 20 280 20] progreso=0.37
+        uikit11_demo_b52_test.go:63: uikit11-progreso: 0,37 fijado por la demo y leído por getter (bits 0x3EBD70A4)
+        uikit11_demo_b52_test.go:84: uikit11-relleno: borde exacto en x=123 (relleno hasta 122, pista desde 123)
+    --- PASS: TestDemoUIKit11B52 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.007s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit11.json
+    200 1068
+    $ sha256sum web/demos/uikit11.json
+    1ae06167a5bf3263e742130f0d18489b6d127fd60f59482a32997553d9c4ced5  web/demos/uikit11.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	1.010s
+    ok  	nucleo/loader	0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

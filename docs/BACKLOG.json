@@ -2025,7 +2025,7 @@
       "prioridad": 4,
       "dependencias": ["A46-SENSIBILIDAD-UNIONTOPS"],
       "criterios_aceptacion": ["conteos literales de los restantes por familia alcanzada residual y top por pasos con suma verificable contra los totales de A46, deterministas ×2 salvo TIEMPO", "lectura acotada a esta traza/modelo: la cola restante declarada como medición, sin afirmar que «arreglando X» la ruta sea viable (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A46 intactos en la misma corrida; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "4a33d3a",
@@ -2083,6 +2083,19 @@
       "commit_base": "36ae067",
       "evidencia": "B60 integrada (rotation recognizer con dedo0/signo/wrap fijados por tests y verificados en destino); la rotación no tiene escena web todavía (escenas 7-15 cubren pan/tap/long-press/swipe/pinch separados)",
       "proxima_accion": "Generar escena rotation (recognizer adjunto) con test de dos dedos por la vía de carga real"
+    },
+    {
+      "id": "A48-CULPABLES-RESIDUALTOP",
+      "objetivo": "Culpables concretos del bloque residual más caliente de A47 (thumb:0x60B68, 115797 pasos): listar los no-emisibles residuales que su cierre alcanza (PC, grupo residual, pasos propios) tras excluir los 13 de A46, declarando el conjunto alcanzado real sin cadena inferida si el instrumento no la da",
+      "prioridad": 4,
+      "dependencias": ["A47-RESTANTES-UNION"],
+      "criterios_aceptacion": ["lista literal de culpables residuales de 0x60B68 (PC, grupo, pasos) derivada del BFS de A47 sobre la misma traza, con suma verificable contra sus 115797 pasos y los totales de A47, determinista ×2 salvo TIEMPO", "lectura acotada: pocos PC concretos concentrando la cola restante medido, sin afirmar que «arreglando X» la ruta sea viable (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A47 intactos en la misma corrida; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "4a33d3a",
+      "evidencia": "A47: la cola restante (684 bloques, 408566 pasos) está dominada por el binomio desplazamiento+extender en pocos bloques calientes (0x60B68 solo: 115797 pasos, 28,3 % de la cola); sus culpables concretos residuales no están listados",
+      "proxima_accion": "Listar los no-emisibles residuales alcanzados por el cierre de 0x60B68 con grupo y pasos"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

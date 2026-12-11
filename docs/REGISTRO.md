@@ -19497,3 +19497,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A47-crítica/B61 en curso; el frente V queda libre tras V20.
+
+### 2026-12-11 07:25 — A47 integrada (cola restante caracterizada); A48 asignada
+- Objetivo: integrar A47 (estructura de los restantes tras la unión) tras crítica APROBAR.
+- Hecho: cherry-pick `e24177a`..`07d4b60` → `main` (`6756cd5`..`309d725` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por re-corrida propia del crítico): tras excluir los 13 quedan 684 contaminados con 408566 pasos; por familias alcanzadas (doble conteo declarado: 229 multigrupo residual, la suma de filas no es 684) dominan por pasos extender (179 bloques, 335380 pasos-fila) y desplazamiento por registro (54, 332612), y por bloques blx-reg (483, solo 50502 pasos); el top-10 restante suma 295788 pasos (72,4 %) encabezado por thumb:0x60B68 (115797, 28,3 %, grupos desplazamiento+extender — los mismos dos grupos en 9 de los 10 del top). Gate `./recompilador ./cpu` verde en destino. Creada A48 (culpables concretos del top residual) asignada a A.
+- Comando: `git cherry-pick e24177a 3503ef6 07d4b60`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A48/B61 en curso; el frente V queda libre tras V20.

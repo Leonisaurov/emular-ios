@@ -2227,3 +2227,70 @@
     ok  	nucleo/maquina	1.422s
     ok  	nucleo/loader	0.006s
     ```
+
+- Entrega B30 (2026-12-11, misma rama, sin push; commits
+  `7146932`+`bf54d60` endurecimiento NSKE y su test, `65fe7b2`
+  slider, `f42df14` tests de slider —este handoff va en el
+  siguiente):
+
+  - UISlider mínimo por `_objc_msgSend`: `setValue:`/
+    `setValue:animated:`/`value` y `setMinimumValue:`/
+    `setMaximumValue:`/`minimumValue`/`maximumValue` con floats en
+    r2 (bits) y retorno en r0 — patrón de floats ya probado del
+    dispatcher (`scale`, `setContentSize:`), verificado por el
+    round-trip de los tests. Defecto UIKit 0/1/0 al nacer.
+    ORDEN/CLAMP declarado: fijar min/max clampea el valor vigente
+    al rango efectivo `[min, max(max,min)]`; con max<min el rango
+    degenera a `[min,min]` (valor clavado en min) y los getters
+    devuelven los valores CRUDOS. NaN se declara como min.
+  - Gesto: `began` sobre el slider lo captura ANTES que el pan de
+    scroll (declarado); `moved`/`ended` fijan el valor proporcional
+    a la x dentro del rect de la pista (clamp en extremos):
+    absoluto fuera del thumb, relativo al valor de arranque sobre
+    el thumb (un tap sin arrastre sobre el thumb no cambia el
+    valor). `valueChanged` (target/action de
+    `addTarget:action:forControlEvents:`, máscara 4096; 0 =
+    cualquier evento, declarado) SOLO por gesto y solo cuando el
+    valor cambia; `setValue:` programático nunca dispara
+    (fijado por test con IMP registrado). Sin IMP, el gesto fija el
+    valor sin crash. Precedencia de ended declarada:
+    Boton>TabBar>Tabla>Coleccion>Slider>Switch en ambos caminos.
+    El latch `ToquesUIKit` se pone como en el pan (B27-condición).
+  - Pintado: pista = fondo derivado del rect; thumb cuadrado en
+    blanco de lado min(ancho,alto) en la fracción proporcional del
+    valor, recortado como el resto (scroll/viewport heredados).
+  - NSKE endurecido (rojo→verde): el lector devuelve `("", false)`
+    si no halla nul antes del fin de la memoria emulada (antes
+    devolvía la cola de RAM con `true`); un nul en el último byte
+    sí cierra la cadena — fijado con cabecera forjada al final de
+    RAM. `stringWithUTF8String:` y los sintéticos de B29 (siempre
+    con nul) leen igual: suite en verde.
+  - Nota de test: la acción de `addTarget:` se pasa como cadena C en
+    dirección fija porque `direccionCadena` reutiliza un scratch que
+    el propio `_objc_msgSend` pisa con su selector en R1 antes de
+    leer R3 (hallado depurando el primer rojo del gesto).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestSliderDispatchB30|TestSliderGestoB30|TestPintarSliderB30|TestNSKEEndurecidoB30' -v ./maquina/
+    === RUN   TestNSKEEndurecidoB30
+        nske_b30_test.go:46: nske-endurecido: sin-nul=false, nul-en-ultimo-byte="AB"
+    --- PASS: TestNSKEEndurecidoB30 (0.00s)
+    === RUN   TestSliderDispatchB30
+        slider_b30_test.go:125: slider-dispatch: floats round-trip, clamp y min>max declarados
+    --- PASS: TestSliderDispatchB30 (0.00s)
+    === RUN   TestSliderGestoB30
+        slider_b30_test.go:164: slider-gesto: absoluto 25→50→100 con valueChanged
+        slider_b30_test.go:189: slider-gesto: tap-thumb intacto, relativo Δ50→50
+        slider_b30_test.go:212: slider-gesto: ended-suelto y sin-IMP ok
+    --- PASS: TestSliderGestoB30 (0.00s)
+    === RUN   TestPintarSliderB30
+        slider_b30_test.go:224: slider-pintado-25pct: thumb(63,36)=#FFFFFFFF pista(30,36)=#D9E41DFF
+        slider_b30_test.go:235: slider-pintado-75pct: thumb(160,36)=#FFFFFFFF viejo(63,36)=#D9E41DFF
+    --- PASS: TestPintarSliderB30 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.009s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.282s
+    ok  	nucleo/loader	0.003s
+    ```

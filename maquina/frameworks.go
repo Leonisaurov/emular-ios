@@ -500,6 +500,9 @@ func (e *EstadoHLE) obtenerVista(objeto uint32, clase string) *VistaUI {
 	if v, ok := e.Vistas[objeto]; ok {
 		if v.Clase == "" {
 			v.Clase = clase
+			if clase == "UITextView" {
+				v.NumeroLineas = -1 // B29: clase tardía — multilínea desde que se fija la clase
+			}
 		}
 		return v
 	}

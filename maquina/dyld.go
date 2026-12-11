@@ -816,9 +816,10 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// resuelto VERBATIM (con \n y espacios repetidos; el
 			// colapso de espacios al pintar es cosa del ajuste
 			// multilínea de B11) y el puntero para el getter `text`.
-			// FUERA DE ALCANCE declarado en UITextView: editable,
-			// selección de rango, teclado y scroll propio — no se
-			// finge ningún editor, sólo texto + pintado multilínea.
+			// FUERA DE ALCANCE declarado en UITextView: selección de
+			// rango, cursor, teclado y scroll propio. La edición
+			// mínima (insertar/borrar al final) llegó en B29; no se
+			// finge ningún editor más allá de eso.
 			vista := m.HLE.obtenerVista(receptor, clase)
 			vista.TextoPtr = m.Registros.R[2]
 			if texto, ok := m.hleTextoNSString(m.Registros.R[2]); ok {
@@ -833,6 +834,33 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else {
 				m.Registros.R[0] = 0
 			}
+		case "insertText:":
+			// Edición mínima de UITextView (B29): inserta al FINAL
+			// del texto visible. Sin selección ni cursor modelados
+			// (declarado): el punto de inserción es siempre el final.
+			// Sin teclado fingido: sólo este selector del modelo.
+			// Fuera de UITextView se ignora con Diag visible.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			if vista.Clase != "UITextView" {
+				m.Diag.Evento("hle", fmt.Sprintf("insertText: sobre %s 0x%X ignorado (sólo UITextView en este modelo)", vista.Clase, receptor))
+			} else if inserto := m.textoDeArgHLE(m.Registros.R[2]); inserto != "" {
+				vista.Texto += inserto
+				vista.TextoPtr = m.sintetizarNSString(vista.Texto)
+				m.Diag.Evento("hle", fmt.Sprintf("UITextView 0x%X insertText: → %q", receptor, vista.Texto))
+			}
+			m.Registros.R[0] = receptor
+		case "deleteBackward:":
+			// B29: borra la última RUNA si hay texto (como UIKit);
+			// sin texto no hace nada. Mismo alcance que insertText:.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			if vista.Clase != "UITextView" {
+				m.Diag.Evento("hle", fmt.Sprintf("deleteBackward: sobre %s 0x%X ignorado (sólo UITextView en este modelo)", vista.Clase, receptor))
+			} else if runas := []rune(vista.Texto); len(runas) > 0 {
+				vista.Texto = string(runas[:len(runas)-1])
+				vista.TextoPtr = m.sintetizarNSString(vista.Texto)
+				m.Diag.Evento("hle", fmt.Sprintf("UITextView 0x%X deleteBackward: → %q", receptor, vista.Texto))
+			}
+			m.Registros.R[0] = receptor
 		case "setPlaceholder:":
 			// UITextField (B12): como setText:, NSString sintético o cadena C.
 			vista := m.HLE.obtenerVista(receptor, clase)
@@ -4452,6 +4480,34 @@ func (m *Maquina) leerCadena(dir uint32) string {
 // creados por stringWithUTF8String: llevan cabecera "NSKE" y los bytes en +8;
 // los constantes de la app son {isa, flags, chars, length}. Es lo que permite
 // que intValue/isEqualToString: vean el título real de un botón de alerta.
+// sintetizarNSString (B29) crea un NSString sintético "NSKE" con el
+// texto dado (mismo formato que stringWithUTF8String:) para que el
+// getter `text` siga devolviendo un puntero cuya clave es el texto
+// vigente tras una edición (insertText:/deleteBackward: mutan el
+// modelo, no el NSString original de setText:).
+func (m *Maquina) sintetizarNSString(texto string) uint32 {
+	objeto := m.HLE.SiguienteObj
+	m.HLE.SiguienteObj += 0x100
+	m.Memoria.Escribir32(objeto, 0x4E534B45) // "NSKE"
+	for k := 0; k < len(texto) && k < 0xF0; k++ {
+		if uint64(objeto)+8+uint64(k) >= uint64(m.Memoria.Tamano()) {
+			break
+		}
+		m.Memoria.Escribir8(objeto+8+uint32(k), texto[k])
+	}
+	m.HLE.Instancias[objeto] = "NSString"
+	return objeto
+}
+
+// textoDeArgHLE resuelve un argumento NSString/C del receptor como en
+// setText: (sintético o constante si es NSString; cadena C si no).
+func (m *Maquina) textoDeArgHLE(arg uint32) string {
+	if texto, ok := m.hleTextoNSString(arg); ok {
+		return texto
+	}
+	return m.leerCadena(arg)
+}
+
 func (m *Maquina) hleTextoNSString(objeto uint32) (string, bool) {
 	if objeto == 0 || uint64(objeto)+16 > uint64(m.Memoria.Tamano()) {
 		return "", false

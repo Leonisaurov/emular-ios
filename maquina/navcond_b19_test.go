@@ -101,6 +101,12 @@ func TestNavBarReasignaYLimpiaLateralesB19(t *testing.T) {
 	if !m.despacharBotonUIKit(30, 22, "test-b19") || m.Registros.R[15] != 0x7100 {
 		t.Fatalf("el hueco izquierdo no despachó la acción nueva (Der): PC=0x%X", m.Registros.R[15])
 	}
+	// Píxel del hueco tras reasignar: manda el fondo del botón nuevo
+	// (Der); ahí el viejo ("Izq") tenía tinta de su 'z'.
+	if s := m.HLE.RenderizarVistas(); s.Pixel(30, 22) != ColorVista2D("UIButton", botDer) {
+		t.Fatalf("hueco reasignado (30,22) = %v, esperado fondo del botón nuevo %v",
+			s.Pixel(30, 22), ColorVista2D("UIButton", botDer))
+	}
 
 	// nil: hueco vacío, anterior retirado, sin crash y sin despacho.
 	m2, barObj2, itemObj2, _, botDer2 := crearNavB19(t)
@@ -160,4 +166,110 @@ func TestNavBarItemUnicoYSinTituloLateralB19(t *testing.T) {
 		t.Fatalf("título de la barra (81,25) = %v, esperado texto", got)
 	}
 	t.Logf("sin-titulo: lateral(50,32)=%s titulo(81,25)=%s", hex102(s.Pixel(50, 32)), hex102(s.Pixel(81, 25)))
+}
+
+// TestNavBarSetNavigationItemNilYReemplazoB19 (condición 1): asignar nil
+// o un item distinto retira los laterales del item saliente de la barra:
+// ni pintan ni despachan; los del item nuevo sí si los tiene.
+func TestNavBarSetNavigationItemNilYReemplazoB19(t *testing.T) {
+	// Variante nil.
+	m, barObj, itemObj, botIzq, botDer := crearNavB19(t)
+	enviarMensajeHLE(t, m, barObj, "setNavigationItem:", 0, 0, 0)
+	barra := m.HLE.Vistas[barObj]
+	if barra.NavItemObj != 0 {
+		t.Fatalf("setNavigationItem:nil no limpió NavItemObj: 0x%X", barra.NavItemObj)
+	}
+	for _, obj := range []uint32{botIzq, botDer} {
+		if !m.HLE.Botones[obj].Oculto || !m.HLE.Vistas[obj].Oculto || m.HLE.Vistas[obj].Padre != 0 {
+			t.Fatalf("lateral 0x%X del item saliente sigue vivo: boton=%+v vista=%+v", obj, m.HLE.Botones[obj], m.HLE.Vistas[obj])
+		}
+		if contarEnLista(barra.Subvistas, obj) != 0 {
+			t.Fatalf("el lateral 0x%X sigue en Subvistas de la barra: %v", obj, barra.Subvistas)
+		}
+	}
+	if m.despacharBotonUIKit(30, 22, "test-b19") {
+		t.Fatal("el lateral del item saliente despachó tras nil")
+	}
+	if s := m.HLE.RenderizarVistas(); s.Pixel(30, 22) != ColorVista2D("UINavigationBar", barObj) {
+		t.Fatalf("hueco tras nil (30,22) = %v, esperado fondo de barra", s.Pixel(30, 22))
+	}
+	t.Logf("item-nil: hueco-vacio(30,22)=%s", hex102(m.HLE.RenderizarVistas().Pixel(30, 22)))
+	_ = itemObj
+
+	// Variante reemplazo por otro item sin laterales: los viejos retiran.
+	m2, barObj2, itemObj2, botIzq2, botDer2 := crearNavB19(t)
+	enviarMensajeHLE(t, m2, 0x6001, "alloc", 0, 0, 0)
+	itemNuevo := m2.Registros.R[0]
+	enviarMensajeHLE(t, m2, barObj2, "setNavigationItem:", itemNuevo, 0, 0)
+	if m2.HLE.Vistas[barObj2].NavItemObj != itemNuevo {
+		t.Fatalf("reemplazo no quedó registrado: 0x%X", m2.HLE.Vistas[barObj2].NavItemObj)
+	}
+	for _, obj := range []uint32{botIzq2, botDer2} {
+		if m2.HLE.Botones[obj].Oculto == false || m2.HLE.Vistas[obj].Padre != 0 {
+			t.Fatalf("lateral 0x%X del item reemplazado sigue vivo", obj)
+		}
+	}
+	if m2.despacharBotonUIKit(30, 22, "test-b19") {
+		t.Fatal("el lateral del item reemplazado despachó")
+	}
+	_ = itemObj2
+}
+
+// TestNavLateralPreasignadoNilB19 (condición 2): un lateral
+// pre-configurado en un item nunca asignado a barra alguna, al pasarle
+// nil ANTES de asignar el item, no pinta ni despacha (la retirada no
+// depende de que haya barra asociada).
+func TestNavLateralPreasignadoNilB19(t *testing.T) {
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.HLE.UIActiva = true
+	m.HLE.Clases[0x6000] = "UINavigationBar"
+	m.HLE.Clases[0x6001] = "UINavigationItem"
+	m.HLE.Clases[0x6002] = "UIButton"
+	m.HLE.Clases[0x6003] = "NSString"
+	m.HLE.Clases[0x6004] = "DelegadoNav"
+	m.HLE.Metodos["DelegadoNav"] = map[string]uint32{"accionIzq:": 0x7000}
+
+	// Ventana raíz y botón ya colgado de ella (Padre real distinto de
+	// cualquier barra), visible antes de la retirada.
+	const winObj = 0x8000
+	m.HLE.Vistas[winObj] = &VistaUI{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 320, 480}, Visible: true, NumeroLineas: 1, ScrollHabilitado: true}
+	m.HLE.Ventana, m.HLE.VentanaVisible = winObj, true
+	enviarMensajeHLE(t, m, 0x6002, "buttonWithType:", 0, 0, 0)
+	boton := m.Registros.R[0]
+	bb := m.HLE.obtenerVista(boton, "UIButton")
+	bb.Rect = [4]float32{20, 20, 60, 44}
+	bb.Padre = winObj
+	m.HLE.Vistas[winObj].Subvistas = []uint32{boton}
+	m.HLE.Botones[boton].X, m.HLE.Botones[boton].Y = 20, 20
+	m.HLE.Botones[boton].Ancho, m.HLE.Botones[boton].Alto = 60, 44
+	enviarMensajeHLE(t, m, 0x6004, "alloc", 0, 0, 0)
+	delegado := m.Registros.R[0]
+	const dirAccion = 0x9200
+	for i := 0; i < len("accionIzq:"); i++ {
+		m.Memoria.Escribir8(dirAccion+uint32(i), "accionIzq:"[i])
+	}
+	m.Memoria.Escribir8(dirAccion+10, 0)
+	enviarMensajeHLE(t, m, boton, "addTarget:action:forControlEvents:", delegado, dirAccion, 0)
+
+	// Item nunca asignado a barra: pre-asignar y luego nil.
+	enviarMensajeHLE(t, m, 0x6001, "alloc", 0, 0, 0)
+	itemObj := m.Registros.R[0]
+	enviarMensajeHLE(t, m, itemObj, "setLeftBarButtonItem:", boton, 0, 0)
+	enviarMensajeHLE(t, m, itemObj, "setLeftBarButtonItem:", 0, 0, 0)
+
+	if m.HLE.Botones[boton].Oculto == false || !bb.Oculto || bb.Padre != 0 {
+		t.Fatalf("retirada sin barra no ocultó/descolgó: boton=%+v vista=%+v", m.HLE.Botones[boton], bb)
+	}
+	if contarEnLista(m.HLE.Vistas[winObj].Subvistas, boton) != 0 {
+		t.Fatalf("el botón sigue en Subvistas de su padre real: %v", m.HLE.Vistas[winObj].Subvistas)
+	}
+	if m.despacharBotonUIKit(30, 30, "test-b19") {
+		t.Fatal("el lateral pre-asignado y anulado despachó")
+	}
+	s := m.HLE.RenderizarVistas()
+	if got := s.Pixel(30, 30); got != ColorVista2D("UIWindow", winObj) {
+		t.Fatalf("zona del lateral retirado (30,30) = %v, esperado ventana %v", got, ColorVista2D("UIWindow", winObj))
+	}
+	t.Logf("preasignado-nil: zona(30,30)=%s", hex102(s.Pixel(30, 30)))
 }

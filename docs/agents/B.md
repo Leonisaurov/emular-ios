@@ -3136,6 +3136,53 @@
   antes/después (`8d8fcdfe…29e5`), grep de la frase nueva en
   `uikit.go:10` y gate en verde.
 
+- Regresión B43/V5 al integrar en main (commits `e79e26a`
+  producción portada, `161ca02` test adaptado —este handoff va en
+  el siguiente): `TestToqueDemoVisiblePromueveYEntregaV5` (en main,
+  no en esta línea) fallaba en destino con
+  `ToquesEntregados=0, esperado 1`: aseveraba que el toque en
+  (100,101) caía al fallback sin handler, pero B43 dio al botón un
+  `addTarget:action:` real y ahora lo consume el IMP. Traído el test
+  tal cual de main a esta rama y reproducido el ROJO exacto (línea
+  74: `ToquesEntregados=0, esperado 1`) tras portar fielmente de
+  main el bloque de promoción por ventana visible y el fallback
+  `imp==0` tras la cadena de controles a `enviarToqueSelector` de
+  esta línea (`maquina/dyld.go`, commit `e79e26a` — al integrar por
+  cherry-pick sobre main, ese hunk duplica el de V5 ya presente
+  allí y puede descartarse al fusionar; en esta rama era necesario
+  para reproducir el mismo fallo de destino). Arreglo del test
+  conservando su intención (la ruta nueva de V5): toque en el botón
+  ⇒ promoción intacta + dispatch al IMP `pulsa:` (PC capturado y
+  marca «PULSADO» tras ejecutarlo, como en `TestDemoUIKitB34`),
+  con `ToquesEntregados` quedando a 0 porque el contador solo
+  incrementa en el fallback sin handler (semántica previa: el
+  control que consume no cuenta entrega a la vista — análisis por
+  lectura de `enviarToqueSelector`, sin divergencia de producción
+  que corregir más allá del puerto); cobertura de fallback
+  conservada con el toque fuera de controles (160,430):
+  `ToquesEntregados` incrementa a 1 sin dispatch a IMP. Descarte
+  sin ventana visible intacto. Escena 1 sin cambio de sha
+  (`8d8fcdfe…29e5`). Gate verde EN ESTA RAMA con el test V5
+  presente.
+  - Salidas literales:
+
+    ```
+    # antes (rojo reproducido): toque_demo_v5_test.go:74: ToquesEntregados=0, esperado 1 (entregado sin handler) --- FAIL
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestToqueDemoVisiblePromueveYEntregaV5|TestToqueSinVentanaVisibleDescartaV5' -v ./maquina/
+    === RUN   TestToqueDemoVisiblePromueveYEntregaV5
+        toque_demo_v5_test.go:95: toque-demo-v5: botón (100,101) promovido y despachado al IMP 0x8260 (marca PULSADO)
+        toque_demo_v5_test.go:109: toque-demo-v5: fallback sin handler en (160,430) entregado: toques=1
+    --- PASS: TestToqueDemoVisiblePromueveYEntregaV5 (0.00s)
+    === RUN   TestToqueSinVentanaVisibleDescartaV5
+        toque_demo_v5_test.go:149: toque-demo-v5: sin ventana visible el toque se descarta sin promoción ni entrega
+    --- PASS: TestToqueSinVentanaVisibleDescartaV5 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.006s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.270s
+    ok  	nucleo/loader	0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -1451,7 +1451,15 @@ func main() {
 	totalBLX33, totalBLXA33 := 0, 0
 	desajustes33 := 0
 	inversos33 := 0
-	bufDestinos33 := []recompilador.ClaveBloque{}
+	type destinoPendiente33 struct {
+		paso    int
+		destino recompilador.ClaveBloque
+	}
+	bufDestinos33 := []destinoPendiente33{}
+	// A34: distancias llegada→SVC siguiente por destino (desde el paso
+	// siguiente al BLX hasta el índice del SVC que cierra el segmento).
+	distPorDestino33 := map[recompilador.ClaveBloque][]int{}
+	sinPosterior33 := map[recompilador.ClaveBloque]int{}
 	inicioRegistro33 := time.Now()
 	inicioSeg31 := 0
 	primerBlxSeg31 := -1
@@ -1535,7 +1543,7 @@ func main() {
 			if tieneDest33 {
 				conteosDest33[destino33]++
 				totalBLX33++
-				bufDestinos33 = append(bufDestinos33, destino33)
+				bufDestinos33 = append(bufDestinos33, destinoPendiente33{paso: i, destino: destino33})
 			} else {
 				desajustes33++
 			}
@@ -1550,9 +1558,10 @@ func main() {
 			segCountA31[clase]++
 			segPasosA31[clase] += i - inicioSeg31 + 1
 			if clase == "a" {
-				for _, d := range bufDestinos33 {
-					conteosDestA33[d]++
+				for _, pend := range bufDestinos33 {
+					conteosDestA33[pend.destino]++
 					totalBLXA33++
+					distPorDestino33[pend.destino] = append(distPorDestino33[pend.destino], i-(pend.paso+1))
 				}
 			}
 			bufDestinos33 = bufDestinos33[:0]
@@ -1568,9 +1577,10 @@ func main() {
 		segCountA31[clase]++
 		segPasosA31[clase] += len(traza) - inicioSeg31
 		if clase == "a" {
-			for _, d := range bufDestinos33 {
-				conteosDestA33[d]++
+			for _, pend := range bufDestinos33 {
+				conteosDestA33[pend.destino]++
 				totalBLXA33++
+				sinPosterior33[pend.destino]++
 			}
 		}
 	}
@@ -1603,6 +1613,69 @@ func main() {
 	}
 	topDest33, sumaTopDest33 := topDestinos33(conteosDest33)
 	topDestA33, sumaTopDestA33 := topDestinos33(conteosDestA33)
+
+	// Caracterización por destino (A34): decode sobre la imagen inicial,
+	// bloque contenedor en el mapa y distancias llegada→Siguiente SVC
+	// ya acumuladas en el bucle de clasificación. Sin rellenar destinos
+	// no decodificables o fuera de imagen con el mapa estático.
+	lineasA34 := []string{}
+	{
+		clavesDest := make([]recompilador.ClaveBloque, 0, len(conteosDest33))
+		for clave := range conteosDest33 {
+			clavesDest = append(clavesDest, clave)
+		}
+		sort.Slice(clavesDest, func(i, j int) bool {
+			if conteosDest33[clavesDest[i]] != conteosDest33[clavesDest[j]] {
+				return conteosDest33[clavesDest[i]] > conteosDest33[clavesDest[j]]
+			}
+			if clavesDest[i].Dir != clavesDest[j].Dir {
+				return clavesDest[i].Dir < clavesDest[j].Dir
+			}
+			return !clavesDest[i].Thumb && clavesDest[j].Thumb
+		})
+		for _, destino := range clavesDest {
+			opStr := "fueraDeImagen"
+			if uint64(destino.Dir)+4 <= uint64(len(memInicial)) {
+				var ins cpu.Instruccion
+				if destino.Thumb {
+					primera := binary.LittleEndian.Uint16(memInicial[destino.Dir:])
+					palabra := uint32(primera)
+					if cpu.EsThumb32(primera) {
+						palabra |= uint32(binary.LittleEndian.Uint16(memInicial[destino.Dir+2:])) << 16
+					}
+					ins = decThumb.Decodificar(palabra)
+				} else {
+					ins = decARM.Decodificar(binary.LittleEndian.Uint32(memInicial[destino.Dir:]))
+				}
+				if ins.Valida {
+					opStr = fmt.Sprintf("%s(%d)", nombreOpCPU(ins.Operacion), int(ins.Operacion))
+				} else {
+					opStr = "invalida"
+				}
+			}
+			estadoBloque := "sinBloqueEnMapa"
+			if blk, ok := bloques[destino]; ok && blk != nil {
+				if bloqueCompilable(blk) {
+					estadoBloque = "inicioCompilable"
+				} else {
+					estadoBloque = "inicioNoCompilable"
+				}
+			} else if blk2, ok := bloquePorPC[destino]; ok && blk2 != nil {
+				estadoBloque = fmt.Sprintf("dentroDe%s(compilable=%v)", blk2.Clave, bloqueCompilable(blk2))
+			}
+			dists := distPorDestino33[destino]
+			minD, medD, maxD := -1, -1, -1
+			if len(dists) > 0 {
+				ordenadas := append([]int(nil), dists...)
+				sort.Ints(ordenadas)
+				minD = ordenadas[0]
+				medD = ordenadas[(len(ordenadas)-1)/2]
+				maxD = ordenadas[len(ordenadas)-1]
+			}
+			lineasA34 = append(lineasA34, fmt.Sprintf("A34_DESTINO %s ejecuciones=%d op=%s bloque=%s distMin=%d distMediana=%d distMax=%d nConDistancia=%d sinPosterior=%d",
+				destino, conteosDest33[destino], opStr, estadoBloque, minD, medD, maxD, len(dists), sinPosterior33[destino]))
+		}
+	}
 	claseGlobal31 := "c"
 	switch {
 	case primerBLX31 >= 0 && (primerSVC31 < 0 || primerBLX31 < primerSVC31):
@@ -1755,5 +1828,8 @@ func main() {
 		totalBLX33, len(conteosDest33), topDest33, sumaTopDest33, desajustes33, inversos33, pasoTruncado33, tiempoRegistroDestinos)
 	fmt.Printf("A33_BLX_DESTINOS_CLASEA total=%d distintos=%d top10=[%s] sumaTop10=%d nota=segmentosClaseAdeA32\n",
 		totalBLXA33, len(conteosDestA33), topDestA33, sumaTopDestA33)
+	for _, linea := range lineasA34 {
+		fmt.Println(linea)
+	}
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

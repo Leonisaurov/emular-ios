@@ -165,9 +165,10 @@ func TestSegmentadoDispatchB33(t *testing.T) {
 func TestSegmentadoGestoB33(t *testing.T) {
 	titulos := []string{"Uno", "Dos", "Tres"}
 
-	// Tap ended suelto en el segmento 1 (x[86,152)).
+	// Tap (began+ended) en el segmento 1 (x[86,152)).
 	m, segObj := crearSegmentadoB33(t, true, titulos)
-	tocarB15(t, m, 100, 42)
+	enviarPanB27(t, m, "began", 100, 42)
+	enviarPanB27(t, m, "ended", 100, 42)
 	if got := selSegmentoB33(t, m, segObj); got != 1 {
 		t.Fatalf("tap segmento 1: selección=%d", got)
 	}
@@ -177,7 +178,8 @@ func TestSegmentadoGestoB33(t *testing.T) {
 	// Tap en el ya seleccionado: sin redisparo.
 	cerrarEventoPanB27(m)
 	eventos := m.HLE.EventosBucle
-	tocarB15(t, m, 100, 42)
+	enviarPanB27(t, m, "began", 100, 42)
+	enviarPanB27(t, m, "ended", 100, 42)
 	if got := selSegmentoB33(t, m, segObj); got != 1 || m.HLE.EventosBucle != eventos {
 		t.Fatalf("tap repetido: sel=%d eventos=%d, esperado 1 sin evento", got, m.HLE.EventosBucle)
 	}
@@ -211,7 +213,9 @@ func TestSegmentadoGestoB33(t *testing.T) {
 
 	// Fuera del rect: sin cambio y el toque llega a la vista.
 	m4, s4 := crearSegmentadoB33(t, true, titulos)
-	tocarB15(t, m4, 300, 42)
+	enviarPanB27(t, m4, "began", 300, 42)
+	cerrarEventoPanB27(m4)
+	enviarPanB27(t, m4, "ended", 300, 42)
 	if got := selSegmentoB33(t, m4, s4); got != -1 {
 		t.Fatalf("fuera del rect: selección=%d, esperado -1", got)
 	}
@@ -221,14 +225,16 @@ func TestSegmentadoGestoB33(t *testing.T) {
 
 	// Franja resto [218,220): sin cambio (ningún segmento la cubre).
 	m5, s5 := crearSegmentadoB33(t, true, titulos)
-	tocarB15(t, m5, 219, 42)
+	enviarPanB27(t, m5, "began", 219, 42)
+	enviarPanB27(t, m5, "ended", 219, 42)
 	if got := selSegmentoB33(t, m5, s5); got != -1 {
 		t.Fatalf("franja resto: selección=%d, esperado -1", got)
 	}
 
 	// Sin IMP: el gesto selecciona sin crash ni despacho.
 	m6, s6 := crearSegmentadoB33(t, false, titulos)
-	tocarB15(t, m6, 60, 42)
+	enviarPanB27(t, m6, "began", 60, 42)
+	enviarPanB27(t, m6, "ended", 60, 42)
 	if got := selSegmentoB33(t, m6, s6); got != 0 {
 		t.Fatalf("sin IMP: selección=%d, esperado 0", got)
 	}
@@ -285,4 +291,90 @@ func TestPintarSegmentadoB33(t *testing.T) {
 	}
 	_ = segObj2
 	t.Logf("segmentado-vacio: sin tinta inventada")
+}
+
+// TestSegmentadoEndedFueraRectB33 (condición 1): began dentro y ended
+// fuera del rect en Y (500 y −50) NO selecciona ni dispara: la Y del
+// ended debe caer en el rect efectivo (como ya exigía la X).
+func TestSegmentadoEndedFueraRectB33(t *testing.T) {
+	for _, ey := range []float32{500, -50} {
+		m, segObj := crearSegmentadoB33(t, true, []string{"Uno", "Dos", "Tres"})
+		eventos := m.HLE.EventosBucle
+		enviarPanB27(t, m, "began", 60, 42)
+		enviarPanB27(t, m, "ended", 60, ey)
+		if got := selSegmentoB33(t, m, segObj); got != -1 {
+			t.Fatalf("ended(60,%v) fuera en Y: selección=%d, esperado -1", ey, got)
+		}
+		if m.HLE.EventosBucle != eventos || m.Registros.R[15] == 0x7400 {
+			t.Fatalf("ended(60,%v) fuera en Y disparó valueChanged", ey)
+		}
+	}
+	t.Logf("segmentado-ended-fuera-y: sin selección ni evento")
+}
+
+// TestSegmentadoBeganFueraB33 (condición 2): began FUERA del control y
+// ended dentro NO selecciona (el ended suelto del segmentado no muta
+// por diseño: solo aplica lo capturado por un began sobre ESTE
+// control, a diferencia del slider/stepper).
+func TestSegmentadoBeganFueraB33(t *testing.T) {
+	m, segObj := crearSegmentadoB33(t, true, []string{"Uno", "Dos", "Tres"})
+	eventos := m.HLE.EventosBucle
+	enviarPanB27(t, m, "began", 300, 42) // fuera del rect: cae a la vista
+	cerrarEventoPanB27(m)
+	enviarPanB27(t, m, "ended", 60, 42) // dentro, pero sin began capturado
+	if got := selSegmentoB33(t, m, segObj); got != -1 {
+		t.Fatalf("began fuera → ended dentro: selección=%d, esperado -1", got)
+	}
+	if m.HLE.EventosBucle != eventos || m.Registros.R[15] == 0x7400 {
+		t.Fatalf("began fuera disparó valueChanged: eventos=%d PC=0x%X", m.HLE.EventosBucle, m.Registros.R[15])
+	}
+	t.Logf("segmentado-began-fuera: ended dentro sin tracking no selecciona")
+}
+
+// TestSegmentadoScrollEndedB33 (condición 1, espejo con scroll
+// ancestro): con offset≠0, el ended en posición efectiva pero FUERA
+// del viewport del scroll tampoco selecciona; dentro de ambos sí.
+func TestSegmentadoScrollEndedB33(t *testing.T) {
+	fabrica := func(t *testing.T) (*Maquina, uint32) {
+		t.Helper()
+		m := Nueva(0x10000)
+		m.Imagen = &loader.Imagen{Entrada: 0x1000}
+		m.HLE.UIActiva = true
+		const winObj, scrObj, segObj = 0x8000, 0x4300, 0x4600
+		m.HLE.Vistas[winObj] = &VistaUI{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 320, 480}, Visible: true, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1, SegmentoSeleccionado: -1}
+		m.HLE.Ventana, m.HLE.VentanaVisible = winObj, true
+		m.HLE.Vista = "VistaPrueba"
+		m.HLE.VistaObjeto = 0x9000
+		m.HLE.Instancias[0x9000] = "VistaPrueba"
+		m.HLE.Metodos["VistaPrueba"] = map[string]uint32{
+			"touchesEnded:withEvent:": 0x7100,
+			"touchesMoved:withEvent:": 0x7101,
+			"touchesBegan:withEvent:": 0x7102,
+		}
+		m.HLE.Instancias[scrObj] = "UIScrollView"
+		m.HLE.Vistas[scrObj] = &VistaUI{Objeto: scrObj, Clase: "UIScrollView", Rect: [4]float32{0, 0, 320, 40},
+			Padre: winObj, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1, SegmentoSeleccionado: -1,
+			ContentAncho: 400, ContentAlto: 400, ContentOffsetX: 0, ContentOffsetY: 30}
+		m.HLE.Vistas[winObj].Subvistas = []uint32{scrObj}
+		m.HLE.Instancias[segObj] = "UISegmentedControl"
+		m.HLE.Vistas[segObj] = &VistaUI{Objeto: segObj, Clase: "UISegmentedControl", Rect: [4]float32{0, 50, 200, 44},
+			Padre: scrObj, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1,
+			SegmentoTitulos: []string{"Uno", "Dos", "Tres"}, SegmentoSeleccionado: -1}
+		m.HLE.Vistas[scrObj].Subvistas = []uint32{segObj}
+		return m, segObj
+	}
+	// Efectivo del segmentado: y[20,64); viewport del scroll: y<40.
+	m, segObj := fabrica(t)
+	enviarPanB27(t, m, "began", 60, 30)
+	enviarPanB27(t, m, "ended", 60, 50) // en el rect efectivo, fuera del viewport
+	if got := selSegmentoB33(t, m, segObj); got != -1 {
+		t.Fatalf("ended en rect pero fuera del viewport: selección=%d, esperado -1", got)
+	}
+	m2, segObj2 := fabrica(t)
+	enviarPanB27(t, m2, "began", 60, 30)
+	enviarPanB27(t, m2, "ended", 60, 30) // dentro de rect efectivo y viewport
+	if got := selSegmentoB33(t, m2, segObj2); got != 0 {
+		t.Fatalf("ended dentro de rect∩viewport: selección=%d, esperado 0", got)
+	}
+	t.Logf("segmentado-scroll-ended: fuera-del-viewport no, dentro si")
 }

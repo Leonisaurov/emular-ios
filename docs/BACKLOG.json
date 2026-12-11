@@ -543,7 +543,7 @@
       "prioridad": 4,
       "dependencias": ["B10-COBERTURA-FUENTE"],
       "criterios_aceptacion": ["wrap por palabras verificado en píxeles (segunda línea donde toca, sin desbordar el rect)", "numberOfLines=1 conserva el comportamiento B8/B10 exacto", "sin glifos fuera del rect (recorte)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/vistas2d*.go", "maquina/fuente2d.go", "maquina/dyld.go (solo modelado UI)"],
       "commit_base": "da19a0a",
@@ -796,6 +796,19 @@
       "commit_base": "da19a0a",
       "evidencia": "A18: BL emitido con pila de retorno (64); BLX-imm era frontera explícita del emisor, ya fijado por test de frontera en A18-fix",
       "proxima_accion": "Emitir BLX-imm con diferenciales Node"
+    },
+    {
+      "id": "B12-UITEXTFIELD",
+      "objetivo": "Modelo UITextField básico en el HLE (texto, placeholder, secureTextEntry) con pintado en vistas2d (texto/cursor básico) y tests de píxeles y de despacho (setText:/text), conservando el comportamiento de UILabel intacto",
+      "prioridad": 4,
+      "dependencias": ["B11-UILABEL-MULTILINEA"],
+      "criterios_aceptacion": ["UITextField modelado con despacho real (setText:/text/placeholder) y pintado verificado en píxeles", "secureTextEntry oculta el texto pintado (puntos) sin cambiar el valor del modelo", "sin regresión B1-B11 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/fuente2d.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B11: multilínea integrada; UITextField no existía en el modelo (solo UILabel/botón)",
+      "proxima_accion": "Modelar UITextField (texto/placeholder/secure) con pintado y tests"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

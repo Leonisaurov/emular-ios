@@ -18745,3 +18745,11 @@
 - Comando: `git cherry-pick c38b09a 2fb5eb4`.
 - Salida: cherry-pick limpio (arnés+docs, sin cambio de producto).
 - Estado: HECHO. Siguiente vía: A18-fix/B11/D16-larga50-en-curso/C14-pendiente.
+
+### 2026-12-11 02:16 — B11 integrada (multilínea); B12 asignada; larga50 serializada en curso
+- Objetivo: integrar B11 (UILabel multilínea) tras su condición de test, sin tocar el CDP mientras corre la dosis larga del orquestador.
+- Hecho: cherry-pick `b35b839`..`3185bc4` → `main` (`d4b0010`..`5797843`), incluida la condición del crítico (test de doble espacio 1-línea vs multilínea fijado en píxeles, sin divergencia de producción). Gate `./maquina ./loader` verde en destino; el re-build del WASM y el web-check quedan diferidos hasta que termine la dosis larga50 en curso (para no interferir el target 8766). Creada B12 (UITextField básico) asignada a B.
+- Comando: `git cherry-pick b35b839 9e1d51c 8e602c8 4dcc8be 3185bc4`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A19/B12/C14-pendiente en curso; dosis larga50 del orquestador corriendo en segundo plano (sin tocar el 9222 hasta que termine).

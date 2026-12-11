@@ -2591,8 +2591,11 @@ func (m *Maquina) despacharBotonUIKit(x, y float32, desde string) bool {
 // Se llama DESPUÉS de despacharBotonUIKit en ambos caminos: un botón
 // solapado sobre el switch gana el toque (precedencia fijada por test).
 // El rect efectivo descuenta los contentOffset de los UIScrollView
-// ancestros (como el pintado); oculto efectivo y ventana clave se
-// respetan vía botonAlcanzable. Si hay target/action modelados se
+// ancestros (como el pintado) y el punto debe caer además dentro de
+// la intersección de los viewports de TODOS esos scroll (espejo del
+// clip del pintor, B13-condiciones: sin esto, la zona invisible fuera
+// del viewport alternaría el switch). Oculto efectivo y ventana clave
+// se respetan vía botonAlcanzable. Si hay target/action modelados se
 // despachan tras alternar, estilo UIControl; sin IMP el toggle vale
 // igual (el consumo no depende de la acción).
 func (m *Maquina) despacharSwitchUIKit(x, y float32, desde string) bool {
@@ -2608,7 +2611,9 @@ func (m *Maquina) despacharSwitchUIKit(x, y float32, desde string) bool {
 	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
 	for _, objeto := range objetos {
 		vista := m.HLE.Vistas[objeto]
-		dx, dy := float32(0), float32(0)
+		// Cadena de ancestros (hacia arriba) y viewports ya desplazados
+		// por los scroll superiores, como transformadaDe del pintor.
+		var ancestros []*VistaUI
 		visitados := map[uint32]bool{objeto: true}
 		for padreObj := vista.Padre; padreObj != 0; {
 			padre, ok := m.HLE.Vistas[padreObj]
@@ -2616,14 +2621,31 @@ func (m *Maquina) despacharSwitchUIKit(x, y float32, desde string) bool {
 				break
 			}
 			visitados[padreObj] = true
-			if padre.Clase == "UIScrollView" {
-				dx -= padre.ContentOffsetX
-				dy -= padre.ContentOffsetY
-			}
+			ancestros = append(ancestros, padre)
 			padreObj = padre.Padre
+		}
+		dx, dy := float32(0), float32(0)
+		var viewports [][4]float32
+		for i := len(ancestros) - 1; i >= 0; i-- {
+			anc := ancestros[i]
+			if anc.Clase == "UIScrollView" {
+				viewports = append(viewports, [4]float32{anc.Rect[0] + dx, anc.Rect[1] + dy, anc.Rect[2], anc.Rect[3]})
+				dx -= anc.ContentOffsetX
+				dy -= anc.ContentOffsetY
+			}
 		}
 		rx, ry := vista.Rect[0]+dx, vista.Rect[1]+dy
 		if x < rx || x > rx+vista.Rect[2] || y < ry || y > ry+vista.Rect[3] {
+			continue
+		}
+		fueraDeViewport := false
+		for _, vp := range viewports {
+			if x < vp[0] || x > vp[0]+vp[2] || y < vp[1] || y > vp[1]+vp[3] {
+				fueraDeViewport = true
+				break
+			}
+		}
+		if fueraDeViewport {
 			continue
 		}
 		if !m.botonAlcanzable(objeto, x, y) {

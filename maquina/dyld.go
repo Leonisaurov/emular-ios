@@ -846,6 +846,79 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else {
 				m.Registros.R[0] = 0
 			}
+		case "dataWithBytes:length:":
+			// NSData (B18): copia bytes de memoria emulada (ptr r2, len r3).
+			ptr, longitud := m.Registros.R[2], m.Registros.R[3]
+			datos := make([]byte, 0)
+			if longitud <= 1<<20 && uint64(ptr)+uint64(longitud) <= uint64(m.Memoria.Tamano()) {
+				for k := uint32(0); k < longitud; k++ {
+					datos = append(datos, m.Memoria.Leer8(ptr+k))
+				}
+			}
+			m.Registros.R[0] = m.HLE.nuevosDatosHLE(datos)
+		case "imageNamed:":
+			// UIImage (B18): recurso del bundle por nombre (recursoPara,
+			// el mismo camino que fopen sobre Recursos). Ausente o
+			// corrupto: nil + evento Diag (sin éxito silencioso).
+			nombre := m.claveDeObjeto(m.Registros.R[2])
+			_, datos, ok := m.recursoPara(nombre)
+			if !ok {
+				m.Diag.Evento("hle", fmt.Sprintf("UIImage imageNamed: %q -> no existe en el bundle", nombre))
+				m.Registros.R[0] = 0
+				break
+			}
+			img, err := decodificarPNG(datos)
+			if err != nil {
+				m.Diag.Evento("hle", fmt.Sprintf("UIImage imageNamed: %q corrupto: %v", nombre, err))
+				m.Registros.R[0] = 0
+				break
+			}
+			m.Registros.R[0] = m.HLE.nuevaImagenHLE(img)
+		case "imageWithData:":
+			datos := m.HLE.DatosND[m.Registros.R[2]]
+			img, err := decodificarPNG(datos)
+			if err != nil {
+				m.Diag.Evento("hle", fmt.Sprintf("UIImage imageWithData: corrupto: %v", err))
+				m.Registros.R[0] = 0
+				break
+			}
+			m.Registros.R[0] = m.HLE.nuevaImagenHLE(img)
+		case "initWithData:":
+			datos := m.HLE.DatosND[m.Registros.R[2]]
+			img, err := decodificarPNG(datos)
+			if err != nil {
+				m.Diag.Evento("hle", fmt.Sprintf("UIImage initWithData: corrupto: %v", err))
+				m.Registros.R[0] = receptor
+				break
+			}
+			if m.HLE.Imagenes == nil {
+				m.HLE.Imagenes = make(map[uint32]*Imagen2D)
+			}
+			m.HLE.Imagenes[receptor] = img
+			m.HLE.Instancias[receptor] = "UIImage"
+			m.Registros.R[0] = receptor
+		case "setImage:":
+			// UIImageView (B18): nil limpia la imagen (fondo de vista);
+			// objeto desconocido deja el error registrado en la vista.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.ImagenPtr = m.Registros.R[2]
+			vista.Imagen = nil
+			vista.ImagenError = ""
+			if m.Registros.R[2] != 0 {
+				if img, ok := m.HLE.Imagenes[m.Registros.R[2]]; ok {
+					vista.Imagen = img
+				} else {
+					vista.ImagenError = fmt.Sprintf("UIImage desconocido 0x%X", m.Registros.R[2])
+					m.Diag.Evento("hle", "UIImageView setImage: "+vista.ImagenError)
+				}
+			}
+			m.Registros.R[0] = receptor
+		case "image":
+			if vista, ok := m.HLE.Vistas[receptor]; ok {
+				m.Registros.R[0] = vista.ImagenPtr
+			} else {
+				m.Registros.R[0] = 0
+			}
 		case "setNumberOfLines:":
 			// UILabel (B11): 0 en UIKit es ilimitado -> interno -1;
 			// negativo se guarda como ilimitado; >0 tal cual.

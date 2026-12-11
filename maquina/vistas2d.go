@@ -253,6 +253,13 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 				[4]float32{thumbX, rectPx[1], lado, rectPx[3]}, ColorTexto2D, clipPx)
 			continue
 		}
+		if v.Clase == "UIImageView" && v.Imagen != nil {
+			// Imagen escalada al rect (B18): muestreo por bloques
+			// enteros (punto más cercano, sin suavizado), recorte al rect
+			// efectivo y al clip del viewport/scroll como el resto.
+			pintarImagen2D(destino, ancho, alto, rectPx, clipPx, v.Imagen)
+			continue
+		}
 		if v.Clase == "UITextField" {
 			// Campo de texto (B12): una línea siempre. Con texto real
 			// seguro se pintan puntos; vacío se pinta el placeholder
@@ -481,6 +488,39 @@ func pintarCursor2D(destino []byte, ancho, alto int, rectPx, clipPx [4]float32, 
 	}
 	rellenarRect2D(destino, ancho, alto,
 		[4]float32{float32(x0), float32(y0), float32(x1 - x0), float32(y1 - y0)}, ColorTexto2D, clipPx)
+}
+
+// pintarImagen2D muestrea img sobre rectPx (píxeles) con bloques
+// enteros sin suavizado: src = (dst-rect0)*tamImg/tamRect (división
+// entera), recortado a rectPx ∩ clipPx ∩ buffer. Copia RGBA tal cual
+// (sin mezcla alfa: simplificación declarada de esta superficie).
+func pintarImagen2D(destino []byte, ancho, alto int, rectPx, clipPx [4]float32, img *Imagen2D) {
+	if img == nil || img.Ancho <= 0 || img.Alto <= 0 || len(img.Pixeles) < img.Ancho*img.Alto*4 {
+		return
+	}
+	x0, y0 := int(rectPx[0]), int(rectPx[1])
+	w, h := int(rectPx[2]), int(rectPx[3])
+	if w <= 0 || h <= 0 {
+		return
+	}
+	dx0 := maxInt(x0, int(clipPx[0]))
+	dy0 := maxInt(y0, int(clipPx[1]))
+	dx1 := minInt(x0+w, int(clipPx[0]+clipPx[2]))
+	dy1 := minInt(y0+h, int(clipPx[1]+clipPx[3]))
+	dx0 = maxInt(dx0, 0)
+	dy0 = maxInt(dy0, 0)
+	dx1 = minInt(dx1, ancho)
+	dy1 = minInt(dy1, alto)
+	for py := dy0; py < dy1; py++ {
+		sy := (py - y0) * img.Alto / h
+		for px := dx0; px < dx1; px++ {
+			sx := (px - x0) * img.Ancho / w
+			si := (sy*img.Ancho + sx) * 4
+			di := (py*ancho + px) * 4
+			destino[di], destino[di+1], destino[di+2], destino[di+3] =
+				img.Pixeles[si], img.Pixeles[si+1], img.Pixeles[si+2], img.Pixeles[si+3]
+		}
+	}
 }
 
 // interseccionRectPx devuelve la intersección (en píxeles) de dos rects

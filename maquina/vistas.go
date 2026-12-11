@@ -55,6 +55,8 @@ type VistaPlana struct {
 	// SwitchOn de UISwitch (B14): el pintor coloca el thumb a la
 	// izquierda (off) o a la derecha (on) del Rect.
 	SwitchOn bool
+	// Imagen de UIImageView (B18): nil = sin imagen (fondo de vista).
+	Imagen *Imagen2D
 	// Titulo es el título de un UIButton (`setTitle:forState:` ya
 	// resuelto; "" si nunca se fijó). Sólo presente si EsBoton.
 	Titulo string
@@ -111,6 +113,7 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 			vp.ContentOffsetY = v.ContentOffsetY
 			vp.ScrollHabilitado = v.ScrollHabilitado
 			vp.SwitchOn = v.SwitchOn
+			vp.Imagen = v.Imagen
 			vp.Padre = v.Padre
 			vp.Subvistas = append(vp.Subvistas, v.Subvistas...)
 		}

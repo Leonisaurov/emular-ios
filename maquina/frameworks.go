@@ -107,6 +107,10 @@ type EstadoHLE struct {
 	SiguienteObj          uint32                       // siguiente dirección del dominio Objective-C
 	Selectores            map[string]int
 	Defaults              map[string]uint32 // NSUserDefaults: valores enteros por clave
+	// Registros B18: objetos UIImage decodificados y NSData copiados
+	// de memoria emulada (dirección de objeto -> contenido).
+	Imagenes map[uint32]*Imagen2D
+	DatosND  map[uint32][]byte
 	// Sandbox virtual por app (B2): raíz que pone el HOST (nunca la app) y
 	// bundle id de la app cargada. Vacío = sólo memoria (build web).
 	// Layout y reglas de aislamiento en maquina/sandbox.go.
@@ -263,6 +267,12 @@ type VistaUI struct {
 	// toque, como UIControl en un botón.
 	SwitchTarget uint32   `json:"-"`
 	SwitchAccion string   `json:"switch_accion,omitempty"`
+	// UIImageView (B18): imagen decodificada asignada con setImage:
+	// (nil = sin imagen: fondo de vista como hasta ahora) y puntero al
+	// objeto UIImage pasado.
+	Imagen     *Imagen2D `json:"-"`
+	ImagenPtr  uint32    `json:"-"`
+	ImagenError string   `json:"imagen_error,omitempty"`
 	Padre        uint32   `json:"padre,omitempty"`
 	Subvistas    []uint32 `json:"subvistas,omitempty"`
 }
@@ -371,6 +381,8 @@ func nuevoEstadoHLE() EstadoHLE {
 			"use_thumb_pad":  useThumbPad,
 		},
 		Llamadas:        make(map[string]int),
+		Imagenes:        make(map[uint32]*Imagen2D),
+		DatosND:         make(map[uint32][]byte),
 		Botones:         make(map[uint32]*BotonUI),
 		Vistas:          make(map[uint32]*VistaUI),
 		Tags:            make(map[uint32]uint32),

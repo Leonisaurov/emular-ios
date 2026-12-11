@@ -1511,7 +1511,7 @@
   predicado intacto, snapshots A26/A27 intactos): los 17 destinos de
   A33 se caracterizan en la misma pasada de la traza —decode sobre la
   imagen inicial en el destino (decodificación sobre la imagen inicial, no garantía de la op ejecutada en runtime), bloque contenedor en el mapa y
-  distancia = índice_SVC − (índice_BLX+1) sobre la traza, con la llegada al destino ASUMIDA en el paso siguiente al BLX (no se verifica traza[paso+1]==destino), contada hasta el SVC clasificado
+  distancia = índice_SVC − (índice_BLX+1) sobre la traza, con la llegada al destino verificada en el paso siguiente al BLX (traza[paso+1]==destino en 3516/3516, A35), contada hasta el SVC clasificado
   (mínima/mediana/máxima)—. Sin segunda instancia (una pasada fresca
   diverge de la traza en la primera frontera de evento, como en A33).
   - Tabla literal (idéntica en las dos corridas de 10M; líneas
@@ -1554,3 +1554,31 @@
     destino `svc` 0x60DD4 a distancia 18/24). Gate de la condición:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.170s` / `ok      nucleo/cpu 0.014s`.
+
+- A35-BLX-LLEGADA (2026-12-11; commits `dec5152` perfil,
+  `1a736a3` DISENO §8; sin push, sin enchufar, guarda A17 intacta,
+  predicado intacto, snapshots A26/A27 intactos): verificación de la
+  llegada en la propia traza de 10M —para cada BLX-reg registrado en
+  A33 se compara `traza[paso+1]` (Dir+Thumb) con el destino
+  {Dir,Thumb} registrado, global y por destino—.
+  - Tabla literal (idéntica en las dos corridas de 10M salvo TIEMPO):
+    `A35_LLEGADA verificadas=3516 desajustes=0 primerDesajustePaso=-1 …`;
+    por destino (extracto): `thumb:0x60DC0 verificadas=2208
+    desajustes=0`, `thumb:0x3D034 verificadas=1156 desajustes=0`,
+    `thumb:0x60DD4 verificadas=2 desajustes=0 ejecuciones=2`.
+    En la misma corrida, snapshots intactos:
+    `A26_CONTINUACION … pasosPuro=1000000`;
+    `A27_CONTINUACION … pasosMixtoWasm=1000000`.
+  - Lectura: **3516/3516 llegan** —la definición de distancia de A34
+    queda reforzada (llegada verificada traza[paso+1], ya no asumida;
+    actualizado en DISENO §8, la definición de A34 en este handoff y el
+    comentario del código)—. Caso `0x60DD4` decidido con la traza: el
+    paso siguiente a esos BLX **sí es el propio PC 0x60DD4** (2/2
+    verificadas) y allí no se ejecuta un SVC clasificado en ese paso
+    (la distancia al siguiente SVC clasificado es 18/24): la op `svc`
+    decodificada sobre la imagen inicial en ese PC no es la op
+    clasificada ejecutada en runtime (compatible con código escrito en
+    runtime en ese destino, sin afirmar más allá de traza+imagen).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.171s` / `ok      nucleo/cpu 0.013s`.

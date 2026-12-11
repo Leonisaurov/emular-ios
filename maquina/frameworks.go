@@ -343,6 +343,20 @@ func anchoSegmento(v *VistaUI) float32 {
 	return float32(int(v.Rect[2]) / n)
 }
 
+// altoFilaPicker es la altura de fila del picker en puntos
+// (constante declarada, B35).
+const altoFilaPicker = 36
+
+// anchoComponentePicker (B35): ancho en puntos de cada componente —
+// entero (anchoDelRect/n truncado); la franja derecha restante no es
+// de ningún componente, ni al pintar ni al tocar (espejo B33).
+func anchoComponentePicker(rectAncho float32, n int) float32 {
+	if n <= 0 || rectAncho <= 0 {
+		return 0
+	}
+	return float32(int(rectAncho) / n)
+}
+
 // filasSeccionColeccion es el nº de filas de rejilla que ocupa una
 // sección de n celdas (B26): la siguiente sección empieza en la fila
 // siguiente a esas, aunque la última fila quede a medias.
@@ -490,6 +504,12 @@ type VistaUI struct {
 	// target/action de valueChanged reutiliza SliderTarget & cía.
 	SegmentoTitulos      []string `json:"segmento_titulos,omitempty"`
 	SegmentoSeleccionado int      `json:"segmento_seleccionado"`
+	// UIPickerView mínimo (B35): componentes con filas por
+	// setComponentTitles: (setter propio declarado, sin dataSource)
+	// y selección por componente (-1 = ninguna en ese componente).
+	PickerComponentes [][]string `json:"picker_componentes,omitempty"`
+	PickerSeleccion   []int      `json:"picker_seleccion,omitempty"`
+	PickerDelegado    uint32     `json:"-"`
 	// UITabBar (B20): objetos item en orden, seleccionado y delegate.
 	TabItems        []uint32 `json:"tab_items,omitempty"`
 	TabSeleccionado uint32   `json:"-"`

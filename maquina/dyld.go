@@ -809,6 +809,8 @@ func (m *Maquina) Llamar(simbolo string) error {
 				vista.TablaDelegado = m.Registros.R[2]
 			} else if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Clase == "UICollectionView" {
 				vista.ColeccionDelegado = m.Registros.R[2]
+			} else if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Clase == "UIPickerView" {
+				vista.PickerDelegado = m.Registros.R[2]
 			}
 			m.Registros.R[0] = receptor
 		case "buttonWithType:":
@@ -1734,6 +1736,66 @@ func (m *Maquina) Llamar(simbolo string) error {
 				seleccionado = vista.SegmentoSeleccionado
 			}
 			m.Registros.R[0] = uint32(seleccionado)
+		case "setComponentTitles:":
+			// UIPickerView SIMPLIFICADO (B35, declarado): componentes y
+			// filas con un NSArray de NSArray de NSString vía este
+			// setter propio (NO es API de UIKit ni finge un
+			// dataSource). La selección se normaliza por componente:
+			// fuera de rango tras cambiar títulos vuelve a −1.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.PickerComponentes = nil
+			if lista, ok := m.HLE.Arrays[m.Registros.R[2]]; ok {
+				for _, arrObj := range lista {
+					var comp []string
+					if internas, ok2 := m.HLE.Arrays[arrObj]; ok2 {
+						for _, obj := range internas {
+							comp = append(comp, m.claveDeObjeto(obj))
+						}
+					} else {
+						m.Diag.Evento("hle", fmt.Sprintf("UIPickerView setComponentTitles: elemento 0x%X no es NSArray modelado", arrObj))
+					}
+					vista.PickerComponentes = append(vista.PickerComponentes, comp)
+				}
+			} else if m.Registros.R[2] != 0 {
+				m.Diag.Evento("hle", fmt.Sprintf("UIPickerView setComponentTitles: NSArray desconocido 0x%X", m.Registros.R[2]))
+			}
+			previa := vista.PickerSeleccion
+			vista.PickerSeleccion = make([]int, len(vista.PickerComponentes))
+			for i := range vista.PickerSeleccion {
+				vista.PickerSeleccion[i] = -1
+				if i < len(previa) && previa[i] >= 0 && previa[i] < len(vista.PickerComponentes[i]) {
+					vista.PickerSeleccion[i] = previa[i]
+				}
+			}
+			m.Registros.R[0] = receptor
+		case "selectRow:inComponent:animated:":
+			// B35: fila en r2, componente en r3 (verificado por
+			// round-trip discriminante en tests), animated en [sp]
+			// ignorado declarado. Programático: NUNCA dispara el
+			// delegate (semántica UIKit). Fuera de rango se IGNORA
+			// conservando la selección (declarado, como el
+			// segmentado), con Diag visible.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			m.normalizarSeleccionPicker(vista)
+			fila := int(int32(m.Registros.R[2]))
+			componente := int(int32(m.Registros.R[3]))
+			if componente < 0 || componente >= len(vista.PickerComponentes) {
+				m.Diag.Evento("hle", fmt.Sprintf("UIPickerView 0x%X selectRow:%d inComponent:%d fuera de rango [-1,%d): ignorado", receptor, fila, componente, len(vista.PickerComponentes)))
+			} else if fila < 0 || fila >= len(vista.PickerComponentes[componente]) {
+				m.Diag.Evento("hle", fmt.Sprintf("UIPickerView 0x%X selectRow:%d inComponent:%d fuera de rango [0,%d): ignorado, selección conservada (%d)", receptor, fila, componente, len(vista.PickerComponentes[componente]), vista.PickerSeleccion[componente]))
+			} else {
+				vista.PickerSeleccion[componente] = fila
+			}
+			m.Registros.R[0] = receptor
+		case "selectedRow:inComponent:":
+			fila := -1
+			if vista, ok := m.HLE.Vistas[receptor]; ok {
+				componente := int(int32(m.Registros.R[2]))
+				if componente >= 0 && componente < len(vista.PickerSeleccion) {
+					fila = vista.PickerSeleccion[componente]
+				}
+			}
+			m.Registros.R[0] = uint32(fila)
 		case "setScrollEnabled:":
 			vista := m.HLE.obtenerVista(receptor, clase)
 			vista.ScrollHabilitado = m.Registros.R[2] != 0
@@ -3466,6 +3528,30 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		m.ToquesUIKit = true
 		return nil
 	}
+	// Picker (B35): began sobre un UIPickerView lo captura tras
+	// slider/stepper/segmentado y antes que el pan (mismo latch
+	// anti-idle). El ended aplica según SU punto (tracking como el
+	// segmentado: sin began capturado no hay selección por toque).
+	if selector == "touchesBegan:withEvent:" && !m.sliderActivo && !m.stepperActivo && !m.segmentadoActivo {
+		if obj := m.pickerCandidato(x, y); obj != 0 {
+			m.pickerActivo, m.pickerObj = true, obj
+			m.TocX, m.TocY = x, y
+			m.ToquesUIKit = true
+			m.Diag.Evento("hle", fmt.Sprintf("UIPickerView 0x%X gesto iniciado en %.0f,%.0f", obj, x, y))
+			return nil
+		}
+	}
+	if selector == "touchesMoved:withEvent:" && m.pickerActivo {
+		m.TocX, m.TocY = x, y
+		m.ToquesUIKit = true
+		return nil
+	}
+	if selector == "touchesEnded:withEvent:" && m.pickerActivo {
+		m.aplicarPickerDesdeXY(m.pickerObj, x, y)
+		m.pickerActivo = false
+		m.ToquesUIKit = true
+		return nil
+	}
 	// Pan de scroll (B27): began sobre un scroll desplazable lo captura
 	// (las fases moved/ended con desplazamiento las consume el gesto:
 	// no llegan ni a la vista ni a los despachadores de tap). Un ended
@@ -3535,10 +3621,10 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		return nil
 	}
 	// UITabBar (B20), UITableView (B21), UICollectionView (B25),
-	// UISlider (B30), UIStepper (B32), UISegmentedControl (B33) y
-	// UISwitch (B15): tras los botones (un botón encima gana el
-	// toque); orden Boton>TabBar>Tabla>Coleccion>Slider>Stepper>
-	// Segmentado>Switch.
+	// UISlider (B30), UIStepper (B32), UISegmentedControl (B33),
+	// UIPickerView (B35) y UISwitch (B15): tras los botones (un
+	// botón encima gana el toque); orden
+	// Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Segmentado>Picker>Switch.
 	if selector == "touchesEnded:withEvent:" && m.despacharTabBarUIKit(x, y, "envio") {
 		return nil
 	}
@@ -3555,6 +3641,9 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.despacharSegmentadoUIKit(x, y, "envio") {
+		return nil
+	}
+	if selector == "touchesEnded:withEvent:" && m.despacharPickerUIKit(x, y, "envio") {
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.despacharSwitchUIKit(x, y, "envio") {
@@ -4536,7 +4625,7 @@ func (m *Maquina) aplicarSegmentadoDesdeX(objeto uint32, x, y float32) {
 // diferencia del slider/stepper (su ended suelto sí muta, B30/B32
 // fijado). La guarda está acotada a este despachador: ningún otro
 // control la comparte. Precedencia declarada
-// Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Segmentado>Switch.
+// Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Segmentado>Picker>Switch.
 //
 // Al consumir limpia la captura (condición B33 incierto nº5): el
 // camino directo ya lo hacía en su intercept; este despachador es el
@@ -4556,6 +4645,136 @@ func (m *Maquina) despacharSegmentadoUIKit(x, y float32, desde string) bool {
 	m.segmentadoActivo = false
 	m.segmentadoObj = 0
 	m.aplicarSegmentadoDesdeX(objeto, x, y)
+	return true
+}
+
+// normalizarSeleccionPicker (B35) deja PickerSeleccion con un hueco
+// por componente (creando −1 donde falte) y resetea a −1 las
+// selecciones fuera de rango de su componente.
+func (m *Maquina) normalizarSeleccionPicker(vista *VistaUI) {
+	if len(vista.PickerSeleccion) != len(vista.PickerComponentes) {
+		seleccion := make([]int, len(vista.PickerComponentes))
+		for i := range seleccion {
+			seleccion[i] = -1
+			if i < len(vista.PickerSeleccion) {
+				seleccion[i] = vista.PickerSeleccion[i]
+			}
+		}
+		vista.PickerSeleccion = seleccion
+	}
+	for i, fila := range vista.PickerSeleccion {
+		if fila < 0 || fila >= len(vista.PickerComponentes[i]) {
+			vista.PickerSeleccion[i] = -1
+		}
+	}
+}
+
+// pickerCandidato (B35): UIPickerView alcanzable con el punto en su
+// rect efectivo. Primero en orden descendente.
+func (m *Maquina) pickerCandidato(x, y float32) uint32 {
+	if !m.HLE.UIActiva {
+		return 0
+	}
+	objetos := make([]uint32, 0)
+	for obj, v := range m.HLE.Vistas {
+		if v.Clase == "UIPickerView" && len(v.PickerComponentes) > 0 {
+			objetos = append(objetos, obj)
+		}
+	}
+	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
+	for _, objeto := range objetos {
+		vista := m.HLE.Vistas[objeto]
+		dx, dy, _ := m.transformadaScrollHit(objeto)
+		effX, effY := vista.Rect[0]+dx, vista.Rect[1]+dy
+		if x < effX || x > effX+vista.Rect[2] || y < effY || y > effY+vista.Rect[3] {
+			continue
+		}
+		if !m.botonAlcanzable(objeto, x, y) {
+			continue
+		}
+		return objeto
+	}
+	return 0
+}
+
+// aplicarPickerDesdeXY (B35) fija la selección del ended por
+// componente (ancho entero por columna, franja resto sin componente)
+// y fila (altoFilaPicker desde el borde efectivo), exigiendo la Y
+// dentro del rect efectivo y de los viewports de scroll (guarda
+// B33-condiciones). Solo dispara el delegate si la fila CAMBIA.
+func (m *Maquina) aplicarPickerDesdeXY(objeto uint32, x, y float32) {
+	vista, ok := m.HLE.Vistas[objeto]
+	if !ok || len(vista.PickerComponentes) == 0 {
+		return
+	}
+	dx, dy, viewports := m.transformadaScrollHit(objeto)
+	effX, effY := vista.Rect[0]+dx, vista.Rect[1]+dy
+	if y < effY || y > effY+vista.Rect[3] {
+		return
+	}
+	for _, vp := range viewports {
+		if y < vp[1] || y > vp[1]+vp[3] {
+			return
+		}
+	}
+	anchoComp := anchoComponentePicker(vista.Rect[2], len(vista.PickerComponentes))
+	if anchoComp <= 0 {
+		return
+	}
+	relX := x - effX
+	componente := int(relX / anchoComp)
+	if componente < 0 || componente >= len(vista.PickerComponentes) {
+		return // fuera o franja resto sin componente completo
+	}
+	fila := int((y - effY) / altoFilaPicker)
+	if fila < 0 || fila >= len(vista.PickerComponentes[componente]) {
+		return // bajo la última fila del componente
+	}
+	m.normalizarSeleccionPicker(vista)
+	if vista.PickerSeleccion[componente] == fila {
+		return // ya seleccionada: sin redisparo
+	}
+	vista.PickerSeleccion[componente] = fila
+	m.dispararPickerDidSelect(objeto, fila, componente)
+}
+
+// dispararPickerDidSelect (B35): pickerView:didSelectRow:inComponent:
+// solo con IMP registrado. Args: r2=picker, r3=fila y componente en
+// [sp] (quinto argumento AAPCS: se escribe tras fijar SP en el
+// evento, antes de que el IMP lea la pila).
+func (m *Maquina) dispararPickerDidSelect(objeto uint32, fila, componente int) {
+	vista, ok := m.HLE.Vistas[objeto]
+	if !ok || vista.PickerDelegado == 0 {
+		return
+	}
+	clase := m.HLE.Instancias[vista.PickerDelegado]
+	imp := m.HLE.Metodos[clase]["pickerView:didSelectRow:inComponent:"]
+	if imp == 0 {
+		return
+	}
+	if m.iniciarEvento4(imp, vista.PickerDelegado, m.direccionCadena("pickerView:didSelectRow:inComponent:"), objeto, uint32(fila), false) {
+		m.Memoria.Escribir32(m.Registros.R[13], uint32(componente))
+		m.HLE.EventosBucle++
+		m.Diag.Evento("hle", fmt.Sprintf("UIPickerView 0x%X didSelectRow:%d inComponent:%d -> IMP 0x%X", objeto, fila, componente, imp))
+	}
+}
+
+// despacharPickerUIKit (B35): un toque terminado SOLO aplica si un
+// began capturó ESTE picker (tracking, como el segmentado B33-2).
+// Precedencia declarada Boton>TabBar>Tabla>Coleccion>Slider>Stepper>
+// Segmentado>Picker>Switch. Al consumir limpia la captura (espejo
+// del camino directo, B33 incierto nº5).
+func (m *Maquina) despacharPickerUIKit(x, y float32, desde string) bool {
+	if !m.HLE.UIActiva || !m.pickerActivo {
+		return false
+	}
+	objeto := m.pickerCandidato(x, y)
+	if objeto == 0 || objeto != m.pickerObj {
+		return false
+	}
+	m.pickerActivo = false
+	m.pickerObj = 0
+	m.aplicarPickerDesdeXY(objeto, x, y)
 	return true
 }
 
@@ -4671,6 +4890,9 @@ func (m *Maquina) despacharToquesUIKit() bool {
 		return true
 	}
 	if m.despacharSegmentadoUIKit(x, y, "idle") {
+		return true
+	}
+	if m.despacharPickerUIKit(x, y, "idle") {
 		return true
 	}
 	if m.despacharSwitchUIKit(x, y, "idle") {

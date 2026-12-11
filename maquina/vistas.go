@@ -176,6 +176,20 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 			vp.SliderValor = v.SliderValor
 			vp.SegTitulos = append(vp.SegTitulos, v.SegmentoTitulos...)
 			vp.SegSeleccionado = v.SegmentoSeleccionado
+			if v.Clase == "UIPickerView" {
+				if anchoComp := anchoComponentePicker(v.Rect[2], len(v.PickerComponentes)); anchoComp > 0 {
+					for ci, comp := range v.PickerComponentes {
+						for ri, titulo := range comp {
+							vp.Filas = append(vp.Filas, FilaPlana{
+								Rect:         [4]float32{v.Rect[0] + float32(ci)*anchoComp, v.Rect[1] + float32(ri*altoFilaPicker), anchoComp, altoFilaPicker},
+								Titulo:       titulo,
+								Seleccionada: ci < len(v.PickerSeleccion) && v.PickerSeleccion[ci] == ri,
+								Seccion:      ci,
+							})
+						}
+					}
+				}
+			}
 			vp.Imagen = v.Imagen
 			if v.Clase == "UINavigationBar" && v.NavItemObj != 0 {
 				if it, ok := e.ItemsNav[v.NavItemObj]; ok {

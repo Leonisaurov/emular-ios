@@ -481,6 +481,28 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			}
 			return
 		}
+		if v.Clase == "UIPickerView" {
+			// Picker (B35): filas ya calculadas en el contrato
+			// (ancho entero por componente, altoFilaPicker), texto
+			// centrado en la celda y seleccionada distinguible por
+			// componente con fondo derivado
+			// ColorVista2D("UIPickerView#sel"), recortado al rect
+			// de la vista (C1) como tabla/colección.
+			clipFilas := interseccionRectPx(clipPx, rectPx)
+			for _, f := range v.Filas {
+				rectFilaPt := [4]float32{f.Rect[0] + dxPt, f.Rect[1] + dyPt, f.Rect[2], f.Rect[3]}
+				rectFilaPx := [4]float32{rectFilaPt[0] * float32(esc), rectFilaPt[1] * float32(esc),
+					rectFilaPt[2] * float32(esc), rectFilaPt[3] * float32(esc)}
+				if f.Seleccionada {
+					rellenarRect2D(destino, ancho, alto, rectFilaPx,
+						ColorVista2D("UIPickerView#sel", v.Objeto), clipFilas)
+				}
+				if f.Titulo != "" {
+					pintarTexto2D(destino, ancho, alto, rectFilaPt, f.Titulo, true, esc, clipFilas, 1)
+				}
+			}
+			return
+		}
 		if v.Clase == "UITextField" {
 			// Campo de texto (B12/B31): una línea siempre — el
 			// almacenamiento conserva el texto completo, pero el

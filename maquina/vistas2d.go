@@ -200,6 +200,31 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 	for _, v := range j.Vistas {
 		visitar(v) // restos (ciclos): en orden del contrato
 	}
+	// Transformada de cada vista (B13): desplazamiento acumulado de los
+	// UIScrollView ancestros (-contentOffset de cada uno) y clip en
+	// píxeles = intersección de los viewports de esos scroll (el buffer
+	// si no hay ninguno). Un ciclo corta la cadena (fail-open).
+	clipBuffer := [4]float32{0, 0, float32(ancho), float32(alto)}
+	var transformadaDe func(v VistaPlana, camino map[uint32]bool) (float32, float32, [4]float32)
+	transformadaDe = func(v VistaPlana, camino map[uint32]bool) (float32, float32, [4]float32) {
+		padre, ok := porObjeto[v.Padre]
+		if v.Padre == 0 || !ok || camino[v.Objeto] {
+			return 0, 0, clipBuffer
+		}
+		camino[v.Objeto] = true
+		dx, dy, clip := transformadaDe(padre, camino)
+		if padre.Clase == "UIScrollView" {
+			// Viewport del padre en coords raíz: su rect desplazado por
+			// el acumulado de SUS ancestros (dx,dy aún sin el suyo).
+			vp := [4]float32{(padre.Rect[0] + dx) * float32(esc),
+				(padre.Rect[1] + dy) * float32(esc),
+				padre.Rect[2] * float32(esc), padre.Rect[3] * float32(esc)}
+			dx -= padre.ContentOffsetX
+			dy -= padre.ContentOffsetY
+			clip = interseccionRectPx(clip, vp)
+		}
+		return dx, dy, clip
+	}
 	for _, v := range orden {
 		if oculto[v.Objeto] {
 			continue
@@ -207,8 +232,10 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 		if j.Ventana != 0 && raizDe(v) != j.Ventana {
 			continue
 		}
-		rectPx := [4]float32{v.Rect[0] * float32(esc), v.Rect[1] * float32(esc), v.Rect[2] * float32(esc), v.Rect[3] * float32(esc)}
-		rellenarRect2D(destino, ancho, alto, rectPx, ColorVista2D(v.Clase, v.Objeto))
+		dxPt, dyPt, clipPx := transformadaDe(v, map[uint32]bool{})
+		rectEffPt := [4]float32{v.Rect[0] + dxPt, v.Rect[1] + dyPt, v.Rect[2], v.Rect[3]}
+		rectPx := [4]float32{rectEffPt[0] * float32(esc), rectEffPt[1] * float32(esc), rectEffPt[2] * float32(esc), rectEffPt[3] * float32(esc)}
+		rellenarRect2D(destino, ancho, alto, rectPx, ColorVista2D(v.Clase, v.Objeto), clipPx)
 		if v.Clase == "UITextField" {
 			// Campo de texto (B12): una línea siempre. Con texto real
 			// seguro se pintan puntos; vacío se pinta el placeholder
@@ -223,9 +250,9 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 				conCursor = false
 			}
 			if visible != "" {
-				finX, y0, escTexto := pintarTexto2D(destino, ancho, alto, v.Rect, visible, false, esc, 1)
+				finX, y0, escTexto := pintarTexto2D(destino, ancho, alto, rectEffPt, visible, false, esc, clipPx, 1)
 				if conCursor {
-					pintarCursor2D(destino, ancho, alto, rectPx, finX, y0, escTexto, esc)
+					pintarCursor2D(destino, ancho, alto, rectPx, clipPx, finX, y0, escTexto, esc)
 				}
 			}
 			continue
@@ -235,7 +262,7 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			texto = v.Titulo
 		}
 		if texto != "" {
-			pintarTexto2D(destino, ancho, alto, v.Rect, texto, v.EsBoton, esc, v.NumeroLineas)
+			pintarTexto2D(destino, ancho, alto, rectEffPt, texto, v.EsBoton, esc, clipPx, v.NumeroLineas)
 		}
 	}
 }
@@ -267,7 +294,7 @@ const interlineado2D = 1
 // Devuelve (finX, y0, escalaTexto) de la PRIMERA línea en puntos: finX
 // es el borde derecho del texto pintado (para el cursor de UITextField,
 // B12); en los retornas vacíos vale (0,0,1).
-func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto string, centrada bool, escalaPantalla int, maxLineas int) (int, int, int) {
+func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto string, centrada bool, escalaPantalla int, clipPx [4]float32, maxLineas int) (int, int, int) {
 	if texto == "" {
 		return 0, 0, 1
 	}
@@ -360,6 +387,8 @@ func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto strin
 	bloque := escala * escalaPantalla
 	rx0px, ry0px := rx0*escalaPantalla, ry0*escalaPantalla
 	rx1px, ry1px := rx1*escalaPantalla, ry1*escalaPantalla
+	clipX0, clipY0 := int(clipPx[0]), int(clipPx[1])
+	clipX1, clipY1 := int(clipPx[0]+clipPx[2]), int(clipPx[1]+clipPx[3])
 	finX, y0 := rx0, inicioY
 	if len(lineas) > 0 {
 		finX = rx0 + 2*escala
@@ -401,6 +430,7 @@ func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto strin
 							px := (baseX+gx*escala)*escalaPantalla + dx
 							py := (yLinea+gy*escala)*escalaPantalla + dy
 							if px < rx0px || px >= rx1px || py < ry0px || py >= ry1px ||
+								px < clipX0 || px >= clipX1 || py < clipY0 || py >= clipY1 ||
 								px < 0 || py < 0 || px >= ancho || py >= alto {
 								continue
 							}
@@ -420,28 +450,45 @@ func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto strin
 // vertical de alto del glifo tras el último carácter visible (un
 // unidad de escala de hueco), recortada al rect del campo en píxeles.
 // Sin parpadeo ni selección: modelo mínimo declarado.
-func pintarCursor2D(destino []byte, ancho, alto int, rectPx [4]float32, finXpt, y0pt, escalaTexto, escalaPantalla int) {
+func pintarCursor2D(destino []byte, ancho, alto int, rectPx, clipPx [4]float32, finXpt, y0pt, escalaTexto, escalaPantalla int) {
 	cx0 := (finXpt + escalaTexto) * escalaPantalla
 	cy0 := y0pt * escalaPantalla
 	cx1 := cx0 + escalaTexto*escalaPantalla
 	cy1 := cy0 + 7*escalaTexto*escalaPantalla
-	x0 := maxInt(cx0, int(rectPx[0]))
-	y0 := maxInt(cy0, int(rectPx[1]))
-	x1 := minInt(cx1, int(rectPx[0]+rectPx[2]))
-	y1 := minInt(cy1, int(rectPx[1]+rectPx[3]))
+	x0 := maxInt(maxInt(cx0, int(rectPx[0])), int(clipPx[0]))
+	y0 := maxInt(maxInt(cy0, int(rectPx[1])), int(clipPx[1]))
+	x1 := minInt(minInt(cx1, int(rectPx[0]+rectPx[2])), int(clipPx[0]+clipPx[2]))
+	y1 := minInt(minInt(cy1, int(rectPx[1]+rectPx[3])), int(clipPx[1]+clipPx[3]))
 	if x1 <= x0 || y1 <= y0 {
 		return
 	}
 	rellenarRect2D(destino, ancho, alto,
-		[4]float32{float32(x0), float32(y0), float32(x1 - x0), float32(y1 - y0)}, ColorTexto2D)
+		[4]float32{float32(x0), float32(y0), float32(x1 - x0), float32(y1 - y0)}, ColorTexto2D, clipPx)
 }
 
-// rellenarRect2D rellena [x,x+w) x [y,y+h) recortado al buffer.
-func rellenarRect2D(destino []byte, ancho, alto int, rect [4]float32, color [4]uint8) {
-	x0 := maxInt(0, int(rect[0]))
-	y0 := maxInt(0, int(rect[1]))
-	x1 := minInt(ancho, int(rect[0]+rect[2]))
-	y1 := minInt(alto, int(rect[1]+rect[3]))
+// interseccionRectPx devuelve la intersección (en píxeles) de dos rects
+// [x,y,w,h]; si no se solapan, ancho/alto quedan a 0.
+func interseccionRectPx(a, b [4]float32) [4]float32 {
+	x0 := maxInt(int(a[0]), int(b[0]))
+	y0 := maxInt(int(a[1]), int(b[1]))
+	x1 := minInt(int(a[0]+a[2]), int(b[0]+b[2]))
+	y1 := minInt(int(a[1]+a[3]), int(b[1]+b[3]))
+	if x1 < x0 {
+		x1 = x0
+	}
+	if y1 < y0 {
+		y1 = y0
+	}
+	return [4]float32{float32(x0), float32(y0), float32(x1 - x0), float32(y1 - y0)}
+}
+
+// rellenarRect2D rellena [x,x+w) x [y,y+h) recortado al buffer y a clipPx
+// (viewport del scroll contenedor, B13; el buffer entero si no hay).
+func rellenarRect2D(destino []byte, ancho, alto int, rect [4]float32, color [4]uint8, clipPx [4]float32) {
+	x0 := maxInt(0, maxInt(int(rect[0]), int(clipPx[0])))
+	y0 := maxInt(0, maxInt(int(rect[1]), int(clipPx[1])))
+	x1 := minInt(ancho, minInt(int(rect[0]+rect[2]), int(clipPx[0]+clipPx[2])))
+	y1 := minInt(alto, minInt(int(rect[1]+rect[3]), int(clipPx[1]+clipPx[3])))
 	if x1 <= x0 || y1 <= y0 {
 		return
 	}

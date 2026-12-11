@@ -116,6 +116,31 @@ func (e *EstadoHLE) esPantallaUIScreen(objeto uint32) bool {
 	return objeto != 0 && objeto == e.PantallaUIScreen
 }
 
+func minF32(a, b float32) float32 {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+func maxF32(a, b float32) float32 {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+// escribirPar2DSret escribe un par de floats (CGSize/CGPoint, 8 bytes)
+// en el destino sret si cabe en la memoria emulada.
+func (m *Maquina) escribirPar2DSret(destino uint32, a, b float32) bool {
+	if uint64(destino)+8 > uint64(m.Memoria.Tamano()) {
+		return false
+	}
+	m.Memoria.Escribir32(destino, math.Float32bits(a))
+	m.Memoria.Escribir32(destino+4, math.Float32bits(b))
+	return true
+}
+
 // escribirCGRectSret escribe un CGRect (x, y, ancho, alto) en el destino
 // sret si cabe en la memoria emulada.
 func (m *Maquina) escribirCGRectSret(destino uint32, rect [4]float32) bool {

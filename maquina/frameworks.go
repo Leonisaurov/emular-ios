@@ -248,6 +248,14 @@ type VistaUI struct {
 	Placeholder    string `json:"placeholder,omitempty"`
 	PlaceholderPtr uint32 `json:"-"`
 	Secure         bool   `json:"secure,omitempty"`
+	// UIScrollView (B13): tamaño de contenido y desplazamiento en
+	// puntos, ya con el clamp de UIKit aplicado al fijar el offset.
+	// ScrollHabilitado nace en true (defecto UIKit) vía obtenerVista.
+	ContentAncho     float32 `json:"content_ancho,omitempty"`
+	ContentAlto      float32 `json:"content_alto,omitempty"`
+	ContentOffsetX   float32 `json:"content_offset_x,omitempty"`
+	ContentOffsetY   float32 `json:"content_offset_y,omitempty"`
+	ScrollHabilitado bool    `json:"scroll_habilitado,omitempty"`
 	Padre          uint32 `json:"padre,omitempty"`
 	Subvistas    []uint32 `json:"subvistas,omitempty"`
 }
@@ -276,7 +284,7 @@ func (e *EstadoHLE) obtenerVista(objeto uint32, clase string) *VistaUI {
 		}
 		return v
 	}
-	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: 1}
+	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: 1, ScrollHabilitado: true}
 	e.Vistas[objeto] = v
 	return v
 }

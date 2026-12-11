@@ -43,6 +43,15 @@ type VistaPlana struct {
 	// pintan puntos en su lugar; el valor del modelo no cambia).
 	Placeholder string
 	Secure      bool
+	// UIScrollView (B13): contenido y desplazamiento en puntos (ya con
+	// clamp) y scrollEnabled. Sólo tienen sentido si Clase es
+	// UIScrollView; el pintor desplaza a los hijos por -ContentOffset
+	// recortados al Rect (viewport) del scroll.
+	ContentAncho     float32
+	ContentAlto      float32
+	ContentOffsetX   float32
+	ContentOffsetY   float32
+	ScrollHabilitado bool
 	// Titulo es el título de un UIButton (`setTitle:forState:` ya
 	// resuelto; "" si nunca se fijó). Sólo presente si EsBoton.
 	Titulo string
@@ -93,6 +102,11 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 			vp.NumeroLineas = v.NumeroLineas
 			vp.Placeholder = v.Placeholder
 			vp.Secure = v.Secure
+			vp.ContentAncho = v.ContentAncho
+			vp.ContentAlto = v.ContentAlto
+			vp.ContentOffsetX = v.ContentOffsetX
+			vp.ContentOffsetY = v.ContentOffsetY
+			vp.ScrollHabilitado = v.ScrollHabilitado
 			vp.Padre = v.Padre
 			vp.Subvistas = append(vp.Subvistas, v.Subvistas...)
 		}

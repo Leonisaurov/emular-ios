@@ -863,6 +863,54 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else {
 				m.Registros.R[0] = 1
 			}
+		case "setContentSize:":
+			// UIScrollView (B13): CGSize en r2/r3 (ancho, alto) en puntos.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.ContentAncho = math.Float32frombits(m.Registros.R[2])
+			vista.ContentAlto = math.Float32frombits(m.Registros.R[3])
+			m.Registros.R[0] = receptor
+		case "contentSize":
+			if sret {
+				if vista, ok := m.HLE.Vistas[receptor]; ok {
+					m.escribirPar2DSret(m.Registros.R[0], vista.ContentAncho, vista.ContentAlto)
+				}
+			}
+		case "setContentOffset:":
+			// UIScrollView (B13): CGPoint (x,y) en r2/r3 con clamp UIKit:
+			// offset se acota a [0, max(0, contenido - bounds)] por eje
+			// (bounds = tamaño del rect de la vista). Programático SIEMPRE
+			// aplica, también con scrollEnabled=false (ese flag sólo
+			// bloquea el scroll de usuario, como en UIKit real).
+			vista := m.HLE.obtenerVista(receptor, clase)
+			maxX := vista.ContentAncho - vista.Rect[2]
+			if maxX < 0 {
+				maxX = 0
+			}
+			maxY := vista.ContentAlto - vista.Rect[3]
+			if maxY < 0 {
+				maxY = 0
+			}
+			x := math.Float32frombits(m.Registros.R[2])
+			y := math.Float32frombits(m.Registros.R[3])
+			vista.ContentOffsetX = minF32(maxF32(x, 0), maxX)
+			vista.ContentOffsetY = minF32(maxF32(y, 0), maxY)
+			m.Registros.R[0] = receptor
+		case "contentOffset":
+			if sret {
+				if vista, ok := m.HLE.Vistas[receptor]; ok {
+					m.escribirPar2DSret(m.Registros.R[0], vista.ContentOffsetX, vista.ContentOffsetY)
+				}
+			}
+		case "setScrollEnabled:":
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.ScrollHabilitado = m.Registros.R[2] != 0
+			m.Registros.R[0] = receptor
+		case "isScrollEnabled":
+			if vista, ok := m.HLE.Vistas[receptor]; ok && !vista.ScrollHabilitado {
+				m.Registros.R[0] = 0
+			} else {
+				m.Registros.R[0] = 1
+			}
 		case "setTitle:forState:":
 			// UIButton: título NSString en r2; el estado (r3) no se
 			// modela por separado (un solo título observable).

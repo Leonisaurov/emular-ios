@@ -4476,24 +4476,35 @@ func (m *Maquina) leerCadena(dir uint32) string {
 	return string(texto)
 }
 
-// hleTextoNSString devuelve el texto de un NSString modelado por el HLE. Los
-// creados por stringWithUTF8String: llevan cabecera "NSKE" y los bytes en +8;
-// los constantes de la app son {isa, flags, chars, length}. Es lo que permite
-// que intValue/isEqualToString: vean el título real de un botón de alerta.
 // sintetizarNSString (B29) crea un NSString sintético "NSKE" con el
 // texto dado (mismo formato que stringWithUTF8String:) para que el
 // getter `text` siga devolviendo un puntero cuya clave es el texto
 // vigente tras una edición (insertText:/deleteBackward: mutan el
 // modelo, no el NSString original de setText:).
+//
+// Sin tope de 240 B (condición B29): el paso entre objetos se deriva
+// de la longitud (mínimo 0x100 como hasta ahora) y el lector NSKE lee
+// hasta el nul acotado por la memoria emulada, así que el round-trip
+// tras editar no diverge del modelo ni corta runas multibyte por el
+// buffer. Único límite restante: la propia memoria emulada.
 func (m *Maquina) sintetizarNSString(texto string) uint32 {
+	paso := uint32(0x100)
+	if tam := uint32(8 + len(texto) + 1); tam > paso {
+		paso = (tam + 15) / 16 * 16
+	}
 	objeto := m.HLE.SiguienteObj
-	m.HLE.SiguienteObj += 0x100
+	m.HLE.SiguienteObj += paso
 	m.Memoria.Escribir32(objeto, 0x4E534B45) // "NSKE"
-	for k := 0; k < len(texto) && k < 0xF0; k++ {
+	escritos := 0
+	for k := 0; k < len(texto); k++ {
 		if uint64(objeto)+8+uint64(k) >= uint64(m.Memoria.Tamano()) {
 			break
 		}
 		m.Memoria.Escribir8(objeto+8+uint32(k), texto[k])
+		escritos++
+	}
+	if uint64(objeto)+8+uint64(escritos) < uint64(m.Memoria.Tamano()) {
+		m.Memoria.Escribir8(objeto+8+uint32(escritos), 0)
 	}
 	m.HLE.Instancias[objeto] = "NSString"
 	return objeto
@@ -4508,13 +4519,21 @@ func (m *Maquina) textoDeArgHLE(arg uint32) string {
 	return m.leerCadena(arg)
 }
 
+// hleTextoNSString devuelve el texto de un NSString modelado por el HLE. Los
+// creados por stringWithUTF8String: llevan cabecera "NSKE" y los bytes en +8;
+// los constantes de la app son {isa, flags, chars, length}. Es lo que permite
+// que intValue/isEqualToString: vean el título real de un botón de alerta.
 func (m *Maquina) hleTextoNSString(objeto uint32) (string, bool) {
 	if objeto == 0 || uint64(objeto)+16 > uint64(m.Memoria.Tamano()) {
 		return "", false
 	}
 	if m.Memoria.Leer32(objeto) == 0x4E534B45 { // "NSKE"
+		// Hasta el nul, acotado por la memoria (sin el tope fijo de
+		// 0x108 de B29: los creadores escriben la cadena terminada y
+		// el dominio de objetos nunca se reutiliza, así que el nul
+		// llega antes que el fin de la memoria en todo caso real).
 		var b []byte
-		for k := uint32(8); k < 0x108; k++ {
+		for k := uint32(8); uint64(objeto)+uint64(k) < uint64(m.Memoria.Tamano()); k++ {
 			c := m.Memoria.Leer8(objeto + k)
 			if c == 0 {
 				break

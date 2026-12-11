@@ -155,7 +155,10 @@ func TestProgressPintadoB51(t *testing.T) {
 // TestProgressScrollAncestroB51: heredado del camino compartido
 // (rect efectivo del pintor con desplazamiento del scroll
 // ancestro, como en el slider): con offsetY=50 el relleno se pinta
-// desplazado y recortado al viewport, no en la posición original.
+// desplazado, no en la posición original; y con el rect efectivo
+// cruzando el borde inferior del viewport (230..250 sobre un
+// viewport de 240), el relleno llega hasta la última fila dentro
+// (y=239) y no pinta más allá (y=240: fondo de la ventana).
 func TestProgressScrollAncestroB51(t *testing.T) {
 	m, obj := crearProgressB51(t, false)
 	const winObj = 0x8000
@@ -190,5 +193,26 @@ func TestProgressScrollAncestroB51(t *testing.T) {
 	if got := s.Pixel(69, 85); got == ColorTexto2D {
 		t.Fatal("scroll: el relleno quedó en la posición original sin desplazar")
 	}
-	t.Logf("progress-scroll: relleno desplazado por offsetY=50 y recortado al viewport")
+
+	// Cruce del borde del viewport (condición del crítico B51):
+	// frame (20,230,200,20) con offset 0 ⇒ efectivo 230..250 cruza
+	// el borde inferior del viewport del scroll (0..240).
+	m.Memoria.Escribir32(scratch, math.Float32bits(200))
+	m.Memoria.Escribir32(scratch+4, math.Float32bits(20))
+	enviarMensajeHLE(t, m, obj, "initWithFrame:", math.Float32bits(20), math.Float32bits(230), scratch)
+	enviarMensajeHLE(t, m, scrollObj, "setContentOffset:", math.Float32bits(0), math.Float32bits(0), 0)
+	s2 := m.HLE.RenderizarVistas()
+	if got := s2.Pixel(69, 239); got != ColorTexto2D {
+		t.Fatalf("scroll borde: (69,239)=%v, esperado relleno en la última fila del viewport", got)
+	}
+	if got := s2.Pixel(70, 239); got != ColorVista2D("UIProgressView", obj) {
+		t.Fatalf("scroll borde: (70,239)=%v, esperado la pista en la última fila", got)
+	}
+	if got := s2.Pixel(69, 240); got == ColorTexto2D {
+		t.Fatal("scroll borde: el relleno pintó más allá del viewport (y=240)")
+	}
+	if got := s2.Pixel(69, 240); got != ColorVista2D("UIWindow", winObj) {
+		t.Fatalf("scroll borde: (69,240)=%v, esperado el fondo de la ventana fuera del viewport", got)
+	}
+	t.Logf("progress-scroll: desplazado por offsetY=50 y recortado al cruzar el borde del viewport (239 sí, 240 no)")
 }

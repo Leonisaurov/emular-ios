@@ -1700,7 +1700,7 @@
       "prioridad": 4,
       "dependencias": ["A41-CONTAMINADOS-TOP"],
       "criterios_aceptacion": ["tabla literal por familia (contaminados liberados y pasos liberados al excluirla; suma de liberados por familia declarada sin doble conteo: un bloque liberado por dos familias cuenta en ambas filas y se declara)", "lectura acotada a la traza/modelo: qué familia concentraría el desbloqueo medido, sin afirmar que implementarla haga viable la ruta (D5 posterior)", "equivalencia A36 y conteos A38-A41 intactos en la misma corrida; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "fa676d7",
@@ -1745,6 +1745,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B46 integrada en main (demo uikit8 verificada por loader+Ejecutar, sha 58ac06da…224a2e reverificado en destino, ruta 200 1421 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V12 probado siete veces",
       "proxima_accion": "Entrada UIKit 8 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "A43-CULPABLES-TOP",
+      "objetivo": "Identificar los bloques no emisibles concretos que contaminan a los bloques más calientes de A41: para el top-3 contaminado por pasos (0x64228, 0x62A18, 0x62174), listar los PC de los 103 alcanzados en su cierre con su grupo de causa y sus pasos ejecutados, declarando la cadena de sucesores mínima que los conecta si el instrumento la puede dar sin inferirla",
+      "prioridad": 4,
+      "dependencias": ["A42-SENSIBILIDAD-FAMILIAS"],
+      "criterios_aceptacion": ["por cada top-3: lista literal de no-emisibles alcanzados (PC, grupo) con suma de pasos verificable contra A41/A42, determinista ×2 salvo TIEMPO", "lectura acotada a esta traza/modelo: qué pocos bloques concretos concentran la contaminación de los más calientes, sin afirmar viabilidad al «arreglarlos» (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A42 intactos en la misma corrida; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "3d61699",
+      "evidencia": "A42: excluir desplazamiento+mul+mla libera el 78,2 % de los pasos contaminados; el top contaminado 0x64228 (1179648 pasos) pisa mul+mla en su cierre; la identidad concreta de los PC alcanzados no está listada",
+      "proxima_accion": "Listar los no-emisibles alcanzados (PC+grupo) en el cierre de los top-3 contaminados"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

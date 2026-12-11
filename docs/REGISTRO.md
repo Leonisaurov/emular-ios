@@ -19301,3 +19301,11 @@
 - Comando: `git cherry-pick 5704829 f1a2aee`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit8-click-probe.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 77 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A42-crítica/B47 en curso; el frente V queda libre tras V13 (las ocho demos B34–B46 están registradas y verificadas en destino).
+
+### 2026-12-11 06:32 — A42 integrada (sensibilidad por familias); A43 asignada
+- Objetivo: integrar A42 (sensibilidad por familia de causa) tras crítica APROBAR.
+- Hecho: cherry-pick `b4db8c9`..`1960dfc` → `main` (`725e12a`..`4a33d3a`); diff = solo los 3 ficheros del instrumento. Resultado integrado (con la corrección de premisa verificada por el crítico en su re-corrida): ningún bloque se libera con dos familias en exclusión simple (liberarse por G exige grupos alcanzados={G}; filas disjuntas sin doble conteo; unión 523 bloques/2850494 pasos, no 775; los 252 multigrupo no los libera ninguna exclusión simple). Por pasos dominan desplazamiento por registro (53 bloques, 1796419 pasos, 28,0 %) y registro fuera del banco (36, 988006); por bloques domina blx-reg (352, solo 40281 pasos). El combinado desplazamiento+mul+mla recalculado (no suma de filas) libera 80 bloques con 5017759 pasos (78,2 %), quedando 695 contaminados con 1396364 (21,8 %). Gate `./recompilador ./cpu` verde en destino. Creada A43 (culpables concretos en el cierre de los top-3 contaminados) asignada a A.
+- Comando: `git cherry-pick b4db8c9 7460bdc 1960dfc`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A43/B47 en curso; el frente V queda libre tras V13.

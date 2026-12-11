@@ -33,6 +33,76 @@
 
   function el(id) { return document.getElementById(id); }
 
+  /* ---------- Launcher generado desde el manifiesto ----------
+     Los botones .app del home y del dock ya no se escriben en
+     index.html: se crean aquí desde window.NucleoDemos.lista
+     (web/demos.js) con los mismos data-app/data-bundle/
+     aria-label y clases (app, app--dock) de antes, para que
+     el cableado de app.js (initApps/selectApp) no cambie.
+     Este script va tras demos.js y el DOM ya existe, así que
+     la generación corre antes de DOMContentLoaded. */
+  var demosEnLauncher = 0;
+
+  function crearBotonApp(item, enDock) {
+    var boton = document.createElement("button");
+    boton.className = enDock ? "app app--dock" : "app";
+    boton.type = "button";
+    boton.setAttribute("data-app", item.dataApp);
+    boton.setAttribute("data-bundle", item.bundle);
+    boton.setAttribute("aria-label", enDock ? item.aria + " desde el dock" : item.aria);
+    var icono = document.createElement("span");
+    icono.className = "app__icon app__icon--" + item.iconoClase;
+    icono.setAttribute("aria-hidden", "true");
+    icono.innerHTML = item.iconoSvg;
+    boton.appendChild(icono);
+    if (!enDock) {
+      var etiqueta = document.createElement("span");
+      etiqueta.className = "app__label";
+      etiqueta.textContent = item.dataApp;
+      boton.appendChild(etiqueta);
+    }
+    return boton;
+  }
+
+  function generarLauncher() {
+    var catalogo = window.NucleoDemos;
+    var rejilla = el("app-grid");
+    var dock = el("dock");
+    if (!catalogo || !rejilla || !dock) return;
+    var items = [];
+    catalogo.lista.forEach(function (entrada) {
+      if (entrada.enLauncher) {
+        items.push({
+          orden: entrada.ordenLauncher || 99, dataApp: entrada.nombre,
+          bundle: entrada.bundleLauncher || entrada.bundle,
+          aria: entrada.ariaLauncher || ("Abrir demo " + entrada.nombre),
+          iconoClase: entrada.iconoClase, iconoSvg: entrada.iconoSvg,
+          enDock: !!entrada.enDock, ordenDock: entrada.ordenDock || 99,
+          esDemo: entrada.tipo !== "ipa-ref"
+        });
+      }
+      (entrada.aliasLauncher || []).forEach(function (alias) {
+        items.push({
+          orden: alias.ordenLauncher || 99, dataApp: alias.dataApp,
+          bundle: alias.bundleLauncher, aria: "Abrir demo " + alias.dataApp,
+          iconoClase: alias.iconoClase, iconoSvg: alias.iconoSvg,
+          enDock: !!alias.enDock, ordenDock: alias.ordenDock || 99, esDemo: true
+        });
+      });
+    });
+    items.sort(function (a, b) { return a.orden - b.orden; });
+    while (rejilla.firstChild) rejilla.removeChild(rejilla.firstChild);
+    while (dock.firstChild) dock.removeChild(dock.firstChild);
+    items.forEach(function (item) { rejilla.appendChild(crearBotonApp(item, false)); });
+    items.filter(function (item) { return item.enDock; })
+      .sort(function (a, b) { return a.ordenDock - b.ordenDock; })
+      .forEach(function (item) { dock.appendChild(crearBotonApp(item, true)); });
+    demosEnLauncher = items.filter(function (item) { return item.esDemo; }).length;
+    var meta = el("device-meta");
+    if (meta) meta.textContent = "320×568 · @2x · " + demosEnLauncher + " DEMOS";
+  }
+  generarLauncher();
+
   function limpiarLog() {
     if (logLimpio) return;
     var log = el(ID_BOOT_LOG);
@@ -477,7 +547,7 @@
       logLine("DEMO", resultado.demo.nombre + " (" + resultado.demo.bundle + ") cargada");
       setText("selected-app", resultado.demo.nombre);
       setText("selected-bundle", resultado.demo.bundle);
-      setText("device-meta", "320×568 · @2x · " + catalogo.lista.length + " DEMOS");
+      setText("device-meta", "320×568 · @2x · " + (demosEnLauncher || catalogo.lista.length) + " DEMOS");
       setText("hint-registers", "BANCO DE REGISTROS · valores reales del motor ARMv7");
       setText("hint-memory", "VOLCADO DE MEMORIA · 16 BYTES / LÍNEA · memoria real");
       setText("hint-pipeline", "CONTADORES REALES · intérprete, un solo hilo (D5/D6)");

@@ -19388,3 +19388,11 @@
 - Comando: `git cherry-pick 31a8800 82320a4 0f1c432`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit11-click-probe.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 65 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A45/B53-crítica en curso; el frente V queda libre tras V16 (las once demos B34–B52 están registradas y verificadas en destino).
+
+### 2026-12-11 06:52 — B53 integrada (activity indicator); B54 asignada
+- Objetivo: integrar B53 (UIActivityIndicatorView mínimo) tras crítica APROBAR.
+- Hecho: cherry-pick `d92f7e2`..`f0b9495` → `main` (`99449a7`..`54efc76` en la línea integrada): selectores start/stop/setAnimating:/isAnimating/setHidesWhenStopped:/hidesWhenStopped por despacho real (defecto hides=true también sin vista creada, fijado por test), sin color ni activityIndicatorViewStyle declarados fuera, fase derivada solo de Maquina.Pasos (espejo sincronizado en Paso(), único punto de incremento grep-verificado por el crítico; render sin avanzar pasos byte a byte idéntico; tras +10 pasos el radio superior cambia 255→239), parado con hides=true sin radios y hides=false en fase 0 estática declarada, scroll ancestro por el camino compartido. Gate `./maquina ./loader` verde en destino y WASM reconstruido. Notas no bloqueantes del crítico asentadas: wrap de fase (≥120 pasos) y scroll B53-específico verificados por construcción/inspección, sin test dedicado. Creada B54 (duodécima escena demo con indicator) asignada a B.
+- Comando: `git cherry-pick d92f7e2 daf7868 f0b9495`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok; símbolo en el binario (×1).
+- Estado: HECHO. Siguiente vía: A45/B54 en curso; el frente V queda libre tras V16.

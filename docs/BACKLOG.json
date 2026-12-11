@@ -1869,7 +1869,7 @@
       "prioridad": 4,
       "dependencias": ["B52-DEMO-PROGRESS"],
       "criterios_aceptacion": ["start/stop/isAnimating por _objc_msgSend con round-trip; la fase pintada difiere entre dos instantes separados por pasos y es estable sin avanzar pasos (fijado por test)", "sin animating no se pinta el indicador (o se pinta estático según hidesWhenStopped declarado — elegido y fijado); sin frame rect cero declarado", "sin regresión B1-B52 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/*_test.go"],
       "commit_base": "36ae067",
@@ -1901,6 +1901,19 @@
       "commit_base": "4a33d3a",
       "evidencia": "A44: excluir solo 0x627BA, solo 0x62792 o ambos libera 0 contaminados (co-alcance con el clúster); A43 listó los culpables concretos por top (10 para 0x62A18, 2 para 0x64228, 1 para 0x62174) sin medir su exclusión conjunta",
       "proxima_accion": "Recalcular liberados excluyendo los conjuntos concretos de A43 por top"
+    },
+    {
+      "id": "B54-DEMO-INDICATOR",
+      "objetivo": "Duodécima escena web ejecutable (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que crea un UIActivityIndicatorView y lo arranca con startAnimating desde la propia demo, verificado por la vía real de carga aseverando isAnimating y dos fases distintas al avanzar pasos en el test",
+      "prioridad": 4,
+      "dependencias": ["B53-ACTIVITYINDICATOR"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera isAnimating=true fijado por la demo y píxeles de dos fases distintas tras avanzar ≥10 pasos (y estables sin avanzar)", "generador determinista sin regresión en escenas 1-11 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B53 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "36ae067",
+      "evidencia": "B53 integrada (activity indicator con fase derivada de Pasos verificado en destino y por su crítico); el indicator no tiene escena web todavía (escenas 1-11 cubren el resto de controles/gestos integrados)",
+      "proxima_accion": "Generar escena 12 (indicator en marcha desde la demo) con test por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

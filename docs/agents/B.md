@@ -1361,3 +1361,45 @@
     ok  	nucleo/maquina	0.150s
     ok  	nucleo/loader	0.002s
     ```
+
+- Condiciones del crítico B19, 2ª ronda (commits `47db891` fix,
+  `b5ae7fb` tests —este handoff va en el siguiente): dos bordes de
+  retirada cerrados, ambos con test rojo→verde:
+
+  - 1) `setNavigationItem:nil` o reemplazo por otro item retira los
+    laterales del item saliente de la barra (fuera de `Subvistas`,
+    ocultos en ambos registros): ni pintan (hueco = fondo de barra)
+    ni despachan; los del item nuevo sí si los tiene. Antes sólo se
+    sobrescribía `NavItemObj` y seguían colgados.
+    (`TestNavBarSetNavigationItemNilYReemplazoB19`, variantes nil y
+    reemplazo.)
+  - 2) Retirada con barra==nil (lateral pre-configurado en un item
+    nunca asignado): `retirarLateralDeBarra` ahora descuella al
+    botón de su `Padre` real y oculta su `Vista` independientemente
+    de la barra (antes sólo ocultaba `Botones` y su `Vista` podía
+    seguir pintable vía jerarquía). Test
+    `TestNavLateralPreasignadoNilB19`: tras el nil pre-asignado ni
+    pinta (zona = ventana) ni despacha.
+  - 3) Píxel del hueco tras reasignar la izquierda asertado en
+    `TestNavBarReasignaYLimpiaLateralesB19`: (30,22) es el fondo del
+    botón nuevo (`Der`), donde el viejo («Izq») tenía tinta de su
+    `z` — el viejo ya no pinta ahí.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestNavBarSetNavigationItemNilYReemplazoB19|TestNavLateralPreasignadoNilB19|TestNavBarReasignaYLimpiaLateralesB19' -v ./maquina/
+    === RUN   TestNavBarReasignaYLimpiaLateralesB19
+        navcond_b19_test.go:133: reasigna/nil: hueco-vacio(30,22)=#5490D7FF
+    --- PASS: TestNavBarReasignaYLimpiaLateralesB19 (0.00s)
+    === RUN   TestNavBarSetNavigationItemNilYReemplazoB19
+        navcond_b19_test.go:196: item-nil: hueco-vacio(30,22)=#5490D7FF
+    --- PASS: TestNavBarSetNavigationItemNilYReemplazoB19 (0.00s)
+    === RUN   TestNavLateralPreasignadoNilB19
+        navcond_b19_test.go:274: preasignado-nil: zona(30,30)=#FCD918FF
+    --- PASS: TestNavLateralPreasignadoNilB19 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.034s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.149s
+    ok  	nucleo/loader	0.002s
+    ```

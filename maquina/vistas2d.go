@@ -483,6 +483,28 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			}
 			return
 		}
+		if v.Clase == "UIProgressView" {
+			// ProgressView (B51): el fondo ya pintado es la pista
+			// (color derivado B5, visible en todo el rect); el
+			// relleno es blanco (ColorTexto2D, como el thumb del
+			// slider) desde la izquierda con ancho ENTERO
+			// int(progreso × anchoPx) truncado (el resto queda
+			// pista; al 100% el relleno cubre todo el ancho).
+			// rectPx/clipPx ya traen scroll ancestro y escala
+			// (camino compartido, sin scroll propio modelado).
+			prog := v.Progreso
+			if prog != prog || prog < 0 {
+				prog = 0
+			} else if prog > 1 {
+				prog = 1
+			}
+			anchoRelleno := float32(int(prog * rectPx[2]))
+			if anchoRelleno > 0 {
+				rellenarRect2D(destino, ancho, alto,
+					[4]float32{rectPx[0], rectPx[1], anchoRelleno, rectPx[3]}, ColorTexto2D, clipPx)
+			}
+			return
+		}
 		if v.Clase == "UIStepper" {
 			// Stepper (B32): el fondo ya pintado es la pista; «−»
 			// centrado en la mitad izquierda y «+» en la derecha

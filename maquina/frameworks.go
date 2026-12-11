@@ -499,6 +499,11 @@ type VistaUI struct {
 	SliderTarget uint32  `json:"-"`
 	SliderAccion string  `json:"slider_accion,omitempty"`
 	SliderEvento uint32  `json:"slider_evento,omitempty"`
+	// UIProgressView mínimo (B51): progreso en [0,1] (clamp en el
+	// setter setProgress:animated:; el flag animated se ignora
+	// declarado, sin animación modelada). Sin target/action ni
+	// eventos. Sin frame: rect a cero (declarado, como B28/B31).
+	Progreso float32 `json:"progreso,omitempty"`
 	// UIStepper (B32): comparte el rango/valor/target de arriba con
 	// UISlider (mismos helpers de clamp y de disparo); añade paso
 	// (defecto UIKit 1) y wraps (defecto false: en los extremos el

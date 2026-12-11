@@ -61,6 +61,10 @@ type VistaPlana struct {
 	SliderMinimo float32
 	SliderMaximo float32
 	SliderValor  float32
+	// UIProgressView (B51): progreso ya clampeado a [0,1]; el
+	// pintor rellena la fracción entera progreso×ancho desde la
+	// izquierda sobre la pista (fondo derivado).
+	Progreso float32
 	// UISegmentedControl (B33): títulos ya resueltos y selección
 	// vigente (-1 = ninguna); el pintor reparte el Rect en segmentos
 	// iguales (entero) con la franja resto a la derecha sin segmento.
@@ -179,6 +183,7 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 			vp.SliderMinimo = v.SliderMinimo
 			vp.SliderMaximo = v.SliderMaximo
 			vp.SliderValor = v.SliderValor
+			vp.Progreso = v.Progreso
 			vp.SegTitulos = append(vp.SegTitulos, v.SegmentoTitulos...)
 			vp.SegSeleccionado = v.SegmentoSeleccionado
 			if ctrl := e.AlertaCtrl; ctrl != nil && ctrl.Objeto == obj {

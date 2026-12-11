@@ -1757,6 +1757,27 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else {
 				m.Registros.R[0] = 0
 			}
+		case "setProgress:animated:":
+			// UIProgressView (B51): float en r2; animated (r3) se
+			// IGNORA declarado (sin animación: el valor se fija ya).
+			// Clamp declarado a [0,1] (NaN -> 0). Sin target/action
+			// ni eventos. Sin frame previo la vista nace con rect a
+			// cero vía obtenerVista (declarado B28/B31).
+			vista := m.HLE.obtenerVista(receptor, clase)
+			prog := math.Float32frombits(m.Registros.R[2])
+			if prog != prog || prog < 0 {
+				prog = 0
+			} else if prog > 1 {
+				prog = 1
+			}
+			vista.Progreso = prog
+			m.Registros.R[0] = receptor
+		case "progress":
+			if vista := m.vistaNumericaControl(receptor, clase); vista != nil {
+				m.Registros.R[0] = math.Float32bits(vista.Progreso)
+			} else {
+				m.Registros.R[0] = 0
+			}
 		case "setStepValue:":
 			// UIStepper (B32): float en r2, patrón B30. Se guarda tal
 			// cual (un paso ≤0 invierte/no mueve por aritmética del
@@ -4863,17 +4884,17 @@ func (m *Maquina) despacharColeccionUIKit(x, y float32, desde string) bool {
 	return false
 }
 
-// vistaNumericaControl (B32-condiciones): vista de un control
-// numérico (UISlider/UIStepper) para sus getters, creándola vía
-// obtenerVista (con los defectos de nacimiento) si aún no existe Y
-// la clase del receptor es una de las dos; para cualquier otra clase
-// devuelve nil sin crear nada (los getters conservan su 0 histórico
-// fuera de slider/stepper).
+// vistaNumericaControl (B32-condiciones; B51 añade UIProgressView):
+// vista de un control numérico (UISlider/UIStepper/UIProgressView)
+// para sus getters, creándola vía obtenerVista (con los defectos de
+// nacimiento) si aún no existe Y la clase del receptor es una de las
+// tres; para cualquier otra clase devuelve nil sin crear nada (los
+// getters conservan su 0 histórico fuera de estos controles).
 func (m *Maquina) vistaNumericaControl(receptor uint32, clase string) *VistaUI {
 	if vista, ok := m.HLE.Vistas[receptor]; ok {
 		return vista
 	}
-	if clase == "UISlider" || clase == "UIStepper" {
+	if clase == "UISlider" || clase == "UIStepper" || clase == "UIProgressView" {
 		return m.HLE.obtenerVista(receptor, clase)
 	}
 	return nil

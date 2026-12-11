@@ -646,25 +646,27 @@ CPSR/PC/thumb; 100 comparaciones declaradas) en dos fases secuenciales
 —la mixta graba snapshot+hash por hito sin otra máquina en marcha y la
 pura fina los contrasta después— porque entrelazar dos máquinas en
 incrementos cortos perturba los globales de temporizadores compartidos
-de la máquina. Resultado honesto de las dos corridas finas ejecutadas:
-**ningún checkpoint equivale** (`todosTrue=false`): el primero, en
-100000, ya diverge (registros/CPSR/PC y memoria distintos) y ambas
-máquinas quedan atascadas en la frontera de evento de ese entorno en
-los hitos siguientes. La bisección por re-corridas acotadas
-(drive-historia frente a directa, solo ejecutada porque el traspaso
-verificó) aísla el paso 100000 con intervalo (99999,100000] en 17
-sondas en ambas corridas —es un localizador auxiliar entre dos
-máquinas intérprete, no un lockstep paso a paso de la ruta mixta, y así
-se declara—. Contraste de control: con el código sin segmentar (llamada
-única de continuación de A28) las equivalencias a 1M/10M salían `true`
-en las corridas A26/A27/A28; la segmentación de 100k con lecturas de
-hash entre tramos cambia el historial de eventos entre instancias
-(globales compartidos de temporizadores del paquete máquina), así que
-la divergencia fina se declara como sensibilidad del instrumento al
-historial de instancias en la frontera de evento, no como divergencia
-demostrada de la ruta mixta en sí. Los snapshots de contadores de
-A26/A27 quedan intactos (sus líneas siguen reportando 1M) y el
-predicado no cambia. Coste: una sola corrida fina de 10M entregada como
-evidencia (las de A28 a grano de 1M quedan como control ya documentado);
+de la máquina. Resultado de la corrida fina tras las condiciones del
+crítico A29: `todosTrue=false` —el primer checkpoint, en 100000, ya
+diverge (registros/CPSR/PC y memoria distintos, con
+`hechosMixto=100000` y `hechosPura=100000` impresos y exigidos por la
+`eq` de cada checkpoint)— y ningún checkpoint posterior equivale en
+esta corrida. La bisección por re-corridas acotadas (drive-historia
+frente a directa, solo ejecutada porque el traspaso verificó) no prueba
+el extremo superior: el resultado se rotula como **cota inferida**
+`(prevGoodObservado, 100000]` no medida (`pasoExactoDivergente=-1`,
+`cotaMedidaExacta=false`; 17 sondas en los `mid`) —es un localizador
+auxiliar entre dos máquinas intérprete, no un lockstep paso a paso de
+la ruta mixta, y así se declara; nada de «paso exacto» sin probarlo—.
+Control puro-vs-puro con el mismo protocolo segmentado-secuencial y
+sin segmento WASM: **equivale en los 100 checkpoints**
+(`todosTrue=true`). Con ese control ejecutado, la divergencia de la
+mixta segmentada se declara real de la ruta en este instrumento (no
+atribuible a sensibilidad genérica entre máquinas puras); la causa
+mecánica dentro del historial drive+segmentación queda «incierto» más
+allá de la cota. Los snapshots de contadores de A26/A27 quedan intactos
+(`pasosPuro=1000000`, `pasosMixtoWasm=1000000` en la re-corrida) y el
+predicado no cambia. Coste: una sola corrida fina de 10M tras los
+arreglos (las de A28 a grano de 1M quedan como control ya documentado);
 la corrida completa con 100 hashes de 68 MiB por fase tarda del orden
 de decenas de segundos bajo carga.

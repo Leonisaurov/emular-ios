@@ -524,3 +524,58 @@ Verificación V7 (literal): `node --check web/demos.js` y
 clave `"UIKit 3": "uikit3"` y de la opción `value="uikit3"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher.
+
+## V8 — Registro de la cuarta demo UIKit de B39 (2026-12-11)
+
+Nota previa de higiene: el worktree traía `docs/BACKLOG.json` modificado
+sin commitear (señalado por el crítico V7). Se verificó con
+`git diff main -- docs/BACKLOG.json` que solo difiere de `main` en
+flips de estado de tareas (B39/V7) y en la entrada V8/B40 ya resuelta en
+`main`; no contenía trabajo de V8. Se descartó al alinear con
+`git reset --hard main` (punta `687ff26`) y **no** se commiteó ni se
+arrastró: el árbol quedó limpio incluido ese fichero.
+
+Registrado con el patrón probado de V3/V6/V7 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit4"`, nombre visible «UIKit 4»,
+  `bundle "demo.nucleo.uikit4"`, `archivo "demos/uikit4.json"`, `tipo
+  demo`, icono del sistema existente (`app__icon--galeria` reutilizada,
+  SVG propio colección/stepper sin CSS nuevo), `categoria "Sistema"`
+  (la misma que las demos UIKit de V3/V6/V7), `arquitectura "ARMv7"`,
+  `descripcion "colección, stepper y segmento UIKit"`, `mejora: true`,
+  `enLauncher: true` (`ordenLauncher: 18`, siguiente al de «UIKit 3»),
+  sin dock. `estado: "verificada"` con `estadoDetalle` literal a la
+  evidencia Go: colección multi-sección con selección (1,1) fijada por
+  mensaje, stepper en 42 y segmented en 2 (`TestDemoUIKit4B39` +
+  `TestColeccionSelectItemPorMensajeB39`, `docs/agents/B.md:2890-2897`);
+  ruta HTTP 200 (2727 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 4": "uikit4"` en `DEMOS_POR_APP`, junto a
+  «UIKit 3» (nunca por bundle).
+- `web/index.html`: `<option value="uikit4">UIKit 4 · colección,
+  stepper y segmento</option>` en `#demo-select`, tras la de UIKit 3.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node):
+antes home 17 / dock 4 / total 23; después **home 18 / dock 4 /
+total 24**. El dock (HUD/Bloc/Tono/Terminal) no se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v8.mjs`): click en
+`.app[data-app="UIKit 4"]` → Ejecutar (un lote; la demo termina en 211
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit4`, eventos `UICollectionView
+selectItemAtIndexPath:…:` / `UIStepper setValue:` / `UISegmentedControl
+setSelectedSegmentIndex:` reales, `errores=[]`. Captura
+`~/Develop/.tmp/v8-uikit4.png`: rejilla de colección con celda
+seleccionada, stepper «- 42 +» y segmented Uno/Dos/Tres con «Tres»
+seleccionado, visibles en el teléfono. El gate conjunto en destino
+(8766, `cdp-check` + click «UIKit 4») lo ejecuta el orquestador al
+integrar.
+
+Verificación V8 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit4.json` → `200 2727`;
+`curl …/demos.js` → `200 22765` (8772 de este worktree); grep de la
+clave `"UIKit 4": "uikit4"` y de la opción `value="uikit4"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio (descartado
+sin commitear, contenido ya en `main`).

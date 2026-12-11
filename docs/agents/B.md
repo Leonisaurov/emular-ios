@@ -2542,6 +2542,64 @@
     ok  	nucleo/loader	0.008s
     ```
 
+- Entrega B36 (2026-12-11, misma rama, sin push; commits `45033c2`
+  modelo+gesto+pintado, `85f87b5` tests —este handoff va en el
+  siguiente):
+
+  - `UIAlertController` mínimo con la simplificación declarada
+    habitual, sin fingir `UIAlertAction`/handlers por bloque:
+    setters propios `setAlertTitle:`/`setAlertMessage:` (verbatim
+    con su NSString, patrón B28) y `setAlertButtonTitles:` +
+    `setAlertButtonActions:` (arrays paralelos; botón i = título i
+    + acción i, declarados no-API en código). Sin
+    título/mensaje/botones: sin crash y sin inventar textos (solo
+    se pinta lo declarado; sin frame no hay caja).
+  - Presentación reutilizando la pila modal de B23:
+    `presentViewController:animated:completion:` apila la alerta
+    (el Rect del controlador es el TAMAÑO de la caja; al presentar
+    se centra en pantalla) y `dismissViewControllerAnimated:completion:`
+    la cierra. Dismiss sin alerta: no-op sin crash. Doble
+    presentación sin descartar: SEGUNDA IGNORADA (declarado,
+    espejo del duplicado de B23).
+  - Gesto: `began` sobre un botón de la alerta presentada lo
+    captura antes que cualquier otro control (latch `ToquesUIKit`
+    como en B27-condición); el `ended` despacha la acción de ESE
+    botón al delegate (`setDelegate:` del case único fusionado;
+    dos botones con IMPs distintos discriminados por PC) y
+    descarta la alerta. Sin IMP el toque descarta igualmente sin
+    crash. Toque fuera de los botones (mensaje/título de la caja
+    o fuera de ella): NO descarta ni muta (declarado, como una
+    alerta de acción en UIKit). Tracking acotado al gesto
+    capturado, espejo segmentado B33-condiciones.
+  - Pintado: caja centrada derivada del rect de presentación
+    (scroll ancestro no aplica: es modal), título y mensaje
+    multilínea por el camino compartido, fila de botones a ancho
+    entero `ancho/n` con fondo derivado por botón y títulos
+    centrados; recorte a la caja/viewport heredado. Precedencia
+    declarada: la captura `began` de la alerta va primera (sus
+    botones ganan a lo subyacente — fijado con solape
+    botón-alerta/botón-subyacente en el mismo rect); en la cadena
+    de `ended`: Boton>…>Picker>Alerta>Switch.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestAlertaDispatchB36|TestAlertaPresentacionB36|TestAlertaGestoB36' -v ./maquina/
+    === RUN   TestAlertaDispatchB36
+        alerta_b36_test.go:145: alerta-dispatch: titulo/mensaje/botones por setters propios ok
+    --- PASS: TestAlertaDispatchB36 (0.00s)
+    === RUN   TestAlertaPresentacionB36
+        alerta_b36_test.go:183: alerta-pintado: titulo=244 mensaje=804 btn0=376 btn1=360
+    --- PASS: TestAlertaPresentacionB36 (0.00s)
+    === RUN   TestAlertaGestoB36
+        alerta_b36_test.go:294: alerta-gesto: acciones discriminadas, fuera no descarta, precedencia alerta
+    --- PASS: TestAlertaGestoB36 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.008s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.337s
+    ok  	nucleo/loader	0.007s
+    ```
+
 - Entrega B33 (2026-12-11, misma rama, sin push; commits `e6e2c11`
   modelo+gesto+pintado, `522dba2` tests —este handoff va en el
   siguiente):

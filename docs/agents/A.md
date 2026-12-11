@@ -1429,14 +1429,22 @@
     `A27_CONTINUACION … pasosMixtoWasm=1000000`.
   - Lectura: entre los sin-op había **145317 ejecuciones SVC** de stubs
     no descubiertos como bloques (y 0 BLX-reg), todos decodificados
-    válidos (residual 0): la cautela «según mapa» de la condición A31
-    queda cerrada por la decodificación para la totalidad de la traza
-    (suma de clases = 10M verificable en la salida). El tramo final se
+    válidos (residual 0): los 818063 pasos sin op quedan decodificados sobre la imagen inicial (residual 0); los pasos mapeados se clasifican según el mapa (traducción IR del mismo decodificador) (suma de clases = 10M verificable en la salida). El tramo final se
     reparte en consecuencia: segmentos 37 → 145354, claseA
     9999386 → 250552 pasos (99,99 % → 2,51 %); una hipotética guarda
-    por segmentos rechazaría solo ese 2,51 % (clase A: BLX-reg previo a
+    por segmentos rechazaría solo ese 2,51 % sobre esta traza, sin-op decodificados + mapeados según mapa (clase A: BLX-reg previo a
     un SVC ejecutado en el mismo segmento) frente al 100 % de la de
     conjunto completo —sin implementarla ni afirmar velocidad—.
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.133s` / `ok      nucleo/cpu 0.013s`.
+  - Condición editorial del crítico A32 (solo texto en DISENO §8 y este
+    handoff, sin tocar código ni números): sustituida la sobreafirmación
+    «cerrada para la totalidad» por el alcance real ejecutado —los
+    818063 pasos sin op quedan decodificados sobre la imagen inicial
+    (residual 0); los pasos mapeados se clasifican según el mapa
+    (traducción IR del mismo decodificador)— y acotada la lectura de
+    guarda (2,51 %) a «sobre esta traza, sin-op decodificados +
+    mapeados según mapa». Gate de la condición:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.091s` / `ok      nucleo/cpu 0.011s`.

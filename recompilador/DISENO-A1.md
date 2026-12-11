@@ -726,10 +726,8 @@ primera aparición no cambia (SVC en 27, BLX-reg en 944; clase global
 145354 (antes 37), **clase A=2358 segmentos / 250552 pasos (2,51 %)**
 (antes 4 / 9999386), clase B=142995 / 9361802 pasos, clase C=1 (tramo
 final de 387646 pasos sin SVC ni BLX-reg), D=0 como antes (no medible
-sin ruta hipotética). Lectura de guarda actualizada: la cautela «según
-mapa» queda cerrada por la decodificación para la totalidad de la
-traza (residual 0); una hipotética guarda por segmentos rechazaría el
-2,51 % de los pasos (la clase A, donde un BLX-reg precede de verdad a
+sin ruta hipotética). Lectura de guarda actualizada: los 818063 pasos sin op quedan decodificados sobre la imagen inicial (residual 0); los pasos mapeados se clasifican según el mapa (traducción IR del mismo decodificador). Sobre esa base —sin-op decodificados + mapeados según mapa—, una hipotética guarda por segmentos rechazaría el
+2,51 % de los pasos sobre esta traza (la clase A, donde un BLX-reg precede de verdad a
 un SVC ejecutado en el mismo segmento) frente al 100 % de la de
 conjunto completo sobre esta traza —sin implementar la guarda por
 trayecto ni afirmar velocidad—. Los snapshots de A26/A27 y el

@@ -19466,3 +19466,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A47/B58-crítica en curso; el frente V queda libre tras V19.
+
+### 2026-12-11 07:08 — B58 integrada (pinch recognizer); B59 asignada
+- Objetivo: integrar B58 (UIPinchGestureRecognizer) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `f739733`..`a143baa` → `main` (`0f73bf9`..`70912de` en la línea integrada, nunca merge de la rama): pinch sobre la maquinaria B42/B45/B47/B49 con el segundo toque ACOTADO a su ruta (`EnviarToquePinch` solo para pinch; el dispatcher compartido sigue de un solo puntero y las firmas de pan/tap/long-press/swipe/scroll no cambian — grep del diff sin `-func` fuera de la extensión), scale = distancia/inicial leído dentro del callback vía getter (fusión por clase que deja intacto el `scale` de UIScreen), began al segundo dedo dentro de la vista, changed por moved de cualquier dedo, ended liberando ambos, sin dispatch con un solo dedo/distancia cero/ended suelto, y exclusión pinch-vs-pan fijada en ambas órdenes. Aclaración del hallazgo 6 del crítico asentada en B.md al integrar (el ended del dedo 1 nunca apoyado libera el slot sin despachar; nunca hay dispatch indebido). Gate `./maquina ./loader` verde en destino y WASM reconstruido (`UIPinchGestureRecognizer` ×3 en el binario). Creada B59 (escena demo con pinch) asignada a B.
+- Comando: `git cherry-pick f739733 c9d4594 a143baa`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A47/B59 en curso; el frente V queda libre tras V19.

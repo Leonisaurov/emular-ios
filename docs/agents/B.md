@@ -4216,6 +4216,12 @@
     ok  	nucleo/loader	0.007s
     ```
 
+- Aclaración (re-crítica B58, hallazgo 6): un `ended` del dedo 1 sin
+  que ese dedo se haya apoyado nunca (dedo 0 esperando par) libera
+  el slot sin despachar (guardas en `dyld.go`); nunca hay dispatch
+  indebido. «Ended de cualquier dedo libera» incluye ese dedo
+  nunca apoyado.
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

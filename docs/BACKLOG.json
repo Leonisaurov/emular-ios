@@ -1999,7 +1999,7 @@
       "prioridad": 4,
       "dependencias": ["B57-DEMO-SEARCHBAR"],
       "criterios_aceptacion": ["secuencia dos dedos con scale exacto leído dentro del IMP (p. ej. distancia inicial 100 → 150 = 1,5) y estados began/changed/ended fijados por test; un solo dedo no despacha pinch", "la ruta de un solo toque (pan/tap/long-press/swipe/scroll) y controles quedan verdes sin tocar su despacho (suite completa)", "si el segundo toque exige una extensión mayor del dispatcher, entrega acotada a los recognizers pinch o bloqueo con la costura exacta identificada, sin simular"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "36ae067",
@@ -2031,6 +2031,19 @@
       "commit_base": "4a33d3a",
       "evidencia": "A46: excluir los 13 concretos libera 91 bloques/6005557 pasos (93,6 %) con solape cero; quedan 684 contaminados con 408566 pasos (6,4 %) sin caracterizar por familia restante",
       "proxima_accion": "Censar los restantes por familia alcanzada tras la unión y rankearlos por pasos"
+    },
+    {
+      "id": "B59-DEMO-PINCH",
+      "objetivo": "Escena web ejecutable con pinch (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que adjunta un UIPinchGestureRecognizer a una vista con target/acción en `metodos`, verificado por la vía real de carga enviando la secuencia de dos dedos desde el test Go (vía tu API interna de pinch de B58) y aseverando began/changed/ended con scale leído en el callback más un solo dedo sin dispatch como control negativo",
+      "prioridad": 4,
+      "dependencias": ["B58-UIPINCH"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera el par de dedos despachando solo al pinch (scale exacto por evento leído dentro del IMP) y el un-solo-dedo sin dispatch, con volcados literales", "generador determinista sin regresión en escenas 1-14 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B58 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "36ae067",
+      "evidencia": "B58 integrada (pinch recognizer con segundo toque acotado verificado en destino); el pinch no tiene escena web todavía (escenas 7-10 cubren pan/tap/long-press/swipe por separado)",
+      "proxima_accion": "Generar escena pinch (recognizer adjunto) con test de dos dedos por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

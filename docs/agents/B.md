@@ -4031,6 +4031,69 @@
     # tras la secuencia del lp, tap no está en possible: estado=3 --- FAIL
     ```
 
+- Entrega B56 (2026-12-11, misma rama, sin push; commits `09d8220`
+  modelo+pintado, `f57c1e8` fix setDelegate sin frame, `21ec4c3`
+  tests —este handoff va en el siguiente). `UISearchBar` mínimo
+  reutilizando el almacenamiento/edición de texto de B28/B31 y su
+  camino de pintado de una línea, sin camino paralelo:
+  - Selectores modelados (declarado): `text`/`setText:` (round-trip
+    verbatim genérico ya existente, incl. `\n` y espacios repetidos
+    en el almacenamiento), `placeholder`/`setPlaceholder:` (el
+    selector real ya modelado desde B12 para UITextField,
+    reutilizado tal cual en el mismo caso genérico —sin fijar:
+    vacío, sin texto inventado—), `insertText:`/`deleteBackward:`
+    (guarda generalizada: UITextView/UITextField/**UISearchBar**,
+    UILabel sigue ignorándolos), `setDelegate:` (rama propia por
+    clase). No modelados: resto de la API de delegate
+    (shouldBeginEditing, searchButtonClicked, cancel…).
+  - Delegate SOLO por edición: `searchBar:textDidChange:` (r2=
+    searchbar, r3=TextoPtr vigente ya resincronizado) se despacha
+    únicamente tras `insertText:`/`deleteBackward:` efectivos y
+    solo con IMP registrado; `setText:` programático NUNCA dispara
+    (fijado con IMP vivo). El texto se asevera desde lo capturado
+    en el callback (IMP real que lee el getter `text` vía svc #7
+    durante su ejecución), no reconstruido tras el hecho. Sin
+    IMP/delegate la edición vale igual sin crash. Sin
+    cursor/selección/teclado/firstResponder: fuera de alcance
+    declarado, sin editor fingido (como B31).
+  - Pintado: una línea por el camino compartido de UITextField
+    (misma rama, recorte al rect heredado): se muestra la primera
+    línea si hay `\n` (semántica B31 declarada igual aquí); con
+    texto vacío se pinta el placeholder si está fijado y con texto
+    nunca (positivo y negativo por píxeles); el cursor visual B12
+    queda solo para UITextField (la search bar no modela cursor de
+    edición). Sin frame: rect a cero declarado (B28/B31).
+  - Divergencia destapada y corregida en general: sin frame, un
+    `setDelegate:` previo a cualquier setter se perdía (la rama
+    exigía vista existente; rojo: `PC=0x0` al leer el delegate).
+    La rama de search bar ahora nace la vista vía `obtenerVista`
+    (rect cero, como el resto de setters), fijado por el caso
+    sin-frame con delegate funcionando. B28/B29/B31 verdes en la
+    misma corrida (la generalización de la guarda no dispara el
+    delegate en textview/campo: el dispatch exige clase searchbar).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestBuscador' -v ./maquina/
+    === RUN   TestBuscadorRoundTripB56
+        searchbar_b56_test.go:131: buscador-roundtrip: verbatim con \n, placeholder Buscar por setPlaceholder: y vacío por defecto
+    --- PASS: TestBuscadorRoundTripB56 (0.00s)
+    === RUN   TestBuscadorUnaLineaPlaceholderB56
+        searchbar_b56_test.go:160: buscador-una-linea: primera línea; placeholder solo con texto vacío y nunca con texto
+    --- PASS: TestBuscadorUnaLineaPlaceholderB56 (0.01s)
+    === RUN   TestBuscadorDelegateSoloEdicionB56
+        searchbar_b56_test.go:199: buscador-delegate: solo-edición dispara (Hola!/Hola leídos en callback); setText: nunca
+    --- PASS: TestBuscadorDelegateSoloEdicionB56 (0.00s)
+    === RUN   TestBuscadorSinImpYSinFrameB56
+        searchbar_b56_test.go:226: buscador-sinimp-sinframe: edición sin crash sin delegate; rect cero sin frame
+    --- PASS: TestBuscadorSinImpYSinFrameB56 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.095s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	7.087s
+    ok  	nucleo/loader	0.203s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

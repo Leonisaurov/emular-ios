@@ -272,4 +272,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B55: decimotercera escena web (cuatro recognizers) uikit13.json.
+	if err := escribirUIKit13Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

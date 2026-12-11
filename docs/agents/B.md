@@ -905,3 +905,43 @@
     ok  	nucleo/maquina	0.408s
     ok  	nucleo/loader	0.004s
     ```
+
+- Condiciones del crítico B12 (commit `f47ed1f`, tests + comentario;
+  sin defecto de código destapado):
+
+  - 1) Conteo completo de puntos en secure: asertados el 7.º punto
+    (`(90,29)` con tinta) y el 8.º ausente (`(102,29)` en fondo del
+    campo) para «secreto» (7 caracteres). El recuento real coincide
+    con el modelo: sin corrección.
+  - 2) Placeholder desaparece con texto: `(16,23)` (la `C` de
+    «Clave») pasa a fondo del campo cuando hay texto real.
+  - 3) Recorte de cursor (`TestPintarCursorRecorteB12`): rect de
+    88 pt → el cursor cae entero fuera y no pinta (manda la ventana
+    en x=98); rect de 89 pt → sólo cabe su primera columna (x=98
+    con tinta, x=99 ya es ventana); barrido completo sin ningún
+    píxel de tinta fuera del rect en ambos casos. La intersección
+    con `rectPx` de B12 ya lo cumplía: el test lo fija.
+  - 4) Cabecera de `fuente2d.go` corregida: declara la excepción `•`
+    (única entrada no-ASCII deliberada, para secure) y que el avance
+    en blanco sin tinta es para todo carácter sin entrada.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestTextField|TestPintarTextField|TestPintarCursorRecorteB12' -v ./maquina/
+    === RUN   TestTextFieldDispatchB12
+    --- PASS: TestTextFieldDispatchB12 (0.00s)
+    === RUN   TestPintarTextFieldSecureB12
+        textfield_b12_test.go:125: secure: punto(18,29)=#FFFFFFFF fondo-letra(16,27)=#17A5ECFF cursor(98,25)=#FFFFFFFF
+    --- PASS: TestPintarTextFieldSecureB12 (0.00s)
+    === RUN   TestPintarTextFieldPlaceholderB12
+        textfield_b12_test.go:157: placeholder/plano: C(16,23)=#FFFFFFFF cursor-ausente(74,25)=#17A5ECFF s(16,27)=#FFFFFFFF cursor(98,25)=#FFFFFFFF
+    --- PASS: TestPintarTextFieldPlaceholderB12 (0.00s)
+    === RUN   TestPintarCursorRecorteB12
+        textfield_b12_test.go:196: cursor-recorte: fuera(98,25)=#0DBFABFF parcial(98,25)=#FFFFFFFF borde(99,25)=#0DBFABFF
+    --- PASS: TestPintarCursorRecorteB12 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.006s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.893s
+    ok  	nucleo/loader	0.002s
+    ```

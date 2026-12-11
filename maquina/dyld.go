@@ -956,6 +956,14 @@ func (m *Maquina) Llamar(simbolo string) error {
 			m.Registros.R[0] = vista.NavItemObj
 		case "setNavigationItem:":
 			vista := m.HLE.obtenerVista(receptor, clase)
+			// Al asignar nil o un item distinto, los laterales del item
+			// saliente se retiran de la barra (ni pintan ni despachan).
+			if anterior := vista.NavItemObj; anterior != 0 && anterior != m.Registros.R[2] {
+				if viejo, ok := m.HLE.ItemsNav[anterior]; ok {
+					m.retirarLateralDeBarra(vista, viejo.Izquierda)
+					m.retirarLateralDeBarra(vista, viejo.Derecha)
+				}
+			}
 			vista.NavItemObj = m.Registros.R[2]
 			if m.Registros.R[2] != 0 {
 				// Defecto B19-1: un item pre-configurado conserva título
@@ -2809,10 +2817,18 @@ func (m *Maquina) retirarLateralDeBarra(barra *VistaUI, botonObj uint32) {
 	}
 	if barra != nil {
 		barra.Subvistas = quitarDeSubvistas(barra.Subvistas, botonObj)
-		if bb, ok := m.HLE.Vistas[botonObj]; ok && bb.Padre == barra.Objeto {
+	}
+	// Descuella y oculta la Vista independientemente de la barra
+	// (condición B19 2ª ronda): con barra==nil (lateral pre-configurado
+	// en un item aún no asignado) su Padre real también debe soltarlo.
+	if bb, ok := m.HLE.Vistas[botonObj]; ok {
+		if bb.Padre != 0 {
+			if padreVista, ok2 := m.HLE.Vistas[bb.Padre]; ok2 {
+				padreVista.Subvistas = quitarDeSubvistas(padreVista.Subvistas, botonObj)
+			}
 			bb.Padre = 0
-			bb.Oculto = true
 		}
+		bb.Oculto = true
 	}
 	if boton, ok := m.HLE.Botones[botonObj]; ok {
 		boton.Oculto = true

@@ -991,3 +991,31 @@ acumulativa sea viable (eso exige medición posterior y decisión D5,
 fuera de esta tarea)—. La equivalencia de A36 (229/229 con
 `eqTraspasoWasm=true`), los conteos de A38/A39/A40, los snapshots de
 A26/A27 y el predicado quedan intactos en la misma corrida.
+
+**Sensibilidad por familias (A42, solo instrumento):** por cada uno de
+los 8 grupos de A39 se excluye solo ese grupo del conjunto de los 103 y
+se reclasifica a los 775 contaminados sobre los mismos cierres de A40
+(la exclusión no altera la alcanzabilidad del BFS, solo la
+clasificación: un contaminado se libera al excluir G si y solo si todos
+sus grupos alcanzados son G). Por pasos liberados dominan
+**desplazamiento por registro (53 bloques, 1796419 pasos: 28,0 % de los
+contaminados)** y **registro fuera del banco (36, 988006; 15,4 %)**;
+por número de bloques domina **blx-reg (352 bloques de los 523
+liberados por alguna exclusión simple, pero solo 40281 pasos)**. Las
+filas son **disjuntas, sin doble conteo**: ningún bloque se libera con
+dos familias en exclusión simple (liberarse por G y por H exigiría
+gruposAlcanzados={G}={H}); la **unión es 523 bloques y 2850494 pasos
+(44,4 %)**, no los 775: los otros **252 contaminados (3563629 pasos,
+55,6 %)** alcanzan dos o más grupos y no los libera ninguna exclusión
+simple. Efecto combinado (criterio de elección según A41:
+desplazamiento domina el top no-emisible y mul+mla son los grupos del
+clúster contaminado mayor; se excluyen a la vez los tres grupos-texto):
+**80 bloques liberados, 5017759 pasos (78,2 % de los contaminados);
+quedan 695 contaminados con 1396364 pasos (21,8 %)**. Lectura acotada a
+esta traza y modelo: por pasos, el desbloqueo medido de una exclusión
+simple se concentraría en desplazamiento por registro (y el combinado
+elegido liberaría los mul+mla multigrupo) — sin afirmar que implementar
+esa familia haga viable la ruta acumulativa (eso exige medición
+posterior y decisión D5, fuera de alcance)—. La equivalencia de A36,
+los conteos de A38/A40/A41, los snapshots de A26/A27 y el predicado
+quedan intactos en la misma corrida.

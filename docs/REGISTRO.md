@@ -18804,6 +18804,14 @@
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A22/B16 en curso; dosis larga50 del orquestador corriendo en segundo plano.
 
+### 2026-12-11 02:39 — A22 y B17 integradas; A23/B18 asignadas
+- Objetivo: integrar A22 (ventana dinámica, con precisiones editoriales) y B17 (tests combinados) con gates en destino.
+- Hecho: A22 cherry-pick `85554f1`..`d86d53a` → `main` (`0a8365d`..`e2aa491`) con el conteo verificado por sonda (2 bloques netamente nuevos desde el destino; descuento SVC genérico no disparado en esta corrida, precisado en DISENO/handoff); B17 cherry-pick `980af05`+`89cf77b` → `main` (`10d3f60`, `2f75714`), solo tests. Suites verdes en destino (`./recompilador ./cpu`, `./maquina ./loader`); sin cambios de producto en B17 ni de predicado en A22. Creadas A23 (A/B emisor WASM) y B18 (UIImageView) asignadas a A y B.
+- Comando: `git cherry-pick 85554f1 0e91d2b 5d666b7 d86d53a`; `git cherry-pick 980af05 89cf77b`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu ./maquina ./loader`.
+- Salida: cherry-picks limpios; tests `ok`.
+- Estado: HECHO. Siguiente vía: A23/B18 en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
 ### 2026-12-11 02:37 — B16 integrada (botones en scroll); B17 asignada
 - Objetivo: integrar B16 (helper común de transformada scroll para botones) tras crítica APROBAR.
 - Hecho: cherry-pick `2eb91e2`..`69a2de8` → `main` (`f8421f0`..`ce27d25`); gate `./maquina ./loader` verde en destino y WASM reconstruido (el web-check de cierre sigue diferido hasta que termine la dosis larga50 en curso). Queda anotado el hueco menor del crítico (test combinado botón+switch+scroll) como B17. Creada B17 asignada a B.

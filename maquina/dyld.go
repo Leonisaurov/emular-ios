@@ -887,8 +887,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 			datos := m.HLE.DatosND[m.Registros.R[2]]
 			img, err := decodificarPNG(datos)
 			if err != nil {
+				// Corrupto: nil como imageWithData: (sin éxito silencioso).
 				m.Diag.Evento("hle", fmt.Sprintf("UIImage initWithData: corrupto: %v", err))
-				m.Registros.R[0] = receptor
+				m.Registros.R[0] = 0
 				break
 			}
 			if m.HLE.Imagenes == nil {
@@ -914,7 +915,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 			m.Registros.R[0] = receptor
 		case "image":
-			if vista, ok := m.HLE.Vistas[receptor]; ok {
+			// Getter honesto (B18-condiciones): sin imagen válida
+			// (o con error registrado) devuelve nil, no el puntero bogus.
+			if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Imagen != nil {
 				m.Registros.R[0] = vista.ImagenPtr
 			} else {
 				m.Registros.R[0] = 0

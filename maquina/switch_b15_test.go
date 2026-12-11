@@ -162,3 +162,36 @@ func TestToqueSwitchEnScrollB15(t *testing.T) {
 		t.Fatal("toque sólo-válido sin desplazar alternó el switch")
 	}
 }
+
+// TestToqueSwitchFueraDeViewportB15 (condición B13/B15): un switch cuyo
+// rect efectivo cae fuera del viewport del scroll NO alterna al tocar
+// esa zona invisible (el pintor sí lo recorta); dentro del viewport sí.
+func TestToqueSwitchFueraDeViewportB15(t *testing.T) {
+	configurar := func(m *Maquina, sw uint32) {
+		const scrObj = 0x4300
+		m.HLE.Instancias[scrObj] = "UIScrollView"
+		m.HLE.Vistas[scrObj] = &VistaUI{Objeto: scrObj, Clase: "UIScrollView", Rect: [4]float32{0, 0, 100, 100},
+			Padre: 0x8000, NumeroLineas: 1, ScrollHabilitado: true,
+			ContentAncho: 400, ContentAlto: 400, ContentOffsetX: 80, ContentOffsetY: 0}
+		m.HLE.Vistas[0x8000].Subvistas = []uint32{scrObj}
+		m.HLE.Vistas[sw].Padre = scrObj
+		m.HLE.Vistas[sw].Rect = [4]float32{150, 10, 60, 31}
+		m.HLE.Vistas[scrObj].Subvistas = []uint32{sw}
+	}
+	// Efectivo: (70,10,60,31); viewport del scroll: x<100. (75,20) dentro: alterna.
+	m, sw := fabricaSwitchB15(t, configurar)
+	tocarB15(t, m, 75, 20)
+	if !m.HLE.Vistas[sw].SwitchOn {
+		t.Fatal("toque dentro del viewport no alternó el switch")
+	}
+	// (115,20): dentro del rect efectivo pero fuera del viewport (x>=100).
+	m2, sw2 := fabricaSwitchB15(t, configurar)
+	tocarB15(t, m2, 115, 20)
+	if m2.HLE.Vistas[sw2].SwitchOn {
+		t.Fatal("toque en la zona invisible (fuera del viewport) alternó el switch")
+	}
+	if m2.Registros.R[15] != 0x7100 {
+		t.Fatalf("el toque fuera del viewport no llegó a la vista: PC=0x%X", m2.Registros.R[15])
+	}
+	t.Logf("viewport: dentro-alterna=true fuera-del-viewport=%v", m.HLE.Vistas[sw].SwitchOn)
+}

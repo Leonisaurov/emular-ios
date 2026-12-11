@@ -1067,3 +1067,38 @@
     Gate de las condiciones:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.211s` / `ok      nucleo/cpu 0.009s`.
+
+- A25-AB-WASM-REAL (2026-12-11; commits `e113c11` renombre de salida A25,
+  `c7f210d` DISENO §8; sin push, sin enchufar, sin afirmar velocidad ni
+  extrapolar a los 10M): re-medición misma-ventana con el método
+  segregado de A21/A24 ya integrado (incl. fix legado wasm.go y fórmula
+  con estado/id). Sin cambio de comportamiento del instrumento (solo
+  prefijos de salida `A23_/A24_` → `A25_`).
+  - Tabla literal (corrida 1 de 2; conteos y equivalencia idénticos en
+    ambas, solo varían los TIEMPO con la carga de la VM):
+    `A25_IR_GO ventanaPasos=27 bloquesIR=5 tiempoCalientePuro=61.633µs
+    tiempoGuardia=336.155µs tiempoFrioDescubrimiento=284.490496ms
+    tiempoDescDinamico=8.583µs equivalenciaConInterprete=true`;
+    `A25_WASM_EMITIDO bloquesRuta=5 bloquesCierre=14 paginas=1044
+    intentosEmision=201 exitosEmision=201 tamModulo=10608
+    tiempoEmisionMediana=27.13µs tiempoInstanciacionMedianaNode=3.728534ms
+    tiempoEjecucionMedianaNode=10.395µs errorEmision="ninguno"
+    incompatiblesCierre=ninguno instanciacionNode=medida(medianaNode)
+    ejecucionNode=medida(medianaNode)`;
+    `A25_EQUIVALENCIA_WASM_IR registros=true cpsr=true pcDir=true
+    thumb=true memoriaFueraMarco=true estado=1 id=-2
+    equivalenciaWasm=true notaMarco=bytes[0,76)_excluidos_por_solape_ABI`;
+    `A25_DECLARACION ventanaComparable=27pasos declarada;
+    prohibidoExtrapolarA10M; sinVentajaAfirmada`.
+    Cobertura intacta: ponderada 91,70 %, 1955/1992, 137 no soportadas.
+  - Lectura: la instanciación en Node domina como coste por ventana
+    (3,73/2,70 ms en las dos corridas, frente a emisión ~27-29 µs y
+    ejecución Node ~10 µs en 27 pasos; frío y traza también más lentos
+    en esta sesión por carga concurrente). Es el coste real de levantar
+    la memoria guest multipágina + compilar el módulo por ventana, no un
+    defecto del enfoque ni base para extrapolar a los 10M. Frontera
+    común alcanzada en ambas rutas (SVC, estado=1/id=-2) sin extender el
+    conjunto: el cierre A24 de 14 bloques ya la alcanza.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 3.103s` / `ok      nucleo/cpu 0.087s`.

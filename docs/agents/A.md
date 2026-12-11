@@ -1480,3 +1480,28 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.188s` / `ok      nucleo/cpu 0.013s`.
+  - Condiciones del crítico A33 (CONFIRMADO): (1) La máscara ARM del
+    prefiltro en la traza era el patrón BX (`0x012FFF10`): ningún
+    BLX-reg ARM (0x012FFF3n) podía registrarse jamás —en esta traza no
+    hay ninguno ejecutado—. Corregida a `0x012FFF30` (BLX-reg ARM) y
+    re-corrida la salida: **cifras idénticas** (`total=3516
+    distintos=17`, mismo top10 y sumaTop10=3509, desajustes=0). (2)
+    Alcances declarados: `desajustes` cubre solo el sentido
+    mapa→prefiltro; el prefiltro Thumb (`&0xFF87==0x4780`) rechaza los
+    bits 2-0 ≠ 0 que el decoder sí acepta como BLX, fuera de este
+    registro —sin efecto aquí porque todo BLX-reg ejecutado fue
+    detectado por el mapa (3516/3516 con destino)—. Conteo inverso
+    prefiltro→mapa implementado y citado: `inversosPrefiltro=0` en la
+    re-corrida. (3) Justificación de clase A completada en DISENO §8
+    con la cláusula del tramo final abierto (un segmento abierto CON
+    BLX sube a clase A al vaciar su buffer en el tramo final, como hace
+    el código); la conclusión no cambia. Re-corrida de 10M tras los
+    arreglos, salida literal:
+    `A33_BLX_DESTINOS total=3516 distintos=17
+    top10=[thumb:0x60DC0:2208,thumb:0x3D034:1156,thumb:0x60D7C:70,
+    thumb:0xF6C4:34,thumb:0x5FA1C:15,thumb:0x5FA10:14,thumb:0x63670:7,
+    thumb:0xF6B8:2,thumb:0x60DD4:2,thumb:0x1F978:1] sumaTop10=3509
+    desajustes=0 inversosPrefiltro=0 pasoTruncado=-1 …`.
+    Gate de las condiciones:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.185s` / `ok      nucleo/cpu 0.012s`.

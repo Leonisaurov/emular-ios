@@ -242,7 +242,7 @@ type VistaUI struct {
 	// NumeroLineas de UILabel (B11): >0 = máximo, <0 = ilimitado
 	// (setNumberOfLines:0 de UIKit), 0 = sin declarar (efectivo 1).
 	// obtenerVista lo crea en 1 (defecto UIKit).
-	NumeroLineas int      `json:"numero_lineas,omitempty"`
+	NumeroLineas int `json:"numero_lineas,omitempty"`
 	// UITextField (B12): placeholder ya resuelto + su NSString, y
 	// secure (el valor guardado no cambia; sólo cambia la pintura).
 	Placeholder    string `json:"placeholder,omitempty"`
@@ -259,7 +259,11 @@ type VistaUI struct {
 	// UISwitch (B14): estado on/off (defecto NO). La animación de
 	// setOn:animated: se ignora declarada: cambia al instante.
 	SwitchOn bool `json:"switch_on,omitempty"`
-	Padre          uint32 `json:"padre,omitempty"`
+	// Target/action del switch (B15): se despacha al alternar por
+	// toque, como UIControl en un botón.
+	SwitchTarget uint32   `json:"-"`
+	SwitchAccion string   `json:"switch_accion,omitempty"`
+	Padre        uint32   `json:"padre,omitempty"`
 	Subvistas    []uint32 `json:"subvistas,omitempty"`
 }
 

@@ -795,6 +795,10 @@ func (m *Maquina) Llamar(simbolo string) error {
 			if boton, ok := m.HLE.Botones[receptor]; ok {
 				boton.Target = m.Registros.R[2]
 				boton.Accion = m.leerCadena(m.Registros.R[3])
+			} else if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Clase == "UISwitch" {
+				// UISwitch (B15): mismo registro target/action que un botón.
+				vista.SwitchTarget = m.Registros.R[2]
+				vista.SwitchAccion = m.leerCadena(m.Registros.R[3])
 			}
 			m.Registros.R[0] = receptor
 		case "setText:":
@@ -2454,6 +2458,10 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	if selector == "touchesEnded:withEvent:" && m.despacharBotonUIKit(x, y, "envio") {
 		return nil
 	}
+	// UISwitch (B15): tras los botones (un botón encima gana el toque).
+	if selector == "touchesEnded:withEvent:" && m.despacharSwitchUIKit(x, y, "envio") {
+		return nil
+	}
 	// El tercer argumento es el UIEvent: con 0 el handler hace
 	// msgSend(nil, allTouches) = nil y su bucle de toques nunca añade entradas
 	// a la cola del motor. El HLE responde allTouches/count/objectAtIndex:/
@@ -2489,6 +2497,12 @@ func (m *Maquina) botonAlcanzable(objeto uint32, x, y float32) bool {
 	vista, ok := m.HLE.Vistas[objeto]
 	if !ok {
 		return true
+	}
+	// Oculto propio (B15): antes sólo lo miraban los ancestros y el
+	// chequeo previo de BotonUI.Oculto en despacharBotonUIKit; con el
+	// switch (que no pasa por ese chequeo) un switch oculto alternaba.
+	if vista.Oculto {
+		return false
 	}
 	visitados := map[uint32]bool{objeto: true}
 	raiz := vista
@@ -2572,6 +2586,70 @@ func (m *Maquina) despacharBotonUIKit(x, y float32, desde string) bool {
 	return false
 }
 
+// despacharSwitchUIKit (B15): un toque terminado dentro del rect
+// efectivo de un UISwitch lo alterna (on<->off) y consume el evento.
+// Se llama DESPUÉS de despacharBotonUIKit en ambos caminos: un botón
+// solapado sobre el switch gana el toque (precedencia fijada por test).
+// El rect efectivo descuenta los contentOffset de los UIScrollView
+// ancestros (como el pintado); oculto efectivo y ventana clave se
+// respetan vía botonAlcanzable. Si hay target/action modelados se
+// despachan tras alternar, estilo UIControl; sin IMP el toggle vale
+// igual (el consumo no depende de la acción).
+func (m *Maquina) despacharSwitchUIKit(x, y float32, desde string) bool {
+	if !m.HLE.UIActiva {
+		return false
+	}
+	objetos := make([]uint32, 0)
+	for obj, v := range m.HLE.Vistas {
+		if v.Clase == "UISwitch" {
+			objetos = append(objetos, obj)
+		}
+	}
+	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
+	for _, objeto := range objetos {
+		vista := m.HLE.Vistas[objeto]
+		dx, dy := float32(0), float32(0)
+		visitados := map[uint32]bool{objeto: true}
+		for padreObj := vista.Padre; padreObj != 0; {
+			padre, ok := m.HLE.Vistas[padreObj]
+			if !ok || visitados[padreObj] {
+				break
+			}
+			visitados[padreObj] = true
+			if padre.Clase == "UIScrollView" {
+				dx -= padre.ContentOffsetX
+				dy -= padre.ContentOffsetY
+			}
+			padreObj = padre.Padre
+		}
+		rx, ry := vista.Rect[0]+dx, vista.Rect[1]+dy
+		if x < rx || x > rx+vista.Rect[2] || y < ry || y > ry+vista.Rect[3] {
+			continue
+		}
+		if !m.botonAlcanzable(objeto, x, y) {
+			continue
+		}
+		vista.SwitchOn = !vista.SwitchOn
+		if os.Getenv("IOS_DUMP_TOUCH") != "" {
+			fmt.Fprintf(os.Stderr, "UISWITCH paso=%d desde=%s toque=%v,%v switch=0x%X on=%v\n",
+				m.Pasos, desde, x, y, objeto, vista.SwitchOn)
+		}
+		despachada := false
+		if vista.SwitchTarget != 0 && vista.SwitchAccion != "" {
+			clase := m.HLE.Instancias[vista.SwitchTarget]
+			if imp := m.HLE.Metodos[clase][vista.SwitchAccion]; imp != 0 {
+				if m.iniciarEvento(imp, vista.SwitchTarget, m.direccionCadena(vista.SwitchAccion), objeto, false) {
+					m.HLE.EventosBucle++
+					despachada = true
+				}
+			}
+		}
+		m.Diag.Evento("hle", fmt.Sprintf("UISwitch 0x%X -> on=%v accionDespachada=%v", objeto, vista.SwitchOn, despachada))
+		return true
+	}
+	return false
+}
+
 // despacharToquesUIKit entrega touchesEnded de UIKit a la vista OpenGL.
 func (m *Maquina) despacharToquesUIKit() bool {
 	if m.ToquesUIKit || !m.HLE.UIActiva || m.HLE.VistaObjeto == 0 {
@@ -2589,6 +2667,9 @@ func (m *Maquina) despacharToquesUIKit() bool {
 		x, y = m.colaToqueX, m.colaToqueY
 	}
 	if m.despacharBotonUIKit(x, y, "idle") {
+		return true
+	}
+	if m.despacharSwitchUIKit(x, y, "idle") {
 		return true
 	}
 	m.ToquesUIKit = true

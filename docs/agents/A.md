@@ -774,3 +774,25 @@
     el bit 0 falla) y caso BLX-imm en `TestEmitirFueraDeSubconjunto`.
     Gate tras el fix: `ok nucleo/recompilador 1.864s` (suite completa en
     el commit).
+
+- A19-EMISOR-BLXIMM (2026-12-10; commits `e537298` emisor+tests,
+  `e3ee9e1` DISENO §8; sin push, sin enchufar, sin afirmar velocidad):
+  - BLX inmediato en el emisor sobre la misma pila de retorno que BL:
+    LR se fija tras el chequeo de desborde (SP<64, fix A18-condición
+    sigue valiendo), bit 0 de LR solo si DestinoARM (Thumb→ARM), destino
+    directo resuelto al id del dispatcher (ausente = error claro, nunca
+    salto inventado). BLX por registro sigue errorando la emisión y la
+    ventana BLX-reg+SVC de A17 sigue rechazada en la conexión.
+  - Diferenciales Node vs `EjecutarIR` (estado completo incl. LR y
+    modo): BLX-imm A32→Thumb (LR par, retorno a A32), BLX-imm Thumb→ARM
+    DestinoARM (vector de `cpu/thumb_blx_test.go`, LR impar restaurado)
+    y anidado BLX-imm→BL (la pila del dispatcher lo soporta sin
+    rediseño: sub1 Thumb hace BL a sub2 y ambos retornan). El caso
+    BLX-imm salió de `TestEmitirFueraDeSubconjunto` (ya se emite).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 2.692s` / `ok      nucleo/cpu 0.009s`.
+  - Siguiente tarea concreta: ninguna familia del emisor pendiente salvo
+    VFP-decisión (§7); el siguiente paso con sentido es el A/B de
+    velocidad en el motor con el punto de conexión, o PC-en-lista vía id
+    dinámico en el emisor si se prioriza.

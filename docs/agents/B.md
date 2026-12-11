@@ -1511,3 +1511,41 @@
     ok  	nucleo/maquina	0.710s
     ok  	nucleo/loader	0.070s
     ```
+
+- Condiciones del crítico B21 (commits `c0be584` fix, `69a862f`
+  tests —este handoff va en el siguiente):
+
+  - C1 (defecto confirmado, corregido): las filas desbordaban el
+    rect de la tabla (tabla h=100 con 3 filas de 44 ⇒ la tercera
+    pintaba texto/separador/fondo de selección a y=100–132). Ahora
+    cada fila se intersecta con `rectPx` de la tabla
+    (`clipFilas = clip ∩ rectPx`) antes de pintar fondo, texto y
+    separador. Test `TestPintarTablaRecorteRectB21`: barrido completo
+    sin ningún píxel de fila a y≥borde inferior del rect y la fila
+    visible sigue correcta.
+  - C2: scroll ancestro con offset≠0 ejecutado
+    (`TestTablaEnScrollAncestroB21`): la fila desplazada es
+    seleccionable sólo en su posición efectiva dentro del viewport
+    (fuera no, el toque llega a la vista) y su selección no pinta
+    fuera del viewport.
+  - C3: solape botón/tabla en camino directo ejecutado
+    (`TestBotonSobreTablaPrecedenciaB21`): el botón gana (su IMP) y
+    la tabla no selecciona; sin cambio de producción necesario.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPintarTablaRecorteRectB21|TestTablaEnScrollAncestroB21|TestBotonSobreTablaPrecedenciaB21' -v ./maquina/
+    === RUN   TestPintarTablaRecorteRectB21
+        tabla_b21_test.go:216: recorte-rect: D(24,69)=#FFFFFFFF fondo(100,90)=#00515AFF
+    --- PASS: TestPintarTablaRecorteRectB21 (0.00s)
+    === RUN   TestTablaEnScrollAncestroB21
+        tabla_b21_test.go:278: scroll-tabla: sel(50,90)=#F6EDE6FF fuera(50,110)=#FCD918FF
+    --- PASS: TestTablaEnScrollAncestroB21 (0.00s)
+    === RUN   TestBotonSobreTablaPrecedenciaB21
+    --- PASS: TestBotonSobreTablaPrecedenciaB21 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.004s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.594s
+    ok  	nucleo/loader	0.004s
+    ```

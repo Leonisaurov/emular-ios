@@ -916,6 +916,19 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else {
 				m.Registros.R[0] = 1
 			}
+		case "setOn:animated:", "setOn:":
+			// UISwitch (B14): r2 = on (BOOL), r3 = animated IGNORADO
+			// (declarado: el estado cambia al instante, sin temporizador
+			// ni animación en este modelo).
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.SwitchOn = m.Registros.R[2] != 0
+			m.Registros.R[0] = receptor
+		case "isOn", "on":
+			if vista, ok := m.HLE.Vistas[receptor]; ok && vista.SwitchOn {
+				m.Registros.R[0] = 1
+			} else {
+				m.Registros.R[0] = 0
+			}
 		case "setTitle:forState:":
 			// UIButton: título NSString en r2; el estado (r3) no se
 			// modela por separado (un solo título observable).

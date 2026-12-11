@@ -236,6 +236,23 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 		rectEffPt := [4]float32{v.Rect[0] + dxPt, v.Rect[1] + dyPt, v.Rect[2], v.Rect[3]}
 		rectPx := [4]float32{rectEffPt[0] * float32(esc), rectEffPt[1] * float32(esc), rectEffPt[2] * float32(esc), rectEffPt[3] * float32(esc)}
 		rellenarRect2D(destino, ancho, alto, rectPx, ColorVista2D(v.Clase, v.Objeto), clipPx)
+		if v.Clase == "UISwitch" {
+			// Switch (B14): el fondo ya pintado es el track (color
+			// derivado B5, no de UIKit); el thumb es un cuadrado del
+			// alto del rect en blanco (ColorTexto2D) a la izquierda
+			// (off) o pegado a la derecha (on), recortado como el resto.
+			lado := rectPx[2]
+			if rectPx[3] < lado {
+				lado = rectPx[3]
+			}
+			thumbX := rectPx[0]
+			if v.SwitchOn {
+				thumbX = rectPx[0] + rectPx[2] - lado
+			}
+			rellenarRect2D(destino, ancho, alto,
+				[4]float32{thumbX, rectPx[1], lado, rectPx[3]}, ColorTexto2D, clipPx)
+			continue
+		}
 		if v.Clase == "UITextField" {
 			// Campo de texto (B12): una línea siempre. Con texto real
 			// seguro se pintan puntos; vacío se pinta el placeholder

@@ -52,6 +52,9 @@ type VistaPlana struct {
 	ContentOffsetX   float32
 	ContentOffsetY   float32
 	ScrollHabilitado bool
+	// SwitchOn de UISwitch (B14): el pintor coloca el thumb a la
+	// izquierda (off) o a la derecha (on) del Rect.
+	SwitchOn bool
 	// Titulo es el título de un UIButton (`setTitle:forState:` ya
 	// resuelto; "" si nunca se fijó). Sólo presente si EsBoton.
 	Titulo string
@@ -107,6 +110,7 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 			vp.ContentOffsetX = v.ContentOffsetX
 			vp.ContentOffsetY = v.ContentOffsetY
 			vp.ScrollHabilitado = v.ScrollHabilitado
+			vp.SwitchOn = v.SwitchOn
 			vp.Padre = v.Padre
 			vp.Subvistas = append(vp.Subvistas, v.Subvistas...)
 		}

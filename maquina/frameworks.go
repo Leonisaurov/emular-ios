@@ -256,6 +256,9 @@ type VistaUI struct {
 	ContentOffsetX   float32 `json:"content_offset_x,omitempty"`
 	ContentOffsetY   float32 `json:"content_offset_y,omitempty"`
 	ScrollHabilitado bool    `json:"scroll_habilitado,omitempty"`
+	// UISwitch (B14): estado on/off (defecto NO). La animación de
+	// setOn:animated: se ignora declarada: cambia al instante.
+	SwitchOn bool `json:"switch_on,omitempty"`
 	Padre          uint32 `json:"padre,omitempty"`
 	Subvistas    []uint32 `json:"subvistas,omitempty"`
 }

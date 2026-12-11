@@ -2322,8 +2322,11 @@
   - Edición al final generalizada: la guarda de
     `insertText:`/`deleteBackward:` admite ahora `UITextView`
     (B29, byte a byte en la suite) y `UITextField`; `UILabel` sigue
-    ignorándolos. Sin cursor/selección/teclado/firstResponder
-    modelados: fuera de alcance declarado, sin editor fingido.
+    ignorándolos. El cursor VISUAL de B12 se conserva tal cual; no
+    hay modelo de cursor/selección de edición (la inserción es
+    siempre al final, como en B29) ni de
+    teclado/firstResponder: fuera de alcance declarado, sin editor
+    fingido.
   - Placeholder: YA modelado desde B12 (se pinta con texto vacío,
     sin cursor) — se conserva tal cual, declarado aquí.
   - Volcado literal:

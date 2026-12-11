@@ -684,7 +684,7 @@ eventos), la primera aparición es **SVC en el paso 27** (stub dyld) y el
 primer BLX-reg en el **paso 944**: clase global **(b) SVC antes que
 BLX-reg**; en total se ejecutan 36 SVC y 3516 BLX-reg (818063 pasos sin
 operación en el mapa de bloques, declarados). Por segmentos entre SVC
-(cada SVC cierra su segmento; tramo final abierto tras el último SVC):
+(cada SVC cierra su segmento; tramo final abierto tras el último SVC) según el mapa de bloques (818063 pasos sin op en mapa no clasificados: ni BLX-reg ni SVC):
 37 segmentos — **A=4** (BLX-reg antes que el SVC del segmento o sin SVC
 en el tramo final), **B=33** (SVC sin BLX-reg previo en el segmento),
 C=0, D=0. La clase (d) «ambos pero SVC inalcanzable» no es medible sin
@@ -695,7 +695,7 @@ para una futura guarda por trayecto (no implementada, sin afirmar
 velocidad): la guarda de conjunto completo actual, aplicada a la traza
 entera como una sola ventana con ambos presentes, la rechazaría al
 100 %; una hipotética por segmentos rechazaría solo los pasos de clase
-A —**9999386 pasos, el 99,99 %**—, casi todo el tramo final abierto sin
+A —**9999386 pasos, el 99,99 %** según el mapa de bloques (818063 pasos sin op en mapa no clasificados: ni BLX-reg ni SVC)—, casi todo el tramo final abierto sin
 SVC tras los SVC de arranque (614 pasos en B): en esta traza los SVC se
 concentran en el arranque y los BLX-reg son ubicuos después, así que
 segmentar por SVC apenas rescata ejecución frente a la guarda completa

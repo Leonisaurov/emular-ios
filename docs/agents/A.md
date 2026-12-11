@@ -1381,6 +1381,7 @@
     `A31_SEGMENTOS segmentos=37 claseA=4 claseB=33 claseC=0 claseD=0
     pasosA=9999386 pasosB=614 pasosC=0 pasosD=0 …`;
     `A31_GUARDA_LECTURA pctPasosTrayectoA=99.99% sobreTotalDeTraza …`.
+    Conteos de segmentos/clases según el mapa de bloques (818063 pasos sin op en mapa no clasificados: ni BLX-reg ni SVC); un SVC no mapeado partiría el tramo final y pasosA solo podría crecer ≤614.
     En la misma corrida, snapshots intactos:
     `A26_CONTINUACION … pasosPuro=1000000`;
     `A27_CONTINUACION … pasosMixtoWasm=1000000`.
@@ -1388,7 +1389,7 @@
     afirmar velocidad): la guarda de conjunto completo actual, aplicada
     a la traza entera como una ventana con ambos presentes, rechazaría
     el 100 %; una por segmentos rechazaría solo la clase A —9999386
-    pasos, el 99,99 %—, casi todo el tramo final abierto sin SVC tras
+    pasos, el 99,99 % según el mapa de bloques (818063 pasos sin op en mapa no clasificados: ni BLX-reg ni SVC)—, casi todo el tramo final abierto sin SVC tras
     los SVC de arranque (614 pasos en B): segmentar por SVC apenas
     rescata ejecución en esta traza si todo segmento con BLX-reg previo
     se rechaza. Cómo tratar un tramo abierto con BLX-reg y sin SVC
@@ -1396,3 +1397,13 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 3.713s` / `ok      nucleo/cpu 0.011s`.
+  - Condición editorial menor del crítico A31 (solo texto, sin tocar
+    clasificación ni números): los conteos de segmentos/clases quedan
+    cualificados en DISENO §8 y aquí como según el mapa de bloques
+    (818063 pasos sin op en mapa no clasificados: ni BLX-reg ni SVC;
+    la salida ya imprime `pasosSinOpEnMapa=818063` en
+    `A31_PRIMERA_APARICION`, referenciado en el texto —un SVC no mapeado
+    partiría el tramo final y pasosA solo podría crecer ≤614—).
+    Gate de la condición:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 3.087s` / `ok      nucleo/cpu 0.015s`.

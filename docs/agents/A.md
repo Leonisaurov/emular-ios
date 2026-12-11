@@ -1637,3 +1637,35 @@
     Gate de las condiciones:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.134s` / `ok      nucleo/cpu 0.010s`.
+
+- A37-TIEMPOS-TRAYECTO (2026-12-11; commits `517ffc5` perfil,
+  `96ee940` DISENO §8; sin push, sin enchufar, guarda A17 intacta,
+  predicado intacto, snapshots A26/A27 intactos): con el mismo
+  protocolo secuencial de A36 (mixta graba sin otra máquina en marcha;
+  pura contrasta después; mismo subconjunto de 229 fronteras) se
+  cronometra solo `correrHastaMaquina` por tramo —el cronómetro lee el
+  reloj entre segmentos y no toca la máquina medida; snapshots, hashes
+  y comparaciones quedan fuera de los tiempos—. La equivalencia sigue
+  intacta en la misma corrida (`identicas=229` con `eqTraspasoWasm=true`
+  gateando, snapshots de 1M sin tocar).
+  - Tabla literal de tiempos (totales hasta el último paso seleccionado
+    9060093, mismo conteo de pasos en ambas rutas):
+    corrida 1: mixta **897,98 ms**, pura **1018,06 ms**;
+    control A **752,89 ms**, control B **1247,81 ms**.
+    corrida 2: mixta **698,44 ms**, pura **1050,96 ms**;
+    control A **943,83 ms**, control B **973,82 ms**.
+    (Líneas `A36_TRAYECTO … tiempoMixtaFronteras=… tiempoPuraFronteras=…`
+    y `A36_CONTROL_PURO_PURO … tiempoControlA=… tiempoControlB=…` de
+    cada corrida, en los ficheros de salida del perfil.)
+  - Lectura D5 honesta: la diferencia mixta−pura (−120 ms y −353 ms)
+    es **menor que la variabilidad de la misma ruta** (dispersión
+    control A−B de 495 ms en la corrida 1; dispersión entre corridas de
+    la propia mixta, 200 ms): **sin ventaja medida** en esta escala,
+    sin extrapolar a otras trazas. Estos tiempos son solo la
+    continuación en intérprete por tramos; emisión/instanciación/
+    ejecución del tramo WASM inicial van aparte (líneas A25/A27:
+    instanciación solo-instantiate ~1–3 ms, ejecución Node ~10 µs) y
+    dominan el coste por ventana del primer tramo, como en A24/A25.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 3.386s` / `ok      nucleo/cpu 0.010s`.

@@ -2571,3 +2571,50 @@
     ok  	nucleo/maquina	0.243s
     ok  	nucleo/loader	0.003s
     ```
+
+- Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
+  loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
+  en el siguiente). Mapa de autoría (paso 1): las demos web son JSON
+  de segmentos crudos sin trampolinas dyld ni registro de clases; la
+  vía ObjC existente es Mach-O vía `cmd/genbin` (ensamblador A32
+  propio + binds), que no encaja con la ruta web (`demos.js` solo
+  carga `.json`). Eslabón que faltaba para la vía web: el registro
+  de clases en el HLE — resuelto con el campo opcional `clases` del
+  loader (retrocompatible: sin campo, `ObjCClases` queda nil) que el
+  Resolver ya sabía poblar en `HLE.Clases`; el despacho usa
+  `svc #7` directo (sin trampolinas). Generador reutilizado: el
+  mini-ensamblador de genbin en una función nueva
+  (`cmd/genbin/uikit.go`, enganchada en su `main`).
+  - Demo nueva `web/demos/uikit.json` (bundle `demo.nucleo.uikit`,
+    NO registrada en `web/demos.js`: eso lo hará V con esta
+    evidencia): su ARM crea por `_objc_msgSend` una `UIWindow`
+    clave y visible con `UILabel` «Hola UIKit», `UIButton` «Pulsa»
+    (buttonWithType: + título + marco) y `UISlider` al 25% de
+    [0,100], todo con los selectores/patrones de los tests B2x/B3x.
+  - Verificación en el motor por la misma vía de carga que la web
+    (`TestDemoUIKitB34`: loader JSON → `Ejecutar`, sin montar el HLE
+    a mano): volcado de las cuatro vistas creadas (clases, textos,
+    título y estado del slider) y thumb en su fracción.
+  - Servida desde este worktree en el puerto propio 8773
+    (`scripts/servir.py 8773`, vivo en esta sesión):
+    `curl …/demos/uikit.json` → `200 1931`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestDemoUIKitB34' -v ./maquina/
+    === RUN   TestDemoUIKitB34
+        uikit_demo_b34_test.go:30: uikit-vista: clase="UIWindow" texto="" titulo="" slider=0/0
+        uikit_demo_b34_test.go:30: uikit-vista: clase="UILabel" texto="Hola UIKit" titulo="" slider=0/0
+        uikit_demo_b34_test.go:30: uikit-vista: clase="UIButton" texto="" titulo="Pulsa" slider=0/0
+        uikit_demo_b34_test.go:30: uikit-vista: clase="UISlider" texto="" titulo="" slider=0/25
+        uikit_demo_b34_test.go:53: uikit-thumb: (90,156)=#FFFFFFFF pista(25,156)=#17D128FF
+        uikit_demo_b34_test.go:60: uikit-demo: ventana+etiqueta+boton+slider creados por la demo
+    --- PASS: TestDemoUIKitB34 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.016s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit.json
+    200 1931
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.177s
+    ok  	nucleo/loader	0.002s
+    ```

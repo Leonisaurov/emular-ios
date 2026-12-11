@@ -18897,3 +18897,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio (con fusión setDelegate de B21 ya integrada); tests `ok`.
 - Estado: HECHO. Siguiente vía: A28/B23 en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 03:22 — A28 integrada (mixto WASM verificado a 10M); A29 asignada
+- Objetivo: integrar A28 (segmento mixto extendido a la ventana completa) con su condición de snapshot de contadores.
+- Hecho: cherry-pick `a7c8fee`..`45621be` → `main` (`3558fce`..`83946cf`), incluida la condición del crítico (snapshot de `hechosPuro/hechosMixtoWasm` antes del bucle A28, para que las líneas A26/A27 reporten su ventana de 1M de verdad; re-corrida con conteos idénticos). Gate `./recompilador ./cpu` verde en destino con Node. Creada A29 (checkpoints finos cada 100k en el mixto a 10M) asignada a A.
+- Comando: `git cherry-pick a7c8fee 42c183c c6d3ed5 a2cad8f 45621be`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A29/B23 en curso; dosis larga50 del orquestador corriendo en segundo plano.

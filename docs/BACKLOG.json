@@ -1050,7 +1050,7 @@
       "prioridad": 4,
       "dependencias": ["A27-MIXTO-WASM"],
       "criterios_aceptacion": ["equivalencia completa verificada en cada checkpoint de 1M hasta 10M (o primer divergente localizado de verdad, sin lockstep inventado)", "tiempos por tramo separados sin extrapolar ni afirmar ventaja", "predicado de cobertura intacto; nada enchufado al motor"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "da19a0a",
@@ -1069,6 +1069,19 @@
       "commit_base": "da19a0a",
       "evidencia": "B22: tabla multi-sección integrada; sin presentación modal en el modelo (hueco de catálogo H2)",
       "proxima_accion": "Modelar present/dismiss modal con pintado y tests"
+    },
+    {
+      "id": "A29-CHECKPOINTS-FINOS",
+      "objetivo": "Refinar los checkpoints del mixto a 10M (A28) a grano fino (cada 100k pasos) con el mismo método de equivalencia completa, declarando el conteo de comparaciones y sin afirmar un lockstep paso-a-paso que el instrumento no ejecute; primer divergente, si lo hay, localizado por bisección de checkpoints",
+      "prioridad": 4,
+      "dependencias": ["A28-MIXTO-10M"],
+      "criterios_aceptacion": ["100 checkpoints de equivalencia completa con conteos idénticos salvo TIEMPO entre 2 corridas", "si diverge alguno: primer checkpoint divergente declarado con su paso exacto, sin lockstep inventado", "predicado de cobertura intacto; nada enchufado al motor"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "da19a0a",
+      "evidencia": "A28: equivalencia completa por millón hasta 10M (10/10 true); grano de 1M podría ocultar divergencias transitorias entre checkpoints",
+      "proxima_accion": "Checkpoints cada 100k en el mixto a 10M"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

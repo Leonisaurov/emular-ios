@@ -1174,3 +1174,34 @@
     ok  	nucleo/maquina	0.143s
     ok  	nucleo/loader	0.003s
     ```
+
+- Entrega B17 (2026-12-10, misma rama, sin push; commit `980af05`,
+  sólo tests —este handoff va en el siguiente—): sin divergencia
+  destapada; precedencia y helper ya eran correctos.
+
+  - `TestCombinadoBotonSobreSwitchScrollB17`: botón solapado sobre
+    switch, ambos dentro de un UIScrollView con offset (30,10) —el
+    toque en la zona de solape EFECTIVA despacha la acción del
+    botón (PC=0x7000) y el switch NO alterna; el toque en la zona
+    del switch fuera del botón (con scroll aplicado) SÍ lo alterna.
+    La precedencia botón>switch queda fijada ejecutada bajo scroll.
+  - `TestTransformadaScrollSinVistaUIB17`: assert directo del helper
+    —botón sin `VistaUI` ⇒ `(0,0,nil)` y despacho previo conservado
+    (PC=0x7000); objeto desconocido ⇒ `(0,0,nil)`; switch sin scroll
+    ancestro ⇒ `(0,0,nil)`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestCombinadoBotonSobreSwitchScrollB17|TestTransformadaScrollSinVistaUIB17' -v ./maquina/
+    === RUN   TestCombinadoBotonSobreSwitchScrollB17
+        combinado_b17_test.go:47: combinado: solape PC=0x7000 switchOn=false
+        combinado_b17_test.go:54: combinado: zona-switch alterna=true
+    --- PASS: TestCombinadoBotonSobreSwitchScrollB17 (0.00s)
+    === RUN   TestTransformadaScrollSinVistaUIB17
+    --- PASS: TestTransformadaScrollSinVistaUIB17 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.003s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.147s
+    ok  	nucleo/loader	0.003s
+    ```

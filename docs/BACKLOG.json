@@ -1513,6 +1513,19 @@
       "proxima_accion": "Entrada UIKit 3 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
+      "id": "V8-REGISTRO-UIKIT4",
+      "objetivo": "Registrar en el manifiesto la cuarta demo UIKit de B39 (web/demos/uikit4.json, bundle demo.nucleo.uikit4, colección+stepper+segmented) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B39-DEMO-UIKIT4", "V7-REGISTRO-UIKIT3"],
+      "criterios_aceptacion": ["entrada uikit4 («UIKit 4») con estado verificada solo a la evidencia Go (colección (1,1), stepper 42, segmentado 2 de TestDemoUIKit4B39) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "home 18/dock 4/total 24 con conteos citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "b4f7ade",
+      "evidencia": "B39 integrada en main (demo uikit4 verificada por loader+Ejecutar, sha f04f35e3…838f5 reverificado en destino, ruta 200 2727 en el 8766) sin entrada en el manifiesto; patrón V3/V6/V7 probado tres veces",
+      "proxima_accion": "Entrada UIKit 4 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
       "id": "E1-REGRESION-SEGURIDAD",
       "objetivo": "Suite de regresión y robustez independiente: fuzzing acotado de loader/Mach-O/ZIP, límites de memoria y rutas, fugas en sesiones largas (sin calificar crecimiento como fuga sin demostrarlo)",
       "prioridad": 5,

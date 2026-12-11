@@ -1,7 +1,9 @@
 package maquina
 
 import (
+	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // textoViaTextB29 resuelve el getter `text` por _objc_msgSend y
@@ -73,6 +75,11 @@ func TestTextViewEdicionB29(t *testing.T) {
 	enviarMensajeHLE(t, m, etiqueta, "insertText:", insL, 0, 0)
 	if got := m.HLE.Vistas[etiqueta].Texto; got != "Etiqueta" {
 		t.Fatalf("insertText en UILabel mutó el texto: %q", got)
+	}
+	// deleteBackward: en UILabel tampoco muta (condición 2a).
+	enviarMensajeHLE(t, m, etiqueta, "deleteBackward:", 0, 0, 0)
+	if got := m.HLE.Vistas[etiqueta].Texto; got != "Etiqueta" {
+		t.Fatalf("deleteBackward en UILabel mutó el texto: %q", got)
 	}
 }
 
@@ -162,4 +169,80 @@ func TestPintarTextViewEditadoB29(t *testing.T) {
 	if c2 >= c1 {
 		t.Fatalf("tras borrar: tinta=%d, esperado menos que los %d previos", c2, c1)
 	}
+}
+
+// TestTextViewRunasMultibyteB29 (condición 2b): borrar quita la runa
+// multibyte ENTERA (emoji de 4 B, luego «é» de 2 B), sin bytes
+// inválidos ni en el modelo ni en lo que devuelve `text`.
+func TestTextViewRunasMultibyteB29(t *testing.T) {
+	m, tvObj := crearTextViewB28(t)
+	vista := m.HLE.Vistas[tvObj]
+	ns := nsTextoB28(t, m, "Café😀", 0x9200)
+	enviarMensajeHLE(t, m, tvObj, "setText:", ns, 0, 0)
+	if vista.Texto != "Café😀" {
+		t.Fatalf("setText multibyte: modelo=%q", vista.Texto)
+	}
+
+	enviarMensajeHLE(t, m, tvObj, "deleteBackward:", 0, 0, 0)
+	if vista.Texto != "Café" {
+		t.Fatalf("borrar emoji: modelo=%q, esperado «Café» entero", vista.Texto)
+	}
+	if !utf8.ValidString(vista.Texto) {
+		t.Fatalf("borrar emoji: modelo con UTF-8 inválido %q", vista.Texto)
+	}
+	if _, got := textoViaTextB29(t, m, tvObj); got != "Café" || !utf8.ValidString(got) {
+		t.Fatalf("borrar emoji: text=%q, esperado «Café» válido", got)
+	}
+
+	enviarMensajeHLE(t, m, tvObj, "deleteBackward:", 0, 0, 0)
+	if vista.Texto != "Caf" {
+		t.Fatalf("borrar «é»: modelo=%q, esperado «Caf»", vista.Texto)
+	}
+	if _, got := textoViaTextB29(t, m, tvObj); got != "Caf" || !utf8.ValidString(got) {
+		t.Fatalf("borrar «é»: text=%q, esperado «Caf» válido", got)
+	}
+	t.Logf("textview-runas: emoji y «é» borrados enteros, UTF-8 válido")
+}
+
+// TestTextViewLargoB29 (condición 1, vía b): texto de >240 B tras
+// editar — el round-trip `text` coincide con el modelo sin tope de
+// buffer ni corte de runa (el argumento llega como cadena C porque
+// stringWithUTF8String: copia ≤64 B por su propio contrato previo).
+func TestTextViewLargoB29(t *testing.T) {
+	m, tvObj := crearTextViewB28(t)
+	vista := m.HLE.Vistas[tvObj]
+	ns := nsTextoB28(t, m, "Hola", 0x9200)
+	enviarMensajeHLE(t, m, tvObj, "setText:", ns, 0, 0)
+
+	inserto := strings.Repeat("a", 300) + "á"
+	const dirC = 0x9800
+	for i := 0; i < len(inserto); i++ {
+		m.Memoria.Escribir8(dirC+uint32(i), inserto[i])
+	}
+	m.Memoria.Escribir8(dirC+uint32(len(inserto)), 0)
+	enviarMensajeHLE(t, m, tvObj, "insertText:", dirC, 0, 0)
+
+	esperado := "Hola" + strings.Repeat("a", 300) + "á"
+	if vista.Texto != esperado {
+		t.Fatalf("insertar >240 B: modelo len=%d, esperado %d", len(vista.Texto), len(esperado))
+	}
+	ptr, got := textoViaTextB29(t, m, tvObj)
+	if got != esperado {
+		t.Fatalf("insertar >240 B: text diverge del modelo (len clave=%d, modelo=%d)", len(got), len(esperado))
+	}
+	if got2 := m.TextoHLE(ptr); got2 != esperado {
+		t.Fatalf("insertar >240 B: lector NSKE len=%d, esperado %d", len(got2), len(esperado))
+	}
+	t.Logf("textview-largo: %d B round-trip completo", len(esperado))
+
+	// Borrar la «á» final (2 B): queda el texto largo íntegro y válido.
+	enviarMensajeHLE(t, m, tvObj, "deleteBackward:", 0, 0, 0)
+	esperado2 := "Hola" + strings.Repeat("a", 300)
+	if vista.Texto != esperado2 || !utf8.ValidString(vista.Texto) {
+		t.Fatalf("borrar «á» final: modelo len=%d válido=%v", len(vista.Texto), utf8.ValidString(vista.Texto))
+	}
+	if _, got := textoViaTextB29(t, m, tvObj); got != esperado2 {
+		t.Fatalf("borrar «á» final: text len=%d, esperado %d", len(got), len(esperado2))
+	}
+	t.Logf("textview-largo: borrar «á» final deja %d B válidos", len(esperado2))
 }

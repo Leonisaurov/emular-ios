@@ -2093,3 +2093,43 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 12.694s` / `ok      nucleo/cpu 0.188s`.
+
+- A47-RESTANTES-UNION (2026-12-11; commits `e24177a` perfil,
+  `3503ef6` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): caracterización de los
+  684 restantes de A46 por grupos residuales alcanzados (un restante que
+  pisa dos grupos cuenta en ambas filas, también en pasos: la suma de
+  filas no es 684; multigrupo residual declarado) y top de restantes.
+  - Tabla literal (idéntica en las dos corridas de 10M salvo TIEMPO;
+    grupos abreviados solo en este resumen, la salida trae el texto
+    literal):
+    `A47_GRUPOS_RESTANTES restantes=684 multigrupoResidual=229
+    filas=[extender|bloques=179|pasos=335380;
+    desplazamiento|bloques=54|pasos=332612;
+    blx-reg|bloques=483|pasos=50502; tabla(43)|bloques=79|pasos=24224;
+    tabla(42)|bloques=26|pasos=8833; mul|bloques=99|pasos=1869;
+    registro|bloques=28|pasos=226]`;
+    `A47_TOP_RESTANTES sumaTop10=295788 resto=112778
+    totalPasosRestantes=408566 top=[thumb:0x60B68:115797
+    desplazamiento+extender; thumb:0x60A56:36744
+    desplazamiento+extender; thumb:0x60BDE:31815
+    desplazamiento+extender; thumb:0x60B9A:27414
+    desplazamiento+extender; thumb:0x60B14:22725
+    desplazamiento+extender; thumb:0x60BA6:22725
+    desplazamiento+extender; thumb:0x60A74:10344
+    desplazamiento+extender; thumb:0x60A50:10248
+    desplazamiento+extender; thumb:0x12FBC:9248 blx-reg;
+    thumb:0x60BCA:8728 desplazamiento+extender]`.
+    En la misma corrida: equivalencia A36 intacta (`identicas=229` con
+    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46
+    intactos y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): la
+    cola restante está dominada por pasos por el binomio
+    desplazamiento+extender en muy pocos bloques (top-10 = 72,4 % de
+    los 408566; `0x60B68` solo = 28,3 %), mientras por bloques es una
+    cola larga blx-reg (483 bloques, 50502 pasos en su fila). Nada de
+    que «arreglando X» la ruta acumulativa sea viable (medición
+    posterior y decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 11.994s` / `ok      nucleo/cpu 0.092s`.

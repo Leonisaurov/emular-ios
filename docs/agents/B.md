@@ -2061,3 +2061,36 @@
     ok  	nucleo/maquina	1.102s
     ok  	nucleo/loader	0.005s
     ```
+
+- Condición CONFIRMADA del crítico B27 (commits `181b7bf` fix,
+  `2e40537` test —este handoff va en el siguiente): la captura y el
+  moved del pan no ponían el latch `ToquesUIKit` que el camino
+  normal sí pone, así que un `DespacharEventoUI()` (idle) entre
+  moved y ended cerraba el gesto en curso y el ended real caía como
+  tap en las coordenadas desplazadas. Arreglo mínimo general:
+  captura, moved y ended consumido ponen `m.ToquesUIKit = true`
+  (el mismo latch del camino normal; el drenaje de cola lo resetea
+  por fase como en B15/B16 y el tap sin desplazamiento sigue siendo
+  tap con su precedencia intacta, fijado por `TestScrollPanTapB27`
+  en verde). Test rojo→verde `TestScrollPanIdleIntercaladoB27`:
+  began→moved (offsetY=50)→idle intercalado→ended aserta pan vivo
+  tras el idle, CERO despachos de tap (ningún PC de botón 0x7000 ni
+  de vista 0x7100 alcanzado por el ended) y offset final (0,50).
+  Antes del arreglo el test fallaba en «el idle intercalado cerró el
+  pan en curso».
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestScrollPanIdleIntercaladoB27|TestScrollPanTapB27' -v ./maquina/
+    === RUN   TestScrollPanTapB27
+        scroll_pan_b27_test.go:163: pan-tap: botón=0x7000 vacío=0x7100 offset intacto
+    --- PASS: TestScrollPanTapB27 (0.00s)
+    === RUN   TestScrollPanIdleIntercaladoB27
+        scroll_pan_b27_test.go:275: pan-idle-intercalado: sin tap, offsetY=50, PC=0x0
+    --- PASS: TestScrollPanIdleIntercaladoB27 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.004s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	1.001s
+    ok  	nucleo/loader	0.005s
+    ```

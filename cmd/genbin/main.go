@@ -224,4 +224,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B40: quinta escena web (campo seguro + textview + switch).
+	if err := escribirUIKit5Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

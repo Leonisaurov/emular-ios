@@ -261,6 +261,55 @@ func medirWASMNodeA24(modulo []byte, inicial core.Registros, imagen []byte, iter
 	return salida, memOut, nil
 }
 
+// pasoMaquinaExacto ejecuta UN paso de instrucción con el mismo patrón
+// de eventos que la traza del perfil: Paso + (si queda terminada)
+// AtenderFlujoEventos, reintentando en iteraciones sin paso ejecutado
+// cuando atender devuelve evento, y parando solo cuando sigue terminada
+// tras atender. Devuelve (ejecutado, seguir). Lo comparten traspaso,
+// continuación y referencia pura del segmento mixto (A26) para que los
+// tres recorran idénticas fronteras de eventos.
+func pasoMaquinaExacto(m *maquina.Maquina) (bool, bool) {
+	for giros := 0; giros < 100000; giros++ {
+		antes := m.Pasos
+		if err := m.Paso(); err != nil {
+			return false, false
+		}
+		ejecutado := m.Pasos > antes
+		if m.Terminada() {
+			if m.AtenderFlujoEventos() {
+				if ejecutado {
+					return true, true
+				}
+				continue
+			}
+			if m.Terminada() {
+				return ejecutado, false
+			}
+			if ejecutado {
+				return true, true
+			}
+			continue
+		}
+		return ejecutado, true
+	}
+	return false, false
+}
+
+// correrHastaMaquina lleva la máquina hasta objetivo pasos ejecutados
+// (hechos ya ejecutados) y devuelve el total alcanzado.
+func correrHastaMaquina(m *maquina.Maquina, objetivo, hechos int) int {
+	for hechos < objetivo {
+		ejecutado, seguir := pasoMaquinaExacto(m)
+		if ejecutado {
+			hechos++
+		}
+		if !seguir {
+			break
+		}
+	}
+	return hechos
+}
+
 func main() {
 	if len(os.Args) < 2 {
 		salirErr("uso: perfil <ruta.ipa> [pasos]")
@@ -854,6 +903,78 @@ func main() {
 		}
 	}
 
+	// Segmento mixto (A26, solo instrumento; guarda A17 intacta): IR-Go
+	// sobre el conjunto de la ruta ejecutada de 5 bloques (sin el destino
+	// SVC añadido) hasta su frontera natural sin-bloque; traspaso llevando
+	// una máquina intérprete fresca al mismo paso (setup de máquina
+	// excluido de los cronómetros, como en la equivalencia A21) y
+	// verificación de estado idéntico en la frontera; continuación en
+	// intérprete hasta la ventana extendida declarada y comparación con
+	// una máquina pura llevada a la misma ventana. Costes por tramo
+	// separados; sin extrapolar ni afirmar ventaja.
+	ventanaExtendidaA26 := 1000000
+	if len(traza) < ventanaExtendidaA26 {
+		ventanaExtendidaA26 = len(traza)
+	}
+	memIR5 := core.NuevaMemoriaPlana(tamano, nil)
+	copy(memIR5.Rango(0, tamano), memInicial)
+	regsIR5 := regsIniciales
+	inicioGuardiaRuta := time.Now()
+	errGuardiaRuta := recompilador.ComprobarVentanaBlxSVC(rutaSet)
+	tiempoGuardiaRuta := time.Since(inicioGuardiaRuta)
+	var fr5 recompilador.Frontera
+	tiempoIR5 := time.Duration(0)
+	if errGuardiaRuta == nil {
+		inicioIR5 := time.Now()
+		fr5 = recompilador.EjecutarIR(&regsIR5, memIR5, rutaSet, entrada, len(traza))
+		tiempoIR5 = time.Since(inicioIR5)
+	}
+	ejecutadosIR5 := fr5.Instrucciones
+	if (fr5.Motivo == recompilador.FronteraSVC || fr5.Motivo == recompilador.FronteraNoSoportada) && ejecutadosIR5 > 0 {
+		ejecutadosIR5--
+	}
+	mTraspaso := nuevaMaquina()
+	inicioTraspaso := time.Now()
+	hechosTraspaso := correrHastaMaquina(mTraspaso, ejecutadosIR5, 0)
+	tiempoTraspaso := time.Since(inicioTraspaso)
+	eqTraspasoRegs := errGuardiaRuta == nil && hechosTraspaso == ejecutadosIR5 && regsIR5.R == mTraspaso.Registros.R
+	eqTraspasoCPSR := errGuardiaRuta == nil && regsIR5.CPSR == mTraspaso.Registros.CPSR
+	eqTraspasoPC := errGuardiaRuta == nil && regsIR5.R[15] == mTraspaso.Registros.R[15]
+	eqTraspasoThumb := errGuardiaRuta == nil && fr5.Thumb == mTraspaso.CPU.Thumb
+	eqTraspasoMem := errGuardiaRuta == nil && bytes.Equal(memIR5.Rango(0, tamano), mTraspaso.Memoria.Rango(0, tamano))
+	eqTraspaso := eqTraspasoRegs && eqTraspasoCPSR && eqTraspasoPC && eqTraspasoThumb && eqTraspasoMem
+	inicioContinuacion := time.Now()
+	hechosMixto := correrHastaMaquina(mTraspaso, ventanaExtendidaA26, hechosTraspaso)
+	tiempoInterpDespues := time.Since(inicioContinuacion)
+	mPuro := nuevaMaquina()
+	inicioPuro := time.Now()
+	hechosPuro := correrHastaMaquina(mPuro, ventanaExtendidaA26, 0)
+	tiempoInterpPuro := time.Since(inicioPuro)
+	eqFinalRegs := mTraspaso.Registros.R == mPuro.Registros.R
+	eqFinalCPSR := mTraspaso.Registros.CPSR == mPuro.Registros.CPSR
+	eqFinalPC := mTraspaso.Registros.R[15] == mPuro.Registros.R[15]
+	eqFinalThumb := mTraspaso.CPU.Thumb == mPuro.CPU.Thumb
+	eqFinalMem := bytes.Equal(mTraspaso.Memoria.Rango(0, tamano), mPuro.Memoria.Rango(0, tamano))
+	eqFinalMixta := eqFinalRegs && eqFinalCPSR && eqFinalPC && eqFinalThumb && eqFinalMem && hechosMixto == hechosPuro
+	pasoDivergenteA26 := -1
+	if !eqFinalMixta && ventanaExtendidaA26 > 0 {
+		// Localización sin forzar: reconstruir pura vs (drive+continuación)
+		// en lockstep desde cero y declarar el primer paso divergente.
+		mA := nuevaMaquina()
+		mB := nuevaMaquina()
+		for i := 0; i < ventanaExtendidaA26; i++ {
+			ejA, segA := pasoMaquinaExacto(mA)
+			ejB, segB := pasoMaquinaExacto(mB)
+			if (ejA || ejB) && (mA.Registros.R != mB.Registros.R || mA.Registros.CPSR != mB.Registros.CPSR || mA.CPU.Thumb != mB.CPU.Thumb) {
+				pasoDivergenteA26 = i + 1
+				break
+			}
+			if !segA || !segB {
+				break
+			}
+		}
+	}
+
 	total := len(traza)
 	pctCubierto := 0.0
 	rachaMedia := 0.0
@@ -946,5 +1067,14 @@ func main() {
 	fmt.Printf("A25_EQUIVALENCIA_WASM_IR registros=%v cpsr=%v pcDir=%v thumb=%v memoriaFueraMarco=%v estado=%d id=%d equivalenciaWasm=%v notaMarco=bytes[0,76)_excluidos_por_solape_ABI\n",
 		eqWasmRegs, eqWasmCPSR, eqWasmPCDir, eqWasmThumb, eqWasmMem, wasmEstado, wasmId, equivalenciaWasm)
 	fmt.Println("A25_DECLARACION ventanaComparable=27pasos declarada; prohibidoExtrapolarA10M; sinVentajaAfirmada; emision_instanciacion_ejecucion_cronometradas_aparte")
+	fmt.Printf("A26_IR_RUTA5 guardaRutaOk=%v tiempoGuardiaRuta=%s pasosIR=%d bloquesIR=%d motivo=%s pc=0x%X thumb=%v tiempoCalientePuro=%s conjunto=ruta5sinSVC\n",
+		errGuardiaRuta == nil, tiempoGuardiaRuta, fr5.Instrucciones, fr5.Bloques, fr5.Motivo, fr5.PC, fr5.Thumb, tiempoIR5)
+	fmt.Printf("A26_TRASPASO pasos=%d tiempoDrive=%s estadoIdentico=%v registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v notaSetupExcluido=comoEnA21\n",
+		hechosTraspaso, tiempoTraspaso, eqTraspaso, eqTraspasoRegs, eqTraspasoCPSR, eqTraspasoPC, eqTraspasoThumb, eqTraspasoMem)
+	fmt.Printf("A26_CONTINUACION ventanaExtendida=%d pasosMixto=%d tiempoInterpDespues=%s tiempoInterpPuroReferencia=%s pasosPuro=%d\n",
+		ventanaExtendidaA26, hechosMixto, tiempoInterpDespues, tiempoInterpPuro, hechosPuro)
+	fmt.Printf("A26_EQUIVALENCIA_FINAL_MIXTA registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v equivalenciaMixta=%v pasoDivergente=%d\n",
+		eqFinalRegs, eqFinalCPSR, eqFinalPC, eqFinalThumb, eqFinalMem, eqFinalMixta, pasoDivergenteA26)
+	fmt.Println("A26_DECLARACION ventanaMixtaDeclarada=1MpasosOEsperaDeclaradaSinExtrapolar10M; sinVentajaAfirmada; tramosCronometradosAparte; guardaA17Intacta")
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

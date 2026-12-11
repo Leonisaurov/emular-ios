@@ -14,14 +14,24 @@
 //
 // Subconjunto emitido (ver EmitirWASM): datos MOV/MOVW/MOVT/ADD/SUB/CMP,
 // lógicas AND/ORR/EOR/BIC/MVN, RSB/ADC/TST, memoria simple LDR/STR,
-// pila LDM/STM/PUSH/POP sin PC en lista, dobles palabra LDRD/STRD, ramas
+// pila LDM/STM/PUSH/POP, dobles palabra LDRD/STRD, ramas
 // B/CBZ/CBNZ, BL directo y BLX inmediato con pila de retorno en globales
-// (profundidad 64) y BX LR como retorno/salida. Todo lo demás (BLX por
-// registro, SVC/fronteras, VFP, extender, tablas, coproc, PC como destino
-// en datos, desplazamientos por registro) es error explícito del emisor:
-// nunca se emite algo incorrecto en silencio. PC en lista sí se emite
-// (A20): el valor cargado se resuelve en ejecución a un id emitido o a la
-// frontera id=-2 si no existe.
+// (profundidad 64) y BX LR como retorno/salida. PC en lista se emite
+// (A20) y LDR palabra a PC también (A24) por id dinámico: el valor
+// cargado manda (bit 0 = interworking), desconocido = frontera
+// estado=1/id=-2. SVC se emite como frontera de estado (A24): para con
+// estado=1/id=-2 ANTES del SVC, sin ejecutarlo nunca en el módulo. Todo
+// lo demás (BLX por registro, VFP, extender, tablas, coproc, PC como
+// destino en datos, cargas no-palabra a PC, desplazamientos por registro
+// en memoria) es error explícito del emisor: nunca se emite algo
+// incorrecto en silencio. Política de sucesores (A24, cerrada): el
+// emisor exige que todo sucesor estático de cada bloque emitido esté en
+// el mapa recibido —si falta, la emisión de ESE bloque falla claro
+// («bloque sucesor … no descubierto»)—; el llamador aporta el conjunto
+// cerrado (p. ej. cierre acotado de sucesores en el perfil) y ningún
+// salto se inventa. Memoria lineal: 1 página por defecto
+// (EmitirWASM) o las páginas pedidas (EmitirWASMConPaginas, A24); los
+// chequeos de rango usan memory.size en ejecución.
 
 package recompilador
 
@@ -75,11 +85,25 @@ const (
 const maxBloquesEmisor = 100000
 
 // EmitirWASM traduce los bloques IR alcanzables desde entrada a un módulo
-// WebAssembly ejecutable con el ABI descrito arriba. Devuelve error ante
-// cualquier bloque u operación fuera del subconjunto emitido.
+// WebAssembly ejecutable con el ABI descrito arriba (memoria de 1
+// página). Devuelve error ante cualquier bloque u operación fuera del
+// subconjunto emitido.
 func EmitirWASM(bloques map[ClaveBloque]*Bloque, entrada ClaveBloque) ([]byte, error) {
+	return EmitirWASMConPaginas(bloques, entrada, 1)
+}
+
+// EmitirWASMConPaginas es EmitirWASM con la memoria lineal dimensionada
+// a paginas de 64 KiB (paginas debe ser >0 y <=65536; como la API de
+// descubrimiento, <=0 es error, nunca «sin límite»). El llamador que
+// ejecuta direcciones guest reales pide las páginas de su espacio
+// (A24); los chequeos de rango de los cuerpos usan memory.size, así que
+// el comportamiento de frontera precisa no cambia con el tamaño.
+func EmitirWASMConPaginas(bloques map[ClaveBloque]*Bloque, entrada ClaveBloque, paginas uint32) ([]byte, error) {
 	if bloques == nil {
 		return nil, fmt.Errorf("emisor: bloques nil")
+	}
+	if paginas == 0 || paginas > 65536 {
+		return nil, fmt.Errorf("emisor: paginas debe estar en 1..65536 (recibido %d)", paginas)
 	}
 	entrada.Dir &^= 1
 	if _, ok := bloques[entrada]; !ok {
@@ -144,7 +168,9 @@ func EmitirWASM(bloques map[ClaveBloque]*Bloque, entrada ClaveBloque) ([]byte, e
 		funcPayload = append(funcPayload, 0x00)
 	}
 	modulo = append(modulo, seccion(3, funcPayload)...)
-	modulo = append(modulo, seccion(5, []byte{0x01, 0x00, 0x01})...)
+	memPayload := append(uleb(1), 0x00) // 1 memoria, límites sin máximo
+	memPayload = append(memPayload, uleb(paginas)...)
+	modulo = append(modulo, seccion(5, memPayload)...)
 	globales := uleb(egNumGlob)
 	for i := 0; i < egNumGlob; i++ {
 		globales = append(globales, 0x7F, 0x01, 0x41, 0x00, 0x0B)
@@ -167,6 +193,15 @@ func EmitirWASM(bloques map[ClaveBloque]*Bloque, entrada ClaveBloque) ([]byte, e
 	}
 	modulo = append(modulo, seccion(10, codigos)...)
 	return modulo, nil
+}
+
+// esLdrPalabraAPC: LDR palabra (OpCPU LDR) con Rd=15, el único salto a
+// PC por carga que la IR ejecuta con interworking (A10/A24). Las cargas
+// no-palabra a PC son IROpNoSoportada en la IR (bloques.go) y siguen
+// siendo error de emisión; STR/LDRD/STRD con Rd/Ra=15 conservan su
+// guarda (A16).
+func esLdrPalabraAPC(ins InstrIR) bool {
+	return ins.Op == IROpLDR && ins.OpCPU == cpu.OperacionLDR && ins.Rd == 15
 }
 
 // validarEmision comprueba que el bloque solo contiene operaciones del
@@ -200,8 +235,16 @@ func validarEmision(blk *Bloque) error {
 			if ins.Rt >= 16 {
 				return fmt.Errorf("emisor: Rt fuera del banco en %s", blk.Clave)
 			}
+		case IROpSVC:
+			if !ultima {
+				return fmt.Errorf("emisor: SVC no terminal en %s", blk.Clave)
+			}
 		case IROpLDR, IROpSTR:
-			if ins.Rd >= 15 {
+			if esLdrPalabraAPC(ins) {
+				if !ultima {
+					return fmt.Errorf("emisor: LDR a PC no terminal en %s", blk.Clave)
+				}
+			} else if ins.Rd >= 15 {
 				return fmt.Errorf("emisor: carga/almacenamiento a PC en %s (fuera del subconjunto)", blk.Clave)
 			}
 			if (ins.OpCPU == cpu.OperacionLDRD || ins.OpCPU == cpu.OperacionSTRD) && ins.Ra >= 15 {
@@ -235,15 +278,23 @@ func validarEmision(blk *Bloque) error {
 		}
 	case TerminoRamaDirecta:
 		// La última instrucción ya se validó como rama; BL está fuera.
+	case TerminoSVC:
+		if len(blk.Instrs) == 0 {
+			return fmt.Errorf("emisor: bloque SVC vacío en %s", blk.Clave)
+		}
+		if ult := blk.Instrs[len(blk.Instrs)-1]; ult.Op != IROpSVC {
+			return fmt.Errorf("emisor: término SVC sin SVC terminal en %s", blk.Clave)
+		}
 	case TerminoIndirecto:
 		if len(blk.Instrs) == 0 {
 			return fmt.Errorf("emisor: terminador indirecto vacío en %s", blk.Clave)
 		}
 		ult := blk.Instrs[len(blk.Instrs)-1]
-		// BX LR (retorno) o LDM/POP con PC en lista (id dinámico) son los
-		// únicos indirectos emitibles; el resto es frontera fuera.
-		if ult.Op != IROpBXLR && !(ult.Op == IROpLdm && ult.RLista&(1<<15) != 0) {
-			return fmt.Errorf("emisor: terminador indirecto distinto de BX LR/LDM-PC en %s (frontera fuera del subconjunto)", blk.Clave)
+		// BX LR (retorno), LDM/POP con PC en lista y LDR palabra a PC
+		// (A24, ambos por id dinámico) son los únicos indirectos
+		// emitibles; el resto es frontera fuera.
+		if ult.Op != IROpBXLR && !(ult.Op == IROpLdm && ult.RLista&(1<<15) != 0) && !esLdrPalabraAPC(ult) {
+			return fmt.Errorf("emisor: terminador indirecto distinto de BX LR/LDM-PC/LDR-PC en %s (frontera fuera del subconjunto)", blk.Clave)
 		}
 	default:
 		return fmt.Errorf("emisor: término %v fuera del subconjunto en %s", blk.Termino, blk.Clave)
@@ -380,11 +431,48 @@ func (em *emisor) emitirInstr(codigo []byte, blk *Bloque, ins InstrIR, ultima bo
 			return append(codigo, opEnd)
 		}
 		return em.emitirPila(codigo, ins)
+	case IROpSVC:
+		// A24: frontera de estado ANTES del SVC, nunca ejecutarlo: PC
+		// global = PC de la instrucción (como parar(FronteraSVC) en la IR),
+		// estado=1, id=-2 y retorno. Con condición falsa la IR cae al
+		// sucesor (caída del bloque svc); sin sucesor, misma frontera
+		// sin-bloque de la IR (PC = inicio del bloque).
+		fronteraSVC := func(c []byte, pc uint32) []byte {
+			c = constEmisor(c, pc)
+			c = append(c, opGlobalSet, 15)
+			c = append(c, opI32Const, 0x01, opGlobalSet, egEstado)
+			c = append(c, opI32Const, 0x7E, opGlobalSet, egBloque)
+			return append(c, opReturn)
+		}
+		if ins.Cond == 0xE {
+			return fronteraSVC(codigo, ins.PC)
+		}
+		codigo = em.emitirCondicion(codigo, ins.Cond, true)
+		codigo = append(codigo, opIf, 0x40)
+		codigo = fronteraSVC(codigo, ins.PC)
+		codigo = append(codigo, opElse)
+		if len(blk.Sucesores) > 0 {
+			codigo = em.emitirSetBloque(codigo, blk.Sucesores[0])
+		} else {
+			codigo = fronteraSVC(codigo, (ins.PC+ins.Tamano)&^1)
+		}
+		return append(codigo, opEnd)
 	case IROpLDR, IROpSTR:
 		if ins.Cond != 0xE {
 			codigo = em.emitirCondicion(codigo, ins.Cond, true)
 			codigo = append(codigo, opIf, 0x40)
 			codigo = em.emitirMemoria(codigo, ins)
+			if esLdrPalabraAPC(ins) {
+				// Condición falsa: la carga no manda y el bloque es
+				// terminador indirecto sin sucesor estático; misma
+				// frontera sin-bloque que la IR (PC = PC siguiente del
+				// bloque, proximoPC), en vez de re-despachar este bloque.
+				codigo = append(codigo, opElse)
+				codigo = constEmisor(codigo, (ins.PC+ins.Tamano)&^1)
+				codigo = append(codigo, opGlobalSet, 15)
+				codigo = append(codigo, opI32Const, 0x01, opGlobalSet, egEstado)
+				codigo = append(codigo, opI32Const, 0x7E, opGlobalSet, egBloque, opReturn)
+			}
 			return append(codigo, opEnd)
 		}
 		return em.emitirMemoria(codigo, ins)
@@ -839,37 +927,45 @@ func (em *emisor) emitirPila(codigo []byte, ins InstrIR) []byte {
 		codigo = append(codigo, opGlobalGet, egTmpRes, opGlobalSet, ins.Rn)
 	}
 	if ins.Op == IROpLdm && ins.RLista&(1<<15) != 0 {
-		// Resolución dinámica valor→id: thumb = tmpB&1 -> tmpCin;
-		// dir = tmpB&^1 -> tmpB; cadena de igualdad contra cada bloque.
-		codigo = append(codigo, opGlobalGet, egTmpB, opI32Const, 0x01, opI32And, opGlobalSet, egTmpCin)
-		codigo = append(codigo, opGlobalGet, egTmpB, opI32Const)
-		codigo = append(codigo, sleb(-2)...)
-		codigo = append(codigo, opI32And, opGlobalSet, egTmpB)
-		var rec func(c []byte, i int) []byte
-		rec = func(c []byte, i int) []byte {
-			if i >= len(em.orden) {
-				c = append(c, opI32Const, 0x01, opGlobalSet, egEstado)
-				c = append(c, opI32Const, 0x7E, opGlobalSet, egBloque)
-				return append(c, opReturn)
-			}
-			clave := em.orden[i]
-			c = append(c, opGlobalGet, egTmpB)
-			c = constEmisor(c, clave.Dir)
-			c = append(c, opI32Eq, opGlobalGet, egTmpCin)
-			thumbVal := uint32(0)
-			if clave.Thumb {
-				thumbVal = 1
-			}
-			c = constEmisor(c, thumbVal)
-			c = append(c, opI32Eq, opI32And, opIf, 0x40)
-			c = em.emitirSetBloque(c, clave)
-			c = append(c, opElse)
-			c = rec(c, i+1)
-			return append(c, opEnd)
-		}
-		codigo = rec(codigo, 0)
+		codigo = em.emitirResolucionPCDinamica(codigo)
 	}
 	return codigo
+}
+
+// emitirResolucionPCDinamica resuelve el valor en egTmpB (PC cargado) al
+// id de un bloque emitido: bit 0 = Thumb, resto enmascarado = Dir; cadena
+// de igualdad contra cada clave de em.orden. Sin coincidencia deja la
+// frontera precisa (estado=1, id=-2) y retorna de la función del bloque
+// sin ejecutar nada más. Destruye egTmpB/egTmpCin. Compartida por
+// LDM-PC (A20) y LDR-palabra-a-PC (A24).
+func (em *emisor) emitirResolucionPCDinamica(codigo []byte) []byte {
+	codigo = append(codigo, opGlobalGet, egTmpB, opI32Const, 0x01, opI32And, opGlobalSet, egTmpCin)
+	codigo = append(codigo, opGlobalGet, egTmpB, opI32Const)
+	codigo = append(codigo, sleb(-2)...)
+	codigo = append(codigo, opI32And, opGlobalSet, egTmpB)
+	var rec func(c []byte, i int) []byte
+	rec = func(c []byte, i int) []byte {
+		if i >= len(em.orden) {
+			c = append(c, opI32Const, 0x01, opGlobalSet, egEstado)
+			c = append(c, opI32Const, 0x7E, opGlobalSet, egBloque)
+			return append(c, opReturn)
+		}
+		clave := em.orden[i]
+		c = append(c, opGlobalGet, egTmpB)
+		c = constEmisor(c, clave.Dir)
+		c = append(c, opI32Eq, opGlobalGet, egTmpCin)
+		thumbVal := uint32(0)
+		if clave.Thumb {
+			thumbVal = 1
+		}
+		c = constEmisor(c, thumbVal)
+		c = append(c, opI32Eq, opI32And, opIf, 0x40)
+		c = em.emitirSetBloque(c, clave)
+		c = append(c, opElse)
+		c = rec(c, i+1)
+		return append(c, opEnd)
+	}
+	return rec(codigo, 0)
 }
 
 // emitirMemoria emite un LDR/STR simple con chequeo de rango en ejecución:
@@ -998,6 +1094,19 @@ func (em *emisor) emitirMemoria(codigo []byte, ins InstrIR) []byte {
 	// Writeback posterior (salvo Rn=15), como ejecutarMemoriaIR.
 	if ins.EscribirBase && ins.Rn != 15 {
 		codigo = append(codigo, opGlobalGet, egTmpA, opGlobalGet, egTmpB, opI32Add, opGlobalSet, ins.Rn)
+	}
+	if esLdrPalabraAPC(ins) {
+		// A24: el valor cargado manda. Como ejecutarMemoriaIR, el global
+		// PC queda enmascarado (sin bit 0) y el salto resuelve por id
+		// dinámico contra los bloques emitidos; desconocido = frontera
+		// estado=1/id=-2 (dentro del helper) sin ejecutar a ciegas.
+		// egTmpB ya no se necesita tras el writeback.
+		codigo = append(codigo, opGlobalGet, 15, opGlobalSet, egTmpB)
+		codigo = append(codigo, opGlobalGet, egTmpB, opI32Const)
+		codigo = append(codigo, sleb(-2)...)
+		codigo = append(codigo, opI32And, opGlobalSet, 15)
+		codigo = em.emitirResolucionPCDinamica(codigo)
+		codigo = append(codigo, opReturn)
 	}
 	return codigo
 }

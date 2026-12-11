@@ -1029,6 +1029,10 @@ func main() {
 		cpsrVal  uint32
 		thumbVal bool
 		hashMem  [32]byte
+		// Contadores ejecutados reales en cada fase al llegar al hito
+		// (condición A29): la eq del checkpoint exige ambos == paso.
+		hechosMixto int
+		hechosPura  int
 	}
 	checkpointsA29 := []checkpointA29{}
 	var mPuraFina *maquina.Maquina
@@ -1076,6 +1080,7 @@ func main() {
 				paso: objetivo, tMixto: tM,
 				regVals: mWasm.Registros.R, cpsrVal: mWasm.Registros.CPSR,
 				thumbVal: mWasm.CPU.Thumb, hashMem: hashMemA29(mWasm),
+				hechosMixto: hechosMixtoWasm,
 			})
 			if objetivo >= ventanaExtendidaA26 {
 				break
@@ -1123,6 +1128,7 @@ func main() {
 				paso: objetivo, tMixto: tM,
 				regVals: mWasmMixto.Registros.R, cpsrVal: mWasmMixto.Registros.CPSR,
 				thumbVal: mWasmMixto.CPU.Thumb, hashMem: hashMem(mWasmMixto),
+				hechosMixto: hechosMixtoWasm,
 			})
 		}
 		objetivoFinalA28 := len(traza)
@@ -1149,9 +1155,11 @@ func main() {
 			cp.pc = cp.regVals[15] == mPuraFina.Registros.R[15]
 			cp.thumb = cp.thumbVal == mPuraFina.CPU.Thumb
 			cp.mem = cp.hashMem == hashMem(mPuraFina)
+			cp.hechosPura = hechosPuraFina
 			eraCheckpoint1M := cp.paso == ventanaExtendidaA26
+			// Condición A29: eq exige AMBOS contadores == paso.
 			cp.eq = cp.regs && cp.cpsr && cp.pc && cp.thumb && cp.mem &&
-				hechosPuraFina == cp.paso && (!eraCheckpoint1M || eqTraspasoWasm)
+				cp.hechosMixto == cp.paso && cp.hechosPura == cp.paso && (!eraCheckpoint1M || eqTraspasoWasm)
 			if !cp.eq && primerDivergenteA29 < 0 {
 				primerDivergenteA29 = cp.paso
 			}
@@ -1163,7 +1171,10 @@ func main() {
 	// cero —drive de la mixta hasta el traspaso + continuación— y
 	// estrechan el intervalo hasta el primer paso divergente; si no
 	// llega, se declara el intervalo o la no-localización).
-	pasoExactoDivergenteA29 := -1
+	// Cota superior INFERIDA por la bisección (hi nunca se prueba en
+	// probarEn, solo los mid): el paso exacto no está medido (condición
+	// A29); se imprime como -1 en pasoExactoDivergente.
+	cotaSuperiorA29 := -1
 	intervaloDivergenteA29 := "ninguno"
 	localizacionA29 := "sinDivergencia"
 	sondasBiseccionA29 := 0
@@ -1197,14 +1208,69 @@ func main() {
 					hi = mid
 				}
 			}
-			pasoExactoDivergenteA29 = hi
+			cotaSuperiorA29 = hi
 			intervaloDivergenteA29 = fmt.Sprintf("(%d,%d]", lo, hi)
-			localizacionA29 = "biseccionReCorridasAcotadas"
+			localizacionA29 = "cotaInferidaPorBiseccion_noMedidaEnExtremo"
 		} else {
+			cotaSuperiorA29 = primerDivergenteA29
 			intervaloDivergenteA29 = fmt.Sprintf("(%d,%d]", prevGood, primerDivergenteA29)
 			localizacionA29 = "noLocalizadaMasAllaDelCheckpoint(sinTraspasoVerificado)"
 		}
 	}
+
+	// Control puro-vs-puro (condición A29): MISMO protocolo
+	// segmentado-secuencial (fase A graba snapshot+hash por hito de 100k
+	// sin otra máquina en marcha; fase B contrasta) entre dos máquinas
+	// intérprete puras, sin segmento WASM. Si también diverge en el
+	// primer checkpoint, la sensibilidad al historial de instancias
+	// queda confirmada por ejecución; si equivale en los 100, la
+	// divergencia de la mixta segmentada es real de la ruta.
+	checkpointsControl := []checkpointA29{}
+	primerDivergenteControl := -1
+	{
+		mPura1 := nuevaMaquina()
+		hechosP1 := 0
+		for objetivo := 100000; objetivo <= len(traza); objetivo += 100000 {
+			inicioC := time.Now()
+			hechosP1 = correrHastaMaquina(mPura1, objetivo, hechosP1)
+			checkpointsControl = append(checkpointsControl, checkpointA29{
+				paso: objetivo, tMixto: time.Since(inicioC),
+				regVals: mPura1.Registros.R, cpsrVal: mPura1.Registros.CPSR,
+				thumbVal: mPura1.CPU.Thumb, hashMem: hashMemA29(mPura1),
+				hechosMixto: hechosP1,
+			})
+		}
+		if hechosP1 < len(traza) {
+			inicioC := time.Now()
+			hechosP1 = correrHastaMaquina(mPura1, len(traza), hechosP1)
+			checkpointsControl = append(checkpointsControl, checkpointA29{
+				paso: len(traza), tMixto: time.Since(inicioC),
+				regVals: mPura1.Registros.R, cpsrVal: mPura1.Registros.CPSR,
+				thumbVal: mPura1.CPU.Thumb, hashMem: hashMemA29(mPura1),
+				hechosMixto: hechosP1,
+			})
+		}
+		mPura2 := nuevaMaquina()
+		hechosP2 := 0
+		for i := range checkpointsControl {
+			cp := &checkpointsControl[i]
+			inicioC := time.Now()
+			hechosP2 = correrHastaMaquina(mPura2, cp.paso, hechosP2)
+			cp.tPuro = time.Since(inicioC)
+			cp.hechosPura = hechosP2
+			cp.regs = cp.regVals == mPura2.Registros.R
+			cp.cpsr = cp.cpsrVal == mPura2.Registros.CPSR
+			cp.pc = cp.regVals[15] == mPura2.Registros.R[15]
+			cp.thumb = cp.thumbVal == mPura2.CPU.Thumb
+			cp.mem = cp.hashMem == hashMemA29(mPura2)
+			cp.eq = cp.regs && cp.cpsr && cp.pc && cp.thumb && cp.mem &&
+				cp.hechosMixto == cp.paso && cp.hechosPura == cp.paso
+			if !cp.eq && primerDivergenteControl < 0 {
+				primerDivergenteControl = cp.paso
+			}
+		}
+	}
+	todosTrueControl := len(checkpointsControl) > 0 && primerDivergenteControl < 0
 
 	total := len(traza)
 	pctCubierto := 0.0
@@ -1317,10 +1383,21 @@ func main() {
 		eqFinalWasmRegs, eqFinalWasmCPSR, eqFinalWasmPC, eqFinalWasmThumb, eqFinalWasmMem, eqFinalMixtaWasm, localizacionWasm)
 	fmt.Println("A27_DECLARACION ventanaMixtaWasmDeclarada=1Mpasos_sinExtrapolar10M; sinVentajaAfirmada; instanciacionDominaCostePorVentanaMedido; emision_instanciacion_ejecucion_aparte")
 	for _, cp := range checkpointsA29 {
-		fmt.Printf("A29_CHECKPOINT paso=%d registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v equivalencia=%v tiempoMixtoTramo=%s tiempoPuroTramo=%s\n",
-			cp.paso, cp.regs, cp.cpsr, cp.pc, cp.thumb, cp.mem, cp.eq, cp.tMixto, cp.tPuro)
+		fmt.Printf("A29_CHECKPOINT paso=%d registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v equivalencia=%v hechosMixto=%d hechosPura=%d tiempoMixtoTramo=%s tiempoPuroTramo=%s\n",
+			cp.paso, cp.regs, cp.cpsr, cp.pc, cp.thumb, cp.mem, cp.eq, cp.hechosMixto, cp.hechosPura, cp.tMixto, cp.tPuro)
 	}
-	fmt.Printf("A29_FINOS checkpoints=%d comparaciones=%d todosTrue=%v primerCheckpointDivergente=%d pasoExactoDivergente=%d intervalo=%s localizacion=%s sondasBiseccion=%d nota=comparacionCada100kPorSha256DeMemoriaCompleta_sinLockstepPasoAPasoSalvoBiseccion declaracion=ventanaCompletaDeLaTraza_sinExtrapolarMasAlla_sinVentajaAfirmada\n",
-		len(checkpointsA29), len(checkpointsA29), todosTrueA29, primerDivergenteA29, pasoExactoDivergenteA29, intervaloDivergenteA29, localizacionA29, sondasBiseccionA29)
+	fmt.Printf("A29_FINOS checkpoints=%d comparaciones=%d todosTrue=%v primerCheckpointDivergente=%d pasoExactoDivergente=-1 cotaSuperiorInferida=%d intervalo=%s cotaMedidaExacta=false localizacion=%s sondasBiseccion=%d nota=comparacionCada100kPorSha256DeMemoriaCompleta_sinLockstepPasoAPasoSalvoBiseccion declaracion=ventanaCompletaDeLaTraza_sinExtrapolarMasAlla_sinVentajaAfirmada\n",
+		len(checkpointsA29), len(checkpointsA29), todosTrueA29, primerDivergenteA29, cotaSuperiorA29, intervaloDivergenteA29, localizacionA29, sondasBiseccionA29)
+	if primerDivergenteControl >= 0 {
+		for _, cp := range checkpointsControl {
+			if cp.paso == primerDivergenteControl {
+				fmt.Printf("A29_CONTROL_PRIMER_DIVERGENTE paso=%d registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v equivalencia=%v hechosMixto=%d hechosPura=%d\n",
+					cp.paso, cp.regs, cp.cpsr, cp.pc, cp.thumb, cp.mem, cp.eq, cp.hechosMixto, cp.hechosPura)
+				break
+			}
+		}
+	}
+	fmt.Printf("A29_CONTROL_PURO_PURO checkpoints=%d comparaciones=%d todosTrue=%v primerCheckpointDivergente=%d nota=mismoProtocoloSegmentadoSecuencialSinWasm\n",
+		len(checkpointsControl), len(checkpointsControl), todosTrueControl, primerDivergenteControl)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

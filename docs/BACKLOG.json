@@ -803,7 +803,7 @@
       "prioridad": 4,
       "dependencias": ["B11-UILABEL-MULTILINEA"],
       "criterios_aceptacion": ["UITextField modelado con despacho real (setText:/text/placeholder) y pintado verificado en píxeles", "secureTextEntry oculta el texto pintado (puntos) sin cambiar el valor del modelo", "sin regresión B1-B11 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/fuente2d.go"],
       "commit_base": "da19a0a",
@@ -822,6 +822,19 @@
       "commit_base": "da19a0a",
       "evidencia": "A19: BLX-imm emitido APROBAR; huecos: callee Thumb→ARM no lee LR en el diferencial, desborde BLX-imm sin test (código espejo correcto por lectura)",
       "proxima_accion": "PC-en-lista vía id dinámico + 2 tests de cobertura A19"
+    },
+    {
+      "id": "B13-UISCROLLVIEW",
+      "objetivo": "Modelo UIScrollView básico en el HLE (contentSize, contentOffset con clamp a los bordes, scrollEnabled) con pintado recortado al viewport de su jerarquía (hijos desplazados por el offset, recorte por píxel) y tests de despacho y píxeles",
+      "prioridad": 4,
+      "dependencias": ["B12-UITEXTFIELD"],
+      "criterios_aceptacion": ["despacho real setContentSize:/setContentOffset: con clamp verificado por test", "pintado: hijo parcialmente fuera del viewport se recorta por píxel y el offset desplaza (volcado literal)", "sin regresión B1-B12 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B12: UITextField integrado; UIScrollView no modelado (hueco de catálogo H2)",
+      "proxima_accion": "Modelar UIScrollView (offset/clamp) y pintar recortado al viewport"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

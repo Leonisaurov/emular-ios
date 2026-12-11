@@ -3893,6 +3893,56 @@
     ok  	nucleo/loader	0.007s
     ```
 
+- Entrega B54 (2026-12-11, misma rama, sin push; commits `ab9f7f1`
+  escena 12 generador+JSON, `0a67a79` test —este handoff va en el
+  siguiente). Duodécima escena web ejecutable
+  `web/demos/uikit12.json` (bundle `demo.nucleo.uikit12`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit12.json`, 1039 B, sha256 nuevo
+  `737b8da9…25f5b1`), generada por `cmd/genbin/uikit12.go`
+  reutilizando el mini-ensamblador y el campo `clases` (sin
+  `metodos`: el indicador no tiene IMP que registrar; escenas
+  1–11 y demás fixtures de genbin byte a byte intactos: mismos
+  sha256 tras regenerar — en la misma corrida, `git status` limpio
+  tras regenerar dos veces). Mapa: el ARM de la demo crea por
+  `_objc_msgSend` (svc #7) la ventana clave visible y un
+  `UIActivityIndicatorView` con frame (20,20,80,80), y lo arranca
+  DESDE la propia demo con `startAnimating` (selectores y semántica
+  exactos de B53; `hidesWhenStopped` intacto en su defecto true
+  declarado, sin fijarlo por mensaje) — sin eslabón simulado: el
+  estado animating lo fija el código de la demo. Test por la vía
+  real (`TestDemoUIKit12B54`: loader JSON → `Ejecutar`, sin montar
+  HLE a mano): (a) `isAnimating=true` leído por el getter tras
+  cargar (y por el contrato plano); (b) dos renders sin pasos
+  intermedios byte a byte idénticos (fase estable, derivación de
+  Pasos de B53); (c) tras avanzar +10 pasos con el arnés de B47
+  (bucle inocuo reactivando la máquina), la fase avanza un bucket
+  y el radio superior (60,25) cambia al brillo derivado esperado
+  (159→143 en el volcado: la ejecución de la propia demo deja los
+  pasos en la fase 6). Determinismo: dos regeneraciones seguidas
+  dejan el árbol limpio y el mismo sha256. Servida en el 8773
+  (sigue vivo): `curl …/demos/uikit12.json` → `200 1039`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit12B54 -v ./maquina/
+    === RUN   TestDemoUIKit12B54
+        uikit12_demo_b54_test.go:41: uikit12-vista: clase="UIActivityIndicatorView" rect=[20 20 80 80] animando=true oculta=true fase=6
+        uikit12_demo_b54_test.go:65: uikit12-indicador: isAnimating=true leído por getter tras cargar (hides=true por defecto)
+        uikit12_demo_b54_test.go:77: uikit12-fase: renders idénticos sin avanzar; radio superior=[159 159 159 255]
+        uikit12_demo_b54_test.go:95: uikit12-fase: tras +10 pasos el radio superior pasa de [159 159 159 255] a [143 143 143 255]
+    --- PASS: TestDemoUIKit12B54 (0.08s)
+    PASS
+    ok  	nucleo/maquina	0.090s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit12.json
+    200 1039
+    $ sha256sum web/demos/uikit12.json
+    737b8da9b0756369a8f4dfca0000ac0c12e9fd4e31454980ec0f08f6cd25f5b1  web/demos/uikit12.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	3.285s
+    ok  	nucleo/loader	0.080s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

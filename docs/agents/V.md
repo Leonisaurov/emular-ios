@@ -209,3 +209,48 @@ Verificación V2 (literal, 8772 de este worktree): `demos/frameworks.json`
 `bin/demo_dyld.bin` → `200 636`; `scripts/c2-webgl.html` → `404` (la
 página C2 no se sirve desde la vista). `node --check web/demos.js` limpio.
 El `cdp-check` sigue pendiente del orquestador (9222 reservado a D17).
+
+## V3 — Registro de la demo UIKit de B34 en el manifiesto (2026-12-11)
+
+Alineación previa: `git diff main...HEAD --stat -- web/` mostró solo mi
+cambio V2 en `web/demos.js` (4+/2−) y `git diff HEAD main -- web/demos.js`
+vacío (mi contenido ya vive en `main`); B34 llegó a `main` con
+`web/demos/uikit.json` nuevo y `web/sonda.wasm` recompilado. Rama alineada
+con `git reset --hard main` (HEAD `e5d936b`).
+
+Registrado en `web/demos.js` (commit `44ce9ca`, diff acotado a la entrada
+nueva; las 20 entradas previas intactas): `id: "uikit"`, nombre visible
+«UIKit», `bundle: "demo.nucleo.uikit"`, `archivo: "demos/uikit.json"`,
+`tipo: "demo"`, icono del sistema existente (`app__icon--galeria` + SVG
+32×32 propio en el mismo estilo), `categoria: "Sistema"`,
+`arquitectura: "ARMv7"`, `descripcion: "ventana, etiqueta, botón y slider
+UIKit"`, `mejora: true`, `enLauncher: true` con `ordenLauncher: 15`, sin
+dock.
+
+Evidencia del estado `verificada` (solo motor Go, tal como pide el
+encargo): `TestDemoUIKitB34` carga el JSON por el loader y ejecuta por la
+misma vía que la web; volcado en `docs/agents/B.md:2604-2617`:
+`UIWindow`, `UILabel` «Hola UIKit», `UIButton` «Pulsa», `UISlider` 0/25.
+La ruta se sirve HTTP 200 (1931 B): medido por B34 en su 8773
+(B.md:2615-2616) y por mí en el 8772 de este worktree. `estadoDetalle`
+dice exactamente eso y añade que la interacción en el navegador queda
+pendiente del cdp-check conjunto del orquestador tras D17: no se afirma
+click-through todavía.
+
+Conteos de botones generados (mismo cálculo que `generarLauncher()`,
+evaluando el manifiesto con un shim de `window` en node): antes
+home 14 / dock 4 / total 20; después home 15 / dock 4 / total 21. El
+dock conserva sus 4 verificados (HUD/Bloc/Tono/Terminal): por eso UIKit
+va solo al home.
+
+Pendiente declarado (fuera del alcance V3, punto 3: cableado intacto):
+la entrada ya es cargable vía `NucleoDemos.cargar("uikit")`, pero el
+mapeo nombre→demo del launcher (`DEMOS_POR_APP` en `web/arranque.js` y la
+opción en el selector DEMO de `web/index.html`) no incluye «UIKit» en
+`main`: el botón aparecerá generado en el home, y su click-through en
+navegador se verificará con el cdp-check conjunto del orquestador al
+integrar (tras D17). No se ha tocado ese cableado en esta tarea.
+
+Verificación V3 (literal): `node --check web/demos.js` limpio;
+`curl …/demos/uikit.json` → `200 1931`; `curl …/demos.js` → `200 18155`
+(8772 de este worktree, vivo; no hizo falta relanzarlo).

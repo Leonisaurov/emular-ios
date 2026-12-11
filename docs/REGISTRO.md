@@ -19190,3 +19190,12 @@
 - Comando: `git cherry-pick 5ea75f2 e91e452`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit4-click-probe.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 211 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A38-crítica/B41-crítica/V9 en curso (registrar uikit5, aún sin ficha).
+
+### 2026-12-11 05:55 — B41 integrada (sexta escena UIKit); B42 asignada
+- Objetivo: integrar B41 (demo uikit6 tab bar) con su condición de integrador (regeneración determinista en destino).
+- Hecho: cherry-pick `d392c32`..`d325f72` → `main` (`a84c76b`..`319d718` en la línea integrada): escena con UITabBar de tres items («Medio» con badge «5») y selección en «Fin» fijada por mensaje desde la propia demo (selectores B20 exactos), verificada por la vía real de carga (modelo y píxeles con badge/selección). Condición del crítico cumplida en destino: `go run ./cmd/genbin` regenera las seis escenas sin tocar el árbol (status limpio) y los seis sha256 coinciden con los verificados en cada entrega (uikit6 `91e1b588…d4ba`). Gate `./maquina ./loader` verde en destino; el 8766 sirve la ruta nueva. Creada B42 (UIPanGestureRecognizer mínimo) asignada a B.
+- Comando: `git cherry-pick d392c32 a153860 d325f72`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` + `sha256sum web/demos/uikit{,2,3,4,5,6}.json`.
+- Salida: cherry-pick limpio; tests `ok`; regeneración sin cambios en el árbol; seis sha idénticos a sus entregas.
+- Estado: HECHO. Siguiente vía: A38-crítica/B42/V9 en curso.

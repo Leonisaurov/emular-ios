@@ -1544,7 +1544,7 @@
       "prioridad": 4,
       "dependencias": ["B40-DEMO-UIKIT5"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera items/badge/selección del tab bar creados por la demo, con píxeles (título seleccionado distinguible, badge visible)", "generador determinista sin regresión en escenas B34/B37/B38/B39/B40 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B40 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "0c7140b",
@@ -1563,6 +1563,19 @@
       "commit_base": "01f695a",
       "evidencia": "B40 integrada en main (demo uikit5 verificada por loader+Ejecutar, sha 5086cd59…2239 reverificado en destino, ruta 200 1891 en el 8766) sin entrada en el manifiesto; patrón V3/V6/V7/V8 probado cuatro veces",
       "proxima_accion": "Entrada UIKit 5 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "B42-PANGESTURE",
+      "objetivo": "Modelo UIPanGestureRecognizer mínimo: recognizer adjunto a una vista por addGestureRecognizer:, estados began/changed/ended sobre la secuencia began/moved/ended del puntero con translation acumulada (setTranslation: a cero declarado), y dispatch al target/acción solo con IMP registrado; sin gesto no despacha y el toque normal de la vista conserva su precedencia",
+      "prioridad": 4,
+      "dependencias": ["B41-DEMO-UIKIT6"],
+      "criterios_aceptacion": ["secuencia began→moved→moved→ended despacha began/changed/changed/ended con translation en cada evento asertada desde lo capturado (dispatch discriminante)", "cancelación/fuera de la vista y ended suelto sin began no despachan (declarado y fijado); sin IMP el gesto se rastrea sin crash", "precedencia con controles subyacentes declarada y fijada; sin regresión B1-B41"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "a1b5838",
+      "evidencia": "B41 integrada (demo uikit6 tab bar verificada en destino con sha regenerado); los gesture recognizers no están modelados (el pan de scroll B27 es interno del UIScrollView, no un recognizer general)",
+      "proxima_accion": "PanGestureRecognizer mínimo: estados y translation por evento con target/action"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

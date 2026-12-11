@@ -934,17 +934,17 @@ func main() {
 		ejecutadosAntesFrontera, total-ejecutadosAntesFrontera)
 	fmt.Printf("EQUIVALENCIA_EN_FRONTERA ventanaHastaPasos=%d registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v\n",
 		ejecutadosAntesFrontera, eqRegs, eqCPSR, eqPC, eqThumb, eqMem)
-	// Tabla A24 en la ventana comparable (sin extrapolar a los 10M ni
+	// Tabla A25 en la ventana comparable (sin extrapolar a los 10M ni
 	// afirmar ventaja): IR-Go con guarda y frío aparte frente a WASM
 	// emitido sobre el cierre acotado (emisión mediana de N,
 	// instanciación Node con cronómetro propio y ejecución Node con el
 	// suyo, nunca mezclados; carga de imagen/marco fuera de ambos).
-	fmt.Printf("A24_IR_GO ventanaPasos=%d bloquesIR=%d tiempoCalientePuro=%s tiempoGuardia=%s tiempoFrioDescubrimiento=%s tiempoDescDinamico=%s equivalenciaConInterprete=%v\n",
+	fmt.Printf("A25_IR_GO ventanaPasos=%d bloquesIR=%d tiempoCalientePuro=%s tiempoGuardia=%s tiempoFrioDescubrimiento=%s tiempoDescDinamico=%s equivalenciaConInterprete=%v\n",
 		ejecutadosAntesFrontera, bloquesTotalIR, tiempoHot, tiempoGuardia, tiempoDesc, tiempoDescDinamico, eqRegs && eqCPSR && eqPC && eqThumb && eqMem)
-	fmt.Printf("A24_WASM_EMITIDO bloquesRuta=%d clavesRuta=[%s] bloquesCierre=%d clavesCierre=[%s] cierreExcedido=%v paginas=%d intentosEmision=%d exitosEmision=%d tamModulo=%d tiempoEmisionMediana=%s tiempoInstanciacionMedianaNode=%s tiempoEjecucionMedianaNode=%s errorEmision=%q incompatiblesCierre=%s destinoAnadido=%s instanciacionNode=%s ejecucionNode=%s\n",
+	fmt.Printf("A25_WASM_EMITIDO bloquesRuta=%d clavesRuta=[%s] bloquesCierre=%d clavesCierre=[%s] cierreExcedido=%v paginas=%d intentosEmision=%d exitosEmision=%d tamModulo=%d tiempoEmisionMediana=%s tiempoInstanciacionMedianaNode=%s tiempoEjecucionMedianaNode=%s errorEmision=%q incompatiblesCierre=%s destinoAnadido=%s instanciacionNode=%s ejecucionNode=%s\n",
 		len(rutaClaves), strings.Join(partesRuta, ","), len(cierreClaves), strings.Join(partesCierre, ","), cierreExcedido, paginasWasm, intentosHechos, exitosEmision, tamModulo, medianaEmision, medianaInstanciacion, medianaEjecucion, errEmisionStr, incompatDetalle, detalleBloques, instanciacionStr, ejecucionWasmStr)
-	fmt.Printf("A24_EQUIVALENCIA_WASM_IR registros=%v cpsr=%v pcDir=%v thumb=%v memoriaFueraMarco=%v estado=%d id=%d equivalenciaWasm=%v notaMarco=bytes[0,76)_excluidos_por_solape_ABI\n",
+	fmt.Printf("A25_EQUIVALENCIA_WASM_IR registros=%v cpsr=%v pcDir=%v thumb=%v memoriaFueraMarco=%v estado=%d id=%d equivalenciaWasm=%v notaMarco=bytes[0,76)_excluidos_por_solape_ABI\n",
 		eqWasmRegs, eqWasmCPSR, eqWasmPCDir, eqWasmThumb, eqWasmMem, wasmEstado, wasmId, equivalenciaWasm)
-	fmt.Println("A24_DECLARACION ventanaComparable=27pasos declarada; prohibidoExtrapolarA10M; sinVentajaAfirmada; emision_instanciacion_ejecucion_cronometradas_aparte")
+	fmt.Println("A25_DECLARACION ventanaComparable=27pasos declarada; prohibidoExtrapolarA10M; sinVentajaAfirmada; emision_instanciacion_ejecucion_cronometradas_aparte")
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

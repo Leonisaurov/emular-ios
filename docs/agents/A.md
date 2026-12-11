@@ -1693,3 +1693,43 @@
     Gate de la condición:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.072s` / `ok      nucleo/cpu 0.011s`.
+
+- A38-COSTE-EMISION-VENTANA (2026-12-11; commits `f49bcf2` perfil,
+  `ed4a7aa` DISENO §8; sin push, sin enchufar, guarda A17 intacta,
+  predicado intacto, snapshots A26/A27 intactos): sobre las mismas 229
+  fronteras seleccionadas de A36 se mide por ventana (tramo entre
+  frontera anterior y la siguiente; la primera desde el inicio) los
+  bloques compilables nuevos que la ruta mixta necesita por primera vez
+  (caché de bloques ejecutados; reutilizados = ya en caché) y se
+  cronometran emisión (módulo acumulativo caché∪nuevos∪cierre de
+  sucesores, multipágina) e instanciación en Node por separado (reloj
+  solo entre fases; sin nuevos no hay emisión ni instanciación). La
+  equivalencia de A36 sigue intacta en la misma corrida (229/229 con
+  `eqTraspasoWasm=true` gateando; los módulos por ventana no se
+  ejecutan para la ruta medida).
+  - Tabla literal (idéntica en conteos en las dos corridas de 10M salvo
+    TIEMPO):
+    `A38_VENTANAS ventanas=229 bloquesNuevosTotales=1321
+    ventanasCon0Nuevos=58 ventanasErrorEmision=134
+    tiempoEmisionTotal=12.616307ms tiempoInstanciacionTotal=76.158858ms
+    medianaEmisionVentana=34.632µs medianaInstanciacionVentana=1.450535ms …`
+    (corrida 2: emisión 13,01 ms, instanciación 64,66 ms, medianas
+    33,07 µs / 1,389 ms; mismos conteos 1321 / 58 / 134).
+    En la misma corrida, snapshots intactos:
+    `A26_CONTINUACION … pasosPuro=1000000`;
+    `A27_CONTINUACION … pasosMixtoWasm=1000000`.
+  - Lectura D5 acotada (sin afirmar ventaja de ninguna ruta): en este
+    modelo acumulativo, emisión+instanciación suman 88,8 / 77,7 ms
+    frente a 296,5 / 303,5 ms de ejecución por tramos de la mixta en la
+    misma corrida (**26–30 %**): es el coste fijo por ventana medido en
+    esta traza, que se suma a la continuación medida en A37 —cuya
+    lectura «sin ventaja medida» se hereda tal cual (diferencias menores
+    que la dispersión entre corridas/montajes no se venden como
+    ventaja)—. Las 134 ventanas con error de emisión son el modelo
+    acumulativo rompiéndose al incorporar su primer bloque no emisible
+    del cierre (a partir de ahí toda emisión acumulativa falla en
+    validación e instanciación solo se midió en las previas con éxito),
+    declarado en la salida, no ocultado.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.046s` / `ok      nucleo/cpu 0.014s`.

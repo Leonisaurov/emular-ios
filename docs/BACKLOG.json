@@ -1149,6 +1149,32 @@
       "proxima_accion": "Modelar UITextView multilínea con pintado heredado de B11"
     },
     {
+      "id": "A31-TRAYECTOS-BLX-SVC",
+      "objetivo": "Estadística de trayectos en la traza de 10M: cuántas ventanas de ejecución contienen BLX-reg antes que SVC (orden de primera aparición en el trayecto), para dimensionar una futura guarda por trayecto ejecutado frente al rechazo por conjunto completo de A17; solo instrumento de perfil, sin tocar la guarda de conexión",
+      "prioridad": 4,
+      "dependencias": ["A30-LOCKSTEP-DIVERGENCIA"],
+      "criterios_aceptacion": ["conteos literales por trayecto (BLX-reg antes/SVC antes/sin ambos) deterministas entre 2 corridas", "lectura honesta de qué fracción de la traza quedaría rechazada por conjunto vs por trayecto, sin afirmar velocidad", "guarda A17 y predicado intactos"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "da19a0a",
+      "evidencia": "A30: el lockstep entrelazado no reproduce la divergencia segmentada (causa fina incierta); la ventana comparable se corta por la guarda de conjunto completo",
+      "proxima_accion": "Medir trayectos BLX-reg/SVC en la traza de 10M"
+    },
+    {
+      "id": "A30-LOCKSTEP-DIVERGENCIA",
+      "objetivo": "Localizar el primer paso divergente de la ruta mixta segmentada ejecutando un lockstep real paso a paso sobre el intervalo (99999,100000] frente a la ruta pura, o declarar la cota probada en ambos extremos en sus protocolos sin afirmar paso exacto no medido",
+      "prioridad": 4,
+      "dependencias": ["A29-CHECKPOINTS-FINOS"],
+      "criterios_aceptacion": ["lockstep real ejecutado sobre el intervalo (99999,100000] con primer paso divergente medido o cota probada en ambos extremos", "si no reproduce: declaración honesta de dependencia del protocolo sin afirmar causa no aislada", "snapshots A26/A27 y predicado intactos"],
+      "estado": "INTEGRADA",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "da19a0a",
+      "evidencia": "A29: divergencia fina real de la mixta segmentada (control puro-vs-puro 100/100); A30-fix: lockstep entrelazado no reproduce, causa fina incierta (historia/época no aisladas)",
+      "proxima_accion": "Ver A31 (estadística de trayectos BLX/SVC)"
+    },
+    {
       "id": "E1-REGRESION-SEGURIDAD",
       "objetivo": "Suite de regresión y robustez independiente: fuzzing acotado de loader/Mach-O/ZIP, límites de memoria y rutas, fugas en sesiones largas (sin calificar crecimiento como fuga sin demostrarlo)",
       "prioridad": 5,

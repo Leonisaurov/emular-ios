@@ -18922,6 +18922,14 @@
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A29/B25 en curso; dosis larga50 del orquestador corriendo en segundo plano.
 
+### 2026-12-11 03:52 — A30 integrada (lockstep ejecutado; causa fina incierta declarada)
+- Objetivo: integrar A30 (lockstep real sobre la cota divergente) con sus precisiones editoriales.
+- Hecho: cherry-pick `0914a74`..`8caff58` → `main` (`ef66f53`..`ba4b469`): el lockstep entrelazado drive-historia vs directa NO reproduce la divergencia segmentada (siguen idénticas tras el paso 100000, ambos extremos probados en sus protocolos), así que la divergencia depende del protocolo de comparación y la causa mecánica fina queda «incierto» (historial/época de la instancia mixta no aislados del entrelazado; los globales citados están tras flags off por defecto). Corregidas en la integración las dos frases del handoff/DISENO que atribuían la causa a globales compartidos y la del lockstep como diagnóstico de la mixta. Nota: el bloque A30 no estaba en BACKLOG.json (solo referenciado por A31); insertado ahora ya como INTEGRADA con su evidencia.
+- Comando: `git cherry-pick 0914a74 75b7595 9ef07bc 8caff58`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A31/B28 en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
 ### 2026-12-11 03:40 — B25 integrada (UICollectionView mínima); B26 asignada
 - Objetivo: integrar B25 (colección mínima) tras sus condiciones de selector item y bordes.
 - Hecho: cherry-pick `28ee90c`..`0322913` → `main` (`8aaa3c6`..`32ce15b`) resolviendo en la integración el `setDelegate:` duplicado (fusionado en el case único de main con la rama UICollectionView→ColeccionDelegado, sin duplicar campos ya presentes). Gate `./maquina ./loader` verde en destino y WASM reconstruido; el web-check de cierre sigue diferido hasta que termine la dosis larga50 en curso. Creada B26 (colección por secciones) asignada a B.

@@ -297,19 +297,24 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			// Seleccionada: fondo derivado ColorVista2D("UITableView#sel")
 			// (declarado, no de UIKit); separador de 1px*escala en blanco
 			// (ColorTexto2D) en el borde inferior de cada fila.
+			// C1: cada fila se intersecta con rectPx de la tabla antes de
+			// pintar (fondo, texto y separador): las filas más allá del
+			// alto de la tabla no desbordan su rect aunque quepan en el
+			// clip del ancestro/buffer.
+			clipFilas := interseccionRectPx(clipPx, rectPx)
 			for _, f := range v.Filas {
 				rectFilaPt := [4]float32{f.Rect[0] + dxPt, f.Rect[1] + dyPt, f.Rect[2], f.Rect[3]}
 				rectFilaPx := [4]float32{rectFilaPt[0] * float32(esc), rectFilaPt[1] * float32(esc),
 					rectFilaPt[2] * float32(esc), rectFilaPt[3] * float32(esc)}
 				if f.Seleccionada {
 					rellenarRect2D(destino, ancho, alto, rectFilaPx,
-						ColorVista2D("UITableView#sel", v.Objeto), clipPx)
+						ColorVista2D("UITableView#sel", v.Objeto), clipFilas)
 				}
 				if f.Titulo != "" {
-					pintarTexto2D(destino, ancho, alto, rectFilaPt, f.Titulo, false, esc, clipPx, 1)
+					pintarTexto2D(destino, ancho, alto, rectFilaPt, f.Titulo, false, esc, clipFilas, 1)
 				}
 				sep := [4]float32{rectFilaPx[0], rectFilaPx[1] + rectFilaPx[3] - float32(esc), rectFilaPx[2], float32(esc)}
-				rellenarRect2D(destino, ancho, alto, sep, ColorTexto2D, clipPx)
+				rellenarRect2D(destino, ancho, alto, sep, ColorTexto2D, clipFilas)
 			}
 			continue
 		}

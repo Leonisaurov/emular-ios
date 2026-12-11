@@ -105,6 +105,20 @@ func TestTablaSeccionesDispatchB22(t *testing.T) {
 	if m.Registros.R[15] != 0x7200 {
 		t.Fatalf("delegate no despachado: PC=0x%X, esperado 0x7200", m.Registros.R[15])
 	}
+	// El IndexPath REAL que recibió el IMP del delegate va en R3 (antes
+	// de llamar a ningún getter): sección/fila desde ese mismo objeto.
+	ipR3 := m.Registros.R[3]
+	if ipR3 == 0 {
+		t.Fatal("R3 del delegate es nil tras el toque")
+	}
+	enviarMensajeHLE(t, m, ipR3, "section", 0, 0, 0)
+	if m.Registros.R[0] != 2 {
+		t.Fatalf("section del R3 del delegate = %d, esperado 2", m.Registros.R[0])
+	}
+	enviarMensajeHLE(t, m, ipR3, "row", 0, 0, 0)
+	if m.Registros.R[0] != 0 {
+		t.Fatalf("row del R3 del delegate = %d, esperado 0", m.Registros.R[0])
+	}
 	enviarMensajeHLE(t, m, tablaObj, "indexPathForSelectedRow", 0, 0, 0)
 	ip := m.Registros.R[0]
 	if ip == 0 {
@@ -184,5 +198,104 @@ func TestPintarTablaSeccionesB22(t *testing.T) {
 	// Separador bajo la cabecera 0 (y=37).
 	if got := s.Pixel(100, 37); got != ColorTexto2D {
 		t.Fatalf("separador de cabecera (100,37) = %v, esperado blanco", got)
+	}
+}
+
+// TestPintarCabeceraFueraDeRectB22 (condición 2): con scroll ancestro
+// desplazando la tabla, la cabecera parcialmente fuera del rect de la
+// tabla/viewport no pinta ni un píxel fuera de rect∩clip∩buffer.
+func TestPintarCabeceraFueraDeRectB22(t *testing.T) {
+	const winObj, scrObj, tablaObj = 0x4014, 0x4300, 0x4200
+	j := JerarquiaVistas{
+		Pantalla:       [4]float32{0, 0, 200, 200},
+		Ventana:        winObj,
+		VentanaVisible: true,
+		Vistas: []VistaPlana{
+			{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 200, 200}, Nivel: 0, Subvistas: []uint32{scrObj}},
+			{Objeto: scrObj, Clase: "UIScrollView", Rect: [4]float32{20, 20, 100, 100}, Padre: winObj, Nivel: 1,
+				ContentAncho: 400, ContentAlto: 400, ContentOffsetX: 0, ContentOffsetY: 30, ScrollHabilitado: true,
+				Subvistas: []uint32{tablaObj}},
+			{Objeto: tablaObj, Clase: "UITableView", Rect: [4]float32{20, 20, 200, 180}, Padre: scrObj, Nivel: 2, Filas: []FilaPlana{
+				{Rect: [4]float32{20, 20, 200, 28}, Titulo: "Frutas", EsCabecera: true, Seccion: 0},
+				{Rect: [4]float32{20, 48, 200, 44}, Titulo: "Uno", Seccion: 0},
+				{Rect: [4]float32{20, 92, 200, 44}, Titulo: "Dos", Seccion: 0, Seleccionada: true},
+			}},
+		},
+	}
+	s := &Superficie2D{Pixeles: make([]byte, 200*200*4), Ancho: 200, Alto: 200}
+	PintarJerarquiaEn(s.Pixeles, 200, 200, j)
+	// La cabecera efectiva queda en y=-10..18: sobre el viewport (y>=20)
+	// sólo asoman fila/separador ya recortados; barrido sin tinta de
+	// cabecera fuera del viewport ni del rect de la tabla efectivo.
+	colorHdr := ColorVista2D("UITableView#hdr", tablaObj)
+	colorSel := ColorVista2D("UITableView#sel", tablaObj)
+	for y := 0; y < 200; y++ {
+		for x := 0; x < 200; x++ {
+			p := s.Pixel(x, y)
+			if x < 20 || x >= 220 || y < 20 || y >= 120 {
+				if p == colorHdr || p == colorSel || p == ColorTexto2D {
+					t.Fatalf("píxel de tabla fuera de rect∩viewport en (%d,%d)=%s", x, y, hex102(p))
+				}
+			}
+		}
+	}
+	// Y la fila 0 sí se ve dentro: su 'U' en (24,33) con tinta.
+	if got := s.Pixel(24, 33); got != ColorTexto2D {
+		t.Fatalf("U de Uno recortada dentro del viewport (24,33) = %v, esperado texto", got)
+	}
+	t.Logf("cabecera-fuera: U(24,33)=%s hdrbg-fuera=%s", hex102(s.Pixel(24, 33)), hex102(s.Pixel(30, 25)))
+}
+
+// TestTablaCabecerasAntesDeSeccionesB22 (condición 3, vía a):
+// setSectionHeaders: antes que setSections: se guarda pendiente y se
+// aplica al llegar las secciones (sin silencio).
+func TestTablaCabecerasAntesDeSeccionesB22(t *testing.T) {
+	m, tablaObj := crearTablaSeccionesB22(t)
+	// Reordenar: cabeceras nuevas primero, secciones después.
+	const dirPila = 0x9400
+	nsDe := func(texto string, dir uint32) uint32 {
+		for i := 0; i < len(texto); i++ {
+			m.Memoria.Escribir8(dir+uint32(i), texto[i])
+		}
+		m.Memoria.Escribir8(dir+uint32(len(texto)), 0)
+		enviarMensajeHLE(t, m, 0x6003, "stringWithUTF8String:", dir, 0, 0)
+		return m.Registros.R[0]
+	}
+	arrayDe := func(objs []uint32) uint32 {
+		var r2, r3 uint32
+		if len(objs) > 0 {
+			r2 = objs[0]
+		}
+		if len(objs) > 1 {
+			r3 = objs[1]
+		}
+		for i, o := range objs {
+			if i < 2 {
+				continue
+			}
+			m.Memoria.Escribir32(dirPila+uint32((i-2)*4), o)
+		}
+		m.Memoria.Escribir32(dirPila+uint32(max(0, len(objs)-2)*4), 0)
+		enviarMensajeHLE(t, m, 0x6002, "arrayWithObjects:", r2, r3, dirPila)
+		return m.Registros.R[0]
+	}
+	// Limpiar secciones actuales para probar el orden inverso puro.
+	vista := m.HLE.Vistas[tablaObj]
+	vista.TablaSecciones = nil
+	vista.TablaMulti = false
+	headers := arrayDe([]uint32{nsDe("Alpha", 0x9200), nsDe("Beta", 0x9300)})
+	enviarMensajeHLE(t, m, tablaObj, "setSectionHeaders:", headers, 0, 0)
+	if len(vista.TablaCabecerasPend) != 2 {
+		t.Fatalf("cabeceras pendientes = %v, esperado [Alpha Beta]", vista.TablaCabecerasPend)
+	}
+	sec0 := arrayDe([]uint32{nsDe("Uno", 0x9200)})
+	sec1 := arrayDe([]uint32{nsDe("Dos", 0x9300)})
+	outer := arrayDe([]uint32{sec0, sec1})
+	enviarMensajeHLE(t, m, tablaObj, "setSections:", outer, 0, 0)
+	if len(vista.TablaSecciones) != 2 || vista.TablaSecciones[0].Titulo != "Alpha" || vista.TablaSecciones[1].Titulo != "Beta" {
+		t.Fatalf("cabeceras pendientes no aplicadas al llegar setSections:: %+v", vista.TablaSecciones)
+	}
+	if len(vista.TablaCabecerasPend) != 0 {
+		t.Fatalf("pendientes no consumidas: %v", vista.TablaCabecerasPend)
 	}
 }

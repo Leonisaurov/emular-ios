@@ -2980,6 +2980,63 @@
     ok  	nucleo/loader	0.002s
     ```
 
+- Entrega B42 (2026-12-11, misma rama, sin push; commits `9c1dbba`
+  recognizer, `f79ac73` tests —este handoff va en el siguiente):
+
+  - `UIPanGestureRecognizer` mínimo y general (no el pan interno
+    del scroll de B27): creación por despacho real con
+    `initWithTarget:action:` (target/acción como los controles;
+    `addTarget:action:` también se admite y reasigna) y adjunción
+    con `addGestureRecognizer:` sobre la vista objetivo (el
+    recognizer recuerda su vista). SEGUNDA ADJUNCIÓN declarada:
+    ignorada con Diag (a la misma u otra vista); el recognizer
+    conserva su primera vista.
+  - Máquina de estados sobre began/moved/ended/cancelled:
+    `began` dentro de la vista adjunta despacha el estado began
+    UNA vez; cada `moved` despacha changed; el `ended` despacha
+    ended una vez y el recognizer vuelve a possible (la
+    translation del último dispatch queda retenida y legible).
+    `translationInView:`/`translation` devuelven el SNAPSHOT
+    fijado en el momento de cada dispatch (antes del salto al
+    callback, legible desde él), con la convención del pan de B27
+    (desplazamiento acumulado en pantalla desde el began);
+    `setTranslation:inView:` reinicia el origen para que la
+    translation actual pase a ser la fijada. Getter `state`
+    (possible=0, began=1, changed=2, ended=3). Sin IMP el
+    recognizer rastrea estados/translation sin crash.
+  - Bordes declarados y fijados: ended suelto sin began no
+    despacha; began fuera de la vista adjunta no captura;
+    cancelled vuelve a possible sin ended; segundo began sin
+    ended previo REINICIA el origen (y redispara began).
+  - Precedencia declarada: la alerta va primero (B36); tras ella,
+    el recognizer adjunto captura el began dentro de su vista
+    ANTES que slider/stepper/segmentado/picker y que el pan
+    interno del scroll — dentro de un `UIScrollView` el
+    recognizer captura y el offset del scroll no se mueve (el pan
+    de B27 no se rompe: solo cede ante el recognizer adjunto a la
+    vista interior). Latch `ToquesUIKit` como en B27-condición:
+    el idle intercalado no cierra el gesto.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPanSecuenciaB42|TestPanBordesB42|TestPanPrecedenciaYAdjuncionB42' -v ./maquina/
+    === RUN   TestPanSecuenciaB42
+        pan_gesture_b42_test.go:143: pan-secuencia: began→changed→ended con translations exactas
+    --- PASS: TestPanSecuenciaB42 (0.00s)
+    === RUN   TestPanBordesB42
+        pan_gesture_b42_test.go:233: pan-bordes: suelto/fuera/cancelled/reinicio/setTranslation/sin-IMP ok
+    --- PASS: TestPanBordesB42 (0.01s)
+    === RUN   TestPanPrecedenciaYAdjuncionB42
+        pan_gesture_b42_test.go:266: pan-precedencia: recognizer gana al hijo, segunda adjunción ignorada
+        pan_gesture_b42_test.go:294: pan-en-scroll: recognizer captura, offset intacto
+    --- PASS: TestPanPrecedenciaYAdjuncionB42 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.012s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.234s
+    ok  	nucleo/loader	0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

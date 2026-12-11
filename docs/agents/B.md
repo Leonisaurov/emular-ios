@@ -2942,6 +2942,44 @@
     ok  	nucleo/loader	0.006s
     ```
 
+- Entrega B41 (2026-12-11, misma rama, sin push; commits `d392c32`
+  demo+generador, `a153860` test —este handoff va en el siguiente).
+  Sexta escena web como DEMO HERMANA `web/demos/uikit6.json`
+  (bundle `demo.nucleo.uikit6`, NO registrada en `web/demos.js`:
+  ruta/bundle/volcado listos para V en esta nota), generador nuevo
+  `cmd/genbin/uikit6.go` sobre el mini-ensamblador de genbin y los
+  campos `clases`/`metodos` del loader. Su ARM crea por
+  `_objc_msgSend`/`svc #7` con los selectores exactos de los tests
+  B20 (`initWithTitle:image:tag:` por item, `setBadgeValue:`,
+  `setItems:`, `setSelectedItem:`): ventana + `UITabBar` inferior
+  (0,436,320,44) con tres items («Inicio», «Medio» con badge «5»,
+  «Fin») y la selección fijada por mensaje en el tercero. Las
+  escenas B34/B37/B38/B39/B40 y sus volcados quedan byte a byte
+  intactos (verificados en la misma corrida). Determinismo
+  verificado: dos regeneraciones dejan el árbol limpio y el mismo
+  sha256 (`91e1b588…d4ba`); resto de fixtures de genbin sin diff.
+  Servida en el 8773 (sigue vivo): `curl …/demos/uikit6.json` →
+  `200 1887`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestDemoUIKit6B41|TestDemoUIKitB34' -v ./maquina/
+    === RUN   TestDemoUIKit6B41
+        uikit6_demo_b41_test.go:61: uikit6-modelo: items=[Inicio Medio Fin] badgeMedio="5" seleccionado=Fin
+        uikit6_demo_b41_test.go:70: uikit6-pixeles: sel(214,438)=#67C566FF titulo0=248 badge=17 titulo2=140
+    --- PASS: TestDemoUIKit6B41 (0.01s)
+    === RUN   TestDemoUIKitB34
+        uikit_demo_b34_test.go:60: uikit-demo: ventana+etiqueta+boton+slider creados por la demo
+    --- PASS: TestDemoUIKitB34 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.017s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit6.json
+    200 1887
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.291s
+    ok  	nucleo/loader	0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -982,3 +982,40 @@
     ok  	nucleo/maquina	0.139s
     ok  	nucleo/loader	0.002s
     ```
+
+- Condiciones del crítico B13 (commit `3189bb3`, tests + comentario
+  en `dyld.go`; sin cambio de comportamiento):
+
+  - 1) Contenido < bounds fijado ejecutado por dispatch+sret:
+    contenido 50x30 en bounds 100x40 ⇒ `setContentOffset:` clampea
+    a (0,0) (el `max(0, contenido−bounds)` ya lo hacía).
+  - 2) Dos UIScrollView anidados (outer→inner→hijo, offsets
+    (20,10) y (15,25)): la tinta cae en la posición acumulada exacta
+    (`H` en (29,38) = suma de ambos offsets) y el barrido completo
+    no encuentra tinta fuera de la intersección de ambos viewports.
+  - 3) Encoger tras fijar — semántica ELEGIDA y declarada en
+    `setContentSize:` (`dyld.go`): **(b) sólo se clampea al fijar el
+    offset**; encoger el contenido no re-clampea un offset ya fijado
+    (puede exceder el máximo hasta el siguiente `setContentOffset:`,
+    que sí clampea al nuevo máximo). El pintor desplaza por el
+    offset almacenado tal cual, coherente con el getter (fijado por
+    test en ambos niveles: (50,160) persiste tras encoger a 120x50
+    y la `H` se pinta desplazada por él).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestScrollContenidoMenorQueBoundsB13|TestPintarScrollsAnidadosB13|TestScrollEncogerTrasFijarB13' -v ./maquina/
+    === RUN   TestScrollContenidoMenorQueBoundsB13
+    --- PASS: TestScrollContenidoMenorQueBoundsB13 (0.00s)
+    === RUN   TestPintarScrollsAnidadosB13
+        scrollview_b13_test.go:223: anidados: H(29,38)=#FFFFFFFF inner(15,25)=#802027FF
+    --- PASS: TestPintarScrollsAnidadosB13 (0.00s)
+    === RUN   TestScrollEncogerTrasFijarB13
+        scrollview_b13_test.go:268: encoger: H-desplazada(14,13)=#FFFFFFFF
+    --- PASS: TestScrollEncogerTrasFijarB13 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.009s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.125s
+    ok  	nucleo/loader	0.002s
+    ```

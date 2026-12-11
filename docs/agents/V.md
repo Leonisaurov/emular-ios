@@ -1104,3 +1104,58 @@ Verificación V18 (literal): `node --check web/demos.js` y
 clave `"UIKit 13": "uikit13"` y de la opción `value="uikit13"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V19 — Registro de la decimocuarta demo UIKit de B57 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B56/B57: search bar, demo uikit14 y tests);
+nada de V1–V18 se perdió al hacer `git reset --hard main` (punta tras
+la integración B57), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V18 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit14"`, nombre visible
+  «UIKit 14», `bundle "demo.nucleo.uikit14"`, `archivo
+  "demos/uikit14.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de search bar sin CSS
+  nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "barra de
+  búsqueda UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 28`, siguiente al de «UIKit 13»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  `UISearchBar` con placeholder «Buscar» y texto «Hola» fijados por la
+  demo, delegate vivo sin disparar al cargar, edición que despacha una
+  vez con «Hola!» leído dentro del IMP y `setText:` programático sin
+  dispatch (`TestDemoUIKit14B57`, `docs/agents/B.md:4139-4145`); ruta
+  HTTP 200 (1552 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 14": "uikit14"` en `DEMOS_POR_APP`, junto a
+  «UIKit 13» (nunca por bundle).
+- `web/index.html`: `<option value="uikit14">UIKit 14 · barra de
+  búsqueda</option>` en `#demo-select`, tras la de UIKit 13.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V18): antes grid generado 27
+items (23 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 33; después **grid generado 28 items (24 sin dock + 4
+duplicadas) / dock 4 / lista 34**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v19.mjs`): click en
+`.app[data-app="UIKit 14"]` → Ejecutar (un lote; la demo termina en 81
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit14`, eventos `UISearchBar alloc` /
+`initWithFrame:` / `setDelegate:` / `setPlaceholder:` / `setText:`
+reales, `errores=[]`. Captura `~/Develop/.tmp/v19-uikit14.png`: la
+search bar con «Hola» visible en el teléfono. El gate conjunto en
+destino (8766, `cdp-check` + click «UIKit 14») lo ejecuta el orquestador
+al integrar.
+
+Verificación V19 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit14.json` → `200 1552`;
+`curl …/demos.js` → `200 36115` (8772 de este worktree); grep de la
+clave `"UIKit 14": "uikit14"` y de la opción `value="uikit14"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

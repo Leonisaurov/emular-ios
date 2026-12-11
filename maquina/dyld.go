@@ -807,6 +807,15 @@ func (m *Maquina) Llamar(simbolo string) error {
 				// UISwitch (B15): mismo registro target/action que un botón.
 				vista.SwitchTarget = m.Registros.R[2]
 				vista.SwitchAccion = m.leerCadena(m.Registros.R[3])
+			} else if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Clase == "UISlider" {
+				// UISlider (B30): target/action para valueChanged por
+				// gesto. La máscara de eventos va en [sp]; 0 (sin
+				// modelar) se trata como «cualquier evento» al disparar
+				// (declarado). Solo se dispara si el valor cambia por
+				// gesto del usuario, nunca por setValue: programático.
+				vista.SliderTarget = m.Registros.R[2]
+				vista.SliderAccion = m.leerCadena(m.Registros.R[3])
+				vista.SliderEvento = m.Memoria.Leer32(m.Registros.R[13])
 			}
 			m.Registros.R[0] = receptor
 		case "setText:":
@@ -1590,6 +1599,46 @@ func (m *Maquina) Llamar(simbolo string) error {
 				if vista, ok := m.HLE.Vistas[receptor]; ok {
 					m.escribirPar2DSret(m.Registros.R[0], vista.ContentOffsetX, vista.ContentOffsetY)
 				}
+			}
+		case "setMinimumValue:", "setMaximumValue:":
+			// UISlider (B30): float en r2 (patrón de floats del
+			// dispatcher, como setContentSize:/scale). Fijar el rango
+			// clampea el valor vigente al rango efectivo (orden
+			// declarado: max<min degenera a [min,min], ver
+			// sliderMaxEfectivo). Sin evento: programático nunca
+			// dispara valueChanged.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			if selector == "setMinimumValue:" {
+				vista.SliderMinimo = math.Float32frombits(m.Registros.R[2])
+			} else {
+				vista.SliderMaximo = math.Float32frombits(m.Registros.R[2])
+			}
+			vista.SliderValor = vista.sliderClamado(vista.SliderValor)
+			m.Registros.R[0] = receptor
+		case "minimumValue":
+			if vista, ok := m.HLE.Vistas[receptor]; ok {
+				m.Registros.R[0] = math.Float32bits(vista.SliderMinimo)
+			} else {
+				m.Registros.R[0] = 0
+			}
+		case "maximumValue":
+			if vista, ok := m.HLE.Vistas[receptor]; ok {
+				m.Registros.R[0] = math.Float32bits(vista.SliderMaximo)
+			} else {
+				m.Registros.R[0] = 0
+			}
+		case "setValue:", "setValue:animated:":
+			// B30: programático SIEMPRE aplica (con clamp) y NUNCA
+			// dispara valueChanged (semántica UIKit declarada).
+			// animated: va en r3 y se ignora declarado.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.SliderValor = vista.sliderClamado(math.Float32frombits(m.Registros.R[2]))
+			m.Registros.R[0] = receptor
+		case "value":
+			if vista, ok := m.HLE.Vistas[receptor]; ok {
+				m.Registros.R[0] = math.Float32bits(vista.SliderValor)
+			} else {
+				m.Registros.R[0] = 0
 			}
 		case "setScrollEnabled:":
 			vista := m.HLE.obtenerVista(receptor, clase)
@@ -3232,6 +3281,45 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		}
 		return nil
 	}
+	// Slider (B30): began sobre un UISlider lo captura ANTES que el
+	// pan de scroll (el gesto empieza en el control, como en UIKit un
+	// slider dentro de un scroll ajusta sin pelear con el pan). El
+	// latch ToquesUIKit se pone como en el pan (condición B27) para
+	// que el idle no cierre el gesto en curso. began solo no aplica
+	// valor: moved/ended fijan desde la x (relativo sobre el thumb o
+	// absoluto en la pista, ver aplicarSliderDesdeX).
+	if selector == "touchesBegan:withEvent:" {
+		if obj := m.sliderCandidato(x, y); obj != 0 {
+			vista := m.HLE.Vistas[obj]
+			m.sliderActivo, m.sliderObj = true, obj
+			m.sliderX0 = x
+			m.sliderValor0 = vista.SliderValor
+			// ¿Cayó sobre el thumb? Span en puntos: lado=min(ancho,alto).
+			lado := vista.Rect[2]
+			if vista.Rect[3] < lado {
+				lado = vista.Rect[3]
+			}
+			dx, _, _ := m.transformadaScrollHit(obj)
+			thumbX := vista.Rect[0] + dx + fraccionSlider(vista)*(vista.Rect[2]-lado)
+			m.sliderRelativo = x >= thumbX && x <= thumbX+lado
+			m.TocX, m.TocY = x, y
+			m.ToquesUIKit = true
+			m.Diag.Evento("hle", fmt.Sprintf("UISlider 0x%X gesto iniciado en %.0f,%.0f (relativo=%v)", obj, x, y, m.sliderRelativo))
+			return nil
+		}
+	}
+	if selector == "touchesMoved:withEvent:" && m.sliderActivo {
+		m.aplicarSliderDesdeX(m.sliderObj, x, true)
+		m.TocX, m.TocY = x, y
+		m.ToquesUIKit = true
+		return nil
+	}
+	if selector == "touchesEnded:withEvent:" && m.sliderActivo {
+		m.aplicarSliderDesdeX(m.sliderObj, x, true)
+		m.sliderActivo = false
+		m.ToquesUIKit = true
+		return nil
+	}
 	// Pan de scroll (B27): began sobre un scroll desplazable lo captura
 	// (las fases moved/ended con desplazamiento las consume el gesto:
 	// no llegan ni a la vista ni a los despachadores de tap). Un ended
@@ -3300,9 +3388,9 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	if selector == "touchesEnded:withEvent:" && m.despacharBotonUIKit(x, y, "envio") {
 		return nil
 	}
-	// UITabBar (B20), UITableView (B21), UICollectionView (B25) y
-	// UISwitch (B15): tras los botones (un botón encima gana el
-	// toque); orden Boton>TabBar>Tabla>Coleccion>Switch.
+	// UITabBar (B20), UITableView (B21), UICollectionView (B25),
+	// UISlider (B30) y UISwitch (B15): tras los botones (un botón
+	// encima gana el toque); orden Boton>TabBar>Tabla>Coleccion>Slider>Switch.
 	if selector == "touchesEnded:withEvent:" && m.despacharTabBarUIKit(x, y, "envio") {
 		return nil
 	}
@@ -3310,6 +3398,9 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.despacharColeccionUIKit(x, y, "envio") {
+		return nil
+	}
+	if selector == "touchesEnded:withEvent:" && m.despacharSliderUIKit(x, y, "envio") {
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.despacharSwitchUIKit(x, y, "envio") {
@@ -4014,6 +4105,112 @@ func (m *Maquina) despacharColeccionUIKit(x, y float32, desde string) bool {
 	return false
 }
 
+// sliderCandidato (B30): UISlider alcanzable con el punto en su rect
+// efectivo (descontados scrolls ancestros). Primero en orden descendente.
+func (m *Maquina) sliderCandidato(x, y float32) uint32 {
+	if !m.HLE.UIActiva {
+		return 0
+	}
+	objetos := make([]uint32, 0)
+	for obj, v := range m.HLE.Vistas {
+		if v.Clase == "UISlider" {
+			objetos = append(objetos, obj)
+		}
+	}
+	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
+	for _, objeto := range objetos {
+		vista := m.HLE.Vistas[objeto]
+		dx, dy, _ := m.transformadaScrollHit(objeto)
+		effX, effY := vista.Rect[0]+dx, vista.Rect[1]+dy
+		if x < effX || x > effX+vista.Rect[2] || y < effY || y > effY+vista.Rect[3] {
+			continue
+		}
+		if !m.botonAlcanzable(objeto, x, y) {
+			continue
+		}
+		return objeto
+	}
+	return 0
+}
+
+// fraccionSlider (B30): fracción [0,1] del valor vigente en el rango
+// efectivo (0 si el rango degenera).
+func fraccionSlider(v *VistaUI) float32 {
+	minv, maxv := v.SliderMinimo, v.sliderMaxEfectivo()
+	if maxv <= minv {
+		return 0
+	}
+	return minF32(maxF32((v.SliderValor-minv)/(maxv-minv), 0), 1)
+}
+
+// aplicarSliderDesdeX (B30) fija el valor desde la x del gesto:
+// relativo si el began cayó sobre el thumb (valor = valorAlBegan +
+// Δx/ancho·rango: un tap sobre el thumb no cambia el valor);
+// absoluto en caso contrario (valor proporcional a la x en la pista,
+// clamp en los extremos). Con cambio dispara valueChanged SOLO si
+// desdeGestual (el gesto del usuario); programático nunca llega aquí.
+func (m *Maquina) aplicarSliderDesdeX(objeto uint32, x float32, desdeGestual bool) {
+	vista, ok := m.HLE.Vistas[objeto]
+	if !ok || vista.Rect[2] <= 0 {
+		return
+	}
+	minv, maxv := vista.SliderMinimo, vista.sliderMaxEfectivo()
+	var nuevo float32
+	if m.sliderActivo && objeto == m.sliderObj && m.sliderRelativo {
+		nuevo = m.sliderValor0 + (x-m.sliderX0)/vista.Rect[2]*(maxv-minv)
+	} else {
+		dx, _, _ := m.transformadaScrollHit(objeto)
+		effX := vista.Rect[0] + dx
+		frac := minF32(maxF32((x-effX)/vista.Rect[2], 0), 1)
+		nuevo = minv + frac*(maxv-minv)
+	}
+	nuevo = vista.sliderClamado(nuevo)
+	if nuevo == vista.SliderValor {
+		return
+	}
+	vista.SliderValor = nuevo
+	if desdeGestual {
+		m.dispararSliderValueChanged(objeto)
+	}
+}
+
+// dispararSliderValueChanged (B30): target/action registrados por
+// addTarget:action:forControlEvents: (máscara guardada; 0 = cualquier
+// evento, declarado). Sin IMP registrado no hace nada (el valor ya
+// quedó fijado por el gesto, sin crash).
+func (m *Maquina) dispararSliderValueChanged(objeto uint32) {
+	vista, ok := m.HLE.Vistas[objeto]
+	if !ok || vista.SliderTarget == 0 || vista.SliderAccion == "" {
+		return
+	}
+	if vista.SliderEvento != 0 && vista.SliderEvento&4096 == 0 { // UIControlEventValueChanged = 1<<12
+		return
+	}
+	clase := m.HLE.Instancias[vista.SliderTarget]
+	if imp := m.HLE.Metodos[clase][vista.SliderAccion]; imp != 0 {
+		if m.iniciarEvento(imp, vista.SliderTarget, m.direccionCadena(vista.SliderAccion), objeto, false) {
+			m.HLE.EventosBucle++
+			m.Diag.Evento("hle", fmt.Sprintf("UISlider 0x%X valueChanged -> IMP 0x%X (valor=%.4g)", objeto, imp, vista.SliderValor))
+		}
+	}
+}
+
+// despacharSliderUIKit (B30): un toque terminado (sin began capturado)
+// dentro de la pista fija el valor proporcional y, si cambia, dispara
+// valueChanged. Precedencia declarada Boton>TabBar>Tabla>Coleccion>
+// Slider>Switch (tras la colección, antes del switch) en ambos caminos.
+func (m *Maquina) despacharSliderUIKit(x, y float32, desde string) bool {
+	if !m.HLE.UIActiva {
+		return false
+	}
+	objeto := m.sliderCandidato(x, y)
+	if objeto == 0 {
+		return false
+	}
+	m.aplicarSliderDesdeX(objeto, x, true)
+	return true
+}
+
 // despacharSwitchUIKit (B15): un toque terminado dentro del rect
 // efectivo de un UISwitch lo alterna (on<->off) y consume el evento.
 // Se llama DESPUÉS de despacharBotonUIKit en ambos caminos: un botón
@@ -4117,6 +4314,9 @@ func (m *Maquina) despacharToquesUIKit() bool {
 		return true
 	}
 	if m.despacharColeccionUIKit(x, y, "idle") {
+		return true
+	}
+	if m.despacharSliderUIKit(x, y, "idle") {
 		return true
 	}
 	if m.despacharSwitchUIKit(x, y, "idle") {

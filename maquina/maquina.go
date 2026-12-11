@@ -324,6 +324,13 @@ type Maquina struct {
 	panY0            float32
 	panOffX0         float32
 	panOffY0         float32
+	// Gesto de slider (B30): began capturado sobre un UISlider (antes
+	// que el pan de scroll). Relativo si el began cayó sobre el thumb.
+	sliderActivo   bool
+	sliderObj      uint32
+	sliderX0       float32
+	sliderValor0   float32
+	sliderRelativo bool
 	TocX, TocY       float32 // coordenadas del toque UIKit entregado por la UI
 	metaAuto         bool    // entregar la ruta nativa de meta cuando el reloj de nivel está activo
 	metaHecha        bool

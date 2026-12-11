@@ -55,6 +55,11 @@ type VistaPlana struct {
 	// SwitchOn de UISwitch (B14): el pintor coloca el thumb a la
 	// izquierda (off) o a la derecha (on) del Rect.
 	SwitchOn bool
+	// UISlider (B30): mínimo/máximo/valor ya resueltos; el pintor
+	// coloca el thumb en la fracción proporcional del Rect.
+	SliderMinimo float32
+	SliderMaximo float32
+	SliderValor  float32
 	// TituloItem de UINavigationBar (B19): título del navigationItem
 	// asociado, centrado por el pintor; "" = barra sin título.
 	TituloItem string
@@ -160,6 +165,9 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 			vp.ContentOffsetY = v.ContentOffsetY
 			vp.ScrollHabilitado = v.ScrollHabilitado
 			vp.SwitchOn = v.SwitchOn
+			vp.SliderMinimo = v.SliderMinimo
+			vp.SliderMaximo = v.SliderMaximo
+			vp.SliderValor = v.SliderValor
 			vp.Imagen = v.Imagen
 			if v.Clase == "UINavigationBar" && v.NavItemObj != 0 {
 				if it, ok := e.ItemsNav[v.NavItemObj]; ok {

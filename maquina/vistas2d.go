@@ -401,6 +401,36 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			}
 			return
 		}
+		if v.Clase == "UISlider" {
+			// Slider (B30): el fondo ya pintado es la pista (color
+			// derivado B5); el thumb es un cuadrado en blanco
+			// (ColorTexto2D, como el del switch) de lado
+			// min(ancho,alto) del rect, en la fracción proporcional
+			// del valor en el rango efectivo, recortado como el resto.
+			maxEff := v.SliderMaximo
+			if maxEff < v.SliderMinimo {
+				maxEff = v.SliderMinimo
+			}
+			frac := float32(0)
+			if maxEff > v.SliderMinimo {
+				frac = (v.SliderValor - v.SliderMinimo) / (maxEff - v.SliderMinimo)
+				if frac < 0 {
+					frac = 0
+				} else if frac > 1 {
+					frac = 1
+				}
+			}
+			lado := rectPx[2]
+			if rectPx[3] < lado {
+				lado = rectPx[3]
+			}
+			if lado > 0 {
+				thumbX := rectPx[0] + frac*(rectPx[2]-lado)
+				rellenarRect2D(destino, ancho, alto,
+					[4]float32{thumbX, rectPx[1], lado, rectPx[3]}, ColorTexto2D, clipPx)
+			}
+			return
+		}
 		if v.Clase == "UITextField" {
 			// Campo de texto (B12): una línea siempre. Con texto real
 			// seguro se pintan puntos; vacío se pinta el placeholder

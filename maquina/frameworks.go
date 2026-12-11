@@ -457,6 +457,15 @@ type VistaUI struct {
 	ColeccionSecciones [][]string `json:"coleccion_secciones,omitempty"`
 	ColeccionMulti     bool       `json:"coleccion_multi,omitempty"`
 	ColeccionSelSec    int        `json:"coleccion_sel_sec"`
+	// UISlider mínimo (B30): rango y valor (defecto UIKit 0/1/0 al
+	// nacer vía obtenerVista) y registro target/action para
+	// valueChanged (solo por gesto de usuario, nunca programático).
+	SliderMinimo float32 `json:"slider_min,omitempty"`
+	SliderMaximo float32 `json:"slider_max,omitempty"`
+	SliderValor  float32 `json:"slider_valor,omitempty"`
+	SliderTarget uint32  `json:"-"`
+	SliderAccion string  `json:"slider_accion,omitempty"`
+	SliderEvento uint32  `json:"slider_evento,omitempty"`
 	// UITabBar (B20): objetos item en orden, seleccionado y delegate.
 	TabItems        []uint32 `json:"tab_items,omitempty"`
 	TabSeleccionado uint32   `json:"-"`
@@ -503,6 +512,9 @@ func (e *EstadoHLE) obtenerVista(objeto uint32, clase string) *VistaUI {
 			if clase == "UITextView" {
 				v.NumeroLineas = -1 // B29: clase tardía — multilínea desde que se fija la clase
 			}
+			if clase == "UISlider" && v.SliderMaximo == 0 {
+				v.SliderMaximo = 1 // B30: defecto UIKit también con clase tardía
+			}
 		}
 		return v
 	}
@@ -510,9 +522,33 @@ func (e *EstadoHLE) obtenerVista(objeto uint32, clase string) *VistaUI {
 	if clase == "UITextView" {
 		lineas = -1 // B28: multilínea por definición (editable/selección fuera de alcance, sin editor fingido)
 	}
-	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: lineas, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1}
+	maxSlider := float32(0)
+	if clase == "UISlider" {
+		maxSlider = 1 // B30: defecto UIKit min=0, max=1, value=0
+	}
+	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: lineas, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1, SliderMaximo: maxSlider}
 	e.Vistas[objeto] = v
 	return v
+}
+
+// sliderMaxEfectivo (B30): máximo del rango efectivo de clamp. Si
+// max<min el rango degenera a [min,min] (declarado): el valor queda
+// clavado en min. Los getters minimumValue/maximumValue devuelven en
+// cambio los valores CRUDOS fijados por la app.
+func (v *VistaUI) sliderMaxEfectivo() float32 {
+	if v.SliderMaximo < v.SliderMinimo {
+		return v.SliderMinimo
+	}
+	return v.SliderMaximo
+}
+
+// sliderClamado (B30) acota x al rango efectivo [min, maxEfectivo].
+// NaN (x≠x) se declara como min (sin rango definido).
+func (v *VistaUI) sliderClamado(x float32) float32 {
+	if x != x {
+		return v.SliderMinimo
+	}
+	return minF32(maxF32(x, v.SliderMinimo), v.sliderMaxEfectivo())
 }
 
 // NumeroLineasEfectivo normaliza el campo: <0 ilimitado (-1), 0 sin

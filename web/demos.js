@@ -1,30 +1,149 @@
 /* ============================================================
-   NÚCLEO/iOS · catálogo de demos propias ejecutables
-   Cada entrada apunta a un JSON con código ARMv7 real. El motor
-   js/wasm recibe los bytes del JSON; no hay datos de muestra.
+   NÚCLEO/iOS · manifiesto único de aplicaciones del launcher
+   Cada entrada apunta a un JSON/binario real (tipo "demo") o a
+   un IPA de referencia local (tipo "ipa-ref", servido desde
+   /ipa-ref/ y lanzado por arranque.js vía motor.cargarIPA; NO
+   pasa por NucleoDemos.cargar). El motor js/wasm recibe los
+   bytes reales; no hay datos de muestra.
+
+   Campos por entrada:
+   - iconoClase/iconoSvg: sistema de iconos existente en
+     index.html (span.app__icon--<clase> + SVG 32×32 inline).
+   - categoria: agrupación visible en el centro de desarrollo.
+   - estado/estadoDetalle: según docs/COMPATIBILIDAD.md.
+   - arquitectura: ARMv7/AArch64/IPA según la entrada.
+   - enLauncher/ordenLauncher/enDock/ordenDock: composición
+     del home y del dock, que el launcher genera desde aquí.
+     Las entradas de demo sin estos campos quedan fuera del
+     home pero siguen disponibles en el selector DEMO y en la
+     tabla de compatibilidad.
+   - aliasLauncher: iconos históricos del home/dock que no
+     tienen demo propia y ejecutan el binario real de esta
+     entrada vía DEMOS_POR_APP (arranque.js). Se declaran
+     aquí para que la generación no pierda ningún botón.
+   API pública intacta: window.NucleoDemos {lista, porId, cargar}.
    ============================================================ */
 (function () {
   "use strict";
 
+  var ESTADO_DEMOS = "verificada";
+  var DETALLE_DEMOS = "Funcional bajo escenarios probados (docs/COMPATIBILIDAD.md: demos propias testdata/; engine-check con fases dyld/ipa/aarch64/workers/jit en verde)";
+
   var DEMOS = Object.freeze([
-    { id: "hud", nombre: "HUD", bundle: "demo.nucleo.hud", archivo: "demos/hud.json" },
-    { id: "bloc", nombre: "Bloc", bundle: "demo.nucleo.bloc", archivo: "demos/bloc.json" },
-    { id: "calcula", nombre: "Calcula", bundle: "demo.nucleo.calcula", archivo: "demos/calcula.json" },
-    { id: "terminal", nombre: "Terminal", bundle: "demo.nucleo.terminal", archivo: "demos/terminal.json" },
-    { id: "bucles-thumb", nombre: "Crono", bundle: "demo.nucleo.bucles", archivo: "demos/bucles-thumb.json" },
-    { id: "senal", nombre: "Señal", bundle: "demo.nucleo.senal", archivo: "demos/senal.json" },
-    { id: "mapa", nombre: "Mapa", bundle: "demo.nucleo.mapa", archivo: "demos/mapa.json" },
-    { id: "archivo", nombre: "Archivo", bundle: "demo.nucleo.archivo", archivo: "demos/archivo.json" },
-    { id: "servicios", nombre: "Ajustes", bundle: "demo.nucleo.servicios", archivo: "demos/servicios.json" },
-    { id: "frameworks", nombre: "Galería", bundle: "demo.nucleo.frameworks", archivo: "demos/frameworks.json" },
-    { id: "dyld", nombre: "Dyld", bundle: "demo.nucleo.dyld", archivo: "bin/demo_dyld.bin", binario: true },
-    { id: "dyld-ipa", nombre: "Launcher", bundle: "demo.nucleo.dyld.ipa", archivo: "bin/demo_dyld.ipa", binario: true },
-    { id: "aarch64", nombre: "AArch64", bundle: "demo.nucleo.aarch64", archivo: "demos/a64.json" },
-    { id: "a64b", nombre: "A64-Ops", bundle: "demo.nucleo.aarch64.ops", archivo: "demos/a64b.json" },
-    { id: "a64c", nombre: "A64-Pares", bundle: "demo.nucleo.aarch64.pares", archivo: "demos/a64c.json" },
-    { id: "jit", nombre: "JIT", bundle: "demo.nucleo.jit", archivo: "demos/jit.json" },
-    { id: "thumb-pila", nombre: "Pila", bundle: "demo.nucleo.thumb.pila", archivo: "demos/thumb-pila.json" },
-    { id: "a64d", nombre: "A64-Bytes", bundle: "demo.nucleo.aarch64.bytes", archivo: "demos/a64d.json" }
+    { id: "hud", nombre: "HUD", bundle: "demo.nucleo.hud", archivo: "demos/hud.json",
+      tipo: "demo", iconoClase: "hud",
+      iconoSvg: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="16" r="3"/><path d="M16 2v5M16 25v5M2 16h5M25 16h5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+      categoria: "Diagnóstico", estado: ESTADO_DEMOS, estadoDetalle: DETALLE_DEMOS,
+      arquitectura: "ARMv7", descripcion: "suma 1..10", enLauncher: true, ordenLauncher: 1, enDock: true, ordenDock: 1 },
+    { id: "bloc", nombre: "Bloc", bundle: "demo.nucleo.bloc", archivo: "demos/bloc.json",
+      tipo: "demo", iconoClase: "bloc",
+      iconoSvg: '<svg viewBox="0 0 32 32"><rect x="6" y="5" width="20" height="22" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 12h10M11 17h10M11 22h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+      categoria: "Utilidades", estado: ESTADO_DEMOS, estadoDetalle: DETALLE_DEMOS,
+      arquitectura: "ARMv7", descripcion: "lógicas", enLauncher: true, ordenLauncher: 2, enDock: true, ordenDock: 2 },
+    { id: "calcula", nombre: "Calcula", bundle: "demo.nucleo.calcula", archivo: "demos/calcula.json",
+      tipo: "demo", iconoClase: "calcula",
+      iconoSvg: '<svg viewBox="0 0 32 32"><rect x="5" y="5" width="22" height="22" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="11" cy="12" r="1.6"/><circle cx="16" cy="12" r="1.6"/><circle cx="21" cy="12" r="1.6"/><circle cx="11" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/><circle cx="21" cy="17" r="1.6"/><path d="M10 23h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+      categoria: "Utilidades", estado: ESTADO_DEMOS, estadoDetalle: DETALLE_DEMOS,
+      arquitectura: "ARMv7", descripcion: "MUL/MLA", enLauncher: true, ordenLauncher: 7 },
+    { id: "terminal", nombre: "Terminal", bundle: "demo.nucleo.terminal", archivo: "demos/terminal.json",
+      tipo: "demo", iconoClase: "terminal",
+      iconoSvg: '<svg viewBox="0 0 32 32"><rect x="4" y="6" width="24" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 13l4 3-4 3M17 20h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      categoria: "Diagnóstico", estado: ESTADO_DEMOS, estadoDetalle: DETALLE_DEMOS,
+      arquitectura: "ARMv7", descripcion: "HLE write", enLauncher: true, ordenLauncher: 10, enDock: true, ordenDock: 4,
+      aliasLauncher: [{ dataApp: "Tono", bundleLauncher: "demo.nucleo.tono", iconoClase: "tono",
+        iconoSvg: '<svg viewBox="0 0 32 32"><rect x="5" y="13" width="3" height="6" rx="1.5"/><rect x="11" y="8" width="3" height="16" rx="1.5"/><rect x="17" y="11" width="3" height="10" rx="1.5"/><rect x="23" y="6" width="3" height="20" rx="1.5"/></svg>',
+        ordenLauncher: 5, enDock: true, ordenDock: 3 }] },
+    { id: "bucles-thumb", nombre: "Crono", bundle: "demo.nucleo.bucles", archivo: "demos/bucles-thumb.json",
+      tipo: "demo", iconoClase: "crono", bundleLauncher: "demo.nucleo.crono",
+      iconoSvg: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8v9l6 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+      categoria: "Diagnóstico", estado: ESTADO_DEMOS, estadoDetalle: DETALLE_DEMOS,
+      arquitectura: "ARMv7 · Thumb", descripcion: "Thumb16", enLauncher: true, ordenLauncher: 3,
+      aliasLauncher: [{ dataApp: "Brújula", bundleLauncher: "demo.nucleo.brujula", iconoClase: "brujula",
+        iconoSvg: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 12l-3 7-7 3 3-7Z"/></svg>',
+        ordenLauncher: 6 }] },
+    { id: "senal", nombre: "Señal", bundle: "demo.nucleo.senal", archivo: "demos/senal.json",
+      tipo: "demo", iconoClase: "senal",
+      iconoSvg: '<svg viewBox="0 0 32 32"><rect x="4" y="19" width="4" height="8" rx="1"/><rect x="11" y="14" width="4" height="13" rx="1"/><rect x="18" y="9" width="4" height="18" rx="1"/><rect x="25" y="4" width="4" height="23" rx="1"/></svg>',
+      categoria: "Diagnóstico", estado: ESTADO_DEMOS, estadoDetalle: DETALLE_DEMOS,
+      arquitectura: "ARMv7", descripcion: "desplazamientos", enLauncher: true, ordenLauncher: 8 },
+    { id: "mapa", nombre: "Mapa", bundle: "demo.nucleo.mapa", archivo: "demos/mapa.json",
+      tipo: "demo", iconoClase: "mapa",
+      iconoSvg: '<svg viewBox="0 0 32 32"><path d="M4 9l8-3 8 3 8-3v19l-8 3-8-3-8 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 6v19M20 9v19" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>',
+      categoria: "Diagnóstico", estado: ESTADO_DEMOS, estadoDetalle: DETALLE_DEMOS,
+      arquitectura: "ARMv7", descripcion: "saltos condicionales", enLauncher: true, ordenLauncher: 9 },
+    { id: "archivo", nombre: "Archivo", bundle: "demo.nucleo.archivo", archivo: "demos/archivo.json",
+      tipo: "demo", iconoClase: "archivo",
+      iconoSvg: '<svg viewBox="0 0 32 32"><path d="M4 9a3 3 0 0 1 3-3h6l3 3h9a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4 13h24" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>',
+      categoria: "Utilidades", estado: ESTADO_DEMOS, estadoDetalle: DETALLE_DEMOS,
+      arquitectura: "ARMv7", descripcion: "LDM/STM", enLauncher: true, ordenLauncher: 12 },
+    { id: "servicios", nombre: "Ajustes", bundle: "demo.nucleo.servicios", archivo: "demos/servicios.json",
+      tipo: "demo", iconoClase: "ajustes", bundleLauncher: "demo.nucleo.ajustes",
+      iconoSvg: '<svg viewBox="0 0 32 32"><path d="M13.3 5h5.4l.9 3.2 2.6 1.5 3.2-.9 2.7 4.7-2.4 2.2v3l2.4 2.2-2.7 4.7-3.2-.9-2.6 1.5-.9 3.2h-5.4l-.9-3.2-2.6-1.5-3.2.9-2.7-4.7 2.4-2.2v-3L4 13.5l2.7-4.7 3.2.9 2.6-1.5Z"/><circle cx="16" cy="16" r="3.6" fill="#1a2630"/></svg>',
+      categoria: "Sistema", estado: ESTADO_DEMOS, estadoDetalle: DETALLE_DEMOS,
+      arquitectura: "ARMv7", descripcion: "servicios HLE", enLauncher: true, ordenLauncher: 11, mejora: true },
+    { id: "frameworks", nombre: "Galería", bundle: "demo.nucleo.frameworks", archivo: "demos/frameworks.json",
+      tipo: "demo", iconoClase: "galeria",
+      iconoSvg: '<svg viewBox="0 0 32 32"><rect x="4" y="6" width="24" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="11" cy="13" r="2.4"/><path d="M5 24l8-8 5 5 4-3 5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+      categoria: "Sistema", estado: ESTADO_DEMOS, estadoDetalle: DETALLE_DEMOS,
+      arquitectura: "ARMv7", descripcion: "frameworks HLE", enLauncher: true, ordenLauncher: 4, mejora: true },
+    { id: "dyld", nombre: "Dyld", bundle: "demo.nucleo.dyld", archivo: "bin/demo_dyld.bin", binario: true,
+      tipo: "demo", iconoClase: "terminal",
+      iconoSvg: '<svg viewBox="0 0 32 32"><path d="M13 19l6-6M11 15l-3 3a4 4 0 0 0 6 6l3-3M21 17l3-3a4 4 0 0 0-6-6l-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+      categoria: "Sistema", estado: ESTADO_DEMOS, estadoDetalle: DETALLE_DEMOS,
+      arquitectura: "ARMv7 · Mach-O", descripcion: "binario Mach-O propio", mejora: true },
+    { id: "dyld-ipa", nombre: "Launcher", bundle: "demo.nucleo.dyld.ipa", archivo: "bin/demo_dyld.ipa", binario: true,
+      tipo: "demo", iconoClase: "marble",
+      iconoSvg: '<svg viewBox="0 0 32 32"><rect x="6" y="6" width="20" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 13l10-4 10 4M16 9v17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+      categoria: "Sistema", estado: ESTADO_DEMOS, estadoDetalle: DETALLE_DEMOS,
+      arquitectura: "IPA propio · ARMv7", descripcion: "IPA propio con dyld", mejora: true },
+    { id: "aarch64", nombre: "AArch64", bundle: "demo.nucleo.aarch64", archivo: "demos/a64.json",
+      tipo: "demo", iconoClase: "ajustes",
+      iconoSvg: '<svg viewBox="0 0 32 32"><rect x="10" y="10" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 10V5M19 10V5M13 27v-5M19 27v-5M10 13H5M10 19H5M27 13h-5M27 19h-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+      categoria: "CPU", estado: ESTADO_DEMOS, estadoDetalle: DETALLE_DEMOS,
+      arquitectura: "AArch64", descripcion: "MOVZ/STR/SVC", mejora: true },
+    { id: "a64b", nombre: "A64-Ops", bundle: "demo.nucleo.aarch64.ops", archivo: "demos/a64b.json",
+      tipo: "demo", iconoClase: "ajustes",
+      iconoSvg: '<svg viewBox="0 0 32 32"><rect x="9" y="9" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 16h8M16 12v8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+      categoria: "CPU", estado: ESTADO_DEMOS, estadoDetalle: DETALLE_DEMOS,
+      arquitectura: "AArch64", descripcion: "ADDS/LSL/ASR" },
+    { id: "a64c", nombre: "A64-Pares", bundle: "demo.nucleo.aarch64.pares", archivo: "demos/a64c.json",
+      tipo: "demo", iconoClase: "ajustes",
+      iconoSvg: '<svg viewBox="0 0 32 32"><rect x="7" y="9" width="8" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="17" y="9" width="8" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 16h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+      categoria: "CPU", estado: ESTADO_DEMOS, estadoDetalle: DETALLE_DEMOS,
+      arquitectura: "AArch64", descripcion: "STP/LDP/ADR" },
+    { id: "jit", nombre: "JIT", bundle: "demo.nucleo.jit", archivo: "demos/jit.json",
+      tipo: "demo", iconoClase: "senal",
+      iconoSvg: '<svg viewBox="0 0 32 32"><path d="M18 4L7 18h6l-1 10L23 14h-6Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+      categoria: "CPU", estado: ESTADO_DEMOS, estadoDetalle: DETALLE_DEMOS,
+      arquitectura: "ARMv7 (demo del recompilador)", descripcion: "recompilación WASM", mejora: true },
+    { id: "thumb-pila", nombre: "Pila", bundle: "demo.nucleo.thumb.pila", archivo: "demos/thumb-pila.json",
+      tipo: "demo", iconoClase: "bloc",
+      iconoSvg: '<svg viewBox="0 0 32 32"><path d="M6 5h20M6 11h20M6 17h14M6 23h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M22 20v8M19 25l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      categoria: "CPU", estado: ESTADO_DEMOS, estadoDetalle: DETALLE_DEMOS,
+      arquitectura: "ARMv7 · Thumb", descripcion: "PUSH/POP Thumb16" },
+    { id: "a64d", nombre: "A64-Bytes", bundle: "demo.nucleo.aarch64.bytes", archivo: "demos/a64d.json",
+      tipo: "demo", iconoClase: "ajustes",
+      iconoSvg: '<svg viewBox="0 0 32 32"><rect x="6" y="6" width="9" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="17" y="17" width="9" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 10h7v7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+      categoria: "CPU", estado: ESTADO_DEMOS, estadoDetalle: DETALLE_DEMOS,
+      arquitectura: "AArch64", descripcion: "LDRB/STRH/BLR" },
+    { id: "marble-3d", nombre: "Marble 3D", bundle: "ipa.marble3", archivo: "ipa-ref/manic2free.ipa",
+      tipo: "ipa-ref", iconoClase: "marble",
+      iconoSvg: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor" opacity=".8"/><path d="M8 22c4 3 12 3 16 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+      categoria: "Referencia IPA", estado: "parcial",
+      estadoDetalle: "Cargable · Inicializa · Renderiza · Interactiva (manic2free.ipa, docs/COMPATIBILIDAD.md); la meta del nivel no se alcanzó por control cerrado (D7/COMPATIBILIDAD.md)",
+      arquitectura: "IPA · ARMv7 (fat armv6+armv7; slice armv7)",
+      descripcion: "IPA de referencia local, fuera de git", enLauncher: true, ordenLauncher: 13,
+      ariaLauncher: "Abrir el IPA de referencia en el emulador",
+      lanzador: "arranqueAutomatico → window.NucleoLanzarIPA (motor.cargarIPA)" },
+    { id: "marble-ipad", nombre: "Marble iPad", bundle: "ipa.marble3.ipad", archivo: "ipa-ref/mm3freeipad.ipa",
+      tipo: "ipa-ref", iconoClase: "marble-ipad",
+      iconoSvg: '<svg viewBox="0 0 32 32"><rect x="5" y="3" width="22" height="26" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 9h14M9 24h14" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="16" cy="17" r="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="14" cy="15" r="1.6" fill="currentColor"/></svg>',
+      categoria: "Referencia IPA", estado: "parcial",
+      estadoDetalle: "Parcialmente funcional: renderiza, interactiva por diagnóstico; transición natural hub→level1 sin demostrar (docs/COMPATIBILIDAD.md)",
+      arquitectura: "IPA iPad · ARMv7",
+      descripcion: "IPA iPad de referencia local, fuera de git", enLauncher: true, ordenLauncher: 14,
+      ariaLauncher: "Abrir el IPA iPad en el emulador",
+      lanzador: "window.NucleoLanzarIPA('mm3freeipad.ipa') (motor.cargarIPA)" }
   ]);
 
   function porId(id) {
@@ -36,6 +155,12 @@
 
   function cargar(id) {
     var demo = porId(id);
+    if (demo.tipo === "ipa-ref") {
+      /* Los IPA de referencia no son JSON/binario de demo: los
+         lanza arranque.js con motor.cargarIPA. Se dice claro
+         en vez de fingir una carga por esta vía. */
+      return Promise.reject(new Error(demo.nombre + " es un IPA de referencia (tipo ipa-ref): se lanza desde el icono del launcher vía " + (demo.lanzador || "NucleoLanzarIPA") + ", no vía NucleoDemos.cargar"));
+    }
     return fetch(demo.archivo, { cache: "no-store" }).then(function (resp) {
       if (!resp.ok) throw new Error("HTTP " + resp.status + " al cargar " + demo.archivo);
       return demo.binario ? resp.arrayBuffer() : resp.text();

@@ -1479,7 +1479,7 @@
       "prioridad": 4,
       "dependencias": ["B38-DEMO-UIKIT3"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera colección (secciones/selección), stepper (valor) y segmented (índice) creados por la demo, con píxeles de cada uno", "generador determinista sin regresión en escenas B34/B37/B38 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B38 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "835e421",
@@ -1524,6 +1524,32 @@
       "commit_base": "b4f7ade",
       "evidencia": "B39 integrada en main (demo uikit4 verificada por loader+Ejecutar, sha f04f35e3…838f5 reverificado en destino, ruta 200 2727 en el 8766) sin entrada en el manifiesto; patrón V3/V6/V7 probado tres veces",
       "proxima_accion": "Entrada UIKit 4 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "B40-DEMO-UIKIT5",
+      "objetivo": "Quinta escena web ejecutable (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que crea un UITextField con texto y secureTextEntry activado, un UITextView multilínea con dos líneas y un UISwitch encendido, verificado por la vía real de carga con volcado de estados y píxeles (enmascarado visible en la captura del modelo)",
+      "prioridad": 4,
+      "dependencias": ["B39-DEMO-UIKIT4"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera texto del campo con secure=true, texto multilínea del textview y switch en on, con píxeles del enmascarado (• sin glifos reales) y del switch", "generador determinista sin regresión en escenas B34/B37/B38/B39 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B39 (suite completa en verde)"],
+      "estado": "INTEGRADA",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "9ae7b26",
+      "evidencia": "B39 integrada (demo uikit4 colección+stepper+segmented, sha reverificado en destino); UITextField/UITextView/UISwitch (B31/B28/B15) aún sin escena web",
+      "proxima_accion": "Generar escena 5 (text field seguro + textview + switch) con test por la vía de carga real"
+    },
+    {
+      "id": "B41-DEMO-UIKIT6",
+      "objetivo": "Sexta escena web ejecutable (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que crea un UITabBar con tres items (uno con badge) y fija su selección por mensaje, verificado por la vía real de carga con volcado de estado y píxeles del tab bar",
+      "prioridad": 4,
+      "dependencias": ["B40-DEMO-UIKIT5"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera items/badge/selección del tab bar creados por la demo, con píxeles (título seleccionado distinguible, badge visible)", "generador determinista sin regresión en escenas B34/B37/B38/B39/B40 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B40 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "0c7140b",
+      "evidencia": "B40 integrada (demo uikit5 texto seguro/textview/switch verificada en destino); el UITabBar B20 sigue sin escena web",
+      "proxima_accion": "Generar escena 6 (tab bar con badge y selección) con test por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

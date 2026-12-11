@@ -2094,3 +2094,45 @@
     ok  	nucleo/maquina	1.001s
     ok  	nucleo/loader	0.005s
     ```
+
+- Entrega B28 (2026-12-11, misma rama, sin push; commits `34f9a67`
+  modelo+pintado, `fcd28a3` tests —este handoff va en el siguiente):
+
+  - `UITextView` básico reutilizando la maquinaria de `UILabel`
+    multilínea de B11, sin diagnóstico paralelo: mismo
+    almacenamiento `setText:`/`text` (el texto completo —con `\n` y
+    espacios repetidos— se guarda VERBATIM y el getter devuelve el
+    mismo NSString; el round-trip queda fijado por test). Como este
+    modelo es multilínea por definición, la semántica de colapso de
+    espacios de B11-condiciones en multilínea APLICA al pintar
+    (ajuste por palabras), declarado en código y handoff.
+    `alloc`/`initWithFrame:` reales vía el handler genérico; sin
+    `initWithFrame:` el rect queda a cero (no se inventa rect por
+    defecto de UIKit, declarado y fijado por test).
+  - Pintado: EL MISMO camino que `UILabel` en `vistas2d.go` (sin
+    rama propia): la clase `UITextView` manda multilínea ilimitado
+    (aunque un snapshot traiga `NumeroLineas` 0), con el mismo wrap
+    por palabras, interlineado y recorte al rect/viewport. La vista
+    nace con `NumeroLineas=-1` en `obtenerVista`. Texto vacío: sin
+    crash ni texto inventado.
+  - FUERA DE ALCANCE declarado (sin falsear un editor): editable,
+    selección de rango, teclado y scroll propio no se modelan.
+  - `UILabel` (B11) no cambia: la suite completa en verde lo prueba
+    con sus volcados intactos.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestTextViewDispatchB28|TestPintarTextViewB28' -v ./maquina/
+    === RUN   TestTextViewDispatchB28
+        textview_b28_test.go:73: textview-dispatch: round-trip "Hola  mundo\nSegunda linea" ok
+    --- PASS: TestTextViewDispatchB28 (0.00s)
+    === RUN   TestPintarTextViewB28
+        textview_b28_test.go:128: textview-pintado: tintaArriba=914 tintaAbajo=1186
+        textview_b28_test.go:153: textview-vacio: sin tinta inventada
+    --- PASS: TestPintarTextViewB28 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.084s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	1.495s
+    ok  	nucleo/loader	0.005s
+    ```

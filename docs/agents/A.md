@@ -1047,3 +1047,23 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.112s` / `ok      nucleo/cpu 0.014s`.
+  - Condiciones del crítico A24 (CONFIRMADO, APROBAR CON CONDICIONES):
+    (1) El defecto `opI32Not=0x67` (i32.clz) también estaba vivo en el
+    emisor legado `wasm.go` usado por el producto vía
+    `CompilarA32/Thumb`: corregido en general con `negarWasm` (xor −1)
+    en BIC/MVN y retirada la constante; el arreglo A24 en `emisor.go`
+    queda así cualificado en DISENO §8. Test
+    `TestCompilarLegadoBicMvnNode`: compila vía `CompilarA32`, ejecuta
+    en Node y compara contra el intérprete (`bic r0,r1,#0x10`=0xE0,
+    `mvn`=~r1; con clz daría 0x10), fijando además las secuencias
+    emitidas y la ausencia del patrón `clz,and`. Limitación declarada:
+    el subconjunto legado es r0..r7, así que `bic sp,sp,#7` no es
+    compilable ahí (rechazo fijado por test); el patrón equivalente se
+    ejecuta en registros bajos. Ojo: `wasm.go` cambia el binario del
+    engine — re-verificación engine/web (CDP) queda para el orquestador,
+    no ejecutada aquí por instrucción expresa. (2) `equivalenciaWasm`
+    en el perfil ahora exige además `estado==1 && id==-2` en la fórmula
+    (verificado en corrida corta: sigue `true` con 1/−2).
+    Gate de las condiciones:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.211s` / `ok      nucleo/cpu 0.009s`.

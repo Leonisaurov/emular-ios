@@ -1403,3 +1403,40 @@
     ok  	nucleo/maquina	0.149s
     ok  	nucleo/loader	0.002s
     ```
+
+- Entrega B20 (2026-12-11, misma rama, sin push; commits `af6be95`
+  modelo+pintado, `22724b4` tests —este handoff va en el siguiente):
+
+  - Modelo UITabBar/UITabBarItem (`maquina/dyld.go`,
+    `frameworks.go`): `arrayWithObjects:` mínimo (NSArray como lista
+    de objetos, terminada en nil), `initWithTitle:image:tag:` por
+    item, `setBadgeValue:`/`badgeValue`, `setItems:`/`items`,
+    `setSelectedItem:`/`selectedItem`/`isSelected` con selección
+    EXCLUSIVA (sincronizada al asignar items: queda el primero si el
+    anterior sale de la lista) y `setDelegate:` de la barra. El
+    toque usa el mismo hit-test que botones/switch
+    (`transformadaScrollHit`+viewports+`botonAlcanzable`): orden
+    declarado Boton>TabBar>Switch en ambos caminos; al tocar un
+    hueco se selecciona en exclusiva y se despacha
+    `tabBar:didSelectItem:` al delegate si está modelado.
+  - Pintado (`maquina/vistas2d.go`): fondo de barra derivado B5
+    (no-UIKit, declarado); huecos repartidos en el ancho con título
+    centrado por hueco (5x7) y badge arriba a la derecha; el
+    seleccionado lleva el fondo derivado `UITabBarItem` de su objeto
+    (distinguible declarado, sin inventar colores UIKit). Sin items:
+    sólo fondo, sin texto.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestTabBar' -v ./maquina/
+    === RUN   TestTabBarDispatchB20
+        tabbar_b20_test.go:109: tabbar: Uno-U(36,17)=#FFFFFFFF sel-hueco(5,5)=#29D85BFF badge3(198,3)=#FFFFFFFF
+    --- PASS: TestTabBarDispatchB20 (0.00s)
+    === RUN   TestTabBarSinItemsB20
+    --- PASS: TestTabBarSinItemsB20 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.144s
+    ok  	nucleo/loader	0.002s
+    ```

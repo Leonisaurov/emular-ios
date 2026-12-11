@@ -3438,7 +3438,7 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.segmentadoActivo {
-		m.aplicarSegmentadoDesdeX(m.segmentadoObj, x)
+		m.aplicarSegmentadoDesdeX(m.segmentadoObj, x, y)
 		m.segmentadoActivo = false
 		m.ToquesUIKit = true
 		return nil
@@ -4467,11 +4467,16 @@ func (m *Maquina) segmentadoCandidato(x, y float32) uint32 {
 	return 0
 }
 
-// aplicarSegmentadoDesdeX (B33) selecciona el segmento de la x del
-// ended (reparto entero ancho/n; la franja derecha sin segmento
-// completo no selecciona). Solo dispara valueChanged si el índice
-// CAMBIA (un tap en el ya seleccionado no redispara).
-func (m *Maquina) aplicarSegmentadoDesdeX(objeto uint32, x float32) {
+// aplicarSegmentadoDesdeX (B33) selecciona el segmento del ended
+// (reparto entero ancho/n; la franja derecha sin segmento completo
+// no selecciona). Solo dispara valueChanged si el índice CAMBIA (un
+// tap en el ya seleccionado no redispara).
+//
+// Guarda de Y (condición B33-1): el ended debe caer también en Y
+// dentro del rect EFECTIVO (descontado el scroll ancestro, espejo
+// de segmentadoCandidato) y dentro de todos los viewports de esos
+// scroll; fuera no aplica nada aunque la X caiga en un segmento.
+func (m *Maquina) aplicarSegmentadoDesdeX(objeto uint32, x, y float32) {
 	vista, ok := m.HLE.Vistas[objeto]
 	if !ok {
 		return
@@ -4480,7 +4485,16 @@ func (m *Maquina) aplicarSegmentadoDesdeX(objeto uint32, x float32) {
 	if segW <= 0 {
 		return
 	}
-	dx, _, _ := m.transformadaScrollHit(objeto)
+	dx, dy, viewports := m.transformadaScrollHit(objeto)
+	effY := vista.Rect[1] + dy
+	if y < effY || y > effY+vista.Rect[3] {
+		return // ended fuera del rect efectivo en Y
+	}
+	for _, vp := range viewports {
+		if y < vp[1] || y > vp[1]+vp[3] {
+			return // en el rect pero fuera del viewport del scroll ancestro
+		}
+	}
 	rel := x - (vista.Rect[0] + dx)
 	if rel < 0 || rel >= segW*float32(len(vista.SegmentoTitulos)) {
 		return // fuera de los segmentos (incl. franja resto)
@@ -4493,19 +4507,22 @@ func (m *Maquina) aplicarSegmentadoDesdeX(objeto uint32, x float32) {
 	m.dispararValueChangedControl(objeto)
 }
 
-// despacharSegmentadoUIKit (B33): un toque terminado (sin began
-// capturado) dentro de un segmento lo selecciona en exclusiva.
-// Precedencia declarada Boton>TabBar>Tabla>Coleccion>Slider>Stepper>
-// Segmentado>Switch.
+// despacharSegmentadoUIKit (B33): un toque terminado SOLO aplica si
+// un began capturó ESTE control (guarda de tracking, condición
+// B33-2): el ended suelto del segmentado NO muta por diseño, a
+// diferencia del slider/stepper (su ended suelto sí muta, B30/B32
+// fijado). La guarda está acotada a este despachador: ningún otro
+// control la comparte. Precedencia declarada
+// Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Segmentado>Switch.
 func (m *Maquina) despacharSegmentadoUIKit(x, y float32, desde string) bool {
-	if !m.HLE.UIActiva {
+	if !m.HLE.UIActiva || !m.segmentadoActivo {
 		return false
 	}
 	objeto := m.segmentadoCandidato(x, y)
-	if objeto == 0 {
+	if objeto == 0 || objeto != m.segmentadoObj {
 		return false
 	}
-	m.aplicarSegmentadoDesdeX(objeto, x)
+	m.aplicarSegmentadoDesdeX(objeto, x, y)
 	return true
 }
 

@@ -1117,3 +1117,40 @@
     de ambos cronómetros y no medida). Gate de la condición:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 3.208s` / `ok      nucleo/cpu 0.010s`.
+
+- A26-SEGMENTO-MIXTO (2026-12-11; commits `579616f` perfil, `7de30bf`
+  DISENO §8; sin push, sin enchufar, guarda A17 intacta, sin tocar
+  `bloques.go`, sin afirmar velocidad ni extrapolar a los 10M):
+  - Instrumento (solo `recompilador/perfil`): segmento IR-Go sobre el
+    conjunto de la ruta de 5 bloques (sin destino SVC añadido; guarda
+    BLX+SVC sobre ese conjunto cronometrada aparte) hasta sin-bloque en
+    el paso 27 (PC 0x132D58); traspaso llevando una máquina intérprete
+    fresca (setup excluido, como en A21) a los mismos 27 pasos y
+    verificando estado idéntico; continuación en intérprete hasta la
+    ventana declarada de 1M pasos y comparación con máquina pura a 1M
+    (mismo patrón de eventos que la traza en los tres recorridos; si
+    divergiera, un lockstep declararía el primer paso divergente).
+  - Tabla literal (corrida 1 de 2; conteos y equivalencias idénticos en
+    ambas, solo varían los TIEMPO con la carga):
+    `A26_IR_RUTA5 guardaRutaOk=true tiempoGuardiaRuta=3.184µs pasosIR=27
+    bloquesIR=5 motivo=sin-bloque pc=0x132D58 thumb=false
+    tiempoCalientePuro=25.579µs conjunto=ruta5sinSVC`;
+    `A26_TRASPASO pasos=27 tiempoDrive=16.395µs estadoIdentico=true
+    registros=true cpsr=true pc=true thumb=true memoriaCompleta=true`;
+    `A26_CONTINUACION ventanaExtendida=1000000 pasosMixto=1000000
+    tiempoInterpDespues=283.213911ms tiempoInterpPuroReferencia=127.296636ms
+    pasosPuro=1000000`;
+    `A26_EQUIVALENCIA_FINAL_MIXTA registros=true cpsr=true pc=true
+    thumb=true memoriaCompleta=true equivalenciaMixta=true
+    pasoDivergente=-1`.
+    Cobertura intacta: ponderada 91,70 %, 1955/1992, 137 no soportadas.
+  - Lectura: traspaso exacto en la frontera de la ruta y ventana mixta
+    de 1M idéntica a la pura al final (sin paso divergente); los tiempos
+    por tramo se publican separados y bajo carga varían (la traza de
+    10M de esta sesión tardó 1,20 s frente a ~0,32 s sin carga), así que
+    no se afirma ventaja de ningún tramo ni se extrapola a los 10M. La
+    conexión de producto y su guarda quedan intactas: esto mide el
+    segmento en el instrumento, no una nueva política de conexión.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 6.512s` / `ok      nucleo/cpu 0.085s`.

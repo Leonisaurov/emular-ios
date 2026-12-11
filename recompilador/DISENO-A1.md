@@ -548,11 +548,21 @@ sesión), WASM emitido 201/201 (cierre de 14 bloques, 1044 páginas,
 10608 bytes; emisión mediana 27,1/29,1 µs), instanciación en Node
 mediana 3,73/2,70 ms y ejecución Node 10,4/9,7 µs —los conteos y la
 equivalencia son idénticos entre corridas y con A24; solo varían los
-tiempos con la carga—. Equivalencia WASM↔IR en la frontera común SVC
-(estado=1/id=-2, ahora también gateando el booleano): `true` en
-registros/CPSR/PC-dir/thumb/memoria fuera del marco. Declaración
-repetida: ventana comparable de 27 pasos, prohibido extrapolar a los
-10M, sin ventaja afirmada; la instanciación domina como coste por
-ventana (memoria guest multipágina + compilación en Node), no como
-defecto del enfoque, y cualquier A/B de velocidad exigiría amortizarla
-sobre una ventana/estado persistente que hoy no está enchufado.
+tiempos con la carga—. Equivalencia verificada a los 27 pasos en la
+puerta del SVC; la conexión IR-Go queda rechazada por la guarda
+BLX+SVC (fallback intérprete; su ejecución en la ventana paró en
+sin-bloque a los 27 pasos en 5 bloques, con equivalencia frente al
+intérprete); lo emitido es el cierre de 14 bloques (superconjunto de
+la ruta ejecutada de 5). El estado WASM en esa puerta es
+estado=1/id=-2 (ahora también gateando el booleano): `true` en
+registros/CPSR/PC-dir/thumb/memoria fuera del marco. Instanciación
+acotada (condición del crítico A25): instanciación = solo `WebAssembly.instantiate`;
+la copia de la imagen guest (1044 págs.) va entre cronómetros, fuera de ambos cronómetros,
+y no está medida —el coste total por ventana es ≥ instanciación +
+copia de imagen no medida—. Declaración repetida: ventana comparable
+de 27 pasos, prohibido extrapolar a los 10M, sin ventaja afirmada; la
+instanciación medida domina el coste por ventana medido (no se
+atribuye a levantar la memoria multipágina, cuya copia no está
+cronometrada), no como defecto del enfoque, y cualquier A/B de
+velocidad exigiría amortizarla sobre una ventana/estado persistente
+que hoy no está enchufado.

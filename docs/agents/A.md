@@ -1091,14 +1091,29 @@
     `A25_DECLARACION ventanaComparable=27pasos declarada;
     prohibidoExtrapolarA10M; sinVentajaAfirmada`.
     Cobertura intacta: ponderada 91,70 %, 1955/1992, 137 no soportadas.
-  - Lectura: la instanciación en Node domina como coste por ventana
-    (3,73/2,70 ms en las dos corridas, frente a emisión ~27-29 µs y
-    ejecución Node ~10 µs en 27 pasos; frío y traza también más lentos
-    en esta sesión por carga concurrente). Es el coste real de levantar
-    la memoria guest multipágina + compilar el módulo por ventana, no un
-    defecto del enfoque ni base para extrapolar a los 10M. Frontera
-    común alcanzada en ambas rutas (SVC, estado=1/id=-2) sin extender el
-    conjunto: el cierre A24 de 14 bloques ya la alcanza.
+  - Lectura: equivalencia verificada a los 27 pasos en la puerta del
+    SVC; la conexión IR-Go queda rechazada por la guarda BLX+SVC
+    (fallback intérprete; su ejecución en la ventana paró en sin-bloque
+    a los 27 pasos en 5 bloques, con equivalencia frente al intérprete);
+    lo emitido es el cierre de 14 bloques (superconjunto de la ruta
+    ejecutada de 5). Instanciación acotada (condición del crítico A25):
+    instanciación = solo `WebAssembly.instantiate` (3,73/2,70 ms en las
+    dos corridas, frente a emisión ~27-29 µs y ejecución Node ~10 µs en
+    27 pasos); la copia de la imagen guest (1044 págs.) va entre
+    cronómetros, fuera de ambos cronómetros, y no está medida —el coste
+    total por ventana es ≥ instanciación + copia de imagen no medida—.
+    No se atribuyen los 3,7 ms a levantar la memoria multipágina (cuya
+    copia no está cronometrada): la instanciación medida domina el
+    coste por ventana medido, no un defecto del enfoque ni base para
+    extrapolar a los 10M.
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 3.103s` / `ok      nucleo/cpu 0.087s`.
+  - Condición editorial del crítico A25 (solo texto en DISENO §8 y este
+    handoff, sin tocar código): reescritas la frontera (equivalencia a los
+    27 pasos en la puerta del SVC; IR-Go rechazada por la guarda BLX+SVC;
+    emitido = cierre de 14, superconjunto de la ruta de 5) y la cota de
+    instanciación (solo `WebAssembly.instantiate`; copia de imagen fuera
+    de ambos cronómetros y no medida). Gate de la condición:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 3.208s` / `ok      nucleo/cpu 0.010s`.

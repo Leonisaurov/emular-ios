@@ -1721,7 +1721,9 @@
   - Lectura D5 acotada (sin afirmar ventaja de ninguna ruta): en este
     modelo acumulativo, emisión+instanciación suman 88,8 / 77,7 ms
     frente a 296,5 / 303,5 ms de ejecución por tramos de la mixta en la
-    misma corrida (**26–30 %**): es el coste fijo por ventana medido en
+    misma corrida (**26–30 % en las dos corridas del autor; 21–30 %
+    sumando las dos re-corridas del crítico (20,9 % y 26,0 %)** —orden de
+    un cuarto—): es el coste fijo por ventana medido en
     esta traza, que se suma a la continuación medida en A37 —cuya
     lectura «sin ventaja medida» se hereda tal cual (diferencias menores
     que la dispersión entre corridas/montajes no se venden como
@@ -1733,3 +1735,27 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.046s` / `ok      nucleo/cpu 0.014s`.
+  - Condiciones del crítico A38 (etiquetado, sin cambiar la medición):
+    (1) Poblaciones de las medianas declaradas en DISENO §8 y aquí: la
+    mediana de emisión es sobre las 171 intentadas (dominada por los 134
+    fallos rápidos de validación) y la de instanciación solo sobre las
+    37 exitosas tempranas (sesgo de selección: son las primeras, antes
+    de que el modelo acumulativo se rompa); la salida renombra los
+    campos a `medianaEmisionVentanaIntentada` /
+    `medianaInstanciacionVentanaExitosas` e imprime `intentadas=171
+    exitosas=37`. (2) Rango reformulado a «26–30 % en las dos corridas
+    del autor; 21–30 % sumando las dos re-corridas del crítico (20,9 %
+    y 26,0 %)» (arriba y en DISENO), sin mezclar denominadores de A37.
+    (3) Contadores separados: `errorEmision=134` y
+    `errorInstanciacion=0` (suman las 134 de error; antes el de
+    instanciación se contabilizaba como errEmision). Re-corrida de 10M
+    tras el renombre, línea literal:
+    `A38_VENTANAS ventanas=229 bloquesNuevosTotales=1321
+    ventanasCon0Nuevos=58 intentadas=171 exitosas=37 errorEmision=134
+    errorInstanciacion=0 tiempoEmisionTotal=12.57726ms
+    tiempoInstanciacionTotal=64.427817ms
+    medianaEmisionVentanaIntentada=32.449µs
+    medianaInstanciacionVentanaExitosas=1.303566ms …`.
+    Gate de las condiciones:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.054s` / `ok      nucleo/cpu 0.012s`.

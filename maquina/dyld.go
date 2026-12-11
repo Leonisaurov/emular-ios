@@ -2831,6 +2831,7 @@ func (m *Maquina) impDeBloqueCompletion(bloque uint32) uint32 {
 // del completion.
 func (m *Maquina) encolarCompletion(bloque uint32) {
 	if bloque == 0 {
+		m.Diag.Evento("hle", "completion ausente (nil): no encolado")
 		return
 	}
 	if m.impDeBloqueCompletion(bloque) == 0 {
@@ -3094,9 +3095,24 @@ func (m *Maquina) puntoEnRectModal(raiz uint32, x, y float32) bool {
 // cerrarlos por ese hueco rompería apps correctas, mientras que un
 // ancestro oculto SÍ es un hecho de la app. Cubierto por
 // TestHitTestFronteraB4 y, de extremo a extremo, por TestHitTestJerarquiaB2.
+// Excepción B23-condiciones: el botón legacy sin VistaUI ya no escapa al
+// bloqueo modal cuando una modal cubre el punto (hecho conocido).
 func (m *Maquina) botonAlcanzable(objeto uint32, x, y float32) bool {
 	vista, ok := m.HLE.Vistas[objeto]
 	if !ok {
+		// Legacy sin VistaUI (B23-condiciones): sin jerarquía no hay
+		// capa conocible, pero una modal que CUBRE el punto sí es un
+		// hecho conocido y cierra igual que para un control con
+		// VistaUI. Limitación declarada: sin VistaUI no se distingue
+		// la capa, así que cualquier modal que cubra el punto bloquea
+		// (también si el botón legacy viviera dentro de esa modal sin
+		// modelar su vista; con VistaUI la capa sí manda, arriba).
+		// Fuera de toda modal se conserva el fail-open de B4.
+		for _, mp := range m.HLE.ModalPila {
+			if m.puntoEnRectModal(mp.Presentado, x, y) {
+				return false
+			}
+		}
 		return true
 	}
 	// Oculto propio (B15): antes sólo lo miraban los ancestros y el

@@ -414,11 +414,15 @@ func main() {
 	traza := make([]recompilador.ClaveBloque, 0, pasos)
 	// Destinos efectivos BLX-reg (A33): se registran EN la traza misma,
 	// antes de cada Paso, para no depender de una segunda instancia de
-	// máquina (cuyo historial de globales compartidos diverge de la
-	// traza en la primera frontera de evento). Prefiltro por patrón de
-	// codificación + confirmación por decoder; el destino es el valor
-	// del registro Rm (Rm=15: PC+8 en ARM, PC+4 en Thumb, como
-	// leerRegistro del intérprete) agrupado como clave {Dir, Thumb}.
+	// máquina (cuyo historial diverge de la traza en la primera frontera
+	// de evento). Prefiltro por patrón de codificación + confirmación por
+	// decoder; el destino es el valor del registro Rm (Rm=15: PC+8 en
+	// ARM, PC+4 en Thumb, como leerRegistro del intérprete) agrupado como
+	// clave {Dir, Thumb}. Alcances (condición A33): `desajustes` cuenta
+	// solo el sentido mapa→prefiltro (BLX según mapa/A32 sin destino
+	// registrado) y el conteo inverso cuenta prefiltro→mapa; el
+	// prefiltro Thumb exige bits 2-0 == 0 (los BLX-reg Thumb con bits
+	// 2-0 ≠ 0 que el decoder acepta quedan fuera de este registro).
 	destinosPorPaso33 := map[int]recompilador.ClaveBloque{}
 	decTrazaARM := &cpu.Decodificador{}
 	decTrazaThumb := &cpu.Decodificador{Thumb: true}
@@ -441,7 +445,7 @@ func main() {
 				}
 			} else if uint64(claveActual33.Dir)+4 <= uint64(m.Memoria.Tamano()) {
 				palabra := m.Memoria.Leer32(claveActual33.Dir)
-				if palabra&0x0FFFFFF0 == 0x012FFF10 {
+				if palabra&0x0FFFFFF0 == 0x012FFF30 { // BLX-reg ARM (0x012FFF3n); 0x...10 sería BX
 					insBLX = decTrazaARM.Decodificar(palabra)
 					esBLX33 = insBLX.Valida && insBLX.Operacion == cpu.OperacionBLX && insBLX.Tipo != cpu.OperandoInmediato
 				}
@@ -1446,6 +1450,7 @@ func main() {
 	conteosDestA33 := map[recompilador.ClaveBloque]int{}
 	totalBLX33, totalBLXA33 := 0, 0
 	desajustes33 := 0
+	inversos33 := 0
 	bufDestinos33 := []recompilador.ClaveBloque{}
 	inicioRegistro33 := time.Now()
 	inicioSeg31 := 0
@@ -1518,6 +1523,7 @@ func main() {
 				primerSVC31 = i
 			}
 		}
+		destino33, tieneDest33 := destinosPorPaso33[i]
 		if esBLX {
 			conteoBLX31++
 			if primerBLX31 < 0 {
@@ -1526,13 +1532,15 @@ func main() {
 			if primerBlxSeg31 < 0 {
 				primerBlxSeg31 = i
 			}
-			if destino33, ok := destinosPorPaso33[i]; ok {
+			if tieneDest33 {
 				conteosDest33[destino33]++
 				totalBLX33++
 				bufDestinos33 = append(bufDestinos33, destino33)
 			} else {
 				desajustes33++
 			}
+		} else if tieneDest33 {
+			inversos33++
 		}
 		if esSVC {
 			clase := "b"
@@ -1743,8 +1751,8 @@ func main() {
 		totalSegA31, segCountA31["a"], segCountA31["b"], segCountA31["c"], segCountA31["d"], segPasosA31["a"], segPasosA31["b"], segPasosA31["c"], segPasosA31["d"], decodificados31, decSVC31, decBLX31, residualFuera31, residualInvalida31, segPasosA31["a"]+segPasosA31["b"]+segPasosA31["c"]+segPasosA31["d"], len(traza))
 	fmt.Printf("A31_GUARDA_LECTURA pctPasosTrayectoA=%.2f%% sobreTotalDeTraza nota=guardaConjuntoCompletoRechazariaEl100PorCentoComoUnaVentanaSiContieneAmbos_sinImplementarGuardaPorTrayectoNiAfirmarVelocidad\n",
 		pctPasosA31)
-	fmt.Printf("A33_BLX_DESTINOS total=%d distintos=%d top10=[%s] sumaTop10=%d desajustes=%d pasoTruncado=%d tiempoRegistro=%s nota=destinoRmAntesDelSaltoClaveDirThumb\n",
-		totalBLX33, len(conteosDest33), topDest33, sumaTopDest33, desajustes33, pasoTruncado33, tiempoRegistroDestinos)
+	fmt.Printf("A33_BLX_DESTINOS total=%d distintos=%d top10=[%s] sumaTop10=%d desajustes=%d inversosPrefiltro=%d pasoTruncado=%d tiempoRegistro=%s nota=destinoRmAntesDelSaltoClaveDirThumb\n",
+		totalBLX33, len(conteosDest33), topDest33, sumaTopDest33, desajustes33, inversos33, pasoTruncado33, tiempoRegistroDestinos)
 	fmt.Printf("A33_BLX_DESTINOS_CLASEA total=%d distintos=%d top10=[%s] sumaTop10=%d nota=segmentosClaseAdeA32\n",
 		totalBLXA33, len(conteosDestA33), topDestA33, sumaTopDestA33)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")

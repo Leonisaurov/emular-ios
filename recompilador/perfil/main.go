@@ -2385,6 +2385,7 @@ func main() {
 		nCulpables int
 		sumaPasos  int
 		partes     []string
+		alcanzados []recompilador.ClaveBloque
 	}
 	culpablesTop43Lista := []culpablesTop43{}
 	for _, clave43 := range contaminadosOrdenados41[:min(3, len(contaminadosOrdenados41))] {
@@ -2406,7 +2407,7 @@ func main() {
 			}
 		}
 		alcanzados43 = ordenarPorPasos41(alcanzados43)
-		ct43 := culpablesTop43{bloque: clave43, pasos: pasosPorBloque40[clave43], nCulpables: len(alcanzados43)}
+		ct43 := culpablesTop43{bloque: clave43, pasos: pasosPorBloque40[clave43], nCulpables: len(alcanzados43), alcanzados: alcanzados43}
 		for _, cul43 := range alcanzados43 {
 			ct43.sumaPasos += pasosPorBloque40[cul43]
 			ct43.partes = append(ct43.partes, fmt.Sprintf("%s:%d:%s", cul43.String(), pasosPorBloque40[cul43], grupoPorBloque38[cul43]))
@@ -2431,6 +2432,8 @@ func main() {
 	pasosAlcanzanA44, pasosAlcanzanB44, pasosAlcanzanAmbos44 := 0, 0, 0
 	liberadosSoloA44, liberadosSoloB44, liberadosAmbos44 := 0, 0, 0
 	pasosLiberadosSoloA44, pasosLiberadosSoloB44, pasosLiberadosAmbos44 := 0, 0, 0
+	// A45: conjunto concreto de no-emisibles alcanzado por cada contaminado.
+	conjuntosAlcanzados45 := map[recompilador.ClaveBloque][]recompilador.ClaveBloque{}
 	for _, clave44 := range contaminadosLista40 {
 		visitados44 := map[recompilador.ClaveBloque]bool{clave44: true}
 		cola44 := []recompilador.ClaveBloque{clave44}
@@ -2448,6 +2451,13 @@ func main() {
 				visitados44[suc] = true
 				cola44 = append(cola44, suc)
 			}
+		}
+		{
+			solo45 := make([]recompilador.ClaveBloque, 0, len(alcanzados44))
+			for c45 := range alcanzados44 {
+				solo45 = append(solo45, c45)
+			}
+			conjuntosAlcanzados45[clave44] = solo45
 		}
 		p44 := pasosPorBloque40[clave44]
 		tocaA44 := alcanzados44[culpableA44]
@@ -2483,6 +2493,63 @@ func main() {
 			liberadosAmbos44++
 			pasosLiberadosAmbos44 += p44
 		}
+	}
+	// Sensibilidad por conjuntos concretos (A45): los conjuntos excluidos
+	// son, por ranking de A41, los culpables alcanzados por el bloque en
+	// posición 2 (índice 1), 1 (índice 0) y 3 (índice 2) —en la traza de
+	// 10M, 0x62A18, 0x64228 y 0x62174—. Método A42 por bloque: un
+	// contaminado se libera al excluir el conjunto S si y solo si todos
+	// los no-emisibles de su cierre pertenecen a S (no por resta de
+	// filas). Si libera 0 se detalla, sobre los bloques que sí tocan S,
+	// los culpables fuera de S que alcanzan (distintos y por grupo).
+	type conjunto45 struct {
+		origen      recompilador.ClaveBloque
+		excluidos   map[recompilador.ClaveBloque]bool
+		nExcluye    int
+		liberados   int
+		pasosLib    int
+		relevantes  int
+		fuera       map[recompilador.ClaveBloque]bool
+		gruposFuera map[string]bool
+	}
+	conjuntos45 := []conjunto45{}
+	for _, idx45 := range []int{1, 0, 2} {
+		if idx45 >= len(culpablesTop43Lista) {
+			continue
+		}
+		ct45 := culpablesTop43Lista[idx45]
+		cj45 := conjunto45{origen: ct45.bloque, excluidos: map[recompilador.ClaveBloque]bool{}, fuera: map[recompilador.ClaveBloque]bool{}, gruposFuera: map[string]bool{}}
+		for _, c45 := range ct45.alcanzados {
+			cj45.excluidos[c45] = true
+		}
+		cj45.nExcluye = len(cj45.excluidos)
+		for _, clave45 := range contaminadosLista40 {
+			alcanzados45 := conjuntosAlcanzados45[clave45]
+			toca45 := false
+			for _, c45 := range alcanzados45 {
+				if cj45.excluidos[c45] {
+					toca45 = true
+					break
+				}
+			}
+			if !toca45 {
+				continue
+			}
+			cj45.relevantes++
+			subconjunto45 := true
+			for _, c45 := range alcanzados45 {
+				if !cj45.excluidos[c45] {
+					subconjunto45 = false
+					cj45.fuera[c45] = true
+					cj45.gruposFuera[grupoPorBloque38[c45]] = true
+				}
+			}
+			if subconjunto45 {
+				cj45.liberados++
+				cj45.pasosLib += pasosPorBloque40[clave45]
+			}
+		}
+		conjuntos45 = append(conjuntos45, cj45)
 	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
@@ -2764,5 +2831,14 @@ func main() {
 		alcanzanA44, pasosAlcanzanA44, alcanzanB44, pasosAlcanzanB44, alcanzanAmbos44, pasosAlcanzanAmbos44, contaminados40, pasosContaminados40)
 	fmt.Printf("A44_SENSIBILIDAD soloA=%d pasosSoloA=%d soloB=%d pasosSoloB=%d ambos=%d pasosAmbos=%d restantesAmbos=%d pasosRestantesAmbos=%d nota=exclusionPorBloqueConcretoDelConjunto103_liberadoSiConjuntoAlcanzadoContenidoEnExcluidos_ningunoEnAmbasFilasSimples\n",
 		liberadosSoloA44, pasosLiberadosSoloA44, liberadosSoloB44, pasosLiberadosSoloB44, liberadosAmbos44, pasosLiberadosAmbos44, contaminados40-liberadosAmbos44, pasosContaminados40-pasosLiberadosAmbos44)
+	for _, cj45 := range conjuntos45 {
+		gruposFuera45 := make([]string, 0, len(cj45.gruposFuera))
+		for g45 := range cj45.gruposFuera {
+			gruposFuera45 = append(gruposFuera45, g45)
+		}
+		sort.Strings(gruposFuera45)
+		fmt.Printf("A45_CONJUNTO origen=%s excluye=%d liberados=%d pasosLiberados=%d restantes=%d pasosRestantes=%d relevantes=%d culpablesFueraDistintos=%d gruposFuera=[%s] nota=liberadoSiAlcanzadosContenidosEnConjuntoExcluido_detalleFueraSoloSobreRelevantes\n",
+			cj45.origen.String(), cj45.nExcluye, cj45.liberados, cj45.pasosLib, contaminados40-cj45.liberados, pasosContaminados40-cj45.pasosLib, cj45.relevantes, len(cj45.fuera), strings.Join(gruposFuera45, "+"))
+	}
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

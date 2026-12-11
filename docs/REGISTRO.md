@@ -19046,3 +19046,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A34/B32-fix/D17/V1 en curso (D17 con el CDP en exclusiva).
+
+### 2026-12-11 04:45 — B32 integrada (UIStepper); B33 asignada
+- Objetivo: integrar B32 (UIStepper) tras corregir en re-crítica el defecto de nacimiento sin frame.
+- Hecho: cherry-pick `d766dfb`..`b18bf2a` → `main` (`8a8f4f1`..`6e61212`): la vista del stepper nace en `alloc`/`init` solo para UIStepper (defectos 0/100/1 con o sin frame, valor pre-frame conservado), `vistaNumericaControl` acotado a slider/stepper; bordes pinchados (99+2.5→100, `setMinimumValue:` clampea, gesto cruzado por el ended, wraps-en-mínimo sin evento). Gate `./maquina ./loader` verde en destino y WASM reconstruido. Creada B33 (UISegmentedControl) asignada a B.
+- Comando: `git cherry-pick d766dfb 7993b17 1d34e7d b48b499 1b3afbb b18bf2a`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A34/B33/D17/V1-crítica en curso (D17 con el CDP en exclusiva; checks HTTP propios de V1 en 8772 confirmados por el orquestador).

@@ -1258,7 +1258,7 @@
       "prioridad": 4,
       "dependencias": ["B31-UITEXTFIELD"],
       "criterios_aceptacion": ["setValue:/value y min/max/step por _objc_msgSend con clamp en setter y en gesto (tests con floats discriminantes)", "toque en −/+ cambia el valor en stepValue exacto con tope en min/max; valueChanged solo por gesto con cambio (fijado con IMP)", "pintado: mitades distinguibles y valor en píxeles (volcado); sin regresión B1-B31"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
       "commit_base": "da19a0a",
@@ -1290,6 +1290,19 @@
       "commit_base": "da19a0a",
       "evidencia": "A33: 3516 BLX-reg a 17 destinos; top-2 (0x60DC0, 0x3D034) concentran el 95,7 %; naturaleza de los destinos no medida",
       "proxima_accion": "Medir instrucción-en-destino y distancia al siguiente SVC por destino frecuente"
+    },
+    {
+      "id": "B33-SEGMENTED",
+      "objetivo": "Modelo UISegmentedControl mínimo con simplificación declarada: segmentos con títulos declarados por la app (setter propio, sin fingir inserción por API), selectedSegmentIndex por despacho con −1 inicial sin selección, toque por segmento que selecciona y despacha valueChanged solo por gesto con cambio, pintado de segmentos con el seleccionado distinguible y recorte al rect",
+      "prioridad": 4,
+      "dependencias": ["B32-UISTEPPER"],
+      "criterios_aceptacion": ["selectedSegmentIndex set/get por _objc_msgSend; fijar fuera de rango o −1 sin crash (declarado: −1 deselecciona, otro fuera-de-rango clampea o ignora — elegido y fijado)", "toque en segmento selecciona en exclusiva y valueChanged solo por gesto con cambio (fijado con IMP); toque fuera de segmentos no cambia", "pintado: títulos por segmento y seleccionado distinguible en píxeles (volcado); sin regresión B1-B32"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B32 integrada (stepper); UISegmentedControl no modelado en el catálogo HLE",
+      "proxima_accion": "SegmentedControl con selección exclusiva por gesto y valueChanged"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

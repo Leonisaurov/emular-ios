@@ -290,4 +290,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B61: decimosexta escena web (rotation recognizer) uikit16.json.
+	if err := escribirUIKit16Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

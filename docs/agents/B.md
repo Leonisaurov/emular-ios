@@ -1205,3 +1205,43 @@
     ok  	nucleo/maquina	0.147s
     ok  	nucleo/loader	0.003s
     ```
+
+- Entrega B18 (2026-12-11, misma rama, sin push; commits `6bec202`
+  modelo+pintado, `325a24b` tests —este handoff va en el siguiente):
+
+  - Despacho real vía `_objc_msgSend` reutilizando el camino de
+    recursos existente (`recursoPara` sobre `Recursos` cargados del
+    bundle, el mismo que `fopen`): `imageNamed:` (nombre → PNG del
+    bundle), `dataWithBytes:length:` + `imageWithData:`/
+    `initWithData:` (NSData copiado de memoria emulada), decodificación
+    PNG con `image/png` de la stdlib (`maquina/imagen.go`, con
+    límites declarados de tamaño). `setImage:`/`image` sobre
+    `VistaUI.Imagen`. Sin sistema de recursos paralelo.
+  - Semántica de fallo DECIDIDA y fijada por test: recurso ausente o
+    PNG corrupto ⇒ `imageNamed:`/`imageWithData:` devuelven nil (0)
+    con evento Diag visible (`no existe` / `corrupto`), nunca éxito
+    silencioso; `setImage:nil` limpia la imagen (fondo de vista) y
+    `setImage:` con objeto desconocido deja `ImagenError` registrado
+    en la vista + Diag, sin imagen.
+  - Pintado (`maquina/vistas2d.go`): la imagen se escala al rect por
+    muestreo de bloques enteros sin suavizado
+    (`src = (dst-rect0)*tamImg/tamRect`), recortada al rect efectivo
+    y al clip de viewport/scroll como el resto; copia RGBA tal cual
+    (sin mezcla alfa, declarado). Sin imagen: fondo de vista
+    derivado como hasta ahora (declarado).
+  - Volcado literal (PNG 2x2 generado por código en el test, sin
+    assets de terceros):
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestImageViewDispatchB18|TestPintarImageViewB18' -v ./maquina/
+    === RUN   TestImageViewDispatchB18
+    --- PASS: TestImageViewDispatchB18 (0.00s)
+    === RUN   TestPintarImageViewB18
+        imagenview_b18_test.go:160: imagen: (20,20)=#FF0000FF (119,20)=#00FF00FF (20,69)=#0000FFFF (119,69)=#FFFFFFFF centro(70,45)=#FFFFFFFF
+    --- PASS: TestPintarImageViewB18 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.161s
+    ok  	nucleo/loader	0.004s
+    ```

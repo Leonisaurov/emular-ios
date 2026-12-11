@@ -1157,3 +1157,40 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 6.512s` / `ok      nucleo/cpu 0.085s`.
+
+- A27-MIXTO-WASM (2026-12-11; commits `4a155be` perfil, `3edf9ce`
+  DISENO §8; sin push, sin enchufar, sin afirmar velocidad ni extrapolar
+  a los 10M): el primer tramo del segmento mixto pasa a ser el módulo
+  WASM emitido (cierre de 14, multipágina, SVC frontera de estado)
+  ejecutado en Node sobre el estado inicial de la ventana, reutilizando
+  la medición de emisión/instanciación/ejecución de esta misma corrida
+  (última instancia = marco transferido; instanciación = solo
+  `WebAssembly.instantiate`, copia de imagen fuera de ambos cronómetros
+  y no medida). En la puerta SVC (estado=1/id=-2, 27 pasos) el traspaso
+  lleva una máquina intérprete fresca por ejecución real con el patrón
+  de eventos de la traza (setup excluido, como en A26, sin trasplantar
+  campos) y verifica el estado completo contra el marco WASM; continúa
+  en intérprete hasta 1M declarados y se compara con la pura a 1M.
+  Sin lockstep diagnóstico inventado: si divergiera se declararía no
+  localizado (el tramo WASM no es paso a paso desde este instrumento).
+  - Tabla literal (corrida 1 de 2; conteos y equivalencias idénticos,
+    solo varían los TIEMPO con la carga):
+    `A27_WASM_TRAMO tiempoEmisionMediana=20.861µs
+    tiempoInstanciacionMedianaNode=1.796245ms
+    tiempoEjecucionMedianaNode=10.885µs estado=1 id=-2`;
+    `A27_TRASPASO pasos=27 tiempoDrive=19.158µs estadoIdentico=true
+    registros=true cpsr=true pc=true thumb=true memoriaFueraMarco=true`;
+    `A27_CONTINUACION ventanaExtendida=1000000 pasosMixtoWasm=1000000
+    tiempoInterpDespues=187.297265ms`;
+    `A27_EQUIVALENCIA_FINAL_MIXTA_WASM registros=true cpsr=true pc=true
+    thumb=true memoriaCompleta=true equivalenciaMixtaWasm=true
+    pasoDivergente=-1 localizacion=sinDivergencia`.
+    Cobertura intacta: ponderada 91,70 %, 1955/1992, 137 no soportadas.
+  - Lectura: traspaso WASM→intérprete exacto en la puerta del SVC y
+    ventana mixta-WASM de 1M idéntica a la pura al final; la
+    instanciación medida domina el coste por ventana medido en esta
+    escala (como en A24/A25), sin extrapolar a los 10M ni afirmar
+    ventaja. La guarda de conexión y el predicado quedan intactos.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 3.708s` / `ok      nucleo/cpu 0.013s`.

@@ -771,9 +771,8 @@ determinista en dos corridas salvo TIEMPO.
 
 **Naturaleza de los destinos (A34, solo instrumento):** los 17 destinos
 se caracterizan en la misma pasada de la traza —decodificación sobre la
-imagen inicial en el destino (`op` del decoder), bloque contenedor en
-el mapa y distancia en pasos desde la llegada al destino hasta el
-siguiente SVC ejecutado de la traza (mínima/mediana/máxima; mediana =
+imagen inicial en el destino (`op` del decoder; decodificación sobre la imagen inicial, no garantía de la op ejecutada en runtime), bloque contenedor en
+el mapa y distancia = índice_SVC − (índice_BLX+1) sobre la traza, con la llegada al destino ASUMIDA en el paso siguiente al BLX (no se verifica traza[paso+1]==destino), contada hasta el SVC clasificado (mínima/mediana/máxima; mediana =
 elemento central tras ordenar)—. Los dos dominantes son de naturaleza
 opuesta: `thumb:0x60DC0` (2208 ejecuciones) decodifica `push` en un
 bloque compilable y su siguiente SVC está **siempre a exactamente 10
@@ -781,8 +780,7 @@ pasos** (min=mediana=max=10: stub corto determinista), mientras
 `thumb:0x3D034` (1156) también empieza en `push` compilable pero su SVC
 siguiente está a distancia mediana **53556** (mín. 92, máx. 107972:
 código mapeado de recorrido largo). El resto: mayoritariamente `push`
-en bloques compilables con SVC a 5–61 pasos (una excepción `ldr` con
-~108000 y un destino `svc` a 18–24 pasos); tres destinos sin bloque en
+en bloques compilables con SVC a 5–61 pasos (tres destinos `ldr`: dos con ~108000 y uno a 10 pasos; y un destino `svc` a 18–24 pasos); tres destinos sin bloque en
 el mapa (`sinBloqueEnMapa`, decodificados igualmente sobre la imagen:
 `push` a distancia mediana 30–61) y **ningún destino no decodificable
 ni fuera de imagen** (sinPosterior=0 en todos: todo destino observado

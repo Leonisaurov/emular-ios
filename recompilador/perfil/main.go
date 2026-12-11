@@ -1456,8 +1456,11 @@ func main() {
 		destino recompilador.ClaveBloque
 	}
 	bufDestinos33 := []destinoPendiente33{}
-	// A34: distancias llegada→SVC siguiente por destino (desde el paso
-	// siguiente al BLX hasta el índice del SVC que cierra el segmento).
+	// A34: distancias por destino = índice_SVC − (índice_BLX+1) sobre la
+	// traza (llegada ASUMIDA en el paso siguiente al BLX, sin verificar
+	// traza[paso+1]==destino; hasta el SVC clasificado que cierra el
+	// segmento). La op por destino se decodifica sobre la imagen inicial
+	// (no garantía de la op ejecutada en runtime).
 	distPorDestino33 := map[recompilador.ClaveBloque][]int{}
 	sinPosterior33 := map[recompilador.ClaveBloque]int{}
 	inicioRegistro33 := time.Now()
@@ -1614,9 +1617,10 @@ func main() {
 	topDest33, sumaTopDest33 := topDestinos33(conteosDest33)
 	topDestA33, sumaTopDestA33 := topDestinos33(conteosDestA33)
 
-	// Caracterización por destino (A34): decode sobre la imagen inicial,
-	// bloque contenedor en el mapa y distancias llegada→Siguiente SVC
-	// ya acumuladas en el bucle de clasificación. Sin rellenar destinos
+	// Caracterización por destino (A34): decode sobre la imagen inicial
+	// (no garantía de la op ejecutada en runtime), bloque contenedor en
+	// el mapa y distancias índice_SVC − (índice_BLX+1) ya acumuladas en
+	// el bucle de clasificación. Sin rellenar destinos
 	// no decodificables o fuera de imagen con el mapa estático.
 	lineasA34 := []string{}
 	{

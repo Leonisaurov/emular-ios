@@ -1510,8 +1510,8 @@
   `d0959da` DISENO §8; sin push, sin enchufar, guarda A17 intacta,
   predicado intacto, snapshots A26/A27 intactos): los 17 destinos de
   A33 se caracterizan en la misma pasada de la traza —decode sobre la
-  imagen inicial en el destino, bloque contenedor en el mapa y
-  distancia en pasos desde la llegada hasta el siguiente SVC ejecutado
+  imagen inicial en el destino (decodificación sobre la imagen inicial, no garantía de la op ejecutada en runtime), bloque contenedor en el mapa y
+  distancia = índice_SVC − (índice_BLX+1) sobre la traza, con la llegada al destino ASUMIDA en el paso siguiente al BLX (no se verifica traza[paso+1]==destino), contada hasta el SVC clasificado
   (mínima/mediana/máxima)—. Sin segunda instancia (una pasada fresca
   diverge de la traza en la primera frontera de evento, como en A33).
   - Tabla literal (idéntica en las dos corridas de 10M; líneas
@@ -1527,7 +1527,7 @@
     `thumb:0x60DD4 ejecuciones=2 op=svc(24) inicioCompilable
     distMediana=18`.
     Los 17 destinos decodifican sobre la imagen (ninguno fuera de
-    imagen ni inválido; sinPosterior=0 en todos). En la misma corrida:
+    imagen ni inválido; sinPosterior=0 en todos). Tres destinos `ldr`: dos con ~108000 y uno a 10 pasos. En la misma corrida:
     `A26_CONTINUACION … pasosPuro=1000000`;
     `A27_CONTINUACION … pasosMixtoWasm=1000000`.
   - Lectura condicional (sin implementar guarda por destino ni afirmar
@@ -1541,3 +1541,16 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.099s` / `ok      nucleo/cpu 0.012s`.
+  - Condición editorial del crítico A34 (solo texto en DISENO §8, este
+    handoff y los comentarios A34 del perfil; sin cambiar números ni
+    clasificación): corregida la frase «una excepción ldr» por el dato
+    exacto —tres destinos `ldr`: dos con ~108000 y uno a 10 pasos— y
+    precisada la definición de distancia como
+    índice_SVC − (índice_BLX+1) sobre la traza, con la llegada al
+    destino ASUMIDA en el paso siguiente al BLX (no se verifica
+    traza[paso+1]==destino), contada hasta el SVC clasificado; la op
+    del destino es decodificación sobre la imagen inicial, no garantía
+    de la op ejecutada en runtime (compatible con la anomalía del
+    destino `svc` 0x60DD4 a distancia 18/24). Gate de la condición:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.170s` / `ok      nucleo/cpu 0.014s`.

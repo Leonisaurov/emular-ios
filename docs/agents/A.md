@@ -1448,3 +1448,35 @@
     mapeados según mapa». Gate de la condición:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.091s` / `ok      nucleo/cpu 0.011s`.
+
+- A33-BLX-DESTINOS (2026-12-11; commits `5a4c6ac` perfil,
+  `e13dc63` DISENO §8; sin push, sin enchufar, guarda A17 intacta,
+  predicado intacto, snapshots A26/A27 intactos): en cada paso BLX-reg de la
+  traza de 10M se registra el destino efectivo como valor del registro
+  Rm leído antes del salto en la propia máquina de la traza (Rm=15:
+  PC+8/PC+4 como `leerRegistro`; prefiltro por patrón confirmado por
+  el decoder —sin segunda instancia: una pasada fresca diverge de la
+  traza en la primera frontera de evento, declarado en DISENO—).
+  - Tabla literal (idéntica en las dos corridas de 10M salvo TIEMPO):
+    `A33_BLX_DESTINOS total=3516 distintos=17
+    top10=[thumb:0x60DC0:2208,thumb:0x3D034:1156,thumb:0x60D7C:70,
+    thumb:0xF6C4:34,thumb:0x5FA1C:15,thumb:0x5FA10:14,thumb:0x63670:7,
+    thumb:0xF6B8:2,thumb:0x60DD4:2,thumb:0x1F978:1] sumaTop10=3509
+    desajustes=0 pasoTruncado=-1 …`;
+    `A33_BLX_DESTINOS_CLASEA total=3516 distintos=17
+    top10=[ídem] sumaTop10=3509 …`.
+    El total coincide con el conteo por mapa de A31 (3516; decodificados
+    entre los sin-op: 0, como en A32). En la misma corrida:
+    `A26_CONTINUACION … pasosPuro=1000000`;
+    `A27_CONTINUACION … pasosMixtoWasm=1000000`.
+  - Lectura para un futuro diseño de guarda por trayecto (sin
+    implementarlo ni afirmar velocidad): los BLX-reg de clase A van
+    mayoritariamente a **dos destinos repetidos** (2208+1156=3364,
+    95,7 %; 17 distintos en total, top-10 = 99,8 %), no dispersos —
+    una guarda futura podría tratar esos destinos de forma específica
+    mucho más barata que sincronizar todo BLX-reg, pero es diseño no
+    medido aquí. El destino es observable en ejecución (valor de Rm),
+    no inferido del mapa estático.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.188s` / `ok      nucleo/cpu 0.013s`.

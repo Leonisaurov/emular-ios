@@ -388,4 +388,11 @@ IR de 27 pasos ni mezclar descubrimiento/emisión con ejecución. Con
 descubrimiento en frío aparte (~44-51 µs/bloque en las corridas A21), el
 A/B no sostiene ninguna ventaja de velocidad de la ruta IR-Go en esta
 ventana; extender la ventana comparable exige descubrir los destinos
-dinámicos que hoy cortan en el paso 27.
+dinámicos que hoy cortan en el paso 27. Corrección del crítico A21: el
+tiempo caliente de la ruta de conexión se segrega en dos campos —
+`tiempoGuardia` (el escaneo BLX+SVC sobre el conjunto completo, vía el
+exportado `ComprobarVentanaBlxSVC`) y `tiempoCalientePuro` (solo
+`EjecutarIR` tras pasar la guarda)—; medido en la ventana de 10M:
+guardia 276,6 µs una vez por ventana frente a 33,9 µs de caliente puro
+en 27 pasos. El `pasosPorSegundo` de la ruta IR se deriva solo del
+caliente puro y sigue sin extrapolarse más allá de la frontera.

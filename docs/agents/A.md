@@ -862,3 +862,15 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.842s` / `ok      nucleo/cpu 0.012s`.
+  - Condición del crítico A21 (vía a: segregar): el `tiempoCaliente`
+    anterior incluía el escaneo `ventanaBlxSVCContiene` (~1992 bloques)
+    dentro de `EjecutarParaEjecucion`. Ahora el perfil cronometra la
+    guarda aparte vía el exportado `ComprobarVentanaBlxSVC`
+    (`tiempoGuardia`) y el caliente puro solo ejecuta `EjecutarIR`
+    (`tiempoCalientePuro`); el `pasosPorSegundo` de la ruta IR se deriva
+    solo de este último. Re-perfil 10M tras el cambio (mismas cifras de
+    cobertura/pasosIR=27/equivalencia): `tiempoGuardia=276.625µs`,
+    `tiempoCalientePuro=33.951µs`, pasosPorSegundo=795264 sobre la
+    ventana comparable de 27 pasos (sin extrapolar, como antes). La
+    cifra anterior de 358µs mezclaba escaneo+ejecución y queda
+    sustituida por esta segregación en DISENO §8.

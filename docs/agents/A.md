@@ -2000,3 +2000,32 @@
     Gate de la condición:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 4.388s` / `ok      nucleo/cpu 0.083s`.
+
+- A44-CULPABLES-FANIN (2026-12-11; commits `f517ad8` perfil,
+  `e0a92ba` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): fan-in de los dos
+  culpables concretos elegidos por criterio declarado —los dos
+  no-emisibles con más pasos propios (top-2 de A41): `thumb:0x627BA`
+  (877352) y `thumb:0x62792` (540290), ambos desplazamiento por
+  registro— sobre los 775 contaminados de A40 (BFS recomputado por
+  bloque), y sensibilidad excluyéndolos del conjunto de los 103.
+  - Tabla literal (idéntica en las dos corridas de 10M salvo TIEMPO):
+    `A44_FANIN alcanzaA=41 pasosAlcanzanA=1796219 alcanzaB=41
+    pasosAlcanzanB=1796219 alcanzaAmbos=41 pasosAlcanzanAmbos=1796219
+    totalContaminados=775 totalPasosContaminados=6414123`;
+    `A44_SENSIBILIDAD soloA=0 pasosSoloA=0 soloB=0 pasosSoloB=0
+    ambos=0 pasosAmbos=0 restantesAmbos=775 pasosRestantesAmbos=6414123`.
+    En la misma corrida: equivalencia A36 intacta (`identicas=229` con
+    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42 intactos y
+    snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad):
+    los mismos 41 bloques (5,3 % de los contaminados) alcanzan a ambos
+    culpables y concentran 1796219 pasos (28,0 % de los contaminados),
+    pero excluir uno solo, el otro o los dos a la vez libera **0**
+    bloques: cada bloque que los alcanza alcanza también a otros
+    culpables del clúster (ninguno se libera en ambas filas simples,
+    como en A42). Nada de que «arreglando X» la ruta acumulativa sea
+    viable (medición posterior y decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 4.985s` / `ok      nucleo/cpu 0.012s`.

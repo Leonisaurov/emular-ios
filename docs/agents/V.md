@@ -341,3 +341,79 @@ refresca `estado.trama_hash_hex`/`trama_hash` releyendo `motor.estado()`
 (solo JS, sin tocar Go ni la rama IPA). Re-sonda en 8772: etiqueta
 `153600 px · 0BBB94453FB52815` (el hash real del cuadro compuesto),
 `pixeles=153600` intactos, `errores=[]`, HUD sin cambios.
+
+## V5 — Toque del puntero sobre el canvas en modo demo (2026-12-11)
+
+### Mapeo pointer→motor en modo demo (antes del arreglo)
+
+- `web/arranque.js` (`#phone-frame`): `pointerdown` exigía
+  `ipaRenderActiva` en su primera guarda —en demo el toque se descartaba
+  antes de `coordsPuntero`—; `pointermove` igual; `soltar`
+  (`pointerup/cancel/blur`) es común pero sin `tocando` previo no hacía
+  nada. Los handlers de inclinación (giroscopio) son de la ruta IPA.
+- Motor: `motor.tocar` → `EnviarToque` →
+  `enviarToqueSelector("touchesEnded:withEvent:")` (`maquina/dyld.go`).
+  Dos puertas lo frenaban en la ruta demo JSON: (1) `!UIActiva ||
+  VistaObjeto==0` devolvía `nil` en silencio —la vía demo (svc #7) nunca
+  fija esos campos; los fija `UIApplicationMain`/`IniciarUIKit` en la
+  ruta Mach-O/IPA, y los tests B2x/B3x los fijan a mano—; (2) el chequeo
+  `imp==0` («sin touchesEnded en …») cortaba **antes** de la cadena de
+  controles (botón, slider, …), y la demo no trae clase GL con IMP.
+- Sonda previa al arreglo (CDP, `Input.dispatchMouseEvent` real sobre el
+  centro del botón localizado escaneando el canvas x20–179/y80–123):
+  `toques` 0→0 y eventos 37→37 tras ambos toques. Con solo el arreglo JS
+  el toque llegaba a `motor.tocar` (log «toque demo … -> vista») pero el
+  motor seguía sin emitir nada (puerta 1).
+
+### Arreglo
+
+- JS (`web/arranque.js`, `pointerdown`): sin `ipaRenderActiva` y con el
+  canvas visible, el toque se entrega a la vista vía `motor.tocar`
+  (mismo camino que la ruta IPA) + `aplicarEstado`, sin inclinación ni
+  `entrarEnPartida` ni lote extra. La rama IPA queda intacta tras la
+  nueva rama demo; `pointermove` sigue exigiendo IPA (el arrastre/
+  inclinación de D17 no se toca) y el home no cambia (canvas oculto ⇒
+  sin entrega).
+- Go (`maquina/dyld.go`, `enviarToqueSelector`): si hay ventana clave
+  visible con jerarquía, se promueve `UIActiva=true` y
+  `VistaObjeto=Ventana` (la ventana visible es la UI activa a efectos de
+  toque, como fijan los tests B2x/B3x a mano); sin ventana visible, el
+  descarte/encolado de siempre. Y el chequeo `imp==0` pasa tras la
+  cadena de controles: si ninguno consume y la vista no tiene handler,
+  el toque se entrega sin handler (default de UIResponder) con
+  `ToquesEntregados++` y evento Diag, en vez de error. Ningún test
+  fijaba el error «sin touchesEnded» (grep en `*_test.go` vacío) y con
+  IMP presente (ruta IPA) el comportamiento es idéntico.
+- El botón «Pulsa» de la demo **no dispara UIControl**: la demo lo crea
+  con `buttonWithType:`+`setTitle:forState:` y sin
+  `addTarget:action:` (sin target/acción el dispatcher de botón lo salta
+  por diseño, `dyld.go:4146`). El tap llega a la ventana, no a una acción.
+
+### Sonda posterior (misma sonda, 8772; coords cliente por la inversa de `coordsPuntero`)
+
+- Antes: `toques=0`, eventos=37, `pixeles=153600`.
+- Tap centro del botón «Pulsa» (framebuffer 100,101): `toques=1`,
+  eventos=38, nuevo evento `toque UIKit touchesEnded:withEvent: en
+  100,101 (sin handler en la vista)`; log JS `toque demo 100,101 ->
+  vista`; `pixeles` intactos, sin errores.
+- Tap fuera del botón (framebuffer 160,430, fondo de ventana):
+  `toques=2`, eventos=39, evento análogo `en 160,430`. El toque despacha
+  a la jerarquía en ambos casos; sin handler en ninguno (la demo no
+  define IMP ni target/action para esas vistas).
+- HUD sin regresión: `pixeles=0`, `toques=0`, canvas oculto y home
+  visible (sin canvas no hay entrega posible). Captura:
+  `~/Develop/.tmp/v5-uikit-tras-toque.png`. `errores=[]` en toda la sonda.
+- Quirk declarado (preexistente, no se toca en V5): `coordsPuntero`
+  supone el contenido con relación de aspecto centrada, pero el CSS de
+  `#phone-frame` estira el canvas (292×518 CSS vs 320×480 backing); un
+  toque exactamente en el centro visual del botón se entrega ~25 px de
+  framebuffer por encima de su centro. Es el mismo mapeo que usa la ruta
+  IPA (su inclinación es relativa y no se inmuta); corregirlo es trabajo
+  aparte sobre el CSS/coords compartidos.
+
+Gate Go literal: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test
+-count=1 -p 1 ./maquina ./loader` → `ok nucleo/maquina 2.026s`,
+`ok nucleo/loader 0.003s`; wasm reconstruido con `bash scripts/build.sh
+js`. `node --check web/arranque.js` y `web/demos.js` limpios.
+`estadoDetalle` de UIKit actualizado solo con la interacción demostrada
+arriba.

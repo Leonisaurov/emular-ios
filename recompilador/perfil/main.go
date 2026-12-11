@@ -2308,6 +2308,70 @@ func main() {
 	for _, clave41 := range noEmisiblesOrdenados41[:min(10, len(noEmisiblesOrdenados41))] {
 		partesTopNoEmisibles41 = append(partesTopNoEmisibles41, fmt.Sprintf("%s:%d:%s", clave41.String(), pasosPorBloque40[clave41], grupoPorBloque38[clave41]))
 	}
+	// Sensibilidad por familia (A42): por cada grupo de causa de A39 se
+	// excluye SOLO ese grupo del conjunto de los 103 y se reclasifica a
+	// los 775 contaminados sobre los mismos cierres de A40. La exclusión
+	// no altera la alcanzabilidad del BFS (solo cambia qué nodos cuentan
+	// como contaminantes), así que basta el conjunto de grupos alcanzados
+	// por bloque de A41: un contaminado pasa a limpio al excluir G si y
+	// solo si todos sus grupos alcanzados son G. En consecuencia las
+	// filas son disjuntas por construcción (ningún bloque se libera con
+	// dos familias distintas) y la unión son los de un único grupo
+	// alcanzado; los multigrupo no los libera ninguna exclusión simple.
+	gruposA39 := make([]string, 0, len(gruposCausa38))
+	for grupo42 := range gruposCausa38 {
+		gruposA39 = append(gruposA39, grupo42)
+	}
+	liberadosPorGrupo42 := map[string]int{}
+	pasosLiberadosPorGrupo42 := map[string]int{}
+	for _, clave42 := range contaminadosLista40 {
+		gruposAlcanzados42 := gruposAlcanzados41[clave42]
+		if len(gruposAlcanzados42) == 1 {
+			g42 := gruposAlcanzados42[0]
+			liberadosPorGrupo42[g42]++
+			pasosLiberadosPorGrupo42[g42] += pasosPorBloque40[clave42]
+		}
+	}
+	gruposOrdenados42 := append([]string(nil), gruposA39...)
+	sort.Slice(gruposOrdenados42, func(i, j int) bool {
+		if pasosLiberadosPorGrupo42[gruposOrdenados42[i]] != pasosLiberadosPorGrupo42[gruposOrdenados42[j]] {
+			return pasosLiberadosPorGrupo42[gruposOrdenados42[i]] > pasosLiberadosPorGrupo42[gruposOrdenados42[j]]
+		}
+		return gruposOrdenados42[i] < gruposOrdenados42[j]
+	})
+	partesFamilias42 := []string{}
+	unionLiberados42, pasosUnionLiberados42 := 0, 0
+	for _, g42 := range gruposOrdenados42 {
+		partesFamilias42 = append(partesFamilias42, fmt.Sprintf("%s|liberados=%d|pasos=%d", g42, liberadosPorGrupo42[g42], pasosLiberadosPorGrupo42[g42]))
+		unionLiberados42 += liberadosPorGrupo42[g42]
+		pasosUnionLiberados42 += pasosLiberadosPorGrupo42[g42]
+	}
+	// Efecto combinado: criterio de elección según A41 —desplazamiento
+	// por registro domina los pasos no-emisibles (top-2 = 85,2 %)— y el
+	// clúster mul+mla es el alcanzado por el bloque contaminado mayor
+	// (top-1 de A41) y por otros cuatro del top-10—. Se excluyen a la vez
+	// los tres grupos-texto (desplazamiento, mul, mla) del conjunto de
+	// contaminantes y se cuenta lo que queda contaminado.
+	excluidosCombinado42 := map[string]bool{}
+	for g42 := range gruposCausa38 {
+		if strings.Contains(g42, "desplazamiento por registro") || strings.Contains(g42, "operación mul ") || strings.Contains(g42, "operación mla ") {
+			excluidosCombinado42[g42] = true
+		}
+	}
+	liberadosCombinado42, pasosLiberadosCombinado42 := 0, 0
+	for _, clave42 := range contaminadosLista40 {
+		libre42 := true
+		for _, g42 := range gruposAlcanzados41[clave42] {
+			if !excluidosCombinado42[g42] {
+				libre42 = false
+				break
+			}
+		}
+		if libre42 {
+			liberadosCombinado42++
+			pasosLiberadosCombinado42 += pasosPorBloque40[clave42]
+		}
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -2572,5 +2636,11 @@ func main() {
 		len(contaminadosLista40), sumaTop10Contaminados41, pasosContaminados40-sumaTop10Contaminados41, pasosContaminados40, strings.Join(partesTopContaminados41, ";"))
 	fmt.Printf("A41_TOP_NOEMISIBLES n=%d sumaTop10=%d resto=%d totalPasosNoEmisibles=%d top=[%s] nota=ordenPasosDescDesempateClave\\n",
 		len(noEmisiblesOrdenados41), sumaTop10NoEmisibles41, pasosNoEmisibles38-sumaTop10NoEmisibles41, pasosNoEmisibles38, strings.Join(partesTopNoEmisibles41, ";"))
+	fmt.Printf("A42_FAMILIAS filas=[%s] nota=excluirSoloEseGrupoDelConjunto103_sobreMismosCierresA40_liberadoSiTodosSusGruposAlcanzadosSonEseGrupo_filasDisjuntasSinDobleConteo\n",
+		strings.Join(partesFamilias42, ";"))
+	fmt.Printf("A42_UNION liberadosPorAlgunaFamilia=%d pasosLiberados=%d multigrupoNoLiberadosPorNinguna=%d pasosMultigrupo=%d totalContaminados=%d nota=ningunBloqueSeLiberaConDosFamiliasExclusionSimpleSoloCambiaClasificacionNoAlcanzabilidad\n",
+		unionLiberados42, pasosUnionLiberados42, contaminados40-unionLiberados42, pasosContaminados40-pasosUnionLiberados42, contaminados40)
+	fmt.Printf("A42_COMBINADO excluyeGrupos=%d liberados=%d pasosLiberados=%d restantes=%d pasosRestantes=%d criterio=desplazamientoDominaTopNoEmisibleA41_yMulMlaDelTopContaminadoA41\n",
+		len(excluidosCombinado42), liberadosCombinado42, pasosLiberadosCombinado42, contaminados40-liberadosCombinado42, pasosContaminados40-pasosLiberadosCombinado42)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

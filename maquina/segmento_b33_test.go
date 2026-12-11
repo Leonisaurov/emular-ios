@@ -378,3 +378,48 @@ func TestSegmentadoScrollEndedB33(t *testing.T) {
 	}
 	t.Logf("segmentado-scroll-ended: fuera-del-viewport no, dentro si")
 }
+
+// TestSegmentadoIdleConsumeLimpiaActivoB33 (incierto nº5 de la
+// re-crítica B33): si el camino idle consume el gesto del segmentado,
+// el estado de captura queda limpio — un segundo ended suelto
+// posterior NO puede aplicar como si hubiera tracking. La captura en
+// began pone además el latch ToquesUIKit (gate del idle real, como
+// en B27-condición); el consumo se ejerce llamando directamente al
+// despachador que la cadena idle invoca.
+func TestSegmentadoIdleConsumeLimpiaActivoB33(t *testing.T) {
+	m, segObj := crearSegmentadoB33(t, true, []string{"Uno", "Dos", "Tres"})
+
+	enviarPanB27(t, m, "began", 170, 42)
+	if !m.segmentadoActivo || !m.ToquesUIKit {
+		t.Fatalf("tras began: activo=%v latch=%v, esperado true/true", m.segmentadoActivo, m.ToquesUIKit)
+	}
+
+	// El idle consume el gesto (misma función que llama la cadena
+	// idle): aplica el segmento 2 y dispara valueChanged...
+	if !m.despacharSegmentadoUIKit(170, 42, "idle") {
+		t.Fatal("despacharSegmentadoUIKit(idle) no consumió el gesto capturado")
+	}
+	if got := selSegmentoB33(t, m, segObj); got != 2 {
+		t.Fatalf("consumo idle: selección=%d, esperado 2", got)
+	}
+	if m.Registros.R[15] != 0x7400 {
+		t.Fatalf("consumo idle: PC=0x%X, esperado valueChanged 0x7400", m.Registros.R[15])
+	}
+	// ...y la captura queda limpia (sin tracking rancio).
+	if m.segmentadoActivo || m.segmentadoObj != 0 {
+		t.Fatalf("tras consumo idle: activo=%v obj=%d, esperado limpio", m.segmentadoActivo, m.segmentadoObj)
+	}
+	cerrarEventoPanB27(m)
+
+	// Segundo ended suelto dentro del rect (segmento 0): SIN selección
+	// nueva ni evento — si aplicara, el activo quedó rancio.
+	eventos := m.HLE.EventosBucle
+	tocarB15(t, m, 60, 42)
+	if got := selSegmentoB33(t, m, segObj); got != 2 {
+		t.Fatalf("segundo ended suelto aplicó con tracking rancio: selección=%d, esperado 2 intacta", got)
+	}
+	if m.HLE.EventosBucle != eventos {
+		t.Fatalf("segundo ended suelto disparó eventos: %d → %d", eventos, m.HLE.EventosBucle)
+	}
+	t.Logf("segmentado-idle-limpia: consumo idle sin activo rancio")
+}

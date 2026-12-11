@@ -156,3 +156,105 @@ func TestTabBarSinItemsB20(t *testing.T) {
 		}
 	}
 }
+
+// barraConNItemsB20 construye por dispatch una barra de 320x49 con un
+// NSArray de n items (0, 1 o 2) y se lo asigna con setItems:.
+func barraConNItemsB20(t *testing.T, n int) (*Maquina, uint32, uint32, []uint32) {
+	t.Helper()
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.HLE.UIActiva = true
+	m.HLE.Clases[0x6000] = "UITabBar"
+	m.HLE.Clases[0x6001] = "UITabBarItem"
+	m.HLE.Clases[0x6002] = "NSArray"
+	m.HLE.Clases[0x6004] = "DelegadoTab"
+	m.HLE.Metodos["DelegadoTab"] = map[string]uint32{"tabBar:didSelectItem:": 0x7200}
+	m.HLE.Vista = "VistaPrueba"
+	m.HLE.VistaObjeto = 0x9000
+	m.HLE.Instancias[0x9000] = "VistaPrueba"
+	m.HLE.Metodos["VistaPrueba"] = map[string]uint32{"touchesEnded:withEvent:": 0x7100}
+
+	enviarMensajeHLE(t, m, 0x6000, "alloc", 0, 0, 0)
+	barObj := m.Registros.R[0]
+	const scratch = 0x9000
+	m.Memoria.Escribir32(scratch, math.Float32bits(320))
+	m.Memoria.Escribir32(scratch+4, math.Float32bits(49))
+	enviarMensajeHLE(t, m, barObj, "initWithFrame:", 0, 0, scratch)
+
+	var items []uint32
+	for i := 0; i < n; i++ {
+		enviarMensajeHLE(t, m, 0x6001, "alloc", 0, 0, 0)
+		items = append(items, m.Registros.R[0])
+	}
+	const dirPila = 0x9200
+	m.Memoria.Escribir32(dirPila, 0) // terminador en pila
+	var r2, r3 uint32
+	if n > 0 {
+		r2 = items[0]
+	}
+	if n > 1 {
+		r3 = items[1]
+	}
+	enviarMensajeHLE(t, m, 0x6002, "arrayWithObjects:", r2, r3, dirPila)
+	arrObj := m.Registros.R[0]
+	enviarMensajeHLE(t, m, barObj, "setItems:", arrObj, 0, 0)
+	return m, barObj, arrObj, items
+}
+
+// TestArrayWithObjectsLongitudesB20 (condición 1): arrays de 0, 1 y 2
+// objetos sin item fantasma 0; la barra de 1 item selecciona en toda
+// su anchura, incluido el borde derecho x==320.
+func TestArrayWithObjectsLongitudesB20(t *testing.T) {
+	for _, n := range []int{0, 1, 2} {
+		m, barObj, arrObj, items := barraConNItemsB20(t, n)
+		if got := len(m.HLE.Vistas[barObj].TabItems); got != n {
+			t.Fatalf("n=%d: TabItems len=%d, esperado %d", n, got, n)
+		}
+		if _, fantasma := m.HLE.ItemsTab[0]; fantasma {
+			t.Fatalf("n=%d: existe ItemsTab[0] fantasma", n)
+		}
+		enviarMensajeHLE(t, m, barObj, "items", 0, 0, 0)
+		if m.Registros.R[0] != arrObj {
+			t.Fatalf("n=%d: getter items = 0x%X, esperado array 0x%X", n, m.Registros.R[0], arrObj)
+		}
+		if n == 1 {
+			// Borde derecho exacto (x=320): selecciona el único item.
+			enviarMensajeHLE(t, m, 0x6004, "alloc", 0, 0, 0)
+			delegado := m.Registros.R[0]
+			enviarMensajeHLE(t, m, barObj, "setDelegate:", delegado, 0, 0)
+			tocarB15(t, m, 320, 24)
+			if m.Registros.R[15] != 0x7200 {
+				t.Fatalf("borde derecho 1-item: PC=0x%X, esperado delegate 0x7200", m.Registros.R[15])
+			}
+			enviarMensajeHLE(t, m, barObj, "selectedItem", 0, 0, 0)
+			if m.Registros.R[0] != items[0] {
+				t.Fatalf("borde derecho: selectedItem = 0x%X, esperado 0x%X", m.Registros.R[0], items[0])
+			}
+		}
+	}
+}
+
+// TestTabBarGettersYSinDelegateB20 (condición 2): badgeValue/items por
+// dispatch real, y toque sin delegate registrado (selecciona sin crash
+// y sin despacho didSelectItem).
+func TestTabBarGettersYSinDelegateB20(t *testing.T) {
+	m, barObj, items := crearTabB20(t)
+	enviarMensajeHLE(t, m, items[1], "badgeValue", 0, 0, 0)
+	if m.Registros.R[0] == 0 || m.Registros.R[0] != m.HLE.ItemsTab[items[1]].BadgePtr {
+		t.Fatalf("badgeValue getter = 0x%X, esperado el NSString fijado 0x%X", m.Registros.R[0], m.HLE.ItemsTab[items[1]].BadgePtr)
+	}
+	enviarMensajeHLE(t, m, barObj, "items", 0, 0, 0)
+	if m.Registros.R[0] != m.HLE.Vistas[barObj].TabArrayObj || m.Registros.R[0] == 0 {
+		t.Fatalf("items getter = 0x%X, esperado el array 0x%X", m.Registros.R[0], m.HLE.Vistas[barObj].TabArrayObj)
+	}
+
+	m.HLE.Vistas[barObj].TabDelegado = 0
+	eventosAntes := m.HLE.EventosBucle
+	tocarB15(t, m, 240, 24)
+	if !m.HLE.ItemsTab[items[2]].Seleccionado {
+		t.Fatal("sin delegate el toque no seleccionó el tercer item")
+	}
+	if m.Registros.R[15] == 0x7200 || m.HLE.EventosBucle != eventosAntes {
+		t.Fatalf("sin delegate hubo despacho didSelectItem: PC=0x%X eventos=%d", m.Registros.R[15], m.HLE.EventosBucle)
+	}
+}

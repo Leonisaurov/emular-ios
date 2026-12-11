@@ -1019,3 +1019,26 @@ esa familia haga viable la ruta acumulativa (eso exige medición
 posterior y decisión D5, fuera de alcance)—. La equivalencia de A36,
 los conteos de A38/A40/A41, los snapshots de A26/A27 y el predicado
 quedan intactos en la misma corrida.
+
+**Culpables concretos del top-3 (A43, solo instrumento):** para los tres
+contaminados con más pasos de A41, el conjunto de no-emisibles alcanzado
+por el BFS de A40 desde ESE bloque (derivación del cierre real de cada
+bloque, no de la lista global; solo conjunto alcanzado, sin cadena de
+sucesores inferida —el instrumento no reconstruye caminos—):
+`thumb:0x64228` (1179648 pasos) alcanza **2** culpables,
+`thumb:0x63ECC` (mla, 1792 pasos) y `thumb:0x63EA0` (mul, 13): suman
+**1805 pasos (0,15 % de los del bloque; 0,11 % de los 1663693 de los
+103)** — culpables apenas ejecutados que contaminan al bloque más
+caliente por su cierre—. `thumb:0x62A18` (1082595) alcanza **10**, todos
+de desplazamiento por registro, encabezados por `thumb:0x627BA`
+(877352) y `thumb:0x62792` (540290): suman **1464268 (135 % de los del
+bloque; 88,0 % de los 1663693)**. `thumb:0x62174` (960960) alcanza
+**1**, `thumb:0x623F2` (registro fuera del banco, 28 pasos): suma 28
+(0,0029 % del bloque). Lectura acotada a esta traza/modelo: la
+contaminación de los más calientes se concentra en muy pocos PC
+concretos (1–10 por bloque), con dos perfiles opuestos —culpables casi
+no ejecutados en dos casos, culpables que son el trabajo dominante en
+el otro—; sin afirmar que «arreglando X» la ruta acumulativa sea viable
+(medición posterior y decisión D5, fuera de alcance)—. La equivalencia
+de A36, los conteos de A38/A40/A41/A42, los snapshots de A26/A27 y el
+predicado quedan intactos en la misma corrida.

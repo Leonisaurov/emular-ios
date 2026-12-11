@@ -19434,3 +19434,11 @@
 - Comando: `git cherry-pick 181a72a cabce58 f89a3fe`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit13-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 219 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A46/B56 en curso; el frente V queda libre tras V18 (las trece demos B34–B55 están registradas y verificadas en destino).
+
+### 2026-12-11 06:58 — B56 integrada (search bar); B57 asignada
+- Objetivo: integrar B56 (UISearchBar mínimo) tras crítica APROBAR.
+- Hecho: cherry-pick `09d8220`..`94c632f` → `main` (`f72e97f`..`44b2555` en la línea integrada) resolviendo el `setDelegate:` duplicado por séptima vez: la rama UISearchBar va fusionada en el case único de main con la semántica ya corregida de su fix (nace vía obtenerVista sin frame, para que un setDelegate: previo al frame no se pierda — el pick duplicado de ese fix se descartó vacío al fusionar). Resultado integrado: text/setText: verbatim con \n en almacenamiento (una línea al pintar, semántica B31), placeholder reutilizado de B12 sin rama nueva (solo con texto vacío, nunca con texto), insert/delete al final con delegate searchBar:textDidChange: SOLO por edición efectiva y solo con IMP (texto leído en el callback vía getter durante su ejecución; setText: programático nunca dispara, fijado con IMP vivo), sin cursor/selección/teclado modelados. Gate `./maquina ./loader` verde en destino y WASM reconstruido (`UISearchBar` ×4 en el binario). Creada B57 (escena demo con search bar) asignada a B.
+- Comando: `git cherry-pick 09d8220 f57c1e8 21ec4c3 94c632f` (con fusión del case setDelegate y skip del pick duplicado vacío);
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cadena aplicada; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A46/B57 en curso; el frente V queda libre tras V18.

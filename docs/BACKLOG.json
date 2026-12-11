@@ -1960,7 +1960,7 @@
       "prioridad": 4,
       "dependencias": ["B55-DEMO-RECOGNIZERS13"],
       "criterios_aceptacion": ["text round-trip por _objc_msgSend; placeholder visible solo sin texto (píxeles) y el modelo conserva texto vacío real", "delegate de cambio despacha solo por edición (insert/delete) con el texto capturado en el callback, nunca por setText: programático (fijado con IMP)", "sin regresión B1-B55 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/*_test.go"],
       "commit_base": "36ae067",
@@ -1979,6 +1979,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B55 integrada en main (demo uikit13 verificada por loader+Ejecutar, sha cc4aed98…608ccb8 reverificado en destino, ruta 200 3154 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V17 probado doce veces",
       "proxima_accion": "Entrada UIKit 13 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "B57-DEMO-SEARCHBAR",
+      "objetivo": "Escena web ejecutable con UISearchBar (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que crea un UISearchBar con placeholder y texto fijados por la propia demo y delegate registrado en `metodos`, verificado por la vía real de carga enviando una edición desde el test Go y aseverando el dispatch solo-por-edición con el texto leído en el callback",
+      "prioridad": 4,
+      "dependencias": ["B56-UISEARCHBAR"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera placeholder/texto en el modelo, una edición (insert/delete) que despacha searchBar:textDidChange: con el texto vigente leído en el callback, y setText: programático sin dispatch", "generador determinista sin regresión en escenas 1-13 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B56 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "36ae067",
+      "evidencia": "B56 integrada (search bar con delegate solo-por-edición verificado en destino con fusión del setDelegate); la search bar no tiene escena web todavía (escenas 1-13 cubren el resto de controles/gestos integrados)",
+      "proxima_accion": "Generar escena con search bar (placeholder+texto+delegate) y test de edición por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

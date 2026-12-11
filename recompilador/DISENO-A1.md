@@ -618,3 +618,23 @@ Declaración: ventana mixta-WASM declarada de 1M pasos, prohibido
 extrapolar a los 10M, sin ventaja afirmada; la instanciación medida
 domina el coste por ventana medido en esta escala, como en A24/A25, y
 nada queda enchufado al motor.
+
+**Mixto-WASM hasta la ventana completa (A28, solo instrumento):** la
+continuación mixta-WASM de A27 se extiende hasta el total de la traza
+(10M pasos en las corridas de esta tarea) con checkpoints de
+equivalencia COMPLETA (registros/CPSR/PC/thumb/memoria) cada 1M pasos
+frente a la ruta pura avanzada por los mismos millones con el mismo
+patrón de eventos. Los 10 checkpoints equivalen (`true` en todo el
+estado en los diez hitos) en dos corridas deterministas —solo varían los
+tiempos por tramo con la carga—; primer checkpoint divergente: ninguno
+(−1). La localización es por millón contra la pura, sin afirmar ningún
+lockstep paso a paso sobre el tramo WASM (que el instrumento no
+ejecuta). La fórmula gateada de A27 (`eqFinalMixtaWasm` exige también
+`eqTraspasoWasm`, incluido en el checkpoint de 1M) y la guarda BLX+SVC
+de A17 quedan intactas; el predicado de cobertura no cambia.
+Declaración: la ventana medida es la traza completa de 10M de esta
+corrida —nada se extrapola más allá de ella— y no se afirma ventaja
+(algunos tramos por millón de la mixta y de la pura se alternan en
+25-95 ms según la carga concurrente; la instanciación del primer tramo
+domina como coste por ventana medido, como en A24/A25). Nada queda
+enchufado al motor.

@@ -19286,3 +19286,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A42/B45-fix en curso.
+
+### 2026-12-11 06:30 — B45 integrada (tap gesture recognizer); B46 asignada
+- Objetivo: integrar B45 (UITapGestureRecognizer) tras su re-crítica APROBAR.
+- Hecho: cherry-pick `92ad149`..`c8123dd` → `main` (`5a1f817`..`36ae067` en la línea integrada): tap recognizer sobre la maquinaria B42 sin camino paralelo (mismo registro con EsTap, adjunción ignorada duplicada, init/addTarget que reasigna), umbral euclídeo de 10 pt desde el began, dispatch único con recognized (=3) leído dentro del IMP real, cancelación sobre umbral sin dispatch, rearme en el siguiente began con el botón hijo vivo tras el gesto, exclusión mutua tap/pan por objeto mayor fijada en ambas órdenes, precedencia tras la alerta, y los dos fixes menores de la 2ª ronda (segundo began roba el slot reseteando al previo a possible con Diag —rojo→verde— y Diag nombrado por tipo). Gate `./maquina ./loader` verde en destino y WASM reconstruido (`UITapGestureRecognizer` ×4 en el binario). Creada B46 (octava escena demo con tap recognizer) asignada a B.
+- Comando: `git cherry-pick 92ad149 2ff398f ffb04a8 114abe3 235e975 c8123dd`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio (auto-merge de dyld.go); tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A42/B46 en curso; el frente V queda libre tras V12.

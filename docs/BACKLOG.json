@@ -1674,7 +1674,7 @@
       "prioridad": 4,
       "dependencias": ["B44-DEMO-PAN"],
       "criterios_aceptacion": ["secuencia tap (began+ended en el sitio) despacha una vez con el IMP capturado; arrastre más allá del umbral declarado no despacha (cancelled/possible, fijado por test)", "precedencia con controles subyacentes declarada (reconocedor adjunto vs botón hijo en el mismo punto) y sin regresión del pan de B42 ni del scroll B27", "sin regresión B1-B44 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "0ee2877",
@@ -1706,6 +1706,19 @@
       "commit_base": "fa676d7",
       "evidencia": "A41: concentración medida (top-10 contaminados = 87,2 % de sus pasos; dos familias dominan los pasos no emisibles: desplazamiento por registro y blx-reg/extender en el top)",
       "proxima_accion": "Recalcular limpios excluyendo cada familia de causa y medir pasos liberados"
+    },
+    {
+      "id": "B46-DEMO-TAP",
+      "objetivo": "Octava escena web ejecutable (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que adjunta un UITapGestureRecognizer a una vista con target/acción registrados en `metodos`, verificado por la vía real de carga enviando un tap limpio desde el test Go y aseverando el dispatch con recognized en el callback, más un arrastre sobre el umbral sin dispatch",
+      "prioridad": 4,
+      "dependencias": ["B45-TAPGESTURE"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera tap reconocido una vez (estado leído en el IMP) y arrastre sin dispatch, con volcado literal", "generador determinista sin regresión en escenas 1-7 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B45 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "03a6869",
+      "evidencia": "B45 integrada (tap recognizer con umbral 10 pt y rearme verificados en destino); el tap recognizer no tiene escena web todavía (la escena 7 es de pan)",
+      "proxima_accion": "Generar escena 8 (tap recognizer adjunto) con test de secuencia por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

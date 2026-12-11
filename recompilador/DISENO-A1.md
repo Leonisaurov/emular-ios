@@ -709,3 +709,28 @@ Nota de instrumento: la medición Node devuelve SHA-256 de la memoria
 fuera del marco `[76,tamano)` en vez de volcar la memoria completa a un
 fichero temporal (disco al 100 % en esta sesión: ENOSPC al escribirla);
 la equivalencia de memoria en A24/A27 se compara por ese hash.
+
+**Sin-op decodificados (A32):** los 818063 pasos sin op en el mapa de
+bloques se reclasifican por decodificación real del opcode en la palabra
+de la imagen inicial en ese PC (Thumb/ARM según el modo del paso, misma
+distinción BLX-reg/SVC que el mapa, cacheada por PC). Resultado
+determinista en dos corridas: **los 818063 decodifican válidos**
+(`decodificados=818063`, residual fuera de imagen 0 e inválidos 0:
+ningún resto sin clasificar), de ellos **145317 son SVC** y **0 son
+BLX-reg**. Es decir, entre los sin-op había 145317 ejecuciones SVC de
+stubs no descubiertos como bloques (36 SVC sí estaban en el mapa). La
+clasificación A31 se re-emite contándolos: la suma de pasos por clase es
+exactamente 10000000 (`sumaClases=10000000 totalTraza=10000000`), la
+primera aparición no cambia (SVC en 27, BLX-reg en 944; clase global
+(b)) y los SVC decodificados parten el antiguo tramo final: segmentos
+145354 (antes 37), **clase A=2358 segmentos / 250552 pasos (2,51 %)**
+(antes 4 / 9999386), clase B=142995 / 9361802 pasos, clase C=1 (tramo
+final de 387646 pasos sin SVC ni BLX-reg), D=0 como antes (no medible
+sin ruta hipotética). Lectura de guarda actualizada: la cautela «según
+mapa» queda cerrada por la decodificación para la totalidad de la
+traza (residual 0); una hipotética guarda por segmentos rechazaría el
+2,51 % de los pasos (la clase A, donde un BLX-reg precede de verdad a
+un SVC ejecutado en el mismo segmento) frente al 100 % de la de
+conjunto completo sobre esta traza —sin implementar la guarda por
+trayecto ni afirmar velocidad—. Los snapshots de A26/A27 y el
+predicado quedan intactos.

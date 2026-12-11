@@ -1457,10 +1457,10 @@ func main() {
 	}
 	bufDestinos33 := []destinoPendiente33{}
 	// A34: distancias por destino = índice_SVC − (índice_BLX+1) sobre la
-	// traza (llegada ASUMIDA en el paso siguiente al BLX, sin verificar
-	// traza[paso+1]==destino; hasta el SVC clasificado que cierra el
-	// segmento). La op por destino se decodifica sobre la imagen inicial
-	// (no garantía de la op ejecutada en runtime).
+	// traza (llegada verificada en el paso siguiente al BLX desde A35:
+	// traza[paso+1]==destino en 3516/3516; hasta el SVC clasificado que
+	// cierra el segmento). La op por destino se decodifica sobre la
+	// imagen inicial (no garantía de la op ejecutada en runtime).
 	distPorDestino33 := map[recompilador.ClaveBloque][]int{}
 	sinPosterior33 := map[recompilador.ClaveBloque]int{}
 	inicioRegistro33 := time.Now()
@@ -1616,6 +1616,80 @@ func main() {
 	}
 	topDest33, sumaTopDest33 := topDestinos33(conteosDest33)
 	topDestA33, sumaTopDestA33 := topDestinos33(conteosDestA33)
+
+	// Verificación de llegada BLX (A35): para cada BLX-reg registrado en
+	// la traza, traza[paso+1] debe ser exactamente el destino {Dir,Thumb}
+	// registrado en A33. Los desajustes se clasifican solo con evidencia
+	// de la propia traza (PC siguiente, si es SVC clasificado, si está
+	// en el mapa o es otro destino registrado); una frontera de evento
+	// entre el BLX y el paso siguiente no es medible desde la traza.
+	llegadasVerificadas33 := 0
+	desajustesLlegada33 := 0
+	primerDesajustePaso33 := -1
+	var primerDesajusteDestino33, primerDesajustePC33 recompilador.ClaveBloque
+	primerDesajusteEsSVC33 := false
+	primerDesajusteEnMapa33 := false
+	verificadasPorDestino33 := map[recompilador.ClaveBloque]int{}
+	desajustesPorDestino33 := map[recompilador.ClaveBloque]int{}
+	desajusteSigEsSVC33, desajusteSigEsDestino33, desajusteSigEnMapa33 := 0, 0, 0
+	for paso33, destino33 := range destinosPorPaso33 {
+		verificada := paso33+1 < len(traza) && traza[paso33+1] == destino33
+		if verificada {
+			llegadasVerificadas33++
+			verificadasPorDestino33[destino33]++
+			continue
+		}
+		desajustesLlegada33++
+		desajustesPorDestino33[destino33]++
+		// Clasificación del paso siguiente desde la traza (mapa o decode).
+		var pcSig33 recompilador.ClaveBloque
+		esSVC33, enMapa33 := false, false
+		if paso33+1 < len(traza) {
+			pcSig33 = traza[paso33+1]
+			if opSig, clasificadoSig := opPorPCFull[pcSig33]; clasificadoSig {
+				enMapa33 = true
+				esSVC33 = opSig == recompilador.IROpSVC
+			} else {
+				esSVC33 = clasificarDec31(pcSig33) == 1
+			}
+		}
+		if esSVC33 {
+			desajusteSigEsSVC33++
+		}
+		if _, esDestino := conteosDest33[pcSig33]; esDestino {
+			desajusteSigEsDestino33++
+		}
+		if enMapa33 {
+			desajusteSigEnMapa33++
+		}
+		if primerDesajustePaso33 < 0 || paso33 < primerDesajustePaso33 {
+			primerDesajustePaso33 = paso33
+			primerDesajusteDestino33 = destino33
+			primerDesajustePC33 = pcSig33
+			primerDesajusteEsSVC33 = esSVC33
+			primerDesajusteEnMapa33 = enMapa33
+		}
+	}
+	lineasA35PorDestino := []string{}
+	{
+		clavesDest35 := make([]recompilador.ClaveBloque, 0, len(conteosDest33))
+		for clave := range conteosDest33 {
+			clavesDest35 = append(clavesDest35, clave)
+		}
+		sort.Slice(clavesDest35, func(i, j int) bool {
+			if conteosDest33[clavesDest35[i]] != conteosDest33[clavesDest35[j]] {
+				return conteosDest33[clavesDest35[i]] > conteosDest33[clavesDest35[j]]
+			}
+			if clavesDest35[i].Dir != clavesDest35[j].Dir {
+				return clavesDest35[i].Dir < clavesDest35[j].Dir
+			}
+			return !clavesDest35[i].Thumb && clavesDest35[j].Thumb
+		})
+		for _, clave := range clavesDest35 {
+			lineasA35PorDestino = append(lineasA35PorDestino, fmt.Sprintf("A35_LLEGADA_POR_DESTINO %s verificadas=%d desajustes=%d ejecuciones=%d",
+				clave, verificadasPorDestino33[clave], desajustesPorDestino33[clave], conteosDest33[clave]))
+		}
+	}
 
 	// Caracterización por destino (A34): decode sobre la imagen inicial
 	// (no garantía de la op ejecutada en runtime), bloque contenedor en
@@ -1833,6 +1907,15 @@ func main() {
 	fmt.Printf("A33_BLX_DESTINOS_CLASEA total=%d distintos=%d top10=[%s] sumaTop10=%d nota=segmentosClaseAdeA32\n",
 		totalBLXA33, len(conteosDestA33), topDestA33, sumaTopDestA33)
 	for _, linea := range lineasA34 {
+		fmt.Println(linea)
+	}
+	fmt.Printf("A35_LLEGADA verificadas=%d desajustes=%d primerDesajustePaso=%d nota=traza[paso+1]==destinoDirThumb\n",
+		llegadasVerificadas33, desajustesLlegada33, primerDesajustePaso33)
+	if primerDesajustePaso33 >= 0 {
+		fmt.Printf("A35_DESAJUSTE_PRIMERO paso=%d destino=%s pcSiguiente=%s siguienteEsSVCClasificado=%v siguienteEnMapa=%v desajustesSigEsSVC=%d desajustesSigEsDestinoRegistrado=%d desajustesSigEnMapa=%d nota=fronteraDeEventoEntreMediasNoMedibleDesdeTraza\n",
+			primerDesajustePaso33, primerDesajusteDestino33, primerDesajustePC33, primerDesajusteEsSVC33, primerDesajusteEnMapa33, desajusteSigEsSVC33, desajusteSigEsDestino33, desajusteSigEnMapa33)
+	}
+	for _, linea := range lineasA35PorDestino {
 		fmt.Println(linea)
 	}
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")

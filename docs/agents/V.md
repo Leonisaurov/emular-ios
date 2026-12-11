@@ -256,3 +256,85 @@ orquestador tras D17: sigue sin afirmarse, y `estadoDetalle` no cambia.
 Verificación V3 (literal): `node --check web/demos.js` limpio;
 `curl …/demos/uikit.json` → `200 1931`; `curl …/demos.js` → `200 18155`
 (8772 de este worktree, vivo; no hizo falta relanzarlo).
+
+## V4 — Dibujo de las demos con vistas en el teléfono (2026-12-11)
+
+Síntoma (sonda del orquestador): click en «UIKit» cargaba y ejecutaba la
+demo (pasos 140, eventos `_objc_msgSend` reales) pero el teléfono seguía
+en el home (`pixeles=0`).
+
+### Mapeo de la vía de dibujo
+
+- **Home del launcher**: HTML estático (`#home-screen`); se ve siempre
+  que `#phone-frame` está oculto. No usa el framebuffer.
+- **IPA**: `arranque.js` pone `ipaRenderActiva=true` al cargar el IPA;
+  tras cada lote, `pintarTrama` (con `pixeles>0`) llama a
+  `pintarTramaTelefono()`, que copia `motor.tramaEn()`/`motor.trama()`
+  (el `HLE.Framebuffer` GL, servido por `cmd/engine/main.go:279-328`)
+  sobre `#phone-frame` y oculta el home.
+- **Demo JSON**: `btn-ejecutar`→`motor.ejecutar()`→`aplicarEstado()`→
+  `pintarTrama()`, pero la rama de teléfono exigía `ipaRenderActiva`, así
+  que para demos nunca se pintaba el canvas. Y en el motor tampoco
+  llegaba el raster: la composición de `VistaUI` vive en el gancho
+  `consumirInstantaneaVistas` (`maquina/gl_presentar_vistas.go:54-64`),
+  que solo corre dentro de `presentarDatos` —es decir, al presentar un
+  cuadro GL (`tramaPendiente`) o vía el exportado `PresentarCuadro`—.
+  Una demo sin GL nunca marca `tramaPendiente`/`tramaSucia`, luego
+  `SincronizarTrama` sale pronto (`maquina/gl.go:993-995`) y nadie compone
+  la jerarquía sobre el framebuffer; además `presentarDatos` solo copia a
+  `UltimoFramebuffer` si `Pixeles>0` (conteo GL, `gl.go:926`), que en la
+  demo vale 0. `RenderizarVistas` solo lo llamaban los tests.
+
+### Arreglo (reutilizando los caminos existentes)
+
+- Binding nuevo `motor.presentarDemo` en `cmd/engine/main.go` (tras
+  `tramaEn`, API `NucleoMotor` compatible: solo añade): si no hay
+  jerarquía (`Vistas`/`Botones` vacíos) devuelve `{"pixeles":0}` sin
+  tocar nada; si la hay, llama al exportado `maq.HLE.PresentarCuadro()`
+  (compone con el mismo gancho de la ruta GL sobre `HLE.Framebuffer`
+  320×480) y mide el cuadro compuesto (píxeles ≠ `ColorLimpio`, FNV-1a),
+  fijando `Pixeles`/`TramaHash` y su espejo `Ultimos*` para que
+  `estado()`, `trama()` e `Icono()` sean coherentes.
+- `web/arranque.js` (`pintarTrama`, rama no-IPA): tras cada instantánea
+  de demo llama a `presentarDemo()`; si devuelve `pixeles>0` pinta el
+  teléfono con el camino ya existente (`pintarTramaTelefono`) y actualiza
+  el snapshot local; si devuelve 0 (sin jerarquía), restablece el home
+  (canvas oculto) para que un cambio de demo no deje el frame anterior.
+  La rama IPA (`ipaRenderActiva`) no se toca.
+- `web/demos.js`: el `estadoDetalle` de UIKit deja de decir «pendiente»
+  y cita la verificación por sonda (abajo). `web/sonda.wasm` reconstruido
+  con `bash scripts/build.sh js`.
+
+### Evidencia de navegador (CDP 9222 serializado, vista del worktree en 8772)
+
+Sonda propia (`~/Develop/.tmp/v4probe/probe.mjs`, fuera del repo):
+click en `.app[data-app="UIKit"]` → Ejecutar (lote de 2000 pasos; la demo
+termina en 140) →
+
+```json
+{ "pixeles": 153600, "pasos": 140, "trama": "0BBB94453FB52815",
+  "frameOculto": false, "homeOculto": true, "lienzo": [320, 480],
+  "px90_156": [255,255,255,255], "px25_156": [23,209,40,255],
+  "seleccionada": "UIKit", "bundle": "demo.nucleo.uikit", "errores": [] }
+```
+
+Los píxeles de muestra coinciden con los del test Go
+(`TestDemoUIKitB34`: `(90,156)=#FFFFFFFF`, pista `(25,156)=#17D128FF`).
+Captura: `~/Develop/.tmp/v4-uikit.png` (se ve la ventana con «Hola
+UIKit», el botón «Pulsa» y el slider al 25% dentro del teléfono).
+No-regresión HUD en la misma sonda (tras recargar): `pixeles=0`,
+`frameOculto=true`, `homeOculto=false`, sin errores. Además
+`node scripts/cdp-check.mjs http://127.0.0.1:8772/ …` →
+`"ok": true, "solape": false, "medidasValidas": true, "errores": []`.
+La ruta IPA no se sondeó en navegador (el worktree no tiene
+`web/ipa-ref`: en 8772 da 404); su camino no cambia por construcción
+(la rama nueva exige `!ipaRenderActiva` y `presentarDemo` sin jerarquía
+es no-op), y el gate Go sigue verde.
+
+Gate Go literal: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test
+-count=1 -p 1 ./maquina ./loader` → `ok nucleo/maquina 0.224s`,
+`ok nucleo/loader 0.003s`. `node --check web/arranque.js` y
+`web/demos.js` limpios. Detalle cosmético: la etiqueta de `#gl-frame`
+muestra el hash de la instantánea previa en el primer frame de demo (se
+actualiza en la siguiente); el canvas del teléfono, que es la superficie
+de la tarea, se pinta en el acto.

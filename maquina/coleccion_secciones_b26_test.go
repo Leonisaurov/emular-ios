@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"nucleo/core"
 	"nucleo/loader"
 )
 
@@ -257,4 +258,119 @@ func TestPintarColeccionSeccionesB26(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestColeccionSeccionesPreservaTrasHuecoB26 (C1): tras seleccionar una
+// celda válida, tocar el relleno tras la última celda de una sección
+// (y el relleno bajo la última celda de la última) NO cambia la
+// selección previa: el getter sigue devolviendo (2,2).
+func TestColeccionSeccionesPreservaTrasHuecoB26(t *testing.T) {
+	m, colObj := crearColeccionSeccionesB26(t, seccionesB26)
+	vista := m.HLE.Vistas[colObj]
+	cerrarEvento := func() { m.atenderSVC(core.SvcEventoFin) }
+
+	// Celda válida: «Nueve» = sección 2, item 2 (fila global 2, col 2).
+	tocarB15(t, m, 200, 200)
+	if vista.ColeccionSelSec != 2 || vista.ColeccionSelItem != 2 {
+		t.Fatalf("selección inicial = (%d,%d), esperado (2,2)", vista.ColeccionSelSec, vista.ColeccionSelItem)
+	}
+	cerrarEvento()
+
+	// Relleno tras «Seis» (sección 1, fila 1 col 3): sin cambio.
+	tocarB15(t, m, 280, 120)
+	if vista.ColeccionSelSec != 2 || vista.ColeccionSelItem != 2 {
+		t.Fatalf("tras el hueco: selección = (%d,%d), esperado (2,2) intacta", vista.ColeccionSelSec, vista.ColeccionSelItem)
+	}
+	if m.Registros.R[15] != 0x7100 {
+		t.Fatalf("toque en hueco no llegó a la vista: PC=0x%X", m.Registros.R[15])
+	}
+	cerrarEvento()
+
+	// Relleno bajo «Once» (fila global 3, col 1: item 5 no existe en
+	// la sección 2): sin cambio tampoco.
+	tocarB15(t, m, 120, 300)
+	if vista.ColeccionSelSec != 2 || vista.ColeccionSelItem != 2 {
+		t.Fatalf("tras el relleno final: selección = (%d,%d), esperado (2,2) intacta", vista.ColeccionSelSec, vista.ColeccionSelItem)
+	}
+	if m.Registros.R[15] != 0x7100 {
+		t.Fatalf("toque bajo la última celda no llegó a la vista: PC=0x%X", m.Registros.R[15])
+	}
+
+	// El getter confirma (2,2) al final de la secuencia.
+	enviarMensajeHLE(t, m, colObj, "indexPathForSelectedItem", 0, 0, 0)
+	ip := m.Registros.R[0]
+	if ip == 0 || m.HLE.IndexPaths[ip].Seccion != 2 || m.HLE.IndexPaths[ip].Fila != 2 {
+		t.Fatalf("getter tras huecos = 0x%X (%+v), esperado (2,2)", ip, m.HLE.IndexPaths[ip])
+	}
+	t.Logf("coleccion-secciones-preserva: (2,2) intacta tras hueco y relleno final")
+}
+
+// TestColeccionSeccionesScrollEjecutadoB26 (C2): con scroll ancestro
+// (offset 30), (a) el toque en posición efectiva fuera del viewport
+// no selecciona y conserva la previa; (b) el pintado multi vía
+// InstantaneaVistas REAL (RenderizarVistas) coloca la celda en su
+// posición efectiva desplazada y nada se pinta fuera del viewport.
+func TestColeccionSeccionesScrollEjecutadoB26(t *testing.T) {
+	m, colObj := fabricaColeccionScrollB25(t)
+	vista := m.HLE.Vistas[colObj]
+	vista.ColeccionMulti = true
+	vista.ColeccionSecciones = seccionesB26
+	vista.ColeccionTitulos = seccionesB26[0]
+	cerrarEvento := func() { m.atenderSVC(core.SvcEventoFin) }
+
+	// (a) Primero una celda válida dentro del viewport: «Seis» =
+	// sección 1, item 1 (efectivo: fila global 1 desde y=20).
+	tocarB15(t, m, 120, 140)
+	if vista.ColeccionSelSec != 1 || vista.ColeccionSelItem != 1 {
+		t.Fatalf("dentro del viewport: selección=(%d,%d), esperado (1,1)", vista.ColeccionSelSec, vista.ColeccionSelItem)
+	}
+	cerrarEvento()
+
+	// Fuera del viewport: «Ocho» (sección 2, item 1) tiene su
+	// posición efectiva en y[180,260); el punto (120,250) cae en esa
+	// celda pero fuera del viewport del scroll (y<240): no selecciona
+	// y la previa (1,1) se conserva.
+	tocarB15(t, m, 120, 250)
+	if vista.ColeccionSelSec != 1 || vista.ColeccionSelItem != 1 {
+		t.Fatalf("fuera del viewport: selección=(%d,%d), esperado (1,1) conservada", vista.ColeccionSelSec, vista.ColeccionSelItem)
+	}
+	if m.Registros.R[15] != 0x7100 {
+		t.Fatalf("fuera del viewport: el toque no llegó a la vista: PC=0x%X", m.Registros.R[15])
+	}
+
+	// (b) Pintado real: la seleccionada (1,1) se pinta en su posición
+	// efectiva (80,100,80,80); barrido sin nada bajo y>=240.
+	s := m.HLE.RenderizarVistas()
+	colorSel := ColorVista2D("UICollectionView#sel", colObj)
+	t.Logf("coleccion-secciones-scroll-pintado: sel(82,102)=%s sobre(82,10)=%s",
+		hex102(s.Pixel(82, 102)), hex102(s.Pixel(82, 10)))
+	if got := s.Pixel(82, 102); got != colorSel {
+		t.Fatalf("pintado real: celda (1,1) en su posición efectiva (82,102) = %v, esperado fondo de seleccionada", got)
+	}
+	// Sobre la colección efectiva (y<20) no hay celda alguna: manda el
+	// fondo del scroll.
+	if got := s.Pixel(82, 10); got == colorSel {
+		t.Fatal("pintado real: fondo de celda sobre la posición efectiva de la colección")
+	}
+	// Texto de la sección 0 en su fila efectiva (y 20..100).
+	tintaSec0 := 0
+	for y := 20; y < 100; y++ {
+		for x := 0; x < 320; x++ {
+			if s.Pixel(x, y) == ColorTexto2D {
+				tintaSec0++
+			}
+		}
+	}
+	if tintaSec0 == 0 {
+		t.Fatal("pintado real: la fila efectiva de la sección 0 no tiene texto")
+	}
+	// Barrido fuera del viewport: ni texto ni fondo de seleccionada.
+	for y := 240; y < 480; y++ {
+		for x := 0; x < 320; x++ {
+			if p := s.Pixel(x, y); p == ColorTexto2D || p == colorSel {
+				t.Fatalf("pintado fuera del viewport en (%d,%d)=%s", x, y, hex102(p))
+			}
+		}
+	}
+	t.Logf("coleccion-secciones-scroll-ejecutado: conserva (1,1), pinta desplazado sin salir del viewport")
 }

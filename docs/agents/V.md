@@ -738,3 +738,53 @@ http://127.0.0.1:8772/` → `"ok": true`, `"solape": false`,
 nuevo). `curl …/index.html` → `200 29947`; `node --check
 web/arranque.js` limpio. El gate conjunto en destino (8766) lo ejecuta
 el orquestador al integrar.
+
+## V12 — Registro de la séptima demo UIKit de B44 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B42/B44: pan gesture, demo uikit7 y tests);
+nada de V1–V11 se perdió al hacer `git reset --hard main` (punta
+`884488f`).
+
+Registrado con el patrón probado de V3/V6/V7/V8/V9/V10 y cableado
+completo por nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit7"`, nombre visible «UIKit 7»,
+  `bundle "demo.nucleo.uikit7"`, `archivo "demos/uikit7.json"`, `tipo
+  demo`, icono del sistema existente (`app__icon--galeria` reutilizada,
+  SVG propio de gesto pan sin CSS nuevo), `categoria "Sistema"` (la
+  misma que las demos UIKit anteriores), `arquitectura "ARMv7"`,
+  `descripcion "gesto pan UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 21`, siguiente al de «UIKit 6»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  `UIPanGestureRecognizer` adjunto con began/changed/ended y
+  translations (0,0)/(30,20)/(20,40)/(−10,−40) leídas en el callback, y
+  ended suelto sin dispatch (`TestDemoUIKit7B44`,
+  `docs/agents/B.md:3229-3237`); ruta HTTP 200 (1447 B);
+  click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 7": "uikit7"` en `DEMOS_POR_APP`, junto a
+  «UIKit 6» (nunca por bundle).
+- `web/index.html`: `<option value="uikit7">UIKit 7 · gesto pan</option>`
+  en `#demo-select`, tras la de UIKit 6.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node):
+antes home 20 / dock 4 / total 26; después **home 21 / dock 4 /
+total 27**. El dock (HUD/Bloc/Tono/Terminal) no se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v12.mjs`): click en
+`.app[data-app="UIKit 7"]` → Ejecutar (un lote; la demo termina en 77
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit7`, eventos `UIPanGestureRecognizer alloc` /
+`initWithTarget:action:` / `addGestureRecognizer:` reales,
+`errores=[]`. Captura `~/Develop/.tmp/v12-uikit7.png`: la vista objetivo
+(20,20,280,280) del pan visible en el teléfono. El gate conjunto en
+destino (8766, `cdp-check` + click «UIKit 7») lo ejecuta el orquestador
+al integrar.
+
+Verificación V12 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit7.json` → `200 1447`;
+`curl …/demos.js` → `200 26855` (8772 de este worktree); grep de la
+clave `"UIKit 7": "uikit7"` y de la opción `value="uikit7"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

@@ -1940,3 +1940,45 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 4.521s` / `ok      nucleo/cpu 0.010s`.
+
+- A43-CULPABLES-TOP (2026-12-11; commits `40be9e2` perfil,
+  `a30c188` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): para el top-3
+  contaminado de A41, conjunto de no-emisibles alcanzado por el BFS de
+  A40 desde ESE bloque (PC, grupo de A39 y pasos propios). Solo
+  conjunto alcanzado: el instrumento no reconstruye ni infiere cadenas
+  de sucesores entre el bloque y cada culpable, y así se declara en la
+  salida.
+  - Tabla literal (idéntica en las dos corridas de 10M salvo TIEMPO;
+    grupos abreviados solo en este resumen, la salida trae el texto
+    literal del emisor):
+    `A43_CULPABLES bloque=thumb:0x64228 pasosBloque=1179648
+    nCulpables=2 sumaPasosCulpables=1805 culpables=[
+    thumb:0x63ECC:1792 mla; thumb:0x63EA0:13 mul]`;
+    `… bloque=thumb:0x62A18 pasosBloque=1082595 nCulpables=10
+    sumaPasosCulpables=1464268 culpables=[thumb:0x627BA:877352
+    desplazamiento; thumb:0x62792:540290 desplazamiento;
+    thumb:0x62884:18030 desplazamiento; thumb:0x6283E:10899
+    desplazamiento; thumb:0x629F0:8418 desplazamiento;
+    thumb:0x62814:6570 desplazamiento; thumb:0x627E6:2520
+    desplazamiento; thumb:0x62A7E:126 desplazamiento;
+    thumb:0x629D8:54 desplazamiento; thumb:0x62864:9 desplazamiento]`;
+    `… bloque=thumb:0x62174 pasosBloque=960960 nCulpables=1
+    sumaPasosCulpables=28 culpables=[thumb:0x623F2:28 registro fuera
+    del banco]`.
+    Pesos: 1805 = 0,15 % de los pasos de `0x64228` y 0,11 % de los
+    1663693 de los 103; 1464268 = 135 % de los de `0x62A18` y 88,0 % de
+    los 1663693; 28 = 0,0029 % de los de `0x62174`.
+    En la misma corrida: equivalencia A36 intacta (`identicas=229` con
+    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42 intactos y
+    snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): muy
+    pocos PC concretos (2, 10 y 1) concentran la contaminación de los
+    más calientes, con dos perfiles opuestos —culpables casi no
+    ejecutados (`0x64228`, `0x62174`) frente a culpables que son el
+    trabajo dominante (`0x62A18`)—; nada de que «arreglando X» la ruta
+    acumulativa sea viable (medición posterior y decisión D5, fuera de
+    alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 4.398s` / `ok      nucleo/cpu 0.089s`.

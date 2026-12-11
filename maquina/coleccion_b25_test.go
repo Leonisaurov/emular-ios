@@ -116,6 +116,11 @@ func TestColeccionDispatchB25(t *testing.T) {
 	if m.Registros.R[0] != 5 {
 		t.Fatalf("row del R3 del delegate = %d, esperado 5", m.Registros.R[0])
 	}
+	// `item` (B25-condiciones): mismo IndexPath, getters coherentes.
+	enviarMensajeHLE(t, m, ipR3, "item", 0, 0, 0)
+	if m.Registros.R[0] != 5 {
+		t.Fatalf("item del R3 del delegate = %d, esperado 5 (section/row/item = 0/5/5)", m.Registros.R[0])
+	}
 	// Y el getter devuelve el mismo (0,5).
 	enviarMensajeHLE(t, m, colObj, "indexPathForSelectedItem", 0, 0, 0)
 	ip := m.Registros.R[0]
@@ -279,4 +284,144 @@ func TestPintarColeccionB25(t *testing.T) {
 			}
 		}
 	}
+}
+
+// fabricaColeccionDirectaB25 monta una colección modelada a mano con
+// el rect y títulos dados (para bordes sin pasar por setCellTitles:).
+func fabricaColeccionDirectaB25(t *testing.T, rect [4]float32, titulos []string) (*Maquina, uint32) {
+	t.Helper()
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.HLE.UIActiva = true
+	const winObj, colObj = 0x8000, 0x4400
+	m.HLE.Vistas[winObj] = &VistaUI{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 320, 480}, Visible: true, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1}
+	m.HLE.Ventana, m.HLE.VentanaVisible = winObj, true
+	m.HLE.Vista = "VistaPrueba"
+	m.HLE.VistaObjeto = 0x9000
+	m.HLE.Instancias[0x9000] = "VistaPrueba"
+	m.HLE.Metodos["VistaPrueba"] = map[string]uint32{"touchesEnded:withEvent:": 0x7100}
+	m.HLE.Instancias[colObj] = "UICollectionView"
+	m.HLE.Vistas[colObj] = &VistaUI{Objeto: colObj, Clase: "UICollectionView", Rect: rect,
+		Padre: winObj, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1,
+		ColeccionTitulos: titulos}
+	m.HLE.Vistas[winObj].Subvistas = []uint32{colObj}
+	return m, colObj
+}
+
+// TestColeccionAnchoEstrechoB25 (condición 2a): ancho <80 ⇒ 0 columnas
+// declaradas: sin crash, sin celdas pintadas y sin selección al tocar.
+func TestColeccionAnchoEstrechoB25(t *testing.T) {
+	m, colObj := fabricaColeccionDirectaB25(t, [4]float32{0, 0, 60, 240}, titulosSeisB25)
+	s := m.HLE.RenderizarVistas()
+	for y := 0; y < 240; y++ {
+		for x := 0; x < 60; x++ {
+			if s.Pixel(x, y) == ColorTexto2D {
+				t.Fatalf("ancho<80: texto pintado sin columnas en (%d,%d)", x, y)
+			}
+		}
+	}
+	tocarB15(t, m, 30, 40)
+	if m.HLE.Vistas[colObj].ColeccionSelItem != -1 {
+		t.Fatalf("ancho<80: seleccionó el item %d sin columnas", m.HLE.Vistas[colObj].ColeccionSelItem)
+	}
+	if m.Registros.R[15] != 0x7100 {
+		t.Fatalf("ancho<80: el toque no llegó a la vista: PC=0x%X", m.Registros.R[15])
+	}
+	t.Logf("coleccion-estrecha: sin columnas, sin pintar ni seleccionar")
+}
+
+// TestColeccionFranjaDerechaB25 (condición 2b): ancho 300 (3 columnas
+// completas + franja de 60): la columna incompleta no selecciona en
+// la franja ni pinta texto en ella; la última completa sí.
+func TestColeccionFranjaDerechaB25(t *testing.T) {
+	// Despacho en la franja (x=270: columna 3 no existe) sin cambio.
+	m, colObj := fabricaColeccionDirectaB25(t, [4]float32{0, 0, 300, 240}, titulosSeisB25)
+	tocarB15(t, m, 270, 40)
+	if m.HLE.Vistas[colObj].ColeccionSelItem != -1 {
+		t.Fatalf("franja derecha: seleccionó el item %d", m.HLE.Vistas[colObj].ColeccionSelItem)
+	}
+	if m.Registros.R[15] != 0x7100 {
+		t.Fatalf("franja derecha: el toque no llegó a la vista: PC=0x%X", m.Registros.R[15])
+	}
+	// Control positivo: última columna completa (x=200) sí selecciona.
+	m2, colObj2 := fabricaColeccionDirectaB25(t, [4]float32{0, 0, 300, 240}, titulosSeisB25)
+	tocarB15(t, m2, 200, 40)
+	if m2.HLE.Vistas[colObj2].ColeccionSelItem != 2 {
+		t.Fatalf("última columna completa: selección=%d, esperado 2", m2.HLE.Vistas[colObj2].ColeccionSelItem)
+	}
+
+	// Pintado: la franja x[250,310) no recibe texto de celda alguna.
+	const winObj, colObj3 = 0x4014, 0x4400
+	j := JerarquiaVistas{
+		Pantalla:       [4]float32{0, 0, 320, 320},
+		Ventana:        winObj,
+		VentanaVisible: true,
+		Vistas: []VistaPlana{
+			{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 320, 320}, Nivel: 0, Subvistas: []uint32{colObj3}},
+			{Objeto: colObj3, Clase: "UICollectionView", Rect: [4]float32{10, 10, 300, 180}, Padre: winObj, Nivel: 1, Filas: []FilaPlana{
+				{Rect: [4]float32{10, 10, 80, 80}, Titulo: "Uno"},
+				{Rect: [4]float32{90, 10, 80, 80}, Titulo: "Dos"},
+				{Rect: [4]float32{170, 10, 80, 80}, Titulo: "Tres", Seleccionada: true},
+				{Rect: [4]float32{10, 90, 80, 80}, Titulo: "Cuatro"},
+				{Rect: [4]float32{90, 90, 80, 80}, Titulo: "Cinco"},
+				{Rect: [4]float32{170, 90, 80, 80}, Titulo: "Seis"},
+			}},
+		},
+	}
+	s := &Superficie2D{Pixeles: make([]byte, 320*320*4), Ancho: 320, Alto: 320}
+	PintarJerarquiaEn(s.Pixeles, 320, 320, j)
+	colorSel := ColorVista2D("UICollectionView#sel", colObj3)
+	t.Logf("coleccion-franja: sel(172,12)=%s", hex102(s.Pixel(172, 12)))
+	if got := s.Pixel(172, 12); got != colorSel {
+		t.Fatalf("última columna completa: (172,12) = %v, esperado fondo de seleccionada", got)
+	}
+	for y := 10; y < 190; y++ {
+		for x := 250; x < 310; x++ {
+			if p := s.Pixel(x, y); p == ColorTexto2D || p == colorSel {
+				t.Fatalf("franja incompleta con píxel de celda en (%d,%d)=%s", x, y, hex102(p))
+			}
+		}
+	}
+}
+
+// TestSolapeColeccionB25 (condición 2c): precedencia en camino
+// directo — un botón sobre una celda gana (la colección no
+// selecciona) y la colección sobre un switch gana (el switch no
+// alterna). El camino idle comparte el orden por lectura:
+// despacharToquesUIKit llama a despacharColeccionUIKit entre la
+// tabla y el switch, igual que enviarToqueSelector.
+func TestSolapeColeccionB25(t *testing.T) {
+	// Botón > Colección.
+	m, colObj := crearColeccionB25(t, true, titulosSeisB25)
+	const btnObj = 0x5000
+	m.HLE.Instancias[0x6001] = "DelegadoBoton"
+	m.HLE.Metodos["DelegadoBoton"] = map[string]uint32{"accion:": 0x7000}
+	m.HLE.Instancias[btnObj] = "UIButton"
+	m.HLE.Botones[btnObj] = &BotonUI{X: 0, Y: 0, Ancho: 80, Alto: 80, Target: 0x6001, Accion: "accion:", TituloTexto: "Boton"}
+	m.HLE.Vistas[btnObj] = &VistaUI{Objeto: btnObj, Clase: "UIButton", Rect: [4]float32{0, 0, 80, 80},
+		Padre: colObj, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1}
+	m.HLE.Vistas[colObj].Subvistas = append(m.HLE.Vistas[colObj].Subvistas, btnObj)
+	tocarB15(t, m, 40, 40) // dentro del botón y de la celda 0
+	if m.Registros.R[15] != 0x7000 {
+		t.Fatalf("solape botón/colección: PC=0x%X, esperado acción del botón 0x7000", m.Registros.R[15])
+	}
+	if m.HLE.Vistas[colObj].ColeccionSelItem != -1 {
+		t.Fatalf("el botón solapado seleccionó además el item %d", m.HLE.Vistas[colObj].ColeccionSelItem)
+	}
+
+	// Colección > Switch.
+	m2, colObj2 := fabricaColeccionDirectaB25(t, [4]float32{0, 0, 320, 240}, titulosSeisB25)
+	const swObj = 0x4100
+	m2.HLE.Instancias[swObj] = "UISwitch"
+	m2.HLE.Vistas[swObj] = &VistaUI{Objeto: swObj, Clase: "UISwitch", Rect: [4]float32{90, 90, 102, 62},
+		Padre: 0x8000, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1}
+	m2.HLE.Vistas[0x8000].Subvistas = append(m2.HLE.Vistas[0x8000].Subvistas, swObj)
+	tocarB15(t, m2, 120, 120) // dentro de la celda 5 y del switch
+	if m2.HLE.Vistas[colObj2].ColeccionSelItem != 5 {
+		t.Fatalf("solape colección/switch: selección=%d, esperado item 5", m2.HLE.Vistas[colObj2].ColeccionSelItem)
+	}
+	if m2.HLE.Vistas[swObj].SwitchOn {
+		t.Fatal("la celda solapada alternó además el switch")
+	}
+	t.Logf("solape-coleccion: boton=0x7000 coleccion=5 switch=intacto")
 }

@@ -3246,6 +3246,75 @@
     ok  	nucleo/loader	0.002s
     ```
 
+- Entrega B45 (2026-12-11, misma rama, sin push; commits `92ad149`
+  modelo, `2ff398f` tests —este handoff va en el siguiente).
+  `UITapGestureRecognizer` mínimo reutilizando la maquinaria de
+  B42 sin camino paralelo: mismo registro (`PanRecogUI`, con campo
+  `EsTap`), misma adjunción (`addGestureRecognizer:`; segunda
+  adjunción del mismo recognizer ignorada con Diag, como en B42),
+  mismo target/acción (`initWithTarget:action:` y
+  `addTarget:action:` que reasigna, verificados) y mismo slot único
+  de tracking en `enviarToqueSelector`. El tipo lo fija la clase del
+  receptor en `alloc`/`initWithTarget:`/`addTarget:`. Lo declarado:
+  - Umbral: desplazamiento euclídeo desde el began ≤ 10 puntos
+    (`umbralTapPuntos = 10`, constante en `frameworks.go`).
+  - Estados: durante el tracking el tap permanece en `possible`
+    sin despachar nada (began y moved consumidos en silencio);
+    al llegar el ended dentro del umbral despacha UNA vez con
+    estado `recognized` (= 3, mismo valor que `ended` en UIKit)
+    fijado DURANTE el callback —leído dentro del IMP real vía el
+    getter `state` por svc #7 en los tests— y queda en
+    `recognized` hasta el siguiente began, que lo rearma a
+    `possible`. Si un moved supera el umbral, el reconocimiento
+    se cancela a `possible` SIN dispatch y el tracking termina
+    (ese moved se consume; las fases posteriores siguen la cadena
+    normal); un ended directo ya sobre el umbral también cancela
+    sin dispatch (consumido). `cancelled` vuelve a `possible` sin
+    dispatch, como en B42. Ended suelto sin began: sin dispatch.
+    Sin IMP: rastrea y fija estado sin crash.
+  - Precedencia: la captura en began ocupa la misma posición que
+    el pan de B42 (tras la alerta, antes que
+    slider/stepper/segmentado/picker, que el pan de scroll B27 y
+    que el dispatch de botones del ended). Tap adjunto vs botón
+    hijo en el mismo punto: gana el tap limpio (captura en began,
+    consume el ended; fijado por test con el punto dentro del
+    botón, cuyo IMP nunca se despacha). Tap y pan en la misma
+    vista: MUTUAMENTE EXCLUYENTES por construcción — el began
+    elige un solo recognizer (el de objeto mayor, regla B42) y
+    solo ese rastrea el gesto: con tap mayor, el tap limpio
+    reconoce y el arrastre lo cancela sin que el pan participe;
+    con pan mayor, el gesto es de pan (began/ended B42) y el tap
+    nunca participa (ambas órdenes fijadas por test).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestTap' -v ./maquina/
+    === RUN   TestTapLimpioGanaBotonB45
+        tap_gesture_b45_test.go:232: tap-limpio: recognized una vez en (62,42) con estado 3 en callback; gana al botón
+    --- PASS: TestTapLimpioGanaBotonB45 (0.00s)
+    === RUN   TestTapBajoUmbralB45
+        tap_gesture_b45_test.go:256: tap-bajo-umbral: moved (105,103) sin dispatch; ended (107,104) reconoce
+    --- PASS: TestTapBajoUmbralB45 (0.00s)
+    === RUN   TestTapArrastreCancelaB45
+        tap_gesture_b45_test.go:292: tap-arrastre: moved a +30 y ended directo a +35 cancelan sin dispatch
+    --- PASS: TestTapArrastreCancelaB45 (0.00s)
+    === RUN   TestTapEndedSueltoYSinImpB45
+        tap_gesture_b45_test.go:326: tap-suelto-sinimp: ended suelto no despacha; sin IMP rastrea sin crash
+    --- PASS: TestTapEndedSueltoYSinImpB45 (0.00s)
+    === RUN   TestTapAddTargetReasignaB45
+        tap_gesture_b45_test.go:353: tap-addtarget: reasigna A->B y despacha B
+    --- PASS: TestTapAddTargetReasignaB45 (0.00s)
+    === RUN   TestTapVsPanMismaVistaB45
+        tap_gesture_b45_test.go:395: tap-vs-pan: tap mayor reconoce el tap y cancela el arrastre; el pan no participa
+        tap_gesture_b45_test.go:419: tap-vs-pan: pan mayor se queda el gesto; el tap no participa
+    --- PASS: TestTapVsPanMismaVistaB45 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.005s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.230s
+    ok  	nucleo/loader	0.004s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

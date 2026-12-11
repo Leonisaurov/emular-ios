@@ -1213,3 +1213,57 @@ Verificación V20 (literal): `node --check web/demos.js` y
 clave `"UIKit 15": "uikit15"` y de la opción `value="uikit15"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V21 — Registro de la decimosexta demo UIKit de B61 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B60/B61: rotation gesture, demo uikit16 y
+tests); nada de V1–V20 se perdió al hacer `git reset --hard main`
+(punta tras la integración B61), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V20 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit16"`, nombre visible
+  «UIKit 16», `bundle "demo.nucleo.uikit16"`, `archivo
+  "demos/uikit16.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de rotación sin CSS
+  nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "rotación UIKit"`,
+  `mejora: true`, `enLauncher: true` (`ordenLauncher: 30`, siguiente al
+  de «UIKit 15»), sin dock. `estado: "verificada"` con `estadoDetalle`
+  literal a la evidencia Go: `UIRotationGestureRecognizer` adjunto con
+  began rotation=0 y changed +π/2 leídos en callback, ended liberando
+  ambos dedos, un solo dedo sin dispatch (`TestDemoUIKit16B61`,
+  `docs/agents/B.md:4421-4427`); ruta HTTP 200 (1444 B);
+  click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 16": "uikit16"` en `DEMOS_POR_APP`, junto a
+  «UIKit 15» (nunca por bundle).
+- `web/index.html`: `<option value="uikit16">UIKit 16 · gesto de
+  rotación</option>` en `#demo-select`, tras la de UIKit 15.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V20): antes grid generado 29
+items (25 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 35; después **grid generado 30 items (26 sin dock + 4
+duplicadas) / dock 4 / lista 36**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v21.mjs`): click en
+`.app[data-app="UIKit 16"]` → Ejecutar (un lote; la demo termina en 77
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit16`, eventos `UIRotationGestureRecognizer alloc` /
+`initWithTarget:action:` / `addGestureRecognizer:` reales,
+`errores=[]`. Captura `~/Develop/.tmp/v21-uikit16.png`: la vista
+objetivo de la rotación visible en el teléfono. El gate conjunto en
+destino (8766, `cdp-check` + click «UIKit 16») lo ejecuta el orquestador
+al integrar.
+
+Verificación V21 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit16.json` → `200 1444`;
+`curl …/demos.js` → `200 38871` (8772 de este worktree); grep de la
+clave `"UIKit 16": "uikit16"` y de la opción `value="uikit16"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

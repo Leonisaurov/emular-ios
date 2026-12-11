@@ -1505,3 +1505,39 @@
     Gate de las condiciones:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.185s` / `ok      nucleo/cpu 0.012s`.
+
+- A34-BLX-DEST-NATURALEZA (2026-12-11; commits `96733b8` perfil,
+  `d0959da` DISENO §8; sin push, sin enchufar, guarda A17 intacta,
+  predicado intacto, snapshots A26/A27 intactos): los 17 destinos de
+  A33 se caracterizan en la misma pasada de la traza —decode sobre la
+  imagen inicial en el destino, bloque contenedor en el mapa y
+  distancia en pasos desde la llegada hasta el siguiente SVC ejecutado
+  (mínima/mediana/máxima)—. Sin segunda instancia (una pasada fresca
+  diverge de la traza en la primera frontera de evento, como en A33).
+  - Tabla literal (idéntica en las dos corridas de 10M; líneas
+    `A34_DESTINO` por destino, extracto dominante):
+    `thumb:0x60DC0 ejecuciones=2208 op=push(38) bloque=inicioCompilable
+    distMin=10 distMediana=10 distMax=10 nConDistancia=2208`;
+    `thumb:0x3D034 ejecuciones=1156 op=push(38) bloque=inicioCompilable
+    distMin=92 distMediana=53556 distMax=107972 nConDistancia=1156`;
+    `thumb:0x60D7C ejecuciones=70 op=push(38) inicioCompilable
+    distMediana=13`;
+    `thumb:0x63670 ejecuciones=7 op=push(38) bloque=sinBloqueEnMapa
+    distMediana=61`;
+    `thumb:0x60DD4 ejecuciones=2 op=svc(24) inicioCompilable
+    distMediana=18`.
+    Los 17 destinos decodifican sobre la imagen (ninguno fuera de
+    imagen ni inválido; sinPosterior=0 en todos). En la misma corrida:
+    `A26_CONTINUACION … pasosPuro=1000000`;
+    `A27_CONTINUACION … pasosMixtoWasm=1000000`.
+  - Lectura condicional (sin implementar guarda por destino ni afirmar
+    velocidad): los dos dominantes son de naturaleza opuesta —
+    `0x60DC0` es un stub corto (SVC siempre a exactamente 10 pasos;
+    tratarlo sería barato en pasos de ventana, ~11 por ejecución) y
+    `0x3D034` es código mapeado de recorrido largo (mediana 53556
+    pasos hasta el SVC) que concentra la mayor parte de los pasos
+    clase A; eximir solo al stub dejaría la ruta larga de `0x3D034`
+    rechazada/sincronizada en la práctica. Es lectura, no diseño cerrado.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.099s` / `ok      nucleo/cpu 0.012s`.

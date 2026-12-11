@@ -15,11 +15,11 @@
 // Subconjunto emitido (ver EmitirWASM): datos MOV/MOVW/MOVT/ADD/SUB/CMP,
 // lógicas AND/ORR/EOR/BIC/MVN, RSB/ADC/TST, memoria simple LDR/STR,
 // pila LDM/STM/PUSH/POP sin PC en lista, dobles palabra LDRD/STRD, ramas
-// B/CBZ/CBNZ, BL directo con pila de retorno en globales (profundidad 64)
-// y BX LR como retorno/salida. Todo lo demás (BLX, SVC/fronteras, VFP,
-// extender, tablas, coproc, PC en lista o como destino, desplazamientos
-// por registro) es error explícito del emisor: nunca se emite algo
-// incorrecto en silencio.
+// B/CBZ/CBNZ, BL directo y BLX inmediato con pila de retorno en globales
+// (profundidad 64) y BX LR como retorno/salida. Todo lo demás (BLX por
+// registro, SVC/fronteras, VFP, extender, tablas, coproc, PC en lista o
+// como destino, desplazamientos por registro) es error explícito del
+// emisor: nunca se emite algo incorrecto en silencio.
 
 package recompilador
 
@@ -174,6 +174,13 @@ func validarEmision(blk *Bloque) error {
 			}
 			if ins.PorRegistro {
 				return fmt.Errorf("emisor: desplazamiento por registro en %s (fuera del subconjunto)", blk.Clave)
+			}
+		case IROpBLX:
+			if ins.Tipo != cpu.OperandoInmediato {
+				return fmt.Errorf("emisor: BLX por registro en %s (fuera del subconjunto)", blk.Clave)
+			}
+			if !ultima {
+				return fmt.Errorf("emisor: BLX no terminal en %s", blk.Clave)
 			}
 		case IROpB, IROpCbz, IROpCbnz, IROpBL:
 			if !ultima {
@@ -377,6 +384,37 @@ func (em *emisor) emitirInstr(codigo []byte, blk *Bloque, ins InstrIR, ultima bo
 			// Desborde ANTES de cualquier mutación de la llamada (LR
 			// incluido): con SP>=64 la frontera para sin ejecutarla, como
 			// en EjecutarIR los accesos fuera de rango.
+			c = append(c, opGlobalGet, egRetSP)
+			c = constEmisor(c, 64)
+			c = append(c, opI32GeU, opIf, 0x40)
+			c = append(c, opI32Const, 0x01, opGlobalSet, egEstado)
+			c = append(c, opI32Const, 0x7E, opGlobalSet, egBloque)
+			c = append(c, opReturn, opEnd)
+			c = constEmisor(c, lrValor)
+			c = append(c, opGlobalSet, 14)
+			c = em.emitirPushRet(c, em.indice[caida])
+			return em.emitirSetBloque(c, destino)
+		}
+		if ins.Cond == 0xE {
+			return emisionTomada(codigo)
+		}
+		codigo = em.emitirCondicion(codigo, ins.Cond, true)
+		codigo = append(codigo, opIf, 0x40)
+		codigo = emisionTomada(codigo)
+		codigo = append(codigo, opElse)
+		codigo = em.emitirSetBloque(codigo, caida)
+		return append(codigo, opEnd)
+	case IROpBLX:
+		// Como EjecutarIR: LR = PC+Tamano con bit 0 solo si DestinoARM
+		// (Thumb→ARM vuelve a Thumb); misma pila y mismo chequeo de
+		// desborde ANTES de fijar LR que en BL.
+		destino := destinoDe(ins)
+		caida := ClaveBloque{Dir: (ins.PC + ins.Tamano) &^ 1, Thumb: ins.Thumb}
+		lrValor := ins.PC + ins.Tamano
+		if ins.DestinoARM {
+			lrValor |= 1
+		}
+		emisionTomada := func(c []byte) []byte {
 			c = append(c, opGlobalGet, egRetSP)
 			c = constEmisor(c, 64)
 			c = append(c, opI32GeU, opIf, 0x40)

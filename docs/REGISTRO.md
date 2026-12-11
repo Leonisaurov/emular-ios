@@ -19150,3 +19150,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`; `node scripts/cdp-check.mjs`.
 - Salida: cadena aplicada; tests `ok`; build js ok; cdp-check `"ok": true`.
 - Estado: HECHO. Siguiente vía: A37-crítica/B38 en curso; el frente V queda libre para la siguiente visibilidad (registro de uikit2 en el manifiesto cuando el orquestador lo asigne).
+
+### 2026-12-11 05:42 — V6 integrada (registro de uikit2); gate conjunto con click «UIKit 2» en destino
+- Objetivo: integrar V6 (segunda demo UIKit en el manifiesto con cableado completo) tras crítica APROBAR.
+- Hecho: cherry-pick `9c6524e`+`bbd76ff` → `main` (`a54c0fb`..`5033862`): entrada «UIKit 2» en el manifiesto con estado verificada a la evidencia Go (picker [-1 2], alerta IMPs 0x7600/0x7610, HTTP 200 3050), cableado por nombre completo (`"UIKit 2": "uikit2"` en DEMOS_POR_APP + opción en demo-select, lección V3 aplicada desde el diseño), home 16/dock 4. Gate en destino: `node --check` limpio en ambos JS, `cdp-check` del 8766 `"ok": true`, y sonda propia del orquestador (click `.app[data-app="UIKit 2"]` + Ejecutar ×3): `sel="UIKit 2"`, `bundle=demo.nucleo.uikit2`, `pasos=217`, `pixeles=153600`, evento `presentViewController:` real, y captura (`~/Develop/.tmp/uikit2-click.png`) con picker («Azul» seleccionado) y alerta «Aviso» visibles en el teléfono.
+- Comando: `git cherry-pick 9c6524e bbd76ff`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit2-click-probe.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con pixeles 153600 y ventana pintada en captura.
+- Estado: HECHO. Siguiente vía: A38/B39 en curso; el frente V queda libre para la siguiente visibilidad (registro de uikit3 cuando B38 cierre su escena en manifiesto — tarea V7 al asignarla).

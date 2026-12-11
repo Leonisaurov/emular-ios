@@ -3546,6 +3546,70 @@
     ok  	nucleo/loader	0.003s
     ```
 
+- Entrega B49 (2026-12-11, misma rama, sin push; commits `ae469e5`
+  modelo, `cfb3feb` tests —este handoff va en el siguiente).
+  `UISwipeGestureRecognizer` mínimo reutilizando la maquinaria
+  B42/B45/B47 sin camino paralelo: mismo registro (`PanRecogUI`
+  con `EsSwipe`), misma adjunción (segunda ignorada), mismo slot
+  único y selección por objeto mayor; el tipo lo fija la clase del
+  receptor en `alloc`/`initWithTarget:`/`addTarget:`.
+  Lo declarado:
+  - Direcciones: máscara entera estilo UIKit vía `setDirection:`
+    (Right=1, Left=2, Up=4, Down=8; getter `direction:`); en
+    coordenadas de pantalla dy<0 es Up y dy>0 es Down. **Sin
+    configurar, la máscara es 0 = ninguna dirección** (defecto
+    declarado y fijado).
+  - Umbral: desplazamiento longitudinal (eje dominante; empate
+    |dx|=|dy| ⇒ horizontal) ≥ **30 pt** (`umbralSwipePuntos`) en
+    dirección configurada, con transversal ≤ **15 pt**
+    (`toleranciaTransversalSwipePuntos`).
+  - Estados: began sin dispatch (`possible`); al cruzar el umbral
+    en moved despacha UNA vez `recognized` (=3, leído dentro del
+    IMP real vía getter `state` svc #7) y el tracking sigue hasta
+    el ended SIN más dispatches (moved posteriores no re-despachan;
+    el ended vuelve a `possible`). Si la condición se cumple justo
+    en el ended, despacha `recognized` una vez y queda `recognized`
+    hasta el siguiente began (rearma a `possible`).
+  - Cancelación sin dispatch: dirección no configurada al cruzar
+    el umbral (en moved o en ended) y transversal > 15 antes de
+    reconocer terminan el tracking a `possible`; soltar bajo el
+    umbral no despacha; ended suelto sin began ⇒ sin dispatch; sin
+    IMP rastrea y fija estado sin crash.
+  - Exclusión/precedencia: misma captura que pan/tap/long-press
+    (tras la alerta, antes que …, controles y scroll). Swipe y tap
+    en la misma vista se excluyen por objeto mayor (slot único):
+    swipe mayor ⇒ reconoce el arrastre sin tap; tap mayor ⇒ tap
+    limpio del tap sin swipe (ambas órdenes fijadas). La misma
+    construcción cubre pan/long-press por el slot compartido.
+    Segundo began de otro recognizer: roba el slot y resetea al
+    previo (semántica B45-condiciones, conservada).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestSwipe' -v ./maquina/
+    === RUN   TestSwipeDireccionConfiguradaB49
+        swipe_b49_test.go:206: swipe-configurada: Right +35/+2 reconoce una vez (estado 3 en callback); ended a possible
+    --- PASS: TestSwipeDireccionConfiguradaB49 (0.00s)
+    === RUN   TestSwipeDireccionNoConfiguradaB49
+        swipe_b49_test.go:243: swipe-no-configurada: Right con máscara Left y sin configurar (0) cancelan sin dispatch
+    --- PASS: TestSwipeDireccionNoConfiguradaB49 (0.00s)
+    === RUN   TestSwipeBajoUmbralYTransversalB49
+        swipe_b49_test.go:282: swipe-bajoumbral-transversal: +18 al soltar y transversal 25>15 no despachan
+    --- PASS: TestSwipeBajoUmbralYTransversalB49 (0.00s)
+    === RUN   TestSwipeEndedSueltoYSinImpB49
+        swipe_b49_test.go:312: swipe-suelto-sinimp: ended suelto no despacha; sin IMP reconoce sin crash
+    --- PASS: TestSwipeEndedSueltoYSinImpB49 (0.00s)
+    === RUN   TestSwipeVsTapB49
+        swipe_b49_test.go:340: swipe-vs-tap: swipe mayor reconoce el arrastre; el tap no participa
+        swipe_b49_test.go:363: swipe-vs-tap: tap mayor se queda el tap limpio; el swipe no participa
+    --- PASS: TestSwipeVsTapB49 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.009s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	3.790s
+    ok  	nucleo/loader	0.080s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

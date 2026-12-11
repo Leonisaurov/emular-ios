@@ -1407,3 +1407,36 @@
     Gate de la condición:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 3.087s` / `ok      nucleo/cpu 0.015s`.
+
+- A32-SINOP-DECODIFICADOS (2026-12-11; commits `b6e56e0` perfil,
+  `60713cd` DISENO §8; sin push, sin enchufar, guarda A17 intacta,
+  predicado intacto): los 818063 pasos sin op en el mapa se clasifican
+  por decodificación real del opcode en la palabra de la imagen inicial
+  en ese PC (Thumb/ARM según el modo del paso, cacheada por PC) dentro
+  de la misma clasificación de segmentos de A31.
+  - Tabla literal (idéntica en las dos corridas de 10M salvo TIEMPO):
+    `A31_PRIMERA_APARICION pasoPrimeraSVC=27 pasoPrimerBLXreg=944
+    claseGlobal=b conteoSVC=145353 conteoBLXreg=3516
+    pasosSinOpEnMapa=818063`;
+    `A31_SEGMENTOS segmentos=145354 claseA=2358 claseB=142995 claseC=1
+    claseD=0 pasosA=250552 pasosB=9361802 pasosC=387646 pasosD=0
+    decodificados=818063 decSVC=145317 decBLXreg=0
+    residualFueraImagen=0 residualInvalida=0 sumaClases=10000000
+    totalTraza=10000000 …`;
+    `A31_GUARDA_LECTURA pctPasosTrayectoA=2.51% sobreTotalDeTraza …`.
+    En la misma corrida, snapshots intactos:
+    `A26_CONTINUACION … pasosPuro=1000000`;
+    `A27_CONTINUACION … pasosMixtoWasm=1000000`.
+  - Lectura: entre los sin-op había **145317 ejecuciones SVC** de stubs
+    no descubiertos como bloques (y 0 BLX-reg), todos decodificados
+    válidos (residual 0): la cautela «según mapa» de la condición A31
+    queda cerrada por la decodificación para la totalidad de la traza
+    (suma de clases = 10M verificable en la salida). El tramo final se
+    reparte en consecuencia: segmentos 37 → 145354, claseA
+    9999386 → 250552 pasos (99,99 % → 2,51 %); una hipotética guarda
+    por segmentos rechazaría solo ese 2,51 % (clase A: BLX-reg previo a
+    un SVC ejecutado en el mismo segmento) frente al 100 % de la de
+    conjunto completo —sin implementarla ni afirmar velocidad—.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.133s` / `ok      nucleo/cpu 0.013s`.

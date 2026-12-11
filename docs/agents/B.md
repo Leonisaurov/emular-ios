@@ -2404,3 +2404,37 @@
     ok  	nucleo/maquina	0.472s
     ok  	nucleo/loader	0.005s
     ```
+
+- Corrección del crítico B32 (commits `b48b499` fix, `1b3afbb`
+  tests —este handoff va en el siguiente). La afirmación «defectos
+  UIKit 0/100/1/0» de la entrega B32 era falsa en la vía sin frame
+  (alloc/init no creaban vista y los getters caían a 0). Ahora los
+  defectos existen desde el nacimiento, con o sin frame: solo para
+  `UIStepper`, `alloc` e `init` crean la `VistaUI` (rect cero
+  declarado intacto) y los getters numéricos usan
+  `vistaNumericaControl` (`obtenerVista` acotado a
+  UISlider/UIStepper, sin crear vistas para otras clases).
+  `initWithFrame:` posterior reutiliza la misma vista: un setter
+  antes del frame se conserva tras fijarlo (fijado por test).
+  Tests nuevos: defectos tras alloc+init sin frame (max=100,
+  step=1), 99+2.5 tap+ → 100 exacto, `setMinimumValue:` por encima
+  del valor clampea y se lee de vuelta, round-trip
+  `setValue:animated:`/`setMaximumValue:` en el stepper, gesto
+  cruzado began+→ended− que aplica según la mitad del ended, y
+  wraps=false en el mínimo sin cambio ni evento con IMP vivo.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestStepperDefectosSinFrameB32|TestStepperBordesB32' -v ./maquina/
+    === RUN   TestStepperDefectosSinFrameB32
+        stepper_b32_test.go:328: stepper-sin-frame: defectos al nacer y valor pre-frame conservado
+    --- PASS: TestStepperDefectosSinFrameB32 (0.00s)
+    === RUN   TestStepperBordesB32
+        stepper_b32_test.go:387: stepper-bordes: clamp 99+2.5=100, min clampea, cruzado por ended, wraps-min sin evento
+    --- PASS: TestStepperBordesB32 (0.01s)
+    PASS
+    ok  	nucleo/maquina	0.016s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.264s
+    ok  	nucleo/loader	0.003s
+    ```

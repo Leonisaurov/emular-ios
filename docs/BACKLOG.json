@@ -2077,7 +2077,7 @@
       "prioridad": 4,
       "dependencias": ["B60-UROTATION"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera el giro despachando solo al rotation (rotation exacta leída dentro del IMP, tolerancia declarada) y el un-solo-dedo sin dispatch, con volcados literales", "generador determinista sin regresión en escenas 1-15 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B60 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "36ae067",
@@ -2096,6 +2096,32 @@
       "commit_base": "4a33d3a",
       "evidencia": "A47: la cola restante (684 bloques, 408566 pasos) está dominada por el binomio desplazamiento+extender en pocos bloques calientes (0x60B68 solo: 115797 pasos, 28,3 % de la cola); sus culpables concretos residuales no están listados",
       "proxima_accion": "Listar los no-emisibles residuales alcanzados por el cierre de 0x60B68 con grupo y pasos"
+    },
+    {
+      "id": "B62-SCREENEDGEPAN",
+      "objetivo": "Modelo UIScreenEdgePanGestureRecognizer mínimo sobre la maquinaria de recognizers B42–B60: adjunto a una vista, solo reconoce pan que empieza dentro de la banda del borde configurado (edges por máscara declarada, ancho de banda declarado); began fuera de la banda no captura (el toque sigue a su camino normal) y began dentro despacha began/changed/ended como el pan con su translation leída en callback",
+      "prioridad": 4,
+      "dependencias": ["B61-DEMO-ROTATION"],
+      "criterios_aceptacion": ["began dentro de la banda del borde configurado despacha began/changed/ended con translation exacta en callback; began fuera de la banda o en borde no configurado no captura ni despacha y el control subyacente responde (fijado por tests en ambos sentidos)", "exclusión por objeto mayor con pan/tap/long-press/swipe/pinch/rotation de la misma vista declarada y fijada al menos contra pan", "sin regresión B1-B61 (suite completa verde, ruta de un toque intacta)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "36ae067",
+      "evidencia": "B61 integrada (escena rotation verificada en destino con sha); UIScreenEdgePanGestureRecognizer no modelado (pan B42, tap B45, long-press B47, swipe B49, pinch B58 y rotation B60 sí, reutilizando su maquinaria y segundo toque acotado si aplica)",
+      "proxima_accion": "Screen-edge pan mínimo: banda de borde configurada con captura solo dentro de ella"
+    },
+    {
+      "id": "V21-REGISTRO-UIKIT16",
+      "objetivo": "Registrar en el manifiesto la decimosexta demo UIKit de B61 (web/demos/uikit16.json, bundle demo.nucleo.uikit16, rotation recognizer) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B61-DEMO-ROTATION", "V20-REGISTRO-UIKIT15"],
+      "criterios_aceptacion": ["entrada uikit16 («UIKit 16») con estado verificada solo a la evidencia Go (rotation adjunto con began rotation=0 y changed +π/2 leídos en callback, ended libera ambos, un solo dedo sin dispatch de TestDemoUIKit16B61) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V20 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "9f73fa2",
+      "evidencia": "B61 integrada en main (demo uikit16 verificada por loader+Ejecutar, sha da27d882…b4d1717 reverificado en destino, ruta 200 1444 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V20 probado quince veces",
+      "proxima_accion": "Entrada UIKit 16 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

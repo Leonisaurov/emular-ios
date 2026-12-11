@@ -19505,3 +19505,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A48/B61 en curso; el frente V queda libre tras V20.
+
+### 2026-12-11 07:32 — B61 integrada (escena rotation); B62 y V21 asignadas
+- Objetivo: integrar B61 (decimosexta escena UIKit con rotation recognizer) tras crítica APROBAR.
+- Hecho: cherry-pick `51af7fb`..`69f8d6f` → `main` (`f02ae30`..`1b1cfc3` en la línea integrada): la demo adjunta el rotation recognizer y su IMP real lee `rotation` vía svc7 durante el callback (began 0, changed +π/2 exacto con tolerancia 1e-4, ended liberando ambos dedos; un solo dedo sin dispatch como control negativo), todo por la vía real de carga con semántica exacta B60 (convención de signo y normalización (−π,π] ya fijadas allí). Gate `./maquina ./loader` verde en destino, sha256 `da27d882…b4d1717` reverificado y el 8766 sirve la ruta (`200 1444`), aún sin entrada en el manifiesto. Creadas B62 (UIScreenEdgePanGestureRecognizer) y V21 (registrar uikit16) asignadas a B y V.
+- Comando: `git cherry-pick 51af7fb 2bad3d7 69f8d6f`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `sha256sum web/demos/uikit16.json`.
+- Salida: cherry-pick limpio; tests `ok`; sha coincidente; `200 1444`.
+- Estado: HECHO. Siguiente vía: A48/B62/V21 en curso.

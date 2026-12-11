@@ -3610,6 +3610,60 @@
     ok  	nucleo/loader	0.080s
     ```
 
+- Condiciones del crítico B49 (commits `fb72504` tests, `9f52d0a`
+  guarda —esta nota va en el siguiente):
+  - 1) Ended-colapsado fijado (`TestSwipeEndedColapsadoB49`):
+    began→ended directo a +35 sin moved despacha `recognized` una
+    vez con estado 3 LEÍDO DENTRO del IMP real (getter `state`
+    svc #7 en callback), queda en `recognized`, y el siguiente
+    began rearma a `possible` y re-reconoce.
+  - 2) Exclusiones swipe-vs-pan y swipe-vs-longpress fijadas en
+    AMBAS órdenes (`TestSwipeVsPanB49`,
+    `TestSwipeVsLongPressB49`): mayor reconoce su gesto y el otro
+    nunca participa (estado `possible`, sin dispatch); la
+    construcción compartida (slot único + objeto mayor) sí lo
+    garantiza, verificado por ejecución —sin rebaje a «por
+    construcción, sin fijar»—.
+  - 3) Positivo Up (dy<0 con máscara Up despacha) y fronteras
+    exactas con valores pivote (`TestSwipePositivoFronterasB49`):
+    longitudinal exactamente 30 reconoce (`>=`), transversal
+    exactamente 15 reconoce (`>` cancela), transversal 16 cancela
+    sin dispatch. Guarda opcional añadida: `setDirection:`/
+    `direction:` solo actúan si `EsSwipe` (un pan los ignora:
+    no almacena máscara y el getter devuelve 0;
+    `TestSwipeSetDirectionSoloSwipeB49`, rojo→verde: antes del fix
+    el pan almacenaba Direcciones=1).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestSwipe' -v ./maquina/
+    === RUN   TestSwipeEndedColapsadoB49
+        swipe_b49_test.go:404: swipe-colapsado: ended directo +35 reconoce (3 en callback), rearma y re-reconoce
+    --- PASS: TestSwipeEndedColapsadoB49 (0.00s)
+    === RUN   TestSwipePositivoFronterasB49
+        swipe_b49_test.go:422: swipe-up: dy=-38 con máscara Up reconoce
+        swipe_b49_test.go:431: swipe-frontera30: longitudinal exactamente 30 reconoce
+        swipe_b49_test.go:440: swipe-frontera15: transversal exactamente 15 reconoce
+        swipe_b49_test.go:453: swipe-frontera16: transversal 16 cancela sin dispatch
+    --- PASS: TestSwipePositivoFronterasB49 (0.00s)
+    === RUN   TestSwipeVsPanB49
+        swipe_b49_test.go:579: swipe-vs-pan: swipe mayor reconoce el arrastre; el pan no participa
+        swipe_b49_test.go:607: swipe-vs-pan: pan mayor se queda el gesto; el swipe no participa
+    --- PASS: TestSwipeVsPanB49 (0.00s)
+    === RUN   TestSwipeVsLongPressB49
+        swipe_b49_test.go:634: swipe-vs-lp: swipe mayor reconoce el arrastre; el long-press no participa
+        swipe_b49_test.go:662: swipe-vs-lp: long-press mayor reconoce por duración; el swipe no participa
+    --- PASS: TestSwipeVsLongPressB49 (0.00s)
+    === RUN   TestSwipeSetDirectionSoloSwipeB49
+        swipe_b49_test.go:682: swipe-guarda: setDirection: en pan se ignora; en swipe fija Right
+    --- PASS: TestSwipeSetDirectionSoloSwipeB49 (0.01s)
+    PASS
+    ok  	nucleo/maquina	0.097s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	2.497s
+    ok  	nucleo/loader	0.005s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

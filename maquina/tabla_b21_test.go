@@ -175,3 +175,127 @@ func TestPintarTablaB21(t *testing.T) {
 		}
 	}
 }
+
+// TestPintarTablaRecorteRectB21 (condición C1): tabla de alto 100 con 3
+// filas (132 pt): ningún píxel de fila (texto, separador ni fondo de
+// selección) a y>=borde inferior del rect; la fila visible sigue bien.
+func TestPintarTablaRecorteRectB21(t *testing.T) {
+	const winObj, tablaObj = 0x4014, 0x4200
+	j := JerarquiaVistas{
+		Pantalla:       [4]float32{0, 0, 240, 200},
+		Ventana:        winObj,
+		VentanaVisible: true,
+		Vistas: []VistaPlana{
+			{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 240, 200}, Nivel: 0, Subvistas: []uint32{tablaObj}},
+			{Objeto: tablaObj, Clase: "UITableView", Rect: [4]float32{20, 10, 200, 100}, Padre: winObj, Nivel: 1, Filas: []FilaPlana{
+				{Rect: [4]float32{20, 10, 200, 44}, Titulo: "Uno"},
+				{Rect: [4]float32{20, 54, 200, 44}, Titulo: "Dos"},
+				{Rect: [4]float32{20, 98, 200, 44}, Titulo: "Tres", Seleccionada: true},
+			}},
+		},
+	}
+	s := &Superficie2D{Pixeles: make([]byte, 240*200*4), Ancho: 240, Alto: 200}
+	PintarJerarquiaEn(s.Pixeles, 240, 200, j)
+	colorSel := ColorVista2D("UITableView#sel", tablaObj)
+	// Barrido: a y>=110 (borde inferior del rect de la tabla) no hay
+	// texto, separador ni fondo de selección de ninguna fila.
+	for y := 110; y < 200; y++ {
+		for x := 20; x < 220; x++ {
+			if p := s.Pixel(x, y); p == ColorTexto2D || p == colorSel {
+				t.Fatalf("píxel de fila fuera del rect de la tabla en (%d,%d)=%s", x, y, hex102(p))
+			}
+		}
+	}
+	// La fila 1 (visible entera) sigue correcta: 'D' en (24,69) y fondo.
+	if got := s.Pixel(24, 69); got != ColorTexto2D {
+		t.Fatalf("D de la fila visible (24,69) = %v, esperado texto", got)
+	}
+	if got := s.Pixel(100, 90); got != ColorVista2D("UITableView", tablaObj) {
+		t.Fatalf("fondo de la fila 1 (100,90) = %v, esperado fondo de tabla", got)
+	}
+	t.Logf("recorte-rect: D(24,69)=%s fondo(100,90)=%s", hex102(s.Pixel(24, 69)), hex102(s.Pixel(100, 90)))
+}
+
+// fabricaTablaScrollB21 monta ventana + scroll (0,0,100,100) offset
+// (0,30) + tabla hija en contenido (0,50,100,200) con 3 filas.
+func fabricaTablaScrollB21(t *testing.T) (*Maquina, uint32) {
+	t.Helper()
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.HLE.UIActiva = true
+	const winObj, scrObj, tablaObj = 0x8000, 0x4300, 0x4200
+	m.HLE.Vistas[winObj] = &VistaUI{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 320, 480}, Visible: true, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1}
+	m.HLE.Ventana, m.HLE.VentanaVisible = winObj, true
+	m.HLE.Vista = "VistaPrueba"
+	m.HLE.VistaObjeto = 0x9000
+	m.HLE.Instancias[0x9000] = "VistaPrueba"
+	m.HLE.Metodos["VistaPrueba"] = map[string]uint32{"touchesEnded:withEvent:": 0x7100}
+	m.HLE.Instancias[scrObj] = "UIScrollView"
+	m.HLE.Vistas[scrObj] = &VistaUI{Objeto: scrObj, Clase: "UIScrollView", Rect: [4]float32{0, 0, 100, 100},
+		Padre: winObj, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1,
+		ContentAncho: 400, ContentAlto: 400, ContentOffsetX: 0, ContentOffsetY: 30}
+	m.HLE.Ventana = winObj
+	m.HLE.Vistas[winObj].Subvistas = []uint32{scrObj}
+	m.HLE.Instancias[tablaObj] = "UITableView"
+	m.HLE.Vistas[tablaObj] = &VistaUI{Objeto: tablaObj, Clase: "UITableView", Rect: [4]float32{0, 50, 100, 200},
+		Padre: scrObj, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1,
+		TablaFilas: []string{"Uno", "Dos", "Tres"}}
+	m.HLE.Vistas[scrObj].Subvistas = []uint32{tablaObj}
+	return m, tablaObj
+}
+
+// TestTablaEnScrollAncestroB21 (condición C2): con scroll ancestro, la
+// fila desplazada es seleccionable sólo en su posición efectiva dentro
+// del viewport; fuera del viewport no, y su píxel no se pinta fuera.
+func TestTablaEnScrollAncestroB21(t *testing.T) {
+	// Efectivo de la tabla: (0,20,100,200); filas efectivas y=20..64,
+	// 64..108, 108..152. Viewport del scroll: y<100.
+	m, tablaObj := fabricaTablaScrollB21(t)
+	tocarB15(t, m, 50, 80) // fila 1 efectiva, dentro del viewport
+	if m.HLE.Vistas[tablaObj].TablaSelFila != 1 {
+		t.Fatalf("toque efectivo dentro del viewport: selección=%d, esperado 1", m.HLE.Vistas[tablaObj].TablaSelFila)
+	}
+	m2, tablaObj2 := fabricaTablaScrollB21(t)
+	tocarB15(t, m2, 50, 120) // fila 2 efectiva pero fuera del viewport (y>=100)
+	if m2.HLE.Vistas[tablaObj2].TablaSelFila != -1 {
+		t.Fatalf("toque fuera del viewport seleccionó la fila %d", m2.HLE.Vistas[tablaObj2].TablaSelFila)
+	}
+	if m2.Registros.R[15] != 0x7100 {
+		t.Fatalf("toque fuera del viewport no llegó a la vista: PC=0x%X", m2.Registros.R[15])
+	}
+
+	// Pintado: con la fila 1 seleccionada, su fondo está en (50,90) y en
+	// (50,110) (ya fuera del viewport) manda la ventana, sin texto fuera.
+	m3, tablaObj3 := fabricaTablaScrollB21(t)
+	m3.HLE.Vistas[tablaObj3].TablaSelFila = 1
+	s := m3.HLE.RenderizarVistas()
+	if got := s.Pixel(50, 90); got != ColorVista2D("UITableView#sel", tablaObj3) {
+		t.Fatalf("fondo de fila seleccionada desplazada (50,90) = %v", got)
+	}
+	if got := s.Pixel(50, 110); got == ColorTexto2D || got == ColorVista2D("UITableView#sel", tablaObj3) {
+		t.Fatalf("píxel fuera del viewport (50,110) = %v, no debe ser de fila", got)
+	}
+	t.Logf("scroll-tabla: sel(50,90)=%s fuera(50,110)=%s", hex102(s.Pixel(50, 90)), hex102(s.Pixel(50, 110)))
+}
+
+// TestBotonSobreTablaPrecedenciaB21 (condición C3): un botón solapado
+// sobre la fila gana el toque directo y la tabla no selecciona.
+func TestBotonSobreTablaPrecedenciaB21(t *testing.T) {
+	m, tablaObj := crearTablaB21(t, true)
+	const botonObj = 0x5000
+	m.HLE.Instancias[0x6002] = "DelegadoBoton"
+	m.HLE.Metodos["DelegadoBoton"] = map[string]uint32{"accion:": 0x7000}
+	m.HLE.Instancias[botonObj] = "UIButton"
+	m.HLE.Botones[botonObj] = &BotonUI{X: 0, Y: 0, Ancho: 100, Alto: 44, Target: 0x6002, Accion: "accion:"}
+	m.HLE.Vistas[botonObj] = &VistaUI{Objeto: botonObj, Clase: "UIButton", Rect: [4]float32{0, 0, 100, 44},
+		Padre: tablaObj, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1}
+	m.HLE.Vistas[tablaObj].Subvistas = append(m.HLE.Vistas[tablaObj].Subvistas, botonObj)
+
+	tocarB15(t, m, 50, 20) // zona común botón (0..100,0..44) y fila 0
+	if m.Registros.R[15] != 0x7000 {
+		t.Fatalf("solape botón/tabla: PC=0x%X, esperado acción del botón 0x7000", m.Registros.R[15])
+	}
+	if m.HLE.Vistas[tablaObj].TablaSelFila != -1 {
+		t.Fatalf("el botón solapado seleccionó además la fila %d", m.HLE.Vistas[tablaObj].TablaSelFila)
+	}
+}

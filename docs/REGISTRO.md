@@ -19474,3 +19474,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A47/B59 en curso; el frente V queda libre tras V19.
+
+### 2026-12-11 07:12 — B59 integrada (escena pinch); B60 y V20 asignadas
+- Objetivo: integrar B59 (decimoquinta escena UIKit con pinch recognizer) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `bc3f13e`..`b93bcdf` → `main` (`49923ec` en la línea integrada, sobre la línea real tras B58; nunca merge de la rama) resolviendo el conflicto documental en `docs/agents/B.md` por unión (se conserva la aclaración de re-crítica B58 sobre el dedo nunca apoyado y se añade la sección B59) y comprobando que el enganche de `cmd/genbin/main.go` no duplica hooks de escenas previas (grep = 1). La escena adjunta el pinch con target/acción reales y su IMP lee `scale` vía svc #7 durante el callback (began 1, changed 1,5 exacto, ended libera ambos; un solo dedo sin dispatch). Gate `./maquina ./loader` verde en destino, sha256 `0ede744c…1bc6bf` reverificado y el 8766 sirve la ruta (`200 1441`), aún sin entrada en el manifiesto. Creadas B60 (UIRotationGestureRecognizer con el segundo toque acotado) y V20 (registrar uikit15) asignadas a B y V.
+- Comando: `git cherry-pick bc3f13e 8b11bee b93bcdf` (con unión documental en B.md);
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `sha256sum web/demos/uikit15.json`.
+- Salida: cherry-pick aplicado con resolución; tests `ok`; sha coincidente; `200 1441`.
+- Estado: HECHO. Siguiente vía: A47/B60/V20 en curso.

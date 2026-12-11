@@ -19365,3 +19365,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A44/B52 en curso; el frente V queda libre tras V15.
+
+### 2026-12-11 06:48 — B52 integrada (escena progress); B53 y V16 asignadas
+- Objetivo: integrar B52 (undécima escena UIKit con progress view) tras crítica APROBAR.
+- Hecho: cherry-pick `06fdfe4`..`d8972c7` → `main` (`9c10e70`..`8e0fe67` en la línea integrada): la demo fija 0,37 desde su propio ARM vía setProgress:animated: (float en r2, bits 0x3EBD70A4) y el test por la vía real de carga asevera modelo+getter y el borde exacto del relleno (x=122 relleno / x=123 pista) con las escenas 1–10 byte a byte intactas (regeneración del crítico en el propio árbol con porcelain vacío). Gate `./maquina ./loader` verde en destino, sha256 `1ae06167…9c4ced5` reverificado y el 8766 sirve la ruta (`200 1068`), aún sin entrada en el manifiesto (el crítico la dejó como condición de seguimiento para V, no bloqueante de B52). Creadas B53 (UIActivityIndicatorView) y V16 (registrar uikit11) asignadas a B y V.
+- Comando: `git cherry-pick 06fdfe4 b26a15d d8972c7`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `sha256sum web/demos/uikit11.json`.
+- Salida: cherry-pick limpio; tests `ok`; sha coincidente; `200 1068`.
+- Estado: HECHO. Siguiente vía: A44-crítica/B53/V16 en curso.

@@ -888,3 +888,55 @@ Verificación V14 (literal): `node --check web/demos.js` y
 clave `"UIKit 9": "uikit9"` y de la opción `value="uikit9"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V15 — Registro de la décima demo UIKit de B50 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B49/B50: swipe gesture, demo uikit10 y
+tests); nada de V1–V14 se perdió al hacer `git reset --hard main`
+(punta tras la integración B50), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V14 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit10"`, nombre visible
+  «UIKit 10», `bundle "demo.nucleo.uikit10"`, `archivo
+  "demos/uikit10.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de swipe sin CSS
+  nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "deslizar UIKit"`,
+  `mejora: true`, `enLauncher: true` (`ordenLauncher: 24`, siguiente
+  al de «UIKit 9»), sin dock. `estado: "verificada"` con
+  `estadoDetalle` literal a la evidencia Go:
+  `UISwipeGestureRecognizer` adjunto con dirección Right, swipe
+  +35/+2 reconocido con estado 3 leído en el callback, y +18 bajo
+  umbral sin dispatch ni marca (`TestDemoUIKit10B50`,
+  `docs/agents/B.md:3711-3716`); ruta HTTP 200 (1506 B);
+  click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 10": "uikit10"` en `DEMOS_POR_APP`, junto a
+  «UIKit 9» (nunca por bundle).
+- `web/index.html`: `<option value="uikit10">UIKit 10 · gesto
+  swipe</option>` en `#demo-select`, tras la de UIKit 9.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node):
+antes home 23 / dock 4 / total 29; después **home 24 / dock 4 /
+total 30**. El dock (HUD/Bloc/Tono/Terminal) no se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v15.mjs`): click en
+`.app[data-app="UIKit 10"]` → Ejecutar (un lote; la demo termina en 82
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit10`, eventos `UISwipeGestureRecognizer alloc` /
+`initWithTarget:action:` / `setDirection:` / `addGestureRecognizer:`
+reales, `errores=[]`. Captura `~/Develop/.tmp/v15-uikit10.png`: la
+vista objetivo del swipe visible en el teléfono. El gate conjunto en
+destino (8766, `cdp-check` + click «UIKit 10») lo ejecuta el orquestador
+al integrar.
+
+Verificación V15 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit10.json` → `200 1506`;
+`curl …/demos.js` → `200 30834` (8772 de este worktree); grep de la
+clave `"UIKit 10": "uikit10"` y de la opción `value="uikit10"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

@@ -2494,3 +2494,49 @@
     ok  	nucleo/maquina	0.510s
     ok  	nucleo/loader	0.003s
     ```
+
+- Condiciones del crítico B33 (commits `5b33e17` fix, `4651eca`
+  tests —este handoff va en el siguiente; tests rojos antes del fix
+  en los tres casos nuevos):
+
+  - 1) Ended fuera del rect en Y ya no selecciona: `aplicarSegmentadoDesdeX`
+    exige también la Y dentro del rect EFECTIVO (descontado el
+    scroll ancestro, espejo de `segmentadoCandidato`) y dentro de
+    todos los viewports de esos scroll, antes de aplicar por la X.
+    Fijado: began(60,42)→ended(60,500) y →ended(60,−50) sin
+    selección ni evento; con scroll ancestro (offset≠0), ended en
+    el rect efectivo pero fuera del viewport tampoco selecciona, y
+    dentro de ambos sí.
+  - 2) Began fuera + ended dentro ya no selecciona: guarda de
+    tracking acotada al segmentado — `despacharSegmentadoUIKit`
+    solo aplica si un began capturó ESTE control
+    (`segmentadoActivo`/`segmentadoObj`, reutilizando el mecanismo
+    de captura de slider/stepper). El ended suelto del segmentado
+    NO muta por diseño; el de slider/stepper conserva su «ended
+    suelto muta» de B30/B32 (suites en verde como evidencia de
+    no-regresión: la guarda no es compartida). Los tests de gesto
+    existentes pasaron a secuencias began+ended; el ended legítimo
+    tras began-dentro se conserva en camino directo, cola e idle
+    intercalado sin pérdida.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestSegmentadoEndedFueraRectB33|TestSegmentadoBeganFueraB33|TestSegmentadoScrollEndedB33|TestSegmentadoGestoB33' -v ./maquina/
+    === RUN   TestSegmentadoGestoB33
+        segmento_b33_test.go:244: segmentado-gesto: exclusiva, sin redisparo, cruzado por ended, resto sin cambio
+    --- PASS: TestSegmentadoGestoB33 (0.00s)
+    === RUN   TestSegmentadoEndedFueraRectB33
+        segmento_b33_test.go:312: segmentado-ended-fuera-y: sin selección ni evento
+    --- PASS: TestSegmentadoEndedFueraRectB33 (0.00s)
+    === RUN   TestSegmentadoBeganFueraB33
+        segmento_b33_test.go:331: segmentado-began-fuera: ended dentro sin tracking no selecciona
+    --- PASS: TestSegmentadoBeganFueraB33 (0.00s)
+    === RUN   TestSegmentadoScrollEndedB33
+        segmento_b33_test.go:379: segmentado-scroll-ended: fuera-del-viewport no, dentro si
+    --- PASS: TestSegmentadoScrollEndedB33 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.018s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.443s
+    ok  	nucleo/loader	0.002s
+    ```

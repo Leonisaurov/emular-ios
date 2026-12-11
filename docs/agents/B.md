@@ -1061,3 +1061,50 @@
   - Oculto y ventana no visible respetados como en B6/B7 (testeado:
     oculto deja ver la ventana debajo; sin ventana visible, nada).
     UILabel y resto de volcados previos idénticos (suite verde).
+
+- Entrega B15 (2026-12-10, misma rama, sin push; commits `f53e6a8`
+  hit-test, `5c2a765` tests — este handoff va en el siguiente):
+
+  - Toque sobre UISwitch en el sistema de hit-test existente:
+    `despacharSwitchUIKit` se llama DESPUÉS de
+    `despacharBotonUIKit` en ambos caminos (`touchesEnded` directo e
+    idle), así que un botón solapado sobre el switch gana el toque
+    (precedencia fijada por test). Dentro del rect efectivo
+    (descontados los contentOffset de scroll ancestros): alterna
+    on/off y consume el evento; fuera, oculto (propio o por
+    ancestro) o ventana no/clave distinta: sin cambio y el toque
+    sigue su camino a la vista. Target/action del switch modelados
+    (`SwitchTarget/SwitchAccion` vía el mismo `addTarget:action:
+    forControlEvents:` que los botones): al alternar se despacha la
+    acción si hay IMP, estilo UIControl; sin IMP el toggle vale igual.
+  - Defecto destapado por el test y corregido en general:
+    `botonAlcanzable` no miraba el oculto PROPIO de la vista (los
+    botones lo cubrían con su chequeo previo de `BotonUI.Oculto`);
+    un UISwitch oculto alternaba. Ahora el helper devuelve false si
+    `vista.Oculto`, con B2/B6/B7 en verde.
+  - Pintado tras el toque verificado en píxeles (thumb en el extremo
+    opuesto tras alternar).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestToqueSwitch|TestSwitchDispatch|TestPintarSwitch' -v ./maquina/
+    === RUN   TestSwitchDispatchB14
+    --- PASS: TestSwitchDispatchB14 (0.00s)
+    === RUN   TestPintarSwitchB14
+        switch_b14_test.go:87: switch: off(25,50)=#FFFFFFFF track(115,50)=#ADCFBEFF | on(115,50)=#FFFFFFFF track(25,50)=#ADCFBEFF
+    --- PASS: TestPintarSwitchB14 (0.00s)
+    === RUN   TestToqueSwitchAlternaB15
+        switch_b15_test.go:57: toque-switch: on(115,50)=#FFFFFFFF off-track(25,50)=#ADCFBEFF
+    --- PASS: TestToqueSwitchAlternaB15 (0.00s)
+    === RUN   TestToqueSwitchOcultoOVentanaB15
+    --- PASS: TestToqueSwitchOcultoOVentanaB15 (0.00s)
+    === RUN   TestToqueSwitchAccionYPrecedenciaB15
+    --- PASS: TestToqueSwitchAccionYPrecedenciaB15 (0.00s)
+    === RUN   TestToqueSwitchEnScrollB15
+    --- PASS: TestToqueSwitchEnScrollB15 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.006s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.154s
+    ok  	nucleo/loader	0.006s
+    ```

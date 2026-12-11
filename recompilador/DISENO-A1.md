@@ -829,6 +829,13 @@ trayecto. Es decir, en las fronteras SVC comparadas los estados
 reconviergen aunque a mitad de segmento el checkpoint de 100k divergiera
 en A29 (la divergencia segmentada no se afirma más allá de su cota de
 A30); las 145124 fronteras no comparadas no se dan por verificadas.
-Los snapshots de A26/A27 (`pasosPuro=1000000`,
+Condiciones del crítico A36: la condición de equivalencia por frontera
+de la ruta mixta exige además `eqTraspasoWasm` (con el traspaso falso,
+ninguna frontera mixta cuenta como idéntica; impreso en la línea
+`A36_TRAYECTO`); y el paso 100000 **no** está entre las 229
+seleccionadas (`paso100000EnSeleccion=no`, primer paso seleccionado 28,
+último 9060093), así que la reconvergencia declarada es sobre las
+fronteras muestreadas, no sobre ese paso concreto. Los snapshots de
+A26/A27 (`pasosPuro=1000000`,
 `pasosMixtoWasm=1000000`) y el predicado quedan intactos; nada queda
 enchufado al motor.

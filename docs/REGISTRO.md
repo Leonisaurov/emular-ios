@@ -19451,3 +19451,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -run TestDemoUIKit14B57 -v ./maquina/`.
 - Salida: cherry-pick limpio; tests `ok`; volcado exacto; `200 1552`.
 - Estado: HECHO. Siguiente vía: A46-crítica/B58/V19 en curso.
+
+### 2026-12-11 07:02 — V19 integrada (registro de uikit14); gate con click «UIKit 14» en destino
+- Objetivo: integrar V19 (decimocuarta demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `50fcb52`+`eb93fbf`+`f89a3fe` → `main` (`5024ee1`..`1f37f55` en la línea integrada, con la cita de B.md corregida a 3967-3994): entrada «UIKit 14» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B57 (search bar con placeholder/texto fijados por la demo sin disparar al cargar, edición que despacha leída en el IMP, setText: sin dispatch). Gate en destino: `cdp-check` del 8766 `"ok": true` y sonda propia del orquestador con espera al motor listo: click `.app[data-app="UIKit 14"]` → `sel="UIKit 14"`, `bundle=demo.nucleo.uikit14`, `pasos=81`, `pixeles=153600`, eventos reales `setPlaceholder:`/`setText:`. Nota de proceso: la primera sonda rápida cargó el HUD por defecto (click antes de que el motor estuviera listo, bajo carga) — artefacto de la sonda ya diagnosticado en V13, corregido esperando al motor; el cableado quedó confirmado por la re-sonda y por la del crítico.
+- Comando: `git cherry-pick 50fcb52 eb93fbf f89a3fe`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit14-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 81 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: B58 en curso; el frente V queda libre tras V19 (las catorce demos B34–B57 están registradas y verificadas en destino).

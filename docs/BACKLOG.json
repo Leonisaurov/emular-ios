@@ -2012,7 +2012,7 @@
       "prioridad": 4,
       "dependencias": ["B57-DEMO-SEARCHBAR", "V18-REGISTRO-UIKIT13"],
       "criterios_aceptacion": ["entrada uikit14 («UIKit 14») con estado verificada solo a la evidencia Go (placeholder/texto fijados por la demo, edición que despacha leída en callback, setText: sin dispatch de TestDemoUIKit14B57) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "9f73fa2",

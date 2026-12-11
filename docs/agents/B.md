@@ -2904,6 +2904,44 @@
     ok  	nucleo/loader	0.003s
     ```
 
+- Entrega B40 (2026-12-11, misma rama, sin push; commits `ea9a08b`
+  demo+generador, `0bdce68` test —este handoff va en el siguiente).
+  Quinta escena web como DEMO HERMANA `web/demos/uikit5.json`
+  (bundle `demo.nucleo.uikit5`, NO registrada en `web/demos.js`:
+  ruta/bundle/volcado listos para V en esta nota), generador nuevo
+  `cmd/genbin/uikit5.go` sobre el mini-ensamblador de genbin y los
+  campos `clases`/`metodos` del loader. Su ARM crea por
+  `_objc_msgSend`/`svc #7` con los selectores exactos de los tests
+  B15/B28/B31: ventana + `UITextField` con «Secreto» por `setText:`
+  y secure activado por `setSecureTextEntry:` (el modelo conserva
+  el texto íntegro; el pintado enmascara con • por carácter de la
+  primera línea, B31), `UITextView` con dos líneas por `setText:`
+  («Primera linea\nSegunda linea», B28) y `UISwitch` encendido por
+  `setOn:animated:` (B15). Las escenas B34/B37/B38/B39 y sus
+  volcados quedan byte a byte intactos (verificados en la misma
+  corrida). Determinismo verificado: dos regeneraciones dejan el
+  árbol limpio y el mismo sha256 (`5086cd59…2239`); resto de
+  fixtures de genbin sin diff. Servida en el 8773 (sigue vivo):
+  `curl …/demos/uikit5.json` → `200 1891`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestDemoUIKit5B40' -v ./maquina/
+    === RUN   TestDemoUIKit5B40
+        uikit5_demo_b40_test.go:46: uikit5-modelo: campo="Secreto" secure=true textview="Primera linea\nSegunda linea" switchOn=true
+        uikit5_demo_b40_test.go:73: uikit5-secure: enmascara sin mutar (tinta=56 difiere del claro)
+        uikit5_demo_b40_test.go:78: uikit5-textview: banda1=576 banda2=616
+        uikit5_demo_b40_test.go:85: uikit5-switch: thumb(115,230)=#FFFFFFFF pista(25,230)=#3B6FC1FF
+    --- PASS: TestDemoUIKit5B40 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.004s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit5.json
+    200 1891
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.446s
+    ok  	nucleo/loader	0.006s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

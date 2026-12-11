@@ -679,3 +679,62 @@ Verificación V10 (literal): `node --check web/demos.js` y
 clave `"UIKit 6": "uikit6"` y de la opción `value="uikit6"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V11 — Entrada visible al prototipo WebGL2 (C2) desde el centro (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/ cmd/`
+vacío (mi contenido ya vive en `main`); `git reset --hard main` a
+`8b71585`, árbol limpio incluido `docs/BACKLOG.json`.
+
+### Cómo se sirve hoy la página C2 (mapeado)
+
+- `scripts/servir.py` sirve **exclusivamente `web/`** (sin COOP/COEP no
+  hay ruta a `scripts/`): la página del arnés no era alcanzable desde el
+  8766/8772 (en V2, `/scripts/c2-webgl.html` → 404). Históricamente se
+  sirvió copiando la página + `wasm_exec.js` + el wasm del arnés a un
+  `build/c2/` propio en el puerto 8769 (`docs/agents/C.md` C2).
+- `scripts/c2-webgl.html` (solo lectura, sin tocar) carga dos hermanos:
+  `wasm_exec.js` (ya existe en `web/`) y `c2escena.wasm`
+  (`cmd/c2escena`, `js&&wasm`). Sin parámetros corre la **escena
+  propia** y publica `window.__C2RESULTS` (comparativa
+  software/WebGL2). Con `?ipa=1` descarga además `mm3freeipad.ipa`
+  hermano y, con `engine=1` (C11), corre la ventana IPA tipo engine —
+  ese fichero no se sirve en este worktree (no hay `web/ipa-ref`), así
+  que el enlace de esta tarea abre la escena propia, sin IPA.
+
+### Entrada en la vista principal
+
+- Servible mínimo añadido a `web/` (sin tocar el arnés): copia de
+  `scripts/c2-webgl.html` → `web/c2-webgl.html` y el wasm del arnés
+  compilado → `web/c2escena.wasm` (mismo precedente que
+  `web/sonda.wasm` versionado). Rutas en 8772: `GET /c2-webgl.html` →
+  `200 1866`; `GET /c2escena.wasm` → `200 7403722`.
+- Sección nueva al final del panel DESARROLLO (`web/index.html`):
+  «PROTOTIPO WEBGL2 (ARNÉS C2)» con texto honesto —prototipo opt-in en
+  su propia página, la vista principal sigue en **software por
+  defecto**, sin afirmar ventaja ni costes de WebGL2 (corrida limpia
+  C12 pendiente), modo IPA no servido aquí— y enlace
+  `Abrir prototipo WebGL2 (C2)` → `c2-webgl.html` (`target=_blank`).
+- Fila nueva en la tabla de compatibilidad del centro (builder en
+  `web/arranque.js`): «Backend WebGL2 (prototipo C2/C9) — Prototipo
+  opt-in en página de arnés enlazada desde este centro; la vista
+  principal sigue en software por defecto; costes C12 pendientes (sin
+  afirmar ventaja)». Nada de «backend activo» en la vista principal:
+  sigue en software, como declara el texto.
+
+### Evidencia (8772 de este worktree; CDP 9222 serializado, ventana corta)
+
+Sonda propia (`~/Develop/.tmp/v4probe/probe-v11.mjs`): en la vista
+principal el enlace existe dentro de `#panel-desarrollo` y la tabla ya
+incluye la fila WebGL2; navegando a `/c2-webgl.html` la página abre con
+título «C2 — Prototipo WebGL 2 (escena propia)», estado «resultados C2
+listos», `webgl2.disponible=true` en `__C2RESULTS` y **`errores=[]`**;
+captura `~/Develop/.tmp/v11-c2.png` (resultados de la escena propios en
+pantalla). Timeout declarado para `__C2RESULTS`: 90 s (SwiftShader puede
+tardar); no hizo falta. No se citan costes de WebGL2 (C12 pendiente, no
+ejecutado en esta tarea). `node scripts/cdp-check.mjs
+http://127.0.0.1:8772/` → `"ok": true`, `"solape": false`,
+`"medidasValidas": true`, `"errores": []` (geometría con el enlace
+nuevo). `curl …/index.html` → `200 29947`; `node --check
+web/arranque.js` limpio. El gate conjunto en destino (8766) lo ejecuta
+el orquestador al integrar.

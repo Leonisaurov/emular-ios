@@ -1284,7 +1284,7 @@
       "prioridad": 4,
       "dependencias": ["A33-BLX-DESTINOS"],
       "criterios_aceptacion": ["tabla literal por destino frecuente (instrucción en destino, en-mapa sí/no, distancia mediana/mínima al siguiente SVC) determinista ×2", "lectura honesta: si los destinos dominantes son stubs con SVC inmediato o bloques mapeados, y qué implicaría eso para una hipotética guarda por destino — sin implementarla ni afirmar velocidad/equivalencia", "snapshots A26/A27, predicado y guarda A17 intactos"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "da19a0a",
@@ -1316,6 +1316,19 @@
       "commit_base": "5bf74cc",
       "evidencia": "V1 integrada en main (e5ac46f..5bf74cc); controles B25-B32 viven como tests Go/HLE y su presencia en demos web no está mapeada (Galería/frameworks es el candidato)",
       "proxima_accion": "Integrada en main (0f1a6ec..1fea665); cierre tras cdp-check conjunto con V1 cuando D17 libere el CDP. Vía B34: demo web UIKit real desde B"
+    },
+    {
+      "id": "A35-BLX-LLEGADA",
+      "objetivo": "Verificar en la traza de 10M la llegada asumida en A34: para cada BLX-reg registrado, si el PC del paso siguiente (traza[paso+1]) es exactamente el destino {Dir,Thumb} registrado, contando desajustes por destino — con clasificación del destino svc 0x60DD4 (distancia 18/24 en A34 pese a decodificar svc en la imagen inicial)",
+      "prioridad": 4,
+      "dependencias": ["A34-BLX-DEST-NATURALEZA"],
+      "criterios_aceptacion": ["conteo literal de llegadas verificadas y desajustes por destino (total 3516 BLX-reg de A33) determinista ×2", "si hay desajustes: clasificación con evidencia (p. ej. destino efectivo distinto al Rm leído, mutación de código en runtime, o frontera de evento) sin afirmar causa no medida", "snapshots A26/A27, predicado y guarda A17 intactos; definiciones de A31-A34 no se reescriben, se precisa su alcance si la llegada falla"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "da19a0a",
+      "evidencia": "Crítico A34: la llegada se asume en el paso siguiente sin verificar traza[paso+1]==destino (incierto); destino svc 0x60DD4 con distancia 18/24 sobre imagen inicial",
+      "proxima_accion": "Comparar PC del paso siguiente con el destino registrado por cada BLX-reg"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -19069,3 +19069,11 @@
 - Comando: `git cherry-pick 46c72d5 63865c4`; `node --check web/demos.js`; `curl -s http://127.0.0.1:8766/demos.js` (200).
 - Salida: cherry-pick limpio; `check=0`; `200 16941`.
 - Estado: HECHO (integración hecha; cierre pendiente del cdp-check conjunto). Siguiente vía: A34-fix/B33-fix/D17 en curso; al liberarse el CDP, cdp-check y flip de V1+V2.
+
+### 2026-12-11 04:55 — A34 integrada (naturaleza de destinos); A35 asignada
+- Objetivo: integrar A34 (destinos BLX-reg caracterizados) con sus precisiones editoriales.
+- Hecho: cherry-pick `96733b8`..`4e6e8f5` → `main` (`224073e`..`edeb1ee`); diff de la cadena = solo `recompilador/perfil/main.go`, `recompilador/DISENO-A1.md`, `docs/agents/A.md`. Resultado integrado: los dos destinos dominantes son de naturaleza opuesta — `thumb:0x60DC0` (2208 ejecuciones, stub con SVC siempre a distancia 10) frente a `thumb:0x3D034` (1156, código mapeado largo con mediana 53556) — con la definición de distancia precisada (índice_SVC − (índice_BLX+1), llegada asumida en el paso siguiente, op sobre imagen inicial) y corregido «una excepción ldr» (tres destinos ldr: dos ~108000, uno a 10). Gate `./recompilador ./cpu` verde en destino. Creada A35 (verificar la llegada traza[paso+1]==destino en los 3516 BLX-reg, con el caso 0x60DD4 explícito) asignada a A.
+- Comando: `git cherry-pick 96733b8 d0959da 83ffe6d 4e6e8f5`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A35/B33-fix/D17 en curso; V1+V2 cierran con el cdp-check al liberarse el CDP.

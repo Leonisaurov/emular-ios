@@ -1895,7 +1895,7 @@
       "prioridad": 4,
       "dependencias": ["A44-CULPABLES-FANIN"],
       "criterios_aceptacion": ["por cada conjunto: liberados y pasos liberados recalculados (no restando filas) con su criterio de inclusión declarado, deterministas ×2 salvo TIEMPO", "lectura acotada a esta traza/modelo: qué conjunto concreto concentraría el desbloqueo medido, sin afirmar que «arreglando X» la ruta sea viable (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A44 intactos en la misma corrida; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "4a33d3a",
@@ -1940,6 +1940,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B54 integrada en main (demo uikit12 verificada por loader+Ejecutar, sha 737b8da9…25f5b1 reverificado en destino, ruta 200 1039 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V16 probado once veces",
       "proxima_accion": "Entrada UIKit 12 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "A46-SENSIBILIDAD-UNIONTOPS",
+      "objetivo": "Sensibilidad combinada de los tres conjuntos concretos de A45 (los 10 de 0x62A18 + los 2 de 0x64228 + el único de 0x62174 = 13 bloques): excluyéndolos a la vez, liberados y pasos liberados recalculados sobre los 775 contaminados, para declarar el desbloqueo conjunto medido sin venderlo como arreglo viable",
+      "prioridad": 4,
+      "dependencias": ["A45-SENSIBILIDAD-CONJUNTOS"],
+      "criterios_aceptacion": ["liberados y pasos al excluir los 13 a la vez recalculados por subconjunto (sin restar filas de A45), con los restantes declarados, determinista ×2 salvo TIEMPO", "lectura acotada: el conjunto combinado como medición en esta traza/modelo, sin afirmar viabilidad al «arreglar» esos 13 (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A45 intactos en la misma corrida; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "42781c1",
+      "evidencia": "A45: por conjuntos separados — 10 de 0x62A18 liberan 53/1796419 (28,0 %), par mul+mla libera 26/3221336 (50,2 %), único 0x623F2 libera 12/987802 (15,4 %); su unión combinada no está medida",
+      "proxima_accion": "Recalcular liberados excluyendo los 13 bloques concretos de los tres tops a la vez"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

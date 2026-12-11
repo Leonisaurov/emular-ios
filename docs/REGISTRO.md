@@ -19411,3 +19411,11 @@
 - Comando: `git cherry-pick d6b0149 633d957`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit12-click-probe.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 62 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A45-crítica/B55-condición en curso; el frente V queda libre tras V17 (las doce demos B34–B54 están registradas y verificadas en destino).
+
+### 2026-12-11 06:52 — A45 integrada (sensibilidad por conjuntos concretos); A46 asignada
+- Objetivo: integrar A45 (sensibilidad por conjuntos concretos de culpables) tras crítica APROBAR CON CONDICIONES del integrador.
+- Hecho: cherry-pick `4fa37d1`..`5b0a2ad` → `main` (`725e12a`..`1e9caf6` en la línea integrada; diff = solo los 3 ficheros del instrumento). Resultado integrado (re-corrida propia del crítico literal): por pasos, el par mul+mla de 0x64228 concentra el desbloqueo medido (26 bloques, 3221336 pasos, 50,2 %); por bloques manda el conjunto de 10 de 0x62A18 (53 liberados, 1796419 pasos, 28,0 %); el único de 0x62174 libera 12 (987802 pasos, 15,4 %) — recalculado por subconjunto sin resta de filas, con los no liberados relevantes y sus culpables fuera declarados, y lectura acotada sin vender arreglo. Gate `./recompilador ./cpu` verde en destino. Creada A46 (unión combinada de los 13 bloques concretos) asignada a A.
+- Comando: `git cherry-pick 4fa37d1 e18e737 5b0a2ad`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A46/B55 en curso; el frente V queda libre tras V17.

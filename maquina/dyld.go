@@ -1308,6 +1308,44 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else {
 				m.Registros.R[0] = 0
 			}
+		case "indexPathForRow:inSection:":
+			// NSIndexPath (B38): clase-método de UIKit — fila en r2,
+			// sección en r3; devuelve el IndexPath modelado (0,0) si
+			// hay negativos (sin validar contra tabla alguna: es un
+			// valor, como el real).
+			fila := int(int32(m.Registros.R[2]))
+			sec := int(int32(m.Registros.R[3]))
+			if fila < 0 {
+				fila = 0
+			}
+			if sec < 0 {
+				sec = 0
+			}
+			m.Registros.R[0] = m.HLE.obtenerIndexPath(sec, fila)
+		case "selectRow:atIndexPath:animated:scrollPosition:":
+			// UITableView (B38): selección programática por mensaje
+			// (índice en r2; animated/scrollPosition ignorados
+			// declarados). Fuera de rango se ignora conservando la
+			// selección (Diag), espejo del segmentado. Nunca dispara
+			// delegate (no hay camino de toque aquí).
+			vista := m.HLE.obtenerVista(receptor, clase)
+			meta, okMeta := m.HLE.IndexPaths[m.Registros.R[2]]
+			aplica := false
+			if okMeta {
+				if vista.TablaMulti {
+					aplica = meta.Seccion >= 0 && meta.Seccion < len(vista.TablaSecciones) &&
+						meta.Fila >= 0 && meta.Fila < len(vista.TablaSecciones[meta.Seccion].Filas)
+				} else {
+					aplica = meta.Seccion == 0 && meta.Fila >= 0 && meta.Fila < len(vista.TablaFilas)
+				}
+			}
+			if aplica {
+				vista.TablaSelSec = meta.Seccion
+				vista.TablaSelFila = meta.Fila
+			} else {
+				m.Diag.Evento("hle", fmt.Sprintf("UITableView 0x%X selectRow:atIndexPath: fuera de rango (meta=%+v ok=%v): ignorado", receptor, meta, okMeta))
+			}
+			m.Registros.R[0] = receptor
 		case "setCellTitles:":
 			// UICollectionView SIMPLIFICADO (B25, declarado): las
 			// celdas se definen con un NSArray de NSString vía este

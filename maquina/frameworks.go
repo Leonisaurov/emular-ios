@@ -603,6 +603,20 @@ const (
 	toleranciaTransversalSwipePuntos  float32 = 15
 )
 
+// Bordes del screen-edge pan (B62, DECLARADO): máscara estilo
+// UIRectEdge (Left=1, Right=2, Top=4, Bottom=8) vía setEdges:; sin
+// configurar, 0 = ningún borde. La banda de captura mide
+// anchoBandaEdgePanPuntos (20 pt, inclusiva en ambos extremos)
+// desde cada borde configurado del rect EFECTIVO de la vista
+// adjunta (scroll ancestro descontado como en el candidato).
+const (
+	bordeIzq                 uint32  = 1
+	bordeDer                 uint32  = 2
+	bordeArr                 uint32  = 4
+	bordeAbj                 uint32  = 8
+	anchoBandaEdgePanPuntos  float32 = 20
+)
+
 // Fase del indicador (B53, DECLARADO): no hay reloj real en el
 // modelo; la fase se deriva de los pasos de ejecución
 // (Maquina.Pasos, espejados en EstadoHLE.Pasos):
@@ -654,7 +668,13 @@ type PanRecogUI struct {
 	// (-π,π]; positivo horario en pantalla con y hacia abajo),
 	// legible vía el getter rotation durante el callback.
 	Rotacion float32
-	Estado      int
+	// Screen-edge pan (B62): tipo y máscara de bordes configurada
+	// con setEdges: (0 por defecto = ningún borde, declarado). La
+	// banda de captura (anchoBandaEdgePanPuntos) se mide sobre el
+	// rect efectivo de la vista adjunta (declarado).
+	EsEdgePan bool
+	Bordes    uint32
+	Estado    int
 	OrigenX     float32
 	OrigenY     float32
 	TransX      float32

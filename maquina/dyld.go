@@ -759,7 +759,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 			objeto := m.HLE.SiguienteObj
 			m.HLE.SiguienteObj += 4
 			m.HLE.Instancias[objeto] = clase
-			if clase == "UITapGestureRecognizer" || clase == "UIPanGestureRecognizer" || clase == "UILongPressGestureRecognizer" || clase == "UISwipeGestureRecognizer" || clase == "UIPinchGestureRecognizer" || clase == "UIRotationGestureRecognizer" {
+			if clase == "UITapGestureRecognizer" || clase == "UIPanGestureRecognizer" || clase == "UILongPressGestureRecognizer" || clase == "UISwipeGestureRecognizer" || clase == "UIPinchGestureRecognizer" || clase == "UIRotationGestureRecognizer" || clase == "UIScreenEdgePanGestureRecognizer" {
 				// B45/B47: el tipo del recognizer (tap, pan o
 				// long-press) nace con la clase;
 				// initWithTarget:action:/addTarget: lo reafirman.
@@ -768,6 +768,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.panRecogDe(objeto).EsSwipe = clase == "UISwipeGestureRecognizer"
 				m.panRecogDe(objeto).EsPinch = clase == "UIPinchGestureRecognizer"
 				m.panRecogDe(objeto).EsRotation = clase == "UIRotationGestureRecognizer"
+				m.panRecogDe(objeto).EsEdgePan = clase == "UIScreenEdgePanGestureRecognizer"
 				if clase == "UIPinchGestureRecognizer" {
 					m.panRecogDe(objeto).Escala = 1 // B58: scale por defecto al nacer
 				}
@@ -1962,6 +1963,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 			recog.EsSwipe = clase == "UISwipeGestureRecognizer"
 			recog.EsPinch = clase == "UIPinchGestureRecognizer"
 			recog.EsRotation = clase == "UIRotationGestureRecognizer"
+			recog.EsEdgePan = clase == "UIScreenEdgePanGestureRecognizer"
 			recog.Target = m.Registros.R[2]
 			recog.Accion = m.leerCadena(m.Registros.R[3])
 			m.Registros.R[0] = receptor
@@ -1972,6 +1974,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 			recog.EsSwipe = clase == "UISwipeGestureRecognizer"
 			recog.EsPinch = clase == "UIPinchGestureRecognizer"
 			recog.EsRotation = clase == "UIRotationGestureRecognizer"
+			recog.EsEdgePan = clase == "UIScreenEdgePanGestureRecognizer"
 			recog.Target = m.Registros.R[2]
 			recog.Accion = m.leerCadena(m.Registros.R[3])
 			m.Registros.R[0] = receptor
@@ -2032,6 +2035,23 @@ func (m *Maquina) Llamar(simbolo string) error {
 			recog := m.panRecogDe(receptor)
 			if recog.EsSwipe {
 				m.Registros.R[0] = recog.Direcciones
+			} else {
+				m.Registros.R[0] = 0
+			}
+		case "setEdges:":
+			// UIScreenEdgePanGestureRecognizer (B62): máscara en r2
+			// (Left=1, Right=2, Top=4, Bottom=8); sin configurar queda
+			// 0 (ningún borde, defecto declarado). Guarda EsEdgePan
+			// (espejo de la guarda de setDirection: en B49-condiciones).
+			recog := m.panRecogDe(receptor)
+			if recog.EsEdgePan {
+				recog.Bordes = m.Registros.R[2]
+			}
+			m.Registros.R[0] = receptor
+		case "edges":
+			recog := m.panRecogDe(receptor)
+			if recog.EsEdgePan {
+				m.Registros.R[0] = recog.Bordes
 			} else {
 				m.Registros.R[0] = 0
 			}
@@ -4078,6 +4098,12 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	// (-π,π], positivo horario en pantalla con y hacia abajo,
 	// legible vía getter rotation en el callback); el ended libera
 	// ambos dedos a possible.
+	// Screen-edge pan (B62): semántica continua del pan (began al
+	// capturar, changed por moved con translation acumulada, ended
+	// a possible); la captura exige el began DENTRO de la banda de
+	// 20 pt de un borde configurado de la vista adjunta (el
+	// candidato la exige: fuera de banda ni siquiera es candidato
+	// y el toque sigue su camino normal).
 	// Long-press (B47): began
 	// tampoco despacha (estado possible, PasosBegan = pasos del
 	// modelo); la condición duración ≥ duracionMinimaLongPressPasos
@@ -4118,6 +4144,8 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 			recog.Reconocido = false
 			recog.Rotacion = 0
 			m.reiniciarPinch()
+		} else if recog.EsEdgePan {
+			nombreRecog = "UIScreenEdgePanGestureRecognizer"
 		}
 		m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X cancelled (vuelve a possible sin dispatch)", nombreRecog, recog.Objeto))
 		return nil
@@ -4149,6 +4177,8 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 				} else if previo.EsRotation {
 					nombrePrev = "UIRotationGestureRecognizer"
 					m.reiniciarPinch()
+				} else if previo.EsEdgePan {
+					nombrePrev = "UIScreenEdgePanGestureRecognizer"
 				}
 				m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X robado por un segundo began: vuelve a possible sin ended", nombrePrev, previo.Objeto))
 			}
@@ -5843,6 +5873,26 @@ func (m *Maquina) panRecogDe(objeto uint32) *PanRecogUI {
 	return recog
 }
 
+// puntoEnBandaEdge (B62): el punto cae en la banda de 20 pt
+// (inclusiva) junto a algún borde CONFIGURADO del rect efectivo de
+// la vista adjunta. Máscara 0 ⇒ ninguna banda (defecto declarado).
+func puntoEnBandaEdge(recog *PanRecogUI, effX, effY, ancho, alto, x, y float32) bool {
+	b := recog.Bordes
+	if b&bordeIzq != 0 && x <= effX+anchoBandaEdgePanPuntos {
+		return true
+	}
+	if b&bordeDer != 0 && x >= effX+ancho-anchoBandaEdgePanPuntos {
+		return true
+	}
+	if b&bordeArr != 0 && y <= effY+anchoBandaEdgePanPuntos {
+		return true
+	}
+	if b&bordeAbj != 0 && y >= effY+alto-anchoBandaEdgePanPuntos {
+		return true
+	}
+	return false
+}
+
 // panRecogCandidato (B42): recognizer adjunto a una vista cuyo rect
 // efectivo contiene el punto y es alcanzable. Primero por objeto
 // descendente (determinista si hay varios sobre la misma zona).
@@ -5867,6 +5917,10 @@ func (m *Maquina) panRecogCandidato(x, y float32) uint32 {
 		effX, effY := vista.Rect[0]+dx, vista.Rect[1]+dy
 		if x < effX || x > effX+vista.Rect[2] || y < effY || y > effY+vista.Rect[3] {
 			continue
+		}
+		if recog := m.HLE.PanRecogs[objeto]; recog.EsEdgePan &&
+			!puntoEnBandaEdge(recog, effX, effY, vista.Rect[2], vista.Rect[3], x, y) {
+			continue // B62: fuera de su banda configurada no es candidato (sigue otro o el camino normal)
 		}
 		if !m.botonAlcanzable(vistaObj, x, y) {
 			continue
@@ -5929,6 +5983,8 @@ func (m *Maquina) despacharPanRecog(objeto uint32, x, y float32, nuevoEstado int
 				nombreRecog = "UIPinchGestureRecognizer"
 			} else if recog.EsRotation {
 				nombreRecog = "UIRotationGestureRecognizer"
+			} else if recog.EsEdgePan {
+				nombreRecog = "UIScreenEdgePanGestureRecognizer"
 			}
 			m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X estado=%d translation=%.0f,%.0f -> IMP 0x%X", nombreRecog, objeto, nuevoEstado, recog.TransX, recog.TransY, imp))
 		}

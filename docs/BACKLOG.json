@@ -1726,7 +1726,7 @@
       "prioridad": 4,
       "dependencias": ["B46-DEMO-TAP"],
       "criterios_aceptacion": ["secuencia completa con dispatch capturado en el callback (began tras la duración mínima, changed, ended) y cancelación por movimiento/soltar-pronto fijadas por test", "exclusión mutua con tap/pan de la misma vista por objeto mayor declarada y fijada (long-press mayor: sin tap ni pan; pan mayor: sin long-press)", "sin regresión B1-B46 (suite completa en verde, incluidos recognizers B42/B45 y scroll B27)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "36ae067",
@@ -1758,6 +1758,19 @@
       "commit_base": "3d61699",
       "evidencia": "A42: excluir desplazamiento+mul+mla libera el 78,2 % de los pasos contaminados; el top contaminado 0x64228 (1179648 pasos) pisa mul+mla en su cierre; la identidad concreta de los PC alcanzados no está listada",
       "proxima_accion": "Listar los no-emisibles alcanzados (PC+grupo) en el cierre de los top-3 contaminados"
+    },
+    {
+      "id": "B48-DEMO-LONGPRESS",
+      "objetivo": "Novena escena web ejecutable (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que adjunta un UILongPressGestureRecognizer a una vista con target/acción en `metodos`, verificado por la vía real de carga enviando la secuencia began+espera por pasos+moved+ended desde el test Go y aseverando began/changed/ended con el estado leído en el callback, más un soltado pronto sin dispatch como control negativo",
+      "prioridad": 4,
+      "dependencias": ["B47-LONGPRESS"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera la secuencia completa con duración cumplida (began al alcanzar el mínimo dentro de tolerancia, leído en el IMP) y el soltado pronto sin dispatch, con volcados literales", "generador determinista sin regresión en escenas 1-8 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B47 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "36ae067",
+      "evidencia": "B47 integrada (long-press verificada en destino con umbral/duración declarados); el long-press no tiene escena web todavía (escena 7=pan, 8=tap)",
+      "proxima_accion": "Generar escena 9 (long-press adjunto) con test de secuencia por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

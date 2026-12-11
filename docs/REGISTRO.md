@@ -19309,3 +19309,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A43/B47 en curso; el frente V queda libre tras V13.
+
+### 2026-12-11 06:35 — B47 integrada (long-press recognizer); B48 asignada
+- Objetivo: integrar B47 (UILongPressGestureRecognizer) tras crítica APROBAR.
+- Hecho: cherry-pick `c0cdd04`..`7bf1e44` → `main` (`fb13b2a`..`e2c80ea` en la línea integrada): modelo sobre la maquinaria B42/B45 sin camino paralelo (mismo registro/slot/candidato-mayor; tipo por clase en alloc/init/addTarget), duración mínima declarada de 100 pasos del modelo y tolerancia euclídea de 10 pt desde el began; began sin dispatch hasta cumplirse la duración (estado leído dentro del callback vía getter state), changed/ended posteriores y vuelta a possible; colapsado began→ended declarado y fijado; cancelaciones por soltar pronto o moverse más allá de la tolerancia; exclusión mutua con tap/pan por objeto mayor fijada en ambas órdenes. Gate `./maquina ./loader` verde en destino y WASM reconstruido (`UILongPressGestureRecognizer` ×5 en el binario). Notas no bloqueantes del crítico asentadas: frontera exacta (100 pasos, 6-8-10 pt) cubierta por inspección `>=`/`>` inequívocos sin test ejecutado, y long-press bajo alerta activa sin test específico (guardia compartida B42/B45). Creada B48 (novena escena demo con long-press) asignada a B.
+- Comando: `git cherry-pick c0cdd04 b0aed95 7bf1e44`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio (auto-merge dyld.go); tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A43/B48 en curso; el frente V queda libre tras V13.

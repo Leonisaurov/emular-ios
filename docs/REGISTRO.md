@@ -18881,3 +18881,11 @@
 - Comando: `git cherry-pick 579616f 7de30bf d199e97`.
 - Salida: cherry-pick limpio; críticos con re-ejecución propia en verde.
 - Estado: HECHO. Siguiente vía: A27/B22 en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 03:17 — A27 integrada (mixto WASM→intérprete verificado a 1M); A28 asignada
+- Objetivo: integrar A27 (primer tramo en el módulo WASM emitido) con su condición de equivalencia gateada.
+- Hecho: cherry-pick `4a155be`..`22289a1` → `main` (`94e1b93`..`c5a164c`), incluida la condición del crítico (`equivalenciaMixtaWasm` exige también el traspaso, con estado=1/id=−2 en la fórmula). El crítico reprodujo el traspaso por drive real y la equivalencia completa a 1M (sin lockstep inventado: la comparación es final completa). Gate `./recompilador ./cpu` verde en destino con Node. Creada A28 (mixto extendido a 10M con checkpoints por millón) asignada a A.
+- Comando: `git cherry-pick 4a155be 3edf9ce 0fbf3f1 e49726c 22289a1`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A28/B22-fix en curso; dosis larga50 del orquestador corriendo en segundo plano.

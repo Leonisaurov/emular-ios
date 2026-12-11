@@ -1037,12 +1037,25 @@
       "prioridad": 4,
       "dependencias": ["A26-SEGMENTO-MIXTO"],
       "criterios_aceptacion": ["traspaso WASM→intérprete verificado ejecutado (estado idéntico en la frontera, memoria fuera del marco incluida)", "equivalencia final a 1M entre mixta-WASM y pura, con tiempos por tramo separados", "sin enchufar al motor; predicado de cobertura intacto"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*", "recompilador/emisor*.go"],
       "commit_base": "da19a0a",
       "evidencia": "A26: mixto IR-Go→intérprete verificado a 1M (equivalencia completa); emisor desbloqueado en A24 con instanciación dominando por ventana",
       "proxima_accion": "Mixto con primer tramo en el módulo WASM emitido y traspaso al intérprete"
+    },
+    {
+      "id": "A28-MIXTO-10M",
+      "objetivo": "Extender el segmento mixto WASM→intérprete (A27) a la ventana completa de 10M pasos con checkpoints de equivalencia completa cada 1M pasos frente a la ruta pura, sin afirmar ventaja de tiempos (costes por tramo separados como en A27)",
+      "prioridad": 4,
+      "dependencias": ["A27-MIXTO-WASM"],
+      "criterios_aceptacion": ["equivalencia completa verificada en cada checkpoint de 1M hasta 10M (o primer divergente localizado de verdad, sin lockstep inventado)", "tiempos por tramo separados sin extrapolar ni afirmar ventaja", "predicado de cobertura intacto; nada enchufado al motor"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "da19a0a",
+      "evidencia": "A27: mixto WASM→intérprete equivalente a 1M (traspaso gateado en la fórmula); la ventana completa nunca se ha corrido en mixto",
+      "proxima_accion": "Mixto a 10M con checkpoints de equivalencia por millón"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

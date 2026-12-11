@@ -4282,6 +4282,65 @@
     ok  	nucleo/loader	0.086s
     ```
 
+- Entrega B60 (2026-12-11, misma rama, sin push; commits `ccf5792`
+  modelo, `aae1030` tests —este handoff va en el siguiente).
+  `UIRotationGestureRecognizer` mínimo reutilizando la maquinaria
+  B42/B45/B47/B49 y el segundo toque ACOTADO de B58 sin camino
+  paralelo: mismo registro (`PanRecogUI.EsRotation`/`Rotacion`),
+  misma adjunción (segunda ignorada), mismo slot único y selección
+  por objeto mayor; el tipo lo fija la clase en
+  `alloc`/`initWithTarget:`/`addTarget:` (que reasigna). La ruta de
+  dos dedos es la misma costura acotada de B58 (`EnviarToquePinch`
+  enruta por tipo a `toquePinch`/`toqueRotacion` compartiendo
+  posiciones de dedos y distancia inicial; la ruta de UN toque —
+  pan/tap/long-press/swipe/scroll y controles— queda intacta, su
+  suite verde es la evidencia).
+  Semántica declarada: el primer dedo solo no despacha (`possible`,
+  captura silenciosa en el slot único); el segundo dedo dentro de
+  la vista adjunta fija el ángulo inicial entre dedos y despacha
+  `began` una vez; cada moved de cualquier dedo despacha `changed`;
+  el ended de cualquier dedo despacha `ended` una vez, vuelve a
+  `possible` y libera ambos dedos (el que queda no re-despacha
+  hasta un nuevo par completo). `rotation` = ángulo actual entre
+  dedos menos el inicial, **normalizado a (−π,π]**, con signo
+  **positivo = horario en pantalla** (vector dedo0→dedo1 con
+  `atan2(dy,dx)` y la y hacia abajo), legible vía getter `rotation`
+  DURANTE el callback (snapshot fijado antes del salto, como
+  translation/scale). Distancia inicial cero al apoyar el segundo
+  dedo: cancelado sin dispatch (espejo del pinch). Sin IMP rastrea
+  y fija estados sin crash. Comparación float de los tests:
+  tolerancia declarada **1e-4 rad** (atan2 en float64, snapshot
+  float32). Exclusión rotation-vs-pinch fijada en ambas órdenes
+  (slot único/objeto mayor, como B42–B59); misma construcción para
+  pan/tap/long-press/swipe; precedencia tras la alerta conservada;
+  robo de slot por segundo began: semántica B45-condiciones
+  conservada (el previo vuelve a `possible`, incluidos ángulo/
+  rotation reseteados).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestRotacion' -v ./maquina/
+    === RUN   TestRotacionSecuenciaB60
+        rotation_b60_test.go:195: rotacion-secuencia: began con rotation=0 leído en callback
+        rotation_b60_test.go:204: rotacion-secuencia: changed +π/2 y atan2(50,100) leídos en callback (±1e-4)
+    --- PASS: TestRotacionSecuenciaB60 (0.00s)
+    === RUN   TestRotacionUnDedoYDist0B60
+        rotation_b60_test.go:254: rotacion-undedo-dist0: un dedo y distancia cero-cancelada sin dispatch
+    --- PASS: TestRotacionUnDedoYDist0B60 (0.00s)
+    === RUN   TestRotacionEndedSueltoYSinImpB60
+        rotation_b60_test.go:289: rotacion-suelto-sinimp: ended suelto no despacha; sin IMP rastrea sin crash
+    --- PASS: TestRotacionEndedSueltoYSinImpB60 (0.00s)
+    === RUN   TestRotacionVsPinchB60
+        rotation_b60_test.go:321: rotacion-vs-pinch: rotation mayor reconoce el giro; el pinch no participa
+        rotation_b60_test.go:355: rotacion-vs-pinch: pinch mayor se queda el par de dedos; el rotation no participa
+    --- PASS: TestRotacionVsPinchB60 (0.10s)
+    PASS
+    ok  	nucleo/maquina	0.114s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	7.417s
+    ok  	nucleo/loader	0.004s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -1901,3 +1901,42 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.099s` / `ok      nucleo/cpu 0.009s`.
+
+- A42-SENSIBILIDAD-FAMILIAS (2026-12-11; commits `b4db8c9` perfil,
+  `7460bdc` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): por cada grupo de A39,
+  exclusión de solo ese grupo del conjunto de los 103 sobre los mismos
+  cierres de A40. Corrección de premisa con evidencia: ningún bloque se
+  libera con dos familias en exclusión simple (liberarse por G exige
+  grupos alcanzados={G}), así que las filas son disjuntas **sin doble
+  conteo** y la unión no es 775 sino 523 (252 multigrupo no los libera
+  ninguna exclusión simple).
+  - Tabla literal (idéntica en las dos corridas de 10M salvo TIEMPO;
+    orden por pasos liberados):
+    `A42_FAMILIAS filas=[desplazamiento por registro|liberados=53|
+    pasos=1796419; registro fuera del banco|liberados=36|pasos=988006;
+    blx-reg|liberados=352|pasos=40281; tabla(43)|liberados=34|
+    pasos=23324; mla|liberados=3|pasos=1287; extender|liberados=35|
+    pasos=793; tabla(42)|liberados=9|pasos=380;
+    mul|liberados=1|pasos=4] …` (la salida trae el texto literal del
+    emisor por grupo);
+    `A42_UNION liberadosPorAlgunaFamilia=523 pasosLiberados=2850494
+    multigrupoNoLiberadosPorNinguna=252 pasosMultigrupo=3563629
+    totalContaminados=775`;
+    `A42_COMBINADO excluyeGrupos=3 liberados=80 pasosLiberados=5017759
+    restantes=695 pasosRestantes=1396364`.
+    En la misma corrida: equivalencia A36 intacta (`identicas=229` con
+    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41 intactos y
+    snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): por
+    pasos, una exclusión simple concentraría el desbloqueo medido en
+    desplazamiento por registro (1796419 = 28,0 % de los contaminados;
+    por bloques manda blx-reg, 352, con solo 40281 pasos); el combinado
+    elegido por A41 (desplazamiento + el clúster mul+mla, tres
+    grupos-texto a la vez) liberaría 5017759 pasos (78,2 %) dejando 695
+    contaminados con 1396364 pasos. Nada de que implementar una familia
+    haga viable la ruta acumulativa (medición posterior y decisión D5,
+    fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 4.521s` / `ok      nucleo/cpu 0.010s`.

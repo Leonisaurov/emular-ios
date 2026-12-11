@@ -19125,3 +19125,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cadena aplicada; tests `ok`; build js ok; `PickerDelegado` ×4 en dyld.go.
 - Estado: HECHO. Siguiente vía: A36-fix/B36/V4 en curso.
+
+### 2026-12-11 05:30 — V4 y B36 integradas; ventana UIKit visible en destino; B37 y V5 asignadas
+- Objetivo: integrar V4 (pintado de vistas demo en el canvas) y B36 (UIAlertController) tras sus críticas, con gate conjunto en destino.
+- Hecho: V4 por cherry-pick `f9d6671`..`16d46b3` → `main` (`a81d0eb`..`04340a9`; el wasm binario del commit se conservó el de main y se reconstruyó al final). B36 por cherry-pick `45033c2`..`f06a234` → `main` (`c9bb043`..`b2e8027`) fusionando la rama UIAlertController en el `setDelegate:` único de main (patrón ya visto en B25/B35) y descartando los picks duplicados del secuenciador. Gate en destino: los cuatro paquetes `ok`, wasm reconstruido con `presentarDemo` (×1) y `cdp-check` sobre el 8766 `"ok": true`, `EXIT=0`. Sonda propia del orquestador en destino: click UIKit + Ejecutar ×3 → `pixeles=153600`, y la captura (`~/Develop/.tmp/uikit-click.png`) muestra «Hola UIKit», «Pulsa» y el slider al 25 % DENTRO del teléfono — la ventana demo ya se ve en la vista principal.
+- Comando: `git cherry-pick f9d6671 a0e97fc 16d46b3`; `git cherry-pick 45033c2 85f87b5 f06a234` (con fusión del case setDelegate);
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader ./recompilador ./cpu`; `make build-js`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit-click-probe.mjs`.
+- Salida: cadenas aplicadas; tests `ok`; cdp-check `"ok": true`; sonda `pixeles=153600` con ventana visible en captura.
+- Estado: HECHO. Siguiente vía: A37/B37/V5 en curso (V5 extrema el toque sobre el canvas demo, no probado aún).

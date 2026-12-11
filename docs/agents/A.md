@@ -1589,3 +1589,33 @@
     llegada de A35. Gate de la condición:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.273s` / `ok      nucleo/cpu 0.014s`.
+
+- A36-EQUIV-TRAYECTO (2026-12-11; commits `98feab5` perfil,
+  `e2ae000` DISENO §8; sin push, sin enchufar, guarda A17 intacta,
+  predicado intacto, snapshots A26/A27 intactos): equivalencia cortando
+  por trayecto en vez de por millones — la continuación mixta-WASM se
+  corta en las fronteras entre SVC clasificados (mapa A31 +
+  decodificados A32) y en cada frontera se compara el estado completo
+  (registros exactos + CPSR/PC/thumb + SHA-256 de la memoria completa)
+  contra la ruta pura en el mismo paso, en fases secuenciales
+  declaradas (la mixta graba snapshot+hash sin otra máquina en marcha
+  y la pura contrasta después; sin entrelazar dos máquinas paso a
+  paso). Subconjunto declarado por coste: primeras 200 fronteras +
+  cada 5000ª (229 de las 145353 clasificadas; conteos literales sobre
+  lo ejecutado, nunca extrapolados a «todas»).
+  - Tabla literal (idéntica en las dos corridas de 10M salvo TIEMPO):
+    `A36_TRAYECTO seleccionadas=229 criterio=primeras200MasCada5000
+    comparadas=229 identicas=229 primerDivergente=-1 …`;
+    `A36_CONTROL_PURO_PURO seleccionadas=229 comparadas=229
+    identicas=229 primerDivergente=-1 …`.
+    En la misma corrida, snapshots intactos:
+    `A26_CONTINUACION … pasosPuro=1000000`;
+    `A27_CONTINUACION … pasosMixtoWasm=1000000`.
+  - Lectura: en las 229 fronteras comparadas los estados reconviergen
+    (mixta = pura en todo, igual que el control puro-vs-puro con el
+    mismo corte), aunque a mitad de segmento el checkpoint de 100k
+    divergiera en A29; las 145124 fronteras no comparadas no se dan por
+    verificadas y ninguna guarda por trayecto se implementa aquí.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.156s` / `ok      nucleo/cpu 0.012s`.

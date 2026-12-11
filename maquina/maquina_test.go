@@ -737,6 +737,41 @@ func TestEventoTemporizadorPreservaMarco(t *testing.T) {
 	}
 }
 
+// TestAcelerometroHLEEntregaEnPaso fija la vía web de entrega del
+// acelerómetro durante la partida: sin variables de entorno (wasm) la
+// bandera acelHLE nace apagada y el callback nunca se entrega dentro de
+// Paso; ActivarAcelerometroHLE (el equivalente a IOS_ACEL_HLE=1 del arnés
+// nativo) debe hacer que Ejecutar entregue la muestra al delegado.
+func TestAcelerometroHLEEntregaEnPaso(t *testing.T) {
+	acelAntes, ultAntes := acelHLE, ultimoAcelerometro
+	defer func() { acelHLE, ultimoAcelerometro = acelAntes, ultAntes }()
+	acelHLE, ultimoAcelerometro = false, 0
+
+	m := Nueva(0x20000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.HLE.UIActiva = true
+	m.HLE.Delegate = "templateAppDelegate"
+	m.HLE.Delegado = 0x4000
+	m.HLE.Temporizador = "sharedAccelerometer"
+	m.HLE.Metodos["templateAppDelegate"] = map[string]uint32{
+		"accelerometer:didAccelerate:": 0x7000,
+	}
+	m.Registros.R[15] = 0x8000
+	m.Pasos = 20000
+
+	// Sin activar: la rama de Paso no entrega (régimen por defecto).
+	_ = m.Ejecutar(2000)
+	if m.HLE.EventosAcel != 0 {
+		t.Fatalf("sin activar no debe entregar: EventosAcel=%d", m.HLE.EventosAcel)
+	}
+
+	ActivarAcelerometroHLE()
+	_ = m.Ejecutar(2000)
+	if m.HLE.EventosAcel == 0 {
+		t.Fatalf("tras ActivarAcelerometroHLE, Paso debe entregar la muestra: EventosAcel=0")
+	}
+}
+
 // TestFinalizarEventoRedirigeRetornoAlArranque fija que el retorno de un
 // evento cuya continuación apunta al epílogo de _start se desvía a la
 // trampolina del run loop derivando la ventana de la Entrada de la imagen,

@@ -114,6 +114,9 @@ func main() {
 		// El juego está compuesto para su framebuffer nativo (358x247):
 		// forzar un viewport vertical desencuadra la cámara 3D. El lienzo
 		// CSS cubre la pantalla del teléfono y escala este framebuffer.
+		if maq.EsBuildIPad() {
+			maquina.ActivarAcelerometroHLE()
+		}
 		maq.CargarRecursos(info.Contenidos)
 		maq.Mensajes = append(maq.Mensajes, fmt.Sprintf("IPA %s · %s · %d recursos",
 			info.Bundle, info.Arquitectura, len(info.Recursos)))
@@ -482,6 +485,14 @@ func main() {
 	motor.Set("prepararPartida", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		maquina.MarcarBienvenidaVista()
 		maquina.ActivarReloj()
+		// En la build iPad la partida consume el acelerómetro por su
+		// callback real, igual que en el arnés nativo (IOS_ACEL_HLE=1);
+		// sin esto la inclinación web nunca se entrega al delegado. La
+		// build anterior conserva el acelerómetro apagado de su cuadro
+		// canónico.
+		if maq.EsBuildIPad() {
+			maquina.ActivarAcelerometroHLE()
+		}
 		cpu.ActivarVFPDoble()
 		partidaPreparada = true
 		return "listo"
@@ -493,6 +504,9 @@ func main() {
 	motor.Set("jugar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		maquina.MarcarBienvenidaVista()
 		maquina.ActivarReloj()
+		if maq.EsBuildIPad() {
+			maquina.ActivarAcelerometroHLE()
+		}
 		cpu.ActivarVFPDoble()
 		// No se reinicia: en wasm el reinicio deja el PC a 0 («instrucción no
 		// implementada») tras unos cientos de pasos. El estado ya es válido

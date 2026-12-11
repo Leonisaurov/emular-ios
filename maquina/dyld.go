@@ -85,6 +85,15 @@ var (
 // avanza de estado y la bola permanece en la pantalla de instrucciones.
 func ActivarReloj() { relojHLE = true }
 
+// ActivarAcelerometroHLE habilita la entrega del callback del acelerómetro
+// durante la partida en la build web: es el equivalente a IOS_ACEL_HLE=1 del
+// arnés nativo, que en wasm no tiene variables de entorno. Sin él la rama de
+// Paso nunca entrega la muestra (la vía de frontera del run loop apenas se
+// visita durante la partida) y la inclinación solo llega por el par de
+// giroscopio. Quien la activa decide el alcance: en la build anterior el
+// cuadro canónico depende del acelerómetro apagado.
+func ActivarAcelerometroHLE() { acelHLE = true }
+
 // ActivarMetaAuto conecta la ruta nativa level_end_check (0x9CC8) con el
 // instante en que el propio juego activa _level_time. Esa ventana dura pocos
 // pasos, así que sondearla desde JavaScript la pierde casi siempre.

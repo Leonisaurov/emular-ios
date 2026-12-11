@@ -19357,3 +19357,11 @@
 - Comando: `git cherry-pick 8f5542a 6f4f9eb`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit10-click-probe.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 82 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A44/B51-crítica en curso; el frente V queda libre tras V15 (las diez demos B34–B50 están registradas y verificadas en destino).
+
+### 2026-12-11 06:45 — B51 integrada (progress view); B52 asignada
+- Objetivo: integrar B51 (UIProgressView mínimo) tras su condición de evidencia del recorte.
+- Hecho: cherry-pick `4237e64`..`c606e60` → `main` (`6443107`..`a73d7d0` en la línea integrada): progress por _objc_msgSend con floats r2→r0 discriminados, animated ignorado declarado y probado (r3 basura no manda), clamp [0,1] en el setter con NaN→0 real por bits, pintado pista+relleno con borde entero exacto (25 % en x=70 de 200), scroll ancestro heredado con el test cabalgando el borde del viewport (239 sí, 240 no; cero producción tocada en la condición), sin eventos inventados. Gate `./maquina ./loader` verde en destino y WASM reconstruido. Creada B52 (undécima escena demo con progress view) asignada a B.
+- Comando: `git cherry-pick 4237e64 4d26ac3 989b3fb d5e6f71 c606e60`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A44/B52 en curso; el frente V queda libre tras V15.

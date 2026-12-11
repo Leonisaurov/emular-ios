@@ -1843,12 +1843,25 @@
       "prioridad": 4,
       "dependencias": ["B50-DEMO-SWIPE"],
       "criterios_aceptacion": ["setProgress:/progress round-trip por _objc_msgSend con floats discriminantes; valores fuera de [0,1] clampea (fijado por test: −0,5→0, 1,5→1)", "pintado: relleno proporcional en píxeles exactos (volcado al 0 %, 25 %, 100 %) y track visible; sin frame rect cero declarado", "sin regresión B1-B50 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/*_test.go"],
       "commit_base": "75f9673",
       "evidencia": "B50 integrada (escena swipe verificada en destino); UIProgressView no modelado en el catálogo HLE",
       "proxima_accion": "ProgressView mínimo: progress con clamp y relleno proporcional pintado"
+    },
+    {
+      "id": "B52-DEMO-PROGRESS",
+      "objetivo": "Undécima escena web ejecutable (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que crea un UIProgressView con progreso fijado por mensaje desde la propia demo, verificado por la vía real de carga con el modelo y los píxeles del relleno proporcional aseverados",
+      "prioridad": 4,
+      "dependencias": ["B51-UIPROGRESSVIEW"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera el progreso fijado por la demo y el borde exacto del relleno en píxeles (proporción entera)", "generador determinista sin regresión en escenas 1-10 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B51 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "36ae067",
+      "evidencia": "B51 integrada (progress view verificada en destino con clamp y recorte cabalgando el borde); el progress view no tiene escena web todavía (escenas 1-10 cubren ventana/slider/picker/alerta/nav/tabla/colección/stepper/segmented/texto/switch/tab/gestos)",
+      "proxima_accion": "Generar escena 11 (progress view con valor fijado por mensaje) con test por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

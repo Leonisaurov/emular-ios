@@ -218,4 +218,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B39: cuarta escena web (colección + stepper + segmentado).
+	if err := escribirUIKit4Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

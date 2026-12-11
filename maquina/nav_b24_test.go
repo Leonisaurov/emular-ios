@@ -1,0 +1,246 @@
+package maquina
+
+import (
+	"testing"
+
+	"nucleo/loader"
+)
+
+// escenarioNavB24: objetos del escenario de navegación fabricado.
+type escenarioNavB24 struct {
+	nav  uint32
+	vc1  uint32
+	vc2  uint32
+	btn1 uint32
+	btn2 uint32
+}
+
+// crearNavB24 monta ventana visible, un UINavigationController sin
+// pila y dos VCs a pantalla completa (raíz de vista en VistaUI, como
+// en B23); cada uno cuelga su UINavigationBar de B19 con su item y
+// título propios, una etiqueta y un botón con IMP distinto. La clase
+// del nav no registra IMP para los selectores nav: manda el modelo.
+func crearNavB24(t *testing.T) (*Maquina, escenarioNavB24) {
+	t.Helper()
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.HLE.UIActiva = true
+	const winObj = 0x8000
+	m.HLE.Vistas[winObj] = &VistaUI{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 320, 480}, Visible: true, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1}
+	m.HLE.Ventana, m.HLE.VentanaVisible = winObj, true
+	m.HLE.Vista = "VistaPrueba"
+	m.HLE.VistaObjeto = 0x9000
+	m.HLE.Instancias[0x9000] = "VistaPrueba"
+	m.HLE.Metodos["VistaPrueba"] = map[string]uint32{"touchesEnded:withEvent:": 0x7100}
+
+	esc := escenarioNavB24{nav: 0xC000, vc1: 0xC100, vc2: 0xC200, btn1: 0xC120, btn2: 0xC220}
+	m.HLE.Instancias[esc.nav] = "UINavigationController"
+	m.HLE.Instancias[0x6001] = "DelegadoNav1"
+	m.HLE.Metodos["DelegadoNav1"] = map[string]uint32{"accion:": 0x7000}
+	m.HLE.Instancias[0x6002] = "DelegadoNav2"
+	m.HLE.Metodos["DelegadoNav2"] = map[string]uint32{"accion:": 0x7010}
+
+	vc := func(vcObj, barraObj, itemObj, etiquetaObj, btnObj uint32, tituloItem, textoEtiqueta string, target uint32) {
+		m.HLE.Instancias[vcObj] = "UIView"
+		m.HLE.Vistas[vcObj] = &VistaUI{Objeto: vcObj, Clase: "UIView", Rect: [4]float32{0, 0, 320, 480},
+			NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1}
+		m.HLE.Instancias[barraObj] = "UINavigationBar"
+		m.HLE.Vistas[barraObj] = &VistaUI{Objeto: barraObj, Clase: "UINavigationBar", Rect: [4]float32{0, 0, 320, 44},
+			Padre: vcObj, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, NavItemObj: itemObj}
+		m.HLE.obtenerItemNav(itemObj).Titulo = tituloItem
+		m.HLE.Instancias[etiquetaObj] = "UILabel"
+		m.HLE.Vistas[etiquetaObj] = &VistaUI{Objeto: etiquetaObj, Clase: "UILabel", Rect: [4]float32{20, 100, 200, 30},
+			Padre: vcObj, Texto: textoEtiqueta, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1}
+		m.HLE.Instancias[btnObj] = "UIButton"
+		m.HLE.Botones[btnObj] = &BotonUI{X: 20, Y: 300, Ancho: 120, Alto: 44, Target: target, Accion: "accion:", TituloTexto: "Boton"}
+		m.HLE.Vistas[btnObj] = &VistaUI{Objeto: btnObj, Clase: "UIButton", Rect: [4]float32{20, 300, 120, 44},
+			Padre: vcObj, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1}
+		m.HLE.Vistas[vcObj].Subvistas = []uint32{barraObj, etiquetaObj, btnObj}
+	}
+	vc(esc.vc1, 0xC110, 0xC301, 0xC111, esc.btn1, "Uno", "Primero", 0x6001)
+	vc(esc.vc2, 0xC210, 0xC302, 0xC211, esc.btn2, "SegundoTitulo", "Segundo", 0x6002)
+	return m, esc
+}
+
+func iniciarNavB24(t *testing.T, m *Maquina, nav, raiz uint32) {
+	t.Helper()
+	enviarMensajeHLE(t, m, nav, "initWithRootViewController:", raiz, 0, 0)
+}
+
+func empujarNavB24(t *testing.T, m *Maquina, nav, vc uint32) {
+	t.Helper()
+	enviarMensajeHLE(t, m, nav, "pushViewController:animated:", vc, 1, 0)
+}
+
+func sacarNavB24(t *testing.T, m *Maquina, nav uint32) uint32 {
+	t.Helper()
+	enviarMensajeHLE(t, m, nav, "popViewControllerAnimated", 1, 0, 0)
+	return m.Registros.R[0]
+}
+
+func topNavB24(t *testing.T, m *Maquina, nav uint32) uint32 {
+	t.Helper()
+	enviarMensajeHLE(t, m, nav, "topViewController", 0, 0, 0)
+	return m.Registros.R[0]
+}
+
+// tituloEnBarraB24: (minX, cantidad) de tinta blanca en la franja de
+// la barra (0..320, 0..44): dónde empieza el título pintado.
+func tituloEnBarraB24(s *Superficie2D) (int, int) {
+	minX, cuenta := 320, 0
+	for y := 0; y < 44; y++ {
+		for x := 0; x < 320; x++ {
+			if s.Pixel(x, y) == ColorTexto2D {
+				cuenta++
+				if x < minX {
+					minX = x
+				}
+			}
+		}
+	}
+	return minX, cuenta
+}
+
+// TestNavDispatchB24: init/push/pop/top por _objc_msgSend; pop en raíz
+// no cambia nada y devuelve nil; push duplicado y nil ignorados.
+func TestNavDispatchB24(t *testing.T) {
+	m, esc := crearNavB24(t)
+	iniciarNavB24(t, m, esc.nav, esc.vc1)
+	if got := topNavB24(t, m, esc.nav); got != esc.vc1 {
+		t.Fatalf("tras init: top=0x%X, esperado raíz 0x%X", got, esc.vc1)
+	}
+	if len(m.HLE.NavPilas[esc.nav]) != 1 {
+		t.Fatalf("tras init: pila=%v", m.HLE.NavPilas[esc.nav])
+	}
+
+	empujarNavB24(t, m, esc.nav, esc.vc2)
+	if got := topNavB24(t, m, esc.nav); got != esc.vc2 {
+		t.Fatalf("tras push: top=0x%X, esperado segundo 0x%X", got, esc.vc2)
+	}
+	if len(m.HLE.NavPilas[esc.nav]) != 2 {
+		t.Fatalf("tras push: pila=%v, esperado 2", m.HLE.NavPilas[esc.nav])
+	}
+
+	// Push del mismo VC otra vez y push nil: ignorados, sin duplicar.
+	empujarNavB24(t, m, esc.nav, esc.vc2)
+	empujarNavB24(t, m, esc.nav, 0)
+	if len(m.HLE.NavPilas[esc.nav]) != 2 {
+		t.Fatalf("push duplicado/nil cambió la pila: %v", m.HLE.NavPilas[esc.nav])
+	}
+	if got := topNavB24(t, m, esc.nav); got != esc.vc2 {
+		t.Fatalf("tras push duplicado: top=0x%X, esperado 0x%X", got, esc.vc2)
+	}
+
+	// Pop: devuelve el VC quitado y el top vuelve a la raíz.
+	if sacado := sacarNavB24(t, m, esc.nav); sacado != esc.vc2 {
+		t.Fatalf("pop devolvió 0x%X, esperado el segundo 0x%X", sacado, esc.vc2)
+	}
+	if got := topNavB24(t, m, esc.nav); got != esc.vc1 {
+		t.Fatalf("tras pop: top=0x%X, esperado el primero 0x%X", got, esc.vc1)
+	}
+
+	// Pop en raíz: no crash, devuelve nil y el top no cambia.
+	if sacado := sacarNavB24(t, m, esc.nav); sacado != 0 {
+		t.Fatalf("pop en raíz devolvió 0x%X, esperado nil", sacado)
+	}
+	if got := topNavB24(t, m, esc.nav); got != esc.vc1 {
+		t.Fatalf("tras pop en raíz: top=0x%X, esperado la raíz 0x%X", got, esc.vc1)
+	}
+	if len(m.HLE.NavPilas[esc.nav]) != 1 {
+		t.Fatalf("pop en raíz cambió la pila: %v", m.HLE.NavPilas[esc.nav])
+	}
+	t.Logf("nav-dispatch: push/pop/top ok, pop-en-raiz=nil top=0x%X", topNavB24(t, m, esc.nav))
+
+	// Init con raíz nil y push sin init previo.
+	m2, esc2 := crearNavB24(t)
+	iniciarNavB24(t, m2, esc2.nav, 0)
+	if got := topNavB24(t, m2, esc2.nav); got != 0 {
+		t.Fatalf("init nil: top=0x%X, esperado 0", got)
+	}
+	empujarNavB24(t, m2, esc2.nav, esc2.vc1)
+	if got := topNavB24(t, m2, esc2.nav); got != esc2.vc1 {
+		t.Fatalf("push sin init: top=0x%X, esperado 0x%X (actúa de raíz)", got, esc2.vc1)
+	}
+}
+
+// TestNavPintadoB24: se pinta el top (fondo y título de SU barra); el
+// resto queda tapado; pop restaura la vista anterior con su título.
+func TestNavPintadoB24(t *testing.T) {
+	m, esc := crearNavB24(t)
+	colorVC1 := ColorVista2D("UIView", esc.vc1)
+	colorVC2 := ColorVista2D("UIView", esc.vc2)
+	colorBtn1 := ColorVista2D("UIButton", esc.btn1)
+	colorBtn2 := ColorVista2D("UIButton", esc.btn2)
+
+	iniciarNavB24(t, m, esc.nav, esc.vc1)
+	s1 := m.HLE.RenderizarVistas()
+	minX1, cuenta1 := tituloEnBarraB24(s1)
+	t.Logf("nav-pintado-raiz: fondo(10,470)=%s titulo(minX=%d tinta=%d)", hex102(s1.Pixel(10, 470)), minX1, cuenta1)
+	if got := s1.Pixel(10, 470); got != colorVC1 {
+		t.Fatalf("raíz: fondo (10,470) = %v, esperado fondo VC1", got)
+	}
+	if cuenta1 == 0 {
+		t.Fatal("raíz: la barra no muestra título")
+	}
+	if got := s1.Pixel(22, 302); got != colorBtn1 {
+		t.Fatalf("raíz: botón (22,302) = %v, esperado botón VC1", got)
+	}
+
+	empujarNavB24(t, m, esc.nav, esc.vc2)
+	s2 := m.HLE.RenderizarVistas()
+	minX2, cuenta2 := tituloEnBarraB24(s2)
+	t.Logf("nav-pintado-top2: fondo(10,470)=%s titulo(minX=%d tinta=%d)", hex102(s2.Pixel(10, 470)), minX2, cuenta2)
+	if got := s2.Pixel(10, 470); got != colorVC2 {
+		t.Fatalf("top2: fondo (10,470) = %v, esperado fondo VC2 (VC1 tapado)", got)
+	}
+	if cuenta2 == 0 {
+		t.Fatal("top2: la barra no muestra el título de VC2")
+	}
+	if minX2 == minX1 {
+		t.Fatalf("top2: el título empieza en el mismo x=%d que el de la raíz (¿misma barra?)", minX2)
+	}
+	if got := s2.Pixel(22, 302); got != colorBtn2 {
+		t.Fatalf("top2: botón (22,302) = %v, esperado botón VC2", got)
+	}
+
+	// Pop: vuelve la vista anterior con SU fondo y SU título.
+	sacarNavB24(t, m, esc.nav)
+	s3 := m.HLE.RenderizarVistas()
+	minX3, cuenta3 := tituloEnBarraB24(s3)
+	t.Logf("nav-pintado-pop: fondo(10,470)=%s titulo(minX=%d tinta=%d)", hex102(s3.Pixel(10, 470)), minX3, cuenta3)
+	if got := s3.Pixel(10, 470); got != colorVC1 {
+		t.Fatalf("pop: fondo (10,470) = %v, esperado fondo VC1 restaurado", got)
+	}
+	if cuenta3 == 0 || minX3 != minX1 {
+		t.Fatalf("pop: título (minX=%d tinta=%d) no restauró el de la raíz (minX=%d)", minX3, cuenta3, minX1)
+	}
+}
+
+// TestNavHitTestB24: bajo la pila, el botón del VC tapado no despacha
+// y el del top sí; tras pop, el primero vuelve a despachar.
+func TestNavHitTestB24(t *testing.T) {
+	toque := func(t *testing.T, empujado, sacado bool) uint32 {
+		t.Helper()
+		m, esc := crearNavB24(t)
+		iniciarNavB24(t, m, esc.nav, esc.vc1)
+		if empujado {
+			empujarNavB24(t, m, esc.nav, esc.vc2)
+		}
+		if sacado {
+			sacarNavB24(t, m, esc.nav)
+		}
+		tocarB15(t, m, 30, 310)
+		return m.Registros.R[15]
+	}
+
+	if pc := toque(t, false, false); pc != 0x7000 {
+		t.Fatalf("solo raíz: PC=0x%X, esperado botón VC1 0x7000", pc)
+	}
+	if pc := toque(t, true, false); pc != 0x7010 {
+		t.Fatalf("con VC2 encima: PC=0x%X, esperado botón VC2 0x7010 (VC1 tapado)", pc)
+	}
+	t.Logf("nav-hit: raiz=0x7000 top2=0x7010")
+	if pc := toque(t, true, true); pc != 0x7000 {
+		t.Fatalf("tras pop: PC=0x%X, esperado botón VC1 0x7000", pc)
+	}
+}

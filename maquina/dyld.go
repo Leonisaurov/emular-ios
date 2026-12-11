@@ -775,6 +775,8 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 			if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Clase == "UITabBar" {
 				vista.TabDelegado = m.Registros.R[2]
+			} else if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Clase == "UITableView" {
+				vista.TablaDelegado = m.Registros.R[2]
 			}
 			m.Registros.R[0] = receptor
 		case "buttonWithType:":
@@ -1117,6 +1119,43 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else {
 				m.Registros.R[0] = 0
 			}
+		case "setRowTitles:":
+			// UITableView SIMPLIFICADO (B21, declarado): las filas se
+			// definen con un NSArray de NSString vía este setter propio
+			// (no es API de UIKit ni finge un dataSource con callbacks).
+			// Una sola sección; la selección fuera de rango se pierde.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.TablaFilas = nil
+			if lista, ok := m.HLE.Arrays[m.Registros.R[2]]; ok {
+				for _, obj := range lista {
+					vista.TablaFilas = append(vista.TablaFilas, m.claveDeObjeto(obj))
+				}
+			} else if m.Registros.R[2] != 0 {
+				m.Diag.Evento("hle", fmt.Sprintf("UITableView setRowTitles: NSArray desconocido 0x%X", m.Registros.R[2]))
+			}
+			if vista.TablaSelFila >= len(vista.TablaFilas) {
+				vista.TablaSelFila = -1
+			}
+			m.Registros.R[0] = receptor
+		case "indexPathForSelectedRow":
+			if vista, ok := m.HLE.Vistas[receptor]; ok && vista.TablaSelFila >= 0 {
+				m.Registros.R[0] = m.HLE.obtenerIndexPath(0, vista.TablaSelFila)
+			} else {
+				m.Registros.R[0] = 0
+			}
+		case "section":
+			if meta, ok := m.HLE.IndexPaths[receptor]; ok {
+				m.Registros.R[0] = uint32(meta.Seccion)
+			} else {
+				m.Registros.R[0] = 0
+			}
+		case "row":
+			if meta, ok := m.HLE.IndexPaths[receptor]; ok {
+				m.Registros.R[0] = uint32(meta.Fila)
+			} else {
+				m.Registros.R[0] = 0
+			}
+
 		case "setLeftBarButtonItem:", "setRightBarButtonItem:":
 			// Laterales (B19): botones UIButton del sistema existente.
 			// Al asignarlos ocupan su hueco (anchoSlotNav) en el rect de
@@ -2759,9 +2798,12 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	if selector == "touchesEnded:withEvent:" && m.despacharBotonUIKit(x, y, "envio") {
 		return nil
 	}
-	// UITabBar (B20) y UISwitch (B15): tras los botones (un botón encima
-	// gana el toque); la barra antes que el switch.
+	// UITabBar (B20), UITableView (B21) y UISwitch (B15): tras los
+	// botones (un botón encima gana el toque); orden Boton>TabBar>Tabla>Switch.
 	if selector == "touchesEnded:withEvent:" && m.despacharTabBarUIKit(x, y, "envio") {
+		return nil
+	}
+	if selector == "touchesEnded:withEvent:" && m.despacharTablaUIKit(x, y, "envio") {
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.despacharSwitchUIKit(x, y, "envio") {
@@ -3135,6 +3177,67 @@ func (m *Maquina) despacharTabBarUIKit(x, y float32, desde string) bool {
 	return false
 }
 
+// despacharTablaUIKit (B21): un toque terminado dentro de una fila
+// visible la selecciona en exclusiva (sección 0) y consume el evento.
+// Tras botones y tab bar, antes que el switch (orden declarado).
+// Rect efectivo y viewports vía transformadaScrollHit (scroll propio
+// NO modelado: el desplazamiento lo aporta un UIScrollView ancestro);
+// oculto/ventana vía botonAlcanzable. Con delegate registrado y IMP
+// presente se despacha tableView:didSelectRowAtIndexPath: con un
+// NSIndexPath modelado (0, fila); sin delegate la selección vale igual.
+func (m *Maquina) despacharTablaUIKit(x, y float32, desde string) bool {
+	if !m.HLE.UIActiva {
+		return false
+	}
+	objetos := make([]uint32, 0)
+	for obj, v := range m.HLE.Vistas {
+		if v.Clase == "UITableView" && len(v.TablaFilas) > 0 {
+			objetos = append(objetos, obj)
+		}
+	}
+	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
+	for _, objeto := range objetos {
+		vista := m.HLE.Vistas[objeto]
+		dx, dy, viewports := m.transformadaScrollHit(objeto)
+		effX, effY := vista.Rect[0]+dx, vista.Rect[1]+dy
+		if x < effX || x > effX+vista.Rect[2] || y < effY || y > effY+vista.Rect[3] {
+			continue
+		}
+		fueraDeViewport := false
+		for _, vp := range viewports {
+			if x < vp[0] || x > vp[0]+vp[2] || y < vp[1] || y > vp[1]+vp[3] {
+				fueraDeViewport = true
+				break
+			}
+		}
+		if fueraDeViewport {
+			continue
+		}
+		fila := int((y - effY) / altoFilaTabla)
+		if fila < 0 || fila >= len(vista.TablaFilas) {
+			continue
+		}
+		if !m.botonAlcanzable(objeto, x, y) {
+			continue
+		}
+		vista.TablaSelFila = fila
+		despachada := false
+		if vista.TablaDelegado != 0 {
+			clase := m.HLE.Instancias[vista.TablaDelegado]
+			if imp := m.HLE.Metodos[clase]["tableView:didSelectRowAtIndexPath:"]; imp != 0 {
+				ip := m.HLE.obtenerIndexPath(0, fila)
+				if m.iniciarEvento4(imp, vista.TablaDelegado, m.direccionCadena("tableView:didSelectRowAtIndexPath:"), objeto, ip, false) {
+					m.HLE.EventosBucle++
+					despachada = true
+				}
+			}
+		}
+		m.Diag.Evento("hle", fmt.Sprintf("UITableView 0x%X -> fila %d (delegateDespachado=%v)", objeto, fila, despachada))
+		return true
+	}
+	return false
+}
+
 // despacharSwitchUIKit (B15): un toque terminado dentro del rect
 // efectivo de un UISwitch lo alterna (on<->off) y consume el evento.
 // Se llama DESPUÉS de despacharBotonUIKit en ambos caminos: un botón
@@ -3220,6 +3323,9 @@ func (m *Maquina) despacharToquesUIKit() bool {
 		return true
 	}
 	if m.despacharTabBarUIKit(x, y, "idle") {
+		return true
+	}
+	if m.despacharTablaUIKit(x, y, "idle") {
 		return true
 	}
 	if m.despacharSwitchUIKit(x, y, "idle") {

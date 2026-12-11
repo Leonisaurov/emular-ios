@@ -291,6 +291,28 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			}
 			continue
 		}
+		if v.Clase == "UITableView" {
+			// Filas (B21): rect aplicado con el desplazamiento del
+			// scroll ancestro y recorte al rect/viewport como el resto.
+			// Seleccionada: fondo derivado ColorVista2D("UITableView#sel")
+			// (declarado, no de UIKit); separador de 1px*escala en blanco
+			// (ColorTexto2D) en el borde inferior de cada fila.
+			for _, f := range v.Filas {
+				rectFilaPt := [4]float32{f.Rect[0] + dxPt, f.Rect[1] + dyPt, f.Rect[2], f.Rect[3]}
+				rectFilaPx := [4]float32{rectFilaPt[0] * float32(esc), rectFilaPt[1] * float32(esc),
+					rectFilaPt[2] * float32(esc), rectFilaPt[3] * float32(esc)}
+				if f.Seleccionada {
+					rellenarRect2D(destino, ancho, alto, rectFilaPx,
+						ColorVista2D("UITableView#sel", v.Objeto), clipPx)
+				}
+				if f.Titulo != "" {
+					pintarTexto2D(destino, ancho, alto, rectFilaPt, f.Titulo, false, esc, clipPx, 1)
+				}
+				sep := [4]float32{rectFilaPx[0], rectFilaPx[1] + rectFilaPx[3] - float32(esc), rectFilaPx[2], float32(esc)}
+				rellenarRect2D(destino, ancho, alto, sep, ColorTexto2D, clipPx)
+			}
+			continue
+		}
 		if v.Clase == "UITextField" {
 			// Campo de texto (B12): una línea siempre. Con texto real
 			// seguro se pintan puntos; vacío se pinta el placeholder

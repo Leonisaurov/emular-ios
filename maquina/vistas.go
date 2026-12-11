@@ -63,6 +63,9 @@ type VistaPlana struct {
 	// TabItems de UITabBar (B20): huecos ya calculados desde el Rect
 	// de la barra (reparto igualitario), en el orden de items.
 	TabItems []TabItemPlana
+	// Filas de UITableView (B21): rects absolutos ya calculados
+	// (altoFilaTabla por fila desde el origen de la tabla).
+	Filas []FilaPlana
 	// Titulo es el título de un UIButton (`setTitle:forState:` ya
 	// resuelto; "" si nunca se fijó). Sólo presente si EsBoton.
 	Titulo string
@@ -78,6 +81,13 @@ type VistaPlana struct {
 	Subvistas []uint32
 	// Nivel es la profundidad en la jerarquía modelada (0 = raíz).
 	Nivel int
+}
+
+// FilaPlana es una fila de UITableView ya calculada (B21).
+type FilaPlana struct {
+	Rect         [4]float32 // absoluto en puntos de la tabla
+	Titulo       string
+	Seleccionada bool
 }
 
 // TabItemPlana es un hueco de UITabBar ya calculado (B20).
@@ -132,6 +142,15 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 			if v.Clase == "UINavigationBar" && v.NavItemObj != 0 {
 				if it, ok := e.ItemsNav[v.NavItemObj]; ok {
 					vp.TituloItem = it.Titulo
+				}
+			}
+			if v.Clase == "UITableView" {
+				for i, titulo := range v.TablaFilas {
+					vp.Filas = append(vp.Filas, FilaPlana{
+						Rect:         [4]float32{v.Rect[0], v.Rect[1] + float32(i*altoFilaTabla), v.Rect[2], altoFilaTabla},
+						Titulo:       titulo,
+						Seleccionada: i == v.TablaSelFila,
+					})
 				}
 			}
 			if v.Clase == "UITabBar" && len(v.TabItems) > 0 {

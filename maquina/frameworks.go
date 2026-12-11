@@ -116,6 +116,9 @@ type EstadoHLE struct {
 	ItemsNav map[uint32]*ItemNav
 	// ItemsTab (B20): UITabBarItem por objeto.
 	ItemsTab map[uint32]*ItemTab
+	// IndexPaths (B21): NSIndexPath por objeto (sección siempre 0 en
+	// esta entrega de una sola sección).
+	IndexPaths map[uint32]IndexPathMeta
 	// Arrays (B20): NSArray modelado como lista de objetos (sólo lo
 	// que setItems: necesita leer).
 	Arrays map[uint32][]uint32
@@ -256,6 +259,34 @@ func (e *EstadoHLE) obtenerItemNav(objeto uint32) *ItemNav {
 	return it
 }
 
+// IndexPathMeta es un NSIndexPath modelado (B21): sección y fila.
+type IndexPathMeta struct {
+	Seccion int
+	Fila    int
+}
+
+// obtenerIndexPath devuelve (creándolo si falta) el NSIndexPath
+// (seccion, fila); el mismo par devuelve siempre el mismo objeto.
+func (e *EstadoHLE) obtenerIndexPath(seccion, fila int) uint32 {
+	if e.IndexPaths == nil {
+		e.IndexPaths = make(map[uint32]IndexPathMeta)
+	}
+	for obj, meta := range e.IndexPaths {
+		if meta.Seccion == seccion && meta.Fila == fila {
+			return obj
+		}
+	}
+	objeto := e.SiguienteObj
+	e.SiguienteObj += 0x10
+	e.IndexPaths[objeto] = IndexPathMeta{Seccion: seccion, Fila: fila}
+	e.Instancias[objeto] = "NSIndexPath"
+	return objeto
+}
+
+// altoFilaTabla es la altura de fila en puntos de esta entrega de una
+// sola sección (constante declarada, B21): el alto por defecto de UIKit.
+const altoFilaTabla = 44
+
 // ItemTab es un UITabBarItem modelado (B20): título, badge e imagen
 // (sólo registrada; el pintado de la barra no dibuja imagen de item).
 type ItemTab struct {
@@ -336,6 +367,11 @@ type VistaUI struct {
 	// UINavigationBar (B19): objeto UINavigationItem asociado (0 = aún
 	// no creado; se crea perezoso en el getter navigationItem).
 	NavItemObj uint32 `json:"-"`
+	// UITableView (B21): filas por setRowTitles: (simplificación
+	// declarada, sin dataSource), selección (-1 = ninguna) y delegate.
+	TablaFilas    []string `json:"tabla_filas,omitempty"`
+	TablaSelFila  int      `json:"tabla_sel_fila"`
+	TablaDelegado uint32   `json:"-"`
 	// UITabBar (B20): objetos item en orden, seleccionado y delegate.
 	TabItems        []uint32 `json:"tab_items,omitempty"`
 	TabSeleccionado uint32   `json:"-"`
@@ -375,7 +411,7 @@ func (e *EstadoHLE) obtenerVista(objeto uint32, clase string) *VistaUI {
 		}
 		return v
 	}
-	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: 1, ScrollHabilitado: true}
+	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1}
 	e.Vistas[objeto] = v
 	return v
 }
@@ -468,6 +504,7 @@ func nuevoEstadoHLE() EstadoHLE {
 		DatosND:         make(map[uint32][]byte),
 		ItemsNav:        make(map[uint32]*ItemNav),
 		ItemsTab:        make(map[uint32]*ItemTab),
+		IndexPaths:      make(map[uint32]IndexPathMeta),
 		Arrays:          make(map[uint32][]uint32),
 		Botones:         make(map[uint32]*BotonUI),
 		Vistas:          make(map[uint32]*VistaUI),

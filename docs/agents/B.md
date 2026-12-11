@@ -4221,6 +4221,66 @@
   el slot sin despachar (guardas en `dyld.go`); nunca hay dispatch
   indebido. «Ended de cualquier dedo libera» incluye ese dedo
   nunca apoyado.
+- Entrega B59 (2026-12-11, misma rama, sin push; commits `bc3f13e`
+  escena 15 generador+JSON, `8b11bee` test —este handoff va en el
+  siguiente). Decimoquinta escena web ejecutable con pinch
+  `web/demos/uikit15.json` (bundle `demo.nucleo.uikit15`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit15.json`, 1441 B, sha256 nuevo
+  `0ede744c…1bc6bf`), generada por `cmd/genbin/uikit15.go`
+  reutilizando el mini-ensamblador y los campos `clases`/`metodos`
+  (escenas 1–14 y demás fixtures de genbin byte a byte intactos:
+  mismos sha256 tras regenerar — en la misma corrida, `git status`
+  limpio tras regenerar dos veces). Mapa: el ARM de la demo crea
+  por `_objc_msgSend` (svc #7) la ventana clave visible y una
+  `UIView` objetivo (20,20,280,280), crea un
+  `UIPinchGestureRecognizer` con `initWithTarget:action:`
+  (target = la ventana creada por la demo; acción
+  `alPellizcar:`) y lo adjunta con `addGestureRecognizer:` —
+  selectores y semántica exactos de B58 (began al segundo dedo,
+  scale=distancia/inicial leído vía getter `scale`, ended libera
+  ambos dedos). El IMP de `alPellizcar:` es ARM real (clase
+  `UIWindow` en `metodos`): lee `scale` vía svc #7 DURANTE el
+  callback y deja marca «PINCH» vía `_NSLog` (svc #6, como en
+  B43/B44/B46/B48/B50/B57). Layout fijo del IMP (mov r0,r2 +
+  movw/movt r1 + svc #7 = 4 instrucciones): al retornar el getter
+  el PC es IMP+0x10, con r0 = scale en bits — el test avanza
+  instrucción a instrucción hasta ese PC y lee el registro EN ese
+  instante, dentro del IMP (mismo método que
+  B42-condiciones/B44/B46/B48; no se usa captura por STR a
+  memoria). Test por la vía real (`TestDemoUIKit15B59`: loader
+  JSON → `Ejecutar`, sin montar HLE a mano ni fijar `UIActiva` —
+  la promoción V5 actúa en el primer toque, como en
+  B44/B46/B48) y DESPUÉS la secuencia de dos dedos con la API
+  interna de pinch de B58 (`EnviarToquePinch` índice 0/1): par de
+  dedos dentro de la vista ⇒ began (scale=1 leído dentro del IMP),
+  moved de un dedo ⇒ changed con scale exacto (100→150 = 1,5),
+  ended de un dedo ⇒ ended una vez y vuelta a `possible` con ambos
+  dedos liberados; control negativo en carga fresca: un solo dedo
+  sobre la vista no despacha nada ni deja marca. Determinismo:
+  dos regeneraciones seguidas dejan el árbol limpio y el mismo
+  sha256. Servida en el 8773 (sigue vivo): `curl
+  …/demos/uikit15.json` → `200 1441`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit15B59 -v ./maquina/
+    === RUN   TestDemoUIKit15B59
+        uikit15_demo_b59_test.go:132: uikit15-demo: ventana=0x4000 vista=0x4004 pinch=0x4008 IMP=0x8138
+        uikit15_demo_b59_test.go:161: uikit15-pinch: began con scale=1 leído dentro del IMP
+        uikit15_demo_b59_test.go:190: uikit15-pinch: changed scale=1,5 leído en callback; ended libera ambos dedos
+        uikit15_demo_b59_test.go:210: uikit15-pinch-undedo: un solo dedo sin dispatch ni marca
+    --- PASS: TestDemoUIKit15B59 (0.01s)
+    PASS
+    ok  	nucleo/maquina	0.098s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit15.json
+    200 1441
+    $ sha256sum web/demos/uikit15.json
+    0ede744c12ec66307c4eb35bcd80976f121e00119f4e0750e70f3faeeb1bc6bf  web/demos/uikit15.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	9.103s
+    ok  	nucleo/loader	0.086s
+    ```
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

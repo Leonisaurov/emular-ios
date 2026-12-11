@@ -19350,3 +19350,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`.
 - Salida: cherry-picks limpios; gates `ok`; re-corrida con las tres líneas A43 exactas e `identicas=229`.
 - Estado: HECHO. Siguiente vía: A44/V15 en curso; B51 se asignará al cerrar B50-primero (frente B entre tareas).
+
+### 2026-12-11 06:42 — V15 integrada (registro de uikit10); gate con click «UIKit 10» en destino
+- Objetivo: integrar V15 (décima demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `8f5542a`+`6f4f9eb` → `main` (`5701f78`..`dd4d269`): entrada «UIKit 10» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), home 24/dock 4/total 30, estado verificada a la evidencia Go de B50 (swipe Right reconocido con estado 3 leído en callback, +18 bajo umbral sin dispatch). Gate en destino: `cdp-check` del 8766 `"ok": true` y sonda propia del orquestador: click `.app[data-app="UIKit 10"]` → `sel="UIKit 10"`, `bundle=demo.nucleo.uikit10`, `pasos=82`, `pixeles=153600`, evento real `addGestureRecognizer: 0x4008 adjunto a 0x4004`.
+- Comando: `git cherry-pick 8f5542a 6f4f9eb`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit10-click-probe.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 82 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A44/B51-crítica en curso; el frente V queda libre tras V15 (las diez demos B34–B50 están registradas y verificadas en destino).

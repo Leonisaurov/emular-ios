@@ -236,4 +236,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B44: séptima escena web (pan gesture recognizer) uikit7.json.
+	if err := escribirUIKit7Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

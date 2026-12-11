@@ -262,8 +262,14 @@ func (c *Cargador) Cargar(datos []byte) (*Imagen, error) {
 	if len(doc.Metodos) > 0 {
 		metodosObjC = make(map[string]map[string]uint32, len(doc.Metodos))
 		for clase, sels := range doc.Metodos {
+			if clase == "" {
+				return nil, fmt.Errorf("%w: metodos: clase vacía", ErrJSONInvalido)
+			}
 			tabla := make(map[string]uint32, len(sels))
 			for selector, textoDir := range sels {
+				if selector == "" {
+					return nil, fmt.Errorf("%w: metodos[%q]: selector vacío", ErrJSONInvalido, clase)
+				}
 				dir, err := parsearDireccion(textoDir, fmt.Sprintf("metodos[%q][%q]", clase, selector))
 				if err != nil {
 					return nil, err

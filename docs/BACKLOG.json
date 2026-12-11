@@ -1518,7 +1518,7 @@
       "prioridad": 4,
       "dependencias": ["B39-DEMO-UIKIT4", "V7-REGISTRO-UIKIT3"],
       "criterios_aceptacion": ["entrada uikit4 («UIKit 4») con estado verificada solo a la evidencia Go (colección (1,1), stepper 42, segmentado 2 de TestDemoUIKit4B39) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "home 18/dock 4/total 24 con conteos citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "b4f7ade",
@@ -1550,6 +1550,19 @@
       "commit_base": "0c7140b",
       "evidencia": "B40 integrada (demo uikit5 texto seguro/textview/switch verificada en destino); el UITabBar B20 sigue sin escena web",
       "proxima_accion": "Generar escena 6 (tab bar con badge y selección) con test por la vía de carga real"
+    },
+    {
+      "id": "V9-REGISTRO-UIKIT5",
+      "objetivo": "Registrar en el manifiesto la quinta demo UIKit de B40 (web/demos/uikit5.json, bundle demo.nucleo.uikit5, textfield seguro + textview + switch) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B40-DEMO-UIKIT5", "V8-REGISTRO-UIKIT4"],
+      "criterios_aceptacion": ["entrada uikit5 («UIKit 5») con estado verificada solo a la evidencia Go (campo «Secreto» secure sin mutar, textview 2 líneas, switch on de TestDemoUIKit5B40) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "home 19/dock 4/total 25 con conteos citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "01f695a",
+      "evidencia": "B40 integrada en main (demo uikit5 verificada por loader+Ejecutar, sha 5086cd59…2239 reverificado en destino, ruta 200 1891 en el 8766) sin entrada en el manifiesto; patrón V3/V6/V7/V8 probado cuatro veces",
+      "proxima_accion": "Entrada UIKit 5 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

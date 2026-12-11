@@ -19183,3 +19183,10 @@
   `sha256sum web/demos/uikit5.json`; `curl -s http://127.0.0.1:8766/demos/uikit5.json`.
 - Salida: cherry-pick limpio; tests `ok`; volcado exacto; sha coincidente; `200 1891`.
 - Estado: HECHO. Siguiente vía: A38-crítica/B41/V8 en curso.
+
+### 2026-12-11 05:52 — V8 integrada (registro de uikit4); V9 asignada
+- Objetivo: integrar V8 (cuarta demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `5ea75f2`+`e91e452` → `main` (`7242ea4`..`01f695a`): entrada «UIKit 4» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), home 18/dock 4/total 24, estado verificada a la evidencia Go de B39. Gate en destino: `cdp-check` del 8766 `"ok": true` y sonda propia del orquestador: click `.app[data-app="UIKit 4"]` → `sel="UIKit 4"`, `bundle=demo.nucleo.uikit4`, `pasos=211`, `pixeles=153600`, eventos reales (`setSelectedSegmentIndex:` entre ellos) y captura con colección/stepper/segmented visibles en el teléfono.
+- Comando: `git cherry-pick 5ea75f2 e91e452`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit4-click-probe.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 211 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A38-crítica/B41-crítica/V9 en curso (registrar uikit5, aún sin ficha).

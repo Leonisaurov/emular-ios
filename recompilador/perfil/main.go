@@ -1796,6 +1796,17 @@ func main() {
 	}
 	identicas36 := 0
 	primerDivergente36 := -1
+	paso100000EnSeleccion36 := "no"
+	primerPasoSel36, ultimoPasoSel36 := -1, -1
+	if len(seleccionadas36) > 0 {
+		primerPasoSel36 = seleccionadas36[0]
+		ultimoPasoSel36 = seleccionadas36[len(seleccionadas36)-1]
+		for _, pasoSel := range seleccionadas36 {
+			if pasoSel == 100000 {
+				paso100000EnSeleccion36 = "si"
+			}
+		}
+	}
 	camposDivergente36 := ""
 	if len(seleccionadas36) > 0 {
 		mTray := nuevaMaquina()
@@ -1818,12 +1829,12 @@ func main() {
 			eqP := snap.regs[15] == mTrayPura.Registros.R[15]
 			eqT := snap.thumb == mTrayPura.CPU.Thumb
 			eqM := snap.hashMem == sha256.Sum256(mTrayPura.Memoria.Rango(0, tamano))
-			if eqR && eqC && eqP && eqT && eqM && snap.hechos == snap.paso && hechosTrayPura == snap.paso {
+			if eqTraspasoWasm && eqR && eqC && eqP && eqT && eqM && snap.hechos == snap.paso && hechosTrayPura == snap.paso {
 				identicas36++
 			} else if primerDivergente36 < 0 {
 				primerDivergente36 = snap.paso
-				camposDivergente36 = fmt.Sprintf("registros=%v cpsr=%v pc=%v thumb=%v memoria=%v hechosMixto=%d hechosPura=%d",
-					eqR, eqC, eqP, eqT, eqM, snap.hechos, hechosTrayPura)
+				camposDivergente36 = fmt.Sprintf("eqTraspasoWasm=%v registros=%v cpsr=%v pc=%v thumb=%v memoria=%v hechosMixto=%d hechosPura=%d",
+					eqTraspasoWasm, eqR, eqC, eqP, eqT, eqM, snap.hechos, hechosTrayPura)
 			}
 		}
 	}
@@ -2009,8 +2020,8 @@ func main() {
 	for _, linea := range lineasA35PorDestino {
 		fmt.Println(linea)
 	}
-	fmt.Printf("A36_TRAYECTO seleccionadas=%d criterio=primeras200MasCada5000 comparadas=%d identicas=%d primerDivergente=%d nota=fasesSecuencialesMixtaGrabaYPuraContrasta_sinEntrelazarMaquinas\n",
-		len(seleccionadas36), len(seleccionadas36), identicas36, primerDivergente36)
+	fmt.Printf("A36_TRAYECTO seleccionadas=%d criterio=primeras200MasCada5000 comparadas=%d identicas=%d primerDivergente=%d eqTraspasoWasm=%v paso100000EnSeleccion=%s primerPasoSel=%d ultimoPasoSel=%d nota=fasesSecuencialesMixtaGrabaYPuraContrasta_sinEntrelazarMaquinas\n",
+		len(seleccionadas36), len(seleccionadas36), identicas36, primerDivergente36, eqTraspasoWasm, paso100000EnSeleccion36, primerPasoSel36, ultimoPasoSel36)
 	if primerDivergente36 >= 0 {
 		fmt.Printf("A36_PRIMER_DIVERGENTE paso=%d campos=%s nota=sinLockstepPasoAPasoEnSegmentado\n",
 			primerDivergente36, camposDivergente36)

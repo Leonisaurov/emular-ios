@@ -677,3 +677,35 @@ predicado no cambia. Coste: una sola corrida fina de 10M tras los
 arreglos (las de A28 a grano de 1M quedan como control ya documentado);
 la corrida completa con 100 hashes de 68 MiB por fase tarda del orden
 de decenas de segundos bajo carga.
+
+**Trayectos BLX/SVC (A31, solo lectura de la traza; guarda A17 intacta):**
+sobre la traza determinista de 10M (mismo instrumento y patrón de
+eventos), la primera aparición es **SVC en el paso 27** (stub dyld) y el
+primer BLX-reg en el **paso 944**: clase global **(b) SVC antes que
+BLX-reg**; en total se ejecutan 36 SVC y 3516 BLX-reg (818063 pasos sin
+operación en el mapa de bloques, declarados). Por segmentos entre SVC
+(cada SVC cierra su segmento; tramo final abierto tras el último SVC):
+37 segmentos — **A=4** (BLX-reg antes que el SVC del segmento o sin SVC
+en el tramo final), **B=33** (SVC sin BLX-reg previo en el segmento),
+C=0, D=0. La clase (d) «ambos pero SVC inalcanzable» no es medible sin
+ejecutar una ruta hipotética: por construcción el SVC es el terminador
+alcanzado de su segmento, así que d=0 por definición de segmento y se
+declara como tal, sin inventar alcanzabilidad contrafactual. Lectura
+para una futura guarda por trayecto (no implementada, sin afirmar
+velocidad): la guarda de conjunto completo actual, aplicada a la traza
+entera como una sola ventana con ambos presentes, la rechazaría al
+100 %; una hipotética por segmentos rechazaría solo los pasos de clase
+A —**9999386 pasos, el 99,99 %**—, casi todo el tramo final abierto sin
+SVC tras los SVC de arranque (614 pasos en B): en esta traza los SVC se
+concentran en el arranque y los BLX-reg son ubicuos después, así que
+segmentar por SVC apenas rescata ejecución frente a la guarda completa
+si todo segmento con BLX-reg previo se rechaza; cómo tratar un tramo
+abierto con BLX-reg y sin SVC posterior (donde el peligro A17 solo
+materializa si un SVC posterior se atiende tras el traspaso) es diseño
+de conexión futuro, no medido aquí. Los snapshots de contadores de
+A26/A27 quedan intactos (`pasosPuro=1000000`,
+`pasosMixtoWasm=1000000`) y el predicado de cobertura no cambia.
+Nota de instrumento: la medición Node devuelve SHA-256 de la memoria
+fuera del marco `[76,tamano)` en vez de volcar la memoria completa a un
+fichero temporal (disco al 100 % en esta sesión: ENOSPC al escribirla);
+la equivalencia de memoria en A24/A27 se compara por ese hash.

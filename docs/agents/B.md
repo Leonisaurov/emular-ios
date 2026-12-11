@@ -1879,3 +1879,49 @@
     ok  	nucleo/maquina	0.810s
     ok  	nucleo/loader	0.002s
     ```
+
+- Condiciones del crítico B25 (commits `899f2ee` fix, `e829d9c`
+  tests —este handoff va en el siguiente):
+
+  - 1) Selector `item` añadido a NSIndexPath como espejo de `row`
+    (misma fila registrada; en esta colección de una sección,
+    item==row). Fijado en el IndexPath capturado en R3 del delegate
+    de `TestColeccionDispatchB25`: section/row/item = 0/5/5 por
+    `_objc_msgSend`, antes de llamar al getter.
+  - 2) Bordes ejecutados, sin divergencia de producción (el fix
+    fue solo el selector):
+    (a) ancho<80 ⇒ 0 columnas declaradas: no pinta celdas, no
+    selecciona al tocar y el toque llega a la vista
+    (`TestColeccionAnchoEstrechoB25`);
+    (b) franja derecha parcial (ancho 300): sin selección en la
+    franja ni texto/fondo de celda en ella al pintar; la última
+    columna completa sí selecciona y pinta
+    (`TestColeccionFranjaDerechaB25`);
+    (c) solapes en camino directo (`TestSolapeColeccionB25`):
+    botón sobre celda gana (IMP del botón, sin selección) y
+    colección sobre switch gana (item 5, switch intacto). El
+    camino idle comparte el orden por lectura
+    (`despacharToquesUIKit` llama a `despacharColeccionUIKit`
+    entre tabla y switch, igual que `enviarToqueSelector`).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestColeccionDispatchB25|TestColeccionAnchoEstrechoB25|TestColeccionFranjaDerechaB25|TestSolapeColeccionB25' -v ./maquina/
+    === RUN   TestColeccionDispatchB25
+        coleccion_b25_test.go:130: coleccion: sel=5 delegate PC=0x7250 R3=(0,5)
+    --- PASS: TestColeccionDispatchB25 (0.00s)
+    === RUN   TestColeccionAnchoEstrechoB25
+        coleccion_b25_test.go:330: coleccion-estrecha: sin columnas, sin pintar ni seleccionar
+    --- PASS: TestColeccionAnchoEstrechoB25 (0.00s)
+    === RUN   TestColeccionFranjaDerechaB25
+        coleccion_b25_test.go:374: coleccion-franja: sel(172,12)=#08F78EFF
+    --- PASS: TestColeccionFranjaDerechaB25 (0.00s)
+    === RUN   TestSolapeColeccionB25
+        coleccion_b25_test.go:426: solape-coleccion: boton=0x7000 coleccion=5 switch=intacto
+    --- PASS: TestSolapeColeccionB25 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.007s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	1.005s
+    ok  	nucleo/loader	0.002s
+    ```

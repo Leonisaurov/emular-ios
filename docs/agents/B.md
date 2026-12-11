@@ -1019,3 +1019,43 @@
     ok  	nucleo/maquina	0.125s
     ok  	nucleo/loader	0.002s
     ```
+
+- Entrega B14 (2026-12-10, misma rama, sin push; commits `96a54ce`
+  modelo+pintado, `7d39beb` tests — este handoff va en el siguiente):
+
+  - Modelo UISwitch (`VistaUI.SwitchOn`, defecto NO): despacho real
+    `setOn:animated:`/`setOn:`/`isOn`/`on` en `maquina/dyld.go`
+    (alloc/initWithFrame: genéricos de vista; el rect por defecto de
+    UIKit ~51x31 pt lo aporta la app vía initWithFrame:, como en el
+    resto de controles). La animación se ignora DECLARADO: el estado
+    cambia al instante, sin temporizador. Contrato:
+    `VistaPlana.SwitchOn`.
+  - Pintado (`maquina/vistas2d.go`): el fondo del rect es el track
+    (color derivado B5 `ColorVista2D`, no de UIKit) y el thumb un
+    cuadrado blanco (`ColorTexto2D`) del alto del rect, a la
+    izquierda en off y pegado a la derecha en on, recortado al
+    viewport como el resto. Correspondencia de colores declarada
+    en el código del pintor.
+  - Fuera de alcance DECLARADO: el toque sobre el switch no se
+    modela (nuestro hit-test despacha `Botones`/UIControl; forzar
+    UISwitch ahí habría mezclado dos sistemas). El estado se fija
+    por `setOn:` programático, que es lo que el dispatch prueba.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestSwitchDispatchB14|TestPintarSwitchB14' -v ./maquina/
+    === RUN   TestSwitchDispatchB14
+    --- PASS: TestSwitchDispatchB14 (0.00s)
+    === RUN   TestPintarSwitchB14
+        switch_b14_test.go:87: switch: off(25,50)=#FFFFFFFF track(115,50)=#ADCFBEFF | on(115,50)=#FFFFFFFF track(25,50)=#ADCFBEFF
+    --- PASS: TestPintarSwitchB14 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.003s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.148s
+    ok  	nucleo/loader	0.002s
+    ```
+
+  - Oculto y ventana no visible respetados como en B6/B7 (testeado:
+    oculto deja ver la ventana debajo; sin ventana visible, nada).
+    UILabel y resto de volcados previos idénticos (suite verde).

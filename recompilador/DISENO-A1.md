@@ -566,3 +566,28 @@ atribuye a levantar la memoria multipágina, cuya copia no está
 cronometrada), no como defecto del enfoque, y cualquier A/B de
 velocidad exigiría amortizarla sobre una ventana/estado persistente
 que hoy no está enchufado.
+
+**Segmento mixto (A26, solo instrumento de perfil; guarda A17 intacta,
+sin tocar `bloques.go`):** la ruta IR-Go se ejecuta sobre el conjunto de
+la ruta de 5 bloques (sin el destino SVC añadido, guarda BLX+SVC
+cronometrada aparte sobre ese conjunto: pasa) hasta su frontera natural
+sin-bloque a los 27 pasos, PC `0x132D58`. En ese punto se traspasa el
+estado llevando una máquina intérprete fresca (mismo setup de cebado que
+en A21, excluido de los cronómetros) a los mismos 27 pasos y verificando
+estado idéntico (registros/CPSR/PC/thumb/memoria completa) —el traspaso
+simula la entrega llevando la máquina al paso, no copiando campos a una
+máquina sin evolucionar, para que su estado interno de eventos sea el
+del paso 27—; después la misma máquina sigue en intérprete hasta la
+ventana declarada de 1M pasos. Equivalencia de la ventana mixta frente
+al intérprete puro al final de 1M: `true` en todo (paso divergente: −1,
+ninguno) en dos corridas deterministas (solo varían los tiempos con la
+carga). Costes por tramo de la corrida 1: IR ruta5 caliente puro
+25,6 µs (guarda ruta5 aparte 3,2 µs), drive de traspaso de los 27 pasos
+16,4 µs, intérprete después 283,2 ms para 999973 pasos frente a 127,3 ms
+del puro de referencia a 1M en esa misma corrida bajo carga (los tiempos
+absolutos varían con la carga concurrente de la VM; no se afirma ventaja
+de ningún tramo). Declaración: ventana mixta declarada de 1M pasos
+(menor si la traza es menor), prohibido extrapolar a los 10M; la guarda
+de conexión de producto (A17, sobre la ventana completa) no se toca —
+este segmento mide el traspaso en la frontera de la ruta, no una nueva
+política de conexión— y nada queda enchufado al motor.

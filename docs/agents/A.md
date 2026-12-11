@@ -1657,15 +1657,39 @@
     (Líneas `A36_TRAYECTO … tiempoMixtaFronteras=… tiempoPuraFronteras=…`
     y `A36_CONTROL_PURO_PURO … tiempoControlA=… tiempoControlB=…` de
     cada corrida, en los ficheros de salida del perfil.)
-  - Lectura D5 honesta: la diferencia mixta−pura (−120 ms y −353 ms)
-    es **menor que la variabilidad de la misma ruta** (dispersión
-    control A−B de 495 ms en la corrida 1; dispersión entre corridas de
-    la propia mixta, 200 ms): **sin ventaja medida** en esta escala,
-    sin extrapolar a otras trazas. Estos tiempos son solo la
+  - Lectura D5 honesta: la diferencia mixta−pura (−120,08 ms y
+    −352,52 ms) no sostiene ventaja: en la corrida 2 la dispersión
+    control A−B es solo 29,99 ms y la inter-corrida de la pura 32,90 ms,
+    así que con esos comparadores |mixta−pura| de la corrida 2 no es
+    menor (en la corrida 1 sí lo era frente a 495 ms de control y
+    200 ms inter-corrida de la mixta). **Sin ventaja medida** apoyado en
+    lo que sí sostiene: n=2 corridas, orden de ejecución fijo
+    (mixta→pura→controles, nunca contrabalanceado) y trabajo
+    cronometrado idéntico en ambas rutas hasta el mismo paso 9060093;
+    la dispersión entre corridas y montajes domina cualquier
+    diferencia. Los controles A/B comparten subconjunto, corte y
+    protocolo pero con orden fijo, así que su dispersión acota la
+    variabilidad total del montaje (ruido + fase/orden), no aísla ruido
+    puro del instrumento. Sin extrapolar a otras trazas. Estos tiempos son solo la
     continuación en intérprete por tramos; emisión/instanciación/
     ejecución del tramo WASM inicial van aparte (líneas A25/A27:
-    instanciación solo-instantiate ~1–3 ms, ejecución Node ~10 µs) y
+    instanciación solo-instantiate ~1–4 ms, ejecución Node ~10 µs) y
     dominan el coste por ventana del primer tramo, como en A24/A25.
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 3.386s` / `ok      nucleo/cpu 0.010s`.
+  - Condición editorial menor del crítico A37 (solo texto en DISENO §8 y
+    este handoff, sin re-correr ni cambiar cifras): corregido el
+    enmarcado selectivo de la justificación D5 —ahora cita también la
+    dispersión control A−B de 29,99 ms y la inter-corrida de la pura de
+    32,90 ms de la corrida 2 (con esos comparadores, |mixta−pura| de la
+    corrida 2 no es menor)— y apoya «sin ventaja medida» en n=2
+    corridas, orden de ejecución fijo (mixta→pura→controles, nunca
+    contrabalanceado), trabajo cronometrado idéntico en ambas rutas
+    hasta el mismo paso 9060093 y en que la dispersión entre corridas y
+    montajes domina cualquier diferencia; los controles A/B acotan la
+    variabilidad total del montaje (ruido + fase/orden), no aíslan ruido
+    puro del instrumento. Rango de instanciación ajustado a ~1–4 ms.
+    Gate de la condición:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.072s` / `ok      nucleo/cpu 0.011s`.

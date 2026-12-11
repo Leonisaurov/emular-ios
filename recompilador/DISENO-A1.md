@@ -850,13 +850,21 @@ frontera seleccionada (paso 9060093, mismo número de pasos en ambas
 rutas): mixta **897,98 / 698,44 ms** y pura **1018,06 / 1050,96 ms** en
 las corridas 1/2; control puro-vs-puro (misma ruta repetida) A/B:
 **752,89 / 1247,81 ms** en la corrida 1 y 943,83 / 973,82 ms en la 2.
-La diferencia mixta−pura (−120 / −353 ms) es **menor que la
-variabilidad de la misma ruta** (dispersión control A−B de 495 ms en la
-corrida 1; dispersión entre corridas de la propia mixta, 200 ms): se
-declara **sin ventaja medida** en esta escala, sin extrapolar a otras
-trazas. Los tiempos de este bloque son solo la continuación en
+La diferencia mixta−pura (−120,08 / −352,52 ms) no sostiene ventaja:
+en la corrida 2 la dispersión control A−B es solo 29,99 ms y la
+inter-corrida de la pura 32,90 ms, así que con esos comparadores
+|mixta−pura| de la corrida 2 no es menor (en la corrida 1 sí lo era
+frente a 495 ms de control y 200 ms inter-corrida de la mixta). Se
+declara **sin ventaja medida** apoyado en lo que sí sostiene: n=2
+corridas, orden de ejecución fijo (mixta→pura→controles, nunca
+contrabalanceado) y trabajo cronometrado idéntico en ambas rutas hasta
+el mismo paso 9060093; la dispersión entre corridas y montajes domina
+cualquier diferencia. Los controles A/B comparten subconjunto, corte y
+protocolo pero con orden fijo, así que su dispersión acota la
+variabilidad total del montaje (ruido + fase/orden), no aísla ruido
+puro del instrumento. Sin extrapolar a otras trazas. Los tiempos de este bloque son solo la continuación en
 intérprete por tramos entre fronteras; la emisión/instanciación/
 ejecución del tramo WASM inicial se cronometra aparte en las líneas
-A25/A27 de la misma corrida (instanciación solo-instantiate ~1–3 ms,
+A25/A27 de la misma corrida (instanciación solo-instantiate ~1–4 ms,
 ejecución Node ~10 µs en 27 pasos) y dominan el coste por ventana del
 primer tramo, como en A24/A25.

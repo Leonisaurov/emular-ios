@@ -1251,3 +1251,43 @@
     Gate de la condición:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 3.988s` / `ok      nucleo/cpu 0.082s`.
+
+- A29-CHECKPOINTS-FINOS (2026-12-11; commits `c646db1` perfil,
+  `36ba570` DISENO §8; sin push, sin enchufar, predicado intacto,
+  snapshots A26/A27 intactos): checkpoints refinados a 100k (100
+  comparaciones de estado completo: registros exactos + SHA-256 de la
+  memoria completa por fase secuencial —la mixta graba snapshot+hash
+  sin otra máquina en marcha y la pura fina contrasta después; entrelazar
+  dos máquinas en incrementos cortos perturba los globales de
+  temporizadores compartidos de la máquina y se evitó a propósito—).
+  Una sola corrida fina de 10M entregada como evidencia (las de A28 a
+  grano de 1M quedan como control ya documentado); coste del orden de
+  decenas de segundos bajo carga (traza 10M + dos recorridos a 10M +
+  200 hashes de 68 MiB).
+  - Tabla literal (corrida fina 1; la 2ª da el mismo primer divergente):
+    `A29_CHECKPOINT paso=100000 registros=false cpsr=false pc=false
+    thumb=true memoriaCompleta=false equivalencia=false …`;
+    `A29_FINOS checkpoints=100 comparaciones=100 todosTrue=false
+    primerCheckpointDivergente=100000 pasoExactoDivergente=100000
+    intervalo=(99999,100000] localizacion=biseccionReCorridasAcotadas
+    sondasBiseccion=17 …`.
+    Es decir, 0/100 checkpoints equivalen en esta corrida: desde el
+    primero ambas máquinas quedan atascadas en la frontera de evento
+    de ese entorno (tramos siguientes de ~2 ms sin avanzar hechos).
+    En la misma corrida la línea A27 a 1M también sale
+    `equivalenciaMixtaWasm=false`.
+  - Lectura honesta: la bisección por re-corridas acotadas (auxiliar
+    entre dos máquinas intérprete drive-historia/directa, solo con el
+    traspaso verificado) aísla el paso 100000 en ambas corridas finas,
+    pero es un localizador auxiliar —no un lockstep paso a paso de la
+    ruta mixta, que el instrumento no ejecuta—. Contraste de control:
+    con la continuación sin segmentar (código A28) las equivalencias a
+    1M/10M salían `true` repetidamente; segmentar en 100k con lecturas
+    de hash entre tramos cambia el historial de eventos entre
+    instancias (globales compartidos de temporizadores del paquete
+    máquina). La divergencia fina se declara como sensibilidad del
+    instrumento al historial de instancias en esa frontera de evento,
+    no como divergencia demostrada de la ruta mixta en sí.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 3.134s` / `ok      nucleo/cpu 0.011s`.

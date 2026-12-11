@@ -412,11 +412,54 @@ func main() {
 	// la espera de un evento UIKit, AtenderFlujoEventos lo entrega; si no
 	// hay evento, la traza corta ahí en vez de girar sobre el PC final).
 	traza := make([]recompilador.ClaveBloque, 0, pasos)
+	// Destinos efectivos BLX-reg (A33): se registran EN la traza misma,
+	// antes de cada Paso, para no depender de una segunda instancia de
+	// máquina (cuyo historial de globales compartidos diverge de la
+	// traza en la primera frontera de evento). Prefiltro por patrón de
+	// codificación + confirmación por decoder; el destino es el valor
+	// del registro Rm (Rm=15: PC+8 en ARM, PC+4 en Thumb, como
+	// leerRegistro del intérprete) agrupado como clave {Dir, Thumb}.
+	destinosPorPaso33 := map[int]recompilador.ClaveBloque{}
+	decTrazaARM := &cpu.Decodificador{}
+	decTrazaThumb := &cpu.Decodificador{Thumb: true}
 	erroresInterp := 0
 	eventos := 0
 	inicioInterp := time.Now()
 	for i := 0; i < pasos; i++ {
-		traza = append(traza, recompilador.ClaveBloque{Dir: m.Registros.R[15] &^ 1, Thumb: m.CPU.Thumb})
+		claveActual33 := recompilador.ClaveBloque{Dir: m.Registros.R[15] &^ 1, Thumb: m.CPU.Thumb}
+		traza = append(traza, claveActual33)
+		{
+			var insBLX cpu.Instruccion
+			var esBLX33 bool
+			if claveActual33.Thumb {
+				if uint64(claveActual33.Dir)+2 <= uint64(m.Memoria.Tamano()) {
+					media := m.Memoria.Leer16(claveActual33.Dir)
+					if media&0xFF87 == 0x4780 {
+						insBLX = decTrazaThumb.Decodificar(uint32(media))
+						esBLX33 = insBLX.Valida && insBLX.Operacion == cpu.OperacionBLX && insBLX.Tipo != cpu.OperandoInmediato
+					}
+				}
+			} else if uint64(claveActual33.Dir)+4 <= uint64(m.Memoria.Tamano()) {
+				palabra := m.Memoria.Leer32(claveActual33.Dir)
+				if palabra&0x0FFFFFF0 == 0x012FFF10 {
+					insBLX = decTrazaARM.Decodificar(palabra)
+					esBLX33 = insBLX.Valida && insBLX.Operacion == cpu.OperacionBLX && insBLX.Tipo != cpu.OperandoInmediato
+				}
+			}
+			if esBLX33 {
+				valorRm := uint32(0)
+				if insBLX.Rm == 15 {
+					if claveActual33.Thumb {
+						valorRm = claveActual33.Dir + 4
+					} else {
+						valorRm = claveActual33.Dir + 8
+					}
+				} else if insBLX.Rm < 16 {
+					valorRm = m.Registros.R[insBLX.Rm]
+				}
+				destinosPorPaso33[i] = recompilador.ClaveBloque{Dir: valorRm &^ 1, Thumb: valorRm&1 != 0}
+			}
+		}
 		if err := m.Paso(); err != nil {
 			erroresInterp++
 			break
@@ -1397,6 +1440,14 @@ func main() {
 	primerSVC31, primerBLX31 := -1, -1
 	segCountA31 := map[string]int{"a": 0, "b": 0, "c": 0, "d": 0}
 	segPasosA31 := map[string]int{"a": 0, "b": 0, "c": 0, "d": 0}
+	// Destinos A33 (registrados en la traza): conteos global y de clase A
+	// alimentados desde este mismo bucle de clasificación.
+	conteosDest33 := map[recompilador.ClaveBloque]int{}
+	conteosDestA33 := map[recompilador.ClaveBloque]int{}
+	totalBLX33, totalBLXA33 := 0, 0
+	desajustes33 := 0
+	bufDestinos33 := []recompilador.ClaveBloque{}
+	inicioRegistro33 := time.Now()
 	inicioSeg31 := 0
 	primerBlxSeg31 := -1
 	// A32: los pasos sin op en el mapa se clasifican por DECODIFICACIÓN
@@ -1475,6 +1526,13 @@ func main() {
 			if primerBlxSeg31 < 0 {
 				primerBlxSeg31 = i
 			}
+			if destino33, ok := destinosPorPaso33[i]; ok {
+				conteosDest33[destino33]++
+				totalBLX33++
+				bufDestinos33 = append(bufDestinos33, destino33)
+			} else {
+				desajustes33++
+			}
 		}
 		if esSVC {
 			clase := "b"
@@ -1483,6 +1541,13 @@ func main() {
 			}
 			segCountA31[clase]++
 			segPasosA31[clase] += i - inicioSeg31 + 1
+			if clase == "a" {
+				for _, d := range bufDestinos33 {
+					conteosDestA33[d]++
+					totalBLXA33++
+				}
+			}
+			bufDestinos33 = bufDestinos33[:0]
 			inicioSeg31 = i + 1
 			primerBlxSeg31 = -1
 		}
@@ -1494,7 +1559,42 @@ func main() {
 		}
 		segCountA31[clase]++
 		segPasosA31[clase] += len(traza) - inicioSeg31
+		if clase == "a" {
+			for _, d := range bufDestinos33 {
+				conteosDestA33[d]++
+				totalBLXA33++
+			}
+		}
 	}
+	tiempoRegistroDestinos := time.Since(inicioRegistro33)
+	pasoTruncado33 := -1
+	topDestinos33 := func(conteos map[recompilador.ClaveBloque]int) (string, int) {
+		claves := make([]recompilador.ClaveBloque, 0, len(conteos))
+		for clave := range conteos {
+			claves = append(claves, clave)
+		}
+		sort.Slice(claves, func(i, j int) bool {
+			if conteos[claves[i]] != conteos[claves[j]] {
+				return conteos[claves[i]] > conteos[claves[j]]
+			}
+			if claves[i].Dir != claves[j].Dir {
+				return claves[i].Dir < claves[j].Dir
+			}
+			return !claves[i].Thumb && claves[j].Thumb
+		})
+		suma := 0
+		partes := []string{}
+		for i, clave := range claves {
+			if i >= 10 {
+				break
+			}
+			suma += conteos[clave]
+			partes = append(partes, fmt.Sprintf("%s:%d", clave, conteos[clave]))
+		}
+		return strings.Join(partes, ","), suma
+	}
+	topDest33, sumaTopDest33 := topDestinos33(conteosDest33)
+	topDestA33, sumaTopDestA33 := topDestinos33(conteosDestA33)
 	claseGlobal31 := "c"
 	switch {
 	case primerBLX31 >= 0 && (primerSVC31 < 0 || primerBLX31 < primerSVC31):
@@ -1643,5 +1743,9 @@ func main() {
 		totalSegA31, segCountA31["a"], segCountA31["b"], segCountA31["c"], segCountA31["d"], segPasosA31["a"], segPasosA31["b"], segPasosA31["c"], segPasosA31["d"], decodificados31, decSVC31, decBLX31, residualFuera31, residualInvalida31, segPasosA31["a"]+segPasosA31["b"]+segPasosA31["c"]+segPasosA31["d"], len(traza))
 	fmt.Printf("A31_GUARDA_LECTURA pctPasosTrayectoA=%.2f%% sobreTotalDeTraza nota=guardaConjuntoCompletoRechazariaEl100PorCentoComoUnaVentanaSiContieneAmbos_sinImplementarGuardaPorTrayectoNiAfirmarVelocidad\n",
 		pctPasosA31)
+	fmt.Printf("A33_BLX_DESTINOS total=%d distintos=%d top10=[%s] sumaTop10=%d desajustes=%d pasoTruncado=%d tiempoRegistro=%s nota=destinoRmAntesDelSaltoClaveDirThumb\n",
+		totalBLX33, len(conteosDest33), topDest33, sumaTopDest33, desajustes33, pasoTruncado33, tiempoRegistroDestinos)
+	fmt.Printf("A33_BLX_DESTINOS_CLASEA total=%d distintos=%d top10=[%s] sumaTop10=%d nota=segmentosClaseAdeA32\n",
+		totalBLXA33, len(conteosDestA33), topDestA33, sumaTopDestA33)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

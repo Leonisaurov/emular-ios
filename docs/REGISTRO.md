@@ -18983,3 +18983,10 @@
 - Comando: `node --check scripts/cdp-entrada-check.mjs`; `node --check scripts/cdp-check.mjs`; `node scripts/cdp-check.mjs`.
 - Salida: `entrada=0`, `check=0`; JSON con `"ok": true` y `EXIT=0`.
 - Estado: HECHO. Siguiente vía: re-corrida `larga50` (d) lanzada en segundo plano en esta misma ventana serializada; A31/B29 en curso en sus worktrees.
+
+### 2026-12-11 04:05 — Disco /data al 100 % (ENOSPC en A31); caché Go limpiada
+- Objetivo: diagnosticar el ENOSPC reportado por el builder A31 al volcar memoria y recuperar espacio sin tocar trabajo ajeno.
+- Hecho: `df -h /data` → `20G 20G 80M 100%`. Consumidores: `~/.cache/go-build` 3.8G; `~/Develop/.tmp` 4.5G en total (ios-fisica 2.1G, ios-tools 728M — temporales de otras tareas/sesiones, no tocados); repo+worktrees ≈800M. Limpieza con la vía oficial: `go clean -cache` (solo caché de compilación, reconstruible). Tras ella: `16G 3.9G 81% /data`. No se borró ningún directorio de `.tmp` ni perfiles en uso (hay Chromium residuales Dec06 consumiendo CPU).
+- Comando: `df -h /data`; `du -sh ~/.cache/go-build ~/Develop/.tmp/*`; `go clean -cache`; `df -h /data`.
+- Salida: antes `80M 100%`; después `3.9G 81%`.
+- Estado: HECHO. Siguiente vía: A31-crítica y B29-fix en curso; si el disco vuelve a llenarse, los candidatos son los subdirs viejos de `~/Develop/.tmp` (evidencia ya integrada) con autorización por tarea.

@@ -904,3 +904,32 @@ medida sigue valiendo para la continuación; aquí solo se completa el
 coste que quedaba fuera). La equivalencia de A36 sigue intacta en la
 misma corrida (229/229 con `eqTraspasoWasm=true` gateando; los módulos
 por ventana no se ejecutan para la ruta medida ni la alteran).
+
+**Primer no emisible (A39, solo instrumento):** la primera ventana
+donde la emisión acumulativa de A38 falla es la que cierra en el paso
+**449**: el bloque culpable es `thumb:0x6889C`, que entra **por el
+cierre de sucesores** (no es un bloque necesario de esa ventana ni
+estaba en la caché previa), y su ofensor es una instrucción `extender`
+(OpCPU 50) en su propio PC `0x6889C` —«operación fuera del
+subconjunto» según `validarEmision` del propio emisor, citado literal
+en la salida—. Censo por oráculo del emisor sobre el universo del mapa
+post-extensión (1994 bloques: 1957 compilables según el predicado, 37
+fuera de él, contados aparte): **103 bloques compilables no emisibles**
+(1854 sí emisibles en conjunto cerrado), en 8 grupos de causa —
+blx-reg 45, desplazamiento por registro 24, extender 15, mul 7,
+registro fuera del banco 5, tabla 4+2, mla 1—. Esos 103 bloques
+concentran **1663693 pasos ejecutados** de la traza (16,6 %), incluidos
+los **3516 BLX-reg** (todo BLX-reg ejecutado vive en un bloque que el
+emisor rechaza por contener ese mismo BLX-reg) y **0 SVC**. Lectura
+acotada: el bloqueo **no es una única clase de opcode** —está disperso
+en 8 reglas del emisor, con dos familias dominantes (el propio
+blx-reg, 45 bloques, y el desplazamiento por registro, 24)—; nada se
+afirma sobre que «arreglando X» la ruta acumulativa sea viable
+(convertir seguridad en ventaja exige medición posterior y decisión
+D5, fuera de esta tarea). El instrumento sí separa «compilable» (el
+predicado de cobertura, intacto) de «emisible» (el oráculo
+`EmitirWASMConPaginas` en singleton, contando como emisible solo el
+fallo por sucesor ausente, que es de conjunto y no del bloque). Los
+snapshots de A26/A27, la equivalencia de A36 (229/229) y el predicado
+quedan intactos en la misma corrida; la medición no altera lo medido
+(el censo corre después de las fases de ruta, sin tocar máquinas).

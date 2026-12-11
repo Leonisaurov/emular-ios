@@ -244,3 +244,126 @@ func TestNavHitTestB24(t *testing.T) {
 		t.Fatalf("tras pop: PC=0x%X, esperado botón VC1 0x7000", pc)
 	}
 }
+
+// TestModalSobreNavTopB24 (C3-1): con VC2 de top y una modal parcial
+// encima, la zona de solape pinta la MODAL, fuera de su rect se ve el
+// top, y tras dismiss vuelve el top — por píxeles en las tres fases.
+func TestModalSobreNavTopB24(t *testing.T) {
+	m, esc := crearNavB24(t)
+	const modalObj, etiquetaModal = 0xB100, 0xB110
+	m.HLE.Instancias[modalObj] = "UIView"
+	m.HLE.Vistas[modalObj] = &VistaUI{Objeto: modalObj, Clase: "UIView", Rect: [4]float32{60, 60, 200, 180},
+		NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1}
+	m.HLE.Instancias[etiquetaModal] = "UILabel"
+	m.HLE.Vistas[etiquetaModal] = &VistaUI{Objeto: etiquetaModal, Clase: "UILabel", Rect: [4]float32{80, 80, 180, 30},
+		Padre: modalObj, Texto: "Modal", NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1}
+	m.HLE.Vistas[modalObj].Subvistas = []uint32{etiquetaModal}
+
+	colorVC2 := ColorVista2D("UIView", esc.vc2)
+	colorModal := ColorVista2D("UIView", modalObj)
+	colorEtiqueta := ColorVista2D("UILabel", etiquetaModal)
+
+	iniciarNavB24(t, m, esc.nav, esc.vc1)
+	empujarNavB24(t, m, esc.nav, esc.vc2)
+
+	// Fase 0 (solo top): solape futuro y etiqueta son del top.
+	s0 := m.HLE.RenderizarVistas()
+	if got := s0.Pixel(250, 230); got != colorVC2 {
+		t.Fatalf("sin modal: solape (250,230) = %v, esperado fondo del top VC2", got)
+	}
+	if got := s0.Pixel(81, 81); got != colorVC2 {
+		t.Fatalf("sin modal: zona etiqueta (81,81) = %v, esperado fondo del top VC2", got)
+	}
+
+	// El top presenta la modal (parcial 60,60,200,180), sin completion.
+	presentarB23(t, m, esc.vc2, modalObj, 0)
+	s1 := m.HLE.RenderizarVistas()
+	t.Logf("modal-sobre-top: solape(250,230)=%s etiqueta(81,81)=%s fuera(300,470)=%s",
+		hex102(s1.Pixel(250, 230)), hex102(s1.Pixel(81, 81)), hex102(s1.Pixel(300, 470)))
+	// Solape: manda la modal (fondo y fondo de su etiqueta).
+	if got := s1.Pixel(250, 230); got != colorModal {
+		t.Fatalf("con modal: solape (250,230) = %v, esperado fondo modal", got)
+	}
+	if got := s1.Pixel(81, 81); got != colorEtiqueta {
+		t.Fatalf("con modal: etiqueta (81,81) = %v, esperado fondo de la etiqueta modal", got)
+	}
+	// Fuera del rect de la modal: se sigue viendo el top.
+	if got := s1.Pixel(300, 470); got != colorVC2 {
+		t.Fatalf("con modal: fuera de ella (300,470) = %v, esperado fondo del top VC2", got)
+	}
+	// Y el texto de la modal dejó glifos en su etiqueta.
+	tinta := 0
+	for y := 80; y < 110; y++ {
+		for x := 80; x < 260; x++ {
+			if s1.Pixel(x, y) == ColorTexto2D {
+				tinta++
+			}
+		}
+	}
+	if tinta == 0 {
+		t.Fatal("con modal: su etiqueta no dejó ningún glifo sobre el top")
+	}
+
+	// Tras dismiss sobre el presentador (el top): vuelve el top.
+	cerrarB23(t, m, esc.vc2, 0)
+	s2 := m.HLE.RenderizarVistas()
+	t.Logf("modal-sobre-top-restaurado: solape(250,230)=%s etiqueta(81,81)=%s",
+		hex102(s2.Pixel(250, 230)), hex102(s2.Pixel(81, 81)))
+	if got := s2.Pixel(250, 230); got != colorVC2 {
+		t.Fatalf("tras dismiss: solape (250,230) = %v, esperado el top VC2 restaurado", got)
+	}
+	if got := s2.Pixel(81, 81); got != colorVC2 {
+		t.Fatalf("tras dismiss: etiqueta (81,81) = %v, esperado el top VC2 restaurado", got)
+	}
+}
+
+// TestNavLegacySinVistaB24 (C3-2): un botón solo BotonUI (sin VistaUI)
+// bajo el top que cubre el punto NO despacha; tras pop del top (el
+// revelado, parcial, ya no cubre el punto) SÍ despacha. Simétrico al
+// legacy modal de B23-condiciones.
+func TestNavLegacySinVistaB24(t *testing.T) {
+	const legacyObj = 0x5009
+	escenario := func(t *testing.T, empujado, sacado bool) *Maquina {
+		t.Helper()
+		m, esc := crearNavB24(t)
+		// VC1 (raíz) parcial: su rect NO cubre el punto del legacy.
+		m.HLE.Vistas[esc.vc1].Rect = [4]float32{0, 0, 320, 200}
+		m.HLE.Instancias[0x6003] = "DelegadoLegacy"
+		m.HLE.Metodos["DelegadoLegacy"] = map[string]uint32{"accionLegacy:": 0x7020}
+		// SOLO BotonUI, sin VistaUI, fuera de los rects de btn1/btn2.
+		m.HLE.Botones[legacyObj] = &BotonUI{X: 200, Y: 300, Ancho: 80, Alto: 44,
+			Target: 0x6003, Accion: "accionLegacy:", TituloTexto: "Legacy"}
+		if _, tiene := m.HLE.Vistas[legacyObj]; tiene {
+			t.Fatal("el botón legacy no debe tener VistaUI en este test")
+		}
+		iniciarNavB24(t, m, esc.nav, esc.vc1)
+		if empujado {
+			empujarNavB24(t, m, esc.nav, esc.vc2) // top a pantalla completa
+		}
+		if sacado {
+			sacarNavB24(t, m, esc.nav)
+		}
+		return m
+	}
+	toqueLegacy := func(t *testing.T, empujado, sacado bool) uint32 {
+		t.Helper()
+		m := escenario(t, empujado, sacado)
+		tocarB15(t, m, 220, 320)
+		return m.Registros.R[15]
+	}
+
+	// Sin push: el top parcial no cubre el punto y el legacy despacha
+	// (fail-open de B4 fuera de cobertura, como en B23-condiciones).
+	if pc := toqueLegacy(t, false, false); pc != 0x7020 {
+		t.Fatalf("legacy sin push: PC=0x%X, esperado 0x7020", pc)
+	}
+	// Con VC2 de top cubriendo el punto: bloqueado, llega a la vista.
+	if pc := toqueLegacy(t, true, false); pc != 0x7100 {
+		t.Fatalf("legacy bajo el top: PC=0x%X, esperado la vista 0x7100 (bloqueado)", pc)
+	}
+	// Tras pop del top: el revelado parcial no cubre y despacha.
+	if pc := toqueLegacy(t, true, true); pc != 0x7020 {
+		t.Fatalf("legacy tras pop: PC=0x%X, esperado 0x7020", pc)
+	}
+	t.Logf("nav-legacy: bloqueado=0x7100 restaurado=0x7020")
+}

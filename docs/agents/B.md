@@ -4094,6 +4094,66 @@
     ok  	nucleo/loader	0.203s
     ```
 
+- Entrega B57 (2026-12-11, misma rama, sin push; commits `c435fff`
+  escena 14 generador+JSON, `f550722` test —este handoff va en el
+  siguiente). Escena web ejecutable con `UISearchBar`
+  `web/demos/uikit14.json` (bundle `demo.nucleo.uikit14`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit14.json`, 1552 B, sha256 nuevo
+  `b8986384…8375a139`), generada por `cmd/genbin/uikit14.go`
+  reutilizando el mini-ensamblador y los campos `clases`/`metodos`
+  (escenas 1–13 y demás fixtures de genbin byte a byte intactos:
+  mismos sha256 tras regenerar — en la misma corrida, `git status`
+  limpio tras regenerar dos veces). Mapa: el ARM de la demo crea
+  por `_objc_msgSend` (svc #7) la ventana clave visible y una
+  `UISearchBar` con frame (20,20,280,36); crea un objeto delegate
+  (clase propia `DelegadoBusqueda` de la demo) y lo registra con
+  `setDelegate:` ANTES de fijar texto; fija el placeholder
+  («Buscar») con `setPlaceholder:` y el texto inicial («Hola»)
+  con `setText:` — todo desde la propia demo, selectores y
+  semántica exactos de B56 (delegate solo por edición efectiva,
+  nunca por `setText:` programático: la escena carga sin marcas).
+  El IMP de `searchBar:textDidChange:` es ARM real (clase del
+  delegate en `metodos`): lee el getter `text` vía svc #7 DURANTE
+  el callback y deja marca «BUSCADO» vía `_NSLog` (svc #6, como en
+  B43/B44/B46/B48/B50). Layout fijo del IMP (mov r0,r2 +
+  movw/movt r1 + svc #7 = 4 instrucciones): al retornar el getter
+  el PC es IMP+0x10, con r0 = NSString del texto vigente — el test
+  avanza instrucción a instrucción hasta ese PC y resuelve el
+  NSString EN ese instante, dentro del IMP (mismo método que
+  B42-condiciones/B44/B46/B48; la constante NSString de la demo se
+  resuelve con el lector del HLE, `hleTextoNSString`). Test por la
+  vía real (`TestDemoUIKit14B57`: loader JSON → `Ejecutar`, sin
+  montar HLE a mano): el modelo muestra placeholder y texto
+  fijados por la demo (getters tras cargar, sin marcas al cargar);
+  una edición `insertText:` despacha `searchBar:textDidChange:`
+  UNA vez con el texto vigente («Hola!») leído dentro del IMP; un
+  `setText:` programático posterior NO dispara el delegate
+  (control negativo con IMP vivo: ni PC ni marca nueva).
+  Determinismo: dos regeneraciones seguidas dejan el árbol limpio
+  y el mismo sha256. Servida en el 8773 (sigue vivo): `curl
+  …/demos/uikit14.json` → `200 1552`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit14B57 -v ./maquina/
+    === RUN   TestDemoUIKit14B57
+        uikit14_demo_b57_test.go:51: uikit14-vista: clase="UISearchBar" rect=[20 20 280 36] texto="Hola" placeholder="Buscar"
+        uikit14_demo_b57_test.go:91: uikit14-modelo: placeholder/texto de la demo y delegate vivo sin disparar al cargar
+        uikit14_demo_b57_test.go:120: uikit14-edicion: insertText: dispara una vez; «Hola!» leído dentro del IMP
+        uikit14_demo_b57_test.go:135: uikit14-settext: programático posterior sin dispatch (control negativo)
+    --- PASS: TestDemoUIKit14B57 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.004s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit14.json
+    200 1552
+    $ sha256sum web/demos/uikit14.json
+    b898638460a338f70d4bf25c6987de117f4908f9d2fc9245bb5f78ad8375a139  web/demos/uikit14.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	6.094s
+    ok  	nucleo/loader	0.020s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -268,6 +268,29 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			}
 			continue
 		}
+		if v.Clase == "UITabBar" {
+			// Items (B20): el seleccionado lleva su color derivado
+			// UITabBarItem (declarado, no de UIKit) como fondo del
+			// hueco; título centrado por hueco y badge arriba a la
+			// derecha si lo hay. Sin items: sólo el fondo de la barra.
+			for _, it := range v.TabItems {
+				if it.Seleccionado {
+					rellenarRect2D(destino, ancho, alto,
+						[4]float32{(it.Rect[0] + dxPt) * float32(esc), (it.Rect[1] + dyPt) * float32(esc),
+							it.Rect[2] * float32(esc), it.Rect[3] * float32(esc)},
+						ColorVista2D("UITabBarItem", it.Objeto), clipPx)
+				}
+				rectHueco := [4]float32{it.Rect[0] + dxPt, it.Rect[1] + dyPt, it.Rect[2], it.Rect[3]}
+				if it.Titulo != "" {
+					pintarTexto2D(destino, ancho, alto, rectHueco, it.Titulo, true, esc, clipPx, 1)
+				}
+				if it.Badge != "" {
+					badge := [4]float32{rectHueco[0] + rectHueco[2] - 24, rectHueco[1] + 1, 22, 12}
+					pintarTexto2D(destino, ancho, alto, badge, it.Badge, true, esc, clipPx, 1)
+				}
+			}
+			continue
+		}
 		if v.Clase == "UITextField" {
 			// Campo de texto (B12): una línea siempre. Con texto real
 			// seguro se pintan puntos; vacío se pinta el placeholder

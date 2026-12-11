@@ -114,6 +114,11 @@ type EstadoHLE struct {
 	// ItemsNav (B19): UINavigationItem por objeto (título y botones
 	// laterales como botones UIButton del sistema existente).
 	ItemsNav map[uint32]*ItemNav
+	// ItemsTab (B20): UITabBarItem por objeto.
+	ItemsTab map[uint32]*ItemTab
+	// Arrays (B20): NSArray modelado como lista de objetos (sólo lo
+	// que setItems: necesita leer).
+	Arrays map[uint32][]uint32
 	// Sandbox virtual por app (B2): raíz que pone el HOST (nunca la app) y
 	// bundle id de la app cargada. Vacío = sólo memoria (build web).
 	// Layout y reglas de aislamiento en maquina/sandbox.go.
@@ -251,6 +256,34 @@ func (e *EstadoHLE) obtenerItemNav(objeto uint32) *ItemNav {
 	return it
 }
 
+// ItemTab es un UITabBarItem modelado (B20): título, badge e imagen
+// (sólo registrada; el pintado de la barra no dibuja imagen de item).
+type ItemTab struct {
+	Titulo       string
+	TituloPtr    uint32
+	Badge        string
+	BadgePtr     uint32
+	ImagenObj    uint32
+	Tag          int32
+	Seleccionado bool
+}
+
+// obtenerItemTab devuelve (creándolo si falta) el item de un objeto.
+func (e *EstadoHLE) obtenerItemTab(objeto uint32) *ItemTab {
+	if e.ItemsTab == nil {
+		e.ItemsTab = make(map[uint32]*ItemTab)
+	}
+	if it, ok := e.ItemsTab[objeto]; ok {
+		return it
+	}
+	it := &ItemTab{}
+	e.ItemsTab[objeto] = it
+	if _, ok := e.Instancias[objeto]; !ok {
+		e.Instancias[objeto] = "UITabBarItem"
+	}
+	return it
+}
+
 // BotonUI es una instancia sintética de UIButton: el HLE le da identidad
 // propia, rectángulo, visibilidad, etiqueta de título y target/action para
 // poder despachar el toque como UIControl (antes los 7 botones del menú eran
@@ -303,6 +336,11 @@ type VistaUI struct {
 	// UINavigationBar (B19): objeto UINavigationItem asociado (0 = aún
 	// no creado; se crea perezoso en el getter navigationItem).
 	NavItemObj uint32 `json:"-"`
+	// UITabBar (B20): objetos item en orden, seleccionado y delegate.
+	TabItems        []uint32 `json:"tab_items,omitempty"`
+	TabSeleccionado uint32   `json:"-"`
+	TabArrayObj     uint32   `json:"-"`
+	TabDelegado     uint32   `json:"-"`
 	// UIImageView (B18): imagen decodificada asignada con setImage:
 	// (nil = sin imagen: fondo de vista como hasta ahora) y puntero al
 	// objeto UIImage pasado.
@@ -352,6 +390,15 @@ func (v *VistaUI) NumeroLineasEfectivo() int {
 		return 1
 	}
 	return v.NumeroLineas
+}
+
+func containsUint32(lista []uint32, valor uint32) bool {
+	for _, v := range lista {
+		if v == valor {
+			return true
+		}
+	}
+	return false
 }
 
 // quitarDeSubvistas devuelve la lista sin las apariciones de objeto
@@ -420,6 +467,8 @@ func nuevoEstadoHLE() EstadoHLE {
 		Imagenes:        make(map[uint32]*Imagen2D),
 		DatosND:         make(map[uint32][]byte),
 		ItemsNav:        make(map[uint32]*ItemNav),
+		ItemsTab:        make(map[uint32]*ItemTab),
+		Arrays:          make(map[uint32][]uint32),
 		Botones:         make(map[uint32]*BotonUI),
 		Vistas:          make(map[uint32]*VistaUI),
 		Tags:            make(map[uint32]uint32),

@@ -979,10 +979,17 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 			m.Registros.R[0] = receptor
 		case "setTitle:":
-			// UINavigationItem (B19): título del item; se registra al
-			// primer setter si es de clase UINavigationItem aunque aún
-			// no cuelgue de ninguna barra (defecto 1 del crítico).
+			// UINavigationItem (B19) / UITabBarItem (B20): título del
+			// item; se registra al primer setter si es de esa clase
+			// aunque aún no cuelgue de ninguna barra (defecto 1 B19).
 			if item, ok := m.itemNavDeReceptor(receptor, clase); ok {
+				item.TituloPtr = m.Registros.R[2]
+				if texto, ok := m.hleTextoNSString(m.Registros.R[2]); ok {
+					item.Titulo = texto
+				} else {
+					item.Titulo = m.leerCadena(m.Registros.R[2])
+				}
+			} else if item, ok := m.itemTabDeReceptor(receptor, clase); ok {
 				item.TituloPtr = m.Registros.R[2]
 				if texto, ok := m.hleTextoNSString(m.Registros.R[2]); ok {
 					item.Titulo = texto
@@ -994,9 +1001,113 @@ func (m *Maquina) Llamar(simbolo string) error {
 		case "title":
 			if item, ok := m.HLE.ItemsNav[receptor]; ok {
 				m.Registros.R[0] = item.TituloPtr
+			} else if item, ok := m.HLE.ItemsTab[receptor]; ok {
+				m.Registros.R[0] = item.TituloPtr
 			} else {
 				m.Registros.R[0] = 0
 			}
+		case "arrayWithObjects:":
+			// NSArray mínimo (B20): varargs terminados en nil
+			// (r2, r3 y pila), guardados como lista de objetos.
+			objetos := []uint32{m.Registros.R[2], m.Registros.R[3]}
+			for k := uint32(0); k < 62; k++ {
+				p := m.Memoria.Leer32(m.Registros.R[13] + 4*k)
+				if p == 0 {
+					break
+				}
+				objetos = append(objetos, p)
+			}
+			if m.HLE.Arrays == nil {
+				m.HLE.Arrays = make(map[uint32][]uint32)
+			}
+			objeto := m.HLE.SiguienteObj
+			m.HLE.SiguienteObj += 0x10
+			m.HLE.Arrays[objeto] = objetos
+			m.HLE.Instancias[objeto] = "NSArray"
+			m.Registros.R[0] = objeto
+		case "initWithTitle:image:tag:":
+			// UITabBarItem (B20): título r2, imagen r3 (registrada, no
+			// pintada en la barra), tag en [sp].
+			if item, ok := m.itemTabDeReceptor(receptor, clase); ok {
+				item.TituloPtr = m.Registros.R[2]
+				if texto, ok := m.hleTextoNSString(m.Registros.R[2]); ok {
+					item.Titulo = texto
+				} else {
+					item.Titulo = m.leerCadena(m.Registros.R[2])
+				}
+				item.ImagenObj = m.Registros.R[3]
+				item.Tag = int32(m.Memoria.Leer32(m.Registros.R[13]))
+			}
+			m.Registros.R[0] = receptor
+		case "setBadgeValue:":
+			if item, ok := m.itemTabDeReceptor(receptor, clase); ok {
+				item.BadgePtr = m.Registros.R[2]
+				item.Badge = ""
+				if m.Registros.R[2] != 0 {
+					if texto, ok := m.hleTextoNSString(m.Registros.R[2]); ok {
+						item.Badge = texto
+					} else {
+						item.Badge = m.leerCadena(m.Registros.R[2])
+					}
+				}
+			}
+			m.Registros.R[0] = receptor
+		case "badgeValue":
+			if item, ok := m.HLE.ItemsTab[receptor]; ok {
+				m.Registros.R[0] = item.BadgePtr
+			} else {
+				m.Registros.R[0] = 0
+			}
+		case "setItems:":
+			// UITabBar (B20): lista desde el NSArray registrado;
+			// selección exclusiva conservada si sigue en la lista.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			arrObj := m.Registros.R[2]
+			vista.TabArrayObj = arrObj
+			vista.TabItems = nil
+			if arrObj != 0 {
+				if lista, ok := m.HLE.Arrays[arrObj]; ok {
+					vista.TabItems = append(vista.TabItems, lista...)
+					for _, obj := range lista {
+						m.HLE.obtenerItemTab(obj)
+					}
+				} else {
+					m.Diag.Evento("hle", fmt.Sprintf("UITabBar setItems: NSArray desconocido 0x%X", arrObj))
+				}
+			}
+			m.sincronizarSeleccionTab(vista)
+			m.Registros.R[0] = receptor
+		case "items":
+			if vista, ok := m.HLE.Vistas[receptor]; ok {
+				m.Registros.R[0] = vista.TabArrayObj
+			} else {
+				m.Registros.R[0] = 0
+			}
+		case "setSelectedItem:":
+			vista := m.HLE.obtenerVista(receptor, clase)
+			m.seleccionarTabItem(vista, m.Registros.R[2])
+			m.Registros.R[0] = receptor
+		case "selectedItem":
+			if vista, ok := m.HLE.Vistas[receptor]; ok {
+				m.Registros.R[0] = vista.TabSeleccionado
+			} else {
+				m.Registros.R[0] = 0
+			}
+		case "isSelected":
+			seleccionado := false
+			if item, ok := m.HLE.ItemsTab[receptor]; ok {
+				seleccionado = item.Seleccionado
+			}
+			if seleccionado {
+				m.Registros.R[0] = 1
+			} else {
+				m.Registros.R[0] = 0
+			}
+		case "setDelegate:":
+			if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Clase == "UITabBar" {
+				vista.TabDelegado = m.Registros.R[2]
+			}
+			m.Registros.R[0] = receptor
 		case "setLeftBarButtonItem:", "setRightBarButtonItem:":
 			// Laterales (B19): botones UIButton del sistema existente.
 			// Al asignarlos ocupan su hueco (anchoSlotNav) en el rect de
@@ -2639,7 +2750,11 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	if selector == "touchesEnded:withEvent:" && m.despacharBotonUIKit(x, y, "envio") {
 		return nil
 	}
-	// UISwitch (B15): tras los botones (un botón encima gana el toque).
+	// UITabBar (B20) y UISwitch (B15): tras los botones (un botón encima
+	// gana el toque); la barra antes que el switch.
+	if selector == "touchesEnded:withEvent:" && m.despacharTabBarUIKit(x, y, "envio") {
+		return nil
+	}
 	if selector == "touchesEnded:withEvent:" && m.despacharSwitchUIKit(x, y, "envio") {
 		return nil
 	}
@@ -2771,6 +2886,53 @@ func (m *Maquina) itemNavDeReceptor(receptor uint32, clase string) (*ItemNav, bo
 	return nil, false
 }
 
+// itemTabDeReceptor devuelve el UITabBarItem del receptor, registrándolo
+// si es de clase UITabBarItem aún sin registrar (espejo de B19-defecto 1).
+func (m *Maquina) itemTabDeReceptor(receptor uint32, clase string) (*ItemTab, bool) {
+	if it, ok := m.HLE.ItemsTab[receptor]; ok {
+		return it, true
+	}
+	if clase == "UITabBarItem" {
+		return m.HLE.obtenerItemTab(receptor), true
+	}
+	return nil, false
+}
+
+// seleccionarTabItem fija la selección exclusiva de una barra (B20):
+// sólo el item dado queda seleccionado; si no está en su lista (o es
+// nil) no queda ninguno. Devuelve si el item quedó seleccionado.
+func (m *Maquina) seleccionarTabItem(barra *VistaUI, itemObj uint32) bool {
+	encontrado := false
+	for _, obj := range barra.TabItems {
+		it := m.HLE.obtenerItemTab(obj)
+		it.Seleccionado = obj == itemObj && itemObj != 0
+		if it.Seleccionado {
+			encontrado = true
+		}
+	}
+	if encontrado {
+		barra.TabSeleccionado = itemObj
+	} else {
+		barra.TabSeleccionado = 0
+	}
+	return encontrado
+}
+
+// sincronizarSeleccionTab conserva la selección si el item sigue en la
+// lista tras setItems:; si no, queda el primero (o ninguno si vacía).
+func (m *Maquina) sincronizarSeleccionTab(barra *VistaUI) {
+	if barra.TabSeleccionado == 0 || !containsUint32(barra.TabItems, barra.TabSeleccionado) {
+		if len(barra.TabItems) > 0 {
+			barra.TabSeleccionado = barra.TabItems[0]
+		} else {
+			barra.TabSeleccionado = 0
+		}
+	}
+	for _, obj := range barra.TabItems {
+		m.HLE.obtenerItemTab(obj).Seleccionado = obj == barra.TabSeleccionado
+	}
+}
+
 // barraDeItem busca la barra cuyo navigationItem es itemObj (nil si ninguna).
 func (m *Maquina) barraDeItem(itemObj uint32) *VistaUI {
 	for _, bv := range m.HLE.Vistas {
@@ -2892,6 +3054,73 @@ func (m *Maquina) despacharBotonUIKit(x, y float32, desde string) bool {
 	return false
 }
 
+// despacharTabBarUIKit (B20): un toque terminado dentro del hueco
+// efectivo de un item lo selecciona en exclusiva (y despacha
+// tabBar:didSelectItem: al delegate si está modelado, estilo
+// UIControl). Se llama DESPUÉS de despacharBotonUIKit y antes que el
+// switch en ambos caminos (precedencia declarada Boton>TabBar>Switch).
+// Reutiliza transformadaScrollHit/botonAlcanzable: mismo hit-test
+// (scroll/oculto/ventana) que botones y switches.
+func (m *Maquina) despacharTabBarUIKit(x, y float32, desde string) bool {
+	if !m.HLE.UIActiva {
+		return false
+	}
+	objetos := make([]uint32, 0)
+	for obj, v := range m.HLE.Vistas {
+		if v.Clase == "UITabBar" && len(v.TabItems) > 0 {
+			objetos = append(objetos, obj)
+		}
+	}
+	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
+	for _, barraObj := range objetos {
+		barra := m.HLE.Vistas[barraObj]
+		dx, dy, viewports := m.transformadaScrollHit(barraObj)
+		effX, effY := barra.Rect[0]+dx, barra.Rect[1]+dy
+		if x < effX || x > effX+barra.Rect[2] || y < effY || y > effY+barra.Rect[3] {
+			continue
+		}
+		fueraDeViewport := false
+		for _, vp := range viewports {
+			if x < vp[0] || x > vp[0]+vp[2] || y < vp[1] || y > vp[1]+vp[3] {
+				fueraDeViewport = true
+				break
+			}
+		}
+		if fueraDeViewport {
+			continue
+		}
+		anchoHueco := barra.Rect[2] / float32(len(barra.TabItems))
+		if anchoHueco <= 0 {
+			continue
+		}
+		indice := int((x - effX) / anchoHueco)
+		if indice < 0 || indice >= len(barra.TabItems) {
+			continue
+		}
+		if !m.botonAlcanzable(barraObj, x, y) {
+			continue
+		}
+		itemObj := barra.TabItems[indice]
+		seleccionado := m.seleccionarTabItem(barra, itemObj)
+		if !seleccionado {
+			continue
+		}
+		despachada := false
+		if barra.TabDelegado != 0 {
+			clase := m.HLE.Instancias[barra.TabDelegado]
+			if imp := m.HLE.Metodos[clase]["tabBar:didSelectItem:"]; imp != 0 {
+				if m.iniciarEvento4(imp, barra.TabDelegado, m.direccionCadena("tabBar:didSelectItem:"), barraObj, itemObj, false) {
+					m.HLE.EventosBucle++
+					despachada = true
+				}
+			}
+		}
+		m.Diag.Evento("hle", fmt.Sprintf("UITabBar 0x%X -> item 0x%X seleccionado (delegateDespachado=%v)", barraObj, itemObj, despachada))
+		return true
+	}
+	return false
+}
+
 // despacharSwitchUIKit (B15): un toque terminado dentro del rect
 // efectivo de un UISwitch lo alterna (on<->off) y consume el evento.
 // Se llama DESPUÉS de despacharBotonUIKit en ambos caminos: un botón
@@ -2974,6 +3203,9 @@ func (m *Maquina) despacharToquesUIKit() bool {
 		x, y = m.colaToqueX, m.colaToqueY
 	}
 	if m.despacharBotonUIKit(x, y, "idle") {
+		return true
+	}
+	if m.despacharTabBarUIKit(x, y, "idle") {
 		return true
 	}
 	if m.despacharSwitchUIKit(x, y, "idle") {

@@ -60,6 +60,9 @@ type VistaPlana struct {
 	TituloItem string
 	// Imagen de UIImageView (B18): nil = sin imagen (fondo de vista).
 	Imagen *Imagen2D
+	// TabItems de UITabBar (B20): huecos ya calculados desde el Rect
+	// de la barra (reparto igualitario), en el orden de items.
+	TabItems []TabItemPlana
 	// Titulo es el título de un UIButton (`setTitle:forState:` ya
 	// resuelto; "" si nunca se fijó). Sólo presente si EsBoton.
 	Titulo string
@@ -75,6 +78,15 @@ type VistaPlana struct {
 	Subvistas []uint32
 	// Nivel es la profundidad en la jerarquía modelada (0 = raíz).
 	Nivel int
+}
+
+// TabItemPlana es un hueco de UITabBar ya calculado (B20).
+type TabItemPlana struct {
+	Objeto       uint32
+	Rect         [4]float32 // hueco en puntos de la barra (origen absoluto)
+	Titulo       string
+	Badge        string
+	Seleccionado bool
 }
 
 // JerarquiaVistas es la instantánea completa para el presentador.
@@ -120,6 +132,17 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 			if v.Clase == "UINavigationBar" && v.NavItemObj != 0 {
 				if it, ok := e.ItemsNav[v.NavItemObj]; ok {
 					vp.TituloItem = it.Titulo
+				}
+			}
+			if v.Clase == "UITabBar" && len(v.TabItems) > 0 {
+				anchoHueco := v.Rect[2] / float32(len(v.TabItems))
+				for i, itemObj := range v.TabItems {
+					tp := TabItemPlana{Objeto: itemObj,
+						Rect: [4]float32{v.Rect[0] + anchoHueco*float32(i), v.Rect[1], anchoHueco, v.Rect[3]}}
+					if it, ok := e.ItemsTab[itemObj]; ok {
+						tp.Titulo, tp.Badge, tp.Seleccionado = it.Titulo, it.Badge, it.Seleccionado
+					}
+					vp.TabItems = append(vp.TabItems, tp)
 				}
 			}
 			vp.Padre = v.Padre

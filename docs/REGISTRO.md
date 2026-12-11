@@ -19373,3 +19373,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `sha256sum web/demos/uikit11.json`.
 - Salida: cherry-pick limpio; tests `ok`; sha coincidente; `200 1068`.
 - Estado: HECHO. Siguiente vía: A44-crítica/B53/V16 en curso.
+
+### 2026-12-11 06:48 — A44 integrada (fan-in de culpables top); A45 asignada
+- Objetivo: integrar A44 (fan-in y sensibilidad por bloque concreto de los dos culpables dominantes) tras crítica APROBAR.
+- Hecho: cherry-pick `f517ad8`..`9db0c52` → `main` (`b06b7f0`..`42781c1`); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por re-corrida y conteo de intersección del crítico): los mismos 41 bloques contaminados alcanzan a thumb:0x627BA y a thumb:0x62792 (conjuntos idénticos por intersección por bloque, no por conteos coincidentes), con 1796219 pasos (28,0 % de los contaminados; 5,3 % de los 775); excluir solo uno, el otro o ambos PC concretos libera 0 contaminados y 0 pasos (cada uno de los 41 alcanza también a otros culpables del clúster). Gate `./recompilador ./cpu` verde en destino. Creada A45 (sensibilidad por conjuntos concretos de A43) asignada a A.
+- Comando: `git cherry-pick f517ad8 e0a92ba 9db0c52`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A45/B53/V16-crítica en curso.

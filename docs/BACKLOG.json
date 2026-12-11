@@ -1817,7 +1817,7 @@
       "prioridad": 4,
       "dependencias": ["A43-CULPABLES-TOP"],
       "criterios_aceptacion": ["conteos literales por culpable (contaminados que lo alcanzan, pasos liberados al excluirlo solo y a ambos) verificables contra A40-A43 en la misma corrida, deterministas ×2 salvo TIEMPO", "lectura acotada a esta traza/modelo: concentración de culpa declarada sin afirmar que «arreglando X» la ruta sea viable (D5 posterior fuera de alcance)", "equivalencia A36 intacta en la misma corrida; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "4a33d3a",
@@ -1888,6 +1888,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B52 integrada en main (demo uikit11 verificada por loader+Ejecutar, sha 1ae06167…9c4ced5 reverificado en destino, ruta 200 1068 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V15 probado diez veces; el crítico B52 dejó el registro como condición de seguimiento no bloqueante",
       "proxima_accion": "Entrada UIKit 11 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "A45-SENSIBILIDAD-CONJUNTOS",
+      "objetivo": "Sensibilidad por conjuntos concretos de culpables sobre los 775 contaminados de A40: liberados y pasos liberados al excluir los 10 culpables de 0x62A18 (A43) en bloque, separadamente los 2 de 0x64228 y el único de 0x62174, sin vender ninguno como palanca de viabilidad",
+      "prioridad": 4,
+      "dependencias": ["A44-CULPABLES-FANIN"],
+      "criterios_aceptacion": ["por cada conjunto: liberados y pasos liberados recalculados (no restando filas) con su criterio de inclusión declarado, deterministas ×2 salvo TIEMPO", "lectura acotada a esta traza/modelo: qué conjunto concreto concentraría el desbloqueo medido, sin afirmar que «arreglando X» la ruta sea viable (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A44 intactos en la misma corrida; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "4a33d3a",
+      "evidencia": "A44: excluir solo 0x627BA, solo 0x62792 o ambos libera 0 contaminados (co-alcance con el clúster); A43 listó los culpables concretos por top (10 para 0x62A18, 2 para 0x64228, 1 para 0x62174) sin medir su exclusión conjunta",
+      "proxima_accion": "Recalcular liberados excluyendo los conjuntos concretos de A43 por top"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

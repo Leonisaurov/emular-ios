@@ -41,6 +41,10 @@ type demoJSON struct {
 	// código de la demo pueda alocar clases UIKit por _objc_msgSend
 	// (svc #7) sin trampolinas dyld. Ausente en las demos previas.
 	Clases map[string]string `json:"clases"`
+	// Metodos (B37, opcional): clase -> selector -> dirección hex del
+	// IMP que el Resolver copia a HLE.Metodos (mismo destino que los
+	// ObjCMetodos de un Mach-O), para demos con delegates reales.
+	Metodos map[string]map[string]string `json:"metodos"`
 }
 
 type segmentoJSON struct {
@@ -254,11 +258,28 @@ func (c *Cargador) Cargar(datos []byte) (*Imagen, error) {
 		}
 	}
 
+	var metodosObjC map[string]map[string]uint32
+	if len(doc.Metodos) > 0 {
+		metodosObjC = make(map[string]map[string]uint32, len(doc.Metodos))
+		for clase, sels := range doc.Metodos {
+			tabla := make(map[string]uint32, len(sels))
+			for selector, textoDir := range sels {
+				dir, err := parsearDireccion(textoDir, fmt.Sprintf("metodos[%q][%q]", clase, selector))
+				if err != nil {
+					return nil, err
+				}
+				tabla[selector] = dir
+			}
+			metodosObjC[clase] = tabla
+		}
+	}
+
 	return &Imagen{
-		Entrada:    entrada,
-		Modo:       modo,
-		Segmentos:  segmentos,
-		Simbolos:   simbolos,
-		ObjCClases: clasesObjC,
+		Entrada:     entrada,
+		Modo:        modo,
+		Segmentos:   segmentos,
+		Simbolos:    simbolos,
+		ObjCClases:  clasesObjC,
+		ObjCMetodos: metodosObjC,
 	}, nil
 }

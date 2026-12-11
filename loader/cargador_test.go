@@ -16,9 +16,12 @@ const demoValida = `{"id":"com.nucleo.demo","bundle":"Demo.app","version":"1.0",
 // TestDemoJSONClasesB34: el campo opcional «clases» (B34) puebla
 // ObjCClases dirección→nombre; sin el campo queda nil (retrocompatible).
 func TestDemoJSONClasesB34(t *testing.T) {
-	img := cargarTexto(t, `{"id":"com.nucleo.demo","bundle":"Demo.app","version":"1.0","entry":"0x8000","segments":[{"addr":"0x8000","data":"0102"}],"simbolos":{"s":"0x8000"},"clases":{"0x5000":"UIButton","0x5004":"UISlider"}}`)
+	img := cargarTexto(t, `{"id":"com.nucleo.demo","bundle":"Demo.app","version":"1.0","entry":"0x8000","segments":[{"addr":"0x8000","data":"0102"}],"simbolos":{"s":"0x8000"},"clases":{"0x5000":"UIButton","0x5004":"UISlider"},"metodos":{"DelegadoAlerta":{"cancelar:":"0x7600","aceptar:":"0x7610"}}}`)
 	if img.ObjCClases[0x5000] != "UIButton" || img.ObjCClases[0x5004] != "UISlider" {
 		t.Fatalf("ObjCClases = %+v", img.ObjCClases)
+	}
+	if img.ObjCMetodos["DelegadoAlerta"]["cancelar:"] != 0x7600 || img.ObjCMetodos["DelegadoAlerta"]["aceptar:"] != 0x7610 {
+		t.Fatalf("ObjCMetodos = %+v", img.ObjCMetodos)
 	}
 	sinClases := cargarTexto(t, demoValida)
 	if sinClases.ObjCClases != nil {

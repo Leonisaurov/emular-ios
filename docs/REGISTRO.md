@@ -19173,3 +19173,13 @@
 - Comando: `git cherry-pick ffab3e0 251b8ec`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit3-click-probe.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 328 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A38/B40 en curso; el frente V queda libre para registrar uikit4 cuando B39 cierre su registro (tarea V8 al asignarla).
+
+### 2026-12-11 05:52 — B40 integrada (quinta escena UIKit); B41 asignada; recuperación del backlog B40/B41
+- Objetivo: integrar B40 (demo uikit5 texto seguro/textview/switch) y recuperar en main los bloques B40/B41 del backlog.
+- Hecho: B40 por cherry-pick `ea9a08b`..`89585b9` → `main` (`9c0d255`..`a1b5838` en la línea integrada; gate + `TestDemoUIKit5B40 -v` con volcado + sha256 `5086cd59…2239` + ruta `200 1891` reverificados en destino): escena con UITextField «Secreto» secure (modelo intacto, pintado enmascarado), UITextView dos líneas y UISwitch encendido por `setOn:animated:`, sin tocar producción. Incidencia de proceso detectada y corregida: los flips de backlog de B39/B40 se habían escrito por error en el worktree visual (el `M BACKLOG.json` que el crítico V7 ya había señalado), así que el bloque B40 no existía en main; recuperado ahora en main (flips B39/B40 a INTEGRADA + bloques B40/B41 insertados y verificados por JSON). Creada B41 (sexta escena: tab bar con badge) asignada a B.
+- Comando: `git cherry-pick ea9a08b 0bdce68 89585b9`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -run 'DemoUIKit5' -v ./maquina/`;
+  `sha256sum web/demos/uikit5.json`; `curl -s http://127.0.0.1:8766/demos/uikit5.json`.
+- Salida: cherry-pick limpio; tests `ok`; volcado exacto; sha coincidente; `200 1891`.
+- Estado: HECHO. Siguiente vía: A38-crítica/B41/V8 en curso.

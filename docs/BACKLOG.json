@@ -1934,7 +1934,7 @@
       "prioridad": 4,
       "dependencias": ["B54-DEMO-INDICATOR", "V16-REGISTRO-UIKIT11"],
       "criterios_aceptacion": ["entrada uikit12 («UIKit 12») con estado verificada solo a la evidencia Go (indicator arrancado por la demo con isAnimating=true, fase estable sin pasos y cambiante tras +10 de TestDemoUIKit12B54) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "home 26/dock 4/total 32 con conteos citados (definiciones distinguidas de V16); entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "9f73fa2",

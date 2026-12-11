@@ -1245,7 +1245,7 @@
       "prioridad": 4,
       "dependencias": ["A32-SINOP-DECODIFICADOS"],
       "criterios_aceptacion": ["distribución literal de destinos BLX-reg (conteo total 3516 mapeados + decodificados si los hubiera, top destinos con conteo, destinos distintos) determinista ×2", "lectura honesta: qué fracción de los BLX-reg de clase A va a destinos repetidos/identificables frente a dispersos, sin implementar guarda por trayecto ni afirmar velocidad", "snapshots A26/A27, predicado y guarda A17 intactos"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "da19a0a",
@@ -1277,6 +1277,19 @@
       "commit_base": "6dd20dd",
       "evidencia": "Directiva del usuario 2026-12-11: poder observar/probar los avances desde la web; hoy los iconos son HTML manual en index.html:111-227 duplicado home/dock y demos.js no lleva categoría/estado",
       "proxima_accion": "Manifest con categoría/estado + launcher generado + panel Desarrollo con estado real"
+    },
+    {
+      "id": "A34-BLX-DEST-NATURALEZA",
+      "objetivo": "Caracterizar los destinos BLX-reg frecuentes de A33 (thumb 0x60DC0: 2208 ejecuciones y thumb 0x3D034: 1156) en la misma traza de 10M: instrucción decodificada en el destino, si es inicio de bloque del mapa de compilables, y distancia en pasos hasta el siguiente SVC tras llegar; solo instrumento de perfil, sin tocar la guarda de conexión",
+      "prioridad": 4,
+      "dependencias": ["A33-BLX-DESTINOS"],
+      "criterios_aceptacion": ["tabla literal por destino frecuente (instrucción en destino, en-mapa sí/no, distancia mediana/mínima al siguiente SVC) determinista ×2", "lectura honesta: si los destinos dominantes son stubs con SVC inmediato o bloques mapeados, y qué implicaría eso para una hipotética guarda por destino — sin implementarla ni afirmar velocidad/equivalencia", "snapshots A26/A27, predicado y guarda A17 intactos"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "da19a0a",
+      "evidencia": "A33: 3516 BLX-reg a 17 destinos; top-2 (0x60DC0, 0x3D034) concentran el 95,7 %; naturaleza de los destinos no medida",
+      "proxima_accion": "Medir instrucción-en-destino y distancia al siguiente SVC por destino frecuente"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

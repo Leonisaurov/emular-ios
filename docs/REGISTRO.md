@@ -19038,3 +19038,11 @@
 - Comando: `git worktree` vía `worktree_create(visual-launcher)`; `git checkout -b agent/visual-launcher` en el worktree.
 - Salida: worktree en `6dd20dd`, rama `agent/visual-launcher`; sesión V movida a ese directorio.
 - Estado: HECHO (directiva incorporada y asignada; no detiene ningún frente). Siguiente vía: V1 en curso; A33-fix, B32-crítica y D17 en curso en paralelo.
+
+### 2026-12-11 04:40 — A33 integrada (destinos BLX-reg); A34 asignada
+- Objetivo: integrar A33 (destinos ejecutados de los BLX-reg) tras corregir la máscara ARM del prefiltro y declarar los alcances.
+- Hecho: cherry-pick `5a4c6ac`..`e80010e` → `main` (`dcf4713`..`22af99e`); diff de la cadena = solo `recompilador/perfil/main.go`, `recompilador/DISENO-A1.md`, `docs/agents/A.md`. Resultado integrado: 3516 BLX-reg a 17 destinos en la traza (top-2 `thumb:0x60DC0`:2208 y `thumb:0x3D034`:1156 = 95,7 %), medidos en la propia traza sin segunda instancia; la máscara ARM del prefiltro (BX→BLX `0x012FFF30`) corregida con cifras idénticas tras re-correr, `inversosPrefiltro=0` reproducido por el crítico, y alcances (desajustes mapa→prefiltro; bits 2-0 Thumb fuera del prefiltro) + cláusula del tramo final abierto declarados en DISENO/handoff. Gate `./recompilador ./cpu` verde en destino. Creada A34 (naturaleza de los destinos frecuentes: instrucción en destino, en-mapa y distancia al siguiente SVC) asignada a A.
+- Comando: `git cherry-pick 5a4c6ac e13dc63 09b9627 93e9c8e 6dcde8f e80010e`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A34/B32-fix/D17/V1 en curso (D17 con el CDP en exclusiva).

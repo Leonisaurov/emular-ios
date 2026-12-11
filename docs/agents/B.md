@@ -3771,6 +3771,30 @@
     ok  	nucleo/loader	0.006s
     ```
 
+- Condición del crítico B51 (commit `d5e6f71`, solo test):
+  sobreafirmación de evidencia en el test de scroll — el rect
+  efectivo quedaba entero dentro del viewport y «recortado al
+  viewport» no estaba probado. Vía (a) ejecutada: el mismo test
+  ahora monta el cruce real del borde (frame (20,230,200,20) con
+  offset 0 ⇒ efectivo 230..250 sobre viewport 0..240) asertando
+  relleno en la última fila dentro (69,239), pista en el borde
+  lateral (70,239) y fondo de la ventana fuera (69,240), conservando
+  las aserciones de desplazamiento con offsetY=50. El clip
+  compartido sí recorta este control (verde a la primera, sin
+  divergencia de producción ni cambio de código); Logf y esta nota
+  quedan coherentes con lo ejecutado. Sin tocar producción, el
+  test focalizado basta (sin gate completo).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run TestProgress -v ./maquina/
+    === RUN   TestProgressScrollAncestroB51
+        progress_b51_test.go:217: progress-scroll: desplazado por offsetY=50 y recortado al cruzar el borde del viewport (239 sí, 240 no)
+    --- PASS: TestProgressScrollAncestroB51 (0.01s)
+    PASS
+    ok  	nucleo/maquina	0.109s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -17,14 +17,17 @@
 // pila LDM/STM/PUSH/POP sin PC en lista, dobles palabra LDRD/STRD, ramas
 // B/CBZ/CBNZ, BL directo y BLX inmediato con pila de retorno en globales
 // (profundidad 64) y BX LR como retorno/salida. Todo lo demás (BLX por
-// registro, SVC/fronteras, VFP, extender, tablas, coproc, PC en lista o
-// como destino, desplazamientos por registro) es error explícito del
-// emisor: nunca se emite algo incorrecto en silencio.
+// registro, SVC/fronteras, VFP, extender, tablas, coproc, PC como destino
+// en datos, desplazamientos por registro) es error explícito del emisor:
+// nunca se emite algo incorrecto en silencio. PC en lista sí se emite
+// (A20): el valor cargado se resuelve en ejecución a un id emitido o a la
+// frontera id=-2 si no existe.
 
 package recompilador
 
 import (
 	"fmt"
+	"sort"
 
 	"nucleo/cpu"
 )
@@ -79,39 +82,47 @@ func EmitirWASM(bloques map[ClaveBloque]*Bloque, entrada ClaveBloque) ([]byte, e
 		return nil, fmt.Errorf("emisor: bloques nil")
 	}
 	entrada.Dir &^= 1
-	// Alcanzables desde la entrada por sucesores estáticos, en orden BFS
-	// determinista (orden de Sucesores tal como los descubrió DescubrirBloques).
-	orden := []ClaveBloque{}
-	indice := map[ClaveBloque]int{entrada: 0}
-	cola := []ClaveBloque{entrada}
-	vistos := map[ClaveBloque]bool{entrada: true}
-	for len(cola) > 0 {
-		clave := cola[0]
-		cola = cola[1:]
-		blk, ok := bloques[clave]
-		if !ok || blk == nil {
-			return nil, fmt.Errorf("emisor: bloque sucesor %s no descubierto", clave)
-		}
-		idx := len(orden)
-		indice[clave] = idx
+	if _, ok := bloques[entrada]; !ok {
+		return nil, fmt.Errorf("emisor: entrada %s no descubierta", entrada)
+	}
+	// Se emite TODO el mapa recibido (el llamador aporta el conjunto, p.
+	// ej. fusionado por tramos como el perfil): los destinos dinámicos
+	// (PC en lista) no son alcanzables por sucesores estáticos. Orden
+	// determinista por (Dir, Thumb); la entrada se fija en run().
+	orden := make([]ClaveBloque, 0, len(bloques))
+	for clave := range bloques {
 		orden = append(orden, clave)
-		if len(orden) > maxBloquesEmisor {
-			return nil, fmt.Errorf("emisor: demasiados bloques alcanzables")
+	}
+	sort.Slice(orden, func(i, j int) bool {
+		if orden[i].Dir != orden[j].Dir {
+			return orden[i].Dir < orden[j].Dir
+		}
+		return !orden[i].Thumb && orden[j].Thumb
+	})
+	if len(orden) > maxBloquesEmisor {
+		return nil, fmt.Errorf("emisor: demasiados bloques")
+	}
+	indice := make(map[ClaveBloque]int, len(orden))
+	for i, clave := range orden {
+		indice[clave] = i
+	}
+	// Validación completa antes de emitir nada, incluidos los enlaces
+	// estáticos (destino/caída de cada bloque debe estar emitido).
+	for _, clave := range orden {
+		blk := bloques[clave]
+		if blk == nil {
+			return nil, fmt.Errorf("emisor: bloque %s nil", clave)
+		}
+		if err := validarEmision(blk); err != nil {
+			return nil, err
 		}
 		for _, suc := range blk.Sucesores {
-			if !vistos[suc] {
-				vistos[suc] = true
-				cola = append(cola, suc)
+			if _, ok := bloques[suc]; !ok {
+				return nil, fmt.Errorf("emisor: bloque sucesor %s no descubierto", suc)
 			}
 		}
 	}
-	// Validación completa antes de emitir nada.
-	for _, clave := range orden {
-		if err := validarEmision(bloques[clave]); err != nil {
-			return nil, err
-		}
-	}
-	em := &emisor{indice: indice, bloques: bloques}
+	em := &emisor{indice: indice, bloques: bloques, orden: orden}
 	cuerpos := make([][]byte, 0, len(orden)+3)
 	for _, clave := range orden {
 		cuerpos = append(cuerpos, em.cuerpoBloque(bloques[clave]))
@@ -121,7 +132,7 @@ func EmitirWASM(bloques map[ClaveBloque]*Bloque, entrada ClaveBloque) ([]byte, e
 	idxGuardar := uint32(len(cuerpos))
 	cuerpos = append(cuerpos, em.cuerpoGuardar())
 	idxRun := uint32(len(cuerpos))
-	cuerpos = append(cuerpos, em.cuerpoRun(idxCargar, idxGuardar))
+	cuerpos = append(cuerpos, em.cuerpoRun(uint32(indice[entrada]), idxCargar, idxGuardar))
 
 	numFuncs := uint32(len(cuerpos))
 	modulo := []byte{0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00}
@@ -206,9 +217,6 @@ func validarEmision(blk *Bloque) error {
 				return fmt.Errorf("emisor: desplazamiento por registro en %s (fuera del subconjunto)", blk.Clave)
 			}
 		case IROpLdm, IROpStm:
-			if ins.RLista&(1<<15) != 0 {
-				return fmt.Errorf("emisor: PC en lista en %s (fuera del subconjunto emitido)", blk.Clave)
-			}
 			if ins.Rn >= 16 {
 				return fmt.Errorf("emisor: registro fuera del banco en %s", blk.Clave)
 			}
@@ -228,8 +236,14 @@ func validarEmision(blk *Bloque) error {
 	case TerminoRamaDirecta:
 		// La última instrucción ya se validó como rama; BL está fuera.
 	case TerminoIndirecto:
-		if len(blk.Instrs) == 0 || blk.Instrs[len(blk.Instrs)-1].Op != IROpBXLR {
-			return fmt.Errorf("emisor: terminador indirecto distinto de BX LR en %s (frontera fuera del subconjunto)", blk.Clave)
+		if len(blk.Instrs) == 0 {
+			return fmt.Errorf("emisor: terminador indirecto vacío en %s", blk.Clave)
+		}
+		ult := blk.Instrs[len(blk.Instrs)-1]
+		// BX LR (retorno) o LDM/POP con PC en lista (id dinámico) son los
+		// únicos indirectos emitibles; el resto es frontera fuera.
+		if ult.Op != IROpBXLR && !(ult.Op == IROpLdm && ult.RLista&(1<<15) != 0) {
+			return fmt.Errorf("emisor: terminador indirecto distinto de BX LR/LDM-PC en %s (frontera fuera del subconjunto)", blk.Clave)
 		}
 	default:
 		return fmt.Errorf("emisor: término %v fuera del subconjunto en %s", blk.Termino, blk.Clave)
@@ -240,6 +254,7 @@ func validarEmision(blk *Bloque) error {
 type emisor struct {
 	indice  map[ClaveBloque]int
 	bloques map[ClaveBloque]*Bloque
+	orden   []ClaveBloque
 }
 
 // --- cuerpo de carga/guardado del marco ---
@@ -299,10 +314,12 @@ func (em *emisor) cuerpoGuardar() []byte {
 }
 
 // cuerpoRun: cargar; dispatcher por id de bloque; guardar.
-func (em *emisor) cuerpoRun(idxCargar, idxGuardar uint32) []byte {
+func (em *emisor) cuerpoRun(entryIdx, idxCargar, idxGuardar uint32) []byte {
 	codigo := []byte{0x00}
 	codigo = append(codigo, opCall)
 	codigo = append(codigo, uleb(idxCargar)...)
+	codigo = constEmisor(codigo, entryIdx)
+	codigo = append(codigo, opGlobalSet, egBloque)
 	codigo = append(codigo, opBlock, 0x40, opLoop, 0x40)
 	// br_if $done (id < 0: -1 salida normal, -2 frontera fuera de rango)
 	codigo = append(codigo, opGlobalGet, egBloque, opI32Const, 0x00, opI32LtS, opBrIf, 0x01)
@@ -730,8 +747,9 @@ func carryOperando2(codigo []byte, ins InstrIR) []byte {
 // emitirPila emite un LDM/STM/PUSH/POP con la semántica de ejecutarBloqueIR:
 // direcciones por modo (Decrementar fuerza DB), chequeo de rango de todo el
 // bloque antes de tocar nada (frontera estado=1/id=-2 sin efectos), writeback
-// anticipado si la base está en la lista y posterior si no. PC en lista ya
-// lo rechazó validarEmision.
+// anticipado si la base está en la lista y posterior si no. PC en lista:
+// en LDM/POP el valor cargado se resuelve en ejecución al id del bloque
+// coincidente (dir+modo); sin coincidencia, frontera estado=1/id=-2.
 func (em *emisor) emitirPila(codigo []byte, ins InstrIR) []byte {
 	contar := 0
 	for r := 0; r < 16; r++ {
@@ -798,14 +816,58 @@ func (em *emisor) emitirPila(codigo []byte, ins InstrIR) []byte {
 			continue
 		}
 		if ins.Op == IROpLdm {
-			codigo = append(codigo, opGlobalGet, egTmpCin, opI32Load, 0x02, 0x00, opGlobalSet, uint8(r))
+			if r == 15 {
+				// PC cargado: a tmpB (tmpRes guarda destinoBase hasta el
+				// writeback); la resolución dinámica va tras el bucle.
+				codigo = append(codigo, opGlobalGet, egTmpCin, opI32Load, 0x02, 0x00, opGlobalSet, egTmpB)
+			} else {
+				codigo = append(codigo, opGlobalGet, egTmpCin, opI32Load, 0x02, 0x00, opGlobalSet, uint8(r))
+			}
 		} else {
-			codigo = append(codigo, opGlobalGet, egTmpCin, opGlobalGet, uint8(r), opI32Store, 0x02, 0x00)
+			codigo = append(codigo, opGlobalGet, egTmpCin)
+			if r == 15 {
+				// STM almacena el PC de la instrucción (como el intérprete).
+				codigo = constEmisor(codigo, ins.PC)
+			} else {
+				codigo = append(codigo, opGlobalGet, uint8(r))
+			}
+			codigo = append(codigo, opI32Store, 0x02, 0x00)
 		}
 		codigo = append(codigo, opGlobalGet, egTmpCin, opI32Const, 0x04, opI32Add, opGlobalSet, egTmpCin)
 	}
 	if ins.EscribirBase && ins.RLista&(1<<uint(ins.Rn)) == 0 {
 		codigo = append(codigo, opGlobalGet, egTmpRes, opGlobalSet, ins.Rn)
+	}
+	if ins.Op == IROpLdm && ins.RLista&(1<<15) != 0 {
+		// Resolución dinámica valor→id: thumb = tmpB&1 -> tmpCin;
+		// dir = tmpB&^1 -> tmpB; cadena de igualdad contra cada bloque.
+		codigo = append(codigo, opGlobalGet, egTmpB, opI32Const, 0x01, opI32And, opGlobalSet, egTmpCin)
+		codigo = append(codigo, opGlobalGet, egTmpB, opI32Const)
+		codigo = append(codigo, sleb(-2)...)
+		codigo = append(codigo, opI32And, opGlobalSet, egTmpB)
+		var rec func(c []byte, i int) []byte
+		rec = func(c []byte, i int) []byte {
+			if i >= len(em.orden) {
+				c = append(c, opI32Const, 0x01, opGlobalSet, egEstado)
+				c = append(c, opI32Const, 0x7E, opGlobalSet, egBloque)
+				return append(c, opReturn)
+			}
+			clave := em.orden[i]
+			c = append(c, opGlobalGet, egTmpB)
+			c = constEmisor(c, clave.Dir)
+			c = append(c, opI32Eq, opGlobalGet, egTmpCin)
+			thumbVal := uint32(0)
+			if clave.Thumb {
+				thumbVal = 1
+			}
+			c = constEmisor(c, thumbVal)
+			c = append(c, opI32Eq, opI32And, opIf, 0x40)
+			c = em.emitirSetBloque(c, clave)
+			c = append(c, opElse)
+			c = rec(c, i+1)
+			return append(c, opEnd)
+		}
+		codigo = rec(codigo, 0)
 	}
 	return codigo
 }

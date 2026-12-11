@@ -1049,3 +1049,26 @@ el otro—; sin afirmar que «arreglando X» la ruta acumulativa sea viable
 (medición posterior y decisión D5, fuera de alcance)—. La equivalencia
 de A36, los conteos de A38/A40/A41/A42, los snapshots de A26/A27 y el
 predicado quedan intactos en la misma corrida.
+
+**Fan-in de los dos culpables top (A44, solo instrumento):** criterio
+de elección declarado —los dos no-emisibles con más pasos propios
+(top-2 del ranking de A41)—: `thumb:0x627BA` (877352) y `thumb:0x62792`
+(540290), ambos de desplazamiento por registro. Sobre los 775
+contaminados de A40, recomputando el BFS por bloque: **41 bloques
+alcanzan a cada uno —los mismos 41 alcanzan a ambos—**, con
+1796219 pasos (28,0 % de los 6414123 contaminados; 5,3 % de los 775
+bloques). Sensibilidad por bloque concreto (excluir del conjunto de los
+103): excluir solo `{0x627BA}` libera **0** contaminados (0 pasos);
+solo `{0x62792}`, **0**; ambos a la vez, **0** — quedan los 775 con
+6414123 pasos—. Ningún bloque se libera en ambas filas simples (como
+en A42, liberarse por un conjunto exige conjunto alcanzado contenido
+en él: los 41 que alcanzan a estos dos alcanzan también a otros
+culpables, luego ninguna de las tres exclusiones los limpia). Lectura
+acotada a esta traza/modelo: la culpa está concentrada en pocos PC en
+fan-in (41 bloques, 28,0 % de los pasos contaminados cuelgan de estos
+dos), pero esos dos PC concretos **no desbloquean nada por sí solos**
+porque se co-alcanzan con el resto del clúster — sin afirmar que
+«arreglando X» la ruta acumulativa sea viable (medición posterior y
+decisión D5, fuera de alcance)—. La equivalencia de A36, los conteos
+de A38/A40/A41/A42, los snapshots de A26/A27 y el predicado quedan
+intactos en la misma corrida.

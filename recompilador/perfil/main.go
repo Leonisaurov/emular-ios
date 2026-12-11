@@ -2372,6 +2372,47 @@ func main() {
 			pasosLiberadosCombinado42 += pasosPorBloque40[clave42]
 		}
 	}
+	// Culpables concretos del top contaminado (A43): para cada uno de
+	// los tres bloques contaminados con más pasos (ranking de A41 en
+	// esta misma corrida) se recomputa su BFS de A40 y se lista el
+	// conjunto de bloques no-emisibles de A39 ALCANZADO desde ese bloque
+	// (PC, grupo del oráculo y pasos propios en la traza). Solo se
+	// publica el conjunto alcanzado: no se reconstruye ni se infiere
+	// ninguna cadena de sucesores entre el bloque y cada culpable.
+	type culpablesTop43 struct {
+		bloque     recompilador.ClaveBloque
+		pasos      int
+		nCulpables int
+		sumaPasos  int
+		partes     []string
+	}
+	culpablesTop43Lista := []culpablesTop43{}
+	for _, clave43 := range contaminadosOrdenados41[:min(3, len(contaminadosOrdenados41))] {
+		visitados43 := map[recompilador.ClaveBloque]bool{clave43: true}
+		cola43 := []recompilador.ClaveBloque{clave43}
+		alcanzados43 := []recompilador.ClaveBloque{}
+		for len(cola43) > 0 {
+			c43 := cola43[0]
+			cola43 = cola43[1:]
+			if noEmisibles38[c43] {
+				alcanzados43 = append(alcanzados43, c43)
+			}
+			for _, suc := range bloques[c43].Sucesores {
+				if bloques[suc] == nil || visitados43[suc] {
+					continue
+				}
+				visitados43[suc] = true
+				cola43 = append(cola43, suc)
+			}
+		}
+		alcanzados43 = ordenarPorPasos41(alcanzados43)
+		ct43 := culpablesTop43{bloque: clave43, pasos: pasosPorBloque40[clave43], nCulpables: len(alcanzados43)}
+		for _, cul43 := range alcanzados43 {
+			ct43.sumaPasos += pasosPorBloque40[cul43]
+			ct43.partes = append(ct43.partes, fmt.Sprintf("%s:%d:%s", cul43.String(), pasosPorBloque40[cul43], grupoPorBloque38[cul43]))
+		}
+		culpablesTop43Lista = append(culpablesTop43Lista, ct43)
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -2642,5 +2683,9 @@ func main() {
 		unionLiberados42, pasosUnionLiberados42, contaminados40-unionLiberados42, pasosContaminados40-pasosUnionLiberados42, contaminados40)
 	fmt.Printf("A42_COMBINADO excluyeGrupos=%d liberados=%d pasosLiberados=%d restantes=%d pasosRestantes=%d criterio=desplazamientoDominaTopNoEmisibleA41_yMulMlaDelTopContaminadoA41\n",
 		len(excluidosCombinado42), liberadosCombinado42, pasosLiberadosCombinado42, contaminados40-liberadosCombinado42, pasosContaminados40-pasosLiberadosCombinado42)
+	for _, ct43 := range culpablesTop43Lista {
+		fmt.Printf("A43_CULPABLES bloque=%s pasosBloque=%d nCulpables=%d sumaPasosCulpables=%d culpables=[%s] nota=conjuntoAlcanzadoPorBFSdesdeEseBloque_sinCadenaDeSucesoresInferida\n",
+			ct43.bloque.String(), ct43.pasos, ct43.nCulpables, ct43.sumaPasos, strings.Join(ct43.partes, ";"))
+	}
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

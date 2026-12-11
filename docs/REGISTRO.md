@@ -19236,3 +19236,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A39/B43 en curso; el frente V queda libre (siguiente visibilidad a asignar: registro de uikit6 ya hecho en V10; el toque con acción de B43 se verificará en destino al integrar B43).
+
+### 2026-12-11 06:15 — A39 integrada (primer no emisible y censo); A40 asignada
+- Objetivo: integrar A39 (primer bloque no emisible identificado y censo de no emisibles) con sus etiquetas editoriales corregidas.
+- Hecho: cherry-pick `6746309`..`2081bfd` → `main` (`d253e6a`..`a59810a`); diff de la cadena = solo `recompilador/perfil/main.go`, `recompilador/DISENO-A1.md`, `docs/agents/A.md`. Resultado integrado: el primer fallo de la emisión acumulativa es en el paso 449 por el cierre de sucesores (`thumb:0x6889C`, ofensor `extender` en su propio PC, regla literal del emisor), registrado en el propio bucle acumulativo y reproducido por el crítico en su re-corrida; censo de 103 bloques compilables no emisibles en 8 grupos de causa (blx-reg 45 y desplazamiento por registro 24 dominantes) concentrando 1663693 pasos (16,6 %, incluidos los 3516 BLX-reg y 0 SVC), con el alcance corregido («pasan validarEmision en singleton; en conjunto cerrado solo si su cierre evita los 103 — no medido») y la atribución BLX suavizada. Gate `./recompilador ./cpu` verde en destino (el gate de `maquina` sigue rojo solo por la regresión V5/B43 en curso de corrección, ajena a esta cadena). Creada A40 (cierres limpios/contaminados de los 1854) asignada a A.
+- Comando: `git cherry-pick 6746309 e6c1cc1 d74ef4d 2081bfd`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A40/B43-fix en curso; el frente V queda libre tras V10.

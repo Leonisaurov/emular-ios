@@ -1609,7 +1609,7 @@
       "prioridad": 4,
       "dependencias": ["A38-COSTE-EMISION-VENTANA"],
       "criterios_aceptacion": ["primer no emisible identificado con evidencia ejecutada (PC, ventana/frontera, causa según el predicado de cobertura) y conteo total de bloques no emisibles distintos y ejecuciones afectadas, determinista ×2", "lectura honesta: si el bloqueo es un opcode/clase concreta o disperso, sin afirmar que «arreglando X» la ruta sea viable (eso exige medición posterior)", "equivalencia A36/A38 intacta en la misma corrida; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "731afae",
@@ -1628,6 +1628,19 @@
       "commit_base": "319d718",
       "evidencia": "V5: el tap en modo demo ya despacha a la jerarquía (promoción+fallback), pero «Pulsa» no dispara UIControl porque la demo no define addTarget:action: (declarado en estadoDetalle y V.md)",
       "proxima_accion": "Añadir target/action al botón de la escena 1 y fijar el disparo por toque en test"
+    },
+    {
+      "id": "A40-CIERRES-LIMPIOS",
+      "objetivo": "Medir el conjunto cerrado emisible real que A39 dejó sin computar: de los 1854 bloques que pasan validarEmision en singleton, cuántos tienen su cierre de sucesores limpio (ningún miembro de los 103 no emisibles en su cierre transitivo) y cuántos pasos ejecutados concentran los limpios frente a los contaminados; solo instrumento, sin tocar emisor ni guarda",
+      "prioridad": 4,
+      "dependencias": ["A39-PRIMER-NOEMISIBLE"],
+      "criterios_aceptacion": ["conteos literales: limpios/contaminados sobre los 1854 (suma verificable), pasos ejecutados por grupo, deterministas ×2 salvo TIEMPO", "lectura acotada: qué fracción del mapa sería emisible en conjunto cerrado bajo el modelo acumulativo de A38 — sin afirmar viabilidad de la ruta (eso exige la medición posterior/D5)", "equivalencia A36 y conteos A38/A39 intactos en la misma corrida; predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "731afae",
+      "evidencia": "A39: 103 no emisibles en singleton (8 causas) con 1663693 pasos (16,6 %); los 1854 restantes pasan validarEmision pero su cierre no fue computado (el crítico lo dejó como dato que falta)",
+      "proxima_accion": "Computar cierres transitivos de los 1854 y contar limpios/contaminados con sus pasos"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

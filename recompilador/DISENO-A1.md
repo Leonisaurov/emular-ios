@@ -868,3 +868,31 @@ ejecución del tramo WASM inicial se cronometra aparte en las líneas
 A25/A27 de la misma corrida (instanciación solo-instantiate ~1–4 ms,
 ejecución Node ~10 µs en 27 pasos) y dominan el coste por ventana del
 primer tramo, como en A24/A25.
+
+**Coste fijo por ventana (A38, solo instrumento):** sobre las mismas
+229 fronteras seleccionadas de A36 se mide, por ventana entre fronteras
+consecutivas (la primera desde el inicio), cuántos bloques compilables
+nuevos necesita la ruta mixta (primera vez que aparecen sus pasos
+ejecutados en la ventana; reutilizados = ya en la caché de bloques
+ejecutados, sin cambiar su semántica) y se cronometran por separado la
+emisión del módulo acumulativo (caché ∪ nuevos ∪ cierre de sucesores
+estáticos en el mapa, multipágina como en A24) y su instanciación en
+Node (solo `WebAssembly.instantiate`, proceso por ventana; el reloj
+solo lee entre fases). Sin bloques nuevos no hay emisión ni
+instanciación (tiempo 0). Totales deterministas en dos corridas (salvo
+TIEMPO): **1321 bloques nuevos** acumulados, **58 ventanas con 0
+nuevos** y **134 ventanas con error de emisión** (el cierre acumulativo
+incorpora un bloque no emisible y a partir de ahí toda emisión
+acumulativa falla en validación: la instanciación solo se midió en las
+ventanas previas con emisión exitosa). Tiempo total de emisión
+12,6/13,0 ms y de instanciación 76,2/64,7 ms (medianas por ventana con
+emisión intentada/exitosa: 34,6/33,1 µs y 1,45/1,39 ms —la mediana de
+instanciación es sobre las ventanas instanciadas—). Frente a la
+ejecución por tramos de la misma corrida (mixta 296,5/303,5 ms hasta el
+paso 9060093), emisión+instanciación suman el **26–30 %** medido: es el
+coste fijo por ventana de este modelo acumulativo en esta traza, no
+una ventaja ni desventaja de ruta (la condición de A37 sin ventaja
+medida sigue valiendo para la continuación; aquí solo se completa el
+coste que quedaba fuera). La equivalencia de A36 sigue intacta en la
+misma corrida (229/229 con `eqTraspasoWasm=true` gateando; los módulos
+por ventana no se ejecutan para la ruta medida ni la alteran).

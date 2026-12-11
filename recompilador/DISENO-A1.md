@@ -1032,7 +1032,14 @@ sucesores inferida —el instrumento no reconstruye caminos—):
 caliente por su cierre—. `thumb:0x62A18` (1082595) alcanza **10**, todos
 de desplazamiento por registro, encabezados por `thumb:0x627BA`
 (877352) y `thumb:0x62792` (540290): suman **1464268 (135 % de los del
-bloque; 88,0 % de los 1663693)**. `thumb:0x62174` (960960) alcanza
+bloque; 88,0 % de los 1663693)**. Aclaración de ese 135 % (condición
+H-135): el numerador son los pasos propios de los bloques culpables en
+la traza y el denominador los pasos propios del bloque `0x62A18` —
+conjuntos disjuntos de bloques—; un culpable puede ejecutarse por
+otras vías mucho más que el bloque que lo alcanza estáticamente en su
+cierre, luego >100 % es posible sin doble conteo; la cifra sin doble
+conteo para comparar totales es el 88,0 % sobre 1663693.
+`thumb:0x62174` (960960) alcanza
 **1**, `thumb:0x623F2` (registro fuera del banco, 28 pasos): suma 28
 (0,0029 % del bloque). Lectura acotada a esta traza/modelo: la
 contaminación de los más calientes se concentra en muy pocos PC

@@ -1968,7 +1968,14 @@
     del banco]`.
     Pesos: 1805 = 0,15 % de los pasos de `0x64228` y 0,11 % de los
     1663693 de los 103; 1464268 = 135 % de los de `0x62A18` y 88,0 % de
-    los 1663693; 28 = 0,0029 % de los de `0x62174`.
+    los 1663693; 28 = 0,0029 % de los de `0x62174`. Aclaración de ese
+    135 % (condición H-135): el numerador son los pasos propios de los
+    bloques culpables en la traza y el denominador los pasos propios
+    del bloque `0x62A18` —conjuntos disjuntos de bloques—; un culpable
+    puede ejecutarse por otras vías mucho más que el bloque que lo
+    alcanza estáticamente en su cierre, luego >100 % es posible sin
+    doble conteo; la cifra sin doble conteo para comparar totales es
+    el 88,0 % sobre 1663693.
     En la misma corrida: equivalencia A36 intacta (`identicas=229` con
     `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42 intactos y
     snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
@@ -1982,3 +1989,14 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 4.398s` / `ok      nucleo/cpu 0.089s`.
+  - Condición editorial H-135 del crítico A43 (solo texto en DISENO §8
+    y este handoff, sin cambiar código ni números): junto al 135 % de
+    `0x62A18` se aclara que el numerador son los pasos propios de los
+    bloques culpables y el denominador los pasos propios de `0x62A18`
+    —conjuntos disjuntos de bloques; un culpable puede ejecutarse por
+    otras vías mucho más que el bloque que lo alcanza estáticamente en
+    su cierre, luego >100 % es posible sin doble conteo; la cifra sin
+    doble conteo para comparar totales es el 88,0 % sobre 1663693—.
+    Gate de la condición:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 4.388s` / `ok      nucleo/cpu 0.083s`.

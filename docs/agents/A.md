@@ -1548,7 +1548,7 @@
     precisada la definición de distancia como
     índice_SVC − (índice_BLX+1) sobre la traza, con la llegada al
     destino ASUMIDA en el paso siguiente al BLX (no se verifica
-    traza[paso+1]==destino), contada hasta el SVC clasificado; la op
+    traza[paso+1]==destino) —definición histórica de A34, sustituida por la verificación de llegada de A35—, contada hasta el SVC clasificado; la op
     del destino es decodificación sobre la imagen inicial, no garantía
     de la op ejecutada en runtime (compatible con la anomalía del
     destino `svc` 0x60DD4 a distancia 18/24). Gate de la condición:
@@ -1582,3 +1582,10 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.171s` / `ok      nucleo/cpu 0.013s`.
+  - Condición editorial del crítico A35 (solo texto en este handoff, sin
+    tocar la definición vigente ni ningún número): la definición
+    «ASUMIDA» de la sub-viñeta de la condición A34 queda etiquetada como
+    definición histórica de A34, sustituida por la verificación de
+    llegada de A35. Gate de la condición:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.273s` / `ok      nucleo/cpu 0.014s`.

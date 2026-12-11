@@ -716,7 +716,7 @@
   var DEMOS_POR_APP = {
     "HUD": "hud", "Bloc": "bloc", "Crono": "bucles-thumb", "Calcula": "calcula",
     "Terminal": "terminal", "Galería": "frameworks", "Tono": "terminal", "Brújula": "bucles-thumb",
-    "Señal": "senal", "Mapa": "mapa", "Ajustes": "servicios", "Archivo": "archivo", "UIKit": "uikit", "UIKit 2": "uikit2", "UIKit 3": "uikit3", "UIKit 4": "uikit4"
+    "Señal": "senal", "Mapa": "mapa", "Ajustes": "servicios", "Archivo": "archivo", "UIKit": "uikit", "UIKit 2": "uikit2", "UIKit 3": "uikit3", "UIKit 4": "uikit4", "UIKit 5": "uikit5"
   };
 
   function initControles() {

@@ -1317,3 +1317,36 @@
     Gate de las condiciones:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 2.995s` / `ok      nucleo/cpu 0.010s`.
+
+- A30-LOCKSTEP-DIVERGENCIA (2026-12-11; commits `0914a74` perfil,
+  `75b7595` DISENO §8; sin push, sin enchufar, predicado y snapshots
+  A26/A27 intactos): lockstep REAL instrucción a instrucción sobre el
+  intervalo acotado `(99999,100000]`, con el mismo patrón de eventos por
+  paso (setup excluido de tiempos), comparando estado completo
+  (registros/CPSR/PC/thumb/memoria) tras cada paso ejecutado.
+  - Tabla literal (misma corrida de 10M de la condición A29, con el
+    lockstep añadido en esa ejecución):
+    `A30_LOCKSTEP intervalo=(99999,100000] eqEnPrevGood=true
+    pasoExacto=-1 pcMixtaAntes=0x1F488 pcPuraAntes=0x1F488
+    palabraMixta=0x23012300 palabraPura=0x23012300
+    thumbMixtaAntes=true thumbPuraAntes=true registros=true cpsr=true
+    pc=true thumb=true memoria=true primerByteDiff=-1
+    localizacion=lockstepNoReproduce_segmentadoSi_cotaConAmbosExtremosProbadosEnSusProtocolos`.
+  - Lectura: el lockstep entrelazado (máquinas avanzando alternas paso
+    a paso, compartiendo los globales de temporizadores en la misma
+    línea temporal) **no reproduce** la divergencia del protocolo
+    segmentado-secuencial: en 99999 ambas máquinas son idénticas y tras
+    el paso 100000 siguen idénticas en todo. Queda la cota probada en
+    ambos extremos en sus protocolos —bueno en 99999 (sondas
+    secuenciales de bisección y lockstep), divergente en 100000
+    (checkpoint segmentado de la corrida principal)— sin afirmar paso
+    exacto de la divergencia segmentada más allá de ese intervalo de
+    ancho 1. La divergencia depende del protocolo de comparación
+    (secuencial con globales compartidos frente a entrelazado), no de
+    una divergencia arquitectónica sostenida de la ruta mixta; el
+    control puro-vs-puro segmentado-secuencial (100/100) descarta que
+    sea sensibilidad genérica entre puras. Causa mecánica fina:
+    «incierto» más allá de la cota.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 5.686s` / `ok      nucleo/cpu 0.096s`.

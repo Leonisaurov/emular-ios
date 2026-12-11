@@ -2502,6 +2502,46 @@
     ok  	nucleo/loader	0.002s
     ```
 
+- Condiciones del crítico B35 (commit `998e88d`, solo tests: la
+  producción ya era correcta por lectura y ningún caso destapó
+  divergencia):
+
+  - C1) Delegate discriminante (`TestPickerDelegateDiscriminanteB35`):
+    gesto que selecciona fila 2, componente 1, asertando desde lo
+    capturado en el callback ANTES de todo getter que R3=2 (fila) y
+    [sp]=1 (componente) — un intercambio de registros daría
+    R3=1/[sp]=2 y fallaría por construcción.
+  - C2) Tres casos antes solo por lectura, ahora ejecutados:
+    (a) franja resto con ancho no exacto (200/3=66, resto x[218,220)):
+    el toque en la franja no selecciona en ningún componente
+    (control positivo en comp2 en la misma máquina);
+    (b) gesto cruzado began-en-comp0 → ended-en-comp1(fila2):
+    selecciona en el componente del ENDED con su fila, con args
+    capturados R3=2/[sp]=1 y comp0 intacto;
+    (c) pintado vía el contrato REAL (`RenderizarVistas` desde el
+    modelo, sin `FilaPlana` a mano): la seleccionada de comp0 y
+    comp2 aparece en su píxel efectivo y la franja resto no pinta
+    título ni fondo de celda alguna (barrido).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPickerDelegateDiscriminanteB35|TestPickerRestoCruzadoB35|TestPintarPickerRealB35' -v ./maquina/
+    === RUN   TestPickerDelegateDiscriminanteB35
+        picker_b35_test.go:373: picker-delegate-discriminante: R3=2 [sp]=1 sin swap
+    --- PASS: TestPickerDelegateDiscriminanteB35 (0.00s)
+    === RUN   TestPickerRestoCruzadoB35
+        picker_b35_test.go:447: picker-resto-cruzado: franja sin componente, cruzado por ended
+    --- PASS: TestPickerRestoCruzadoB35 (0.00s)
+    === RUN   TestPintarPickerRealB35
+        picker_b35_test.go:461: picker-real: sel0(22,58)=#3EDABCFF sel2(154,22)=#3EDABCFF resto(219,30)=#F3BE87FF
+    --- PASS: TestPintarPickerRealB35 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.009s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.305s
+    ok  	nucleo/loader	0.008s
+    ```
+
 - Entrega B33 (2026-12-11, misma rama, sin push; commits `e6e2c11`
   modelo+gesto+pintado, `522dba2` tests —este handoff va en el
   siguiente):

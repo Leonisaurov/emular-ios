@@ -19062,3 +19062,10 @@
   `curl -s http://127.0.0.1:8766/index.html` (conteos `panel-desarrollo`); `node --check web/demos.js web/arranque.js`.
 - Salida: cherry-pick limpio; `200 28783`, `2`, `200 16336`, checks `0`.
 - Estado: HECHO (integración hecha, cierre de tarea pendiente del cdp-check). Siguiente vía: en cuanto D17 libere el 9222, `cdp-check` sobre el 8766 y flip de V1 a INTEGRADA; A34/B33/D17 en curso.
+
+### 2026-12-11 04:52 — V2 integrada (mapa de escenarios visibles); cierre conjunto pendiente del cdp-check
+- Objetivo: integrar V2 (inventario honesto de visibilidad web por funcionalidad) tras crítica APROBAR.
+- Hecho: cherry-pick `46c72d5`+`63865c4` → `main` (`0f1a6ec`..`1fea665`). Resultado integrado: la Galería no ejercita controles UIKit (solo secuencia SVC de marcos Foundation/AVFoundation, visible como pestaña FRAMEWORKS con `snap.marcos` real); ningún otro demo web crea vistas (búsqueda exhaustiva de símbolos repetida por el crítico, incluido el IPA propio descomprimido); B25/B26, B28/B29/B31, B30, B32, B13/B27, modal B23 y navegación B24 son hoy **solo-test-Go** en la web; WebGL2 vive solo en el arnés C (sin entrada en la vista principal); el recompilador sigue sin enchufar y la demo JIT corre por intérprete. Solo cambian dos `estadoDetalle` (Galería, JIT) sin tocar estados ni entradas. V2 permanece `EN_CURSO` hasta el mismo `cdp-check` diferido de V1 (D17 aún tiene el CDP en exclusiva). La vía siguiente quedó escrita en la tabla de V2: una demo web real del frente B que cree controles vía `_objc_msgSend` (futura B34) antes de cualquier entrada nueva en el manifiesto.
+- Comando: `git cherry-pick 46c72d5 63865c4`; `node --check web/demos.js`; `curl -s http://127.0.0.1:8766/demos.js` (200).
+- Salida: cherry-pick limpio; `check=0`; `200 16941`.
+- Estado: HECHO (integración hecha; cierre pendiente del cdp-check conjunto). Siguiente vía: A34-fix/B33-fix/D17 en curso; al liberarse el CDP, cdp-check y flip de V1+V2.

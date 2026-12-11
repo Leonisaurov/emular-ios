@@ -1315,7 +1315,7 @@
       "archivos": ["web/demos.js", "docs/agents/V.md", "docs/COMPATIBILIDAD.md"],
       "commit_base": "5bf74cc",
       "evidencia": "V1 integrada en main (e5ac46f..5bf74cc); controles B25-B32 viven como tests Go/HLE y su presencia en demos web no está mapeada (Galería/frameworks es el candidato)",
-      "proxima_accion": "Inventariar visibilidad real por funcionalidad y actualizar el manifiesto solo con demos ejecutables"
+      "proxima_accion": "Integrada en main (0f1a6ec..1fea665); cierre tras cdp-check conjunto con V1 cuando D17 libere el CDP. Vía B34: demo web UIKit real desde B"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

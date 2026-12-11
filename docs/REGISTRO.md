@@ -19199,3 +19199,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` + `sha256sum web/demos/uikit{,2,3,4,5,6}.json`.
 - Salida: cherry-pick limpio; tests `ok`; regeneración sin cambios en el árbol; seis sha idénticos a sus entregas.
 - Estado: HECHO. Siguiente vía: A38-crítica/B42/V9 en curso.
+
+### 2026-12-11 05:58 — V9 integrada (registro de uikit5); gate con click «UIKit 5» en destino
+- Objetivo: integrar V9 (quinta demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `d152dd9`+`670525b` → `main` (`af764d3`..`8d16f73`): entrada «UIKit 5» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), home 19/dock 4/total 25, estado verificada a la evidencia Go de B40 (campo «Secreto» secure con modelo intacto, textview dos líneas, switch on). Gate en destino: `cdp-check` del 8766 `"ok": true` y sonda propia del orquestador: click `.app[data-app="UIKit 5"]` → `sel="UIKit 5"`, `bundle=demo.nucleo.uikit5`, `pasos=137`, `pixeles=153600`, evento real `objc_msgSend UISwitch setOn:animated:`; la captura del builder en 8772 (verificada también por el crítico) muestra campo enmascarado, textview y switch dentro del teléfono.
+- Comando: `git cherry-pick d152dd9 670525b`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit5-click-probe.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 137 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A38-fix/B42 en curso; el frente V queda libre para registrar uikit6 cuando el orquestador lo asigne.

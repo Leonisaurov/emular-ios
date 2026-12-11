@@ -1557,7 +1557,7 @@
       "prioridad": 4,
       "dependencias": ["B40-DEMO-UIKIT5", "V8-REGISTRO-UIKIT4"],
       "criterios_aceptacion": ["entrada uikit5 («UIKit 5») con estado verificada solo a la evidencia Go (campo «Secreto» secure sin mutar, textview 2 líneas, switch on de TestDemoUIKit5B40) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "home 19/dock 4/total 25 con conteos citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "01f695a",

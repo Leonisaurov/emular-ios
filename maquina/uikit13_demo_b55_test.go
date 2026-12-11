@@ -218,6 +218,19 @@ func TestDemoUIKit13B55(t *testing.T) {
 	if got := estadoPanB42(t, m, recogLP.Objeto); got != gestoPosible {
 		t.Fatalf("lp: estado tras ended=%d, esperado possible(0)", got)
 	}
+	// Ajenos tras el LP: pan y swipe en possible; el tap permanece
+	// en recognized por la persistencia DECLARADA de B45 (queda
+	// recognized hasta su siguiente began, que lo rearma) — no es
+	// participación en este gesto: no hubo dispatch suyo (marcas).
+	for _, otro := range []struct {
+		nombre   string
+		obj      uint32
+		esperado int
+	}{{"pan", recogPan.Objeto, gestoPosible}, {"tap", recogTap.Objeto, gestoRecognized}, {"swipe", recogSwipe.Objeto, gestoPosible}} {
+		if got := estadoPanB42(t, m, otro.obj); got != otro.esperado {
+			t.Fatalf("tras la secuencia del lp, %s: estado=%d, esperado %d", otro.nombre, got, otro.esperado)
+		}
+	}
 	t.Logf("uikit13-lp: began tras 120>=100 pasos (1 en callback) y ended; solo el lp")
 
 	// --- Vista 4: swipe Right al cruzar el umbral.
@@ -234,6 +247,18 @@ func TestDemoUIKit13B55(t *testing.T) {
 	mensajesIgualesB55(t, m, "PAN", "PAN", "PAN", "TAP", "LP", "LP", "SWIPE")
 	if got := estadoPanB42(t, m, recogSwipe.Objeto); got != gestoPosible {
 		t.Fatalf("swipe: estado tras ended=%d, esperado possible(0)", got)
+	}
+	// Ajenos tras el swipe: pan y lp en possible; el tap sigue en
+	// recognized por la misma persistencia B45 (sin began suyo
+	// desde su reconocimiento).
+	for _, otro := range []struct {
+		nombre   string
+		obj      uint32
+		esperado int
+	}{{"pan", recogPan.Objeto, gestoPosible}, {"tap", recogTap.Objeto, gestoRecognized}, {"lp", recogLP.Objeto, gestoPosible}} {
+		if got := estadoPanB42(t, m, otro.obj); got != otro.esperado {
+			t.Fatalf("tras la secuencia del swipe, %s: estado=%d, esperado %d", otro.nombre, got, otro.esperado)
+		}
 	}
 	if m.panRecogActivo {
 		t.Fatal("tras la secuencia del swipe el tracking sigue activo")

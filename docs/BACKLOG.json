@@ -1276,7 +1276,7 @@
       "archivos": ["web/index.html", "web/demos.js", "web/app.js", "web/arranque.js", "web/styles.css", "web/responsive.css"],
       "commit_base": "6dd20dd",
       "evidencia": "Directiva del usuario 2026-12-11: poder observar/probar los avances desde la web; hoy los iconos son HTML manual en index.html:111-227 duplicado home/dock y demos.js no lleva categoría/estado",
-      "proxima_accion": "Manifest con categoría/estado + launcher generado + panel Desarrollo con estado real"
+      "proxima_accion": "Integrada en main (e5ac46f..5bf74cc); pendiente cdp-check en 8766 cuando D17 libere el CDP, y V2 tras D17"
     },
     {
       "id": "A34-BLX-DEST-NATURALEZA",

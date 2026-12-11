@@ -660,11 +660,25 @@ auxiliar entre dos máquinas intérprete, no un lockstep paso a paso de
 la ruta mixta, y así se declara; nada de «paso exacto» sin probarlo—.
 Control puro-vs-puro con el mismo protocolo segmentado-secuencial y
 sin segmento WASM: **equivale en los 100 checkpoints**
-(`todosTrue=true`). Con ese control ejecutado, la divergencia de la
-mixta segmentada se declara real de la ruta en este instrumento (no
-atribuible a sensibilidad genérica entre máquinas puras); la causa
-mecánica dentro del historial drive+segmentación queda «incierto» más
-allá de la cota. Los snapshots de contadores de A26/A27 quedan intactos
+(`todosTrue=true`). Lockstep real de A30 sobre `(99999,100000]`:
+ambas máquinas (drive-historia frente a directa, re-derivadas hasta
+99999 con estado idéntico allí) avanzan instrucción a instrucción con
+el mismo patrón de eventos por paso y, tras el paso 100000
+(PC `0x1F488`, palabra `0x23012300` en ambas), siguen idénticas en
+registros/CPSR/PC/thumb/memoria —el lockstep entrelazado **no
+reproduce** la divergencia del protocolo segmentado-secuencial—.
+Queda así probada en ambos extremos en sus protocolos: bueno en 99999
+(sondas secuenciales de la bisección y lockstep) y divergente en 100000
+(checkpoint segmentado de la corrida principal); el paso exacto de la
+divergencia *segmentada* no se afirma más allá de esa cota de ancho 1.
+Lectura causal (A30): la divergencia depende del protocolo de
+comparación (secuencial con globales de temporizadores compartidos
+entre instancias frente a entrelazado paso a paso), no de una
+divergencia arquitectónica sostenida de la ruta mixta; con el control
+puro-vs-puro en verde, tampoco es sensibilidad genérica entre puras
+secuenciales. La causa mecánica fina dentro del historial
+drive+segmentación queda «incierto» más allá de la cota. Los snapshots
+de contadores de A26/A27 quedan intactos
 (`pasosPuro=1000000`, `pasosMixtoWasm=1000000` en la re-corrida) y el
 predicado no cambia. Coste: una sola corrida fina de 10M tras los
 arreglos (las de A28 a grano de 1M quedan como control ya documentado);

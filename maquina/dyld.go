@@ -1008,14 +1008,24 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 		case "arrayWithObjects:":
 			// NSArray mínimo (B20): varargs terminados en nil
-			// (r2, r3 y pila), guardados como lista de objetos.
-			objetos := []uint32{m.Registros.R[2], m.Registros.R[3]}
-			for k := uint32(0); k < 62; k++ {
-				p := m.Memoria.Leer32(m.Registros.R[13] + 4*k)
+			// (r2, r3 y pila), guardados como lista de objetos. La
+			// secuencia se corta en el PRIMER nil de la secuencia
+			// entera (un array de 0 o 1 objeto no siembra fantasmas).
+			objetos := []uint32{}
+			for _, p := range []uint32{m.Registros.R[2], m.Registros.R[3]} {
 				if p == 0 {
 					break
 				}
 				objetos = append(objetos, p)
+			}
+			if len(objetos) == 2 {
+				for k := uint32(0); k < 62; k++ {
+					p := m.Memoria.Leer32(m.Registros.R[13] + 4*k)
+					if p == 0 {
+						break
+					}
+					objetos = append(objetos, p)
+				}
 			}
 			if m.HLE.Arrays == nil {
 				m.HLE.Arrays = make(map[uint32][]uint32)
@@ -3094,8 +3104,13 @@ func (m *Maquina) despacharTabBarUIKit(x, y float32, desde string) bool {
 			continue
 		}
 		indice := int((x - effX) / anchoHueco)
-		if indice < 0 || indice >= len(barra.TabItems) {
+		if indice < 0 {
 			continue
+		}
+		if indice >= len(barra.TabItems) {
+			// Borde derecho exacto (x == effX+ancho): cae en el último
+			// hueco, no fuera de la barra (condición B20).
+			indice = len(barra.TabItems) - 1
 		}
 		if !m.botonAlcanzable(barraObj, x, y) {
 			continue

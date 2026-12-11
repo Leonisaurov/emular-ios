@@ -958,23 +958,31 @@ func (m *Maquina) Llamar(simbolo string) error {
 			vista := m.HLE.obtenerVista(receptor, clase)
 			vista.NavItemObj = m.Registros.R[2]
 			if m.Registros.R[2] != 0 {
-				m.HLE.obtenerItemNav(m.Registros.R[2])
+				// Defecto B19-1: un item pre-configurado conserva título
+				// y laterales; al entrar en la barra se le aplican los
+				// huecos a sus botones ya registrados.
+				item := m.HLE.obtenerItemNav(m.Registros.R[2])
+				if item.Izquierda != 0 {
+					m.asignarHuecoLateral(vista, item.Izquierda, true)
+				}
+				if item.Derecha != 0 {
+					m.asignarHuecoLateral(vista, item.Derecha, false)
+				}
 			}
 			m.Registros.R[0] = receptor
 		case "setTitle:":
-			// UINavigationItem (B19): título del item (otros receptores
-			// sin item registrado quedan en el default de la cola).
-			if item, ok := m.HLE.ItemsNav[receptor]; ok {
+			// UINavigationItem (B19): título del item; se registra al
+			// primer setter si es de clase UINavigationItem aunque aún
+			// no cuelgue de ninguna barra (defecto 1 del crítico).
+			if item, ok := m.itemNavDeReceptor(receptor, clase); ok {
 				item.TituloPtr = m.Registros.R[2]
 				if texto, ok := m.hleTextoNSString(m.Registros.R[2]); ok {
 					item.Titulo = texto
 				} else {
 					item.Titulo = m.leerCadena(m.Registros.R[2])
 				}
-				m.Registros.R[0] = receptor
-			} else {
-				m.Registros.R[0] = receptor
 			}
+			m.Registros.R[0] = receptor
 		case "title":
 			if item, ok := m.HLE.ItemsNav[receptor]; ok {
 				m.Registros.R[0] = item.TituloPtr
@@ -986,42 +994,36 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// Al asignarlos ocupan su hueco (anchoSlotNav) en el rect de
 			// la barra asociada y cuelgan de ella en la jerarquía; el
 			// hueco se fija en este momento (mover la barra después no
-			// reubica los huecos: limitación declarada).
-			item, ok := m.HLE.ItemsNav[receptor]
+			// reubica los huecos: limitación declarada). Reasignar o
+			// pasar nil RETIRA al anterior (fuera de Subvistas y
+			// oculto: ni pinta ni despacha, B19-condiciones defecto 2).
+			item, ok := m.itemNavDeReceptor(receptor, clase)
 			if !ok {
 				m.Registros.R[0] = receptor
 				break
 			}
 			esIzquierdo := selector == "setLeftBarButtonItem:"
 			nuevo := m.Registros.R[2]
+			barra := m.barraDeItem(receptor)
+			var anterior uint32
 			if esIzquierdo {
-				item.Izquierda = nuevo
+				anterior, item.Izquierda = item.Izquierda, nuevo
+				if item.Derecha == nuevo && nuevo != 0 {
+					item.Derecha = 0
+				}
 			} else {
-				item.Derecha = nuevo
+				anterior, item.Derecha = item.Derecha, nuevo
+				if item.Izquierda == nuevo && nuevo != 0 {
+					item.Izquierda = 0
+				}
+			}
+			if anterior != 0 && anterior != nuevo {
+				m.retirarLateralDeBarra(barra, anterior)
 			}
 			if nuevo != 0 {
-				if boton, existe := m.HLE.Botones[nuevo]; existe {
-					for _, bv := range m.HLE.Vistas {
-						if bv.NavItemObj != receptor {
-							continue
-						}
-						slotX := bv.Rect[0]
-						if !esIzquierdo {
-							slotX = bv.Rect[0] + bv.Rect[2] - anchoSlotNav
-						}
-						boton.X, boton.Y = slotX, bv.Rect[1]
-						boton.Ancho, boton.Alto = anchoSlotNav, bv.Rect[3]
-						bb := m.HLE.obtenerVista(nuevo, "UIButton")
-						bb.Rect = [4]float32{slotX, bv.Rect[1], anchoSlotNav, bv.Rect[3]}
-						if bb.Padre != 0 && bb.Padre != bv.Objeto {
-							if vieja, ok2 := m.HLE.Vistas[bb.Padre]; ok2 {
-								vieja.Subvistas = quitarDeSubvistas(vieja.Subvistas, nuevo)
-							}
-						}
-						bb.Padre = bv.Objeto
-						bv.Subvistas = quitarDeSubvistas(bv.Subvistas, nuevo)
-						bv.Subvistas = append(bv.Subvistas, nuevo)
-						break
+				if _, existe := m.HLE.Botones[nuevo]; existe {
+					if barra != nil {
+						m.asignarHuecoLateral(barra, nuevo, esIzquierdo)
 					}
 				} else {
 					m.Diag.Evento("hle", fmt.Sprintf("UINavigationItem %s: objeto 0x%X no es un boton modelado", selector, nuevo))
@@ -2746,6 +2748,75 @@ func (m *Maquina) transformadaScrollHit(objeto uint32) (float32, float32, [][4]f
 		}
 	}
 	return dx, dy, viewports
+}
+
+// itemNavDeReceptor devuelve el item de un receptor, registrándolo en
+// ItemsNav si es de clase UINavigationItem aunque aún no cuelgue de
+// ninguna barra (pre-configuración externa, defecto 1 de B19).
+func (m *Maquina) itemNavDeReceptor(receptor uint32, clase string) (*ItemNav, bool) {
+	if it, ok := m.HLE.ItemsNav[receptor]; ok {
+		return it, true
+	}
+	if clase == "UINavigationItem" {
+		return m.HLE.obtenerItemNav(receptor), true
+	}
+	return nil, false
+}
+
+// barraDeItem busca la barra cuyo navigationItem es itemObj (nil si ninguna).
+func (m *Maquina) barraDeItem(itemObj uint32) *VistaUI {
+	for _, bv := range m.HLE.Vistas {
+		if bv.NavItemObj == itemObj {
+			return bv
+		}
+	}
+	return nil
+}
+
+// asignarHuecoLateral coloca un botón del sistema en su hueco (anchoSlotNav)
+// dentro del rect de la barra y lo cuelga de ella en la jerarquía.
+func (m *Maquina) asignarHuecoLateral(barra *VistaUI, botonObj uint32, esIzquierdo bool) {
+	boton, existe := m.HLE.Botones[botonObj]
+	if !existe || barra == nil {
+		return
+	}
+	slotX := barra.Rect[0]
+	if !esIzquierdo {
+		slotX = barra.Rect[0] + barra.Rect[2] - anchoSlotNav
+	}
+	boton.X, boton.Y = slotX, barra.Rect[1]
+	boton.Ancho, boton.Alto = anchoSlotNav, barra.Rect[3]
+	boton.Oculto = false
+	bb := m.HLE.obtenerVista(botonObj, "UIButton")
+	bb.Rect = [4]float32{slotX, barra.Rect[1], anchoSlotNav, barra.Rect[3]}
+	bb.Oculto = false
+	if bb.Padre != 0 && bb.Padre != barra.Objeto {
+		if vieja, ok := m.HLE.Vistas[bb.Padre]; ok {
+			vieja.Subvistas = quitarDeSubvistas(vieja.Subvistas, botonObj)
+		}
+	}
+	bb.Padre = barra.Objeto
+	barra.Subvistas = quitarDeSubvistas(barra.Subvistas, botonObj)
+	barra.Subvistas = append(barra.Subvistas, botonObj)
+}
+
+// retirarLateralDeBarra saca un botón de su barra: fuera de Subvistas,
+// Padre a 0 si colgaba de ella y oculto en ambos registros (Botones y
+// Vistas), así ni pinta ni despacha (defecto 2 de B19).
+func (m *Maquina) retirarLateralDeBarra(barra *VistaUI, botonObj uint32) {
+	if botonObj == 0 {
+		return
+	}
+	if barra != nil {
+		barra.Subvistas = quitarDeSubvistas(barra.Subvistas, botonObj)
+		if bb, ok := m.HLE.Vistas[botonObj]; ok && bb.Padre == barra.Objeto {
+			bb.Padre = 0
+			bb.Oculto = true
+		}
+	}
+	if boton, ok := m.HLE.Botones[botonObj]; ok {
+		boton.Oculto = true
+	}
 }
 
 func (m *Maquina) despacharBotonUIKit(x, y float32, desde string) bool {

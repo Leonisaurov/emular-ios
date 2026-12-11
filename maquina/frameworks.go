@@ -195,6 +195,9 @@ type EstadoHLE struct {
 	// UIAlertView modelada: delegado y títulos de sus botones (cancelar
 	// primero) para poder entregar alertView:clickedButtonAtIndex:.
 	Alerta *AlertaUI
+	// PanRecogs (B42): UIPanGestureRecognizer por objeto (adjunción,
+	// estado, origen y snapshot de translation del último dispatch).
+	PanRecogs map[uint32]*PanRecogUI
 	// AlertaCtrl (B36): UNA UIAlertController declarada por setters
 	// propios (sin fingir UIAlertAction ni handlers por bloque de
 	// UIKit). Su VistaUI (misma identidad) aporta el tamaño de caja.
@@ -527,6 +530,34 @@ type VistaUI struct {
 	ImagenError string    `json:"imagen_error,omitempty"`
 	Padre       uint32    `json:"padre,omitempty"`
 	Subvistas   []uint32  `json:"subvistas,omitempty"`
+	// Gestos adjuntos (B42): recognizers registrados con
+	// addGestureRecognizer: sobre esta vista (sin duplicados).
+	Gestos []uint32 `json:"gestos,omitempty"`
+}
+
+// Estados de gesto (nomenclatura de UIGestureRecognizerState).
+const (
+	gestoPosible   = 0
+	gestoBegan     = 1
+	gestoChanged   = 2
+	gestoEnded     = 3
+	gestoCancelled = 4
+)
+
+// PanRecogUI es un UIPanGestureRecognizer mínimo (B42): objetivo
+// adjunto (0 = ninguno), target/acción registrados y tracking del
+// gesto en curso (origen en coordenadas de pantalla y snapshot de
+// translation del último dispatch, que es lo que leen los getters).
+type PanRecogUI struct {
+	Objeto  uint32
+	Vista   uint32
+	Target  uint32
+	Accion  string
+	Estado  int
+	OrigenX float32
+	OrigenY float32
+	TransX  float32
+	TransY  float32
 }
 
 // BotonAlertaCtrl es un botón de la alerta mínima (B36): título i y

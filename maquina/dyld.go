@@ -1867,6 +1867,63 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 			ctrl.Botones = nuevos
 			m.Registros.R[0] = receptor
+		case "initWithTarget:action:":
+			// UIPanGestureRecognizer (B42): target en r2, acción en
+			// r3 (cadena C o NSString). Camino de creación elegido
+			// (la API real del recognizer); addTarget:action: también
+			// se admite y reasigna (ver su caso).
+			recog := m.panRecogDe(receptor)
+			recog.Target = m.Registros.R[2]
+			recog.Accion = m.leerCadena(m.Registros.R[3])
+			m.Registros.R[0] = receptor
+		case "addTarget:action:":
+			recog := m.panRecogDe(receptor)
+			recog.Target = m.Registros.R[2]
+			recog.Accion = m.leerCadena(m.Registros.R[3])
+			m.Registros.R[0] = receptor
+		case "addGestureRecognizer:":
+			// B42: adjunta el recognizer (r2) a esta vista. Segunda
+			// adjunción (a esta u otra vista) IGNORADA con Diag:
+			// un recognizer recuerda UNA vista adjunta (declarado).
+			vista := m.HLE.obtenerVista(receptor, clase)
+			recog := m.panRecogDe(m.Registros.R[2])
+			if recog.Vista != 0 {
+				m.Diag.Evento("hle", fmt.Sprintf("addGestureRecognizer: 0x%X ya adjunto a 0x%X: segunda adjunción a 0x%X ignorada", recog.Objeto, recog.Vista, receptor))
+			} else {
+				recog.Vista = receptor
+				recog.Estado = gestoPosible
+				if !containsUint32(vista.Gestos, recog.Objeto) {
+					vista.Gestos = append(vista.Gestos, recog.Objeto)
+				}
+				m.Diag.Evento("hle", fmt.Sprintf("addGestureRecognizer: 0x%X adjunto a 0x%X", recog.Objeto, receptor))
+			}
+			m.Registros.R[0] = receptor
+		case "translationInView:", "translation":
+			// B42: devuelve el SNAPSHOT del último dispatch (o el
+			// fijado por setTranslation:): legible también desde el
+			// callback, porque el dispatch lo fija antes de saltar.
+			// La vista pasada en r2 se ignora (declarado: la
+			// translation es el desplazamiento acumulado en pantalla).
+			recog := m.panRecogDe(receptor)
+			if sret {
+				m.escribirPar2DSret(m.Registros.R[0], recog.TransX, recog.TransY)
+			} else {
+				m.Registros.R[0] = math.Float32bits(recog.TransX)
+				m.Registros.R[1] = math.Float32bits(recog.TransY)
+			}
+		case "setTranslation:inView:":
+			// B42: reinicia el origen para que la translation actual
+			// pase a ser la fijada (dx en r2, dy en r3 como
+			// setContentOffset:); la vista en pila se ignora.
+			recog := m.panRecogDe(receptor)
+			recog.TransX = math.Float32frombits(m.Registros.R[2])
+			recog.TransY = math.Float32frombits(m.Registros.R[3])
+			recog.OrigenX = m.TocX - recog.TransX
+			recog.OrigenY = m.TocY - recog.TransY
+			m.Registros.R[0] = receptor
+		case "state":
+			recog := m.panRecogDe(receptor)
+			m.Registros.R[0] = uint32(recog.Estado)
 		case "setComponentTitles:":
 			// UIPickerView SIMPLIFICADO (B35, declarado): componentes y
 			// filas con un NSArray de NSArray de NSString vía este
@@ -3610,6 +3667,51 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		m.ToquesUIKit = true
 		return nil
 	}
+	// Pan recognizer (B42): began dentro de la vista ADJUNTA lo
+	// captura tras la alerta y ANTES que slider/stepper/segmentado/
+	// picker y que el pan interno del scroll (declarado: gana el
+	// recognizer adjunto; el pan de scroll no se rompe — solo cede
+	// cuando el began cae en su vista adjunta). Estados: began una
+	// vez al capturar, changed en cada moved, ended una vez al
+	// terminar (y vuelve a possible); cancelled vuelve a possible
+	// sin ended. Un segundo began sin ended reinicia el origen.
+	if selector == "touchesCancelled:withEvent:" && m.panRecogActivo {
+		recog := m.panRecogDe(m.panRecogObj)
+		recog.Estado = gestoPosible
+		m.panRecogActivo = false
+		m.panRecogObj = 0
+		m.ToquesUIKit = true
+		m.Diag.Evento("hle", fmt.Sprintf("UIPanGestureRecognizer 0x%X cancelled (vuelve a possible sin ended)", recog.Objeto))
+		return nil
+	}
+	if selector == "touchesBegan:withEvent:" && !m.alertaActivo {
+		if obj := m.panRecogCandidato(x, y); obj != 0 {
+			recog := m.panRecogDe(obj)
+			m.panRecogActivo, m.panRecogObj = true, obj
+			recog.OrigenX, recog.OrigenY = x, y
+			recog.TransX, recog.TransY = 0, 0
+			m.TocX, m.TocY = x, y
+			m.ToquesUIKit = true
+			m.despacharPanRecog(obj, x, y, gestoBegan)
+			return nil
+		}
+	}
+	if selector == "touchesMoved:withEvent:" && m.panRecogActivo {
+		m.TocX, m.TocY = x, y
+		m.ToquesUIKit = true
+		m.despacharPanRecog(m.panRecogObj, x, y, gestoChanged)
+		return nil
+	}
+	if selector == "touchesEnded:withEvent:" && m.panRecogActivo {
+		obj := m.panRecogObj
+		m.panRecogActivo = false
+		m.panRecogObj = 0
+		m.TocX, m.TocY = x, y
+		m.ToquesUIKit = true
+		m.despacharPanRecog(obj, x, y, gestoEnded)
+		m.panRecogDe(obj).Estado = gestoPosible
+		return nil
+	}
 	// Slider (B30): began sobre un UISlider lo captura ANTES que el
 	// pan de scroll (el gesto empieza en el control, como en UIKit un
 	// slider dentro de un scroll ajusta sin pelear con el pan). El
@@ -5072,6 +5174,73 @@ func (m *Maquina) despacharAlertaUIKit(x, y float32, desde string) bool {
 	m.alertaObj = 0
 	m.aplicarAlertaDesdeXY(objeto, x, y)
 	return true
+}
+
+// panRecogDe (B42) devuelve (creándolo si falta) el recognizer de un objeto.
+func (m *Maquina) panRecogDe(objeto uint32) *PanRecogUI {
+	if m.HLE.PanRecogs == nil {
+		m.HLE.PanRecogs = make(map[uint32]*PanRecogUI)
+	}
+	if recog, ok := m.HLE.PanRecogs[objeto]; ok {
+		return recog
+	}
+	recog := &PanRecogUI{Objeto: objeto, Estado: gestoPosible}
+	m.HLE.PanRecogs[objeto] = recog
+	return recog
+}
+
+// panRecogCandidato (B42): recognizer adjunto a una vista cuyo rect
+// efectivo contiene el punto y es alcanzable. Primero por objeto
+// descendente (determinista si hay varios sobre la misma zona).
+func (m *Maquina) panRecogCandidato(x, y float32) uint32 {
+	if !m.HLE.UIActiva {
+		return 0
+	}
+	objetos := make([]uint32, 0)
+	for obj, recog := range m.HLE.PanRecogs {
+		if recog.Vista != 0 {
+			objetos = append(objetos, obj)
+		}
+	}
+	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
+	for _, objeto := range objetos {
+		vistaObj := m.HLE.PanRecogs[objeto].Vista
+		vista, ok := m.HLE.Vistas[vistaObj]
+		if !ok {
+			continue
+		}
+		dx, dy, _ := m.transformadaScrollHit(vistaObj)
+		effX, effY := vista.Rect[0]+dx, vista.Rect[1]+dy
+		if x < effX || x > effX+vista.Rect[2] || y < effY || y > effY+vista.Rect[3] {
+			continue
+		}
+		if !m.botonAlcanzable(vistaObj, x, y) {
+			continue
+		}
+		return objeto
+	}
+	return 0
+}
+
+// despacharPanRecog (B42): fija el snapshot de translation desde el
+// punto actual y, si hay target/acción con IMP, lo despacha con el
+// recognizer en r2 (la translation ya quedó fijada ANTES del salto:
+// legible desde el callback vía translationInView:).
+func (m *Maquina) despacharPanRecog(objeto uint32, x, y float32, nuevoEstado int) {
+	recog := m.panRecogDe(objeto)
+	recog.TransX = x - recog.OrigenX
+	recog.TransY = y - recog.OrigenY
+	recog.Estado = nuevoEstado
+	if recog.Target == 0 || recog.Accion == "" {
+		return
+	}
+	clase := m.HLE.Instancias[recog.Target]
+	if imp := m.HLE.Metodos[clase][recog.Accion]; imp != 0 {
+		if m.iniciarEvento(imp, recog.Target, m.direccionCadena(recog.Accion), objeto, false) {
+			m.HLE.EventosBucle++
+			m.Diag.Evento("hle", fmt.Sprintf("UIPanGestureRecognizer 0x%X estado=%d translation=%.0f,%.0f -> IMP 0x%X", objeto, nuevoEstado, recog.TransX, recog.TransY, imp))
+		}
+	}
 }
 
 // despacharSwitchUIKit (B15): un toque terminado dentro del rect

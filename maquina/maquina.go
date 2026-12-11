@@ -348,6 +348,11 @@ type Maquina struct {
 	// alerta presentada (antes que el resto de controles y que el pan).
 	alertaActivo bool
 	alertaObj    uint32
+	// Gesto de pan recognizer (B42): began capturado por un
+	// UIPanGestureRecognizer adjunto (gana a controles hijos y al
+	// pan interno del scroll, declarado).
+	panRecogActivo bool
+	panRecogObj    uint32
 	TocX, TocY       float32 // coordenadas del toque UIKit entregado por la UI
 	metaAuto         bool    // entregar la ruta nativa de meta cuando el reloj de nivel está activo
 	metaHecha        bool

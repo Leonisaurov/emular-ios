@@ -1750,3 +1750,55 @@
     ok  	nucleo/maquina	1.111s
     ok  	nucleo/loader	0.005s
     ```
+
+- Entrega B24 (2026-12-11, misma rama, sin push; commits `5f34b55`
+  modelo+pintado+hit-test, `a47361c` tests —este handoff va en el
+  siguiente):
+
+  - Semántica DECLARADA: `UINavigationController` básico sobre el
+    modelo B23 (cada VC hace las veces de raíz de su vista en
+    `VistaUI`; su `UINavigationBar` de B19 cuelga de ella con su
+    `UINavigationItem`). Pila en `EstadoHLE.NavPilas` (raíz primero).
+    Despacho real: `initWithRootViewController:` (raíz nil ⇒ pila
+    vacía con Diag), `pushViewController:animated:` y
+    `popViewControllerAnimated` (devuelve el VC quitado),
+    `topViewController`. Animación IGNORADA en todo (instantáneo,
+    sin temporizador). Push sin init previo: el primer empujado hace
+    de raíz. Push de nil o de un VC ya en la pila (Diag): ignorado,
+    sin duplicar entrada (espejo del duplicado modal de B23).
+    `popViewControllerAnimated` con sólo la raíz NO la saca (como
+    UIKit): no cambia nada, devuelve nil y deja Diag; ídem pila
+    vacía. No se modelan delegate de navegación ni
+    `viewControllers` como array.
+  - Pintado: `JerarquiaVistas.NavRoots/NavTops`; la pasada base
+    excluye todos los subárboles de pila y sólo se pinta el top de
+    cada una, encima de la base y debajo de las modales (una modal
+    tapa la pila entera), recortado a su Rect con oculto/scroll como
+    el resto. El resto de la pila queda tapado siempre (declarado,
+    también fuera del rect del top). La barra del top muestra el
+    título de SU item (B19). Pop restaura la vista anterior.
+  - Hit-test: sólo el top despacha (`botonAlcanzable`): lo demás de
+    la pila bloqueado siempre; fuera de toda pila, bloqueado si
+    algún top cubre el punto (incluye VCs aún no apilados y legacy
+    sin VistaUI, como en B23-condiciones).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestNavDispatchB24|TestNavPintadoB24|TestNavHitTestB24' -v ./maquina/
+    === RUN   TestNavDispatchB24
+        nav_b24_test.go:152: nav-dispatch: push/pop/top ok, pop-en-raiz=nil top=0xC100
+    --- PASS: TestNavDispatchB24 (0.00s)
+    === RUN   TestNavPintadoB24
+        nav_b24_test.go:178: nav-pintado-raiz: fondo(10,470)=#388239FF titulo(minX=143 tinta=156)
+        nav_b24_test.go:192: nav-pintado-top2: fondo(10,470)=#7BCE1FFF titulo(minX=83 tinta=648)
+        nav_b24_test.go:210: nav-pintado-pop: fondo(10,470)=#388239FF titulo(minX=143 tinta=156)
+    --- PASS: TestNavPintadoB24 (0.00s)
+    === RUN   TestNavHitTestB24
+        nav_b24_test.go:242: nav-hit: raiz=0x7000 top2=0x7010
+    --- PASS: TestNavHitTestB24 (0.01s)
+    PASS
+    ok  	nucleo/maquina	0.104s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.995s
+    ok  	nucleo/loader	0.002s
+    ```

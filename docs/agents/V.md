@@ -940,3 +940,54 @@ Verificación V15 (literal): `node --check web/demos.js` y
 clave `"UIKit 10": "uikit10"` y de la opción `value="uikit10"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V16 — Registro de la undécima demo UIKit de B52 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B51/B52: progress view, demo uikit11 y
+tests); nada de V1–V15 se perdió al hacer `git reset --hard main`
+(punta tras la integración B52), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V15 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit11"`, nombre visible
+  «UIKit 11», `bundle "demo.nucleo.uikit11"`, `archivo
+  "demos/uikit11.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de barra de progreso
+  sin CSS nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "barra de
+  progreso UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 25`, siguiente al de «UIKit 10»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  `UIProgressView` con progreso 0,37 fijado por la propia demo (bits
+  `0x3EBD70A4` leídos por getter) y borde exacto del relleno en x=123
+  (`TestDemoUIKit11B52`, `docs/agents/B.md:3828-3833`); ruta HTTP 200
+  (1068 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 11": "uikit11"` en `DEMOS_POR_APP`, junto a
+  «UIKit 10» (nunca por bundle).
+- `web/index.html`: `<option value="uikit11">UIKit 11 · barra de
+  progreso</option>` en `#demo-select`, tras la de UIKit 10.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node):
+antes home 24 / dock 4 / total 30; después **home 25 / dock 4 /
+total 31**. El dock (HUD/Bloc/Tono/Terminal) no se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v16.mjs`): click en
+`.app[data-app="UIKit 11"]` → Ejecutar (un lote; la demo termina en 65
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit11`, eventos `UIProgressView alloc` /
+`initWithFrame:` / `setProgress:animated:` reales, `errores=[]`.
+Captura `~/Develop/.tmp/v16-uikit11.png`: barra de progreso con el
+relleno al 37% visible en el teléfono. El gate conjunto en destino
+(8766, `cdp-check` + click «UIKit 11») lo ejecuta el orquestador al
+integrar.
+
+Verificación V16 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit11.json` → `200 1068`;
+`curl …/demos.js` → `200 32183` (8772 de este worktree); grep de la
+clave `"UIKit 11": "uikit11"` y de la opción `value="uikit11"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

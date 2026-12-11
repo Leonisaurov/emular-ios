@@ -65,6 +65,9 @@ type VistaPlana struct {
 	TabItems []TabItemPlana
 	// Filas de UITableView (B21): rects absolutos ya calculados
 	// (altoFilaTabla por fila desde el origen de la tabla).
+	// En UICollectionView (B25) son las celdas de la rejilla
+	// (80×80 declarados, columnas derivadas del ancho), también con
+	// rects absolutos y Seleccionada en la elegida.
 	Filas []FilaPlana
 	// Titulo es el título de un UIButton (`setTitle:forState:` ya
 	// resuelto; "" si nunca se fijó). Sólo presente si EsBoton.
@@ -190,6 +193,18 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 						Titulo:       titulo,
 						Seleccionada: i == v.TablaSelFila,
 					})
+				}
+			}
+			if v.Clase == "UICollectionView" {
+				if cols := columnasColeccion(v.Rect[2]); cols > 0 {
+					for i, titulo := range v.ColeccionTitulos {
+						col, fila := i%cols, i/cols
+						vp.Filas = append(vp.Filas, FilaPlana{
+							Rect:         [4]float32{v.Rect[0] + float32(col*anchoCeldaColeccion), v.Rect[1] + float32(fila*altoCeldaColeccion), anchoCeldaColeccion, altoCeldaColeccion},
+							Titulo:       titulo,
+							Seleccionada: i == v.ColeccionSelItem,
+						})
+					}
 				}
 			}
 			if v.Clase == "UITabBar" && len(v.TabItems) > 0 {

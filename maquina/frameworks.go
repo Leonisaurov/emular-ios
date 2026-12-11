@@ -314,6 +314,22 @@ const altoFilaTabla = 44
 // (constante declarada, B22), sólo en modo multi-sección.
 const altoCabeceraTabla = 28
 
+// Celda de UICollectionView mínima (B25): 80×80 pt con interlineado 0
+// (sin huecos entre celdas, declarado); las columnas se derivan del
+// ancho del rect (ancho/80, entero): con ancho <80 no hay columnas y
+// ninguna celda es visible ni seleccionable.
+const anchoCeldaColeccion = 80
+const altoCeldaColeccion = 80
+
+// columnasColeccion deriva el nº de columnas de la rejilla desde el
+// ancho en puntos del rect de la colección (B25).
+func columnasColeccion(ancho float32) int {
+	if ancho < anchoCeldaColeccion {
+		return 0
+	}
+	return int(ancho / anchoCeldaColeccion)
+}
+
 // SeccionTabla es una sección de la tabla mínima (B22): título de
 // cabecera ya resuelto ("" si no se declaró) y filas ya resueltas.
 type SeccionTabla struct {
@@ -415,6 +431,12 @@ type VistaUI struct {
 	TablaCabecerasPend []string `json:"-"`
 	TablaMulti         bool     `json:"tabla_multi,omitempty"`
 	TablaSelSec        int      `json:"tabla_sel_sec"`
+	// UICollectionView mínima (B25): títulos por setCellTitles:
+	// (simplificación declarada, sin dataSource), selección
+	// exclusiva (-1 = ninguna) y delegate opcional.
+	ColeccionTitulos   []string `json:"coleccion_titulos,omitempty"`
+	ColeccionSelItem   int      `json:"coleccion_sel_item"`
+	ColeccionDelegado  uint32   `json:"-"`
 	// UITabBar (B20): objetos item en orden, seleccionado y delegate.
 	TabItems        []uint32 `json:"tab_items,omitempty"`
 	TabSeleccionado uint32   `json:"-"`
@@ -461,7 +483,7 @@ func (e *EstadoHLE) obtenerVista(objeto uint32, clase string) *VistaUI {
 		}
 		return v
 	}
-	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1}
+	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1}
 	e.Vistas[objeto] = v
 	return v
 }

@@ -373,6 +373,28 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			}
 			return
 		}
+		if v.Clase == "UICollectionView" {
+			// Celdas (B25): rect aplicado con el desplazamiento del
+			// scroll ancestro y recorte al rect de la colección como
+			// en la tabla (C1 de B21: intersección con rectPx antes de
+			// pintar). Texto centrado en la celda; la seleccionada
+			// lleva fondo derivado ColorVista2D("UICollectionView#sel")
+			// (declarado, no de UIKit) bajo su texto.
+			clipCeldas := interseccionRectPx(clipPx, rectPx)
+			for _, f := range v.Filas {
+				rectCeldaPt := [4]float32{f.Rect[0] + dxPt, f.Rect[1] + dyPt, f.Rect[2], f.Rect[3]}
+				rectCeldaPx := [4]float32{rectCeldaPt[0] * float32(esc), rectCeldaPt[1] * float32(esc),
+					rectCeldaPt[2] * float32(esc), rectCeldaPt[3] * float32(esc)}
+				if f.Seleccionada {
+					rellenarRect2D(destino, ancho, alto, rectCeldaPx,
+						ColorVista2D("UICollectionView#sel", v.Objeto), clipCeldas)
+				}
+				if f.Titulo != "" {
+					pintarTexto2D(destino, ancho, alto, rectCeldaPt, f.Titulo, true, esc, clipCeldas, 1)
+				}
+			}
+			return
+		}
 		if v.Clase == "UITextField" {
 			// Campo de texto (B12): una línea siempre. Con texto real
 			// seguro se pintan puntos; vacío se pinta el placeholder

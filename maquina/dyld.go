@@ -777,6 +777,8 @@ func (m *Maquina) Llamar(simbolo string) error {
 				vista.TabDelegado = m.Registros.R[2]
 			} else if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Clase == "UITableView" {
 				vista.TablaDelegado = m.Registros.R[2]
+			} else if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Clase == "UICollectionView" {
+				vista.ColeccionDelegado = m.Registros.R[2]
 			}
 			m.Registros.R[0] = receptor
 		case "buttonWithType:":
@@ -1119,6 +1121,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else {
 				m.Registros.R[0] = 0
 			}
+
 		case "setRowTitles:":
 			// UITableView SIMPLIFICADO (B21, declarado): las filas se
 			// definen con un NSArray de NSString vía este setter propio
@@ -1220,6 +1223,31 @@ func (m *Maquina) Llamar(simbolo string) error {
 					sec = 0
 				}
 				m.Registros.R[0] = m.HLE.obtenerIndexPath(sec, vista.TablaSelFila)
+			} else {
+				m.Registros.R[0] = 0
+			}
+		case "setCellTitles:":
+			// UICollectionView SIMPLIFICADO (B25, declarado): las
+			// celdas se definen con un NSArray de NSString vía este
+			// setter propio (no es API de UIKit ni finge un
+			// dataSource/layout con callbacks). Una sección (0), en
+			// orden fila a fila; la selección fuera de rango se pierde.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.ColeccionTitulos = nil
+			if lista, ok := m.HLE.Arrays[m.Registros.R[2]]; ok {
+				for _, obj := range lista {
+					vista.ColeccionTitulos = append(vista.ColeccionTitulos, m.claveDeObjeto(obj))
+				}
+			} else if m.Registros.R[2] != 0 {
+				m.Diag.Evento("hle", fmt.Sprintf("UICollectionView setCellTitles: NSArray desconocido 0x%X", m.Registros.R[2]))
+			}
+			if vista.ColeccionSelItem >= len(vista.ColeccionTitulos) {
+				vista.ColeccionSelItem = -1
+			}
+			m.Registros.R[0] = receptor
+		case "indexPathForSelectedItem":
+			if vista, ok := m.HLE.Vistas[receptor]; ok && vista.ColeccionSelItem >= 0 {
+				m.Registros.R[0] = m.HLE.obtenerIndexPath(0, vista.ColeccionSelItem)
 			} else {
 				m.Registros.R[0] = 0
 			}
@@ -3083,12 +3111,16 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	if selector == "touchesEnded:withEvent:" && m.despacharBotonUIKit(x, y, "envio") {
 		return nil
 	}
-	// UITabBar (B20), UITableView (B21) y UISwitch (B15): tras los
-	// botones (un botón encima gana el toque); orden Boton>TabBar>Tabla>Switch.
+	// UITabBar (B20), UITableView (B21), UICollectionView (B25) y
+	// UISwitch (B15): tras los botones (un botón encima gana el
+	// toque); orden Boton>TabBar>Tabla>Coleccion>Switch.
 	if selector == "touchesEnded:withEvent:" && m.despacharTabBarUIKit(x, y, "envio") {
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.despacharTablaUIKit(x, y, "envio") {
+		return nil
+	}
+	if selector == "touchesEnded:withEvent:" && m.despacharColeccionUIKit(x, y, "envio") {
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.despacharSwitchUIKit(x, y, "envio") {
@@ -3697,6 +3729,80 @@ func (m *Maquina) despacharTablaUIKit(x, y float32, desde string) bool {
 	return false
 }
 
+// despacharColeccionUIKit (B25): un toque terminado dentro de una
+// celda visible la selecciona en exclusiva (sección 0, item en orden
+// fila a fila) y consume el evento. Tras botones/tab bar/tabla y
+// antes que el switch (orden declarado Boton>TabBar>Tabla>Coleccion>Switch).
+// Rejilla derivada: columnas = ancho/80 (entero), celdas 80×80 sin
+// huecos; fuera de celdas —franja derecha sin columna completa o por
+// debajo de la última fila— no selecciona. Rect efectivo y viewports
+// vía transformadaScrollHit (scroll propio NO modelado: lo aporta un
+// UIScrollView ancestro); oculto/ventana/modal/nav vía botonAlcanzable.
+// Con delegate y IMP se despacha collectionView:didSelectItemAtIndexPath:
+// con el NSIndexPath modelado (0, item); sin delegate la selección vale igual.
+func (m *Maquina) despacharColeccionUIKit(x, y float32, desde string) bool {
+	if !m.HLE.UIActiva {
+		return false
+	}
+	objetos := make([]uint32, 0)
+	for obj, v := range m.HLE.Vistas {
+		if v.Clase == "UICollectionView" && len(v.ColeccionTitulos) > 0 {
+			objetos = append(objetos, obj)
+		}
+	}
+	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
+	for _, objeto := range objetos {
+		vista := m.HLE.Vistas[objeto]
+		dx, dy, viewports := m.transformadaScrollHit(objeto)
+		effX, effY := vista.Rect[0]+dx, vista.Rect[1]+dy
+		if x < effX || x > effX+vista.Rect[2] || y < effY || y > effY+vista.Rect[3] {
+			continue
+		}
+		fueraDeViewport := false
+		for _, vp := range viewports {
+			if x < vp[0] || x > vp[0]+vp[2] || y < vp[1] || y > vp[1]+vp[3] {
+				fueraDeViewport = true
+				break
+			}
+		}
+		if fueraDeViewport {
+			continue
+		}
+		cols := columnasColeccion(vista.Rect[2])
+		if cols <= 0 {
+			continue
+		}
+		relX, relY := x-effX, y-effY
+		col := int(relX / anchoCeldaColeccion)
+		fila := int(relY / altoCeldaColeccion)
+		if col < 0 || col >= cols || fila < 0 {
+			continue // franja derecha sin columna completa
+		}
+		item := fila*cols + col
+		if item >= len(vista.ColeccionTitulos) {
+			continue // por debajo de la última fila con celdas
+		}
+		if !m.botonAlcanzable(objeto, x, y) {
+			continue
+		}
+		vista.ColeccionSelItem = item
+		despachada := false
+		if vista.ColeccionDelegado != 0 {
+			clase := m.HLE.Instancias[vista.ColeccionDelegado]
+			if imp := m.HLE.Metodos[clase]["collectionView:didSelectItemAtIndexPath:"]; imp != 0 {
+				ip := m.HLE.obtenerIndexPath(0, item)
+				if m.iniciarEvento4(imp, vista.ColeccionDelegado, m.direccionCadena("collectionView:didSelectItemAtIndexPath:"), objeto, ip, false) {
+					m.HLE.EventosBucle++
+					despachada = true
+				}
+			}
+		}
+		m.Diag.Evento("hle", fmt.Sprintf("UICollectionView 0x%X -> item %d (delegateDespachado=%v)", objeto, item, despachada))
+		return true
+	}
+	return false
+}
+
 // despacharSwitchUIKit (B15): un toque terminado dentro del rect
 // efectivo de un UISwitch lo alterna (on<->off) y consume el evento.
 // Se llama DESPUÉS de despacharBotonUIKit en ambos caminos: un botón
@@ -3785,6 +3891,9 @@ func (m *Maquina) despacharToquesUIKit() bool {
 		return true
 	}
 	if m.despacharTablaUIKit(x, y, "idle") {
+		return true
+	}
+	if m.despacharColeccionUIKit(x, y, "idle") {
 		return true
 	}
 	if m.despacharSwitchUIKit(x, y, "idle") {

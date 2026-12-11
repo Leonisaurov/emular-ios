@@ -1759,3 +1759,45 @@
     Gate de las condiciones:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.054s` / `ok      nucleo/cpu 0.012s`.
+
+- A39-PRIMER-NOEMISIBLE (2026-12-11; commits `6746309` perfil,
+  `e6c1cc1` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): identificación del
+  primer bloque no emisible del modelo acumulativo de A38 y censo total
+  por oráculo del propio emisor sobre el universo del mapa
+  post-extensión (sin cambiar la medición: el censo corre tras las fases
+  de ruta, sin tocar máquinas).
+  - Tabla literal (idéntica en las dos corridas de 10M salvo TIEMPO):
+    `A39_PRIMER_ERROR pasoLimite=449 bloqueCulpable=thumb:0x6889C
+    entradaPor=cierreSucesores ofensorPc=428200 opOfensor=extender
+    regla=operacionFueraDelSubconjunto
+    errorEmisor="emisor: operación extender (OpCPU 50) fuera del
+    subconjunto en thumb:0x6889C"`;
+    `A39_CENSO compilables=1957 emisibles=1854 noEmisibles=103
+    fueraDePredicado=37 pasosEnNoEmisibles=1663693
+    blxEnNoEmisibles=3516 svcEnNoEmisibles=0
+    grupos=[45x blx-reg; 24x desplazamiento por registro;
+    15x extender; 7x mul; 5x registro fuera del banco;
+    4x tabla(42); 2x tabla(43); 1x mla] …`.
+    En la misma corrida, snapshots intactos:
+    `A26_CONTINUACION … pasosPuro=1000000`;
+    `A27_CONTINUACION … pasosMixtoWasm=1000000`;
+    equivalencia A36 intacta: `identicas=229` con
+    `eqTraspasoWasm=true` gateando.
+  - Lectura acotada: el primer fallo entra **por el cierre de
+    sucesores** (no es un bloque necesario de esa ventana ni estaba en
+    la caché previa), con una instrucción `extender` en su propio PC —
+    regla «operación fuera del subconjunto» de `validarEmision`, citada
+    del error literal del emisor, no de una impresión—. El bloqueo no
+    es una única clase de opcode: 103 bloques compilables no emisibles
+    dispersos en 8 grupos de causa (dominan el propio blx-reg, 45, y el
+    desplazamiento por registro, 24), que concentran 1663693 pasos
+    ejecutados (16,6 %) incluidos los 3516 BLX-reg y ningún SVC. Nada
+    se afirma sobre que «arreglando X» la ruta acumulativa sea viable
+    (eso exige medición posterior y decisión D5, fuera de esta tarea).
+    El instrumento sí separa «compilable» (predicado, intacto) de
+    «emisible» (oráculo singleton del emisor: solo el fallo por sucesor
+    ausente cuenta como emisible en conjunto cerrado).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.086s` / `ok      nucleo/cpu 0.012s`.

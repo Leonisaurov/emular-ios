@@ -1214,6 +1214,19 @@
       "proxima_accion": "Decodificar el PC de los pasos sin op y re-emitir la clasificación"
     },
     {
+      "id": "D17-BOLA-INMOVIL-LARGA",
+      "objetivo": "Clasificar con evidencia ejecutada por qué la dosis larga50(d) válida (interferido=false) ejecutó ~95M pasos sin mover la bola en ninguna de 14 muestras y con la ejecución por lotes del arrastre 1 congelada tras ~300 moves mientras el arrastre 2 ejecutó 50 000 pasos/move: lectura bola() fija, tilt que no llega al HLE durante el arrastre, o estado de la app insensible al tilt",
+      "prioridad": 3,
+      "dependencias": ["D16-ENTRADA-LARGA50"],
+      "criterios_aceptacion": ["hipótesis discriminadas con muestreo de entrada DURANTE el arrastre (acel/giro por tramo, no solo antes/después) y pasos por tramo literales", "defecto de handler/lectura reparado en general con test rojo→verde si se demuestra; si es estado de la app, clasificación con la evidencia del estado (sin forzar _unlockall_levels/teletransportes/inyección)", "docs/agents/D.md actualizado con la tabla literal por hipótesis"],
+      "estado": "EN_CURSO",
+      "responsable": "D",
+      "archivos": ["scripts/cdp-entrada-check.mjs", "web/*", "maquina/*", "docs/agents/D.md"],
+      "commit_base": "ddc1d6b",
+      "evidencia": "larga50d (2026-12-11): interferido=false, movio=false, bola (-8.276,-8.658,13.344) idéntica en 14 muestras, pasos 16,0M→95,1M con arrastre1 congelado en 19000416 desde @300 y arrastre2 a 50000/move; captura ~/Develop/.tmp/d16-larga50d.png",
+      "proxima_accion": "Muestrear entrada durante el arrastre y discriminar lectura/handler/estado"
+    },
+    {
       "id": "E1-REGRESION-SEGURIDAD",
       "objetivo": "Suite de regresión y robustez independiente: fuzzing acotado de loader/Mach-O/ZIP, límites de memoria y rutas, fugas en sesiones largas (sin calificar crecimiento como fuga sin demostrarlo)",
       "prioridad": 5,

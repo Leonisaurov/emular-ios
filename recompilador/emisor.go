@@ -1139,8 +1139,10 @@ func (em *emisor) emitirDatos(codigo []byte, ins InstrIR) []byte {
 		case IROpMov:
 			codigo = valorOperando2(codigo, ins)
 		case IROpMvn:
+			// NOT no existe en WASM: ~x = x ^ -1 (el antiguo opI32Not
+			// 0x67 es i32.clz y producía clz(x); cazado en A24).
 			codigo = valorOperando2(codigo, ins)
-			codigo = append(codigo, opI32Not)
+			codigo = append(codigo, opI32Const, 0x7F, opI32Xor)
 		default:
 			codigo = leerRegEmisor(codigo, ins, ins.Rn)
 			codigo = valorOperando2(codigo, ins)
@@ -1152,7 +1154,8 @@ func (em *emisor) emitirDatos(codigo []byte, ins InstrIR) []byte {
 			case IROpEor:
 				codigo = append(codigo, opI32Xor)
 			case IROpBic:
-				codigo = append(codigo, opI32Not, opI32And)
+				// Rn & ~op2 vía xor con -1 (sin i32.not en WASM).
+				codigo = append(codigo, opI32Const, 0x7F, opI32Xor, opI32And)
 			}
 		}
 		codigo = append(codigo, opGlobalSet, egTmpRes)

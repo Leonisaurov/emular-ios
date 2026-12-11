@@ -1101,6 +1101,74 @@ func TestEmitirDeterminista(t *testing.T) {
 	}
 }
 
+// TestEmitirWASMBicYMvn (regresión A24): el antiguo opI32Not (0x67) es
+// i32.clz en WASM, no un NOT (inexistente): BIC/MVN emitían
+// Rn & clz(op2)/clz(op2). Cazado al ejecutar la ventana real del IPA
+// (bic sp,sp,#7 dejaba sp=0 y el push Thumb paraba fuera de rango). El
+// NOT se emite como xor con -1; estos diferenciales caían antes del fix.
+func TestEmitirWASMBicYMvn(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skipf("node no disponible para el harness WASM del emisor: %v", err)
+	}
+	t.Run("entrada real con bic sp", func(t *testing.T) {
+		programa := []uint32{
+			0xE59D0000, // ldr r0,[sp]
+			0xE28D1004, // add r1,sp,#4
+			0xE2804001, // add r4,r0,#1
+			0xE0812104, // add r2,r1,r4,lsl#2
+			0xE3CDD007, // bic sp,sp,#7
+			0xE1A03002, // mov r3,r2
+			0xE12FFF1E, // bx lr
+		}
+		memoria := core.NuevaMemoriaPlana(0x10000, nil)
+		for i, p := range programa {
+			memoria.Escribir32(uint32(0x100+i*4), p)
+		}
+		memoria.Escribir32(0x8004, 0x11223344)
+		bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0x100}, 4096)
+		if err != nil {
+			t.Fatalf("DescubrirBloques: %v", err)
+		}
+		inicial := &core.Registros{R: [16]uint32{13: 0x8004, 14: 0x1000}}
+		modulo, err := EmitirWASM(bloques, ClaveBloque{Dir: 0x100})
+		if err != nil {
+			t.Fatalf("EmitirWASM: %v", err)
+		}
+		wasm := ejecutarWASMNode(t, modulo, inicial, nil, map[uint32]uint32{0x8004: 0x11223344})
+		esperado := ejecutarIRReferenciaMem(t, bloques, ClaveBloque{Dir: 0x100}, inicial, memoria)
+		compararMarco(t, "entrada bic sp", wasm, esperado, inicial)
+		if wasm.Regs[13] != 0x8000 {
+			t.Fatalf("sp WASM=0x%X, esperado 0x8000 (bic #7 alineado)", wasm.Regs[13])
+		}
+	})
+	t.Run("mvn y bic inmediato", func(t *testing.T) {
+		programa := []uint32{
+			0xE1E00001, // mvn r0,r1
+			0xE3C12007, // bic r2,r1,#7
+			0xE12FFF1E, // bx lr
+		}
+		memoria := core.NuevaMemoriaPlana(0x100, nil)
+		for i, p := range programa {
+			memoria.Escribir32(uint32(i)*4, p)
+		}
+		bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0}, 4096)
+		if err != nil {
+			t.Fatalf("DescubrirBloques: %v", err)
+		}
+		inicial := &core.Registros{R: [16]uint32{0: 0xDEAD, 1: 0x8004, 2: 0xBEEF, 14: 0x1000}}
+		modulo, err := EmitirWASM(bloques, ClaveBloque{Dir: 0})
+		if err != nil {
+			t.Fatalf("EmitirWASM: %v", err)
+		}
+		wasm := ejecutarWASMNode(t, modulo, inicial, nil, nil)
+		esperado := ejecutarIRReferencia(t, bloques, ClaveBloque{Dir: 0}, inicial)
+		compararMarco(t, "mvn/bic", wasm, esperado, inicial)
+		if wasm.Regs[0] != ^uint32(0x8004) || wasm.Regs[2] != 0x8000 {
+			t.Fatalf("r0=0x%08X r2=0x%08X, esperado ~r1 y r1&~7", wasm.Regs[0], wasm.Regs[2])
+		}
+	})
+}
+
 // TestEmitirWASMLdrPcDinamico (A24): LDR palabra a PC por id dinámico
 // como PC-en-lista (A20), con interworking por bit 0 y frontera
 // estado=1/id=-2 si el destino no está emitido. Base 0x100 para que el

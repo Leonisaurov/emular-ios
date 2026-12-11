@@ -19244,3 +19244,13 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A40/B43-fix en curso; el frente V queda libre tras V10.
+
+### 2026-12-11 06:20 — B43 integrada (botón con acción) y su regresión V5 corregida; B44 asignada
+- Objetivo: cerrar B43 (escena 1 accionable) tras corregir en destino la regresión que su integración destapó en el test de V5.
+- Hecho: cadena B43 (`c5120d5`..`048ab6d`) integrada por cherry-pick; al verificar en destino, el gate falló en `TestToqueDemoVisiblePromueveYEntregaV5` (esperaba el fallback sin handler justo en la coordenada del botón, ya con acción real): la rama de B no incluía ese test. Corrección integrada (`161ca02` solo en su adaptación del test —el puerto dyld duplicado de V5 se descartó al fusionar porque main ya lo tenía— + `a72ed9b` nota): el toque en el botón asevera dispatch al IMP `pulsa:` con marca «PULSADO» conservando promoción, el fallback sin handler queda fijado fuera de controles (`ToquesEntregados=1`) y el descarte sin ventana intacto; re-crítica APROBAR CON CONDICIONES (acotar la frase universal del contador: también incrementa con handler genérico en `dyld.go:3941`) cerrada con `3b5a030` integrado. Gate `./maquina ./loader` verde en destino (la escena 1 conserva su sha `8d8fcdfe…29e5`). Creada B44 (escena con pan recognizer) asignada a B.
+- Comando: `git cherry-pick c5120d5 5c256d2 c08e624 739a74b 048ab6d`;
+  `git cherry-pick 161ca02 a72ed9b` (test adaptado, sin el puerto dyld duplicado);
+  `git cherry-pick 3b5a030`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run TestToqueDemoVisiblePromueveYEntregaV5 ./maquina` + gate completo `./maquina ./loader`.
+- Salida: integración con gate rojo transitorio documentado y corregido; destino final `ok` en ambos paquetes y focalizado.
+- Estado: HECHO. Siguiente vía: A40/B44 en curso; el frente V queda libre tras V10 (siguiente registro: uikit6 hecho; uikit5 en V9; pendientes de manifiesto: ninguno de las escenas 1-6).

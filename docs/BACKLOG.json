@@ -1622,7 +1622,7 @@
       "prioridad": 4,
       "dependencias": ["B42-PANGESTURE"],
       "criterios_aceptacion": ["TestDemoUIKitB34 extendido (o nuevo test): tras cargar+ejecutar la demo, un toque en las coordenadas del botón despacha su acción (PC/IMP capturado o estado observable) y la demo sigue creando las 4 vistas de B34 intactas", "generador determinista: regenerar deja el árbol limpio salvo el cambio declarado de la escena 1 (sha nuevo citado); escenas 2-6 sin diff", "sin regresión B1-B42 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/uikit.go", "web/demos/uikit.json", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "319d718",
@@ -1641,6 +1641,19 @@
       "commit_base": "731afae",
       "evidencia": "A39: 103 no emisibles en singleton (8 causas) con 1663693 pasos (16,6 %); los 1854 restantes pasan validarEmision pero su cierre no fue computado (el crítico lo dejó como dato que falta)",
       "proxima_accion": "Computar cierres transitivos de los 1854 y contar limpios/contaminados con sus pasos"
+    },
+    {
+      "id": "B44-DEMO-PAN",
+      "objetivo": "Séptima escena web ejecutable (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que adjunta un UIPanGestureRecognizer a una vista con target/acción registrados en `metodos`, verificado por la vía real de carga enviando la secuencia began/moved/ended desde el test Go y aseverando los estados y las translations leídas en el callback",
+      "prioridad": 4,
+      "dependencias": ["B43-DEMO-BOTON-ACCION"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera began/changed/ended con translations exactas capturadas en el callback (IMP real), más un ended suelto sin dispatch", "generador determinista sin regresión en escenas 1-6 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B43 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "0ee2877",
+      "evidencia": "B43 integrada (botón de la escena 1 con acción real, regresión V5 corregida en destino verificada); el UIPanGestureRecognizer de B42 no tiene escena web todavía",
+      "proxima_accion": "Generar escena 7 (pan recognizer adjunto) con test de secuencia por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

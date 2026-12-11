@@ -1619,3 +1619,21 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.156s` / `ok      nucleo/cpu 0.012s`.
+  - Condiciones C1/C2 del crítico A36: (C1) la equivalencia por frontera
+    de la ruta mixta ahora exige además `eqTraspasoWasm` (con el
+    traspaso falso ninguna frontera mixta cuenta como idéntica) y la
+    línea `A36_TRAYECTO` lo imprime. (C2) El paso 100000 **no** está
+    entre las 229 seleccionadas (`paso100000EnSeleccion=no`, impreso en
+    la salida junto a `primerPasoSel`/`ultimoPasoSel`): la
+    reconvergencia declarada es sobre las fronteras muestreadas, no
+    sobre ese paso concreto. Re-corrida de 10M tras los arreglos, salida
+    literal:
+    `A36_TRAYECTO seleccionadas=229 criterio=primeras200MasCada5000
+    comparadas=229 identicas=229 primerDivergente=-1
+    eqTraspasoWasm=true paso100000EnSeleccion=no primerPasoSel=28
+    ultimoPasoSel=9060093 …`;
+    `A36_CONTROL_PURO_PURO seleccionadas=229 comparadas=229
+    identicas=229 primerDivergente=-1 …`.
+    Gate de las condiciones:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.134s` / `ok      nucleo/cpu 0.010s`.

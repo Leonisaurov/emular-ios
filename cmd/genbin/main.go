@@ -230,4 +230,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B41: sexta escena web (tab bar con badge y selección) uikit6.json.
+	if err := escribirUIKit6Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

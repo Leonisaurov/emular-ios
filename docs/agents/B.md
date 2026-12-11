@@ -3355,6 +3355,64 @@
     ok  	nucleo/loader	0.003s
     ```
 
+- Entrega B46 (2026-12-11, misma rama, sin push; commits `4e23048`
+  escena 8 generador+JSON, `c23f7a7` test —este handoff va en el
+  siguiente). Octava escena web ejecutable
+  `web/demos/uikit8.json` (bundle `demo.nucleo.uikit8`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit8.json`, 1421 B, sha256 nuevo
+  `58ac06da…224a2e`), generada por `cmd/genbin/uikit8.go`
+  reutilizando el mini-ensamblador y los campos `clases`/`metodos`
+  (escenas 1–7 byte a byte intactas: mismos sha256 tras regenerar).
+  Mapa: el ARM de la demo crea por `_objc_msgSend` (svc #7) la
+  ventana clave visible y una `UIView` objetivo (20,20,280,280),
+  crea un `UITapGestureRecognizer` con `initWithTarget:action:`
+  (target = la propia ventana creada por la demo; acción
+  `alTocar:`) y lo adjunta con `addGestureRecognizer:` —
+  selectores y semántica exactos de B45 (umbral declarado de 10 pt
+  euclídeos en el modelo), sin eslabón simulado. El IMP de
+  `alTocar:` (clase `UIWindow`, campo `metodos`) es ARM real: mueve
+  el recognizer de r2 a r0, llama al getter `state` vía svc #7
+  DURANTE el callback y deja marca «TAP» vía `_NSLog` (svc #6, como
+  B43/B44). Layout fijo del IMP (mov r0,r2 + movw/movt r1 + svc #7
+  = 4 instrucciones): al retornar el getter el PC es IMP+0x10, con
+  r0 = estado — el test avanza instrucción a instrucción hasta ese
+  PC y lee el registro EN ese instante, dentro del IMP (mismo
+  método que la condición 2 de B42 y B44; no se usa captura por STR
+  a memoria). Lo declarado: el estado vale `recognized` (3) durante
+  el callback porque el dispatch lo fija antes del salto con el
+  snapshot del ended (semántica B45); tras el callback queda en
+  `recognized` hasta el siguiente began. Test por la vía real
+  (`TestDemoUIKit8B46`: loader JSON → `Ejecutar`, sin montar HLE a
+  mano ni fijar `UIActiva` — la promoción V5 actúa en el primer
+  toque, como en B44): (a) tap limpio began+ended dentro del umbral
+  ⇒ dispatch una vez con estado 3 leído en el callback y marca
+  «TAP» (began sin dispatch, en `possible`); (b) arrastre con moved
+  a +35 (> 10 pt) en carga fresca ⇒ cancelación sin dispatch ni
+  marca, estado `possible` (control negativo). Determinismo: dos
+  regeneraciones seguidas dejan el árbol limpio y el mismo sha256.
+  Servida en el 8773 (sigue vivo): `curl …/demos/uikit8.json` →
+  `200 1421`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit8B46 -v ./maquina/
+    === RUN   TestDemoUIKit8B46
+        uikit8_demo_b46_test.go:101: uikit8-demo: ventana=0x4000 vista=0x4004 tap=0x4008 IMP=0x8138
+        uikit8_demo_b46_test.go:148: uikit8-tap: limpio en (121,141) reconocido con estado 3 leído en callback
+        uikit8_demo_b46_test.go:172: uikit8-tap-arrastre: moved a +35 cancela sin dispatch ni marca
+    --- PASS: TestDemoUIKit8B46 (0.08s)
+    PASS
+    ok  	nucleo/maquina	0.089s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit8.json
+    200 1421
+    $ sha256sum web/demos/uikit8.json
+    58ac06da335f88b52fe4e7cbecd1b6ef4d7a691b548fc7e5de39ff41ce224a2e  web/demos/uikit8.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	3.501s
+    ok  	nucleo/loader	0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

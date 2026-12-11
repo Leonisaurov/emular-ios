@@ -35,8 +35,15 @@ const (
 	opI32Shl    = 0x74
 	opI32ShrS   = 0x75
 	opI32ShrU   = 0x76
-	opI32Not    = 0x67
+	// Sin opI32Not: WASM no tiene i32.not (0x67 es i32.clz, el bug vivo
+	// corregido en A24-condición; usar negarWasm con xor contra -1).
 )
+
+// negarWasm emite ~x como x ^ -1 (constante sleb de un byte 0x7F),
+// estilo constEmisor del emisor nuevo sin cambiar la estructura pública.
+func negarWasm(codigo []byte) []byte {
+	return append(codigo, opI32Const, 0x7F, opI32Xor)
+}
 
 // Los registros r0..r7 y las banderas N/Z/C/V más un temporal son globales de
 // wasm (índices 0..12): los locales de wasm son por función y una llamada BL
@@ -499,7 +506,8 @@ func compilar(instrs []cpu.Instruccion, dirs []uint32, thumb bool) ([]byte, erro
 					return err
 				}
 				if instr.Operacion == cpu.OperacionBIC {
-					codigo = append(codigo, opI32Not, opI32And)
+					codigo = negarWasm(codigo)
+					codigo = append(codigo, opI32And)
 				} else {
 					switch instr.Operacion {
 					case cpu.OperacionAND:
@@ -521,7 +529,9 @@ func compilar(instrs []cpu.Instruccion, dirs []uint32, thumb bool) ([]byte, erro
 				if err := recompilableRegistro(instr.Rd); err != nil {
 					return err
 				}
-				codigo = append(codigo, opGlobalGet, instr.Rm, opI32Not, opGlobalSet, instr.Rd)
+				codigo = append(codigo, opGlobalGet, instr.Rm)
+				codigo = negarWasm(codigo)
+				codigo = append(codigo, opGlobalSet, instr.Rd)
 				if instr.ActualizarFlags {
 					guardarNZ(instr.Rd)
 				}

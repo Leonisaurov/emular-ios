@@ -2,7 +2,15 @@ package recompilador
 
 import (
 	"bytes"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
+
+	"nucleo/core"
+	"nucleo/cpu"
 )
 
 func TestCompilarA32(t *testing.T) {
@@ -248,5 +256,117 @@ func TestCompilarBucleA32(t *testing.T) {
 	}
 	if !bytes.Contains(modulo, []byte{opI32Load, 0x02, 0x00}) {
 		t.Fatal("el módulo no contiene la carga de memoria")
+	}
+}
+
+// scriptNodeLegado entra por el marco (entrar), ejecuta run() y sale por
+// el marco (salir), volcando r0..r7 y dos palabras de memoria como JSON.
+const scriptNodeLegado = `
+const fs = require('fs');
+const [wasmPath] = process.argv.slice(2);
+const bytes = fs.readFileSync(wasmPath);
+WebAssembly.instantiate(bytes, {}).then(({ instance }) => {
+  const dv = new DataView(instance.exports.memory.buffer);
+  instance.exports.entrar();
+  instance.exports.run();
+  instance.exports.salir();
+  const regs = [];
+  for (let i = 0; i < 8; i++) regs.push(dv.getUint32(0x1000 + i * 4, true));
+  console.log(JSON.stringify({
+    regs, mem200: dv.getUint32(0x200, true), mem204: dv.getUint32(0x204, true),
+  }));
+}).catch((e) => { console.error(String(e)); process.exit(1); });
+`
+
+// TestCompilarLegadoBicMvnNode (condición del crítico A24): el emisor
+// legado (wasm.go, el que usa cmd/engine vía CompilarA32) emitía BIC/MVN
+// con el opcode 0x67 (i32.clz, no un NOT inexistente en WASM). Fijado
+// ejecutando en Node el modulo de CompilarA32 y comparándolo contra el
+// intérprete: bic r0,r1,#0x10 da 0xE0 (con clz daría 0xF0 & clz(0x10)=0x10)
+// y mvn r2,r1 da ~0xF0. Limitación declarada: este subconjunto legado
+// solo tiene globales r0..r7 (recompilableRegistro), así que el caso
+// literal bic sp,sp,#7 no es compilable aquí (se fija el rechazo); el
+// patrón discriminante equivalente se ejecuta en registros bajos.
+func TestCompilarLegadoBicMvnNode(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skipf("node no disponible para el harness del legado: %v", err)
+	}
+	if _, err := CompilarA32([]uint32{0xE3CDD007}); err == nil ||
+		!strings.Contains(err.Error(), "fuera del subconjunto") {
+		t.Fatalf("bic sp,sp,#7 vía CompilarA32: err=%v, esperado rechazo r13 fuera del subconjunto legado", err)
+	}
+	programa := []uint32{
+		0xE3A010F0, // mov r1,#0xF0
+		0xE3C10010, // bic r0,r1,#0x10 -> 0xE0
+		0xE1E02001, // mvn r2,r1 -> 0xFFFFFF0F
+		0xE3A05C02, // mov r5,#0x200
+		0xE5850000, // str r0,[r5]
+		0xE5852004, // str r2,[r5,#4]
+	}
+	modulo, err := CompilarA32(programa)
+	if err != nil {
+		t.Fatalf("CompilarA32 bic/mvn: %v", err)
+	}
+	// La emisión ya no usa 0x67 como supuesta NOT: BIC = xor(-1) + and,
+	// MVN = xor(-1) + global.set r2.
+	if !bytes.Contains(modulo, []byte{opI32Const, 0x7F, opI32Xor, opI32And}) {
+		t.Fatalf("el módulo no contiene la secuencia BIC xor(-1),and: % X", modulo)
+	}
+	if !bytes.Contains(modulo, []byte{opI32Const, 0x7F, opI32Xor, opGlobalSet, 2}) {
+		t.Fatalf("el módulo no contiene la secuencia MVN xor(-1),set r2: % X", modulo)
+	}
+	if bytes.Contains(modulo, []byte{0x67, opI32And}) {
+		t.Fatalf("el módulo aún contiene el patrón legado clz(x),and: % X", modulo)
+	}
+	// Referencia: intérprete real sobre las mismas palabras.
+	regs := &core.Registros{}
+	mem := core.NuevaMemoriaPlana(0x1000, nil)
+	for i, p := range programa {
+		mem.Escribir32(uint32(i*4), p)
+	}
+	it := cpu.NuevoInterpretador(regs, mem, nil)
+	for i := range programa {
+		if err := it.Paso(); err != nil {
+			t.Fatalf("paso intérprete %d: %v", i, err)
+		}
+	}
+	// Ejecución en Node del módulo legado (entrar/run/salir por el marco).
+	dir := t.TempDir()
+	rutaWasm := filepath.Join(dir, "legado.wasm")
+	rutaScript := filepath.Join(dir, "correr.js")
+	if err := os.WriteFile(rutaWasm, modulo, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(rutaScript, []byte(scriptNodeLegado), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	salida, err := exec.Command("node", rutaScript, rutaWasm).Output()
+	if err != nil {
+		if ee, ok := err.(*exec.ExitError); ok {
+			t.Fatalf("node legado falló: %v stderr=%s", err, ee.Stderr)
+		}
+		t.Fatalf("node legado: %v", err)
+	}
+	var res struct {
+		Regs   []uint32 `json:"regs"`
+		Mem200 uint32   `json:"mem200"`
+		Mem204 uint32   `json:"mem204"`
+	}
+	if err := json.Unmarshal(bytes.TrimSpace(salida), &res); err != nil {
+		t.Fatalf("JSON de node inválido (%q): %v", salida, err)
+	}
+	if len(res.Regs) != 8 {
+		t.Fatalf("regs de node=%v, esperados 8", res.Regs)
+	}
+	for _, r := range []uint32{0, 1, 2, 5} {
+		if res.Regs[r] != regs.R[r] {
+			t.Fatalf("r%d node=0x%08X intérprete=0x%08X", r, res.Regs[r], regs.R[r])
+		}
+	}
+	if res.Regs[0] != 0xE0 || res.Regs[2] != 0xFFFFFF0F {
+		t.Fatalf("node r0=0x%08X r2=0x%08X, esperado 0xE0/0xFFFFFF0F (clz daría 0x10/%d)", res.Regs[0], res.Regs[2], 0x18)
+	}
+	if res.Mem200 != mem.Leer32(0x200) || res.Mem204 != mem.Leer32(0x204) {
+		t.Fatalf("mem node=[0x%08X,0x%08X] intérprete=[0x%08X,0x%08X]", res.Mem200, res.Mem204, mem.Leer32(0x200), mem.Leer32(0x204))
 	}
 }

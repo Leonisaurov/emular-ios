@@ -1792,12 +1792,26 @@
     es una única clase de opcode: 103 bloques compilables no emisibles
     dispersos en 8 grupos de causa (dominan el propio blx-reg, 45, y el
     desplazamiento por registro, 24), que concentran 1663693 pasos
-    ejecutados (16,6 %) incluidos los 3516 BLX-reg y ningún SVC. Nada
+    ejecutados (16,6 %) incluidos los 3516 BLX-reg (cada uno vive en un bloque que el emisor rechaza) y ningún SVC. Nada
     se afirma sobre que «arreglando X» la ruta acumulativa sea viable
     (eso exige medición posterior y decisión D5, fuera de esta tarea).
     El instrumento sí separa «compilable» (predicado, intacto) de
     «emisible» (oráculo singleton del emisor: solo el fallo por sucesor
-    ausente cuenta como emisible en conjunto cerrado).
+    ausente cuenta como emisible en conjunto cerrado). Alcance (condición
+    del crítico A39): los 1854 pasan validarEmision en singleton; serían
+    emisibles en conjunto cerrado solo si su cierre evita los 103 no
+    emisibles (no medido: el censo no computa cierres).
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.086s` / `ok      nucleo/cpu 0.012s`.
+  - Condición editorial del crítico A39 (solo texto en DISENO §8 y este
+    handoff, sin re-correr el perfil ni cambiar números): los 1854 del
+    censo pasan validarEmision en singleton; serían emisibles en
+    conjunto cerrado solo si su cierre evita los 103 no emisibles (no
+    medido: el censo no computa cierres) —eliminada la afirmación
+    anterior en vigente—. Suavizada también la atribución por bloque:
+    cada BLX-reg ejecutado vive en un bloque que el emisor rechaza (un
+    bloque con una violación anterior agruparía en otra causa y no está
+    probado por bloque que el BLX sea su motivo de rechazo). Gate de la condición:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.146s` / `ok      nucleo/cpu 0.009s`.

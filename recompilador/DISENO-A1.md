@@ -915,12 +915,12 @@ subconjunto» según `validarEmision` del propio emisor, citado literal
 en la salida—. Censo por oráculo del emisor sobre el universo del mapa
 post-extensión (1994 bloques: 1957 compilables según el predicado, 37
 fuera de él, contados aparte): **103 bloques compilables no emisibles**
-(1854 sí emisibles en conjunto cerrado), en 8 grupos de causa —
+(1854 pasan validarEmision en singleton; serían emisibles en conjunto cerrado solo si su cierre evita los 103 no emisibles (no medido: el censo no computa cierres)), en 8 grupos de causa —
 blx-reg 45, desplazamiento por registro 24, extender 15, mul 7,
 registro fuera del banco 5, tabla 4+2, mla 1—. Esos 103 bloques
 concentran **1663693 pasos ejecutados** de la traza (16,6 %), incluidos
 los **3516 BLX-reg** (todo BLX-reg ejecutado vive en un bloque que el
-emisor rechaza por contener ese mismo BLX-reg) y **0 SVC**. Lectura
+emisor rechaza) y **0 SVC**. Lectura
 acotada: el bloqueo **no es una única clase de opcode** —está disperso
 en 8 reglas del emisor, con dos familias dominantes (el propio
 blx-reg, 45 bloques, y el desplazamiento por registro, 24)—; nada se

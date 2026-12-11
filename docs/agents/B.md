@@ -2294,3 +2294,57 @@
     ok  	nucleo/maquina	0.282s
     ok  	nucleo/loader	0.003s
     ```
+
+- Entrega B31 (2026-12-11, misma rama, sin push; commits `4bb2a08`
+  modelo+pintado, `fbd5b29` tests —este handoff va en el siguiente):
+
+  - `UITextField` mínimo sobre el almacenamiento de B28 y la
+    edición al final de B29, sin camino paralelo: `alloc`/
+    `initWithFrame:` por el handler genérico (sin frame: rect cero
+    declarado como en B28, sin inventar el de UIKit),
+    `setText:`/`text` con el mismo round-trip verbatim (el
+    almacenamiento conserva `\n` y espacios repetidos).
+  - UNA línea declarado: el pintado muestra sólo la PRIMERA línea
+    (el helper compartido de B11 ya recorta a `segmentos[:1]` en
+    modo 1 línea). El enmascarado secure cuenta las runas de esa
+    primera línea — antes contaba el texto completo tras el `\n`
+    (test rojo→verde `TestTextFieldSaltoLineaB31`: con secure,
+    "ab\ncdef" pinta exactamente como "ab").
+  - `secureTextEntry:` setter (bool en r2) ya existía de B12; se
+    añade el getter `secureTextEntry` de la API real junto al
+    `isSecureTextEntry` de B12 (mismo valor 0/1). Con secure, el
+    PINTADO enmascara con • por carácter de la primera línea (sin
+    ningún glifo real: el render coincide píxel a píxel con pintar
+    los propios •) sin mutar el modelo — `text` sigue devolviendo
+    el texto íntegro tras enmascarar, y al apagar secure el pintado
+    restaura el texto real idéntico. El enmascarado vive solo en
+    el pintado.
+  - Edición al final generalizada: la guarda de
+    `insertText:`/`deleteBackward:` admite ahora `UITextView`
+    (B29, byte a byte en la suite) y `UITextField`; `UILabel` sigue
+    ignorándolos. Sin cursor/selección/teclado/firstResponder
+    modelados: fuera de alcance declarado, sin editor fingido.
+  - Placeholder: YA modelado desde B12 (se pinta con texto vacío,
+    sin cursor) — se conserva tal cual, declarado aquí.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestTextFieldDispatchB31|TestTextFieldSecurePintadoB31|TestTextFieldEdicionB31|TestTextFieldSaltoLineaB31' -v ./maquina/
+    === RUN   TestTextFieldSaltoLineaB31
+        textfield_b31_test.go:80: textfield-salto-linea: primera linea manda, tambien enmascarando
+    --- PASS: TestTextFieldSaltoLineaB31 (0.00s)
+    === RUN   TestTextFieldDispatchB31
+        textfield_b31_test.go:132: textfield-dispatch: round-trip verbatim y secure set/get ok
+    --- PASS: TestTextFieldDispatchB31 (0.00s)
+    === RUN   TestTextFieldSecurePintadoB31
+        textfield_b31_test.go:164: textfield-secure: •×7 sin mutar el modelo (text sigue «Secreto»)
+    --- PASS: TestTextFieldSecurePintadoB31 (0.00s)
+    === RUN   TestTextFieldEdicionB31
+        textfield_b31_test.go:199: textfield-edicion: insertar/borrar al final con text coherente
+    --- PASS: TestTextFieldEdicionB31 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.010s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.203s
+    ok  	nucleo/loader	0.002s
+    ```

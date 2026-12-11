@@ -18803,3 +18803,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A22/B16 en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 02:37 — B16 integrada (botones en scroll); B17 asignada
+- Objetivo: integrar B16 (helper común de transformada scroll para botones) tras crítica APROBAR.
+- Hecho: cherry-pick `2eb91e2`..`69a2de8` → `main` (`f8421f0`..`ce27d25`); gate `./maquina ./loader` verde en destino y WASM reconstruido (el web-check de cierre sigue diferido hasta que termine la dosis larga50 en curso). Queda anotado el hueco menor del crítico (test combinado botón+switch+scroll) como B17. Creada B17 asignada a B.
+- Comando: `git cherry-pick 2eb91e2 ea4c869 69a2de8`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A22-fix/B17 en curso; dosis larga50 del orquestador corriendo en segundo plano.

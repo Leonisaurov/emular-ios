@@ -894,12 +894,25 @@
       "prioridad": 4,
       "dependencias": ["B15-TOQUE-SWITCH"],
       "criterios_aceptacion": ["botón dentro de scroll: toque en su posición efectiva desplazada sí despacha; fuera del viewport u oculto, no (tests ejecutados)", "precedencia botón-sobre-switch en solape se mantiene con scroll de por medio si el test lo fija", "suite B1-B15 en verde"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go"],
       "commit_base": "da19a0a",
       "evidencia": "B15: limitación declarada — despacharBotonUIKit ni desplaza por contentOffset (hueco hermano del fix del switch)",
       "proxima_accion": "Desplazamiento+viewport de scroll en el despacho de botones"
+    },
+    {
+      "id": "B17-COMBINADO-SCROLL",
+      "objetivo": "Test combinado botón+switch+scroll solapados (precedencia botón-sobre-switch con desplazamiento aplicado, vía el helper común de B16) y assert directo del helper sin VistaUI (0,0,nil) fijado por test",
+      "prioridad": 5,
+      "dependencias": ["B16-BOTONES-SCROLL"],
+      "criterios_aceptacion": ["test combinado ejecutado: en solape bajo scroll gana el botón y el switch no alterna; fuera del solape el switch sí alterna", "assert directo del helper sin VistaUI (delegación previa intacta)", "suite B1-B16 en verde"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go (solo si el test destapa defecto)"],
+      "commit_base": "da19a0a",
+      "evidencia": "crítico B16: precedencia bajo scroll es composición lógica de dos hechos probados, sin test combinado; helper sin VistaUI solo indirecto",
+      "proxima_accion": "Test combinado botón+switch+scroll y assert del helper sin VistaUI"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

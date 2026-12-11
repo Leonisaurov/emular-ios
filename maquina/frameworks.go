@@ -537,22 +537,35 @@ type VistaUI struct {
 
 // Estados de gesto (nomenclatura de UIGestureRecognizerState).
 const (
-	gestoPosible   = 0
-	gestoBegan     = 1
-	gestoChanged   = 2
-	gestoEnded     = 3
-	gestoCancelled = 4
+	gestoPosible    = 0
+	gestoBegan      = 1
+	gestoChanged    = 2
+	gestoEnded      = 3
+	gestoCancelled  = 4
+	gestoRecognized = 3 // == gestoEnded, como en UIKit (discreto)
 )
 
-// PanRecogUI es un UIPanGestureRecognizer mínimo (B42): objetivo
-// adjunto (0 = ninguno), target/acción registrados y tracking del
-// gesto en curso (origen en coordenadas de pantalla y snapshot de
-// translation del último dispatch, que es lo que leen los getters).
+// umbralTapPuntos (B45, DECLARADO): desplazamiento euclídeo máximo
+// en puntos desde el began para que un UITapGestureRecognizer
+// reconozca al llegar el ended. Superarlo en un moved o en el
+// propio ended cancela el reconocimiento sin dispatch.
+const umbralTapPuntos float32 = 10
+
+// PanRecogUI es un UIPanGestureRecognizer mínimo (B42) y, con EsTap,
+// un UITapGestureRecognizer mínimo (B45) sobre el MISMO registro y
+// la MISMA maquinaria (adjunción, target/acción, estados, slot
+// único de tracking — ver enviarToqueSelector): el tipo lo fija la
+// clase del receptor en alloc/initWithTarget:/addTarget:.
+// Objetivo adjunto (0 = ninguno), target/acción registrados y
+// tracking del gesto en curso (origen en coordenadas de pantalla y
+// snapshot de translation del último dispatch, que es lo que leen
+// los getters).
 type PanRecogUI struct {
 	Objeto  uint32
 	Vista   uint32
 	Target  uint32
 	Accion  string
+	EsTap   bool
 	Estado  int
 	OrigenX float32
 	OrigenY float32

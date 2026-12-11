@@ -759,6 +759,11 @@ func (m *Maquina) Llamar(simbolo string) error {
 			objeto := m.HLE.SiguienteObj
 			m.HLE.SiguienteObj += 4
 			m.HLE.Instancias[objeto] = clase
+			if clase == "UITapGestureRecognizer" || clase == "UIPanGestureRecognizer" {
+				// B45: el tipo del recognizer (tap o pan) nace con la
+				// clase; initWithTarget:action:/addTarget: lo reafirman.
+				m.panRecogDe(objeto).EsTap = clase == "UITapGestureRecognizer"
+			}
 			if clase == "UIButton" {
 				// `[[UIButton alloc] initWithFrame:]` también es un botón
 				// despachable, no sólo `buttonWithType:`.
@@ -1868,16 +1873,20 @@ func (m *Maquina) Llamar(simbolo string) error {
 			ctrl.Botones = nuevos
 			m.Registros.R[0] = receptor
 		case "initWithTarget:action:":
-			// UIPanGestureRecognizer (B42): target en r2, acción en
+			// UIPanGestureRecognizer (B42) / UITapGestureRecognizer
+			// (B45, misma maquinaria): target en r2, acción en
 			// r3 (cadena C o NSString). Camino de creación elegido
 			// (la API real del recognizer); addTarget:action: también
-			// se admite y reasigna (ver su caso).
+			// se admite y reasigna (ver su caso). El tipo lo fija la
+			// clase del receptor.
 			recog := m.panRecogDe(receptor)
+			recog.EsTap = clase == "UITapGestureRecognizer"
 			recog.Target = m.Registros.R[2]
 			recog.Accion = m.leerCadena(m.Registros.R[3])
 			m.Registros.R[0] = receptor
 		case "addTarget:action:":
 			recog := m.panRecogDe(receptor)
+			recog.EsTap = clase == "UITapGestureRecognizer"
 			recog.Target = m.Registros.R[2]
 			recog.Accion = m.leerCadena(m.Registros.R[3])
 			m.Registros.R[0] = receptor
@@ -3667,21 +3676,40 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		m.ToquesUIKit = true
 		return nil
 	}
-	// Pan recognizer (B42): began dentro de la vista ADJUNTA lo
-	// captura tras la alerta y ANTES que slider/stepper/segmentado/
-	// picker y que el pan interno del scroll (declarado: gana el
-	// recognizer adjunto; el pan de scroll no se rompe — solo cede
-	// cuando el began cae en su vista adjunta). Estados: began una
-	// vez al capturar, changed en cada moved, ended una vez al
-	// terminar (y vuelve a possible); cancelled vuelve a possible
-	// sin ended. Un segundo began sin ended reinicia el origen.
+	// Recognizers adjuntos (pan B42, tap B45, MISMO slot único de
+	// tracking): began dentro de la vista ADJUNTA lo captura tras la
+	// alerta y ANTES que slider/stepper/segmentado/picker, que el
+	// pan interno del scroll y que el dispatch de botones del ended
+	// (declarado: gana el recognizer adjunto de objeto mayor —si
+	// tap y pan comparten vista, el began elige UNO y solo ese
+	// rastrea el gesto: mutuamente excluyentes por construcción—;
+	// el pan de scroll no se rompe — solo cede cuando el began cae
+	// en su vista adjunta). Pan: began una vez al capturar, changed
+	// en cada moved, ended una vez al terminar (y vuelve a
+	// possible). Tap: began/moved NO despachan nada (estado
+	// possible durante el tracking); si el desplazamiento euclídeo
+	// desde el began supera umbralTapPuntos antes del ended, el
+	// reconocimiento se cancela a possible sin dispatch y el
+	// tracking termina (el moved que cruza el umbral se consume;
+	// las fases posteriores siguen la cadena normal); si el ended
+	// llega dentro del umbral, despacha UNA vez con estado
+	// recognized fijado durante el callback (queda recognized
+	// hasta el siguiente began, que lo rearma a possible). Un
+	// ended que ya supera el umbral sin moved previo también
+	// cancela (consumido, sin dispatch). cancelled vuelve a
+	// possible sin dispatch en ambos. Un segundo began sin ended
+	// reinicia el origen.
 	if selector == "touchesCancelled:withEvent:" && m.panRecogActivo {
 		recog := m.panRecogDe(m.panRecogObj)
 		recog.Estado = gestoPosible
 		m.panRecogActivo = false
 		m.panRecogObj = 0
 		m.ToquesUIKit = true
-		m.Diag.Evento("hle", fmt.Sprintf("UIPanGestureRecognizer 0x%X cancelled (vuelve a possible sin ended)", recog.Objeto))
+		nombreRecog := "UIPanGestureRecognizer"
+		if recog.EsTap {
+			nombreRecog = "UITapGestureRecognizer"
+		}
+		m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X cancelled (vuelve a possible sin dispatch)", nombreRecog, recog.Objeto))
 		return nil
 	}
 	if selector == "touchesBegan:withEvent:" && !m.alertaActivo {
@@ -3692,22 +3720,50 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 			recog.TransX, recog.TransY = 0, 0
 			m.TocX, m.TocY = x, y
 			m.ToquesUIKit = true
-			m.despacharPanRecog(obj, x, y, gestoBegan)
+			if recog.EsTap {
+				recog.Estado = gestoPosible
+				m.Diag.Evento("hle", fmt.Sprintf("UITapGestureRecognizer 0x%X gesto iniciado en %.0f,%.0f (sin dispatch hasta reconocer)", obj, x, y))
+			} else {
+				m.despacharPanRecog(obj, x, y, gestoBegan)
+			}
 			return nil
 		}
 	}
 	if selector == "touchesMoved:withEvent:" && m.panRecogActivo {
+		recog := m.panRecogDe(m.panRecogObj)
 		m.TocX, m.TocY = x, y
 		m.ToquesUIKit = true
+		if recog.EsTap {
+			dx, dy := x-recog.OrigenX, y-recog.OrigenY
+			recog.TransX, recog.TransY = dx, dy
+			if dx*dx+dy*dy > umbralTapPuntos*umbralTapPuntos {
+				recog.Estado = gestoPosible
+				m.panRecogActivo = false
+				m.panRecogObj = 0
+				m.Diag.Evento("hle", fmt.Sprintf("UITapGestureRecognizer 0x%X cancelado: desplazamiento %.0f,%.0f supera el umbral %.0f (sin dispatch)", recog.Objeto, dx, dy, umbralTapPuntos))
+			}
+			return nil
+		}
 		m.despacharPanRecog(m.panRecogObj, x, y, gestoChanged)
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.panRecogActivo {
 		obj := m.panRecogObj
+		recog := m.panRecogDe(obj)
 		m.panRecogActivo = false
 		m.panRecogObj = 0
 		m.TocX, m.TocY = x, y
 		m.ToquesUIKit = true
+		if recog.EsTap {
+			dx, dy := x-recog.OrigenX, y-recog.OrigenY
+			if dx*dx+dy*dy <= umbralTapPuntos*umbralTapPuntos {
+				m.despacharPanRecog(obj, x, y, gestoRecognized)
+			} else {
+				recog.Estado = gestoPosible
+				m.Diag.Evento("hle", fmt.Sprintf("UITapGestureRecognizer 0x%X cancelado en ended: desplazamiento %.0f,%.0f supera el umbral %.0f (sin dispatch)", obj, dx, dy, umbralTapPuntos))
+			}
+			return nil
+		}
 		m.despacharPanRecog(obj, x, y, gestoEnded)
 		m.panRecogDe(obj).Estado = gestoPosible
 		return nil

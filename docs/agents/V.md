@@ -424,3 +424,54 @@ Gate Go literal: `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test
 js`. `node --check web/arranque.js` y `web/demos.js` limpios.
 `estadoDetalle` de UIKit actualizado solo con la interacción demostrada
 arriba.
+
+## V6 — Registro de la segunda demo UIKit de B37 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B37: `maquina/uikit2_demo_b37_test.go`,
+`web/demos/uikit2.json`, wasm recompilado); nada de V1–V5 se perdió al
+hacer `git reset --hard main` (punta `038c234`).
+
+Registrado con cableado completo por nombre (lección V3):
+
+- `web/demos.js`: entrada nueva `id "uikit2"`, nombre visible «UIKit 2»,
+  `bundle "demo.nucleo.uikit2"`, `archivo "demos/uikit2.json"`, `tipo
+  demo`, icono del sistema existente (`app__icon--galeria` reutilizada,
+  SVG propio picker/alerta en el mismo estilo, sin CSS nuevo),
+  `categoria "Sistema"` (la misma que UIKit), `arquitectura "ARMv7"`,
+  `descripcion "picker y alerta UIKit"`, `mejora: true`,
+  `enLauncher: true` (`ordenLauncher: 16`), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia:
+  loader+Ejecutar crea `UIPickerView` 2×3 con selección `[-1 2]` y
+  presenta `UIAlertController` «Aviso» con IMPs `0x7600`/`0x7610`
+  (`TestDemoUIKit2B37`, `docs/agents/B.md:2766-2771`); ruta HTTP 200
+  (3050 B); click-through verificado por sonda propia (abajo).
+- `web/arranque.js:719`: `"UIKit 2": "uikit2"` en `DEMOS_POR_APP`, junto
+  a `"UIKit": "uikit"` (nunca por bundle: `porId` cae a `DEMOS[0]` ante
+  no-match).
+- `web/index.html:168`: `<option value="uikit2">UIKit 2 · picker y
+  alerta</option>` en `#demo-select`, tras la de UIKit.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node sobre
+`web/demos.js`): antes home 15 / dock 4 / total 21; después **home 16 /
+dock 4 / total 22**. El dock (HUD/Bloc/Tono/Terminal) no se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v6.mjs`): click en
+`.app[data-app="UIKit 2"]` → Ejecutar (un lote; la demo termina en 217
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit2`, eventos
+`UIAlertController setAlertTitle:/setAlertMessage:/setAlertButtonTitles:/
+setAlertButtonActions:` + `presentViewController:` reales, `errores=[]`.
+Captura `~/Develop/.tmp/v6-uikit2.png`: se ven el picker (Uno/Dos/Tres ·
+Rojo/Verde/Azul, «Azul» seleccionado) y la alerta «Aviso / Elige una
+opcion / Cancelar Aceptar» presentadas en el teléfono. El gate conjunto
+en destino (8766, `cdp-check` + click «UIKit 2») lo ejecuta el
+orquestador al integrar.
+
+Verificación V6 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit2.json` → `200 3050`;
+`curl …/demos.js` → `200 19979` (8772 de este worktree); grep de la
+clave `"UIKit 2": "uikit2"` y de la opción `value="uikit2"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher.

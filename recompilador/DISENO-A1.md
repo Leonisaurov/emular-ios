@@ -965,3 +965,29 @@ posterior y decisión D5, fuera de esta tarea)—. La equivalencia de A36
 (229/229 con `eqTraspasoWasm=true`), los conteos de A38
 (1321/58/171/37/134+0) y A39, los snapshots de A26/A27 y el predicado
 quedan intactos en la misma corrida.
+
+**Concentración en los contaminados (A41, solo instrumento):** por
+pasos ejecutados, los 775 contaminados de A40 están dominados por muy
+pocos bloques: el top-10 suma **5592756** de los 6414123 pasos
+contaminados (**87,2 %**; resto agregado 821367 en los otros 765), y
+solo el top-3 —`thumb:0x64228` 1179648, `thumb:0x62A18` 1082595,
+`thumb:0x62174` 960960— ya suma el 50,3 %. Ningún contaminado es a su
+vez uno de los 103 (son singleton-emisibles por construcción): su
+causa, atribuida desde el propio BFS de A40 sin inventar, es
+«cierre pisa <grupos de los 103 alcanzados>» — en el top-10, cinco
+bloques del entorno `0x64xxx` pisan mul+mla, cuatro pisan
+desplazamiento por registro y uno (`0x62174`) registro fuera del
+banco—. En paralelo, los 103 no-emisibles por pasos están aún más
+concentrados: su top-10 suma **1631195** de 1663693 (**98,0 %**; resto
+32498 en 93), con los dos primeros —`thumb:0x627BA` 877352 y
+`thumb:0x62792` 540290, ambos desplazamiento por registro— sumando el
+85,2 %; en ese top-10 hay seis de desplazamiento por registro, dos de
+extender y dos de blx-reg. Lectura acotada: la contaminación por pasos
+**no está dispersa en esta traza: está concentrada en pocos bloques**
+calientes (y, entre los no-emisibles, en una familia dominante,
+desplazamiento por registro), lo que se enuncia solo como
+concentración medida — nada se afirma sobre que «arreglando X» la ruta
+acumulativa sea viable (eso exige medición posterior y decisión D5,
+fuera de esta tarea)—. La equivalencia de A36 (229/229 con
+`eqTraspasoWasm=true`), los conteos de A38/A39/A40, los snapshots de
+A26/A27 y el predicado quedan intactos en la misma corrida.

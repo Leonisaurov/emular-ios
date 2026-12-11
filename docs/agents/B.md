@@ -1549,3 +1549,42 @@
     ok  	nucleo/maquina	0.594s
     ok  	nucleo/loader	0.004s
     ```
+
+- Entrega B22 (2026-12-11, misma rama, sin push; commits `789c987`
+  modelo+pintado, `340569e` tests —este handoff va en el siguiente):
+
+  - Simplificación DECLARADA (sigue sin fingir dataSource): las
+    secciones las declara la app con `setSections:` (setter propio
+    que toma un NSArray de NSArray de NSString, uno por sección) y
+    `setSectionHeaders:` (NSArray de NSString, opcional; ausente o
+    corta ⇒ cabecera vacía pero presente con su alto
+    `altoCabeceraTabla=28` pt). Ningún callback de dataSource.
+  - Selección: exclusiva en toda la tabla con IndexPath
+    (sección, fila) CORRECTOS en selección, getter
+    `indexPathForSelectedRow` (`section`/`row`) y delegate
+    `tableView:didSelectRowAtIndexPath:` con el IndexPath real de la
+    fila tocada. Tocar una cabecera no selecciona ni consume.
+    `setRowTitles:` sigue siendo sección única sin cabecera: el
+    modelo de B21 se comporta igual (volcados B21 idénticos en la
+    suite). Sin scroll propio (B21): el desplazamiento lo aporta un
+    ancestro; las filas/cabeceras se recortan al rect de la tabla
+    (C1) y al viewport como el resto.
+  - Pintado: cabeceras con fondo derivado `UITableView#hdr`
+    (declarado, distinto del de fila), texto 5x7, separador tras
+    cada cabecera y fila, seleccionada con `UITableView#sel`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestTablaSeccionesDispatchB22|TestPintarTablaSeccionesB22' -v ./maquina/
+    === RUN   TestTablaSeccionesDispatchB22
+        secciones_b22_test.go:121: secciones: sel=(2,0) delegate PC=0x7200
+    --- PASS: TestTablaSeccionesDispatchB22 (0.00s)
+    === RUN   TestPintarTablaSeccionesB22
+        secciones_b22_test.go:170: secciones-pintado: hdrF(24,17)=#FFFFFFFF hdrbg(100,12)=#03AE64FF sel(100,120)=#F6EDE6FF sep-hdr(100,37)=#FFFFFFFF
+    --- PASS: TestPintarTablaSeccionesB22 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.004s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.501s
+    ok  	nucleo/loader	0.003s
+    ```

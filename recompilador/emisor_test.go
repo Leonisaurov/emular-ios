@@ -1026,6 +1026,81 @@ func TestEmitirWASMBlxDesbordePila(t *testing.T) {
 	}
 }
 
+// TestEmitirWASMStmPcEnLista (condición 1 del crítico A20): STM con PC en
+// la lista EJECUTADO en Node —el slot de memoria vale ins.PC en ambas
+// rutas (el emisor guarda la constante ins.PC; EjecutarIR guarda R15,
+// fijado a ins.PC al empezar la instrucción)—.
+func TestEmitirWASMStmPcEnLista(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skipf("node no disponible para el harness WASM del emisor: %v", err)
+	}
+	t.Run("STMIA r0!,{r1,pc}", func(t *testing.T) {
+		// stmia r0!,{r1,pc} (PC en 0x104 = ins.PC=0); bx lr
+		correrMemoriaA32(t, "STM PC en lista",
+			[]uint32{0xE8A08002, 0xE12FFF1E},
+			&core.Registros{R: [16]uint32{0: 0x100, 1: 0xABCD, 14: 0x1000}},
+			map[uint32]uint32{0x108: 0xDEAD0001},
+			[]uint32{0x100, 0x104, 0x108}, 0x400, 0)
+	})
+	t.Run("STMDB sp!,{r0,pc}", func(t *testing.T) {
+		// stmdb sp!,{r0,pc} en 0x00: PC almacenado en sp-4 = 0x1FC vale 0.
+		wasm := correrMemoriaA32(t, "STMDB PC en lista",
+			[]uint32{0xE92D8001, 0xE12FFF1E},
+			&core.Registros{R: [16]uint32{0: 0x1234, 13: 0x200, 14: 0x1000}},
+			map[uint32]uint32{0x200: 0xDEAD0001},
+			[]uint32{0x1F8, 0x1FC, 0x200}, 0x400, 0)
+		if wasm.Mem["508"] != 0 {
+			t.Fatalf("slot PC en STMDB = 0x%X, esperado ins.PC=0", wasm.Mem["508"])
+		}
+		if wasm.Mem["504"] != 0x1234 {
+			t.Fatalf("slot r0 en STMDB = 0x%X, esperado 0x1234", wasm.Mem["504"])
+		}
+	})
+}
+
+// TestEmitirDeterminista fija que la emisión es byte a byte reproducible:
+// mismo mapa emitido dos veces y con las claves insertadas en orden
+// inverso deben dar módulos idénticos (el orden total por clave manda
+// sobre el orden de inserción del mapa de Go).
+func TestEmitirDeterminista(t *testing.T) {
+	medias := []uint16{0xB110, 0x2007, 0x2101, 0x4770, 0x2202, 0x4770}
+	memoria := core.NuevaMemoriaPlana(0x200, nil)
+	for i, m := range medias {
+		memoria.Escribir16(uint32(i*2), m)
+	}
+	bloques, err := DescubrirBloques(memoria, ClaveBloque{Dir: 0, Thumb: true}, 4096)
+	if err != nil {
+		t.Fatalf("DescubrirBloques: %v", err)
+	}
+	primero, err := EmitirWASM(bloques, ClaveBloque{Dir: 0, Thumb: true})
+	if err != nil {
+		t.Fatalf("EmitirWASM 1: %v", err)
+	}
+	segundo, err := EmitirWASM(bloques, ClaveBloque{Dir: 0, Thumb: true})
+	if err != nil {
+		t.Fatalf("EmitirWASM 2: %v", err)
+	}
+	if !bytes.Equal(primero, segundo) {
+		t.Fatalf("doble emisión del mismo mapa difiere (%d vs %d bytes)", len(primero), len(segundo))
+	}
+	// Mapa gemelo construido insertando las claves en orden inverso.
+	claves := make([]ClaveBloque, 0, len(bloques))
+	for clave := range bloques {
+		claves = append(claves, clave)
+	}
+	invertido := map[ClaveBloque]*Bloque{}
+	for i := len(claves) - 1; i >= 0; i-- {
+		invertido[claves[i]] = bloques[claves[i]]
+	}
+	tercero, err := EmitirWASM(invertido, ClaveBloque{Dir: 0, Thumb: true})
+	if err != nil {
+		t.Fatalf("EmitirWASM invertido: %v", err)
+	}
+	if !bytes.Equal(primero, tercero) {
+		t.Fatalf("emisión con inserción inversa difiere (%d vs %d bytes)", len(primero), len(tercero))
+	}
+}
+
 // TestEmitirFueraDeSubconjunto fija la frontera del prototipo: doble
 // palabra compleja, PC en lista, SVC y BL hacen fallar la emisión (nunca se emite algo
 // incorrecto en silencio). El LDR simple y la pila sin PC ya se emiten.

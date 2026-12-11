@@ -827,3 +827,12 @@
   - Siguiente tarea concreta: ninguna familia del emisor pendiente salvo
     VFP-decisión (§7); el siguiente paso con sentido es el A/B de
     velocidad en el motor con el punto de conexión.
+  - Condición del crítico A20 (solo tests; producción intacta, sin
+    divergencia destapada): `TestEmitirWASMStmPcEnLista` ejecuta STMIA
+    r0!,{r1,pc} y STMDB sp!,{r0,pc} en Node asertando que el slot de PC
+    vale ins.PC (0) en ambas rutas y que el resto de slots/centinelas
+    quedan como en `EjecutarIR`; `TestEmitirDeterminista` emite dos
+    veces el mismo mapa y una tercera con las claves insertadas en
+    orden inverso, exigiendo `bytes.Equal` entre los tres módulos (la
+    emisión ya era determinista por construcción: orden total por
+    (Dir, Thumb) sobre las claves, sin ordenador que añadir).

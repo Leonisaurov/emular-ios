@@ -1297,7 +1297,7 @@
       "prioridad": 4,
       "dependencias": ["B32-UISTEPPER"],
       "criterios_aceptacion": ["selectedSegmentIndex set/get por _objc_msgSend; fijar fuera de rango o −1 sin crash (declarado: −1 deselecciona, otro fuera-de-rango clampea o ignora — elegido y fijado)", "toque en segmento selecciona en exclusiva y valueChanged solo por gesto con cambio (fijado con IMP); toque fuera de segmentos no cambia", "pintado: títulos por segmento y seleccionado distinguible en píxeles (volcado); sin regresión B1-B32"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
       "commit_base": "da19a0a",
@@ -1329,6 +1329,19 @@
       "commit_base": "da19a0a",
       "evidencia": "Crítico A34: la llegada se asume en el paso siguiente sin verificar traza[paso+1]==destino (incierto); destino svc 0x60DD4 con distancia 18/24 sobre imagen inicial",
       "proxima_accion": "Comparar PC del paso siguiente con el destino registrado por cada BLX-reg"
+    },
+    {
+      "id": "B34-DEMO-WEB-UIKIT",
+      "objetivo": "Demo web UIKit ejecutable real: un escenario propio nuevo (JSON ARMv7 en web/demos/ u otro formato que el motor js/wasm cargue como las demos actuales) cuyo código cree vía _objc_msgSend controles del HLE actual (ventana con botón, etiqueta y al menos un control entre slider/stepper/segmented), verificado en el motor Go con un test que cargue la demo y asevere las vistas creadas; sin entrada en el manifiesto hasta que V la registre con su evidencia",
+      "prioridad": 3,
+      "dependencias": ["B33-SEGMENTED", "V2-ESCENARIOS-VISIBLES"],
+      "criterios_aceptacion": ["la demo se carga por NucleoDemos.cargar (o la vía equivalente de demos actuales) y un test Go la ejecuta en el motor aseverando vistas/estado creados con volcado literal", "ruta servida HTTP 200 desde el worktree (cita literal); sin declarar visibilidad en el launcher hasta que V1/V2 la registren", "si la vía de autoría de demos no permite crear controles reales, entrega con la evidencia del bloqueo y la siguiente vía concreta, sin demo simulada"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["web/demos/*", "maquina/*_test.go", "testdata/*", "docs/agents/B.md"],
+      "commit_base": "6e61212",
+      "evidencia": "V2: ningún control B25-B32 es ejercitable hoy desde la web (solo tests Go); la Galería solo emite marcos SVC; vía siguiente escrita en la tabla V2",
+      "proxima_accion": "Mapear la autoría de demos actuales y crear el escenario UIKit ejecutable con test Go"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -19077,3 +19077,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A35/B33-fix/D17 en curso; V1+V2 cierran con el cdp-check al liberarse el CDP.
+
+### 2026-12-11 04:58 — B33 integrada (segmented control); B34 asignada
+- Objetivo: integrar B33 (UISegmentedControl) tras sus tres rondas de crítica (gesto Y/tracking y activo rancio en idle cerrados).
+- Hecho: cherry-pick `e6e2c11`..`f3d4611` → `main` (`4434dbf`..`7c4d7f0`): setter propio `setSegmentTitles:` declarado, selección −1 inicial con fuera-de-rango ignorado conservando selección, gesto con captura en began (el ended exige Y en el rect efectivo y en todos los viewports, y tracking del began acotado al segmented; slider/stepper conservan su semántica), reparto entero espejo pintado/hit-test con franja resto sin segmento, y limpieza del activo al consumir también vía idle (test rojo→verde). Gate `./maquina ./loader` verde en destino y WASM reconstruido. Creada B34 (demo web UIKit ejecutable real, la vía siguiente de la tabla V2) asignada a B.
+- Comando: `git cherry-pick e6e2c11 522dba2 f8b8b89 5b33e17 4651eca 815b597 0af7f1a 576f079 f3d4611`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A35-crítica/B34/D17-fix en curso; el cdp-check conjunto de V1+V2/D17 se ejecuta al integrar D17.

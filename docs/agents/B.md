@@ -4341,6 +4341,39 @@
     ok  	nucleo/loader	0.004s
     ```
 
+- Condiciones del crítico B60 (commit `d41f5de`, solo tests —esta
+  nota va en el siguiente): huecos inciertos cerrados por ejecución
+  sin destapar divergencia (sin cambio de producción):
+  - 1) Dedo 0 simétrico (`TestRotacionDedo0B60`): con el par
+    apoyado, el moved del dedo 0 despacha `changed` con la rotation
+    correcta leída dentro del IMP (−π/4 al mover el dedo 0 a
+    (170,270) con el dedo 1 fijo en (270,170)) y el ended del dedo
+    0 despacha `ended` una vez liberando ambos dedos (el dedo 1
+    que queda no re-despacha).
+  - 2) Signo negativo (`TestRotacionSignoNegativoB60`): giro
+    antihorario en la convención declarada da rotation negativa
+    exacta leída en callback (−π/2 y −3π/4, tolerancia 1e-4).
+  - 3) Wrap (`TestRotacionWrapB60`): par inicial a ≈170° y giro
+    horario cruzando el eje ⇒ rotation ≈ +0,3435 rad (+20°) leída
+    dentro del IMP, NO ≈ −5,94 (−340°): normalización a (−π,π]
+    fijada por test con el valor pivote.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -run 'TestRotacionDedo0B60|TestRotacionSignoNegativoB60|TestRotacionWrapB60' -v ./maquina/
+    === RUN   TestRotacionDedo0B60
+        rotation_b60_test.go:395: rotacion-dedo0: moved dedo0 changed -π/4 leído en callback; ended dedo0 libera ambos
+    --- PASS: TestRotacionDedo0B60 (0.00s)
+    === RUN   TestRotacionSignoNegativoB60
+        rotation_b60_test.go:419: rotacion-signo: antihorario -π/2 y -3π/4 leídos negativos en callback (±1e-4)
+    --- PASS: TestRotacionSignoNegativoB60 (0.00s)
+    === RUN   TestRotacionWrapB60
+        rotation_b60_test.go:446: rotacion-wrap: cruzando el eje lee 0.3435 rad (+20°) y no -340°
+    --- PASS: TestRotacionWrapB60 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.007s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

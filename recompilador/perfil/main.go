@@ -1946,12 +1946,13 @@ func main() {
 	// (tiempo 0). Esto no ejecuta los módulos por ventana ni altera las
 	// rutas medidas de A36/A37 en esta misma corrida.
 	type ventanaA38 struct {
-		pasoLimite     int
-		nuevos         int
-		reutilizados   int
-		tEmision       time.Duration
-		tInstanciacion time.Duration
-		errEmision     bool
+		pasoLimite       int
+		nuevos           int
+		reutilizados     int
+		tEmision         time.Duration
+		tInstanciacion   time.Duration
+		errEmision       bool
+		errInstanciacion bool
 	}
 	ventanasA38 := []ventanaA38{}
 	cacheBloquesA38 := map[recompilador.ClaveBloque]bool{}
@@ -2008,7 +2009,7 @@ func main() {
 				if tInst, errInst := medirInstanciacionA38(moduloA38); errInst == nil {
 					va.tInstanciacion = tInst
 				} else {
-					va.errEmision = true
+					va.errInstanciacion = true
 				}
 			}
 		}
@@ -2016,7 +2017,9 @@ func main() {
 		prevPasoA38 = objetivo
 	}
 	ventanasSinNuevos38 := 0
-	ventanasError38 := 0
+	ventanasErrorEmi38 := 0
+	ventanasErrorInst38 := 0
+	exitosas38 := 0
 	var tiempoEmisionTotal38, tiempoInstTotal38 time.Duration
 	tiemposEmi38 := []time.Duration{}
 	tiemposInst38 := []time.Duration{}
@@ -2025,14 +2028,20 @@ func main() {
 			ventanasSinNuevos38++
 		}
 		if va.errEmision {
-			ventanasError38++
+			ventanasErrorEmi38++
+		}
+		if va.errInstanciacion {
+			ventanasErrorInst38++
+		}
+		if va.nuevos > 0 && !va.errEmision && !va.errInstanciacion {
+			exitosas38++
 		}
 		tiempoEmisionTotal38 += va.tEmision
 		tiempoInstTotal38 += va.tInstanciacion
 		if va.nuevos > 0 {
 			tiemposEmi38 = append(tiemposEmi38, va.tEmision)
 		}
-		if !va.errEmision && va.nuevos > 0 {
+		if !va.errEmision && !va.errInstanciacion && va.nuevos > 0 {
 			tiemposInst38 = append(tiemposInst38, va.tInstanciacion)
 		}
 	}
@@ -2206,7 +2215,7 @@ func main() {
 	}
 	fmt.Printf("A36_CONTROL_PURO_PURO seleccionadas=%d comparadas=%d identicas=%d primerDivergente=%d tiempoControlA=%s tiempoControlB=%s nota=mismoProtocoloSegmentadoSecuencialSinTramoWasm\n",
 		len(seleccionadas36), len(seleccionadas36), identicasControl36, primerDivergenteControl36, tiempoControlA, tiempoControlB)
-	fmt.Printf("A38_VENTANAS ventanas=%d bloquesNuevosTotales=%d ventanasCon0Nuevos=%d ventanasErrorEmision=%d tiempoEmisionTotal=%s tiempoInstanciacionTotal=%s medianaEmisionVentana=%s medianaInstanciacionVentana=%s nota=modeloAcumulativoCacheMasCierreSucesores_sinNuevosNoEmiteNiInstancia_cronometroSoloEntreFases\n",
-		len(ventanasA38), len(cacheBloquesA38), ventanasSinNuevos38, ventanasError38, tiempoEmisionTotal38, tiempoInstTotal38, medianaEmision38, medianaInst38)
+	fmt.Printf("A38_VENTANAS ventanas=%d bloquesNuevosTotales=%d ventanasCon0Nuevos=%d intentadas=%d exitosas=%d errorEmision=%d errorInstanciacion=%d tiempoEmisionTotal=%s tiempoInstanciacionTotal=%s medianaEmisionVentanaIntentada=%s medianaInstanciacionVentanaExitosas=%s nota=modeloAcumulativoCacheMasCierreSucesores_sinNuevosNoEmiteNiInstancia_cronometroSoloEntreFases\n",
+		len(ventanasA38), len(cacheBloquesA38), ventanasSinNuevos38, len(tiemposEmi38), exitosas38, ventanasErrorEmi38, ventanasErrorInst38, tiempoEmisionTotal38, tiempoInstTotal38, medianaEmision38, medianaInst38)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

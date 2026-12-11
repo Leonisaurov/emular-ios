@@ -2551,6 +2551,63 @@ func main() {
 		}
 		conjuntos45 = append(conjuntos45, cj45)
 	}
+	// Unión de los tres conjuntos (A46): se excluyen los 13 bloques a la
+	// vez y se recalcula por subconjunto sobre los mismos conjuntos
+	// alcanzados de A45 (no se suman las filas separadas). Se mide el
+	// solape: bloques liberados por más de un conjunto separado en A45 y
+	// bloques que solo libera la unión (su conjunto alcanzado cruza
+	// conjuntos sin estar contenido en ninguno solo).
+	union46 := map[recompilador.ClaveBloque]bool{}
+	sumaFilasBloques46, sumaFilasPasos46 := 0, 0
+	for _, cj46 := range conjuntos45 {
+		for c46 := range cj46.excluidos {
+			union46[c46] = true
+		}
+		sumaFilasBloques46 += cj46.liberados
+		sumaFilasPasos46 += cj46.pasosLib
+	}
+	liberadosUnion46, pasosLiberadosUnion46 := 0, 0
+	porAlguno46, pasosPorAlguno46 := 0, 0
+	porMasDeUno46, pasosPorMasDeUno46 := 0, 0
+	for _, clave46 := range contaminadosLista40 {
+		alcanzados46 := conjuntosAlcanzados45[clave46]
+		if len(alcanzados46) == 0 {
+			continue
+		}
+		nSets46 := 0
+		for _, cj46 := range conjuntos45 {
+			libre46 := true
+			for _, c46 := range alcanzados46 {
+				if !cj46.excluidos[c46] {
+					libre46 = false
+					break
+				}
+			}
+			if libre46 {
+				nSets46++
+			}
+		}
+		libreUnion46 := true
+		for _, c46 := range alcanzados46 {
+			if !union46[c46] {
+				libreUnion46 = false
+				break
+			}
+		}
+		p46 := pasosPorBloque40[clave46]
+		if libreUnion46 {
+			liberadosUnion46++
+			pasosLiberadosUnion46 += p46
+		}
+		if nSets46 >= 1 {
+			porAlguno46++
+			pasosPorAlguno46 += p46
+		}
+		if nSets46 >= 2 {
+			porMasDeUno46++
+			pasosPorMasDeUno46 += p46
+		}
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -2840,5 +2897,7 @@ func main() {
 		fmt.Printf("A45_CONJUNTO origen=%s excluye=%d liberados=%d pasosLiberados=%d restantes=%d pasosRestantes=%d relevantes=%d culpablesFueraDistintos=%d gruposFuera=[%s] nota=liberadoSiAlcanzadosContenidosEnConjuntoExcluido_detalleFueraSoloSobreRelevantes\n",
 			cj45.origen.String(), cj45.nExcluye, cj45.liberados, cj45.pasosLib, contaminados40-cj45.liberados, pasosContaminados40-cj45.pasosLib, cj45.relevantes, len(cj45.fuera), strings.Join(gruposFuera45, "+"))
 	}
+	fmt.Printf("A46_UNION excluyeUnion=%d liberados=%d pasosLiberados=%d restantes=%d pasosRestantes=%d sumaFilasSeparadasBloques=%d sumaFilasSeparadasPasos=%d liberadosPorAlgunoSeparado=%d pasosPorAlgunoSeparado=%d liberadosPorMasDeUnoSeparado=%d pasosPorMasDeUno=%d soloPorUnionCruzados=%d pasosSoloPorUnion=%d nota=recalculoPorSubconjuntoSobreUnion_noSumaDeFilasA45\n",
+		len(union46), liberadosUnion46, pasosLiberadosUnion46, contaminados40-liberadosUnion46, pasosContaminados40-pasosLiberadosUnion46, sumaFilasBloques46, sumaFilasPasos46, porAlguno46, pasosPorAlguno46, porMasDeUno46, pasosPorMasDeUno46, liberadosUnion46-porAlguno46, pasosLiberadosUnion46-pasosPorAlguno46)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

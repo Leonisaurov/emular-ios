@@ -19458,3 +19458,11 @@
 - Comando: `git cherry-pick 50fcb52 eb93fbf f89a3fe`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit14-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 81 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: B58 en curso; el frente V queda libre tras V19 (las catorce demos B34–B57 están registradas y verificadas en destino).
+
+### 2026-12-11 07:00 — A46 integrada (unión de conjuntos, solape cero); A47 asignada
+- Objetivo: integrar A46 (sensibilidad combinada de los 13 bloques concretos) tras crítica APROBAR.
+- Hecho: cherry-pick `f424488`..`9fb0606` → `main` (`52962a5`..`c4687fd` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por re-corrida propia del crítico): excluyendo a la vez los 13 concretos se liberan 91 bloques con 6005557 pasos (93,6 % de los contaminados), recalculado por subconjunto —sin restar filas— con solape medido CERO entre los tres conjuntos separados (ningún bloque liberado por más de uno ni solo-por-la-unión cruzando conjuntos), de modo que el recálculo conjunto coincide exactamente con la suma de filas de A45; quedan 684 contaminados con 408566 pasos (6,4 %). Gate `./recompilador ./cpu` verde en destino. Creada A47 (estructura de los restantes por familia alcanzada) asignada a A.
+- Comando: `git cherry-pick f424488 7a2e9b0 9fb0606`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A47/B58-crítica en curso; el frente V queda libre tras V19.

@@ -1947,7 +1947,7 @@
       "prioridad": 4,
       "dependencias": ["A45-SENSIBILIDAD-CONJUNTOS"],
       "criterios_aceptacion": ["liberados y pasos al excluir los 13 a la vez recalculados por subconjunto (sin restar filas de A45), con los restantes declarados, determinista ×2 salvo TIEMPO", "lectura acotada: el conjunto combinado como medición en esta traza/modelo, sin afirmar viabilidad al «arreglar» esos 13 (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A45 intactos en la misma corrida; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "42781c1",
@@ -2018,6 +2018,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B57 integrada en main (demo uikit14 verificada por loader+Ejecutar, sha b8986384…8375a139 reverificado en destino, ruta 200 1552 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V18 probado trece veces",
       "proxima_accion": "Entrada UIKit 14 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "A47-RESTANTES-UNION",
+      "objetivo": "Estructura de los restantes tras la unión de A46 (684 bloques, 408566 pasos): por qué grupos de los 103 siguen contaminados (conteo por familia alcanzada tras excluir los 13 concretos) y qué bloques restantes concentran esos pasos (top por pasos con sus grupos restantes), sin afirmar viabilidad al «arreglar» ninguno",
+      "prioridad": 4,
+      "dependencias": ["A46-SENSIBILIDAD-UNIONTOPS"],
+      "criterios_aceptacion": ["conteos literales de los restantes por familia alcanzada residual y top por pasos con suma verificable contra los totales de A46, deterministas ×2 salvo TIEMPO", "lectura acotada a esta traza/modelo: la cola restante declarada como medición, sin afirmar que «arreglando X» la ruta sea viable (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A46 intactos en la misma corrida; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "4a33d3a",
+      "evidencia": "A46: excluir los 13 concretos libera 91 bloques/6005557 pasos (93,6 %) con solape cero; quedan 684 contaminados con 408566 pasos (6,4 %) sin caracterizar por familia restante",
+      "proxima_accion": "Censar los restantes por familia alcanzada tras la unión y rankearlos por pasos"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

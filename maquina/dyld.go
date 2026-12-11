@@ -2812,6 +2812,8 @@ func (m *Maquina) destinoAcelerometro(selector string) (uint32, uint32) {
 		}
 	}
 	return m.HLE.Delegado, m.HLE.Metodos[m.HLE.Delegate][selector]
+}
+
 // impDeBloque Completion (B23): IMP de un bloque ObjC en ARM32. El
 // Block_literal_1 de 32 bits es {isa, flags, reserved, invoke, ...}:
 // el puntero `invoke` vive en +12. Otros layouts (64 bits, bloques

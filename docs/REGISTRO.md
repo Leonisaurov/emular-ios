@@ -18905,3 +18905,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A29/B23 en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 03:24 — B23 integrada (presentación modal); B24 asignada
+- Objetivo: integrar B23 (modal) tras sus condiciones (legacy/diag/barrido) resolviendo los conflictos de fusión en dyld.go.
+- Hecho: cherry-pick `1ba2f6e`..`2d99669` → `main` (`b6d79ed`..`60aafb5`) con dos conflictos de contenido resueltos conservando ambos lados (casos de modal de B23 + helpers de acelerómetro/delegado ya integrados en main; la fusión automática había perdido la llave de cierre de `destinoAcelerometro`, restaurada y verificada con gate en destino). Gate `./maquina ./loader` verde y WASM reconstruido; el web-check de cierre sigue diferido hasta que termine la dosis larga50 en curso. Creada B24 (pila de navegación básica) asignada a B.
+- Comando: `git cherry-pick 1ba2f6e 0fa33df 75ee12b 77185eb 3d8f12b 2d99669` (resolución manual de marcadores en dyld.go);
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-picks aplicados tras resolución; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A29/B24 en curso; dosis larga50 del orquestador corriendo en segundo plano.

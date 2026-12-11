@@ -1063,7 +1063,7 @@
       "prioridad": 4,
       "dependencias": ["B22-TABLA-SECCIONES"],
       "criterios_aceptacion": ["presentar/dismiss despachados vía _objc_msgSend con completion ejecutado si hay IMP y la jerarquía pintada cambia/fija por test", "la vista base no se pinta mientras hay modal (o se declara el compositing elegido con test)", "sin regresión B1-B22 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
       "commit_base": "da19a0a",
@@ -1082,6 +1082,19 @@
       "commit_base": "da19a0a",
       "evidencia": "A28: equivalencia completa por millón hasta 10M (10/10 true); grano de 1M podría ocultar divergencias transitorias entre checkpoints",
       "proxima_accion": "Checkpoints cada 100k en el mixto a 10M"
+    },
+    {
+      "id": "B24-NAVEGACION-PUSH",
+      "objetivo": "Modelo UINavigationController básico (pila de view controllers con pushViewController:animated: / popViewControllerAnimated, topViewController y la barra de navegación de B19 mostrando el título del top) con pintado de la vista del top y tests de despacho/píxeles; la animación se ignora DECLARADO",
+      "prioridad": 4,
+      "dependencias": ["B23-PRESENTACION-MODAL"],
+      "criterios_aceptacion": ["push/pop despachados vía _objc_msgSend con topViewController coherente y pintado de la vista del top (fija por test)", "la barra refleja el título del top tras push/pop (volcado)", "sin regresión B1-B23 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B23: presentación modal integrada; sin pila de navegación en el modelo (hueco de catálogo H2)",
+      "proxima_accion": "Modelar la pila de navegación con push/pop y título en barra"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -933,3 +933,35 @@ fallo por sucesor ausente, que es de conjunto y no del bloque). Los
 snapshots de A26/A27, la equivalencia de A36 (229/229) y el predicado
 quedan intactos en la misma corrida; la medición no altera lo medido
 (el censo corre después de las fases de ruta, sin tocar máquinas).
+
+**Cierres limpios (A40, solo instrumento):** para los 1854 bloques que
+pasan `validarEmision` en singleton (A39) se computa su cierre
+transitivo de sucesores con la noción de A38 (BFS desde el bloque, que
+**incluye el propio bloque**, expandiendo `Sucesores` solo a miembros
+del mapa): **1079 limpios** (ninguno de los 103 no emisibles en el
+cierre) y **775 contaminados** (al menos uno), suma 1854 verificable —
+58,2 % limpios del subset singleton—. Por pasos ejecutados de la traza:
+los limpios concentran **1092330** pasos (10,9 % de los 10M; 14,6 % de
+los 7506453 pasos en bloques singleton-emisibles) y los contaminados
+**6414123** (64,1 %; 85,5 % de los singleton-emisibles): la mayoría de
+bloques es limpia, la inmensa mayoría del trabajo ejecutado no. Subset
+más estricto, para no vender «limpio» como conjunto cerrado emisible:
+**1024 cierres limpios sin ningún bloque fuera del predicado compilable**
+(pasos 1090486, 10,9 %), es decir 55,2 % de los 1854; los otros 55 limpios
+contienen algún bloque fuera del predicado en su cierre. Terminación y
+fuera del mapa, declarados con criterio: el BFS con visitados sobre el
+mapa finito termina siempre (ningún cierre no termina bajo este
+cómputo; los ciclos se absorben en visitados y «reencuentro» cuenta los
+cierres con alguna arista a un nodo ya visitado: **1215**, sin afirmar
+detección de ciclos/SCC); **0** cierres encuentran un sucesor fuera del
+mapa (0 claves sucesoras distintas fuera), así que bajo este modelo no
+hay frontera de mapa sin declarar en estos cierres. Lectura acotada: en
+conjunto cerrado bajo el modelo de A38 y este criterio (sin los 103 y
+sin fuera-del-predicado), como mucho el entorno del 55 % de los bloques
+singleton-emisibles y el 10,9 % de los pasos —no es una afirmación de
+viabilidad de la ruta (sin emisión intentada de esos conjuntos ni
+medición posterior; convertir seguridad en ventaja exige medición
+posterior y decisión D5, fuera de esta tarea)—. La equivalencia de A36
+(229/229 con `eqTraspasoWasm=true`), los conteos de A38
+(1321/58/171/37/134+0) y A39, los snapshots de A26/A27 y el predicado
+quedan intactos en la misma corrida.

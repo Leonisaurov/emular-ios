@@ -1815,3 +1815,42 @@
     probado por bloque que el BLX sea su motivo de rechazo). Gate de la condición:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.146s` / `ok      nucleo/cpu 0.009s`.
+
+- A40-CIERRES-LIMPIOS (2026-12-11; commits `793f528` perfil,
+  `eb43909` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): cierre transitivo de
+  sucesores de cada uno de los 1854 bloques singleton-emisibles de A39,
+  con la noción de A38 declarada en la salida (BFS que **incluye el
+  propio bloque**, expandiendo `Sucesores` solo a miembros del mapa).
+  Sin cambiar la medición de ruta: el cómputo corre tras las fases, sin
+  tocar máquinas.
+  - Tabla literal (idéntica en las dos corridas de 10M salvo TIEMPO):
+    `A40_CIERRES singletonEmisibles=1854 limpios=1079 contaminados=775
+    suma=1854 pasosLimpios=1092330 pasosContaminados=6414123
+    pasosSingletonEmisibles=7506453 limpiosSinFueraDePredicado=1024
+    pasosLimpiosSinFueraDePredicado=1090486
+    cierresConFueraDePredicado=220 cierresConReencuentro=1215
+    cierresConSucesorFueraDelMapa=0 sucesoresFueraDelMapaDistintos=0 …`.
+    En la misma corrida: equivalencia A36 intacta (`identicas=229` con
+    `eqTraspasoWasm=true` gateando); conteos A38 intactos
+    (1321/58/171/37/errorEmision=134/errorInstanciacion=0) y snapshots
+    `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Terminación y fuera del mapa (criterio declarado): el BFS con
+    visitados sobre el mapa finito termina siempre —ningún cierre no
+    termina bajo este cómputo—; los ciclos se absorben en visitados y
+    «reencuentro» (1215 cierres con alguna arista a un nodo ya visitado)
+    no afirma detección de ciclos/SCC. Sin sucesores fuera del mapa en
+    estos cierres (0 cierres, 0 claves distintas).
+  - Lectura acotada (sin afirmar viabilidad de la ruta): 1079/1854
+    bloques (58,2 %) limpios frente a los 103, pero solo 1092330 pasos
+    (10,9 % de los 10M; 14,6 % de los pasos en singleton-emisibles)
+    frente a 6414123 contaminados (64,1 %; 85,5 %). En conjunto cerrado
+    bajo el modelo de A38 y este criterio —sin los 103 y sin ningún
+    bloque fuera del predicado en el cierre— quedan 1024 bloques
+    (55,2 % de los 1854; 1090486 pasos, 10,9 %): fracción del mapa como
+    mucho en ese entorno, no viabilidad (sin emisión intentada de esos
+    conjuntos; convertir seguridad en ventaja exige medición posterior
+    y decisión D5, fuera de esta tarea).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.036s` / `ok      nucleo/cpu 0.014s`.

@@ -2860,6 +2860,50 @@
     ok  	nucleo/loader	0.003s
     ```
 
+- Entrega B39 (2026-12-11, misma rama, sin push; commits `006aa9a`
+  selector de colección, `71ed247` demo+generador, `e67a0d3` test
+  —este handoff va en el siguiente). Cuarta escena web como DEMO
+  HERMANA `web/demos/uikit4.json` (bundle `demo.nucleo.uikit4`, NO
+  registrada en `web/demos.js`: lista para V con ruta/bundle/
+  volcado copiables de esta nota), generador nuevo
+  `cmd/genbin/uikit4.go` sobre el mini-ensamblador de genbin y los
+  campos `clases`/`metodos` del loader; su ARM crea por
+  `_objc_msgSend`/`svc #7`: ventana + `UICollectionView`
+  multi-sección (2 secciones vía `setCellSections:` de B26) con la
+  selección fijada por mensaje desde la propia demo, un
+  `UIStepper` a 42 vía `setValue:` y un `UISegmentedControl` en el
+  segmento 2 vía `setSelectedSegmentIndex:`. ESLABÓN NUEVO
+  declarado (como el selectRow de B38): `selectItemAtIndexPath:animated:scrollPosition:`
+  en el HLE — índice en r2, animated/scrollPosition ignorados,
+  fuera de rango ignorado conservando (Diag), nunca dispara el
+  delegate; fijado además con test directo discriminante
+  (indexPathForRow:0 inSection:2 → selección (2,0)). Las escenas
+  B34/B37/B38 y sus volcados quedan byte a byte intactos
+  (selectores nuevos solo añaden casos; tests verdes en la misma
+  corrida). Determinismo verificado: dos regeneraciones dejan el
+  árbol limpio y el mismo sha256 (`f04f35e3…838f5`); resto de
+  fixtures de genbin sin diff. Servida en el 8773 (sigue vivo):
+  `curl …/demos/uikit4.json` → `200 2727`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestDemoUIKit4B39|TestColeccionSelectItemPorMensajeB39' -v ./maquina/
+    === RUN   TestDemoUIKit4B39
+        uikit4_demo_b39_test.go:49: uikit4-modelo: coleccion=(1,1) stepper=42 segmentado=2
+        uikit4_demo_b39_test.go:58: uikit4-pixeles: coll-sel(102,182)=#5087BAFF seg-sel(208,302)=#FB298AFF stepperCentro=168
+    --- PASS: TestDemoUIKit4B39 (0.00s)
+    === RUN   TestColeccionSelectItemPorMensajeB39
+        uikit4_demo_b39_test.go:99: coleccion-selectitem-mensaje: (2,0) fijada por mensaje, fuera-de-rango conserva
+    --- PASS: TestColeccionSelectItemPorMensajeB39 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.005s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit4.json
+    200 2727
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.221s
+    ok  	nucleo/loader	0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

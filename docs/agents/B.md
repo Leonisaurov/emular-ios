@@ -1108,3 +1108,33 @@
     ok  	nucleo/maquina	0.154s
     ok  	nucleo/loader	0.006s
     ```
+
+- Condición del crítico B15 (commits `78b88c4` fix, `47b2a98`
+  test — este handoff va en el siguiente): confirmado por test
+  rojo→verde. `despacharSwitchUIKit` desplazaba por contentOffset
+  pero nunca comprobaba el VIEWPORT: un switch con el rect efectivo
+  fuera del viewport del scroll alternaba al tocar esa zona
+  invisible. Arreglo espejo del pintor (`transformadaDe`): la cadena
+  de ancestros se recorre de arriba abajo acumulando offsets y
+  exigiendo que el punto caiga en TODOS los viewports ya
+  desplazados de los scroll ancestros. Test
+  `TestToqueSwitchFueraDeViewportB15`: dentro del viewport alterna
+  (control positivo, ya cubierto en B15) y en su posición efectiva
+  fuera (x=115 ≥ borde 100) no alterna y el toque llega a la vista.
+  Limitación separada DECLARADA (no corregida aquí): los BOTONES en
+  scroll tienen el hueco hermano más amplio —`despacharBotonUIKit`
+  ni siquiera desplaza por contentOffset—; arreglarlo exige el
+  mismo tratamiento completo (desplazamiento+viewport), no es el
+  defecto de una línea del switch, y queda fuera de esta condición.
+
+  ```
+  $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestToqueSwitchFueraDeViewportB15' -v ./maquina/
+  === RUN   TestToqueSwitchFueraDeViewportB15
+      switch_b15_test.go:196: viewport: dentro-alterna=true fuera-del-viewport=true
+  --- PASS: TestToqueSwitchFueraDeViewportB15 (0.00s)
+  PASS
+  ok  	nucleo/maquina	0.006s
+  $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+  ok  	nucleo/maquina	0.129s
+  ok  	nucleo/loader	0.003s
+  ```

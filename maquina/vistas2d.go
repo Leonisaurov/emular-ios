@@ -306,6 +306,12 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 				rectFilaPt := [4]float32{f.Rect[0] + dxPt, f.Rect[1] + dyPt, f.Rect[2], f.Rect[3]}
 				rectFilaPx := [4]float32{rectFilaPt[0] * float32(esc), rectFilaPt[1] * float32(esc),
 					rectFilaPt[2] * float32(esc), rectFilaPt[3] * float32(esc)}
+				if f.EsCabecera {
+					// Cabecera de sección (B22): fondo derivado propio
+					// (declarado, no de UIKit ni de fila).
+					rellenarRect2D(destino, ancho, alto, rectFilaPx,
+						ColorVista2D("UITableView#hdr", v.Objeto), clipFilas)
+				}
 				if f.Seleccionada {
 					rellenarRect2D(destino, ancho, alto, rectFilaPx,
 						ColorVista2D("UITableView#sel", v.Objeto), clipFilas)

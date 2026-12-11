@@ -88,6 +88,10 @@ type FilaPlana struct {
 	Rect         [4]float32 // absoluto en puntos de la tabla
 	Titulo       string
 	Seleccionada bool
+	// Cabecera (B22): fila de cabecera de sección (sin selección
+	// posible) y su índice de sección.
+	EsCabecera bool
+	Seccion    int
 }
 
 // TabItemPlana es un hueco de UITabBar ya calculado (B20).
@@ -144,7 +148,27 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 					vp.TituloItem = it.Titulo
 				}
 			}
-			if v.Clase == "UITableView" {
+			if v.Clase == "UITableView" && v.TablaMulti {
+				y := v.Rect[1]
+				for si, sec := range v.TablaSecciones {
+					vp.Filas = append(vp.Filas, FilaPlana{
+						Rect:       [4]float32{v.Rect[0], y, v.Rect[2], altoCabeceraTabla},
+						Titulo:     sec.Titulo,
+						EsCabecera: true,
+						Seccion:    si,
+					})
+					y += altoCabeceraTabla
+					for fi, titulo := range sec.Filas {
+						vp.Filas = append(vp.Filas, FilaPlana{
+							Rect:         [4]float32{v.Rect[0], y, v.Rect[2], altoFilaTabla},
+							Titulo:       titulo,
+							Seleccionada: si == v.TablaSelSec && fi == v.TablaSelFila,
+							Seccion:      si,
+						})
+						y += altoFilaTabla
+					}
+				}
+			} else if v.Clase == "UITableView" {
 				for i, titulo := range v.TablaFilas {
 					vp.Filas = append(vp.Filas, FilaPlana{
 						Rect:         [4]float32{v.Rect[0], v.Rect[1] + float32(i*altoFilaTabla), v.Rect[2], altoFilaTabla},

@@ -287,6 +287,17 @@ func (e *EstadoHLE) obtenerIndexPath(seccion, fila int) uint32 {
 // sola sección (constante declarada, B21): el alto por defecto de UIKit.
 const altoFilaTabla = 44
 
+// altoCabeceraTabla es la altura de la cabecera de sección en puntos
+// (constante declarada, B22), sólo en modo multi-sección.
+const altoCabeceraTabla = 28
+
+// SeccionTabla es una sección de la tabla mínima (B22): título de
+// cabecera ya resuelto ("" si no se declaró) y filas ya resueltas.
+type SeccionTabla struct {
+	Titulo string
+	Filas  []string
+}
+
 // ItemTab es un UITabBarItem modelado (B20): título, badge e imagen
 // (sólo registrada; el pintado de la barra no dibuja imagen de item).
 type ItemTab struct {
@@ -372,6 +383,12 @@ type VistaUI struct {
 	TablaFilas    []string `json:"tabla_filas,omitempty"`
 	TablaSelFila  int      `json:"tabla_sel_fila"`
 	TablaDelegado uint32   `json:"-"`
+	// Multi-sección (B22): TablaMulti activa las secciones declaradas
+	// con setSections: (cabecera por sección); sin multi, manda
+	// TablaFilas (sección única sin cabecera, como B21).
+	TablaSecciones []SeccionTabla `json:"tabla_secciones,omitempty"`
+	TablaMulti     bool           `json:"tabla_multi,omitempty"`
+	TablaSelSec    int            `json:"tabla_sel_sec"`
 	// UITabBar (B20): objetos item en orden, seleccionado y delegate.
 	TabItems        []uint32 `json:"tab_items,omitempty"`
 	TabSeleccionado uint32   `json:"-"`
@@ -411,7 +428,7 @@ func (e *EstadoHLE) obtenerVista(objeto uint32, clase string) *VistaUI {
 		}
 		return v
 	}
-	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1}
+	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1}
 	e.Vistas[objeto] = v
 	return v
 }

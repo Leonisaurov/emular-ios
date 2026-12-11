@@ -1133,13 +1133,72 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else if m.Registros.R[2] != 0 {
 				m.Diag.Evento("hle", fmt.Sprintf("UITableView setRowTitles: NSArray desconocido 0x%X", m.Registros.R[2]))
 			}
+			// B22: vuelve a sección única sin cabecera.
+			vista.TablaMulti = false
+			vista.TablaSecciones = []SeccionTabla{{Filas: vista.TablaFilas}}
 			if vista.TablaSelFila >= len(vista.TablaFilas) {
 				vista.TablaSelFila = -1
+				vista.TablaSelSec = -1
+			} else if vista.TablaSelFila >= 0 {
+				vista.TablaSelSec = 0
+			}
+			m.Registros.R[0] = receptor
+		case "setSections:":
+			// UITableView multi-sección SIMPLIFICADO (B22, declarado):
+			// setter propio que toma un NSArray de NSArray de NSString
+			// (uno por sección, en orden). No es API de UIKit ni finge
+			// un dataSource: las filas quedan ya resueltas.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.TablaMulti = true
+			vista.TablaSecciones = nil
+			if lista, ok := m.HLE.Arrays[m.Registros.R[2]]; ok {
+				for _, arrObj := range lista {
+					sec := SeccionTabla{}
+					if internas, ok2 := m.HLE.Arrays[arrObj]; ok2 {
+						for _, obj := range internas {
+							sec.Filas = append(sec.Filas, m.claveDeObjeto(obj))
+						}
+					} else {
+						m.Diag.Evento("hle", fmt.Sprintf("UITableView setSections: elemento 0x%X no es NSArray modelado", arrObj))
+					}
+					vista.TablaSecciones = append(vista.TablaSecciones, sec)
+				}
+			} else if m.Registros.R[2] != 0 {
+				m.Diag.Evento("hle", fmt.Sprintf("UITableView setSections: NSArray desconocido 0x%X", m.Registros.R[2]))
+			}
+			if len(vista.TablaSecciones) > 0 {
+				vista.TablaFilas = vista.TablaSecciones[0].Filas
+			} else {
+				vista.TablaFilas = nil
+			}
+			valida := vista.TablaSelSec >= 0 && vista.TablaSelSec < len(vista.TablaSecciones) &&
+				vista.TablaSelFila >= 0 && vista.TablaSelFila < len(vista.TablaSecciones[vista.TablaSelSec].Filas)
+			if !valida {
+				vista.TablaSelFila = -1
+				vista.TablaSelSec = -1
+			}
+			m.Registros.R[0] = receptor
+		case "setSectionHeaders:":
+			// Cabeceras por sección (B22): NSArray de NSString en orden;
+			// las que falten quedan "" y las sobrantes se ignoran.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			if lista, ok := m.HLE.Arrays[m.Registros.R[2]]; ok {
+				for i, obj := range lista {
+					if i < len(vista.TablaSecciones) {
+						vista.TablaSecciones[i].Titulo = m.claveDeObjeto(obj)
+					}
+				}
+			} else if m.Registros.R[2] != 0 {
+				m.Diag.Evento("hle", fmt.Sprintf("UITableView setSectionHeaders: NSArray desconocido 0x%X", m.Registros.R[2]))
 			}
 			m.Registros.R[0] = receptor
 		case "indexPathForSelectedRow":
 			if vista, ok := m.HLE.Vistas[receptor]; ok && vista.TablaSelFila >= 0 {
-				m.Registros.R[0] = m.HLE.obtenerIndexPath(0, vista.TablaSelFila)
+				sec := vista.TablaSelSec
+				if sec < 0 {
+					sec = 0
+				}
+				m.Registros.R[0] = m.HLE.obtenerIndexPath(sec, vista.TablaSelFila)
 			} else {
 				m.Registros.R[0] = 0
 			}
@@ -3177,8 +3236,9 @@ func (m *Maquina) despacharTabBarUIKit(x, y float32, desde string) bool {
 	return false
 }
 
-// despacharTablaUIKit (B21): un toque terminado dentro de una fila
-// visible la selecciona en exclusiva (sección 0) y consume el evento.
+// despacharTablaUIKit (B21/B22): un toque terminado dentro de una fila
+// visible la selecciona en exclusiva (su sección y fila) y consume el
+// evento; en cabecera no selecciona ni consume.
 // Tras botones y tab bar, antes que el switch (orden declarado).
 // Rect efectivo y viewports vía transformadaScrollHit (scroll propio
 // NO modelado: el desplazamiento lo aporta un UIScrollView ancestro);
@@ -3191,7 +3251,7 @@ func (m *Maquina) despacharTablaUIKit(x, y float32, desde string) bool {
 	}
 	objetos := make([]uint32, 0)
 	for obj, v := range m.HLE.Vistas {
-		if v.Clase == "UITableView" && len(v.TablaFilas) > 0 {
+		if v.Clase == "UITableView" && (len(v.TablaFilas) > 0 || len(v.TablaSecciones) > 0) {
 			objetos = append(objetos, obj)
 		}
 	}
@@ -3213,19 +3273,48 @@ func (m *Maquina) despacharTablaUIKit(x, y float32, desde string) bool {
 		if fueraDeViewport {
 			continue
 		}
-		fila := int((y - effY) / altoFilaTabla)
-		if fila < 0 || fila >= len(vista.TablaFilas) {
+		// Localizar (sección, fila): en multi, cada sección empieza con
+		// su cabecera (altoCabeceraTabla, no seleccionable); en simple,
+		// una sola sección sin cabecera como en B21.
+		secciones := vista.TablaSecciones
+		if !vista.TablaMulti {
+			secciones = []SeccionTabla{{Filas: vista.TablaFilas}}
+		}
+		relY := y - effY
+		yCursor := float32(0)
+		selSec, selFila := -1, -1
+		for si, sec := range secciones {
+			if vista.TablaMulti {
+				if relY >= yCursor && relY < yCursor+altoCabeceraTabla {
+					break // tocó cabecera: no selecciona ni consume
+				}
+				yCursor += altoCabeceraTabla
+			}
+			for fi := range sec.Filas {
+				if relY >= yCursor && relY < yCursor+altoFilaTabla {
+					selSec, selFila = si, fi
+					break
+				}
+				yCursor += altoFilaTabla
+			}
+			if selFila >= 0 {
+				break
+			}
+		}
+		if selFila < 0 {
 			continue
 		}
 		if !m.botonAlcanzable(objeto, x, y) {
 			continue
 		}
-		vista.TablaSelFila = fila
+		vista.TablaSelSec = selSec
+		vista.TablaSelFila = selFila
+		fila := selFila
 		despachada := false
 		if vista.TablaDelegado != 0 {
 			clase := m.HLE.Instancias[vista.TablaDelegado]
 			if imp := m.HLE.Metodos[clase]["tableView:didSelectRowAtIndexPath:"]; imp != 0 {
-				ip := m.HLE.obtenerIndexPath(0, fila)
+				ip := m.HLE.obtenerIndexPath(selSec, fila)
 				if m.iniciarEvento4(imp, vista.TablaDelegado, m.direccionCadena("tableView:didSelectRowAtIndexPath:"), objeto, ip, false) {
 					m.HLE.EventosBucle++
 					despachada = true

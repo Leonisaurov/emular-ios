@@ -766,11 +766,15 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 		case "setDelegate:":
 			// Solo el registro sobre el UIAccelerometer alimenta la
-			// entrega de muestras; otros setDelegate: conservan el
-			// comportamiento por defecto (devolver el receptor).
+			// entrega de muestras; sobre UITabBar registra su delegado
+			// (tabBar:didSelectItem:, B20); otros setDelegate: conservan
+			// el comportamiento por defecto (devolver el receptor).
 			if clase == "UIAccelerometer" {
 				m.HLE.DelegadoAcel = m.Registros.R[2]
 				m.HLE.ClaseAcel = m.nombreClaseDe(m.Registros.R[2])
+			}
+			if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Clase == "UITabBar" {
+				vista.TabDelegado = m.Registros.R[2]
 			}
 			m.Registros.R[0] = receptor
 		case "buttonWithType:":
@@ -1113,11 +1117,6 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else {
 				m.Registros.R[0] = 0
 			}
-		case "setDelegate:":
-			if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Clase == "UITabBar" {
-				vista.TabDelegado = m.Registros.R[2]
-			}
-			m.Registros.R[0] = receptor
 		case "setLeftBarButtonItem:", "setRightBarButtonItem:":
 			// Laterales (B19): botones UIButton del sistema existente.
 			// Al asignarlos ocupan su hueco (anchoSlotNav) en el rect de

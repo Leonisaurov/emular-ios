@@ -972,12 +972,25 @@
       "prioridad": 4,
       "dependencias": ["B19-NAVIGATIONBAR"],
       "criterios_aceptacion": ["setItems:/selectedItem despachados vía _objc_msgSend con tests (selección exclusiva al tocar cada item)", "pintado: barra con items en píxeles exactos (seleccionado distinguible), recortado al rect", "sin regresión B1-B19 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
       "commit_base": "da19a0a",
       "evidencia": "B19: UINavigationBar integrada; sin UITabBar en el modelo (hueco de catálogo H2)",
       "proxima_accion": "Modelar UITabBar (items/selección) con pintado y tests"
+    },
+    {
+      "id": "B21-UITableVIEW-MIN",
+      "objetivo": "Modelo UITableView mínimo viable (filas de texto declaradas por la app como array de títulos por sección única, selección de fila con didSelectRowAtIndexPath: al delegate si su IMP existe, desplazamiento vertical reusando el offset de scroll) con pintado de filas/separadores/selección y tests de despacho y píxeles",
+      "prioridad": 4,
+      "dependencias": ["B20-UITABBAR"],
+      "criterios_aceptacion": ["despacho real (setDataSource simplificado declarado o registro de filas vía array, selección por toque con delegate si IMP) con tests", "pintado: filas con texto, separador y fila seleccionada distinguible en píxeles exactos, recortado al rect", "sin regresión B1-B20 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B20: UITabBar integrada; UITableView no modelada (hueco de catálogo H2: lista desplazable)",
+      "proxima_accion": "Modelar tabla de una sección con selección y pintado de filas"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -18842,3 +18842,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A24/B20 en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 02:53 — B20 integrada (UITabBar; conflicto semántico setDelegate resuelto en la integración)
+- Objetivo: integrar B20 (UITabBar) tras su condición de array/fantasma.
+- Hecho: cherry-pick `af6be95`..`83a28ff` → `main` (`b935394`..`c1351c1`) con el fix de corte en nil y tests 0/1/2 objetos; al integrar apareció un conflicto SEMÁNTICO no textual: dos `case "setDelegate:"` en el mismo switch de dyld.go (el de UIAccelerometer preexistente y el de UITabBar de B20, que en la rama compilaba por contexto distinto). Resuelto fusionando ambos comportamientos en el único case (acelerómetro registra DelegadoAcel; tabbar registra TabDelegado; el resto conserva el defecto) y eliminando el duplicado; verificado con gate `./maquina ./loader` verde en destino y WASM reconstruido (web-check diferido por la dosis larga50 en curso). Creada B21 (UITableView mínima) asignada a B.
+- Comando: `git cherry-pick af6be95 22724b4 ffb3b79 0bffa89 b4dcd53 83a28ff` (fusión manual del case duplicado en la integración);
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick aplicado con resolución semántica; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A24/B21 en curso; dosis larga50 del orquestador corriendo en segundo plano.

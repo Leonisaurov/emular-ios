@@ -732,3 +732,27 @@ un SVC ejecutado en el mismo segmento) frente al 100 % de la de
 conjunto completo sobre esta traza —sin implementar la guarda por
 trayecto ni afirmar velocidad—. Los snapshots de A26/A27 y el
 predicado quedan intactos.
+
+**Destinos BLX-reg (A33, solo instrumento):** en cada paso BLX-reg de la
+traza de 10M se registra el destino efectivo como valor del registro Rm
+leído antes del salto en la propia máquina de la traza (Rm=15:
+PC+8/PC+4 como `leerRegistro` del intérprete; prefiltro por patrón de
+codificación confirmado por el decoder, sin segunda instancia —una
+pasada fresca diverge de la traza en la primera frontera de evento—).
+Total: **3516 ejecuciones BLX-reg** (las mismas que por mapa en A31;
+decodificados entre los sin-op: 0, como en A32), **17 destinos
+distintos**. El top concentra casi todo: `thumb:0x60DC0` (2208) y
+`thumb:0x3D034` (1156) suman 3364 (95,7 %); el top-10 suma 3509 (99,8 %).
+Restringido a los segmentos clase A de A32 los conteos son idénticos
+(3516 ejecuciones, mismos 17 destinos y mismo top), porque todo
+BLX-reg ejecutado cae por construcción en un segmento clase A (precede
+al SVC que lo cierra). Lectura para un futuro diseño de guarda por
+trayecto (sin implementarlo ni afirmar velocidad): los BLX-reg de clase
+A van mayoritariamente a **dos destinos repetidos e identificables**
+(95,7 %), no dispersos —una guarda por trayecto podría en principio
+tratar esos destinos de forma específica (p. ej. sincronizar la
+contabilidad solo para ellos) mucho más barata que sincronizar todo
+BLX-reg, pero eso es diseño futuro no medido aquí; el destino es
+observable en ejecución (valor de Rm), no inferido del mapa estático—.
+Los snapshots de A26/A27 y el predicado quedan intactos; salida
+determinista en dos corridas salvo TIEMPO.

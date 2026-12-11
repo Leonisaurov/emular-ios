@@ -2142,3 +2142,43 @@ conserva su gate canónico en verde.
    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`
    y `node scripts/cdp-check.mjs http://127.0.0.1:8771/` en verde
    (salidas literales en la entrega de esta condición).
+
+### Re-crítica D17 (2ª ronda, 2026-12-11) — residual 1b y `jugando` en segunda carga
+
+1. **Residual 1b (rutas `cargar`/`cargarBinario`/`cargarHilo`) reparado.**
+   `AplicarAcelerometroPorBuild()` se invocaba solo en la ruta IPA; tras
+   cada `Cargar` con éxito en `cargar` y `cargarBinario`
+   (`cmd/engine/main.go`) ahora se invoca también, y en `cargarHilo`
+   tras `planificador.Cargar` sobre la máquina de ese hilo. Auditoría de
+   `cargarHilo` con lectura de código: delega en el mismo
+   `Maquina.Cargar` (`maquina/hilos.go:32`) sobre máquinas demo-sized
+   del planificador (64 KiB en el engine), que no pueden sostener un
+   build IPA distinto del de la ruta `cargarIPA` (que redimensiona la
+   memoria a los segmentos); aun así se aplica el estado ahí, porque es
+   de sesión y la ruta sí carga imágenes (demos). Test nuevo
+   `TestAcelerometroTrasCargaNoIPad` (`maquina/maquina_test.go`): la
+   secuencia iPad→demo no-iPad en la misma sesión deja la entrega
+   inactiva (`EventosAcel=0`); los tres tests `TestAcelerometro*` en
+   verde. El rojo del residual era de código (los bindings `cargar`,
+   `cargarBinario` y `cargarHilo` no invocaban el método; solo las
+   líneas de la ruta IPA), porque el binding es js/wasm y no compilable
+   en nativo — el test ejercita a nivel de máquina la misma secuencia
+   que ahora ejecutan los tres bindings. `web/sonda.wasm` reconstruido
+   (`scripts/build.sh js`): símbolo presente
+   (`strings web/sonda.wasm | grep -c AplicarAcelerometroPorBuild` → 2)
+   y servido 200 (`curl http://127.0.0.1:8771/sonda.wasm` →
+   `200 6876421` en el servidor del worktree, puerto 8771).
+2. **`jugando` sin reset en segunda carga — vía (a) aplicada.** En
+   `instalarIPA` (`web/arranque.js:574`) se resetean `jugando=false` y
+   `modoPartida=false` (las banderas que fija `entrarEnPartida` al
+   entrar) antes de `prepararPartida`/`cargarIPA`, para que en una
+   segunda IPA el branch hold-through del pointermove (exige
+   `!jugando`) pueda volver a disparar. Experimento repetido en segunda
+   carga (`~/Develop/.tmp/d17-aexp5.mjs`, salida `d17-aexp5.json`):
+   1ª carga con press normal (`tocar+1`, `ejecIPA+1`, `jugando=true`);
+   2ª carga por el icono (pasos reinician a 7.0M en el lote 8); press
+   mantenido durante su `dibujarIPA` (`inclinar+5`, `tocar+0` diferido);
+   al liberarse, moves sin nuevo press: `tocar+1`, `ejecIPA+1`,
+   `ejecutar+4` (`pdMarco+0`): el hold-through dispara también en
+   segunda carga — sin el reset, `jugando` seguiría `true` de la primera
+   y el branch no entregaría el toque.

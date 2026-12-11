@@ -19213,3 +19213,11 @@
 - Comando: `git cherry-pick 88d12ad 2dea046`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit6-click-probe.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 139 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A38/B42 en curso (V10 era la última demo de la serie B34–B41; el frente V queda libre para la siguiente visibilidad que se asigne).
+
+### 2026-12-11 06:05 — A38 integrada (coste fijo por ventana); A39 asignada
+- Objetivo: integrar A38 (coste de emisión/instanciación por ventana) tras re-crítica APROBAR.
+- Hecho: cherry-pick `f49bcf2`..`9efc429` → `main` (`d4754f2`..`8b71585`); diff de la cadena = solo `recompilador/perfil/main.go`, `recompilador/DISENO-A1.md`, `docs/agents/A.md`. Resultado integrado: sobre las mismas 229 fronteras, 1321 bloques nuevos (58 ventanas con 0), emisión intentada 171 con 37 exitosas y 134 de error (el modelo acumulativo se rompe en su primer bloque no emisible del cierre; la instanciación solo se midió en las 37 exitosas tempranas — sesgo declarado en salida y docs), emisión+instanciación 26–30 % en las dos corridas del autor (21–30 % sumando re-corridas del crítico) como orden de un cuarto frente a la ejecución por tramos, heredando de A37 el «sin ventaja medida». Gate `./recompilador ./cpu` verde en destino. Creada A39 (identificar el primer bloque no emisible y censar los no emisibles) asignada a A.
+- Comando: `git cherry-pick f49bcf2 ed4a7aa 8f2aa85 d59eebc 25aaf05 9efc429`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A39/B42-fix/V11 en curso.

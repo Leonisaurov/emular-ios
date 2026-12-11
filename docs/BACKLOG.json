@@ -1492,7 +1492,7 @@
       "prioridad": 4,
       "dependencias": ["A37-TIEMPOS-TRAYECTO"],
       "criterios_aceptacion": ["conteos y tiempos literales por ventana (bloques nuevos por frontera, tiempo de emisión/instanciación) sobre las mismas 229 fronteras, deterministas ×2 salvo TIEMPO", "lectura honesta del coste fijo por ventana frente a la dispersión ya medida en A37, sin afirmar ventaja de ninguna ruta", "equivalencia A36 intacta en la misma corrida (eqTraspasoWasm gateando); snapshots y predicado intactos"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "3732365",
@@ -1602,6 +1602,19 @@
       "commit_base": "b8c4722",
       "evidencia": "Mapa V2: WebGL2 solo en el arnés (scripts/c2-webgl.html + cmd/c2escena), sin entrada en la vista principal (grep webgl en web/arranque.js = 0); C12 (corrida limpia de costes) sigue pendiente en el backlog",
       "proxima_accion": "Servir/verificar la página C2 desde tu worktree y enlazarla en el centro de desarrollo"
+    },
+    {
+      "id": "A39-PRIMER-NOEMISIBLE",
+      "objetivo": "Identificar el primer bloque no emisible del cierre acumulativo de A38 (el que rompe la emisión acumulativa en la ventana donde deja de tener éxito): su PC, por qué no es emisible según el predicado/opcodes del emisor, en qué ventana/frontera aparece, y cuántos bloques no emisibles distintos hay en total en la traza de 10M; solo instrumento, sin tocar el emisor ni la guarda",
+      "prioridad": 4,
+      "dependencias": ["A38-COSTE-EMISION-VENTANA"],
+      "criterios_aceptacion": ["primer no emisible identificado con evidencia ejecutada (PC, ventana/frontera, causa según el predicado de cobertura) y conteo total de bloques no emisibles distintos y ejecuciones afectadas, determinista ×2", "lectura honesta: si el bloqueo es un opcode/clase concreta o disperso, sin afirmar que «arreglando X» la ruta sea viable (eso exige medición posterior)", "equivalencia A36/A38 intacta en la misma corrida; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "731afae",
+      "evidencia": "A38: el modelo acumulativo se rompe al incorporar su primer bloque no emisible del cierre (134 ventanas con error desde ahí; solo 37 exitosas tempranas); la identidad de ese bloque no se midió",
+      "proxima_accion": "Localizar el primer bloque no emisible del cierre y censar todos los no emisibles de la traza"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

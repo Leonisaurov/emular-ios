@@ -1266,6 +1266,19 @@
       "proxima_accion": "UIStepper con toque −/+ por stepValue y valueChanged por gesto"
     },
     {
+      "id": "V1-LAUNCHER-MANIFEST",
+      "objetivo": "Directiva 2026-12-11 (desarrollo visible): manifiesto único de aplicaciones en web/demos.js (nombre, icono, categoría, estado verificada/parcial/experimental, arquitectura) del que se generan los iconos del launcher y del dock (sin botones HTML manuales duplicados), conservando el selector de IPA externos y los IDs congelados; centro de desarrollo en la vista principal con el estado REAL del motor (aplicación actual, backend, intérprete/recompilador, pasos/velocidad medidos en página, memoria/píxeles expuestos) y la compatibilidad según docs/COMPATIBILIDAD.md — sin valores inventados ni demos simuladas en HTML",
+      "prioridad": 2,
+      "dependencias": ["D17-BOLA-INMOVIL-LARGA"],
+      "criterios_aceptacion": ["cada entrada del manifiesto abre su demo/IPA real en el motor desde el icono generado (home y dock), con data-app/data-bundle compatibles con app.js", "centro de desarrollo visible con métricas leídas del motor en vivo (método de medición declarado) y estados que distinguen verificada/parcial/experimental sin inventar", "node --check limpio; HTTP 200 en puerto propio 8772 del worktree; cdp-check pendiente declarado hasta liberar el CDP de D17 (lo ejecuta el orquestador al integrar)", "sin regresión: las 18 demos y los 2 IPA de referencia siguen en el catálogo"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/index.html", "web/demos.js", "web/app.js", "web/arranque.js", "web/styles.css", "web/responsive.css"],
+      "commit_base": "6dd20dd",
+      "evidencia": "Directiva del usuario 2026-12-11: poder observar/probar los avances desde la web; hoy los iconos son HTML manual en index.html:111-227 duplicado home/dock y demos.js no lleva categoría/estado",
+      "proxima_accion": "Manifest con categoría/estado + launcher generado + panel Desarrollo con estado real"
+    },
+    {
       "id": "E1-REGRESION-SEGURIDAD",
       "objetivo": "Suite de regresión y robustez independiente: fuzzing acotado de loader/Mach-O/ZIP, límites de memoria y rutas, fugas en sesiones largas (sin calificar crecimiento como fuga sin demostrarlo)",
       "prioridad": 5,

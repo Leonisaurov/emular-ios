@@ -19031,3 +19031,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run 'TextField' -v ./maquina/`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; 7 PASS en el filtrado TextField (4 B31 + 3 B12); build js ok.
 - Estado: HECHO. Siguiente vía: A33/B32/D17 en curso (D17 con el CDP en exclusiva).
+
+### 2026-12-11 04:35 — Directiva de desarrollo visible incorporada; frente V creado (V1)
+- Objetivo: cumplir la directiva adicional del usuario (observar/probar el emulador desde la web) sin detener A/B/D: registrarla en el mandato, asignarla a un trabajador especializado y mantener el 8766 como vista estable.
+- Hecho: directiva asentada en `docs/DECISIONES.md` (§«Directiva adicional»: manifiesto único del launcher, avances visibles como escenarios reales, centro de desarrollo con estado real del motor, responsable frente **V**). Creada la tarea `V1-LAUNCHER-MANIFEST` en BACKLOG (prioridad 2) y el worktree `agent/visual-launcher` (en `/data/home/.local/share/opencode/worktree/e123da/visual-launcher`, base `6dd20dd`, puerto propio 8772). Estado previo verificado: `web/demos.js` ya es un catálogo de 18 demos reales sin icono/categoría/estado, y los iconos del launcher son HTML manual duplicado home/dock en `web/index.html` — exactamente lo que V1 debe sustituir por generación desde manifiesto, conservando el selector de IPA y los IDs congelados. V1 trabaja sin CDP (reservado a D17); el `cdp-check` de su entrega lo ejecuta el orquestador al integrar.
+- Comando: `git worktree` vía `worktree_create(visual-launcher)`; `git checkout -b agent/visual-launcher` en el worktree.
+- Salida: worktree en `6dd20dd`, rama `agent/visual-launcher`; sesión V movida a ese directorio.
+- Estado: HECHO (directiva incorporada y asignada; no detiene ningún frente). Siguiente vía: V1 en curso; A33-fix, B32-crítica y D17 en curso en paralelo.

@@ -96,3 +96,32 @@ eludir DRM/FairPlay, sin publicar IPA de terceros, `main` como rama de
 integración estable y `git push` solo con autorización explícita. Programa,
 frentes A–E y criterios de aceptación: `PLAN-MAESTRO.md`; tareas e reservas:
 `BACKLOG.json`.
+
+## Directiva adicional (2026-12-11): desarrollo visible e interactivo desde el navegador
+
+El usuario ordena que el progreso del emulador sea **observable y probable
+directamente desde la página web** (teléfono/iPad virtual), sin detener los
+frentes actuales. Criterios vinculantes para todo el programa:
+
+1. **Integración automática en el launcher**: toda app de prueba propia nueva
+   (UIKit, Foundation, gráficos, multimedia, ARM64) entra en el catálogo del
+   launcher con nombre, icono y categoría, arranca/usa/cierra/reinicia desde
+   el dispositivo virtual y distingue su estado (experimental, parcial,
+   verificada). Registro por manifiesto común, sin ediciones manuales
+   repetitivas; se conservan el selector de IPA externos y las apps actuales.
+   Las apps ejecutan **realmente** sus binarios en el emulador: prohibido
+   sustituirlas por interfaces HTML que simulen el resultado.
+2. **Avances visibles**: siempre que una funcionalidad pueda demostrarse,
+   se incorpora un escenario interactivo (UIKit, Core Graphics, Core
+   Animation, OpenGL ES, audio, persistencia, comparativas del recompilador,
+   ARM64 real), sin esperar a completar el framework.
+3. **Centro de pruebas y progreso**: la vista principal muestra apps
+   disponibles, funcionalidades, compatibilidad, arquitectura, backend
+   gráfico activo, intérprete/recompilador seleccionado, FPS/velocidad/
+   memoria y últimas mejoras — todo desde el estado real del motor y de
+   pruebas ejecutadas, sin valores inventados.
+4. **Responsable**: frente **V** (visual/launcher/UX) en worktree propio;
+   el orquestador integra progresivamente en la vista web estable (puerto
+   8766), serializa el CDP entre frentes y verifica por CDP que cada app
+   nueva abre e interactúa. La integración visual forma parte del criterio
+   de aceptación de lo demostrable interactivamente.

@@ -1072,3 +1072,23 @@ porque se co-alcanzan con el resto del clúster — sin afirmar que
 decisión D5, fuera de alcance)—. La equivalencia de A36, los conteos
 de A38/A40/A41/A42, los snapshots de A26/A27 y el predicado quedan
 intactos en la misma corrida.
+
+**Sensibilidad por conjuntos concretos (A45, solo instrumento):** con el
+método de A42 por bloque (liberado iff todos los no-emisibles de su
+cierre pertenecen al conjunto excluido; sin resta de filas), excluyendo
+los conjuntos de culpables de A43: los **10 de `0x62A18`** liberan
+**53 contaminados y 1796419 pasos (28,0 %)**; los **2 de `0x64228`**
+(`0x63ECC` mla + `0x63EA0` mul) liberan **26 y 3221336 pasos (50,2 %)**;
+el **1 de `0x62174`** (`0x623F2`) libera **12 y 987802 pasos (15,4 %)**.
+Ningún conjunto libera 0: los bloques relevantes no liberados son 1, 2 y
+2 respectivamente, y alcanzan además —fuera del conjunto excluido— 2
+culpables distintos (grupos desplazamiento por registro y tabla(43)),
+3 (extender y otros mul) y 3 (todos de registro fuera del banco),
+contados sobre los bloques que sí tocan cada conjunto. Lectura acotada a
+esta traza/modelo: por pasos, el conjunto concreto que concentraría el
+desbloqueo medido es el par mul+mla de `0x64228` (50,2 % con 26 bloques),
+aunque por bloques manda el conjunto de 10 de `0x62A18` (53) — sin
+afirmar que «arreglando X» la ruta acumulativa sea viable (medición
+posterior y decisión D5, fuera de alcance)—. La equivalencia de A36, los
+conteos de A38/A40/A41/A44, los snapshots de A26/A27 y el predicado
+quedan intactos en la misma corrida.

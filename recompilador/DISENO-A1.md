@@ -457,7 +457,9 @@ error**, no coste de una emisión completa porque no hay módulo).
 Instanciación en Node y ejecución en Node quedan por tanto
 `no-aplica(sin-modulo)` —ni dominan ni existen en esta ventana— y la
 equivalencia WASM es no verificable. Más allá del primer error, el
-diagnóstico del instrumento (espejo de `validarEmision`) lista en la
+diagnóstico del instrumento (espejo parcial de `validarEmision`, no su
+salida literal: `validarEmision` no está exportada y el espejo omite otros
+rechazos como desplazamientos por registro o Ra=PC en dobles) lista en la
 propia ruta: sucesor de caída `arm:0x4000` fuera de la ruta tras el BLX
 de `0x3FFC`, sucesor `thumb:0x4024` fuera tras el BLX de `thumb:0x4004`,
 y el bloque `arm:0x71038` con `cargaPC@0x7103C` (Rd=15,

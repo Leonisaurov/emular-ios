@@ -18819,3 +18819,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A22-fix/B17 en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 02:42 — A23 integrada (A/B honesto: emisión 0/201 en la ventana); A24 asignada
+- Objetivo: integrar A23 (tabla A/B IR-Go vs WASM emitido) con las condiciones del crítico aplicadas.
+- Hecho: cherry-pick `a8b90d2`..`017b4cd` → `main` (`c201cd1`..`5c3a107`) con la precisión «espejo parcial» añadida al DISENO en la integración (el diagnóstico del instrumento no es la salida literal de `validarEmision`, que no está exportada). El crítico reprodujo el fracaso de emisión (201 intentos, 0 éxitos; sucesores fuera de ruta, cargaPC y SVC 435 fuera del subconjunto) y la equivalencia en frontera paso 27 sin extrapolar. Creada A24 (desbloqueo del emisor: LDR-PC dinámico, SVC-frontera, cierre de sucesores, ABI de memoria) asignada a A.
+- Comando: `git cherry-pick a8b90d2 4fe461a 017b4cd`.
+- Salida: cherry-pick limpio (3 commits, solo perfil/DISENO/handoff; sin cambio de producto).
+- Estado: HECHO. Siguiente vía: A24/B18-fix en curso; dosis larga50 del orquestador corriendo en segundo plano.

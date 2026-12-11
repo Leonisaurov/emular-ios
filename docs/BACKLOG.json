@@ -920,7 +920,7 @@
       "prioridad": 4,
       "dependencias": ["A22-VENTANA-DINAMICA"],
       "criterios_aceptacion": ["tabla literal misma-ventana con emisión/instanciación/ejecución separadas y equivalencia de estado entre rutas", "sin afirmar ventaja: la ventana comparable es de 27 pasos y así se declara", "predicado de cobertura intacto; nada enchufado al motor"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*", "recompilador/emisor*.go"],
       "commit_base": "da19a0a",
@@ -939,6 +939,19 @@
       "commit_base": "da19a0a",
       "evidencia": "B17: combinado scroll fijado; UIImageView no modelado (hueco de catálogo H2: visor de imágenes)",
       "proxima_accion": "Modelar UIImageView con imagen de bundle y pintado escalado"
+    },
+    {
+      "id": "A24-EMISOR-FRONTERAS",
+      "objetivo": "Desbloquear la emisión WASM de la ventana comparable ampliando emisor.go: LDR-PC (cargas a PC no-palabra y de palabra) por id dinámico como en A20, SVC como frontera de estado del ABI (id=−2 sin ejecutar a ciegas), política de cierre de sucesores declarada y revisión del ABI de memoria de 1 página; re-medición con instanciación cronometrada aparte en Node",
+      "prioridad": 3,
+      "dependencias": ["A23-AB-EMISOR-WASM"],
+      "criterios_aceptacion": ["la ventana de 27 pasos emite (éxitos>0) y su módulo ejecuta en Node idéntico a EjecutarIR hasta la misma frontera", "instanciación con cronómetro propio separado de emisión y ejecución; sin afirmar ventaja", "DISEÑO §8 con la frontera resultante y la política de cierre declaradas"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/emisor*.go", "recompilador/perfil/main.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "A23: emisión 0/201 en la ventana (sucesores fuera de ruta, cargaPC, SVC 435); desbloqueo exige tarea sobre emisor.go",
+      "proxima_accion": "LDR-PC dinámico + SVC-frontera + cierre de sucesores en el emisor, y re-medición"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

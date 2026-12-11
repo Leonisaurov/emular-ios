@@ -1973,3 +1973,37 @@
     ok  	nucleo/maquina	0.900s
     ok  	nucleo/loader	0.002s
     ```
+
+- Condiciones C1/C2 del crítico B26 (commit `0c617d0`, solo tests:
+  ningún caso destapó divergencia entre hit-test y pintado multi y
+  no hubo cambio de producción):
+
+  - C1) Preservación tras hueco (`TestColeccionSeccionesPreservaTrasHuecoB26`):
+    en el mismo fixture multi se selecciona primero (2,2) y DESPUÉS
+    se toca el relleno tras la última celda de la sección 1 (280,120)
+    y el relleno bajo la última celda de la sección 2 (120,300):
+    la selección queda intacta y el getter sigue devolviendo (2,2).
+  - C2) Scroll multi ejecutado (`TestColeccionSeccionesScrollEjecutadoB26`):
+    (a) con offset≠0, el toque en la posición efectiva fuera del
+    viewport no selecciona y conserva la previa (1,1);
+    (b) el pintado multi vía `InstantaneaVistas` REAL
+    (`RenderizarVistas`, sin FilaPlana a mano) coloca la celda en su
+    posición efectiva desplazada por el offset y el barrido no deja
+    ni texto ni fondo de seleccionada fuera del viewport.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestColeccionSeccionesPreservaTrasHuecoB26|TestColeccionSeccionesScrollEjecutadoB26' -v ./maquina/
+    === RUN   TestColeccionSeccionesPreservaTrasHuecoB26
+        coleccion_secciones_b26_test.go:305: coleccion-secciones-preserva: (2,2) intacta tras hueco y relleno final
+    --- PASS: TestColeccionSeccionesPreservaTrasHuecoB26 (0.00s)
+    === RUN   TestColeccionSeccionesScrollEjecutadoB26
+        coleccion_secciones_b26_test.go:345: coleccion-secciones-scroll-pintado: sel(82,102)=#08F78EFF sobre(82,10)=#C7D140FF
+        coleccion_secciones_b26_test.go:375: coleccion-secciones-scroll-ejecutado: conserva (1,1), pinta desplazado sin salir del viewport
+    --- PASS: TestColeccionSeccionesScrollEjecutadoB26 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.005s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.706s
+    ok  	nucleo/loader	0.072s
+    ```

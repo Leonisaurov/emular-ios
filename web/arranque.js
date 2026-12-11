@@ -686,7 +686,7 @@
   var DEMOS_POR_APP = {
     "HUD": "hud", "Bloc": "bloc", "Crono": "bucles-thumb", "Calcula": "calcula",
     "Terminal": "terminal", "Galería": "frameworks", "Tono": "terminal", "Brújula": "bucles-thumb",
-    "Señal": "senal", "Mapa": "mapa", "Ajustes": "servicios", "Archivo": "archivo"
+    "Señal": "senal", "Mapa": "mapa", "Ajustes": "servicios", "Archivo": "archivo", "UIKit": "uikit"
   };
 
   function initControles() {

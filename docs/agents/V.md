@@ -243,13 +243,15 @@ home 14 / dock 4 / total 20; después home 15 / dock 4 / total 21. El
 dock conserva sus 4 verificados (HUD/Bloc/Tono/Terminal): por eso UIKit
 va solo al home.
 
-Pendiente declarado (fuera del alcance V3, punto 3: cableado intacto):
-la entrada ya es cargable vía `NucleoDemos.cargar("uikit")`, pero el
-mapeo nombre→demo del launcher (`DEMOS_POR_APP` en `web/arranque.js` y la
-opción en el selector DEMO de `web/index.html`) no incluye «UIKit» en
-`main`: el botón aparecerá generado en el home, y su click-through en
-navegador se verificará con el cdp-check conjunto del orquestador al
-integrar (tras D17). No se ha tocado ese cableado en esta tarea.
+Corrección del crítico V3 (defecto CONFIRMADO: el botón era decorativo):
+el click ahora resuelve por nombre→id→`cargarDemo`: `"UIKit": "uikit"`
+añadido a `DEMOS_POR_APP` (`web/arranque.js:689`, junto a las claves
+existentes; sin ese mapeo el handler hacía `return` silencioso y el botón
+solo marcaba `is-selected`) y `<option value="uikit">` en `#demo-select`
+(`web/index.html`, junto a Galería). Nada más de cableado: `app.js` y la
+generación del launcher intactos, alias previos sin cambios. El
+click-through real en navegador lo prueba el cdp-check conjunto del
+orquestador tras D17: sigue sin afirmarse, y `estadoDetalle` no cambia.
 
 Verificación V3 (literal): `node --check web/demos.js` limpio;
 `curl …/demos/uikit.json` → `200 1931`; `curl …/demos.js` → `200 18155`

@@ -2608,6 +2608,69 @@ func main() {
 			pasosPorMasDeUno46 += p46
 		}
 	}
+	// Caracterización de los restantes tras la unión (A47): restantes =
+	// contaminados no liberados por la unión de 13 en A46. Por cada
+	// restante se listan sus grupos residuales (grupos de los culpables
+	// alcanzados fuera de la unión); un restante que pisa dos grupos
+	// residuales cuenta en ambas filas (doble conteo declarado, también
+	// en sus pasos). Top de restantes por pasos con suma y resto contra
+	// el total de pasos restantes de A46.
+	restantes47 := []recompilador.ClaveBloque{}
+	gruposResiduales47 := map[recompilador.ClaveBloque][]string{}
+	bloquesPorGrupo47 := map[string]int{}
+	pasosPorGrupo47 := map[string]int{}
+	restantesMultigrupo47 := 0
+	for _, clave47 := range contaminadosLista40 {
+		alcanzados47 := conjuntosAlcanzados45[clave47]
+		enUnion47 := len(alcanzados47) > 0
+		for _, c47 := range alcanzados47 {
+			if !union46[c47] {
+				enUnion47 = false
+				break
+			}
+		}
+		if enUnion47 {
+			continue
+		}
+		restantes47 = append(restantes47, clave47)
+		gruposSet47 := map[string]bool{}
+		for _, c47 := range alcanzados47 {
+			if !union46[c47] {
+				gruposSet47[grupoPorBloque38[c47]] = true
+			}
+		}
+		gruposLista47 := make([]string, 0, len(gruposSet47))
+		for g47 := range gruposSet47 {
+			gruposLista47 = append(gruposLista47, g47)
+			bloquesPorGrupo47[g47]++
+			pasosPorGrupo47[g47] += pasosPorBloque40[clave47]
+		}
+		sort.Strings(gruposLista47)
+		gruposResiduales47[clave47] = gruposLista47
+		if len(gruposLista47) >= 2 {
+			restantesMultigrupo47++
+		}
+	}
+	grupos47 := make([]string, 0, len(bloquesPorGrupo47))
+	for g47 := range bloquesPorGrupo47 {
+		grupos47 = append(grupos47, g47)
+	}
+	sort.Slice(grupos47, func(i, j int) bool {
+		if pasosPorGrupo47[grupos47[i]] != pasosPorGrupo47[grupos47[j]] {
+			return pasosPorGrupo47[grupos47[i]] > pasosPorGrupo47[grupos47[j]]
+		}
+		return grupos47[i] < grupos47[j]
+	})
+	partesGrupos47 := []string{}
+	for _, g47 := range grupos47 {
+		partesGrupos47 = append(partesGrupos47, fmt.Sprintf("%s|bloques=%d|pasos=%d", g47, bloquesPorGrupo47[g47], pasosPorGrupo47[g47]))
+	}
+	restantesOrdenados47 := ordenarPorPasos41(restantes47)
+	sumaTopRestantes47 := sumTop(restantesOrdenados47, 10)
+	partesTopRestantes47 := []string{}
+	for _, clave47 := range restantesOrdenados47[:min(10, len(restantesOrdenados47))] {
+		partesTopRestantes47 = append(partesTopRestantes47, fmt.Sprintf("%s:%d:gruposResiduales[%s]", clave47.String(), pasosPorBloque40[clave47], strings.Join(gruposResiduales47[clave47], "+")))
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -2899,5 +2962,9 @@ func main() {
 	}
 	fmt.Printf("A46_UNION excluyeUnion=%d liberados=%d pasosLiberados=%d restantes=%d pasosRestantes=%d sumaFilasSeparadasBloques=%d sumaFilasSeparadasPasos=%d liberadosPorAlgunoSeparado=%d pasosPorAlgunoSeparado=%d liberadosPorMasDeUnoSeparado=%d pasosPorMasDeUno=%d soloPorUnionCruzados=%d pasosSoloPorUnion=%d nota=recalculoPorSubconjuntoSobreUnion_noSumaDeFilasA45\n",
 		len(union46), liberadosUnion46, pasosLiberadosUnion46, contaminados40-liberadosUnion46, pasosContaminados40-pasosLiberadosUnion46, sumaFilasBloques46, sumaFilasPasos46, porAlguno46, pasosPorAlguno46, porMasDeUno46, pasosPorMasDeUno46, liberadosUnion46-porAlguno46, pasosLiberadosUnion46-pasosPorAlguno46)
+	fmt.Printf("A47_GRUPOS_RESTANTES restantes=%d multigrupoResidual=%d filas=[%s] nota=restanteQuePisaDosGruposCuentaEnAmbasFilasTambienEnPasos_sumaFilasNoEsTotal684\\n",
+		len(restantes47), restantesMultigrupo47, strings.Join(partesGrupos47, ";"))
+	fmt.Printf("A47_TOP_RESTANTES sumaTop10=%d resto=%d totalPasosRestantes=%d top=[%s] nota=ordenPasosDescDesempateClave\n",
+		sumaTopRestantes47, (pasosContaminados40-pasosLiberadosUnion46)-sumaTopRestantes47, pasosContaminados40-pasosLiberadosUnion46, strings.Join(partesTopRestantes47, ";"))
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

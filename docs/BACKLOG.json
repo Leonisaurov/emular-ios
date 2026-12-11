@@ -1219,7 +1219,7 @@
       "prioridad": 3,
       "dependencias": ["D16-ENTRADA-LARGA50"],
       "criterios_aceptacion": ["hipótesis discriminadas con muestreo de entrada DURANTE el arrastre (acel/giro por tramo, no solo antes/después) y pasos por tramo literales", "defecto de handler/lectura reparado en general con test rojo→verde si se demuestra; si es estado de la app, clasificación con la evidencia del estado (sin forzar _unlockall_levels/teletransportes/inyección)", "docs/agents/D.md actualizado con la tabla literal por hipótesis"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "D",
       "archivos": ["scripts/cdp-entrada-check.mjs", "web/*", "maquina/*", "docs/agents/D.md"],
       "commit_base": "ddc1d6b",

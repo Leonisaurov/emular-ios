@@ -1270,7 +1270,8 @@
     `A29_FINOS checkpoints=100 comparaciones=100 todosTrue=false
     primerCheckpointDivergente=100000 pasoExactoDivergente=100000
     intervalo=(99999,100000] localizacion=biseccionReCorridasAcotadas
-    sondasBiseccion=17 …`.
+    sondasBiseccion=17 …` (esta tabla queda sustituida en detalle por
+    la re-corrida de la condición, abajo).
     Es decir, 0/100 checkpoints equivalen en esta corrida: desde el
     primero ambas máquinas quedan atascadas en la frontera de evento
     de ese entorno (tramos siguientes de ~2 ms sin avanzar hechos).
@@ -1280,14 +1281,39 @@
     entre dos máquinas intérprete drive-historia/directa, solo con el
     traspaso verificado) aísla el paso 100000 en ambas corridas finas,
     pero es un localizador auxiliar —no un lockstep paso a paso de la
-    ruta mixta, que el instrumento no ejecuta—. Contraste de control:
-    con la continuación sin segmentar (código A28) las equivalencias a
-    1M/10M salían `true` repetidamente; segmentar en 100k con lecturas
-    de hash entre tramos cambia el historial de eventos entre
-    instancias (globales compartidos de temporizadores del paquete
-    máquina). La divergencia fina se declara como sensibilidad del
-    instrumento al historial de instancias en esa frontera de evento,
-    no como divergencia demostrada de la ruta mixta en sí.
+    ruta mixta, que el instrumento no ejecuta—. (Lectura corregida por
+    la condición del crítico A29, abajo: cota inferida no medida y
+    lectura causal según el control puro-vs-puro.)
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 3.134s` / `ok      nucleo/cpu 0.011s`.
+  - Condiciones del crítico A29 (APROBAR CON CONDICIONES): (1) La cota
+    de la bisección era inferida, no medida: `hi=100000` nunca se probó
+    en `probarEn` (solo los `mid`) y aun así se imprimía
+    `pasoExactoDivergente=100000`. Rotulado como **cota inferida**
+    `(prevGoodObservado, 100000]` no medida en salida, DISENO §8 y aquí
+    (`pasoExactoDivergente=-1`, `cotaMedidaExacta=false`). (2) Cada línea
+    `A29_CHECKPOINT` imprime ahora `hechosMixto`/`hechosPura` y la `eq`
+    de cada checkpoint exige **ambos** == paso (antes solo hechosPura en
+    un término). (3) Control puro-vs-puro con el mismo protocolo
+    segmentado-secuencial sin segmento WASM, ejecutado en la re-corrida:
+    **equivale en los 100 checkpoints**, así que la divergencia de la
+    mixta segmentada se declara real de la ruta en este instrumento
+    (no atribuible a sensibilidad genérica entre puras); la causa
+    mecánica dentro del historial drive+segmentación queda «incierto».
+    Re-corrida de 10M tras los arreglos, salida literal:
+    `A26_CONTINUACION … pasosPuro=1000000`;
+    `A27_CONTINUACION … pasosMixtoWasm=1000000`;
+    `A29_CHECKPOINT paso=100000 registros=false cpsr=false pc=false
+    thumb=true memoriaCompleta=false equivalencia=false
+    hechosMixto=100000 hechosPura=100000 …`;
+    `A29_FINOS checkpoints=100 comparaciones=100 todosTrue=false
+    primerCheckpointDivergente=100000 pasoExactoDivergente=-1
+    cotaSuperiorInferida=100000 intervalo=(99999,100000]
+    cotaMedidaExacta=false localizacion=cotaInferidaPorBiseccion_noMedidaEnExtremo
+    sondasBiseccion=17 …`;
+    `A29_CONTROL_PURO_PURO checkpoints=100 comparaciones=100
+    todosTrue=true primerCheckpointDivergente=-1 …`.
+    Gate de las condiciones:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 2.995s` / `ok      nucleo/cpu 0.010s`.

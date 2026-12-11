@@ -298,6 +298,50 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 		clipPx = interseccionRectPx(clipPx, clipLimite)
 		rectEffPt := [4]float32{v.Rect[0] + dxPt, v.Rect[1] + dyPt, v.Rect[2], v.Rect[3]}
 		rectPx := [4]float32{rectEffPt[0] * float32(esc), rectEffPt[1] * float32(esc), rectEffPt[2] * float32(esc), rectEffPt[3] * float32(esc)}
+		if v.Clase == "UIAlertController" {
+			// Alerta (B36): caja CENTRADA en pantalla derivada del
+			// tamaño del Rect (el origen del Rect no manda; al
+			// presentar ya se centró igual en el modelo). Sin frame
+			// (tamaño 0) no se pinta nada. Scroll ancestro no aplica
+			// (es modal: sin dx/dy). Contenido: título y mensaje
+			// multilínea con el camino compartido, botones en fila
+			// inferior a ancho entero (franja resto sin botón).
+			anchoCaja, altoCaja := rectEffPt[2], rectEffPt[3]
+			if anchoCaja <= 0 || altoCaja <= 0 {
+				return
+			}
+			cajaPt := [4]float32{
+				j.Pantalla[0] + (j.Pantalla[2]-anchoCaja)/2,
+				j.Pantalla[1] + (j.Pantalla[3]-altoCaja)/2,
+				anchoCaja, altoCaja,
+			}
+			cajaPx := [4]float32{cajaPt[0] * float32(esc), cajaPt[1] * float32(esc), cajaPt[2] * float32(esc), cajaPt[3] * float32(esc)}
+			clipCaja := interseccionRectPx(clipPx, cajaPx)
+			rellenarRect2D(destino, ancho, alto, cajaPx, ColorVista2D(v.Clase, v.Objeto), clipCaja)
+			banda := func(yOff, alto float32) [4]float32 {
+				return [4]float32{cajaPt[0] + alertaMargen, cajaPt[1] + yOff, cajaPt[2] - 2*alertaMargen, alto}
+			}
+			if v.AlertaTitulo != "" {
+				pintarTexto2D(destino, ancho, alto, banda(alertaTituloY, alertaTituloAlto), v.AlertaTitulo, true, esc, clipCaja, -1)
+			}
+			if v.AlertaMensaje != "" {
+				pintarTexto2D(destino, ancho, alto, banda(alertaMensajeY, alertaMensajeAlto), v.AlertaMensaje, false, esc, clipCaja, -1)
+			}
+			n := len(v.AlertaBotones)
+			if n > 0 {
+				segW := float32(int(cajaPt[2]) / n)
+				botY := cajaPt[1] + cajaPt[3] - alertaBotonesMargI - alertaBotonesAlto
+				for i, titulo := range v.AlertaBotones {
+					botPt := [4]float32{cajaPt[0] + float32(i)*segW, botY, segW, alertaBotonesAlto}
+					botPx := [4]float32{botPt[0] * float32(esc), botPt[1] * float32(esc), botPt[2] * float32(esc), botPt[3] * float32(esc)}
+					rellenarRect2D(destino, ancho, alto, botPx, ColorVista2D("UIAlertController#btn", v.Objeto), clipCaja)
+					if titulo != "" {
+						pintarTexto2D(destino, ancho, alto, botPt, titulo, true, esc, clipCaja, 1)
+					}
+				}
+			}
+			return
+		}
 		rellenarRect2D(destino, ancho, alto, rectPx, ColorVista2D(v.Clase, v.Objeto), clipPx)
 		if v.Clase == "UISwitch" {
 			// Switch (B14): el fondo ya pintado es el track (color

@@ -195,6 +195,10 @@ type EstadoHLE struct {
 	// UIAlertView modelada: delegado y títulos de sus botones (cancelar
 	// primero) para poder entregar alertView:clickedButtonAtIndex:.
 	Alerta *AlertaUI
+	// AlertaCtrl (B36): UNA UIAlertController declarada por setters
+	// propios (sin fingir UIAlertAction ni handlers por bloque de
+	// UIKit). Su VistaUI (misma identidad) aporta el tamaño de caja.
+	AlertaCtrl *AlertaCtrlUI
 	// ModalPila (B23): pila de presentaciones modales vivas, de la
 	// primera a la última (la última pinta encima y tapa a las demás
 	// en su rect). El objeto presentado hace las veces de raíz de su
@@ -523,6 +527,52 @@ type VistaUI struct {
 	ImagenError string    `json:"imagen_error,omitempty"`
 	Padre       uint32    `json:"padre,omitempty"`
 	Subvistas   []uint32  `json:"subvistas,omitempty"`
+}
+
+// BotonAlertaCtrl es un botón de la alerta mínima (B36): título i y
+// acción i (selector despachado al delegate al tocarlo).
+type BotonAlertaCtrl struct {
+	Titulo string
+	Accion string
+}
+
+// AlertaCtrlUI es la UIAlertController mínima declarada (B36):
+// título/mensaje resueltos (+ sus NSString) y botones por índice.
+type AlertaCtrlUI struct {
+	Objeto      uint32
+	Titulo      string
+	TituloPtr   uint32
+	Mensaje     string
+	MensajePtr  uint32
+	Botones     []BotonAlertaCtrl
+	Delegado    uint32
+}
+
+// Layout de la caja de alerta (B36, constantes declaradas).
+const (
+	alertaMargen       = 12
+	alertaTituloY      = 8
+	alertaTituloAlto   = 32
+	alertaMensajeY     = 44
+	alertaMensajeAlto  = 56
+	alertaBotonesAlto  = 36
+	alertaBotonesMargI = 8
+)
+
+// cajaAlerta (B36) deriva la caja centrada en pantalla desde el
+// tamaño del Rect del controlador (su origen se ignora: al presentar
+// se centra — ver el caso presentViewController:). Rect cero ⇒ caja
+// cero (sin frame no se pinta nada, declarado).
+func cajaAlerta(v *VistaUI, pantalla [4]float32) [4]float32 {
+	if v == nil || v.Rect[2] <= 0 || v.Rect[3] <= 0 {
+		return [4]float32{}
+	}
+	ancho, alto := v.Rect[2], v.Rect[3]
+	return [4]float32{
+		pantalla[0] + (pantalla[2]-ancho)/2,
+		pantalla[1] + (pantalla[3]-alto)/2,
+		ancho, alto,
+	}
 }
 
 // ModalPres es una presentación modal viva (B23): el presentador y el

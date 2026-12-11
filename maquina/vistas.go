@@ -66,6 +66,11 @@ type VistaPlana struct {
 	// iguales (entero) con la franja resto a la derecha sin segmento.
 	SegTitulos      []string
 	SegSeleccionado int
+	// UIAlertController (B36): título/mensaje/botones ya resueltos
+	// del modelo declarado; solo con sentido si Clase es esa.
+	AlertaTitulo  string
+	AlertaMensaje string
+	AlertaBotones []string
 	// TituloItem de UINavigationBar (B19): título del navigationItem
 	// asociado, centrado por el pintor; "" = barra sin título.
 	TituloItem string
@@ -176,6 +181,13 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 			vp.SliderValor = v.SliderValor
 			vp.SegTitulos = append(vp.SegTitulos, v.SegmentoTitulos...)
 			vp.SegSeleccionado = v.SegmentoSeleccionado
+			if ctrl := e.AlertaCtrl; ctrl != nil && ctrl.Objeto == obj {
+				vp.AlertaTitulo = ctrl.Titulo
+				vp.AlertaMensaje = ctrl.Mensaje
+				for _, b := range ctrl.Botones {
+					vp.AlertaBotones = append(vp.AlertaBotones, b.Titulo)
+				}
+			}
 			if v.Clase == "UIPickerView" {
 				if anchoComp := anchoComponentePicker(v.Rect[2], len(v.PickerComponentes)); anchoComp > 0 {
 					for ci, comp := range v.PickerComponentes {

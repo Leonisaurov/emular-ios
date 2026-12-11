@@ -811,6 +811,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 				vista.ColeccionDelegado = m.Registros.R[2]
 			} else if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Clase == "UIPickerView" {
 				vista.PickerDelegado = m.Registros.R[2]
+			} else if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Clase == "UIAlertController" {
+				// B36: delegate de la alerta (acciones de botones).
+				m.alertaCtrlDe(receptor).Delegado = m.Registros.R[2]
 			}
 			m.Registros.R[0] = receptor
 		case "buttonWithType:":
@@ -1423,7 +1426,15 @@ func (m *Maquina) Llamar(simbolo string) error {
 				if duplicado {
 					m.Diag.Evento("hle", fmt.Sprintf("presentViewController sobre 0x%X presenta 0x%X ya presentado o a sí mismo: ignorado (no apila)", receptor, presentado))
 				} else {
-					m.HLE.obtenerVista(presentado, m.HLE.Instancias[presentado])
+					vistaPresentada := m.HLE.obtenerVista(presentado, m.HLE.Instancias[presentado])
+					if vistaPresentada.Clase == "UIAlertController" {
+						// B36: el Rect del controlador es el TAMAÑO de
+						// la caja; al presentar se centra en pantalla
+						// (el pintor recentra igual: idempotente).
+						if caja := cajaAlerta(vistaPresentada, m.HLE.BoundsPantalla()); caja[2] > 0 {
+							vistaPresentada.Rect = caja
+						}
+					}
 					m.HLE.ModalPila = append(m.HLE.ModalPila, ModalPres{Presentador: receptor, Presentado: presentado})
 					m.Diag.Evento("hle", fmt.Sprintf("presentViewController: 0x%X presenta 0x%X (pila=%d, animated ignorado)", receptor, presentado, len(m.HLE.ModalPila)))
 				}
@@ -1736,6 +1747,64 @@ func (m *Maquina) Llamar(simbolo string) error {
 				seleccionado = vista.SegmentoSeleccionado
 			}
 			m.Registros.R[0] = uint32(seleccionado)
+		case "setAlertTitle:", "setAlertMessage:":
+			// UIAlertController mínimo (B36, declarado): setters
+			// propios de título/mensaje (NO son la API de
+			// UIAlertController, que recibe título/mensaje en su
+			// init: aquí se fijan tras alloc/initWithFrame:). El
+			// texto se guarda verbatim con su NSString (patrón B28);
+			// vacío ⇒ nada que pintar de ese campo (sin inventos).
+			vista := m.HLE.obtenerVista(receptor, clase)
+			_ = vista
+			ctrl := m.alertaCtrlDe(receptor)
+			if selector == "setAlertTitle:" {
+				ctrl.TituloPtr = m.Registros.R[2]
+				ctrl.Titulo = m.textoDeArgHLE(m.Registros.R[2])
+			} else {
+				ctrl.MensajePtr = m.Registros.R[2]
+				ctrl.Mensaje = m.textoDeArgHLE(m.Registros.R[2])
+			}
+			m.Registros.R[0] = receptor
+		case "alertTitle", "alertMessage":
+			var ptr uint32
+			if ctrl := m.HLE.AlertaCtrl; ctrl != nil && ctrl.Objeto == receptor {
+				if selector == "alertTitle" {
+					ptr = ctrl.TituloPtr
+				} else {
+					ptr = ctrl.MensajePtr
+				}
+			}
+			m.Registros.R[0] = ptr
+		case "setAlertButtonTitles:", "setAlertButtonActions:":
+			// B36: dos setters propios paralelos — botón i = título i
+			// + acción i (selector despachado al delegate al tocarlo;
+			// sin delegate/IMP el toque descarta igualmente). Sin
+			// fingir UIAlertAction ni handlers por bloque de UIKit.
+			// Re-fijar una lista conserva por índice lo ya fijado en
+			// la otra (título o acción preexistente se mantiene).
+			m.HLE.obtenerVista(receptor, clase)
+			ctrl := m.alertaCtrlDe(receptor)
+			var textos []string
+			if lista, ok := m.HLE.Arrays[m.Registros.R[2]]; ok {
+				for _, obj := range lista {
+					textos = append(textos, m.claveDeObjeto(obj))
+				}
+			} else if m.Registros.R[2] != 0 {
+				m.Diag.Evento("hle", fmt.Sprintf("UIAlertController %s: NSArray desconocido 0x%X", selector, m.Registros.R[2]))
+			}
+			nuevos := make([]BotonAlertaCtrl, len(textos))
+			for i := range textos {
+				if i < len(ctrl.Botones) {
+					nuevos[i] = ctrl.Botones[i]
+				}
+				if selector == "setAlertButtonTitles:" {
+					nuevos[i].Titulo = textos[i]
+				} else {
+					nuevos[i].Accion = textos[i]
+				}
+			}
+			ctrl.Botones = nuevos
+			m.Registros.R[0] = receptor
 		case "setComponentTitles:":
 			// UIPickerView SIMPLIFICADO (B35, declarado): componentes y
 			// filas con un NSArray de NSArray de NSString vía este
@@ -3442,6 +3511,32 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		}
 		return nil
 	}
+	// Alerta (B36): began sobre un botón de la alerta presentada lo
+	// captura ANTES que cualquier otro control (sus botones ganan al
+	// contenido subyacente, declarado) y antes que el pan. El ended
+	// aplica la acción de ESE botón y descarta; fuera de los botones
+	// no hay captura y el toque sigue su camino (no descarta).
+	if selector == "touchesBegan:withEvent:" {
+		if obj := m.alertaCandidata(x, y); obj != 0 {
+			m.alertaActivo, m.alertaObj = true, obj
+			m.TocX, m.TocY = x, y
+			m.ToquesUIKit = true
+			m.Diag.Evento("hle", fmt.Sprintf("UIAlertController 0x%X gesto iniciado en %.0f,%.0f", obj, x, y))
+			return nil
+		}
+	}
+	if selector == "touchesMoved:withEvent:" && m.alertaActivo {
+		m.TocX, m.TocY = x, y
+		m.ToquesUIKit = true
+		return nil
+	}
+	if selector == "touchesEnded:withEvent:" && m.alertaActivo {
+		m.aplicarAlertaDesdeXY(m.alertaObj, x, y)
+		m.alertaActivo = false
+		m.alertaObj = 0
+		m.ToquesUIKit = true
+		return nil
+	}
 	// Slider (B30): began sobre un UISlider lo captura ANTES que el
 	// pan de scroll (el gesto empieza en el control, como en UIKit un
 	// slider dentro de un scroll ajusta sin pelear con el pan). El
@@ -3624,7 +3719,9 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	// UISlider (B30), UIStepper (B32), UISegmentedControl (B33),
 	// UIPickerView (B35) y UISwitch (B15): tras los botones (un
 	// botón encima gana el toque); orden
-	// Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Segmentado>Picker>Switch.
+	// Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Segmentado>Picker>
+	// Alerta>Switch. La captura began de la alerta va aún antes que
+	// todos ellos (B36: sus botones ganan a lo subyacente).
 	if selector == "touchesEnded:withEvent:" && m.despacharTabBarUIKit(x, y, "envio") {
 		return nil
 	}
@@ -3644,6 +3741,9 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.despacharPickerUIKit(x, y, "envio") {
+		return nil
+	}
+	if selector == "touchesEnded:withEvent:" && m.despacharAlertaUIKit(x, y, "envio") {
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.despacharSwitchUIKit(x, y, "envio") {
@@ -4778,6 +4878,123 @@ func (m *Maquina) despacharPickerUIKit(x, y float32, desde string) bool {
 	return true
 }
 
+// alertaCtrlDe (B36) devuelve (creándolo si falta o cambia el
+// objeto) el modelo de alerta del receptor.
+func (m *Maquina) alertaCtrlDe(objeto uint32) *AlertaCtrlUI {
+	if m.HLE.AlertaCtrl == nil || m.HLE.AlertaCtrl.Objeto != objeto {
+		m.HLE.AlertaCtrl = &AlertaCtrlUI{Objeto: objeto}
+	}
+	return m.HLE.AlertaCtrl
+}
+
+// indiceBotonAlerta (B36): índice de botón cuya banda contiene (x,y)
+// en la caja centrada de la alerta presentada, o -1 (fuera de los
+// botones: título/mensaje, franja resto o fuera de la caja).
+func (m *Maquina) indiceBotonAlerta(objeto uint32, x, y float32) int {
+	ctrl := m.HLE.AlertaCtrl
+	if ctrl == nil || ctrl.Objeto != objeto || len(ctrl.Botones) == 0 {
+		return -1
+	}
+	vista, ok := m.HLE.Vistas[objeto]
+	if !ok {
+		return -1
+	}
+	caja := cajaAlerta(vista, m.HLE.BoundsPantalla())
+	if caja[2] <= 0 || caja[3] <= 0 {
+		return -1
+	}
+	botY0 := caja[1] + caja[3] - alertaBotonesMargI - alertaBotonesAlto
+	if y < botY0 || y > botY0+alertaBotonesAlto {
+		return -1
+	}
+	segW := float32(int(caja[2]) / len(ctrl.Botones))
+	if segW <= 0 {
+		return -1
+	}
+	rel := x - caja[0]
+	if rel < 0 || rel >= segW*float32(len(ctrl.Botones)) {
+		return -1
+	}
+	return int(rel / segW)
+}
+
+// alertaCandidata (B36): la alerta presentada cuyo botón contiene el
+// punto (0 si ninguna). Exige estar en la pila modal: sin presentar
+// no hay gesto posible.
+func (m *Maquina) alertaCandidata(x, y float32) uint32 {
+	ctrl := m.HLE.AlertaCtrl
+	if ctrl == nil {
+		return 0
+	}
+	presentada := false
+	for _, mp := range m.HLE.ModalPila {
+		if mp.Presentado == ctrl.Objeto {
+			presentada = true
+		}
+	}
+	if !presentada {
+		return 0
+	}
+	if m.indiceBotonAlerta(ctrl.Objeto, x, y) < 0 {
+		return 0
+	}
+	return ctrl.Objeto
+}
+
+// aplicarAlertaDesdeXY (B36) ejecuta el toque sobre un botón de la
+// alerta: despacha su acción al delegate si hay IMP (sin IMP el
+// toque descarta igualmente) y descarta la alerta de la pila modal.
+// Fuera de los botones no hace nada (una alerta de acción no se
+// descarta tocando fuera — declarado).
+func (m *Maquina) aplicarAlertaDesdeXY(objeto uint32, x, y float32) {
+	ctrl := m.HLE.AlertaCtrl
+	if ctrl == nil || ctrl.Objeto != objeto {
+		return
+	}
+	indice := m.indiceBotonAlerta(objeto, x, y)
+	if indice < 0 {
+		return
+	}
+	accion := ctrl.Botones[indice].Accion
+	if ctrl.Delegado != 0 && accion != "" {
+		clase := m.HLE.Instancias[ctrl.Delegado]
+		if imp := m.HLE.Metodos[clase][accion]; imp != 0 {
+			if m.iniciarEvento4(imp, ctrl.Delegado, m.direccionCadena(accion), objeto, uint32(indice), false) {
+				m.HLE.EventosBucle++
+				m.Diag.Evento("hle", fmt.Sprintf("UIAlertController 0x%X botón %d (%s) -> IMP 0x%X", objeto, indice, accion, imp))
+			}
+		}
+	}
+	// Dismiss: retirar la alerta (y lo apilado encima) de la pila.
+	for i, mp := range m.HLE.ModalPila {
+		if mp.Presentado == objeto {
+			m.HLE.ModalPila = m.HLE.ModalPila[:i]
+			m.Diag.Evento("hle", fmt.Sprintf("UIAlertController 0x%X descartada tras botón %d", objeto, indice))
+			break
+		}
+	}
+}
+
+// despacharAlertaUIKit (B36): un toque terminado SOLO aplica si un
+// began capturó la alerta (tracking como el segmentado). Al consumir
+// limpia la captura (espejo B33 incierto nº5). Precedencia: la
+// captura en began va la primera de todos los controles (sus
+// botones ganan a lo subyacente); en la cadena de ended queda tras
+// el picker y antes del switch.
+func (m *Maquina) despacharAlertaUIKit(x, y float32, desde string) bool {
+	if !m.HLE.UIActiva || !m.alertaActivo {
+		return false
+	}
+	objeto := m.alertaCandidata(x, y)
+	if objeto == 0 || objeto != m.alertaObj {
+		return false
+	}
+	m.alertaActivo = false
+	m.alertaObj = 0
+	m.aplicarAlertaDesdeXY(objeto, x, y)
+	return true
+}
+
 // despacharSwitchUIKit (B15): un toque terminado dentro del rect
 // efectivo de un UISwitch lo alterna (on<->off) y consume el evento.
 // Se llama DESPUÉS de despacharBotonUIKit en ambos caminos: un botón
@@ -4893,6 +5110,9 @@ func (m *Maquina) despacharToquesUIKit() bool {
 		return true
 	}
 	if m.despacharPickerUIKit(x, y, "idle") {
+		return true
+	}
+	if m.despacharAlertaUIKit(x, y, "idle") {
 		return true
 	}
 	if m.despacharSwitchUIKit(x, y, "idle") {

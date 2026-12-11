@@ -344,6 +344,10 @@ type Maquina struct {
 	// como el segmentado, B33-condiciones).
 	pickerActivo bool
 	pickerObj    uint32
+	// Gesto de alerta (B36): began capturado sobre un botón de la
+	// alerta presentada (antes que el resto de controles y que el pan).
+	alertaActivo bool
+	alertaObj    uint32
 	TocX, TocY       float32 // coordenadas del toque UIKit entregado por la UI
 	metaAuto         bool    // entregar la ruta nativa de meta cuando el reloj de nivel está activo
 	metaHecha        bool

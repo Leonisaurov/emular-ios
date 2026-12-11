@@ -1943,13 +1943,20 @@ func (m *Maquina) Llamar(simbolo string) error {
 		case "setDirection:":
 			// UISwipeGestureRecognizer (B49): máscara en r2
 			// (Right=1, Left=2, Up=4, Down=8); sin configurar queda
-			// 0 (ninguna dirección, defecto declarado).
+			// 0 (ninguna dirección, defecto declarado). Guarda
+			// EsSwipe (B49-condiciones): otros recognizers lo ignoran.
 			recog := m.panRecogDe(receptor)
-			recog.Direcciones = m.Registros.R[2]
+			if recog.EsSwipe {
+				recog.Direcciones = m.Registros.R[2]
+			}
 			m.Registros.R[0] = receptor
 		case "direction":
 			recog := m.panRecogDe(receptor)
-			m.Registros.R[0] = recog.Direcciones
+			if recog.EsSwipe {
+				m.Registros.R[0] = recog.Direcciones
+			} else {
+				m.Registros.R[0] = 0
+			}
 		case "setComponentTitles:":
 			// UIPickerView SIMPLIFICADO (B35, declarado): componentes y
 			// filas con un NSArray de NSArray de NSString vía este

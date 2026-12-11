@@ -387,8 +387,11 @@ type VistaUI struct {
 	// con setSections: (cabecera por sección); sin multi, manda
 	// TablaFilas (sección única sin cabecera, como B21).
 	TablaSecciones []SeccionTabla `json:"tabla_secciones,omitempty"`
-	TablaMulti     bool           `json:"tabla_multi,omitempty"`
-	TablaSelSec    int            `json:"tabla_sel_sec"`
+	// Cabeceras declaradas antes que las secciones (B22-condiciones):
+	// se aplican en setSections: en vez de perderse en silencio.
+	TablaCabecerasPend []string `json:"-"`
+	TablaMulti         bool     `json:"tabla_multi,omitempty"`
+	TablaSelSec        int      `json:"tabla_sel_sec"`
 	// UITabBar (B20): objetos item en orden, seleccionado y delegate.
 	TabItems        []uint32 `json:"tab_items,omitempty"`
 	TabSeleccionado uint32   `json:"-"`

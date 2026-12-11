@@ -1133,9 +1133,11 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else if m.Registros.R[2] != 0 {
 				m.Diag.Evento("hle", fmt.Sprintf("UITableView setRowTitles: NSArray desconocido 0x%X", m.Registros.R[2]))
 			}
-			// B22: vuelve a sección única sin cabecera.
+			// B22: vuelve a sección única sin cabecera (y descarta
+			// cabeceras pendientes de un setSectionHeaders: previo).
 			vista.TablaMulti = false
 			vista.TablaSecciones = []SeccionTabla{{Filas: vista.TablaFilas}}
+			vista.TablaCabecerasPend = nil
 			if vista.TablaSelFila >= len(vista.TablaFilas) {
 				vista.TablaSelFila = -1
 				vista.TablaSelSec = -1
@@ -1166,6 +1168,14 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else if m.Registros.R[2] != 0 {
 				m.Diag.Evento("hle", fmt.Sprintf("UITableView setSections: NSArray desconocido 0x%X", m.Registros.R[2]))
 			}
+			// Cabeceras declaradas antes (orden inverso): se aplican
+			// ahora en vez de perderse (condición B22, vía a).
+			for i, titulo := range vista.TablaCabecerasPend {
+				if i < len(vista.TablaSecciones) {
+					vista.TablaSecciones[i].Titulo = titulo
+				}
+			}
+			vista.TablaCabecerasPend = nil
 			if len(vista.TablaSecciones) > 0 {
 				vista.TablaFilas = vista.TablaSecciones[0].Filas
 			} else {
@@ -1180,16 +1190,27 @@ func (m *Maquina) Llamar(simbolo string) error {
 			m.Registros.R[0] = receptor
 		case "setSectionHeaders:":
 			// Cabeceras por sección (B22): NSArray de NSString en orden;
-			// las que falten quedan "" y las sobrantes se ignoran.
+			// las que falten quedan "" y las sobrantes se ignoran. Si aún
+			// no hay secciones se guardan pendientes y setSections: las
+			// aplica al llegar (orden inverso sin silencio, B22-cond.).
 			vista := m.HLE.obtenerVista(receptor, clase)
 			if lista, ok := m.HLE.Arrays[m.Registros.R[2]]; ok {
-				for i, obj := range lista {
-					if i < len(vista.TablaSecciones) {
-						vista.TablaSecciones[i].Titulo = m.claveDeObjeto(obj)
+				if len(vista.TablaSecciones) == 0 {
+					vista.TablaCabecerasPend = nil
+					for _, obj := range lista {
+						vista.TablaCabecerasPend = append(vista.TablaCabecerasPend, m.claveDeObjeto(obj))
+					}
+				} else {
+					for i, obj := range lista {
+						if i < len(vista.TablaSecciones) {
+							vista.TablaSecciones[i].Titulo = m.claveDeObjeto(obj)
+						}
 					}
 				}
 			} else if m.Registros.R[2] != 0 {
 				m.Diag.Evento("hle", fmt.Sprintf("UITableView setSectionHeaders: NSArray desconocido 0x%X", m.Registros.R[2]))
+			} else {
+				vista.TablaCabecerasPend = nil
 			}
 			m.Registros.R[0] = receptor
 		case "indexPathForSelectedRow":

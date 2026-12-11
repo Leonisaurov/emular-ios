@@ -149,3 +149,36 @@ func TestNumberOfLinesDispatchB11(t *testing.T) {
 		t.Fatalf("contrato NumeroLineas = %d, esperado -1", lab.NumeroLineas)
 	}
 }
+
+// TestPintarDobleEspacioB11 (condición del crítico B11): "Hola  Mundo"
+// con doble espacio se pinta distinto según el modo. En 1 línea el
+// segmento va tal cual: el segundo espacio ocupa su celda y la 'M' de
+// Mundo empieza una celda más tarde (x=86). En multilínea ilimitado el
+// wrap por palabras (strings.Fields) colapsa el doble espacio a uno:
+// la 'M' empieza en x=74. Píxeles que lo distinguen: (74,13) y (86,13).
+func TestPintarDobleEspacioB11(t *testing.T) {
+	const labObj = 0x4100
+	colorFondo := ColorVista2D("UILabel", labObj)
+	rect := [4]float32{10, 10, 300, 20} // escala 2 en ambos modos: inicio (14,13), avance 12
+
+	sUna := pintarEtiquetaLineasB11(200, 100, rect, "Hola  Mundo", 1)
+	// 1 línea: segundo espacio en x=74..85 (fondo), 'M' en x=86 (tinta).
+	if got := sUna.Pixel(74, 13); got != colorFondo {
+		t.Fatalf("1 linea: celda del 2o espacio (74,13) = %v, esperado fondo %v", got, colorFondo)
+	}
+	if got := sUna.Pixel(86, 13); got != ColorTexto2D {
+		t.Fatalf("1 linea: M en (86,13) = %v, esperado texto %v", got, ColorTexto2D)
+	}
+
+	sMulti := pintarEtiquetaLineasB11(200, 100, rect, "Hola  Mundo", -1)
+	// Multilínea: colapsado a un espacio, la 'M' va en x=74 (tinta) y
+	// donde estaba en 1 línea (86,13) cae la fila 0 de la 'u' (vacía).
+	if got := sMulti.Pixel(74, 13); got != ColorTexto2D {
+		t.Fatalf("multilinea: M en (74,13) = %v, esperado texto %v", got, ColorTexto2D)
+	}
+	if got := sMulti.Pixel(86, 13); got != colorFondo {
+		t.Fatalf("multilinea: (86,13) = %v, esperado fondo %v (fila 0 de u)", got, colorFondo)
+	}
+	t.Logf("doble-espacio: 1linea M(86,13)=%s fondo(74,13)=%s | multi M(74,13)=%s fondo(86,13)=%s",
+		hex102(sUna.Pixel(86, 13)), hex102(sUna.Pixel(74, 13)), hex102(sMulti.Pixel(74, 13)), hex102(sMulti.Pixel(86, 13)))
+}

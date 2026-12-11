@@ -3205,6 +3205,12 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	// (precedencia Boton>TabBar>Tabla>Coleccion>Switch intacta); sin
 	// candidato (deshabilitado, sin contenido o fuera) todo sigue como
 	// hasta ahora. El camino idle comparte este punto vía la cola.
+	// Latch ToquesUIKit (condición B27): captura/moved/consumo ponen
+	// el MISMO latch que el camino normal, para que el guard del idle
+	// (despacharToquesUIKit) no cierre un pan en curso creyendo que
+	// TocX/TocY son un ended nuevo; el drenaje de cola lo resetea por
+	// fase como siempre (B15/B16 intactos) y el tap sin desplazamiento
+	// sigue cayendo al camino normal de abajo.
 	if selector == "touchesBegan:withEvent:" {
 		m.panActivo = false
 		if obj := m.scrollPanCandidato(x, y); obj != 0 {
@@ -3213,6 +3219,7 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 			m.panX0, m.panY0 = x, y
 			m.panOffX0, m.panOffY0 = vista.ContentOffsetX, vista.ContentOffsetY
 			m.TocX, m.TocY = x, y
+			m.ToquesUIKit = true
 			m.Diag.Evento("hle", fmt.Sprintf("scroll pan iniciado sobre 0x%X en %.0f,%.0f", obj, x, y))
 			return nil
 		}
@@ -3220,12 +3227,14 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	if selector == "touchesMoved:withEvent:" && m.panActivo {
 		m.aplicarPan(x, y)
 		m.TocX, m.TocY = x, y
+		m.ToquesUIKit = true
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.panActivo {
 		if x != m.panX0 || y != m.panY0 {
 			m.aplicarPan(x, y)
 			m.panActivo = false
+			m.ToquesUIKit = true
 			vista := m.HLE.Vistas[m.panScroll]
 			offX, offY := float32(0), float32(0)
 			if vista != nil {

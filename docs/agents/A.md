@@ -1194,3 +1194,13 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 3.708s` / `ok      nucleo/cpu 0.013s`.
+  - Condición del crítico A27 (arreglo de una línea en el perfil):
+    `eqFinalMixtaWasm` componía solo campos finales + hechos, sin exigir
+    `eqTraspasoWasm`; si el marco WASM divergiera en la frontera, la
+    línea final podría declarar equivalencia igualmente. Corregido a
+    `eqFinalMixtaWasm = eqTraspasoWasm && <resto de campos y hechos>`.
+    Re-corrida de 10M tras el arreglo: conteos y equivalencias idénticos
+    a A27 salvo TIEMPO (`equivalenciaMixtaWasm=true` ahora gateando
+    también el traspaso, estado=1/id=-2). Gate de la condición:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 4.388s` / `ok      nucleo/cpu 0.097s`.

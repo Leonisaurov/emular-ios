@@ -840,3 +840,24 @@
   - Limitación declarada: en modo multilínea los espacios repetidos
     se colapsan a uno (`strings.Fields` para el wrap); el modo
     1-línea conserva el texto tal cual carácter a carácter.
+
+- Condición del crítico B11 (commit `4dcc8be`, sólo test): el doble
+  espacio queda fijado en ambos modos por
+  `TestPintarDobleEspacioB11` («Hola  Mundo»): en 1 línea el segundo
+  espacio ocupa su celda (fondo en (74,13)) y la `M` empieza una
+  celda más tarde (tinta en (86,13)); en multilínea ilimitado se
+  colapsa a un espacio y la `M` va en (74,13). El comportamiento real
+  coincide con lo declarado arriba: ningún defecto destapado, sin
+  cambio de código. Salidas:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPintarDobleEspacioB11' -v ./maquina/
+    === RUN   TestPintarDobleEspacioB11
+        multiline_b11_test.go:182: doble-espacio: 1linea M(86,13)=#FFFFFFFF fondo(74,13)=#20522BFF | multi M(74,13)=#FFFFFFFF fondo(86,13)=#20522BFF
+    --- PASS: TestPintarDobleEspacioB11 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.073s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.595s
+    ok  	nucleo/loader	0.002s
+    ```

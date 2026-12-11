@@ -538,3 +538,21 @@ del engine; su re-verificación engine/web queda para el orquestador
 pasa a exigir también `estado==1 && id==-2` (antes se imprimían sin
 gatear el booleano); la corrida de verificación sigue dando `true` con
 1/−2.
+
+**Re-medición misma-ventana integrada (A25):** con A24 y sus condiciones
+ya integrados, la misma tabla segregada se re-midió sobre la ventana
+comparable de 27 pasos (salida `A25_*`, sin cambio de comportamiento del
+instrumento): IR-Go caliente puro 61,6/49,5 µs (guarda aparte
+336,2/335,6 µs; frío aparte 284,5/373,3 ms bajo carga de la VM en esta
+sesión), WASM emitido 201/201 (cierre de 14 bloques, 1044 páginas,
+10608 bytes; emisión mediana 27,1/29,1 µs), instanciación en Node
+mediana 3,73/2,70 ms y ejecución Node 10,4/9,7 µs —los conteos y la
+equivalencia son idénticos entre corridas y con A24; solo varían los
+tiempos con la carga—. Equivalencia WASM↔IR en la frontera común SVC
+(estado=1/id=-2, ahora también gateando el booleano): `true` en
+registros/CPSR/PC-dir/thumb/memoria fuera del marco. Declaración
+repetida: ventana comparable de 27 pasos, prohibido extrapolar a los
+10M, sin ventaja afirmada; la instanciación domina como coste por
+ventana (memoria guest multipágina + compilación en Node), no como
+defecto del enfoque, y cualquier A/B de velocidad exigiría amortizarla
+sobre una ventana/estado persistente que hoy no está enchufado.

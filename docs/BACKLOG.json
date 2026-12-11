@@ -1011,7 +1011,7 @@
       "prioridad": 4,
       "dependencias": ["A25-AB-WASM-REAL"],
       "criterios_aceptacion": ["ventana mixta extendida con equivalencia de estado verificada en la nueva frontera (registros/CPSR/PC/thumb/memoria)", "costes por tramo separados (IR hasta frontera, intérprete después) sin extrapolar a los 10M", "guarda BLX+SVC de A17 intacta como rechazo de conexión pura (el mixto es solo instrumento de perfil)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "da19a0a",
@@ -1030,6 +1030,19 @@
       "commit_base": "da19a0a",
       "evidencia": "B21: tabla de una sola sección con simplificación declarada (sin dataSource real)",
       "proxima_accion": "Secciones múltiples con cabeceras y IndexPaths correctos"
+    },
+    {
+      "id": "A27-MIXTO-WASM",
+      "objetivo": "Segmento mixto con el módulo WASM emitido (A24) en el primer tramo: ejecutar la ventana comparable con el módulo emitido en Node hasta la frontera SVC, traspasar su marco (registros/CPSR/PC/thumb/memoria) al intérprete Go y continuar hasta la ventana declarada de 1M, verificando equivalencia final frente a la ruta pura; costes por tramo separados sin afirmar ventaja",
+      "prioridad": 4,
+      "dependencias": ["A26-SEGMENTO-MIXTO"],
+      "criterios_aceptacion": ["traspaso WASM→intérprete verificado ejecutado (estado idéntico en la frontera, memoria fuera del marco incluida)", "equivalencia final a 1M entre mixta-WASM y pura, con tiempos por tramo separados", "sin enchufar al motor; predicado de cobertura intacto"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*", "recompilador/emisor*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "A26: mixto IR-Go→intérprete verificado a 1M (equivalencia completa); emisor desbloqueado en A24 con instanciación dominando por ventana",
+      "proxima_accion": "Mixto con primer tramo en el módulo WASM emitido y traspaso al intérprete"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

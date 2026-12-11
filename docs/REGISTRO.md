@@ -18874,3 +18874,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick aplicado con resolución; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A26/B22 en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 03:10 — A26 integrada (segmento mixto verificado a 1M); A27 asignada
+- Objetivo: integrar A26 (segmento mixto IR-Go→intérprete en la frontera SVC) con la precisión editorial del crítico.
+- Hecho: cherry-pick `579616f`..`d199e97` → `main` (`1f4e52f`..`01cceaa`); corregida en la integración la frase del lockstep en `agents/A.md` (el localizador actual nunca se disparó: la equivalencia a 1M es por comparación final completa, no por diagnóstico de primer paso divergente). El crítico reprodujo el traspaso por ejecución (drive real a 27 pasos, estado completo idéntico) y la continuación equivalente a 1M. Creada A27 (mixto con primer tramo en el módulo WASM emitido) asignada a A.
+- Comando: `git cherry-pick 579616f 7de30bf d199e97`.
+- Salida: cherry-pick limpio; críticos con re-ejecución propia en verde.
+- Estado: HECHO. Siguiente vía: A27/B22 en curso; dosis larga50 del orquestador corriendo en segundo plano.

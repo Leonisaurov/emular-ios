@@ -1128,8 +1128,11 @@
     fresca (setup excluido, como en A21) a los mismos 27 pasos y
     verificando estado idéntico; continuación en intérprete hasta la
     ventana declarada de 1M pasos y comparación con máquina pura a 1M
-    (mismo patrón de eventos que la traza en los tres recorridos; si
-    divergiera, un lockstep declararía el primer paso divergente).
+    (mismo patrón de eventos que la traza en los tres recorridos; la
+    equivalencia aquí es por comparación final completa a 1M —el
+    localizador por lockstep del instrumento pone dos máquinas intérprete
+    y nunca se disparó porque la igualdad fue total, así que no se afirma
+    diagnóstico de primer paso divergente sobre la ruta mixta—).
   - Tabla literal (corrida 1 de 2; conteos y equivalencias idénticos en
     ambas, solo varían los TIEMPO con la carga):
     `A26_IR_RUTA5 guardaRutaOk=true tiempoGuardiaRuta=3.184µs pasosIR=27

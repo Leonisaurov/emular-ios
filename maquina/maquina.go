@@ -316,8 +316,16 @@ type Maquina struct {
 	colaToqueY       float32
 	colaToqueSel     string        // selector encolado (touchesBegan/Moved/Ended)
 	colaToques       []toqueEnCola // FIFO de fases pendientes (began/moved/ended)
-	TocX, TocY       float32       // coordenadas del toque UIKit entregado por la UI
-	metaAuto         bool          // entregar la ruta nativa de meta cuando el reloj de nivel está activo
+	// Pan de scroll (B27): gesto activo sobre un UIScrollView (ancla y
+	// offsets al empezar); un solo toque modelado, como TocX/TocY.
+	panActivo        bool
+	panScroll        uint32
+	panX0            float32
+	panY0            float32
+	panOffX0         float32
+	panOffY0         float32
+	TocX, TocY       float32 // coordenadas del toque UIKit entregado por la UI
+	metaAuto         bool    // entregar la ruta nativa de meta cuando el reloj de nivel está activo
 	metaHecha        bool
 	alertaClicPend   bool // clic de UIAlertView pendiente de hueco del run loop
 	alertaClicIndice uint32

@@ -3124,6 +3124,64 @@ func (m *Maquina) encolarToque(selector string, x, y float32) {
 	m.colaToqueSel = selector
 }
 
+// scrollPanCandidato (B27): UIScrollView que puede recibir un pan en
+// (x,y): habilitado para scroll de usuario, con contenido desplazable
+// en algún eje (contenido > bounds) y alcanzable (oculto/modal/nav/
+// ventana vía botonAlcanzable) con el punto en su rect efectivo
+// (descontados scrolls ancestros). El primero en orden descendente.
+func (m *Maquina) scrollPanCandidato(x, y float32) uint32 {
+	if !m.HLE.UIActiva {
+		return 0
+	}
+	objetos := make([]uint32, 0)
+	for obj, v := range m.HLE.Vistas {
+		if v.Clase == "UIScrollView" && v.ScrollHabilitado &&
+			(v.ContentAncho > v.Rect[2] || v.ContentAlto > v.Rect[3]) {
+			objetos = append(objetos, obj)
+		}
+	}
+	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
+	for _, objeto := range objetos {
+		vista := m.HLE.Vistas[objeto]
+		dx, dy, _ := m.transformadaScrollHit(objeto)
+		effX, effY := vista.Rect[0]+dx, vista.Rect[1]+dy
+		if x < effX || x > effX+vista.Rect[2] || y < effY || y > effY+vista.Rect[3] {
+			continue
+		}
+		if !m.botonAlcanzable(objeto, x, y) {
+			continue
+		}
+		return objeto
+	}
+	return 0
+}
+
+// aplicarPan (B27) fija el offset del scroll del pan activo desde la
+// traslación acumulada (actual − ancla). CONVENCIÓN DE SIGNO
+// declarada (la de UIKit): arrastrar hacia ARRIBA (dy<0) sube el
+// contenido y offsetY AUMENTA; hacia la izquierda (dx<0) offsetX
+// aumenta — es decir, offset = offsetAlEmpezar − traslación. Clamp de
+// B13 por eje en cada paso. Un eje sin contenido desplazable no se
+// toca (conserva su offset almacenado tal cual).
+func (m *Maquina) aplicarPan(x, y float32) {
+	if !m.panActivo {
+		return
+	}
+	vista, ok := m.HLE.Vistas[m.panScroll]
+	if !ok {
+		return
+	}
+	dx, dy := x-m.panX0, y-m.panY0
+	if vista.ContentAncho > vista.Rect[2] {
+		maxX := vista.ContentAncho - vista.Rect[2]
+		vista.ContentOffsetX = minF32(maxF32(m.panOffX0-dx, 0), maxX)
+	}
+	if vista.ContentAlto > vista.Rect[3] {
+		maxY := vista.ContentAlto - vista.Rect[3]
+		vista.ContentOffsetY = minF32(maxF32(m.panOffY0-dy, 0), maxY)
+	}
+}
+
 func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	if !m.HLE.UIActiva || m.HLE.VistaObjeto == 0 {
 		if touchCola {
@@ -3139,6 +3197,45 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 			m.encolarToque(selector, x, y)
 		}
 		return nil
+	}
+	// Pan de scroll (B27): began sobre un scroll desplazable lo captura
+	// (las fases moved/ended con desplazamiento las consume el gesto:
+	// no llegan ni a la vista ni a los despachadores de tap). Un ended
+	// SIN desplazamiento es un tap y sigue el camino normal de abajo
+	// (precedencia Boton>TabBar>Tabla>Coleccion>Switch intacta); sin
+	// candidato (deshabilitado, sin contenido o fuera) todo sigue como
+	// hasta ahora. El camino idle comparte este punto vía la cola.
+	if selector == "touchesBegan:withEvent:" {
+		m.panActivo = false
+		if obj := m.scrollPanCandidato(x, y); obj != 0 {
+			vista := m.HLE.Vistas[obj]
+			m.panActivo, m.panScroll = true, obj
+			m.panX0, m.panY0 = x, y
+			m.panOffX0, m.panOffY0 = vista.ContentOffsetX, vista.ContentOffsetY
+			m.TocX, m.TocY = x, y
+			m.Diag.Evento("hle", fmt.Sprintf("scroll pan iniciado sobre 0x%X en %.0f,%.0f", obj, x, y))
+			return nil
+		}
+	}
+	if selector == "touchesMoved:withEvent:" && m.panActivo {
+		m.aplicarPan(x, y)
+		m.TocX, m.TocY = x, y
+		return nil
+	}
+	if selector == "touchesEnded:withEvent:" && m.panActivo {
+		if x != m.panX0 || y != m.panY0 {
+			m.aplicarPan(x, y)
+			m.panActivo = false
+			vista := m.HLE.Vistas[m.panScroll]
+			offX, offY := float32(0), float32(0)
+			if vista != nil {
+				offX, offY = vista.ContentOffsetX, vista.ContentOffsetY
+			}
+			m.Diag.Evento("hle", fmt.Sprintf("scroll pan 0x%X terminado con desplazamiento %.0f,%.0f: offset=%.0f,%.0f (evento consumido)", m.panScroll, x-m.panX0, y-m.panY0, offX, offY))
+			return nil
+		}
+		m.panActivo = false
+		// Tap sin desplazamiento: cae al camino normal.
 	}
 	imp := m.HLE.Metodos[m.HLE.Vista][selector]
 	if os.Getenv("IOS_DUMP_TOUCH") != "" {
@@ -3954,6 +4051,18 @@ func (m *Maquina) despacharToquesUIKit() bool {
 	x, y := m.TocX, m.TocY
 	if m.tocoPendiente {
 		x, y = m.colaToqueX, m.colaToqueY
+	}
+	// Pan (B27): un ended idle con arrastre en curso se consume como
+	// el directo (sin despachar tap); sin desplazamiento es un tap y
+	// sigue el orden normal de abajo.
+	if m.panActivo {
+		if x != m.panX0 || y != m.panY0 {
+			m.aplicarPan(x, y)
+			m.panActivo = false
+			m.Diag.Evento("hle", fmt.Sprintf("scroll pan 0x%X terminado en idle con desplazamiento %.0f,%.0f (evento consumido)", m.panScroll, x-m.panX0, y-m.panY0))
+			return true
+		}
+		m.panActivo = false
 	}
 	if m.despacharBotonUIKit(x, y, "idle") {
 		return true

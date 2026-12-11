@@ -2733,6 +2733,54 @@
     ok  	nucleo/loader	0.003s
     ```
 
+- Entrega B37 (2026-12-11, misma rama, sin push; commits `85c500e`
+  loader, `8b8bf5c` demo+generador, `42f2fd8` test —este handoff va
+  en el siguiente). Mapa de autoría: las demos web son JSON de
+  segmentos crudos (sin trampolinas dyld ni clases registradas); la
+  vía ObjC previa es Mach-O vía `cmd/genbin` (ensamblador A32
+  propio), que no encaja con la ruta web. Eslabones que faltaban y
+  cómo se cerraron sin toolchain nueva: el despacho usa `svc #7`
+  directo a `_objc_msgSend`; el registro de clases viaja en el
+  campo opcional `clases` de B34; y los IMPs reales de delegados
+  viajan en el nuevo campo opcional `metodos` (clase → selector →
+  IMP hex) que el Resolver copia a `HLE.Metodos` igual que los
+  `ObjCMetodos` de un Mach-O. Escena elegida: DEMO HERMANA
+  `web/demos/uikit2.json` (bundle `demo.nucleo.uikit2`, generador
+  `cmd/genbin/uikit2.go` enganchado en el `main` de genbin
+  reutilizando su mini-ensamblador): la escena B34 y su test quedan
+  byte a byte intactos (mismo volcado, verificado en la misma
+  corrida). La escena nueva crea por `_objc_msgSend` ventana +
+  `UIPickerView` (2 componentes × 3 filas vía `setComponentTitles:`,
+  selección fila 2 del componente 1 vía
+  `selectRow:inComponent:animated:`) y presenta un
+  `UIAlertController` («Aviso») con 2 botones cuyas acciones
+  resuelven a IMPs reales del delegate registrado en el JSON.
+  NO registrada en `web/demos.js` (territorio de V): ruta
+  `demos/uikit2.json`, bundle `demo.nucleo.uikit2`, servida en el
+  8773 de B34 (sigue vivo) con `200 3050`. Generador determinista
+  verificado: dos regeneraciones seguidas dejan el árbol limpio y
+  el mismo sha256 (`e8410745…dbccb`).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestDemoUIKit2B37|TestDemoUIKitB34' -v ./maquina/
+    === RUN   TestDemoUIKit2B37
+        uikit2_demo_b37_test.go:46: uikit2-picker: seleccion=[-1 2]
+        uikit2_demo_b37_test.go:79: uikit2-alerta: titulo="Aviso" botones=[{Cancelar cancelar:} {Aceptar aceptar:}] IMPs 0x7600/0x7610 presentada
+        uikit2_demo_b37_test.go:85: uikit2-pixeles: picker-sel(162,94)=#CD4B60FF titulo=244 btn1=360
+    --- PASS: TestDemoUIKit2B37 (0.00s)
+    === RUN   TestDemoUIKitB34
+        uikit_demo_b34_test.go:60: uikit-demo: ventana+etiqueta+boton+slider creados por la demo
+    --- PASS: TestDemoUIKitB34 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.007s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit2.json
+    200 3050
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	1.790s
+    ok  	nucleo/loader	0.009s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

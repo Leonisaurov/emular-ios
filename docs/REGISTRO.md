@@ -18945,3 +18945,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A30/B27 en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 03:51 — B27 integrada (pan sobre scroll); B28 asignada
+- Objetivo: integrar B27 (gesto pan) tras corregir el latch ante idle.
+- Hecho: cherry-pick `0e61b5e`..`5566fa4` → `main` (`e038739`..`b627c9c`), incluida la condición del crítico (captura/moved/ended ponen ToquesUIKit; el idle intercalado ya no cierra el pan: test rojo→verde began→moved→idle→ended sin tap). Gate `./maquina ./loader` verde en destino. Creada B28 (UITextView multilínea) asignada a B.
+- Comando: `git cherry-pick 0e61b5e 872a3fe 6581cd3 181b7bf 2e40537 5566fa4`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A30-fix/B28 en curso; dosis larga50 del orquestador corriendo en segundo plano.

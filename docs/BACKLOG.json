@@ -1128,12 +1128,25 @@
       "prioridad": 4,
       "dependencias": ["B26-COLECCION-SECCIONES"],
       "criterios_aceptacion": ["arrastre dentro/fuera del rango desplaza contentOffset con clamp exacto y pintado coherente (tests de píxeles)", "scrollEnabled=false o contenido ≤ bounds: sin desplazamiento (declarado y fijado)", "sin regresión B1-B26 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
       "commit_base": "da19a0a",
       "evidencia": "B13: offset programático con clamp; B26: colección multi-sección integrada. Sin gesto de arrastre modelado",
       "proxima_accion": "Pan sobre scroll: arrastre → contentOffset con clamp y pintado"
+    },
+    {
+      "id": "B28-UITEXTVIEW",
+      "objetivo": "Modelo UITextView básico en el HLE (texto multilínea editable por setText:, pintado reutilizando tu wrap multilínea de B11 con recorte al rect/viewport) con tests de despacho y píxeles; selección de rango e inserción por teclado quedan declaradas fuera si no se modelan",
+      "prioridad": 4,
+      "dependencias": ["B27-SCROLL-PAN"],
+      "criterios_aceptacion": ["setText:/text despachados vía _objc_msgSend con pintado multilínea verificado en píxeles (wrap y \n como en B11)", "texto vacío sin crash ni texto inventado; recorte al rect como UILabel", "sin regresión B1-B27 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B27: pan sobre scroll integrado; UITextView no modelado (complemento editable de la UILabel multilínea de B11)",
+      "proxima_accion": "Modelar UITextView multilínea con pintado heredado de B11"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

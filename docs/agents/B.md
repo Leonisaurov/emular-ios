@@ -2781,6 +2781,37 @@
     ok  	nucleo/loader	0.009s
     ```
 
+- Condición (b) del crítico B37 (commits `8546985` fix,
+  `db6620b` test —este handoff va en el siguiente): en
+  `loader/demo.go` las entradas de `metodos` con clase vacía o
+  selector vacío se aceptaban en silencio. Ahora se rechazan con
+  el mismo estilo de error que `clases` (error envuelto en
+  `ErrJSONInvalido`, retorno `nil, err`). Asserts añadidos a
+  `TestDemoJSONClasesB34`: sin campo `metodos` ⇒ `ObjCMetodos==nil`;
+  IMP malformado (no-hex) ⇒ error; clase vacía y selector vacío ⇒
+  error. Sin cambio para JSON válidos: uikit2 y las demos previas
+  cargan igual (suite en verde, incluido el volcado de ambas).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestDemoJSONClasesB34|TestDemoUIKit2B37|TestDemoUIKitB34' -v ./loader/ ./maquina/
+    === RUN   TestDemoJSONClasesB34
+    --- PASS: TestDemoJSONClasesB34 (0.00s)
+    PASS
+    ok  	nucleo/loader	0.085s
+    === RUN   TestDemoUIKit2B37
+        uikit2_demo_b37_test.go:79: uikit2-alerta: titulo="Aviso" botones=[{Cancelar cancelar:} {Aceptar aceptar:}] IMPs 0x7600/0x7610 presentada
+    --- PASS: TestDemoUIKit2B37 (0.01s)
+    === RUN   TestDemoUIKitB34
+        uikit_demo_b34_test.go:60: uikit-demo: ventana+etiqueta+boton+slider creados por la demo
+    --- PASS: TestDemoUIKitB34 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.098s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	2.286s
+    ok  	nucleo/loader	0.004s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

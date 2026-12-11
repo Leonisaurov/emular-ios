@@ -2029,3 +2029,38 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 4.985s` / `ok      nucleo/cpu 0.012s`.
+
+- A45-SENSIBILIDAD-CONJUNTOS (2026-12-11; commits `4fa37d1` perfil,
+  `e18e737` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): sensibilidad por
+  conjuntos concretos de A43 sobre los 775 contaminados, método A42 por
+  bloque (liberado iff todos los no-emisibles de su cierre pertenecen al
+  conjunto excluido; sin resta de filas).
+  - Tabla literal (idéntica en las dos corridas de 10M salvo TIEMPO):
+    `A45_CONJUNTO origen=thumb:0x62A18 excluye=10 liberados=53
+    pasosLiberados=1796419 restantes=722 pasosRestantes=4617704
+    relevantes=54 culpablesFueraDistintos=2 gruposFuera=[
+    desplazamiento por registro + tabla(43)]`;
+    `… origen=thumb:0x64228 excluye=2 liberados=26
+    pasosLiberados=3221336 restantes=749 pasosRestantes=3192787
+    relevantes=28 culpablesFueraDistintos=3 gruposFuera=[
+    extender + mul]`;
+    `… origen=thumb:0x62174 excluye=1 liberados=12
+    pasosLiberados=987802 restantes=763 pasosRestantes=5426321
+    relevantes=14 culpablesFueraDistintos=3 gruposFuera=[
+    registro fuera del banco]` (la salida trae los textos literales).
+    En la misma corrida: equivalencia A36 intacta (`identicas=229` con
+    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44 intactos y
+    snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): ningún
+    conjunto libera 0 (los relevantes no liberados son 1, 2 y 2, y
+    alcanzan además los culpables fuera contados arriba); por pasos
+    concentra el desbloqueo medido el par mul+mla de `0x64228`
+    (3221336 = 50,2 % de los contaminados con 26 bloques), seguido del
+    conjunto de 10 de `0x62A18` (1796419 = 28,0 %, 53 bloques) y del
+    único de `0x62174` (987802 = 15,4 %, 12 bloques). Nada de que
+    «arreglando X» la ruta acumulativa sea viable (medición posterior
+    y decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 10.023s` / `ok      nucleo/cpu 0.014s`.

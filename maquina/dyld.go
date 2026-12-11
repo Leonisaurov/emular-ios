@@ -815,6 +815,33 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else {
 				m.Registros.R[0] = 0
 			}
+		case "setPlaceholder:":
+			// UITextField (B12): como setText:, NSString sintético o cadena C.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.PlaceholderPtr = m.Registros.R[2]
+			if texto, ok := m.hleTextoNSString(m.Registros.R[2]); ok {
+				vista.Placeholder = texto
+			} else {
+				vista.Placeholder = m.leerCadena(m.Registros.R[2])
+			}
+			m.Registros.R[0] = receptor
+		case "placeholder":
+			if vista, ok := m.HLE.Vistas[receptor]; ok {
+				m.Registros.R[0] = vista.PlaceholderPtr
+			} else {
+				m.Registros.R[0] = 0
+			}
+		case "setSecureTextEntry:":
+			// UITextField (B12): sólo cambia la pintura (puntos), no el valor.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.Secure = m.Registros.R[2] != 0
+			m.Registros.R[0] = receptor
+		case "isSecureTextEntry":
+			if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Secure {
+				m.Registros.R[0] = 1
+			} else {
+				m.Registros.R[0] = 0
+			}
 		case "setNumberOfLines:":
 			// UILabel (B11): 0 en UIKit es ilimitado -> interno -1;
 			// negativo se guarda como ilimitado; >0 tal cual.

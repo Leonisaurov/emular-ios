@@ -243,7 +243,12 @@ type VistaUI struct {
 	// (setNumberOfLines:0 de UIKit), 0 = sin declarar (efectivo 1).
 	// obtenerVista lo crea en 1 (defecto UIKit).
 	NumeroLineas int      `json:"numero_lineas,omitempty"`
-	Padre        uint32   `json:"padre,omitempty"`
+	// UITextField (B12): placeholder ya resuelto + su NSString, y
+	// secure (el valor guardado no cambia; sólo cambia la pintura).
+	Placeholder    string `json:"placeholder,omitempty"`
+	PlaceholderPtr uint32 `json:"-"`
+	Secure         bool   `json:"secure,omitempty"`
+	Padre          uint32 `json:"padre,omitempty"`
 	Subvistas    []uint32 `json:"subvistas,omitempty"`
 }
 

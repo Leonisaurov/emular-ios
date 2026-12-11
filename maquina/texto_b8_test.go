@@ -118,8 +118,9 @@ func pintarEtiquetaB8(rectLab [4]float32, texto string) *Superficie2D {
 // TestFuente2DCobertura95B10: los 95 imprimibles ASCII (32..126) tienen
 // entrada, asertado por rango (sin lista a mano de 95 casos) y recuento.
 func TestFuente2DCobertura95B10(t *testing.T) {
-	if len(glifos5x7) != 95 {
-		t.Fatalf("la tabla tiene %d entradas, esperado 95 imprimibles", len(glifos5x7))
+	// 95 imprimibles + '•' deliberada para secure (B12) = 96 entradas.
+	if len(glifos5x7) != 96 {
+		t.Fatalf("la tabla tiene %d entradas, esperado 96 (95 imprimibles + •)", len(glifos5x7))
 	}
 	for r := rune(32); r <= 126; r++ {
 		if _, ok := Glifo2D(r); !ok {

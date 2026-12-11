@@ -33,6 +33,12 @@ import (
 // de producción ya existe en main vía C4 (presentarDatos); esta rama
 // no toca gl.go.
 //
+// UITextField (B12): siempre una línea. Con `Texto` vacío se pinta el
+// `Placeholder` tal cual (y sin cursor); con texto real se pinta el
+// texto —o tantos '•' como caracteres si `Secure`— y un cursor básico
+// tras el último carácter visible, recortado al rect del campo. Sin
+// parpadeo ni selección en este modelo.
+//
 // Reglas de pintado (las mismas que el contrato anuncia para C):
 //   - Orden: el de InstantaneaVistas (padres antes que hijos): un hijo
 //     pinta sobre su padre en los solapes.
@@ -203,6 +209,27 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 		}
 		rectPx := [4]float32{v.Rect[0] * float32(esc), v.Rect[1] * float32(esc), v.Rect[2] * float32(esc), v.Rect[3] * float32(esc)}
 		rellenarRect2D(destino, ancho, alto, rectPx, ColorVista2D(v.Clase, v.Objeto))
+		if v.Clase == "UITextField" {
+			// Campo de texto (B12): una línea siempre. Con texto real
+			// seguro se pintan puntos; vacío se pinta el placeholder
+			// tal cual (también en seguro). Cursor sólo tras texto
+			// real (nunca con placeholder): ver pintarCursor2D.
+			visible := v.Texto
+			conCursor := visible != ""
+			if v.Secure && visible != "" {
+				visible = strings.Repeat("•", len([]rune(visible)))
+			} else if visible == "" {
+				visible = v.Placeholder
+				conCursor = false
+			}
+			if visible != "" {
+				finX, y0, escTexto := pintarTexto2D(destino, ancho, alto, v.Rect, visible, false, esc, 1)
+				if conCursor {
+					pintarCursor2D(destino, ancho, alto, rectPx, finX, y0, escTexto, esc)
+				}
+			}
+			continue
+		}
 		texto := v.Texto
 		if v.EsBoton && v.Titulo != "" {
 			texto = v.Titulo
@@ -237,9 +264,12 @@ const interlineado2D = 1
 // siempre parten líneas. En modo multilínea el ajuste es por palabras
 // al ancho interior (padding incluido): una palabra más larga que la
 // línea va sola en la suya y se recorta por el borde (como B8).
-func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto string, centrada bool, escalaPantalla int, maxLineas int) {
+// Devuelve (finX, y0, escalaTexto) de la PRIMERA línea en puntos: finX
+// es el borde derecho del texto pintado (para el cursor de UITextField,
+// B12); en los retornas vacíos vale (0,0,1).
+func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto string, centrada bool, escalaPantalla int, maxLineas int) (int, int, int) {
 	if texto == "" {
-		return
+		return 0, 0, 1
 	}
 	if maxLineas == 0 {
 		maxLineas = 1
@@ -248,7 +278,7 @@ func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto strin
 	rx1, ry1 := int(rect[0]+rect[2]), int(rect[1]+rect[3])
 	anchoRect, altoRect := rx1-rx0, ry1-ry0
 	if anchoRect <= 0 || altoRect <= 0 {
-		return
+		return 0, 0, 1
 	}
 	segmentos := strings.Split(texto, "\n")
 	// Escala de texto (B8-condiciones extendida a multilínea: manda la
@@ -330,6 +360,13 @@ func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto strin
 	bloque := escala * escalaPantalla
 	rx0px, ry0px := rx0*escalaPantalla, ry0*escalaPantalla
 	rx1px, ry1px := rx1*escalaPantalla, ry1*escalaPantalla
+	finX, y0 := rx0, inicioY
+	if len(lineas) > 0 {
+		finX = rx0 + 2*escala
+		if centrada {
+			finX = rx0
+		}
+	}
 	for li, linea := range lineas {
 		runasLinea := []rune(linea)
 		if len(runasLinea) == 0 {
@@ -344,6 +381,10 @@ func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto strin
 			}
 		}
 		yLinea := inicioY + li*(7+interlineado2D)*escala
+		if li == 0 {
+			finX = inicioX + anchoLinea
+			y0 = yLinea
+		}
 		for i, r := range runasLinea {
 			glifo, ok := glifos5x7[r]
 			if !ok {
@@ -372,6 +413,27 @@ func pintarTexto2D(destino []byte, ancho, alto int, rect [4]float32, texto strin
 			}
 		}
 	}
+	return finX, y0, escala
+}
+
+// pintarCursor2D dibuja el cursor básico de UITextField (B12): barra
+// vertical de alto del glifo tras el último carácter visible (un
+// unidad de escala de hueco), recortada al rect del campo en píxeles.
+// Sin parpadeo ni selección: modelo mínimo declarado.
+func pintarCursor2D(destino []byte, ancho, alto int, rectPx [4]float32, finXpt, y0pt, escalaTexto, escalaPantalla int) {
+	cx0 := (finXpt + escalaTexto) * escalaPantalla
+	cy0 := y0pt * escalaPantalla
+	cx1 := cx0 + escalaTexto*escalaPantalla
+	cy1 := cy0 + 7*escalaTexto*escalaPantalla
+	x0 := maxInt(cx0, int(rectPx[0]))
+	y0 := maxInt(cy0, int(rectPx[1]))
+	x1 := minInt(cx1, int(rectPx[0]+rectPx[2]))
+	y1 := minInt(cy1, int(rectPx[1]+rectPx[3]))
+	if x1 <= x0 || y1 <= y0 {
+		return
+	}
+	rellenarRect2D(destino, ancho, alto,
+		[4]float32{float32(x0), float32(y0), float32(x1 - x0), float32(y1 - y0)}, ColorTexto2D)
 }
 
 // rellenarRect2D rellena [x,x+w) x [y,y+h) recortado al buffer.

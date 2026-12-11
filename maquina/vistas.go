@@ -38,6 +38,11 @@ type VistaPlana struct {
 	// NumeroLineas (B11): >0 máximo, <0 ilimitado, 0 = sin declarar
 	// (el pintor lo trata como 1, defecto UIKit).
 	NumeroLineas int
+	// Placeholder/Secure de UITextField (B12): placeholder ya resuelto
+	// (se pinta cuando Texto está vacío) y modo seguro (con Texto, se
+	// pintan puntos en su lugar; el valor del modelo no cambia).
+	Placeholder string
+	Secure      bool
 	// Titulo es el título de un UIButton (`setTitle:forState:` ya
 	// resuelto; "" si nunca se fijó). Sólo presente si EsBoton.
 	Titulo string
@@ -86,6 +91,8 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 			vp.Oculto = v.Oculto
 			vp.Texto = v.Texto
 			vp.NumeroLineas = v.NumeroLineas
+			vp.Placeholder = v.Placeholder
+			vp.Secure = v.Secure
 			vp.Padre = v.Padre
 			vp.Subvistas = append(vp.Subvistas, v.Subvistas...)
 		}

@@ -2136,3 +2136,50 @@
     ok  	nucleo/maquina	1.495s
     ok  	nucleo/loader	0.005s
     ```
+
+- Entrega B29 (2026-12-11, misma rama, sin push; commits `0c68c5e`
+  edición+clase tardía, `1140771` tests —este handoff va en el
+  siguiente):
+
+  - Edición mínima por despacho real, sin teclado fingido:
+    `insertText:` inserta al FINAL del texto visible y
+    `deleteBackward:` borra la última runa si hay texto; ambos
+    resincronizan `TextoPtr` con un NSString sintético nuevo para
+    que el getter `text` refleje el texto vigente (round-trip
+    fijado por `_objc_msgSend`, incluido vaciar borrando de más).
+    Sin selección ni cursor modelados (declarado): el punto de
+    inserción es siempre el final. Fuera de `UITextView` se ignora
+    con Diag visible (p. ej. en `UILabel` no muta). Selección de
+    rango, cursor, teclado y scroll propio siguen fuera de alcance.
+  - Pintado tras editar por el mismo camino multilínea de B28
+    (recorte heredado), fijado por píxeles vía `RenderizarVistas`:
+    tras insertar crece la tinta y aparece la segunda línea; tras
+    borrar×3 decrece.
+  - Esquina `obtenerVista` cerrada en general: al fijar
+    `Clase="UITextView"` en la rama de retorno anticipado (clase
+    tardía), `NumeroLineas` pasa a -1 — antes el pintado ya era
+    multilínea por el override de clase en `vistas2d.go`, ahora el
+    modelo también lo dice. Test de la vía normal alloc-sin-init
+    (nace en -1) y de la vía clase-tardía (vista preexistente con
+    clase vacía rellenada al despachar `setText:`).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestTextViewEdicionB29|TestTextViewClaseTardiaB29|TestPintarTextViewEditadoB29' -v ./maquina/
+    === RUN   TestTextViewEdicionB29
+        textview_edit_b29_test.go:40: textview-edit: insertar → "Hola mundo\nSegunda"
+        textview_edit_b29_test.go:53: textview-edit: borrar×3 → "Hola mundo\nSegu"
+    --- PASS: TestTextViewEdicionB29 (0.00s)
+    === RUN   TestTextViewClaseTardiaB29
+        textview_edit_b29_test.go:115: textview-clase-tardia: normal=-1 tardia=-1
+    --- PASS: TestTextViewClaseTardiaB29 (0.00s)
+    === RUN   TestPintarTextViewEditadoB29
+        textview_edit_b29_test.go:148: textview-edit-pintado: tras insertar total=1256 abajo=562 (antes=208)
+        textview_edit_b29_test.go:161: textview-edit-pintado: tras borrar×3 total=1092 (antes=1256)
+    --- PASS: TestPintarTextViewEditadoB29 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.007s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	1.101s
+    ok  	nucleo/loader	0.005s
+    ```

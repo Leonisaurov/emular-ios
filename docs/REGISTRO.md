@@ -18834,3 +18834,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A24/B19 en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 02:53 — B19 integrada (UINavigationBar, tras 2 rondas de defectos)
+- Objetivo: integrar B19 (barra de navegación) tras corregir los dos defectos confirmados por la crítica.
+- Hecho: cherry-pick `10583e0`..`6660674` → `main` (`81b6630`..`d79828f`): item externo pre-configurado conserva título/laterales al asignarse (registro al primer setter si es UINavigationItem), reasignar/nil retira al anterior (ni pinta ni despacha, también con barra nil o al reemplazar el item), con tests ejecutados de ambas rondas. Gate `./maquina ./loader` verde en destino y WASM reconstruido; el web-check de cierre sigue diferido hasta que termine la dosis larga50 en curso. Creada B20 (UITabBar básica) asignada a B.
+- Comando: `git cherry-pick 10583e0 5af7e93 7c09ae4 3b7ba48 44d0f41 bbbbb71 47db891 b5ae7fb 6660674`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A24/B20 en curso; dosis larga50 del orquestador corriendo en segundo plano.

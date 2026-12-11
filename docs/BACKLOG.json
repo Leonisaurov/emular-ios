@@ -959,12 +959,25 @@
       "prioridad": 4,
       "dependencias": ["B18-UIIMAGEVIEW"],
       "criterios_aceptacion": ["setTitle:/title y left/rightBarButtonItem (como botones) despachados vía _objc_msgSend con tests", "pintado: barra con título centrado y botones laterales en píxeles exactos, recortado al rect", "sin regresión B1-B18 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
       "commit_base": "da19a0a",
       "evidencia": "B18: UIImageView integrado; sin UINavigationBar en el modelo (hueco de catálogo H2: navegación)",
       "proxima_accion": "Modelar barra de navegación (título + botones laterales) con pintado y tests"
+    },
+    {
+      "id": "B20-UITABBAR",
+      "objetivo": "Modelo UITabBar/UITabBarItem básico en el HLE (items con título como botones del sistema existente, selectedItem con selección exclusiva al tocar) con pintado de barra/items y tests de despacho y píxeles",
+      "prioridad": 4,
+      "dependencias": ["B19-NAVIGATIONBAR"],
+      "criterios_aceptacion": ["setItems:/selectedItem despachados vía _objc_msgSend con tests (selección exclusiva al tocar cada item)", "pintado: barra con items en píxeles exactos (seleccionado distinguible), recortado al rect", "sin regresión B1-B19 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B19: UINavigationBar integrada; sin UITabBar en el modelo (hueco de catálogo H2)",
+      "proxima_accion": "Modelar UITabBar (items/selección) con pintado y tests"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

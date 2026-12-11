@@ -807,12 +807,13 @@ func (m *Maquina) Llamar(simbolo string) error {
 				// UISwitch (B15): mismo registro target/action que un botón.
 				vista.SwitchTarget = m.Registros.R[2]
 				vista.SwitchAccion = m.leerCadena(m.Registros.R[3])
-			} else if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Clase == "UISlider" {
-				// UISlider (B30): target/action para valueChanged por
-				// gesto. La máscara de eventos va en [sp]; 0 (sin
-				// modelar) se trata como «cualquier evento» al disparar
-				// (declarado). Solo se dispara si el valor cambia por
-				// gesto del usuario, nunca por setValue: programático.
+			} else if vista, ok := m.HLE.Vistas[receptor]; ok && (vista.Clase == "UISlider" || vista.Clase == "UIStepper") {
+				// UISlider (B30) / UIStepper (B32): target/action para
+				// valueChanged por gesto. La máscara de eventos va en
+				// [sp]; 0 (sin modelar) se trata como «cualquier
+				// evento» al disparar (declarado). Solo se dispara si
+				// el valor cambia por gesto del usuario, nunca por
+				// setValue: programático.
 				vista.SliderTarget = m.Registros.R[2]
 				vista.SliderAccion = m.leerCadena(m.Registros.R[3])
 				vista.SliderEvento = m.Memoria.Leer32(m.Registros.R[13])
@@ -1640,6 +1641,29 @@ func (m *Maquina) Llamar(simbolo string) error {
 		case "value":
 			if vista, ok := m.HLE.Vistas[receptor]; ok {
 				m.Registros.R[0] = math.Float32bits(vista.SliderValor)
+			} else {
+				m.Registros.R[0] = 0
+			}
+		case "setStepValue:":
+			// UIStepper (B32): float en r2, patrón B30. Se guarda tal
+			// cual (un paso ≤0 invierte/no mueve por aritmética del
+			// gesto + clamp, declarado en aplicarStepper).
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.StepperPaso = math.Float32frombits(m.Registros.R[2])
+			m.Registros.R[0] = receptor
+		case "stepValue":
+			if vista, ok := m.HLE.Vistas[receptor]; ok {
+				m.Registros.R[0] = math.Float32bits(vista.StepperPaso)
+			} else {
+				m.Registros.R[0] = 0
+			}
+		case "setWraps:":
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.StepperWraps = m.Registros.R[2] != 0
+			m.Registros.R[0] = receptor
+		case "wraps":
+			if vista, ok := m.HLE.Vistas[receptor]; ok && vista.StepperWraps {
+				m.Registros.R[0] = 1
 			} else {
 				m.Registros.R[0] = 0
 			}
@@ -3323,6 +3347,30 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		m.ToquesUIKit = true
 		return nil
 	}
+	// Stepper (B32): began sobre un UIStepper lo captura tras el slider
+	// y antes que el pan (mismo latch anti-idle de B27-condición). El
+	// paso se aplica UNA vez al terminar, según la mitad del ended;
+	// moved no aplica nada (sin autorepeat modelado, declarado).
+	if selector == "touchesBegan:withEvent:" && !m.sliderActivo {
+		if obj := m.stepperCandidato(x, y); obj != 0 {
+			m.stepperActivo, m.stepperObj = true, obj
+			m.TocX, m.TocY = x, y
+			m.ToquesUIKit = true
+			m.Diag.Evento("hle", fmt.Sprintf("UIStepper 0x%X gesto iniciado en %.0f,%.0f", obj, x, y))
+			return nil
+		}
+	}
+	if selector == "touchesMoved:withEvent:" && m.stepperActivo {
+		m.TocX, m.TocY = x, y
+		m.ToquesUIKit = true
+		return nil
+	}
+	if selector == "touchesEnded:withEvent:" && m.stepperActivo {
+		m.aplicarStepperDesdeX(m.stepperObj, x)
+		m.stepperActivo = false
+		m.ToquesUIKit = true
+		return nil
+	}
 	// Pan de scroll (B27): began sobre un scroll desplazable lo captura
 	// (las fases moved/ended con desplazamiento las consume el gesto:
 	// no llegan ni a la vista ni a los despachadores de tap). Un ended
@@ -3392,8 +3440,9 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		return nil
 	}
 	// UITabBar (B20), UITableView (B21), UICollectionView (B25),
-	// UISlider (B30) y UISwitch (B15): tras los botones (un botón
-	// encima gana el toque); orden Boton>TabBar>Tabla>Coleccion>Slider>Switch.
+	// UISlider (B30), UIStepper (B32) y UISwitch (B15): tras los
+	// botones (un botón encima gana el toque); orden
+	// Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Switch.
 	if selector == "touchesEnded:withEvent:" && m.despacharTabBarUIKit(x, y, "envio") {
 		return nil
 	}
@@ -3404,6 +3453,9 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.despacharSliderUIKit(x, y, "envio") {
+		return nil
+	}
+	if selector == "touchesEnded:withEvent:" && m.despacharStepperUIKit(x, y, "envio") {
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.despacharSwitchUIKit(x, y, "envio") {
@@ -4173,15 +4225,15 @@ func (m *Maquina) aplicarSliderDesdeX(objeto uint32, x float32, desdeGestual boo
 	}
 	vista.SliderValor = nuevo
 	if desdeGestual {
-		m.dispararSliderValueChanged(objeto)
+		m.dispararValueChangedControl(objeto)
 	}
 }
 
-// dispararSliderValueChanged (B30): target/action registrados por
+// dispararValueChangedControl (B30/B32): target/action registrados por
 // addTarget:action:forControlEvents: (máscara guardada; 0 = cualquier
 // evento, declarado). Sin IMP registrado no hace nada (el valor ya
 // quedó fijado por el gesto, sin crash).
-func (m *Maquina) dispararSliderValueChanged(objeto uint32) {
+func (m *Maquina) dispararValueChangedControl(objeto uint32) {
 	vista, ok := m.HLE.Vistas[objeto]
 	if !ok || vista.SliderTarget == 0 || vista.SliderAccion == "" {
 		return
@@ -4193,7 +4245,7 @@ func (m *Maquina) dispararSliderValueChanged(objeto uint32) {
 	if imp := m.HLE.Metodos[clase][vista.SliderAccion]; imp != 0 {
 		if m.iniciarEvento(imp, vista.SliderTarget, m.direccionCadena(vista.SliderAccion), objeto, false) {
 			m.HLE.EventosBucle++
-			m.Diag.Evento("hle", fmt.Sprintf("UISlider 0x%X valueChanged -> IMP 0x%X (valor=%.4g)", objeto, imp, vista.SliderValor))
+			m.Diag.Evento("hle", fmt.Sprintf("control 0x%X valueChanged -> IMP 0x%X (valor=%.4g)", objeto, imp, vista.SliderValor))
 		}
 	}
 }
@@ -4211,6 +4263,87 @@ func (m *Maquina) despacharSliderUIKit(x, y float32, desde string) bool {
 		return false
 	}
 	m.aplicarSliderDesdeX(objeto, x, true)
+	return true
+}
+
+// stepperCandidato (B32): UIStepper alcanzable con el punto en su
+// rect efectivo. Primero en orden descendente.
+func (m *Maquina) stepperCandidato(x, y float32) uint32 {
+	if !m.HLE.UIActiva {
+		return 0
+	}
+	objetos := make([]uint32, 0)
+	for obj, v := range m.HLE.Vistas {
+		if v.Clase == "UIStepper" {
+			objetos = append(objetos, obj)
+		}
+	}
+	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
+	for _, objeto := range objetos {
+		vista := m.HLE.Vistas[objeto]
+		dx, dy, _ := m.transformadaScrollHit(objeto)
+		effX, effY := vista.Rect[0]+dx, vista.Rect[1]+dy
+		if x < effX || x > effX+vista.Rect[2] || y < effY || y > effY+vista.Rect[3] {
+			continue
+		}
+		if !m.botonAlcanzable(objeto, x, y) {
+			continue
+		}
+		return objeto
+	}
+	return 0
+}
+
+// aplicarStepperDesdeX (B32) aplica UN paso según la mitad del ended:
+// izquierda (−) resta stepValue, derecha (+) suma. Reparto declarado:
+// el borde exacto x = rectX+ancho/2 pertenece a la mitad DERECHA (+).
+// Sin wraps (defecto): clamp en min/max (en el extremo no hay cambio
+// ni evento). Con wraps: envuelve módulo el rango efectivo.
+// Dispara valueChanged SOLO si el valor cambia (gesto del usuario).
+func (m *Maquina) aplicarStepperDesdeX(objeto uint32, x float32) {
+	vista, ok := m.HLE.Vistas[objeto]
+	if !ok {
+		return
+	}
+	dx, _, _ := m.transformadaScrollHit(objeto)
+	effX := vista.Rect[0] + dx
+	delta := vista.StepperPaso
+	if x < effX+vista.Rect[2]/2 {
+		delta = -delta
+	}
+	nuevo := vista.SliderValor + delta
+	minv, maxv := vista.SliderMinimo, vista.sliderMaxEfectivo()
+	if vista.StepperWraps && maxv > minv {
+		// Declarado: al pasarse de un extremo envuelve al OTRO
+		// extremo exacto (min si excede max, max si baja de min),
+		// sin aritmética de módulo sobre el exceso.
+		if nuevo > maxv {
+			nuevo = minv
+		} else if nuevo < minv {
+			nuevo = maxv
+		}
+	} else {
+		nuevo = vista.sliderClamado(nuevo)
+	}
+	if nuevo == vista.SliderValor {
+		return
+	}
+	vista.SliderValor = nuevo
+	m.dispararValueChangedControl(objeto)
+}
+
+// despacharStepperUIKit (B32): un toque terminado (sin began capturado)
+// dentro del rect aplica un paso según su mitad. Precedencia declarada
+// Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Switch.
+func (m *Maquina) despacharStepperUIKit(x, y float32, desde string) bool {
+	if !m.HLE.UIActiva {
+		return false
+	}
+	objeto := m.stepperCandidato(x, y)
+	if objeto == 0 {
+		return false
+	}
+	m.aplicarStepperDesdeX(objeto, x)
 	return true
 }
 
@@ -4320,6 +4453,9 @@ func (m *Maquina) despacharToquesUIKit() bool {
 		return true
 	}
 	if m.despacharSliderUIKit(x, y, "idle") {
+		return true
+	}
+	if m.despacharStepperUIKit(x, y, "idle") {
 		return true
 	}
 	if m.despacharSwitchUIKit(x, y, "idle") {

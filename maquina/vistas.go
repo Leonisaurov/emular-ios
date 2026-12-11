@@ -57,6 +57,7 @@ type VistaPlana struct {
 	SwitchOn bool
 	// UISlider (B30): mínimo/máximo/valor ya resueltos; el pintor
 	// coloca el thumb en la fracción proporcional del Rect.
+	// UIStepper (B32) comparte estos tres campos (mismo contrato).
 	SliderMinimo float32
 	SliderMaximo float32
 	SliderValor  float32

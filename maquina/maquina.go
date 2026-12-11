@@ -331,6 +331,10 @@ type Maquina struct {
 	sliderX0       float32
 	sliderValor0   float32
 	sliderRelativo bool
+	// Gesto de stepper (B32): began capturado (antes que el pan, tras
+	// el slider); el paso se aplica una vez en el ended.
+	stepperActivo bool
+	stepperObj    uint32
 	TocX, TocY       float32 // coordenadas del toque UIKit entregado por la UI
 	metaAuto         bool    // entregar la ruta nativa de meta cuando el reloj de nivel está activo
 	metaHecha        bool

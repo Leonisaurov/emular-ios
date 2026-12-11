@@ -466,6 +466,12 @@ type VistaUI struct {
 	SliderTarget uint32  `json:"-"`
 	SliderAccion string  `json:"slider_accion,omitempty"`
 	SliderEvento uint32  `json:"slider_evento,omitempty"`
+	// UIStepper (B32): comparte el rango/valor/target de arriba con
+	// UISlider (mismos helpers de clamp y de disparo); añade paso
+	// (defecto UIKit 1) y wraps (defecto false: en los extremos el
+	// toque no envuelve ni dispara). Sin autorepeat modelado.
+	StepperPaso  float32 `json:"stepper_paso,omitempty"`
+	StepperWraps bool    `json:"stepper_wraps,omitempty"`
 	// UITabBar (B20): objetos item en orden, seleccionado y delegate.
 	TabItems        []uint32 `json:"tab_items,omitempty"`
 	TabSeleccionado uint32   `json:"-"`
@@ -515,6 +521,14 @@ func (e *EstadoHLE) obtenerVista(objeto uint32, clase string) *VistaUI {
 			if clase == "UISlider" && v.SliderMaximo == 0 {
 				v.SliderMaximo = 1 // B30: defecto UIKit también con clase tardía
 			}
+			if clase == "UIStepper" {
+				if v.SliderMaximo == 0 {
+					v.SliderMaximo = 100 // B32: defecto UIKit del stepper
+				}
+				if v.StepperPaso == 0 {
+					v.StepperPaso = 1
+				}
+			}
 		}
 		return v
 	}
@@ -523,10 +537,15 @@ func (e *EstadoHLE) obtenerVista(objeto uint32, clase string) *VistaUI {
 		lineas = -1 // B28: multilínea por definición (editable/selección fuera de alcance, sin editor fingido)
 	}
 	maxSlider := float32(0)
+	pasoStepper := float32(0)
 	if clase == "UISlider" {
 		maxSlider = 1 // B30: defecto UIKit min=0, max=1, value=0
 	}
-	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: lineas, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1, SliderMaximo: maxSlider}
+	if clase == "UIStepper" {
+		maxSlider = 100 // B32: defecto UIKit min=0, max=100, step=1, wraps=false
+		pasoStepper = 1
+	}
+	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: lineas, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1, SliderMaximo: maxSlider, StepperPaso: pasoStepper}
 	e.Vistas[objeto] = v
 	return v
 }

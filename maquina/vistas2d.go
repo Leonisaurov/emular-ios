@@ -3,8 +3,16 @@ package maquina
 import (
 	"encoding/binary"
 	"hash/fnv"
+	"strconv"
 	"strings"
 )
+
+// formatoValorStepper (B32): el valor del stepper como texto corto
+// (25 → «25», 2.5 → «2.5»); lo que no quepa en la fuente 5×7 avanza
+// en blanco como cualquier carácter sin tabla.
+func formatoValorStepper(valor float32) string {
+	return strconv.FormatFloat(float64(valor), 'f', -1, 32)
+}
 
 // Pintura software de la jerarquía de vistas (B5, sin glifos todavía).
 //
@@ -429,6 +437,21 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 				rellenarRect2D(destino, ancho, alto,
 					[4]float32{thumbX, rectPx[1], lado, rectPx[3]}, ColorTexto2D, clipPx)
 			}
+			return
+		}
+		if v.Clase == "UIStepper" {
+			// Stepper (B32): el fondo ya pintado es la pista; «−»
+			// centrado en la mitad izquierda y «+» en la derecha
+			// (fuente 5×7 propia), y el valor actual centrado en el
+			// rect (criterio declarado). Todo recortado por clipPx
+			// como el resto; el borde exacto pertenece a la derecha,
+			// igual que en el hit-test.
+			mitad := rectEffPt[2] / 2
+			izq := [4]float32{rectEffPt[0], rectEffPt[1], mitad, rectEffPt[3]}
+			der := [4]float32{rectEffPt[0] + mitad, rectEffPt[1], rectEffPt[2] - mitad, rectEffPt[3]}
+			pintarTexto2D(destino, ancho, alto, izq, "-", true, esc, clipPx, 1)
+			pintarTexto2D(destino, ancho, alto, der, "+", true, esc, clipPx, 1)
+			pintarTexto2D(destino, ancho, alto, rectEffPt, formatoValorStepper(v.SliderValor), true, esc, clipPx, 1)
 			return
 		}
 		if v.Clase == "UITextField" {

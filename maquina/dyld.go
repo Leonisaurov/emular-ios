@@ -94,6 +94,20 @@ func ActivarReloj() { relojHLE = true }
 // cuadro canónico depende del acelerómetro apagado.
 func ActivarAcelerometroHLE() { acelHLE = true }
 
+// AplicarAcelerometroPorBuild fija la entrega del acelerómetro según la
+// build cargada en esta máquina: activa para la build iPad y desactiva
+// para el resto. Es un estado de sesión (variable de paquete), así que
+// sin esta simetría activar para iPad dejaba los callbacks activos al
+// cargar después otro build en la misma sesión; con ella el estado sigue
+// siempre a la imagen cargada.
+func (m *Maquina) AplicarAcelerometroPorBuild() {
+	if m.buildIPad() {
+		acelHLE = true
+	} else {
+		acelHLE = false
+	}
+}
+
 // ActivarMetaAuto conecta la ruta nativa level_end_check (0x9CC8) con el
 // instante en que el propio juego activa _level_time. Esa ventana dura pocos
 // pasos, así que sondearla desde JavaScript la pierde casi siempre.

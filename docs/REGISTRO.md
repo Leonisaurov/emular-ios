@@ -18795,3 +18795,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader ./recompilador ./cpu`; `make build-js`.
 - Salida: cherry-picks limpios; suites `ok` (web-check diferido por la dosis en curso).
 - Estado: HECHO. Siguiente vía: A22/B15 en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 02:35 — B15 integrada (toque en UISwitch); B16 asignada
+- Objetivo: integrar B15 (toque sobre el switch) tras su condición de viewport.
+- Hecho: cherry-pick `f53e6a8`..`50d4d44` → `main` (`b4bce0d`..`39de18f`), incluida la condición: el hit-test del switch exige caer en todos los viewports de scrolls ancestros (rojo→verde fijado por test; el defecto era real: alternaba invisible fuera del viewport). Limitación declarada y pasada a B16: los botones en scroll no desplazan hoy en el hit-test. Gate `./maquina ./loader` verde en destino y WASM reconstruido; el web-check de cierre sigue diferido hasta que termine la dosis larga50 en curso.
+- Comando: `git cherry-pick f53e6a8 5c2a765 d96f9b2 47b2a98 78b88c4 50d4d44`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A22/B16 en curso; dosis larga50 del orquestador corriendo en segundo plano.

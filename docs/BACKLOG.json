@@ -868,7 +868,7 @@
       "prioridad": 4,
       "dependencias": ["B14-UISWITCH"],
       "criterios_aceptacion": ["toque dentro del rect alterna el estado (pintado thumb en el extremo opuesto); toque fuera u oculto no alterna", "Botones/UIControl existentes sin regresión (suite B2/B6/B7 en verde)", "declarado si el target/action del switch queda fuera y por qué"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
       "commit_base": "da19a0a",
@@ -887,6 +887,19 @@
       "commit_base": "da19a0a",
       "evidencia": "A21: ruta IR-Go para en paso 27 (sin-bloque, destino dinámico no descubierto en el conjunto fusionado); equivalencia en frontera verificada",
       "proxima_accion": "Descubrir destinos dinámicos observados y extender la ventana comparable"
+    },
+    {
+      "id": "B16-BOTONES-SCROLL",
+      "objetivo": "Tratamiento completo de botones dentro de UIScrollView en el hit-test (desplazamiento por contentOffset acumulado + intersección de viewports de scrolls ancestros, espejo del pintor) en despacharBotonUIKit, con tests de toque desplazado dentro/fuera del viewport y sin regresión de B2/B6/B7",
+      "prioridad": 4,
+      "dependencias": ["B15-TOQUE-SWITCH"],
+      "criterios_aceptacion": ["botón dentro de scroll: toque en su posición efectiva desplazada sí despacha; fuera del viewport u oculto, no (tests ejecutados)", "precedencia botón-sobre-switch en solape se mantiene con scroll de por medio si el test lo fija", "suite B1-B15 en verde"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B15: limitación declarada — despacharBotonUIKit ni desplaza por contentOffset (hueco hermano del fix del switch)",
+      "proxima_accion": "Desplazamiento+viewport de scroll en el despacho de botones"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

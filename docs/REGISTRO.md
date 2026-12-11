@@ -19427,3 +19427,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `sha256sum web/demos/uikit13.json`.
 - Salida: cherry-pick limpio; tests `ok`; sha coincidente; `200 3154`.
 - Estado: HECHO. Siguiente vía: A46/B56/V18 en curso.
+
+### 2026-12-11 06:58 — V18 integrada (registro de uikit13); gate con click «UIKit 13» en destino
+- Objetivo: integrar V18 (decimotercera demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `181a72a`+`cabce58`+`f89a3fe` → `main` (`782c15f`..`1f37f55`): entrada «UIKit 13» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B55 (cuatro recognizers en vistas disjuntas despachando solo al suyo, secuencia de marcas exacta y control negativo cruzado), cita de B.md corregida a 3967-3994, y conteos del crítico (lista 33, grid 27 = 23 sin dock + 4 duplicadas del dock, dock 4). Gate en destino: `cdp-check` del 8766 `"ok": true` y sonda propia del orquestador con espera al motor listo: click `.app[data-app="UIKit 13"]` → `sel="UIKit 13"`, `bundle=demo.nucleo.uikit13`, `pasos=219`, `pixeles=153600`, eventos `addGestureRecognizer:` reales. Nota de proceso: la primera sonda del orquestador cargó HUD por defecto (click antes de que el motor estuviera listo, bajo carga) — artefacto de la sonda, corregido esperando al motor como hace cdp-entrada-check; el cableado quedó confirmado por la re-sonda y por la del crítico en 8772.
+- Comando: `git cherry-pick 181a72a cabce58 f89a3fe`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit13-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 219 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A46/B56 en curso; el frente V queda libre tras V18 (las trece demos B34–B55 están registradas y verificadas en destino).

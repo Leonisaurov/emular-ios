@@ -212,4 +212,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B38: tercera escena web (navegación + tabla en scroll) uikit3.json.
+	if err := escribirUIKit3Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

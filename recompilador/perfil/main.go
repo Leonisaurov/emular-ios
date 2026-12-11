@@ -848,7 +848,9 @@ func main() {
 				// Fuera del marco ABI [0,76): solape declarado del marco.
 				eqWasmMem = bytes.Equal(memOut[76:tamano], memHot.Rango(0, tamano)[76:])
 			}
-			equivalenciaWasm = eqWasmRegs && eqWasmCPSR && eqWasmPCDir && eqWasmThumb && eqWasmMem
+			// Condición del crítico A24: estado/id también gatean el
+			// booleano (antes se imprimían 1/-2 sin exigirlos).
+			equivalenciaWasm = eqWasmRegs && eqWasmCPSR && eqWasmPCDir && eqWasmThumb && eqWasmMem && wasmEstado == 1 && wasmId == -2
 		}
 	}
 

@@ -1835,3 +1835,47 @@
     ok  	nucleo/maquina	0.786s
     ok  	nucleo/loader	0.002s
     ```
+
+- Entrega B25 (2026-12-11, misma rama, sin push; commits `28ee90c`
+  modelo+despacho+pintado, `f6759bf` tests —este handoff va en el
+  siguiente):
+
+  - Simplificación DECLARADA (sin fingir dataSource/delegate de
+    layout): las celdas las declara la app con `setCellTitles:`
+    (setter propio, NSArray de NSString en orden fila a fila; NO es
+    API de UIKit). Una sección (0). Rejilla derivada del rect:
+    celda constante 80×80 pt con interlineado 0 (sin huecos),
+    columnas = ancho/80 entero (ancho<80 ⇒ sin columnas ni celdas).
+  - Selección: toque en celda visible (descontados los offsets de
+    UIScrollView ancestros vía `transformadaScrollHit`, con sus
+    viewports, como B13/B16) ⇒ exclusiva con IndexPath (0,item)
+    correcto en el getter `indexPathForSelectedItem` y en el objeto
+    recibido por el delegate en R3 (`collectionView:didSelectItemAtIndexPath:`
+    sólo si hay IMP, patrón B20/B21). Fuera de celdas —franja
+    derecha sin columna completa o por debajo de la última fila—
+    no selecciona y el toque sigue a la vista. Sin scroll propio
+    (lo aporta un ancestro, como B21). Precedencia declarada:
+    Boton>TabBar>Tabla>Coleccion>Switch.
+  - Pintado: texto 5×7 centrado en cada celda; seleccionada con
+    fondo derivado `UICollectionView#sel` (declarado, distinguible);
+    recorte al rect de la colección (`clip ∩ rectPx`, C1 de B21)
+    heredando oculto/scroll/modal/nav como el resto.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestColeccionDispatchB25|TestColeccionEnScrollAncestroB25|TestPintarColeccionB25' -v ./maquina/
+    === RUN   TestColeccionDispatchB25
+        coleccion_b25_test.go:125: coleccion: sel=5 delegate PC=0x7250 R3=(0,5)
+    --- PASS: TestColeccionDispatchB25 (0.00s)
+    === RUN   TestColeccionEnScrollAncestroB25
+        coleccion_b25_test.go:210: coleccion-scroll: dentro=5 fuera=viewport-bloqueado
+    --- PASS: TestColeccionEnScrollAncestroB25 (0.00s)
+    === RUN   TestPintarColeccionB25
+        coleccion_b25_test.go:253: coleccion-pintado: tintaUno=156 tintaTres=178 sel(102,12)=#08F78EFF
+    --- PASS: TestPintarColeccionB25 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.008s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.810s
+    ok  	nucleo/loader	0.002s
+    ```

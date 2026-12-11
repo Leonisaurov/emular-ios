@@ -970,9 +970,12 @@ nombre:
 - `web/index.html`: `<option value="uikit11">UIKit 11 · barra de
   progreso</option>` en `#demo-select`, tras la de UIKit 10.
 
-Conteos replicando `generarLauncher()` (shim de `window` en node):
-antes home 24 / dock 4 / total 30; después **home 25 / dock 4 /
-total 31**. El dock (HUD/Bloc/Tono/Terminal) no se toca.
+Conteos replicando `generarLauncher()` (shim de `window` en node,
+tres definiciones distintas): grid generado = **25 items** (21
+enLauncher sin dock + las 4 del dock, que también aparecen duplicadas
+en el grid), dock = **4**, lista del manifiesto = **31 entradas**.
+Antes de esta entrada: grid 24 (20 sin dock + 4) / dock 4 / lista 30.
+El dock (HUD/Bloc/Tono/Terminal) no se toca.
 
 Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
 `~/Develop/.tmp/v4probe/probe-v16.mjs`): click en

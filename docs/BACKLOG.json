@@ -1648,7 +1648,7 @@
       "prioridad": 4,
       "dependencias": ["B43-DEMO-BOTON-ACCION"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera began/changed/ended con translations exactas capturadas en el callback (IMP real), más un ended suelto sin dispatch", "generador determinista sin regresión en escenas 1-6 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B43 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "0ee2877",
@@ -1667,6 +1667,32 @@
       "commit_base": "8b71585",
       "evidencia": "A40: 775 bloques contaminados concentran 6414123 pasos (64,1 %) frente a 1079 limpios con 1092330 (10,9 %); qué bloques contaminados dominan no está medido",
       "proxima_accion": "Rankear contaminados y no emisibles por pasos ejecutados con su grupo de causa"
+    },
+    {
+      "id": "B45-TAPGESTURE",
+      "objetivo": "Modelo UITapGestureRecognizer mínimo usando la maquinaria de recognizers de B42: adjunto a una vista, un toque (began+ended sin desplazamiento apreciable) despacha una vez al target/acción con el estado recognized; un arrastre que supera el umbral declarado cancela el reconocimiento sin dispatch; ended suelto sin began no despacha",
+      "prioridad": 4,
+      "dependencias": ["B44-DEMO-PAN"],
+      "criterios_aceptacion": ["secuencia tap (began+ended en el sitio) despacha una vez con el IMP capturado; arrastre más allá del umbral declarado no despacha (cancelled/possible, fijado por test)", "precedencia con controles subyacentes declarada (reconocedor adjunto vs botón hijo en el mismo punto) y sin regresión del pan de B42 ni del scroll B27", "sin regresión B1-B44 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "0ee2877",
+      "evidencia": "B44 integrada (escena pan verificada); UITapGestureRecognizer no modelado — el tap hoy despacha directo a controles sin pasar por un recognizer general",
+      "proxima_accion": "Tap recognizer mínimo: reconocimiento por tap sin arrastre con umbral declarado"
+    },
+    {
+      "id": "V12-REGISTRO-UIKIT7",
+      "objetivo": "Registrar en el manifiesto la séptima demo UIKit de B44 (web/demos/uikit7.json, bundle demo.nucleo.uikit7, pan gesture recognizer) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B44-DEMO-PAN", "V10-REGISTRO-UIKIT6"],
+      "criterios_aceptacion": ["entrada uikit7 («UIKit 7») con estado verificada solo a la evidencia Go (recognizer adjunto, began/changed/ended con translations leídas en callback y ended suelto sin dispatch de TestDemoUIKit7B44) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "home 21/dock 4/total 27 con conteos citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "b8c4722",
+      "evidencia": "B44 integrada en main (demo uikit7 verificada por loader+Ejecutar con callback real, sha 53488655…dbb6d7 reverificado en destino, ruta 200 1447 en el 8766) sin entrada en el manifiesto; patrón V3/V6/V7/V8/V9/V10 probado seis veces",
+      "proxima_accion": "Entrada UIKit 7 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

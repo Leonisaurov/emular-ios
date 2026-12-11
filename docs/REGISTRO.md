@@ -19262,3 +19262,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A41/B44-crítica en curso.
+
+### 2026-12-11 06:25 — B44 integrada (escena pan); B45 y V12 asignadas
+- Objetivo: integrar B44 (séptima escena UIKit con pan recognizer) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick SOLO `92d0954`+`f92a4c8`+`2bcf80c` → `main` (`8b86b61`..`03a6869`, nunca merge de la rama divergente); diff resultante = exactamente los 5 ficheros B44 (`cmd/genbin/main.go`, `uikit7.go`, `uikit7.json`, test, `docs/agents/B.md`) con el gate `./maquina ./loader` verde en destino y sha256 `53488655…dbb6d7` reverificado; el 8766 sirve la ruta (`200 1447`). La escena crea ventana+vista objetivo con UIPanGestureRecognizer adjunto (initWithTarget:action:) cuyo IMP ARM real lee translationInView: vía svc7 durante el callback: began (0,0)/changed (30,20)/(20,40)/ended (−10,−40) con estados 1/2/2/0 y ended suelto sin dispatch, todo por la vía real de carga (condición 3 del crítico: el registro en el manifiesto es la tarea V12, no bloqueo de B44).
+- Comando: `git cherry-pick 92d0954 f92a4c8 2bcf80c`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `sha256sum web/demos/uikit7.json`;
+  `curl -s http://127.0.0.1:8766/demos/uikit7.json`.
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; sha coincidente; `200 1447`.
+- Estado: HECHO. Siguiente vía: A41/B45/V12 en curso.

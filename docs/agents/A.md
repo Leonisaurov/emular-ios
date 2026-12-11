@@ -874,3 +874,50 @@
     ventana comparable de 27 pasos (sin extrapolar, como antes). La
     cifra anterior de 358µs mezclaba escaneo+ejecución y queda
     sustituida por esta segregación en DISENO §8.
+
+- A22-VENTANA-DINAMICA (2026-12-11; commits `85554f1` instrumento,
+  `0e91d2b` DISENO §8; sin push, sin enchufar, sin afirmar velocidad):
+  - Instrumento (solo `recompilador/perfil`, predicado intacto): bucle de
+    conexión que, al parar en sin-bloque, descubre el destino solo si fue
+    observado en la traza (conteo >0, no añadido antes), sobre la memoria
+    completa `memHot` (el stub vive fuera de los segmentos y no está en
+    `memSnap`), fusiona, re-chequea la guarda `ComprobarVentanaBlxSVC`
+    cronometrada aparte y acumulada en `tiempoGuardia`, y continúa solo
+    si pasa. Cobertura publicada desde la foto previa a la extensión.
+    `ejecutadosAntesFrontera` descuenta la instrucción frontera
+    SVC/NoSoportada (contada por `EjecutarIR`, no ejecutada) para la
+    equivalencia.
+  - Tabla literal (corrida 1 de 2; la 2ª da métricas idénticas salvo
+    TIEMPO):
+    `COBERTURA ponderada=91.70% visitasCubiertas=9170131` /
+    `BLOQUES totales=1992 compilables=1955 ... nosoportadas=137` /
+    intérprete 10000000 pasos en 328.318197ms;
+    `TIEMPO ... pasosIR=27 bloquesIR=5 fronteraIR=sin-bloque`;
+    `RUTA_IR_CONEXION ... RECHAZADA error="punto de conexión: ventana
+    con BLX por registro y SVC: ..." pasosIR=27 tiempoGuardia=442.644µs`;
+    `VENTANA_DINAMICA destinosAnadidos=1
+    detalle=arm:0x132D58:visitas=36 bloquesDescubiertos=2
+    detalleBloques=arm:0x132D58(term=svc,svc=435,instrs=1)
+    guardaPreBlxReg=true guardaPreSVC=false
+    blxRegPrefijoEjecutado=0 ejecutadosAntesFrontera=27
+    tiempoDescDinamico=9.845µs`;
+    `FALLBACK_CONEXION pasosInterpretador=27 restoVentana=9999973`;
+    `EQUIVALENCIA_EN_FRONTERA ventanaHastaPasos=27 registros=true
+    cpsr=true pc=true thumb=true memoriaCompleta=true`.
+  - Nueva frontera declarada (no hay extrapolación): paso 27 ejecutado,
+    PC 0x132D58, motivo rechazo de la guarda extendida tras añadir el
+    destino observado (1 destino, 36 visitas en traza, 2 bloques
+    descubiertos, el destino es `svc 435` de una instrucción). La guarda
+    previa pasaba solo porque el mapa previo no tenía SVC; el BLX-reg
+    preexistente del mapa no se ejecutó en el prefijo
+    (`blxRegPrefijoEjecutado=0`), pero la guarda vigente (§6) es sobre
+    la ventana completa y no se refinó por trayecto en una tarea
+    solo-perfil. Además, aun superada la guarda, `EjecutarIR` pararía
+    antes de ese SVC en el mismo PC con 27 ejecutadas.
+  - Siguiente vía concreta (decisión del punto de conexión, fuera de
+    esta tarea): guarda por trayecto ejecutado, segmento mixto que
+    reanude en el intérprete en el SVC y reentre en IR tras el retorno,
+    o sincronización `PorBLX` (rechazada en §6/A17).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.868s` / `ok      nucleo/cpu 0.012s`.

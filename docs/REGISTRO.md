@@ -19396,3 +19396,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok; símbolo en el binario (×1).
 - Estado: HECHO. Siguiente vía: A45/B54 en curso; el frente V queda libre tras V16.
+
+### 2026-12-11 06:50 — B54 integrada (escena indicator); B55 y V17 asignadas
+- Objetivo: integrar B54 (duodécima escena UIKit con activity indicator) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `ab9f7f1`..`4f16d08` → `main` (`49b7833`..`24d003e` en la línea integrada, sin merge de la rama divergente; B.md auto-fusionado sin conflicto): la demo arranca el indicator desde su propio ARM (startAnimating por svc7, hidesWhenStopped intacto en su defecto true) y el test por la vía real de carga asevera isAnimating por getter, renders byte a byte idénticos sin avanzar pasos y cambio de fase tras +10 pasos del arnés de B47 (radio superior 159→143; la fase inicial 6 sale de los 62 pasos de la propia ejecución de la demo hasta su SVC0, verificado por el crítico). Gate `./maquina ./loader` verde en destino, sha256 `737b8da9…25f5b1` reverificado y el 8766 sirve la ruta (`200 1039`), aún sin entrada en el manifiesto. Creadas B55 (escena combinada con los 4 recognizers) y V17 (registrar uikit12) asignadas a B y V.
+- Comando: `git cherry-pick ab9f7f1 0a67a79 4f16d08`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `sha256sum web/demos/uikit12.json`.
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; sha coincidente; `200 1039`.
+- Estado: HECHO. Siguiente vía: A45/B55/V17 en curso.

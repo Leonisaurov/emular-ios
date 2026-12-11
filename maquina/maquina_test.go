@@ -823,6 +823,56 @@ func TestAcelerometroSigueAlBuildCargado(t *testing.T) {
 	}
 }
 
+// TestAcelerometroTrasCargaNoIPad fija la secuencia de las rutas de carga
+// no-IPA del engine web (cargar, cargarBinario, cargarHilo): invoca
+// AplicarAcelerometroPorBuild() tras cada Cargar con éxito, igual que
+// cargarIPA. Cargar una demo/binario no-iPad después de un build iPad en
+// la misma sesión debe dejar la entrega inactiva. El binding es js/wasm
+// (no compilable en nativo); aquí se ejercita la misma secuencia a nivel
+// de máquina, con el estado global de sesión compartido.
+func TestAcelerometroTrasCargaNoIPad(t *testing.T) {
+	acelAntes, ultAntes := acelHLE, ultimoAcelerometro
+	defer func() { acelHLE, ultimoAcelerometro = acelAntes, ultAntes }()
+	acelHLE, ultimoAcelerometro = false, 0
+
+	preparar := func() *Maquina {
+		m := Nueva(0x100000)
+		m.Imagen = &loader.Imagen{Entrada: 0x1000}
+		m.HLE.UIActiva = true
+		m.HLE.Delegate = "templateAppDelegate"
+		m.HLE.Delegado = 0x4000
+		m.HLE.Temporizador = "sharedAccelerometer"
+		m.HLE.Metodos["templateAppDelegate"] = map[string]uint32{
+			"accelerometer:didAccelerate:": 0x7000,
+		}
+		m.Registros.R[15] = 0x8000
+		m.Pasos = 20000
+		return m
+	}
+
+	// Sesión: primero build iPad (firmas presentes), como tras cargarIPA.
+	mIPad := preparar()
+	mIPad.Memoria.Escribir32(0x81B44, 0x819A0)
+	mIPad.Memoria.Escribir32(0x82094, 0x24)
+	mIPad.AplicarAcelerometroPorBuild()
+	if !acelHLE {
+		t.Fatal("tras cargar iPad, el acelerómetro debe estar activo")
+	}
+
+	// Misma sesión: cargar/cargarBinario cargan una demo no-iPad y el
+	// binding aplica el estado tras el Cargar con éxito.
+	ultimoAcelerometro = 0
+	mDemo := preparar()
+	mDemo.AplicarAcelerometroPorBuild()
+	if acelHLE {
+		t.Fatal("tras cargar un build no-iPad por la ruta cargar, debe quedar inactivo")
+	}
+	_ = mDemo.Ejecutar(2000)
+	if mDemo.HLE.EventosAcel != 0 {
+		t.Fatalf("tras cargar no-iPad no debe entregar: EventosAcel=%d", mDemo.HLE.EventosAcel)
+	}
+}
+
 // TestFinalizarEventoRedirigeRetornoAlArranque fija que el retorno de un
 // evento cuya continuación apunta al epílogo de _start se desvía a la
 // trampolina del run loop derivando la ventana de la Entrada de la imagen,

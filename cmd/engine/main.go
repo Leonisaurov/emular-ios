@@ -54,6 +54,9 @@ func main() {
 		if err := maq.Cargar([]byte(args[0].String())); err != nil {
 			return "error: " + err.Error()
 		}
+		// El estado del acelerómetro sigue a la imagen recién cargada
+		// también por esta ruta (una demo no-iPad lo desactiva).
+		maq.AplicarAcelerometroPorBuild()
 		return estado()
 	}))
 	motor.Set("cargarBinario", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
@@ -67,6 +70,7 @@ func main() {
 		if err := maq.Cargar(datos); err != nil {
 			return "error: " + err.Error()
 		}
+		maq.AplicarAcelerometroPorBuild()
 		return estado()
 	}))
 	// cargarIPA recibe un IPA proporcionado por el propio usuario (base64).
@@ -179,6 +183,12 @@ func main() {
 		if err := planificador.Cargar(args[0].Int(), []byte(args[1].String())); err != nil {
 			return "error: " + err.Error()
 		}
+		// Auditoría D17-1b: esta ruta delega en el mismo Maquina.Cargar
+		// (hilos.go) sobre máquinas demo-sized del planificador —no puede
+		// sostener un build IPA distinto—, pero el estado es de sesión y
+		// se aplica también aquí para que no quede pegajoso. El índice
+		// ya lo validó Cargar (error citado arriba).
+		planificador.Maquinas[args[0].Int()].AplicarAcelerometroPorBuild()
 		return "ok"
 	}))
 	motor.Set("ejecutarHilos", js.FuncOf(func(this js.Value, args []js.Value) interface{} {

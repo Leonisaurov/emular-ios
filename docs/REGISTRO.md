@@ -19254,3 +19254,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run TestToqueDemoVisiblePromueveYEntregaV5 ./maquina` + gate completo `./maquina ./loader`.
 - Salida: integración con gate rojo transitorio documentado y corregido; destino final `ok` en ambos paquetes y focalizado.
 - Estado: HECHO. Siguiente vía: A40/B44 en curso; el frente V queda libre tras V10 (siguiente registro: uikit6 hecho; uikit5 en V9; pendientes de manifiesto: ninguno de las escenas 1-6).
+
+### 2026-12-11 06:22 — A40 integrada (cierres limpios/contaminados); A41 asignada
+- Objetivo: integrar A40 (cierres de sucesores de los 1854 singleton-emisibles) tras crítica APROBAR.
+- Hecho: cherry-pick `793f528`..`e13f344` → `main` (`748cd44`..`fa676d7`); diff = solo `recompilador/perfil/main.go`, `recompilador/DISENO-A1.md`, `docs/agents/A.md`. Resultado integrado: BFS transitivo (incluye el bloque, expande solo a miembros del mapa) sobre los 1854 de A39: 1079 limpios (1092330 pasos, 10,9 %) y 775 contaminados (6414123 pasos, 64,1 %), suma 1854/7506453 verificada por el crítico en su re-corrida; 1024 limpios además sin fuera-del-predicado en el cierre (1090486 pasos). Terminación por visitados declarada (sin afirmar ciclos/SCC; 1215 reencuentros son aristas a visitados). Nota editorial del crítico asentada: el residuo hasta 10M (829854 pasos) NO se afirma como «solo fuera-del-predicado» — la salida no imprime `pasosFueraDePredicado` ni `pasosSinBloque` por separado (difieren de `visitasCubiertas` en 15) y no se repite esa identidad aquí. Gate `./recompilador ./cpu` verde en destino. Creada A41 (top de contaminados/no-emisibles por pasos y causa) asignada a A.
+- Comando: `git cherry-pick 793f528 eb43909 e13f344`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A41/B44-crítica en curso.

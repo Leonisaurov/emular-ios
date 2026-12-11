@@ -1635,7 +1635,7 @@
       "prioridad": 4,
       "dependencias": ["A39-PRIMER-NOEMISIBLE"],
       "criterios_aceptacion": ["conteos literales: limpios/contaminados sobre los 1854 (suma verificable), pasos ejecutados por grupo, deterministas ×2 salvo TIEMPO", "lectura acotada: qué fracción del mapa sería emisible en conjunto cerrado bajo el modelo acumulativo de A38 — sin afirmar viabilidad de la ruta (eso exige la medición posterior/D5)", "equivalencia A36 y conteos A38/A39 intactos en la misma corrida; predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "731afae",
@@ -1654,6 +1654,19 @@
       "commit_base": "0ee2877",
       "evidencia": "B43 integrada (botón de la escena 1 con acción real, regresión V5 corregida en destino verificada); el UIPanGestureRecognizer de B42 no tiene escena web todavía",
       "proxima_accion": "Generar escena 7 (pan recognizer adjunto) con test de secuencia por la vía de carga real"
+    },
+    {
+      "id": "A41-CONTAMINADOS-TOP",
+      "objetivo": "Concentración de los pasos contaminados de A40: top de bloques del conjunto contaminado (y de los 103 no emisibles de A39) por pasos ejecutados en la traza de 10M, con su grupo de causa, para declarar si el 64,1 % contaminado está concentrado en pocos bloques o disperso; solo instrumento, sin tocar emisor ni guarda",
+      "prioridad": 4,
+      "dependencias": ["A40-CIERRES-LIMPIOS"],
+      "criterios_aceptacion": ["top literal (PC, pasos, grupo de causa reasignado por el oráculo de A39) con suma del top y del resto verificable contra los totales de A40/A39, determinista ×2 salvo TIEMPO", "lectura acotada: concentración declarada sin afirmar que «arreglando X» la ruta sea viable (medición posterior/D5 fuera de alcance)", "equivalencia A36 y conteos A38-A40 intactos en la misma corrida; predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "8b71585",
+      "evidencia": "A40: 775 bloques contaminados concentran 6414123 pasos (64,1 %) frente a 1079 limpios con 1092330 (10,9 %); qué bloques contaminados dominan no está medido",
+      "proxima_accion": "Rankear contaminados y no emisibles por pasos ejecutados con su grupo de causa"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

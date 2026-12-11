@@ -397,10 +397,19 @@ func main() {
 	// WASM): mismo estado inicial y mismo presupuesto de pasos que la
 	// traza; se detiene en la primera frontera (o al agotar). La ventana
 	// comparable declarada termina en esa frontera; no se extrapola.
+	// El escaneo de guarda BLX+SVC se cronometra APARTE (condición del
+	// crítico A21): tiempoGuardia no entra en el caliente puro.
 	regsHot := regsIniciales
-	inicioHot := time.Now()
-	fr, errConexion := recompilador.EjecutarParaEjecucion(&regsHot, memHot, bloques, entrada, len(traza))
-	tiempoHot := time.Since(inicioHot)
+	inicioGuardia := time.Now()
+	errConexion := recompilador.ComprobarVentanaBlxSVC(bloques)
+	tiempoGuardia := time.Since(inicioGuardia)
+	var fr recompilador.Frontera
+	tiempoHot := time.Duration(0)
+	if errConexion == nil {
+		inicioHot := time.Now()
+		fr = recompilador.EjecutarIR(&regsHot, memHot, bloques, entrada, len(traza))
+		tiempoHot = time.Since(inicioHot)
+	}
 
 	// Equivalencia en la frontera: el intérprete (máquina fresca con el
 	// mismo setup, coste excluido de los tiempos calientes) se lleva
@@ -500,10 +509,10 @@ func main() {
 	fmt.Printf("RUTA_INTERPRETE pasos=%d tiempo=%s pasosPorSegundo=%.0f\n",
 		total, tiempoInterp, pasosInterp/tiempoInterp.Seconds())
 	if errConexion != nil {
-		fmt.Printf("RUTA_IR_CONEXION via=EjecutarParaEjecucion-Go RECHAZADA error=%q pasosIR=0\n", errConexion.Error())
+		fmt.Printf("RUTA_IR_CONEXION via=EjecutarParaEjecucion-Go RECHAZADA error=%q pasosIR=0 tiempoGuardia=%s\n", errConexion.Error(), tiempoGuardia)
 	} else {
-		fmt.Printf("RUTA_IR_CONEXION via=EjecutarParaEjecucion-Go pasosIR=%d bloquesIR=%d tiempoCaliente=%s pasosPorSegundo=%.0f motivo=%s pc=0x%X thumb=%v\n",
-			fr.Instrucciones, fr.Bloques, tiempoHot, pasosIR/tiempoHot.Seconds(), fr.Motivo, fr.PC, fr.Thumb)
+		fmt.Printf("RUTA_IR_CONEXION via=EjecutarParaEjecucion-Go(puro tras guarda) pasosIR=%d bloquesIR=%d tiempoGuardia=%s tiempoCalientePuro=%s pasosPorSegundo=%.0f motivo=%s pc=0x%X thumb=%v\n",
+			fr.Instrucciones, fr.Bloques, tiempoGuardia, tiempoHot, pasosIR/tiempoHot.Seconds(), fr.Motivo, fr.PC, fr.Thumb)
 		fmt.Printf("FALLBACK_CONEXION pasosInterpretador=%d restoVentana=%d declaracion=ventanaComparableHastaFrontera\n",
 			fr.Instrucciones, total-fr.Instrucciones)
 		fmt.Printf("EQUIVALENCIA_EN_FRONTERA ventanaHastaPasos=%d registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v\n",

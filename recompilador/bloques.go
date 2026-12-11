@@ -723,6 +723,17 @@ func ventanaBlxSVCContiene(bloques map[ClaveBloque]*Bloque) (hayBlxReg, haySVC b
 	return hayBlxReg, haySVC
 }
 
+// ComprobarVentanaBlxSVC es la mitad de guarda del punto de conexión,
+// exportada para cronometrar el escaneo aparte del tramo caliente
+// (condición del crítico A21): mismo error que aplican
+// DescubrirParaEjecucion/EjecutarParaEjecucion.
+func ComprobarVentanaBlxSVC(bloques map[ClaveBloque]*Bloque) error {
+	if hayBlx, haySVC := ventanaBlxSVCContiene(bloques); hayBlx && haySVC {
+		return errorVentanaBlxSVC()
+	}
+	return nil
+}
+
 // errorVentanaBlxSVC es el rechazo de la vía (b) de A17: con BLX-reg y SVC
 // en la misma ventana, la IR nunca se ejecuta (fallback íntegro al
 // intérprete, cuya contabilidad PorBLX/PilaLR sí gobierna el SVC).

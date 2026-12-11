@@ -1141,7 +1141,7 @@
       "prioridad": 4,
       "dependencias": ["B27-SCROLL-PAN"],
       "criterios_aceptacion": ["setText:/text despachados vía _objc_msgSend con pintado multilínea verificado en píxeles (wrap y \n como en B11)", "texto vacío sin crash ni texto inventado; recorte al rect como UILabel", "sin regresión B1-B27 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
       "commit_base": "da19a0a",
@@ -1173,6 +1173,19 @@
       "commit_base": "da19a0a",
       "evidencia": "A29: divergencia fina real de la mixta segmentada (control puro-vs-puro 100/100); A30-fix: lockstep entrelazado no reproduce, causa fina incierta (historia/época no aisladas)",
       "proxima_accion": "Ver A31 (estadística de trayectos BLX/SVC)"
+    },
+    {
+      "id": "B29-TEXTVIEW-EDITABLE",
+      "objetivo": "Edición mínima de UITextView por despacho (insertText:/deleteBackward: sobre el texto del modelo con pintado actualizado) y cierre de la esquina de obtenerVista (fijar -1 al rellenar Clase UITextView en frameworks.go:~497) con tests ejecutados de ambos",
+      "prioridad": 4,
+      "dependencias": ["B28-UITEXTVIEW"],
+      "criterios_aceptacion": ["insert/delete por _objc_msgSend mutan el texto del modelo y el pintado refleja el cambio (tests de píxeles)", "vista creada sin alloc normal (Clase rellenada tarde) pinta multilínea igual (test de la esquina)", "sin regresión B1-B28 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "crítico B28: esquina obtenerVista sin -1 al rellenar Clase tarde (pintado inmune por override, sin test); editable/selección fuera de alcance en B28",
+      "proxima_accion": "insertText:/deleteBackward: + esquina de vista fijada por tests"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

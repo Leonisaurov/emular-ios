@@ -18961,3 +18961,18 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A30-fix/B28 en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 03:54 — B28 integrada (UITextView); B29 asignada
+- Objetivo: integrar B28 (UITextView multilínea por el camino de UILabel) tras crítica APROBAR.
+- Hecho: cherry-pick `34f9a67`..`58b8c20` → `main` (`3976262`..`c166673`); gate `./maquina ./loader` verde en destino y WASM reconstruido; el web-check de cierre sigue diferido hasta que termine la dosis larga50 en curso. Queda anotada la esquina menor del crítico (obtenerVista sin -1 si la Clase se rellena tarde; pintado inmune por override) como parte de B29. Creada B29 (editable mínimo + esquina) asignada a B.
+- Comando: `git cherry-pick 34f9a67 fcd28a3 58b8c20`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A31/B29 en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 03:57 — Dosis larga50c colgada e invalidada (proceso del orquestador terminado)
+- Objetivo: tratar la re-corrida `larga50` en segundo plano (shell `sh_262ca8324001HnF9qV4RkNZTM4`, PID 3429498) lanzada para la evidencia larga de entrada web.
+- Hecho: tras 2h07 de ejecución (duración esperada ≈9 min: 3000 moves espaciados 150 ms + giro de 30 s) el proceso seguía vivo sin haber producido `~/Develop/.tmp/d16-larga50c.png` ni salida alguna. Diagnóstico por muestreo: PID 3429498 con 1 s de CPU total (`ps -o etime,time` → `02:07:00 00:00:01`); Chromium del 9222 (PID 840524) consumió 2 jiffies en 8 s (≈0,02 s) — ambos ociosos, socket ESTAB con colas 0. Causa identificada en el instrumento: `send()` en `scripts/cdp-entrada-check.mjs:112-116` no tiene timeout, y una respuesta CDP perdida (sesión invalidada por recarga externa del target 8766, el mismo patrón de interferencia D15/D16) deja la promesa pendiente para siempre. Se terminó el proceso propio con `kill 3429498`; la notificación del job confirma `Exit code: 143 (SIGTERM)` y `(no output)`. Evidencia larga50c: INVÁLIDA (ni válida ni `interferido=true`: nunca terminó); no se ejecuta el `cdp-web-check` de cierre diferido sobre ella.
+- Comando: `ps -o pid,etime,time,stat,cmd -p 3429498`; comparación de `/proc/840524/stat` (jiffies 14+15) con `sleep 8`; `kill 3429498`.
+- Salida: `3429498 02:07:00 00:00:01 Sl`; `delta=2` jiffies en 8 s; job `sh_262ca8324001HnF9qV4RkNZTM4` → `(no output)`, `Exit code: 143`.
+- Estado: BLOQUEADO (instrumento, no la app: la dosis no puede declarar interferencia si cuelga). Siguiente vía: añadir timeout por llamada a `send()` en el script (rechazo declarado con método y ms) y re-correr `larga50` solo en ventana serializada sin otro usuario del CDP 8766/9222; hasta entonces la evidencia larga vigente sigue siendo la captura limpia de D14 (`~/Develop/.tmp/d14-larga.png`).

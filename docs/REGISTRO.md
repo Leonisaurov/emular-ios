@@ -19093,3 +19093,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A36/B34/D17-fix en curso; el cdp-check conjunto se ejecuta al integrar D17.
+
+### 2026-12-11 05:08 — B34 integrada (demo web UIKit real); B35 y V3 asignadas
+- Objetivo: integrar B34 (demo UIKit ejecutable en la web) tras crítica APROBAR, y mantener ocupados B y V con la vía siguiente de la tabla V2.
+- Hecho: cherry-pick `5098f73`..`f843553` → `main` (`8b63dc5`..`f010158`): campo opcional `clases` en el loader (retrocompatible: sin campo, `ObjCClases` nil; la vía Resolver→`HLE.Clases` ya existía), generador `cmd/genbin/uikit.go` sobre el mini-ensamblador existente que produce `web/demos/uikit.json` (1931 B, regeneración byte-idéntica verificada por el crítico en scratch), y `TestDemoUIKitB34` por la vía real de carga asertando UIWindow/UILabel «Hola UIKit»/UIButton «Pulsa»/UISlider 25% con thumb en píxel. Gate `./maquina ./loader` verde en destino, WASM reconstruido y el 8766 ya sirve la demo (`200 1931`), aún sin entrada en el manifiesto. Creadas B35 (UIPickerView) asignada a B y V3 (registrar la demo en el manifiesto) asignada a V.
+- Comando: `git cherry-pick 5098f73 8b5ae0c 7c6f5eb f843553`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`;
+  `curl -s http://127.0.0.1:8766/demos/uikit.json` (200).
+- Salida: cherry-pick limpio; tests `ok`; build js ok; `200 1931`.
+- Estado: HECHO. Siguiente vía: A36/B35/D17-fix/V3 en curso; el cdp-check conjunto (V1+V2+V3+D17) se ejecuta al integrar D17.

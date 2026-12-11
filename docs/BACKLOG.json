@@ -1336,7 +1336,7 @@
       "prioridad": 3,
       "dependencias": ["B33-SEGMENTED", "V2-ESCENARIOS-VISIBLES"],
       "criterios_aceptacion": ["la demo se carga por NucleoDemos.cargar (o la vía equivalente de demos actuales) y un test Go la ejecuta en el motor aseverando vistas/estado creados con volcado literal", "ruta servida HTTP 200 desde el worktree (cita literal); sin declarar visibilidad en el launcher hasta que V1/V2 la registren", "si la vía de autoría de demos no permite crear controles reales, entrega con la evidencia del bloqueo y la siguiente vía concreta, sin demo simulada"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["web/demos/*", "maquina/*_test.go", "testdata/*", "docs/agents/B.md"],
       "commit_base": "6e61212",
@@ -1355,6 +1355,32 @@
       "commit_base": "da19a0a",
       "evidencia": "A32-A35: segmentación por trayecto medida (145354 segmentos; clase A 2,51 %); equivalencia por millón (A28) y fina (A29/A30) ya medidas con cotas distintas por protocolo",
       "proxima_accion": "Tramos WASM→intérprete por segmento entre SVC con estado comparado en cada frontera"
+    },
+    {
+      "id": "B35-UIPICKER",
+      "objetivo": "Modelo UIPickerView mínimo con simplificación declarada: columnas declaradas por la app (setter propio sin fingir dataSource), selectRow:inComponent:animated: y selectedRow:inComponent: por despacho, toque en fila que selecciona en su componente y despacha didSelectRow al delegate si su IMP existe, pintado por columnas recortado al rect y scroll ancestro como en B21/B26",
+      "prioridad": 4,
+      "dependencias": ["B34-DEMO-WEB-UIKIT"],
+      "criterios_aceptacion": ["selección programática y por toque con delegate leyendo componente/fila correctos desde el objeto capturado (tests por dispatch)", "pintado: filas por columna con la seleccionada distinguible y recorte al rect (volcado); sin componentes/filas sin crash", "sin regresión B1-B34 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/*_test.go"],
+      "commit_base": "f3d4611",
+      "evidencia": "B34 integrada (demo web UIKit ejecutable verificada en el motor); UIPickerView no modelado en el catálogo HLE",
+      "proxima_accion": "Picker mínimo: columnas declaradas, selectRow y delegate didSelectRow"
+    },
+    {
+      "id": "V3-REGISTRO-DEMO-UIKIT",
+      "objetivo": "Registrar en el manifiesto del launcher la demo UIKit real de B34 (web/demos/uikit.json, bundle demo.nucleo.uikit) con icono/categoría/estado verificada, de modo que aparezca en home (y dock solo si encaja sin romper el layout verificado por cdp-check), ejecutando su binario real vía NucleoDemos.cargar; verificación HTTP en el puerto propio del worktree y cdp-check conjunto pendiente del orquestador tras D17",
+      "prioridad": 3,
+      "dependencias": ["B34-DEMO-WEB-UIKIT", "V1-LAUNCHER-MANIFEST"],
+      "criterios_aceptacion": ["la entrada nueva abre la demo real desde el icono generado (misma vía NucleoDemos.cargar que el resto) y el motor muestra sus vistas (evidencia Go de B34 citada, sin afirmar lo que el cdp-check aún no ha visto)", "home/dock previos conservan sus botones (cuenta antes/después citada); sin regresión en node --check ni en rutas HTTP 200", "cierre formal de V1/V2/V3 tras el cdp-check conjunto del orquestador en el 8766"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/index.html", "web/arranque.js", "docs/agents/V.md"],
+      "commit_base": "f010158",
+      "evidencia": "B34 integrada en main (8b63dc5..f010158): demo UIKit verificada por loader+Ejecutar con volcado de 4 vistas y thumb; 8766 la sirve (200 1931) pero el manifiesto aún no la lista",
+      "proxima_accion": "Alinear rama con main, añadir la entrada uikit al manifiesto y verificar HTTP"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

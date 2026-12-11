@@ -19278,3 +19278,11 @@
 - Comando: `git cherry-pick e8a95af 1f67e9e`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit7-click-probe.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 77 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A41/B45 en curso; el frente V queda libre (las siete demos B34–B44 están registradas y verificadas en destino).
+
+### 2026-12-11 06:28 — A41 integrada (concentración en pocos bloques); A42 asignada
+- Objetivo: integrar A41 (top de contaminados/no-emisibles por pasos) tras crítica APROBAR.
+- Hecho: cherry-pick `3d1f7b7`..`13faa8b` → `main` (`3e2f6ca`..`3d61699`); diff = solo los 3 ficheros del instrumento. Resultado integrado: ningún contaminado es a su vez no-emisible (causa atribuida desde el propio BFS como «cierre pisa <grupos alcanzados>», con multi-grupo real en `thumb:0x64228` mul+mla); top-10 contaminados = 5592756 de 6414123 pasos (87,2 %) y top-3 solos el 50,3 %; top-10 no-emisibles = 98,0 % de sus pasos con los dos primeros (ambos desplazamiento por registro) sumando el 85,2 % — concentración, no dispersión, en esta traza, sin afirmar viabilidad al «arreglar X» (re-cálculo del crítico exacto sobre su propia re-corrida). Gate `./recompilador ./cpu` verde en destino. Creada A42 (sensibilidad por familia: qué se libera excluyendo cada grupo de causa) asignada a A.
+- Comando: `git cherry-pick 3d1f7b7 319a08a 13faa8b`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A42/B45-fix en curso.

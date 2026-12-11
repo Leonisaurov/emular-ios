@@ -1854,3 +1854,50 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.036s` / `ok      nucleo/cpu 0.014s`.
+
+- A41-CONTAMINADOS-TOP (2026-12-11; commits `3d1f7b7` perfil,
+  `319a08a` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): ranking por pasos
+  ejecutados de los 775 contaminados de A40 y, en paralelo, de los 103
+  no-emisibles de A39 (desempate por clave). La causa de cada
+  contaminado se atribuye desde el propio BFS de A40: ningún
+  contaminado es a su vez uno de los 103 (son singleton-emisibles por
+  construcción), y su «cierre pisa…» lista exactamente los grupos del
+  oráculo de los nodos no-emisibles alcanzados en su cierre.
+  - Tabla literal (idéntica en las dos corridas de 10M salvo TIEMPO;
+    grupos abreviados solo en este resumen, la salida trae el texto
+    literal del emisor):
+    `A41_TOP_CONTAMINADOS n=775 sumaTop10=5592756 resto=821367
+    totalPasosContaminados=6414123 top=[thumb:0x64228:1179648
+    cierrePisa[mul+mla]; thumb:0x62A18:1082595 cierrePisa[desplazamiento
+    por registro]; thumb:0x62174:960960 cierrePisa[registro fuera del
+    banco]; thumb:0x641EC:596905 cierrePisa[mul+mla];
+    thumb:0x6423C:393219 cierrePisa[mul+mla];
+    thumb:0x64202:374106 cierrePisa[mul+mla];
+    thumb:0x641FA:358143 cierrePisa[mul+mla];
+    thumb:0x6278C:216532 cierrePisa[desplazamiento];
+    thumb:0x627B4:216532 cierrePisa[desplazamiento];
+    thumb:0x627D0:214116 cierrePisa[desplazamiento]] …`;
+    `A41_TOP_NOEMISIBLES n=103 sumaTop10=1631195 resto=32498
+    totalPasosNoEmisibles=1663693 top=[thumb:0x627BA:877352
+    desplazamiento; thumb:0x62792:540290 desplazamiento;
+    thumb:0x60B4C:45930 desplazamiento; thumb:0x60B1E:41337 extender;
+    thumb:0x60BB6:36744 extender; thumb:0x5FA94:26088 blx-reg;
+    thumb:0x60B8A:22965 desplazamiento; thumb:0x62884:18030
+    desplazamiento; thumb:0x12FA6:11560 blx-reg;
+    thumb:0x6283E:10899 desplazamiento] …`.
+    En la misma corrida: equivalencia A36 intacta (`identicas=229` con
+    `eqTraspasoWasm=true` gateando); conteos A38/A39/A40 intactos
+    (1321/58/171/37/134+0; 103 en 8 grupos; 1079+775=1854 con
+    1092330/6414123 pasos) y snapshots `pasosPuro=1000000` /
+    `pasosMixtoWasm=1000000`.
+  - Lectura acotada (sin afirmar viabilidad): concentración, no
+    dispersión, en esta traza — el top-10 contaminado es el 87,2 % de
+    sus pasos (top-3: 50,3 %) y el top-10 no-emisible el 98,0 % de los
+    suyos (top-2, ambos desplazamiento por registro: 85,2 %) —;
+    enunciada solo como concentración medida (nada de que «arreglando
+    X» la ruta acumulativa sea viable: medición posterior y decisión
+    D5, fuera de esta tarea).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.099s` / `ok      nucleo/cpu 0.009s`.

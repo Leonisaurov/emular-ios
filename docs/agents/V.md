@@ -994,3 +994,57 @@ Verificación V16 (literal): `node --check web/demos.js` y
 clave `"UIKit 11": "uikit11"` y de la opción `value="uikit11"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V17 — Registro de la duodécima demo UIKit de B54 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B53/B54: activity indicator, demo uikit12 y
+tests); nada de V1–V16 se perdió al hacer `git reset --hard main`
+(punta tras la integración B54), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V16 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit12"`, nombre visible
+  «UIKit 12», `bundle "demo.nucleo.uikit12"`, `archivo
+  "demos/uikit12.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de spinner sin CSS
+  nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "indicador de
+  actividad UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 26`, siguiente al de «UIKit 11»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  `UIActivityIndicatorView` arrancado por la propia demo
+  (`isAnimating=true` por getter), fase estable sin avanzar pasos y
+  cambiante tras +10 pasos (radio superior 159→143)
+  (`TestDemoUIKit12B54`, `docs/agents/B.md:3928-3934`); ruta HTTP 200
+  (1039 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 12": "uikit12"` en `DEMOS_POR_APP`, junto a
+  «UIKit 11» (nunca por bundle).
+- `web/index.html`: `<option value="uikit12">UIKit 12 · indicador de
+  actividad</option>` en `#demo-select`, tras la de UIKit 11.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en la condición V16): antes grid
+generado 25 items (21 sin dock + 4 del dock duplicadas en el grid) /
+dock 4 / lista 31; después **grid generado 26 items (22 sin dock + 4
+duplicadas) / dock 4 / lista 32**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v17.mjs`): click en
+`.app[data-app="UIKit 12"]` → Ejecutar (un lote; la demo termina en 62
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit12`, eventos `UIActivityIndicatorView alloc` /
+`initWithFrame:` / `startAnimating` reales, `errores=[]`. Captura
+`~/Develop/.tmp/v17-uikit12.png`: el indicador animado visible en el
+teléfono. El gate conjunto en destino (8766, `cdp-check` + click
+«UIKit 12») lo ejecuta el orquestador al integrar.
+
+Verificación V17 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit12.json` → `200 1039`;
+`curl …/demos.js` → `200 33463` (8772 de este worktree); grep de la
+clave `"UIKit 12": "uikit12"` y de la opción `value="uikit12"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

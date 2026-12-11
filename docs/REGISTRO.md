@@ -19228,3 +19228,11 @@
 - Comando: `git cherry-pick a8126d3 4115ba1`; `node scripts/cdp-check.mjs`; `curl http://127.0.0.1:8766/c2-webgl.html` y `/c2escena.wasm`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; ambas rutas 200 con los tamaños citados.
 - Estado: HECHO. Siguiente vía: A39/B42-fix en curso; el frente V queda libre (siguiente visibilidad candidata: tap con acción en la demo 1 —requiere eslabón B— o lo que asigne el orquestador).
+
+### 2026-12-11 06:12 — B42 integrada (pan gesture recognizer); B43 asignada
+- Objetivo: integrar B42 (UIPanGestureRecognizer mínimo y general) tras dos rondas de crítica.
+- Hecho: cherry-pick `9c1dbba`..`2dda01e` → `main` (`9c1dbba`..`0ee2877` en la línea integrada): recognizer con `initWithTarget:action:`/`addTarget:action:` (reasigna, fijado por test), adjunción con segunda adjunción del mismo recognizer ignorada con Diag, máquina began/changed/ended con `translationInView:` como snapshot fijado en cada dispatch (leído desde un IMP ARM real que llama al getter vía svc #7 durante su ejecución, con valores exactos por evento), `setTranslation:` a cero a mitad, dos recognizers en la misma vista (gana el de objeto mayor) y precedencia declarada (tras la alerta, antes que slider/stepper/segmentado/picker y que el pan interno del scroll; el «ended suelto muta» de B30 intacto). Gate `./maquina ./loader` verde en destino y WASM reconstruido (`UIPanGestureRecognizer` ×2 en el binario). Creada B43 (acción en el botón «Pulsa» de la demo 1, el residual de V5) asignada a B.
+- Comando: `git cherry-pick 9c1dbba f79ac73 63240d8 f817bca 2dda01e`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A39/B43 en curso; el frente V queda libre (siguiente visibilidad a asignar: registro de uikit6 ya hecho en V10; el toque con acción de B43 se verificará en destino al integrar B43).

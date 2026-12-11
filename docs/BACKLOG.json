@@ -1570,7 +1570,7 @@
       "prioridad": 4,
       "dependencias": ["B41-DEMO-UIKIT6"],
       "criterios_aceptacion": ["secuencia began→moved→moved→ended despacha began/changed/changed/ended con translation en cada evento asertada desde lo capturado (dispatch discriminante)", "cancelación/fuera de la vista y ended suelto sin began no despachan (declarado y fijado); sin IMP el gesto se rastrea sin crash", "precedencia con controles subyacentes declarada y fijada; sin regresión B1-B41"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "a1b5838",
@@ -1615,6 +1615,19 @@
       "commit_base": "731afae",
       "evidencia": "A38: el modelo acumulativo se rompe al incorporar su primer bloque no emisible del cierre (134 ventanas con error desde ahí; solo 37 exitosas tempranas); la identidad de ese bloque no se midió",
       "proxima_accion": "Localizar el primer bloque no emisible del cierre y censar todos los no emisibles de la traza"
+    },
+    {
+      "id": "B43-DEMO-BOTON-ACCION",
+      "objetivo": "Cerrar el residual de V5 en la demo web 1: el botón «Pulsa» de uikit.json pasa a tener addTarget:action: con un IMP registrado en `metodos`, de modo que un toque sobre el botón pintado (vía la ruta de toques de demo de V5) dispare la acción observable en el motor (evento/estado), verificado en el test Go por la vía real de carga y en destino por el orquestador si la ruta lo permite",
+      "prioridad": 4,
+      "dependencias": ["B42-PANGESTURE"],
+      "criterios_aceptacion": ["TestDemoUIKitB34 extendido (o nuevo test): tras cargar+ejecutar la demo, un toque en las coordenadas del botón despacha su acción (PC/IMP capturado o estado observable) y la demo sigue creando las 4 vistas de B34 intactas", "generador determinista: regenerar deja el árbol limpio salvo el cambio declarado de la escena 1 (sha nuevo citado); escenas 2-6 sin diff", "sin regresión B1-B42 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/uikit.go", "web/demos/uikit.json", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "319d718",
+      "evidencia": "V5: el tap en modo demo ya despacha a la jerarquía (promoción+fallback), pero «Pulsa» no dispara UIControl porque la demo no define addTarget:action: (declarado en estadoDetalle y V.md)",
+      "proxima_accion": "Añadir target/action al botón de la escena 1 y fijar el disparo por toque en test"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -3482,6 +3482,70 @@
     ok  	nucleo/loader	0.003s
     ```
 
+- Entrega B48 (2026-12-11, misma rama, sin push; commits `5d7bdd3`
+  escena 9 generador+JSON, `be80fd3` test —este handoff va en el
+  siguiente). Novena escena web ejecutable
+  `web/demos/uikit9.json` (bundle `demo.nucleo.uikit9`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit9.json`, 1437 B, sha256 nuevo
+  `466a3be6…ffb71`), generada por `cmd/genbin/uikit9.go`
+  reutilizando el mini-ensamblador y los campos `clases`/`metodos`
+  (escenas 1–8 byte a byte intactas: mismos sha256 tras regenerar).
+  Mapa: el ARM de la demo crea por `_objc_msgSend` (svc #7) la
+  ventana clave visible y una `UIView` objetivo (20,20,280,280),
+  crea un `UILongPressGestureRecognizer` con
+  `initWithTarget:action:` (target = la propia ventana creada por
+  la demo; acción `alPresionar:`) y lo adjunta con
+  `addGestureRecognizer:` — selectores y semántica exactos de B47
+  (duración mínima de 100 pasos del modelo y tolerancia euclídea
+  de 10 pt declaradas en el modelo), sin eslabón simulado. El IMP
+  de `alPresionar:` (clase `UIWindow`, campo `metodos`) es ARM
+  real: mueve el recognizer de r2 a r0, llama al getter `state` vía
+  svc #7 DURANTE el callback y deja marca «LP» vía `_NSLog`
+  (svc #6, como B43/B44/B46). Layout fijo del IMP (mov r0,r2 +
+  movw/movt r1 + svc #7 = 4 instrucciones): al retornar el getter
+  el PC es IMP+0x10, con r0 = estado — el test avanza instrucción a
+  instrucción hasta ese PC y lee el registro EN ese instante,
+  dentro del IMP (mismo método que B42-condiciones/B44/B46; no se
+  usa captura por STR a memoria). Lo declarado: el estado vale
+  `began` (1) / `changed` (2) durante sus callbacks porque el
+  dispatch los fija antes del salto (semántica B47); el del ended
+  vuelve a `possible` antes de ejecutar el IMP (patrón B42). El
+  avance de pasos entre eventos reutiliza el arnés de B47 (bucle
+  inocuo `b .` con pasos directos, reactivando la máquina en cada
+  iteración). Test por la vía real (`TestDemoUIKit9B48`: loader
+  JSON → `Ejecutar`, sin montar HLE a mano ni fijar `UIActiva` —
+  la promoción V5 actúa en el primer toque, como en B44/B46):
+  (a) began + espera de 120 pasos dentro de tolerancia + moved ⇒
+  `began` despachado una vez con estado 1 leído en el callback,
+  moved posterior ⇒ `changed` (estado 2 leído en callback), ended
+  ⇒ ended y vuelta a `possible`, una marca «LP» por dispatch;
+  (b) control negativo en carga fresca: soltar tras 40 pasos
+  (< 100) ⇒ sin dispatch ni marca. Determinismo: dos
+  regeneraciones seguidas dejan el árbol limpio y el mismo sha256.
+  Servida en el 8773 (sigue vivo): `curl …/demos/uikit9.json` →
+  `200 1437`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit9B48 -v ./maquina/
+    === RUN   TestDemoUIKit9B48
+        uikit9_demo_b48_test.go:142: uikit9-demo: ventana=0x4000 vista=0x4004 longpress=0x4008 IMP=0x8138
+        uikit9_demo_b48_test.go:172: uikit9-longpress: began leído en callback con estado 1 tras 120>=100 pasos
+        uikit9_demo_b48_test.go:193: uikit9-longpress: changed(2) y ended despachados; vuelta a possible
+        uikit9_demo_b48_test.go:214: uikit9-longpress-pronto: 40<100 pasos suelta sin dispatch ni marca
+    --- PASS: TestDemoUIKit9B48 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.004s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit9.json
+    200 1437
+    $ sha256sum web/demos/uikit9.json
+    466a3be69a30016547fed2223d7c8fd2a84b773ac5ff1105897d6a6a912ffb71  web/demos/uikit9.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	2.396s
+    ok  	nucleo/loader	0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

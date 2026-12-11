@@ -354,3 +354,94 @@ func TestRotacionVsPinchB60(t *testing.T) {
 	}
 	t.Logf("rotacion-vs-pinch: pinch mayor se queda el par de dedos; el rotation no participa")
 }
+
+// TestRotacionDedo0B60 (condición 1 del crítico): con el par apoyado,
+// el moved del DEDO 0 despacha changed con la rotation correcta
+// leída dentro del IMP, y el ended del dedo 0 despacha ended una
+// vez liberando ambos dedos (el dedo 1 que queda no re-despacha).
+func TestRotacionDedo0B60(t *testing.T) {
+	m, esc := crearRotacionB60(t, true)
+	adjuntarRotacionB60(t, m, &esc)
+	enviarRotB60(t, m, 0, "began", 170, 170)
+	enviarRotB60(t, m, 1, "began", 270, 170)
+	rotCercaB60(t, leerRotacionB60(t, m, "dedo0: began par"), 0, "dedo0 began")
+
+	// Moved del dedo 0 de (170,170) a (170,270): vector dedo0→dedo1
+	// pasa de (100,0) a (100,-100): rotation = atan2(-100,100) = -π/4.
+	enviarRotB60(t, m, 0, "moved", 170, 270)
+	rotCercaB60(t, leerRotacionB60(t, m, "dedo0 moved"), float32(-math.Pi/4), "dedo0 moved")
+	if len(m.Mensajes) != 2 {
+		t.Fatalf("marcas tras moved dedo0=%q, esperado 2", m.Mensajes)
+	}
+
+	// Ended del dedo 0: ended una vez y libera ambos dedos.
+	enviarRotB60(t, m, 0, "ended", 170, 270)
+	drenarRotacionB60(t, m, "dedo0 ended")
+	if len(m.Mensajes) != 3 {
+		t.Fatalf("marcas tras ended dedo0=%q, esperado 3", m.Mensajes)
+	}
+	if got := estadoPanB42(t, m, esc.rot); got != gestoPosible {
+		t.Fatalf("estado tras ended dedo0=%d, esperado possible(0)", got)
+	}
+	if m.panRecogActivo {
+		t.Fatal("tras ended del dedo 0 el slot sigue activo")
+	}
+	// El dedo 1 que queda apoyado no re-despacha.
+	enviarRotB60(t, m, 1, "moved", 280, 170)
+	enviarRotB60(t, m, 1, "ended", 280, 170)
+	if len(m.Mensajes) != 3 || m.Registros.R[15] == impRotacionB60 {
+		t.Fatalf("el dedo restante re-despachó: mensajes=%q PC=0x%X", m.Mensajes, m.Registros.R[15])
+	}
+	t.Logf("rotacion-dedo0: moved dedo0 changed -π/4 leído en callback; ended dedo0 libera ambos")
+}
+
+// TestRotacionSignoNegativoB60 (condición 2 del crítico): giro
+// antihorario en la convención declarada (y hacia abajo ⇒ positivo
+// horario) da rotation negativa con el valor exacto del ángulo.
+func TestRotacionSignoNegativoB60(t *testing.T) {
+	m, esc := crearRotacionB60(t, true)
+	adjuntarRotacionB60(t, m, &esc)
+	enviarRotB60(t, m, 0, "began", 170, 170)
+	enviarRotB60(t, m, 1, "began", 270, 170)
+	rotCercaB60(t, leerRotacionB60(t, m, "signo began"), 0, "signo began")
+
+	// Dedo 1 arriba del dedo 0: vector (0,-100), ángulo -π/2.
+	enviarRotB60(t, m, 1, "moved", 170, 70)
+	rotCercaB60(t, leerRotacionB60(t, m, "signo -90"), float32(-math.Pi/2), "signo -90°")
+	// Dedo 1 a (-70,-70) del dedo 0: ángulo -3π/4.
+	enviarRotB60(t, m, 1, "moved", 100, 100)
+	rotCercaB60(t, leerRotacionB60(t, m, "signo -135"), float32(math.Atan2(-70, -70)), "signo -135°")
+	enviarRotB60(t, m, 1, "ended", 100, 100)
+	drenarRotacionB60(t, m, "signo ended")
+	if got := estadoPanB42(t, m, esc.rot); got != gestoPosible {
+		t.Fatalf("estado tras ended=%d, esperado possible(0)", got)
+	}
+	t.Logf("rotacion-signo: antihorario -π/2 y -3π/4 leídos negativos en callback (±1e-4)")
+}
+
+// TestRotacionWrapB60 (condición 3 del crítico): par inicial a
+// ≈170° y giro horario cruzando el eje ⇒ rotation ≈ +20°
+// normalizada a (−π,π], NO ≈ −340° sin normalizar.
+func TestRotacionWrapB60(t *testing.T) {
+	m, esc := crearRotacionB60(t, true)
+	adjuntarRotacionB60(t, m, &esc)
+	// Dedo 1 inicial en (72,187): vector (-98,+17) desde (170,170).
+	enviarRotB60(t, m, 0, "began", 170, 170)
+	enviarRotB60(t, m, 1, "began", 72, 187)
+	rotCercaB60(t, leerRotacionB60(t, m, "wrap began"), 0, "wrap began")
+	// Dedo 1 a (72,153): vector (-98,-17): el delta horario cruza
+	// el eje en ≈+20° (no ≈-340°).
+	enviarRotB60(t, m, 1, "moved", 72, 153)
+	got := leerRotacionB60(t, m, "wrap moved")
+	esperado := float32(math.Atan2(-17, -98) - math.Atan2(17, -98) + 2*math.Pi)
+	rotCercaB60(t, got, esperado, "wrap +20°")
+	if !(got > 0.3 && got < 0.4) {
+		t.Fatalf("wrap: rotation=%v, esperado ≈+0,34 rad (+20°) y no ≈-5,94 (-340°)", got)
+	}
+	enviarRotB60(t, m, 1, "ended", 72, 153)
+	drenarRotacionB60(t, m, "wrap ended")
+	if got2 := estadoPanB42(t, m, esc.rot); got2 != gestoPosible {
+		t.Fatalf("estado tras ended=%d, esperado possible(0)", got2)
+	}
+	t.Logf("rotacion-wrap: cruzando el eje lee %.4f rad (+20°) y no -340°", got)
+}

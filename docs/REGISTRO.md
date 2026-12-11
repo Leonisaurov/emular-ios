@@ -19332,3 +19332,11 @@
 - Comando: `git cherry-pick 8e5b6da 48fde8e`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit9-click-probe.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 77 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A43/B49-crítica en curso; el frente V queda libre tras V14 (las nueve demos B34–B48 están registradas y verificadas en destino).
+
+### 2026-12-11 06:40 — B49 integrada (swipe recognizer); B50 asignada
+- Objetivo: integrar B49 (UISwipeGestureRecognizer) tras su re-crítica APROBAR.
+- Hecho: cherry-pick `ae469e5`..`a452b83` → `main` (`ee41863`..`75f9673` en la línea integrada): swipe sobre la maquinaria B42/B45/B47 sin camino paralelo (mismo registro/slot/selección por objeto mayor), direcciones por máscara estilo UIKit con 0 = ninguna por defecto, umbral longitudinal ≥30 pt y transversal ≤15 pt (fronteras exactas fijadas), dispatch único recognized (=3) leído dentro del IMP real con rearme, ended-colapsado fijado (began→ended ≥30 sin moved reconoce una vez y queda recognized), cancelaciones por dirección no configurada/transversal/bajo umbral, exclusión mutua con tap/pan/long-press fijada en ambas órdenes, y guarda EsSwipe en setDirection:/direction: (rojo→verde). Gate `./maquina ./loader` verde en destino y WASM reconstruido (`UISwipeGestureRecognizer` ×7 en el binario). Creada B50 (décima escena demo con swipe) asignada a B.
+- Comando: `git cherry-pick ae469e5 cfb3feb 54035e1 fb72504 9f52d0a a452b83`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A43-crítica/B50 en curso; el frente V queda libre tras V14.

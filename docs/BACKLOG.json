@@ -1778,7 +1778,7 @@
       "prioridad": 4,
       "dependencias": ["B48-DEMO-LONGPRESS"],
       "criterios_aceptacion": ["swipe en dirección configurada despacha una vez con el estado leído en el callback; dirección no configurada o desplazamiento bajo umbral no despacha (fijado por tests en ambas direcciones)", "exclusión mutua con tap/pan/long-press de la misma vista por objeto mayor declarada y fijada; precedencia tras la alerta como B42/B45/B47", "sin regresión B1-B48 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "36ae067",
@@ -1797,6 +1797,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B48 integrada en main (demo uikit9 verificada por loader+Ejecutar, sha 466a3be6…ffb71 reverificado en destino, ruta 200 1437 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V13 probado ocho veces",
       "proxima_accion": "Entrada UIKit 9 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "B50-DEMO-SWIPE",
+      "objetivo": "Décima escena web ejecutable (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que adjunta un UISwipeGestureRecognizer (dirección configurada) a una vista con target/acción en `metodos`, verificado por la vía real de carga enviando un swipe desde el test Go y aseverando el dispatch con recognized leído en el callback, más un desplazamiento bajo umbral sin dispatch como control negativo",
+      "prioridad": 4,
+      "dependencias": ["B49-SWIPE"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera swipe reconocido una vez (estado leído dentro del IMP) y bajo-umbral sin dispatch, con volcados literales", "generador determinista sin regresión en escenas 1-9 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B49 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "36ae067",
+      "evidencia": "B49 integrada (swipe recognizer con umbral/fronteras/colapsado verificados en destino); el swipe no tiene escena web todavía (pan=7, tap=8, long-press=9)",
+      "proxima_accion": "Generar escena 10 (swipe adjunto) con test de secuencia por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

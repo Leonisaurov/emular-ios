@@ -18787,3 +18787,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A21/B14 en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 02:30 — B14 y A21 integradas (UISwitch; A/B equivalente sin ventaja afirmada)
+- Objetivo: integrar B14 (UISwitch) y A21 (A/B misma-ventana intérprete vs conexión IR) con sus condiciones.
+- Hecho: B14 cherry-pick `96a54ce`..`43e05f2` → `main` (`f6f3cc1`..`9b3e720`) con la precisión w≥h aplicada en el handoff al integrar; A21 cherry-pick `f124aed`..`fe63631` → `main` (`939ecfe`..`7d14d80`) con la guarda BLX/SVC segregada del cronómetro caliente (vía a del crítico: `tiempoGuardia` aparte, `tiempoCalientePuro` de ejecución). Gates verdes en destino (`./maquina ./loader`, `./recompilador ./cpu` con Node) y WASM reconstruido; el `cdp-web-check` de cierre sigue diferido hasta que termine la dosis larga50 en curso. Creadas A22 (ventana dinámica extendida), B15 (toque en el switch) y C14 ya existía en PENDIENTE.
+- Comando: `git cherry-pick 96a54ce 7d39beb 43e05f2`; `git cherry-pick f124aed 2fdcb08 c209e5f 061667c fe63631`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader ./recompilador ./cpu`; `make build-js`.
+- Salida: cherry-picks limpios; suites `ok` (web-check diferido por la dosis en curso).
+- Estado: HECHO. Siguiente vía: A22/B15 en curso; dosis larga50 del orquestador corriendo en segundo plano.

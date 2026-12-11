@@ -1032,7 +1032,9 @@
     `VistaPlana.SwitchOn`.
   - Pintado (`maquina/vistas2d.go`): el fondo del rect es el track
     (color derivado B5 `ColorVista2D`, no de UIKit) y el thumb un
-    cuadrado blanco (`ColorTexto2D`) del alto del rect, a la
+    cuadrado blanco (`ColorTexto2D`) del alto del rect (válido para
+    rects UISwitch w≥h; con h>w el thumb no es cuadrado —precisión del
+    crítico B14—), a la
     izquierda en off y pegado a la derecha en on, recortado al
     viewport como el resto. Correspondencia de colores declarada
     en el código del pintor.

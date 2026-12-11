@@ -19221,3 +19221,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A39/B42-fix/V11 en curso.
+
+### 2026-12-11 06:08 — V11 integrada (entrada WebGL2 C2 en la vista principal)
+- Objetivo: integrar V11 (enlace visible al prototipo WebGL2 desde el centro de desarrollo) tras crítica APROBAR.
+- Hecho: cherry-pick `a8126d3`+`4115ba1` → `main` (`12938cd`..`dcd97e9`): como `scripts/servir.py` solo sirve `web/` (la ruta vieja del arnés daba 404), se sirve la página C2 copiada byte a byte (`diff` vacío contra el arnés, sin tocarlo) con su `c2escena.wasm` compilado desde `cmd/c2escena` sin modificar (sonda: título, «resultados C2 listos», `disponible=true`, `errores=[]`); sección PROTOTIPO WEBGL2 al final del panel DESARROLLO con texto honesto (opt-in, vista principal en software por defecto, sin ventaja ni costes afirmados, modo IPA no servido aquí) y fila WebGL2 en la tabla. Gate en destino: `cdp-check` del 8766 `"ok": true` y rutas `/c2-webgl.html` (200 1866) y `/c2escena.wasm` (200 7403722) servidas. La corrida de costes C12 sigue pendiente en el backlog (no ejecutada aquí).
+- Comando: `git cherry-pick a8126d3 4115ba1`; `node scripts/cdp-check.mjs`; `curl http://127.0.0.1:8766/c2-webgl.html` y `/c2escena.wasm`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; ambas rutas 200 con los tamaños citados.
+- Estado: HECHO. Siguiente vía: A39/B42-fix en curso; el frente V queda libre (siguiente visibilidad candidata: tap con acción en la demo 1 —requiere eslabón B— o lo que asigne el orquestador).

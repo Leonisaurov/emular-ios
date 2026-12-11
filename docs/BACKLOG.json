@@ -1596,7 +1596,7 @@
       "prioridad": 4,
       "dependencias": ["V10-REGISTRO-UIKIT6"],
       "criterios_aceptacion": ["enlace visible en la vista principal a la página C2 real servida (HTTP 200 citado desde el worktree) con su texto de estado sin afirmar ventaja de WebGL2 sobre el backend software", "la página abre en el navegador (sonda CDP propia en tu puerto: título/escena sin errores de consola citados) sin romper la vista principal (cdp-check propio en tu puerto en verde)", "sin tocar el arnés C (cmd/c2escena, scripts/c2-webgl.html) salvo lo mínimo de servirlo si hace falta, declarado"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/index.html", "web/arranque.js", "web/styles.css", "docs/agents/V.md"],
       "commit_base": "b8c4722",

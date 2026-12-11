@@ -1138,3 +1138,39 @@
   ok  	nucleo/maquina	0.129s
   ok  	nucleo/loader	0.003s
   ```
+
+- Entrega B16 (2026-12-10, misma rama, sin push; commits `2eb91e2`
+  hit-test, `ea4c869` tests — este handoff va en el siguiente):
+  cierra la limitación declarada en B15-condiciones.
+
+  - Helper compartido `transformadaScrollHit` en `maquina/dyld.go`:
+    desplazamiento acumulado y viewports ya desplazados de los
+    UIScrollView ancestros de una vista (espejo de `transformadaDe`
+    del pintor). Lo usan `despacharSwitchUIKit` (sustituye su paseo
+    inline, misma semántica) y `despacharBotonUIKit`: el botón se
+    comprueba contra su rect EFECTIVO y el punto debe caer en la
+    intersección de todos los viewports, además de
+    `botonAlcanzable`. Sin `VistaUI` para el botón no hay cadena
+    conocida: (0,0,nil), comportamiento previo intacto.
+  - Tests (`maquina/boton_scroll_b16_test.go`): botón en scroll con
+    offset —toque en su posición efectiva pintada SÍ despacha su
+    acción (y el pintado confirma la misma geometría), toque en la
+    posición sin desplazar NO (llega a la vista), y toque efectivo
+    fuera del viewport NO despacha (control dentro del viewport sí).
+    Sin scroll, la suite B2/B6/B7 es el control sin regresión.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestBotonEnScroll|TestBotonFueraDeViewport' -v ./maquina/
+    === RUN   TestBotonEnScrollDespachaEnPosicionEfectivaB16
+        boton_scroll_b16_test.go:55: boton-scroll: efectivo-despacha PC=0x7000 pintado(31,61)=#16A1B4FF
+    --- PASS: TestBotonEnScrollDespachaEnPosicionEfectivaB16 (0.00s)
+    === RUN   TestBotonFueraDeViewportScrollNoDespachaB16
+        boton_scroll_b16_test.go:81: boton-viewport: dentro PC=0x7000 fuera PC=0x7100
+    --- PASS: TestBotonFueraDeViewportScrollNoDespachaB16 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.004s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.143s
+    ok  	nucleo/loader	0.003s
+    ```

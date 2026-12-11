@@ -1,6 +1,7 @@
 package maquina
 
 import (
+	"strings"
 	"testing"
 
 	"nucleo/loader"
@@ -145,6 +146,17 @@ func TestModalDispatchB23(t *testing.T) {
 	if len(m2.HLE.ModalPila) != 1 || len(m2.completionsPend) != 0 {
 		t.Fatalf("present sin completion: pila=%+v pendientes=%d", m2.HLE.ModalPila, len(m2.completionsPend))
 	}
+	// completion=nil deja Diag visible (B23-condiciones, condición 2).
+	diagNil := false
+	for _, e := range m2.Diag.Eventos() {
+		if e.Categoria == "hle" && strings.Contains(e.Mensaje, "completion ausente") {
+			diagNil = true
+		}
+	}
+	if !diagNil {
+		t.Fatal("present con completion nil sin evento Diag «completion ausente»")
+	}
+	t.Logf("modal-diag-nil: evento completion ausente presente")
 	m3, esc3 := crearModalB23(t)
 	bloqueVacio := bloqueCompletionB23(t, m3, 0x9600, 0)
 	presentarB23(t, m3, esc3.presentador, esc3.modal1, bloqueVacio)
@@ -276,6 +288,27 @@ func TestModalPantallaCompletaB23(t *testing.T) {
 	if got := s.Pixel(250, 230); got != colorModal {
 		t.Fatalf("pantalla completa: (250,230) = %v, esperado fondo modal", got)
 	}
+	// Barrido completo (B23-condiciones, condición 3): ningún píxel de
+	// la superficie lleva color de la base (ventana o sus botones).
+	coloresBase := []struct {
+		nombre string
+		color  [4]uint8
+	}{
+		{"ventana", ColorVista2D("UIWindow", 0x8000)},
+		{"btnBase", ColorVista2D("UIButton", esc.btnBase)},
+		{"btnBase2", ColorVista2D("UIButton", esc.btnBase2)},
+	}
+	for y := 0; y < 480; y++ {
+		for x := 0; x < 320; x++ {
+			p := s.Pixel(x, y)
+			for _, cb := range coloresBase {
+				if p == cb.color {
+					t.Fatalf("pantalla completa: píxel de la base (%s=%s) visible en (%d,%d)", cb.nombre, hex102(p), x, y)
+				}
+			}
+		}
+	}
+	t.Logf("modal-full-barrido: sin píxeles de la base en 320x480")
 }
 
 // TestModalDoblePresentacionB23: segunda modal apilada SIN dismiss
@@ -358,4 +391,60 @@ func TestModalHitTestB23(t *testing.T) {
 	if pc := toqueConModal(t, true, true, 110, 110); pc != 0x7000 {
 		t.Fatalf("tras dismiss: PC=0x%X, esperado acción base 0x7000", pc)
 	}
+}
+
+// TestModalLegacySinVistaB23 (B23-condiciones, condición 1): un botón
+// SOLO BotonUI (sin VistaUI, patrón legacy del menú previo a VistaUI)
+// bajo una modal que cubre el punto NO despacha; tras dismiss, sí.
+// Sin modal despacha (fail-open de B4 conservado fuera de modal).
+func TestModalLegacySinVistaB23(t *testing.T) {
+	const legacyObj = 0x5009
+	escenario := func(t *testing.T, completa, conModal, cerrar bool) (*Maquina, escenarioModalB23) {
+		t.Helper()
+		m, esc := crearModalB23(t)
+		m.HLE.Instancias[0x6003] = "DelegadoLegacy"
+		m.HLE.Metodos["DelegadoLegacy"] = map[string]uint32{"accionLegacy:": 0x7020}
+		// SOLO BotonUI: deliberadamente SIN entrada en HLE.Vistas.
+		m.HLE.Botones[legacyObj] = &BotonUI{X: 110, Y: 110, Ancho: 80, Alto: 44,
+			Target: 0x6003, Accion: "accionLegacy:", TituloTexto: "Legacy"}
+		if _, tiene := m.HLE.Vistas[legacyObj]; tiene {
+			t.Fatal("el botón legacy no debe tener VistaUI en este test")
+		}
+		if completa {
+			m.HLE.Vistas[esc.modal1].Rect = [4]float32{0, 0, 320, 480}
+		}
+		if conModal {
+			presentarB23(t, m, esc.presentador, esc.modal1, 0)
+		}
+		if cerrar {
+			cerrarB23(t, m, esc.presentador, 0)
+		}
+		return m, esc
+	}
+	toqueLegacy := func(t *testing.T, completa, conModal, cerrar bool) uint32 {
+		t.Helper()
+		m, _ := escenario(t, completa, conModal, cerrar)
+		tocarB15(t, m, 120, 120)
+		return m.Registros.R[15]
+	}
+
+	// Sin modal: el legacy despacha su IMP propio (0x7020).
+	if pc := toqueLegacy(t, false, false, false); pc != 0x7020 {
+		t.Fatalf("legacy sin modal: PC=0x%X, esperado 0x7020", pc)
+	}
+	// Bajo modal a pantalla completa que cubre el punto: bloqueado, el
+	// toque llega a la vista. Antes del arreglo despachaba (true en el
+	// retorno anticipado sin VistaUI).
+	if pc := toqueLegacy(t, true, true, false); pc != 0x7100 {
+		t.Fatalf("legacy bajo modal completa: PC=0x%X, esperado la vista 0x7100 (bloqueado)", pc)
+	}
+	// Bajo modal parcial que también cubre el punto: bloqueado igual.
+	if pc := toqueLegacy(t, false, true, false); pc != 0x7100 {
+		t.Fatalf("legacy bajo modal parcial: PC=0x%X, esperado la vista 0x7100 (bloqueado)", pc)
+	}
+	// Tras dismiss de la completa: vuelve a despachar.
+	if pc := toqueLegacy(t, true, true, true); pc != 0x7020 {
+		t.Fatalf("legacy tras dismiss: PC=0x%X, esperado 0x7020", pc)
+	}
+	t.Logf("modal-legacy: bloqueado=0x7100 restaurado=0x7020")
 }

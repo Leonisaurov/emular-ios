@@ -1578,6 +1578,19 @@
       "proxima_accion": "PanGestureRecognizer mínimo: estados y translation por evento con target/action"
     },
     {
+      "id": "V10-REGISTRO-UIKIT6",
+      "objetivo": "Registrar en el manifiesto la sexta demo UIKit de B41 (web/demos/uikit6.json, bundle demo.nucleo.uikit6, tab bar con badge) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B41-DEMO-UIKIT6", "V9-REGISTRO-UIKIT5"],
+      "criterios_aceptacion": ["entrada uikit6 («UIKit 6») con estado verificada solo a la evidencia Go (items Inicio/Medio/Fin, badge «5» en Medio, selección en Fin de TestDemoUIKit6B41) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "home 20/dock 4/total 26 con conteos citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "8d16f73",
+      "evidencia": "B41 integrada en main (demo uikit6 verificada por loader+Ejecutar, sha 91e1b588…d4ba reverificado en destino, ruta 200 1887 en el 8766) sin entrada en el manifiesto; patrón V3/V6/V7/V8/V9 probado cinco veces",
+      "proxima_accion": "Entrada UIKit 6 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
       "id": "E1-REGRESION-SEGURIDAD",
       "objetivo": "Suite de regresión y robustez independiente: fuzzing acotado de loader/Mach-O/ZIP, límites de memoria y rutas, fugas en sesiones largas (sin calificar crecimiento como fuga sin demostrarlo)",
       "prioridad": 5,

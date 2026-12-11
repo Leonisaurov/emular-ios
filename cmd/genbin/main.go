@@ -278,4 +278,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B57: decimocuarta escena web (search bar) uikit14.json.
+	if err := escribirUIKit14Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

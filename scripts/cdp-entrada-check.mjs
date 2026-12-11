@@ -109,9 +109,21 @@ await new Promise((resolvePromise, reject) => {
   ws.addEventListener('open', resolvePromise, { once: true });
   ws.addEventListener('error', reject, { once: true });
 });
+// Timeout por llamada (desde el cuelgue de larga50c, 2026-12-11): si el
+// 9222 compartido pierde una respuesta (recarga externa que invalida la
+// sesión), la promesa se rechaza declarada en vez de colgar para siempre.
+const TIMEOUT_CDP_MS = 60000;
 const send = (method, params = {}) => new Promise((resolvePromise, reject) => {
   const id = ++seq;
-  pending.set(id, (m) => (m.error ? reject(new Error(JSON.stringify(m.error))) : resolvePromise(m.result)));
+  const timer = setTimeout(() => {
+    pending.delete(id);
+    reject(new Error(`CDP sin respuesta a ${method} en ${TIMEOUT_CDP_MS} ms (id=${id})`));
+  }, TIMEOUT_CDP_MS);
+  pending.set(id, (m) => {
+    clearTimeout(timer);
+    if (m.error) reject(new Error(JSON.stringify(m.error)));
+    else resolvePromise(m.result);
+  });
   ws.send(JSON.stringify({ id, method, params }));
 });
 const evaluar = async (expression) => {

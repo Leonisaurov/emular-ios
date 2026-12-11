@@ -34,9 +34,20 @@ await new Promise((resolve, reject) => {
   ws.addEventListener('error', reject, { once: true });
 });
 
+// Timeout por llamada (mismo arreglo que cdp-entrada-check.mjs tras el
+// cuelgue de larga50c): una respuesta CDP perdida se declara, no cuelga.
+const TIMEOUT_CDP_MS = 60000;
 const send = (method, params = {}) => new Promise((resolve, reject) => {
   const id = ++seq;
-  pending.set(id, (m) => (m.error ? reject(new Error(JSON.stringify(m.error))) : resolve(m.result)));
+  const timer = setTimeout(() => {
+    pending.delete(id);
+    reject(new Error(`CDP sin respuesta a ${method} en ${TIMEOUT_CDP_MS} ms (id=${id})`));
+  }, TIMEOUT_CDP_MS);
+  pending.set(id, (m) => {
+    clearTimeout(timer);
+    if (m.error) reject(new Error(JSON.stringify(m.error)));
+    else resolve(m.result);
+  });
   ws.send(JSON.stringify({ id, method, params }));
 });
 

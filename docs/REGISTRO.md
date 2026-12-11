@@ -18976,3 +18976,10 @@
 - Comando: `ps -o pid,etime,time,stat,cmd -p 3429498`; comparación de `/proc/840524/stat` (jiffies 14+15) con `sleep 8`; `kill 3429498`.
 - Salida: `3429498 02:07:00 00:00:01 Sl`; `delta=2` jiffies en 8 s; job `sh_262ca8324001HnF9qV4RkNZTM4` → `(no output)`, `Exit code: 143`.
 - Estado: BLOQUEADO (instrumento, no la app: la dosis no puede declarar interferencia si cuelga). Siguiente vía: añadir timeout por llamada a `send()` en el script (rechazo declarado con método y ms) y re-correr `larga50` solo en ventana serializada sin otro usuario del CDP 8766/9222; hasta entonces la evidencia larga vigente sigue siendo la captura limpia de D14 (`~/Develop/.tmp/d14-larga.png`).
+
+### 2026-12-11 04:00 — Timeout CDP en ambos scripts; cdp-check de cierre en verde
+- Objetivo: que una respuesta CDP perdida se declare (no cuelgue) y ejecutar el `cdp-web-check` de cierre diferido desde B25/B26/B28.
+- Hecho: `send()` de `scripts/cdp-entrada-check.mjs` y `scripts/cdp-check.mjs` rechaza ahora a los 60000 ms con `CDP sin respuesta a <método> en 60000 ms (id=<n>)`, borrando el pendiente para ignorar una respuesta tardía. `node --check` limpio en ambos. Ventana serializada (ningún frente usa el CDP 9222; A31/B29 tienen prohibido tocarlo): `node scripts/cdp-check.mjs` sobre el `main` actual → `"solape": false`, `"medidasValidas": true`, `"errores": []`, `"ok": true`, `EXIT=0`, captura `~/Develop/.tmp/ui-tools/cdp-check.png`. El arreglo no altera el camino normal.
+- Comando: `node --check scripts/cdp-entrada-check.mjs`; `node --check scripts/cdp-check.mjs`; `node scripts/cdp-check.mjs`.
+- Salida: `entrada=0`, `check=0`; JSON con `"ok": true` y `EXIT=0`.
+- Estado: HECHO. Siguiente vía: re-corrida `larga50` (d) lanzada en segundo plano en esta misma ventana serializada; A31/B29 en curso en sus worktrees.

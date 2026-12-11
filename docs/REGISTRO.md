@@ -19271,3 +19271,10 @@
   `curl -s http://127.0.0.1:8766/demos/uikit7.json`.
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; sha coincidente; `200 1447`.
 - Estado: HECHO. Siguiente vía: A41/B45/V12 en curso.
+
+### 2026-12-11 06:28 — V12 integrada (registro de uikit7); gate con click «UIKit 7» en destino
+- Objetivo: integrar V12 (séptima demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `e8a95af`+`1f67e9e` → `main` (`9d58e99`..`9f73fa2`): entrada «UIKit 7» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), home 21/dock 4/total 27, estado verificada a la evidencia Go de B44 (recognizer adjunto con began/changed/ended y translations leídas en el callback, ended suelto sin dispatch). Gate en destino: `cdp-check` del 8766 `"ok": true` y sonda propia del orquestador: click `.app[data-app="UIKit 7"]` → `sel="UIKit 7"`, `bundle=demo.nucleo.uikit7`, `pasos=77`, `pixeles=153600`, evento real `addGestureRecognizer: 0x4008 adjunto a 0x4004`.
+- Comando: `git cherry-pick e8a95af 1f67e9e`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit7-click-probe.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 77 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A41/B45 en curso; el frente V queda libre (las siete demos B34–B44 están registradas y verificadas en destino).

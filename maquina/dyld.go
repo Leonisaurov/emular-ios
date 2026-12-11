@@ -844,14 +844,14 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = 0
 			}
 		case "insertText:":
-			// Edición mínima de UITextView (B29): inserta al FINAL
+			// Edición mínima de UITextView/UITextField (B29/B31): inserta al FINAL
 			// del texto visible. Sin selección ni cursor modelados
 			// (declarado): el punto de inserción es siempre el final.
 			// Sin teclado fingido: sólo este selector del modelo.
 			// Fuera de UITextView se ignora con Diag visible.
 			vista := m.HLE.obtenerVista(receptor, clase)
-			if vista.Clase != "UITextView" {
-				m.Diag.Evento("hle", fmt.Sprintf("insertText: sobre %s 0x%X ignorado (sólo UITextView en este modelo)", vista.Clase, receptor))
+			if vista.Clase != "UITextView" && vista.Clase != "UITextField" {
+				m.Diag.Evento("hle", fmt.Sprintf("insertText: sobre %s 0x%X ignorado (sólo UITextView/UITextField en este modelo)", vista.Clase, receptor))
 			} else if inserto := m.textoDeArgHLE(m.Registros.R[2]); inserto != "" {
 				vista.Texto += inserto
 				vista.TextoPtr = m.sintetizarNSString(vista.Texto)
@@ -862,8 +862,8 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// B29: borra la última RUNA si hay texto (como UIKit);
 			// sin texto no hace nada. Mismo alcance que insertText:.
 			vista := m.HLE.obtenerVista(receptor, clase)
-			if vista.Clase != "UITextView" {
-				m.Diag.Evento("hle", fmt.Sprintf("deleteBackward: sobre %s 0x%X ignorado (sólo UITextView en este modelo)", vista.Clase, receptor))
+			if vista.Clase != "UITextView" && vista.Clase != "UITextField" {
+				m.Diag.Evento("hle", fmt.Sprintf("deleteBackward: sobre %s 0x%X ignorado (sólo UITextView/UITextField en este modelo)", vista.Clase, receptor))
 			} else if runas := []rune(vista.Texto); len(runas) > 0 {
 				vista.Texto = string(runas[:len(runas)-1])
 				vista.TextoPtr = m.sintetizarNSString(vista.Texto)
@@ -891,7 +891,10 @@ func (m *Maquina) Llamar(simbolo string) error {
 			vista := m.HLE.obtenerVista(receptor, clase)
 			vista.Secure = m.Registros.R[2] != 0
 			m.Registros.R[0] = receptor
-		case "isSecureTextEntry":
+		case "isSecureTextEntry", "secureTextEntry":
+			// B31: `secureTextEntry` es el getter de la API real; se
+			// admite junto al `isSecureTextEntry` modelado en B12
+			// (mismo valor, bool 0/1 en r0).
 			if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Secure {
 				m.Registros.R[0] = 1
 			} else {

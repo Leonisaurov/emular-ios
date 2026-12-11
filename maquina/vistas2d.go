@@ -432,14 +432,26 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			return
 		}
 		if v.Clase == "UITextField" {
-			// Campo de texto (B12): una línea siempre. Con texto real
-			// seguro se pintan puntos; vacío se pinta el placeholder
-			// tal cual (también en seguro). Cursor sólo tras texto
-			// real (nunca con placeholder): ver pintarCursor2D.
+			// Campo de texto (B12/B31): una línea siempre — el
+			// almacenamiento conserva el texto completo, pero el
+			// pintado muestra sólo la primera línea (lo que haya tras
+			// el primer \n se recorta, declarado). Con texto real
+			// seguro se pintan puntos por runa de esa primera línea;
+			// vacío se pinta el placeholder tal cual (también en
+			// seguro). Cursor sólo tras texto real (nunca con
+			// placeholder): ver pintarCursor2D.
 			visible := v.Texto
 			conCursor := visible != ""
 			if v.Secure && visible != "" {
-				visible = strings.Repeat("•", len([]rune(visible)))
+				// Una línea (B31): la máscara cuenta sólo las runas
+				// de la PRIMERA línea (el texto tras el primer \n no
+				// se pinta ni se enmascara; el modelo lo conserva).
+				primera := visible
+				if i := strings.Index(visible, "\n"); i >= 0 {
+					primera = visible[:i]
+				}
+				visible = strings.Repeat("•", len([]rune(primera)))
+				conCursor = primera != ""
 			} else if visible == "" {
 				visible = v.Placeholder
 				conCursor = false

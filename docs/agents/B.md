@@ -4154,6 +4154,68 @@
     ok  	nucleo/loader	0.020s
     ```
 
+- Entrega B58 (2026-12-11, misma rama, sin push; commits `f739733`
+  modelo, `c9d4594` tests —este handoff va en el siguiente).
+  `UIPinchGestureRecognizer` mínimo reutilizando la maquinaria
+  B42/B45/B47/B49 sin camino paralelo para los recognizers de un
+  toque: mismo registro (`PanRecogUI.EsPinch`/`Escala`), misma
+  adjunción (segunda ignorada), mismo slot único de tracking y
+  selección por objeto mayor; el tipo lo fija la clase del receptor
+  en `alloc`/`initWithTarget:`/`addTarget:` (scale nace en 1).
+  Alcance del segundo toque ACOTADO y declarado: el dispatcher
+  compartido sigue siendo de un solo puntero (pan/tap/long-press/
+  swipe/scroll y controles intactos, firmas sin cambiar); la única
+  extensión es `EnviarToquePinch(indice, fase, x, y)` —API interna
+  de tests, índice 0/1, fases began/moved/ended— SOLO para la ruta
+  pinch: el dedo 0 entra por la captura normal de
+  `enviarToqueSelector` (promoción V5, robo de slot y captura
+  silenciosa incluidos) y el dedo 1 (y los moved/ended de ambos
+  mientras el pinch rastrea) por el handler `toquePinch`. Fuera de
+  un pinch en tracking, los eventos de esta API se ignoran (sin
+  caer al dispatcher de un toque), salvo el began del dedo 0, que
+  delega en el camino normal intacto.
+  Semántica: el primer dedo solo no despacha nada (captura en
+  `possible`); el segundo dedo dentro de la vista adjunta fija la
+  distancia inicial y despacha `began` una vez (scale=1); cada
+  moved de cualquier dedo despacha `changed` con el scale vigente
+  (distancia actual/inicial, legible vía getter `scale` —fusión en
+  el caso `scale` existente de UIScreen— durante el callback); el
+  ended de cualquier dedo despacha `ended` una vez y vuelve a
+  `possible` liberando ambos dedos (el que queda apoyado no
+  re-despacha hasta un nuevo par completo). Segundo dedo fuera de
+  la vista o sin primer dedo: ignorado. Distancia inicial cero al
+  apoyar el segundo dedo: cancelado sin dispatch (declarado y
+  fijado). Sin IMP rastrea sin crash. Exclusión por objeto mayor
+  con pan fijada en ambas órdenes (pinch mayor: par de dedos del
+  pinch sin pan; pan mayor: gesto de un dedo del pan por la API
+  normal sin pinch); misma construcción para tap/long-press/swipe
+  por el slot compartido; precedencia tras la alerta conservada.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPinch' -v ./maquina/
+    === RUN   TestPinchSecuenciaB58
+        pinch_b58_test.go:200: pinch-secuencia: began scale=1, changed 1,5 y 1,6 en callback, ended libera ambos dedos
+    --- PASS: TestPinchSecuenciaB58 (0.00s)
+    === RUN   TestPinchUnSoloDedoB58
+        pinch_b58_test.go:245: pinch-undedo: un dedo, dedo fuera y distancia cero-cancelada sin dispatch
+    --- PASS: TestPinchUnSoloDedoB58 (0.00s)
+    === RUN   TestPinchEndedSueltoYSinImpB58
+        pinch_b58_test.go:278: pinch-suelto-sinimp: ended suelto no despacha; sin IMP rastrea sin crash
+    --- PASS: TestPinchEndedSueltoYSinImpB58 (0.08s)
+    === RUN   TestPinchVsPanPinchMayorB58
+        pinch_b58_test.go:350: pinch-vs-pan: pinch mayor reconoce el par de dedos; el pan no participa
+    --- PASS: TestPinchVsPanPinchMayorB58 (0.02s)
+    === RUN   TestPinchVsPanPanMayorB58
+        pinch_b58_test.go:381: pinch-vs-pan: pan mayor se queda el gesto de un dedo; el pinch no participa
+    --- PASS: TestPinchVsPanPanMayorB58 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.098s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	6.011s
+    ok  	nucleo/loader	0.007s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

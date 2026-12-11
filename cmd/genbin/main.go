@@ -206,4 +206,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B37: segunda escena web (picker + alerta) en web/demos/uikit2.json.
+	if err := escribirUIKit2Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

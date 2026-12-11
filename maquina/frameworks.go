@@ -331,6 +331,16 @@ func columnasColeccion(ancho float32) int {
 	return int(ancho / anchoCeldaColeccion)
 }
 
+// filasSeccionColeccion es el nº de filas de rejilla que ocupa una
+// sección de n celdas (B26): la siguiente sección empieza en la fila
+// siguiente a esas, aunque la última fila quede a medias.
+func filasSeccionColeccion(n, cols int) int {
+	if cols <= 0 || n <= 0 {
+		return 0
+	}
+	return (n + cols - 1) / cols
+}
+
 // SeccionTabla es una sección de la tabla mínima (B22): título de
 // cabecera ya resuelto ("" si no se declaró) y filas ya resueltas.
 type SeccionTabla struct {
@@ -438,6 +448,14 @@ type VistaUI struct {
 	ColeccionTitulos   []string `json:"coleccion_titulos,omitempty"`
 	ColeccionSelItem   int      `json:"coleccion_sel_item"`
 	ColeccionDelegado  uint32   `json:"-"`
+	// Multi-sección (B26): ColeccionMulti activa las secciones
+	// declaradas con setCellSections: (una lista de títulos por
+	// sección, sin cabeceras); sin multi, manda ColeccionTitulos
+	// (sección única, como B25). Cada sección empieza en una fila
+	// nueva de la rejilla; una sección vacía no ocupa filas.
+	ColeccionSecciones [][]string `json:"coleccion_secciones,omitempty"`
+	ColeccionMulti     bool       `json:"coleccion_multi,omitempty"`
+	ColeccionSelSec    int        `json:"coleccion_sel_sec"`
 	// UITabBar (B20): objetos item en orden, seleccionado y delegate.
 	TabItems        []uint32 `json:"tab_items,omitempty"`
 	TabSeleccionado uint32   `json:"-"`
@@ -484,7 +502,7 @@ func (e *EstadoHLE) obtenerVista(objeto uint32, clase string) *VistaUI {
 		}
 		return v
 	}
-	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1}
+	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1}
 	e.Vistas[objeto] = v
 	return v
 }

@@ -197,13 +197,29 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 			}
 			if v.Clase == "UICollectionView" {
 				if cols := columnasColeccion(v.Rect[2]); cols > 0 {
-					for i, titulo := range v.ColeccionTitulos {
-						col, fila := i%cols, i/cols
-						vp.Filas = append(vp.Filas, FilaPlana{
-							Rect:         [4]float32{v.Rect[0] + float32(col*anchoCeldaColeccion), v.Rect[1] + float32(fila*altoCeldaColeccion), anchoCeldaColeccion, altoCeldaColeccion},
-							Titulo:       titulo,
-							Seleccionada: i == v.ColeccionSelItem,
-						})
+					if v.ColeccionMulti {
+						filaBase := 0
+						for si, sec := range v.ColeccionSecciones {
+							for i, titulo := range sec {
+								col, fila := i%cols, i/cols
+								vp.Filas = append(vp.Filas, FilaPlana{
+									Rect:         [4]float32{v.Rect[0] + float32(col*anchoCeldaColeccion), v.Rect[1] + float32((filaBase+fila)*altoCeldaColeccion), anchoCeldaColeccion, altoCeldaColeccion},
+									Titulo:       titulo,
+									Seleccionada: si == v.ColeccionSelSec && i == v.ColeccionSelItem,
+									Seccion:      si,
+								})
+							}
+							filaBase += filasSeccionColeccion(len(sec), cols)
+						}
+					} else {
+						for i, titulo := range v.ColeccionTitulos {
+							col, fila := i%cols, i/cols
+							vp.Filas = append(vp.Filas, FilaPlana{
+								Rect:         [4]float32{v.Rect[0] + float32(col*anchoCeldaColeccion), v.Rect[1] + float32(fila*altoCeldaColeccion), anchoCeldaColeccion, altoCeldaColeccion},
+								Titulo:       titulo,
+								Seleccionada: i == v.ColeccionSelItem,
+							})
+						}
 					}
 				}
 			}

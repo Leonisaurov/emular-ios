@@ -1241,13 +1241,59 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else if m.Registros.R[2] != 0 {
 				m.Diag.Evento("hle", fmt.Sprintf("UICollectionView setCellTitles: NSArray desconocido 0x%X", m.Registros.R[2]))
 			}
+			// B26: vuelve a sección única (sin secciones declaradas).
+			vista.ColeccionMulti = false
+			vista.ColeccionSecciones = [][]string{vista.ColeccionTitulos}
 			if vista.ColeccionSelItem >= len(vista.ColeccionTitulos) {
 				vista.ColeccionSelItem = -1
+				vista.ColeccionSelSec = -1
+			} else if vista.ColeccionSelItem >= 0 {
+				vista.ColeccionSelSec = 0
+			}
+			m.Registros.R[0] = receptor
+		case "setCellSections:":
+			// UICollectionView multi-sección SIMPLIFICADO (B26,
+			// declarado): setter propio que toma un NSArray de
+			// NSArray de NSString (uno por sección, en orden). No es
+			// API de UIKit ni finge un dataSource: las celdas quedan
+			// ya resueltas. Sin cabeceras de sección en este modelo.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.ColeccionMulti = true
+			vista.ColeccionSecciones = nil
+			if lista, ok := m.HLE.Arrays[m.Registros.R[2]]; ok {
+				for _, arrObj := range lista {
+					var sec []string
+					if internas, ok2 := m.HLE.Arrays[arrObj]; ok2 {
+						for _, obj := range internas {
+							sec = append(sec, m.claveDeObjeto(obj))
+						}
+					} else {
+						m.Diag.Evento("hle", fmt.Sprintf("UICollectionView setCellSections: elemento 0x%X no es NSArray modelado", arrObj))
+					}
+					vista.ColeccionSecciones = append(vista.ColeccionSecciones, sec)
+				}
+			} else if m.Registros.R[2] != 0 {
+				m.Diag.Evento("hle", fmt.Sprintf("UICollectionView setCellSections: NSArray desconocido 0x%X", m.Registros.R[2]))
+			}
+			if len(vista.ColeccionSecciones) > 0 {
+				vista.ColeccionTitulos = vista.ColeccionSecciones[0]
+			} else {
+				vista.ColeccionTitulos = nil
+			}
+			valida := vista.ColeccionSelSec >= 0 && vista.ColeccionSelSec < len(vista.ColeccionSecciones) &&
+				vista.ColeccionSelItem >= 0 && vista.ColeccionSelItem < len(vista.ColeccionSecciones[vista.ColeccionSelSec])
+			if !valida {
+				vista.ColeccionSelItem = -1
+				vista.ColeccionSelSec = -1
 			}
 			m.Registros.R[0] = receptor
 		case "indexPathForSelectedItem":
 			if vista, ok := m.HLE.Vistas[receptor]; ok && vista.ColeccionSelItem >= 0 {
-				m.Registros.R[0] = m.HLE.obtenerIndexPath(0, vista.ColeccionSelItem)
+				sec := vista.ColeccionSelSec
+				if sec < 0 {
+					sec = 0
+				}
+				m.Registros.R[0] = m.HLE.obtenerIndexPath(sec, vista.ColeccionSelItem)
 			} else {
 				m.Registros.R[0] = 0
 			}
@@ -3732,24 +3778,27 @@ func (m *Maquina) despacharTablaUIKit(x, y float32, desde string) bool {
 	return false
 }
 
-// despacharColeccionUIKit (B25): un toque terminado dentro de una
-// celda visible la selecciona en exclusiva (sección 0, item en orden
-// fila a fila) y consume el evento. Tras botones/tab bar/tabla y
-// antes que el switch (orden declarado Boton>TabBar>Tabla>Coleccion>Switch).
+// despacharColeccionUIKit (B25/B26): un toque terminado dentro de una
+// celda visible la selecciona en exclusiva (su sección e item) y
+// consume el evento. Tras botones/tab bar/tabla y antes que el switch
+// (orden declarado Boton>TabBar>Tabla>Coleccion>Switch).
 // Rejilla derivada: columnas = ancho/80 (entero), celdas 80×80 sin
-// huecos; fuera de celdas —franja derecha sin columna completa o por
-// debajo de la última fila— no selecciona. Rect efectivo y viewports
-// vía transformadaScrollHit (scroll propio NO modelado: lo aporta un
-// UIScrollView ancestro); oculto/ventana/modal/nav vía botonAlcanzable.
-// Con delegate y IMP se despacha collectionView:didSelectItemAtIndexPath:
-// con el NSIndexPath modelado (0, item); sin delegate la selección vale igual.
+// huecos ENTRE celdas; cada sección empieza en una fila nueva (B26)
+// y la zona tras la última celda de una sección (relleno de su última
+// fila), la franja derecha sin columna completa y lo que haya por
+// debajo de la última sección no seleccionan. Rect efectivo y
+// viewports vía transformadaScrollHit (scroll propio NO modelado: lo
+// aporta un UIScrollView ancestro); oculto/ventana/modal/nav vía
+// botonAlcanzable. Con delegate y IMP se despacha
+// collectionView:didSelectItemAtIndexPath: con el NSIndexPath modelado
+// (sección, item); sin delegate la selección vale igual.
 func (m *Maquina) despacharColeccionUIKit(x, y float32, desde string) bool {
 	if !m.HLE.UIActiva {
 		return false
 	}
 	objetos := make([]uint32, 0)
 	for obj, v := range m.HLE.Vistas {
-		if v.Clase == "UICollectionView" && len(v.ColeccionTitulos) > 0 {
+		if v.Clase == "UICollectionView" && (len(v.ColeccionTitulos) > 0 || len(v.ColeccionSecciones) > 0) {
 			objetos = append(objetos, obj)
 		}
 	}
@@ -3777,30 +3826,49 @@ func (m *Maquina) despacharColeccionUIKit(x, y float32, desde string) bool {
 		}
 		relX, relY := x-effX, y-effY
 		col := int(relX / anchoCeldaColeccion)
-		fila := int(relY / altoCeldaColeccion)
-		if col < 0 || col >= cols || fila < 0 {
+		filaGlobal := int(relY / altoCeldaColeccion)
+		if col < 0 || col >= cols || filaGlobal < 0 {
 			continue // franja derecha sin columna completa
 		}
-		item := fila*cols + col
-		if item >= len(vista.ColeccionTitulos) {
-			continue // por debajo de la última fila con celdas
+		// Localizar (sección, item): cada sección ocupa sus filas de
+		// rejilla completas y la siguiente empieza en la fila nueva
+		// (B26); en simple, una sola sección como en B25.
+		secciones := vista.ColeccionSecciones
+		if !vista.ColeccionMulti {
+			secciones = [][]string{vista.ColeccionTitulos}
+		}
+		selSec, selItem := -1, -1
+		restante := filaGlobal
+		for si, sec := range secciones {
+			filasSec := filasSeccionColeccion(len(sec), cols)
+			if restante < filasSec {
+				if item := restante*cols + col; item < len(sec) {
+					selSec, selItem = si, item
+				}
+				break // relleno tras la última celda de la sección: hueco sin selección
+			}
+			restante -= filasSec
+		}
+		if selItem < 0 {
+			continue // hueco entre secciones o bajo la última
 		}
 		if !m.botonAlcanzable(objeto, x, y) {
 			continue
 		}
-		vista.ColeccionSelItem = item
+		vista.ColeccionSelSec = selSec
+		vista.ColeccionSelItem = selItem
 		despachada := false
 		if vista.ColeccionDelegado != 0 {
 			clase := m.HLE.Instancias[vista.ColeccionDelegado]
 			if imp := m.HLE.Metodos[clase]["collectionView:didSelectItemAtIndexPath:"]; imp != 0 {
-				ip := m.HLE.obtenerIndexPath(0, item)
+				ip := m.HLE.obtenerIndexPath(selSec, selItem)
 				if m.iniciarEvento4(imp, vista.ColeccionDelegado, m.direccionCadena("collectionView:didSelectItemAtIndexPath:"), objeto, ip, false) {
 					m.HLE.EventosBucle++
 					despachada = true
 				}
 			}
 		}
-		m.Diag.Evento("hle", fmt.Sprintf("UICollectionView 0x%X -> item %d (delegateDespachado=%v)", objeto, item, despachada))
+		m.Diag.Evento("hle", fmt.Sprintf("UICollectionView 0x%X -> sección %d item %d (delegateDespachado=%v)", objeto, selSec, selItem, despachada))
 		return true
 	}
 	return false

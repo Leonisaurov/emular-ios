@@ -988,6 +988,20 @@
         // difiere el lote de ejecución hasta que quede libre.
         inclinar(evento, p);
         if (motorOcupado) return;
+        // Hold-through: si el pointerdown cayó durante la carga, la
+        // entrada en partida y el toque inicial quedaron diferidos; se
+        // entregan en el primer move con el motor libre, sin exigir un
+        // nuevo pointerdown a un gesto que sigue pulsado. Si el usuario
+        // soltó antes de liberarse, tocando ya es false y no llega aquí.
+        if (!jugando && typeof motor.tocar === "function") {
+          entrarEnPartida();
+          senalar(evento);
+          var enviado = motor.tocar(p.x, p.y);
+          if (typeof enviado === "string" && enviado.indexOf("error:") === 0) {
+            fallar(enviado);
+            return;
+          }
+        }
         // La inclinación llega al acelerómetro, pero sin avanzar la máquina
         // la bola no responde: cada gesto ejecuta un lote corto para que el
         // toque tenga consecuencia visible en la malla y en el framebuffer.

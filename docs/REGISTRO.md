@@ -18913,3 +18913,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-picks aplicados tras resolución; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A29/B24 en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 03:34 — B24 integrada (pila de navegación); B25 asignada
+- Objetivo: integrar B24 (UINavigationController básico) tras sus condiciones C3.
+- Hecho: cherry-pick `5f34b55`..`accab27` → `main` (`c03b3d9`..`1c15371`), incluidos los tests de precedencia modal>top y de legacy sin VistaUI bloqueado bajo el top (ningún defecto destapado en producción en esta ronda). Gate `./maquina ./loader` verde en destino y WASM reconstruido; el web-check de cierre sigue diferido hasta que termine la dosis larga50 en curso (no se toca el 9222). Creada B25 (UICollectionView mínima en rejilla) asignada a B.
+- Comando: `git cherry-pick 5f34b55 a47361c e2655dc c3f5763 accab27`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A29/B25 en curso; dosis larga50 del orquestador corriendo en segundo plano.

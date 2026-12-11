@@ -1089,12 +1089,25 @@
       "prioridad": 4,
       "dependencias": ["B23-PRESENTACION-MODAL"],
       "criterios_aceptacion": ["push/pop despachados vía _objc_msgSend con topViewController coherente y pintado de la vista del top (fija por test)", "la barra refleja el título del top tras push/pop (volcado)", "sin regresión B1-B23 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
       "commit_base": "da19a0a",
       "evidencia": "B23: presentación modal integrada; sin pila de navegación en el modelo (hueco de catálogo H2)",
       "proxima_accion": "Modelar la pila de navegación con push/pop y título en barra"
+    },
+    {
+      "id": "B25-UICOLLECTION-MIN",
+      "objetivo": "Modelo UICollectionView mínimo viable con simplificación declarada (celdas de texto declaradas por la app en rejilla, alto de celda constante, selección con didSelectItemAtIndexPath: al delegate si su IMP existe) con pintado en rejilla recortado al rect y tests de despacho/píxeles; sin scroll propio (lo aporta un ancestro como en B21)",
+      "prioridad": 4,
+      "dependencias": ["B24-NAVEGACION-PUSH"],
+      "criterios_aceptacion": ["despacho real (registro de celdas, selección por toque con IndexPath item correcto al delegate) con tests vía _objc_msgSend", "pintado: rejilla con textos, seleccionada distinguible y recorte al rect (volcado literal)", "sin regresión B1-B24 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B24: pila de navegación integrada; UICollectionView no modelada (hueco de catálogo H2 junto a la tabla ya cubierta)",
+      "proxima_accion": "Modelar colección mínima en rejilla con selección y pintado"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

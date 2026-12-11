@@ -3698,7 +3698,9 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	// ended que ya supera el umbral sin moved previo también
 	// cancela (consumido, sin dispatch). cancelled vuelve a
 	// possible sin dispatch en ambos. Un segundo began sin ended
-	// reinicia el origen.
+	// reinicia el origen; si es OTRO recognizer (distinto objeto),
+	// roba el slot y el previo vuelve a possible sin quedar zombie
+	// (B45-condiciones).
 	if selector == "touchesCancelled:withEvent:" && m.panRecogActivo {
 		recog := m.panRecogDe(m.panRecogObj)
 		recog.Estado = gestoPosible
@@ -3714,6 +3716,20 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	}
 	if selector == "touchesBegan:withEvent:" && !m.alertaActivo {
 		if obj := m.panRecogCandidato(x, y); obj != 0 {
+			if m.panRecogActivo && m.panRecogObj != obj {
+				// B45-condiciones: el nuevo began roba el slot a un
+				// recognizer distinto; el previo vuelve a possible
+				// (sin ended tardío ni estado zombie began/changed).
+				// Mismo objeto: el reinicio de origen de abajo (B42).
+				previo := m.panRecogDe(m.panRecogObj)
+				previo.Estado = gestoPosible
+				previo.TransX, previo.TransY = 0, 0
+				nombrePrev := "UIPanGestureRecognizer"
+				if previo.EsTap {
+					nombrePrev = "UITapGestureRecognizer"
+				}
+				m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X robado por un segundo began: vuelve a possible sin ended", nombrePrev, previo.Objeto))
+			}
 			recog := m.panRecogDe(obj)
 			m.panRecogActivo, m.panRecogObj = true, obj
 			recog.OrigenX, recog.OrigenY = x, y
@@ -5294,7 +5310,11 @@ func (m *Maquina) despacharPanRecog(objeto uint32, x, y float32, nuevoEstado int
 	if imp := m.HLE.Metodos[clase][recog.Accion]; imp != 0 {
 		if m.iniciarEvento(imp, recog.Target, m.direccionCadena(recog.Accion), objeto, false) {
 			m.HLE.EventosBucle++
-			m.Diag.Evento("hle", fmt.Sprintf("UIPanGestureRecognizer 0x%X estado=%d translation=%.0f,%.0f -> IMP 0x%X", objeto, nuevoEstado, recog.TransX, recog.TransY, imp))
+			nombreRecog := "UIPanGestureRecognizer"
+			if recog.EsTap {
+				nombreRecog = "UITapGestureRecognizer"
+			}
+			m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X estado=%d translation=%.0f,%.0f -> IMP 0x%X", nombreRecog, objeto, nuevoEstado, recog.TransX, recog.TransY, imp))
 		}
 	}
 }

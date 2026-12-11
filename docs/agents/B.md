@@ -3037,6 +3037,53 @@
     ok  	nucleo/loader	0.002s
     ```
 
+- Condiciones del crítico B42 (commit `f817bca`, solo tests: ningún
+  caso destapó divergencia de producción):
+
+  - 1) `addTarget:action:` reasigna (`TestPanAddTargetReasignaB42`):
+    recognizer con IMP inicial A, reasignado a B; el began despacha
+    B (PC capturado), no A.
+  - 2) `translationInView:` leída DESDE el callback ejecutado
+    (`TestPanTranslationDesdeCallbackB42`): un IMP ARM real
+    registrado como acción llama al getter vía `svc #7` durante su
+    ejecución y los valores exactos por evento (began (0,0), moved
+    (30,20), ended (−10,−40)) se leen en los registros justo tras
+    retornar el getter, dentro del IMP — la afirmación
+    «legible desde el callback» queda probada, sin rebajarla a
+    snapshot tras el hecho.
+  - 3) Dos recognizers en la misma vista (`TestPanDosRecognizersMismaVistaB42`):
+    permitidos ambos adjuntos; gana el de objeto mayor (criterio
+    del candidato descendente, declarado en código); el menor
+    queda en possible sin capturar.
+  - 4) Solape recognizer-vs-slider (`TestPanSolapeSliderB42`): el
+    gesto que empieza sobre el slider dentro de la vista con
+    recognizer lo captura el recognizer (began/changed/ended) y el
+    slider no cambia; tras ended, un tap posterior sobre el slider
+    (ended suelto, sin began del recognizer) vuelve a responderle
+    — el «ended suelto muta» de B30 intacto.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPanAddTargetReasignaB42|TestPanTranslationDesdeCallbackB42|TestPanDosRecognizersMismaVistaB42|TestPanSolapeSliderB42' -v ./maquina/
+    === RUN   TestPanAddTargetReasignaB42
+        pan_gesture_b42_test.go:327: pan-addtarget: reasigna A->B y despacha B
+    --- PASS: TestPanAddTargetReasignaB42 (0.00s)
+    === RUN   TestPanTranslationDesdeCallbackB42
+        pan_gesture_b42_test.go:410: pan-translation-callback: valores exactos leídos durante el IMP
+    --- PASS: TestPanTranslationDesdeCallbackB42 (0.00s)
+    === RUN   TestPanDosRecognizersMismaVistaB42
+        pan_gesture_b42_test.go:452: pan-dos-recognizers: gana el de objeto mayor (0x400C > 0x4004)
+    --- PASS: TestPanDosRecognizersMismaVistaB42 (0.00s)
+    === RUN   TestPanSolapeSliderB42
+        pan_gesture_b42_test.go:492: pan-solape-slider: recognizer gana el arrastre, ended-suelto devuelve el slider
+    --- PASS: TestPanSolapeSliderB42 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.007s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.352s
+    ok  	nucleo/loader	0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

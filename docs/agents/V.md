@@ -130,3 +130,82 @@ curl -s http://127.0.0.1:8772/index.html | grep -c 'panel-desarrollo' → 2 (ari
   `.app[data-app="Marble iPad"]`, que la generación reproduce.
 - Sin push. `docs/BACKLOG.json`, `docs/REGISTRO.md` y `docs/DECISIONES.md`
   no se han tocado (los actualiza el orquestador).
+
+## V2 — Mapa honesto de escenarios visibles (2026-12-11)
+
+Método: handoffs `docs/agents/{A,B,C,D}.md`, tests citados, símbolos de los
+18 JSON de `web/demos/` (volcado directo), `strings` del binario propio
+`web/bin/demo_dyld.bin`, grep en `web/` y en `cmd/engine/`, y HTTP 200/404
+en el servidor 8772 de este worktree. Sin afirmar cobertura por el nombre
+de una demo. Corrección de etiquetas frente a la asignación V2: en
+`docs/agents/B.md` **B23 = modal** (`TestModal*B23`, línea 1633) y
+**B24 = `UINavigationController`** (`TestNav*B24`, línea 1754); la
+persistencia/sandbox es de **B1–B3** (`maquina/sandbox.go`, B.md:96-297).
+
+### Qué ejercita de verdad la demo «Galería» (`frameworks`)
+
+- `web/demos/frameworks.json` (HTTP 200, 449 B): ARM A32 en `0x8000`,
+  símbolos `entrada`/`mensaje`. Secuencia fijada por
+  `TestDemoFrameworksHLE` (`maquina/maquina_test.go:126-144`):
+  `[SvcMarco, SvcMarco, SvcMarco, SvcEscribir, SvcSalir]`,
+  `Mensajes == ["UI"]`, `Marcos`: Foundation y AVFoundation `activo`,
+  WebKit `pendiente`.
+- Visible hoy en la web: DEMO→Galería→Ejecutar y la pestaña FRAMEWORKS
+  pinta `snap.marcos` real (`pintarMarcos` en `web/arranque.js`). Eso es
+  todo: tres registros de marco, un mensaje «UI» y salir.
+- **No ejercita ningún control UIKit**: sin `alloc`/`init` de vistas ni
+  `_objc_msgSend` a clases de control. Tampoco hay otra demo web que lo
+  haga: los símbolos de los 18 JSON son de CPU/servicio
+  (`resultado`, `bucle`, `tick`, `buffer`, `mensaje`…); `terminal`
+  ejercita `SvcEscribir` a su buffer y `servicios` el tick HLE, ninguna
+  crea vistas.
+- El binario propio `demo_dyld.bin` (HTTP 200, 636 B; `strings`):
+  enlaza UIKit/libobjc, importa `_objc_msgSend`/`UIApplicationMain`/
+  `NSLog`, usa `UIView`+`layoutSubviews`. Ejercita dyld+ObjC básico;
+  ninguna clase de control B25–B33 aparece en sus strings.
+- IPA de referencia (Marble): visible el render GL software y
+  toque/acelerómetro (`docs/COMPATIBILIDAD.md`); grep de
+  `UICollectionView|UITextField|UITextView|UISlider|UIStepper|
+  UISegmentedControl|UINavigationController|presentViewController` en
+  `docs/agents/D.md` = 0 resultados → sin evidencia de que ejercite
+  esos controles; no se afirma.
+
+### Tabla por funcionalidad
+
+| Funcionalidad | Visible hoy (demo real) | Solo-test-Go | Vía siguiente concreta |
+| --- | --- | --- | --- |
+| UICollectionView B25 (dispatch, scroll ancestro, pintado) | No: ninguna demo web/IPA con evidencia | Sí: `TestColeccionDispatchB25`, `TestColeccionEnScrollAncestroB25`, `TestPintarColeccionB25` (+condiciones `TestColeccionAnchoEstrechoB25` etc.), B.md:1839-1928 | Demo JSON/Mach-O nueva (frente B) que haga `alloc`/`init`/dataSource vía `_objc_msgSend` y pinte celdas; hasta entonces, sin entrada |
+| UICollectionView por secciones B26 | No | Sí: `TestColeccionSecciones*26` (+C1/C2), B.md:1929-2003 | La misma demo anterior con 2 secciones |
+| UITextView B28 (básico) + B29 (edición) | No | Sí: `TestTextView*B28/B29` (+multibyte/largo), B.md:2098-2223 | Demo nueva del frente B con `setText:`/`insertText:` sobre UITextView real |
+| UITextField B31 (una línea, secure, edición) | No | Sí: `TestTextField*B31`, B.md:2298-2367 (integrado en `main` `6dd20dd`) | Demo nueva del frente B; secure visible exige capturar el framebuffer tras `setText:`+secure |
+| UISlider B30 | No | Sí: `TestSlider*B30`, B.md:2231-2296 | Demo nueva del frente B (`setValue:` + gesto) |
+| UIStepper B32 | No | Sí: `TestStepper*B32` (+defectos al nacer), B.md:2355-2434; integrado en `main` (`ec85d13`) | Demo nueva del frente B |
+| UISegmentedControl B33 | **En curso en otra rama**: ausente en `main` (grep `UISegmentedControl` en `maquina/*.go` = 0; sin entrega B33 en B.md; `main` `ec85d13` dice «B33 en curso») | No (aún) | Al entregar B33, demo nueva del frente B como las demás |
+| UIScrollView B13 + pan B27 | No como escenario de control (el toque en `phone-frame`→`motor.tocar/inclinar` existe para el IPA, pero no es el pan de B27) | Sí: `TestScrollViewDispatchB13`, `TestPintarScroll*13`, `TestScrollPan*B27`, B.md:949-1015 y 2011-2090 | Demo nueva del frente B con scroll + gesto pan; o gesto real sobre el IPA si este usara UIScrollView (sin evidencia hoy) |
+| Modal B23 (`present/dismissViewController`) | No | Sí: `TestModal*B23`, B.md:1633-1687 | Demo nueva del frente B (presentar VC con una vista y botón) |
+| Navegación B24 (`UINavigationController`) | No | Sí: `TestNav*B24` (+modal sobre nav), B.md:1754-1831 | Demo nueva del frente B (push/pop con títulos B19) |
+| Persistencia/sandbox (B1–B3, `maquina/sandbox.go`) | No en la web: en js/wasm toda E/S del sandbox falla y queda solo en memoria de sesión (`maquina/sandbox.go:38`); recargar la página pierde los valores | Sí (nativo): tests de sandbox/doble-corrupción B3, B.md:96-297 | Persistencia web real exige backend del host (p. ej. `localStorage` en el engine js) — trabajo de motor, no de demo |
+| Backend WebGL2 C2 (prototipo tras `BackendGL`) | Solo en arnés, **sin entrada en la vista principal**: página `scripts/c2-webgl.html` + `cmd/c2escena` servidas desde `build/c2` (puerto 8769, C.md:193-206); en 8772 `/scripts/c2-webgl.html` → 404. En `web/arranque.js` grep `webgl` = 0 y en `cmd/engine/main.go` no hay `BackendWebGL2`: la vista pinta la trama software | Tests nativos en `maquina/gl_backend_webgl_test.go` (C.md:189-192) | Promover la selección C9 al engine/vista (C.md:996: «promoverla en el engine solo…»); hasta entonces el defecto software no cambia |
+| Selección de backend por sesión C9 | Solo en arnés (`cmd/c2escena` + ventana IPA C6 vía `scripts/hibrido-ipa.mjs`, C.md:444-478 y 621-656) | Sí: `TestSeleccionSesionAislaEntreEstados` | La misma promoción al engine; opt-in por sesión, defecto software |
+| Recompilador (frente A) | Solo instrumento: `docs/agents/A.md` repite «sin enchufar» en todas las entregas; `motor.recompilar()` existe pero `engine-check` lo ejercita como instrumento. La demo «JIT» web corre por el **intérprete** vía `NucleoDemos.cargar` | Tests/instrumento A (`recompilador/*_test.go`) | Enchufe real al bucle de ejecución (gateado por benchmark, D5) — no es una demo nueva |
+| Demos AArch64 (a64, a64b, a64c, a64d) + Thumb (thumb-pila) | **Sí**: `web/demos/a64*.json` con `"modo":"aarch64"` ejecutables desde el selector DEMO (no en el home); `a64.json` HTTP 200 (349 B) | Además `engine-check` fases aarch64 en verde | Ninguna: ya visibles; estados del manifiesto V1 correctos |
+| Marco «JIT» (`jit-bucle.json`, `jit-thumb.json`) | Existen en `web/demos/` (HTTP vía engine-check) pero **no** en el manifiesto/launcher: son fixtures del instrumento de recompilación | `scripts/engine-check.mjs` (secciones recompilar) | Solo entrarían en el launcher si se decide exponer el instrumento; hoy no |
+
+### Manifiesto (`web/demos.js`) tras V2
+
+- «Galería» y «JIT» afinan `estadoDetalle` con la evidencia anterior
+  (la primera deja explícito que no ejercita controles UIKit; la segunda,
+  que en la web corre por intérprete y que el recompilador no está
+  enchufado). Sin cambio de `estado`.
+- Ninguna funcionalidad B reciente tiene demo web ejecutable: **no se
+  crean entradas nuevas**. La vía siguiente es una demo nueva del frente
+  B (dueño de los modelos) —JSON ARM en el formato de `web/demos/` o
+  Mach-O propio generado como `demo_dyld`— que cree el control por
+  `_objc_msgSend` como hacen los tests `*B2x/B3x` de `maquina/`, la sirva
+  con HTTP 200 verificable y solo entonces entre en el manifiesto.
+
+Verificación V2 (literal, 8772 de este worktree): `demos/frameworks.json`
+→ `200 449`; `demos/a64.json` → `200 349`; `demos/jit.json` → `200 333`;
+`bin/demo_dyld.bin` → `200 636`; `scripts/c2-webgl.html` → `404` (la
+página C2 no se sirve desde la vista). `node --check web/demos.js` limpio.
+El `cdp-check` sigue pendiente del orquestador (9222 reservado a D17).

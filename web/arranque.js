@@ -200,6 +200,7 @@
         fila(e.nombre, e.estado + ": " + e.estadoDetalle, e.arquitectura);
       });
       fila("manic2free-204.ipa (local, fuera de git)", "Inventariado; sin ejecución intentada", "thin armv6");
+      fila("Backend WebGL2 (prototipo C2/C9)", "Prototipo opt-in en página de arnés enlazada desde este centro; la vista principal sigue en software por defecto; costes C12 pendientes (sin afirmar ventaja)", "js&&wasm (arnés cmd/c2escena)");
     }
     var listaMejoras = el("desarrollo-mejoras");
     if (listaMejoras && catalogo) {

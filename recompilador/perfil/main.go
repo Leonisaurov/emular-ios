@@ -1781,12 +1781,13 @@ func main() {
 	// del traspaso de A27 (verificado contra el marco WASM en esta misma
 	// corrida; sin re-ejecutar el WASM aquí).
 	type snapshotTrayectoA36 struct {
-		paso    int
-		regs    [16]uint32
-		cpsr    uint32
-		thumb   bool
-		hashMem [32]byte
-		hechos  int
+		paso       int
+		regs       [16]uint32
+		cpsr       uint32
+		thumb      bool
+		hashMem    [32]byte
+		hechos     int
+		tEjecucion time.Duration // solo el avance correrHasta de este tramo (A37)
 	}
 	seleccionadas36 := []int{}
 	for idx, pasoFrontera := range fronterasSVC {
@@ -1808,22 +1809,33 @@ func main() {
 		}
 	}
 	camposDivergente36 := ""
+	// Tiempos por ruta (A37): solo se cronometra correrHastaMaquina por
+	// tramo (reloj leído entre segmentos); snapshots/hash/comparaciones
+	// quedan fuera y el cronómetro no toca la máquina medida.
+	var tiempoMixtaFronteras, tiempoPuraFronteras time.Duration
 	if len(seleccionadas36) > 0 {
 		mTray := nuevaMaquina()
+		inicioTray := time.Now()
 		hechosTray := correrHastaMaquina(mTray, ejecutadosAntesFrontera, 0)
+		tiempoMixtaFronteras += time.Since(inicioTray)
 		snapshotsTray := []snapshotTrayectoA36{}
 		for _, objetivo := range seleccionadas36 {
+			inicioTray = time.Now()
 			hechosTray = correrHastaMaquina(mTray, objetivo, hechosTray)
+			tSegTray := time.Since(inicioTray)
+			tiempoMixtaFronteras += tSegTray
 			snapshotsTray = append(snapshotsTray, snapshotTrayectoA36{
 				paso: objetivo, regs: mTray.Registros.R, cpsr: mTray.Registros.CPSR,
 				thumb: mTray.CPU.Thumb, hashMem: sha256.Sum256(mTray.Memoria.Rango(0, tamano)),
-				hechos: hechosTray,
+				hechos: hechosTray, tEjecucion: tSegTray,
 			})
 		}
 		mTrayPura := nuevaMaquina()
 		hechosTrayPura := 0
 		for _, snap := range snapshotsTray {
+			inicioTrayP := time.Now()
 			hechosTrayPura = correrHastaMaquina(mTrayPura, snap.paso, hechosTrayPura)
+			tiempoPuraFronteras += time.Since(inicioTrayP)
 			eqR := snap.regs == mTrayPura.Registros.R
 			eqC := snap.cpsr == mTrayPura.Registros.CPSR
 			eqP := snap.regs[15] == mTrayPura.Registros.R[15]
@@ -1842,22 +1854,28 @@ func main() {
 	// secuencial (dos máquinas puras, sin tramo WASM ni drive de traspaso).
 	identicasControl36 := 0
 	primerDivergenteControl36 := -1
+	var tiempoControlA, tiempoControlB time.Duration
 	if len(seleccionadas36) > 0 {
 		mCtrlA := nuevaMaquina()
 		hechosCA := 0
 		snapshotsCtrl := []snapshotTrayectoA36{}
 		for _, objetivo := range seleccionadas36 {
+			inicioCA := time.Now()
 			hechosCA = correrHastaMaquina(mCtrlA, objetivo, hechosCA)
+			tSegCA := time.Since(inicioCA)
+			tiempoControlA += tSegCA
 			snapshotsCtrl = append(snapshotsCtrl, snapshotTrayectoA36{
 				paso: objetivo, regs: mCtrlA.Registros.R, cpsr: mCtrlA.Registros.CPSR,
 				thumb: mCtrlA.CPU.Thumb, hashMem: sha256.Sum256(mCtrlA.Memoria.Rango(0, tamano)),
-				hechos: hechosCA,
+				hechos: hechosCA, tEjecucion: tSegCA,
 			})
 		}
 		mCtrlB := nuevaMaquina()
 		hechosCB := 0
 		for _, snap := range snapshotsCtrl {
+			inicioCB := time.Now()
 			hechosCB = correrHastaMaquina(mCtrlB, snap.paso, hechosCB)
+			tiempoControlB += time.Since(inicioCB)
 			if snap.regs == mCtrlB.Registros.R && snap.cpsr == mCtrlB.Registros.CPSR &&
 				snap.regs[15] == mCtrlB.Registros.R[15] && snap.thumb == mCtrlB.CPU.Thumb &&
 				snap.hashMem == sha256.Sum256(mCtrlB.Memoria.Rango(0, tamano)) &&
@@ -2020,13 +2038,13 @@ func main() {
 	for _, linea := range lineasA35PorDestino {
 		fmt.Println(linea)
 	}
-	fmt.Printf("A36_TRAYECTO seleccionadas=%d criterio=primeras200MasCada5000 comparadas=%d identicas=%d primerDivergente=%d eqTraspasoWasm=%v paso100000EnSeleccion=%s primerPasoSel=%d ultimoPasoSel=%d nota=fasesSecuencialesMixtaGrabaYPuraContrasta_sinEntrelazarMaquinas\n",
-		len(seleccionadas36), len(seleccionadas36), identicas36, primerDivergente36, eqTraspasoWasm, paso100000EnSeleccion36, primerPasoSel36, ultimoPasoSel36)
+	fmt.Printf("A36_TRAYECTO seleccionadas=%d criterio=primeras200MasCada5000 comparadas=%d identicas=%d primerDivergente=%d eqTraspasoWasm=%v paso100000EnSeleccion=%s primerPasoSel=%d ultimoPasoSel=%d tiempoMixtaFronteras=%s tiempoPuraFronteras=%s nota=fasesSecuencialesMixtaGrabaYPuraContrasta_sinEntrelazarMaquinas_cronometroSoloEntreSegmentos\n",
+		len(seleccionadas36), len(seleccionadas36), identicas36, primerDivergente36, eqTraspasoWasm, paso100000EnSeleccion36, primerPasoSel36, ultimoPasoSel36, tiempoMixtaFronteras, tiempoPuraFronteras)
 	if primerDivergente36 >= 0 {
 		fmt.Printf("A36_PRIMER_DIVERGENTE paso=%d campos=%s nota=sinLockstepPasoAPasoEnSegmentado\n",
 			primerDivergente36, camposDivergente36)
 	}
-	fmt.Printf("A36_CONTROL_PURO_PURO seleccionadas=%d comparadas=%d identicas=%d primerDivergente=%d nota=mismoProtocoloSegmentadoSecuencialSinTramoWasm\n",
-		len(seleccionadas36), len(seleccionadas36), identicasControl36, primerDivergenteControl36)
+	fmt.Printf("A36_CONTROL_PURO_PURO seleccionadas=%d comparadas=%d identicas=%d primerDivergente=%d tiempoControlA=%s tiempoControlB=%s nota=mismoProtocoloSegmentadoSecuencialSinTramoWasm\n",
+		len(seleccionadas36), len(seleccionadas36), identicasControl36, primerDivergenteControl36, tiempoControlA, tiempoControlB)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

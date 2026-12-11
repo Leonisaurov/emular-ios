@@ -1921,7 +1921,7 @@
       "prioridad": 4,
       "dependencias": ["B54-DEMO-INDICATOR"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera los cuatro gestos despachados cada uno al suyo (PC/IMP y marca por recognizer) sin que ninguno capture el gesto ajeno, con volcados literales", "generador determinista sin regresión en escenas 1-12 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B54 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "36ae067",
@@ -1953,6 +1953,32 @@
       "commit_base": "42781c1",
       "evidencia": "A45: por conjuntos separados — 10 de 0x62A18 liberan 53/1796419 (28,0 %), par mul+mla libera 26/3221336 (50,2 %), único 0x623F2 libera 12/987802 (15,4 %); su unión combinada no está medida",
       "proxima_accion": "Recalcular liberados excluyendo los 13 bloques concretos de los tres tops a la vez"
+    },
+    {
+      "id": "B56-UISEARCHBAR",
+      "objetivo": "Modelo UISearchBar mínimo reutilizando el almacenamiento/edición de B28/B29/B31: text por despacho con placeholder declarado (se pinta solo con texto vacío, sin inventar el estilo de UIKit más allá de lo declarado), insertText:/deleteBackward: al final con dispatch de cambio al delegate solo por edición (setText: programático sin dispatch), pintado de una línea con recorte al rect",
+      "prioridad": 4,
+      "dependencias": ["B55-DEMO-RECOGNIZERS13"],
+      "criterios_aceptacion": ["text round-trip por _objc_msgSend; placeholder visible solo sin texto (píxeles) y el modelo conserva texto vacío real", "delegate de cambio despacha solo por edición (insert/delete) con el texto capturado en el callback, nunca por setText: programático (fijado con IMP)", "sin regresión B1-B55 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/*_test.go"],
+      "commit_base": "36ae067",
+      "evidencia": "B55 integrada (escena de recognizers verificada en destino con sha); UISearchBar no modelado en el catálogo HLE (su texto/edición reutilizarían B28/B29/B31)",
+      "proxima_accion": "SearchBar mínimo: texto+placeholder declarados y cambio solo por edición"
+    },
+    {
+      "id": "V18-REGISTRO-UIKIT13",
+      "objetivo": "Registrar en el manifiesto la decimotercera demo UIKit de B55 (web/demos/uikit13.json, bundle demo.nucleo.uikit13, cuatro recognizers) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B55-DEMO-RECOGNIZERS13", "V17-REGISTRO-UIKIT12"],
+      "criterios_aceptacion": ["entrada uikit13 («UIKit 13») con estado verificada solo a la evidencia Go (pan/tap/lp/swipe despachando solo al suyo, secuencia de marcas exacta sin cruces, de TestDemoUIKit13B55) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "9f73fa2",
+      "evidencia": "B55 integrada en main (demo uikit13 verificada por loader+Ejecutar, sha cc4aed98…608ccb8 reverificado en destino, ruta 200 3154 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V17 probado doce veces",
+      "proxima_accion": "Entrada UIKit 13 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

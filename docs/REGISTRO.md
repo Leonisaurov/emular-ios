@@ -19419,3 +19419,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A46/B55 en curso; el frente V queda libre tras V17.
+
+### 2026-12-11 06:55 — B55 integrada (escena de recognizers combinada); B56 y V18 asignadas
+- Objetivo: integrar B55 (decimotercera escena con los cuatro recognizers) tras su condición de asserts de estado.
+- Hecho: cherry-pick `0fc64ce`..`4ee19e0` → `main` (`944253a`..`5c446ff` en la línea integrada): la demo crea cuatro vistas disjuntas (pan/tap/long-press/swipe) con IMPs ARM reales distinguibles por dirección y marca («PAN»/«TAP»/«LP»/«SWIPE») leyendo su getter durante el callback; el test por la vía real de carga asevera la secuencia exacta de marcas [PAN PAN PAN TAP LP LP SWIPE] sin cruces y los estados ajenos completados tras LP/swipe con la excepción declarada de B45 (el tap ajeno persiste en recognized hasta su siguiente began, sin participar: es la semántica fijada en B45, no una participación encubierta). Gate `./maquina ./loader` verde en destino, sha256 `cc4aed98…608ccb8` reverificado y el 8766 sirve la ruta (`200 3154`), aún sin entrada en el manifiesto. Creadas B56 (UISearchBar) y V18 (registrar uikit13) asignadas a B y V.
+- Comando: `git cherry-pick 0fc64ce 13be8f6 e97e5b4 d3438f7 4ee19e0`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `sha256sum web/demos/uikit13.json`.
+- Salida: cherry-pick limpio; tests `ok`; sha coincidente; `200 3154`.
+- Estado: HECHO. Siguiente vía: A46/B56/V18 en curso.

@@ -816,7 +816,7 @@
       "prioridad": 3,
       "dependencias": ["A19-EMISOR-BLXIMM"],
       "criterios_aceptacion": ["PC-en-lista emitido ejecuta en Node idéntico a EjecutarIR (LR/PC/modo) en los casos del prototipo", "los 2 huecos de cobertura de A19 quedan fijados por test ejecutado", "sin enchufar al motor ni afirmar velocidad"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/emisor*.go", "recompilador/DISENO-A1.md"],
       "commit_base": "da19a0a",
@@ -835,6 +835,19 @@
       "commit_base": "da19a0a",
       "evidencia": "B12: UITextField integrado; UIScrollView no modelado (hueco de catálogo H2)",
       "proxima_accion": "Modelar UIScrollView (offset/clamp) y pintar recortado al viewport"
+    },
+    {
+      "id": "A21-CONEXION-AB",
+      "objetivo": "A/B de velocidad en condiciones equivalentes: misma ventana determinista de 10M pasos ejecutada con el intérprete y con el punto de conexión IR (EjecutarParaEjecucion con cotas, BLX+SVC rechazado por diseño) desde el mismo estado inicial, midiendo pasos/s, coste de descubrimiento en frío y fallbacks; sin tocar cmd/engine ni el defecto",
+      "prioridad": 3,
+      "dependencias": ["A20-EMISOR-PC-LISTA"],
+      "criterios_aceptacion": ["comparativa literal misma-ventana/mismo-estado con pasos/s de ambas rutas y equivalencia de estado final verificada", "coste de descubrimiento y de emisión por separado (no mezclados con ejecución)", "sin afirmar ventaja si el A/B no la sostiene; defecto del motor intacto"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/*", "cmd/sonda/* (solo si el arnés lo necesita)"],
+      "commit_base": "da19a0a",
+      "evidencia": "A20: emisor completo salvo VFP/BLX-reg; conexión con cotas y rechazo BLX+SVC fijados (A17); velocidad nunca medida en condiciones equivalentes",
+      "proxima_accion": "A/B misma-ventana intérprete vs conexión IR con equivalencia de estado"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

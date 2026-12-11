@@ -18763,6 +18763,15 @@
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A20/B13 en curso; web-check de cierre tras la dosis larga50.
 
+### 2026-12-11 02:25 — A20 integrada inerte (PC-en-lista dinámico); A21 asignada
+- Objetivo: integrar A20 (PC-en-lista en el emisor) tras cerrar las condiciones del crítico (STM-PC ejecutado y determinismo de emisión).
+- Hecho: cherry-pick `4d0c25b`..`9164789` → `main` (`ac2a885`..`76ade18`); los tests nuevos verificados en destino (`TestEmitirWASMStmPcEnLista`, `TestEmitirDeterminista` PASS) y gate completo verde. WASM reconstruido desde el código integrado; el `cdp-web-check` de cierre sigue diferido hasta que termine la dosis larga50 en curso (no se toca el 9222). Creada A21 (A/B de velocidad misma-ventana intérprete vs conexión IR) asignada a A.
+- Comando: `git cherry-pick 4d0c25b 4a84961 9164789`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -run 'TestEmitirWASMStmPcEnLista|TestEmitirDeterminista' -v ./recompilador/`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A21/B12-crítica/B13 en curso; dosis larga50 del orquestador corriendo.
+
 ### 2026-12-11 02:16 — B11 integrada (multilínea); B12 asignada; larga50 serializada en curso
 - Objetivo: integrar B11 (UILabel multilínea) tras su condición de test, sin tocar el CDP mientras corre la dosis larga del orquestador.
 - Hecho: cherry-pick `b35b839`..`3185bc4` → `main` (`d4b0010`..`5797843`), incluida la condición del crítico (test de doble espacio 1-línea vs multilínea fijado en píxeles, sin divergencia de producción). Gate `./maquina ./loader` verde en destino; el re-build del WASM y el web-check quedan diferidos hasta que termine la dosis larga50 en curso (para no interferir el target 8766). Creada B12 (UITextField básico) asignada a B.

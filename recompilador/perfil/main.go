@@ -2106,6 +2106,7 @@ func main() {
 	// su clave sustituida. Fuera del predicado compilable se cuenta
 	// aparte (el instrumento sí los separa).
 	noEmisibles38 := map[recompilador.ClaveBloque]bool{}
+	grupoPorBloque38 := map[recompilador.ClaveBloque]string{}
 	fueraDePredicadoSet38 := map[recompilador.ClaveBloque]bool{}
 	singletonEmisibles38 := []recompilador.ClaveBloque{}
 	gruposCausa38 := map[string]int{}
@@ -2128,7 +2129,9 @@ func main() {
 			singletonEmisibles38 = append(singletonEmisibles38, clave)
 		} else {
 			noEmisibles38[clave] = true
-			gruposCausa38[strings.ReplaceAll(errO.Error(), clave.String(), "BLOQUE")]++
+			grupoNormalizado38 := strings.ReplaceAll(errO.Error(), clave.String(), "BLOQUE")
+			grupoPorBloque38[clave] = grupoNormalizado38
+			gruposCausa38[grupoNormalizado38]++
 		}
 	}
 	pasosNoEmisibles38, blxEnNoEmisibles38, svcEnNoEmisibles38 := 0, 0, 0
@@ -2196,6 +2199,11 @@ func main() {
 	cierresConSucesorFuera40 := 0
 	cierresConFueraPredicado40 := 0
 	sucesoresFueraDistintos40 := map[recompilador.ClaveBloque]bool{}
+	// A41: lista de contaminados y, por bloque, los grupos de causa de
+	// los 103 que su cierre alcanza (recogidos en este mismo BFS: cada
+	// nodo visitado que es no-emisible aporta su grupo del oráculo).
+	contaminadosLista40 := []recompilador.ClaveBloque{}
+	gruposAlcanzados41 := map[recompilador.ClaveBloque][]string{}
 	for _, clave := range singletonEmisibles38 {
 		visitados40 := map[recompilador.ClaveBloque]bool{clave: true}
 		cola40 := []recompilador.ClaveBloque{clave}
@@ -2203,11 +2211,13 @@ func main() {
 		reencuentro40 := false
 		conSucesorFuera40 := false
 		conFueraPredicado40 := false
+		gruposAlcanzadosSet41 := map[string]bool{}
 		for len(cola40) > 0 {
 			c40 := cola40[0]
 			cola40 = cola40[1:]
 			if noEmisibles38[c40] {
 				contaminado40 = true
+				gruposAlcanzadosSet41[grupoPorBloque38[c40]] = true
 			}
 			if fueraDePredicadoSet38[c40] {
 				conFueraPredicado40 = true
@@ -2229,6 +2239,13 @@ func main() {
 		if contaminado40 {
 			contaminados40++
 			pasosContaminados40 += pasosPorBloque40[clave]
+			contaminadosLista40 = append(contaminadosLista40, clave)
+			grupos41 := make([]string, 0, len(gruposAlcanzadosSet41))
+			for grupo41 := range gruposAlcanzadosSet41 {
+				grupos41 = append(grupos41, grupo41)
+			}
+			sort.Strings(grupos41)
+			gruposAlcanzados41[clave] = grupos41
 		} else {
 			limpios40++
 			pasosLimpios40 += pasosPorBloque40[clave]
@@ -2246,6 +2263,50 @@ func main() {
 		if conFueraPredicado40 {
 			cierresConFueraPredicado40++
 		}
+	}
+	// Rankings por pasos (A41): contaminados de A40 y los 103 de A39,
+	// ordenados por pasos descendente (desempate por clave, para que el
+	// orden sea determinista). Top-10 declarado con suma y resto agregado
+	// contra los totales de A40/A39 de esta misma corrida.
+	ordenarPorPasos41 := func(claves []recompilador.ClaveBloque) []recompilador.ClaveBloque {
+		ordenadas := append([]recompilador.ClaveBloque(nil), claves...)
+		sort.Slice(ordenadas, func(i, j int) bool {
+			if pasosPorBloque40[ordenadas[i]] != pasosPorBloque40[ordenadas[j]] {
+				return pasosPorBloque40[ordenadas[i]] > pasosPorBloque40[ordenadas[j]]
+			}
+			return ordenadas[i].String() < ordenadas[j].String()
+		})
+		return ordenadas
+	}
+	contaminadosOrdenados41 := ordenarPorPasos41(contaminadosLista40)
+	noEmisiblesLista41 := make([]recompilador.ClaveBloque, 0, len(noEmisibles38))
+	for clave41 := range noEmisibles38 {
+		noEmisiblesLista41 = append(noEmisiblesLista41, clave41)
+	}
+	noEmisiblesOrdenados41 := ordenarPorPasos41(noEmisiblesLista41)
+	sumTop := func(ordenadas []recompilador.ClaveBloque, n int) int {
+		if n > len(ordenadas) {
+			n = len(ordenadas)
+		}
+		suma := 0
+		for _, clave41 := range ordenadas[:n] {
+			suma += pasosPorBloque40[clave41]
+		}
+		return suma
+	}
+	sumaTop10Contaminados41 := sumTop(contaminadosOrdenados41, 10)
+	sumaTop10NoEmisibles41 := sumTop(noEmisiblesOrdenados41, 10)
+	partesTopContaminados41 := []string{}
+	for _, clave41 := range contaminadosOrdenados41[:min(10, len(contaminadosOrdenados41))] {
+		causa41 := "cierrePisa[" + strings.Join(gruposAlcanzados41[clave41], "+") + "]"
+		if grupoPropio41, esNoEmisible41 := grupoPorBloque38[clave41]; esNoEmisible41 {
+			causa41 = "propio[" + grupoPropio41 + "]"
+		}
+		partesTopContaminados41 = append(partesTopContaminados41, fmt.Sprintf("%s:%d:%s", clave41.String(), pasosPorBloque40[clave41], causa41))
+	}
+	partesTopNoEmisibles41 := []string{}
+	for _, clave41 := range noEmisiblesOrdenados41[:min(10, len(noEmisiblesOrdenados41))] {
+		partesTopNoEmisibles41 = append(partesTopNoEmisibles41, fmt.Sprintf("%s:%d:%s", clave41.String(), pasosPorBloque40[clave41], grupoPorBloque38[clave41]))
 	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
@@ -2507,5 +2568,9 @@ func main() {
 		compilables38, emisibles38, len(noEmisibles38), fueraDePredicado38, pasosNoEmisibles38, blxEnNoEmisibles38, svcEnNoEmisibles38, strings.Join(partesGrupos38, ";"))
 	fmt.Printf("A40_CIERRES singletonEmisibles=%d limpios=%d contaminados=%d suma=%d pasosLimpios=%d pasosContaminados=%d pasosSingletonEmisibles=%d limpiosSinFueraDePredicado=%d pasosLimpiosSinFueraDePredicado=%d cierresConFueraDePredicado=%d cierresConReencuentro=%d cierresConSucesorFueraDelMapa=%d sucesoresFueraDelMapaDistintos=%d nota=cierreIncluyePropioBFSConVisitados_siempreTerminaEnMapaFinito_reencuentroAristaAVisitado_sucesorFueraNoExpandidoComoA38\n",
 		len(singletonEmisibles38), limpios40, contaminados40, limpios40+contaminados40, pasosLimpios40, pasosContaminados40, pasosLimpios40+pasosContaminados40, limpiosSinFuera40, pasosLimpiosSinFuera40, cierresConFueraPredicado40, cierresConReencuentro40, cierresConSucesorFuera40, len(sucesoresFueraDistintos40))
+	fmt.Printf("A41_TOP_CONTAMINADOS n=%d sumaTop10=%d resto=%d totalPasosContaminados=%d top=[%s] nota=ordenPasosDescDesempateClave_cierrePisaGruposDeLos103AlcanzadosEnBFS_ningunoEsPropioPorSerSingletonEmisible\\n",
+		len(contaminadosLista40), sumaTop10Contaminados41, pasosContaminados40-sumaTop10Contaminados41, pasosContaminados40, strings.Join(partesTopContaminados41, ";"))
+	fmt.Printf("A41_TOP_NOEMISIBLES n=%d sumaTop10=%d resto=%d totalPasosNoEmisibles=%d top=[%s] nota=ordenPasosDescDesempateClave\\n",
+		len(noEmisiblesOrdenados41), sumaTop10NoEmisibles41, pasosNoEmisibles38-sumaTop10NoEmisibles41, pasosNoEmisibles38, strings.Join(partesTopNoEmisibles41, ";"))
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

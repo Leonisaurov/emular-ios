@@ -18929,3 +18929,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick aplicado con resolución; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A29/B26 en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 03:43 — A29 integrada (checkpoints finos; divergencia real acotada, causa incierta)
+- Objetivo: integrar A29 (checkpoint fino de 100k en el mixto) con sus condiciones del crítico.
+- Hecho: cherry-pick `c646db1`..`68ca175` → `main` (`7f2b6ac`..`59412f8`): cota inferida rotulada sin afirmar paso exacto, contadores por checkpoint exigiendo ambos ==paso, y control puro-vs-puro ejecutado (equivalen 100/100 con el mismo protocolo ⇒ la divergencia fina de la mixta es real EN ESTE INSTRUMENTO; causa mecánica incierta más allá de la cota (99999,100000]). Gate `./recompilador ./cpu` verde en destino. Creada A30 (lockstep real sobre el intervalo para el paso exacto) asignada a A.
+- Comando: `git cherry-pick c646db1 36ba570 28b4d17 6c7434c 363fb5f 68ca175`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A30/B26-fix en curso; dosis larga50 del orquestador corriendo en segundo plano.

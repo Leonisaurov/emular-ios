@@ -1076,7 +1076,7 @@
       "prioridad": 4,
       "dependencias": ["A28-MIXTO-10M"],
       "criterios_aceptacion": ["100 checkpoints de equivalencia completa con conteos idénticos salvo TIEMPO entre 2 corridas", "si diverge alguno: primer checkpoint divergente declarado con su paso exacto, sin lockstep inventado", "predicado de cobertura intacto; nada enchufado al motor"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "da19a0a",

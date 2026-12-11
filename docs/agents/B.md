@@ -861,3 +861,47 @@
     ok  	nucleo/maquina	0.595s
     ok  	nucleo/loader	0.002s
     ```
+
+- Entrega B12 (2026-12-10, misma rama, sin push; commits `7e0fcc6`
+  modelo+pintado, `132a4ed` tests — este handoff va en el siguiente):
+
+  - Modelo UITextField con la misma fidelidad que UILabel/UIButton:
+    `VistaUI.Placeholder/PlaceholderPtr/Secure`, casos
+    `setPlaceholder:`/`placeholder` y `setSecureTextEntry:`/
+    `isSecureTextEntry` en `maquina/dyld.go` (alloc/initWithFrame:/
+    setText:/text ya eran genéricos de vista). Secure NO cambia el
+    valor guardado, sólo la pintura. Contrato: `VistaPlana.
+    Placeholder/Secure` copiados en `InstantaneaVistas`.
+  - Pintado (`maquina/vistas2d.go`), siempre una línea: con texto
+    real se pinta el texto —o tantos `•` (U+2022, única entrada
+    no-ASCII deliberada de la tabla 5x7 en `fuente2d.go`) como
+    caracteres si Secure— y un cursor básico tras el último
+    carácter visible, recortado al rect del campo. Vacío: se pinta
+    el placeholder tal cual (también en seguro) y SIN cursor
+    (declarado: sin parpadeo ni selección en este modelo; el cursor
+    complicaba el recorte junto al placeholder y se dejó fuera en
+    ese caso, no en el de texto real).
+  - Tests (`maquina/textfield_b12_test.go`): dispatch completo sobre
+    instancia del modelo vía `_objc_msgSend` (alloc, setText/text,
+    setPlaceholder/placeholder, secure on/off con el valor intacto)
+    y píxeles de puntos/placeholder/texto/cursor en las coordenadas
+    de la alineación de B8. UILabel no cambia (suite completa verde
+    lo prueba: volcados B8/B11 idénticos).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestTextField|TestPintarTextField' -v ./maquina/
+    === RUN   TestTextFieldDispatchB12
+    --- PASS: TestTextFieldDispatchB12 (0.00s)
+    === RUN   TestPintarTextFieldSecureB12
+        textfield_b12_test.go:117: secure: punto(18,29)=#FFFFFFFF fondo-letra(16,27)=#17A5ECFF cursor(98,25)=#FFFFFFFF
+    --- PASS: TestPintarTextFieldSecureB12 (0.00s)
+    === RUN   TestPintarTextFieldPlaceholderB12
+        textfield_b12_test.go:144: placeholder/plano: C(16,23)=#FFFFFFFF cursor-ausente(74,25)=#17A5ECFF s(16,27)=#FFFFFFFF cursor(98,25)=#FFFFFFFF
+    --- PASS: TestPintarTextFieldPlaceholderB12 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.005s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.408s
+    ok  	nucleo/loader	0.004s
+    ```

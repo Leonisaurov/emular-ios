@@ -630,3 +630,52 @@ Verificación V9 (literal): `node --check web/demos.js` y
 clave `"UIKit 5": "uikit5"` y de la opción `value="uikit5"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V10 — Registro de la sexta demo UIKit de B41 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B41: test + `web/demos/uikit6.json`); nada de
+V1–V9 se perdió al hacer `git reset --hard main` (punta `375722b`), y
+el árbol quedó limpio incluido `docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6/V7/V8/V9 y cableado completo
+por nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit6"`, nombre visible «UIKit 6»,
+  `bundle "demo.nucleo.uikit6"`, `archivo "demos/uikit6.json"`, `tipo
+  demo`, icono del sistema existente (`app__icon--galeria` reutilizada,
+  SVG propio tab bar sin CSS nuevo), `categoria "Sistema"` (la misma
+  que las demos UIKit de V3/V6/V7/V8/V9), `arquitectura "ARMv7"`,
+  `descripcion "barra de pestañas UIKit"`, `mejora: true`,
+  `enLauncher: true` (`ordenLauncher: 20`, siguiente al de «UIKit 5»),
+  sin dock. `estado: "verificada"` con `estadoDetalle` literal a la
+  evidencia Go: `UITabBar` con items [Inicio Medio Fin], badge «5» en
+  Medio y selección fijada por mensaje en Fin (`TestDemoUIKit6B41`,
+  `docs/agents/B.md:2966-2970`); ruta HTTP 200 (1887 B);
+  click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 6": "uikit6"` en `DEMOS_POR_APP`, junto a
+  «UIKit 5» (nunca por bundle).
+- `web/index.html`: `<option value="uikit6">UIKit 6 · barra de
+  pestañas</option>` en `#demo-select`, tras la de UIKit 5.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node):
+antes home 19 / dock 4 / total 25; después **home 20 / dock 4 /
+total 26**. El dock (HUD/Bloc/Tono/Terminal) no se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v10.mjs`): click en
+`.app[data-app="UIKit 6"]` → Ejecutar (un lote; la demo termina en 139
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit6`, eventos `UITabBarItem initWithTitle:image:tag:`
+×3 / `setBadgeValue:` / `UITabBar setItems:` / `setSelectedItem:`
+reales, `errores=[]`. Captura `~/Develop/.tmp/v10-uikit6.png`: tab bar
+inferior Inicio/Medio/Fin con badge «5» en Medio y Fin seleccionada,
+visible en el teléfono. El gate conjunto en destino (8766,
+`cdp-check` + click «UIKit 6») lo ejecuta el orquestador al integrar.
+
+Verificación V10 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit6.json` → `200 1887`;
+`curl …/demos.js` → `200 25455` (8772 de este worktree); grep de la
+clave `"UIKit 6": "uikit6"` y de la opción `value="uikit6"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

@@ -1955,6 +1955,12 @@ func main() {
 		errInstanciacion bool
 	}
 	ventanasA38 := []ventanaA38{}
+	// Primer error de emisión (A39): paso límite, texto del emisor,
+	// bloque culpable parseado de ese texto y vía de entrada al conjunto.
+	primerErrorPaso38 := -1
+	primerErrorTexto38 := ""
+	var primerErrorCulpable38 recompilador.ClaveBloque
+	primerErrorEntrada38 := "ninguno"
 	cacheBloquesA38 := map[recompilador.ClaveBloque]bool{}
 	prevPasoA38 := 0
 	for _, objetivo := range seleccionadas36 {
@@ -2005,6 +2011,42 @@ func main() {
 			va.tEmision = time.Since(inicioEmi38)
 			if errEmi38 != nil {
 				va.errEmision = true
+				if primerErrorPaso38 < 0 {
+					primerErrorPaso38 = objetivo
+					primerErrorTexto38 = errEmi38.Error()
+					parseClave38 := func(s string) recompilador.ClaveBloque {
+						thumb := strings.HasPrefix(s, "thumb:")
+						hexPart := s[strings.Index(s, ":")+1:]
+						v, _ := strconv.ParseUint(hexPart, 16, 32)
+						return recompilador.ClaveBloque{Dir: uint32(v), Thumb: thumb}
+					}
+					if idx := strings.Index(primerErrorTexto38, "sucesor "); idx >= 0 {
+						token := strings.Fields(primerErrorTexto38[idx+len("sucesor "):])[0]
+						primerErrorCulpable38 = parseClave38(token)
+						primerErrorEntrada38 = "cierreSucesorFueraDelMapa"
+					} else {
+						for _, c := range clavesOrdenadas {
+							if _, ok := conjuntoA38[c]; ok && strings.Contains(primerErrorTexto38, c.String()) {
+								primerErrorCulpable38 = c
+								break
+							}
+						}
+						esNuevo38 := false
+						for _, c := range nuevosA38 {
+							if c == primerErrorCulpable38 {
+								esNuevo38 = true
+							}
+						}
+						switch {
+						case esNuevo38:
+							primerErrorEntrada38 = "propioVentana"
+						case !cacheBloquesA38[primerErrorCulpable38]:
+							primerErrorEntrada38 = "cierreSucesores"
+						default:
+							primerErrorEntrada38 = "cachePrevia"
+						}
+					}
+				}
 			} else {
 				if tInst, errInst := medirInstanciacionA38(moduloA38); errInst == nil {
 					va.tInstanciacion = tInst
@@ -2055,6 +2097,163 @@ func main() {
 	}
 	medianaEmision38 := mediana38(tiemposEmi38)
 	medianaInst38 := mediana38(tiemposInst38)
+
+	// Censo de bloques compilables no emisibles (A39) por oráculo del
+	// propio emisor: cada bloque compilable del mapa se emite en
+	// singleton; si el error es solo «sucesor no descubierto» la
+	// validación del bloque pasó (emisible en conjunto cerrado), si es
+	// otro error el bloque es no emisible y se agrupa por ese texto con
+	// su clave sustituida. Fuera del predicado compilable se cuenta
+	// aparte (el instrumento sí los separa).
+	noEmisibles38 := map[recompilador.ClaveBloque]bool{}
+	gruposCausa38 := map[string]int{}
+	compilables38, emisibles38, fueraDePredicado38 := 0, 0, 0
+	for _, clave := range clavesOrdenadas {
+		blk := bloques[clave]
+		if blk == nil {
+			continue
+		}
+		if !bloqueCompilable(blk) {
+			fueraDePredicado38++
+			continue
+		}
+		compilables38++
+		singleton38 := map[recompilador.ClaveBloque]*recompilador.Bloque{clave: blk}
+		_, errO := recompilador.EmitirWASMConPaginas(singleton38, clave, 1)
+		if errO == nil || strings.Contains(errO.Error(), "no descubierto") {
+			emisibles38++
+		} else {
+			noEmisibles38[clave] = true
+			gruposCausa38[strings.ReplaceAll(errO.Error(), clave.String(), "BLOQUE")]++
+		}
+	}
+	pasosNoEmisibles38, blxEnNoEmisibles38, svcEnNoEmisibles38 := 0, 0, 0
+	for _, c := range traza {
+		blk := bloquePorPC[c]
+		if blk == nil || !noEmisibles38[blk.Clave] {
+			continue
+		}
+		pasosNoEmisibles38++
+		opX, clasificadoX := opPorPCFull[c]
+		esSVCX := clasificadoX && opX == recompilador.IROpSVC
+		esBLXX := clasificadoX && opX == recompilador.IROpBlxReg
+		if !clasificadoX {
+			switch clasificarDec31(c) {
+			case 1:
+				esSVCX = true
+			case 2:
+				esBLXX = true
+			}
+		}
+		if esBLXX {
+			blxEnNoEmisibles38++
+		}
+		if esSVCX {
+			svcEnNoEmisibles38++
+		}
+	}
+	gruposClaves38 := make([]string, 0, len(gruposCausa38))
+	for grupo := range gruposCausa38 {
+		gruposClaves38 = append(gruposClaves38, grupo)
+	}
+	sort.Slice(gruposClaves38, func(i, j int) bool {
+		if gruposCausa38[gruposClaves38[i]] != gruposCausa38[gruposClaves38[j]] {
+			return gruposCausa38[gruposClaves38[i]] > gruposCausa38[gruposClaves38[j]]
+		}
+		return gruposClaves38[i] < gruposClaves38[j]
+	})
+	partesGrupos38 := []string{}
+	for _, grupo := range gruposClaves38 {
+		partesGrupos38 = append(partesGrupos38, fmt.Sprintf("%dx[%s]", gruposCausa38[grupo], grupo))
+	}
+	// Ofensor espejo del bloque culpable: primera instrucción que viola
+	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
+	ofensorPc38 := uint32(0)
+	ofensorOp38 := "ninguno"
+	reglaOfensor38 := "ninguno"
+	if blkCulp := bloques[primerErrorCulpable38]; blkCulp != nil && primerErrorPaso38 >= 0 {
+		buscar := func() (uint32, string, string) {
+			for idx, ins := range blkCulp.Instrs {
+				ultima := idx == len(blkCulp.Instrs)-1
+				opNL := nombreOpCPU(ins.OpCPU)
+				switch ins.Op {
+				case recompilador.IROpMov, recompilador.IROpMovw, recompilador.IROpMovt, recompilador.IROpAdd, recompilador.IROpSub, recompilador.IROpCmp,
+					recompilador.IROpAnd, recompilador.IROpOrr, recompilador.IROpEor, recompilador.IROpBic, recompilador.IROpMvn, recompilador.IROpRsb, recompilador.IROpAdc, recompilador.IROpTst:
+					if ins.Rd >= 15 && ins.Op != recompilador.IROpCmp && ins.Op != recompilador.IROpTst {
+						return ins.PC, opNL, "escribePC"
+					}
+					if ins.Rd >= 16 || ins.Rn >= 16 || ins.Rm >= 16 {
+						return ins.PC, opNL, "registroFueraDelBanco"
+					}
+					if ins.PorRegistro {
+						return ins.PC, opNL, "desplazamientoPorRegistro"
+					}
+				case recompilador.IROpBLX:
+					if ins.Tipo != cpu.OperandoInmediato {
+						return ins.PC, opNL, "blxPorRegistro"
+					}
+					if !ultima {
+						return ins.PC, opNL, "blxNoTerminal"
+					}
+				case recompilador.IROpB, recompilador.IROpCbz, recompilador.IROpCbnz, recompilador.IROpBL:
+					if !ultima {
+						return ins.PC, opNL, "ramaNoTerminal"
+					}
+					if ins.Rt >= 16 {
+						return ins.PC, opNL, "rtFueraDelBanco"
+					}
+				case recompilador.IROpSVC:
+					if !ultima {
+						return ins.PC, opNL, "svcNoTerminal"
+					}
+				case recompilador.IROpLDR, recompilador.IROpSTR:
+					esLdrPc := ins.Op == recompilador.IROpLDR && ins.OpCPU == cpu.OperacionLDR && ins.Rd == 15
+					if esLdrPc && !ultima {
+						return ins.PC, opNL, "ldrAPcNoTerminal"
+					}
+					if !esLdrPc && ins.Rd >= 15 {
+						return ins.PC, opNL, "cargaAlmacenamientoAPc"
+					}
+					if (ins.OpCPU == cpu.OperacionLDRD || ins.OpCPU == cpu.OperacionSTRD) && ins.Ra >= 15 {
+						return ins.PC, opNL, "raIgualPc"
+					}
+					if ins.Rd >= 16 || ins.Rn >= 16 || ins.Rm >= 16 || ins.Ra >= 16 {
+						return ins.PC, opNL, "registroFueraDelBanco"
+					}
+					if ins.PorRegistro {
+						return ins.PC, opNL, "desplazamientoPorRegistro"
+					}
+				case recompilador.IROpLdm, recompilador.IROpStm:
+					if ins.Rn >= 16 {
+						return ins.PC, opNL, "registroFueraDelBanco"
+					}
+				case recompilador.IROpBXLR:
+					if !ultima {
+						return ins.PC, opNL, "bxLrNoTerminal"
+					}
+				default:
+					return ins.PC, opNL, "operacionFueraDelSubconjunto"
+				}
+			}
+			switch blkCulp.Termino {
+			case recompilador.TerminoSVC:
+				if len(blkCulp.Instrs) == 0 || blkCulp.Instrs[len(blkCulp.Instrs)-1].Op != recompilador.IROpSVC {
+					return blkCulp.Clave.Dir, "ninguna", "terminoSvcSinSvcTerminal"
+				}
+			case recompilador.TerminoIndirecto:
+				ult := blkCulp.Instrs[len(blkCulp.Instrs)-1]
+				esLdrPc := ult.Op == recompilador.IROpLDR && ult.OpCPU == cpu.OperacionLDR && ult.Rd == 15
+				if ult.Op != recompilador.IROpBXLR && !(ult.Op == recompilador.IROpLdm && ult.RLista&(1<<15) != 0) && !esLdrPc {
+					return ult.PC, nombreOpCPU(ult.OpCPU), "terminoIndirectoNoEmisible"
+				}
+			case recompilador.TerminoCaida, recompilador.TerminoRamaDirecta:
+			default:
+				return blkCulp.Clave.Dir, "ninguna", "terminoFueraDelSubconjunto"
+			}
+			return 0, "ninguno", "ninguno"
+		}
+		ofensorPc38, ofensorOp38, reglaOfensor38 = buscar()
+	}
 
 	total := len(traza)
 	pctCubierto := 0.0
@@ -2217,5 +2416,13 @@ func main() {
 		len(seleccionadas36), len(seleccionadas36), identicasControl36, primerDivergenteControl36, tiempoControlA, tiempoControlB)
 	fmt.Printf("A38_VENTANAS ventanas=%d bloquesNuevosTotales=%d ventanasCon0Nuevos=%d intentadas=%d exitosas=%d errorEmision=%d errorInstanciacion=%d tiempoEmisionTotal=%s tiempoInstanciacionTotal=%s medianaEmisionVentanaIntentada=%s medianaInstanciacionVentanaExitosas=%s nota=modeloAcumulativoCacheMasCierreSucesores_sinNuevosNoEmiteNiInstancia_cronometroSoloEntreFases\n",
 		len(ventanasA38), len(cacheBloquesA38), ventanasSinNuevos38, len(tiemposEmi38), exitosas38, ventanasErrorEmi38, ventanasErrorInst38, tiempoEmisionTotal38, tiempoInstTotal38, medianaEmision38, medianaInst38)
+	culpableStr38 := "ninguno"
+	if primerErrorPaso38 >= 0 {
+		culpableStr38 = primerErrorCulpable38.String()
+	}
+	fmt.Printf("A39_PRIMER_ERROR pasoLimite=%d bloqueCulpable=%s entradaPor=%s ofensorPc=%d opOfensor=%s regla=%s errorEmisor=%q\n",
+		primerErrorPaso38, culpableStr38, primerErrorEntrada38, ofensorPc38, ofensorOp38, reglaOfensor38, primerErrorTexto38)
+	fmt.Printf("A39_CENSO compilables=%d emisibles=%d noEmisibles=%d fueraDePredicado=%d pasosEnNoEmisibles=%d blxEnNoEmisibles=%d svcEnNoEmisibles=%d grupos=[%s] nota=oraculoSingletonEmitirWASMConPaginas1_suExitoEsEmisibleEnConjuntoCerrado\n",
+		compilables38, emisibles38, len(noEmisibles38), fueraDePredicado38, pasosNoEmisibles38, blxEnNoEmisibles38, svcEnNoEmisibles38, strings.Join(partesGrupos38, ";"))
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

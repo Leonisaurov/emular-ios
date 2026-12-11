@@ -19442,3 +19442,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cadena aplicada; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A46/B57 en curso; el frente V queda libre tras V18.
+
+### 2026-12-11 06:58 — B57 integrada (escena searchbar); B58 y V19 asignadas
+- Objetivo: integrar B57 (escena con UISearchBar y delegate solo-por-edición) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `c435fff`..`1a939cc` → `main` (`9c10e70`..`8e0fe67` en la línea integrada): la demo registra su delegate ANTES de fijar placeholder/texto (así el control «sin marcas al cargar» es significativo con el IMP vivo), el IMP real lee `text` vía svc7 durante el callback, una edición insertText: despacha una vez con «Hola!» leído dentro, y un setText: programático posterior no despacha (control negativo con IMP vivo). Gate `./maquina ./loader` completo y focalizado `TestDemoUIKit14B57 -v` verdes en destino, sha256 `b8986384…8375a139` reverificado y el 8766 sirve la ruta (`200 1552`), aún sin entrada en el manifiesto. Creadas B58 (UIPinchGestureRecognizer con segundo toque acotado) y V19 (registrar uikit14) asignadas a B y V.
+- Comando: `git cherry-pick c435fff f550722 1a939cc`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -run TestDemoUIKit14B57 -v ./maquina/`.
+- Salida: cherry-pick limpio; tests `ok`; volcado exacto; `200 1552`.
+- Estado: HECHO. Siguiente vía: A46-crítica/B58/V19 en curso.

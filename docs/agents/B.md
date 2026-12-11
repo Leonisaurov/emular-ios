@@ -3842,6 +3842,57 @@
     ok  	nucleo/loader	0.003s
     ```
 
+- Entrega B53 (2026-12-11, misma rama, sin push; commits `d92f7e2`
+  modelo+pintado, `daf7868` tests —este handoff va en el
+  siguiente). `UIActivityIndicatorView` mínimo reutilizando los
+  patrones bool/switch sin camino paralelo:
+  - Selectores modelados (declarado): `startAnimating`,
+    `stopAnimating`, `setAnimating:` (equivalente, bool en r2),
+    `isAnimating` (bool 0/1 en r0), `setHidesWhenStopped:` y
+    `hidesWhenStopped` (defecto true de UIKit al nacer, también
+    sin vista creada). No modelados: `color` ni
+    `activityIndicatorViewStyle` (fuera de alcance declarado); sin
+    target/action ni eventos nuevos. Sin frame: rect a cero
+    declarado (B28/B31) con el estado igualmente operativo.
+  - Fase derivada de `Maquina.Pasos` (declarado: no hay reloj real;
+    `EstadoHLE.Pasos` es espejo sincronizado en `Paso()` para que
+    el pintor trabaje solo sobre el contrato): fase =
+    `(Pasos/10) mod 12` radios; el brillo de cada radio decrece
+    con su edad tras la cabeza (`255-edad×16`). Sin avanzar pasos
+    dos renders son byte a byte idénticos (fijado); tras +10 pasos
+    la fase avanza un bucket y el píxel del radio superior cambia
+    de brillo derivado (255→239 en el volcado). Scroll ancestro
+    heredado del camino compartido (`rectPx`/`clipPx` del pintor,
+    como el resto de controles; sin scroll propio modelado).
+  - Parado: con `hidesWhenStopped=true` (defecto) no se pintan
+    radios (queda la pista); con `false` se pinta estático en
+    **fase 0** (elegido y declarado, aunque la fase derivada de
+    Pasos haya avanzado). Contrato plano:
+    `VistaPlana.IndicadorAnimando/Oculta/Fase` con la fase ya
+    derivada en la instantánea.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestIndicador' -v ./maquina/
+    === RUN   TestIndicadorRoundTripB53
+        activity_b53_test.go:95: indicador-roundtrip: start/stop/setAnimating/isAnimating y hidesWhenStopped por dispatch real
+    --- PASS: TestIndicadorRoundTripB53 (0.00s)
+    === RUN   TestIndicadorFaseB53
+        activity_b53_test.go:132: indicador-fase: estable sin pasos; tras +10 pasos el radio superior pasa de [255 255 255 255] a [239 239 239 255]
+    --- PASS: TestIndicadorFaseB53 (0.00s)
+    === RUN   TestIndicadorParadoB53
+        activity_b53_test.go:156: indicador-parado: hides=true oculta los radios; hides=false pinta fase 0 estática
+    --- PASS: TestIndicadorParadoB53 (0.00s)
+    === RUN   TestIndicadorSinFrameB53
+        activity_b53_test.go:181: indicador-sinframe: rect cero declarado y estado operativo
+    --- PASS: TestIndicadorSinFrameB53 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.097s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	2.722s
+    ok  	nucleo/loader	0.007s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

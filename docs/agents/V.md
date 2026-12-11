@@ -579,3 +579,54 @@ clave `"UIKit 4": "uikit4"` y de la opción `value="uikit4"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio (descartado
 sin commitear, contenido ya en `main`).
+
+## V9 — Registro de la quinta demo UIKit de B40 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B40: test + `web/demos/uikit5.json`); nada de
+V1–V8 se perdió al hacer `git reset --hard main` (punta `48a54c5`), y
+el árbol quedó limpio incluido `docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6/V7/V8 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit5"`, nombre visible «UIKit 5»,
+  `bundle "demo.nucleo.uikit5"`, `archivo "demos/uikit5.json"`, `tipo
+  demo`, icono del sistema existente (`app__icon--galeria` reutilizada,
+  SVG propio campo/texto sin CSS nuevo), `categoria "Sistema"` (la
+  misma que las demos UIKit de V3/V6/V7/V8), `arquitectura "ARMv7"`,
+  `descripcion "campo seguro, texto y switch UIKit"`, `mejora: true`,
+  `enLauncher: true` (`ordenLauncher: 19`, siguiente al de «UIKit 4»),
+  sin dock. `estado: "verificada"` con `estadoDetalle` literal a la
+  evidencia Go: `UITextField` «Secreto» con `secure=true` y modelo
+  intacto tras pintar (enmascara sin mutar), `UITextView` «Primera
+  linea\nSegunda linea» y `UISwitch` encendido (`TestDemoUIKit5B40`,
+  `docs/agents/B.md:2929-2935`); ruta HTTP 200 (1891 B);
+  click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 5": "uikit5"` en `DEMOS_POR_APP`, junto a
+  «UIKit 4» (nunca por bundle).
+- `web/index.html`: `<option value="uikit5">UIKit 5 · campo, texto y
+  switch</option>` en `#demo-select`, tras la de UIKit 4.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node):
+antes home 18 / dock 4 / total 24; después **home 19 / dock 4 /
+total 25**. El dock (HUD/Bloc/Tono/Terminal) no se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v9.mjs`): click en
+`.app[data-app="UIKit 5"]` → Ejecutar (un lote; la demo termina en 137
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit5`, eventos `UITextField setText:` +
+`setSecureTextEntry:` / `UITextView setText:` / `UISwitch
+setOn:animated:` reales, `errores=[]`. Captura
+`~/Develop/.tmp/v9-uikit5.png`: campo superior enmascarado con •••, el
+textview morado con «Primera linea / Segunda linea» y el switch
+encendido visibles en el teléfono. El gate conjunto en destino (8766,
+`cdp-check` + click «UIKit 5») lo ejecuta el orquestador al integrar.
+
+Verificación V9 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit5.json` → `200 1891`;
+`curl …/demos.js` → `200 24171` (8772 de este worktree); grep de la
+clave `"UIKit 5": "uikit5"` y de la opción `value="uikit5"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

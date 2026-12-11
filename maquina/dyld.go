@@ -1417,6 +1417,30 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else {
 				m.Registros.R[0] = 0
 			}
+		case "selectItemAtIndexPath:animated:scrollPosition:":
+			// UICollectionView (B39): selección programática por
+			// mensaje (índice en r2; animated/scrollPosition
+			// ignorados declarados). Fuera de rango se ignora
+			// conservando la selección (Diag), espejo del
+			// selectRow: de tabla (B38). Nunca dispara el delegate.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			meta, okMeta := m.HLE.IndexPaths[m.Registros.R[2]]
+			aplica := false
+			if okMeta {
+				if vista.ColeccionMulti {
+					aplica = meta.Seccion >= 0 && meta.Seccion < len(vista.ColeccionSecciones) &&
+						meta.Fila >= 0 && meta.Fila < len(vista.ColeccionSecciones[meta.Seccion])
+				} else {
+					aplica = meta.Seccion == 0 && meta.Fila >= 0 && meta.Fila < len(vista.ColeccionTitulos)
+				}
+			}
+			if aplica {
+				vista.ColeccionSelSec = meta.Seccion
+				vista.ColeccionSelItem = meta.Fila
+			} else {
+				m.Diag.Evento("hle", fmt.Sprintf("UICollectionView 0x%X selectItemAtIndexPath: fuera de rango (meta=%+v ok=%v): ignorado", receptor, meta, okMeta))
+			}
+			m.Registros.R[0] = receptor
 		case "section":
 			if meta, ok := m.HLE.IndexPaths[receptor]; ok {
 				m.Registros.R[0] = uint32(meta.Seccion)

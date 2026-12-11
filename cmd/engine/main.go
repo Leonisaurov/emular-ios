@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
 	"math"
 	"strconv"
 	"strings"
@@ -325,6 +326,41 @@ func main() {
 		js.CopyBytesToJS(destino, datos)
 		return fmt.Sprintf(`{"ancho":%d,"alto":%d,"pixeles":%d}`,
 			maq.HLE.Ancho, maq.HLE.Alto, maq.HLE.Pixeles)
+	}))
+	// presentarDemo compone la jerarquía VistaUI vigente sobre el
+	// framebuffer del HLE (PresentarCuadro exportado de maquina: el
+	// mismo camino de presentación que usa la ruta GL) y mide el
+	// cuadro compuesto. Es la vía de dibujo de las demos sin GL
+	// (p. ej. uikit): en la ruta de producto la composición solo
+	// ocurre al presentar un cuadro GL (tramaPendiente), que una
+	// demo de vistas nunca produce, y el canvas quedaba en blanco.
+	// Sin jerarquía es no-op estricto (no toca Pixeles/TramaHash):
+	// las demos instrumentales siguen con pixeles=0 y la ruta IPA
+	// no lo llama, así que su hash y conteo GL no cambian.
+	motor.Set("presentarDemo", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if len(maq.HLE.Vistas) == 0 && len(maq.HLE.Botones) == 0 {
+			return `{"pixeles":0}`
+		}
+		maq.HLE.PresentarCuadro()
+		datos := maq.HLE.Framebuffer
+		h := fnv.New64a()
+		_, _ = h.Write(datos)
+		color := maq.HLE.ColorLimpio
+		n := 0
+		for i := 0; i+3 < len(datos); i += 4 {
+			if datos[i] != color[0] || datos[i+1] != color[1] || datos[i+2] != color[2] {
+				n++
+			}
+		}
+		maq.HLE.Pixeles = n
+		maq.HLE.TramaHash = h.Sum64()
+		maq.HLE.UltimosPixeles = n
+		maq.HLE.UltimoTramaHash = maq.HLE.TramaHash
+		if len(maq.HLE.UltimoFramebuffer) != len(datos) {
+			maq.HLE.UltimoFramebuffer = make([]byte, len(datos))
+		}
+		copy(maq.HLE.UltimoFramebuffer, datos)
+		return fmt.Sprintf(`{"pixeles":%d,"ancho":%d,"alto":%d}`, n, maq.HLE.Ancho, maq.HLE.Alto)
 	}))
 	// tocar entrega un toque de la pantalla del teléfono a la app cargada.
 	motor.Set("tocar", js.FuncOf(func(this js.Value, args []js.Value) interface{} {

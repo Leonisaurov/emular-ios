@@ -504,6 +504,28 @@
     if (!lienzo || !estado) return;
     var ctx = lienzo.getContext("2d");
     if (!ctx) return;
+    /* Demos sin GL (p. ej. uikit): componen su VistaUI en el
+       framebuffer del motor (motor.presentarDemo, mismo camino de
+       presentación que la ruta GL) y se pintan en el teléfono como
+       el IPA. Sin jerarquía el motor devuelve pixeles=0 (no-op) y
+       el teléfono vuelve a la pantalla home del launcher. */
+    if (!ipaRenderActiva && motor && typeof motor.presentarDemo === "function") {
+      try {
+        var pd = JSON.parse(motor.presentarDemo());
+        if (pd && pd.pixeles > 0) {
+          estado.pixeles = pd.pixeles;
+          pintarTramaTelefono();
+        } else if (pd) {
+          var marcoDemo = el("phone-frame");
+          if (marcoDemo && !marcoDemo.hidden) {
+            marcoDemo.hidden = true;
+            var inicioDemo = el("home-screen");
+            if (inicioDemo) inicioDemo.hidden = false;
+            ultimaTramaTelefono = "";
+          }
+        }
+      } catch (e) { /* sin VistaUI que componer en esta instantánea */ }
+    }
     var pixeles = null;
     if (estado.icono) {
       try {

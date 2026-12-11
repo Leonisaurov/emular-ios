@@ -591,3 +591,30 @@ de ningún tramo). Declaración: ventana mixta declarada de 1M pasos
 de conexión de producto (A17, sobre la ventana completa) no se toca —
 este segmento mide el traspaso en la frontera de la ruta, no una nueva
 política de conexión— y nada queda enchufado al motor.
+
+**Mixto con primer tramo WASM (A27, solo instrumento):** el primer tramo
+del segmento mixto se sustituye por el módulo emitido (cierre de 14
+bloques, multipágina, SVC como frontera de estado) ejecutado en Node
+sobre el mismo estado inicial de la ventana, reutilizando la medición de
+emisión/instanciación/ejecución de esta misma corrida de perfil
+(última instancia: marco transferido). En su frontera SVC
+(estado=1/id=-2, puerta a los 27 pasos), el traspaso lleva una máquina
+intérprete fresca por ejecución real (drive con el patrón de eventos de
+la traza, setup excluido, como el traspaso honesto de A26 —sin trasplantar
+campos sin ejecutar—) al mismo paso y verifica estado idéntico frente al
+marco WASM (registros/CPSR/PC/thumb/memoria fuera del marco ABI [0,76));
+después continúa en intérprete hasta la ventana declarada de 1M pasos.
+Equivalencia final mixta-WASM frente a la pura a 1M: `true` en todo en
+dos corridas deterministas (paso divergente: −1, ninguno; de haber
+divergido se declararía no localizado, porque el tramo WASM no es
+ejecutable paso a paso desde este instrumento y no se afirma ningún
+lockstep diagnóstico no ejecutado). Costes por tramo, corrida 1:
+emisión mediana 20,9 µs, instanciación en Node solo-instantiate
+1,80 ms (copia de imagen fuera de ambos cronómetros y no medida; coste
+total por ventana ≥ instanciación + copia de imagen no medida),
+ejecución Node 10,9 µs, drive de traspaso 19,2 µs e intérprete después
+187,3 ms para 999973 pasos (los tiempos absolutos varían con la carga).
+Declaración: ventana mixta-WASM declarada de 1M pasos, prohibido
+extrapolar a los 10M, sin ventaja afirmada; la instanciación medida
+domina el coste por ventana medido en esta escala, como en A24/A25, y
+nada queda enchufado al motor.

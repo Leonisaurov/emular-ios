@@ -1092,3 +1092,21 @@ afirmar que «arreglando X» la ruta acumulativa sea viable (medición
 posterior y decisión D5, fuera de alcance)—. La equivalencia de A36, los
 conteos de A38/A40/A41/A44, los snapshots de A26/A27 y el predicado
 quedan intactos en la misma corrida.
+
+**Unión de los tres conjuntos (A46, solo instrumento):** excluyendo a la
+vez los 13 bloques concretos (los 10 de `0x62A18` + `{0x63ECC, 0x63EA0}` +
+`{0x623F2}`) y recalculando por subconjunto sobre los mismos cierres de
+A45 —no sumando las filas separadas— se liberan **91 contaminados y
+6005557 pasos (93,6 % de los 6414123)**; quedan **684 bloques con 408566
+pasos (6,4 %)**. El recálculo conjunto **coincide exactamente con la suma
+de las filas separadas de A45** (91 bloques; 6005557 pasos): el solape
+medido es **cero** — ningún bloque liberado por más de un conjunto
+separado (0) y ningún bloque liberado solo por la unión cruzando
+conjuntos (0)—, así que en esta traza los tres conjuntos desbloquean
+poblaciones disjuntas. Lectura acotada a esta traza/modelo: el
+desbloqueo conjunto medido de esos 13 PC es el 93,6 % de los pasos
+contaminados con solo 91 de 775 bloques — sin afirmar que «arreglando
+esos 13» la ruta acumulativa sea viable (medición posterior y decisión
+D5, fuera de alcance)—. La equivalencia de A36, los conteos de
+A38/A40/A41/A44/A45, los snapshots de A26/A27 y el predicado quedan
+intactos en la misma corrida.

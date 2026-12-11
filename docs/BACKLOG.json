@@ -1591,6 +1591,19 @@
       "proxima_accion": "Entrada UIKit 6 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
+      "id": "V11-ENTRADA-WEBGL2",
+      "objetivo": "Entrada visible a la página del prototipo WebGL2 (scripts/c2-webgl.html, arnés C) desde la vista principal: enlace en el centro de desarrollo a la página real servida (con su estado honesto de prototipo/opt-in y backend software por defecto declarados), verificando que la página abre y su escena 3D responde sin tocar el 8766 de integración hasta el gate del orquestador",
+      "prioridad": 4,
+      "dependencias": ["V10-REGISTRO-UIKIT6"],
+      "criterios_aceptacion": ["enlace visible en la vista principal a la página C2 real servida (HTTP 200 citado desde el worktree) con su texto de estado sin afirmar ventaja de WebGL2 sobre el backend software", "la página abre en el navegador (sonda CDP propia en tu puerto: título/escena sin errores de consola citados) sin romper la vista principal (cdp-check propio en tu puerto en verde)", "sin tocar el arnés C (cmd/c2escena, scripts/c2-webgl.html) salvo lo mínimo de servirlo si hace falta, declarado"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/index.html", "web/arranque.js", "web/styles.css", "docs/agents/V.md"],
+      "commit_base": "b8c4722",
+      "evidencia": "Mapa V2: WebGL2 solo en el arnés (scripts/c2-webgl.html + cmd/c2escena), sin entrada en la vista principal (grep webgl en web/arranque.js = 0); C12 (corrida limpia de costes) sigue pendiente en el backlog",
+      "proxima_accion": "Servir/verificar la página C2 desde tu worktree y enlazarla en el centro de desarrollo"
+    },
+    {
       "id": "E1-REGRESION-SEGURIDAD",
       "objetivo": "Suite de regresión y robustez independiente: fuzzing acotado de loader/Mach-O/ZIP, límites de memoria y rutas, fugas en sesiones largas (sin calificar crecimiento como fuga sin demostrarlo)",
       "prioridad": 5,

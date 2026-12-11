@@ -18729,6 +18729,14 @@
   `node scripts/cdp-entrada-check.mjs --selftest` (8/8 guardas + 6/6 orígenes, verificado en destino).
 - Salida: cherry-picks aplicados; selftest `ok:true`.
 - Estado: HECHO. Siguiente vía: re-corrida larga50 serializada del orquestador; A18-fix/B11/C13-crítica en curso.
+
+### 2026-12-11 00:16 — Re-corrida larga50 del orquestador invalidada (target 8766 recargado externamente)
+- Objetivo: ejecutar la dosis larga50 en ventana serializada tras integrar D16.
+- Hecho: la corrida quedó en segundo plano 2h20 sin imprimir resultado (el script solo emite el JSON al terminar). Sondeo de solo lectura del orquestador sobre el target 8766: `pasos=416, pixeles=0` — la página había sido recargada externamente (otro frente navegó el target compartido a mitad de secuencia, la misma causa clasificada en D16; el motor reinició desde el launcher). El proceso seguía vivo esperando respuestas CDP sobre la página equivocada: no estaba trabajando en la corrida. Se cortó el proceso propio (SIGTERM) por decisión con el usuario; el intento queda **invalidado** (ni evidencia de dosis ni de movimiento) y la evidencia larga limpia sigue siendo la de D14 (+69,2M pasos, `interferido=false`, bola en el spawn a reloj 20ms). La dosis larga50 en ventana realmente exclusiva queda pendiente de una ventana sin otros frentes en el 9222.
+- Comando: `node scripts/cdp-entrada-check.mjs http://127.0.0.1:8766/ ~/Develop/.tmp/d16-larga50.png larga50` (orquestador, segundo plano, PID 3421770);
+  sondeo CDP de solo lectura (`NucleoMotor.estado()` → `{pasos:416, pixeles:0}`); `kill 3421770`.
+- Salida: sin JSON de corrida (proceso terminado por SIGTERM, exit 143); sondeo con target reiniciado.
+- Estado: HECHO (intento invalidado y registrado). Siguiente vía: A18-fix/B11 en curso; re-corrida larga50 solo en ventana sin otros usuarios del 9222.
 - Nota de orden: esta entrada quedó al final del fichero aunque el registro tiene entradas previas insertadas por ancla; el contenido está completo en `agents/D.md`.
 
 ### 2026-12-10 21:56 — C13 integrada (vistas sobre WebGL en arnés; costes no-evidencia)

@@ -396,3 +396,33 @@ exportado `ComprobarVentanaBlxSVC`) y `tiempoCalientePuro` (solo
 guardia 276,6 µs una vez por ventana frente a 33,9 µs de caliente puro
 en 27 pasos. El `pasosPorSegundo` de la ruta IR se deriva solo del
 caliente puro y sigue sin extrapolarse más allá de la frontera.
+
+**Ventana dinámica (A22, solo instrumento `recompilador/perfil`):** al
+parar en sin-bloque, si el destino (PC enmascarado + modo) fue observado
+en la traza de 10M y no se añadió antes, se descubre desde ahí sobre la
+memoria completa (el stub vive fuera de los segmentos del Mach-O, no en
+la instantánea de código), se fusiona y se re-chequea la guarda
+(cronometrada aparte en `tiempoGuardia` acumulado); ningún bloque se
+inventa y el predicado de cobertura se publica desde la foto previa a la
+extensión. Resultado determinista en dos corridas (solo varía TIEMPO):
+`destinosAnadidos=1` (`arm:0x132D58:visitas=36`,
+`bloquesDescubiertos=2`, bloque destino `term=svc,svc=435,instrs=1`).
+La **nueva frontera declarada** es el rechazo de la guarda extendida en
+la misma ventana ejecutada: paso 27 (`ejecutadosAntesFrontera=27`,
+5 bloques), PC `0x132D58`. Antes de añadir la guarda pasaba
+(`guardaPreBlxReg=true, guardaPreSVC=false`); con el bloque SVC añadido,
+la ventana completa pasa a contener BLX-reg + SVC y §6 la rechaza antes
+de ejecutar el destino. El instrumento diagnostica además
+`blxRegPrefijoEjecutado=0`: el BLX-reg del mapa previo no se ejecutó en
+el prefijo comparable; aun así la guarda vigente es sobre la ventana
+completa, no por trayecto, y refinarla es decisión del punto de conexión
+fuera del alcance solo-perfil de A22. Además el destino es en sí una
+frontera SVC y `EjecutarIR` para antes de ella: superada la guarda,
+pararía en el mismo PC con 27 ejecutadas (el instrumento descuenta la
+SVC contada como frontera en `ejecutadosAntesFrontera`). Equivalencia
+exacta en esta frontera (registros/CPSR/PC/modo/memoria completa, mismo
+método A21) y cobertura intacta (91,70 %, 1955 compilables sobre 1992
+previos, 137 no soportadas). Sin afirmar velocidad ni extrapolar: el
+resto de la ventana sigue siendo fallback al intérprete declarado hasta
+que el punto de conexión decida guarda por trayecto, segmento mixto con
+reanude en el SVC o sincronización `PorBLX`.

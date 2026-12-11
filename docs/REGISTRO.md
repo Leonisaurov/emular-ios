@@ -19022,3 +19022,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A33/B31/D17 en curso (D17 con el CDP en exclusiva).
+
+### 2026-12-11 04:32 — B31 integrada (UITextField); B32 asignada
+- Objetivo: integrar B31 (UITextField una línea con entrada segura) con sus dos condiciones (cherry-pick con gate repetido en destino y aclaración del cursor).
+- Hecho: cherry-pick `4bb2a08`..`fd605eb` → `main` (`72e2abd`..`c0ac60e`). En destino, repetidos con salida literal: gate `./maquina ./loader` ok y los 4 tests B31 `-v` PASS con su volcado (`textfield-salto-linea`, `textfield-dispatch`, `textfield-secure` •×7 sin mutar, `textfield-edicion`), más los tests B12 de origen (placeholder/cursor visual) en verde. El enmascarado cuenta solo las runas de la primera línea; la edición al final se generalizó a UITextField+UITextView sin romper B29. WASM reconstruido. Creada B32 (UIStepper) asignada a B.
+- Comando: `git cherry-pick 4bb2a08 fbd5b29 2135dd8 fd605eb`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 -run 'TextField' -v ./maquina/`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; 7 PASS en el filtrado TextField (4 B31 + 3 B12); build js ok.
+- Estado: HECHO. Siguiente vía: A33/B32/D17 en curso (D17 con el CDP en exclusiva).

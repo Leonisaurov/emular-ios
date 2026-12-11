@@ -1232,7 +1232,7 @@
       "prioridad": 4,
       "dependencias": ["B30-UISLIDER"],
       "criterios_aceptacion": ["setText:/text round-trip por _objc_msgSend; secure=true pinta •×N sin tinta del texto real y el modelo conserva el texto (tests de píxeles y de round-trip)", "insert/delete al final del modelo visibles en text; sin teclado ni cursor fingidos (declarado)", "sin regresión B1-B30 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
       "commit_base": "da19a0a",
@@ -1251,6 +1251,19 @@
       "commit_base": "da19a0a",
       "evidencia": "A32: clase A = 250552 pasos (2,51 %) con BLX-reg previo al SVC del segmento; conteoBLXreg=3516 en la traza; destinos no medidos",
       "proxima_accion": "Registrar destinos PC de cada BLX-reg en la traza de 10M"
+    },
+    {
+      "id": "B32-UISTEPPER",
+      "objetivo": "Modelo UIStepper mínimo: value/minimumValue/maximumValue/stepValue por despacho con clamp, toque en las mitades −/+ que incrementa/decrementa en stepValue con dispatch valueChanged solo por gesto (setValue: programático sin evento, como en B30), wraps=false declarado, pintado de las dos mitades con el valor",
+      "prioridad": 4,
+      "dependencias": ["B31-UITEXTFIELD"],
+      "criterios_aceptacion": ["setValue:/value y min/max/step por _objc_msgSend con clamp en setter y en gesto (tests con floats discriminantes)", "toque en −/+ cambia el valor en stepValue exacto con tope en min/max; valueChanged solo por gesto con cambio (fijado con IMP)", "pintado: mitades distinguibles y valor en píxeles (volcado); sin regresión B1-B31"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B31 integrada (UITextField); UIStepper no modelado en el catálogo HLE (slider B30 aporta el patrón de floats/valueChanged)",
+      "proxima_accion": "UIStepper con toque −/+ por stepValue y valueChanged por gesto"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -1237,3 +1237,17 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 3.175s` / `ok      nucleo/cpu 0.011s`.
+  - Condición del crítico A28 (menor, solo reporte): el bucle A28 mutaba
+    los contadores compartidos `hechosPuro`/`hechosMixtoWasm` antes de
+    imprimir A26/A27, que reportaban 10M en vez de su ventana de 1M.
+    Snapshot de ambos contadores antes del bucle A28, servido a las
+    impresiones A26/A27 (sin cambio de medición ni del predicado).
+    Re-corrida de 10M tras el arreglo, salida literal:
+    `A26_CONTINUACION ventanaExtendida=1000000 pasosMixto=1000000 …
+    pasosPuro=1000000`;
+    `A27_CONTINUACION ventanaExtendida=1000000 pasosMixtoWasm=1000000 …`;
+    `A28_MIXTO_10M checkpoints=10 todosTrue=true
+    primerCheckpointDivergente=-1 …`.
+    Gate de la condición:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 3.988s` / `ok      nucleo/cpu 0.082s`.

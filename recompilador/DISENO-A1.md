@@ -883,13 +883,21 @@ instanciación (tiempo 0). Totales deterministas en dos corridas (salvo
 TIEMPO): **1321 bloques nuevos** acumulados, **58 ventanas con 0
 nuevos** y **134 ventanas con error de emisión** (el cierre acumulativo
 incorpora un bloque no emisible y a partir de ahí toda emisión
-acumulativa falla en validación: la instanciación solo se midió en las
-ventanas previas con emisión exitosa). Tiempo total de emisión
-12,6/13,0 ms y de instanciación 76,2/64,7 ms (medianas por ventana con
-emisión intentada/exitosa: 34,6/33,1 µs y 1,45/1,39 ms —la mediana de
-instanciación es sobre las ventanas instanciadas—). Frente a la
-ejecución por tramos de la misma corrida (mixta 296,5/303,5 ms hasta el
-paso 9060093), emisión+instanciación suman el **26–30 %** medido: es el
+acumulativa falla en validación). Poblaciones de las medianas
+(condición del crítico A38, etiquetadas en la salida): de las 229
+ventanas, 58 sin nuevos no emiten; de las **171 intentadas**, **37
+exitosas** (emisión+instanciación) y **134 con error de emisión**
+(`errorInstanciacion=0`: los contadores van separados y suman 171). La
+mediana de emisión es sobre las 171 intentadas —dominada por los fallos
+rápidos de validación— y la de instanciación **solo sobre las 37
+exitosas tempranas** (sesgo de selección: son las primeras, antes de que
+el modelo acumulativo se rompa). Tiempo total de emisión
+12,6/13,0 ms y de instanciación 76,2/64,7 ms (mediana de emisión
+intentada 34,6/33,1 µs; mediana de instanciación exitosa 1,45/1,39 ms).
+Frente a la ejecución por tramos de la misma corrida (mixta 296,5/303,5 ms hasta el
+paso 9060093), emisión+instanciación suman el **26–30 % en las dos
+corridas del autor; 21–30 % sumando las dos re-corridas del crítico
+(20,9 % y 26,0 %)** —orden de un cuarto— medido: es el
 coste fijo por ventana de este modelo acumulativo en esta traza, no
 una ventaja ni desventaja de ruta (la condición de A37 sin ventaja
 medida sigue valiendo para la continuación; aquí solo se completa el

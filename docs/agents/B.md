@@ -1440,3 +1440,34 @@
     ok  	nucleo/maquina	0.144s
     ok  	nucleo/loader	0.002s
     ```
+
+- Condiciones del crítico B20 (commits `0bffa89` fix, `b4dcd53`
+  tests —este handoff va en el siguiente): bug confirmado del item
+  fantasma 0 en `arrayWithObjects:` (0/1 objetos sembraban
+  `[R2,R3]` sin filtrar el nil inicial y `setItems:` creaba
+  `ItemsTab[0]`, dejando muerta media barra de 1 item), corregido
+  en general: la secuencia completa `[R2, R3, pila...]` se corta en
+  el PRIMER nil. Además el borde derecho exacto de un hueco
+  (`x == borde`) clampea al último índice en vez de descartarse.
+  Corrección a la descripción de B20: los items NO son entradas de
+  `Botones`; tienen dispatcher propio (`despacharTabBarUIKit`) que
+  comparte helpers con botones/switches
+  (`transformadaScrollHit`, `botonAlcanzable`).
+  Tests ejecutados vía `_objc_msgSend`: longitudes 0/1/2 sin fantasma
+  y selección en toda la anchura incluido el borde; getters
+  `badgeValue`/`items` por dispatch (no sólo estado interno); toque
+  en hueco SIN delegate registrado (selecciona sin crash y sin
+  despacho `didSelectItem:`).
+
+  ```
+  $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestArrayWithObjectsLongitudesB20|TestTabBarGettersYSinDelegateB20' -v ./maquina/
+  === RUN   TestArrayWithObjectsLongitudesB20
+  --- PASS: TestArrayWithObjectsLongitudesB20 (0.00s)
+  === RUN   TestTabBarGettersYSinDelegateB20
+  --- PASS: TestTabBarGettersYSinDelegateB20 (0.00s)
+  PASS
+  ok  	nucleo/maquina	0.005s
+  $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+  ok  	nucleo/maquina	0.138s
+  ok  	nucleo/loader	0.002s
+  ```

@@ -475,3 +475,52 @@ Verificación V6 (literal): `node --check web/demos.js` y
 clave `"UIKit 2": "uikit2"` y de la opción `value="uikit2"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher.
+
+## V7 — Registro de la tercera demo UIKit de B38 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B38: `maquina/dyld.go`, test B38,
+`web/demos/uikit3.json`, wasm); nada de V1–V6 se perdió al hacer
+`git reset --hard main` (punta `4a96bec`).
+
+Registrado con el patrón probado de V3/V6 y cableado completo por nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit3"`, nombre visible «UIKit 3»,
+  `bundle "demo.nucleo.uikit3"`, `archivo "demos/uikit3.json"`, `tipo
+  demo`, icono del sistema existente (`app__icon--galeria` reutilizada,
+  SVG propio tabla/scroll sin CSS nuevo), `categoria "Sistema"` (la
+  misma que las demos UIKit V3/V6), `arquitectura "ARMv7"`,
+  `descripcion "navegación, tabla y scroll UIKit"`, `mejora: true`,
+  `enLauncher: true` (`ordenLauncher: 17`, siguiente al de «UIKit 2»),
+  sin dock. `estado: "verificada"` con `estadoDetalle` literal a la
+  evidencia Go: pila `[raíz, «Segundo»]` con título-top «Segundo» en
+  barra, tabla de 2 secciones con selección (1,1) y `offsetY=66` en
+  scroll ancestro (`TestDemoUIKit3B38`, `docs/agents/B.md:2842-2847`);
+  ruta HTTP 200 (3944 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 3": "uikit3"` en `DEMOS_POR_APP`, junto a
+  `"UIKit"`/`"UIKit 2"` (nunca por bundle).
+- `web/index.html`: `<option value="uikit3">UIKit 3 · navegación, tabla
+  y scroll</option>` en `#demo-select`, tras la de UIKit 2.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node):
+antes home 16 / dock 4 / total 22; después **home 17 / dock 4 /
+total 23**. El dock (HUD/Bloc/Tono/Terminal) no se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v7.mjs`): click en
+`.app[data-app="UIKit 3"]` → Ejecutar (un lote; la demo termina en 328
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit3`, eventos `UIScrollView setContentOffset:` /
+`UITableView setSections:` / `selectRow:atIndexPath:…:` reales,
+`errores=[]`. Captura `~/Develop/.tmp/v7-uikit3.png`: barra de
+navegación y tabla desplazada por el scroll (filas Dos/Tres · Rojo/
+Verde/Azul, «Verde» seleccionada = (1,1)) visibles en el teléfono. El
+gate conjunto en destino (8766, `cdp-check` + click «UIKit 3») lo
+ejecuta el orquestador al integrar.
+
+Verificación V7 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit3.json` → `200 3944`;
+`curl …/demos.js` → `200 21386` (8772 de este worktree); grep de la
+clave `"UIKit 3": "uikit3"` y de la opción `value="uikit3"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher.

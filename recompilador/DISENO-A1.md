@@ -441,3 +441,36 @@ previos, 137 no soportadas). Sin afirmar velocidad ni extrapolar: el
 resto de la ventana sigue siendo fallback al intérprete declarado hasta
 que el punto de conexión decida guarda por trayecto, segmento mixto con
 reanude en el SVC o sincronización `PorBLX`.
+
+**A/B emisor WASM en la misma ventana (A23, solo instrumento):** en los
+27 pasos comparables, la ruta IR-Go publica `tiempoCalientePuro`
+(56,3/46,7 µs en dos corridas; solo `EjecutarIR`, guarda aparte en
+`tiempoGuardia` acumulado 426,8/384,5 µs inicial+re-chequeo, frío
+86,1/83,7 ms y descubrimiento dinámico 10,7/8,7 µs aparte), con
+equivalencia exacta frente al intérprete en esa frontera. La ruta WASM
+**no llega a módulo en esta ventana real**: emitir los 5 bloques
+ejecutados en la ruta (`0x3FD8, 0x3FF0, 0x3FFC, thumb:0x4004,
+0x71038`) falla en validación —primer error por orden de emisión:
+`emisor: bloque sucesor arm:0x4000 no descubierto`— en los 201 intentos
+(`exitosEmision=0`, mediana 521/541 ns **de intentos fallidos hasta ese
+error**, no coste de una emisión completa porque no hay módulo).
+Instanciación en Node y ejecución en Node quedan por tanto
+`no-aplica(sin-modulo)` —ni dominan ni existen en esta ventana— y la
+equivalencia WASM es no verificable. Más allá del primer error, el
+diagnóstico del instrumento (espejo de `validarEmision`) lista en la
+propia ruta: sucesor de caída `arm:0x4000` fuera de la ruta tras el BLX
+de `0x3FFC`, sucesor `thumb:0x4024` fuera tras el BLX de `thumb:0x4004`,
+y el bloque `arm:0x71038` con `cargaPC@0x7103C` (Rd=15,
+`emisor.go:204`) y terminador indirecto no emitible (`emisor.go:245`);
+el destino añadido `svc 435` es además término SVC fuera del subconjunto
+(`emisor.go:248`). Sumar el cierre de sucesores no basta: arrastraría
+bloques no ejecutados y seguiría chocando con carga-a-PC y SVC. Queda
+también por revisar, si el subconjunto se ampliara, el ABI de memoria de
+1 página (`emisor.go:147`) frente a las direcciones guest de la ventana;
+no se afirma ningún OOR concreto sin ejecución. Declaración: ventana
+comparable de 27 pasos, prohibido extrapolar a los 10M y sin ventaja
+afirmada; siguiente vía concreta, una tarea que autorice `emisor.go`
+(LDR-PC por id dinámico como en A20, SVC como frontera de estado del
+ABI, política de cierre de sucesores y revisión del ABI de memoria) y
+re-mediir entonces instanciación (cronómetro propio en Node) y ejecución
+por separado.

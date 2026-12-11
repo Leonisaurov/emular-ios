@@ -1305,6 +1305,19 @@
       "proxima_accion": "SegmentedControl con selección exclusiva por gesto y valueChanged"
     },
     {
+      "id": "V2-ESCENARIOS-VISIBLES",
+      "objetivo": "Mapa honesto de visibilidad web por frente: para cada funcionalidad integrada demostrable (controles B25-B33, backend/C2, recompilador A, persistencia), declarar si ya existe un escenario ejecutable real en la vista (demo JSON/bin/IPA vía motor) o solo existe como test Go/HLE sin demo web, con la siguiente vía concreta por pieza; actualizar estados del manifiesto solo con esa evidencia",
+      "prioridad": 4,
+      "dependencias": ["V1-LAUNCHER-MANIFEST"],
+      "criterios_aceptacion": ["tabla en docs/agents/V.md por funcionalidad: visible-hoy (demo que la ejecuta) vs sin-demo-web (test Go), con comando/ruta que lo prueba", "ninguna entrada nueva en el launcher sin binario real ejecutable vía NucleoDemos.cargar/loadIPA", "si una demo existente ya ejercita un control B nuevo, el manifiesto/tabla lo refleja con su evidencia; si no, queda declarado con la vía para crearlo"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "docs/agents/V.md", "docs/COMPATIBILIDAD.md"],
+      "commit_base": "5bf74cc",
+      "evidencia": "V1 integrada en main (e5ac46f..5bf74cc); controles B25-B32 viven como tests Go/HLE y su presencia en demos web no está mapeada (Galería/frameworks es el candidato)",
+      "proxima_accion": "Inventariar visibilidad real por funcionalidad y actualizar el manifiesto solo con demos ejecutables"
+    },
+    {
       "id": "E1-REGRESION-SEGURIDAD",
       "objetivo": "Suite de regresión y robustez independiente: fuzzing acotado de loader/Mach-O/ZIP, límites de memoria y rutas, fugas en sesiones largas (sin calificar crecimiento como fuga sin demostrarlo)",
       "prioridad": 5,

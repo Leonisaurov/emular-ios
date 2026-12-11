@@ -792,7 +792,38 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 2.692s` / `ok      nucleo/cpu 0.009s`.
+  - Siguiente tarea concreta: ninguna familia del subconjunto emitido
+    pendiente salvo VFP-decisión (§7); el siguiente paso con sentido es
+    el A/B de velocidad en el motor con el punto de conexión, o PC-en-
+    lista vía id dinámico en el emisor si se prioriza.
+
+- A20-EMISOR-PC-LISTA (2026-12-10; commits `4d0c25b` emisor+tests; sin
+  push, sin enchufar, sin afirmar velocidad):
+  - PC en lista emitido vía **id dinámico**: tras el bucle de carga, el
+    valor de PC (bit 0 = modo, resto enmascarado) se resuelve contra
+    cada clave emitida (dir+Thumb) con una cadena if/else; sin
+    coincidencia, frontera estado=1/id=-2 sin ejecutar a ciegas (nunca
+    salto estático inventado). STM con PC en lista almacena el PC de la
+    instrucción, como el intérprete. Para poder resolver destinos
+    dinámicos, `EmitirWASM` emite ahora **todo el mapa recibido**
+    (orden determinista por clave, entrada fijada en `run`) en vez de
+    solo el alcance estático desde la entrada.
+  - Diferenciales Node vs `EjecutarIR` (estado completo + centinelas):
+    POP Thumb PC par→ARM e impar→Thumb (cambio de modo), LDMIA con PC a
+    otro bloque emitido, y PC desconocido (estado=1/id=-2 asertados,
+    carga y writeback previos aplicados en ambas rutas).
+  - Huecos del crítico A19 cerrados ejecutando: callee Thumb→ARM que lee
+    LR (`mov r0,lr` en la rutina ARM: r0=7 impar asertado en Node) y
+    desborde vía BLX-imm (cadena anidada real de 65 BLX-imm
+    A32→Thumb-stub→A32: la 65ª para con estado=1/id=-2, LR intacto en
+    0x881 del 64º enlace y r0 centinela intacto). Bug cazado al fijarlo:
+    la constante 64 del chequeo de desborde se emitía como byte sleb
+    crudo (−64, comparación siempre falsa) —hace LR=516 en vez de 256 en
+    la primera versión del test—; corregido con `constEmisor(64)` dentro
+    del mismo arreglo (la guarda SP<64 sigue yendo antes de fijar LR).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.792s` / `ok      nucleo/cpu 0.013s`.
   - Siguiente tarea concreta: ninguna familia del emisor pendiente salvo
     VFP-decisión (§7); el siguiente paso con sentido es el A/B de
-    velocidad en el motor con el punto de conexión, o PC-en-lista vía id
-    dinámico en el emisor si se prioriza.
+    velocidad en el motor con el punto de conexión.

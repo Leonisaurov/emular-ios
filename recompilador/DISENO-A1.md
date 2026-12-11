@@ -342,14 +342,18 @@ del estado ya aplicado —frontera precisa, como `EjecutarIR`—; BX LR sale
 con estado 0 e id=-1 también exportado en +72.
 
 **Frontera explícita (error, nunca emisión silenciosa incorrecta):**
-PC en lista (LDM/POP con PC), BLX por registro, SVC y
-demás fronteras HLE, VFP/coproc, extender, tablas TBB/TBH, cargas a PC y
-cualquier terminador indirecto distinto de BX LR. El test
-`TestEmitirFueraDeSubconjunto` fija LDM-PC/SVC/BLX-reg como errores;
-BL (directo) se emite desde A18 y BLX inmediato desde A19 con retorno
-por la pila del dispatcher (diferenciales Node: llamada simple con
-continuación, BL anidado, BLX A32→Thumb, BLX Thumb→ARM y anidado
-BLX→BL; destino ausente del conjunto emitido = error).
+BLX por registro, SVC y demás fronteras HLE, VFP/coproc, extender,
+tablas TBB/TBH, cargas a PC y cualquier terminador indirecto distinto de
+BX LR o LDM/POP con PC. El test `TestEmitirFueraDeSubconjunto` fija
+SVC/BLX-reg como errores; BL (directo) se emite desde A18 y BLX
+inmediato desde A19 con retorno por la pila del dispatcher (diferenciales
+Node: llamada simple con continuación, BL anidado, BLX A32→Thumb, BLX
+Thumb→ARM y anidado BLX→BL; destino ausente del conjunto emitido =
+error). PC en lista se emite desde A20 vía id dinámico: el valor
+cargado se resuelve en ejecución contra cada clave emitida (dir+modo);
+sin coincidencia, frontera estado=1/id=-2 sin ejecutar a ciegas.
+Por eso `EmitirWASM` emite todo el mapa recibido (orden determinista
+por clave), no solo el alcance estático desde la entrada.
 
 **Verificación ejecutable (A14/A15):** `TestEmitirWASMNodeBloques`
 instancia el módulo en Node (v22 en esta VM; sin node el test salta con

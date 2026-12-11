@@ -1024,7 +1024,7 @@
       "prioridad": 4,
       "dependencias": ["B21-UITableView-MIN"],
       "criterios_aceptacion": ["selección y delegate reportan section/fila correctos con ≥2 secciones (test por dispatch)", "pintado: cabeceras y filas en píxeles exactos, recorte al rect de la tabla como en C1", "sección única de B21 conserva su comportamiento (suite en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
       "commit_base": "da19a0a",
@@ -1056,6 +1056,19 @@
       "commit_base": "da19a0a",
       "evidencia": "A27: mixto WASM→intérprete equivalente a 1M (traspaso gateado en la fórmula); la ventana completa nunca se ha corrido en mixto",
       "proxima_accion": "Mixto a 10M con checkpoints de equivalencia por millón"
+    },
+    {
+      "id": "B23-PRESENTACION-MODAL",
+      "objetivo": "Presentación modal básica en el HLE (presentViewController:animated:completion: modelado como vista presentada a pantalla completa sobre la jerarquía, dismissViewControllerReturningToPreviousViewController: la retira) con pintado encima de la jerarquía base y tests de despacho/píxeles; la animación se ignora DECLARADO",
+      "prioridad": 4,
+      "dependencias": ["B22-TABLA-SECCIONES"],
+      "criterios_aceptacion": ["presentar/dismiss despachados vía _objc_msgSend con completion ejecutado si hay IMP y la jerarquía pintada cambia/fija por test", "la vista base no se pinta mientras hay modal (o se declara el compositing elegido con test)", "sin regresión B1-B22 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B22: tabla multi-sección integrada; sin presentación modal en el modelo (hueco de catálogo H2)",
+      "proxima_accion": "Modelar present/dismiss modal con pintado y tests"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

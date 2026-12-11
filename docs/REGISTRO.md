@@ -18889,3 +18889,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A28/B22-fix en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 03:18 — B22 integrada (tabla por secciones); B23 asignada
+- Objetivo: integrar B22 (multi-sección) tras sus condiciones de R3/recorte/orden inverso.
+- Hecho: cherry-pick `789c987`..`4d770de` → `main` (`4132141`..`4d770de`) con semántica de orden inverso fijada (cabeceras pendientes hasta que llegan las secciones, sin silencio) y las aserciones del crítico (R3 del delegate, recorte de cabecera, píxel tras reasignar) ejecutadas. Gate `./maquina ./loader` verde en destino y WASM reconstruido; el web-check de cierre sigue diferido hasta que termine la dosis larga50 en curso. Creada B23 (presentación modal básica) asignada a B.
+- Comando: `git cherry-pick 789c987 340569e b6398a2 53da14d 70a951f 1a0f6bb`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio (con fusión setDelegate de B21 ya integrada); tests `ok`.
+- Estado: HECHO. Siguiente vía: A28/B23 en curso; dosis larga50 del orquestador corriendo en segundo plano.

@@ -1245,3 +1245,39 @@
     ok  	nucleo/maquina	0.161s
     ok  	nucleo/loader	0.004s
     ```
+
+- Condiciones del crítico B18 (commits `364ef1c` fix, `09bc271`
+  tests —este handoff va en el siguiente):
+
+  - 1) `initWithData:` corrupto devolvía el receptor con Diag pero
+    sin imagen ni nil, sin ningún test. Corregido: corrupto ⇒ nil
+    (0) con Diag, como `imageWithData:`; válido ⇒ receptor con
+    imagen cargada. Tests de éxito y corrupto vía `_objc_msgSend`
+    en `TestImageViewDispatchB18`.
+  - 2) Recorte de imagen fijado ejecutado
+    (`TestPintarImagenRecorteB18`): imagen parcialmente fuera del
+    viewport de un scroll ancestro y fuera del buffer — barrido
+    completo sin píxeles de la imagen fuera de
+    rect∩clip∩buffer (el código ya recortaba en `pintarImagen2D`).
+  - 3) Getter `image` honesto tras desconocido: tras
+    `setImage:0x7777` devuelve 0 (nil) si no hay imagen válida, no
+    el puntero bogus registrado; el error queda en `ImagenError`.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestImageViewDispatchB18|TestPintarImageViewB18|TestPintarImagenRecorteB18' -v ./maquina/
+    === RUN   TestImageViewDispatchB18
+    --- PASS: TestImageViewDispatchB18 (0.00s)
+    === RUN   TestPintarImageViewB18
+        imagenview_b18_test.go:187: imagen: (20,20)=#FF0000FF (119,20)=#00FF00FF (20,69)=#0000FFFF (119,69)=#FFFFFFFF centro(70,45)=#FFFFFFFF
+    --- PASS: TestPintarImageViewB18 (0.00s)
+    === RUN   TestPintarImagenRecorteB18
+        imagenview_b18_test.go:247: recorte-scroll: rojo(25,25)=#FF0000FF
+        imagenview_b18_test.go:268: recorte-buffer: (85,85)=#FF0000FF (99,99)=#FF0000FF
+    --- PASS: TestPintarImagenRecorteB18 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.008s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.135s
+    ok  	nucleo/loader	0.003s
+    ```

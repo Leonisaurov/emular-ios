@@ -1178,6 +1178,7 @@ func main() {
 	intervaloDivergenteA29 := "ninguno"
 	localizacionA29 := "sinDivergencia"
 	sondasBiseccionA29 := 0
+	prevGoodObservadoA29 := -1
 	if primerDivergenteA29 >= 0 {
 		prevGood := ejecutadosAntesFrontera
 		for _, cp := range checkpointsA29 {
@@ -1185,6 +1186,7 @@ func main() {
 				prevGood = cp.paso
 			}
 		}
+		prevGoodObservadoA29 = prevGood
 		if eqTraspasoWasm {
 			probarEn := func(mid int) bool {
 				sondasBiseccionA29++
@@ -1209,6 +1211,7 @@ func main() {
 				}
 			}
 			cotaSuperiorA29 = hi
+			prevGoodObservadoA29 = lo
 			intervaloDivergenteA29 = fmt.Sprintf("(%d,%d]", lo, hi)
 			localizacionA29 = "cotaInferidaPorBiseccion_noMedidaEnExtremo"
 		} else {
@@ -1271,6 +1274,95 @@ func main() {
 		}
 	}
 	todosTrueControl := len(checkpointsControl) > 0 && primerDivergenteControl < 0
+
+	// Lockstep real (A30): ambas máquinas avanzan instrucción a
+	// instrucción con el mismo patrón de eventos por paso desde el
+	// extremo bueno observado hasta el primer checkpoint divergente,
+	// comparando el estado completo tras CADA paso ejecutado. Es un
+	// protocolo entrelazado (las dos máquinas avanzan alternas), distinto
+	// del segmentado-secuencial de A29: si no reproduce la divergencia
+	// del segmentado, se declara perturbado por la propia medición y
+	// queda la cota con ambos extremos probados en sus protocolos (lo
+	// bueno por bisección-sonda en mid, lo malo por el checkpoint
+	// segmentado en el primerDivergente). Setup excluido de tiempos.
+	pasoExactoA30 := -1
+	var pcMixAntesA30, pcPuraAntesA30 uint32
+	var palabraMixA30, palabraPuraA30 uint32
+	var thumbMixAntesA30, thumbPuraAntesA30 bool
+	eqEnPrevGoodA30 := false
+	eqRegsA30, eqCpsrA30, eqPcA30, eqThumbA30, eqMemA30 := false, false, false, false, false
+	primerByteDiffA30 := int64(-1)
+	localizacionA30 := "sinDivergencia"
+	if primerDivergenteA29 >= 0 && prevGoodObservadoA29 >= 0 {
+		mMixL := nuevaMaquina()
+		hechosMixL := correrHastaMaquina(mMixL, ejecutadosAntesFrontera, 0)
+		hechosMixL = correrHastaMaquina(mMixL, prevGoodObservadoA29, hechosMixL)
+		mPuraL := nuevaMaquina()
+		hechosPuraL := correrHastaMaquina(mPuraL, prevGoodObservadoA29, 0)
+		eqEnPrevGoodA30 = hechosMixL == prevGoodObservadoA29 && hechosPuraL == prevGoodObservadoA29 &&
+			mMixL.Registros.R == mPuraL.Registros.R &&
+			mMixL.Registros.CPSR == mPuraL.Registros.CPSR &&
+			mMixL.CPU.Thumb == mPuraL.CPU.Thumb &&
+			bytes.Equal(mMixL.Memoria.Rango(0, tamano), mPuraL.Memoria.Rango(0, tamano))
+		localizacionA30 = "lockstepSinDivergenciaHastaExtremo"
+		for paso := prevGoodObservadoA29 + 1; paso <= primerDivergenteA29; paso++ {
+			pcMixAntesA30 = mMixL.Registros.R[15]
+			pcPuraAntesA30 = mPuraL.Registros.R[15]
+			thumbMixAntesA30 = mMixL.CPU.Thumb
+			thumbPuraAntesA30 = mPuraL.CPU.Thumb
+			palabraMixA30 = mMixL.Memoria.Leer32(pcMixAntesA30 &^ 1)
+			palabraPuraA30 = mPuraL.Memoria.Leer32(pcPuraAntesA30 &^ 1)
+			ejMix, segMix := pasoMaquinaExacto(mMixL)
+			ejPura, segPura := pasoMaquinaExacto(mPuraL)
+			if ejMix {
+				hechosMixL++
+			}
+			if ejPura {
+				hechosPuraL++
+			}
+			if ejMix || ejPura {
+				eqRegsA30 = mMixL.Registros.R == mPuraL.Registros.R
+				eqCpsrA30 = mMixL.Registros.CPSR == mPuraL.Registros.CPSR
+				eqPcA30 = mMixL.Registros.R[15] == mPuraL.Registros.R[15]
+				eqThumbA30 = mMixL.CPU.Thumb == mPuraL.CPU.Thumb
+				eqMemA30 = bytes.Equal(mMixL.Memoria.Rango(0, tamano), mPuraL.Memoria.Rango(0, tamano))
+				if !(eqRegsA30 && eqCpsrA30 && eqPcA30 && eqThumbA30 && eqMemA30) {
+					pasoExactoA30 = paso
+					localizacionA30 = "lockstepPasoExacto"
+					if !eqMemA30 {
+						refM := mMixL.Memoria.Rango(0, tamano)
+						refP := mPuraL.Memoria.Rango(0, tamano)
+						for i := range refM {
+							if refM[i] != refP[i] {
+								primerByteDiffA30 = int64(i)
+								break
+							}
+						}
+					}
+					break
+				}
+			}
+			if !segMix || !segPura {
+				localizacionA30 = "lockstepParoAntesDelExtremo"
+				break
+			}
+		}
+		if pasoExactoA30 < 0 && localizacionA30 == "lockstepSinDivergenciaHastaExtremo" {
+			// El lockstep entrelazado no reprodujo la divergencia del
+			// protocolo segmentado: queda la cota con extremos probados
+			// en sus protocolos (bueno por sonda de bisección en mid,
+			// malo por el checkpoint segmentado en primerDivergente).
+			eqDivergenteCP := false
+			for _, cp := range checkpointsA29 {
+				if cp.paso == primerDivergenteA29 {
+					eqDivergenteCP = cp.eq
+				}
+			}
+			if !eqDivergenteCP {
+				localizacionA30 = "lockstepNoReproduce_segmentadoSi_cotaConAmbosExtremosProbadosEnSusProtocolos"
+			}
+		}
+	}
 
 	total := len(traza)
 	pctCubierto := 0.0
@@ -1399,5 +1491,7 @@ func main() {
 	}
 	fmt.Printf("A29_CONTROL_PURO_PURO checkpoints=%d comparaciones=%d todosTrue=%v primerCheckpointDivergente=%d nota=mismoProtocoloSegmentadoSecuencialSinWasm\n",
 		len(checkpointsControl), len(checkpointsControl), todosTrueControl, primerDivergenteControl)
+	fmt.Printf("A30_LOCKSTEP intervalo=(%d,%d] eqEnPrevGood=%v pasoExacto=%d pcMixtaAntes=0x%X pcPuraAntes=0x%X palabraMixta=0x%08X palabraPura=0x%08X thumbMixtaAntes=%v thumbPuraAntes=%v registros=%v cpsr=%v pc=%v thumb=%v memoria=%v primerByteDiff=%d localizacion=%s\n",
+		prevGoodObservadoA29, primerDivergenteA29, eqEnPrevGoodA30, pasoExactoA30, pcMixAntesA30, pcPuraAntesA30, palabraMixA30, palabraPuraA30, thumbMixAntesA30, thumbPuraAntesA30, eqRegsA30, eqCpsrA30, eqPcA30, eqThumbA30, eqMemA30, primerByteDiffA30, localizacionA30)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

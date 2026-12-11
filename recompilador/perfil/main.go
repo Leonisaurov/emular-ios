@@ -859,43 +859,47 @@ func main() {
 	var wasmEstado uint32
 	var wasmId int32
 	equivalenciaWasm := false
+	// Marco WASM de esta medición, reutilizado por el traspaso A27.
+	var wasmSalida salidaWASMNodeA24
+	var wasmMemOut []byte
 	if errEmision != nil {
 		errEmisionStr = errEmision.Error()
 	} else if exitosEmision > 0 {
-		salidaNode, memOut, errNode := medirWASMNodeA24(moduloWasm, regsIniciales, memInicial, iteracionesNodeA24)
+		var errNode error
+		wasmSalida, wasmMemOut, errNode = medirWASMNodeA24(moduloWasm, regsIniciales, memInicial, iteracionesNodeA24)
 		if errNode != nil {
 			instanciacionStr = fmt.Sprintf("error(%v)", errNode)
 			ejecucionWasmStr = instanciacionStr
 		} else {
-			medianaInstanciacion = time.Duration(salidaNode.InstUs * 1000)
-			medianaEjecucion = time.Duration(salidaNode.RunUs * 1000)
-			wasmEstado = salidaNode.Estado
-			wasmId = salidaNode.Id
+			medianaInstanciacion = time.Duration(wasmSalida.InstUs * 1000)
+			medianaEjecucion = time.Duration(wasmSalida.RunUs * 1000)
+			wasmEstado = wasmSalida.Estado
+			wasmId = wasmSalida.Id
 			instanciacionStr = "medida(medianaNode)"
 			ejecucionWasmStr = "medida(medianaNode)"
-			if len(salidaNode.Regs) == 16 {
+			if len(wasmSalida.Regs) == 16 {
 				eqWasmRegs = true
 				for i := 0; i < 15; i++ {
-					if salidaNode.Regs[i] != regsHot.R[i] {
+					if wasmSalida.Regs[i] != regsHot.R[i] {
 						eqWasmRegs = false
 					}
 				}
-				eqWasmCPSR = salidaNode.CPSR == regsHot.CPSR
-				eqWasmPCDir = salidaNode.Regs[15]&^1 == regsHot.R[15]&^1
+				eqWasmCPSR = wasmSalida.CPSR == regsHot.CPSR
+				eqWasmPCDir = wasmSalida.Regs[15]&^1 == regsHot.R[15]&^1
 				// Thumb WASM: el bloque emitido que contiene el PC
 				// final (el SVC que paró); fr.Thumb es el de la IR.
 				for _, clave := range cierreClaves {
 					blk := cierreSet[clave]
 					for _, ins := range blk.Instrs {
-						if ins.PC&^1 == salidaNode.Regs[15]&^1 {
+						if ins.PC&^1 == wasmSalida.Regs[15]&^1 {
 							eqWasmThumb = clave.Thumb == fr.Thumb
 						}
 					}
 				}
 			}
-			if uint32(len(memOut)) >= tamano {
+			if uint32(len(wasmMemOut)) >= tamano {
 				// Fuera del marco ABI [0,76): solape declarado del marco.
-				eqWasmMem = bytes.Equal(memOut[76:tamano], memHot.Rango(0, tamano)[76:])
+				eqWasmMem = bytes.Equal(wasmMemOut[76:tamano], memHot.Rango(0, tamano)[76:])
 			}
 			// Condición del crítico A24: estado/id también gatean el
 			// booleano (antes se imprimían 1/-2 sin exigirlos).
@@ -972,6 +976,72 @@ func main() {
 			if !segA || !segB {
 				break
 			}
+		}
+	}
+
+	// Segmento mixto WASM (A27): el primer tramo es el módulo emitido de
+	// A24 ejecutado en Node (medición de esta misma corrida, arriba:
+	// emisión e instanciación cronometradas aparte de la ejecución, como
+	// en A25) hasta su frontera SVC (estado=1/id=-2). El traspaso lleva
+	// una máquina intérprete fresca por ejecución real (drive con el
+	// patrón de eventos de la traza, setup excluido de tiempos, como el
+	// traspaso honesto de A26 —nada de trasplantar campos sin ejecutar—)
+	// hasta el mismo paso ejecutado antes de la frontera y verifica el
+	// estado completo contra el marco WASM; después continúa en
+	// intérprete hasta la misma ventana extendida de 1M y se compara con
+	// la máquina pura de A26. Sin lockstep diagnóstico inventado: si
+	// divergiera, se declararía no localizado (el tramo WASM no es
+	// ejecutable paso a paso desde este instrumento).
+	eqTraspasoWasmRegs := false
+	eqTraspasoWasmCPSR := false
+	eqTraspasoWasmPC := false
+	eqTraspasoWasmThumb := false
+	eqTraspasoWasmMem := false
+	eqTraspasoWasm := false
+	eqFinalWasmRegs := false
+	eqFinalWasmCPSR := false
+	eqFinalWasmPC := false
+	eqFinalWasmThumb := false
+	eqFinalWasmMem := false
+	eqFinalMixtaWasm := false
+	hechosTraspasoWasm := 0
+	hechosMixtoWasm := 0
+	var tiempoDriveWasm, tiempoInterpDespuesWasm time.Duration
+	localizacionWasm := "sinDivergencia"
+	if len(wasmSalida.Regs) == 16 && uint32(len(wasmMemOut)) >= tamano {
+		mWasm := nuevaMaquina()
+		inicioDriveWasm := time.Now()
+		hechosTraspasoWasm = correrHastaMaquina(mWasm, ejecutadosAntesFrontera, 0)
+		tiempoDriveWasm = time.Since(inicioDriveWasm)
+		eqTraspasoWasmRegs = hechosTraspasoWasm == ejecutadosAntesFrontera
+		for i := 0; i < 16; i++ {
+			if wasmSalida.Regs[i] != mWasm.Registros.R[i] {
+				eqTraspasoWasmRegs = false
+			}
+		}
+		eqTraspasoWasmCPSR = wasmSalida.CPSR == mWasm.Registros.CPSR
+		eqTraspasoWasmPC = wasmSalida.Regs[15]&^1 == mWasm.Registros.R[15]&^1
+		for _, clave := range cierreClaves {
+			blk := cierreSet[clave]
+			for _, ins := range blk.Instrs {
+				if ins.PC&^1 == wasmSalida.Regs[15]&^1 {
+					eqTraspasoWasmThumb = clave.Thumb == mWasm.CPU.Thumb
+				}
+			}
+		}
+		eqTraspasoWasmMem = bytes.Equal(wasmMemOut[76:tamano], mWasm.Memoria.Rango(0, tamano)[76:])
+		eqTraspasoWasm = eqTraspasoWasmRegs && eqTraspasoWasmCPSR && eqTraspasoWasmPC && eqTraspasoWasmThumb && eqTraspasoWasmMem && wasmEstado == 1 && wasmId == -2
+		inicioDespuesWasm := time.Now()
+		hechosMixtoWasm = correrHastaMaquina(mWasm, ventanaExtendidaA26, hechosTraspasoWasm)
+		tiempoInterpDespuesWasm = time.Since(inicioDespuesWasm)
+		eqFinalWasmRegs = mWasm.Registros.R == mPuro.Registros.R
+		eqFinalWasmCPSR = mWasm.Registros.CPSR == mPuro.Registros.CPSR
+		eqFinalWasmPC = mWasm.Registros.R[15] == mPuro.Registros.R[15]
+		eqFinalWasmThumb = mWasm.CPU.Thumb == mPuro.CPU.Thumb
+		eqFinalWasmMem = bytes.Equal(mWasm.Memoria.Rango(0, tamano), mPuro.Memoria.Rango(0, tamano))
+		eqFinalMixtaWasm = eqFinalWasmRegs && eqFinalWasmCPSR && eqFinalWasmPC && eqFinalWasmThumb && eqFinalWasmMem && hechosMixtoWasm == hechosPuro
+		if !eqFinalMixtaWasm {
+			localizacionWasm = "noLocalizada(sinLockstepWasmPasoAPaso)"
 		}
 	}
 
@@ -1076,5 +1146,14 @@ func main() {
 	fmt.Printf("A26_EQUIVALENCIA_FINAL_MIXTA registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v equivalenciaMixta=%v pasoDivergente=%d\n",
 		eqFinalRegs, eqFinalCPSR, eqFinalPC, eqFinalThumb, eqFinalMem, eqFinalMixta, pasoDivergenteA26)
 	fmt.Println("A26_DECLARACION ventanaMixtaDeclarada=1MpasosOEsperaDeclaradaSinExtrapolar10M; sinVentajaAfirmada; tramosCronometradosAparte; guardaA17Intacta")
+	fmt.Printf("A27_WASM_TRAMO tiempoEmisionMediana=%s tiempoInstanciacionMedianaNode=%s tiempoEjecucionMedianaNode=%s estado=%d id=%d notaMarco=ultimaInstanciaDeLaMedicionNode notaInstanciacion=soloInstantiate_copiaDeImagenFueraDeAmbosCronometros\n",
+		medianaEmision, medianaInstanciacion, medianaEjecucion, wasmEstado, wasmId)
+	fmt.Printf("A27_TRASPASO pasos=%d tiempoDrive=%s estadoIdentico=%v registros=%v cpsr=%v pc=%v thumb=%v memoriaFueraMarco=%v notaSetupExcluido=comoEnA26 notaMetodo=driveRealSinTrasplante\n",
+		hechosTraspasoWasm, tiempoDriveWasm, eqTraspasoWasm, eqTraspasoWasmRegs, eqTraspasoWasmCPSR, eqTraspasoWasmPC, eqTraspasoWasmThumb, eqTraspasoWasmMem)
+	fmt.Printf("A27_CONTINUACION ventanaExtendida=%d pasosMixtoWasm=%d tiempoInterpDespues=%s\n",
+		ventanaExtendidaA26, hechosMixtoWasm, tiempoInterpDespuesWasm)
+	fmt.Printf("A27_EQUIVALENCIA_FINAL_MIXTA_WASM registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v equivalenciaMixtaWasm=%v pasoDivergente=-1 localizacion=%s\n",
+		eqFinalWasmRegs, eqFinalWasmCPSR, eqFinalWasmPC, eqFinalWasmThumb, eqFinalWasmMem, eqFinalMixtaWasm, localizacionWasm)
+	fmt.Println("A27_DECLARACION ventanaMixtaWasmDeclarada=1Mpasos_sinExtrapolar10M; sinVentajaAfirmada; instanciacionDominaCostePorVentanaMedido; emision_instanciacion_ejecucion_aparte")
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

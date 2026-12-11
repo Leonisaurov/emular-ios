@@ -12,6 +12,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"os"
@@ -191,25 +192,33 @@ func main() {
 		tamano = 0x10000
 	}
 
-	m := maquina.Nueva(tamano)
-	if err := m.Cargar(datos); err != nil {
-		salirErr("cargar en máquina: %v", err)
-	}
-	m.CargarRecursos(info.Contenidos)
-	// Cebado idéntico al arnés (cmd/ipaejecutar:879): hasta 24 pasos antes
-	// de reiniciar; el estado HLE que registran persiste tras el reinicio y
-	// es lo que permite a la traza larga seguir entregando eventos.
-	for i := 0; i < 24; i++ {
-		if err := m.Paso(); err != nil || m.Instantanea().Terminada {
-			break
+	// Setup de máquina (idéntico en ambas rutas; su coste no se mezcla con
+	// los tiempos calientes: la comparación de equivalencia reutiliza esta
+	// misma clausura en una segunda máquina solo para fijar el estado del
+	// intérprete en la frontera de la ruta IR).
+	nuevaMaquina := func() *maquina.Maquina {
+		mm := maquina.Nueva(tamano)
+		if err := mm.Cargar(datos); err != nil {
+			salirErr("cargar en máquina: %v", err)
 		}
+		mm.CargarRecursos(info.Contenidos)
+		// Cebado idéntico al arnés (cmd/ipaejecutar:879): hasta 24 pasos antes
+		// de reiniciar; el estado HLE que registran persiste tras el reinicio y
+		// es lo que permite a la traza larga seguir entregando eventos.
+		for i := 0; i < 24; i++ {
+			if err := mm.Paso(); err != nil || mm.Instantanea().Terminada {
+				break
+			}
+		}
+		if err := mm.Reiniciar(); err != nil {
+			salirErr("reiniciar: %v", err)
+		}
+		if strings.Contains(info.Info["UIDeviceFamily"], "2") {
+			mm.HLE.ConfigurarPantalla(768, 1024) // iPad, como ipaejecutar
+		}
+		return mm
 	}
-	if err := m.Reiniciar(); err != nil {
-		salirErr("reiniciar: %v", err)
-	}
-	if strings.Contains(info.Info["UIDeviceFamily"], "2") {
-		m.HLE.ConfigurarPantalla(768, 1024) // iPad, como ipaejecutar
-	}
+	m := nuevaMaquina()
 
 	// Instantánea de código (solo segmentos) para el descubrimiento frío,
 	// y estado inicial idéntico para ambas rutas.
@@ -384,12 +393,49 @@ func main() {
 		}
 	}
 
-	// Ejecución IR caliente: mismo estado inicial y mismo presupuesto de
-	// pasos que la traza; se detiene en la primera frontera (o al agotar).
+	// Ruta de conexión IR (A21, vía EjecutarParaEjecucion-Go, NO el emisor
+	// WASM): mismo estado inicial y mismo presupuesto de pasos que la
+	// traza; se detiene en la primera frontera (o al agotar). La ventana
+	// comparable declarada termina en esa frontera; no se extrapola.
 	regsHot := regsIniciales
 	inicioHot := time.Now()
-	fr := recompilador.EjecutarIR(&regsHot, memHot, bloques, entrada, len(traza))
+	fr, errConexion := recompilador.EjecutarParaEjecucion(&regsHot, memHot, bloques, entrada, len(traza))
 	tiempoHot := time.Since(inicioHot)
+
+	// Equivalencia en la frontera: el intérprete (máquina fresca con el
+	// mismo setup, coste excluido de los tiempos calientes) se lleva
+	// hasta el mismo número de pasos y se comparan registros, CPSR, PC,
+	// modo y memoria completa.
+	eqRegs, eqCPSR, eqPC, eqThumb, eqMem := false, false, false, false, false
+	if errConexion == nil && fr.Instrucciones > 0 {
+		if fr.Instrucciones >= len(traza) {
+			eqRegs = regsHot.R == m.Registros.R
+			eqCPSR = regsHot.CPSR == m.Registros.CPSR
+			eqPC = regsHot.R[15] == m.Registros.R[15]
+			eqThumb = fr.Thumb == m.CPU.Thumb
+			eqMem = bytes.Equal(memHot.Rango(0, tamano), m.Memoria.Rango(0, tamano))
+		} else {
+			m2 := nuevaMaquina()
+			for i := 0; i < fr.Instrucciones; i++ {
+				if err := m2.Paso(); err != nil {
+					break
+				}
+				if m2.Terminada() {
+					if m2.AtenderFlujoEventos() {
+						continue
+					}
+					if m2.Terminada() {
+						break
+					}
+				}
+			}
+			eqRegs = regsHot.R == m2.Registros.R
+			eqCPSR = regsHot.CPSR == m2.Registros.CPSR
+			eqPC = regsHot.R[15] == m2.Registros.R[15]
+			eqThumb = fr.Thumb == m2.CPU.Thumb
+			eqMem = bytes.Equal(memHot.Rango(0, tamano), m2.Memoria.Rango(0, tamano))
+		}
+	}
 
 	total := len(traza)
 	pctCubierto := 0.0
@@ -445,5 +491,23 @@ func main() {
 		visitasVFP, pctVFP, len(unicasVFP), bloquesConVFP)
 	fmt.Printf("TIEMPO frioDescubrimiento=%s frioPorBloque=%s calienteInterpTraza=%s calienteEjecucionIR=%s pasosIR=%d bloquesIR=%d fronteraIR=%s\n",
 		tiempoDesc, porBloque, tiempoInterp, tiempoHot, fr.Instrucciones, fr.Bloques, fr.Motivo)
+	// A/B en condiciones equivalentes (A21): intérprete (traza) frente a
+	// conexión IR-Go desde el mismo estado inicial. Los pasos/s de la ruta
+	// IR son solo sobre su ventana ejecutada (hasta la frontera), sin
+	// extrapolar; el emisor WASM no participa en esta ruta.
+	pasosInterp := float64(total)
+	pasosIR := float64(fr.Instrucciones)
+	fmt.Printf("RUTA_INTERPRETE pasos=%d tiempo=%s pasosPorSegundo=%.0f\n",
+		total, tiempoInterp, pasosInterp/tiempoInterp.Seconds())
+	if errConexion != nil {
+		fmt.Printf("RUTA_IR_CONEXION via=EjecutarParaEjecucion-Go RECHAZADA error=%q pasosIR=0\n", errConexion.Error())
+	} else {
+		fmt.Printf("RUTA_IR_CONEXION via=EjecutarParaEjecucion-Go pasosIR=%d bloquesIR=%d tiempoCaliente=%s pasosPorSegundo=%.0f motivo=%s pc=0x%X thumb=%v\n",
+			fr.Instrucciones, fr.Bloques, tiempoHot, pasosIR/tiempoHot.Seconds(), fr.Motivo, fr.PC, fr.Thumb)
+		fmt.Printf("FALLBACK_CONEXION pasosInterpretador=%d restoVentana=%d declaracion=ventanaComparableHastaFrontera\n",
+			fr.Instrucciones, total-fr.Instrucciones)
+		fmt.Printf("EQUIVALENCIA_EN_FRONTERA ventanaHastaPasos=%d registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v\n",
+			fr.Instrucciones, eqRegs, eqCPSR, eqPC, eqThumb, eqMem)
+	}
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

@@ -2064,3 +2064,32 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 10.023s` / `ok      nucleo/cpu 0.014s`.
+
+- A46-SENSIBILIDAD-UNIONTOPS (2026-12-11; commits `f424488` perfil,
+  `7a2e9b0` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): unión de los tres
+  conjuntos concretos de A45 (13 bloques: los 10 de `0x62A18` +
+  `{0x63ECC, 0x63EA0}` + `{0x623F2}`), recalculada por subconjunto
+  sobre los mismos cierres (no suma de filas).
+  - Tabla literal (idéntica en las dos corridas de 10M salvo TIEMPO):
+    `A46_UNION excluyeUnion=13 liberados=91 pasosLiberados=6005557
+    restantes=684 pasosRestantes=408566
+    sumaFilasSeparadasBloques=91 sumaFilasSeparadasPasos=6005557
+    liberadosPorAlgunoSeparado=91 pasosPorAlgunoSeparado=6005557
+    liberadosPorMasDeUnoSeparado=0 pasosPorMasDeUno=0
+    soloPorUnionCruzados=0 pasosSoloPorUnion=0`.
+    En la misma corrida: equivalencia A36 intacta (`identicas=229` con
+    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45 intactos
+    y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): el
+    recálculo conjunto (91 bloques, 6005557 pasos = 93,6 % de los
+    contaminados) coincide exactamente con la suma de filas separadas
+    de A45 — solape medido cero: ningún bloque liberado por más de un
+    conjunto ni liberado solo por la unión cruzando conjuntos, luego
+    los tres conjuntos desbloquean poblaciones disjuntas en esta traza;
+    quedan 684 bloques con 408566 pasos (6,4 %). Nada de que
+    «arreglando esos 13» la ruta acumulativa sea viable (medición
+    posterior y decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 12.694s` / `ok      nucleo/cpu 0.188s`.

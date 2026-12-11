@@ -2183,3 +2183,47 @@
     ok  	nucleo/maquina	1.101s
     ok  	nucleo/loader	0.005s
     ```
+
+- Condiciones del crítico B29 (commits `eb1d771` fix, `8e57788`
+  tests —este handoff va en el siguiente):
+
+  - 1) Tope de 240 B SUPRIMIDO en general (vía b): auditoría previa
+    —`sintetizarNSString` solo lo usan `insertText:`/`deleteBackward:`
+    (2 llamadores) y el límite real compartido era el lector NSKE
+    (`k<0x108`, 248 B). Ahora el paso entre objetos se deriva de la
+    longitud (mínimo 0x100) con nul explícito y el lector NSKE lee
+    hasta el nul acotado por la memoria emulada; el otro creador
+    (`stringWithUTF8String:`, payload ≤64 B con nul) lee exactamente
+    igual que antes — la suite de defaults/títulos lo cubre en
+    verde. Único límite restante: la memoria emulada. Test
+    `TestTextViewLargoB29`: 306 B tras insertar con round-trip
+    completo por `text` y por el lector NSKE, y borrar la «á» final
+    deja 304 B válidos sin corte de runa.
+  - 2) Tests que faltaban: (a) `deleteBackward:` sobre `UILabel`
+    tampoco muta (espejo del `insertText:` ya fijado, en
+    `TestTextViewEdicionB29`); (b) borrado de runa multibyte completa
+    (`TestTextViewRunasMultibyteB29`): emoji de 4 B y «é» de 2 B se
+    borran enteros, sin UTF-8 inválido ni en el modelo ni en `text`
+    — el modelo ya cortaba por `[]rune`; el arreglo de (1) cubre el
+    único camino por bytes que quedaba (el buffer sintético).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestTextViewEdicionB29|TestTextViewRunasMultibyteB29|TestTextViewLargoB29' -v ./maquina/
+    === RUN   TestTextViewEdicionB29
+        textview_edit_b29_test.go:42: textview-edit: insertar → "Hola mundo\nSegunda"
+        textview_edit_b29_test.go:55: textview-edit: borrar×3 → "Hola mundo\nSegu"
+    --- PASS: TestTextViewEdicionB29 (0.00s)
+    === RUN   TestTextViewRunasMultibyteB29
+        textview_edit_b29_test.go:204: textview-runas: emoji y «é» borrados enteros, UTF-8 válido
+    --- PASS: TestTextViewRunasMultibyteB29 (0.08s)
+    === RUN   TestTextViewLargoB29
+        textview_edit_b29_test.go:236: textview-largo: 306 B round-trip completo
+        textview_edit_b29_test.go:247: textview-largo: borrar «á» final deja 304 B válidos
+    --- PASS: TestTextViewLargoB29 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.084s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	1.422s
+    ok  	nucleo/loader	0.006s
+    ```

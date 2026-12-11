@@ -2438,3 +2438,59 @@
     ok  	nucleo/maquina	0.264s
     ok  	nucleo/loader	0.003s
     ```
+
+- Entrega B33 (2026-12-11, misma rama, sin push; commits `e6e2c11`
+  modelo+gesto+pintado, `522dba2` tests —este handoff va en el
+  siguiente):
+
+  - `UISegmentedControl` mínimo con la simplificación declarada
+    habitual: los segmentos se registran con `setSegmentTitles:`
+    (setter propio que toma un NSArray de NSString; NO es API de
+    UIKit ni finge la API de inserción de segmentos). Sin títulos:
+    sin crash y sin pintar títulos inventados. Sin frame: rect
+    cero declarado como en B28/B31.
+  - `selectedSegmentIndex` (set/get entero por `_objc_msgSend`):
+    sin selección inicial (−1, como UIKit). Fijar −1 deselecciona.
+    FUERA DE RANGO declarado: un índice fuera de `[-1,n)` se IGNORA
+    conservando la selección previa (con Diag visible), fijado por
+    test; reducir los títulos por debajo de la selección la pierde
+    a −1. El getter refleja siempre el modelo.
+  - Gesto: `began` sobre el control lo captura tras slider/stepper
+    y antes que el pan (latch `ToquesUIKit` como en B27-condición:
+    el idle intercalado no lo rompe, fijado por test); el `ended`
+    selecciona según el segmento de SU x (gesto cruzado incluido).
+    `valueChanged` SOLO por gesto y SOLO si el índice cambia (tap
+    en el ya seleccionado no redispara), vía el registro
+    `addTarget:action:` existente; `setSelectedSegmentIndex:`
+    programático nunca dispara (fijado con IMP vivo); sin IMP el
+    gesto selecciona sin crash. Precedencia declarada:
+    Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Segmentado>Switch.
+    El hit-test descuenta scrolls ancestros (transformada
+    compartida), siguiendo la posición pintada.
+  - Pintado: segmentos a anchos IGUALES enteros derivados del rect
+    (`ancho/n` truncado en puntos); la franja derecha restante
+    (`ancho − n·entero`) no es de ningún segmento — ni se pinta
+    como tal ni selecciona (declarado, espejo pintado/hit-test,
+    sin divergencia en el borde). Título centrado por segmento;
+    el seleccionado lleva fondo derivado
+    `UISegmentedControl#sel` distinguible bajo su título.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestSegmentadoDispatchB33|TestSegmentadoGestoB33|TestPintarSegmentadoB33' -v ./maquina/
+    === RUN   TestSegmentadoDispatchB33
+        segmento_b33_test.go:158: segmentado-dispatch: −1 inicial, fuera-de-rango ignora, −1 deselecciona
+    --- PASS: TestSegmentadoDispatchB33 (0.00s)
+    === RUN   TestSegmentadoGestoB33
+        segmento_b33_test.go:238: segmentado-gesto: exclusiva, sin redisparo, cruzado por ended, resto sin cambio
+    --- PASS: TestSegmentadoGestoB33 (0.00s)
+    === RUN   TestPintarSegmentadoB33
+        segmento_b33_test.go:261: segmentado-pintado: tinta=156/172/192 sel(88,22)=#B22CBAFF pista(22,22)=#085E51FF resto(219,30)=#085E51FF
+        segmento_b33_test.go:287: segmentado-vacio: sin tinta inventada
+    --- PASS: TestPintarSegmentadoB33 (0.01s)
+    PASS
+    ok  	nucleo/maquina	0.028s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.510s
+    ok  	nucleo/loader	0.003s
+    ```

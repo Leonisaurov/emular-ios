@@ -811,3 +811,24 @@ paso (compatible con código escrito en runtime en ese destino, sin
 afirmar más allá de traza+imagen). Los snapshots de A26/A27 y el
 predicado quedan intactos; salida determinista en dos corridas salvo
 TIEMPO.
+
+**Equivalencia por trayecto (A36, solo instrumento):** la continuación
+mixta-WASM se corta en las fronteras entre SVC clasificados (mapa A31 +
+decodificados A32) de la traza de 10M y en cada frontera se compara el
+estado completo (registros exactos, CPSR/PC/thumb y SHA-256 de la
+memoria completa) contra la ruta pura en el mismo paso, en fases
+secuenciales declaradas —la mixta graba snapshot+hash por frontera sin
+otra máquina en marcha y la pura contrasta después; sin entrelazar dos
+máquinas paso a paso fingiendo un lockstep limpio (lección A29/A30)—.
+Subconjunto declarado por coste: **primeras 200 fronteras + cada 5000ª**
+(229 de las 145353 clasificadas; conteos literales sobre lo ejecutado,
+nunca extrapolados a «todas»). Resultado determinista en dos corridas:
+**229/229 fronteras idénticas** en la mixta (primer divergente: ninguno)
+y **229/229 en el control puro-vs-puro** con el mismo corte por
+trayecto. Es decir, en las fronteras SVC comparadas los estados
+reconviergen aunque a mitad de segmento el checkpoint de 100k divergiera
+en A29 (la divergencia segmentada no se afirma más allá de su cota de
+A30); las 145124 fronteras no comparadas no se dan por verificadas.
+Los snapshots de A26/A27 (`pasosPuro=1000000`,
+`pasosMixtoWasm=1000000`) y el predicado quedan intactos; nada queda
+enchufado al motor.

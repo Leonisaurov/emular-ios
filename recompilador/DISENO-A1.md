@@ -342,18 +342,28 @@ del estado ya aplicado —frontera precisa, como `EjecutarIR`—; BX LR sale
 con estado 0 e id=-1 también exportado en +72.
 
 **Frontera explícita (error, nunca emisión silenciosa incorrecta):**
-BLX por registro, SVC y demás fronteras HLE, VFP/coproc, extender,
-tablas TBB/TBH, cargas a PC y cualquier terminador indirecto distinto de
-BX LR o LDM/POP con PC. El test `TestEmitirFueraDeSubconjunto` fija
-SVC/BLX-reg como errores; BL (directo) se emite desde A18 y BLX
-inmediato desde A19 con retorno por la pila del dispatcher (diferenciales
-Node: llamada simple con continuación, BL anidado, BLX A32→Thumb, BLX
-Thumb→ARM y anidado BLX→BL; destino ausente del conjunto emitido =
-error). PC en lista se emite desde A20 vía id dinámico: el valor
-cargado se resuelve en ejecución contra cada clave emitida (dir+modo);
-sin coincidencia, frontera estado=1/id=-2 sin ejecutar a ciegas.
-Por eso `EmitirWASM` emite todo el mapa recibido (orden determinista
-por clave), no solo el alcance estático desde la entrada.
+BLX por registro y demás fronteras HLE salvo SVC (abajo), VFP/coproc,
+extender, tablas TBB/TBH, cargas no-palabra a PC y cualquier terminador
+indirecto distinto de BX LR, LDM/POP con PC o LDR palabra a PC. El test
+`TestEmitirFueraDeSubconjunto` fija BLX-reg/LDRB-PC/STR-PC como errores;
+BL (directo) se emite desde A18 y BLX inmediato desde A19 con retorno
+por la pila del dispatcher (diferenciales Node: llamada simple con
+continuación, BL anidado, BLX A32→Thumb, BLX Thumb→ARM y anidado BLX→BL;
+destino ausente del conjunto emitido = error). PC en lista se emite desde
+A20 vía id dinámico y LDR palabra a PC desde A24 por el mismo mecanismo:
+el valor cargado se resuelve en ejecución contra cada clave emitida
+(dir+modo, bit 0 = interworking); sin coincidencia, frontera
+estado=1/id=-2 sin ejecutar a ciegas. SVC se emite desde A24 como
+frontera de estado estado=1/id=-2 **antes** del SVC (con condición
+falsa cae a la caída, como la IR), nunca ejecutado dentro del módulo.
+Política de sucesores (A24, cerrada): el emisor exige todo sucesor
+estático de cada bloque emitido dentro del mapa recibido —si falta, la
+emisión de ese bloque falla claro («bloque sucesor … no descubierto»)— y
+el llamador aporta el conjunto cerrado; `EmitirWASM` emite todo el mapa
+recibido (orden determinista por clave), no solo el alcance estático
+desde la entrada. Memoria lineal: 1 página por defecto o
+`EmitirWASMConPaginas` multipágina (A24, `paginas` en 1..65536, ≤0
+error); los chequeos de rango usan `memory.size` en ejecución.
 
 **Verificación ejecutable (A14/A15):** `TestEmitirWASMNodeBloques`
 instancia el módulo en Node (v22 en esta VM; sin node el test salta con
@@ -476,3 +486,34 @@ afirmada; siguiente vía concreta, una tarea que autorice `emisor.go`
 ABI, política de cierre de sucesores y revisión del ABI de memoria) y
 re-mediir entonces instanciación (cronómetro propio en Node) y ejecución
 por separado.
+
+**Desbloqueo del emisor y re-medición (A24):** ejecutada la vía anterior
+sobre `emisor.go` (LDR-palabra-a-PC por id dinámico con desconocido =
+estado=1/id=-2 y global PC enmascarado como la IR; no-palabra a PC y
+STR a PC siguen error, guardas Ra=PC de A16 intactas; SVC como frontera
+de estado antes de ejecutarse, con caída si la condición es falsa;
+memoria multipágina optativa). La política de cierre queda en el
+llamador: el perfil emite el cierre acotado de sucesores estáticos
+desde los bloques ejecutados más los destinos dinámicos añadidos
+(cota 4096, sin saltos inventados; sucesor ausente del mapa = error
+claro del emisor). En la ventana real el cierre son 14 bloques (5 de
+ruta + sucesores `0x4000/0x4024/...` + stub SVC y su caída), módulo de
+10608 bytes sobre 1044 páginas (68,4 MiB guest). Re-medición en dos
+corridas deterministas (solo varía TIEMPO): emisión mediana
+21,3/29,1 µs (201/201 éxitos, n=201), **instanciación en Node mediana
+885/971 µs —domina el coste por ventana, con su cronómetro propio
+(solo `WebAssembly.instantiate`, sin carga de imagen/marco)—** y
+ejecución en Node mediana 7,8/7,5 µs (solo `run()`); la ruta IR-Go en
+la misma ventana: caliente puro 54,1/52,5 µs, guarda aparte
+395,4/394,7 µs, frío 86,9/86,4 ms. Equivalencia WASM↔IR verificada en
+la frontera SVC (registros/CPSR/PC-dir/thumb/memoria fuera del marco
+[0,76) por solape del ABI, estado=1/id=-2): `true` en todo. Bug real
+cazado por esta re-medición y corregido con test cayendo antes/después:
+el antiguo `opI32Not=0x67` es `i32.clz` (WASM no tiene `i32.not`), así
+que BIC/MVN emitían `clz` en vez de negar —`bic sp,sp,#7` dejaba sp=0 y
+el push Thumb paraba fuera de rango—; ahora emiten `xor` con −1
+(`TestEmitirWASMBicYMvn`). Declaración: ventana comparable de 27 pasos,
+prohibido extrapolar a los 10M, sin ventaja afirmada (con instanciación
+incluida, la ruta WASM por ventana es más cara que el caliente IR-Go;
+sin ella, la ejecución Node de 27 pasos no es extrapolable). Nada
+enchufado al motor.

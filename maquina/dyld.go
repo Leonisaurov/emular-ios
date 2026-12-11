@@ -1257,7 +1257,10 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else {
 				m.Registros.R[0] = 0
 			}
-		case "row":
+		case "row", "item":
+			// `item` (B25-condiciones): espejo de `row` — en esta
+			// colección de una sección el item ES la fila del
+			// IndexPath registrado (NSIndexPath.item de UIKit).
 			if meta, ok := m.HLE.IndexPaths[receptor]; ok {
 				m.Registros.R[0] = uint32(meta.Fila)
 			} else {

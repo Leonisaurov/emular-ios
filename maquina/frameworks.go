@@ -123,7 +123,8 @@ type EstadoHLE struct {
 	// ItemsTab (B20): UITabBarItem por objeto.
 	ItemsTab map[uint32]*ItemTab
 	// IndexPaths (B21): NSIndexPath por objeto (sección siempre 0 en
-	// esta entrega de una sola sección).
+	// las entregas de una sola sección; `row` e `item` leen la misma
+	// fila, B25-condiciones).
 	IndexPaths map[uint32]IndexPathMeta
 	// Arrays (B20): NSArray modelado como lista de objetos (sólo lo
 	// que setItems: necesita leer).

@@ -992,3 +992,58 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.951s` / `ok      nucleo/cpu 0.014s`.
+
+- A24-EMISOR-FRONTERAS (2026-12-11; commits `8946067` emisor LDR-PC/SVC/
+  multipágina + tests Node, `3042abd` fix BIC/MVN, `3cbb8ce` perfil con
+  cierre y Node aparte, `cf65c3a` DISENO §8; sin push, sin enchufar, sin
+  afirmar velocidad ni extrapolar a los 10M):
+  - Emisor (`recompilador/emisor.go`): LDR palabra a PC por id dinámico
+    (valor cargado manda, bit 0 = interworking, desconocido =
+    estado=1/id=-2 sin ejecutar a ciegas, global PC enmascarado como la
+    IR; no-palabra a PC y STR a PC siguen error, guardas Ra=PC de A16
+    intactas); SVC como frontera de estado estado=1/id=-2 ANTES del SVC
+    (condición falsa = caída, como la IR); `EmitirWASMConPaginas`
+    multipágina optativa (`paginas` 1..65536, ≤0 error;
+    `EmitirWASM` = caso 1 página, bytes idénticos). Política de
+    sucesores cerrada y documentada en DISENO §8: el emisor exige todo
+    sucesor dentro del mapa (si falta, error claro de ese bloque) y el
+    llamador aporta el conjunto cerrado.
+  - Bug real cazado por la re-medición y corregido con test
+    cayendo/después (`TestEmitirWASMBicYMvn`): el antiguo `opI32Not`
+    0x67 es `i32.clz`, no un NOT (WASM no lo tiene); BIC/MVN emitían
+    `clz` —en la ventana real `bic sp,sp,#7` dejaba sp=0 y el push Thumb
+    paraba fuera de rango con equivalencia falsa—; ahora `xor` con −1.
+    (El `wasm.go` legado conserva su constante; el emisor nuevo ya no
+    la usa.)
+  - Perfil: conjunto emitido = cierre acotado de sucesores (cota 4096)
+    desde los 5 bloques ejecutados + destino SVC añadido = 14 bloques,
+    sin saltos inventados; emisión multipágina (1044 págs.), imagen
+    guest inicial cargada fuera de los cronómetros de instanciación y
+    ejecución en Node (cada uno con el suyo, medianas de 21 instancias
+    en un proceso).
+  - Tabla literal (corrida 1 de 2; la 2ª da métricas idénticas salvo
+    TIEMPO):
+    `A24_IR_GO ventanaPasos=27 bloquesIR=5 tiempoCalientePuro=54.061µs
+    tiempoGuardia=395.413µs tiempoFrioDescubrimiento=86.864905ms
+    tiempoDescDinamico=15.934µs equivalenciaConInterprete=true`;
+    `A24_WASM_EMITIDO bloquesRuta=5 bloquesCierre=14
+    paginas=1044 intentosEmision=201 exitosEmision=201 tamModulo=10608
+    tiempoEmisionMediana=21.282µs tiempoInstanciacionMedianaNode=885.028µs
+    tiempoEjecucionMedianaNode=7.792µs errorEmision="ninguno"
+    incompatiblesCierre=ninguno instanciacionNode=medida(medianaNode)
+    ejecucionNode=medida(medianaNode)`;
+    `A24_EQUIVALENCIA_WASM_IR registros=true cpsr=true pcDir=true
+    thumb=true memoriaFueraMarco=true estado=1 id=-2
+    equivalenciaWasm=true notaMarco=bytes[0,76)_excluidos_por_solape_ABI`.
+    Cobertura intacta: ponderada 91,70 %, 1955/1992, 137 no soportadas.
+  - Lectura honesta: la instanciación (~0,9 ms por ventana, memoria
+    guest de 1044 páginas + compilación) domina sobre emisión (~21 µs)
+    y ejecución Node de los 27 pasos (~8 µs); con instanciación, la ruta
+    WASM por ventana no sostiene ventaja frente al caliente IR-Go
+    (~54 µs) y sin ella la ejecución de 27 pasos no es extrapolable a
+    los 10M. Ventana comparable declarada: 27 pasos hasta la frontera
+    SVC (estado=1/id=-2), equivalencia WASM↔IR verificada fuera del
+    marco solapado [0,76).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.112s` / `ok      nucleo/cpu 0.014s`.

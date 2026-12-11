@@ -10,11 +10,14 @@ package maquina
 //
 // Cobertura (B10): los 95 ASCII imprimibles (32..126: espacio, signos,
 // dígitos, letras y puntuación), todos dibujados a mano en esta tabla
-// con patrones mínimos legibles. Sólo quedan fuera de tabla los
-// caracteres NO imprimibles (controles y no-ASCII, p. ej. 'Ω'): el
-// pintor los trata como espacio (avanzan una celda, no pintan nada) y
-// nunca inventa un glifo aproximado para ellos. Declarado: el avance
-// en blanco sin tinta es SÓLO para fuera del rango imprimible.
+// con patrones mínimos legibles. Fuera de tabla quedan los caracteres
+// NO imprimibles (controles y no-ASCII, p. ej. 'Ω'): el pintor los
+// trata como espacio (avanzan una celda, no pintan nada) y nunca
+// inventa un glifo aproximado para ellos. Declarado: el avance en
+// blanco sin tinta es para todo carácter sin entrada en la tabla.
+// EXCEPCIÓN deliberada: '•' (U+2022, no-ASCII) SÍ tiene glifo propio
+// (un punto centrado) para UITextField seguro (B12); es la única
+// entrada fuera del rango imprimible.
 var glifos5x7 = map[rune][7]string{
 	' ':  {".....", ".....", ".....", ".....", ".....", ".....", "....."},
 	'-':  {".....", ".....", ".....", "#####", ".....", ".....", "....."},

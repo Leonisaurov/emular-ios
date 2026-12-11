@@ -106,6 +106,14 @@ func TestPintarTextFieldSecureB12(t *testing.T) {
 	if got := s.Pixel(30, 29); got != ColorTexto2D {
 		t.Fatalf("segundo punto (30,29) = %v, esperado texto", got)
 	}
+	// Conteo completo: "secreto" son 7 caracteres — el 7.º punto está
+	// en (90,29) y el 8.º (donde iría) es fondo del campo.
+	if got := s.Pixel(90, 29); got != ColorTexto2D {
+		t.Fatalf("séptimo punto (90,29) = %v, esperado texto", got)
+	}
+	if got := s.Pixel(102, 29); got != fondoCampoB12() {
+		t.Fatalf("octavo punto ausente (102,29) = %v, esperado fondo %v", got, fondoCampoB12())
+	}
 	// Donde iría la tinta de la 's' real (fila 2, col 1) hay fondo: no hay letras.
 	if got := s.Pixel(16, 27); got != fondoCampoB12() {
 		t.Fatalf("(16,27) seguro debería ser fondo, es %v", got)
@@ -137,10 +145,54 @@ func TestPintarTextFieldPlaceholderB12(t *testing.T) {
 	if got := sTexto.Pixel(16, 27); got != ColorTexto2D {
 		t.Fatalf("s sin seguro (16,27) = %v, esperado texto", got)
 	}
+	// El placeholder desaparece con texto: la 'C' de "Clave" (16,23)
+	// pasa a fondo (la 's' real tiene la fila 0 vacía ahí).
+	if got := sTexto.Pixel(16, 23); got != fondoCampoB12() {
+		t.Fatalf("placeholder con texto en (16,23) = %v, esperado fondo %v", got, fondoCampoB12())
+	}
 	// Cursor tras "secreto" (finX=96): (98,25) con tinta.
 	if got := sTexto.Pixel(98, 25); got != ColorTexto2D {
 		t.Fatalf("cursor tras texto (98,25) = %v, esperado texto", got)
 	}
 	t.Logf("placeholder/plano: C(16,23)=%s cursor-ausente(74,25)=%s s(16,27)=%s cursor(98,25)=%s",
 		hex102(sVacio.Pixel(16, 23)), hex102(sVacio.Pixel(74, 25)), hex102(sTexto.Pixel(16, 27)), hex102(sTexto.Pixel(98, 25)))
+}
+
+// TestPintarCursorRecorteB12 (condición 3): con el campo estrecho el
+// cursor se recorta al rect —fuera del rect no pinta nada, y si su
+// posición cae entera fuera no se pinta— sin píxeles de texto fuera.
+func TestPintarCursorRecorteB12(t *testing.T) {
+	// "secreto" a escala 2 acaba en finX=96 (rect desde x=10):
+	// - ancho 88 (borde en x=98): el cursor (x=98..99) cae ENTERO fuera.
+	colorVentana := ColorVista2D("UIWindow", 0x4014)
+	sFuera := pintarCampoB12([4]float32{10, 10, 88, 40}, "secreto", "", false)
+	// x=98 ya es fuera del campo (borde exclusivo): manda la ventana.
+	if got := sFuera.Pixel(98, 25); got != colorVentana {
+		t.Fatalf("cursor fuera del rect en (98,25) = %v, esperado ventana %v (sin cursor)", got, colorVentana)
+	}
+	// - ancho 89 (borde en x=99): sólo cabe la primera columna (98).
+	sParcial := pintarCampoB12([4]float32{10, 10, 89, 40}, "secreto", "", false)
+	if got := sParcial.Pixel(98, 25); got != ColorTexto2D {
+		t.Fatalf("cursor parcial (98,25) = %v, esperado texto", got)
+	}
+	if got := sParcial.Pixel(99, 25); got != colorVentana {
+		t.Fatalf("cursor recortado en el borde (99,25) = %v, esperado ventana %v", got, colorVentana)
+	}
+	// En ambos: ningún píxel de tinta fuera del rect del campo.
+	for nombre, s := range map[string]*Superficie2D{"fuera": sFuera, "parcial": sParcial} {
+		anchoRect := float32(88)
+		if nombre == "parcial" {
+			anchoRect = 89
+		}
+		for y := 0; y < s.Alto; y++ {
+			for x := 0; x < s.Ancho; x++ {
+				if s.Pixel(x, y) == ColorTexto2D &&
+					(float32(x) < 10 || float32(x) >= 10+anchoRect || float32(y) < 10 || float32(y) >= 50) {
+					t.Fatalf("%s: tinta fuera del rect en (%d,%d)", nombre, x, y)
+				}
+			}
+		}
+	}
+	t.Logf("cursor-recorte: fuera(98,25)=%s parcial(98,25)=%s borde(99,25)=%s",
+		hex102(sFuera.Pixel(98, 25)), hex102(sParcial.Pixel(98, 25)), hex102(sParcial.Pixel(99, 25)))
 }

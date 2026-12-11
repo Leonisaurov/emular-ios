@@ -27,8 +27,24 @@ func TestDemoJSONClasesB34(t *testing.T) {
 	if sinClases.ObjCClases != nil {
 		t.Fatalf("sin campo clases: ObjCClases = %+v, esperado nil", sinClases.ObjCClases)
 	}
+	if sinClases.ObjCMetodos != nil {
+		t.Fatalf("sin campo metodos: ObjCMetodos = %+v, esperado nil", sinClases.ObjCMetodos)
+	}
 	if _, err := (&Cargador{}).Cargar([]byte(`{"id":"com.nucleo.demo","bundle":"Demo.app","version":"1.0","entry":"0x8000","segments":[{"addr":"0x8000","data":"0102"}],"simbolos":{"s":"0x8000"},"clases":{"xyz":"UIButton"}}`)); err == nil {
 		t.Fatal("clases con dirección no hex no devolvió error")
+	}
+	// IMP malformado (no-hex) ⇒ error.
+	if _, err := (&Cargador{}).Cargar([]byte(`{"id":"com.nucleo.demo","bundle":"Demo.app","version":"1.0","entry":"0x8000","segments":[{"addr":"0x8000","data":"0102"}],"simbolos":{"s":"0x8000"},"metodos":{"DelegadoAlerta":{"cancelar:":"xyz"}}}`)); err == nil {
+		t.Fatal("metodos con IMP no hex no devolvió error")
+	}
+	// Clase vacía o selector vacío en metodos ⇒ error (espejo de clases).
+	for _, doc := range []string{
+		`{"id":"com.nucleo.demo","bundle":"Demo.app","version":"1.0","entry":"0x8000","segments":[{"addr":"0x8000","data":"0102"}],"simbolos":{"s":"0x8000"},"metodos":{"":{"cancelar:":"0x7600"}}}`,
+		`{"id":"com.nucleo.demo","bundle":"Demo.app","version":"1.0","entry":"0x8000","segments":[{"addr":"0x8000","data":"0102"}],"simbolos":{"s":"0x8000"},"metodos":{"DelegadoAlerta":{"":"0x7600"}}}`,
+	} {
+		if _, err := (&Cargador{}).Cargar([]byte(doc)); err == nil {
+			t.Fatalf("metodos con clase/selector vacío no devolvió error: %s", doc)
+		}
 	}
 }
 

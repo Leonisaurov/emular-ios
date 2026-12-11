@@ -1193,7 +1193,7 @@
       "prioridad": 4,
       "dependencias": ["B29-TEXTVIEW-EDITABLE"],
       "criterios_aceptacion": ["setValue:/value y min/max por _objc_msgSend con round-trip de floats; toque fija valor proporcional exacto con clamp en los extremos (tests)", "valueChanged solo por gesto del usuario (no por setValue: programático), declarado y fijado", "pintado: thumb en el píxel proporcional al valor (volcado); NSKE sin nul devuelve vacío/falso sin leer fuera de la memoria emulada (test)", "sin regresión B1-B29 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
       "commit_base": "da19a0a",
@@ -1225,6 +1225,19 @@
       "commit_base": "ddc1d6b",
       "evidencia": "larga50d (2026-12-11): interferido=false, movio=false, bola (-8.276,-8.658,13.344) idéntica en 14 muestras, pasos 16,0M→95,1M con arrastre1 congelado en 19000416 desde @300 y arrastre2 a 50000/move; captura ~/Develop/.tmp/d16-larga50d.png",
       "proxima_accion": "Muestrear entrada durante el arrastre y discriminar lectura/handler/estado"
+    },
+    {
+      "id": "B31-UITEXTFIELD",
+      "objetivo": "Modelo UITextField mínimo reutilizando el almacenamiento de texto de B28/B29: setText:/text por despacho, secureTextEntry: enmascarando el pintado con • sin tocar el modelo, e insertText:/deleteBackward: al final como en B29 si el mecanismo se generaliza; placeholder/firstResponder/teclado declarados fuera si no se modelan",
+      "prioridad": 4,
+      "dependencias": ["B30-UISLIDER"],
+      "criterios_aceptacion": ["setText:/text round-trip por _objc_msgSend; secure=true pinta •×N sin tinta del texto real y el modelo conserva el texto (tests de píxeles y de round-trip)", "insert/delete al final del modelo visibles en text; sin teclado ni cursor fingidos (declarado)", "sin regresión B1-B30 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B30 integrada (slider + NSKE); UITextField no modelado: el almacenamiento B28 y la edición B29 son de UITextView",
+      "proxima_accion": "UITextField con texto, entrada segura enmascarada y edición al final"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

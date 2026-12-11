@@ -19006,3 +19006,11 @@
 - Comando: `node scripts/cdp-entrada-check.mjs http://127.0.0.1:8766/ ~/Develop/.tmp/d16-larga50d.png larga50` (job `sh_263400905001TBQYs15o8irBIA`); `node scripts/cdp-check.mjs`.
 - Salida: JSON `larga50` con `"interferido": false`, `"movio": false`, pasos finales 95096467, exit 1; `cdp-check` `"ok": true`, `EXIT=0`.
 - Estado: HECHO (evidencia larga válida con resultado negativo declarado; ya no depende de la captura D14 ni de dosis colgadas). Siguiente vía: D17 en curso con el CDP 9222 en exclusiva; A32-crítica y B30 en curso sin CDP.
+
+### 2026-12-11 04:25 — B30 integrada (UISlider + NSKE); B31 asignada
+- Objetivo: integrar B30 (slider mínimo y endurecimiento NSKE) tras crítica APROBAR.
+- Hecho: cherry-pick `7146932`..`30ba371` → `main` (`068dad3`..`2dc03e1`): lector NSKE exige nul hallado (sin nul devuelve falso; nul en el último byte cierra), UISlider con floats r2/r0 verificados por round-trip discriminante, gesto absoluto/relativo con clamp y `valueChanged` solo por gesto. Gate `./maquina ./loader` verde en destino y WASM reconstruido. Creada B31 (UITextField con entrada segura) asignada a B.
+- Comando: `git cherry-pick 7146932 bf54d60 65fe7b2 f42df14 30ba371`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A32-fix/B31/D17 en curso (D17 con el CDP en exclusiva).

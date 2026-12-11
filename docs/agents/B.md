@@ -1588,3 +1588,44 @@
     ok  	nucleo/maquina	0.501s
     ok  	nucleo/loader	0.003s
     ```
+
+- Condiciones del crítico B22 (commits `53da14d` fix, `70a951f`
+  tests —este handoff va en el siguiente):
+
+  - 1) R3 del delegate asertado: el test captura el `NSIndexPath`
+    que recibe el IMP en R3 tras el toque (antes de llamar al
+    getter) y aserta sección=2/fila=0 desde ese objeto vía
+    `section`/`row` — un mutante que pasara (0,fila) ya no pasa
+    inadvertido.
+  - 2) Cabecera fuera del rect fijada ejecutada
+    (`TestPintarCabeceraFueraDeRectB22`): con scroll ancestro
+    desplazando la tabla, barrido completo sin ningún píxel de
+    cabecera/texto/separador fuera de rect∩clip∩buffer y la `U` de
+    la fila 0 visible dentro del viewport correcta.
+  - 3) Orden inverso de setters — vía (a) adoptada: sin secciones,
+    `setSectionHeaders:` guarda las cabeceras pendientes
+    (`TablaCabecerasPend`) y `setSections:` las aplica al llegar
+    (nada se pierde en silencio; `setRowTitles:` las descarta al
+    volver a sección única). Test
+    `TestTablaCabecerasAntesDeSeccionesB22`.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestTablaSeccionesDispatchB22|TestPintarTablaSeccionesB22|TestPintarCabeceraFueraDeRectB22|TestTablaCabecerasAntesDeSeccionesB22' -v ./maquina/
+    === RUN   TestTablaSeccionesDispatchB22
+        secciones_b22_test.go:135: secciones: sel=(2,0) delegate PC=0x7200
+    --- PASS: TestTablaSeccionesDispatchB22 (0.00s)
+    === RUN   TestPintarTablaSeccionesB22
+        secciones_b22_test.go:184: secciones-pintado: hdrF(24,17)=#FFFFFFFF hdrbg(100,12)=#03AE64FF sel(100,120)=#F6EDE6FF sep-hdr(100,37)=#FFFFFFFF
+    --- PASS: TestPintarTablaSeccionesB22 (0.00s)
+    === RUN   TestPintarCabeceraFueraDeRectB22
+        secciones_b22_test.go:246: cabecera-fuera: U(24,33)=#FFFFFFFF hdrbg-fuera=#00515AFF
+    --- PASS: TestPintarCabeceraFueraDeRectB22 (0.00s)
+    === RUN   TestTablaCabecerasAntesDeSeccionesB22
+    --- PASS: TestTablaCabecerasAntesDeSeccionesB22 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.009s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.415s
+    ok  	nucleo/loader	0.002s
+    ```

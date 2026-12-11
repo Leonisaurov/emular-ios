@@ -4436,6 +4436,67 @@
     ok  	nucleo/loader	0.004s
     ```
 
+- Entrega B62 (2026-12-11, misma rama, sin push; commits `df3f027`
+  modelo, `0f57d2f` tests —este handoff va en el siguiente).
+  `UIScreenEdgePanGestureRecognizer` mínimo reutilizando la
+  maquinaria B42/B45/B47/B49/B58/B60 sin camino paralelo: mismo
+  registro (`PanRecogUI.EsEdgePan`/`Bordes`), misma adjunción
+  (segunda ignorada), mismo slot único y selección por objeto
+  mayor; el tipo lo fija la clase en
+  `alloc`/`initWithTarget:`/`addTarget:`. Semántica continua del
+  pan (began al capturar, changed con translation acumulada
+  —convención de signo del pan B27— leída dentro del IMP vía
+  getter `translationInView:` svc #7, ended a `possible`), con la
+  puerta de captura propia de esta clase:
+  - Bordes: máscara entera estilo `UIRectEdge` vía
+    `setEdges:`/`edges` (Left=1, Right=2, Top=4, Bottom=8) con
+    guarda `EsEdgePan` (un pan ignora `setEdges:`, fijado). **Sin
+    configurar, máscara 0 = ningún borde** (defecto declarado y
+    fijado).
+  - Banda: **20 pt** (`anchoBandaEdgePanPuntos`, inclusiva)
+    medida sobre el rect EFECTIVO de la **vista adjunta** (scroll
+    ancestro descontado como en el candidato; declarado y fijado
+    por test —no sobre la ventana—). El recognizer solo es
+    candidato si el began cae en la banda de un borde configurado
+    (el candidato lo excluye en caso contrario y el gesto sigue
+    su camino: otro recognizer menor o el botón bajo el punto
+    responden, fijado por test con solape de botón).
+  - Exclusión edge-vs-pan fijada en ambas órdenes por objeto
+    mayor (edge mayor captura la banda y despacha; pan mayor se
+    queda el gesto en banda sin edge); misma construcción para
+    tap/long-press/swipe/pinch/rotation por el slot compartido;
+    precedencia tras la alerta conservada; robo de slot por
+    segundo began: semántica B45-condiciones conservada. Sin IMP
+    rastrea y fija estados sin crash; ended suelto sin began: sin
+    dispatch. La ruta de un toque y la de dos dedos quedan
+    intactas (su suite verde es la evidencia).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestEdge' -v ./maquina/
+    === RUN   TestEdgeSecuenciaB62
+        screenedge_b62_test.go:211: edge-secuencia: began/moved(+40,+20)/ended solo dentro de la banda Left
+    --- PASS: TestEdgeSecuenciaB62 (0.07s)
+    === RUN   TestEdgeFueraDeBandaBotonB62
+        screenedge_b62_test.go:244: edge-fuera-banda: sin captura en x=60 y el botón responde su IMP
+    --- PASS: TestEdgeFueraDeBandaBotonB62 (0.00s)
+    === RUN   TestEdgeNoConfiguradoB62
+        screenedge_b62_test.go:282: edge-no-configurado: Right solo no captura en Left; defecto 0 tampoco
+    --- PASS: TestEdgeNoConfiguradoB62 (0.00s)
+    === RUN   TestEdgeEndedSueltoYSinImpB62
+        screenedge_b62_test.go:317: edge-suelto-sinimp: ended suelto no despacha; sin IMP rastrea sin crash
+    --- PASS: TestEdgeEndedSueltoYSinImpB62 (0.00s)
+    === RUN   TestEdgeVsPanB62
+        screenedge_b62_test.go:351: edge-vs-pan: edge mayor captura la banda y despacha; el pan no participa
+        screenedge_b62_test.go:386: edge-vs-pan: pan mayor se queda el gesto en banda; el edge no participa
+    --- PASS: TestEdgeVsPanB62 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.077s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	3.003s
+    ok  	nucleo/loader	0.080s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

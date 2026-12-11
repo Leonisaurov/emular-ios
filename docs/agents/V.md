@@ -382,8 +382,15 @@ refresca `estado.trama_hash_hex`/`trama_hash` releyendo `motor.estado()`
   cadena de controles: si ninguno consume y la vista no tiene handler,
   el toque se entrega sin handler (default de UIResponder) con
   `ToquesEntregados++` y evento Diag, en vez de error. Ningún test
-  fijaba el error «sin touchesEnded» (grep en `*_test.go` vacío) y con
-  IMP presente (ruta IPA) el comportamiento es idéntico.
+  fijaba el error «sin touchesEnded» (grep en `*_test.go` vacío). El
+  comportamiento con IMP presente es idéntico **solo bajo la
+  precondición IPA** (`UIActiva && VistaObjeto!=0` ya fijados por la
+  ruta `_UIApplicationMain`): la promoción es incondicional respecto a
+  `imp` —con ventana visible + IMP pero sin esos campos fijados, antes
+  el toque se descartaba en silencio y ahora se entrega; ese es
+  justamente el arreglo—. Regresión fijada en Go por
+  `maquina/toque_demo_v5_test.go` (promoción+fallback sin IMP y
+  descarte sin ventana visible, por la vía real de la demo).
 - El botón «Pulsa» de la demo **no dispara UIControl**: la demo lo crea
   con `buttonWithType:`+`setTitle:forState:` y sin
   `addTarget:action:` (sin target/acción el dispatcher de botón lo salta

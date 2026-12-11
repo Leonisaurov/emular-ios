@@ -2439,6 +2439,69 @@
     ok  	nucleo/loader	0.003s
     ```
 
+- Entrega B35 (2026-12-11, misma rama, sin push; commits `95c3a08`
+  modelo+gesto+pintado, `f8c4be4` tests —este handoff va en el
+  siguiente):
+
+  - `UIPickerView` mínimo con la simplificación declarada habitual:
+    componentes y filas por `setComponentTitles:` (setter propio
+    con NSArray de NSArray de NSString; NO es API de UIKit ni finge
+    un dataSource). Alto de fila constante declarado:
+    `altoFilaPicker=36` pt. Sin componentes/filas: sin crash y sin
+    pintar inventos.
+  - Despacho real: `selectRow:inComponent:animated:` fija la
+    selección (fila en r2, componente en r3 — verificado por
+    round-trip discriminante 2-en-1: un cruce de registros se
+    desempataría al revés) y `selectedRow:inComponent:` devuelve la
+    fila o −1 sin selección de ese componente (como UIKit).
+    FUERA DE RANGO declarado: fila o componente fuera de rango se
+    IGNORA conservando la selección (con Diag), espejo del
+    segmentado; al re-registrar títulos, la selección válida por
+    componente se conserva y la inválida vuelve a −1.
+    `selectRow:` programático nunca dispara el delegate.
+  - Delegate: `pickerView:didSelectRow:inComponent:` SOLO con IMP
+    registrado vía `setDelegate:`, con fila en R3 y componente en
+    [sp] (quinto argumento AAPCS escrito tras fijar el SP del
+    evento) — ambos asertados desde los registros capturados en el
+    callback, antes de cualquier getter. Sin delegate/IMP la
+    selección por gesto vale igual.
+  - Gesto y pintado: captura en `began` con latch tras
+    slider/stepper/segmentado y antes que el pan (ended suelto sin
+    tracking NO selecciona, espejo del segmentado B33-condiciones;
+    el despachador limpia la captura al consumir). El ended aplica
+    según su punto: componente por ancho entero por columna
+    (`ancho/n` truncado, franja resto sin componente — espejo
+    pintado/hit-test como en B33, sin divergencia destapada) y
+    fila por Y con alto 36; fuera del rect efectivo o del viewport
+    del scroll ancestro no selecciona (scroll descontado como en
+    B21/B26). Precedencia declarada: Boton>TabBar>Tabla>Coleccion>
+    Slider>Stepper>Segmentado>Picker>Switch. Pintado: texto
+    centrado por fila, seleccionada distinguible por componente
+    con fondo derivado `UIPickerView#sel`, recorte al rect (C1).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPickerDispatchB35|TestPickerGestoB35|TestPickerScrollB35|TestPintarPickerB35' -v ./maquina/
+    === RUN   TestPickerDispatchB35
+        picker_b35_test.go:143: picker-dispatch: r2=fila r3=componente discriminados, fuera-de-rango ignora
+    --- PASS: TestPickerDispatchB35 (0.00s)
+    === RUN   TestPickerGestoB35
+        picker_b35_test.go:196: picker-gesto: delegate R3=fila1 [sp]=comp1 capturados
+    --- PASS: TestPickerGestoB35 (0.00s)
+    === RUN   TestPickerScrollB35
+        picker_b35_test.go:275: picker-scroll: fuera-del-viewport no, dentro si
+    --- PASS: TestPickerScrollB35 (0.00s)
+    === RUN   TestPintarPickerB35
+        picker_b35_test.go:318: picker-pintado: sel0(22,48)=#3EDABCFF sel1(142,12)=#3EDABCFF tintaVerde=268
+        picker_b35_test.go:348: picker-vacio: sin tinta inventada
+    --- PASS: TestPintarPickerB35 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.006s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.371s
+    ok  	nucleo/loader	0.002s
+    ```
+
 - Entrega B33 (2026-12-11, misma rama, sin push; commits `e6e2c11`
   modelo+gesto+pintado, `522dba2` tests —este handoff va en el
   siguiente):

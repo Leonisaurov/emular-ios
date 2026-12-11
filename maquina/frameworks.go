@@ -563,9 +563,28 @@ const (
 	duracionMinimaLongPressPasos  uint64  = 100
 )
 
-// PanRecogUI es un UIPanGestureRecognizer mínimo (B42) y, con EsTap
-// o EsLongPress, un UITapGestureRecognizer (B45) o un
-// UILongPressGestureRecognizer (B47) mínimo sobre el MISMO registro
+// Reconocimiento del swipe (B49, DECLARADO): la dirección se
+// descompone por eje dominante del desplazamiento desde el began
+// (empate |dx|=|dy|: eje horizontal) y se reconoce cuando el
+// desplazamiento longitudinal alcanza umbralSwipePuntos en una
+// dirección CONFIGURADA por setDirection: (máscara UIKit:
+// Right=1, Left=2, Up=4, Down=8; en coordenadas de pantalla
+// dy<0 es Up y dy>0 es Down), sin que el transversal supere
+// toleranciaTransversalSwipePuntos. Sin configurar, la máscara es
+// 0 (ninguna dirección: defecto DECLARADO).
+const (
+	swipeDirRight                     uint32  = 1
+	swipeDirLeft                      uint32  = 2
+	swipeDirUp                        uint32  = 4
+	swipeDirDown                      uint32  = 8
+	umbralSwipePuntos                 float32 = 30
+	toleranciaTransversalSwipePuntos  float32 = 15
+)
+
+// PanRecogUI es un UIPanGestureRecognizer mínimo (B42) y, con EsTap,
+// EsLongPress o EsSwipe, un UITapGestureRecognizer (B45), un
+// UILongPressGestureRecognizer (B47) o un UISwipeGestureRecognizer
+// (B49) mínimo sobre el MISMO registro
 // y la MISMA maquinaria (adjunción, target/acción, estados, slot
 // único de tracking — ver enviarToqueSelector): el tipo lo fija la
 // clase del receptor en alloc/initWithTarget:/addTarget:.
@@ -580,6 +599,10 @@ type PanRecogUI struct {
 	Accion  string
 	EsTap       bool
 	EsLongPress bool
+	EsSwipe     bool
+	// Swipe (B49): máscara de direcciones configurada con
+	// setDirection: (0 por defecto = ninguna, declarado).
+	Direcciones uint32
 	Estado      int
 	OrigenX     float32
 	OrigenY     float32

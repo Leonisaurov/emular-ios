@@ -759,12 +759,13 @@ func (m *Maquina) Llamar(simbolo string) error {
 			objeto := m.HLE.SiguienteObj
 			m.HLE.SiguienteObj += 4
 			m.HLE.Instancias[objeto] = clase
-			if clase == "UITapGestureRecognizer" || clase == "UIPanGestureRecognizer" || clase == "UILongPressGestureRecognizer" {
+			if clase == "UITapGestureRecognizer" || clase == "UIPanGestureRecognizer" || clase == "UILongPressGestureRecognizer" || clase == "UISwipeGestureRecognizer" {
 				// B45/B47: el tipo del recognizer (tap, pan o
 				// long-press) nace con la clase;
 				// initWithTarget:action:/addTarget: lo reafirman.
 				m.panRecogDe(objeto).EsTap = clase == "UITapGestureRecognizer"
 				m.panRecogDe(objeto).EsLongPress = clase == "UILongPressGestureRecognizer"
+				m.panRecogDe(objeto).EsSwipe = clase == "UISwipeGestureRecognizer"
 			}
 			if clase == "UIButton" {
 				// `[[UIButton alloc] initWithFrame:]` también es un botón
@@ -1884,6 +1885,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 			recog := m.panRecogDe(receptor)
 			recog.EsTap = clase == "UITapGestureRecognizer"
 			recog.EsLongPress = clase == "UILongPressGestureRecognizer"
+			recog.EsSwipe = clase == "UISwipeGestureRecognizer"
 			recog.Target = m.Registros.R[2]
 			recog.Accion = m.leerCadena(m.Registros.R[3])
 			m.Registros.R[0] = receptor
@@ -1891,6 +1893,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 			recog := m.panRecogDe(receptor)
 			recog.EsTap = clase == "UITapGestureRecognizer"
 			recog.EsLongPress = clase == "UILongPressGestureRecognizer"
+			recog.EsSwipe = clase == "UISwipeGestureRecognizer"
 			recog.Target = m.Registros.R[2]
 			recog.Accion = m.leerCadena(m.Registros.R[3])
 			m.Registros.R[0] = receptor
@@ -1937,6 +1940,16 @@ func (m *Maquina) Llamar(simbolo string) error {
 		case "state":
 			recog := m.panRecogDe(receptor)
 			m.Registros.R[0] = uint32(recog.Estado)
+		case "setDirection:":
+			// UISwipeGestureRecognizer (B49): máscara en r2
+			// (Right=1, Left=2, Up=4, Down=8); sin configurar queda
+			// 0 (ninguna dirección, defecto declarado).
+			recog := m.panRecogDe(receptor)
+			recog.Direcciones = m.Registros.R[2]
+			m.Registros.R[0] = receptor
+		case "direction":
+			recog := m.panRecogDe(receptor)
+			m.Registros.R[0] = recog.Direcciones
 		case "setComponentTitles:":
 			// UIPickerView SIMPLIFICADO (B35, declarado): componentes y
 			// filas con un NSArray de NSArray de NSString vía este
@@ -3700,7 +3713,18 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	// recognized fijado durante el callback (queda recognized
 	// hasta el siguiente began, que lo rearma a possible). Un
 	// ended que ya supera el umbral sin moved previo también
-	// cancela (consumido, sin dispatch). Long-press (B47): began
+	// cancela (consumido, sin dispatch). Swipe (B49): began tampoco
+	// despacha; el reconocimiento se evalúa en moved/ended por eje
+	// dominante (ver umbralSwipePuntos): longitudinal ≥ umbral en
+	// dirección configurada y transversal ≤ tolerancia ⇒ despacha
+	// UNA vez con recognized (legible en el callback) y el tracking
+	// sigue hasta el ended SIN más dispatches (el ended vuelve a
+	// possible); transversal sobre tolerancia o dirección no
+	// configurada al cruzar el umbral cancelan sin dispatch y
+	// terminan el tracking; soltar bajo el umbral no despacha. Si
+	// la condición se cumple justo en el ended, despacha recognized
+	// una vez y queda recognized hasta el siguiente began (rearma).
+	// Long-press (B47): began
 	// tampoco despacha (estado possible, PasosBegan = pasos del
 	// modelo); la condición duración ≥ duracionMinimaLongPressPasos
 	// dentro de toleranciaLongPressPuntos se evalúa en moved/ended:
@@ -3728,6 +3752,8 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 			nombreRecog = "UITapGestureRecognizer"
 		} else if recog.EsLongPress {
 			nombreRecog = "UILongPressGestureRecognizer"
+		} else if recog.EsSwipe {
+			nombreRecog = "UISwipeGestureRecognizer"
 		}
 		m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X cancelled (vuelve a possible sin dispatch)", nombreRecog, recog.Objeto))
 		return nil
@@ -3749,6 +3775,8 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 					nombrePrev = "UITapGestureRecognizer"
 				} else if previo.EsLongPress {
 					nombrePrev = "UILongPressGestureRecognizer"
+				} else if previo.EsSwipe {
+					nombrePrev = "UISwipeGestureRecognizer"
 				}
 				m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X robado por un segundo began: vuelve a possible sin ended", nombrePrev, previo.Objeto))
 			}
@@ -3761,6 +3789,10 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 			if recog.EsTap {
 				recog.Estado = gestoPosible
 				m.Diag.Evento("hle", fmt.Sprintf("UITapGestureRecognizer 0x%X gesto iniciado en %.0f,%.0f (sin dispatch hasta reconocer)", obj, x, y))
+			} else if recog.EsSwipe {
+				recog.Estado = gestoPosible
+				recog.Reconocido = false
+				m.Diag.Evento("hle", fmt.Sprintf("UISwipeGestureRecognizer 0x%X gesto iniciado en %.0f,%.0f (sin dispatch hasta superar el umbral en dirección configurada)", obj, x, y))
 			} else if recog.EsLongPress {
 				recog.Estado = gestoPosible
 				recog.Reconocido = false
@@ -3807,6 +3839,30 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 			m.despacharPanRecog(m.panRecogObj, x, y, gestoChanged)
 			return nil
 		}
+		if recog.EsSwipe {
+			dx, dy := x-recog.OrigenX, y-recog.OrigenY
+			recog.TransX, recog.TransY = dx, dy
+			if recog.Reconocido {
+				return nil // ya reconocido: sin segundo dispatch
+			}
+			dir, longitudinal, transversal := direccionSwipe(dx, dy)
+			switch {
+			case transversal > toleranciaTransversalSwipePuntos:
+				recog.Estado = gestoPosible
+				m.panRecogActivo = false
+				m.panRecogObj = 0
+				m.Diag.Evento("hle", fmt.Sprintf("UISwipeGestureRecognizer 0x%X cancelado: transversal %.0f supera la tolerancia %.0f (sin dispatch)", recog.Objeto, transversal, toleranciaTransversalSwipePuntos))
+			case longitudinal >= umbralSwipePuntos && recog.Direcciones&dir != 0:
+				recog.Reconocido = true
+				m.despacharPanRecog(m.panRecogObj, x, y, gestoRecognized)
+			case longitudinal >= umbralSwipePuntos:
+				recog.Estado = gestoPosible
+				m.panRecogActivo = false
+				m.panRecogObj = 0
+				m.Diag.Evento("hle", fmt.Sprintf("UISwipeGestureRecognizer 0x%X cancelado: dirección %d no configurada (máscara %d, sin dispatch)", recog.Objeto, dir, recog.Direcciones))
+			}
+			return nil
+		}
 		m.despacharPanRecog(m.panRecogObj, x, y, gestoChanged)
 		return nil
 	}
@@ -3849,6 +3905,34 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 			}
 			m.despacharPanRecog(obj, x, y, gestoEnded)
 			recog.Estado = gestoPosible
+			return nil
+		}
+		if recog.EsSwipe {
+			if recog.Reconocido {
+				// Ya reconocido en un moved: el ended vuelve a
+				// possible sin segundo dispatch (declarado B49).
+				recog.Estado = gestoPosible
+				recog.Reconocido = false
+				return nil
+			}
+			dir, longitudinal, transversal := direccionSwipe(x-recog.OrigenX, y-recog.OrigenY)
+			switch {
+			case transversal > toleranciaTransversalSwipePuntos:
+				recog.Estado = gestoPosible
+				m.Diag.Evento("hle", fmt.Sprintf("UISwipeGestureRecognizer 0x%X cancelado en ended: transversal %.0f supera la tolerancia %.0f (sin dispatch)", obj, transversal, toleranciaTransversalSwipePuntos))
+			case longitudinal >= umbralSwipePuntos && recog.Direcciones&dir != 0:
+				// Colapsado (declarado): la condición se cumple
+				// justo en el ended: recognized una vez y queda
+				// recognized (legible en el callback) hasta el
+				// siguiente began, que rearma.
+				recog.Reconocido = true
+				m.despacharPanRecog(obj, x, y, gestoRecognized)
+			case longitudinal >= umbralSwipePuntos:
+				recog.Estado = gestoPosible
+				m.Diag.Evento("hle", fmt.Sprintf("UISwipeGestureRecognizer 0x%X cancelado en ended: dirección %d no configurada (máscara %d, sin dispatch)", obj, dir, recog.Direcciones))
+			default:
+				m.Diag.Evento("hle", fmt.Sprintf("UISwipeGestureRecognizer 0x%X soltado bajo el umbral %.0f (sin dispatch)", obj, umbralSwipePuntos))
+			}
 			return nil
 		}
 		m.despacharPanRecog(obj, x, y, gestoEnded)
@@ -5365,6 +5449,32 @@ func (m *Maquina) panRecogCandidato(x, y float32) uint32 {
 	return 0
 }
 
+// direccionSwipe (B49): descompone el desplazamiento por eje
+// dominante (empate |dx|=|dy|: horizontal) y devuelve la dirección
+// (máscara UIKit), el desplazamiento longitudinal (eje dominante)
+// y el transversal. En coordenadas de pantalla: dx>0 Right,
+// dx<0 Left, dy<0 Up, dy>0 Down.
+func direccionSwipe(dx, dy float32) (dir uint32, longitudinal, transversal float32) {
+	abs := func(v float32) float32 {
+		if v < 0 {
+			return -v
+		}
+		return v
+	}
+	if abs(dx) >= abs(dy) {
+		dir = swipeDirRight
+		if dx < 0 {
+			dir = swipeDirLeft
+		}
+		return dir, abs(dx), abs(dy)
+	}
+	dir = swipeDirDown
+	if dy < 0 {
+		dir = swipeDirUp
+	}
+	return dir, abs(dy), abs(dx)
+}
+
 // despacharPanRecog (B42): fija el snapshot de translation desde el
 // punto actual y, si hay target/acción con IMP, lo despacha con el
 // recognizer en r2 (la translation ya quedó fijada ANTES del salto:
@@ -5386,6 +5496,8 @@ func (m *Maquina) despacharPanRecog(objeto uint32, x, y float32, nuevoEstado int
 				nombreRecog = "UITapGestureRecognizer"
 			} else if recog.EsLongPress {
 				nombreRecog = "UILongPressGestureRecognizer"
+			} else if recog.EsSwipe {
+				nombreRecog = "UISwipeGestureRecognizer"
 			}
 			m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X estado=%d translation=%.0f,%.0f -> IMP 0x%X", nombreRecog, objeto, nuevoEstado, recog.TransX, recog.TransY, imp))
 		}

@@ -2351,3 +2351,56 @@
     ok  	nucleo/maquina	0.203s
     ok  	nucleo/loader	0.002s
     ```
+
+- Entrega B32 (2026-12-11, misma rama, sin push; commits `d766dfb`
+  modelo+gesto+pintado, `7993b17` tests —este handoff va en el
+  siguiente):
+
+  - `UIStepper` mínimo reutilizando los patrones de `UISlider`
+    (B30) sin camino paralelo: comparte campos de rango/valor/
+    target y los helpers de clamp y de disparo. Defectos UIKit al
+    nacer: min 0, max 100, step 1, value 0, wraps false.
+    `setValue:`/`setValue:animated:`/`value`, min/max (+getters) y
+    `setStepValue:`/`stepValue` por `_objc_msgSend` con floats en
+    r2→r0; clamp declarado `[min, max(max,min)]` al fijar valor y
+    al fijar el rango (step se guarda tal cual). Sin frame: rect
+    cero declarado como en B28/B31.
+  - Gesto: `began` sobre el stepper lo captura tras el slider y
+    antes que el pan (latch `ToquesUIKit` como en B27-condición:
+    el idle intercalado no lo rompe, fijado por test); `moved` no
+    aplica nada (sin autorepeat modelado, declarado) y el `ended`
+    aplica UN paso según su mitad: izquierda (−) resta, derecha
+    (+) suma. REPARTO del borde declarado: `x = rectX+ancho/2`
+    exacto pertenece a la mitad DERECHA (+); fijado en x=120 (+)
+    y x=119 (−) sobre un rect de 200 en x=20. `valueChanged` solo
+    por gesto CON cambio (IMP registrado); `setValue:`
+    programático nunca dispara (fijado con IMP vivo); sin IMP el
+    gesto fija sin crash. Precedencia de ended declarada:
+    Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Switch.
+  - `wraps=false` (defecto): en max/min el toque no envuelve ni
+    dispara. `wraps=true` declarado: al pasarse de un extremo
+    envuelve al OTRO extremo exacto (min↔max), sin módulo sobre el
+    exceso.
+  - Pintado: fondo derivado de la pista; «−» centrado en la mitad
+    izquierda y «+» en la derecha (fuente 5×7), valor actual
+    centrado en el rect. Recorte/herencia de scroll como el resto.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestStepperDispatchB32|TestStepperGestoB32|TestPintarStepperB32' -v ./maquina/
+    === RUN   TestStepperDispatchB32
+        stepper_b32_test.go:121: stepper-dispatch: defectos 0/100/1, floats y clamp ok
+    --- PASS: TestStepperDispatchB32 (0.00s)
+    === RUN   TestStepperGestoB32
+        stepper_b32_test.go:232: stepper-gesto: mitades, borde-derecha, clamp, wraps y sin-IMP ok
+    --- PASS: TestStepperGestoB32 (0.00s)
+    === RUN   TestPintarStepperB32
+        stepper_b32_test.go:255: stepper-pintado(25): menos=20 mas=36 centro=124 pista(22,22)=#B3CD35FF
+        stepper_b32_test.go:272: stepper-pintado(0): centro=76
+    --- PASS: TestPintarStepperB32 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.010s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.472s
+    ok  	nucleo/loader	0.005s
+    ```

@@ -2069,9 +2069,9 @@ Declaraciones de método:
 
 | Hipótesis | Evidencia ejecutada | Veredicto |
 | --- | --- | --- |
-| H1 lectura: `bola()` devuelve loc/obj fijo que la física no actualiza | En sonda2/3/4 (75 muestras c/u) la loc **fresca** —re-derivada en cada muestra como `Leer32(obj+0x10C)` → `Leer32(tr)`, sin la caché `bolaLoc`— coincide con la caché en las 75/75: `locF=4211968` único, `xyz` único `(-8.276,-8.658,13.344)` (bits float idénticos), `obj=4143888` único. `px=767,py=1023` también idénticos porque son proyección de esa misma loc. | **Refutada.** La lectura es fiel: el vector loc del objeto Sphere003 está realmente en el spawn; no hay puntero caché obsoleto (si lo hubiera, fresca y caché discreparían). |
+| H1 lectura: `bola()` devuelve loc/obj fijo que la física no actualiza | En sonda3+sonda4 (75 muestras c/u, 150 en total) la loc **fresca** —re-derivada en cada muestra como `Leer32(obj+0x10C)` → `Leer32(tr)`, sin la caché `bolaLoc`— coincide con la caché en las 150/150: `locF=4211968` único, `xyz` único `(-8.276,-8.658,13.344)` (bits float idénticos), `obj=4143888` único. Alcance por sonda (corrección de la condición 2 del crítico): sonda2 fue la primera versión de la sonda y **no** contiene `locF` (0/75: guardaba `tr=4210992` constante y leía los floats en `tr` sin desreferenciar a `loc`, `xyz≈5e-39` = punteros-como-float; no se usa para H1). sonda3 ya trae la doble indirección y sonda4 es sonda3 tras el arreglo H2b. `px=767,py=1023` también idénticos porque son proyección de esa misma loc. | **Refutada.** La lectura es fiel: el vector loc del objeto Sphere003 está realmente en el spawn; no hay puntero caché obsoleto (si lo hubiera, fresca y caché discreparían). |
 | H2 handler JS: el tilt del arrastre no llega al HLE durante el arrastre | Contadores envueltos durante arrastre1 (sonda2/3/4): `pmMarco=pmVentana` = nº moves (600/600), `inclinar` = moves+1 (601; el +1 es el pointerdown), `ejecutar` con delta exacto de 50000 pasos/move (p. ej. pasos 20656434@10 → +500000 por cada 10 moves), `tocar=1` en el pointerdown, `pu/pc/blur=0` durante el arrastre. `entrada` **durante** los moves: `acelX∈[-5.018,4.9]`, `giroX=acelX*0.05≠0` (en los hitos @300/@600: `-1.529`/`-5.018`); los ceros de antes/después son el `inclinar(0,0)` de `soltar` al soltar (`web/arranque.js:804`), ya documentado. | **Refutada** en su tramo JS→campos Go. (Observación no tocada en D17: por el letterbox de `coordsPuntero` (`web/arranque.js:690-703`) el `gx` del arrastre a la derecha cruza cero ~move170 y llega a -5.0; el tilt entregado no es monótono, pero su magnitud es ≠0 y el giro el botón entrega +4.9 sostenido sin mover la bola tampoco.) |
-| H2b entrega Go→app: el callback `accelerometer:didAccelerate:` se entrega durante la partida web | `motor.acel()` (EventosAcel, EventosBucle, giro=TorquesGyro, cuadros) por muestra. **Antes del arreglo** (sonda2/3): `EventosAcel=0` en 75/75 muestras pese a ~48M pasos con tilt≠0 (la rama de `Paso` que entrega está gateada por `acelHLE`, que nace de `IOS_ACEL_HLE` ausente en wasm; la vía de frontera `timerFrontera` apenas se visita durante la partida, `maquina/maquina.go:981`). El par de giroscopio sí se aplicaba (`TorquesGyro` 0→11674; la velocidad del cuerpo responde en cada muestra). **Tras el arreglo** (sonda4): `EventosAcel` 7@arrastre1:10 → 53@600 → 84 al final, entregando durante los arrastres. | **Confirmada como defecto web y reparada en general:** setter `maquina.ActivarAcelerometroHLE()` (`maquina/dyld.go`, equivalente a `IOS_ACEL_HLE=1`) activado desde `cmd/engine/main.go` (`prepararPartida`, `jugar`, y tras `cargarIPA`) **solo si `EsBuildIPad()`** — la build anterior conserva el acelerómetro apagado de su cuadro canónico. Test rojo→verde `TestAcelerometroHLEEntregaEnPaso` (`maquina/maquina_test.go`): rojo literal `undefined: ActivarAcelerometroHLE` / `FAIL [build failed]`; verde `ok nucleo/maquina 0.003s`. `web/sonda.wasm` reconstruido con `scripts/build.sh js`. |
+| H2b entrega Go→app: el callback `accelerometer:didAccelerate:` se entrega durante la partida web | `motor.acel()` (EventosAcel, EventosBucle, giro=TorquesGyro, cuadros) por muestra. **Antes del arreglo** (sonda2/3): `EventosAcel=0` en 75/75 muestras de cada una pese a ~48M pasos con tilt≠0 (la rama de `Paso` que entrega está gateada por `acelHLE`, que nace de `IOS_ACEL_HLE` ausente en wasm; la vía de frontera `timerFrontera` apenas se visita durante la partida, `maquina/maquina.go:981`). El par de giroscopio sí se aplicaba (`TorquesGyro` 0→11674; la velocidad del cuerpo responde en cada muestra). **Tras el arreglo** (sonda4): `EventosAcel` 7@arrastre1:10 → 53@600 → 84 al final, entregando durante los arrastres. | **Confirmada como defecto web y reparada en general:** setter `maquina.ActivarAcelerometroHLE()` (`maquina/dyld.go`, equivalente a `IOS_ACEL_HLE=1`) activado desde `cmd/engine/main.go` (`prepararPartida`, `jugar`, y tras `cargarIPA`) **solo si `EsBuildIPad()`** — la build anterior conserva el acelerómetro apagado de su cuadro canónico; y (condición 1 del crítico, abajo) `Maquina.AplicarAcelerometroPorBuild()` deja el estado según la build cargada ahora en los tres puntos, para que no quede pegajoso entre cargas en la misma sesión. Test rojo→verde `TestAcelerometroHLEEntregaEnPaso` (`maquina/maquina_test.go`): rojo literal `undefined: ActivarAcelerometroHLE` / `FAIL [build failed]`; verde `ok nucleo/maquina 0.003s`. `web/sonda.wasm` reconstruido con `scripts/build.sh js`. |
 | H3 app: Marble está en un estado insensible al tilt aunque ejecute pasos | Tras reparar H2b, sonda4 sigue con la loc fresca en el spawn en 75/75 muestras (~46M pasos atribuibles: arrastre1 600×50k + giro + arrastre2 250×50k), con: `_paused=0`, `_level_loaded=1`, `_use_thumb_pad=0` (modo acelerómetro, no thumb-pad), `_currentlevel`/`_the_ball`/`_sio2` punteros estables, `_level_time` 0→1 a mitad de corrida, `terminada=False` siempre, 64 PC distintos (la app ejecuta código variado, no está enganchada), `EventosAcel=84` entregados con el tilt vigente, `TorquesGyro=11232` y velocidad del cuerpo cambiante en cada muestra (\|v\| máx. 96.9 tras el arreglo; 362 antes, con explosión entre los moves 390–420 de sonda2). La trama permanece constante (`AAC203B22ECEFCC1`, 57941 px) y `cuadros` avanza 5→85: ~700k pasos/cuadro a `msPorCuadro=20` por defecto en web (sin `IOS_RELOJ_MS`), frente a ~23k/cuadro del arnés. | **Confirmada como causa restante — bloqueo de control familia D7–D11, sub-tipo régimen D9:** con la entrega ya reparada, la bola no sale del cuenco del spawn en el régimen web de 20 ms/cuadro, igual que D9 en el arnés (100M pasos, 1 loc) y en contraposición a D10 (50 ms/cuadro: salida del spawn a 58–62M sin teletransporte). No es un defecto de lectura ni de handler: es la física/tiempo de dispositivo que la app integra por cuadro. **Siguiente vía concreta (no forzada aquí):** exponer en web el reloj de 50 ms/cuadro equivalente a `IOS_RELOJ_MS=50` (setter en `maquina` activado solo para build iPad, como el de H2b) y re-medir con la misma tabla sonda17; cambia el régimen, así que queda como decisión de integración, no de este arreglo. |
 | Anomalía A: el arrastre 1 deja de ejecutar lotes y el 2 ejecuta 50000/move exactos | Experimento A fase 1 (antes del arreglo, sobre página viva con la sonda instalada): se pulsa `btn-dibujar-ipa` (UI real; `motorOcupado=true` durante sus 20 lotes con yields rAF) y se despacha pointerdown+8 moves: los eventos **llegan** al canvas (`pdMarco+1`, `pmMarco+8`) pero `inclinar+0`, `tocar+0`, `ejecutar+0`; al terminar `dibujarIPA`, moves sin nuevo pointerdown siguen a +0. Fase 2 (tras el arreglo): durante `dibujarIPA`, `inclinar+9` con `entrada.acelX=3.64` vigente y `ejecutar/tocar+0` diferidos hasta liberarse. Esto reproduce el patrón de larga50d: el pointerdown de arrastre1 cayó dentro de la ventana de carga (`motorOcupado`, `web/arranque.js:643`) y se descartó entero; `tocando` nunca se puso, así que los 1500 moves siguientes no ejecutaron lote (los pasos solo avanzaron por los lotes de la propia carga: en larga50d y en sonda2/3 el valor congelado es el mismo `19000416` = pasos pre-arrastre1). El giro avanzó porque su timer no consulta `tocando` ni `motorOcupado`; el arrastre2, porque su pointerdown ya encontró el motor libre. En sonda2/3/4 el pointerdown cayó tras la carga (la instalación de la sonda da margen) y no hubo congelamiento: 50000/move exactos en todo el arrastre1. | **Confirmada (mecanismo) y reparada en general:** en `web/arranque.js` el `pointerdown` ya registra el gesto (`tocando=true`) y entrega la inclinación aunque el motor esté ocupado, y el `pointermove` inclina siempre; solo se difieren `tocar`/`entrarEnPartida`/`ejecutar` mientras `motorOcupado` (sin reentrar ejecución síncrona). Verificado con el experimento A fase 2 (salida anterior). |
 
@@ -2094,7 +2094,51 @@ Propuesta COMPATIBILIDAD: mm3freeipad Interactúa: «acelerómetro al
 delegado registrado ✓ también en web (D17: antes EventosAcel=0 en 48M
 pasos; reparado y medido 0→84); arrastre durante la carga ya no se
 pierde (D17/A); salida del spawn sigue sin demostrarse en web: régimen
-20 ms/cuadro = D9 (loc fresca = caché en 75/75 muestras, nivel cargado y
+20 ms/cuadro = D9 (loc fresca = caché en 150/150 muestras sonda3+sonda4, nivel cargado y
 sin pausa); siguiente vía: reloj 50 ms/cuadro en web para build iPad y
 re-medida con sonda17». Sin cambios en el HLE de servicios; manic2free
 conserva su gate canónico en verde.
+
+### Condiciones del crítico D17 (2026-12-11) — fuga de estado entre cargas, conteos y hold-through
+
+1. **Fuga de estado global entre cargas (reparada en general).**
+   `ActivarAcelerometroHLE()` solo ponía `acelHLE=true`: cargar un build
+   iPad y luego uno no-iPad en la misma sesión dejaba los callbacks
+   activos para el segundo, contra la intención «solo iPad». Arreglo:
+   `Maquina.AplicarAcelerometroPorBuild()` (`maquina/dyld.go`) fija el
+   estado según la build cargada ahora (activa en iPad, desactiva en el
+   resto) y los tres puntos de decisión del engine (`cargarIPA` tras la
+   carga, `prepararPartida`, `jugar` en `cmd/engine/main.go`) lo invocan
+   en vez del condicional solo-activar. Test rojo→verde
+   `TestAcelerometroSigueAlBuildCargado` (`maquina/maquina_test.go`):
+   rojo literal `mIPad.AplicarAcelerometroPorBuild undefined` /
+   `FAIL [build failed]`; verde junto a
+   `TestAcelerometroHLEEntregaEnPaso` (`--- PASS` ambos,
+   `ok nucleo/maquina 0.003s`): iPad entrega (`EventosAcel>0`) y tras
+   cargar el build no-iPad en la misma sesión la entrega queda inactiva
+   (`EventosAcel=0`). `web/sonda.wasm` reconstruido.
+2. **Conteos de sonda corregidos.** La afirmación H1 decía «75/75 de
+   sonda2/3/4», pero sonda2 no contiene `locF` (0/75: primera versión de
+   la sonda, `xyz` leída en `tr` sin desreferenciar). Sonda3+sonda4 sí
+   dan locF en 150/150. Corregido en la fila H1 y en la propuesta
+   COMPATIBILIDAD (150/150 sonda3+sonda4); los contadores JS/HLE de
+   sonda2 (envoltorios y `motor.acel()`) sí existían en esa versión y se
+   mantienen citados con su alcance. Veredictos H1/H2b/H3 sin cambio.
+3. **Hold-through del gesto mantenido durante la carga (probado y
+   reparado).** Experimento (`~/Develop/.tmp/d17-aexp3.mjs`, salidas
+   `d17-aexp3.json` antes del arreglo y `d17-aexp4.json` después):
+   pointerdown durante `dibujarIPA` sin soltar; al liberarse el motor,
+   moves con el botón aún pulsado y sin nuevo pointerdown. Antes del
+   arreglo: `inclinar+5` durante la carga y `ejecutar+4` tras liberarse,
+   pero `tocar+0`/`ejecutarIPA+0` — la entrada en partida y el toque
+   inicial diferidos en el pointerdown se perdían hasta el siguiente
+   press. Arreglo en `web/arranque.js` (pointermove): si el motor está
+   libre y aún no se entró en partida, el primer move completa
+   `entrarEnPartida()` + `motor.tocar(p)` diferidos (si el usuario soltó
+   antes de liberarse, `tocando=false` y no se entrega nada). Tras el
+   arreglo, mismo experimento: `tocar+1`, `ejecutarIPA+1`, `ejecutar+4`,
+   `inclinar+4`, `pdMarco+0` (sin nuevo press).
+   Gate tras estos cambios:
+   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`
+   y `node scripts/cdp-check.mjs http://127.0.0.1:8771/` en verde
+   (salidas literales en la entrega de esta condición).

@@ -19381,3 +19381,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A45/B53/V16-crítica en curso.
+
+### 2026-12-11 06:52 — V16 integrada (registro de uikit11); gate con click «UIKit 11» en destino
+- Objetivo: integrar V16 (undécima demo UIKit en el manifiesto) tras su condición documental de conteos.
+- Hecho: cherry-pick `31a8800`..`0f1c432` → `main` (`c199957`..`0a61e92`): entrada «UIKit 11» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B52 (progreso 0,37 fijado por la demo, borde exacto en x=123) y conteos con las tres definiciones distinguidas (grid generado 25 = 21 sin dock + 4 del dock duplicadas; dock 4; lista del manifiesto 31) tras la corrección del crítico. Gate en destino: `cdp-check` del 8766 `"ok": true` y sonda propia del orquestador: click `.app[data-app="UIKit 11"]` → `sel="UIKit 11"`, `bundle=demo.nucleo.uikit11`, `pasos=65`, `pixeles=153600`, evento real `objc_msgSend UIWindow addSubview:`.
+- Comando: `git cherry-pick 31a8800 82320a4 0f1c432`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit11-click-probe.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 65 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A45/B53-crítica en curso; el frente V queda libre tras V16 (las once demos B34–B52 están registradas y verificadas en destino).

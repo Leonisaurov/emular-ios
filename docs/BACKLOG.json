@@ -1882,7 +1882,7 @@
       "prioridad": 4,
       "dependencias": ["B52-DEMO-PROGRESS", "V15-REGISTRO-UIKIT10"],
       "criterios_aceptacion": ["entrada uikit11 («UIKit 11») con estado verificada solo a la evidencia Go (progreso 0,37 fijado por la demo y borde exacto en x=123 de TestDemoUIKit11B52) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "home 25/dock 4/total 31 con conteos citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "9f73fa2",

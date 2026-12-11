@@ -814,7 +814,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 				// UISwitch (B15): mismo registro target/action que un botón.
 				vista.SwitchTarget = m.Registros.R[2]
 				vista.SwitchAccion = m.leerCadena(m.Registros.R[3])
-			} else if vista, ok := m.HLE.Vistas[receptor]; ok && (vista.Clase == "UISlider" || vista.Clase == "UIStepper") {
+			} else if vista, ok := m.HLE.Vistas[receptor]; ok && (vista.Clase == "UISlider" || vista.Clase == "UIStepper" || vista.Clase == "UISegmentedControl") {
 				// UISlider (B30) / UIStepper (B32): target/action para
 				// valueChanged por gesto. La máscara de eventos va en
 				// [sp]; 0 (sin modelar) se trata como «cualquier
@@ -1674,6 +1674,43 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else {
 				m.Registros.R[0] = 0
 			}
+		case "setSegmentTitles:":
+			// UISegmentedControl SIMPLIFICADO (B33, declarado): los
+			// segmentos se definen con un NSArray de NSString vía este
+			// setter propio (NO es API de UIKit ni finge la API de
+			// inserción de segmentos). Sin títulos: nada que pintar ni
+			// seleccionar. Una selección que sale de rango se pierde.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.SegmentoTitulos = nil
+			if lista, ok := m.HLE.Arrays[m.Registros.R[2]]; ok {
+				for _, obj := range lista {
+					vista.SegmentoTitulos = append(vista.SegmentoTitulos, m.claveDeObjeto(obj))
+				}
+			} else if m.Registros.R[2] != 0 {
+				m.Diag.Evento("hle", fmt.Sprintf("UISegmentedControl setSegmentTitles: NSArray desconocido 0x%X", m.Registros.R[2]))
+			}
+			if vista.SegmentoSeleccionado >= len(vista.SegmentoTitulos) {
+				vista.SegmentoSeleccionado = -1
+			}
+			m.Registros.R[0] = receptor
+		case "setSelectedSegmentIndex:":
+			// B33: -1 deselecciona. Fuera de rango [−1,n) se IGNORA
+			// conservando la selección previa (declarado, con Diag).
+			// Programático: nunca dispara valueChanged.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			indice := int(int32(m.Registros.R[2]))
+			if indice == -1 || (indice >= 0 && indice < len(vista.SegmentoTitulos)) {
+				vista.SegmentoSeleccionado = indice
+			} else {
+				m.Diag.Evento("hle", fmt.Sprintf("UISegmentedControl 0x%X setSelectedSegmentIndex:%d fuera de rango [-1,%d): ignorado, selección conservada (%d)", receptor, indice, len(vista.SegmentoTitulos), vista.SegmentoSeleccionado))
+			}
+			m.Registros.R[0] = receptor
+		case "selectedSegmentIndex":
+			seleccionado := -1
+			if vista, ok := m.HLE.Vistas[receptor]; ok {
+				seleccionado = vista.SegmentoSeleccionado
+			}
+			m.Registros.R[0] = uint32(seleccionado)
 		case "setScrollEnabled:":
 			vista := m.HLE.obtenerVista(receptor, clase)
 			vista.ScrollHabilitado = m.Registros.R[2] != 0
@@ -3383,6 +3420,29 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		m.ToquesUIKit = true
 		return nil
 	}
+	// Segmentado (B33): began sobre un UISegmentedControl lo captura
+	// tras slider/stepper y antes que el pan (mismo latch anti-idle).
+	// El ended aplica según el segmento de SU x, como el stepper.
+	if selector == "touchesBegan:withEvent:" && !m.sliderActivo && !m.stepperActivo {
+		if obj := m.segmentadoCandidato(x, y); obj != 0 {
+			m.segmentadoActivo, m.segmentadoObj = true, obj
+			m.TocX, m.TocY = x, y
+			m.ToquesUIKit = true
+			m.Diag.Evento("hle", fmt.Sprintf("UISegmentedControl 0x%X gesto iniciado en %.0f,%.0f", obj, x, y))
+			return nil
+		}
+	}
+	if selector == "touchesMoved:withEvent:" && m.segmentadoActivo {
+		m.TocX, m.TocY = x, y
+		m.ToquesUIKit = true
+		return nil
+	}
+	if selector == "touchesEnded:withEvent:" && m.segmentadoActivo {
+		m.aplicarSegmentadoDesdeX(m.segmentadoObj, x)
+		m.segmentadoActivo = false
+		m.ToquesUIKit = true
+		return nil
+	}
 	// Pan de scroll (B27): began sobre un scroll desplazable lo captura
 	// (las fases moved/ended con desplazamiento las consume el gesto:
 	// no llegan ni a la vista ni a los despachadores de tap). Un ended
@@ -3452,9 +3512,10 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		return nil
 	}
 	// UITabBar (B20), UITableView (B21), UICollectionView (B25),
-	// UISlider (B30), UIStepper (B32) y UISwitch (B15): tras los
-	// botones (un botón encima gana el toque); orden
-	// Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Switch.
+	// UISlider (B30), UIStepper (B32), UISegmentedControl (B33) y
+	// UISwitch (B15): tras los botones (un botón encima gana el
+	// toque); orden Boton>TabBar>Tabla>Coleccion>Slider>Stepper>
+	// Segmentado>Switch.
 	if selector == "touchesEnded:withEvent:" && m.despacharTabBarUIKit(x, y, "envio") {
 		return nil
 	}
@@ -3468,6 +3529,9 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.despacharStepperUIKit(x, y, "envio") {
+		return nil
+	}
+	if selector == "touchesEnded:withEvent:" && m.despacharSegmentadoUIKit(x, y, "envio") {
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.despacharSwitchUIKit(x, y, "envio") {
@@ -4281,7 +4345,7 @@ func (m *Maquina) dispararValueChangedControl(objeto uint32) {
 // despacharSliderUIKit (B30): un toque terminado (sin began capturado)
 // dentro de la pista fija el valor proporcional y, si cambia, dispara
 // valueChanged. Precedencia declarada Boton>TabBar>Tabla>Coleccion>
-// Slider>Switch (tras la colección, antes del switch) en ambos caminos.
+// Slider>Stepper>Segmentado>Switch en ambos caminos.
 func (m *Maquina) despacharSliderUIKit(x, y float32, desde string) bool {
 	if !m.HLE.UIActiva {
 		return false
@@ -4362,7 +4426,7 @@ func (m *Maquina) aplicarStepperDesdeX(objeto uint32, x float32) {
 
 // despacharStepperUIKit (B32): un toque terminado (sin began capturado)
 // dentro del rect aplica un paso según su mitad. Precedencia declarada
-// Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Switch.
+// Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Segmentado>Switch.
 func (m *Maquina) despacharStepperUIKit(x, y float32, desde string) bool {
 	if !m.HLE.UIActiva {
 		return false
@@ -4372,6 +4436,76 @@ func (m *Maquina) despacharStepperUIKit(x, y float32, desde string) bool {
 		return false
 	}
 	m.aplicarStepperDesdeX(objeto, x)
+	return true
+}
+
+// segmentadoCandidato (B33): UISegmentedControl alcanzable con el
+// punto en su rect efectivo. Primero en orden descendente.
+func (m *Maquina) segmentadoCandidato(x, y float32) uint32 {
+	if !m.HLE.UIActiva {
+		return 0
+	}
+	objetos := make([]uint32, 0)
+	for obj, v := range m.HLE.Vistas {
+		if v.Clase == "UISegmentedControl" && len(v.SegmentoTitulos) > 0 {
+			objetos = append(objetos, obj)
+		}
+	}
+	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
+	for _, objeto := range objetos {
+		vista := m.HLE.Vistas[objeto]
+		dx, dy, _ := m.transformadaScrollHit(objeto)
+		effX, effY := vista.Rect[0]+dx, vista.Rect[1]+dy
+		if x < effX || x > effX+vista.Rect[2] || y < effY || y > effY+vista.Rect[3] {
+			continue
+		}
+		if !m.botonAlcanzable(objeto, x, y) {
+			continue
+		}
+		return objeto
+	}
+	return 0
+}
+
+// aplicarSegmentadoDesdeX (B33) selecciona el segmento de la x del
+// ended (reparto entero ancho/n; la franja derecha sin segmento
+// completo no selecciona). Solo dispara valueChanged si el índice
+// CAMBIA (un tap en el ya seleccionado no redispara).
+func (m *Maquina) aplicarSegmentadoDesdeX(objeto uint32, x float32) {
+	vista, ok := m.HLE.Vistas[objeto]
+	if !ok {
+		return
+	}
+	segW := anchoSegmento(vista)
+	if segW <= 0 {
+		return
+	}
+	dx, _, _ := m.transformadaScrollHit(objeto)
+	rel := x - (vista.Rect[0] + dx)
+	if rel < 0 || rel >= segW*float32(len(vista.SegmentoTitulos)) {
+		return // fuera de los segmentos (incl. franja resto)
+	}
+	indice := int(rel / segW)
+	if indice == vista.SegmentoSeleccionado {
+		return
+	}
+	vista.SegmentoSeleccionado = indice
+	m.dispararValueChangedControl(objeto)
+}
+
+// despacharSegmentadoUIKit (B33): un toque terminado (sin began
+// capturado) dentro de un segmento lo selecciona en exclusiva.
+// Precedencia declarada Boton>TabBar>Tabla>Coleccion>Slider>Stepper>
+// Segmentado>Switch.
+func (m *Maquina) despacharSegmentadoUIKit(x, y float32, desde string) bool {
+	if !m.HLE.UIActiva {
+		return false
+	}
+	objeto := m.segmentadoCandidato(x, y)
+	if objeto == 0 {
+		return false
+	}
+	m.aplicarSegmentadoDesdeX(objeto, x)
 	return true
 }
 
@@ -4484,6 +4618,9 @@ func (m *Maquina) despacharToquesUIKit() bool {
 		return true
 	}
 	if m.despacharStepperUIKit(x, y, "idle") {
+		return true
+	}
+	if m.despacharSegmentadoUIKit(x, y, "idle") {
 		return true
 	}
 	if m.despacharSwitchUIKit(x, y, "idle") {

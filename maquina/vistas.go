@@ -61,6 +61,11 @@ type VistaPlana struct {
 	SliderMinimo float32
 	SliderMaximo float32
 	SliderValor  float32
+	// UISegmentedControl (B33): títulos ya resueltos y selección
+	// vigente (-1 = ninguna); el pintor reparte el Rect en segmentos
+	// iguales (entero) con la franja resto a la derecha sin segmento.
+	SegTitulos      []string
+	SegSeleccionado int
 	// TituloItem de UINavigationBar (B19): título del navigationItem
 	// asociado, centrado por el pintor; "" = barra sin título.
 	TituloItem string
@@ -169,6 +174,8 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 			vp.SliderMinimo = v.SliderMinimo
 			vp.SliderMaximo = v.SliderMaximo
 			vp.SliderValor = v.SliderValor
+			vp.SegTitulos = append(vp.SegTitulos, v.SegmentoTitulos...)
+			vp.SegSeleccionado = v.SegmentoSeleccionado
 			vp.Imagen = v.Imagen
 			if v.Clase == "UINavigationBar" && v.NavItemObj != 0 {
 				if it, ok := e.ItemsNav[v.NavItemObj]; ok {

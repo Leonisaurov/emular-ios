@@ -335,6 +335,10 @@ type Maquina struct {
 	// el slider); el paso se aplica una vez en el ended.
 	stepperActivo bool
 	stepperObj    uint32
+	// Gesto de segmentado (B33): began capturado (tras slider/stepper,
+	// antes que el pan); el ended aplica según el segmento del ended.
+	segmentadoActivo bool
+	segmentadoObj    uint32
 	TocX, TocY       float32 // coordenadas del toque UIKit entregado por la UI
 	metaAuto         bool    // entregar la ruta nativa de meta cuando el reloj de nivel está activo
 	metaHecha        bool

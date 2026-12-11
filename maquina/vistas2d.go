@@ -454,6 +454,33 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			pintarTexto2D(destino, ancho, alto, rectEffPt, formatoValorStepper(v.SliderValor), true, esc, clipPx, 1)
 			return
 		}
+		if v.Clase == "UISegmentedControl" {
+			// Segmentado (B33): el fondo ya pintado es la pista
+			// (color derivado); cada segmento ocupa ancho/n ENTERO
+			// en puntos desde la izquierda y la franja derecha
+			// restante no es de ningún segmento (declarado, espejo
+			// del hit-test). Título centrado por segmento; el
+			// seleccionado lleva fondo derivado
+			// ColorVista2D("UISegmentedControl#sel") distinguible
+			// bajo su título. Sin títulos: sólo la pista.
+			n := len(v.SegTitulos)
+			if n > 0 && rectEffPt[2] > 0 {
+				segW := float32(int(rectEffPt[2]) / n)
+				for i, titulo := range v.SegTitulos {
+					segPt := [4]float32{rectEffPt[0] + float32(i)*segW, rectEffPt[1], segW, rectEffPt[3]}
+					if i == v.SegSeleccionado {
+						segPx := [4]float32{segPt[0] * float32(esc), segPt[1] * float32(esc),
+							segPt[2] * float32(esc), segPt[3] * float32(esc)}
+						rellenarRect2D(destino, ancho, alto, segPx,
+							ColorVista2D("UISegmentedControl#sel", v.Objeto), clipPx)
+					}
+					if titulo != "" {
+						pintarTexto2D(destino, ancho, alto, segPt, titulo, true, esc, clipPx, 1)
+					}
+				}
+			}
+			return
+		}
 		if v.Clase == "UITextField" {
 			// Campo de texto (B12/B31): una línea siempre — el
 			// almacenamiento conserva el texto completo, pero el

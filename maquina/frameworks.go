@@ -331,6 +331,18 @@ func columnasColeccion(ancho float32) int {
 	return int(ancho / anchoCeldaColeccion)
 }
 
+// anchoSegmento (B33): ancho en puntos de cada segmento — entero
+// (anchoDelRect/n truncado); la franja derecha restante
+// (ancho − n·entero) no pertenece a ningún segmento, ni al pintar
+// ni al tocar (declarado, espejo del hit-test).
+func anchoSegmento(v *VistaUI) float32 {
+	n := len(v.SegmentoTitulos)
+	if n == 0 || v.Rect[2] <= 0 {
+		return 0
+	}
+	return float32(int(v.Rect[2]) / n)
+}
+
 // filasSeccionColeccion es el nº de filas de rejilla que ocupa una
 // sección de n celdas (B26): la siguiente sección empieza en la fila
 // siguiente a esas, aunque la última fila quede a medias.
@@ -472,6 +484,12 @@ type VistaUI struct {
 	// toque no envuelve ni dispara). Sin autorepeat modelado.
 	StepperPaso  float32 `json:"stepper_paso,omitempty"`
 	StepperWraps bool    `json:"stepper_wraps,omitempty"`
+	// UISegmentedControl mínimo (B33): títulos por setSegmentTitles:
+	// (setter propio declarado, sin API de inserción de UIKit) y
+	// selección exclusiva (-1 = ninguna, defecto UIKit). El
+	// target/action de valueChanged reutiliza SliderTarget & cía.
+	SegmentoTitulos      []string `json:"segmento_titulos,omitempty"`
+	SegmentoSeleccionado int      `json:"segmento_seleccionado"`
 	// UITabBar (B20): objetos item en orden, seleccionado y delegate.
 	TabItems        []uint32 `json:"tab_items,omitempty"`
 	TabSeleccionado uint32   `json:"-"`
@@ -529,6 +547,9 @@ func (e *EstadoHLE) obtenerVista(objeto uint32, clase string) *VistaUI {
 					v.StepperPaso = 1
 				}
 			}
+			if clase == "UISegmentedControl" {
+				v.SegmentoSeleccionado = -1 // B33: sin selección al fijarse la clase tarde
+			}
 		}
 		return v
 	}
@@ -545,7 +566,7 @@ func (e *EstadoHLE) obtenerVista(objeto uint32, clase string) *VistaUI {
 		maxSlider = 100 // B32: defecto UIKit min=0, max=100, step=1, wraps=false
 		pasoStepper = 1
 	}
-	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: lineas, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1, SliderMaximo: maxSlider, StepperPaso: pasoStepper}
+	v := &VistaUI{Objeto: objeto, Clase: clase, NumeroLineas: lineas, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1, SliderMaximo: maxSlider, StepperPaso: pasoStepper, SegmentoSeleccionado: -1}
 	e.Vistas[objeto] = v
 	return v
 }

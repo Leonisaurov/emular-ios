@@ -4514,6 +4514,14 @@ func (m *Maquina) aplicarSegmentadoDesdeX(objeto uint32, x, y float32) {
 // fijado). La guarda está acotada a este despachador: ningún otro
 // control la comparte. Precedencia declarada
 // Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Segmentado>Switch.
+//
+// Al consumir limpia la captura (condición B33 incierto nº5): el
+// camino directo ya lo hacía en su intercept; este despachador es el
+// que usaría el camino idle, así que sin esta limpieza un ended
+// posterior aplicaría con el tracking rancio. El latch ToquesUIKit
+// de la captura (B27-condición) además hace que el idle real ni
+// llegue aquí con un gesto en curso; la limpieza cierra el hueco
+// también por construcción.
 func (m *Maquina) despacharSegmentadoUIKit(x, y float32, desde string) bool {
 	if !m.HLE.UIActiva || !m.segmentadoActivo {
 		return false
@@ -4522,6 +4530,8 @@ func (m *Maquina) despacharSegmentadoUIKit(x, y float32, desde string) bool {
 	if objeto == 0 || objeto != m.segmentadoObj {
 		return false
 	}
+	m.segmentadoActivo = false
+	m.segmentadoObj = 0
 	m.aplicarSegmentadoDesdeX(objeto, x, y)
 	return true
 }

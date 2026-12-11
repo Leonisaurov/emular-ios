@@ -946,7 +946,7 @@
       "prioridad": 3,
       "dependencias": ["A23-AB-EMISOR-WASM"],
       "criterios_aceptacion": ["la ventana de 27 pasos emite (éxitos>0) y su módulo ejecuta en Node idéntico a EjecutarIR hasta la misma frontera", "instanciación con cronómetro propio separado de emisión y ejecución; sin afirmar ventaja", "DISEÑO §8 con la frontera resultante y la política de cierre declaradas"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/emisor*.go", "recompilador/perfil/main.go"],
       "commit_base": "da19a0a",
@@ -991,6 +991,19 @@
       "commit_base": "da19a0a",
       "evidencia": "B20: UITabBar integrada; UITableView no modelada (hueco de catálogo H2: lista desplazable)",
       "proxima_accion": "Modelar tabla de una sección con selección y pintado de filas"
+    },
+    {
+      "id": "A25-AB-WASM-REAL",
+      "objetivo": "Comparar en la ventana comparable actual (hasta el paso 27, equivalencia verificada) el coste de ejecución de la ruta IR-Go frente al módulo WASM emitido ejecutado vía Node (instanciación separada de la ejecución), declarando emisión, instanciación y ejecución por separado y sin extrapolar a la ventana completa de 10M",
+      "prioridad": 3,
+      "dependencias": ["A24-EMISOR-FRONTERAS"],
+      "criterios_aceptacion": ["tabla literal misma-ventana IR-Go vs WASM (emisión, instanciación y ejecución por separado) con equivalencia de estado entre rutas", "sin afirmar ventaja: la ventana comparable es de 27 pasos y así se declara", "predicado de cobertura intacto; nada enchufado al motor"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*", "recompilador/emisor*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "A24: emisión desbloqueada (201/201 en la ventana de 27 pasos con cierre acotado y multipágina); instanciación ~885µs domina en esa ventana",
+      "proxima_accion": "Medir IR-Go vs WASM emitido en la ventana comparable extendida"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

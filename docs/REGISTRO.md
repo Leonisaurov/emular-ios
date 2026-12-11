@@ -18850,3 +18850,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick aplicado con resolución semántica; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A24/B21 en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 02:54 — A24 integrada inerte (emisor desbloqueado; fix BIC/MVN también en el legado)
+- Objetivo: integrar A24 (LDR-PC dinámico, SVC-frontera, multipágina, cierre acotado) con sus dos condiciones del crítico.
+- Hecho: cherry-pick `8946067`..`b86b3f1` → `main` (`cab76a5`..`cb5522f`): emisión 201/201 en la ventana de 27 pasos (instanciación ~885µs domina, sin afirmar ventaja), fix del bug vivo BIC/MVN también en el emisor legado `wasm.go` (xor con −1 + test Node vía CompilarA32; el engine lo usa, se reverificará con engine/web-check tras la dosis larga50 en curso) y `equivalenciaWasm` gateando estado=1/id=−2 de verdad. Gate `./recompilador ./cpu` verde en destino y WASM reconstruido. Creada A25 (A/B IR-Go vs WASM emitido en la ventana comparable) asignada a A.
+- Comando: `git cherry-pick 8946067 3042abd 3cbb8ce cf65c3a f8ed188 bdc6293 8c7f81d 46db597 b86b3f1`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok` (con Node).
+- Estado: HECHO. Siguiente vía: A25/B20-crítica en curso; dosis larga50 del orquestador corriendo en segundo plano (web-check diferido).

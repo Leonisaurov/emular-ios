@@ -985,7 +985,7 @@
       "prioridad": 4,
       "dependencias": ["B20-UITABBAR"],
       "criterios_aceptacion": ["despacho real (setDataSource simplificado declarado o registro de filas vía array, selección por toque con delegate si IMP) con tests", "pintado: filas con texto, separador y fila seleccionada distinguible en píxeles exactos, recortado al rect", "sin regresión B1-B20 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
       "commit_base": "da19a0a",
@@ -1017,6 +1017,19 @@
       "commit_base": "da19a0a",
       "evidencia": "A25: equivalencia a 27 pasos en la puerta del SVC; la conexión IR-Go se rechaza por guarda sobre el conjunto completo (DISENO §8)",
       "proxima_accion": "Segmento mixto IR→intérprete en la frontera SVC con equivalencia verificada"
+    },
+    {
+      "id": "B22-TABLA-SECCIONES",
+      "objetivo": "Extender la tabla mínima de B21 a múltiples secciones con cabeceras (setRowTitles por sección o registro de secciones declarado, IndexPath sección/fila correctos en selección y delegate, pintado de cabeceras y filas recortado como en B21-C1)",
+      "prioridad": 4,
+      "dependencias": ["B21-UITableView-MIN"],
+      "criterios_aceptacion": ["selección y delegate reportan section/fila correctos con ≥2 secciones (test por dispatch)", "pintado: cabeceras y filas en píxeles exactos, recorte al rect de la tabla como en C1", "sección única de B21 conserva su comportamiento (suite en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go"],
+      "commit_base": "da19a0a",
+      "evidencia": "B21: tabla de una sola sección con simplificación declarada (sin dataSource real)",
+      "proxima_accion": "Secciones múltiples con cabeceras y IndexPaths correctos"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

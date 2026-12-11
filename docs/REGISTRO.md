@@ -18866,3 +18866,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A26/B21-fix en curso; dosis larga50 del orquestador corriendo en segundo plano.
+
+### 2026-12-11 03:09 — B21 integrada (UITableView mínima); B22 asignada
+- Objetivo: integrar B21 (tabla mínima) tras su condición de recorte de filas.
+- Hecho: cherry-pick `2bb349a`..`564b3b9` → `main` (`01e4c70`..`17c2d4f`) resolviendo en la integración dos conflictos: el caso `setDelegate:` duplicado de B21 se fusionó en el único case existente (acelerómetro + tabbar + tabla, sin duplicar campos ya presentes en main) y los picks duplicados de la secuencia se saltaron dejando el árbol limpio. El fix C1 (filas intersectadas con el rect de la tabla antes de pintar) venía en la rama. Gate `./maquina ./loader` verde en destino y WASM reconstruido; el web-check de cierre sigue diferido hasta que termine la dosis larga50 en curso. Creada B22 (secciones múltiples) asignada a B.
+- Comando: `git cherry-pick 2bb349a c83128f 31fbc63 c0be584 69a862f 564b3b9` (conflicto setDelegate fusionado; duplicados de la secuencia saltados);
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick aplicado con resolución; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A26/B22 en curso; dosis larga50 del orquestador corriendo en segundo plano.

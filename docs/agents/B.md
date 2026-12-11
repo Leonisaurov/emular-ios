@@ -3943,6 +3943,62 @@
     ok  	nucleo/loader	0.080s
     ```
 
+- Entrega B55 (2026-12-11, misma rama, sin push; commits `0fc64ce`
+  escena 13 generador+JSON, `13be8f6` test —este handoff va en el
+  siguiente). Escena combinada web ejecutable
+  `web/demos/uikit13.json` (bundle `demo.nucleo.uikit13`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit13.json`, 3154 B, sha256 nuevo
+  `cc4aed98…608ccb8`), generada por `cmd/genbin/uikit13.go`
+  reutilizando el mini-ensamblador y los campos `clases`/`metodos`
+  (escenas 1–12 y demás fixtures de genbin byte a byte intactos:
+  mismos sha256 tras regenerar — en la misma corrida, `git status`
+  limpio tras regenerar dos veces). Mapa: el ARM de la demo crea
+  por `_objc_msgSend` (svc #7) la ventana clave visible y CUATRO
+  `UIView` disjuntas en rejilla 2×2 declarada — (20,20,130,100)
+  pan, (170,20,130,100) tap, (20,140,130,100) long-press,
+  (170,140,130,100) swipe — adjuntando a cada una su recognizer
+  creado con `initWithTarget:action:` (target = la ventana creada
+  por la demo para los cuatro; el swipe además `setDirection:`
+  Right), selectores y semántica exactos de B42/B45/B47/B49. Los
+  cuatro IMPs son ARM reales distinguibles por dirección y marca
+  `_NSLog` («PAN»/«TAP»/«LP»/«SWIPE»), cada uno leyendo su getter
+  (translationInView: el pan; state los demás) vía svc #7 DURANTE
+  el callback. Test por la vía real (`TestDemoUIKit13B55`: loader
+  JSON → `Ejecutar`, sin montar HLE a mano ni fijar `UIActiva` —
+  la promoción V5 actúa en el primer toque): las cuatro secuencias
+  sobre sus vistas despachan SOLO a su recognizer — pan
+  began/moved/ended con translation (0,0)→(30,20) leída en
+  callback; tap limpio reconocido una vez; long-press reconocido
+  tras 120≥100 pasos; swipe Right +35/+2 reconocido — con la
+  secuencia exacta de marcas `[PAN PAN PAN TAP LP LP SWIPE]` y los
+  demás recognizers en `possible` tras cada gesto ajeno (control
+  negativo cruzado por construcción del slot único y asertado por
+  marcas/estados). Determinismo: dos regeneraciones seguidas dejan
+  el árbol limpio y el mismo sha256. Servida en el 8773 (sigue
+  vivo): `curl …/demos/uikit13.json` → `200 3154`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit13B55 -v ./maquina/
+    === RUN   TestDemoUIKit13B55
+        uikit13_demo_b55_test.go:151: uikit13-demo: 4 vistas disjuntas con pan/tap/lp/swipe adjuntos IMPs 0x8370/0x8390/0x83B0/0x83D0
+        uikit13_demo_b55_test.go:179: uikit13-pan: began(0,0)->moved(30,20)->ended solo despacha al pan
+        uikit13_demo_b55_test.go:202: uikit13-tap: limpio reconocido una vez (3 en callback); los demás no participan
+        uikit13_demo_b55_test.go:221: uikit13-lp: began tras 120>=100 pasos (1 en callback) y ended; solo el lp
+        uikit13_demo_b55_test.go:241: uikit13-swipe: Right +35/+2 reconocido (3 en callback); secuencia exacta sin cruces
+    --- PASS: TestDemoUIKit13B55 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.009s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit13.json
+    200 3154
+    $ sha256sum web/demos/uikit13.json
+    cc4aed981311c069f468349d2a1aaabf9df9be4b63eaa456bf9e0e3db608ccb8  web/demos/uikit13.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	2.391s
+    ok  	nucleo/loader	0.005s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

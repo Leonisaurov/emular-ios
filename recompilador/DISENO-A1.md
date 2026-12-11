@@ -739,6 +739,16 @@ leído antes del salto en la propia máquina de la traza (Rm=15:
 PC+8/PC+4 como `leerRegistro` del intérprete; prefiltro por patrón de
 codificación confirmado por el decoder, sin segunda instancia —una
 pasada fresca diverge de la traza en la primera frontera de evento—).
+Alcances (condición del crítico A33): `desajustes` cubre solo el
+sentido mapa→prefiltro (BLX-reg según mapa/A32 sin destino registrado)
+y el conteo inverso prefiltro→mapa es 0 en esta traza; el prefiltro
+Thumb exige bits 2-0 == 0, así que los BLX-reg Thumb con bits 2-0 ≠ 0
+que el decoder acepta quedan fuera de este registro —sin efecto aquí
+porque todo BLX-reg ejecutado fue detectado por el mapa (3516/3516 con
+destino registrado, desajustes=0)—; la máscara ARM es la de BLX-reg
+(0x012FFF30; la anterior 0x012FFF10 era el patrón BX y ningún ARM podía
+registrarse: en esta traza no hay ningún BLX-reg ARM ejecutado, cifras
+idénticas tras corregirla).
 Total: **3516 ejecuciones BLX-reg** (las mismas que por mapa en A31;
 decodificados entre los sin-op: 0, como en A32), **17 destinos
 distintos**. El top concentra casi todo: `thumb:0x60DC0` (2208) y
@@ -746,7 +756,9 @@ distintos**. El top concentra casi todo: `thumb:0x60DC0` (2208) y
 Restringido a los segmentos clase A de A32 los conteos son idénticos
 (3516 ejecuciones, mismos 17 destinos y mismo top), porque todo
 BLX-reg ejecutado cae por construcción en un segmento clase A (precede
-al SVC que lo cierra). Lectura para un futuro diseño de guarda por
+al SVC que lo cierra, o cae en el tramo final abierto —un segmento
+abierto CON BLX sube a clase A al vaciar su buffer al final, como hace
+el código—. Lectura para un futuro diseño de guarda por
 trayecto (sin implementarlo ni afirmar velocidad): los BLX-reg de clase
 A van mayoritariamente a **dos destinos repetidos e identificables**
 (95,7 %), no dispersos —una guarda por trayecto podría en principio

@@ -998,12 +998,25 @@
       "prioridad": 3,
       "dependencias": ["A24-EMISOR-FRONTERAS"],
       "criterios_aceptacion": ["tabla literal misma-ventana IR-Go vs WASM (emisión, instanciación y ejecución por separado) con equivalencia de estado entre rutas", "sin afirmar ventaja: la ventana comparable es de 27 pasos y así se declara", "predicado de cobertura intacto; nada enchufado al motor"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*", "recompilador/emisor*.go"],
       "commit_base": "da19a0a",
       "evidencia": "A24: emisión desbloqueada (201/201 en la ventana de 27 pasos con cierre acotado y multipágina); instanciación ~885µs domina en esa ventana",
       "proxima_accion": "Medir IR-Go vs WASM emitido en la ventana comparable extendida"
+    },
+    {
+      "id": "A26-SEGMENTO-MIXTO",
+      "objetivo": "Segmento mixto en el perfil: ejecutar la ventana comparable con IR-Go hasta la frontera SVC (paso 27 + bloque destino de A22), traspasar el estado exacto al intérprete ahí (sin salir del intérprete para el SVC, conservando su contabilidad BLX) y continuar hasta una ventana declarada mayor, verificando equivalencia en la nueva frontera",
+      "prioridad": 4,
+      "dependencias": ["A25-AB-WASM-REAL"],
+      "criterios_aceptacion": ["ventana mixta extendida con equivalencia de estado verificada en la nueva frontera (registros/CPSR/PC/thumb/memoria)", "costes por tramo separados (IR hasta frontera, intérprete después) sin extrapolar a los 10M", "guarda BLX+SVC de A17 intacta como rechazo de conexión pura (el mixto es solo instrumento de perfil)"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "da19a0a",
+      "evidencia": "A25: equivalencia a 27 pasos en la puerta del SVC; la conexión IR-Go se rechaza por guarda sobre el conjunto completo (DISENO §8)",
+      "proxima_accion": "Segmento mixto IR→intérprete en la frontera SVC con equivalencia verificada"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

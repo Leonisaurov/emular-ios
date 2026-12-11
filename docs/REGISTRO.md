@@ -18858,3 +18858,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok` (con Node).
 - Estado: HECHO. Siguiente vía: A25/B20-crítica en curso; dosis larga50 del orquestador corriendo en segundo plano (web-check diferido).
+
+### 2026-12-11 03:07 — A25 integrada (A/B misma-ventana re-medida tras A24); A26 asignada
+- Objetivo: integrar A25 (re-medición IR-Go vs WASM emitido en la ventana comparable) con sus precisiones editoriales.
+- Hecho: cherry-pick `e113c11`..`2577a28` → `main` (`4062095`..`71caeae`), con la frontera exacta (equivalencia pre-SVC a 27 pasos; conexión IR rechazada por la guarda; emitido = cierre de 14 superconjunto de la ruta de 5) y la cota de instanciación (solo `WebAssembly.instantiate`; la copia de imagen guest queda fuera de ambos cronómetros) precisadas en DISENO/handoff. Gate `./recompilador ./cpu` verde en destino con Node. Creada A26 (segmento mixto IR→intérprete en la frontera SVC) asignada a A.
+- Comando: `git cherry-pick e113c11 c7f210d 8feed16 2577a28`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A26/B21-fix en curso; dosis larga50 del orquestador corriendo en segundo plano.

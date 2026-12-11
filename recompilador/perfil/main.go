@@ -2413,6 +2413,77 @@ func main() {
 		}
 		culpablesTop43Lista = append(culpablesTop43Lista, ct43)
 	}
+	// Fan-in y sensibilidad por bloque concreto (A44): culpables elegidos
+	// como los dos no-emisibles con más pasos propios en la traza (top-2
+	// del ranking de A41 en esta misma corrida). Para cada contaminado
+	// de A40 se recomputa su BFS y se recoge el conjunto concreto de
+	// no-emisibles alcanzado; fan-in = cuántos contaminados lo alcanzan
+	// (y sus pasos). Sensibilidad por bloque (no por familia): excluir
+	// solo {A} libera al bloque si su conjunto alcanzado ⊆ {A}; ningún
+	// bloque se libera en ambas filas simples (sería ⊆{A} y ⊆{B}) —los
+	// que alcanzan a ambos solo se liberan excluyendo los dos a la vez—.
+	var culpableA44, culpableB44 recompilador.ClaveBloque
+	if len(noEmisiblesOrdenados41) > 0 {
+		culpableA44 = noEmisiblesOrdenados41[0]
+		culpableB44 = noEmisiblesOrdenados41[min(1, len(noEmisiblesOrdenados41)-1)]
+	}
+	alcanzanA44, alcanzanB44, alcanzanAmbos44 := 0, 0, 0
+	pasosAlcanzanA44, pasosAlcanzanB44, pasosAlcanzanAmbos44 := 0, 0, 0
+	liberadosSoloA44, liberadosSoloB44, liberadosAmbos44 := 0, 0, 0
+	pasosLiberadosSoloA44, pasosLiberadosSoloB44, pasosLiberadosAmbos44 := 0, 0, 0
+	for _, clave44 := range contaminadosLista40 {
+		visitados44 := map[recompilador.ClaveBloque]bool{clave44: true}
+		cola44 := []recompilador.ClaveBloque{clave44}
+		alcanzados44 := map[recompilador.ClaveBloque]bool{}
+		for len(cola44) > 0 {
+			c44 := cola44[0]
+			cola44 = cola44[1:]
+			if noEmisibles38[c44] {
+				alcanzados44[c44] = true
+			}
+			for _, suc := range bloques[c44].Sucesores {
+				if bloques[suc] == nil || visitados44[suc] {
+					continue
+				}
+				visitados44[suc] = true
+				cola44 = append(cola44, suc)
+			}
+		}
+		p44 := pasosPorBloque40[clave44]
+		tocaA44 := alcanzados44[culpableA44]
+		tocaB44 := alcanzados44[culpableB44]
+		if tocaA44 {
+			alcanzanA44++
+			pasosAlcanzanA44 += p44
+		}
+		if tocaB44 {
+			alcanzanB44++
+			pasosAlcanzanB44 += p44
+		}
+		if tocaA44 && tocaB44 {
+			alcanzanAmbos44++
+			pasosAlcanzanAmbos44 += p44
+		}
+		if len(alcanzados44) == 1 && tocaA44 {
+			liberadosSoloA44++
+			pasosLiberadosSoloA44 += p44
+		}
+		if len(alcanzados44) == 1 && tocaB44 {
+			liberadosSoloB44++
+			pasosLiberadosSoloB44 += p44
+		}
+		soloElegidos44 := true
+		for c44 := range alcanzados44 {
+			if c44 != culpableA44 && c44 != culpableB44 {
+				soloElegidos44 = false
+				break
+			}
+		}
+		if soloElegidos44 && len(alcanzados44) > 0 {
+			liberadosAmbos44++
+			pasosLiberadosAmbos44 += p44
+		}
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -2687,5 +2758,11 @@ func main() {
 		fmt.Printf("A43_CULPABLES bloque=%s pasosBloque=%d nCulpables=%d sumaPasosCulpables=%d culpables=[%s] nota=conjuntoAlcanzadoPorBFSdesdeEseBloque_sinCadenaDeSucesoresInferida\n",
 			ct43.bloque.String(), ct43.pasos, ct43.nCulpables, ct43.sumaPasos, strings.Join(ct43.partes, ";"))
 	}
+	fmt.Printf("A44_ELEGIDOS criterio=top2NoEmisiblesPorPasosPropiosA41 culpableA=%s pasosA=%d grupoA=%s culpableB=%s pasosB=%d grupoB=%s\n",
+		culpableA44.String(), pasosPorBloque40[culpableA44], grupoPorBloque38[culpableA44], culpableB44.String(), pasosPorBloque40[culpableB44], grupoPorBloque38[culpableB44])
+	fmt.Printf("A44_FANIN alcanzaA=%d pasosAlcanzanA=%d alcanzaB=%d pasosAlcanzanB=%d alcanzaAmbos=%d pasosAlcanzanAmbos=%d totalContaminados=%d totalPasosContaminados=%d nota=fanInSobreLos775DeA40BFSRecomputadoPorBloque\n",
+		alcanzanA44, pasosAlcanzanA44, alcanzanB44, pasosAlcanzanB44, alcanzanAmbos44, pasosAlcanzanAmbos44, contaminados40, pasosContaminados40)
+	fmt.Printf("A44_SENSIBILIDAD soloA=%d pasosSoloA=%d soloB=%d pasosSoloB=%d ambos=%d pasosAmbos=%d restantesAmbos=%d pasosRestantesAmbos=%d nota=exclusionPorBloqueConcretoDelConjunto103_liberadoSiConjuntoAlcanzadoContenidoEnExcluidos_ningunoEnAmbasFilasSimples\n",
+		liberadosSoloA44, pasosLiberadosSoloA44, liberadosSoloB44, pasosLiberadosSoloB44, liberadosAmbos44, pasosLiberadosAmbos44, contaminados40-liberadosAmbos44, pasosContaminados40-pasosLiberadosAmbos44)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

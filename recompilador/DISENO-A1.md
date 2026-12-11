@@ -1110,3 +1110,25 @@ esos 13» la ruta acumulativa sea viable (medición posterior y decisión
 D5, fuera de alcance)—. La equivalencia de A36, los conteos de
 A38/A40/A41/A44/A45, los snapshots de A26/A27 y el predicado quedan
 intactos en la misma corrida.
+
+**Cola restante tras la unión (A47, solo instrumento):** los 684
+restantes de A46 se caracterizan por los grupos residuales que su cierre
+aún pisa fuera de los 13 excluidos (un restante que pisa dos grupos
+cuenta en ambas filas, también en pasos: la suma de filas no es el total
+684; multigrupo residual: **229**). Por bloques manda blx-reg (**483**
+restantes lo pisan, 50502 pasos en su fila); por pasos de fila mandan
+**extender (179 bloques, 335380)** y **desplazamiento por registro (54,
+332612)** —solapados entre sí: el top restante los pisa ambos—. Sin fila
+mla (su único bloque está entre los 13 excluidos). El top-10 restante
+por pasos suma **295788 de 408566 (72,4 %)** y lo encabeza
+`thumb:0x60B68` (**115797 pasos**, grupos residuales desplazamiento +
+extender — los mismos dos grupos en 9 de los 10 del top; el restante,
+blx-reg—); el resto son 674 bloques con 112778 pasos. Lectura acotada a
+esta traza/modelo: la cola restante está dominada, por pasos, por el
+binomial desplazamiento+extender en muy pocos bloques calientes
+(`0x60B68` y su entorno `0x60xxx`), mientras que por bloques es una cola
+larga de blx-reg de poco paso — sin afirmar que «arreglando X» la ruta
+acumulativa sea viable (medición posterior y decisión D5, fuera de
+alcance)—. La equivalencia de A36, los conteos de A38/A40/A41/A44/A45/A46,
+los snapshots de A26/A27 y el predicado quedan intactos en la misma
+corrida.

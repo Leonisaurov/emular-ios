@@ -1204,3 +1204,36 @@
     también el traspaso, estado=1/id=-2). Gate de la condición:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 4.388s` / `ok      nucleo/cpu 0.097s`.
+
+- A28-MIXTO-10M (2026-12-11; commits `a7c8fee` perfil, `42c183c`
+  DISENO §8; sin push, sin enchufar, guarda A17 y fórmula gateada de
+  A27 intactas, sin afirmar velocidad ni extrapolar más allá de la
+  traza de 10M): la continuación mixta-WASM de A27 se extiende hasta el
+  total de la traza con checkpoints de equivalencia COMPLETA cada 1M
+  pasos frente a la pura avanzada por los mismos millones (mismo
+  patrón de eventos en ambos recorridos). Localización por millón
+  contra la pura, sin afirmar lockstep paso a paso sobre el tramo WASM
+  (el instrumento no lo ejecuta).
+  - Tabla por checkpoint (corrida 1 de 2; los 10 checkpoints dan
+    `equivalencia=true` con registros/cpsr/pc/thumb/memoriaCompleta=true
+    en ambas corridas; solo varían los TIEMPO):
+    paso=1000000 (mixto 188,38 ms / puro 126,76 ms);
+    2000000 (87,39 / 87,82 ms); 3000000 (33,77 / 90,43 ms);
+    4000000 (87,29 / 78,94 ms); 5000000 (25,24 / 83,57 ms);
+    6000000 (94,04 / 89,43 ms); 7000000 (24,45 / 87,56 ms);
+    8000000 (82,73 / 26,17 ms); 9000000 (81,94 / 85,48 ms);
+    10000000 (26,83 / 88,96 ms).
+    `A28_MIXTO_10M checkpoints=10 todosTrue=true
+    primerCheckpointDivergente=-1`.
+    Primer tramo (de A27, misma corrida): emisión mediana 20,861 µs,
+    instanciación solo-instantiate 1,796245 ms, ejecución Node
+    10,885 µs, drive de traspaso a los 27 pasos con estado idéntico.
+    Cobertura intacta: ponderada 91,70 %, 1955/1992, 137 no soportadas.
+  - Lectura: ruta mixta-WASM equivalente a la pura en los diez
+    checkpoints hasta los 10M; los tiempos por millón alternan entre
+    tramos con la carga concurrente (sin ventaja atribuible a ningún
+    tramo) y la instanciación sigue dominando el coste por ventana del
+    primer tramo, como en A24/A25. Nada enchufado al motor.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 3.175s` / `ok      nucleo/cpu 0.011s`.

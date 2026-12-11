@@ -772,7 +772,7 @@ determinista en dos corridas salvo TIEMPO.
 **Naturaleza de los destinos (A34, solo instrumento):** los 17 destinos
 se caracterizan en la misma pasada de la traza —decodificación sobre la
 imagen inicial en el destino (`op` del decoder; decodificación sobre la imagen inicial, no garantía de la op ejecutada en runtime), bloque contenedor en
-el mapa y distancia = índice_SVC − (índice_BLX+1) sobre la traza, con la llegada al destino ASUMIDA en el paso siguiente al BLX (no se verifica traza[paso+1]==destino), contada hasta el SVC clasificado (mínima/mediana/máxima; mediana =
+el mapa y distancia = índice_SVC − (índice_BLX+1) sobre la traza, con la llegada al destino verificada en el paso siguiente al BLX (traza[paso+1]==destino en 3516/3516, A35), contada hasta el SVC clasificado (mínima/mediana/máxima; mediana =
 elemento central tras ordenar)—. Los dos dominantes son de naturaleza
 opuesta: `thumb:0x60DC0` (2208 ejecuciones) decodifica `push` en un
 bloque compilable y su siguiente SVC está **siempre a exactamente 10
@@ -794,3 +794,20 @@ que solo eximiera al stub barato seguiría rechazando o sincronizando
 la ruta larga de `0x3D034` en la práctica. Los snapshots de A26/A27 y
 el predicado quedan intactos; salida determinista en dos corridas
 salvo TIEMPO.
+
+**Llegada verificada (A35):** para cada uno de los 3516 BLX-reg
+registrados se compara `traza[paso+1]` con el destino {Dir,Thumb}
+registrado en A33: **3516/3516 verificadas, 0 desajustes**, en las dos
+corridas (global y por destino, incluidos los dos dominantes y
+`thumb:0x60DD4` con 2/2). La definición de distancia de A34 queda así
+reforzada: la llegada ya no se asume —se verifica traza[paso+1]—
+(actualizado arriba donde se define). Caso `0x60DD4` decidido con la
+traza: el paso siguiente a esos BLX **sí es el propio PC 0x60DD4**
+(llegada verificada 2/2; no es un desajuste ni otro destino), y allí no
+se ejecuta un SVC clasificado en ese paso —la distancia al siguiente
+SVC clasificado es 18/24—: la op `svc` decodificada sobre la imagen
+inicial en ese PC no es la op clasificada ejecutada en runtime en ese
+paso (compatible con código escrito en runtime en ese destino, sin
+afirmar más allá de traza+imagen). Los snapshots de A26/A27 y el
+predicado quedan intactos; salida determinista en dos corridas salvo
+TIEMPO.

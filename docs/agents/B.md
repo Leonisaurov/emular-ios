@@ -2540,3 +2540,34 @@
     ok  	nucleo/maquina	0.443s
     ok  	nucleo/loader	0.002s
     ```
+
+- Condición única del crítico B33, 2ª ronda — incierto nº5
+  (commits `0af7f1a` fix, `576f079` test —este handoff va en el
+  siguiente): `segmentadoActivo` solo se limpiaba en el camino
+  directo; si el camino idle consumía el gesto, el activo quedaba
+  rancio y un segundo ended suelto podría aplicar como si hubiera
+  tracking. Cerrado POR CONSTRUCCIÓN (vía preferida): al consumir,
+  `despacharSegmentadoUIKit` limpia `segmentadoActivo` y el objeto
+  capturado — espejo del camino directo — sin tocar la semántica
+  «ended-suelto muta» de slider/stepper (sus suites siguen verdes).
+  Lectura complementaria: la captura pone el latch `ToquesUIKit`
+  (B27-condición), así que el idle real ni entra con un gesto en
+  curso; la limpieza cierra el hueco también si esa guarda dejara
+  de bastar. Test rojo→verde `TestSegmentadoIdleConsumeLimpiaActivoB33`:
+  began-dentro → consumo vía el despachador de la cadena idle
+  (aplica y dispara) → captura limpia asertada → segundo ended
+  suelto dentro del rect sin selección nueva ni evento. Antes del
+  fix fallaba en «tras consumo idle: activo=true…, esperado limpio».
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestSegmentadoIdleConsumeLimpiaActivoB33' -v ./maquina/
+    === RUN   TestSegmentadoIdleConsumeLimpiaActivoB33
+        segmento_b33_test.go:424: segmentado-idle-limpia: consumo idle sin activo rancio
+    --- PASS: TestSegmentadoIdleConsumeLimpiaActivoB33 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.003s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.243s
+    ok  	nucleo/loader	0.003s
+    ```

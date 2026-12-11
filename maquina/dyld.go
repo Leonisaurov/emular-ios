@@ -2543,6 +2543,40 @@ func (m *Maquina) botonAlcanzable(objeto uint32, x, y float32) bool {
 // despacharBotonUIKit entrega un toque terminado al primer botón visible que
 // lo contiene, como hace UIControl: invoca target/action con el botón como
 // remitente. Recorre los botones por dirección ordenada (determinista).
+// transformadaScrollHit (B16, compartido por botones y switches):
+// desplazamiento acumulado por los contentOffset de los UIScrollView
+// ancestros de objeto y los viewports de esos scroll ya desplazados
+// por los de encima (espejo de transformadaDe del pintor). Sin VistaUI
+// para objeto no hay cadena conocida: (0,0,nil), comportamiento previo.
+func (m *Maquina) transformadaScrollHit(objeto uint32) (float32, float32, [][4]float32) {
+	vista, ok := m.HLE.Vistas[objeto]
+	if !ok {
+		return 0, 0, nil
+	}
+	var ancestros []*VistaUI
+	visitados := map[uint32]bool{objeto: true}
+	for padreObj := vista.Padre; padreObj != 0; {
+		padre, ok := m.HLE.Vistas[padreObj]
+		if !ok || visitados[padreObj] {
+			break
+		}
+		visitados[padreObj] = true
+		ancestros = append(ancestros, padre)
+		padreObj = padre.Padre
+	}
+	dx, dy := float32(0), float32(0)
+	var viewports [][4]float32
+	for i := len(ancestros) - 1; i >= 0; i-- {
+		anc := ancestros[i]
+		if anc.Clase == "UIScrollView" {
+			viewports = append(viewports, [4]float32{anc.Rect[0] + dx, anc.Rect[1] + dy, anc.Rect[2], anc.Rect[3]})
+			dx -= anc.ContentOffsetX
+			dy -= anc.ContentOffsetY
+		}
+	}
+	return dx, dy, viewports
+}
+
 func (m *Maquina) despacharBotonUIKit(x, y float32, desde string) bool {
 	if !m.HLE.UIActiva || len(m.HLE.Botones) == 0 {
 		return false
@@ -2561,7 +2595,21 @@ func (m *Maquina) despacharBotonUIKit(x, y float32, desde string) bool {
 			fmt.Fprintf(os.Stderr, "UICONTROL paso=%d desde=%s activo=%v toque=%v,%v boton=0x%X rect=%v,%v %vx%v accion=%q\n",
 				m.Pasos, desde, m.EventoActivo, x, y, objeto, boton.X, boton.Y, boton.Ancho, boton.Alto, boton.Accion)
 		}
-		if x < boton.X || x > boton.X+boton.Ancho || y < boton.Y || y > boton.Y+boton.Alto {
+		// B16: rect efectivo descontando scrolls ancestros + punto
+		// dentro de todos sus viewports (mismo criterio que el switch).
+		dx, dy, viewports := m.transformadaScrollHit(objeto)
+		effX, effY := boton.X+dx, boton.Y+dy
+		if x < effX || x > effX+boton.Ancho || y < effY || y > effY+boton.Alto {
+			continue
+		}
+		fueraDeViewport := false
+		for _, vp := range viewports {
+			if x < vp[0] || x > vp[0]+vp[2] || y < vp[1] || y > vp[1]+vp[3] {
+				fueraDeViewport = true
+				break
+			}
+		}
+		if fueraDeViewport {
 			continue
 		}
 		if !m.botonAlcanzable(objeto, x, y) {
@@ -2611,29 +2659,8 @@ func (m *Maquina) despacharSwitchUIKit(x, y float32, desde string) bool {
 	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
 	for _, objeto := range objetos {
 		vista := m.HLE.Vistas[objeto]
-		// Cadena de ancestros (hacia arriba) y viewports ya desplazados
-		// por los scroll superiores, como transformadaDe del pintor.
-		var ancestros []*VistaUI
-		visitados := map[uint32]bool{objeto: true}
-		for padreObj := vista.Padre; padreObj != 0; {
-			padre, ok := m.HLE.Vistas[padreObj]
-			if !ok || visitados[padreObj] {
-				break
-			}
-			visitados[padreObj] = true
-			ancestros = append(ancestros, padre)
-			padreObj = padre.Padre
-		}
-		dx, dy := float32(0), float32(0)
-		var viewports [][4]float32
-		for i := len(ancestros) - 1; i >= 0; i-- {
-			anc := ancestros[i]
-			if anc.Clase == "UIScrollView" {
-				viewports = append(viewports, [4]float32{anc.Rect[0] + dx, anc.Rect[1] + dy, anc.Rect[2], anc.Rect[3]})
-				dx -= anc.ContentOffsetX
-				dy -= anc.ContentOffsetY
-			}
-		}
+		// Desplazamiento y viewports de scrolls ancestros (helper común B16).
+		dx, dy, viewports := m.transformadaScrollHit(objeto)
 		rx, ry := vista.Rect[0]+dx, vista.Rect[1]+dy
 		if x < rx || x > rx+vista.Rect[2] || y < ry || y > ry+vista.Rect[3] {
 			continue

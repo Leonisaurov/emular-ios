@@ -3315,6 +3315,46 @@
     ok  	nucleo/loader	0.004s
     ```
 
+- Condiciones del crítico B45 (commits `114abe3` tests,
+  `235e975` fixes —esta nota va en el siguiente):
+  - 1) Rearme + botón vivo (`TestTapRearmeYBotonVivoB45`): el
+    segundo tap limpio despacha UNA segunda vez — el began ya
+    rearmaba a `possible` desde `recognized`, verificado por
+    ejecución sin cambio de producción— y un tap posterior sobre
+    el botón (ended sin began del recognizer) despacha SU IMP
+    (PC = 0x7000 capturado).
+  - 2) Diag por tipo (cosmético CONFIRMADO): `despacharPanRecog`
+    nombraba siempre `UIPanGestureRecognizer`; ahora elige el
+    nombre según `EsTap` (mismo patrón que el `cancelled`).
+  - 3) Doble began / slot robado (heredado B42): un segundo began
+    de OTRO recognizer sin ended previo roba el slot; semántica
+    elegida y fijada: el recognizer previo vuelve a `possible`
+    (estado y translation a cero, Diag «robado por un segundo
+    began») sin ended tardío, y el nuevo rastrea normal; si es el
+    MISMO recognizer, el reinicio de origen de B42 queda intacto.
+    Rojo reproducido antes del fix (`A quedó en estado 1
+    (zombie)`) y verde después (`TestDobleBeganRobaSlotB45`, dos
+    panes en vistas solapadas). Sin romper: rearme del tap,
+    reinicio B42 del mismo recognizer ni el ended-suelto de
+    slider/stepper (suite completa verde).
+  - Volcado literal:
+
+    ```
+    # antes (rojo): tap_gesture_b45_test.go:550: al robar el slot A quedó en estado 1 (zombie), esperado possible(0) --- FAIL
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestTap|TestDobleBegan|TestPan' -v ./maquina/
+    === RUN   TestTapRearmeYBotonVivoB45
+        tap_gesture_b45_test.go:472: tap-rearme: segundo tap reconoce otra vez y el botón despacha su IMP 0x7000
+    --- PASS: TestTapRearmeYBotonVivoB45 (0.00s)
+    === RUN   TestDobleBeganRobaSlotB45
+        tap_gesture_b45_test.go:580: doble-began: B roba el slot, A vuelve a possible sin zombie y B termina normal
+    --- PASS: TestDobleBeganRobaSlotB45 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.011s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.236s
+    ok  	nucleo/loader	0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

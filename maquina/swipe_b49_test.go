@@ -362,3 +362,322 @@ func TestSwipeVsTapB49(t *testing.T) {
 	}
 	t.Logf("swipe-vs-tap: tap mayor se queda el tap limpio; el swipe no participa")
 }
+
+// TestSwipeEndedColapsadoB49 (condición 1 del crítico): began→ended
+// directo con desplazamiento ≥30 SIN moved intermedio, en dirección
+// configurada: despacha recognized UNA vez con estado 3 leído
+// DENTRO del IMP real, queda en recognized, y el siguiente began
+// rearma (possible) y puede re-reconocer.
+func TestSwipeEndedColapsadoB49(t *testing.T) {
+	m, esc := crearSwipeB49(t, 0, true, swipeDirRight, true)
+	enviarPanB27(t, m, "began", 100, 100)
+	enviarPanB27(t, m, "ended", 135, 100) // dx=35 sin moved previo
+	if dentro := ejecutarSwipeB49(t, m, "ended colapsado"); dentro != gestoRecognized {
+		t.Fatalf("colapsado: estado leído en callback=%d, esperado recognized(3)", dentro)
+	}
+	if len(m.Mensajes) != 1 || m.Mensajes[0] != "SWIPE" {
+		t.Fatalf("colapsado: marcas=%q, esperado exactamente [SWIPE]", m.Mensajes)
+	}
+	if m.panRecogActivo {
+		t.Fatal("tras el ended colapsado el tracking sigue activo")
+	}
+	if got := estadoPanB42(t, m, esc.swipe); got != gestoRecognized {
+		t.Fatalf("tras colapsar estado=%d, esperado recognized(3) hasta el siguiente began", got)
+	}
+
+	// El siguiente began rearma y el gesto puede re-reconocer.
+	enviarPanB27(t, m, "began", 100, 100)
+	if got := estadoPanB42(t, m, esc.swipe); got != gestoPosible {
+		t.Fatalf("el began no rearmó tras colapsar: estado=%d, esperado possible(0)", got)
+	}
+	enviarPanB27(t, m, "moved", 135, 100)
+	if dentro := ejecutarSwipeB49(t, m, "re-reconocimiento"); dentro != gestoRecognized {
+		t.Fatalf("re-reconocimiento: estado en callback=%d, esperado recognized(3)", dentro)
+	}
+	if len(m.Mensajes) != 2 {
+		t.Fatalf("marcas tras re-reconocer=%q, esperado 2", m.Mensajes)
+	}
+	enviarPanB27(t, m, "ended", 135, 100)
+	if got := estadoPanB42(t, m, esc.swipe); got != gestoPosible {
+		t.Fatalf("estado tras el ended posterior = %d, esperado possible(0)", got)
+	}
+	t.Logf("swipe-colapsado: ended directo +35 reconoce (3 en callback), rearma y re-reconoce")
+}
+
+// TestSwipePositivoFronterasB49 (condición 3 del crítico): positivo
+// Up (dy<0 con máscara Up) despacha; fronteras exactas fijadas con
+// los valores pivote de la lectura `>=` umbral / `>` tolerancia:
+// longitudinal exactamente 30 reconoce; transversal exactamente
+// 15 reconoce; transversal 16 cancela sin dispatch.
+func TestSwipePositivoFronterasB49(t *testing.T) {
+	// Up: dy=-38 (hacia arriba en pantalla), dx=2 transversal.
+	m, esc := crearSwipeB49(t, 0, true, swipeDirUp, true)
+	enviarPanB27(t, m, "began", 100, 150)
+	enviarPanB27(t, m, "moved", 102, 112)
+	if dentro := ejecutarSwipeB49(t, m, "swipe up"); dentro != gestoRecognized {
+		t.Fatalf("up: estado en callback=%d, esperado recognized(3)", dentro)
+	}
+	enviarPanB27(t, m, "ended", 102, 112)
+	_ = esc
+	t.Logf("swipe-up: dy=-38 con máscara Up reconoce")
+
+	// Longitudinal exactamente 30 (borde >= umbral).
+	m2, _ := crearSwipeB49(t, 0, true, swipeDirRight, true)
+	enviarPanB27(t, m2, "began", 100, 100)
+	enviarPanB27(t, m2, "moved", 130, 100) // dx == 30 exactos
+	if dentro := ejecutarSwipeB49(t, m2, "longitudinal exacta 30"); dentro != gestoRecognized {
+		t.Fatalf("longitudinal==30: estado en callback=%d, esperado recognized(3)", dentro)
+	}
+	t.Logf("swipe-frontera30: longitudinal exactamente 30 reconoce")
+
+	// Transversal exactamente 15 (borde <= tolerancia: `>` cancela).
+	m3, _ := crearSwipeB49(t, 0, true, swipeDirRight, true)
+	enviarPanB27(t, m3, "began", 100, 100)
+	enviarPanB27(t, m3, "moved", 135, 115) // dx=35, dy=15 exactos
+	if dentro := ejecutarSwipeB49(t, m3, "transversal exacta 15"); dentro != gestoRecognized {
+		t.Fatalf("transversal==15: estado en callback=%d, esperado recognized(3)", dentro)
+	}
+	t.Logf("swipe-frontera15: transversal exactamente 15 reconoce")
+
+	// Transversal 16: cancela sin dispatch (pivote gemelo).
+	m4, esc4 := crearSwipeB49(t, 0, true, swipeDirRight, true)
+	enviarPanB27(t, m4, "began", 100, 100)
+	enviarPanB27(t, m4, "moved", 135, 116) // dy=16 > 15
+	if m4.Registros.R[15] == impSwipeB49 || len(m4.Mensajes) != 0 || m4.panRecogActivo {
+		t.Fatalf("transversal==16: PC=0x%X mensajes=%q activo=%v, esperado cancelación sin dispatch",
+			m4.Registros.R[15], m4.Mensajes, m4.panRecogActivo)
+	}
+	if got := estadoPanB42(t, m4, esc4.swipe); got != gestoPosible {
+		t.Fatalf("transversal==16: estado=%d, esperado possible(0)", got)
+	}
+	t.Logf("swipe-frontera16: transversal 16 cancela sin dispatch")
+}
+
+// crearSwipeVsOtroB49 monta swipe (máscara Right) + otro recognizer
+// (pan o long-press) en la misma vista, por orden de creación según
+// otroMayor. Los IMP del otro no se ejecutan (solo se captura el PC).
+func crearSwipeVsOtroB49(t *testing.T, otro string, otroMayor bool) (*Maquina, uint32, uint32, uint32) {
+	t.Helper()
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.HLE.UIActiva = true
+	m.HLE.Clases[0x6000] = "UIPanGestureRecognizer"
+	m.HLE.Clases[0x6001] = "UIView"
+	m.HLE.Clases[0x6012] = "UILongPressGestureRecognizer"
+	m.HLE.Clases[0x6013] = "DelegadoLP"
+	m.HLE.Clases[0x6014] = "UISwipeGestureRecognizer"
+	m.HLE.Clases[0x6015] = "DelegadoSwipe"
+	m.HLE.Clases[0x6016] = "DelegadoPan"
+	m.HLE.Metodos["DelegadoPan"] = map[string]uint32{"alMover:": impPanB45}
+	m.HLE.Metodos["DelegadoLP"] = map[string]uint32{"alPresionar:": impLPB47}
+	m.HLE.Metodos["DelegadoSwipe"] = map[string]uint32{"alDeslizar:": impSwipeB49}
+	const winObj = 0x8000
+	m.HLE.Vistas[winObj] = &VistaUI{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 320, 480}, Visible: true, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1, SegmentoSeleccionado: -1}
+	m.HLE.Ventana, m.HLE.VentanaVisible = winObj, true
+	m.HLE.Vista = "VistaPrueba"
+	m.HLE.VistaObjeto = 0x9000
+	m.HLE.Instancias[0x9000] = "VistaPrueba"
+	m.HLE.Metodos["VistaPrueba"] = map[string]uint32{
+		"touchesEnded:withEvent:":     0x7100,
+		"touchesMoved:withEvent:":     0x7101,
+		"touchesBegan:withEvent:":     0x7102,
+		"touchesCancelled:withEvent:": 0x7103,
+	}
+	enviarMensajeHLE(t, m, 0x6001, "alloc", 0, 0, 0)
+	vistaObj := m.Registros.R[0]
+	const scratch = 0x9100
+	m.Memoria.Escribir32(scratch, math.Float32bits(200))
+	m.Memoria.Escribir32(scratch+4, math.Float32bits(200))
+	enviarMensajeHLE(t, m, vistaObj, "initWithFrame:", math.Float32bits(20), math.Float32bits(20), scratch)
+	m.HLE.Vistas[vistaObj].Padre = winObj
+	m.HLE.Vistas[winObj].Subvistas = []uint32{vistaObj}
+
+	crearSwipe := func() uint32 {
+		enviarMensajeHLE(t, m, 0x6014, "alloc", 0, 0, 0)
+		obj := m.Registros.R[0]
+		enviarMensajeHLE(t, m, 0x6015, "alloc", 0, 0, 0)
+		deleg := m.Registros.R[0]
+		escribirCadenaTapB45(m, 0x9380, "alDeslizar:")
+		enviarMensajeHLE(t, m, obj, "initWithTarget:action:", deleg, 0x9380, 0)
+		enviarMensajeHLE(t, m, obj, "setDirection:", swipeDirRight, 0, 0)
+		enviarMensajeHLE(t, m, vistaObj, "addGestureRecognizer:", obj, 0, 0)
+		return obj
+	}
+	crearOtro := func() uint32 {
+		var claseAddr, delegAddr uint32
+		var accion string
+		var dir uint32
+		if otro == "pan" {
+			claseAddr, delegAddr, accion, dir = 0x6000, 0x6016, "alMover:", 0x9400
+		} else {
+			claseAddr, delegAddr, accion, dir = 0x6012, 0x6013, "alPresionar:", 0x9480
+		}
+		enviarMensajeHLE(t, m, claseAddr, "alloc", 0, 0, 0)
+		obj := m.Registros.R[0]
+		enviarMensajeHLE(t, m, delegAddr, "alloc", 0, 0, 0)
+		deleg := m.Registros.R[0]
+		escribirCadenaTapB45(m, dir, accion)
+		enviarMensajeHLE(t, m, obj, "initWithTarget:action:", deleg, dir, 0)
+		enviarMensajeHLE(t, m, vistaObj, "addGestureRecognizer:", obj, 0, 0)
+		return obj
+	}
+	var swipeObj, otroObj uint32
+	if otroMayor {
+		swipeObj = crearSwipe()
+		otroObj = crearOtro()
+	} else {
+		otroObj = crearOtro()
+		swipeObj = crearSwipe()
+	}
+
+	// IMP real del swipe (el del otro no se escribe: solo PC).
+	const selDir = 0x9A00
+	const strDir = 0x9A40
+	escribirCadenaTapB45(m, selDir, "state")
+	escribirCadenaTapB45(m, strDir, "SWIPE")
+	movw := func(reg, valor uint32) []uint32 {
+		return []uint32{
+			0xE3000000 | ((valor>>12)&0xF)<<16 | reg<<12 | (valor & 0xFFF),
+			0xE3400000 | ((valor>>28)&0xF)<<16 | reg<<12 | ((valor >> 16) & 0xFFF),
+		}
+	}
+	prog := []uint32{0xE1A04002}
+	prog = append(prog, movw(0, swipeObj)...)
+	prog = append(prog, movw(1, selDir)...)
+	prog = append(prog, 0xEF000007)
+	prog = append(prog, movw(0, strDir)...)
+	prog = append(prog, 0xEF000006, 0xE12FFF1E)
+	for i, palabra := range prog {
+		m.Memoria.Escribir32(impSwipeB49+uint32(i*4), palabra)
+	}
+	return m, vistaObj, swipeObj, otroObj
+}
+
+// TestSwipeVsPanB49 (condición 2 del crítico): swipe y pan en la
+// misma vista se excluyen por objeto mayor en ambas órdenes.
+func TestSwipeVsPanB49(t *testing.T) {
+	// Swipe mayor: reconoce el arrastre; el pan no participa.
+	m, _, swipeObj, panObj := crearSwipeVsOtroB49(t, "pan", false)
+	if !(swipeObj > panObj) {
+		t.Fatalf("precondición orden: swipe=0x%X pan=0x%X", swipeObj, panObj)
+	}
+	enviarPanB27(t, m, "began", 100, 100)
+	if !m.panRecogActivo || m.panRecogObj != swipeObj {
+		t.Fatalf("began: track=0x%X, esperado el swipe mayor", m.panRecogObj)
+	}
+	enviarPanB27(t, m, "moved", 135, 100)
+	if dentro := ejecutarSwipeB49(t, m, "swipe con pan presente"); dentro != gestoRecognized {
+		t.Fatalf("estado en callback = %d, esperado recognized(3)", dentro)
+	}
+	enviarPanB27(t, m, "ended", 135, 100)
+	if got := estadoPanB42(t, m, panObj); got != gestoPosible {
+		t.Fatalf("el pan participó con swipe mayor: estado=%d, esperado possible(0)", got)
+	}
+	if len(m.Mensajes) != 1 {
+		t.Fatalf("marcas del swipe = %q, esperado 1", m.Mensajes)
+	}
+	t.Logf("swipe-vs-pan: swipe mayor reconoce el arrastre; el pan no participa")
+
+	// Pan mayor: su gesto (began/changed/ended de B42) sin swipe.
+	m2, _, swipeObj2, panObj2 := crearSwipeVsOtroB49(t, "pan", true)
+	if !(panObj2 > swipeObj2) {
+		t.Fatalf("precondición orden: pan=0x%X swipe=0x%X", panObj2, swipeObj2)
+	}
+	enviarPanB27(t, m2, "began", 100, 100)
+	if m2.Registros.R[15] != impPanB45 {
+		t.Fatalf("began con pan mayor: PC=0x%X, esperado el IMP del pan", m2.Registros.R[15])
+	}
+	cerrarEventoPanB27(m2)
+	enviarPanB27(t, m2, "moved", 135, 100)
+	if m2.Registros.R[15] != impPanB45 {
+		t.Fatalf("moved con pan mayor: PC=0x%X, esperado el IMP del pan", m2.Registros.R[15])
+	}
+	cerrarEventoPanB27(m2)
+	enviarPanB27(t, m2, "ended", 135, 100)
+	if m2.Registros.R[15] != impPanB45 {
+		t.Fatalf("ended con pan mayor: PC=0x%X, esperado el IMP del pan", m2.Registros.R[15])
+	}
+	cerrarEventoPanB27(m2)
+	if got := estadoPanB42(t, m2, swipeObj2); got != gestoPosible {
+		t.Fatalf("el swipe participó con pan mayor: estado=%d, esperado possible(0)", got)
+	}
+	if len(m2.Mensajes) != 0 {
+		t.Fatalf("el swipe despachó con pan mayor: %q", m2.Mensajes)
+	}
+	t.Logf("swipe-vs-pan: pan mayor se queda el gesto; el swipe no participa")
+}
+
+// TestSwipeVsLongPressB49 (condición 2 del crítico): swipe y
+// long-press en la misma vista se excluyen por objeto mayor en
+// ambas órdenes.
+func TestSwipeVsLongPressB49(t *testing.T) {
+	// Swipe mayor: reconoce el arrastre; el long-press no participa.
+	m, _, swipeObj, lpObj := crearSwipeVsOtroB49(t, "lp", false)
+	if !(swipeObj > lpObj) {
+		t.Fatalf("precondición orden: swipe=0x%X lp=0x%X", swipeObj, lpObj)
+	}
+	enviarPanB27(t, m, "began", 100, 100)
+	if !m.panRecogActivo || m.panRecogObj != swipeObj {
+		t.Fatalf("began: track=0x%X, esperado el swipe mayor", m.panRecogObj)
+	}
+	enviarPanB27(t, m, "moved", 135, 100)
+	if dentro := ejecutarSwipeB49(t, m, "swipe con long-press presente"); dentro != gestoRecognized {
+		t.Fatalf("estado en callback = %d, esperado recognized(3)", dentro)
+	}
+	enviarPanB27(t, m, "ended", 135, 100)
+	if got := estadoPanB42(t, m, lpObj); got != gestoPosible {
+		t.Fatalf("el long-press participó con swipe mayor: estado=%d, esperado possible(0)", got)
+	}
+	if len(m.Mensajes) != 1 {
+		t.Fatalf("marcas del swipe = %q, esperado 1", m.Mensajes)
+	}
+	t.Logf("swipe-vs-lp: swipe mayor reconoce el arrastre; el long-press no participa")
+
+	// Long-press mayor: su gesto por duración, sin swipe.
+	m2, _, swipeObj2, lpObj2 := crearSwipeVsOtroB49(t, "lp", true)
+	if !(lpObj2 > swipeObj2) {
+		t.Fatalf("precondición orden: lp=0x%X swipe=0x%X", lpObj2, swipeObj2)
+	}
+	enviarPanB27(t, m2, "began", 100, 100)
+	if !m2.panRecogActivo || m2.panRecogObj != lpObj2 {
+		t.Fatalf("began: track=0x%X, esperado el long-press mayor", m2.panRecogObj)
+	}
+	avanzarPasosB47(m2, 120)
+	enviarPanB27(t, m2, "moved", 101, 101)
+	if m2.Registros.R[15] != impLPB47 {
+		t.Fatalf("moved con lp mayor: PC=0x%X, esperado el IMP del long-press", m2.Registros.R[15])
+	}
+	cerrarEventoPanB27(m2)
+	enviarPanB27(t, m2, "ended", 101, 101)
+	if m2.Registros.R[15] != impLPB47 {
+		t.Fatalf("ended con lp mayor: PC=0x%X, esperado el IMP del long-press", m2.Registros.R[15])
+	}
+	cerrarEventoPanB27(m2)
+	if got := estadoPanB42(t, m2, swipeObj2); got != gestoPosible {
+		t.Fatalf("el swipe participó con lp mayor: estado=%d, esperado possible(0)", got)
+	}
+	if len(m2.Mensajes) != 0 {
+		t.Fatalf("el swipe despachó con lp mayor: %q", m2.Mensajes)
+	}
+	t.Logf("swipe-vs-lp: long-press mayor reconoce por duración; el swipe no participa")
+}
+
+// TestSwipeSetDirectionSoloSwipeB49 (condición menor opcional): la
+// guarda EsSwipe hace honesto setDirection:/direction: un pan los
+// ignora (no almacena máscara y el getter devuelve 0).
+func TestSwipeSetDirectionSoloSwipeB49(t *testing.T) {
+	m, _, swipeObj, panObj := crearSwipeVsOtroB49(t, "pan", true)
+	enviarMensajeHLE(t, m, panObj, "setDirection:", swipeDirRight, 0, 0)
+	if got := m.HLE.PanRecogs[panObj].Direcciones; got != 0 {
+		t.Fatalf("un pan almacenó la máscara: Direcciones=%d, esperado 0 (guarda EsSwipe)", got)
+	}
+	enviarMensajeHLE(t, m, panObj, "direction", 0, 0, 0)
+	if m.Registros.R[0] != 0 {
+		t.Fatalf("direction en pan = %d, esperado 0 con la guarda", m.Registros.R[0])
+	}
+	enviarMensajeHLE(t, m, swipeObj, "direction", 0, 0, 0)
+	if m.Registros.R[0] != swipeDirRight {
+		t.Fatalf("direction en swipe = %d, esperado Right (%d)", m.Registros.R[0], swipeDirRight)
+	}
+	t.Logf("swipe-guarda: setDirection: en pan se ignora; en swipe fija Right")
+}

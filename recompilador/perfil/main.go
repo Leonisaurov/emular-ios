@@ -14,8 +14,11 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -156,6 +159,108 @@ func bloqueCompilable(b *recompilador.Bloque) bool {
 	return len(b.Instrs) > 0
 }
 
+// scriptNodeA24 mide EN NODE, con cronómetros separados dentro del
+// proceso: instanciación (solo WebAssembly.instantiate) y ejecución
+// (solo run()); la carga de imagen/marco entre ambas queda fuera de los
+// dos cronómetros. Devuelve medianas en µs, marco final y la memoria
+// lineal final en un fichero binario aparte.
+const scriptNodeA24 = `
+const fs = require('fs');
+const [wasmPath, framePath, imgPath, outPath, itersStr] = process.argv.slice(2);
+const iters = parseInt(itersStr || '21', 10);
+const frame = JSON.parse(fs.readFileSync(framePath, 'utf8'));
+const bytes = fs.readFileSync(wasmPath);
+const image = fs.readFileSync(imgPath);
+function mediana(a) { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; }
+(async () => {
+  const inst = [], runs = [];
+  let ultimo = null, dvUltimo = null;
+  for (let k = 0; k < iters; k++) {
+    const t0 = performance.now();
+    const { instance } = await WebAssembly.instantiate(bytes, {});
+    const t1 = performance.now(); inst.push((t1 - t0) * 1000);
+    const mem = new Uint8Array(instance.exports.memory.buffer);
+    mem.set(image, 0);
+    const dv = new DataView(instance.exports.memory.buffer);
+    frame.regs.forEach((v, i) => dv.setUint32(i * 4, v >>> 0, true));
+    dv.setUint32(64, frame.cpsr >>> 0, true);
+    const t2 = performance.now();
+    instance.exports.run();
+    const t3 = performance.now(); runs.push((t3 - t2) * 1000);
+    ultimo = instance; dvUltimo = dv;
+  }
+  const regs = [];
+  for (let i = 0; i < 16; i++) regs.push(dvUltimo.getUint32(i * 4, true));
+  fs.writeFileSync(outPath, Buffer.from(ultimo.exports.memory.buffer));
+  console.log(JSON.stringify({
+    regs, cpsr: dvUltimo.getUint32(64, true),
+    estado: dvUltimo.getUint32(68, true), id: dvUltimo.getInt32(72, true),
+    instUs: mediana(inst), runUs: mediana(runs),
+  }));
+})().catch((e) => { console.error(String(e)); process.exit(1); });
+`
+
+type salidaWASMNodeA24 struct {
+	Regs   []uint32 `json:"regs"`
+	CPSR   uint32   `json:"cpsr"`
+	Estado uint32   `json:"estado"`
+	Id     int32    `json:"id"`
+	InstUs float64  `json:"instUs"`
+	RunUs  float64  `json:"runUs"`
+}
+
+// medirWASMNodeA24 instancia y ejecuta el módulo en Node sobre la imagen
+// guest inicial (memoria lineal multipágina) y devuelve marco final,
+// memoria final y las medianas con cronómetro propio por fase.
+func medirWASMNodeA24(modulo []byte, inicial core.Registros, imagen []byte, iteraciones int) (salidaWASMNodeA24, []byte, error) {
+	var salida salidaWASMNodeA24
+	if _, err := exec.LookPath("node"); err != nil {
+		return salida, nil, fmt.Errorf("node no disponible: %v", err)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return salida, nil, fmt.Errorf("home del usuario: %v", err)
+	}
+	dir := filepath.Join(home, "Develop", ".tmp", fmt.Sprintf("perfil-wasm-a24-%d", os.Getpid()))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return salida, nil, err
+	}
+	defer os.RemoveAll(dir)
+	rutaWasm := filepath.Join(dir, "mod.wasm")
+	rutaMarco := filepath.Join(dir, "marco.json")
+	rutaImg := filepath.Join(dir, "imagen.bin")
+	rutaScript := filepath.Join(dir, "correr.js")
+	rutaOut := filepath.Join(dir, "memoria.bin")
+	for ruta, datos := range map[string][]byte{
+		rutaWasm:   modulo,
+		rutaImg:    imagen,
+		rutaScript: []byte(scriptNodeA24),
+	} {
+		if err := os.WriteFile(ruta, datos, 0o644); err != nil {
+			return salida, nil, err
+		}
+	}
+	datosMarco, _ := json.Marshal(map[string]any{"regs": inicial.R, "cpsr": inicial.CPSR})
+	if err := os.WriteFile(rutaMarco, datosMarco, 0o644); err != nil {
+		return salida, nil, err
+	}
+	salidaCmd, err := exec.Command("node", rutaScript, rutaWasm, rutaMarco, rutaImg, rutaOut, strconv.Itoa(iteraciones)).Output()
+	if err != nil {
+		if ee, ok := err.(*exec.ExitError); ok {
+			return salida, nil, fmt.Errorf("node: %v stderr=%s", err, ee.Stderr)
+		}
+		return salida, nil, err
+	}
+	if err := json.Unmarshal(bytes.TrimSpace(salidaCmd), &salida); err != nil {
+		return salida, nil, fmt.Errorf("JSON de node inválido (%q): %v", salidaCmd, err)
+	}
+	memOut, err := os.ReadFile(rutaOut)
+	if err != nil {
+		return salida, nil, err
+	}
+	return salida, memOut, nil
+}
+
 func main() {
 	if len(os.Args) < 2 {
 		salirErr("uso: perfil <ruta.ipa> [pasos]")
@@ -240,6 +345,9 @@ func main() {
 	if dst, src := memHot.Rango(0, tamano), m.Memoria.Rango(0, tamano); dst != nil && src != nil {
 		copy(dst, src)
 	}
+	// Imagen inicial para la ruta WASM (A24): copia previa a cualquier
+	// ejecución IR (memHot se muta hasta la frontera).
+	memInicial := append([]byte(nil), memHot.Rango(0, tamano)...)
 
 	// Traza con el intérprete (referencia): PC+Thumb antes de cada Paso, con
 	// el mismo patrón de eventos que cmd/ipaejecutar (si la máquina queda a
@@ -540,16 +648,18 @@ func main() {
 		}
 	}
 
-	// Ruta WASM emitido (A23): se intenta emitir el módulo de los bloques
-	// EJECUTADOS en la ventana comparable (los que contienen los PCs de
-	// traza[:ejecutadosAntesFrontera]) y se cronometra la emisión aparte
-	// (mediana de N intentos, sin mezclarla con ejecución). Si el emisor
-	// rechaza el conjunto (subconjunto/cierre de sucesores), no hay módulo:
-	// instanciación en Node y ejecución quedan no-aplica declaradas y la
-	// equivalencia WASM, no verificable —nunca se inventa un módulo
-	// recortado para sustituir a la ruta—. Los motivos de incompatibilidad
-	// se diagnostican espejo de validarEmision (emisor.go) solo para
-	// imprimirlos; la emisión en sí la decide EmitirWASM.
+	// Ruta WASM emitido (A24): conjunto de emisión = CIERRE ACOTADO de
+	// sucesores estáticos desde los bloques EJECUTADOS en la ventana
+	// comparable (los que contienen traza[:ejecutadosAntesFrontera]) más
+	// los destinos dinámicos añadidos (A22, p. ej. el stub SVC), siguiendo
+	// Sucesores en el mapa de bloques hasta cerrarlo o agotar la cota
+	// maxCierreA24 —política de cierre explícita de A24: el emisor sigue
+	// exigiendo todo sucesor dentro del mapa (si falta, falla claro) y
+	// ningún salto se inventa—. Emisión (mediana de N), instanciación en
+	// Node y ejecución en Node se cronometran por separado, nunca
+	// mezclados. Los motivos de incompatibilidad se diagnostican espejo
+	// parcial de validarEmision (emisor.go) solo para imprimirlos; la
+	// emisión en sí la decide EmitirWASMConPaginas.
 	clavesOrdenadas := make([]recompilador.ClaveBloque, 0, len(bloques))
 	for clave := range bloques {
 		clavesOrdenadas = append(clavesOrdenadas, clave)
@@ -590,27 +700,65 @@ func main() {
 	for _, clave := range rutaClaves {
 		partesRuta = append(partesRuta, fmt.Sprintf("%s", clave))
 	}
+	// Cierre acotado de sucesores desde la ruta + destinos añadidos A22.
+	const maxCierreA24 = 4096
+	cierreSet := map[recompilador.ClaveBloque]*recompilador.Bloque{}
+	cierreExcedido := false
+	{
+		cola := append([]recompilador.ClaveBloque{}, rutaClaves...)
+		cola = append(cola, destinosAnadidos...)
+		for len(cola) > 0 && !cierreExcedido {
+			c := cola[0]
+			cola = cola[1:]
+			if _, ok := cierreSet[c]; ok {
+				continue
+			}
+			blk := bloques[c]
+			if blk == nil {
+				continue // el emisor lo declarará sucesor no descubierto
+			}
+			cierreSet[c] = blk
+			if len(cierreSet) > maxCierreA24 {
+				cierreExcedido = true
+				break
+			}
+			cola = append(cola, blk.Sucesores...)
+		}
+	}
+	cierreClaves := make([]recompilador.ClaveBloque, 0, len(cierreSet))
+	for clave := range cierreSet {
+		cierreClaves = append(cierreClaves, clave)
+	}
+	sort.Slice(cierreClaves, func(i, j int) bool {
+		if cierreClaves[i].Dir != cierreClaves[j].Dir {
+			return cierreClaves[i].Dir < cierreClaves[j].Dir
+		}
+		return !cierreClaves[i].Thumb && cierreClaves[j].Thumb
+	})
+	partesCierre := make([]string, 0, len(cierreClaves))
+	for _, clave := range cierreClaves {
+		partesCierre = append(partesCierre, fmt.Sprintf("%s", clave))
+	}
 	incompatibles := []string{}
-	for _, clave := range rutaClaves {
-		blk := rutaSet[clave]
+	for _, clave := range cierreClaves {
+		blk := cierreSet[clave]
 		motivos := []string{}
 		for _, ins := range blk.Instrs {
-			if (ins.Op == recompilador.IROpLDR || ins.Op == recompilador.IROpSTR) && ins.Rd >= 15 {
+			esLdrPalabraPC := ins.Op == recompilador.IROpLDR && ins.OpCPU == cpu.OperacionLDR && ins.Rd == 15
+			if (ins.Op == recompilador.IROpLDR || ins.Op == recompilador.IROpSTR) && ins.Rd >= 15 && !esLdrPalabraPC {
 				motivos = append(motivos, fmt.Sprintf("cargaPC@0x%X", ins.PC))
 			}
 		}
-		switch blk.Termino {
-		case recompilador.TerminoSVC:
-			motivos = append(motivos, "termino-svc")
-		case recompilador.TerminoIndirecto:
+		if blk.Termino == recompilador.TerminoIndirecto {
 			ult := blk.Instrs[len(blk.Instrs)-1]
-			if ult.Op != recompilador.IROpBXLR && !(ult.Op == recompilador.IROpLdm && ult.RLista&(1<<15) != 0) {
+			esLdrPalabraPC := ult.Op == recompilador.IROpLDR && ult.OpCPU == cpu.OperacionLDR && ult.Rd == 15
+			if ult.Op != recompilador.IROpBXLR && !(ult.Op == recompilador.IROpLdm && ult.RLista&(1<<15) != 0) && !esLdrPalabraPC {
 				motivos = append(motivos, "termino-indirecto-no-emitible")
 			}
 		}
 		for _, suc := range blk.Sucesores {
-			if _, ok := rutaSet[suc]; !ok {
-				motivos = append(motivos, fmt.Sprintf("sucesorFueraRuta=%s", suc))
+			if _, ok := cierreSet[suc]; !ok {
+				motivos = append(motivos, fmt.Sprintf("sucesorFueraCierre=%s", suc))
 			}
 		}
 		if len(motivos) > 0 {
@@ -621,33 +769,87 @@ func main() {
 	if len(incompatibles) > 0 {
 		incompatDetalle = strings.Join(incompatibles, ";")
 	}
-	const intentosEmisionA23 = 201
-	duracionesEmision := make([]time.Duration, 0, intentosEmisionA23)
+	const intentosEmisionA24 = 201
+	const iteracionesNodeA24 = 21
+	paginasWasm := (tamano + 65535) / 65536
+	duracionesEmision := []time.Duration{}
 	exitosEmision := 0
 	tamModulo := 0
 	var errEmision error
-	for n := 0; n < intentosEmisionA23; n++ {
-		inicioEmision := time.Now()
-		modulo, err := recompilador.EmitirWASM(rutaSet, entrada)
-		duracionesEmision = append(duracionesEmision, time.Since(inicioEmision))
-		if err == nil {
-			exitosEmision++
-			tamModulo = len(modulo)
-		} else if errEmision == nil {
-			errEmision = err
+	var moduloWasm []byte
+	if cierreExcedido {
+		errEmision = fmt.Errorf("cierre acotado excedido: maxBloquesCierreA24=%d", maxCierreA24)
+		duracionesEmision = append(duracionesEmision, 0)
+	} else {
+		for n := 0; n < intentosEmisionA24; n++ {
+			inicioEmision := time.Now()
+			modulo, err := recompilador.EmitirWASMConPaginas(cierreSet, entrada, paginasWasm)
+			duracionesEmision = append(duracionesEmision, time.Since(inicioEmision))
+			if err == nil {
+				exitosEmision++
+				tamModulo = len(modulo)
+				moduloWasm = modulo
+			} else if errEmision == nil {
+				errEmision = err
+			}
 		}
 	}
 	sort.Slice(duracionesEmision, func(i, j int) bool { return duracionesEmision[i] < duracionesEmision[j] })
 	medianaEmision := duracionesEmision[len(duracionesEmision)/2]
+	intentosHechos := len(duracionesEmision)
+	if !cierreExcedido {
+		intentosHechos = intentosEmisionA24
+	} else {
+		intentosHechos = 0
+	}
 	errEmisionStr := "ninguno"
-	instanciacionStr := "no-medida(solo-emision-en-A23)"
-	ejecucionWasmStr := "no-medida(solo-emision-en-A23)"
-	equivalenciaWasmStr := "no-verificada(sin-medicion-Node-en-A23)"
+	instanciacionStr := "no-aplica(sin-modulo)"
+	ejecucionWasmStr := "no-aplica(sin-modulo)"
+	var medianaInstanciacion, medianaEjecucion time.Duration
+	eqWasmRegs, eqWasmCPSR, eqWasmPCDir, eqWasmThumb, eqWasmMem := false, false, false, false, false
+	var wasmEstado uint32
+	var wasmId int32
+	equivalenciaWasm := false
 	if errEmision != nil {
 		errEmisionStr = errEmision.Error()
-		instanciacionStr = "no-aplica(sin-modulo)"
-		ejecucionWasmStr = "no-aplica(sin-modulo)"
-		equivalenciaWasmStr = "no-verificable(sin-modulo)"
+	} else if exitosEmision > 0 {
+		salidaNode, memOut, errNode := medirWASMNodeA24(moduloWasm, regsIniciales, memInicial, iteracionesNodeA24)
+		if errNode != nil {
+			instanciacionStr = fmt.Sprintf("error(%v)", errNode)
+			ejecucionWasmStr = instanciacionStr
+		} else {
+			medianaInstanciacion = time.Duration(salidaNode.InstUs * 1000)
+			medianaEjecucion = time.Duration(salidaNode.RunUs * 1000)
+			wasmEstado = salidaNode.Estado
+			wasmId = salidaNode.Id
+			instanciacionStr = "medida(medianaNode)"
+			ejecucionWasmStr = "medida(medianaNode)"
+			if len(salidaNode.Regs) == 16 {
+				eqWasmRegs = true
+				for i := 0; i < 15; i++ {
+					if salidaNode.Regs[i] != regsHot.R[i] {
+						eqWasmRegs = false
+					}
+				}
+				eqWasmCPSR = salidaNode.CPSR == regsHot.CPSR
+				eqWasmPCDir = salidaNode.Regs[15]&^1 == regsHot.R[15]&^1
+				// Thumb WASM: el bloque emitido que contiene el PC
+				// final (el SVC que paró); fr.Thumb es el de la IR.
+				for _, clave := range cierreClaves {
+					blk := cierreSet[clave]
+					for _, ins := range blk.Instrs {
+						if ins.PC&^1 == salidaNode.Regs[15]&^1 {
+							eqWasmThumb = clave.Thumb == fr.Thumb
+						}
+					}
+				}
+			}
+			if uint32(len(memOut)) >= tamano {
+				// Fuera del marco ABI [0,76): solape declarado del marco.
+				eqWasmMem = bytes.Equal(memOut[76:tamano], memHot.Rango(0, tamano)[76:])
+			}
+			equivalenciaWasm = eqWasmRegs && eqWasmCPSR && eqWasmPCDir && eqWasmThumb && eqWasmMem
+		}
 	}
 
 	total := len(traza)
@@ -730,14 +932,17 @@ func main() {
 		ejecutadosAntesFrontera, total-ejecutadosAntesFrontera)
 	fmt.Printf("EQUIVALENCIA_EN_FRONTERA ventanaHastaPasos=%d registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v\n",
 		ejecutadosAntesFrontera, eqRegs, eqCPSR, eqPC, eqThumb, eqMem)
-	// Tabla A23 en la ventana comparable (sin extrapolar a los 10M ni
+	// Tabla A24 en la ventana comparable (sin extrapolar a los 10M ni
 	// afirmar ventaja): IR-Go con guarda y frío aparte frente a WASM
-	// emitido (emisión mediana; instanciación/ejecución Node solo si hay
-	// módulo, con cronómetro propio y nunca mezclados).
-	fmt.Printf("A23_IR_GO ventanaPasos=%d bloquesIR=%d tiempoCalientePuro=%s tiempoGuardia=%s tiempoFrioDescubrimiento=%s tiempoDescDinamico=%s equivalenciaConInterprete=%v\n",
+	// emitido sobre el cierre acotado (emisión mediana de N,
+	// instanciación Node con cronómetro propio y ejecución Node con el
+	// suyo, nunca mezclados; carga de imagen/marco fuera de ambos).
+	fmt.Printf("A24_IR_GO ventanaPasos=%d bloquesIR=%d tiempoCalientePuro=%s tiempoGuardia=%s tiempoFrioDescubrimiento=%s tiempoDescDinamico=%s equivalenciaConInterprete=%v\n",
 		ejecutadosAntesFrontera, bloquesTotalIR, tiempoHot, tiempoGuardia, tiempoDesc, tiempoDescDinamico, eqRegs && eqCPSR && eqPC && eqThumb && eqMem)
-	fmt.Printf("A23_WASM_EMITIDO bloquesRuta=%d clavesRuta=[%s] intentosEmision=%d exitosEmision=%d tamModulo=%d tiempoEmisionMediana=%s errorEmision=%q incompatiblesRuta=%s destinoAnadido=%s instanciacionNode=%s ejecucionNode=%s equivalenciaWASM=%s\n",
-		len(rutaClaves), strings.Join(partesRuta, ","), intentosEmisionA23, exitosEmision, tamModulo, medianaEmision, errEmisionStr, incompatDetalle, detalleBloques, instanciacionStr, ejecucionWasmStr, equivalenciaWasmStr)
-	fmt.Println("A23_DECLARACION ventanaComparable=27pasos declarada; prohibidoExtrapolarA10M; sinVentajaAfirmada; siSinModulo_instanciacionNoDomina_noExiste")
+	fmt.Printf("A24_WASM_EMITIDO bloquesRuta=%d clavesRuta=[%s] bloquesCierre=%d clavesCierre=[%s] cierreExcedido=%v paginas=%d intentosEmision=%d exitosEmision=%d tamModulo=%d tiempoEmisionMediana=%s tiempoInstanciacionMedianaNode=%s tiempoEjecucionMedianaNode=%s errorEmision=%q incompatiblesCierre=%s destinoAnadido=%s instanciacionNode=%s ejecucionNode=%s\n",
+		len(rutaClaves), strings.Join(partesRuta, ","), len(cierreClaves), strings.Join(partesCierre, ","), cierreExcedido, paginasWasm, intentosHechos, exitosEmision, tamModulo, medianaEmision, medianaInstanciacion, medianaEjecucion, errEmisionStr, incompatDetalle, detalleBloques, instanciacionStr, ejecucionWasmStr)
+	fmt.Printf("A24_EQUIVALENCIA_WASM_IR registros=%v cpsr=%v pcDir=%v thumb=%v memoriaFueraMarco=%v estado=%d id=%d equivalenciaWasm=%v notaMarco=bytes[0,76)_excluidos_por_solape_ABI\n",
+		eqWasmRegs, eqWasmCPSR, eqWasmPCDir, eqWasmThumb, eqWasmMem, wasmEstado, wasmId, equivalenciaWasm)
+	fmt.Println("A24_DECLARACION ventanaComparable=27pasos declarada; prohibidoExtrapolarA10M; sinVentajaAfirmada; emision_instanciacion_ejecucion_cronometradas_aparte")
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

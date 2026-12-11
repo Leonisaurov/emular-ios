@@ -3084,6 +3084,49 @@
     ok  	nucleo/loader	0.002s
     ```
 
+- Entrega B43 (2026-12-11, misma rama, sin push; commits `c5120d5`
+  escena 1 con acción, `5c256d2` test —este handoff va en el
+  siguiente). Cierre del residual de V5 en la propia demo: el botón
+  «Pulsa» de la escena 1 ahora registra `addTarget:action:forControlEvents:`
+  con la ventana como target real creado por la demo y acción
+  `pulsa:`; su IMP es una rutina ARM mínima de la demo (campo
+  `metodos`: clase `UIWindow` → `pulsa:`) que deja marca observable
+  vía `_NSLog` («PULSADO» en `Mensajes` — se eligió sobre escribir
+  a datos porque el STR del IMP no persiste tras el retorno en
+  este arnés, observado también en B42). Test por la vía real de
+  carga (`TestDemoUIKitB34` extendido): tras cargar+ejecutar, un
+  toque en las coordenadas pintadas del botón (100,102) dispara la
+  acción (PC == IMP capturado, marca «PULSADO» tras ejecutarlo) y
+  las 4 vistas de B34 siguen creándose intactas; toque fuera del
+  botón en carga fresca: ni IMP ni marca (control negativo). La
+  escena 1 cambia de sha: `00cb918e…b2e` → `8d8fcdfe…29e5` (1931 →
+  2216 B); `web/demos.js` NO se toca y su manifiesto NO cita el sha
+  de uikit.json (verificado por grep: sin coincidencias), así que
+  nada que actualizar ahí por hashes — solo el comportamiento.
+  Escenas 2–6 y demás fixtures byte a byte intactos. Determinismo:
+  dos regeneraciones seguidas dejan el árbol limpio y el mismo
+  sha256. Servida en el 8773 (sigue vivo): `curl
+  …/demos/uikit.json` → `200 2216`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestDemoUIKitB34' -v ./maquina/
+    === RUN   TestDemoUIKitB34
+        uikit_demo_b34_test.go:30: uikit-vista: clase="UIButton" texto="" titulo="Pulsa" slider=0/0
+        uikit_demo_b34_test.go:86: uikit-boton-accion: toque dispara IMP 0x8260 y marca PULSADO
+        uikit_demo_b34_test.go:109: uikit-demo: ventana+etiqueta+boton+slider creados por la demo
+    --- PASS: TestDemoUIKitB34 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.004s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit.json
+    200 2216
+    $ sha256sum web/demos/uikit.json
+    8d8fcdfe7a044a830bcee4ecfb2d6ecf3533c9014b28c5862131274d86bc29e5  web/demos/uikit.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.289s
+    ok  	nucleo/loader  0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

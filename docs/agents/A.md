@@ -1363,3 +1363,36 @@
     de ancho 1). Gate de la condición:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 3.097s` / `ok      nucleo/cpu 0.009s`.
+
+- A31-TRAYECTOS-BLX-SVC (2026-12-11; commits `36c6d4c` perfil,
+  `e42215b` DISENO §8; sin push, sin enchufar, guarda A17 intacta,
+  predicado intacto, snapshots A26/A27 intactos): clasificación por
+  orden de primera aparición sobre la traza determinista de 10M (global
+  y por segmentos entre SVC; la clase (d) «SVC inalcanzable» no es
+  medible sin ejecutar una ruta hipotética —por construcción el SVC es
+  el terminador alcanzado de su segmento, d=0 declarado—). La medición
+  Node devuelve SHA-256 de la memoria fuera del marco en vez de volcarla
+  a un fichero temporal (disco al 100 % en esta sesión; ENOSPC al
+  escribirla en la primera corrida, corregido así sin cambiar la
+  equivalencia comparada).
+  - Tabla literal (idéntica en las dos corridas de 10M salvo TIEMPO):
+    `A31_PRIMERA_APARICION pasoPrimeraSVC=27 pasoPrimerBLXreg=944
+    claseGlobal=b conteoSVC=36 conteoBLXreg=3516 pasosSinOpEnMapa=818063`;
+    `A31_SEGMENTOS segmentos=37 claseA=4 claseB=33 claseC=0 claseD=0
+    pasosA=9999386 pasosB=614 pasosC=0 pasosD=0 …`;
+    `A31_GUARDA_LECTURA pctPasosTrayectoA=99.99% sobreTotalDeTraza …`.
+    En la misma corrida, snapshots intactos:
+    `A26_CONTINUACION … pasosPuro=1000000`;
+    `A27_CONTINUACION … pasosMixtoWasm=1000000`.
+  - Lectura para una futura guarda por trayecto (no implementada, sin
+    afirmar velocidad): la guarda de conjunto completo actual, aplicada
+    a la traza entera como una ventana con ambos presentes, rechazaría
+    el 100 %; una por segmentos rechazaría solo la clase A —9999386
+    pasos, el 99,99 %—, casi todo el tramo final abierto sin SVC tras
+    los SVC de arranque (614 pasos en B): segmentar por SVC apenas
+    rescata ejecución en esta traza si todo segmento con BLX-reg previo
+    se rechaza. Cómo tratar un tramo abierto con BLX-reg y sin SVC
+    posterior es diseño de conexión futuro, no medido aquí.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 3.713s` / `ok      nucleo/cpu 0.011s`.

@@ -836,3 +836,29 @@
     orden inverso, exigiendo `bytes.Equal` entre los tres módulos (la
     emisión ya era determinista por construcción: orden total por
     (Dir, Thumb) sobre las claves, sin ordenador que añadir).
+
+- A21-CONEXION-AB (2026-12-10; commits `f124aed` instrumento,
+  `2fdcb08` DISENO §8; sin push, sin enchufar, sin afirmar velocidad):
+  - Instrumento extendido (predicado de cobertura intacto): la ruta
+    caliente usa ahora `EjecutarParaEjecucion` (cotas + ventana
+    BLX+SVC), y la salida añade `RUTA_INTERPRETE`, `RUTA_IR_CONEXION`,
+    `FALLBACK_CONEXION` y `EQUIVALENCIA_EN_FRONTERA` (segunda máquina
+    con el mismo setup solo para fijar el estado del intérprete en el
+    paso de la frontera; su coste no entra en los tiempos calientes).
+  - Tabla literal (corrida 1; la 2ª da métricas idénticas salvo
+    TIEMPO): intérprete 10000000 pasos en 353.08348ms (28.3M pasos/s);
+    conexión IR-Go (NO es el emisor WASM) 27 pasos en 5 bloques,
+    tiempoCaliente=358.678µs, motivo=sin-bloque pc=0x132D58
+    thumb=false; fallback declarado: restoVentana=9999973;
+    descubrimiento en frío aparte: 102.34477ms total, ~51µs/bloque.
+    Equivalencia en frontera (27 pasos): registros=true cpsr=true
+    pc=true thumb=true memoriaCompleta=true.
+  - Lectura honesta: la ventana comparable IR termina en el paso 27
+    (destino dinámico no descubierto en el conjunto fusionado); no hay
+    extrapolación ni ventaja de velocidad afirmada —con estos números el
+    A/B no sostiene ninguna ventaja de la ruta IR-Go en esta ventana—.
+    Extender la ventana exige descubrir los destinos dinámicos que hoy
+    cortan en el paso 27.
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.842s` / `ok      nucleo/cpu 0.012s`.

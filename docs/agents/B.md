@@ -1925,3 +1925,51 @@
     ok  	nucleo/maquina	1.005s
     ok  	nucleo/loader	0.002s
     ```
+
+- Entrega B26 (2026-12-11, misma rama, sin push; commits `a25f737`
+  modelo+despacho+contrato, `e2c2292` tests —este handoff va en el
+  siguiente):
+
+  - Simplificación DECLARADA (sin fingir dataSource/delegate de
+    layout): las secciones las declara la app con
+    `setCellSections:` (setter propio que toma un NSArray de
+    NSArray de NSString, uno por sección; NO es API de UIKit). Sin
+    cabeceras de sección en este modelo. Cada sección empieza en
+    una fila nueva de la rejilla 80×80 de B25 (la siguiente ocupa
+    ceil(n/cols) filas); una sección vacía no ocupa filas.
+    `setCellTitles:` sigue siendo sección única sin cambios (sus
+    volcados B25 son idénticos en la suite).
+  - Selección: exclusiva (sección,item) con IndexPath CORRECTOS en
+    el getter `indexPathForSelectedItem` y en el objeto recibido
+    por el delegate en R3 (`collectionView:didSelectItemAtIndexPath:`
+    sólo con IMP; section/row/item asertados desde R3 antes del
+    getter). Toque en huecos —relleno tras la última celda de una
+    sección, franja sin columna completa o bajo la última
+    sección— no selecciona. Scroll ancestro descontado como en
+    B25; sin scroll propio.
+  - Pintado: celdas de cada sección en la rejilla derivada con su
+    texto centrado; seleccionada distinguible (`UICollectionView#sel`);
+    recorte al rect de la colección (C1) y oculto/scroll como el
+    resto. Sin secciones: sin crash ni texto inventado.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestColeccionSeccionesDispatchB26|TestColeccionSeccionesScrollB26|TestPintarColeccionSeccionesB26|TestPintarColeccionB25' -v ./maquina/
+    === RUN   TestPintarColeccionB25
+        coleccion_b25_test.go:258: coleccion-pintado: tintaUno=156 tintaTres=178 sel(102,12)=#08F78EFF
+    --- PASS: TestPintarColeccionB25 (0.00s)
+    === RUN   TestColeccionSeccionesDispatchB26
+        coleccion_secciones_b26_test.go:132: coleccion-secciones: sel=(2,4) delegate PC=0x7250 R3=(2,4,4)
+    --- PASS: TestColeccionSeccionesDispatchB26 (0.00s)
+    === RUN   TestColeccionSeccionesScrollB26
+        coleccion_secciones_b26_test.go:179: coleccion-secciones-scroll: sel=(1,1)
+    --- PASS: TestColeccionSeccionesScrollB26 (0.00s)
+    === RUN   TestPintarColeccionSeccionesB26
+        coleccion_secciones_b26_test.go:227: coleccion-secciones-pintado: tintaUno=156 tintaCinco=220 tintaSiete=260 sel(22,172)=#08F78EFF
+    --- PASS: TestPintarColeccionSeccionesB26 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.009s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.900s
+    ok  	nucleo/loader	0.002s
+    ```

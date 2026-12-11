@@ -1362,7 +1362,7 @@
       "prioridad": 4,
       "dependencias": ["B34-DEMO-WEB-UIKIT"],
       "criterios_aceptacion": ["selección programática y por toque con delegate leyendo componente/fila correctos desde el objeto capturado (tests por dispatch)", "pintado: filas por columna con la seleccionada distinguible y recorte al rect (volcado); sin componentes/filas sin crash", "sin regresión B1-B34 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/*_test.go"],
       "commit_base": "f3d4611",
@@ -1394,6 +1394,19 @@
       "commit_base": "2496b0b",
       "evidencia": "Sonda del orquestador 2026-12-11 (click UIKit + btn-ejecutar×3): sel=UIKit, bundle cargado, pasos=140 con objc_msgSend reales en eventos, pero pixeles=0, Ventana=0 y la captura muestra el home del launcher — la demo no se pinta en esta vía",
       "proxima_accion": "Mapear la vía de dibujo demo vs IPA y rasterizar las VistaUI de la demo en el canvas"
+    },
+    {
+      "id": "B36-UIALERT",
+      "objetivo": "Modelo UIAlertController mínimo con simplificación declarada: título/mensaje y botones declarados por la app (setter propio sin fingir la API de construcción de UIAlertAction), presentación sobre la modal actual (B23) con pintado centrado y recorte, toque en botón que despacha su acción al IMP registrado y descarta la alerta; fuera de botones sin efecto",
+      "prioridad": 4,
+      "dependencias": ["B35-UIPICKER"],
+      "criterios_aceptacion": ["present/dismiss por despacho con la alerta visible en píxeles (título/mensaje/botones legibles en el volcado)", "toque en botón despacha la acción de ESE botón (IMP capturado) y descarta; toque fuera de botones no descarta ni muta (declarado)", "sin botones o sin título sin crash ni texto inventado; sin regresión B1-B35"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/*_test.go"],
+      "commit_base": "7c4d7f0",
+      "evidencia": "B35 integrada (picker); presentación modal B23 existe pero UIAlertController no está modelado en el catálogo HLE",
+      "proxima_accion": "Alerta mínima: declarar botones, presentar, toque→acción+descartar"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

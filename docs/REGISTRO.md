@@ -19117,3 +19117,11 @@
 - Comando: `git cherry-pick 44ce9ca d5106a1 5f1dc5c`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit-click-probe.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`, `EXIT=0`; sonda `pasos=140`, `sel=UIKit`, captura con el home visible.
 - Estado: HECHO. Siguiente vía: V4 (pintar las VistaUI de la demo en el canvas) asignada a V; A36-fix y B35-tests en curso.
+
+### 2026-12-11 05:26 — B35 integrada (picker); B36 asignada
+- Objetivo: integrar B35 (UIPickerView) tras crítica APROBAR con tests discriminantes.
+- Hecho: cherry-pick `95c3a08`..`e5d6be2` → `main` (`9e8837a`..`84cb369`) resolviendo en la integración el `setDelegate:` duplicado (rama Picker fusionada en el case único de main, que ya llevaba TabBar/Table/Collection/Accelerometer) y descartando los picks duplicados del secuenciador (contenido ya aplicado, verificados los 7 tests del picker en el fichero final). Resultado integrado: `setComponentTitles:` propio declarado, `selectRow:inComponent:`/`selectedRow:inComponent:` con −1 sin selección y fuera-de-rango ignorado conservando, delegate `didSelectRow` con fila en R3 y componente en `[sp]` discriminados por test (fila 2/comp 1 sin swap), gesto con tracking de began y franja resto sin componente, pintado por el contrato real. Gate `./maquina ./loader` verde en destino y WASM reconstruido. Creada B36 (UIAlertController mínimo) asignada a B.
+- Comando: `git cherry-pick 95c3a08 f8c4be4 85048a5 998e88d e5d6be2` (con fusión del case setDelegate y skips de duplicados vacíos);
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cadena aplicada; tests `ok`; build js ok; `PickerDelegado` ×4 en dyld.go.
+- Estado: HECHO. Siguiente vía: A36-fix/B36/V4 en curso.

@@ -1039,7 +1039,7 @@ func main() {
 		eqFinalWasmPC = mWasm.Registros.R[15] == mPuro.Registros.R[15]
 		eqFinalWasmThumb = mWasm.CPU.Thumb == mPuro.CPU.Thumb
 		eqFinalWasmMem = bytes.Equal(mWasm.Memoria.Rango(0, tamano), mPuro.Memoria.Rango(0, tamano))
-		eqFinalMixtaWasm = eqFinalWasmRegs && eqFinalWasmCPSR && eqFinalWasmPC && eqFinalWasmThumb && eqFinalWasmMem && hechosMixtoWasm == hechosPuro
+		eqFinalMixtaWasm = eqTraspasoWasm && eqFinalWasmRegs && eqFinalWasmCPSR && eqFinalWasmPC && eqFinalWasmThumb && eqFinalWasmMem && hechosMixtoWasm == hechosPuro
 		if !eqFinalMixtaWasm {
 			localizacionWasm = "noLocalizada(sinLockstepWasmPasoAPaso)"
 		}

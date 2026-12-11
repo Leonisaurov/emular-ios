@@ -1461,6 +1461,19 @@
       "proxima_accion": "Generar escena 3 (nav push + tabla en scroll) con test por la vía de carga real"
     },
     {
+      "id": "V6-REGISTRO-UIKIT2",
+      "objetivo": "Registrar en el manifiesto la segunda demo UIKit de B37 (web/demos/uikit2.json, bundle demo.nucleo.uikit2, picker+alerta) con el cableado completo por nombre en DEMOS_POR_APP (lección V3: sin clave, el click es decorativo) y opción en el selector DEMO, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B37-DEMO-Uikit2", "V5-TOQUE-DEMOS-CANVAS"],
+      "criterios_aceptacion": ["entrada uikit2 en el manifiesto con estado verificada solo con la evidencia Go (loader+Ejecutar: picker [-1 2], alerta presentada con IMPs) y HTTP 200; click resuelve nombre→id→cargarDemo (trazado por código y grep)", "home 16/dock 4 con conteos citados; las 21 entradas previas intactas; node --check limpio", "el click-through pintado en navegador lo demuestra el cdp-check/sonda del orquestador en destino antes de afirmar interacción más allá de la carga"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "15a7198",
+      "evidencia": "B37 integrada (demo uikit2 verificada en motor Go, ruta 200 en el 8766) pero sin entrada en el manifiesto por diseño (territorio V); lección V3: el click se resuelve por nombre visible en DEMOS_POR_APP",
+      "proxima_accion": "Alinear con main, entrada UIKit 2 + clave DEMOS_POR_APP + opción demo-select"
+    },
+    {
       "id": "E1-REGRESION-SEGURIDAD",
       "objetivo": "Suite de regresión y robustez independiente: fuzzing acotado de loader/Mach-O/ZIP, límites de memoria y rutas, fugas en sesiones largas (sin calificar crecimiento como fuga sin demostrarlo)",
       "prioridad": 5,

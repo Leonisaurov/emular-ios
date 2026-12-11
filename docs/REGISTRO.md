@@ -19317,3 +19317,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio (auto-merge dyld.go); tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A43/B48 en curso; el frente V queda libre tras V13.
+
+### 2026-12-11 06:38 — B48 integrada (escena long-press); B49 y V14 asignadas
+- Objetivo: integrar B48 (novena escena UIKit con long-press) tras crítica APROBAR.
+- Hecho: cherry-pick `5d7bdd3`..`f3df283` → `main` (`eda0f0a`..`442d89b` en la línea integrada): escena con UILongPressGestureRecognizer adjunto cuyo IMP lee el estado dentro del callback (began=1 tras 120≥100 pasos dentro de tolerancia, changed=2, ended y vuelta a possible; soltado a 40 pasos sin dispatch ni marca), todo por la vía real de carga con semántica exacta B47. Gate `./maquina ./loader` verde en destino y sha256 `466a3be6…ffb71` reverificado; el 8766 sirve la ruta (`200 1437`), aún sin entrada en el manifiesto. Creadas B49 (UISwipeGestureRecognizer) y V14 (registrar uikit9) asignadas a B y V.
+- Comando: `git cherry-pick 5d7bdd3 be80fd3 f3df283`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `sha256sum web/demos/uikit9.json`.
+- Salida: cherry-pick limpio; tests `ok`; sha coincidente; `200 1437`.
+- Estado: HECHO. Siguiente vía: A43/B49/V14 en curso.

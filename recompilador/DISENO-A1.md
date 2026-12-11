@@ -374,3 +374,18 @@ sin efectos parciales, con centinelas intactas).
 en A12): emitir es ~50× más barato que descubrir. La velocidad de
 ejecución del código emitido es A/B posterior en el motor, con el punto
 de conexión, y no se afirma aquí.
+
+**A/B en condiciones equivalentes (A21, instrumento `recompilador/perfil`,
+ventana determinista de 10M pasos, mismo estado inicial):** ruta
+intérprete 10M pasos en ~0,32-0,35 s (~28-31M pasos/s de la traza); ruta
+conexión IR-Go (`EjecutarParaEjecucion`, no el emisor WASM) ejecuta **27
+pasos en 5 bloques y para en frontera sin-bloque** (PC 0x132D58, stub dyld
+no descubierto en el conjunto fusionado), con equivalencia exacta en esa
+frontera (registros/CPSR/PC/modo/memoria completa iguales al intérprete
+llevado al mismo paso). La ventana comparable termina ahí: el resto
+(9 999 973 pasos) es fallback declarado, sin extrapolar velocidad de la
+IR de 27 pasos ni mezclar descubrimiento/emisión con ejecución. Con
+descubrimiento en frío aparte (~44-51 µs/bloque en las corridas A21), el
+A/B no sostiene ninguna ventaja de velocidad de la ruta IR-Go en esta
+ventana; extender la ventana comparable exige descubrir los destinos
+dinámicos que hoy cortan en el paso 27.

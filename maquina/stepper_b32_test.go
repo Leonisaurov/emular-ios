@@ -277,3 +277,112 @@ func TestPintarStepperB32(t *testing.T) {
 		t.Fatal("los signos −/+ desaparecieron al poner el valor a 0")
 	}
 }
+
+// TestStepperDefectosSinFrameB32 (crítica B32): tras alloc+init SIN
+// initWithFrame previo, los getters devuelven los defectos UIKit
+// (max 100, step 1, min/value 0, wraps false) con el rect a cero
+// declarado; un setter antes del frame se conserva al llegar
+// initWithFrame: después (misma vista, sin reset).
+func TestStepperDefectosSinFrameB32(t *testing.T) {
+	m, _ := crearStepperB32(t, false)
+
+	enviarMensajeHLE(t, m, 0x6000, "alloc", 0, 0, 0)
+	sinFrame := m.Registros.R[0]
+	enviarMensajeHLE(t, m, sinFrame, "init", 0, 0, 0)
+	if got := floatDeSelectorB32(t, m, sinFrame, "maximumValue"); got != 100 {
+		t.Fatalf("sin frame: maximumValue=%v, esperado defecto 100", got)
+	}
+	if got := floatDeSelectorB32(t, m, sinFrame, "stepValue"); got != 1 {
+		t.Fatalf("sin frame: stepValue=%v, esperado defecto 1", got)
+	}
+	if got := floatDeSelectorB32(t, m, sinFrame, "minimumValue"); got != 0 {
+		t.Fatalf("sin frame: minimumValue=%v, esperado 0", got)
+	}
+	if got := floatDeSelectorB32(t, m, sinFrame, "value"); got != 0 {
+		t.Fatalf("sin frame: value=%v, esperado 0", got)
+	}
+	enviarMensajeHLE(t, m, sinFrame, "wraps", 0, 0, 0)
+	if m.Registros.R[0] != 0 {
+		t.Fatalf("sin frame: wraps=%d, esperado 0 (false)", m.Registros.R[0])
+	}
+	if v := m.HLE.Vistas[sinFrame]; v == nil || v.Rect != [4]float32{} {
+		t.Fatalf("sin frame: vista=%+v, esperado rect cero declarado", v)
+	}
+
+	// Setter antes del frame, frame después: el valor se conserva.
+	enviarMensajeHLE(t, m, sinFrame, "setValue:", math.Float32bits(42), 0, 0)
+	enviarMensajeHLE(t, m, sinFrame, "setStepValue:", math.Float32bits(3), 0, 0)
+	const scratch = 0x9100
+	m.Memoria.Escribir32(scratch, math.Float32bits(200))
+	m.Memoria.Escribir32(scratch+4, math.Float32bits(44))
+	enviarMensajeHLE(t, m, sinFrame, "initWithFrame:", math.Float32bits(20), math.Float32bits(20), scratch)
+	if got := floatDeSelectorB32(t, m, sinFrame, "value"); got != 42 {
+		t.Fatalf("setter pre-frame: value=%v tras initWithFrame, esperado 42 conservado", got)
+	}
+	if got := floatDeSelectorB32(t, m, sinFrame, "stepValue"); got != 3 {
+		t.Fatalf("setter pre-frame: stepValue=%v, esperado 3 conservado", got)
+	}
+	if r := m.HLE.Vistas[sinFrame].Rect; r != [4]float32{20, 20, 200, 44} {
+		t.Fatalf("initWithFrame: rect=%v, esperado (20,20,200,44)", r)
+	}
+	t.Logf("stepper-sin-frame: defectos al nacer y valor pre-frame conservado")
+}
+
+// TestStepperBordesB32 (crítica B32): clamp exacto con paso fraccionario
+// (99 + 2.5 → 100), setMinimumValue: por encima del valor clampea,
+// round-trip setValue:animated:/setMaximumValue:, gesto cruzado según
+// la mitad del ENDED, y wraps=false en el mínimo sin evento.
+func TestStepperBordesB32(t *testing.T) {
+	// 99 con step 2.5 y tap en +: 100 exacto (clamp, no 101.5).
+	m, stepObj := crearStepperB32(t, true)
+	enviarMensajeHLE(t, m, stepObj, "setStepValue:", math.Float32bits(2.5), 0, 0)
+	enviarMensajeHLE(t, m, stepObj, "setValue:", math.Float32bits(99), 0, 0)
+	tocarB15(t, m, 170, 42)
+	if got := floatDeSelectorB32(t, m, stepObj, "value"); got != 100 {
+		t.Fatalf("99+2.5 tap+: value=%v, esperado clamp exacto 100", got)
+	}
+
+	// setMinimumValue: por encima del value actual lo mueve (clamp).
+	m2, s2 := crearStepperB32(t, false)
+	enviarMensajeHLE(t, m2, s2, "setValue:", math.Float32bits(25), 0, 0)
+	enviarMensajeHLE(t, m2, s2, "setMinimumValue:", math.Float32bits(50), 0, 0)
+	if got := floatDeSelectorB32(t, m2, s2, "value"); got != 50 {
+		t.Fatalf("min 50 sobre value 25: value=%v, esperado 50", got)
+	}
+	if got := floatDeSelectorB32(t, m2, s2, "minimumValue"); got != 50 {
+		t.Fatalf("minimumValue=%v, esperado 50", got)
+	}
+
+	// setValue:animated: y setMaximumValue: con round-trip.
+	m3, s3 := crearStepperB32(t, false)
+	enviarMensajeHLE(t, m3, s3, "setMaximumValue:", math.Float32bits(200), 0, 0)
+	if got := floatDeSelectorB32(t, m3, s3, "maximumValue"); got != 200 {
+		t.Fatalf("setMaximumValue 200: maximumValue=%v", got)
+	}
+	enviarMensajeHLE(t, m3, s3, "setValue:animated:", math.Float32bits(42), 1, 0)
+	if got := floatDeSelectorB32(t, m3, s3, "value"); got != 42 {
+		t.Fatalf("setValue:animated: 42: value=%v", got)
+	}
+
+	// Gesto cruzado: began en + (170) y ended en − (60) aplica según
+	// la mitad del ENDED: decrementa.
+	m4, s4 := crearStepperB32(t, true)
+	enviarMensajeHLE(t, m4, s4, "setValue:", math.Float32bits(50), 0, 0)
+	enviarPanB27(t, m4, "began", 170, 42)
+	enviarPanB27(t, m4, "ended", 60, 42)
+	if got := floatDeSelectorB32(t, m4, s4, "value"); got != 49 {
+		t.Fatalf("gesto cruzado +→−: value=%v, esperado 49 (mitad del ended)", got)
+	}
+
+	// wraps=false en el mínimo con IMP vivo: ni cambio ni evento.
+	m5, s5 := crearStepperB32(t, true)
+	eventos := m5.HLE.EventosBucle
+	tocarB15(t, m5, 60, 42)
+	if got := floatDeSelectorB32(t, m5, s5, "value"); got != 0 {
+		t.Fatalf("tap − en min: value=%v, esperado 0 sin envolver", got)
+	}
+	if m5.HLE.EventosBucle != eventos || m5.Registros.R[15] == 0x7400 {
+		t.Fatalf("tap − en min disparó valueChanged: eventos=%d PC=0x%X", m5.HLE.EventosBucle, m5.Registros.R[15])
+	}
+	t.Logf("stepper-bordes: clamp 99+2.5=100, min clampea, cruzado por ended, wraps-min sin evento")
+}

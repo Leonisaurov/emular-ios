@@ -19340,3 +19340,13 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A43-crítica/B50 en curso; el frente V queda libre tras V14.
+
+### 2026-12-11 06:45 — A43 y B50 integradas; A44 y V15 asignadas
+- Objetivo: integrar A43 (culpables concretos del top contaminado) y B50 (décima escena UIKit con swipe) tras sus críticas APROBAR.
+- Hecho: A43 por cherry-pick `40be9e2`..`6ce5da2` → `main` (`d253e6a`..`e11dda4`): culpables por top-3 desde el BFS real sin cadena inferida (0x64228←{0x63ECC mla 1792, 0x63EA0 mul 13}=1805 pasos; 0x62A18←10 de desplazamiento por registro con 0x627BA:877352 y 0x62792:540290, suma 1464268; 0x62174←{0x623F2 registro-fuera-del-banco 28}), con la aclaración H-135 (135 % = pasos propios de culpables disjuntos sobre pasos propios del bloque; sin doble conteo; la cifra comparable es 88,0 % sobre 1663693). Condición 2 del crítico cumplida en destino: gate verde y re-corrida del perfil en main reproduciendo las tres líneas A43_CULPABLES y `identicas=229`. B50 por cherry-pick `c797a93`..`7406bff` → `main` (`ab3febf`..`66c33cc`): escena 10 con swipe recognizer (Right) verificado por la vía real de carga (estado 3 leído dentro del IMP, +18 bajo umbral sin dispatch); gate + sha256 `8ccf1b7e…cf8ec` + ruta `200 1506` reverificados en destino. Creadas A44 (fan-in de los dos culpables dominantes) y V15 (registrar uikit10) asignadas a A y V.
+- Comando: `git cherry-pick 40be9e2 a30c188 5a83368 6ce5da2`; `git cherry-pick c797a93 8d06d8e 7406bff`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./recompilador/perfil /data/home/Develop/Emular/IOS/web/ipa-ref/mm3freeipad.ipa 10000000`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`.
+- Salida: cherry-picks limpios; gates `ok`; re-corrida con las tres líneas A43 exactas e `identicas=229`.
+- Estado: HECHO. Siguiente vía: A44/V15 en curso; B51 se asignará al cerrar B50-primero (frente B entre tareas).

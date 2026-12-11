@@ -19157,3 +19157,12 @@
 - Comando: `git cherry-pick 9c6524e bbd76ff`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit2-click-probe.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con pixeles 153600 y ventana pintada en captura.
 - Estado: HECHO. Siguiente vía: A38/B39 en curso; el frente V queda libre para la siguiente visibilidad (registro de uikit3 cuando B38 cierre su escena en manifiesto — tarea V7 al asignarla).
+
+### 2026-12-11 05:45 — B39 integrada (cuarta escena UIKit); B40 asignada
+- Objetivo: integrar B39 (demo uikit4 colección+stepper+segmented) con su condición de integrador cumplida en destino.
+- Hecho: cherry-pick `006aa9a`..`5965699` → `main` (`1131036`..`0c7140b`) sobre la línea de main (el crítico verificó `git apply` limpio y sha256 en destino). Resultado integrado: eslabón `selectItemAtIndexPath:animated:scrollPosition:` en el HLE (índice en r2, fuera de rango conserva con Diag, nunca dispara delegate, par de selección exclusivo compartido con el gesto) y demo hermana `uikit4` que crea colección multi-sección seleccionada por mensaje, stepper a 42 y segmented en 2, verificados por la vía real de carga con píxeles de los tres controles; regeneración byte-idéntica (sha `f04f35e3…838f5` reverificado en destino) y escenas B34/B37/B38 intactas. Gate `./maquina ./loader` verde en destino, suite filtrada de demos PASS, WASM reconstruido y el 8766 sirve la ruta (`200 2727`), aún sin entrada en el manifiesto. Creada B40 (quinta escena: textfield seguro + textview + switch) asignada a B.
+- Comando: `git cherry-pick 006aa9a 71ed247 e67a0d3 5965699`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -run 'DemoUIKit4|ColeccionSelectItem' -v ./maquina/`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; filtrada PASS ×4; sha coincidente; `200 2727`.
+- Estado: HECHO. Siguiente vía: A38/B40/V7-crítica en curso.

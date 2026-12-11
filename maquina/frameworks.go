@@ -114,6 +114,12 @@ type EstadoHLE struct {
 	// ItemsNav (B19): UINavigationItem por objeto (título y botones
 	// laterales como botones UIButton del sistema existente).
 	ItemsNav map[uint32]*ItemNav
+	// NavPilas (B24): UINavigationController básico por objeto nav ->
+	// pila de VCs (raíz primero, top el último). Cada VC se modela
+	// como en B23: el objeto hace las veces de raíz de su vista en
+	// VistaUI (Rect = rect de su vista, Subvistas = su contenido,
+	// incluida su UINavigationBar de B19 si la cuelga de ella).
+	NavPilas map[uint32][]uint32
 	// ItemsTab (B20): UITabBarItem por objeto.
 	ItemsTab map[uint32]*ItemTab
 	// IndexPaths (B21): NSIndexPath por objeto (sección siempre 0 en
@@ -264,6 +270,16 @@ func (e *EstadoHLE) obtenerItemNav(objeto uint32) *ItemNav {
 		e.Instancias[objeto] = "UINavigationItem"
 	}
 	return it
+}
+
+// topDeNav (B24) devuelve el VC del top de la pila de un
+// UINavigationController (0 si no hay pila o está vacía).
+func (e *EstadoHLE) topDeNav(nav uint32) uint32 {
+	pila := e.NavPilas[nav]
+	if len(pila) == 0 {
+		return 0
+	}
+	return pila[len(pila)-1]
 }
 
 // IndexPathMeta es un NSIndexPath modelado (B21): sección y fila.

@@ -56,6 +56,9 @@ import (
 //     pasada base; se pintan después, en orden de apilado, cada uno
 //     recortado a su Rect (una modal a pantalla completa tapa la
 //     base; una parcial deja ver la base fuera de su rect).
+//   - Nav (B24): los subárboles de `NavRoots` tampoco van en la base;
+//     sólo se pinta el top de cada pila (`NavTops`), encima de la
+//     base y debajo de las modales, recortado a su Rect.
 //   - Rects recortados al buffer; coords fijadas con truncamiento.
 //     Los rects del contrato están en PUNTOS: con escala de perfil
 //     (B9) se multiplican por la escala entero (bloques enteros, sin
@@ -265,6 +268,14 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			enModal[w.Objeto] = true
 		}
 	}
+	// Nav (B24): todos los subárboles de pila quedan fuera de la base;
+	// sólo se pinta el top de cada pila (pasada propia más abajo).
+	enNav := make(map[uint32]bool)
+	for _, raizObj := range j.NavRoots {
+		for _, w := range subarbolDe(raizObj) {
+			enNav[w.Objeto] = true
+		}
+	}
 	// pintarUna pinta UNA vista (su fondo y su contenido especial), con
 	// el clip de scroll de siempre intersectado con clipLimite (para
 	// la base, el buffer; para una modal, el rect de su raíz).
@@ -391,9 +402,10 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			pintarTexto2D(destino, ancho, alto, rectEffPt, texto, v.EsBoton, esc, clipPx, v.NumeroLineas)
 		}
 	}
-	// Pasada base: como hasta B22, sin los subárboles presentados.
+	// Pasada base: como hasta B22, sin los subárboles presentados ni
+	// los de las pilas de navegación.
 	for _, v := range orden {
-		if oculto[v.Objeto] || enModal[v.Objeto] {
+		if oculto[v.Objeto] || enModal[v.Objeto] || enNav[v.Objeto] {
 			continue
 		}
 		if j.Ventana != 0 && raizDe(v) != j.Ventana {
@@ -401,13 +413,14 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 		}
 		pintarUna(v, clipBuffer)
 	}
-	// Pasada modal (B23): cada presentada encima de la anterior, con
-	// su subárbol recortado a su rect efectivo. El oculto efectivo se
-	// reutiliza (la cadena de Padre manda, incluido ocultar la raíz).
-	for _, raizObj := range j.Modales {
+	// pintarSubarbolRecortado pinta el subárbol de una raíz con su
+	// rect efectivo como límite (modal B23 y top nav B24 comparten
+	// la regla). El oculto efectivo se reutiliza (la cadena de Padre
+	// manda, incluido ocultar la raíz).
+	pintarSubarbolRecortado := func(raizObj uint32) {
 		raiz, ok := porObjeto[raizObj]
 		if !ok {
-			continue
+			return
 		}
 		dxR, dyR, _ := transformadaDe(raiz, map[uint32]bool{})
 		rectRaizPx := [4]float32{(raiz.Rect[0] + dxR) * float32(esc), (raiz.Rect[1] + dyR) * float32(esc),
@@ -418,6 +431,16 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			}
 			pintarUna(w, rectRaizPx)
 		}
+	}
+	// Pasada nav (B24): sólo el top de cada pila, encima de la base.
+	// El resto de la pila queda tapado (excluido arriba, declarado).
+	for _, raizObj := range j.NavTops {
+		pintarSubarbolRecortado(raizObj)
+	}
+	// Pasada modal (B23): cada presentada encima de la anterior (y de
+	// la navegación: una modal presentada tapa la pila entera).
+	for _, raizObj := range j.Modales {
+		pintarSubarbolRecortado(raizObj)
 	}
 }
 

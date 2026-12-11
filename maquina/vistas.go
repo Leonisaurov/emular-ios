@@ -120,6 +120,15 @@ type JerarquiaVistas struct {
 	// Rect; sus subárboles no pertenecen a la base aunque cuelguen
 	// de ella en Padre/Subvistas.
 	Modales []uint32
+	// NavRoots/NavTops (B24): raíces de las vistas de TODOS los VCs
+	// en pilas de navegación (NavRoots, para excluirlas de la base)
+	// y el top de cada pila (NavTops, en orden de id de
+	// UINavigationController para lectura estable). El presentador
+	// pinta sólo los tops, encima de la base y debajo de las
+	// modales, recortados a su Rect; el resto de cada pila queda
+	// tapado (no se pinta) aunque cuelgue de la ventana.
+	NavRoots []uint32
+	NavTops  []uint32
 }
 
 // InstantaneaVistas construye el contrato plano desde el estado HLE.
@@ -222,12 +231,28 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 	for _, mp := range e.ModalPila {
 		modales = append(modales, mp.Presentado)
 	}
+	navRoots := []uint32{}
+	navTops := []uint32{}
+	navIDs := make([]uint32, 0, len(e.NavPilas))
+	for navObj := range e.NavPilas {
+		navIDs = append(navIDs, navObj)
+	}
+	sort.Slice(navIDs, func(i, j int) bool { return navIDs[i] < navIDs[j] })
+	for _, navObj := range navIDs {
+		pila := e.NavPilas[navObj]
+		navRoots = append(navRoots, pila...)
+		if len(pila) > 0 {
+			navTops = append(navTops, pila[len(pila)-1])
+		}
+	}
 	return JerarquiaVistas{
 		Pantalla:       e.BoundsPantalla(),
 		Ventana:        e.Ventana,
 		VentanaVisible: e.VentanaVisible,
 		Vistas:         planas,
 		Modales:        modales,
+		NavRoots:       navRoots,
+		NavTops:        navTops,
 	}
 }
 

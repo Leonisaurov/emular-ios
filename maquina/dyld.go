@@ -1318,6 +1318,74 @@ func (m *Maquina) Llamar(simbolo string) error {
 					break
 				}
 			}
+		case "initWithRootViewController:":
+			// UINavigationController básico (B24): la pila nace con
+			// la raíz dada (r2). La animación no aplica aquí. Con
+			// raíz nil la pila queda vacía (Diag visible). Como en
+			// B23, el VC/raíz hace las veces de raíz de su vista en
+			// VistaUI. Reiniciar sobre un receptor ya inicializado
+			// sustituye la pila por [raíz] (declarado; en UIKit init
+			// sólo va sobre un alloc fresco).
+			raiz := m.Registros.R[2]
+			if m.HLE.NavPilas == nil {
+				m.HLE.NavPilas = make(map[uint32][]uint32)
+			}
+			if raiz == 0 {
+				m.HLE.NavPilas[receptor] = nil
+				m.Diag.Evento("hle", fmt.Sprintf("UINavigationController 0x%X initWithRootViewController:nil: pila vacía", receptor))
+			} else {
+				m.HLE.obtenerVista(raiz, m.HLE.Instancias[raiz])
+				m.HLE.NavPilas[receptor] = []uint32{raiz}
+				m.Diag.Evento("hle", fmt.Sprintf("UINavigationController 0x%X initWithRootViewController: 0x%X (raíz)", receptor, raiz))
+			}
+			m.Registros.R[0] = receptor
+		case "pushViewController:animated:":
+			// Push (B24): vc=r2, animated=r3 IGNORADO declarado
+			// (cambio instantáneo, sin temporizador). Sin pila previa
+			// el primer push hace de raíz. Push de nil (Diag) o de un
+			// VC ya presente en la pila en cualquier posición
+			// (Diag) se ignora SIN duplicar entrada: declarado,
+			// espejo del presentado duplicado de B23.
+			vc := m.Registros.R[2]
+			if vc == 0 {
+				m.Diag.Evento("hle", fmt.Sprintf("UINavigationController 0x%X pushViewController:nil ignorado", receptor))
+				m.Registros.R[0] = receptor
+				break
+			}
+			if m.HLE.NavPilas == nil {
+				m.HLE.NavPilas = make(map[uint32][]uint32)
+			}
+			duplicado := false
+			for _, enPila := range m.HLE.NavPilas[receptor] {
+				if enPila == vc {
+					duplicado = true
+				}
+			}
+			if duplicado {
+				m.Diag.Evento("hle", fmt.Sprintf("UINavigationController 0x%X push del VC 0x%X ya en la pila: ignorado (sin duplicar)", receptor, vc))
+			} else {
+				m.HLE.obtenerVista(vc, m.HLE.Instancias[vc])
+				m.HLE.NavPilas[receptor] = append(m.HLE.NavPilas[receptor], vc)
+				m.Diag.Evento("hle", fmt.Sprintf("UINavigationController 0x%X pushViewController: 0x%X (pila=%d, animated ignorado)", receptor, vc, len(m.HLE.NavPilas[receptor])))
+			}
+			m.Registros.R[0] = receptor
+		case "popViewControllerAnimated":
+			// Pop (B24): animated=r2 IGNORADO declarado. Devuelve el
+			// VC quitado en r0. La RAÍZ no sale con pop (como UIKit):
+			// con un solo VC (o pila vacía) no cambia nada, devuelve
+			// nil y deja Diag visible.
+			pila := m.HLE.NavPilas[receptor]
+			if len(pila) <= 1 {
+				m.Diag.Evento("hle", fmt.Sprintf("UINavigationController 0x%X popViewControllerAnimated con pila=%d: sin cambio (la raíz no sale), devuelve nil", receptor, len(pila)))
+				m.Registros.R[0] = 0
+			} else {
+				sacado := pila[len(pila)-1]
+				m.HLE.NavPilas[receptor] = pila[:len(pila)-1]
+				m.Diag.Evento("hle", fmt.Sprintf("UINavigationController 0x%X popViewControllerAnimated: sale 0x%X (pila=%d, animated ignorado)", receptor, sacado, len(m.HLE.NavPilas[receptor])))
+				m.Registros.R[0] = sacado
+			}
+		case "topViewController":
+			m.Registros.R[0] = m.HLE.topDeNav(receptor)
 		case "setLeftBarButtonItem:", "setRightBarButtonItem:":
 			// Laterales (B19): botones UIButton del sistema existente.
 			// Al asignarlos ocupan su hueco (anchoSlotNav) en el rect de
@@ -3067,6 +3135,39 @@ func (m *Maquina) capaModalDe(objeto uint32) int {
 	return -1
 }
 
+// capaNavEnPila (B24) devuelve el índice en una pila de navegación de
+// la entrada MÁS INTERNA que contiene al objeto (él o un ancestro
+// suyo), o -1 si no cuelga de ninguna entrada de esa pila.
+func (m *Maquina) capaNavEnPila(objeto uint32, pila []uint32) int {
+	visitados := map[uint32]bool{}
+	actual := objeto
+	for actual != 0 && !visitados[actual] {
+		visitados[actual] = true
+		for i, vc := range pila {
+			if vc == actual {
+				return i
+			}
+		}
+		vista, ok := m.HLE.Vistas[actual]
+		if !ok {
+			return -1
+		}
+		actual = vista.Padre
+	}
+	return -1
+}
+
+// navIDsOrdenados (B24) lista los UINavigationController con pila en
+// orden de id: el hit-test no debe depender del orden del mapa.
+func (m *Maquina) navIDsOrdenados() []uint32 {
+	ids := make([]uint32, 0, len(m.HLE.NavPilas))
+	for navObj := range m.HLE.NavPilas {
+		ids = append(ids, navObj)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	return ids
+}
+
 // puntoEnRectModal (B23) dice si (x,y) cae en el rect efectivo de la
 // vista raíz de una modal (descontados los scroll ancestros, criterio
 // [x,x+w) del pintor). Sin VistaUI modelada de la raíz: false.
@@ -3097,8 +3198,8 @@ func (m *Maquina) puntoEnRectModal(raiz uint32, x, y float32) bool {
 // cerrarlos por ese hueco rompería apps correctas, mientras que un
 // ancestro oculto SÍ es un hecho de la app. Cubierto por
 // TestHitTestFronteraB4 y, de extremo a extremo, por TestHitTestJerarquiaB2.
-// Excepción B23-condiciones: el botón legacy sin VistaUI ya no escapa al
-// bloqueo modal cuando una modal cubre el punto (hecho conocido).
+// Excepción B23-condiciones/B24: el botón legacy sin VistaUI ya no escapa
+// al bloqueo modal/nav cuando la vista vigente cubre el punto.
 func (m *Maquina) botonAlcanzable(objeto uint32, x, y float32) bool {
 	vista, ok := m.HLE.Vistas[objeto]
 	if !ok {
@@ -3112,6 +3213,12 @@ func (m *Maquina) botonAlcanzable(objeto uint32, x, y float32) bool {
 		// Fuera de toda modal se conserva el fail-open de B4.
 		for _, mp := range m.HLE.ModalPila {
 			if m.puntoEnRectModal(mp.Presentado, x, y) {
+				return false
+			}
+		}
+		// Nav (B24): igual, si el top de alguna pila cubre el punto.
+		for _, navObj := range m.navIDsOrdenados() {
+			if top := m.HLE.topDeNav(navObj); top != 0 && m.puntoEnRectModal(top, x, y) {
 				return false
 			}
 		}
@@ -3156,6 +3263,38 @@ func (m *Maquina) botonAlcanzable(objeto uint32, x, y float32) bool {
 		}
 		for j := capa + 1; j < len(m.HLE.ModalPila); j++ {
 			if m.puntoEnRectModal(m.HLE.ModalPila[j].Presentado, x, y) {
+				return false
+			}
+		}
+	}
+	// Nav (B24): espejo del pintado — sólo el top de cada pila es
+	// alcanzable; lo demás de la pila queda tapado SIEMPRE (no se
+	// pinta ni fuera del rect del top, declarado). Un control fuera
+	// de toda pila queda bloqueado si algún top cubre el punto
+	// (incluye botones de VCs aún no apilados: su vista raíz no es el
+	// top y el punto cae bajo el top vigente). El top sólo recibe
+	// con el punto dentro de su rect efectivo.
+	enAlgunaPila := false
+	for _, navObj := range m.navIDsOrdenados() {
+		pila := m.HLE.NavPilas[navObj]
+		if len(pila) == 0 {
+			continue
+		}
+		capa := m.capaNavEnPila(objeto, pila)
+		if capa < 0 {
+			continue
+		}
+		enAlgunaPila = true
+		if capa != len(pila)-1 {
+			return false
+		}
+		if !m.puntoEnRectModal(pila[capa], x, y) {
+			return false
+		}
+	}
+	if !enAlgunaPila {
+		for _, navObj := range m.navIDsOrdenados() {
+			if top := m.HLE.topDeNav(navObj); top != 0 && m.puntoEnRectModal(top, x, y) {
 				return false
 			}
 		}

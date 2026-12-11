@@ -540,6 +540,116 @@ func main() {
 		}
 	}
 
+	// Ruta WASM emitido (A23): se intenta emitir el módulo de los bloques
+	// EJECUTADOS en la ventana comparable (los que contienen los PCs de
+	// traza[:ejecutadosAntesFrontera]) y se cronometra la emisión aparte
+	// (mediana de N intentos, sin mezclarla con ejecución). Si el emisor
+	// rechaza el conjunto (subconjunto/cierre de sucesores), no hay módulo:
+	// instanciación en Node y ejecución quedan no-aplica declaradas y la
+	// equivalencia WASM, no verificable —nunca se inventa un módulo
+	// recortado para sustituir a la ruta—. Los motivos de incompatibilidad
+	// se diagnostican espejo de validarEmision (emisor.go) solo para
+	// imprimirlos; la emisión en sí la decide EmitirWASM.
+	clavesOrdenadas := make([]recompilador.ClaveBloque, 0, len(bloques))
+	for clave := range bloques {
+		clavesOrdenadas = append(clavesOrdenadas, clave)
+	}
+	sort.Slice(clavesOrdenadas, func(i, j int) bool {
+		if clavesOrdenadas[i].Dir != clavesOrdenadas[j].Dir {
+			return clavesOrdenadas[i].Dir < clavesOrdenadas[j].Dir
+		}
+		return !clavesOrdenadas[i].Thumb && clavesOrdenadas[j].Thumb
+	})
+	bloquePorPC := map[recompilador.ClaveBloque]*recompilador.Bloque{}
+	for _, clave := range clavesOrdenadas {
+		blk := bloques[clave]
+		for _, ins := range blk.Instrs {
+			c := recompilador.ClaveBloque{Dir: ins.PC &^ 1, Thumb: ins.Thumb}
+			if _, existe := bloquePorPC[c]; !existe {
+				bloquePorPC[c] = blk
+			}
+		}
+	}
+	rutaSet := map[recompilador.ClaveBloque]*recompilador.Bloque{}
+	for i := 0; i < ejecutadosAntesFrontera && i < len(traza); i++ {
+		if blk := bloquePorPC[traza[i]]; blk != nil {
+			rutaSet[blk.Clave] = blk
+		}
+	}
+	rutaClaves := make([]recompilador.ClaveBloque, 0, len(rutaSet))
+	for clave := range rutaSet {
+		rutaClaves = append(rutaClaves, clave)
+	}
+	sort.Slice(rutaClaves, func(i, j int) bool {
+		if rutaClaves[i].Dir != rutaClaves[j].Dir {
+			return rutaClaves[i].Dir < rutaClaves[j].Dir
+		}
+		return !rutaClaves[i].Thumb && rutaClaves[j].Thumb
+	})
+	partesRuta := make([]string, 0, len(rutaClaves))
+	for _, clave := range rutaClaves {
+		partesRuta = append(partesRuta, fmt.Sprintf("%s", clave))
+	}
+	incompatibles := []string{}
+	for _, clave := range rutaClaves {
+		blk := rutaSet[clave]
+		motivos := []string{}
+		for _, ins := range blk.Instrs {
+			if (ins.Op == recompilador.IROpLDR || ins.Op == recompilador.IROpSTR) && ins.Rd >= 15 {
+				motivos = append(motivos, fmt.Sprintf("cargaPC@0x%X", ins.PC))
+			}
+		}
+		switch blk.Termino {
+		case recompilador.TerminoSVC:
+			motivos = append(motivos, "termino-svc")
+		case recompilador.TerminoIndirecto:
+			ult := blk.Instrs[len(blk.Instrs)-1]
+			if ult.Op != recompilador.IROpBXLR && !(ult.Op == recompilador.IROpLdm && ult.RLista&(1<<15) != 0) {
+				motivos = append(motivos, "termino-indirecto-no-emitible")
+			}
+		}
+		for _, suc := range blk.Sucesores {
+			if _, ok := rutaSet[suc]; !ok {
+				motivos = append(motivos, fmt.Sprintf("sucesorFueraRuta=%s", suc))
+			}
+		}
+		if len(motivos) > 0 {
+			incompatibles = append(incompatibles, fmt.Sprintf("%s(%s)", clave, strings.Join(motivos, ",")))
+		}
+	}
+	incompatDetalle := "ninguno"
+	if len(incompatibles) > 0 {
+		incompatDetalle = strings.Join(incompatibles, ";")
+	}
+	const intentosEmisionA23 = 201
+	duracionesEmision := make([]time.Duration, 0, intentosEmisionA23)
+	exitosEmision := 0
+	tamModulo := 0
+	var errEmision error
+	for n := 0; n < intentosEmisionA23; n++ {
+		inicioEmision := time.Now()
+		modulo, err := recompilador.EmitirWASM(rutaSet, entrada)
+		duracionesEmision = append(duracionesEmision, time.Since(inicioEmision))
+		if err == nil {
+			exitosEmision++
+			tamModulo = len(modulo)
+		} else if errEmision == nil {
+			errEmision = err
+		}
+	}
+	sort.Slice(duracionesEmision, func(i, j int) bool { return duracionesEmision[i] < duracionesEmision[j] })
+	medianaEmision := duracionesEmision[len(duracionesEmision)/2]
+	errEmisionStr := "ninguno"
+	instanciacionStr := "no-medida(solo-emision-en-A23)"
+	ejecucionWasmStr := "no-medida(solo-emision-en-A23)"
+	equivalenciaWasmStr := "no-verificada(sin-medicion-Node-en-A23)"
+	if errEmision != nil {
+		errEmisionStr = errEmision.Error()
+		instanciacionStr = "no-aplica(sin-modulo)"
+		ejecucionWasmStr = "no-aplica(sin-modulo)"
+		equivalenciaWasmStr = "no-verificable(sin-modulo)"
+	}
+
 	total := len(traza)
 	pctCubierto := 0.0
 	rachaMedia := 0.0
@@ -605,7 +715,7 @@ func main() {
 		detalleDestinos = strings.Join(partes, ",")
 	}
 	if errConexion != nil {
-		fmt.Printf("RUTA_IR_CONEXION via=EjecutarParaEjecucion-Go RECHAZADA error=%q pasosIR=%d tiempoGuardia=%s\n", errConexion.Error(), pasosTotalIR, tiempoGuardia)
+		fmt.Printf("RUTA_IR_CONEXION via=EjecutarParaEjecucion-Go RECHAZADA error=%q pasosIR=%d tiempoGuardia=%s tiempoCalientePuro=%s\n", errConexion.Error(), pasosTotalIR, tiempoGuardia, tiempoHot)
 	} else {
 		fmt.Printf("RUTA_IR_CONEXION via=EjecutarParaEjecucion-Go(puro tras guarda) pasosIR=%d bloquesIR=%d tiempoGuardia=%s tiempoCalientePuro=%s pasosPorSegundo=%.0f motivo=%s pc=0x%X thumb=%v\n",
 			pasosTotalIR, bloquesTotalIR, tiempoGuardia, tiempoHot, pasosIR/tiempoHot.Seconds(), fr.Motivo, fr.PC, fr.Thumb)
@@ -620,5 +730,14 @@ func main() {
 		ejecutadosAntesFrontera, total-ejecutadosAntesFrontera)
 	fmt.Printf("EQUIVALENCIA_EN_FRONTERA ventanaHastaPasos=%d registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v\n",
 		ejecutadosAntesFrontera, eqRegs, eqCPSR, eqPC, eqThumb, eqMem)
+	// Tabla A23 en la ventana comparable (sin extrapolar a los 10M ni
+	// afirmar ventaja): IR-Go con guarda y frío aparte frente a WASM
+	// emitido (emisión mediana; instanciación/ejecución Node solo si hay
+	// módulo, con cronómetro propio y nunca mezclados).
+	fmt.Printf("A23_IR_GO ventanaPasos=%d bloquesIR=%d tiempoCalientePuro=%s tiempoGuardia=%s tiempoFrioDescubrimiento=%s tiempoDescDinamico=%s equivalenciaConInterprete=%v\n",
+		ejecutadosAntesFrontera, bloquesTotalIR, tiempoHot, tiempoGuardia, tiempoDesc, tiempoDescDinamico, eqRegs && eqCPSR && eqPC && eqThumb && eqMem)
+	fmt.Printf("A23_WASM_EMITIDO bloquesRuta=%d clavesRuta=[%s] intentosEmision=%d exitosEmision=%d tamModulo=%d tiempoEmisionMediana=%s errorEmision=%q incompatiblesRuta=%s destinoAnadido=%s instanciacionNode=%s ejecucionNode=%s equivalenciaWASM=%s\n",
+		len(rutaClaves), strings.Join(partesRuta, ","), intentosEmisionA23, exitosEmision, tamModulo, medianaEmision, errEmisionStr, incompatDetalle, detalleBloques, instanciacionStr, ejecucionWasmStr, equivalenciaWasmStr)
+	fmt.Println("A23_DECLARACION ventanaComparable=27pasos declarada; prohibidoExtrapolarA10M; sinVentajaAfirmada; siSinModulo_instanciacionNoDomina_noExiste")
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

@@ -3185,6 +3185,67 @@
     ok  	nucleo/loader	0.003s
     ```
 
+- Entrega B44 (2026-12-11, misma rama, sin push; commits `92d0954`
+  escena 7 generador+JSON, `f92a4c8` test —este handoff va en el
+  siguiente). Séptima escena web ejecutable
+  `web/demos/uikit7.json` (bundle `demo.nucleo.uikit7`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit7.json`, 1447 B, sha256 nuevo
+  `53488655…dbb6d7`), generada por `cmd/genbin/uikit7.go`
+  reutilizando el mini-ensamblador y los campos `clases`/`metodos`
+  (escenas 1–6 byte a byte intactas: mismos sha256 tras regenerar).
+  Mapa: el ARM de la demo crea por `_objc_msgSend` (svc #7) la
+  ventana clave visible y una `UIView` objetivo (20,20,280,280),
+  crea un `UIPanGestureRecognizer` con `initWithTarget:action:`
+  (target = la propia ventana creada por la demo; acción
+  `alMover:`) y lo adjunta con `addGestureRecognizer:` — selectores
+  y semántica exactos de B42, sin eslabón simulado: todo el camino
+  creación→init→adjunción lo ejecuta el código de la demo. El IMP
+  de `alMover:` (clase `UIWindow`, campo `metodos`) es ARM real:
+  mueve el recognizer de r2 a r0, llama a `translationInView:` vía
+  svc #7 DURANTE el callback y deja marca «PAN» vía `_NSLog`
+  (svc #6, como B43). Layout fijo del IMP (mov r0,r2 +
+  movw/movt r1 + svc #7 = 4 instrucciones): al retornar el getter
+  el PC es IMP+0x10, con r0/r1 = dx/dy — el test avanza instrucción
+  a instrucción hasta ese PC y lee los registros EN ese instante,
+  dentro del IMP (mismo método que la condición 2 de B42; no se
+  usa captura por STR a memoria). Lo declarado: la translation que
+  lee el IMP es el snapshot fijado por el dispatch antes del salto
+  (semántica B42); la vista pasada a `translationInView:` se ignora
+  (declarado en dyld.go). Test por la vía real (`TestDemoUIKit7B44`:
+  loader JSON → `Ejecutar`, sin montar HLE a mano ni fijar
+  `UIActiva` — la promoción V5 actúa en el primer toque):
+  began→moved→moved→ended despacha began/changed/changed/ended
+  con translations (0,0), (30,20), (20,40), (−10,−40) leídas desde
+  el callback, estados 1/2/2/0 vía getter `state` y una marca
+  «PAN» por fase; ended suelto sin began en carga fresca no
+  despacha ni deja marca (control negativo). Determinismo: dos
+  regeneraciones seguidas dejan el árbol limpio y el mismo sha256.
+  Servida en el 8773 (sigue vivo): `curl …/demos/uikit7.json` →
+  `200 1447`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit7B44 -v ./maquina/
+    === RUN   TestDemoUIKit7B44
+        uikit7_demo_b44_test.go:98: uikit7-demo: ventana=0x4000 vista=0x4004 recognizer=0x4008 IMP=0x8138
+        uikit7_demo_b44_test.go:148: uikit7-pan: began en (120,140) leído en callback (0,0) estado=1
+        uikit7_demo_b44_test.go:153: uikit7-pan: moved en (150,160) leído en callback (30,20) estado=2
+        uikit7_demo_b44_test.go:154: uikit7-pan: moved en (140,180) leído en callback (20,40) estado=2
+        uikit7_demo_b44_test.go:155: uikit7-pan: ended en (110,100) leído en callback (-10,-40) estado=0
+        uikit7_demo_b44_test.go:179: uikit7-pan-negativo: ended suelto sin began no despacha
+    --- PASS: TestDemoUIKit7B44 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.003s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit7.json
+    200 1447
+    $ sha256sum web/demos/uikit7.json
+    53488655d2908999fddeb205c4746c3f1fa65a872f76ee91a5149d6d9bdbb6d7  web/demos/uikit7.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.237s
+    ok  	nucleo/loader	0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -705,6 +705,39 @@ body[data-layout="debug"] .device-column { display: none; }
   line-height: 1.5;
   color: var(--text-mute);
 }
+.desarrollo-titulo {
+  margin: 16px 0 8px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .14em;
+  color: var(--text-mute);
+}
+.desarrollo-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.desarrollo-tabla th,
+.desarrollo-tabla td {
+  border: 1px solid var(--line-soft);
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.desarrollo-tabla th {
+  color: var(--text-mute);
+  font-size: 8.5px;
+  letter-spacing: .1em;
+  background: var(--sunken);
+}
+#des-version, #des-ejecucion, #des-backend, #des-app, #des-velocidad {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
 
 /* Frameworks */
 .fw-list { list-style: none; margin: 0; padding: 0; }

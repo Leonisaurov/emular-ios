@@ -103,6 +103,113 @@
   }
   generarLauncher();
 
+  /* ---------- Centro de desarrollo (pestaña DESARROLLO) ----------
+     Solo se pinta lo que NucleoMotor expone de verdad:
+     - estado(): pasos, pixeles, trama_hash_hex, modo.
+     - version(): cadena declarativa del motor (declara el
+       intérprete; cmd/engine/main.go:47-49).
+     Lo que estado() no trae (nombre/bundle de la app, backend
+     gráfico por nombre, tamaño de memoria, FPS, recompilador
+     activo) se muestra como «no expuesto todavía»: ningún
+     número inventado. La velocidad se mide en página como
+     Δpasos entre dos lecturas de estado() separadas ≥0,9 s
+     (muestreo cada 1000 ms), mostrada con su ventana. */
+  var velBase = null;
+  var medicionDesarrolloIniciada = false;
+
+  function textoONoExpuesto(valor) {
+    return (valor === undefined || valor === null || valor === "") ? "no expuesto todavía" : String(valor);
+  }
+
+  function pintarDesarrollo(snap) {
+    if (!snap) return;
+    var appEl = el("selected-app"), bundleEl = el("selected-bundle");
+    var nombre = appEl ? appEl.textContent : "";
+    var bundle = bundleEl ? bundleEl.textContent : "";
+    setText("des-app", nombre && nombre !== "—"
+      ? nombre + (bundle ? " · " + bundle : "")
+      : "— (ninguna abierta por el launcher todavía)");
+    var versionMotor = "no expuesto todavía";
+    try { if (motor && typeof motor.version === "function") versionMotor = motor.version(); } catch (e) { versionMotor = "no expuesto todavía"; }
+    setText("des-version", versionMotor);
+    setText("des-backend", textoONoExpuesto(snap.backend_grafico || snap.grafico || snap.backend));
+    if (typeof versionMotor === "string" && versionMotor.indexOf("intérprete") !== -1) {
+      setText("des-ejecucion", "intérprete (según motor.version()); recompilador activo: no expuesto");
+    } else {
+      setText("des-ejecucion", "no expuesto todavía");
+    }
+    setText("des-modo", textoONoExpuesto(snap.modo));
+    setText("des-pasos", textoONoExpuesto(snap.pasos));
+    setText("des-pixeles", typeof snap.pixeles === "number" ? snap.pixeles + " px" : textoONoExpuesto(snap.pixeles));
+    setText("des-trama", textoONoExpuesto(snap.trama_hash_hex || snap.trama_hash));
+    setText("des-memoria", textoONoExpuesto(snap.memoria_total || snap.memoria));
+    if (typeof snap.pasos === "number") {
+      var ahoraMs = ahora();
+      if (velBase && ahoraMs - velBase.t >= 900) {
+        var dt = (ahoraMs - velBase.t) / 1000;
+        var tasa = (snap.pasos - velBase.pasos) / dt;
+        setText("des-velocidad", Math.round(tasa) + " pasos/s (ventana " + dt.toFixed(1) + " s)");
+        velBase = { pasos: snap.pasos, t: ahoraMs };
+      } else if (!velBase) {
+        velBase = { pasos: snap.pasos, t: ahoraMs };
+      }
+    }
+  }
+
+  function iniciarMedicionDesarrollo() {
+    if (medicionDesarrolloIniciada) return;
+    medicionDesarrolloIniciada = true;
+    window.setInterval(function () {
+      if (!motor || typeof motor.estado !== "function") return;
+      try {
+        var texto = motor.estado();
+        if (typeof texto === "string" && texto.indexOf("error:") !== 0) pintarDesarrollo(JSON.parse(texto));
+      } catch (e) { /* sin respuesta del motor, el centro no pinta nada */ }
+    }, 1000);
+  }
+
+  function construirTablasDesarrollo() {
+    var catalogo = window.NucleoDemos;
+    var tabla = el("desarrollo-compat");
+    if (tabla && catalogo) {
+      var cuerpo = tabla.tBodies[0] || tabla.createTBody();
+      while (cuerpo.firstChild) cuerpo.removeChild(cuerpo.firstChild);
+      function fila(app, estadoTxt, arq) {
+        var tr = document.createElement("tr");
+        [app, estadoTxt, arq].forEach(function (valor) {
+          var td = document.createElement("td");
+          td.textContent = valor;
+          tr.appendChild(td);
+        });
+        cuerpo.appendChild(tr);
+      }
+      var nDemos = catalogo.lista.filter(function (e) { return e.tipo === "demo"; }).length;
+      fila("Demos propias (" + nDemos + " entradas del manifiesto)", "Funcional bajo escenarios probados", "ARMv7/Thumb (+ demos AArch64)");
+      catalogo.lista.filter(function (e) { return e.tipo === "ipa-ref"; }).forEach(function (e) {
+        fila(e.nombre, e.estado + ": " + e.estadoDetalle, e.arquitectura);
+      });
+      fila("manic2free-204.ipa (local, fuera de git)", "Inventariado; sin ejecución intentada", "thin armv6");
+    }
+    var listaMejoras = el("desarrollo-mejoras");
+    if (listaMejoras && catalogo) {
+      while (listaMejoras.firstChild) listaMejoras.removeChild(listaMejoras.firstChild);
+      catalogo.lista.filter(function (e) { return e.mejora; }).forEach(function (e) {
+        var li = document.createElement("li");
+        li.className = "fw";
+        var nombre = document.createElement("span");
+        nombre.className = "fw__name";
+        nombre.textContent = e.nombre;
+        var desc = document.createElement("span");
+        desc.className = "fw__state";
+        desc.textContent = e.descripcion || "";
+        li.appendChild(nombre);
+        li.appendChild(desc);
+        listaMejoras.appendChild(li);
+      });
+    }
+  }
+  construirTablasDesarrollo();
+
   function limpiarLog() {
     if (logLimpio) return;
     var log = el(ID_BOOT_LOG);
@@ -509,6 +616,7 @@
     pintarMarcos(estado);
     pintarTrama(estado);
     pintarMalla(estado);
+    pintarDesarrollo(estado);
     setText(ID_ENGINE_STATE, "js/wasm · " + estado.modo + " · " + estado.estado);
     var led = el(ID_ENGINE_LED);
     if (led) {
@@ -970,6 +1078,7 @@
       motor = globalThis.NucleoMotor;
       logLine("WASM", "motor real disponible");
       instalarHilosReales();
+      iniciarMedicionDesarrollo();
       initControles();
       // El teléfono arranca en su rejilla de iconos; el icono "Marble 3D"
       // es el que lanza el IPA de referencia.

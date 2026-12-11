@@ -191,6 +191,7 @@
           <button class="tab" type="button" role="tab" id="tab-boot" aria-controls="panel-boot" aria-selected="false" tabindex="-1">ARRANQUE</button>
           <button class="tab" type="button" role="tab" id="tab-malla" aria-controls="panel-malla" aria-selected="false" tabindex="-1">MALLA REAL</button>
           <button class="tab" type="button" role="tab" id="tab-metricas" aria-controls="panel-metricas" aria-selected="false" tabindex="-1">MÉTRICAS</button>
+          <button class="tab" type="button" role="tab" id="tab-desarrollo" aria-controls="panel-desarrollo" aria-selected="false" tabindex="-1">DESARROLLO</button>
         </div>
 
         <div class="instrument__body">
@@ -333,6 +334,33 @@
               <div><dt>MOTOR</dt><dd>ARMv7 · intérprete mono-hilo</dd></div>
             </dl>
             <p class="counter-note">Render, pasos y trama se leen del motor js/wasm; optimización y overhead son medición interleavada en el arnés nativo.</p>
+          </div>
+
+          <!-- DESARROLLO -->
+          <div class="panel" id="panel-desarrollo" role="tabpanel" aria-labelledby="tab-desarrollo" tabindex="0" hidden>
+            <div class="panel__hint">CENTRO DE DESARROLLO · estado real del motor js/wasm (NucleoMotor.estado()/version())</div>
+            <dl class="counter-grid" id="desarrollo-resumen">
+              <div><dt>APP ACTUAL</dt><dd id="des-app">—</dd></div>
+              <div><dt>VERSION (motor.version())</dt><dd id="des-version">esperando motor</dd></div>
+              <div><dt>BACKEND GRÁFICO</dt><dd id="des-backend">no expuesto todavía</dd></div>
+              <div><dt>EJECUCIÓN</dt><dd id="des-ejecucion">no expuesto todavía</dd></div>
+              <div><dt>MODO (estado())</dt><dd id="des-modo">—</dd></div>
+              <div><dt>PASOS (estado())</dt><dd id="des-pasos">—</dd></div>
+              <div><dt>VELOCIDAD MEDIDA</dt><dd id="des-velocidad">sin medir todavía</dd></div>
+              <div><dt>PÍXELES (estado())</dt><dd id="des-pixeles">—</dd></div>
+              <div><dt>TRAMA (estado())</dt><dd id="des-trama">—</dd></div>
+              <div><dt>MEMORIA</dt><dd id="des-memoria">no expuesto todavía</dd></div>
+            </dl>
+            <p class="counter-note">APP ACTUAL: se lee de #selected-app/#selected-bundle (la última app que el launcher abrió); estado() no expone nombre ni bundle. VELOCIDAD: diferencia de pasos entre dos lecturas de estado() separadas al menos 0,9 s (muestreo cada 1000 ms), mostrada en pasos/s con su ventana; sin señal real de frames no se muestra FPS. BACKEND GRÁFICO y MEMORIA: estado() no los expone por nombre/tamaño, así que se dicen «no expuesto todavía» en vez de inventar un valor. EJECUCIÓN: intérprete solo si motor.version() lo declara; el recompilador activo no se expone.</p>
+            <div class="desarrollo-titulo">COMPATIBILIDAD</div>
+            <table class="desarrollo-tabla" id="desarrollo-compat">
+              <thead><tr><th scope="col">Aplicación</th><th scope="col">Estado</th><th scope="col">Arquitectura</th></tr></thead>
+              <tbody></tbody>
+            </table>
+            <p class="counter-note">Fuente: docs/COMPATIBILIDAD.md (matriz por aplicación, 2026-12-10). El detalle por entrada está en el manifiesto web/demos.js (estadoDetalle).</p>
+            <div class="desarrollo-titulo">ÚLTIMAS MEJORAS</div>
+            <ul class="fw-list" id="desarrollo-mejoras"></ul>
+            <p class="counter-note">Desde el manifiesto (entradas con mejora: true). Sin fechas: el manifiesto no declara fechas y no se inventan.</p>
           </div>
 
         </div>

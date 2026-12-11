@@ -1281,3 +1281,38 @@
     ok  	nucleo/maquina	0.135s
     ok  	nucleo/loader	0.003s
     ```
+
+- Entrega B19 (2026-12-11, misma rama, sin push; commits `10583e0`
+  modelo+pintado, `5af7e93` tests —este handoff va en el siguiente):
+
+  - Modelo (`maquina/dyld.go`, `frameworks.go`, contrato en
+    `vistas.go`): `UINavigationBar.navigationItem` perezoso único por
+    barra (`setNavigationItem:` también), `UINavigationItem` con
+    `setTitle:`/`title`, y laterales `setLeftBarButtonItem:`/
+    `setRightBarButtonItem:` (+getters) como **botones UIButton del
+    sistema existente** (sin sistema paralelo): al asignarlos ocupan
+    su hueco de `anchoSlotNav`=60 pt en el rect de la barra, cuelgan
+    de ella en la jerarquía (oculto/scroll heredados) y despachan su
+    target/action por el hit-test de botones de B2/B15. Limitación
+    declarada: el hueco se fija al asignar; mover la barra después
+    no reubica los huecos.
+  - Pintado (`maquina/vistas2d.go`): fondo de barra derivado B5
+    (no-UIKit, declarado), título del item centrado con la fuente
+    5x7, laterales con su título si lo tienen (sin título, sólo su
+    fondo —nada falseado—). Barra sin item: fondo sin texto.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestNavBar' -v ./maquina/
+    === RUN   TestNavBarDispatchB19
+        nav_b19_test.go:114: nav: titulo-A(121,15)=#FFFFFFFF izq-I(15,15)=#FFFFFFFF
+        nav_b19_test.go:125: nav: der-D(273,15)=#FFFFFFFF
+    --- PASS: TestNavBarDispatchB19 (0.00s)
+    === RUN   TestNavBarSinItemB19
+    --- PASS: TestNavBarSinItemB19 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.007s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.141s
+    ok  	nucleo/loader	0.003s
+    ```

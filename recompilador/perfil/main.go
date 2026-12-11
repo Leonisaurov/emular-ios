@@ -393,22 +393,113 @@ func main() {
 		}
 	}
 
-	// Ruta de conexión IR (A21, vía EjecutarParaEjecucion-Go, NO el emisor
-	// WASM): mismo estado inicial y mismo presupuesto de pasos que la
-	// traza; se detiene en la primera frontera (o al agotar). La ventana
-	// comparable declarada termina en esa frontera; no se extrapola.
-	// El escaneo de guarda BLX+SVC se cronometra APARTE (condición del
-	// crítico A21): tiempoGuardia no entra en el caliente puro.
+	// Snapshot de contadores de cobertura ANTES de la extensión dinámica:
+	// el predicado y las cifras publicadas no cambian por los bloques que
+	// la ventana dinámica añada después (A22).
+	bloquesPre := len(bloques)
+	porOpPre := map[cpu.Operacion]int{}
+	// Diagnóstico de guarda sobre el mapa previo (A22): qué contraparte ya
+	// había antes de la extensión, y op IR por PC para contar BLX-reg
+	// ejecutados en el prefijo comparable.
+	hayBlxPre, haySVCPre := false, false
+	opPorPC := map[recompilador.ClaveBloque]recompilador.OpIR{}
+	for _, blk := range bloques {
+		for _, ins := range blk.Instrs {
+			if ins.Op == recompilador.IROpNoSoportada {
+				porOpPre[ins.OpCPU]++
+			}
+			switch ins.Op {
+			case recompilador.IROpBlxReg:
+				hayBlxPre = true
+			case recompilador.IROpSVC:
+				haySVCPre = true
+			}
+			opPorPC[recompilador.ClaveBloque{Dir: ins.PC &^ 1, Thumb: ins.Thumb}] = ins.Op
+		}
+	}
+
+	// Ruta de conexión IR (A21/A22, vía EjecutarParaEjecucion-Go, NO el
+	// emisor WASM): mismo estado inicial y mismo presupuesto de pasos que
+	// la traza. Al parar en frontera sin-bloque cuyo destino SÍ fue
+	// observado en la traza, se descubre desde ahí, se añade al conjunto y
+	// se re-chequea la guarda; solo si la ventana extendida pasa se
+	// continúa. Si la guarda extendida rechaza, esa rechazo es la NUEVA
+	// frontera declarada (el destino añadido no se ejecuta). La ventana
+	// comparable termina ahí, sin extrapolar. El escaneo de guarda
+	// BLX+SVC se cronometra APARTE (condición del crítico A21) y se
+	// re-chequea tras cada extensión, acumulando en tiempoGuardia.
+	conteoTraza := map[recompilador.ClaveBloque]int{}
+	for _, c := range traza {
+		conteoTraza[c]++
+	}
 	regsHot := regsIniciales
 	inicioGuardia := time.Now()
 	errConexion := recompilador.ComprobarVentanaBlxSVC(bloques)
 	tiempoGuardia := time.Since(inicioGuardia)
 	var fr recompilador.Frontera
 	tiempoHot := time.Duration(0)
-	if errConexion == nil {
+	tiempoDescDinamico := time.Duration(0)
+	pasosTotalIR := 0
+	bloquesTotalIR := 0
+	bloquesDescDinamico := 0
+	detalleBloquesDinamicos := []string{}
+	destinosAnadidos := []recompilador.ClaveBloque{}
+	anadidos := map[recompilador.ClaveBloque]bool{}
+	claveActual := entrada
+	for errConexion == nil {
+		presupuesto := len(traza) - pasosTotalIR
+		if presupuesto <= 0 {
+			break
+		}
 		inicioHot := time.Now()
-		fr = recompilador.EjecutarIR(&regsHot, memHot, bloques, entrada, len(traza))
-		tiempoHot = time.Since(inicioHot)
+		fr = recompilador.EjecutarIR(&regsHot, memHot, bloques, claveActual, presupuesto)
+		tiempoHot += time.Since(inicioHot)
+		pasosTotalIR += fr.Instrucciones
+		bloquesTotalIR += fr.Bloques
+		if fr.Motivo != recompilador.FronteraSinBloque {
+			break
+		}
+		destino := recompilador.ClaveBloque{Dir: fr.PC &^ 1, Thumb: fr.Thumb}
+		if conteoTraza[destino] == 0 || anadidos[destino] {
+			break
+		}
+		inicioDesc := time.Now()
+		// Se descubre sobre la memoria completa (memHot, ya mutada por la
+		// ejecución IR hasta aquí): los stubs dinámicos viven fuera de los
+		// segmentos del Mach-O y no están en memSnap.
+		nuevos, errDesc := recompilador.DescubrirBloquesConLimites(
+			memHot, destino, 4096, recompilador.MaxInstrsPorBloqueDefecto)
+		tiempoDescDinamico += time.Since(inicioDesc)
+		if errDesc != nil {
+			break
+		}
+		bloquesDescDinamico += len(nuevos)
+		if blkDest := nuevos[destino]; blkDest != nil {
+			detalleBloquesDinamicos = append(detalleBloquesDinamicos,
+				fmt.Sprintf("%s(term=%s,svc=%d,instrs=%d)", destino, blkDest.Termino, blkDest.Servicio, len(blkDest.Instrs)))
+		}
+		fusionar(nuevos)
+		anadidos[destino] = true
+		destinosAnadidos = append(destinosAnadidos, destino)
+		inicioGuardia = time.Now()
+		errConexion = recompilador.ComprobarVentanaBlxSVC(bloques)
+		tiempoGuardia += time.Since(inicioGuardia)
+		claveActual = destino
+	}
+
+	// Instrucciones ejecutadas antes de la frontera: EjecutarIR cuenta la
+	// instrucción frontera SVC/NoSoportada (para antes de ejecutarla, con
+	// el PC en ella), así que la equivalencia lleva al intérprete hasta
+	// ejecutadosAntesFrontera, no hasta el conteo bruto.
+	ejecutadosAntesFrontera := pasosTotalIR
+	if (fr.Motivo == recompilador.FronteraSVC || fr.Motivo == recompilador.FronteraNoSoportada) && ejecutadosAntesFrontera > 0 {
+		ejecutadosAntesFrontera--
+	}
+	blxRegPrefijo := 0
+	for i := 0; i < ejecutadosAntesFrontera && i < len(traza); i++ {
+		if opPorPC[traza[i]] == recompilador.IROpBlxReg {
+			blxRegPrefijo++
+		}
 	}
 
 	// Equivalencia en la frontera: el intérprete (máquina fresca con el
@@ -416,8 +507,8 @@ func main() {
 	// hasta el mismo número de pasos y se comparan registros, CPSR, PC,
 	// modo y memoria completa.
 	eqRegs, eqCPSR, eqPC, eqThumb, eqMem := false, false, false, false, false
-	if errConexion == nil && fr.Instrucciones > 0 {
-		if fr.Instrucciones >= len(traza) {
+	if ejecutadosAntesFrontera > 0 {
+		if ejecutadosAntesFrontera >= len(traza) {
 			eqRegs = regsHot.R == m.Registros.R
 			eqCPSR = regsHot.CPSR == m.Registros.CPSR
 			eqPC = regsHot.R[15] == m.Registros.R[15]
@@ -425,7 +516,7 @@ func main() {
 			eqMem = bytes.Equal(memHot.Rango(0, tamano), m.Memoria.Rango(0, tamano))
 		} else {
 			m2 := nuevaMaquina()
-			for i := 0; i < fr.Instrucciones; i++ {
+			for i := 0; i < ejecutadosAntesFrontera; i++ {
 				if err := m2.Paso(); err != nil {
 					break
 				}
@@ -456,40 +547,34 @@ func main() {
 		rachaMedia = float64(visitasCubiertas) / float64(rachas)
 	}
 	porBloque := time.Duration(0)
-	if len(bloques) > 0 {
-		porBloque = tiempoDesc / time.Duration(len(bloques))
+	if bloquesPre > 0 {
+		porBloque = tiempoDesc / time.Duration(bloquesPre)
 	}
 	fmt.Printf("PERFIL_A2 pasosTraza=%d erroresInterp=%d eventosEntregados=%d pcsUnicas=%d entrada=%s pasosMaquina=%d pcFinal=0x%X eventosBucle=%d\n",
 		total, erroresInterp, eventos, len(ordenUnicas), entrada, m.Pasos, m.Registros.R[15], m.HLE.EventosBucle)
 	fmt.Printf("COBERTURA ponderada=%.2f%% visitasCubiertas=%d unicasCubiertas=%d rachaMediaCubierta=%.3f rachas=%d rachaMaxCubierta=%d\n",
 		pctCubierto, visitasCubiertas, unicasCubiertas, rachaMedia, rachas, rachaMax)
 	fmt.Printf("BLOQUES totales=%d compilables=%d instrucciones=%d soportadas=%d nosoportadas=%d servicios=%d\n",
-		len(bloques), compilables, resumen.Instrucciones, resumen.Soportadas, resumen.NoSoportadas, resumen.Servicios)
+		bloquesPre, compilables, resumen.Instrucciones, resumen.Soportadas, resumen.NoSoportadas, resumen.Servicios)
 	fmt.Printf("FALLBACKS visitas=%d unicas=%d erroresDescubrimiento=%d llamadasDescubrimientoExtra=%d\n",
 		total-visitasCubiertas, len(ordenUnicas)-unicasCubiertas, erroresDesc, llamadasExtra)
 	// Desglose determinista de no soportadas por operación decodificada:
-	// cuenta desc, desempate por número de operación ascendente.
-	porOp := map[cpu.Operacion]int{}
-	for _, blk := range bloques {
-		for _, ins := range blk.Instrs {
-			if ins.Op == recompilador.IROpNoSoportada {
-				porOp[ins.OpCPU]++
-			}
-		}
-	}
-	tiposOp := make([]cpu.Operacion, 0, len(porOp))
-	for op := range porOp {
+	// cuenta desc, desempate por número de operación ascendente. Se usa la
+	// foto previa a la extensión dinámica (porOpPre) para no alterar el
+	// predicado de cobertura publicado.
+	tiposOp := make([]cpu.Operacion, 0, len(porOpPre))
+	for op := range porOpPre {
 		tiposOp = append(tiposOp, op)
 	}
 	sort.Slice(tiposOp, func(i, j int) bool {
-		if porOp[tiposOp[i]] != porOp[tiposOp[j]] {
-			return porOp[tiposOp[i]] > porOp[tiposOp[j]]
+		if porOpPre[tiposOp[i]] != porOpPre[tiposOp[j]] {
+			return porOpPre[tiposOp[i]] > porOpPre[tiposOp[j]]
 		}
 		return tiposOp[i] < tiposOp[j]
 	})
 	partesOp := make([]string, 0, len(tiposOp))
 	for _, op := range tiposOp {
-		partesOp = append(partesOp, fmt.Sprintf("%s(%d)=%d", nombreOpCPU(op), op, porOp[op]))
+		partesOp = append(partesOp, fmt.Sprintf("%s(%d)=%d", nombreOpCPU(op), op, porOpPre[op]))
 	}
 	fmt.Printf("NOSOPORTADAS_POR_OP %s\n", strings.Join(partesOp, " "))
 	pctVFP := 0.0
@@ -499,24 +584,38 @@ func main() {
 	fmt.Printf("VISITAS_BLOQUES_VFP visitas=%d pct=%.2f%% unicas=%d bloquesConVFP=%d\n",
 		visitasVFP, pctVFP, len(unicasVFP), bloquesConVFP)
 	fmt.Printf("TIEMPO frioDescubrimiento=%s frioPorBloque=%s calienteInterpTraza=%s calienteEjecucionIR=%s pasosIR=%d bloquesIR=%d fronteraIR=%s\n",
-		tiempoDesc, porBloque, tiempoInterp, tiempoHot, fr.Instrucciones, fr.Bloques, fr.Motivo)
+		tiempoDesc, porBloque, tiempoInterp, tiempoHot, pasosTotalIR, bloquesTotalIR, fr.Motivo)
 	// A/B en condiciones equivalentes (A21): intérprete (traza) frente a
 	// conexión IR-Go desde el mismo estado inicial. Los pasos/s de la ruta
 	// IR son solo sobre su ventana ejecutada (hasta la frontera), sin
 	// extrapolar; el emisor WASM no participa en esta ruta.
 	pasosInterp := float64(total)
-	pasosIR := float64(fr.Instrucciones)
+	pasosIR := float64(pasosTotalIR)
 	fmt.Printf("RUTA_INTERPRETE pasos=%d tiempo=%s pasosPorSegundo=%.0f\n",
 		total, tiempoInterp, pasosInterp/tiempoInterp.Seconds())
+	detalleDestinos := "ninguno"
+	if len(destinosAnadidos) > 0 {
+		partes := make([]string, 0, len(destinosAnadidos))
+		for _, d := range destinosAnadidos {
+			partes = append(partes, fmt.Sprintf("%s:visitas=%d", d, conteoTraza[d]))
+		}
+		detalleDestinos = strings.Join(partes, ",")
+	}
 	if errConexion != nil {
-		fmt.Printf("RUTA_IR_CONEXION via=EjecutarParaEjecucion-Go RECHAZADA error=%q pasosIR=0 tiempoGuardia=%s\n", errConexion.Error(), tiempoGuardia)
+		fmt.Printf("RUTA_IR_CONEXION via=EjecutarParaEjecucion-Go RECHAZADA error=%q pasosIR=%d tiempoGuardia=%s\n", errConexion.Error(), pasosTotalIR, tiempoGuardia)
 	} else {
 		fmt.Printf("RUTA_IR_CONEXION via=EjecutarParaEjecucion-Go(puro tras guarda) pasosIR=%d bloquesIR=%d tiempoGuardia=%s tiempoCalientePuro=%s pasosPorSegundo=%.0f motivo=%s pc=0x%X thumb=%v\n",
-			fr.Instrucciones, fr.Bloques, tiempoGuardia, tiempoHot, pasosIR/tiempoHot.Seconds(), fr.Motivo, fr.PC, fr.Thumb)
-		fmt.Printf("FALLBACK_CONEXION pasosInterpretador=%d restoVentana=%d declaracion=ventanaComparableHastaFrontera\n",
-			fr.Instrucciones, total-fr.Instrucciones)
-		fmt.Printf("EQUIVALENCIA_EN_FRONTERA ventanaHastaPasos=%d registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v\n",
-			fr.Instrucciones, eqRegs, eqCPSR, eqPC, eqThumb, eqMem)
+			pasosTotalIR, bloquesTotalIR, tiempoGuardia, tiempoHot, pasosIR/tiempoHot.Seconds(), fr.Motivo, fr.PC, fr.Thumb)
 	}
+	detalleBloques := "ninguno"
+	if len(detalleBloquesDinamicos) > 0 {
+		detalleBloques = strings.Join(detalleBloquesDinamicos, ",")
+	}
+	fmt.Printf("VENTANA_DINAMICA destinosAnadidos=%d detalle=%s bloquesDescubiertos=%d detalleBloques=%s guardaPreBlxReg=%v guardaPreSVC=%v blxRegPrefijoEjecutado=%d ejecutadosAntesFrontera=%d tiempoDescDinamico=%s\n",
+		len(destinosAnadidos), detalleDestinos, bloquesDescDinamico, detalleBloques, hayBlxPre, haySVCPre, blxRegPrefijo, ejecutadosAntesFrontera, tiempoDescDinamico)
+	fmt.Printf("FALLBACK_CONEXION pasosInterpretador=%d restoVentana=%d declaracion=ventanaComparableHastaFrontera\n",
+		ejecutadosAntesFrontera, total-ejecutadosAntesFrontera)
+	fmt.Printf("EQUIVALENCIA_EN_FRONTERA ventanaHastaPasos=%d registros=%v cpsr=%v pc=%v thumb=%v memoriaCompleta=%v\n",
+		ejecutadosAntesFrontera, eqRegs, eqCPSR, eqPC, eqThumb, eqMem)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

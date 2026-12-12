@@ -296,4 +296,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B63: decimoséptima escena web (screen-edge pan) uikit17.json.
+	if err := escribirUIKit17Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

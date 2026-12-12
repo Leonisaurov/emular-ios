@@ -3429,7 +3429,7 @@
       "prioridad": 4,
       "dependencias": ["B108-DEMO-TEXTFIELD-ENABLED"],
       "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos vistas (defecto true; mecánica exacta del defecto declarada con líneas como en B107: creación perezosa o valor cero según la superficie real, getter sin vista sin crearla si aplica)", "con false la edición por runas no cambia el texto (getter inalterado tras insertText: y deleteBackward:) ni dispara los eventos cubiertos hoy (delta 0); rehabilitar restaura exactamente una vez por operación", "sin regresión B1-B108 (suite completa en verde, incl. campos y vistas habilitados); resto de UIControl fuera de alcance declarado sin afirmar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "98b98f8",
@@ -3448,6 +3448,19 @@
       "commit_base": "98b98f8",
       "evidencia": "B108 integrada en main (demo uikit39 verificada por loader+Ejecutar, sha256 completo a42a67e54b8882a4e43fdcdff58b6bd45754cae575cb4f507fa05c81d1299a9d reverificado en destino con regeneración limpia, ruta 200 1567 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V43 probado treinta y ocho veces",
       "proxima_accion": "Entrada UIKit 39 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "B110-DEMO-TEXTVIEW-ENABLED",
+      "objetivo": "Escena web ejecutable con vista de texto deshabilitada (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): la demo crea DOS UITextView, deshabilita una con setEnabled:0 desde la propia demo (la otra queda habilitada por defecto); el test por la vía real asevera sin-edición de la deshabilitada y edición de la habilitada exactamente una vez por operación",
+      "prioridad": 4,
+      "dependencias": ["B109-TEXTVIEW-ENABLED"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-cambio de texto de la deshabilitada (getter inalterado tras tap+insertText:/deleteBackward:) y cambio exacto de la habilitada una vez por operación, con volcados literales", "generador determinista sin regresión en escenas 1-39 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B109 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "c6bc165",
+      "evidencia": "B109 integrada (enabled solo-UITextView con defecto perezoso por valor cero y sin-edición fijado por getter en destino, diff neto de solo sus 4 ficheros, `-run TestTextViewEnabled -v` 3/3 PASS en destino); la vista deshabilitada no tiene escena web todavía",
+      "proxima_accion": "Generar escena con una UITextView deshabilitada desde la demo y test de edición por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

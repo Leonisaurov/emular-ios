@@ -7943,8 +7943,8 @@
     recognizers, botón —`:754`— y stepper —`:761`, única vista
     que nace ahí— crean estado); la suya es perezosa vía
     `obtenerVista`, que en esta clase le fija además su defecto
-    propio al crearla (`frameworks.go:991-992`:
-    `NumeroLineas=-1` multilínea por definición; y `:967-968`
+    propio al crearla (`frameworks.go:995-996`:
+    `NumeroLineas=-1` multilínea por definición; y `:971-972`
     si la clase llega tarde), en init/`setText:`/edición. Así
     el defecto TRUE vale por valor cero y el getter sin vista
     devuelve true sin crearla (fijado por test: getter tras

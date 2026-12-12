@@ -7252,6 +7252,69 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B99 (2026-12-11, misma rama, sin push; commits `977c870`
+  modelo, `9e8ec1c` tests —este handoff va en el siguiente).
+  Flag `enabled` de `UISegmentedControl` sobre su superficie
+  existente (captura began tracking-gated; ended selecciona el
+  segmento de su x y solo dispara `valueChanged` si el índice
+  cambia; precedencia antes que Picker en la cadena),
+  reutilizando
+  los patrones B89/B91-condición/B93/B95/B97 distinguidos por
+  clase del receptor en el caso existente, sin camino paralelo:
+  `setEnabled:` (bool r2, ≠0 habilita) e `isEnabled` (bool 0/1
+  en r0) **solo para UISegmentedControl** en esta tarea
+  (pagecontrol/searchbar/picker no cambian y su enabled no se
+  afirma).
+  - MECÁNICA EXACTA DEL DEFECTO: flag interno invertido
+    (`SegmentoDeshabilitado`, cero = habilitado). La vista del
+    segmentado NO nace en `alloc` (ese caso solo crea estado
+    para recognizers/botón/stepper; la del segmentado es
+    perezosa vía `obtenerVista` en init/`setSegmentTitles:`),
+    así que el defecto TRUE vale por valor cero y el getter sin
+    vista devuelve true sin crearla (fijado por test: getter
+    tras alloc a secas ⇒ true y ninguna vista nueva observable).
+    Flag por objeto sin contagio entre segmentados, round-trip
+    con basura ≠0 incluido.
+  - SEMÁNTICA (fijada por test): con false, taps completos en
+    DOS segmentos distintos no capturan, no cambian
+    `selectedSegmentIndex` (getter antes/después) ni despachan
+    `valueChanged` (delta `EventosBucle` 0), con continuación
+    normal observable (vista genérica 0x7100 en ended).
+    Rehabilitar con `setEnabled:1` restaura selección+dispatch
+    exactamente una vez por cambio (delta == 1 asertado;
+    re-tap en el ya seleccionado no redispara, B33). Disable a
+    mitad de gesto (began habilitado → `setEnabled:0` → ended)
+    sin cambio de selección ni dispatch, tap posterior tampoco
+    hasta rehabilitar. Un segmentado deshabilitado superpuesto
+    encima (objeto mayor) NO bloquea al habilitado debajo: el
+    candidato lo salta y el de debajo captura y selecciona
+    (fijado por test). Precedencia del segmentado intacta.
+  - PINTADO DECLARADO: sin distinción visual por enabled (el
+    pintor solo distingue el segmento seleccionado; no se
+    inventa ningún gris); el dispatch es la evidencia.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestSegmentedEnabled' -v ./maquina/
+    === RUN   TestSegmentedEnabledRoundTripB99
+        segmented_enabled_b99_test.go:88: segmented-enabled-roundtrip: defecto true perezoso, round-trip con basura y sin contagio
+    --- PASS: TestSegmentedEnabledRoundTripB99 (0.00s)
+    === RUN   TestSegmentedEnabledDeshabilitadoB99
+        segmented_enabled_b99_test.go:129: segmented-enabled-deshabilitado: dos segmentos sin cambio ni dispatch, continuación normal
+    --- PASS: TestSegmentedEnabledDeshabilitadoB99 (0.00s)
+    === RUN   TestSegmentedEnabledRehabilitadoB99
+        segmented_enabled_b99_test.go:160: segmented-enabled-rehabilitado: restaura selección con dispatch exactamente una vez por cambio
+    --- PASS: TestSegmentedEnabledRehabilitadoB99 (0.00s)
+    === RUN   TestSegmentedEnabledMitadVecinoB99
+        segmented_enabled_b99_test.go:235: segmented-enabled-mitad-vecino: mitad sin cambio ni dispatch y superpuesto no bloquea
+    --- PASS: TestSegmentedEnabledMitadVecinoB99 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.003s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.274s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

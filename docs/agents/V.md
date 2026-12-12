@@ -1488,3 +1488,58 @@ Verificación V25 (literal): `node --check web/demos.js` y
 clave `"UIKit 20": "uikit20"` y de la opción `value="uikit20"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V26 — Registro de la vigesimoprimera demo UIKit de B71 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B70/B71: enabled de recognizers, demo
+uikit21 y tests); nada de V1–V25 se perdió al hacer
+`git reset --hard main` (punta tras la integración B71), y el árbol
+quedó limpio incluido `docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V25 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit21"`, nombre visible
+  «UIKit 21», `bundle "demo.nucleo.uikit21"`, `archivo
+  "demos/uikit21.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de pan deshabilitado
+  sin CSS nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "pan
+  deshabilitado UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 35`, siguiente al de «UIKit 20»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  `UIPanGestureRecognizer` creado y deshabilitado con `setEnabled:0`
+  desde la demo sin captura ni dispatch, rehabilitado por dispatch con
+  translation (0,0)→(40,20) leída dentro del IMP
+  (`TestDemoUIKit21B71`, `docs/agents/B.md:5216-5221`); ruta HTTP 200
+  (1513 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 21": "uikit21"` en `DEMOS_POR_APP`, junto a
+  «UIKit 20» (nunca por bundle).
+- `web/index.html`: `<option value="uikit21">UIKit 21 · pan
+  deshabilitado</option>` en `#demo-select`, tras la de UIKit 20.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V25): antes grid generado 34
+items (30 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 40; después **grid generado 35 items (31 sin dock + 4
+duplicadas) / dock 4 / lista 41**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v26.mjs`): click en
+`.app[data-app="UIKit 21"]` → Ejecutar (un lote; la demo termina en 82
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit21`, eventos `UIPanGestureRecognizer alloc` /
+`initWithTarget:action:` / `addGestureRecognizer:` / `setEnabled:`
+reales, `errores=[]`. Captura `~/Develop/.tmp/v26-uikit21.png`: la
+vista objetivo del pan visible en el teléfono. El gate conjunto en
+destino (8766, `cdp-check` + click «UIKit 21») lo ejecuta el orquestador
+al integrar.
+
+Verificación V26 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit21.json` → `200 1513`;
+`curl …/demos.js` → `200 45733` (8772 de este worktree); grep de la
+clave `"UIKit 21": "uikit21"` y de la opción `value="uikit21"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

@@ -20275,3 +20275,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; diff neto de 4 ficheros; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A78-condición-documental/B106/V42 en curso.
+
+### 2026-12-12 07:50 — A78 integrada (identidad del único bloque de 1 paso); A79 asignada
+- Objetivo: integrar A78 (ficha del único bloque con 1 paso propio) cumpliendo su condición documental.
+- Hecho: cherry-pick `b4c20f9`..`7bdd497` → `main` (`a3022ee`..`5d9a915` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico y extracción externa suya en python3 de las líneas A59_BLOQUE de su volcado): selección por el predicado exacto `pasosPorBloque40==1` sobre el mismo inventario (sin clave/conteo literales en el bloque añadido; el comparador del flag interno no lee hist70 —la partición de su propia pasada— pero la igualdad con A67 quedó verificada externamente), con exactamente 1 bloque: `thumb:0x642FC`, alcanzado-por-cierre (rotulado así, no fan-in de cero de A69 porque tiene 1 paso, no 0) por 1 contaminado de 10 pasos propios, con patrón×k propios {} k=0 (no alcanza ningún bloque cero en su cierre BFS). La condición editorial quedó aplicada y verificada por grep propio en destino: la ficha lleva ahora la cadena completa literal `emisor: operación tabla (OpCPU 42) fuera del subconjunto en BLOQUE` (1 en DISENO, 2 en A.md contando la cita de la nota) y «grupo=tabla(42)» ya no aparece afirmado en ninguno de los dos docs; la declaración de límite del contaminado alcanzador (inspección de código + agregación numérica, no recomputación externa desde líneas A45 que no se emiten) se mantiene intacta. Gate `./recompilador ./cpu` verde en destino. Creada A79 (bloques con exactamente 2 pasos propios) asignada a A.
+- Comando: `git cherry-pick b4c20f9 aa5c75a a4edaab 7bdd497`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`;
+  `grep -c "emisor: operación tabla (OpCPU 42) fuera del subconjunto en BLOQUE" recompilador/DISENO-A1.md docs/agents/A.md`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A79/B106/V42-crítica en curso.

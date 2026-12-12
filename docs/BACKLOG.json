@@ -3312,7 +3312,7 @@
       "prioridad": 4,
       "dependencias": ["A77-CONTAMINADOS-CERO-PASOS"],
       "criterios_aceptacion": ["la clave del único bloque con pasosPropios==1 emitida con su grupo, patrón×k celular y fan-in/pasosFanIn recomputados en la misma corrida sana, determinista ×2 salvo TIEMPO", "reconciliado: exactamente 1 bloque en el rango [1] de A67 presente e idéntico en la misma salida; lectura acotada sin afirmar por qué tiene ese paso ni viabilidad (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A77 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "df49905",
@@ -3357,6 +3357,19 @@
       "commit_base": "277ef75",
       "evidencia": "B105 integrada (enabled solo-UIPickerView con defecto perezoso por valor cero y ambas componentes fijadas por getter en destino, diff neto de solo sus 4 ficheros); el picker deshabilitado no tiene escena web todavía",
       "proxima_accion": "Generar escena con un picker deshabilitado desde la demo y test de taps por componente por la vía de carga real"
+    },
+    {
+      "id": "A79-DOS-PASOS",
+      "objetivo": "Bloques con exactamente 2 pasos propios: lista literal de las claves con pasosPropios==2 (conteo, grupos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M",
+      "prioridad": 4,
+      "dependencias": ["A78-UNIQUE-ONE-STEP"],
+      "criterios_aceptacion": ["las claves con pasosPropios==2 emitidas con grupo (cadena literal completa o abreviatura rotulada, como en A78-condición) y alcance-por-cierre, recomputadas en la misma corrida sana, deterministas ×2 salvo TIEMPO", "reconciliado: su conteo sale del interior del rango [2-10] de A67 presente e idéntico en la misma salida, y su suma de pasos (2 por bloque) cuadra con el rango; lectura acotada sin viabilidad (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A78 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "5d9a915",
+      "evidencia": "A78: el único bloque con 1 paso propio es thumb:0x642FC (tabla(42) abreviado; literal completo en la ficha corregida), alcanzado por 1 contaminado de 10 pasos con patrón {} k=0; los bloques con exactamente 2 pasos nunca se han listado",
+      "proxima_accion": "Emitir las claves con pasosPropios==2 con grupo literal, alcance-por-cierre y reconciliación con el rango [2-10] de A67"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

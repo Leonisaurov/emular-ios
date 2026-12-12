@@ -19711,3 +19711,11 @@
 - Comando: `git cherry-pick 771ceed 0f94026`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit21-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 82 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A56/B73 en curso; el frente V queda libre tras V26 (las veintiuna demos B34–B71 están registradas y verificadas en destino).
+
+### 2026-12-12 05:11 — A56 integrada (sensibilidad extender+mul residuales); A57 asignada
+- Objetivo: integrar A56 (sensibilidad extender+mul sobre la cola) tras crítica APROBAR.
+- Hecho: cherry-pick `3376a41`..`5456332` → `main` (`03e4f14`..`1e14347` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico, sin ENOSPC): excluyendo además los 18 extender+mul residuales exactos derivados del censo (99 en total) se liberan 190 bloques con 3290 pasos (93,6 % de los 3516), recalculado por subconjunto sin restar filas; solape medido cero con la tercera familia (los 190 que tocan extender/mul se liberan todos; registro ∉ conjunto excluido, luego ninguno liberado pisa registro), y la reconciliación con las filas de A55 cierra: unión en bloques 126+99−35=190 (multigrupo residual 35) y diferencia de pasos 4787−3290=1497 = intersección extender∩mul. Quedan 28 bloques con 226 pasos, exactamente la fila registro. Gate `./recompilador ./cpu` verde en destino. Creada A57 (sensibilidad registro residual sobre los 28) asignada a A.
+- Comando: `git cherry-pick 3376a41 53f7ac2 5456332`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A57/B73-condición en curso; el frente V queda libre tras V26.

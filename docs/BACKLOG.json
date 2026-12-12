@@ -2415,7 +2415,7 @@
       "prioridad": 4,
       "dependencias": ["A55-RESTOS81"],
       "criterios_aceptacion": ["liberados y pasos al excluir ambas familias residuales (sobre los 218/3516 de A55) recalculados por subconjunto con su criterio declarado, deterministas ×2 salvo TIEMPO en corridas sanas", "lectura acotada: el desbloqueo medido de esas familias residuales en esta traza/modelo, sin afirmar que «arreglando X» la ruta sea viable (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A55 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "897b754",
@@ -2434,6 +2434,19 @@
       "commit_base": "bf920ce",
       "evidencia": "B72 integrada (getter view común verificado en destino con identidad exacta y estabilidad); el getter view no tiene escena web todavía",
       "proxima_accion": "Generar escena que lee [recognizer view] dentro del IMP y test por la vía de carga real"
+    },
+    {
+      "id": "A57-SENSIBILIDAD-REGISTRO",
+      "objetivo": "Sensibilidad de la familia registro fuera del banco residual sobre la cola de A56: excluyendo además los bloques no-emisibles residuales registro que quedan tras los 99 (sobre los 28 restantes), cuántos se liberan y cuántos pasos, recalculado por subconjunto sin restar filas",
+      "prioridad": 4,
+      "dependencias": ["A56-SENSIBILIDAD-EXTMUL"],
+      "criterios_aceptacion": ["liberados y pasos al excluir la familia registro residual (sobre los 28/226 de A56) recalculados por subconjunto con su criterio declarado, deterministas ×2 salvo TIEMPO en corridas sanas", "lectura acotada: el desbloqueo medido de esa familia residual en esta traza/modelo, sin afirmar que «arreglando X» la ruta sea viable (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A56 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "1e14347",
+      "evidencia": "A56: excluir además los 18 extender+mul residuales (99 en total) libera 190 bloques con 3290 pasos (93,6 % de los 3516) con solape cero; quedan 28 bloques con 226 pasos, exactamente la fila registro de A55, sin sensibilidad medida",
+      "proxima_accion": "Recalcular liberados excluyendo además la familia registro residual sobre los 28 restantes"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

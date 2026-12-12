@@ -2133,3 +2133,38 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 11.994s` / `ok      nucleo/cpu 0.092s`.
+
+- A48-CULPABLES-RESIDUALTOP (2026-12-12; commits `6901f30` perfil,
+  `8bbd9af` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): culpables residuales
+  concretos del bloque más caliente de la cola de A47, derivados del BFS
+  real de A40/A47 recomputado para ese bloque (solo conjunto alcanzado,
+  sin cadena de sucesores inferida, declarado en la salida).
+  - Tabla literal (idéntica en las dos corridas de 10M salvo TIEMPO;
+    grupos abreviados solo en este resumen, la salida trae el texto
+    literal del emisor):
+    `A48_CULPABLES_RESTANTE bloque=thumb:0x60B68 pasosBloque=115797
+    nAlcanzados=8 alcanzadosEnUnionExcluida=0 nResidues=8
+    sumaPasosResidues=150451 culpables=[thumb:0x60B4C:45930
+    desplazamiento; thumb:0x60B1E:41337 extender;
+    thumb:0x60BB6:36744 extender; thumb:0x60B8A:22965 desplazamiento;
+    thumb:0x60C00:1946 desplazamiento; thumb:0x60C44:1529
+    desplazamiento; thumb:0x60C9C:0 extender; thumb:0x60CAC:0
+    desplazamiento]`.
+    Pesos recalculados: 150451 = 129,9 % de los 115797 del bloque
+    (conjuntos disjuntos de bloques; >100 % sin doble conteo —un
+    culpable puede ejecutarse por otras vías mucho más que el bloque
+    que lo alcanza en su cierre—; sentido H-135 también en DISENO);
+    36,8 % de los 408566 de la cola y 9,0 % de los 1663693 de los 103.
+    Los tres primeros culpables suman 123011 (81,8 % de 150451).
+    En la misma corrida: equivalencia A36 intacta (`identicas=229` con
+    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/A47
+    intactos y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): solo
+    8 PC concretos —ninguno entre los 13 excluidos en A46— concentran
+    la contaminación residual del bloque más caliente de la cola, con
+    tres dominantes. Nada de que «arreglando X» la ruta acumulativa sea
+    viable (medición posterior y decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.084s` / `ok      nucleo/cpu 0.009s`.

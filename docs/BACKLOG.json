@@ -2935,7 +2935,7 @@
       "prioridad": 4,
       "dependencias": ["B90-DEMO-BARITEM-ENABLED"],
       "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos botones (defecto true; basura ≠0 habilita como en B70/B89 si aplica)", "con false el tap sobre el botón no captura ni despacha (cadena normal observable); rehabilitar restaura captura+dispatch con el IMP capturado exactamente una vez", "sin regresión B1-B90 (suite completa en verde, incl. botones habilitados B19/B25+); otros UIControl quedan fuera de alcance declarados sin afirmar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "42fbe87",
@@ -2967,6 +2967,19 @@
       "commit_base": "29b1b6d",
       "evidencia": "A69: fan-in por bloque cero verificado externamente (suma 716/705814 con doble conteo declarado; 9 ceros con fanIn=0 y dos con 53 contaminados/332462 pasos); cuántos contaminados alcanzan ≥1 cero y con qué multiplicidad no está emitido",
       "proxima_accion": "Emitir el histograma por contaminado de nº de ceros alcanzados reconciliando su suma con 716"
+    },
+    {
+      "id": "B92-DEMO-BUTTON-ENABLED",
+      "objetivo": "Escena web ejecutable con botón deshabilitado (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): la demo crea DOS UIButton con acciones distintas y deshabilita uno con setEnabled:0 desde la propia demo; el test por la vía real asevera que el deshabilitado no despacha y el habilitado sí, exactamente una vez por tap",
+      "prioridad": 4,
+      "dependencias": ["B91-BUTTON-ENABLED"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-dispatch del deshabilitado (isEnabled=false por getter) y dispatch único del habilitado, con volcados literales", "generador determinista sin regresión en escenas 1-30 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B91 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "051ff0e",
+      "evidencia": "B91 integrada (enabled solo-UIButton con defecto por valor cero, guardas en el tail y pins de conteo/PC positivo verificados en destino); el botón deshabilitado no tiene escena web todavía",
+      "proxima_accion": "Generar escena con un botón deshabilitado desde la demo y test de taps por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -20041,3 +20041,11 @@
 - Comando: `git cherry-pick 8620e7f 54d4904`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit30-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 108 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A70/B91-condiciones en curso; el frente V queda libre tras V35 (las treinta demos B34–B90 están registradas y verificadas en destino).
+
+### 2026-12-12 07:05 — B91 integrada (enabled de UIButton); B92 asignada
+- Objetivo: integrar B91 (`enabled` solo-UIButton) cumpliendo sus condiciones de pins.
+- Hecho: cherry-pick `8ad3393`..`57f12e1` → `main` (`ab1fadc`..`051ff0e` en la línea integrada): `setEnabled:`/`isEnabled` para UIButton distinguidos por clase del receptor en el caso existente (B70 recognizers y B89 bar items intactos, suites en verde), bool r2 con basura ≠0 habilitando y flag invertido `Deshabilitado` a cero en el objeto (defecto true observable en todo sitio de creación por valor cero; la frase quedó corregida en re-crítica a la mecánica exacta: el getter no crea entrada nueva —fijado por test sobre un id sin entrada— y alloc sí crea el `&BotonUI{}` a cero). Semántica solo-UIButton fijada por tests ejecutados en ambas rondas: deshabilitado sin captura ni dispatch con la cadena normal observable (0x7100), rehabilitado con dispatch exactamente una vez por tap (delta EventosBucle==1 asertado, sin decrementos en producción que lo compensen), disable a mitad de gesto sin dispatch con PC positivo ==0x7100 en ended y tap posterior, botón deshabilitado superpuesto que no bloquea al habilitado debajo, precedencia Boton primero intacta y sin distinción visual por enabled (declarado). Resto de UIControl fuera de alcance sin afirmar. Gate `./maquina ./loader` verde en destino y WASM reconstruido. Creada B92 (escena demo con botón deshabilitado) asignada a B.
+- Comando: `git cherry-pick 8ad3393 169a576 d8f420b d2f41c9 57f12e1`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A70-crítica/B92 en curso; el frente V queda libre tras V35.

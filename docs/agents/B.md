@@ -7074,6 +7074,71 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B97 (2026-12-11, misma rama, sin push; commits `b2fa18b`
+  modelo, `7392e00` tests —este handoff va en el siguiente).
+  Flag `enabled` de `UIStepper` sobre su superficie existente
+  (captura began en el rect; ended aplica UN paso según la
+  mitad —izquierda −, derecha +, borde exacto a la derecha—
+  con clamp en min/max y `valueChanged` solo si el valor
+  cambia; precedencia Boton>…>Slider>Stepper>… en la cadena),
+  reutilizando los patrones B89/B91-condición/B93/B95
+  distinguidos por clase del receptor en el caso existente, sin
+  camino paralelo: `setEnabled:` (bool r2, ≠0 habilita) e
+  `isEnabled` (bool 0/1 en r0) **solo para UIStepper** en esta
+  tarea (segmentado/pagecontrol/searchbar/picker no cambian y
+  su enabled no se afirma).
+  - MECÁNICA EXACTA DEL DEFECTO: flag interno invertido
+    (`StepperDeshabilitado`, cero = habilitado). La vista del
+    stepper SÍ nace en `alloc` vía `obtenerVista` (solo esta
+    clase junto a stepper en ese caso, B32-condiciones) con el
+    campo a cero, así que el defecto TRUE vale por valor cero
+    desde alloc y el getter sin vista devuelve true sin
+    crearla (fijado por test: getter tras alloc a secas ⇒ true
+    con la vista ya creada por alloc). Flag por objeto sin
+    contagio entre steppers, round-trip con basura ≠0 incluido.
+  - SEMÁNTICA (fijada por test en AMBAS mitades): con false el
+    tap completo en la mitad + y en la − NO captura (el
+    candidato lo salta), NO cambia el valor (getter `value`
+    inalterado antes/después) ni despacha `valueChanged`
+    (delta `EventosBucle` 0); el toque sigue su cadena normal
+    observable (vista genérica 0x7102/0x7101/0x7100).
+    Rehabilitar con `setEnabled:1` restaura ± con dispatch
+    exactamente una vez por tap en cada mitad (delta == 1
+    asertado por tap, pin B91-condición). Disable a mitad de
+    gesto (began habilitado → `setEnabled:0` → ended) sin cambio
+    de valor ni dispatch (guarda en aplicar; el bloque de ended
+    consume y limpia la captura, PC en la continuación sin su
+    IMP ni la genérica en ese ended), tap posterior tampoco
+    despacha hasta rehabilitar. Un stepper deshabilitado
+    superpuesto encima (objeto mayor) NO bloquea al habilitado
+    debajo: el candidato lo salta y el de debajo captura y
+    aplica (fijado por test). Precedencia del stepper intacta.
+  - PINTADO DECLARADO: sin distinción visual por enabled (el
+    pintor solo distingue valor/thumb; no se inventa ningún
+    gris); el dispatch es la evidencia.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestStepperEnabled' -v ./maquina/
+    === RUN   TestStepperEnabledRoundTripB97
+        stepper_enabled_b97_test.go:76: stepper-enabled-roundtrip: defecto true en alloc, round-trip con basura y sin contagio
+    --- PASS: TestStepperEnabledRoundTripB97 (0.00s)
+    === RUN   TestStepperEnabledDeshabilitadoMitadesB97
+        stepper_enabled_b97_test.go:108: stepper-enabled-deshabilitado: ambas mitades sin valor ni dispatch, continuación normal
+    --- PASS: TestStepperEnabledDeshabilitadoMitadesB97 (0.00s)
+    === RUN   TestStepperEnabledRehabilitadoMitadesB97
+        stepper_enabled_b97_test.go:140: stepper-enabled-rehabilitado: ± restauran con dispatch exactamente una vez por tap
+    --- PASS: TestStepperEnabledRehabilitadoMitadesB97 (0.00s)
+    === RUN   TestStepperEnabledMitadVecinoB97
+        stepper_enabled_b97_test.go:209: stepper-enabled-mitad-vecino: mitad sin cambio ni dispatch y superpuesto no bloquea
+    --- PASS: TestStepperEnabledMitadVecinoB97 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.003s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.481s
+    ok  \tnucleo/loader\t0.004s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

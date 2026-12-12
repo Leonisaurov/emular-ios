@@ -6905,6 +6905,60 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B94 (2026-12-11, misma rama, sin push; commits `18ba77d`
+  escena 32 generador+JSON, `08127d9` test —este handoff va en el
+  siguiente). Trigésima segunda escena web ejecutable con switch
+  deshabilitado `web/demos/uikit32.json` (bundle
+  `demo.nucleo.uikit32`, NO registrada en `web/demos.js`: eso lo
+  hará V con esta evidencia; ruta `demos/uikit32.json`, 1703 B,
+  sha256 nuevo `05bddcb1…873dc508f`), generada por
+  `cmd/genbin/uikit32.go` reutilizando el mini-ensamblador y los
+  campos `clases`/`metodos`, patrón de las escenas B80/B88
+  (escenas 1–31 y demás fixtures de genbin byte a byte intactos:
+  mismos sha256 tras regenerar — en la misma corrida, `git
+  status` limpio tras regenerar dos veces). Mapa: el ARM de la
+  demo crea por `_objc_msgSend` (svc #7) la ventana clave
+  visible y DOS `UISwitch` disjuntos (20,20,80,44) y
+  (180,20,80,44), cada uno con
+  `addTarget:action:forControlEvents:` (valueChanged = 4096
+  según la superficie B15/B93) apuntando a la ventana con IMPs
+  ARM reales en `metodos` bajo `UIWindow` que marcan
+  «UNO»/«DOS» vía `_NSLog`; DESHABILITA el primero con
+  `setEnabled:0` desde la propia demo — semántica exacta de B93
+  (solo-UISwitch; el otro queda en su defecto true por valor
+  cero/perezoso según la mecánica declarada en B93). Test por
+  la vía real (`TestDemoUIKit32B94`: loader JSON → `Ejecutar`,
+  sin montar HLE a mano ni fijar `UIActiva` — promoción V5 en
+  el primer toque): `isEnabled`/`isOn` por getters svc #7 de
+  ambos objetos reales = false/off y true/off (defecto on de
+  B93); (a) tap completo en el deshabilitado (centro 60,42) ⇒
+  sin toggle (isOn inalterado), sin marca de su IMP y con la
+  cadena normal observable (`ToquesEntregados` crece, delta
+  `EventosBucle` 0); (b) tap en el habilitado (220,42) ⇒
+  togglea exactamente una vez (`isOn` invertido por getter) y
+  su marca «DOS» exactamente una vez (delta `EventosBucle` == 1
+  asertado). Determinismo: dos regeneraciones seguidas dejan
+  el árbol limpio y el mismo sha256. Servida en el 8773 (sigue
+  vivo): `curl …/demos/uikit32.json` → `200 1703`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit32B94 -v ./maquina/
+    === RUN   TestDemoUIKit32B94
+        uikit32_demo_b94_test.go:98: uikit32-demo: ventana=0x4000 uno=0x4004@0x81D0 off dos=0x4008@0x81E0 on
+        uikit32_demo_b94_test.go:147: uikit32-taps: deshabilitado sin toggle ni marca; habilitado DOS una vez con delta 1
+    --- PASS: TestDemoUIKit32B94 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\n' http://127.0.0.1:8773/demos/uikit32.json
+    200 1703
+    $ sha256sum web/demos/uikit32.json
+    05bddcb13080a3c8f1cde030195ee003bfc8a4f6a972a6c990fb8f9873dc508f  web/demos/uikit32.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.359s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

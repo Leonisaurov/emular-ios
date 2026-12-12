@@ -9287,6 +9287,69 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B128 (2026-12-11, misma rama, sin push; commit
+  `81c8e18` test —este handoff va en el siguiente; tests-only,
+  sin cambios de producción). Caracterización por ejecución de
+  la cola MIXTA en terminada tras B127 (cobertura no ejercitada
+  antes: legado+bypass y checks omitidos):
+  - QUÉ ES el ítem bypass en este modelo (con líneas): un
+    `toqueEnCola{vista, bypass:true}` en la MISMA FIFO
+    `colaToques`, encolado SOLO por `encolarToqueVista`
+    (`dyld.go:4571`), que invocan las fases moved/ended del pan
+    puro con `cancelsTouchesInView=false` (`dyld.go:4965`,
+    `:5044`, `:5064`, `:5154` — B79/B80): entrega doble a la
+    vista adjunta saltando el bloque del recognizer al drenar
+    (`drenarToqueBypass` en terminada, o la rama bypass del
+    drenado FIFO de `Paso` en `maquina.go:1119`).
+  - MONTAJE del test (declarado): (1º) ítem LEGADO real por la
+    vía B127 (ended del pan dy=100 encolado con bucle ocupado,
+    cierre sin preservar ⇒ terminada con latch/panActivo); a
+    continuación (2º) ítem BYPASS encolado DETRÁS llamando
+    desde el test del paquete a la función REAL de producción
+    `encolarToqueVista(0x9000, touchesEnded, 160, 200)` —
+    manipulación de fixture post-montaje-real declarada: la
+    llamada es la misma que hace el pan puro B79 (el flag lo
+    pone la función, no se falsea ningún campo a mano) y el
+    destino es la VistaPrueba del fixture B27 con un IMP
+    touchesEnded REAL escrito en el fixture (movw+svc6+bx lr,
+    patrón B47/B56) que marca «BYPASS». Todo el drenado es de
+    producción (`AtenderFlujoEventos`/`Ejecutar` como en
+    B127, sin tocar código).
+  - ORDEN/ENTREGA fijados por ejecución: pre-drenado
+    `cola=[legado ended, bypass a 0x9000]`,
+    `isRefreshing=false`, sin marcas; al drenar hasta quedar
+    1 ítem, el LEGADO ya disparó el pull una vez
+    (`isRefreshing` true por getter) con el bypass aún sin
+    entregar (sin marcas) — orden FIFO estricto demostrado
+    temporalmente, no solo por construcción—; al drenar el
+    resto, el bypass se entrega exactamente una vez (su IMP
+    real marca «BYPASS» una sola vez en `Mensajes`) y el
+    legado NO se re-entrega (ya fuera de la cola tras el pop:
+    sin segundo disparo ni segunda marca), con la cola vacía
+    al final y el refresco sostenido. Delta `EventosBucle`
+    0 en todo el escenario.
+  - CHECKS OMITIDOS declarados como límite heredado del
+    bypass (sin afirmar nada nuevo): ni el drenado legado
+    B127 ni el bypass en terminada exigen
+    `UIActiva`/`VistaObjeto!=0` como el drenado FIFO de
+    `Paso` (`maquina.go:1107`) — aquí ambos están presentes
+    del fixture B27, así que el escenario no falsifica ese
+    check omitido; queda solo declarado como hecho del
+    modelo heredado de B88/B127.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPullColaMixta' -v ./maquina/
+    === RUN   TestPullColaMixtaTerminadaB128
+        pullrefresh_mixta_b128_test.go:126: pull-mixta: legado primero dispara una vez, bypass despues marca una vez, cola vacia
+    --- PASS: TestPullColaMixtaTerminadaB128 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.418s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

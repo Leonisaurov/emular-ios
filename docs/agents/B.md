@@ -9116,6 +9116,83 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B126 (2026-12-11, misma rama, sin push; commit
+  `a1c08a4` test de caracterización —este handoff va en el
+  siguiente; tests-only, sin cambios de producción).
+  **BLOQUEO asentado con evidencia (punto 3 del encargo): el
+  bloque idle de `despacharToquesUIKit` no es alcanzable por
+  la secuencia natural; no se afirma el disparo por esa rama
+  y no se tocó producción por precaución.** El test
+  `TestPullIdleTerminadaAlcanzabilidadB126` fija el hecho
+  medido en los 4 subcasos (dy=100 habilitado, dy=60 exacto,
+  dy=40, dy=100 deshabilitado B113): sin inicio, pan sigue
+  activo, ended sigue encolado, delta `EventosBucle` 0.
+  - CADENA EXPLORADA con líneas (esta rama): único caller de
+    `despacharToquesUIKit` es `DespacharEventoUI`
+    (`dyld.go:7571`→ función en `:7471`); esta solo se alcanza
+    en idle desde el temporizador de `Paso` (`maquina.go:975`,
+    máquina corriendo) o desde la rama `terminada` de
+    `Ejecutar`→`AtenderFlujoEventos` (`maquina.go:1213`→
+    `:1178`, que devuelve `DespacharEventoUI()` en `:1204`).
+    El bloque pan de ese idle está en `dyld.go:7489-7495`
+    (`aplicarPan` en `:7491`, el que el crítico de B117 citaba
+    como `:7428` en su rama), tras el gate inicial
+    `if m.ToquesUIKit || ...` (`dyld.go:7472`) y usando las
+    coords encoladas si `tocoPendiente` (`:7482-7485`).
+  - ESLABÓN QUE FALTA (medido con traza de estados): la
+    secuencia natural — began directo del pan (captura pone
+    `panActivo=true` Y latch `ToquesUIKit=true`,
+    `dyld.go:5364-5369`; el comentario B27 en `:5355-5358`
+    declara que ese latch existe precisamente para que el
+    guard del idle no cierre un pan en curso) → ended
+    encolado con el bucle ocupado (`tocoPendiente=true`) →
+    cierre del evento ocupado sin preservar ⇒
+    `terminada=true` con `panActivo=true` y latch SIGUE a
+    true. En ese estado: (a) `despacharToquesUIKit` sale por
+    su guard `:7472` (latch true) sin tocar el bloque pan;
+    (b) el drenado FIFO de `Paso` no corre porque `Paso`
+    retorna pronto en `terminada` (`maquina.go:955`) y en
+    `terminada` solo se drenan ítems bypass
+    (`AtenderFlujoEventos`, `maquina.go:1191`+; los legados
+    «siguen su drenado en Paso», `dyld.go:4521-4522`). Los
+    únicos resets del latch en todo el árbol son el inicial
+    (`maquina.go:661`) y el del drenado FIFO justo antes de
+    entregar el ítem (`maquina.go:1114`, que la entrega
+    vuelve a poner a true en cada fase del pan) — no existe
+    ventana producción donde latch=false con panActivo=true
+    fuera de ese instante interno del drenado. Alcanzar el
+    bloque exigiría falsear el latch a mano en el fixture
+    (montar estado que producción nunca produce) o arreglar
+    producción: ambas fuera del alcance tests-only de esta
+    tarea.
+  - SIGUIENTE VÍA concreta (tarea posterior con su evidencia,
+    sin abrirla aquí): liberar el latch al terminar un
+    evento/sin evento activo (p. ej. en `FinalizarEvento` al
+    quedar `!EventoActivo`, o en la rama `terminada` de
+    `AtenderFlujoEventos` antes de `DespacharEventoUI`)
+    preservando la intención B27 (el guard usa coords
+    encoladas `tocoPendiente`, no `TocX/TocY` rancios — el
+    riesgo que el latch evitaba, `dyld.go:5355-5358`—) y
+    re-corriendo B27/B115/B116/B117: el test B126 invertido
+    (dispara en terminada) sería su evidencia de cierre.
+    Hasta entonces, el disparo pull queda fijado solo en
+    vía directa (B115), ended-only (B116) y drenado FIFO en
+    `Paso` (B117); el bloque idle-en-terminada queda
+    declarado inalcanzable medido, sin afirmar disparo.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPullIdleTerminada' -v ./maquina/
+    === RUN   TestPullIdleTerminadaAlcanzabilidadB126
+        pullrefresh_idle_term_b126_test.go:107: pull-idle-terminada: bloque idle inalcanzable medido (latch true + terminada sin drenado legado) en los 4 subcasos
+    --- PASS: TestPullIdleTerminadaAlcanzabilidadB126 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.346s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

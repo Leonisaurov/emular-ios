@@ -614,6 +614,12 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 						segPt[2] * float32(esc), segPt[3] * float32(esc)}
 					rellenarRect2D(destino, ancho, alto, segPx,
 						ColorVista2D(fmt.Sprintf("UIToolbar#%d", i), v.Objeto), clipPx)
+					if i > 0 {
+						// Separador blanco de 1px*escala en el borde
+						// izquierdo del segmento (declarado B68).
+						rellenarRect2D(destino, ancho, alto,
+							[4]float32{segPx[0], segPx[1], float32(esc), segPx[3]}, ColorTexto2D, clipPx)
+					}
 					if titulo != "" {
 						pintarTexto2D(destino, ancho, alto, segPt, titulo, true, esc, clipPx, 1)
 					}

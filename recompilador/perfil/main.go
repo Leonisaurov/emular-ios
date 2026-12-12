@@ -4682,6 +4682,67 @@ func main() {
 		o85.patron = "{" + strings.Join(grupos85, ",") + "}"
 		ochos85 = append(ochos85, o85)
 	}
+	// Bloques con exactamente 9 pasos propios (A86): selección por predicado
+	// exacto pasosPropios==9 sobre el inventario de A59 (sin hardcodear
+	// claves/conteos/pasos). Por bloque: grupo con su cadena literal completa,
+	// alcance-por-cierre sobre los 775 contaminados de A40/A45 (rotulado así,
+	// no fan-in de cero) y patrón×k propios de su BFS.
+	type nueve86 struct {
+		clave    recompilador.ClaveBloque
+		grupo    string
+		alcance  int
+		pasosAlc int
+		patron   string
+		k        int
+	}
+	nueves86 := []nueve86{}
+	sumaPasosBloques86 := 0
+	for _, clave86 := range lista59 {
+		if pasosPorBloque40[clave86] != 9 {
+			continue
+		}
+		sumaPasosBloques86 += 9
+		n86 := nueve86{clave: clave86, grupo: grupoPorBloque38[clave86]}
+		for _, cont86 := range contaminadosLista40 {
+			alcanzado86 := false
+			for _, alc86 := range conjuntosAlcanzados45[cont86] {
+				if alc86 == clave86 {
+					alcanzado86 = true
+					break
+				}
+			}
+			if alcanzado86 {
+				n86.alcance++
+				n86.pasosAlc += pasosPorBloque40[cont86]
+			}
+		}
+		visitados86 := map[recompilador.ClaveBloque]bool{clave86: true}
+		cola86 := []recompilador.ClaveBloque{clave86}
+		set86 := map[string]bool{}
+		for len(cola86) > 0 {
+			c86 := cola86[0]
+			cola86 = cola86[1:]
+			if c86 != clave86 && noEmisibles38[c86] && pasosPorBloque40[c86] == 0 {
+				n86.k++
+				set86[grupoPorBloque38[c86]] = true
+			}
+			for _, suc := range bloques[c86].Sucesores {
+				if bloques[suc] == nil || visitados86[suc] {
+					continue
+				}
+				visitados86[suc] = true
+				cola86 = append(cola86, suc)
+			}
+		}
+		grupos86 := []string{}
+		for _, g86 := range grupos60 {
+			if set86[g86] {
+				grupos86 = append(grupos86, g86)
+			}
+		}
+		n86.patron = "{" + strings.Join(grupos86, ",") + "}"
+		nueves86 = append(nueves86, n86)
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -5119,5 +5180,11 @@ func main() {
 	}
 	fmt.Printf("A85_RESUMEN ochoPasos=%d sumaPasosBloques=%d dosPasosA79=%d tresPasosA80=%d cuatroPasosA81=%d cincoPasosA82=%d seisPasosA83=%d sietePasosA84=%d rango210A67Bloques=%d rango210A67Pasos=%d dentroDeRango=%v\n",
 		len(ochos85), sumaPasosBloques85, len(doses79), len(treses80), len(cuatros81), len(cincos82), len(seises83), len(sietes84), conteos67[1], pasosRangos67[1], len(doses79)+len(treses80)+len(cuatros81)+len(cincos82)+len(seises83)+len(sietes84)+len(ochos85) <= conteos67[1] && sumaPasosBloques79+sumaPasosBloques80+sumaPasosBloques81+sumaPasosBloques82+sumaPasosBloques83+sumaPasosBloques84+sumaPasosBloques85 <= pasosRangos67[1])
+	for _, n86 := range nueves86 {
+		fmt.Printf("A86_NUEVE clave=%s grupo=%s alcancePorCierre=%d sumaPasosAlcance=%d patronPropio=%s kPropio=%d nota=noEsFanInDeCeroA69_tiene9PasosNo0_patronKDeSuBFSPropio\n",
+			n86.clave.String(), n86.grupo, n86.alcance, n86.pasosAlc, n86.patron, n86.k)
+	}
+	fmt.Printf("A86_RESUMEN nuevePasos=%d sumaPasosBloques=%d dosPasosA79=%d tresPasosA80=%d cuatroPasosA81=%d cincoPasosA82=%d seisPasosA83=%d sietePasosA84=%d ochoPasosA85=%d rango210A67Bloques=%d rango210A67Pasos=%d dentroDeRango=%v\n",
+		len(nueves86), sumaPasosBloques86, len(doses79), len(treses80), len(cuatros81), len(cincos82), len(seises83), len(sietes84), len(ochos85), conteos67[1], pasosRangos67[1], len(doses79)+len(treses80)+len(cuatros81)+len(cincos82)+len(seises83)+len(sietes84)+len(ochos85)+len(nueves86) <= conteos67[1] && sumaPasosBloques79+sumaPasosBloques80+sumaPasosBloques81+sumaPasosBloques82+sumaPasosBloques83+sumaPasosBloques84+sumaPasosBloques85+sumaPasosBloques86 <= pasosRangos67[1])
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

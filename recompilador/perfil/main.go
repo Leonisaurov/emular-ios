@@ -2671,6 +2671,48 @@ func main() {
 	for _, clave47 := range restantesOrdenados47[:min(10, len(restantesOrdenados47))] {
 		partesTopRestantes47 = append(partesTopRestantes47, fmt.Sprintf("%s:%d:gruposResiduales[%s]", clave47.String(), pasosPorBloque40[clave47], strings.Join(gruposResiduales47[clave47], "+")))
 	}
+	// Culpables residuales del bloque más caliente de la cola (A48):
+	// para el primer restante del ranking de A47 (en esta corrida) se
+	// recomputa su BFS de A40 y se listan los no-emisibles residuales
+	// alcanzados (fuera de la unión de 13 de A46), con PC, grupo y pasos
+	// propios. Solo conjunto alcanzado: sin cadena de sucesores inferida.
+	var bloque48 recompilador.ClaveBloque
+	culpablesResiduales48 := []recompilador.ClaveBloque{}
+	nAlcanzados48, nEnUnion48, sumaPasosResiduales48 := 0, 0, 0
+	partesCulpables48 := []string{}
+	if len(restantesOrdenados47) > 0 {
+		bloque48 = restantesOrdenados47[0]
+		visitados48 := map[recompilador.ClaveBloque]bool{bloque48: true}
+		cola48 := []recompilador.ClaveBloque{bloque48}
+		alcanzados48 := []recompilador.ClaveBloque{}
+		for len(cola48) > 0 {
+			c48 := cola48[0]
+			cola48 = cola48[1:]
+			if noEmisibles38[c48] {
+				alcanzados48 = append(alcanzados48, c48)
+			}
+			for _, suc := range bloques[c48].Sucesores {
+				if bloques[suc] == nil || visitados48[suc] {
+					continue
+				}
+				visitados48[suc] = true
+				cola48 = append(cola48, suc)
+			}
+		}
+		nAlcanzados48 = len(alcanzados48)
+		for _, c48 := range alcanzados48 {
+			if union46[c48] {
+				nEnUnion48++
+			} else {
+				culpablesResiduales48 = append(culpablesResiduales48, c48)
+			}
+		}
+		culpablesResiduales48 = ordenarPorPasos41(culpablesResiduales48)
+		for _, c48 := range culpablesResiduales48 {
+			sumaPasosResiduales48 += pasosPorBloque40[c48]
+			partesCulpables48 = append(partesCulpables48, fmt.Sprintf("%s:%d:%s", c48.String(), pasosPorBloque40[c48], grupoPorBloque38[c48]))
+		}
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -2966,5 +3008,7 @@ func main() {
 		len(restantes47), restantesMultigrupo47, strings.Join(partesGrupos47, ";"))
 	fmt.Printf("A47_TOP_RESTANTES sumaTop10=%d resto=%d totalPasosRestantes=%d top=[%s] nota=ordenPasosDescDesempateClave\n",
 		sumaTopRestantes47, (pasosContaminados40-pasosLiberadosUnion46)-sumaTopRestantes47, pasosContaminados40-pasosLiberadosUnion46, strings.Join(partesTopRestantes47, ";"))
+	fmt.Printf("A48_CULPABLES_RESTANTE bloque=%s pasosBloque=%d nAlcanzados=%d alcanzadosEnUnionExcluida=%d nResidues=%d sumaPasosResidues=%d culpables=[%s] nota=conjuntoResiduoAlcanzadoPorBFSdesdeEseBloque_sinCadenaDeSucesoresInferida\n",
+		bloque48.String(), pasosPorBloque40[bloque48], nAlcanzados48, nEnUnion48, len(culpablesResiduales48), sumaPasosResiduales48, strings.Join(partesCulpables48, ";"))
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

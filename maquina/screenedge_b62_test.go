@@ -385,3 +385,132 @@ func TestEdgeVsPanB62(t *testing.T) {
 	}
 	t.Logf("edge-vs-pan: pan mayor se queda el gesto en banda; el edge no participa")
 }
+
+// TestEdgeInclusividadB62 (condición 1 del crítico): la banda es
+// inclusiva en su borde interior (x <= effX+20): began exactamente
+// en x=40 (effX=20 + 20) CAPTURA; began en x=41 NO captura y el
+// botón subyacente (20,100,80,44) responde su IMP.
+func TestEdgeInclusividadB62(t *testing.T) {
+	m, esc := crearEdgeB62(t, true)
+	adjuntarEdgeB62(t, m, &esc, bordeIzq, true)
+	enviarPanB27(t, m, "began", 40, 150) // exactamente effX+20
+	if !m.panRecogActivo || m.panRecogObj != esc.edge {
+		t.Fatalf("x=40 (borde inclusivo): track=0x%X, esperado captura del edge", m.panRecogObj)
+	}
+	if dx, dy := leerTransEdgeB62(t, m, "edge inclusivo began"); dx != 0 || dy != 0 {
+		t.Fatalf("x=40: translation en callback=(%v,%v), esperado (0,0)", dx, dy)
+	}
+	enviarPanB27(t, m, "ended", 40, 150)
+	drenarEdgeB62(t, m, "edge inclusivo ended")
+
+	m2, esc2 := crearEdgeB62(t, true)
+	adjuntarEdgeB62(t, m2, &esc2, bordeIzq, true)
+	enviarPanB27(t, m2, "began", 41, 120) // effX+21: fuera; punto sobre el botón
+	if m2.panRecogActivo && m2.panRecogObj == esc2.edge {
+		t.Fatal("x=41 capturó el edge (la banda debe ser inclusiva solo hasta effX+20)")
+	}
+	if m2.Registros.R[15] == impEdgeB62 {
+		t.Fatal("x=41 despachó al edge-pan")
+	}
+	cerrarEventoPanB27(m2)
+	tocarB15(t, m2, 41, 120)
+	if m2.Registros.R[15] != impBotonB45 {
+		t.Fatalf("x=41: PC=0x%X, esperado el IMP del botón subyacente", m2.Registros.R[15])
+	}
+	cerrarEventoPanB27(m2)
+	if len(m2.Mensajes) != 0 {
+		t.Fatalf("x=41 dejó marca del edge: %q", m2.Mensajes)
+	}
+	t.Logf("edge-inclusividad: x=40 captura (borde inclusivo), x=41 no y responde el botón")
+}
+
+// TestEdgeScrollAncestroB62 (condición 2 del crítico): con la vista
+// adjunta bajo un UIScrollView con offsetX=30, la banda se mide
+// sobre el rect EFECTIVO descontado (effX=-10; banda Left
+// [-10,10]): began en la posición efectiva pintada dentro de banda
+// (x=5) captura; began en la posición sin descontar (x=25, dentro
+// de la banda si no hubiera offset) NO captura.
+func TestEdgeScrollAncestroB62(t *testing.T) {
+	m, esc := crearEdgeB62(t, true)
+	const winObj = 0x8000
+	scrollObj := uint32(0x7000)
+	m.HLE.Instancias[scrollObj] = "UIScrollView"
+	m.HLE.Vistas[scrollObj] = &VistaUI{Objeto: scrollObj, Clase: "UIScrollView", Rect: [4]float32{0, 0, 320, 480},
+		Padre: winObj, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1,
+		ContentAncho: 400, ContentAlto: 480}
+	m.HLE.Vistas[winObj].Subvistas = []uint32{scrollObj}
+	m.HLE.Vistas[esc.vista].Padre = scrollObj
+	m.HLE.Vistas[scrollObj].Subvistas = []uint32{esc.vista}
+	enviarMensajeHLE(t, m, scrollObj, "setContentOffset:", math.Float32bits(30), math.Float32bits(0), 0)
+	if got := m.HLE.Vistas[scrollObj].ContentOffsetX; got != 30 {
+		t.Fatalf("precondición offsetX=%v, esperado 30", got)
+	}
+	adjuntarEdgeB62(t, m, &esc, bordeIzq, true)
+
+	// Posición efectiva pintada dentro de banda: effX=-10, x=5 ∈ [-10,10].
+	enviarPanB27(t, m, "began", 5, 150)
+	if !m.panRecogActivo || m.panRecogObj != esc.edge {
+		t.Fatalf("began en banda efectiva (x=5): track=0x%X, esperado captura del edge", m.panRecogObj)
+	}
+	if dx, dy := leerTransEdgeB62(t, m, "edge scroll began"); dx != 0 || dy != 0 {
+		t.Fatalf("scroll began: translation=(%v,%v), esperado (0,0)", dx, dy)
+	}
+	enviarPanB27(t, m, "ended", 5, 150)
+	drenarEdgeB62(t, m, "edge scroll ended")
+
+	// Posición sin descontar: x=25 estaría en banda sin offset
+	// ([20,40]) pero la efectiva ya es [-10,10]: NO captura.
+	enviarPanB27(t, m, "began", 25, 150)
+	if m.panRecogActivo && m.panRecogObj == esc.edge {
+		t.Fatal("began en la posición sin descontar (x=25) capturó: la banda no es la efectiva")
+	}
+	if m.Registros.R[15] == impEdgeB62 {
+		t.Fatal("began sin descontar despachó al edge-pan")
+	}
+	cerrarEventoPanB27(m)
+	if len(m.Mensajes) != 2 {
+		t.Fatalf("marcas=%q, esperado solo las del gesto efectivo (began+ended)", m.Mensajes)
+	}
+	t.Logf("edge-scroll: banda sobre el rect efectivo con offsetX=30 (x=5 captura, x=25 no)")
+}
+
+// TestEdgeBordesRightTopBottomB62 (condición 3 del crítico):
+// positivos Right/Top/Bottom con su borde configurado capturan y
+// despachan con la translation exacta leída en callback.
+func TestEdgeBordesRightTopBottomB62(t *testing.T) {
+	casos := []struct {
+		nombre  string
+		mascara uint32
+		beganX  float32
+		beganY  float32
+		movedX  float32
+		movedY  float32
+		expDX   float32
+		expDY   float32
+	}{
+		{"Right", bordeDer, 295, 150, 255, 170, -40, 20},
+		{"Top", bordeArr, 150, 25, 170, 65, 20, 40},
+		{"Bottom", bordeAbj, 150, 295, 170, 255, 20, -40},
+	}
+	for _, c := range casos {
+		m, esc := crearEdgeB62(t, true)
+		adjuntarEdgeB62(t, m, &esc, c.mascara, true)
+		enviarPanB27(t, m, "began", c.beganX, c.beganY)
+		if !m.panRecogActivo || m.panRecogObj != esc.edge {
+			t.Fatalf("%s: began en banda no capturó (track=0x%X)", c.nombre, m.panRecogObj)
+		}
+		if dx, dy := leerTransEdgeB62(t, m, "edge "+c.nombre+" began"); dx != 0 || dy != 0 {
+			t.Fatalf("%s began: translation=(%v,%v), esperado (0,0)", c.nombre, dx, dy)
+		}
+		enviarPanB27(t, m, "moved", c.movedX, c.movedY)
+		if dx, dy := leerTransEdgeB62(t, m, "edge "+c.nombre+" moved"); dx != c.expDX || dy != c.expDY {
+			t.Fatalf("%s moved: translation=(%v,%v), esperado (%v,%v)", c.nombre, dx, dy, c.expDX, c.expDY)
+		}
+		enviarPanB27(t, m, "ended", c.movedX, c.movedY)
+		drenarEdgeB62(t, m, "edge "+c.nombre+" ended")
+		if got := estadoPanB42(t, m, esc.edge); got != gestoPosible {
+			t.Fatalf("%s: estado tras ended=%d, esperado possible(0)", c.nombre, got)
+		}
+		t.Logf("edge-borde-%s: captura en banda y translation exacta en callback", c.nombre)
+	}
+}

@@ -20445,3 +20445,11 @@
 - Comando: `git cherry-pick 6361786 9f8d53c`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit42-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 117 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A83-crítica/B115 en curso; el frente V queda libre tras V47 (las cuarenta y dos demos B34–B114 están registradas y verificadas en destino).
+
+### 2026-12-12 12:35 — A83 integrada (bloques con exactamente 6 pasos); A84 asignada
+- Objetivo: integrar A83 (lista de bloques con 6 pasos propios) tras crítica APROBAR.
+- Hecho: cherry-pick `0a8383c`..`05ceed4` → `main` (`bdc7a08`..`013dc02` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico con binario compilado por él y retirado, más recomputo externo suyo en python3 desde sus líneas A59_BLOQUE): selección por el predicado exacto `pasosPorBloque40==6` sobre el mismo inventario (sin claves en código: grep de las tres claves en el bloque añadido vacío; el `6` definicional no es el conteo sugerido), con exactamente 3 bloques: `thumb:0x12F8C` (alcance-por-cierre 0/0, grupo blx-reg literal completo), `thumb:0x606EC` (alcance 24 contaminados/180 pasos, mismo grupo) y `thumb:0x636E6` (alcance 8/370, grupo tabla OpCPU 42 literal completo), los tres patrón×k propios {} k=0 y rotulados alcance-por-cierre/no fan-in de cero (identidad de contaminadores no recomputable desde líneas A45 no emitidas; límite declarado en DISENO/handoff para cada bloque, verificado por inspección + reproducción numérica). Reconciliación en la misma corrida: subconjunto ==6 (3/18) dentro del rango [2-10] de A67 (14/95) junto a ==2 (1/2), ==3 (0/0), ==4 (2/8), ==5 (0/0) (6 bloques/28 pasos ≤ rango), suma de los 103 = 1663693 y 34 ceros de A66 idénticos. Lectura acotada sin «por qué» ni viabilidad (D5 fuera). Gate `./recompilador ./cpu` verde en destino. Creada A84 (bloques con exactamente 7 pasos propios) asignada a A.
+- Comando: `git cherry-pick 0a8383c 35265d0 05ceed4`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A84/B115-crítica en curso; el frente V queda libre tras V47.

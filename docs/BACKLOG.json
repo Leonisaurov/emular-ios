@@ -3741,7 +3741,7 @@
       "prioridad": 4,
       "dependencias": ["B119-PROGRESS-ENABLED"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-cambio de progreso del deshabilitado (getter inalterado tras setProgress:animated:) y cambio exacto del habilitado una vez por setter, con volcados literales", "generador determinista sin regresión en escenas 1-43 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B121 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "4f2cb2e",
@@ -3760,6 +3760,32 @@
       "commit_base": "4f2cb2e",
       "evidencia": "B121 integrada en main (demo uikit43 verificada por loader+Ejecutar, sha256 completo 5628d7fe94c1672440338564d12e0d740da1b51e6fed42a0f12d841e2e863396 reverificado en destino con regeneración limpia, ruta 200 1387 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V47 probado cuarenta y dos veces",
       "proxima_accion": "Entrada UIKit 43 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "B123-PULL-2ADJ-DISCRIMINACION",
+      "objetivo": "Discriminación experimental del criterio de selección con 2 adjuntos: reordenar las Subvistas del scroll para que el perdedor (menor ID) quede último y verificar que el ganador sigue siendo el mayor ID (orden descendente por objeto), cerrando el incierto menor de B118",
+      "prioridad": 4,
+      "dependencias": ["B118-PULL-LIMITES-TEST"],
+      "criterios_aceptacion": ["test con Subvistas invertidas respecto a B118 (perdedor último): el gesto dispara al mayor ID igualmente (isRefreshing de ese por getter, perdedor intacto), fijando que el criterio no es orden de Subvistas ni de inserción", "si el arnés no permite reordenar Subvistas sin tocar producción, se declara con la evidencia exacta y la siguiente vía, sin afirmar la discriminación", "sin cambios de producción; sin regresión B1-B122 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "2e5dd10",
+      "evidencia": "B122 integrada (escena uikit44 con progress deshabilitado verificada en destino con sha completo, `-run TestDemoUIKit44B122 -v` PASS y regeneración limpia); en B118 el fixture no discriminaba mayor-ID de último-en-Subvistas (2º alloc = mayor ID = último en Subvistas) — incierto menor asentado por el crítico, opcional futuro",
+      "proxima_accion": "Test 2-adjuntos con Subvistas invertidas para discriminar el criterio de selección"
+    },
+    {
+      "id": "V49-REGISTRO-UIKIT44",
+      "objetivo": "Registrar en el manifiesto la cuadragésima cuarta demo UIKit de B122 (web/demos/uikit44.json, bundle demo.nucleo.uikit44, progress deshabilitado) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B122-DEMO-PROGRESS-ENABLED", "V48-REGISTRO-UIKIT43"],
+      "criterios_aceptacion": ["entrada uikit44 («UIKit 44») con estado verificada solo a la evidencia Go (primer progress deshabilitado por la demo con setEnabled:0 tras fijar 0,25, sin mutación tras tap/setters con getter inalterado; habilitado fija 1,0 por clamp y 0,5 exactos una vez, de TestDemoUIKit44B122) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V48 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "2e5dd10",
+      "evidencia": "B122 integrada en main (demo uikit44 verificada por loader+Ejecutar, sha256 completo 6f0dc406a5f4a86539a1305559ab58ee997ac5e00d995ac86c18160d073f0168 reverificado en destino con regeneración limpia, ruta 200 1412 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V48 probado cuarenta y tres veces",
+      "proxima_accion": "Entrada UIKit 44 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

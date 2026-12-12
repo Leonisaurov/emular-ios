@@ -19994,3 +19994,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin`; `make build-js`.
 - Salida: cherry-pick limpio; diff de 6 ficheros; tests `ok`; regeneración sin cambios; `200 1695`.
 - Estado: HECHO. Siguiente vía: A68-crítica/B89/V34 en curso.
+
+### 2026-12-12 06:47 — V34 integrada (registro de uikit29); gate con click «UIKit 29» en destino
+- Objetivo: integrar V34 (vigesimonovena demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `528a16a`+`94771ae` → `main` (`aa2ce72`..`6377d10`): entrada «UIKit 29» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B88 (tap con setCancelsTouchesInView:0 desde la demo despacha recognized una vez y la vista propia recibe moved/ended tras el IMP en secuencia asertada, con el control true solo «TAP») y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 49, grid 43 = 39 sin dock + 4 duplicadas del dock, dock 4; el conteo ingenuo de enLauncher no es el grid). El crítico dejó la lista literal de eventos de la sonda como `incierto` (no re-sondó por presupuesto), así que el gate conjunto en destino lo cierra el orquestador aquí con números propios: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda con espera al motor listo: click `.app[data-app="UIKit 29"]` → `sel="UIKit 29"`, `bundle=demo.nucleo.uikit29`, `pasos=82`, `pixeles=153600`, eventos reales `VistaDemo addGestureRecognizer:`/`setCancelsTouchesInView:`.
+- Comando: `git cherry-pick 528a16a 94771ae`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit29-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 82 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A68-condiciones/B89-condiciones en curso; el frente V queda libre tras V34 (las veintinueve demos B34–B88 están registradas y verificadas en destino).

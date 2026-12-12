@@ -4686,6 +4686,69 @@
     ok  	nucleo/maquina	0.011s
     ```
 
+- Entrega B65 (2026-12-11, misma rama, sin push; commits `2bfc764`
+  escena 18 generador+JSON, `f269fc7` test —este handoff va en el
+  siguiente). Decimoctava escena web ejecutable con press
+  `web/demos/uikit18.json` (bundle `demo.nucleo.uikit18`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit18.json`, 1441 B, sha256 nuevo
+  `4c356c42…7326b9`), generada por `cmd/genbin/uikit18.go`
+  reutilizando el mini-ensamblador y los campos `clases`/`metodos`
+  (escenas 1–17 y demás fixtures de genbin byte a byte intactos:
+  mismos sha256 tras regenerar — en la misma corrida, `git status`
+  limpio tras regenerar dos veces). Mapa: el ARM de la demo crea
+  por `_objc_msgSend` (svc #7) la ventana clave visible y una
+  `UIView` objetivo (20,20,280,280), crea un
+  `UIPressGestureRecognizer` con `initWithTarget:action:` (target =
+  la ventana creada por la demo; acción `alPresionar:`) y lo
+  adjunta con `addGestureRecognizer:` — selectores y semántica
+  exactos de B64 (began al presionar dentro de la vista sin esperar
+  duración ni soltar, tolerancia de 10 pt euclídeos, ended al
+  soltar). El IMP de `alPresionar:` es ARM real (clase `UIWindow`
+  en `metodos`): lee el getter `state` vía svc #7 DURANTE el
+  callback y deja marca «PRESS» vía `_NSLog` (svc #6, como en
+  B43/B44/B46/B48/B50/B57/B59/B61/B63). Layout fijo del IMP (mov
+  r0,r2 + movw/movt r1 + svc #7 = 4 instrucciones): al retornar el
+  getter el PC es IMP+0x10, con r0 = estado — el test avanza
+  instrucción a instrucción hasta ese PC y lee el registro EN ese
+  instante, dentro del IMP (mismo método que
+  B42-condiciones/B44/B48/B59/B61/B63). Test por la vía real
+  (`TestDemoUIKit18B65`: loader JSON → `Ejecutar`, sin montar HLE
+  a mano ni fijar `UIActiva` — la promoción V5 actúa en el primer
+  toque, como en B44/B46/B48): (a) began dentro de la vista +
+  moved dentro de tolerancia + ended ⇒ began/changed/ended con
+  los estados 1/2/3 LEÍDOS DENTRO del IMP, una marca «PRESS» por
+  dispatch y vuelta a `possible` al siguiente began (persistencia
+  `ended` declarada en B64); (b) control negativo en carga fresca:
+  moved que supera la tolerancia (+20 > 10 pt) ⇒ cancelación sin
+  ended del press ni marca nueva y estado de vuelta en `possible`
+  (en la ruta demo no hay clase de vista genérica con IMPs
+  0x710x: el moved sigue la cadena normal y aserta por estado/
+  marcas, como en B64-condiciones el PC 0x7101 del arnés
+  fabricado). Determinismo: dos regeneraciones seguidas dejan el
+  árbol limpio y el mismo sha256. Servida en el 8773 (sigue vivo):
+  `curl …/demos/uikit18.json` → `200 1441`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit18B65 -v ./maquina/
+    === RUN   TestDemoUIKit18B65
+        uikit18_demo_b65_test.go:126: uikit18-demo: ventana=0x4000 vista=0x4004 press=0x4008 IMP=0x8138
+        uikit18_demo_b65_test.go:144: uikit18-press: began con estado 1 leído dentro del IMP
+        uikit18_demo_b65_test.go:167: uikit18-press: changed(2) y ended(3) leídos en callback
+        uikit18_demo_b65_test.go:193: uikit18-press-cancelado: moved +20 cancela sin ended ni marca nueva
+    --- PASS: TestDemoUIKit18B65 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.007s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit18.json
+    200 1441
+    $ sha256sum web/demos/uikit18.json
+    4c356c42e482404092d21b5b69aacd92ad613b84336ec7f071b34f344c7326b9  web/demos/uikit18.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.342s
+    ok  	nucleo/loader	0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

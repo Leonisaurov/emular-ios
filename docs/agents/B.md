@@ -9399,6 +9399,72 @@
     ok  \tnucleo/loader\t0.004s
     ```
 
+- Entrega B130 (2026-12-11, misma rama, sin push; commit
+  `5d98eb8` test —este handoff va en el siguiente; tests-only,
+  sin cambios de producción). Caracterización por ejecución del
+  drenado en `terminada` con UI INACTIVA (cobertura no
+  ejercitada asentada en B127/B128: el bloque legado B127 y el
+  bypass B88 en terminada omiten los checks
+  `UIActiva`/`VistaObjeto!=0` que sí exige el drenado FIFO de
+  `Paso`, `maquina.go:1107`):
+  - QUÉ PONE «UI inactiva» en este modelo (con líneas):
+    `UIActiva` es campo de `EstadoHLE` que producción SOLO
+    pone a true (`= true` en `IniciarUIKit`
+    `frameworks.go:1232`, promoción V5 `dyld.go:4718`,
+    temporizador de `Paso` `maquina.go:962` y
+    `dyld.go:3353`; grep en código no-test: ninguna asignación
+    a false) y `VistaObjeto=0` es solo su valor inicial
+    (ninguna asignación a 0 en producción). Es decir: el
+    estado UI-inactiva-con-cola-en-terminada NO es alcanzable
+    por camino real en este modelo — solo es falseable a mano
+    en el fixture tras el montaje real (manipulación declarada
+    en el test: `UIActiva=false`, `VistaObjeto=0` directos
+    sobre los campos, patrón de los fixtures del paquete)—,
+    y el resultado medido abajo es un hecho del modelo ante
+    esa manipulación declarada, no una afirmación de
+    comportamiento de producción para un estado que
+    producción nunca produce.
+  - RESULTADO MEDIDO por ítem (pre-drenado asertado en ambos:
+    cola con el ítem, `UIActiva=false`, `VistaObjeto=0`, sin
+    inicio ni marcas; drenado por producción
+    `AtenderFlujoEventos`/`Ejecutar` como en B127/B128):
+    LEGADO (ended dy=100 del escenario B127): se entrega y
+    dispara el pull una vez (`isRefreshing` true por getter,
+    cola vacía) — la entrega pasa por
+    `enviarToqueSelector`, cuya promoción V5
+    (`dyld.go:4711-4727`) reactiva la UI al momento
+    (`UIActiva=true`, `VistaObjeto=Ventana` asertados tras la
+    entrega) porque el fixture tiene ventana visible.
+    BYPASS solo (montaje B128: `encolarToqueVista` a la
+    VistaPrueba con IMP real): marca exactamente una vez
+    («BYPASS») y la cola queda vacía, también con la UI
+    promocionada en la entrega. Ningún ítem se pierde en
+    silencio ni queda encolado (asertado len==0 en ambos).
+    Delta `EventosBucle` 0 en ambos subcasos.
+  - DIVERGENCIA declarada entre vías (sin «arreglarla» en
+    esta tarea): el guard del drenado FIFO de `Paso`
+    (`UIActiva ∧ VistaObjeto!=0`, `maquina.go:1107`) no
+    existe en los drenados en terminada (legado B127 y
+    bypass B88), pero la entrega por `enviarToqueSelector`
+    re-promociona la UI si hay ventana visible (V5): con
+    ventana NO visible, ese mismo camino re-encolaría el
+    ítem (`dyld.go:4722-4726`) —límite declarado: el
+    escenario no falsifica ese subcaso porque el fixture
+    siempre tiene ventana clave visible—.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPullTerminadaUIInactiva' -v ./maquina/
+    === RUN   TestPullTerminadaUIInactivaB130
+        pullrefresh_uiinactiva_b130_test.go:119: pull-terminada-sinUI: legado y bypass se entregan pese a UI inactiva (promoción V5 en la entrega), divergencia declarada frente al guard FIFO de Paso
+    --- PASS: TestPullTerminadaUIInactivaB130 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.271s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -20026,3 +20026,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1921`.
 - Estado: HECHO. Siguiente vía: A69-crítica/B91/V35 en curso.
+
+### 2026-12-12 06:59 — A69 integrada (fan-in de los bloques cero); A70 asignada
+- Objetivo: integrar A69 (fan-in de los 34 ceros sobre los 775) tras crítica APROBAR.
+- Hecho: cherry-pick `647d3ee`..`d3073cb` → `main` (`c330f28`..`29b1b6d` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por re-corrida sana del crítico con binario propio compilado y retirado con `rm -f` puntual —disco entonces con ~1,1 GiB libres, sin ENOSPC— y agregación externa suya en python3 sobre las líneas A59_BLOQUE/A69_FANIN de su volcado): selección por el mismo predicado `pasosPropios==0` sobre el inventario de A59 (mapa de conjuntos BFS sin duplicados intra-contaminado) con suma de fan-ins 716 y suma de pasos por fan-in 705814 (doble conteo declarado: un contaminado que alcanza dos ceros cuenta en ambos), 9 bloques cero con fanIn=0 (desplazamiento 0x60AD0/0x60C06/0x627E8/0x62874, extender 0x6A0B2/0x6A0BA, blx-reg 0x6007E/0x6065E/0x6067E), máximo 0x5FE44 con 60 contaminados/5709 pasos y dos bloques con 53 contaminados/332462 pasos cada uno (0x60CAC desplazamiento, 0x60C9C extender); los 34 cubiertos son exactamente la lista de A66 con conteos por grupo idénticos, y DISENO/handoff rotulan el límite de cobertura (el BFS no se recomputó fuera del instrumento: la genuinidad descansa en inspección del código ejecutado + reproducción numérica exacta). Gate `./recompilador ./cpu` verde en destino. Creada A70 (unión de ceros alcanzados por contaminado) asignada a A.
+- Comando: `git cherry-pick 647d3ee c0a86f8 d3073cb`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A70/B91-condiciones en curso; el frente V queda libre tras V34.

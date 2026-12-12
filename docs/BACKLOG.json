@@ -2922,7 +2922,7 @@
       "prioridad": 4,
       "dependencias": ["A68-RANGOS-GRUPO"],
       "criterios_aceptacion": ["por bloque cero: nº de contaminados que lo alcanzan y suma de pasos de esos contaminados, recomputado desde los cierres de A40/A45 en la misma corrida sana, determinista ×2 salvo TIEMPO", "lectura acotada a esta traza/modelo sin afirmar por qué tienen 0 pasos ni viabilidad al «arreglar» bloque alguno (D5 fuera de alcance); la agregación fuerte sigue siendo sobre líneas emitidas de A59", "equivalencia A36 y conteos A38-A68 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "b4fc145",
@@ -2954,6 +2954,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B90 integrada en main (demo uikit30 verificada por loader+Ejecutar, sha 25d61dd8…91e0c64c reverificado en destino con regeneración limpia, ruta 200 1921 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V34 probado veintinueve veces",
       "proxima_accion": "Entrada UIKit 30 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "A70-UNION-CEROS",
+      "objetivo": "Unión de ceros alcanzados por contaminado: distribución de los 775 contaminados de A40 según cuántos bloques cero (de los 34 de A66) alcanza su cierre BFS (0,1,2,…) y pasos contaminados por cubeta, en la traza sana de 10M",
+      "prioridad": 4,
+      "dependencias": ["A69-FANIN-CEROS"],
+      "criterios_aceptacion": ["histograma por nº de bloques cero alcanzados (conteo de contaminados y suma de sus pasos por cubeta) recomputado desde los cierres de A40/A45 y el predicado de A66 en la misma corrida sana, determinista ×2 salvo TIEMPO", "la suma de fan-ins de A69 (716) se reconcilia como suma sobre contaminados de su nº de ceros alcanzados, sin presentarla como conteo de contaminados; lectura acotada sin afirmar viabilidad (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A69 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "29b1b6d",
+      "evidencia": "A69: fan-in por bloque cero verificado externamente (suma 716/705814 con doble conteo declarado; 9 ceros con fanIn=0 y dos con 53 contaminados/332462 pasos); cuántos contaminados alcanzan ≥1 cero y con qué multiplicidad no está emitido",
+      "proxima_accion": "Emitir el histograma por contaminado de nº de ceros alcanzados reconciliando su suma con 716"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -4812,6 +4812,32 @@
     ok  	nucleo/loader	0.003s
     ```
 
+- Condición bloqueante del crítico B66 (commits `116c31b` test rojo,
+  `d783c80` guarda —esta nota va en el siguiente): un ended FUERA
+  del rect en X mutaba y despachaba por la ruta directa
+  (`aplicarPaginaDesdeXY` solo guardaba Y; el segmentado sí guarda
+  X). Corregido en general espejo de la guarda X del segmentado:
+  `rel<0 || rel>ancho` (rect efectivo) retorna sin mutar ni
+  despachar, cubriendo ambos bordes con el mismo predicado. Test
+  (`TestPaginaEndedFueraRectXB66`): began dentro (actual=2) +
+  ended en X=10000 ⇒ sigue en 2 sin PC del IMP; borde simétrico
+  ended en X=−50 ídem. Rojo antes del fix («ended en X=10000
+  despachó valueChanged»), verde después.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPaginaEndedFueraRectXB66' -v ./maquina/
+    === RUN   TestPaginaEndedFueraRectXB66
+        pagecontrol_b66_test.go:281: ended en X=10000 despachó valueChanged (falta la guarda X)
+    --- FAIL: TestPaginaEndedFueraRectXB66 (0.00s)
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPagina' -v ./maquina/
+    === RUN   TestPaginaEndedFueraRectXB66
+        pagecontrol_b66_test.go:298: pagina-fuerax: ended en X=10000 y X=-50 no mutan ni despachan
+    --- PASS: TestPaginaEndedFueraRectXB66 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.004s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

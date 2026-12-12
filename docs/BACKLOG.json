@@ -2766,7 +2766,7 @@
       "prioridad": 4,
       "dependencias": ["B84-DEMO-NAVBAR-ITEMS"],
       "criterios_aceptacion": ["viewControllers round-trip con identidad/contenido discriminante (2+ VCs) y selectedIndex por defecto declarado con clamp a [0,n-1] fijado por test", "tap en segmento i fija selectedIndex=i (getter) una vez por gesto tracking-gated; tap en el segmento ya seleccionado no cambia nada (declarado)", "sin regresión B1-B84 (suite completa en verde, incl. UITabBar B21/B19); si la superficie ya existe equivalente en tu modelo, entrégalo como bloqueo evidenciado sin duplicar la clase"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "e729502",
@@ -2796,4 +2796,21 @@
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "d64e0d4",
-      "evidencia": "A65: part
+      "evidencia": "A65: partición cero/>0 por grupo verificada externamente (34 ceros: blx-reg 21, desplazamiento 5, extender 4, registro 3, mul 1, tablas/mla 0) sin emitir las claves de los ceros",
+      "proxima_accion": "Emitir las 34 claves con 0 pasos propios agrupadas por familia, reconciliando conteos con A65"
+    },
+    {
+      "id": "E1-REGRESION-SEGURIDAD",
+      "objetivo": "Suite de regresión y robustez independiente: fuzzing acotado de loader/Mach-O/ZIP, límites de memoria y rutas, fugas en sesiones largas (sin calificar crecimiento como fuga sin demostrarlo)",
+      "prioridad": 5,
+      "dependencias": ["H0-INFRA"],
+      "criterios_aceptacion": ["entradas malformadas sin escapes fuera del sandbox ni cuelgues", "informe con defectos convertidos en tareas nuevas del backlog"],
+      "estado": "PENDIENTE",
+      "responsable": "E (opcional)",
+      "archivos": ["loader/*", "cmd/* (arneses)", "docs/PLAN-TESTS.md"],
+      "commit_base": "da19a0a",
+      "evidencia": "",
+      "proxima_accion": "Activar como quinto trabajador solo si A–D no saturan CPU/inferencia"
+    }
+  ]
+}

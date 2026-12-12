@@ -20034,3 +20034,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A70/B91-condiciones en curso; el frente V queda libre tras V34.
+
+### 2026-12-12 07:02 — V35 integrada (registro de uikit30); gate con click «UIKit 30» en destino
+- Objetivo: integrar V35 (trigésima demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `8620e7f`+`54d4904` → `main` (`83a3445`..`4bfee53`): entrada «UIKit 30» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B90 (primer item deshabilitado por la demo con setEnabled:0 sin captura ni marca; habilitado «DOS» exactamente una vez con su title «Dos» asertado dentro del IMP) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 50, grid 44 = 40 sin dock + 4 duplicadas del dock, dock 4; el conteo ingenuo de enLauncher no es el grid). El crítico dejó píxeles/lista de eventos como `incierto` (no re-sondó por presupuesto), así que el gate conjunto en destino lo cierra el orquestador aquí con números propios: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda con espera al motor listo: click `.app[data-app="UIKit 30"]` → `sel="UIKit 30"`, `bundle=demo.nucleo.uikit30`, `pasos=108`, `pixeles=153600`, eventos reales `UIToolbar setItems:`/`UIBarButtonItem setEnabled:`.
+- Comando: `git cherry-pick 8620e7f 54d4904`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit30-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 108 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A70/B91-condiciones en curso; el frente V queda libre tras V35 (las treinta demos B34–B90 están registradas y verificadas en destino).

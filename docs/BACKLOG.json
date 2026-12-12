@@ -2948,7 +2948,7 @@
       "prioridad": 4,
       "dependencias": ["B90-DEMO-BARITEM-ENABLED", "V34-REGISTRO-UIKIT29"],
       "criterios_aceptacion": ["entrada uikit30 («UIKit 30») con estado verificada solo a la evidencia Go (primer item deshabilitado por la demo con setEnabled:0 sin captura ni marca; habilitado «DOS» exactamente una vez con su title «Dos» asertado dentro del IMP, de TestDemoUIKit30B90) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V34 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "9f73fa2",

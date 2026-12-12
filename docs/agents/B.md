@@ -6345,6 +6345,69 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B87 (2026-12-11, misma rama, sin push; commits `ccd41cb`
+  caracterización, `ac50c7f` modelo, `4e8fd3c` tests —este
+  handoff va en el siguiente). La doble entrega de
+  `cancelsTouchesInView=false` (B79) se extiende al
+  `UITapGestureRecognizer` reutilizando la MISMA cola/drenado
+  B79 (`toqueEnCola` extendido + `FinalizarEvento`/`Paso`), sin
+  camino paralelo ni segundo evento concurrente.
+  - CARACTERIZACIÓN previa de la línea base (commit propio,
+    antes de tocar producción,
+    `TestTapCancelsLineaBaseB87`): con el defecto true, el tap
+    capturado no entrega NADA a la vista — began captura sin
+    dispatch (sin touchesBegan), moved dentro de tolerancia
+    tampoco llega ni despacha, y solo el ended limpio despacha
+    `recognized` UNA vez (sin touchesEnded). Ese es el contrato
+    de true.
+  - ALCANCE DECLARADO con false: predicado acotado = la rama
+    `EsTap` (tap puro por construcción) con flag=false y toque
+    dentro de tolerancia B45: moved encola bypass a la vista
+    adjunta (`touchesMoved:withEvent:`) y ended limpio encola
+    `touchesEnded:withEvent:` tras despachar `recognized` una
+    vez. **began NO entrega** (igual que el pan B79: alcance
+    moved/ended declarado, no began). Moved/ended fuera de
+    tolerancia cancelan el tap sin bypass (línea base). El
+    drenado es el de B79: en moved el tap no abre evento propio,
+    así que el bypass se drena en el siguiente límite de `Paso`
+    sin evento activo; en ended se drena al cerrar el evento
+    del `recognized` en `FinalizarEvento` — siempre secuencial,
+    nunca concurrente, destino = vista adjunta (condición B79).
+  - Con true (defecto o fijado por setter) la entrega es
+    idéntica a la línea base caracterizada (test explícito).
+    Sin captura con false (deshabilitado B70 o fuera de la
+    vista) la entrega normal sigue intacta y sin bypass
+    fantasma (fijado por test). Long-press/swipe/pinch/
+    rotation/edge-pan/press NO cambian (fuera de alcance
+    declarado; el pinch ya quedó excluido en B79). Exclusión
+    por objeto mayor y robo de slot B45-condiciones intactos
+    (suite completa verde como evidencia).
+  - Nota de entorno: el disco estuvo al 100 % en rondas
+    previas; en esta tarea había ~1,3G libres y no hizo falta
+    liberar caché.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestTapCancels' -v ./maquina/
+    === RUN   TestTapCancelsLineaBaseB87
+        tap_cancels_b87_test.go:47: tap-cancels-base: la vista no recibe touches; solo recognized al ended limpio
+    --- PASS: TestTapCancelsLineaBaseB87 (0.00s)
+    === RUN   TestTapCancelsFalseDobleEntregaB87
+        tap_cancels_b87_test.go:115: tap-cancels-false: vista recibe moved/ended tras el recognizer; recognized una vez
+    --- PASS: TestTapCancelsFalseDobleEntregaB87 (0.00s)
+    === RUN   TestTapCancelsTrueEsBaseB87
+        tap_cancels_b87_test.go:141: tap-cancels-true: entrega idéntica a la línea base caracterizada
+    --- PASS: TestTapCancelsTrueEsBaseB87 (0.00s)
+    === RUN   TestTapCancelsFalseSinCapturaB87
+        tap_cancels_b87_test.go:179: tap-cancels-sincaptura: entrega normal intacta deshabilitado y fuera de la vista
+    --- PASS: TestTapCancelsFalseSinCapturaB87 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.003s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.254s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -3793,7 +3793,7 @@
       "prioridad": 4,
       "dependencias": ["A87-DIEZ-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==11 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [11-100] de A67 presente e idéntico en la misma salida (23 bloques/818 pasos), con expresiones en orden ascendente; lectura acotada sin viabilidad (D5 fuera) y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A87 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "273392e",
@@ -3825,6 +3825,19 @@
       "commit_base": "85c0c49",
       "evidencia": "B124 integrada (cierres solo-X/idle PASS en destino 10/10 focal, cita dyld.go corregida en destino a :1869); mejora opcional sugerida por el crítico: centinela en el destino sret para que un borrado futuro del case contentOffset no pase leyendo ceros",
       "proxima_accion": "Centinela en destino sret del test solo-X y verificación de sobrescritura completa"
+    },
+    {
+      "id": "A89-DOCE-PASOS",
+      "objetivo": "Bloques con exactamente 12 pasos propios: lista literal de las claves con pasosPropios==12 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, dentro del rango [11-100] de A67, o ausencia medida declarada sin forzar",
+      "prioridad": 4,
+      "dependencias": ["A88-ONCE-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==12 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [11-100] de A67 presente e idéntico en la misma salida (23/818), junto a ==11 en orden ascendente; lectura acotada sin viabilidad (D5 fuera), sin citar flags internos como guardas independientes y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A88 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "6bc8f1b",
+      "evidencia": "A88: exactamente 1 bloque con 11 pasos propios (thumb:0x60654 alcance 15/170 blx-reg literal completo, patrón {} k=0) dentro del rango [11-100] de A67 (23/818, recomputo externo del crítico en su corrida sana); los bloques con exactamente 12 pasos nunca se han medido con predicado propio",
+      "proxima_accion": "Emitir las claves con pasosPropios==12 con grupo literal, alcance-por-cierre y reconciliación con el rango [11-100] de A67"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

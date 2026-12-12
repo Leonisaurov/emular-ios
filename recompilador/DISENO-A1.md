@@ -1132,3 +1132,29 @@ acumulativa sea viable (medición posterior y decisión D5, fuera de
 alcance)—. La equivalencia de A36, los conteos de A38/A40/A41/A44/A45/A46,
 los snapshots de A26/A27 y el predicado quedan intactos en la misma
 corrida.
+
+**Culpables residuales del top de la cola (A48, solo instrumento):** para
+`thumb:0x60B68` (115797 pasos, primer restante de A47 en esta corrida) se
+recomputa su BFS de A40: alcanza **8** no-emisibles, **ninguno** entre los
+13 excluidos en A46 (los 8 son residuales; solo conjunto alcanzado por
+ese BFS, sin cadena de sucesores inferida): `0x60B4C` (desplazamiento por
+registro, 45930), `0x60B1E` (extender, 41337), `0x60BB6` (extender,
+36744), `0x60B8A` (desplazamiento, 22965), `0x60C00` (desplazamiento,
+1946), `0x60C44` (desplazamiento, 1529), `0x60C9C` (extender, 0) y
+`0x60CAC` (desplazamiento, 0). Suma: **150451 pasos propios = 129,9 % de
+los 115797 del bloque; 36,8 % de los 408566 de la cola; 9,0 % de los
+1663693 de los 103** (los tres primeros culpables suman 123011, el 81,8 %
+de esa suma). Aclaración del 129,9 % (sentido H-135): el numerador son
+los pasos propios de los bloques culpables en la traza y el denominador
+los pasos propios del bloque `0x60B68` —conjuntos disjuntos de
+bloques—; un culpable puede ejecutarse por otras vías mucho más que el
+bloque que lo alcanza estáticamente en su cierre, luego >100 % es
+posible sin doble conteo; las cifras sin doble conteo para comparar
+totales son el 36,8 % sobre 408566 y el 9,0 % sobre 1663693. Lectura
+acotada a esta traza/modelo: solo 8 PC concretos —con tres dominantes—
+concentran la contaminación residual del bloque más caliente de la cola,
+y ninguno estaba entre los 13 excluidos en A46; sin afirmar que
+«arreglando X» la ruta acumulativa sea viable (medición posterior y
+decisión D5, fuera de alcance)—. La equivalencia de A36, los conteos de
+A38/A40/A41/A44/A45/A46/A47, los snapshots de A26/A27 y el predicado
+quedan intactos en la misma corrida.

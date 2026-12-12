@@ -6797,6 +6797,54 @@
     ok  \tnucleo/maquina\t0.003s
     ```
 
+- Entrega B92 (2026-12-11, misma rama, sin push; commits `f880388`
+  escena 31 generador+JSON, `806459d` test —este handoff va en el
+  siguiente). Trigésima primera escena web ejecutable con botón
+  deshabilitado `web/demos/uikit31.json` (bundle
+  `demo.nucleo.uikit31`, NO registrada en `web/demos.js`: eso lo
+  hará V con esta evidencia; ruta `demos/uikit31.json`, 1735 B,
+  sha256 nuevo `dd21dafb…4e9a8d2b5d`), generada por
+  `cmd/genbin/uikit31.go` reutilizando el mini-ensamblador y los
+  campos `clases`/`metodos`, patrón de las escenas B80/B88
+  (escenas 1–30 y demás fixtures de genbin byte a byte intactos:
+  mismos sha256 tras regenerar — en la misma corrida, `git
+  status` limpio tras regenerar dos veces). Mapa: el ARM de la
+  demo crea por `_objc_msgSend` (svc #7) la ventana clave
+  visible y DOS `UIButton` con frames disjuntos
+  (20,20,140,44) y (180,20,140,44), cada uno con
+  `addTarget:action:forControlEvents:` (touchUpInside = 64) a la
+  ventana con IMPs ARM reales en `metodos` bajo `UIWindow` que
+  marcan «UNO»/«DOS» vía `_NSLog`; DESHABILITA el primero con
+  `setEnabled:0` desde la propia demo — semántica exacta de B91
+  (solo-UIButton; el otro queda en su defecto true por valor
+  cero). Test por la vía real (`TestDemoUIKit31B92`: loader
+  JSON → `Ejecutar`, sin montar HLE a mano ni fijar `UIActiva`
+  — promoción V5 en el primer toque): `isEnabled` por getter
+  svc #7 de ambos objetos reales = false (fijado por la demo) /
+  true (defecto); (a) tap completo en el deshabilitado (centro
+  90,42) ⇒ sin marca de su IMP, con la cadena normal observable
+  (`ToquesEntregados` crece); (b) tap en el habilitado (250,42)
+  ⇒ «DOS» exactamente una vez (delta `EventosBucle` == 1
+  asertado, pin de la condición B91).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit31B92 -v ./maquina/
+    === RUN   TestDemoUIKit31B92
+        uikit31_demo_b92_test.go:92: uikit31-demo: ventana=0x4000 uno=0x4004@0x81D0 off dos=0x4008@0x81E0 on
+        uikit31_demo_b92_test.go:128: uikit31-taps: deshabilitado sin marca; habilitado DOS una vez con delta 1
+    --- PASS: TestDemoUIKit31B92 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\n' http://127.0.0.1:8773/demos/uikit31.json
+    200 1735
+    $ sha256sum web/demos/uikit31.json
+    dd21dafb3155319605eec051b52145b4dd08466ea0879583a98c902e9a8d2b5d  web/demos/uikit31.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.267s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

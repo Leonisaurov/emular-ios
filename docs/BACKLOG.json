@@ -3104,7 +3104,7 @@
       "prioridad": 4,
       "dependencias": ["B96-DEMO-SLIDER-ENABLED"],
       "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos steppers (defecto true; mecánica exacta del defecto declarada con líneas)", "con false el tap en + y en − no cambia el valor (getter inalterado) ni despacha (delta 0, cadena normal observable); rehabilitar restaura ± exactamente una vez por tap (delta asertado)", "sin regresión B1-B96 (suite completa en verde, incl. steppers habilitados); resto de UIControl fuera de alcance declarado sin afirmar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "90f7300",
@@ -3136,6 +3136,19 @@
       "commit_base": "3fb6cec",
       "evidencia": "A73: solo 21 de 561 pares de ceros comparten ≥1 contaminado (Σpares=718=ΣC(k,2)n(k) de A70 en la misma corrida), con el top en el clúster blx-reg y el par cruzado desplazamiento+extender a 53/332462; el desglose mismo/distinto grupo no está emitido",
       "proxima_accion": "Emitir pares con compartidos ≥1 y su suma separando mismo grupo de distinto grupo, reconciliando con 21/718"
+    },
+    {
+      "id": "B98-DEMO-STEPPER-ENABLED",
+      "objetivo": "Escena web ejecutable con stepper deshabilitado (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): la demo crea DOS UIStepper, deshabilita uno con setEnabled:0 desde la propia demo (el otro queda habilitado por defecto); el test por la vía real asevera sin-cambio del deshabilitado en ambas mitades y cambio del habilitado exactamente una vez por tap",
+      "prioridad": 4,
+      "dependencias": ["B97-STEPPER-ENABLED"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-cambio del deshabilitado (isEnabled=false y valor inalterado por getters) y cambio+dispatch del habilitado exactamente una vez por tap, con volcados literales", "generador determinista sin regresión en escenas 1-33 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B97 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "79f490a",
+      "evidencia": "B97 integrada (enabled solo-UIStepper con defecto por valor cero desde alloc, ambas mitades y pin sin-vista verificados en destino); el stepper deshabilitado no tiene escena web todavía",
+      "proxima_accion": "Generar escena con un stepper deshabilitado desde la demo y test de taps ± por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

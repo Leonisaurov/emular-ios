@@ -20146,3 +20146,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A74/B97-integración en curso; el frente V queda libre tras V38.
+
+### 2026-12-12 07:32 — B97 integrada (enabled de UIStepper); B98 asignada
+- Objetivo: integrar B97 (`enabled` solo-UIStepper) cumpliendo su condición de pin sin-vista.
+- Hecho: cherry-pick `b2fa18b`..`99980d0` → `main` (`46d07bf`..`79f490a` en la línea integrada, sobre la línea real de B96 —nunca merge—): `setEnabled:`/`isEnabled` para UIStepper distinguidos por clase del receptor tras recognizer/bar-item/botón/switch/slider en el caso existente (B70/B89/B91/B93/B95 intactos), con la mecánica exacta del defecto verificada por el crítico (flag invertido a cero; la vista del stepper SÍ nace en alloc vía obtenerVista —junto al stepper en B32-condiciones— así que el defecto TRUE vale por valor cero desde alloc, y el getter sin vista devuelve true sin crearla, fijado por pin ejecutable en re-crítica sobre el receptor-clase 0x6000 sin entrada en Vistas: R0=1 y sigue sin entrada tras la llamada, discriminante frente a un getter que creara la vista). Semántica solo-UIStepper fijada por tests ejecutados en ambas rondas: deshabilitado sin captura, sin cambio de valor (getter inalterado en ambas mitades ±, no solo ausencia de marca) ni dispatch (Δ0, continuación 0x7102/0x7101/0x7100 con PCs exactos fijados en el pin), rehabilitado con cambio+dispatch exactamente una vez por tap (Δ==1 por mitad), disable a mitad sin cambio ni dispatch, superpuesto que no bloquea al habilitado debajo, precedencia intacta y sin distinción visual por enabled (declarado). Resto de UIControl fuera de alcance sin afirmar. Gate `./maquina ./loader` verde en destino y WASM reconstruido. Creada B98 (escena demo con stepper deshabilitado) asignada a B.
+- Comando: `git cherry-pick b2fa18b 7392e00 d2fe5df 88d715a 99980d0`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A74/B98 en curso; el frente V queda libre tras V38.

@@ -2821,6 +2821,61 @@ func main() {
 	for _, clave50 := range restantesOrdenados50[:min(10, len(restantesOrdenados50))] {
 		partesTopRestantes50 = append(partesTopRestantes50, fmt.Sprintf("%s:%d:familiasResiduales[%s]", clave50.String(), pasosPorBloque40[clave50], strings.Join(gruposResiduales50[clave50], "+")))
 	}
+	// Sensibilidad de la familia desplazamiento residual (A51): conjunto
+	// exacto = no-emisibles de desplazamiento fuera de la unión 21. Se
+	// excluye además ese conjunto y se recalcula por subconjunto sobre
+	// los restantes de A50 (cada bloque cuenta una vez; sin restar filas
+	// de A50). Solape: restantes que tocan desplazamiento residual y
+	// además otra familia residual (no se liberan).
+	grupoDesp51 := ""
+	for g51 := range gruposCausa38 {
+		if strings.Contains(g51, "desplazamiento por registro") {
+			grupoDesp51 = g51
+		}
+	}
+	residDesp51 := map[recompilador.ClaveBloque]bool{}
+	for c51 := range noEmisibles38 {
+		if !union2149[c51] && strings.Contains(grupoPorBloque38[c51], "desplazamiento por registro") {
+			residDesp51[c51] = true
+		}
+	}
+	excluidos51 := map[recompilador.ClaveBloque]bool{}
+	for c51 := range union2149 {
+		excluidos51[c51] = true
+	}
+	for c51 := range residDesp51 {
+		excluidos51[c51] = true
+	}
+	liberados51, pasosLiberados51 := 0, 0
+	tocanDesp51, liberadosQueTocan51, noLiberadosQueTocan51 := 0, 0, 0
+	pasosNoLiberadosQueTocan51 := 0
+	for _, clave51 := range restantes50 {
+		alcanzados51 := conjuntosAlcanzados45[clave51]
+		libre51 := len(alcanzados51) > 0
+		toca51 := false
+		for _, c51 := range alcanzados51 {
+			if residDesp51[c51] {
+				toca51 = true
+			}
+			if !excluidos51[c51] {
+				libre51 = false
+			}
+		}
+		p51 := pasosPorBloque40[clave51]
+		if libre51 {
+			liberados51++
+			pasosLiberados51 += p51
+		}
+		if toca51 {
+			tocanDesp51++
+			if libre51 {
+				liberadosQueTocan51++
+			} else {
+				noLiberadosQueTocan51++
+				pasosNoLiberadosQueTocan51 += p51
+			}
+		}
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -3124,5 +3179,7 @@ func main() {
 		len(restantes50), restantesMultigrupo50, strings.Join(partesGrupos50, ";"))
 	fmt.Printf("A50_TOP_RESTANTES sumaTop10=%d resto=%d totalPasosRestantes=%d top=[%s] nota=ordenPasosDescDesempateClave\n",
 		sumaTopRestantes50, totalPasosRestantes50-sumaTopRestantes50, totalPasosRestantes50, strings.Join(partesTopRestantes50, ";"))
+	fmt.Printf("A51_SENSIBILIDAD excluyeTotal=%d desplazamientoResidual=%d liberadosEntreRestantes=%d pasosLiberados=%d restantes=%d pasosRestantes=%d tocanDesplazamientoResidual=%d liberadosDeLosQueTocan=%d noLiberadosQueTocanYPisanOtraFamilia=%d pasosNoLiberadosQueTocan=%d filaPasosDesplazamientoA50=%d nota=recalculoPorSubconjunto21MasResidual_sinRestarFilasA50\n",
+		len(excluidos51), len(residDesp51), liberados51, pasosLiberados51, len(restantes50)-liberados51, totalPasosRestantes50-pasosLiberados51, tocanDesp51, liberadosQueTocan51, noLiberadosQueTocan51, pasosNoLiberadosQueTocan51, pasosPorGrupo50[grupoDesp51])
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

@@ -2818,7 +2818,7 @@
       "prioridad": 4,
       "dependencias": ["B86-DEMO-TABBARCONTROLLER"],
       "criterios_aceptacion": ["línea base del tap capturado caracterizada por test antes de tocar producción; con false la vista adjunta recibe los touches observables mientras el tap despacha recognized una vez", "con true (defecto) la entrega sigue siendo la línea base (suite B1-B86 en verde); el bypass sigue acotado a la cola extendida de B79 sin segundo evento concurrente", "si la doble entrega del tap no es acotable en esta maquinaria, bloqueo con evidencia (líneas) y siguiente vía, sin simularla"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/maquina.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "2d8013b",
@@ -2850,6 +2850,19 @@
       "commit_base": "047b88a",
       "evidencia": "A66: las 34 claves con 0 pasos están listadas por grupo y verificadas externamente; los 69 positivos solo están agregados por grupo (A60) y por concentración (A61/A62), sin distribución por magnitud de pasos",
       "proxima_accion": "Emitir conteos y pasos de los positivos por rangos 1 / 2-10 / 11-100 / 101-1000 / >1000 reconciliando 69/1663693"
+    },
+    {
+      "id": "B88-DEMO-TAP-CANCELS",
+      "objetivo": "Escena web ejecutable de la doble entrega del tap con cancels=false (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): la demo crea una vista con touchesMoved:/touchesEnded: propios y un UITapGestureRecognizer adjunto con el flag a false desde la propia demo; el test por la vía real asevera la doble entrega solo con false y el control true sin entregas",
+      "prioridad": 4,
+      "dependencias": ["B87-CANCELSTOUCHES-TAP"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera tap recognized + vista recibe moved/ended tras el IMP solo con false, con el control true sin entregas, con volcados literales", "generador determinista sin regresión en escenas 1-28 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B87 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "479843a",
+      "evidencia": "B87 integrada (doble entrega del tap con false por la cola extendida de B79, con destino en ended y fuera-de-tolerancia fijados por tests en destino); la doble entrega del tap no tiene escena web todavía",
+      "proxima_accion": "Generar escena tap con false y vista propia con touches*, y test de doble entrega por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

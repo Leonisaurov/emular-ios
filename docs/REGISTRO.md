@@ -19969,3 +19969,11 @@
 - Comando: `git cherry-pick b235c7a 17059f8`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit28-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 71 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A67-crítica/B87-condiciones en curso; el frente V queda libre tras V33 (las veintiocho demos B34–B86 están registradas y verificadas en destino).
+
+### 2026-12-12 06:44 — B87 integrada (doble entrega del tap con cancels=false); B88 asignada
+- Objetivo: integrar B87 (extensión del bypass false al tap) cumpliendo sus condiciones de tests.
+- Hecho: cherry-pick `ccd41cb`..`65397ec` → `main` (`fbef55b`..`479843a` en la línea integrada): línea base caracterizada en commit propio ANTES del modelo (con true, el tap capturado no entrega nada a la vista: began captura sin dispatch, moved dentro de tolerancia tampoco llega ni despacha, solo el ended limpio despacha `recognized` una vez —discriminante ejecutado por el crítico—), y con false el tap puro dentro de tolerancia encola bypass en la MISMA cola extendida de B79 en moved (`touchesMoved:`) y en ended tras despachar `recognized` una vez (`touchesEnded:`), con alcance declarado moved/ended (began no entrega, como el pan), destino = vista adjunta impuesta, drenado secuencial sin segundo evento concurrente y sin tocar IOS_TOUCH_NESTED. Las dos condiciones de la ronda 1 quedaron cerradas sin divergencia en re-crítica: destino en ended asertado espejo de moved (handle independiente del fixture, distinto de VistaObjeto genérico y de la ventana) y caso dedicado false+fuera-de-tolerancia en ambos caminos (moved dx=30 y ended directo fuera: cancelan sin recognized ni bypass encolado en ningún momento, con cola=0 asertada antes de drenar). Long-press/swipe/pinch/rotation/edge/press declarados fuera sin afirmar su doble entrega; exclusión y robo de slot intactos por suite verde. Gate `./maquina ./loader` verde en destino y WASM reconstruido. Creada B88 (escena demo de la doble entrega del tap) asignada a B.
+- Comando: `git cherry-pick ccd41cb ac50c7f 4e8fd3c 3c35d27 70dc458 65397ec`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A67-crítica/B88 en curso; el frente V queda libre tras V33.

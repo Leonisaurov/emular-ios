@@ -1988,3 +1988,58 @@ Verificación V34 (literal): `node --check web/demos.js` y
 clave `"UIKit 29": "uikit29"` y de la opción `value="uikit29"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V35 — Registro de la trigésima demo UIKit de B90 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B89/B90: item deshabilitado, demo uikit30 y
+tests); nada de V1–V34 se perdió al hacer `git reset --hard main`
+(punta tras la integración B90), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V34 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit30"`, nombre visible
+  «UIKit 30», `bundle "demo.nucleo.uikit30"`, `archivo
+  "demos/uikit30.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de item deshabilitado
+  sin CSS nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "item
+  deshabilitado UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 44`, siguiente al de «UIKit 29»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  primer item deshabilitado por la demo con `setEnabled:0` sin captura
+  ni marca y habilitado «DOS» exactamente una vez con su title «Dos»
+  asertado dentro del IMP (`TestDemoUIKit30B90`,
+  `docs/agents/B.md:6660-6664` y `6693-6697`); ruta HTTP 200 (1921 B);
+  click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 30": "uikit30"` en `DEMOS_POR_APP`, junto a
+  «UIKit 29» (nunca por bundle).
+- `web/index.html`: `<option value="uikit30">UIKit 30 · item
+  deshabilitado</option>` en `#demo-select`, tras la de UIKit 29.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V34): antes grid generado 43
+items (39 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 49; después **grid generado 44 items (40 sin dock + 4
+duplicadas) / dock 4 / lista 50**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v35.mjs`): click en
+`.app[data-app="UIKit 30"]` → Ejecutar (un lote; la demo termina en 108
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit30`, eventos `UIToolbar alloc` /
+`initWithFrame:` / `UIBarButtonItem initWithTitle:action:` ×2 /
+`UIToolbar setItems:` / `setEnabled:` reales, `errores=[]`. Captura
+`~/Develop/.tmp/v35-uikit30.png`: la toolbar con «Uno» deshabilitado y
+«Dos» visible en el teléfono. El gate conjunto en destino (8766,
+`cdp-check` + click «UIKit 30») lo ejecuta el orquestador al integrar.
+
+Verificación V35 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit30.json` → `200 1921`;
+`curl …/demos.js` → `200 58335` (8772 de este worktree); grep de la
+clave `"UIKit 30": "uikit30"` y de la opción `value="uikit30"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

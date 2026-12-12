@@ -3390,7 +3390,7 @@
       "prioridad": 4,
       "dependencias": ["B106-DEMO-PICKER-ENABLED", "V42-REGISTRO-UIKIT37"],
       "criterios_aceptacion": ["entrada uikit38 («UIKit 38») con estado verificada solo a la evidencia Go (primer picker deshabilitado por la demo con setEnabled:0 sin cambio de selección ni marca en ambas componentes, con getter inalterado antes/después e intermedio; habilitado selecciona fila1/comp1 con su marca exactamente una vez y delta asertado, de TestDemoUIKit38B106) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V42 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "c2d24a0",

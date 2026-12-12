@@ -2654,3 +2654,58 @@ Verificación V46 (literal): `node --check web/demos.js` y
 clave `"UIKit 41": "uikit41"` y de la opción `value="uikit41"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V47 — Registro de la cuadragesimosegunda demo UIKit de B114 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B113/B114: refresh deshabilitado, demo
+uikit42 y sonda); nada de V1–V46 se perdió al hacer
+`git reset --hard main` (punta tras la integración B114), y el árbol
+quedó limpio incluido `docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V46 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit42"`, nombre visible
+  «UIKit 42», `bundle "demo.nucleo.uikit42"`, `archivo
+  "demos/uikit42.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de flecha circular
+  sin CSS nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "actualizar
+  deshabilitado UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 56`, siguiente al de «UIKit 41»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  primer refresh deshabilitado por la demo con `setEnabled:0` sin
+  inicio tras tap/beginRefreshing (`isRefreshing` inalterado por
+  getter); habilitado inicia exactamente true una vez con su título
+  intacto (`TestDemoUIKit42B114`, `docs/agents/B.md:8365-8369`);
+  ruta HTTP 200 (1610 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 42": "uikit42"` en `DEMOS_POR_APP`, junto a
+  «UIKit 41» (nunca por bundle).
+- `web/index.html`: `<option value="uikit42">UIKit 42 · actualizar
+  deshabilitado</option>` en `#demo-select`, tras la de UIKit 41.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V46): antes grid generado 55
+items (51 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 61; después **grid generado 56 items (52 sin dock + 4
+duplicadas) / dock 4 / lista 62**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v47.mjs`): click en
+`.app[data-app="UIKit 42"]` → Ejecutar (un lote; la demo termina en 117
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit42`, eventos `UIRefreshControl alloc` /
+`initWithFrame:` / `setAttributedTitle:` ×2 / `setEnabled:` reales,
+`errores=[]`. Captura `~/Develop/.tmp/v47-uikit42.png`: los dos
+refresh controls con «Actualizando» visibles en el teléfono. El gate
+conjunto en destino (8766, `cdp-check` + click «UIKit 42») lo ejecuta
+el orquestador al integrar.
+
+Verificación V47 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit42.json` → `200 1610`;
+`curl …/demos.js` → `200 75245` (8772 de este worktree); grep de la
+clave `"UIKit 42": "uikit42"` y de la opción `value="uikit42"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

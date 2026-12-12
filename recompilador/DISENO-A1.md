@@ -1310,3 +1310,24 @@ registro — sin afirmar que «arreglando X» la ruta acumulativa sea viable
 A36, los conteos de
 A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55, los snapshots
 de A26/A27 y el predicado quedan intactos en la misma corrida sana.
+
+**Sensibilidad registro residual (A57, solo instrumento):** el conjunto
+residual exacto tras los 99 son **4** bloques no-emisibles de registro fuera
+del banco (del censo de A39 menos el ya excluido entre los 99; derivado del
+censo, sin hardcode). Excluyéndolos además (**103** en total: el censo
+completo de no-emisibles) y recalculando por subconjunto sobre los 28
+restantes de A56 —cada bloque una vez, sin restar filas— se liberan **los
+28 con sus 226 pasos (100 % de esa cola); quedan 0**. No hay ningún
+restante inexplicable por las familias censadas: **noLiberados=0** y ningún
+grupo fuera del conjunto total. Reconciliación computada en esta pasada
+sobre los 775 contaminados de A40 con el conjunto total de 103: liberados
+acumulados **775 bloques y 6414123 pasos** (con el conjunto completo es por
+construcción: todo cierre contaminado solo alcanza no-emisibles del censo).
+Lectura acotada a esta traza/modelo: la cadena de sensibilidades medida
+cierra la cola —registro residual aporta el último 226 pasos (0,0035 % de
+los contaminados) tras extender+mul— sin afirmar que «arreglando X» la ruta
+acumulativa sea viable (medición posterior y decisión D5, fuera de
+alcance)—. La equivalencia de A36, los conteos de
+A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56, los
+snapshots de A26/A27 y el predicado quedan intactos en la misma corrida
+sana.

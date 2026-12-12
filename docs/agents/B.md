@@ -8072,6 +8072,101 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B111 (2026-12-11, misma rama, sin push; commits
+  `932e471` modelo, `9292f8c` tests —este handoff va en el
+  siguiente). Flag `enabled` de `UIDatePicker` sobre su
+  superficie real B76 (solo setters/getters de modo cuenta
+  atrás y duración: `setDatePickerMode:`/`datePickerMode`,
+  `setCountDownDuration:`/`countDownDuration`; sin ruedas ni
+  NSDate —`date`/`minimumDate`/`maximumDate`/`setDate:` fuera
+  de alcance desde B76—), reutilizando los patrones
+  B89/B91-condición/B93/B95/B97/B99/B101/B103/B105/B107/B109
+  distinguidos por clase del receptor en el caso existente,
+  sin camino paralelo: `setEnabled:` (bool r2, ≠0 habilita) e
+  `isEnabled` (bool 0/1 en r0) **solo para UIDatePicker** en
+  esta tarea (los ya cubiertos no cambian y su enabled no se
+  afirma). UIDatePicker NO reuse la maquinaria de UIPickerView
+  (B105): sin candidato de gestos, sin `PickerComponentes`, sin
+  delegate — familia picker en nombre, superficie distinta en
+  código; la guarda B105 (`pickerCandidato`/`aplicarPicker`)
+  queda intacta (suites cruzadas abajo).
+  - MECÁNICA EXACTA DEL DEFECTO (contrastada EN ESTA CLASE):
+    flag interno invertido (`FechaDeshabilitado`,
+    `frameworks.go:690`, cero = habilitado). La vista NO nace
+    en `alloc` (`dyld.go:735` caso `alloc`: solo recognizers,
+    botón y stepper crean estado ahí) y `obtenerVista` NO le
+    fija defectos propios al crearla (sin rama UIDatePicker en
+    la creación: modo/duración 0 por valor cero, como ya leían
+    los getters sin vista de B76), así que el defecto TRUE
+    vale por valor cero y el getter sin vista devuelve true
+    sin crearla (fijado por test: getter tras alloc a secas ⇒
+    true y ninguna vista nueva observable; modo/duración por
+    defecto 0/0 asertados). Flag por objeto sin contagio entre
+    date pickers, round-trip con basura ≠0 incluido.
+  - SEMÁNTICA (fijada por test sobre la interacción que la
+    superficie YA cubre): sin candidato de gestos el tap no
+    interactúa en ningún estado (genérica 0x7102/0x7100,
+    valores intactos en ambos —declarado, sin foco ni
+    captura—). Los setters de modo/duración son el único
+    camino de mutación modelado y por tanto la interacción
+    cubierta: con false NO mutan (getter `datePickerMode`/
+    `countDownDuration` inalterado tras CADA setter, leído por
+    dispatch real; guardas `dyld.go:2093`/`:2111` con Diag
+    visible) —se afirma y fija por test que ESTOS setters no
+    aplican deshabilitado en este modelo (el `setDate:` real
+    de UIKit no está modelado: fuera de alcance, sin afirmar).
+    EVENTOS declarados por nombre tras grep: **ninguno hoy**
+    —sin campo delegado en `VistaUI`, sin rama `setDelegate:`
+    ni `addTarget:` para UIDatePicker, sin dispatch alguno—:
+    delta `EventosBucle` 0 en ambos estados y sin evento
+    abierto, con continuación normal observable. Rehabilitar
+    con `setEnabled:1` restaura cada setter con efecto
+    exactamente una vez (getter exacto: modo 1, duración 60).
+    Disable a mitad de gesto (began → `setEnabled:0` → ended
+    + intento de setter) sin mutación ni dispatch, tap
+    posterior tampoco hasta rehabilitar (que restaura una
+    vez). Un date picker deshabilitado SUPERPUESTO sobre un
+    botón habilitado NO lo bloquea: el botón despacha igual
+    debajo (delta total del tap == 1, solo el botón; fijado
+    por test) y sus valores quedan intactos. Precedencia
+    intacta (sin candidato propio en la cadena en ningún
+    estado).
+  - PINTADO DECLARADO: sin distinción visual por enabled (el
+    pintor del date picker es el compartido de B76 por rect;
+    no lee el flag y no se inventa ningún gris); los getters
+    son la evidencia.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPickerEnabled|TestDatePicker' -v ./maquina/
+    === RUN   TestDatePickerDefectoRoundTripB76
+    --- PASS: TestDatePickerDefectoRoundTripB76 (0.00s)
+    === RUN   TestDatePickerClampIndependenciaB76
+    --- PASS: TestDatePickerClampIndependenciaB76 (0.00s)
+    === RUN   TestDatePickerPintadoSinFrameB76
+    --- PASS: TestDatePickerPintadoSinFrameB76 (0.00s)
+    === RUN   TestDatePickerEnabledRoundTripB111
+        datepicker_enabled_b111_test.go:97: datepicker-enabled-roundtrip: defecto true perezoso, round-trip con basura y sin contagio
+    --- PASS: TestDatePickerEnabledRoundTripB111 (0.00s)
+    === RUN   TestDatePickerEnabledDeshabilitadoB111
+        datepicker_enabled_b111_test.go:177: datepicker-enabled-servicio: deshabilitado sin mutación ni dispatch; rehabilitado efecto una vez por setter
+    --- PASS: TestDatePickerEnabledDeshabilitadoB111 (0.00s)
+    === RUN   TestDatePickerEnabledMitadVecinoB111
+        datepicker_enabled_b111_test.go:251: datepicker-enabled-mitad-vecino: mitad sin mutación ni dispatch y superpuesto no bloquea al botón
+    --- PASS: TestDatePickerEnabledMitadVecinoB111 (0.00s)
+    === RUN   TestPickerEnabledRoundTripB105
+    --- PASS: TestPickerEnabledRoundTripB105 (0.00s)
+    === RUN   TestPickerEnabledDeshabilitadoB105
+    --- PASS: TestPickerEnabledDeshabilitadoB105 (0.00s)
+    === RUN   TestPickerEnabledMitadVecinoB105
+    --- PASS: TestPickerEnabledMitadVecinoB105 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.009s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.294s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

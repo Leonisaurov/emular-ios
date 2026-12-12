@@ -20179,3 +20179,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A75-crítica/V39-crítica/B100 en curso.
+
+### 2026-12-12 07:38 — V39 integrada (registro de uikit34); gate con click «UIKit 34» en destino
+- Objetivo: integrar V39 (trigésima cuarta demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `5da79b1`+`9c6804a` → `main` (`625c647`..`5ad10de`): entrada «UIKit 34» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B98 (primer stepper deshabilitado por la demo con setEnabled:0 sin captura ni cambio en ninguna mitad, con captura y valor asertados por mitad; habilitado incrementa a 51 con «DOS» exactamente una vez y delta asertado) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 54, grid 48 = 44 sin dock + 4 duplicadas del dock, dock 4; el conteo ingenuo de enLauncher da 44 y no es el grid). El crítico re-ejecutó su propia sonda en esta ronda (píxeles/eventos confirmados por ella) y aun así el gate conjunto en destino lo cierra el orquestador aquí con números propios: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda con espera al motor listo: click `.app[data-app="UIKit 34"]` → `sel="UIKit 34"`, `bundle=demo.nucleo.uikit34`, `pasos=127`, `pixeles=153600`, eventos reales `UIStepper setValue:`/`setEnabled:`.
+- Comando: `git cherry-pick 5da79b1 9c6804a`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit34-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 127 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A75-crítica/B100 en curso; el frente V queda libre tras V39 (las treinta y cuatro demos B34–B98 están registradas y verificadas en destino).

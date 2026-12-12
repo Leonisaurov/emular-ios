@@ -410,4 +410,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B102: trigésima sexta escena web (page control deshabilitado) uikit36.json.
+	if err := escribirUIKit36Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

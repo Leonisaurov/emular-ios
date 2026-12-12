@@ -125,6 +125,10 @@ type EstadoHLE struct {
 	// VistaUI (Rect = rect de su vista, Subvistas = su contenido,
 	// incluida su UINavigationBar de B19 si la cuelga de ella).
 	NavPilas map[uint32][]uint32
+	// TabCtrls (B85): UITabBarController mínimo por objeto
+	// controller (la lista de VCs vive en el controller, no en la
+	// vista); su tab bar propia se crea perezosa al fijar VCs.
+	TabCtrls map[uint32]*TabCtrl
 	// ItemsTab (B20): UITabBarItem por objeto.
 	ItemsTab map[uint32]*ItemTab
 	// ItemsBarra (B68): UIBarButtonItem por objeto.
@@ -408,6 +412,33 @@ type ItemBarra struct {
 	Titulo    string
 	TituloPtr uint32
 	Accion    string
+}
+
+// TabCtrl es un UITabBarController mínimo (B85): NSArray de VCs
+// por identidad, índice seleccionado (defecto 0; con 0 VCs se lee
+// 0) y la UITabBar propia (creada perezosa al fijar VCs).
+type TabCtrl struct {
+	ArrayObj     uint32
+	VCs          []uint32
+	Seleccionado int
+	TabBarObj    uint32
+}
+
+// obtenerTabCtrl devuelve (creándolo si falta) el estado del
+// controller de un objeto (espejo de obtenerItemBarra).
+func (e *EstadoHLE) obtenerTabCtrl(objeto uint32) *TabCtrl {
+	if e.TabCtrls == nil {
+		e.TabCtrls = make(map[uint32]*TabCtrl)
+	}
+	if ctrl, ok := e.TabCtrls[objeto]; ok {
+		return ctrl
+	}
+	ctrl := &TabCtrl{}
+	e.TabCtrls[objeto] = ctrl
+	if _, ok := e.Instancias[objeto]; !ok {
+		e.Instancias[objeto] = "UITabBarController"
+	}
+	return ctrl
 }
 
 // obtenerItemBarra devuelve (creándolo si falta) el item de barra

@@ -1248,6 +1248,44 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 			m.sincronizarSeleccionTab(vista)
 			m.Registros.R[0] = receptor
+		case "setViewControllers:":
+			// UITabBarController mínimo (B85): la lista vive en el
+			// controller (identidad del NSArray en r2 conservada;
+			// desconocido = lista vacía declarada). Al fijarla se
+			// crea/reconstruye su tab bar propia y se clampea la
+			// selección a [0,n-1] (con 0 VCs, 0 declarado).
+			ctrl := m.HLE.obtenerTabCtrl(receptor)
+			ctrl.ArrayObj = m.Registros.R[2]
+			ctrl.VCs = nil
+			if ctrl.ArrayObj != 0 {
+				if lista, ok := m.HLE.Arrays[ctrl.ArrayObj]; ok {
+					ctrl.VCs = append(ctrl.VCs, lista...)
+				} else {
+					m.Diag.Evento("hle", fmt.Sprintf("UITabBarController setViewControllers: NSArray desconocido 0x%X", ctrl.ArrayObj))
+				}
+			}
+			ctrl.Seleccionado = clampIndiceTabCtrl(ctrl.Seleccionado, len(ctrl.VCs))
+			m.reconstruirTabBarDeCtrl(ctrl)
+			m.Registros.R[0] = receptor
+		case "viewControllers":
+			if ctrl, ok := m.HLE.TabCtrls[receptor]; ok {
+				m.Registros.R[0] = ctrl.ArrayObj
+			} else {
+				m.Registros.R[0] = 0
+			}
+		case "setSelectedIndex:":
+			// B85: entero r2 con clamp [0,n-1] (0 VCs -> 0 declarado,
+			// sin crash); sincroniza la selección de su tab bar.
+			ctrl := m.HLE.obtenerTabCtrl(receptor)
+			ctrl.Seleccionado = clampIndiceTabCtrl(int(int32(m.Registros.R[2])), len(ctrl.VCs))
+			m.sincronizarTabBarDeCtrl(ctrl)
+			m.Registros.R[0] = receptor
+		case "selectedIndex":
+			indice := 0
+			if ctrl, ok := m.HLE.TabCtrls[receptor]; ok {
+				indice = clampIndiceTabCtrl(ctrl.Seleccionado, len(ctrl.VCs))
+			}
+			m.Registros.R[0] = uint32(indice)
 		case "items":
 			if vista, ok := m.HLE.Vistas[receptor]; ok {
 				if vista.Clase == "UIToolbar" {
@@ -5437,6 +5475,66 @@ func (m *Maquina) sincronizarSeleccionTab(barra *VistaUI) {
 	}
 }
 
+// clampIndiceTabCtrl (B85): índice a [0,n-1]; con 0 VCs vale 0
+// declarado (sin crash en ningún orden).
+func clampIndiceTabCtrl(indice, n int) int {
+	if n <= 0 || indice < 0 {
+		return 0
+	}
+	if indice > n-1 {
+		return n - 1
+	}
+	return indice
+}
+
+// reconstruirTabBarDeCtrl (B85): el controller posee/crea su tab
+// bar perezosamente en el primer setViewControllers: (rect fijo
+// (0,436,320,44) declarado, un UITabBarItem sintético por VC) y
+// la reconstruye al cambiar la lista, sincronizando la
+// selección con selectedIndex ya clampeado.
+func (m *Maquina) reconstruirTabBarDeCtrl(ctrl *TabCtrl) {
+	if ctrl.TabBarObj == 0 {
+		objeto := m.HLE.SiguienteObj
+		m.HLE.SiguienteObj += 0x10
+		m.HLE.Instancias[objeto] = "UITabBar"
+		m.HLE.Vistas[objeto] = &VistaUI{Objeto: objeto, Clase: "UITabBar", Rect: [4]float32{0, 436, 320, 44}, Visible: true, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1}
+		ctrl.TabBarObj = objeto
+	}
+	barra := m.HLE.Vistas[ctrl.TabBarObj]
+	barra.TabItems = nil
+	for range ctrl.VCs {
+		io := m.HLE.SiguienteObj
+		m.HLE.SiguienteObj += 0x10
+		m.HLE.Instancias[io] = "UITabBarItem"
+		m.HLE.obtenerItemTab(io)
+		barra.TabItems = append(barra.TabItems, io)
+	}
+	barra.TabSeleccionado = 0
+	m.sincronizarSeleccionTab(barra)
+	m.sincronizarTabBarDeCtrl(ctrl)
+}
+
+// sincronizarTabBarDeCtrl (B85): TabSeleccionado de la barra
+// propia = item de selectedIndex (y sus flags de selección).
+func (m *Maquina) sincronizarTabBarDeCtrl(ctrl *TabCtrl) {
+	if ctrl.TabBarObj == 0 {
+		return
+	}
+	barra, ok := m.HLE.Vistas[ctrl.TabBarObj]
+	if !ok {
+		return
+	}
+	if len(barra.TabItems) == 0 {
+		barra.TabSeleccionado = 0
+		return
+	}
+	indice := clampIndiceTabCtrl(ctrl.Seleccionado, len(barra.TabItems))
+	barra.TabSeleccionado = barra.TabItems[indice]
+	for _, obj := range barra.TabItems {
+		m.HLE.obtenerItemTab(obj).Seleccionado = obj == barra.TabSeleccionado
+	}
+}
+
 // barraDeItem busca la barra cuyo navigationItem es itemObj (nil si ninguna).
 func (m *Maquina) barraDeItem(itemObj uint32) *VistaUI {
 	for _, bv := range m.HLE.Vistas {
@@ -5613,6 +5711,14 @@ func (m *Maquina) despacharTabBarUIKit(x, y float32, desde string) bool {
 		seleccionado := m.seleccionarTabItem(barra, itemObj)
 		if !seleccionado {
 			continue
+		}
+		// B85: si esta barra es la propia de un controller, su
+		// selectedIndex refleja el segmento tocado (re-tap en el
+		// mismo segmento deja el mismo índice: sin cambio).
+		for _, ctrl := range m.HLE.TabCtrls {
+			if ctrl.TabBarObj == barraObj {
+				ctrl.Seleccionado = indice
+			}
 		}
 		despachada := false
 		if barra.TabDelegado != 0 {

@@ -19528,3 +19528,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A48-crítica/B63 en curso; el frente V queda libre tras V20.
+
+### 2026-12-12 04:10 — A48 integrada (culpables del top residual); A49 asignada
+- Objetivo: integrar A48 (culpables residuales de 0x60B68) tras su condición editorial de suma.
+- Hecho: cherry-pick `6901f30`..`2c5c143` → `main` (`df84454`..`4979c81` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por re-corrida propia del crítico): el bloque residual más caliente alcanza exactamente 8 no-emisibles residuales (ninguno entre los 13 excluidos en A46) — desplazamiento 0x60B4C (45930), extender 0x60B1E (41337) y 0x60BB6 (36744) dominan; la suma de los tres primeros es 124011 (82,4 % de 150451, typo 123011/81,8 % del handoff original corregido en la condición), con los otros cinco aportando 26440 y dos culpables con 0 pasos propios declarados como alcanzados estáticamente. Gate `./recompilador ./cpu` verde en destino. Creada A49 (sensibilidad excluyendo esos 8 residuales además de los 13) asignada a A.
+- Comando: `git cherry-pick 6901f30 8bbd9af 6bc57ac 2c5c143`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A49/B63-crítica en curso; el frente V queda libre tras V21.

@@ -20091,3 +20091,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1703`.
 - Estado: HECHO. Siguiente vía: A71-integración/B95/V37 en curso.
+
+### 2026-12-12 07:20 — A71 integrada (curva por pasosFanIn de los ceros); A72 asignada
+- Objetivo: integrar A71 (cobertura top-n por pasosFanIn) tras crítica APROBAR.
+- Hecho: cherry-pick `a346282`..`f3cb662` → `main` (`e59af81`..`840768d` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico con binario compilado por él y retirado con `rm -f` puntual, y agregación externa suya en python3 sobre las líneas A69_FANIN de su volcado): la curva suma prefijos ordenados por pasosFanIn descendente (desempate Dir ascendente/Thumb false<true) con denominador computado en esta pasada (sin literal 705814 en el código añadido): n=1 332462 (47,10 %), n=2 664924 (94,21 %), n=3 673215 (95,38 %), n=5 684633 (97,00 %), n=10 702629 (99,55 %), n=25 705814 (100,00 %) y n=34 705814 (100,00 %), cerrando en los 34 bloques con los dos mayores (0x60CAC desplazamiento y 0x60C9C extender, 332462 cada uno) a la cabeza y los 9 con pasosFanIn=0 en la cola aportando 0 (n=25 ya cierra el total porque 34−9=25); el doble conteo de 705814 queda declarado (no es un subconjunto disjunto de los 6414123) y sin viabilidad afirmada. Nota menor asentada: los puntos top-n están literalizados en código (`main.go:3812`) — con otro inventario ≠34 el punto 34 no existiría; en esta corrida len=34 está verificado externamente (incierto genérico fuera de alcance, no bloqueante). Gate `./recompilador ./cpu` verde en destino. Creada A72 (agregado por grupo de fan-ins) asignada a A.
+- Comando: `git cherry-pick a346282 30db8e9 f3cb662`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A72/B95/V37 en curso.

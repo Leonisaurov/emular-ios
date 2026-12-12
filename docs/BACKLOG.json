@@ -3013,7 +3013,7 @@
       "prioridad": 4,
       "dependencias": ["A70-UNION-CEROS"],
       "criterios_aceptacion": ["tabla top-n por pasosFanIn recomputada desde los fan-ins de A69 en la misma corrida sana, determinista ×2 salvo TIEMPO, con el total 705814 y el doble conteo declarados", "lectura acotada a esta traza/modelo sin afirmar viabilidad al «arreglar» bloque alguno (D5 fuera de alcance); los 9 con fanIn=0 quedan en la cola de la curva declarados", "equivalencia A36 y conteos A38-A70 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "5ce975d",
@@ -3058,6 +3058,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B94 integrada en main (demo uikit32 verificada por loader+Ejecutar, sha256 completo 05bddcb13080a3c8f1cde030195ee003bfc8a4f6a972a6c990fb8f9873dc508f reverificado en destino con regeneración limpia, ruta 200 1703 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V36 probado treinta y una veces",
       "proxima_accion": "Entrada UIKit 32 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "A72-FANIN-POR-GRUPO",
+      "objetivo": "Agregado por grupo de los fan-ins de A69: para cada familia, suma de fan-ins (nº de contaminados alcanzados con doble conteo) y suma de pasosFanIn de sus bloques cero, reconciliados contra 716/705814 en la traza sana de 10M",
+      "prioridad": 4,
+      "dependencias": ["A71-FANIN-CURVA"],
+      "criterios_aceptacion": ["por grupo: bloques cero, suma de fan-ins y suma de pasosFanIn recomputados desde los fan-ins de A69 en la misma corrida sana, con totales 716/705814 reconciliados, deterministas ×2 salvo TIEMPO", "lectura acotada a esta traza/modelo con el doble conteo declarado (las sumas por grupo no son contaminados ni pasos disjuntos), sin afirmar viabilidad al «arreglar» familia alguna (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A71 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "840768d",
+      "evidencia": "A71: la curva por pasosFanIn cierra en n=25 (los 9 con fanIn=0 aportan 0) con denominador computado 705814 y los dos mayores a 332462 cada uno; el agregado por grupo de fan-ins no está emitido",
+      "proxima_accion": "Emitir por grupo la suma de fan-ins y de pasosFanIn de sus bloques cero, reconciliando 716/705814"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

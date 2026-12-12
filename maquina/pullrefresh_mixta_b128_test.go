@@ -36,9 +36,9 @@ func prepararImpBypassB128(t *testing.T, m *Maquina) {
 // ended encolado con bucle ocupado, cierre sin preservar ⇒
 // terminada; dy=100 preparando el pull), y (2º, detrás) un
 // ítem BYPASS encolado con la función REAL de producción
-// `encolarToqueVista` (dyld.go:4571 — la misma que usa el pan
-// puro con cancelsTouchesInView=false en dyld.go:4965/5044/
-// 5064/5154 para marcar `bypass:true` con destino): se declara
+// `encolarToqueVista` (dyld.go:4652 — la misma que usa el pan
+// puro con cancelsTouchesInView=false en dyld.go:5045/5124/
+// 5144/5234 para marcar `bypass:true` con destino): se declara
 // esa llamada directa del paquete como manipulación de fixture
 // post-montaje-real (el resto —montaje del legado y todo el
 // drenado— es producción sin tocar). Al drenar por

@@ -9295,12 +9295,12 @@
   - QUÉ ES el ítem bypass en este modelo (con líneas): un
     `toqueEnCola{vista, bypass:true}` en la MISMA FIFO
     `colaToques`, encolado SOLO por `encolarToqueVista`
-    (`dyld.go:4571`), que invocan las fases moved/ended del pan
-    puro con `cancelsTouchesInView=false` (`dyld.go:4965`,
-    `:5044`, `:5064`, `:5154` — B79/B80): entrega doble a la
+    (`dyld.go:4652`), que invocan las fases moved/ended del pan
+    puro con `cancelsTouchesInView=false` (`dyld.go:5045`,
+    `:5124`, `:5144`, `:5234` — B79/B80): entrega doble a la
     vista adjunta saltando el bloque del recognizer al drenar
     (`drenarToqueBypass` en terminada, o la rama bypass del
-    drenado FIFO de `Paso` en `maquina.go:1119`).
+    drenado FIFO de `Paso` en `maquina.go:1129`).
   - MONTAJE del test (declarado): (1º) ítem LEGADO real por la
     vía B127 (ended del pan dy=100 encolado con bucle ocupado,
     cierre sin preservar ⇒ terminada con latch/panActivo); a

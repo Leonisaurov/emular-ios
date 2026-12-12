@@ -3884,12 +3884,25 @@
       "prioridad": 4,
       "dependencias": ["B127-PULL-LATCH-FIX"],
       "criterios_aceptacion": ["test con cola [legado(pan ended dy>60), bypass] en terminada: tras drenar, el pull dispara una vez y el bypass se entrega exactamente una vez en orden (marcas/getters observables declarados por tu arnés), cola vacía al final", "si tu superficie no puede encolar un bypass tras un legado sin tocar producción, se declara con la evidencia exacta y la siguiente vía, sin afirmar el orden mixto", "tests-only sin producción; sin regresión B1-B127 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "84ef338",
       "evidencia": "B127 integrada (drenado legado en terminada espejo del bypass B88, test invertido PASS en destino 12/12 focal incl. B27 sin tocar su test); cobertura no ejercitada por el crítico: cola mixta legado+bypass en terminada y checks UIActiva/VistaObjeto omitidos como el bypass (incierto, precedente B88)",
       "proxima_accion": "Test de cola mixta legado+bypass en terminada con orden FIFO y entrega única"
+    },
+    {
+      "id": "B129-PULL-MIXTA-INVERSA-TEST",
+      "objetivo": "Test de caracterización del orden inverso en terminada: con un ítem bypass delante de un legado en la misma cola, fijar por ejecución si AtenderFlujoEventos drena ambos en la misma llamada (bypass y legado encadenados) o uno por llamada, sin doble entrega ni pérdida",
+      "prioridad": 4,
+      "dependencias": ["B128-PULL-TERMINADA-MIXTA-TEST"],
+      "criterios_aceptacion": ["test con cola [bypass, legado-ended dy>60] en terminada: tras drenar, el bypass marca exactamente una vez y el legado dispara el pull una vez (o no, si el resultado medido es otro — fijado como hecho, declarado), con el orden temporal y el número de llamadas a AtenderFlujoEventos declarados", "si el fixture no puede montar bypass-delante sin tocar producción, se declara con la evidencia exacta y la siguiente vía, sin afirmar el orden inverso", "tests-only sin producción; sin regresión B1-B128 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "06a7dea",
+      "evidencia": "B128 integrada (cola mixta legado→bypass PASS en destino 13/13 focal: productor único bypass verificado por grep, IMP real, orden temporal FIFO); nota del crítico: en orden inverso bypass→legado el bloque bypass cae al legado en la misma llamada si no queda EventoActivo (maquina.go:1197→1202 en su rama) — sin caracterizar",
+      "proxima_accion": "Test de orden inverso bypass→legado en terminada con orden y llamadas declarados"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

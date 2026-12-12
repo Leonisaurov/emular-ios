@@ -20131,3 +20131,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1949`.
 - Estado: HECHO. Siguiente vía: A73/B97/V38 en curso.
+
+### 2026-12-12 07:32 — V38 integrada (registro de uikit33); gate con click «UIKit 33» en destino
+- Objetivo: integrar V38 (trigésima tercera demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `1884ff6`+`826d993` → `main` (`04714e9`..`8fffb7b`): entrada «UIKit 33» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B96 (primer slider deshabilitado por la demo con setEnabled:0 sin cambio de valor ni marca; habilitado cambia a 75 con «DOS» exactamente una vez y delta total del gesto == 1) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 53, grid 47 = 43 sin dock + 4 duplicadas del dock, dock 4; el conteo ingenuo de enLauncher da 44 y no es el grid). El crítico re-ejecutó su propia sonda en esta ronda (píxeles/pasos/eventos confirmados por ella, con la captura sobrescrita e idénticos valores) y aun así el gate conjunto en destino lo cierra el orquestador aquí con números propios: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda con espera al motor listo: click `.app[data-app="UIKit 33"]` → `sel="UIKit 33"`, `bundle=demo.nucleo.uikit33`, `pasos=139`, `pixeles=153600`, eventos reales `UISlider setValue:`/`setEnabled:`.
+- Comando: `git cherry-pick 1884ff6 826d993`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit33-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 139 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A73-crítica/B97-condiciones en curso; el frente V queda libre tras V38 (las treinta y tres demos B34–B96 están registradas y verificadas en destino). Advertencia asentada por el crítico: disco al 100 % (68 MiB libres en su verificación; la sonda sobrescribió la captura sin ENOSPC).

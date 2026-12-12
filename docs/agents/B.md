@@ -6620,6 +6620,59 @@
     ok  \tnucleo/maquina\t0.003s
     ```
 
+- Entrega B90 (2026-12-11, misma rama, sin push; commits `934f956`
+  escena 30 generador+JSON, `b8d99f3` test —este handoff va en el
+  siguiente). Trigésima escena web ejecutable con un item
+  deshabilitado `web/demos/uikit30.json` (bundle
+  `demo.nucleo.uikit30`, NO registrada en `web/demos.js`: eso lo
+  hará V con esta evidencia; ruta `demos/uikit30.json`, 1921 B,
+  sha256 nuevo `25d61dd8…91e0c64c`), generada por
+  `cmd/genbin/uikit30.go` reutilizando el mini-ensamblador y los
+  campos `clases`/`metodos` (escenas 1–29 y demás fixtures de
+  genbin byte a byte intactos: mismos sha256 tras regenerar — en
+  la misma corrida, `git status` limpio tras regenerar dos
+  veces). Superficie elegida: **toolbar** B68/B89 (la nav bar
+  B83 queda cubierta por sus tests B89). Mapa: el ARM de la demo
+  crea por `_objc_msgSend` (svc #7) la ventana clave visible y
+  una `UIToolbar` (20,20,290,40); crea DOS `UIBarButtonItem` con
+  `initWithTitle:action:` (target = el propio item; IMPs ARM
+  reales en `metodos` bajo su clase que leen `title` en el
+  callback y marcan «UNO»/«DOS» vía `_NSLog`, patrón B69), los
+  fija con `setItems:` sobre un `NSArray` creado por la demo
+  (`arrayWithObjects:`) y DESHABILITA el primero con
+  `setEnabled:0` desde la propia demo — semántica exacta de B89.
+  Segmentos de 145 pt desde x=20: deshabilitado x∈[20,165),
+  habilitado x∈[165,310]. Test por la vía real
+  (`TestDemoUIKit30B90`: loader JSON → `Ejecutar`, sin montar
+  HLE a mano ni fijar `UIActiva` — promoción V5 en el primer
+  toque): `isEnabled` por getter svc #7 de ambos objetos reales
+  = false (fijado por la demo) / true (defecto); (a) tap
+  completo en el segmento deshabilitado (centro x=92, y=40) ⇒
+  sin captura began ni marca de su IMP, con la cadena normal
+  observable (`ToquesEntregados` crece); (b) tap en el segmento
+  habilitado (x=237) ⇒ su marca «DOS», exactamente una vez.
+  Determinismo: dos regeneraciones seguidas dejan el árbol
+  limpio y el mismo sha256. Servida en el 8773 (sigue vivo):
+  `curl …/demos/uikit30.json` → `200 1921`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit30B90 -v ./maquina/
+    === RUN   TestDemoUIKit30B90
+        uikit30_demo_b90_test.go:95: uikit30-demo: ventana=0x4000 toolbar=0x4004 items=[16392 16396] uno@0x81B4 off dos@0x81D4 on
+        uikit30_demo_b90_test.go:137: uikit30-taps: deshabilitado sin captura ni marca; habilitado DOS una vez
+    --- PASS: TestDemoUIKit30B90 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\n' http://127.0.0.1:8773/demos/uikit30.json
+    200 1921
+    $ sha256sum web/demos/uikit30.json
+    25d61dd8d63915b887ea158dcf362ce9b78f819487056ebf94f411e911e0c64c  web/demos/uikit30.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.287s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

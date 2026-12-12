@@ -2305,3 +2305,40 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.056s` / `ok      nucleo/cpu 0.010s`.
+
+- A53-RESTOS75 (2026-12-12; commits `3f4703b` perfil,
+  `9300689` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): caracterización de los
+  279 restantes tras los 75 de A52 por familia residual alcanzada (doble
+  conteo declarado como en A47/A50; cada restante clasificado por todos
+  los grupos residuales que pisa) y top de restantes.
+  - Tabla literal (idéntica en las dos corridas sanas de 10M salvo
+    TIEMPO; solo pares con `eqTraspasoWasm=true` cuentan, verificado en
+    ambas; grupos abreviados solo en este resumen, la salida trae el
+    texto literal):
+    `A53_GRUPOS_RESTANTES restantes=279 multigrupoResidual=79
+    filas=[tabla(43)|bloques=79|pasos=24224;
+    tabla(42)|bloques=26|pasos=8833; extender|bloques=126|pasos=2918;
+    mul|bloques=99|pasos=1869; registro|bloques=28|pasos=226]`;
+    `A53_TOP_RESTANTES sumaTop10=28254 resto=7569
+    totalPasosRestantes=35823 top=[thumb:0x61EAA:6824 tabla(43);
+    thumb:0x61E7E:5112 tabla(43); thumb:0x61058:3786 tabla(43);
+    thumb:0x6118A:3600 tabla(43); thumb:0x68E80:2292 tabla(42);
+    thumb:0x68E68:2127 tabla(42); thumb:0x61C2A:1706 tabla(43);
+    thumb:0x68E5E:1617 tabla(42); thumb:0x68E7E:695 tabla(42);
+    thumb:0x61E60:495 tabla(43)]`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    A47/A48/A49/A50/A51/A52 intactos y snapshots `pasosPuro=1000000` /
+    `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): tras
+    los 75 quedan cinco filas residuales (desplazamiento, blx-reg y mla
+    ya no aparecen: todos sus bloques están entre los 75) y la cola está
+    dominada por pasos por la familia tabla en muy pocos bloques
+    (top-10 = 78,9 % de los 35823, entero tabla; `0x61EAA` = 19,1 %),
+    mientras por bloques es extender/mul de poco paso. Nada de que
+    «arreglando X» la ruta acumulativa sea viable (medición posterior
+    y decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.955s` / `ok      nucleo/cpu 0.010s`.

@@ -2763,3 +2763,57 @@ Verificación V48 (literal): `node --check web/demos.js` y
 clave `"UIKit 43": "uikit43"` y de la opción `value="uikit43"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V49 — Registro de la cuadragesimocuarta demo UIKit de B122 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B122: progress deshabilitado, demo uikit44
+y test); nada de V1–V48 se perdió al hacer `git reset --hard main`
+(punta tras la integración B122), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V48 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit44"`, nombre visible
+  «UIKit 44», `bundle "demo.nucleo.uikit44"`, `archivo
+  "demos/uikit44.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de barras de progreso
+  sin CSS nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "progreso
+  deshabilitado UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 58`, siguiente al de «UIKit 43»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  primer progress deshabilitado por la demo con `setEnabled:0` tras
+  fijar 0,25, sin mutación tras tap/setters (getter inalterado 0,25);
+  habilitado fija 1,0 por clamp y 0,5 exactos una vez
+  (`TestDemoUIKit44B122`, `docs/agents/B.md:8932-8936`); ruta HTTP 200
+  (1412 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 44": "uikit44"` en `DEMOS_POR_APP`, junto a
+  «UIKit 43» (nunca por bundle).
+- `web/index.html`: `<option value="uikit44">UIKit 44 · progreso
+  deshabilitado</option>` en `#demo-select`, tras la de UIKit 43.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V48): antes grid generado 57
+items (53 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 63; después **grid generado 58 items (54 sin dock + 4
+duplicadas) / dock 4 / lista 64**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v49.mjs`): click en
+`.app[data-app="UIKit 44"]` → Ejecutar (un lote; la demo termina en 105
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit44`, eventos `UIProgressView alloc` /
+`initWithFrame:` / `setProgress:animated:` ×2 / `setEnabled:` reales,
+`errores=[]`. Captura `~/Develop/.tmp/v49-uikit44.png`: las dos barras
+de progreso visibles en el teléfono. El gate conjunto en destino (8766,
+`cdp-check` + click «UIKit 44») lo ejecuta el orquestador al integrar.
+
+Verificación V49 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit44.json` → `200 1412`;
+`curl …/demos.js` → `200 78333` (8772 de este worktree); grep de la
+clave `"UIKit 44": "uikit44"` y de la opción `value="uikit44"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

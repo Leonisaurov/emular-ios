@@ -3242,6 +3242,63 @@ func main() {
 			pasosTotales57 += pasosPorBloque40[clave57]
 		}
 	}
+	// Cadena consolidada (A58): en una sola pasada se recomputa, para
+	// cada conjunto-etapa ya derivado en A46/A49/A51/A52/A54/A56/A57 (sin
+	// listas nuevas), el acumulado sobre los 775 contaminados de A40 por
+	// subconjunto contra ESE conjunto (no por resta de la etapa anterior).
+	// Se verifican monotonía de conjuntos (⊆ entre etapas), monotonía de
+	// acumulados, incrementos como diferencias de acumulados computados
+	// aquí y cierre en 775/6414123 (por construcción al excluir el censo
+	// completo de 103 en la última etapa).
+	etapas58 := []struct {
+		nombre string
+		set    map[recompilador.ClaveBloque]bool
+	}{
+		{"13", union46},
+		{"21", union2149},
+		{"30", excluidos51},
+		{"75", excluidos52},
+		{"81", excluidos54},
+		{"99", excluidos56},
+		{"103", excluidos57},
+	}
+	monotonosConjuntos58 := true
+	for i58 := 1; i58 < len(etapas58); i58++ {
+		for c58 := range etapas58[i58-1].set {
+			if !etapas58[i58].set[c58] {
+				monotonosConjuntos58 = false
+			}
+		}
+	}
+	partesEtapas58 := []string{}
+	prevLib58, prevPasos58 := 0, 0
+	monotonosAcumulados58 := true
+	for _, etapa58 := range etapas58 {
+		lib58, pasos58 := 0, 0
+		for _, clave58 := range contaminadosLista40 {
+			alcanzados58 := conjuntosAlcanzados45[clave58]
+			if len(alcanzados58) == 0 {
+				continue
+			}
+			libre58 := true
+			for _, c58 := range alcanzados58 {
+				if !etapa58.set[c58] {
+					libre58 = false
+					break
+				}
+			}
+			if libre58 {
+				lib58++
+				pasos58 += pasosPorBloque40[clave58]
+			}
+		}
+		if lib58 < prevLib58 || pasos58 < prevPasos58 {
+			monotonosAcumulados58 = false
+		}
+		partesEtapas58 = append(partesEtapas58, fmt.Sprintf("%s:%d/%d:+%d/%d", etapa58.nombre, lib58, pasos58, lib58-prevLib58, pasos58-prevPasos58))
+		prevLib58, prevPasos58 = lib58, pasos58
+	}
+	cierre58 := prevLib58 == contaminados40 && prevPasos58 == pasosContaminados40
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -3568,5 +3625,7 @@ func main() {
 	sort.Strings(gruposFueraLista57)
 	fmt.Printf("A57_SENSIBILIDAD excluyeTotal=%d registroResidual=%d liberadosEntreRestantes=%d pasosLiberados=%d restantes=%d pasosRestantes=%d noLiberados=%d pasosNoLiberados=%d gruposFuera=[%s] liberadosTotales775=%d pasosTotales775=%d nota=recalculoPorSubconjunto99MasRegistroResidual_sinRestarFilas_total775ComputadoEnEstaPasada\n",
 		len(excluidos57), len(residReg57), liberados57, pasosLiberados57, len(restantesTras99_57)-liberados57, (totalPasosRestantes55-pasosLiberados56)-pasosLiberados57, noLiberados57, pasosNoLiberados57, strings.Join(gruposFueraLista57, "+"), liberadosTotales57, pasosTotales57)
+	fmt.Printf("A58_CADENA etapas=[%s] conjuntosMonotonos=%v acumuladosMonotonos=%v cierre775=%v nota=cadaEtapaContraSuConjuntoPorSubconjunto_incrementosDiferenciasDeAcumuladosComputadosAqui_cierre103PorConstruccionCensoCompleto\n",
+		strings.Join(partesEtapas58, ";"), monotonosConjuntos58, monotonosAcumulados58, cierre58)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

@@ -581,6 +581,18 @@ type VistaUI struct {
 	// (date/minimumDate/maximumDate/setDate: no modelados).
 	DatePickerModo     int `json:"date_picker_modo,omitempty"`
 	DatePickerDuracion int `json:"date_picker_duracion,omitempty"`
+	// UIStackView mínimo (B81): eje entero (0 vertical por defecto,
+	// 1 horizontal; se guarda tal cual, layout horizontal solo si
+	// vale 1), spacing entero en puntos (defecto 0; negativa
+	// clampea a 0 al fijar) y arranged subviews en orden (segunda
+	// adjunción de la misma vista al mismo stack ignorada). El
+	// layout por franjas se recalcula al añadir y en los setters
+	// axis/spacing/frame; resto entero al último; sin espacio,
+	// tamaños a 0. Fuera de alcance: distribution/alignment finos,
+	// constraints y auto-layout real.
+	EjeStack       int      `json:"eje_stack,omitempty"`
+	EspaciadoStack int      `json:"espaciado_stack,omitempty"`
+	StackArranged  []uint32 `json:"-"`
 	// UIPickerView mínimo (B35): componentes con filas por
 	// setComponentTitles: (setter propio declarado, sin dataSource)
 	// y selección por componente (-1 = ninguna en ese componente).

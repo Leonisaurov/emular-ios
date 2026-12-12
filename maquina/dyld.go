@@ -1981,6 +1981,64 @@ func (m *Maquina) Llamar(simbolo string) error {
 				actual = vista.PaginaActual
 			}
 			m.Registros.R[0] = uint32(actual)
+		case "setAxis:":
+			// UIStackView (B81): entero r2 (0 vertical por defecto,
+			// 1 horizontal; se guarda tal cual: el layout es
+			// horizontal solo si vale 1). Recalcula franjas.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.EjeStack = int(int32(m.Registros.R[2]))
+			m.repartirStackView(receptor)
+			m.Registros.R[0] = receptor
+		case "axis":
+			eje := 0
+			if vista, ok := m.HLE.Vistas[receptor]; ok {
+				eje = vista.EjeStack
+			}
+			m.Registros.R[0] = uint32(eje)
+		case "setSpacing:":
+			// UIStackView (B81): puntos enteros en r2; defecto 0 y
+			// negativa clampea a 0 al fijar (declarado). Recalcula.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			espaciado := int(int32(m.Registros.R[2]))
+			if espaciado < 0 {
+				espaciado = 0
+			}
+			vista.EspaciadoStack = espaciado
+			m.repartirStackView(receptor)
+			m.Registros.R[0] = receptor
+		case "spacing":
+			espaciado := 0
+			if vista, ok := m.HLE.Vistas[receptor]; ok {
+				espaciado = vista.EspaciadoStack
+			}
+			m.Registros.R[0] = uint32(espaciado)
+		case "addArrangedSubview:":
+			// UIStackView (B81): registra la vista (r2) EN ORDEN como
+			// arranged subview e hija del stack y recalcula. Segunda
+			// adjunción de la MISMA vista al MISMO stack: ignorada
+			// (declarado, espejo recognizers B42), sin duplicar.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			subObj := m.Registros.R[2]
+			duplicada := false
+			for _, o := range vista.StackArranged {
+				if o == subObj {
+					duplicada = true
+				}
+			}
+			if !duplicada {
+				claseSub := m.HLE.Instancias[subObj]
+				if claseSub == "" {
+					claseSub = "UIView"
+				}
+				sub := m.HLE.obtenerVista(subObj, claseSub)
+				sub.Padre = receptor
+				vista.StackArranged = append(vista.StackArranged, subObj)
+				if !containsUint32(vista.Subvistas, subObj) {
+					vista.Subvistas = append(vista.Subvistas, subObj)
+				}
+				m.repartirStackView(receptor)
+			}
+			m.Registros.R[0] = receptor
 		case "setDatePickerMode:":
 			// UIDatePicker (B76): entero en r2 (patrón B66). Defecto
 			// 0 (Date). Fuera de rango (p. ej. 99) se guarda TAL
@@ -2597,6 +2655,10 @@ func (m *Maquina) Llamar(simbolo string) error {
 				if m.HLE.VistaObjeto != 0 {
 					publicar(m.HLE.VistaObjeto)
 				}
+			}
+			if clase == "UIStackView" {
+				// B81: el frame nuevo del stack reargumenta el reparto.
+				m.repartirStackView(receptor)
 			}
 			m.Registros.R[0] = receptor
 		case "release":
@@ -6561,6 +6623,61 @@ func direccionSwipe(dx, dy float32) (dir uint32, longitudinal, transversal float
 // punto actual y, si hay target/acción con IMP, lo despacha con el
 // recognizer en r2 (la translation ya quedó fijada ANTES del salto:
 // legible desde el callback vía translationInView:).
+// repartirStackView (B81): reparte el rect del stack entre sus
+// arranged subviews EN ORDEN por franjas. Vertical (eje 0): cada
+// subview ocupa ancho completo y alto = (alto − spacing×(n−1))/n
+// en división entera empezando en rect.y, resto entero al último
+// (espejo B68); horizontal (eje 1) análogo por anchura desde
+// rect.x. Sin espacio (spacing×(n−1) ≥ dimensión): tamaños a 0
+// (semántica declarada). Sin arranged subviews: sin efecto. Se
+// recalcula al añadir una arranged y en setters axis/spacing/
+// frame del stack (única semántica declarada, fijada por test).
+func (m *Maquina) repartirStackView(objeto uint32) {
+	vista, ok := m.HLE.Vistas[objeto]
+	if !ok || vista.Clase != "UIStackView" {
+		return
+	}
+	n := len(vista.StackArranged)
+	if n == 0 {
+		return
+	}
+	espaciado := float32(vista.EspaciadoStack)
+	if espaciado < 0 {
+		espaciado = 0
+	}
+	horizontal := vista.EjeStack == 1
+	dim := vista.Rect[3]
+	if horizontal {
+		dim = vista.Rect[2]
+	}
+	disp := dim - espaciado*float32(n-1)
+	if disp < 0 {
+		disp = 0
+	}
+	base := float32(int(disp) / n)
+	ultimo := disp - base*float32(n-1)
+	pos := vista.Rect[1]
+	if horizontal {
+		pos = vista.Rect[0]
+	}
+	for i, subObj := range vista.StackArranged {
+		sub := m.HLE.Vistas[subObj]
+		if sub == nil {
+			continue
+		}
+		tam := base
+		if i == n-1 {
+			tam = ultimo
+		}
+		if horizontal {
+			sub.Rect = [4]float32{pos, vista.Rect[1], tam, vista.Rect[3]}
+		} else {
+			sub.Rect = [4]float32{vista.Rect[0], pos, vista.Rect[2], tam}
+		}
+		pos += tam + espaciado
+	}
+}
+
 func (m *Maquina) despacharPanRecog(objeto uint32, x, y float32, nuevoEstado int) {
 	recog := m.panRecogDe(objeto)
 	recog.TransX = x - recog.OrigenX

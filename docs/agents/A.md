@@ -2806,3 +2806,33 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.949s` / `ok      nucleo/cpu 0.010s`.
+
+- A67-RANGOS-POSITIVOS (2026-12-12; commits `4b7f9c6` perfil,
+  `e357d37` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): distribución por
+  magnitud de los 69 bloques con pasos propios >0 del mismo inventario
+  de A59 (rangos [1], [2-10], [11-100], [101-1000], [>1000]; partición
+  exhaustiva por construcción del predicado de rango).
+  - Tabla literal por rangos (idéntica en las dos corridas sanas salvo
+    TIEMPO; solo pares con `eqTraspasoWasm=true` cuentan, verificado en
+    ambas; las 103 líneas A59 y la lista A66 idénticas):
+    `[1]: 1 bloque, 1 paso; [2-10]: 14, 95; [11-100]: 23, 818;
+    [101-1000]: 13, 3586; [>1000]: 18, 1659193`.
+    `A67_RANGOS … sumaBloques=69 sumaPasos=1663693 positivosA65=69
+    pasosPositivosA65=1663693 coincide=true`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66
+    intactos y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita acotada de A59–A66: lo fuerte es la agregación sobre las líneas
+    emitidas del inventario; los flags internos no son guardas
+    independientes, y la igualdad con 1663693 se dice sin venderla como
+    reconciliación independiente (los 34 ceros aportan 0 por
+    construcción). 18 bloques >1000 concentran el 99,7 % de los pasos
+    propios y 38 de los 69 tienen ≤100 pasos (suman 914). Nada más allá
+    del conteo/suma medidos; nada de viabilidad al «arreglar» bloque
+    alguno (decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.974s` / `ok      nucleo/cpu 0.010s`.

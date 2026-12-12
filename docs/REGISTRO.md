@@ -19639,3 +19639,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A53/B69 en curso; el frente V queda libre tras V24.
+
+### 2026-12-12 04:43 — A53 integrada (cola tras los 75 caracterizada); A54 asignada
+- Objetivo: integrar A53 (estructura de los 279 restantes tras la unión) tras crítica APROBAR.
+- Hecho: cherry-pick `3f4703b`..`f1fc312` → `main` (`b83abf9`..`e4b1147` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico, sin ENOSPC): tras excluir los 75 quedan 279 bloques con 35823 pasos; por familias alcanzadas (doble conteo declarado: 79 multigrupo residual; desplazamiento/blx-reg/mla ya no aparecen, todos entre los 75) dominan por pasos tabla(43) (79 bloques, 24224 pasos-fila) y tabla(42) (26, 8833), y por bloques extender (126, 2918) y mul (99, 1869); el top-10 restante suma 28254 pasos (78,9 %) entero en familia tabla, encabezado por `0x61EAA` (6824, 19,1 %). Gate `./recompilador ./cpu` verde en destino. Creada A54 (sensibilidad de ambas familias tabla residuales sobre los 279) asignada a A.
+- Comando: `git cherry-pick 3f4703b 9300689 f1fc312`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A54/B69 en curso; el frente V queda libre tras V24.

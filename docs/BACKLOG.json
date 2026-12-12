@@ -2298,7 +2298,7 @@
       "prioridad": 4,
       "dependencias": ["A52-SENSIBILIDAD-BLXREG"],
       "criterios_aceptacion": ["conteos literales de restantes por familia residual alcanzada (con doble conteo declarado y multigrupo residual) y top por pasos con suma verificable contra 279/35823, deterministas ×2 salvo TIEMPO en corridas sanas", "lectura acotada: la cola tras la unión de 75 declarada como medición, sin afirmar que «arreglando X» la ruta sea viable (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A52 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "2ae8257",
@@ -2317,6 +2317,19 @@
       "commit_base": "5cdae37",
       "evidencia": "B68 integrada (UIToolbar mínimo con identidad de items, gesto por segmentos y pintado verificados en destino); la toolbar no tiene escena web todavía",
       "proxima_accion": "Generar escena toolbar con items fijados por la demo y test de segmentos por la vía de carga real"
+    },
+    {
+      "id": "A54-SENSIBILIDAD-TABLA",
+      "objetivo": "Sensibilidad de la familia tabla residual sobre la cola de A53: excluyendo además los bloques no-emisibles residuales de ambas tablas (43 y 42) que quedan tras los 75 (sobre los 279 restantes), cuántos se liberan y cuántos pasos, recalculado por subconjunto sin restar filas",
+      "prioridad": 4,
+      "dependencias": ["A53-RESTOS75"],
+      "criterios_aceptacion": ["liberados y pasos al excluir ambas familias tabla residuales (sobre los 279/35823 de A53) recalculados por subconjunto con su criterio declarado, deterministas ×2 salvo TIEMPO en corridas sanas", "lectura acotada: el desbloqueo medido de esas familias residuales en esta traza/modelo, sin afirmar que «arreglando X» la ruta sea viable (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A53 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "e4b1147",
+      "evidencia": "A53: la cola tras los 75 (279 bloques, 35823 pasos) está dominada por pasos por la familia tabla (tabla43 24224 pasos-fila, tabla42 8833; top-10 entero tabla con 28254 pasos = 78,9 %); su sensibilidad no está medida",
+      "proxima_accion": "Recalcular liberados excluyendo además ambas familias tabla residuales sobre los 279 restantes"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

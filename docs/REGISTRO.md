@@ -19743,3 +19743,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A57-crítica/B75 en curso; el frente V queda libre tras V27.
+
+### 2026-12-12 05:23 — A57 integrada (cierre de la cadena por registro); A58 asignada
+- Objetivo: integrar A57 (sensibilidad registro residual) tras crítica APROBAR.
+- Hecho: cherry-pick `404cb29`..`ed83f5b` → `main` (`c64e9a9`..`cf3194d` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico, sin ENOSPC): excluyendo además los 4 registro residuales derivados del censo (103 en total = censo completo) se liberan los 28 restantes con sus 226 pasos (100 % de esa cola, 0,0035 % de los contaminados), recalculado por subconjunto sin restar filas; no-liberados 0 y ningún grupo fuera del conjunto. El total 775 bloques/6414123 pasos se computa por subconjunto en esta pasada sobre los contaminados de A40 (tautológico por construcción al excluir el censo completo —así declarado en DISENO/handoff desde el origen— y no se presenta como evidencia de viabilidad). Gate `./recompilador ./cpu` verde en destino. Creada A58 (tabla acumulada de la cadena recomputada en una pasada) asignada a A.
+- Comando: `git cherry-pick 404cb29 5d8fa6b ed83f5b`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A58/B75 en curso; el frente V queda libre tras V27.

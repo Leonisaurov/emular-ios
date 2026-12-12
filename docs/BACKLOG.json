@@ -2441,7 +2441,7 @@
       "prioridad": 4,
       "dependencias": ["A56-SENSIBILIDAD-EXTMUL"],
       "criterios_aceptacion": ["liberados y pasos al excluir la familia registro residual (sobre los 28/226 de A56) recalculados por subconjunto con su criterio declarado, deterministas ×2 salvo TIEMPO en corridas sanas", "lectura acotada: el desbloqueo medido de esa familia residual en esta traza/modelo, sin afirmar que «arreglando X» la ruta sea viable (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A56 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "1e14347",
@@ -2486,6 +2486,19 @@
       "commit_base": "fdbca54",
       "evidencia": "B74 integrada (UIRefreshControl mínimo con título NSString en el slot y ciclo por objeto verificados en destino); el refresh control no tiene escena web todavía",
       "proxima_accion": "Generar escena refresh con título y beginRefreshing fijados por la demo, y test por la vía de carga real"
+    },
+    {
+      "id": "A58-ACUMULADO-CADENA",
+      "objetivo": "Tabla acumulada de la cadena de sensibilidades recomputada en una sola pasada sana: para cada etapa medida (13 de A46, 21 de A49, 30 de A51, 75 de A52, 81 de A54, 99 de A56, 103 de A57) liberados y pasos acumulados sobre los 775 contaminados de A40 por subconjunto, con monotonía verificada y los incrementos entre etapas",
+      "prioridad": 4,
+      "dependencias": ["A57-SENSIBILIDAD-REGISTRO"],
+      "criterios_aceptacion": ["tabla literal etapa a etapa (conjunto excluido, liberados acumulados, pasos acumulados, restantes) recomputada por subconjunto en una corrida sana, determinista ×2 salvo TIEMPO", "incrementos entre etapas declarados como diferencias de acumulados computados (no como filas de A42–A57), con monotonía (cada conjunto) verificada; el cierre 775/6414123 rotulado como por construcción al excluir el censo completo", "lectura acotada: consolidación de medición, sin afirmar viabilidad al «arreglar» familia alguna (D5 posterior fuera de alcance); equivalencia A36 y conteos A38-A57 intactos; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "cf3194d",
+      "evidencia": "A57: con el conjunto completo de 103 la cadena cierra (775 bloques, 6414123 pasos computados en pasada); las etapas intermedias están medidas en pasadas distintas (A46/A49/A51/A52/A54/A56/A57) sin tabla acumulada única verificada",
+      "proxima_accion": "Recomputar la tabla acumulada 13→21→30→75→81→99→103 por subconjunto en una pasada y verificar monotonía e incrementos"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

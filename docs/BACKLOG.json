@@ -3481,7 +3481,7 @@
       "prioridad": 4,
       "dependencias": ["B110-DEMO-TEXTVIEW-ENABLED"],
       "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos date pickers (defecto true; mecánica exacta del defecto declarada con líneas contrastada en esta clase: creación perezosa o valor cero según la superficie real, getter sin vista sin crearla si aplica)", "con false la interacción cubierta no cambia el valor (getter inalterado) ni despacha los eventos cubiertos hoy (delta 0); rehabilitar restaura exactamente una vez", "sin regresión B1-B110 (suite completa en verde, incl. date pickers habilitados y UIPickerView); resto de UIControl fuera de alcance declarado sin afirmar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "729189f",
@@ -3513,6 +3513,19 @@
       "commit_base": "1ebb5d5",
       "evidencia": "A81: exactamente 2 bloques con 4 pasos propios (thumb:0x540C4 alcance 0/0 y thumb:0x60622 alcance 1/3, ambos blx-reg literal completo y patrón {} k=0), con ==5 en 0/0 en el recomputo externo del crítico dentro del rango [2-10] 14/95; los bloques con exactamente 5 pasos nunca se han medido con predicado propio",
       "proxima_accion": "Ejecutar el predicado pasosPropios==5 y emitir su lista o su ausencia medida con reconciliación en [2-10]"
+    },
+    {
+      "id": "B112-DEMO-DATEPICKER-ENABLED",
+      "objetivo": "Escena web ejecutable con date picker deshabilitado (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): la demo crea DOS UIDatePicker, deshabilita uno con setEnabled:0 desde la propia demo (el otro queda habilitado por defecto); el test por la vía real asevera sin-mutación del deshabilitado y mutación del habilitado exactamente una vez por setter",
+      "prioridad": 4,
+      "dependencias": ["B111-DATEPICKER-ENABLED"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-cambio de modo/duración del deshabilitado (getters inalterados tras setters) y cambio exacto del habilitado una vez por setter, con volcados literales", "generador determinista sin regresión en escenas 1-40 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B111 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "7b0a459",
+      "evidencia": "B111 integrada (enabled solo-UIDatePicker con defecto perezoso por valor cero y sin-mutación fijado por getters en destino, diff neto de solo sus 4 ficheros, suites cruzadas B76/B105/B111 9/9 PASS en destino); el date picker deshabilitado no tiene escena web todavía",
+      "proxima_accion": "Generar escena con un UIDatePicker deshabilitado desde la demo y test de setters por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

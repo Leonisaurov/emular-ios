@@ -3702,7 +3702,7 @@
       "prioridad": 4,
       "dependencias": ["A85-OCHO-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==9 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [2-10] de A67 presente e idéntico en la misma salida (junto a ==2..==8 ya medidos, expresiones en orden ascendente), y su suma de pasos (9 por bloque) cuadra con el rango; lectura acotada sin viabilidad (D5 fuera) y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A85 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "1b6cd16",
@@ -3721,6 +3721,19 @@
       "commit_base": "3f2a499",
       "evidencia": "B120 integrada (enabled solo-UIActivityIndicatorView con defecto perezoso y OcultaAlParar por defecto al crear, diff neto de solo sus 4 ficheros, `-run TestIndicatorEnabled -v` 3/3 PASS en destino; cierre de serie enumerado y verificado por el crítico); el indicador deshabilitado no tiene escena web todavía",
       "proxima_accion": "Generar escena con un UIActivityIndicatorView deshabilitado desde la demo y test de inicio por la vía de carga real"
+    },
+    {
+      "id": "A87-DIEZ-PASOS",
+      "objetivo": "Bloques con exactamente 10 pasos propios: lista literal de las claves con pasosPropios==10 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, cerrando la partición del rango [2-10] de A67, o ausencia medida declarada sin forzar",
+      "prioridad": 4,
+      "dependencias": ["A86-NUEVE-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==10 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: con ==10 la partición ==2..==10 debe cerrar el rango [2-10] de A67 (14/95) si todos los subconjuntos están presentes en la misma salida, con expresiones en orden ascendente; lectura acotada sin viabilidad (D5 fuera) y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A86 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "ac27bfb",
+      "evidencia": "A86: exactamente 2 bloques con 9 pasos propios (thumb:0x62864 alcance 41/1796219 desplazamiento literal, patrón {} k=0; thumb:0x6889C alcance 13/40 extender, patrón {blx-reg} k=5 —primero no vacío de la serie—) dentro del rango [2-10] 14/95 con 12/75 ya particionados (recomputo externo del crítico: también 10×2); cerrar ==10 completa la partición del rango",
+      "proxima_accion": "Emitir las claves con pasosPropios==10 y verificar el cierre exacto de la partición [2-10] de A67"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

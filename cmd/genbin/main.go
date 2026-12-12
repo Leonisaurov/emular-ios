@@ -428,4 +428,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B108: trigésima novena escena web (campo deshabilitado) uikit39.json.
+	if err := escribirUIKit39Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

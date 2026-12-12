@@ -20360,3 +20360,13 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A81/B110 en curso; el frente V queda libre tras V44.
+
+### 2026-12-12 10:05 — B110 integrada (escena vista deshabilitada); B111 y V45 asignadas
+- Objetivo: integrar B110 (cuadragésima escena UIKit con UITextView deshabilitada) tras crítica APROBAR sin condiciones.
+- Hecho: cherry-pick `0812956`..`9a0d729` → `main` (`94ab2b0`..`729189f` en la línea integrada, sobre la línea real de B109 con su condición documental —nunca merge—): la demo deshabilita su primera vista con `setEnabled:0` desde su ARM (setText: «Hola» en ambas desde la demo, NumeroLineas=-1 fijado por obtenerVista al crearlas, sin clave `metodos` ni delegate inventado), y el test por la vía real asevera por getters `isEnabled`/texto sobre los objetos reales (false/«Hola» y true/«Hola», NumeroLineas=-1 en ambas), tap+insertText «!»+deleteBackward sobre la deshabilitada sin cambio de texto tras CADA operación (getter inalterado tras tap, insert y delete, con `ToquesEntregados` creciendo, delta `EventosBucle` 0 sin dispatch modelado), y tap+edición equivalente sobre la habilitada con texto exactamente «Hola!» tras un insert y exactamente «Hola» tras el delete siguiente (efecto exactamente-una-vez por getter como en B109, deshabilitada intacta al final). Verificado en destino: diff = exactamente los 5 ficheros B110, gate `./maquina ./loader` verde tras el cherry-pick, `-run TestDemoUIKit40B110 -v` PASS, sha256 completo `ac2a90b2d651d5ad565d52f98b8403550422ad659eed2d5df37c5017beadc588` reverificado y regeneración completa de genbin sin cambios (árbol limpio, 40 escenas byte a byte idénticas; el crítico probó la integridad 1–39 por diff de rango, más fuerte que re-correr el generador, y no halló citas de frameworks.go en la sección B110 que pudieran derivar); el 8766 sirve la ruta (`200 1566`), aún sin entrada en el manifiesto. Creadas B111 (`enabled` de UIDatePicker) y V45 (registrar uikit40) asignadas a B y V.
+- Comando: `git cherry-pick 0812956 13698d0 9a0d729`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit40B110 -v ./maquina/`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok` y PASS; regeneración sin cambios; `200 1566`.
+- Estado: HECHO (B110). Siguiente vía: A81/B111/V45 en curso.

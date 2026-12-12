@@ -3455,7 +3455,7 @@
       "prioridad": 4,
       "dependencias": ["B109-TEXTVIEW-ENABLED"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-cambio de texto de la deshabilitada (getter inalterado tras tap+insertText:/deleteBackward:) y cambio exacto de la habilitada una vez por operación, con volcados literales", "generador determinista sin regresión en escenas 1-39 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B109 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "c6bc165",
@@ -3474,6 +3474,32 @@
       "commit_base": "a372c92",
       "evidencia": "A80: ningún bloque con 3 pasos propios en esta traza (ausencia medida, predicado espejo de A78/A79 que sí encontraron 1 y 2 en la misma corrida; distribución baja por recomputo externo del crítico: 4×2, 6×3, 7×3, 8×1, 9×2, 10×2, también sin 5); los bloques con exactamente 4 pasos nunca se han listado individualmente",
       "proxima_accion": "Emitir las claves con pasosPropios==4 con grupo literal, alcance-por-cierre y reconciliación con el rango [2-10] de A67"
+    },
+    {
+      "id": "B111-DATEPICKER-ENABLED",
+      "objetivo": "Flag `enabled` de UIDatePicker: setEnabled:/isEnabled por despacho (defecto true) sobre la superficie de date picker existente, con semántica fijada: deshabilitado no admite la interacción cubierta hoy (sin captura, sin cambio de valor por getter ni dispatch), rehabilitar restaura exactamente una vez observable",
+      "prioridad": 4,
+      "dependencias": ["B110-DEMO-TEXTVIEW-ENABLED"],
+      "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos date pickers (defecto true; mecánica exacta del defecto declarada con líneas contrastada en esta clase: creación perezosa o valor cero según la superficie real, getter sin vista sin crearla si aplica)", "con false la interacción cubierta no cambia el valor (getter inalterado) ni despacha los eventos cubiertos hoy (delta 0); rehabilitar restaura exactamente una vez", "sin regresión B1-B110 (suite completa en verde, incl. date pickers habilitados y UIPickerView); resto de UIControl fuera de alcance declarado sin afirmar"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "729189f",
+      "evidencia": "B110 integrada (escena uikit40 con vista deshabilitada verificada en destino con sha completo, `-run TestDemoUIKit40B110 -v` PASS y regeneración limpia); UIDatePicker (B76 cuenta atrás) no modela `enabled` y quedó fuera de alcance declarado en B105/B109",
+      "proxima_accion": "enabled de UIDatePicker: defecto true y sin interacción cubierta cuando está deshabilitado"
+    },
+    {
+      "id": "V45-REGISTRO-UIKIT40",
+      "objetivo": "Registrar en el manifiesto la cuadragésima demo UIKit de B110 (web/demos/uikit40.json, bundle demo.nucleo.uikit40, vista deshabilitada) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B110-DEMO-TEXTVIEW-ENABLED", "V44-REGISTRO-UIKIT39"],
+      "criterios_aceptacion": ["entrada uikit40 («UIKit 40») con estado verificada solo a la evidencia Go (primera vista deshabilitada por la demo con setEnabled:0 sin cambio de texto tras tap/insert/delete, con getter inalterado tras cada operación; habilitada edita a «Hola!» y vuelve a «Hola» una vez por operación, de TestDemoUIKit40B110) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V44 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "729189f",
+      "evidencia": "B110 integrada en main (demo uikit40 verificada por loader+Ejecutar, sha256 completo ac2a90b2d651d5ad565d52f98b8403550422ad659eed2d5df37c5017beadc588 reverificado en destino con regeneración limpia, ruta 200 1566 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V44 probado treinta y nueve veces",
+      "proxima_accion": "Entrada UIKit 40 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

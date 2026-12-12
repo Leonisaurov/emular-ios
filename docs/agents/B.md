@@ -6278,6 +6278,71 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B86 (2026-12-11, misma rama, sin push; commits `c3af16a`
+  escena 28 generador+JSON, `22bc36f` test —este handoff va en
+  el siguiente). Vigesimoctava escena web ejecutable con tab bar
+  controller `web/demos/uikit28.json` (bundle
+  `demo.nucleo.uikit28`, NO registrada en `web/demos.js`: eso lo
+  hará V con esta evidencia; ruta `demos/uikit28.json`, 1239 B,
+  sha256 nuevo `23d0ed8f…13e818`), generada por
+  `cmd/genbin/uikit28.go` reutilizando el mini-ensamblador y el
+  campo `clases` (escenas 1–27 y demás fixtures de genbin byte a
+  byte intactos: mismos sha256 tras regenerar — en la misma
+  corrida, `git status` limpio tras regenerar dos veces). Mapa:
+  el ARM de la demo crea por `_objc_msgSend` (svc #7), en este
+  orden, la ventana clave visible, un `UITabBarController` y dos
+  `UIViewController`; fija los VCs desde la propia demo con
+  `setViewControllers:` sobre un `NSArray` creado con
+  `arrayWithObjects:` y selecciona inicialmente el índice 1 con
+  `setSelectedIndex:` — semántica exacta de B85 (tab bar propia
+  perezosa en el primer `setViewControllers:`, rect fijo
+  (0,436,320,44), colgando de la ventana visible ya creada;
+  segmentos de 160 pt: 0 en x∈[0,160), 1 en x∈[160,320)). Sin
+  IMPs ni marcas (declarado): la evidencia es `viewControllers`/
+  `selectedIndex` por getters y el cambio por tap. Test por la
+  vía real (`TestDemoUIKit28B86`: loader JSON → `Ejecutar`, sin
+  montar HLE a mano ni fijar `UIActiva`): identidad/contenido
+  del NSArray y 2 VCs en orden, índice inicial 1; tap completo
+  (began+ended) en el segmento del otro índice (centro x=80,
+  y=458) ⇒ `selectedIndex` cambia solo a 0; re-tap en el ya
+  seleccionado ⇒ sin cambio observable. Determinismo: dos
+  regeneraciones seguidas dejan el árbol limpio y el mismo
+  sha256. Servida en el 8773 (sigue vivo): `curl
+  …/demos/uikit28.json` → `200 1239`.
+  - Nota de entorno y GATE (declarado sin disimular): el disco
+    estaba al 100 % (23M→65M libres tras `go clean -cache`, que
+    se aplicó varias veces sin borrar temporales ajenos). El
+    gate EXACTO prescrito se intentó dos veces tras limpiar y
+    no pudo completarse por infraestructura: la compilación
+    agota los ~65M libres en la caché de build/vet («No space
+    left on device» al escribir la salida). Con `-vet=off` la
+    suite completa sí corre: únicos fallos, dos tests de
+    sandbox que escriben respaldos hasta agotar disco
+    (`TestSandboxRespaldoAgotadoNoSobrescribe` y
+    `TestSandboxReintentaRespaldoAlLiberarHueco`, ENOSPC en su
+    propio setup «ocupar respaldo», reproducidos en cada
+    intento y ajenos a B86, que no toca sandbox); saltándolos,
+    ambos paquetes en verde. El gate exacto en destino lo
+    ejecuta el orquestador.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -vet=off -count=1 -timeout 60s -run TestDemoUIKit28B86 -v ./maquina/
+    === RUN   TestDemoUIKit28B86
+        uikit28_demo_b86_test.go:98: uikit28-demo: ventana=0x4000 ctrl=0x4004 array=0x4010 vcs=[16392 16396] indice=1
+        uikit28_demo_b86_test.go:116: uikit28-taps: segmento 0 fija índice 0 y el re-tap no cambia nada
+    --- PASS: TestDemoUIKit28B86 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\n' http://127.0.0.1:8773/demos/uikit28.json
+    200 1239
+    $ sha256sum web/demos/uikit28.json
+    23d0ed8f9c188380d1c2ad6ad574879ecea015151703cb2d002e02c14c13e818  web/demos/uikit28.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -vet=off -count=1 -p 1 -skip 'TestSandboxRespaldoAgotadoNoSobrescribe|TestSandboxReintentaRespaldoAlLiberarHueco' ./maquina ./loader
+    ok  \tnucleo/maquina\t0.259s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

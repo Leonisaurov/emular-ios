@@ -20107,3 +20107,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A72-crítica/B96/V37-crítica en curso.
+
+### 2026-12-12 07:23 — V37 integrada (registro de uikit32); gate con click «UIKit 32» en destino
+- Objetivo: integrar V37 (trigésima segunda demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `a61f12a`+`2adc407` → `main` (`fd1db96`..`074a34f`): entrada «UIKit 32» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B94 (primer switch deshabilitado por la demo con setEnabled:0 sin toggle ni marca, con el toggle descartado fijado por el getter isOn antes/después; habilitado togglea una vez con delta asertado) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 52, grid 46 = 42 sin dock + 4 duplicadas del dock, dock 4; el conteo ingenuo de enLauncher da 44 y no es el grid). El crítico re-ejecutó su propia sonda en esta ronda (píxeles/eventos confirmados por ella) y aun así el gate conjunto en destino lo cierra el orquestador aquí con números propios: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda con espera al motor listo: click `.app[data-app="UIKit 32"]` → `sel="UIKit 32"`, `bundle=demo.nucleo.uikit32`, `pasos=115`, `pixeles=153600`, eventos reales `addTarget:action:forControlEvents:`/`setEnabled:` sobre los switches.
+- Comando: `git cherry-pick a61f12a 2adc407`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit32-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 115 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A72-crítica/B96 en curso; el frente V queda libre tras V37 (las treinta y dos demos B34–B94 están registradas y verificadas en destino).

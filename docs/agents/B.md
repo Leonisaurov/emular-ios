@@ -7512,6 +7512,73 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B103 (2026-12-11, misma rama, sin push; commits
+  `231541e` modelo, `cc83793` tests —este handoff va en el
+  siguiente). Flag `enabled` de `UISearchBar` sobre su superficie
+  existente (sin foco por tap en este modelo: la edición llega
+  por `insertText:`/`deleteBackward:` y solo ella —nunca
+  `setText:` programático— dispara `searchBar:textDidChange:`
+  al delegate; el tap cae a la cadena genérica en ambos
+  estados), reutilizando los patrones
+  B89/B91-condición/B93/B95/B97/B99/B101 distinguidos por clase
+  del receptor en el caso existente, sin camino paralelo:
+  `setEnabled:` (bool r2, ≠0 habilita) e `isEnabled` (bool 0/1
+  en r0) **solo para UISearchBar** en esta tarea (picker y los
+  ya cubiertos en sus propias tareas no cambian y su enabled no
+  se afirma).
+  - MECÁNICA EXACTA DEL DEFECTO: flag interno invertido
+    (`BuscadorDeshabilitado`, cero = habilitado). La vista de la
+    search bar NO nace en `alloc` (ese caso solo crea estado
+    para recognizers/botón/stepper; la de la search bar es
+    perezosa vía `obtenerVista` en init/`setDelegate:`), así que
+    el defecto TRUE vale por valor cero y el getter sin vista
+    devuelve true sin crearla (fijado por test: getter tras
+    alloc a secas ⇒ true y ninguna vista nueva observable).
+    Flag por objeto sin contagio entre search bars, round-trip
+    con basura ≠0 incluido.
+  - SEMÁNTICA (fijada por test): con false, el tap completo no
+    gana foco/edición (en este modelo el tap no enfoca en
+    ningún estado: observable de texto inalterado por getter
+    antes/después) y la edición por runas
+    (`insertText:`/`deleteBackward:`) NO cambia el texto ni
+    despacha el delegate (delta `EventosBucle` 0; único evento
+    cubierto hoy: `searchBar:textDidChange:` solo-por-edición),
+    con continuación normal observable (vista genérica
+    0x7102/0x7100). Rehabilitar con `setEnabled:1` restaura la
+    edición con dispatch exactamente una vez (delta == 1
+    asertado, pin B91-condición; el texto se lee en el callback
+    del delegate como en B56). Disable a mitad de gesto (began
+    habilitado → `setEnabled:0` → ended + intento de edición)
+    sin edición ni dispatch, tap posterior tampoco hasta
+    rehabilitar. Una search bar deshabilitada SUPERPUESTA sobre
+    un botón habilitado NO lo bloquea: el botón despacha igual
+    debajo (delta total del tap == 1, solo el botón; fijado por
+    test). Precedencia de la search bar intacta (sin candidato
+    propio en la cadena: el tap siempre fue genérico; la
+    edición es por selector, no por gesto).
+  - PINTADO DECLARADO: sin distinción visual por enabled (el
+    pintor solo distingue texto/placeholder; no se inventa
+    ningún gris); el dispatch es la evidencia.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestSearchBarEnabled' -v ./maquina/
+    === RUN   TestSearchBarEnabledRoundTripB103
+        searchbar_enabled_b103_test.go:90: searchbar-enabled-roundtrip: defecto true perezoso, round-trip con basura y sin contagio
+    --- PASS: TestSearchBarEnabledRoundTripB103 (0.00s)
+    === RUN   TestSearchBarEnabledDeshabilitadoB103
+        searchbar_enabled_b103_test.go:152: searchbar-enabled-servicio: deshabilitado sin edición ni dispatch; rehabilitado una vez
+    --- PASS: TestSearchBarEnabledDeshabilitadoB103 (0.00s)
+    === RUN   TestSearchBarEnabledMitadVecinoB103
+        searchbar_enabled_b103_test.go:216: searchbar-enabled-mitad-vecino: mitad sin edición ni dispatch y superpuesta no bloquea al botón
+    --- PASS: TestSearchBarEnabledMitadVecinoB103 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.005s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.328s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

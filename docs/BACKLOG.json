@@ -2909,7 +2909,7 @@
       "prioridad": 4,
       "dependencias": ["B89-BARITEM-ENABLED"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-dispatch del deshabilitado (isEnabled=false por getter) y dispatch del habilitado, con volcados literales", "generador determinista sin regresión en escenas 1-29 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B89 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "1ccb21e",
@@ -2928,6 +2928,32 @@
       "commit_base": "b4fc145",
       "evidencia": "A68: la matriz rango×grupo incluye a los 34 ceros de A66 (blx-reg 21, desplazamiento 5, extender 4, registro 3, mul 1) reconciliada en ambos márgenes; cuántos contaminados alcanzan cada bloque cero no está emitido",
       "proxima_accion": "Emitir por bloque cero su fan-in (contaminados que lo alcanzan y sus pasos) desde los cierres de A40/A45"
+    },
+    {
+      "id": "B91-BUTTON-ENABLED",
+      "objetivo": "Flag `enabled` de UIButton: setEnabled:/isEnabled por despacho (defecto true) sobre la superficie de botón existente, con semántica fijada: deshabilitado no captura el toque ni despacha su acción (el toque sigue su camino normal observable), rehabilitar restaura el dispatch",
+      "prioridad": 4,
+      "dependencias": ["B90-DEMO-BARITEM-ENABLED"],
+      "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos botones (defecto true; basura ≠0 habilita como en B70/B89 si aplica)", "con false el tap sobre el botón no captura ni despacha (cadena normal observable); rehabilitar restaura captura+dispatch con el IMP capturado exactamente una vez", "sin regresión B1-B90 (suite completa en verde, incl. botones habilitados B19/B25+); otros UIControl quedan fuera de alcance declarados sin afirmar"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "42fbe87",
+      "evidencia": "B90 integrada (escena con item deshabilitado verificada en destino, con el title asertado dentro del IMP); UIButton no modela `enabled` (su despacho de acción es incondicional hoy)",
+      "proxima_accion": "enabled de UIButton: defecto true y sin captura ni dispatch cuando está deshabilitado"
+    },
+    {
+      "id": "V35-REGISTRO-UIKIT30",
+      "objetivo": "Registrar en el manifiesto la trigésima demo UIKit de B90 (web/demos/uikit30.json, bundle demo.nucleo.uikit30, bar item deshabilitado) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B90-DEMO-BARITEM-ENABLED", "V34-REGISTRO-UIKIT29"],
+      "criterios_aceptacion": ["entrada uikit30 («UIKit 30») con estado verificada solo a la evidencia Go (primer item deshabilitado por la demo con setEnabled:0 sin captura ni marca; habilitado «DOS» exactamente una vez con su title «Dos» asertado dentro del IMP, de TestDemoUIKit30B90) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V34 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "9f73fa2",
+      "evidencia": "B90 integrada en main (demo uikit30 verificada por loader+Ejecutar, sha 25d61dd8…91e0c64c reverificado en destino con regeneración limpia, ruta 200 1921 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V34 probado veintinueve veces",
+      "proxima_accion": "Entrada UIKit 30 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

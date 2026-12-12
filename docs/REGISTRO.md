@@ -20017,3 +20017,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A69/B90 en curso; el frente V queda libre tras V34.
+
+### 2026-12-12 06:59 — B90 integrada (escena bar item deshabilitado); B91 y V35 asignadas
+- Objetivo: integrar B90 (trigésima escena UIKit con UIBarButtonItem deshabilitado) cumpliendo su condición de aserción de title.
+- Hecho: cherry-pick `934f956`..`1f9b7e9` → `main` (`b78ef54`..`42fbe87` en la línea integrada, sobre la línea real de B89 —nunca merge—): la demo fija dos items en su UIToolbar con `setEnabled:0` sobre el primero desde su ARM (superficie elegida declarada: toolbar B68; la nav B83 queda cubierta por sus tests B89), y el test por la vía real asevera `isEnabled` false/true por getter sobre los objetos reales, tap en el deshabilitado (x=92) sin captura ni marca con la cadena normal observable, y tap en el habilitado (x=237) con «DOS» exactamente una vez. La condición de la ronda 1 quedó cerrada por la vía 1 en re-crítica: el test aserta además el `title` leído de R0 en IMP+0x10 tras el svc #7 del IMP «Dos» (identidad del NSString real del item de la demo + contenido «Dos», antes de drenar a la marca única; borrar el svc eliminaría la aserción, y el comentario del generador es ahora literalmente cierto). Verificado en destino: diff = exactamente los 5 ficheros B90, gate `./maquina ./loader` verde tras el cherry-pick, sha256 `25d61dd8…91e0c64c` reverificado y regeneración completa de genbin sin cambios (árbol limpio, 30 escenas byte a byte idénticas); el 8766 sirve la ruta (`200 1921`), aún sin entrada en el manifiesto. Creadas B91 (`enabled` de UIButton) y V35 (registrar uikit30) asignadas a B y V.
+- Comando: `git cherry-pick 934f956 b8d99f3 d81d938 4d89010 1f9b7e9`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1921`.
+- Estado: HECHO. Siguiente vía: A69-crítica/B91/V35 en curso.

@@ -20218,3 +20218,11 @@
 - Comando: `git cherry-pick a52e0d2 473ebb6`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit35-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 193 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A76-crítica/B102 en curso; el frente V queda libre tras V40 (las treinta y cinco demos B34–B100 están registradas y verificadas en destino).
+
+### 2026-12-12 07:44 — A76 integrada (matriz patrón×k); A77 asignada
+- Objetivo: integrar A76 (cruce patrón×k) tras crítica APROBAR.
+- Hecho: cherry-pick `b0ed8cb`..`af4e6be` → `main` (`bc96436`..`cde5c4b` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico con binario compilado por él y retirado con `rm -f` puntual, y por su comparación línea a línea contra las dos corridas sanas del autor tras normalizar tiempos): la matriz se computa por contaminado intersectando cada cierre BFS ya computado con el conjunto de ceros (`pasosPorBloque40==0` sobre el inventario, sin literales de conteo) y mapeando a grupos con deduplicación por mapa, con solo las celdas presentes emitidas y los pasos por celda como evidencia separada del conteo; los márgenes reproducen en la misma salida los patrones de A75 (196/53/33/28 con sus pasos 19494/332462/1485/226) y el histograma k≥1 de A70 (117/64/60/54/15 con sus pasos 13803/333000/1485/5339/40), con Σ celdas = 310 contaminados / 353667 pasos y Σk·n(k)=716 ≠ ΣC(k,2)=718 no confundidos. Nota menor asentada del crítico: el flag interno `coincide76` solo comprueba márgenes de conteo por patrón y por k (no los pasos por k: un intercambio de pasos entre celdas k del mismo patrón pasaría el flag) — los pasos por k quedan verificados externamente en su corrida y DISENO ya cavea que los flags internos no son guardas independientes. Gate `./recompilador ./cpu` verde en destino. Creada A77 (contaminados con 0 pasos propios por patrón×k) asignada a A.
+- Comando: `git cherry-pick b0ed8cb 1234829 af4e6be`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A77/B102-crítica en curso; el frente V queda libre tras V40.

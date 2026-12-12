@@ -3208,7 +3208,7 @@
       "prioridad": 4,
       "dependencias": ["A75-PATRONES-GRUPO"],
       "criterios_aceptacion": ["tabla patrón×k (conteos y pasos por celda) recomputada desde los cierres de A40/A45 y el predicado de cero en la misma corrida sana, determinista ×2 salvo TIEMPO", "márgenes reconciliados: por patrón == A75 (196/53/33/28) y por k == histograma k≥1 de A70 (117/64/60/54/15), sin afirmaciones de viabilidad (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A75 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "d2dfe29",
@@ -3253,6 +3253,19 @@
       "commit_base": "7a803d9",
       "evidencia": "B101 integrada (enabled solo-UIPageControl con defecto perezoso por valor cero y ambas mitades fijadas por getter en destino, diff neto de solo sus 4 ficheros); el page control deshabilitado no tiene escena web todavía",
       "proxima_accion": "Generar escena con un page control deshabilitado desde la demo y test de taps por mitades por la vía de carga real"
+    },
+    {
+      "id": "A77-CONTAMINADOS-CERO-PASOS",
+      "objetivo": "Contaminados con 0 pasos propios: cuántos de los 775 contaminados de A40 tienen pasos propios == 0 en esta traza, desagregados por patrón de grupos de A75 y por k de A70, en la corrida sana de 10M",
+      "prioridad": 4,
+      "dependencias": ["A76-PATRON-K"],
+      "criterios_aceptacion": ["conteo de contaminados con pasos propios == 0 por patrón×k (y su suma == total de contaminados con 0 pasos) recomputado desde el inventario/cierres de esta pasada, determinista ×2 salvo TIEMPO", "reconciliado: contaminados con 0 pasos + con >0 == 775 y la suma de pasos de los >0 == 6414123, sin afirmar por qué tienen 0 ni viabilidad (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A76 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "cde5c4b",
+      "evidencia": "A76: la matriz patrón×k muestra celdas con conteo>0 y pasos=0 (p. ej. {blx-reg} k=3 con 27 contaminados y 0 pasos) reconciliada en ambos márgenes; el total de contaminados con 0 pasos propios desagregado no está emitido",
+      "proxima_accion": "Contar los contaminados con pasos propios == 0 por patrón×k reconciliando 775/6414123"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -3299,6 +3299,50 @@ func main() {
 		prevLib58, prevPasos58 = lib58, pasos58
 	}
 	cierre58 := prevLib58 == contaminados40 && prevPasos58 == pasosContaminados40
+	// Inventario por bloque de no-emisibles (A59): los 103 del censo con
+	// PC/clave, grupo (taxonomía vigente del censo, un grupo por bloque por
+	// construcción en grupoPorBloque38) y pasos propios (pasosPorBloque40).
+	// Orden: pasos propios descendente, desempate Dir ascendente y Thumb
+	// (false<true). Se declara la suma y se reconcilia por grupos contra
+	// el censo agregado de A39 (mismos conteos, sin duplicados).
+	lista59 := make([]recompilador.ClaveBloque, 0, len(noEmisibles38))
+	for clave59 := range noEmisibles38 {
+		lista59 = append(lista59, clave59)
+	}
+	sort.Slice(lista59, func(i, j int) bool {
+		if pasosPorBloque40[lista59[i]] != pasosPorBloque40[lista59[j]] {
+			return pasosPorBloque40[lista59[i]] > pasosPorBloque40[lista59[j]]
+		}
+		if lista59[i].Dir != lista59[j].Dir {
+			return lista59[i].Dir < lista59[j].Dir
+		}
+		return !lista59[i].Thumb && lista59[j].Thumb
+	})
+	suma59 := 0
+	conteoGrupos59 := map[string]int{}
+	vistos59 := map[recompilador.ClaveBloque]bool{}
+	duplicados59 := 0
+	for _, clave59 := range lista59 {
+		suma59 += pasosPorBloque40[clave59]
+		conteoGrupos59[grupoPorBloque38[clave59]]++
+		if vistos59[clave59] {
+			duplicados59++
+		}
+		vistos59[clave59] = true
+	}
+	conteosCoinciden59 := len(conteoGrupos59) == len(gruposCausa38)
+	grupos59 := make([]string, 0, len(conteoGrupos59))
+	for g59 := range conteoGrupos59 {
+		grupos59 = append(grupos59, g59)
+		if conteoGrupos59[g59] != gruposCausa38[g59] {
+			conteosCoinciden59 = false
+		}
+	}
+	sort.Strings(grupos59)
+	partesGrupos59 := []string{}
+	for _, g59 := range grupos59 {
+		partesGrupos59 = append(partesGrupos59, fmt.Sprintf("%s=%d", g59, conteoGrupos59[g59]))
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -3627,5 +3671,10 @@ func main() {
 		len(excluidos57), len(residReg57), liberados57, pasosLiberados57, len(restantesTras99_57)-liberados57, (totalPasosRestantes55-pasosLiberados56)-pasosLiberados57, noLiberados57, pasosNoLiberados57, strings.Join(gruposFueraLista57, "+"), liberadosTotales57, pasosTotales57)
 	fmt.Printf("A58_CADENA etapas=[%s] conjuntosMonotonos=%v acumuladosMonotonos=%v cierre775=%v nota=cadaEtapaContraSuConjuntoPorSubconjunto_incrementosDiferenciasDeAcumuladosComputadosAqui_cierre103PorConstruccionCensoCompleto\n",
 		strings.Join(partesEtapas58, ";"), monotonosConjuntos58, monotonosAcumulados58, cierre58)
+	fmt.Printf("A59_CENSO n=%d sumaPasosPropios=%d pasosNoEmisiblesA39=%d sumaCoincide=%v conteosPorGrupoCoinciden=%v duplicados=%d grupos=[%s] nota=ordenPasosDescDirAscThumbAsc_unGrupoPorBloquePorConstruccion\n",
+		len(lista59), suma59, pasosNoEmisibles38, suma59 == pasosNoEmisibles38, conteosCoinciden59, duplicados59, strings.Join(partesGrupos59, ";"))
+	for _, clave59 := range lista59 {
+		fmt.Printf("A59_BLOQUE %s:%d:%s\n", clave59.String(), pasosPorBloque40[clave59], grupoPorBloque38[clave59])
+	}
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

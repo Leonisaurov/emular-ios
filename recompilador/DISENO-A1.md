@@ -1733,3 +1733,27 @@ A63, el modo A64, la partición A65, la lista A66, los rangos A67, la matriz
 A68, el fan-in A69, el histograma A70, la curva A71, el agregado A72 y los
 21 pares de A73 idénticos en ambas corridas sanas), los snapshots de A26/A27
 y el predicado quedan intactos en la misma corrida sana.
+
+**Patrones de grupos por contaminado (A75, solo instrumento):** para cada
+contaminado con k≥1, el conjunto de grupos de sus bloques cero alcanzados
+(un grupo una sola vez por contaminado) da solo **cuatro patrones** en esta
+traza: **{blx-reg} 196 contaminados / 19494 pasos**; **{desplazamiento,
+extender} 53 / 332462**; **{extender, blx-reg, mul} 33 / 1485**; **{registro}
+28 / 226**. Suma de patrones: **310 contaminados / 353667 pasos** (= 775−465 y
+6414123−6060456 de A70, verificados con las cifras de esta corrida, no pegados
+de A70); el patrón vacío (k=0, **465 contaminados / 6060456 pasos**) queda
+fuera de la tabla pero declarado. Cita acotada como en A59–A74: lo fuerte es la
+agregación sobre las líneas/cierres emitidos de esta corrida; los flags
+internos no son guardas independientes. Lectura acotada a esta traza/modelo:
+196 contaminados alcanzan solo blx-reg frente a 53 con el patrón
+desplazamiento+extender (que concentra 332462 de los 353667 pasos de los
+patrones), sin afirmar por qué tienen 0 los bloques cero ni viabilidad al
+«arreglar» bloque o grupo alguno (decisión D5 fuera de alcance); ningún otro
+patrón aparece en esta traza —ausencia medida, no imposibilidad—. La
+equivalencia de A36, los conteos de
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73/A74
+(las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
+A63, el modo A64, la partición A65, la lista A66, los rangos A67, la matriz
+A68, el fan-in A69, el histograma A70, la curva A71, el agregado A72, los 21
+pares de A73 y las combinaciones A74 idénticos en ambas corridas sanas), los
+snapshots de A26/A27 y el predicado quedan intactos en la misma corrida sana.

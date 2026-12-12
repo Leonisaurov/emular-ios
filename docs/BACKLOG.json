@@ -3806,12 +3806,25 @@
       "prioridad": 4,
       "dependencias": ["B123-PULL-2ADJ-DISCRIMINACION"],
       "criterios_aceptacion": ["test (a): tras pull vertical en solo-X, ContentOffsetY (getter de tu superficie de scroll, declarado) == 0 y el disparo sigue fijado", "test (b): delta EventosBucle medido ==0 también en dy≤60 y en deshabilitado por vía idle", "tests-only sin producción; sin regresión B1-B123 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "536d9b2",
       "evidencia": "B123 integrada (discriminación 2-adjuntos por ejecución con Subvistas invertidas PASS en destino 8/8 focal, cita dyld.go corregida en destino a :4771-4781); lagunas menores asentadas: B118 no asertó ContentOffsetY inerte directamente y B117 midió delta EventosBucle solo en dy=100",
       "proxima_accion": "Tests de cierre: ContentOffsetY==0 en solo-X y delta EventosBucle en todos los subcasos idle"
+    },
+    {
+      "id": "B125-PULL-SENTINEL-TEST",
+      "objetivo": "Endurecer el test solo-X de B124 con centinela en el destino sret: envenenar la memoria destino de contentOffset antes de llamar y exigir que el getter la sobrescriba con el par real (X/Y), de modo que un futuro borrado del case no pase en silencio leyendo ceros",
+      "prioridad": 4,
+      "dependencias": ["B124-PULL-CIERRES-MENORES"],
+      "criterios_aceptacion": ["test con destino envenenado (valor centinela distinto de 0 en ambas celdas) antes de la llamada sret: tras la llamada, X/Y leídos son los reales del scroll (0/0 en el fixture solo-X) y ninguna celda conserva el centinela", "si el arnés no puede envenenar el destino sin tocar producción, se declara con la evidencia exacta y la siguiente vía, sin afirmar el endurecimiento", "tests-only sin producción; sin regresión B1-B124 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "85c0c49",
+      "evidencia": "B124 integrada (cierres solo-X/idle PASS en destino 10/10 focal, cita dyld.go corregida en destino a :1869); mejora opcional sugerida por el crítico: centinela en el destino sret para que un borrado futuro del case contentOffset no pase leyendo ceros",
+      "proxima_accion": "Centinela en destino sret del test solo-X y verificación de sobrescritura completa"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

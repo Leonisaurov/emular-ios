@@ -6,7 +6,7 @@ import (
 )
 
 // offsetPorGetterB124 lee el contentOffset del scroll por el
-// getter REAL `contentOffset` (dyld.go:1827, retorno sret:
+// getter REAL `contentOffset` (dyld.go:1869, retorno sret:
 // r0=destino, r1=self, r2=_cmd) vía _objc_msgSend_stret y
 // devuelve (x, y) leídos de la memoria destino.
 func offsetPorGetterB124(t *testing.T, m *Maquina, scroll uint32) (float32, float32) {

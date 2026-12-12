@@ -9021,7 +9021,7 @@
     adjunto habilitado, pan dy=100 que dispara): tras el
     disparo, `ContentOffsetY == 0` leído por el getter REAL
     `contentOffset` (existe con ese nombre exacto en el HLE,
-    `dyld.go:1827`, retorno sret — r0=destino, r1=self,
+    `dyld.go:1869`, retorno sret — r0=destino, r1=self,
     r2=_cmd vía `_objc_msgSend_stret`, par X/Y en memoria
     destino; Y=0 exacto y X=0 con dx=0 en el gesto) y cruzado
     con el campo `VistaUI.ContentOffsetY` que aserta el arnés

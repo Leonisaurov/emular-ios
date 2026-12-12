@@ -412,6 +412,10 @@ type ItemBarra struct {
 	Titulo    string
 	TituloPtr uint32
 	Accion    string
+	// Enabled (B89): true por defecto al nacer en obtenerItemBarra;
+	// deshabilitado no captura began ni despacha en toolbar (B68)
+	// ni en nav bar (B83). Sin distinción visual declarada.
+	Habilitado bool
 }
 
 // TabCtrl es un UITabBarController mínimo (B85): NSArray de VCs
@@ -450,7 +454,7 @@ func (e *EstadoHLE) obtenerItemBarra(objeto uint32) *ItemBarra {
 	if it, ok := e.ItemsBarra[objeto]; ok {
 		return it
 	}
-	it := &ItemBarra{}
+	it := &ItemBarra{Habilitado: true}
 	e.ItemsBarra[objeto] = it
 	if _, ok := e.Instancias[objeto]; !ok {
 		e.Instancias[objeto] = "UIBarButtonItem"

@@ -2269,6 +2269,15 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// de un gesto capturado cancela el tracking EN SILENCIO:
 			// estado a possible, dedos liberados y sin dispatch
 			// posterior (declarado y fijado por test).
+			if clase == "UIBarButtonItem" {
+				// B89: mismo bool r2 (≠0 habilita, basura incluida
+				// como B70) sobre el item B68; defecto true.
+				if item, ok := m.itemBarraDeReceptor(receptor, clase); ok {
+					item.Habilitado = m.Registros.R[2] != 0
+				}
+				m.Registros.R[0] = receptor
+				break
+			}
 			recog := m.panRecogDe(receptor)
 			recog.Habilitado = m.Registros.R[2] != 0
 			if !recog.Habilitado && m.panRecogActivo && m.panRecogObj == receptor {
@@ -2283,6 +2292,20 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 			m.Registros.R[0] = receptor
 		case "isEnabled":
+			if clase == "UIBarButtonItem" {
+				// B89: getter del item (defecto true; creándolo si
+				// falta vía itemBarraDeReceptor, como el setter).
+				habilitado := true
+				if item, ok := m.itemBarraDeReceptor(receptor, clase); ok {
+					habilitado = item.Habilitado
+				}
+				if habilitado {
+					m.Registros.R[0] = 1
+				} else {
+					m.Registros.R[0] = 0
+				}
+				break
+			}
 			if m.panRecogDe(receptor).Habilitado {
 				m.Registros.R[0] = 1
 			} else {
@@ -6365,12 +6388,18 @@ func (m *Maquina) navItemCandidato(x, y float32) (uint32, uint32, bool) {
 		rel := x - effX
 		if rel < anchoSlotNav {
 			if vista.NavBarItemIzq != 0 {
+				if it, ok := m.HLE.ItemsBarra[vista.NavBarItemIzq]; ok && !it.Habilitado {
+					continue // B89: item deshabilitado no captura began
+				}
 				return objeto, vista.NavBarItemIzq, true
 			}
 			continue
 		}
 		if rel >= vista.Rect[2]-anchoSlotNav {
 			if vista.NavBarItemDer != 0 {
+				if it, ok := m.HLE.ItemsBarra[vista.NavBarItemDer]; ok && !it.Habilitado {
+					continue // B89: ídem en la zona derecha
+				}
 				return objeto, vista.NavBarItemDer, false
 			}
 		}
@@ -6409,8 +6438,8 @@ func (m *Maquina) aplicarNavItemDesdeXY(barObj, itemObj uint32, esIzq bool, x, y
 		return // ended fuera de la zona derecha capturada
 	}
 	item := m.HLE.ItemsBarra[itemObj]
-	if item == nil || item.Accion == "" {
-		return // item sin acción declarada: la zona no despacha nada
+	if item == nil || item.Accion == "" || !item.Habilitado {
+		return // sin acción o deshabilitado (B89): la zona no despacha nada
 	}
 	clase := m.HLE.Instancias[itemObj]
 	if imp := m.HLE.Metodos[clase][item.Accion]; imp != 0 {
@@ -6462,6 +6491,22 @@ func (m *Maquina) toolbarCandidato(x, y float32) uint32 {
 		if !m.botonAlcanzable(objeto, x, y) {
 			continue
 		}
+		if len(vista.ToolbarItems) > 0 {
+			// B89: el segmento tocado deshabilitado no captura began
+			// (su tap sigue la cadena normal); el vecino habilitado sí.
+			segW := float32(int(vista.Rect[2]) / len(vista.ToolbarItems))
+			if segW > 0 {
+				indice := int((x - effX) / segW)
+				if indice > len(vista.ToolbarItems)-1 {
+					indice = len(vista.ToolbarItems) - 1
+				}
+				if indice >= 0 {
+					if it, ok := m.HLE.ItemsBarra[vista.ToolbarItems[indice]]; ok && !it.Habilitado {
+						continue
+					}
+				}
+			}
+		}
 		return objeto
 	}
 	return 0
@@ -6504,8 +6549,8 @@ func (m *Maquina) aplicarToolbarDesdeXY(objeto uint32, x, y float32) {
 	}
 	itemObj := vista.ToolbarItems[indice]
 	item := m.HLE.ItemsBarra[itemObj]
-	if item == nil || item.Accion == "" {
-		return // item sin acción declarada: el tap no despacha nada
+	if item == nil || item.Accion == "" || !item.Habilitado {
+		return // sin acción o deshabilitado (B89): el tap no despacha nada
 	}
 	clase := m.HLE.Instancias[itemObj]
 	if imp := m.HLE.Metodos[clase][item.Accion]; imp != 0 {

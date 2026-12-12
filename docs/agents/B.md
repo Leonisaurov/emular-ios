@@ -5134,6 +5134,38 @@
     ok  	nucleo/loader	0.002s
     ```
 
+- Condiciones del crítico B70 (commit `eb57a0e`, solo tests —esta
+  nota va en el siguiente): huecos de evidencia cerrados sin
+  destapar divergencia (sin cambio de producción):
+  - 1) Independencia con DOS recognizers del MISMO tipo fijada
+    (`TestHabilitadoIndependenciaMismoTipoB70`): dos pan sobre la
+    misma vista —deshabilitar el mayor no altera el flag del otro
+    (`isEnabled` discriminante en ambos, en ambos sentidos) y el
+    habilitado sigue capturando/despachando su gesto mientras el
+    deshabilitado no captura nada. La afirmación «sin contaminar a
+    otro recognizer del mismo tipo» queda fijada por test, no solo
+    por el par pan+tap de tipos distintos.
+  - 2) Tap deshabilitado con continuación observable fijada
+    (`TestHabilitadoTapContinuacionB70`): began/moved/ended los
+    recibe la vista genérica con PCs 0x7102/0x7101/0x7100 del
+    arnés (no solo «≠IMP del recognizer»), y el tap deshabilitado
+    a mitad entrega igual el resto del gesto a la vista
+    (moved 0x7101 / ended 0x7100 tras la cancelación silenciosa).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestHabilitado' -v ./maquina/
+    === RUN   TestHabilitadoIndependenciaMismoTipoB70
+        enabled_b70_test.go:347: habilitado-mismo-tipo: deshabilitar un pan no contagia al otro; el habilitado despacha
+    --- PASS: TestHabilitadoIndependenciaMismoTipoB70 (0.00s)
+    === RUN   TestHabilitadoTapContinuacionB70
+        enabled_b70_test.go:378: habilitado-tap-continuacion: la vista recibe began/moved/ended (0x7102/0x7101/0x7100)
+        enabled_b70_test.go:400: habilitado-tap-mitad: el resto del gesto sigue a la vista (0x7101/0x7100)
+    --- PASS: TestHabilitadoTapContinuacionB70 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.006s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

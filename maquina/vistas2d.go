@@ -2,6 +2,7 @@ package maquina
 
 import (
 	"encoding/binary"
+	"fmt"
 	"hash/fnv"
 	"math"
 	"strconv"
@@ -586,6 +587,35 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 									[4]float32{float32(cxI + dx), float32(int(cy) + dy), 1, 1}, color, clipPx)
 							}
 						}
+					}
+				}
+			}
+			return
+		}
+		if v.Clase == "UIToolbar" {
+			// Toolbar (B68): el fondo ya pintado es la pista; cada
+			// item ocupa ancho/n ENTERO en puntos desde la izquierda
+			// y el último absorbe el resto (declarado, espejo del
+			// hit-test de aplicarToolbarDesdeXY). Cada segmento
+			// lleva fondo derivado distinguible
+			// ColorVista2D("UIToolbar#<i>") (no es de UIKit) y su
+			// título centrado como en el segmentado. Sin items: sólo
+			// la pista. rectEffPt/clipPx ya traen scroll ancestro.
+			n := len(v.ToolbarTitulos)
+			if n > 0 && rectEffPt[2] > 0 {
+				segW := float32(int(rectEffPt[2]) / n)
+				for i, titulo := range v.ToolbarTitulos {
+					anchoSeg := segW
+					if i == n-1 {
+						anchoSeg = rectEffPt[2] - segW*float32(n-1)
+					}
+					segPt := [4]float32{rectEffPt[0] + float32(i)*segW, rectEffPt[1], anchoSeg, rectEffPt[3]}
+					segPx := [4]float32{segPt[0] * float32(esc), segPt[1] * float32(esc),
+						segPt[2] * float32(esc), segPt[3] * float32(esc)}
+					rellenarRect2D(destino, ancho, alto, segPx,
+						ColorVista2D(fmt.Sprintf("UIToolbar#%d", i), v.Objeto), clipPx)
+					if titulo != "" {
+						pintarTexto2D(destino, ancho, alto, segPt, titulo, true, esc, clipPx, 1)
 					}
 				}
 			}

@@ -70,6 +70,10 @@ type VistaPlana struct {
 	// allí) con la actual distinguible.
 	Paginas      int
 	PaginaActual int
+	// UIToolbar (B68): títulos de los items en orden (el pintor
+	// reparte el Rect por igual entre ellos; el último absorbe el
+	// resto, declarado espejo del hit-test).
+	ToolbarTitulos []string
 	// UIActivityIndicatorView (B53): animando, hidesWhenStopped y
 	// la fase YA derivada de EstadoHLE.Pasos en la instantánea
 	// (faseIndicador); parado con !hides se pinta estático en
@@ -198,6 +202,13 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 			vp.Progreso = v.Progreso
 			vp.Paginas = v.Paginas
 			vp.PaginaActual = v.PaginaActual
+			for _, itemObj := range v.ToolbarItems {
+				if it, ok := e.ItemsBarra[itemObj]; ok && it != nil {
+					vp.ToolbarTitulos = append(vp.ToolbarTitulos, it.Titulo)
+				} else {
+					vp.ToolbarTitulos = append(vp.ToolbarTitulos, "")
+				}
+			}
 			vp.IndicadorAnimando = v.Animando
 			vp.IndicadorOculta = v.OcultaAlParar
 			if v.Clase == "UIActivityIndicatorView" {

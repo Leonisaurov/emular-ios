@@ -1124,6 +1124,8 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = item.TituloPtr
 			} else if item, ok := m.HLE.ItemsTab[receptor]; ok {
 				m.Registros.R[0] = item.TituloPtr
+			} else if item, ok := m.HLE.ItemsBarra[receptor]; ok {
+				m.Registros.R[0] = item.TituloPtr
 			} else {
 				m.Registros.R[0] = 0
 			}
@@ -1156,6 +1158,26 @@ func (m *Maquina) Llamar(simbolo string) error {
 			m.HLE.Arrays[objeto] = objetos
 			m.HLE.Instancias[objeto] = "NSArray"
 			m.Registros.R[0] = objeto
+		case "initWithTitle:action:":
+			// UIBarButtonItem (B68/mínimo declarado): título en r2 y
+			// acción en r3 (cadena C o NSString, patrón B28). El
+			// target es el PROPIO item (la acción se despacha al
+			// item con su IMP registrado en metodos, como los
+			// recognizers B42); setTarget:/target NO se modelan.
+			if item, ok := m.itemBarraDeReceptor(receptor, clase); ok {
+				item.TituloPtr = m.Registros.R[2]
+				if texto, ok := m.hleTextoNSString(m.Registros.R[2]); ok {
+					item.Titulo = texto
+				} else {
+					item.Titulo = m.leerCadena(m.Registros.R[2])
+				}
+				if accion, ok := m.hleTextoNSString(m.Registros.R[3]); ok {
+					item.Accion = accion
+				} else {
+					item.Accion = m.leerCadena(m.Registros.R[3])
+				}
+			}
+			m.Registros.R[0] = receptor
 		case "initWithTitle:image:tag:":
 			// UITabBarItem (B20): título r2, imagen r3 (registrada, no
 			// pintada en la barra), tag en [sp].
@@ -1190,10 +1212,28 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = 0
 			}
 		case "setItems:":
-			// UITabBar (B20): lista desde el NSArray registrado;
+			// UITabBar (B20) / UIToolbar (B68): lista desde el NSArray
+			// registrado creado por la app, conservando la identidad
+			// del array (el getter items la devuelve). En la tab bar,
 			// selección exclusiva conservada si sigue en la lista.
 			vista := m.HLE.obtenerVista(receptor, clase)
 			arrObj := m.Registros.R[2]
+			if vista.Clase == "UIToolbar" {
+				vista.ToolbarArrayObj = arrObj
+				vista.ToolbarItems = nil
+				if arrObj != 0 {
+					if lista, ok := m.HLE.Arrays[arrObj]; ok {
+						vista.ToolbarItems = append(vista.ToolbarItems, lista...)
+						for _, obj := range lista {
+							m.HLE.obtenerItemBarra(obj)
+						}
+					} else {
+						m.Diag.Evento("hle", fmt.Sprintf("UIToolbar setItems: NSArray desconocido 0x%X", arrObj))
+					}
+				}
+				m.Registros.R[0] = receptor
+				break
+			}
 			vista.TabArrayObj = arrObj
 			vista.TabItems = nil
 			if arrObj != 0 {
@@ -1210,7 +1250,11 @@ func (m *Maquina) Llamar(simbolo string) error {
 			m.Registros.R[0] = receptor
 		case "items":
 			if vista, ok := m.HLE.Vistas[receptor]; ok {
-				m.Registros.R[0] = vista.TabArrayObj
+				if vista.Clase == "UIToolbar" {
+					m.Registros.R[0] = vista.ToolbarArrayObj
+				} else {
+					m.Registros.R[0] = vista.TabArrayObj
+				}
 			} else {
 				m.Registros.R[0] = 0
 			}
@@ -4599,6 +4643,30 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		m.ToquesUIKit = true
 		return nil
 	}
+	// Toolbar (B68): began sobre un UIToolbar lo captura tras
+	// slider/stepper/segmentado/picker/page-control y antes que el
+	// pan (mismo latch anti-idle). El ended despacha por segmento.
+	if selector == "touchesBegan:withEvent:" && !m.sliderActivo && !m.stepperActivo && !m.segmentadoActivo && !m.pickerActivo && !m.paginaActivo {
+		if obj := m.toolbarCandidato(x, y); obj != 0 {
+			m.toolbarActivo, m.toolbarObj = true, obj
+			m.TocX, m.TocY = x, y
+			m.ToquesUIKit = true
+			m.Diag.Evento("hle", fmt.Sprintf("UIToolbar 0x%X gesto iniciado en %.0f,%.0f", obj, x, y))
+			return nil
+		}
+	}
+	if selector == "touchesMoved:withEvent:" && m.toolbarActivo {
+		m.TocX, m.TocY = x, y
+		m.ToquesUIKit = true
+		return nil
+	}
+	if selector == "touchesEnded:withEvent:" && m.toolbarActivo {
+		m.aplicarToolbarDesdeXY(m.toolbarObj, x, y)
+		m.toolbarActivo = false
+		m.toolbarObj = 0
+		m.ToquesUIKit = true
+		return nil
+	}
 	// Pan de scroll (B27): began sobre un scroll desplazable lo captura
 	// (las fases moved/ended con desplazamiento las consume el gesto:
 	// no llegan ni a la vista ni a los despachadores de tap). Un ended
@@ -4669,7 +4737,7 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	// UIPickerView (B35) y UISwitch (B15): tras los botones (un
 	// botón encima gana el toque); orden
 	// Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Segmentado>Picker>
-	// PageControl>Alerta>Switch. La captura began de la alerta va aún antes que
+	// PageControl>Toolbar>Alerta>Switch. La captura began de la alerta va aún antes que
 	// todos ellos (B36: sus botones ganan a lo subyacente).
 	if selector == "touchesEnded:withEvent:" && m.despacharTabBarUIKit(x, y, "envio") {
 		return nil
@@ -4693,6 +4761,9 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.despacharPaginaUIKit(x, y, "envio") {
+		return nil
+	}
+	if selector == "touchesEnded:withEvent:" && m.despacharToolbarUIKit(x, y, "envio") {
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.despacharAlertaUIKit(x, y, "envio") {
@@ -4978,6 +5049,19 @@ func (m *Maquina) itemNavDeReceptor(receptor uint32, clase string) (*ItemNav, bo
 	}
 	if clase == "UINavigationItem" {
 		return m.HLE.obtenerItemNav(receptor), true
+	}
+	return nil, false
+}
+
+// itemBarraDeReceptor (B68) devuelve el UIBarButtonItem del
+// receptor, registrándolo si es de esa clase aún sin registrar
+// (espejo de itemTabDeReceptor).
+func (m *Maquina) itemBarraDeReceptor(receptor uint32, clase string) (*ItemBarra, bool) {
+	if it, ok := m.HLE.ItemsBarra[receptor]; ok {
+		return it, true
+	}
+	if clase == "UIBarButtonItem" {
+		return m.HLE.obtenerItemBarra(receptor), true
 	}
 	return nil, false
 }
@@ -5803,6 +5887,103 @@ func (m *Maquina) despacharPaginaUIKit(x, y float32, desde string) bool {
 	return true
 }
 
+// toolbarCandidato (B68): UIToolbar alcanzable con el punto en su
+// rect efectivo. Primero en orden descendente.
+func (m *Maquina) toolbarCandidato(x, y float32) uint32 {
+	if !m.HLE.UIActiva {
+		return 0
+	}
+	objetos := make([]uint32, 0)
+	for obj, v := range m.HLE.Vistas {
+		if v.Clase == "UIToolbar" {
+			objetos = append(objetos, obj)
+		}
+	}
+	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
+	for _, objeto := range objetos {
+		vista := m.HLE.Vistas[objeto]
+		dx, dy, _ := m.transformadaScrollHit(objeto)
+		effX, effY := vista.Rect[0]+dx, vista.Rect[1]+dy
+		if x < effX || x > effX+vista.Rect[2] || y < effY || y > effY+vista.Rect[3] {
+			continue
+		}
+		if !m.botonAlcanzable(objeto, x, y) {
+			continue
+		}
+		return objeto
+	}
+	return 0
+}
+
+// aplicarToolbarDesdeXY (B68): el ended despacha la acción del item
+// de SU segmento (reparto entero ancho/n como el segmentado; el
+// ÚLTIMO absorbe el resto —índice clampado a n−1—, declarado).
+// Guardas espejo del segmentado/page control: Y dentro del rect
+// efectivo y de los viewports del scroll, y X dentro del rect
+// (rel<0 o rel>ancho no aplica, condición B66). Item sin acción o
+// sin IMP: nada despacha (declarado). El target es el propio item
+// (superficie declarada B68).
+func (m *Maquina) aplicarToolbarDesdeXY(objeto uint32, x, y float32) {
+	vista, ok := m.HLE.Vistas[objeto]
+	if !ok || len(vista.ToolbarItems) == 0 {
+		return
+	}
+	dx, dy, viewports := m.transformadaScrollHit(objeto)
+	effY := vista.Rect[1] + dy
+	if y < effY || y > effY+vista.Rect[3] {
+		return
+	}
+	for _, vp := range viewports {
+		if y < vp[1] || y > vp[1]+vp[3] {
+			return
+		}
+	}
+	rel := x - (vista.Rect[0] + dx)
+	if rel < 0 || rel > vista.Rect[2] {
+		return
+	}
+	segW := float32(int(vista.Rect[2]) / len(vista.ToolbarItems))
+	if segW <= 0 {
+		return
+	}
+	indice := int(rel / segW)
+	if indice > len(vista.ToolbarItems)-1 {
+		indice = len(vista.ToolbarItems) - 1
+	}
+	itemObj := vista.ToolbarItems[indice]
+	item := m.HLE.ItemsBarra[itemObj]
+	if item == nil || item.Accion == "" {
+		return // item sin acción declarada: el tap no despacha nada
+	}
+	clase := m.HLE.Instancias[itemObj]
+	if imp := m.HLE.Metodos[clase][item.Accion]; imp != 0 {
+		if m.iniciarEvento(imp, itemObj, m.direccionCadena(item.Accion), itemObj, false) {
+			m.HLE.EventosBucle++
+			m.Diag.Evento("hle", fmt.Sprintf("UIToolbar 0x%X item %d (%q) acción -> IMP 0x%X", objeto, indice, item.Accion, imp))
+		}
+	}
+}
+
+// despacharToolbarUIKit (B68): un toque terminado SOLO aplica si un
+// began capturó ESTA toolbar (tracking, como segmentado/page
+// control). Precedencia declarada
+// Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Segmentado>Picker>
+// PageControl>Toolbar>Alerta>Switch. Al consumir limpia la captura
+// (espejo de B33 incierto nº5).
+func (m *Maquina) despacharToolbarUIKit(x, y float32, desde string) bool {
+	if !m.HLE.UIActiva || !m.toolbarActivo {
+		return false
+	}
+	objeto := m.toolbarCandidato(x, y)
+	if objeto == 0 || objeto != m.toolbarObj {
+		return false
+	}
+	m.toolbarActivo = false
+	m.toolbarObj = 0
+	m.aplicarToolbarDesdeXY(objeto, x, y)
+	return true
+}
+
 // normalizarSeleccionPicker (B35) deja PickerSeleccion con un hueco
 // por componente (creando −1 donde falte) y resetea a −1 las
 // selecciones fuera de rango de su componente.
@@ -6322,6 +6503,9 @@ func (m *Maquina) despacharToquesUIKit() bool {
 		return true
 	}
 	if m.despacharPaginaUIKit(x, y, "idle") {
+		return true
+	}
+	if m.despacharToolbarUIKit(x, y, "idle") {
 		return true
 	}
 	if m.despacharAlertaUIKit(x, y, "idle") {

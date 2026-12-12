@@ -127,6 +127,8 @@ type EstadoHLE struct {
 	NavPilas map[uint32][]uint32
 	// ItemsTab (B20): UITabBarItem por objeto.
 	ItemsTab map[uint32]*ItemTab
+	// ItemsBarra (B68): UIBarButtonItem por objeto.
+	ItemsBarra map[uint32]*ItemBarra
 	// IndexPaths (B21): NSIndexPath por objeto (sección siempre 0 en
 	// las entregas de una sola sección; `row` e `item` leen la misma
 	// fila, B25-condiciones).
@@ -398,6 +400,33 @@ type ItemTab struct {
 	Seleccionado bool
 }
 
+// ItemBarra es un UIBarButtonItem modelado (B68): título y acción.
+// Superficie mínima DECLARADA: el target es el propio item (la
+// acción se despacha al item con su IMP en metodos como en los
+// recognizers); setTarget:/target no se modelan.
+type ItemBarra struct {
+	Titulo    string
+	TituloPtr uint32
+	Accion    string
+}
+
+// obtenerItemBarra devuelve (creándolo si falta) el item de barra
+// de un objeto (espejo de obtenerItemTab).
+func (e *EstadoHLE) obtenerItemBarra(objeto uint32) *ItemBarra {
+	if e.ItemsBarra == nil {
+		e.ItemsBarra = make(map[uint32]*ItemBarra)
+	}
+	if it, ok := e.ItemsBarra[objeto]; ok {
+		return it
+	}
+	it := &ItemBarra{}
+	e.ItemsBarra[objeto] = it
+	if _, ok := e.Instancias[objeto]; !ok {
+		e.Instancias[objeto] = "UIBarButtonItem"
+	}
+	return it
+}
+
 // obtenerItemTab devuelve (creándolo si falta) el item de un objeto.
 func (e *EstadoHLE) obtenerItemTab(objeto uint32) *ItemTab {
 	if e.ItemsTab == nil {
@@ -550,6 +579,10 @@ type VistaUI struct {
 	TabSeleccionado uint32   `json:"-"`
 	TabArrayObj     uint32   `json:"-"`
 	TabDelegado     uint32   `json:"-"`
+	// UIToolbar mínimo (B68): items fijados con setItems: (array
+	// creado por la app, misma identidad) y su gesto por segmentos.
+	ToolbarItems    []uint32 `json:"-"`
+	ToolbarArrayObj uint32   `json:"-"`
 	// UIImageView (B18): imagen decodificada asignada con setImage:
 	// (nil = sin imagen: fondo de vista como hasta ahora) y puntero al
 	// objeto UIImage pasado.
@@ -927,6 +960,7 @@ func nuevoEstadoHLE() EstadoHLE {
 		DatosND:         make(map[uint32][]byte),
 		ItemsNav:        make(map[uint32]*ItemNav),
 		ItemsTab:        make(map[uint32]*ItemTab),
+		ItemsBarra:      make(map[uint32]*ItemBarra),
 		IndexPaths:      make(map[uint32]IndexPathMeta),
 		Arrays:          make(map[uint32][]uint32),
 		Botones:         make(map[uint32]*BotonUI),

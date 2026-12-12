@@ -2129,7 +2129,7 @@
       "prioridad": 4,
       "dependencias": ["B62-SCREENEDGEPAN"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera captura solo dentro de la banda (translation exacta en callback) y fuera de banda sin dispatch, con volcados literales", "generador determinista sin regresión en escenas 1-16 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B62 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "36ae067",
@@ -2148,6 +2148,32 @@
       "commit_base": "42781c1",
       "evidencia": "A48: 0x60B68 (115797 pasos) alcanza 8 residuales que suman 150451 pasos propios (129,9 % del bloque por conjuntos disjuntos, H-135); excluirlos en bloque sobre los restantes no está medido",
       "proxima_accion": "Recalcular liberados excluyendo los 8 residuales de 0x60B68 además de los 13 de A46"
+    },
+    {
+      "id": "B64-UIPRESS",
+      "objetivo": "Modelo UIPressGestureRecognizer mínimo sobre la maquinaria B42–B62: began al presionar dentro de la vista adjunta, changed al mover dentro de la tolerancia declarada, ended al soltar; si el movimiento supera la tolerancia antes de soltar, la presión se cancela sin dispatch de ended",
+      "prioridad": 4,
+      "dependencias": ["B63-DEMO-EDGEPAN"],
+      "criterios_aceptacion": ["secuencia completa con dispatch capturado en el callback (began/changed/ended con estado leído dentro del IMP) y cancelación por exceso de tolerancia fijada por test", "exclusión por objeto mayor con pan/tap/long-press/swipe/pinch/rotation/edge de la misma vista declarada y fijada al menos contra pan y tap; ruta de un toque intacta", "sin regresión B1-B63 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "36ae067",
+      "evidencia": "B63 integrada (escena edge-pan verificada en destino con sha); UIPressGestureRecognizer no modelado (pan B42, tap B45, long-press B47, swipe B49, pinch B58, rotation B60 y edge-pan B62 sí)",
+      "proxima_accion": "Press recognizer mínimo: began al presionar, changed dentro de tolerancia, ended al soltar"
+    },
+    {
+      "id": "V22-REGISTRO-UIKIT17",
+      "objetivo": "Registrar en el manifiesto la decimoséptima demo UIKit de B63 (web/demos/uikit17.json, bundle demo.nucleo.uikit17, screen-edge pan) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B63-DEMO-EDGEPAN", "V21-REGISTRO-UIKIT16"],
+      "criterios_aceptacion": ["entrada uikit17 («UIKit 17») con estado verificada solo a la evidencia Go (recognizer adjunto con began dentro de banda y translation (40,20) leída en callback, fuera de banda sin captura de TestDemoUIKit17B63) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V21 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "9f73fa2",
+      "evidencia": "B63 integrada en main (demo uikit17 verificada por loader+Ejecutar, sha bdf67eb1…30c893f6 reverificado en destino con regeneración limpia, ruta 200 1521 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V21 probado dieciséis veces",
+      "proxima_accion": "Entrada UIKit 17 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

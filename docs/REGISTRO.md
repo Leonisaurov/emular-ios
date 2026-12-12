@@ -19536,3 +19536,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A49/B63-crítica en curso; el frente V queda libre tras V21.
+
+### 2026-12-12 04:18 — B63 integrada (escena edge-pan); B64 y V22 asignadas
+- Objetivo: integrar B63 (decimoséptima escena UIKit con screen-edge pan) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `1541c67`..`21c860e` → `main` (`68fa013`..`d1db625` en la línea integrada, nunca merge de la rama divergente): la demo adjunta el edge-pan (Left) y su IMP lee translationInView: durante el callback (began en banda (0,0), changed (40,20), ended a possible; began fuera de banda en x=60 sin captura ni dispatch — control negativo discriminante ejecutado por el crítico). Condiciones del integrador cumplidas en destino: diff resultante = exactamente los 5 ficheros B63 y regeneración completa de genbin deja el árbol limpio (las 17 escenas byte a byte idénticas, sha17 `bdf67eb1…30c893f6`); gate `./maquina ./loader` verde en destino y el 8766 sirve la ruta (`200 1521`), aún sin entrada en el manifiesto. Creadas B64 (UIPressGestureRecognizer) y V22 (registrar uikit17) asignadas a B y V.
+- Comando: `git cherry-pick 1541c67 9da9f9c 21c860e`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios.
+- Estado: HECHO. Siguiente vía: A49/B64/V22 en curso.

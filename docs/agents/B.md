@@ -8565,6 +8565,69 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B118 (2026-12-11, misma rama, sin push; commit
+  `2937bf9` tests —este handoff va en el siguiente;
+  tests-only, sin cambios de producción). Caracterización por
+  ejecución de los dos límites menores asentados en B115
+  (`TestPullDosAdjuntosB118`/`TestPullSoloXB118`, arnés B115:
+  gesto directo began→moved→ended dy=100 sobre umbral):
+  - 2-ADJUNTOS — criterio real verificado en código:
+    `refrescoAdjunto` ordena por dirección de objeto
+    descendente (`dyld.go:4637`
+    `sort.Slice(... objetos[a] > objetos[b])`), así que gana
+    el MAYOR ID (el segundo `alloc`: `SiguienteObj` creciente,
+    asertado en el test). (a) Ganador habilitado ⇒ dispara
+    ESE (`isRefreshing` true por getter) y el perdedor queda
+    intacto (false). (b) Ganador deshabilitado
+    (`setEnabled:0` por svc #7) con el perdedor habilitado ⇒
+    el gesto sobre umbral NO inicia ninguno (ambos false por
+    getter, latch limpio): el hook solo mira al ganador, sin
+    fallback al siguiente — hecho medido, sin «arreglarlo» en
+    esta tarea tests-only.
+  - SOLO-X — resultado MEDIDO: un scroll desplazable solo en
+    X en este modelo (`ContentAncho > Rect[2]` con
+    `ContentAlto <= Rect[3]`; el candidato de pan exige
+    desplazable en algún eje, `scrollPanCandidato` en
+    `dyld.go`) con refresh adjunto habilitado SÍ dispara con
+    pan vertical dy=100 desde el tope (`isRefreshing` true por
+    getter, latch puesto). Lectura del porqué: el bloque pull
+    de `aplicarPan` no exige eje Y ni contenido Y desplazable
+    —solo `panOffY0==0 && dy > umbralPullRefresh`— y el
+    candidato solo exige algún eje; el offset Y es inerte
+    (sin bloque Y en `aplicarPan` para este scroll). Hecho
+    del modelo fijado como está, declarado sin afirmar el
+    comportamiento UIKit para scrolls solo-X.
+  - Sin regresión: las 5 suites pull previas (B115/B116/B117)
+    verdes junto a las 2 nuevas (7/7 en la corrida focal) y
+    gate completo en HEAD. Ningún otro límite se toca ni se
+    afirma (el idle-separado sigue como en B117).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPullRefresh|TestPullDosAdjuntos|TestPullSoloX' -v ./maquina/
+    === RUN   TestPullRefreshUmbralB115
+    --- PASS: TestPullRefreshUmbralB115 (0.00s)
+    === RUN   TestPullRefreshDeshabilitadoB115
+    --- PASS: TestPullRefreshDeshabilitadoB115 (0.00s)
+    === RUN   TestPullRefreshSinAdjuntoB115
+    --- PASS: TestPullRefreshSinAdjuntoB115 (0.00s)
+    === RUN   TestPullRefreshEndedOnlyB116
+    --- PASS: TestPullRefreshEndedOnlyB116 (0.00s)
+    === RUN   TestPullRefreshIdleB117
+    --- PASS: TestPullRefreshIdleB117 (0.00s)
+    === RUN   TestPullDosAdjuntosB118
+        pullrefresh_limites_b118_test.go:72: pull-2adjuntos: gana mayor ID desc; ganador off => ninguno inicia (sin fallback)
+    --- PASS: TestPullDosAdjuntosB118 (0.00s)
+    === RUN   TestPullSoloXB118
+        pullrefresh_limites_b118_test.go:102: pull-soloX: resultado medido = dispara (hook sin exigencia de eje Y; candidato solo exige algun eje desplazable)
+    --- PASS: TestPullSoloXB118 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.010s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.391s
+    ok  \tnucleo/loader\t0.005s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

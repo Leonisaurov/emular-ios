@@ -2239,3 +2239,35 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.995s` / `ok      nucleo/cpu 0.010s`.
+
+- A51-SENSIBILIDAD-COLA (2026-12-12; commits `c6a1775` perfil,
+  `573eeee` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): sensibilidad del
+  conjunto residual exacto de desplazamiento por registro tras los 21
+  (9 bloques: 24 del censo de A39 menos 15 ya excluidos en la unión 21),
+  recalculada por subconjunto sobre los 652 restantes de A50 (conjunto
+  excluido total 30; sin restar filas de A50).
+  - Tabla literal (idéntica en las dos corridas sanas de 10M salvo
+    TIEMPO):
+    `A51_SENSIBILIDAD excluyeTotal=30 desplazamientoResidual=9
+    liberadosEntreRestantes=21 pasosLiberados=76482 restantes=631
+    pasosRestantes=76104 tocanDesplazamientoResidual=22
+    liberadosDeLosQueTocan=21
+    noLiberadosQueTocanYPisanOtraFamilia=1 pasosNoLiberadosQueTocan=150
+    filaPasosDesplazamientoA50=76632`.
+    En la misma corrida (ambas re-corridas tras un primer par abortado
+    por ENOSPC transitorio en el tramo WASM, ajeno al cambio):
+    equivalencia A36 intacta (`identicas=229` con `eqTraspasoWasm=true`
+    gateando); conteos A38/A40/A41/A44/A45/A46/A47/A48/A49/A50 intactos
+    y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): el
+    desbloqueo medido de esa familia residual es 76482 pasos (50,1 %
+    de la cola de 152586) en 21 bloques, y el solape con otras familias
+    residuales es mínimo (1 bloque de 150 pasos no liberado: de ahí que
+    el recálculo 76482 difiera de la fila A50 76632 en exactamente 150);
+    quedan 631 bloques con 76104 pasos. Nada de que «arreglando X» la
+    ruta acumulativa sea viable (medición posterior y decisión D5,
+    fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.293s` / `ok      nucleo/cpu 0.013s`.

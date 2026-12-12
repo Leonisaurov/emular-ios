@@ -9350,6 +9350,55 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B129 (2026-12-11, misma rama, sin push; commit
+  `1f76db2` test —este handoff va en el siguiente; tests-only,
+  sin cambios de producción). Caracterización por ejecución del
+  orden INVERSO bypass→legado en terminada (nota del crítico
+  de B128, fuera de su alcance entonces), con
+  `TestPullColaMixtaInversaB129`:
+  - MONTAJE declarado: (1º) ítem BYPASS encolado primero con
+    la función real `encolarToqueVista` (misma llamada
+    declarada en B128, aceptada aquí igual) a la VistaPrueba
+    con IMP touchesEnded real que marca «BYPASS»; (2º) ítem
+    LEGADO detrás por los pasos reales de B127 inline
+    (began directo del pan, evento ocupado, ended encolado
+    dy=100, cierre sin preservar). B124/B128/B129 comparten
+    el helper del IMP bypass de B128.
+  - RESULTADO MEDIDO (conteo exacto): al cerrar el evento
+    ocupado, `FinalizarEvento` drena el bypass de cabeza en
+    el acto (`drenarToqueBypass` al quedar sin evento activo:
+    marca «BYPASS» una vez, su evento queda en curso, la
+    máquina despierta y queda solo el legado en cola); el
+    drenado posterior por `Ejecutar` entrega el legado una
+    vez (dispara el pull, `isRefreshing` true por getter).
+    Total medido: **5 llamadas `Ejecutar(1)`** hasta vaciar
+    cola y cerrar eventos, en ambos subcasos; al vaciarse la
+    cola ya constan marcas=[BYPASS] y (habilitado)
+    refrescando=true. Es decir: NO en la misma llamada de
+    cierre — el bypass se entrega al cerrar (su evento sigue
+    en curso) y el legado en los pasos siguientes del
+    drenado—; entrega única en ambos (sin segundo disparo ni
+    segunda marca al seguir drenando), cola vacía al final.
+    Delta `EventosBucle` 0 en todo el escenario.
+  - GUARDA B113 en esta vía (incluida, fijada): con el adjunto
+    deshabilitado el bypass marca igual exactamente una vez
+    y el legado NO inicia (refrescando=false al vaciar y al
+    final).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPullColaMixtaInversa' -v ./maquina/
+    === RUN   TestPullColaMixtaInversaB129
+        pullrefresh_mixta_inversa_b129_test.go:119: pull-mixta-inversa: 5 llamadas Ejecutar(1) hasta drenar; al vaciar cola marcas=["BYPASS"] refrescando=true
+        pullrefresh_mixta_inversa_b129_test.go:152: pull-mixta-inversa-off: 5 llamadas; al vaciar cola marcas=["BYPASS"] refrescando=false
+    --- PASS: TestPullColaMixtaInversaB129 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.239s
+    ok  \tnucleo/loader\t0.004s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

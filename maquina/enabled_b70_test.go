@@ -290,3 +290,112 @@ func TestHabilitadoMayorDeshabilitadoB70(t *testing.T) {
 	}
 	t.Logf("habilitado-menor: el mayor deshabilitado no bloquea; el pan menor captura y despacha")
 }
+
+// TestHabilitadoIndependenciaMismoTipoB70 (condición 1 del crítico):
+// DOS recognizers del MISMO tipo (dos pan sobre la misma vista):
+// deshabilitar uno NO altera el flag del otro y el habilitado sigue
+// capturando/despachando mientras el deshabilitado no captura nada.
+func TestHabilitadoIndependenciaMismoTipoB70(t *testing.T) {
+	m, vistaObj, panA := crearHabilitadoB70(t, "pan")
+	// Segundo pan (objeto mayor) en la misma vista.
+	enviarMensajeHLE(t, m, 0x6000, "alloc", 0, 0, 0)
+	panB := m.Registros.R[0]
+	enviarMensajeHLE(t, m, 0x6016, "alloc", 0, 0, 0)
+	delegB := m.Registros.R[0]
+	escribirCadenaTapB45(m, 0x9380, "alMover:")
+	enviarMensajeHLE(t, m, panB, "initWithTarget:action:", delegB, 0x9380, 0)
+	enviarMensajeHLE(t, m, vistaObj, "addGestureRecognizer:", panB, 0, 0)
+	if !(panB > panA) {
+		t.Fatalf("precondición orden: panB=0x%X panA=0x%X", panB, panA)
+	}
+	if !habilitadoB70(t, m, panA) || !habilitadoB70(t, m, panB) {
+		t.Fatal("precondición: ambos pan deberían nacer habilitados")
+	}
+	fijarHabilitadoB70(t, m, panB, 0)
+	if habilitadoB70(t, m, panB) {
+		t.Fatal("panB deshabilitado sigue reportando isEnabled=true")
+	}
+	if !habilitadoB70(t, m, panA) {
+		t.Fatal("deshabilitar panB contagió el flag de panA (mismo tipo)")
+	}
+
+	// El habilitado (panA) captura y despacha; el deshabilitado, nada.
+	enviarPanB27(t, m, "began", 100, 100)
+	if m.Registros.R[15] != impPanB45 || m.panRecogObj != panA {
+		t.Fatalf("began: PC=0x%X track=0x%X, esperado captura del panA habilitado", m.Registros.R[15], m.panRecogObj)
+	}
+	if got := estadoPanB42(t, m, panA); got != gestoBegan {
+		t.Fatalf("panA habilitado: estado=%d, esperado began(1)", got)
+	}
+	if got := estadoPanB42(t, m, panB); got != gestoPosible {
+		t.Fatalf("panB deshabilitado: estado=%d, esperado possible(0) sin capturar", got)
+	}
+	cerrarEventoPanB27(m)
+	enviarPanB27(t, m, "ended", 100, 100)
+	if m.Registros.R[15] != impPanB45 {
+		t.Fatalf("ended del habilitado: PC=0x%X, esperado su IMP", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+
+	// Sentido inverso: rehabilitar B y deshabilitar A conmutan los flags.
+	fijarHabilitadoB70(t, m, panA, 0)
+	fijarHabilitadoB70(t, m, panB, 1)
+	if habilitadoB70(t, m, panA) || !habilitadoB70(t, m, panB) {
+		t.Fatalf("flags cruzados: panA=%v panB=%v, esperado false/true",
+			habilitadoB70(t, m, panA), habilitadoB70(t, m, panB))
+	}
+	t.Logf("habilitado-mismo-tipo: deshabilitar un pan no contagia al otro; el habilitado despacha")
+}
+
+// TestHabilitadoTapContinuacionB70 (condición 2 del crítico): tap
+// deshabilitado deja pasar began/moved/ended a la vista genérica
+// con PCs observables (0x7102/0x7101/0x7100 del arnés), y el tap
+// deshabilitado a mitad entrega igual el resto del gesto a la vista.
+func TestHabilitadoTapContinuacionB70(t *testing.T) {
+	m, _, tapObj := crearHabilitadoB70(t, "tap")
+	fijarHabilitadoB70(t, m, tapObj, 0)
+	enviarPanB27(t, m, "began", 100, 100)
+	if m.Registros.R[15] != 0x7102 {
+		t.Fatalf("tap deshabilitado began: PC=0x%X, esperado 0x7102 (la vista recibe began)", m.Registros.R[15])
+	}
+	if m.panRecogActivo && m.panRecogObj == tapObj {
+		t.Fatal("tap deshabilitado capturó el began")
+	}
+	cerrarEventoPanB27(m)
+	enviarPanB27(t, m, "moved", 110, 100)
+	if m.Registros.R[15] != 0x7101 {
+		t.Fatalf("tap deshabilitado moved: PC=0x%X, esperado 0x7101 (la vista recibe moved)", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+	enviarPanB27(t, m, "ended", 110, 100)
+	if m.Registros.R[15] != 0x7100 {
+		t.Fatalf("tap deshabilitado ended: PC=0x%X, esperado 0x7100 (la vista recibe ended)", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+	if got := estadoPanB42(t, m, tapObj); got != gestoPosible {
+		t.Fatalf("tap deshabilitado: estado=%d, esperado possible(0)", got)
+	}
+	t.Logf("habilitado-tap-continuacion: la vista recibe began/moved/ended (0x7102/0x7101/0x7100)")
+
+	// Tap deshabilitado a mitad: el resto del gesto sigue a la vista.
+	m2, _, tapObj2 := crearHabilitadoB70(t, "tap")
+	enviarPanB27(t, m2, "began", 100, 100)
+	if !m2.panRecogActivo || m2.panRecogObj != tapObj2 {
+		t.Fatal("precondición: el tap habilitado no capturó el began")
+	}
+	fijarHabilitadoB70(t, m2, tapObj2, 0)
+	enviarPanB27(t, m2, "moved", 110, 100)
+	if m2.Registros.R[15] != 0x7101 {
+		t.Fatalf("tap a mitad moved: PC=0x%X, esperado 0x7101 de la vista", m2.Registros.R[15])
+	}
+	cerrarEventoPanB27(m2)
+	enviarPanB27(t, m2, "ended", 110, 100)
+	if m2.Registros.R[15] != 0x7100 {
+		t.Fatalf("tap a mitad ended: PC=0x%X, esperado 0x7100 de la vista (sin recognized)", m2.Registros.R[15])
+	}
+	cerrarEventoPanB27(m2)
+	if got := estadoPanB42(t, m2, tapObj2); got != gestoPosible {
+		t.Fatalf("tap a mitad: estado=%d, esperado possible(0) tras cancelar", got)
+	}
+	t.Logf("habilitado-tap-mitad: el resto del gesto sigue a la vista (0x7101/0x7100)")
+}

@@ -2723,3 +2723,46 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.939s` / `ok      nucleo/cpu 0.010s`.
+
+- A65-CEROS-34 (2026-12-12; commits `95a41f5` perfil,
+  `5484b2b` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): conteo cero/>0 por
+  grupo sobre el mismo inventario de A59 (predicado exacto
+  `pasosPropios==0`; partición exhaustiva por bloque).
+  - Tabla literal por grupo (idéntica en las dos corridas sanas salvo
+    TIEMPO; solo pares con `eqTraspasoWasm=true` cuentan, verificado en
+    ambas; las 103 líneas A59 y el desagregado A64 idénticos):
+    desplazamiento ceros=5 positivos=19 pasosPositivos=1541496;
+    extender ceros=4 positivos=11 pasosPositivos=79147;
+    blx-reg ceros=21 positivos=24 pasosPositivos=39118;
+    tabla(43) ceros=0 positivos=2 pasosPositivos=1887;
+    mla ceros=0 positivos=1 pasosPositivos=1792;
+    mul ceros=1 positivos=6 pasosPositivos=149;
+    registro ceros=3 positivos=2 pasosPositivos=56;
+    tabla(42) ceros=0 positivos=4 pasosPositivos=48.
+    `A65_CEROS … cerosTotal=34 positivosTotal=69
+    sumaPasosPositivos=1663693 coincide=true`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64
+    intactos y snapshots `pasosPuro=1000000` /
+    `pasosMixtoWasm=1000000`.
+    Disco: quedaban 14–39 MiB libres; intentos con ENOSPC literal en
+    `…/imagen.bin` (`eqTraspasoWasm=false`, no usados como evidencia);
+    se liberó solo con `go clean -cache` y las corridas sanas se
+    ejecutaron con el binario ya compilado tras volver a liberar la
+    caché (sin escrituras de compilación durante la medición; binario
+    temporal propio retirado con `rm -f`).
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita acotada de A59–A64: lo fuerte es la agregación sobre las líneas
+    emitidas del inventario; los flags internos no son guardas
+    independientes; los ceros aportan 0 por construcción (sin presentarlo
+    como reconciliación independiente) y ceros+positivos = 103 = conteos
+    por grupo de A60. Hay bloques no-emisibles nunca ejecutados (0 pasos
+    propios) en los grupos mostrados —alcanzados como no-emisibles pero
+    no ejecutados en esta traza es todo lo que el dato dice; no se afirma
+    por qué tienen 0—. Nada de viabilidad al «arreglar» familia alguna
+    (decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.969s` / `ok      nucleo/cpu 0.010s`.

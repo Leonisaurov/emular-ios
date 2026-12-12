@@ -6845,6 +6845,66 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B93 (2026-12-11, misma rama, sin push; commits `1e17f56`
+  modelo, `c7cf60e` tests —este handoff va en el siguiente).
+  Flag `enabled` de `UISwitch` sobre su superficie existente
+  (toggle en ended por hit-test en el tail con dispatch único de
+  su target/action si hay IMP; sin captura began propia en el
+  modelo), reutilizando los patrones B89 (bar items) y
+  B91-condición (UIButton) distinguidos por clase del receptor
+  en el caso existente, sin camino paralelo:
+  `setEnabled:` (bool r2, ≠0 habilita) e `isEnabled` (bool 0/1
+  en r0) **solo para UISwitch** en esta tarea (el resto de
+  UIControl —slider/stepper/segmentado/pagecontrol/searchbar/
+  picker— no cambia y su enabled no se afirma).
+  - MECÁNICA EXACTA DEL DEFECTO: flag interno invertido
+    (`SwitchDeshabilitado`, cero = habilitado). La vista del
+    switch NO nace en `alloc` (solo stepper/botón/recognizers
+    crean estado ahí; la del switch es perezosa vía
+    `obtenerVista` en init/`setOn:`), así que el defecto TRUE
+    vale por valor cero en todo sitio de creación, y el getter
+    sin vista devuelve true sin crearla (fijado por test:
+    getter tras alloc a secas ⇒ true y ninguna vista nueva
+    observable). Flag por objeto sin contagio entre switches,
+    round-trip con basura ≠0 incluido.
+  - SEMÁNTICA (fijada por test): con false el tap completo NO
+    togglea `on` (getter `isOn` inalterado) ni despacha su
+    acción/valueChanged —el hit-test único de ended
+    (`despacharSwitchUIKit`) lo salta y el toque sigue su
+    cadena normal observable (vista genérica 0x7100, delta
+    `EventosBucle` 0)—; rehabilitar con `setEnabled:1` restaura
+    toggle+dispatch exactamente una vez por tap (delta
+    `EventosBucle` == 1 asertado, pin B91-condición). Disable a
+    mitad de gesto (began habilitado → `setEnabled:0` → ended)
+    sin toggle ni dispatch, espejo de los pins B89/B91, y tap
+    posterior tampoco hasta rehabilitar. Un switch deshabilitado
+    superpuesto encima (objeto mayor) NO bloquea al habilitado
+    debajo: el bucle descendente lo salta y el de debajo
+    togglea+despacha (fijado por test). Precedencia del switch
+    intacta (último en el tail: Boton>TabBar>…>Switch).
+  - PINTADO DECLARADO: sin distinción visual por enabled (el
+    pintor solo distingue on/off por la posición del thumb; no
+    se inventa ningún gris); el dispatch es la evidencia.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestSwitchEnabled' -v ./maquina/
+    === RUN   TestSwitchEnabledRoundTripB93
+        switch_enabled_b93_test.go:119: switch-enabled-roundtrip: defecto true perezoso, round-trip con basura y sin contagio
+    --- PASS: TestSwitchEnabledRoundTripB93 (0.00s)
+    === RUN   TestSwitchEnabledDeshabilitadoB93
+        switch_enabled_b93_test.go:152: switch-enabled-servicio: deshabilitado sin toggle ni dispatch; rehabilitado una vez
+    --- PASS: TestSwitchEnabledDeshabilitadoB93 (0.00s)
+    === RUN   TestSwitchEnabledMitadVecinoB93
+        switch_enabled_b93_test.go:208: switch-enabled-mitad-vecino: mitad sin toggle ni dispatch y superpuesto no bloquea
+    --- PASS: TestSwitchEnabledMitadVecinoB93 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.450s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

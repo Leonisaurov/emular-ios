@@ -6544,10 +6544,13 @@
   `setEnabled:` (bool r2, ≠0 habilita como B70, basura incluida)
   e `isEnabled` (bool 0/1 en r0), distinguidos por clase del
   receptor en el caso existente de recognizers (B70 intacto para
-  gestos). DEFECTO **TRUE** tras alloc/`initWithTitle:action:`
-  para todo item (nace en `obtenerItemBarra`); flag por objeto
-  sin contagio entre dos items (fijado por test, incluido
-  getter tras alloc a secas).
+  gestos). DEFECTO **TRUE** observable tras
+  alloc/`initWithTitle:action:` para todo item (el `ItemBarra`
+  nace perezoso en el primer acceso vía `itemBarraDeReceptor`
+  —getter/init/setItems—, no en `alloc`, que no lo crea;
+  observablemente equivalente por API); flag por objeto sin
+  contagio entre dos items (fijado por test, incluido getter
+  tras alloc a secas).
   - SEMÁNTICA EN AMBAS SUPERFICIES (fijada por test en cada
     una): un item deshabilitado no captura el began de su
     segmento/zona ni despacha su acción — toolbar: el candidato
@@ -6584,6 +6587,37 @@
     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
     ok  \tnucleo/maquina\t0.343s
     ok  \tnucleo/loader\t0.003s
+    ```
+
+- Condiciones del crítico B89 (commit `31b447c`, solo tests —
+  esta nota va en el siguiente; sin divergencia, sin cambio de
+  producción): (1) nav DERECHA deshabilitada fijada por test
+  (`TestBarItemEnabledNavDerechaCentroB89`): zona derecha a 0
+  sin captura ni dispatch, izquierdo habilitado despacha igual
+  como vecino, y centro con la derecha a 0 sigue sin captura
+  ni dispatch (el centro con la izquierda a 0 quedó en B83).
+  (2) Disable A MITAD de gesto en AMBAS superficies fijado por
+  test (`TestBarItemEnabledMitadDeGestoB89`): began con el item
+  habilitado (captura real observable) → `setEnabled:0` por
+  dispatch → ended SIN dispatch de la acción ni en toolbar ni
+  en nav (las guardas en aplicar ya lo cubrían; ahora con
+  cobertura), tracking limpio tras el ended, tap posterior
+  completo tampoco despacha hasta rehabilitar (que restaura
+  captura+dispatch en ambas). (3) Frase del defecto corregida
+  arriba a la mecánica exacta (perezoso en el primer acceso,
+  no en `alloc`).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestBarItemEnabled' -v ./maquina/
+    === RUN   TestBarItemEnabledNavDerechaCentroB89
+        baritem_enabled_b89_test.go:171: baritem-enabled-nav-der-centro: derecha a 0 sin dispatch, izquierdo intacto y centro limpio
+    --- PASS: TestBarItemEnabledNavDerechaCentroB89 (0.00s)
+    === RUN   TestBarItemEnabledMitadDeGestoB89
+        baritem_enabled_b89_test.go:245: baritem-enabled-mitad: disable a mitad sin dispatch en ambas superficies; rehabilitar restaura
+    --- PASS: TestBarItemEnabledMitadDeGestoB89 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.003s
     ```
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`

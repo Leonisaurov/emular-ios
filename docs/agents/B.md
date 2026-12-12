@@ -6408,6 +6408,37 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Condiciones del crítico B87 (commit `70dc458`, solo tests —
+  esta nota va en el siguiente; sin divergencia, sin cambio de
+  producción): (1) destino en ENDED asertado en el caso de
+  doble entrega con false — la cola de ended lleva
+  `vista == vistaObj` (la vista adjunta real del fixture),
+  espejo de la aserción que ya existía en moved; el ítem de
+  ended sí lleva destino por construcción (se encola con
+  `recog.Vista` en la rama EsTap). (2) Caso dedicado
+  false+FUERA DE TOLERANCIA
+  (`TestTapCancelsFalseFueraToleranciaB87`): moved a dx=30
+  (tolerancia 10) cancela el tap — sin `recognized`, sin bypass
+  encolado en ese moved ni en el ended siguiente (que ya cae
+  por la cadena normal 0x7100 sin bypass), estado de vuelta a
+  `possible`; y ended directo fuera de tolerancia tampoco
+  reconoce ni encola, estado `possible`. Intactos: true =
+  línea base, sin-captura con false, exclusiones y robo de
+  slot B87/B45.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestTapCancels' -v ./maquina/
+    === RUN   TestTapCancelsFalseFueraToleranciaB87
+        tap_cancels_b87_test.go:246: tap-cancels-fuera-tolerancia: cancelación sin recognized ni bypass en ambos caminos
+    --- PASS: TestTapCancelsFalseFueraToleranciaB87 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.004s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.315s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

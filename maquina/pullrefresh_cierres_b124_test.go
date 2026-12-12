@@ -5,21 +5,41 @@ import (
 	"testing"
 )
 
+// Centinelas sret (B125): valores crudos distintos de 0 con
+// los que se envenena el destino ANTES de llamar al getter. Si
+// el case `contentOffset` desapareciera o dejara de escribir
+// el sret, alguna celda conservaría su centinela y el test
+// fallaría en vez de leer ceros en silencio (memoria a cero).
+const (
+	centinelaXB125 = 0xDEADBEEF
+	centinelaYB125 = 0xCAFEBABE
+)
+
 // offsetPorGetterB124 lee el contentOffset del scroll por el
 // getter REAL `contentOffset` (dyld.go:1869, retorno sret:
 // r0=destino, r1=self, r2=_cmd) vía _objc_msgSend_stret y
-// devuelve (x, y) leídos de la memoria destino.
+// devuelve (x, y) leídos de la memoria destino. B125: antes
+// de la llamada envenena AMBAS celdas destino con centinelas
+// (escritura directa en la memoria de la máquina desde el
+// fixture, misma dirección que pasa como r0) y exige tras la
+// llamada que ninguna conserve el suyo.
 func offsetPorGetterB124(t *testing.T, m *Maquina, scroll uint32) (float32, float32) {
 	t.Helper()
 	const destino = 0x9500
+	m.Memoria.Escribir32(destino, centinelaXB125)
+	m.Memoria.Escribir32(destino+4, centinelaYB125)
 	m.Registros.R[0] = destino
 	m.Registros.R[1] = scroll
 	m.Registros.R[2] = m.direccionCadena("contentOffset")
 	if err := m.Llamar("_objc_msgSend_stret"); err != nil {
 		t.Fatalf("contentOffset (sret): %v", err)
 	}
-	return math.Float32frombits(m.Memoria.Leer32(destino)),
-		math.Float32frombits(m.Memoria.Leer32(destino + 4))
+	celdaX := m.Memoria.Leer32(destino)
+	celdaY := m.Memoria.Leer32(destino + 4)
+	if celdaX == centinelaXB125 || celdaY == centinelaYB125 {
+		t.Fatalf("centinela sret conservado (X=0x%X Y=0x%X): el getter contentOffset no escribió el destino", celdaX, celdaY)
+	}
+	return math.Float32frombits(celdaX), math.Float32frombits(celdaY)
 }
 
 // TestPullSoloXOffsetYB124 (laguna menor del crítico B118):

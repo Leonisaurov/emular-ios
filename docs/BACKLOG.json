@@ -3260,7 +3260,7 @@
       "prioridad": 4,
       "dependencias": ["A76-PATRON-K"],
       "criterios_aceptacion": ["conteo de contaminados con pasos propios == 0 por patrón×k (y su suma == total de contaminados con 0 pasos) recomputado desde el inventario/cierres de esta pasada, determinista ×2 salvo TIEMPO", "reconciliado: contaminados con 0 pasos + con >0 == 775 y la suma de pasos de los >0 == 6414123, sin afirmar por qué tienen 0 ni viabilidad (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A76 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "cde5c4b",
@@ -3305,6 +3305,19 @@
       "commit_base": "90e6232",
       "evidencia": "B103 integrada (enabled solo-UISearchBar con defecto perezoso por valor cero y sin-edición fijado por getter/delta en destino); la search bar deshabilitada no tiene escena web todavía",
       "proxima_accion": "Generar escena con una search bar deshabilitada desde la demo y test de taps/edición por la vía de carga real"
+    },
+    {
+      "id": "A78-UNIQUE-ONE-STEP",
+      "objetivo": "Identificar el único bloque con pasos propios == 1 de A67: clave, grupo, patrón×k de regularidad y fan-in (A69), en la traza sana de 10M",
+      "prioridad": 4,
+      "dependencias": ["A77-CONTAMINADOS-CERO-PASOS"],
+      "criterios_aceptacion": ["la clave del único bloque con pasosPropios==1 emitida con su grupo, patrón×k celular y fan-in/pasosFanIn recomputados en la misma corrida sana, determinista ×2 salvo TIEMPO", "reconciliado: exactamente 1 bloque en el rango [1] de A67 presente e idéntico en la misma salida; lectura acotada sin afirmar por qué tiene ese paso ni viabilidad (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A77 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "df49905",
+      "evidencia": "A67/A77: el rango [1] de A67 tiene exactamente 1 bloque con 1 paso propio y la partición cero/>0 de A77 suma 242+533=775; la identidad de ese bloque único no está emitida",
+      "proxima_accion": "Emitir la clave, grupo, patrón×k y fan-in del único bloque con pasos propios == 1"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -9196,6 +9196,97 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B127 (2026-12-11, misma rama, sin push; commits
+  `4d2d818` arreglo, `8f17565` test invertido —este handoff
+  va en el siguiente). Arreglo MÍNIMO de soporte para
+  abrir la vía en terminada del pull-to-refresh (siguiente
+  vía de B126, condicionada por el crítico), con el test de
+  B126 invertido como evidencia de cierre:
+  - VÍA ELEGIDA declarada (opción b del crítico): drenar la
+    cola LEGADA en la rama `terminada`, espejo del bypass
+    B88 ya existente en `AtenderFlujoEventos`
+    (`maquina.go:1192-1201`): nuevo bloque tras el bypass en
+    `maquina.go:1202` (comentario B127) — si no hay evento
+    activo y la cabeza de `colaToques` NO es bypass, se saca
+    de la cola, se liberan `tocoPendiente`/`colaToqueSel`,
+    se resetea el latch `ToquesUIKit` por ítem (mismo reset
+    que el drenado FIFO de `Paso`, `maquina.go:1114`) y se
+    entrega por `enviarToqueSelector` con la máquina
+    despertada (`terminada=false`, como `drenarToqueBypass`);
+    si la entrega abre evento, retorna true (el bucle de
+    `Ejecutar` sigue). NO se eligió la opción (a) —liberar
+    el latch al terminar evento— porque abriría el bloque
+    `despacharToquesUIKit` consumiendo el ended por
+    `tocoPendiente` sin sacarlo de la cola (riesgo de doble
+    entrega al drenar luego el FIFO): la (b) entrega cada
+    ítem exactamente una vez, en orden FIFO, por el mismo
+    intercept de siempre.
+  - INTENCIÓN B27 PRESERVADA: el latch global no se toca
+    fuera del drenado por ítem (espejo exacto de `Paso`);
+    sin toque encolado el guard del idle sigue sin cerrar
+    un pan en curso con coords rancias — el escenario B27
+    `TestScrollPanIdleIntercaladoB27` sigue verde SIN tocar
+    su test (corrida focal abajo)—; `AtenderFlujoEventos`
+    sigue retornando false al instante si `!terminada`
+    (`maquina.go:1179`), así que las apps corriendo no
+    cambian de camino. El bloque `despacharToquesUIKit`
+    (ended por `tocoPendiente` en idle) sigue sin abrirse y
+    sin afirmarse: el límite declarado en B126 se desplaza,
+    no se elimina en silencio — la vía abierta es el
+    drenado legado en terminada, declarada.
+  - EVIDENCIA (test B126 invertido,
+    `TestPullIdleTerminadaDisparaB127`, mismo gesto de B126:
+    began directo → ended encolado con bucle ocupado →
+    cierre sin preservar ⇒ `terminada` con panActivo y
+    latch): ahora dy=100 dispara exactamente una vez tras
+    drenar en terminada (`isRefreshing` true por getter,
+    pan cerrado, cola vacía); dy=40 y dy=60 exacto no inician
+    (ended drenado y pan cerrado igualmente); guarda B113 en
+    esta vía (deshabilitado sin inicio; rehabilitar y
+    repetir dispara una vez). Delta `EventosBucle` 0 en
+    todos los subcasos. Cambio de expectativa declarado:
+    de «inalcanzable» (B126) a «alcanzable por drenado
+    legado condicionado» (B127), con el mismo helper y la
+    misma traza de estados previos al arreglo.
+  - Sin regresión: focal pull completo (B115–B118 + B126
+    invertido) y B27 idle-intercalado verdes en la misma
+    corrida; gate completo en HEAD (abajo).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestScrollPanIdleIntercalado|TestPull' -v ./maquina/
+    === RUN   TestPullDosAdjuntosDiscriminacionB123
+    --- PASS: TestPullDosAdjuntosDiscriminacionB123 (0.00s)
+    === RUN   TestPullRefreshUmbralB115
+    --- PASS: TestPullRefreshUmbralB115 (0.00s)
+    === RUN   TestPullRefreshDeshabilitadoB115
+    --- PASS: TestPullRefreshDeshabilitadoB115 (0.00s)
+    === RUN   TestPullRefreshSinAdjuntoB115
+    --- PASS: TestPullRefreshSinAdjuntoB115 (0.00s)
+    === RUN   TestPullSoloXOffsetYB124
+    --- PASS: TestPullSoloXOffsetYB124 (0.00s)
+    === RUN   TestPullIdleDeltasB124
+    --- PASS: TestPullIdleDeltasB124 (0.00s)
+    === RUN   TestPullRefreshEndedOnlyB116
+    --- PASS: TestPullRefreshEndedOnlyB116 (0.00s)
+    === RUN   TestPullRefreshIdleB117
+    --- PASS: TestPullRefreshIdleB117 (0.00s)
+    === RUN   TestPullIdleTerminadaDisparaB127
+        pullrefresh_idle_term_b126_test.go:131: pull-terminada: dy100 dispara tras drenar legado en terminada, dy<=60 no, guarda B113 en terminada
+    --- PASS: TestPullIdleTerminadaDisparaB127 (0.00s)
+    === RUN   TestPullDosAdjuntosB118
+    --- PASS: TestPullDosAdjuntosB118 (0.00s)
+    === RUN   TestPullSoloXB118
+    --- PASS: TestPullSoloXB118 (0.00s)
+    === RUN   TestScrollPanIdleIntercaladoB27
+    --- PASS: TestScrollPanIdleIntercaladoB27 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.014s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.309s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

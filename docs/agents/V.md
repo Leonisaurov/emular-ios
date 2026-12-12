@@ -2154,3 +2154,57 @@ Verificación V37 (literal): `node --check web/demos.js` y
 clave `"UIKit 32": "uikit32"` y de la opción `value="uikit32"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V38 — Registro de la trigesimotercera demo UIKit de B96 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B95/B96: slider deshabilitado, demo uikit33
+y tests); nada de V1–V37 se perdió al hacer `git reset --hard main`
+(punta tras la integración B96), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V37 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit33"`, nombre visible
+  «UIKit 33», `bundle "demo.nucleo.uikit33"`, `archivo
+  "demos/uikit33.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de slider sin CSS
+  nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "slider
+  deshabilitado UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 47`, siguiente al de «UIKit 32»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  primer slider deshabilitado por la demo con `setEnabled:0` sin cambio
+  de valor ni marca; habilitado cambia a 75 con «DOS» exactamente una
+  vez y delta total del gesto == 1 (`TestDemoUIKit33B96`,
+  `docs/agents/B.md:7061-7065`); ruta HTTP 200 (1949 B);
+  click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 33": "uikit33"` en `DEMOS_POR_APP`, junto a
+  «UIKit 32» (nunca por bundle).
+- `web/index.html`: `<option value="uikit33">UIKit 33 · slider
+  deshabilitado</option>` en `#demo-select`, tras la de UIKit 32.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V37): antes grid generado 46
+items (42 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 52; después **grid generado 47 items (43 sin dock + 4
+duplicadas) / dock 4 / lista 53**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v38.mjs`): click en
+`.app[data-app="UIKit 33"]` → Ejecutar (un lote; la demo termina en 139
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit33`, eventos `UISlider alloc` / `initWithFrame:` /
+`setMaximumValue:` / `setValue:` / `setEnabled:` reales,
+`errores=[]`. Captura `~/Develop/.tmp/v38-uikit33.png`: los dos sliders
+visibles en el teléfono. El gate conjunto en destino (8766,
+`cdp-check` + click «UIKit 33») lo ejecuta el orquestador al integrar.
+
+Verificación V38 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit33.json` → `200 1949`;
+`curl …/demos.js` → `200 62380` (8772 de este worktree); grep de la
+clave `"UIKit 33": "uikit33"` y de la opción `value="uikit33"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

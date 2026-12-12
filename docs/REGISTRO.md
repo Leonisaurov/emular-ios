@@ -20258,3 +20258,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A78/B104 en curso; el frente V queda libre tras V40.
+
+### 2026-12-12 07:50 — B104 integrada (escena search bar deshabilitada); B105 y V42 asentadas, B105 en crítica
+- Objetivo: integrar B104 (trigésima séptima escena UIKit con UISearchBar deshabilitada) tras crítica APROBAR, y asentar retroactivamente B105 (ejecutada por la misma sesión B a continuación, sin asignación explícita del orquestador en esta ventana).
+- Hecho: cherry-pick `bf3a782`..`e7ebc01` (solo B104) → `main` (`f6f0e22`..`9785cb0` en la línea integrada, sobre la línea real de B103 —nunca merge—): la demo deshabilita su primera search bar con `setEnabled:0` desde su ARM (setText: «Hola» en ambas desde la demo), y el test por la vía real asevera por getters `isEnabled`/texto sobre los objetos reales (false/«Hola» y true/«Hola»), tap+insertText «!» sobre la deshabilitada sin captura ni cambio de texto (getter inalterado) ni marca con la cadena normal observable (delta 0), y tap+edición equivalente sobre la habilitada con texto exactamente «Hola!» por getter y su marca exactamente una vez (delta asertado). Verificado en destino: diff = exactamente los 5 ficheros B104, gate `./maquina ./loader` verde tras el cherry-pick, sha256 completo `35f5f5e18cbf7acbbcfeef7daa6c661add78be75b95520000b2f4a6892a39eb8` reverificado y regeneración completa de genbin sin cambios (árbol limpio, 37 escenas byte a byte idénticas); el 8766 sirve la ruta (`200 2084`), aún sin entrada en el manifiesto. B105 (`enabled` de UIPickerView, commits `640394b`..`fa9120e` en la rama) queda asentada retroactivamente como EN_CURSO con su crítica ya lanzada y pendiente de veredicto; no se integra en este asiento. Creada V42 (registrar uikit37) asignada a V.
+- Comando: `git cherry-pick bf3a782 4a52214 e7ebc01`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 2084`.
+- Estado: HECHO (B104). Siguiente vía: B105-crítica/A78/V42 en curso.

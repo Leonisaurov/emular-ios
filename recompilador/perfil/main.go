@@ -2757,6 +2757,70 @@ func main() {
 			pasosSolape49 += p49
 		}
 	}
+	// Cola tras la unión 21 (A50): restantes = contaminados no liberados
+	// al excluir los 21 de A49. Por familia residual alcanzada fuera de
+	// la unión, con doble conteo declarado (un restante que pisa dos
+	// grupos cuenta en ambas filas, también en pasos; la suma de filas
+	// no es el total de restantes ni de sus pasos). Top por pasos con
+	// suma del top-10 y resto agregado contra el total de la cola.
+	restantes50 := []recompilador.ClaveBloque{}
+	gruposResiduales50 := map[recompilador.ClaveBloque][]string{}
+	bloquesPorGrupo50 := map[string]int{}
+	pasosPorGrupo50 := map[string]int{}
+	restantesMultigrupo50 := 0
+	totalPasosRestantes50 := 0
+	for _, clave50 := range contaminadosLista40 {
+		alcanzados50 := conjuntosAlcanzados45[clave50]
+		enUnion50 := len(alcanzados50) > 0
+		for _, c50 := range alcanzados50 {
+			if !union2149[c50] {
+				enUnion50 = false
+				break
+			}
+		}
+		if enUnion50 {
+			continue
+		}
+		restantes50 = append(restantes50, clave50)
+		totalPasosRestantes50 += pasosPorBloque40[clave50]
+		gruposSet50 := map[string]bool{}
+		for _, c50 := range alcanzados50 {
+			if !union2149[c50] {
+				gruposSet50[grupoPorBloque38[c50]] = true
+			}
+		}
+		gruposLista50 := make([]string, 0, len(gruposSet50))
+		for g50 := range gruposSet50 {
+			gruposLista50 = append(gruposLista50, g50)
+			bloquesPorGrupo50[g50]++
+			pasosPorGrupo50[g50] += pasosPorBloque40[clave50]
+		}
+		sort.Strings(gruposLista50)
+		gruposResiduales50[clave50] = gruposLista50
+		if len(gruposLista50) >= 2 {
+			restantesMultigrupo50++
+		}
+	}
+	grupos50 := make([]string, 0, len(bloquesPorGrupo50))
+	for g50 := range bloquesPorGrupo50 {
+		grupos50 = append(grupos50, g50)
+	}
+	sort.Slice(grupos50, func(i, j int) bool {
+		if pasosPorGrupo50[grupos50[i]] != pasosPorGrupo50[grupos50[j]] {
+			return pasosPorGrupo50[grupos50[i]] > pasosPorGrupo50[grupos50[j]]
+		}
+		return grupos50[i] < grupos50[j]
+	})
+	partesGrupos50 := []string{}
+	for _, g50 := range grupos50 {
+		partesGrupos50 = append(partesGrupos50, fmt.Sprintf("%s|bloques=%d|pasos=%d", g50, bloquesPorGrupo50[g50], pasosPorGrupo50[g50]))
+	}
+	restantesOrdenados50 := ordenarPorPasos41(restantes50)
+	sumaTopRestantes50 := sumTop(restantesOrdenados50, 10)
+	partesTopRestantes50 := []string{}
+	for _, clave50 := range restantesOrdenados50[:min(10, len(restantesOrdenados50))] {
+		partesTopRestantes50 = append(partesTopRestantes50, fmt.Sprintf("%s:%d:familiasResiduales[%s]", clave50.String(), pasosPorBloque40[clave50], strings.Join(gruposResiduales50[clave50], "+")))
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -3056,5 +3120,9 @@ func main() {
 		bloque48.String(), pasosPorBloque40[bloque48], nAlcanzados48, nEnUnion48, len(culpablesResiduales48), sumaPasosResiduales48, strings.Join(partesCulpables48, ";"))
 	fmt.Printf("A49_UNION21 excluye=%d liberadosEntreRestantes=%d pasosLiberadosEntreRestantes=%d restantesTras21=%d pasosRestantesTras21=%d liberadosTotales=%d pasosTotales=%d solapeCon13=%d pasosSolape=%d nota=incrementalSobreRestantesDeA46_recalculoPorSubconjunto_noRestaDeFilas\n",
 		len(union2149), incremental49, pasosIncremental49, len(restantes47)-incremental49, (pasosContaminados40-pasosLiberadosUnion46)-pasosIncremental49, liberados21_49, pasos21_49, solape49, pasosSolape49)
+	fmt.Printf("A50_GRUPOS_RESTANTES restantes=%d multigrupoResidual=%d filas=[%s] nota=restanteQuePisaDosGruposCuentaEnAmbasFilasTambienEnPasos_sumaFilasNoEsTotalRestantesNiSusPasos\n",
+		len(restantes50), restantesMultigrupo50, strings.Join(partesGrupos50, ";"))
+	fmt.Printf("A50_TOP_RESTANTES sumaTop10=%d resto=%d totalPasosRestantes=%d top=[%s] nota=ordenPasosDescDesempateClave\n",
+		sumaTopRestantes50, totalPasosRestantes50-sumaTopRestantes50, totalPasosRestantes50, strings.Join(partesTopRestantes50, ";"))
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

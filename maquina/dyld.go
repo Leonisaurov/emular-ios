@@ -4624,6 +4624,13 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 				m.panRecogActivo = false
 				m.panRecogObj = 0
 				m.Diag.Evento("hle", fmt.Sprintf("UITapGestureRecognizer 0x%X cancelado: desplazamiento %.0f,%.0f supera el umbral %.0f (sin dispatch)", recog.Objeto, dx, dy, umbralTapPuntos))
+			} else if !recog.CancelaTouches {
+				// B87: doble entrega acotada al tap (rama EsTap es el
+				// predicado de tap puro) dentro de tolerancia con
+				// flag=false: la vista adjunta recibe además su
+				// touchesMoved por la misma cola B79 (moved/ended
+				// declarados; began no entrega, como en el pan).
+				m.encolarToqueVista(recog.Vista, "touchesMoved:withEvent:", x, y)
 			}
 			return nil
 		}
@@ -4718,6 +4725,12 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 			dx, dy := x-recog.OrigenX, y-recog.OrigenY
 			if dx*dx+dy*dy <= umbralTapPuntos*umbralTapPuntos {
 				m.despacharPanRecog(obj, x, y, gestoRecognized)
+				// B87: espejo del moved — con flag=false la vista
+				// adjunta recibe además su touchesEnded tras el
+				// IMP del recognized (misma cola B79, secuencial).
+				if !recog.CancelaTouches {
+					m.encolarToqueVista(recog.Vista, "touchesEnded:withEvent:", x, y)
+				}
 			} else {
 				recog.Estado = gestoPosible
 				m.Diag.Evento("hle", fmt.Sprintf("UITapGestureRecognizer 0x%X cancelado en ended: desplazamiento %.0f,%.0f supera el umbral %.0f (sin dispatch)", obj, dx, dy, umbralTapPuntos))

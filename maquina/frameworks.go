@@ -797,10 +797,10 @@ type PanRecogUI struct {
 	// panRecogDe (todos los tipos, como enabled B70/view B72). Con
 	// true la entrega a la vista adjunta es la línea base
 	// caracterizada (el recognizer captura y la vista no recibe
-	// touches durante la captura). Con false, el pan puro entrega
-	// además a la vista adjunta moved/ended (B79: cola existente
-	// extendida con destino/bypass, drenada al terminar el evento
-	// del recognizer sin concurrencia; ver B.md B78/B79).
+	// touches durante la captura). Con false, el pan puro (B79) y
+	// el tap puro dentro de tolerancia (B87) entregan además a la
+	// vista adjunta moved/ended (cola existente extendida con
+	// destino/bypass, drenada sin concurrencia; ver B.md).
 	CancelaTouches bool
 	Estado         int
 	OrigenX     float32

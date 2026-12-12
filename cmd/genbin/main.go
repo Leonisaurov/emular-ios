@@ -362,4 +362,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B86: vigesimoctava escena web (tab bar controller) uikit28.json.
+	if err := escribirUIKit28Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

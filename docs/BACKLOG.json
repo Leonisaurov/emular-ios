@@ -3130,7 +3130,7 @@
       "prioridad": 4,
       "dependencias": ["A73-COOCURRENCIA-CEROS"],
       "criterios_aceptacion": ["conteo de pares con compartidos ≥1 y suma de compartidos, mismo-grupo vs distinto-grupo (y por combinación de grupos si se emite), recomputados desde los cierres de A40/A45 en la misma corrida sana, determinista ×2 salvo TIEMPO", "reconciliado contra los 21 pares de A73 y ΣC(k,2)n(k)=718 de la misma salida; lectura acotada sin afirmar viabilidad al «arreglar» par o bloque alguno (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A73 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "3fb6cec",
@@ -3175,6 +3175,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B98 integrada en main (demo uikit34 verificada por loader+Ejecutar, sha256 completo d9d5e5b2442a32c8bbd752354345e85338c111e95a51de286dd217c1186bff7c reverificado en destino con regeneración limpia, ruta 200 1820 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V38 probado treinta y tres veces",
       "proxima_accion": "Entrada UIKit 34 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "A75-PATRONES-GRUPO",
+      "objetivo": "Patrones de grupos alcanzados por contaminado: para los 310 contaminados con k≥1 (A70), distribución según el conjunto de grupos de sus bloques cero alcanzados (patrón por patrón con conteo y pasos), en la traza sana de 10M",
+      "prioridad": 4,
+      "dependencias": ["A74-PARES-GRUPO"],
+      "criterios_aceptacion": ["tabla de patrones (conjunto de grupos, conteo de contaminados, suma de pasos) recomputada desde los cierres de A40/A45 y el predicado de cero en la misma corrida sana, determinista ×2 salvo TIEMPO", "reconciliado: patrones con ≥1 grupo suman 310 contaminados y sus pasos suman el total k≥1 de A70 (6414123−6060456); lectura acotada sin viabilidad (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A74 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "3c9b9d8",
+      "evidencia": "A74: solo 6 combinaciones de pares tienen ≥1 compartido (21 pares, Σ=718) con la enumeración corregida de cruces (4) e intra-grupo (2); qué patrones de grupos alcanza cada contaminado con k≥1 no está emitido",
+      "proxima_accion": "Emitir la distribución de patrones de grupos alcanzados entre los 310 contaminados con k≥1, reconciliando con A70"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

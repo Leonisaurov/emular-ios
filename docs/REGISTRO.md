@@ -20163,3 +20163,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1820`.
 - Estado: HECHO. Siguiente vía: A74-crítica/B99/V39 en curso.
+
+### 2026-12-12 07:35 — A74 integrada (pares por combinación de grupos); A75 asignada
+- Objetivo: integrar A74 (agregado por combinación de grupos) cumpliendo su condición editorial.
+- Hecho: cherry-pick `5e58707`..`3892f77` → `main` (`fbb2b06`..`3c9b9d8` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico sin ENOSPC y por su agregación desde los agregados de su volcado): clasificación de los 561 pares por combinación de grupos desde `grupoPorBloque38` de esta pasada (swap ia>ib ⇒ X+Y una sola vez, sin literales de conteo pegados), con solo seis combinaciones con ≥1 par compartido —blx-reg+blx-reg 16/210 con 564 compartidos y 32804 pasos; desplazamiento+extender 1/20 con 53 y 332462; extender+blx-reg 1/84, extender+mul 1/4 y blx-reg+mul 1/21 con 33 y 1485 cada uno; registro+registro 1/3 con 2 y 168— y las otras 30 a 0 con sus posibles declarados; reconciliación en la misma corrida ΣconUno=21 (A73 idéntica), Σposibles=561, Σcompartidos=718 == ΣC(k,2)·n(k) de A70 (no 716, la suma de fan-ins de A69, también presente e idéntica). La condición editorial quedó aplicada y verificada por grep propio en destino: la lectura corregida enumera 4 cruces (desplazamiento+extender 53/332462 más tres de 33/1485) y 2 intra-grupo (blx-reg+blx-reg 16, registro+registro 1), y «único cruce» ya no aparece afirmado en ninguno de los dos docs. Límite de cobertura asentado: el volcado A73 solo emite TOP10, así que la agregación externa completa desde A73 no es lanzable (mitigado por código+reconciliación interna). Gate `./recompilador ./cpu` verde en destino. Creada A75 (patrones de grupos alcanzados por contaminado) asignada a A.
+- Comando: `git cherry-pick 5e58707 f7956d5 a14b39c 3892f77`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A75/B99-crítica/V38-crítica en curso.

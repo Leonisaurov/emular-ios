@@ -4593,6 +4593,65 @@
     ok  	nucleo/loader	0.004s
     ```
 
+- Entrega B64 (2026-12-11, misma rama, sin push; commits `876497f`
+  modelo, `44017ab` tests —este handoff va en el siguiente).
+  `UIPressGestureRecognizer` mínimo reutilizando la maquinaria
+  B42–B63 sin camino paralelo: mismo registro
+  (`PanRecogUI.EsPress`), misma adjunción (segunda ignorada), mismo
+  slot único y selección por objeto mayor; el tipo lo fija la clase
+  en `alloc`/`initWithTarget:`/`addTarget:` (que reasigna).
+  Semántica press, por contraste declarado con tap (B45) y
+  long-press (B47): began dentro de la vista adjunta despacha
+  `began` UNA vez AL CAPTURAR (sin esperar duración como el
+  long-press ni soltar como el tap); moved dentro de la
+  **tolerancia declarada de 10 pt euclídeos** desde el began
+  (`toleranciaPressPuntos`, el mismo valor que el umbral de tap)
+  despacha `changed`; ended dentro de tolerancia despacha `ended`
+  una vez. Si el movimiento supera la tolerancia ANTES del ended
+  (en un moved o directo en el propio ended), la presión se
+  CANCELA a `possible` sin ended y el tracking termina — ese
+  moved y los siguientes siguen la cadena normal. Estados leídos
+  DENTRO del IMP real vía getter `state` svc #7: began(1) /
+  changed(2) / ended(3) fijados por test en cada dispatch; tras
+  el ended el estado queda `ended` persistente hasta el siguiente
+  began, que rearma (persistencia espejo de la `recognized` del
+  tap). La cancelación se asevera por ausencia de dispatch y
+  vuelta a `possible`. Ended suelto sin began: sin dispatch. Sin
+  IMP rastrea y fija estados sin crash. Exclusión por objeto
+  mayor fijada contra pan y contra tap en ambas órdenes (press
+  mayor: began inmediato 1/2/3 sin el otro; otro mayor: su gesto
+  sin press); misma construcción para el resto por el slot
+  compartido; precedencia tras la alerta conservada; robo de slot
+  B45-condiciones conservado. Las rutas de un toque y de dos
+  dedos quedan intactas (su suite verde es la evidencia).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPress' -v ./maquina/
+    === RUN   TestPressSecuenciaB64
+        press_b64_test.go:197: press-secuencia: began(1)->changed(2)->ended(3) en callback y rearme en el siguiente began
+    --- PASS: TestPressSecuenciaB64 (0.00s)
+    === RUN   TestPressCancelacionB64
+        press_b64_test.go:245: press-cancelacion: moved +20 y ended directo +35 cancelan sin ended
+    --- PASS: TestPressCancelacionB64 (0.00s)
+    === RUN   TestPressEndedSueltoYSinImpB64
+        press_b64_test.go:280: press-suelto-sinimp: ended suelto no despacha; sin IMP rastrea sin crash
+    --- PASS: TestPressEndedSueltoYSinImpB64 (0.00s)
+    === RUN   TestPressVsPanB64
+        press_b64_test.go:313: press-vs-pan: press mayor despacha 1/2/3; el pan no participa
+        press_b64_test.go:343: press-vs-pan: pan mayor se queda el gesto continuo; el press no participa
+    --- PASS: TestPressVsPanB64 (0.00s)
+    === RUN   TestPressVsTapB64
+        press_b64_test.go:372: press-vs-tap: press mayor despacha al instante; el tap no participa
+        press_b64_test.go:399: press-vs-tap: tap mayor se queda el tap limpio; el press no participa
+    --- PASS: TestPressVsTapB64 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.005s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.391s
+    ok  	nucleo/loader	0.007s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

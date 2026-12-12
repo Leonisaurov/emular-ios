@@ -1712,3 +1712,59 @@ Verificación V29 (literal): `node --check web/demos.js` y
 clave `"UIKit 24": "uikit24"` y de la opción `value="uikit24"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V30 — Registro de la vigesimoquinta demo UIKit de B80 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B78/B80: cancelsTouchesInView, demo uikit25
+y tests); nada de V1–V29 se perdió al hacer `git reset --hard main`
+(punta tras la integración B80), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V29 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit25"`, nombre visible
+  «UIKit 25», `bundle "demo.nucleo.uikit25"`, `archivo
+  "demos/uikit25.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de pan sin cancelar
+  toques sin CSS nuevo), `categoria "Sistema"` (la misma que las demos
+  UIKit anteriores), `arquitectura "ARMv7"`, `descripcion "pan sin
+  cancelar toques UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 39`, siguiente al de «UIKit 24»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  pan con `setCancelsTouchesInView:0` desde la demo despacha
+  began/changed/ended y la vista propia recibe moved/ended tras el IMP
+  en secuencia asertada, con el control true sin entregas
+  (`TestDemoUIKit25B80`, verde también en `IOS_EVENT_SCOPES=1`;
+  `docs/agents/B.md:5808-5822` y `5873-5883`); ruta HTTP 200 (1765 B);
+  click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 25": "uikit25"` en `DEMOS_POR_APP`, junto a
+  «UIKit 24» (nunca por bundle).
+- `web/index.html`: `<option value="uikit25">UIKit 25 · pan sin
+  cancelar toques</option>` en `#demo-select`, tras la de UIKit 24.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V29): antes grid generado 38
+items (34 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 44; después **grid generado 39 items (35 sin dock + 4
+duplicadas) / dock 4 / lista 45**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v30.mjs`): click en
+`.app[data-app="UIKit 25"]` → Ejecutar (un lote; la demo termina en 82
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit25`, eventos `UIPanGestureRecognizer alloc` /
+`initWithTarget:action:` / `addGestureRecognizer:` /
+`VistaDemo addGestureRecognizer:` / `setCancelsTouchesInView:` reales,
+`errores=[]`. Captura `~/Develop/.tmp/v30-uikit25.png`: la VistaDemo
+objetivo visible en el teléfono. El gate conjunto en destino (8766,
+`cdp-check` + click «UIKit 25») lo ejecuta el orquestador al integrar.
+
+Verificación V30 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit25.json` → `200 1765`;
+`curl …/demos.js` → `200 51673` (8772 de este worktree); grep de la
+clave `"UIKit 25": "uikit25"` y de la opción `value="uikit25"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

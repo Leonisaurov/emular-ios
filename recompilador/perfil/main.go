@@ -3827,6 +3827,32 @@ func main() {
 		}
 	}
 	cierre71 := denominador71 == sumaPasosFanIns69 && len(orden71) == len(cerosOrdenados69)
+	// Agregado por grupo de los fan-ins cero (A72): sobre los mismos fan-ins
+	// de A69 computados en esta pasada, por grupo (orden de A60): nº de
+	// bloques cero, cuántos de ellos con fanIn==0, suma de fan-ins y suma de
+	// pasosFanIn. Doble conteo declarado como en A69 (un contaminado que
+	// alcanza dos ceros —también del mismo grupo— cuenta dos veces).
+	cerosGrupo72 := map[string]int{}
+	fanInCero72 := map[string]int{}
+	sumaFanInsGrupo72 := map[string]int{}
+	sumaPasosFanInsGrupo72 := map[string]int{}
+	for _, clave72 := range cerosOrdenados69 {
+		g72 := grupoPorBloque38[clave72]
+		cerosGrupo72[g72]++
+		if fanIns69[clave72].n == 0 {
+			fanInCero72[g72]++
+		}
+		sumaFanInsGrupo72[g72] += fanIns69[clave72].n
+		sumaPasosFanInsGrupo72[g72] += fanIns69[clave72].pasos
+	}
+	sumaBloques72, sumaFanIns72, sumaPasos72 := 0, 0, 0
+	partes72 := []string{}
+	for _, g72 := range grupos60 {
+		sumaBloques72 += cerosGrupo72[g72]
+		sumaFanIns72 += sumaFanInsGrupo72[g72]
+		sumaPasos72 += sumaPasosFanInsGrupo72[g72]
+		partes72 = append(partes72, fmt.Sprintf("%s|ceros=%d|fanInCero=%d|sumaFanIns=%d|sumaPasosFanIn=%d", g72, cerosGrupo72[g72], fanInCero72[g72], sumaFanInsGrupo72[g72], sumaPasosFanInsGrupo72[g72]))
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -4200,5 +4226,7 @@ func main() {
 		strings.Join(partes70, ";"), sumaMult70, sumaFanIns69, sumaMult70 == sumaFanIns69, len(contaminadosLista40), sumaPasosHist70, pasosContaminados40)
 	fmt.Printf("A71_CURVA puntos=[%s] denominador=%d sumaFanInsA69=%d cierre=%v nota=ordenPasosFanInDescDirAscThumbAsc_prefijos_top34CierraEnTotal_conDobleConteoA69\n",
 		strings.Join(partes71, ";"), denominador71, sumaPasosFanIns69, cierre71)
+	fmt.Printf("A72_GRUPO_CEROS grupos=[%s] sumaBloques=%d sumaFanIns=%d sumaPasosFanIns=%d coincideA69=%v nota=agregadoPorGrupoDeFanInsA69DeEstaPasada_conDobleConteoDeclarado\n",
+		strings.Join(partes72, ";"), sumaBloques72, sumaFanIns72, sumaPasos72, sumaBloques72 == len(cerosOrdenados69) && sumaFanIns72 == sumaFanIns69 && sumaPasos72 == sumaPasosFanIns69)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

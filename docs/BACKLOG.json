@@ -3507,7 +3507,7 @@
       "prioridad": 4,
       "dependencias": ["A81-CUATRO-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==5 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [2-10] de A67 presente e idéntico en la misma salida (junto a ==2/==3/==4 ya medidos), y su suma de pasos (5 por bloque) cuadra con el rango; lectura acotada sin viabilidad (D5 fuera) y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A81 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "1ebb5d5",
@@ -3565,6 +3565,19 @@
       "commit_base": "0006ca8",
       "evidencia": "B113 integrada (enabled solo-UIRefreshControl con defecto perezoso por valor cero y guarda solo en beginRefreshing, diff neto de solo sus 4 ficheros, `-run TestRefreshEnabled -v` 3/3 PASS en destino); el refresh deshabilitado no tiene escena web todavía",
       "proxima_accion": "Generar escena con un UIRefreshControl deshabilitado desde la demo y test de beginRefreshing por la vía de carga real"
+    },
+    {
+      "id": "A83-SEIS-PASOS",
+      "objetivo": "Bloques con exactamente 6 pasos propios: lista literal de las claves con pasosPropios==6 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, o ausencia medida declarada sin forzar",
+      "prioridad": 4,
+      "dependencias": ["A82-CINCO-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==6 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [2-10] de A67 presente e idéntico en la misma salida (junto a ==2/==3/==4/==5 ya medidos), y su suma de pasos (6 por bloque) cuadra con el rango; lectura acotada sin viabilidad (D5 fuera) y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A82 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "cfe9686",
+      "evidencia": "A82: ningún bloque con 5 pasos propios en esta traza (ausencia medida con predicado espejo disparable, recomputo externo del crítico: distribución 0×34,1×1,2×1,3×0,4×2,5×0,6×3,7×3,8×1,9×2,10×2,11×1 dentro del rango [2-10] 14/95); los bloques con exactamente 6 pasos nunca se han listado individualmente",
+      "proxima_accion": "Emitir las claves con pasosPropios==6 con grupo literal, alcance-por-cierre y reconciliación con el rango [2-10] de A67"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

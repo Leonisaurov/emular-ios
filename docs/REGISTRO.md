@@ -20420,3 +20420,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestRefreshEnabled -v ./maquina/`; `make build-js`.
 - Salida: cherry-pick limpio; diff neto de 4 ficheros; tests `ok` y 3/3 PASS; build js ok.
 - Estado: HECHO. Siguiente vía: A82-integración/B114 en curso; el frente V queda libre tras V46.
+
+### 2026-12-12 11:50 — A82 integrada (ausencia medida de bloques de 5 pasos); A83 asignada
+- Objetivo: integrar A82 (predicado `pasosPropios==5` sin resultado) tras crítica APROBAR.
+- Hecho: cherry-pick `9ef2b87`..`2ce46b1` → `main` (`e6303f5`..`cfe9686` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico —su primera corrida con la IPA equivocada `demo_dyld.ipa` fue descartada y declarada, y la evidencia sale de su re-corrida sana con `mm3freeipad.ipa` 10M— y recomputo externo suyo en python3 desde sus 103 líneas A59_BLOQUE): el predicado itera el inventario completo con la misma magnitud incrementada por PC de traza y es espejo exacto del de A81 (==4, que sí encontró 2 en la misma corrida), luego no es imposible por construcción; el recomputo externo da ==5 = ∅ con distribución baja coherente (0×34, 1×1, 2×1, 3×0, 4×2, 5×0, 6×3, 7×3, 8×1, 9×2, 10×2, 11×1) — el cero no está fabricado ni ocultado. Reconciliación en la misma corrida: `[2-10]` de A67 = 14/95 presente e idéntico, subconjuntos ==2 (1/2), ==3 (0/0), ==4 (2/8) y ==5 (0/0) dentro de él (3 bloques/10 pasos ≤ rango) sin vender A67 como emisor del subconjunto, suma de los 103 = 1663693 y 34 ceros de A66 idénticos. Lectura acotada a «ausencia medida en esta traza»: sin porqué ni viabilidad (D5 fuera), límite del alcanzador mantenido (sin bloque que lo requiera) y nota menor asentada: la rama BFS de A82 nunca se ejercita (0 hits; corrección solo por isomorfismo con la rama A81 ejercitada, precedente A80). Gate `./recompilador ./cpu` verde en destino. Creada A83 (bloques con exactamente 6 pasos propios) asignada a A.
+- Comando: `git cherry-pick 9ef2b87 08b2a27 2ce46b1`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A83/B114 en curso; el frente V queda libre tras V46.

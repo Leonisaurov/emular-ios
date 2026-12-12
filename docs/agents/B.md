@@ -8628,6 +8628,88 @@
     ok  \tnucleo/loader\t0.005s
     ```
 
+- Entrega B119 (2026-12-11, misma rama, sin push; commits
+  `700e41c` modelo, `d333140` tests —este handoff va en el
+  siguiente). Flag `enabled` de `UIProgressView` (cierre de la
+  serie: última subclase UIControl modelada sin `enabled`)
+  sobre su superficie real B51 (`setProgress:animated:` con
+  float en r2 y clamp [0,1] —NaN⇒0—, getter `progress`; sin
+  target/action ni eventos ya en el comentario B51), en el
+  patrón exacto
+  B89/B91-condición/B93/B95/B97/B99/B101/B103/B105/B107/B109/B111/B113
+  distinguido por clase del receptor en el caso existente, sin
+  camino paralelo: `setEnabled:` (bool r2, ≠0 habilita) e
+  `isEnabled` (bool 0/1 en r0) **solo para UIProgressView** en
+  esta tarea (los ya cubiertos no cambian y su enabled no se
+  afirma).
+  - MECÁNICA EXACTA DEL DEFECTO (contrastada EN ESTA CLASE):
+    flag interno invertido (`ProgresoDeshabilitado`,
+    `frameworks.go:632` junto a `Progreso` de B51, cero =
+    habilitado). La vista NO nace en `alloc` (`dyld.go` caso
+    `alloc`: solo recognizers, botón y stepper crean estado
+    ahí) y `obtenerVista` NO le fija defectos propios al
+    crearla (`Progreso` 0 por valor cero, como ya leía el
+    getter `progress` vía `vistaNumericaControl` sin vista),
+    así que el defecto TRUE vale por valor cero y el getter
+    sin vista devuelve true sin crearla (fijado por test:
+    getter tras alloc a secas ⇒ true y ninguna vista nueva
+    observable; progreso por defecto 0 en ambos asertado).
+    Flag por objeto sin contagio entre progress views,
+    round-trip con basura ≠0 incluido.
+  - SEMÁNTICA (fijada por test sobre la superficie que B51 ya
+    cubre): sin candidato de gestos el tap no la muta en
+    ningún estado (genérica 0x7102/0x7100, valor intacto en
+    ambos —declarado—). El setter es el único camino de
+    mutación modelado: con false NO muta (getter `progress`
+    inalterado tras cada intento —valor normal y 2.0—, leído
+    por dispatch real; guarda `dyld.go:1880` con Diag visible;
+    patrón B111 fijado como hecho de ESTE modelo por test,
+    sin afirmar semántica UIKit general para vistas no
+    interactivas). El clamp sigue aplicando rehabilitado
+    (fijado: setProgress 2.0 ⇒ getter 1.0 exacto; 0.5 ⇒ 0.5
+    exacto, una sola fijación observable por setter).
+    EVENTOS declarados por nombre tras grep: **ninguno hoy**
+    —sin campo delegado en `VistaUI`, sin ramas
+    `setDelegate:`/`addTarget:` para esta clase, sin dispatch
+    en el setter («sin target/action ni eventos», comentario
+    B51)—: delta `EventosBucle` 0 en ambos estados y sin
+    evento abierto, con continuación normal observable.
+    Rehabilitar con `setEnabled:1` restaura el setter con
+    efecto exactamente una vez (getter exacto, clamp incluido).
+    Disable a mitad de gesto (began → `setEnabled:0` → ended +
+    intento de setter) sin mutación ni dispatch, tap posterior
+    tampoco hasta rehabilitar (que restaura una vez, clamp
+    incluido) — el began es genérico porque esta clase no
+    tiene candidato: límite honesto de la lectura «a mitad»,
+    declarado—. Un progress deshabilitado SUPERPUESTO sobre un
+    botón habilitado NO lo bloquea: el botón despacha igual
+    debajo (delta total del tap == 1, solo el botón; fijado
+    por test) y su valor queda intacto. Precedencia intacta
+    (sin candidato propio en la cadena en ningún estado).
+  - PINTADO DECLARADO: sin distinción visual por enabled (el
+    pintor distingue solo pista/relleno por `Progreso` de
+    B51/B52; no lee el flag y no se inventa ningún gris); el
+    getter es la evidencia.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestProgressEnabled' -v ./maquina/
+    === RUN   TestProgressEnabledRoundTripB119
+        progress_enabled_b119_test.go:97: progress-enabled-roundtrip: defecto true perezoso, round-trip con basura y sin contagio
+    --- PASS: TestProgressEnabledRoundTripB119 (0.00s)
+    === RUN   TestProgressEnabledDeshabilitadoB119
+        progress_enabled_b119_test.go:169: progress-enabled-servicio: deshabilitado sin mutacion ni dispatch; rehabilitado con clamp una vez
+    --- PASS: TestProgressEnabledDeshabilitadoB119 (0.00s)
+    === RUN   TestProgressEnabledMitadVecinoB119
+        progress_enabled_b119_test.go:244: progress-enabled-mitad-vecino: mitad sin mutacion ni dispatch y superpuesto no bloquea al boton
+    --- PASS: TestProgressEnabledMitadVecinoB119 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.291s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

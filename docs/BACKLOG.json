@@ -2207,7 +2207,7 @@
       "prioridad": 4,
       "dependencias": ["B65-DEMO-PRESS"],
       "criterios_aceptacion": ["setNumberOfPages:/numberOfPages y setCurrentPage:/currentPage por _objc_msgSend con clamp fijado por tests (fuera de rango, 0 páginas)", "toque-en-mitad despacha valueChanged solo por gesto con cambio (IMP capturado); en los extremos no envuelve ni dispara (declarado)", "pintado: puntos por página con la actual distinguible en píxeles (volcado); sin regresión B1-B65"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/*_test.go"],
       "commit_base": "36ae067",
@@ -2239,6 +2239,19 @@
       "commit_base": "4a33d3a",
       "evidencia": "A50: la cola tras la unión 21 (652 bloques, 152586 pasos) está dominada por pasos por desplazamiento residual (76632 pasos-fila en 22 bloques) y por bloques por blx-reg (483, 50502 pasos); su sensibilidad no está medida",
       "proxima_accion": "Recalcular liberados excluyendo además la familia desplazamiento residual sobre los 652 restantes"
+    },
+    {
+      "id": "B67-DEMO-PAGECONTROL",
+      "objetivo": "Escena web ejecutable con page control (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que crea un UIPageControl con setNumberOfPages:/setCurrentPage: y target/acción en `metodos`, verificado por la vía real de carga enviando began/ended en ambas mitades desde el test Go y aseverando el cambio de página con valueChanged solo por gesto y solo si cambia, más un toque en el extremo sin dispatch como control negativo",
+      "prioridad": 4,
+      "dependencias": ["B66-UIPAGECONTROL"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera ambas mitades con dispatch en callback y el extremo sin dispatch, con volcados literales", "generador determinista sin regresión en escenas 1-18 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B66 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "3112ec9",
+      "evidencia": "B66 integrada (UIPageControl con clamp, guarda X del ended y puntos pintados verificados en destino); el page control no tiene escena web todavía",
+      "proxima_accion": "Generar escena page control con test de mitades por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

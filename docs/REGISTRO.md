@@ -19591,3 +19591,11 @@
 - Comando: `git cherry-pick d6e6645 be40553`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit18-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 77 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A51/B66 en curso; el frente V queda libre tras V23 (las dieciocho demos B34–B65 están registradas y verificadas en destino).
+
+### 2026-12-12 04:25 — B66 integrada (UIPageControl mínimo); B67 asignada
+- Objetivo: integrar B66 (UIPageControl) cumpliendo su condición bloqueante de guarda X.
+- Hecho: cherry-pick `bd81a1b`..`bf84440` → `main` (`31fab53`..`3112ec9` en la línea integrada): despacho real setNumberOfPages:/numberOfPages y setCurrentPage:/currentPage con clamp a [0,páginas−1] al fijar y al reducir páginas (a la última; negativas como 0; 0 páginas devuelve 0 sin despachar), gesto por mitades tracking-gated (derecha +1, izquierda −1, borde exacto a la derecha) sin envolver en los extremos, valueChanged solo por gesto y solo si la página cambia (programático nunca dispara), puntos centrados (paso 16 pt, diámetro 8 pt) con la página actual distinguible y borde inclusivo dx=4 fijado por test. Divergencia real destapada por la crítica y corregida antes de integrar: el ended fuera del rect en X mutaba y despachaba por la ruta directa; guarda X en `aplicarPaginaDesdeXY` (ambos bordes, ambas rutas) con rojo previo registrado en B.md. Gate `./maquina ./loader` verde en destino y WASM reconstruido (`UIPageControl` ×3). Creada B67 (escena demo con page control) asignada a B.
+- Comando: `git cherry-pick bd81a1b fb37e03 fe0229f 116c31b d783c80 bf84440`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A51/B67 en curso; el frente V queda libre tras V23.

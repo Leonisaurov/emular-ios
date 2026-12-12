@@ -2502,3 +2502,46 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.992s` / `ok      nucleo/cpu 0.012s`.
+
+- A59-CENSO-POR-BLOQUE (2026-12-12; commits `d3f2c83` perfil,
+  `1672bd2` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): inventario por bloque
+  de los 103 no-emisibles (PC/clave, grupo de la taxonomía vigente del
+  censo sin renombrar, pasos propios `pasosPorBloque40`), ordenado por
+  pasos propios descendente (desempate Dir ascendente, Thumb false<true).
+  El volcado completo (103 líneas `A59_BLOQUE`) va en la salida del
+  perfil de esta corrida sana; aquí se resume por cabeza y cola.
+  - Tabla literal (idéntica en las dos corridas sanas salvo TIEMPO; solo
+    pares con `eqTraspasoWasm=true` cuentan, verificado en ambas; diff
+    entre las listas de ambas corridas vacío):
+    `A59_CENSO n=103 sumaPasosPropios=1663693
+    pasosNoEmisiblesA39=1663693 sumaCoincide=true
+    conteosPorGrupoCoinciden=true duplicados=0 grupos=[
+    desplazamiento=24; blx-reg=45; extender=15; mla=1; mul=7;
+    tabla(42)=4; tabla(43)=2; registro=5]`
+    (textos literales de grupo en la salida). Cabeza:
+    `thumb:0x627BA:877352 desplazamiento;
+    thumb:0x62792:540290 desplazamiento; thumb:0x60B4C:45930
+    desplazamiento; thumb:0x60B1E:41337 extender;
+    thumb:0x60BB6:36744 extender; thumb:0x5FA94:26088 blx-reg;
+    thumb:0x60B8A:22965 desplazamiento; thumb:0x62884:18030
+    desplazamiento; thumb:0x12FA6:11560 blx-reg;
+    thumb:0x6283E:10899 desplazamiento …`.
+    Cola: **34 bloques con 0 pasos propios** (los últimos 12 en orden:
+    `0x62702 registro, 0x627E8 desplazamiento, 0x62874 desplazamiento,
+    0x688CC/0x688DC/0x6896E/0x68998/0x689AC/0x68F14/0x69EE8 blx-reg,
+    0x6A0B2/0x6A0BA extender`, todos `:0:`).
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58 intactos y snapshots
+    `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad):
+    inventario de medición reconciliado —suma por grupos = total
+    declarado, un grupo por bloque por construcción, duplicados 0— en el
+    que dos bloques de desplazamiento concentran el 85,2 % de los pasos
+    propios y 34 bloques no se ejecutan nunca en esta traza. Nada de
+    viabilidad al «arreglar» bloque alguno (decisión D5, fuera de
+    alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.232s` / `ok      nucleo/cpu 0.012s`.

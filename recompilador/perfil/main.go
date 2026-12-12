@@ -3790,6 +3790,43 @@ func main() {
 	for _, k70 := range ks70 {
 		partes70 = append(partes70, fmt.Sprintf("k=%d|contaminados=%d|pasos=%d", k70, hist70[k70], pasosHist70[k70]))
 	}
+	// Curva de concentración por pasosFanIn (A71): los bloques cero de A69
+	// ordenados por pasosFanIn descendente (desempate Dir ascendente, Thumb
+	// false<true) y cobertura acumulada top-n por prefijos; denominador =
+	// suma de los fan-ins computada en esta pasada (con doble conteo de
+	// A69: no es un subconjunto de pasos contaminados disjuntos).
+	denominador71 := 0
+	orden71 := append([]recompilador.ClaveBloque(nil), cerosOrdenados69...)
+	for _, clave71 := range orden71 {
+		denominador71 += fanIns69[clave71].pasos
+	}
+	sort.Slice(orden71, func(i, j int) bool {
+		if fanIns69[orden71[i]].pasos != fanIns69[orden71[j]].pasos {
+			return fanIns69[orden71[i]].pasos > fanIns69[orden71[j]].pasos
+		}
+		if orden71[i].Dir != orden71[j].Dir {
+			return orden71[i].Dir < orden71[j].Dir
+		}
+		return !orden71[i].Thumb && orden71[j].Thumb
+	})
+	puntos71 := []int{1, 2, 3, 5, 10, 25, 34}
+	partes71 := []string{}
+	{
+		idx71 := 0
+		acum71 := 0
+		for i71, clave71 := range orden71 {
+			acum71 += fanIns69[clave71].pasos
+			if idx71 < len(puntos71) && i71+1 == puntos71[idx71] {
+				pct71 := 0.0
+				if denominador71 > 0 {
+					pct71 = float64(acum71) * 100 / float64(denominador71)
+				}
+				partes71 = append(partes71, fmt.Sprintf("%d:%d/%.2f%%", puntos71[idx71], acum71, pct71))
+				idx71++
+			}
+		}
+	}
+	cierre71 := denominador71 == sumaPasosFanIns69 && len(orden71) == len(cerosOrdenados69)
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -4161,5 +4198,7 @@ func main() {
 		len(cerosOrdenados69), sumaFanIns69, sumaPasosFanIns69)
 	fmt.Printf("A70_HISTOGRAMA cubetas=[%s] sumaMultiplicidades=%d sumaFanInsA69=%d coincideFanIns=%v totalContaminados=%d sumaPasos=%d totalPasosContaminados=%d nota=predicadoPasosPropiosIgualCero_sobreConjuntosAlcanzadosA45\n",
 		strings.Join(partes70, ";"), sumaMult70, sumaFanIns69, sumaMult70 == sumaFanIns69, len(contaminadosLista40), sumaPasosHist70, pasosContaminados40)
+	fmt.Printf("A71_CURVA puntos=[%s] denominador=%d sumaFanInsA69=%d cierre=%v nota=ordenPasosFanInDescDirAscThumbAsc_prefijos_top34CierraEnTotal_conDobleConteoA69\n",
+		strings.Join(partes71, ";"), denominador71, sumaPasosFanIns69, cierre71)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

@@ -1410,3 +1410,26 @@ A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60
 (las 103 líneas A59 y el desglose A60 idénticos en ambas corridas sanas),
 los snapshots de A26/A27 y el predicado quedan intactos en la misma corrida
 sana.
+
+**Concentración intra-grupo (A62, solo instrumento):** por grupo, sobre el
+mismo inventario ordenado de A59 y con el total del grupo computado en esta
+pasada (reconciliado contra el desglose de A60 de la misma corrida): en
+desplazamiento, top-1 `0x627BA` (877352, 56,92 % intra-grupo) y top-2
+acumulado 1417642 (91,97 %; coincide con la cabeza de A59/A61); en extender,
+top-1 `0x60B1E` (41337, 52,23 %) y top-2 78081 (98,65 %); en blx-reg, top-1
+`0x5FA94` (26088, 66,69 %) y top-2 37648 (96,24 %); en tabla(43), top-1
+`0x61062` (1867, 98,94 %) y top-2 1887 (100 % con sus 2 bloques); en mla, el
+único bloque `0x63ECC` es top-1 = top-2 al 100 % (declarado, sin inventar un
+segundo); en mul, top-1 `0x5FA1C` (75, 50,34 %) y top-2 102 (68,46 %); en
+registro fuera del banco, top-1 `0x62142` (28, 50,00 %) y top-2 56 (100 %); en
+tabla(42), top-1 `0x61714` (27, 56,25 %) y top-2 41 (85,42 %). Cita acotada
+como en A59–A61: la reconciliación fuerte es la agregación sobre las líneas
+emitidas del inventario; los flags internos no son guardas independientes.
+Lectura acotada a esta traza/modelo: dentro de cada grupo los pasos propios
+también están muy concentrados (top-2 ≥ 91 % en los tres grupos grandes),
+sin afirmar viabilidad al «arreglar» familia alguna (decisión D5 fuera de
+alcance). La equivalencia de A36, los conteos de
+A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61
+(las 103 líneas A59, el desglose A60 y la curva A61 idénticos en ambas
+corridas sanas), los snapshots de A26/A27 y el predicado quedan intactos en
+la misma corrida sana.

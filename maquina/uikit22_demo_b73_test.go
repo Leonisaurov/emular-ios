@@ -190,3 +190,93 @@ func TestDemoUIKit22B73(t *testing.T) {
 	}
 	t.Logf("uikit22-sinadjuntar: view=0 por getter y ningún gesto lo despacha")
 }
+
+// TestDemoUIKit22MismatchB73 (condición del crítico B73, vía 1
+// preferida): el control negativo de arriba nunca entra en el IMP,
+// así que no falsifica un IMP que marcara siempre. Aquí se invoca
+// la acción alMover: ENTRANDO DE VERDAD en el IMP real por la vía
+// habitual del dispatcher (iniciarEvento4, la misma que usa
+// despacharPanRecog) pasando como sender (r2) un recognizer cuyo
+// view NO coincide con la palabra guardada por la demo:
+//   - el segundo recognizer SIN adjuntar (view=0): el IMP lee
+//     view=0 tras el getter, compara contra la vista guardada
+//     (≠0), el beq no salta y NO deja marca «VISTA»;
+//   - simétrico: un recognizer adjunto a OTRA vista creada por
+//     dispatch desde el test (view=vistaB ≠ guardada): tampoco marca.
+//
+// Si el beq se volviera incondicional, ambos casos dejarían marca
+// y el test caería (la aserción es ausencia de marca tras entrar
+// de verdad en el IMP, con el PC del IMP alcanzado aseverado).
+func TestDemoUIKit22MismatchB73(t *testing.T) {
+	m := cargarUIKit22B73(t)
+	ventana := m.HLE.Ventana
+	_, _, suelto, impPan := estructuraViewB73(t, m)
+	if suelto == 0 {
+		t.Fatal("precondición: no se encontró el segundo recognizer sin adjuntar de la demo")
+	}
+	invocarMismatch := func(sender uint32, viewEsperado uint32, fase string) {
+		t.Helper()
+		if !m.iniciarEvento4(impPan, ventana, m.direccionCadena("alMover:"), sender, 0, false) {
+			t.Fatalf("%s: iniciarEvento4 no despachó el IMP", fase)
+		}
+		if m.Registros.R[15] != impPan {
+			t.Fatalf("%s: PC=0x%X, esperado el IMP alcanzado 0x%X", fase, m.Registros.R[15], impPan)
+		}
+		for i := 0; i < 40 && m.Registros.R[15] != impPan+0x10; i++ {
+			_ = m.Ejecutar(1)
+		}
+		if m.Registros.R[15] != impPan+0x10 {
+			t.Fatalf("%s: el IMP no alcanzó el retorno del getter view (PC=0x%X)", fase, m.Registros.R[15])
+		}
+		if got := m.Registros.R[0]; got != viewEsperado {
+			t.Fatalf("%s: view leído en callback=%#x, esperado %#x", fase, got, viewEsperado)
+		}
+		for i := 0; i < 60 && m.EventoActivo; i++ {
+			_ = m.Ejecutar(1)
+		}
+		if m.EventoActivo {
+			t.Fatalf("%s: el IMP no retornó (evento sigue activo)", fase)
+		}
+		if len(m.Mensajes) != 0 {
+			t.Fatalf("%s: el IMP marcó %q pese a view≠vista guardada (beq incondicional)", fase, m.Mensajes)
+		}
+	}
+
+	// Caso principal: sender = recognizer sin adjuntar (view=0).
+	invocarMismatch(suelto, 0, "mismatch sin adjuntar")
+	t.Logf("uikit22-mismatch: entrando en el IMP con view=0 no hay marca VISTA (beq no salta)")
+
+	// Simétrico: recognizer adjunto a otra vista creada por dispatch
+	// (alloc/initWithFrame:/initWithTarget:/addGestureRecognizer:
+	// reales vía _objc_msgSend, sin montar estado a mano).
+	buscarClase := func(nombre string) uint32 {
+		t.Helper()
+		for addr, cl := range m.HLE.Clases {
+			if cl == nombre {
+				return addr
+			}
+		}
+		t.Fatalf("clase %q no registrada en la demo", nombre)
+		return 0
+	}
+	enviarMensajeHLE(t, m, buscarClase("UIView"), "alloc", 0, 0, 0)
+	vistaB := m.Registros.R[0]
+	const scratch = 0x9100
+	m.Memoria.Escribir32(scratch, 0x42F00000) // 120.0f
+	m.Memoria.Escribir32(scratch+4, 0x42F00000)
+	enviarMensajeHLE(t, m, vistaB, "initWithFrame:", 0x43700000, 0x41A00000, scratch) // (240,20,120,120) en bits
+	m.HLE.Vistas[vistaB].Padre = ventana
+	m.HLE.Vistas[ventana].Subvistas = append(m.HLE.Vistas[ventana].Subvistas, vistaB)
+	enviarMensajeHLE(t, m, buscarClase("UIPanGestureRecognizer"), "alloc", 0, 0, 0)
+	panB := m.Registros.R[0]
+	enviarMensajeHLE(t, m, buscarClase("UIWindow"), "alloc", 0, 0, 0)
+	delegB := m.Registros.R[0]
+	escribirCadenaTapB45(m, 0x9300, "alMover:")
+	enviarMensajeHLE(t, m, panB, "initWithTarget:action:", delegB, 0x9300, 0)
+	enviarMensajeHLE(t, m, vistaB, "addGestureRecognizer:", panB, 0, 0)
+	if got := viewDeB73(t, m, panB); got != vistaB {
+		t.Fatalf("precondición: view del recognizer de la otra vista=%#x, esperado %#x", got, vistaB)
+	}
+	invocarMismatch(panB, vistaB, "mismatch otra vista")
+	t.Logf("uikit22-mismatch: entrando en el IMP con view=otra vista tampoco hay marca VISTA")
+}

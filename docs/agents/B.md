@@ -5754,6 +5754,74 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B80 (2026-12-11, misma rama, sin push; commits
+  `63789c8` escena 25 generador+JSON, `fccea29` corrección
+  SaltoSVC del drenado, `ffe3407` test —este handoff va en el
+  siguiente). Vigesimoquinta escena web ejecutable de la doble
+  entrega `web/demos/uikit25.json` (bundle
+  `demo.nucleo.uikit25`, NO registrada en `web/demos.js`: eso lo
+  hará V con esta evidencia; ruta `demos/uikit25.json`, 1765 B,
+  sha256 nuevo `d88b956e…20f35829`), generada por
+  `cmd/genbin/uikit25.go` reutilizando el mini-ensamblador y los
+  campos `clases`/`metodos` (escenas 1–24 y demás fixtures de
+  genbin byte a byte intactos: mismos sha256 tras regenerar — en
+  la misma corrida, `git status` limpio tras regenerar dos
+  veces). Mapa: el ARM de la demo crea por `_objc_msgSend`
+  (svc #7) la ventana clave visible y una vista PROPIA
+  `VistaDemo` (20,20,280,280) con IMPs ARM reales de
+  `touchesMoved:withEvent:`/`touchesEnded:withEvent:` en
+  `metodos` bajo su clase (marcas «VISTA-MOVED»/«VISTA-ENDED»
+  vía `_NSLog`); crea un `UIPanGestureRecognizer` con
+  `initWithTarget:action:` (target = la ventana; acción
+  `alMover:`, IMP que lee `translationInView:` vía svc #7 en el
+  callback y marca «PAN»), lo adjunta a esa vista y fija
+  `setCancelsTouchesInView:0` desde la propia demo — semántica
+  exacta de B79 (solo pan puro, moved/ended, drenado secuencial
+  a la vista destino). Test por la vía real
+  (`TestDemoUIKit25B80`: loader JSON → `Ejecutar`, sin montar
+  HLE a mano ni fijar `UIActiva` — promoción V5 en el primer
+  toque): (a) began+moved dentro de la vista + ended ⇒ el
+  recognizer despacha began/changed/ended (translation leída
+  dentro de su IMP: (0,0) → (40,20)) y la vista de la demo
+  recibe moved/ended TRAS el IMP del recognizer — secuencia de
+  marcas asertada `[PAN PAN VISTA-MOVED PAN VISTA-ENDED]`;
+  began NO llega a la vista (alcance B79); (b) control en carga
+  fresca con el flag a true por dispatch del test ⇒ la vista no
+  recibe moved/ended y el pan despacha igual (línea base B78).
+  - Corrección de runtime necesaria (declarada): en ejecución
+    real por `Ejecutar`, el avance secuencial del `svc` del stub
+    de retorno pisaba el PC del IMP de la vista fijado por el
+    hook de drenado dentro de `FinalizarEvento` (la doble
+    entrega no llegaba a ejecutar el IMP destino; evidencia:
+    traza PC 0xFFE0↔0xFFE4 sin marca, corregida tras fijar
+    `CPU.SaltoSVC` solo cuando `SvcEventoFin` llega desde el
+    stub en ejecución del intérprete —
+    `maquina/maquina.go:1824`; llamadas directas del arnés sin
+    stub no se tocan). Tras la corrección la traza muestra el
+    salto al IMP destino y la marca en orden.
+  - Nota de entorno: el disco estaba al 100 % (174M libres) y
+    se liberó con `go clean -cache` (295M tras ello) sin borrar
+    temporales ajenos.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit25B80 -v ./maquina/
+    === RUN   TestDemoUIKit25B80
+        uikit25_demo_b80_test.go:141: uikit25-demo: ventana=0x4000 vista=0x4004 pan=0x4008 impPan=0x814C impMov=0x816C impEnd=0x817C cancels=false
+        uikit25_demo_b80_test.go:195: uikit25-doble: PAN began/changed/ended y VISTA-MOVED/ENDED tras cada IMP, en orden
+        uikit25_demo_b80_test.go:230: uikit25-control-true: sin entregas a la vista con flag true, pan intacto
+    --- PASS: TestDemoUIKit25B80 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.003s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\n' http://127.0.0.1:8773/demos/uikit25.json
+    200 1765
+    $ sha256sum web/demos/uikit25.json
+    d88b956edbbe72ab867e18242dcae199d14a179f593c2f0a77a7cc4c20f35829  web/demos/uikit25.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.296s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

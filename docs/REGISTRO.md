@@ -19903,3 +19903,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A64-crítica/B84 en curso; el frente V queda libre tras V31.
+
+### 2026-12-12 06:20 — A64 integrada (desagregado por modo de los 103); A65 asignada
+- Objetivo: integrar A64 (desagregado ARM/Thumb) tras crítica APROBAR.
+- Hecho: cherry-pick `1e093ad`..`4388364` → `main` (`183a08e`..`8580783` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por re-corrida sana del crítico ejecutando el binario ya compilado tras `go clean -cache` —sin ENOSPC en esa corrida— y agregación externa suya sobre las 103 líneas A59_BLOQUE: `thumb 103/1663693`, `arm` ausente): usando el campo bool `Thumb` de la misma ClaveBloque del inventario (dos categorías exhaustivas por construcción, ningún literal 103/1663693 en el bloque añadido), Thumb = 103 bloques/1663693 pasos (100,00 %) y ARM = 0/0, con el cruce modo×grupo en los 8 grupos enteros en Thumb y totales idénticos a A60 en la misma pasada (la asimetría formal del flag interno `coincide` queda sin efecto porque ambas derivaciones nacen de la misma lista59). Dos intentos del autor abortaron por ENOSPC (`write …/imagen.bin`, eqTraspasoWasm=false, no usados como evidencia) y la corrida sana final se obtuvo con el binario ya compilado tras liberar la caché —declarado en su entrega y en esta línea—. La lectura queda acotada a esta traza (ningún no-emisible ARM aquí) sin generalizar a otros binarios. Gate `./recompilador ./cpu` verde en destino pese al disco al ~100 %. Creada A65 (bloques con 0 pasos propios por grupo) asignada a A.
+- Comando: `git cherry-pick 1e093ad ea6f92d 4388364`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A65/B84 en curso; el frente V queda libre tras V31.

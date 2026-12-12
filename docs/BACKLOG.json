@@ -2701,7 +2701,7 @@
       "prioridad": 4,
       "dependencias": ["A63-COLA-GRUPO"],
       "criterios_aceptacion": ["conteos y pasos por modo (ARM/Thumb) recomputados desde el inventario de A59 en la misma corrida sana, deterministas ×2 salvo TIEMPO, con suma global 1663693/103", "lectura acotada a esta traza/modelo sin afirmar viabilidad al «arreglar» modo alguno (D5 fuera de alcance); reconciliación citada como agregación sobre líneas emitidas", "equivalencia A36 y conteos A38-A63 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "8b32a18",
@@ -2746,6 +2746,19 @@
       "commit_base": "4fec6b9",
       "evidencia": "B83 integrada (items laterales de nav bar con zonas de 60 pt, bordes exactos y cruce/scroll fijados por tests en destino); los items de nav bar no tienen escena web todavía",
       "proxima_accion": "Generar escena nav bar con items fijados por la demo y test de zonas por la vía de carga real"
+    },
+    {
+      "id": "A65-CEROS-34",
+      "objetivo": "Bloques con cero pasos propios del inventario de A59: conteo por grupo de los 34 no-emisibles con 0 pasos propios en la traza sana de 10M, con su lista declarada por grupo y la reconciliación contra los 69 con pasos >0",
+      "prioridad": 4,
+      "dependencias": ["A64-MODO-DESAGREGADO"],
+      "criterios_aceptacion": ["conteo por grupo de bloques con 0 pasos propios y de bloques con >0, recomputados desde el inventario de A59 en la misma corrida sana (suma 103), deterministas ×2 salvo TIEMPO", "lectura acotada a esta traza/modelo sin afirmar viabilidad al «arreglar» bloque alguno (D5 fuera de alcance); reconciliación citada como agregación sobre líneas emitidas de A59", "equivalencia A36 y conteos A38-A64 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "8580783",
+      "evidencia": "A64: los 103 no-emisibles son Thumb (0 ARM) en esta traza, con el cruce modo×grupo idéntico a A60; el inventario de A59 ya reveló 34 bloques con 0 pasos propios sin desagregar por grupo",
+      "proxima_accion": "Contar por grupo los bloques con 0 y con >0 pasos propios desde el inventario de A59, reconciliando 34+69=103"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

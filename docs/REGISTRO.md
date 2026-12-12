@@ -20462,3 +20462,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestPullRefresh -v ./maquina/`; `make build-js`.
 - Salida: cherry-pick limpio; diff neto de 5 ficheros; tests `ok` y 3/3 PASS; build js ok.
 - Estado: HECHO. Siguiente vía: A84/B116 en curso; el frente V queda libre tras V47.
+
+### 2026-12-12 13:05 — B116 integrada (test pull ended-only); B117 asignada
+- Objetivo: integrar B116 (test aislado de la vía ended del pull-to-refresh) tras crítica APROBAR.
+- Hecho: cherry-pick `ca26f52`+`06270bf` (tests-only) → `main` (`88cae85`..`25d0aa5` en la línea integrada, sobre la línea real de B115): el test nuevo fija por ejecución la vía ended —gesto began→ended SIN ningún moved intermedio (solo dos llamadas began/ended en el helper; sin moved implícito en la ruta EnviarToque→touchesEnded, trazado por el crítico hasta el selector)— con dy=40 y dy=60 exacto sin inicio (latch limpio, delta `EventosBucle` 0) y dy=100 disparando `isRefreshing` true exactamente una vez por getter tras el ended; la guarda B113 en ended-only también fijada (deshabilitado sin inicio y latch limpio asertado directamente antes de rehabilitar, no por inferencia del regesto; rehabilitar+repetir dispara una vez). Sin cambio de producción: el test no reveló fallo de la vía ended (dispara como predecía la lectura de B115), así que `dyld.go` quedó intacto por el punto 3 del encargo — deuda menor de B115 cerrada con evidencia. Límites asentados en B115 que B116 no toca ni afirma: idle sin test separado, caso 2-adjuntos y pull sobre scroll solo-X. Verificado en destino: diff = solo 2 ficheros (test nuevo + B.md; B115 intacto), gate `./maquina ./loader` verde tras el cherry-pick y `-run TestPullRefresh -v` 4/4 PASS (B115×3 + B116); sin reconstruir WASM (sin producción). Creada B117 (test del pull por la vía idle/cola) asignada a B.
+- Comando: `git cherry-pick ca26f52 06270bf`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestPullRefresh -v ./maquina/`.
+- Salida: cherry-pick limpio; diff de 2 ficheros; tests `ok` y 4/4 PASS.
+- Estado: HECHO. Siguiente vía: A84/B117 en curso; el frente V queda libre tras V47.

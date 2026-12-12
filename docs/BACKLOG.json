@@ -3624,12 +3624,25 @@
       "prioridad": 4,
       "dependencias": ["B115-PULL-REFRESH"],
       "criterios_aceptacion": ["test began→ended dy>60 sin moved ⇒ isRefreshing true exactamente una vez por getter; began→ended dy≤60 ⇒ sin inicio; mismo gesto con refresh deshabilitado ⇒ sin inicio (guarda B113 en ended)", "si el ended-only revela que el disparo NO ocurre por esa vía, se declara con la evidencia y el arreglo mínimo, sin afirmar la que no sea", "sin regresión B1-B115 (suite completa en verde); sin cambios de producción salvo arreglo mínimo justificado por el test"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "fc07f50",
       "evidencia": "B115 integrada (pull-to-refresh con umbral 60 estricto y adjunto por jerarquía, diff neto de solo sus 5 ficheros, `-run TestPullRefresh -v` 3/3 PASS en destino); el crítico confirmó el ended por lectura (touchesEnded llama aplicarPan) pero sin test aislado — recomendado como B116 no bloqueante",
       "proxima_accion": "Test began→ended sin moved intermedio sobre y bajo umbral, con y sin guarda B113"
+    },
+    {
+      "id": "B117-PULL-IDLE-TEST",
+      "objetivo": "Test del disparo pull-to-refresh por la vía idle/cola: un gesto began→ended (con moved, espejo de B115) entregado por la cola de eventos compartida dispara exactamente una vez si supera el umbral, fijando por ejecución el límite que B115/B116 dejaron por lectura",
+      "prioridad": 4,
+      "dependencias": ["B116-PULL-ENDONLY-TEST"],
+      "criterios_aceptacion": ["test por la vía idle/cola existente (tu arnés de cola B80 u otro ya fijado, declarado): gesto sobre umbral ⇒ isRefreshing true una vez por getter; bajo umbral ⇒ sin inicio; deshabilitado (B113) ⇒ sin inicio y rehabilitar restaura", "si la vía idle no es alcanzable con tu arnés actual, se declara con la evidencia exacta (qué eslabón falta) y la siguiente vía, sin afirmar el disparo idle", "sin cambios de producción salvo arreglo mínimo justificado por el test; sin regresión B1-B116 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "25d0aa5",
+      "evidencia": "B116 integrada (test ended-only del pull PASS en destino sin cambio de producción, deuda B115 cerrada por ejecución); el límite restante asentado en B115 es la vía idle sin test separado (comparte aplicarPan solo en ended por lectura)",
+      "proxima_accion": "Test pull-to-refresh por la cola idle con umbral y guarda B113"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -5011,6 +5011,68 @@
     ok  	nucleo/maquina	0.006s
     ```
 
+- Entrega B69 (2026-12-11, misma rama, sin push; commits `20a7dc7`
+  escena 20 generador+JSON, `a61a620` test —este handoff va en el
+  siguiente). Vigésima escena web ejecutable con toolbar
+  `web/demos/uikit20.json` (bundle `demo.nucleo.uikit20`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit20.json`, 2290 B, sha256 nuevo
+  `3fd586cb…a77979c`), generada por `cmd/genbin/uikit20.go`
+  reutilizando el mini-ensamblador y los campos `clases`/`metodos`
+  (escenas 1–19 y demás fixtures de genbin byte a byte intactos:
+  mismos sha256 tras regenerar — en la misma corrida, `git status`
+  limpio tras regenerar dos veces). Mapa: el ARM de la demo crea
+  por `_objc_msgSend` (svc #7) la ventana clave visible y un
+  `UIToolbar` con frame (20,20,290,40); crea CUATRO
+  `UIBarButtonItem` con `initWithTitle:action:` (target = el propio
+  item según la superficie declarada de B68; el cuarto sin acción)
+  con acciones distintas registradas en `metodos` con IMPs ARM
+  reales que leen el getter `title` durante el callback y dejan
+  marcas «UNO»/«DOS»/«TRES» vía `_NSLog`; los reúne en un NSArray
+  creado por la propia demo (`arrayWithObjects:`) y lo fija con
+  `setItems:` — semántica exacta de B68 (reparto entero por
+  segmentos, el último absorbe el resto). Layout de cada IMP
+  (fijo, lo usa el test para leer r0 justo tras el getter): mov
+  r0,r2 (1) + cargarInmediato r1 (2) + svc #7 (1) = el PC tras
+  retornar el getter es IMP+0x10, con r0 = NSString del título —
+  el test avanza instrucción a instrucción hasta ese PC y resuelve
+  el NSString EN ese instante, dentro del IMP (mismo método que
+  B42-condiciones/B44/B48/B59/B61/B63/B65/B67; la constante
+  NSString de la demo se resuelve con el lector del HLE). Test por
+  la vía real (`TestDemoUIKit20B69`: loader JSON → `Ejecutar`, sin
+  montar HLE a mano ni fijar `UIActiva` — la promoción V5 actúa en
+  el primer toque, como en B44/B46/B48): el getter `items`
+  devuelve el mismo array de la demo (identidad) y los títulos por
+  getter; (a) tap en el segmento 0 y en el 2 ⇒ cada IMP despachado
+  con su marca y el título del item leído DENTRO del IMP («Uno»/
+  «Tres»); (b) controles negativos: tap en el segmento 3 sin
+  acción (creado por la demo) ⇒ sin dispatch ni marca nueva, y
+  began fuera del rect del toolbar (dentro de la ventana) ⇒ sin
+  captura ni dispatch. Determinismo: dos regeneraciones seguidas
+  dejan el árbol limpio y el mismo sha256. Servida en el 8773
+  (sigue vivo): `curl …/demos/uikit20.json` → `200 2290`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit20B69 -v ./maquina/
+    === RUN   TestDemoUIKit20B69
+        uikit20_demo_b69_test.go:128: uikit20-vista: clase="UIToolbar" rect=[20 20 290 40] titulos=["Uno" "Dos" "Tres" "Cuatro"]
+        uikit20_demo_b69_test.go:134: uikit20-demo: toolbar 0x4004 con 4 items y array de la demo 0x4018
+        uikit20-toolbar: segmento 0 despacha uno: con título «Uno» leído en callback
+        uikit20-toolbar: segmento 2 despacha tres: con título «Tres» leído en callback
+        uikit20-negativos: segmento sin acción y fuera del rect sin dispatch ni marca nueva
+    --- PASS: TestDemoUIKit20B69 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.002s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit20.json
+    200 2290
+    $ sha256sum web/demos/uikit20.json
+    3fd586cb1dba1efc2eeb0f2d0d0d91a8780c9a654de7b4fb315f5d2c0a77979c  web/demos/uikit20.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.212s
+    ok  	nucleo/loader	0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -1197,3 +1197,22 @@ afirmar que «arreglando X» la ruta acumulativa sea viable (medición
 posterior y decisión D5, fuera de alcance)—. La equivalencia de A36, los
 conteos de A38/A40/A41/A44/A45/A46/A47/A48/A49, los snapshots de A26/A27
 y el predicado quedan intactos en la misma corrida.
+
+**Sensibilidad desplazamiento residual (A51, solo instrumento):** el
+conjunto residual exacto de esa familia tras los 21 son **9** bloques
+no-emisibles (los 24 del censo de A39 menos los 15 ya excluidos en la
+unión 21). Excluyéndolos además (30 en total) y recalculando por
+subconjunto sobre los 652 restantes de A50 —sin restar filas, cada bloque
+cuenta una vez— se liberan **21 bloques con 76482 pasos (50,1 % de los
+152586 de la cola)**; quedan **631 con 76104 pasos**. Solape medido: de
+los 22 restantes que tocan desplazamiento residual (la fila de A50), 21
+se liberan y **1 no** (150 pasos), porque además pisa otra familia
+residual; por eso el recálculo conjunto (76482) difiere de la fila de
+A50 (76632) exactamente en esos 150 pasos. Lectura acotada a esta
+traza/modelo: el desbloqueo medido de esa familia residual es la mitad
+de los pasos de la cola, y su solape con otras familias residuales es
+mínimo en esta traza (1 bloque) — sin afirmar que «arreglando X» la ruta
+acumulativa sea viable (medición posterior y decisión D5, fuera de
+alcance)—. La equivalencia de A36, los conteos de
+A38/A40/A41/A44/A45/A46/A47/A48/A49/A50, los snapshots de A26/A27 y el
+predicado quedan intactos en la misma corrida.

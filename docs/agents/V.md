@@ -1657,3 +1657,58 @@ Verificación V28 (literal): `node --check web/demos.js` y
 clave `"UIKit 23": "uikit23"` y de la opción `value="uikit23"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V29 — Registro de la vigesimocuarta demo UIKit de B77 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B76/B77: date picker, demo uikit24 y tests);
+nada de V1–V28 se perdió al hacer `git reset --hard main` (punta tras
+la integración B77), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V28 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit24"`, nombre visible
+  «UIKit 24», `bundle "demo.nucleo.uikit24"`, `archivo
+  "demos/uikit24.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de calendario sin CSS
+  nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "selector de
+  fecha UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 38`, siguiente al de «UIKit 23»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  primer `UIDatePicker` fijado por la demo a modo 3/duración 3600 y
+  segundo en defectos 0/0 sin ningún setter, leídos por getters, con
+  el clamp −5→0 sin contagio al segundo ni al modo
+  (`TestDemoUIKit24B77`, `docs/agents/B.md:5548-5552`); ruta HTTP 200
+  (1368 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 24": "uikit24"` en `DEMOS_POR_APP`, junto a
+  «UIKit 23» (nunca por bundle).
+- `web/index.html`: `<option value="uikit24">UIKit 24 · selector de
+  fecha</option>` en `#demo-select`, tras la de UIKit 23.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V28): antes grid generado 37
+items (33 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 43; después **grid generado 38 items (34 sin dock + 4
+duplicadas) / dock 4 / lista 44**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v29.mjs`): click en
+`.app[data-app="UIKit 24"]` → Ejecutar (un lote; la demo termina en 98
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit24`, eventos `UIDatePicker alloc` /
+`initWithFrame:` / `setDatePickerMode:` / `setCountDownDuration:`
+reales, `errores=[]`. Captura `~/Develop/.tmp/v29-uikit24.png`: los dos
+date pickers visibles en el teléfono. El gate conjunto en destino
+(8766, `cdp-check` + click «UIKit 24») lo ejecuta el orquestador al
+integrar.
+
+Verificación V29 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit24.json` → `200 1368`;
+`curl …/demos.js` → `200 50183` (8772 de este worktree); grep de la
+clave `"UIKit 24": "uikit24"` y de la opción `value="uikit24"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

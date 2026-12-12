@@ -7315,6 +7315,73 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B100 (2026-12-11, misma rama, sin push; commits
+  `309840a` escena 35 generador+JSON v1, `9cf4022` títulos vía
+  stringWithUTF8String, `eccac41` test —este handoff va en el
+  siguiente). Trigésima quinta escena web ejecutable con
+  segmentado deshabilitado `web/demos/uikit35.json` (bundle
+  `demo.nucleo.uikit35`, NO registrada en `web/demos.js`: eso lo
+  hará V con esta evidencia; ruta `demos/uikit35.json`, 2586 B,
+  sha256 final `28ffd7e9…222e7b65d`), generada por
+  `cmd/genbin/uikit35.go` reutilizando el mini-ensamblador y los
+  campos `clases`/`metodos`, patrón de las escenas
+  habilitado/deshabilitado previas (escenas 1–34 y demás
+  fixtures de genbin byte a byte intactos: mismos sha256 tras
+  regenerar — en la misma corrida, `git status` limpio tras
+  regenerar dos veces). Mapa: el ARM de la demo crea por
+  `_objc_msgSend` (svc #7) la ventana clave visible y DOS
+  `UISegmentedControl` disjuntos (20,20,280,44) y
+  (20,90,280,44), cada uno con dos segmentos titulados vía
+  `setSegmentTitles:` (setter propio declarado de B33, con
+  títulos creados por `[NSString stringWithUTF8String:]` como
+  en B33/B75; `initWithItems:`/`insertSegmentWithTitle:atIndex:`
+  no existen en este modelo), `setSelectedSegmentIndex:0`
+  inicial (programático, sin dispatch) y
+  `addTarget:action:forControlEvents:` (valueChanged = 4096
+  según la superficie B33/B99) apuntando a la ventana con IMPs
+  ARM reales en `metodos` bajo `UIWindow` que marcan
+  «UNO»/«DOS» vía `_NSLog`; DESHABILITA el primero con
+  `setEnabled:0` desde la propia demo — semántica exacta de B99
+  (solo-UISegmentedControl; el otro queda en su defecto true
+  por valor cero). Segmentos de 140 pt desde x=20 (seg0
+  [20,160), seg1 [160,300)). Test por la vía real
+  (`TestDemoUIKit35B100`: loader JSON → `Ejecutar`, sin montar
+  HLE a mano ni fijar `UIActiva` — promoción V5 en el primer
+  toque): `isEnabled`/`selectedSegmentIndex` por getters
+  svc #7 de ambos objetos reales = false/0 y true/0; (a) tap
+  completo en el segmento 1 del deshabilitado (centro 230,42)
+  ⇒ sin captura, sin cambio de índice (getter inalterado), sin
+  marca, con la cadena normal observable
+  (`ToquesEntregados` crece, delta `EventosBucle` 0); (b) tap
+  en el segmento 1 del habilitado (230,112) ⇒ el índice cambia
+  exactamente a 1 por getter y su marca «DOS» exactamente una
+  vez (delta total del tap == 1 asertado). Corrección del
+  generador declarada: con títulos como constantes NSString el
+  test caía antes (títulos vacíos vía `claveDeObjeto`); los
+  títulos viajan ahora como objetos `[NSString
+  stringWithUTF8String:]` (vía B33/B75) y el test pasa después
+  (commit `9cf4022`). Determinismo: dos regeneraciones
+  seguidas dejan el árbol limpio y el mismo sha256. Servida en
+  el 8773 (sigue vivo): `curl …/demos/uikit35.json` → `200 2586`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit35B100 -v ./maquina/
+    === RUN   TestDemoUIKit35B100
+        uikit35_demo_b100_test.go:108: uikit35-demo: ventana=0x4000 uno=0x4004@0x8308 off dos=0x4218@0x8318 on ambos=idx0
+        uikit35_demo_b100_test.go:169: uikit35-taps: deshabilitado sin cambio ni marca; habilitado índice 1 con DOS una vez
+    --- PASS: TestDemoUIKit35B100 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\n' http://127.0.0.1:8773/demos/uikit35.json
+    200 2586
+    $ sha256sum web/demos/uikit35.json
+    28ffd7e945f846495df6c5c3e9bef53b4f3558f772849b41e00d899222e7b65d  web/demos/uikit35.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.344s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

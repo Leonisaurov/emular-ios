@@ -2202,3 +2202,40 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.030s` / `ok      nucleo/cpu 0.014s`.
+
+- A50-RESTOS21 (2026-12-12; commits `77dc733` perfil,
+  `5a65fb7` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): caracterización de los
+  652 restantes tras la unión 21 de A49 por familia residual alcanzada
+  (doble conteo declarado: un restante que pisa dos grupos cuenta en
+  ambas filas, también en pasos; multigrupo residual declarado) y top.
+  - Tabla literal (idéntica en las dos corridas de 10M salvo TIEMPO;
+    grupos abreviados solo en este resumen, la salida trae el texto
+    literal):
+    `A50_GRUPOS_RESTANTES restantes=652 multigrupoResidual=176
+    filas=[desplazamiento|bloques=22|pasos=76632;
+    blx-reg|bloques=483|pasos=50502; tabla(43)|bloques=79|pasos=24224;
+    tabla(42)|bloques=26|pasos=8833; extender|bloques=126|pasos=2918;
+    mul|bloques=99|pasos=1869; registro|bloques=28|pasos=226]`;
+    `A50_TOP_RESTANTES sumaTop10=98018 resto=54568
+    totalPasosRestantes=152586 top=[thumb:0x60A56:36744 desplazamiento;
+    thumb:0x60A74:10344 desplazamiento; thumb:0x60A50:10248
+    desplazamiento; thumb:0x12FBC:9248 blx-reg; thumb:0x61EAA:6824
+    tabla(43); thumb:0x60A2C:6240 desplazamiento; thumb:0x60A70:5124
+    desplazamiento; thumb:0x61E7E:5112 tabla(43); thumb:0x5FAB0:4348
+    blx-reg; thumb:0x61058:3786 tabla(43)]`.
+    En la misma corrida: equivalencia A36 intacta (`identicas=229` con
+    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/A47/
+    A48/A49 intactos y snapshots `pasosPuro=1000000` /
+    `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): tras
+    los 21, la cola queda dominada por pasos por un desplazamiento
+    residual de pocos bloques (fila 76632; top-10 = 64,2 % de los
+    152586, con `0x60A56` = 24,1 %) y por bloques por la cola larga
+    blx-reg (483, 50502); extender se desploma en su fila (335380 en
+    A47 → 2918) al quedar sus culpables calientes entre los 8 excluidos.
+    Nada de que «arreglando X» la ruta acumulativa sea viable (medición
+    posterior y decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.995s` / `ok      nucleo/cpu 0.010s`.

@@ -320,4 +320,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B71: vigesimoprimera escena web (pan deshabilitado) uikit21.json.
+	if err := escribirUIKit21Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

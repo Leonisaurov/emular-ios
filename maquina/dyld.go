@@ -1698,6 +1698,19 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// reubica los huecos: limitación declarada). Reasignar o
 			// pasar nil RETIRA al anterior (fuera de Subvistas y
 			// oculto: ni pinta ni despacha, B19-condiciones defecto 2).
+			if clase == "UINavigationBar" {
+				// B83: sobre la barra, el item es un UIBarButtonItem
+				// (B68) por identidad; 0 desasigna. Distinto del
+				// camino B19 (UIButton sobre el navigationItem).
+				vista := m.HLE.obtenerVista(receptor, clase)
+				if selector == "setLeftBarButtonItem:" {
+					vista.NavBarItemIzq = m.Registros.R[2]
+				} else {
+					vista.NavBarItemDer = m.Registros.R[2]
+				}
+				m.Registros.R[0] = receptor
+				break
+			}
 			item, ok := m.itemNavDeReceptor(receptor, clase)
 			if !ok {
 				m.Registros.R[0] = receptor
@@ -1732,6 +1745,19 @@ func (m *Maquina) Llamar(simbolo string) error {
 			}
 			m.Registros.R[0] = receptor
 		case "leftBarButtonItem", "rightBarButtonItem":
+			if clase == "UINavigationBar" {
+				// B83: getter sobre la barra (0 sin fijar, declarado).
+				if vista, ok := m.HLE.Vistas[receptor]; ok {
+					if selector == "leftBarButtonItem" {
+						m.Registros.R[0] = vista.NavBarItemIzq
+					} else {
+						m.Registros.R[0] = vista.NavBarItemDer
+					}
+				} else {
+					m.Registros.R[0] = 0
+				}
+				break
+			}
 			if item, ok := m.HLE.ItemsNav[receptor]; ok {
 				if selector == "leftBarButtonItem" {
 					m.Registros.R[0] = item.Izquierda
@@ -4904,6 +4930,37 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		m.ToquesUIKit = true
 		return nil
 	}
+	// Nav bar items (B83): began en zona lateral de una
+	// UINavigationBar con item fijado lo captura tras la toolbar
+	// y antes que el pan de scroll (los items heredan el slot de
+	// la barra en el orden existente; el centro/título no
+	// captura). El ended en la misma zona despacha (B68).
+	if selector == "touchesBegan:withEvent:" && !m.sliderActivo && !m.stepperActivo && !m.segmentadoActivo && !m.pickerActivo && !m.paginaActivo && !m.toolbarActivo {
+		if barObj, itemObj, esIzq := m.navItemCandidato(x, y); barObj != 0 {
+			m.navItemActivo, m.navItemBar, m.navItemObj, m.navItemEsIzq = true, barObj, itemObj, esIzq
+			m.TocX, m.TocY = x, y
+			m.ToquesUIKit = true
+			lado := "derecho"
+			if esIzq {
+				lado = "izquierdo"
+			}
+			m.Diag.Evento("hle", fmt.Sprintf("UINavigationBar 0x%X item %s 0x%X gesto iniciado en %.0f,%.0f", barObj, lado, itemObj, x, y))
+			return nil
+		}
+	}
+	if selector == "touchesMoved:withEvent:" && m.navItemActivo {
+		m.TocX, m.TocY = x, y
+		m.ToquesUIKit = true
+		return nil
+	}
+	if selector == "touchesEnded:withEvent:" && m.navItemActivo {
+		m.aplicarNavItemDesdeXY(m.navItemBar, m.navItemObj, m.navItemEsIzq, x, y)
+		m.navItemActivo = false
+		m.navItemBar = 0
+		m.navItemObj = 0
+		m.ToquesUIKit = true
+		return nil
+	}
 	// Pan de scroll (B27): began sobre un scroll desplazable lo captura
 	// (las fases moved/ended con desplazamiento las consume el gesto:
 	// no llegan ni a la vista ni a los despachadores de tap). Un ended
@@ -6154,6 +6211,111 @@ func (m *Maquina) despacharPaginaUIKit(x, y float32, desde string) bool {
 	return true
 }
 
+// navItemCandidato (B83): item lateral de una UINavigationBar
+// alcanzable con el punto en su zona. Zonas DECLARADAS por slot
+// fijo anchoSlotNav (60, el de B19) desde cada borde del rect
+// efectivo: izquierda rel < anchoSlotNav, derecha
+// rel >= anchoRect-anchoSlotNav; el centro (título) no es
+// candidato y sin item en la zona tampoco. Primero por objeto
+// descendente, como los demás candidatos.
+func (m *Maquina) navItemCandidato(x, y float32) (uint32, uint32, bool) {
+	if !m.HLE.UIActiva {
+		return 0, 0, false
+	}
+	objetos := make([]uint32, 0)
+	for obj, v := range m.HLE.Vistas {
+		if v.Clase == "UINavigationBar" {
+			objetos = append(objetos, obj)
+		}
+	}
+	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
+	for _, objeto := range objetos {
+		vista := m.HLE.Vistas[objeto]
+		dx, dy, _ := m.transformadaScrollHit(objeto)
+		effX, effY := vista.Rect[0]+dx, vista.Rect[1]+dy
+		if x < effX || x > effX+vista.Rect[2] || y < effY || y > effY+vista.Rect[3] {
+			continue
+		}
+		if !m.botonAlcanzable(objeto, x, y) {
+			continue
+		}
+		rel := x - effX
+		if rel < anchoSlotNav {
+			if vista.NavBarItemIzq != 0 {
+				return objeto, vista.NavBarItemIzq, true
+			}
+			continue
+		}
+		if rel >= vista.Rect[2]-anchoSlotNav {
+			if vista.NavBarItemDer != 0 {
+				return objeto, vista.NavBarItemDer, false
+			}
+		}
+	}
+	return 0, 0, false
+}
+
+// aplicarNavItemDesdeXY (B83): el ended despacha la acción del
+// item solo si cae en la MISMA zona capturada en began
+// (tracking-gated estricto, declarado). Item sin acción o sin
+// IMP: nada despacha (declarado). El target es el propio item
+// (superficie B68), espejo de aplicarToolbarDesdeXY.
+func (m *Maquina) aplicarNavItemDesdeXY(barObj, itemObj uint32, esIzq bool, x, y float32) {
+	vista, ok := m.HLE.Vistas[barObj]
+	if !ok {
+		return
+	}
+	dx, dy, viewports := m.transformadaScrollHit(barObj)
+	effY := vista.Rect[1] + dy
+	if y < effY || y > effY+vista.Rect[3] {
+		return
+	}
+	for _, vp := range viewports {
+		if y < vp[1] || y > vp[1]+vp[3] {
+			return
+		}
+	}
+	rel := x - (vista.Rect[0] + dx)
+	if rel < 0 || rel > vista.Rect[2] {
+		return
+	}
+	if esIzq && rel >= anchoSlotNav {
+		return // ended fuera de la zona izquierda capturada
+	}
+	if !esIzq && rel < vista.Rect[2]-anchoSlotNav {
+		return // ended fuera de la zona derecha capturada
+	}
+	item := m.HLE.ItemsBarra[itemObj]
+	if item == nil || item.Accion == "" {
+		return // item sin acción declarada: la zona no despacha nada
+	}
+	clase := m.HLE.Instancias[itemObj]
+	if imp := m.HLE.Metodos[clase][item.Accion]; imp != 0 {
+		if m.iniciarEvento(imp, itemObj, m.direccionCadena(item.Accion), itemObj, false) {
+			m.HLE.EventosBucle++
+			lado := "derecho"
+			if esIzq {
+				lado = "izquierdo"
+			}
+			m.Diag.Evento("hle", fmt.Sprintf("UINavigationBar 0x%X item %s 0x%X (%q) acción -> IMP 0x%X", barObj, lado, itemObj, item.Accion, imp))
+		}
+	}
+}
+
+// despacharNavItemUIKit (B83): camino idle espejo de la toolbar:
+// solo aplica con la captura de began viva (tracking-gated).
+func (m *Maquina) despacharNavItemUIKit(x, y float32, desde string) bool {
+	if !m.HLE.UIActiva || !m.navItemActivo {
+		return false
+	}
+	barObj, itemObj, esIzq := m.navItemBar, m.navItemObj, m.navItemEsIzq
+	m.navItemActivo = false
+	m.navItemBar = 0
+	m.navItemObj = 0
+	m.aplicarNavItemDesdeXY(barObj, itemObj, esIzq, x, y)
+	return true
+}
+
 // toolbarCandidato (B68): UIToolbar alcanzable con el punto en su
 // rect efectivo. Primero en orden descendente.
 func (m *Maquina) toolbarCandidato(x, y float32) uint32 {
@@ -6832,6 +6994,9 @@ func (m *Maquina) despacharToquesUIKit() bool {
 		return true
 	}
 	if m.despacharToolbarUIKit(x, y, "idle") {
+		return true
+	}
+	if m.despacharNavItemUIKit(x, y, "idle") {
 		return true
 	}
 	if m.despacharAlertaUIKit(x, y, "idle") {

@@ -496,6 +496,11 @@ type VistaUI struct {
 	// UINavigationBar (B19): objeto UINavigationItem asociado (0 = aún
 	// no creado; se crea perezoso en el getter navigationItem).
 	NavItemObj uint32 `json:"-"`
+	// Items laterales de la barra (B83): UIBarButtonItem (B68) fijados
+	// con setLeft/RightBarButtonItem: SOBRE la barra (distinto de los
+	// UIButton laterales B19 del navigationItem). 0 = sin fijar.
+	NavBarItemIzq uint32 `json:"-"`
+	NavBarItemDer uint32 `json:"-"`
 	// UITableView (B21): filas por setRowTitles: (simplificación
 	// declarada, sin dataSource), selección (-1 = ninguna) y delegate.
 	TablaFilas    []string `json:"tabla_filas,omitempty"`

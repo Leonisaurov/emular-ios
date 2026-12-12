@@ -359,6 +359,12 @@ type Maquina struct {
 	// y antes que el pan; el ended despacha por segmento.
 	toolbarActivo bool
 	toolbarObj    uint32
+	// Items laterales de nav bar (B83): began capturado tras la
+	// toolbar y antes que el pan; el ended en la misma zona despacha.
+	navItemActivo bool
+	navItemBar    uint32
+	navItemObj    uint32
+	navItemEsIzq  bool
 	// Gesto de alerta (B36): began capturado sobre un botón de la
 	// alerta presentada (antes que el resto de controles y que el pan).
 	alertaActivo bool

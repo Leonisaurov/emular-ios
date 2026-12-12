@@ -6317,11 +6317,13 @@
     agota los ~65M libres en la caché de build/vet («No space
     left on device» al escribir la salida). Con `-vet=off` la
     suite completa sí corre: únicos fallos, dos tests de
-    sandbox que escriben respaldos hasta agotar disco
+    sandbox que ocupan 100 huecos de respaldo con 7 B cada uno
     (`TestSandboxRespaldoAgotadoNoSobrescribe` y
-    `TestSandboxReintentaRespaldoAlLiberarHueco`, ENOSPC en su
-    propio setup «ocupar respaldo», reproducidos en cada
-    intento y ajenos a B86, que no toca sandbox); saltándolos,
+    `TestSandboxReintentaRespaldoAlLiberarHueco`,
+    `sandbox_b3_test.go:117-125` y `:189-197`) y solo fallan —
+    en el `WriteFile` de su setup «ocupar respaldo»— si el disco
+    YA está al 100 %, reproducidos en cada intento y ajenos a
+    B86, que no toca sandbox; saltándolos,
     ambos paquetes en verde. El gate exacto en destino lo
     ejecuta el orquestador.
   - Volcado literal:

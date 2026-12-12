@@ -1943,7 +1943,13 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// UIActivityIndicatorView (B53): sin frame la vista nace
 			// con rect a cero vía obtenerVista (declarado B28/B31).
 			vista := m.HLE.obtenerVista(receptor, clase)
-			vista.Animando = true
+			if vista.IndicadorDeshabilitado {
+				// B120: deshabilitado no inicia (único inicio
+				// modelado junto a setAnimating:1; sin gestos).
+				m.Diag.Evento("hle", fmt.Sprintf("UIActivityIndicatorView 0x%X startAnimating ignorado (deshabilitado)", receptor))
+			} else {
+				vista.Animando = true
+			}
 			m.Registros.R[0] = receptor
 		case "stopAnimating":
 			vista := m.HLE.obtenerVista(receptor, clase)
@@ -1952,7 +1958,13 @@ func (m *Maquina) Llamar(simbolo string) error {
 		case "setAnimating:":
 			// Equivalente declarado: bool en r2 (0/1 como isAnimating).
 			vista := m.HLE.obtenerVista(receptor, clase)
-			vista.Animando = m.Registros.R[2] != 0
+			if vista.IndicadorDeshabilitado && m.Registros.R[2] != 0 {
+				// B120: iniciar deshabilitado no anima;
+				// parar (r2==0) sí sigue (como stopAnimating).
+				m.Diag.Evento("hle", fmt.Sprintf("UIActivityIndicatorView 0x%X setAnimating:1 ignorado (deshabilitado)", receptor))
+			} else {
+				vista.Animando = m.Registros.R[2] != 0
+			}
 			m.Registros.R[0] = receptor
 		case "isAnimating":
 			if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Animando {
@@ -2456,6 +2468,18 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = receptor
 				break
 			}
+			if clase == "UIActivityIndicatorView" {
+				// B120: solo UIActivityIndicatorView en esta
+				// tarea (fuera el resto de UIControl,
+				// declarado). Invertido por dentro
+				// (cero=habilitado); vista perezosa vía
+				// obtenerVista (alloc no la crea; con defecto
+				// propio OcultaAlParar=true al crearla).
+				vista := m.HLE.obtenerVista(receptor, clase)
+				vista.IndicadorDeshabilitado = m.Registros.R[2] == 0
+				m.Registros.R[0] = receptor
+				break
+			}
 			recog := m.panRecogDe(receptor)
 			recog.Habilitado = m.Registros.R[2] != 0
 			if !recog.Habilitado && m.panRecogActivo && m.panRecogObj == receptor {
@@ -2612,6 +2636,17 @@ func (m *Maquina) Llamar(simbolo string) error {
 				// (cero=habilitado; sin vista también true,
 				// sin crear la vista).
 				if vista, ok := m.HLE.Vistas[receptor]; ok && vista.ProgresoDeshabilitado {
+					m.Registros.R[0] = 0
+				} else {
+					m.Registros.R[0] = 1
+				}
+				break
+			}
+			if clase == "UIActivityIndicatorView" {
+				// B120: getter del indicador
+				// (cero=habilitado; sin vista también true,
+				// sin crear la vista).
+				if vista, ok := m.HLE.Vistas[receptor]; ok && vista.IndicadorDeshabilitado {
 					m.Registros.R[0] = 0
 				} else {
 					m.Registros.R[0] = 1

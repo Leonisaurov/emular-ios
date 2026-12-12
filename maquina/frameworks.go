@@ -641,6 +641,19 @@ type VistaUI struct {
 	// deriva de Pasos en el contrato (ver faseIndicador).
 	Animando       bool `json:"animando,omitempty"`
 	OcultaAlParar  bool `json:"oculta_al_parar"`
+	// Enabled de UIActivityIndicatorView (B120, solo-indicator
+	// declarado): invertido por dentro —cero (defecto) =
+	// habilitado en todo sitio de creación; la vista NO nace
+	// en alloc (ese caso solo crea estado para
+	// recognizers/botón/stepper) y es perezosa vía
+	// obtenerVista —que SÍ le fija defecto propio al crearla:
+	// OcultaAlParar=true (hidesWhenStopped, B53)—, así que el
+	// defecto TRUE de enabled vale por valor cero y el getter
+	// sin vista devuelve true sin crearla. Deshabilitado:
+	// startAnimating/setAnimating:1 no inician (únicos inicios
+	// modelados; sin gestos ni eventos); stopAnimating,
+	// setAnimating:0 y la configuración siguen (declarado).
+	IndicadorDeshabilitado bool `json:"-"`
 	// UIStepper (B32): comparte el rango/valor/target de arriba con
 	// UISlider (mismos helpers de clamp y de disparo); añade paso
 	// (defecto UIKit 1) y wraps (defecto false: en los extremos el

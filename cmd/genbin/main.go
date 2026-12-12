@@ -416,4 +416,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B104: trigésima séptima escena web (search bar deshabilitada) uikit37.json.
+	if err := escribirUIKit37Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

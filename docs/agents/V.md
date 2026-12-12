@@ -2709,3 +2709,57 @@ Verificación V47 (literal): `node --check web/demos.js` y
 clave `"UIKit 42": "uikit42"` y de la opción `value="uikit42"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V48 — Registro de la cuadragesimotercera demo UIKit de B121 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B115–B121: indicador deshabilitado, demo
+uikit43 y sonda); nada de V1–V47 se perdió al hacer
+`git reset --hard main` (punta tras la integración B121), y el árbol
+quedó limpio incluido `docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V47 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit43"`, nombre visible
+  «UIKit 43», `bundle "demo.nucleo.uikit43"`, `archivo
+  "demos/uikit43.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de spinner sin CSS
+  nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "indicador
+  deshabilitado UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 57`, siguiente al de «UIKit 42»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  primer indicador deshabilitado por la demo con `setEnabled:0` sin
+  animación tras tap/inicios (`isAnimating` inalterado por getter tras
+  cada intento); habilitado anima exactamente true una vez
+  (`TestDemoUIKit43B121`, `docs/agents/B.md:8869-8873`); ruta HTTP 200
+  (1387 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 43": "uikit43"` en `DEMOS_POR_APP`, junto a
+  «UIKit 42» (nunca por bundle).
+- `web/index.html`: `<option value="uikit43">UIKit 43 · indicador
+  deshabilitado</option>` en `#demo-select`, tras la de UIKit 42.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V47): antes grid generado 56
+items (52 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 62; después **grid generado 57 items (53 sin dock + 4
+duplicadas) / dock 4 / lista 63**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v48.mjs`): click en
+`.app[data-app="UIKit 43"]` → Ejecutar (un lote; la demo termina en 101
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit43`, eventos `UIActivityIndicatorView alloc` /
+`initWithFrame:` / `setHidesWhenStopped:` ×2 / `setEnabled:` reales,
+`errores=[]`. Captura `~/Develop/.tmp/v48-uikit43.png`: los dos
+indicadores visibles en el teléfono. El gate conjunto en destino (8766,
+`cdp-check` + click «UIKit 43») lo ejecuta el orquestador al integrar.
+
+Verificación V48 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit43.json` → `200 1387`;
+`curl …/demos.js` → `200 76737` (8772 de este worktree); grep de la
+clave `"UIKit 43": "uikit43"` y de la opción `value="uikit43"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

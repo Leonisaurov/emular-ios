@@ -3819,7 +3819,7 @@
       "prioridad": 4,
       "dependencias": ["B124-PULL-CIERRES-MENORES"],
       "criterios_aceptacion": ["test con destino envenenado (valor centinela distinto de 0 en ambas celdas) antes de la llamada sret: tras la llamada, X/Y leídos son los reales del scroll (0/0 en el fixture solo-X) y ninguna celda conserva el centinela", "si el arnés no puede envenenar el destino sin tocar producción, se declara con la evidencia exacta y la siguiente vía, sin afirmar el endurecimiento", "tests-only sin producción; sin regresión B1-B124 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "85c0c49",
@@ -3838,6 +3838,19 @@
       "commit_base": "6bc8f1b",
       "evidencia": "A88: exactamente 1 bloque con 11 pasos propios (thumb:0x60654 alcance 15/170 blx-reg literal completo, patrón {} k=0) dentro del rango [11-100] de A67 (23/818, recomputo externo del crítico en su corrida sana); los bloques con exactamente 12 pasos nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==12 con grupo literal, alcance-por-cierre y reconciliación con el rango [11-100] de A67"
+    },
+    {
+      "id": "B126-PULL-IDLE-TERMINADA-TEST",
+      "objetivo": "Test del bloque idle de despacharToquesUIKit (ended por tocoPendiente consumido en idle): fijar por ejecución si un pull entregado por esa vía dispara el refresh una vez sobre umbral, o declarar con evidencia exacta por qué esa rama no es alcanzable con el arnés actual",
+      "prioridad": 4,
+      "dependencias": ["B125-PULL-SENTINEL-TEST"],
+      "criterios_aceptacion": ["test que ejercite el bloque idle de despacharToquesUIKit (ended drenado en idle con tocoPendiente) con dy>60 ⇒ isRefreshing true una vez por getter y dy≤60 ⇒ sin inicio, con la vía trazada por el helper (qué camino exacto se ejercita, declarado con líneas)", "si la rama terminada/idle no es alcanzable sin tocar producción, se declara con la evidencia exacta (qué eslabón falta) y la siguiente vía, sin afirmar el disparo por esa rama", "tests-only salvo arreglo mínimo justificado por el test; sin regresión B1-B125 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "3f63d28",
+      "evidencia": "B125 integrada (centinela sret del test solo-X PASS en destino 10/10 focal); último límite asentado del pull: el bloque idle de despacharToquesUIKit (ended por tocoPendiente, único caller la rama terminada) comparte aplicarPan solo por lectura, sin test separado (B117)",
+      "proxima_accion": "Test del pull por el bloque idle de despacharToquesUIKit o declaración de inalcanzabilidad con evidencia"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

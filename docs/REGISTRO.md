@@ -20605,3 +20605,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A89/B125-integración en curso; el frente V queda libre tras V49.
+
+### 2026-12-12 17:05 — B125 integrada (centinela sret en test solo-X); B126 asignada
+- Objetivo: integrar B125 (endurecimiento con centinela del test solo-X) tras crítica APROBAR.
+- Hecho: cherry-pick `c1055ab`+`9640f30` (tests-only) → `main` (`7fe260a`..`3f63d28` en la línea integrada): el helper `offsetPorGetterB124` envenena AMBAS celdas destino (0xDEADBEEF en X, 0xCAFEBABE en Y, destino 0x9500) por escritura directa en la memoria de la máquina (`Escribir32`) ANTES de llamar al getter `contentOffset` vía sret (r0=destino, r1=scroll, r2=_cmd), y exige tras la llamada que ninguna celda conserve su centinela (relectura cruda `Leer32`) y que X/Y sean los reales del escenario (0/0 en solo-X). Falsación del crítico superada con traza completa: veneno anterior a la llamada y sobre la misma dirección que el sret escribe; si el case `contentOffset` desapareciera, el `default` solo pone `R[0]=receptor` y devuelve nil sin tocar la memoria destino, luego el test fallaría por centinela conservado en vez de leer ceros en silencio (y si la resolución misma abortara, fallaría antes en rojo igualmente); sin colisión en esta máquina (scratch del attach en 0x9100, strings en 0xFFC0, ids de objeto por debajo de 0x9500 en el fixture). El resto de aserciones de B124 queda intacto (el diff sobre el fichero de B124 es solo constantes+veneno+relectura en el helper). Sin cambios de producción. Verificado en destino: diff = solo 2 ficheros (test endurecido + B.md), gate `./maquina ./loader` verde tras el cherry-pick y focal `-run TestPull -v` 10/10 PASS; sin reconstruir WASM (sin producción). Creada B126 (test del bloque idle de despacharToquesUIKit) asignada a B.
+- Comando: `git cherry-pick c1055ab 9640f30`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestPull -v ./maquina/`.
+- Salida: cherry-pick limpio; diff de 2 ficheros; tests `ok` y 10/10 PASS.
+- Estado: HECHO. Siguiente vía: A89/B126 en curso; el frente V queda libre tras V49.

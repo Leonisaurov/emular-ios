@@ -3728,7 +3728,7 @@
       "prioridad": 4,
       "dependencias": ["A86-NUEVE-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==10 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: con ==10 la partición ==2..==10 debe cerrar el rango [2-10] de A67 (14/95) si todos los subconjuntos están presentes en la misma salida, con expresiones en orden ascendente; lectura acotada sin viabilidad (D5 fuera) y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A86 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "ac27bfb",
@@ -3786,6 +3786,19 @@
       "commit_base": "2e5dd10",
       "evidencia": "B122 integrada en main (demo uikit44 verificada por loader+Ejecutar, sha256 completo 6f0dc406a5f4a86539a1305559ab58ee997ac5e00d995ac86c18160d073f0168 reverificado en destino con regeneración limpia, ruta 200 1412 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V48 probado cuarenta y tres veces",
       "proxima_accion": "Entrada UIKit 44 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "A88-ONCE-PASOS",
+      "objetivo": "Bloques con exactamente 11 pasos propios: lista literal de las claves con pasosPropios==11 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, abriendo el rango [11-100] de A67, o ausencia medida declarada sin forzar",
+      "prioridad": 4,
+      "dependencias": ["A87-DIEZ-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==11 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [11-100] de A67 presente e idéntico en la misma salida (23 bloques/818 pasos), con expresiones en orden ascendente; lectura acotada sin viabilidad (D5 fuera) y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A87 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "273392e",
+      "evidencia": "A87: exactamente 2 bloques con 10 pasos propios (thumb:0x605FA alcance 11/50 y thumb:0x60674 alcance 1/2, ambos blx-reg literal completo, patrón {} k=0) y la partición ==2..==10 cierra EXACTA el rango [2-10] de A67 (14/95, recomputo externo del crítico); el siguiente rango de A67 es [11-100] con 23 bloques/818 pasos sin particionar",
+      "proxima_accion": "Emitir las claves con pasosPropios==11 con grupo literal, alcance-por-cierre y reconciliación con el rango [11-100] de A67"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

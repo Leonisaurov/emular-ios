@@ -20562,3 +20562,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok` y PASS; regeneración sin cambios; `200 1412`.
 - Estado: HECHO (B122). Siguiente vía: A87-crítica/B123/V49 en curso.
+
+### 2026-12-12 15:50 — A87 integrada (bloques de 10 pasos y cierre [2-10]); A88 asignada
+- Objetivo: integrar A87 (lista de bloques con 10 pasos propios y cierre de la partición) tras crítica APROBAR.
+- Hecho: cherry-pick `76efdd9`..`e4302e2` → `main` (`ca9aff6`..`273392e` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico ejecutando un binario compilado por él y retirado con `rm -f` puntual, sobre la IPA de referencia del repo principal a 10M, y recomputo externo suyo en python3 desde sus líneas A59_BLOQUE): selección por el predicado exacto `pasosPorBloque40==10` sobre el mismo inventario (sin claves ni conteo literales; el `775` es solo comentario), con exactamente 2 bloques: `thumb:0x605FA` (grupo literal completo `emisor: operación blx-reg (OpCPU 46) fuera del subconjunto en BLOQUE`, alcance-por-cierre 11 contaminados/50 pasos) y `thumb:0x60674` (mismo grupo, alcance 1/2), ambos patrón×k propios {} k=0 (identidad de contaminadores no recomputable desde líneas A45 no emitidas; límite declarado en DISENO/handoff). Cierre de la partición en la misma corrida: ==2..==10 en orden ascendente suma conteos 1+0+2+0+3+3+1+2+2=14 y pasos 2+0+8+0+18+21+8+18+20=95 — exactamente el rango [2-10] de A67 presente en la misma salida, sin presentarlo como si A67 ya emitiera los subconjuntos; suma de los 103 = 1663693 y 34 ceros de A66 idénticos. Lectura acotada sin «por qué» ni viabilidad (D5 fuera), con el cierre descrito como aritmética de medición. Gate `./recompilador ./cpu` verde en destino. Creada A88 (bloques con exactamente 11 pasos, apertura del rango [11-100]) asignada a A.
+- Comando: `git cherry-pick 76efdd9 ef7c94b e4302e2`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A88/B123-crítica/V49-crítica en curso.

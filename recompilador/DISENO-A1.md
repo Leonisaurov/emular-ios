@@ -1273,3 +1273,21 @@ los pasos de la cola tras los 75, con solape en 43 bloques de poco paso
 A36, los conteos de
 A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53, los snapshots de
 A26/A27 y el predicado quedan intactos en la misma corrida sana.
+
+**Cola tras los 81 (A55, solo instrumento):** los 218 restantes de A54
+(3516 pasos) por familia residual alcanzada fuera de los 81 excluidos —con
+doble conteo declarado como en A47/A50/A53: un restante que pisa dos grupos
+cuenta en ambas filas, también en pasos; multigrupo residual **35**, luego
+la suma de filas no es 218 ni 3516; cada restante clasificado por todos los
+grupos que pisa, sin casos especiales—: quedan solo tres filas, **extender
+(126 bloques, 2918 pasos de fila), mul (99, 1869) y registro fuera del banco
+(28, 226)**. El top-10 restante por pasos suma **1542 de 3516 (43,9 %)** y lo
+encabeza `thumb:0x60406` (375 pasos, extender+mul; seis de los diez pisan
+ambas familias); el resto son 208 bloques con 1974 pasos. Lectura acotada a
+esta traza/modelo: tras los 81 la cola es pequeña y dispersa —ningún bloque
+domina (el mayor es el 10,7 % de sus pasos) y el solapamiento residual es el
+binomio extender+mul en el top— sin afirmar que «arreglando X» la ruta
+acumulativa sea viable (medición posterior y decisión D5, fuera de
+alcance)—. La equivalencia de A36, los conteos de
+A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54, los snapshots de
+A26/A27 y el predicado quedan intactos en la misma corrida sana.

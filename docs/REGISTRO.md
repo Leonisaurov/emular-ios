@@ -20067,3 +20067,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A71/B93/V36-crítica en curso.
+
+### 2026-12-12 07:11 — B93 integrada (enabled de UISwitch); B94 asignada
+- Objetivo: integrar B93 (`enabled` solo-UISwitch) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `1e17f56`..`de3513e` → `main` (`2893821`..`55b1d2b` en la línea integrada, con B91/B92 ya presentes en destino —nunca merge de la rama divergente—): `setEnabled:`/`isEnabled` para UISwitch distinguidos por clase del receptor tras bar-item y botón en el caso existente (recognizers B70 intactos), con la mecánica exacta del defecto verificada por el crítico (flag invertido `SwitchDeshabilitado` a cero; la vista del switch NO nace en alloc —solo stepper/botón/recognizers crean estado ahí— sino perezosa vía obtenerVista en init/setOn:, así que el defecto TRUE vale por valor cero en todo sitio de creación y el getter sin vista devuelve true sin crearla, fijado por test). Semántica solo-UISwitch fijada por tests ejecutados: deshabilitado sin toggle de `on` (getter inalterado, no solo ausencia de marca) ni dispatch (ΔEventosBucle 0, cadena normal 0x7100 observable), rehabilitado con toggle+dispatch exactamente una vez (Δ==1), disable a mitad sin toggle, superpuesto deshabilitado que no bloquea al habilitado debajo (bucle descendente lo salta), precedencia del switch intacta (último en el tail) y sin distinción visual por enabled (el pintor solo distingue on/off por el thumb; sin gris inventado). Resto de UIControl fuera de alcance sin afirmar. Nota menor asentada: sin pin dedicado para toggle con switch inicialmente ON deshabilitado (mitigado por la guarda previa al toggle en código). Gate `./maquina ./loader` verde en destino tras el cherry-pick y WASM reconstruido. Creada B94 (escena demo con switch deshabilitado) asignada a B.
+- Comando: `git cherry-pick 1e17f56 c7cf60e de3513e`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A71-crítica/B94/V36-crítica en curso.

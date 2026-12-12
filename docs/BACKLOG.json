@@ -2987,7 +2987,7 @@
       "prioridad": 4,
       "dependencias": ["B92-DEMO-BUTTON-ENABLED"],
       "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos switches (defecto true; mecánica del defecto declarada exacta como en B91-condición)", "con false el tap no togglea on ni despacha (cadena normal observable); rehabilitar restaura toggle+dispatch exactamente una vez por tap (delta asertado)", "sin regresión B1-B92 (suite completa en verde, incl. switches habilitados); resto de UIControl fuera de alcance declarado sin afirmar"],
-      "estado": "EN_CURRO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "89d3867",
@@ -3019,6 +3019,19 @@
       "commit_base": "5ce975d",
       "evidencia": "A70: el histograma por multiplicidad reconcilia Σk·n(k)=716 con los fan-ins de A69 (suma de pasos por fan-in 705814, con dos bloques a 332462 pasos cada uno); la curva top-n por pasosFanIn no está emitida",
       "proxima_accion": "Emitir la cobertura acumulada top-n por pasosFanIn de los 34 ceros reconciliando con 705814"
+    },
+    {
+      "id": "B94-DEMO-SWITCH-ENABLED",
+      "objetivo": "Escena web ejecutable con switch deshabilitado (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): la demo crea DOS UISwitch, deshabilita uno con setEnabled:0 desde la propia demo (el otro queda habilitado por defecto), verificado por la vía real de carga enviando taps y leyendo on/isEnabled por getters",
+      "prioridad": 4,
+      "dependencias": ["B93-SWITCH-ENABLED"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-toggle del deshabilitado (isOn inalterado) y toggle+dispatch exactamente una vez del habilitado, con volcados literales", "generador determinista sin regresión en escenas 1-31 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B93 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "55b1d2b",
+      "evidencia": "B93 integrada (enabled solo-UISwitch con defecto perezoso por valor cero y sin-toggle fijado por getter en destino); el switch deshabilitado no tiene escena web todavía",
+      "proxima_accion": "Generar escena con un switch deshabilitado desde la demo y test de taps por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -3576,6 +3576,34 @@ func main() {
 			cruceCoincide64 = false
 		}
 	}
+	// Conteo cero/>0 por grupo (A65): predicado exacto pasosPropios==0 sobre
+	// el mismo inventario de A59; partición exhaustiva por bloque (cada
+	// bloque es cero o positivo). Los pasos de los positivos por grupo suman
+	// el total del grupo de A60 (los ceros aportan 0 por construcción).
+	ceros65 := map[string]int{}
+	positivos65 := map[string]int{}
+	pasosPositivos65 := map[string]int{}
+	for _, clave65 := range lista59 {
+		g65 := grupoPorBloque38[clave65]
+		if pasosPorBloque40[clave65] == 0 {
+			ceros65[g65]++
+		} else {
+			positivos65[g65]++
+			pasosPositivos65[g65] += pasosPorBloque40[clave65]
+		}
+	}
+	totalCeros65, totalPositivos65, sumaPasosPositivos65 := 0, 0, 0
+	partes65 := []string{}
+	coincide65 := true
+	for _, g65 := range grupos60 {
+		totalCeros65 += ceros65[g65]
+		totalPositivos65 += positivos65[g65]
+		sumaPasosPositivos65 += pasosPositivos65[g65]
+		if ceros65[g65]+positivos65[g65] != conteoGrupos59[g65] || pasosPositivos65[g65] != pasosPorGrupo60[g65] {
+			coincide65 = false
+		}
+		partes65 = append(partes65, fmt.Sprintf("%s|ceros=%d|positivos=%d|pasosPositivos=%d", g65, ceros65[g65], positivos65[g65], pasosPositivos65[g65]))
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -3921,5 +3949,7 @@ func main() {
 		strings.Join(partesModos64, ";"), sumaModosBloques64, sumaModosPasos64, len(lista59), suma59, sumaModosBloques64 == len(lista59) && sumaModosPasos64 == suma59)
 	fmt.Printf("A64_CRUCE cruce=[%s] coincideA60=%v nota=modoArmAntesThumb_gruposPorPasosDesc\n",
 		strings.Join(partesCruce64, ";"), cruceCoincide64)
+	fmt.Printf("A65_CEROS grupos=[%s] cerosTotal=%d positivosTotal=%d sumaPasosPositivos=%d coincide=%v nota=predicadoPasosPropiosIgualCero_particionExhaustivaPorBloque_ordenGruposA60\n",
+		strings.Join(partes65, ";"), totalCeros65, totalPositivos65, sumaPasosPositivos65, coincide65)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

@@ -2857,7 +2857,7 @@
       "prioridad": 4,
       "dependencias": ["B87-CANCELSTOUCHES-TAP"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera tap recognized + vista recibe moved/ended tras el IMP solo con false, con el control true sin entregas, con volcados literales", "generador determinista sin regresión en escenas 1-28 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B87 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "479843a",
@@ -2876,6 +2876,32 @@
       "commit_base": "4a5794a",
       "evidencia": "A67: los 69 positivos se reparten 1/14/23/13/18 por rangos (suma 1663693) con hueco menor en bordes 100/101/1000/1001 sin bloque en esta traza; el cruce con grupo (A60) no está emitido",
       "proxima_accion": "Emitir la matriz rango×grupo de conteos desde el inventario de A59, reconciliando márgenes con A67 y A60"
+    },
+    {
+      "id": "B89-BARITEM-ENABLED",
+      "objetivo": "Flag `enabled` de UIBarButtonItem: setEnabled:/isEnabled por despacho (defecto true) sobre la superficie B68, con semántica fijada en ambas superficies que despachan items (UIToolbar B68 y nav bar B83): un item deshabilitado no captura ni despacha su acción en su zona/segmento, y el toque sigue su camino normal",
+      "prioridad": 4,
+      "dependencias": ["B88-DEMO-TAP-CANCELS"],
+      "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos objetos (defecto true; basura ≠0 habilita como en B70 si aplica)", "con el item deshabilitado, el tap en su segmento/zona no despacha su acción en toolbar ni en nav bar (fijado en ambas), y rehabilitar restaura el dispatch", "sin regresión B1-B88 (suite completa en verde, incl. B68/B83 con items habilitados)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "7866eb0",
+      "evidencia": "B88 integrada (escena de doble entrega del tap verificada en destino, con el rojo literal sin corrección pegado en B.md); UIBarButtonItem no modela `enabled` (su superficie B68 es initWithTitle:action: + title, sin flag de habilitación)",
+      "proxima_accion": "enabled de UIBarButtonItem: defecto true y sin dispatch en toolbar/nav bar cuando está deshabilitado"
+    },
+    {
+      "id": "V34-REGISTRO-UIKIT29",
+      "objetivo": "Registrar en el manifiesto la vigesimonovena demo UIKit de B88 (web/demos/uikit29.json, bundle demo.nucleo.uikit29, tap cancels=false) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B88-DEMO-TAP-CANCELS", "V33-REGISTRO-UIKIT28"],
+      "criterios_aceptacion": ["entrada uikit29 («UIKit 29») con estado verificada solo a la evidencia Go (tap con setCancelsTouchesInView:0 desde la demo despacha recognized una vez y la vista propia recibe moved/ended tras el IMP en secuencia asertada, con el control true solo «TAP», de TestDemoUIKit29B88) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V33 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "9f73fa2",
+      "evidencia": "B88 integrada en main (demo uikit29 verificada por loader+Ejecutar, sha 2c9cbfb6…d58b76 reverificado en destino con regeneración limpia, ruta 200 1695 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V33 probado veintiocho veces",
+      "proxima_accion": "Entrada UIKit 29 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

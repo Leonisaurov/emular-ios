@@ -19985,3 +19985,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A68/B88 en curso; el frente V queda libre tras V33.
+
+### 2026-12-12 06:50 — B88 integrada (escena de doble entrega del tap); B89 y V34 asignadas
+- Objetivo: integrar B88 (vigesimonovena escena UIKit) cumpliendo su condición documental.
+- Hecho: cherry-pick `4caed74`..`8ddec02` → `main` (`1cf95b3`..`7866eb0` en la línea integrada, sobre la línea real de B87 —nunca merge—): la demo crea su VistaDemo con touchesMoved/Ended propios y un tap con `setCancelsTouchesInView:0` desde su ARM, y el test por la vía real asevera la secuencia [VISTA-MOVED TAP VISTA-ENDED] con aserciones intermedias (began no entrega; control true solo «TAP»). La corrección de runtime incluida (`AtenderFlujoEventos` drena también un bypass pendiente sin evento activo) quedó escrutada por el crítico (alcance acotado a cabeza bypass, sin legado ni segundo evento concurrente) y su necesidad quedó evidenciada con el rojo literal pegado en B.md (FAIL «tras moved: PC=0x8148, esperado el IMP touchesMoved de la vista 0x815C» desactivando temporalmente solo la guarda y restaurándola; verificado por grep propio en destino y con `git diff` de maquina.go vacío entre la rama corregida y el commit documental). Verificado en destino: diff = los 6 ficheros declarados (incl. maquina.go), gate `./maquina ./loader` verde tras el cherry-pick, sha256 `2c9cbfb6…d58b76` reverificado, regeneración completa de genbin sin cambios (árbol limpio, 29 escenas) y WASM reconstruido por el cambio en maquina.go; el 8766 sirve la ruta (`200 1695`), aún sin entrada en el manifiesto. Creadas B89 (`enabled` de UIBarButtonItem en toolbar/nav bar) y V34 (registrar uikit29) asignadas a B y V.
+- Comando: `git cherry-pick 4caed74 968e30a 5f0c15f 4f9633c 8ddec02`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin`; `make build-js`.
+- Salida: cherry-pick limpio; diff de 6 ficheros; tests `ok`; regeneración sin cambios; `200 1695`.
+- Estado: HECHO. Siguiente vía: A68-crítica/B89/V34 en curso.

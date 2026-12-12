@@ -2408,3 +2408,33 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.917s` / `ok      nucleo/cpu 0.009s`.
+
+- A56-SENSIBILIDAD-EXTMUL (2026-12-12; commits `3376a41` perfil,
+  `53f7ac2` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): sensibilidad conjunta
+  del conjunto residual exacto extender+mul tras los 81 (18 bloques del
+  censo menos los ya excluidos entre los 81; derivado sin hardcode),
+  recalculada por subconjunto sobre los 218 restantes de A55 (excluidos
+  totales 99; sin restar filas).
+  - Tabla literal (idéntica en las dos corridas sanas de 10M salvo
+    TIEMPO; solo pares con `eqTraspasoWasm=true` cuentan, verificado en
+    ambas):
+    `A56_SENSIBILIDAD excluyeTotal=99 extMulResidual=18
+    liberadosEntreRestantes=190 pasosLiberados=3290 restantes=28
+    pasosRestantes=226 tocanExtMulResidual=190
+    liberadosDeLosQueTocan=190
+    noLiberadosQueTocanYPisanOtraFamilia=0 pasosNoLiberadosQueTocan=0`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    A47/A48/A49/A50/A51/A52/A53/A54/A55 intactos y snapshots
+    `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): el
+    desbloqueo medido de extender+mul residuales es 3290 pasos (93,6 %
+    de la cola de 3516) en 190 bloques, con solape cero con la tercera
+    familia (ningún bloque que toca extender/mul pisa además registro en
+    esta cola); quedan 28 bloques con 226 pasos, exactamente los de la
+    fila registro de A55. Nada de que «arreglando X» la ruta acumulativa
+    sea viable (medición posterior y decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.986s` / `ok      nucleo/cpu 0.012s`.

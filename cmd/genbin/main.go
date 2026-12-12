@@ -386,4 +386,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B94: trigésima segunda escena web (switch deshabilitado) uikit32.json.
+	if err := escribirUIKit32Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

@@ -3715,7 +3715,7 @@
       "prioridad": 4,
       "dependencias": ["B120-INDICATOR-ENABLED"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-inicio del deshabilitado (isAnimating por getter intacto tras startAnimating/setAnimating:1) y animando=true del habilitado una vez, con volcados literales", "generador determinista sin regresión en escenas 1-42 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B120 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "3f2a499",
@@ -3734,6 +3734,32 @@
       "commit_base": "ac27bfb",
       "evidencia": "A86: exactamente 2 bloques con 9 pasos propios (thumb:0x62864 alcance 41/1796219 desplazamiento literal, patrón {} k=0; thumb:0x6889C alcance 13/40 extender, patrón {blx-reg} k=5 —primero no vacío de la serie—) dentro del rango [2-10] 14/95 con 12/75 ya particionados (recomputo externo del crítico: también 10×2); cerrar ==10 completa la partición del rango",
       "proxima_accion": "Emitir las claves con pasosPropios==10 y verificar el cierre exacto de la partición [2-10] de A67"
+    },
+    {
+      "id": "B122-DEMO-PROGRESS-ENABLED",
+      "objetivo": "Escena web ejecutable con progress deshabilitado (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): la demo crea DOS UIProgressView, deshabilita uno con setEnabled:0 desde la propia demo (el otro queda habilitado por defecto); el test por la vía real asevera sin-mutación del deshabilitado y mutación del habilitado exactamente una vez por setter",
+      "prioridad": 4,
+      "dependencias": ["B119-PROGRESS-ENABLED"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-cambio de progreso del deshabilitado (getter inalterado tras setProgress:animated:) y cambio exacto del habilitado una vez por setter, con volcados literales", "generador determinista sin regresión en escenas 1-43 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B121 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "4f2cb2e",
+      "evidencia": "B121 integrada (escena uikit43 con indicador deshabilitado verificada en destino con sha completo, `-run TestDemoUIKit43B121 -v` PASS y regeneración limpia); UIProgressView deshabilitado (B119) no tiene escena web todavía (la escena 11/B52 es con progress habilitado)",
+      "proxima_accion": "Generar escena con un UIProgressView deshabilitado desde la demo y test de setters por la vía de carga real"
+    },
+    {
+      "id": "V48-REGISTRO-UIKIT43",
+      "objetivo": "Registrar en el manifiesto la cuadragésima tercera demo UIKit de B121 (web/demos/uikit43.json, bundle demo.nucleo.uikit43, indicador deshabilitado) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B121-DEMO-INDICATOR-ENABLED", "V47-REGISTRO-UIKIT42"],
+      "criterios_aceptacion": ["entrada uikit43 («UIKit 43») con estado verificada solo a la evidencia Go (primer indicador deshabilitado por la demo con setEnabled:0 sin animación tras tap/inicios, con isAnimating inalterado por getter tras cada intento; habilitado anima exactamente true una vez, de TestDemoUIKit43B121) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V47 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "4f2cb2e",
+      "evidencia": "B121 integrada en main (demo uikit43 verificada por loader+Ejecutar, sha256 completo 5628d7fe94c1672440338564d12e0d740da1b51e6fed42a0f12d841e2e863396 reverificado en destino con regeneración limpia, ruta 200 1387 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V47 probado cuarenta y dos veces",
+      "proxima_accion": "Entrada UIKit 43 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

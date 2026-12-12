@@ -3286,7 +3286,7 @@
       "prioridad": 4,
       "dependencias": ["B102-DEMO-PAGECONTROL-ENABLED", "V40-REGISTRO-UIKIT35"],
       "criterios_aceptacion": ["entrada uikit36 («UIKit 36») con estado verificada solo a la evidencia Go (primer page control deshabilitado por la demo con setEnabled:0 sin captura ni cambio en ninguna mitad; habilitado incrementa exactamente a 3 con «DOS» una vez y delta asertado, de TestDemoUIKit36B102) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V40 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "9f73fa2",

@@ -20235,3 +20235,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1968`.
 - Estado: HECHO. Siguiente vía: A77-crítica/B103/V41 en curso.
+
+### 2026-12-12 07:47 — V41 integrada (registro de uikit36); gate con click «UIKit 36» en destino
+- Objetivo: integrar V41 (trigésima sexta demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `b9f20b4`+`737259f` → `main` (`863b96c`..`08aac20`): entrada «UIKit 36» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B102 (primer page control deshabilitado por la demo con setEnabled:0 sin captura ni cambio en ninguna mitad, con getter de página inalterado antes/después y también intermedio; habilitado incrementa exactamente a 3 con «DOS» exactamente una vez y delta asertado) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 56, grid 50 = 46 sin dock + 4 duplicadas del dock, dock 4; el conteo ingenuo de enLauncher da 48 y no es el grid). El crítico dejó la lista de eventos de la sonda como `incierto` (no re-sondó por presupuesto), así que el gate conjunto en destino lo cierra el orquestador aquí con números propios: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda con espera al motor listo: click `.app[data-app="UIKit 36"]` → `sel="UIKit 36"`, `bundle=demo.nucleo.uikit36`, `pasos=139`, `pixeles=153600`, eventos reales `setCurrentPage:`/`setEnabled:` sobre los page controls.
+- Comando: `git cherry-pick b9f20b4 737259f`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit36-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 139 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A77/B104 en curso (B103 en integración); el frente V queda libre tras V41 (las treinta y seis demos B34–B102 están registradas y verificadas en destino).

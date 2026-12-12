@@ -4100,6 +4100,102 @@ func main() {
 			coincide76 = false
 		}
 	}
+	// Contaminados con cero pasos propios (A77): partición de los 775 por
+	// pasosPropios==0 vs >0, desagregada por patrón×k de esta misma pasada
+	// (patrón vacío k=0 incluido). La evidencia es el conteo por celda; la
+	// suma de pasos de los >0 va como magnitud separada, sin mezclar.
+	type clave77 struct {
+		patron string
+		k      int
+	}
+	type celda77 struct {
+		ceros     int
+		positivos int
+		pasosPos  int
+	}
+	celdas77 := map[clave77]*celda77{}
+	orden77 := []clave77{}
+	for _, clave77v := range contaminadosLista40 {
+		set77 := map[string]bool{}
+		k77 := 0
+		for _, alc77 := range conjuntosAlcanzados45[clave77v] {
+			if pasosPorBloque40[alc77] == 0 {
+				k77++
+				set77[grupoPorBloque38[alc77]] = true
+			}
+		}
+		gruposPatron77 := []string{}
+		for _, g77 := range grupos60 {
+			if set77[g77] {
+				gruposPatron77 = append(gruposPatron77, g77)
+			}
+		}
+		clavePatron77 := "{" + strings.Join(gruposPatron77, ",") + "}"
+		ck77 := clave77{patron: clavePatron77, k: k77}
+		celda77v, ok77 := celdas77[ck77]
+		if !ok77 {
+			celda77v = &celda77{}
+			celdas77[ck77] = celda77v
+			orden77 = append(orden77, ck77)
+		}
+		if pasosPorBloque40[clave77v] == 0 {
+			celda77v.ceros++
+		} else {
+			celda77v.positivos++
+			celda77v.pasosPos += pasosPorBloque40[clave77v]
+		}
+	}
+	// Orden de emisión: vacío primero, luego patrones75 en su orden, k asc.
+	ordenFinal77 := []clave77{}
+	for _, ck77 := range orden77 {
+		if ck77.patron == "{}" {
+			ordenFinal77 = append(ordenFinal77, ck77)
+		}
+	}
+	for _, patron77 := range patrones75 {
+		for k77 := 0; k77 <= 5; k77++ {
+			if _, ok77 := celdas77[clave77{patron: patron77.clave, k: k77}]; ok77 {
+				ordenFinal77 = append(ordenFinal77, clave77{patron: patron77.clave, k: k77})
+			}
+		}
+	}
+	totalCeros77, totalPositivos77, sumaPasosPos77 := 0, 0, 0
+	partes77 := []string{}
+	for _, ck77 := range ordenFinal77 {
+		c77 := celdas77[ck77]
+		totalCeros77 += c77.ceros
+		totalPositivos77 += c77.positivos
+		sumaPasosPos77 += c77.pasosPos
+		partes77 = append(partes77, fmt.Sprintf("%s|k=%d|ceros=%d|positivos=%d|pasosPositivos=%d", ck77.patron, ck77.k, c77.ceros, c77.positivos, c77.pasosPos))
+	}
+	coincide77 := totalCeros77+totalPositivos77 == len(contaminadosLista40) && sumaPasosPos77 == pasosContaminados40
+	{
+		// Márgenes por patrón (conteo y pasos) y por k (conteo y pasos),
+		// contra A75/A70 de esta misma pasada.
+		porPatronN77 := map[string]int{}
+		porPatronP77 := map[string]int{}
+		porKn77 := map[int]int{}
+		porKp77 := map[int]int{}
+		for ck77, c77 := range celdas77 {
+			porPatronN77[ck77.patron] += c77.ceros + c77.positivos
+			porPatronP77[ck77.patron] += c77.pasosPos
+			porKn77[ck77.k] += c77.ceros + c77.positivos
+			porKp77[ck77.k] += c77.pasosPos
+		}
+		if porPatronN77["{}"] != k0Count75 || porPatronP77["{}"] != k0Pasos75 {
+			coincide77 = false
+		}
+		for _, patron77 := range patrones75 {
+			if porPatronN77[patron77.clave] != patron77.n || porPatronP77[patron77.clave] != patron77.pasos {
+				coincide77 = false
+			}
+		}
+		for k77, n77 := range hist70 {
+			if porKn77[k77] != n77 || porKp77[k77] != pasosHist70[k77] {
+				coincide77 = false
+			}
+		}
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -4487,5 +4583,7 @@ func main() {
 		strings.Join(partes75, ";"), sumaPatrones75, sumaPasosPatrones75, k0Count75, k0Pasos75, sumaPatrones75 == len(contaminadosLista40)-k0Count75 && sumaPasosPatrones75 == pasosContaminados40-k0Pasos75)
 	fmt.Printf("A76_MATRIZ filas=[%s] sumaContaminados=%d sumaPasos=%d coincide=%v nota=celdasConPresenciaEnEstaTraza_sinCubetasVaciasInventadas_margenesContraA75YA70DeEstaPasada\n",
 		strings.Join(partes76, ";"), sumaCeldas76, sumaPasosCeldas76, coincide76)
+	fmt.Printf("A77_TABLA celdas=[%s] cerosTotal=%d positivosTotal=%d sumaPasosPositivos=%d coincide=%v nota=conteoCerosPorCeldaEvidencia_sumaPasosPositivosSeparada_predicadoPasosPropiosIgualCero\n",
+		strings.Join(partes77, ";"), totalCeros77, totalPositivos77, sumaPasosPos77, coincide77)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

@@ -722,6 +722,11 @@ type PanRecogUI struct {
 	// (a diferencia de tap B45 y long-press B47); toleranciaPressPuntos
 	// euclídea desde el began.
 	EsPress bool
+	// Enabled común (B70): true por defecto al nacer en panRecogDe
+	// (todos los tipos); deshabilitado no captura began (el
+	// candidato lo salta sin bloquear a otros) y deshabilitar a
+	// mitad de gesto cancela el tracking en silencio (declarado).
+	Habilitado bool
 	Estado    int
 	OrigenX     float32
 	OrigenY     float32

@@ -2112,6 +2112,31 @@ func (m *Maquina) Llamar(simbolo string) error {
 		case "state":
 			recog := m.panRecogDe(receptor)
 			m.Registros.R[0] = uint32(recog.Estado)
+		case "setEnabled:":
+			// API común de recognizer (B70): bool en r2 (≠0 habilita).
+			// Defecto true al nacer (panRecogDe). Deshabilitar A MITAD
+			// de un gesto capturado cancela el tracking EN SILENCIO:
+			// estado a possible, dedos liberados y sin dispatch
+			// posterior (declarado y fijado por test).
+			recog := m.panRecogDe(receptor)
+			recog.Habilitado = m.Registros.R[2] != 0
+			if !recog.Habilitado && m.panRecogActivo && m.panRecogObj == receptor {
+				recog.Estado = gestoPosible
+				recog.Reconocido = false
+				recog.Escala = 1
+				recog.Rotacion = 0
+				m.panRecogActivo = false
+				m.panRecogObj = 0
+				m.reiniciarPinch()
+				m.Diag.Evento("hle", fmt.Sprintf("recognizer 0x%X deshabilitado a mitad de gesto: tracking cancelado sin dispatch posterior", receptor))
+			}
+			m.Registros.R[0] = receptor
+		case "isEnabled":
+			if m.panRecogDe(receptor).Habilitado {
+				m.Registros.R[0] = 1
+			} else {
+				m.Registros.R[0] = 0
+			}
 		case "setDirection:":
 			// UISwipeGestureRecognizer (B49): máscara en r2
 			// (Right=1, Left=2, Up=4, Down=8); sin configurar queda
@@ -6252,7 +6277,8 @@ func (m *Maquina) despacharAlertaUIKit(x, y float32, desde string) bool {
 	return true
 }
 
-// panRecogDe (B42) devuelve (creándolo si falta) el recognizer de un objeto.
+// panRecogDe (B42; B70: nace Habilitado=true para todos los tipos)
+// devuelve (creándolo si falta) el recognizer de un objeto.
 func (m *Maquina) panRecogDe(objeto uint32) *PanRecogUI {
 	if m.HLE.PanRecogs == nil {
 		m.HLE.PanRecogs = make(map[uint32]*PanRecogUI)
@@ -6260,7 +6286,7 @@ func (m *Maquina) panRecogDe(objeto uint32) *PanRecogUI {
 	if recog, ok := m.HLE.PanRecogs[objeto]; ok {
 		return recog
 	}
-	recog := &PanRecogUI{Objeto: objeto, Estado: gestoPosible}
+	recog := &PanRecogUI{Objeto: objeto, Estado: gestoPosible, Habilitado: true}
 	m.HLE.PanRecogs[objeto] = recog
 	return recog
 }
@@ -6313,6 +6339,9 @@ func (m *Maquina) panRecogCandidato(x, y float32) uint32 {
 		if recog := m.HLE.PanRecogs[objeto]; recog.EsEdgePan &&
 			!puntoEnBandaEdge(recog, effX, effY, vista.Rect[2], vista.Rect[3], x, y) {
 			continue // B62: fuera de su banda configurada no es candidato (sigue otro o el camino normal)
+		}
+		if !m.HLE.PanRecogs[objeto].Habilitado {
+			continue // B70: deshabilitado no captura ni bloquea a otro habilitado menor
 		}
 		if !m.botonAlcanzable(vistaObj, x, y) {
 			continue

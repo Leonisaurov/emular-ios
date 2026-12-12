@@ -2713,6 +2713,50 @@ func main() {
 			partesCulpables48 = append(partesCulpables48, fmt.Sprintf("%s:%d:%s", c48.String(), pasosPorBloque40[c48], grupoPorBloque38[c48]))
 		}
 	}
+	// Unión 13+8 (A49): se excluye la unión de los 13 de A46 y los
+	// culpables residuales de A48 (21 en total en la traza de 10M) y se
+	// recalcula por subconjunto sobre los mismos conjuntos alcanzados.
+	// Incremental = liberados entre los restantes de A46 (no liberados
+	// por los 13 solos); solape = liberados por los 13 solos que también
+	// quedan liberados al añadir los 8 (por monotonía del subconjunto).
+	union2149 := map[recompilador.ClaveBloque]bool{}
+	for c49 := range union46 {
+		union2149[c49] = true
+	}
+	for _, c49 := range culpablesResiduales48 {
+		union2149[c49] = true
+	}
+	liberados21_49, pasos21_49 := 0, 0
+	incremental49, pasosIncremental49 := 0, 0
+	solape49, pasosSolape49 := 0, 0
+	for _, clave49 := range contaminadosLista40 {
+		alcanzados49 := conjuntosAlcanzados45[clave49]
+		if len(alcanzados49) == 0 {
+			continue
+		}
+		libre1349, libre2149 := true, true
+		for _, c49 := range alcanzados49 {
+			if !union46[c49] {
+				libre1349 = false
+			}
+			if !union2149[c49] {
+				libre2149 = false
+			}
+		}
+		p49 := pasosPorBloque40[clave49]
+		if libre2149 {
+			liberados21_49++
+			pasos21_49 += p49
+		}
+		if libre2149 && !libre1349 {
+			incremental49++
+			pasosIncremental49 += p49
+		}
+		if libre2149 && libre1349 {
+			solape49++
+			pasosSolape49 += p49
+		}
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -3010,5 +3054,7 @@ func main() {
 		sumaTopRestantes47, (pasosContaminados40-pasosLiberadosUnion46)-sumaTopRestantes47, pasosContaminados40-pasosLiberadosUnion46, strings.Join(partesTopRestantes47, ";"))
 	fmt.Printf("A48_CULPABLES_RESTANTE bloque=%s pasosBloque=%d nAlcanzados=%d alcanzadosEnUnionExcluida=%d nResidues=%d sumaPasosResidues=%d culpables=[%s] nota=conjuntoResiduoAlcanzadoPorBFSdesdeEseBloque_sinCadenaDeSucesoresInferida\n",
 		bloque48.String(), pasosPorBloque40[bloque48], nAlcanzados48, nEnUnion48, len(culpablesResiduales48), sumaPasosResiduales48, strings.Join(partesCulpables48, ";"))
+	fmt.Printf("A49_UNION21 excluye=%d liberadosEntreRestantes=%d pasosLiberadosEntreRestantes=%d restantesTras21=%d pasosRestantesTras21=%d liberadosTotales=%d pasosTotales=%d solapeCon13=%d pasosSolape=%d nota=incrementalSobreRestantesDeA46_recalculoPorSubconjunto_noRestaDeFilas\n",
+		len(union2149), incremental49, pasosIncremental49, len(restantes47)-incremental49, (pasosContaminados40-pasosLiberadosUnion46)-pasosIncremental49, liberados21_49, pasos21_49, solape49, pasosSolape49)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

@@ -913,6 +913,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 			vista := m.HLE.obtenerVista(receptor, clase)
 			if vista.Clase != "UITextView" && vista.Clase != "UITextField" && vista.Clase != "UISearchBar" {
 				m.Diag.Evento("hle", fmt.Sprintf("insertText: sobre %s 0x%X ignorado (sólo UITextView/UITextField/UISearchBar en este modelo)", vista.Clase, receptor))
+			} else if vista.Clase == "UISearchBar" && vista.BuscadorDeshabilitado {
+				// B103: deshabilitada no edita ni dispara el delegate.
+				m.Diag.Evento("hle", fmt.Sprintf("UISearchBar 0x%X insertText: ignorado (deshabilitada)", receptor))
 			} else if inserto := m.textoDeArgHLE(m.Registros.R[2]); inserto != "" {
 				vista.Texto += inserto
 				vista.TextoPtr = m.sintetizarNSString(vista.Texto)
@@ -928,6 +931,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 			vista := m.HLE.obtenerVista(receptor, clase)
 			if vista.Clase != "UITextView" && vista.Clase != "UITextField" && vista.Clase != "UISearchBar" {
 				m.Diag.Evento("hle", fmt.Sprintf("deleteBackward: sobre %s 0x%X ignorado (sólo UITextView/UITextField/UISearchBar en este modelo)", vista.Clase, receptor))
+			} else if vista.Clase == "UISearchBar" && vista.BuscadorDeshabilitado {
+				// B103: deshabilitada no edita ni dispara el delegate.
+				m.Diag.Evento("hle", fmt.Sprintf("UISearchBar 0x%X deleteBackward: ignorado (deshabilitado)", receptor))
 			} else if runas := []rune(vista.Texto); len(runas) > 0 {
 				vista.Texto = string(runas[:len(runas)-1])
 				vista.TextoPtr = m.sintetizarNSString(vista.Texto)
@@ -2339,6 +2345,16 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = receptor
 				break
 			}
+			if clase == "UISearchBar" {
+				// B103: solo UISearchBar en esta tarea (fuera el
+				// resto de UIControl, declarado). Invertido por
+				// dentro (cero=habilitado); vista perezosa vía
+				// obtenerVista.
+				vista := m.HLE.obtenerVista(receptor, clase)
+				vista.BuscadorDeshabilitado = m.Registros.R[2] == 0
+				m.Registros.R[0] = receptor
+				break
+			}
 			recog := m.panRecogDe(receptor)
 			recog.Habilitado = m.Registros.R[2] != 0
 			if !recog.Habilitado && m.panRecogActivo && m.panRecogObj == receptor {
@@ -2421,6 +2437,16 @@ func (m *Maquina) Llamar(simbolo string) error {
 				// B101: getter del page control (cero=habilitado;
 				// sin vista también true, sin crear la vista).
 				if vista, ok := m.HLE.Vistas[receptor]; ok && vista.PaginaDeshabilitado {
+					m.Registros.R[0] = 0
+				} else {
+					m.Registros.R[0] = 1
+				}
+				break
+			}
+			if clase == "UISearchBar" {
+				// B103: getter de la search bar (cero=habilitado;
+				// sin vista también true, sin crear la vista).
+				if vista, ok := m.HLE.Vistas[receptor]; ok && vista.BuscadorDeshabilitado {
 					m.Registros.R[0] = 0
 				} else {
 					m.Registros.R[0] = 1

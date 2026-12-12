@@ -682,6 +682,14 @@ type VistaUI struct {
 	// despachado) y su delegate searchBar:textDidChange: (solo por
 	// edición insert/delete, nunca por setText: programático).
 	BuscadorDelegado uint32 `json:"-"`
+	// Enabled de UISearchBar (B103, solo-searchbar declarado):
+	// invertido por dentro —cero (defecto) = habilitado en todo
+	// sitio de creación; la vista NO nace en alloc (perezosa vía
+	// obtenerVista en init/setDelegate:), así que el defecto
+	// vale por valor cero y el getter sin vista devuelve true
+	// sin crearla. Deshabilitada: insertText:/deleteBackward:
+	// no editan ni disparan el delegate.
+	BuscadorDeshabilitado bool `json:"-"`
 	// UITabBar (B20): objetos item en orden, seleccionado y delegate.
 	TabItems        []uint32 `json:"tab_items,omitempty"`
 	TabSeleccionado uint32   `json:"-"`

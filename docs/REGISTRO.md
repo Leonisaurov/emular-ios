@@ -19768,3 +19768,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: B77/A58 en curso; el frente V queda libre tras V27 (V28 en crítica).
+
+### 2026-12-12 05:32 — A58 integrada (cadena consolidada verificada); A59 asignada
+- Objetivo: integrar A58 (tabla acumulada de la cadena en una pasada) tras crítica APROBAR.
+- Hecho: cherry-pick `73c885a`..`38aec73` → `main` (`dc6e2e4`..`83f29de` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico, sin ENOSPC): cada etapa (13, 21, 30, 75, 81, 99, 103) se recomputa por subconjunto contra su conjunto derivado en la misma pasada —sin filas históricas pegadas— con acumulados 91/6005557 → 123/6261537 → 144/6338019 → 496/6378300 → 557/6410607 → 747/6413897 → 775/6414123, conjuntos y acumulados monótonos verificados (bool impresos), incrementos como diferencias de los acumulados de esta pasada que suman el total, y coincidencias exactas con lo medido en cada etapa histórica (A46/A49/A51/A52/A54/A56/A57). El grueso ya viene en los 13 iniciales (6005557/6414123 = 93,6 %); el cierre es por construcción al excluir el censo completo y no se presenta como viabilidad. Gate `./recompilador ./cpu` verde en destino. Creada A59 (censo por bloque de los 103 con pasos propios) asignada a A.
+- Comando: `git cherry-pick 73c885a 98b5161 38aec73`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A59/B77/V28-integración en curso.

@@ -2493,7 +2493,7 @@
       "prioridad": 4,
       "dependencias": ["A57-SENSIBILIDAD-REGISTRO"],
       "criterios_aceptacion": ["tabla literal etapa a etapa (conjunto excluido, liberados acumulados, pasos acumulados, restantes) recomputada por subconjunto en una corrida sana, determinista ×2 salvo TIEMPO", "incrementos entre etapas declarados como diferencias de acumulados computados (no como filas de A42–A57), con monotonía (cada conjunto) verificada; el cierre 775/6414123 rotulado como por construcción al excluir el censo completo", "lectura acotada: consolidación de medición, sin afirmar viabilidad al «arreglar» familia alguna (D5 posterior fuera de alcance); equivalencia A36 y conteos A38-A57 intactos; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "cf3194d",
@@ -2538,6 +2538,19 @@
       "commit_base": "22cb3c9",
       "evidencia": "B76 integrada (UIDatePicker mínimo con defectos 0/0, clamp de duración e independencia cruzada verificados en destino); el date picker no tiene escena web todavía",
       "proxima_accion": "Generar escena date picker con modo/duración fijados por la demo y test por la vía de carga real"
+    },
+    {
+      "id": "A59-CENSO-POR-BLOQUE",
+      "objetivo": "Censo por bloque de los 103 no-emisibles de A39 con pasos propios en la traza sana de 10M: lista literal ordenada (PC, grupo/familia, pasos propios) con la suma verificable contra el total de pasos propios de los 103 y su coincidencia por familias con el censo agregado",
+      "prioridad": 4,
+      "dependencias": ["A58-ACUMULADO-CADENA"],
+      "criterios_aceptacion": ["los 103 bloques con pasos propios en la misma corrida sana, deterministas ×2 salvo TIEMPO, con suma total declarada y desglose por familia reconciliado con A39", "lectura acotada: inventario de medición de esta traza/modelo, sin afirmar viabilidad al «arreglar» bloque alguno (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A58 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "83f29de",
+      "evidencia": "A58: la cadena consolidada verifica en una pasada las etapas 13→103 sin filas pegadas; el censo de los 103 (A39) solo existe agregado por grupos, sin inventario por bloque con pasos propios",
+      "proxima_accion": "Emitir los 103 no-emisibles con grupo y pasos propios ordenados, con suma y desglose por familia verificables"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

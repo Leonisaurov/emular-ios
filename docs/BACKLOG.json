@@ -3091,7 +3091,7 @@
       "prioridad": 4,
       "dependencias": ["A72-FANIN-POR-GRUPO"],
       "criterios_aceptacion": ["top pares por contaminados compartidos (y su suma de pasos) recomputados desde los cierres de A40/A45 y el predicado de cero de A66 en la misma corrida sana, determinista ×2 salvo TIEMPO", "lectura acotada a esta traza/modelo sin afirmar por qué tienen 0 ni viabilidad al «arreglar» bloque alguno (D5 fuera de alcance); el doble conteo de A69/A72 se declara si se cita", "equivalencia A36 y conteos A38-A72 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "59a696c",
@@ -3123,6 +3123,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B96 integrada en main (demo uikit33 verificada por loader+Ejecutar, sha256 completo 2a14579fa9a7036f720ad11f010c296addf880f0a217a36887fa5cfa0d8de208 reverificado en destino con regeneración limpia, ruta 200 1949 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V37 probado treinta y dos veces",
       "proxima_accion": "Entrada UIKit 33 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "A74-PARES-GRUPO",
+      "objetivo": "Agregado de la co-ocurrencia de A73 por combinación de grupos: nº de pares con ≥1 contaminado compartido y suma de contaminados compartidos separando pares del mismo grupo de los de grupos distintos, en la traza sana de 10M",
+      "prioridad": 4,
+      "dependencias": ["A73-COOCURRENCIA-CEROS"],
+      "criterios_aceptacion": ["conteo de pares con compartidos ≥1 y suma de compartidos, mismo-grupo vs distinto-grupo (y por combinación de grupos si se emite), recomputados desde los cierres de A40/A45 en la misma corrida sana, determinista ×2 salvo TIEMPO", "reconciliado contra los 21 pares de A73 y ΣC(k,2)n(k)=718 de la misma salida; lectura acotada sin afirmar viabilidad al «arreglar» par o bloque alguno (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A73 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "3fb6cec",
+      "evidencia": "A73: solo 21 de 561 pares de ceros comparten ≥1 contaminado (Σpares=718=ΣC(k,2)n(k) de A70 en la misma corrida), con el top en el clúster blx-reg y el par cruzado desplazamiento+extender a 53/332462; el desglose mismo/distinto grupo no está emitido",
+      "proxima_accion": "Emitir pares con compartidos ≥1 y su suma separando mismo grupo de distinto grupo, reconciliando con 21/718"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

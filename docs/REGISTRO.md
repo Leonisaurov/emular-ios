@@ -20138,3 +20138,11 @@
 - Comando: `git cherry-pick 1884ff6 826d993`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit33-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 139 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A73-crítica/B97-condiciones en curso; el frente V queda libre tras V38 (las treinta y tres demos B34–B96 están registradas y verificadas en destino). Advertencia asentada por el crítico: disco al 100 % (68 MiB libres en su verificación; la sonda sobrescribió la captura sin ENOSPC).
+
+### 2026-12-12 07:29 — A73 integrada (co-ocurrencia entre pares de ceros); A74 asignada
+- Objetivo: integrar A73 (pares de bloques cero co-alcanzados) tras crítica APROBAR.
+- Hecho: cherry-pick `f03e694`..`0a907ed` → `main` (`25c8742`..`3fb6cec` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico con binario compilado por él y retirado con `rm -f` puntual, sin ENOSPC): los 34 ceros se seleccionan reutilizando `cerosOrdenados69` (grupos60×lista59 con `pasosPorBloque40==0`, sin literales de conteo en el diff), los pares se enumeran por índice j>i sobre los cierres BFS ya computados (conjuntos materializados desde mapa: sin auto-pares, sin duplicados por orden, universo C(34,2)=561 por construcción) y solo 21 pares comparten ≥1 contaminado (540 con 0): top `0x5FE1C+0x5FE44` (blx-reg+blx-reg) 59/5709, segundo `0x60CAC+0x60C9C` (desplazamiento+extender) 53/332462, el clúster blx-reg 0x5FDxx/0x5FExx a 50/49 con 5339 pasos y tres pares 0x689xx a 46/40. Reconciliación cruzada verificada por el crítico sobre su volcado: Σ sobre pares de compartidos = 718 = Σ C(k,2)·n(k) del histograma de A70 en la misma corrida (0·465+0·117+1·64+3·60+6·54+10·15; la identidad distinta Σk·n(k)=716 es la suma de fan-ins de A69, también presente e idéntica en la misma salida y no confundida con 718). Gate `./recompilador ./cpu` verde en destino. Creada A74 (pares por combinación de grupos) asignada a A.
+- Comando: `git cherry-pick f03e694 28a8ec6 0a907ed`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A74/B97-integración en curso; el frente V queda libre tras V38.

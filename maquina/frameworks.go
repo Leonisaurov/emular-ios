@@ -528,6 +528,18 @@ type VistaUI struct {
 	// insertText:/deleteBackward: no editan (sin delegate de
 	// edición modelado en esta superficie, declarado).
 	CampoDeshabilitado bool `json:"-"`
+	// Enabled de UITextView (B109, solo-textview declarado):
+	// invertido por dentro —cero (defecto) = habilitado en todo
+	// sitio de creación; la vista NO nace en alloc (ese caso solo
+	// crea estado para recognizers/botón/stepper; la de la vista
+	// de texto es perezosa vía obtenerVista —que le fija
+	// NumeroLineas=-1 al crearla—, en init/setText:/edición),
+	// así que el defecto vale por valor cero y el getter sin
+	// vista devuelve true sin crearla. Deshabilitado:
+	// insertText:/deleteBackward: no editan (sin delegate de
+	// edición modelado en esta superficie, declarado). Guarda
+	// por clase: no toca las de search bar (B103) ni campo (B107).
+	TextoViewDeshabilitado bool `json:"-"`
 	// UIScrollView (B13): tamaño de contenido y desplazamiento en
 	// puntos, ya con el clamp de UIKit aplicado al fijar el offset.
 	// ScrollHabilitado nace en true (defecto UIKit) vía obtenerVista.

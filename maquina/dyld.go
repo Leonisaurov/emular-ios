@@ -920,6 +920,11 @@ func (m *Maquina) Llamar(simbolo string) error {
 				// B107: deshabilitado no edita (sin delegate de
 				// edición modelado en esta superficie).
 				m.Diag.Evento("hle", fmt.Sprintf("UITextField 0x%X insertText: ignorado (deshabilitado)", receptor))
+			} else if vista.Clase == "UITextView" && vista.TextoViewDeshabilitado {
+				// B109: deshabilitada no edita (sin delegate de
+				// edición modelado en esta superficie); guardas
+				// de search bar (B103) y campo (B107) intactas.
+				m.Diag.Evento("hle", fmt.Sprintf("UITextView 0x%X insertText: ignorado (deshabilitado)", receptor))
 			} else if inserto := m.textoDeArgHLE(m.Registros.R[2]); inserto != "" {
 				vista.Texto += inserto
 				vista.TextoPtr = m.sintetizarNSString(vista.Texto)
@@ -942,6 +947,11 @@ func (m *Maquina) Llamar(simbolo string) error {
 				// B107: deshabilitado no edita (sin delegate de
 				// edición modelado en esta superficie).
 				m.Diag.Evento("hle", fmt.Sprintf("UITextField 0x%X deleteBackward: ignorado (deshabilitado)", receptor))
+			} else if vista.Clase == "UITextView" && vista.TextoViewDeshabilitado {
+				// B109: deshabilitada no edita (sin delegate de
+				// edición modelado en esta superficie); guardas
+				// de search bar (B103) y campo (B107) intactas.
+				m.Diag.Evento("hle", fmt.Sprintf("UITextView 0x%X deleteBackward: ignorado (deshabilitado)", receptor))
 			} else if runas := []rune(vista.Texto); len(runas) > 0 {
 				vista.Texto = string(runas[:len(runas)-1])
 				vista.TextoPtr = m.sintetizarNSString(vista.Texto)
@@ -2384,6 +2394,17 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = receptor
 				break
 			}
+			if clase == "UITextView" {
+				// B109: solo UITextView en esta tarea (fuera
+				// el resto de UIControl, declarado). Invertido
+				// por dentro (cero=habilitado); vista perezosa
+				// vía obtenerVista (alloc no la crea: solo
+				// recognizers/botón/stepper nacen ahí).
+				vista := m.HLE.obtenerVista(receptor, clase)
+				vista.TextoViewDeshabilitado = m.Registros.R[2] == 0
+				m.Registros.R[0] = receptor
+				break
+			}
 			recog := m.panRecogDe(receptor)
 			recog.Habilitado = m.Registros.R[2] != 0
 			if !recog.Habilitado && m.panRecogActivo && m.panRecogObj == receptor {
@@ -2496,6 +2517,17 @@ func (m *Maquina) Llamar(simbolo string) error {
 				// B107: getter del campo (cero=habilitado; sin
 				// vista también true, sin crear la vista).
 				if vista, ok := m.HLE.Vistas[receptor]; ok && vista.CampoDeshabilitado {
+					m.Registros.R[0] = 0
+				} else {
+					m.Registros.R[0] = 1
+				}
+				break
+			}
+			if clase == "UITextView" {
+				// B109: getter de la vista de texto
+				// (cero=habilitado; sin vista también true,
+				// sin crear la vista).
+				if vista, ok := m.HLE.Vistas[receptor]; ok && vista.TextoViewDeshabilitado {
 					m.Registros.R[0] = 0
 				} else {
 					m.Registros.R[0] = 1

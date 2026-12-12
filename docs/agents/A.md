@@ -2961,3 +2961,36 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.040s` / `ok      nucleo/cpu 0.010s`.
+
+- A71-FANIN-CURVA (2026-12-12; commits `a346282` perfil,
+  `30db8e9` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): curva de concentración
+  por pasosFanIn de los 34 bloques cero (orden pasosFanIn desc, desempate
+  Dir asc/Thumb false<true; denominador computado en esta pasada desde la
+  suma de los 34 fan-ins).
+  - Tabla literal top-n (idéntica en las dos corridas sanas salvo TIEMPO;
+    solo pares con `eqTraspasoWasm=true` cuentan, verificado en ambas; las
+    103 líneas A59 y la tabla fan-in A69 idénticas):
+    `A71_CURVA puntos=[1:332462/47.10%; 2:664924/94.21%;
+    3:673215/95.38%; 5:684633/97.00%; 10:702629/99.55%;
+    25:705814/100.00%; 34:705814/100.00%] denominador=705814
+    sumaFanInsA69=705814 cierre=true`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/
+    A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/
+    A63/A64/A65/A66/A67/A68/A69/A70 intactos y snapshots
+    `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita acotada de A59–A70: lo fuerte es la agregación sobre las
+    líneas/cierres emitidos de esta corrida (inventario A59 + cierres de
+    A40/A45); los flags internos no son guardas independientes; y el doble
+    conteo de 705814 se declara (no es un subconjunto de pasos
+    contaminados disjuntos: un contaminado que alcanza dos ceros suma sus
+    pasos en ambos fan-ins). Los dos mayores (`0x60CAC` desplazamiento y
+    `0x60C9C` extender, 332462 cada uno) encabezan la curva y los 9 con
+    fanIn=0 quedan en la cola aportando 0 (n=25 ya cierra en el total).
+    Nada sobre por qué tienen 0 los bloques cero ni viabilidad al
+    «arreglar» bloque alguno (decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.049s` / `ok      nucleo/cpu 0.009s`.

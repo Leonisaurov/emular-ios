@@ -8312,6 +8312,72 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B114 (2026-12-11, misma rama, sin push; commits
+  `e52fbb3` escena 42 generador+JSON, `4b206c9` test —este
+  handoff va en el siguiente). Cuadragésima segunda escena web
+  ejecutable con refresh deshabilitado
+  `web/demos/uikit42.json` (bundle `demo.nucleo.uikit42`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit42.json`, 1610 B, sha256 nuevo
+  `9482edda…579e8db135`), generada por `cmd/genbin/uikit42.go`
+  reutilizando el mini-ensamblador y el campo `clases`, patrón
+  de las escenas habilitado/deshabilitado previas (escenas 1–41
+  y demás fixtures de genbin byte a byte intactos: árbol limpio
+  tras regenerar dos veces). Mapa: el ARM de la demo crea por
+  `_objc_msgSend` (svc #7) la ventana clave visible y DOS
+  `UIRefreshControl` disjuntos (20,20,280,36) y (20,90,280,36)
+  hijos de la ventana (estructura de la escena 23/B75: el
+  refresh standalone hijo de ventana es lo que el HLE ya monta
+  desde código demo, sin scroll anidado), cada uno con título
+  «Actualizando» fijado desde la demo vía `setAttributedTitle:`
+  (NSString creado por la demo con
+  `[NSString stringWithUTF8String:]`, superficie B74) y
+  DESHABILITA el primero con `setEnabled:0` desde la propia
+  demo DESPUÉS de fijar ambos títulos — orden declarado (en
+  B113 la configuración programática sigue deshabilitado: el
+  título fijado antes o después aplicaría igual, pero la
+  escena fija primero por claridad). Semántica exacta de B113
+  (solo-UIRefreshControl; el otro queda en su defecto true por
+  valor cero; sin delegate ni `metodos`: esta superficie no
+  despacha IMPs para esta clase; la evidencia es el getter
+  `isRefreshing` —y el título por `attributedTitle`—). Test
+  por la vía real (`TestDemoUIKit42B114`: loader JSON →
+  `Ejecutar`, sin montar HLE a mano ni fijar `UIActiva` —
+  promoción V5 en el primer toque): `isEnabled`/`isRefreshing`/
+  título por getters svc #7 de ambos objetos reales =
+  false/false/«Actualizando» y true/false/«Actualizando»;
+  (a) tap (160,38) + `beginRefreshing` sobre el DESHABILITADO
+  ⇒ sin inicio (`isRefreshing` inalterado tras tap y tras el
+  intento de begin), cadena normal observable (delta
+  `EventosBucle` 0; tap genérico sin candidato en ambos
+  estados, declarado); (b) tap (160,108) + `beginRefreshing`
+  equivalente sobre el HABILITADO ⇒ `isRefreshing` exactamente
+  true tras un begin (efecto exactamente-una-vez observable
+  por getter, como en B113) y su configuración sigue (título
+  «Actualizando» por getter intacto; delta `EventosBucle` 0
+  en ambos estados: sin dispatch modelado en esta superficie).
+  Determinismo: dos regeneraciones seguidas dejan el árbol
+  limpio y el mismo sha256. Servida en el 8773 (sigue vivo):
+  `curl …/demos/uikit42.json` → `200 1610`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit42B114 -v ./maquina/
+    === RUN   TestDemoUIKit42B114
+        uikit42_demo_b114_test.go:121: uikit42-demo: ventana=0x4000 uno=0x4004 off dos=0x4108 on ambos=Actualizando/no-refrescando
+        uikit42_demo_b114_test.go:173: uikit42-taps: deshabilitado sin inicio tras tap/begin; habilitado true una vez con titulo intacto
+    --- PASS: TestDemoUIKit42B114 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\\\n' http://127.0.0.1:8773/demos/uikit42.json
+    200 1610
+    $ sha256sum web/demos/uikit42.json
+    9482edda9b9160853d3601d195303ad2c1d8e701a09e86905f1acf579e8db135  web/demos/uikit42.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.469s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

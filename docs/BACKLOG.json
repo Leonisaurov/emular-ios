@@ -3325,7 +3325,7 @@
       "prioridad": 4,
       "dependencias": ["B104-DEMO-SEARCHBAR-ENABLED"],
       "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos pickers (defecto true; mecánica exacta del defecto declarada con líneas como en B91-condición: vista perezosa vía obtenerVista, getter sin vista sin crearla)", "con false los taps en ambas componentes no cambian la selección (getter inalterado antes/después e intermedio) ni despachan (delta 0); rehabilitar restaura exactamente una vez por tap (delta asertado)", "sin regresión B1-B104 (suite completa en verde, incl. pickers habilitados); resto de UIControl fuera de alcance declarado sin afirmar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "9785cb0",
@@ -3344,6 +3344,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B104 integrada en main (demo uikit37 verificada por loader+Ejecutar, sha256 completo 35f5f5e18cbf7acbbcfeef7daa6c661add78be75b95520000b2f4a6892a39eb8 reverificado en destino con regeneración limpia, ruta 200 2084 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V41 probado treinta y seis veces",
       "proxima_accion": "Entrada UIKit 37 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "B106-DEMO-PICKER-ENABLED",
+      "objetivo": "Escena web ejecutable con picker deshabilitado (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): la demo crea DOS UIPickerView, deshabilita uno con setEnabled:0 desde la propia demo (el otro queda habilitado por defecto); el test por la vía real asevera sin-cambio de selección del deshabilitado en ambas componentes y selección+dispatch del habilitado exactamente una vez",
+      "prioridad": 4,
+      "dependencias": ["B105-PICKER-ENABLED"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-cambio del deshabilitado (selección por getter inalterada) y cambio+dispatch del habilitado exactamente una vez por tap, con volcados literales", "generador determinista sin regresión en escenas 1-37 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B105 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "277ef75",
+      "evidencia": "B105 integrada (enabled solo-UIPickerView con defecto perezoso por valor cero y ambas componentes fijadas por getter en destino, diff neto de solo sus 4 ficheros); el picker deshabilitado no tiene escena web todavía",
+      "proxima_accion": "Generar escena con un picker deshabilitado desde la demo y test de taps por componente por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -3754,7 +3754,7 @@
       "prioridad": 4,
       "dependencias": ["B121-DEMO-INDICATOR-ENABLED", "V47-REGISTRO-UIKIT42"],
       "criterios_aceptacion": ["entrada uikit43 («UIKit 43») con estado verificada solo a la evidencia Go (primer indicador deshabilitado por la demo con setEnabled:0 sin animación tras tap/inicios, con isAnimating inalterado por getter tras cada intento; habilitado anima exactamente true una vez, de TestDemoUIKit43B121) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V47 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "4f2cb2e",

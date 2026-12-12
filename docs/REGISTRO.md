@@ -20545,3 +20545,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok` y PASS; regeneración sin cambios; `200 1387`.
 - Estado: HECHO (B121). Siguiente vía: A87/B122/V48 en curso.
+
+### 2026-12-12 15:20 — V48 integrada (registro de uikit43); gate con click «UIKit 43» en destino
+- Objetivo: integrar V48 (cuadragésima tercera demo UIKit en el manifiesto) cumpliendo la condición del integrador de su crítico.
+- Hecho: cherry-pick `6188a02`+`e78bcb5` → `main` (`4ccfcdc`..`9df8911`, sobre la línea real `5b43851`): entrada «UIKit 43» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B121 (primer indicador deshabilitado por la demo con setEnabled:0 sin animación tras tap/inicios, con isAnimating inalterado por getter tras cada intento; habilitado anima exactamente true una vez) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 63, grid 57 = 53 sin dock + 4 duplicadas del dock, dock 4, esDemo 55; el «55 DEMOS» del HUD es la tercera definición sin las 2 ipa-ref). El crítico no re-ejecutó la sonda (lista de eventos `incierto`), así que el gate conjunto en destino lo cierra el orquestador aquí con números propios cumpliendo su condición literal: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda con espera al motor listo: click `.app[data-app="UIKit 43"]` → `sel="UIKit 43"`, `bundle=demo.nucleo.uikit43`, `pasos=101`, `pixeles=153600`, eventos reales `setHidesWhenStopped:`/`setEnabled:` sobre los indicadores.
+- Comando: `git cherry-pick 6188a02 e78bcb5`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit43-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 101 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A87-crítica/B122-crítica en curso; el frente V queda libre tras V48 (las cuarenta y tres demos B34–B121 están registradas y verificadas en destino).

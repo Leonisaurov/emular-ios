@@ -2355,6 +2355,16 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = receptor
 				break
 			}
+			if clase == "UIPickerView" {
+				// B105: solo UIPickerView en esta tarea (fuera
+				// el resto de UIControl, declarado). Invertido
+				// por dentro (cero=habilitado); vista perezosa
+				// vía obtenerVista.
+				vista := m.HLE.obtenerVista(receptor, clase)
+				vista.PickerDeshabilitado = m.Registros.R[2] == 0
+				m.Registros.R[0] = receptor
+				break
+			}
 			recog := m.panRecogDe(receptor)
 			recog.Habilitado = m.Registros.R[2] != 0
 			if !recog.Habilitado && m.panRecogActivo && m.panRecogObj == receptor {
@@ -2447,6 +2457,16 @@ func (m *Maquina) Llamar(simbolo string) error {
 				// B103: getter de la search bar (cero=habilitado;
 				// sin vista también true, sin crear la vista).
 				if vista, ok := m.HLE.Vistas[receptor]; ok && vista.BuscadorDeshabilitado {
+					m.Registros.R[0] = 0
+				} else {
+					m.Registros.R[0] = 1
+				}
+				break
+			}
+			if clase == "UIPickerView" {
+				// B105: getter del picker (cero=habilitado; sin
+				// vista también true, sin crear la vista).
+				if vista, ok := m.HLE.Vistas[receptor]; ok && vista.PickerDeshabilitado {
 					m.Registros.R[0] = 0
 				} else {
 					m.Registros.R[0] = 1
@@ -6800,6 +6820,9 @@ func (m *Maquina) pickerCandidato(x, y float32) uint32 {
 	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
 	for _, objeto := range objetos {
 		vista := m.HLE.Vistas[objeto]
+		if vista.PickerDeshabilitado {
+			continue // B105: deshabilitado no es candidato (su tap sigue la cadena normal)
+		}
 		dx, dy, _ := m.transformadaScrollHit(objeto)
 		effX, effY := vista.Rect[0]+dx, vista.Rect[1]+dy
 		if x < effX || x > effX+vista.Rect[2] || y < effY || y > effY+vista.Rect[3] {
@@ -6821,6 +6844,11 @@ func (m *Maquina) pickerCandidato(x, y float32) uint32 {
 func (m *Maquina) aplicarPickerDesdeXY(objeto uint32, x, y float32) {
 	vista, ok := m.HLE.Vistas[objeto]
 	if !ok || len(vista.PickerComponentes) == 0 {
+		return
+	}
+	if vista.PickerDeshabilitado {
+		// B105: sin selección ni didSelectRow: (disable a mitad
+		// de gesto incluido; el despachador limpia la captura).
 		return
 	}
 	dx, dy, viewports := m.transformadaScrollHit(objeto)

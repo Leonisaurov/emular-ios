@@ -677,6 +677,15 @@ type VistaUI struct {
 	PickerComponentes [][]string `json:"picker_componentes,omitempty"`
 	PickerSeleccion   []int      `json:"picker_seleccion,omitempty"`
 	PickerDelegado    uint32     `json:"-"`
+	// Enabled de UIPickerView (B105, solo-picker declarado):
+	// invertido por dentro —cero (defecto) = habilitado en todo
+	// sitio de creación; la vista NO nace en alloc (perezosa vía
+	// obtenerVista en init/setComponentTitles:/setDelegate:),
+	// así que el defecto vale por valor cero y el getter sin
+	// vista devuelve true sin crearla. Deshabilitado: el gesto
+	// no captura ni selecciona ni dispara didSelectRow:; lo
+	// programático (selectRow:) sigue como en UIKit.
+	PickerDeshabilitado bool `json:"-"`
 	// UISearchBar mínimo (B56): reutiliza Texto/Placeholder de
 	// B28/B31 (caso genérico setText:/text y setPlaceholder: ya
 	// despachado) y su delegate searchBar:textDidChange: (solo por

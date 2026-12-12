@@ -19962,3 +19962,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A67/B87/V33-crítica en curso.
+
+### 2026-12-12 06:41 — V33 integrada (registro de uikit28); gate con click «UIKit 28» en destino
+- Objetivo: integrar V33 (vigesimoctava demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `b235c7a`+`17059f8` → `main` (`98e9b86`..`01d4cef`): entrada «UIKit 28» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B86 (controller con 2 VCs fijados por la demo e índice 1 leídos por getters, tap en segmento 0 cambiando solo a 0 y re-tap sin cambio) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 48, grid 42 = 38 sin dock + 4 duplicadas del dock, dock 4; el conteo ingenuo de enLauncher no es el grid). El crítico re-ejecutó su propia sonda en esta ronda (píxeles/eventos confirmados por ella) y aun así el gate conjunto en destino lo cierra el orquestador aquí con números propios: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda con espera al motor listo: click `.app[data-app="UIKit 28"]` → `sel="UIKit 28"`, `bundle=demo.nucleo.uikit28`, `pasos=71`, `pixeles=153600`, eventos reales `setViewControllers:`/`setSelectedIndex:` sobre el controller.
+- Comando: `git cherry-pick b235c7a 17059f8`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit28-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 71 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A67-crítica/B87-condiciones en curso; el frente V queda libre tras V33 (las veintiocho demos B34–B86 están registradas y verificadas en destino).

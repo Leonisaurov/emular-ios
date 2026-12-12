@@ -3032,3 +3032,38 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.067s` / `ok      nucleo/cpu 0.010s`.
+
+- A73-COOCURRENCIA-CEROS (2026-12-12; commits `f03e694` perfil,
+  `28a8ec6` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): co-ocurrencia entre
+  pares de bloques cero (las 34 claves de A66 sin hardcodear;
+  contaminados compartidos y suma de sus pasos por par).
+  - Top literal de pares (idéntico en las dos corridas sanas salvo
+    TIEMPO; solo pares con `eqTraspasoWasm=true` cuentan, verificado en
+    ambas; orden contaminados compartidos desc, pasos desc, claves asc):
+    (`0x5FE1C`+`0x5FE44`, blx-reg+blx-reg, 59/5709);
+    (`0x60CAC` desplazamiento + `0x60C9C` extender, 53/332462);
+    (`0x5FDCE`+`0x5FE1C`, 50/5339); (`0x5FDCE`+`0x5FE44`, 50/5339);
+    (`0x5FDA0`+`0x5FDCE`, 49/5339); (`0x5FDA0`+`0x5FE1C`, 49/5339);
+    (`0x5FDA0`+`0x5FE44`, 49/5339);
+    (`0x6896E`+`0x68998`, 46/40); (`0x6896E`+`0x689AC`, 46/40);
+    (`0x68998`+`0x689AC`, 46/40).
+    `A73_PARES_RESUMEN paresConAlMenosUno=21 paresConCero=540
+    posibles=561 sumaPares=718 sumaCkwHistA70=718 coincide=true`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/
+    A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/
+    A63/A64/A65/A66/A67/A68/A69/A70/A71/A72 intactos y snapshots
+    `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita acotada de A59–A72: lo fuerte es la agregación sobre las
+    líneas/cierres emitidos de esta corrida; los flags internos no son
+    guardas independientes. Reconciliación cruzada entre agregaciones de
+    esta corrida: Σ sobre pares = 718 = Σ C(k,2)·n(k) del histograma de
+    A70 (no 716, que es la suma de fan-ins de A69 presente e idéntica en
+    la misma salida); solo 21 de 561 pares comparten algún contaminado.
+    Nada sobre por qué tienen 0 los bloques cero ni viabilidad al
+    «arreglar» par o bloque alguno (decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.024s` / `ok      nucleo/cpu 0.010s`.

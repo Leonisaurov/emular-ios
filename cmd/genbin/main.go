@@ -326,4 +326,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B73: vigesimosegunda escena web (recognizer-view) uikit22.json.
+	if err := escribirUIKit22Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

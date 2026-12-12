@@ -4652,6 +4652,40 @@
     ok  	nucleo/loader	0.007s
     ```
 
+- Condiciones del crítico B64 (commit `807f5b1`, solo tests —esta
+  nota va en el siguiente): huecos de evidencia cerrados sin
+  destapar divergencia de producción:
+  - 1) Pivote exacto de tolerancia fijado (`TestPressPivoteToleranciaB64`):
+    moved a distancia euclídea exactamente 10 —axial (x+10,y) y
+    diagonal (x+6,y+8)— DESPACHA `changed` (la regla es `>` para
+    cancelar) y ended a exactamente 10 despacha `ended`.
+  - 2) Began fuera de la vista adjunta fijado
+    (`TestPressBeganFueraVistaB64`): sin captura ni dispatch del
+    press, y el toque sigue su camino normal con PCs observables
+    de la vista genérica (began 0x7102 / ended 0x7100 en el arnés),
+    estado del press en `possible`.
+  - 3) Cancelación con PC de vista (`TestPressCancelacionB64`
+    reforzado): el moved que supera la tolerancia no se pierde —
+    llega a la vista con PC 0x7101 (touchesMoved genérico) al
+    seguir la cadena normal declarada, verificado por ejecución
+    sin tocar producción.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPressPivoteToleranciaB64|TestPressBeganFueraVistaB64|TestPressCancelacionB64' -v ./maquina/
+    === RUN   TestPressCancelacionB64
+        press_b64_test.go:248: press-cancelacion: moved +20 y ended directo +35 cancelan sin ended
+    --- PASS: TestPressCancelacionB64 (0.00s)
+    === RUN   TestPressPivoteToleranciaB64
+        press_b64_test.go:443: press-pivote: dist==10 despacha changed y ended (axial y diagonal 6,8)
+    --- PASS: TestPressPivoteToleranciaB64 (0.00s)
+    === RUN   TestPressBeganFueraVistaB64
+        press_b64_test.go:476: press-fuera-vista: sin captura; la vista genérica recibe began/ended (0x7102/0x7100)
+    --- PASS: TestPressBeganFueraVistaB64 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.011s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

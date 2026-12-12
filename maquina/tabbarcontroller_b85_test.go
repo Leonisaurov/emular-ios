@@ -1,6 +1,7 @@
 package maquina
 
 import (
+	"math"
 	"testing"
 
 	"nucleo/loader"
@@ -260,4 +261,118 @@ func TestTabCtrlSinVCsSinMutacionYPintadoB85(t *testing.T) {
 		t.Fatalf("pintado segmento no seleccionado (50,458)=%v, esperado fondo barra=%v", got, want)
 	}
 	t.Logf("tabctrl-sinvc-pintado: sin VCs sin mutación y selección distinguible por píxeles")
+}
+
+// crearSinVentanaB85 monta un controller SIN ventana visible
+// pre-fijada por el arnés (ninguna vista en el mapa): la ventana
+// la crea el propio test por dispatch real cuando toca.
+func crearSinVentanaB85(t *testing.T) (*Maquina, uint32) {
+	t.Helper()
+	m := Nueva(0x10000)
+	m.Imagen = &loader.Imagen{Entrada: 0x1000}
+	m.HLE.UIActiva = true
+	m.HLE.Clases[0x6000] = "UITabBarController"
+	m.HLE.Clases[0x6001] = "UIViewController"
+	m.HLE.Clases[0x6002] = "NSArray"
+	m.HLE.Clases[0x6003] = "UIWindow"
+	enviarMensajeHLE(t, m, 0x6000, "alloc", 0, 0, 0)
+	return m, m.Registros.R[0]
+}
+
+func crearVentanaB85(t *testing.T, m *Maquina) uint32 {
+	t.Helper()
+	enviarMensajeHLE(t, m, 0x6003, "alloc", 0, 0, 0)
+	win := m.Registros.R[0]
+	const scratch = 0x9100
+	m.Memoria.Escribir32(scratch, math.Float32bits(320))
+	m.Memoria.Escribir32(scratch+4, math.Float32bits(480))
+	enviarMensajeHLE(t, m, win, "initWithFrame:", 0, 0, scratch)
+	enviarMensajeHLE(t, m, win, "makeKeyAndVisible", 0, 0, 0)
+	if m.HLE.Ventana != win || !m.HLE.VentanaVisible {
+		t.Fatalf("makeKeyAndVisible: Ventana=0x%X visible=%v, esperado la ventana creada 0x%X",
+			m.HLE.Ventana, m.HLE.VentanaVisible, win)
+	}
+	return win
+}
+
+func arrayVCsB85(t *testing.T, m *Maquina, n int) uint32 {
+	t.Helper()
+	vcs := make([]uint32, n)
+	for i := range vcs {
+		enviarMensajeHLE(t, m, 0x6001, "alloc", 0, 0, 0)
+		vcs[i] = m.Registros.R[0]
+	}
+	const dirPila = 0x9500
+	for i := 2; i < n; i++ {
+		m.Memoria.Escribir32(dirPila+uint32((i-2)*4), vcs[i])
+	}
+	m.Memoria.Escribir32(dirPila+uint32(max(0, n-2)*4), 0)
+	segundo := uint32(0)
+	if n >= 2 {
+		segundo = vcs[1]
+	}
+	enviarMensajeHLE(t, m, 0x6002, "arrayWithObjects:", vcs[0], segundo, dirPila)
+	return m.Registros.R[0]
+}
+
+// TestTabCtrlPadreTrasReconstruirB85 (condición del crítico
+// B85): sin ventana pre-fijada por el arnés, en ambos órdenes
+// (VCs antes de ventana / ventana antes de VCs) la tab bar
+// propia cuelga de la ventana visible ACTUAL tras la
+// reconstrucción (Padre por estado; la snapshot por sí sola no
+// distingue huérfana de colgada porque el pintor pinta
+// huérfanas al final), y el segmento seleccionado se distingue
+// por píxeles en su rect (0,436,320,44).
+func TestTabCtrlPadreTrasReconstruirB85(t *testing.T) {
+	// Orden A: VCs antes de que exista ventana visible.
+	m, ctrl := crearSinVentanaB85(t)
+	arr3 := arrayVCsB85(t, m, 3)
+	enviarMensajeHLE(t, m, ctrl, "setViewControllers:", arr3, 0, 0)
+	ctrlState := m.HLE.TabCtrls[ctrl]
+	barraObj := ctrlState.TabBarObj
+	if barraObj == 0 {
+		t.Fatal("sin ventana aún: no se creó la tab bar propia")
+	}
+	if got := m.HLE.Vistas[barraObj].Padre; got != 0 {
+		t.Fatalf("Padre sin ventana=%#x, esperado 0 (sin padre declarado, sin crash)", got)
+	}
+	win := crearVentanaB85(t, m)
+	// Reconstrucción por cambio de lista (2 VCs) ya con ventana.
+	arr2 := arrayVCsB85(t, m, 2)
+	enviarMensajeHLE(t, m, ctrl, "setViewControllers:", arr2, 0, 0)
+	if got := m.HLE.Vistas[barraObj].Padre; got != win {
+		t.Fatalf("Padre tras reconstruir con ventana=0x%X, esperado la ventana actual 0x%X", got, win)
+	}
+	enviarMensajeHLE(t, m, ctrl, "setSelectedIndex:", 1, 0, 0)
+	items := m.HLE.Vistas[barraObj].TabItems
+	if len(items) != 2 {
+		t.Fatalf("items tras reconstruir=%d, esperados 2", len(items))
+	}
+	s := m.HLE.RenderizarVistas()
+	if got, want := s.Pixel(240, 458), ColorVista2D("UITabBarItem", items[1]); got != want {
+		t.Fatalf("orden A segmento seleccionado (240,458)=%v, esperado color item=%v", got, want)
+	}
+	if got, want := s.Pixel(80, 458), ColorVista2D("UITabBar", barraObj); got != want {
+		t.Fatalf("orden A segmento no seleccionado (80,458)=%v, esperado fondo barra=%v", got, want)
+	}
+
+	// Orden B: ventana visible primero, VCs después.
+	m2, ctrl2 := crearSinVentanaB85(t)
+	win2 := crearVentanaB85(t, m2)
+	arrB := arrayVCsB85(t, m2, 3)
+	enviarMensajeHLE(t, m2, ctrl2, "setViewControllers:", arrB, 0, 0)
+	barraObj2 := m2.HLE.TabCtrls[ctrl2].TabBarObj
+	if barraObj2 == 0 {
+		t.Fatal("orden B: no se creó la tab bar propia")
+	}
+	if got := m2.HLE.Vistas[barraObj2].Padre; got != win2 {
+		t.Fatalf("orden B Padre=0x%X, esperado la ventana 0x%X creada antes", got, win2)
+	}
+	enviarMensajeHLE(t, m2, ctrl2, "setSelectedIndex:", 2, 0, 0)
+	items2 := m2.HLE.Vistas[barraObj2].TabItems
+	s2 := m2.HLE.RenderizarVistas()
+	if got, want := s2.Pixel(266, 458), ColorVista2D("UITabBarItem", items2[2]); got != want {
+		t.Fatalf("orden B segmento seleccionado (266,458)=%v, esperado color item=%v", got, want)
+	}
+	t.Logf("tabctrl-padre: cuelga de la ventana actual en ambos órdenes; selección por píxeles")
 }

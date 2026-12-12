@@ -19954,3 +19954,11 @@
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1239`.
 - Estado: HECHO. Siguiente vía: A66-crítica/B87/V33 en curso.
 - Nota de asiento: el bloque B86 no llegó a insertarse en su volcado original (falló por el ancla E1 truncada, ver nota en el asiento B85); se inserta aquí como INTEGRADA junto a B87/V33 antes de E1, con el JSON revalidado (219 tareas).
+
+### 2026-12-12 06:38 — A66 integrada (lista de las 34 claves cero); A67 asignada
+- Objetivo: integrar A66 (lista literal de ceros por grupo) tras crítica APROBAR.
+- Hecho: cherry-pick `dca220d`..`1d8c018` → `main` (`de540f7`..`047b88a` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico con binario compilado por él y volcado en su tmp —disco entonces con 1,4 GiB libres, sin ENOSPC— y agregación externa suya en python3): la lista nace de filtrar `pasosPorBloque40==0` sobre el mismo inventario de A59 (+24 líneas, ningún PC/conteo literal en código), reproduce las 34 claves literales por grupo en orden Dir ascendente (blx-reg 21, desplazamiento 5, extender 4, registro 3, mul 1, tablas/mla 0), es exactamente el conjunto de líneas A59_BLOQUE con pasos=0 de su corrida (omitidos ∅, intersección con positivos ∅, 34 distintas), y coincide con la partición de A65 (34+69=103) sin flags internos vendidos como guardas. Varios intentos del autor con ENOSPC en imagen.bin (eqTraspasoWasm=false) quedaron fuera de evidencia, declarado en su entrega; las corridas sanas se obtuvieron con el binario ya compilado tras `go clean -cache`. Gate `./recompilador ./cpu` verde en destino. Creada A67 (distribución de positivos por rangos de pasos) asignada a A.
+- Comando: `git cherry-pick dca220d fcad6aa 1d8c018`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A67/B87/V33-crítica en curso.

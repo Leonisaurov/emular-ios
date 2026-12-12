@@ -2792,7 +2792,7 @@
       "prioridad": 4,
       "dependencias": ["A65-CEROS-34"],
       "criterios_aceptacion": ["los 34 claves con pasosPropios==0 emitidas por grupo en la misma corrida sana, con conteos por grupo idénticos a A65 (21/5/4/3/1/0/0/0 según taxonomía vigente), deterministas ×2 salvo TIEMPO", "lectura acotada a esta traza/modelo sin afirmar por qué tienen 0 ni viabilidad al «arreglar» bloque alguno (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A65 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "d64e0d4",
@@ -2837,6 +2837,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B86 integrada en main (demo uikit28 verificada por loader+Ejecutar, sha 23d0ed8f…13e818 reverificado en destino con regeneración limpia, ruta 200 1239 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V32 probado veintisiete veces",
       "proxima_accion": "Entrada UIKit 28 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "A67-RANGOS-POSITIVOS",
+      "objetivo": "Distribución de los 69 bloques con pasos >0 del inventario de A59 por rangos de pasos propios (1, 2-10, 11-100, 101-1000, >1000): conteo y suma de pasos por rango en la traza sana de 10M, reconciliados contra 69/1663693",
+      "prioridad": 4,
+      "dependencias": ["A66-CEROS-LISTA"],
+      "criterios_aceptacion": ["conteos y pasos por rango de los positivos recomputados desde el inventario de A59 en la misma corrida sana, deterministas ×2 salvo TIEMPO, con las fronteras exactas declaradas", "suma de rangos == 69 bloques y 1663693 pasos; lectura acotada a esta traza/modelo sin afirmar viabilidad al «arreglar» bloque alguno (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A66 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "047b88a",
+      "evidencia": "A66: las 34 claves con 0 pasos están listadas por grupo y verificadas externamente; los 69 positivos solo están agregados por grupo (A60) y por concentración (A61/A62), sin distribución por magnitud de pasos",
+      "proxima_accion": "Emitir conteos y pasos de los positivos por rangos 1 / 2-10 / 11-100 / 101-1000 / >1000 reconciliando 69/1663693"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

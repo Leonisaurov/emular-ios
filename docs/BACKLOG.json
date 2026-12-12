@@ -3195,7 +3195,7 @@
       "prioridad": 4,
       "dependencias": ["B99-SEGMENTED-ENABLED"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-cambio del deshabilitado (selectedSegmentIndex por getter inalterado) y cambio+dispatch del habilitado exactamente una vez, con volcados literales", "generador determinista sin regresión en escenas 1-34 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B99 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "d535b7b",
@@ -3214,6 +3214,32 @@
       "commit_base": "d2dfe29",
       "evidencia": "A75: solo 4 patrones entre los 310 contaminados con k≥1 ({blx-reg} 196, {desplazamiento,extender} 53, {extender,blx-reg,mul} 33, {registro} 28) reconciliados con A70 (310/353667); su reparto por multiplicidad k no está emitido",
       "proxima_accion": "Emitir la matriz patrón×k de conteos (y pasos por celda) reconciliando márgenes con A75 y A70"
+    },
+    {
+      "id": "B101-PAGECONTROL-ENABLED",
+      "objetivo": "Flag `enabled` de UIPageControl: setEnabled:/isEnabled por despacho (defecto true) sobre la superficie de page control existente, con semántica fijada: deshabilitado no captura el tap en ninguna mitad, no cambia currentPage ni despacha (cadena normal observable), rehabilitar restaura el cambio+dispatch",
+      "prioridad": 4,
+      "dependencias": ["B100-DEMO-SEGMENTED-ENABLED"],
+      "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos page controls (defecto true; mecánica exacta del defecto declarada con líneas como en B91-condición)", "con false el tap en ambas mitades no cambia currentPage (getter inalterado) ni despacha (delta 0, continuación observable); rehabilitar restaura el cambio+dispatch exactamente una vez por tap (delta asertado)", "sin regresión B1-B100 (suite completa en verde, incl. page controls habilitados); resto de UIControl fuera de alcance declarado sin afirmar"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "60c0886",
+      "evidencia": "B100 integrada (escena con segmentado deshabilitado verificada en destino, con la corrección de títulos del generador vía stringWithUTF8String); UIPageControl no modela `enabled` (su cambio por mitades es incondicional hoy)",
+      "proxima_accion": "enabled de UIPageControl: defecto true y sin cambio de página ni dispatch cuando está deshabilitado"
+    },
+    {
+      "id": "V40-REGISTRO-UIKIT35",
+      "objetivo": "Registrar en el manifiesto la trigésima quinta demo UIKit de B100 (web/demos/uikit35.json, bundle demo.nucleo.uikit35, segmentado deshabilitado) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B100-DEMO-SEGMENTED-ENABLED", "V39-REGISTRO-UIKIT34"],
+      "criterios_aceptacion": ["entrada uikit35 («UIKit 35») con estado verificada solo a la evidencia Go (primer segmentado deshabilitado por la demo con setEnabled:0 sin cambio de índice ni marca; habilitado selecciona el segmento 1 con «DOS» exactamente una vez y delta asertado, de TestDemoUIKit35B100) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V39 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "9f73fa2",
+      "evidencia": "B100 integrada en main (demo uikit35 verificada por loader+Ejecutar, sha256 completo 28ffd7e945f846495df6c5c3e9bef53b4f3558f772849b41e00d899222e7b65d reverificado en destino con regeneración limpia, ruta 200 2586 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V39 probado treinta y cuatro veces",
+      "proxima_accion": "Entrada UIKit 35 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

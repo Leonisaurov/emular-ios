@@ -20194,3 +20194,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A76/B100-crítica en curso; el frente V queda libre tras V39.
+
+### 2026-12-12 07:41 — B100 integrada (escena segmentado deshabilitado); B101 y V40 asignadas
+- Objetivo: integrar B100 (trigésima quinta escena UIKit con UISegmentedControl deshabilitado) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `309840a`..`9dbdbd9` → `main` (`66502a6`..`60c0886` en la línea integrada, sobre la línea real de B99 —nunca merge—): la demo deshabilita su primer segmentado con `setEnabled:0` desde su ARM (surface elegida declarada: setSegmentTitles: de B33 con títulos vía `[NSString stringWithUTF8String:]` —la corrección del generador 9cf4022 quedó juzgada por el crítico como del generador, no parche del test: elimina las constantes NSString y crea NSString reales por svc #7 antes de arrayWithObjects:, con el rojo previo solo afirmado en prosa y asentado como `incierto` no bloqueante—) y el test por la vía real asevera por getters `isEnabled`/`selectedSegmentIndex` sobre los objetos reales (false/0 y true/0), tap en el segmento 1 del deshabilitado (230,42) sin captura, sin cambio de índice ni marca con la cadena normal observable (delta 0), y tap en el segmento 1 del habilitado (230,112) con índice exactamente 1 por getter y «DOS» exactamente una vez (delta del gesto == 1). Verificado en destino: diff = exactamente los 5 ficheros B100, gate `./maquina ./loader` verde tras el cherry-pick, sha256 completo `28ffd7e945f846495df6c5c3e9bef53b4f3558f772849b41e00d899222e7b65d` reverificado y regeneración completa de genbin sin cambios (árbol limpio, 35 escenas byte a byte idénticas); el 8766 sirve la ruta (`200 2586`), aún sin entrada en el manifiesto. Creadas B101 (`enabled` de UIPageControl) y V40 (registrar uikit35) asignadas a B y V.
+- Comando: `git cherry-pick 309840a 9cf4022 eccac41 9dbdbd9`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 2586`.
+- Estado: HECHO. Siguiente vía: A76/B101/V40 en curso.

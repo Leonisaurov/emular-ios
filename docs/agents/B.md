@@ -9371,7 +9371,7 @@
     máquina despierta y queda solo el legado en cola); el
     drenado posterior por `Ejecutar` entrega el legado una
     vez (dispara el pull, `isRefreshing` true por getter).
-    Total medido: **5 llamadas `Ejecutar(1)`** hasta vaciar
+    Total asertado (B129-condición): **5 llamadas `Ejecutar(1)`** hasta vaciar
     cola y cerrar eventos, en ambos subcasos; al vaciarse la
     cola ya constan marcas=[BYPASS] y (habilitado)
     refrescando=true. Es decir: NO en la misma llamada de

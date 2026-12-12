@@ -46,6 +46,15 @@ func montarMixtaInversaB129(t *testing.T, deshab bool) (*Maquina, uint32) {
 	if m.colaToques[0].vista != 0x9000 || m.colaToques[1].sel != "touchesEnded:withEvent:" {
 		t.Fatalf("cola inversa=%+v, esperado bypass a 0x9000 y legado ended", m.colaToques)
 	}
+	// Coords pre-drenado de AMBOS ítems (entradas literales del
+	// montaje: bypass a (160,200), ended del pan a (160,200) con
+	// dy=100 desde began (160,100)), leídas de la propia cola.
+	if bypass := m.colaToques[0]; bypass.x != 160 || bypass.y != 200 {
+		t.Fatalf("coords bypass pre-drenado=(%v,%v), esperado (160,200)", bypass.x, bypass.y)
+	}
+	if legado := m.colaToques[1]; legado.x != 160 || legado.y != 200 {
+		t.Fatalf("coords legado pre-drenado=(%v,%v), esperado (160,200)", legado.x, legado.y)
+	}
 	// Al cerrar el ocupado, FinalizarEvento drena el bypass de
 	// cabeza en el acto (drenarToqueBypass al quedar sin evento
 	// activo): el bypass se entrega AQUÍ (su evento queda en
@@ -118,6 +127,9 @@ func TestPullColaMixtaInversaB129(t *testing.T) {
 	calls, marcasAlVaciar, refrescandoAlVaciar := drenarContandoB129(t, m, ref)
 	t.Logf("pull-mixta-inversa: %d llamadas Ejecutar(1) hasta drenar; al vaciar cola marcas=%q refrescando=%v",
 		calls, marcasAlVaciar, refrescandoAlVaciar)
+	if calls != 5 {
+		t.Fatalf("conteo de drenado=%d llamadas Ejecutar(1), esperado exactamente 5 asertado (B129)", calls)
+	}
 	if len(m.Mensajes) != 1 || m.Mensajes[0] != "BYPASS" {
 		t.Fatalf("marcas finales=%q, esperado [BYPASS] exactamente una vez (entrega única del bypass)", m.Mensajes)
 	}
@@ -151,6 +163,9 @@ func TestPullColaMixtaInversaB129(t *testing.T) {
 	calls2, marcasAlVaciar2, refrescandoAlVaciar2 := drenarContandoB129(t, m2, ref2)
 	t.Logf("pull-mixta-inversa-off: %d llamadas; al vaciar cola marcas=%q refrescando=%v",
 		calls2, marcasAlVaciar2, refrescandoAlVaciar2)
+	if calls2 != 5 {
+		t.Fatalf("conteo deshabilitado=%d llamadas Ejecutar(1), esperado exactamente 5 asertado (B129)", calls2)
+	}
 	if len(m2.Mensajes) != 1 || m2.Mensajes[0] != "BYPASS" {
 		t.Fatalf("deshabilitada: marcas=%q, esperado [BYPASS] exactamente una vez", m2.Mensajes)
 	}

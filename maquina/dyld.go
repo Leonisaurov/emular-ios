@@ -2174,9 +2174,9 @@ func (m *Maquina) Llamar(simbolo string) error {
 		case "setCancelsTouchesInView:":
 			// API común de recognizer (B78): bool en r2 (≠0 cancela,
 			// basura ≠0 también como en enabled B70). Defecto true
-			// al nacer (panRecogDe, todos los tipos). Con false el
-			// flag se guarda, pero la entrega simultánea a la vista
-			// está bloqueada documentada (B78/B.md): sin simular.
+			// al nacer (panRecogDe, todos los tipos). Con false, el
+			// pan puro entrega además a la vista (B79: cola
+			// existente extendida, drenada al terminar el evento).
 			recog := m.panRecogDe(receptor)
 			recog.CancelaTouches = m.Registros.R[2] != 0
 			m.Registros.R[0] = receptor
@@ -4139,6 +4139,53 @@ func (m *Maquina) encolarToque(selector string, x, y float32) {
 	m.colaToqueSel = selector
 }
 
+// encolarToqueVista (B79): encola en la MISMA cola existente una
+// entrega con destino/bypass (vista adjunta del recognizer) para
+// drenarla al terminar el evento del recognizer, sin segundo
+// evento concurrente. Solo la llaman las fases moved/ended de un
+// pan puro con cancelsTouchesInView=false (acotado, declarado).
+// Mismo límite FIFO de 16: si está llena, se descarta (declarado).
+func (m *Maquina) encolarToqueVista(vista uint32, selector string, x, y float32) {
+	if len(m.colaToques) >= 16 {
+		return
+	}
+	m.colaToques = append(m.colaToques, toqueEnCola{x: x, y: y, sel: selector, vista: vista, bypass: true})
+	m.tocoPendiente, m.colaToqueX, m.colaToqueY = true, x, y
+	m.colaToqueSel = selector
+}
+
+// drenarToqueBypass (B79): si la cabeza de la cola es un ítem
+// bypass y no hay evento activo, lo entrega a su vista destino
+// saltando el bloque del recognizer (cadena normal reutilizada
+// por enviarToqueSelector con colaBypassVista one-shot). Lo llaman
+// las salidas sin evento activo de FinalizarEvento; los ítems
+// legados en cabeza no se tocan aquí (siguen su drenado en Paso).
+func (m *Maquina) drenarToqueBypass() {
+	if m.EventoActivo || len(m.colaToques) == 0 {
+		return
+	}
+	t := m.colaToques[0]
+	if !t.bypass {
+		return
+	}
+	m.colaToques = m.colaToques[1:]
+	m.tocoPendiente = false
+	m.colaToqueSel = ""
+	m.terminada = false
+	m.colaBypassVista = t.vista
+	_ = m.enviarToqueSelector(t.sel, t.x, t.y)
+	m.colaBypassVista = 0
+}
+
+// panPuroParaBypass (B79): solo el pan general entra en la doble
+// entrega (moved/ended con cancelsTouchesInView=false); pinch,
+// rotation, edge-pan, press y demás tipos nunca encolan bypass
+// (no interactúan con esta ruta por construcción).
+func panPuroParaBypass(recog *PanRecogUI) bool {
+	return !recog.EsTap && !recog.EsLongPress && !recog.EsSwipe &&
+		!recog.EsPinch && !recog.EsRotation && !recog.EsEdgePan && !recog.EsPress
+}
+
 // scrollPanCandidato (B27): UIScrollView que puede recibir un pan en
 // (x,y): habilitado para scroll de usuario, con contenido desplazable
 // en algún eje (contenido > bounds) y alcanzable (oculto/modal/nav/
@@ -4198,6 +4245,12 @@ func (m *Maquina) aplicarPan(x, y float32) {
 }
 
 func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
+	// B79: bypass one-shot del drenado de la cola (destino fijado
+	// por drenarToqueBypass/Paso solo durante esta llamada): salta
+	// los bloques de captura del recognizer (y del scroll-pan) y
+	// sigue la cadena normal hasta la vista. Vacío = entrega normal.
+	bypassVista := m.colaBypassVista
+	m.colaBypassVista = 0
 	if !m.HLE.UIActiva || m.HLE.VistaObjeto == 0 {
 		// Demo con ventana clave visible (makeKeyAndVisible vía svc #7):
 		// la ventana visible ES la UI activa a efectos de toque —los
@@ -4433,7 +4486,7 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 			return nil
 		}
 	}
-	if selector == "touchesMoved:withEvent:" && m.panRecogActivo {
+	if selector == "touchesMoved:withEvent:" && m.panRecogActivo && bypassVista == 0 {
 		recog := m.panRecogDe(m.panRecogObj)
 		m.TocX, m.TocY = x, y
 		m.ToquesUIKit = true
@@ -4518,10 +4571,17 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 			}
 		} else {
 			m.despacharPanRecog(m.panRecogObj, x, y, gestoChanged)
+			// B79: doble entrega acotada — solo pan puro con
+			// cancelsTouchesInView=false: la vista adjunta recibe
+			// además su touchesMoved al terminar este evento (cola
+			// existente extendida, drenada sin concurrencia).
+			if !recog.CancelaTouches && panPuroParaBypass(recog) {
+				m.encolarToqueVista(recog.Vista, "touchesMoved:withEvent:", x, y)
+			}
 			return nil
 		}
 	}
-	if selector == "touchesEnded:withEvent:" && m.panRecogActivo {
+	if selector == "touchesEnded:withEvent:" && m.panRecogActivo && bypassVista == 0 {
 		obj := m.panRecogObj
 		recog := m.panRecogDe(obj)
 		m.panRecogActivo = false
@@ -4616,6 +4676,12 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		}
 		m.despacharPanRecog(obj, x, y, gestoEnded)
 		m.panRecogDe(obj).Estado = gestoPosible
+		// B79: espejo del moved — con flag=false y pan puro, la
+		// vista adjunta recibe además su touchesEnded al terminar
+		// el evento del recognizer (un solo ended por destino).
+		if !recog.CancelaTouches && panPuroParaBypass(recog) {
+			m.encolarToqueVista(recog.Vista, "touchesEnded:withEvent:", x, y)
+		}
 		return nil
 	}
 	// Slider (B30): began sobre un UISlider lo captura ANTES que el
@@ -4802,13 +4868,13 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 			return nil
 		}
 	}
-	if selector == "touchesMoved:withEvent:" && m.panActivo {
+	if selector == "touchesMoved:withEvent:" && m.panActivo && bypassVista == 0 {
 		m.aplicarPan(x, y)
 		m.TocX, m.TocY = x, y
 		m.ToquesUIKit = true
 		return nil
 	}
-	if selector == "touchesEnded:withEvent:" && m.panActivo {
+	if selector == "touchesEnded:withEvent:" && m.panActivo && bypassVista == 0 {
 		if x != m.panX0 || y != m.panY0 {
 			m.aplicarPan(x, y)
 			m.panActivo = false

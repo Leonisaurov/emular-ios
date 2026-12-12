@@ -243,6 +243,12 @@ type marcoEvento struct {
 type toqueEnCola struct {
 	x, y float32
 	sel  string
+	// B79 (extensión acotada de la cola existente, vía B78): destino
+	// y bypass para la doble entrega con cancelsTouchesInView=false
+	// solo en pan moved/ended. Cero/vacío = ítem legado (sin destino
+	// ni bypass), drenado como siempre por Paso.
+	vista  uint32
+	bypass bool
 }
 
 // Maquina es una instancia de ejecución. Un solo hilo cooperativo (D6).
@@ -316,6 +322,7 @@ type Maquina struct {
 	colaToqueY       float32
 	colaToqueSel     string        // selector encolado (touchesBegan/Moved/Ended)
 	colaToques       []toqueEnCola // FIFO de fases pendientes (began/moved/ended)
+	colaBypassVista uint32        // B79: destino bypass en drenado (one-shot, sin concurrencia)
 	// Pan de scroll (B27): gesto activo sobre un UIScrollView (ancla y
 	// offsets al empezar); un solo toque modelado, como TocX/TocY.
 	panActivo        bool
@@ -796,6 +803,12 @@ func (m *Maquina) FinalizarEvento() {
 		if !marco.preserva {
 			m.terminada = true
 		}
+		if !m.EventoActivo {
+			// B79: al quedar sin evento activo se drena el bypass
+			// pendiente (encolado en la fase del recognizer), si es
+			// la cabeza de la cola; sin segundo evento concurrente.
+			m.drenarToqueBypass()
+		}
 		return
 	}
 	if n := len(m.pilaMarcos); n > 0 && (!eventoLifo || m.Registros.R[15] == m.eventoRetorno) {
@@ -856,6 +869,11 @@ func (m *Maquina) FinalizarEvento() {
 	}
 	m.EventoActivo = false
 	m.EventoPreserva = false
+	// B79: sin evento activo, drenar el bypass pendiente de la cola
+	// existente (doble entrega cancelsTouchesInView=false, pan
+	// moved/ended): arranca como evento nuevo secuencial, nunca
+	// concurrente (invariante de un solo evento activo).
+	m.drenarToqueBypass()
 }
 
 // Terminada informa de si la máquina ha completado su flujo o está esperando
@@ -1101,7 +1119,16 @@ func (m *Maquina) Paso() error {
 			fmt.Fprintf(os.Stderr, "TOQUECOLA paso=%d sel=%s x=%v y=%v pendientes=%d\n",
 				m.Pasos, t.sel, t.x, t.y, len(m.colaToques))
 		}
-		_ = m.enviarToqueSelector(t.sel, t.x, t.y)
+		if t.bypass {
+			// B79: drenado con destino/bypass (la entrega salta el
+			// bloque del recognizer y sigue la cadena normal a la
+			// vista); sin evento activo (condición de arriba).
+			m.colaBypassVista = t.vista
+			_ = m.enviarToqueSelector(t.sel, t.x, t.y)
+			m.colaBypassVista = 0
+		} else {
+			_ = m.enviarToqueSelector(t.sel, t.x, t.y)
+		}
 	}
 	// El giroscopio emulado se entrega como lectura de dispositivo en el
 	// límite del bucle. Se modela en el campo de velocidad angular del cuerpo

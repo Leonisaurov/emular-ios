@@ -5166,6 +5166,70 @@
     ok  	nucleo/maquina	0.006s
     ```
 
+- Entrega B71 (2026-12-11, misma rama, sin push; commits `8430fa0`
+  escena 21 generador+JSON, `0250d9a` test —este handoff va en el
+  siguiente). Vigesimoprimera escena web ejecutable con recognizer
+  deshabilitado `web/demos/uikit21.json` (bundle
+  `demo.nucleo.uikit21`, NO registrada en `web/demos.js`: eso lo
+  hará V con esta evidencia; ruta `demos/uikit21.json`, 1513 B,
+  sha256 nuevo `34c14ed8…53b6497526a`), generada por
+  `cmd/genbin/uikit21.go` reutilizando el mini-ensamblador y los
+  campos `clases`/`metodos` (escenas 1–20 y demás fixtures de
+  genbin byte a byte intactos: mismos sha256 tras regenerar — en
+  la misma corrida, `git status` limpio tras regenerar dos veces).
+  Mapa: el ARM de la demo crea por `_objc_msgSend` (svc #7) la
+  ventana clave visible y una `UIView` objetivo (20,20,280,280),
+  crea un `UIPanGestureRecognizer` con `initWithTarget:action:`
+  (target = la ventana creada por la demo; acción `alMover:`), lo
+  adjunta con `addGestureRecognizer:` y lo DESHABILITA con
+  `setEnabled:0` desde la propia demo — selectores y semántica
+  exactos de B70 (defecto true; deshabilitado no captura). El IMP
+  de `alMover:` es ARM real (clase `UIWindow` en `metodos`): lee
+  `translationInView:` vía svc #7 DURANTE el callback y deja marca
+  «PAN» vía `_NSLog` (svc #6, como en
+  B43/B44/B46/B48/B50/B57/B59/B61/B63/B65/B67/B69). Layout fijo
+  del IMP (mov r0,r2 + movw/movt r1 + svc #7 = 4 instrucciones):
+  al retornar el getter el PC es IMP+0x10, con r0/r1 = translation
+  en bits — el test avanza instrucción a instrucción hasta ese PC
+  y lee los registros EN ese instante, dentro del IMP (mismo
+  método que B42-condiciones/B44/B48/B59/B61/B63/B65/B67/B69).
+  Test por la vía real (`TestDemoUIKit21B71`: loader JSON →
+  `Ejecutar`, sin montar HLE a mano ni fijar `UIActiva` — la
+  promoción V5 actúa en el primer toque, como en
+  B44/B46/B48/B59/B61/B63/B65/B67): `isEnabled=false` leído por
+  getter svc #7 del objeto real de la demo; (a) began dentro de la
+  vista + moved ⇒ SIN captura ni dispatch del pan ni marca
+  (began+moved caen al fallback sin handler observable:
+  `ToquesEntregados` +2 en la ruta demo, donde no hay clase de
+  vista genérica con PCs 0x710x —en el arnés fabricado de B70 sí
+  los hay: `0x7102/0x7101/0x7100`—); (b) rehabilitar con
+  `setEnabled:1` por dispatch sobre el recognizer de la demo y
+  repetir began+moved ⇒ began/changed despachados con la
+  translation acumulada leída dentro del IMP ((0,0)→(40,20)) y
+  marca «PAN», ended a `possible`. Determinismo: dos
+  regeneraciones seguidas dejan el árbol limpio y el mismo sha256.
+  Servida en el 8773 (sigue vivo): `curl …/demos/uikit21.json` →
+  `200 1513`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit21B71 -v ./maquina/
+    === RUN   TestDemoUIKit21B71
+        uikit21_demo_b71_test.go:140: uikit21-demo: ventana=0x4000 vista=0x4004 pan=0x4008 IMP=0x814C deshabilitado por la demo
+        uikit21_demo_b71_test.go:171: uikit21-deshabilitado: sin captura ni dispatch; began+moved caen al fallback observable
+        uikit21_demo_b71_test.go:205: uikit21-rehabilitado: began/moved despachan con translation en callback; ended a possible
+    --- PASS: TestDemoUIKit21B71 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.002s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit21.json
+    200 1513
+    $ sha256sum web/demos/uikit21.json
+    34c14ed83f3750919af901a84d08c5663609258b020d83b28593953b6497526a  web/demos/uikit21.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.383s
+    ok  	nucleo/loader	0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

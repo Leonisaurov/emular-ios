@@ -4683,6 +4683,40 @@ func (m *Maquina) aplicarPan(x, y float32) {
 		maxY := vista.ContentAlto - vista.Rect[3]
 		vista.ContentOffsetY = minF32(maxF32(m.panOffY0-dy, 0), maxY)
 	}
+	// Pull-to-refresh (B115): desde el tope (offsetY al empezar
+	// == 0), un desplazamiento del dedo hacia abajo que supera
+	// umbralPullRefresh dispara UNA vez por gesto el refresh
+	// adjunto (hijo del scroll por jerarquía), respetando la
+	// guarda B113 (deshabilitado no inicia). Sin adjunto o ya
+	// disparado en este gesto, nada. Sin eventos despachados:
+	// solo fija el estado Refrescando (como beginRefreshing).
+	if m.panOffY0 == 0 && dy > umbralPullRefresh && !m.panRefrescoHecho {
+		if ref := m.refrescoAdjunto(m.panScroll); ref != 0 {
+			if rv := m.HLE.Vistas[ref]; !rv.RefrescoDeshabilitado {
+				rv.Refrescando = true
+				m.panRefrescoHecho = true
+				m.Diag.Evento("hle", fmt.Sprintf("UIRefreshControl 0x%X pull-to-refresh disparado por pan dy=%.0f>%.0f sobre scroll 0x%X", ref, dy, float32(umbralPullRefresh), m.panScroll))
+			}
+		}
+	}
+}
+
+// refrescoAdjunto (B115): UIRefreshControl hijo del scroll por
+// jerarquía (Padre == scroll, fijable con addSubview: real).
+// Primero en orden descendente (espejo de los candidatos);
+// 0 si no hay ninguno adjunto.
+func (m *Maquina) refrescoAdjunto(scrollObj uint32) uint32 {
+	objetos := make([]uint32, 0)
+	for obj, v := range m.HLE.Vistas {
+		if v.Clase == "UIRefreshControl" && v.Padre == scrollObj {
+			objetos = append(objetos, obj)
+		}
+	}
+	if len(objetos) == 0 {
+		return 0
+	}
+	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
+	return objetos[0]
 }
 
 func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
@@ -5347,6 +5381,7 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 			m.panActivo, m.panScroll = true, obj
 			m.panX0, m.panY0 = x, y
 			m.panOffX0, m.panOffY0 = vista.ContentOffsetX, vista.ContentOffsetY
+			m.panRefrescoHecho = false // B115: latch por gesto, se rearme en cada began
 			m.TocX, m.TocY = x, y
 			m.ToquesUIKit = true
 			m.Diag.Evento("hle", fmt.Sprintf("scroll pan iniciado sobre 0x%X en %.0f,%.0f", obj, x, y))

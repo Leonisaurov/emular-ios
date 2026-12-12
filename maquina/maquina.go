@@ -331,6 +331,7 @@ type Maquina struct {
 	panY0            float32
 	panOffX0         float32
 	panOffY0         float32
+	panRefrescoHecho bool // B115: pull-to-refresh ya disparado en este gesto (una vez por gesto)
 	// Gesto de slider (B30): began capturado sobre un UISlider (antes
 	// que el pan de scroll). Relativo si el began cayó sobre el thumb.
 	sliderActivo   bool

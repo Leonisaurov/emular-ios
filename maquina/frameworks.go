@@ -365,6 +365,11 @@ func anchoSegmento(v *VistaUI) float32 {
 // (constante declarada, B35).
 const altoFilaPicker = 36
 
+// umbralPullRefresh es el desplazamiento vertical hacia abajo
+// (del dedo, dy>umbral) desde el tope (offsetY inicial 0) que
+// dispara el pull-to-refresh (B115; constante declarada).
+const umbralPullRefresh = 60
+
 // anchoComponentePicker (B35): ancho en puntos de cada componente —
 // entero (anchoDelRect/n truncado); la franja derecha restante no es
 // de ningún componente, ni al pintar ni al tocar (espejo B33).

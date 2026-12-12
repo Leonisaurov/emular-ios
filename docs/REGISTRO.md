@@ -19839,3 +19839,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A62/B80 en curso; el frente V queda libre tras V29.
+
+### 2026-12-12 05:59 — B80 integrada (escena de doble entrega cancels=false); B81 y V30 asignadas
+- Objetivo: integrar B80 (vigesimoquinta escena UIKit) cumpliendo su condición de scopes.
+- Hecho: cherry-pick `63789c8`..`3712588` → `main` (`7efe170`..`02818bf` en la línea integrada): la demo crea su vista propia con touchesMoved/touchesEnded propios y un pan con `setCancelsTouchesInView:0` desde la demo; el test por la vía real asevera la secuencia [PAN PAN VISTA-MOVED PAN VISTA-ENDED] (began sin vista, translation leída en el IMP) y el control true sin entregas. La corrección de runtime incluida (`SaltoSVC` solo desde el stub en el intérprete) quedó completa tras la condición: la guarda ahora captura `saltoPrevio` antes de `FinalizarEvento` y cede cuando el destino tras finalizar+drenar difiere, con la batería B78/B79/B80 verde también en `IOS_EVENT_SCOPES=1` (8/8 en re-crítica, que en ronda 1 fallaba «el evento no retornó») y rojos literales (scopes pre-fix y default con la guarda desactivada temporalmente, declarados) en B.md. Verificado en destino: gate `./maquina ./loader` verde tras el cherry-pick, WASM reconstruido (`setCancelsTouchesInView` en el binario), sha256 `d88b956e…20f35829` reverificado y regeneración completa de genbin sin cambios en las 25 escenas (solo el artefacto `web/sonda.wasm` reconstruido queda por commitear en este asiento), pese al disco al ~100 % (183-296 MiB libres; la caché de Go ya estaba limpia y no se tocaron temporales ajenos). Creadas B81 (UIStackView mínimo) y V30 (registrar uikit25) asignadas a B y V.
+- Comando: `git cherry-pick 63789c8 fccea29 ffe3407 14924a1 35894e7 3712588`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A62-crítica/B81/V30 en curso.

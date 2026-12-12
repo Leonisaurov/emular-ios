@@ -2623,7 +2623,7 @@
       "prioridad": 4,
       "dependencias": ["B79-CANCELSTOUCHES-FALSE"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera la doble entrega (recognizer y vista de la demo) solo con false, con el control true/línea base en carga fresca, con volcados literales", "generador determinista sin regresión en escenas 1-24 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B79 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "923c5d1",
@@ -2642,6 +2642,32 @@
       "commit_base": "14894c7",
       "evidencia": "A61: la curva global top-n cierra en 103/1663693 con n=2 al 85,21 % (ambos desplazamiento); la concentración intra-grupo (p. ej. top-2 desplazamiento sobre sus 1541496) no está emitida",
       "proxima_accion": "Emitir top-1/top-2 intra-grupo sobre el inventario de A59 reconciliando totales con A60"
+    },
+    {
+      "id": "B81-UISTACKVIEW",
+      "objetivo": "Modelo UIStackView mínimo: axis (0 vertical/1 horizontal) y spacing por despacho entero, addArrangedSubview: registra la vista ordenada, y el layout reparte el rect del stack entre las arranged subviews en orden con el spacing declarado, fijado por frames leídos tras añadir",
+      "prioridad": 4,
+      "dependencias": ["B80-DEMO-CANCELSTOUCHES"],
+      "criterios_aceptacion": ["setAxis:ring/axis y setSpacing:ring/spacing por _objc_msgSend con defectos declarados y round-trip discriminante en dos objetos", "addArrangedSubview: en 3 vistas con frames: cada arrangedSubView recibe el sub-rect esperado según eje/spacing (frames leídos por getter de frame), en orden de adjunción", "sin arranged subviews sin crash; spacing con rect insuficiente declarado (frames clampados o solapados, fijado por test); sin regresión B1-B80"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "02818bf",
+      "evidencia": "B80 integrada (escena de doble entrega cancels=false verificada en destino, con la corrección SaltoSVC en scopes); UIStackView no modelado en el catálogo HLE",
+      "proxima_accion": "StackView mínimo: eje/spacing por despacho y reparto de frames entre arranged subviews"
+    },
+    {
+      "id": "V30-REGISTRO-UIKIT25",
+      "objetivo": "Registrar en el manifiesto la vigesimoquinta demo UIKit de B80 (web/demos/uikit25.json, bundle demo.nucleo.uikit25, cancels=false) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B80-DEMO-CANCELSTOUCHES", "V29-REGISTRO-UIKIT24"],
+      "criterios_aceptacion": ["entrada uikit25 («UIKit 25») con estado verificada solo a la evidencia Go (pan con setCancelsTouchesInView:0 desde la demo despacha began/changed/ended y la vista propia recibe moved/ended tras el IMP en secuencia asertada, con el control true sin entregas de TestDemoUIKit25B80, también verde en IOS_EVENT_SCOPES=1) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V29 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "9f73fa2",
+      "evidencia": "B80 integrada en main (demo uikit25 verificada por loader+Ejecutar, sha d88b956e…20f35829 reverificado en destino con regeneración limpia, ruta 200 1765 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V29 probado veinticuatro veces",
+      "proxima_accion": "Entrada UIKit 25 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -5639,6 +5639,79 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Resolución B79 del bloqueo B78 (2026-12-11, misma rama, sin
+  push; commits `e33f9b8` modelo, `802a11b` tests —esta nota va
+  en el siguiente). La entrada B78 queda como registro histórico
+  del bloqueo; desde B79 la semántica `cancelsTouchesInView=false`
+  SÍ entrega a la vista, por la vía registrada (corregida en la
+  condición editorial): extender la cola EXISTENTE, sin crear
+  una paralela ni tocar `IOS_TOUCH_NESTED`.
+  - MECANISMO elegido (declarado): `toqueEnCola` extendido con
+    `vista`+`bypass` (`maquina/maquina.go:243` zona; cero = ítem
+    legado intacto). Solo un pan puro
+    (`panPuroParaBypass`, `maquina/dyld.go:4103` zona: excluye
+    tap/long-press/swipe/pinch/rotation/edge-pan/press) con flag
+    false encola bypass en moved (`maquina/dyld.go:4498`) y en
+    ended (`maquina/dyld.go:4602`), mismo límite FIFO 16 (si está
+    llena se descarta, declarado). El drenado ocurre sin segundo
+    evento concurrente: al terminar el evento del recognizer,
+    `FinalizarEvento` llama a `drenarToqueBypass`
+    (`maquina/maquina.go:810` scopes y `:866` normal;
+    `maquina/dyld.go:4082`), que fija `colaBypassVista` one-shot
+    y re-entra a `enviarToqueSelector` saltando los bloques de
+    recognizer y scroll-pan (`bypassVista == 0` en
+    `maquina/dyld.go:4409`, `:4504`, `:4791`, `:4797`) y siguiendo
+    la cadena normal hasta la vista (0x7101 moved / 0x7100 ended
+    observables). El drenado de `Paso` acepta también ítems
+    bypass por la misma vía (respaldo si no hubo evento que
+    cerrar). Invariante de un solo evento activo intacto: el
+    recognizer termina antes de que la vista reciba la suya.
+  - Semántica fijada por test: began NO entrega a la vista
+    (alcance moved/ended); moved/ended llegan a la vista tras el
+    IMP del recognizer, en orden, y el recognizer cierra a
+    `possible` sin ended duplicado ni perdido; el flag false no
+    deshabilita (`enabled` B70 aparte e intacto). Con true
+    (defecto) la entrega es la línea base B78 caracterizada
+    (tests B78 verdes). Sin captura con false (deshabilitado o
+    punto fuera de la vista) la entrega normal a vistas sigue
+    intacta (0x7102/0x7101, sin bypass encolado). Pinch con false
+    no interactúa por construcción (`panPuroParaBypass` lo
+    excluye): secuencia de dos dedos normal y cola vacía, fijado
+    por test B79 además de la suite pinch/rotation B58/B60.
+    Robo de slot (B45-condiciones), dos dedos, scopes/componentes
+    anidados de eventos y resto de rutas: suite completa verde
+    como evidencia.
+  - Nota de entorno: el disco estaba al 99 % (344M libres) y se
+    liberó con `go clean -cache` sin borrar temporales ajenos.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestCancelsTouches' -v ./maquina/
+    === RUN   TestCancelsTouchesLineaBaseB78
+        cancelstouches_b78_test.go:40: cancels-base: began/moved/ended despachan solo al recognizer; la vista no recibe touches
+    --- PASS: TestCancelsTouchesLineaBaseB78 (0.00s)
+    === RUN   TestCancelsTouchesDefectoRoundTripB78
+        cancelstouches_b78_test.go:94: cancels-defecto-roundtrip: defecto true en pan/tap, round-trip con basura y sin contagio
+    --- PASS: TestCancelsTouchesDefectoRoundTripB78 (0.00s)
+    === RUN   TestCancelsTouchesTrueEsLineaBaseB78
+        cancelstouches_b78_test.go:123: cancels-true: entrega identica a la linea base caracterizada
+    --- PASS: TestCancelsTouchesTrueEsLineaBaseB78 (0.00s)
+    === RUN   TestCancelsTouchesFalseDobleEntregaB79
+        cancelstouches_b78_test.go:204: cancels-false-doble: recognizer y vista reciben moved/ended en orden secuencial
+    --- PASS: TestCancelsTouchesFalseDobleEntregaB79 (0.00s)
+    === RUN   TestCancelsTouchesFalseSinCapturaB79
+        cancelstouches_b78_test.go:246: cancels-false-sincaptura: entrega normal intacta deshabilitado y fuera de la vista
+    --- PASS: TestCancelsTouchesFalseSinCapturaB79 (0.00s)
+    === RUN   TestCancelsTouchesFalsePinchNoInteractuaB79
+        cancelstouches_b78_test.go:279: cancels-false-pinch: pinch con false despacha normal y no encola bypass
+    --- PASS: TestCancelsTouchesFalsePinchNoInteractuaB79 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.004s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.337s
+    ok  \tnucleo/loader\t0.005s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -1433,3 +1433,58 @@ Verificación V24 (literal): `node --check web/demos.js` y
 clave `"UIKit 19": "uikit19"` y de la opción `value="uikit19"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V25 — Registro de la vigésima demo UIKit de B69 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B68/B69: toolbar, demo uikit20 y tests);
+nada de V1–V24 se perdió al hacer `git reset --hard main` (punta tras
+la integración B69), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V24 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit20"`, nombre visible
+  «UIKit 20», `bundle "demo.nucleo.uikit20"`, `archivo
+  "demos/uikit20.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de toolbar sin CSS
+  nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "barra de
+  herramientas UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 34`, siguiente al de «UIKit 19»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  `UIToolbar` con cuatro `UIBarButtonItem` fijados por `setItems:`
+  desde la demo, taps en segmentos 0 y 2 con títulos «Uno»/«Tres»
+  leídos dentro del IMP, segmento sin acción y fuera del rect sin
+  dispatch (`TestDemoUIKit20B69`, `docs/agents/B.md:5057-5064`); ruta
+  HTTP 200 (2290 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 20": "uikit20"` en `DEMOS_POR_APP`, junto a
+  «UIKit 19» (nunca por bundle).
+- `web/index.html`: `<option value="uikit20">UIKit 20 · barra de
+  herramientas</option>` en `#demo-select`, tras la de UIKit 19.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V24): antes grid generado 33
+items (29 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 39; después **grid generado 34 items (30 sin dock + 4
+duplicadas) / dock 4 / lista 40**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v25.mjs`): click en
+`.app[data-app="UIKit 20"]` → Ejecutar (un lote; la demo termina en 132
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit20`, eventos `UIBarButtonItem alloc` /
+`initWithTitle:action:` ×4 / `UIToolbar setItems:` reales,
+`errores=[]`. Captura `~/Develop/.tmp/v25-uikit20.png`: la toolbar con
+sus cuatro segmentos Uno/Dos/Tres/Cuatro visible en el teléfono. El
+gate conjunto en destino (8766, `cdp-check` + click «UIKit 20») lo
+ejecuta el orquestador al integrar.
+
+Verificación V25 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit20.json` → `200 2290`;
+`curl …/demos.js` → `200 44317` (8772 de este worktree); grep de la
+clave `"UIKit 20": "uikit20"` y de la opción `value="uikit20"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

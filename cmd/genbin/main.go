@@ -440,4 +440,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B112: cuadragésima primera escena web (date picker deshabilitado) uikit41.json.
+	if err := escribirUIKit41Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

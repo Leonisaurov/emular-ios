@@ -2491,37 +2491,3 @@ Verificación V43 (literal): `node --check web/demos.js` y
 clave `"UIKit 38": "uikit38"` y de la opción `value="uikit38"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
-
-## V43 — Registro de la trigesimooctava demo UIKit de B106 (2026-12-11)
-
-Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
-solo adiciones de `main` (B106: picker deshabilitado, demo uikit38 y
-sonda); nada de V1–V42 se perdió al hacer `git reset --hard main`
-(punta tras la integración B106), y el árbol quedó limpio incluido
-`docs/BACKLOG.json`.
-
-Registrado con el patrón probado de V3/V6–V42 y cableado completo por
-nombre:
-
-- `web/demos.js`: entrada nueva `id "uikit38"`, nombre visible
-  «UIKit 38», `bundle "demo.nucleo.uikit38"`, `archivo
-  "demos/uikit38.json"`, `tipo demo`, icono del sistema existente
-  (`app__icon--galeria` reutilizada, SVG propio de ruedas de picker
-  sin CSS nuevo), `categoria "Sistema"` (la misma que las demos UIKit
-  anteriores), `arquitectura "ARMv7"`, `descripcion "selector
-  deshabilitado UIKit"`, `mejora: true`, `enLauncher: true`
-  (`ordenLauncher: 52`, siguiente al de «UIKit 37»), sin dock.
-  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
-  primer picker deshabilitado por la demo con `setEnabled:0` sin
-  cambio de selección ni marca en ambas componentes (getter inalterado
-  antes/después e intermedio); habilitado selecciona fila1/comp1 con
-  su marca exactamente una vez y delta asertado
-  (`TestDemoUIKit38B106`, `docs/agents/B.md:7774-7778`); ruta HTTP 200
-  (3912 B); click-through verificado por sonda propia.
-- `web/arranque.js`: `"UIKit 38": "uikit38"` en `DEMOS_POR_APP`, junto a
-  «UIKit 37» (nunca por bundle).
-- `web/index.html`: `<option value="uikit38">UIKit 38 · selector
-  deshabilitado</option>` en `#demo-select`, tras la de UIKit 37.
-
-Conteos replicando `generarLauncher()` (shim de `window` en node, tres
-definiciones 

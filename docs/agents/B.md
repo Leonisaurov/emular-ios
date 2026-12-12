@@ -7579,6 +7579,68 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B104 (2026-12-11, misma rama, sin push; commits
+  `bf3a782` escena 37 generador+JSON, `4a52214` test —este
+  handoff va en el siguiente). Trigésima séptima escena web
+  ejecutable con search bar deshabilitada
+  `web/demos/uikit37.json` (bundle `demo.nucleo.uikit37`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit37.json`, 2084 B, sha256 nuevo
+  `35f5f5e1…b2f4a6892a39eb8`), generada por
+  `cmd/genbin/uikit37.go` reutilizando el mini-ensamblador y los
+  campos `clases`/`metodos`, patrón de las escenas
+  habilitado/deshabilitado previas (escenas 1–36 y demás fixtures
+  de genbin byte a byte intactos: mismos sha256 tras regenerar
+  — en la misma corrida, `git status` limpio tras regenerar dos
+  veces). Mapa: el ARM de la demo crea por `_objc_msgSend`
+  (svc #7) la ventana clave visible y DOS `UISearchBar`
+  disjuntas (20,20,280,44) y (20,90,280,44), cada una con texto
+  inicial «Hola» vía `setText:` (NSString creado por la demo
+  con `[NSString stringWithUTF8String:]`, vía B56/B75) y un
+  delegate real creado por la demo (clases
+  `DelegadoUno`/`DelegadoDos`) con `searchBar:textDidChange:`
+  exacto registrado en `metodos` bajo su clase, IMPs ARM reales
+  que marcan «UNO»/«DOS» vía `_NSLog`; DESHABILITA la primera
+  con `setEnabled:0` desde la propia demo — semántica exacta de
+  B103 (solo-UISearchBar; en este modelo el tap no enfoca en
+  ningún estado y la edición llega por
+  `insertText:`/`deleteBackward:`). Test por la vía real
+  (`TestDemoUIKit37B104`: loader JSON → `Ejecutar`, sin montar
+  HLE a mano ni fijar `UIActiva` — promoción V5 en el primer
+  toque): `isEnabled`/texto por getters svc #7 de ambos
+  objetos reales = false/«Hola» y true/«Hola»; (a) tap
+  completo (began+ended en 160,42) + `insertText: «!»` por el
+  arnés sobre la DESHABILITADA ⇒ sin cambio de texto (getter
+  inalterado), sin marca de su delegate y con la cadena normal
+  observable (delta `EventosBucle` 0); (b) tap (160,112) +
+  `insertText:` equivalente sobre la HABILITADA ⇒ el texto
+  cambia exactamente a «Hola!» por getter y su marca «DOS»
+  exactamente una vez (delta total tap+insert == 1 asertado).
+  Determinismo: dos regeneraciones seguidas dejan el árbol
+  limpio y el mismo sha256. Servida en el 8773 (sigue vivo):
+  `curl …/demos/uikit37.json` → `200 2084`.
+  - Nota de entorno: el disco estaba al 100 % (151M libres) y
+    se liberó con `go clean -cache` sin borrar temporales
+    ajenos.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit37B104 -v ./maquina/
+    === RUN   TestDemoUIKit37B104
+        uikit37_demo_b104_test.go:106: uikit37-demo: ventana=0x4000 uno=0x4004@0x8230 off dos=0x410C@0x8240 on ambos=Hola
+        uikit37_demo_b104_test.go:165: uikit37-taps: deshabilitada sin cambio ni marca; habilitada Hola! con DOS una vez
+    --- PASS: TestDemoUIKit37B104 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\n' http://127.0.0.1:8773/demos/uikit37.json
+    200 2084
+    $ sha256sum web/demos/uikit37.json
+    35f5f5e18cbf7acbbcfeef7daa6c661add78be75b95520000b2f4a6892a39eb8  web/demos/uikit37.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.363s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

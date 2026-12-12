@@ -20009,3 +20009,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A68-condiciones/B90 en curso; el frente V queda libre tras V34.
+
+### 2026-12-12 06:56 — A68 integrada (matriz rango×grupo); A69 asignada
+- Objetivo: integrar A68 (cruce rango×grupo) cumpliendo sus condiciones de inicialización y enumeración.
+- Hecho: cherry-pick `2e8af8a`..`a0ee5a7` → `main` (`97f3d1a`..`b4fc145` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por re-corrida sana del crítico sin ENOSPC y lectura completa del bloque): la matriz de conteos por celda (desplazamiento 0/1/2/4/12=19, extender 0/2/3/4/2=11, blx-reg 0/8/9/5/2=24, tabla43 0/0/1/0/1=2, mla 0/0/0/0/1=1, mul 0/2/4/0/0=6, registro 0/0/2/0/0=2, tabla42 1/1/2/0/0=4) se reproduce exactamente agregando externamente desde las líneas A59_BLOQUE, con márgenes por rango 1/14/23/13/18 == A67 y por grupo == positivos de A65, pasos por celda como evidencia separada reconciliada con A60 (global 1663693), y los bordes 100/101/1000/1001 a 0 declarados (predicados exactos en código, sin bloque empírico en esta traza). Condiciones de la ronda 1 cerradas en re-crítica: las filas de la matriz se inicializan para todo `grupos60` antes del bucle de conteo (un grupo todo-ceros ya no deja su fila a nil; matriz idéntica tras el cambio, `coincideRangosA67=true coincideGruposA65=true`) y la enumeración incluye A42/A43 sin patrón antiguo (grep 0 en ambos docs; nota menor: hay 24 listas + 1 autocita en la nota de A.md). Gate `./recompilador ./cpu` verde en destino. Creada A69 (fan-in de los 34 bloques cero) asignada a A.
+- Comando: `git cherry-pick 2e8af8a 0a2435f f1a2646 050d3ce a0ee5a7`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A69/B90 en curso; el frente V queda libre tras V34.

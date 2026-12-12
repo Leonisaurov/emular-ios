@@ -2870,7 +2870,7 @@
       "prioridad": 4,
       "dependencias": ["A67-RANGOS-POSITIVOS"],
       "criterios_aceptacion": ["matriz rango×grupo (conteos) recomputada desde el inventario de A59 en la misma corrida sana, con márgenes idénticos a A67 (rangos) y A60 (grupos), determinista ×2 salvo TIEMPO", "lectura acotada a esta traza/modelo sin afirmar viabilidad al «arreglar» bloque alguno (D5 fuera de alcance); huecos de frontera de A67 (100/101/1000/1001 sin bloque empírico) declarados si persisten", "equivalencia A36 y conteos A38-A67 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "4a5794a",
@@ -2915,6 +2915,19 @@
       "commit_base": "1ccb21e",
       "evidencia": "B89 integrada (enabled de UIBarButtonItem en toolbar y nav bar, con pins de derecha/centro/disable-a-mitad verificados en destino); el enabled de bar items no tiene escena web todavía",
       "proxima_accion": "Generar escena con un item deshabilitado desde la demo y test de taps por zona por la vía de carga real"
+    },
+    {
+      "id": "A69-FANIN-CEROS",
+      "objetivo": "Fan-in de los 34 bloques con 0 pasos propios de A66: para cada bloque cero, cuántos de los 775 contaminados de A40 alcanzan ese bloque en su cierre BFS y qué pasos contaminados suman esos bloques, en la traza sana de 10M",
+      "prioridad": 4,
+      "dependencias": ["A68-RANGOS-GRUPO"],
+      "criterios_aceptacion": ["por bloque cero: nº de contaminados que lo alcanzan y suma de pasos de esos contaminados, recomputado desde los cierres de A40/A45 en la misma corrida sana, determinista ×2 salvo TIEMPO", "lectura acotada a esta traza/modelo sin afirmar por qué tienen 0 pasos ni viabilidad al «arreglar» bloque alguno (D5 fuera de alcance); la agregación fuerte sigue siendo sobre líneas emitidas de A59", "equivalencia A36 y conteos A38-A68 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "b4fc145",
+      "evidencia": "A68: la matriz rango×grupo incluye a los 34 ceros de A66 (blx-reg 21, desplazamiento 5, extender 4, registro 3, mul 1) reconciliada en ambos márgenes; cuántos contaminados alcanzan cada bloque cero no está emitido",
+      "proxima_accion": "Emitir por bloque cero su fan-in (contaminados que lo alcanzan y sus pasos) desde los cierres de A40/A45"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

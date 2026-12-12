@@ -5955,6 +5955,57 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B82 (2026-12-11, misma rama, sin push; commits `d791b1f`
+  escena 26 generador+JSON, `a72e76e` test —este handoff va en el
+  siguiente). Vigesimosexta escena web ejecutable con stack view
+  `web/demos/uikit26.json` (bundle `demo.nucleo.uikit26`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit26.json`, 2071 B, sha256 nuevo
+  `dc911d0b…33d2ec9`), generada por `cmd/genbin/uikit26.go`
+  reutilizando el mini-ensamblador y el campo `clases` (escenas
+  1–25 y demás fixtures de genbin byte a byte intactos: mismos
+  sha256 tras regenerar — en la misma corrida, `git status`
+  limpio tras regenerar dos veces). Mapa: el ARM de la demo crea
+  por `_objc_msgSend` (svc #7) la ventana clave visible y un
+  `UIStackView` con frame (20,20,300,320); le fija `setAxis:0`
+  (vertical) y `setSpacing:10` desde la propia demo; crea tres
+  subvistas hermanas y las añade EN ORDEN con
+  `addArrangedSubview:`; una cuarta vista se añade a la ventana
+  con `addSubview:` pero NO como arranged (control). Sin IMPs ni
+  marcas (declarado): la evidencia es el frame leído por getter
+  sret de cada subvista real. Test por la vía real
+  (`TestDemoUIKit26B82`: loader JSON → `Ejecutar`, sin montar
+  HLE a mano ni fijar `UIActiva`): axis/spacing leídos por
+  getter = 0/10 fijados por la demo; frames exactos en orden de
+  adjunción — (20,20,300,100), (20,130,300,100),
+  (20,240,300,100) (spacing 10, sin resto); el control no
+  añadido conserva intacto su frame (10,420,100,40) fijado por
+  la demo, no tocado por el layout. Determinismo: dos
+  regeneraciones seguidas dejan el árbol limpio y el mismo
+  sha256. Servida en el 8773 (sigue vivo): `curl
+  …/demos/uikit26.json` → `200 2071`.
+  - Nota de entorno: el disco estaba al 100 % (9M libres) y se
+    liberó con `go clean -cache` (139M tras ello) sin borrar
+    temporales ajenos.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit26B82 -v ./maquina/
+    === RUN   TestDemoUIKit26B82
+        uikit26_demo_b82_test.go:97: uikit26-demo: ventana=0x4000 stack=0x4004 arranged=[16392 16396 16400] control=0x4014
+        uikit26_demo_b82_test.go:113: uikit26-frames: tres subrects exactos en orden por getter frame; control intacto
+    --- PASS: TestDemoUIKit26B82 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\n' http://127.0.0.1:8773/demos/uikit26.json
+    200 2071
+    $ sha256sum web/demos/uikit26.json
+    dc911d0b3e15500c5a5173ad6f50c95888a0d0f31ee1d283e4710effc33d2ec9  web/demos/uikit26.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.259s
+    ok  \tnucleo/loader\t0.009s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -8012,6 +8012,66 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B110 (2026-12-11, misma rama, sin push; commits
+  `0812956` escena 40 generador+JSON, `13698d0` test —este
+  handoff va en el siguiente). Cuadragésima escena web
+  ejecutable con vista de texto deshabilitada
+  `web/demos/uikit40.json` (bundle `demo.nucleo.uikit40`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit40.json`, 1566 B, sha256 nuevo
+  `ac2a90b2…beadc588`), generada por `cmd/genbin/uikit40.go`
+  reutilizando el mini-ensamblador y el campo `clases`, patrón
+  de las escenas habilitado/deshabilitado previas (escenas 1–39
+  y demás fixtures de genbin byte a byte intactos: árbol limpio
+  tras regenerar dos veces). Mapa: el ARM de la demo crea por
+  `_objc_msgSend` (svc #7) la ventana clave visible y DOS
+  `UITextView` disjuntos (20,20,280,120) y (20,170,280,120)
+  (multilínea en este modelo: `NumeroLineas=-1` desde
+  `obtenerVista`, B28 —asertado en el test—), cada uno con texto
+  inicial «Hola» vía `setText:` (NSString creado por la demo
+  con `[NSString stringWithUTF8String:]`, vía B28/B56) y
+  DESHABILITA la primera con `setEnabled:0` desde la propia
+  demo — semántica exacta de B109 (solo-UITextView; la otra
+  queda en su defecto true por valor cero). **Sin delegate ni
+  `metodos`** (declarado en B109: sin rama `setDelegate:`/
+  `addTarget:` para esta clase; no se inventa ningún IMP que
+  el HLE no despache; la evidencia es el getter de texto).
+  Test por la vía real (`TestDemoUIKit40B110`: loader JSON →
+  `Ejecutar`, sin montar HLE a mano ni fijar `UIActiva` —
+  promoción V5 en el primer toque): `isEnabled`/texto por
+  getters svc #7 de ambos objetos reales = false/«Hola» y
+  true/«Hola»; (a) tap (160,80) + `insertText: «!»` +
+  `deleteBackward:` sobre la DESHABILITADA ⇒ sin cambio de
+  texto tras CADA operación (getter inalterado tras tap, tras
+  insert y tras delete, no solo ausencia de evento) y con la
+  cadena normal observable (delta `EventosBucle` 0); (b) tap
+  (160,230) + `insertText:` equivalente sobre la HABILITADA ⇒
+  el texto cambia exactamente a «Hola!» tras un insert y la
+  operación siguiente (delete) lo deja exactamente en «Hola»
+  (efecto exactamente-una-vez por getter, como en B109; delta
+  `EventosBucle` 0 en ambos estados: sin dispatch modelado en
+  esta superficie). Determinismo: dos regeneraciones seguidas
+  dejan el árbol limpio y el mismo sha256. Servida en el 8773
+  (sigue vivo): `curl …/demos/uikit40.json` → `200 1566`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit40B110 -v ./maquina/
+    === RUN   TestDemoUIKit40B110
+        uikit40_demo_b110_test.go:106: uikit40-demo: ventana=0x4000 uno=0x4004 off dos=0x4108 on ambos=Hola
+        uikit40_demo_b110_test.go:163: uikit40-taps: deshabilitada sin cambio tras tap/insert/delete; habilitada Hola! y vuelta a Hola una vez
+    --- PASS: TestDemoUIKit40B110 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\\\n' http://127.0.0.1:8773/demos/uikit40.json
+    200 1566
+    $ sha256sum web/demos/uikit40.json
+    ac2a90b2d651d5ad565d52f98b8403550422ad659eed2d5df37c5017beadc588  web/demos/uikit40.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.426s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

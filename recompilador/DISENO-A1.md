@@ -1392,3 +1392,21 @@ alcance)—. La equivalencia de A36, los conteos de
 A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59
 (las 103 líneas A59 idénticas en ambas corridas sanas), los snapshots de
 A26/A27 y el predicado quedan intactos en la misma corrida sana.
+
+**Curva de cobertura top-n (A61, solo instrumento):** sobre el mismo
+inventario ordenado de A59, sumando prefijos (denominador computado en esta
+pasada desde el inventario, 1663693): n=1 → 877352 (**52,74 %**); n=2 →
+1417642 (**85,21 %**, coincide con la cabeza de A59); n=3 → 1463572
+(87,97 %); n=5 → 1541653 (92,66 %); n=10 → 1631195 (98,05 %); n=20 →
+1660369 (99,80 %); n=50 → 1663547 (99,99 %); n=103 → 1663693 (100 %,
+cierre verificado). Cita acotada como en A59/A60: la reconciliación fuerte
+es la agregación sobre las líneas emitidas del inventario; los flags
+internos (duplicados/sumaCoincide) no son guardas independientes. Lectura
+acotada a esta traza/modelo: la curva es extremadamente concentrada —2
+bloques cubren el 85,2 % de los pasos propios de los 103 y 10 cubren el
+98,1 %— sin afirmar viabilidad al «arreglar» bloque alguno (decisión D5
+fuera de alcance). La equivalencia de A36, los conteos de
+A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60
+(las 103 líneas A59 y el desglose A60 idénticos en ambas corridas sanas),
+los snapshots de A26/A27 y el predicado quedan intactos en la misma corrida
+sana.

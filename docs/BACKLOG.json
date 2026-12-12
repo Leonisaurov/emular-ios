@@ -2181,7 +2181,7 @@
       "prioridad": 4,
       "dependencias": ["A49-SENSIBILIDAD-RESIDUAL8"],
       "criterios_aceptacion": ["conteos literales de restantes por familia residual alcanzada (con doble conteo declarado y multigrupo residual) y top por pasos con suma verificable contra 652/152586, deterministas ×2 salvo TIEMPO", "lectura acotada: la cola tras la unión de 21 declarada como medición, sin afirmar que «arreglando X» la ruta sea viable (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A49 intactos en la misma corrida; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "4a33d3a",
@@ -2226,6 +2226,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B65 integrada en main (demo uikit18 verificada por loader+Ejecutar, sha 4c356c42…7326b9 reverificado en destino, ruta 200 1441 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V22 probado diecisiete veces",
       "proxima_accion": "Entrada UIKit 18 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "A51-SENSIBILIDAD-COLA",
+      "objetivo": "Sensibilidad de la familia desplazamiento residual sobre la cola de A50: excluyendo además los bloques no-emisibles residuales de desplazamiento por registro que quedan tras los 21 (sobre los 652 restantes), cuántos se liberan y cuántos pasos, recalculado por subconjunto sin restar filas",
+      "prioridad": 4,
+      "dependencias": ["A50-RESTOS21"],
+      "criterios_aceptacion": ["liberados y pasos al excluir la familia desplazamiento residual (sobre los 652/152586 de A50) recalculados por subconjunto con su criterio declarado, deterministas ×2 salvo TIEMPO", "lectura acotada: el desbloqueo medido de esa familia residual en esta traza/modelo, sin afirmar que «arreglando X» la ruta sea viable (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A50 intactos en la misma corrida; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "4a33d3a",
+      "evidencia": "A50: la cola tras la unión 21 (652 bloques, 152586 pasos) está dominada por pasos por desplazamiento residual (76632 pasos-fila en 22 bloques) y por bloques por blx-reg (483, 50502 pasos); su sensibilidad no está medida",
+      "proxima_accion": "Recalcular liberados excluyendo además la familia desplazamiento residual sobre los 652 restantes"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

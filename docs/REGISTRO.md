@@ -19576,3 +19576,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `sha256sum web/demos/uikit18.json`.
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; sha coincidente; `200 1441`.
 - Estado: HECHO. Siguiente vía: A50/B66/V23 en curso.
+
+### 2026-12-12 04:18 — A50 integrada (cola restante caracterizada); A51 asignada
+- Objetivo: integrar A50 (estructura de los 652 restantes tras la unión) tras crítica APROBAR.
+- Hecho: cherry-pick `77dc733`..`6cce494` → `main` (`7e088b7`..`3196fa2` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por re-corrida propia del crítico): tras excluir los 21 quedan 652 bloques con 152586 pasos; por familias alcanzadas (doble conteo declarado: 176 multigrupo residual; la suma de filas no es 652 ni 152586) dominan por pasos desplazamiento por registro (22 bloques, 76632 pasos-fila) y extender (126, 2918 — su fila se desploma desde 335380 en A47 porque sus culpables calientes estaban entre los 8 excluidos), y por bloques blx-reg (483, 50502 pasos); el top-10 restante suma 98018 pasos (64,2 %) encabezado por thumb:0x60A56 (36744, 24,1 %, desplazamiento residual único). Gate `./recompilador ./cpu` verde en destino. Creada A51 (sensibilidad de la familia desplazamiento residual sobre la cola) asignada a A.
+- Comando: `git cherry-pick 77dc733 5a65fb7 6cce494`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A51/V23-crítica en curso; el frente B queda libre tras B65.

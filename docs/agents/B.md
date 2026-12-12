@@ -7709,6 +7709,84 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B106 (2026-12-11, misma rama, sin push; commits
+  `03d294d` escena 38 generador+JSON, `d40ffb2` test —este
+  handoff va en el siguiente). Trigésima octava escena web
+  ejecutable con picker deshabilitado
+  `web/demos/uikit38.json` (bundle `demo.nucleo.uikit38`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit38.json`, 3912 B, sha256 nuevo
+  `96530963…8857d9e418`), generada por
+  `cmd/genbin/uikit38.go` reutilizando el mini-ensamblador y los
+  campos `clases`/`metodos`, patrón de las escenas
+  habilitado/deshabilitado previas (escenas 1–37 y demás fixtures
+  de genbin byte a byte intactos: árbol limpio tras regenerar dos
+  veces). Mapa: el ARM de la demo crea por `_objc_msgSend`
+  (svc #7) la ventana clave visible y DOS `UIPickerView`
+  disjuntos (20,20,280,120) y (20,170,280,120), cada uno con
+  componentes 2×3 vía `setComponentTitles:` (NSArray de NSArray
+  de NSString creados por la demo con
+  `[NSString stringWithUTF8String:]`, superficie B35/B105 —los
+  títulos se asertan por valor en el test), selección inicial
+  fila 0 de ambas componentes vía
+  `selectRow:inComponent:animated:` programático (sin dispatch)
+  y un delegate real creado por la demo (clases
+  `DelegadoUno`/`DelegadoDos`) con
+  `pickerView:didSelectRow:inComponent:` exacto registrado en
+  `metodos` bajo su clase, IMPs ARM reales que marcan
+  «UNO»/«DOS» vía `_NSLog`; DESHABILITA el primero con
+  `setEnabled:0` desde la propia demo — semántica exacta de
+  B105 (solo-UIPickerView; el otro queda en su defecto true por
+  valor cero). Componentes: anchoComp=140 (borde x=160),
+  altoFilaPicker=36. Test por la vía real
+  (`TestDemoUIKit38B106`: loader JSON → `Ejecutar`, sin montar
+  HLE a mano ni fijar `UIActiva` — promoción V5 en el primer
+  toque): `isEnabled`/selección por getters svc #7 de ambos
+  objetos reales = false/0-0 y true/0-0; (a) taps completos en
+  AMBAS componentes del DESHABILITADO (comp0 fila2 (60,110) y
+  comp1 fila1 (200,74)) ⇒ sin captura, sin cambio de selección
+  (getter inalterado también intermedio entre componentes), sin
+  marca y con la cadena normal observable (delta
+  `EventosBucle` 0); (b) tap en la OTRA componente del
+  HABILITADO (comp1 fila1 (200,224)) ⇒ la selección cambia
+  exactamente a fila1/comp1 por getter (R3=1, [sp]=1 capturados
+  antes de cerrar el evento) y su marca «DOS» exactamente una
+  vez (delta total del tap == 1 asertado). Determinismo: dos
+  regeneraciones seguidas dejan el árbol limpio y el mismo
+  sha256. Servida en el 8773 (sigue vivo):
+  `curl …/demos/uikit38.json` → `200 3912`.
+  - Nota de arnés (declarada): el IMP del delegate del picker
+    queda en curso tras `ended` por la vía directa (como en
+    B35, que nunca ejecutó el IMP: solo PC/args); el test lo
+    ejecuta hasta su `svc6 _NSLog` (la marca es real) y cierra
+    el evento con `EventoFin` directo, patrón B35/B99. El
+    retorno por Paso al stub anidado en este camino no
+    restaura PC válido (evidencia en la corrida: PC se pierde
+    tras 0xFFE0 y el evento no cierra) —quirk preexistente del
+    camino directo, fuera del alcance de esta escena; no se
+    tocó runtime.
+  - Nota de entorno: el disco estaba al 100 % (134M libres) y
+    se liberó con `go clean -cache` sin borrar temporales
+    ajenos.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit38B106 -v ./maquina/
+    === RUN   TestDemoUIKit38B106
+        uikit38_demo_b106_test.go:135: uikit38-demo: ventana=0x4000 uno=0x4004@0x8550 off dos=0x463C@0x8560 on ambos=sel0/0
+        uikit38_demo_b106_test.go:234: uikit38-taps: deshabilitado sin cambio ni marca en ambas componentes; habilitado fila1/comp1 con DOS una vez
+    --- PASS: TestDemoUIKit38B106 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.004s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\\\n' http://127.0.0.1:8773/demos/uikit38.json
+    200 3912
+    $ sha256sum web/demos/uikit38.json
+    96530963f374048cd3b2c6fdf91d8baa56035326a7f12bc392c0428857d9e418  web/demos/uikit38.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.418s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -8945,6 +8945,69 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B123 (2026-12-11, misma rama, sin push; commit
+  `fe8d183` test —este handoff va en el siguiente; tests-only,
+  sin cambios de producción). Discriminación experimental del
+  criterio de selección con 2 adjuntos (incierto menor asentado
+  en B118: allí mayor-ID y último-en-Subvistas coincidían y el
+  criterio quedó fijado solo por lectura de código), cerrada
+  por ejecución con `TestPullDosAdjuntosDiscriminacionB123`
+  (espejo de B118, mismo arnés B115, vía directa):
+  - MECANISMO DE REORDENACIÓN declarado: manipulación directa
+    del slice `Subvistas` de la `VistaUI` del scroll en el
+    fixture, DESPUÉS de montar ambos refresh por despacho
+    real (`alloc`+`initWithFrame:`+`addSubview:`, arnés
+    B115/B118): se saca al perdedor (menor ID / primer alloc)
+    de la lista y se le añade al final, dejándolo ÚLTIMO en
+    `Subvistas` y al ganador (mayor ID) primero entre los
+    refresh — orden inverso al de B118. Es manipulación de
+    fixture tests-only del mismo paquete (el slice es
+    accesible desde el test): no toca producción (ningún
+    handler cambia) y no rompe invariantes (el `Padre` de
+    ambos sigue siendo el scroll, asertado por el adjunto
+    real previo). Antes del gesto se aserta por lectura del
+    fixture que el orden es el inverso (perdedor último,
+    ganador antes que él) y que `refrescoAdjunto` sigue
+    devolviendo al mayor ID.
+  - RESULTADO DISCRIMINADO: (a) con ambos habilitados y
+    `Subvistas` invertidas, el gesto sobre umbral dispara el
+    MAYOR ID (`isRefreshing` true por getter svc #7) y el
+    perdedor —pese a quedar último en `Subvistas`— queda
+    intacto (false): el criterio es la dirección de objeto
+    descendente (`dyld.go:4637`), no la posición en
+    `Subvistas`. (b) Con el mayor ID deshabilitado
+    (`setEnabled:0` por svc #7) y el menor habilitado, sin
+    inicio en ninguno pese al orden invertido (como en
+    B118b). El incierto de B118 queda así discriminado por
+    ejecución, no solo por lectura.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPullRefresh|TestPullDosAdjuntos|TestPullSoloX' -v ./maquina/
+    === RUN   TestPullDosAdjuntosDiscriminacionB123
+        pullrefresh_2adj_discrim_b123_test.go:95: pull-2adj-discriminacion: con Subvistas invertidas sigue ganando el mayor ID; ganador off => ninguno
+    --- PASS: TestPullDosAdjuntosDiscriminacionB123 (0.00s)
+    === RUN   TestPullRefreshUmbralB115
+    --- PASS: TestPullRefreshUmbralB115 (0.00s)
+    === RUN   TestPullRefreshDeshabilitadoB115
+    --- PASS: TestPullRefreshDeshabilitadoB115 (0.00s)
+    === RUN   TestPullRefreshSinAdjuntoB115
+    --- PASS: TestPullRefreshSinAdjuntoB115 (0.00s)
+    === RUN   TestPullRefreshEndedOnlyB116
+    --- PASS: TestPullRefreshEndedOnlyB116 (0.00s)
+    === RUN   TestPullRefreshIdleB117
+    --- PASS: TestPullRefreshIdleB117 (0.00s)
+    === RUN   TestPullDosAdjuntosB118
+    --- PASS: TestPullDosAdjuntosB118 (0.00s)
+    === RUN   TestPullSoloXB118
+    --- PASS: TestPullSoloXB118 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.007s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.283s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

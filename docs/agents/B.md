@@ -6114,6 +6114,63 @@
     ok  \tnucleo/loader\t0.004s
     ```
 
+- Entrega B84 (2026-12-11, misma rama, sin push; commits `13aa7d8`
+  escena 27 generador+JSON, `194b64f` test —este handoff va en el
+  siguiente). Vigesimoséptima escena web ejecutable con items
+  laterales de nav bar `web/demos/uikit27.json` (bundle
+  `demo.nucleo.uikit27`, NO registrada en `web/demos.js`: eso lo
+  hará V con esta evidencia; ruta `demos/uikit27.json`, 1822 B,
+  sha256 nuevo `4ae6bc2c…fcb48c`), generada por
+  `cmd/genbin/uikit27.go` reutilizando el mini-ensamblador y los
+  campos `clases`/`metodos` (escenas 1–26 y demás fixtures de
+  genbin byte a byte intactos: mismos sha256 tras regenerar — en
+  la misma corrida, `git status` limpio tras regenerar dos
+  veces). Mapa: el ARM de la demo crea por `_objc_msgSend`
+  (svc #7) la ventana clave visible y una `UINavigationBar`
+  (20,20,320,44); crea DOS `UIBarButtonItem` con
+  `initWithTitle:action:` (target = el propio item, B68;
+  acciones `izq:`/`der:` con IMPs ARM reales que marcan
+  «IZQ»/«DER» vía `_NSLog` en `metodos` bajo su clase; títulos y
+  acciones como constantes NSString patrón uikit.go) y los fija
+  desde la propia demo con `setLeftBarButtonItem:` /
+  `setRightBarButtonItem:` — semántica exacta de B83 (slots de
+  60 pt desde cada borde del rect efectivo; en esta escena sin
+  scroll ancestro: izquierda x∈[20,80), derecha x∈[280,340],
+  centro/título entre medias). Test por la vía real
+  (`TestDemoUIKit27B84`: loader JSON → `Ejecutar`, sin montar
+  HLE a mano ni fijar `UIActiva` — promoción V5 en el primer
+  toque): identidad por getters sobre la barra y
+  títulos/acciones del modelo; (a) tap completo (began+ended,
+  y=42) en x=30 ⇒ solo «IZQ», x=310 ⇒ solo «DER» (acumulado en
+  orden); (b) controles: tap en centro x=180 ⇒ ninguna marca
+  nueva; ended cruzado (began izquierda x=30, ended derecha
+  x=310) ⇒ sin dispatch y captura limpia. Determinismo: dos
+  regeneraciones seguidas dejan el árbol limpio y el mismo
+  sha256. Servida en el 8773 (sigue vivo): `curl
+  …/demos/uikit27.json` → `200 1822`.
+  - Nota de entorno: el disco estaba al 100 % (52M libres; una
+    compilación del test falló por espacio en la caché de
+    build) y se liberó con `go clean -cache` sin borrar
+    temporales ajenos.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit27B84 -v ./maquina/
+    === RUN   TestDemoUIKit27B84
+        uikit27_demo_b84_test.go:100: uikit27-demo: ventana=0x4000 barra=0x4004 izq=0x4008@0x818C der=0x400C@0x819C
+        uikit27_demo_b84_test.go:139: uikit27-taps: IZQ/DER solo en sus zonas; centro y cruce sin dispatch
+    --- PASS: TestDemoUIKit27B84 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.003s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\n' http://127.0.0.1:8773/demos/uikit27.json
+    200 1822
+    $ sha256sum web/demos/uikit27.json
+    4ae6bc2c93f798076851b26f0690f44315651721f06eed437a782c1346fcb48c  web/demos/uikit27.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.381s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

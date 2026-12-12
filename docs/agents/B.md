@@ -6439,6 +6439,71 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B88 (2026-12-11, misma rama, sin push; commits `4caed74`
+  escena 29 generador+JSON, `968e30a` despertar del bypass,
+  `5f0c15f` test —este handoff va en el siguiente). Vigesimonovena
+  escena web ejecutable de la doble entrega del tap
+  `web/demos/uikit29.json` (bundle `demo.nucleo.uikit29`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit29.json`, 1695 B, sha256 nuevo
+  `2c9cbfb6…d58b76`), generada por `cmd/genbin/uikit29.go`
+  reutilizando el mini-ensamblador y los campos
+  `clases`/`metodos` con el patrón de la escena B80 (escenas
+  1–28 y demás fixtures de genbin byte a byte intactos: mismos
+  sha256 tras regenerar — en la misma corrida, `git status`
+  limpio tras regenerar dos veces). Mapa: el ARM de la demo crea
+  por `_objc_msgSend` (svc #7) la ventana clave visible y una
+  vista propia `VistaDemo` (20,20,280,280) con IMPs ARM reales de
+  `touchesMoved:withEvent:`/`touchesEnded:withEvent:` en
+  `metodos` bajo su clase (marcas «VISTA-MOVED»/«VISTA-ENDED»
+  vía `_NSLog`); crea un `UITapGestureRecognizer` con
+  `initWithTarget:action:` (target = la ventana; acción
+  `alTocar:` con IMP que marca «TAP»), lo adjunta a esa vista y
+  fija `setCancelsTouchesInView:0` desde la propia demo —
+  semántica exacta de B87 (tap puro, alcance moved/ended;
+  began no entrega a la vista). Test por la vía real
+  (`TestDemoUIKit29B88`: loader JSON → `Ejecutar`, sin montar
+  HLE a mano ni fijar `UIActiva` — promoción V5 en el primer
+  toque): secuencia exacta asertada en (a) began dentro de la
+  vista + moved dentro de tolerancia (123,142) + ended ⇒
+  `[VISTA-MOVED TAP VISTA-ENDED]` (el moved de la vista llega
+  por el drenado sin evento del recognizer en curso; TAP una
+  sola vez al reconocer; VISTA-ENDED tras su IMP); (b) control
+  en carga fresca con el flag a true por dispatch del test ⇒
+  solo «TAP», la vista no recibe nada. Determinismo: dos
+  regeneraciones seguidas dejan el árbol limpio y el mismo
+  sha256. Servida en el 8773 (sigue vivo): `curl
+  …/demos/uikit29.json` → `200 1695`.
+  - Corrección de runtime necesaria (declarada): en la demo
+    cargada vía `Ejecutar`, el moved del tap no abre evento del
+    recognizer y la máquina queda `terminada` tras el SVC0 de
+    carga, así que el drenado de `Paso` del bypass B87 nunca
+    disparaba (evidencia: traza PC=0x8148 repetido con cola=1 y
+    terminada=true, sin marca). `AtenderFlujoEventos` ahora
+    drena también un bypass pendiente sin evento activo
+    (`maquina/maquina.go:1191` zona) antes de los eventos de
+    ciclo de vida: mismo drenado secuencial B79, sin concurrencia
+    ni camino paralelo; las baterías B78/B79/B87 siguen verdes.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit29B88 -v ./maquina/
+    === RUN   TestDemoUIKit29B88
+        uikit29_demo_b88_test.go:93: uikit29-demo: ventana=0x4000 vista=0x4004 tap=0x4008 impTap=0x814C impMov=0x815C impEnd=0x816C cancels=false
+        uikit29_demo_b88_test.go:160: uikit29-doble: VISTA-MOVED/TAP/VISTA-ENDED en orden secuencial
+        uikit29_demo_b88_test.go:186: uikit29-control-true: solo TAP con flag true, la vista no recibe nada
+    --- PASS: TestDemoUIKit29B88 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.003s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\n' http://127.0.0.1:8773/demos/uikit29.json
+    200 1695
+    $ sha256sum web/demos/uikit29.json
+    2c9cbfb6c2d7c323231084b2a54416d27fc5a59c38e7df5db0274ad066d58b76  web/demos/uikit29.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.179s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

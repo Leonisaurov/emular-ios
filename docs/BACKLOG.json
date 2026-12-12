@@ -2272,7 +2272,7 @@
       "prioridad": 4,
       "dependencias": ["B67-DEMO-PAGECONTROL"],
       "criterios_aceptacion": ["items fijados por setItems: leídos por getter con round-trip discriminante (conteo/identidad de items); UIBarButtonItem con title por despacho (initWithTitle:action: o setters declarados)", "tap en segmento despacha la acción del item (PC del IMP); tap sin target/acción y tap fuera de segmentos sin dispatch declarados por test", "pintado de segmentos distinguible en píxeles (volcado); sin frames/0 items sin crash; sin regresión B1-B67"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "c033ad6",
@@ -2304,6 +2304,19 @@
       "commit_base": "2ae8257",
       "evidencia": "A52: excluir además los 45 blx-reg residuales (75 en total) libera 352 bloques con 40281 pasos (52,9 % de los 76104) con solape de 131 bloques/10221 pasos; quedan 279 bloques con 35823 pasos sin caracterizar por familia residual",
       "proxima_accion": "Censar los 279 restantes por familia residual alcanzada y rankearlos por pasos"
+    },
+    {
+      "id": "B69-DEMO-TOOLBAR",
+      "objetivo": "Escena web ejecutable con toolbar (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que crea un UIToolbar con items UIBarButtonItem (initWithTitle:action:) fijados por setItems:, verificado por la vía real de carga enviando taps en dos segmentos desde el test Go y aseverando el dispatch de la acción de cada item, más un control negativo (item sin acción o tap fuera del toolbar) sin dispatch",
+      "prioridad": 4,
+      "dependencias": ["B68-UITOOLBAR"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera los dos segmentos con sus IMPs y el negativo sin dispatch, con volcados literales", "generador determinista sin regresión en escenas 1-19 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B68 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "5cdae37",
+      "evidencia": "B68 integrada (UIToolbar mínimo con identidad de items, gesto por segmentos y pintado verificados en destino); la toolbar no tiene escena web todavía",
+      "proxima_accion": "Generar escena toolbar con items fijados por la demo y test de segmentos por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

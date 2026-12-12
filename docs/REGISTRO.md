@@ -19631,3 +19631,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A53/B68-crítica en curso; el frente V queda libre tras V24.
+
+### 2026-12-12 04:40 — B68 integrada (UIToolbar mínimo); B69 asignada
+- Objetivo: integrar B68 (UIToolbar con UIBarButtonItem) cumpliendo sus condiciones de aserción.
+- Hecho: cherry-pick `742c80d`..`02b9485` → `main` (`db759c0`..`5cdae37` en la línea integrada, sin duplicar el handoff B67 — verificado por grep en destino): superficie mínima declarada `initWithTitle:action:` con target = el propio item (patrón recognizers; `setTarget:`/`target` no modelados), toolbar con `setItems:`/`items` devolviendo el mismo NSArray creado por la app (identidad asertada), gesto tracking-gated por segmentos con reparto entero ancho/n y el último absorbiendo el resto (borde derecho exacto x=310 fijado), precedencia tras el page control fijada contra un botón hijo vecino, y pintado con segmentos distinguibles, separador blanco de 1 px (x=212 exacta) y título centrado (156 píxeles del título asertados). Las cinco condiciones de la ronda 1 quedaron cerradas por tests ejecutados en re-crítica (título, separador/borde, sin-frame, continuación tras tap fuera del rect con PCs 0x7102/0x7100 y scroll ancestro con separador efectivo en x=86). Gate `./maquina ./loader` verde en destino y WASM reconstruido (`UIToolbar` ×5). Creada B69 (escena demo con toolbar) asignada a B.
+- Comando: `git cherry-pick 742c80d df548ab e5f7889 0327c40 c3d8aef 02b9485`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A53/B69 en curso; el frente V queda libre tras V24.

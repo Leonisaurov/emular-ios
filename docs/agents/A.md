@@ -2342,3 +2342,34 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.955s` / `ok      nucleo/cpu 0.010s`.
+
+- A54-SENSIBILIDAD-TABLA (2026-12-12; commits `5fffd50` perfil,
+  `8b502b8` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): sensibilidad del
+  conjunto residual exacto de ambas tablas tras los 75 (6 bloques: 2 de
+  tabla(43) + 4 de tabla(42) del censo de A39, ninguno entre los 75;
+  derivado del censo sin hardcode), recalculada por subconjunto sobre
+  los 279 restantes de A53 (excluidos totales 81; sin restar filas).
+  - Tabla literal (idéntica en las dos corridas sanas de 10M salvo
+    TIEMPO; solo pares con `eqTraspasoWasm=true` cuentan, verificado en
+    ambas):
+    `A54_SENSIBILIDAD excluyeTotal=81 tablaResidual=6
+    liberadosEntreRestantes=61 pasosLiberados=32307 restantes=218
+    pasosRestantes=3516 tocanTablaResidual=104
+    liberadosDeLosQueTocan=61
+    noLiberadosQueTocanYPisanOtraFamilia=43
+    pasosNoLiberadosQueTocan=588`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    A47/A48/A49/A50/A51/A52/A53 intactos y snapshots
+    `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): el
+    desbloqueo medido de esas dos familias residuales es 32307 pasos
+    (90,2 % de la cola de 35823) en 61 bloques, con solape en 43 bloques
+    de 588 pasos que además pisan otra familia residual; quedan 218
+    bloques con 3516 pasos. Nada de que «arreglando X» la ruta
+    acumulativa sea viable (medición posterior y decisión D5, fuera de
+    alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.887s` / `ok      nucleo/cpu 0.010s`.

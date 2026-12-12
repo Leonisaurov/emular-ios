@@ -5468,6 +5468,52 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B76 (2026-12-11, misma rama, sin push; commits `febbce9`
+  modelo, `dc944e6` tests —este handoff va en el siguiente).
+  Modelo mínimo `UIDatePicker` en modo cuenta atrás reutilizando
+  el patrón entero r2→r0 (como picker B30/segmented B33/
+  pagecontrol B66), sin camino paralelo. Superficie EXACTA por
+  `_objc_msgSend`: `setDatePickerMode:`/`datePickerMode` y
+  `setCountDownDuration:`/`countDownDuration` (enteros, segundos
+  para la duración), por objeto.
+  - DEFECTOS DECLARADOS tras alloc/init: modo **0** (Date) y
+    duración **0** (fijados por test; son los valores cero del
+    modelo, no se afirma otro defecto de init de UIKit).
+  - CLAMP DECLARADO: duración negativa se almacena/leé como **0**
+    (−5 ⇒ 0 y pivote exacto 0 ⇒ 0, fijados por test). Modo fuera
+    del rango de UIKit (99) **se guarda tal cual** (declarado; sin
+    validación de enums que no se implementa, fijado por test).
+    Independencia cruzada fijada: el modo no altera la duración
+    ni la duración altera el modo. Round-trip discriminante en
+    dos objetos (modo 3/3600 vs 1/45, sin confusión ni contagio).
+  - Pintado: SOLO por el camino compartido de vistas (fondo
+    genérico `ColorVista2D(UIDatePicker)` en el rect, volcado de
+    píxel en (25,25) verificado), sin rama especial en el pintor
+    ni trabajo extra. Sin `initWithFrame:`: rect a cero declarado
+    con ambas propiedades operativas por dispatch.
+  - FUERA DE ALCANCE DECLARADO (no modelado, no afirmado): las
+    ruedas y cualquier `NSDate`/fecha real
+    (`date`/`minimumDate`/`maximumDate`/`setDate:` quedan fuera).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestDatePicker' -v ./maquina/
+    === RUN   TestDatePickerDefectoRoundTripB76
+        datepicker_b76_test.go:93: datepicker-defecto-roundtrip: defecto 0/0 y valores discriminantes por propiedad y objeto
+    --- PASS: TestDatePickerDefectoRoundTripB76 (0.00s)
+    === RUN   TestDatePickerClampIndependenciaB76
+        datepicker_b76_test.go:134: datepicker-clamp: -5->0, pivote 0->0, modo 99 tal cual e independencia cruzada
+    --- PASS: TestDatePickerClampIndependenciaB76 (0.00s)
+    === RUN   TestDatePickerPintadoSinFrameB76
+        datepicker_b76_test.go:162: datepicker-pintado: fondo compartido en el rect; sin frame rect cero con propiedades operativas
+    --- PASS: TestDatePickerPintadoSinFrameB76 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.004s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.242s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

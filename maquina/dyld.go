@@ -4891,6 +4891,18 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		// Tap sin desplazamiento: cae al camino normal.
 	}
 	imp := m.HLE.Metodos[m.HLE.Vista][selector]
+	receptorVista := m.HLE.VistaObjeto
+	if bypassVista != 0 {
+		// B79-condición: con bypass manda la vista destino guardada
+		// en el ítem encolado: su IMP/touches* y ella como receptor,
+		// no el VistaObjeto genérico (condición del crítico B79).
+		claseDestino := m.HLE.Instancias[bypassVista]
+		if claseDestino == "" {
+			claseDestino = m.HLE.Clases[bypassVista]
+		}
+		imp = m.HLE.Metodos[claseDestino][selector]
+		receptorVista = bypassVista
+	}
 	if os.Getenv("IOS_DUMP_TOUCH") != "" {
 		fmt.Fprintf(os.Stderr, "TOQUE paso=%d sel=%s imp=0x%X x=%v y=%v vista=%s\n",
 			m.Pasos, selector, imp, x, y, m.HLE.Vista)
@@ -4902,6 +4914,24 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	m.TocX, m.TocY = x, y
 	m.ToquesUIKit = true
 	m.toqueActivo = true
+	if bypassVista != 0 {
+		// B79-condición: entrega directa al destino bypass saltando
+		// la cadena de controles solapados de abajo (botón, switch,
+		// …): el ended de este ítem no toggleará ni consumirá ningún
+		// control; va al touches* de la vista destino ya resuelto.
+		if imp == 0 {
+			m.ToquesEntregados++
+			m.Diag.Evento("hle", fmt.Sprintf("toque UIKit %s en %.0f,%.0f (bypass sin handler en vista destino 0x%X)", selector, x, y, bypassVista))
+			return nil
+		}
+		evento := m.Memoria.Tamano() - 0x900
+		if !m.iniciarEvento(imp, receptorVista, m.direccionCadena(selector), evento, false) {
+			return fmt.Errorf("no se pudo iniciar el evento de toque bypass")
+		}
+		m.ToquesEntregados++
+		m.Diag.Evento("hle", fmt.Sprintf("toque UIKit %s en %.0f,%.0f (bypass a vista destino 0x%X)", selector, x, y, bypassVista))
+		return nil
+	}
 	// UIControl: si el toque terminado cae en un botón modelado, su
 	// target/action consume el evento como haría UIKit.
 	if selector == "touchesEnded:withEvent:" && m.despacharBotonUIKit(x, y, "envio") {
@@ -4961,7 +4991,7 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	// a la cola del motor. El HLE responde allTouches/count/objectAtIndex:/
 	// locationInView: sobre sus objetos sintéticos.
 	evento := m.Memoria.Tamano() - 0x900
-	if !m.iniciarEvento(imp, m.HLE.VistaObjeto, m.direccionCadena(selector), evento, false) {
+	if !m.iniciarEvento(imp, receptorVista, m.direccionCadena(selector), evento, false) {
 		return fmt.Errorf("no se pudo iniciar el evento de toque")
 	}
 	m.ToquesEntregados++

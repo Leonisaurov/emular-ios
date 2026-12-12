@@ -434,4 +434,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B110: cuadragésima escena web (vista de texto deshabilitada) uikit40.json.
+	if err := escribirUIKit40Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

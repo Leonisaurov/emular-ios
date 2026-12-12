@@ -404,4 +404,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B100: trigésima quinta escena web (segmentado deshabilitado) uikit35.json.
+	if err := escribirUIKit35Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

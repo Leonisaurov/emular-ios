@@ -3663,7 +3663,7 @@
       "prioridad": 4,
       "dependencias": ["A84-SIE7E-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==8 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [2-10] de A67 presente e idéntico en la misma salida (junto a ==2..==7 ya medidos, con las expresiones en orden ascendente ==2..==n como en la corrección A84), y su suma de pasos (8 por bloque) cuadra con el rango; lectura acotada sin viabilidad (D5 fuera) y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A84 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "b3343d3",
@@ -3695,6 +3695,19 @@
       "commit_base": "7f1ce50",
       "evidencia": "B119 integrada corrigiendo en destino su afirmación de cierre (el crítico confirmó que UIActivityIndicatorView está modelada —frameworks.go/dyld.go/vistas2d.go— sin rama en el caso setEnabled:/isEnabled); es la subclase pendiente real de la serie",
       "proxima_accion": "enabled de UIActivityIndicatorView: defecto true y sin inicio de animación cuando está deshabilitado"
+    },
+    {
+      "id": "A86-NUEVE-PASOS",
+      "objetivo": "Bloques con exactamente 9 pasos propios: lista literal de las claves con pasosPropios==9 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, o ausencia medida declarada sin forzar",
+      "prioridad": 4,
+      "dependencias": ["A85-OCHO-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==9 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [2-10] de A67 presente e idéntico en la misma salida (junto a ==2..==8 ya medidos, expresiones en orden ascendente), y su suma de pasos (9 por bloque) cuadra con el rango; lectura acotada sin viabilidad (D5 fuera) y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A85 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "1b6cd16",
+      "evidencia": "A85: exactamente 1 bloque con 8 pasos propios (thumb:0x64182 alcance 2/12 mul literal completo, patrón {} k=0) dentro del rango [2-10] 14/95 (recomputo externo del crítico: también 9×2, 10×2); los bloques con exactamente 9 pasos nunca se han listado individualmente",
+      "proxima_accion": "Emitir las claves con pasosPropios==9 con grupo literal, alcance-por-cierre y reconciliación con el rango [2-10] de A67"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

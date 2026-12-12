@@ -2310,6 +2310,15 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = receptor
 				break
 			}
+			if clase == "UIStepper" {
+				// B97: solo UIStepper en esta tarea (fuera el resto
+				// de UIControl, declarado). Invertido por dentro
+				// (cero=habilitado); vista vía obtenerVista.
+				vista := m.HLE.obtenerVista(receptor, clase)
+				vista.StepperDeshabilitado = m.Registros.R[2] == 0
+				m.Registros.R[0] = receptor
+				break
+			}
 			recog := m.panRecogDe(receptor)
 			recog.Habilitado = m.Registros.R[2] != 0
 			if !recog.Habilitado && m.panRecogActivo && m.panRecogObj == receptor {
@@ -2362,6 +2371,16 @@ func (m *Maquina) Llamar(simbolo string) error {
 				// B95: getter del slider (cero=habilitado; sin
 				// vista también true, sin crear la vista).
 				if vista, ok := m.HLE.Vistas[receptor]; ok && vista.SliderDeshabilitado {
+					m.Registros.R[0] = 0
+				} else {
+					m.Registros.R[0] = 1
+				}
+				break
+			}
+			if clase == "UIStepper" {
+				// B97: getter del stepper (cero=habilitado; sin
+				// vista también true, sin crear la vista).
+				if vista, ok := m.HLE.Vistas[receptor]; ok && vista.StepperDeshabilitado {
 					m.Registros.R[0] = 0
 				} else {
 					m.Registros.R[0] = 1
@@ -6174,6 +6193,9 @@ func (m *Maquina) stepperCandidato(x, y float32) uint32 {
 	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
 	for _, objeto := range objetos {
 		vista := m.HLE.Vistas[objeto]
+		if vista.StepperDeshabilitado {
+			continue // B97: deshabilitado no es candidato (su tap sigue la cadena normal)
+		}
 		dx, dy, _ := m.transformadaScrollHit(objeto)
 		effX, effY := vista.Rect[0]+dx, vista.Rect[1]+dy
 		if x < effX || x > effX+vista.Rect[2] || y < effY || y > effY+vista.Rect[3] {
@@ -6196,6 +6218,11 @@ func (m *Maquina) stepperCandidato(x, y float32) uint32 {
 func (m *Maquina) aplicarStepperDesdeX(objeto uint32, x float32) {
 	vista, ok := m.HLE.Vistas[objeto]
 	if !ok {
+		return
+	}
+	if vista.StepperDeshabilitado {
+		// B97: sin cambio de valor ni valueChanged (disable a
+		// mitad de gesto incluido; el bloque ended limpia la captura).
 		return
 	}
 	dx, _, _ := m.transformadaScrollHit(objeto)

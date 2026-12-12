@@ -609,6 +609,12 @@ type VistaUI struct {
 	// toque no envuelve ni dispara). Sin autorepeat modelado.
 	StepperPaso  float32 `json:"stepper_paso,omitempty"`
 	StepperWraps bool    `json:"stepper_wraps,omitempty"`
+	// Enabled de UIStepper (B97, solo-stepper declarado): invertido
+	// por dentro —cero (defecto) = habilitado en todo sitio de
+	// creación; la vista del stepper SÍ nace en alloc vía
+	// obtenerVista (solo esta clase, B32-condiciones) y el getter
+	// sin vista devuelve true sin crearla.
+	StepperDeshabilitado bool `json:"-"`
 	// UISegmentedControl mínimo (B33): títulos por setSegmentTitles:
 	// (setter propio declarado, sin API de inserción de UIKit) y
 	// selección exclusiva (-1 = ninguna, defecto UIKit). El

@@ -2766,3 +2766,43 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.969s` / `ok      nucleo/cpu 0.010s`.
+
+- A66-CEROS-LISTA (2026-12-12; commits `dca220d` perfil,
+  `fcad6aa` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): lista literal de las
+  34 claves con `pasosPropios==0` agrupadas por familia, en el orden del
+  inventario de A59 (pasos desc; entre ceros Dir asc, Thumb false<true).
+  - Lista literal por grupo (idéntica en las dos corridas sanas salvo
+    TIEMPO; solo pares con `eqTraspasoWasm=true` cuentan, verificado en
+    ambas; diff de las líneas `A66_CEROS_LISTA` entre corridas vacío):
+    desplazamiento (5): `0x60AD0, 0x60C06, 0x60CAC, 0x627E8, 0x62874`;
+    extender (4): `0x604E8, 0x60C9C, 0x6A0B2, 0x6A0BA`;
+    blx-reg (21): `0x53246, 0x53D0C, 0x5FAC0, 0x5FDA0, 0x5FDCE, 0x5FE1C,
+    0x5FE44, 0x6007E, 0x60500, 0x6065E, 0x6067E, 0x607BA, 0x60ED4, 0x60F28,
+    0x688CC, 0x688DC, 0x6896E, 0x68998, 0x689AC, 0x68F14, 0x69EE8`;
+    mul (1): `0x5FA48`;
+    registro (3): `0x2BC40, 0x623F8, 0x62702`;
+    tabla(43), tabla(42), mla: ninguna (0).
+    `A66_TOTAL_CEROS distintas=34 total=34 coincideA65=true`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65
+    intactos y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+    Disco: varios intentos abortaron por ENOSPC literal en `…/imagen.bin`
+    (`no space left on device`, `eqTraspasoWasm=false`, no usados como
+    evidencia; disco entre 4 KiB y ~150 MiB libres según el momento); se
+    liberó solo con `go clean -cache` y las corridas sanas se ejecutaron
+    con el binario ya compilado tras volver a liberar la caché (sin
+    escrituras de compilación durante la medición; binario temporal
+    propio retirado con `rm -f`).
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita acotada de A59–A65: lo fuerte es la agregación sobre las líneas
+    emitidas del inventario (las propias líneas `A59_BLOQUE` con pasos=0
+    de esta corrida son exactamente estas 34); los flags internos no son
+    guardas independientes. Lista de bloques alcanzados como
+    no-emisibles pero no ejecutados en esta traza; no se afirma por qué
+    tienen 0 pasos ni viabilidad al «arreglar» bloque alguno (decisión
+    D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.949s` / `ok      nucleo/cpu 0.010s`.

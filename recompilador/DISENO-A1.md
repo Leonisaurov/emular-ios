@@ -1355,3 +1355,22 @@ decisión D5, fuera de alcance)—. La equivalencia de A36, los conteos de
 A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57, los
 snapshots de A26/A27 y el predicado quedan intactos en la misma corrida
 sana.
+
+**Inventario por bloque (A59, solo instrumento):** el perfil emite ahora
+los **103** no-emisibles uno por línea (`A59_BLOQUE clave:pasosPropios:grupo`,
+pasos propios = la misma magnitud `pasosPorBloque40` de las etapas), ordenados
+por pasos propios descendente con desempate Dir ascendente y Thumb
+(false<true). Suma de pasos propios: **1663693** (= total de A39, coincidencia
+verificada en la pasada). Reconciliación por grupos contra el censo agregado
+de A39/A41 —misma taxonomía vigente, sin renombrar—: blx-reg 45, desplazamiento
+por registro 24, extender 15, mul 7, registro fuera del banco 5, tabla(42) 4,
+tabla(43) 2, mla 1; suma 103. Cada bloque tiene exactamente un grupo por
+construcción (asignación única en el censo) y duplicados = **0** en esta
+salida. La cabeza la dominan dos bloques de desplazamiento (`0x627BA` 877352 y
+`0x62792` 540290: entre ambos el 85,2 % de los 1663693) y la cola son 34
+bloques con 0 pasos propios. Lectura acotada: inventario de medición en esta
+traza, sin afirmar viabilidad al «arreglar» bloque alguno (decisión D5 fuera
+de alcance)—. La equivalencia de A36, los conteos de
+A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58, los
+snapshots de A26/A27 y el predicado quedan intactos en la misma corrida
+sana.

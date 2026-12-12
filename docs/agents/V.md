@@ -2208,3 +2208,59 @@ Verificación V38 (literal): `node --check web/demos.js` y
 clave `"UIKit 33": "uikit33"` y de la opción `value="uikit33"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V39 — Registro de la trigesimoctava demo UIKit de B98 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B97/B98: stepper deshabilitado, demo
+uikit34 y tests); nada de V1–V38 se perdió al hacer
+`git reset --hard main` (punta tras la integración B98), y el árbol
+quedó limpio incluido `docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V38 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit34"`, nombre visible
+  «UIKit 34», `bundle "demo.nucleo.uikit34"`, `archivo
+  "demos/uikit34.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de stepper sin CSS
+  nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "stepper
+  deshabilitado UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 48`, siguiente al de «UIKit 33»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  primer stepper deshabilitado por la demo con `setEnabled:0` sin
+  captura ni cambio en ninguna mitad; habilitado incrementa a 51 con
+  «DOS» exactamente una vez y delta asertado, con captura y valor
+  asertados por mitad (`TestDemoUIKit34B98`,
+  `docs/agents/B.md:7243-7247`); ruta HTTP 200 (1820 B);
+  click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 34": "uikit34"` en `DEMOS_POR_APP`, junto a
+  «UIKit 33» (nunca por bundle).
+- `web/index.html`: `<option value="uikit34">UIKit 34 · stepper
+  deshabilitado</option>` en `#demo-select`, tras la de UIKit 33.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V38): antes grid generado 47
+items (43 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 53; después **grid generado 48 items (44 sin dock + 4
+duplicadas) / dock 4 / lista 54**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v39.mjs`): click en
+`.app[data-app="UIKit 34"]` → Ejecutar (un lote; la demo termina en 127
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit34`, eventos `UIStepper initWithFrame:` /
+`addTarget:action:forControlEvents:` / `setValue:` ×2 /
+`setEnabled:` reales, `errores=[]`. Captura
+`~/Develop/.tmp/v39-uikit34.png`: los dos steppers (− 50 +) visibles en
+el teléfono. El gate conjunto en destino (8766, `cdp-check` + click
+«UIKit 34») lo ejecuta el orquestador al integrar.
+
+Verificación V39 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit34.json` → `200 1820`;
+`curl …/demos.js` → `200 63824` (8772 de este worktree); grep de la
+clave `"UIKit 34": "uikit34"` y de la opción `value="uikit34"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

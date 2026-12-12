@@ -5230,6 +5230,43 @@
     ok  	nucleo/loader	0.003s
     ```
 
+- Entrega B72 (2026-12-11, misma rama, sin push; commits `e9454e4`
+  modelo, `2ba233f` tests —este handoff va en el siguiente).
+  Getter común `view` de `UIGestureRecognizer` sobre el registro
+  compartido `panRecogDe` sin duplicar por tipo: devuelve en r0 el
+  objeto de la vista adjunta (**0 si ninguna**; antes de
+  `addGestureRecognizer:` vale 0 y tras adjuntar la identidad
+  EXACTA de la vista, round-trip discriminante). La adjunción es
+  la del slot B42: la segunda adjunción del mismo recognizer se
+  ignora y el `view` no cambia. Aplica a todos los tipos por
+  construcción compartida (pan/tap fijados por test; el resto lee
+  el mismo campo del registro común, sin ramas por tipo). Sin
+  regresión en las rutas de un toque y dos dedos: su suite verde
+  es la evidencia. Estabilidad fijada por test: `view` no cambia
+  durante un gesto capturado (began/moved/ended), al volver a
+  `possible` ni tras `setEnabled:` en ambos sentidos; un
+  recognizer de otra vista devuelve la suya (sin contagio entre
+  objetos, fijado con dos pan en dos vistas).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestView' -v ./maquina/
+    === RUN   TestViewPanB72
+        recognizer_view_b72_test.go:112: view-pan: 0 sin adjuntar, identidad exacta tras adjuntar y estable en gesto/enabled
+    --- PASS: TestViewPanB72 (0.00s)
+    === RUN   TestViewTapB72
+        recognizer_view_b72_test.go:146: view-tap: 0 sin adjuntar, identidad exacta tras adjuntar y estable en gesto/enabled
+    --- PASS: TestViewTapB72 (0.00s)
+    === RUN   TestViewOtraVistaSegundaAdjuncionB72
+        recognizer_view_b72_test.go:191: view-otravista: cada recognizer devuelve la suya; la segunda adjunción no cambia el view
+    --- PASS: TestViewOtraVistaSegundaAdjuncionB72 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.274s
+    ok  	nucleo/loader	0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

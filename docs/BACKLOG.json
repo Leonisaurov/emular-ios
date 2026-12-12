@@ -2740,7 +2740,7 @@
       "prioridad": 4,
       "dependencias": ["B83-NAVBAR-BUTTONS"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera el dispatch de cada item solo en su zona y ninguno en el centro, con volcados literales", "generador determinista sin regresión en escenas 1-26 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B83 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "4fec6b9",
@@ -2759,6 +2759,32 @@
       "commit_base": "8580783",
       "evidencia": "A64: los 103 no-emisibles son Thumb (0 ARM) en esta traza, con el cruce modo×grupo idéntico a A60; el inventario de A59 ya reveló 34 bloques con 0 pasos propios sin desagregar por grupo",
       "proxima_accion": "Contar por grupo los bloques con 0 y con >0 pasos propios desde el inventario de A59, reconciliando 34+69=103"
+    },
+    {
+      "id": "B85-UITABBARCONTROLLER",
+      "objetivo": "Modelo UITabBarController mínimo sobre la UITabBar existente (primero caracterizar qué ya hay): viewControllers por despacho (setViewControllers:/viewControllers con identidad de la lista), selectedIndex por entero con clamp declarado, y tap en el segmento de la tab bar que cambia selectedIndex solo si el índice cambia",
+      "prioridad": 4,
+      "dependencias": ["B84-DEMO-NAVBAR-ITEMS"],
+      "criterios_aceptacion": ["viewControllers round-trip con identidad/contenido discriminante (2+ VCs) y selectedIndex por defecto declarado con clamp a [0,n-1] fijado por test", "tap en segmento i fija selectedIndex=i (getter) una vez por gesto tracking-gated; tap en el segmento ya seleccionado no cambia nada (declarado)", "sin regresión B1-B84 (suite completa en verde, incl. UITabBar B21/B19); si la superficie ya existe equivalente en tu modelo, entrégalo como bloqueo evidenciado sin duplicar la clase"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "e729502",
+      "evidencia": "B84 integrada (escena nav-bar items verificada en destino con sha); UITabBarController como contenedor no modelado (solo la UITabBar con badge de B21)",
+      "proxima_accion": "TabBarController mínimo: viewControllers + selectedIndex con clamp, y tap por segmento que selecciona"
+    },
+    {
+      "id": "V32-REGISTRO-UIKIT27",
+      "objetivo": "Registrar en el manifiesto la vigesimoséptima demo UIKit de B84 (web/demos/uikit27.json, bundle demo.nucleo.uikit27, nav bar items) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B84-DEMO-NAVBAR-ITEMS", "V31-REGISTRO-UIKIT26"],
+      "criterios_aceptacion": ["entrada uikit27 («UIKit 27») con estado verificada solo a la evidencia Go (items izquierdo/derecho fijados por la demo dispatchan solo en su zona, centro y cruce sin dispatch, de TestDemoUIKit27B84) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V31 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "9f73fa2",
+      "evidencia": "B84 integrada en main (demo uikit27 verificada por loader+Ejecutar, sha 4ae6bc2c…fcb48c reverificado en destino, ruta 200 1822 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V31 probado veintiséis veces",
+      "proxima_accion": "Entrada UIKit 27 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

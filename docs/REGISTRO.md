@@ -19911,3 +19911,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A65/B84 en curso; el frente V queda libre tras V31.
+
+### 2026-12-12 06:23 — B84 integrada (escena nav bar items); B85 y V32 asignadas
+- Objetivo: integrar B84 (vigesimoséptima escena UIKit con items laterales) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `13aa7d8`..`9450687` → `main` (`baeecec`..`e729502` en la línea integrada, sobre la línea real de B83 —nunca merge—): la demo fija ambos items con `setLeft/RightBarButtonItem:` desde su ARM (IMPs reales «IZQ»/«DER») y el test por la vía real asevera solo-«IZQ» en x=30 (rel. 10), solo-«DER» en x=310 (rel. 290), centro x=180 y cruce 30→310 sin dispatch ni marca nueva con captura limpia. Verificado en destino: diff = exactamente los 5 ficheros B84, gate `./maquina ./loader` verde tras el cherry-pick (un primer intento murió por ENOSPC al escribir la salida del shell con el disco al 100 %; liberada solo la caché de Go propia —82 MiB libres— el gate pasó verde en la línea integrada) y sha256 `4ae6bc2c…fcb48c` reverificado; la regeneración completa de genbin en destino se OMITE deliberadamente en este asiento (con ~82 MiB libres, reescribir las demos in-place arriesga truncarlas si el disco se agota a mitad; la regeneración byte-idéntica con árbol limpio ya la ejecutó el crítico en la rama y el sha en destino coincide). El 8766 sirve la ruta (`200 1822`), aún sin entrada en el manifiesto. Creadas B85 (UITabBarController mínimo) y V32 (registrar uikit27) asignadas a B y V.
+- Comando: `git cherry-pick 13aa7d8 194b64f 9450687`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader` (tras `go clean -cache` por ENOSPC).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A65/B85/V32 en curso.

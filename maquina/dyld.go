@@ -1919,13 +1919,19 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// ni eventos. Sin frame previo la vista nace con rect a
 			// cero vía obtenerVista (declarado B28/B31).
 			vista := m.HLE.obtenerVista(receptor, clase)
-			prog := math.Float32frombits(m.Registros.R[2])
-			if prog != prog || prog < 0 {
-				prog = 0
-			} else if prog > 1 {
-				prog = 1
+			if vista.ProgresoDeshabilitado {
+				// B119: deshabilitado no muta (único camino
+				// modelado; el clamp ni siquiera aplica).
+				m.Diag.Evento("hle", fmt.Sprintf("UIProgressView 0x%X setProgress:animated: ignorado (deshabilitado)", receptor))
+			} else {
+				prog := math.Float32frombits(m.Registros.R[2])
+				if prog != prog || prog < 0 {
+					prog = 0
+				} else if prog > 1 {
+					prog = 1
+				}
+				vista.Progreso = prog
 			}
-			vista.Progreso = prog
 			m.Registros.R[0] = receptor
 		case "progress":
 			if vista := m.vistaNumericaControl(receptor, clase); vista != nil {
@@ -2439,6 +2445,17 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = receptor
 				break
 			}
+			if clase == "UIProgressView" {
+				// B119: solo UIProgressView en esta tarea
+				// (fuera el resto de UIControl, declarado).
+				// Invertido por dentro (cero=habilitado);
+				// vista perezosa vía obtenerVista (alloc no
+				// la crea; sin defectos propios al crearla).
+				vista := m.HLE.obtenerVista(receptor, clase)
+				vista.ProgresoDeshabilitado = m.Registros.R[2] == 0
+				m.Registros.R[0] = receptor
+				break
+			}
 			recog := m.panRecogDe(receptor)
 			recog.Habilitado = m.Registros.R[2] != 0
 			if !recog.Habilitado && m.panRecogActivo && m.panRecogObj == receptor {
@@ -2584,6 +2601,17 @@ func (m *Maquina) Llamar(simbolo string) error {
 				// (cero=habilitado; sin vista también true,
 				// sin crear la vista).
 				if vista, ok := m.HLE.Vistas[receptor]; ok && vista.RefrescoDeshabilitado {
+					m.Registros.R[0] = 0
+				} else {
+					m.Registros.R[0] = 1
+				}
+				break
+			}
+			if clase == "UIProgressView" {
+				// B119: getter del progress
+				// (cero=habilitado; sin vista también true,
+				// sin crear la vista).
+				if vista, ok := m.HLE.Vistas[receptor]; ok && vista.ProgresoDeshabilitado {
 					m.Registros.R[0] = 0
 				} else {
 					m.Registros.R[0] = 1

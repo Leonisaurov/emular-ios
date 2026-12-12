@@ -623,6 +623,17 @@ type VistaUI struct {
 	// declarado, sin animación modelada). Sin target/action ni
 	// eventos. Sin frame: rect a cero (declarado, como B28/B31).
 	Progreso float32 `json:"progreso,omitempty"`
+	// Enabled de UIProgressView (B119, solo-progress
+	// declarado): invertido por dentro —cero (defecto) =
+	// habilitado en todo sitio de creación; la vista NO nace
+	// en alloc (ese caso solo crea estado para
+	// recognizers/botón/stepper) y obtenerVista no le fija
+	// defectos propios al crearla (Progreso 0 por valor cero),
+	// así que el defecto TRUE vale por valor cero y el getter
+	// sin vista devuelve true sin crearla. Deshabilitado:
+	// setProgress:animated: no muta (único camino modelado;
+	// sin gestos ni eventos, declarado B51/B119).
+	ProgresoDeshabilitado bool `json:"-"`
 	// UIActivityIndicatorView mínimo (B53): estado animando y
 	// hidesWhenStopped (defecto true de UIKit al nacer vía
 	// obtenerVista). Sin target/action ni eventos. Sin frame: rect

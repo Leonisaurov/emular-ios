@@ -20335,3 +20335,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok` y PASS; regeneración sin cambios; `200 1567`.
 - Estado: HECHO (B108). Siguiente vía: A80/B109/V44 en curso.
+
+### 2026-12-12 09:20 — V44 integrada (registro de uikit39); gate con click «UIKit 39» en destino
+- Objetivo: integrar V44 (trigésima novena demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `c750217`+`7216f92` → `main` (`26f3d08`..`fe6e802`, sobre la línea real `257413f`): entrada «UIKit 39» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B108 (primer campo deshabilitado por la demo con setEnabled:0 sin cambio de texto tras tap/insert/delete, con getter inalterado tras cada operación; habilitado edita a «Hola!» y vuelve a «Hola» una vez por operación) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 59, grid 53 = 49 sin dock + 4 duplicadas del dock, dock 4; el conteo ingenuo de enLauncher da 51 y no es el grid). El crítico no re-ejecutó la sonda (lista de eventos `incierto`), así que el gate conjunto en destino lo cierra el orquestador aquí con números propios: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda con espera al motor listo: click `.app[data-app="UIKit 39"]` → `sel="UIKit 39"`, `bundle=demo.nucleo.uikit39`, `pasos=117`, `pixeles=153600`, eventos reales `setText:`/`setEnabled:` sobre los campos.
+- Comando: `git cherry-pick c750217 7216f92`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit39-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 117 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A80-crítica/B109-crítica en curso; el frente V queda libre tras V44 (las treinta y nueve demos B34–B108 están registradas y verificadas en destino).

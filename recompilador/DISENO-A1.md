@@ -1676,3 +1676,30 @@ A63, el modo A64, la partición A65, la lista A66, los rangos A67, la matriz
 A68, el fan-in A69, el histograma A70 y la curva A71 idénticos en ambas
 corridas sanas), los snapshots de A26/A27 y el predicado quedan intactos en
 la misma corrida sana.
+
+**Co-ocurrencia entre pares de bloques cero (A73, solo instrumento):** para
+cada par no ordenado de bloques cero distintos (de los 34 de A66, sin
+hardcodear claves), contaminados cuyo cierre de A40/A45 contiene ambos y suma
+de sus pasos propios. Solo **21 de los 561** pares posibles comparten ≥1
+contaminado (540 con 0). Top-10 por contaminados compartidos (desempate
+pasos compartidos desc, luego claves asc): (`0x5FE1C`+`0x5FE44`, ambos
+blx-reg, 59/5709); (`0x60CAC` desplazamiento + `0x60C9C` extender, 53/332462);
+(`0x5FDCE`+`0x5FE1C`, 50/5339); (`0x5FDCE`+`0x5FE44`, 50/5339);
+(`0x5FDA0`+`0x5FDCE`, 49/5339); (`0x5FDA0`+`0x5FE1C`, 49/5339);
+(`0x5FDA0`+`0x5FE44`, 49/5339); y tres pares blx-reg `0x689xx` con 46/40 cada
+uno. Reconciliación en esta pasada: la suma sobre pares de contaminados
+compartidos es **718**, coincidente con Σ C(k,2)·n(k) del histograma de A70
+de la misma corrida (no es 716: esa es la suma de fan-ins de A69, también
+presente e idéntica en la salida). Cita acotada como en A59–A72: lo fuerte es
+la agregación sobre las líneas/cierres emitidos de esta corrida; los flags
+internos no son guardas independientes. Lectura acotada a esta traza/modelo:
+co-ocurrencia de medición —casi todo par de ceros nunca co-aparece en un
+mismo cierre contaminado—, sin afirmar por qué tienen 0 los bloques cero ni
+viabilidad al «arreglar» par o bloque alguno (decisión D5 fuera de alcance).
+La equivalencia de A36, los conteos de
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67/A68/A69/A70/A71/A72
+(las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
+A63, el modo A64, la partición A65, la lista A66, los rangos A67, la matriz
+A68, el fan-in A69, el histograma A70, la curva A71 y el agregado A72
+idénticos en ambas corridas sanas), los snapshots de A26/A27 y el predicado
+quedan intactos en la misma corrida sana.

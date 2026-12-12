@@ -1291,3 +1291,22 @@ acumulativa sea viable (medición posterior y decisión D5, fuera de
 alcance)—. La equivalencia de A36, los conteos de
 A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54, los snapshots de
 A26/A27 y el predicado quedan intactos en la misma corrida sana.
+
+**Sensibilidad extender+mul residuales (A56, solo instrumento):** el
+conjunto residual exacto de ambas familias tras los 81 son **18** bloques
+no-emisibles (extender y mul del censo menos los ya excluidos entre los
+81; derivado del censo, sin hardcode). Excluyéndolos además (99 en
+total) y recalculando por subconjunto sobre los 218 restantes de A55
+—sin restar filas, cada bloque cuenta una vez— se liberan **190 bloques
+con 3290 pasos (93,6 % de los 3516 de la cola)**; quedan **28 con 226
+pasos**, exactamente los de la fila registro de A55. Solape medido: **cero**
+con la tercera familia —los 190 restantes que tocan extender/mul residual
+se liberan todos; ninguno pisa además registro en esta cola—, luego el
+recálculo conjunto no difiere de la lectura por filas en este caso.
+Lectura acotada a esta traza/modelo: el desbloqueo medido de extender+mul
+residuales es el 93,6 % de los pasos de la cola tras los 81, sin solape con
+registro — sin afirmar que «arreglando X» la ruta acumulativa sea viable
+(medición posterior y decisión D5, fuera de alcance)—. La equivalencia de
+A36, los conteos de
+A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55, los snapshots
+de A26/A27 y el predicado quedan intactos en la misma corrida sana.

@@ -8463,6 +8463,46 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B116 (2026-12-11, misma rama, sin push; commit
+  `ca26f52` test —este handoff va en el siguiente; tests-only,
+  sin cambio de producción). Cierra la deuda menor de B115
+  (recomendación no bloqueante del crítico B115): el disparo
+  pull-to-refresh por la vía ENDED, confirmado hasta hoy solo
+  por lectura (`touchesEnded` con desplazamiento llama
+  `aplicarPan` antes de soltar en el intercept del pan de
+  scroll), queda fijado por ejecución con un test aislado
+  (`TestPullRefreshEndedOnlyB116`, mismo arnés B115: scroll
+  con refresh adjunto habilitado por `Padre`, desde el tope):
+  gesto began→ended SIN ningún `moved` intermedio — dy=40 y
+  dy=60 exacto ⇒ sin inicio (latch limpio, delta
+  `EventosBucle` 0), dy=100 ⇒ `isRefreshing` true exactamente
+  una vez por getter tras el ended (latch puesto) — si el
+  refresco inicia sin moved, solo pudo ser la vía ended.
+  Guarda B113 en ended-only fijada: el mismo gesto dy=100 con
+  el adjunto deshabilitado (`setEnabled:0`) ⇒ sin inicio y
+  latch limpio; rehabilitar y repetir ⇒ dispara una vez.
+  El test NO reveló fallo de la vía ended (dispara como
+  predecía la lectura), así que por el punto 3 del encargo NO
+  se tocó producción: la deuda queda cerrada con evidencia de
+  ejecución, sin arreglo por precaución. Límites asentados en
+  B115 que NO entran aquí y quedan como están, sin cambios ni
+  afirmaciones nuevas: idle sin test separado (comparte
+  `aplicarPan` solo en ended), caso 2-adjuntos (gana máx. ID)
+  y pull sobre scroll solo-X.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPullRefreshEndedOnly' -v ./maquina/
+    === RUN   TestPullRefreshEndedOnlyB116
+        pullrefresh_ended_b116_test.go:79: pull-ended-only: dy 40/60 sin inicio, dy100 dispara por ended sin moved y guarda B113 en ended
+    --- PASS: TestPullRefreshEndedOnlyB116 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.003s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.395s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

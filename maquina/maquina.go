@@ -1198,6 +1198,16 @@ func (m *Maquina) AtenderFlujoEventos() bool {
 		// flujo principal.
 		m.FinalizarEvento()
 	}
+	if !m.EventoActivo && len(m.colaToques) > 0 && m.colaToques[0].bypass {
+		// B88: bypass pendiente sin evento activo (p. ej. el moved
+		// del tap con cancels=false, que no abre evento propio):
+		// con la máquina terminada Paso no corre y su drenado no
+		// dispararía nunca; aquí se drena secuencial y se despierta.
+		m.drenarToqueBypass()
+		if m.EventoActivo {
+			return true
+		}
+	}
 	// UIKit entrega los eventos de ciclo de vida aunque el flujo de arranque
 	// haya vuelto al punto de salida.
 	return m.DespacharEventoUI()

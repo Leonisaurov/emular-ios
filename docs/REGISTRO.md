@@ -19944,3 +19944,13 @@
 - Salida: cherry-pick limpio; tests `ok`; build js ok al segundo intento tras liberar caché.
 - Estado: HECHO. Siguiente vía: A66/B86 en curso; el frente V queda libre tras V32.
 - Nota de reparación (mismo asiento B85): el volcado del asiento A65 (eb66fc8) truncó docs/BACKLOG.json a mitad del bloque A66 al escribir con el disco al 100 % (perdidos el resto de A66, el bloque E1 y el cierre JSON); reparado en este commit recomponiendo la cola desde el padre git + el bloque A66 completo, con validación json.load (216 tareas, E1 la última) y reemplazo atómico vía temporal en el mismo directorio.
+
+### 2026-12-12 06:35 — B86 integrada (escena tab bar controller); B87 y V33 asignadas
+- Objetivo: integrar B86 (vigesimoctava escena UIKit con UITabBarController) cumpliendo sus condiciones de integración.
+- Hecho: cherry-pick `c3af16a`..`0a5b2e4` → `main` (`99107d6`..`2d8013b` en la línea integrada, reconciliando la base real de la rama —nunca merge—): la demo fija dos VCs con `setViewControllers:` (NSArray vía arrayWithObjects:) y selecciona el índice 1 desde su ARM, y el test por la vía real asevera por getters el array en orden y el índice 1, el tap en el segmento 0 (x=80,y=458) cambiando solo a 0 y el re-tap sin cambio. La condición editorial quedó aplicada (verificado por grep propio en destino: «hasta agotar disco» ya no aparece afirmado y la mecánica exacta —100 huecos de respaldo × 7 B, fallo en el WriteFile de setup solo con el disco ya lleno— está en B.md:6313). La desviación de gate del autor quedó juzgada honesta por el crítico (su gate exacto post-`go clean -cache` pasó sin -vet=off ni -skip: ambiental y temporal, sin regresión de B86) y cerrada en destino: gate exacto `./maquina ./loader` verde tras el cherry-pick y regeneración completa de genbin en destino sin cambios (árbol limpio, 28 escenas byte a byte idénticas, sha28 reverificado). El 8766 sirve la ruta (`200 1239`), aún sin entrada en el manifiesto. Creadas B87 (extender el bypass false al tap) y V33 (registrar uikit28) asignadas a B y V.
+- Comando: `git cherry-pick c3af16a 22bc36f 97bb2ef 0a5b2e4`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1239`.
+- Estado: HECHO. Siguiente vía: A66-crítica/B87/V33 en curso.
+- Nota de asiento: el bloque B86 no llegó a insertarse en su volcado original (falló por el ancla E1 truncada, ver nota en el asiento B85); se inserta aquí como INTEGRADA junto a B87/V33 antes de E1, con el JSON revalidado (219 tareas).

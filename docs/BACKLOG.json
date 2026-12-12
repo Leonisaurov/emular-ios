@@ -2800,6 +2800,45 @@
       "proxima_accion": "Emitir las 34 claves con 0 pasos propios agrupadas por familia, reconciliando conteos con A65"
     },
     {
+      "id": "B86-DEMO-TABBARCONTROLLER",
+      "objetivo": "Escena web ejecutable con tab bar controller (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que crea un UITabBarController, le fija sus viewControllers desde la propia demo y selecciona índice, verificado por la vía real de carga enviando taps en segmentos desde el test Go y leyendo selectedIndex por getter",
+      "prioridad": 4,
+      "dependencias": ["B85-UITABBARCONTROLLER"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera el cambio de selectedIndex solo por tap en otro segmento, con el re-tap sin cambio, con volcados literales", "generador determinista sin regresión en escenas 1-27 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B85 (suite completa en verde)"],
+      "estado": "INTEGRADA",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "aa2b381",
+      "evidencia": "B85 integrada (UITabBarController mínimo reutilizando la UITabBar B21, con Padre actualizado al reconstruir y pintado fijado en ambos órdenes, verificados en destino); el tab bar controller no tiene escena web todavía",
+      "proxima_accion": "Generar escena tab bar controller con VCs fijados por la demo y test de taps por segmento por la vía de carga real"
+    },
+    {
+      "id": "B87-CANCELSTOUCHES-TAP",
+      "objetivo": "Extender la doble entrega de cancelsTouchesInView=false (B79, solo pan puro) al UITapGestureRecognizer: primero caracterizar la entrega actual al adjunto durante un tap capturado (línea base con test previo al modelo), y con false la vista adjunta recibe además sus touches (began/moved/ended observables del arnés) mientras el tap reconoce, sin duplicar ni perder eventos",
+      "prioridad": 4,
+      "dependencias": ["B86-DEMO-TABBARCONTROLLER"],
+      "criterios_aceptacion": ["línea base del tap capturado caracterizada por test antes de tocar producción; con false la vista adjunta recibe los touches observables mientras el tap despacha recognized una vez", "con true (defecto) la entrega sigue siendo la línea base (suite B1-B86 en verde); el bypass sigue acotado a la cola extendida de B79 sin segundo evento concurrente", "si la doble entrega del tap no es acotable en esta maquinaria, bloqueo con evidencia (líneas) y siguiente vía, sin simularla"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/maquina.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "2d8013b",
+      "evidencia": "B86 integrada (escena tab bar controller verificada en destino, con la mecánica sandbox corregida); el bypass de B79 solo cubre pan puro (panPuroParaBypass) — el tap queda fuera por construcción declarada",
+      "proxima_accion": "Caracterizar la entrega del tap capturado y extender el bypass de la cola a tap con flag=false, o bloqueo evidenciado"
+    },
+    {
+      "id": "V33-REGISTRO-UIKIT28",
+      "objetivo": "Registrar en el manifiesto la vigesimoctava demo UIKit de B86 (web/demos/uikit28.json, bundle demo.nucleo.uikit28, tab bar controller) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B86-DEMO-TABBARCONTROLLER", "V32-REGISTRO-UIKIT27"],
+      "criterios_aceptacion": ["entrada uikit28 («UIKit 28») con estado verificada solo a la evidencia Go (controller con 2 VCs fijados por la demo e índice 1 leídos por getters, tap en segmento 0 cambiando solo a 0 y re-tap sin cambio, de TestDemoUIKit28B86) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V32 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "9f73fa2",
+      "evidencia": "B86 integrada en main (demo uikit28 verificada por loader+Ejecutar, sha 23d0ed8f…13e818 reverificado en destino con regeneración limpia, ruta 200 1239 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V32 probado veintisiete veces",
+      "proxima_accion": "Entrada UIKit 28 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
       "id": "E1-REGRESION-SEGURIDAD",
       "objetivo": "Suite de regresión y robustez independiente: fuzzing acotado de loader/Mach-O/ZIP, límites de memoria y rutas, fugas en sesiones largas (sin calificar crecimiento como fuga sin demostrarlo)",
       "prioridad": 5,

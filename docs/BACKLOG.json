@@ -3182,7 +3182,7 @@
       "prioridad": 4,
       "dependencias": ["A74-PARES-GRUPO"],
       "criterios_aceptacion": ["tabla de patrones (conjunto de grupos, conteo de contaminados, suma de pasos) recomputada desde los cierres de A40/A45 y el predicado de cero en la misma corrida sana, determinista ×2 salvo TIEMPO", "reconciliado: patrones con ≥1 grupo suman 310 contaminados y sus pasos suman el total k≥1 de A70 (6414123−6060456); lectura acotada sin viabilidad (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A74 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "3c9b9d8",
@@ -3201,6 +3201,19 @@
       "commit_base": "d535b7b",
       "evidencia": "B99 integrada (enabled solo-UISegmentedControl con defecto perezoso por valor cero y sin-cambio fijado por getter en destino); el segmentado deshabilitado no tiene escena web todavía",
       "proxima_accion": "Generar escena con un segmentado deshabilitado desde la demo y test de taps por segmento por la vía de carga real"
+    },
+    {
+      "id": "A76-PATRON-K",
+      "objetivo": "Cruce patrón×k de los contaminados con k≥1: para cada patrón de grupos de A75, distribución por multiplicidad k (nº de bloques cero alcanzados) con conteo y pasos, en la traza sana de 10M",
+      "prioridad": 4,
+      "dependencias": ["A75-PATRONES-GRUPO"],
+      "criterios_aceptacion": ["tabla patrón×k (conteos y pasos por celda) recomputada desde los cierres de A40/A45 y el predicado de cero en la misma corrida sana, determinista ×2 salvo TIEMPO", "márgenes reconciliados: por patrón == A75 (196/53/33/28) y por k == histograma k≥1 de A70 (117/64/60/54/15), sin afirmaciones de viabilidad (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A75 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "d2dfe29",
+      "evidencia": "A75: solo 4 patrones entre los 310 contaminados con k≥1 ({blx-reg} 196, {desplazamiento,extender} 53, {extender,blx-reg,mul} 33, {registro} 28) reconciliados con A70 (310/353667); su reparto por multiplicidad k no está emitido",
+      "proxima_accion": "Emitir la matriz patrón×k de conteos (y pasos por celda) reconciliando márgenes con A75 y A70"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

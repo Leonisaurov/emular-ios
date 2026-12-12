@@ -1216,3 +1216,22 @@ acumulativa sea viable (medición posterior y decisión D5, fuera de
 alcance)—. La equivalencia de A36, los conteos de
 A38/A40/A41/A44/A45/A46/A47/A48/A49/A50, los snapshots de A26/A27 y el
 predicado quedan intactos en la misma corrida.
+
+**Sensibilidad blx-reg residual (A52, solo instrumento):** el conjunto
+residual exacto tras los 30 son **45** bloques no-emisibles blx-reg (los
+45 del censo de A39, ninguno entre los 30 excluidos; derivado del censo,
+sin hardcode). Excluyéndolos además (75 en total) y recalculando por
+subconjunto sobre los 631 restantes de A51 —sin restar filas, cada bloque
+cuenta una vez— se liberan **352 bloques con 40281 pasos (52,9 % de los
+76104 de esa cola)**; quedan **279 con 35823 pasos**. Solape medido: de
+los 483 restantes que tocan blx-reg residual (la fila de A50: 50502
+pasos), 352 se liberan y **131 no** (10221 pasos), porque además pisan
+otra familia residual —la descomposición es exacta: 40281+10221=50502—;
+el bloque-solape de A51 (`thumb:0x61B36`, 150 pasos) sigue sin liberarse
+en A52. Lectura acotada a esta traza/modelo: por bloques esta familia
+libera la mayoría de la cola (352 de 631), pero por pasos es la mitad
+(52,9 %), con un solape amplio (131 bloques) — sin afirmar que
+«arreglando X» la ruta acumulativa sea viable (medición posterior y
+decisión D5, fuera de alcance)—. La equivalencia de A36, los conteos de
+A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51, los snapshots de A26/A27 y
+el predicado quedan intactos en la misma corrida sana.

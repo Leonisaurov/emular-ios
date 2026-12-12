@@ -2491,3 +2491,57 @@ Verificación V43 (literal): `node --check web/demos.js` y
 clave `"UIKit 38": "uikit38"` y de la opción `value="uikit38"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V44 — Registro de la trigesimonovena demo UIKit de B108 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B107/B108: campo deshabilitado, demo
+uikit39 y sonda); nada de V1–V43 se perdió al hacer
+`git reset --hard main` (punta tras la integración B108), y el árbol
+quedó limpio incluido `docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V43 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit39"`, nombre visible
+  «UIKit 39», `bundle "demo.nucleo.uikit39"`, `archivo
+  "demos/uikit39.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de campo de texto sin
+  CSS nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "campo
+  deshabilitado UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 53`, siguiente al de «UIKit 38»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  primer campo deshabilitado por la demo con `setEnabled:0` sin
+  cambio de texto tras tap/insert/delete (getter inalterado tras cada
+  operación); habilitado edita a «Hola!» y vuelve a «Hola» una vez
+  por operación (`TestDemoUIKit39B108`, `docs/agents/B.md:7910-7914`);
+  ruta HTTP 200 (1567 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 39": "uikit39"` en `DEMOS_POR_APP`, junto a
+  «UIKit 38» (nunca por bundle).
+- `web/index.html`: `<option value="uikit39">UIKit 39 · campo
+  deshabilitado</option>` en `#demo-select`, tras la de UIKit 38.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V43): antes grid generado 52
+items (48 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 58; después **grid generado 53 items (49 sin dock + 4
+duplicadas) / dock 4 / lista 59**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v44.mjs`): click en
+`.app[data-app="UIKit 39"]` → Ejecutar (un lote; la demo termina en 117
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit39`, eventos `UITextField alloc` /
+`initWithFrame:` / `setText:` ×2 / `setEnabled:` reales,
+`errores=[]`. Captura `~/Develop/.tmp/v44-uikit39.png`: los dos campos
+con «Hola» visibles en el teléfono. El gate conjunto en destino (8766,
+`cdp-check` + click «UIKit 39») lo ejecuta el orquestador al integrar.
+
+Verificación V44 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit39.json` → `200 1567`;
+`curl …/demos.js` → `200 70958` (8772 de este worktree); grep de la
+clave `"UIKit 39": "uikit39"` y de la opción `value="uikit39"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

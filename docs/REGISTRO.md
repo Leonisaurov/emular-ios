@@ -20377,3 +20377,11 @@
 - Comando: `git cherry-pick 3a8fd3e 51b0205`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit40-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 117 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A81-crítica/B111-crítica en curso; el frente V queda libre tras V45 (las cuarenta demos B34–B110 están registradas y verificadas en destino).
+
+### 2026-12-12 10:35 — A81 integrada (bloques con exactamente 4 pasos); A82 asignada
+- Objetivo: integrar A81 (lista de bloques con 4 pasos propios) tras crítica APROBAR.
+- Hecho: cherry-pick `8077c96`..`4bae45d` → `main` (`18d4a43`..`1ebb5d5` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico y recomputo externo suyo en python3 desde sus líneas A59_BLOQUE): selección por el predicado exacto `pasosPorBloque40==4` sobre el inventario completo (sin clave/conteo/`2` sugerido literales en el bloque añadido), con exactamente 2 bloques: `thumb:0x540C4` (alcance-por-cierre 0 contaminados/0 pasos) y `thumb:0x60622` (alcance 1 contaminado/3 pasos), ambos grupo literal completo `emisor: operación blx-reg (OpCPU 46) fuera del subconjunto en BLOQUE` y patrón×k propios {} k=0, rotulados como alcance-por-cierre y no fan-in de cero de A69 (identidad del contaminador no recomputable desde líneas A45 no emitidas; límite declarado en DISENO/handoff y verificación por inspección del bucle + reproducción numérica). Reconciliación en la misma corrida: subconjunto ==4 (2/8) dentro del rango [2-10] de A67 (14/95) junto a ==2 (1/2), ==3 (0/0) y ==5 (0/0 en el recomputo del crítico), suma de los 103 = 1663693 y 34 ceros de A66 idénticos. Lectura acotada sin «por qué» ni viabilidad (D5 fuera). Gate `./recompilador ./cpu` verde en destino. Creada A82 (predicado de exactamente 5 pasos) asignada a A.
+- Comando: `git cherry-pick 8077c96 13c15ef 4bae45d`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A82/B111-crítica en curso; el frente V queda libre tras V45.

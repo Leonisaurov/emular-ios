@@ -3468,7 +3468,7 @@
       "prioridad": 4,
       "dependencias": ["A80-TRES-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==4 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto difiere del esperado, se emite lo medido", "reconciliado: su conteo sale del interior del rango [2-10] de A67 presente e idéntico en la misma salida (junto a ==1/==2/==3 ya medidos), y su suma de pasos (4 por bloque) cuadra con el rango; lectura acotada sin viabilidad (D5 fuera) y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A80 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "a372c92",
@@ -3500,6 +3500,19 @@
       "commit_base": "729189f",
       "evidencia": "B110 integrada en main (demo uikit40 verificada por loader+Ejecutar, sha256 completo ac2a90b2d651d5ad565d52f98b8403550422ad659eed2d5df37c5017beadc588 reverificado en destino con regeneración limpia, ruta 200 1566 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V44 probado treinta y nueve veces",
       "proxima_accion": "Entrada UIKit 40 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "A82-CINCO-PASOS",
+      "objetivo": "Bloques con exactamente 5 pasos propios: predicado `pasosPropios==5` sobre el inventario de A59 en la traza sana de 10M, con lista literal de claves (conteo, grupos literales completos y alcance-por-cierre) o ausencia medida declarada sin forzar",
+      "prioridad": 4,
+      "dependencias": ["A81-CUATRO-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==5 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [2-10] de A67 presente e idéntico en la misma salida (junto a ==2/==3/==4 ya medidos), y su suma de pasos (5 por bloque) cuadra con el rango; lectura acotada sin viabilidad (D5 fuera) y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A81 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "1ebb5d5",
+      "evidencia": "A81: exactamente 2 bloques con 4 pasos propios (thumb:0x540C4 alcance 0/0 y thumb:0x60622 alcance 1/3, ambos blx-reg literal completo y patrón {} k=0), con ==5 en 0/0 en el recomputo externo del crítico dentro del rango [2-10] 14/95; los bloques con exactamente 5 pasos nunca se han medido con predicado propio",
+      "proxima_accion": "Ejecutar el predicado pasosPropios==5 y emitir su lista o su ausencia medida con reconciliación en [2-10]"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

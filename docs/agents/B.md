@@ -4532,6 +4532,67 @@
     ok  	nucleo/maquina	0.006s
     ```
 
+- Entrega B63 (2026-12-11, misma rama, sin push; commits `1541c67`
+  escena 17 generador+JSON, `9da9f9c` test —este handoff va en el
+  siguiente). Decimoséptima escena web ejecutable con screen-edge
+  pan `web/demos/uikit17.json` (bundle `demo.nucleo.uikit17`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit17.json`, 1521 B, sha256 nuevo
+  `bdf67eb1…30c893f6`), generada por `cmd/genbin/uikit17.go`
+  reutilizando el mini-ensamblador y los campos `clases`/`metodos`
+  (escenas 1–16 y demás fixtures de genbin byte a byte intactos:
+  mismos sha256 tras regenerar — en la misma corrida, `git status`
+  limpio tras regenerar dos veces). Mapa: el ARM de la demo crea
+  por `_objc_msgSend` (svc #7) la ventana clave visible y una
+  `UIView` objetivo pegada al borde izquierdo de la pantalla
+  (frame (0,20,280,280), x=0), crea un
+  `UIScreenEdgePanGestureRecognizer` con `initWithTarget:action:`
+  (target = la ventana creada por la demo; acción `alBorde:`),
+  configura edges=Left con `setEdges:` y lo adjunta con
+  `addGestureRecognizer:` — selectores y semántica exactos de B62
+  (banda inclusiva de 20 pt sobre el rect efectivo de la vista
+  adjunta). El IMP de `alBorde:` es ARM real (clase `UIWindow` en
+  `metodos`): lee `translationInView:` vía svc #7 DURANTE el
+  callback y deja marca «EDGE» vía `_NSLog` (svc #6, como en
+  B43/B44/B46/B48/B50/B57/B59/B61). Layout fijo del IMP (mov
+  r0,r2 + movw/movt r1 + svc #7 = 4 instrucciones): al retornar el
+  getter el PC es IMP+0x10, con r0/r1 = translation en bits — el
+  test avanza instrucción a instrucción hasta ese PC y lee los
+  registros EN ese instante, dentro del IMP (mismo método que
+  B42-condiciones/B44/B48/B59/B61). Test por la vía real
+  (`TestDemoUIKit17B63`: loader JSON → `Ejecutar`, sin montar HLE
+  a mano ni fijar `UIActiva` — la promoción V5 actúa en el primer
+  toque, como en B44/B46/B48): la demo deja `edges == Left` leído
+  por el getter; (a) began DENTRO de la banda (x=10) + moved ⇒
+  began/changed despachados con la translation acumulada leída
+  dentro del IMP (0,0)→(40,20), ended ⇒ ended y vuelta a
+  `possible`, una marca «EDGE» por dispatch; (b) control negativo
+  en carga fresca: began FUERA de la banda (x=60, interior de la
+  vista a >20 pt del borde) ⇒ sin captura ni dispatch. Determinismo:
+  dos regeneraciones seguidas dejan el árbol limpio y el mismo
+  sha256. Servida en el 8773 (sigue vivo): `curl
+  …/demos/uikit17.json` → `200 1521`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit17B63 -v ./maquina/
+    === RUN   TestDemoUIKit17B63
+        uikit17_demo_b63_test.go:136: uikit17-demo: ventana=0x4000 vista=0x4004 edge=0x4008 IMP=0x814C edges=Left
+        uikit17_demo_b63_test.go:157: uikit17-edge: began en banda con translation (0,0) leída dentro del IMP
+        uikit17_demo_b63_test.go:185: uikit17-edge: changed translation (40,20) en callback; ended a possible
+        uikit17_demo_b63_test.go:207: uikit17-edge-fuerabanda: x=60 sin captura ni dispatch
+    --- PASS: TestDemoUIKit17B63 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.003s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit17.json
+    200 1521
+    $ sha256sum web/demos/uikit17.json
+    bdf67eb11dfd107b69bac5a9de9e0ffd2cd904e188179132405fa0ca30c893f6  web/demos/uikit17.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.331s
+    ok  	nucleo/loader	0.004s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

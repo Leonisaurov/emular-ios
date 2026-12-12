@@ -1374,3 +1374,21 @@ de alcance)—. La equivalencia de A36, los conteos de
 A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58, los
 snapshots de A26/A27 y el predicado quedan intactos en la misma corrida
 sana.
+
+**Desglose de pasos por grupo (A60, solo instrumento):** agregando el mismo
+inventario emitido en A59 (mismas claves, misma taxonomía, misma magnitud
+`pasosPorBloque40`), los pasos propios por grupo son: **desplazamiento por
+registro 24 bloques / 1541496 pasos (92,7 % del total)**, extender 15 /
+79147, blx-reg 45 / 39118, tabla(43) 2 / 1887, mla 1 / 1792, mul 7 / 149,
+registro fuera del banco 5 / 56 y tabla(42) 4 / 48. Suma de grupos =
+**1663693**, verificada en la misma corrida contra la suma del inventario.
+Cita acotada del crítico de A59, que se adopta: la reconciliación fuerte es
+la agregación sobre las líneas emitidas (conteos por grupo + suma total);
+`duplicados=0`/`sumaCoincide` internos no se citan como guardas
+independientes. Este desglose por grupo de pasos es la evidencia nueva de
+esta tarea; A59 no lo contenía. Lectura acotada a esta traza/modelo: sin
+afirmar viabilidad al «arreglar» familia alguna (decisión D5 fuera de
+alcance)—. La equivalencia de A36, los conteos de
+A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59
+(las 103 líneas A59 idénticas en ambas corridas sanas), los snapshots de
+A26/A27 y el predicado quedan intactos en la misma corrida sana.

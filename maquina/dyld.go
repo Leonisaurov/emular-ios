@@ -5741,9 +5741,12 @@ func (m *Maquina) pageCandidato(x, y float32) uint32 {
 // (borde exacto x=mitad pertenece a la DERECHA, declarado espejo
 // del stepper); con topes en [0,páginas-1] SIN envolver. Guarda de
 // Y espejo del segmentado (B33-1): el ended debe caer en Y dentro
-// del rect efectivo y de los viewports del scroll ancestro. Solo
-// dispara valueChanged si la página CAMBIA (en el extremo el toque
-// no cambia ni despacha). Con 0 páginas nada aplica.
+// del rect efectivo y de los viewports del scroll ancestro. Guarda
+// de X espejo del segmentado (condición B66 bloqueante): el ended
+// fuera del rect efectivo en X (rel<0 o rel>ancho) tampoco aplica
+// ni despacha, en ambos bordes. Solo dispara valueChanged si la
+// página CAMBIA (en el extremo el toque no cambia ni despacha).
+// Con 0 páginas nada aplica.
 func (m *Maquina) aplicarPaginaDesdeXY(objeto uint32, x, y float32) {
 	vista, ok := m.HLE.Vistas[objeto]
 	if !ok || vista.Paginas <= 0 {
@@ -5758,6 +5761,10 @@ func (m *Maquina) aplicarPaginaDesdeXY(objeto uint32, x, y float32) {
 		if y < vp[1] || y > vp[1]+vp[3] {
 			return
 		}
+	}
+	rel := x - (vista.Rect[0] + dx)
+	if rel < 0 || rel > vista.Rect[2] {
+		return // ended fuera del rect efectivo en X (condición B66)
 	}
 	delta := -1
 	if x >= vista.Rect[0]+dx+vista.Rect[2]/2 {

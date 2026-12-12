@@ -1782,3 +1782,31 @@ A68, el fan-in A69, el histograma A70, la curva A71, el agregado A72, los 21
 pares de A73, las combinaciones A74 y los patrones A75 idénticos en ambas
 corridas sanas), los snapshots de A26/A27 y el predicado quedan intactos en
 la misma corrida sana.
+
+**Contaminados con cero pasos propios (A77, solo instrumento):** partición de
+los 775 contaminados por `pasosPropios==0` vs >0 (predicado exacto; la
+evidencia es el conteo por celda, con la suma de pasos de los >0 como
+magnitud separada), desagregada por patrón×k en esta misma pasada. Totales:
+**242 con 0 pasos y 533 con >0** (suma 775); la suma de pasos de los >0 es
+**6414123** (los de 0 aportan 0 por construcción, declarado sin venderlo como
+reconciliación independiente). Por celda (ceros/positivos/pasosPositivos): `{}` k=0:
+93/372/6060456; `{blx-reg}` k=1: 28/63/13745, k=2: 7/2/370, k=3: 27/0/0, k=4:
+32/22/5339, k=5: 12/3/40; `{desplazamiento, extender}` k=2: 12/41/332462;
+`{extender, blx-reg, mul}` k=3: 17/16/1485; `{registro}` k=1: 14/12/58, k=2:
+0/2/168. Márgenes reconciliados contra A75 (por patrón) y A70 (por k, conteo y
+pasos) presentes e idénticos en la misma salida, y la matriz A76 para k≥1
+sigue cerrando en 353667. Cita acotada como en A59–A76: lo fuerte es la
+agregación sobre las líneas/cierres emitidos de esta corrida; los flags
+internos no son guardas independientes (el flag de coincidencia de esta
+pasada sí comprueba márgenes por patrón y por k en conteo y pasos, y se cita
+solo como eso). Lectura acotada a esta traza/modelo: 242 contaminados nunca
+ejecutados según el dato (bloques contaminados con 0 pasos propios), sin
+afirmar por qué tienen 0 ni viabilidad al «arreglar» bloque alguno (decisión
+D5 fuera de alcance). La equivalencia de A36, los conteos de
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73/A74/A75/A76
+(las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
+A63, el modo A64, la partición A65, la lista A66, los rangos A67, la matriz
+A68, el fan-in A69, el histograma A70, la curva A71, el agregado A72, los 21
+pares de A73, las combinaciones A74, los patrones A75 y la matriz A76
+idénticos en ambas corridas sanas), los snapshots de A26/A27 y el predicado
+quedan intactos en la misma corrida sana.

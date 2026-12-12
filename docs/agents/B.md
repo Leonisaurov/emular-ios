@@ -6535,6 +6535,57 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B89 (2026-12-11, misma rama, sin push; commits `0a6d66b`
+  modelo, `b323c49` tests —este handoff va en el siguiente).
+  Flag `enabled` de `UIBarButtonItem` sobre la superficie B68
+  existente (`initWithTitle:action:`, target = el propio item),
+  reutilizando los despachos ya fijados de toolbar (B68) y nav
+  bar (B83) sin camino paralelo:
+  `setEnabled:` (bool r2, ≠0 habilita como B70, basura incluida)
+  e `isEnabled` (bool 0/1 en r0), distinguidos por clase del
+  receptor en el caso existente de recognizers (B70 intacto para
+  gestos). DEFECTO **TRUE** tras alloc/`initWithTitle:action:`
+  para todo item (nace en `obtenerItemBarra`); flag por objeto
+  sin contagio entre dos items (fijado por test, incluido
+  getter tras alloc a secas).
+  - SEMÁNTICA EN AMBAS SUPERFICIES (fijada por test en cada
+    una): un item deshabilitado no captura el began de su
+    segmento/zona ni despacha su acción — toolbar: el candidato
+    salta el segmento deshabilitado y el tap sigue la cadena
+    normal (vista genérica 0x7100 observable); nav bar: la zona
+    deshabilitada no captura (sin tracking) y el tap sigue su
+    camino normal. El vecino habilitado NO se bloquea (fijado
+    en toolbar: segmento 0 despacha con el 1 deshabilitado; y en
+    nav: la derecha despacha con la izquierda deshabilitada).
+    Rehabilitar con `setEnabled:1` restaura captura+dispatch
+    completos con el IMP capturado en ambas superficies.
+    Guardas también en los aplicar (ended sin dispatch si el
+    item quedó deshabilitado). Precedencia intacta: toolbar
+    tras page control (B68), nav items heredan el slot de la
+    barra (B83).
+  - PINTADO DECLARADO: sin distinción visual por enabled (el
+    pintor no distingue habilitado de deshabilitado y no se
+    inventa ningún gris); el dispatch es la evidencia.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestBarItemEnabled' -v ./maquina/
+    === RUN   TestBarItemEnabledRoundTripB89
+        baritem_enabled_b89_test.go:44: baritem-enabled-roundtrip: defecto true, round-trip con basura y sin contagio
+    --- PASS: TestBarItemEnabledRoundTripB89 (0.00s)
+    === RUN   TestBarItemEnabledToolbarB89
+        baritem_enabled_b89_test.go:89: baritem-enabled-toolbar: deshabilitado sin captura ni dispatch; vecino y rehabilitado intactos
+    --- PASS: TestBarItemEnabledToolbarB89 (0.00s)
+    === RUN   TestBarItemEnabledNavB89
+        baritem_enabled_b89_test.go:129: baritem-enabled-nav: deshabilitado sin captura ni dispatch; vecino y rehabilitado intactos
+    --- PASS: TestBarItemEnabledNavB89 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.343s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

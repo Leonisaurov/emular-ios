@@ -4838,6 +4838,73 @@
     ok  	nucleo/maquina	0.004s
     ```
 
+- Entrega B67 (2026-12-11, misma rama, sin push; commits `83cad24`
+  escena 19 generador+JSON, `6cf4551` test —este handoff va en el
+  siguiente). Decimonovena escena web ejecutable con page control
+  `web/demos/uikit19.json` (bundle `demo.nucleo.uikit19`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit19.json`, 1587 B, sha256 nuevo
+  `3834ef27…2109d4445b`), generada por `cmd/genbin/uikit19.go`
+  reutilizando el mini-ensamblador y los campos `clases`/`metodos`
+  (escenas 1–18 y demás fixtures de genbin byte a byte intactos:
+  mismos sha256 tras regenerar — en la misma corrida, `git status`
+  limpio tras regenerar dos veces). Mapa: el ARM de la demo crea
+  por `_objc_msgSend` (svc #7) la ventana clave visible y un
+  `UIPageControl` con frame (20,20,200,36); crea un objeto target
+  (clase propia `DelegadoPagina` de la demo) y lo suscribe a
+  valueChanged con `addTarget:action:forControlEvents:` (máscara
+  4096 en `[sp]`) ANTES de fijar la página; fija 5 páginas y la
+  página actual 2 por mensajes desde el propio código demo
+  (`setNumberOfPages:`/`setCurrentPage:`, enteros en r2; el
+  `setCurrentPage:` programático con el target ya suscrito no
+  dispara, semántica B66) — selectores exactos de B66 (clamp
+  [0,páginas−1], mitades, sin envolver, guarda X del ended).
+  El IMP de `paginaCambiada:` es ARM real (clase del target en
+  `metodos`): lee el getter `currentPage` vía svc #7 DURANTE el
+  callback y deja marca «PAGINA» vía `_NSLog` (svc #6, como en
+  B43/B44/B46/B48/B50/B57/B59/B61/B63/B65). Layout fijo del IMP
+  (mov r0,r2 + movw/movt r1 + svc #7 = 4 instrucciones): al
+  retornar el getter el PC es IMP+0x10, con r0 = currentPage — el
+  test avanza instrucción a instrucción hasta ese PC y lee el
+  registro EN ese instante, dentro del IMP (mismo método que
+  B42-condiciones/B44/B48/B59/B61/B63/B65). Test por la vía real
+  (`TestDemoUIKit19B67`: loader JSON → `Ejecutar`, sin montar HLE
+  a mano ni fijar `UIActiva` — la promoción V5 actúa en el primer
+  toque, como en B44/B46/B48): el modelo muestra 5 páginas/página
+  2 fijadas por la demo (getters tras cargar, sin marcas al
+  cargar); (a) tap en la mitad derecha ⇒ +1 (currentPage=3 leída
+  dentro del IMP) y tap en la izquierda ⇒ −1 (2), una marca
+  «PAGINA» por gesto con cambio; (b) controles negativos en carga
+  fresca: con la página en el extremo derecho, toque hacia fuera
+  ⇒ sin cambio ni dispatch (sin envolver), y ended fuera del rect
+  en X (X=10000) ⇒ sin mutación ni dispatch (guarda X de
+  B66-condiciones). `currentPage` se asevera por getter svc #7
+  tras cada gesto, no solo por la marca. Determinismo: dos
+  regeneraciones seguidas dejan el árbol limpio y el mismo sha256.
+  Servida en el 8773 (sigue vivo): `curl …/demos/uikit19.json` →
+  `200 1587`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit19B67 -v ./maquina/
+    === RUN   TestDemoUIKit19B67
+        uikit19_demo_b67_test.go:124: uikit19-vista: clase="UIPageControl" rect=[20 20 200 36] paginas=5 actual=2
+        uikit19_demo_b67_test.go:137: uikit19-modelo: 5 páginas/página 2 de la demo y target suscrito sin disparar al cargar
+        uikit19_demo_b67_test.go:155: uikit19-pagina: tap derecha +1 con currentPage=3 leída en callback
+        uikit19_demo_b67_test.go:169: uikit19-pagina: tap izquierda −1 con currentPage=2 leída en callback
+        uikit19_demo_b67_test.go:203: uikit19-negativos: extremo sin envolver y ended fuera en X sin mutación ni dispatch
+    --- PASS: TestDemoUIKit19B67 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.007s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit19.json
+    200 1587
+    $ sha256sum web/demos/uikit19.json
+    3834ef2760cc38d9ca3376fa912cd7c4f55128d568089d4ddf23ca2109d4445b  web/demos/uikit19.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.346s
+    ok  	nucleo/loader	0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

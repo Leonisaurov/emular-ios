@@ -1176,3 +1176,24 @@ pasos de la cola restante más allá de los 13 — sin afirmar que
 decisión D5, fuera de alcance)—. La equivalencia de A36, los conteos de
 A38/A40/A41/A44/A45/A46/A47/A48, los snapshots de A26/A27 y el predicado
 quedan intactos en la misma corrida.
+
+**Cola tras la unión 21 (A50, solo instrumento):** los 652 restantes de
+A49 (152586 pasos) por familia residual alcanzada fuera de los 21
+excluidos —doble conteo declarado como en A47: un restante que pisa dos
+grupos cuenta en ambas filas, también en pasos; multigrupo residual
+**176**, luego la suma de filas no es 652 ni 152586—: por pasos de fila
+manda **desplazamiento por registro (22 bloques, 76632)**; por bloques
+manda **blx-reg (483, 50502)**; siguen tabla(43) (79, 24224), tabla(42)
+(26, 8833), extender (126, 2918 —su fila se desploma desde los 335380 de
+A47 porque sus culpables calientes estaban entre los 8 excluidos—), mul
+(99, 1869) y registro fuera del banco (28, 226). El top-10 restante por
+pasos suma **98018 de 152586 (64,2 %)** y lo encabeza `thumb:0x60A56`
+(36744, desplazamiento residual único; en el top-10 hay cinco de
+desplazamiento, tres de tabla(43) y dos de blx-reg); el resto son 642
+bloques con 54568 pasos. Lectura acotada a esta traza/modelo: tras los
+21, la cola queda dominada por pasos por un desplazamiento residual de
+pocos bloques calientes y por bloques por la cola larga blx-reg — sin
+afirmar que «arreglando X» la ruta acumulativa sea viable (medición
+posterior y decisión D5, fuera de alcance)—. La equivalencia de A36, los
+conteos de A38/A40/A41/A44/A45/A46/A47/A48/A49, los snapshots de A26/A27
+y el predicado quedan intactos en la misma corrida.

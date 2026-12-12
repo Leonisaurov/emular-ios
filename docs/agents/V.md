@@ -1376,3 +1376,60 @@ Verificación V23 (literal): `node --check web/demos.js` y
 clave `"UIKit 18": "uikit18"` y de la opción `value="uikit18"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V24 — Registro de la decimonovena demo UIKit de B67 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B66/B67: page control, demo uikit19 y
+tests); nada de V1–V23 se perdió al hacer `git reset --hard main`
+(punta tras la integración B67), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V23 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit19"`, nombre visible
+  «UIKit 19», `bundle "demo.nucleo.uikit19"`, `archivo
+  "demos/uikit19.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de puntos de página sin
+  CSS nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "control de
+  páginas UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 33`, siguiente al de «UIKit 18»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  `UIPageControl` suscrito a valueChanged antes de fijar 5 páginas/
+  página 2 sin disparar al cargar, taps por mitades con currentPage
+  3/2 leída dentro del IMP, extremo sin envolver y ended fuera en X sin
+  mutación ni dispatch (`TestDemoUIKit19B67`,
+  `docs/agents/B.md:4889-4896`); ruta HTTP 200 (1587 B);
+  click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 19": "uikit19"` en `DEMOS_POR_APP`, junto a
+  «UIKit 18» (nunca por bundle).
+- `web/index.html`: `<option value="uikit19">UIKit 19 · control de
+  páginas</option>` en `#demo-select`, tras la de UIKit 18.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V23): antes grid generado 32
+items (28 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 38; después **grid generado 33 items (29 sin dock + 4
+duplicadas) / dock 4 / lista 39**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v24.mjs`): click en
+`.app[data-app="UIKit 19"]` → Ejecutar (un lote; la demo termina en 86
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit19`, eventos `UIPageControl alloc` /
+`initWithFrame:` / `addTarget:action:forControlEvents:` /
+`setNumberOfPages:` / `setCurrentPage:` reales, `errores=[]`. Captura
+`~/Develop/.tmp/v24-uikit19.png`: el page control con 5 puntos y la
+página actual marcada visible en el teléfono. El gate conjunto en
+destino (8766, `cdp-check` + click «UIKit 19») lo ejecuta el orquestador
+al integrar.
+
+Verificación V24 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit19.json` → `200 1587`;
+`curl …/demos.js` → `200 43012` (8772 de este worktree); grep de la
+clave `"UIKit 19": "uikit19"` y de la opción `value="uikit19"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

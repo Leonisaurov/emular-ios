@@ -6660,7 +6660,7 @@
     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit30B90 -v ./maquina/
     === RUN   TestDemoUIKit30B90
         uikit30_demo_b90_test.go:95: uikit30-demo: ventana=0x4000 toolbar=0x4004 items=[16392 16396] uno@0x81B4 off dos@0x81D4 on
-        uikit30_demo_b90_test.go:137: uikit30-taps: deshabilitado sin captura ni marca; habilitado DOS una vez
+        uikit30_demo_b90_test.go:154: uikit30-taps: deshabilitado sin captura ni marca; habilitado DOS una vez
     --- PASS: TestDemoUIKit30B90 (0.00s)
     PASS
     ok  \tnucleo/maquina\t0.002s
@@ -6670,6 +6670,35 @@
     25d61dd8d63915b887ea158dcf362ce9b78f819487056ebf94f411e911e0c64c  web/demos/uikit30.json
     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
     ok  \tnucleo/maquina\t0.287s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
+- Condición del crítico B90 (commit `4d89010`, solo test —
+  esta nota va en el siguiente; sin cambio de producción ni de
+  generador por no haber divergencia): el tap del item
+  HABILITADO ahora aserta el VALOR del getter `title` dentro de
+  su IMP (patrón B69): al entrar en el IMP se avanza instrucción
+  a instrucción hasta IMP+0x10 (justo tras el svc #7 del getter,
+  layout mov r0,r2 + movw/movt r1 + svc #7), se lee R0 ahí y se
+  asevera que es la identidad del NSString «Dos» real del item
+  de la demo (`TituloPtr` del modelo) y su contenido «Dos» vía
+  `hleTextoNSString`, y SOLO entonces se drena hasta la marca
+  «DOS» exactamente una vez. Si se borrara el svc #7 del title
+  del generador, la aserción de R0 caería (el comentario de
+  `uikit30.go` «el test lo lee en ese instante» es ahora
+  literalmente cierto). Resto de la escena intacto.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit30B90 -v ./maquina/
+    === RUN   TestDemoUIKit30B90
+        uikit30_demo_b90_test.go:95: uikit30-demo: ventana=0x4000 toolbar=0x4004 items=[16392 16396] uno@0x81B4 off dos@0x81D4 on
+        uikit30_demo_b90_test.go:154: uikit30-taps: deshabilitado sin captura ni marca; habilitado DOS una vez
+    --- PASS: TestDemoUIKit30B90 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.585s
     ok  \tnucleo/loader\t0.002s
     ```
 

@@ -2714,7 +2714,7 @@
       "prioridad": 4,
       "dependencias": ["B82-DEMO-STACKVIEW"],
       "criterios_aceptacion": ["setLeftBarButtonItem:/setRightBarButtonItem: (o la superficie mínima declarada sobre tu UINavigationBar) con round-trip por getter de la identidad del item en dos objetos", "tap en la zona izquierda/derecha despacha la acción del item correspondiente (PC del IMP, una vez por gesto tracking-gated); tap en el centro (título) no despacha ningún item", "sin item fijado las zonas laterales no despachan (declarado); sin regresión B1-B82 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "5f59fc4",
@@ -2733,6 +2733,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B82 integrada en main (demo uikit26 verificada por loader+Ejecutar, sha dc911d0b…33d2ec9 reverificado en destino con regeneración limpia, ruta 200 2071 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V30 probado veinticinco veces",
       "proxima_accion": "Entrada UIKit 26 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "B84-DEMO-NAVBAR-ITEMS",
+      "objetivo": "Escena web ejecutable con items laterales de nav bar (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que crea una UINavigationBar, le fija items izquierdo y derecho desde la propia demo (UIBarButtonItem de B68/B83 con acciones distintas), verificado por la vía real de carga enviando taps en ambas zonas y en el centro desde el test Go",
+      "prioridad": 4,
+      "dependencias": ["B83-NAVBAR-BUTTONS"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera el dispatch de cada item solo en su zona y ninguno en el centro, con volcados literales", "generador determinista sin regresión en escenas 1-26 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B83 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "4fec6b9",
+      "evidencia": "B83 integrada (items laterales de nav bar con zonas de 60 pt, bordes exactos y cruce/scroll fijados por tests en destino); los items de nav bar no tienen escena web todavía",
+      "proxima_accion": "Generar escena nav bar con items fijados por la demo y test de zonas por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

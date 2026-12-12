@@ -2137,6 +2137,11 @@ func (m *Maquina) Llamar(simbolo string) error {
 			} else {
 				m.Registros.R[0] = 0
 			}
+		case "view":
+			// UIGestureRecognizer.view (B72): vista adjunta desde el
+			// REGISTRO COMÚN panRecogDe para todos los tipos (0 si
+			// ninguna); la segunda adjunción no la cambia (B42).
+			m.Registros.R[0] = m.panRecogDe(receptor).Vista
 		case "setDirection:":
 			// UISwipeGestureRecognizer (B49): máscara en r2
 			// (Right=1, Left=2, Up=4, Down=8); sin configurar queda

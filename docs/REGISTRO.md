@@ -19831,3 +19831,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A61/B80 en curso; el frente V queda libre tras V29.
+
+### 2026-12-12 05:56 — A61 integrada (curva top-n de los 103); A62 asignada
+- Objetivo: integrar A61 (cobertura acumulada top-n) tras crítica APROBAR.
+- Hecho: cherry-pick `8075fc7`..`e46285f` → `main` (`908b4a6`..`14894c7` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por re-corrida sana y agregación externa del crítico sobre las líneas A59_BLOQUE de su salida): la curva suma prefijos del inventario ordenado de A59 con denominador computado en esta pasada (grep sin el literal 1663693 en el código): n=1 877352 (52,74 %), n=2 1417642 (85,21 %), n=3 1463572 (87,97 %), n=5 1541653 (92,66 %), n=10 1631195 (98,05 %), n=20 1660369 (99,80 %), n=50 1663547 (99,99 %), n=103 1663693 (100,00 %), cerrando en el total y con la cabeza n=2 coincidente con A59; cita acotada (agregación sobre líneas emitidas; flags internos no guardas) y sin viabilidad afirmada. Gate `./recompilador ./cpu` verde en destino pese al disco al ~100 %. Creada A62 (concentración top-1/top-2 intra-grupo) asignada a A.
+- Comando: `git cherry-pick 8075fc7 06107fb e46285f`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A62/B80 en curso; el frente V queda libre tras V29.

@@ -2610,7 +2610,7 @@
       "prioridad": 4,
       "dependencias": ["A60-DESGLOSE-PASOS-GRUPO"],
       "criterios_aceptacion": ["tabla top-n con pasos acumulados y % sobre 1663693 recomputada desde el inventario ordenado de A59 en la misma corrida sana, determinista ×2 salvo TIEMPO", "lectura acotada: concentración de medición de esta traza/modelo, sin afirmar viabilidad al «arreglar» bloque alguno (D5 posterior fuera de alcance); la cita de reconciliación sigue acotada a agregación sobre líneas emitidas", "equivalencia A36 y conteos A38-A60 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "6d4ce4d",
@@ -2629,6 +2629,19 @@
       "commit_base": "923c5d1",
       "evidencia": "B79 integrada (doble entrega false por cola extendida con destino adjunto impuesto, verificada en destino); la doble entrega no tiene escena web todavía",
       "proxima_accion": "Generar escena con pan false y vista propia con touches*, y test de doble entrega por la vía de carga real"
+    },
+    {
+      "id": "A62-CONCENTRACION-GRUPO",
+      "objetivo": "Concentración dentro de cada grupo del censo: para las 8 familias de A60, cobertura top-1 y top-2 (pasos y % dentro del grupo) sobre el inventario ordenado de A59, con el total por grupo reconciliado contra el desglose de A60",
+      "prioridad": 4,
+      "dependencias": ["A61-CONCENTRACION-103"],
+      "criterios_aceptacion": ["top-1/top-2 por grupo (bloques, pasos acumulados, % intra-grupo) recomputados desde el inventario de A59 en la misma corrida sana, deterministas ×2 salvo TIEMPO", "totales por grupo coinciden con A60 (1663693 global) y la lectura se acota a esta traza/modelo sin afirmar viabilidad al «arreglar» familia alguna (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A61 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "14894c7",
+      "evidencia": "A61: la curva global top-n cierra en 103/1663693 con n=2 al 85,21 % (ambos desplazamiento); la concentración intra-grupo (p. ej. top-2 desplazamiento sobre sus 1541496) no está emitida",
+      "proxima_accion": "Emitir top-1/top-2 intra-grupo sobre el inventario de A59 reconciliando totales con A60"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

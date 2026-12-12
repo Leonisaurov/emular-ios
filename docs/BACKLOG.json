@@ -3364,7 +3364,7 @@
       "prioridad": 4,
       "dependencias": ["A78-UNIQUE-ONE-STEP"],
       "criterios_aceptacion": ["las claves con pasosPropios==2 emitidas con grupo (cadena literal completa o abreviatura rotulada, como en A78-condición) y alcance-por-cierre, recomputadas en la misma corrida sana, deterministas ×2 salvo TIEMPO", "reconciliado: su conteo sale del interior del rango [2-10] de A67 presente e idéntico en la misma salida, y su suma de pasos (2 por bloque) cuadra con el rango; lectura acotada sin viabilidad (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A78 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "5d9a915",
@@ -3409,6 +3409,19 @@
       "commit_base": "366905c",
       "evidencia": "B107 integrada (enabled solo-UITextField con defecto perezoso por valor cero y sin-edición fijado por getter en destino, diff neto de solo sus 4 ficheros, `-run TestTextFieldEnabled -v` 3/3 PASS en destino); el campo deshabilitado no tiene escena web todavía",
       "proxima_accion": "Generar escena con un UITextField deshabilitado desde la demo y test de edición por la vía de carga real"
+    },
+    {
+      "id": "A80-TRES-PASOS",
+      "objetivo": "Bloques con exactamente 3 pasos propios: lista literal de las claves con pasosPropios==3 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M",
+      "prioridad": 4,
+      "dependencias": ["A79-DOS-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==3 emitidas con grupo (cadena literal completa, como en A78-condición/A79) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el conteo es 0, se declara con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [2-10] de A67 presente e idéntico en la misma salida, y su suma de pasos (3 por bloque) cuadra con el rango; lectura acotada sin viabilidad (D5 fuera de alcance) y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A79 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "fdd6f98",
+      "evidencia": "A79: el único bloque con 2 pasos propios es thumb:0x6268 (blx-reg completo literal), alcanzado por 1 contaminado de 18 pasos con patrón {} k=0 y límite del alcanzador declarado; los bloques con exactamente 3 pasos nunca se han listado (interior del rango [2-10] de A67: 14 bloques/95 pasos)",
+      "proxima_accion": "Emitir las claves con pasosPropios==3 con grupo literal, alcance-por-cierre y reconciliación con el rango [2-10] de A67"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -20316,3 +20316,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestTextFieldEnabled -v ./maquina/`; `make build-js`.
 - Salida: cherry-pick limpio; diff neto de 4 ficheros; tests `ok` y 3/3 PASS; build js ok.
 - Estado: HECHO. Siguiente vía: A79-condición-documental/B108 en curso; el frente V queda libre tras V43.
+
+### 2026-12-12 08:50 — A79 integrada (bloques con exactamente 2 pasos propios); A80 asignada
+- Objetivo: integrar A79 (lista de bloques con 2 pasos propios) cumpliendo su condición documental.
+- Hecho: cherry-pick `67eb1fa`..`b93e49f` → `main` (`dad49e5`..`fdd6f98` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico ejecutando un binario compilado por él y retirado con `rm -f` puntual, tras descartar una corrida bajo `tcr` con salida vacía declarada): selección por el predicado exacto `pasosPorBloque40==2` sobre el mismo inventario (sin clave/conteo literales en el bloque añadido), con exactamente 1 bloque: `thumb:0x6268`, grupo literal completo `emisor: operación blx-reg (OpCPU 46) fuera del subconjunto en BLOQUE` idéntico carácter a carácter a la extracción externa del crítico, alcanzado-por-cierre (rotulado así, no fan-in de cero) por 1 contaminado de 18 pasos propios, con patrón×k propios {} k=0; el subconjunto (1 bloque/2 pasos) sale del interior del rango [2-10] de A67 presente en la misma salida (14/95), suma de los 103 = 1663693 y 34 ceros de A66 idénticos. La condición documental quedó aplicada y verificada por grep propio en destino: DISENO §8-A79 y handoff A79 declaran ahora que la identidad del contaminador alcanzador no es recomputable externamente desde las líneas emitidas y se verifica por inspección (main.go:4279-4290) + reproducción numérica, mismo patrón que A78. Gate `./recompilador ./cpu` verde en destino. Creada A80 (bloques con exactamente 3 pasos propios) asignada a A.
+- Comando: `git cherry-pick 67eb1fa 7829727 630801b b93e49f`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`;
+  `grep -c "no es recomputable externamente" recompilador/DISENO-A1.md docs/agents/A.md`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A80/B108 en curso; el frente V queda libre tras V43.

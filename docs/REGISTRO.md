@@ -19735,3 +19735,11 @@
 - Comando: `git cherry-pick 0750f42 3b6991e`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit22-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 93 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: B74-integración/A57-crítica en curso; el frente V queda libre tras V27 (las veintidós demos B34–B73 están registradas y verificadas en destino).
+
+### 2026-12-12 05:20 — B74 integrada (UIRefreshControl mínimo); B75 asignada
+- Objetivo: integrar B74 (UIRefreshControl) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `1d457c6`..`f4acb6e` → `main` (`fecdc12`..`fdbca54` en la línea integrada): superficie exacta `setAttributedTitle:`/`attributedTitle` con el título como NSString en el mismo slot (sin inventar NSAttributedString, declarado; 0 sin fijar, identidad y contenido discriminantes entre dos objetos), ciclo `isRefreshing`/`beginRefreshing`/`endRefreshing` por objeto y repetible en cualquier orden sin crash, y pintado con fondo distinguible solo refrescando (`UIRefreshControl#on` declarado, píxel (25,25) en ambos estados) y título centrado contado por píxeles en ambos estados; sin frame con rect cero operativo. Fuera de alcance declarado sin afirmar: gesto de scroll/adjunción a UIScrollView, `tintColor:` y `addTarget` valueChanged. Condiciones en destino: gate `./maquina ./loader` verde tras el cherry-pick y WASM reconstruido (`UIRefreshControl` ×2); el disco iba al 98 % sin «No space left» en esta integración. Creada B75 (escena demo con refresh control) asignada a B.
+- Comando: `git cherry-pick 1d457c6 97b2219 f4acb6e`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A57-crítica/B75 en curso; el frente V queda libre tras V27.

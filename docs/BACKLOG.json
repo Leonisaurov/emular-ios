@@ -2454,7 +2454,7 @@
       "prioridad": 4,
       "dependencias": ["B73-DEMO-RECOGNIZER-VIEW"],
       "criterios_aceptacion": ["attributedTitle round-trip con identidad/contenido discriminante (nil/0 por defecto declarado); títulos distintos no se confunden entre objetos", "isRefreshing false por defecto, true tras beginRefreshing y false tras endRefreshing, repetible sin crash; begin/end sin título fijado operativos", "pintado en píxeles con volcado (con título y en refreshing si el pintado lo distingue); sin frame sin crash; sin regresión B1-B73"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "42a9a6b",
@@ -2473,6 +2473,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B73 integrada en main (demo uikit22 verificada por loader+Ejecutar, sha f411320a…b24b7ade2 reverificado en destino con regeneración limpia, ruta 200 1609 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V26 probado veintiuna veces",
       "proxima_accion": "Entrada UIKit 22 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "B75-DEMO-REFRESH",
+      "objetivo": "Escena web ejecutable con refresh control (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que crea un UIRefreshControl, le fija su título atribuido desde la demo y lo pone a refrescar con beginRefreshing:, verificado por la vía real de carga leyendo título e isRefreshing por getters tras Ejecutar, más endRefreshing: volviendo el estado con el mismo control de la demo",
+      "prioridad": 4,
+      "dependencias": ["B74-UIREFRESHCONTROL"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera título/identity e isRefreshing true tras la demo y false tras endRefreshing por dispatch, con volcados literales", "generador determinista sin regresión en escenas 1-22 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B74 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "fdbca54",
+      "evidencia": "B74 integrada (UIRefreshControl mínimo con título NSString en el slot y ciclo por objeto verificados en destino); el refresh control no tiene escena web todavía",
+      "proxima_accion": "Generar escena refresh con título y beginRefreshing fijados por la demo, y test por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

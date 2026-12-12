@@ -2142,7 +2142,7 @@
       "prioridad": 4,
       "dependencias": ["A48-CULPABLES-RESIDUALTOP"],
       "criterios_aceptacion": ["liberados y pasos al excluir los 8 residuales (sobre los 684/408566 de A47) recalculados por subconjunto con su criterio declarado, deterministas ×2 salvo TIEMPO", "lectura acotada: el desbloqueo medido de esos 8 PC concretos en esta traza/modelo, sin afirmar que «arreglando X» la ruta sea viable (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A48 intactos en la misma corrida; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "42781c1",
@@ -2174,6 +2174,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B63 integrada en main (demo uikit17 verificada por loader+Ejecutar, sha bdf67eb1…30c893f6 reverificado en destino con regeneración limpia, ruta 200 1521 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V21 probado dieciséis veces",
       "proxima_accion": "Entrada UIKit 17 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "A50-RESTOS21",
+      "objetivo": "Caracterizar los restantes tras la unión de 21 de A49 (652 bloques, 152586 pasos): qué familias no-emisibles siguen alcanzando sus cierres (conteo por familia residual con doble conteo declarado) y qué bloques concentran esos pasos (top por pasos con sus familias residuales), sin afirmar viabilidad al «arreglar» ninguno",
+      "prioridad": 4,
+      "dependencias": ["A49-SENSIBILIDAD-RESIDUAL8"],
+      "criterios_aceptacion": ["conteos literales de restantes por familia residual alcanzada (con doble conteo declarado y multigrupo residual) y top por pasos con suma verificable contra 652/152586, deterministas ×2 salvo TIEMPO", "lectura acotada: la cola tras la unión de 21 declarada como medición, sin afirmar que «arreglando X» la ruta sea viable (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A49 intactos en la misma corrida; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "4a33d3a",
+      "evidencia": "A49: excluir 13+8 libera el 97,6 % de los pasos contaminados (123 bloques); quedan 652 bloques con 152586 pasos (2,4 %) sin caracterizar por familia residual",
+      "proxima_accion": "Censar los 652 restantes por familia residual alcanzada y rankearlos por pasos"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

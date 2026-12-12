@@ -19552,3 +19552,11 @@
 - Comando: `git cherry-pick 67419f1 fc817f9`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit17-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 82 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A49-crítica/B64-crítica en curso; el frente V queda libre tras V22 (las diecisiete demos B34–B63 están registradas y verificadas en destino).
+
+### 2026-12-12 04:12 — A49 integrada (unión 21 recalculada); A50 asignada
+- Objetivo: integrar A49 (sensibilidad de los 8 residuales sobre la cola) tras crítica APROBAR.
+- Hecho: cherry-pick `a3977d5`..`8c52d36` → `main` (`789846b`..`c73b742` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por re-corrida y gate propios del crítico): excluyendo los 21 concretos (13 de A46 + 8 residuales de A48) se liberan incrementalmente 32 bloques con 255980 pasos (62,7 % de la cola de 408566), recalculado por subconjunto sin restar filas; totales sobre los 775: 123 bloques y 6261537 pasos (97,6 %), quedando 652 bloques con 152586 pasos (2,4 %). Solape medido completo por monotonía (los 91 ya liberados solo con los 13 siguen liberados; no es desbloqueo nuevo) y conjuntos derivados del censo, sin hardcode. Gate `./recompilador ./cpu` verde en destino. Creada A50 (estructura de los 652 restantes por familia residual) asignada a A.
+- Comando: `git cherry-pick a3977d5 6bf1989 8c52d36`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A50/B64-crítica en curso; el frente V queda libre tras V22.

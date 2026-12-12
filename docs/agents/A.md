@@ -2545,3 +2545,36 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.232s` / `ok      nucleo/cpu 0.012s`.
+
+- A60-DESGLOSE-PASOS-GRUPO (2026-12-12; commits `82a6d03` perfil,
+  `149ffb1` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): desglose de pasos
+  propios por grupo agregando el mismo inventario emitido en A59
+  (mismas claves, taxonomía y magnitud `pasosPorBloque40`; sin
+  hardcodear PCs/pasos).
+  - Tabla literal por grupo (idéntica en las dos corridas sanas salvo
+    TIEMPO; solo pares con `eqTraspasoWasm=true` cuentan, verificado en
+    ambas; las 103 líneas A59 idénticas entre corridas, diff vacío):
+    `A60_DESGLOSE grupos=[desplazamiento|bloques=24|pasos=1541496;
+    extender|bloques=15|pasos=79147; blx-reg|bloques=45|pasos=39118;
+    tabla(43)|bloques=2|pasos=1887; mla|bloques=1|pasos=1792;
+    mul|bloques=7|pasos=149; registro|bloques=5|pasos=56;
+    tabla(42)|bloques=4|pasos=48] sumaGrupos=1663693
+    sumaInventario=1663693 coincide=true`
+    (textos literales de grupo en la salida).
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59 intactos y
+    snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita que fijó el crítico de A59: la reconciliación fuerte es la
+    agregación sobre las líneas emitidas (conteos por grupo + suma
+    total); `duplicados=0`/`sumaCoincide` internos no se citan como
+    guardas independientes. El desglose por grupo de pasos es la
+    evidencia nueva de esta tarea; A59 no lo contenía. Por pasos propios
+    domina desplazamiento (92,7 % del total) pese a ser solo 24 de 103
+    bloques. Nada de viabilidad al «arreglar» familia alguna (decisión
+    D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.214s` / `ok      nucleo/cpu 0.010s`.

@@ -2849,6 +2849,7 @@ func main() {
 	liberados51, pasosLiberados51 := 0, 0
 	tocanDesp51, liberadosQueTocan51, noLiberadosQueTocan51 := 0, 0, 0
 	pasosNoLiberadosQueTocan51 := 0
+	var bloqueSolape51 recompilador.ClaveBloque
 	for _, clave51 := range restantes50 {
 		alcanzados51 := conjuntosAlcanzados45[clave51]
 		libre51 := len(alcanzados51) > 0
@@ -2873,6 +2874,81 @@ func main() {
 			} else {
 				noLiberadosQueTocan51++
 				pasosNoLiberadosQueTocan51 += p51
+				bloqueSolape51 = clave51
+			}
+		}
+	}
+	// Sensibilidad blx-reg residual (A52): conjunto exacto = no-emisibles
+	// blx-reg del censo fuera de los 30 excluidos en A51. Se recalcula por
+	// subconjunto sobre los restantes tras A51 (631 en la traza de 10M),
+	// cada bloque una vez. Solape: restantes que tocan blx-reg residual y
+	// además otra familia (no se liberan), incluido el seguimiento del
+	// bloque-solape de A51.
+	grupoBlx52 := ""
+	for g52 := range gruposCausa38 {
+		if strings.Contains(g52, "operación blx-reg") {
+			grupoBlx52 = g52
+		}
+	}
+	residBlx52 := map[recompilador.ClaveBloque]bool{}
+	for c52 := range noEmisibles38 {
+		if !excluidos51[c52] && strings.Contains(grupoPorBloque38[c52], "operación blx-reg") {
+			residBlx52[c52] = true
+		}
+	}
+	excluidos52 := map[recompilador.ClaveBloque]bool{}
+	for c52 := range excluidos51 {
+		excluidos52[c52] = true
+	}
+	for c52 := range residBlx52 {
+		excluidos52[c52] = true
+	}
+	restantesTras51_52 := []recompilador.ClaveBloque{}
+	totalPasosTras51_52 := 0
+	for _, clave52 := range restantes50 {
+		libre51_52 := len(conjuntosAlcanzados45[clave52]) > 0
+		for _, c52 := range conjuntosAlcanzados45[clave52] {
+			if !excluidos51[c52] {
+				libre51_52 = false
+				break
+			}
+		}
+		if !libre51_52 {
+			restantesTras51_52 = append(restantesTras51_52, clave52)
+			totalPasosTras51_52 += pasosPorBloque40[clave52]
+		}
+	}
+	liberados52, pasosLiberados52 := 0, 0
+	tocanBlx52, liberadosQueTocanBlx52, noLiberadosQueTocanBlx52 := 0, 0, 0
+	pasosNoLiberadosQueTocanBlx52 := 0
+	solape51Liberado52 := false
+	for _, clave52 := range restantesTras51_52 {
+		alcanzados52 := conjuntosAlcanzados45[clave52]
+		libre52 := len(alcanzados52) > 0
+		toca52 := false
+		for _, c52 := range alcanzados52 {
+			if residBlx52[c52] {
+				toca52 = true
+			}
+			if !excluidos52[c52] {
+				libre52 = false
+			}
+		}
+		p52 := pasosPorBloque40[clave52]
+		if libre52 {
+			liberados52++
+			pasosLiberados52 += p52
+			if clave52 == bloqueSolape51 {
+				solape51Liberado52 = true
+			}
+		}
+		if toca52 {
+			tocanBlx52++
+			if libre52 {
+				liberadosQueTocanBlx52++
+			} else {
+				noLiberadosQueTocanBlx52++
+				pasosNoLiberadosQueTocanBlx52 += p52
 			}
 		}
 	}
@@ -3181,5 +3257,7 @@ func main() {
 		sumaTopRestantes50, totalPasosRestantes50-sumaTopRestantes50, totalPasosRestantes50, strings.Join(partesTopRestantes50, ";"))
 	fmt.Printf("A51_SENSIBILIDAD excluyeTotal=%d desplazamientoResidual=%d liberadosEntreRestantes=%d pasosLiberados=%d restantes=%d pasosRestantes=%d tocanDesplazamientoResidual=%d liberadosDeLosQueTocan=%d noLiberadosQueTocanYPisanOtraFamilia=%d pasosNoLiberadosQueTocan=%d filaPasosDesplazamientoA50=%d nota=recalculoPorSubconjunto21MasResidual_sinRestarFilasA50\n",
 		len(excluidos51), len(residDesp51), liberados51, pasosLiberados51, len(restantes50)-liberados51, totalPasosRestantes50-pasosLiberados51, tocanDesp51, liberadosQueTocan51, noLiberadosQueTocan51, pasosNoLiberadosQueTocan51, pasosPorGrupo50[grupoDesp51])
+	fmt.Printf("A52_SENSIBILIDAD excluyeTotal=%d blxRegResidual=%d liberadosEntreRestantes=%d pasosLiberados=%d restantes=%d pasosRestantes=%d tocanBlxRegResidual=%d liberadosDeLosQueTocan=%d noLiberadosQueTocanYPisanOtraFamilia=%d pasosNoLiberadosQueTocan=%d filaPasosBlxRegA50=%d bloqueSolapeA51=%s pasosBloqueSolapeA51=%d liberadoEnA52=%v nota=recalculoPorSubconjunto30MasBlxRegResidual_sinRestarFilas\n",
+		len(excluidos52), len(residBlx52), liberados52, pasosLiberados52, len(restantesTras51_52)-liberados52, totalPasosTras51_52-pasosLiberados52, tocanBlx52, liberadosQueTocanBlx52, noLiberadosQueTocanBlx52, pasosNoLiberadosQueTocanBlx52, pasosPorGrupo50[grupoBlx52], bloqueSolape51.String(), pasosPorBloque40[bloqueSolape51], solape51Liberado52)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

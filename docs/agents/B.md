@@ -5514,6 +5514,53 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B77 (2026-12-11, misma rama, sin push; commits `24f262a`
+  escena 24 generador+JSON, `06ded4f` test —este handoff va en el
+  siguiente). Vigesimocuarta escena web ejecutable con date
+  picker `web/demos/uikit24.json` (bundle `demo.nucleo.uikit24`,
+  NO registrada en `web/demos.js`: eso lo hará V con esta
+  evidencia; ruta `demos/uikit24.json`, 1368 B, sha256 nuevo
+  `c45d866a…186e7ce7cf`), generada por `cmd/genbin/uikit24.go`
+  reutilizando el mini-ensamblador y el campo `clases` (escenas
+  1–23 y demás fixtures de genbin byte a byte intactos: mismos
+  sha256 tras regenerar — en la misma corrida, `git status`
+  limpio tras regenerar dos veces). Mapa: el ARM de la demo crea
+  por `_objc_msgSend` (svc #7) la ventana clave visible y DOS
+  `UIDatePicker` con frame hijos de la ventana: el primero
+  (20,20,280,100) fijado desde la propia demo con
+  `setDatePickerMode:3` (CountDownTimer) y
+  `setCountDownDuration:3600`; el segundo (20,140,280,100) SIN
+  fijar, en los defectos B76 (modo 0, duración 0) — semántica
+  exacta de B76. Sin IMPs ni marcas (declarado): la evidencia es
+  el estado leído por getters de ambos objetos reales. Test por
+  la vía real (`TestDemoUIKit24B77`: loader JSON → `Ejecutar`,
+  sin montar HLE a mano ni fijar `UIActiva`): tras cargar,
+  `datePickerMode`/`countDownDuration` por getters dan 3/3600 en
+  el primero y 0/0 (defectos B76) en el segundo; control
+  negativo: `setCountDownDuration:-5` por dispatch sobre el
+  primero ⇒ se lee 0 por el clamp B76 con el modo intacto en 3 y
+  el segundo sin tocar (0/0). Determinismo: dos regeneraciones
+  seguidas dejan el árbol limpio y el mismo sha256. Servida en
+  el 8773 (sigue vivo): `curl …/demos/uikit24.json` → `200 1368`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit24B77 -v ./maquina/
+    === RUN   TestDemoUIKit24B77
+        uikit24_demo_b77_test.go:89: uikit24-demo: ventana=0x4000 primero=0x4004 3/3600 segundo=0x4008 0/0 por la demo
+        uikit24_demo_b77_test.go:106: uikit24-clamp: -5 leido como 0 en el primero con modo 3 intacto y segundo sin tocar
+    --- PASS: TestDemoUIKit24B77 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\n' http://127.0.0.1:8773/demos/uikit24.json
+    200 1368
+    $ sha256sum web/demos/uikit24.json
+    c45d866a36698313b21c07fc2330f385e78e37dcf69591da8d5c0f186e7ce7cf  web/demos/uikit24.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.273s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

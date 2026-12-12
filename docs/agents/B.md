@@ -6720,8 +6720,12 @@
     TRUE vale en todo sitio de creación (`alloc`,
     `buttonWithType:`, `initWithFrame:`/`setFrame:`) sin que
     ninguno lo fije a true — por valor cero, no «nace en alloc»
-    como afirmación de código; el getter tras alloc a secas es
-    true sin crear estado (fijado por test). Flag por objeto sin
+    como afirmación de código; el getter no crea entrada nueva
+    (solo lee el campo del objeto ya creado en `alloc`, y sobre
+    un id sin entrada devuelve true por defecto sin crear
+    entrada observable, fijado por test); el defecto true vale
+    porque `Deshabilitado` nace a cero en `alloc` y ninguna ruta
+    de creación lo fija a true. Flag por objeto sin
     contagio entre botones, round-trip con basura ≠0 incluido.
   - SEMÁNTICA (fijada por test): con false el tap completo
     (began+ended) sobre el botón NO despacha su acción: el
@@ -6746,19 +6750,51 @@
     ```
     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestButtonEnabled' -v ./maquina/
     === RUN   TestButtonEnabledRoundTripB91
-        button_enabled_b91_test.go:111: button-enabled-roundtrip: defecto true, round-trip con basura y sin contagio
+        button_enabled_b91_test.go:125: button-enabled-roundtrip: defecto true, round-trip con basura y sin contagio
     --- PASS: TestButtonEnabledRoundTripB91 (0.00s)
     === RUN   TestButtonEnabledDeshabilitadoB91
-        button_enabled_b91_test.go:133: button-enabled-servicio: deshabilitado sin dispatch, vecino intacto y rehabilitado restaura
+        button_enabled_b91_test.go:153: button-enabled-servicio: deshabilitado sin dispatch, vecino intacto y rehabilitado restaura
     --- PASS: TestButtonEnabledDeshabilitadoB91 (0.00s)
     === RUN   TestButtonEnabledMitadVecinoB91
-        button_enabled_b91_test.go:175: button-enabled-mitad-vecino: mitad sin dispatch y superpuesto deshabilitado no bloquea
+        button_enabled_b91_test.go:195: button-enabled-mitad-vecino: mitad sin dispatch y superpuesto deshabilitado no bloquea
     --- PASS: TestButtonEnabledMitadVecinoB91 (0.00s)
     PASS
     ok  \tnucleo/maquina\t0.002s
     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
     ok  \tnucleo/maquina\t0.490s
     ok  \tnucleo/loader\t0.002s
+    ```
+
+- Condiciones del crítico B91 (commit `d2f41c9`, solo tests —
+  esta nota va en el siguiente; sin divergencia, sin cambio de
+  producción): (1) frase del defecto corregida arriba a la
+  mecánica exacta —`alloc` SÍ crea el `&BotonUI{}` a cero
+  (dyld.go:757-758) y el getter no crea entrada nueva (solo lee
+  el campo del objeto ya creado; sobre un id sin entrada devuelve
+  true sin crear entrada observable, fijado por test nuevo). (2)
+  Mitad de gesto con PC positivo: ended tras disable y tap
+  posterior exigen ahora PC == 0x7100 (cadena normal observable,
+  como el pin de deshabilitado), sin debilitar ninguna aserción
+  previa (siguen exigiendo no dispatch del IMP). (3) Conteo exacto
+  del rehabilitado: delta de `EventosBucle` == 1 por tap
+  rehabilitado (un doble dispatch al mismo IMP incrementaría
+  dos veces y caería). Intactos: superficie solo-UIButton,
+  precedencia, pintado sin distinción, B70/B89.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestButtonEnabled' -v ./maquina/
+    === RUN   TestButtonEnabledRoundTripB91
+        button_enabled_b91_test.go:125: button-enabled-roundtrip: defecto true, round-trip con basura y sin contagio
+    --- PASS: TestButtonEnabledRoundTripB91 (0.00s)
+    === RUN   TestButtonEnabledDeshabilitadoB91
+        button_enabled_b91_test.go:153: button-enabled-servicio: deshabilitado sin dispatch, vecino intacto y rehabilitado restaura
+    --- PASS: TestButtonEnabledDeshabilitadoB91 (0.00s)
+    === RUN   TestButtonEnabledMitadVecinoB91
+        button_enabled_b91_test.go:195: button-enabled-mitad-vecino: mitad sin dispatch y superpuesto deshabilitado no bloquea
+    --- PASS: TestButtonEnabledMitadVecinoB91 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.003s
     ```
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`

@@ -2156,7 +2156,7 @@
     culpable puede ejecutarse por otras vías mucho más que el bloque
     que lo alcanza en su cierre—; sentido H-135 también en DISENO);
     36,8 % de los 408566 de la cola y 9,0 % de los 1663693 de los 103.
-    Los tres primeros culpables suman 123011 (81,8 % de 150451).
+    Los tres primeros culpables suman 124011 (82,4 % de 150451).
     En la misma corrida: equivalencia A36 intacta (`identicas=229` con
     `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/A47
     intactos y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
@@ -2168,3 +2168,12 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.084s` / `ok      nucleo/cpu 0.009s`.
+  - Condición editorial del crítico A48 (solo prosa derivada en DISENO
+    §8 y este handoff; código, suma total 150451 y demás números
+    intactos, sin re-correr el perfil): los tres primeros culpables
+    suman **124011 (82,4 % de 150451)**, no las cifras erróneas
+    anteriores —verificado con
+    `python3 -c "print(45930+41337+36744, (45930+41337+36744)/150451*100)"`
+    → `124011 82.42617197625806`—. Gate de la condición:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.118s` / `ok      nucleo/cpu 0.012s`.

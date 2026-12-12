@@ -1143,7 +1143,7 @@ registro, 45930), `0x60B1E` (extender, 41337), `0x60BB6` (extender,
 1946), `0x60C44` (desplazamiento, 1529), `0x60C9C` (extender, 0) y
 `0x60CAC` (desplazamiento, 0). Suma: **150451 pasos propios = 129,9 % de
 los 115797 del bloque; 36,8 % de los 408566 de la cola; 9,0 % de los
-1663693 de los 103** (los tres primeros culpables suman 123011, el 81,8 %
+1663693 de los 103** (los tres primeros culpables suman 124011, el 82,4 %
 de esa suma). Aclaración del 129,9 % (sentido H-135): el numerador son
 los pasos propios de los bloques culpables en la traza y el denominador
 los pasos propios del bloque `0x60B68` —conjuntos disjuntos de

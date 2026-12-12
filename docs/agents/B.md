@@ -8503,6 +8503,68 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B117 (2026-12-11, misma rama, sin push; commit
+  `463616b` test —este handoff va en el siguiente; tests-only,
+  sin cambio de producción). Cierra el último límite asentado
+  de B115: el disparo pull-to-refresh por la vía IDLE/cola,
+  fijado por ejecución con aislamiento demostrable
+  (`TestPullRefreshIdleB117`) sin tocar producción (la vía
+  idle comparte `aplicarPan` y dispara, como predecía la
+  lectura; sin arreglo por precaución, patrón B116).
+  - VÍA IDLE EXACTA con líneas: el gesto entero
+    (began/moved/ended del pan sobre el scroll con refresh
+    adjunto, desde el tope) entra SOLO por la cola FIFO
+    `colaToques` (`encolarToque`, `dyld.go:4493`): el arnés
+    abre primero un evento ocupado con la maquinaria real de
+    eventos (`iniciarEvento` con `preserva=true`, como los
+    recognizers —al cerrarlo la máquina no termina—) para que
+    los `EnviarToque*` se encolen en vez de entregarse directos
+    (guarda de evento activo en `enviarToqueSelector`). Drena
+    `Paso` sin evento activo (`maquina.go:1107`: un toque
+    encolado por paso, entregado por el mismo
+    `enviarToqueSelector` —moved en `dyld.go:5312`, ended en
+    `:5319`, ambos a `aplicarPan`, donde vive el hook B115—).
+    Aislamiento por traza del helper: antes del drenado hay
+    exactamente 3 fases en `colaToques` en orden
+    began/moved/ended, `panActivo=false` y
+    `Refrescando=false` (la vía directa de B115/B116 no
+    intervino); el disparo ocurre al drenar en los pasos de
+    `Ejecutar`, no antes.
+  - RESULTADO fijado por test: dy=100 encolado ⇒ `isRefreshing`
+    true exactamente una vez por getter svc #7 tras drenar
+    (latch puesto); dy=40 y dy=60 exacto encolados ⇒ sin
+    inicio tras drenar (latch limpio). Guarda B113 en idle:
+    con el adjunto deshabilitado el mismo gesto encolado
+    dy=100 ⇒ sin inicio tras drenar; rehabilitar y repetir
+    por cola ⇒ dispara una vez. Delta `EventosBucle` 0 en
+    idle (sin dispatch, como en B115/B116).
+  - LÍMITE declarado (deuda menor restante, sin abrir
+    reparación): el bloque idle de `despacharToquesUIKit`
+    (ended por `tocoPendiente` consumido en idle,
+    `dyld.go:7426-7431`, su `aplicarPan` en `:7428`) NO tiene
+    test separado — comparte el mismo `aplicarPan` por
+    construcción y la vía ejercida aquí es el drenado FIFO de
+    la cola en `Paso`, que es como los toques encolados se
+    entregan en este modelo—. El camino `terminada` no drena
+    ítems legados de cola (solo bypass, `maquina.go:1107`
+    exige máquina corriendo): hecho del modelo, no de este
+    gesto. Límites de B115 que siguen asentados sin cambios
+    ni afirmaciones nuevas: 2-adjuntos (gana máx. ID) y pull
+    sobre scroll solo-X.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPullRefreshIdle' -v ./maquina/
+    === RUN   TestPullRefreshIdleB117
+        pullrefresh_idle_b117_test.go:136: pull-idle: dy 40/60 encolados sin inicio, dy100 dispara tras drenar en idle y guarda B113 en idle
+    --- PASS: TestPullRefreshIdleB117 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.003s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.387s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -3972,6 +3972,66 @@ func main() {
 		partesCombos74 = append(partesCombos74, fmt.Sprintf("%s+%s|conUno=%d|posibles=%d|compartidos=%d", grupos60[c74.i], grupos60[c74.j], c74.conUno, c74.posibles, c74.compart))
 		partesPasosCombos74 = append(partesPasosCombos74, fmt.Sprintf("%s+%s|pasosCompartidos=%d", grupos60[c74.i], grupos60[c74.j], c74.pasos))
 	}
+	// Patrones de grupos por contaminado (A75): para cada contaminado con
+	// k≥1 ceros alcanzados (predicado pasosPropios==0 sobre conjuntos de
+	// A40/A45), conjunto de grupos de esos ceros (un grupo una sola vez por
+	// contaminado) y distribución por patrón exacto. El patrón vacío (k=0)
+	// queda fuera de la tabla pero declarado; reconcilia contra A70 de esta
+	// misma pasada (Σ conteos = 775−k0, Σ pasos = total−pasos k0).
+	type patron75 struct {
+		clave string
+		n     int
+		pasos int
+	}
+	patrones75Mapa := map[string]*patron75{}
+	k0Count75, k0Pasos75 := 0, 0
+	for _, clave75 := range contaminadosLista40 {
+		set75 := map[string]bool{}
+		for _, alc75 := range conjuntosAlcanzados45[clave75] {
+			if pasosPorBloque40[alc75] == 0 {
+				set75[grupoPorBloque38[alc75]] = true
+			}
+		}
+		if len(set75) == 0 {
+			k0Count75++
+			k0Pasos75 += pasosPorBloque40[clave75]
+			continue
+		}
+		gruposPatron75 := []string{}
+		for _, g75 := range grupos60 {
+			if set75[g75] {
+				gruposPatron75 = append(gruposPatron75, g75)
+			}
+		}
+		clavePatron75 := "{" + strings.Join(gruposPatron75, ",") + "}"
+		entrada75, ok75 := patrones75Mapa[clavePatron75]
+		if !ok75 {
+			entrada75 = &patron75{clave: clavePatron75}
+			patrones75Mapa[clavePatron75] = entrada75
+		}
+		entrada75.n++
+		entrada75.pasos += pasosPorBloque40[clave75]
+	}
+	patrones75 := make([]patron75, 0, len(patrones75Mapa))
+	sumaPatrones75, sumaPasosPatrones75 := 0, 0
+	for _, entrada75 := range patrones75Mapa {
+		patrones75 = append(patrones75, *entrada75)
+		sumaPatrones75 += entrada75.n
+		sumaPasosPatrones75 += entrada75.pasos
+	}
+	sort.Slice(patrones75, func(i, j int) bool {
+		if patrones75[i].n != patrones75[j].n {
+			return patrones75[i].n > patrones75[j].n
+		}
+		if patrones75[i].pasos != patrones75[j].pasos {
+			return patrones75[i].pasos > patrones75[j].pasos
+		}
+		return patrones75[i].clave < patrones75[j].clave
+	})
+	partes75 := []string{}
+	for _, patron75 := range patrones75 {
+		partes75 = append(partes75, fmt.Sprintf("%s|contaminados=%d|pasos=%d", patron75.clave, patron75.n, patron75.pasos))
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -4355,5 +4415,7 @@ func main() {
 		strings.Join(partesCombos74, ";"), sumaConUno74, sumaPosibles74, sumaCompart74, sumaConUno74 == len(pares73) && sumaCompart74 == sumaPares73 && sumaPosibles74 == posibles73)
 	fmt.Printf("A74_COMBOS_PASOS combos=[%s] sumaPasosCompartidos=%d nota=pasosPorCombinacionEvidenciaAdicionalSeparadaDelConteo\n",
 		strings.Join(partesPasosCombos74, ";"), sumaPasosCombos74)
+	fmt.Printf("A75_PATRONES patrones=[%s] sumaContaminadosPatrones=%d sumaPasosPatrones=%d k0Contaminados=%d k0Pasos=%d coincide=%v nota=ordenContaminadosDescPasosDescPatronAsc_vacioFueraDeLaTabla\n",
+		strings.Join(partes75, ";"), sumaPatrones75, sumaPasosPatrones75, k0Count75, k0Pasos75, sumaPatrones75 == len(contaminadosLista40)-k0Count75 && sumaPasosPatrones75 == pasosContaminados40-k0Pasos75)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

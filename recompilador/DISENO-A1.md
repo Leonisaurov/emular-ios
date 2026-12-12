@@ -1551,3 +1551,27 @@ A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/
 A63, el modo A64, la partición A65 y la lista A66 idénticos en ambas corridas
 sanas), los snapshots de A26/A27 y el predicado quedan intactos en la misma
 corrida sana.
+
+**Matriz rango×grupo (A68, solo instrumento):** conteos de bloques por celda
+(evidencia primaria; rangos [1], [2-10], [11-100], [101-1000], [>1000]):
+desplazamiento 0/1/2/4/12 (19 positivos); extender 0/2/3/4/2 (11); blx-reg
+0/8/9/5/2 (24); tabla(43) 0/0/1/0/1 (2); mla 0/0/0/0/1 (1); mul 0/2/4/0/0 (6);
+registro 0/0/2/0/0 (2); tabla(42) 1/1/2/0/0 (4). Márgenes por rango =
+1/14/23/13/18 (= A67) y por grupo = positivos de A65 (19/11/24/2/1/6/2/4;
+suma 69), reconciliados en la misma pasada. Como evidencia adicional
+separada (no mezclada con el conteo), los pasos por celda suman 1663693
+(filas: desplazamiento 0/9/124/1558/1539805; extender 0/16/119/931/78081;
+blx-reg 0/49/324/1097/37648; tabla(43) 0/0/20/0/1867; mla 0/0/0/0/1792; mul
+0/15/134/0/0; registro 0/0/56/0/0; tabla(42) 1/6/41/0/0). Hueco de A67
+asentado en el cruce: ningún positivo cae exactamente en 100, 101, 1000 ni
+1001 pasos (bordes=0; predicados exactos en código). Cita acotada como en
+A59–A67: lo fuerte es la agregación sobre las líneas emitidas del inventario;
+los flags internos no son guardas independientes. Lectura acotada a esta
+traza/modelo: distribución de medición, sin afirmar viabilidad al «arreglar»
+familia o rango alguno (decisión D5 fuera de alcance). La equivalencia de
+A36, los conteos de
+A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67
+(las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
+A63, el modo A64, la partición A65, la lista A66 y los rangos A67 idénticos
+en ambas corridas sanas), los snapshots de A26/A27 y el predicado quedan
+intactos en la misma corrida sana.

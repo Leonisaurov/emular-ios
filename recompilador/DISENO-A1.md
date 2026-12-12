@@ -1090,7 +1090,7 @@ desbloqueo medido es el par mul+mla de `0x64228` (50,2 % con 26 bloques),
 aunque por bloques manda el conjunto de 10 de `0x62A18` (53) — sin
 afirmar que «arreglando X» la ruta acumulativa sea viable (medición
 posterior y decisión D5, fuera de alcance)—. La equivalencia de A36, los
-conteos de A38/A40/A41/A44, los snapshots de A26/A27 y el predicado
+conteos de A38/A40/A41/A42/A43/A44, los snapshots de A26/A27 y el predicado
 quedan intactos en la misma corrida.
 
 **Unión de los tres conjuntos (A46, solo instrumento):** excluyendo a la
@@ -1108,7 +1108,7 @@ desbloqueo conjunto medido de esos 13 PC es el 93,6 % de los pasos
 contaminados con solo 91 de 775 bloques — sin afirmar que «arreglando
 esos 13» la ruta acumulativa sea viable (medición posterior y decisión
 D5, fuera de alcance)—. La equivalencia de A36, los conteos de
-A38/A40/A41/A44/A45, los snapshots de A26/A27 y el predicado quedan
+A38/A40/A41/A42/A43/A44/A45, los snapshots de A26/A27 y el predicado quedan
 intactos en la misma corrida.
 
 **Cola restante tras la unión (A47, solo instrumento):** los 684
@@ -1129,7 +1129,7 @@ binomial desplazamiento+extender en muy pocos bloques calientes
 (`0x60B68` y su entorno `0x60xxx`), mientras que por bloques es una cola
 larga de blx-reg de poco paso — sin afirmar que «arreglando X» la ruta
 acumulativa sea viable (medición posterior y decisión D5, fuera de
-alcance)—. La equivalencia de A36, los conteos de A38/A40/A41/A44/A45/A46,
+alcance)—. La equivalencia de A36, los conteos de A38/A40/A41/A42/A43/A44/A45/A46,
 los snapshots de A26/A27 y el predicado quedan intactos en la misma
 corrida.
 
@@ -1156,7 +1156,7 @@ concentran la contaminación residual del bloque más caliente de la cola,
 y ninguno estaba entre los 13 excluidos en A46; sin afirmar que
 «arreglando X» la ruta acumulativa sea viable (medición posterior y
 decisión D5, fuera de alcance)—. La equivalencia de A36, los conteos de
-A38/A40/A41/A44/A45/A46/A47, los snapshots de A26/A27 y el predicado
+A38/A40/A41/A42/A43/A44/A45/A46/A47, los snapshots de A26/A27 y el predicado
 quedan intactos en la misma corrida.
 
 **Unión 13+8 (A49, solo instrumento):** excluyendo a la vez los 13 de A46
@@ -1174,7 +1174,7 @@ traza/modelo: esos 8 PC concretos aportarían, medido, el 62,7 % de los
 pasos de la cola restante más allá de los 13 — sin afirmar que
 «arreglando X» la ruta acumulativa sea viable (medición posterior y
 decisión D5, fuera de alcance)—. La equivalencia de A36, los conteos de
-A38/A40/A41/A44/A45/A46/A47/A48, los snapshots de A26/A27 y el predicado
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48, los snapshots de A26/A27 y el predicado
 quedan intactos en la misma corrida.
 
 **Cola tras la unión 21 (A50, solo instrumento):** los 652 restantes de
@@ -1195,7 +1195,7 @@ bloques con 54568 pasos. Lectura acotada a esta traza/modelo: tras los
 pocos bloques calientes y por bloques por la cola larga blx-reg — sin
 afirmar que «arreglando X» la ruta acumulativa sea viable (medición
 posterior y decisión D5, fuera de alcance)—. La equivalencia de A36, los
-conteos de A38/A40/A41/A44/A45/A46/A47/A48/A49, los snapshots de A26/A27
+conteos de A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49, los snapshots de A26/A27
 y el predicado quedan intactos en la misma corrida.
 
 **Sensibilidad desplazamiento residual (A51, solo instrumento):** el
@@ -1214,7 +1214,7 @@ de los pasos de la cola, y su solape con otras familias residuales es
 mínimo en esta traza (1 bloque) — sin afirmar que «arreglando X» la ruta
 acumulativa sea viable (medición posterior y decisión D5, fuera de
 alcance)—. La equivalencia de A36, los conteos de
-A38/A40/A41/A44/A45/A46/A47/A48/A49/A50, los snapshots de A26/A27 y el
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50, los snapshots de A26/A27 y el
 predicado quedan intactos en la misma corrida.
 
 **Sensibilidad blx-reg residual (A52, solo instrumento):** el conjunto
@@ -1233,7 +1233,7 @@ libera la mayoría de la cola (352 de 631), pero por pasos es la mitad
 (52,9 %), con un solape amplio (131 bloques) — sin afirmar que
 «arreglando X» la ruta acumulativa sea viable (medición posterior y
 decisión D5, fuera de alcance)—. La equivalencia de A36, los conteos de
-A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51, los snapshots de A26/A27 y
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51, los snapshots de A26/A27 y
 el predicado quedan intactos en la misma corrida sana.
 
 **Cola tras los 75 (A53, solo instrumento):** los 279 restantes de A52
@@ -1253,7 +1253,7 @@ dominada por pasos por la familia tabla en muy pocos bloques calientes,
 mientras por bloques es extender/mul de poco paso — sin afirmar que
 «arreglando X» la ruta acumulativa sea viable (medición posterior y
 decisión D5, fuera de alcance)—. La equivalencia de A36, los conteos de
-A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52, los snapshots de A26/A27 y
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52, los snapshots de A26/A27 y
 el predicado quedan intactos en la misma corrida sana.
 
 **Sensibilidad tablas residuales (A54, solo instrumento):** el conjunto
@@ -1271,7 +1271,7 @@ los pasos de la cola tras los 75, con solape en 43 bloques de poco paso
 — sin afirmar que «arreglando X» la ruta acumulativa sea viable
 (medición posterior y decisión D5, fuera de alcance)—. La equivalencia de
 A36, los conteos de
-A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53, los snapshots de
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53, los snapshots de
 A26/A27 y el predicado quedan intactos en la misma corrida sana.
 
 **Cola tras los 81 (A55, solo instrumento):** los 218 restantes de A54
@@ -1289,7 +1289,7 @@ domina (el mayor es el 10,7 % de sus pasos) y el solapamiento residual es el
 binomio extender+mul en el top— sin afirmar que «arreglando X» la ruta
 acumulativa sea viable (medición posterior y decisión D5, fuera de
 alcance)—. La equivalencia de A36, los conteos de
-A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54, los snapshots de
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54, los snapshots de
 A26/A27 y el predicado quedan intactos en la misma corrida sana.
 
 **Sensibilidad extender+mul residuales (A56, solo instrumento):** el
@@ -1308,7 +1308,7 @@ residuales es el 93,6 % de los pasos de la cola tras los 81, sin solape con
 registro — sin afirmar que «arreglando X» la ruta acumulativa sea viable
 (medición posterior y decisión D5, fuera de alcance)—. La equivalencia de
 A36, los conteos de
-A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55, los snapshots
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55, los snapshots
 de A26/A27 y el predicado quedan intactos en la misma corrida sana.
 
 **Sensibilidad registro residual (A57, solo instrumento):** el conjunto
@@ -1328,7 +1328,7 @@ cierra la cola —registro residual aporta el último 226 pasos (0,0035 % de
 los contaminados) tras extender+mul— sin afirmar que «arreglando X» la ruta
 acumulativa sea viable (medición posterior y decisión D5, fuera de
 alcance)—. La equivalencia de A36, los conteos de
-A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56, los
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56, los
 snapshots de A26/A27 y el predicado quedan intactos en la misma corrida
 sana.
 
@@ -1352,7 +1352,7 @@ acotada a esta traza/modelo: la cadena queda verificada de una vez, con el
 grueso de pasos desbloqueados ya en los 13 iniciales (93,6 %) — sin afirmar
 que «arreglando X» la ruta acumulativa sea viable (medición posterior y
 decisión D5, fuera de alcance)—. La equivalencia de A36, los conteos de
-A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57, los
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57, los
 snapshots de A26/A27 y el predicado quedan intactos en la misma corrida
 sana.
 
@@ -1371,7 +1371,7 @@ salida. La cabeza la dominan dos bloques de desplazamiento (`0x627BA` 877352 y
 bloques con 0 pasos propios. Lectura acotada: inventario de medición en esta
 traza, sin afirmar viabilidad al «arreglar» bloque alguno (decisión D5 fuera
 de alcance)—. La equivalencia de A36, los conteos de
-A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58, los
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58, los
 snapshots de A26/A27 y el predicado quedan intactos en la misma corrida
 sana.
 
@@ -1389,7 +1389,7 @@ independientes. Este desglose por grupo de pasos es la evidencia nueva de
 esta tarea; A59 no lo contenía. Lectura acotada a esta traza/modelo: sin
 afirmar viabilidad al «arreglar» familia alguna (decisión D5 fuera de
 alcance)—. La equivalencia de A36, los conteos de
-A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59
 (las 103 líneas A59 idénticas en ambas corridas sanas), los snapshots de
 A26/A27 y el predicado quedan intactos en la misma corrida sana.
 
@@ -1406,7 +1406,7 @@ acotada a esta traza/modelo: la curva es extremadamente concentrada —2
 bloques cubren el 85,2 % de los pasos propios de los 103 y 10 cubren el
 98,1 %— sin afirmar viabilidad al «arreglar» bloque alguno (decisión D5
 fuera de alcance). La equivalencia de A36, los conteos de
-A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60
 (las 103 líneas A59 y el desglose A60 idénticos en ambas corridas sanas),
 los snapshots de A26/A27 y el predicado quedan intactos en la misma corrida
 sana.
@@ -1429,7 +1429,7 @@ Lectura acotada a esta traza/modelo: dentro de cada grupo los pasos propios
 también están muy concentrados (top-2 ≥ 91 % en los tres grupos grandes),
 sin afirmar viabilidad al «arreglar» familia alguna (decisión D5 fuera de
 alcance). La equivalencia de A36, los conteos de
-A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61
 (las 103 líneas A59, el desglose A60 y la curva A61 idénticos en ambas
 corridas sanas), los snapshots de A26/A27 y el predicado quedan intactos en
 la misma corrida sana.
@@ -1451,7 +1451,7 @@ todos los grupos (la mayor, desplazamiento, es el 8,0 % intra-grupo) — sin
 afirmar que «arreglando X» la ruta acumulativa sea viable (medición
 posterior y decisión D5, fuera de alcance)—. La equivalencia de A36, los
 conteos de
-A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62
 (las 103 líneas A59, el desglose A60, la curva A61 y la tabla A62 idénticos
 en ambas corridas sanas), los snapshots de A26/A27 y el predicado quedan
 intactos en la misma corrida sana.
@@ -1474,7 +1474,7 @@ compilación durante la medición. Lectura acotada a esta traza/modelo: en esta
 traza ningún bloque no-emisible es ARM — sin afirmar viabilidad al «arreglar»
 modo alguno (medición posterior y decisión D5, fuera de alcance)—. La
 equivalencia de A36, los conteos de
-A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63
 (las 103 líneas A59, el desglose A60, la curva A61, la tabla A62 y las colas
 A63 idénticos en ambas corridas sanas), los snapshots de A26/A27 y el
 predicado quedan intactos en la misma corrida sana.
@@ -1498,7 +1498,7 @@ alcanzados como no-emisibles pero no ejecutados en esta traza es todo lo que
 el dato dice; sin afirmar por qué tienen 0 ni viabilidad al «arreglar»
 familia alguna (decisión D5 fuera de alcance)—. La equivalencia de A36, los
 conteos de
-A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64
 (las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
 A63 y el modo A64 idénticos en ambas corridas sanas), los snapshots de
 A26/A27 y el predicado quedan intactos en la misma corrida sana.
@@ -1526,7 +1526,7 @@ traza/modelo: lista de bloques alcanzados como no-emisibles pero no ejecutados
 en esta traza; no se afirma por qué tienen 0 pasos ni viabilidad al «arreglar»
 bloque alguno (decisión D5 fuera de alcance). La equivalencia de A36, los
 conteos de
-A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65
 (las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
 A63, el modo A64 y la partición A65 idénticos en ambas corridas sanas), los
 snapshots de A26/A27 y el predicado quedan intactos en la misma corrida sana.
@@ -1546,7 +1546,7 @@ medición —18 bloques >1000 concentran el 99,7 % de los pasos propios, y 38 de
 los 69 positivos tienen ≤100 pasos que suman 914—, sin afirmar nada más allá
 del conteo/suma medidos ni viabilidad al «arreglar» bloque alguno (decisión
 D5 fuera de alcance). La equivalencia de A36, los conteos de
-A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66
 (las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
 A63, el modo A64, la partición A65 y la lista A66 idénticos en ambas corridas
 sanas), los snapshots de A26/A27 y el predicado quedan intactos en la misma
@@ -1570,7 +1570,7 @@ los flags internos no son guardas independientes. Lectura acotada a esta
 traza/modelo: distribución de medición, sin afirmar viabilidad al «arreglar»
 familia o rango alguno (decisión D5 fuera de alcance). La equivalencia de
 A36, los conteos de
-A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67
 (las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
 A63, el modo A64, la partición A65, la lista A66 y los rangos A67 idénticos
 en ambas corridas sanas), los snapshots de A26/A27 y el predicado quedan

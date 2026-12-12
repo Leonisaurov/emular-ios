@@ -2050,7 +2050,7 @@
     relevantes=14 culpablesFueraDistintos=3 gruposFuera=[
     registro fuera del banco]` (la salida trae los textos literales).
     En la misma corrida: equivalencia A36 intacta (`identicas=229` con
-    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44 intactos y
+    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44 intactos y
     snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): ningún
     conjunto libera 0 (los relevantes no liberados son 1, 2 y 2, y
@@ -2079,7 +2079,7 @@
     liberadosPorMasDeUnoSeparado=0 pasosPorMasDeUno=0
     soloPorUnionCruzados=0 pasosSoloPorUnion=0`.
     En la misma corrida: equivalencia A36 intacta (`identicas=229` con
-    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45 intactos
+    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45 intactos
     y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): el
     recálculo conjunto (91 bloques, 6005557 pasos = 93,6 % de los
@@ -2121,7 +2121,7 @@
     desplazamiento+extender; thumb:0x12FBC:9248 blx-reg;
     thumb:0x60BCA:8728 desplazamiento+extender]`.
     En la misma corrida: equivalencia A36 intacta (`identicas=229` con
-    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46
+    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46
     intactos y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): la
     cola restante está dominada por pasos por el binomio
@@ -2158,7 +2158,7 @@
     36,8 % de los 408566 de la cola y 9,0 % de los 1663693 de los 103.
     Los tres primeros culpables suman 124011 (82,4 % de 150451).
     En la misma corrida: equivalencia A36 intacta (`identicas=229` con
-    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/A47
+    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/A47
     intactos y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): solo
     8 PC concretos —ninguno entre los 13 excluidos en A46— concentran
@@ -2189,7 +2189,7 @@
     pasosRestantesTras21=152586 liberadosTotales=123
     pasosTotales=6261537 solapeCon13=91 pasosSolape=6005557`.
     En la misma corrida: equivalencia A36 intacta (`identicas=229` con
-    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/A47/
+    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/A47/
     A48 intactos y snapshots `pasosPuro=1000000` /
     `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): el
@@ -2225,7 +2225,7 @@
     desplazamiento; thumb:0x61E7E:5112 tabla(43); thumb:0x5FAB0:4348
     blx-reg; thumb:0x61058:3786 tabla(43)]`.
     En la misma corrida: equivalencia A36 intacta (`identicas=229` con
-    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/A47/
+    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/A47/
     A48/A49 intactos y snapshots `pasosPuro=1000000` /
     `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): tras
@@ -2258,7 +2258,7 @@
     En la misma corrida (ambas re-corridas tras un primer par abortado
     por ENOSPC transitorio en el tramo WASM, ajeno al cambio):
     equivalencia A36 intacta (`identicas=229` con `eqTraspasoWasm=true`
-    gateando); conteos A38/A40/A41/A44/A45/A46/A47/A48/A49/A50 intactos
+    gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50 intactos
     y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): el
     desbloqueo medido de esa familia residual es 76482 pasos (50,1 %
@@ -2291,7 +2291,7 @@
     bloqueSolapeA51=thumb:0x61B36 pasosBloqueSolapeA51=150
     liberadoEnA52=false`.
     En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
-    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/
     A47/A48/A49/A50/A51 intactos y snapshots `pasosPuro=1000000` /
     `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): por
@@ -2328,7 +2328,7 @@
     thumb:0x68E5E:1617 tabla(42); thumb:0x68E7E:695 tabla(42);
     thumb:0x61E60:495 tabla(43)]`.
     En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
-    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/
     A47/A48/A49/A50/A51/A52 intactos y snapshots `pasosPuro=1000000` /
     `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): tras
@@ -2360,7 +2360,7 @@
     noLiberadosQueTocanYPisanOtraFamilia=43
     pasosNoLiberadosQueTocan=588`.
     En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
-    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/
     A47/A48/A49/A50/A51/A52/A53 intactos y snapshots
     `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): el
@@ -2395,7 +2395,7 @@
     thumb:0x644C6:98 extender; thumb:0x6035C:90 extender+mul;
     thumb:0x644B0:84 extender]`.
     En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
-    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/
     A47/A48/A49/A50/A51/A52/A53/A54 intactos y snapshots
     `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): tras
@@ -2425,7 +2425,7 @@
     liberadosDeLosQueTocan=190
     noLiberadosQueTocanYPisanOtraFamilia=0 pasosNoLiberadosQueTocan=0`.
     En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
-    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/
     A47/A48/A49/A50/A51/A52/A53/A54/A55 intactos y snapshots
     `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): el
@@ -2454,7 +2454,7 @@
     pasosRestantes=0 noLiberados=0 pasosNoLiberados=0 gruposFuera=[]
     liberadosTotales775=775 pasosTotales775=6414123`.
     En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
-    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/
     A47/A48/A49/A50/A51/A52/A53/A54/A55/A56 intactos y snapshots
     `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): los
@@ -2486,7 +2486,7 @@
     99:747/6413897:+190/3290; 103:775/6414123:+28/226]
     conjuntosMonotonos=true acumuladosMonotonos=true cierre775=true`.
     En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
-    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/
     A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57 intactos y snapshots
     `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): la
@@ -2532,7 +2532,7 @@
     0x688CC/0x688DC/0x6896E/0x68998/0x689AC/0x68F14/0x69EE8 blx-reg,
     0x6A0B2/0x6A0BA extender`, todos `:0:`).
     En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
-    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/
     A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58 intactos y snapshots
     `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad):
@@ -2563,7 +2563,7 @@
     sumaInventario=1663693 coincide=true`
     (textos literales de grupo en la salida).
     En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
-    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/
     A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59 intactos y
     snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
@@ -2592,7 +2592,7 @@
     20:1660369/99.80%; 50:1663547/99.99%; 103:1663693/100.00%]
     denominador=1663693 cierre103=true`.
     En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
-    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/
     A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60 intactos y
     snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
@@ -2633,7 +2633,7 @@
     24/15/45/2/1/7/5/4) y la cabeza desplazamiento coincide con A59/A61
     (`0x627BA`+`0x62792` = 1417642 sobre 1541496 intra-grupo).
     En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
-    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/
     A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61 intactos y
     snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
@@ -2674,7 +2674,7 @@
     desplazamiento 877352/1417642).
     `A63_COLAS … sumaColas=126444 sumaGruposA60=1663693 coincide=true`.
     En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
-    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/
     A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62 intactos
     y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
@@ -2705,7 +2705,7 @@
     blx-reg 39118, tabla(43) 1887, mla 1792, mul 149, registro 56,
     tabla(42) 48.
     En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
-    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/
     A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63
     intactos y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
     Disco: dos intentos abortaron por ENOSPC literal en `…/imagen.bin`
@@ -2743,7 +2743,7 @@
     `A65_CEROS … cerosTotal=34 positivosTotal=69
     sumaPasosPositivos=1663693 coincide=true`.
     En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
-    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/
     A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64
     intactos y snapshots `pasosPuro=1000000` /
     `pasosMixtoWasm=1000000`.
@@ -2785,7 +2785,7 @@
     tabla(43), tabla(42), mla: ninguna (0).
     `A66_TOTAL_CEROS distintas=34 total=34 coincideA65=true`.
     En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
-    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/
     A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65
     intactos y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
     Disco: varios intentos abortaron por ENOSPC literal en `…/imagen.bin`
@@ -2821,7 +2821,7 @@
     `A67_RANGOS … sumaBloques=69 sumaPasos=1663693 positivosA65=69
     pasosPositivosA65=1663693 coincide=true`.
     En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
-    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/
     A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66
     intactos y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
@@ -2860,7 +2860,7 @@
     `A68_MATRIZ_CONTEOS … coincideRangosA67=true
     coincideGruposA65=true bordes100_101_1000_1001=0`.
     En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
-    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/A45/A46/
     A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67
     intactos y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
   - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
@@ -2873,3 +2873,17 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.166s` / `ok      nucleo/cpu 0.010s`.
+  - Condiciones del crítico A68: (1) Inicialización de las filas de la
+    matriz para todo `grupos60` antes del bucle de conteo en el perfil
+    (sin esto, un grupo todo-ceros en una traza futura dejaría su fila nil
+    y el indexado posterior paniquea; en esta traza los 8 grupos tienen
+    positivos). Ningún conteo/paso cambia: re-corridas sanas ×2 con la
+    matriz idéntica a la entrega (`diff` de las líneas `A68_MATRIZ_*`
+    vacío; `coincideRangosA67=true coincideGruposA65=true`, 40 celdas de
+    conteos y los pasos por celda declarados iguales). (2) Enumeración
+    documental corregida en DISENO y este handoff (24 ocurrencias en cada
+    uno): `A38/A40/A41/A42/A43/A44…` con las etapas A42 y A43 incluidas y
+    sin saltar ninguna de A38–A67 en esa lista.
+    Gate de las condiciones:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.986s` / `ok      nucleo/cpu 0.011s`.

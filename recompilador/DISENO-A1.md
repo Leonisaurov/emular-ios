@@ -1530,3 +1530,24 @@ A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/
 (las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
 A63, el modo A64 y la partición A65 idénticos en ambas corridas sanas), los
 snapshots de A26/A27 y el predicado quedan intactos en la misma corrida sana.
+
+**Rangos de magnitud entre positivos (A67, solo instrumento):** sobre el
+mismo inventario de A59, los 69 bloques con pasos propios >0 por rangos con
+fronteras exactas —cada positivo cae en exactamente un rango, partición
+exhaustiva por construcción del predicado de rango—: **[1]: 1 bloque, 1 paso;
+[2-10]: 14, 95; [11-100]: 23, 818; [101-1000]: 13, 3586; [>1000]: 18,
+1659193**. Suma de conteos = **69** y suma de pasos por rango = **1663693**
+(el total de positivos de A65, que a su vez es el total de A59 porque los 34
+ceros aportan 0 — dicho así, sin venderlo como reconciliación independiente:
+la cita acotada de A59–A66 sigue valiendo, lo fuerte es la agregación sobre
+las líneas emitidas del inventario y los flags internos no son guardas
+independientes). Lectura acotada a esta traza/modelo: distribución de
+medición —18 bloques >1000 concentran el 99,7 % de los pasos propios, y 38 de
+los 69 positivos tienen ≤100 pasos que suman 914—, sin afirmar nada más allá
+del conteo/suma medidos ni viabilidad al «arreglar» bloque alguno (decisión
+D5 fuera de alcance). La equivalencia de A36, los conteos de
+A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66
+(las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
+A63, el modo A64, la partición A65 y la lista A66 idénticos en ambas corridas
+sanas), los snapshots de A26/A27 y el predicado quedan intactos en la misma
+corrida sana.

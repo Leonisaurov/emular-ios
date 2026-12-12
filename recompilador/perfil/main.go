@@ -3015,6 +3015,55 @@ func main() {
 	for _, clave53 := range restantesOrdenados53[:min(10, len(restantesOrdenados53))] {
 		partesTopRestantes53 = append(partesTopRestantes53, fmt.Sprintf("%s:%d:familiasResiduales[%s]", clave53.String(), pasosPorBloque40[clave53], strings.Join(gruposResiduales53[clave53], "+")))
 	}
+	// Sensibilidad tablas residuales (A54): conjunto exacto = no-emisibles
+	// tabla (ambos grupos-texto del censo) fuera de los 75 excluidos. Se
+	// excluye además y se recalcula por subconjunto sobre los restantes
+	// de A53 (cada bloque cuenta una vez; sin restar filas de A53).
+	// Solape: restantes que tocan tabla residual y además otra familia
+	// residual (no se liberan).
+	residTabla54 := map[recompilador.ClaveBloque]bool{}
+	for c54 := range noEmisibles38 {
+		if !excluidos52[c54] && strings.Contains(grupoPorBloque38[c54], "operación tabla") {
+			residTabla54[c54] = true
+		}
+	}
+	excluidos54 := map[recompilador.ClaveBloque]bool{}
+	for c54 := range excluidos52 {
+		excluidos54[c54] = true
+	}
+	for c54 := range residTabla54 {
+		excluidos54[c54] = true
+	}
+	liberados54, pasosLiberados54 := 0, 0
+	tocanTabla54, liberadosQueTocan54, noLiberadosQueTocan54 := 0, 0, 0
+	pasosNoLiberadosQueTocan54 := 0
+	for _, clave54 := range restantes53 {
+		alcanzados54 := conjuntosAlcanzados45[clave54]
+		libre54 := len(alcanzados54) > 0
+		toca54 := false
+		for _, c54 := range alcanzados54 {
+			if residTabla54[c54] {
+				toca54 = true
+			}
+			if !excluidos54[c54] {
+				libre54 = false
+			}
+		}
+		p54 := pasosPorBloque40[clave54]
+		if libre54 {
+			liberados54++
+			pasosLiberados54 += p54
+		}
+		if toca54 {
+			tocanTabla54++
+			if libre54 {
+				liberadosQueTocan54++
+			} else {
+				noLiberadosQueTocan54++
+				pasosNoLiberadosQueTocan54 += p54
+			}
+		}
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -3326,5 +3375,7 @@ func main() {
 		len(restantes53), restantesMultigrupo53, strings.Join(partesGrupos53, ";"))
 	fmt.Printf("A53_TOP_RESTANTES sumaTop10=%d resto=%d totalPasosRestantes=%d top=[%s] nota=ordenPasosDescDesempateClave\n",
 		sumaTopRestantes53, totalPasosRestantes53-sumaTopRestantes53, totalPasosRestantes53, strings.Join(partesTopRestantes53, ";"))
+	fmt.Printf("A54_SENSIBILIDAD excluyeTotal=%d tablaResidual=%d liberadosEntreRestantes=%d pasosLiberados=%d restantes=%d pasosRestantes=%d tocanTablaResidual=%d liberadosDeLosQueTocan=%d noLiberadosQueTocanYPisanOtraFamilia=%d pasosNoLiberadosQueTocan=%d nota=recalculoPorSubconjunto75MasTablasResiduales_sinRestarFilasA53\n",
+		len(excluidos54), len(residTabla54), liberados54, pasosLiberados54, len(restantes53)-liberados54, totalPasosRestantes53-pasosLiberados54, tocanTabla54, liberadosQueTocan54, noLiberadosQueTocan54, pasosNoLiberadosQueTocan54)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

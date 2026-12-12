@@ -67,16 +67,6 @@ func estructuraSteppersB98(t *testing.T, m *Maquina) (stepUno, stepDos, impUno, 
 	return stepUno, stepDos, impUno, impDos
 }
 
-// tapBrutoB98 hace began+ended en (x,42) cerrando entre fases
-// y devuelve el PC tras ended (sin drenar IMPs reales).
-func tapBrutoB98(t *testing.T, m *Maquina, x float32) uint32 {
-	t.Helper()
-	enviarPanB27(t, m, "began", x, 42)
-	cerrarEventoPanB27(m)
-	enviarPanB27(t, m, "ended", x, 42)
-	return m.Registros.R[15]
-}
-
 // TestDemoUIKit34B98 ejecuta la trigésima cuarta escena web:
 // la demo crea por svc #7 la ventana y dos UIStepper disjuntos
 // (20,20,140,44) y (180,20,140,44) con setValue:50 inicial y
@@ -127,7 +117,18 @@ func TestDemoUIKit34B98(t *testing.T) {
 		t.Fatalf("tap mitad + deshabilitada despachó: PC=0x%X, esperado ningún IMP de stepper", pc)
 	}
 	cerrarEventoPanB27(m)
-	if pc := tapBrutoB98(t, m, 55); pc == impUno || pc == impDos {
+	// B98-condición: valor intermedio tras la mitad + (antes de
+	// la −), para que un +1/−1 compensado entre mitades caiga.
+	if got := valorStepperB97(t, m, stepUno); got != 50 {
+		t.Fatalf("valor intermedio tras mitad + deshabilitada=%v, esperado 50 inalterado", got)
+	}
+	enviarPanB27(t, m, "began", 55, 42)
+	if m.stepperActivo {
+		t.Fatal("began en mitad − deshabilitada capturó el stepper")
+	}
+	cerrarEventoPanB27(m)
+	enviarPanB27(t, m, "ended", 55, 42)
+	if pc := m.Registros.R[15]; pc == impUno || pc == impDos {
 		t.Fatalf("tap mitad − deshabilitada despachó: PC=0x%X, esperado ningún IMP de stepper", pc)
 	}
 	cerrarEventoPanB27(m)

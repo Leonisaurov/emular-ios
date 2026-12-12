@@ -2101,3 +2101,56 @@ Verificación V36 (literal): `node --check web/demos.js` y
 clave `"UIKit 31": "uikit31"` y de la opción `value="uikit31"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V37 — Registro de la trigesimosegunda demo UIKit de B94 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B93/B94: switch deshabilitado, demo uikit32
+y tests); nada de V1–V36 se perdió al hacer `git reset --hard main`
+(punta tras la integración B94), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V36 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit32"`, nombre visible
+  «UIKit 32», `bundle "demo.nucleo.uikit32"`, `archivo
+  "demos/uikit32.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de switch sin CSS
+  nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "switch
+  deshabilitado UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 46`, siguiente al de «UIKit 31»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  primer switch deshabilitado por la demo con `setEnabled:0` sin toggle
+  ni marca; habilitado togglea una vez con delta asertado
+  (`TestDemoUIKit32B94`, `docs/agents/B.md:6946-6950`); ruta HTTP 200
+  (1703 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 32": "uikit32"` en `DEMOS_POR_APP`, junto a
+  «UIKit 31» (nunca por bundle).
+- `web/index.html`: `<option value="uikit32">UIKit 32 · switch
+  deshabilitado</option>` en `#demo-select`, tras la de UIKit 31.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V36): antes grid generado 45
+items (41 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 51; después **grid generado 46 items (42 sin dock + 4
+duplicadas) / dock 4 / lista 52**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v37.mjs`): click en
+`.app[data-app="UIKit 32"]` → Ejecutar (un lote; la demo termina en 115
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit32`, eventos `UISwitch alloc` / `initWithFrame:` /
+`addTarget:action:forControlEvents:` ×2 / `setEnabled:` reales,
+`errores=[]`. Captura `~/Develop/.tmp/v37-uikit32.png`: los dos switches
+visibles en el teléfono. El gate conjunto en destino (8766,
+`cdp-check` + click «UIKit 32») lo ejecuta el orquestador al integrar.
+
+Verificación V37 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit32.json` → `200 1703`;
+`curl …/demos.js` → `200 60974` (8772 de este worktree); grep de la
+clave `"UIKit 32": "uikit32"` y de la opción `value="uikit32"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

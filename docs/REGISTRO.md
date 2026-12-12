@@ -19719,3 +19719,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A57/B73-condición en curso; el frente V queda libre tras V26.
+
+### 2026-12-12 05:14 — B73 integrada (escena recognizer-view); B74 y V27 asignadas
+- Objetivo: integrar B73 (vigesimosegunda escena UIKit) cumpliendo su condición de mismatch dentro del IMP.
+- Hecho: cherry-pick `3778234`..`7776e3f` → `main` (`de9ef6e`..`42a9a6b` en la línea integrada, sobre la línea real de B72 —nunca merge—): la demo guarda la identidad de su vista y su IMP lee `[recognizer view]` vía svc #7 durante el callback comparando en ARM contra esa palabra (marca «VISTA» solo si coincide; el recognizer suelto devuelve view=0 sin despachar). La condicionalidad quedó falsada por ejecución en re-crítica, no solo por inspección: el test mismatch entra de verdad en el IMP por la vía habitual del dispatcher (`iniciarEvento4`) con sender sin adjuntar y con sender de otra vista, lee el view tras el getter dentro del IMP, drena completo y no marca en ambos casos — un `beq` incondicional caería. Condiciones cumplidas en destino: diff = exactamente los 5 ficheros B73, gate `./maquina ./loader` verde, sha256 `f411320a…b24b7ade2` reverificado y regeneración completa de genbin deja el árbol limpio (las 22 escenas byte a byte idénticas); el 8766 sirve la ruta (`200 1609`), aún sin entrada en el manifiesto. Nota menor del re-crítico asentada: un comentario del test («sin montar estado a mano») convive con un poke de jerarquía que no alimenta ni el getter ni la comparación (deuda de comentario, no del mecanismo). Creadas B74 (UIRefreshControl mínimo) y V27 (registrar uikit22) asignadas a B y V.
+- Comando: `git cherry-pick 3778234 df08604 e3bfb81 9dd5a06 7776e3f`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1609`.
+- Estado: HECHO. Siguiente vía: A57/B74/V27 en curso.

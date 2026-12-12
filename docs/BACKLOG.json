@@ -2428,7 +2428,7 @@
       "prioridad": 4,
       "dependencias": ["B72-RECOGNIZER-VIEW"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera view==vista de la demo leído dentro del IMP y view==0 sin adjuntar, con volcados literales", "generador determinista sin regresión en escenas 1-21 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B72 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "bf920ce",
@@ -2447,6 +2447,32 @@
       "commit_base": "1e14347",
       "evidencia": "A56: excluir además los 18 extender+mul residuales (99 en total) libera 190 bloques con 3290 pasos (93,6 % de los 3516) con solape cero; quedan 28 bloques con 226 pasos, exactamente la fila registro de A55, sin sensibilidad medida",
       "proxima_accion": "Recalcular liberados excluyendo además la familia registro residual sobre los 28 restantes"
+    },
+    {
+      "id": "B74-UIREFRESHCONTROL",
+      "objetivo": "Modelo UIRefreshControl mínimo: attributedTitle por despacho (setAttributedTitle:/attributedTitle round-trip discriminante), estado refreshing con beginRefreshing/isRefreshing/endRefreshing por métodos (sin gesto de scroll en esta tarea, declarado), y pintado simple en su rect (fondo distinguible y título si cabe en el camino de texto existente)",
+      "prioridad": 4,
+      "dependencias": ["B73-DEMO-RECOGNIZER-VIEW"],
+      "criterios_aceptacion": ["attributedTitle round-trip con identidad/contenido discriminante (nil/0 por defecto declarado); títulos distintos no se confunden entre objetos", "isRefreshing false por defecto, true tras beginRefreshing y false tras endRefreshing, repetible sin crash; begin/end sin título fijado operativos", "pintado en píxeles con volcado (con título y en refreshing si el pintado lo distingue); sin frame sin crash; sin regresión B1-B73"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "42a9a6b",
+      "evidencia": "B73 integrada (escena recognizer-view verificada en destino con mismatch falsado por ejecución); UIRefreshControl no modelado en el catálogo HLE",
+      "proxima_accion": "RefreshControl mínimo: título atribuido por despacho y estado refreshing por métodos, con pintado simple"
+    },
+    {
+      "id": "V27-REGISTRO-UIKIT22",
+      "objetivo": "Registrar en el manifiesto la vigesimosegunda demo UIKit de B73 (web/demos/uikit22.json, bundle demo.nucleo.uikit22, recognizer view) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B73-DEMO-RECOGNIZER-VIEW", "V26-REGISTRO-UIKIT21"],
+      "criterios_aceptacion": ["entrada uikit22 («UIKit 22») con estado verificada solo a la evidencia Go (IMP que lee [recognizer view] en callback y marca solo si coincide con la vista guardada por la demo, recognizer sin adjuntar con view=0 sin dispatch, y mismatch dentro del IMP sin marca de TestDemoUIKit22B73/Mismatch) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V26 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "9f73fa2",
+      "evidencia": "B73 integrada en main (demo uikit22 verificada por loader+Ejecutar, sha f411320a…b24b7ade2 reverificado en destino con regeneración limpia, ruta 200 1609 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V26 probado veintiuna veces",
+      "proxima_accion": "Entrada UIKit 22 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

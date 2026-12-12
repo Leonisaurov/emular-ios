@@ -1810,3 +1810,26 @@ A68, el fan-in A69, el histograma A70, la curva A71, el agregado A72, los 21
 pares de A73, las combinaciones A74, los patrones A75 y la matriz A76
 idénticos en ambas corridas sanas), los snapshots de A26/A27 y el predicado
 quedan intactos en la misma corrida sana.
+
+**El único bloque con 1 paso (A78, solo instrumento):** seleccionando por el
+predicado exacto `pasosPropios==1` sobre el inventario de A59 (sin hardcodear
+la clave), hay exactamente **1**: **`thumb:0x642FC`**, del grupo tabla(42). No
+es un bloque cero, así que el fan-in de cero de A69 no le aplica; en su lugar
+se emite su alcance-por-cierre: lo alcanza **1** contaminado de los 775, de
+**10** pasos propios. Su patrón×k propios, recomputando su BFS con los mismos
+criterios de A76/A77, es **{} con k=0** (no alcanza ningún bloque cero
+no-emisible en su cierre). Reconciliación en esta pasada: el rango [1] de A67
+presente en la misma salida coincide (1 bloque / 1 paso) y la suma de los 103
+sigue siendo 1663693 con los 34 ceros de A66 idénticos. Cita acotada como en
+A59–A77: lo fuerte es la agregación sobre las líneas/cierres emitidos de esta
+corrida; los flags internos no son guardas independientes. Lectura acotada a
+esta traza/modelo: identidad de medición, sin afirmar por qué tiene 1 paso ese
+bloque ni viabilidad al «arreglarlo» (decisión D5 fuera de alcance). La
+equivalencia de A36, los conteos de
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73/A74/A75/A76/A77
+(las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
+A63, el modo A64, la partición A65, la lista A66, los rangos A67, la matriz
+A68, el fan-in A69, el histograma A70, la curva A71, el agregado A72, los 21
+pares de A73, las combinaciones A74, los patrones A75, la matriz A76 y la
+partición A77 idénticos en ambas corridas sanas), los snapshots de A26/A27 y
+el predicado quedan intactos en la misma corrida sana.

@@ -3689,7 +3689,7 @@
       "prioridad": 4,
       "dependencias": ["B119-PROGRESS-ENABLED"],
       "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos indicadores (defecto true; mecánica exacta del defecto declarada con líneas contrastada en esta clase)", "con false el inicio cubierto no anima (estado por getter inalterado) ni despacha eventos cubiertos hoy (delta 0); rehabilitar restaura exactamente una vez; lo programático de configuración que siga deshabilitado queda fijado y declarado", "sin regresión B1-B119 (suite completa en verde); resto fuera de alcance declarado sin afirmar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "7f1ce50",
@@ -3708,6 +3708,19 @@
       "commit_base": "1b6cd16",
       "evidencia": "A85: exactamente 1 bloque con 8 pasos propios (thumb:0x64182 alcance 2/12 mul literal completo, patrón {} k=0) dentro del rango [2-10] 14/95 (recomputo externo del crítico: también 9×2, 10×2); los bloques con exactamente 9 pasos nunca se han listado individualmente",
       "proxima_accion": "Emitir las claves con pasosPropios==9 con grupo literal, alcance-por-cierre y reconciliación con el rango [2-10] de A67"
+    },
+    {
+      "id": "B121-DEMO-INDICATOR-ENABLED",
+      "objetivo": "Escena web ejecutable con indicador deshabilitado (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): la demo crea DOS UIActivityIndicatorView, deshabilita uno con setEnabled:0 desde la propia demo (el otro queda habilitado por defecto); el test por la vía real asevera sin-animación del deshabilitado y animación del habilitado exactamente una vez",
+      "prioridad": 4,
+      "dependencias": ["B120-INDICATOR-ENABLED"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-inicio del deshabilitado (isAnimating por getter intacto tras startAnimating/setAnimating:1) y animando=true del habilitado una vez, con volcados literales", "generador determinista sin regresión en escenas 1-42 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B120 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "3f2a499",
+      "evidencia": "B120 integrada (enabled solo-UIActivityIndicatorView con defecto perezoso y OcultaAlParar por defecto al crear, diff neto de solo sus 4 ficheros, `-run TestIndicatorEnabled -v` 3/3 PASS en destino; cierre de serie enumerado y verificado por el crítico); el indicador deshabilitado no tiene escena web todavía",
+      "proxima_accion": "Generar escena con un UIActivityIndicatorView deshabilitado desde la demo y test de inicio por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

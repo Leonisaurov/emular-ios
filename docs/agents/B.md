@@ -8729,8 +8729,8 @@
   cambian y su enabled no se afirma).
   - CIERRE VERIFICADO POR GREP (enumerado, como pide el
     encargo): tras esta tarea, las ramas por clase del caso
-    `setEnabled:` existente (`dyld.go:2284-2429`, espejo en
-    `isEnabled` `:2455-2618`) cubren, en orden:
+    `setEnabled:` existente (`dyld.go:2320-2495`, espejo en
+    `isEnabled` `:2496-2660`) cubren, en orden:
     `UIBarButtonItem` (B89), `UIButton` (B91), `UISwitch`
     (B93), `UISlider` (B95), `UIStepper` (B97),
     `UISegmentedControl` (B99), `UIPageControl` (B101),

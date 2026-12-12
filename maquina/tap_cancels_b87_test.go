@@ -98,8 +98,9 @@ func TestTapCancelsFalseDobleEntregaB87(t *testing.T) {
 	if m.Registros.R[15] != impTapB45 {
 		t.Fatalf("ended con false: PC=0x%X, esperado el IMP del tap primero", m.Registros.R[15])
 	}
-	if len(m.colaToques) != 1 || !m.colaToques[0].bypass || m.colaToques[0].sel != "touchesEnded:withEvent:" {
-		t.Fatalf("cola tras ended=%+v, esperado 1 bypass touchesEnded", m.colaToques)
+	if len(m.colaToques) != 1 || !m.colaToques[0].bypass || m.colaToques[0].vista != vistaObj ||
+		m.colaToques[0].sel != "touchesEnded:withEvent:" {
+		t.Fatalf("cola tras ended=%+v, esperado 1 bypass touchesEnded con destino la vista adjunta 0x%X", m.colaToques, vistaObj)
 	}
 	cerrarEventoPanB27(m)
 	if m.Registros.R[15] != 0x7100 {
@@ -177,4 +178,70 @@ func TestTapCancelsFalseSinCapturaB87(t *testing.T) {
 		t.Fatalf("fuera: cola=%d, esperado 0 sin bypass fantasma", len(m2.colaToques))
 	}
 	t.Logf("tap-cancels-sincaptura: entrega normal intacta deshabilitado y fuera de la vista")
+}
+
+// TestTapCancelsFalseFueraToleranciaB87 (condición del crítico
+// B87): con flag=false, un moved más allá de la tolerancia de tap
+// (10 pt en el fixture) cancela el gesto: sin recognized y sin
+// bypass encolado ni en ese moved ni en el ended siguiente (que
+// ya cae por la cadena normal sin bypass); y un ended directo
+// fuera de tolerancia tampoco reconoce ni encola. Estado de
+// vuelta a possible en ambos caminos.
+func TestTapCancelsFalseFueraToleranciaB87(t *testing.T) {
+	preparar := func() (*Maquina, uint32) {
+		m, vistaObj, tapObj := crearViewB72(t, "tap")
+		adjuntarB72(t, m, vistaObj, tapObj)
+		m.HLE.Metodos["UIView"] = map[string]uint32{
+			"touchesMoved:withEvent:": 0x7101,
+			"touchesEnded:withEvent:": 0x7100,
+		}
+		enviarMensajeHLE(t, m, tapObj, "setCancelsTouchesInView:", 0, 0, 0)
+		if cancelaB78(t, m, tapObj) {
+			t.Fatal("precondición: flag no quedó false")
+		}
+		enviarPanB27(t, m, "began", 100, 100)
+		if !m.panRecogActivo {
+			t.Fatal("precondición: el tap no capturó el began")
+		}
+		return m, tapObj
+	}
+
+	// Camino 1: moved fuera de tolerancia cancela; el ended
+	// siguiente ya no está capturado y cae a la cadena normal.
+	m, tapObj := preparar()
+	enviarPanB27(t, m, "moved", 130, 100) // dx=30 > 10
+	if m.panRecogActivo {
+		t.Fatal("moved fuera de tolerancia no canceló el tracking del tap")
+	}
+	if m.Registros.R[15] == impTapB45 || m.Registros.R[15] == 0x7101 {
+		t.Fatalf("moved fuera: PC=0x%X, esperado ni IMP del tap ni bypass a la vista", m.Registros.R[15])
+	}
+	if len(m.colaToques) != 0 {
+		t.Fatalf("moved fuera encoló %d, esperado 0 sin bypass", len(m.colaToques))
+	}
+	enviarPanB27(t, m, "ended", 130, 100)
+	if m.Registros.R[15] != 0x7100 {
+		t.Fatalf("ended tras cancelar: PC=0x%X, esperado la cadena normal 0x7100 sin bypass", m.Registros.R[15])
+	}
+	if len(m.colaToques) != 0 {
+		t.Fatalf("ended tras cancelar encoló %d, esperado 0", len(m.colaToques))
+	}
+	cerrarEventoPanB27(m)
+	if got := estadoPanB42(t, m, tapObj); got != gestoPosible {
+		t.Fatalf("estado tras cancelación por moved=%d, esperado possible(0) sin recognized", got)
+	}
+
+	// Camino 2: ended directo fuera de tolerancia (sin moved).
+	m2, tapObj2 := preparar()
+	enviarPanB27(t, m2, "ended", 130, 100)
+	if m2.Registros.R[15] == impTapB45 {
+		t.Fatalf("ended fuera de tolerancia despachó recognized: PC=0x%X", m2.Registros.R[15])
+	}
+	if len(m2.colaToques) != 0 {
+		t.Fatalf("ended fuera de tolerancia encoló %d, esperado 0 sin bypass", len(m2.colaToques))
+	}
+	if got := estadoPanB42(t, m2, tapObj2); got != gestoPosible {
+		t.Fatalf("estado tras ended fuera=%d, esperado possible(0)", got)
+	}
+	t.Logf("tap-cancels-fuera-tolerancia: cancelación sin recognized ni bypass en ambos caminos")
 }

@@ -4497,6 +4497,41 @@
     ok  	nucleo/loader	0.080s
     ```
 
+- Condiciones del crítico B62 (commit `357c6c9`, solo tests —esta
+  nota va en el siguiente): huecos de evidencia cerrados sin
+  destapar divergencia (sin cambio de producción):
+  - 1) Inclusividad del borde interior fijada con los pivotes
+    exactos (`x <= effX+20`): began en x=40 (effX=20+20) CAPTURA;
+    began en x=41 no captura y el botón subyacente responde su IMP.
+  - 2) Banda bajo scroll ancestro fijada por test (fixture viable
+    con el arnés B13): vista adjunta bajo `UIScrollView` con
+    offsetX=30 ⇒ banda efectiva [−10,10]; began en la posición
+    efectiva pintada (x=5) captura y began en la posición sin
+    descontar (x=25, dentro de banda sin offset) NO captura. La
+    banda se mide sobre el rect efectivo descontado, confirmado
+    por ejecución (no solo por inspección del candidato).
+  - 3) Positivos Right/Top/Bottom fijados por test en la misma
+    corrida (cada began en su banda captura con translation exacta
+    leída en callback): ninguna constante queda solo por inspección.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -run 'TestEdgeInclusividadB62|TestEdgeScrollAncestroB62|TestEdgeBordesRightTopBottomB62' -v ./maquina/
+    === RUN   TestEdgeInclusividadB62
+        screenedge_b62_test.go:424: edge-inclusividad: x=40 captura (borde inclusivo), x=41 no y responde el botón
+    --- PASS: TestEdgeInclusividadB62 (0.00s)
+    === RUN   TestEdgeScrollAncestroB62
+        screenedge_b62_test.go:474: edge-scroll: banda sobre el rect efectivo con offsetX=30 (x=5 captura, x=25 no)
+    --- PASS: TestEdgeScrollAncestroB62 (0.00s)
+    === RUN   TestEdgeBordesRightTopBottomB62
+        screenedge_b62_test.go:514: edge-borde-Right: captura en banda y translation exacta en callback
+        screenedge_b62_test.go:514: edge-borde-Top: captura en banda y translation exacta en callback
+        screenedge_b62_test.go:514: edge-borde-Bottom: captura en banda y translation exacta en callback
+    --- PASS: TestEdgeBordesRightTopBottomB62 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.006s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -1322,3 +1322,57 @@ Verificación V22 (literal): `node --check web/demos.js` y
 clave `"UIKit 17": "uikit17"` y de la opción `value="uikit17"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V23 — Registro de la decimoctava demo UIKit de B65 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B64/B65: press gesture, demo uikit18 y
+tests); nada de V1–V22 se perdió al hacer `git reset --hard main`
+(punta tras la integración B65), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V22 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit18"`, nombre visible
+  «UIKit 18», `bundle "demo.nucleo.uikit18"`, `archivo
+  "demos/uikit18.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de presión sin CSS
+  nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "presión UIKit"`,
+  `mejora: true`, `enLauncher: true` (`ordenLauncher: 32`, siguiente al
+  de «UIKit 17»), sin dock. `estado: "verificada"` con `estadoDetalle`
+  literal a la evidencia Go: `UIPressGestureRecognizer` adjunto con
+  began/changed/ended (estados 1/2/3 leídos dentro del IMP), y moved
+  +20 que cancela sin ended ni marca nueva (`TestDemoUIKit18B65`,
+  `docs/agents/B.md:4734-4740`); ruta HTTP 200 (1441 B);
+  click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 18": "uikit18"` en `DEMOS_POR_APP`, junto a
+  «UIKit 17» (nunca por bundle).
+- `web/index.html`: `<option value="uikit18">UIKit 18 · gesto de
+  presión</option>` en `#demo-select`, tras la de UIKit 17.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V22): antes grid generado 31
+items (27 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 37; después **grid generado 32 items (28 sin dock + 4
+duplicadas) / dock 4 / lista 38**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v23.mjs`): click en
+`.app[data-app="UIKit 18"]` → Ejecutar (un lote; la demo termina en 77
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit18`, eventos `UIPressGestureRecognizer alloc` /
+`initWithTarget:action:` / `addGestureRecognizer:` reales,
+`errores=[]`. Captura `~/Develop/.tmp/v23-uikit18.png`: la vista
+objetivo de la presión visible en el teléfono. El gate conjunto en
+destino (8766, `cdp-check` + click «UIKit 18») lo ejecuta el orquestador
+al integrar.
+
+Verificación V23 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit18.json` → `200 1441`;
+`curl …/demos.js` → `200 41664` (8772 de este worktree); grep de la
+clave `"UIKit 18": "uikit18"` y de la opción `value="uikit18"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

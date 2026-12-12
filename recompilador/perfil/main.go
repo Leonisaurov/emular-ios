@@ -4032,6 +4032,74 @@ func main() {
 	for _, patron75 := range patrones75 {
 		partes75 = append(partes75, fmt.Sprintf("%s|contaminados=%d|pasos=%d", patron75.clave, patron75.n, patron75.pasos))
 	}
+	// Matriz patrón×k (A76): para cada contaminado con k≥1, su patrón de
+	// grupos (conjunto deduplicado de A75) y su k (nº de ceros alcanzados
+	// de A70), ambos de los mismos cierres de esta pasada. Solo celdas
+	// presentes (sin cubetas vacías inventadas); márgenes reconciliados
+	// contra patrones75 e hist70 de esta misma pasada.
+	type celda76 struct {
+		n     int
+		pasos int
+	}
+	celdas76 := map[string]map[int]*celda76{}
+	for _, clave76 := range contaminadosLista40 {
+		set76 := map[string]bool{}
+		k76 := 0
+		for _, alc76 := range conjuntosAlcanzados45[clave76] {
+			if pasosPorBloque40[alc76] == 0 {
+				k76++
+				set76[grupoPorBloque38[alc76]] = true
+			}
+		}
+		if k76 == 0 {
+			continue
+		}
+		gruposPatron76 := []string{}
+		for _, g76 := range grupos60 {
+			if set76[g76] {
+				gruposPatron76 = append(gruposPatron76, g76)
+			}
+		}
+		clavePatron76 := "{" + strings.Join(gruposPatron76, ",") + "}"
+		if celdas76[clavePatron76] == nil {
+			celdas76[clavePatron76] = map[int]*celda76{}
+		}
+		entradaCelda76, ok76 := celdas76[clavePatron76][k76]
+		if !ok76 {
+			entradaCelda76 = &celda76{}
+			celdas76[clavePatron76][k76] = entradaCelda76
+		}
+		entradaCelda76.n++
+		entradaCelda76.pasos += pasosPorBloque40[clave76]
+	}
+	partes76 := []string{}
+	sumaCeldas76, sumaPasosCeldas76 := 0, 0
+	margenesK76 := map[int]int{}
+	for _, patron76 := range patrones75 {
+		ks76 := make([]int, 0, len(celdas76[patron76.clave]))
+		totN76, totP76 := 0, 0
+		for k76 := range celdas76[patron76.clave] {
+			ks76 = append(ks76, k76)
+		}
+		sort.Ints(ks76)
+		celdasTxt76 := []string{}
+		for _, k76 := range ks76 {
+			c76 := celdas76[patron76.clave][k76]
+			totN76 += c76.n
+			totP76 += c76.pasos
+			margenesK76[k76] += c76.n
+			celdasTxt76 = append(celdasTxt76, fmt.Sprintf("k=%d:%d/%d", k76, c76.n, c76.pasos))
+		}
+		sumaCeldas76 += totN76
+		sumaPasosCeldas76 += totP76
+		partes76 = append(partes76, fmt.Sprintf("%s|%s|contaminados=%d|pasos=%d", patron76.clave, strings.Join(celdasTxt76, ","), totN76, totP76))
+	}
+	coincide76 := sumaCeldas76 == sumaPatrones75 && sumaPasosCeldas76 == sumaPasosPatrones75
+	for k76, n76 := range hist70 {
+		if k76 >= 1 && margenesK76[k76] != n76 {
+			coincide76 = false
+		}
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -4417,5 +4485,7 @@ func main() {
 		strings.Join(partesPasosCombos74, ";"), sumaPasosCombos74)
 	fmt.Printf("A75_PATRONES patrones=[%s] sumaContaminadosPatrones=%d sumaPasosPatrones=%d k0Contaminados=%d k0Pasos=%d coincide=%v nota=ordenContaminadosDescPasosDescPatronAsc_vacioFueraDeLaTabla\n",
 		strings.Join(partes75, ";"), sumaPatrones75, sumaPasosPatrones75, k0Count75, k0Pasos75, sumaPatrones75 == len(contaminadosLista40)-k0Count75 && sumaPasosPatrones75 == pasosContaminados40-k0Pasos75)
+	fmt.Printf("A76_MATRIZ filas=[%s] sumaContaminados=%d sumaPasos=%d coincide=%v nota=celdasConPresenciaEnEstaTraza_sinCubetasVaciasInventadas_margenesContraA75YA70DeEstaPasada\n",
+		strings.Join(partes76, ";"), sumaCeldas76, sumaPasosCeldas76, coincide76)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

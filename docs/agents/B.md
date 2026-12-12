@@ -7449,6 +7449,69 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B102 (2026-12-11, misma rama, sin push; commits
+  `f2bb62e` escena 36 generador+JSON, `c00c43a` test —este
+  handoff va en el siguiente). Trigésima sexta escena web
+  ejecutable con page control deshabilitado
+  `web/demos/uikit36.json` (bundle `demo.nucleo.uikit36`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta
+  evidencia; ruta `demos/uikit36.json`, 1968 B, sha256 nuevo
+  `0d345e5c…11fbd04`), generada por `cmd/genbin/uikit36.go`
+  reutilizando el mini-ensamblador y los campos
+  `clases`/`metodos`, patrón de las escenas
+  habilitado/deshabilitado previas (escenas 1–35 y demás
+  fixtures de genbin byte a byte intactos: mismos sha256 tras
+  regenerar — en la misma corrida, `git status` limpio tras
+  regenerar dos veces). Mapa: el ARM de la demo crea por
+  `_objc_msgSend` (svc #7) la ventana clave visible y DOS
+  `UIPageControl` disjuntos (20,20,280,44) y (20,90,280,44),
+  cada uno con `setNumberOfPages:5`, `setCurrentPage:2`
+  inicial (programático, sin dispatch),
+  `addTarget:action:forControlEvents:` (valueChanged = 4096
+  según la superficie B66/B101) a la ventana con IMPs ARM
+  reales en `metodos` bajo `UIWindow` que marcan «UNO»/«DOS»
+  vía `_NSLog`; DESHABILITA el primero con `setEnabled:0`
+  desde la propia demo — semántica exacta de B101
+  (solo-UIPageControl; el otro queda en su defecto true por
+  valor cero). Mitades: borde exacto x=rectX+140 a la derecha
+  (B66): pg1 izq x∈[20,160), der x∈[160,300]; pg2 idem en x.
+  Test por la vía real (`TestDemoUIKit36B102`: loader JSON →
+  `Ejecutar`, sin montar HLE a mano ni fijar `UIActiva` —
+  promoción V5 en el primer toque): `isEnabled`/`currentPage`
+  por getters svc #7 de ambos objetos reales = false/2 y
+  true/2; (a) taps completos en AMBAS mitades del
+  deshabilitado (der centro 230,42 e izq centro 90,42) ⇒ sin
+  captura, sin cambio de página (getter inalterado también
+  intermedio entre mitades), sin marca y con la cadena normal
+  observable (delta `EventosBucle` 0); (b) tap en la mitad
+  derecha del habilitado (230,112) ⇒ la página cambia
+  exactamente en +1 (a 3 por getter) y su marca «DOS»
+  exactamente una vez (delta total del tap == 1 asertado).
+  Determinismo: dos regeneraciones seguidas dejan el árbol
+  limpio y el mismo sha256. Servida en el 8773 (sigue vivo):
+  `curl …/demos/uikit36.json` → `200 1968`.
+  - Nota de entorno: el disco estaba al 100 % (107M libres) y
+    se liberó con `go clean -cache` sin borrar temporales
+    ajenos.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit36B102 -v ./maquina/
+    === RUN   TestDemoUIKit36B102
+        uikit36_demo_b102_test.go:108: uikit36-demo: ventana=0x4000 uno=0x4004@0x8230 off dos=0x4008@0x8240 on ambos=pag2
+        uikit36_demo_b102_test.go:182: uikit36-taps: deshabilitado sin cambio ni marca en ambas mitades; habilitado 3 con DOS una vez
+    --- PASS: TestDemoUIKit36B102 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.003s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\n' http://127.0.0.1:8773/demos/uikit36.json
+    200 1968
+    $ sha256sum web/demos/uikit36.json
+    0d345e5c210f7a2d1c03b09b06acd9b5c95c9c8110e47891ab8785f8e11fbd04  web/demos/uikit36.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.309s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

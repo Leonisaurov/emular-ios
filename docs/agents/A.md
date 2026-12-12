@@ -3124,3 +3124,40 @@
     condición:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.929s` / `ok      nucleo/cpu 0.010s`.
+
+- A75-PATRONES-GRUPO (2026-12-12; commits `1586f71` perfil,
+  `9e7e8d7` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): patrones de grupos de
+  los bloques cero alcanzados por contaminado (conjunto de grupos exacto
+  por contaminado con k≥1, desde los mismos cierres de A40/A45 de esta
+  pasada; patrón vacío fuera de la tabla pero declarado).
+  - Tabla literal de patrones (idéntica en las dos corridas sanas salvo
+    TIEMPO; solo pares con `eqTraspasoWasm=true` cuentan, verificado en
+    ambas; las 103 líneas A59 y la tabla fan-in A69 idénticas):
+    `{blx-reg}: 196 contaminados / 19494 pasos`;
+    `{desplazamiento, extender}: 53 / 332462`;
+    `{extender, blx-reg, mul}: 33 / 1485`;
+    `{registro}: 28 / 226`.
+    `A75_PATRONES … sumaContaminadosPatrones=310
+    sumaPasosPatrones=353667 k0Contaminados=465 k0Pasos=6060456
+    coincide=true`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/
+    A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/
+    A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73/A74 intactos y snapshots
+    `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita acotada de A59–A74: lo fuerte es la agregación sobre las
+    líneas/cierres emitidos de esta corrida; los flags internos no son
+    guardas independientes. Reconciliación en esta pasada: suma de
+    patrones = 310 (= 775−465 de A70 en la misma salida) y 353667 pasos
+    (= 6414123−6060456, verificado con las cifras de esta corrida). 196
+    contaminados alcanzan solo blx-reg frente a 53 con el patrón
+    desplazamiento+extender (332462 de los 353667 pasos de los patrones);
+    ningún otro patrón aparece en esta traza (ausencia medida, no
+    imposibilidad). Nada sobre por qué tienen 0 los bloques cero ni
+    viabilidad al «arreglar» bloque o grupo alguno (decisión D5, fuera de
+    alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.954s` / `ok      nucleo/cpu 0.010s`.

@@ -380,4 +380,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B92: trigésima primera escena web (botón deshabilitado) uikit31.json.
+	if err := escribirUIKit31Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

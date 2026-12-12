@@ -3559,7 +3559,7 @@
       "prioridad": 4,
       "dependencias": ["B113-REFRESH-ENABLED"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-inicio del deshabilitado (isRefreshing por getter inalterado tras beginRefreshing) y refrescando=true del habilitado una vez, con volcados literales", "generador determinista sin regresión en escenas 1-41 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B113 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "0006ca8",
@@ -3578,6 +3578,32 @@
       "commit_base": "cfe9686",
       "evidencia": "A82: ningún bloque con 5 pasos propios en esta traza (ausencia medida con predicado espejo disparable, recomputo externo del crítico: distribución 0×34,1×1,2×1,3×0,4×2,5×0,6×3,7×3,8×1,9×2,10×2,11×1 dentro del rango [2-10] 14/95); los bloques con exactamente 6 pasos nunca se han listado individualmente",
       "proxima_accion": "Emitir las claves con pasosPropios==6 con grupo literal, alcance-por-cierre y reconciliación con el rango [2-10] de A67"
+    },
+    {
+      "id": "B115-PULL-REFRESH",
+      "objetivo": "Gesto pull-to-refresh mínimo: un pan de scroll sobre un UIScrollView con UIRefreshControl adjunto que supera el umbral declarado dispara beginRefreshing exactamente una vez (respetando la guarda `enabled` de B113), y endRefreshing lo apaga; sin gesto modelado nuevo fuera de ese camino",
+      "prioridad": 4,
+      "dependencias": ["B114-DEMO-REFRESH-ENABLED"],
+      "criterios_aceptacion": ["adjuntar el refresh al scroll por la superficie que el modelo ya tenga (o declararla mínima y fijarla por test) y fijar por test que un pan bajo umbral no inicia, uno sobre umbral inicia exactamente una vez (isRefreshing por getter) y con el refresh deshabilitado el mismo gesto no inicia (guarda B113)", "sin regresión B1-B114 (suite completa en verde, incl. beginRefreshing programático B74/B113 y scroll existente); eventos cubiertos declarados por nombre, sin inventar selectores", "mecánica del umbral y del adjunto declaradas con líneas en B.md"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "2c612ec",
+      "evidencia": "B114 integrada (escena uikit42 con refresh deshabilitado verificada en destino con sha completo, `-run TestDemoUIKit42B114 -v` PASS y regeneración limpia); el gesto de scroll de pull-to-refresh quedó fuera de alcance declarado en B74/B113 (solo inicio programático) y es la interacción real que falta",
+      "proxima_accion": "Pull-to-refresh: adjunto al scroll, umbral declarado y disparo exactamente una vez respetando B113"
+    },
+    {
+      "id": "V47-REGISTRO-UIKIT42",
+      "objetivo": "Registrar en el manifiesto la cuadragésima segunda demo UIKit de B114 (web/demos/uikit42.json, bundle demo.nucleo.uikit42, refresh deshabilitado) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B114-DEMO-REFRESH-ENABLED", "V46-REGISTRO-UIKIT41"],
+      "criterios_aceptacion": ["entrada uikit42 («UIKit 42») con estado verificada solo a la evidencia Go (primer refresh deshabilitado por la demo con setEnabled:0 sin inicio tras tap/beginRefreshing, con isRefreshing inalterado por getter; habilitado inicia exactamente true una vez con su título intacto, de TestDemoUIKit42B114) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V46 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "2c612ec",
+      "evidencia": "B114 integrada en main (demo uikit42 verificada por loader+Ejecutar, sha256 completo 9482edda9b9160853d3601d195303ad2c1d8e701a09e86905f1acf579e8db135 reverificado en destino con regeneración limpia, ruta 200 1610 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V46 probado cuarenta y una veces",
+      "proxima_accion": "Entrada UIKit 42 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

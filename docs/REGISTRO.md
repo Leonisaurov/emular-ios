@@ -20428,3 +20428,13 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A83/B114 en curso; el frente V queda libre tras V46.
+
+### 2026-12-12 12:05 — B114 integrada (escena refresh deshabilitado); B115 y V47 asignadas
+- Objetivo: integrar B114 (cuadragésima segunda escena UIKit con UIRefreshControl deshabilitado) tras crítica APROBAR.
+- Hecho: cherry-pick `e52fbb3`..`08a8000` (rango real sobre `1146d07` en la rama —el `0006ca8` citado en el encargo al crítico era el gemelo ya en main, no ancestro de esta rama—) → `main` (`b8d31a1`..`2c612ec` en la línea integrada): la demo crea dos UIRefreshControl standalone hijos de la ventana (estructura de la escena 23/B75) con título «Actualizando» vía `setAttributedTitle:` y deshabilita el primero con `setEnabled:0` DESPUÉS de fijar ambos títulos (orden declarado; en B113 la configuración sigue deshabilitado, verificado), sin clave `metodos` ni delegate inventado. El test por la vía real asevera por getters `isEnabled`/`isRefreshing`/título sobre los objetos reales (false/false/«Actualizando» y true/false/«Actualizando»), tap+`beginRefreshing` sobre el deshabilitado sin inicio (`isRefreshing` inalterado tras tap y tras el intento, delta `EventosBucle` 0, tap genérico sin candidato declarado), y tap+begin equivalente sobre el habilitado con `isRefreshing` exactamente true una vez y su título intacto por getter (sin contaminación cruzada). Verificado en destino: diff = exactamente los 5 ficheros B114, gate `./maquina ./loader` verde tras el cherry-pick, `-run TestDemoUIKit42B114 -v` PASS, sha256 completo `9482edda9b9160853d3601d195303ad2c1d8e701a09e86905f1acf579e8db135` reverificado y regeneración completa de genbin sin cambios (árbol limpio, 42 escenas byte a byte idénticas; el crítico probó la integridad 1–41 por diff del rango real y las citas B.md de la sección coinciden en esta rama); el 8766 sirve la ruta (`200 1610`), aún sin entrada en el manifiesto. Creadas B115 (gesto pull-to-refresh mínimo, cierre de la superficie B74) y V47 (registrar uikit42) asignadas a B y V.
+- Comando: `git cherry-pick e52fbb3 4b206c9 08a8000`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit42B114 -v ./maquina/`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok` y PASS; regeneración sin cambios; `200 1610`.
+- Estado: HECHO (B114). Siguiente vía: A83/B115/V47 en curso.

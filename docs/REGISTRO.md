@@ -20099,3 +20099,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A72/B95/V37 en curso.
+
+### 2026-12-12 07:20 — B95 integrada (enabled de UISlider); B96 asignada
+- Objetivo: integrar B95 (`enabled` solo-UISlider) tras crítica APROBAR.
+- Hecho: cherry-pick `c8d78f7`..`238cdee` → `main` (`524eb54`..`f450b3d` en la línea integrada): `setEnabled:`/`isEnabled` para UISlider distinguidos por clase del receptor tras recognizer/bar-item/botón/switch en el caso existente (B70/B89/B91/B93 intactos), con la mecánica exacta del defecto verificada por el crítico (flag invertido `SliderDeshabilitado` a cero; la vista del slider NO nace en alloc —solo stepper/botón/recognizers crean estado ahí— sino perezosa vía obtenerVista en init/setValue:, así que el defecto TRUE vale por valor cero en todo sitio de creación y el getter sin vista devuelve true sin crearla, fijado por test). Semántica solo-UISlider fijada por tests ejecutados en ambas rondas: deshabilitado sin captura, sin cambio de valor (getter `value` inalterado antes/después, no solo ausencia de marca) ni dispatch (ΔEventosBucle 0, cadena normal 0x7102/0x7101/0x7100 observable), rehabilitado con cambio+dispatch exactamente una vez (Δ==1), disable a mitad de gesto sin cambio ni dispatch (sin PCs de vista: la captura sigue en la ruta slider pero aplicar retorna sin efecto, correcto por código), superpuesto deshabilitado que no bloquea al habilitado debajo, precedencia intacta y sin distinción visual por enabled (el pintor solo distingue valor/thumb; sin gris inventado, verificado por grep en el pintor). Resto de UIControl fuera de alcance sin afirmar. Gate `./maquina ./loader` verde en destino y WASM reconstruido. Creada B96 (escena demo con slider deshabilitado) asignada a B.
+- Comando: `git cherry-pick c8d78f7 383f864 238cdee`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A72-crítica/B96/V37-crítica en curso.

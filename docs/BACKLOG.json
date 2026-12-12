@@ -3039,7 +3039,7 @@
       "prioridad": 4,
       "dependencias": ["B94-DEMO-SWITCH-ENABLED"],
       "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos sliders (defecto true; mecánica exacta del defecto declarada como en B91-condición)", "con false el arrastre no cambia el valor (getter inalterado) ni despacha (cadena normal observable); rehabilitar restaura el cambio+dispatch exactamente una vez por gesto (delta asertado)", "sin regresión B1-B94 (suite completa en verde, incl. sliders habilitados); resto de UIControl fuera de alcance declarado sin afirmar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "0f6a026",
@@ -3071,6 +3071,19 @@
       "commit_base": "840768d",
       "evidencia": "A71: la curva por pasosFanIn cierra en n=25 (los 9 con fanIn=0 aportan 0) con denominador computado 705814 y los dos mayores a 332462 cada uno; el agregado por grupo de fan-ins no está emitido",
       "proxima_accion": "Emitir por grupo la suma de fan-ins y de pasosFanIn de sus bloques cero, reconciliando 716/705814"
+    },
+    {
+      "id": "B96-DEMO-SLIDER-ENABLED",
+      "objetivo": "Escena web ejecutable con slider deshabilitado (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): la demo crea DOS UISlider, deshabilita uno con setEnabled:0 desde la propia demo; el test por la vía real asevera que el arrastre en el deshabilitado no cambia su valor ni despacha, y el habilitado sí",
+      "prioridad": 4,
+      "dependencias": ["B95-SLIDER-ENABLED"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-cambio del deshabilitado (isEnabled=false y value inalterado por getters) y cambio+dispatch del habilitado exactamente una vez, con volcados literales", "generador determinista sin regresión en escenas 1-32 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B95 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "f450b3d",
+      "evidencia": "B95 integrada (enabled solo-UISlider con defecto perezoso por valor cero y sin-cambio fijado por getter en destino); el slider deshabilitado no tiene escena web todavía",
+      "proxima_accion": "Generar escena con un slider deshabilitado desde la demo y test de arrastres por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

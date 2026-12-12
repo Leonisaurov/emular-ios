@@ -212,8 +212,11 @@ func TestPressCancelacionB64(t *testing.T) {
 	if m.panRecogActivo {
 		t.Fatal("tras superar la tolerancia el tracking sigue activo")
 	}
-	if m.Registros.R[15] == impPressB64 {
-		t.Fatal("el moved cancelado re-despachó al press")
+	// El moved cancelado llega a la vista genérica (touchesMoved de
+	// VistaPrueba, PC 0x7101): no se pierde ni re-despacha al press
+	// (condición 3 del crítico B64).
+	if m.Registros.R[15] != 0x7101 {
+		t.Fatalf("moved cancelado: PC=0x%X, esperado 0x7101 (touchesMoved genérico de la vista)", m.Registros.R[15])
 	}
 	if len(m.Mensajes) != 1 {
 		t.Fatalf("marcas tras cancelar=%q, esperado solo la de began (sin ended)", m.Mensajes)
@@ -397,4 +400,78 @@ func TestPressVsTapB64(t *testing.T) {
 		t.Fatalf("el press despachó con tap mayor: %q", m2.Mensajes)
 	}
 	t.Logf("press-vs-tap: tap mayor se queda el tap limpio; el press no participa")
+}
+
+// TestPressPivoteToleranciaB64 (condición 1 del crítico): a
+// distancia euclídea EXACTAMENTE 10 pt la regla `>` no cancela:
+// (a) moved a (x+10,y) y a (x+6,y+8) despachan changed; (b) ended
+// a exactamente 10 despacha ended (no cancela).
+func TestPressPivoteToleranciaB64(t *testing.T) {
+	// (a1) moved axial exactamente 10.
+	m, esc := crearPressB64(t, true)
+	adjuntarPressB64(t, m, &esc)
+	enviarPanB27(t, m, "began", 100, 100)
+	if got := leerEstadoPressB64(t, m, "pivote began"); got != gestoBegan {
+		t.Fatalf("began: estado=%d, esperado began(1)", got)
+	}
+	enviarPanB27(t, m, "moved", 110, 100) // dist == 10 exacta
+	if got := leerEstadoPressB64(t, m, "pivote moved axial"); got != gestoChanged {
+		t.Fatalf("moved a dist==10: estado en callback=%d, esperado changed(2) (no cancela)", got)
+	}
+	enviarPanB27(t, m, "ended", 110, 100)
+	if got := leerEstadoPressB64(t, m, "pivote ended axial"); got != gestoEnded {
+		t.Fatalf("ended a dist==10: estado en callback=%d, esperado ended(3)", got)
+	}
+
+	// (a2) moved diagonal (6,8): euclídea exactamente 10.
+	m2, esc2 := crearPressB64(t, true)
+	adjuntarPressB64(t, m2, &esc2)
+	enviarPanB27(t, m2, "began", 100, 100)
+	if got := leerEstadoPressB64(t, m2, "pivote began diag"); got != gestoBegan {
+		t.Fatalf("began diag: estado=%d, esperado began(1)", got)
+	}
+	enviarPanB27(t, m2, "moved", 106, 108) // (6,8): dist == 10 exacta
+	if got := leerEstadoPressB64(t, m2, "pivote moved diag"); got != gestoChanged {
+		t.Fatalf("moved (6,8): estado en callback=%d, esperado changed(2) (no cancela)", got)
+	}
+	enviarPanB27(t, m2, "ended", 106, 108)
+	if got := leerEstadoPressB64(t, m2, "pivote ended diag"); got != gestoEnded {
+		t.Fatalf("ended (6,8): estado en callback=%d, esperado ended(3)", got)
+	}
+	_ = esc
+	_ = esc2
+	t.Logf("press-pivote: dist==10 despacha changed y ended (axial y diagonal 6,8)")
+}
+
+// TestPressBeganFueraVistaB64 (condición 2 del crítico): began
+// FUERA de la vista adjunta no captura el press ni despacha; el
+// toque sigue su camino normal y la vista genérica recibe sus
+// fases (PCs observables 0x7102 began / 0x7100 ended de VistaPrueba).
+func TestPressBeganFueraVistaB64(t *testing.T) {
+	m, esc := crearPressB64(t, true)
+	adjuntarPressB64(t, m, &esc)
+	// (260,100) está fuera de la vista (20,20,200,200): x>220.
+	enviarPanB27(t, m, "began", 260, 100)
+	if m.panRecogActivo && m.panRecogObj == esc.press {
+		t.Fatal("began fuera de la vista capturó el press")
+	}
+	if m.Registros.R[15] != 0x7102 {
+		t.Fatalf("began fuera: PC=0x%X, esperado 0x7102 (touchesBegan genérico de la vista)", m.Registros.R[15])
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("began fuera despachó al press: %q", m.Mensajes)
+	}
+	cerrarEventoPanB27(m)
+	enviarPanB27(t, m, "ended", 260, 100)
+	if m.Registros.R[15] != 0x7100 {
+		t.Fatalf("ended fuera: PC=0x%X, esperado 0x7100 (touchesEnded genérico de la vista)", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+	if got := estadoPanB42(t, m, esc.press); got != gestoPosible {
+		t.Fatalf("estado del press tras gesto fuera=%d, esperado possible(0)", got)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("gesto fuera dejó marca del press: %q", m.Mensajes)
+	}
+	t.Logf("press-fuera-vista: sin captura; la vista genérica recibe began/ended (0x7102/0x7100)")
 }

@@ -19792,3 +19792,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1368`.
 - Estado: HECHO. Siguiente vía: A59/B78/V29 en curso.
+
+### 2026-12-12 05:41 — V29 integrada (registro de uikit24); gate con click «UIKit 24» en destino
+- Objetivo: integrar V29 (vigesimocuarta demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `239a4d9`+`f5bb58d` → `main` (`2d5cd9e`..`bc902ab`): entrada «UIKit 24» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B77 (primer picker fijado por la demo a modo 3/duración 3600 y segundo en defectos 0/0 sin ningún setter, leídos por getters, con el clamp −5→0 sin contagio) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 44, grid 38 = 34 sin dock + 4 duplicadas del dock, dock 4; el conteo ingenuo de enLauncher no es el grid). El crítico no re-ejecutó la sonda CDP (presupuesto agotado; eventos/píxeles quedaron `incierto` en su fila), así que el gate conjunto en destino lo cierra el orquestador aquí con números propios: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda con espera al motor listo: click `.app[data-app="UIKit 24"]` → `sel="UIKit 24"`, `bundle=demo.nucleo.uikit24`, `pasos=98`, `pixeles=153600`, eventos reales `initWithFrame:`/`addSubview:` de los date pickers.
+- Comando: `git cherry-pick 239a4d9 f5bb58d`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit24-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 98 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A59-crítica/B78-crítica en curso; el frente V queda libre tras V29 (las veinticuatro demos B34–B77 están registradas y verificadas en destino).

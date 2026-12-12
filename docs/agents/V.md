@@ -1824,3 +1824,58 @@ Verificación V31 (literal): `node --check web/demos.js` y
 clave `"UIKit 26": "uikit26"` y de la opción `value="uikit26"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V32 — Registro de la vigesimoséptima demo UIKit de B84 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B83/B84: nav bar items, demo uikit27 y
+tests); nada de V1–V31 se perdió al hacer `git reset --hard main`
+(punta tras la integración B84), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V31 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit27"`, nombre visible
+  «UIKit 27», `bundle "demo.nucleo.uikit27"`, `archivo
+  "demos/uikit27.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de nav bar sin CSS
+  nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "barra de
+  navegación UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 41`, siguiente al de «UIKit 26»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  items izquierdo/derecho fijados por la demo con
+  `setLeft/RightBarButtonItem:` despachando solo en su zona (x=30 solo
+  «IZQ», x=310 solo «DER») y centro/cruce sin dispatch
+  (`TestDemoUIKit27B84`, `docs/agents/B.md:6158-6162`); ruta HTTP 200
+  (1822 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 27": "uikit27"` en `DEMOS_POR_APP`, junto a
+  «UIKit 26» (nunca por bundle).
+- `web/index.html`: `<option value="uikit27">UIKit 27 · barra de
+  navegación</option>` en `#demo-select`, tras la de UIKit 26.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V31): antes grid generado 40
+items (36 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 46; después **grid generado 41 items (37 sin dock + 4
+duplicadas) / dock 4 / lista 47**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v32.mjs`): click en
+`.app[data-app="UIKit 27"]` → Ejecutar (un lote; la demo termina en 98
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit27`, eventos `UINavigationBar alloc` /
+`initWithFrame:` / `UIBarButtonItem initWithTitle:action:` ×2 /
+`setLeftBarButtonItem:` / `setRightBarButtonItem:` reales,
+`errores=[]`. Captura `~/Develop/.tmp/v32-uikit27.png`: la nav bar
+visible en el teléfono. El gate conjunto en destino (8766,
+`cdp-check` + click «UIKit 27») lo ejecuta el orquestador al integrar.
+
+Verificación V32 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit27.json` → `200 1822`;
+`curl …/demos.js` → `200 54304` (8772 de este worktree); grep de la
+clave `"UIKit 27": "uikit27"` y de la opción `value="uikit27"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

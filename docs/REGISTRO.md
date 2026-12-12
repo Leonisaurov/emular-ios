@@ -19623,3 +19623,11 @@
 - Comando: `git cherry-pick 2f69fa1 65adcae`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit19-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 86 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A52-crítica/B68 en curso; el frente V queda libre tras V24 (las diecinueve demos B34–B67 están registradas y verificadas en destino).
+
+### 2026-12-12 04:36 — A52 integrada (sensibilidad blx-reg residual); A53 asignada
+- Objetivo: integrar A52 (sensibilidad de la familia blx-reg residual sobre la cola) tras crítica APROBAR.
+- Hecho: cherry-pick `2d09cc4`..`8c35f8f` → `main` (`1d3778c`..`2ae8257` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por re-corrida sana propia del crítico: conjunto de 45 derivado del censo sin hardcode, subconjunto genuino): excluyendo además los 45 blx-reg residuales (75 en total) se liberan 352 bloques con 40281 pasos (52,9 % de los 76104), recalculado por subconjunto sin restar filas; solape medido de 131 bloques con 10221 pasos no liberados por pisar otra familia residual (40281+10221=50502, la fila de A50), y el bloque-solape de A51 (`thumb:0x61B36`, 150 pasos) sigue sin liberarse. Quedan 279 bloques con 35823 pasos. Gate `./recompilador ./cpu` verde en destino. Creada A53 (caracterizar los 279 restantes tras la unión de 75) asignada a A.
+- Comando: `git cherry-pick 2d09cc4 c3b913d 8c35f8f`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A53/B68-crítica en curso; el frente V queda libre tras V24.

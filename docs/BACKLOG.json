@@ -2259,7 +2259,7 @@
       "prioridad": 4,
       "dependencias": ["A51-SENSIBILIDAD-COLA"],
       "criterios_aceptacion": ["liberados y pasos al excluir la familia blx-reg residual (sobre los 631/76104 de A51) recalculados por subconjunto con su criterio declarado, deterministas ×2 salvo TIEMPO", "lectura acotada: el desbloqueo medido de esa familia residual en esta traza/modelo, sin afirmar que «arreglando X» la ruta sea viable (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A51 intactos en la misma corrida; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "345f513",
@@ -2291,6 +2291,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B67 integrada en main (demo uikit19 verificada por loader+Ejecutar, sha 3834ef27…2109d4445b reverificado en destino con regeneración limpia, ruta 200 1587 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V23 probado dieciocho veces",
       "proxima_accion": "Entrada UIKit 19 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "A53-RESTOS75",
+      "objetivo": "Caracterizar los restantes tras la unión de 75 de A52 (279 bloques, 35823 pasos): qué familias no-emisibles siguen alcanzando sus cierres (conteo por familia residual con doble conteo declarado) y qué bloques concentran esos pasos (top por pasos con sus familias residuales), sin afirmar viabilidad al «arreglar» ninguno",
+      "prioridad": 4,
+      "dependencias": ["A52-SENSIBILIDAD-BLXREG"],
+      "criterios_aceptacion": ["conteos literales de restantes por familia residual alcanzada (con doble conteo declarado y multigrupo residual) y top por pasos con suma verificable contra 279/35823, deterministas ×2 salvo TIEMPO en corridas sanas", "lectura acotada: la cola tras la unión de 75 declarada como medición, sin afirmar que «arreglando X» la ruta sea viable (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A52 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "2ae8257",
+      "evidencia": "A52: excluir además los 45 blx-reg residuales (75 en total) libera 352 bloques con 40281 pasos (52,9 % de los 76104) con solape de 131 bloques/10221 pasos; quedan 279 bloques con 35823 pasos sin caracterizar por familia residual",
+      "proxima_accion": "Censar los 279 restantes por familia residual alcanzada y rankearlos por pasos"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

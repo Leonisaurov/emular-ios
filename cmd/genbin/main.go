@@ -368,4 +368,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B88: vigesimonovena escena web (tap cancels-touches) uikit29.json.
+	if err := escribirUIKit29Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

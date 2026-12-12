@@ -19847,3 +19847,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A62-crítica/B81/V30 en curso.
+
+### 2026-12-12 06:02 — A62 integrada (concentración intra-grupo); A63 asignada
+- Objetivo: integrar A62 (top-1/top-2 por grupo) tras crítica APROBAR.
+- Hecho: cherry-pick `8e25ce1`..`4e6670c` → `main` (`6829a63`..`0c20247` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por re-corrida sana del crítico con el disco casi lleno —63 MiB→`go clean -cache`→159 MiB, sin ENOSPC en la corrida— y agregación externa sobre las 103 líneas A59_BLOQUE): desplazamiento (24, 1541496) top-1 `0x627BA` 877352 (56,92 %) y top-2 1417642 (91,97 %); extender (15, 79147) `0x60B1E` 41337 (52,23 %) → 78081 (98,65 %); blx-reg (45, 39118) `0x5FA94` 26088 (66,69 %) → 37648 (96,24 %); tabla43 (2, 1887) → 1887 (100 %); mla único `0x63ECC` al 100 % sin segundo inventado (filtro por grupo verificado en código); mul (7, 149) → 102 (68,46 %); registro (5, 56) → 56 (100 %); tabla42 (4, 48) → 41 (85,42 %). Totales por grupo idénticos a A60 en la misma corrida (suma 1663693). Nota menor asentada: el flag interno `coinciden62` es asimétrico por construcción (ambos mapas nacen del mismo bucle; sin efecto en esta pasada, no se cita como guarda). Gate `./recompilador ./cpu` verde en destino. Creada A63 (cola tras el top-2 por grupo) asignada a A.
+- Comando: `git cherry-pick 8e25ce1 fbf2e0f 4e6670c`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A63/B81/V30 en curso.

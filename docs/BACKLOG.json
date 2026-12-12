@@ -2636,7 +2636,7 @@
       "prioridad": 4,
       "dependencias": ["A61-CONCENTRACION-103"],
       "criterios_aceptacion": ["top-1/top-2 por grupo (bloques, pasos acumulados, % intra-grupo) recomputados desde el inventario de A59 en la misma corrida sana, deterministas ×2 salvo TIEMPO", "totales por grupo coinciden con A60 (1663693 global) y la lectura se acota a esta traza/modelo sin afirmar viabilidad al «arreglar» familia alguna (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A61 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "14894c7",
@@ -2668,6 +2668,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B80 integrada en main (demo uikit25 verificada por loader+Ejecutar, sha d88b956e…20f35829 reverificado en destino con regeneración limpia, ruta 200 1765 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V29 probado veinticuatro veces",
       "proxima_accion": "Entrada UIKit 25 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "A63-COLA-GRUPO",
+      "objetivo": "Cola intra-grupo tras el top-2 de A62: para cada grupo, pasos y % de la cola restante tras sus dos bloques mayores (y en desplazamiento, el tercer bloque y siguientes), recomputados desde el inventario de A59 en la traza sana de 10M",
+      "prioridad": 4,
+      "dependencias": ["A62-CONCENTRACION-GRUPO"],
+      "criterios_aceptacion": ["tabla por grupo: total, top-1, top-2 acumulado y cola (total − top2) con % intra-grupo, recomputada desde el inventario en la misma corrida sana, determinista ×2 salvo TIEMPO", "totales por grupo y suma global coinciden con A60/A62; lectura acotada a esta traza/modelo sin afirmar viabilidad al «arreglar» familia alguna (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A62 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "0c20247",
+      "evidencia": "A62: top-2 intra-grupo deja colas pequeñas en los grupos grandes (desplazamiento 91,97 %, extender 98,65 %, blx-reg 96,24 %) pero la cola tras el top-2 por grupo no está emitida como tabla reconciliada",
+      "proxima_accion": "Emitir la cola tras el top-2 por grupo (total − top2, % intra-grupo) reconciliando con A60/A62"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

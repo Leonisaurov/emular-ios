@@ -20480,3 +20480,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestPullRefresh -v ./maquina/`.
 - Salida: cherry-pick limpio; diff de 2 ficheros; tests `ok` y 5/5 PASS.
 - Estado: HECHO. Siguiente vía: A84-crítica/B118 en curso; el frente V queda libre tras V47.
+
+### 2026-12-12 13:35 — A84 integrada (bloques con exactamente 7 pasos); A85 asignada
+- Objetivo: integrar A84 (lista de bloques con 7 pasos propios) cumpliendo las condiciones de su crítico.
+- Hecho: cherry-pick `84af9a2`..`8079d13` → `main` (`8a3d562`..`b3343d3` en la línea integrada, sobre la línea real de A83 —la rama cuelga de su propio A83 `05ceed4`, gemelo del ya integrado en main; reconciliado por cherry-pick con fusión limpia de DISENO/A.md sin conflicto, nunca merge—): selección por el predicado exacto `pasosPorBloque40==7` sobre el mismo inventario (sin claves/conteos literales en el bloque añadido), con exactamente 3 bloques: `thumb:0x6060C` (alcance-por-cierre 1 contaminado/6 pasos, grupo blx-reg OpCPU 46 literal completo), `thumb:0x63ADC` (alcance 1/4, grupo mul OpCPU 21) y `thumb:0x64172` (alcance 2/12, grupo extender OpCPU 50), los tres patrón×k propios {} k=0, rotulados alcance-por-cierre/no fan-in de cero (identidad de contaminadores no recomputable desde líneas A45 no emitidas; límite declarado en DISENO/handoff para cada bloque). Reconciliación en la misma corrida: subconjunto ==7 (3/21) dentro del rango [2-10] de A67 (14/95) junto a ==2 (1/2), ==3 (0/0), ==4 (2/8), ==5 (0/0), ==6 (3/18) (9 bloques/49 pasos ≤ rango), suma de los 103 = 1663693 y 34 ceros de A66 idénticos. Condición menor del crítico cumplida en destino por el orquestador: la expresión de reconciliación quedó reordenada en orden ascendente ==2..==7 (`1+0+2+0+3+3=9`, `2+0+8+0+18+21=49`) en DISENO-A1.md y docs/agents/A.md, grep-verificada (1 match en cada doc; totales ya verificados externamente por el crítico, solo cambia el orden de los sumandos). Lectura acotada sin «por qué» ni viabilidad (D5 fuera). Gate `./recompilador ./cpu` verde en destino. Creada A85 (bloques con exactamente 8 pasos propios) asignada a A.
+- Comando: `git cherry-pick 84af9a2 28fec7f 8079d13`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`;
+  `grep -c "1+0+2+0+3+3=9" docs/agents/A.md recompilador/DISENO-A1.md`.
+- Salida: cherry-pick limpio; diff de 3 ficheros más el reorden documental; tests `ok`.
+- Estado: HECHO. Siguiente vía: A85/B118 en curso; el frente V queda libre tras V47.

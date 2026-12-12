@@ -2004,7 +2004,7 @@ contaminado (4 pasos); `0x64172`, 2 contaminados (12 pasos). Patrón×k propios
 de su BFS: **{} con k=0** en los tres. Reconciliación en esta pasada: este
 subconjunto ==7 (3 bloques, 21 pasos) sale del interior del rango [2-10] de
 A67 presente en la misma salida (14/95; junto a ==2/==3/==4/==5/==6 presentes
-en la misma salida: conteos 3+2+0+1+0+3=9 ≤ 14 y pasos 21+8+0+2+0+18=49 ≤ 95,
+en la misma salida: conteos 1+0+2+0+3+3=9 ≤ 14 y pasos 2+0+8+0+18+21=49 ≤ 95,
 sin presentar A67 como si ya emitiera el subconjunto), y la suma de los 103
 sigue siendo 1663693 con los 34 ceros de A66 idénticos. Cita acotada como en
 A59–A83: lo fuerte es la agregación sobre las líneas/cierres emitidos de esta

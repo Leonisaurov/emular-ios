@@ -3611,7 +3611,7 @@
       "prioridad": 4,
       "dependencias": ["A83-SEIS-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==7 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [2-10] de A67 presente e idéntico en la misma salida (junto a ==2..==6 ya medidos), y su suma de pasos (7 por bloque) cuadra con el rango; lectura acotada sin viabilidad (D5 fuera) y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A83 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "013dc02",
@@ -3656,6 +3656,19 @@
       "commit_base": "d71a439",
       "evidencia": "B117 integrada (test idle FIFO del pull PASS en destino sin cambio de producción, 5/5 TestPullRefresh); límites de B115 aún sin test: 2-adjuntos (gana máx. ID, incierto menor del crítico) y pull sobre scroll solo-X (confirmado menor por lectura, no declarado en B115)",
       "proxima_accion": "Tests de caracterización de 2-adjuntos y de pull sobre scroll solo-X"
+    },
+    {
+      "id": "A85-OCHO-PASOS",
+      "objetivo": "Bloques con exactamente 8 pasos propios: lista literal de las claves con pasosPropios==8 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, o ausencia medida declarada sin forzar",
+      "prioridad": 4,
+      "dependencias": ["A84-SIE7E-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==8 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [2-10] de A67 presente e idéntico en la misma salida (junto a ==2..==7 ya medidos, con las expresiones en orden ascendente ==2..==n como en la corrección A84), y su suma de pasos (8 por bloque) cuadra con el rango; lectura acotada sin viabilidad (D5 fuera) y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A84 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "b3343d3",
+      "evidencia": "A84: exactamente 3 bloques con 7 pasos propios (thumb:0x6060C alcance 1/6 blx-reg, thumb:0x63ADC alcance 1/4 mul, thumb:0x64172 alcance 2/12 extender, patrón {} k=0) dentro del rango [2-10] 14/95 (recomputo externo del crítico: también 8×1); los bloques con exactamente 8 pasos nunca se han listado individualmente",
+      "proxima_accion": "Emitir las claves con pasosPropios==8 con grupo literal, alcance-por-cierre y reconciliación con el rango [2-10] de A67"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

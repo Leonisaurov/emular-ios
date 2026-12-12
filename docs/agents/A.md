@@ -3511,7 +3511,7 @@
     guardas independientes. El subconjunto ==7 (3 bloques, 21 pasos) sale
     del interior del rango [2-10] de A67 presente en la misma salida
     (14/95; junto a ==2/==3/==4/==5/==6 presentes en la misma salida:
-    conteos 3+2+0+1+0+3=9 ≤ 14 y pasos 21+8+0+2+0+18=49 ≤ 95, sin
+    conteos 1+0+2+0+3+3=9 ≤ 14 y pasos 2+0+8+0+18+21=49 ≤ 95, sin
     presentarlo como si A67 ya emitiera el subconjunto), y la suma de los
     103 sigue 1663693 con los 34 ceros de A66 idénticos.
     Alcance-por-cierre rotulado como tal (no fan-in de cero: tienen 7

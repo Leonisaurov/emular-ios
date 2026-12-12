@@ -572,6 +572,15 @@ type VistaUI struct {
 	TituloAtrPtr uint32 `json:"-"`
 	TituloAtr    string `json:"titulo_atr,omitempty"`
 	Refrescando  bool   `json:"refrescando,omitempty"`
+	// UIDatePicker mínimo modo cuenta atrás (B76): modo y duración
+	// (segundos) enteros por objeto, patrón B30/B33/B66. Defectos
+	// implementados tras alloc/init: modo 0 (Date), duración 0.
+	// Clamp: duración negativa se lee como 0; modo fuera de rango
+	// se guarda tal cual (declarado; sin validación de enum).
+	// Fuera de alcance: ruedas y cualquier NSDate/fecha real
+	// (date/minimumDate/maximumDate/setDate: no modelados).
+	DatePickerModo     int `json:"date_picker_modo,omitempty"`
+	DatePickerDuracion int `json:"date_picker_duracion,omitempty"`
 	// UIPickerView mínimo (B35): componentes con filas por
 	// setComponentTitles: (setter propio declarado, sin dataSource)
 	// y selección por componente (-1 = ninguna en ese componente).

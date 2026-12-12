@@ -1981,6 +1981,35 @@ func (m *Maquina) Llamar(simbolo string) error {
 				actual = vista.PaginaActual
 			}
 			m.Registros.R[0] = uint32(actual)
+		case "setDatePickerMode:":
+			// UIDatePicker (B76): entero en r2 (patrón B66). Defecto
+			// 0 (Date). Fuera de rango (p. ej. 99) se guarda TAL
+			// CUAL, declarado: sin validación de enums.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.DatePickerModo = int(int32(m.Registros.R[2]))
+			m.Registros.R[0] = receptor
+		case "datePickerMode":
+			modo := 0
+			if vista, ok := m.HLE.Vistas[receptor]; ok {
+				modo = vista.DatePickerModo
+			}
+			m.Registros.R[0] = uint32(modo)
+		case "setCountDownDuration:":
+			// UIDatePicker (B76): segundos en r2. Clamp declarado:
+			// negativa se almacena/leé como 0 (pivote exacto 0 vale 0).
+			vista := m.HLE.obtenerVista(receptor, clase)
+			duracion := int(int32(m.Registros.R[2]))
+			if duracion < 0 {
+				duracion = 0
+			}
+			vista.DatePickerDuracion = duracion
+			m.Registros.R[0] = receptor
+		case "countDownDuration":
+			duracion := 0
+			if vista, ok := m.HLE.Vistas[receptor]; ok {
+				duracion = vista.DatePickerDuracion
+			}
+			m.Registros.R[0] = uint32(duracion)
 		case "setAlertTitle:", "setAlertMessage:":
 			// UIAlertController mínimo (B36, declarado): setters
 			// propios de título/mensaje (NO son la API de

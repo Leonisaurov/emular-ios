@@ -2597,7 +2597,7 @@
       "prioridad": 4,
       "dependencias": ["B78-RECOGNIZER-CANCELSTOUCHES"],
       "criterios_aceptacion": ["con false, durante un pan capturado la vista adjunta recibe moved (0x7101) y ended (0x7100) observables del arnés mientras el pan despacha began/changed/ended, fijado por test", "con true (defecto) la entrega sigue siendo la línea base de B78 (suite B1-B78 en verde); robo de slot, pinch/rotation, scopes/anidamiento y enabled B70 intactos (suite en verde es la evidencia)", "si extender la cola resulta no acotable en esta tarea, bloqueo con evidencia (líneas) y siguiente vía, sin simular la doble entrega"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/maquina.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "aca1920",
@@ -2616,6 +2616,19 @@
       "commit_base": "6d4ce4d",
       "evidencia": "A60: el desglose por grupo cierra en 1663693 con desplazamiento al 92,7 % (1541496) y cabeza A59 0x627BA/0x62792 (85,2 % entre ambos); la curva top-n intermedia no está emitida",
       "proxima_accion": "Emitir la cobertura acumulada top-n (1,2,3,5,10,20,50,103) desde el inventario ordenado de A59"
+    },
+    {
+      "id": "B80-DEMO-CANCELSTOUCHES",
+      "objetivo": "Escena web ejecutable de la doble entrega con cancelsTouchesInView=false (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): la demo crea una vista con touchesMoved:/touchesEnded: propios y un pan adjunto con el flag a false desde la propia demo; el test por la vía real de carga asevera que la vista de la demo recibe moved/ended tras el IMP del recognizer solo con false",
+      "prioridad": 4,
+      "dependencias": ["B79-CANCELSTOUCHES-FALSE"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera la doble entrega (recognizer y vista de la demo) solo con false, con el control true/línea base en carga fresca, con volcados literales", "generador determinista sin regresión en escenas 1-24 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B79 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "923c5d1",
+      "evidencia": "B79 integrada (doble entrega false por cola extendida con destino adjunto impuesto, verificada en destino); la doble entrega no tiene escena web todavía",
+      "proxima_accion": "Generar escena con pan false y vista propia con touches*, y test de doble entrega por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

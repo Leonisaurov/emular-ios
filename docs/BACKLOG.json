@@ -2246,7 +2246,7 @@
       "prioridad": 4,
       "dependencias": ["B66-UIPAGECONTROL"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera ambas mitades con dispatch en callback y el extremo sin dispatch, con volcados literales", "generador determinista sin regresión en escenas 1-18 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B66 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "3112ec9",
@@ -2265,6 +2265,32 @@
       "commit_base": "345f513",
       "evidencia": "A51: excluir además los 9 desplazamiento residuales libera 21 bloques con 76482 pasos (50,1 % de la cola de 152586) con solape de 1 bloque/150 pasos; quedan 631 bloques con 76104 pasos, dominados por bloques por la cola larga blx-reg (483 bloques en A50) sin sensibilidad medida",
       "proxima_accion": "Recalcular liberados excluyendo además la familia blx-reg residual sobre los 631 restantes"
+    },
+    {
+      "id": "B68-UITOOLBAR",
+      "objetivo": "Modelo UIToolbar mínimo con UIBarButtonItem: items por despacho (setItems:/items con el array de items fijado por la app), pintado de segmentos por item en el rect, y tap en el segmento de un item que despacha su target/acción (IMP capturado); item sin target/acción no despacha y tap fuera de todo segmento sigue la cadena normal",
+      "prioridad": 4,
+      "dependencias": ["B67-DEMO-PAGECONTROL"],
+      "criterios_aceptacion": ["items fijados por setItems: leídos por getter con round-trip discriminante (conteo/identidad de items); UIBarButtonItem con title por despacho (initWithTitle:action: o setters declarados)", "tap en segmento despacha la acción del item (PC del IMP); tap sin target/acción y tap fuera de segmentos sin dispatch declarados por test", "pintado de segmentos distinguible en píxeles (volcado); sin frames/0 items sin crash; sin regresión B1-B67"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "c033ad6",
+      "evidencia": "B67 integrada (escena page control verificada en destino con sha); UIToolbar/UIBarButtonItem no modelados en el catálogo HLE (UITabBar/UINavigationBar sí)",
+      "proxima_accion": "Toolbar mínimo: items por despacho, segmentos pintados y tap que despacha la acción del item"
+    },
+    {
+      "id": "V24-REGISTRO-UIKIT19",
+      "objetivo": "Registrar en el manifiesto la decimonovena demo UIKit de B67 (web/demos/uikit19.json, bundle demo.nucleo.uikit19, page control) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B67-DEMO-PAGECONTROL", "V23-REGISTRO-UIKIT18"],
+      "criterios_aceptacion": ["entrada uikit19 («UIKit 19») con estado verificada solo a la evidencia Go (suscripción valueChanged antes de los setters sin disparar al cargar, taps por mitades con currentPage 3/2 leída en callback, ended fuera en X sin mutación de TestDemoUIKit19B67) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V23 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "9f73fa2",
+      "evidencia": "B67 integrada en main (demo uikit19 verificada por loader+Ejecutar, sha 3834ef27…2109d4445b reverificado en destino con regeneración limpia, ruta 200 1587 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V23 probado dieciocho veces",
+      "proxima_accion": "Entrada UIKit 19 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

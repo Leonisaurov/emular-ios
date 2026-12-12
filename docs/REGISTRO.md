@@ -19607,3 +19607,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A52/B67-crítica en curso; el frente V queda libre tras V23.
+
+### 2026-12-12 04:30 — B67 integrada (escena page control); B68 y V24 asignadas
+- Objetivo: integrar B67 (decimonovena escena UIKit con UIPageControl) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `83cad24`..`4b44a0f` → `main` (`1eb299f`..`c033ad6` en la línea integrada, sobre el padre real de la rama —nunca merge—): la demo suscribe el target a valueChanged antes de fijar 5 páginas/página 2 (sin marcas al cargar con el IMP vivo) y sus IMP lee currentPage dentro del callback (tap derecha 3, izquierda 2), con extremo sin envolver y ended en X=10000 sin mutación ni dispatch como controles negativos, todo por la vía real de carga. Condiciones del crítico cumplidas en destino: diff resultante = exactamente los 5 ficheros B67, gate `./maquina ./loader` verde, sha256 `3834ef27…2109d4445b` reverificado y regeneración completa de genbin deja el árbol limpio (las 19 escenas byte a byte idénticas); el 8766 sirve la ruta (`200 1587`), aún sin entrada en el manifiesto. Creadas B68 (UIToolbar mínimo con UIBarButtonItem) y V24 (registrar uikit19) asignadas a B y V.
+- Comando: `git cherry-pick 83cad24 6cf4551 4b44a0f`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1587`.
+- Estado: HECHO. Siguiente vía: A52/B68/V24 en curso.

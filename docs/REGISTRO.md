@@ -19919,3 +19919,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader` (tras `go clean -cache` por ENOSPC).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A65/B85/V32 en curso.
+
+### 2026-12-12 06:26 — V32 integrada (registro de uikit27); gate con click «UIKit 27» en destino
+- Objetivo: integrar V32 (vigesimoséptima demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `d84fb2f`+`34be73a` → `main` (`7730424`..`5c7b7b6`): entrada «UIKit 27» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B84 (items izquierdo/derecho fijados por la demo con setLeft/RightBarButtonItem: despachando solo en su zona —x=30 solo «IZQ», x=310 solo «DER»— y centro/cruce sin dispatch) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 47, grid 41 = 37 sin dock + 4 duplicadas del dock, dock 4; el conteo ingenuo de enLauncher no es el grid). El crítico re-ejecutó su propia sonda en esta ronda (píxeles/eventos confirmados por ella, no solo por el builder) y aun así el gate conjunto en destino lo cierra el orquestador aquí con números propios: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda con espera al motor listo: click `.app[data-app="UIKit 27"]` → `sel="UIKit 27"`, `bundle=demo.nucleo.uikit27`, `pasos=98`, `pixeles=153600`, eventos reales `setLeftBarButtonItem:`/`setRightBarButtonItem:` sobre la nav bar. Caveat asentado del crítico: la foto por sí sola es ambigua (sin títulos de ítem visibles, como declara B83/B84 que no se pintan); el sostén es foto + eventos, y V32 no afirma pintado de títulos.
+- Comando: `git cherry-pick d84fb2f 34be73a`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit27-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 98 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A65-integración/B85-crítica en curso; el frente V queda libre tras V32 (las veintisiete demos B34–B84 están registradas y verificadas en destino).

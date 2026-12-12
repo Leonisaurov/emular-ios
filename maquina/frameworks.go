@@ -518,6 +518,16 @@ type VistaUI struct {
 	Placeholder    string `json:"placeholder,omitempty"`
 	PlaceholderPtr uint32 `json:"-"`
 	Secure         bool   `json:"secure,omitempty"`
+	// Enabled de UITextField (B107, solo-textfield declarado):
+	// invertido por dentro —cero (defecto) = habilitado en todo
+	// sitio de creación; la vista NO nace en alloc (ese caso solo
+	// crea estado para recognizers/botón/stepper; la del campo
+	// es perezosa vía obtenerVista en init/setText:/edición),
+	// así que el defecto vale por valor cero y el getter sin
+	// vista devuelve true sin crearla. Deshabilitado:
+	// insertText:/deleteBackward: no editan (sin delegate de
+	// edición modelado en esta superficie, declarado).
+	CampoDeshabilitado bool `json:"-"`
 	// UIScrollView (B13): tamaño de contenido y desplazamiento en
 	// puntos, ya con el clamp de UIKit aplicado al fijar el offset.
 	// ScrollHabilitado nace en true (defecto UIKit) vía obtenerVista.

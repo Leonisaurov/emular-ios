@@ -19728,3 +19728,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1609`.
 - Estado: HECHO. Siguiente vía: A57/B74/V27 en curso.
+
+### 2026-12-12 05:17 — V27 integrada (registro de uikit22); gate con click «UIKit 22» en destino
+- Objetivo: integrar V27 (vigesimosegunda demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `0750f42`+`3b6991e` → `main` (`eb4d63e`..`91cc4f0`): entrada «UIKit 22» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B73 (el IMP lee `[recognizer view]` en callback y marca solo si coincide con la vista guardada por la demo; recognizer sin adjuntar con view=0 sin dispatch; mismatch dentro del IMP sin marca) y conteos con las tres definiciones distinguidas (réplica del crítico incluyendo alias del launcher: lista 42, grid 36 = 32 sin dock + 4 duplicadas del dock, dock 4 — el conteo ingenuo de `enLauncher` da 34/3 y no es la definición del grid). Gate en destino: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda propia del orquestador con espera al motor listo: click `.app[data-app="UIKit 22"]` → `sel="UIKit 22"`, `bundle=demo.nucleo.uikit22`, `pasos=93`, `pixeles=153600`, eventos reales `alloc`/`initWithTarget:action:` del recognizer.
+- Comando: `git cherry-pick 0750f42 3b6991e`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit22-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 93 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: B74-integración/A57-crítica en curso; el frente V queda libre tras V27 (las veintidós demos B34–B73 están registradas y verificadas en destino).

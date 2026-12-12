@@ -9477,6 +9477,61 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B131 (2026-12-11, misma rama, sin push; commits
+  `205e3bb` arreglo, `0f351b9` test —este handoff va en el
+  siguiente). Arreglo MÍNIMO de producción asentado en B130
+  (su siguiente vía, no abierta allí por ser tests-only):
+  `reiniciarEstado` limpia `colaToques` al reiniciar el HLE.
+  - CAMBIO acotado con líneas: `m.colaToques = nil` añadido en
+    `reiniciarEstado` (`maquina.go:673`), junto al reset ya
+    existente de `tocoPendiente=false` (`:668` en esta rama
+    pre-cambio; el bloque de resets de cola queda contiguo),
+    con comentario B131: la cola de la vida anterior no
+    sobrevive al reinicio — el HLE vuelve a cero
+    (`m.HLE=nuevoEstadoHLE()`) y entregar ítems viejos tras
+    `Reiniciar` sería entrega espuria de transiciones de la
+    ejecución anterior. Ningún otro comportamiento se toca:
+    antes de aplicar, grep de suites con `Reiniciar` en tests
+    (`TestRecursosSobrevivenReinicio` —error sin imagen, ni
+    llega al reset— y `TestReiniciar` —re-ejecución hud
+    determinista sin cola—): ninguna esperaba supervivencia
+    de cola tras reiniciar, así que no hay camino legítimo
+    dependiente de ella (evidencia en la corrida focal
+    abajo, ambas verdes sin tocar sus tests).
+  - EVIDENCIA (`TestReiniciarLimpiaColaB131`, contadores del
+    arnés B127/B128): con la cola MIXTA viva montada por vía
+    real (legado ended dy=100 en terminada + bypass detrás
+    por `encolarToqueVista`, estado `terminada=true`,
+    `panActivo=true`, len==2), `Reiniciar()` deja
+    `len(colaToques)==0` al instante (y los resets previos
+    `tocoPendiente=false`/`terminada=false` intactos); el
+    drenado posterior por las vías de producción
+    (`Ejecutar`/`DespacharEventoUI`, arnés de B127/B128) no
+    entrega ningún ítem de la vida anterior: sin marcas
+    (`Mensajes` vacío), sin eventos nuevos por ese drenado
+    (delta `EventosBucle` 0 sobre el contador del HLE nuevo)
+    y la vista del refresh de la vida anterior ya no existe
+    en el HLE nuevo. Invariante restaurado: tras Reiniciar,
+    ningún toque encolado antes del reinicio se entrega en
+    la vida nueva.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestReiniciar' -v ./maquina/
+    === RUN   TestReiniciar
+    --- PASS: TestReiniciar (0.00s)
+    === RUN   TestReiniciarLimpiaColaB131
+        reiniciar_cola_b131_test.go:66: reiniciar-cola: cola mixta viva limpiada al reiniciar y sin entregas espurias al drenar
+    --- PASS: TestReiniciarLimpiaColaB131 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.003s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestRecursosSobrevivenReinicio|TestScrollPanIdleIntercalado|TestPull' ./maquina/
+    ok  \tnucleo/maquina\t0.019s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.298s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

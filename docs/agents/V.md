@@ -2264,3 +2264,59 @@ Verificación V39 (literal): `node --check web/demos.js` y
 clave `"UIKit 34": "uikit34"` y de la opción `value="uikit34"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V40 — Registro de la trigesimoquinta demo UIKit de B100 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B99/B100: segmentado deshabilitado, demo
+uikit35 y tests); nada de V1–V39 se perdió al hacer
+`git reset --hard main` (punta tras la integración B100), y el árbol
+quedó limpio incluido `docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V39 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit35"`, nombre visible
+  «UIKit 35», `bundle "demo.nucleo.uikit35"`, `archivo
+  "demos/uikit35.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de segmentado sin CSS
+  nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "segmentado
+  deshabilitado UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 49`, siguiente al de «UIKit 34»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  primer segmentado deshabilitado por la demo con `setEnabled:0` sin
+  cambio de índice ni marca; habilitado selecciona el segmento 1 con
+  «DOS» exactamente una vez y delta asertado (`TestDemoUIKit35B100`,
+  `docs/agents/B.md:7369-7373`); ruta HTTP 200 (2586 B);
+  click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 35": "uikit35"` en `DEMOS_POR_APP`, junto a
+  «UIKit 34» (nunca por bundle).
+- `web/index.html`: `<option value="uikit35">UIKit 35 · segmentado
+  deshabilitado</option>` en `#demo-select`, tras la de UIKit 34.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V39): antes grid generado 48
+items (44 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 54; después **grid generado 49 items (45 sin dock + 4
+duplicadas) / dock 4 / lista 55**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v40.mjs`): click en
+`.app[data-app="UIKit 35"]` → Ejecutar (un lote; la demo termina en 193
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit35`, eventos `UISegmentedControl alloc` /
+`initWithFrame:` / `setSegmentTitles:` /
+`addTarget:action:forControlEvents:` / `setSelectedSegmentIndex:` /
+`setEnabled:` reales, `errores=[]`. Captura
+`~/Develop/.tmp/v40-uikit35.png`: los dos segmentados Uno/Dos visibles
+en el teléfono. El gate conjunto en destino (8766, `cdp-check` + click
+«UIKit 35») lo ejecuta el orquestador al integrar.
+
+Verificación V40 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit35.json` → `200 2586`;
+`curl …/demos.js` → `200 65181` (8772 de este worktree); grep de la
+clave `"UIKit 35": "uikit35"` y de la opción `value="uikit35"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

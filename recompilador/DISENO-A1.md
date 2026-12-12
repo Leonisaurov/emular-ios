@@ -1757,3 +1757,28 @@ A63, el modo A64, la partición A65, la lista A66, los rangos A67, la matriz
 A68, el fan-in A69, el histograma A70, la curva A71, el agregado A72, los 21
 pares de A73 y las combinaciones A74 idénticos en ambas corridas sanas), los
 snapshots de A26/A27 y el predicado quedan intactos en la misma corrida sana.
+
+**Matriz patrón×k (A76, solo instrumento):** cruzando el patrón de grupos de
+A75 con la multiplicidad k de A70 en la misma pasada (conteos por celda como
+evidencia primaria y pasos por celda como evidencia adicional separada, sin
+mezclar magnitudes): **{blx-reg}** k=1: 91/13745, k=2: 9/370, k=3: 27/0, k=4:
+54/5339, k=5: 15/40 (196/19494); **{desplazamiento, extender}** solo k=2:
+53/332462; **{extender, blx-reg, mul}** solo k=3: 33/1485; **{registro}** k=1:
+26/58, k=2: 2/168 (28/226). Solo se emiten celdas presentes en esta traza (sin
+cubetas vacías inventadas). Márgenes reconciliados en la misma pasada: por
+patrón = totales de A75 (196/53/33/28 y sus pasos) y por k (solo k≥1) =
+histograma de A70 (117/64/60/54/15); Σ celdas = **310 contaminados y 353667
+pasos**. Cita acotada como en A59–A75: lo fuerte es la agregación sobre las
+líneas/cierres emitidos de esta corrida; los flags internos no son guardas
+independientes. Lectura acotada a esta traza/modelo: distribución de medición
+patrón×k, sin afirmar por qué tienen 0 los bloques cero ni viabilidad al
+«arreglar» bloque o grupo alguno (decisión D5 fuera de alcance); las celdas
+ausentes son ausencias medidas en esta traza, no imposibilidades. La
+equivalencia de A36, los conteos de
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73/A74/A75
+(las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
+A63, el modo A64, la partición A65, la lista A66, los rangos A67, la matriz
+A68, el fan-in A69, el histograma A70, la curva A71, el agregado A72, los 21
+pares de A73, las combinaciones A74 y los patrones A75 idénticos en ambas
+corridas sanas), los snapshots de A26/A27 y el predicado quedan intactos en
+la misma corrida sana.

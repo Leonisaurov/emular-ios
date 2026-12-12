@@ -2578,3 +2578,32 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.214s` / `ok      nucleo/cpu 0.010s`.
+
+- A61-CONCENTRACION-103 (2026-12-12; commits `8075fc7` perfil,
+  `06107fb` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): cobertura acumulada
+  top-n sobre el mismo inventario ordenado de A59 (mismo orden/desempate
+  y magnitud), denominador computado en esta pasada desde el inventario.
+  - Tabla literal top-n (idéntica en las dos corridas sanas salvo TIEMPO;
+    solo pares con `eqTraspasoWasm=true` cuentan, verificado en ambas;
+    las 103 líneas A59 y el desglose A60 idénticos entre corridas):
+    `A61_CURVA puntos=[1:877352/52.74%; 2:1417642/85.21%;
+    3:1463572/87.97%; 5:1541653/92.66%; 10:1631195/98.05%;
+    20:1660369/99.80%; 50:1663547/99.99%; 103:1663693/100.00%]
+    denominador=1663693 cierre103=true`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60 intactos y
+    snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita acotada de A59/A60: la reconciliación fuerte es la agregación
+    sobre las líneas emitidas del inventario; los flags internos
+    (duplicados/sumaCoincide) no son guardas independientes. El punto
+    n=103 cierra en el total declarado (1663693, 103 bloques) y n=2
+    coincide con la cabeza de A59 (1417642, 85,2 %); la curva es
+    extremadamente concentrada (2 bloques = 85,2 % de los pasos propios;
+    10 = 98,1 %). Nada de viabilidad al «arreglar» bloque alguno
+    (decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.955s` / `ok      nucleo/cpu 0.010s`.

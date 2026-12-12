@@ -3585,7 +3585,7 @@
       "prioridad": 4,
       "dependencias": ["B114-DEMO-REFRESH-ENABLED"],
       "criterios_aceptacion": ["adjuntar el refresh al scroll por la superficie que el modelo ya tenga (o declararla mínima y fijarla por test) y fijar por test que un pan bajo umbral no inicia, uno sobre umbral inicia exactamente una vez (isRefreshing por getter) y con el refresh deshabilitado el mismo gesto no inicia (guarda B113)", "sin regresión B1-B114 (suite completa en verde, incl. beginRefreshing programático B74/B113 y scroll existente); eventos cubiertos declarados por nombre, sin inventar selectores", "mecánica del umbral y del adjunto declaradas con líneas en B.md"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "2c612ec",
@@ -3617,6 +3617,19 @@
       "commit_base": "013dc02",
       "evidencia": "A83: exactamente 3 bloques con 6 pasos propios (thumb:0x12F8C alcance 0/0 blx-reg, thumb:0x606EC alcance 24/180 blx-reg, thumb:0x636E6 alcance 8/370 tabla, patrón {} k=0) dentro del rango [2-10] 14/95 (recomputo externo del crítico: también 7×3); los bloques con exactamente 7 pasos nunca se han listado individualmente",
       "proxima_accion": "Emitir las claves con pasosPropios==7 con grupo literal, alcance-por-cierre y reconciliación con el rango [2-10] de A67"
+    },
+    {
+      "id": "B116-PULL-ENDONLY-TEST",
+      "objetivo": "Test aislado del disparo pull-to-refresh en la vía ended: un pan began→ended sin moved intermedio que supera el umbral dispara exactamente una vez (y bajo umbral no), fijando por ejecución lo que B115 solo probó por lectura en touchesEnded",
+      "prioridad": 4,
+      "dependencias": ["B115-PULL-REFRESH"],
+      "criterios_aceptacion": ["test began→ended dy>60 sin moved ⇒ isRefreshing true exactamente una vez por getter; began→ended dy≤60 ⇒ sin inicio; mismo gesto con refresh deshabilitado ⇒ sin inicio (guarda B113 en ended)", "si el ended-only revela que el disparo NO ocurre por esa vía, se declara con la evidencia y el arreglo mínimo, sin afirmar la que no sea", "sin regresión B1-B115 (suite completa en verde); sin cambios de producción salvo arreglo mínimo justificado por el test"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "fc07f50",
+      "evidencia": "B115 integrada (pull-to-refresh con umbral 60 estricto y adjunto por jerarquía, diff neto de solo sus 5 ficheros, `-run TestPullRefresh -v` 3/3 PASS en destino); el crítico confirmó el ended por lectura (touchesEnded llama aplicarPan) pero sin test aislado — recomendado como B116 no bloqueante",
+      "proxima_accion": "Test began→ended sin moved intermedio sobre y bajo umbral, con y sin guarda B113"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

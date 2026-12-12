@@ -20580,3 +20580,10 @@
   `grep -n "func.*refrescoAdjunto" maquina/dyld.go` (→4771) y `grep -n "sort.Slice" maquina/dyld.go` (→4781 en el helper).
 - Salida: cherry-pick limpio; diff de 2 ficheros más la corrección de cita; tests `ok` y 8/8 PASS.
 - Estado: HECHO. Siguiente vía: A88/B124/V49-crítica en curso; el frente V queda libre tras V48.
+
+### 2026-12-12 16:20 — V49 integrada (registro de uikit44); gate con click «UIKit 44» en destino
+- Objetivo: integrar V49 (cuadragésima cuarta demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `4f84a7a`+`617cedd` → `main` (`afdbc14`..`142201b`, sobre la línea real `69dff30`): entrada «UIKit 44» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B122 (primer progress deshabilitado por la demo con setEnabled:0 tras fijar 0,25, sin mutación tras tap/setters con getter inalterado 0,25; habilitado fija 1,0 por clamp y 0,5 exactos una vez) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 64, grid 58 = 54 sin dock + 4 duplicadas del dock, dock 4, esDemo 56; el «56 DEMOS» del HUD es la tercera definición sin las 2 ipa-ref). El crítico re-ejecutó su propia sonda en esta ronda (eventos/píxeles confirmados por ella) y aun así el gate conjunto en destino lo cierra el orquestador aquí con números propios: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda con espera al motor listo: click `.app[data-app="UIKit 44"]` → `sel="UIKit 44"`, `bundle=demo.nucleo.uikit44`, `pasos=105`, `pixeles=153600`, eventos reales `setProgress:animated:`/`setEnabled:` sobre las barras.
+- Comando: `git cherry-pick 4f84a7a 617cedd`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit44-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 105 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A88-crítica/B124 en curso; el frente V queda libre tras V49 (las cuarenta y cuatro demos B34–B122 están registradas y verificadas en destino).

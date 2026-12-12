@@ -3780,7 +3780,7 @@
       "prioridad": 4,
       "dependencias": ["B122-DEMO-PROGRESS-ENABLED", "V48-REGISTRO-UIKIT43"],
       "criterios_aceptacion": ["entrada uikit44 («UIKit 44») con estado verificada solo a la evidencia Go (primer progress deshabilitado por la demo con setEnabled:0 tras fijar 0,25, sin mutación tras tap/setters con getter inalterado; habilitado fija 1,0 por clamp y 0,5 exactos una vez, de TestDemoUIKit44B122) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V48 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "2e5dd10",

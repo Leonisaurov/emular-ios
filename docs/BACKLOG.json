@@ -2233,7 +2233,7 @@
       "prioridad": 4,
       "dependencias": ["A50-RESTOS21"],
       "criterios_aceptacion": ["liberados y pasos al excluir la familia desplazamiento residual (sobre los 652/152586 de A50) recalculados por subconjunto con su criterio declarado, deterministas ×2 salvo TIEMPO", "lectura acotada: el desbloqueo medido de esa familia residual en esta traza/modelo, sin afirmar que «arreglando X» la ruta sea viable (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A50 intactos en la misma corrida; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "4a33d3a",
@@ -2252,6 +2252,19 @@
       "commit_base": "3112ec9",
       "evidencia": "B66 integrada (UIPageControl con clamp, guarda X del ended y puntos pintados verificados en destino); el page control no tiene escena web todavía",
       "proxima_accion": "Generar escena page control con test de mitades por la vía de carga real"
+    },
+    {
+      "id": "A52-SENSIBILIDAD-BLXREG",
+      "objetivo": "Sensibilidad de la familia blx-reg residual sobre la cola tras la unión de 30 de A51: excluyendo además los bloques no-emisibles residuales blx-reg que quedan tras los 30 (sobre los 631 restantes), cuántos se liberan y cuántos pasos, recalculado por subconjunto sin restar filas",
+      "prioridad": 4,
+      "dependencias": ["A51-SENSIBILIDAD-COLA"],
+      "criterios_aceptacion": ["liberados y pasos al excluir la familia blx-reg residual (sobre los 631/76104 de A51) recalculados por subconjunto con su criterio declarado, deterministas ×2 salvo TIEMPO", "lectura acotada: el desbloqueo medido de esa familia residual en esta traza/modelo, sin afirmar que «arreglando X» la ruta sea viable (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A51 intactos en la misma corrida; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "345f513",
+      "evidencia": "A51: excluir además los 9 desplazamiento residuales libera 21 bloques con 76482 pasos (50,1 % de la cola de 152586) con solape de 1 bloque/150 pasos; quedan 631 bloques con 76104 pasos, dominados por bloques por la cola larga blx-reg (483 bloques en A50) sin sensibilidad medida",
+      "proxima_accion": "Recalcular liberados excluyendo además la familia blx-reg residual sobre los 631 restantes"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

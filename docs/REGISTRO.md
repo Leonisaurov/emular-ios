@@ -19599,3 +19599,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A51/B67 en curso; el frente V queda libre tras V23.
+
+### 2026-12-12 04:27 — A51 integrada (sensibilidad desplazamiento residual); A52 asignada
+- Objetivo: integrar A51 (sensibilidad de la familia desplazamiento residual sobre la cola) tras crítica APROBAR.
+- Hecho: cherry-pick `c6a1775`..`2db8d95` → `main` (`3a22ae0`..`345f513` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por re-corrida sana propia del crítico, sin ENOSPC): excluyendo además los 9 bloques desplazamiento residuales exactos (30 en total) se liberan 21 bloques con 76482 pasos (50,1 % de la cola de 152586), recalculado por subconjunto sin restar filas; solape medido de 1 bloque con 150 pasos no liberado por pisar otra familia residual (la diferencia exacta frente a la fila de A50, 76632). Quedan 631 bloques con 76104 pasos. Nota de entorno registrada en la entrega: un primer par de corridas del autor abortó el tramo WASM por `no space left on device` (disco /data al 93-94 %) y se re-corrió sano; en destino el gate quedó verde sin ese fallo. Creada A52 (sensibilidad blx-reg residual sobre los 631) asignada a A.
+- Comando: `git cherry-pick c6a1775 573eeee 2db8d95`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A52/B67-crítica en curso; el frente V queda libre tras V23.

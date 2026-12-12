@@ -20624,3 +20624,11 @@
   `grep -rn "DespacharEventoUI" maquina/ cmd/ --include="*.go"`.
 - Salida: cherry-pick limpio; diff de 2 ficheros más la corrección de cadena; tests `ok` y 11/11 PASS.
 - Estado: HECHO. Siguiente vía: A89-crítica/B127 en curso; el frente V queda libre tras V49.
+
+### 2026-12-12 17:20 — A89 integrada (bloque único de 12 pasos); A90 asignada
+- Objetivo: integrar A89 (lista de bloques con 12 pasos propios) cumpliendo las condiciones de su crítico.
+- Hecho: cherry-pick `9a7d2a7`..`5067e5b` → `main` (`3d2b1be`..`eb46bcc` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico y recomputo externo suyo en python3 desde sus líneas A59_BLOQUE): selección por el predicado exacto `pasosPorBloque40==12` sobre el mismo inventario (sin claves/conteos literales; el `+=12` es consecuencia del predicado definitorio), con exactamente 1 bloque: `thumb:0x137BC`, grupo literal completo `emisor: operación blx-reg (OpCPU 46) fuera del subconjunto en BLOQUE` idéntico carácter a carácter al recomputo externo, alcance-por-cierre 3 contaminados/24 pasos, patrón×k propios {} k=0 (identidad de contaminadores no recomputable desde líneas A45 no emitidas; límite declarado en DISENO/handoff). Reconciliación en la misma corrida: subconjunto ==12 (1/12) dentro del rango [11-100] de A67 (23/818) junto a ==11 en orden ascendente (2 bloques/23 pasos ≤ rango), suma de los 103 = 1663693 y 34 ceros de A66 idénticos; la partición [2-10] de A87 sigue intacta. Condiciones del crítico verificadas cumplidas en los textos integrados: rótulo alcance-por-cierre y límite del alcanzador presentes en DISENO/handoff, sin identidades de contaminadores afirmadas ni viabilidad D5, y sin citar flags internos como guardas independientes (la prueba del subconjunto es el recomputo externo). Gate `./recompilador ./cpu` verde en destino. Creada A90 (bloques con exactamente 13 pasos propios) asignada a A.
+- Comando: `git cherry-pick 9a7d2a7 2c6d0cf 5067e5b`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A90/B127-crítica en curso; el frente V queda libre tras V49.

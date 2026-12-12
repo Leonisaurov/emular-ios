@@ -3832,7 +3832,7 @@
       "prioridad": 4,
       "dependencias": ["A88-ONCE-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==12 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [11-100] de A67 presente e idéntico en la misma salida (23/818), junto a ==11 en orden ascendente; lectura acotada sin viabilidad (D5 fuera), sin citar flags internos como guardas independientes y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A88 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "6bc8f1b",
@@ -3864,6 +3864,19 @@
       "commit_base": "b111f6c",
       "evidencia": "B126 integrada como bloqueo asentado con evidencia (test de inalcanzabilidad PASS en destino 11/11 focal): no existe ventana de producción latch=false con panActivo=true fuera del instante interno del drenado FIFO; siguiente vía del crítico: condicionar la liberación a toque encolado o drenar la cola legada en terminada como el bypass",
       "proxima_accion": "Liberar el latch condicionado preservando B27 y verificar el disparo en terminada con B27/B115-B117 verdes"
+    },
+    {
+      "id": "A90-TRECE-PASOS",
+      "objetivo": "Bloques con exactamente 13 pasos propios: lista literal de las claves con pasosPropios==13 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, dentro del rango [11-100] de A67, o ausencia medida declarada sin forzar",
+      "prioridad": 4,
+      "dependencias": ["A89-DOCE-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==13 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [11-100] de A67 presente e idéntico en la misma salida (23/818), junto a ==11/==12 en orden ascendente; lectura acotada sin viabilidad (D5 fuera), sin citar flags internos como guardas independientes y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A89 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "eb46bcc",
+      "evidencia": "A89: exactamente 1 bloque con 12 pasos propios (thumb:0x137BC alcance 3/24 blx-reg literal completo, patrón {} k=0) dentro del rango [11-100] de A67 (23/818, recomputo externo del crítico en su corrida sana); los bloques con exactamente 13 pasos nunca se han medido con predicado propio",
+      "proxima_accion": "Emitir las claves con pasosPropios==13 con grupo literal, alcance-por-cierre y reconciliación con el rango [11-100] de A67"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

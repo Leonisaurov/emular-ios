@@ -4316,6 +4316,67 @@ func main() {
 		d79.patron = "{" + strings.Join(grupos79, ",") + "}"
 		doses79 = append(doses79, d79)
 	}
+	// Bloques con exactamente 3 pasos propios (A80): selección por predicado
+	// exacto pasosPropios==3 sobre el inventario de A59 (sin hardcodear
+	// claves/conteos/pasos). Por bloque: grupo con su cadena literal completa,
+	// alcance-por-cierre sobre los 775 contaminados de A40/A45 (rotulado así,
+	// no fan-in de cero) y patrón×k propios de su BFS.
+	type tres80 struct {
+		clave    recompilador.ClaveBloque
+		grupo    string
+		alcance  int
+		pasosAlc int
+		patron   string
+		k        int
+	}
+	treses80 := []tres80{}
+	sumaPasosBloques80 := 0
+	for _, clave80 := range lista59 {
+		if pasosPorBloque40[clave80] != 3 {
+			continue
+		}
+		sumaPasosBloques80 += 3
+		t80 := tres80{clave: clave80, grupo: grupoPorBloque38[clave80]}
+		for _, cont80 := range contaminadosLista40 {
+			alcanzado80 := false
+			for _, alc80 := range conjuntosAlcanzados45[cont80] {
+				if alc80 == clave80 {
+					alcanzado80 = true
+					break
+				}
+			}
+			if alcanzado80 {
+				t80.alcance++
+				t80.pasosAlc += pasosPorBloque40[cont80]
+			}
+		}
+		visitados80 := map[recompilador.ClaveBloque]bool{clave80: true}
+		cola80 := []recompilador.ClaveBloque{clave80}
+		set80 := map[string]bool{}
+		for len(cola80) > 0 {
+			c80 := cola80[0]
+			cola80 = cola80[1:]
+			if c80 != clave80 && noEmisibles38[c80] && pasosPorBloque40[c80] == 0 {
+				t80.k++
+				set80[grupoPorBloque38[c80]] = true
+			}
+			for _, suc := range bloques[c80].Sucesores {
+				if bloques[suc] == nil || visitados80[suc] {
+					continue
+				}
+				visitados80[suc] = true
+				cola80 = append(cola80, suc)
+			}
+		}
+		grupos80 := []string{}
+		for _, g80 := range grupos60 {
+			if set80[g80] {
+				grupos80 = append(grupos80, g80)
+			}
+		}
+		t80.patron = "{" + strings.Join(grupos80, ",") + "}"
+		treses80 = append(treses80, t80)
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -4717,5 +4778,11 @@ func main() {
 	}
 	fmt.Printf("A79_RESUMEN dosPasos=%d sumaPasosBloques=%d rango210A67Bloques=%d rango210A67Pasos=%d dentroDeRango=%v\n",
 		len(doses79), sumaPasosBloques79, conteos67[1], pasosRangos67[1], len(doses79) <= conteos67[1] && sumaPasosBloques79 <= pasosRangos67[1])
+	for _, t80 := range treses80 {
+		fmt.Printf("A80_TRES clave=%s grupo=%s alcancePorCierre=%d sumaPasosAlcance=%d patronPropio=%s kPropio=%d nota=noEsFanInDeCeroA69_tiene3PasosNo0_patronKDeSuBFSPropio\n",
+			t80.clave.String(), t80.grupo, t80.alcance, t80.pasosAlc, t80.patron, t80.k)
+	}
+	fmt.Printf("A80_RESUMEN tresPasos=%d sumaPasosBloques=%d dosPasosA79=%d rango210A67Bloques=%d rango210A67Pasos=%d dentroDeRango=%v\n",
+		len(treses80), sumaPasosBloques80, len(doses79), conteos67[1], pasosRangos67[1], len(treses80)+len(doses79) <= conteos67[1] && sumaPasosBloques80+sumaPasosBloques79 <= pasosRangos67[1])
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

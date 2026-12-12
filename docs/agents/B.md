@@ -6240,6 +6240,44 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Condición del crítico B85 (commits `41a5ad1` producción,
+  `e5504bc` test —esta nota va en el siguiente): la tab bar
+  propia ya no queda con el `Padre` de su creación. Al
+  reconstruir por cambio de lista, `reconstruirTabBarDeCtrl`
+  recuelga la barra de la ventana visible ACTUAL (0 si aún no
+  hay ventana: sin padre declarado, sin crash; sin append a
+  `Subvistas`, el pintor pinta huérfanas al final sin tocarlo).
+  Test sin ventana pre-fijada por el arnés
+  (`TestTabCtrlPadreTrasReconstruirB85`, dispatch real en ambos
+  órdenes): (A) VCs fijados sin ventana (Padre 0) → ventana
+  creada/`makeKeyAndVisible` por dispatch → cambio de lista
+  (reconstrucción): Padre = ventana actual y el segmento
+  seleccionado se distingue por píxeles en (0,436,320,44);
+  (B) ventana primero → VCs después: Padre = ventana desde la
+  creación y selección por píxeles. Declarado: la snapshot por
+  sí sola no distingue «pintado por huérfana» de «por colgar de
+  ventana» (el pintor pinta huérfanas al final); el discriminante
+  del cuelgue es el `Padre` por estado tras la reconstrucción,
+  fijado en ambos órdenes. Intactos: B21 sin controller,
+  round-trip/clamp B85, solape por objeto mayor, sin-VCs sin
+  mutación.
+  - Nota de entorno: el disco estaba al 100 % (5,4M libres) y
+    se liberó con `go clean -cache` sin borrar temporales
+    ajenos.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestTabCtrl' -v ./maquina/
+    === RUN   TestTabCtrlPadreTrasReconstruirB85
+        tabbarcontroller_b85_test.go:377: tabctrl-padre: cuelga de la ventana actual en ambos órdenes; selección por píxeles
+    --- PASS: TestTabCtrlPadreTrasReconstruirB85 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.006s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.312s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

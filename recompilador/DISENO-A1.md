@@ -1331,3 +1331,27 @@ alcance)—. La equivalencia de A36, los conteos de
 A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56, los
 snapshots de A26/A27 y el predicado quedan intactos en la misma corrida
 sana.
+
+**Cadena consolidada (A58, solo instrumento):** en una sola pasada sana se
+recomputan los acumulados sobre los 775 por subconjunto contra cada
+conjunto-etapa (13, 21, 30, 75, 81, 99, 103; mismos conjuntos derivados en
+A46/A49/A51/A52/A54/A56/A57, sin listas nuevas), sin restar la etapa
+anterior. Acumulados liberados/pasos (incremento entre etapas como
+diferencia de estos acumulados computados aquí): **13** → 91/6005557
+(+91/+6005557); **21** → 123/6261537 (+32/+255980); **30** → 144/6338019
+(+21/+76482); **75** → 496/6378300 (+352/+40281); **81** → 557/6410607
+(+61/+32307); **99** → 747/6413897 (+190/+3290); **103** → 775/6414123
+(+28/+226). Verificado en la pasada: conjuntos monótonos (cada etapa ⊇ la
+anterior, por construcción al copiar el conjunto previo en cada derivación
+y confirmado por comprobación explícita), acumulados monótonos en bloques y
+pasos, suma de incrementos = 775/6414123, y cada intermedio coincide con el
+medido en su etapa histórica (91/6005557 en 13; 123/6261537 en 21; 144,
+496, 557 y 747 en 30/75/81/99). El cierre 775/6414123 es **por construcción**
+al excluir el censo completo de 103, no evidencia de viabilidad. Lectura
+acotada a esta traza/modelo: la cadena queda verificada de una vez, con el
+grueso de pasos desbloqueados ya en los 13 iniciales (93,6 %) — sin afirmar
+que «arreglando X» la ruta acumulativa sea viable (medición posterior y
+decisión D5, fuera de alcance)—. La equivalencia de A36, los conteos de
+A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57, los
+snapshots de A26/A27 y el predicado quedan intactos en la misma corrida
+sana.

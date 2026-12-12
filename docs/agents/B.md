@@ -8711,6 +8711,112 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B120 (2026-12-11, misma rama, sin push; commits
+  `2574b6d` modelo, `a377b5b` tests —este handoff va en el
+  siguiente). Flag `enabled` de `UIActivityIndicatorView`
+  (corrige la afirmación falsa de «cierre de la serie» del
+  handoff B119: el indicador estaba modelado sin rama
+  `enabled`, que es exactamente esta tarea) sobre su superficie
+  real B53 (`startAnimating`/`stopAnimating`/`setAnimating:`/
+  `isAnimating` y `setHidesWhenStopped:`/`hidesWhenStopped`;
+  sin target/action ni eventos ya en el comentario B53), en el
+  patrón exacto
+  B89/B91-condición/B93/B95/B97/B99/B101/B103/B105/B107/B109/B111/B113/B119
+  distinguido por clase del receptor en el caso existente, sin
+  camino paralelo: `setEnabled:` (bool r2, ≠0 habilita) e
+  `isEnabled` (bool 0/1 en r0) **solo para
+  UIActivityIndicatorView** en esta tarea (los ya cubiertos no
+  cambian y su enabled no se afirma).
+  - CIERRE VERIFICADO POR GREP (enumerado, como pide el
+    encargo): tras esta tarea, las ramas por clase del caso
+    `setEnabled:` existente (`dyld.go:2284-2429`, espejo en
+    `isEnabled` `:2455-2618`) cubren, en orden:
+    `UIBarButtonItem` (B89), `UIButton` (B91), `UISwitch`
+    (B93), `UISlider` (B95), `UIStepper` (B97),
+    `UISegmentedControl` (B99), `UIPageControl` (B101),
+    `UISearchBar` (B103), `UIPickerView` (B105),
+    `UITextField` (B107), `UITextView` (B109), `UIDatePicker`
+    (B111), `UIRefreshControl` (B113), `UIProgressView`
+    (B119) y `UIActivityIndicatorView` (B120), más los
+    recognizers por el fallback común `panRecogDe` (B70). No
+    queda ninguna otra subclase `UIControl` modelada sin rama
+    según ese grep del caso (las demás vistas modeladas —
+    etiquetas, scrolls, tablas, colecciones, stacks, barras
+    como contenedores— no son subclases UIControl con
+    superficie `enabled` en este modelo y no se afirma nada
+    de ellas).
+  - MECÁNICA EXACTA DEL DEFECTO (contrastada EN ESTA CLASE):
+    flag interno invertido (`IndicadorDeshabilitado`,
+    `frameworks.go:652` junto a Animando/OcultaAlParar de B53,
+    cero = habilitado). La vista NO nace en `alloc` (`dyld.go`
+    caso `alloc`: solo recognizers, botón y stepper crean
+    estado ahí) y es perezosa vía `obtenerVista`, que SÍ le
+    fija defecto propio al crearla: `OcultaAlParar=true`
+    (hidesWhenStopped de UIKit, rama UIActivityIndicatorView
+    de `obtenerVista` en creación y clase tardía, B53), con
+    `Animando=false` por valor cero. El defecto TRUE de
+    enabled vale por valor cero y el getter sin vista
+    devuelve true sin crearla (fijado por test: getter tras
+    alloc a secas ⇒ true y ninguna vista nueva observable;
+    `isAnimating` false y `hidesWhenStopped` true por defecto
+    en ambos asertados). Flag por objeto sin contagio entre
+    indicadores, round-trip con basura ≠0 incluido.
+  - SEMÁNTICA (fijada por test sobre la superficie que B53 ya
+    cubre): sin candidato de gestos el tap no la muta en
+    ningún estado (genérica 0x7102/0x7100, estado intacto en
+    ambos —declarado—). Los inicios modelados son
+    `startAnimating` y `setAnimating:1`: con false NO animan
+    (`isAnimating` por getter inalterado tras cada intento,
+    leído por dispatch real; guardas `dyld.go:1904`/`:1919`
+    con Diag visible; patrón B111/B119 fijado como hecho de
+    ESTE modelo por test, sin afirmar semántica UIKit
+    general). EVENTOS declarados por nombre tras grep:
+    **ninguno hoy** —sin campo delegado en `VistaUI`, sin
+    ramas `setDelegate:`/`addTarget:` para esta clase, sin
+    dispatch en start/stop («sin target/action ni eventos»,
+    B53)—: delta `EventosBucle` 0 en ambos estados y sin
+    evento abierto, con continuación normal observable.
+    La configuración programática sigue deshabilitado
+    (declarado y fijado, patrón B113): `setHidesWhenStopped:0`
+    fija su getter deshabilitado, y parar siempre funciona
+    (`stopAnimating` y `setAnimating:0` paran incluso
+    deshabilitado, fijado). Rehabilitar con `setEnabled:1`
+    restaura el inicio con efecto exactamente una vez
+    observable (getter `isAnimating` true exacto). Disable a
+    mitad de gesto (began → `setEnabled:0` → ended + intento
+    de inicio) sin animación ni dispatch, tap posterior
+    tampoco hasta rehabilitar (que restaura una vez) — el
+    began es genérico porque esta clase no tiene candidato:
+    límite honesto de la lectura «a mitad», declarado—. Un
+    indicador deshabilitado SUPERPUESTO sobre un botón
+    habilitado NO lo bloquea: el botón despacha igual debajo
+    (delta total del tap == 1, solo el botón; fijado por
+    test) y su estado queda intacto. Precedencia intacta
+    (sin candidato propio en la cadena en ningún estado).
+  - PINTADO DECLARADO: sin distinción visual por enabled (el
+    pintor distingue solo la fase/estado `Animando` de B53;
+    no lee el flag y no se inventa ningún gris); el getter
+    es la evidencia.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestIndicatorEnabled' -v ./maquina/
+    === RUN   TestIndicatorEnabledRoundTripB120
+        activity_enabled_b120_test.go:103: indicator-enabled-roundtrip: defecto true perezoso, round-trip con basura y sin contagio
+    --- PASS: TestIndicatorEnabledRoundTripB120 (0.00s)
+    === RUN   TestIndicatorEnabledDeshabilitadoB120
+        activity_enabled_b120_test.go:201: indicator-enabled-servicio: deshabilitado sin animar ni dispatch; rehabilitado inicia una vez y parar sigue
+    --- PASS: TestIndicatorEnabledDeshabilitadoB120 (0.00s)
+    === RUN   TestIndicatorEnabledMitadVecinoB120
+        activity_enabled_b120_test.go:275: indicator-enabled-mitad-vecino: mitad sin animacion ni dispatch y superpuesto no bloquea al boton
+    --- PASS: TestIndicatorEnabledMitadVecinoB120 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.369s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

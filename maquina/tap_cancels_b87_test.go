@@ -46,3 +46,135 @@ func TestTapCancelsLineaBaseB87(t *testing.T) {
 	}
 	t.Logf("tap-cancels-base: la vista no recibe touches; solo recognized al ended limpio")
 }
+
+// TestTapCancelsFalseDobleEntregaB87: con false, el tap puro
+// dentro de tolerancia despacha recognized UNA vez y la vista
+// adjunta recibe además touchesMoved/touchesEnded (alcance
+// declarado moved/ended, como el pan B79: began no entrega),
+// por la misma cola B79 sin segundo evento concurrente.
+func TestTapCancelsFalseDobleEntregaB87(t *testing.T) {
+	m, vistaObj, tapObj := crearViewB72(t, "tap")
+	adjuntarB72(t, m, vistaObj, tapObj)
+	// IMPs touches* propios de la vista adjunta (clase UIView).
+	m.HLE.Metodos["UIView"] = map[string]uint32{
+		"touchesMoved:withEvent:": 0x7101,
+		"touchesEnded:withEvent:": 0x7100,
+	}
+	enviarMensajeHLE(t, m, tapObj, "setCancelsTouchesInView:", 0, 0, 0)
+	if cancelaB78(t, m, tapObj) {
+		t.Fatal("precondición: flag no quedó false")
+	}
+
+	enviarPanB27(t, m, "began", 100, 100)
+	if m.Registros.R[15] == 0x7102 || len(m.colaToques) != 0 {
+		t.Fatalf("began con false: PC=0x%X cola=%d, esperado sin entrega en began (alcance moved/ended)", m.Registros.R[15], len(m.colaToques))
+	}
+
+	// Moved dentro de tolerancia: encola bypass sin despachar el
+	// tap; al correr pasos (sin evento del recognizer en curso) el
+	// drenado de Paso entrega touchesMoved a la vista destino.
+	enviarPanB27(t, m, "moved", 103, 102)
+	if len(m.colaToques) != 1 || !m.colaToques[0].bypass || m.colaToques[0].vista != vistaObj ||
+		m.colaToques[0].sel != "touchesMoved:withEvent:" {
+		t.Fatalf("cola tras moved tap=%+v, esperado 1 bypass a la vista adjunta", m.colaToques)
+	}
+	if m.Registros.R[15] == impTapB45 {
+		t.Fatal("moved encoló pero ya despachó al tap (debe despachar solo al reconocer)")
+	}
+	for i := 0; i < 50 && m.Registros.R[15] != 0x7101; i++ {
+		_ = m.Ejecutar(1)
+	}
+	if m.Registros.R[15] != 0x7101 {
+		t.Fatalf("tras moved: PC=0x%X, esperado touchesMoved de la vista 0x7101 drenado", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+	if !m.panRecogActivo {
+		t.Fatal("el tap dejó de trackear tras entregar moved a la vista")
+	}
+
+	// Ended limpio: recognized una vez primero; al cerrar su
+	// evento, la vista recibe touchesEnded.
+	enviarPanB27(t, m, "ended", 103, 102)
+	if m.Registros.R[15] != impTapB45 {
+		t.Fatalf("ended con false: PC=0x%X, esperado el IMP del tap primero", m.Registros.R[15])
+	}
+	if len(m.colaToques) != 1 || !m.colaToques[0].bypass || m.colaToques[0].sel != "touchesEnded:withEvent:" {
+		t.Fatalf("cola tras ended=%+v, esperado 1 bypass touchesEnded", m.colaToques)
+	}
+	cerrarEventoPanB27(m)
+	if m.Registros.R[15] != 0x7100 {
+		t.Fatalf("tras cerrar recognized: PC=0x%X, esperado touchesEnded de la vista 0x7100", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+	if got := estadoPanB42(t, m, tapObj); got != gestoRecognized {
+		t.Fatalf("estado tras ended=%d, esperado recognized (una vez, sin duplicar)", got)
+	}
+	if cancelaB78(t, m, tapObj) {
+		t.Fatal("el flag cambió durante el gesto, esperado false estable")
+	}
+	t.Logf("tap-cancels-false: vista recibe moved/ended tras el recognizer; recognized una vez")
+}
+
+// TestTapCancelsTrueEsBaseB87: con true fijado por setter la
+// entrega es idéntica a la línea base caracterizada (sin
+// bypass, recognized una vez al ended limpio).
+func TestTapCancelsTrueEsBaseB87(t *testing.T) {
+	m, vistaObj, tapObj := crearViewB72(t, "tap")
+	adjuntarB72(t, m, vistaObj, tapObj)
+	enviarMensajeHLE(t, m, tapObj, "setCancelsTouchesInView:", 1, 0, 0)
+	if !cancelaB78(t, m, tapObj) {
+		t.Fatal("precondición: flag no quedó true")
+	}
+	enviarPanB27(t, m, "began", 100, 100)
+	enviarPanB27(t, m, "moved", 103, 102)
+	if m.Registros.R[15] == 0x7101 || len(m.colaToques) != 0 {
+		t.Fatalf("moved con true: PC=0x%X cola=%d, esperado línea base sin entrega", m.Registros.R[15], len(m.colaToques))
+	}
+	enviarPanB27(t, m, "ended", 103, 102)
+	if m.Registros.R[15] != impTapB45 || len(m.colaToques) != 0 {
+		t.Fatalf("ended con true: PC=0x%X cola=%d, esperado solo recognized sin bypass", m.Registros.R[15], len(m.colaToques))
+	}
+	cerrarEventoPanB27(m)
+	if got := estadoPanB42(t, m, tapObj); got != gestoRecognized {
+		t.Fatalf("estado=%d, esperado recognized como en la base", got)
+	}
+	t.Logf("tap-cancels-true: entrega idéntica a la línea base caracterizada")
+}
+
+// TestTapCancelsFalseSinCapturaB87: con false pero SIN captura
+// (deshabilitado B70 o fuera de la vista), la entrega normal a
+// la vista sigue intacta y no se encola bypass fantasma.
+func TestTapCancelsFalseSinCapturaB87(t *testing.T) {
+	// Deshabilitado.
+	m, vistaObj, tapObj := crearViewB72(t, "tap")
+	adjuntarB72(t, m, vistaObj, tapObj)
+	enviarMensajeHLE(t, m, tapObj, "setCancelsTouchesInView:", 0, 0, 0)
+	enviarMensajeHLE(t, m, tapObj, "setEnabled:", 0, 0, 0)
+	enviarPanB27(t, m, "began", 100, 100)
+	if m.Registros.R[15] != 0x7102 {
+		t.Fatalf("deshabilitado began: PC=0x%X, esperado entrega normal 0x7102", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+	enviarPanB27(t, m, "moved", 103, 102)
+	if m.Registros.R[15] != 0x7101 {
+		t.Fatalf("deshabilitado moved: PC=0x%X, esperado entrega normal 0x7101 sin bypass", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+	if len(m.colaToques) != 0 || m.panRecogActivo {
+		t.Fatalf("deshabilitado: cola=%d activo=%v, esperado sin captura ni bypass", len(m.colaToques), m.panRecogActivo)
+	}
+
+	// Fuera de la vista (rect 20,20,200,200 en el fixture).
+	m2, vistaObj2, tapObj2 := crearViewB72(t, "tap")
+	adjuntarB72(t, m2, vistaObj2, tapObj2)
+	enviarMensajeHLE(t, m2, tapObj2, "setCancelsTouchesInView:", 0, 0, 0)
+	enviarPanB27(t, m2, "began", 10, 10)
+	if m2.panRecogActivo || m2.Registros.R[15] != 0x7102 {
+		t.Fatalf("fuera: activo=%v PC=0x%X, esperado sin captura y entrega normal", m2.panRecogActivo, m2.Registros.R[15])
+	}
+	cerrarEventoPanB27(m2)
+	if len(m2.colaToques) != 0 {
+		t.Fatalf("fuera: cola=%d, esperado 0 sin bypass fantasma", len(m2.colaToques))
+	}
+	t.Logf("tap-cancels-sincaptura: entrega normal intacta deshabilitado y fuera de la vista")
+}

@@ -3845,12 +3845,25 @@
       "prioridad": 4,
       "dependencias": ["B125-PULL-SENTINEL-TEST"],
       "criterios_aceptacion": ["test que ejercite el bloque idle de despacharToquesUIKit (ended drenado en idle con tocoPendiente) con dy>60 ⇒ isRefreshing true una vez por getter y dy≤60 ⇒ sin inicio, con la vía trazada por el helper (qué camino exacto se ejercita, declarado con líneas)", "si la rama terminada/idle no es alcanzable sin tocar producción, se declara con la evidencia exacta (qué eslabón falta) y la siguiente vía, sin afirmar el disparo por esa rama", "tests-only salvo arreglo mínimo justificado por el test; sin regresión B1-B125 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "3f63d28",
       "evidencia": "B125 integrada (centinela sret del test solo-X PASS en destino 10/10 focal); último límite asentado del pull: el bloque idle de despacharToquesUIKit (ended por tocoPendiente, único caller la rama terminada) comparte aplicarPan solo por lectura, sin test separado (B117)",
       "proxima_accion": "Test del pull por el bloque idle de despacharToquesUIKit o declaración de inalcanzabilidad con evidencia"
+    },
+    {
+      "id": "B127-PULL-LATCH-FIX",
+      "objetivo": "Arreglo mínimo del latch ToquesUIKit para abrir la vía idle-en-terminada del pull: liberar el latch al terminar un evento o condicionarlo a toque encolado preservando la intención B27, y fijar con el test de B126 invertido que el gesto en terminada dispara una vez sobre umbral",
+      "prioridad": 4,
+      "dependencias": ["B126-PULL-IDLE-TERMINADA-TEST"],
+      "criterios_aceptacion": ["test invertido de B126: mismo gesto en terminada ⇒ isRefreshing true una vez por getter si dy>60 y sin inicio si dy≤60, con guarda B113 en esa vía", "B27/B115/B116/B117 verdes sin regresión (el guard del idle sigue sin cerrar un pan en curso con coords rancias: solo libera con toque encolado/tocoPendiente o drenando la cola legada, declarado con líneas)", "cambio de producción mínimo acotado al latch y su condición, con la intención B27 preservada y declarada"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/maquina.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "b111f6c",
+      "evidencia": "B126 integrada como bloqueo asentado con evidencia (test de inalcanzabilidad PASS en destino 11/11 focal): no existe ventana de producción latch=false con panActivo=true fuera del instante interno del drenado FIFO; siguiente vía del crítico: condicionar la liberación a toque encolado o drenar la cola legada en terminada como el bypass",
+      "proxima_accion": "Liberar el latch condicionado preservando B27 y verificar el disparo en terminada con B27/B115-B117 verdes"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

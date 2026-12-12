@@ -9127,18 +9127,21 @@
   medido en los 4 subcasos (dy=100 habilitado, dy=60 exacto,
   dy=40, dy=100 deshabilitado B113): sin inicio, pan sigue
   activo, ended sigue encolado, delta `EventosBucle` 0.
-  - CADENA EXPLORADA con líneas (esta rama): único caller de
+  - CADENA EXPLORADA con líneas (corregida en destino tras la
+    crítica de B126, líneas de main): único caller de
     `despacharToquesUIKit` es `DespacharEventoUI`
-    (`dyld.go:7571`→ función en `:7471`); esta solo se alcanza
-    en idle desde el temporizador de `Paso` (`maquina.go:975`,
-    máquina corriendo) o desde la rama `terminada` de
-    `Ejecutar`→`AtenderFlujoEventos` (`maquina.go:1213`→
-    `:1178`, que devuelve `DespacharEventoUI()` en `:1204`).
-    El bloque pan de ese idle está en `dyld.go:7489-7495`
-    (`aplicarPan` en `:7491`, el que el crítico de B117 citaba
-    como `:7428` en su rama), tras el gate inicial
-    `if m.ToquesUIKit || ...` (`dyld.go:7472`) y usando las
-    coords encoladas si `tocoPendiente` (`:7482-7485`).
+    (`dyld.go:7636`); a ella llegan el temporizador de `Paso`
+    (`maquina.go:985`, máquina corriendo), la rama `terminada`
+    de `Ejecutar`→`AtenderFlujoEventos` (`maquina.go:1214`),
+    `svcRunLoop` (`maquina.go:1598`) y los arneses
+    `cmd/engine/main.go:271` y `cmd/c2escena/main.go:498,783`
+    —hallazgo menor del crítico: la redacción original de esta
+    entrega omitía svcRunLoop/cmd/engine—; todos pasan por el
+    mismo gate inicial `if m.ToquesUIKit || ...`
+    (`dyld.go:7551`), que ninguno libera. El bloque pan de ese
+    idle está en `dyld.go:7568-7576` (`aplicarPan` en `:7570`),
+    tras el gate y usando las coords encoladas si
+    `tocoPendiente` (`:7561-7564`).
   - ESLABÓN QUE FALTA (medido con traza de estados): la
     secuencia natural — began directo del pan (captura pone
     `panActivo=true` Y latch `ToquesUIKit=true`,

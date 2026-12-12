@@ -3897,7 +3897,7 @@
       "prioridad": 4,
       "dependencias": ["B128-PULL-TERMINADA-MIXTA-TEST"],
       "criterios_aceptacion": ["test con cola [bypass, legado-ended dy>60] en terminada: tras drenar, el bypass marca exactamente una vez y el legado dispara el pull una vez (o no, si el resultado medido es otro — fijado como hecho, declarado), con el orden temporal y el número de llamadas a AtenderFlujoEventos declarados", "si el fixture no puede montar bypass-delante sin tocar producción, se declara con la evidencia exacta y la siguiente vía, sin afirmar el orden inverso", "tests-only sin producción; sin regresión B1-B128 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "06a7dea",
@@ -3916,6 +3916,19 @@
       "commit_base": "02d091a",
       "evidencia": "A90: exactamente 1 bloque con 13 pasos propios (thumb:0x63EA0 alcance 25/3220061 mul literal completo, patrón {} k=0) dentro del rango [11-100] de A67 (23/818, recomputo externo del crítico en su corrida sana, con la partición [2-10] intacta); los bloques con exactamente 14 pasos nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==14 con grupo literal, alcance-por-cierre y reconciliación con el rango [11-100] de A67"
+    },
+    {
+      "id": "B130-PULL-TERMINADA-UIINACTIVA-TEST",
+      "objetivo": "Test de caracterización del drenado en terminada con UI inactiva: con UIActiva=false (y/o VistaObjeto=0 según tu superficie), fijar por ejecución qué entregan el bloque legado B127 y el bypass B88 en terminada frente al guard del drenado FIFO de Paso",
+      "prioridad": 4,
+      "dependencias": ["B129-PULL-MIXTA-INVERSA-TEST"],
+      "criterios_aceptacion": ["test en terminada con UI inactiva declarada (qué campo la pone inactiva en tu modelo, con líneas): el resultado medido por getter/marcas queda fijado para legado y bypass por separado o en cola mixta, declarado como hecho del modelo", "si el estado UI inactiva no es alcanzable en tu fixture sin falsear estado que producción nunca produce, se declara con la evidencia exacta y la siguiente vía, sin afirmar la entrega con UI inactiva", "tests-only sin producción; sin regresión B1-B129 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "28ba45b",
+      "evidencia": "B129 integrada (orden inverso bypass→legado caracterizado por ejecución con conteo 5 asertado y coords pre-drenado, PASS en destino 14/14 focal); cobertura no ejercitada asentada por críticos B127/B128: el bloque nuevo omite los checks UIActiva/VistaObjeto!=0 de Paso (maquina.go guard del FIFO) igual que el bypass B88, sin escenario observable construido que lo falsifique",
+      "proxima_accion": "Test de drenado en terminada con UI inactiva para legado y bypass"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

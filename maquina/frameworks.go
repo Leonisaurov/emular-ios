@@ -621,6 +621,13 @@ type VistaUI struct {
 	// target/action de valueChanged reutiliza SliderTarget & cía.
 	SegmentoTitulos      []string `json:"segmento_titulos,omitempty"`
 	SegmentoSeleccionado int      `json:"segmento_seleccionado"`
+	// Enabled de UISegmentedControl (B99, solo-segmentado
+	// declarado): invertido por dentro —cero (defecto) =
+	// habilitado en todo sitio de creación; la vista del
+	// segmentado NO nace en alloc (perezosa vía obtenerVista
+	// en init/setSegmentTitles:), así que el defecto vale por
+	// valor cero y el getter sin vista devuelve true sin crearla.
+	SegmentoDeshabilitado bool `json:"-"`
 	// UIPageControl mínimo (B66): páginas y actual con clamp
 	// declarado a [0, páginas-1] en setters y al reducir páginas;
 	// gesto por mitades sin envolver. El target/action de

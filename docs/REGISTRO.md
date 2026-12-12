@@ -19776,3 +19776,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A59/B77/V28-integración en curso.
+
+### 2026-12-12 05:35 — V28 integrada (registro de uikit23); gate con click «UIKit 23» en destino
+- Objetivo: integrar V28 (vigesimotercera demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `5b959dd`+`6d0e97b` → `main` (`47bf73a`..`2b524e8`): entrada «UIKit 23» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B75 (título «Actualizando» creado por la demo con stringWithUTF8String: y fijado con setAttributedTitle:, beginRefreshing desde la demo con isRefreshing=true por getter y ciclo end→false/begin→true por dispatch con el título invariante) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 43, grid 37 = 33 sin dock + 4 duplicadas del dock, dock 4; el conteo ingenuo de enLauncher da 35 y no es el grid). Gate en destino: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda propia del orquestador con espera al motor listo: click `.app[data-app="UIKit 23"]` → `sel="UIKit 23"`, `bundle=demo.nucleo.uikit23`, `pasos=75`, `pixeles=153600`, eventos reales `setAttributedTitle:`/`beginRefreshing` sobre el refresh control.
+- Comando: `git cherry-pick 5b959dd 6d0e97b`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit23-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 75 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A59/B77 en curso; el frente V queda libre tras V28 (las veintitrés demos B34–B75 están registradas y verificadas en destino).

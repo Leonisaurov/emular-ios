@@ -2519,7 +2519,7 @@
       "prioridad": 4,
       "dependencias": ["B75-DEMO-REFRESH", "V27-REGISTRO-UIKIT22"],
       "criterios_aceptacion": ["entrada uikit23 («UIKit 23») con estado verificada solo a la evidencia Go (título «Actualizando» creado por la demo con stringWithUTF8String: y fijado con setAttributedTitle:, beginRefreshing desde la demo con isRefreshing=true por getter y ciclo end/begin por dispatch de TestDemoUIKit23B75) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V27 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "9f73fa2",

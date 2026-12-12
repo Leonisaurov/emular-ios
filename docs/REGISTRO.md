@@ -19863,3 +19863,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A63/B82/V30-integración en curso.
+
+### 2026-12-12 06:08 — V30 integrada (registro de uikit25); gate con click «UIKit 25» en destino
+- Objetivo: integrar V30 (vigesimoquinta demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `9b354e4`+`7524e9f` → `main` (`5352015`..`289e906`): entrada «UIKit 25» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B80 (pan con setCancelsTouchesInView:0 desde la demo despacha began/changed/ended y la vista propia recibe moved/ended tras el IMP en secuencia asertada, con el control true sin entregas; verde también en IOS_EVENT_SCOPES=1) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 45, grid 39 = 35 sin dock + 4 duplicadas del dock, dock 4; el conteo ingenuo de enLauncher da 37 y no es el grid). Nota menor asentada: la narrativa de alineación de la rama quedó desactualizada al avanzar main con el asiento A62 (solo BACKLOG/REGISTRO, disjunto de web/V.md; fusión limpia, sin efecto en el diff). Gate en destino ejecutado por el orquestador: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda propia con espera al motor listo: click `.app[data-app="UIKit 25"]` → `sel="UIKit 25"`, `bundle=demo.nucleo.uikit25`, `pasos=82`, `pixeles=153600`, eventos reales `VistaDemo addGestureRecognizer:`/`setCancelsTouchesInView:`.
+- Comando: `git cherry-pick 9b354e4 7524e9f`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit25-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 82 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A63-crítica/B82 en curso; el frente V queda libre tras V30 (las veinticinco demos B34–B80 están registradas y verificadas en destino).

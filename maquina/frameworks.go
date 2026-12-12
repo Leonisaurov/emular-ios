@@ -672,6 +672,18 @@ type VistaUI struct {
 	TituloAtrPtr uint32 `json:"-"`
 	TituloAtr    string `json:"titulo_atr,omitempty"`
 	Refrescando  bool   `json:"refrescando,omitempty"`
+	// Enabled de UIRefreshControl (B113, solo-refresh
+	// declarado): invertido por dentro —cero (defecto) =
+	// habilitado en todo sitio de creación; la vista NO nace
+	// en alloc (ese caso solo crea estado para
+	// recognizers/botón/stepper) y obtenerVista no le fija
+	// defectos propios al crearla (Refrescando false por valor
+	// cero), así que el defecto TRUE vale por valor cero y el
+	// getter sin vista devuelve true sin crearla. Deshabilitado:
+	// beginRefreshing no inicia (único inicio modelado; sin
+	// gesto de scroll, declarado B74); endRefreshing y el
+	// título programático siguen (declarado B113).
+	RefrescoDeshabilitado bool `json:"-"`
 	// UIDatePicker mínimo modo cuenta atrás (B76): modo y duración
 	// (segundos) enteros por objeto, patrón B30/B33/B66. Defectos
 	// implementados tras alloc/init: modo 0 (Date), duración 0.

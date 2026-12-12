@@ -2428,6 +2428,17 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = receptor
 				break
 			}
+			if clase == "UIRefreshControl" {
+				// B113: solo UIRefreshControl en esta tarea
+				// (fuera el resto de UIControl, declarado).
+				// Invertido por dentro (cero=habilitado);
+				// vista perezosa vía obtenerVista (alloc no
+				// la crea; sin defectos propios al crearla).
+				vista := m.HLE.obtenerVista(receptor, clase)
+				vista.RefrescoDeshabilitado = m.Registros.R[2] == 0
+				m.Registros.R[0] = receptor
+				break
+			}
 			recog := m.panRecogDe(receptor)
 			recog.Habilitado = m.Registros.R[2] != 0
 			if !recog.Habilitado && m.panRecogActivo && m.panRecogObj == receptor {
@@ -2568,6 +2579,17 @@ func (m *Maquina) Llamar(simbolo string) error {
 				}
 				break
 			}
+			if clase == "UIRefreshControl" {
+				// B113: getter del refresh
+				// (cero=habilitado; sin vista también true,
+				// sin crear la vista).
+				if vista, ok := m.HLE.Vistas[receptor]; ok && vista.RefrescoDeshabilitado {
+					m.Registros.R[0] = 0
+				} else {
+					m.Registros.R[0] = 1
+				}
+				break
+			}
 			if m.panRecogDe(receptor).Habilitado {
 				m.Registros.R[0] = 1
 			} else {
@@ -2615,8 +2637,16 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = 0
 			}
 		case "beginRefreshing":
+			// B113: deshabilitado no inicia el refresco (único
+			// inicio modelado; el gesto de scroll no existe
+			// aquí, declarado B74). endRefreshing no se guarda:
+			// parar siempre funciona (declarado y fijado).
 			vista := m.HLE.obtenerVista(receptor, clase)
-			vista.Refrescando = true
+			if vista.RefrescoDeshabilitado {
+				m.Diag.Evento("hle", fmt.Sprintf("UIRefreshControl 0x%X beginRefreshing ignorado (deshabilitado)", receptor))
+			} else {
+				vista.Refrescando = true
+			}
 			m.Registros.R[0] = receptor
 		case "endRefreshing":
 			vista := m.HLE.obtenerVista(receptor, clase)

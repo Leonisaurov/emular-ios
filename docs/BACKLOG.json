@@ -3000,7 +3000,7 @@
       "prioridad": 4,
       "dependencias": ["B92-DEMO-BUTTON-ENABLED", "V35-REGISTRO-UIKIT30"],
       "criterios_aceptacion": ["entrada uikit31 («UIKit 31») con estado verificada solo a la evidencia Go (primer botón deshabilitado por la demo con setEnabled:0 sin marca; habilitado «DOS» exactamente una vez con delta asertado y title «Dos» dentro del IMP, de TestDemoUIKit31B92) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V35 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "9f73fa2",

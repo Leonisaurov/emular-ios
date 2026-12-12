@@ -20075,3 +20075,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A71-crítica/B94/V36-crítica en curso.
+
+### 2026-12-12 07:14 — V36 integrada (registro de uikit31); gate con click «UIKit 31» en destino
+- Objetivo: integrar V36 (trigésima primera demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `bf6050e`+`17775f5` → `main` (`ab85700`..`6a18011`): entrada «UIKit 31» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B92 con la corrección honesta del builder (el detalle afirma solo el delta de EventosBucle asertado (1) y sin captura ni marca del deshabilitado, NO un title leído dentro del IMP —eso era B90—; sustancia verificada contra B.md de main por el crítico) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 51, grid 45 = 41 sin dock + 4 duplicadas del dock, dock 4; el conteo ingenuo de enLauncher da 43 y no es el grid). El crítico no re-sondó CDP en esta ronda (presupuesto; la captura la leyó él mismo con los dos botones visibles), así que el gate conjunto en destino lo cierra el orquestador aquí con números propios: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda con espera al motor listo: click `.app[data-app="UIKit 31"]` → `sel="UIKit 31"`, `bundle=demo.nucleo.uikit31`, `pasos=115`, `pixeles=153600`, eventos reales `addTarget:action:forControlEvents:`/`setEnabled:`.
+- Comando: `git cherry-pick bf6050e 17775f5`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit31-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 115 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A71-crítica/B94 en curso; el frente V queda libre tras V36 (las treinta y una demos B34–B92 están registradas y verificadas en destino).

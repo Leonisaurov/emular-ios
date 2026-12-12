@@ -1651,3 +1651,28 @@ A63, el modo A64, la partición A65, la lista A66, los rangos A67, la matriz
 A68, el fan-in A69 y el histograma A70 idénticos en ambas corridas sanas),
 los snapshots de A26/A27 y el predicado quedan intactos en la misma corrida
 sana.
+
+**Agregado por grupo de los fan-ins cero (A72, solo instrumento):** sobre los
+mismos fan-ins de A69 computados en esta pasada (sin pegar totales de
+pasadas), por grupo —bloques cero / con fanIn=0 / suma de fan-ins / suma de
+pasosFanIn—: desplazamiento **5 / 4 / 53 / 332462**; extender **4 / 2 / 86 /
+333947**; blx-reg **21 / 3 / 514 / 37526**; tabla(43) 0/0/0/0; mla 0/0/0/0;
+mul **1 / 0 / 33 / 1485**; registro **3 / 0 / 30 / 394**; tabla(42) 0/0/0/0.
+Sumas sobre grupos: **34** bloques cero, **716** fan-ins y **705814**
+pasosFanIn —idénticas a las de A69/A71 presentes en la misma salida—, con
+doble conteo declarado (un contaminado que alcanza dos ceros —también del
+mismo grupo— cuenta dos veces en la suma del grupo: las sumas por grupo no
+son contaminados ni pasos disjuntos, no son 775 ni 6414123). Los 9 ceros con
+fanIn=0 caen en desplazamiento (4), extender (2) y blx-reg (3), sin aportar a
+las sumas. Cita acotada como en A59–A71: lo fuerte es la agregación sobre las
+líneas/cierres emitidos de esta corrida; los flags internos no son guardas
+independientes. Lectura acotada a esta traza/modelo: agregado de medición,
+sin afirmar por qué tienen 0 los bloques cero ni viabilidad al «arreglar»
+familia alguna (decisión D5 fuera de alcance). La equivalencia de A36, los
+conteos de
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67/A68/A69/A70/A71
+(las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
+A63, el modo A64, la partición A65, la lista A66, los rangos A67, la matriz
+A68, el fan-in A69, el histograma A70 y la curva A71 idénticos en ambas
+corridas sanas), los snapshots de A26/A27 y el predicado quedan intactos en
+la misma corrida sana.

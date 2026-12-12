@@ -5,8 +5,8 @@ import (
 )
 
 // gestoEndedEnColaTerminadaB126 reproduce la secuencia natural
-// hacia el bloque idle de despacharToquesUIKit y devuelve la
-// máquina con el ended encolado y el flujo en `terminada`:
+// hacia la rama terminada y devuelve la máquina con el ended
+// encolado y el flujo en `terminada`:
 //
 //  1. began+direto del pan sobre el scroll (captura panActivo y
 //     pone el latch ToquesUIKit, dyld.go:5364-5369 — el propio
@@ -19,18 +19,13 @@ import (
 //  3. Al cerrar el ocupado (EventoFin), FinalizarEvento deja
 //     la máquina en terminada=true (marco sin preservar).
 //
-// Hecho medido (traza de exploración B126): en ese estado el
-// bloque idle de despacharToquesUIKit NO consume el ended — su
-// guard inicial exige !ToquesUIKit y el latch sigue a true
-// desde la captura del pan (nadie lo libera en terminada: el
-// único reset es el drenado FIFO de Paso, maquina.go:1114, y
-// Paso no corre en terminada, maquina.go:954) — y el drenado
-// FIFO tampoco entrega el ítem legado en terminada (solo
-// bypass, maquina.go:1191+). El ended queda encolado sin
-// consumir y el pan sin cerrar: rama inalcanzable sin falsear
-// estado (limpiar el latch a mano) o sin arreglo de producción
-// (tarea posterior, ver B.md B126). Este test fija ese hecho
-// medido tal cual, sin afirmar disparo por esa rama.
+// B127: en terminada, AtenderFlujoEventos drena también la cola
+// LEGADA (espejo del bypass B88): el ended se entrega por
+// enviarToqueSelector (intercept del pan ended -> aplicarPan),
+// donde el hook pull de B115 vive. El bloque
+// despacharToquesUIKit sigue sin abrirse (su guard de latch
+// intacto, intención B27 preservada): la vía abierta es el
+// drenado en terminada, declarado.
 func gestoEndedEnColaTerminadaB126(t *testing.T, m *Maquina, dy float32) {
 	t.Helper()
 	enviarPanB27(t, m, "began", 160, 100)
@@ -53,56 +48,85 @@ func gestoEndedEnColaTerminadaB126(t *testing.T, m *Maquina, dy float32) {
 	}
 }
 
-// TestPullIdleTerminadaAlcanzabilidadB126 (bloqueo asentado con
-// evidencia, tests-only): el bloque idle de despacharToquesUIKit
-// (ended por tocoPendiente consumido en idle) NO es alcanzable
-// por la secuencia natural: tras el drenado/consumo idle
-// (Ejecutar + DespacharEventoUI directos) el ended sigue
-// encolado, el pan sigue activo y NADA dispara — ni dy>60
-// habilitado, ni dy<=60, ni el subcaso deshabilitado (los tres
-// comparten el mismo guard de latch: la rama nunca se abre).
-// Se fija el hecho medido; el arreglo (liberar el latch al
-// terminar un evento o entregar la cola legada en terminada)
-// sería tarea posterior con su evidencia, sin tocar producción
-// aquí por precaución.
-func TestPullIdleTerminadaAlcanzabilidadB126(t *testing.T) {
-	subcasos := []struct {
-		nombre string
-		dy     float32
-		deshab bool
-	}{
-		{"dy100 habilitado", 100, false},
-		{"dy60 exacto habilitado", 60, false},
-		{"dy40 habilitado", 40, false},
-		{"dy100 deshabilitado", 100, true},
+// drenarTerminadaB127 conduce la máquina en terminada hasta
+// vaciar la cola: Ejecutar en terminada pasa por
+// AtenderFlujoEventos, que drena un ítem legado por llamada
+// (B127) y despierta la máquina para la entrega.
+func drenarTerminadaB127(t *testing.T, m *Maquina) {
+	t.Helper()
+	for i := 0; i < 600 && len(m.colaToques) > 0; i++ {
+		_ = m.Ejecutar(1)
 	}
-	for _, sc := range subcasos {
+	if len(m.colaToques) != 0 {
+		t.Fatalf("la cola legada no drenó en terminada: quedan %d ítems", len(m.colaToques))
+	}
+}
+
+// TestPullIdleTerminadaDisparaB127 (inversión de B126 como
+// evidencia del arreglo B127): el mismo gesto que en B126 no
+// disparaba (began directo -> ended encolado con bucle ocupado
+// -> cierre sin preservar ⇒ terminada con panActivo y latch)
+// ahora dispara exactamente una vez si dy>60 (isRefreshing
+// true por getter svc #7 tras drenar en terminada, ended
+// consumido y pan cerrado) y no dispara si dy<=60 (40 y 60
+// exacto). Guarda B113 en esta vía: con el adjunto
+// deshabilitado el mismo gesto no inicia; rehabilitar y
+// repetir dispara una vez. Delta EventosBucle 0 en todos los
+// subcasos (sin dispatch, como en B115-B117).
+func TestPullIdleTerminadaDisparaB127(t *testing.T) {
+	// dy > 60 habilitado: dispara una vez vía drenado en terminada.
+	m1, _, ref1 := crearPullB115(t, true, true, 0)
+	gestoEndedEnColaTerminadaB126(t, m1, 100)
+	eventos1 := m1.HLE.EventosBucle
+	if refrescandoB74(t, m1, ref1) {
+		t.Fatal("precondición: ya refrescaba antes del drenado en terminada")
+	}
+	drenarTerminadaB127(t, m1)
+	if !refrescandoB74(t, m1, ref1) {
+		t.Fatal("terminada dy=100 habilitado no disparó tras drenar, esperado isRefreshing true (arreglo B127)")
+	}
+	if m1.panActivo {
+		t.Fatal("tras drenar el ended en terminada el pan sigue activo, esperado cerrado")
+	}
+	if delta := m1.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("terminada dy=100: delta EventosBucle=%d, esperado 0", delta)
+	}
+
+	// dy <= 60 habilitado: sin inicio tras drenar.
+	for _, dy := range []float32{40, 60} {
 		m, _, ref := crearPullB115(t, true, true, 0)
-		if sc.deshab {
-			enviarMensajeHLE(t, m, ref, "setEnabled:", 0, 0, 0)
-		}
-		gestoEndedEnColaTerminadaB126(t, m, sc.dy)
-		eventos0 := m.HLE.EventosBucle
-		// Intentos de consumo idle: pasos de máquina (rama
-		// terminada de Ejecutar -> AtenderFlujoEventos) y la
-		// llamada idle directa que usan los tests B27.
-		for i := 0; i < 10; i++ {
-			_ = m.Ejecutar(1)
-		}
-		m.DespacharEventoUI()
-		_ = m.Ejecutar(10)
+		gestoEndedEnColaTerminadaB126(t, m, dy)
+		eventosAntes := m.HLE.EventosBucle
+		drenarTerminadaB127(t, m)
 		if refrescandoB74(t, m, ref) {
-			t.Fatalf("%s: disparó por la rama idle en terminada (contra lo medido en exploración)", sc.nombre)
+			t.Fatalf("terminada dy=%v inició, esperado false (umbral estricto >60)", dy)
 		}
-		if !m.panActivo {
-			t.Fatalf("%s: el pan se cerró en idle (esperado sigue activo, ended sin consumir)", sc.nombre)
+		if m.panActivo {
+			t.Fatalf("terminada dy=%v: el pan sigue activo tras drenar el ended, esperado cerrado", dy)
 		}
-		if len(m.colaToques) != 1 {
-			t.Fatalf("%s: cola=%d ítems tras el consumo idle, esperado 1 (ended nunca entregado)", sc.nombre, len(m.colaToques))
-		}
-		if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
-			t.Fatalf("%s: delta EventosBucle=%d, esperado 0 medido", sc.nombre, delta)
+		if delta := m.HLE.EventosBucle - eventosAntes; delta != 0 {
+			t.Fatalf("terminada dy=%v: delta EventosBucle=%d, esperado 0", dy, delta)
 		}
 	}
-	t.Logf("pull-idle-terminada: bloque idle inalcanzable medido (latch true + terminada sin drenado legado) en los 4 subcasos")
+
+	// Guarda B113 en terminada: deshabilitado no inicia;
+	// rehabilitar y repetir el gesto dispara una vez.
+	m2, _, ref2 := crearPullB115(t, true, true, 0)
+	enviarMensajeHLE(t, m2, ref2, "setEnabled:", 0, 0, 0)
+	gestoEndedEnColaTerminadaB126(t, m2, 100)
+	eventos2 := m2.HLE.EventosBucle
+	drenarTerminadaB127(t, m2)
+	if refrescandoB74(t, m2, ref2) {
+		t.Fatal("terminada dy=100 deshabilitado inició, esperado false (guarda B113)")
+	}
+	if delta := m2.HLE.EventosBucle - eventos2; delta != 0 {
+		t.Fatalf("terminada deshabilitado: delta EventosBucle=%d, esperado 0", delta)
+	}
+	enviarMensajeHLE(t, m2, ref2, "setEnabled:", 1, 0, 0)
+	gestoEndedEnColaTerminadaB126(t, m2, 100)
+	drenarTerminadaB127(t, m2)
+	if !refrescandoB74(t, m2, ref2) {
+		t.Fatal("terminada rehabilitado dy=100 no disparó, esperado true una vez")
+	}
+	t.Logf("pull-terminada: dy100 dispara tras drenar legado en terminada, dy<=60 no, guarda B113 en terminada")
 }

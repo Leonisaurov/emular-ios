@@ -1502,3 +1502,31 @@ A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/
 (las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
 A63 y el modo A64 idénticos en ambas corridas sanas), los snapshots de
 A26/A27 y el predicado quedan intactos en la misma corrida sana.
+
+**Lista de claves con cero pasos propios (A66, solo instrumento):** las 34
+claves del predicado `pasosPropios==0`, agrupadas por familia en el orden del
+inventario de A59 (pasos desc; entre ceros Dir ascendente, Thumb false<true),
+idénticas en ambas corridas sanas:
+desplazamiento por registro (5): `0x60AD0, 0x60C06, 0x60CAC, 0x627E8,
+0x62874`; extender (4): `0x604E8, 0x60C9C, 0x6A0B2, 0x6A0BA`; blx-reg (21):
+`0x53246, 0x53D0C, 0x5FAC0, 0x5FDA0, 0x5FDCE, 0x5FE1C, 0x5FE44, 0x6007E,
+0x60500, 0x6065E, 0x6067E, 0x607BA, 0x60ED4, 0x60F28, 0x688CC, 0x688DC,
+0x6896E, 0x68998, 0x689AC, 0x68F14, 0x69EE8`; mul (1): `0x5FA48`; registro
+fuera del banco (3): `0x2BC40, 0x623F8, 0x62702`; tabla(43), tabla(42) y mla:
+ninguna (0). Total **34 distintas** (cada clave, un grupo por construcción del
+inventario), conteos por grupo coincidentes con A65 (21/5/4/3/1/0/0/0 según
+taxonomía); las líneas `A59_BLOQUE` con pasos=0 de esta corrida son exactamente
+estas 34. Cita acotada como en A59–A65: lo fuerte es la agregación sobre las
+líneas emitidas del inventario; los flags internos no son guardas
+independientes. Disco: varios intentos abortaron por ENOSPC literal en
+`…/imagen.bin` (`eqTraspasoWasm=false`, no usados como evidencia); se liberó
+solo con `go clean -cache` y las corridas sanas se ejecutaron con el binario
+ya compilado tras volver a liberar la caché. Lectura acotada a esta
+traza/modelo: lista de bloques alcanzados como no-emisibles pero no ejecutados
+en esta traza; no se afirma por qué tienen 0 pasos ni viabilidad al «arreglar»
+bloque alguno (decisión D5 fuera de alcance). La equivalencia de A36, los
+conteos de
+A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65
+(las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
+A63, el modo A64 y la partición A65 idénticos en ambas corridas sanas), los
+snapshots de A26/A27 y el predicado quedan intactos en la misma corrida sana.

@@ -1267,3 +1267,58 @@ Verificación V21 (literal): `node --check web/demos.js` y
 clave `"UIKit 16": "uikit16"` y de la opción `value="uikit16"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V22 — Registro de la decimoséptima demo UIKit de B63 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B62/B63: screen-edge pan, demo uikit17 y
+tests); nada de V1–V21 se perdió al hacer `git reset --hard main`
+(punta tras la integración B63), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V21 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit17"`, nombre visible
+  «UIKit 17», `bundle "demo.nucleo.uikit17"`, `archivo
+  "demos/uikit17.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de borde sin CSS
+  nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "deslizar desde el
+  borde UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 31`, siguiente al de «UIKit 16»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  `UIScreenEdgePanGestureRecognizer` (edges=Left) adjunto con began
+  dentro de banda y translation (40,20) leída en callback, y began
+  fuera de banda sin captura ni dispatch (`TestDemoUIKit17B63`,
+  `docs/agents/B.md:4578-4584`); ruta HTTP 200 (1521 B);
+  click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 17": "uikit17"` en `DEMOS_POR_APP`, junto a
+  «UIKit 16» (nunca por bundle).
+- `web/index.html`: `<option value="uikit17">UIKit 17 · deslizar desde
+  el borde</option>` en `#demo-select`, tras la de UIKit 16.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V21): antes grid generado 30
+items (26 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 36; después **grid generado 31 items (27 sin dock + 4
+duplicadas) / dock 4 / lista 37**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v22.mjs`): click en
+`.app[data-app="UIKit 17"]` → Ejecutar (un lote; la demo termina en 82
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit17`, eventos
+`UIScreenEdgePanGestureRecognizer alloc` / `initWithTarget:action:` /
+`setEdges:` / `addGestureRecognizer:` reales, `errores=[]`. Captura
+`~/Develop/.tmp/v22-uikit17.png`: la vista objetivo pegada al borde
+izquierdo visible en el teléfono. El gate conjunto en destino (8766,
+`cdp-check` + click «UIKit 17») lo ejecuta el orquestador al integrar.
+
+Verificación V22 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit17.json` → `200 1521`;
+`curl …/demos.js` → `200 40271` (8772 de este worktree); grep de la
+clave `"UIKit 17": "uikit17"` y de la opción `value="uikit17"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

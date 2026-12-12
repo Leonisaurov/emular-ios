@@ -9414,16 +9414,28 @@
     temporizador de `Paso` `maquina.go:962` y
     `dyld.go:3353`; grep en código no-test: ninguna asignación
     a false) y `VistaObjeto=0` es solo su valor inicial
-    (ninguna asignación a 0 en producción). Es decir: el
-    estado UI-inactiva-con-cola-en-terminada NO es alcanzable
-    por camino real en este modelo — solo es falseable a mano
-    en el fixture tras el montaje real (manipulación declarada
-    en el test: `UIActiva=false`, `VistaObjeto=0` directos
-    sobre los campos, patrón de los fixtures del paquete)—,
-    y el resultado medido abajo es un hecho del modelo ante
-    esa manipulación declarada, no una afirmación de
-    comportamiento de producción para un estado que
-    producción nunca produce.
+    (ninguna asignación a 0 en producción). CORRECCIÓN
+    B130-condición (la afirmación previa de inalcanzabilidad
+    era falsa, verificada por grep): el estado SÍ es
+    alcanzable por camino real — `Reiniciar()`/
+    `reiniciarEstado` (`maquina.go:890`/`:582`) pone el HLE a
+    cero (`m.HLE=nuevoEstadoHLE()` en `:614` ⇒
+    `UIActiva=false`, `VistaObjeto=0`) y `terminada=false`
+    (`:660`) SIN tocar `colaToques` (ningún `=nil` en
+    código no-test, grep vacío), de modo que una cola viva
+    sobrevive al reinicio; combinada con `_exit`
+    (`dyld.go:3346`, `terminada=true` sin activar UI; el
+    timer de `Paso` que activa UI exige `Metodos>2` cada 100
+    pasos, `maquina.go:960-962`), ese estado se alcanza en
+    el host real (`cmd/ipaejecutar/main.go:888` usa
+    `Reiniciar`). Este escenario sigue siendo manipulación
+    de fixture declarada que reproduce ese estado tras el
+    montaje real (`UIActiva=false`, `VistaObjeto=0` directos
+    sobre los campos, patrón de los fixtures del paquete) y
+    los resultados medidos por ítem no cambian. NO se limpia
+    `colaToques` en `reiniciarEstado` en esta tarea (sería
+    producción fuera del alcance tests-only de B130): queda
+    asentado como siguiente vía posible, sin abrirla.
   - RESULTADO MEDIDO por ítem (pre-drenado asertado en ambos:
     cola con el ítem, `UIActiva=false`, `VistaObjeto=0`, sin
     inicio ni marcas; drenado por producción

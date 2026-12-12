@@ -7,14 +7,23 @@ import (
 // desactivarUIB130 declara la manipulación de fixture de esta
 // tarea: pone la UI inactiva DIRECTAMENTE sobre los campos
 // (UIActiva=false, VistaObjeto=0) tras montar el escenario por
-// la vía real. Producción nunca asigna UIActiva=false (grep en
-// código no-test: solo `= true` en IniciarUIKit
-// frameworks.go:1232, promoción V5 dyld.go:4718, temporizador
-// maquina.go:962 y dyld.go:3353) y VistaObjeto=0 solo es su
-// valor inicial: este estado NO es alcanzable por camino real
-// con la cola ya montada, así que el resultado medido aquí es
-// un hecho del modelo ante manipulación de fixture declarada,
-// no una afirmación de comportamiento de producción.
+// la vía real. CORRECCIÓN B130-condición (la afirmación previa
+// de inalcanzabilidad era falsa): el estado SÍ es alcanzable
+// por camino real — Reiniciar()/reiniciarEstado
+// (maquina.go:890/:582) pone el HLE a cero
+// (m.HLE=nuevoEstadoHLE() en :614 ⇒ UIActiva=false,
+// VistaObjeto=0) y terminada=false (:660) SIN tocar
+// colaToques (ningún `=nil` en producción, grep), de modo que
+// una cola viva sobrevive al reinicio; combinada con _exit
+// (dyld.go:3346, terminada=true sin activar UI; el timer que
+// activa UI exige Metodos>2 cada 100 pasos, maquina.go:960)
+// ese estado se alcanza en el host real
+// (cmd/ipaejecutar/main.go:888 usa Reiniciar). Este escenario
+// reproduce ese estado falseando los campos tras el montaje
+// real —manipulación de fixture declarada— y los resultados
+// medidos no cambian (B130 confirmado por el crítico); no se
+// limpia colaToques en reiniciarEstado en esta tarea
+// (siguiente vía posible, sin abrirla).
 func desactivarUIB130(t *testing.T, m *Maquina) {
 	t.Helper()
 	m.HLE.UIActiva = false
@@ -112,6 +121,9 @@ func TestPullTerminadaUIInactivaB130(t *testing.T) {
 	}
 	if !m2.HLE.UIActiva {
 		t.Fatal("bypass sin UI: UIActiva sigue false tras la entrega (esperado promocionada V5)")
+	}
+	if m2.HLE.VistaObjeto != m2.HLE.Ventana {
+		t.Fatalf("bypass sin UI: VistaObjeto=0x%X tras promoción, esperado la ventana 0x%X (espejo del legado)", m2.HLE.VistaObjeto, m2.HLE.Ventana)
 	}
 	if delta := m2.HLE.EventosBucle - eventos2; delta != 0 {
 		t.Fatalf("bypass sin UI: delta EventosBucle=%d, esperado 0 medido", delta)

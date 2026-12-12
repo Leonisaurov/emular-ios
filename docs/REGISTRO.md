@@ -20001,3 +20001,11 @@
 - Comando: `git cherry-pick 528a16a 94771ae`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit29-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 82 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A68-condiciones/B89-condiciones en curso; el frente V queda libre tras V34 (las veintinueve demos B34–B88 están registradas y verificadas en destino).
+
+### 2026-12-12 06:53 — B89 integrada (enabled de UIBarButtonItem); B90 asignada
+- Objetivo: integrar B89 (`enabled` de UIBarButtonItem) cumpliendo sus condiciones de tests.
+- Hecho: cherry-pick `0a6d66b`..`3257e56` → `main` (`3dbd2e8`..`1ccb21e` en la línea integrada): `setEnabled:`/`isEnabled` para UIBarButtonItem distinguidos por clase del receptor en el caso existente (la vía B70 de recognizers intacta, suite en verde), bool r2 con basura ≠0 habilitando y defecto true observable —con la mecánica exacta corregida en B.md: el ItemBarra nace perezoso en el primer acceso vía itemBarraDeReceptor, no en alloc—. Semántica fijada en ambas superficies que despachan items: deshabilitado no captura began de su segmento/zona ni despacha (toolbar: el tap sigue a la vista genérica 0x7100 observable; nav: sin captura en su zona), el vecino habilitado despacha igual, rehabilitar restaura captura+dispatch, y guardas también en los aplicar de ended —todo ello cerrado por tests ejecutados en re-crítica, incluidos los pins de la ronda 1: nav derecha deshabilitada con centro intacto y disable a mitad de gesto en ambas superficies (captura intermedia asertada antes del disable, ended sin dispatch, tracking limpio y rehabilitación al IMP exacto)—. Sin distinción visual por enabled (declarado, sin gris inventado). Gate `./maquina ./loader` verde en destino y WASM reconstruido. Creada B90 (escena demo con item deshabilitado) asignada a B.
+- Comando: `git cherry-pick 0a6d66b b323c49 9d23164 31b447c 3257e56`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A68-condiciones/B90 en curso; el frente V queda libre tras V34.

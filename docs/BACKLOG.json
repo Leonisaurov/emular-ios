@@ -2883,7 +2883,7 @@
       "prioridad": 4,
       "dependencias": ["B88-DEMO-TAP-CANCELS"],
       "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos objetos (defecto true; basura ≠0 habilita como en B70 si aplica)", "con el item deshabilitado, el tap en su segmento/zona no despacha su acción en toolbar ni en nav bar (fijado en ambas), y rehabilitar restaura el dispatch", "sin regresión B1-B88 (suite completa en verde, incl. B68/B83 con items habilitados)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "7866eb0",
@@ -2902,6 +2902,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B88 integrada en main (demo uikit29 verificada por loader+Ejecutar, sha 2c9cbfb6…d58b76 reverificado en destino con regeneración limpia, ruta 200 1695 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V33 probado veintiocho veces",
       "proxima_accion": "Entrada UIKit 29 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "B90-DEMO-BARITEM-ENABLED",
+      "objetivo": "Escena web ejecutable con item deshabilitado (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): la demo crea una toolbar (o nav bar) con dos items y deshabilita uno desde la propia demo con setEnabled:0; el test por la vía real asevera que el deshabilitado no despacha en su zona y el habilitado sí",
+      "prioridad": 4,
+      "dependencias": ["B89-BARITEM-ENABLED"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-dispatch del deshabilitado (isEnabled=false por getter) y dispatch del habilitado, con volcados literales", "generador determinista sin regresión en escenas 1-29 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B89 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "1ccb21e",
+      "evidencia": "B89 integrada (enabled de UIBarButtonItem en toolbar y nav bar, con pins de derecha/centro/disable-a-mitad verificados en destino); el enabled de bar items no tiene escena web todavía",
+      "proxima_accion": "Generar escena con un item deshabilitado desde la demo y test de taps por zona por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -2389,7 +2389,7 @@
       "prioridad": 4,
       "dependencias": ["B71-DEMO-ENABLED"],
       "criterios_aceptacion": ["view devuelve 0 antes de adjuntar y la identidad exacta de la vista adjunta tras addGestureRecognizer:, round-trip discriminante por _objc_msgSend en al menos pan y tap", "view no cambia tras setEnabled: ni durante un gesto capturado (began/moved/ended), fijado por test", "sin regresión B1–B71 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "abcb1eb",
@@ -2421,6 +2421,19 @@
       "commit_base": "897b754",
       "evidencia": "A55: la cola tras los 81 (218 bloques, 3516 pasos) solo tiene tres familias residuales —extender 126/2918, mul 99/1869, registro 28/226— con el binomio extender+mul dominando el top-10 (6 de 10); su sensibilidad no está medida",
       "proxima_accion": "Recalcular liberados excluyendo además las familias extender y mul residuales sobre los 218 restantes"
+    },
+    {
+      "id": "B73-DEMO-RECOGNIZER-VIEW",
+      "objetivo": "Escena web ejecutable que lee el getter `view` de un recognizer desde el código demo (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): la demo crea una vista y un recognizer adjunto, y su IMP de acción lee [recognizer view] vía svc #7 durante el callback aseverando por el test que devuelve la identidad de la vista creada por la demo, más el control negativo de un recognizer sin adjuntar devolviendo 0",
+      "prioridad": 4,
+      "dependencias": ["B72-RECOGNIZER-VIEW"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera view==vista de la demo leído dentro del IMP y view==0 sin adjuntar, con volcados literales", "generador determinista sin regresión en escenas 1-21 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B72 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "bf920ce",
+      "evidencia": "B72 integrada (getter view común verificado en destino con identidad exacta y estabilidad); el getter view no tiene escena web todavía",
+      "proxima_accion": "Generar escena que lee [recognizer view] dentro del IMP y test por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

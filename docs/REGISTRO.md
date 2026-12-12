@@ -19696,3 +19696,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A56/B72-crítica/V26 en curso.
+
+### 2026-12-12 05:05 — B72 integrada (getter view de recognizers); B73 asignada
+- Objetivo: integrar B72 (getter común `view`) tras crítica APROBAR.
+- Hecho: cherry-pick `e9454e4`..`75743f2` → `main` (`1a48190`..`bf920ce` en la línea integrada): un solo `case "view"` sobre el registro compartido `panRecogDe` (sin ramas por tipo; la superficie de clase común lo despacha a todo recognizer, y un IMP propio de la app sombrea el getter con semántica ObjC correcta) devolviendo 0 sin adjuntar y la identidad exacta de la vista adjunta tras `addGestureRecognizer:` (round-trip contra el objeto real en pan y tap), con la segunda adjunción ignorada (slot B42), estabilidad durante el gesto, tras `setEnabled:` en ambos sentidos y vuelta a possible, y sin contagio entre recognizers de distintas vistas. Notas menores del crítico asentadas como deuda de cobertura no bloqueante (el getter sin guarda crea entrada en el registro para cualquier receptor —patrón preexistente de `state`/`isEnabled`— y la vuelta a possible se asevera tras `ended` sin selector `state` explícito). Gate `./maquina ./loader` verde en destino y WASM reconstruido. Creada B73 (escena demo que lee `[recognizer view]` en su IMP) asignada a B.
+- Comando: `git cherry-pick e9454e4 2ba233f 75743f2`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A56/B73/V26-crítica en curso.

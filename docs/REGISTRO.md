@@ -19888,3 +19888,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 2071`.
 - Estado: HECHO. Siguiente vía: A64/B83/V31 en curso.
+
+### 2026-12-12 06:17 — V31 integrada (registro de uikit26); gate con click «UIKit 26» en destino
+- Objetivo: integrar V31 (vigesimosexta demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `518914f`+`a52fff9` → `main` (`be71df8`..`c647c06`): entrada «UIKit 26» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B82 (stack fijado por la demo a eje 0/spacing 10 con tres arranged subviews en orden y frames exactos por getter —(20,20,300,100)/(20,130,300,100)/(20,240,300,100)— y la cuarta vista no-anadida con su frame intacto (10,420,100,40)) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 46, grid 40 = 36 sin dock + 4 duplicadas del dock, dock 4; el conteo ingenuo de enLauncher no es el grid). El crítico dejó píxeles/eventos de la sonda como `incierto` (no re-ejecutó CDP por presupuesto), así que el gate conjunto en destino lo cierra el orquestador aquí con números propios: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda con espera al motor listo: click `.app[data-app="UIKit 26"]` → `sel="UIKit 26"`, `bundle=demo.nucleo.uikit26`, `pasos=182`, `pixeles=153600`, eventos reales del stack y la vista control.
+- Comando: `git cherry-pick 518914f a52fff9`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit26-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 182 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A64/B83 en curso; el frente V queda libre tras V31 (las veintiséis demos B34–B82 están registradas y verificadas en destino).

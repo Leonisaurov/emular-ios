@@ -2727,7 +2727,7 @@
       "prioridad": 4,
       "dependencias": ["B82-DEMO-STACKVIEW", "V30-REGISTRO-UIKIT25"],
       "criterios_aceptacion": ["entrada uikit26 («UIKit 26») con estado verificada solo a la evidencia Go (stack fijado por la demo a eje 0/spacing 10 con tres arranged subviews en orden y frames exactos por getter, y la cuarta vista no-anadida con su frame intacto, de TestDemoUIKit26B82) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V30 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "9f73fa2",

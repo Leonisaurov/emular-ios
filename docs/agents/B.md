@@ -7169,6 +7169,62 @@
     ok  \tnucleo/maquina\t0.007s
     ```
 
+- Entrega B98 (2026-12-11, misma rama, sin push; commits `db282d8`
+  escena 34 generador+JSON, `0aa13e4` test —este handoff va en el
+  siguiente). Trigésima cuarta escena web ejecutable con stepper
+  deshabilitado `web/demos/uikit34.json` (bundle
+  `demo.nucleo.uikit34`, NO registrada en `web/demos.js`: eso lo
+  hará V con esta evidencia; ruta `demos/uikit34.json`, 1820 B,
+  sha256 nuevo `d9d5e5b2…217c1186bff7c`), generada por
+  `cmd/genbin/uikit34.go` reutilizando el mini-ensamblador y los
+  campos `clases`/`metodos`, patrón de las escenas habilitado/
+  deshabilitado previas (escenas 1–33 y demás fixtures de genbin
+  byte a byte intactos: mismos sha256 tras regenerar — en la
+  misma corrida, `git status` limpio tras regenerar dos veces).
+  Mapa: el ARM de la demo crea por `_objc_msgSend` (svc #7) la
+  ventana clave visible y DOS `UIStepper` disjuntos
+  (20,20,140,44) y (180,20,140,44), cada uno con
+  `setValue:50` inicial, `addTarget:action:forControlEvents:`
+  (valueChanged = 4096 según la superficie B32/B97) apuntando a
+  la ventana con IMPs ARM reales en `metodos` bajo `UIWindow`
+  que marcan «UNO»/«DOS» vía `_NSLog`; DESHABILITA el primero con
+  `setEnabled:0` desde la propia demo — semántica exacta de B97
+  (solo-UIStepper; el otro queda en su defecto true por valor
+  cero). Mitades: borde exacto x=rectX+70 a la derecha (B32):
+  stepper 1 izq x∈[20,90), der x∈[90,160]; stepper 2 izq
+  x∈[180,250), der x∈[250,320]. Test por la vía real
+  (`TestDemoUIKit34B98`: loader JSON → `Ejecutar`, sin montar
+  HLE a mano ni fijar `UIActiva` — promoción V5 en el primer
+  toque): `isEnabled`/`value` por getters svc #7 de ambos
+  objetos reales = false/50 y true/50; (a) taps completos en
+  AMBAS mitades del deshabilitado (der centro 125,42 e izq
+  centro 55,42) ⇒ sin cambio de valor (getter inalterado), sin
+  captura ni marca, con la cadena normal observable
+  (`ToquesEntregados` crece, delta `EventosBucle` 0); (b) tap
+  en la mitad + del habilitado (285,42) ⇒ valor 51 por getter
+  y su marca «DOS» exactamente una vez (delta total del tap
+  == 1 asertado). Determinismo: dos regeneraciones seguidas
+  dejan el árbol limpio y el mismo sha256. Servida en el 8773
+  (sigue vivo): `curl …/demos/uikit34.json` → `200 1820`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit34B98 -v ./maquina/
+    === RUN   TestDemoUIKit34B98
+        uikit34_demo_b98_test.go:114: uikit34-demo: ventana=0x4000 uno=0x4004@0x8200 off dos=0x4008@0x8210 on ambos=50
+        uikit34_demo_b98_test.go:178: uikit34-taps: deshabilitado sin cambio ni marca en ambas mitades; habilitado 51 con DOS una vez
+    --- PASS: TestDemoUIKit34B98 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\n' http://127.0.0.1:8773/demos/uikit34.json
+    200 1820
+    $ sha256sum web/demos/uikit34.json
+    d9d5e5b2442a32c8bbd752354345e85338c111e95a51de286dd217c1186bff7c  web/demos/uikit34.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.365s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

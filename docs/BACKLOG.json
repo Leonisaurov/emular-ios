@@ -3650,7 +3650,7 @@
       "prioridad": 4,
       "dependencias": ["B117-PULL-IDLE-TEST"],
       "criterios_aceptacion": ["test (a): dos adjuntos con el de mayor ID habilitado ⇒ dispara ese (isRefreshing de ese por getter, el otro intacto); con el de mayor ID deshabilitado y el menor habilitado ⇒ sin inicio en ninguno (fijado por getters)", "test (b): scroll solo-X con refresh adjunto y pan vertical dy>60 desde el tope ⇒ el resultado medido queda fijado por getter, declarado como hecho del modelo (sea disparo o no disparo, sin afirmar semántica UIKit)", "sin cambios de producción; sin regresión B1-B117 (suite completa en verde) y límites restantes declarados sin sobreafirmar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "d71a439",
@@ -3669,6 +3669,19 @@
       "commit_base": "b3343d3",
       "evidencia": "A84: exactamente 3 bloques con 7 pasos propios (thumb:0x6060C alcance 1/6 blx-reg, thumb:0x63ADC alcance 1/4 mul, thumb:0x64172 alcance 2/12 extender, patrón {} k=0) dentro del rango [2-10] 14/95 (recomputo externo del crítico: también 8×1); los bloques con exactamente 8 pasos nunca se han listado individualmente",
       "proxima_accion": "Emitir las claves con pasosPropios==8 con grupo literal, alcance-por-cierre y reconciliación con el rango [2-10] de A67"
+    },
+    {
+      "id": "B119-PROGRESS-ENABLED",
+      "objetivo": "Flag `enabled` de UIProgressView: setEnabled:/isEnabled por despacho (defecto true) sobre la superficie de B51, cerrando la serie de controles con `enabled` modelada; con semántica fijada: deshabilitado no admite el setter programático cubierto hoy (setProgress:animated: sin cambio por getter), rehabilitar restaura exactamente una vez",
+      "prioridad": 4,
+      "dependencias": ["B118-PULL-LIMITES-TEST"],
+      "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos progress views (defecto true; mecánica exacta del defecto declarada con líneas contrastada en esta clase)", "con false setProgress:animated: no muta el progreso (getter inalterado por dispatch real, hecho de este modelo fijado por test como en B111, sin afirmar semántica UIKit general para vistas no interactivas); rehabilitar restaura exactamente una vez", "sin regresión B1-B118 (suite completa en verde, incl. progress habilitados B51); resto fuera de alcance declarado sin afirmar"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "5c79722",
+      "evidencia": "B118 integrada (tests de límites del pull PASS en destino sin producción, 7/7 focal); UIProgressView (B51 setProgress:animated:/progress con clamp [0,1]) es la última subclase UIControl modelada sin `enabled` (serie B91–B113 completa en el resto)",
+      "proxima_accion": "enabled de UIProgressView: defecto true y setter bloqueado cuando está deshabilitado"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

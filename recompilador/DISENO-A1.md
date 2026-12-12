@@ -1720,8 +1720,11 @@ posibles = **561**. Cita acotada como en A59–A73: lo fuerte es la agregación
 sobre las líneas/cierres emitidos de esta corrida; los flags internos no son
 guardas independientes; 718 (pares) y 716 (fan-ins) no se confunden. Lectura
 acotada a esta traza/modelo: casi toda la co-ocurrencia es intra-grupo
-blx-reg (16 de 21 pares, 564 compartidos) frente al único cruce
-desplazamiento+extender de 53 compartidos y 332462 pasos — sin afirmar por
+blx-reg (16 de 21 pares, 564 compartidos); los cruces con ≥1 son 4
+(desplazamiento+extender: 1 par, 53 compartidos, 332462 pasos; extender+
+blx-reg, extender+mul y blx-reg+mul: 1 par y 33 compartidos cada uno) y los
+intra-grupo con ≥1 son 2 (blx-reg+blx-reg: 16 pares, 564 compartidos;
+registro+registro: 1 par, 2 compartidos) — sin afirmar por
 qué tienen 0 los bloques cero ni viabilidad al «arreglar» par o bloque alguno
 (decisión D5 fuera de alcance). La equivalencia de A36, los conteos de
 A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73

@@ -3104,10 +3104,23 @@
     Reconciliación en esta pasada: pares con ≥1 = 21 (= A73 presente e
     idéntica), suma de compartidos = 718 = Σ C(k,2)·n(k) de A70 en la
     misma salida, posibles = 561. Casi toda la co-ocurrencia es
-    intra-grupo blx-reg (16 de 21 pares) frente al único cruce
-    desplazamiento+extender (53 compartidos, 332462 pasos). Nada sobre
+    intra-grupo blx-reg (16 de 21 pares); los cruces con ≥1 son 4
+    (desplazamiento+extender: 1 par, 53 compartidos, 332462 pasos;
+    extender+blx-reg, extender+mul y blx-reg+mul: 1 par y 33 compartidos
+    cada uno) y los intra-grupo con ≥1 son 2 (blx-reg+blx-reg: 16 pares,
+    564 compartidos; registro+registro: 1 par, 2 compartidos). Nada sobre
     por qué tienen 0 los bloques cero ni viabilidad al «arreglar» par o
     bloque alguno (decisión D5, fuera de alcance).
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.876s` / `ok      nucleo/cpu 0.010s`.
+  - Condición documental del crítico A74 (solo redacción en DISENO §8 y
+    este handoff; ningún número de la tabla ni código tocado): la lectura
+    de cruces queda enumerada exacta —cruces con ≥1 = 4
+    (desplazamiento+extender: 1 par, 53 compartidos, 332462 pasos;
+    extender+blx-reg / extender+mul / blx-reg+mul: 1 par y 33 compartidos
+    cada uno) e intra-grupo con ≥1 = 2 (blx-reg+blx-reg: 16 pares, 564
+    compartidos; registro+registro: 1 par, 2 compartidos)—. Gate de la
+    condición:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.929s` / `ok      nucleo/cpu 0.010s`.

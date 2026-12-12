@@ -129,9 +129,13 @@ func TestCancelsTouchesTrueEsLineaBaseB78(t *testing.T) {
 // deshabilita ni altera el tracking; enabled B70 sigue mandando),
 // pero la entrega SIMULTÁNEA de touchesMoved/touchesEnded a la
 // vista adjunta NO está implementada ni se afirma: la maquinaria
-// de eventos admite un solo evento activo sin cola de toques
-// pendientes (dyld.go iniciarEvento4; las fases del recognizer
-// retornan tras despachar al IMP, dyld.go touchesMoved/Ended).
+// de eventos admite un solo evento activo (dyld.go
+// iniciarEvento4; las fases del recognizer retornan tras
+// despachar al IMP, dyld.go touchesMoved/Ended) y la cola de
+// toques existente (colaToques en dyld.go/maquina.go) lleva solo
+// x,y,sel sin vista ni bypass, con panRecogActivo aún true al
+// drenar: inútil para la doble entrega de false (B.md B78,
+// condición editorial: siguiente vía = extender toqueEnCola).
 // Este test fija solo flag+tracking intactos, sin entrega a la
 // vista que falsar porque no se afirma.
 func TestCancelsTouchesFalseBloqueoB78(t *testing.T) {

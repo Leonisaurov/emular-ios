@@ -5587,23 +5587,30 @@
     `possible`; `enabled` B70 sigue mandando aparte), pero la
     vista adjunta **no** recibe touchesMoved/touchesEnded
     simultáneos porque la maquinaria impide una segunda entrega
-    en la misma fase sin una cola nueva: evidencia —
+    en la misma fase: evidencia —
     `maquina/dyld.go:3553` `iniciarEvento4` rechaza un segundo
     evento con uno activo salvo anidamiento por entorno
     (`IOS_TOUCH_NESTED`/`IOS_ACEL_NESTED`, `maquina/maquina.go:98`
     y ss.), y las fases del recognizer retornan tras despachar
     al IMP sin alcanzar la cadena normal de la vista
     (`maquina/dyld.go:4440` moved de pan; bloque ended en
-    `maquina/dyld.go:4444`); no existe cola de toques pendientes
-    en el handler de entrega. Realizar false exigiría esa cola
-    (camino paralelo de entrega), prohibido por el punto 2 del
-    encargo sin acotarla. SIGUIENTE VÍA concreta: cola acotada
-    de UN toque pendiente (vista+selector fase) procesada al
-    terminar el evento del recognizer en
-    `terminarEvento` (`maquina/maquina.go:847` zona), armada solo
-    con flag=false y solo para pan moved/ended, con su propia
-    batería (robo de slot, pinch/dos dedos, scopes) antes de
-    quitar el bloqueo. Fijado contra pan; tap/long-press por
+    `maquina/dyld.go:4444`). Sí existe una cola de toques
+    pendientes (`colaToques` FIFO de 16,
+    `maquina/dyld.go:4052` `encolarToque`, drenada en
+    `maquina/maquina.go:1082`), pero su ítem `toqueEnCola` solo
+    lleva `x,y,sel` (`maquina/maquina.go:243`), sin vista destino
+    ni bypass, y al drenar `panRecogActivo` sigue true, así que
+    re-entraría al bloque del recognizer en vez de entregar a la
+    vista: inútil para la doble entrega de false tal cual está.
+    Realizar false exigiría extender esa cola (camino paralelo
+    improvisado en el handler, prohibido por el punto 2 del
+    encargo sin acotarla). SIGUIENTE VÍA concreta: EXTENDER
+    `toqueEnCola` con destino/bypass acotado (vista destino +
+    entrega directa a sus touches saltando el bloque del
+    recognizer), armada solo con flag=false y solo para pan
+    moved/ended, con su propia batería (robo de slot,
+    pinch/dos dedos, scopes) antes de quitar el bloqueo; no
+    crear una cola paralela nueva. Fijado contra pan; tap/long-press por
     construcción compartida declarada. Exclusión por objeto
     mayor, precedencia tras alerta, robo de slot y rutas de
     uno/dos dedos intactas (suite verde).

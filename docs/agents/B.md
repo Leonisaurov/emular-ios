@@ -8167,6 +8167,67 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B112 (2026-12-11, misma rama, sin push; commits
+  `65e7df5` escena 41 generador+JSON, `a5df3f4` test —este
+  handoff va en el siguiente). Cuadragésima primera escena web
+  ejecutable con date picker deshabilitado
+  `web/demos/uikit41.json` (bundle `demo.nucleo.uikit41`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit41.json`, 1528 B, sha256 nuevo
+  `28d6d7b3…107a920b`), generada por `cmd/genbin/uikit41.go`
+  reutilizando el mini-ensamblador y el campo `clases`, patrón
+  de las escenas habilitado/deshabilitado previas (escenas 1–40
+  y demás fixtures de genbin byte a byte intactos: árbol limpio
+  tras regenerar dos veces). Mapa: el ARM de la demo crea por
+  `_objc_msgSend` (svc #7) la ventana clave visible y DOS
+  `UIDatePicker` disjuntos (20,20,280,120) y (20,170,280,120),
+  cada uno con modo cuenta atrás (3) y duración (3600) fijados
+  desde la demo SOLO con los selectores de la superficie
+  B76/B111 (`setDatePickerMode:`/`setCountDownDuration:`) y
+  DESHABILITA el primero con `setEnabled:0` DESPUÉS de fijar
+  sus valores — orden obligado en este modelo (declarado):
+  deshabilitar antes bloquearía sus propios setters por la
+  guarda B111, así que los valores distinguibles se fijan
+  primero y se leen tras deshabilitar. Semántica exacta de
+  B111 (solo-UIDatePicker; el otro queda en su defecto true
+  por valor cero; sin candidato de gestos ni delegate en esta
+  superficie: la escena no registra `metodos` y prueba los
+  setters por getters). Test por la vía real
+  (`TestDemoUIKit41B112`: loader JSON → `Ejecutar`, sin montar
+  HLE a mano ni fijar `UIActiva` — promoción V5 en el primer
+  toque): `isEnabled`/modo/duración por getters svc #7 de
+  ambos objetos reales = false/3/3600 y true/3/3600; (a) tap
+  (160,80) + setters a modo 1/duración 60 sobre el
+  DESHABILITADO ⇒ sin mutación tras CADA setter (getters
+  inalterados 3/3600), cadena normal observable (delta
+  `EventosBucle` 0; sin candidato el tap es genérico en ambos
+  estados, declarado); (b) tap (160,230) + setters equivalentes
+  sobre el HABILITADO ⇒ modo y duración cambian exactamente
+  a 1 y 60 tras cada setter (efecto exactamente-una-vez por
+  getter, como en B111; delta `EventosBucle` 0 en ambos
+  estados: sin dispatch modelado en esta superficie).
+  Determinismo: dos regeneraciones seguidas dejan el árbol
+  limpio y el mismo sha256. Servida en el 8773 (sigue vivo):
+  `curl …/demos/uikit41.json` → `200 1528`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit41B112 -v ./maquina/
+    === RUN   TestDemoUIKit41B112
+        uikit41_demo_b112_test.go:109: uikit41-demo: ventana=0x4000 uno=0x4004 off dos=0x4008 on ambos=3/3600
+        uikit41_demo_b112_test.go:169: uikit41-taps: deshabilitado sin mutación tras tap/setters; habilitado 1/60 exactos una vez
+    --- PASS: TestDemoUIKit41B112 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\\\n' http://127.0.0.1:8773/demos/uikit41.json
+    200 1528
+    $ sha256sum web/demos/uikit41.json
+    28d6d7b3629537de1cb59ee8357ebffbf3e0b7b4d9ef4fd52351a35b107a920b  web/demos/uikit41.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.300s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

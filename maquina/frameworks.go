@@ -681,6 +681,17 @@ type VistaUI struct {
 	// (date/minimumDate/maximumDate/setDate: no modelados).
 	DatePickerModo     int `json:"date_picker_modo,omitempty"`
 	DatePickerDuracion int `json:"date_picker_duracion,omitempty"`
+	// Enabled de UIDatePicker (B111, solo-datepicker declarado):
+	// invertido por dentro —cero (defecto) = habilitado en todo
+	// sitio de creación; la vista NO nace en alloc (ese caso solo
+	// crea estado para recognizers/botón/stepper) y obtenerVista
+	// no le fija defectos propios al crearla (modo/duración 0 por
+	// valor cero, como los getters sin vista de B76), así que el
+	// defecto TRUE vale por valor cero y el getter sin vista
+	// devuelve true sin crearla. Deshabilitado: los setters de
+	// modo/duración no mutan (único camino de cambio modelado;
+	// sin ruedas ni delegate, declarado B76/B111).
+	FechaDeshabilitado bool `json:"-"`
 	// UIStackView mínimo (B81): eje entero (0 vertical por defecto,
 	// 1 horizontal; se guarda tal cual, layout horizontal solo si
 	// vale 1), spacing entero en puntos (defecto 0; negativa

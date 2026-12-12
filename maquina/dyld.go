@@ -2132,7 +2132,13 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// 0 (Date). Fuera de rango (p. ej. 99) se guarda TAL
 			// CUAL, declarado: sin validación de enums.
 			vista := m.HLE.obtenerVista(receptor, clase)
-			vista.DatePickerModo = int(int32(m.Registros.R[2]))
+			if vista.FechaDeshabilitado {
+				// B111: deshabilitado no muta modo (único camino
+				// de cambio modelado; sin ruedas/gesto aquí).
+				m.Diag.Evento("hle", fmt.Sprintf("UIDatePicker 0x%X setDatePickerMode: ignorado (deshabilitado)", receptor))
+			} else {
+				vista.DatePickerModo = int(int32(m.Registros.R[2]))
+			}
 			m.Registros.R[0] = receptor
 		case "datePickerMode":
 			modo := 0
@@ -2144,11 +2150,17 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// UIDatePicker (B76): segundos en r2. Clamp declarado:
 			// negativa se almacena/leé como 0 (pivote exacto 0 vale 0).
 			vista := m.HLE.obtenerVista(receptor, clase)
-			duracion := int(int32(m.Registros.R[2]))
-			if duracion < 0 {
-				duracion = 0
+			if vista.FechaDeshabilitado {
+				// B111: deshabilitado no muta duración (único
+				// camino de cambio modelado; sin ruedas/gesto).
+				m.Diag.Evento("hle", fmt.Sprintf("UIDatePicker 0x%X setCountDownDuration: ignorado (deshabilitado)", receptor))
+			} else {
+				duracion := int(int32(m.Registros.R[2]))
+				if duracion < 0 {
+					duracion = 0
+				}
+				vista.DatePickerDuracion = duracion
 			}
-			vista.DatePickerDuracion = duracion
 			m.Registros.R[0] = receptor
 		case "countDownDuration":
 			duracion := 0
@@ -2405,6 +2417,17 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = receptor
 				break
 			}
+			if clase == "UIDatePicker" {
+				// B111: solo UIDatePicker en esta tarea (fuera
+				// el resto de UIControl, declarado). Invertido
+				// por dentro (cero=habilitado); vista perezosa
+				// vía obtenerVista (alloc no la crea; sin
+				// defectos propios suyos al crearla).
+				vista := m.HLE.obtenerVista(receptor, clase)
+				vista.FechaDeshabilitado = m.Registros.R[2] == 0
+				m.Registros.R[0] = receptor
+				break
+			}
 			recog := m.panRecogDe(receptor)
 			recog.Habilitado = m.Registros.R[2] != 0
 			if !recog.Habilitado && m.panRecogActivo && m.panRecogObj == receptor {
@@ -2528,6 +2551,17 @@ func (m *Maquina) Llamar(simbolo string) error {
 				// (cero=habilitado; sin vista también true,
 				// sin crear la vista).
 				if vista, ok := m.HLE.Vistas[receptor]; ok && vista.TextoViewDeshabilitado {
+					m.Registros.R[0] = 0
+				} else {
+					m.Registros.R[0] = 1
+				}
+				break
+			}
+			if clase == "UIDatePicker" {
+				// B111: getter del date picker
+				// (cero=habilitado; sin vista también true,
+				// sin crear la vista).
+				if vista, ok := m.HLE.Vistas[receptor]; ok && vista.FechaDeshabilitado {
 					m.Registros.R[0] = 0
 				} else {
 					m.Registros.R[0] = 1

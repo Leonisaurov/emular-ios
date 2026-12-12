@@ -672,6 +672,16 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	// transiciones de la ejecución anterior (B130).
 	m.colaToques = nil
 	m.colaToqueX, m.colaToqueY = 0, 0
+	// B132: el estado del pan de scroll tampoco sobrevive al
+	// reinicio — un panActivo superviviente consumía un ended
+	// residual como fin de arrastre de esta vida (aplicarPan +
+	// pull sin began nuevo, demostrado por test). Reset mínimo
+	// junto a la limpieza de cola de B131.
+	m.panActivo = false
+	m.panScroll = 0
+	m.panX0, m.panY0 = 0, 0
+	m.panOffX0, m.panOffY0 = 0, 0
+	m.panRefrescoHecho = false
 	m.TocX, m.TocY = 340, 100
 	m.CPU = cpu.NuevoInterpretador(m.Registros, m.Memoria, m.Diag)
 	m.CPU.AlSVC = m.atenderSVC

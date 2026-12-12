@@ -2887,3 +2887,45 @@
     Gate de las condiciones:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.986s` / `ok      nucleo/cpu 0.011s`.
+
+- A69-FANIN-CEROS (2026-12-12; commits `647d3ee` perfil,
+  `c0a86f8` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): fan-in de cada bloque
+  con 0 pasos propios (selección por el mismo predicado sobre el
+  inventario de A59, sin hardcodear claves) sobre los 775 contaminados
+  de A40 usando los cierres BFS ya computados (`conjuntosAlcanzados45`).
+  - Tabla literal por bloque (idéntica en las dos corridas sanas salvo
+    TIEMPO; solo pares con `eqTraspasoWasm=true` cuentan, verificado en
+    ambas; diff de las líneas `A69_FANIN` entre corridas vacío;
+    clave: fanIn/pasosFanIn):
+    desplazamiento:
+    `0x60AD0` 0/0, `0x60C06` 0/0, `0x60CAC` 53/332462, `0x627E8` 0/0,
+    `0x62874` 0/0;
+    extender: `0x604E8` 33/1485, `0x60C9C` 53/332462, `0x6A0B2` 0/0,
+    `0x6A0BA` 0/0;
+    blx-reg: `0x53246` 6/3, `0x53D0C` 13/28, `0x5FAC0` 1/4348,
+    `0x5FDA0` 49/5339, `0x5FDCE` 50/5339, `0x5FE1C` 59/5709,
+    `0x5FE44` 60/5709, `0x6007E` 0/0, `0x60500` 33/1485, `0x6065E` 0/0,
+    `0x6067E` 0/0, `0x607BA` 25/67, `0x60ED4` 5/150, `0x60F28` 20/844,
+    `0x688CC` 17/40, `0x688DC` 18/40, `0x6896E` 46/40, `0x68998` 46/40,
+    `0x689AC` 46/40, `0x68F14` 18/8291, `0x69EE8` 2/14;
+    mul: `0x5FA48` 33/1485;
+    registro: `0x2BC40` 14/58, `0x623F8` 2/168, `0x62702` 14/168.
+    `A69_FANIN_RESUMEN ceros=34 sumaFanIns=716 sumaPasosFanIns=705814`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/
+    A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/
+    A63/A64/A65/A66/A67/A68 intactos y snapshots `pasosPuro=1000000` /
+    `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita acotada de A59–A68: lo fuerte es la agregación sobre las líneas
+    emitidas (inventario A59 + cierres de esta corrida); los flags
+    internos no son guardas independientes. Doble conteo declarado (un
+    contaminado que alcanza dos bloques cero cuenta en ambos: las sumas
+    716/705814 no son 775 ni 6414123); 9 bloques cero no los alcanza
+    ningún contaminado (fanIn=0) y el mayor alcance es 60 contaminados.
+    Nada sobre por qué tienen 0 pasos ni viabilidad al «arreglar» bloque
+    alguno (decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.925s` / `ok      nucleo/cpu 0.010s`.

@@ -3728,6 +3728,40 @@ func main() {
 			coincideRangos68 = false
 		}
 	}
+	// Fan-in de bloques cero (A69): para cada bloque con pasosPropios==0 del
+	// inventario de A59 (misma selección que A66, sin hardcodear claves), se
+	// cuenta sobre los 775 contaminados de A40 usando los conjuntos ya
+	// alcanzados por el BFS de A40/A45 (conjuntosAlcanzados45): cuántos
+	// contaminados lo alcanzan y suma de sus pasos propios. Un contaminado
+	// que alcanza dos bloques cero cuenta en ambos fan-ins (doble conteo
+	// declarado: las sumas de fan-ins no son 775 ni 6414123).
+	type fanIn69 struct {
+		n     int
+		pasos int
+	}
+	fanIns69 := map[recompilador.ClaveBloque]*fanIn69{}
+	cerosOrdenados69 := []recompilador.ClaveBloque{}
+	for _, g69 := range grupos60 {
+		for _, clave69 := range lista59 {
+			if grupoPorBloque38[clave69] == g69 && pasosPorBloque40[clave69] == 0 {
+				cerosOrdenados69 = append(cerosOrdenados69, clave69)
+				fanIns69[clave69] = &fanIn69{}
+			}
+		}
+	}
+	for _, clave69 := range contaminadosLista40 {
+		for _, alc69 := range conjuntosAlcanzados45[clave69] {
+			if f69, ok69 := fanIns69[alc69]; ok69 {
+				f69.n++
+				f69.pasos += pasosPorBloque40[clave69]
+			}
+		}
+	}
+	sumaFanIns69, sumaPasosFanIns69 := 0, 0
+	for _, f69 := range fanIns69 {
+		sumaFanIns69 += f69.n
+		sumaPasosFanIns69 += f69.pasos
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -4092,5 +4126,10 @@ func main() {
 		}(), ","), coincideRangos68, coincideGrupos68, bordes68)
 	fmt.Printf("A68_MATRIZ_PASOS filas=[%s] sumaPasos=%d nota=pasosPorCeldaEvidenciaAdicionalSeparadaDelConteo\n",
 		strings.Join(partesPasos68, ";"), sumaPasosMatriz68)
+	for _, clave69 := range cerosOrdenados69 {
+		fmt.Printf("A69_FANIN grupo=%s clave=%s fanIn=%d pasosFanIn=%d\n", grupoPorBloque38[clave69], clave69.String(), fanIns69[clave69].n, fanIns69[clave69].pasos)
+	}
+	fmt.Printf("A69_FANIN_RESUMEN ceros=%d sumaFanIns=%d sumaPasosFanIns=%d nota=unContaminadoQueAlcanzaDosCerosCuentaEnAmbas_sumasNoSon775Ni6414123_ordenGruposA60DentroOrdenA59\n",
+		len(cerosOrdenados69), sumaFanIns69, sumaPasosFanIns69)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

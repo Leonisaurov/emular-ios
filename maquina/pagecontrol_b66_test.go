@@ -263,3 +263,37 @@ func TestPaginaPintadoB66(t *testing.T) {
 	}
 	t.Logf("pagina-pintado: n=5 current=2 centrados (paso 16, diámetro 8); 0 páginas sin puntos")
 }
+
+// TestPaginaEndedFueraRectXB66 (condición bloqueante del crítico):
+// un ended FUERA del rect en X no muta ni despacha (guarda X espejo
+// del segmentado): began dentro y ended en X=10000 (muy a la
+// derecha) o en X=-50 (izquierda del rect) conservan la página y
+// nunca alcanzan el IMP de valueChanged.
+func TestPaginaEndedFueraRectXB66(t *testing.T) {
+	m, obj := crearPaginaB66(t, true)
+	fijarPaginasB66(t, m, obj, 5)
+	fijarActualB66(t, m, obj, 2)
+
+	// Began en mitad izquierda, ended muy fuera a la derecha.
+	enviarPanB27(t, m, "began", 60, 30)
+	enviarPanB27(t, m, "ended", 10000, 30)
+	if m.Registros.R[15] == impValorPaginasB66 {
+		t.Fatal("ended en X=10000 despachó valueChanged (falta la guarda X)")
+	}
+	cerrarEventoPanB27(m)
+	if got := actualB66(t, m, obj); got != 2 {
+		t.Fatalf("ended en X=10000 mutó: currentPage=%v, esperado 2 intacto", got)
+	}
+
+	// Borde simétrico: began en derecha, ended a la izquierda del rect.
+	enviarPanB27(t, m, "began", 180, 30)
+	enviarPanB27(t, m, "ended", -50, 30)
+	if m.Registros.R[15] == impValorPaginasB66 {
+		t.Fatal("ended en X=-50 despachó valueChanged (falta la guarda X)")
+	}
+	cerrarEventoPanB27(m)
+	if got := actualB66(t, m, obj); got != 2 {
+		t.Fatalf("ended en X=-50 mutó: currentPage=%v, esperado 2 intacto", got)
+	}
+	t.Logf("pagina-fuerax: ended en X=10000 y X=-50 no mutan ni despachan")
+}

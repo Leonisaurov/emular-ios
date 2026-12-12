@@ -19568,3 +19568,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A50/B65 en curso; el frente V queda libre tras V22.
+
+### 2026-12-12 04:20 — B65 integrada (escena press); B66 y V23 asignadas
+- Objetivo: integrar B65 (decimoctava escena UIKit con press recognizer) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `2bfc764`..`082fb27` → `main` (`ea0187b` en la línea integrada, sobre el padre real de la rama —nunca merge—): la demo adjunta el press recognizer y su IMP lee el estado dentro del callback (began 1 / changed 2 / ended 3 con marca «PRESS»), con la cancelación por tolerancia (+20) sin ended ni marca nueva como control negativo, todo por la vía real de carga. Condiciones del crítico cumplidas en destino: diff resultante = exactamente los 5 ficheros B65, gate `./maquina ./loader` verde y sha256 `4c356c42…7326b9` reverificado; el 8766 sirve la ruta (`200 1441`), aún sin entrada en el manifiesto. Creadas B66 (UIPageControl mínimo) y V23 (registrar uikit18) asignadas a B y V.
+- Comando: `git cherry-pick 2bfc764 f269fc7 082fb27`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `sha256sum web/demos/uikit18.json`.
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; sha coincidente; `200 1441`.
+- Estado: HECHO. Siguiente vía: A50/B66/V23 en curso.

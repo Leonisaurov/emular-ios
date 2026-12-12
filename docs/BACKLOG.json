@@ -3416,7 +3416,7 @@
       "prioridad": 4,
       "dependencias": ["A79-DOS-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==3 emitidas con grupo (cadena literal completa, como en A78-condición/A79) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el conteo es 0, se declara con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [2-10] de A67 presente e idéntico en la misma salida, y su suma de pasos (3 por bloque) cuadra con el rango; lectura acotada sin viabilidad (D5 fuera de alcance) y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A79 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "fdd6f98",
@@ -3461,6 +3461,19 @@
       "commit_base": "c6bc165",
       "evidencia": "B109 integrada (enabled solo-UITextView con defecto perezoso por valor cero y sin-edición fijado por getter en destino, diff neto de solo sus 4 ficheros, `-run TestTextViewEnabled -v` 3/3 PASS en destino); la vista deshabilitada no tiene escena web todavía",
       "proxima_accion": "Generar escena con una UITextView deshabilitada desde la demo y test de edición por la vía de carga real"
+    },
+    {
+      "id": "A81-CUATRO-PASOS",
+      "objetivo": "Bloques con exactamente 4 pasos propios: lista literal de las claves con pasosPropios==4 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M",
+      "prioridad": 4,
+      "dependencias": ["A80-TRES-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==4 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto difiere del esperado, se emite lo medido", "reconciliado: su conteo sale del interior del rango [2-10] de A67 presente e idéntico en la misma salida (junto a ==1/==2/==3 ya medidos), y su suma de pasos (4 por bloque) cuadra con el rango; lectura acotada sin viabilidad (D5 fuera) y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A80 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "a372c92",
+      "evidencia": "A80: ningún bloque con 3 pasos propios en esta traza (ausencia medida, predicado espejo de A78/A79 que sí encontraron 1 y 2 en la misma corrida; distribución baja por recomputo externo del crítico: 4×2, 6×3, 7×3, 8×1, 9×2, 10×2, también sin 5); los bloques con exactamente 4 pasos nunca se han listado individualmente",
+      "proxima_accion": "Emitir las claves con pasosPropios==4 con grupo literal, alcance-por-cierre y reconciliación con el rango [2-10] de A67"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

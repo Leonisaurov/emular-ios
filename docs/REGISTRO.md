@@ -20352,3 +20352,11 @@
   `grep -n "lineas = -1" maquina/frameworks.go` (→996) y `grep -n "NumeroLineas = -1" maquina/frameworks.go` (→972).
 - Salida: cherry-pick limpio; diff neto de 4 ficheros; tests `ok` y 3/3 PASS; build js ok.
 - Estado: HECHO. Siguiente vía: A80-integración/B110 en curso; el frente V queda libre tras V44.
+
+### 2026-12-12 09:45 — A80 integrada (ausencia medida de bloques de 3 pasos); A81 asignada
+- Objetivo: integrar A80 (predicado `pasosPropios==3` sin resultado) tras crítica APROBAR.
+- Hecho: cherry-pick `b1b217d`..`51b19d0` → `main` (`970cfe0`..`a372c92` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico ejecutando un binario compilado por él y retirado con `rm -f` puntual): el predicado itera el inventario completo de 103 con la misma magnitud `pasosPorBloque40` que A78/A79 (espejo que en la misma corrida sí encontró el ==1 y el ==2), y el recomputo externo del crítico desde sus propias líneas A59_BLOQUE da exactamente 0 bloques ==3 con una distribución baja coherente (0×34, 1×1, 2×1, 4×2, 6×3, 7×3, 8×1, 9×2, 10×2; también falta el 5) — el 0 no es predicado roto ni lista vacía. Reconciliación en la misma corrida: `[2-10]` de A67 = 14/95 presente e idéntico, subconjuntos ==2 (1/2) y ==3 (0/0) dentro de él sin vender A67 como emisor del subconjunto, suma de los 103 = 1663693 y 34 ceros de A66 idénticos. Lectura acotada a «ausencia medida en esta traza»: sin porqué ni viabilidad (D5 fuera), límite del alcanzador de A79 mantenido (sin bloque que lo requiera) y nota menor asentada: la rama A80_TRES/BFS quedó sin ejercitar en esta traza (incierto no bloqueante; vigilar si una traza futura da ==3). Gate `./recompilador ./cpu` verde en destino. Creada A81 (bloques con exactamente 4 pasos propios) asignada a A.
+- Comando: `git cherry-pick b1b217d 9983655 51b19d0`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A81/B110 en curso; el frente V queda libre tras V44.

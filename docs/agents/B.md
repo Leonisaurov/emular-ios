@@ -7923,6 +7923,95 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B109 (2026-12-11, misma rama, sin push; commits
+  `315d464` modelo, `0b337a4` tests —este handoff va en el
+  siguiente). Flag `enabled` de `UITextView` sobre su superficie
+  existente (sin foco por tap en este modelo: la edición llega
+  por `insertText:`/`deleteBackward:` al final del texto, guarda
+  generalizada B29 compartida con campo/search bar; el tap cae
+  a la cadena genérica en ambos estados), reutilizando los
+  patrones B89/B91-condición/B93/B95/B97/B99/B101/B103/B105/B107
+  distinguidos por clase del receptor en el caso existente, sin
+  camino paralelo: `setEnabled:` (bool r2, ≠0 habilita) e
+  `isEnabled` (bool 0/1 en r0) **solo para UITextView** en esta
+  tarea (UIDatePicker y los ya cubiertos en sus propias tareas
+  no cambian y su enabled no se afirma).
+  - MECÁNICA EXACTA DEL DEFECTO (contrastada EN ESTA CLASE, no
+    copiada de B107): flag interno invertido
+    (`TextoViewDeshabilitado`, cero = habilitado). La vista de
+    texto NO nace en `alloc` (`dyld.go:735` caso `alloc`: solo
+    recognizers, botón —`:754`— y stepper —`:761`, única vista
+    que nace ahí— crean estado); la suya es perezosa vía
+    `obtenerVista`, que en esta clase le fija además su defecto
+    propio al crearla (`frameworks.go:979-981`:
+    `NumeroLineas=-1` multilínea por definición; y `:955-957`
+    si la clase llega tarde), en init/`setText:`/edición. Así
+    el defecto TRUE vale por valor cero y el getter sin vista
+    devuelve true sin crearla (fijado por test: getter tras
+    alloc a secas ⇒ true y ninguna vista nueva observable).
+    Flag por objeto sin contagio entre vistas, round-trip con
+    basura ≠0 incluido.
+  - SEMÁNTICA (fijada por test): con false, el tap completo no
+    gana foco/edición (en este modelo el tap no enfoca en
+    ningún estado: observable de texto inalterado por getter
+    en ambos) y la edición por runas (`insertText:` Y
+    `deleteBackward:`) NO cambia el texto (getter tras cada
+    una, no solo ausencia de marca). EVENTOS, declarados por
+    nombre tras grep del modelo: **ninguno hoy** —no existe
+    campo delegado de UITextView en `VistaUI` (los campos son
+    Tabla/Coleccion/Picker/Buscador/Tab), ni rama
+    `setDelegate:` para esta clase (`dyld.go` caso
+    `setDelegate:`: Tab/Tabla/Coleccion/Picker/SearchBar/
+    Alerta únicamente), ni rama `addTarget:` (solo
+    botón/switch/slider/stepper/segmentado/pagecontrol): sin
+    delegate de edición ni control events modelados para
+    UITextView. Delta `EventosBucle` 0 en ambos estados y sin
+    evento abierto, fijado por test, con continuación normal
+    observable (vista genérica 0x7102/0x7100). Rehabilitar con
+    `setEnabled:1` restaura la edición con efecto exactamente
+    una vez por operación (getter exacto: insert «!» una sola
+    vez ⇒ «Hola!», delete una sola runa ⇒ «Hola»). Disable a
+    mitad de gesto (began habilitado → `setEnabled:0` → ended
+    + intento de edición) sin edición ni dispatch, tap
+    posterior tampoco hasta rehabilitar (que restaura una
+    vez). Una vista deshabilitada SUPERPUESTA sobre un botón
+    habilitado NO lo bloquea: el botón despacha igual debajo
+    (delta total del tap == 1, solo el botón; fijado por test).
+    Precedencia intacta (sin candidato propio en la cadena).
+  - SOLAPE DE SUPERFICIE (declarado): la guarda de edición hoy
+    es compartida UITextView/UITextField/UISearchBar
+    (`dyld.go:863` insert / `:890` delete para esta clase); la
+    guarda por clase UITextView va DESPUÉS de las de search
+    bar (B103) y campo (B107), que quedan intactas —evidencia:
+    suites `TestSearchBarEnabled`/`TestTextFieldEnabled`/
+    `TestBuscador` verdes en la regresión y gate completo en
+    HEAD (abajo).
+  - PINTADO DECLARADO: sin distinción visual por enabled (el
+    pintor de la vista solo distingue texto/multilínea; no lee
+    el flag y no se inventa ningún gris); el getter es la
+    evidencia.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestTextFieldEnabled|TestSearchBarEnabled|TestTextView|TestTextField|TestBuscador' ./maquina/
+    ok  \tnucleo/maquina\t0.018s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestTextViewEnabled' -v ./maquina/
+    === RUN   TestTextViewEnabledRoundTripB109
+        textview_enabled_b109_test.go:95: textview-enabled-roundtrip: defecto true perezoso, round-trip con basura y sin contagio
+    --- PASS: TestTextViewEnabledRoundTripB109 (0.00s)
+    === RUN   TestTextViewEnabledDeshabilitadoB109
+        textview_enabled_b109_test.go:169: textview-enabled-servicio: deshabilitado sin edición ni dispatch; rehabilitado efecto una vez
+    --- PASS: TestTextViewEnabledDeshabilitadoB109 (0.00s)
+    === RUN   TestTextViewEnabledMitadVecinoB109
+        textview_enabled_b109_test.go:241: textview-enabled-mitad-vecino: mitad sin edición ni dispatch y superpuesta no bloquea al botón
+    --- PASS: TestTextViewEnabledMitadVecinoB109 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.003s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.335s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

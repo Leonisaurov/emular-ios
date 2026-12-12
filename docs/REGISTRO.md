@@ -20284,3 +20284,10 @@
   `grep -c "emisor: operación tabla (OpCPU 42) fuera del subconjunto en BLOQUE" recompilador/DISENO-A1.md docs/agents/A.md`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A79/B106/V42-crítica en curso.
+
+### 2026-12-12 07:47 — V42 integrada (registro de uikit37); gate con click «UIKit 37» en destino
+- Objetivo: integrar V42 (trigésima séptima demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `a689ad4`+`2cb103d` → `main` (`a12f38b`..`ea7b748`, sobre la línea real de main —el padre real de la rama era `277ef75` (B105), no el declarado `5d9143a`; los 6 commits de main no tocan los ficheros V42 salvo V.md, fusión limpia—): entrada «UIKit 37» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B104 (primera search bar deshabilitada por la demo con setEnabled:0 sin cambio de texto ni marca, con getter de texto inalterado tras tap+edición; habilitada edita a «Hola!» con su marca exactamente una vez y delta asertado) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 57, grid 51 = 47 sin dock + 4 duplicadas del dock, dock 4; el conteo ingenuo de enLauncher da 49 y no es el grid). El crítico re-ejecutó su propia sonda en esta ronda (píxeles/eventos confirmados por ella) y aun así el gate conjunto en destino lo cierra el orquestador aquí con números propios: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda con espera al motor listo: click `.app[data-app="UIKit 37"]` → `sel="UIKit 37"`, `bundle=demo.nucleo.uikit37`, `pasos=139`, `pixeles=153600`, eventos reales `setDelegate:`/`setEnabled:` sobre las search bars.
+- Comando: `git cherry-pick a689ad4 2cb103d`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit37-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 139 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A79/B106-crítica en curso; el frente V queda libre tras V42 (las treinta y siete demos B34–B104 están registradas y verificadas en destino).

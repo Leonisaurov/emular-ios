@@ -3338,7 +3338,7 @@
       "prioridad": 4,
       "dependencias": ["B104-DEMO-SEARCHBAR-ENABLED", "V41-REGISTRO-UIKIT36"],
       "criterios_aceptacion": ["entrada uikit37 («UIKit 37») con estado verificada solo a la evidencia Go (primera search bar deshabilitada por la demo con setEnabled:0 sin cambio de texto ni marca; habilitada edita a «Hola!» con su marca exactamente una vez y delta asertado, de TestDemoUIKit37B104) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V41 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "9f73fa2",

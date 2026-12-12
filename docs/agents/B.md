@@ -5822,6 +5822,70 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Condición del crítico B80 (commit `35894e7` producción —
+  esta nota va en el siguiente): defecto confirmado en modo
+  `IOS_EVENT_SCOPES=1` corregido en general. Causa: en scopes,
+  `FinalizarEvento` fija `SaltoSVC=marco.pc` antes de drenar, la
+  guarda `SaltoSVC==0` de fccea29 no se cumplía tras el drenado
+  y el intérprete saltaba al marco viejo en vez del IMP destino.
+  Corrección acotada a la misma ruta (`SvcEventoFin` desde el
+  stub en el intérprete + drenado con evento nuevo): se captura
+  `saltoPrevio` antes de finalizar y se cede el control cuando
+  el destino (R15 tras finalizar+drenar) difiere de él
+  (`maquina/maquina.go:1824` zona); sin tocar llamadas directas
+  del arnés (fuera del stub no dispara) ni `IOS_TOUCH_NESTED`,
+  sin segundo evento concurrente. Batería B78/B79/B80 entera en
+  scopes: verde tras la corrección (antes solo fallaba
+  `TestDemoUIKit25B80`; ningún otro fallo de la batería en ese
+  modo, antes ni después).
+  - Salidas literales — rojo en scopes ANTES de la corrección
+    (HEAD `14924a1`, batería `TestCancelsTouches|TestDemoUIKit25B80`
+    en scopes; los 7 tests B78/B79 PASS, solo esta falla):
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env IOS_EVENT_SCOPES=1 go test -count=1 -timeout 60s -run 'TestCancelsTouches|TestDemoUIKit25B80' -v ./maquina/
+    === RUN   TestDemoUIKit25B80
+        uikit25_demo_b80_test.go:141: uikit25-demo: ventana=0x4000 vista=0x4004 pan=0x4008 impPan=0x814C impMov=0x816C impEnd=0x817C cancels=false
+        uikit25_demo_b80_test.go:174: el evento no retornó (sigue activo tras drenar)
+    --- FAIL: TestDemoUIKit25B80 (0.00s)
+    FAIL
+    FAIL	nucleo/maquina	0.006s
+    ```
+
+  - Salida literal del rojo pre-fix en modo default, reproducido
+    honestamente DESPUÉS de aplicar la corrección desactivando
+    temporalmente la guarda (`if false && …`, captura y
+    restauración inmediata; sin tocar ningún otro número):
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit25B80 -v ./maquina/
+    === RUN   TestDemoUIKit25B80
+        uikit25_demo_b80_test.go:141: uikit25-demo: ventana=0x4000 vista=0x4004 pan=0x4008 impPan=0x814C impMov=0x816C impEnd=0x817C cancels=false
+        uikit25_demo_b80_test.go:176: marcas tras moved completo=["PAN" "PAN"], esperado [PAN PAN VISTA-MOVED] en orden
+    --- FAIL: TestDemoUIKit25B80 (0.00s)
+    FAIL
+    FAIL	nucleo/maquina	0.003s
+    ```
+
+  - Verde tras la corrección (literal):
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M env IOS_EVENT_SCOPES=1 go test -count=1 -timeout 60s -run 'TestCancelsTouches|TestDemoUIKit25B80' -v ./maquina/
+    === RUN   TestDemoUIKit25B80
+        uikit25_demo_b80_test.go:141: uikit25-demo: ventana=0x4000 vista=0x4004 pan=0x4008 impPan=0x814C impMov=0x816C impEnd=0x817C cancels=false
+        uikit25_demo_b80_test.go:195: uikit25-doble: PAN began/changed/ended y VISTA-MOVED/ENDED tras cada IMP, en orden
+        uikit25_demo_b80_test.go:230: uikit25-control-true: sin entregas a la vista con flag true, pan intacto
+    --- PASS: TestDemoUIKit25B80 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.007s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.251s
+    ok  \tnucleo/loader\t0.002s
+    ```
+  - Nota de entorno: el disco estaba al 100 % (71M libres) y
+    se liberó con `go clean -cache` sin borrar temporales
+    ajenos.
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

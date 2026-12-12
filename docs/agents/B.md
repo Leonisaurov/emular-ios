@@ -4749,6 +4749,69 @@
     ok  	nucleo/loader	0.003s
     ```
 
+- Entrega B66 (2026-12-11, misma rama, sin push; commits `bd81a1b`
+  modelo+pintado, `fb37e03` tests —este handoff va en el
+  siguiente). `UIPageControl` mínimo reutilizando los patrones de
+  despacho entero del segmented (B33: r2 entra, r0 sale, round-trip
+  discriminante) sin camino paralelo: mismo registro de
+  target/action `valueChanged` del slider/stepper/segmentado
+  (`SliderTarget` & cía. vía `addTarget:action:forControlEvents:`
+  con su máscara en `[sp]`).
+  - Despacho/clamp DECLARADO: `setNumberOfPages:`/`numberOfPages` y
+    `setCurrentPage:`/`currentPage`. `currentPage` se clampea a
+    [0,páginas−1] AL FIJARLA y AL REDUCIR páginas por debajo de la
+    actual (clampea a la última, fijado por test); páginas
+    negativas se tratan como 0; con 0 páginas `currentPage`
+    devuelve 0 y ningún toque despacha.
+  - Gesto por mitades tracking-gated (como el segmentado: began
+    capturado requerido, el ended suelto NO muta —declarado—):
+    tap en la mitad derecha incrementa en 1, en la izquierda
+    decrementa en 1, con el borde exacto (x=mitad) perteneciendo a
+    la DERECHA y el cruzado aplicando por la mitad del ENDED.
+    Topes en [0,páginas−1] SIN envolver: en el extremo el toque no
+    cambia ni despacha. `valueChanged` SOLO por gesto y SOLO si
+    la página cambió (PC del IMP capturado); `setCurrentPage:`
+    programático nunca dispara (fijado con IMP vivo). Sin IMP el
+    gesto fija sin crash. Precedencia declarada
+    Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Segmentado>Picker>
+    PageControl>Alerta>Switch, con captura began tras el picker y
+    antes que el pan de scroll (un tap sobre el control no rompe
+    botones vecinos: el ended lo consume solo si cambió).
+  - Pintado (`vistas2d`, contrato de recorte compartido): puntos
+    centrados horizontalmente en el rect con paso entre centros
+    **16 pt** y diámetro **8 pt** declarados (raster círculo
+    entero dx²+dy²≤r² en píxeles); la página actual en blanco
+    (`ColorTexto2D`, distinguible) y las demás en el derivado
+    `ColorVista2D("UIPageControl#off")` (no son colores de UIKit).
+    Volcado con n=5/current=2: centros en 88/104/120/136/152, borde
+    del punto actual inclusivo en dx=4 y fondo en dx=5; con 0
+    páginas no se pinta punto alguno. Sin frame: rect a cero
+    declarado. Scroll ancestro heredado del camino compartido
+    (`rectPx`/`clipPx`, como el resto de controles: sin scroll
+    propio modelado).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPagina' -v ./maquina/
+    === RUN   TestPaginaRoundTripB66
+        pagecontrol_b66_test.go:135: pagina-roundtrip: clamp en ambos extremos, al reducir (a la última) y con 0 páginas
+    --- PASS: TestPaginaRoundTripB66 (0.00s)
+    === RUN   TestPaginaGestoMitadesB66
+        pagecontrol_b66_test.go:186: pagina-mitades: izquierda/derecha/borde/cruzado mueven y disparan; suelto no
+    --- PASS: TestPaginaGestoMitadesB66 (0.00s)
+    === RUN   TestPaginaExtremosYProgramaticoB66
+        pagecontrol_b66_test.go:226: pagina-extremos: sin envolver ni dispatch en topes; programático nunca dispara
+    --- PASS: TestPaginaExtremosYProgramaticoB66 (0.00s)
+    === RUN   TestPaginaPintadoB66
+        pagecontrol_b66_test.go:264: pagina-pintado: n=5 current=2 centrados (paso 16, diámetro 8); 0 páginas sin puntos
+    --- PASS: TestPaginaPintadoB66 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.004s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.265s
+    ok  	nucleo/loader	0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

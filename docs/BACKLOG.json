@@ -3247,7 +3247,7 @@
       "prioridad": 4,
       "dependencias": ["B101-PAGECONTROL-ENABLED"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-cambio del deshabilitado (currentPage por getter inalterado en ambas mitades) y cambio del habilitado exactamente una vez por tap, con volcados literales", "generador determinista sin regresión en escenas 1-35 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B101 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "7a803d9",
@@ -3266,6 +3266,32 @@
       "commit_base": "cde5c4b",
       "evidencia": "A76: la matriz patrón×k muestra celdas con conteo>0 y pasos=0 (p. ej. {blx-reg} k=3 con 27 contaminados y 0 pasos) reconciliada en ambos márgenes; el total de contaminados con 0 pasos propios desagregado no está emitido",
       "proxima_accion": "Contar los contaminados con pasos propios == 0 por patrón×k reconciliando 775/6414123"
+    },
+    {
+      "id": "B103-SEARCHBAR-ENABLED",
+      "objetivo": "Flag `enabled` de UISearchBar: setEnabled:/isEnabled por despacho (defecto true) sobre la superficie de search bar existente, con semántica fijada: deshabilitada no captura el tap ni acepta edición (texto inalterado por getter y sin dispatch de edición), rehabilitar restaura foco/edición+dispatch",
+      "prioridad": 4,
+      "dependencias": ["B102-DEMO-PAGECONTROL-ENABLED"],
+      "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos search bars (defecto true; mecánica exacta del defecto declarada con líneas como en B91-condición)", "con false el tap+edición no cambian el texto (getter inalterado) ni despachan delegate/eventos de edición que la superficie ya despache (delta 0, continuación observable); rehabilitar restaura exactamente una vez por gesto (delta asertado)", "sin regresión B1-B102 (suite completa en verde, incl. search bars habilitadas); resto de UIControl fuera de alcance declarado sin afirmar"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "b71b2df",
+      "evidencia": "B102 integrada (escena con page control deshabilitado verificada en destino con sha completo y regeneración limpia); UISearchBar no modela `enabled` (su foco/edición por tap es incondicional hoy)",
+      "proxima_accion": "enabled de UISearchBar: defecto true y sin captura, foco ni edición cuando está deshabilitada"
+    },
+    {
+      "id": "V41-REGISTRO-UIKIT36",
+      "objetivo": "Registrar en el manifiesto la trigésima sexta demo UIKit de B102 (web/demos/uikit36.json, bundle demo.nucleo.uikit36, page control deshabilitado) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B102-DEMO-PAGECONTROL-ENABLED", "V40-REGISTRO-UIKIT35"],
+      "criterios_aceptacion": ["entrada uikit36 («UIKit 36») con estado verificada solo a la evidencia Go (primer page control deshabilitado por la demo con setEnabled:0 sin captura ni cambio en ninguna mitad; habilitado incrementa exactamente a 3 con «DOS» una vez y delta asertado, de TestDemoUIKit36B102) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V40 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "9f73fa2",
+      "evidencia": "B102 integrada en main (demo uikit36 verificada por loader+Ejecutar, sha256 completo 0d345e5c210f7a2d1c03b09b06acd9b5c95c9c8110e47891ab8785f8e11fbd04 reverificado en destino con regeneración limpia, ruta 200 1968 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V40 probado treinta y cinco veces",
+      "proxima_accion": "Entrada UIKit 36 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

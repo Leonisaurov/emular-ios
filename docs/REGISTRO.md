@@ -20226,3 +20226,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A77/B102-crítica en curso; el frente V queda libre tras V40.
+
+### 2026-12-12 07:47 — B102 integrada (escena page control deshabilitado); B103 y V41 asignadas
+- Objetivo: integrar B102 (trigésima sexta escena UIKit con UIPageControl deshabilitado) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `f2bb62e`..`fff2615` → `main` (`fa8f648`..`b71b2df` en la línea integrada, sobre la línea real de B101 —nunca merge—): la demo deshabilita su primer page control con `setEnabled:0` desde su ARM (setNumberOfPages:5/setCurrentPage:2 en ambos desde la demo) y el test por la vía real asevera por getters `isEnabled`/`currentPage` sobre los objetos reales (false/2 y true/2), taps en ambas mitades del deshabilitado (der 230,42 e izq 90,42) sin captura, sin cambio de página (getter inalterado antes/después) ni marca con la cadena normal observable (delta 0), y tap en la mitad derecha del habilitado (230,112) con página exactamente +1 a 3 por getter y «DOS» exactamente una vez (delta asertado). Verificado en destino: diff = exactamente los 5 ficheros B102, gate `./maquina ./loader` verde tras el cherry-pick, sha256 completo `0d345e5c210f7a2d1c03b09b06acd9b5c95c9c8110e47891ab8785f8e11fbd04` reverificado y regeneración completa de genbin sin cambios (árbol limpio, 36 escenas byte a byte idénticas); el 8766 sirve la ruta (`200 1968`), aún sin entrada en el manifiesto. Creadas B103 (`enabled` de UISearchBar) y V41 (registrar uikit36) asignadas a B y V.
+- Comando: `git cherry-pick f2bb62e c00c43a fff2615`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1968`.
+- Estado: HECHO. Siguiente vía: A77-crítica/B103/V41 en curso.

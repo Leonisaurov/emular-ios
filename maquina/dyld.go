@@ -5497,7 +5497,7 @@ func (m *Maquina) reconstruirTabBarDeCtrl(ctrl *TabCtrl) {
 		objeto := m.HLE.SiguienteObj
 		m.HLE.SiguienteObj += 0x10
 		m.HLE.Instancias[objeto] = "UITabBar"
-		m.HLE.Vistas[objeto] = &VistaUI{Objeto: objeto, Clase: "UITabBar", Rect: [4]float32{0, 436, 320, 44}, Visible: true, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1}
+		m.HLE.Vistas[objeto] = &VistaUI{Objeto: objeto, Clase: "UITabBar", Rect: [4]float32{0, 436, 320, 44}, Padre: m.HLE.Ventana, Visible: true, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1}
 		ctrl.TabBarObj = objeto
 	}
 	barra := m.HLE.Vistas[ctrl.TabBarObj]

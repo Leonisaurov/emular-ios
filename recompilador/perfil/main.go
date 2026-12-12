@@ -3343,6 +3343,30 @@ func main() {
 	for _, g59 := range grupos59 {
 		partesGrupos59 = append(partesGrupos59, fmt.Sprintf("%s=%d", g59, conteoGrupos59[g59]))
 	}
+	// Desglose de pasos por grupo (A60): agregación sobre el inventario
+	// ya emitido en A59 (misma lista, misma taxonomía, misma magnitud
+	// pasosPorBloque40): nº de bloques y suma de pasos propios por grupo,
+	// con la suma de grupos reconciliada contra el total del inventario.
+	pasosPorGrupo60 := map[string]int{}
+	for _, clave60 := range lista59 {
+		pasosPorGrupo60[grupoPorBloque38[clave60]] += pasosPorBloque40[clave60]
+	}
+	grupos60 := make([]string, 0, len(pasosPorGrupo60))
+	for g60 := range pasosPorGrupo60 {
+		grupos60 = append(grupos60, g60)
+	}
+	sort.Slice(grupos60, func(i, j int) bool {
+		if pasosPorGrupo60[grupos60[i]] != pasosPorGrupo60[grupos60[j]] {
+			return pasosPorGrupo60[grupos60[i]] > pasosPorGrupo60[grupos60[j]]
+		}
+		return grupos60[i] < grupos60[j]
+	})
+	sumaGrupos60 := 0
+	partesGrupos60 := []string{}
+	for _, g60 := range grupos60 {
+		sumaGrupos60 += pasosPorGrupo60[g60]
+		partesGrupos60 = append(partesGrupos60, fmt.Sprintf("%s|bloques=%d|pasos=%d", g60, conteoGrupos59[g60], pasosPorGrupo60[g60]))
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -3676,5 +3700,7 @@ func main() {
 	for _, clave59 := range lista59 {
 		fmt.Printf("A59_BLOQUE %s:%d:%s\n", clave59.String(), pasosPorBloque40[clave59], grupoPorBloque38[clave59])
 	}
+	fmt.Printf("A60_DESGLOSE grupos=[%s] sumaGrupos=%d sumaInventario=%d coincide=%v nota=agregacionSobreLineasEmitidasA59_ordenPasosDescGrupoAsc\n",
+		strings.Join(partesGrupos60, ";"), sumaGrupos60, suma59, sumaGrupos60 == suma59)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

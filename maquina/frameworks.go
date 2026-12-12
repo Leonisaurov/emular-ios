@@ -634,6 +634,13 @@ type VistaUI struct {
 	// valueChanged reutiliza SliderTarget & cía.
 	Paginas      int `json:"paginas,omitempty"`
 	PaginaActual int `json:"pagina_actual,omitempty"`
+	// Enabled de UIPageControl (B101, solo-pagecontrol declarado):
+	// invertido por dentro —cero (defecto) = habilitado en todo
+	// sitio de creación; la vista NO nace en alloc (perezosa vía
+	// obtenerVista en init/setNumberOfPages:), así que el defecto
+	// vale por valor cero y el getter sin vista devuelve true sin
+	// crearla.
+	PaginaDeshabilitado bool `json:"-"`
 	// UIRefreshControl mínimo (B74): título atribuido como NSString
 	// en el mismo slot (sin clase NSAttributedString nueva en el
 	// catálogo, declarado) y estado refreshing por objeto. Fuera de

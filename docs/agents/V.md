@@ -1543,3 +1543,60 @@ Verificación V26 (literal): `node --check web/demos.js` y
 clave `"UIKit 21": "uikit21"` y de la opción `value="uikit21"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V27 — Registro de la vigesimosegunda demo UIKit de B73 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B72/B73: recognizer-view, demo uikit22 y
+tests); nada de V1–V26 se perdió al hacer `git reset --hard main`
+(punta tras la integración B73), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V26 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit22"`, nombre visible
+  «UIKit 22», `bundle "demo.nucleo.uikit22"`, `archivo
+  "demos/uikit22.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de vista del recognizer
+  sin CSS nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "vista del
+  recognizer UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 36`, siguiente al de «UIKit 21»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  el IMP lee `[recognizer view]` durante el callback y marca solo si
+  coincide con la vista guardada por la demo, el recognizer sin
+  adjuntar devuelve view=0 sin dispatch, y el mismatch dentro del IMP
+  (view ajeno) no marca (`TestDemoUIKit22B73` +
+  `TestDemoUIKit22MismatchB73`, `docs/agents/B.md:5317-5322` y
+  `5353-5357`); ruta HTTP 200 (1609 B); click-through verificado por
+  sonda propia.
+- `web/arranque.js`: `"UIKit 22": "uikit22"` en `DEMOS_POR_APP`, junto a
+  «UIKit 21» (nunca por bundle).
+- `web/index.html`: `<option value="uikit22">UIKit 22 · vista del
+  recognizer</option>` en `#demo-select`, tras la de UIKit 21.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V26): antes grid generado 35
+items (31 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 41; después **grid generado 36 items (32 sin dock + 4
+duplicadas) / dock 4 / lista 42**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v27.mjs`): click en
+`.app[data-app="UIKit 22"]` → Ejecutar (un lote; la demo termina en 93
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit22`, eventos `UIPanGestureRecognizer alloc` /
+`initWithTarget:action:` / `addGestureRecognizer:` (adjunto y sin
+adjuntar) reales, `errores=[]`. Captura `~/Develop/.tmp/v27-uikit22.png`:
+la vista objetivo visible en el teléfono. El gate conjunto en destino
+(8766, `cdp-check` + click «UIKit 22») lo ejecuta el orquestador al
+integrar.
+
+Verificación V27 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit22.json` → `200 1609`;
+`curl …/demos.js` → `200 47260` (8772 de este worktree); grep de la
+clave `"UIKit 22": "uikit22"` y de la opción `value="uikit22"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

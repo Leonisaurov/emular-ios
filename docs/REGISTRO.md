@@ -20696,3 +20696,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestRecursosSobrevivenReinicio\|TestScrollPanIdleIntercalado\|TestPull ./maquina/`; `make build-js`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok` y focales verdes; build js ok.
 - Estado: HECHO. Siguiente vía: A92-crítica/B132 en curso; el frente V queda libre tras V49.
+
+### 2026-12-12 18:35 — A92 integrada (ausencia medida de bloques de 15 pasos); A93 asignada
+- Objetivo: integrar A92 (predicado `pasosPropios==15` sin resultado) tras crítica APROBAR.
+- Hecho: cherry-pick `28aa8f8`..`d4d4792` → `main` (`d601a79`..`cd7b261` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico ejecutando el instrumento a 10M explícitos —su corrida previa con el defecto de 100k pasos dio otra traza y fue descartada y declarada— y recomputo externo suyo en python3 desde sus líneas A59_BLOQUE): el predicado itera el inventario completo de 103 con la misma magnitud construida contando la traza (espejo de A78–A91, que en este mismo tipo de corrida sí encontraron bloques) y el recomputo externo da ==15 = ∅ con distribución coherente (==1..==14 con sus fichas, [16-100] poblado con 19 bloques, >100 con 31) — el cero no está fabricado ni ocultado. Reconciliación en la misma corrida: `[11-100]` de A67 = 23/818 presente e idéntico, subconjuntos ==11 (1/11), ==12 (1/12), ==13 (1/13), ==14 (1/14) y ==15 (0/0) dentro de él en orden ascendente (4 bloques/50 pasos ≤ rango) sin vender A67 como emisor del subconjunto, suma de los 103 = 1663693 y 34 ceros de A66 idénticos; la partición [2-10] de A87 sigue intacta. Lectura acotada a «ausencia medida en esta traza»: sin porqué ni viabilidad (D5 fuera), límite del alcanzador mantenido (sin bloque que lo requiera, como en A80/A82). Gate `./recompilador ./cpu` verde en destino. Creada A93 (bloques con exactamente 16 pasos propios) asignada a A.
+- Comando: `git cherry-pick 28aa8f8 0798055 d4d4792`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A93/B132-crítica en curso; el frente V queda libre tras V49.

@@ -3936,7 +3936,7 @@
       "prioridad": 4,
       "dependencias": ["A91-CATORCE-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==15 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [11-100] de A67 presente e idéntico en la misma salida (23/818), junto a ==11/==12/==13/==14 en orden ascendente; lectura acotada sin viabilidad (D5 fuera), sin citar flags internos como guardas independientes y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A91 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "c9f5f43",
@@ -3968,6 +3968,19 @@
       "commit_base": "0853c62",
       "evidencia": "B131 integrada (reiniciarEstado limpia colaToques, PASS en destino, único embudo de reinicio verificado por grep); nota menor del crítico: reiniciarEstado NO resetea panActivo (sobrevive por código), sin escenario ejecutado de entrega espuria — pregunta abierta no bloqueante",
       "proxima_accion": "Caracterizar panActivo superviviente a Reiniciar y aplicar el reset mínimo solo si el test lo justifica"
+    },
+    {
+      "id": "A93-DIECISEIS-PASOS",
+      "objetivo": "Bloques con exactamente 16 pasos propios: lista literal de las claves con pasosPropios==16 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, dentro del rango [11-100] de A67, o ausencia medida declarada sin forzar",
+      "prioridad": 4,
+      "dependencias": ["A92-QUINCE-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==16 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [11-100] de A67 presente e idéntico en la misma salida (23/818), junto a ==11/==12/==13/==14/==15 en orden ascendente; lectura acotada sin viabilidad (D5 fuera), sin citar flags internos como guardas independientes y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A92 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "cd7b261",
+      "evidencia": "A92: ningún bloque con 15 pasos propios en esta traza (ausencia medida con predicado espejo disparable; recomputo externo del crítico en su corrida sana a 10M: 23/818 en [11-100] con ==11..==14 a 1 c/u y ==15=0, [16-100] poblado con 19 bloques); los bloques con exactamente 16 pasos nunca se han medido con predicado propio",
+      "proxima_accion": "Emitir las claves con pasosPropios==16 con grupo literal, alcance-por-cierre y reconciliación con el rango [11-100] de A67"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

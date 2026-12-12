@@ -1600,3 +1600,60 @@ Verificación V27 (literal): `node --check web/demos.js` y
 clave `"UIKit 22": "uikit22"` y de la opción `value="uikit22"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V28 — Registro de la vigesimotercera demo UIKit de B75 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B74/B75: refresh control, demo uikit23 y
+tests); nada de V1–V27 se perdió al hacer `git reset --hard main`
+(punta tras la integración B75), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V27 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit23"`, nombre visible
+  «UIKit 23», `bundle "demo.nucleo.uikit23"`, `archivo
+  "demos/uikit23.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de actualización sin
+  CSS nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "actualización
+  UIKit"`, `mejora: true`, `enLauncher: true` (`ordenLauncher: 37`,
+  siguiente al de «UIKit 22»), sin dock. `estado: "verificada"` con
+  `estadoDetalle` literal a la evidencia Go: título «Actualizando»
+  creado por la demo con `stringWithUTF8String:` y fijado con
+  `setAttributedTitle:`, `beginRefreshing` desde la demo con
+  `isRefreshing=true` por getter y ciclo end→false/begin→true por
+  dispatch con el título invariante (`TestDemoUIKit23B75`,
+  `docs/agents/B.md:5455-5459`); ruta HTTP 200 (1282 B);
+  click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 23": "uikit23"` en `DEMOS_POR_APP`, junto a
+  «UIKit 22» (nunca por bundle).
+- `web/index.html`: `<option value="uikit23">UIKit 23 · actualizar
+  </option>` en `#demo-select`, tras la de UIKit 22.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V27): antes grid generado 36
+items (32 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 42; después **grid generado 37 items (33 sin dock + 4
+duplicadas) / dock 4 / lista 43**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v28.mjs`): click en
+`.app[data-app="UIKit 23"]` → Ejecutar (un lote; la demo termina en 75
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit23`, eventos `UIRefreshControl alloc` /
+`initWithFrame:` / `NSString stringWithUTF8String:` /
+`setAttributedTitle:` / `beginRefreshing` reales, `errores=[]`.
+Captura `~/Develop/.tmp/v28-uikit23.png`: el refresh control con el
+título «Actualizando» visible en el teléfono. El gate conjunto en
+destino (8766, `cdp-check` + click «UIKit 23») lo ejecuta el orquestador
+al integrar.
+
+Verificación V28 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit23.json` → `200 1282`;
+`curl …/demos.js` → `200 48791` (8772 de este worktree); grep de la
+clave `"UIKit 23": "uikit23"` y de la opción `value="uikit23"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

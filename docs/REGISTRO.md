@@ -20122,3 +20122,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A73/B96-integración en curso; el frente V queda libre tras V37.
+
+### 2026-12-12 07:29 — B96 integrada (escena slider deshabilitado); B97 y V38 asignadas
+- Objetivo: integrar B96 (trigésima tercera escena UIKit con UISlider deshabilitado) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `a2ae1d4`..`6f1e2ef` → `main` (`99897db`..`90f7300` en la línea integrada, sobre la línea real de B95 —nunca merge—): la demo deshabilita su primer slider con `setEnabled:0` desde su ARM (setMaximumValue:100/setValue:25 desde la demo en ambos sliders), y el test por la vía real asevera por getters `isEnabled`/valor sobre los objetos reales (false/25 y true/25), arrastre en el deshabilitado (50,42→230,42) sin captura, sin cambio de valor (getter inalterado) ni marca con la cadena normal observable (delta 0), y arrastre en el habilitado (50,112→230,112) con valor 75 por getter y «DOS» exactamente una vez (delta total del gesto == 1, igualdad exacta de marcas). Las dos citas truncadas del sha en la entrega del autor quedaron descartadas como hallazgo por el crítico: ambas son sufijos válidos (9 y 10 caracteres) del sha256 completo `2a14579fa9a7036f720ad11f010c296addf880f0a217a36887fa5cfa0d8de208`, que es el que consta aquí y en el backlog. Verificado en destino: diff = exactamente los 5 ficheros B96, gate `./maquina ./loader` verde tras el cherry-pick, sha256 completo reverificado y regeneración completa de genbin sin cambios (árbol limpio, 33 escenas byte a byte idénticas); el 8766 sirve la ruta (`200 1949`), aún sin entrada en el manifiesto. Creadas B97 (`enabled` de UIStepper) y V38 (registrar uikit33) asignadas a B y V.
+- Comando: `git cherry-pick a2ae1d4 244a4ff 6f1e2ef`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1949`.
+- Estado: HECHO. Siguiente vía: A73/B97/V38 en curso.

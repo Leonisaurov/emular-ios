@@ -3078,7 +3078,7 @@
       "prioridad": 4,
       "dependencias": ["B95-SLIDER-ENABLED"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-cambio del deshabilitado (isEnabled=false y value inalterado por getters) y cambio+dispatch del habilitado exactamente una vez, con volcados literales", "generador determinista sin regresión en escenas 1-32 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B95 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "f450b3d",
@@ -3097,6 +3097,32 @@
       "commit_base": "59a696c",
       "evidencia": "A72: el agregado fan-in por grupo reconcilia 716/705814 con los 9 ceros de fanIn=0 cayendo en desplazamiento(4)/extender(2)/blx-reg(3); qué pares de ceros co-alcanza un mismo contaminado no está emitido",
       "proxima_accion": "Emitir los pares de bloques cero más co-alcanzados (contaminados compartidos y sus pasos) desde los cierres de A40/A45"
+    },
+    {
+      "id": "B97-STEPPER-ENABLED",
+      "objetivo": "Flag `enabled` de UIStepper: setEnabled:/isEnabled por despacho (defecto true) sobre la superficie de stepper existente, con semántica fijada: deshabilitado no captura el tap en ± ni cambia su valor ni despacha (cadena normal observable), rehabilitar restaura incremento/decremento+dispatch",
+      "prioridad": 4,
+      "dependencias": ["B96-DEMO-SLIDER-ENABLED"],
+      "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos steppers (defecto true; mecánica exacta del defecto declarada con líneas)", "con false el tap en + y en − no cambia el valor (getter inalterado) ni despacha (delta 0, cadena normal observable); rehabilitar restaura ± exactamente una vez por tap (delta asertado)", "sin regresión B1-B96 (suite completa en verde, incl. steppers habilitados); resto de UIControl fuera de alcance declarado sin afirmar"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "90f7300",
+      "evidencia": "B96 integrada (escena con slider deshabilitado verificada en destino con sha completo y regeneración limpia); UIStepper no modela `enabled` (su incremento/decremento por tap es incondicional hoy)",
+      "proxima_accion": "enabled de UIStepper: defecto true y sin cambio de valor ni dispatch cuando está deshabilitado"
+    },
+    {
+      "id": "V38-REGISTRO-UIKIT33",
+      "objetivo": "Registrar en el manifiesto la trigésima tercera demo UIKit de B96 (web/demos/uikit33.json, bundle demo.nucleo.uikit33, slider deshabilitado) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B96-DEMO-SLIDER-ENABLED", "V37-REGISTRO-UIKIT32"],
+      "criterios_aceptacion": ["entrada uikit33 («UIKit 33») con estado verificada solo a la evidencia Go (primer slider deshabilitado por la demo con setEnabled:0 sin cambio de valor ni marca; habilitado cambia a 75 con «DOS» exactamente una vez y delta asertado, de TestDemoUIKit33B96) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V37 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "9f73fa2",
+      "evidencia": "B96 integrada en main (demo uikit33 verificada por loader+Ejecutar, sha256 completo 2a14579fa9a7036f720ad11f010c296addf880f0a217a36887fa5cfa0d8de208 reverificado en destino con regeneración limpia, ruta 200 1949 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V37 probado treinta y dos veces",
+      "proxima_accion": "Entrada UIKit 33 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

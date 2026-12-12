@@ -3065,7 +3065,7 @@
       "prioridad": 4,
       "dependencias": ["A71-FANIN-CURVA"],
       "criterios_aceptacion": ["por grupo: bloques cero, suma de fan-ins y suma de pasosFanIn recomputados desde los fan-ins de A69 en la misma corrida sana, con totales 716/705814 reconciliados, deterministas ×2 salvo TIEMPO", "lectura acotada a esta traza/modelo con el doble conteo declarado (las sumas por grupo no son contaminados ni pasos disjuntos), sin afirmar viabilidad al «arreglar» familia alguna (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A71 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "840768d",
@@ -3084,6 +3084,19 @@
       "commit_base": "f450b3d",
       "evidencia": "B95 integrada (enabled solo-UISlider con defecto perezoso por valor cero y sin-cambio fijado por getter en destino); el slider deshabilitado no tiene escena web todavía",
       "proxima_accion": "Generar escena con un slider deshabilitado desde la demo y test de arrastres por la vía de carga real"
+    },
+    {
+      "id": "A73-COOCURRENCIA-CEROS",
+      "objetivo": "Co-ocurrencia de bloques cero por contaminado: pares de bloques cero alcanzados conjuntamente por los mismos contaminados de A40 (conteo de contaminados que alcanzan ambos y suma de sus pasos), en la traza sana de 10M, con los pares ordenados declarados",
+      "prioridad": 4,
+      "dependencias": ["A72-FANIN-POR-GRUPO"],
+      "criterios_aceptacion": ["top pares por contaminados compartidos (y su suma de pasos) recomputados desde los cierres de A40/A45 y el predicado de cero de A66 en la misma corrida sana, determinista ×2 salvo TIEMPO", "lectura acotada a esta traza/modelo sin afirmar por qué tienen 0 ni viabilidad al «arreglar» bloque alguno (D5 fuera de alcance); el doble conteo de A69/A72 se declara si se cita", "equivalencia A36 y conteos A38-A72 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "59a696c",
+      "evidencia": "A72: el agregado fan-in por grupo reconcilia 716/705814 con los 9 ceros de fanIn=0 cayendo en desplazamiento(4)/extender(2)/blx-reg(3); qué pares de ceros co-alcanza un mismo contaminado no está emitido",
+      "proxima_accion": "Emitir los pares de bloques cero más co-alcanzados (contaminados compartidos y sus pasos) desde los cierres de A40/A45"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

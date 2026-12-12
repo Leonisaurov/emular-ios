@@ -20114,3 +20114,11 @@
 - Comando: `git cherry-pick a61f12a 2adc407`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit32-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 115 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A72-crítica/B96 en curso; el frente V queda libre tras V37 (las treinta y dos demos B34–B94 están registradas y verificadas en destino).
+
+### 2026-12-12 07:26 — A72 integrada (agregado fan-in por grupo); A73 asignada
+- Objetivo: integrar A72 (sumas fan-in por grupo) tras crítica APROBAR.
+- Hecho: cherry-pick `ef95ee5`..`41f65ee` → `main` (`e909079`..`59a696c` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico sin ENOSPC —221 MiB libres al inicio según su `df`, sin liberar nada— y agregación externa suya en awk sobre las líneas A69_FANIN de su volcado): las filas se creaban solo dentro de la rama de positivos (panic latente si un grupo tuviera 0 positivos, no disparable en esta traza) y se inicializan ahora para todo `grupos60` antes del bucle, sin cambiar ningún conteo; el agregado por grupo de esta corrida es desplazamiento (5 ceros, 4 con fanIn=0, ΣfanIn 53, Σ pasosFanIn 332462), extender (4, 2, 86, 333947), blx-reg (21, 3, 514, 37526), mul (1, 0, 33, 1485), registro (3, 0, 30, 394) y 0/0/0/0 en tabla43/mla/tabla42, con sumas globales 34/716/705814 idénticas a A69/A71 en la misma salida (awk externo coincidente en las 8 filas) y el doble conteo declarado (un contaminado que alcanza dos ceros —también del mismo grupo— cuenta dos veces; las sumas no son 775 ni 6414123). La enumeración documental incluye ya A42/A43 (patrón antiguo a 0 en ambos docs por grep del crítico; la 25ª ocurrencia en A.md es la autocita de la nota de condición). Gate `./recompilador ./cpu` verde en destino. Creada A73 (co-ocurrencia de pares de ceros por contaminado) asignada a A.
+- Comando: `git cherry-pick ef95ee5 9e3688c 41f65ee`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A73/B96-integración en curso; el frente V queda libre tras V37.

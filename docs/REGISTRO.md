@@ -19679,3 +19679,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A55/B71 en curso; el frente V queda libre tras V25.
+
+### 2026-12-12 04:59 — B71 integrada (escena pan deshabilitado); B72 y V26 asignadas
+- Objetivo: integrar B71 (vigesimoprimera escena UIKit con recognizer deshabilitado) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `8430fa0`..`9f0d030` → `main` (`6d2f333`..`abcb1eb` en la línea integrada, sobre el padre real de la rama —nunca merge—): la demo deshabilita su propio pan con `setEnabled:0` (isEnabled=false leído por getter del objeto real) sin captura ni dispatch, y al rehabilitarlo por dispatch el pan despacha began/changed con translation (0,0)→(40,20) leída dentro del IMP. Matiz del crítico asentado: en la ruta demo el control negativo discrimina en conjunción (contador `ToquesEntregados` +2 con PC≠IMP, sin captura, sin mensajes, estado possible), porque el JSON no registra ningún `touches*:` de UIView y no existe PC 0x710x observable ahí — declarado honestamente en la entrega. Condiciones cumplidas en destino: diff = exactamente los 5 ficheros B71, gate `./maquina ./loader` verde, sha256 `34c14ed8…53b6497526a` reverificado y regeneración completa de genbin deja el árbol limpio (las 21 escenas byte a byte idénticas); el 8766 sirve la ruta (`200 1513`), aún sin entrada en el manifiesto. Creadas B72 (getter `view` común de recognizers) y V26 (registrar uikit21) asignadas a B y V.
+- Comando: `git cherry-pick 8430fa0 0250d9a 9f0d030`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1513`.
+- Estado: HECHO. Siguiente vía: A55/B72/V26 en curso.

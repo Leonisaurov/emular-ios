@@ -485,6 +485,11 @@ func (e *EstadoHLE) obtenerItemTab(objeto uint32) *ItemTab {
 type BotonUI struct {
 	X, Y, Ancho, Alto float32
 	Oculto            bool
+	// Enabled de UIButton (B91): invertido por dentro a propósito
+	// —cero (defecto de todo literal/creación) = habilitado—;
+	// setEnabled:0 lo fija y despacharBotonUIKit lo salta. Sin
+	// distinción visual declarada en el pintado.
+	Deshabilitado bool
 	Target            uint32
 	Accion            string
 	Titulo            uint32 // NSString del título (`setTitle:forState:`)

@@ -2278,6 +2278,19 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = receptor
 				break
 			}
+			if clase == "UIButton" {
+				// B91: solo UIButton (fuera el resto de UIControl,
+				// declarado). Booleano invertido por dentro
+				// (cero=habilitado); ≠0 en r2 habilita como B70/B89.
+				boton, ok := m.HLE.Botones[receptor]
+				if !ok {
+					boton = &BotonUI{}
+					m.HLE.Botones[receptor] = boton
+				}
+				boton.Deshabilitado = m.Registros.R[2] == 0
+				m.Registros.R[0] = receptor
+				break
+			}
 			recog := m.panRecogDe(receptor)
 			recog.Habilitado = m.Registros.R[2] != 0
 			if !recog.Habilitado && m.panRecogActivo && m.panRecogObj == receptor {
@@ -2303,6 +2316,16 @@ func (m *Maquina) Llamar(simbolo string) error {
 					m.Registros.R[0] = 1
 				} else {
 					m.Registros.R[0] = 0
+				}
+				break
+			}
+			if clase == "UIButton" {
+				// B91: getter del botón (cero=habilitado; sin
+				// entrada también true, sin crear estado).
+				if boton, ok := m.HLE.Botones[receptor]; ok && boton.Deshabilitado {
+					m.Registros.R[0] = 0
+				} else {
+					m.Registros.R[0] = 1
 				}
 				break
 			}
@@ -5650,7 +5673,11 @@ func (m *Maquina) despacharBotonUIKit(x, y float32, desde string) bool {
 	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
 	for _, objeto := range objetos {
 		boton := m.HLE.Botones[objeto]
-		if boton.Oculto || boton.Target == 0 || boton.Accion == "" {
+		if boton.Oculto || boton.Deshabilitado || boton.Target == 0 || boton.Accion == "" {
+			// B91: deshabilitado se salta en este único hit-test de
+			// ended (sin captura began propia en el modelo actual):
+			// no bloquea a otro botón habilitado solapado, que el
+			// bucle descendente alcanza a continuación.
 			continue
 		}
 		if os.Getenv("IOS_DUMP_TOUCH") != "" {

@@ -19656,3 +19656,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 2290`.
 - Estado: HECHO. Siguiente vía: A54/B70/V25 en curso.
+
+### 2026-12-12 04:50 — V25 integrada (registro de uikit20); gate con click «UIKit 20» en destino
+- Objetivo: integrar V25 (vigésima demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `9b076e8`+`eb0a864` → `main` (`8ba4b5e`..`d876671`): entrada «UIKit 20» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B69 (toolbar con cuatro items fijados por setItems: desde la demo, taps con títulos «Uno»/«Tres» leídos en callback, segmento sin acción y fuera del rect sin dispatch) y conteos con las tres definiciones distinguidas (réplica del crítico: lista 40, grid 34 = 30 sin dock + 4 duplicadas del dock, dock 4). Gate en destino: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda propia del orquestador con espera al motor listo: click `.app[data-app="UIKit 20"]` → `sel="UIKit 20"`, `bundle=demo.nucleo.uikit20`, `pasos=132`, `pixeles=153600`, eventos reales `arrayWithObjects:`/`setItems:` sobre la toolbar.
+- Comando: `git cherry-pick 9b076e8 eb0a864`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit20-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 132 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A54-crítica/B70-condiciones en curso; el frente V queda libre tras V25 (las veinte demos B34–B69 están registradas y verificadas en destino).

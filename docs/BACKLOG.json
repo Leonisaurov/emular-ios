@@ -2350,7 +2350,7 @@
       "prioridad": 4,
       "dependencias": ["B69-DEMO-TOOLBAR", "V24-REGISTRO-UIKIT19"],
       "criterios_aceptacion": ["entrada uikit20 («UIKit 20») con estado verificada solo a la evidencia Go (cuatro UIBarButtonItem fijados por setItems: desde la demo, taps en segmentos 0 y 2 con títulos «Uno»/«Tres» leídos en callback, segmento sin acción y fuera del rect sin dispatch de TestDemoUIKit20B69) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V24 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "9f73fa2",

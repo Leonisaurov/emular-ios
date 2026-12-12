@@ -3676,12 +3676,25 @@
       "prioridad": 4,
       "dependencias": ["B118-PULL-LIMITES-TEST"],
       "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos progress views (defecto true; mecánica exacta del defecto declarada con líneas contrastada en esta clase)", "con false setProgress:animated: no muta el progreso (getter inalterado por dispatch real, hecho de este modelo fijado por test como en B111, sin afirmar semántica UIKit general para vistas no interactivas); rehabilitar restaura exactamente una vez", "sin regresión B1-B118 (suite completa en verde, incl. progress habilitados B51); resto fuera de alcance declarado sin afirmar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "5c79722",
       "evidencia": "B118 integrada (tests de límites del pull PASS en destino sin producción, 7/7 focal); UIProgressView (B51 setProgress:animated:/progress con clamp [0,1]) es la última subclase UIControl modelada sin `enabled` (serie B91–B113 completa en el resto)",
       "proxima_accion": "enabled de UIProgressView: defecto true y setter bloqueado cuando está deshabilitado"
+    },
+    {
+      "id": "B120-INDICATOR-ENABLED",
+      "objetivo": "Flag `enabled` de UIActivityIndicatorView: setEnabled:/isEnabled por despacho (defecto true) sobre la superficie de indicador existente, con semántica fijada: deshabilitado no admite el inicio cubierto hoy (startAnimating sin animación por getter) ni sus eventos cubiertos, rehabilitar restaura exactamente una vez observable",
+      "prioridad": 4,
+      "dependencias": ["B119-PROGRESS-ENABLED"],
+      "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos indicadores (defecto true; mecánica exacta del defecto declarada con líneas contrastada en esta clase)", "con false el inicio cubierto no anima (estado por getter inalterado) ni despacha eventos cubiertos hoy (delta 0); rehabilitar restaura exactamente una vez; lo programático de configuración que siga deshabilitado queda fijado y declarado", "sin regresión B1-B119 (suite completa en verde); resto fuera de alcance declarado sin afirmar"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "7f1ce50",
+      "evidencia": "B119 integrada corrigiendo en destino su afirmación de cierre (el crítico confirmó que UIActivityIndicatorView está modelada —frameworks.go/dyld.go/vistas2d.go— sin rama en el caso setEnabled:/isEnabled); es la subclase pendiente real de la serie",
+      "proxima_accion": "enabled de UIActivityIndicatorView: defecto true y sin inicio de animación cuando está deshabilitado"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

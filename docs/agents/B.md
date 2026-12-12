@@ -8630,8 +8630,9 @@
 
 - Entrega B119 (2026-12-11, misma rama, sin push; commits
   `700e41c` modelo, `d333140` tests —este handoff va en el
-  siguiente). Flag `enabled` de `UIProgressView` (cierre de la
-  serie: última subclase UIControl modelada sin `enabled`)
+  siguiente). Flag `enabled` de `UIProgressView` (la serie
+  sigue abierta: `UIActivityIndicatorView` sigue sin
+  `enabled` modelado, corrección del crítico de B119)
   sobre su superficie real B51 (`setProgress:animated:` con
   float en r2 y clamp [0,1] —NaN⇒0—, getter `progress`; sin
   target/action ni eventos ya en el comentario B51), en el

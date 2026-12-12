@@ -1843,7 +1843,12 @@ de A59 (sin hardcodear claves, conteos ni pasos), hay exactamente **1**:
 (cadena completa literal, como en la ficha corregida de A78). No es un bloque
 cero, así que el fan-in de cero de A69 no le aplica; en su lugar se emite su
 alcance-por-cierre: lo alcanza **1** contaminado de los 775, de **18** pasos
-propios. Su patrón×k propios, recomputando su BFS con los mismos criterios de
+propios. Límite declarado: la identidad de ese contaminador
+alcanzador no es recomputable externamente desde las líneas emitidas (A45
+no vuelca los conjuntos alcanzados) y se verifica por inspección de código
+(`main.go:4279-4290`, bucle sobre `contaminadosLista40`/
+`conjuntosAlcanzados45`) más reproducción numérica en la misma corrida sana.
+Su patrón×k propios, recomputando su BFS con los mismos criterios de
 A76/A77, es **{} con k=0**. Reconciliación en esta pasada: este subconjunto
 ==2 suma 2 pasos y su conteo (1) está dentro del rango [2-10] de A67 presente
 en la misma salida (14 bloques / 95 pasos; sin presentarlo como si A67 ya lo

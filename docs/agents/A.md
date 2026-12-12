@@ -3304,9 +3304,25 @@
     sin presentarlo como si A67 ya lo emitiera; la suma de los 103 sigue
     siendo 1663693 con los 34 ceros de A66 idénticos. Alcance-por-cierre
     rotulado como tal (no fan-in de cero de A69: tiene 2 pasos, no 0) y
-    patrón×k propios {} con k=0 de su BFS. Nada sobre por qué tiene 2
+    patrón×k propios {} con k=0 de su BFS. Límite declarado: la identidad
+    del contaminador alcanzador (1 contaminado de 18 pasos propios cuyo
+    cierre contiene `thumb:0x6268`) no es recomputable externamente desde
+    las líneas emitidas (A45 no vuelca los conjuntos alcanzados) y se
+    verifica por inspección de código (`main.go:4279-4290`, bucle sobre
+    `contaminadosLista40`/`conjuntosAlcanzados45`) más reproducción
+    numérica en la misma corrida sana. Nada sobre por qué tiene 2
     pasos ese bloque ni viabilidad al «arreglarlo» (decisión D5, fuera de
     alcance).
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.921s` / `ok      nucleo/cpu 0.010s`.
+  - Condición documental del crítico A79 (solo redacción en DISENO §8-A79
+    y la lectura anterior de este handoff; ningún número ni código
+    tocado): declarada explícitamente la identidad del contaminador
+    alcanzador (1 de 18 pasos cuyo cierre contiene `thumb:0x6268`) como
+    no recomputable externamente desde las líneas emitidas (A45 no vuelca
+    los conjuntos) y verificada por inspección de código
+    (`main.go:4279-4290`) más reproducción numérica en la misma corrida
+    sana; la cita acotada queda intacta. Gate de la condición:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.337s` / `ok      nucleo/cpu 0.010s`.

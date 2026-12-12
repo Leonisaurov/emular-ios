@@ -3665,6 +3665,13 @@ func main() {
 	// se cuenta cualquier positivo exactamente en esos valores.
 	conteosMatriz68 := map[string][]int{}
 	pasosMatriz68 := map[string][]int{}
+	// Inicialización previa para TODO grupos60 (condición del crítico A68):
+	// sin esto, un grupo todo-ceros en una traza futura dejaría su fila nil
+	// y el indexado posterior paniquea. Los conteos de esta traza no cambian.
+	for _, g68ini := range grupos60 {
+		conteosMatriz68[g68ini] = make([]int, len(rangos67))
+		pasosMatriz68[g68ini] = make([]int, len(rangos67))
+	}
 	bordes68 := 0
 	for _, clave68 := range lista59 {
 		p68 := pasosPorBloque40[clave68]

@@ -20082,3 +20082,12 @@
 - Comando: `git cherry-pick bf6050e 17775f5`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit31-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 115 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A71-crítica/B94 en curso; el frente V queda libre tras V36 (las treinta y una demos B34–B92 están registradas y verificadas en destino).
+
+### 2026-12-12 07:17 — B94 integrada (escena switch deshabilitado); B95 y V37 asignadas
+- Objetivo: integrar B94 (trigésima segunda escena UIKit con UISwitch deshabilitado) tras crítica APROBAR.
+- Hecho: cherry-pick `18ba77d`..`783a543` → `main` (`39543dc`..`0f6a026` en la línea integrada, sobre la línea real de B93 —nunca merge—): la demo deshabilita su primer switch con `setEnabled:0` desde su ARM (el test no envía ningún setEnabled) y el test por la vía real asevera por getters `isEnabled` false/true e `isOn` antes/después, tap en el deshabilitado (60,42) sin toggle ni marca con la cadena normal observable (ToquesEntregados crece, delta 0), y tap en el habilitado (220,42) con toggle exactamente una vez y «DOS» por igualdad exacta de marcas + delta EventosBucle==1. La doble cita truncada del sha en la entrega quedó descartada como hallazgo por el crítico: ambas son sufijos válidos (9 y 10 caracteres) del sha256 completo `05bddcb13080a3c8f1cde030195ee003bfc8a4f6a972a6c990fb8f9873dc508f`, que es el que consta aquí y en el backlog. Verificado en destino: diff = exactamente los 5 ficheros B94, gate `./maquina ./loader` verde tras el cherry-pick, sha256 completo reverificado y regeneración completa de genbin sin cambios (árbol limpio, 32 escenas byte a byte idénticas); el 8766 sirve la ruta (`200 1703`), aún sin entrada en el manifiesto. Creadas B95 (`enabled` de UISlider) y V37 (registrar uikit32) asignadas a B y V.
+- Comando: `git cherry-pick 18ba77d 08127d9 783a543`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1703`.
+- Estado: HECHO. Siguiente vía: A71-integración/B95/V37 en curso.

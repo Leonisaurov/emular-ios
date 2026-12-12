@@ -6076,6 +6076,44 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Condiciones del crítico B83 (commit `ed9d327`, solo tests —
+  esta nota va en el siguiente; sin cambio de modelo por no
+  haber divergencia): (1) cruce literal a la zona OPUESTA en
+  ambos sentidos fijado por test
+  (`TestNavItemsCruceOpuestaB83`): began izquierda + ended
+  derecha y began derecha + ended izquierda despachan NINGÚN
+  item (ni el capturado ni el de destino), la captura queda
+  limpia (activo/bar/item a cero) y un tercer toque se comporta
+  como la línea base (centro sin captura; tap completo en zona
+  vuelve a despachar, sin tracking residual). El predicado de
+  misma zona ya lo bloqueaba; ahora queda falsado en la zona
+  opuesta, no solo en el centro. (2) Barra bajo ancestro
+  `UIScrollView` desplazado fijado por test
+  (`TestNavItemsScrollDesplazadoB83`): scroll con
+  `ContentOffsetX=40` y barra en coords de contenido (60,0,320,44)
+  → rect efectivo (20,0,320,44) vía `transformadaScrollHit`; el
+  tap en la zona izquierda EFECTIVA (x=50) despacha el item
+  izquierdo y el tap en la coordenada absoluta que sin scroll
+  sería izquierda pero efectiva es centro (x=90) no captura ni
+  despacha. El slot ya derivaba del rect efectivo: sin
+  divergencia, sin cambio de producción.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestNavItems' -v ./maquina/
+    === RUN   TestNavItemsCruceOpuestaB83
+        navbar_items_b83_test.go:294: navitems-cruce-opuesta: izq->der y der->izq sin dispatch, captura limpia y recuperación
+    --- PASS: TestNavItemsCruceOpuestaB83 (0.00s)
+    === RUN   TestNavItemsScrollDesplazadoB83
+        navbar_items_b83_test.go:356: navitems-scroll: el slot deriva del rect efectivo (offset x=40), no del absoluto
+    --- PASS: TestNavItemsScrollDesplazadoB83 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.006s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.357s
+    ok  \tnucleo/loader\t0.004s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

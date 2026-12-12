@@ -446,4 +446,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B114: cuadragésima segunda escena web (refresh deshabilitado) uikit42.json.
+	if err := escribirUIKit42Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

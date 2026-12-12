@@ -3598,7 +3598,7 @@
       "prioridad": 4,
       "dependencias": ["B114-DEMO-REFRESH-ENABLED", "V46-REGISTRO-UIKIT41"],
       "criterios_aceptacion": ["entrada uikit42 («UIKit 42») con estado verificada solo a la evidencia Go (primer refresh deshabilitado por la demo con setEnabled:0 sin inicio tras tap/beginRefreshing, con isRefreshing inalterado por getter; habilitado inicia exactamente true una vez con su título intacto, de TestDemoUIKit42B114) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V46 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "2c612ec",

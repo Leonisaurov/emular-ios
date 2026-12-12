@@ -20438,3 +20438,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok` y PASS; regeneración sin cambios; `200 1610`.
 - Estado: HECHO (B114). Siguiente vía: A83/B115/V47 en curso.
+
+### 2026-12-12 12:20 — V47 integrada (registro de uikit42); gate con click «UIKit 42» en destino
+- Objetivo: integrar V47 (cuadragésima segunda demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `6361786`+`9f8d53c` → `main` (`1c83340`..`665b488`, sobre la línea real `7e630e2`): entrada «UIKit 42» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B114 (primer refresh deshabilitado por la demo con setEnabled:0 sin inicio tras tap/beginRefreshing, con isRefreshing inalterado por getter; habilitado inicia exactamente true una vez con su título intacto) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 62, grid 56 = 52 sin dock + 4 duplicadas del dock, dock 4, esDemo 54; el «54 DEMOS» del HUD es la tercera definición sin las 2 ipa-ref). El crítico no re-ejecutó la sonda (lista de eventos `incierto`), así que el gate conjunto en destino lo cierra el orquestador aquí con números propios: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda con espera al motor listo: click `.app[data-app="UIKit 42"]` → `sel="UIKit 42"`, `bundle=demo.nucleo.uikit42`, `pasos=117`, `pixeles=153600`, eventos reales `setAttributedTitle:`/`setEnabled:` sobre los refresh controls.
+- Comando: `git cherry-pick 6361786 9f8d53c`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit42-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 117 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A83-crítica/B115 en curso; el frente V queda libre tras V47 (las cuarenta y dos demos B34–B114 están registradas y verificadas en destino).

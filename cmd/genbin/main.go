@@ -374,4 +374,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B90: trigésima escena web (bar item deshabilitado) uikit30.json.
+	if err := escribirUIKit30Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

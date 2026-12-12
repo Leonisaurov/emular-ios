@@ -7382,6 +7382,73 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B101 (2026-12-11, misma rama, sin push; commits
+  `08a74b1` modelo, `2657a09` tests —este handoff va en el
+  siguiente). Flag `enabled` de `UIPageControl` sobre su
+  superficie existente (captura began tracking-gated; ended
+  aplica ±1 según su mitad —borde exacto a la derecha— con
+  topes sin envolver y guarda X/Y + viewports de B66;
+  `valueChanged` solo si la página cambia), reutilizando los
+  patrones B89/B91-condición/B93/B95/B97/B99 distinguidos por
+  clase del receptor en el caso existente, sin camino paralelo:
+  `setEnabled:` (bool r2, ≠0 habilita) e `isEnabled` (bool 0/1
+  en r0) **solo para UIPageControl** en esta tarea
+  (searchbar/picker y los ya cubiertos en sus propias tareas no
+  cambian y su enabled no se afirma).
+  - MECÁNICA EXACTA DEL DEFECTO: flag interno invertido
+    (`PaginaDeshabilitado`, cero = habilitado). La vista del
+    page control NO nace en `alloc` (ese caso solo crea estado
+    para recognizers/botón/stepper; la del page control es
+    perezosa vía `obtenerVista` en init/`setNumberOfPages:`),
+    así que el defecto TRUE vale por valor cero y el getter sin
+    vista devuelve true sin crearla (fijado por test: getter
+    tras alloc a secas ⇒ true y ninguna vista nueva observable).
+    Flag por objeto sin contagio entre page controls,
+    round-trip con basura ≠0 incluido.
+  - SEMÁNTICA (fijada por test en AMBAS mitades): con false los
+    taps completos no capturan (el candidato los salta), no
+    cambian `currentPage` (getter antes/después y también
+    intermedio entre mitades) ni despachan `valueChanged`
+    (delta `EventosBucle` 0), con continuación normal
+    observable por fases (vista genérica
+    0x7102/0x7101/0x7100). Rehabilitar con `setEnabled:1`
+    restaura ± con dispatch exactamente una vez por tap en
+    cada mitad (delta == 1 asertado por tap, pin
+    B91-condición). Disable a mitad de gesto (began habilitado
+    → `setEnabled:0` → ended) sin cambio de página ni dispatch
+    (guarda en aplicar; el despachador limpia la captura), tap
+    posterior tampoco hasta rehabilitar. Un page control
+    deshabilitado superpuesto encima (objeto mayor) NO bloquea
+    al habilitado debajo: el candidato lo salta y el de debajo
+    captura y aplica (fijado por test). Precedencia del page
+    control intacta (tras Picker en la cadena existente; su
+    guarda X de B66 sigue aplicando a los habilitados).
+  - PINTADO DECLARADO: sin distinción visual por enabled (el
+    pintor solo distingue la página actual por sus puntos; no
+    se inventa ningún gris); el dispatch es la evidencia.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPageControlEnabled' -v ./maquina/
+    === RUN   TestPageControlEnabledRoundTripB101
+        pagecontrol_enabled_b101_test.go:74: page-enabled-roundtrip: defecto true perezoso, round-trip con basura y sin contagio
+    --- PASS: TestPageControlEnabledRoundTripB101 (0.00s)
+    === RUN   TestPageControlEnabledDeshabilitadoMitadesB101
+        pagecontrol_enabled_b101_test.go:121: page-enabled-deshabilitado: ambas mitades sin cambio ni dispatch, continuación normal
+    --- PASS: TestPageControlEnabledDeshabilitadoMitadesB101 (0.00s)
+    === RUN   TestPageControlEnabledRehabilitadoMitadesB101
+        pagecontrol_enabled_b101_test.go:154: page-enabled-rehabilitado: ± restauran con dispatch exactamente una vez por tap
+    --- PASS: TestPageControlEnabledRehabilitadoMitadesB101 (0.00s)
+    === RUN   TestPageControlEnabledMitadVecinoB101
+        pagecontrol_enabled_b101_test.go:223: page-enabled-mitad-vecino: mitad sin cambio ni dispatch y superpuesto no bloquea
+    --- PASS: TestPageControlEnabledMitadVecinoB101 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.003s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.552s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

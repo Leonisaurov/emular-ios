@@ -2688,7 +2688,7 @@
       "prioridad": 4,
       "dependencias": ["B81-UISTACKVIEW"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera los tres framesresultantes del layout fijado por la demo (getter frame de cada subview), con volcados literales", "generador determinista sin regresión en escenas 1-25 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B81 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "7fd2729",
@@ -2707,6 +2707,32 @@
       "commit_base": "8b32a18",
       "evidencia": "A63: las colas tras el top-2 cierran por grupo (suma 126444) reconciliadas con A60/A62; el inventario de A59 usa el campo Thumb en su orden pero nunca se ha emitido el desagregado ARM/Thumb de bloques y pasos",
       "proxima_accion": "Emitir conteos y pasos propios por modo ARM/Thumb desde el inventario de A59, reconciliando con A60"
+    },
+    {
+      "id": "B83-NAVBAR-BUTTONS",
+      "objetivo": "Botones laterales en la barra de navegación: leftBarButtonItem/rightBarButtonItem (UIBarButtonItem de B68) fijados por despacho sobre la UINavigationBar existente, con tap en la zona del item que despacha su acción (IMP capturado) y título del item pintado/legible según el camino compartido",
+      "prioridad": 4,
+      "dependencias": ["B82-DEMO-STACKVIEW"],
+      "criterios_aceptacion": ["setLeftBarButtonItem:/setRightBarButtonItem: (o la superficie mínima declarada sobre tu UINavigationBar) con round-trip por getter de la identidad del item en dos objetos", "tap en la zona izquierda/derecha despacha la acción del item correspondiente (PC del IMP, una vez por gesto tracking-gated); tap en el centro (título) no despacha ningún item", "sin item fijado las zonas laterales no despachan (declarado); sin regresión B1-B82 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "5f59fc4",
+      "evidencia": "B82 integrada (escena stack view verificada en destino con sha); la UINavigationBar existente no modela items laterales despachables (UIBarButtonItem B68 solo despacha dentro de UIToolbar)",
+      "proxima_accion": "Items laterales en la nav bar: fijación por despacho y tap por zona que despacha la acción del item"
+    },
+    {
+      "id": "V31-REGISTRO-UIKIT26",
+      "objetivo": "Registrar en el manifiesto la vigesimosexta demo UIKit de B82 (web/demos/uikit26.json, bundle demo.nucleo.uikit26, stack view) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B82-DEMO-STACKVIEW", "V30-REGISTRO-UIKIT25"],
+      "criterios_aceptacion": ["entrada uikit26 («UIKit 26») con estado verificada solo a la evidencia Go (stack fijado por la demo a eje 0/spacing 10 con tres arranged subviews en orden y frames exactos por getter, y la cuarta vista no-anadida con su frame intacto, de TestDemoUIKit26B82) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V30 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "9f73fa2",
+      "evidencia": "B82 integrada en main (demo uikit26 verificada por loader+Ejecutar, sha dc911d0b…33d2ec9 reverificado en destino con regeneración limpia, ruta 200 2071 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V30 probado veinticinco veces",
+      "proxima_accion": "Entrada UIKit 26 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

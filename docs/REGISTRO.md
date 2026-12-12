@@ -19879,3 +19879,12 @@
   `grep -o "identicas=229" ~/Develop/.tmp/critico-a63.txt` (volcado de la corrida sana del crítico).
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A64/B82-integración en curso; el frente V queda libre tras V30.
+
+### 2026-12-12 06:14 — B82 integrada (escena stack view); B83 y V31 asignadas
+- Objetivo: integrar B82 (vigesimosexta escena UIKit con UIStackView) tras crítica APROBAR.
+- Hecho: cherry-pick `d791b1f`..`4dec15e` → `main` (`d15c824`..`5f59fc4` en la línea integrada, sobre la línea real de B81 —nunca merge—): la demo fija eje 0/spacing 10 a su stack y añade tres subvistas en orden con `addArrangedSubview:` (la cuarta vista va solo con `addSubview:`, como control), y el test por la vía real asevera por getter frame los tres subrects exactos (20,20,300,100)/(20,130,300,100)/(20,240,300,100) con el control intacto en (10,420,100,40) no tocado por el layout —discriminante ejecutado por el crítico—. Salvedad menor asentada: axis=0 coincide con el defecto de B81, así que el getter por sí solo no discrimina «fijado por la demo» frente a defecto; la evidencia del setter es el ARM generado (svc #7 desde la demo) más el spacing 10≠defecto leído por getter, y la cadena generador→JSON queda cerrada por regeneración byte-idéntica. Verificado en destino: diff = exactamente los 5 ficheros B82, gate `./maquina ./loader` verde tras el cherry-pick, sha256 `dc911d0b…33d2ec9` reverificado y regeneración completa de genbin deja el árbol limpio (las 26 escenas byte a byte idénticas); el 8766 sirve la ruta (`200 2071`), aún sin entrada en el manifiesto. Creadas B83 (items laterales en la nav bar) y V31 (registrar uikit26) asignadas a B y V.
+- Comando: `git cherry-pick d791b1f a72e76e 4dec15e`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 2071`.
+- Estado: HECHO. Siguiente vía: A64/B83/V31 en curso.

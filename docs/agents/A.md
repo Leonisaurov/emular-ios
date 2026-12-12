@@ -2646,3 +2646,44 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.916s` / `ok      nucleo/cpu 0.010s`.
+
+- A63-COLA-GRUPO (2026-12-12; commits `f8dfaf2` perfil,
+  `4c9543e` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): cola tras el top-2 por
+  grupo sobre el mismo inventario ordenado de A59 (cola = total − top2,
+  pasos y % intra-grupo; bloques en cola = max(0, n−2)). Disco al ~100 %:
+  dos intentos abortaron por ENOSPC literal en el tramo WASM
+  (`write …/imagen.bin: no space left on device`, `eqTraspasoWasm=false`,
+  no usados como evidencia); se liberó solo con `go clean -cache` y el
+  par sano final no registró ENOSPC.
+  - Tabla literal de colas (idéntica en las dos corridas sanas salvo
+    TIEMPO; solo pares con `eqTraspasoWasm=true` cuentan, verificado en
+    ambas; las 103 líneas A59, el desglose A60, la curva A61 y la tabla
+    A62 idénticos):
+    desplazamiento: total 1541496, top1 `0x627BA` 877352, top2Acum 1417642,
+    **cola 123854 (8,03 %) en 22 bloques**;
+    blx-reg (39118): cola **1470 (3,76 %) en 43**;
+    extender (79147): cola **1066 (1,35 %) en 13**;
+    mul (149): cola **47 (31,54 %) en 5**;
+    tabla(42) (48): cola **7 (14,58 %) en 2**;
+    tabla(43) (1887): cola **0 en 0 bloques** (top2 = total, 2 bloques);
+    mla (1792): cola **0 en 0** (bloque único);
+    registro (56): cola **0 pasos en 3 bloques** (top2 = total).
+    Suma de colas: **126444 pasos**; totales por grupo reconciliados
+    contra A60 y top-1/top-2 contra A62 en la misma pasada (en particular
+    desplazamiento 877352/1417642).
+    `A63_COLAS … sumaColas=126444 sumaGruposA60=1663693 coincide=true`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62 intactos
+    y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita acotada de A59–A62: la reconciliación fuerte es la agregación
+    sobre las líneas emitidas del inventario; los flags internos no son
+    guardas independientes. Tras el top-2 quedan colas pequeñas en todos
+    los grupos (la mayor, desplazamiento, es el 8,0 % intra-grupo). Nada
+    de que «arreglando X» la ruta acumulativa sea viable (medición
+    posterior y decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.907s` / `ok      nucleo/cpu 0.010s`.

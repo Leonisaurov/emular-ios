@@ -1832,14 +1832,18 @@ func (m *Maquina) atenderSVC(numero uint32) {
 		_ = m.Llamar("_UIApplicationMain")
 	case SvcEventoFin:
 		desdeStub := m.EnStubEvento()
+		saltoPrevio := m.CPU.SaltoSVC
 		m.FinalizarEvento()
-		if desdeStub && m.CPU.SaltoSVC == 0 && m.EventoActivo {
+		if desdeStub && m.EventoActivo && m.Registros.R[15] != saltoPrevio {
 			// B80: solo cuando el svc del stub corre en el intérprete:
 			// su avance secuencial pisaría el PC del evento que el
 			// drenado bypass (FinalizarEvento) acaba de arrancar; se
 			// cede el control al destino con SaltoSVC, como al IMP
 			// de un msgSend (interprete.go OperacionSVC). Fuera del
-			// stub (llamadas directas del arnés) no se toca.
+			// stub (llamadas directas del arnés) no se toca. En modo
+			// scopes FinalizarEvento ya fijó SaltoSVC=marco.pc antes
+			// de drenar (condición B80): manda el destino nuevo si
+			// difiere del SaltoSVC previo a finalizar.
 			m.CPU.SaltoSVC = m.Registros.R[15]
 		}
 	default:

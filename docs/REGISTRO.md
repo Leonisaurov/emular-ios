@@ -19545,3 +19545,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios.
 - Estado: HECHO. Siguiente vía: A49/B64/V22 en curso.
+
+### 2026-12-12 04:15 — V22 integrada (registro de uikit17); gate con click «UIKit 17» en destino
+- Objetivo: integrar V22 (decimoséptima demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `67419f1`+`fc817f9` → `main` (`455b513`..`18560ca`): entrada «UIKit 17» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B63 (edge-pan adjunto con began en banda y translation (40,20) leída en callback, fuera de banda sin captura) y conteos por réplica del crítico (lista 37; grid 31 items = 27 sin dock + 4 duplicadas del dock; dock 4). Gate en destino: `cdp-check` del 8766 `"ok": true` y sonda propia del orquestador con espera al motor listo: click `.app[data-app="UIKit 17"]` → `sel="UIKit 17"`, `bundle=demo.nucleo.uikit17`, `pasos=82`, `pixeles=153600`, evento real `addGestureRecognizer: 0x4008 adjunto a 0x4004`. Nota menor del crítico asentada: el `estadoDetalle` omite «ended→possible» (presente en B.md de main) sin falsear lo afirmado.
+- Comando: `git cherry-pick 67419f1 fc817f9`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit17-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 82 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A49-crítica/B64-crítica en curso; el frente V queda libre tras V22 (las diecisiete demos B34–B63 están registradas y verificadas en destino).

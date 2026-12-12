@@ -2376,3 +2376,57 @@ Verificación V41 (literal): `node --check web/demos.js` y
 clave `"UIKit 36": "uikit36"` y de la opción `value="uikit36"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V42 — Registro de la trigesimoseptima demo UIKit de B104 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B103–B105: search bar deshabilitada, demo
+uikit37, picker y sonda); nada de V1–V41 se perdió al hacer
+`git reset --hard main` (punta tras la integración B105), y el árbol
+quedó limpio incluido `docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V41 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit37"`, nombre visible
+  «UIKit 37», `bundle "demo.nucleo.uikit37"`, `archivo
+  "demos/uikit37.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de buscador sin CSS
+  nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "buscador
+  deshabilitado UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 51`, siguiente al de «UIKit 36»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  primera search bar deshabilitada por la demo con `setEnabled:0` sin
+  cambio de texto ni marca (getter inalterado tras tap+edición);
+  habilitada edita a «Hola!» con su marca exactamente una vez y delta
+  asertado (`TestDemoUIKit37B104`, `docs/agents/B.md:7628-7632`);
+  ruta HTTP 200 (2084 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 37": "uikit37"` en `DEMOS_POR_APP`, junto a
+  «UIKit 36» (nunca por bundle).
+- `web/index.html`: `<option value="uikit37">UIKit 37 · buscador
+  deshabilitado</option>` en `#demo-select`, tras la de UIKit 36.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V41): antes grid generado 50
+items (46 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 56; después **grid generado 51 items (47 sin dock + 4
+duplicadas) / dock 4 / lista 57**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v42.mjs`): click en
+`.app[data-app="UIKit 37"]` → Ejecutar (un lote; la demo termina en 139
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit37`, eventos `UISearchBar alloc` /
+`initWithFrame:` / `setText:` ×2 / `setDelegate:` ×2 / `setEnabled:`
+reales, `errores=[]`. Captura `~/Develop/.tmp/v42-uikit37.png`: las dos
+search bars visibles en el teléfono. El gate conjunto en destino (8766,
+`cdp-check` + click «UIKit 37») lo ejecuta el orquestador al integrar.
+
+Verificación V42 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit37.json` → `200 2084`;
+`curl …/demos.js` → `200 68143` (8772 de este worktree); grep de la
+clave `"UIKit 37": "uikit37"` y de la opción `value="uikit37"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

@@ -5561,6 +5561,77 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B78 (2026-12-11, misma rama, sin push; commits `503b6d1`
+  caracterización, `1d29016` modelo, `19a0b84` tests —este
+  handoff va en el siguiente). API común
+  `cancelsTouchesInView` sobre el registro compartido `panRecogDe`
+  (como `enabled` B70 y `view` B72), sin camino paralelo:
+  `setCancelsTouchesInView:` (bool r2, basura ≠0 ⇒ true como en
+  B70) y `cancelsTouchesInView` (bool r0), flag por objeto.
+  DEFECTO **true** tras alloc/initWithTarget: para todos los
+  tipos (nace en `panRecogDe`; fijado por test en pan y tap,
+  resto por construcción compartida declarada). Round-trip en
+  ambos sentidos y sin contagio entre dos recognizers fijados
+  por test.
+  - LÍNEA BASE caracterizada ANTES de implementar
+    (`TestCancelsTouchesLineaBaseB78`): durante un pan capturado
+    la vista adjunta **no recibe ningún toque**: began/moved/
+    ended despachan una vez al IMP del recognizer y nunca a los
+    PCs de la vista genérica (0x7102/0x7101/0x7100). Con true la
+    entrega es exactamente esa línea base
+    (`TestCancelsTouchesTrueEsLineaBaseB78`); la suite B1–B77
+    verde es la evidencia de no-regresión.
+  - BLOQUEO de la semántica false (declarado, sin simular): con
+    false el flag se guarda/leé y el tracking del pan sigue
+    intacto (captura y despacha began/changed/ended, vuelve a
+    `possible`; `enabled` B70 sigue mandando aparte), pero la
+    vista adjunta **no** recibe touchesMoved/touchesEnded
+    simultáneos porque la maquinaria impide una segunda entrega
+    en la misma fase sin una cola nueva: evidencia —
+    `maquina/dyld.go:3553` `iniciarEvento4` rechaza un segundo
+    evento con uno activo salvo anidamiento por entorno
+    (`IOS_TOUCH_NESTED`/`IOS_ACEL_NESTED`, `maquina/maquina.go:98`
+    y ss.), y las fases del recognizer retornan tras despachar
+    al IMP sin alcanzar la cadena normal de la vista
+    (`maquina/dyld.go:4440` moved de pan; bloque ended en
+    `maquina/dyld.go:4444`); no existe cola de toques pendientes
+    en el handler de entrega. Realizar false exigiría esa cola
+    (camino paralelo de entrega), prohibido por el punto 2 del
+    encargo sin acotarla. SIGUIENTE VÍA concreta: cola acotada
+    de UN toque pendiente (vista+selector fase) procesada al
+    terminar el evento del recognizer en
+    `terminarEvento` (`maquina/maquina.go:847` zona), armada solo
+    con flag=false y solo para pan moved/ended, con su propia
+    batería (robo de slot, pinch/dos dedos, scopes) antes de
+    quitar el bloqueo. Fijado contra pan; tap/long-press por
+    construcción compartida declarada. Exclusión por objeto
+    mayor, precedencia tras alerta, robo de slot y rutas de
+    uno/dos dedos intactas (suite verde).
+  - Nota de entorno: el disco estaba al 98 % (437M libres) y se
+    liberó con `go clean -cache` sin borrar temporales ajenos.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestCancelsTouches' -v ./maquina/
+    === RUN   TestCancelsTouchesLineaBaseB78
+        cancelstouches_b78_test.go:40: cancels-base: began/moved/ended despachan solo al recognizer; la vista no recibe touches
+    --- PASS: TestCancelsTouchesLineaBaseB78 (0.00s)
+    === RUN   TestCancelsTouchesDefectoRoundTripB78
+        cancelstouches_b78_test.go:94: cancels-defecto-roundtrip: defecto true en pan/tap, round-trip con basura y sin contagio
+    --- PASS: TestCancelsTouchesDefectoRoundTripB78 (0.00s)
+    === RUN   TestCancelsTouchesTrueEsLineaBaseB78
+        cancelstouches_b78_test.go:123: cancels-true: entrega identica a la linea base caracterizada
+    --- PASS: TestCancelsTouchesTrueEsLineaBaseB78 (0.00s)
+    === RUN   TestCancelsTouchesFalseBloqueoB78
+        cancelstouches_b78_test.go:167: cancels-false-bloqueo: flag y tracking intactos; ENTREGA A LA VISTA BLOQUEADA documentada (sin cola de eventos)
+    --- PASS: TestCancelsTouchesFalseBloqueoB78 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.003s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.204s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -1831,7 +1831,17 @@ func (m *Maquina) atenderSVC(numero uint32) {
 	case SvcUIApplicationMain:
 		_ = m.Llamar("_UIApplicationMain")
 	case SvcEventoFin:
+		desdeStub := m.EnStubEvento()
 		m.FinalizarEvento()
+		if desdeStub && m.CPU.SaltoSVC == 0 && m.EventoActivo {
+			// B80: solo cuando el svc del stub corre en el intérprete:
+			// su avance secuencial pisaría el PC del evento que el
+			// drenado bypass (FinalizarEvento) acaba de arrancar; se
+			// cede el control al destino con SaltoSVC, como al IMP
+			// de un msgSend (interprete.go OperacionSVC). Fuera del
+			// stub (llamadas directas del arnés) no se toca.
+			m.CPU.SaltoSVC = m.Registros.R[15]
+		}
 	default:
 		m.Diag.Evento("hle", fmt.Sprintf("svc #%d sin manejador", numero))
 	}

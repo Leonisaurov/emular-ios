@@ -1879,3 +1879,57 @@ Verificación V32 (literal): `node --check web/demos.js` y
 clave `"UIKit 27": "uikit27"` y de la opción `value="uikit27"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V33 — Registro de la vigesimoctava demo UIKit de B86 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B85/B86: tab bar controller, demo uikit28 y
+tests); nada de V1–V32 se perdió al hacer `git reset --hard main`
+(punta tras la integración B86), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V32 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit28"`, nombre visible
+  «UIKit 28», `bundle "demo.nucleo.uikit28"`, `archivo
+  "demos/uikit28.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de tab bar inferior
+  sin CSS nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "controlador de
+  pestañas UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 42`, siguiente al de «UIKit 27»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  controller con 2 VCs fijados por la demo e índice 1 leídos por
+  getters, tap en segmento 0 cambiando solo a 0 y re-tap sin cambio
+  (`TestDemoUIKit28B86`, `docs/agents/B.md:6332-6336`); ruta HTTP 200
+  (1239 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 28": "uikit28"` en `DEMOS_POR_APP`, junto a
+  «UIKit 27» (nunca por bundle).
+- `web/index.html`: `<option value="uikit28">UIKit 28 · controlador de
+  pestañas</option>` en `#demo-select`, tras la de UIKit 27.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V32): antes grid generado 41
+items (37 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 47; después **grid generado 42 items (38 sin dock + 4
+duplicadas) / dock 4 / lista 48**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v33.mjs`): click en
+`.app[data-app="UIKit 28"]` → Ejecutar (un lote; la demo termina en 71
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit28`, eventos `UITabBarController alloc` /
+`setViewControllers:` / `setSelectedIndex:` reales, `errores=[]`.
+Captura `~/Develop/.tmp/v33-uikit28.png`: la tab bar inferior con dos
+segmentos y el índice 1 seleccionado visibles en el teléfono. El gate
+conjunto en destino (8766, `cdp-check` + click «UIKit 28») lo ejecuta el
+orquestador al integrar.
+
+Verificación V33 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit28.json` → `200 1239`;
+`curl …/demos.js` → `200 55606` (8772 de este worktree); grep de la
+clave `"UIKit 28": "uikit28"` y de la opción `value="uikit28"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

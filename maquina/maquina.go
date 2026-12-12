@@ -1209,6 +1209,27 @@ func (m *Maquina) AtenderFlujoEventos() bool {
 			return true
 		}
 	}
+	if !m.EventoActivo && len(m.colaToques) > 0 && !m.colaToques[0].bypass {
+		// B127: ítem legado encolado antes de quedar terminada
+		// (p. ej. el ended de un pan capturado al que un evento
+		// ocupado dejó el flujo en terminada): Paso no corre en
+		// terminada y su drenado FIFO nunca lo entregaría. Se
+		// drena secuencial aquí, espejo del bypass de arriba y
+		// del drenado en Paso (mismo reset de latch por ítem,
+		// entrega por enviarToqueSelector); el latch global no
+		// se toca fuera de este drenado (intención B27 intacta:
+		// el idle intercalado sin cola encolada no cierra pans).
+		t := m.colaToques[0]
+		m.colaToques = m.colaToques[1:]
+		m.tocoPendiente = false
+		m.colaToqueSel = ""
+		m.ToquesUIKit = false
+		m.terminada = false
+		_ = m.enviarToqueSelector(t.sel, t.x, t.y)
+		if m.EventoActivo {
+			return true
+		}
+	}
 	// UIKit entrega los eventos de ciclo de vida aunque el flujo de arranque
 	// haya vuelto al punto de salida.
 	return m.DespacharEventoUI()

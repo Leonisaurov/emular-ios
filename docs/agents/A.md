@@ -2994,3 +2994,41 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.049s` / `ok      nucleo/cpu 0.009s`.
+
+- A72-FANIN-POR-GRUPO (2026-12-12; commits `ef95ee5` perfil,
+  `9e3688c` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): agregado por grupo de
+  los fan-ins de A69 computados en esta misma pasada (sin pegar totales
+  de pasadas anteriores como literales).
+  - Tabla literal por grupo (idéntica en las dos corridas sanas salvo
+    TIEMPO; solo pares con `eqTraspasoWasm=true` cuentan, verificado en
+    ambas; las 103 líneas A59 y la tabla fan-in A69 idénticas):
+    desplazamiento ceros=5 fanInCero=4 sumaFanIns=53
+    sumaPasosFanIn=332462;
+    extender ceros=4 fanInCero=2 sumaFanIns=86 sumaPasosFanIn=333947;
+    blx-reg ceros=21 fanInCero=3 sumaFanIns=514 sumaPasosFanIn=37526;
+    tabla(43) ceros=0 fanInCero=0 sumaFanIns=0 sumaPasosFanIn=0;
+    mla ceros=0 fanInCero=0 sumaFanIns=0 sumaPasosFanIn=0;
+    mul ceros=1 fanInCero=0 sumaFanIns=33 sumaPasosFanIn=1485;
+    registro ceros=3 fanInCero=0 sumaFanIns=30 sumaPasosFanIn=394;
+    tabla(42) ceros=0 fanInCero=0 sumaFanIns=0 sumaPasosFanIn=0.
+    `A72_GRUPO_CEROS … sumaBloques=34 sumaFanIns=716
+    sumaPasosFanIns=705814 coincideA69=true`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/
+    A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/
+    A63/A64/A65/A66/A67/A68/A69/A70/A71 intactos y snapshots
+    `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita acotada de A59–A71: lo fuerte es la agregación sobre las
+    líneas/cierres emitidos de esta corrida; los flags internos no son
+    guardas independientes. Doble conteo declarado (un contaminado que
+    alcanza dos ceros —también del mismo grupo— cuenta dos veces: las
+    sumas por grupo no son contaminados ni pasos disjuntos, no son 775 ni
+    6414123); los 9 ceros con fanIn=0 caen en desplazamiento (4),
+    extender (2) y blx-reg (3), sin aportar a las sumas. Nada sobre por
+    qué tienen 0 los bloques cero ni viabilidad al «arreglar» familia
+    alguna (decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.067s` / `ok      nucleo/cpu 0.010s`.

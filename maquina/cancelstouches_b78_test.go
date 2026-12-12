@@ -123,42 +123,75 @@ func TestCancelsTouchesTrueEsLineaBaseB78(t *testing.T) {
 	t.Logf("cancels-true: entrega identica a la linea base caracterizada")
 }
 
-// TestCancelsTouchesFalseBloqueoB78 (BLOQUEO documentado, B.md
-// B78): con false el flag se guarda/leé y el pan SIGUE capturando
-// y despachando began/changed/ended con normalidad (el flag no
-// deshabilita ni altera el tracking; enabled B70 sigue mandando),
-// pero la entrega SIMULTÁNEA de touchesMoved/touchesEnded a la
-// vista adjunta NO está implementada ni se afirma: la maquinaria
-// de eventos admite un solo evento activo (dyld.go
-// iniciarEvento4; las fases del recognizer retornan tras
-// despachar al IMP, dyld.go touchesMoved/Ended) y la cola de
-// toques existente (colaToques en dyld.go/maquina.go) lleva solo
-// x,y,sel sin vista ni bypass, con panRecogActivo aún true al
-// drenar: inútil para la doble entrega de false (B.md B78,
-// condición editorial: siguiente vía = extender toqueEnCola).
-// Este test fija solo flag+tracking intactos, sin entrega a la
-// vista que falsar porque no se afirma.
-func TestCancelsTouchesFalseBloqueoB78(t *testing.T) {
+// TestCancelsTouchesFalseDobleEntregaB79 (vía B78 ejecutada en
+// B79): con false, el pan puro despacha began/changed/ended a su
+// IMP y la vista adjunta recibe además touchesMoved (0x7101) al
+// terminar el evento del moved y touchesEnded (0x7100) al soltar,
+// en ese orden y sin segundo evento concurrente (cola existente
+// extendida con vista+bypass, drenada en FinalizarEvento). El
+// began NO entrega a la vista (alcance acotado B79: moved/ended).
+func TestCancelsTouchesFalseDobleEntregaB79(t *testing.T) {
 	m, vistaObj, panObj := crearViewB72(t, "pan")
 	adjuntarB72(t, m, vistaObj, panObj)
 	enviarMensajeHLE(t, m, panObj, "setCancelsTouchesInView:", 0, 0, 0)
 	if cancelaB78(t, m, panObj) {
 		t.Fatal("precondición: flag no quedó false")
 	}
-	for _, fase := range []struct {
-		nombre string
-		x, y   float32
-	}{
-		{"began", 100, 100}, {"moved", 130, 120}, {"ended", 130, 120},
-	} {
-		enviarPanB27(t, m, fase.nombre, fase.x, fase.y)
-		if m.Registros.R[15] != impPanB45 {
-			t.Fatalf("%s con false: PC=0x%X, esperado el IMP del recognizer (tracking intacto)", fase.nombre, m.Registros.R[15])
-		}
-		cerrarEventoPanB27(m)
+
+	// Began: solo recognizer (sin bypass en esta fase, acotado).
+	enviarPanB27(t, m, "began", 100, 100)
+	if m.Registros.R[15] != impPanB45 {
+		t.Fatalf("began con false: PC=0x%X, esperado el IMP del recognizer", m.Registros.R[15])
+	}
+	if len(m.colaToques) != 0 {
+		t.Fatalf("began encoló %d ítems, esperado 0 (alcance moved/ended)", len(m.colaToques))
+	}
+	cerrarEventoPanB27(m)
+	if m.EventoActivo || m.Registros.R[15] == 0x7102 {
+		t.Fatalf("tras began: activo=%v PC=0x%X, esperado sin evento ni vista", m.EventoActivo, m.Registros.R[15])
+	}
+
+	// Moved: recognizer primero; al cerrar su evento, la vista
+	// recibe touchesMoved (0x7101) como evento secuencial.
+	enviarPanB27(t, m, "moved", 130, 120)
+	if m.Registros.R[15] != impPanB45 {
+		t.Fatalf("moved con false: PC=0x%X, esperado el IMP del recognizer primero", m.Registros.R[15])
+	}
+	if len(m.colaToques) != 1 || !m.colaToques[0].bypass || m.colaToques[0].vista != vistaObj ||
+		m.colaToques[0].sel != "touchesMoved:withEvent:" {
+		t.Fatalf("cola tras moved=%+v, esperado 1 bypass a la vista adjunta touchesMoved", m.colaToques)
+	}
+	cerrarEventoPanB27(m) // termina el IMP del recognizer -> drena bypass
+	if m.Registros.R[15] != 0x7101 {
+		t.Fatalf("tras cerrar moved del recognizer: PC=0x%X, esperado touchesMoved de la vista 0x7101", m.Registros.R[15])
+	}
+	if !m.EventoActivo || len(m.colaToques) != 0 {
+		t.Fatalf("vista moved: activo=%v cola=%d, esperado evento de vista sin cola", m.EventoActivo, len(m.colaToques))
+	}
+	cerrarEventoPanB27(m) // termina el IMP de la vista
+	if m.EventoActivo {
+		t.Fatal("el IMP de la vista (moved) no cerró")
+	}
+
+	// Ended: recognizer ended una vez y a possible; la vista
+	// recibe touchesEnded (0x7100) al cerrar aquel, sin duplicar.
+	enviarPanB27(t, m, "ended", 130, 120)
+	if m.Registros.R[15] != impPanB45 {
+		t.Fatalf("ended con false: PC=0x%X, esperado el IMP del recognizer primero", m.Registros.R[15])
+	}
+	if len(m.colaToques) != 1 || !m.colaToques[0].bypass || m.colaToques[0].sel != "touchesEnded:withEvent:" {
+		t.Fatalf("cola tras ended=%+v, esperado 1 bypass touchesEnded", m.colaToques)
+	}
+	cerrarEventoPanB27(m)
+	if m.Registros.R[15] != 0x7100 {
+		t.Fatalf("tras cerrar ended del recognizer: PC=0x%X, esperado touchesEnded de la vista 0x7100", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+	if m.EventoActivo || len(m.colaToques) != 0 {
+		t.Fatalf("tras ended de la vista: activo=%v cola=%d, esperado limpio", m.EventoActivo, len(m.colaToques))
 	}
 	if got := estadoPanB42(t, m, panObj); got != gestoPosible {
-		t.Fatalf("estado tras ended con false=%d, esperado possible(0)", got)
+		t.Fatalf("estado tras ended con false=%d, esperado possible(0) sin ended perdido/duplicado", got)
 	}
 	if cancelaB78(t, m, panObj) {
 		t.Fatal("el flag cambió durante el gesto, esperado false estable")
@@ -168,5 +201,80 @@ func TestCancelsTouchesFalseBloqueoB78(t *testing.T) {
 	if m.Registros.R[0] == 0 {
 		t.Fatal("isEnabled=false inesperado: cancels=false no debe deshabilitar")
 	}
-	t.Logf("cancels-false-bloqueo: flag y tracking intactos; ENTREGA A LA VISTA BLOQUEADA documentada (sin cola de eventos)")
+	t.Logf("cancels-false-doble: recognizer y vista reciben moved/ended en orden secuencial")
+}
+
+// TestCancelsTouchesFalseSinCapturaB79: con false pero SIN captura
+// (deshabilitado B70 o punto fuera de la vista), la entrega normal
+// a la vista queda intacta (PCs genéricos) y el recognizer no
+// participa ni encola bypass.
+func TestCancelsTouchesFalseSinCapturaB79(t *testing.T) {
+	// (a) Deshabilitado: began/moved caen a la vista (0x7102/0x7101).
+	m, vistaObj, panObj := crearViewB72(t, "pan")
+	adjuntarB72(t, m, vistaObj, panObj)
+	enviarMensajeHLE(t, m, panObj, "setCancelsTouchesInView:", 0, 0, 0)
+	enviarMensajeHLE(t, m, panObj, "setEnabled:", 0, 0, 0)
+	enviarPanB27(t, m, "began", 100, 100)
+	if m.Registros.R[15] != 0x7102 {
+		t.Fatalf("deshabilitado began: PC=0x%X, esperado entrega normal a la vista 0x7102", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+	enviarPanB27(t, m, "moved", 130, 120)
+	if m.Registros.R[15] != 0x7101 {
+		t.Fatalf("deshabilitado moved: PC=0x%X, esperado 0x7101 normal", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+	if len(m.colaToques) != 0 || m.panRecogActivo {
+		t.Fatalf("deshabilitado: cola=%d activo=%v, esperado sin bypass ni captura", len(m.colaToques), m.panRecogActivo)
+	}
+	if got := estadoPanB42(t, m, panObj); got != gestoPosible {
+		t.Fatalf("estado del deshabilitado=%d, esperado possible(0)", got)
+	}
+
+	// (b) Fuera de la vista adjunta (rect 20,20,200,200): normal.
+	m2, vistaObj2, panObj2 := crearViewB72(t, "pan")
+	adjuntarB72(t, m2, vistaObj2, panObj2)
+	enviarMensajeHLE(t, m2, panObj2, "setCancelsTouchesInView:", 0, 0, 0)
+	enviarPanB27(t, m2, "began", 10, 10)
+	if m2.panRecogActivo || m2.Registros.R[15] != 0x7102 {
+		t.Fatalf("fuera: activo=%v PC=0x%X, esperado sin captura y entrega normal 0x7102", m2.panRecogActivo, m2.Registros.R[15])
+	}
+	cerrarEventoPanB27(m2)
+	if len(m2.colaToques) != 0 {
+		t.Fatalf("fuera: cola=%d, esperado 0 sin bypass", len(m2.colaToques))
+	}
+	t.Logf("cancels-false-sincaptura: entrega normal intacta deshabilitado y fuera de la vista")
+}
+
+// TestCancelsTouchesFalsePinchNoInteractuaB79: el pinch con
+// cancels=false NO encola bypass (panPuroParaBypass lo excluye por
+// construcción): su secuencia de dos dedos despacha con normalidad
+// y la cola queda vacía al cerrar cada evento (sin entrega doble).
+func TestCancelsTouchesFalsePinchNoInteractuaB79(t *testing.T) {
+	m, esc := crearPinchB58(t, true)
+	enviarMensajeHLE(t, m, esc.pinch, "setCancelsTouchesInView:", 0, 0, 0)
+	if cancelaB78(t, m, esc.pinch) {
+		t.Fatal("precondición: pinch no quedó en false")
+	}
+	enviarPinchB58(t, m, 0, "began", 100, 100)
+	enviarPinchB58(t, m, 1, "began", 200, 100)
+	if m.Registros.R[15] != impPinchB58 {
+		t.Fatalf("pinch began: PC=0x%X, esperado su IMP con false", m.Registros.R[15])
+	}
+	if len(m.colaToques) != 0 {
+		t.Fatalf("pinch encoló %d ítems, esperado 0 (sin bypass para pinch)", len(m.colaToques))
+	}
+	cerrarEventoPanB27(m)
+	if m.Registros.R[15] == 0x7101 || m.EventoActivo {
+		t.Fatalf("tras began pinch: PC=0x%X activo=%v, esperado sin evento de vista", m.Registros.R[15], m.EventoActivo)
+	}
+	enviarPinchB58(t, m, 0, "ended", 100, 100)
+	if m.Registros.R[15] != impPinchB58 {
+		t.Fatalf("pinch ended: PC=0x%X, esperado su IMP", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+	if len(m.colaToques) != 0 {
+		t.Fatalf("pinch ended dejó cola=%d, esperado 0", len(m.colaToques))
+	}
+	t.Logf("cancels-false-pinch: pinch con false despacha normal y no encola bypass")
 }

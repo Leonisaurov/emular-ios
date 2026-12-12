@@ -3762,6 +3762,34 @@ func main() {
 		sumaFanIns69 += f69.n
 		sumaPasosFanIns69 += f69.pasos
 	}
+	// Histograma por multiplicidad de ceros (A70): para cada contaminado de
+	// A40, k = nº de bloques cero (predicado pasosPropios==0) en su conjunto
+	// alcanzado de A40/A45; cubeta k con su conteo y suma de pasos propios.
+	// Reconciliación cruzada en esta pasada: Σk·n(k) == suma de fan-ins de A69.
+	hist70 := map[int]int{}
+	pasosHist70 := map[int]int{}
+	for _, clave70 := range contaminadosLista40 {
+		k70 := 0
+		for _, alc70 := range conjuntosAlcanzados45[clave70] {
+			if pasosPorBloque40[alc70] == 0 {
+				k70++
+			}
+		}
+		hist70[k70]++
+		pasosHist70[k70] += pasosPorBloque40[clave70]
+	}
+	ks70 := make([]int, 0, len(hist70))
+	sumaMult70, sumaPasosHist70 := 0, 0
+	for k70 := range hist70 {
+		ks70 = append(ks70, k70)
+		sumaMult70 += k70 * hist70[k70]
+		sumaPasosHist70 += pasosHist70[k70]
+	}
+	sort.Ints(ks70)
+	partes70 := []string{}
+	for _, k70 := range ks70 {
+		partes70 = append(partes70, fmt.Sprintf("k=%d|contaminados=%d|pasos=%d", k70, hist70[k70], pasosHist70[k70]))
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -4131,5 +4159,7 @@ func main() {
 	}
 	fmt.Printf("A69_FANIN_RESUMEN ceros=%d sumaFanIns=%d sumaPasosFanIns=%d nota=unContaminadoQueAlcanzaDosCerosCuentaEnAmbas_sumasNoSon775Ni6414123_ordenGruposA60DentroOrdenA59\n",
 		len(cerosOrdenados69), sumaFanIns69, sumaPasosFanIns69)
+	fmt.Printf("A70_HISTOGRAMA cubetas=[%s] sumaMultiplicidades=%d sumaFanInsA69=%d coincideFanIns=%v totalContaminados=%d sumaPasos=%d totalPasosContaminados=%d nota=predicadoPasosPropiosIgualCero_sobreConjuntosAlcanzadosA45\n",
+		strings.Join(partes70, ";"), sumaMult70, sumaFanIns69, sumaMult70 == sumaFanIns69, len(contaminadosLista40), sumaPasosHist70, pasosContaminados40)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

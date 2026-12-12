@@ -2961,7 +2961,7 @@
       "prioridad": 4,
       "dependencias": ["A69-FANIN-CEROS"],
       "criterios_aceptacion": ["histograma por nº de bloques cero alcanzados (conteo de contaminados y suma de sus pasos por cubeta) recomputado desde los cierres de A40/A45 y el predicado de A66 en la misma corrida sana, determinista ×2 salvo TIEMPO", "la suma de fan-ins de A69 (716) se reconcilia como suma sobre contaminados de su nº de ceros alcanzados, sin presentarla como conteo de contaminados; lectura acotada sin afirmar viabilidad (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A69 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "29b1b6d",
@@ -3006,6 +3006,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B92 integrada en main (demo uikit31 verificada por loader+Ejecutar, sha dd21dafb…4e9a8d2b5d reverificado en destino con regeneración limpia, ruta 200 1735 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V35 probado treinta veces",
       "proxima_accion": "Entrada UIKit 31 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "A71-FANIN-CURVA",
+      "objetivo": "Curva de concentración por pasos de fan-in de los 34 bloques cero de A69: cobertura acumulada top-n por pasosFanIn (n=1,2,3,5,10,25,34) sobre el total con doble conteo 705814, en la traza sana de 10M",
+      "prioridad": 4,
+      "dependencias": ["A70-UNION-CEROS"],
+      "criterios_aceptacion": ["tabla top-n por pasosFanIn recomputada desde los fan-ins de A69 en la misma corrida sana, determinista ×2 salvo TIEMPO, con el total 705814 y el doble conteo declarados", "lectura acotada a esta traza/modelo sin afirmar viabilidad al «arreglar» bloque alguno (D5 fuera de alcance); los 9 con fanIn=0 quedan en la cola de la curva declarados", "equivalencia A36 y conteos A38-A70 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "5ce975d",
+      "evidencia": "A70: el histograma por multiplicidad reconcilia Σk·n(k)=716 con los fan-ins de A69 (suma de pasos por fan-in 705814, con dos bloques a 332462 pasos cada uno); la curva top-n por pasosFanIn no está emitida",
+      "proxima_accion": "Emitir la cobertura acumulada top-n por pasosFanIn de los 34 ceros reconciliando con 705814"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

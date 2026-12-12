@@ -20059,3 +20059,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1735`.
 - Estado: HECHO. Siguiente vía: A70-crítica/B93/V36 en curso.
+
+### 2026-12-12 07:08 — A70 integrada (unión de ceros por contaminado); A71 asignada
+- Objetivo: integrar A70 (histograma por multiplicidad de ceros alcanzados) tras crítica APROBAR.
+- Hecho: cherry-pick `8dd9271`..`b5f1570` → `main` (`558aa2c`..`5ce975d` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico con binario compilado por él y retirado con `rm -f` puntual —disco entonces con ~631 MiB libres, sin ENOSPC—): k por contaminado se computa contando, por cada uno de los 775, los bloques cero (predicado `pasosPorBloque40==0` sobre el inventario, sin literales) contenidos en su cierre BFS ya computado (conjunto materializado desde mapa: sin duplicados intra-contaminado y sin claves fuera del inventario), con cubetas dinámicas (las >5 ausentes por datos en esta traza, no por tope impuesto) y reproducción exacta k0 465/6060456, k1 117/13803, k2 64/333000, k3 60/1485, k4 54/5339, k5 15/40. Reconciliación cruzada en la misma corrida: Σk·n(k)=716 == suma de fan-ins de A69 presente en la misma salida, Σn(k)=775 y Σ pasos por cubeta = 6414123 (python3 del crítico: k0 = 94,5 % —94,4861—, suma 1663693 no aplica aquí porque los pasos son de contaminados). Límite de cobertura asentado: los cierres completos no se emiten, así que k por contaminado no es recomputable externamente desde el volcado (la identidad Σk·n(k)=716 contra A69 de la misma corrida sí está verificada); la entrega lo acota correctamente. Gate `./recompilador ./cpu` verde en destino. Creada A71 (curva top-n por pasosFanIn de los 34 ceros) asignada a A.
+- Comando: `git cherry-pick 8dd9271 1486b94 b5f1570`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A71/B93/V36-crítica en curso.

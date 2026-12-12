@@ -3067,3 +3067,47 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.024s` / `ok      nucleo/cpu 0.010s`.
+
+- A74-PARES-GRUPO (2026-12-12; commits `5e58707` perfil,
+  `f7956d5` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): agregación de los
+  pares de A73 por combinación de grupos sobre la misma traza sana
+  (conteos como evidencia primaria; pasos por combinación como evidencia
+  adicional separada).
+  - Tabla literal por combinación (idéntica en las dos corridas sanas
+    salvo TIEMPO; solo pares con `eqTraspasoWasm=true` cuentan,
+    verificado en ambas; las 103 líneas A59 y los 21 pares de A73
+    idénticos): solo seis combinaciones tienen pares con ≥1 compartido
+    (conUno/posibles/compartidos):
+    desplazamiento+extender 1/20/53;
+    extender+blx-reg 1/84/33;
+    extender+mul 1/4/33;
+    blx-reg+blx-reg 16/210/564;
+    blx-reg+mul 1/21/33;
+    registro+registro 1/3/2.
+    Las demás 30 combinaciones: 0 con sus posibles declarados.
+    `A74_COMBOS … sumaConUno=21 sumaPosibles=561 sumaCompartidos=718
+    coincide=true`.
+    Pasos compartidos por combinación (adicional separada):
+    desplazamiento+extender 332462; extender+blx-reg 1485;
+    extender+mul 1485; blx-reg+blx-reg 32804; blx-reg+mul 1485;
+    registro+registro 168 (suma 369889).
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/
+    A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/
+    A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73 intactos y snapshots
+    `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita acotada de A59–A73: lo fuerte es la agregación sobre las
+    líneas/cierres emitidos de esta corrida; los flags internos no son
+    guardas independientes; 718 (pares) y 716 (fan-ins) no se confunden.
+    Reconciliación en esta pasada: pares con ≥1 = 21 (= A73 presente e
+    idéntica), suma de compartidos = 718 = Σ C(k,2)·n(k) de A70 en la
+    misma salida, posibles = 561. Casi toda la co-ocurrencia es
+    intra-grupo blx-reg (16 de 21 pares) frente al único cruce
+    desplazamiento+extender (53 compartidos, 332462 pasos). Nada sobre
+    por qué tienen 0 los bloques cero ni viabilidad al «arreglar» par o
+    bloque alguno (decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.876s` / `ok      nucleo/cpu 0.010s`.

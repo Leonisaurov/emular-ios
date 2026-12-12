@@ -19807,3 +19807,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A60/B78-condición en curso; el frente V queda libre tras V29.
+
+### 2026-12-12 05:47 — B78 integrada parcial (cancelsTouchesInView defecto/true; false bloqueado declarado); B79 asignada
+- Objetivo: integrar B78 (API común `cancelsTouchesInView`) cumpliendo su condición editorial.
+- Hecho: cherry-pick `503b6d1`..`0acffd9` → `main` (`87db8ee`..`aca1920` en la línea integrada): línea base caracterizada ANTES del modelo (commit propio: durante un pan capturado la vista adjunta no recibe ningún toque), flag común desde `panRecogDe` con defecto true para todos los tipos (fijado en pan y tap; round-trip con basura ≠0 ⇒ true; sin contagio), y con true la entrega idéntica a la base — todo confirmado por ejecución del crítico. La semántica `false` queda BLOQUEADA y declarada sin simular: el flag se guarda/lee y el tracking sigue intacto, pero la vista no recibe moved/ended simultáneos (iniciarEvento4 rechaza un segundo evento activo y el moved de pan retorna sin alcanzar la cadena normal). Errata del bloqueo corregida antes de integrar (verificado por grep propio en destino: «no existe cola» ya no aparece afirmado): sí existe `colaToques` FIFO(16) pero sin destino/bypass es inútil para la doble entrega; la siguiente vía registrada es EXTENDER `toqueEnCola`. Gate `./maquina ./loader` verde en destino y WASM reconstruido (`cancelsTouchesInView` en el binario). Creada B79 (esa extensión acotada para la doble entrega con false) asignada a B.
+- Comando: `git cherry-pick 503b6d1 1d29016 19a0b84 1757874 0acffd9`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO (parcial declarado). Siguiente vía: A60/B79 en curso; el frente V queda libre tras V29.

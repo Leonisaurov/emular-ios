@@ -2558,7 +2558,7 @@
       "prioridad": 4,
       "dependencias": ["B77-DEMO-DATEPICKER"],
       "criterios_aceptacion": ["defecto true tras alloc/initWithTarget:/addTarget: y round-trip en ambos sentidos por _objc_msgSend, por objeto sin contagio", "con false la vista adjunta recibe moved/ended con PCs observables del arnés durante un pan capturado que despacha; con true la entrega coincide con el comportamiento previo fijado por la suite B1-B77 en verde", "sin regresión B1-B77; si la semántica false no es realizable sin un camino paralelo, se entrega como bloqueo con evidencia y la siguiente vía, sin simularla"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "6e8f021",
@@ -2590,6 +2590,19 @@
       "commit_base": "145f75f",
       "evidencia": "A59: inventario por bloque reconciliado en conteos por grupo y suma total (1663693) con cabeza desplazamiento 0x627BA/0x62792 (85,2 % entre ambos); el desglose de PASOS por grupo no se emitió (solo conteos de bloques)",
       "proxima_accion": "Sumar pasos propios por grupo sobre el inventario de A59 y reconciliar contra 1663693"
+    },
+    {
+      "id": "B79-CANCELSTOUCHES-FALSE",
+      "objetivo": "Semántica `false` de cancelsTouchesInView extendiendo `colaToqueEnCola` (sin cola paralela nueva): con flag=false y solo en pan moved/ended acotado, la vista adjunta recibe además sus touchesMoved:withEvent:/touchesEnded:withEvent: (PCs observables del arnés) mientras el recognizer despacha el suyo, sin perder ni duplicar eventos",
+      "prioridad": 4,
+      "dependencias": ["B78-RECOGNIZER-CANCELSTOUCHES"],
+      "criterios_aceptacion": ["con false, durante un pan capturado la vista adjunta recibe moved (0x7101) y ended (0x7100) observables del arnés mientras el pan despacha began/changed/ended, fijado por test", "con true (defecto) la entrega sigue siendo la línea base de B78 (suite B1-B78 en verde); robo de slot, pinch/rotation, scopes/anidamiento y enabled B70 intactos (suite en verde es la evidencia)", "si extender la cola resulta no acotable en esta tarea, bloqueo con evidencia (líneas) y siguiente vía, sin simular la doble entrega"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/maquina.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "aca1920",
+      "evidencia": "B78 integrada parcial (defecto true + bloqueo de false evidenciado: iniciarEvento4 rechaza segundo evento activo salvo anidamiento experimental, dyld.go:3553, y el moved de pan retorna sin cadena normal, dyld.go:4440; colaToques existe sin destino/bypass). Siguiente vía registrada en B.md: EXTENDER toqueEnCola con destino/bypass acotado",
+      "proxima_accion": "Extender toqueEnCola (destino/bypass acotado, solo pan moved/ended) para la doble entrega con flag=false"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

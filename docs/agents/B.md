@@ -9073,6 +9073,49 @@
     ok  \tnucleo/loader\t0.004s
     ```
 
+- Entrega B125 (2026-12-11, misma rama, sin push; commit
+  `c1055ab` test endurecido —este handoff va en el siguiente;
+  tests-only, sin cambios de producción). Endurece el test
+  solo-X de B124 (`TestPullSoloXOffsetYB124`) con centinela en
+  el destino sret, mejora opcional sugerida por el crítico de
+  B124:
+  - MECANISMO del centinela (declarado con líneas): antes de
+    llamar al getter `contentOffset` vía sret
+    (`_objc_msgSend_stret`, r0=destino 0x9500, r1=scroll,
+    r2=_cmd), el helper `offsetPorGetterB124` envenena AMBAS
+    celdas destino con centinelas distintos de 0
+    (`0xDEADBEEF` en X, `0xCAFEBABE` en Y) por escritura
+    directa en la memoria de la máquina desde el fixture
+    (`m.Memoria.Escribir32(destino/+4, ...)`, misma dirección
+    que pasa como r0). Tras la llamada exige que NINGUNA
+    celda conserve el suyo (relectura cruda `Leer32` de ambas)
+    y que X/Y leídos sean los reales del escenario (0/0 en
+    solo-X). Así, si el case `contentOffset` desapareciera o
+    dejara de escribir el sret, el test fallaría por
+    centinela conservado en vez de leer ceros en silencio
+    desde la memoria a cero del destino recién estrenado.
+  - El endurecimiento se apoya en que el destino SÍ es
+    escribible desde el test del paquete (misma memoria de la
+    máquina que el arnés ya usa para scratch/selectores): no
+    hizo falta tocar producción ni exponer nada nuevo. Sin
+    cambios en el resto de aserciones de B124 (disparo
+    solo-X, campo cruzado `ContentOffsetY==0` de B27) y sin
+    afirmar nada nuevo sobre idle/2-adjuntos (los límites de
+    B117/B118/B123 quedan como estaban).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPullSoloXOffsetY' -v ./maquina/
+    === RUN   TestPullSoloXOffsetYB124
+        pullrefresh_cierres_b124_test.go:78: pull-soloX-offsetY: getter contentOffset.Y=0 exacto y campo cruzado 0 tras disparo
+    --- PASS: TestPullSoloXOffsetYB124 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.315s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

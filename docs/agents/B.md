@@ -5267,6 +5267,70 @@
     ok  	nucleo/loader	0.002s
     ```
 
+- Entrega B73 (2026-12-11, misma rama, sin push; commits `3778234`
+  escena 22 generador+JSON, `df08604` test —este handoff va en el
+  siguiente). Vigesimosegunda escena web ejecutable que lee el
+  getter `view` desde el código demo
+  `web/demos/uikit22.json` (bundle `demo.nucleo.uikit22`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit22.json`, 1609 B, sha256 nuevo
+  `f411320a…b24b7ade2`), generada por `cmd/genbin/uikit22.go`
+  reutilizando el mini-ensamblador y los campos `clases`/`metodos`
+  (escenas 1–21 y demás fixtures de genbin byte a byte intactos:
+  mismos sha256 tras regenerar — en la misma corrida, `git status`
+  limpio tras regenerar dos veces). Mapa: el ARM de la demo crea
+  por `_objc_msgSend` (svc #7) la ventana clave visible y una
+  `UIView` objetivo (20,20,280,280); guarda la identidad de esa
+  vista en una palabra de datos propia; crea un
+  `UIPanGestureRecognizer` con `initWithTarget:action:` (target =
+  la ventana creada por la demo; acción `alMover:`) y lo adjunta
+  con `addGestureRecognizer:`; crea un SEGUNDO pan idéntico SIN
+  adjuntar — semántica exacta de B72. El IMP de `alMover:` es ARM
+  real (clase `UIWindow` en `metodos`): lee `[recognizer view]`
+  vía svc #7 DURANTE el callback (el recognizer llega como sender
+  en r2, verificado por el dispatch de B42), lo compara en ARM
+  contra la palabra guardada por la demo (sin hardcodear la
+  dirección: la identidad viaja en datos) y SOLO si coinciden
+  salta a dejar marca «VISTA» vía `_NSLog` (svc #6, como en
+  B43/B44/B46/B48/B50/B57/B59/B61/B63/B65/B67/B69/B71). Layout
+  fijo del IMP hasta el getter (mov r0,r2 + movw/movt r1 + svc #7
+  = 4 instrucciones): al retornar el getter el PC es IMP+0x10, con
+  r0 = view — el test avanza instrucción a instrucción hasta ese
+  PC y lee el registro EN ese instante, dentro del IMP (mismo
+  método que B42-condiciones/B44/B48/B59/B61/B63/B65/B67/B69/B71).
+  Test por la vía real (`TestDemoUIKit22B73`: loader JSON →
+  `Ejecutar`, sin montar HLE a mano ni fijar `UIActiva` — la
+  promoción V5 actúa en el primer toque, como en
+  B44/B46/B48/B59/B61/B63/B65/B67/B69/B71): el getter `view` desde
+  el test devuelve la identidad exacta de la vista de la demo
+  para el adjunto; (a) gesto de pan sobre la vista ⇒
+  began/moved leen view==vista dentro del IMP y marcan «VISTA»,
+  ended a `possible`; (b) control negativo en carga fresca: el
+  segundo recognizer sin adjuntar devuelve view==0 por getter y
+  ningún gesto lo despacha (estado `possible` tras la secuencia
+  completa). Determinismo: dos regeneraciones seguidas dejan el
+  árbol limpio y el mismo sha256. Servida en el 8773 (sigue vivo):
+  `curl …/demos/uikit22.json` → `200 1609`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit22B73 -v ./maquina/
+    === RUN   TestDemoUIKit22B73
+        uikit22_demo_b73_test.go:132: uikit22-demo: ventana=0x4000 vista=0x4004 pan=0x4008 IMP=0x8178 view=vista exacta
+        uikit22_demo_b73_test.go:170: uikit22-view: began/moved leen view==vista dentro del IMP y marcan VISTA
+        uikit22_demo_b73_test.go:191: uikit22-sinadjuntar: view=0 por getter y ningún gesto lo despacha
+    --- PASS: TestDemoUIKit22B73 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.007s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8773/demos/uikit22.json
+    200 1609
+    $ sha256sum web/demos/uikit22.json
+    f411320a06ce48a9b90659269f3bf9a320c78389eab8e8233cbb265b24b7ade2  web/demos/uikit22.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.322s
+    ok  	nucleo/loader	0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -1235,3 +1235,23 @@ libera la mayoría de la cola (352 de 631), pero por pasos es la mitad
 decisión D5, fuera de alcance)—. La equivalencia de A36, los conteos de
 A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51, los snapshots de A26/A27 y
 el predicado quedan intactos en la misma corrida sana.
+
+**Cola tras los 75 (A53, solo instrumento):** los 279 restantes de A52
+(35823 pasos) por familia residual alcanzada fuera de los 75 excluidos —con
+doble conteo declarado como en A47/A50: un restante que pisa dos grupos
+cuenta en ambas filas, también en pasos; multigrupo residual **79**, luego
+la suma de filas no es 279 ni 35823—: quedan cinco filas (desplazamiento,
+blx-reg y mla ya no aparecen: todos sus bloques están entre los 75),
+encabezadas por **tabla(43) (79 bloques, 24224 pasos de fila)** y
+**tabla(42) (26, 8833)**, seguidas de extender (126, 2918), mul (99, 1869) y
+registro fuera del banco (28, 226). El top-10 restante por pasos suma
+**28254 de 35823 (78,9 %)** y está entero en la familia tabla (seis de
+tabla(43) —encabezados por `thumb:0x61EAA`, 6824— y cuatro de tabla(42),
+cada entrada con esa única familia residual); el resto son 269 bloques con
+7569 pasos. Lectura acotada a esta traza/modelo: tras los 75, la cola queda
+dominada por pasos por la familia tabla en muy pocos bloques calientes,
+mientras por bloques es extender/mul de poco paso — sin afirmar que
+«arreglando X» la ruta acumulativa sea viable (medición posterior y
+decisión D5, fuera de alcance)—. La equivalencia de A36, los conteos de
+A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52, los snapshots de A26/A27 y
+el predicado quedan intactos en la misma corrida sana.

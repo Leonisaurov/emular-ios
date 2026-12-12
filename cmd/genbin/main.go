@@ -458,4 +458,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B122: cuadragésima cuarta escena web (progress deshabilitado) uikit44.json.
+	if err := escribirUIKit44Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

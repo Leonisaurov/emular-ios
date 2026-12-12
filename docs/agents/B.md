@@ -4968,6 +4968,49 @@
     ok  	nucleo/loader	0.002s
     ```
 
+- Condiciones del crítico B68 (commit `c3d8aef`, solo tests —esta
+  nota va en el siguiente): huecos de aserción cerrados sin destapar
+  divergencia de producción:
+  - 1) Título pintado asertado por píxeles: 156 píxeles blancos del
+    título «Uno» contados en la zona centrada del segmento 0.
+  - 2) Separador y borde del último segmento asertados en su
+    geometría exacta: separador blanco en x=212 (20+2×96) y último
+    segmento hasta x=309 sin separador tras él (x=310 ya es fondo
+    de la ventana).
+  - 3) Sin frame fijado: `setItems:`/`items` e identidad del array
+    operativos con rect a cero declarado, título por getter y
+    pintado sin crash.
+  - 4) Tap fuera del rect con continuación fijado: began+ended en
+    (160,200) —fuera del toolbar, dentro de la ventana— lo recibe
+    la vista genérica con PCs observables (0x7102/0x7100) y el
+    toolbar no despacha.
+  - 5) Scroll ancestro por test (vía preferida, sin rebaja): con
+    offsetX=30 el pintado se desplaza con el rect efectivo —
+    separador del segmento 1 en su x efectiva 86 (no en la sin
+    descontar 116) y segmento 0 visible recortado—; la redacción
+    «heredado del camino compartido» queda además fijada por
+    ejecución, no solo por inspección.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestToolbar' -v ./maquina/
+    === RUN   TestToolbarPintadoB68
+        toolbar_b68_test.go:247: toolbar-titulo: 156 píxeles blancos del título «Uno» en el segmento 0
+        toolbar_b68_test.go:255: toolbar-pintado: segmentos distinguibles con separador; 0 items solo pista
+    --- PASS: TestToolbarPintadoB68 (0.00s)
+    === RUN   TestToolbarSinFrameB68
+        toolbar_b68_test.go:279: toolbar-sinframe: rect cero declarado, items/título operativos y pintado sin crash
+    --- PASS: TestToolbarSinFrameB68 (0.00s)
+    === RUN   TestToolbarFueraRectContinuacionB68
+        toolbar_b68_test.go:305: toolbar-fuera-continuacion: la vista recibe began/ended (0x7102/0x7100) y el toolbar no despacha
+    --- PASS: TestToolbarFueraRectContinuacionB68 (0.00s)
+    === RUN   TestToolbarScrollAncestroB68
+        toolbar_b68_test.go:339: toolbar-scroll: pintado desplazado por offsetX=30 (separador efectivo en x=86)
+    --- PASS: TestToolbarScrollAncestroB68 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.006s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

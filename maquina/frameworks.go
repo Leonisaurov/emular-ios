@@ -617,6 +617,11 @@ const (
 	anchoBandaEdgePanPuntos  float32 = 20
 )
 
+// Tolerancia del press (B64, DECLARADO): desplazamiento euclídeo
+// máximo desde el began (10 pt, el mismo valor que el umbral de
+// tap). Superarlo antes del ended cancela la presión sin ended.
+const toleranciaPressPuntos float32 = 10
+
 // Fase del indicador (B53, DECLARADO): no hay reloj real en el
 // modelo; la fase se deriva de los pasos de ejecución
 // (Maquina.Pasos, espejados en EstadoHLE.Pasos):
@@ -674,6 +679,10 @@ type PanRecogUI struct {
 	// rect efectivo de la vista adjunta (declarado).
 	EsEdgePan bool
 	Bordes    uint32
+	// Press (B64): begin inmediato sin esperar duración ni soltar
+	// (a diferencia de tap B45 y long-press B47); toleranciaPressPuntos
+	// euclídea desde el began.
+	EsPress bool
 	Estado    int
 	OrigenX     float32
 	OrigenY     float32

@@ -759,7 +759,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 			objeto := m.HLE.SiguienteObj
 			m.HLE.SiguienteObj += 4
 			m.HLE.Instancias[objeto] = clase
-			if clase == "UITapGestureRecognizer" || clase == "UIPanGestureRecognizer" || clase == "UILongPressGestureRecognizer" || clase == "UISwipeGestureRecognizer" || clase == "UIPinchGestureRecognizer" || clase == "UIRotationGestureRecognizer" || clase == "UIScreenEdgePanGestureRecognizer" {
+			if clase == "UITapGestureRecognizer" || clase == "UIPanGestureRecognizer" || clase == "UILongPressGestureRecognizer" || clase == "UISwipeGestureRecognizer" || clase == "UIPinchGestureRecognizer" || clase == "UIRotationGestureRecognizer" || clase == "UIScreenEdgePanGestureRecognizer" || clase == "UIPressGestureRecognizer" {
 				// B45/B47: el tipo del recognizer (tap, pan o
 				// long-press) nace con la clase;
 				// initWithTarget:action:/addTarget: lo reafirman.
@@ -769,6 +769,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.panRecogDe(objeto).EsPinch = clase == "UIPinchGestureRecognizer"
 				m.panRecogDe(objeto).EsRotation = clase == "UIRotationGestureRecognizer"
 				m.panRecogDe(objeto).EsEdgePan = clase == "UIScreenEdgePanGestureRecognizer"
+				m.panRecogDe(objeto).EsPress = clase == "UIPressGestureRecognizer"
 				if clase == "UIPinchGestureRecognizer" {
 					m.panRecogDe(objeto).Escala = 1 // B58: scale por defecto al nacer
 				}
@@ -1964,6 +1965,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 			recog.EsPinch = clase == "UIPinchGestureRecognizer"
 			recog.EsRotation = clase == "UIRotationGestureRecognizer"
 			recog.EsEdgePan = clase == "UIScreenEdgePanGestureRecognizer"
+			recog.EsPress = clase == "UIPressGestureRecognizer"
 			recog.Target = m.Registros.R[2]
 			recog.Accion = m.leerCadena(m.Registros.R[3])
 			m.Registros.R[0] = receptor
@@ -1975,6 +1977,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 			recog.EsPinch = clase == "UIPinchGestureRecognizer"
 			recog.EsRotation = clase == "UIRotationGestureRecognizer"
 			recog.EsEdgePan = clase == "UIScreenEdgePanGestureRecognizer"
+			recog.EsPress = clase == "UIPressGestureRecognizer"
 			recog.Target = m.Registros.R[2]
 			recog.Accion = m.leerCadena(m.Registros.R[3])
 			m.Registros.R[0] = receptor
@@ -4104,6 +4107,14 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	// 20 pt de un borde configurado de la vista adjunta (el
 	// candidato la exige: fuera de banda ni siquiera es candidato
 	// y el toque sigue su camino normal).
+	// Press (B64, distinto de tap y long-press): began despacha UNA
+	// vez al capturar (sin esperar duración ni soltar); moved dentro
+	// de toleranciaPressPuntos (10 pt euclídeos desde el began)
+	// despacha changed; superarla antes del ended cancela a
+	// possible SIN ended y termina el tracking (ese moved y los
+	// siguientes siguen la cadena normal); ended despacha ended una
+	// vez y queda en ended legible en el callback hasta el
+	// siguiente began, que rearma (persistencia espejo del tap).
 	// Long-press (B47): began
 	// tampoco despacha (estado possible, PasosBegan = pasos del
 	// modelo); la condición duración ≥ duracionMinimaLongPressPasos
@@ -4146,6 +4157,8 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 			m.reiniciarPinch()
 		} else if recog.EsEdgePan {
 			nombreRecog = "UIScreenEdgePanGestureRecognizer"
+		} else if recog.EsPress {
+			nombreRecog = "UIPressGestureRecognizer"
 		}
 		m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X cancelled (vuelve a possible sin dispatch)", nombreRecog, recog.Objeto))
 		return nil
@@ -4179,6 +4192,8 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 					m.reiniciarPinch()
 				} else if previo.EsEdgePan {
 					nombrePrev = "UIScreenEdgePanGestureRecognizer"
+				} else if previo.EsPress {
+					nombrePrev = "UIPressGestureRecognizer"
 				}
 				m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X robado por un segundo began: vuelve a possible sin ended", nombrePrev, previo.Objeto))
 			}
@@ -4289,8 +4304,25 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 			// B60: espejo del pinch por la vía normal (dedo 0).
 			return m.toqueRotacion(m.panRecogObj, 0, "touchesMoved:withEvent:", x, y)
 		}
-		m.despacharPanRecog(m.panRecogObj, x, y, gestoChanged)
-		return nil
+		if recog.EsPress {
+			dx, dy := x-recog.OrigenX, y-recog.OrigenY
+			recog.TransX, recog.TransY = dx, dy
+			if dx*dx+dy*dy > toleranciaPressPuntos*toleranciaPressPuntos {
+				// B64: cancelado sin ended y tracking terminado; SIN
+				// return: este moved y los siguientes siguen la
+				// cadena normal tras el bloque de recognizers.
+				recog.Estado = gestoPosible
+				m.panRecogActivo = false
+				m.panRecogObj = 0
+				m.Diag.Evento("hle", fmt.Sprintf("UIPressGestureRecognizer 0x%X cancelado: desplazamiento %.0f,%.0f supera la tolerancia %.0f (sin ended; el moved sigue la cadena normal)", recog.Objeto, dx, dy, toleranciaPressPuntos))
+			} else {
+				m.despacharPanRecog(m.panRecogObj, x, y, gestoChanged)
+				return nil
+			}
+		} else {
+			m.despacharPanRecog(m.panRecogObj, x, y, gestoChanged)
+			return nil
+		}
 	}
 	if selector == "touchesEnded:withEvent:" && m.panRecogActivo {
 		obj := m.panRecogObj
@@ -4370,6 +4402,20 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		if recog.EsRotation {
 			// B60: espejo del pinch por la vía normal (dedo 0).
 			return m.toqueRotacion(obj, 0, "touchesEnded:withEvent:", x, y)
+		}
+		if recog.EsPress {
+			dx, dy := x-recog.OrigenX, y-recog.OrigenY
+			if dx*dx+dy*dy > toleranciaPressPuntos*toleranciaPressPuntos {
+				recog.Estado = gestoPosible
+				m.Diag.Evento("hle", fmt.Sprintf("UIPressGestureRecognizer 0x%X cancelado en ended: desplazamiento %.0f,%.0f supera la tolerancia %.0f (sin dispatch)", obj, dx, dy, toleranciaPressPuntos))
+			} else {
+				// B64: ended una vez; NO se resetea aquí — el estado
+				// queda ended legible durante el callback (y hasta
+				// el siguiente began, que rearma vía despachar began;
+				// persistencia espejo del tap B45).
+				m.despacharPanRecog(obj, x, y, gestoEnded)
+			}
+			return nil
 		}
 		m.despacharPanRecog(obj, x, y, gestoEnded)
 		m.panRecogDe(obj).Estado = gestoPosible
@@ -5985,6 +6031,8 @@ func (m *Maquina) despacharPanRecog(objeto uint32, x, y float32, nuevoEstado int
 				nombreRecog = "UIRotationGestureRecognizer"
 			} else if recog.EsEdgePan {
 				nombreRecog = "UIScreenEdgePanGestureRecognizer"
+			} else if recog.EsPress {
+				nombreRecog = "UIPressGestureRecognizer"
 			}
 			m.Diag.Evento("hle", fmt.Sprintf("%s 0x%X estado=%d translation=%.0f,%.0f -> IMP 0x%X", nombreRecog, objeto, nuevoEstado, recog.TransX, recog.TransY, imp))
 		}

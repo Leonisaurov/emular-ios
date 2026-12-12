@@ -1703,3 +1703,30 @@ A63, el modo A64, la partición A65, la lista A66, los rangos A67, la matriz
 A68, el fan-in A69, el histograma A70, la curva A71 y el agregado A72
 idénticos en ambas corridas sanas), los snapshots de A26/A27 y el predicado
 quedan intactos en la misma corrida sana.
+
+**Pares por combinación de grupos (A74, solo instrumento):** agregando los
+pares de A73 de esta pasada por combinación de grupos (conteos como evidencia
+primaria: pares con ≥1 compartido / posibles / suma de compartidos;
+desplazamiento+extender **1/20/53**, extender+blx-reg **1/84/33**,
+extender+mul **1/4/33**, blx-reg+blx-reg **16/210/564**, blx-reg+mul
+**1/21/33**, registro+registro **1/3/2**; las demás 30 combinaciones 0 con
+sus posibles declarados en la salida). Como evidencia adicional separada, los
+pasos compartidos por combinación suman **369889** (desplazamiento+extender
+332462; blx+blx 32804; los tres cruces con mul/blx/extender a 1485 cada uno;
+registro+registro 168). Reconciliación en esta pasada: pares con ≥1 = **21**
+(= A73 presente en la misma salida), suma de compartidos = **718** =
+Σ C(k,2)·n(k) de A70 en la misma salida (no 716, la suma de fan-ins), y
+posibles = **561**. Cita acotada como en A59–A73: lo fuerte es la agregación
+sobre las líneas/cierres emitidos de esta corrida; los flags internos no son
+guardas independientes; 718 (pares) y 716 (fan-ins) no se confunden. Lectura
+acotada a esta traza/modelo: casi toda la co-ocurrencia es intra-grupo
+blx-reg (16 de 21 pares, 564 compartidos) frente al único cruce
+desplazamiento+extender de 53 compartidos y 332462 pasos — sin afirmar por
+qué tienen 0 los bloques cero ni viabilidad al «arreglar» par o bloque alguno
+(decisión D5 fuera de alcance). La equivalencia de A36, los conteos de
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73
+(las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
+A63, el modo A64, la partición A65, la lista A66, los rangos A67, la matriz
+A68, el fan-in A69, el histograma A70, la curva A71, el agregado A72 y los
+21 pares de A73 idénticos en ambas corridas sanas), los snapshots de A26/A27
+y el predicado quedan intactos en la misma corrida sana.

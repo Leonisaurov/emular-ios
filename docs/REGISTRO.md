@@ -20325,3 +20325,13 @@
   `grep -c "no es recomputable externamente" recompilador/DISENO-A1.md docs/agents/A.md`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A80/B108 en curso; el frente V queda libre tras V43.
+
+### 2026-12-12 09:05 — B108 integrada (escena campo deshabilitado); B109 y V44 asignadas
+- Objetivo: integrar B108 (trigésima novena escena UIKit con UITextField deshabilitado) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `fe35eae`..`ac09d18` (rango real sobre `3e3dc74`, no sobre `366905c` —que no es ancestro de la rama y daría ~60 ficheros—) → `main` (`2315972`..`98b98f8` en la línea integrada, sobre la línea real de B107 —nunca merge—): la demo deshabilita su primer campo con `setEnabled:0` desde su ARM (setText: «Hola» en ambos desde la demo, sin clave `metodos` ni delegate inventado: la superficie no modela delegate de edición del campo), y el test por la vía real asevera por getters `isEnabled`/texto sobre los objetos reales (false/«Hola» y true/«Hola»), tap+insertText «!»+deleteBackward sobre el deshabilitado sin cambio de texto tras CADA operación (getter inalterado tras las tres, con `ToquesEntregados` creciendo, delta `EventosBucle` 0 sin dispatch modelado), y tap+edición equivalente sobre el habilitado con texto exactamente «Hola!» tras un insert y exactamente «Hola» tras el delete siguiente (efecto exactamente-una-vez por getter como en B107, vecino intacto). Verificado en destino: diff = exactamente los 5 ficheros B108, gate `./maquina ./loader` verde tras el cherry-pick, `-run TestDemoUIKit39B108 -v` PASS, sha256 completo `a42a67e54b8882a4e43fdcdff58b6bd45754cae575cb4f507fa05c81d1299a9d` reverificado y regeneración completa de genbin sin cambios (árbol limpio, 39 escenas byte a byte idénticas; condición menor del crítico de no re-ejecutar la doble regeneración en su ronda queda cubierta aquí en destino); el 8766 sirve la ruta (`200 1567`), aún sin entrada en el manifiesto. Creadas B109 (`enabled` de UITextView) y V44 (registrar uikit39) asignadas a B y V.
+- Comando: `git cherry-pick fe35eae 94d4e05 ac09d18`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit39B108 -v ./maquina/`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok` y PASS; regeneración sin cambios; `200 1567`.
+- Estado: HECHO (B108). Siguiente vía: A80/B109/V44 en curso.

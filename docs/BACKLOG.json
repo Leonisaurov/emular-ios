@@ -3403,7 +3403,7 @@
       "prioridad": 4,
       "dependencias": ["B107-TEXTFIELD-ENABLED"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-cambio de texto del deshabilitado (getter inalterado tras tap+insertText:/deleteBackward:) y cambio exacto del habilitado una vez por operación, con volcados literales", "generador determinista sin regresión en escenas 1-38 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B107 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "366905c",
@@ -3422,6 +3422,32 @@
       "commit_base": "fdd6f98",
       "evidencia": "A79: el único bloque con 2 pasos propios es thumb:0x6268 (blx-reg completo literal), alcanzado por 1 contaminado de 18 pasos con patrón {} k=0 y límite del alcanzador declarado; los bloques con exactamente 3 pasos nunca se han listado (interior del rango [2-10] de A67: 14 bloques/95 pasos)",
       "proxima_accion": "Emitir las claves con pasosPropios==3 con grupo literal, alcance-por-cierre y reconciliación con el rango [2-10] de A67"
+    },
+    {
+      "id": "B109-TEXTVIEW-ENABLED",
+      "objetivo": "Flag `enabled` de UITextView: setEnabled:/isEnabled por despacho (defecto true) sobre la superficie de vista de texto existente, con semántica fijada: deshabilitado no admite edición (insertText:/deleteBackward: sin cambio de texto por getter) ni los eventos de edición cubiertos hoy, rehabilitar restaura la edición exactamente una vez observable",
+      "prioridad": 4,
+      "dependencias": ["B108-DEMO-TEXTFIELD-ENABLED"],
+      "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos vistas (defecto true; mecánica exacta del defecto declarada con líneas como en B107: creación perezosa o valor cero según la superficie real, getter sin vista sin crearla si aplica)", "con false la edición por runas no cambia el texto (getter inalterado tras insertText: y deleteBackward:) ni dispara los eventos cubiertos hoy (delta 0); rehabilitar restaura exactamente una vez por operación", "sin regresión B1-B108 (suite completa en verde, incl. campos y vistas habilitados); resto de UIControl fuera de alcance declarado sin afirmar"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "98b98f8",
+      "evidencia": "B108 integrada (escena uikit39 con campo deshabilitado verificada en destino con sha completo, `-run TestDemoUIKit39B108 -v` PASS y regeneración limpia); UITextView comparte la guarda de edición generalizada (B29) pero no tiene guarda por clase ni modela `enabled` (su caso quedó fuera de alcance declarado en B107)",
+      "proxima_accion": "enabled de UITextView: defecto true y sin edición cuando está deshabilitado"
+    },
+    {
+      "id": "V44-REGISTRO-UIKIT39",
+      "objetivo": "Registrar en el manifiesto la trigésima novena demo UIKit de B108 (web/demos/uikit39.json, bundle demo.nucleo.uikit39, campo deshabilitado) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B108-DEMO-TEXTFIELD-ENABLED", "V43-REGISTRO-UIKIT38"],
+      "criterios_aceptacion": ["entrada uikit39 («UIKit 39») con estado verificada solo a la evidencia Go (primer campo deshabilitado por la demo con setEnabled:0 sin cambio de texto tras tap/insert/delete, con getter inalterado tras cada operación; habilitado edita a «Hola!» y vuelve a «Hola» una vez por operación, de TestDemoUIKit39B108) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V43 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "98b98f8",
+      "evidencia": "B108 integrada en main (demo uikit39 verificada por loader+Ejecutar, sha256 completo a42a67e54b8882a4e43fdcdff58b6bd45754cae575cb4f507fa05c81d1299a9d reverificado en destino con regeneración limpia, ruta 200 1567 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V43 probado treinta y ocho veces",
+      "proxima_accion": "Entrada UIKit 39 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

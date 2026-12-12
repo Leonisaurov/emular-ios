@@ -3657,6 +3657,70 @@ func main() {
 		sumaPasos67 += pasosRangos67[i67]
 		partes67 = append(partes67, fmt.Sprintf("%s|bloques=%d|pasos=%d", nombre67, conteos67[i67], pasosRangos67[i67]))
 	}
+	// Matriz rango×grupo (A68): conteos por celda como evidencia primaria y
+	// pasos por celda como evidencia adicional separada (no se mezclan
+	// magnitudes). Mismos predicados de rango exactos de A67 sobre el mismo
+	// inventario; márgenes reconciliados contra A67 (por rango) y A65 (por
+	// grupo de positivos) de esta misma pasada. Bordes 100/101/1000/1001:
+	// se cuenta cualquier positivo exactamente en esos valores.
+	conteosMatriz68 := map[string][]int{}
+	pasosMatriz68 := map[string][]int{}
+	bordes68 := 0
+	for _, clave68 := range lista59 {
+		p68 := pasosPorBloque40[clave68]
+		if p68 == 0 {
+			continue
+		}
+		if p68 == 100 || p68 == 101 || p68 == 1000 || p68 == 1001 {
+			bordes68++
+		}
+		g68 := grupoPorBloque38[clave68]
+		if conteosMatriz68[g68] == nil {
+			conteosMatriz68[g68] = make([]int, len(rangos67))
+			pasosMatriz68[g68] = make([]int, len(rangos67))
+		}
+		idx68 := 4
+		switch {
+		case p68 == 1:
+			idx68 = 0
+		case p68 <= 10:
+			idx68 = 1
+		case p68 <= 100:
+			idx68 = 2
+		case p68 <= 1000:
+			idx68 = 3
+		}
+		conteosMatriz68[g68][idx68]++
+		pasosMatriz68[g68][idx68] += p68
+	}
+	partesConteos68 := []string{}
+	partesPasos68 := []string{}
+	margenes68 := make([]int, len(rangos67))
+	coincideGrupos68 := true
+	sumaPasosMatriz68 := 0
+	for _, g68 := range grupos60 {
+		filaC68 := []string{}
+		filaP68 := []string{}
+		positivosG68 := 0
+		for i68 := range rangos67 {
+			filaC68 = append(filaC68, fmt.Sprintf("%s=%d", rangos67[i68], conteosMatriz68[g68][i68]))
+			filaP68 = append(filaP68, fmt.Sprintf("%s=%d", rangos67[i68], pasosMatriz68[g68][i68]))
+			margenes68[i68] += conteosMatriz68[g68][i68]
+			positivosG68 += conteosMatriz68[g68][i68]
+			sumaPasosMatriz68 += pasosMatriz68[g68][i68]
+		}
+		if positivosG68 != positivos65[g68] {
+			coincideGrupos68 = false
+		}
+		partesConteos68 = append(partesConteos68, fmt.Sprintf("%s|%s|positivos=%d", g68, strings.Join(filaC68, ","), positivosG68))
+		partesPasos68 = append(partesPasos68, fmt.Sprintf("%s|%s", g68, strings.Join(filaP68, ",")))
+	}
+	coincideRangos68 := true
+	for i68 := range rangos67 {
+		if margenes68[i68] != conteos67[i68] {
+			coincideRangos68 = false
+		}
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -4011,5 +4075,15 @@ func main() {
 		len(claves66), totalCeros65, coincide66 && len(claves66) == totalCeros65)
 	fmt.Printf("A67_RANGOS rangos=[%s] sumaBloques=%d sumaPasos=%d positivosA65=%d pasosPositivosA65=%d coincide=%v nota=particionExhaustivaPorRangoSobrePositivos_delInventarioA59\n",
 		strings.Join(partes67, ";"), sumaBloques67, sumaPasos67, totalPositivos65, sumaPasosPositivos65, sumaBloques67 == totalPositivos65 && sumaPasos67 == sumaPasosPositivos65)
+	fmt.Printf("A68_MATRIZ_CONTEOS filas=[%s] margenesRango=[%s] coincideRangosA67=%v coincideGruposA65=%v bordes100_101_1000_1001=%d nota=conteosPorCeldaEvidenciaPrimaria_ordenGruposA60\n",
+		strings.Join(partesConteos68, ";"), strings.Join(func() []string {
+			ms68 := make([]string, len(margenes68))
+			for i68 := range margenes68 {
+				ms68[i68] = fmt.Sprintf("%s=%d", rangos67[i68], margenes68[i68])
+			}
+			return ms68
+		}(), ","), coincideRangos68, coincideGrupos68, bordes68)
+	fmt.Printf("A68_MATRIZ_PASOS filas=[%s] sumaPasos=%d nota=pasosPorCeldaEvidenciaAdicionalSeparadaDelConteo\n",
+		strings.Join(partesPasos68, ";"), sumaPasosMatriz68)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

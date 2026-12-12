@@ -3400,3 +3400,38 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.011s` / `ok      nucleo/cpu 0.010s`.
+
+- A82-CINCO-PASOS (2026-12-12; commits `9ef2b87` perfil,
+  `08b2a27` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): predicado exacto
+  `pasosPropios==5` sobre el inventario de A59 (sin hardcodear claves,
+  conteos, pasos ni ningún cero sugerido).
+  - Resultado literal (idéntico en las dos corridas sanas salvo TIEMPO;
+    solo pares con `eqTraspasoWasm=true` cuentan, verificado en ambas;
+    las 103 líneas A59 y la ficha A78 idénticas):
+    **ningún bloque tiene 5 pasos propios en esta traza** — sin líneas
+    `A82_CINCO` que emitir, sin forzar ningún bloque:
+    `A82_RESUMEN cincoPasos=0 sumaPasosBloques=0 dosPasosA79=1
+    tresPasosA80=0 cuatroPasosA81=2 rango210A67Bloques=14
+    rango210A67Pasos=95 dentroDeRango=true`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/
+    A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/
+    A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73/A74/A75/A76/A77/A78/A79/A80/A81
+    intactos y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita acotada de A59–A81: lo fuerte es la agregación sobre las
+    líneas/cierres emitidos de esta corrida; los flags internos no son
+    guardas independientes. El subconjunto ==5 (0/0) sale del interior
+    del rango [2-10] de A67 presente en la misma salida (14/95; junto a
+    ==2/==3/==4 presentes en la misma salida: conteos 1+0+2+0 ≤ 14 y pasos
+    2+0+8+0 ≤ 95, sin presentarlo como si A67 ya emitiera el subconjunto),
+    y la suma de los 103 sigue 1663693 con los 34 ceros de A66 idénticos.
+    Se mantiene la declaración de límite del alcanzador de A79 (no
+    recomputable externamente desde líneas A45; inspección + reproducción
+    numérica); aquí ni siquiera hay bloque que la requiera. Nada sobre por
+    qué ningún bloque tiene 5 pasos ni viabilidad al «arreglar» bloque
+    alguno (decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.822s` / `ok      nucleo/cpu 0.009s`.

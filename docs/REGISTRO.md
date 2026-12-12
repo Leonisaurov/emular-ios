@@ -19584,3 +19584,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A51/V23-crítica en curso; el frente B queda libre tras B65.
+
+### 2026-12-12 04:20 — V23 integrada (registro de uikit18); gate con click «UIKit 18» en destino
+- Objetivo: integrar V23 (decimoctava demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `d6e6645`+`be40553` → `main` (`b3bf133`..`d90000c`): entrada «UIKit 18» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B65 (press adjunto con began/changed/ended leídos en callback, moved +20 cancela sin ended ni marca) y conteos con las tres definiciones distinguidas (lista/ocho definiciones replicadas por el crítico: lista 38, grid 32 = 28 sin dock + 4 duplicadas, dock 4). Gate en destino: `cdp-check` del 8766 `"ok": true` y sonda propia del orquestador con espera al motor listo: click `.app[data-app="UIKit 18"]` → `sel="UIKit 18"`, `bundle=demo.nucleo.uikit18`, `pasos=77`, `pixeles=153600`, evento real `addGestureRecognizer: 0x4008 adjunto a 0x4004`.
+- Comando: `git cherry-pick d6e6645 be40553`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit18-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 77 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A51/B66 en curso; el frente V queda libre tras V23 (las dieciocho demos B34–B65 están registradas y verificadas en destino).

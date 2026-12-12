@@ -7121,22 +7121,52 @@
     ```
     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestStepperEnabled' -v ./maquina/
     === RUN   TestStepperEnabledRoundTripB97
-        stepper_enabled_b97_test.go:76: stepper-enabled-roundtrip: defecto true en alloc, round-trip con basura y sin contagio
+        stepper_enabled_b97_test.go:90: stepper-enabled-roundtrip: defecto true en alloc, round-trip con basura y sin contagio
     --- PASS: TestStepperEnabledRoundTripB97 (0.00s)
     === RUN   TestStepperEnabledDeshabilitadoMitadesB97
-        stepper_enabled_b97_test.go:108: stepper-enabled-deshabilitado: ambas mitades sin valor ni dispatch, continuación normal
+        stepper_enabled_b97_test.go:130: stepper-enabled-deshabilitado: ambas mitades sin valor ni dispatch, continuación normal
     --- PASS: TestStepperEnabledDeshabilitadoMitadesB97 (0.00s)
     === RUN   TestStepperEnabledRehabilitadoMitadesB97
-        stepper_enabled_b97_test.go:140: stepper-enabled-rehabilitado: ± restauran con dispatch exactamente una vez por tap
+        stepper_enabled_b97_test.go:162: stepper-enabled-rehabilitado: ± restauran con dispatch exactamente una vez por tap
     --- PASS: TestStepperEnabledRehabilitadoMitadesB97 (0.00s)
     === RUN   TestStepperEnabledMitadVecinoB97
-        stepper_enabled_b97_test.go:209: stepper-enabled-mitad-vecino: mitad sin cambio ni dispatch y superpuesto no bloquea
+        stepper_enabled_b97_test.go:231: stepper-enabled-mitad-vecino: mitad sin cambio ni dispatch y superpuesto no bloquea
     --- PASS: TestStepperEnabledMitadVecinoB97 (0.00s)
     PASS
     ok  \tnucleo/maquina\t0.003s
     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
     ok  \tnucleo/maquina\t0.481s
     ok  \tnucleo/loader\t0.004s
+    ```
+
+- Condiciones del crítico B97 (commit `88d715a`, solo tests —
+  esta nota va en el siguiente; sin divergencia, sin cambio de
+  producción): (1) pin sin-vista realizable limpio y fijado por
+  test — receptor = dirección de clase registrada `0x6000`
+  (clase `UIStepper` resuelta desde `Clases[receptor]`,
+  dyld.go:552, sin entrada en `Vistas`): `isEnabled` por
+  `_objc_msgSend` real devuelve R0=1 y sigue sin entrada en
+  `Vistas` tras la llamada (getter solo lookup, sin crear). La
+  frase de B97 «getter sin vista devuelve true sin crearla
+  (fijado por test)» queda así literalmente cierta. (2) PCs de
+  continuación fijados los tres: began deshabilitada exige
+  PC == 0x7102 y moved PC == 0x7101 (además del ended 0x7100 ya
+  asertado), sin debilitar ninguna aserción previa. Intactos:
+  round-trip/basura, ambas mitades ±, rehabilitación Δ==1 por
+  mitad, mitad de gesto, superpuesto no bloqueante,
+  precedencia y pintado-sin-distinción de B97.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestStepperEnabled' -v ./maquina/
+    === RUN   TestStepperEnabledRoundTripB97
+        stepper_enabled_b97_test.go:90: stepper-enabled-roundtrip: defecto true en alloc, round-trip con basura y sin contagio
+    --- PASS: TestStepperEnabledRoundTripB97 (0.00s)
+    === RUN   TestStepperEnabledDeshabilitadoMitadesB97
+        stepper_enabled_b97_test.go:130: stepper-enabled-deshabilitado: ambas mitades sin valor ni dispatch, continuación normal
+    --- PASS: TestStepperEnabledDeshabilitadoMitadesB97 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.007s
     ```
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`

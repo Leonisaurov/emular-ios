@@ -1768,3 +1768,59 @@ Verificación V30 (literal): `node --check web/demos.js` y
 clave `"UIKit 25": "uikit25"` y de la opción `value="uikit25"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V31 — Registro de la vigesimosexta demo UIKit de B82 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B81/B82: stack view, demo uikit26 y tests);
+nada de V1–V30 se perdió al hacer `git reset --hard main` (punta tras
+la integración B82), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V30 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit26"`, nombre visible
+  «UIKit 26», `bundle "demo.nucleo.uikit26"`, `archivo
+  "demos/uikit26.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de pila vertical sin
+  CSS nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "vista en pila
+  UIKit"`, `mejora: true`, `enLauncher: true` (`ordenLauncher: 40`,
+  siguiente al de «UIKit 25»), sin dock. `estado: "verificada"` con
+  `estadoDetalle` literal a la evidencia Go: stack fijado por la demo
+  a eje 0/spacing 10 con tres arranged subviews en orden y frames
+  exactos por getter —(20,20,300,100)/(20,130,300,100)/
+  (20,240,300,100)— y la cuarta vista no-añadida con su frame intacto
+  (10,420,100,40) (`TestDemoUIKit26B82`, `docs/agents/B.md:5993-5997`);
+  ruta HTTP 200 (2071 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 26": "uikit26"` en `DEMOS_POR_APP`, junto a
+  «UIKit 25» (nunca por bundle).
+- `web/index.html`: `<option value="uikit26">UIKit 26 · vista en
+  pila</option>` en `#demo-select`, tras la de UIKit 25.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V30): antes grid generado 39
+items (35 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 45; después **grid generado 40 items (36 sin dock + 4
+duplicadas) / dock 4 / lista 46**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v31.mjs`): click en
+`.app[data-app="UIKit 26"]` → Ejecutar (un lote; la demo termina en 182
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit26`, eventos `UIStackView alloc` /
+`initWithFrame:` / `setAxis:` / `setSpacing:` /
+`addArrangedSubview:` ×3 reales, `errores=[]`. Captura
+`~/Develop/.tmp/v31-uikit26.png`: las tres subvistas apiladas con
+spacing y la vista control no-añadida visibles en el teléfono. El gate
+conjunto en destino (8766, `cdp-check` + click «UIKit 26») lo ejecuta el
+orquestador al integrar.
+
+Verificación V31 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit26.json` → `200 2071`;
+`curl …/demos.js` → `200 53018` (8772 de este worktree); grep de la
+clave `"UIKit 26": "uikit26"` y de la opción `value="uikit26"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

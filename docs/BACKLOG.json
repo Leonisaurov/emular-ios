@@ -3637,12 +3637,25 @@
       "prioridad": 4,
       "dependencias": ["B116-PULL-ENDONLY-TEST"],
       "criterios_aceptacion": ["test por la vía idle/cola existente (tu arnés de cola B80 u otro ya fijado, declarado): gesto sobre umbral ⇒ isRefreshing true una vez por getter; bajo umbral ⇒ sin inicio; deshabilitado (B113) ⇒ sin inicio y rehabilitar restaura", "si la vía idle no es alcanzable con tu arnés actual, se declara con la evidencia exacta (qué eslabón falta) y la siguiente vía, sin afirmar el disparo idle", "sin cambios de producción salvo arreglo mínimo justificado por el test; sin regresión B1-B116 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "25d0aa5",
       "evidencia": "B116 integrada (test ended-only del pull PASS en destino sin cambio de producción, deuda B115 cerrada por ejecución); el límite restante asentado en B115 es la vía idle sin test separado (comparte aplicarPan solo en ended por lectura)",
       "proxima_accion": "Test pull-to-refresh por la cola idle con umbral y guarda B113"
+    },
+    {
+      "id": "B118-PULL-LIMITES-TEST",
+      "objetivo": "Tests de caracterización de los dos límites menores del pull-to-refresh asentados en B115: (a) dos refresh adjuntos — gana el de mayor ID y si ese está deshabilitado el gesto no dispara aunque el otro esté habilitado; (b) pull vertical sobre un scroll desplazable solo en X — fijar por ejecución si dispara o no hoy",
+      "prioridad": 4,
+      "dependencias": ["B117-PULL-IDLE-TEST"],
+      "criterios_aceptacion": ["test (a): dos adjuntos con el de mayor ID habilitado ⇒ dispara ese (isRefreshing de ese por getter, el otro intacto); con el de mayor ID deshabilitado y el menor habilitado ⇒ sin inicio en ninguno (fijado por getters)", "test (b): scroll solo-X con refresh adjunto y pan vertical dy>60 desde el tope ⇒ el resultado medido queda fijado por getter, declarado como hecho del modelo (sea disparo o no disparo, sin afirmar semántica UIKit)", "sin cambios de producción; sin regresión B1-B117 (suite completa en verde) y límites restantes declarados sin sobreafirmar"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "d71a439",
+      "evidencia": "B117 integrada (test idle FIFO del pull PASS en destino sin cambio de producción, 5/5 TestPullRefresh); límites de B115 aún sin test: 2-adjuntos (gana máx. ID, incierto menor del crítico) y pull sobre scroll solo-X (confirmado menor por lectura, no declarado en B115)",
+      "proxima_accion": "Tests de caracterización de 2-adjuntos y de pull sobre scroll solo-X"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

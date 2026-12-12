@@ -2675,7 +2675,7 @@
       "prioridad": 4,
       "dependencias": ["A62-CONCENTRACION-GRUPO"],
       "criterios_aceptacion": ["tabla por grupo: total, top-1, top-2 acumulado y cola (total − top2) con % intra-grupo, recomputada desde el inventario en la misma corrida sana, determinista ×2 salvo TIEMPO", "totales por grupo y suma global coinciden con A60/A62; lectura acotada a esta traza/modelo sin afirmar viabilidad al «arreglar» familia alguna (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A62 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "0c20247",
@@ -2694,6 +2694,19 @@
       "commit_base": "7fd2729",
       "evidencia": "B81 integrada (UIStackView mínimo con layout por franjas verificado en destino); el stack view no tiene escena web todavía",
       "proxima_accion": "Generar escena stack view con tres arranged subviews fijadas por la demo y test de frames por la vía de carga real"
+    },
+    {
+      "id": "A64-MODO-DESAGREGADO",
+      "objetivo": "Desagregado por modo (ARM/Thumb) de los 103 no-emisibles de A59: conteo de bloques y suma de pasos propios por modo en la traza sana de 10M, reconciliados contra el total 1663693 y contra el desglose por grupo de A60",
+      "prioridad": 4,
+      "dependencias": ["A63-COLA-GRUPO"],
+      "criterios_aceptacion": ["conteos y pasos por modo (ARM/Thumb) recomputados desde el inventario de A59 en la misma corrida sana, deterministas ×2 salvo TIEMPO, con suma global 1663693/103", "lectura acotada a esta traza/modelo sin afirmar viabilidad al «arreglar» modo alguno (D5 fuera de alcance); reconciliación citada como agregación sobre líneas emitidas", "equivalencia A36 y conteos A38-A63 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "8b32a18",
+      "evidencia": "A63: las colas tras el top-2 cierran por grupo (suma 126444) reconciliadas con A60/A62; el inventario de A59 usa el campo Thumb en su orden pero nunca se ha emitido el desagregado ARM/Thumb de bloques y pasos",
+      "proxima_accion": "Emitir conteos y pasos propios por modo ARM/Thumb desde el inventario de A59, reconciliando con A60"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

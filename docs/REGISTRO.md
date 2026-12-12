@@ -19870,3 +19870,12 @@
 - Comando: `git cherry-pick 9b354e4 7524e9f`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit25-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 82 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A63-crítica/B82 en curso; el frente V queda libre tras V30 (las veinticinco demos B34–B80 están registradas y verificadas en destino).
+
+### 2026-12-12 06:11 — A63 integrada (colas tras el top-2 por grupo); A64 asignada
+- Objetivo: integrar A63 (colas tras el top-2) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `f8dfaf2`..`2664769` → `main` (`319657e`..`8b32a18` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por re-corrida sana del crítico —con `go clean -cache` previo por el disco al ~100 %, sin ENOSPC en la corrida válida— y agregación externa suya sobre las líneas A59_BLOQUE): colas tras el top-2 = total − top2 por grupo, sin literales pegados: desplazamiento 123854 (8,03 %, 22 bloques), blx-reg 1470 (3,76 %, 43), extender 1066 (1,35 %, 13), mul 47 (31,54 %, 5), tabla42 7 (14,58 %, 2), y 0 en tabla43 (top2=total), mla (único) y registro en pasos (0 pasos con 3 bloques, 5−2, verificado en código sin leer fuera del grupo); suma de colas 126444 = 1663693 − Σtop2 (1537249), con totales por grupo idénticos a A60 y top-1/top-2 idénticos a A62 en la misma corrida. Condiciones del crítico cerradas por el integrador: gate literal verde en destino (`ok` ×2 en HEAD integrado) y evidencia de equivalencia extraída de la corrida sana del crítico (`A36_TRAYECTO … comparadas=229 identicas=229`, `pasosPuro=1000000`, `pasosMixtoWasm=1000000`, grep propio sobre su volcado). Dos intentos del autor abortaron por ENOSPC (`write …/imagen.bin`, eqTraspasoWasm=false) y no se usaron como evidencia — declarado en su entrega. Gate `./recompilador ./cpu` verde en destino. Creada A64 (desagregado ARM/Thumb de los 103) asignada a A.
+- Comando: `git cherry-pick f8dfaf2 4c9543e 2664769`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`;
+  `grep -o "identicas=229" ~/Develop/.tmp/critico-a63.txt` (volcado de la corrida sana del crítico).
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A64/B82-integración en curso; el frente V queda libre tras V30.

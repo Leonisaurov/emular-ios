@@ -3919,6 +3919,59 @@ func main() {
 	for _, entrada73 := range pares73[:min(10, len(pares73))] {
 		partes73 = append(partes73, fmt.Sprintf("%s(%s)+%s(%s)|contaminados=%d|pasos=%d", entrada73.a.String(), grupoPorBloque38[entrada73.a], entrada73.b.String(), grupoPorBloque38[entrada73.b], entrada73.n, entrada73.pasos))
 	}
+	// Pares por combinación de grupos (A74): se enumeran los pares de A73 de
+	// esta pasada y se clasifican por el par de grupos de sus miembros
+	// (mismo grupo X+X o pareja X+Y, orden de grupos60). Posibles por
+	// combinación desde los ceros por grupo de esta pasada (ceros65):
+	// C(nX,2) si X=Y, nX·nY si X≠Y. Conteos y pasos en líneas separadas.
+	indiceGrupo74 := map[string]int{}
+	for i74, g74 := range grupos60 {
+		indiceGrupo74[g74] = i74
+	}
+	type combo74 struct {
+		i, j     int
+		posibles int
+		conUno   int
+		compart  int
+		pasos    int
+	}
+	combos74 := map[[2]int]*combo74{}
+	ordenCombos74 := [][2]int{}
+	for i74 := range grupos60 {
+		for j74 := i74; j74 < len(grupos60); j74++ {
+			ni74, nj74 := ceros65[grupos60[i74]], ceros65[grupos60[j74]]
+			pos74 := ni74 * nj74
+			if i74 == j74 {
+				pos74 = ni74 * (ni74 - 1) / 2
+			}
+			clave74 := [2]int{i74, j74}
+			combos74[clave74] = &combo74{i: i74, j: j74, posibles: pos74}
+			ordenCombos74 = append(ordenCombos74, clave74)
+		}
+	}
+	for _, entrada74 := range pares73 {
+		ia74 := indiceGrupo74[grupoPorBloque38[entrada74.a]]
+		ib74 := indiceGrupo74[grupoPorBloque38[entrada74.b]]
+		if ia74 > ib74 {
+			ia74, ib74 = ib74, ia74
+		}
+		c74 := combos74[[2]int{ia74, ib74}]
+		c74.conUno++
+		c74.compart += entrada74.n
+		c74.pasos += entrada74.pasos
+	}
+	partesCombos74 := []string{}
+	partesPasosCombos74 := []string{}
+	sumaPosibles74, sumaConUno74, sumaCompart74, sumaPasosCombos74 := 0, 0, 0, 0
+	for _, clave74 := range ordenCombos74 {
+		c74 := combos74[clave74]
+		sumaPosibles74 += c74.posibles
+		sumaConUno74 += c74.conUno
+		sumaCompart74 += c74.compart
+		sumaPasosCombos74 += c74.pasos
+		partesCombos74 = append(partesCombos74, fmt.Sprintf("%s+%s|conUno=%d|posibles=%d|compartidos=%d", grupos60[c74.i], grupos60[c74.j], c74.conUno, c74.posibles, c74.compart))
+		partesPasosCombos74 = append(partesPasosCombos74, fmt.Sprintf("%s+%s|pasosCompartidos=%d", grupos60[c74.i], grupos60[c74.j], c74.pasos))
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -4298,5 +4351,9 @@ func main() {
 		strings.Join(partes73, ";"))
 	fmt.Printf("A73_PARES_RESUMEN paresConAlMenosUno=%d paresConCero=%d posibles=%d sumaPares=%d sumaCkwHistA70=%d coincide=%v nota=sumaSobreParesEsSumCkw2No716\n",
 		len(pares73), posibles73-len(pares73), posibles73, sumaPares73, sumaCk73, sumaPares73 == sumaCk73)
+	fmt.Printf("A74_COMBOS combos=[%s] sumaConUno=%d sumaPosibles=%d sumaCompartidos=%d coincide=%v nota=conteosPorCombinacionDeGrupos_posiblesDesdeCerosPorGrupoDeEstaPasada\n",
+		strings.Join(partesCombos74, ";"), sumaConUno74, sumaPosibles74, sumaCompart74, sumaConUno74 == len(pares73) && sumaCompart74 == sumaPares73 && sumaPosibles74 == posibles73)
+	fmt.Printf("A74_COMBOS_PASOS combos=[%s] sumaPasosCompartidos=%d nota=pasosPorCombinacionEvidenciaAdicionalSeparadaDelConteo\n",
+		strings.Join(partesPasosCombos74, ";"), sumaPasosCombos74)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

@@ -19926,3 +19926,11 @@
 - Comando: `git cherry-pick d84fb2f 34be73a`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit27-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 98 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A65-integración/B85-crítica en curso; el frente V queda libre tras V32 (las veintisiete demos B34–B84 están registradas y verificadas en destino).
+
+### 2026-12-12 06:29 — A65 integrada (ceros por grupo); A66 asignada
+- Objetivo: integrar A65 (partición cero/>0 por grupo) tras crítica APROBAR.
+- Hecho: cherry-pick `95a41f5`..`3d5b5ff` → `main` (`ec09a92`..`d64e0d4` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por re-corrida sana del crítico con el binario ya compilado tras `go clean -cache` —disco inicial 4,4 MiB libres, sin ENOSPC en la corrida válida— y agregación externa suya sobre las 103 líneas A59_BLOQUE): predicado exacto `pasosPropios==0` sobre el mismo inventario de A59 sin literales de conteo en el diff, con blx-reg 21 ceros/24 positivos (39118), desplazamiento 5/19 (1541496), extender 4/11 (79147), registro 3/2 (56), mul 1/6 (149) y 0 ceros en tabla43/tabla42/mla (1887/48/1792); total 34+69=103 y suma de positivos 1663693 (los ceros aportan 0 por construcción, declarado sin venderlo como reconciliación independiente). La lectura queda acotada a «alcanzados como no-emisibles pero no ejecutados en esta traza» sin afirmar causa. Dos intentos del autor con ENOSPC en imagen.bin (eqTraspasoWasm=false) quedaron fuera de evidencia, declarado en su entrega. Gate `./recompilador ./cpu` verde en destino. Creada A66 (lista literal de las 34 claves cero por grupo) asignada a A.
+- Comando: `git cherry-pick 95a41f5 5484b2b 3d5b5ff`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A66/B85-crítica en curso; el frente V queda libre tras V32.

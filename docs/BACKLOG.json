@@ -2753,7 +2753,7 @@
       "prioridad": 4,
       "dependencias": ["A64-MODO-DESAGREGADO"],
       "criterios_aceptacion": ["conteo por grupo de bloques con 0 pasos propios y de bloques con >0, recomputados desde el inventario de A59 en la misma corrida sana (suma 103), deterministas ×2 salvo TIEMPO", "lectura acotada a esta traza/modelo sin afirmar viabilidad al «arreglar» bloque alguno (D5 fuera de alcance); reconciliación citada como agregación sobre líneas emitidas de A59", "equivalencia A36 y conteos A38-A64 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "8580783",
@@ -2787,17 +2787,13 @@
       "proxima_accion": "Entrada UIKit 27 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
-      "id": "E1-REGRESION-SEGURIDAD",
-      "objetivo": "Suite de regresión y robustez independiente: fuzzing acotado de loader/Mach-O/ZIP, límites de memoria y rutas, fugas en sesiones largas (sin calificar crecimiento como fuga sin demostrarlo)",
-      "prioridad": 5,
-      "dependencias": ["H0-INFRA"],
-      "criterios_aceptacion": ["entradas malformadas sin escapes fuera del sandbox ni cuelgues", "informe con defectos convertidos en tareas nuevas del backlog"],
-      "estado": "PENDIENTE",
-      "responsable": "E (opcional)",
-      "archivos": ["loader/*", "cmd/* (arneses)", "docs/PLAN-TESTS.md"],
-      "commit_base": "da19a0a",
-      "evidencia": "",
-      "proxima_accion": "Activar como quinto trabajador solo si A–D no saturan CPU/inferencia"
-    }
-  ]
-}
+      "id": "A66-CEROS-LISTA",
+      "objetivo": "Lista literal de los 34 bloques con 0 pasos propios de A65 agrupados por familia (claves/PCs), desde el inventario de A59 en la traza sana de 10M, reconciliada contra los conteos cero/>0 de A65",
+      "prioridad": 4,
+      "dependencias": ["A65-CEROS-34"],
+      "criterios_aceptacion": ["los 34 claves con pasosPropios==0 emitidas por grupo en la misma corrida sana, con conteos por grupo idénticos a A65 (21/5/4/3/1/0/0/0 según taxonomía vigente), deterministas ×2 salvo TIEMPO", "lectura acotada a esta traza/modelo sin afirmar por qué tienen 0 ni viabilidad al «arreglar» bloque alguno (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A65 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "d64e0d4",
+      "evidencia": "A65: part

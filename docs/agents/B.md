@@ -7641,6 +7641,74 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B105 (2026-12-11, misma rama, sin push; commits
+  `640394b` modelo, `aa26fc0` tests —este handoff va en el
+  siguiente). Flag `enabled` de `UIPickerView` sobre su
+  superficie existente (componentes/filas por
+  `setComponentTitles:`, selección por gesto con tracking de
+  began —began/moved no aplican, ended según su punto— disparando
+  `pickerView:didSelectRow:inComponent:` solo si la fila cambia),
+  reutilizando los patrones
+  B89/B91-condición/B93/B95/B97/B99/B101/B103 distinguidos por
+  clase del receptor en el caso existente, sin camino paralelo:
+  `setEnabled:` (bool r2, ≠0 habilita) e `isEnabled` (bool 0/1
+  en r0) **solo para UIPickerView** en esta tarea (UIDatePicker
+  y los ya cubiertos en sus propias tareas no cambian y su
+  enabled no se afirma).
+  - MECÁNICA EXACTA DEL DEFECTO: flag interno invertido
+    (`PickerDeshabilitado`, cero = habilitado). La vista del
+    picker NO nace en `alloc` (ese caso solo crea estado para
+    recognizers/botón/stepper; la del picker es perezosa vía
+    `obtenerVista` en init/`setComponentTitles:`/`setDelegate:`),
+    así que el defecto TRUE vale por valor cero y el getter sin
+    vista devuelve true sin crearla (fijado por test: getter
+    tras alloc a secas ⇒ true y ninguna vista nueva observable).
+    Flag por objeto sin contagio entre pickers, round-trip con
+    basura ≠0 incluido.
+  - SEMÁNTICA (fijada por test en AMBAS componentes): con false
+    los taps completos no capturan (el candidato los salta), no
+    cambian la selección (getter `selectedRow:inComponent:`
+    antes/después y también intermedio entre componentes) ni
+    despachan `didSelectRow:` (delta `EventosBucle` 0; único
+    evento cubierto hoy), con continuación normal observable
+    (vista genérica 0x7102/0x7100). Lo programático
+    (`selectRow:inComponent:animated:`) sigue funcionando
+    deshabilitado sin disparar el delegate, declarado UIKit
+    (enabled bloquea la interacción por gesto, no el setter).
+    Rehabilitar con `setEnabled:1` restaura la selección con
+    dispatch exactamente una vez por tap en cada componente
+    (delta == 1 asertado por tap, fila en R3 y componente en
+    [sp] capturados como en B35). Disable a mitad de gesto
+    (began habilitado → `setEnabled:0` → ended) sin selección
+    ni dispatch y captura limpia, tap posterior tampoco hasta
+    rehabilitar (que restaura con dispatch una vez). Un picker
+    deshabilitado SUPERPUESTO sobre un botón habilitado NO lo
+    bloquea: el botón despacha igual debajo (delta total del
+    tap == 1, solo el botón; fijado por test). Precedencia del
+    picker intacta (tras Segmentado en la cadena existente).
+  - PINTADO DECLARADO: sin distinción visual por enabled (el
+    pintor solo distingue filas/selección; no se inventa ningún
+    gris); el dispatch es la evidencia.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPickerEnabled' -v ./maquina/
+    === RUN   TestPickerEnabledRoundTripB105
+        picker_enabled_b105_test.go:88: picker-enabled-roundtrip: defecto true perezoso, round-trip con basura y sin contagio
+    --- PASS: TestPickerEnabledRoundTripB105 (0.00s)
+    === RUN   TestPickerEnabledDeshabilitadoB105
+        picker_enabled_b105_test.go:194: picker-enabled-servicio: deshabilitado sin selección ni dispatch en ambas componentes; rehabilitado una vez por tap
+    --- PASS: TestPickerEnabledDeshabilitadoB105 (0.00s)
+    === RUN   TestPickerEnabledMitadVecinoB105
+        picker_enabled_b105_test.go:281: picker-enabled-mitad-vecino: mitad sin selección ni dispatch y superpuesto no bloquea al botón
+    --- PASS: TestPickerEnabledMitadVecinoB105 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.211s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -8228,6 +8228,90 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B113 (2026-12-11, misma rama, sin push; commits
+  `2429f11` modelo, `942cb16` tests —este handoff va en el
+  siguiente). Flag `enabled` de `UIRefreshControl` sobre su
+  superficie real B74 (`setAttributedTitle:`/`attributedTitle`
+  con el título como NSString en el mismo slot —sin clase
+  `NSAttributedString` en el catálogo, declarado—,
+  `beginRefreshing`/`endRefreshing`/`isRefreshing`; el gesto
+  de scroll que lo dispararía en iOS real y su adjunción a un
+  `UIScrollView` quedaron fuera de alcance en B74), reutilizando
+  los patrones
+  B89/B91-condición/B93/B95/B97/B99/B101/B103/B105/B107/B109/B111
+  distinguidos por clase del receptor en el caso existente,
+  sin camino paralelo: `setEnabled:` (bool r2, ≠0 habilita) e
+  `isEnabled` (bool 0/1 en r0) **solo para UIRefreshControl**
+  en esta tarea (los ya cubiertos no cambian y su enabled no
+  se afirma).
+  - MECÁNICA EXACTA DEL DEFECTO (contrastada EN ESTA CLASE):
+    flag interno invertido (`RefrescoDeshabilitado`,
+    `frameworks.go:682` junto a TituloAtr/Refrescando de B74,
+    cero = habilitado). La vista NO nace en `alloc` (`dyld.go`
+    caso `alloc`: solo recognizers, botón y stepper crean
+    estado ahí) y `obtenerVista` NO le fija defectos propios
+    al crearla (sin rama UIRefreshControl en la creación:
+    `Refrescando` false por valor cero, como ya leía el getter
+    `isRefreshing` sin vista de B74), así que el defecto TRUE
+    vale por valor cero y el getter sin vista devuelve true
+    sin crearla (fijado por test: getter tras alloc a secas ⇒
+    true y ninguna vista nueva observable; `isRefreshing`
+    false por defecto en ambos asertado). Flag por objeto sin
+    contagio entre refresh controls, round-trip con basura
+    ≠0 incluido.
+  - SEMÁNTICA (fijada por test sobre la interacción que la
+    superficie YA cubre): sin gesto modelado el tap no
+    interactúa en ningún estado (genérica 0x7102/0x7100,
+    estado intacto en ambos —declarado—). `beginRefreshing`
+    es el único inicio modelado: con false NO inicia
+    (`isRefreshing` por getter inalterado tras el intento,
+    leído por dispatch real; guarda `dyld.go:2603` con Diag
+    visible) —patrón B111: hecho de este modelo fijado por
+    test, sin afirmar semántica UIKit general del gesto de
+    scroll (no modelado)—. EVENTOS declarados por nombre tras
+    grep: **ninguno hoy** —sin campo delegado en `VistaUI`,
+    sin rama `setDelegate:`/`addTarget:` para esta clase, sin
+    dispatch alguno en begin/end—: delta `EventosBucle` 0 en
+    ambos estados y sin evento abierto, con continuación
+    normal observable. Lo programático de configuración sigue
+    deshabilitado (declarado y fijado): `setAttributedTitle:`
+    fija el título (identidad leída por `attributedTitle`) y
+    `endRefreshing` para un refresco en curso también
+    deshabilitado (parar siempre funciona, fijado). Rehabilitar
+    con `setEnabled:1` restaura el inicio con efecto
+    exactamente una vez observable (`isRefreshing` true por
+    getter). Disable a mitad de gesto (began → `setEnabled:0`
+    → ended + intento de begin) sin inicio ni dispatch, tap
+    posterior tampoco hasta rehabilitar (que restaura una
+    vez). Un refresh deshabilitado SUPERPUESTO sobre un botón
+    habilitado NO lo bloquea: el botón despacha igual debajo
+    (delta total del tap == 1, solo el botón; fijado por test)
+    y su estado queda intacto. Precedencia intacta (sin
+    candidato propio en la cadena en ningún estado).
+  - PINTADO DECLARADO: sin distinción visual por enabled (el
+    pintor distingue solo pista/`#on` por el estado
+    `Refrescando` de B74; no lee el flag y no se inventa ningún
+    gris); el getter es la evidencia.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestRefreshEnabled' -v ./maquina/
+    === RUN   TestRefreshEnabledRoundTripB113
+        refreshcontrol_enabled_b113_test.go:94: refresh-enabled-roundtrip: defecto true perezoso, round-trip con basura y sin contagio
+    --- PASS: TestRefreshEnabledRoundTripB113 (0.00s)
+    === RUN   TestRefreshEnabledDeshabilitadoB113
+        refreshcontrol_enabled_b113_test.go:176: refresh-enabled-servicio: deshabilitado sin inicio ni dispatch; rehabilitado inicia una vez y end para siempre
+    --- PASS: TestRefreshEnabledDeshabilitadoB113 (0.00s)
+    === RUN   TestRefreshEnabledMitadVecinoB113
+        refreshcontrol_enabled_b113_test.go:249: refresh-enabled-mitad-vecino: mitad sin inicio ni dispatch y superpuesto no bloquea al botón
+    --- PASS: TestRefreshEnabledMitadVecinoB113 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.380s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

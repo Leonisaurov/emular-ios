@@ -3604,6 +3604,25 @@ func main() {
 		}
 		partes65 = append(partes65, fmt.Sprintf("%s|ceros=%d|positivos=%d|pasosPositivos=%d", g65, ceros65[g65], positivos65[g65], pasosPositivos65[g65]))
 	}
+	// Lista de claves con 0 pasos propios por grupo (A66): filtrando el
+	// inventario de A59 (mismo orden: pasos desc, Dir asc, Thumb false<true;
+	// entre ceros el orden visible es Dir asc) por predicado pasos==0.
+	// Conteos por grupo reconciliados contra A65 de esta misma pasada.
+	listasCeros66 := map[string][]string{}
+	claves66 := map[recompilador.ClaveBloque]bool{}
+	for _, clave66 := range lista59 {
+		if pasosPorBloque40[clave66] == 0 {
+			g66 := grupoPorBloque38[clave66]
+			listasCeros66[g66] = append(listasCeros66[g66], clave66.String())
+			claves66[clave66] = true
+		}
+	}
+	coincide66 := true
+	for _, g66 := range grupos60 {
+		if len(listasCeros66[g66]) != ceros65[g66] {
+			coincide66 = false
+		}
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -3951,5 +3970,10 @@ func main() {
 		strings.Join(partesCruce64, ";"), cruceCoincide64)
 	fmt.Printf("A65_CEROS grupos=[%s] cerosTotal=%d positivosTotal=%d sumaPasosPositivos=%d coincide=%v nota=predicadoPasosPropiosIgualCero_particionExhaustivaPorBloque_ordenGruposA60\n",
 		strings.Join(partes65, ";"), totalCeros65, totalPositivos65, sumaPasosPositivos65, coincide65)
+	for _, g66 := range grupos60 {
+		fmt.Printf("A66_CEROS_LISTA grupo=%s n=%d claves=[%s]\n", g66, len(listasCeros66[g66]), strings.Join(listasCeros66[g66], ","))
+	}
+	fmt.Printf("A66_TOTAL_CEROS distintas=%d total=%d coincideA65=%v nota=ordenDelInventarioA59PasosDescDirAscThumbAsc_entreCerosDirAsc\n",
+		len(claves66), totalCeros65, coincide66 && len(claves66) == totalCeros65)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

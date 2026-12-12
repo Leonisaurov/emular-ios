@@ -533,6 +533,12 @@ type VistaUI struct {
 	// toque, como UIControl en un botón.
 	SwitchTarget uint32 `json:"-"`
 	SwitchAccion string `json:"switch_accion,omitempty"`
+	// Enabled de UISwitch (B93): invertido por dentro a propósito
+	// —cero (defecto) = habilitado en todo sitio de creación; la
+	// vista del switch NO nace en alloc (perezosa vía obtenerVista
+	// en init/setOn), así que el defecto vale por valor cero y el
+	// getter sin entrada devuelve true sin crear nada.
+	SwitchDeshabilitado bool `json:"-"`
 	// UINavigationBar (B19): objeto UINavigationItem asociado (0 = aún
 	// no creado; se crea perezoso en el getter navigationItem).
 	NavItemObj uint32 `json:"-"`

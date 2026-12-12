@@ -2291,6 +2291,16 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = receptor
 				break
 			}
+			if clase == "UISwitch" {
+				// B93: solo UISwitch en esta tarea (fuera el resto
+				// de UIControl, declarado). Invertido por dentro
+				// (cero=habilitado); la vista se crea perezosa vía
+				// obtenerVista como en setOn:.
+				vista := m.HLE.obtenerVista(receptor, clase)
+				vista.SwitchDeshabilitado = m.Registros.R[2] == 0
+				m.Registros.R[0] = receptor
+				break
+			}
 			recog := m.panRecogDe(receptor)
 			recog.Habilitado = m.Registros.R[2] != 0
 			if !recog.Habilitado && m.panRecogActivo && m.panRecogObj == receptor {
@@ -2323,6 +2333,16 @@ func (m *Maquina) Llamar(simbolo string) error {
 				// B91: getter del botón (cero=habilitado; sin
 				// entrada también true, sin crear estado).
 				if boton, ok := m.HLE.Botones[receptor]; ok && boton.Deshabilitado {
+					m.Registros.R[0] = 0
+				} else {
+					m.Registros.R[0] = 1
+				}
+				break
+			}
+			if clase == "UISwitch" {
+				// B93: getter del switch (cero=habilitado; sin
+				// vista también true, sin crear la vista).
+				if vista, ok := m.HLE.Vistas[receptor]; ok && vista.SwitchDeshabilitado {
 					m.Registros.R[0] = 0
 				} else {
 					m.Registros.R[0] = 1
@@ -7110,6 +7130,12 @@ func (m *Maquina) despacharSwitchUIKit(x, y float32, desde string) bool {
 			continue
 		}
 		if !m.botonAlcanzable(objeto, x, y) {
+			continue
+		}
+		if vista.SwitchDeshabilitado {
+			// B93: deshabilitado no togglea ni despacha su acción
+			// (valueChanged); el bucle sigue a otro switch
+			// habilitado solapado debajo, si lo hay.
 			continue
 		}
 		vista.SwitchOn = !vista.SwitchOn

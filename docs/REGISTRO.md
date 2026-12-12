@@ -19855,3 +19855,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A63/B81/V30 en curso.
+
+### 2026-12-12 06:05 — B81 integrada (UIStackView mínimo); B82 asignada
+- Objetivo: integrar B81 (UIStackView) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `e394680`..`a5cf5a0` → `main` (`7c6f926`..`7fd2729` en la línea integrada, sobre la línea real de B80 —nunca merge—): `setAxis:`/`axis` y `setSpacing:`/`spacing` por dispatch entero con defectos 0/0 y clamp de spacing negativo a 0, layout único por franjas recalculado al añadir y en los setters axis/spacing/frame con división entera y resto al último (vertical 100/100/100 → 106/106/108 → 33/33/34 y horizontal 93/93/94 leídos por getter frame, ejecutados por el crítico), segunda adjunción ignorada (espejo B42), spacing sin espacio con tamaños clampados a 0, pintado por el camino compartido y sin frame con rect cero operativo. Fuera de alcance declarado sin afirmar: distribution modes, alignment fino, constraints/auto-layout real. Verificado en destino: gate `./maquina ./loader` verde tras el cherry-pick y WASM reconstruido (`UIStackView` en el binario). Nota menor del crítico asentada: las posiciones con tamaño 0 en el caso sin-espacio quedan afirmadas en prosa, no aseveradas (deuda de cobertura, no de lo declarado). Creada B82 (escena demo con stack view) asignada a B.
+- Comando: `git cherry-pick e394680 a38964f a5cf5a0`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A63/B82/V30-integración en curso.

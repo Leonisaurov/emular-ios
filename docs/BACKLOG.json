@@ -2649,7 +2649,7 @@
       "prioridad": 4,
       "dependencias": ["B80-DEMO-CANCELSTOUCHES"],
       "criterios_aceptacion": ["setAxis:ring/axis y setSpacing:ring/spacing por _objc_msgSend con defectos declarados y round-trip discriminante en dos objetos", "addArrangedSubview: en 3 vistas con frames: cada arrangedSubView recibe el sub-rect esperado según eje/spacing (frames leídos por getter de frame), en orden de adjunción", "sin arranged subviews sin crash; spacing con rect insuficiente declarado (frames clampados o solapados, fijado por test); sin regresión B1-B80"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "02818bf",
@@ -2681,6 +2681,19 @@
       "commit_base": "0c20247",
       "evidencia": "A62: top-2 intra-grupo deja colas pequeñas en los grupos grandes (desplazamiento 91,97 %, extender 98,65 %, blx-reg 96,24 %) pero la cola tras el top-2 por grupo no está emitida como tabla reconciliada",
       "proxima_accion": "Emitir la cola tras el top-2 por grupo (total − top2, % intra-grupo) reconciliando con A60/A62"
+    },
+    {
+      "id": "B82-DEMO-STACKVIEW",
+      "objetivo": "Escena web ejecutable con stack view (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que crea un UIStackView con frame, le fija eje vertical y spacing desde la demo, añade tres vistas hermanas con addArrangedSubview: y el test asevera por getters de frame que el reparto de la demo coincide con el esperado",
+      "prioridad": 4,
+      "dependencias": ["B81-UISTACKVIEW"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera los tres framesresultantes del layout fijado por la demo (getter frame de cada subview), con volcados literales", "generador determinista sin regresión en escenas 1-25 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B81 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "7fd2729",
+      "evidencia": "B81 integrada (UIStackView mínimo con layout por franjas verificado en destino); el stack view no tiene escena web todavía",
+      "proxima_accion": "Generar escena stack view con tres arranged subviews fijadas por la demo y test de frames por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

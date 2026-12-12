@@ -6478,12 +6478,43 @@
     cargada vía `Ejecutar`, el moved del tap no abre evento del
     recognizer y la máquina queda `terminada` tras el SVC0 de
     carga, así que el drenado de `Paso` del bypass B87 nunca
-    disparaba (evidencia: traza PC=0x8148 repetido con cola=1 y
-    terminada=true, sin marca). `AtenderFlujoEventos` ahora
-    drena también un bypass pendiente sin evento activo
+    disparaba. `AtenderFlujoEventos` ahora drena también un
+    bypass pendiente sin evento activo
     (`maquina/maquina.go:1191` zona) antes de los eventos de
     ciclo de vida: mismo drenado secuencial B79, sin concurrencia
     ni camino paralelo; las baterías B78/B79/B87 siguen verdes.
+  - ROJO literal reproducido honestamente (condición del
+    crítico B88): desactivando TEMPORALMENTE solo la guarda de
+    drenado en `AtenderFlujoEventos` (condición a `false &&
+    …`, sin tocar nada más), restaurada inmediatamente después
+    (`git diff maquina/maquina.go` vacío contra el HEAD
+    corregido `4f9633c`):
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestDemoUIKit29B88' -v ./maquina/
+    === RUN   TestDemoUIKit29B88
+        uikit29_demo_b88_test.go:93: uikit29-demo: ventana=0x4000 vista=0x4004 tap=0x4008 impTap=0x814C impMov=0x815C impEnd=0x816C cancels=false
+        uikit29_demo_b88_test.go:121: tras moved: PC=0x8148, esperado el IMP touchesMoved de la vista 0x815C
+    --- FAIL: TestDemoUIKit29B88 (0.00s)
+    FAIL
+    FAIL	nucleo/maquina	0.003s
+    ```
+  - VERDE literal con la corrección (HEAD restaurado, mismo
+    comando focal y gate completo):
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestDemoUIKit29B88' -v ./maquina/
+    === RUN   TestDemoUIKit29B88
+        uikit29_demo_b88_test.go:93: uikit29-demo: ventana=0x4000 vista=0x4004 tap=0x4008 impTap=0x814C impMov=0x815C impEnd=0x816C cancels=false
+        uikit29_demo_b88_test.go:160: uikit29-doble: VISTA-MOVED/TAP/VISTA-ENDED en orden secuencial
+        uikit29_demo_b88_test.go:186: uikit29-control-true: solo TAP con flag true, la vista no recibe nada
+    --- PASS: TestDemoUIKit29B88 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.003s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.611s
+    ok  \tnucleo/loader\t0.002s
+    ```
   - Volcado literal:
 
     ```

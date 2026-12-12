@@ -9532,6 +9532,67 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B132 (2026-12-11, misma rama, sin push; commits
+  `9c8a6e5` arreglo, `54b192c` test —este handoff va en el
+  siguiente). Caracterización y arreglo condicionado del
+  estado `panActivo` superviviente a `Reiniciar` (nota menor
+  del crítico de B131: `reiniciarEstado` no reseteaba ningún
+  campo de pan — verificado por grep: solo las declaraciones
+  en `maquina.go:328-334`—):
+  - ESTADO MEDIDO tras `Reiniciar()` con un pan vivo montado
+    por maquinaria real (began directo con captura sobre el
+    scroll, `panActivo=true`, latch puesto): ANTES del
+    arreglo sobrevivían `panActivo=true`,
+    `panScroll=0x4300`, `panX0=160`, `panY0=100` (offsets a 0
+    por ser el origen), `panRefrescoHecho=false` de grado y
+    `cola=0` (la cola sí la limpiaba B131); el latch
+    `ToquesUIKit` ya lo reseteaba el reinicio preexistente
+    (`maquina.go:661`).
+  - CONSUMO ESPURIO DEMOSTRADO (rojo pre-arreglo citado
+    abajo): en la vida nueva, con un scroll+refresh nuevos
+    montados en los mismos ids del fixture, un ended
+    residual SIN began nuevo en esa vida fue consumido por
+    el intercept del pan superviviente (`aplicarPan` con
+    coords viejas) y disparó el pull del refresh nuevo sin
+    gesto en esta vida. Evidencia suficiente para el arreglo
+    (punto 2 del encargo), sin afirmar nada más allá del
+    escenario medido.
+  - ARREGLO mínimo aplicado: reset de los seis campos de pan
+    (`panActivo=false`, `panScroll=0`, `panX0/panY0=0`,
+    `panOffX0/panOffY0=0`, `panRefrescoHecho=false`) en
+    `reiniciarEstado` (`maquina.go:680` en esta rama, junto a
+    la limpieza de cola de B131), con comentario B132. Tras
+    el arreglo el mismo test queda verde: estado de pan a
+    cero tras Reiniciar, ended residual sin disparo ni
+    offset aplicado ni delta, y el gesto nuevo completo
+    (began sobrescribe) sigue disparando una vez — el camino
+    sano no depende de estado superviviente—.
+  - Sin regresión: `TestReiniciar`,
+    `TestRecursosSobrevivenReinicio`, el escenario B27 de
+    idle intercalado (sin tocar su test) y el focal pull
+    completo verdes en la misma corrida (abajo); gate
+    completo en HEAD.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestReiniciarPanActivo' -v ./maquina/   (antes del arreglo)
+    === RUN   TestReiniciarPanActivoB132
+        reiniciar_pan_b132_test.go:37: tras Reiniciar: panActivo=true panScroll=0x4300 panX0=160 panY0=100 panOff=(0,0) latch=false hecho=false cola=0
+        reiniciar_pan_b132_test.go:75: ended residual tras Reiniciar disparó el pull de la vida nueva (consumo espurio del panActivo superviviente)
+    --- FAIL: TestReiniciarPanActivoB132 (0.00s)
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestReiniciarPanActivo' -v ./maquina/   (tras el arreglo)
+    === RUN   TestReiniciarPanActivoB132
+        reiniciar_pan_b132_test.go:37: tras Reiniciar: panActivo=false panScroll=0x0 panX0=0 panY0=0 panOff=(0,0) latch=false hecho=false cola=0
+        reiniciar_pan_b132_test.go:104: reiniciar-pan: sin consumo espurio del ended residual y gesto nuevo dispara
+    --- PASS: TestReiniciarPanActivoB132 (0.00s)
+    ok  \tnucleo/maquina\t0.003s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestReiniciar|TestRecursosSobrevivenReinicio|TestScrollPanIdleIntercalado|TestPull' ./maquina/
+    ok  \tnucleo/maquina\t0.015s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.316s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

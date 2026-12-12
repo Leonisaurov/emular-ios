@@ -3,8 +3,10 @@
 // _objc_msgSend (svc #7) una ventana clave visible y DOS
 // UISegmentedControl disjuntos (20,20,280,44) y (20,90,280,44),
 // cada uno con dos segmentos titulados vía setSegmentTitles:
-// (setter propio declarado de B33; initWithItems:/
-// insertSegmentWithTitle:atIndex: no existen en este modelo),
+// (setter propio declarado de B33, con títulos creados por
+// [NSString stringWithUTF8String:] como en B33/B75;
+// initWithItems:/insertSegmentWithTitle:atIndex: no existen en
+// este modelo),
 // setSelectedSegmentIndex:0 inicial (programático, sin
 // dispatch) y addTarget:action:forControlEvents: (valueChanged
 // = 4096 según la superficie B33/B99) apuntando a la ventana
@@ -34,10 +36,12 @@ func escribirUIKit35Demo() error {
 	winCls := datos.reservar(4, 4)
 	segCls := datos.reservar(4, 4)
 	arrayCls := datos.reservar(4, 4)
+	nsCls := datos.reservar(4, 4) // NSString (receptor de stringWithUTF8String:)
 
 	sel := map[string]uint32{}
 	for _, nombre := range []string{
 		"alloc", "initWithFrame:", "addSubview:", "makeKeyAndVisible",
+		"stringWithUTF8String:",
 		"arrayWithObjects:", "setSegmentTitles:", "setSelectedSegmentIndex:",
 		"addTarget:action:forControlEvents:", "setEnabled:",
 	} {
@@ -45,16 +49,11 @@ func escribirUIKit35Demo() error {
 	}
 	selUno := datos.cadena("uno:")
 	selDos := datos.cadena("dos:")
-	// Constantes NSString {isa, flags, chars, len} para los títulos.
-	constante := func(texto string) uint32 {
-		cadenaVA := datos.cadena(texto)
-		va := datos.reservar(16, 4)
-		datos.poner32(va+8, cadenaVA)
-		datos.poner32(va+12, uint32(len(texto)))
-		return va
-	}
-	constUnoTit := constante("Uno")
-	constDosTit := constante("Dos")
+	// Cadenas C de los títulos: el ARM las convierte a NSString
+	// con stringWithUTF8String: (vía B33/B75; claveDeObjeto las
+	// resuelve por la cabecera NSKE).
+	strUnoTit := datos.cadena("Uno")
+	strDosTit := datos.cadena("Dos")
 	strUNO := datos.cadena("UNO") // marca del primer segmentado (vía _NSLog, B100)
 	strDOS := datos.cadena("DOS") // marca del segundo segmentado (vía _NSLog, B100)
 
@@ -109,14 +108,26 @@ func escribirUIKit35Demo() error {
 		allocClase(reg, segCls)
 		initMarco(reg, 20, y, 280, 44)
 		desde(4, reg, "addSubview:")
+		// Títulos como NSString reales: [NSString
+		// stringWithUTF8String:] -> r10 (Uno) y r11 (Dos).
+		for _, par := range []struct {
+			regTit  uint32
+			textoVA uint32
+		}{{10, strUnoTit}, {11, strDosTit}} {
+			asm.cargarInmediato(0, nsCls)
+			asm.cargarInmediato(1, sel["stringWithUTF8String:"])
+			asm.cargarInmediato(2, par.textoVA)
+			msg()
+			asm.moverRegistro(par.regTit, 0)
+		}
 		// NSArray de títulos: r2=Uno, r3=Dos, pila nil -> r8.
 		asm.ajustarSP(4, true)
 		asm.moverInmediato(9, 0)
 		asm.guardarEnRegistro(9, 13, 0)
 		asm.cargarInmediato(0, arrayCls)
 		asm.cargarInmediato(1, sel["arrayWithObjects:"])
-		asm.cargarInmediato(2, constUnoTit)
-		asm.cargarInmediato(3, constDosTit)
+		asm.moverRegistro(2, 10)
+		asm.moverRegistro(3, 11)
 		msg()
 		asm.ajustarSP(4, false)
 		asm.moverRegistro(8, 0)
@@ -177,6 +188,7 @@ func escribirUIKit35Demo() error {
 			fmt.Sprintf("0x%x", winCls):   "UIWindow",
 			fmt.Sprintf("0x%x", segCls):   "UISegmentedControl",
 			fmt.Sprintf("0x%x", arrayCls): "NSArray",
+			fmt.Sprintf("0x%x", nsCls):    "NSString",
 		},
 	}
 	serializado, err := json.MarshalIndent(doc, "", "  ")

@@ -3377,7 +3377,7 @@
       "prioridad": 4,
       "dependencias": ["B106-DEMO-PICKER-ENABLED"],
       "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos campos (defecto true; mecánica exacta del defecto declarada con líneas como en B105: creación perezosa o valor cero según la superficie real, getter sin vista sin crearla si aplica)", "con false la edición por runas no cambia el texto (getter inalterado tras insertText: y deleteBackward:) ni dispara los eventos cubiertos hoy (delta 0); rehabilitar restaura exactamente una vez", "sin regresión B1-B106 (suite completa en verde, incl. campos y search bars habilitados); resto de UIControl fuera de alcance declarado sin afirmar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "c2d24a0",
@@ -3396,6 +3396,19 @@
       "commit_base": "c2d24a0",
       "evidencia": "B106 integrada en main (demo uikit38 verificada por loader+Ejecutar, sha256 completo 96530963f374048cd3b2c6fdf91d8baa56035326a7f12bc392c0428857d9e418 reverificado en destino con regeneración limpia, ruta 200 3912 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V42 probado treinta y siete veces",
       "proxima_accion": "Entrada UIKit 38 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "B108-DEMO-TEXTFIELD-ENABLED",
+      "objetivo": "Escena web ejecutable con campo deshabilitado (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): la demo crea DOS UITextField, deshabilita uno con setEnabled:0 desde la propia demo (el otro queda habilitado por defecto); el test por la vía real asevera sin-edición del deshabilitado y edición del habilitado exactamente una vez por operación",
+      "prioridad": 4,
+      "dependencias": ["B107-TEXTFIELD-ENABLED"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-cambio de texto del deshabilitado (getter inalterado tras tap+insertText:/deleteBackward:) y cambio exacto del habilitado una vez por operación, con volcados literales", "generador determinista sin regresión en escenas 1-38 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B107 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "366905c",
+      "evidencia": "B107 integrada (enabled solo-UITextField con defecto perezoso por valor cero y sin-edición fijado por getter en destino, diff neto de solo sus 4 ficheros, `-run TestTextFieldEnabled -v` 3/3 PASS en destino); el campo deshabilitado no tiene escena web todavía",
+      "proxima_accion": "Generar escena con un UITextField deshabilitado desde la demo y test de edición por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

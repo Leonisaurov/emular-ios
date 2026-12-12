@@ -356,4 +356,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B84: vigesimoséptima escena web (nav bar items) uikit27.json.
+	if err := escribirUIKit27Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

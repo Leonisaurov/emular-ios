@@ -19783,3 +19783,12 @@
 - Comando: `git cherry-pick 5b959dd 6d0e97b`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit23-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 75 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A59/B77 en curso; el frente V queda libre tras V28 (las veintitrés demos B34–B75 están registradas y verificadas en destino).
+
+### 2026-12-12 05:38 — B77 integrada (escena date picker); B78 y V29 asignadas
+- Objetivo: integrar B77 (vigesimocuarta escena UIKit con UIDatePicker) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `24f262a`..`7a2d753` → `main` (`1594ec5`..`6e8f021` en la línea integrada, sobre la línea real de B76 —nunca merge—): la demo fija su primer picker a modo 3/duración 3600 y deja el segundo en los defectos B76 (0/0 sin setter encubierto desde la demo), con el clamp −5→0 por dispatch sin contagio al segundo ni al modo. Verificado en destino: diff = exactamente los 5 ficheros B77, gate `./maquina ./loader` verde tras el cherry-pick, sha256 `c45d866a…186e7ce7cf` reverificado y regeneración completa de genbin deja el árbol limpio (las 24 escenas byte a byte idénticas); el 8766 sirve la ruta (`200 1368`), aún sin entrada en el manifiesto. Creadas B78 (`cancelsTouchesInView` común) y V29 (registrar uikit24) asignadas a B y V.
+- Comando: `git cherry-pick 24f262a 06ded4f 7a2d753`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1368`.
+- Estado: HECHO. Siguiente vía: A59/B78/V29 en curso.

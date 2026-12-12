@@ -2532,7 +2532,7 @@
       "prioridad": 4,
       "dependencias": ["B76-UIDATEPICKER-COUNTDOWN"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera modo/duración fijados por la demo por getters y los defectos del segundo picker, con volcados literales", "generador determinista sin regresión en escenas 1-23 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B76 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "22cb3c9",
@@ -2551,6 +2551,32 @@
       "commit_base": "83f29de",
       "evidencia": "A58: la cadena consolidada verifica en una pasada las etapas 13→103 sin filas pegadas; el censo de los 103 (A39) solo existe agregado por grupos, sin inventario por bloque con pasos propios",
       "proxima_accion": "Emitir los 103 no-emisibles con grupo y pasos propios ordenados, con suma y desglose por familia verificables"
+    },
+    {
+      "id": "B78-RECOGNIZER-CANCELSTOUCHES",
+      "objetivo": "API común UIGestureRecognizer `cancelsTouchesInView`: setCancelsTouchesInView:/cancelsTouchesInView por despacho (defecto true declarado, el de UIKit), con la semántica de entrega fijada por test: con true (defecto) el comportamiento actual de entrega no cambia; con false la vista adjunta sigue recibiendo los toques (moved/ended observables) mientras el recognizer despacha el suyo",
+      "prioridad": 4,
+      "dependencias": ["B77-DEMO-DATEPICKER"],
+      "criterios_aceptacion": ["defecto true tras alloc/initWithTarget:/addTarget: y round-trip en ambos sentidos por _objc_msgSend, por objeto sin contagio", "con false la vista adjunta recibe moved/ended con PCs observables del arnés durante un pan capturado que despacha; con true la entrega coincide con el comportamiento previo fijado por la suite B1-B77 en verde", "sin regresión B1-B77; si la semántica false no es realizable sin un camino paralelo, se entrega como bloqueo con evidencia y la siguiente vía, sin simularla"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "6e8f021",
+      "evidencia": "B77 integrada (escena date picker verificada en destino con sha); ningún recognizer B42-B76 modela `cancelsTouchesInView` (las APIs comunes modeladas son state B42, enabled B70 y view B72)",
+      "proxima_accion": "cancelsTouchesInView común: defecto true sin cambio de entrega; false deja pasar los toques a la vista adjunta mientras despacha"
+    },
+    {
+      "id": "V29-REGISTRO-UIKIT24",
+      "objetivo": "Registrar en el manifiesto la vigesimocuarta demo UIKit de B77 (web/demos/uikit24.json, bundle demo.nucleo.uikit24, date picker) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B77-DEMO-DATEPICKER", "V28-REGISTRO-UIKIT23"],
+      "criterios_aceptacion": ["entrada uikit24 («UIKit 24») con estado verificada solo a la evidencia Go (primer picker fijado por la demo a modo 3/duración 3600 y segundo en defectos 0/0 leídos por getters, clamp -5→0 sin contagio de TestDemoUIKit24B77) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V28 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "9f73fa2",
+      "evidencia": "B77 integrada en main (demo uikit24 verificada por loader+Ejecutar, sha c45d866a…186e7ce7cf reverificado en destino con regeneración limpia, ruta 200 1368 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V28 probado veintitrés veces",
+      "proxima_accion": "Entrada UIKit 24 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

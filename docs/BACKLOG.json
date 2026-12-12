@@ -2337,7 +2337,7 @@
       "prioridad": 4,
       "dependencias": ["B69-DEMO-TOOLBAR"],
       "criterios_aceptacion": ["isEnabled por defecto true tras alloc/initWithTarget:/addTarget: y round-trip setEnabled: discriminante por _objc_msgSend", "deshabilitado: sin captura ni dispatch en began/moved/ended (la vista bajo el punto recibe su toque); rehabilitado: el gesto vuelve a despachar con estados en callback", "sin regresión B1–B69 (suite completa en verde); rutas de un toque y dos dedos intactas"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "1b5b1ca",
@@ -2369,6 +2369,19 @@
       "commit_base": "d868221",
       "evidencia": "A54: excluir además los 6 tabla residuales (81 en total) libera 61 bloques con 32307 pasos (90,2 % de los 35823) con solape de 43 bloques/588 pasos; quedan 218 bloques con 3516 pasos sin caracterizar por familia residual",
       "proxima_accion": "Censar los 218 restantes por familia residual alcanzada y rankearlos por pasos"
+    },
+    {
+      "id": "B71-DEMO-ENABLED",
+      "objetivo": "Escena web ejecutable con recognizer deshabilitado (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que crea un UIPanGestureRecognizer, lo deshabilita con setEnabled: desde la propia demo y lo rehabilita también desde la demo, verificado por la vía real de carga: tap/arrastre en estado deshabilitado sin captura ni dispatch, y tras rehabilitar el pan despacha began/changed con translation leída en callback",
+      "prioridad": 4,
+      "dependencias": ["B70-RECOGNIZER-ENABLED"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-dispatch deshabilitado (con continuación a la vista) y dispatch rehabilitado con translation en callback, con volcados literales", "generador determinista sin regresión en escenas 1-20 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B70 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "21c397d",
+      "evidencia": "B70 integrada (enabled común con defecto true, cancelación a mitad e independencia mismo-tipo verificados en destino); el enabled no tiene escena web todavía",
+      "proxima_accion": "Generar escena con pan deshabilitado/rehabilitado por la demo y test por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

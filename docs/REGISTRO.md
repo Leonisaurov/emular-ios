@@ -19671,3 +19671,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A55/B70-re-crítica en curso; el frente V queda libre tras V25.
+
+### 2026-12-12 04:57 — B70 integrada (enabled de recognizers); B71 asignada
+- Objetivo: integrar B70 (API común `enabled`) cumpliendo sus condiciones de evidencia.
+- Hecho: cherry-pick `b16efb8`..`7dfd1df` → `main` (`945893b`..`21c397d` en la línea integrada): `setEnabled:`/`isEnabled` por _objc_msgSend con defecto true tras alloc/init/addTarget: en todos los tipos (nace en `panRecogDe`; round-trip con r2 basura `0xDEADBEEF` discriminante), deshabilitado sin captura ni dispatch con continuación observable a la vista (PCs 0x7102/0x7101/0x7100 en pan y en tap), deshabilitar a mitad de gesto cancelando el tracking en silencio (fijado en pan y tap), rehabilitar restaurando la captura con estados en callback, y exclusión independiente del flag (el mayor deshabilitado no bloquea al menor habilitado). Las dos condiciones de la ronda 1 quedaron cerradas por tests ejecutados en re-crítica (independencia con dos pan del mismo tipo en ambos sentidos de conmutación, y PCs de vista por fase en el tap deshabilitado y a mitad). Gate `./maquina ./loader` verde en destino y WASM reconstruido (`setEnabled` en el binario). Creada B71 (escena demo con recognizer deshabilitado) asignada a B.
+- Comando: `git cherry-pick b16efb8 f45b644 67e8155 eb57a0e 7dfd1df`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A55/B71 en curso; el frente V queda libre tras V25.

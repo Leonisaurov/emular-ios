@@ -57,6 +57,20 @@ func TestStepperEnabledRoundTripB97(t *testing.T) {
 	if !habilitadoStepperB97(t, m, soloAlloc) {
 		t.Fatal("getter tras alloc a secas=false, esperado true por defecto (valor cero)")
 	}
+	// B97-condición: pin sin-vista — la dirección de clase
+	// registrada (0x6000, clase UIStepper, sin entrada en Vistas)
+	// como receptor real por _objc_msgSend: isEnabled devuelve 1
+	// por defecto y NO crea entrada nueva en Vistas (solo lookup).
+	if _, ok := m.HLE.Vistas[0x6000]; ok {
+		t.Fatal("precondición: la dirección de clase ya tenía entrada en Vistas")
+	}
+	enviarMensajeHLE(t, m, 0x6000, "isEnabled", 0, 0, 0)
+	if m.Registros.R[0] != 1 {
+		t.Fatalf("getter sin-vista: R0=%d, esperado 1 por defecto", m.Registros.R[0])
+	}
+	if _, ok := m.HLE.Vistas[0x6000]; ok {
+		t.Fatal("el getter creó una entrada nueva en Vistas (debe ser solo lectura)")
+	}
 
 	enviarMensajeHLE(t, m, stepA, "setEnabled:", 0, 0, 0)
 	if habilitadoStepperB97(t, m, stepA) || !m.HLE.Vistas[stepA].StepperDeshabilitado {
@@ -89,6 +103,14 @@ func TestStepperEnabledDeshabilitadoMitadesB97(t *testing.T) {
 	enviarPanB27(t, m, "began", 70, 42)
 	if m.stepperActivo {
 		t.Fatal("began en mitad izq deshabilitada capturó el stepper")
+	}
+	if pc := m.Registros.R[15]; pc != 0x7102 {
+		t.Fatalf("began deshabilitada: PC=0x%X, esperado continuación normal 0x7102", pc)
+	}
+	cerrarEventoPanB27(m)
+	enviarPanB27(t, m, "moved", 70, 42)
+	if pc := m.Registros.R[15]; pc != 0x7101 {
+		t.Fatalf("moved deshabilitada: PC=0x%X, esperado continuación normal 0x7101", pc)
 	}
 	cerrarEventoPanB27(m)
 	enviarPanB27(t, m, "ended", 70, 42)

@@ -3853,6 +3853,72 @@ func main() {
 		sumaPasos72 += sumaPasosFanInsGrupo72[g72]
 		partes72 = append(partes72, fmt.Sprintf("%s|ceros=%d|fanInCero=%d|sumaFanIns=%d|sumaPasosFanIn=%d", g72, cerosGrupo72[g72], fanInCero72[g72], sumaFanInsGrupo72[g72], sumaPasosFanInsGrupo72[g72]))
 	}
+	// Co-ocurrencia entre pares de bloques cero (A73): para cada par no
+	// ordenado de ceros distintos (de cerosOrdenados69, sin hardcodear),
+	// contaminados cuyo conjunto alcanzado de A40/A45 contiene ambos y suma
+	// de sus pasos propios. Σ sobre pares == Σ C(k,2)·n(k) del histograma
+	// de A70 de esta misma pasada (reconciliación cruzada, no entre pasadas).
+	type par73 struct {
+		a, b  recompilador.ClaveBloque
+		n     int
+		pasos int
+	}
+	pares73Mapa := map[par73]*par73{}
+	indiceCero73 := map[recompilador.ClaveBloque]int{}
+	for i73, clave73 := range cerosOrdenados69 {
+		indiceCero73[clave73] = i73
+	}
+	for _, clave73 := range contaminadosLista40 {
+		cerosAlcanzados73 := []recompilador.ClaveBloque{}
+		for _, alc73 := range conjuntosAlcanzados45[clave73] {
+			if _, esCero73 := indiceCero73[alc73]; esCero73 {
+				cerosAlcanzados73 = append(cerosAlcanzados73, alc73)
+			}
+		}
+		sort.Slice(cerosAlcanzados73, func(i, j int) bool {
+			return indiceCero73[cerosAlcanzados73[i]] < indiceCero73[cerosAlcanzados73[j]]
+		})
+		for i73 := 0; i73 < len(cerosAlcanzados73); i73++ {
+			for j73 := i73 + 1; j73 < len(cerosAlcanzados73); j73++ {
+				par73clave := par73{a: cerosAlcanzados73[i73], b: cerosAlcanzados73[j73]}
+				entrada73, ok73 := pares73Mapa[par73clave]
+				if !ok73 {
+					nueva73 := par73clave
+					entrada73 = &nueva73
+					pares73Mapa[par73clave] = entrada73
+				}
+				entrada73.n++
+				entrada73.pasos += pasosPorBloque40[clave73]
+			}
+		}
+	}
+	pares73 := make([]par73, 0, len(pares73Mapa))
+	sumaPares73 := 0
+	for _, entrada73 := range pares73Mapa {
+		pares73 = append(pares73, *entrada73)
+		sumaPares73 += entrada73.n
+	}
+	sort.Slice(pares73, func(i, j int) bool {
+		if pares73[i].n != pares73[j].n {
+			return pares73[i].n > pares73[j].n
+		}
+		if pares73[i].pasos != pares73[j].pasos {
+			return pares73[i].pasos > pares73[j].pasos
+		}
+		if pares73[i].a.String() != pares73[j].a.String() {
+			return pares73[i].a.String() < pares73[j].a.String()
+		}
+		return pares73[i].b.String() < pares73[j].b.String()
+	})
+	sumaCk73 := 0
+	for k73, n73 := range hist70 {
+		sumaCk73 += (k73 * (k73 - 1) / 2) * n73
+	}
+	posibles73 := len(cerosOrdenados69) * (len(cerosOrdenados69) - 1) / 2
+	partes73 := []string{}
+	for _, entrada73 := range pares73[:min(10, len(pares73))] {
+		partes73 = append(partes73, fmt.Sprintf("%s(%s)+%s(%s)|contaminados=%d|pasos=%d", entrada73.a.String(), grupoPorBloque38[entrada73.a], entrada73.b.String(), grupoPorBloque38[entrada73.b], entrada73.n, entrada73.pasos))
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -4228,5 +4294,9 @@ func main() {
 		strings.Join(partes71, ";"), denominador71, sumaPasosFanIns69, cierre71)
 	fmt.Printf("A72_GRUPO_CEROS grupos=[%s] sumaBloques=%d sumaFanIns=%d sumaPasosFanIns=%d coincideA69=%v nota=agregadoPorGrupoDeFanInsA69DeEstaPasada_conDobleConteoDeclarado\n",
 		strings.Join(partes72, ";"), sumaBloques72, sumaFanIns72, sumaPasos72, sumaBloques72 == len(cerosOrdenados69) && sumaFanIns72 == sumaFanIns69 && sumaPasos72 == sumaPasosFanIns69)
+	fmt.Printf("A73_PARES_TOP10 top=[%s] nota=ordenContaminadosCompartidosDescPasosDescClavesAsc\n",
+		strings.Join(partes73, ";"))
+	fmt.Printf("A73_PARES_RESUMEN paresConAlMenosUno=%d paresConCero=%d posibles=%d sumaPares=%d sumaCkwHistA70=%d coincide=%v nota=sumaSobreParesEsSumCkw2No716\n",
+		len(pares73), posibles73-len(pares73), posibles73, sumaPares73, sumaCk73, sumaPares73 == sumaCk73)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

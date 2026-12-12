@@ -1813,7 +1813,8 @@ quedan intactos en la misma corrida sana.
 
 **El único bloque con 1 paso (A78, solo instrumento):** seleccionando por el
 predicado exacto `pasosPropios==1` sobre el inventario de A59 (sin hardcodear
-la clave), hay exactamente **1**: **`thumb:0x642FC`**, del grupo tabla(42). No
+la clave), hay exactamente **1**: **`thumb:0x642FC`**, del grupo
+`emisor: operación tabla (OpCPU 42) fuera del subconjunto en BLOQUE`. No
 es un bloque cero, así que el fan-in de cero de A69 no le aplica; en su lugar
 se emite su alcance-por-cierre: lo alcanza **1** contaminado de los 775, de
 **10** pasos propios. Su patrón×k propios, recomputando su BFS con los mismos

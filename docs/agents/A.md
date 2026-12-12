@@ -3245,7 +3245,7 @@
   - Ficha literal (idéntica en las dos corridas sanas salvo TIEMPO; solo
     pares con `eqTraspasoWasm=true` cuentan, verificado en ambas; las
     103 líneas A59 y la lista A66 idénticas):
-    `A78_UNO clave=thumb:0x642FC grupo=tabla(42)
+    `A78_UNO clave=thumb:0x642FC grupo=emisor: operación tabla (OpCPU 42) fuera del subconjunto en BLOQUE
     alcancePorCierre=1 sumaPasosAlcance=10 patronPropio={} kPropio=0`;
     `A78_RESUMEN unosStep=1 rango1A67Bloques=1 rango1A67Pasos=1
     coincide=true`.
@@ -3265,3 +3265,15 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.925s` / `ok      nucleo/cpu 0.010s`.
+  - Condición documental del crítico A78 (solo redacción en DISENO §8 y
+    este handoff; ningún otro número ni código tocado): el campo grupo de
+    la ficha es la cadena completa literal
+    `emisor: operación tabla (OpCPU 42) fuera del subconjunto en BLOQUE`
+    (no la abreviatura anterior), coincidente carácter a carácter con la
+    salida `grupo=` del perfil. Se mantiene intacta la declaración de
+    límite del contaminado alcanzador: inspección de código más
+    agregación numérica sobre los conjuntos de A40/A45 de esta pasada,
+    no recomputación externa desde líneas A45 que no se emiten.
+    Gate de la condición:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.839s` / `ok      nucleo/cpu 0.010s`.

@@ -3623,6 +3623,40 @@ func main() {
 			coincide66 = false
 		}
 	}
+	// Rangos de magnitud entre positivos (A67): partición exhaustiva por
+	// construcción del predicado de rango sobre el mismo inventario de
+	// A59 —cada bloque con pasos>0 cae en exactamente un rango—. La suma
+	// de rangos se reconcilia contra los totales de positivos de A65 de
+	// esta misma pasada (los ceros aportan 0 al total por construcción).
+	rangos67 := []string{"1", "2-10", "11-100", "101-1000", ">1000"}
+	conteos67 := make([]int, len(rangos67))
+	pasosRangos67 := make([]int, len(rangos67))
+	for _, clave67 := range lista59 {
+		p67 := pasosPorBloque40[clave67]
+		if p67 == 0 {
+			continue
+		}
+		idx67 := 4
+		switch {
+		case p67 == 1:
+			idx67 = 0
+		case p67 <= 10:
+			idx67 = 1
+		case p67 <= 100:
+			idx67 = 2
+		case p67 <= 1000:
+			idx67 = 3
+		}
+		conteos67[idx67]++
+		pasosRangos67[idx67] += p67
+	}
+	sumaBloques67, sumaPasos67 := 0, 0
+	partes67 := []string{}
+	for i67, nombre67 := range rangos67 {
+		sumaBloques67 += conteos67[i67]
+		sumaPasos67 += pasosRangos67[i67]
+		partes67 = append(partes67, fmt.Sprintf("%s|bloques=%d|pasos=%d", nombre67, conteos67[i67], pasosRangos67[i67]))
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -3975,5 +4009,7 @@ func main() {
 	}
 	fmt.Printf("A66_TOTAL_CEROS distintas=%d total=%d coincideA65=%v nota=ordenDelInventarioA59PasosDescDirAscThumbAsc_entreCerosDirAsc\n",
 		len(claves66), totalCeros65, coincide66 && len(claves66) == totalCeros65)
+	fmt.Printf("A67_RANGOS rangos=[%s] sumaBloques=%d sumaPasos=%d positivosA65=%d pasosPositivosA65=%d coincide=%v nota=particionExhaustivaPorRangoSobrePositivos_delInventarioA59\n",
+		strings.Join(partes67, ";"), sumaBloques67, sumaPasos67, totalPositivos65, sumaPasosPositivos65, sumaBloques67 == totalPositivos65 && sumaPasos67 == sumaPasosPositivos65)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

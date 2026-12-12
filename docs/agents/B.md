@@ -6171,6 +6171,75 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B85 (2026-12-11, misma rama, sin push; commits `2d0fef9`
+  modelo, `592b7e2` padre de la barra propia, `21311a9` tests
+  —este handoff va en el siguiente). Caracterización previa:
+  NO existía superficie `UITabBarController` (grep vacío en
+  `maquina/`); la `UITabBar` B21 ya despacha taps por segmento
+  en ended (tras Boton, antes que Switch; selecciona el item y
+  avisa al delegate) y pinta el segmento seleccionado con su
+  color derivado. Modelo mínimo sin camino paralelo ni clase
+  duplicada, espejo de `NavPilas` B24: el estado vive en el
+  objeto controller (`TabCtrls`), no en la vista.
+  - ASOCIACIÓN controller↔tab bar DECLARADA: el controller
+    posee/crea su tab bar perezosamente en el primer
+    `setViewControllers:` (rect fijo (0,436,320,44), un
+    `UITabBarItem` sintético por VC, colgando de la ventana
+    visible si existe) y la reconstruye al cambiar la lista;
+    `setItems:` manual sobre esa barra no se modela como
+    asociación (fuera de alcance declarado).
+  - Despacho real: `setViewControllers:`/`viewControllers` con
+    identidad del `NSArray` creado por la app y contenido en
+    orden (dos listas en dos controllers sin confusión por
+    test; sin fijar, getter **0** declarado; NSArray
+    desconocido = lista vacía conservando identidad).
+    `setSelectedIndex:`/`selectedIndex` entero r2→r0 con
+    DEFECTO **0** tras alloc/init y **clamp [0,n−1]** fijado
+    por test (99→2 y −5→0 con 3 VCs; con 0 VCs se lee 0
+    declarado sin crash en ningún orden; al reducir la lista,
+    el índice se clampea al nuevo último).
+  - GESTO: el tap (began+ended) en el segmento i de la tab bar
+    ASOCIADA fija `selectedIndex=i` por el camino B21 existente
+    (ended hit-test en el tail; precedencia heredada Boton >
+    TabBar > resto, sin captura began propia nueva —los items
+    del controller no añaden slot). Solo muta si cambia: re-tap
+    en el ya seleccionado deja el mismo índice (sin cambio
+    observable, declarado y fijado). Dos controllers con barras
+    propias solapadas: gana la de mayor objeto (orden
+    descendente de candidatos existente) y el otro índice no se
+    contamina (fijado por test). Sin `viewControllers` fijados
+    no hay tab bar propia y el tap no muta ningún índice
+    (declarado y fijado).
+  - PINTADO: el segmento seleccionado se distingue por píxeles
+    en el camino compartido de la tab bar (centro del segmento
+    seleccionado = color derivado del item; no seleccionado =
+    fondo de barra), fijado por test tras `setSelectedIndex:`.
+  - Nota de entorno: el disco estaba al 100 % (81M libres) y
+    se liberó con `go clean -cache` sin borrar temporales
+    ajenos.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestTabCtrl' -v ./maquina/
+    === RUN   TestTabCtrlRoundTripB85
+        tabbarcontroller_b85_test.go:113: tabctrl-roundtrip: identidad y contenido discriminantes en dos controllers; 0 sin fijar
+    --- PASS: TestTabCtrlRoundTripB85 (0.00s)
+    === RUN   TestTabCtrlClampB85
+        tabbarcontroller_b85_test.go:157: tabctrl-clamp: extremos arriba/abajo, 0 VCs lee 0 y reducción clampea
+    --- PASS: TestTabCtrlClampB85 (0.00s)
+    === RUN   TestTabCtrlTapSegmentosB85
+        tabbarcontroller_b85_test.go:226: tabctrl-tap: segmento fija índice, re-tap sin cambio y barras independientes
+    --- PASS: TestTabCtrlTapSegmentosB85 (0.00s)
+    === RUN   TestTabCtrlSinVCsSinMutacionYPintadoB85
+        tabbarcontroller_b85_test.go:262: tabctrl-sinvc-pintado: sin VCs sin mutación y selección distinguible por píxeles
+    --- PASS: TestTabCtrlSinVCsSinMutacionYPintadoB85 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.004s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.274s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

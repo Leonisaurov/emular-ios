@@ -3064,6 +3064,69 @@ func main() {
 			}
 		}
 	}
+	// Cola tras los 81 (A55): restantes = no liberados en A54. Cada
+	// restante se clasifica por TODOS los grupos residuales que pisa
+	// fuera de los 81 excluidos (regla general, sin casos especiales por
+	// familia; doble conteo declarado como en A53). Top por pasos con
+	// suma del top-10 y resto agregado contra el total de la cola.
+	restantes55 := []recompilador.ClaveBloque{}
+	gruposResiduales55 := map[recompilador.ClaveBloque][]string{}
+	bloquesPorGrupo55 := map[string]int{}
+	pasosPorGrupo55 := map[string]int{}
+	restantesMultigrupo55 := 0
+	totalPasosRestantes55 := 0
+	for _, clave55 := range restantes53 {
+		alcanzados55 := conjuntosAlcanzados45[clave55]
+		libre55 := len(alcanzados55) > 0
+		for _, c55 := range alcanzados55 {
+			if !excluidos54[c55] {
+				libre55 = false
+				break
+			}
+		}
+		if libre55 {
+			continue
+		}
+		restantes55 = append(restantes55, clave55)
+		totalPasosRestantes55 += pasosPorBloque40[clave55]
+		gruposSet55 := map[string]bool{}
+		for _, c55 := range alcanzados55 {
+			if !excluidos54[c55] {
+				gruposSet55[grupoPorBloque38[c55]] = true
+			}
+		}
+		gruposLista55 := make([]string, 0, len(gruposSet55))
+		for g55 := range gruposSet55 {
+			gruposLista55 = append(gruposLista55, g55)
+			bloquesPorGrupo55[g55]++
+			pasosPorGrupo55[g55] += pasosPorBloque40[clave55]
+		}
+		sort.Strings(gruposLista55)
+		gruposResiduales55[clave55] = gruposLista55
+		if len(gruposLista55) >= 2 {
+			restantesMultigrupo55++
+		}
+	}
+	grupos55 := make([]string, 0, len(bloquesPorGrupo55))
+	for g55 := range bloquesPorGrupo55 {
+		grupos55 = append(grupos55, g55)
+	}
+	sort.Slice(grupos55, func(i, j int) bool {
+		if pasosPorGrupo55[grupos55[i]] != pasosPorGrupo55[grupos55[j]] {
+			return pasosPorGrupo55[grupos55[i]] > pasosPorGrupo55[grupos55[j]]
+		}
+		return grupos55[i] < grupos55[j]
+	})
+	partesGrupos55 := []string{}
+	for _, g55 := range grupos55 {
+		partesGrupos55 = append(partesGrupos55, fmt.Sprintf("%s|bloques=%d|pasos=%d", g55, bloquesPorGrupo55[g55], pasosPorGrupo55[g55]))
+	}
+	restantesOrdenados55 := ordenarPorPasos41(restantes55)
+	sumaTopRestantes55 := sumTop(restantesOrdenados55, 10)
+	partesTopRestantes55 := []string{}
+	for _, clave55 := range restantesOrdenados55[:min(10, len(restantesOrdenados55))] {
+		partesTopRestantes55 = append(partesTopRestantes55, fmt.Sprintf("%s:%d:familiasResiduales[%s]", clave55.String(), pasosPorBloque40[clave55], strings.Join(gruposResiduales55[clave55], "+")))
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -3377,5 +3440,9 @@ func main() {
 		sumaTopRestantes53, totalPasosRestantes53-sumaTopRestantes53, totalPasosRestantes53, strings.Join(partesTopRestantes53, ";"))
 	fmt.Printf("A54_SENSIBILIDAD excluyeTotal=%d tablaResidual=%d liberadosEntreRestantes=%d pasosLiberados=%d restantes=%d pasosRestantes=%d tocanTablaResidual=%d liberadosDeLosQueTocan=%d noLiberadosQueTocanYPisanOtraFamilia=%d pasosNoLiberadosQueTocan=%d nota=recalculoPorSubconjunto75MasTablasResiduales_sinRestarFilasA53\n",
 		len(excluidos54), len(residTabla54), liberados54, pasosLiberados54, len(restantes53)-liberados54, totalPasosRestantes53-pasosLiberados54, tocanTabla54, liberadosQueTocan54, noLiberadosQueTocan54, pasosNoLiberadosQueTocan54)
+	fmt.Printf("A55_GRUPOS_RESTANTES restantes=%d multigrupoResidual=%d filas=[%s] nota=restanteQuePisaDosGruposCuentaEnAmbasFilasTambienEnPasos_sumaFilasNoEsTotalRestantesNiSusPasos\n",
+		len(restantes55), restantesMultigrupo55, strings.Join(partesGrupos55, ";"))
+	fmt.Printf("A55_TOP_RESTANTES sumaTop10=%d resto=%d totalPasosRestantes=%d top=[%s] nota=ordenPasosDescDesempateClave\n",
+		sumaTopRestantes55, totalPasosRestantes55-sumaTopRestantes55, totalPasosRestantes55, strings.Join(partesTopRestantes55, ";"))
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

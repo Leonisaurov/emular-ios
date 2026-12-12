@@ -1255,3 +1255,21 @@ mientras por bloques es extender/mul de poco paso — sin afirmar que
 decisión D5, fuera de alcance)—. La equivalencia de A36, los conteos de
 A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52, los snapshots de A26/A27 y
 el predicado quedan intactos en la misma corrida sana.
+
+**Sensibilidad tablas residuales (A54, solo instrumento):** el conjunto
+residual exacto de ambas tablas tras los 75 son **6** bloques
+no-emisibles (los 2 de tabla(43) y los 4 de tabla(42) del censo de A39,
+ninguno entre los 75; derivado del censo, sin hardcode). Excluyéndolos
+además (81 en total) y recalculando por subconjunto sobre los 279
+restantes de A53 —sin restar filas, cada bloque cuenta una vez— se liberan
+**61 bloques con 32307 pasos (90,2 % de los 35823 de la cola)**; quedan
+**218 con 3516 pasos**. Solape medido: de los 104 restantes que tocan
+tabla residual, 61 se liberan y **43 no** (588 pasos), porque además pisan
+otra familia residual. Lectura acotada a esta traza/modelo: el
+desbloqueo medido de esas dos familias tabla residuales es el 90,2 % de
+los pasos de la cola tras los 75, con solape en 43 bloques de poco paso
+— sin afirmar que «arreglando X» la ruta acumulativa sea viable
+(medición posterior y decisión D5, fuera de alcance)—. La equivalencia de
+A36, los conteos de
+A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53, los snapshots de
+A26/A27 y el predicado quedan intactos en la misma corrida sana.

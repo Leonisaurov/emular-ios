@@ -1575,3 +1575,34 @@ A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/
 A63, el modo A64, la partición A65, la lista A66 y los rangos A67 idénticos
 en ambas corridas sanas), los snapshots de A26/A27 y el predicado quedan
 intactos en la misma corrida sana.
+
+**Fan-in de los bloques cero (A69, solo instrumento):** para cada una de las
+34 claves con `pasosPropios==0` (selección por el mismo predicado sobre el
+inventario de A59, sin hardcodear), nº de contaminados de los 775 cuyo cierre
+BFS de A40/A45 (`conjuntosAlcanzados45`) la contiene y suma de los pasos
+propios de esos contaminados (clave: fanIn/pasosFanIn). Desplazamiento:
+`0x60AD0` 0/0, `0x60C06` 0/0, `0x60CAC` 53/332462, `0x627E8` 0/0, `0x62874`
+0/0. Extender: `0x604E8` 33/1485, `0x60C9C` 53/332462, `0x6A0B2` 0/0,
+`0x6A0BA` 0/0. Blx-reg: `0x53246` 6/3, `0x53D0C` 13/28, `0x5FAC0` 1/4348,
+`0x5FDA0` 49/5339, `0x5FDCE` 50/5339, `0x5FE1C` 59/5709, `0x5FE44` 60/5709,
+`0x6007E` 0/0, `0x60500` 33/1485, `0x6065E` 0/0, `0x6067E` 0/0, `0x607BA`
+25/67, `0x60ED4` 5/150, `0x60F28` 20/844, `0x688CC` 17/40, `0x688DC` 18/40,
+`0x6896E` 46/40, `0x68998` 46/40, `0x689AC` 46/40, `0x68F14` 18/8291,
+`0x69EE8` 2/14. Mul: `0x5FA48` 33/1485. Registro: `0x2BC40` 14/58,
+`0x623F8` 2/168, `0x62702` 14/168. Suma de fan-ins **716** y de pasos por
+fan-in **705814**, con doble conteo declarado (un contaminado que alcanza
+dos bloques cero cuenta en ambos: esas sumas no son 775 ni 6414123). Los 34
+cubiertos son exactamente la lista de A66 —conteos por grupo 21/5/4/3/1/0/0/0
+como en A65/A66— y cada fan-in está en [0,775] con pasos ≤6414123. Cita
+acotada como en A59–A68: lo fuerte es la agregación sobre las líneas emitidas
+(inventario A59 + cierres de esta corrida); los flags internos no son guardas
+independientes. Lectura acotada a esta traza/modelo: fan-in de medición —
+9 bloques cero no los alcanza ningún contaminado (fanIn=0) y el mayor
+alcance es 60 contaminados— sin afirmar por qué tienen 0 pasos ni viabilidad
+al «arreglar» bloque alguno (decisión D5 fuera de alcance). La equivalencia
+de A36, los conteos de
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67/A68
+(las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
+A63, el modo A64, la partición A65, la lista A66, los rangos A67 y la matriz
+A68 idénticos en ambas corridas sanas), los snapshots de A26/A27 y el
+predicado quedan intactos en la misma corrida sana.

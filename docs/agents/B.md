@@ -8817,6 +8817,71 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B121 (2026-12-11, misma rama, sin push; commits
+  `ec30f94` escena 43 generador+JSON, `58dd32b` test —este
+  handoff va en el siguiente). Cuadragésima tercera escena web
+  ejecutable con indicador deshabilitado
+  `web/demos/uikit43.json` (bundle `demo.nucleo.uikit43`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit43.json`, 1387 B, sha256 nuevo
+  `5628d7fe…e2e863396`), generada por `cmd/genbin/uikit43.go`
+  reutilizando el mini-ensamblador y el campo `clases`, patrón
+  de las escenas habilitado/deshabilitado previas (escenas 1–42
+  y demás fixtures de genbin byte a byte intactos: árbol limpio
+  tras regenerar dos veces). Mapa: el ARM de la demo crea por
+  `_objc_msgSend` (svc #7) la ventana clave visible y DOS
+  `UIActivityIndicatorView` disjuntos (20,20,80,80) y
+  (20,120,80,80) hijos de la ventana (estructura standalone
+  que el HLE ya monta desde código demo, como la escena 23/B75
+  para el refresh; B53 no tuvo escena web propia, declarado),
+  cada uno con su configuración fijada desde la demo SOLO con
+  `setHidesWhenStopped:1` (superficie B53/B120, reafirma el
+  defecto true de `obtenerVista`) y DESHABILITA el primero con
+  `setEnabled:0` desde la propia demo DESPUÉS de fijar ambas
+  configuraciones — orden declarado (en B120 la configuración
+  sigue deshabilitado: fijarla antes o después aplicaría
+  igual, pero la escena fija primero por orden y claridad).
+  Semántica exacta de B120
+  (solo-UIActivityIndicatorView; el otro queda en su defecto
+  true por valor cero/perezoso con `OcultaAlParar=true` al
+  crear). Sin delegate ni `metodos`: esta superficie no
+  despacha IMPs para esta clase; la evidencia es el getter
+  `isAnimating` (y `hidesWhenStopped`). Test por la vía real
+  (`TestDemoUIKit43B121`: loader JSON → `Ejecutar`, sin montar
+  HLE a mano ni fijar `UIActiva` — promoción V5 en el primer
+  toque): `isEnabled`/`isAnimating`/`hidesWhenStopped` por
+  getters svc #7 de ambos objetos reales =
+  false/false/true y true/false/true; (a) tap (60,60) +
+  `startAnimating` + `setAnimating:1` sobre el DESHABILITADO
+  ⇒ sin animación tras CADA intento (`isAnimating` inalterado),
+  cadena normal observable (delta `EventosBucle` 0; tap
+  genérico sin candidato en ambos estados, declarado); (b)
+  tap (60,160) + `startAnimating` equivalente sobre el
+  HABILITADO ⇒ `isAnimating` exactamente true tras un inicio
+  (efecto exactamente-una-vez observable por getter, como en
+  B120) con su `hidesWhenStopped` intacto. Determinismo: dos
+  regeneraciones seguidas dejan el árbol limpio y el mismo
+  sha256. Servida en el 8773 (sigue vivo):
+  `curl …/demos/uikit43.json` → `200 1387`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit43B121 -v ./maquina/
+    === RUN   TestDemoUIKit43B121
+        uikit43_demo_b121_test.go:114: uikit43-demo: ventana=0x4000 uno=0x4004 off dos=0x4008 on ambos=ocultan/no-animando
+        uikit43_demo_b121_test.go:170: uikit43-taps: deshabilitado sin animacion tras tap/inicios; habilitado true una vez con oculta intacto
+    --- PASS: TestDemoUIKit43B121 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\\\n' http://127.0.0.1:8773/demos/uikit43.json
+    200 1387
+    $ sha256sum web/demos/uikit43.json
+    5628d7fe94c1672440338564d12e0d740da1b51e6fed42a0f12d841e2e863396  web/demos/uikit43.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.389s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

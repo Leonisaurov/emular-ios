@@ -19663,3 +19663,11 @@
 - Comando: `git cherry-pick 9b076e8 eb0a864`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit20-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 132 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A54-crítica/B70-condiciones en curso; el frente V queda libre tras V25 (las veinte demos B34–B69 están registradas y verificadas en destino).
+
+### 2026-12-12 04:54 — A54 integrada (sensibilidad tablas residuales); A55 asignada
+- Objetivo: integrar A54 (sensibilidad de ambas familias tabla residuales sobre la cola) tras crítica APROBAR CON CONDICIONES documentales.
+- Hecho: cherry-pick `5fffd50`..`22c422f` → `main` (`86bbc19`..`d868221` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico, sin ENOSPC): excluyendo además los 6 tabla residuales exactos derivados del censo (2 de tabla43 + 4 de tabla42, 81 en total) se liberan 61 bloques con 32307 pasos (90,2 % de los 35823), recalculado por subconjunto sin restar filas; solape medido de 43 bloques con 588 pasos no liberados por pisar otra familia residual. Quedan 218 bloques con 3516 pasos. Condición documental del crítico cumplida aquí: reconciliación de filas 33057 − 32307 = 750 = 588 (43 no liberados que tocan tabla) + 162 (doble conteo del único bloque que toca tabla(42) y tabla(43); en bloques 79+26−104=1), sin tercera diferencia. Gate `./recompilador ./cpu` verde en destino. Creada A55 (caracterizar los 218 restantes tras la unión de 81) asignada a A.
+- Comando: `git cherry-pick 5fffd50 8b502b8 22c422f`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A55/B70-re-crítica en curso; el frente V queda libre tras V25.

@@ -1606,3 +1606,24 @@ A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/
 A63, el modo A64, la partición A65, la lista A66, los rangos A67 y la matriz
 A68 idénticos en ambas corridas sanas), los snapshots de A26/A27 y el
 predicado quedan intactos en la misma corrida sana.
+
+**Histograma por multiplicidad de ceros (A70, solo instrumento):** para cada
+uno de los 775 contaminados, k = nº de bloques cero (predicado
+`pasosPropios==0`) en su conjunto alcanzado de A40/A45. Cubetas
+(contaminados/pasos): **k=0: 465 / 6060456**; k=1: 117 / 13803; k=2: 64 /
+333000; k=3: 60 / 1485; k=4: 54 / 5339; k=5: 15 / 40 (sin cubetas >5 en esta
+traza). Reconciliación cruzada en esta misma pasada: Σk·n(k) = **716** =
+suma de fan-ins de A69; total de contaminados **775** y suma de pasos de las
+cubetas **6414123**. La cubeta k=0 (ningún cero alcanzado) concentra 465
+contaminados y el 94,5 % de los pasos contaminados. Cita acotada como en
+A59–A69: lo fuerte es la agregación sobre las líneas/cierres emitidos de esta
+corrida; los flags internos no son guardas independientes. Lectura acotada a
+esta traza/modelo: distribución de medición desde el lado del contaminado,
+sin afirmar por qué tienen 0 los bloques cero ni viabilidad al «arreglar»
+bloque alguno (decisión D5 fuera de alcance). La equivalencia de A36, los
+conteos de
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67/A68/A69
+(las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
+A63, el modo A64, la partición A65, la lista A66, los rangos A67, la matriz
+A68 y el fan-in A69 idénticos en ambas corridas sanas), los snapshots de
+A26/A27 y el predicado quedan intactos en la misma corrida sana.

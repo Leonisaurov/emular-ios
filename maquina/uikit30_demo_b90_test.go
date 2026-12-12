@@ -127,6 +127,23 @@ func TestDemoUIKit30B90(t *testing.T) {
 	if pc := m.Registros.R[15]; pc != impDos {
 		t.Fatalf("segmento habilitado: PC=0x%X, esperado IMP Dos 0x%X primero", pc, impDos)
 	}
+	// B90-condición (patrón B69): parada en IMP+0x10, justo tras
+	// el svc #7 del getter title; R0 ahí es el NSString «Dos»
+	// real del item de la demo. Solo entonces se drena a la marca.
+	for i := 0; i < 40 && m.Registros.R[15] != impDos+0x10; i++ {
+		_ = m.Ejecutar(1)
+	}
+	if m.Registros.R[15] != impDos+0x10 {
+		t.Fatalf("el IMP no alcanzó el retorno del getter title (PC=0x%X)", m.Registros.R[15])
+	}
+	tituloPtr := m.Registros.R[0]
+	tituloItem := m.HLE.ItemsBarra[items[1]]
+	if tituloPtr != tituloItem.TituloPtr {
+		t.Fatalf("title en callback=0x%X, esperado la identidad del título de la demo 0x%X", tituloPtr, tituloItem.TituloPtr)
+	}
+	if texto, ok := m.hleTextoNSString(tituloPtr); !ok || texto != "Dos" {
+		t.Fatalf("contenido del title leído en callback=%q (ok=%v), esperado «Dos»", texto, ok)
+	}
 	drenarEventoRealB80(t, m)
 	if !marcasIgualesB80(m, "DOS") {
 		t.Fatalf("segmento habilitado: marcas=%q, esperado [DOS] exactamente una vez", m.Mensajes)

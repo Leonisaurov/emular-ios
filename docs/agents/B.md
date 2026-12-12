@@ -7787,6 +7787,82 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B107 (2026-12-11, misma rama, sin push; commits
+  `2506843` modelo, `95d9576` tests —este handoff va en el
+  siguiente). Flag `enabled` de `UITextField` sobre su superficie
+  existente (sin foco por tap en este modelo: la edición llega
+  por `insertText:`/`deleteBackward:` al final del texto, B29/B31
+  generalizado también a search bar en B56; el tap cae a la
+  cadena genérica en ambos estados), reutilizando los patrones
+  B89/B91-condición/B93/B95/B97/B99/B101/B103/B105 distinguidos
+  por clase del receptor en el caso existente, sin camino
+  paralelo: `setEnabled:` (bool r2, ≠0 habilita) e `isEnabled`
+  (bool 0/1 en r0) **solo para UITextField** en esta tarea
+  (UITextView y los ya cubiertos en sus propias tareas no
+  cambian y su enabled no se afirma).
+  - MECÁNICA EXACTA DEL DEFECTO (contrastada en esta clase, no
+    copiada): flag interno invertido (`CampoDeshabilitado`,
+    cero = habilitado, en `frameworks.go` junto a
+    Placeholder/Secure de B12). La vista del campo NO nace en
+    `alloc` (`dyld.go` caso `alloc`: solo recognizers, botón y
+    stepper crean estado ahí —stepper es la única vista que
+    nace en alloc, B32-condiciones—; la del campo es perezosa
+    vía `obtenerVista` en init/`setText:`/`insertText:`), así
+    que el defecto TRUE vale por valor cero y el getter sin
+    vista devuelve true sin crearla (fijado por test: getter
+    tras alloc a secas ⇒ true y ninguna vista nueva observable).
+    Flag por objeto sin contagio entre campos, round-trip con
+    basura ≠0 incluido.
+  - SEMÁNTICA (fijada por test): con false, el tap completo no
+    gana foco/edición (en este modelo el tap no enfoca en
+    ningún estado: observable de texto inalterado por getter
+    antes/después en ambos) y la edición por runas
+    (`insertText:` Y `deleteBackward:`) NO cambia el texto
+    (getter tras cada una, no solo ausencia de marca). EVENTOS
+    CUBIERTOS, declarados por nombre: **ninguno hoy** —esta
+    superficie NO modela delegate de edición del UITextField
+    (sin `textField:didChange`-equivalente ni control events;
+    a diferencia de UISearchBar B56, no hay IMP que disparar):
+    delta `EventosBucle` 0 en ambos estados y sin evento
+    abierto, fijado por test. Continuación normal observable
+    (vista genérica 0x7102/0x7100). Rehabilitar con
+    `setEnabled:1` restaura la edición con su efecto
+    exactamente una vez por operación (getter exacto: insert
+    «!» una sola vez ⇒ «Hola!», delete una sola runa ⇒ «Hola»;
+    delta `EventosBucle` sigue 0 porque no hay dispatch
+    modelado, declarado). Disable a mitad de gesto (began
+    habilitado → `setEnabled:0` → ended + intento de edición)
+    sin edición ni dispatch, tap posterior tampoco hasta
+    rehabilitar (que restaura una vez). Un campo deshabilitado
+    SUPERPUESTO sobre un botón habilitado NO lo bloquea: el
+    botón despacha igual debajo (delta total del tap == 1,
+    solo el botón; fijado por test). Precedencia del campo
+    intacta (sin candidato propio en la cadena: el tap siempre
+    fue genérico; la edición es por selector, no por gesto).
+  - PINTADO DECLARADO: sin distinción visual por enabled (el
+    pintor del campo solo distingue texto/placeholder/secure;
+    no lee el flag y no se inventa ningún gris); el getter es
+    la evidencia.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestTextFieldEnabled' -v ./maquina/
+    === RUN   TestTextFieldEnabledRoundTripB107
+        textfield_enabled_b107_test.go:95: textfield-enabled-roundtrip: defecto true perezoso, round-trip con basura y sin contagio
+    --- PASS: TestTextFieldEnabledRoundTripB107 (0.00s)
+    === RUN   TestTextFieldEnabledDeshabilitadoB107
+        textfield_enabled_b107_test.go:169: textfield-enabled-servicio: deshabilitado sin edición ni dispatch; rehabilitado efecto una vez
+    --- PASS: TestTextFieldEnabledDeshabilitadoB107 (0.00s)
+    === RUN   TestTextFieldEnabledMitadVecinoB107
+        textfield_enabled_b107_test.go:241: textfield-enabled-mitad-vecino: mitad sin edición ni dispatch y superpuesto no bloquea al botón
+    --- PASS: TestTextFieldEnabledMitadVecinoB107 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.504s
+    ok  \tnucleo/loader\t0.004s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

@@ -92,6 +92,20 @@ func TestButtonEnabledRoundTripB91(t *testing.T) {
 	if !habilitadoBotonB91(t, m, soloAlloc) {
 		t.Fatal("getter tras alloc a secas=false, esperado true por defecto")
 	}
+	// B91-condición: el getter NO crea entrada nueva en Botones
+	// para un id sin entrada (solo lee el campo ya creado por
+	// alloc); sobre la dirección de clase (sin entrada) devuelve
+	// true por defecto y sigue sin entrada observable.
+	if _, ok := m.HLE.Botones[0x6001]; ok {
+		t.Fatal("precondición: la dirección de clase ya tenía entrada en Botones")
+	}
+	enviarMensajeHLE(t, m, 0x6001, "isEnabled", 0, 0, 0)
+	if m.Registros.R[0] != 1 {
+		t.Fatalf("getter sin entrada: R0=%d, esperado 1 por defecto", m.Registros.R[0])
+	}
+	if _, ok := m.HLE.Botones[0x6001]; ok {
+		t.Fatal("el getter creó una entrada nueva en Botones (debe ser solo lectura)")
+	}
 
 	enviarMensajeHLE(t, m, btnA, "setEnabled:", 0, 0, 0)
 	if habilitadoBotonB91(t, m, btnA) || !m.HLE.Botones[btnA].Deshabilitado {
@@ -125,10 +139,16 @@ func TestButtonEnabledDeshabilitadoB91(t *testing.T) {
 	if pc := tapBotonB91(t, m, 160); pc != impBotonBB91 {
 		t.Fatalf("vecino habilitado: PC=0x%X, esperado IMP B 0x%X intacto", pc, impBotonBB91)
 	}
-	// Rehabilitar restaura exactamente una vez por tap completo.
+	// Rehabilitar restaura exactamente una vez por tap completo:
+	// delta de EventosBucle == 1 (un doble dispatch al mismo IMP
+	// incrementaría dos veces y caería aquí).
 	enviarMensajeHLE(t, m, btnA, "setEnabled:", 1, 0, 0)
+	eventosAntes := m.HLE.EventosBucle
 	if pc := tapBotonB91(t, m, 60); pc != impBotonAB91 {
 		t.Fatalf("rehabilitado: PC=0x%X, esperado IMP A 0x%X capturado una vez", pc, impBotonAB91)
+	}
+	if delta := m.HLE.EventosBucle - eventosAntes; delta != 1 {
+		t.Fatalf("rehabilitado: delta EventosBucle=%d, esperado exactamente 1 (sin doble dispatch)", delta)
 	}
 	t.Logf("button-enabled-servicio: deshabilitado sin dispatch, vecino intacto y rehabilitado restaura")
 }
@@ -144,12 +164,12 @@ func TestButtonEnabledMitadVecinoB91(t *testing.T) {
 	cerrarEventoPanB27(m)
 	enviarMensajeHLE(t, m, btnA, "setEnabled:", 0, 0, 0)
 	enviarPanB27(t, m, "ended", 60, 42)
-	if pc := m.Registros.R[15]; pc == impBotonAB91 {
-		t.Fatalf("ended tras disable a mitad despachó: PC=0x%X, esperado sin dispatch", pc)
+	if pc := m.Registros.R[15]; pc != 0x7100 {
+		t.Fatalf("ended tras disable a mitad: PC=0x%X, esperado continuación normal 0x7100 sin su IMP 0x%X", pc, impBotonAB91)
 	}
 	cerrarEventoPanB27(m)
-	if pc := tapBotonB91(t, m, 60); pc == impBotonAB91 {
-		t.Fatalf("tap posterior deshabilitado despachó: PC=0x%X", pc)
+	if pc := tapBotonB91(t, m, 60); pc != 0x7100 {
+		t.Fatalf("tap posterior deshabilitado: PC=0x%X, esperado continuación normal 0x7100 sin su IMP", pc)
 	}
 	enviarMensajeHLE(t, m, btnA, "setEnabled:", 1, 0, 0)
 	if pc := tapBotonB91(t, m, 60); pc != impBotonAB91 {

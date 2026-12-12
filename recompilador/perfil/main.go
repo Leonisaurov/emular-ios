@@ -4196,6 +4196,65 @@ func main() {
 			}
 		}
 	}
+	// Bloques con exactamente 1 paso propio (A78): selección por predicado
+	// exacto pasosPropios==1 sobre el inventario de A59 (sin hardcodear
+	// claves ni conteos). Para cada uno: alcance-por-cierre sobre los 775
+	// contaminados de A40/A45 (no es fan-in de cero de A69, que solo cubre
+	// bloques con 0 pasos) y su patrón×k propios recomputando su BFS.
+	type uno78 struct {
+		clave    recompilador.ClaveBloque
+		grupo    string
+		alcance  int
+		pasosAlc int
+		patron   string
+		k        int
+	}
+	unos78 := []uno78{}
+	for _, clave78 := range lista59 {
+		if pasosPorBloque40[clave78] != 1 {
+			continue
+		}
+		u78 := uno78{clave: clave78, grupo: grupoPorBloque38[clave78]}
+		for _, cont78 := range contaminadosLista40 {
+			alcanzado78 := false
+			for _, alc78 := range conjuntosAlcanzados45[cont78] {
+				if alc78 == clave78 {
+					alcanzado78 = true
+					break
+				}
+			}
+			if alcanzado78 {
+				u78.alcance++
+				u78.pasosAlc += pasosPorBloque40[cont78]
+			}
+		}
+		visitados78 := map[recompilador.ClaveBloque]bool{clave78: true}
+		cola78 := []recompilador.ClaveBloque{clave78}
+		set78 := map[string]bool{}
+		for len(cola78) > 0 {
+			c78 := cola78[0]
+			cola78 = cola78[1:]
+			if c78 != clave78 && noEmisibles38[c78] && pasosPorBloque40[c78] == 0 {
+				u78.k++
+				set78[grupoPorBloque38[c78]] = true
+			}
+			for _, suc := range bloques[c78].Sucesores {
+				if bloques[suc] == nil || visitados78[suc] {
+					continue
+				}
+				visitados78[suc] = true
+				cola78 = append(cola78, suc)
+			}
+		}
+		grupos78 := []string{}
+		for _, g78 := range grupos60 {
+			if set78[g78] {
+				grupos78 = append(grupos78, g78)
+			}
+		}
+		u78.patron = "{" + strings.Join(grupos78, ",") + "}"
+		unos78 = append(unos78, u78)
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -4585,5 +4644,11 @@ func main() {
 		strings.Join(partes76, ";"), sumaCeldas76, sumaPasosCeldas76, coincide76)
 	fmt.Printf("A77_TABLA celdas=[%s] cerosTotal=%d positivosTotal=%d sumaPasosPositivos=%d coincide=%v nota=conteoCerosPorCeldaEvidencia_sumaPasosPositivosSeparada_predicadoPasosPropiosIgualCero\n",
 		strings.Join(partes77, ";"), totalCeros77, totalPositivos77, sumaPasosPos77, coincide77)
+	for _, u78 := range unos78 {
+		fmt.Printf("A78_UNO clave=%s grupo=%s alcancePorCierre=%d sumaPasosAlcance=%d patronPropio=%s kPropio=%d nota=noEsFanInDeCeroA69_tiene1PasoNo0_patronKDeSuBFSPropio\n",
+			u78.clave.String(), u78.grupo, u78.alcance, u78.pasosAlc, u78.patron, u78.k)
+	}
+	fmt.Printf("A78_RESUMEN unosStep=%d rango1A67Bloques=%d rango1A67Pasos=%d coincide=%v\n",
+		len(unos78), conteos67[0], pasosRangos67[0], len(unos78) == conteos67[0])
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

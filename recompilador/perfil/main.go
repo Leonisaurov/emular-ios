@@ -3450,6 +3450,64 @@ func main() {
 		}
 		partes62 = append(partes62, fmt.Sprintf("%s|bloques=%d|total=%d|top1=%s:%d/%.2f%%|top2Acum=%d/%.2f%%%s", g62, vistos62, denominador62[g62], top1Clave62.String(), top1Pasos62, pctTop1_62, top2Acum62, pctTop2_62, unico62))
 	}
+	// Cola tras el top-2 por grupo (A63): sobre el mismo inventario
+	// ordenado de A59, por grupo cola = total − top2Acumulado (pasos y %),
+	// con nº de bloques en la cola = max(0, n−2). Grupos de ≤2 bloques:
+	// cola 0 por construcción (sin inventar bloques); si top2Acum==total
+	// con n>2, la cola en pasos es 0 con sus bloques restantes declarados.
+	// Totales/top1/top2 reconciliados contra A60/A62 de esta misma pasada.
+	type colaGrupo63 struct {
+		grupo       string
+		bloques     int
+		total       int
+		top1Clave   recompilador.ClaveBloque
+		top1Pasos   int
+		top2Acum    int
+		colaPasos   int
+		colaBloques int
+	}
+	colas63 := []colaGrupo63{}
+	for _, g63 := range grupos62 {
+		cg63 := colaGrupo63{grupo: g63, total: denominador62[g63]}
+		vistos63 := 0
+		for _, clave63 := range lista59 {
+			if grupoPorBloque38[clave63] != g63 {
+				continue
+			}
+			if vistos63 == 0 {
+				cg63.top1Clave = clave63
+				cg63.top1Pasos = pasosPorBloque40[clave63]
+			}
+			if vistos63 < 2 {
+				cg63.top2Acum += pasosPorBloque40[clave63]
+			}
+			vistos63++
+		}
+		cg63.bloques = vistos63
+		cg63.colaPasos = cg63.total - cg63.top2Acum
+		if vistos63 > 2 {
+			cg63.colaBloques = vistos63 - 2
+		}
+		colas63 = append(colas63, cg63)
+	}
+	sort.Slice(colas63, func(i, j int) bool {
+		if colas63[i].colaPasos != colas63[j].colaPasos {
+			return colas63[i].colaPasos > colas63[j].colaPasos
+		}
+		return colas63[i].grupo < colas63[j].grupo
+	})
+	sumaColas63 := 0
+	sumaTop2_63 := 0
+	partes63 := []string{}
+	for _, cg63 := range colas63 {
+		sumaColas63 += cg63.colaPasos
+		sumaTop2_63 += cg63.top2Acum
+		pctCola63 := 0.0
+		if cg63.total > 0 {
+			pctCola63 = float64(cg63.colaPasos) * 100 / float64(cg63.total)
+		}
+		partes63 = append(partes63, fmt.Sprintf("%s|bloques=%d|total=%d|top1=%s:%d|top2Acum=%d|colaPasos=%d|colaPct=%.2f%%|colaBloques=%d", cg63.grupo, cg63.bloques, cg63.total, cg63.top1Clave.String(), cg63.top1Pasos, cg63.top2Acum, cg63.colaPasos, pctCola63, cg63.colaBloques))
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -3789,5 +3847,7 @@ func main() {
 		strings.Join(partes61, ";"), denominador61, cierre61)
 	fmt.Printf("A62_GRUPOS grupos=[%s] totalesCoincidenA60=%v nota=top1Top2IntraGrupoSobreTotalDelGrupoComputadoEnEstaPasada_ordenGrupoPasosDesc\n",
 		strings.Join(partes62, ";"), coinciden62)
+	fmt.Printf("A63_COLAS grupos=[%s] sumaColas=%d sumaGruposA60=%d coincide=%v nota=colaTrasTop2PorGrupo_ordenColaPasosDescGrupoAsc\n",
+		strings.Join(partes63, ";"), sumaColas63, sumaGrupos60, sumaTop2_63+sumaColas63 == sumaGrupos60)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

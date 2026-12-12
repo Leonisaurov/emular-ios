@@ -3351,7 +3351,7 @@
       "prioridad": 4,
       "dependencias": ["B105-PICKER-ENABLED"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-cambio del deshabilitado (selección por getter inalterada) y cambio+dispatch del habilitado exactamente una vez por tap, con volcados literales", "generador determinista sin regresión en escenas 1-37 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B105 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "277ef75",
@@ -3370,6 +3370,32 @@
       "commit_base": "5d9a915",
       "evidencia": "A78: el único bloque con 1 paso propio es thumb:0x642FC (tabla(42) abreviado; literal completo en la ficha corregida), alcanzado por 1 contaminado de 10 pasos con patrón {} k=0; los bloques con exactamente 2 pasos nunca se han listado",
       "proxima_accion": "Emitir las claves con pasosPropios==2 con grupo literal, alcance-por-cierre y reconciliación con el rango [2-10] de A67"
+    },
+    {
+      "id": "B107-TEXTFIELD-ENABLED",
+      "objetivo": "Flag `enabled` de UITextField: setEnabled:/isEnabled por despacho (defecto true) sobre la superficie de campo existente, con semántica fijada: deshabilitado no admite edición (insertText:/deleteBackward: sin cambio de texto por getter) ni los eventos de edición cubiertos hoy, rehabilitar restaura la edición exactamente una vez observable",
+      "prioridad": 4,
+      "dependencias": ["B106-DEMO-PICKER-ENABLED"],
+      "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos campos (defecto true; mecánica exacta del defecto declarada con líneas como en B105: creación perezosa o valor cero según la superficie real, getter sin vista sin crearla si aplica)", "con false la edición por runas no cambia el texto (getter inalterado tras insertText: y deleteBackward:) ni dispara los eventos cubiertos hoy (delta 0); rehabilitar restaura exactamente una vez", "sin regresión B1-B106 (suite completa en verde, incl. campos y search bars habilitados); resto de UIControl fuera de alcance declarado sin afirmar"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "c2d24a0",
+      "evidencia": "B106 integrada (escena uikit38 con picker deshabilitado verificada en destino con sha completo y regeneración limpia); UITextField admite edición incondicional hoy y no modela `enabled`",
+      "proxima_accion": "enabled de UITextField: defecto true y sin edición cuando está deshabilitado"
+    },
+    {
+      "id": "V43-REGISTRO-UIKIT38",
+      "objetivo": "Registrar en el manifiesto la trigésima octava demo UIKit de B106 (web/demos/uikit38.json, bundle demo.nucleo.uikit38, picker deshabilitado) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B106-DEMO-PICKER-ENABLED", "V42-REGISTRO-UIKIT37"],
+      "criterios_aceptacion": ["entrada uikit38 («UIKit 38») con estado verificada solo a la evidencia Go (primer picker deshabilitado por la demo con setEnabled:0 sin cambio de selección ni marca en ambas componentes, con getter inalterado antes/después e intermedio; habilitado selecciona fila1/comp1 con su marca exactamente una vez y delta asertado, de TestDemoUIKit38B106) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V42 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "c2d24a0",
+      "evidencia": "B106 integrada en main (demo uikit38 verificada por loader+Ejecutar, sha256 completo 96530963f374048cd3b2c6fdf91d8baa56035326a7f12bc392c0428857d9e418 reverificado en destino con regeneración limpia, ruta 200 3912 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V42 probado treinta y siete veces",
+      "proxima_accion": "Entrada UIKit 38 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

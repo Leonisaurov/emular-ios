@@ -1433,3 +1433,25 @@ A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/
 (las 103 líneas A59, el desglose A60 y la curva A61 idénticos en ambas
 corridas sanas), los snapshots de A26/A27 y el predicado quedan intactos en
 la misma corrida sana.
+
+**Cola tras el top-2 por grupo (A63, solo instrumento):** sobre el mismo
+inventario ordenado de A59, por grupo cola = total − top2Acumulado (pasos y
+% intra-grupo), con nº de bloques en la cola = max(0, n−2): desplazamiento
+**123854 pasos (8,03 %) en 22 bloques**; blx-reg 1470 (3,76 %) en 43;
+extender 1066 (1,35 %) en 13; mul 47 (31,54 %) en 5; tabla(42) 7 (14,58 %)
+en 2; y cola 0 por construcción en tabla(43) (2 bloques, top2=total), mla
+(1 bloque, único) y registro (top2=total=56 con 3 bloques restantes de 0
+pasos, declarados sin inventar bloques). Suma de colas: **126444 pasos**;
+totales por grupo reconciliados contra A60 y top-1/top-2 contra A62 en la
+misma pasada (en particular desplazamiento 877352/1417642). Cita acotada como
+en A59–A62: la reconciliación fuerte es la agregación sobre las líneas
+emitidas del inventario; los flags internos no son guardas independientes.
+Lectura acotada a esta traza/modelo: tras el top-2 quedan colas pequeñas en
+todos los grupos (la mayor, desplazamiento, es el 8,0 % intra-grupo) — sin
+afirmar que «arreglando X» la ruta acumulativa sea viable (medición
+posterior y decisión D5, fuera de alcance)—. La equivalencia de A36, los
+conteos de
+A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62
+(las 103 líneas A59, el desglose A60, la curva A61 y la tabla A62 idénticos
+en ambas corridas sanas), los snapshots de A26/A27 y el predicado quedan
+intactos en la misma corrida sana.

@@ -19799,3 +19799,11 @@
 - Comando: `git cherry-pick 239a4d9 f5bb58d`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit24-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 98 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A59-crítica/B78-crítica en curso; el frente V queda libre tras V29 (las veinticuatro demos B34–B77 están registradas y verificadas en destino).
+
+### 2026-12-12 05:44 — A59 integrada (censo por bloque de los 103); A60 asignada
+- Objetivo: integrar A59 (inventario por bloque con pasos propios) tras crítica APROBAR.
+- Hecho: cherry-pick `d3f2c83`..`ee90d93` → `main` (`c0d7498`..`145f75f` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por re-corrida y agregación externa propias del crítico): los 103 no-emisibles salen de las claves del mapa censo recorridas con `pasosPorBloque40` (sin PCs literales), ordenados por pasos descendente con desempate Dir ascendente/Thumb false<true, con suma total 1663693; cabeza `0x627BA` (877352) y `0x62792` (540290), ambos desplazamiento (1417642 = 85,2 %), y 34 bloques a 0 pasos. La cita de reconciliación queda acotada como pidió el crítico: conteos por grupo (45/24/15/7/5/4/2/1) + suma total recomputada (agregación externa sobre las 103 líneas emitidas: 103 claves únicas, suma 1663693); `duplicados=0`/`sumaCoincide` internos no se citan como guardas independientes (nacen de claves de mapa y de recorrer la misma traza). Gate `./recompilador ./cpu` verde en destino. Creada A60 (desglose de pasos por grupo) asignada a A.
+- Comando: `git cherry-pick d3f2c83 1672bd2 ee90d93`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A60/B78-condición en curso; el frente V queda libre tras V29.

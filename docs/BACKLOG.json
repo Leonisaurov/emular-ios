@@ -2545,7 +2545,7 @@
       "prioridad": 4,
       "dependencias": ["A58-ACUMULADO-CADENA"],
       "criterios_aceptacion": ["los 103 bloques con pasos propios en la misma corrida sana, deterministas ×2 salvo TIEMPO, con suma total declarada y desglose por familia reconciliado con A39", "lectura acotada: inventario de medición de esta traza/modelo, sin afirmar viabilidad al «arreglar» bloque alguno (D5 posterior fuera de alcance)", "equivalencia A36 y conteos A38-A58 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "83f29de",
@@ -2577,6 +2577,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B77 integrada en main (demo uikit24 verificada por loader+Ejecutar, sha c45d866a…186e7ce7cf reverificado en destino con regeneración limpia, ruta 200 1368 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V28 probado veintitrés veces",
       "proxima_accion": "Entrada UIKit 24 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "A60-DESGLOSE-PASOS-GRUPO",
+      "objetivo": "Desglose de pasos propios por grupo del censo de A59: suma de pasos propios de los 103 no-emisibles agrupada por familia (misma taxonomía de A39) en la traza sana de 10M, reconciliada contra el total 1663693 de A59",
+      "prioridad": 4,
+      "dependencias": ["A59-CENSO-POR-BLOQUE"],
+      "criterios_aceptacion": ["pasos por grupo y conteo por grupo en la misma corrida sana, deterministas ×2 salvo TIEMPO, con la suma de grupos igual al total 1663693", "lectura acotada: desglose de medición de esta traza/modelo, sin afirmar viabilidad al «arreglar» familia alguna (D5 posterior fuera de alcance); la reconciliación se cita como conteos por grupo + suma total (el duplicados=0 interno no es guarda independiente y el desglose por grupo es nuevo en esta tarea)", "equivalencia A36 y conteos A38-A59 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "145f75f",
+      "evidencia": "A59: inventario por bloque reconciliado en conteos por grupo y suma total (1663693) con cabeza desplazamiento 0x627BA/0x62792 (85,2 % entre ambos); el desglose de PASOS por grupo no se emitió (solo conteos de bloques)",
+      "proxima_accion": "Sumar pasos propios por grupo sobre el inventario de A59 y reconciliar contra 1663693"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

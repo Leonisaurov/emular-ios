@@ -20154,3 +20154,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A74/B98 en curso; el frente V queda libre tras V38.
+
+### 2026-12-12 07:35 — B98 integrada (escena stepper deshabilitado); B99 y V39 asignadas
+- Objetivo: integrar B98 (trigésima cuarta escena UIKit con UIStepper deshabilitado) cumpliendo sus condiciones de pins por mitad.
+- Hecho: cherry-pick `db282d8`..`174ade7` → `main` (`772be81`..`8082045` en la línea integrada, sobre la línea real de B97 —nunca merge—): la demo deshabilita su primer stepper con `setEnabled:0` desde su ARM (setValue:50 en ambos desde la demo) y el test por la vía real asevera por getters `isEnabled`/valor sobre los objetos reales (false/50 y true/50), taps en ambas mitades del deshabilitado (125,42 derecha y 55,42 izquierda) sin captura, sin cambio de valor en ninguna mitad —con la captura y el valor asertados también tras el began izquierdo y entre mitades, pins de la ronda 1 cerrados sin divergencia en re-crítica— ni marca, y tap en la mitad + del habilitado (285,42) con valor 51 por getter y «DOS» exactamente una vez (delta asertado). Verificado en destino: diff = exactamente los 5 ficheros B98, gate `./maquina ./loader` verde tras el cherry-pick, sha256 completo `d9d5e5b2442a32c8bbd752354345e85338c111e95a51de286dd217c1186bff7c` reverificado y regeneración completa de genbin sin cambios (árbol limpio, 34 escenas byte a byte idénticas); el 8766 sirve la ruta (`200 1820`), aún sin entrada en el manifiesto. Creadas B99 (`enabled` de UISegmentedControl) y V39 (registrar uikit34) asignadas a B y V.
+- Comando: `git cherry-pick db282d8 0aa13e4 f324452 0754afd 174ade7`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1820`.
+- Estado: HECHO. Siguiente vía: A74-crítica/B99/V39 en curso.

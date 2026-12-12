@@ -2584,7 +2584,7 @@
       "prioridad": 4,
       "dependencias": ["A59-CENSO-POR-BLOQUE"],
       "criterios_aceptacion": ["pasos por grupo y conteo por grupo en la misma corrida sana, deterministas ×2 salvo TIEMPO, con la suma de grupos igual al total 1663693", "lectura acotada: desglose de medición de esta traza/modelo, sin afirmar viabilidad al «arreglar» familia alguna (D5 posterior fuera de alcance); la reconciliación se cita como conteos por grupo + suma total (el duplicados=0 interno no es guarda independiente y el desglose por grupo es nuevo en esta tarea)", "equivalencia A36 y conteos A38-A59 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "145f75f",
@@ -2603,6 +2603,19 @@
       "commit_base": "aca1920",
       "evidencia": "B78 integrada parcial (defecto true + bloqueo de false evidenciado: iniciarEvento4 rechaza segundo evento activo salvo anidamiento experimental, dyld.go:3553, y el moved de pan retorna sin cadena normal, dyld.go:4440; colaToques existe sin destino/bypass). Siguiente vía registrada en B.md: EXTENDER toqueEnCola con destino/bypass acotado",
       "proxima_accion": "Extender toqueEnCola (destino/bypass acotado, solo pan moved/ended) para la doble entrega con flag=false"
+    },
+    {
+      "id": "A61-CONCENTRACION-103",
+      "objetivo": "Curva de concentración de pasos propios de los 103 no-emisibles de A59/A60: cobertura acumulada (pasos y %) para los top-n bloques por pasos propios (n=1,2,3,5,10,20,50,103) sobre el total 1663693, en la traza sana de 10M",
+      "prioridad": 4,
+      "dependencias": ["A60-DESGLOSE-PASOS-GRUPO"],
+      "criterios_aceptacion": ["tabla top-n con pasos acumulados y % sobre 1663693 recomputada desde el inventario ordenado de A59 en la misma corrida sana, determinista ×2 salvo TIEMPO", "lectura acotada: concentración de medición de esta traza/modelo, sin afirmar viabilidad al «arreglar» bloque alguno (D5 posterior fuera de alcance); la cita de reconciliación sigue acotada a agregación sobre líneas emitidas", "equivalencia A36 y conteos A38-A60 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "6d4ce4d",
+      "evidencia": "A60: el desglose por grupo cierra en 1663693 con desplazamiento al 92,7 % (1541496) y cabeza A59 0x627BA/0x62792 (85,2 % entre ambos); la curva top-n intermedia no está emitida",
+      "proxima_accion": "Emitir la cobertura acumulada top-n (1,2,3,5,10,20,50,103) desde el inventario ordenado de A59"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

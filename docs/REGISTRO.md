@@ -19815,3 +19815,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO (parcial declarado). Siguiente vía: A60/B79 en curso; el frente V queda libre tras V29.
+
+### 2026-12-12 05:50 — A60 integrada (desglose de pasos por grupo); A61 asignada
+- Objetivo: integrar A60 (desglose de pasos propios por grupo) tras crítica APROBAR.
+- Hecho: cherry-pick `82a6d03`..`c2a9ee1` → `main` (`a82050d`..`6d4ce4d` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por re-corrida sana y agregación EXTERNA propias del crítico sobre las líneas A59_BLOQUE de su salida): el desglose agrega el mismo inventario de A59 sin literales (24/1541496 desplazamiento = 92,7 %, 15/79147 extender, 45/39118 blx-reg, 2/1887 tabla43, 1/1792 mla, 7/149 mul, 5/56 registro, 4/48 tabla42) y ambas vías (línea A60 y awk externo) coinciden por grupo y total 1663693/103. La cita acotada viaja en DISENO/handoff: lo fuerte es la agregación sobre líneas emitidas; los flags internos no son guardas independientes. Gate `./recompilador ./cpu` verde en destino. Creada A61 (curva de concentración top-n de los 103) asignada a A.
+- Comando: `git cherry-pick 82a6d03 149ffb1 c2a9ee1`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A61/B79-crítica en curso; el frente V queda libre tras V29.

@@ -2116,7 +2116,7 @@
       "prioridad": 4,
       "dependencias": ["B61-DEMO-ROTATION", "V20-REGISTRO-UIKIT15"],
       "criterios_aceptacion": ["entrada uikit16 («UIKit 16») con estado verificada solo a la evidencia Go (rotation adjunto con began rotation=0 y changed +π/2 leídos en callback, ended libera ambos, un solo dedo sin dispatch de TestDemoUIKit16B61) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V20 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "9f73fa2",

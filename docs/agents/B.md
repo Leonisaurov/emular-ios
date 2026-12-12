@@ -9008,6 +9008,71 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B124 (2026-12-11, misma rama, sin push; commit
+  `d24c090` tests —este handoff va en el siguiente; tests-only,
+  sin cambios de producción). Cierra por test las dos lagunas
+  menores asentadas por los críticos de B117/B118, con los
+  valores medidos coincidiendo con lo que se leía en el
+  código (ningún delta ≠0 ni offset Y ≠0 que declarar como
+  hecho contrario):
+  - SOLO-X / offset Y inerte fijado DIRECTO
+    (`TestPullSoloXOffsetYB124`, escenario solo-X de B118:
+    `ContentAncho>Rect[2]`, `ContentAlto<=Rect[3]`, refresh
+    adjunto habilitado, pan dy=100 que dispara): tras el
+    disparo, `ContentOffsetY == 0` leído por el getter REAL
+    `contentOffset` (existe con ese nombre exacto en el HLE,
+    `dyld.go:1827`, retorno sret — r0=destino, r1=self,
+    r2=_cmd vía `_objc_msgSend_stret`, par X/Y en memoria
+    destino; Y=0 exacto y X=0 con dx=0 en el gesto) y cruzado
+    con el campo `VistaUI.ContentOffsetY` que aserta el arnés
+    de scroll de B27 (también 0). Es «offset Y inerte» fijado
+    directo por getter+ campo, no inferido del disparo.
+  - DELTAS IDLE en todos los subcasos
+    (`TestPullIdleDeltasB124`, escenario idle de B117: cola
+    FIFO drenada en `Paso`): delta `EventosBucle` == 0 MEDIDO
+    también en dy=40 y dy=60 exacto (sin inicio) y en el
+    subcaso deshabilitado B113 (dy=100 sin inicio), no solo en
+    dy=100 como fijaba B117; el rehabilitado por cola
+    (dispara una vez) también mide delta 0. El contador no se
+    resetea al drenar en ningún subcaso (medido alrededor de
+    encolar+drenar completos).
+  - Sin producción tocada: ningún test reveló delta ≠0 ni
+    offset Y ≠0 que fijar como hecho contrario; nada que
+    «arreglar» en esta tarea (el arreglo, si procediera,
+    sería tarea posterior con su evidencia).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPull' -v ./maquina/
+    === RUN   TestPullDosAdjuntosDiscriminacionB123
+    --- PASS: TestPullDosAdjuntosDiscriminacionB123 (0.00s)
+    === RUN   TestPullRefreshUmbralB115
+    --- PASS: TestPullRefreshUmbralB115 (0.00s)
+    === RUN   TestPullRefreshDeshabilitadoB115
+    --- PASS: TestPullRefreshDeshabilitadoB115 (0.00s)
+    === RUN   TestPullRefreshSinAdjuntoB115
+    --- PASS: TestPullRefreshSinAdjuntoB115 (0.00s)
+    === RUN   TestPullSoloXOffsetYB124
+        pullrefresh_cierres_b124_test.go:58: pull-soloX-offsetY: getter contentOffset.Y=0 exacto y campo cruzado 0 tras disparo
+    --- PASS: TestPullSoloXOffsetYB124 (0.00s)
+    === RUN   TestPullIdleDeltasB124
+        pullrefresh_cierres_b124_test.go:105: pull-idle-deltas: 0 medido en dy40, dy60 exacto, deshabilitado y rehabilitado
+    --- PASS: TestPullIdleDeltasB124 (0.00s)
+    === RUN   TestPullRefreshEndedOnlyB116
+    --- PASS: TestPullRefreshEndedOnlyB116 (0.00s)
+    === RUN   TestPullRefreshIdleB117
+    --- PASS: TestPullRefreshIdleB117 (0.00s)
+    === RUN   TestPullDosAdjuntosB118
+    --- PASS: TestPullDosAdjuntosB118 (0.00s)
+    === RUN   TestPullSoloXB118
+    --- PASS: TestPullSoloXB118 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.006s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.447s
+    ok  \tnucleo/loader\t0.004s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

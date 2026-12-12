@@ -3533,7 +3533,7 @@
       "prioridad": 4,
       "dependencias": ["B112-DEMO-DATEPICKER-ENABLED"],
       "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos refresh controls (defecto true; mecánica exacta del defecto declarada con líneas contrastada en esta clase)", "con false la interacción cubierta no inicia el refresco (estado/getter inalterado por dispatch real) ni despacha los eventos cubiertos hoy (delta 0); rehabilitar restaura exactamente una vez", "sin regresión B1-B112 (suite completa en verde); resto de UIControl fuera de alcance declarado sin afirmar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "1a80628",
@@ -3552,6 +3552,19 @@
       "commit_base": "1a80628",
       "evidencia": "B112 integrada en main (demo uikit41 verificada por loader+Ejecutar, sha256 completo 28d6d7b3629537de1cb59ee8357ebffbf3e0b7b4d9ef4fd52351a35b107a920b reverificado en destino con regeneración limpia, ruta 200 1528 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V45 probado cuarenta veces",
       "proxima_accion": "Entrada UIKit 41 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "B114-DEMO-REFRESH-ENABLED",
+      "objetivo": "Escena web ejecutable con refresh control deshabilitado (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): la demo crea DOS UIRefreshControl, deshabilita uno con setEnabled:0 desde la propia demo (el otro queda habilitado por defecto); el test por la vía real asevera sin-inicio del deshabilitado y inicio del habilitado exactamente una vez",
+      "prioridad": 4,
+      "dependencias": ["B113-REFRESH-ENABLED"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-inicio del deshabilitado (isRefreshing por getter inalterado tras beginRefreshing) y refrescando=true del habilitado una vez, con volcados literales", "generador determinista sin regresión en escenas 1-41 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B113 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "0006ca8",
+      "evidencia": "B113 integrada (enabled solo-UIRefreshControl con defecto perezoso por valor cero y guarda solo en beginRefreshing, diff neto de solo sus 4 ficheros, `-run TestRefreshEnabled -v` 3/3 PASS en destino); el refresh deshabilitado no tiene escena web todavía",
+      "proxima_accion": "Generar escena con un UIRefreshControl deshabilitado desde la demo y test de beginRefreshing por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -2480,7 +2480,7 @@
       "prioridad": 4,
       "dependencias": ["B74-UIREFRESHCONTROL"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera título/identity e isRefreshing true tras la demo y false tras endRefreshing por dispatch, con volcados literales", "generador determinista sin regresión en escenas 1-22 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B74 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "fdbca54",
@@ -2499,6 +2499,32 @@
       "commit_base": "cf3194d",
       "evidencia": "A57: con el conjunto completo de 103 la cadena cierra (775 bloques, 6414123 pasos computados en pasada); las etapas intermedias están medidas en pasadas distintas (A46/A49/A51/A52/A54/A56/A57) sin tabla acumulada única verificada",
       "proxima_accion": "Recomputar la tabla acumulada 13→21→30→75→81→99→103 por subconjunto en una pasada y verificar monotonía e incrementos"
+    },
+    {
+      "id": "B76-UIDATEPICKER-COUNTDOWN",
+      "objetivo": "Modelo UIDatePicker mínimo en modo cuenta atrás: datePickerMode y countDownDuration por despacho entero (round-trip discriminante, negativos de duración clampados a 0 declarados), sin modelar ruedas ni NSDate en esta tarea (declarado fuera de alcance); pintado simple distinguible en su rect si el camino compartido lo cubre sin trabajo extra",
+      "prioridad": 4,
+      "dependencias": ["B75-DEMO-REFRESH"],
+      "criterios_aceptacion": ["setDatePickerMode:/datePickerMode y setCountDownDuration:/countDownDuration por _objc_msgSend con valores por defecto declarados y round-trip en dos objetos sin confusión", "duración negativa se lee 0 (clamp declarado fijado por test); el modo no altera la duración ni viceversa", "sin regresión B1-B75 (suite completa en verde); modos/ruedas/NSDate fuera de alcance declarados sin afirmar"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "6185a07",
+      "evidencia": "B75 integrada (escena refresh verificada en destino con sha); UIDatePicker no modelado en el catálogo HLE",
+      "proxima_accion": "DatePicker mínimo: modo y duración de cuenta atrás por despacho entero, con clamp declarado"
+    },
+    {
+      "id": "V28-REGISTRO-UIKIT23",
+      "objetivo": "Registrar en el manifiesto la vigesimotercera demo UIKit de B75 (web/demos/uikit23.json, bundle demo.nucleo.uikit23, refresh control) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B75-DEMO-REFRESH", "V27-REGISTRO-UIKIT22"],
+      "criterios_aceptacion": ["entrada uikit23 («UIKit 23») con estado verificada solo a la evidencia Go (título «Actualizando» creado por la demo con stringWithUTF8String: y fijado con setAttributedTitle:, beginRefreshing desde la demo con isRefreshing=true por getter y ciclo end/begin por dispatch de TestDemoUIKit23B75) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V27 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "9f73fa2",
+      "evidencia": "B75 integrada en main (demo uikit23 verificada por loader+Ejecutar, sha 14c134ea…6fa25a184 reverificado en destino con regeneración limpia, ruta 200 1282 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V27 probado veintidós veces",
+      "proxima_accion": "Entrada UIKit 23 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

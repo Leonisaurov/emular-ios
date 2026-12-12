@@ -19751,3 +19751,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A58/B75 en curso; el frente V queda libre tras V27.
+
+### 2026-12-12 05:26 — B75 integrada (escena refresh); B76 y V28 asignadas
+- Objetivo: integrar B75 (vigesimotercera escena UIKit con UIRefreshControl) tras crítica APROBAR.
+- Hecho: cherry-pick `0f92472`..`2a39ade` → `main` (`a6d2c02`..`6185a07` en la línea integrada, sobre el padre real de la rama `f4acb6e` —nunca merge—): la demo crea su título con `[NSString stringWithUTF8String:]`, lo fija con `setAttributedTitle:` y refresca con `beginRefreshing`, sin IMPs ni marcas (declarado); el test lee título (clase/contenido/identidad) e `isRefreshing=true` por getters del objeto real y el ciclo end→false/begin→true por dispatch con el título invariante. Verificado en destino: diff = exactamente los 5 ficheros B75, gate `./maquina ./loader` verde, sha256 `14c134ea…6fa25a184` reverificado y regeneración completa de genbin deja el árbol limpio (las 23 escenas byte a byte idénticas); el 8766 sirve la ruta (`200 1282`), aún sin entrada en el manifiesto. Nota menor del crítico asentada: la base real en la rama es `f4acb6e` (no la línea integrada) y el alta en demos.js queda para V. Creadas B76 (UIDatePicker cuenta atrás mínimo) y V28 (registrar uikit23) asignadas a B y V.
+- Comando: `git cherry-pick 0f92472 a1b5590 2a39ade`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1282`.
+- Estado: HECHO. Siguiente vía: A58/B76/V28 en curso.

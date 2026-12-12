@@ -19704,3 +19704,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A56/B73/V26-crítica en curso.
+
+### 2026-12-12 05:08 — V26 integrada (registro de uikit21); gate con click «UIKit 21» en destino
+- Objetivo: integrar V26 (vigesimoprimera demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `771ceed`+`0f94026` → `main` (`69a4118`..`897598e`): entrada «UIKit 21» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B71 (pan deshabilitado desde la demo sin captura ni dispatch, rehabilitado por dispatch con translation (0,0)→(40,20) leída en el IMP) y conteos con las tres definiciones distinguidas (réplica del crítico: lista 41, grid 35 = 31 sin dock + 4 duplicadas del dock, dock 4). Gate en destino: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda propia del orquestador con espera al motor listo: click `.app[data-app="UIKit 21"]` → `sel="UIKit 21"`, `bundle=demo.nucleo.uikit21`, `pasos=82`, `pixeles=153600`, eventos reales `addGestureRecognizer:`/`setEnabled:` sobre el recognizer.
+- Comando: `git cherry-pick 771ceed 0f94026`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit21-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 82 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A56/B73 en curso; el frente V queda libre tras V26 (las veintiuna demos B34–B71 están registradas y verificadas en destino).

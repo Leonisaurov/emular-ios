@@ -2836,3 +2836,40 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.974s` / `ok      nucleo/cpu 0.010s`.
+
+- A68-RANGOS-GRUPO (2026-12-12; commits `2e8af8a` perfil,
+  `0a2435f` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): matriz rango×grupo
+  sobre el mismo inventario de A59 (conteos por celda como evidencia
+  primaria; pasos por celda como evidencia adicional separada, sin
+  mezclar magnitudes).
+  - Matriz literal de conteos `[1],[2-10],[11-100],[101-1000],[>1000]`
+    (idéntica en las dos corridas sanas salvo TIEMPO; solo pares con
+    `eqTraspasoWasm=true` cuentan, verificado en ambas; las 103 líneas
+    A59, la lista A66 y los rangos A67 idénticos):
+    desplazamiento 0/1/2/4/12 (19); extender 0/2/3/4/2 (11);
+    blx-reg 0/8/9/5/2 (24); tabla(43) 0/0/1/0/1 (2); mla 0/0/0/0/1 (1);
+    mul 0/2/4/0/0 (6); registro 0/0/2/0/0 (2); tabla(42) 1/1/2/0/0 (4).
+    Márgenes por rango 1/14/23/13/18 (= A67) y por grupo = positivos de
+    A65 (19/11/24/2/1/6/2/4; suma 69), reconciliados en la misma pasada.
+    Pasos por celda (adicional separada): desplazamiento
+    0/9/124/1558/1539805; extender 0/16/119/931/78081;
+    blx-reg 0/49/324/1097/37648; tabla(43) 0/0/20/0/1867;
+    mla 0/0/0/0/1792; mul 0/15/134/0/0; registro 0/0/56/0/0;
+    tabla(42) 1/6/41/0/0 (suma 1663693).
+    `A68_MATRIZ_CONTEOS … coincideRangosA67=true
+    coincideGruposA65=true bordes100_101_1000_1001=0`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67
+    intactos y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita acotada de A59–A67: lo fuerte es la agregación sobre las líneas
+    emitidas del inventario; los flags internos no son guardas
+    independientes. El hueco de A67 persiste igual en el cruce: ningún
+    positivo cae exactamente en 100, 101, 1000 ni 1001 pasos
+    (bordes=0; predicados exactos en código). Nada de viabilidad al
+    «arreglar» familia o rango alguno (decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.166s` / `ok      nucleo/cpu 0.010s`.

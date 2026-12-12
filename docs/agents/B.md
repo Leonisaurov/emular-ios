@@ -6959,6 +6959,69 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B95 (2026-12-11, misma rama, sin push; commits `c8d78f7`
+  modelo, `383f864` tests —este handoff va en el siguiente).
+  Flag `enabled` de `UISlider` sobre su superficie existente
+  (captura began/moved/ended tracking-gated anterior al pan de
+  scroll; valor por posición —relativo al thumb o absoluto en
+  la pista— y `valueChanged` solo por gesto con cambio, único
+  evento que hoy despacha), reutilizando los patrones B89
+  (bar items), B91-condición (UIButton) y B93 (UISwitch)
+  distinguidos por clase del receptor en el caso existente, sin
+  camino paralelo: `setEnabled:` (bool r2, ≠0 habilita) e
+  `isEnabled` (bool 0/1 en r0) **solo para UISlider** en esta
+  tarea (stepper/segmentado/pagecontrol/searchbar/picker no
+  cambian y su enabled no se afirma).
+  - MECÁNICA EXACTA DEL DEFECTO: flag interno invertido
+    (`SliderDeshabilitado`, cero = habilitado). La vista del
+    slider NO nace en `alloc` (ese caso solo crea estado para
+    recognizers/botón/stepper; la del slider es perezosa vía
+    `obtenerVista` en init/`setValue:`), así que el defecto
+    TRUE vale por valor cero y el getter sin vista devuelve
+    true sin crearla (fijado por test: getter tras alloc a
+    secas ⇒ true y ninguna vista nueva observable). Flag por
+    objeto sin contagio entre sliders, round-trip con basura
+    ≠0 incluido.
+  - SEMÁNTICA (fijada por test): con false el arrastre completo
+    NO captura (el candidato lo salta), NO cambia el valor
+    (getter `value` inalterado antes/después) ni despacha
+    `valueChanged` (delta `EventosBucle` 0); el toque sigue su
+    camino normal observable (vista genérica
+    0x7102/0x7101/0x7100). Rehabilitar con `setEnabled:1`
+    restaura arrastre+dispatch con delta `EventosBucle` == 1
+    por gesto (pin B91-condición). Disable a mitad de gesto
+    (began habilitado → `setEnabled:0` → moved/ended) sin cambio
+    de valor ni dispatch (guarda en aplicar), con la captura
+    limpia tras el ended; tap posterior tampoco despacha hasta
+    rehabilitar. Un slider deshabilitado superpuesto encima
+    (objeto mayor) NO bloquea al habilitado debajo: el
+    candidato lo salta y el de debajo captura y ajusta
+    (fijado por test). Precedencia del slider intacta (su slot
+    existente tras recognizers y antes que stepper/pan de scroll
+    en began; en ended tras Boton>TabBar>Tabla>Coleccion).
+  - PINTADO DECLARADO: sin distinción visual por enabled (el
+    pintor solo distingue valor/thumb; no se inventa ningún
+    gris); el dispatch es la evidencia.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestSliderEnabled' -v ./maquina/
+    === RUN   TestSliderEnabledRoundTripB95
+        slider_enabled_b95_test.go:78: slider-enabled-roundtrip: defecto true perezoso, round-trip con basura y sin contagio
+    --- PASS: TestSliderEnabledRoundTripB95 (0.00s)
+    === RUN   TestSliderEnabledDeshabilitadoB95
+        slider_enabled_b95_test.go:128: slider-enabled-servicio: deshabilitado sin cambio ni dispatch; rehabilitado una vez
+    --- PASS: TestSliderEnabledDeshabilitadoB95 (0.00s)
+    === RUN   TestSliderEnabledMitadVecinoB95
+        slider_enabled_b95_test.go:199: slider-enabled-mitad-vecino: mitad sin cambio ni dispatch y superpuesto no bloquea
+    --- PASS: TestSliderEnabledMitadVecinoB95 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.005s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.354s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

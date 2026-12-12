@@ -3962,7 +3962,7 @@
       "prioridad": 4,
       "dependencias": ["B131-REINICIAR-COLA-FIX"],
       "criterios_aceptacion": ["test: panActivo=true antes de Reiniciar() ⇒ tras reiniciar, el estado observable del pan (aplicarPan/ended idle en la vida nueva según tu escenario) queda fijado por ejecución, con el reset mínimo aplicado solo si el test demuestra entrega/consumo espurio", "sin regresión B1-B131 (suite completa en verde, incl. focal pull+B27 y suites de Reiniciar); si no hay efecto observable, se declara con la evidencia y sin cambio de producción", "cualquier cambio de producción se limita al reset del estado de pan en reiniciarEstado y se declara con líneas"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/maquina.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "0853c62",
@@ -3981,6 +3981,19 @@
       "commit_base": "cd7b261",
       "evidencia": "A92: ningún bloque con 15 pasos propios en esta traza (ausencia medida con predicado espejo disparable; recomputo externo del crítico en su corrida sana a 10M: 23/818 en [11-100] con ==11..==14 a 1 c/u y ==15=0, [16-100] poblado con 19 bloques); los bloques con exactamente 16 pasos nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==16 con grupo literal, alcance-por-cierre y reconciliación con el rango [11-100] de A67"
+    },
+    {
+      "id": "B133-REINICIAR-GESTO-RESTO",
+      "objetivo": "Resetear en reiniciarEstado el resto de campos *Activo de gesto que sobreviven (slider, stepper, segmentado, ticker/picker, pagina, toolbar, navItem, alerta, panRecog, pinch, rotación), cada uno con su rojo análogo por campo solo donde el test demuestre consumo espurio tras reiniciar",
+      "prioridad": 4,
+      "dependencias": ["B132-REINICIAR-PANACTIVO-TEST"],
+      "criterios_aceptacion": ["por cada familia de gesto superviviente: test que monte el gesto en curso por maquinaria real, reinicie y fije por ejecución si un ended residual de la vida anterior consume/despacha en la vida nueva (rojo pre-arreglo) o es inerte (declarado sin cambio)", "reset mínimo acotado en reiniciarEstado solo para los campos con consumo espurio demostrado, con líneas y comentario; los inertes quedan declarados sin tocar", "sin regresión B1-B132 (suite completa en verde, incl. focal pull+B27 y suites de cada gesto tocado)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/maquina.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "00f280a",
+      "evidencia": "B132 integrada (reset de los seis campos del pan en reiniciarEstado, rojo pre-arreglo ejecutado por el crítico con consumo espurio real vía aplicarPan+hook pull, PASS en destino); el crítico enumeró por lectura otros campos *Activo que reiniciarEstado no resetea (slider/stepper/segmentado/ticker/picker/pagina/toolbar/navItem/alerta/panRecog/pinch/rot) con sus ended consumiendo sin began nuevo por el mismo mecanismo de id reciclado — condición verificable de B132 para esta siguiente entrega",
+      "proxima_accion": "Caracterizar cada familia *Activo superviviente con su rojo análogo y resetear solo las demostradas"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

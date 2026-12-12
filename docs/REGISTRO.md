@@ -20404,3 +20404,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok` y PASS; regeneración sin cambios; `200 1528`.
 - Estado: HECHO (B112). Siguiente vía: A82/B113/V46 en curso.
+
+### 2026-12-12 11:20 — V46 integrada (registro de uikit41); gate con click «UIKit 41» en destino
+- Objetivo: integrar V46 (cuadragésima primera demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `6971774`+`1b02183` → `main` (`10bc290`..`c33db1d`, sobre la línea real `c332dd9`): entrada «UIKit 41» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B112 (primer date picker deshabilitado por la demo con setEnabled:0 tras fijar 3/3600, sin mutación tras tap/setters con getters inalterados 3/3600; habilitado fija 1/60 exactos una vez por setter) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 61, grid 55 = 51 sin dock + 4 duplicadas del dock, dock 4, esDemo 53; el «53 DEMOS» del HUD es la tercera definición sin las 2 ipa-ref y no contradice el grid). El crítico no re-ejecutó la sonda (lista de eventos `incierto`), así que el gate conjunto en destino lo cierra el orquestador aquí con números propios: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda con espera al motor listo: click `.app[data-app="UIKit 41"]` → `sel="UIKit 41"`, `bundle=demo.nucleo.uikit41`, `pasos=115`, `pixeles=153600`, eventos reales `setCountDownDuration:`/`setEnabled:` sobre los date pickers.
+- Comando: `git cherry-pick 6971774 1b02183`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit41-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 115 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A82-crítica/B113-integración en curso; el frente V queda libre tras V46 (las cuarenta y una demos B34–B112 están registradas y verificadas en destino).

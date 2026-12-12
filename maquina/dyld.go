@@ -5501,6 +5501,10 @@ func (m *Maquina) reconstruirTabBarDeCtrl(ctrl *TabCtrl) {
 		ctrl.TabBarObj = objeto
 	}
 	barra := m.HLE.Vistas[ctrl.TabBarObj]
+	// B85-condición: al reconstruir, la barra cuelga de la ventana
+	// visible ACTUAL (0 si aún no hay —declarado, sin crash—); el
+	// pintor pinta huérfanas al final, sin append a Subvistas.
+	barra.Padre = m.HLE.Ventana
 	barra.TabItems = nil
 	for range ctrl.VCs {
 		io := m.HLE.SiguienteObj

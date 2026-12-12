@@ -2687,3 +2687,39 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.907s` / `ok      nucleo/cpu 0.010s`.
+
+- A64-MODO-DESAGREGADO (2026-12-12; commits `1e093ad` perfil,
+  `ea6f92d` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): desagregado por modo
+  usando el campo `Thumb` de la misma `ClaveBloque` del inventario de A59
+  (bool: dos categorías exhaustivas, sin tercer modo posible).
+  - Tabla literal por modo (idéntica en las dos corridas sanas salvo
+    TIEMPO; solo pares con `eqTraspasoWasm=true` cuentan, verificado en
+    ambas; las 103 líneas A59, el desglose A60, la curva A61, la tabla
+    A62 y las colas A63 idénticos):
+    `A64_MODO modos=[thumb|bloques=103|pasos=1663693|pct=100.00%;
+    arm|bloques=0|pasos=0|pct=0.00%] sumaBloques=103
+    sumaPasos=1663693 totalBloques=103 totalPasos=1663693 coincide=true`.
+    Cruce modo×grupo: los 8 grupos enteros en Thumb, con los totales de
+    A60 (`coincideA60=true`): desplazamiento 1541496, extender 79147,
+    blx-reg 39118, tabla(43) 1887, mla 1792, mul 149, registro 56,
+    tabla(42) 48.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63
+    intactos y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+    Disco: dos intentos abortaron por ENOSPC literal en `…/imagen.bin`
+    (`no space left on device`, `eqTraspasoWasm=false`, no usados como
+    evidencia); se liberó solo con `go clean -cache` y la segunda
+    corrida sana se obtuvo ejecutando el binario ya compilado tras
+    volver a liberar la caché (sin escrituras de compilación durante la
+    medición; binario temporal propio retirado con `rm -f`).
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita acotada de A59–A63: la reconciliación fuerte es la agregación
+    sobre las líneas emitidas del inventario; los flags internos no son
+    guardas independientes. En esta traza ningún bloque no-emisible es
+    ARM (103 Thumb, 0 ARM). Nada de viabilidad al «arreglar» modo alguno
+    (decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.939s` / `ok      nucleo/cpu 0.010s`.

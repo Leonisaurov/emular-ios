@@ -3923,7 +3923,7 @@
       "prioridad": 4,
       "dependencias": ["B129-PULL-MIXTA-INVERSA-TEST"],
       "criterios_aceptacion": ["test en terminada con UI inactiva declarada (qué campo la pone inactiva en tu modelo, con líneas): el resultado medido por getter/marcas queda fijado para legado y bypass por separado o en cola mixta, declarado como hecho del modelo", "si el estado UI inactiva no es alcanzable en tu fixture sin falsear estado que producción nunca produce, se declara con la evidencia exacta y la siguiente vía, sin afirmar la entrega con UI inactiva", "tests-only sin producción; sin regresión B1-B129 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "28ba45b",
@@ -3942,6 +3942,19 @@
       "commit_base": "c9f5f43",
       "evidencia": "A91: exactamente 1 bloque con 14 pasos propios (thumb:0x68E9C alcance 16/8291 tabla literal completo, patrón {} k=0) dentro del rango [11-100] de A67 (23/818, recomputo externo del crítico en su corrida sana, con [2-10] intacto); los bloques con exactamente 15 pasos nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==15 con grupo literal, alcance-por-cierre y reconciliación con el rango [11-100] de A67"
+    },
+    {
+      "id": "B131-REINICIAR-COLA-FIX",
+      "objetivo": "Arreglo mínimo: reiniciarEstado limpia colaToques al reiniciar el HLE, de modo que una cola viva de la vida anterior no sobreviva a un Reiniciar(); fijado por test con cola viva + Reiniciar + terminada sin entrega espuria",
+      "prioridad": 4,
+      "dependencias": ["B130-PULL-TERMINADA-UIINACTIVA-TEST"],
+      "criterios_aceptacion": ["test: con cola viva encolada (legado y/o bypass según tu escenario), Reiniciar() deja la cola vacía (len==0 asertado) y ningún drenado posterior entrega ítems de la vida anterior (sin marcas ni refresco espurio)", "sin regresión B1-B130 (suite completa en verde, incl. Reiniciar/ipaejecutar y focal pull+B27); el cambio se limita a la limpieza en reiniciarEstado y se declara con líneas", "si limpiar la cola rompe algún camino que legítimamente la sobrevive (evidencia en tests), se declara con la evidencia y la siguiente vía, sin dejar el arreglo a medias"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/maquina.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "5a2d2a8",
+      "evidencia": "B130 integrada corrigiendo en destino su declaración (125/126): el estado UI-inactiva-con-cola SÍ es alcanzable por camino real vía Reiniciar() con cola viva (reiniciarEstado pone HLE a cero sin tocar colaToques; host cmd/ipaejecutar lo usa) + _exit sin activar UI; la limpieza de la cola en reiniciarEstado quedó asentada como siguiente vía posible sin abrirla",
+      "proxima_accion": "Limpiar colaToques en reiniciarEstado y fijar con test que ningún ítem sobrevive a un Reiniciar"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

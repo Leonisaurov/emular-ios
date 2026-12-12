@@ -2320,3 +2320,59 @@ Verificación V40 (literal): `node --check web/demos.js` y
 clave `"UIKit 35": "uikit35"` y de la opción `value="uikit35"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V41 — Registro de la trigesimosexta demo UIKit de B102 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B101/B102: page control deshabilitado, demo
+uikit36 y tests); nada de V1–V40 se perdió al hacer
+`git reset --hard main` (punta tras la integración B102), y el árbol
+quedó limpio incluido `docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V40 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit36"`, nombre visible
+  «UIKit 36», `bundle "demo.nucleo.uikit36"`, `archivo
+  "demos/uikit36.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de puntos de página
+  sin CSS nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "páginas
+  deshabilitado UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 50`, siguiente al de «UIKit 35»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  primer page control deshabilitado por la demo con `setEnabled:0` sin
+  captura ni cambio en ninguna mitad (getter de página inalterado
+  antes/después y también intermedio); habilitado incrementa
+  exactamente a 3 con «DOS» exactamente una vez y delta asertado
+  (`TestDemoUIKit36B102`, `docs/agents/B.md:7499-7503`); ruta HTTP 200
+  (1968 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 36": "uikit36"` en `DEMOS_POR_APP`, junto a
+  «UIKit 35» (nunca por bundle).
+- `web/index.html`: `<option value="uikit36">UIKit 36 · páginas
+  deshabilitado</option>` en `#demo-select`, tras la de UIKit 35.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V40): antes grid generado 49
+items (45 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 55; después **grid generado 50 items (46 sin dock + 4
+duplicadas) / dock 4 / lista 56**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v41.mjs`): click en
+`.app[data-app="UIKit 36"]` → Ejecutar (un lote; la demo termina en 139
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit36`, eventos `UIPageControl alloc` /
+`initWithFrame:` / `setNumberOfPages:` / `setCurrentPage:` /
+`addTarget:action:forControlEvents:` / `setEnabled:` reales,
+`errores=[]`. Captura `~/Develop/.tmp/v41-uikit36.png`: los dos page
+controls visibles en el teléfono. El gate conjunto en destino (8766,
+`cdp-check` + click «UIKit 36») lo ejecuta el orquestador al integrar.
+
+Verificación V41 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit36.json` → `200 1968`;
+`curl …/demos.js` → `200 66707` (8772 de este worktree); grep de la
+clave `"UIKit 36": "uikit36"` y de la opción `value="uikit36"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

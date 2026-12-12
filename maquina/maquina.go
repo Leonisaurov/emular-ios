@@ -666,6 +666,11 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.bolaObjeto, m.bolaLoc, m.bolaCuerpo = 0, 0, 0
 	m.ultimoImpulso = 0
 	m.tocoPendiente = false
+	// B131: la cola de toques de la vida anterior no sobrevive
+	// al reinicio — el HLE vuelve a cero (arriba) y entregar
+	// ítems viejos tras Reiniciar sería entrega espuria de
+	// transiciones de la ejecución anterior (B130).
+	m.colaToques = nil
 	m.colaToqueX, m.colaToqueY = 0, 0
 	m.TocX, m.TocY = 340, 100
 	m.CPU = cpu.NuevoInterpretador(m.Registros, m.Memoria, m.Diag)

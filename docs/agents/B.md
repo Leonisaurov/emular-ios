@@ -5331,6 +5331,34 @@
     ok  	nucleo/loader	0.002s
     ```
 
+- Condición del crítico B73 (commit `9dd5a06`, solo test —esta
+  nota va en el siguiente): el control negativo sin adjuntar nunca
+  entraba en el IMP, así que no falsificaba un IMP que marcara
+  siempre. Vía 1 preferida ejecutada (`TestDemoUIKit22MismatchB73`):
+  se invoca la acción `alMover:` ENTRANDO DE VERDAD en el IMP real
+  por la vía habitual del dispatcher (`iniciarEvento4`, la misma
+  que usa `despacharPanRecog`) pasando como sender (r2) un
+  recognizer cuyo view NO coincide con la palabra guardada por la
+  demo —primero el segundo sin adjuntar (view=0 leído en callback
+  tras el getter) y el simétrico con un recognizer adjunto a otra
+  vista creada por dispatch (view=vistaB)— y en ambos se asevera
+  PC del IMP alcanzado, view leído dentro del IMP y AUSENCIA de
+  marca «VISTA» tras drenarlo (el beq no salta). Si el beq se
+  volviera incondicional, ambos casos dejarían marca y el test
+  caería: la condicionalidad queda falsada por ejecución, no solo
+  por inspección del ARM. Sin divergencia de producción.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestDemoUIKit22' -v ./maquina/
+    === RUN   TestDemoUIKit22MismatchB73
+        uikit22_demo_b73_test.go:247: uikit22-mismatch: entrando en el IMP con view=0 no hay marca VISTA (beq no salta)
+        uikit22_demo_b73_test.go:281: uikit22-mismatch: entrando en el IMP con view=otra vista tampoco hay marca VISTA
+    --- PASS: TestDemoUIKit22MismatchB73 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.005s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

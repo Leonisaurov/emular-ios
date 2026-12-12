@@ -19760,3 +19760,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1282`.
 - Estado: HECHO. Siguiente vía: A58/B76/V28 en curso.
+
+### 2026-12-12 05:29 — B76 integrada (UIDatePicker cuenta atrás mínimo); B77 asignada
+- Objetivo: integrar B76 (UIDatePicker mínimo) tras crítica APROBAR.
+- Hecho: cherry-pick `febbce9`..`2e67f85` → `main` (`a8727d3`..`22cb3c9` en la línea integrada): `setDatePickerMode:`/`datePickerMode` y `setCountDownDuration:`/`countDownDuration` por _objc_msgSend con defectos declarados 0/0 tras alloc/init, round-trip discriminante en dos objetos (3/3600 vs 1/45 sin confusión), clamp de duración negativa a 0 con pivote exacto 0 fijado, modo fuera de rango (99) guardado tal cual por getter (sin validación de enum, declarado), independencia cruzada modo↔duración fijada, y pintado solo por el camino compartido de vistas (grep sin caso especial UIDatePicker en vistas2d; sin frame con rect cero operativo). Fuera de alcance declarado sin afirmar: ruedas y todo NSDate/fecha real. Gate `./maquina ./loader` verde en destino y WASM reconstruido (`countDownDuration` en el binario; el nombre de clase no aparece como literal en el dispatch por selectores). Creada B77 (escena demo con date picker) asignada a B.
+- Comando: `git cherry-pick febbce9 dc944e6 2e67f85`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: B77/A58 en curso; el frente V queda libre tras V27 (V28 en crítica).

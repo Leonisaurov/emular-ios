@@ -2506,7 +2506,7 @@
       "prioridad": 4,
       "dependencias": ["B75-DEMO-REFRESH"],
       "criterios_aceptacion": ["setDatePickerMode:/datePickerMode y setCountDownDuration:/countDownDuration por _objc_msgSend con valores por defecto declarados y round-trip en dos objetos sin confusión", "duración negativa se lee 0 (clamp declarado fijado por test); el modo no altera la duración ni viceversa", "sin regresión B1-B75 (suite completa en verde); modos/ruedas/NSDate fuera de alcance declarados sin afirmar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/vistas*.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "6185a07",
@@ -2525,6 +2525,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B75 integrada en main (demo uikit23 verificada por loader+Ejecutar, sha 14c134ea…6fa25a184 reverificado en destino con regeneración limpia, ruta 200 1282 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V27 probado veintidós veces",
       "proxima_accion": "Entrada UIKit 23 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "B77-DEMO-DATEPICKER",
+      "objetivo": "Escena web ejecutable con date picker (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que crea un UIDatePicker, le fija modo cuenta atrás y duración desde la propia demo, verificado por la vía real de carga leyendo ambas propiedades por getters tras Ejecutar, con un segundo picker en valores por defecto como control",
+      "prioridad": 4,
+      "dependencias": ["B76-UIDATEPICKER-COUNTDOWN"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera modo/duración fijados por la demo por getters y los defectos del segundo picker, con volcados literales", "generador determinista sin regresión en escenas 1-23 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B76 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "22cb3c9",
+      "evidencia": "B76 integrada (UIDatePicker mínimo con defectos 0/0, clamp de duración e independencia cruzada verificados en destino); el date picker no tiene escena web todavía",
+      "proxima_accion": "Generar escena date picker con modo/duración fijados por la demo y test por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

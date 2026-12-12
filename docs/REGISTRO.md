@@ -19520,3 +19520,11 @@
 - Comando: `git cherry-pick 8da5fef 5579d85`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit16-click-probe2.mjs`.
 - Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 77 pasos y 153600 píxeles.
 - Estado: HECHO. Siguiente vía: A48/B62-crítica en curso; el frente V queda libre tras V21 (las dieciséis demos B34–B61 están registradas y verificadas en destino).
+
+### 2026-12-12 04:10 — B62 integrada (screen-edge pan recognizer); B63 asignada
+- Objetivo: integrar B62 (UIScreenEdgePanGestureRecognizer) tras su re-crítica APROBAR.
+- Hecho: cherry-pick `df3f027`..`5fdf8b4` → `main` (`7159375`..`0f7c086` en la línea integrada): edge pan sobre la maquinaria B42–B60 sin camino paralelo (mismo registro/slot/candidato-mayor; tipo por clase), máscara UIRectEdge por setEdges: con guarda EsEdgePan (un pan la ignora, fijado), defecto máscara 0 = ningún borde, banda de 20 pt INCLUSIVA medida sobre el rect EFECTIVO de la vista adjunta (scroll ancestro descontado, fijado por test con pivotes x=40 captura/x=41 no y x=5/x=25 con offsetX=30), began fuera de banda sin captura con el botón subyacente respondiendo, semántica continua del pan con translation leída dentro del IMP, y positivos Right/Top/Bottom fijados por test. Gate `./maquina ./loader` verde en destino y WASM reconstruido (símbolo ×1 en el binario). Creada B63 (escena demo con edge pan) asignada a B.
+- Comando: `git cherry-pick df3f027 0f57d2f b8ba68a 357c6c9 5fdf8b4`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A48-crítica/B63 en curso; el frente V queda libre tras V20.

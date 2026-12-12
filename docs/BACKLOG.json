@@ -2103,7 +2103,7 @@
       "prioridad": 4,
       "dependencias": ["B61-DEMO-ROTATION"],
       "criterios_aceptacion": ["began dentro de la banda del borde configurado despacha began/changed/ended con translation exacta en callback; began fuera de la banda o en borde no configurado no captura ni despacha y el control subyacente responde (fijado por tests en ambos sentidos)", "exclusión por objeto mayor con pan/tap/long-press/swipe/pinch/rotation de la misma vista declarada y fijada al menos contra pan", "sin regresión B1-B61 (suite completa verde, ruta de un toque intacta)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "36ae067",
@@ -2122,6 +2122,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B61 integrada en main (demo uikit16 verificada por loader+Ejecutar, sha da27d882…b4d1717 reverificado en destino, ruta 200 1444 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V20 probado quince veces",
       "proxima_accion": "Entrada UIKit 16 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "B63-DEMO-EDGEPAN",
+      "objetivo": "Escena web ejecutable con screen-edge pan (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que adjunta un UIScreenEdgePanGestureRecognizer (borde Left) a una vista con target/acción en `metodos`, verificado por la vía real de carga enviando un began dentro de la banda desde el test Go y aseverando began/changed/ended con translation leída en callback, más un began fuera de banda sin captura como control negativo",
+      "prioridad": 4,
+      "dependencias": ["B62-SCREENEDGEPAN"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera captura solo dentro de la banda (translation exacta en callback) y fuera de banda sin dispatch, con volcados literales", "generador determinista sin regresión en escenas 1-16 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B62 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "36ae067",
+      "evidencia": "B62 integrada (edge pan con banda inclusiva y scroll ancestro fijados por tests en destino); el screen-edge pan no tiene escena web todavía (escenas 7-16 cubren pan/tap/long-press/swipe/pinch/rotation por separado)",
+      "proxima_accion": "Generar escena edge-pan (recognizer adjunto, banda Left) con test de secuencia por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

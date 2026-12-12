@@ -19647,3 +19647,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A54/B69 en curso; el frente V queda libre tras V24.
+
+### 2026-12-12 04:47 — B69 integrada (escena toolbar); B70 y V25 asignadas
+- Objetivo: integrar B69 (vigésima escena UIKit con UIToolbar) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `20a7dc7`..`0efffba` → `main` (`b3a894e`..`1b5b1ca` en la línea integrada, sobre el padre real de la rama —nunca merge—): la demo fija cuatro items por `setItems:` desde un NSArray propio y sus IMPs leen el título dentro del callback (segmentos 0 y 2 con marcas «UNO»/«TRES»), con el segmento sin acción y el began fuera del rect como controles negativos sin dispatch. Condiciones del crítico cumplidas en destino: diff resultante = exactamente los 5 ficheros B69, gate `./maquina ./loader` verde, sha256 `3fd586cb…a77979c` reverificado y regeneración completa de genbin deja el árbol limpio (las 20 escenas byte a byte idénticas); el 8766 sirve la ruta (`200 2290`), aún sin entrada en el manifiesto. Nota menor del crítico asentada: el IMP `dos:` del segmento 1 comparte plantilla pero no tuvo tap propio en el test (incierto no bloqueante). Creadas B70 (`enabled` común de recognizers) y V25 (registrar uikit20) asignadas a B y V.
+- Comando: `git cherry-pick 20a7dc7 a61a620 0efffba`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 2290`.
+- Estado: HECHO. Siguiente vía: A54/B70/V25 en curso.

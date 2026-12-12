@@ -2311,7 +2311,7 @@
       "prioridad": 4,
       "dependencias": ["B68-UITOOLBAR"],
       "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera los dos segmentos con sus IMPs y el negativo sin dispatch, con volcados literales", "generador determinista sin regresión en escenas 1-19 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B68 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "5cdae37",
@@ -2330,6 +2330,32 @@
       "commit_base": "e4b1147",
       "evidencia": "A53: la cola tras los 75 (279 bloques, 35823 pasos) está dominada por pasos por la familia tabla (tabla43 24224 pasos-fila, tabla42 8833; top-10 entero tabla con 28254 pasos = 78,9 %); su sensibilidad no está medida",
       "proxima_accion": "Recalcular liberados excluyendo además ambas familias tabla residuales sobre los 279 restantes"
+    },
+    {
+      "id": "B70-RECOGNIZER-ENABLED",
+      "objetivo": "API común UIGestureRecognizer `enabled`: setEnabled:/isEnabled por despacho para todos los tipos B42–B64 (defecto habilitado al crear), un recognizer deshabilitado no captura el began ni despacha nada (el toque sigue su camino normal), y rehabilitarlo restaura la captura; fijado al menos contra pan y tap, aplicable por construcción al resto",
+      "prioridad": 4,
+      "dependencias": ["B69-DEMO-TOOLBAR"],
+      "criterios_aceptacion": ["isEnabled por defecto true tras alloc/initWithTarget:/addTarget: y round-trip setEnabled: discriminante por _objc_msgSend", "deshabilitado: sin captura ni dispatch en began/moved/ended (la vista bajo el punto recibe su toque); rehabilitado: el gesto vuelve a despachar con estados en callback", "sin regresión B1–B69 (suite completa en verde); rutas de un toque y dos dedos intactas"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "1b5b1ca",
+      "evidencia": "B69 integrada (escena toolbar verificada en destino con sha); ningún recognizer B42–B64 modela `enabled` (ausencia en el catálogo HLE de gestos)",
+      "proxima_accion": "enabled común de recognizers: deshabilitado no captura ni despacha; rehabilitado restaura"
+    },
+    {
+      "id": "V25-REGISTRO-UIKIT20",
+      "objetivo": "Registrar en el manifiesto la vigésima demo UIKit de B69 (web/demos/uikit20.json, bundle demo.nucleo.uikit20, toolbar) con cableado completo por nombre en DEMOS_POR_APP y opción en demo-select, visible en home sin tocar el dock verificado",
+      "prioridad": 4,
+      "dependencias": ["B69-DEMO-TOOLBAR", "V24-REGISTRO-UIKIT19"],
+      "criterios_aceptacion": ["entrada uikit20 («UIKit 20») con estado verificada solo a la evidencia Go (cuatro UIBarButtonItem fijados por setItems: desde la demo, taps en segmentos 0 y 2 con títulos «Uno»/«Tres» leídos en callback, segmento sin acción y fuera del rect sin dispatch de TestDemoUIKit20B69) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V24 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
+      "estado": "EN_CURSO",
+      "responsable": "V",
+      "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
+      "commit_base": "9f73fa2",
+      "evidencia": "B69 integrada en main (demo uikit20 verificada por loader+Ejecutar, sha 3fd586cb…a77979c reverificado en destino con regeneración limpia, ruta 200 2290 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V24 probado diecinueve veces",
+      "proxima_accion": "Entrada UIKit 20 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

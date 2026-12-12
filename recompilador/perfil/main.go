@@ -2952,6 +2952,69 @@ func main() {
 			}
 		}
 	}
+	// Cola tras los 75 (A53): restantes = no liberados en A52. Cada
+	// restante se clasifica por TODOS los grupos residuales que pisa
+	// fuera de los 75 excluidos (doble conteo declarado como en A50:
+	// un restante que pisa dos grupos cuenta en ambas filas, también en
+	// pasos). Top por pasos con suma del top-10 y resto agregado.
+	restantes53 := []recompilador.ClaveBloque{}
+	gruposResiduales53 := map[recompilador.ClaveBloque][]string{}
+	bloquesPorGrupo53 := map[string]int{}
+	pasosPorGrupo53 := map[string]int{}
+	restantesMultigrupo53 := 0
+	totalPasosRestantes53 := 0
+	for _, clave53 := range restantesTras51_52 {
+		alcanzados53 := conjuntosAlcanzados45[clave53]
+		libre53 := len(alcanzados53) > 0
+		for _, c53 := range alcanzados53 {
+			if !excluidos52[c53] {
+				libre53 = false
+				break
+			}
+		}
+		if libre53 {
+			continue
+		}
+		restantes53 = append(restantes53, clave53)
+		totalPasosRestantes53 += pasosPorBloque40[clave53]
+		gruposSet53 := map[string]bool{}
+		for _, c53 := range alcanzados53 {
+			if !excluidos52[c53] {
+				gruposSet53[grupoPorBloque38[c53]] = true
+			}
+		}
+		gruposLista53 := make([]string, 0, len(gruposSet53))
+		for g53 := range gruposSet53 {
+			gruposLista53 = append(gruposLista53, g53)
+			bloquesPorGrupo53[g53]++
+			pasosPorGrupo53[g53] += pasosPorBloque40[clave53]
+		}
+		sort.Strings(gruposLista53)
+		gruposResiduales53[clave53] = gruposLista53
+		if len(gruposLista53) >= 2 {
+			restantesMultigrupo53++
+		}
+	}
+	grupos53 := make([]string, 0, len(bloquesPorGrupo53))
+	for g53 := range bloquesPorGrupo53 {
+		grupos53 = append(grupos53, g53)
+	}
+	sort.Slice(grupos53, func(i, j int) bool {
+		if pasosPorGrupo53[grupos53[i]] != pasosPorGrupo53[grupos53[j]] {
+			return pasosPorGrupo53[grupos53[i]] > pasosPorGrupo53[grupos53[j]]
+		}
+		return grupos53[i] < grupos53[j]
+	})
+	partesGrupos53 := []string{}
+	for _, g53 := range grupos53 {
+		partesGrupos53 = append(partesGrupos53, fmt.Sprintf("%s|bloques=%d|pasos=%d", g53, bloquesPorGrupo53[g53], pasosPorGrupo53[g53]))
+	}
+	restantesOrdenados53 := ordenarPorPasos41(restantes53)
+	sumaTopRestantes53 := sumTop(restantesOrdenados53, 10)
+	partesTopRestantes53 := []string{}
+	for _, clave53 := range restantesOrdenados53[:min(10, len(restantesOrdenados53))] {
+		partesTopRestantes53 = append(partesTopRestantes53, fmt.Sprintf("%s:%d:familiasResiduales[%s]", clave53.String(), pasosPorBloque40[clave53], strings.Join(gruposResiduales53[clave53], "+")))
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -3259,5 +3322,9 @@ func main() {
 		len(excluidos51), len(residDesp51), liberados51, pasosLiberados51, len(restantes50)-liberados51, totalPasosRestantes50-pasosLiberados51, tocanDesp51, liberadosQueTocan51, noLiberadosQueTocan51, pasosNoLiberadosQueTocan51, pasosPorGrupo50[grupoDesp51])
 	fmt.Printf("A52_SENSIBILIDAD excluyeTotal=%d blxRegResidual=%d liberadosEntreRestantes=%d pasosLiberados=%d restantes=%d pasosRestantes=%d tocanBlxRegResidual=%d liberadosDeLosQueTocan=%d noLiberadosQueTocanYPisanOtraFamilia=%d pasosNoLiberadosQueTocan=%d filaPasosBlxRegA50=%d bloqueSolapeA51=%s pasosBloqueSolapeA51=%d liberadoEnA52=%v nota=recalculoPorSubconjunto30MasBlxRegResidual_sinRestarFilas\n",
 		len(excluidos52), len(residBlx52), liberados52, pasosLiberados52, len(restantesTras51_52)-liberados52, totalPasosTras51_52-pasosLiberados52, tocanBlx52, liberadosQueTocanBlx52, noLiberadosQueTocanBlx52, pasosNoLiberadosQueTocanBlx52, pasosPorGrupo50[grupoBlx52], bloqueSolape51.String(), pasosPorBloque40[bloqueSolape51], solape51Liberado52)
+	fmt.Printf("A53_GRUPOS_RESTANTES restantes=%d multigrupoResidual=%d filas=[%s] nota=restanteQuePisaDosGruposCuentaEnAmbasFilasTambienEnPasos_sumaFilasNoEsTotalRestantesNiSusPasos\n",
+		len(restantes53), restantesMultigrupo53, strings.Join(partesGrupos53, ";"))
+	fmt.Printf("A53_TOP_RESTANTES sumaTop10=%d resto=%d totalPasosRestantes=%d top=[%s] nota=ordenPasosDescDesempateClave\n",
+		sumaTopRestantes53, totalPasosRestantes53-sumaTopRestantes53, totalPasosRestantes53, strings.Join(partesTopRestantes53, ";"))
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

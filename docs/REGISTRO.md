@@ -20668,3 +20668,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestScrollPanIdleIntercalado\|TestPull -v ./maquina/`.
 - Salida: cherry-pick limpio; diff de 2 ficheros; tests `ok` y 14/14 PASS.
 - Estado: HECHO. Siguiente vía: A91-crítica/B130 en curso; el frente V queda libre tras V49.
+
+### 2026-12-12 18:20 — A91 integrada (bloque único de 14 pasos); A92 asignada
+- Objetivo: integrar A91 (lista de bloques con 14 pasos propios) tras crítica APROBAR.
+- Hecho: cherry-pick `37c58b3`..`42d2cee` → `main` (`851a942`..`c9f5f43` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico ejecutando un binario compilado por él y retirado con `rm -f` puntual a 10M —su corrida por defecto a 100k dio traza distinta y fue descartada y declarada— y recomputo externo suyo en python3 desde sus líneas A59_BLOQUE): selección por el predicado exacto `pasosPorBloque40==14` sobre el mismo inventario (sin clave/conteo literales; el `14` es el predicado mismo), con exactamente 1 bloque: `thumb:0x68E9C`, grupo literal completo `emisor: operación tabla (OpCPU 42) fuera del subconjunto en BLOQUE` idéntico carácter a carácter al recomputo externo, alcance-por-cierre 16 contaminados/8291 pasos (≤ total de contaminados 6414123 de A77; la coincidencia numérica con el fan-in A69 de otro bloque es eso —el bucle usa su propia clave, no esa variable—), patrón×k propios {} k=0 (identidad de contaminadores no recomputable desde líneas A45 no emitidas; límite declarado en DISENO/handoff). Reconciliación en la misma corrida: subconjunto ==14 (1/14) dentro del rango [11-100] de A67 (23/818) junto a ==11/==12/==13 en orden ascendente (4 bloques/50 pasos ≤ rango), suma de los 103 = 1663693 y 34 ceros de A66 idénticos; la partición [2-10] de A87 sigue intacta. Cita acotada sin «por qué» ni viabilidad (D5 fuera) y sin presentar el alcance como prueba externa independiente. Gate `./recompilador ./cpu` verde en destino. Creada A92 (bloques con exactamente 15 pasos propios) asignada a A.
+- Comando: `git cherry-pick 37c58b3 ee201dc 42d2cee`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A92/B130-corrección en curso; el frente V queda libre tras V49.

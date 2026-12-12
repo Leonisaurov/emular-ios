@@ -3221,7 +3221,7 @@
       "prioridad": 4,
       "dependencias": ["B100-DEMO-SEGMENTED-ENABLED"],
       "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos page controls (defecto true; mecánica exacta del defecto declarada con líneas como en B91-condición)", "con false el tap en ambas mitades no cambia currentPage (getter inalterado) ni despacha (delta 0, continuación observable); rehabilitar restaura el cambio+dispatch exactamente una vez por tap (delta asertado)", "sin regresión B1-B100 (suite completa en verde, incl. page controls habilitados); resto de UIControl fuera de alcance declarado sin afirmar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "60c0886",
@@ -3240,6 +3240,19 @@
       "commit_base": "9f73fa2",
       "evidencia": "B100 integrada en main (demo uikit35 verificada por loader+Ejecutar, sha256 completo 28ffd7e945f846495df6c5c3e9bef53b4f3558f772849b41e00d899222e7b65d reverificado en destino con regeneración limpia, ruta 200 2586 en el 8766) sin entrada en el manifiesto; patrón V3/V6–V39 probado treinta y cuatro veces",
       "proxima_accion": "Entrada UIKit 35 + clave DEMOS_POR_APP + opción demo-select, con sonda propia en 8772"
+    },
+    {
+      "id": "B102-DEMO-PAGECONTROL-ENABLED",
+      "objetivo": "Escena web ejecutable con page control deshabilitado (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): la demo crea DOS UIPageControl con páginas fijadas desde la propia demo y deshabilita uno con setEnabled:0; el test por la vía real asevera sin-cambio de página del deshabilitado en ambas mitades y cambio del habilitado exactamente una vez por tap",
+      "prioridad": 4,
+      "dependencias": ["B101-PAGECONTROL-ENABLED"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-cambio del deshabilitado (currentPage por getter inalterado en ambas mitades) y cambio del habilitado exactamente una vez por tap, con volcados literales", "generador determinista sin regresión en escenas 1-35 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B101 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "7a803d9",
+      "evidencia": "B101 integrada (enabled solo-UIPageControl con defecto perezoso por valor cero y ambas mitades fijadas por getter en destino, diff neto de solo sus 4 ficheros); el page control deshabilitado no tiene escena web todavía",
+      "proxima_accion": "Generar escena con un page control deshabilitado desde la demo y test de taps por mitades por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

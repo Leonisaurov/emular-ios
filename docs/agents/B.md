@@ -5359,6 +5359,64 @@
     ok  	nucleo/maquina	0.005s
     ```
 
+- Entrega B74 (2026-12-11, misma rama, sin push; commits `1d457c6`
+  modelo+pintado, `97b2219` tests —este handoff va en el
+  siguiente). Modelo mínimo `UIRefreshControl` reutilizando los
+  patrones existentes, sin camino paralelo. Superficie EXACTA
+  modelada por `_objc_msgSend` (svc #7):
+  `setAttributedTitle:`/`attributedTitle` con round-trip
+  discriminante (identidad del objeto NSString en r0 y contenido
+  «Actualizando»/«Cargando» sin confusión entre dos objetos; sin
+  fijar el getter devuelve **0** declarado);
+  `isRefreshing` false por defecto tras alloc/init (r0 0/1 como
+  B70), `beginRefreshing` true, `endRefreshing` false, repetible
+  sin crash en ningún orden (begin sin título, doble begin, end
+  sin begin, doble end) y flag **por objeto** (dos refresh
+  controls sin contagio, verificado por getter). Pintado en
+  vistas2d con su contrato de recorte: fondo distinguible en el
+  rect y, solo refrescando, el derivado declarado
+  `UIRefreshControl#on` sobre todo el rect para que el estado se
+  lea en píxeles (25,25 verificado en ambos estados y vuelta al
+  endRefreshing); el título se pinta centrado siempre que esté
+  fijado, independiente del estado (píxeles blancos de texto
+  contados en la zona centrada en ambos estados). Sin
+  `initWithFrame:`: rect a cero declarado, con título y ciclo
+  operativos por dispatch y pintado sin crash.
+  - DECLARADO / fuera de alcance (sin simular):
+    el título atribuido llega como **NSString en el mismo slot**:
+    no hay clase `NSAttributedString` en el catálogo y no se
+    inventa una nueva; se conserva la identidad (ptr) y el
+    contenido resuelto para el pintado centrado. Fuera de
+    alcance declarado: el gesto de scroll que lo dispararía en
+    iOS real y su adjunción a un `UIScrollView` concreto (el
+    estado se fija por `beginRefreshing`/`endRefreshing`); el
+    scroll existente no lo soporta sin trabajo extra, así que no
+    se afirma. Otros selectores de la clase no modelados
+    (`tintColor:`, `addTarget:action:forControlEvents:` con
+    valueChanged, etc.) quedan fuera y no se afirman.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestRefresh' -v ./maquina/
+    === RUN   TestRefreshTituloRoundTripB74
+        refreshcontrol_b74_test.go:85: refresh-titulo: identidad y contenido discriminantes entre dos objetos; 0 sin fijar
+    --- PASS: TestRefreshTituloRoundTripB74 (0.00s)
+    === RUN   TestRefreshCicloB74
+        refreshcontrol_b74_test.go:125: refresh-ciclo: defecto false, begin/end repetibles sin crash y flag por objeto
+    --- PASS: TestRefreshCicloB74 (0.00s)
+    === RUN   TestRefreshPintadoB74
+        refreshcontrol_b74_test.go:173: refresh-pintado: fondo #on solo refrescando y título centrado siempre que fijado
+    --- PASS: TestRefreshPintadoB74 (0.00s)
+    === RUN   TestRefreshSinFrameB74
+        refreshcontrol_b74_test.go:194: refresh-sinframe: rect cero declarado con título y ciclo operativos
+    --- PASS: TestRefreshSinFrameB74 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.008s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.239s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

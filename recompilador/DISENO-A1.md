@@ -2093,3 +2093,38 @@ partición A77, la ficha A78, la lista A79, la ausencia A80, la lista A81, la
 ausencia A82, la lista A83, la lista A84 y la lista A85 idénticos en ambas
 corridas sanas), los snapshots de A26/A27 y el predicado quedan intactos en
 la misma corrida sana.
+
+**Bloques con exactamente 10 pasos propios (A87, solo instrumento):**
+seleccionando por el predicado exacto `pasosPropios==10` sobre el inventario
+de A59 (sin hardcodear claves, conteos ni pasos), hay exactamente **2**:
+`thumb:0x605FA` y `thumb:0x60674`, ambos del grupo
+`emisor: operación blx-reg (OpCPU 46) fuera del subconjunto en BLOQUE`
+(cadena completa literal). Alcance-por-cierre (rotulado así, no fan-in de
+cero): a `0x605FA` lo alcanzan **11** contaminados (50 pasos propios en total);
+a `0x60674`, **1** contaminado (2 pasos). Patrón×k propios de su BFS:
+**{} con k=0** en ambos. Reconciliación y cierre de la partición en esta
+pasada: este subconjunto ==10 (2 bloques, 20 pasos) sale del interior del
+rango [2-10] de A67 presente en la misma salida (14/95; junto a
+==2/==3/==4/==5/==6/==7/==8/==9 presentes en la misma salida, en orden
+ascendente: conteos **1+0+2+0+3+3+1+2+2=14** y pasos
+**2+0+8+0+18+21+8+18+20=95** —la suma ==2..==10 de esta pasada CIERRA
+exactamente el rango [2-10] de A67, sin presentar A67 como si ya emitiera los
+subconjuntos—), y la suma de los 103 sigue siendo 1663693 con los 34 ceros de
+A66 idénticos. Cita acotada como en A59–A86: lo fuerte es la agregación sobre
+las líneas/cierres emitidos de esta corrida; los flags internos no son
+guardas independientes; y se mantiene la declaración de límite del alcanzador
+de A79 (la identidad de un contaminador alcanzador no es recomputable
+externamente desde las líneas A45 no emitidas; verificación por inspección
+más reproducción numérica) para cada bloque emitido. Lectura acotada a esta
+traza/modelo: identidad de medición y cierre aritmético de la partición, sin
+afirmar por qué tienen 10 pasos esos bloques ni viabilidad al «arreglarlos»
+(decisión D5 fuera de alcance). La equivalencia de A36, los conteos de
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73/A74/A75/A76/A77/A78/A79/A80/A81/A82/A83/A84/A85/A86
+(las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
+A63, el modo A64, la partición A65, la lista A66, los rangos A67, la matriz
+A68, el fan-in A69, el histograma A70, la curva A71, el agregado A72, los 21
+pares de A73, las combinaciones A74, los patrones A75, la matriz A76, la
+partición A77, la ficha A78, la lista A79, la ausencia A80, la lista A81, la
+ausencia A82, la lista A83, la lista A84 y la lista A85 idénticos en ambas
+corridas sanas), los snapshots de A26/A27 y el predicado quedan intactos en
+la misma corrida sana.

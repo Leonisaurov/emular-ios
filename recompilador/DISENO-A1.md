@@ -1627,3 +1627,27 @@ A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/
 A63, el modo A64, la partición A65, la lista A66, los rangos A67, la matriz
 A68 y el fan-in A69 idénticos en ambas corridas sanas), los snapshots de
 A26/A27 y el predicado quedan intactos en la misma corrida sana.
+
+**Curva por pasosFanIn (A71, solo instrumento):** ordenando los 34 bloques
+cero por pasosFanIn descendente (desempate Dir ascendente, Thumb
+false<true) y sumando prefijos, con denominador computado en esta pasada
+desde los fan-ins (**705814**, igual a la suma de A69 presente en la misma
+salida): n=1 → 332462 (47,10 %); n=2 → 664924 (94,21 %); n=3 → 673215
+(95,38 %); n=5 → 684633 (97,00 %); n=10 → 702629 (99,55 %); n=25 → 705814
+(100 %); n=34 → 705814 (100 %). La cabeza coincide con A69: los dos mayores
+son `0x60CAC` (desplazamiento) y `0x60C9C` (extender), 332462 pasosFanIn cada
+uno; los 9 con fanIn=0 quedan en la cola aportando 0 (por eso n=25 ya cierra
+en el total). Cita acotada como en A59–A70: lo fuerte es la agregación sobre
+las líneas/cierres emitidos de esta corrida (inventario A59 + cierres de
+A40/A45); los flags internos no son guardas independientes; y el doble conteo
+de 705814 se declara (no es un subconjunto de pasos contaminados disjuntos:
+un contaminado que alcanza dos ceros suma sus pasos en ambos fan-ins).
+Lectura acotada a esta traza/modelo: concentración de medición, sin afirmar
+por qué tienen 0 los bloques cero ni viabilidad al «arreglar» bloque alguno
+(decisión D5 fuera de alcance). La equivalencia de A36, los conteos de
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67/A68/A69/A70
+(las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
+A63, el modo A64, la partición A65, la lista A66, los rangos A67, la matriz
+A68, el fan-in A69 y el histograma A70 idénticos en ambas corridas sanas),
+los snapshots de A26/A27 y el predicado quedan intactos en la misma corrida
+sana.

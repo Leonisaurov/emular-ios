@@ -1158,3 +1158,21 @@ y ninguno estaba entre los 13 excluidos en A46; sin afirmar que
 decisión D5, fuera de alcance)—. La equivalencia de A36, los conteos de
 A38/A40/A41/A44/A45/A46/A47, los snapshots de A26/A27 y el predicado
 quedan intactos en la misma corrida.
+
+**Unión 13+8 (A49, solo instrumento):** excluyendo a la vez los 13 de A46
+y los 8 residuales de A48 (**21** en total, disjuntos) y recalculando por
+subconjunto sobre los mismos cierres —no restando filas—: entre los 684
+restantes de A46 se liberan adicionalmente **32 bloques con 255980 pasos
+(62,7 % de los 408566 de la cola)**; quedan **652 bloques con 152586
+pasos**. Sobre los 775 contaminados, los liberados totales son **123
+bloques y 6261537 pasos (97,6 % de los 6414123)**. Solape medido: los
+**91** bloques ya liberados solo con los 13 (6005557 pasos) siguen
+liberados al añadir los 8 —solape completo por monotonía del subconjunto,
+no un desbloqueo nuevo—; el incremental de este conjunto de 8 sobre la
+cola es exactamente esos 32 bloques/255980 pasos. Lectura acotada a esta
+traza/modelo: esos 8 PC concretos aportarían, medido, el 62,7 % de los
+pasos de la cola restante más allá de los 13 — sin afirmar que
+«arreglando X» la ruta acumulativa sea viable (medición posterior y
+decisión D5, fuera de alcance)—. La equivalencia de A36, los conteos de
+A38/A40/A41/A44/A45/A46/A47/A48, los snapshots de A26/A27 y el predicado
+quedan intactos en la misma corrida.

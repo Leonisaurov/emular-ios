@@ -19688,3 +19688,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1513`.
 - Estado: HECHO. Siguiente vía: A55/B72/V26 en curso.
+
+### 2026-12-12 05:02 — A55 integrada (cola tras los 81 caracterizada); A56 asignada
+- Objetivo: integrar A55 (estructura de los 218 restantes tras la unión) tras crítica APROBAR.
+- Hecho: cherry-pick `3e86339`..`bb95e1f` → `main` (`312597b`..`897b754` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico, sin ENOSPC pese al disco al 97-98 %): tras excluir los 81 quedan 218 bloques con 3516 pasos y solo tres familias residuales (doble conteo declarado y cerrado: 126+99+28=253, exceso 35 = multigrupo residual 35, luego todo multigrupo pisa exactamente 2 grupos): extender (126 bloques, 2918 pasos-fila), mul (99, 1869) y registro fuera del banco (28, 226). El top-10 suma 1542 pasos (43,9 %) encabezado por `thumb:0x60406` (375, 10,7 %, extender+mul), con seis de diez pisando ambas familias. Gate `./recompilador ./cpu` verde en destino. Creada A56 (sensibilidad extender+mul residuales sobre los 218) asignada a A.
+- Comando: `git cherry-pick 3e86339 b563ff0 bb95e1f`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A56/B72-crítica/V26 en curso.

@@ -8378,6 +8378,91 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B115 (2026-12-11, misma rama, sin push; commits
+  `203b0f4` modelo, `83af683` tests —este handoff va en el
+  siguiente). Gesto pull-to-refresh mínimo que cierra lo
+  declarado fuera de alcance en B74/B113, sobre la superficie
+  existente (pan de scroll B27 + refresh B74/B113), sin API de
+  adjunto inventada:
+  - ADJUNTO con líneas: por jerarquía existente —un
+    `UIRefreshControl` con `Padre == scroll` (fijable desde
+    código demo con el `addSubview:` real, que ya fija
+    `Padre`/`Subvistas` en `dyld.go:2773`); helper
+    `refrescoAdjunto` en `dyld.go:4627` (primero en orden
+    descendente, espejo de los candidatos; 0 si no hay
+    ninguno). Sin adjunto el gesto no dispara nada (fijado).
+    Ningún selector nuevo: el adjunto es la jerarquía que el
+    hit-test ya recorre (`botonAlcanzable`/`transformadaScrollHit`
+    intactos).
+  - DISPARO con líneas: en `aplicarPan` (`dyld.go:4612`), tras
+    aplicar el offset B27 —condiciones acumuladas: gesto de
+    pan de scroll capturado en `began` (rearme del latch en
+    `dyld.go:5304`, latch `panRefrescoHecho` en
+    `maquina.go:334`), `panOffY0 == 0` (desde el tope) y
+    desplazamiento del dedo hacia abajo `dy >
+    umbralPullRefresh` (`frameworks.go:367`,
+    `umbralPullRefresh = 60` puntos, constante declarada) =>
+    refresh adjunto habilitado pasa a `Refrescando=true` UNA
+    vez por gesto (latch; el pan puede continuar sin
+    redisparar). Espejo exacto del clamp B27: tirar hacia
+    abajo desde el tope mantiene `ContentOffsetY` en 0 y el
+    desplazamiento acumulado del pan es la magnitud que el
+    umbral mide (declarado). `endRefreshing` apaga por getter
+    y un nuevo gesto (nuevo `began`, latch rearmado) vuelve a
+    disparar (fijado). El `ended` con desplazamiento también
+    pasa por `aplicarPan`, así que un gesto began→ended sin
+    moved intermedio también puede disparar (declarado).
+  - GUARDA B113 respetada: con el refresh adjunto deshabilitado
+    (`setEnabled:0`), el mismo gesto sobre-umbral NO inicia
+    (getter `isRefreshing` inalterado; el latch no se pone) y
+    rehabilitar con `setEnabled:1` restaura el disparo en el
+    siguiente gesto (fijado). Sin manifiesto de eventos:
+    EVENTOS declarados por nombre tras grep —**ninguno hoy**
+    (sin campo delegado de refresh ni de scroll para este
+    gesto, sin ramas `setDelegate:`/`addTarget:` que lo
+    disparen; el disparo solo fija `Refrescando` + Diag, como
+    `beginRefreshing`): delta `EventosBucle` 0 en todos los
+    casos fijado por test. Sin IMPs inventados.
+  - LÍMITES declarados (deuda menor, patrón B99/B105): (1) el
+    disparo queda fijado en la vía directa (`moved`/`ended`
+    del pan); la vía idle comparte `aplicarPan` por
+    construcción (la cola drena por el mismo punto de
+    captura) pero no tiene test separado —sin abrir reparación
+    aquí—; (2) solo desde el tope (`panOffY0==0`): un pan que
+    empieza desplazado no dispara aunque tire 100px hasta 0
+    (fijado); (3) el umbral se mide en desplazamiento del
+    dedo, no en offset de contenido (en el tope el offset
+    queda clampado a 0 por B27).
+  - SIN REGRESIÓN fijada por test: pan/scroll sin refresh
+    adjunto se comporta como hoy (offset clamp intacto, sin
+    refresco espurio en ninguna vista); refresh standalone
+    (`Padre`=ventana, como en la escena 42/B114) no se
+    dispara por gestos sobre el scroll y su
+    `beginRefreshing` programático B74/B113 sigue intacto;
+    suites de scroll/refresh/pan verdes en el gate.
+  - PINTADO: sin cambios (el refresh ya se pinta `#on` cuando
+    `Refrescando`, B74; el gesto no añade distinción visual
+    nueva ni gris alguno por enabled, B113 intacto).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPullRefresh' -v ./maquina/
+    === RUN   TestPullRefreshUmbralB115
+        pullrefresh_b115_test.go:99: pull-umbral: 40 no, 60 exacto no (estricto >60), 61 si una vez por gesto
+    --- PASS: TestPullRefreshUmbralB115 (0.00s)
+    === RUN   TestPullRefreshDeshabilitadoB115
+        pullrefresh_b115_test.go:136: pull-deshabilitado: sin inicio deshabilitado, rehabilita dispara y end+regesto redispara
+    --- PASS: TestPullRefreshDeshabilitadoB115 (0.00s)
+    === RUN   TestPullRefreshSinAdjuntoB115
+        pullrefresh_b115_test.go:184: pull-sin-adjunto: sin refresco espurio, standalone intacto por gesto y no-tope sin disparo
+    --- PASS: TestPullRefreshSinAdjuntoB115 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.004s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.289s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

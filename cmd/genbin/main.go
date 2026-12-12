@@ -398,4 +398,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B98: trigésima cuarta escena web (stepper deshabilitado) uikit34.json.
+	if err := escribirUIKit34Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

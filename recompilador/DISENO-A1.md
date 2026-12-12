@@ -1455,3 +1455,26 @@ A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/
 (las 103 líneas A59, el desglose A60, la curva A61 y la tabla A62 idénticos
 en ambas corridas sanas), los snapshots de A26/A27 y el predicado quedan
 intactos en la misma corrida sana.
+
+**Desagregado por modo (A64, solo instrumento):** usando el campo `Thumb` de
+la misma `ClaveBloque` que porta el inventario de A59 (bool: dos categorías
+exhaustivas, sin tercer modo posible por construcción), los 103
+no-emisibles son **103 Thumb (1663693 pasos, 100 %) y 0 ARM (0 pasos)**.
+El cruce modo×grupo confirma que cada grupo está entero en Thumb sin
+contradecir A60 (totales por grupo idénticos: desplazamiento 1541496,
+extender 79147, blx-reg 39118, tabla(43) 1887, mla 1792, mul 149, registro 56,
+tabla(42) 48; suma 103 bloques / 1663693 pasos, reconciliada en la pasada).
+Cita acotada como en A59–A63: la reconciliación fuerte es la agregación sobre
+las líneas emitidas del inventario; los flags internos no son guardas
+independientes. Disco: dos intentos abortaron por ENOSPC literal en
+`…/imagen.bin` (`eqTraspasoWasm=false`, no usados como evidencia); se liberó
+solo con `go clean -cache` y la segunda corrida sana se obtuvo ejecutando el
+binario ya compilado tras volver a liberar la caché, sin escrituras de
+compilación durante la medición. Lectura acotada a esta traza/modelo: en esta
+traza ningún bloque no-emisible es ARM — sin afirmar viabilidad al «arreglar»
+modo alguno (medición posterior y decisión D5, fuera de alcance)—. La
+equivalencia de A36, los conteos de
+A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63
+(las 103 líneas A59, el desglose A60, la curva A61, la tabla A62 y las colas
+A63 idénticos en ambas corridas sanas), los snapshots de A26/A27 y el
+predicado quedan intactos en la misma corrida sana.

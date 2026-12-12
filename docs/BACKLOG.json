@@ -3949,12 +3949,25 @@
       "prioridad": 4,
       "dependencias": ["B130-PULL-TERMINADA-UIINACTIVA-TEST"],
       "criterios_aceptacion": ["test: con cola viva encolada (legado y/o bypass según tu escenario), Reiniciar() deja la cola vacía (len==0 asertado) y ningún drenado posterior entrega ítems de la vida anterior (sin marcas ni refresco espurio)", "sin regresión B1-B130 (suite completa en verde, incl. Reiniciar/ipaejecutar y focal pull+B27); el cambio se limita a la limpieza en reiniciarEstado y se declara con líneas", "si limpiar la cola rompe algún camino que legítimamente la sobrevive (evidencia en tests), se declara con la evidencia y la siguiente vía, sin dejar el arreglo a medias"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/maquina.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "5a2d2a8",
       "evidencia": "B130 integrada corrigiendo en destino su declaración (125/126): el estado UI-inactiva-con-cola SÍ es alcanzable por camino real vía Reiniciar() con cola viva (reiniciarEstado pone HLE a cero sin tocar colaToques; host cmd/ipaejecutar lo usa) + _exit sin activar UI; la limpieza de la cola en reiniciarEstado quedó asentada como siguiente vía posible sin abrirla",
       "proxima_accion": "Limpiar colaToques en reiniciarEstado y fijar con test que ningún ítem sobrevive a un Reiniciar"
+    },
+    {
+      "id": "B132-REINICIAR-PANACTIVO-TEST",
+      "objetivo": "Caracterizar y, si el test lo justifica, corregir el estado panActivo superviviente a Reiniciar: fijar por ejecución si un panActivo=true de la vida anterior puede cerrar/consumir un gesto en la vida nueva tras reiniciarEstado",
+      "prioridad": 4,
+      "dependencias": ["B131-REINICIAR-COLA-FIX"],
+      "criterios_aceptacion": ["test: panActivo=true antes de Reiniciar() ⇒ tras reiniciar, el estado observable del pan (aplicarPan/ended idle en la vida nueva según tu escenario) queda fijado por ejecución, con el reset mínimo aplicado solo si el test demuestra entrega/consumo espurio", "sin regresión B1-B131 (suite completa en verde, incl. focal pull+B27 y suites de Reiniciar); si no hay efecto observable, se declara con la evidencia y sin cambio de producción", "cualquier cambio de producción se limita al reset del estado de pan en reiniciarEstado y se declara con líneas"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/maquina.go", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "0853c62",
+      "evidencia": "B131 integrada (reiniciarEstado limpia colaToques, PASS en destino, único embudo de reinicio verificado por grep); nota menor del crítico: reiniciarEstado NO resetea panActivo (sobrevive por código), sin escenario ejecutado de entrega espuria — pregunta abierta no bloqueante",
+      "proxima_accion": "Caracterizar panActivo superviviente a Reiniciar y aplicar el reset mínimo solo si el test lo justifica"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -422,4 +422,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B106: trigésima octava escena web (picker deshabilitado) uikit38.json.
+	if err := escribirUIKit38Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

@@ -2844,7 +2844,7 @@
       "prioridad": 4,
       "dependencias": ["A66-CEROS-LISTA"],
       "criterios_aceptacion": ["conteos y pasos por rango de los positivos recomputados desde el inventario de A59 en la misma corrida sana, deterministas ×2 salvo TIEMPO, con las fronteras exactas declaradas", "suma de rangos == 69 bloques y 1663693 pasos; lectura acotada a esta traza/modelo sin afirmar viabilidad al «arreglar» bloque alguno (D5 fuera de alcance)", "equivalencia A36 y conteos A38-A66 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "047b88a",
@@ -2863,6 +2863,19 @@
       "commit_base": "479843a",
       "evidencia": "B87 integrada (doble entrega del tap con false por la cola extendida de B79, con destino en ended y fuera-de-tolerancia fijados por tests en destino); la doble entrega del tap no tiene escena web todavía",
       "proxima_accion": "Generar escena tap con false y vista propia con touches*, y test de doble entrega por la vía de carga real"
+    },
+    {
+      "id": "A68-RANGOS-GRUPO",
+      "objetivo": "Cruce rango×grupo de los 69 positivos de A67: conteo de bloques por grupo y rango de pasos ([1],[2-10],[11-100],[101-1000],[>1000]) en la traza sana de 10M, reconciliado contra los rangos de A67 y los totales por grupo de A60",
+      "prioridad": 4,
+      "dependencias": ["A67-RANGOS-POSITIVOS"],
+      "criterios_aceptacion": ["matriz rango×grupo (conteos) recomputada desde el inventario de A59 en la misma corrida sana, con márgenes idénticos a A67 (rangos) y A60 (grupos), determinista ×2 salvo TIEMPO", "lectura acotada a esta traza/modelo sin afirmar viabilidad al «arreglar» bloque alguno (D5 fuera de alcance); huecos de frontera de A67 (100/101/1000/1001 sin bloque empírico) declarados si persisten", "equivalencia A36 y conteos A38-A67 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "4a5794a",
+      "evidencia": "A67: los 69 positivos se reparten 1/14/23/13/18 por rangos (suma 1663693) con hueco menor en bordes 100/101/1000/1001 sin bloque en esta traza; el cruce con grupo (A60) no está emitido",
+      "proxima_accion": "Emitir la matriz rango×grupo de conteos desde el inventario de A59, reconciliando márgenes con A67 y A60"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

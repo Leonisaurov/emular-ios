@@ -19977,3 +19977,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A67-crítica/B88 en curso; el frente V queda libre tras V33.
+
+### 2026-12-12 06:47 — A67 integrada (rangos de magnitud de los positivos); A68 asignada
+- Objetivo: integrar A67 (distribución por rangos de pasos) tras crítica APROBAR.
+- Hecho: cherry-pick `4b7f9c6`..`53219e7` → `main` (`9056162`..`4a5794a` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por re-corrida sana del crítico con binario propio y agregación externa suya sobre las líneas A59_BLOQUE de su volcado): predicado de rango exacto por bloque positivo (switch ==1/≤10/≤100/≤1000/>1000, cada positivo en exactamente un rango, sin literales de conteo en el bloque añadido) con [1] 1/1, [2-10] 14/95, [11-100] 23/818, [101-1000] 13/3586, [>1000] 18/1659193; suma 69/1663693 = total de positivos de A65 (= total de A59 porque los ceros aportan 0, declarado sin venderlo como reconciliación independiente); lectura acotada («18 bloques >1000 concentran el 99,7 %; 38 de 69 tienen ≤100 pasos y suman 914», sin viabilidad). Hueco menor asentado del crítico: en esta traza hay bloques en 1/2/10/11 pero ninguno en las fronteras 100/101/1000/1001 —los bordes superiores quedan fijados por el predicado en código, no por bloque empírico—. Gate `./recompilador ./cpu` verde en destino. Creada A68 (cruce rango×grupo de los 69) asignada a A.
+- Comando: `git cherry-pick 4b7f9c6 e357d37 53219e7`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A68/B88 en curso; el frente V queda libre tras V33.

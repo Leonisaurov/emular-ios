@@ -3196,3 +3196,43 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.025s` / `ok      nucleo/cpu 0.010s`.
+
+- A77-CONTAMINADOS-CERO-PASOS (2026-12-12; commits `a200b72` perfil,
+  `d6ccc75` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): partición de los 775
+  contaminados por pasos propios ==0 vs >0 (predicado exacto),
+  desagregada por patrón×k de esta misma pasada; la evidencia es el
+  conteo por celda y la suma de pasos de los >0 va separada.
+  - Tabla literal por celda (idéntica en las dos corridas sanas salvo
+    TIEMPO; solo pares con `eqTraspasoWasm=true` cuentan, verificado en
+    ambas; las 103 líneas A59 y la matriz A76 idénticas):
+    `{}` k=0: ceros=93 positivos=372 pasosPositivos=6060456;
+    `{blx-reg}` k=1: 28/63/13745, k=2: 7/2/370, k=3: 27/0/0, k=4: 32/22/5339,
+    k=5: 12/3/40;
+    `{desplazamiento,extender}` k=2: 12/41/332462;
+    `{extender,blx-reg,mul}` k=3: 17/16/1485;
+    `{registro}` k=1: 14/12/58, k=2: 0/2/168.
+    `A77_TABLA … cerosTotal=242 positivosTotal=533
+    sumaPasosPositivos=6414123 coincide=true`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/
+    A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/
+    A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73/A74/A75/A76 intactos y
+    snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita acotada de A59–A76: lo fuerte es la agregación sobre las
+    líneas/cierres emitidos de esta corrida; los flags internos no son
+    guardas independientes (el flag de coincidencia de esta pasada sí
+    comprueba márgenes por patrón y por k en conteo y pasos, y se cita
+    solo como eso). Reconciliación en esta pasada: ceros+positivos =
+    775; suma de pasos de los >0 = 6414123 (los de 0 aportan 0 por
+    construcción, sin venderlo como reconciliación independiente);
+    márgenes por patrón = A75 presente e idéntico y por k = A70 presente
+    e idéntico en la misma salida; la matriz A76 para k≥1 sigue cerrando
+    en 353667. Un contaminado con 0 pasos propios es un bloque
+    contaminado nunca ejecutado en esta traza según el dato —no se afirma
+    otra causa—; nada de viabilidad al «arreglar» bloque alguno (decisión
+    D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.005s` / `ok      nucleo/cpu 0.010s`.

@@ -6006,6 +6006,76 @@
     ok  \tnucleo/loader\t0.009s
     ```
 
+- Entrega B83 (2026-12-11, misma rama, sin push; commits `e226da2`
+  modelo, `26ef940` tests —este handoff va en el siguiente).
+  Items laterales despachables en la `UINavigationBar` existente
+  reutilizando `UIBarButtonItem` B68 (`initWithTitle:action:`,
+  target = el propio item) y el patrón tracking-gated de la
+  toolbar B68, sin camino paralelo ni clase duplicada. La barra
+  ya tenía título/pintado y laterales `UIButton` B19 sobre el
+  `UINavigationItem` (superficie distinta, intacta); B83 añade
+  los selectores SOBRE LA BARRA, distinguidos por clase del
+  receptor en el dispatcher existente:
+  `setLeftBarButtonItem:`/`leftBarButtonItem` y
+  `setRightBarButtonItem:`/`rightBarButtonItem` guardan la
+  identidad del `UIBarButtonItem` en la vista de la barra
+  (round-trip discriminante en ambos lados fijado por test; sin
+  fijar —o desasignado con 0— el getter devuelve **0**
+  declarado).
+  - ZONAS DECLARADAS: slot fijo de `anchoSlotNav` (60 pt, el de
+    B19) desde cada borde del rect efectivo de la barra —
+    izquierda `rel < 60`, derecha `rel >= anchoRect-60`; el
+    centro (zona del título) no captura. Bordes exactos fijados
+    por test en barra de 320: rel 59 despacha izquierda, rel 60
+    centro sin dispatch, rel 259 centro sin dispatch, rel 260
+    despacha derecha.
+  - GESTO: tracking-gated began→ended (espejo toolbar): began en
+    zona lateral con item capturado (sin item en la zona no hay
+    captura y el tap sigue su camino normal); moved se consume
+    en la captura; ended despacha la acción UNA vez solo si cae
+    en la MISMA zona capturada (ended fuera de zona no despacha,
+    fijado por test). Item sin acción: captura sin dispatch
+    (declarado y fijado). Sin items fijados: zonas sin captura
+    ni dispatch.
+  - PRECEDENCIA DECLARADA (orden de despacho existente): los
+    items heredan el slot de la barra — la captura began va tras
+    la toolbar y antes que el pan de scroll (tras
+    alerta/recognizers/slider/stepper/segmentado/picker/
+    page-control en la cadena existente), y el camino idle
+    espejo va tras la toolbar. Fijado contra el centro/título
+    por test (sin captura en el título).
+  - PINTADO DECLARADO: el título del `UIBarButtonItem` NO se
+    pinta en la nav bar (los laterales B19 `UIButton` sí pintan
+    por su camino, superficie distinta e intacta); el título
+    queda en el modelo (verificado) y el dispatch es la
+    evidencia — no se afirma pintado del item.
+  - Nota de entorno: el disco estaba al 100 % (decenas de MiB,
+    llegó a 9M en B82) y se liberó con `go clean -cache` sin
+    borrar temporales ajenos; una corrida intermedia falló por
+    espacio en la caché de build y pasó tras liberarla.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestNavItems' -v ./maquina/
+    === RUN   TestNavItemsRoundTripB83
+        navbar_items_b83_test.go:130: navitems-roundtrip: identidad discriminante en ambos lados, 0 sin fijar
+    --- PASS: TestNavItemsRoundTripB83 (0.00s)
+    === RUN   TestNavItemsTapZonasBordesB83
+        navbar_items_b83_test.go:166: navitems-zonas: izquierdo/derecho por slot de 60pt con bordes exactos fijados
+    --- PASS: TestNavItemsTapZonasBordesB83 (0.00s)
+    === RUN   TestNavItemsCentroSinCapturaB83
+        navbar_items_b83_test.go:198: navitems-centro: sin captura en el título y misma zona exigida began/ended
+    --- PASS: TestNavItemsCentroSinCapturaB83 (0.00s)
+    === RUN   TestNavItemsSinAccionSinItemsB83
+        navbar_items_b83_test.go:236: navitems-sinaccion-sinitems: zonas sin dispatch declarado y camino normal intacto
+    --- PASS: TestNavItemsSinAccionSinItemsB83 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.005s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.325s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

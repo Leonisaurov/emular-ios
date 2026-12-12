@@ -20370,3 +20370,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok` y PASS; regeneración sin cambios; `200 1566`.
 - Estado: HECHO (B110). Siguiente vía: A81/B111/V45 en curso.
+
+### 2026-12-12 10:20 — V45 integrada (registro de uikit40); gate con click «UIKit 40» en destino
+- Objetivo: integrar V45 (cuadragésima demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `3a8fd3e`+`51b0205` → `main` (`5f76763`..`0b8656a`, sobre la línea real `8d6d0f7`): entrada «UIKit 40» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B110 (primera vista deshabilitada por la demo con setEnabled:0 sin cambio de texto tras tap/insert/delete, con getter inalterado tras cada operación; habilitada edita a «Hola!» y vuelve a «Hola» una vez por operación) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 60, grid 54 = 50 sin dock + 4 duplicadas del dock, dock 4; el conteo ingenuo de enLauncher da 52 y no es el grid; el «52 DEMOS» visible en la captura es la tercera definición `esDemo` sin las 2 ipa-ref, sin contradicción). El crítico no re-ejecutó la sonda (lista de eventos `incierto`), así que el gate conjunto en destino lo cierra el orquestador aquí con números propios: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda con espera al motor listo: click `.app[data-app="UIKit 40"]` → `sel="UIKit 40"`, `bundle=demo.nucleo.uikit40`, `pasos=117`, `pixeles=153600`, eventos reales `setText:`/`setEnabled:` sobre las vistas.
+- Comando: `git cherry-pick 3a8fd3e 51b0205`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit40-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 117 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A81-crítica/B111-crítica en curso; el frente V queda libre tras V45 (las cuarenta demos B34–B110 están registradas y verificadas en destino).

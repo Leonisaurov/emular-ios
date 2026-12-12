@@ -2043,3 +2043,61 @@ Verificación V35 (literal): `node --check web/demos.js` y
 clave `"UIKit 30": "uikit30"` y de la opción `value="uikit30"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V36 — Registro de la trigesimoprimera demo UIKit de B92 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B91/B92: botón deshabilitado, demo uikit31 y
+tests); nada de V1–V35 se perdió al hacer `git reset --hard main`
+(punta tras la integración B92), y el árbol quedó limpio incluido
+`docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V35 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit31"`, nombre visible
+  «UIKit 31», `bundle "demo.nucleo.uikit31"`, `archivo
+  "demos/uikit31.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de botón deshabilitado
+  sin CSS nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "botón
+  deshabilitado UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 45`, siguiente al de «UIKit 30»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  primer botón deshabilitado por la demo con `setEnabled:0` sin captura
+  ni marca y habilitado «DOS» exactamente una vez con delta de
+  `EventosBucle` asertado (1) (`TestDemoUIKit31B92`,
+  `docs/agents/B.md:6832-6836`); ruta HTTP 200 (1735 B);
+  click-through verificado por sonda propia. Nota: el volcado B92
+  aserta el delta del habilitado, no un title leído dentro del IMP
+  (eso era el patrón de B90); el detalle no lo afirma.
+- `web/arranque.js`: `"UIKit 31": "uikit31"` en `DEMOS_POR_APP`, junto a
+  «UIKit 30» (nunca por bundle).
+- `web/index.html`: `<option value="uikit31">UIKit 31 · botón
+  deshabilitado</option>` en `#demo-select`, tras la de UIKit 30.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V35): antes grid generado 44
+items (40 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 50; después **grid generado 45 items (41 sin dock + 4
+duplicadas) / dock 4 / lista 51**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v36.mjs`): click en
+`.app[data-app="UIKit 31"]` → Ejecutar (un lote; la demo termina en 115
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit31`, eventos `UIButton buttonWithType:` /
+`initWithFrame:` / `addTarget:action:forControlEvents:` ×2 /
+`setEnabled:` reales, `errores=[]`. Captura
+`~/Develop/.tmp/v36-uikit31.png`: los dos botones (deshabilitado y
+habilitado) visibles en el teléfono. El gate conjunto en destino
+(8766, `cdp-check` + click «UIKit 31») lo ejecuta el orquestador al
+integrar.
+
+Verificación V36 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit31.json` → `200 1735`;
+`curl …/demos.js` → `200 59663` (8772 de este worktree); grep de la
+clave `"UIKit 31": "uikit31"` y de la opción `value="uikit31"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

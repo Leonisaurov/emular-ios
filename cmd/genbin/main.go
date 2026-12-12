@@ -392,4 +392,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B96: trigésima tercera escena web (slider deshabilitado) uikit33.json.
+	if err := escribirUIKit33Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

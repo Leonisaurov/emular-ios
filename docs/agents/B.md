@@ -7211,8 +7211,8 @@
     ```
     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit34B98 -v ./maquina/
     === RUN   TestDemoUIKit34B98
-        uikit34_demo_b98_test.go:114: uikit34-demo: ventana=0x4000 uno=0x4004@0x8200 off dos=0x4008@0x8210 on ambos=50
-        uikit34_demo_b98_test.go:178: uikit34-taps: deshabilitado sin cambio ni marca en ambas mitades; habilitado 51 con DOS una vez
+        uikit34_demo_b98_test.go:104: uikit34-demo: ventana=0x4000 uno=0x4004@0x8200 off dos=0x4008@0x8210 on ambos=50
+        uikit34_demo_b98_test.go:179: uikit34-taps: deshabilitado sin cambio ni marca en ambas mitades; habilitado 51 con DOS una vez
     --- PASS: TestDemoUIKit34B98 (0.00s)
     PASS
     ok  \tnucleo/maquina\t0.002s
@@ -7223,6 +7223,33 @@
     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
     ok  \tnucleo/maquina\t0.365s
     ok  \tnucleo/loader\t0.003s
+    ```
+
+- Condición del crítico B98 (commit `0754afd`, solo tests —
+  esta nota va en el siguiente; sin divergencia, sin cambio de
+  producción): las aserciones por mitad del deshabilitado
+  quedan fijadas sin debilitar ninguna previa — (1) tras el
+  began de la mitad IZQUIERDA (55,42) se asevera
+  `!stepperActivo`, espejo de la captura ya asertada tras el
+  began derecho; (2) ENTRE ambas mitades (tras completar el
+  tap derecho y antes del izquierdo, orden actual del test) se
+  asevera el getter de valor == 50 en ese punto intermedio, de
+  modo que un +1/−1 compensado entre mitades caería en la
+  aserción intermedia y no solo en la final. El comentario
+  «en cada mitad» queda así literalmente cierto.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit34B98 -v ./maquina/
+    === RUN   TestDemoUIKit34B98
+        uikit34_demo_b98_test.go:104: uikit34-demo: ventana=0x4000 uno=0x4004@0x8200 off dos=0x4008@0x8210 on ambos=50
+        uikit34_demo_b98_test.go:179: uikit34-taps: deshabilitado sin cambio ni marca en ambas mitades; habilitado 51 con DOS una vez
+    --- PASS: TestDemoUIKit34B98 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.391s
+    ok  \tnucleo/loader\t0.002s
     ```
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`

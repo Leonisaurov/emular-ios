@@ -2142,6 +2142,41 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// REGISTRO COMÚN panRecogDe para todos los tipos (0 si
 			// ninguna); la segunda adjunción no la cambia (B42).
 			m.Registros.R[0] = m.panRecogDe(receptor).Vista
+		case "setAttributedTitle:":
+			// UIRefreshControl (B74): el título atribuido llega como
+			// NSString en el mismo slot (superficie mínima declarada:
+			// no hay clase NSAttributedString en el catálogo; sin
+			// inventar una). Se conserva la identidad (ptr) y el
+			// contenido resuelto para el pintado centrado.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.TituloAtrPtr = m.Registros.R[2]
+			if texto, ok := m.hleTextoNSString(m.Registros.R[2]); ok {
+				vista.TituloAtr = texto
+			} else {
+				vista.TituloAtr = m.leerCadena(m.Registros.R[2])
+			}
+			m.Registros.R[0] = receptor
+		case "attributedTitle":
+			// Sin fijar (o sin vista): 0 declarado.
+			if vista, ok := m.HLE.Vistas[receptor]; ok {
+				m.Registros.R[0] = vista.TituloAtrPtr
+			} else {
+				m.Registros.R[0] = 0
+			}
+		case "beginRefreshing":
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.Refrescando = true
+			m.Registros.R[0] = receptor
+		case "endRefreshing":
+			vista := m.HLE.obtenerVista(receptor, clase)
+			vista.Refrescando = false
+			m.Registros.R[0] = receptor
+		case "isRefreshing":
+			if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Refrescando {
+				m.Registros.R[0] = 1
+			} else {
+				m.Registros.R[0] = 0
+			}
 		case "setDirection:":
 			// UISwipeGestureRecognizer (B49): máscara en r2
 			// (Right=1, Left=2, Up=4, Down=8); sin configurar queda

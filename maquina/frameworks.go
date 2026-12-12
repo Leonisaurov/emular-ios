@@ -563,6 +563,15 @@ type VistaUI struct {
 	// valueChanged reutiliza SliderTarget & cía.
 	Paginas      int `json:"paginas,omitempty"`
 	PaginaActual int `json:"pagina_actual,omitempty"`
+	// UIRefreshControl mínimo (B74): título atribuido como NSString
+	// en el mismo slot (sin clase NSAttributedString nueva en el
+	// catálogo, declarado) y estado refreshing por objeto. Fuera de
+	// alcance declarado: el gesto de scroll que lo dispararía en
+	// iOS real y su adjunción a un UIScrollView concreto (el estado
+	// se fija por begin/endRefreshing).
+	TituloAtrPtr uint32 `json:"-"`
+	TituloAtr    string `json:"titulo_atr,omitempty"`
+	Refrescando  bool   `json:"refrescando,omitempty"`
 	// UIPickerView mínimo (B35): componentes con filas por
 	// setComponentTitles: (setter propio declarado, sin dataSource)
 	// y selección por componente (-1 = ninguna en ese componente).

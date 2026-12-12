@@ -627,6 +627,23 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 			}
 			return
 		}
+		if v.Clase == "UIRefreshControl" {
+			// RefreshControl (B74): el fondo ya pintado es la pista;
+			// refrescando lleva además el derivado distinguible
+			// «#on» sobre todo el rect (declarado, no de UIKit) para
+			// que el estado se lea en píxeles. El título atribuido
+			// (NSString resuelto en el contrato) se pinta centrado
+			// siempre que esté fijado, independiente del estado
+			// (declarado). rectPx/clipPx ya traen scroll ancestro.
+			if v.Refrescando {
+				rellenarRect2D(destino, ancho, alto, rectPx,
+					ColorVista2D("UIRefreshControl#on", v.Objeto), clipPx)
+			}
+			if v.TituloAtr != "" {
+				pintarTexto2D(destino, ancho, alto, rectEffPt, v.TituloAtr, true, esc, clipPx, 1)
+			}
+			return
+		}
 		if v.Clase == "UIStepper" {
 			// Stepper (B32): el fondo ya pintado es la pista; «−»
 			// centrado en la mitad izquierda y «+» en la derecha

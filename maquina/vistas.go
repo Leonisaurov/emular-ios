@@ -70,6 +70,11 @@ type VistaPlana struct {
 	// allí) con la actual distinguible.
 	Paginas      int
 	PaginaActual int
+	// UIRefreshControl (B74): tituloAtr ya resuelto (NSString en el
+	// slot, declarado) y refreshing vigente; el pintor centra el
+	// título si está fijado y distingue el fondo solo refrescando.
+	TituloAtr   string
+	Refrescando bool
 	// UIToolbar (B68): títulos de los items en orden (el pintor
 	// reparte el Rect por igual entre ellos; el último absorbe el
 	// resto, declarado espejo del hit-test).
@@ -202,6 +207,8 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 			vp.Progreso = v.Progreso
 			vp.Paginas = v.Paginas
 			vp.PaginaActual = v.PaginaActual
+			vp.TituloAtr = v.TituloAtr
+			vp.Refrescando = v.Refrescando
 			for _, itemObj := range v.ToolbarItems {
 				if it, ok := e.ItemsBarra[itemObj]; ok && it != nil {
 					vp.ToolbarTitulos = append(vp.ToolbarTitulos, it.Titulo)

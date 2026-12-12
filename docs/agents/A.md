@@ -2271,3 +2271,37 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.293s` / `ok      nucleo/cpu 0.013s`.
+
+- A52-SENSIBILIDAD-BLXREG (2026-12-12; commits `2d09cc4` perfil,
+  `c3b913d` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): sensibilidad del
+  conjunto residual exacto blx-reg tras los 30 (45 bloques del censo de
+  A39, ninguno entre los 30; derivado del censo sin hardcode),
+  recalculada por subconjunto sobre los 631 restantes de A51 (excluidos
+  totales 75; sin restar filas de A50).
+  - Tabla literal (idéntica en las dos corridas sanas de 10M salvo
+    TIEMPO; solo cuentan pares con `eqTraspasoWasm=true`, verificado en
+    ambas):
+    `A52_SENSIBILIDAD excluyeTotal=75 blxRegResidual=45
+    liberadosEntreRestantes=352 pasosLiberados=40281 restantes=279
+    pasosRestantes=35823 tocanBlxRegResidual=483
+    liberadosDeLosQueTocan=352
+    noLiberadosQueTocanYPisanOtraFamilia=131
+    pasosNoLiberadosQueTocan=10221 filaPasosBlxRegA50=50502
+    bloqueSolapeA51=thumb:0x61B36 pasosBloqueSolapeA51=150
+    liberadoEnA52=false`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    A47/A48/A49/A50/A51 intactos y snapshots `pasosPuro=1000000` /
+    `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): por
+    bloques esta familia libera la mayoría de la cola (352 de 631),
+    pero por pasos es la mitad (40281 = 52,9 % de 76104), con solape
+    amplio (131 bloques/10221 pasos además pisan otra familia; la
+    descomposición 40281+10221=50502 reproduce la fila de A50); el
+    bloque-solape de A51 (`0x61B36`, 150 pasos) sigue sin liberarse.
+    Nada de que «arreglando X» la ruta acumulativa sea viable (medición
+    posterior y decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.056s` / `ok      nucleo/cpu 0.010s`.

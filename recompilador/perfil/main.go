@@ -3367,6 +3367,33 @@ func main() {
 		sumaGrupos60 += pasosPorGrupo60[g60]
 		partesGrupos60 = append(partesGrupos60, fmt.Sprintf("%s|bloques=%d|pasos=%d", g60, conteoGrupos59[g60], pasosPorGrupo60[g60]))
 	}
+	// Curva de cobertura top-n (A61): prefijos del inventario ordenado de
+	// A59 (mismo orden/desempate y magnitud), denominador computado en
+	// esta pasada sumando el inventario (no pegado de A59). Cada punto
+	// suma su prefijo ordenado; el último debe cerrar en el total.
+	denominador61 := 0
+	for _, clave61 := range lista59 {
+		denominador61 += pasosPorBloque40[clave61]
+	}
+	puntos61 := []int{1, 2, 3, 5, 10, 20, 50, 103}
+	partes61 := []string{}
+	{
+		idx61 := 0
+		acum61 := 0
+		for i61, clave61 := range lista59 {
+			acum61 += pasosPorBloque40[clave61]
+			if idx61 < len(puntos61) && i61+1 == puntos61[idx61] {
+				pct61 := 0.0
+				if denominador61 > 0 {
+					pct61 = float64(acum61) * 100 / float64(denominador61)
+				}
+				partes61 = append(partes61, fmt.Sprintf("%d:%d/%.2f%%", puntos61[idx61], acum61, pct61))
+				idx61++
+			}
+		}
+		// Universo menor que 103 (corrida corta): los puntos >len no se emiten.
+	}
+	cierre61 := denominador61 == suma59 && suma59 == pasosNoEmisibles38
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -3702,5 +3729,7 @@ func main() {
 	}
 	fmt.Printf("A60_DESGLOSE grupos=[%s] sumaGrupos=%d sumaInventario=%d coincide=%v nota=agregacionSobreLineasEmitidasA59_ordenPasosDescGrupoAsc\n",
 		strings.Join(partesGrupos60, ";"), sumaGrupos60, suma59, sumaGrupos60 == suma59)
+	fmt.Printf("A61_CURVA puntos=[%s] denominador=%d cierre103=%v nota=prefijosDelInventarioOrdenadoA59_denominadorComputadoEnEstaPasada\n",
+		strings.Join(partes61, ";"), denominador61, cierre61)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

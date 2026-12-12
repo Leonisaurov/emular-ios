@@ -4905,6 +4905,69 @@
     ok  	nucleo/loader	0.003s
     ```
 
+- Entrega B68 (2026-12-11, misma rama, sin push; commits `742c80d`
+  modelo+pintado, `df548ab` separador, `e5f7889` tests —este
+  handoff va en el siguiente). `UIToolbar` mínima con
+  `UIBarButtonItem` reutilizando arrays de la tab bar (B20),
+  segmentos del segmentado (B33) y despacho por toque de los
+  controles, sin camino paralelo:
+  - Superficie del item DECLARADA (mínima): `initWithTitle:action:`
+    (título en r2 legible por getter `title`, acción en r3 como
+    cadena) con **target = el propio item** —la acción se despacha
+    al item con su IMP en `metodos` bajo `UIBarButtonItem`, patrón
+    recognizers B42—; `setTarget:`/`target` NO se modelan.
+    `UIToolbar`: `setItems:` con el NSArray creado por la app y
+    getter `items` que devuelve ESE MISMO array (identidad y
+    conteo asertados por test, discriminante).
+  - Gesto: tap tracking-gated (began capturado requerido, ended
+    suelto no muta ni despacha —declarado—) dentro del segmento del
+    item i despacha su acción UNA vez (PC del IMP capturado);
+    segmentos por reparto entero ancho/n con el ÚLTIMO absorbiendo
+    el resto (declarado, espejo del hit-test clamp a n−1, incl.
+    el borde derecho exacto). Item sin acción: no despacha nada
+    (fijado con IMP vivo en otros items). Tap fuera del rect o
+    ended suelto: sin dispatch y la vista bajo el punto sigue su
+    camino normal. Precedencia declarada
+    Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Segmentado>Picker>
+    PageControl>Toolbar>Alerta>Switch (captura began tras el page
+    control, antes que el pan de scroll); fijada contra un vecino:
+    con un botón hijo bajo el segmento, el tap lo despacha el item
+    (captura en began), no el botón.
+  - Pintado (`vistas2d`, contrato de recorte): fondo del rect y un
+    segmento distinguible por item (`ColorVista2D("UIToolbar#<i>")`
+    declarado, no de UIKit) con separador blanco de 1 px × escala
+    en el borde izquierdo de cada segmento desde el segundo, y
+    título centrado por segmento (camino del segmentado). Volcado
+    con 3 items y rect (20,20,290,40) conocido. Sin frame o 0
+    items: rect cero / solo la pista, sin crash. Scroll ancestro
+    heredado del camino compartido (`rectEffPt`/`clipPx`); sin
+    scroll propio modelado.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestToolbar' -v ./maquina/
+    === RUN   TestToolbarRoundTripB68
+        toolbar_b68_test.go:129: toolbar-roundtrip: items devuelve el mismo NSArray (identidad) y títulos por getter
+    --- PASS: TestToolbarRoundTripB68 (0.00s)
+    === RUN   TestToolbarGestoSegmentosB68
+        toolbar_b68_test.go:150: toolbar-gesto: segmentos 0 y 2 (con absorbed resto) despachan sus IMPs
+    --- PASS: TestToolbarGestoSegmentosB68 (0.00s)
+    === RUN   TestToolbarSinAccionFueraSueltoB68
+        toolbar_b68_test.go:180: toolbar-sinaccion-fuera: sin acción no despacha; fuera/suelto tampoco
+    --- PASS: TestToolbarSinAccionFueraSueltoB68 (0.00s)
+    === RUN   TestToolbarVecinoBotonB68
+        toolbar_b68_test.go:191: toolbar-vecino: el segmento captura en began y gana al botón hijo vecino
+    --- PASS: TestToolbarVecinoBotonB68 (0.00s)
+    === RUN   TestToolbarPintadoB68
+        toolbar_b68_test.go:227: toolbar-pintado: segmentos distinguibles con separador; 0 items solo pista
+    --- PASS: TestToolbarPintadoB68 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.004s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.336s
+    ok  	nucleo/loader	0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

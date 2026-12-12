@@ -19616,3 +19616,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1587`.
 - Estado: HECHO. Siguiente vía: A52/B68/V24 en curso.
+
+### 2026-12-12 04:33 — V24 integrada (registro de uikit19); gate con click «UIKit 19» en destino
+- Objetivo: integrar V24 (decimonovena demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `2f69fa1`+`65adcae` → `main` (`d476837`..`8a2d37a`): entrada «UIKit 19» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B67 (page control suscrito antes de los setters sin disparar al cargar, taps con currentPage 3/2 en callback, extremo sin envolver y ended fuera en X sin mutación) y conteos con las tres definiciones distinguidas (réplica del crítico: lista 39, grid 33 = 29 sin dock + 4 duplicadas del dock, dock 4). Gate en destino: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda propia del orquestador con espera al motor listo: click `.app[data-app="UIKit 19"]` → `sel="UIKit 19"`, `bundle=demo.nucleo.uikit19`, `pasos=86`, `pixeles=153600`, eventos reales `setNumberOfPages:`/`setCurrentPage:` sobre el control.
+- Comando: `git cherry-pick 2f69fa1 65adcae`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit19-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 86 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A52-crítica/B68 en curso; el frente V queda libre tras V24 (las diecinueve demos B34–B67 están registradas y verificadas en destino).

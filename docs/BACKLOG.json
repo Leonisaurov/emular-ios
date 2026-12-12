@@ -2285,7 +2285,7 @@
       "prioridad": 4,
       "dependencias": ["B67-DEMO-PAGECONTROL", "V23-REGISTRO-UIKIT18"],
       "criterios_aceptacion": ["entrada uikit19 («UIKit 19») con estado verificada solo a la evidencia Go (suscripción valueChanged antes de los setters sin disparar al cargar, taps por mitades con currentPage 3/2 leída en callback, ended fuera en X sin mutación de TestDemoUIKit19B67) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V23 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "9f73fa2",

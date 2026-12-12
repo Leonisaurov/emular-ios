@@ -2171,6 +2171,21 @@ func (m *Maquina) Llamar(simbolo string) error {
 			// REGISTRO COMÚN panRecogDe para todos los tipos (0 si
 			// ninguna); la segunda adjunción no la cambia (B42).
 			m.Registros.R[0] = m.panRecogDe(receptor).Vista
+		case "setCancelsTouchesInView:":
+			// API común de recognizer (B78): bool en r2 (≠0 cancela,
+			// basura ≠0 también como en enabled B70). Defecto true
+			// al nacer (panRecogDe, todos los tipos). Con false el
+			// flag se guarda, pero la entrega simultánea a la vista
+			// está bloqueada documentada (B78/B.md): sin simular.
+			recog := m.panRecogDe(receptor)
+			recog.CancelaTouches = m.Registros.R[2] != 0
+			m.Registros.R[0] = receptor
+		case "cancelsTouchesInView":
+			if m.panRecogDe(receptor).CancelaTouches {
+				m.Registros.R[0] = 1
+			} else {
+				m.Registros.R[0] = 0
+			}
 		case "setAttributedTitle:":
 			// UIRefreshControl (B74): el título atribuido llega como
 			// NSString en el mismo slot (superficie mínima declarada:
@@ -6355,7 +6370,7 @@ func (m *Maquina) panRecogDe(objeto uint32) *PanRecogUI {
 	if recog, ok := m.HLE.PanRecogs[objeto]; ok {
 		return recog
 	}
-	recog := &PanRecogUI{Objeto: objeto, Estado: gestoPosible, Habilitado: true}
+	recog := &PanRecogUI{Objeto: objeto, Estado: gestoPosible, Habilitado: true, CancelaTouches: true}
 	m.HLE.PanRecogs[objeto] = recog
 	return recog
 }

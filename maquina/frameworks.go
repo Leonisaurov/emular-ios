@@ -745,7 +745,16 @@ type PanRecogUI struct {
 	// candidato lo salta sin bloquear a otros) y deshabilitar a
 	// mitad de gesto cancela el tracking en silencio (declarado).
 	Habilitado bool
-	Estado    int
+	// CancelsTouches común (B78): true por defecto al nacer en
+	// panRecogDe (todos los tipos, como enabled B70/view B72). Con
+	// true la entrega a la vista adjunta es la línea base
+	// caracterizada (el recognizer captura y la vista no recibe
+	// touches durante la captura). Con false el flag se guarda/leé
+	// por setter/getter, pero la entrega simultánea a la vista está
+	// BLOQUEADA documentada (sin cola de toques pendientes en la
+	// maquinaria de eventos; ver B.md B78): no se simula.
+	CancelaTouches bool
+	Estado         int
 	OrigenX     float32
 	OrigenY     float32
 	TransX      float32

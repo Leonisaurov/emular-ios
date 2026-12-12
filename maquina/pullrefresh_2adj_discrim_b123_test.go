@@ -14,7 +14,7 @@ import (
 // toca producción (ningún handler cambia) y declara el orden
 // inverso al de B118 a propósito, para discriminar el criterio
 // de refrescoAdjunto (mayor ID por dirección descendente,
-// dyld.go:4637) frente a «último en Subvistas».
+// dyld.go:4771-4781) frente a «último en Subvistas».
 func reordenarPerdedorUltimoB123(t *testing.T, m *Maquina, scroll, perdedor, ganador uint32) {
 	t.Helper()
 	vistaScroll := m.HLE.Vistas[scroll]

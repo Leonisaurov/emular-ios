@@ -8974,7 +8974,7 @@
     MAYOR ID (`isRefreshing` true por getter svc #7) y el
     perdedor —pese a quedar último en `Subvistas`— queda
     intacto (false): el criterio es la dirección de objeto
-    descendente (`dyld.go:4637`), no la posición en
+    descendente (`dyld.go:4771-4781`), no la posición en
     `Subvistas`. (b) Con el mayor ID deshabilitado
     (`setEnabled:0` por svc #7) y el menor habilitado, sin
     inicio en ninguno pese al orden invertido (como en

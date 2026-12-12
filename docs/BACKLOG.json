@@ -3767,7 +3767,7 @@
       "prioridad": 4,
       "dependencias": ["B118-PULL-LIMITES-TEST"],
       "criterios_aceptacion": ["test con Subvistas invertidas respecto a B118 (perdedor último): el gesto dispara al mayor ID igualmente (isRefreshing de ese por getter, perdedor intacto), fijando que el criterio no es orden de Subvistas ni de inserción", "si el arnés no permite reordenar Subvistas sin tocar producción, se declara con la evidencia exacta y la siguiente vía, sin afirmar la discriminación", "sin cambios de producción; sin regresión B1-B122 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "2e5dd10",
@@ -3799,6 +3799,19 @@
       "commit_base": "273392e",
       "evidencia": "A87: exactamente 2 bloques con 10 pasos propios (thumb:0x605FA alcance 11/50 y thumb:0x60674 alcance 1/2, ambos blx-reg literal completo, patrón {} k=0) y la partición ==2..==10 cierra EXACTA el rango [2-10] de A67 (14/95, recomputo externo del crítico); el siguiente rango de A67 es [11-100] con 23 bloques/818 pasos sin particionar",
       "proxima_accion": "Emitir las claves con pasosPropios==11 con grupo literal, alcance-por-cierre y reconciliación con el rango [11-100] de A67"
+    },
+    {
+      "id": "B124-PULL-CIERRES-MENORES",
+      "objetivo": "Cerrar por test dos lagunas menores asentadas por los críticos de B117/B118: (a) en solo-X, asertar ContentOffsetY==0 tras el gesto (offset Y inerte leído directamente, no inferido); (b) medir delta EventosBucle en todos los subcasos del pull idle de B117 (bajo umbral y deshabilitado, no solo dy=100)",
+      "prioridad": 4,
+      "dependencias": ["B123-PULL-2ADJ-DISCRIMINACION"],
+      "criterios_aceptacion": ["test (a): tras pull vertical en solo-X, ContentOffsetY (getter de tu superficie de scroll, declarado) == 0 y el disparo sigue fijado", "test (b): delta EventosBucle medido ==0 también en dy≤60 y en deshabilitado por vía idle", "tests-only sin producción; sin regresión B1-B123 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "536d9b2",
+      "evidencia": "B123 integrada (discriminación 2-adjuntos por ejecución con Subvistas invertidas PASS en destino 8/8 focal, cita dyld.go corregida en destino a :4771-4781); lagunas menores asentadas: B118 no asertó ContentOffsetY inerte directamente y B117 midió delta EventosBucle solo en dy=100",
+      "proxima_accion": "Tests de cierre: ContentOffsetY==0 en solo-X y delta EventosBucle en todos los subcasos idle"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

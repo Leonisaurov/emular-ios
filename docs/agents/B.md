@@ -5073,6 +5073,67 @@
     ok  	nucleo/loader	0.002s
     ```
 
+- Entrega B70 (2026-12-11, misma rama, sin push; commits `b16efb8`
+  modelo, `f45b644` tests —este handoff va en el siguiente). API
+  común `enabled` de `UIGestureRecognizer` sobre la maquinaria
+  B42–B64 sin camino paralelo: mismo registro por objeto
+  (`PanRecogUI.Habilitado`), mismo slot único de tracking y misma
+  selección por objeto mayor; el flag de tipo sigue fijándolo la
+  clase en `alloc`/`initWithTarget:`/`addTarget:`.
+  - Despacho: `setEnabled:` (bool en r2, ≠0 habilita) e
+    `isEnabled` (bool 0/1 en r0) por `_objc_msgSend` real, con
+    round-trip discriminante (r2 basura `0xDEADBEEF` habilita: el
+    flag sigue a r2). Defecto DECLARADO: habilitado (true) tras
+    alloc/`initWithTarget:`/`addTarget:` para TODOS los tipos
+    (nace en `panRecogDe`); el flag vive por objeto y no contagia
+    a otro recognizer del mismo tipo (fijado por test).
+  - Semántica: un recognizer DESHABILITADO no captura el began
+    (el candidato lo salta sin activar slot ni tracking) y no
+    despacha nada en moved/ended; el toque sigue su camino normal
+    y la vista/controles bajo el punto reciben began/moved/ended
+    con PCs observables (fijado en pan y tap contra la vista
+    genérica). Deshabilitar A MITAD de un gesto ya capturado
+    CANCELA el tracking en silencio (estado a `possible`, dedos
+    liberados si pinch/rotation, sin dispatch posterior —semántica
+    elegida e implementada en `setEnabled:`, fijada por test en
+    pan y tap—). Rehabilitar restaura la captura completa (pan
+    despacha began; tap reconoce al soltar).
+  - Exclusión independiente del flag: un recognizer deshabilitado
+    MAYOR no bloquea a uno menor habilitado de la misma vista
+    (el candidato salta deshabilitados y el menor captura y
+    despacha —fijado contra el par pan-menor/tap-mayor—);
+    precedencia tras la alerta y robo de slot B45-condiciones
+    conservados. El resto de tipos (long-press/swipe/pinch/
+    rotation/edge/press) comparte el mismo flag y el mismo
+    candidato por construcción declarada. Las rutas de un toque y
+    de dos dedos quedan intactas (su suite verde es la evidencia).
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestHabilitado' -v ./maquina/
+    === RUN   TestHabilitadoRoundTripB70
+        enabled_b70_test.go:114: habilitado-roundtrip: defecto true en pan/tap, ambos sentidos y flag por objeto
+    --- PASS: TestHabilitadoRoundTripB70 (0.00s)
+    === RUN   TestHabilitadoNoCapturaB70
+        enabled_b70_test.go:146: habilitado-nocaptura: pan deshabilitado deja pasar began/moved/ended a la vista
+        enabled_b70_test.go:164: habilitado-nocaptura: tap deshabilitado no reconoce ni despacha
+    --- PASS: TestHabilitadoNoCapturaB70 (0.00s)
+    === RUN   TestHabilitadoRehabilitaB70
+        enabled_b70_test.go:199: habilitado-rehabilita: pan y tap vuelven a capturar/despachar tras rehabilitar
+    --- PASS: TestHabilitadoRehabilitaB70 (0.00s)
+    === RUN   TestHabilitadoMitadDeGestoB70
+        enabled_b70_test.go:253: habilitado-mitad: deshabilitar cancela el tracking en silencio (pan y tap)
+    --- PASS: TestHabilitadoMitadDeGestoB70 (0.00s)
+    === RUN   TestHabilitadoMayorDeshabilitadoB70
+        enabled_b70_test.go:291: habilitado-menor: el mayor deshabilitado no bloquea; el pan menor captura y despacha
+    --- PASS: TestHabilitadoMayorDeshabilitadoB70 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.007s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.190s
+    ok  	nucleo/loader	0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

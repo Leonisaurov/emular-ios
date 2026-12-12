@@ -19560,3 +19560,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A50/B64-crítica en curso; el frente V queda libre tras V22.
+
+### 2026-12-12 04:15 — B64 integrada (press recognizer); B65 asignada
+- Objetivo: integrar B64 (UIPressGestureRecognizer) cumpliendo sus condiciones de tests.
+- Hecho: cherry-pick `876497f`..`7e16cc0` → `main` (`ffc5322`..`95f04b9` en la línea integrada): press sobre la maquinaria B42–B63 sin camino paralelo (mismo registro/slot/candidato-mayor; tipo por clase en alloc/init/addTarget:), began al presionar dentro de la tolerancia de 10 pt euclídeos declarada (pivote exacto fijado por test: dist==10 despacha changed y ended, axial y diagonal 6,8), changed dentro de tolerancia, ended una vez y vuelta a possible con el estado persistiendo en ended hasta el siguiente began (espejo de la persistencia recognized del tap), cancelación por exceder la tolerancia sin ended y con el moved llegando a la vista (PC 0x7101 asertado), began fuera de vista sin captura con la vista genérica recibiendo began/ended (0x7102/0x7100), exclusiones contra pan y tap fijadas en ambas órdenes. Gate `./maquina ./loader` verde en destino y WASM reconstruido (`UIPressGestureRecognizer` ×3 en el binario). Creada B65 (escena demo con press) asignada a B.
+- Comando: `git cherry-pick 876497f 44017ab 2284f8f 807f5b1 7e16cc0`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
+- Salida: cherry-pick limpio; tests `ok`; build js ok.
+- Estado: HECHO. Siguiente vía: A50/B65 en curso; el frente V queda libre tras V22.

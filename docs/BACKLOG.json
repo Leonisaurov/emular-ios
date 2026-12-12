@@ -2155,7 +2155,7 @@
       "prioridad": 4,
       "dependencias": ["B63-DEMO-EDGEPAN"],
       "criterios_aceptacion": ["secuencia completa con dispatch capturado en el callback (began/changed/ended con estado leído dentro del IMP) y cancelación por exceso de tolerancia fijada por test", "exclusión por objeto mayor con pan/tap/long-press/swipe/pinch/rotation/edge de la misma vista declarada y fijada al menos contra pan y tap; ruta de un toque intacta", "sin regresión B1-B63 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "36ae067",
@@ -2187,6 +2187,19 @@
       "commit_base": "4a33d3a",
       "evidencia": "A49: excluir 13+8 libera el 97,6 % de los pasos contaminados (123 bloques); quedan 652 bloques con 152586 pasos (2,4 %) sin caracterizar por familia residual",
       "proxima_accion": "Censar los 652 restantes por familia residual alcanzada y rankearlos por pasos"
+    },
+    {
+      "id": "B65-DEMO-PRESS",
+      "objetivo": "Escena web ejecutable con press (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): código ARM que adjunta un UIPressGestureRecognizer a una vista con target/acción en `metodos`, verificado por la vía real de carga enviando began/moved/ended desde el test Go y aseverando began/changed/ended con estados leídos en callback, más una cancelación por tolerancia sin ended como control negativo",
+      "prioridad": 4,
+      "dependencias": ["B64-UIPRESS"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera la secuencia completa con estados en callback y la cancelación sin ended, con volcados literales", "generador determinista sin regresión en escenas 1-17 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B64 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "36ae067",
+      "evidencia": "B64 integrada (press recognizer con pivote exacto y cancelación fijados por tests en destino); el press no tiene escena web todavía (escenas 7-17 cubren pan/tap/long-press/swipe/pinch/rotation/edge por separado)",
+      "proxima_accion": "Generar escena press (recognizer adjunto) con test de secuencia por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

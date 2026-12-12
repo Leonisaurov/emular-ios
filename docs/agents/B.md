@@ -7022,6 +7022,58 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B96 (2026-12-11, misma rama, sin push; commits `a2ae1d4`
+  escena 33 generador+JSON, `244a4ff` test —este handoff va en el
+  siguiente). Trigésima tercera escena web ejecutable con slider
+  deshabilitado `web/demos/uikit33.json` (bundle
+  `demo.nucleo.uikit33`, NO registrada en `web/demos.js`: eso lo
+  hará V con esta evidencia; ruta `demos/uikit33.json`, 1949 B,
+  sha256 nuevo `2a14579f…0d8de208`), generada por
+  `cmd/genbin/uikit33.go` reutilizando el mini-ensamblador y los
+  campos `clases`/`metodos`, patrón de las escenas B80/B88/B92
+  (escenas 1–32 y demás fixtures de genbin byte a byte intactos:
+  mismos sha256 tras regenerar — en la misma corrida, `git
+  status` limpio tras regenerar dos veces). Mapa: el ARM de la
+  demo crea por `_objc_msgSend` (svc #7) la ventana clave
+  visible y DOS `UISlider` disjuntos (20,20,280,44) y
+  (20,90,280,44), cada uno con `setMaximumValue:100`,
+  `setValue:25` inicial y `addTarget:action:forControlEvents:`
+  (valueChanged = 4096 según la superficie B30/B95) apuntando a
+  la ventana con IMPs ARM reales en `metodos` bajo `UIWindow`
+  que marcan «UNO»/«DOS» vía `_NSLog`; DESHABILITA el primero
+  con `setEnabled:0` desde la propia demo — semántica exacta de
+  B95 (solo-UISlider; el otro queda en su defecto true por valor
+  cero). Test por la vía real (`TestDemoUIKit33B96`: loader
+  JSON → `Ejecutar`, sin montar HLE a mano ni fijar `UIActiva`
+  — promoción V5 en el primer toque): `isEnabled` y valor por
+  getters svc #7 de ambos objetos reales = false/25 y true/25;
+  (a) arrastre completo sobre el deshabilitado (began 50,42 →
+  moved/ended 230,42) ⇒ sin captura, sin cambio de valor
+  (getter inalterado), sin marca y con la cadena normal
+  observable (`ToquesEntregados` crece, delta
+  `EventosBucle` 0); (b) arrastre sobre el habilitado (50,112 →
+  230,112) ⇒ valor 75 por getter y su marca «DOS» exactamente
+  una vez (delta total del gesto == 1 asertado; el ended en la
+  misma x no re-despacha).
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit33B96 -v ./maquina/
+    === RUN   TestDemoUIKit33B96
+        uikit33_demo_b96_test.go:102: uikit33-demo: ventana=0x4000 uno=0x4004@0x8230 off dos=0x4008@0x8240 on ambos=25
+        uikit33_demo_b96_test.go:175: uikit33-arrastres: deshabilitado sin cambio ni marca; habilitado 75 con DOS una vez
+    --- PASS: TestDemoUIKit33B96 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.003s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\n' http://127.0.0.1:8773/demos/uikit33.json
+    200 1949
+    $ sha256sum web/demos/uikit33.json
+    2a14579fa9a7036f720ad11f010c296addf880f0a217a36887fa5cfa0d8de208  web/demos/uikit33.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.330s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

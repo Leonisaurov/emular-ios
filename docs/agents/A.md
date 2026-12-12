@@ -3722,3 +3722,41 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.831s` / `ok      nucleo/cpu 0.009s`.
+
+- A90-TRECE-PASOS (2026-12-12; commits `b2d789f` perfil,
+  `7c53972` DISENO §8; sin push, sin enchufar, emisor y
+  guarda intactos, predicado intacto, snapshots A26/A27 intactos): lista
+  de bloques con exactamente 13 pasos propios sobre el inventario de A59
+  (predicado exacto, sin hardcodear claves/conteos/pasos).
+  - Lista literal (idéntica en las dos corridas sanas salvo TIEMPO; solo
+    pares con `eqTraspasoWasm=true` cuentan, verificado en ambas; las
+    103 líneas A59 y la ficha A78 idénticas):
+    `A90_TRECE clave=thumb:0x63EA0
+    grupo=emisor: operación mul (OpCPU 21) fuera del subconjunto en BLOQUE
+    alcancePorCierre=25 sumaPasosAlcance=3220061 patronPropio={} kPropio=0`;
+    `A90_RESUMEN trecePasos=1 sumaPasosBloques=13 oncePasosA88=1
+    docePasosA89=1 rango11100A67Bloques=23 rango11100A67Pasos=818
+    dentroDeRango=true`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/
+    A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/
+    A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73/A74/A75/A76/A77/A78/A79/A80/A81/A82/A83/A84/A85/A86/A87/A88/A89
+    intactos y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita acotada de A59–A89: lo fuerte es la agregación sobre las
+    líneas/cierres emitidos de esta corrida; los flags internos no son
+    guardas independientes. El subconjunto ==13 (1 bloque, 13 pasos) sale
+    del interior del rango [11-100] de A67 presente en la misma salida
+    (23/818; junto a ==11/==12 presentes en la misma salida: conteos
+    1+1+1=3 ≤ 23 y pasos 11+12+13=36 ≤ 818, sin presentarlo como si A67 ya
+    emitiera el subconjunto), y la suma de los 103 sigue 1663693 con los
+    34 ceros de A66 idénticos. Alcance-por-cierre rotulado como tal (no
+    fan-in de cero: tiene 13 pasos, no 0) y patrón×k propios {} con k=0; se
+    mantiene la declaración de límite del alcanzador de A79 (no
+    recomputable externamente desde líneas A45; inspección + reproducción
+    numérica) para cada bloque emitido. Nada sobre por qué tiene 13 pasos
+    ese bloque ni viabilidad al «arreglarlo» (decisión D5, fuera de
+    alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.928s` / `ok      nucleo/cpu 0.010s`.

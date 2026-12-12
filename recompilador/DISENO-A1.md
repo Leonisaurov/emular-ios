@@ -1478,3 +1478,27 @@ A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/
 (las 103 líneas A59, el desglose A60, la curva A61, la tabla A62 y las colas
 A63 idénticos en ambas corridas sanas), los snapshots de A26/A27 y el
 predicado quedan intactos en la misma corrida sana.
+
+**Bloques con cero pasos propios por grupo (A65, solo instrumento):** con el
+predicado exacto `pasosPropios == 0` sobre el mismo inventario de A59 (y
+partición cero/>0 exhaustiva por bloque), los **34** ceros se reparten:
+blx-reg 21 de 45 (positivos 24), desplazamiento 5 de 24 (19), extender 4 de
+15 (11), registro 3 de 5 (2), mul 1 de 7 (6), y **0** en tabla(43) (2
+positivos), tabla(42) (4) y mla (1). Los 69 positivos suman los
+**1663693** pasos (los ceros aportan 0 por construcción, sin presentarlo como
+reconciliación independiente). Cita acotada como en A59–A64: lo fuerte es la
+agregación sobre las líneas emitidas del inventario; los flags internos no
+son guardas independientes. Disco: intentos previos abortaron por ENOSPC
+literal en `…/imagen.bin` (`eqTraspasoWasm=false`, no usados); se liberó solo
+con `go clean -cache` y las corridas sanas se ejecutaron con el binario ya
+compilado tras volver a liberar la caché, sin escrituras de compilación
+durante la medición. Lectura acotada a esta traza/modelo: hay bloques
+no-emisibles nunca ejecutados (0 pasos propios) en los grupos mostrados —
+alcanzados como no-emisibles pero no ejecutados en esta traza es todo lo que
+el dato dice; sin afirmar por qué tienen 0 ni viabilidad al «arreglar»
+familia alguna (decisión D5 fuera de alcance)—. La equivalencia de A36, los
+conteos de
+A38/A40/A41/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64
+(las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
+A63 y el modo A64 idénticos en ambas corridas sanas), los snapshots de
+A26/A27 y el predicado quedan intactos en la misma corrida sana.

@@ -3508,6 +3508,74 @@ func main() {
 		}
 		partes63 = append(partes63, fmt.Sprintf("%s|bloques=%d|total=%d|top1=%s:%d|top2Acum=%d|colaPasos=%d|colaPct=%.2f%%|colaBloques=%d", cg63.grupo, cg63.bloques, cg63.total, cg63.top1Clave.String(), cg63.top1Pasos, cg63.top2Acum, cg63.colaPasos, pctCola63, cg63.colaBloques))
 	}
+	// Desagregado por modo (A64): campo Thumb de la misma ClaveBloque que
+	// porta el inventario de A59 (bool: dos categorías exhaustivas ARM/
+	// Thumb, sin modo desconocido posible por construcción). Cruce
+	// modo×grupo agregado sobre las mismas líneas emitidas, reconciliado
+	// contra el desglose por grupo de A60 de esta misma pasada.
+	type modo64 struct {
+		nombre  string
+		thumb   bool
+		bloques int
+		pasos   int
+	}
+	modos64 := []modo64{{nombre: "arm", thumb: false}, {nombre: "thumb", thumb: true}}
+	cruce64 := map[bool]map[string]int{false: {}, true: {}}
+	crucePasos64 := map[bool]map[string]int{false: {}, true: {}}
+	for _, clave64 := range lista59 {
+		g64 := grupoPorBloque38[clave64]
+		cruce64[clave64.Thumb][g64]++
+		crucePasos64[clave64.Thumb][g64] += pasosPorBloque40[clave64]
+		for i64 := range modos64 {
+			if modos64[i64].thumb == clave64.Thumb {
+				modos64[i64].bloques++
+				modos64[i64].pasos += pasosPorBloque40[clave64]
+			}
+		}
+	}
+	sort.Slice(modos64, func(i, j int) bool {
+		if modos64[i].pasos != modos64[j].pasos {
+			return modos64[i].pasos > modos64[j].pasos
+		}
+		return modos64[i].nombre < modos64[j].nombre
+	})
+	sumaModosBloques64, sumaModosPasos64 := 0, 0
+	partesModos64 := []string{}
+	for _, m64 := range modos64 {
+		sumaModosBloques64 += m64.bloques
+		sumaModosPasos64 += m64.pasos
+		pct64 := 0.0
+		if suma59 > 0 {
+			pct64 = float64(m64.pasos) * 100 / float64(suma59)
+		}
+		partesModos64 = append(partesModos64, fmt.Sprintf("%s|bloques=%d|pasos=%d|pct=%.2f%%", m64.nombre, m64.bloques, m64.pasos, pct64))
+	}
+	partesCruce64 := []string{}
+	cruceCoincide64 := true
+	for _, thumb64 := range []bool{false, true} {
+		gruposCruce64 := make([]string, 0, len(cruce64[thumb64]))
+		for g64 := range cruce64[thumb64] {
+			gruposCruce64 = append(gruposCruce64, g64)
+		}
+		sort.Slice(gruposCruce64, func(i, j int) bool {
+			if crucePasos64[thumb64][gruposCruce64[i]] != crucePasos64[thumb64][gruposCruce64[j]] {
+				return crucePasos64[thumb64][gruposCruce64[i]] > crucePasos64[thumb64][gruposCruce64[j]]
+			}
+			return gruposCruce64[i] < gruposCruce64[j]
+		})
+		nombreModo64 := "arm"
+		if thumb64 {
+			nombreModo64 = "thumb"
+		}
+		for _, g64 := range gruposCruce64 {
+			partesCruce64 = append(partesCruce64, fmt.Sprintf("%s:%s|bloques=%d|pasos=%d", nombreModo64, g64, cruce64[thumb64][g64], crucePasos64[thumb64][g64]))
+		}
+	}
+	for g64, p64 := range pasosPorGrupo60 {
+		if crucePasos64[false][g64]+crucePasos64[true][g64] != p64 {
+			cruceCoincide64 = false
+		}
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -3849,5 +3917,9 @@ func main() {
 		strings.Join(partes62, ";"), coinciden62)
 	fmt.Printf("A63_COLAS grupos=[%s] sumaColas=%d sumaGruposA60=%d coincide=%v nota=colaTrasTop2PorGrupo_ordenColaPasosDescGrupoAsc\n",
 		strings.Join(partes63, ";"), sumaColas63, sumaGrupos60, sumaTop2_63+sumaColas63 == sumaGrupos60)
+	fmt.Printf("A64_MODO modos=[%s] sumaBloques=%d sumaPasos=%d totalBloques=%d totalPasos=%d coincide=%v nota=campoThumbDeClaveBloque_boolExhaustivoSinTercerModo\n",
+		strings.Join(partesModos64, ";"), sumaModosBloques64, sumaModosPasos64, len(lista59), suma59, sumaModosBloques64 == len(lista59) && sumaModosPasos64 == suma59)
+	fmt.Printf("A64_CRUCE cruce=[%s] coincideA60=%v nota=modoArmAntesThumb_gruposPorPasosDesc\n",
+		strings.Join(partesCruce64, ";"), cruceCoincide64)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

@@ -2177,3 +2177,28 @@
     → `124011 82.42617197625806`—. Gate de la condición:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.118s` / `ok      nucleo/cpu 0.012s`.
+
+- A49-SENSIBILIDAD-RESIDUAL8 (2026-12-12; commits `a3977d5` perfil,
+  `6bf1989` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): excluyendo los 13 de
+  A46 más los 8 residuales de A48 (21 en total, disjuntos) y recalculando
+  por subconjunto sobre los mismos cierres (no resta de filas).
+  - Tabla literal (idéntica en las dos corridas de 10M salvo TIEMPO):
+    `A49_UNION21 excluye=21 liberadosEntreRestantes=32
+    pasosLiberadosEntreRestantes=255980 restantesTras21=652
+    pasosRestantesTras21=152586 liberadosTotales=123
+    pasosTotales=6261537 solapeCon13=91 pasosSolape=6005557`.
+    En la misma corrida: equivalencia A36 intacta (`identicas=229` con
+    `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/A47/
+    A48 intactos y snapshots `pasosPuro=1000000` /
+    `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): el
+    incremental de los 8 sobre la cola de A46 es 32 bloques y 255980
+    pasos (62,7 % de los 408566; totales 123 bloques/6261537 pasos =
+    97,6 % de los contaminados), y el solape con los 13 es completo por
+    monotonía (los 91 ya liberados, 6005557 pasos, no son desbloqueo
+    nuevo). Nada de que «arreglando X» la ruta acumulativa sea viable
+    (medición posterior y decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.030s` / `ok      nucleo/cpu 0.014s`.

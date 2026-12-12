@@ -5886,6 +5886,75 @@
     se liberó con `go clean -cache` sin borrar temporales
     ajenos.
 
+- Entrega B81 (2026-12-11, misma rama, sin push; commits `e394680`
+  modelo, `a38964f` tests —este handoff va en el siguiente).
+  Modelo mínimo `UIStackView` sin camino paralelo, reutilizando
+  vistas con frame (`initWithFrame:`/`setFrame:`), round-trip
+  entero r2→r0 (como B66/B76) y el getter `frame` sret existente.
+  Superficie EXACTA por `_objc_msgSend`:
+  `setAxis:`/`axis`, `setSpacing:`/`spacing`,
+  `addArrangedSubview:` (identidad en orden por test).
+  - DEFECTOS DECLARADOS tras alloc/init: axis **0** (vertical),
+    spacing **0**. El eje se guarda tal cual (layout horizontal
+    solo si vale 1); spacing negativo clampea a 0 al fijar
+    (declarado, fijado por test con −5). Round-trip discriminante
+    en dos objetos (1/12 vs 0/7, sin contagio).
+  - SEGUNDA ADJUNCIÓN DECLARADA: la misma vista dos veces al
+    mismo stack se **ignora** (espejo recognizers B42; fijado por
+    test: una sola arranged y frame completo de rect único).
+  - LAYOUT (semántica ÚNICA declarada): reparto por franjas en
+    orden recalculado al añadir arranged subviews y en los
+    setters `setAxis:`/`setSpacing:`/`setFrame:` (e
+    `initWithFrame:`) del stack. Vertical: ancho completo, alto =
+    división entera de (alto − spacing×(n−1)) entre n desde
+    rect.y, resto entero al último (espejo B68); horizontal
+    análogo por anchura desde rect.x. Fijado por test con getter
+    `frame` (dispatch sret): stack (0,0,300,320) spacing 10 →
+    (0,0,300,100)/(0,110,300,100)/(0,220,300,100) exactos; al
+    fijar spacing 0 recalcula 106/106/108 (resto al último) y al
+    fijar frame alto 100 → 33/33/34; horizontal 93/93/94 en
+    orden y retorno a vertical por setter. Sin arranged
+    subviews: sin crash.
+  - SPACING SIN ESPACIO (declarado): si
+    spacing×(n−1) ≥ dimensión, los tamaños se clampean a **0**
+    (las posiciones siguen avanzando por spacing); fijado por
+    test (alto 100, spacing 60, n=3 → altos 0).
+  - Pintado: las subviews se pintan por el camino compartido con
+    sus frames nuevos (volcado de píxeles en las franjas
+    superior/central verificado); sin frame del stack, rect cero
+    declarado, layout sin crash y propiedades operativas.
+  - FUERA DE ALCANCE DECLARADO (no modelado, no afirmado):
+    distribution por contenido / distribution modes, alignment
+    fino, constraints y auto-layout real.
+  - Nota de entorno: el disco estaba al 100 % (1,7M libres) y
+    se liberó con `go clean -cache` sin borrar temporales
+    ajenos.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestStack' -v ./maquina/
+    === RUN   TestStackDefectoRoundTripB81
+        stackview_b81_test.go:127: stack-defecto-roundtrip: defecto axis 0/spacing 0 y round-trip por objeto sin contagio
+    --- PASS: TestStackDefectoRoundTripB81 (0.00s)
+    === RUN   TestStackFramesVerticalesB81
+        stackview_b81_test.go:176: stack-vertical: tres subrects exactos y recálculo en spacing y frame
+    --- PASS: TestStackFramesVerticalesB81 (0.00s)
+    === RUN   TestStackHorizontalOrdenB81
+        stackview_b81_test.go:205: stack-horizontal: reparto por anchura en orden y retorno a vertical por setter
+    --- PASS: TestStackHorizontalOrdenB81 (0.00s)
+    === RUN   TestStackDuplicadaYSinEspacioB81
+        stackview_b81_test.go:248: stack-duplicada-clamp: duplicada ignorada, sin espacio tamaños a 0 y spacing negativo a 0
+    --- PASS: TestStackDuplicadaYSinEspacioB81 (0.00s)
+    === RUN   TestStackPintadoSinFrameB81
+        stackview_b81_test.go:287: stack-pintado: franjas pintadas con frames nuevos; sin frame rect cero sin crash
+    --- PASS: TestStackPintadoSinFrameB81 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.005s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.240s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

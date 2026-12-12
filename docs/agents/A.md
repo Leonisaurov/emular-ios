@@ -2373,3 +2373,38 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.887s` / `ok      nucleo/cpu 0.010s`.
+
+- A55-RESTOS81 (2026-12-12; commits `3e86339` perfil,
+  `b563ff0` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): caracterización de los
+  218 restantes tras los 81 de A54 por familia residual alcanzada (doble
+  conteo declarado como en A47/A50/A53; cada restante clasificado por
+  todos los grupos que pisa, sin casos especiales por familia) y top.
+  - Tabla literal (idéntica en las dos corridas sanas de 10M salvo
+    TIEMPO; solo pares con `eqTraspasoWasm=true` cuentan, verificado en
+    ambas; grupos abreviados solo en este resumen, la salida trae el
+    texto literal):
+    `A55_GRUPOS_RESTANTES restantes=218 multigrupoResidual=35
+    filas=[extender|bloques=126|pasos=2918;
+    mul|bloques=99|pasos=1869; registro|bloques=28|pasos=226]`;
+    `A55_TOP_RESTANTES sumaTop10=1542 resto=1974
+    totalPasosRestantes=3516 top=[thumb:0x60406:375 extender+mul;
+    thumb:0x60490:240 extender+mul; thumb:0x603AC:165 extender+mul;
+    thumb:0x60456:150 extender+mul; thumb:0x6A0DA:122 extender;
+    thumb:0x60380:120 extender+mul; thumb:0x62120:98 registro;
+    thumb:0x644C6:98 extender; thumb:0x6035C:90 extender+mul;
+    thumb:0x644B0:84 extender]`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    A47/A48/A49/A50/A51/A52/A53/A54 intactos y snapshots
+    `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): tras
+    los 81 quedan solo tres familias residuales y la cola es pequeña y
+    dispersa —ningún bloque domina (el mayor, `0x60406` = 10,7 % de los
+    3516; top-10 = 43,9 %) y el solapamiento residual es el binomio
+    extender+mul en el top (seis de diez)—. Nada de que «arreglando X»
+    la ruta acumulativa sea viable (medición posterior y decisión D5,
+    fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.917s` / `ok      nucleo/cpu 0.009s`.

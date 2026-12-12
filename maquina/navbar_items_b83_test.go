@@ -235,3 +235,123 @@ func TestNavItemsSinAccionSinItemsB83(t *testing.T) {
 	}
 	t.Logf("navitems-sinaccion-sinitems: zonas sin dispatch declarado y camino normal intacto")
 }
+
+// TestNavItemsCruceOpuestaB83 (condición del crítico B83-1):
+// began en una zona y ended en la OPUESTA no despacha ningún item
+// (ni el de began ni el de ended), la captura queda limpia y un
+// tercer toque se comporta como la línea base (centro sin
+// captura; un tap completo posterior en zona sí despacha).
+func TestNavItemsCruceOpuestaB83(t *testing.T) {
+	// Izquierda -> derecha.
+	m, barObj, izq, der := crearNavItemsB83(t)
+	fijarAmbosB83(t, m, barObj, izq, der)
+	enviarPanB27(t, m, "began", 30, 22)
+	if !m.navItemActivo || !m.navItemEsIzq {
+		t.Fatalf("began izquierdo: activo=%v izq=%v, esperado captura izquierda", m.navItemActivo, m.navItemEsIzq)
+	}
+	enviarPanB27(t, m, "ended", 290, 22)
+	if m.Registros.R[15] == impNavIzqB83 || m.Registros.R[15] == impNavDerB83 {
+		t.Fatalf("cruce izq->der despachó: PC=0x%X, esperado ningún item", m.Registros.R[15])
+	}
+	if m.navItemActivo || m.navItemBar != 0 || m.navItemObj != 0 {
+		t.Fatalf("captura residual tras cruce: activo=%v bar=0x%X item=0x%X, esperado limpia", m.navItemActivo, m.navItemBar, m.navItemObj)
+	}
+	// Tercer toque en el centro: línea base (sin captura ni dispatch).
+	enviarPanB27(t, m, "began", 160, 22)
+	if m.navItemActivo {
+		t.Fatal("tercer toque en centro capturó tras el cruce (tracking residual)")
+	}
+	enviarPanB27(t, m, "ended", 160, 22)
+	if m.Registros.R[15] == impNavIzqB83 || m.Registros.R[15] == impNavDerB83 {
+		t.Fatalf("tercer toque en centro despachó: PC=0x%X", m.Registros.R[15])
+	}
+	// Y un tap completo en zona vuelve a despachar (sin zombie).
+	enviarPanB27(t, m, "began", 30, 22)
+	enviarPanB27(t, m, "ended", 30, 22)
+	if m.Registros.R[15] != impNavIzqB83 {
+		t.Fatalf("tap izquierdo tras el cruce: PC=0x%X, esperado IMP izquierdo (recuperación limpia)", m.Registros.R[15])
+	}
+
+	// Derecha -> izquierda (sentido simétrico).
+	m2, barObj2, izq2, der2 := crearNavItemsB83(t)
+	fijarAmbosB83(t, m2, barObj2, izq2, der2)
+	enviarPanB27(t, m2, "began", 290, 22)
+	if !m2.navItemActivo || m2.navItemEsIzq {
+		t.Fatalf("began derecho: activo=%v izq=%v, esperado captura derecha", m2.navItemActivo, m2.navItemEsIzq)
+	}
+	enviarPanB27(t, m2, "ended", 30, 22)
+	if m2.Registros.R[15] == impNavIzqB83 || m2.Registros.R[15] == impNavDerB83 {
+		t.Fatalf("cruce der->izq despachó: PC=0x%X, esperado ningún item", m2.Registros.R[15])
+	}
+	if m2.navItemActivo || m2.navItemBar != 0 || m2.navItemObj != 0 {
+		t.Fatalf("captura residual tras cruce der->izq: activo=%v bar=0x%X item=0x%X", m2.navItemActivo, m2.navItemBar, m2.navItemObj)
+	}
+	enviarPanB27(t, m2, "began", 290, 22)
+	enviarPanB27(t, m2, "ended", 290, 22)
+	if m2.Registros.R[15] != impNavDerB83 {
+		t.Fatalf("tap derecho tras el cruce: PC=0x%X, esperado IMP derecho (recuperación limpia)", m2.Registros.R[15])
+	}
+	t.Logf("navitems-cruce-opuesta: izq->der y der->izq sin dispatch, captura limpia y recuperación")
+}
+
+// adjuntarScrollNavB83 inserta un UIScrollView (0,0,320,480) con
+// ContentOffsetX=40 entre la ventana y la barra, y desplaza el
+// rect de la barra en coords de contenido a (60,0,320,44): el
+// rect EFECTIVO queda (20,0,320,44) (transformadaScrollHit).
+func adjuntarScrollNavB83(t *testing.T, m *Maquina, barObj uint32) {
+	t.Helper()
+	const scrObj = 0x4300
+	ventana := m.HLE.Ventana
+	m.HLE.Instancias[scrObj] = "UIScrollView"
+	m.HLE.Vistas[scrObj] = &VistaUI{Objeto: scrObj, Clase: "UIScrollView", Rect: [4]float32{0, 0, 320, 480}, Padre: ventana, Visible: true,
+		NumeroLineas: 1, ScrollHabilitado: true, ContentAncho: 400, ContentAlto: 480, ContentOffsetX: 40, ContentOffsetY: 0, Subvistas: []uint32{barObj}}
+	m.HLE.Vistas[ventana].Subvistas = []uint32{scrObj}
+	barra := m.HLE.Vistas[barObj]
+	barra.Padre = scrObj
+	barra.Rect = [4]float32{60, 0, 320, 44}
+}
+
+// TestNavItemsScrollDesplazadoB83 (condición del crítico B83-2):
+// con la barra bajo un scroll desplazado (offset x=40, rect
+// efectivo x=20), el slot deriva del rect EFECTIVO: el tap en la
+// zona izquierda efectiva (x=50) despacha el item izquierdo, y
+// el tap en la coordenada absoluta que sin scroll sería
+// izquierda pero efectiva es centro (x=90) no despacha nada.
+func TestNavItemsScrollDesplazadoB83(t *testing.T) {
+	tapScroll := func(x float32) (*Maquina, uint32) {
+		t.Helper()
+		m, barObj, izq, der := crearNavItemsB83(t)
+		fijarAmbosB83(t, m, barObj, izq, der)
+		adjuntarScrollNavB83(t, m, barObj)
+		enviarPanB27(t, m, "began", x, 22)
+		activo := m.navItemActivo
+		enviarPanB27(t, m, "ended", x, 22)
+		_ = activo
+		return m, m.Registros.R[15]
+	}
+
+	// x=50: efectiva rel=30 (<60, izquierda); absoluta rel=-10 (fuera).
+	m, pc := tapScroll(50)
+	if pc != impNavIzqB83 {
+		t.Fatalf("tap en izquierda efectiva (x=50): PC=0x%X, esperado IMP izquierdo 0x%X", pc, impNavIzqB83)
+	}
+	if m.navItemActivo {
+		t.Fatal("la captura no se limpió tras el tap efectivo")
+	}
+
+	// x=90: absoluta rel=30 (sería izquierda sin scroll) pero
+	// efectiva rel=70 (centro): sin captura ni dispatch.
+	m2, barObj2, izq2, der2 := crearNavItemsB83(t)
+	fijarAmbosB83(t, m2, barObj2, izq2, der2)
+	adjuntarScrollNavB83(t, m2, barObj2)
+	enviarPanB27(t, m2, "began", 90, 22)
+	capturo := m2.navItemActivo
+	enviarPanB27(t, m2, "ended", 90, 22)
+	if capturo {
+		t.Fatal("x=90 (centro efectivo) capturó como si la zona fuera absoluta")
+	}
+	if m2.Registros.R[15] == impNavIzqB83 || m2.Registros.R[15] == impNavDerB83 {
+		t.Fatalf("x=90 despachó un item: PC=0x%X, esperado ninguno (centro efectivo)", m2.Registros.R[15])
+	}
+	t.Logf("navitems-scroll: el slot deriva del rect efectivo (offset x=40), no del absoluto")
+}

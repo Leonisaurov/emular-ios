@@ -5712,6 +5712,48 @@
     ok  \tnucleo/loader\t0.005s
     ```
 
+- Condición del crítico B79 (commits `6ad245e` modelo,
+  `e9ea3f9` test —esta nota va en el siguiente): corrección de
+  la afirmación de destino de la entrada B79. Vía (a) ejecutada:
+  con bypass, el tail de entrega genérica impone la vista
+  destino guardada en el ítem como receptora — IMP =
+  `Metodos[claseDestino][selector]` y receptor =
+  `bypassVista` (`maquina/dyld.go:4814`) — y la entrega directa
+  salta la cadena de controles solapados (botón/switch/…; rama
+  bypass antes de esa cadena, `maquina/dyld.go:4836` zona, con
+  su fallback «sin handler en vista destino» si la destino no
+  tiene IMP touches*). Sin segundo evento concurrente: el
+  drenado secuencial de B79 se conserva (primero el IMP del
+  recognizer, después el drenado al drenar en
+  `FinalizarEvento`). La vía normal sin bypass no cambia
+  (`receptorVista` = `VistaObjeto`, misma línea de
+  `iniciarEvento`).
+  - Test discriminante nuevo
+    (`TestCancelsTouchesFalseDestinoAdjuntoB79`): pan adjunto a
+    la vista A (clase `UIView`, IMPs propios 0x7201/0x7200) con
+    `VistaObjeto` = otra vista B (`VistaPrueba`, 0x7101/0x7100)
+    y un `UISwitch` solapado sobre el punto de ended. Tras cada
+    IMP del recognizer, moved/ended van a A (0x7201/0x7200),
+    nunca a B ni al switch (sin togglear); el pan despacha
+    began/changed/ended y cierra a `possible` sin duplicar.
+    Observable declarado: PCs de los IMPs touches* propios de
+    cada vista en el arnés. Conservados intactos: true = línea
+    base B78, pinch excluido, sin-captura sin bypass, `enabled`
+    B70.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestCancelsTouches' -v ./maquina/
+    === RUN   TestCancelsTouchesFalseDestinoAdjuntoB79
+        cancelstouches_b78_test.go:357: cancels-false-destino: moved/ended van a la vista adjunta A (0x7201/0x7200), no a VistaObjeto ni al switch
+    --- PASS: TestCancelsTouchesFalseDestinoAdjuntoB79 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.005s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.362s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

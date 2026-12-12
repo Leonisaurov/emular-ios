@@ -2470,3 +2470,35 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.968s` / `ok      nucleo/cpu 0.010s`.
+
+- A58-ACUMULADO-CADENA (2026-12-12; commits `73c885a` perfil,
+  `98b5161` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): consolidación y
+  verificación de la cadena de sensibilidades en una sola corrida sana
+  (cada etapa contra su conjunto, por subconjunto sobre los 775; mismos
+  conjuntos derivados en A46/A49/A51/A52/A54/A56/A57, sin listas nuevas).
+  - Tabla literal (idéntica en las dos corridas sanas de 10M salvo
+    TIEMPO; solo pares con `eqTraspasoWasm=true` cuentan, verificado en
+    ambas):
+    `A58_CADENA etapas=[13:91/6005557:+91/6005557;
+    21:123/6261537:+32/255980; 30:144/6338019:+21/76482;
+    75:496/6378300:+352/40281; 81:557/6410607:+61/32307;
+    99:747/6413897:+190/3290; 103:775/6414123:+28/226]
+    conjuntosMonotonos=true acumuladosMonotonos=true cierre775=true`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A44/A45/A46/
+    A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57 intactos y snapshots
+    `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad): la
+    cadena queda verificada de una vez —conjuntos monótonos por
+    construcción y por comprobación explícita, acumulados monótonos,
+    incrementos como diferencias de los acumulados computados aquí (la
+    suma cierra en 775/6414123) y cada intermedio coincide con el medido
+    en su etapa histórica—; el cierre 775/6414123 es por construcción al
+    excluir el censo completo de 103, no evidencia de viabilidad, y el
+    grueso de los pasos ya viene desbloqueado en los 13 iniciales (93,6 %
+    de los contaminados). Nada de que «arreglando X» la ruta acumulativa
+    sea viable (medición posterior y decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.992s` / `ok      nucleo/cpu 0.012s`.

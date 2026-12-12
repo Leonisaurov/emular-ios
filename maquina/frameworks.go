@@ -584,6 +584,13 @@ type VistaUI struct {
 	SliderTarget uint32  `json:"-"`
 	SliderAccion string  `json:"slider_accion,omitempty"`
 	SliderEvento uint32  `json:"slider_evento,omitempty"`
+	// Enabled de UISlider (B95, solo-slider declarado): invertido
+	// por dentro —cero (defecto) = habilitado en todo sitio de
+	// creación; la vista del slider NO nace en alloc (perezosa
+	// vía obtenerVista en init/setValue), así que el defecto
+	// vale por valor cero y el getter sin vista devuelve true
+	// sin crearla.
+	SliderDeshabilitado bool `json:"-"`
 	// UIProgressView mínimo (B51): progreso en [0,1] (clamp en el
 	// setter setProgress:animated:; el flag animated se ignora
 	// declarado, sin animación modelada). Sin target/action ni

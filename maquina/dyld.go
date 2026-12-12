@@ -2301,6 +2301,15 @@ func (m *Maquina) Llamar(simbolo string) error {
 				m.Registros.R[0] = receptor
 				break
 			}
+			if clase == "UISlider" {
+				// B95: solo UISlider en esta tarea (fuera el resto
+				// de UIControl, declarado). Invertido por dentro
+				// (cero=habilitado); vista perezosa vía obtenerVista.
+				vista := m.HLE.obtenerVista(receptor, clase)
+				vista.SliderDeshabilitado = m.Registros.R[2] == 0
+				m.Registros.R[0] = receptor
+				break
+			}
 			recog := m.panRecogDe(receptor)
 			recog.Habilitado = m.Registros.R[2] != 0
 			if !recog.Habilitado && m.panRecogActivo && m.panRecogObj == receptor {
@@ -2343,6 +2352,16 @@ func (m *Maquina) Llamar(simbolo string) error {
 				// B93: getter del switch (cero=habilitado; sin
 				// vista también true, sin crear la vista).
 				if vista, ok := m.HLE.Vistas[receptor]; ok && vista.SwitchDeshabilitado {
+					m.Registros.R[0] = 0
+				} else {
+					m.Registros.R[0] = 1
+				}
+				break
+			}
+			if clase == "UISlider" {
+				// B95: getter del slider (cero=habilitado; sin
+				// vista también true, sin crear la vista).
+				if vista, ok := m.HLE.Vistas[receptor]; ok && vista.SliderDeshabilitado {
 					m.Registros.R[0] = 0
 				} else {
 					m.Registros.R[0] = 1
@@ -6041,6 +6060,9 @@ func (m *Maquina) sliderCandidato(x, y float32) uint32 {
 	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
 	for _, objeto := range objetos {
 		vista := m.HLE.Vistas[objeto]
+		if vista.SliderDeshabilitado {
+			continue // B95: deshabilitado no es candidato (su began sigue la cadena normal)
+		}
 		dx, dy, _ := m.transformadaScrollHit(objeto)
 		effX, effY := vista.Rect[0]+dx, vista.Rect[1]+dy
 		if x < effX || x > effX+vista.Rect[2] || y < effY || y > effY+vista.Rect[3] {
@@ -6073,6 +6095,11 @@ func fraccionSlider(v *VistaUI) float32 {
 func (m *Maquina) aplicarSliderDesdeX(objeto uint32, x float32, desdeGestual bool) {
 	vista, ok := m.HLE.Vistas[objeto]
 	if !ok || vista.Rect[2] <= 0 {
+		return
+	}
+	if vista.SliderDeshabilitado {
+		// B95: sin cambio de valor ni valueChanged (disable a
+		// mitad de gesto incluido; el bloque ended limpia la captura).
 		return
 	}
 	minv, maxv := vista.SliderMinimo, vista.sliderMaxEfectivo()

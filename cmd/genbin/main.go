@@ -452,4 +452,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B121: cuadragésima tercera escena web (indicador deshabilitado) uikit43.json.
+	if err := escribirUIKit43Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

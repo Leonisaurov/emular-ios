@@ -3177,6 +3177,71 @@ func main() {
 			}
 		}
 	}
+	// Sensibilidad registro residual (A57): conjunto exacto = no-emisibles
+	// registro fuera del banco fuera de los 99 excluidos en A56. Se excluye
+	// además y se recalcula por subconjunto sobre los restantes tras A56
+	// (cada bloque una vez). Se computa también el total acumulado sobre
+	// los 775 contaminados de A40 con el conjunto excluido total, y el
+	// detalle de cualquier no liberado (grupos fuera del total alcanzados).
+	residReg57 := map[recompilador.ClaveBloque]bool{}
+	for c57 := range noEmisibles38 {
+		if !excluidos56[c57] && strings.Contains(grupoPorBloque38[c57], "registro fuera del banco") {
+			residReg57[c57] = true
+		}
+	}
+	excluidos57 := map[recompilador.ClaveBloque]bool{}
+	for c57 := range excluidos56 {
+		excluidos57[c57] = true
+	}
+	for c57 := range residReg57 {
+		excluidos57[c57] = true
+	}
+	restantesTras99_57 := []recompilador.ClaveBloque{}
+	for _, clave57 := range restantes55 {
+		libre56_57 := len(conjuntosAlcanzados45[clave57]) > 0
+		for _, c57 := range conjuntosAlcanzados45[clave57] {
+			if !excluidos56[c57] {
+				libre56_57 = false
+				break
+			}
+		}
+		if !libre56_57 {
+			restantesTras99_57 = append(restantesTras99_57, clave57)
+		}
+	}
+	liberados57, pasosLiberados57 := 0, 0
+	noLiberados57, pasosNoLiberados57 := 0, 0
+	gruposFuera57 := map[string]bool{}
+	for _, clave57 := range restantesTras99_57 {
+		libre57 := len(conjuntosAlcanzados45[clave57]) > 0
+		for _, c57 := range conjuntosAlcanzados45[clave57] {
+			if !excluidos57[c57] {
+				libre57 = false
+				gruposFuera57[grupoPorBloque38[c57]] = true
+			}
+		}
+		if libre57 {
+			liberados57++
+			pasosLiberados57 += pasosPorBloque40[clave57]
+		} else {
+			noLiberados57++
+			pasosNoLiberados57 += pasosPorBloque40[clave57]
+		}
+	}
+	liberadosTotales57, pasosTotales57 := 0, 0
+	for _, clave57 := range contaminadosLista40 {
+		libre57 := len(conjuntosAlcanzados45[clave57]) > 0
+		for _, c57 := range conjuntosAlcanzados45[clave57] {
+			if !excluidos57[c57] {
+				libre57 = false
+				break
+			}
+		}
+		if libre57 {
+			liberadosTotales57++
+			pasosTotales57 += pasosPorBloque40[clave57]
+		}
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -3496,5 +3561,12 @@ func main() {
 		sumaTopRestantes55, totalPasosRestantes55-sumaTopRestantes55, totalPasosRestantes55, strings.Join(partesTopRestantes55, ";"))
 	fmt.Printf("A56_SENSIBILIDAD excluyeTotal=%d extMulResidual=%d liberadosEntreRestantes=%d pasosLiberados=%d restantes=%d pasosRestantes=%d tocanExtMulResidual=%d liberadosDeLosQueTocan=%d noLiberadosQueTocanYPisanOtraFamilia=%d pasosNoLiberadosQueTocan=%d nota=recalculoPorSubconjunto81MasExtMulResiduales_sinRestarFilasA55\n",
 		len(excluidos56), len(residExtMul56), liberados56, pasosLiberados56, len(restantes55)-liberados56, totalPasosRestantes55-pasosLiberados56, tocanExtMul56, liberadosQueTocan56, noLiberadosQueTocan56, pasosNoLiberadosQueTocan56)
+	gruposFueraLista57 := make([]string, 0, len(gruposFuera57))
+	for g57 := range gruposFuera57 {
+		gruposFueraLista57 = append(gruposFueraLista57, g57)
+	}
+	sort.Strings(gruposFueraLista57)
+	fmt.Printf("A57_SENSIBILIDAD excluyeTotal=%d registroResidual=%d liberadosEntreRestantes=%d pasosLiberados=%d restantes=%d pasosRestantes=%d noLiberados=%d pasosNoLiberados=%d gruposFuera=[%s] liberadosTotales775=%d pasosTotales775=%d nota=recalculoPorSubconjunto99MasRegistroResidual_sinRestarFilas_total775ComputadoEnEstaPasada\n",
+		len(excluidos57), len(residReg57), liberados57, pasosLiberados57, len(restantesTras99_57)-liberados57, (totalPasosRestantes55-pasosLiberados56)-pasosLiberados57, noLiberados57, pasosNoLiberados57, strings.Join(gruposFueraLista57, "+"), liberadosTotales57, pasosTotales57)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

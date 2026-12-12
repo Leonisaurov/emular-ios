@@ -20049,3 +20049,13 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `make build-js`.
 - Salida: cherry-pick limpio; tests `ok`; build js ok.
 - Estado: HECHO. Siguiente vía: A70-crítica/B92 en curso; el frente V queda libre tras V35.
+
+### 2026-12-12 07:05 — B92 integrada (escena botón deshabilitado); B93 y V36 asignadas
+- Objetivo: integrar B92 (trigésima primera escena UIKit con UIButton deshabilitado) cumpliendo las condiciones del integrador de su crítico.
+- Hecho: cherry-pick `f880388`..`c93c831` → `main` (`3d4ea7d`..`89d3867` en la línea integrada, sobre la línea real de B91 —nunca merge—): la demo deshabilita su primer botón con `setEnabled:0` desde su ARM (el test no envía ningún setEnabled) y el test por la vía real asevera por getters `isEnabled` false/true sobre los objetos reales, tap en el deshabilitado (90,42) sin captura ni marca con la cadena normal observable, y tap en el habilitado (250,42) con «DOS» exactamente una vez por igualdad exacta de marcas y delta EventosBucle (la condición documental de la ronda 2 —title asertado dentro del IMP— ya venía integrada desde B90-condición). Verificado en destino: diff = exactamente los 5 ficheros B92, gate `./maquina ./loader` verde tras el cherry-pick, `TestDemoUIKit31B92` en verde con el volcado `uno@0x81D0 off dos@0x81E0 on`, sha256 `dd21dafb…4e9a8d2b5d` reverificado y regeneración completa de genbin sin cambios (árbol limpio, 31 escenas byte a byte idénticas); el 8766 sirve la ruta (`200 1735`), aún sin entrada en el manifiesto. Creadas B93 (`enabled` de UISwitch) y V36 (registrar uikit31) asignadas a B y V.
+- Comando: `git cherry-pick f880388 806459d c93c831`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestDemoUIKit31B92' -v ./maquina/`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
+- Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok`; regeneración sin cambios; `200 1735`.
+- Estado: HECHO. Siguiente vía: A70-crítica/B93/V36 en curso.

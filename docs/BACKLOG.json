@@ -3156,7 +3156,7 @@
       "prioridad": 4,
       "dependencias": ["B98-DEMO-STEPPER-ENABLED"],
       "criterios_aceptacion": ["round-trip setEnabled:/isEnabled discriminante en dos segmentados (defecto true; mecánica exacta del defecto declarada con líneas como en B91-condición)", "con false el tap en cualquier segmento no cambia selectedSegmentIndex (getter inalterado) ni despacha (delta 0); rehabilitar restaura selección+dispatch exactamente una vez por tap (delta asertado)", "sin regresión B1-B98 (suite completa en verde, incl. segmentados habilitados); resto de UIControl fuera de alcance declarado sin afirmar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/frameworks.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "8082045",
@@ -3188,6 +3188,19 @@
       "commit_base": "3c9b9d8",
       "evidencia": "A74: solo 6 combinaciones de pares tienen ≥1 compartido (21 pares, Σ=718) con la enumeración corregida de cruces (4) e intra-grupo (2); qué patrones de grupos alcanza cada contaminado con k≥1 no está emitido",
       "proxima_accion": "Emitir la distribución de patrones de grupos alcanzados entre los 310 contaminados con k≥1, reconciliando con A70"
+    },
+    {
+      "id": "B100-DEMO-SEGMENTED-ENABLED",
+      "objetivo": "Escena web ejecutable con segmentado deshabilitado (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): la demo crea DOS UISegmentedControl con segmentos, deshabilita uno con setEnabled:0 desde la propia demo (el otro queda habilitado por defecto); el test por la vía real asevera sin-cambio de selección del deshabilitado y cambio+dispatch del habilitado exactamente una vez por tap",
+      "prioridad": 4,
+      "dependencias": ["B99-SEGMENTED-ENABLED"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar y el test asevera sin-cambio del deshabilitado (selectedSegmentIndex por getter inalterado) y cambio+dispatch del habilitado exactamente una vez, con volcados literales", "generador determinista sin regresión en escenas 1-34 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B99 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "d535b7b",
+      "evidencia": "B99 integrada (enabled solo-UISegmentedControl con defecto perezoso por valor cero y sin-cambio fijado por getter en destino); el segmentado deshabilitado no tiene escena web todavía",
+      "proxima_accion": "Generar escena con un segmentado deshabilitado desde la demo y test de taps por segmento por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

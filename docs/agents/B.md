@@ -6702,6 +6702,65 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B91 (2026-12-11, misma rama, sin push; commits `8ad3393`
+  modelo, `169a576` tests —este handoff va en el siguiente).
+  Flag `enabled` de `UIButton` sobre su superficie existente (un
+  solo target/action registrados por botón; el único evento que
+  hoy despacha es el ended tipo touchUpInside por hit-test en
+  el tail tras Boton —sin captura began propia en el modelo—),
+  reutilizando los patrones B70 (recognizers) y B89 (bar items)
+  distinguidos por clase del receptor en el caso existente, sin
+  camino paralelo:
+  `setEnabled:` (bool r2, ≠0 habilita como B70/B89) e
+  `isEnabled` (bool 0/1 en r0). Alcance SOLO-UIButton declarado:
+  switch/slider/stepper/segmentado/pagecontrol/searchbar/picker
+  NO cambian (su enabled no se afirma).
+  - MECÁNICA DEL DEFECTO (exacta): el flag interno es invertido
+    (`Deshabilitado`, cero = habilitado), así que el defecto
+    TRUE vale en todo sitio de creación (`alloc`,
+    `buttonWithType:`, `initWithFrame:`/`setFrame:`) sin que
+    ninguno lo fije a true — por valor cero, no «nace en alloc»
+    como afirmación de código; el getter tras alloc a secas es
+    true sin crear estado (fijado por test). Flag por objeto sin
+    contagio entre botones, round-trip con basura ≠0 incluido.
+  - SEMÁNTICA (fijada por test): con false el tap completo
+    (began+ended) sobre el botón NO despacha su acción: el
+    hit-test único de ended (`despacharBotonUIKit`) lo salta y
+    el toque sigue su cadena normal observable (vista genérica
+    0x7100); rehabilitar con `setEnabled:1` restaura el dispatch
+    con el IMP capturado exactamente una vez por tap. Disable a
+    mitad de gesto (began habilitado → `setEnabled:0` → ended)
+    sin dispatch, espejo del pin B89, con tap posterior tampoco
+    despachando hasta rehabilitar. Un botón deshabilitado
+    superpuesto encima (objeto mayor) NO bloquea al habilitado
+    debajo: el bucle descendente lo salta y alcanza al de debajo
+    (fijado por test). Precedencia del botón intacta (primero en
+    el tail: Boton > TabBar > … > Switch). Sin items
+    deshabilitados el comportamiento es el de siempre (suite
+    verde).
+  - PINTADO DECLARADO: sin distinción visual por enabled (el
+    pintor no distingue habilitado de deshabilitado y no se
+    inventa ningún gris); el dispatch es la evidencia.
+  - Salidas literales:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestButtonEnabled' -v ./maquina/
+    === RUN   TestButtonEnabledRoundTripB91
+        button_enabled_b91_test.go:111: button-enabled-roundtrip: defecto true, round-trip con basura y sin contagio
+    --- PASS: TestButtonEnabledRoundTripB91 (0.00s)
+    === RUN   TestButtonEnabledDeshabilitadoB91
+        button_enabled_b91_test.go:133: button-enabled-servicio: deshabilitado sin dispatch, vecino intacto y rehabilitado restaura
+    --- PASS: TestButtonEnabledDeshabilitadoB91 (0.00s)
+    === RUN   TestButtonEnabledMitadVecinoB91
+        button_enabled_b91_test.go:175: button-enabled-mitad-vecino: mitad sin dispatch y superpuesto deshabilitado no bloquea
+    --- PASS: TestButtonEnabledMitadVecinoB91 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.490s
+    ok  \tnucleo/loader\t0.002s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

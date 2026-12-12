@@ -8882,6 +8882,69 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B122 (2026-12-11, misma rama, sin push; commits
+  `e795421` escena 44 generador+JSON, `015112d` test —este
+  handoff va en el siguiente). Cuadragésima cuarta escena web
+  ejecutable con progress deshabilitado
+  `web/demos/uikit44.json` (bundle `demo.nucleo.uikit44`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit44.json`, 1412 B, sha256 nuevo
+  `6f0dc406…6016d073f0168`), generada por
+  `cmd/genbin/uikit44.go` reutilizando el mini-ensamblador y el
+  campo `clases`, patrón de las escenas habilitado/deshabilitado
+  previas (escenas 1–43 y demás fixtures de genbin byte a byte
+  intactos: árbol limpio tras regenerar dos veces). Mapa: el
+  ARM de la demo crea por `_objc_msgSend` (svc #7) la ventana
+  clave visible y DOS `UIProgressView` disjuntos
+  (20,20,280,20) y (20,70,280,20) (estructura y primer frame de
+  la escena 11/B52), cada uno con progreso inicial 0.25 fijado
+  desde la demo SOLO con `setProgress:animated:` (superficie
+  B51/B119: float en r2 con clamp [0,1], `animated` ignorado
+  declarado) y DESHABILITA el primero con `setEnabled:0` desde
+  la propia demo DESPUÉS de fijar ambos progresos — orden
+  obligado declarado (deshabilitar antes bloquearía el propio
+  setter por la guarda B119 y el getter leería el defecto 0).
+  Semántica exacta de B119 (solo-UIProgressView; el otro queda
+  en su defecto true por valor cero). Sin delegate ni
+  `metodos`: esta superficie no despacha IMPs para esta clase;
+  la evidencia es el getter `progress`. Test por la vía real
+  (`TestDemoUIKit44B122`: loader JSON → `Ejecutar`, sin montar
+  HLE a mano ni fijar `UIActiva` — promoción V5 en el primer
+  toque; objetos localizados por rect disjunto, no por
+  posición en fixture—): `isEnabled`/progreso por getters
+  svc #7 de ambos objetos reales = false/0,25 y true/0,25 —el
+  valor se lee tras deshabilitar el primero: el orden
+  fijar→deshabilitar queda fijado por el getter—; (a) tap
+  (160,30) + `setProgress:animated:` a 0.75 y a 2.0 sobre el
+  DESHABILITADO ⇒ sin mutación tras CADA intento (getter
+  inalterado 0,25, ni clamp), cadena normal observable (delta
+  `EventosBucle` 0; tap genérico sin candidato en ambos
+  estados, declarado); (b) tap (160,80) + setters equivalentes
+  sobre el HABILITADO ⇒ progreso exactamente 1,0 tras 2.0
+  (clamp) y exactamente 0,5 tras el siguiente setter (efecto
+  exactamente-una-vez por getter, como en B119). Determinismo:
+  dos regeneraciones seguidas dejan el árbol limpio y el mismo
+  sha256. Servida en el 8773 (sigue vivo):
+  `curl …/demos/uikit44.json` → `200 1412`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit44B122 -v ./maquina/
+    === RUN   TestDemoUIKit44B122
+        uikit44_demo_b122_test.go:111: uikit44-demo: ventana=0x4000 uno=0x4004 off dos=0x4008 on ambos=0.25
+        uikit44_demo_b122_test.go:165: uikit44-taps: deshabilitado sin mutacion tras tap/setters; habilitado 1.0 por clamp y 0.5 exactos una vez
+    --- PASS: TestDemoUIKit44B122 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.003s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\\\n' http://127.0.0.1:8773/demos/uikit44.json
+    200 1412
+    $ sha256sum web/demos/uikit44.json
+    6f0dc406a5f4a86539a1305559ab58ee997ac5e00d995ac86c18160d073f0168  web/demos/uikit44.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.458s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

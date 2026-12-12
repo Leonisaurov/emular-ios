@@ -5417,6 +5417,57 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B75 (2026-12-11, misma rama, sin push; commits `0f92472`
+  escena 23 generador+JSON, `a1b5590` test —este handoff va en el
+  siguiente). Vigesimotercera escena web ejecutable con refresh
+  control `web/demos/uikit23.json` (bundle
+  `demo.nucleo.uikit23`, NO registrada en `web/demos.js`: eso lo
+  hará V con esta evidencia; ruta `demos/uikit23.json`, 1282 B,
+  sha256 nuevo `14c134ea…6fa25a184`), generada por
+  `cmd/genbin/uikit23.go` reutilizando el mini-ensamblador y los
+  campos `clases` (escenas 1–22 y demás fixtures de genbin byte a
+  byte intactos: mismos sha256 tras regenerar — en la misma
+  corrida, `git status` limpio tras regenerar dos veces). Mapa:
+  el ARM de la demo crea por `_objc_msgSend` (svc #7) la ventana
+  clave visible y un `UIRefreshControl` con frame (20,20,280,36)
+  hijo de la ventana; crea su título con
+  `[NSString stringWithUTF8String:]` («Actualizando»; receptor =
+  dirección de clase `NSString` registrada en `clases`), se lo
+  fija con `setAttributedTitle:` y lo pone a refrescar con
+  `beginRefreshing` — todo desde la propia demo, semántica exacta
+  de B74 (título NSString en el mismo slot; estado por objeto).
+  Sin IMPs ni marcas nuevas (declarado): la evidencia es el
+  estado leído por getters del objeto real, no un callback.
+  Test por la vía real (`TestDemoUIKit23B75`: loader JSON →
+  `Ejecutar`, sin montar HLE a mano ni fijar `UIActiva`):
+  (a) tras cargar, `attributedTitle` por getter == la identidad
+  fijada por la demo (puntero del modelo, clase `NSString`,
+  contenido «Actualizando») e `isRefreshing` == true por getter;
+  (b) control: `endRefreshing` por dispatch sobre ese mismo
+  control ⇒ `isRefreshing` false por getter, y un segundo
+  `beginRefreshing` ⇒ true (el título no cambia con el ciclo).
+  Determinismo: dos regeneraciones seguidas dejan el árbol
+  limpio y el mismo sha256. Servida en el 8773 (sigue vivo):
+  `curl …/demos/uikit23.json` → `200 1282`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit23B75 -v ./maquina/
+    === RUN   TestDemoUIKit23B75
+        uikit23_demo_b75_test.go:94: uikit23-demo: ventana=0x4000 refresh=0x4004 titulo=0x4008 refrescando por la demo
+        uikit23_demo_b75_test.go:110: uikit23-refresh: titulo e isRefreshing leidos por getter; end->false y begin->true por dispatch
+    --- PASS: TestDemoUIKit23B75 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\n' http://127.0.0.1:8773/demos/uikit23.json
+    200 1282
+    $ sha256sum web/demos/uikit23.json
+    14c134ea414acdaf675b93c40774f6820243fc873ee4cf3ca29f2206fa25a184  web/demos/uikit23.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.218s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

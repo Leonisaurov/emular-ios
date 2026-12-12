@@ -133,6 +133,13 @@ func TestCancelsTouchesTrueEsLineaBaseB78(t *testing.T) {
 func TestCancelsTouchesFalseDobleEntregaB79(t *testing.T) {
 	m, vistaObj, panObj := crearViewB72(t, "pan")
 	adjuntarB72(t, m, vistaObj, panObj)
+	// IMPs touches* propios de la vista adjunta A (clase UIView) en
+	// este arnés: el bypass debe entregar a A (condición B79), no
+	// al VistaObjeto genérico.
+	m.HLE.Metodos["UIView"] = map[string]uint32{
+		"touchesMoved:withEvent:": 0x7101,
+		"touchesEnded:withEvent:": 0x7100,
+	}
 	enviarMensajeHLE(t, m, panObj, "setCancelsTouchesInView:", 0, 0, 0)
 	if cancelaB78(t, m, panObj) {
 		t.Fatal("precondición: flag no quedó false")
@@ -277,4 +284,75 @@ func TestCancelsTouchesFalsePinchNoInteractuaB79(t *testing.T) {
 		t.Fatalf("pinch ended dejó cola=%d, esperado 0", len(m.colaToques))
 	}
 	t.Logf("cancels-false-pinch: pinch con false despacha normal y no encola bypass")
+}
+
+// TestCancelsTouchesFalseDestinoAdjuntoB79 (condición del crítico
+// B79, vía a): el bypass impone la vista DESTINO guardada en el
+// ítem como receptora (su IMP touches*), ni el VistaObjeto
+// genérico ni un control solapado. Fixture: pan adjunto a la
+// vista A (clase UIView, IMPs propios 0x7201/0x7200) con
+// cancels=false; VistaObjeto sigue siendo otra vista B
+// (VistaPrueba, IMPs 0x7101/0x7100); un UISwitch solapado sobre
+// el punto de ended (la cadena normal lo togglearía). Observable
+// discriminante: PCs de A (0x7201/0x7200) tras cerrar cada IMP
+// del recognizer, nunca los de B, y el switch sin togglear; el
+// pan despacha began/changed/ended y cierra a possible.
+func TestCancelsTouchesFalseDestinoAdjuntoB79(t *testing.T) {
+	m, vistaA, panObj := crearViewB72(t, "pan")
+	adjuntarB72(t, m, vistaA, panObj)
+	// A tiene IMPs touches* propios y distinguibles de B (VistaObjeto).
+	m.HLE.Metodos["UIView"] = map[string]uint32{
+		"touchesMoved:withEvent:": 0x7201,
+		"touchesEnded:withEvent:": 0x7200,
+	}
+	if m.HLE.VistaObjeto == vistaA {
+		t.Fatal("precondición: VistaObjeto es A; el discriminante exige B distinto")
+	}
+	// Switch solapado sobre el punto de ended (130,120): rect
+	// (90,110,60,30) hijo de la ventana, visible y alcanzable.
+	ventana := m.HLE.Ventana
+	swObj := uint32(0x9500)
+	m.HLE.Vistas[swObj] = &VistaUI{Objeto: swObj, Clase: "UISwitch", Rect: [4]float32{90, 110, 60, 30}, Padre: ventana, Visible: true, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1}
+	m.HLE.Instancias[swObj] = "UISwitch"
+
+	enviarMensajeHLE(t, m, panObj, "setCancelsTouchesInView:", 0, 0, 0)
+	if cancelaB78(t, m, panObj) {
+		t.Fatal("precondición: flag no quedó false")
+	}
+
+	enviarPanB27(t, m, "began", 100, 100)
+	if m.Registros.R[15] != impPanB45 {
+		t.Fatalf("began: PC=0x%X, esperado el IMP del recognizer", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+
+	enviarPanB27(t, m, "moved", 130, 120)
+	if m.Registros.R[15] != impPanB45 {
+		t.Fatalf("moved: PC=0x%X, esperado el IMP del recognizer primero", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m) // drena bypass -> destino A
+	if m.Registros.R[15] != 0x7201 {
+		t.Fatalf("moved bypass: PC=0x%X, esperado touchesMoved de A 0x7201 (no B 0x7101)", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+
+	enviarPanB27(t, m, "ended", 130, 120)
+	if m.Registros.R[15] != impPanB45 {
+		t.Fatalf("ended: PC=0x%X, esperado el IMP del recognizer primero", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m) // drena bypass -> destino A, sin switch
+	if m.Registros.R[15] != 0x7200 {
+		t.Fatalf("ended bypass: PC=0x%X, esperado touchesEnded de A 0x7200 (no B 0x7100 ni switch)", m.Registros.R[15])
+	}
+	cerrarEventoPanB27(m)
+	if m.HLE.Vistas[swObj].SwitchOn {
+		t.Fatal("el switch solapado toggled con el bypass: la cadena normal no debía consultarlo")
+	}
+	if got := estadoPanB42(t, m, panObj); got != gestoPosible {
+		t.Fatalf("estado tras ended=%d, esperado possible(0) sin duplicar", got)
+	}
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("cierre: cola=%d activo=%v, esperado limpio", len(m.colaToques), m.EventoActivo)
+	}
+	t.Logf("cancels-false-destino: moved/ended van a la vista adjunta A (0x7201/0x7200), no a VistaObjeto ni al switch")
 }

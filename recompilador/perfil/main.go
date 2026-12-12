@@ -3394,6 +3394,62 @@ func main() {
 		// Universo menor que 103 (corrida corta): los puntos >len no se emiten.
 	}
 	cierre61 := denominador61 == suma59 && suma59 == pasosNoEmisibles38
+	// Concentración intra-grupo (A62): por grupo del inventario ordenado
+	// de A59 (mismo orden dentro de cada grupo), top-1 (clave/pasos/% sobre
+	// el total del grupo computado en esta pasada) y top-2 acumulado.
+	// Grupo de 1 bloque: top-1=top-2=el único bloque al 100 % (declarado,
+	// sin inventar un segundo). Totales por grupo reconciliados contra el
+	// desglose de A60 de esta misma pasada (pasosPorGrupo60).
+	denominador62 := map[string]int{}
+	for _, clave62 := range lista59 {
+		denominador62[grupoPorBloque38[clave62]] += pasosPorBloque40[clave62]
+	}
+	coinciden62 := true
+	for g62, p62 := range denominador62 {
+		if pasosPorGrupo60[g62] != p62 {
+			coinciden62 = false
+		}
+	}
+	partes62 := []string{}
+	grupos62 := make([]string, 0, len(denominador62))
+	for g62 := range denominador62 {
+		grupos62 = append(grupos62, g62)
+	}
+	sort.Slice(grupos62, func(i, j int) bool {
+		if denominador62[grupos62[i]] != denominador62[grupos62[j]] {
+			return denominador62[grupos62[i]] > denominador62[grupos62[j]]
+		}
+		return grupos62[i] < grupos62[j]
+	})
+	for _, g62 := range grupos62 {
+		// Miembros del grupo en el orden del inventario (pasos desc).
+		top1Clave62 := recompilador.ClaveBloque{}
+		top1Pasos62, top2Acum62 := 0, 0
+		vistos62 := 0
+		for _, clave62 := range lista59 {
+			if grupoPorBloque38[clave62] != g62 {
+				continue
+			}
+			if vistos62 == 0 {
+				top1Clave62 = clave62
+				top1Pasos62 = pasosPorBloque40[clave62]
+			}
+			if vistos62 < 2 {
+				top2Acum62 += pasosPorBloque40[clave62]
+			}
+			vistos62++
+		}
+		pctTop1_62, pctTop2_62 := 0.0, 0.0
+		if denominador62[g62] > 0 {
+			pctTop1_62 = float64(top1Pasos62) * 100 / float64(denominador62[g62])
+			pctTop2_62 = float64(top2Acum62) * 100 / float64(denominador62[g62])
+		}
+		unico62 := ""
+		if vistos62 == 1 {
+			unico62 = "|unico=true(top2=top1)"
+		}
+		partes62 = append(partes62, fmt.Sprintf("%s|bloques=%d|total=%d|top1=%s:%d/%.2f%%|top2Acum=%d/%.2f%%%s", g62, vistos62, denominador62[g62], top1Clave62.String(), top1Pasos62, pctTop1_62, top2Acum62, pctTop2_62, unico62))
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -3731,5 +3787,7 @@ func main() {
 		strings.Join(partesGrupos60, ";"), sumaGrupos60, suma59, sumaGrupos60 == suma59)
 	fmt.Printf("A61_CURVA puntos=[%s] denominador=%d cierre103=%v nota=prefijosDelInventarioOrdenadoA59_denominadorComputadoEnEstaPasada\n",
 		strings.Join(partes61, ";"), denominador61, cierre61)
+	fmt.Printf("A62_GRUPOS grupos=[%s] totalesCoincidenA60=%v nota=top1Top2IntraGrupoSobreTotalDelGrupoComputadoEnEstaPasada_ordenGrupoPasosDesc\n",
+		strings.Join(partes62, ";"), coinciden62)
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

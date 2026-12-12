@@ -135,6 +135,15 @@ func PintarJerarquiaEn(destino []byte, ancho, alto int, j JerarquiaVistas) {
 	PintarJerarquiaEnEscala(destino, ancho, alto, j, 1)
 }
 
+// Puntos del page control (B66, DECLARADO): paso entre centros
+// 16 pt y diámetro 8 pt; la página actual se pinta en blanco
+// (ColorTexto2D) y las demás con el derivado
+// ColorVista2D("UIPageControl#off") (no son colores de UIKit).
+const (
+	pasoPuntoPaginaPuntos     = 16
+	diametroPuntoPaginaPuntos = 8
+)
+
 // pintarIndicador2D (B53) dibuja el indicador como fasesIndicador
 // radios de 1 px desde el 35% del radio al borde, con el radio 0
 // apuntando hacia arriba; el brillo de cada radio decrece con su
@@ -550,6 +559,35 @@ func PintarJerarquiaEnEscala(destino []byte, ancho, alto int, j JerarquiaVistas,
 				pintarIndicador2D(destino, ancho, alto, rectPx, clipPx, v.IndicadorFase)
 			} else if !v.IndicadorOculta {
 				pintarIndicador2D(destino, ancho, alto, rectPx, clipPx, 0)
+			}
+			return
+		}
+		if v.Clase == "UIPageControl" {
+			// Page control (B66): el fondo ya pintado es la pista;
+			// los puntos van centrados horizontalmente en el rect
+			// (paso/diámetro declarados arriba), la actual en blanco
+			// y las demás en derivado «#off». rectPx/clipPx ya
+			// traen scroll ancestro y escala (camino compartido).
+			if v.Paginas > 0 && rectPx[2] > 0 && rectPx[3] > 0 {
+				cx := rectPx[0] + rectPx[2]/2
+				cy := rectPx[1] + rectPx[3]/2
+				pasoPx := float32(pasoPuntoPaginaPuntos) * float32(esc)
+				radioPx := int(float32(diametroPuntoPaginaPuntos) / 2 * float32(esc))
+				for i := 0; i < v.Paginas; i++ {
+					cxI := int(cx + (float32(i)-float32(v.Paginas-1)/2)*pasoPx)
+					color := ColorVista2D("UIPageControl#off", v.Objeto)
+					if i == v.PaginaActual {
+						color = ColorTexto2D
+					}
+					for dy := -radioPx; dy <= radioPx; dy++ {
+						for dx := -radioPx; dx <= radioPx; dx++ {
+							if dx*dx+dy*dy <= radioPx*radioPx {
+								rellenarRect2D(destino, ancho, alto,
+									[4]float32{float32(cxI + dx), float32(int(cy) + dy), 1, 1}, color, clipPx)
+							}
+						}
+					}
+				}
 			}
 			return
 		}

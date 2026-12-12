@@ -65,6 +65,11 @@ type VistaPlana struct {
 	// pintor rellena la fracción entera progreso×ancho desde la
 	// izquierda sobre la pista (fondo derivado).
 	Progreso float32
+	// UIPageControl (B66): páginas y actual (ya clampeados); el
+	// pintor centra los puntos en el rect (paso/diámetro declarados
+	// allí) con la actual distinguible.
+	Paginas      int
+	PaginaActual int
 	// UIActivityIndicatorView (B53): animando, hidesWhenStopped y
 	// la fase YA derivada de EstadoHLE.Pasos en la instantánea
 	// (faseIndicador); parado con !hides se pinta estático en
@@ -191,6 +196,8 @@ func (e *EstadoHLE) InstantaneaVistas() JerarquiaVistas {
 			vp.SliderMaximo = v.SliderMaximo
 			vp.SliderValor = v.SliderValor
 			vp.Progreso = v.Progreso
+			vp.Paginas = v.Paginas
+			vp.PaginaActual = v.PaginaActual
 			vp.IndicadorAnimando = v.Animando
 			vp.IndicadorOculta = v.OcultaAlParar
 			if v.Clase == "UIActivityIndicatorView" {

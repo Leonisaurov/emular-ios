@@ -863,7 +863,7 @@ func (m *Maquina) Llamar(simbolo string) error {
 				// UISwitch (B15): mismo registro target/action que un botón.
 				vista.SwitchTarget = m.Registros.R[2]
 				vista.SwitchAccion = m.leerCadena(m.Registros.R[3])
-			} else if vista, ok := m.HLE.Vistas[receptor]; ok && (vista.Clase == "UISlider" || vista.Clase == "UIStepper" || vista.Clase == "UISegmentedControl") {
+			} else if vista, ok := m.HLE.Vistas[receptor]; ok && (vista.Clase == "UISlider" || vista.Clase == "UIStepper" || vista.Clase == "UISegmentedControl" || vista.Clase == "UIPageControl") {
 				// UISlider (B30) / UIStepper (B32): target/action para
 				// valueChanged por gesto. La máscara de eventos va en
 				// [sp]; 0 (sin modelar) se trata como «cualquier
@@ -1893,6 +1893,50 @@ func (m *Maquina) Llamar(simbolo string) error {
 				seleccionado = vista.SegmentoSeleccionado
 			}
 			m.Registros.R[0] = uint32(seleccionado)
+		case "setNumberOfPages:":
+			// UIPageControl (B66): entero en r2 (patrón B33). Negativas
+			// se tratan como 0 (declarado). Al reducir por debajo de
+			// la actual, currentPage se clampea a la ÚLTIMA página
+			// (declarado, fijado por test); con 0 páginas vale 0.
+			// Programático: nunca dispara valueChanged.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			paginas := int(int32(m.Registros.R[2]))
+			if paginas < 0 {
+				paginas = 0
+			}
+			vista.Paginas = paginas
+			if vista.PaginaActual > paginas-1 {
+				vista.PaginaActual = paginas - 1
+			}
+			if vista.PaginaActual < 0 {
+				vista.PaginaActual = 0
+			}
+			m.Registros.R[0] = receptor
+		case "numberOfPages":
+			paginas := 0
+			if vista, ok := m.HLE.Vistas[receptor]; ok {
+				paginas = vista.Paginas
+			}
+			m.Registros.R[0] = uint32(paginas)
+		case "setCurrentPage:":
+			// B66: clamp declarado a [0, páginas-1]; con 0 páginas
+			// queda en 0. Programático: nunca dispara valueChanged.
+			vista := m.HLE.obtenerVista(receptor, clase)
+			pagina := int(int32(m.Registros.R[2]))
+			if vista.Paginas <= 0 || pagina < 0 {
+				vista.PaginaActual = 0
+			} else if pagina > vista.Paginas-1 {
+				vista.PaginaActual = vista.Paginas - 1
+			} else {
+				vista.PaginaActual = pagina
+			}
+			m.Registros.R[0] = receptor
+		case "currentPage":
+			actual := 0
+			if vista, ok := m.HLE.Vistas[receptor]; ok && vista.Paginas > 0 {
+				actual = vista.PaginaActual
+			}
+			m.Registros.R[0] = uint32(actual)
 		case "setAlertTitle:", "setAlertMessage:":
 			// UIAlertController mínimo (B36, declarado): setters
 			// propios de título/mensaje (NO son la API de
@@ -4531,6 +4575,30 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		m.ToquesUIKit = true
 		return nil
 	}
+	// Page control (B66): began sobre un UIPageControl lo captura
+	// tras slider/stepper/segmentado/picker y antes que el pan
+	// (mismo latch anti-idle). El ended aplica ±1 según SU mitad.
+	if selector == "touchesBegan:withEvent:" && !m.sliderActivo && !m.stepperActivo && !m.segmentadoActivo && !m.pickerActivo {
+		if obj := m.pageCandidato(x, y); obj != 0 {
+			m.paginaActivo, m.paginaObj = true, obj
+			m.TocX, m.TocY = x, y
+			m.ToquesUIKit = true
+			m.Diag.Evento("hle", fmt.Sprintf("UIPageControl 0x%X gesto iniciado en %.0f,%.0f", obj, x, y))
+			return nil
+		}
+	}
+	if selector == "touchesMoved:withEvent:" && m.paginaActivo {
+		m.TocX, m.TocY = x, y
+		m.ToquesUIKit = true
+		return nil
+	}
+	if selector == "touchesEnded:withEvent:" && m.paginaActivo {
+		m.aplicarPaginaDesdeXY(m.paginaObj, x, y)
+		m.paginaActivo = false
+		m.paginaObj = 0
+		m.ToquesUIKit = true
+		return nil
+	}
 	// Pan de scroll (B27): began sobre un scroll desplazable lo captura
 	// (las fases moved/ended con desplazamiento las consume el gesto:
 	// no llegan ni a la vista ni a los despachadores de tap). Un ended
@@ -4601,7 +4669,7 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 	// UIPickerView (B35) y UISwitch (B15): tras los botones (un
 	// botón encima gana el toque); orden
 	// Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Segmentado>Picker>
-	// Alerta>Switch. La captura began de la alerta va aún antes que
+	// PageControl>Alerta>Switch. La captura began de la alerta va aún antes que
 	// todos ellos (B36: sus botones ganan a lo subyacente).
 	if selector == "touchesEnded:withEvent:" && m.despacharTabBarUIKit(x, y, "envio") {
 		return nil
@@ -4622,6 +4690,9 @@ func (m *Maquina) enviarToqueSelector(selector string, x, y float32) error {
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.despacharPickerUIKit(x, y, "envio") {
+		return nil
+	}
+	if selector == "touchesEnded:withEvent:" && m.despacharPaginaUIKit(x, y, "envio") {
 		return nil
 	}
 	if selector == "touchesEnded:withEvent:" && m.despacharAlertaUIKit(x, y, "envio") {
@@ -5638,6 +5709,93 @@ func (m *Maquina) despacharSegmentadoUIKit(x, y float32, desde string) bool {
 	return true
 }
 
+// pageCandidato (B66): UIPageControl alcanzable con el punto en su
+// rect efectivo. Primero en orden descendente.
+func (m *Maquina) pageCandidato(x, y float32) uint32 {
+	if !m.HLE.UIActiva {
+		return 0
+	}
+	objetos := make([]uint32, 0)
+	for obj, v := range m.HLE.Vistas {
+		if v.Clase == "UIPageControl" {
+			objetos = append(objetos, obj)
+		}
+	}
+	sort.Slice(objetos, func(a, b int) bool { return objetos[a] > objetos[b] })
+	for _, objeto := range objetos {
+		vista := m.HLE.Vistas[objeto]
+		dx, dy, _ := m.transformadaScrollHit(objeto)
+		effX, effY := vista.Rect[0]+dx, vista.Rect[1]+dy
+		if x < effX || x > effX+vista.Rect[2] || y < effY || y > effY+vista.Rect[3] {
+			continue
+		}
+		if !m.botonAlcanzable(objeto, x, y) {
+			continue
+		}
+		return objeto
+	}
+	return 0
+}
+
+// aplicarPaginaDesdeXY (B66): el ended aplica ±1 según SU mitad
+// (borde exacto x=mitad pertenece a la DERECHA, declarado espejo
+// del stepper); con topes en [0,páginas-1] SIN envolver. Guarda de
+// Y espejo del segmentado (B33-1): el ended debe caer en Y dentro
+// del rect efectivo y de los viewports del scroll ancestro. Solo
+// dispara valueChanged si la página CAMBIA (en el extremo el toque
+// no cambia ni despacha). Con 0 páginas nada aplica.
+func (m *Maquina) aplicarPaginaDesdeXY(objeto uint32, x, y float32) {
+	vista, ok := m.HLE.Vistas[objeto]
+	if !ok || vista.Paginas <= 0 {
+		return
+	}
+	dx, dy, viewports := m.transformadaScrollHit(objeto)
+	effY := vista.Rect[1] + dy
+	if y < effY || y > effY+vista.Rect[3] {
+		return
+	}
+	for _, vp := range viewports {
+		if y < vp[1] || y > vp[1]+vp[3] {
+			return
+		}
+	}
+	delta := -1
+	if x >= vista.Rect[0]+dx+vista.Rect[2]/2 {
+		delta = 1
+	}
+	nueva := vista.PaginaActual + delta
+	if nueva < 0 {
+		nueva = 0
+	} else if nueva > vista.Paginas-1 {
+		nueva = vista.Paginas - 1
+	}
+	if nueva == vista.PaginaActual {
+		return
+	}
+	vista.PaginaActual = nueva
+	m.dispararValueChangedControl(objeto)
+}
+
+// despacharPaginaUIKit (B66): un toque terminado SOLO aplica si un
+// began capturó ESTE page control (tracking, como el segmentado
+// B33-2): el ended suelto NO muta por diseño. Precedencia declarada
+// Boton>TabBar>Tabla>Coleccion>Slider>Stepper>Segmentado>Picker>
+// PageControl>Alerta>Switch. Al consumir limpia la captura
+// (espejo del segmentado, B33 incierto nº5).
+func (m *Maquina) despacharPaginaUIKit(x, y float32, desde string) bool {
+	if !m.HLE.UIActiva || !m.paginaActivo {
+		return false
+	}
+	objeto := m.pageCandidato(x, y)
+	if objeto == 0 || objeto != m.paginaObj {
+		return false
+	}
+	m.paginaActivo = false
+	m.paginaObj = 0
+	m.aplicarPaginaDesdeXY(objeto, x, y)
+	return true
+}
+
 // normalizarSeleccionPicker (B35) deja PickerSeleccion con un hueco
 // por componente (creando −1 donde falte) y resetea a −1 las
 // selecciones fuera de rango de su componente.
@@ -6154,6 +6312,9 @@ func (m *Maquina) despacharToquesUIKit() bool {
 		return true
 	}
 	if m.despacharPickerUIKit(x, y, "idle") {
+		return true
+	}
+	if m.despacharPaginaUIKit(x, y, "idle") {
 		return true
 	}
 	if m.despacharAlertaUIKit(x, y, "idle") {

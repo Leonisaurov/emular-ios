@@ -528,6 +528,12 @@ type VistaUI struct {
 	// target/action de valueChanged reutiliza SliderTarget & cía.
 	SegmentoTitulos      []string `json:"segmento_titulos,omitempty"`
 	SegmentoSeleccionado int      `json:"segmento_seleccionado"`
+	// UIPageControl mínimo (B66): páginas y actual con clamp
+	// declarado a [0, páginas-1] en setters y al reducir páginas;
+	// gesto por mitades sin envolver. El target/action de
+	// valueChanged reutiliza SliderTarget & cía.
+	Paginas      int `json:"paginas,omitempty"`
+	PaginaActual int `json:"pagina_actual,omitempty"`
 	// UIPickerView mínimo (B35): componentes con filas por
 	// setComponentTitles: (setter propio declarado, sin dataSource)
 	// y selección por componente (-1 = ninguna en ese componente).

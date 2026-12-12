@@ -344,6 +344,10 @@ type Maquina struct {
 	// como el segmentado, B33-condiciones).
 	pickerActivo bool
 	pickerObj    uint32
+	// Gesto de page control (B66): began capturado tras el picker y
+	// antes que el pan; el ended aplica ±1 según SU mitad.
+	paginaActivo bool
+	paginaObj    uint32
 	// Gesto de alerta (B36): began capturado sobre un botón de la
 	// alerta presentada (antes que el resto de controles y que el pan).
 	alertaActivo bool

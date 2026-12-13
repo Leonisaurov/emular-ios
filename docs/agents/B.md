@@ -9639,7 +9639,55 @@
     producción: `alertaCtrlDe` vacío / registro de
     recognizer vacío en la vida nueva) el ended residual no
     despacha nada (sin IMP de alerta/recognizer, delta 0;
-    único efecto: el ended se consume sin dispatch) —;
+    único efecto: el ended se consume sin dispatch) —.
+  - SEGUIMIENTO B138 (commits `f558f97` arreglo, `20e355d`
+    test invertido): arreglo mínimo que ABRE el bloque pan de
+    `despacharToquesUIKit` en idle por camino real, con el
+    test B137 invertido como evidencia (rojo pre-arreglo
+    literal en el volcado abajo; en verde tras el arreglo).
+    Diseño en dos mitades, ambas condicionadas: (1)
+    LIBERACIÓN condicionada — al quedar sin evento activo en
+    `FinalizarEvento` (rama de ámbitos `maquina.go:858` y
+    rama legacy `:923`), se libera `ToquesUIKit=false` SOLO
+    si hay toque encolado (`tocoPendiente=true` o cola no
+    vacía) y sigue sin evento activo tras el drenado bypass;
+    sin toque encolado el latch queda como está (guard B27
+    intacto: el idle intercalado sin cola no cierra el pan,
+    `TestScrollPanIdleIntercaladoB27` verde sin tocar su
+    test). (2) EXTRACCIÓN al consumir — en el bloque pan del
+    idle (`dyld.go:7494`), al consumir el ended por
+    `tocoPendiente` se saca ESE ended de la cola en el mismo
+    consumo (último `touchesEnded` con las coords consumidas;
+    si la cola queda vacía se limpian
+    `tocoPendiente/colaToqueSel`, si quedan ítems se
+    recalculan desde la nueva cabeza de cola) de modo que el
+    drenado FIFO posterior no lo re-entrega: entrega única
+    en ambas vías, orden FIFO del resto intacto. Evidencia:
+    el mismo gesto de B137 (began directo con latch/panActivo,
+    ended encolado con bucle ocupado, cierre sin preservar
+    ⇒ terminada) ahora consume el ended EN el bloque idle
+    tras la sonda `DespacharEventoUI()` directa: latch
+    liberado asertado tras el cierre con toque encolado,
+    dy=100 dispara exactamente una vez (`isRefreshing` true
+    por getter, pan cerrado, cola vacía por extracción),
+    dy=60 consume sin inicio, deshabilitado consume sin
+    inicio y rehabilitar + gesto nuevo completo dispara una
+    vez; el drenado posterior no re-entrega (sin segundo
+    disparo, delta 0 en todo).
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPullDespacharToquesBloque' -v ./maquina/   (antes del arreglo)
+        pullrefresh_despachar_b137_test.go:98: latch no liberado al quedar sin evento con toque encolado (liberación condicionada B138)
+    --- FAIL: TestPullDespacharToquesBloqueB138 (0.00s)
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPullDespacharToquesBloque' -v ./maquina/   (tras el arreglo)
+        pullrefresh_despachar_b137_test.go:104: pull-despachar-bloque: idle consume y extrae el ended (dy100 una vez, dy60/deshab sin inicio)
+    --- PASS: TestPullDespacharToquesBloqueB138 (0.00s)
+    ok  \tnucleo/maquina\t0.003s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestScrollPanIdleIntercalado|TestPull' ./maquina/
+    ok  \tnucleo/maquina\t0.014s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.299s
+    ok  \tnucleo/loader\t0.002s
+    ```
     navItem — ídem sin clon (sin barra/items en la vida
     nueva: ningún IMP de item se alcanza, delta 0; con clon
     CORRECTO desde `ItemsBarra` SÍ despachaba espurio —

@@ -20999,3 +20999,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestIdlePendienteBegan|TestScrollPanIdleIntercalado|TestPull|TestBoton|TestDemoUIKit|TestIdle' ./maquina/`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A100-crítica en curso; B156 asignada.
+
+### 2026-12-13 — A100 integrada (ausencia medida de bloques ==23); A101 asignada
+- Objetivo: integrar A100-VEINTITRES-PASOS (predicado pasosPropios==23) tras crítica APROBAR.
+- Hecho: cherry-pick `c50cd7e`+`fae3cee`+`24a4b99` (solo aditivo: bloque veintitres100 en `recompilador/perfil/main.go` por predicado exacto sobre `lista59` sin hardcodear, DISENO §8, handoff A) → `main` (`92cbc60`..`99c1672`). Resultado medido por el autor ×2 y por el crítico en corrida sana propia: AUSENCIA — ningún bloque con 23 pasos propios (`A100_RESUMEN veintitresPasos=0 sumaPasosBloques=0 … veintidosPasosA99=0 rango11100A67Bloques=23 rango11100A67Pasos=818 dentroDeRango=true`), reconciliación ==11..==23 (9≤23, 141≤818) derivada de la corrida presente. El crítico separó stdout/stderr en su corrida: 419 líneas de stdout + 9 `TEX1` por stderr = 428, cuadrando el método de conteo declarado por el autor (responde el matiz de A99); cero líneas «No space» y cero `eqTraspasoWasm=false`. Escaneo independiente del crítico sobre las líneas `A59_BLOQUE` de su salida: n=103, 0 con 23, suma=1663693, histograma 11..23 idéntico al declarado. Invariantes en la misma salida: A36 `identicas=229`/`eqTraspasoWasm=true`, A65 ceros=34, snapshots A26/A27=1000000, conteos A38-A99 intactos. Verificado en destino: gate `./recompilador ./cpu` verde tras el cherry-pick. Creada A101-VEINTICUATRO-PASOS (==24) asignada a A.
+- Comando: `git cherry-pick c50cd7e fae3cee 24a4b99`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
+- Salida: cherry-pick limpio; tests `ok` (`recompilador 1.796s / cpu 0.009s` en destino).
+- Estado: HECHO. Siguiente vía: B156-crítica en curso; A101 asignada.

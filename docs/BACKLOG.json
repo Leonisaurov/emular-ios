@@ -4144,12 +4144,25 @@
       "prioridad": 4,
       "dependencias": ["A99-VEINTIDOS-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==23 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [11-100] de A67 presente e idéntico en la misma salida (23/818), junto a ==11..==22 en orden ascendente; lectura acotada sin viabilidad (D5 fuera), sin citar flags internos como guardas independientes y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A99 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "50330b8",
       "evidencia": "A99 integrada (ningún bloque con 22 pasos propios: ausencia medida con predicado sobre el inventario completo; recomputo externo del crítico en su corrida sana a 10M: [11-100]=23/818 poblado, [22-100] sin medir por predicado propio más allá del filtro ==22); los bloques con exactamente 23 pasos nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==23 con grupo literal, alcance-por-cierre y reconciliación con el rango [11-100] de A67"
+    },
+    {
+      "id": "A101-VEINTICUATRO-PASOS",
+      "objetivo": "Bloques con exactamente 24 pasos propios: lista literal de las claves con pasosPropios==24 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, dentro del rango [11-100] de A67, o ausencia medida declarada sin forzar",
+      "prioridad": 4,
+      "dependencias": ["A100-VEINTITRES-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==24 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO (método de conteo de líneas declarado: stdout del instrumento, TEX1 por stderr fuera); si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [11-100] de A67 presente e idéntico en la misma salida (23/818), junto a ==11..==23 en orden ascendente; lectura acotada sin viabilidad (D5 fuera), sin citar flags internos como guardas independientes y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A100 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "99c1672",
+      "evidencia": "A100 integrada (ningún bloque con 23 pasos propios: ausencia medida con predicado sobre el inventario completo; recomputo externo del crítico en corrida sana propia 419 stdout+9 TEX1 stderr=428, escaneo A59_BLOQUE 0 con 23 y suma 1663693); los bloques con exactamente 24 pasos nunca se han medido con predicado propio",
+      "proxima_accion": "Emitir las claves con pasosPropios==24 con grupo literal, alcance-por-cierre y reconciliación con el rango [11-100] de A67"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

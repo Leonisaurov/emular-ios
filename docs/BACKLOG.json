@@ -5288,12 +5288,25 @@
       "prioridad": 4,
       "dependencias": ["B197-IDLE-BEGAN-COLECCION-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo dentro del ítem verificado por observable) + segundo touchesBegan@C0 pendiente con coords == origen exactas asertadas en el ítem: sonda fija salida por la guarda solo-began anterior al bloque pan (pan armado intacto con origen C0, ítem no seleccionado, began intacto en cola) con Δ atribuidos por tramos y líneas", "drenado: el began retenido rearme el pan con el mismo origen C0 sin seleccionar el ítem nunca en ese tramo (conteo estricto selección==previa y Diag==0); ended de cierre a C0 selecciona exactamente una vez atribuida solo a ese tramo (conteo estricto), Δ totales atribuidos por tramos, cola vacía", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B197 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "834e67a",
       "evidencia": "B197 integrada (began sobre colección con pan y coords!=origen: guarda solo-began anterior al bloque pan, rearme en C1 al drenar sin seleccionar nunca el retenido y selección única solo en el ended de cierre con vía de arnés bifurcada rotulada, PASS en destino) — con B197 la columna colección con pan queda en ended/moved/began!=origen—; el began en el origen sobre colección con pan armado (guarda solo-began: sonda sin consumo y rearme con el mismo origen al drenar sin seleccionar nunca el retenido) no está fijado (B194 lo fijó para tabla y B190 para switch)",
       "proxima_accion": "Medir began en origen sobre colección con pan armado por la sonda idle y fijar salida por guarda solo-began y rearme con mismo origen al drenar"
+    },
+    {
+      "id": "B199-IDLE-ENDED-SLIDER-PANACTIVO",
+      "objetivo": "Medir la precedencia del bloque pan con ended pendiente sobre un UISlider y pan armado (coords != origen): la sonda debe consumir por la rama de consumo del bloque pan (aplica pan, dispara pull si dy>umbral, extrae el ended) sin capturar el slider —valor intacto— nunca, ni en sonda ni al drenar",
+      "prioridad": 4,
+      "dependencias": ["B198-IDLE-BEGAN-COLECCION-ORIGEN-PANACTIVO"],
+      "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo) + ended@C1 pendiente sobre el slider del fixture (hit verificado por observable; coords != origen declaradas; adjunto según tu escenario B115 si aplica): sonda fija consumo por bloque pan (pull/offset atribuidos a la sonda, extracción del ended) sin capturar el slider (valor==previo leído del modelo, Diag==0) con Δ atribuidos por tramos y líneas", "drenado sin repetición: el valor del slider nunca cambia en todo el escenario (conteo estricto valor==previo y Diag==0 de principio a fin porque el ítem ya fue extraído por la rama de consumo), Δ totales atribuidos por tramos, cola vacía; cierre rotulado con exactitud y pasos asertados si se afirma su valor", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B198 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "d780410",
+      "evidencia": "B198 integrada (began en el origen sobre colección con pan: guarda solo-began anterior al bloque pan —con nota de no-discriminación en origen incorporada desde el diseño—, rearme con el mismo origen al drenar sin seleccionar nunca el retenido y selección única solo en el ended de cierre con vía de arnés bifurcada rotulada, PASS en destino) — con B198 las columnas botón/tab/switch/tabla/colección con pan quedan completas en los tres sel × {==origen, !=origen}—; la precedencia del bloque pan sobre el slider (sexto consumidor de la cadena) con coords!=origen no está fijada (B165 la fijó sin pan consumida por la cadena sin captura)",
+      "proxima_accion": "Medir ended sobre slider con pan armado por la sonda idle y fijar consumo por bloque pan sin capturar nunca el slider"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

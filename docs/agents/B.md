@@ -11940,6 +11940,69 @@
     == 1 (solo la sonda por bloque pan), refrescando true
     sostenido, pan sigue cerrado, cola vacía. Sin began
     intermedio afirmado fuera del began armado declarado.
+  - SEGUIMIENTO B175 (commit `6e21ca9`, tests-only): ended
+    pendiente EN EL ORIGEN del pan armado cayendo además sobre
+    un botón (`TestIdleEndedBotonOrigenPanActivoB175`):
+    combinación de B159 pin (a) (sub-rama de tap desarma sin
+    disparo y retorno sin sintetizar, sin botón de por medio)
+    con B173 (ended sobre botón con pan y coords!=origen:
+    extraído sin accionar nunca). Secuencia real sin manipular
+    latch/`panActivo`: (a) began@C0=(80,120) entregado directo
+    sobre el scroll que ARMA el pan con origen C0 y cae ADEMÁS
+    dentro del frame efectivo del botón leído POR OBSERVABLE
+    (`HLE.Botones[0x5000]`: (20,100,120,44); C0 dentro
+    re-derivado de esos campos; la captura began de scroll
+    precede en `enviarToqueSelector` y arma el pan aquí como en
+    B173, medido —sin bloqueo de geometría—; adjunto de refresh
+    del escenario B115/B173: con coords==origen el tap no debe
+    disparar el pull en ningún caso, `refrescando=false`
+    sostenido es observable); (b) evento ocupado abierto y
+    touchesEnded@C0 encolado SIN entregar por `EnviarToque`
+    ended con bucle ocupado, con coords IGUALES al origen exacto
+    (x/y del ítem == `panX0/panY0` asertadas en pre-sonda);
+    (c) cierre sin preservar ⇒ terminada con latch liberado
+    B138 por camino real. Stub ARM `bx lr` `@0x7000` para la
+    acción del botón declarado (termina su evento si `Ejecutar`
+    lo alcanza en este fixture, como en B160: medido 3 pasos en
+    el drenado). MEDIDO en sonda (precedencia trazada con líneas
+    de esta rama): guarda-latch pasa → guard B143 no sale
+    (pendiente no bypass) → guarda solo-began no aplica (sel
+    ended) → BLOQUE PAN: rama de consumo NO corre porque
+    coords==origen (su condición `x != panX0 || y != panY0`
+    falso, `dyld.go:7520` en esta rama) → SUB-RAMA DE TAP:
+    desarma el pan sin disparo (`panActivo=false`, sin pull:
+    refrescando false sostenido, offset intacto) y, con
+    pendiente touchesEnded, el retorno de B159 sale `true` SIN
+    sintetizar el fallback ni caer a la cadena — el botón NO
+    se acciona en la sonda (Diag UIControl sin delta, sin
+    marcas, `EventoActivo==false`), ended intacto en cola por
+    sel/coords reasertadas (la sub-rama de tap no extrae: la
+    extracción vive solo en la rama de consumo), Δ sonda ==0/0
+    contra bases. Log literal: `refrescando=false
+    panActivo=false offsetY=0 arranques=0 UIControl=0
+    activo=false cola=1 entregadosDelta=0 eventosDelta=0`.
+    Después drena por producción (`Ejecutar` en terminada,
+    AtenderFlujoEventos): el ended retenido se entrega
+    exactamente una vez y el botón SÍ se acciona exactamente
+    una vez EN TOTAL por la vía de envío real (despachador de
+    botón para touchesEnded en `enviarToqueSelector`: acción
+    una vez —conteo estricto Diag UIControl==1 en todo el
+    escenario, atribuido solo al drenado—,
+    Δ`EventosBucle`==1 en ese tramo por el `iniciarEvento` de
+    la acción, Δ`ToquesEntregados`==0 por retorno previo a los
+    contadores, totales: `EventosBucle`==1 solo drenado,
+    `ToquesEntregados`==0), sin que la sonda hubiera accionado
+    nada; refrescando false sostenido (el tap en el origen
+    nunca dispara el pull), pan sigue cerrado, cola vacía.
+    La vía de cierre del evento de la acción al drenar fue
+    `Ejecutar` en terminada terminándolo en 3 pasos (medido,
+    sin cierre por arnés en este pin). Contraste obligatorio
+    en una frase: B159a fijó este desarme sin botón de por
+    medio (drenado genérico sin acción); B173 fijó el ended
+    sobre botón con coords!=origen extraído sin accionar
+    nunca; aquí el mismo ended retenido SÍ acciona el botón
+    una vez al drenar por la vía de envío. Sin began
+    intermedio afirmado fuera del began armado declarado.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

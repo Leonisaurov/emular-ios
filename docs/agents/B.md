@@ -11665,7 +11665,7 @@
     (`TestIdleEndedNavItemSinPanB171`). Como segmentado/picker/
     página/toolbar (B167–B170) y a diferencia de botón/tab/
     tabla/colección/slider/stepper/switch, el despachador idle
-    de nav item EXIGE tracking: guarda B83 (`dyld.go:6806-6809`
+    de nav item EXIGE tracking: guarda B83 (`dyld.go:6886-6888`
     en esta rama: `if !m.HLE.UIActiva || !m.navItemActivo {
     return false }`, con su comentario «solo aplica con la
     captura de began viva (tracking-gated)»). Escenario sin pan
@@ -11693,8 +11693,10 @@
     latch/`panActivo`/estado previo). Fixture declarado:
     VistaPrueba registrada como en B27 (el fixture B83 no la
     fija: IMP touchesEnded `0x7100` con stub Thumb `bx lr`
-    `0x4770@0x7100` que termina el genérico del drenado si
-    `Ejecutar` lo alcanza) y stub ARM `bx lr` `@0x7310` para la
+    `0x4770@0x7100` que NO termina el genérico del drenado en
+    100 pasos medidos —oscilación FFE0/FFE4 como en
+    B162–B170; lo cierra el arnés vía SvcEventoFin, ver el
+    tramo de cierre—) y stub ARM `bx lr` `@0x7310` para la
     acción der: del item derecho (no ejercido: sin captura no
     hay disparo que terminar). MEDIDO en sonda (camino `||`
     con líneas): guarda-latch pasa → B143 no sale →
@@ -11703,7 +11705,7 @@
     botón/tab/tabla/colección/slider/stepper/segmentado/picker/
     página/toolbar retornan `false` →
     `despacharNavItemUIKit` retorna `false` en su guarda de
-    tracking (`dyld.go:6806-6809`: exige `navItemActivo`, que
+    tracking (`dyld.go:6886-6888`: exige `navItemActivo`, que
     el escenario sin began no cumple — condición exacta que
     falta, fijada como hecho medido) → el resto de la cadena
     no consume en este fixture y la abstención de
@@ -11719,7 +11721,7 @@
     VistaPrueba, stub declarado): el ended se entrega
     exactamente una vez contada por la vía genérica
     (Δ`ToquesEntregados` TOTAL == 1 atribuido solo al
-    drenado, endpoint con handler `dyld.go:5501` en esta
+    drenado, endpoint con handler `dyld.go:5580` en esta
     rama; Δ`EventosBucle` TOTAL == 0: la vía genérica no lo
     incrementa) SIN despachar el item (sin captura tampoco al
     drenar: el despachador exige tracking en ambos caminos),

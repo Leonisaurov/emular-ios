@@ -6032,8 +6032,10 @@ func TestIdleEndedToolbarSinPanB170(t *testing.T) {
 // ocupado + ended encolado sin entregar + cierre sin
 // preservar). Fixture declarado: VistaPrueba registrada como
 // en B27 (el fixture B83 no la fija: IMP touchesEnded
-// 0x7100 con stub Thumb bx lr que termina el genérico del
-// drenado si Ejecutar lo alcanza) y stub ARM bx lr @0x7310
+// 0x7100 con stub Thumb bx lr que NO termina el genérico del
+// drenado en 100 pasos medidos —oscilación FFE0/FFE4 como en
+// B162-B170; lo cierra el arnés vía SvcEventoFin, ver abajo—)
+// y stub ARM bx lr @0x7310
 // para la acción der: del item derecho (no ejercido: sin
 // captura no hay disparo que terminar); la vía de cierre del
 // genérico del drenado se rotula exacta en el cuerpo/log

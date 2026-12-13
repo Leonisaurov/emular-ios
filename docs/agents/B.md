@@ -15080,8 +15080,8 @@
     el segundo began caiga sobre el segmentado con
     coords==origen)— y, con C0 dentro del segmentado, el PRIMER
     began lo captura el segmentado (`enviarToqueSelector`,
-    `dyld.go:5224-5231`: la captura began de segmentado precede
-    a la de pan `dyld.go:5360`, medido en B209), así que el pan
+    `dyld.go:5302-5312`: la captura began de segmentado precede
+    a la de pan `dyld.go:5442`, medido en B209), así que el pan
     NUNCA arma con origen C0 dentro del segmentado por la vía
     real. Se ejecuta la vía (B): primer began captura
     segmentado sin seleccionar ni armar pan, sonda por la
@@ -15095,11 +15095,11 @@
     observacionalmente la guarda solo-began frente a
     B158+guarda-no-ended —sin la guarda, el bloque pan se
     saltaría por `panActivo==false` (o la sub-rama de tap no
-    desarmaría con began pendiente, `dyld.go:7558`) y la guarda
+    desarmaría con began pendiente, `dyld.go:7637`) y la guarda
     no-ended retornaría con el mismo observable Δ0/0—; la
     atribución vale por lectura del orden (B143
-    `dyld.go:7497-7508`, solo-began `dyld.go:7516-7518`, bloque
-    pan `dyld.go:7519`). Sobre el no-rearme al drenar: con C0
+    `dyld.go:7576-7587`, solo-began `dyld.go:7595-7597`, bloque
+    pan `dyld.go:7598`). Sobre el no-rearme al drenar: con C0
     dentro del segmentado el observable que lo discrimina es
     `panActivo==false` sostenido con `panX0/panY0`/`panScroll` a
     cero leídos (el pan nunca armó, así que no hay rearme que
@@ -15132,7 +15132,7 @@
     bloque pan por lectura de esta rama, con la nota de
     no-discriminación de arriba): guarda-latch pasa → guard B143
     no sale (pendiente no bypass) → GUARDA SOLO-BEGAN retorna
-    `false` ANTES del bloque pan (`dyld.go:7516-7518`).
+    `false` ANTES del bloque pan (`dyld.go:7595-7597`).
     Observables asertados tras la sonda: pan sigue SIN armar
     (`panActivo==false` leído, nunca armó), sin disparo
     (arranques sin delta sobre la base, refrescando false
@@ -15155,11 +15155,11 @@
     `segmentadoActivo` (verificado por lectura, lección
     B200/B201): sin captura armada el began no selecciona; con
     ella armada, el ended sí aplica la selección según SU x
-    (`dyld.go:5238-5243`). El ended de cierre declarado a las
+    (`dyld.go:5318-5323`). El ended de cierre declarado a las
     mismas coords C0 se entrega por producción con
     `segmentadoActivo` armado y SÍ cambia la selección
     exactamente una vez por esa vía (`aplicarSegmentadoDesdeX`,
-    `dyld.go:5238-5243`: 0->2, Δ`EventosBucle`==1 en ese tramo,
+    `dyld.go:5318-5323`: 0->2, Δ`EventosBucle`==1 en ese tramo,
     Δ`ToquesEntregados`==0, Diag valueChanged TOTAL==1 solo por
     el cierre), sin disparo espurio del pull. Diag de arranques
     TOTAL == 0 en todo el escenario (ningún tramo armó pan ni

@@ -15398,7 +15398,7 @@
     coords!=origen, pan armado desde fuera del control como en
     B211/B212, guarda solo-began actuando en la sonda) y coincide
     con la lectura de esta rama; sin discrepancia —la captura
-    began de picker precede a la de pan (`dyld.go:5248-5255`),
+    began de picker precede a la de pan (`dyld.go:5328-5336`),
     por eso el armado va fuera del frame y se aserta
     `pickerActivo==false` tras armar—. Secuencia real sin
     manipular latch/`panActivo`: (a) began@C0=(160,40) entregado
@@ -15432,7 +15432,7 @@
     trazada anterior al bloque pan por lectura de esta rama):
     guarda-latch pasa → guard B143 no sale (pendiente no bypass)
     → GUARDA SOLO-BEGAN retorna `false` ANTES del bloque pan
-    (`dyld.go:7516-7518`). Observables asertados tras la sonda:
+    (`dyld.go:7595-7597`). Observables asertados tras la sonda:
     pan SIGUE ARMADO con `panX0/panY0`==C0 intactos leídos del
     modelo (no solo `panActivo=true`), sin disparo (arranques
     sin delta sobre la base, refrescando false sostenido pese a
@@ -15447,8 +15447,8 @@
     pickerDiag=0 gesto=0 activo=false cola=1 entregadosDelta=0
     eventosDelta=0 sel=[0 0] pickerActivo=false`. Después drena
     por producción vía `Ejecutar` en terminada: la captura began
-    de picker (`dyld.go:5248-5255`, anterior a la de pan
-    `dyld.go:5360`) toma el gesto SIN cambiar la selección
+    de picker (`dyld.go:5328-5336`, anterior a la de pan
+    `dyld.go:5442`) toma el gesto SIN cambiar la selección
     (`pickerActivo==true` leído, Diag gesto iniciado ==1
     atribuido al drenado, selección intacta, Δ ambos ==0 en ese
     tramo) y el pan NO se rearme (conserva origen C0 intacto
@@ -15456,11 +15456,11 @@
     B201/B205/B209). Mecanismo condicionado a `pickerActivo`
     (verificado por lectura, lección B200/B201): sin captura
     armada el began no selecciona; con ella armada, el ended sí
-    aplica la selección según SU punto (`dyld.go:5262-5266`).
+    aplica la selección según SU punto (`dyld.go:5342-5347`).
     El ended de cierre declarado a las mismas coords C1 se
     entrega por producción con `pickerActivo` armado y SÍ cambia
     la selección exactamente una vez por esa vía
-    (`aplicarPickerDesdeXY`, `dyld.go:5262-5266`: [0,0]->[0,2],
+    (`aplicarPickerDesdeXY`, `dyld.go:5342-5347`: [0,0]->[0,2],
     Δ`EventosBucle`==1 en ese tramo, Δ`ToquesEntregados`==0,
     Diag didSelectRow TOTAL==1 solo por el cierre), sin disparo
     espurio del pull. Diag de arranques TOTAL == 0 en todo el

@@ -4144,12 +4144,25 @@
       "prioridad": 4,
       "dependencias": ["B137-PULL-DESPACHARTOQUES-TEST"],
       "criterios_aceptacion": ["test invertido de B137: mismo gesto ahora dispara exactamente una vez por el bloque idle de despacharToquesUIKit si dy>60 (y no si dy≤60), con la cadena de estados asertada paso a paso y sin doble entrega al drenar después el FIFO", "B27/B115-B136 verdes sin regresión (el guard idle sigue sin cerrar un pan en curso con coords rancias cuando no hay toque encolado: solo libera con tocoPendiente/cola no vacía, declarado con líneas)", "cambio de producción mínimo acotado a la liberación condicionada + la extracción del ended consumido, con su rojo/verde propio"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/dyld.go", "maquina/maquina.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "b4d3d4e",
       "evidencia": "B137 integrada como bloqueo asentado medido (bloque pan de despacharToquesUIKit inalcanzable por camino real sin falsear el latch; PASS en destino 17/17 focal, citas corregidas a main); siguiente vía declarada en B137 y confirmada honesta por su crítico: liberar latch condicionado a toque encolado en FinalizarEvento + sacar el ended de la cola al consumirlo en el bloque idle",
       "proxima_accion": "Aplicar la liberación condicionada del latch con extracción del ended consumido y verificar el disparo por el bloque idle con B27 intacto"
+    },
+    {
+      "id": "B139-DESPACHAR-DOSENDED-TEST",
+      "objetivo": "Medir el caso límite declarado sin medir en B138: con dos ended@C en cola, el bloque idle extrae el último consumido y el primero queda para el drenado FIFO posterior — fijar por ejecución si hay doble entrega, pérdida o consumo espurio de ese resto",
+      "prioridad": 4,
+      "dependencias": ["B138-DESPACHARTOQUES-FIX"],
+      "criterios_aceptacion": ["test con cola [ended@C, ended@C] (C=(160,200) o las coords de tu escenario B138 declaradas) en el estado de B138: tras el consumo idle y el drenado posterior completo, el pull dispara exactamente una vez en total, sin segundo disparo al entregar el resto, cola vacía al final y delta EventosBucle 0 por tramo", "si el segundo ended se consume como gesto nuevo legítimo al drenar (nuevo disparo tras endRefreshing intermedio si tu arnés lo incluye), se fija como hecho medido declarado, sin afirmar entrega única total más allá de lo observado tramo a tramo", "tests-only salvo arreglo mínimo justificado por doble entrega/pérdida demostrada; sin regresión B1-B138 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "b94bff2",
+      "evidencia": "B138 integrada (liberación condicionada + extracción al consumir en el bloque idle, PASS en destino 18/18 focal, citas corregidas a main); límite declarado sin medir: con dos ended@C la extracción saca el último consumido y quedaría el primero para el FIFO posterior (aceptado como límite por el crítico en ronda 2)",
+      "proxima_accion": "Medir cola [ended@C, ended@C] tras el consumo idle y fijar el destino del resto sin doble entrega"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -9648,21 +9648,21 @@
     Diseño en dos mitades, ambas condicionadas: (1)
     LIBERACIÓN condicionada — al quedar sin evento activo en
     `FinalizarEvento` (rama de ámbitos `maquina.go:864-866` y
-    rama legacy `:926-928`), se libera `ToquesUIKit=false` SOLO
+    rama legacy `:936-938`), se libera `ToquesUIKit=false` SOLO
     si hay toque encolado (`tocoPendiente=true` o cola no
     vacía) y sigue sin evento activo tras el drenado bypass;
     sin toque encolado el latch queda como está (guard B27
     intacto: el idle intercalado sin cola no cierra el pan,
     `TestScrollPanIdleIntercaladoB27` verde sin tocar su
     test). (2) EXTRACCIÓN al consumir — en el bloque pan del
-    idle (`dyld.go:7494`), al consumir el ended por
+    idle (`dyld.go:7568-7594`), al consumir el ended por
     `tocoPendiente` se saca ESE ended de la cola en el mismo
     consumo (último `touchesEnded` con las coords consumidas;
     si la cola queda vacía se limpian
     `tocoPendiente/colaToqueSel`, si quedan ítems se
     recalculan desde el nuevo último ítem de la cola
     —invariante de enqueue: `tocoPendiente` refleja el último
-    encolado, `dyld.go:7510-7511`—) de modo que el
+    encolado, `dyld.go:7589-7591`—) de modo que el
     drenado FIFO posterior no lo re-entrega: entrega única
     en ambas vías, orden FIFO del resto intacto. Evidencia:
     el mismo gesto de B137 (began directo con latch/panActivo,

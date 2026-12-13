@@ -5600,12 +5600,25 @@
       "prioridad": 4,
       "dependencias": ["B213-IDLE-BEGAN-PICKER-PANACTIVO"],
       "criterios_aceptacion": ["test con segundo touchesBegan@C0 pendiente con coords == origen/punto de captura exactas asertadas sobre el picker del fixture (hit verificado por observable): sonda fija salida por la guarda solo-began anterior al bloque pan (sin cambiar la selección, began intacto en cola) con Δ atribuidos por tramos y líneas y nota de no-discriminación en origen", "drenado: la captura began de picker toma el gesto sin cambiar la selección (pickerActivo leído, selección==previa; pan conserva origen C0 en (A) o sigue sin armar en (B) —hecho medido declarado—); ended de cierre cambia la selección exactamente una vez atribuida solo a ese tramo (conteo estricto), Δ totales atribuidos por tramos, cola vacía", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B213 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "9b6c2377",
       "evidencia": "B213 integrada (began sobre picker con pan armado desde fuera y coords!=origen: guarda solo-began anterior al bloque pan; al drenar la captura began de picker —anterior a la de pan— tomó el gesto sin cambiar la selección y el pan conservó C0; ended de cierre cambió la selección una vez con vía de arnés bifurcada rotulada, PASS en destino) — con B213 la columna picker con pan queda en ended/moved/began!=origen—; el began en el origen sobre picker (guarda solo-began con coords==origen; la imposibilidad de armar el pan con origen dentro del control ya medida en B202/B206/B210 puede repetirse aquí: la captura began de picker precede a la de pan) no está fijado (B210 lo fijó para segmentado por la vía B y B206 para stepper)",
       "proxima_accion": "Medir began en origen sobre picker por la sonda idle y fijar salida por guarda solo-began, captura de picker al drenar sin cambiar la selección y estado del pan medido sin forzar"
+    },
+    {
+      "id": "B215-IDLE-ENDED-PAGECONTROL-PANACTIVO",
+      "objetivo": "Medir la precedencia del bloque pan con ended pendiente sobre un UIPageControl y pan armado desde fuera (coords != origen): la sonda debe consumir por la rama de consumo del bloque pan (aplica pan, dispara pull si dy>umbral, extrae el ended) sin cambiar la página nunca —ni en sonda ni al drenar—",
+      "prioridad": 4,
+      "dependencias": ["B214-IDLE-BEGAN-PICKER-ORIGEN-PANACTIVO"],
+      "criterios_aceptacion": ["test con pan armado por began real fuera del page control (origen C0 leído del modelo) + ended@C1 pendiente sobre el control del fixture (hit verificado por observable; coords != origen declaradas; adjunto según tu escenario B115 si aplica): sonda fija consumo por bloque pan (pull/offset atribuidos a la sonda, extracción del ended) sin cambiar la página (página==previa leída del modelo, Diag==0) con Δ atribuidos por tramos y líneas", "drenado sin repetición: la página nunca cambia en todo el escenario (conteo estricto página==previa y Diag==0 de principio a fin porque el ítem ya fue extraído por la rama de consumo), Δ totales atribuidos por tramos, cola vacía; cierre rotulado con exactitud y pasos asertados si se afirma su valor", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B214 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "3236b1e6",
+      "evidencia": "B214 integrada por la vía (B) con condiciones documentales menores aplicadas en destino (began en el origen sobre picker: geométricamente imposible armar el pan con origen dentro del control —la captura began de picker precede a la de pan y nunca arma—, sonda por la guarda solo-began sin consumir, drenado por captura de picker sin cambiar la selección y ended de cierre cambiándola una vez, PASS en destino con imposibilidad confirmada por el crítico y atajo con control previo activo declarado staging forzado fuera de la realización (A)) — con B214 la columna picker queda cerrada salvo la celda (A) imposible declarada—; la precedencia del bloque pan sobre el page control (décimo control de la cadena, que sin pan no consume por guarda de tracking según B169) con coords!=origen no está fijada",
+      "proxima_accion": "Medir ended sobre page control con pan armado desde fuera por la sonda idle y fijar consumo por bloque pan sin cambiar nunca la página"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

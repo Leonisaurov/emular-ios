@@ -9813,6 +9813,40 @@
     = 0 transiciones, asertados igual con contador propio.
     La aserción primaria es la de transiciones observadas
     (no el Diag del hook B115, no cruzado aquí).
+  - SEGUIMIENTO B136 (commit `6fa0e61`, tests-only):
+    caracterización por ejecución del drenado en terminada
+    SIN ventana visible (límite asentado en B130; sin
+    cambios de producción). «Sin ventana» en este modelo =
+    `VentanaVisible=false` + `UIActiva=false` +
+    `VistaObjeto=0` (los tres campos que `enviarToqueSelector`
+    consulta en `dyld.go:4711-4727` para promover (V5) o
+    re-encolar): producción nunca asigna
+    `UIActiva/VentanaVisible=false` (solo `=true` en
+    IniciarUIKit/promoción/timer y `makeKeyAndVisible`), así
+    que el estado se falsea a mano en el fixture tras el
+    montaje real (manipulación declarada, patrón B130) y el
+    resultado es un hecho del modelo ante esa manipulación.
+    MEDIDO por ítem (pre-drenado asertado en ambos: ítem en
+    cola, UI inactiva declarada, sin inicio ni marcas):
+    LEGADO (ended dy=100, escenario B127): sin ventana el
+    drenado en terminada lo RE-ENCOLA sin entregar (sigue en
+    cola, len 1, sin pérdida; la rama else de V5 en
+    `dyld.go:4722-4726`); despierta y sin UI, el guard FIFO
+    de `Paso` (`UIActiva∧VistaObjeto!=0`) deja el ítem
+    varado hasta un toque directo que promueve; al volver
+    visible + promover se entrega una vez y dispara el pull.
+    BYPASS solo (montaje B128): sin ventana se re-encola
+    como ítem PLAIN (el re-encolo de V5 usa `encolarToque`,
+    sin vista/bypass) sin entregar ni marcar; al volver
+    visible + promover se entrega como ended genérico a la
+    misma VistaPrueba destino y marca «BYPASS» exactamente
+    una vez vía su IMP (destino == vista genérica de este
+    fixture, medido). Delta `EventosBucle` 0 en ambos
+    subcasos. Divergencia declarada frente al guard FIFO de
+    `Paso` (`maquina.go:1107`): los drenados en terminada
+    (legado B127 y bypass B88) no lo exigen, pero la entrega
+    misma re-promociona (V5) o re-encola según visibilidad —
+    sin «arreglarla» en esta tarea.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

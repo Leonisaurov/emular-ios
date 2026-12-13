@@ -13043,6 +13043,92 @@
     nunca se togglea en ningún tramo del retenido, solo en el
     ended de cierre declarado. Sin began/moved intermedio
     afirmado fuera de los declarados (armado + retenido).
+  - SEGUIMIENTO B189 (commit `3d7dbad`, tests-only): guarda
+    solo-began con began pendiente sobre un UISwitch y pan
+    armado, coords != origen
+    (`TestIdleBeganSwitchPanActivoB189`): complemento con switch
+    de B176 (began sobre botón con pan: la guarda frenaba antes
+    del bloque pan y el drenado rearme en C1 sin accionar nunca
+    el retenido) y simétrico con began de B185/B187 (ended/moved
+    sobre switch con pan: el bloque pan consumía sin togglear
+    nunca). Verificación previa del encargo: el texto recibido
+    describe exactamente este escenario (began sobre switch con
+    coords!=origen, pan armado, guarda solo-began actuando en la
+    sonda) y coincide con la lectura de esta rama; sin
+    discrepancia. Secuencia real sin manipular latch/
+    `panActivo`: (a) began@C0=(160,40) entregado directo sobre el
+    scroll que ARMA el pan (origen leído de `panX0/panY0`,
+    `panScroll` leído; adjunto de refresh del escenario B115: con
+    dy>umbral la sonda NO debe disparar el pull —arranques==0 con
+    adjunto es observable y refuerza que la guarda frena antes
+    del bloque pan—); (b) evento ocupado abierto y segundo
+    touchesBegan@C1=(70,165) encolado SIN entregar por
+    `EnviarToque` began con bucle ocupado, DENTRO del frame
+    efectivo del switch añadido al fixture verificado POR
+    OBSERVABLE (geometría leída del modelo: switch
+    `(20,150,102,30)`, C1 dentro re-derivado de esos campos;
+    estado On PREVIO capturado sin manipularlo: `false`) y con
+    coords != origen (dy=125>60 desde C0, declarado); (c) cierre
+    sin preservar ⇒ terminada con latch liberado B138 por camino
+    real. Fixture declarado: switch añadido al fixture B115 por
+    escritura directa del modelo (vista UISwitch (20,150,102,30)
+    con target/acción registrados y stub ARM `bx lr` `@0x7600`
+    no ejercido en sonda ni en el drenado del began —la captura
+    began retorna antes del IMP del switch, como en B176—;
+    ejercido solo en el cierre). MEDIDO en sonda (guarda trazada
+    anterior al bloque pan por lectura de esta rama: guard B143
+    `dyld.go:7497-7508`, guarda solo-began `dyld.go:7516-7518`,
+    bloque pan desde `dyld.go:7519`): guarda-latch pasa → guard
+    B143 no sale (pendiente no bypass) → GUARDA SOLO-BEGAN
+    retorna `false` ANTES del bloque pan. Observables asertados
+    tras la sonda: pan SIGUE ARMADO con `panX0/panY0`==C0
+    intactos leídos del modelo (no solo `panActivo=true`), sin
+    disparo (arranques sin delta sobre la base, refrescando
+    false sostenido pese a dy>umbral con adjunto, offset intacto
+    leído), switch NO toggled (`SwitchOn`==previo leído del
+    modelo, Diag UISwitch sin delta, sin marcas,
+    `EventoActivo==false`), began intacto en cola por sel/coords
+    reasertadas con espejo a C1, Δ`ToquesEntregados`==0 y
+    Δ`EventosBucle`==0 asertados contra bases. Log literal:
+    `refrescando=false panActivo=true origen=(160,40) offsetY=0
+    arranques=0 UIControl=0 switchDiag=0 activo=false cola=1
+    entregadosDelta=0 eventosDelta=0 on=false`. Después drena
+    por producción vía `Ejecutar` en terminada: el began retenido
+    se entrega exactamente una vez y REARMA el pan con origen C1
+    (`panX0/panY0`==C1 y `panScroll` leídos del modelo tras el
+    tramo; la captura began en la entrega real resetea el pan
+    anterior sin aplicar pan ni disparar, retorna antes de
+    incrementar e iniciar evento: Δ ambos == 0 en ese tramo,
+    trazado con líneas de esta rama en el comentario del test)
+    SIN togglear el switch nunca en ese tramo (los began no
+    togglean switches en la entrega real: el despachador de
+    switch solo corre para touchesEnded, verificado por lectura
+    de `enviarToqueSelector` en esta rama —`dyld.go:5481`—;
+    conteo Diag de switch sigue 0 y `SwitchOn`==previo tras el
+    drenado). El ended de cierre declarado a las mismas coords
+    C1 (tap sin desplazamiento desde el origen rearmado) se
+    entrega por producción y SÍ togglea el switch exactamente
+    una vez, atribuida solo a ese tramo de cierre (declarado con
+    exactitud: no es del retenido ni de la sonda;
+    Δ`EventosBucle`==1 en ese tramo por el `iniciarEvento` de la
+    acción, Δ`ToquesEntregados`==0, Diag UISwitch TOTAL == 1 solo
+    por el cierre). Diag de arranques TOTAL == 0 en todo el
+    escenario (sonda 0 + drenado began 0 + cierre 0: ningún tramo
+    disparó el pull), refrescando false sostenido, pan cerrado
+    al final por el ended de cierre, cola vacía, sin marcas. La
+    vía de cierre del evento de la acción al cierre fue
+    `Ejecutar` en terminada terminándolo en exactamente 2 pasos
+    ASERTADOS en el test (Fatal explícito si `pasos != 2`,
+    conteo asertado y no solo logueado; medido, sin cierre por
+    arnés en este pin). Contraste obligatorio en una frase: B176
+    fijó esta guarda con botón (coords!=origen: frena antes del
+    bloque pan, rearme en C1 al drenar sin accionar nunca el
+    retenido); B187 fijó el moved sobre switch con pan (bloque
+    pan consume sin extraer, switch nunca toggled); aquí el began
+    sobre switch ni siquiera alcanza el bloque pan en la sonda y
+    el switch nunca se togglea en ningún tramo del retenido, solo
+    en el ended de cierre declarado. Sin began/moved intermedio
+    afirmado fuera de los declarados (armado + retenido).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

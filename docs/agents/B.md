@@ -10002,6 +10002,35 @@
     idle (evitar doble entrega), preservando el guard B27
     (coords `tocoPendiente`, no TocX/TocY rancios) — tarea
     posterior con su rojo/verde propio.
+  - SEGUIMIENTO B141 (commits `9cc3299` arreglo, `5993889`
+    test): extracción idle con BYPASS detrás del legado
+    medida y corregida. Escenario: cola [ended@C legado,
+    bypass-ended@C] en terminada (legado por vía real B127;
+    bypass por la función real `encolarToqueVista` a la
+    VistaPrueba con IMP real que marca, manipulación de
+    fixture declarada como en B128, detrás del legado).
+    MEDIDO pre-arreglo: la búsqueda del último
+    `touchesEnded` con las coords consumidas (C=(160,200),
+    las del bypass = último encolado vía `tocoPendiente`)
+    extraía el BYPASS (resto = legado sin bypass,
+    `bypass=false vista=0x0`, rojo literal abajo): la
+    entrega propia del bypass se perdía como ítem bypass
+    (la marca «casual» venía de la entrega genérica del
+    legado al mismo IMP de la VistaPrueba). ARREGLO mínimo
+    (`dyld.go` extracción): la búsqueda excluye ítems bypass
+    (`!it.bypass`) — el bypass-ended con mismas coords NO es
+    el ended del pan; su entrega propia queda intacta en la
+    cola. Tras el arreglo: la sonda extrae el LEGADO (resto
+    = bypass@C asertado, `tocoPendiente` recalculado a él),
+    dispara el pull una vez, y el resto bypass se entrega
+    exactamente una vez por su camino propio (marca
+    «BYPASS» única, delta `ToquesEntregados` == 1 en ese
+    tramo, Diag de arranques == 1 en todo el escenario, cola
+    vacía, delta 0 por tramo). Sin began intermedio afirmado
+    (fuera de este escenario). Rojo pre-arreglo literal:
+    `pull-bypass-detras: resto tras sonda = sel="touchesEnded:withEvent:" bypass=false vista=0x0 coords=(160,200)` /
+    `la extracción se quedó el bypass@C y dejó el legado: resto={...bypass:false} (esperado el bypass como resto...)` FAIL;
+    verde tras el arreglo con el resto `bypass=true vista=0x9000`.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

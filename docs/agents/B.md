@@ -10204,10 +10204,12 @@
     true, pan cerrado, Δ`ToquesEntregados`==0 asertado y
     Δ`EventosBucle`==0); la extracción por sel+coords C
     EXCLUYENDO bypass saca el LEGADO (único candidato
-    no-bypass con esas coords) y el bypass@C primero en cola
-    queda intacto (flag/vista/coords asertados,
-    `tocoPendiente` recalculado a él): con coords iguales la
-    exclusión `!bypass` de B141 BASTA por ejecución. Drenado
+    no-bypass con esas coords; en esta orientación el escaneo
+    inverso también lo halla primero por ser el último en
+    cola —la exclusión aislada quedó fijada en [legado,bypass],
+    B141—) y el bypass@C primero en cola queda intacto
+    (flag/vista/coords asertados, `tocoPendiente` recalculado
+    a él). Drenado
     posterior por producción (`Ejecutar` en terminada →
     `AtenderFlujoEventos` drena el bypass restante por su
     camino): marca «BYPASS» exactamente una vez (conteo

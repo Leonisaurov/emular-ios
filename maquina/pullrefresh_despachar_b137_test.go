@@ -1217,8 +1217,11 @@ func TestPullDespacharBypassDelanteDistintoB146(t *testing.T) {
 // doble entrega/pérdida demostrada): cola [bypass@C,
 // ended-legado@C] con C=(160,200) para AMBOS. Con coords
 // iguales la búsqueda por sel+coords ya no distingue por
-// coords: solo la exclusión !bypass de B141 separa ambos
-// ítems. Montaje espejo de B146: ambos ítems por camino real
+// coords: en esta orientación separan el escaneo inverso
+// (halla primero el legado, último en cola) junto con la
+// exclusión !bypass de B141; su necesidad aislada quedó
+// fijada en la orientación [legado,bypass] (B141). Montaje
+// espejo de B146: ambos ítems por camino real
 // como en B141 ([legado@C, bypass@C] en terminada con latch
 // liberado B138 sin manipulación) + reordenación declarada
 // (swap) a [bypass@C, legado@C] con espejo tocoPendiente a C
@@ -1226,10 +1229,11 @@ func TestPullDespacharBypassDelanteDistintoB146(t *testing.T) {
 // distinguible solo por flag bypass/vista). El orden inverso
 // por camino real no es montable (medido en B146: FinalizarEvento
 // drena el bypass de cabeza al cerrar, B88). Se fija por
-// ejecución si la exclusión basta: pendiente legado@C ⇒ el
+// ejecución el resultado conjunto: pendiente legado@C ⇒ el
 // guard B143 no sale; el bloque pan consume por C (dy=100>60)
-// y dispara una vez en la sonda; la extracción excluyendo
-// bypass saca el legado dejando el bypass@C intacto; al
+// y dispara una vez en la sonda; la extracción por escaneo
+// inverso excluyendo bypass saca el legado dejando el
+// bypass@C intacto; al
 // drenar después, el bypass se entrega exactamente una vez
 // por su camino sin segundo disparo.
 func TestPullDespacharBypassDelanteIgualB147(t *testing.T) {
@@ -1306,7 +1310,7 @@ func TestPullDespacharBypassDelanteIgualB147(t *testing.T) {
 		t.Fatalf("cola tras sonda=%d (%+v), esperado 1 resto (el bypass@C)", len(m.colaToques), m.colaToques)
 	}
 	if it := m.colaToques[0]; it.sel != "touchesEnded:withEvent:" || it.x != 160 || it.y != 200 || !it.bypass || it.vista != 0x9000 {
-		t.Fatalf("resto=%+v, esperado el bypass@C intacto (la exclusión !bypass sacó el legado pese a coords iguales)", it)
+		t.Fatalf("resto=%+v, esperado el bypass@C intacto (escaneo inverso + exclusión !bypass sacaron el legado pese a coords iguales)", it)
 	}
 	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 200 {
 		t.Fatalf("tocoPendiente recalculado: pend=%v sel=%q coords=(%v,%v), esperado ended (160,200) del resto bypass",
@@ -1363,5 +1367,5 @@ func TestPullDespacharBypassDelanteIgualB147(t *testing.T) {
 	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
 		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado 0 medido", delta)
 	}
-	t.Logf("pull-bypass-delante-igual: sonda consume C y dispara una vez; exclusion saca el legado y el bypass@C marca una vez")
+	t.Logf("pull-bypass-delante-igual: sonda consume C y dispara una vez; escaneo inverso+exclusion saca el legado y el bypass@C marca una vez")
 }

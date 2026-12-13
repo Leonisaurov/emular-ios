@@ -10056,7 +10056,7 @@
     (única manipulación declarada:
     `ToquesUIKit=false` en el fixture tras el montaje real —
     estado que producción solo alcanza en el instante interno
-    del drenado FIFO de `Paso`, `maquina.go:1154`, NO un
+    del drenado FIFO de `Paso`, `maquina.go:1179`, NO un
     camino real completo). MEDIDO pre-arreglo: la sonda idle
     SÍ entraba al bloque pan (guard superado) y consumía las
     coords del bypass como ended del pan — disparo del pull

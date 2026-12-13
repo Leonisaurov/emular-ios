@@ -4209,12 +4209,25 @@
       "prioridad": 4,
       "dependencias": ["B142-DESPACHAR-SOLOBYPASS-TEST"],
       "criterios_aceptacion": ["test con latch falseado a mano DECLARADO tras el montaje real (única manipulación, sin tocar producción): la sonda idle entra al bloque pan y el resultado medido (disparo/no disparo del pull, extracción nula por exclusión bypass, destino del ítem al drenar después) queda fijado por observables con bases ΔToquesEntregados/Diag", "si el estado latch=false+panActivo+bypass-solo no es montable ni con la manipulación declarada sin romper invariantes del fixture, se declara con la evidencia exacta y la siguiente vía, sin afirmar la doble lectura", "tests-only salvo arreglo mínimo justificado por doble lectura demostrada; sin regresión B1-B142 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "fba3652",
       "evidencia": "B142 integrada (cola solo-bypass en terminada medida: la sonda sale por el guard sin entrar al bloque pan porque el latch nunca se liberó sin toque al cerrar; PASS en destino); caso hipotético asentado por su crítico: idle con latch liberado consumiendo coords de un bypass solo sigue sin medir (exigiría falsear el latch a mano, estado que producción solo alcanza en el instante interno del drenado FIFO)",
       "proxima_accion": "Medir solo-bypass con latch liberado a mano declarado y fijar consumo/extracción/entrega del bypass"
+    },
+    {
+      "id": "B144-DESPACHAR-SINPAN-BYPASS",
+      "objetivo": "Medir el camino panActivo=false con bypass pendiente en la sonda idle: con el pan ya cerrado y solo un bypass-ended@C en cola, fijar si la sonda cae a la cadena idle genérica con sus coords o sale sin consumir, y qué se entrega después",
+      "prioridad": 4,
+      "dependencias": ["B143-DESPACHAR-SOLOBYPASS-LIBERADO"],
+      "criterios_aceptacion": ["test con panActivo=false (cerrado por un gesto previo ya fijado en tu escenario, sin falsear el campo a mano) y cola=[bypass-ended@C] sola: tras la sonda DespacharEventoUI directa, el resultado medido queda fijado por observables (sin consumo como pan, sin dispatch espurio de control en esas coords si tu escenario las distingue, bypass intacto en cola)", "al drenar después por producción, el bypass se entrega exactamente una vez por su camino (marca única, ΔToquesEntregados==1, cola vacía) o el resultado medido contrario queda fijado como hecho declarado", "tests-only salvo arreglo mínimo justificado por doble lectura/dispatch espurio demostrado; sin regresión B1-B143 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "4091555",
+      "evidencia": "B143 integrada corrigiendo en destino la cita del drenado FIFO (maquina.go:1179 en main); cobertura no ejercitada asentada por su crítico: camino panActivo=false con bypass pendiente (el return de la condición B143 es estáticamente seguro —cola intacta, drenado posterior entrega una vez— sin ejecución que lo fije en ese estado)",
+      "proxima_accion": "Medir sonda idle con pan cerrado y solo-bypass en cola, y su drenado posterior"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

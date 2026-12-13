@@ -651,7 +651,7 @@ func TestPullDespacharSoloBypassB142(t *testing.T) {
 // sola manipulación declarada tras el montaje:
 // ToquesUIKit=false a mano en el fixture — estado que
 // producción solo alcanza en el instante interno del drenado
-// FIFO de Paso (maquina.go:1154), NO un camino real completo.
+// FIFO de Paso (maquina.go:1179), NO un camino real completo.
 // Con el latch liberado a mano, la sonda DespacharEventoUI()
 // superaría el guard y entraría al bloque pan con las coords
 // del bypass (tocoPendiente=C): se fija por ejecución si

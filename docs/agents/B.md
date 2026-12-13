@@ -15486,6 +15486,130 @@
     selección solo cambia una vez, en el ended de cierre
     declarado. Sin began/moved intermedio afirmado fuera de los
     declarados (armado + retenido).
+  - SEGUIMIENTO B214 (commit `f7bab06e`, tests-only): guarda
+    solo-began con began pendiente EN EL ORIGEN sobre un
+    UIPickerView, vía alternativa (B) declarada
+    (`TestIdleBeganPickerOrigenPanActivoB214`): complemento en
+    origen de B213 (began sobre picker con coords!=origen y pan
+    armado desde fuera: guarda anterior al bloque pan en la
+    sonda; al drenar la captura began de picker tomó el gesto
+    sin cambiar la selección y el pan conservó C0) y simétrico
+    con picker de B210 (began en el origen sobre segmentado por
+    la vía B) y B206 (began en el origen sobre stepper por la
+    vía B). REALIZACIÓN DECLARADA (fijada por lectura antes de
+    montar, según el refuerzo): la realización (A) enunciada
+    es geométricamente inconsistente —C0 no puede estar a la
+    vez fuera del picker (para armar el pan) y dentro (para que
+    el segundo began caiga sobre el picker con
+    coords==origen)— y, con C0 dentro del picker, el PRIMER
+    began lo captura el picker (`enviarToqueSelector`,
+    `dyld.go:5248-5255`: la captura began de picker precede a
+    la de pan `dyld.go:5360`, medido en B213), así que el pan
+    NUNCA arma con origen C0 dentro del picker por la vía real.
+    Se ejecuta la vía (B): primer began captura picker sin
+    seleccionar ni armar pan, sonda por la guarda solo-began sin
+    consumir, drenado por recaptura de picker sin seleccionar,
+    ended de cierre que selecciona exactamente una vez —sin
+    deshabilitar el control ni manipular el modelo para forzar
+    el armado, como en B202/B206/B210—. NOTA DE
+    NO-DISCRIMINACIÓN (condición de destino, incorporada desde
+    el diseño): con coords==origen (y aquí además sin pan
+    armado) este pin NO discrimina observacionalmente la
+    guarda solo-began frente a B158+guarda-no-ended —sin la
+    guarda, el bloque pan se saltaría por `panActivo==false`
+    (o la sub-rama de tap no desarmaría con began pendiente,
+    `dyld.go:7558`) y la guarda no-ended retornaría con el
+    mismo observable Δ0/0—; la atribución vale por lectura del
+    orden (B143 `dyld.go:7497-7508`, solo-began
+    `dyld.go:7516-7518`, bloque pan `dyld.go:7519`). Sobre el
+    no-rearme al drenar: con C0 dentro del picker el observable
+    que lo discrimina es `panActivo==false` sostenido con
+    `panX0/panY0`/`panScroll` a cero leídos (el pan nunca armó,
+    así que no hay rearme que observar: declarado
+    indeterminado por construcción más allá de ese hecho).
+    Secuencia real sin manipular latch/`panActivo`:
+    (a) began@C0=(170,222) entregado directo: la captura began
+    de picker gana (`pickerActivo=true`, Diag gesto iniciado,
+    selección intacta) y el pan NO arma (`panActivo==false`
+    leído: hecho medido central de este pin). Picker verificado
+    POR OBSERVABLE (frame `(20,150,200,144)` leído del modelo,
+    dentro del scroll `(0,0,320,240)` del fixture B115; C0 en
+    la fila destino re-derivada por la regla de esta rama
+    (comp=(x-effX)/anchoComponentePicker==1,
+    fila=(y-effY)/altoFilaPicker==2); selección PREVIA capturada
+    sin manipularla: [0,0], estado inicial declarado del
+    fixture); adjunto de refresh del escenario B115 (ningún
+    tramo debe disparar el pull: arranques==0 observable).
+    (b) evento ocupado abierto y segundo touchesBegan@C0
+    encolado SIN entregar por `EnviarToque` began con bucle
+    ocupado, con coords IGUALES al origen exacto (x/y del ítem
+    == C0 secundario: el punto de la captura previa, 170,222,
+    asertadas en pre-sonda; espejo sel==touchesBegan verificado).
+    (c) cierre sin preservar ⇒ terminada con latch liberado B138
+    por camino real. Fixture declarado: picker añadido al
+    fixture B115 por escritura directa del modelo con objeto
+    libre `0x4a00` (distinto del `0x4300` del scroll del fixture
+    B27, como en B211-B213) + stub ARM `bx lr` `@0x7500` para la
+    acción del picker (ejercido solo en el cierre si Ejecutar
+    alcanzara su evento). MEDIDO en sonda (guarda trazada
+    anterior al bloque pan por lectura de esta rama, con la
+    nota de no-discriminación de arriba): guarda-latch pasa →
+    guard B143 no sale (pendiente no bypass) → GUARDA SOLO-BEGAN
+    retorna `false` ANTES del bloque pan (`dyld.go:7516-7518`).
+    Observables asertados tras la sonda: pan sigue SIN armar
+    (`panActivo==false` leído, nunca armó), sin disparo
+    (arranques sin delta sobre la base, refrescando false
+    sostenido, offset intacto leído), picker no seleccionado
+    (selección==previa leída, `pickerActivo==true` sostenido
+    del primer began —sin captura nueva: Diag gesto sin delta
+    en la sonda—, sin marcas, `EventoActivo==false`), began
+    intacto en cola por sel/coords reasertadas con espejo a C0,
+    Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 asertados contra
+    bases. Log literal: `refrescando=false panActivo=false
+    pickerActivo=true offsetY=0 arranques=0 UIControl=0
+    pickerDiag=0 gesto=1 activo=false cola=1 entregadosDelta=0
+    eventosDelta=0 sel=[0 0]`. Después drena por producción vía
+    `Ejecutar` en terminada: la captura began de picker
+    recaptura el gesto sin cambiar la selección
+    (`pickerActivo==true` leído, Diag gesto ==2 en total:
+    primer began + este drenado; selección intacta; Δ ambos ==0
+    en ese tramo; el pan sigue sin armar —`panActivo==false`,
+    `panX0/panY0` a cero leídos—). Mecanismo condicionado a
+    `pickerActivo` (verificado por lectura, lección
+    B200/B201): sin captura armada el began no selecciona; con
+    ella armada, el ended sí aplica la selección según SU punto
+    (`dyld.go:5262-5266`). El ended de cierre declarado a las
+    mismas coords C0 se entrega por producción con
+    `pickerActivo` armado y SÍ cambia la selección exactamente
+    una vez por esa vía (`aplicarPickerDesdeXY`,
+    `dyld.go:5262-5266`: [0,0]->[0,2], Δ`EventosBucle`==1 en
+    ese tramo, Δ`ToquesEntregados`==0, Diag didSelectRow
+    TOTAL==1 solo por el cierre), sin disparo espurio del pull.
+    Diag de arranques TOTAL == 0 en todo el escenario (ningún
+    tramo armó pan ni disparó el pull), refrescando false
+    sostenido, `panActivo==false` sostenido, cola vacía, sin
+    marcas. La vía de cierre del evento del delegate al cierre
+    fue medida por bifurcación declarada desde la cabecera del
+    test: `Ejecutar` NO terminó el evento en 100 pasos (medido
+    con log, como en B213 para este mismo delegate) y se cerró
+    por SvcEventoFin de arnés rotulado como tal
+    (`SvcEventoFin-de-arnes`, pasos Ejecutar ==100 asertados
+    antes del arnés; nunca se afirma que el stub ni Ejecutar lo
+    terminaron por esa vía). Contraste obligatorio en una
+    frase: B210 fijó esta guarda en el origen con SEGMENTADO
+    por la vía (B) (el pan nunca armó con origen dentro del
+    segmentado; drenado por captura de segmentado sin cambiar
+    la selección); B213 fijó el began sobre PICKER con
+    coords!=origen y pan armado desde fuera (guarda anterior al
+    bloque pan; al drenar la captura de picker tomó el gesto
+    sin cambiar la selección y el pan conservó C0); aquí el
+    began en el origen sobre picker ni siquiera alcanza el
+    bloque pan en la sonda —porque con C0 dentro del picker el
+    pan nunca puede armar por la vía real— y el picker nunca
+    cambia la selección en ningún tramo del retenido, solo en
+    el ended de cierre declarado. Sin began/moved intermedio
+    afirmado fuera de los declarados (primer began capturado +
+    retenido).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

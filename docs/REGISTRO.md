@@ -22046,3 +22046,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
 - Salida: cherry-pick limpio; tests `ok` (`recompilador 1.610s / cpu 0.010s` en destino).
 - Estado: HECHO. Siguiente vía: B228 en curso; A146 asignada.
+
+### 2026-12-13 — A146 integrada (ausencia medida de bloques ==69; hueco 66–69 cerrado por medición consecutiva); A147 asignada
+- Objetivo: integrar A146 (predicado pasosPropios==69) tras crítica APROBAR sin condiciones.
+- Hecho: cherry-pick `6e217040`+`f5c56187`+`a4342e4c` (solo aditivo: bloque sesentanueve146 en `recompilador/perfil/main.go` por predicado exacto sobre `lista59` sin hardcodear ni constantes de histograma en código —grep del crítico en el diff añadido sin literales 70/0x616D0/75/0x5FA1C/235—, DISENO §8 con la observación del cierre del hueco en prosa, handoff A) → `main` (`f139e811`..`d592f703`). Resultado confirmado por el crítico en corrida sana propia separando stdout/stderr (476+9=485, sin ENOSPC): AUSENCIA — ningún bloque con 69 pasos (`A146_RESUMEN sesentanuevePasos=0 sumaPasosBloques=0 … sesentaochoPasosA145=0 sesentacincoPasosA142=1 rango11100A67Bloques=23 rango11100A67Pasos=818 dentroDeRango=true`, idéntico campo a campo), reconciliación ==11..==69 (20≤23, 583≤818) de la corrida presente. Histograma recomputado por crítico y autor desde las líneas `A59_BLOQUE`: 66-69 en cero tras el 65 —hueco cerrado ahora por medición consecutiva predicado a predicado (A143-A146)—; siguiente valor 70 con 1 bloque `thumb:0x616D0` (desplazamiento por registro) y tras él 75 con 1 bloque `thumb:0x5FA1C` (mul), ambos con grupo literal coincidente; [70-100]=3 bloques/235 pasos con cierre 20+3=23 y 583+235=818 contra A67 de la misma salida. Invariantes: A36 `identicas=229`, A59 n=103/suma=1663693, A65 ceros=34, snapshots=1000000, conteos A38-A145 intactos. Disciplina consecutiva por valor mantenida. Verificado en destino: gate `./recompilador ./cpu` verde tras el cherry-pick. Creada A147 (==70, bloque anticipado) asignada a A.
+- Comando: `git cherry-pick 6e217040 f5c56187 a4342e4c`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
+- Salida: cherry-pick limpio; tests `ok` (`recompilador 1.578s / cpu 0.010s` en destino).
+- Estado: HECHO. Siguiente vía: B228 en curso; A147 asignada.

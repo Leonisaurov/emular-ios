@@ -10700,6 +10700,59 @@
     sin marcas/UIControl. Sin began intermedio afirmado fuera
     de los dos declarados (armado + pendiente): tests-only
     sin producción.
+  - SEGUIMIENTO B158 (commits `7378b0a` arreglo, `034c97b`
+    test): moved pendiente en el origen con pan armado
+    (`TestIdleMovedOrigenPanActivoB158`). Secuencia real sin
+    manipular latch/`panActivo`: began@C0=(160,100) directo
+    que arma el pan (origen leído) + moved@C0==origen encolado
+    sin entregar por `EnviarToque` moved con bucle ocupado +
+    cierre sin preservar ⇒ terminada, latch liberado B138 por
+    camino real. Fixture declarado: stub Thumb `bx lr`
+    `0x4770@0x7100` para el IMP moved (como B152; no ejercido
+    si el drenado va por el bloque moved). Pre-sonda completo
+    asertado (ítem moved con x/y iguales al origen, espejo
+    sel==touchesMoved verificado, bases == 0). MEDIDO
+    pre-arreglo (rojo literal: `tras sonda moved-origen:
+    refrescando=false panActivo=false origen=(160,100) cola=1
+    entregadosDelta=0 eventosDelta=0` / `la sonda idle desarmó
+    el pan desde un moved pendiente en el origen (tap
+    espurio de la sub-rama del bloque pan)` FAIL): camino
+    exacto con líneas de esta rama — guard B143 no sale
+    (pendiente moved no bypass) → guarda solo-began no aplica
+    (sel touchesMoved) → bloque pan idle: coords==origen
+    salta la rama de consumo (`x != panX0 || y != panY0`
+    falso, `dyld.go:7520`) y entra en la sub-rama de tap que
+    ponía `panActivo=false` incondicional (`dyld.go:7550`
+    pre-arreglo) → guarda no-ended retorna `false` antes de
+    la cadena. El desarme sin disparo desde un moved en el
+    origen sintetiza semántica de ended (su entrega real con
+    pan armado aplica desplazamiento 0 y NO desarma: bloque
+    moved de `enviarToqueSelector`, `dyld.go:5374-5378`):
+    consumo espurio equiparable al defecto de B156.
+    ARREGLO mínimo condicionado: la sub-rama de tap solo
+    desarma el pan sin pendiente o con pendiente
+    touchesEnded; con moved pendiente el pan queda armado y
+    la guarda no-ended detiene la sonda intacta. Tras el
+    arreglo: sonda sin consumo ni desarme (Diag 0,
+    refrescando false, `panActivo=true` origen C0 intacto,
+    Δ0/0, moved intacto con x/y reasertadas) y drenado por
+    producción: el moved@C0 se entrega exactamente una vez
+    por el bloque moved legítimo con el pan aún armado
+    (aplica desplazamiento 0, Δ ambos == 0, sin disparo, pan
+    sigue armado — contraste directo con el desarme espurio
+    pre-arreglo—), y el ended de cierre declarado a (160,140)
+    —dy=40 desde C0— cierra sin redisparar (Δ0/0). Diag total
+    del escenario == 0 atribuido por tramos (sonda 0 +
+    drenado moved 0 + cierre 0), refrescando false sostenido,
+    cola vacía, sin marcas/UIControl. CONTRAFACTUAL rotulado
+    (leído, no ejecutado): sin la guarda no-ended
+    B153/B154, la cadena idle/fallback recibiría las coords
+    del moved en el origen como tap — su síntesis espuria ya
+    está medida en B153/B154 para moved pendiente.
+    B156/B157 verdes con el arreglo (sus began ya salían por
+    la guarda solo-began antes del bloque pan). Sin
+    began/moved intermedio afirmado fuera de los declarados
+    (armado + pendiente moved).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

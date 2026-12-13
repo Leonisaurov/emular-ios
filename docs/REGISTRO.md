@@ -21133,3 +21133,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A105 en curso; B163 asignada.
+
+### 2026-12-13 — A105 integrada (3 bloques de 28 pasos medidos); A106 asignada
+- Objetivo: integrar A105-VEINTIOCHO-PASOS (predicado pasosPropios==28) tras crítica APROBAR.
+- Hecho: cherry-pick `f9892d4`+`edced17`+`a4b75cc` (solo aditivo: bloque veintiocho105 en `recompilador/perfil/main.go` por predicado exacto sobre `lista59` sin hardcodear —grep del crítico de las 3 claves y del 987970 en código sin hits; alcance sobre contaminados emisibles∩alcanzados y patrón BFS propio por el camino genérico— DISENO §8, handoff A) → `main` (`a01b5de`..`2b26681`). Resultado confirmado por el crítico en corrida sana propia separando stdout/stderr (430+9=439, sin ENOSPC con 699 MiB libres): 3 bloques emitidos idénticos campo a campo —`thumb:0x60F32` (blx-reg OpCPU 46, alcance 20/844), `thumb:0x62142` (registro fuera del banco, 2/168) y `thumb:0x623F2` (registro fuera del banco, 14/987970)— patrón {} k=0 en los tres; sin doble conteo verificado por lectura (contaminados nacen de emisibles, lista59 de no-emisibles: conjuntos disjuntos, los 28 propios no suman en ningún alcance; el 987970 nunca se suma entre bloques y así lo rota la prosa); histograma propio del crítico ==28 exactamente esas 3 claves y siguiente valor 36 con 1 bloque (sin 29); reconciliación ==11..==28: 15≤23 bloques, 305≤818 pasos, de la corrida presente. Invariantes: A36 `identicas=229`, A59 n=103/suma=1663693, A65 ceros=34, snapshots=1000000, conteos A38-A104 intactos. Verificado en destino: gate `./recompilador ./cpu` verde tras el cherry-pick. Creada A106-VEINTINUEVE-PASOS (==29, ausencia anticipada por el salto 28→36, con registro de la observación en prosa) asignada a A.
+- Comando: `git cherry-pick f9892d4 edced17 a4b75cc`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
+- Salida: cherry-pick limpio; tests `ok` (`recompilador 1.703s / cpu 0.009s` en destino).
+- Estado: HECHO. Siguiente vía: B163-crítica en curso; A106 asignada.

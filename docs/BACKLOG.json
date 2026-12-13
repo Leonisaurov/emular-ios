@@ -4209,12 +4209,25 @@
       "prioridad": 4,
       "dependencias": ["A104-VEINTISIETE-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==28 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico por-bloque, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera)", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==27 en orden ascendente; límite del alcanzador A79 declarado por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas, sin presentar A67 como emisor del subconjunto", "equivalencia A36 y conteos A38-A104 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "15303be",
       "evidencia": "A104 integrada (2 bloques ==27 emitidos thumb:0x1FB24 mul alcance 63/368 y thumb:0x61714 tabla alcance 1/162, líneas idénticas en la corrida del crítico —426+9=435—, sin doble conteo: los conjuntos disjuntos no suman los 27 propios, reconciliación 12≤23/221≤818); el autor declara en su recomputo que hay 3 bloques con 28 en el inventario, sin medir con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==28 con grupo literal, alcance-por-cierre y reconciliación con [11-100]"
+    },
+    {
+      "id": "A106-VEINTINUEVE-PASOS",
+      "objetivo": "Bloques con exactamente 29 pasos propios: lista literal de las claves con pasosPropios==29 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, dentro del rango [11-100] de A67, o ausencia medida declarada sin forzar (el histograma de A105 anticipa salto de 28 a 36 sin bloques de 29, a recomputar sin hardcodear; registrar la observación en prosa como en A102)",
+      "prioridad": 4,
+      "dependencias": ["A105-VEINTIOCHO-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==29 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==28 en orden ascendente, Y observación de histograma (salto 28→36 con el siguiente valor y su conteo, recomputada en esta corrida) registrada en prosa; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A105 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "2b26681",
+      "evidencia": "A105 integrada (3 bloques ==28 emitidos 0x60F32 alcance 20/844, 0x62142 2/168, 0x623F2 14/987970 con conjuntos disjuntos verificados por el crítico —430+9=439—, reconciliación 15≤23/305≤818); autor y crítico coinciden en que el histograma salta de 28 a 36 (1 bloque con 36) sin bloques de 29; los de exactamente 29 nunca se han medido con predicado propio",
+      "proxima_accion": "Emitir las claves con pasosPropios==29 (o ausencia medida) y registrar el salto 28→36 en prosa"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

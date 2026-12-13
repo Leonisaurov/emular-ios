@@ -7636,6 +7636,18 @@ func (m *Maquina) despacharToquesUIKit() bool {
 		// guarda no-ended de abajo detiene la sonda.
 		if !m.tocoPendiente || m.colaToqueSel == "touchesEnded:withEvent:" {
 			m.panActivo = false
+			// B159-corrección: con pendiente touchesEnded en
+			// el origen, tras desarmar NO sintetices el tap
+			// genérico de abajo: iniciaría un touchesEnded
+			// sin extraer el ítem de la cola y el drenado
+			// FIFO lo entregaría otra vez (doble inicio del
+			// mismo IMP medido). El ítem queda en cola y su
+			// entrega única contada la hace el drenado. Sin
+			// pendiente este brazo no retorna aquí: el
+			// comportamiento previo sigue intacto.
+			if m.tocoPendiente {
+				return true
+			}
 		}
 	}
 	// B153+B154: con un toque pendiente que NO es un ended (p.

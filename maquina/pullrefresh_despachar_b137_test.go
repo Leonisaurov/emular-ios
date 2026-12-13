@@ -16873,3 +16873,370 @@ func TestIdleMovedSegmentadoPanActivoB208(t *testing.T) {
 	}
 	t.Logf("idle-moved-segmentado-pan-activo: el bloque pan precede a la cadena, consume sin extraer el moved y dispara una vez; el drenado generico entrega una vez sin cambiar nunca la selección (via=Ejecutar-en-terminada, pasos=3)")
 }
+
+// TestIdleBeganSegmentadoPanActivoB209 (guarda solo-began con
+// began pendiente sobre un UISegmentedControl y pan armado
+// desde fuera, coords != origen, tests-only salvo arreglo si
+// la guarda o la vía medidas difieren): complemento con
+// segmentado de B205 (began sobre stepper con pan armado desde
+// fuera: guarda anterior al bloque pan en la sonda; al drenar
+// la captura began de stepper tomó el gesto sin incrementar y
+// el pan conservó C0; ended de cierre incrementó una vez) y
+// B201 (began sobre slider). Secuencia real sin manipular
+// latch/panActivo: (a) began@C0=(160,40) entregado directo
+// FUERA del segmentado sobre el scroll que ARMA el pan (origen
+// leído de panX0/panY0, panScroll leído, segmentadoActivo false
+// leído tras armar —su captura began precedería a la de pan en
+// esta rama, dyld.go:5224-5231, como en B201/B205—; adjunto de
+// refresh del escenario B115: con dy>umbral la sonda NO debe
+// disparar el pull —arranques==0 con adjunto es observable y
+// refuerza que la guarda frena antes del bloque pan—); (b)
+// evento ocupado abierto y segundo touchesBegan@C1=(170,172)
+// encolado SIN entregar por EnviarToque began con bucle ocupado,
+// DENTRO del segmento destino del UISegmentedControl añadido al
+// fixture verificado POR OBSERVABLE (geometría leída del modelo:
+// segmentado (20,150,200,44) con 3 títulos y ancho por segmento
+// entero anchoSegmento de esta rama; índice destino
+// re-derivado por la regla de esta rama
+// (x-effX)/anchoSegmento == 2; selección PREVIA capturada sin
+// manipularla: 0, estado inicial declarado del fixture) y con
+// coords != origen (dy=132>60 desde C0, declarado); (c) cierre
+// sin preservar ⇒ terminada con latch liberado B138 por camino
+// real. MEDIDO esperado en sonda: la GUARDA SOLO-BEGAN retorna
+// false antes del bloque pan (verificada por lectura en esta
+// rama tras el guard B143 y antes del bloque pan:
+// dyld.go:7516-7518): el pan SIGUE ARMADO con origen C0 intacto
+// pese a dy>umbral con adjunto, y el segmentado NO se captura
+// en la sonda (segmentadoActivo==false). MEDIDO al drenar (como
+// en B201/B205, por analogía verificada por lectura): la
+// captura began de segmentado (dyld.go:5224-5231, anterior a
+// la de pan dyld.go:5360) toma el gesto SIN cambiar la
+// selección (segmentadoActivo=true leído, Diag gesto iniciado,
+// selección intacta, Δ0/0) y el pan NO se rearme (conserva
+// origen C0 intacto leído: la captura retorna antes del bloque
+// de pan). El ended de cierre declarado a las mismas coords C1
+// se entrega por producción con segmentadoActivo armado y SÍ
+// cambia la selección exactamente una vez por esa vía
+// (aplicarSegmentadoDesdeX, dyld.go:5238-5243: 0->2, atribuida
+// solo a ese tramo). Fixture declarado: segmentado añadido al
+// fixture B115 por escritura directa del modelo con objeto
+// libre 0x4900 (distinto del 0x4300 del scroll del fixture B27,
+// como en B207/B208; vista UISegmentedControl (20,150,200,44)
+// con 3 títulos y selección inicial 0, target/acción
+// registrados) + stub ARM bx lr @0x7400 para la acción
+// valueChanged (no ejercido en sonda ni en el drenado del
+// began; ejercido solo en el cierre si Ejecutar alcanza su
+// evento). Cierre del evento valueChanged al cierre:
+// bifurcación declarada desde esta cabecera —Ejecutar en
+// terminada con presupuesto acotado (100 pasos) y, solo si no
+// termina ahí (medido con log), SvcEventoFin de arnés rotulado
+// como tal (en B205 este mismo cierre terminó por Ejecutar en
+// 2 pasos)—; la prosa de este test es condicional a la vía
+// medida (nunca se afirma «drenado por producción» ni «el stub
+// lo termina» para un cierre que no ocurrió por esa vía).
+// Contraste en una frase: B205 fijó esta guarda con STEPPER
+// (coords!=origen: frena antes del bloque pan; al drenar la
+// captura de stepper tomó el gesto sin incrementar y el pan
+// conservó C0); B208 fijó el moved sobre SEGMENTADO con pan
+// (bloque pan consume sin extraer, nunca seleccionado); aquí el
+// began sobre segmentado ni siquiera alcanza el bloque pan en
+// la sonda, y al drenar la captura began de segmentado
+// (anterior a la de pan) toma el gesto sin cambiar la selección
+// todavía: la selección solo cambia una vez, en el ended de
+// cierre declarado.
+func TestIdleBeganSegmentadoPanActivoB209(t *testing.T) {
+	m, scroll, ref := crearPullB115(t, true, true, 0)
+	m.Memoria.Escribir32(0x7400, 0xE12FFF1E) // valorCambiado:: bx lr (ARM, solo en el cierre si Ejecutar lo alcanza)
+	// Segmentado añadido al fixture (escritura directa del
+	// modelo, declarada): UISegmentedControl (20,150,200,44)
+	// con 3 títulos y selección inicial 0.
+	const segObj = 0x4900
+	m.HLE.Instancias[segObj] = "UISegmentedControl"
+	m.HLE.Instancias[0x6004] = "DelegadoSegmentado"
+	m.HLE.Metodos["DelegadoSegmentado"] = map[string]uint32{"valorCambiado:": 0x7400}
+	m.HLE.Vistas[segObj] = &VistaUI{Objeto: segObj, Clase: "UISegmentedControl", Rect: [4]float32{20, 150, 200, 44}, Padre: 0x8000, NumeroLineas: 1, ScrollHabilitado: true, SegmentoTitulos: []string{"Uno", "Dos", "Tres"}, SegmentoSeleccionado: 0, SliderTarget: 0x6004, SliderAccion: "valorCambiado:"}
+	m.HLE.Vistas[0x8000].Subvistas = append(m.HLE.Vistas[0x8000].Subvistas, segObj)
+	// Geometría/selección leídas POR OBSERVABLE del modelo:
+	vsSeg := m.HLE.Vistas[segObj]
+	if vsSeg == nil || vsSeg.Clase != "UISegmentedControl" || len(vsSeg.SegmentoTitulos) != 3 {
+		t.Fatalf("precondición vista segmentado=%+v, esperada UISegmentedControl con 3 títulos", vsSeg)
+	}
+	if vsSeg.Rect != [4]float32{20, 150, 200, 44} {
+		t.Fatalf("precondición frame segmentado=%v, esperado (20,150,200,44)", vsSeg.Rect)
+	}
+	if vsSeg.SegmentoDeshabilitado {
+		t.Fatal("precondición: segmentado deshabilitado en el modelo, esperado habilitado")
+	}
+	selPrevia := vsSeg.SegmentoSeleccionado
+	// C1=(170,172) dentro del frame leído y en el segmento
+	// destino re-derivado por la regla de esta rama
+	// (índice=(x-effX)/anchoSegmento).
+	segW := anchoSegmento(vsSeg)
+	indiceDestino := int((170 - vsSeg.Rect[0]) / segW)
+	if !(170 >= vsSeg.Rect[0] && 170 <= vsSeg.Rect[0]+vsSeg.Rect[2] && 172 >= vsSeg.Rect[1] && 172 <= vsSeg.Rect[1]+vsSeg.Rect[3]) {
+		t.Fatalf("precondición: C1=(170,172) fuera del frame del segmentado leído %v", vsSeg.Rect)
+	}
+	if indiceDestino != 2 || indiceDestino >= len(vsSeg.SegmentoTitulos) || indiceDestino == selPrevia {
+		t.Fatalf("precondición: índice destino re-derivado=%d (anchoSegmento=%v), esperado 2 válido y != previo %d", indiceDestino, segW, selPrevia)
+	}
+	// C0=(160,40) FUERA del segmentado (el armado no lo debe
+	// capturar: su captura precedería a la de pan).
+	if 40 >= vsSeg.Rect[1] && 40 <= vsSeg.Rect[1]+vsSeg.Rect[3] {
+		t.Fatalf("precondición: C0=(160,40) dentro del frame del segmentado %v: el armado lo capturaría el segmentado", vsSeg.Rect)
+	}
+	// (a) Began directo en C0 fuera del segmentado que arma el pan.
+	enviarPanB27(t, m, "began", 160, 40)
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (160,40) del began directo fuera del segmentado", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.panScroll != scroll {
+		t.Fatalf("precondición: panScroll=0x%X, esperado scroll del fixture 0x%X", m.panScroll, scroll)
+	}
+	if m.segmentadoActivo {
+		t.Fatal("precondición: segmentadoActivo=true tras el began armado fuera del segmentado, esperado false (su captura precedería a la de pan y el pan no habría armado)")
+	}
+	// (b)+(c): ocupado, segundo began@C1 encolado, cierre.
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "began", 170, 172) // segundo began@C1 encolado sin entregar (dy=132>60)
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje: terminada=%v latch=%v panActivo=%v origen=(%v,%v) cola=%+v offsetY=%v selPrevia=%d",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.panX0, m.panY0, m.colaToques, m.HLE.Vistas[scroll].ContentOffsetY, selPrevia)
+	// Pre-sonda completo:
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (160,40) del primer began", m.panActivo, m.panX0, m.panY0)
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el began@C1", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesBegan:withEvent:" || it.x != 170 || it.y != 172 || it.bypass {
+		t.Fatalf("precondición began=%+v, esperado began (170,172) sin bypass dentro del segmento destino, != origen (160,40)", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesBegan:withEvent:" || m.colaToqueX != 170 || m.colaToqueY != 172 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesBegan (170,172)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if vsSeg.SegmentoSeleccionado != selPrevia {
+		t.Fatalf("precondición: selección pre-sonda=%d, esperado previo %d intacto", vsSeg.SegmentoSeleccionado, selPrevia)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: ya refrescaba antes de la sonda (el pan recién armado no disparó)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	arranquesBase, controlUI0, segDiag0, gesto0 := 0, 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesBase++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUI0++
+		}
+		if strings.Contains(e.Mensaje, "valueChanged -> IMP") {
+			segDiag0++
+		}
+		if strings.Contains(e.Mensaje, "UISegmentedControl 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gesto0++
+		}
+	}
+	if arranquesBase != 0 || controlUI0 != 0 || segDiag0 != 0 || gesto0 != 0 {
+		t.Fatalf("precondición bases: arranques=%d UIControl=%d valueChanged=%d gesto=%d, esperado 0/0/0/0 antes de la sonda", arranquesBase, controlUI0, segDiag0, gesto0)
+	}
+	offsetPrevio := m.HLE.Vistas[scroll].ContentOffsetY
+	// Sonda idle directa: la guarda solo-began retorna antes
+	// del bloque pan pese a dy>umbral con adjunto.
+	m.DespacharEventoUI()
+	arranquesSonda, controlUISonda, segDiagSonda, gestoSonda := 0, 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesSonda++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUISonda++
+		}
+		if strings.Contains(e.Mensaje, "valueChanged -> IMP") {
+			segDiagSonda++
+		}
+		if strings.Contains(e.Mensaje, "UISegmentedControl 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gestoSonda++
+		}
+	}
+	t.Logf("tras sonda began-segmentado: refrescando=%v panActivo=%v origen=(%v,%v) offsetY=%v arranques=%d UIControl=%d segDiag=%d gesto=%d activo=%v cola=%d entregadosDelta=%d eventosDelta=%d sel=%d segmentadoActivo=%v",
+		m.HLE.Vistas[ref].Refrescando, m.panActivo, m.panX0, m.panY0, m.HLE.Vistas[scroll].ContentOffsetY, arranquesSonda, controlUISonda, segDiagSonda, gestoSonda, m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0, vsSeg.SegmentoSeleccionado, m.segmentadoActivo)
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("la sonda disparó el pullrefresh pese a la guarda solo-began (dy=132>60 con adjunto), esperado false sostenido")
+	}
+	if arranquesSonda != arranquesBase {
+		t.Fatalf("Diag de arranques tras sonda=%d (base %d), esperado sin delta sobre la base", arranquesSonda, arranquesBase)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("la sonda consumió/movió el pan pese a la guarda solo-began: panActivo=%v origen=(%v,%v), esperado sigue armado intacto con C0", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.HLE.Vistas[scroll].ContentOffsetY != offsetPrevio {
+		t.Fatalf("offsetY tras sonda=%v, esperado previo %v intacto (sin aplicar pan)", m.HLE.Vistas[scroll].ContentOffsetY, offsetPrevio)
+	}
+	if vsSeg.SegmentoSeleccionado != selPrevia {
+		t.Fatalf("la sonda cambió la selección pese a la guarda solo-began (sel=%d, previa=%d): ni siquiera alcanza el bloque pan ni la cadena", vsSeg.SegmentoSeleccionado, selPrevia)
+	}
+	if m.segmentadoActivo {
+		t.Fatal("segmentadoActivo=true tras la sonda, esperado false (el segmentado no se capturó en la sonda)")
+	}
+	if segDiagSonda != 0 || gestoSonda != 0 || controlUISonda != 0 {
+		t.Fatalf("Diag tras sonda: valueChanged=%d gesto=%d UIControl=%d, esperado 0/0/0 (sin despacho en ningún eslabón)", segDiagSonda, gestoSonda, controlUISonda)
+	}
+	if m.EventoActivo {
+		t.Fatal("la sonda inició un evento, esperado ninguno activo (la guarda retorna antes de todo bloque)")
+	}
+	if len(m.colaToques) != 1 || m.colaToques[0].sel != "touchesBegan:withEvent:" || m.colaToques[0].x != 170 || m.colaToques[0].y != 172 {
+		t.Fatalf("cola tras sonda=%+v, esperado el began@C1 intacto por sel/coords reasertadas", m.colaToques)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesBegan:withEvent:" || m.colaToqueX != 170 || m.colaToqueY != 172 {
+		t.Fatalf("espejo tras sonda: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesBegan (170,172) intacto",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 asertado", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0 asertado", delta)
+	}
+	// Drenado del began@C1 por producción vía Ejecutar en
+	// terminada: la captura began de segmentado
+	// (dyld.go:5224-5231, anterior a la de pan dyld.go:5360)
+	// toma el gesto SIN cambiar la selección
+	// (segmentadoActivo=true leído, Diag gesto iniciado,
+	// selección intacta, Δ0/0) y el pan NO se rearme (conserva
+	// origen C0 intacto leído: la captura retorna antes del
+	// bloque de pan, como en B201/B205).
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	pasos1 := 0
+	for pasos1 < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos1++
+	}
+	t.Logf("drenado began-segmentado: pasos=%d activo=%v cola=%d panActivo=%v origen=(%v,%v) sel=%d segmentadoActivo=%v", pasos1, m.EventoActivo, len(m.colaToques), m.panActivo, m.panX0, m.panY0, vsSeg.SegmentoSeleccionado, m.segmentadoActivo)
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("drenado del began incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos1)
+	}
+	if !m.segmentadoActivo {
+		t.Fatal("tras drenar el began: segmentadoActivo=false, esperado true (la captura began de segmentado precedió a la de pan, dyld.go:5224-5231)")
+	}
+	if vsSeg.SegmentoSeleccionado != selPrevia {
+		t.Fatalf("el drenado del began cambió la selección (sel=%d, previa=%d), esperado intacto (la selección se fija al terminar, no en el began)", vsSeg.SegmentoSeleccionado, selPrevia)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("tras drenar el began: panActivo=%v origen=(%v,%v), esperado sigue armado SIN rearmar con origen C0 intacto (la captura de segmentado retorna antes del bloque de pan)", m.panActivo, m.panX0, m.panY0)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 0 {
+		t.Fatalf("tramo drenado began: delta ToquesEntregados=%d, esperado 0 (captura began retorna antes de incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado began: delta EventosBucle=%d, esperado 0", delta)
+	}
+	gestoBegan := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UISegmentedControl 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gestoBegan++
+		}
+	}
+	if gestoBegan != 1 {
+		t.Fatalf("Diag UISegmentedControl gesto iniciado tras drenar el began=%d, esperado exactamente 1 atribuido al drenado (captura began de segmentado, dyld.go:5229)", gestoBegan)
+	}
+	// CONTROL de cierre declarado: ended posterior por
+	// producción a las mismas coords C1. Con segmentadoActivo
+	// armado, la vía de segmentadoActivo aplica la selección
+	// una vez según SU x (dyld.go:5238-5243: 0->2), atribuida
+	// solo a este tramo. Cierre del evento valueChanged
+	// (bifurcación declarada desde la cabecera, como en B205):
+	// Ejecutar con presupuesto acotado (100 pasos) y, solo si
+	// no termina ahí (medido con log), SvcEventoFin de arnés
+	// rotulado como tal (en B205 este mismo cierre terminó por
+	// Ejecutar en 2 pasos).
+	eventos2 := m.HLE.EventosBucle
+	entregados2 := m.ToquesEntregados
+	enviarPanB27(t, m, "ended", 170, 172)
+	viaCierre := "Ejecutar-en-terminada"
+	pasos2 := 0
+	for pasos2 < 100 && m.EventoActivo {
+		_ = m.Ejecutar(1)
+		pasos2++
+	}
+	if m.EventoActivo {
+		if pasos2 != 100 {
+			t.Fatalf("vía de cierre inesperada: activo tras %d pasos Ejecutar (presupuesto 100), esperado no-cierre fijado o cierre dentro del presupuesto", pasos2)
+		}
+		t.Logf("Ejecutar no terminó la acción del segmentado en 100 pasos (medido); se cierra por SvcEventoFin de arnés")
+		viaCierre = "SvcEventoFin-de-arnes"
+		cerrarEventoPanB27(m)
+	}
+	t.Logf("cierre ended-began-segmentado: via=%s pasos=%d activo=%v panActivo=%v sel=%d segmentadoActivo=%v", viaCierre, pasos2, m.EventoActivo, m.panActivo, vsSeg.SegmentoSeleccionado, m.segmentadoActivo)
+	if m.EventoActivo {
+		t.Fatalf("el evento valueChanged del segmentado no terminó (pasos=%d, via=%s)", pasos2, viaCierre)
+	}
+	if viaCierre == "Ejecutar-en-terminada" && pasos2 != 2 {
+		t.Fatalf("pasos del cierre=%d, esperado exactamente 2 medidos en la vía Ejecutar (conteo asertado, no solo logueado)", pasos2)
+	}
+	if viaCierre == "SvcEventoFin-de-arnes" && pasos2 != 100 {
+		t.Fatalf("pasos Ejecutar=%d antes del arnés, esperado exactamente 100 del presupuesto agotado (vía fijada por bifurcación+log)", pasos2)
+	}
+	if m.segmentadoActivo {
+		t.Fatal("segmentadoActivo sigue true tras el ended de cierre, esperado false (la vía de segmentadoActivo lo libera, dyld.go:5240)")
+	}
+	if vsSeg.SegmentoSeleccionado != indiceDestino {
+		t.Fatalf("selección tras cierre=%d, esperado exactamente índice destino %d cambiado una vez solo por el cierre", vsSeg.SegmentoSeleccionado, indiceDestino)
+	}
+	segDiagTotal, arranquesTotal, controlUITotal, gestoTotal := 0, 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "valueChanged -> IMP") {
+			segDiagTotal++
+		}
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesTotal++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUITotal++
+		}
+		if strings.Contains(e.Mensaje, "UISegmentedControl 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gestoTotal++
+		}
+	}
+	if segDiagTotal != 1 {
+		t.Fatalf("Diag valueChanged TOTAL=%d, esperado exactamente 1 atribuido solo al ended de cierre (ni sonda ni drenado del began cambiaron la selección)", segDiagTotal)
+	}
+	if gestoTotal != 1 {
+		t.Fatalf("Diag UISegmentedControl gesto TOTAL=%d, esperado exactamente 1 atribuido solo al drenado del began (captura de segmentado)", gestoTotal)
+	}
+	if arranquesTotal != 0 {
+		t.Fatalf("Diag de arranques TOTAL=%d, esperado exactamente 0 en todo el escenario (sonda 0 + drenado began 0 + cierre 0: ningún tramo disparó el pull)", arranquesTotal)
+	}
+	if controlUITotal != 0 {
+		t.Fatalf("Diag UIControl TOTAL=%d, esperado exactamente 0 en todo el escenario", controlUITotal)
+	}
+	if delta := m.HLE.EventosBucle - eventos2; delta != 1 {
+		t.Fatalf("tramo cierre: delta EventosBucle=%d, esperado exactamente 1 (valueChanged incrementa al iniciar su evento)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados2; delta != 0 {
+		t.Fatalf("tramo cierre: delta ToquesEntregados=%d, esperado 0 (la vía de segmentadoActivo retorna antes de incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 1 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado exactamente 1 (solo el cierre)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado 0 en todo el escenario", delta)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("el refresco quedó iniciado, esperado false sostenido (ningún tramo disparó el pull)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna (el delegate stub no marca; el único cambio de selección es el del segmentado al cierre)", m.Mensajes)
+	}
+	t.Logf("idle-began-segmentado: la guarda solo-began frena la sonda antes del bloque pan; el drenado captura el segmentado sin cambiar la selección (captura de segmentado anterior a la de pan) y el ended de cierre cambia la selección una sola vez (via=%s)", viaCierre)
+}

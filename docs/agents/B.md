@@ -10531,6 +10531,50 @@
     en C1, el fallback era la única síntesis). Gate completo
     verde con el movimiento (B27/pull/botones intactos). Sin
     began intermedio afirmado.
+  - SEGUIMIENTO B155 (commit `ceee301`, tests-only): tercer sel
+    del pendiente —`touchesBegan:withEvent:`— sobre botón con
+    hit positivo y sin pan (`TestIdlePendienteBeganB155`).
+    Escenario espejo de B154 cambiando el sel a began:
+    began@C1=(80,120) único encolado/pendiente en terminada,
+    latch liberado B138 por camino real (bucle ocupado +
+    began encolado por `EnviarToqueInicio` sin entregar +
+    cierre sin preservar, sin tocar el latch),
+    `panActivo=false` pre-sonda (el began encolado aún no
+    entregado no ha armado nada). Frame verificado POR
+    OBSERVABLE del modelo: `HLE.Botones[0x5000]` leído
+    (X=20,Y=100,Ancho=120,Alto=44, Target/Accion presentes) y
+    C1 asertado dentro (offset de scroll 0 en el fixture).
+    Fixture declarado: stubs `bx lr` Thumb `0x4770@0x7100`
+    (base efectiva de began `0x7102` y moved) y ARM para la
+    acción del botón `0x7000`, como B152/B154. MEDIDO en
+    sonda: sale sin consumir por la guarda única B153/B154
+    (guard B143 no sale: pendiente no bypass; bloque pan idle
+    no entra: `panActivo=false` — no mira el sel, solo el
+    flag—; guarda pendiente!=ended retorna antes de la
+    cadena) — Diag UIControl 0, sin evento iniciado,
+    Δ`EventosBucle`==0 y Δ`ToquesEntregados`==0 asertados,
+    began intacto en cola, pan sigue desarmado (log literal:
+    `eventoActivo=false panActivo=false cola=1
+    entregadosDelta=0 eventosDelta=0`). CONTROL POSITIVO
+    medido en dos tramos: (a) el mismo began@C1 entregado por
+    producción (drenado FIFO) ARMA el pan sobre el scroll
+    (captura began en `enviarToqueSelector`,
+    `scrollPanCandidato`, retorna sin evento ni contador:
+    Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 en ese tramo,
+    Diag UIControl sigue 0 — la acción solo corre para
+    touchesEnded, `dyld.go:5441` en esta rama) quedando
+    `panActivo=true` declarado; (b) el ended@C1 posterior por
+    producción (mismas coords: tap sin desplazamiento) cae
+    del bloque pan al botón y dispara la acción exactamente
+    una vez (Δ`EventosBucle`==1 en ese tramo por el
+    `iniciarEvento` del botón, Δ`ToquesEntregados`==0 por
+    retorno previo a los contadores, Diag UIControl total
+    == 1, pan cerrado, sin marcas). La guarda NO impide el
+    camino legítimo: el armado del pan desde un began
+    pendiente ocurre en la entrega real del began al drenar,
+    no en la sonda idle. Sin doble lectura ni síntesis:
+    tests-only sin producción. El único began intermedio es
+    ese control positivo declarado.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

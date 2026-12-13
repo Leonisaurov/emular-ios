@@ -12297,6 +12297,87 @@
     todos los Δ; drenado == 0 porque no queda nada), cola
     vacía. Sin began intermedio afirmado fuera del began armado
     declarado.
+  - SEGUIMIENTO B180 (commit `aa4feee`, tests-only):
+    PRECEDENCIA del bloque pan con MOVED pendiente sobre TAB
+    BAR y pan armado (`TestIdleMovedTabPanActivoB180`):
+    simétrico con tab de B174 (moved sobre botón con pan: el
+    bloque pan consumía las coords sin accionar el botón y la
+    extracción por touchesEnded no encontraba candidato porque
+    el pendiente es moved) y complemento de B179 (ended sobre
+    tab con pan: consumido+extraído por el bloque pan sin
+    seleccionar nunca). Secuencia real sin manipular latch/
+    `panActivo`: (a) began@C0=(160,40) entregado directo que
+    ARMA el pan (origen leído de `panX0/panY0`, `panScroll`
+    leído; adjunto de refresh del escenario B115/B179: el
+    disparo del pull en la sonda es la evidencia fuerte del
+    consumo por bloque pan); (b) evento ocupado abierto y
+    touchesMoved@C1=(160,172) encolado SIN entregar por
+    `EnviarToque` moved con bucle ocupado, DENTRO del hueco
+    efectivo del segundo item de la tab bar añadida al fixture
+    verificado POR OBSERVABLE (geometría/items leídos del
+    modelo: frame `(0,150,320,44)`, índice de C1 re-derivado con
+    `anchoHueco`/índice por x de esta rama == 1; selección
+    previa capturada sin manipularla) y con coords != origen
+    (dy=132>60 desde C0, declarado); (c) cierre sin preservar ⇒
+    terminada con latch liberado B138 por camino real. Fixture
+    declarado: tab bar añadida al fixture B115 por escritura
+    directa del modelo (vista UITabBar (0,150,320,44) con 3
+    items; delegate `tabBar:didSelectItem:` registrado con stub
+    ARM `bx lr` `@0x7200` no ejercido si la precedencia se
+    cumple) + stub Thumb `bx lr` `0x4770@0x7100` para el IMP
+    moved de VistaPrueba (termina el genérico del drenado si
+    `Ejecutar` lo alcanza en este fixture, como en B174: medido
+    3 pasos en el drenado). Contraste obligatorio en una frase:
+    B179 fijó este mismo ended-sobre-tab con pan
+    consumido+extraído por el bloque pan sin seleccionar nunca;
+    B174 fijó el moved sobre botón con pan (consumo sin
+    extracción, drenado genérico sin accionar); aquí el moved
+    sobre tab ni se selecciona en la sonda ni al drenar, y el tab
+    nunca cambia en ningún tramo del retenido. MEDIDO en sonda
+    (precedencia trazada con líneas de esta rama): guarda-latch
+    pasa → guard B143 no sale (pendiente no bypass) → guarda
+    solo-began no aplica (sel moved) → BLOQUE PAN rama de consumo
+    con coords!=origen (`dyld.go:7520` en esta rama:
+    `aplicarPan(x,y)`, `:7521`; dispara el pullrefresh una vez
+    si dy>umbral con adjunto —dy=132>60 en el tope, Diag de
+    arranques atribuido a la sonda sobre la base pre-sonda—;
+    cierra el pan como gesto consumido `panActivo=false`,
+    `:7522` —también para moved, como fijó B148—; extracción
+    por sel touchesEnded+coords C1 excluyendo bypass NO
+    encuentra candidato porque el pendiente es moved: el ítem
+    queda intacto en cola, `tocoPendiente` recalculado a él;
+    retorna `true` sin iniciar evento) — la cadena idle (tab/…)
+    ni se alcanza. Observables asertados tras la sonda: pan
+    cerrado por consumo, pull disparado exactamente una vez en
+    la sonda (refrescando true por getter), offset del scroll
+    leído del modelo (en el tope, dy descendente clampea a 0: no
+    sube respecto al previo), tab NO seleccionada
+    (selección==previa leída del modelo, Diag UITabBar sin
+    delta, sin marcas, `EventoActivo==false`: el consumo no
+    inicia evento en esta rama), moved intacto en cola por
+    sel/coords reasertadas con espejo recalculado a él,
+    Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 en la sonda
+    atribuidos a la vía del bloque pan (retorna antes de
+    incrementar e iniciar). Log literal: `refrescando=true
+    panActivo=false offsetY=0 arranques=1 UIControl=0 tabDiag=0
+    activo=false cola=1 entregadosDelta=0 eventosDelta=0
+    sel=0x6100`. Después drena por producción vía `Ejecutar` en
+    terminada (AtenderFlujoEventos): el moved se entrega
+    exactamente una vez por la cadena genérica (el pan ya quedó
+    cerrado por la sonda; endpoint con handler `dyld.go:5501`
+    en esta rama, Δ`ToquesEntregados` del tramo == 1, stub Thumb
+    declarado que termina su evento si `Ejecutar` lo alcanza
+    —medido: 3 pasos, sin cierre por arnés en este pin—) SIN
+    seleccionar el tab nunca (los moved no seleccionan tabs en
+    la entrega real: el despachador de tab solo corre para
+    touchesEnded, verificado por lectura de
+    `enviarToqueSelector` en esta rama; conteo estricto Diag
+    de tab==0 y selección==previa en todo el escenario),
+    Δ`EventosBucle`==0 en el drenado, Diag de arranques TOTAL
+    == 1 (solo la sonda por bloque pan), refrescando true
+    sostenido, pan sigue cerrado, cola vacía. Sin began/moved
+    intermedio afirmado fuera de los declarados (armado +
+    retenido).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

@@ -5795,12 +5795,25 @@
       "prioridad": 4,
       "dependencias": ["B222-IDLE-BEGAN-TOOLBAR-ORIGEN-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real fuera de la nav bar (origen C0 leído del modelo) + ended@C1 pendiente sobre un ítem de la nav bar del fixture (hit verificado por observable; coords != origen declaradas; adjunto según tu escenario B115 si aplica): sonda fija consumo por bloque pan (pull/offset atribuidos a la sonda, extracción del ended) sin accionar el ítem (estado==previo leído del modelo, Diag==0) con Δ atribuidos por tramos y líneas", "drenado sin repetición: el ítem nunca se acciona en todo el escenario (conteo estricto estado==previo y Diag==0 de principio a fin porque el ítem ya fue extraído por la rama de consumo), Δ totales atribuidos por tramos, cola vacía; cierre rotulado con exactitud y pasos asertados si se afirma su valor", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B222 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "9ef524ac",
       "evidencia": "B222 integrada por la vía (B) tras re-presentación (began en el origen sobre toolbar: geométricamente imposible armar el pan con origen dentro del control en el fixture sin *Activo previo —la captura began de toolbar precede a la de pan y nunca arma; con sliderActivo previo el pan sí arma al drenar pero el ended@C0 lo toma la vía del slider fijando 25→100 sin accionar jamás la toolbar, observable definitorio de (A) inalcanzable demostrado por probe en dos rondas de crítica—, sonda por la guarda solo-began sin consumir, drenado por captura de toolbar sin accionar y ended de cierre accionando una vez, PASS en destino) — con B222 la columna toolbar queda cerrada salvo la celda (A) imposible declarada acotada—; la precedencia del bloque pan sobre la nav bar (B83, captura began posterior a la toolbar y anterior a la del pan) con coords!=origen no está fijada",
       "proxima_accion": "Medir ended sobre nav bar item con pan armado desde fuera por la sonda idle y fijar consumo por bloque pan sin accionar nunca el ítem"
+    },
+    {
+      "id": "B224-IDLE-MOVED-NAVBAR-PANACTIVO",
+      "objetivo": "Medir la precedencia del bloque pan con moved pendiente sobre un ítem de la nav bar y pan armado desde fuera (coords != origen): la sonda debe consumir por la rama de consumo del bloque pan (aplica pan, dispara pull si dy>umbral) sin accionar el ítem; la extracción por touchesEnded no encuentra candidato (pendiente moved) y al drenar el moved se entrega una vez sin accionar nunca el ítem",
+      "prioridad": 4,
+      "dependencias": ["B223-IDLE-ENDED-NAVBAR-PANACTIVO"],
+      "criterios_aceptacion": ["test con pan armado por began real fuera de la nav bar (origen C0 leído del modelo, navItemActivo==false tras armar) + moved@C1 pendiente sobre el ítem del fixture (hit verificado por observable; coords != origen declaradas; adjunto según tu escenario B115 si aplica): sonda fija consumo por bloque pan (pull/offset atribuidos a la sonda), ítem NO accionado, extracción nula declarada (la búsqueda touchesEnded no casa el moved)", "drenado: el moved se entrega exactamente una vez por su vía real declarada SIN accionar el ítem nunca (conteo estricto estado==previo y Diag==0 en todo el escenario), Δ totales atribuidos por tramos; ended de cierre declarado sin disparo espurio y con su atribución exacta si acciona el ítem", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B223 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "69cb8504",
+      "evidencia": "B223 integrada (ended sobre nav bar item con pan armado desde fuera: el bloque pan consume+extrae antes que la cadena, ítem nunca accionado, PASS en destino con cita de aplicarPan corregida en destino) — con B223 la columna nav bar con pan queda en ended—; el moved pendiente sobre nav bar item con pan armado desde fuera y coords!=origen (bloque pan consume sin extraer el moved, drenado sin accionar nunca el ítem) no está fijado (B212 lo fijó para picker y B220 para toolbar)",
+      "proxima_accion": "Medir moved sobre nav bar item con pan armado desde fuera por la sonda idle y fijar consumo, no-extracción y drenado sin accionar nunca el ítem"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

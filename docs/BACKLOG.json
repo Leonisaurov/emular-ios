@@ -4274,12 +4274,25 @@
       "prioridad": 4,
       "dependencias": ["B147-DESPACHAR-BYPASS-DELANTE-IGUAL"],
       "criterios_aceptacion": ["test con cola [bypass-ended@C, moved@C] (mismas coords, montaje real + reordenación declarada como en B146/B147 si hace falta): pre-sonda completo asertado (ambos ítems por sel/coords/bypass/vista, espejo al moved), sonda idle fija por observables si hay disparo del pull (isRefreshing/Diag), qué extrae o no la búsqueda por sel touchesEnded, y al drenar después cada resto se entrega exactamente una vez por su camino sin segundo disparo", "si el resultado medido difiere de lo esperado (p. ej. el moved dispara como pan o el bypass se pierde), se fija como hecho medido con su traza exacta, sin corregir producción salvo doble entrega/pérdida demostrada por ejecución", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B147 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "a880253",
       "evidencia": "B147 integrada (bypass delante con coords iguales medido: escaneo inverso + exclusión sacan el legado, PASS en destino 27/27 focal); la combinación bypass-delante + moved detrás (sin ended en cola) no está medida: la búsqueda por touchesEnded no encuentra candidato y el pendiente es el moved, no el bypass",
       "proxima_accion": "Medir [bypass@C, moved@C] por la sonda idle y fijar consumo, extracción y drenado del resto"
+    },
+    {
+      "id": "B149-DESPACHAR-MOVED-DELANTE-BYPASS",
+      "objetivo": "Medir por la sonda idle la cola [moved@C, bypass@C] con el bypass como último encolado (pendiente bypass): fijar si el guard B143 sale sin consumir y qué entrega cada ítem al drenar después",
+      "prioridad": 4,
+      "dependencias": ["B148-DESPACHAR-BYPASS-MOVED"],
+      "criterios_aceptacion": ["test con cola [moved@C, bypass-ended@C] montada por camino real + reordenación declarada solo si hace falta (como en B146/B147): pre-sonda completo asertado (ambos ítems por sel/coords/bypass/vista, espejo al bypass@C último encolado, panActivo, isRefreshing=false, bases Δ/Diag), sonda fija si dispara o no, qué consume/extrae y qué queda en cola", "al drenar después por producción, cada ítem se entrega exactamente una vez por su camino (bypass marca una vez; moved a la cadena genérica sin redisparar salvo el disparo medido declarado) sin pérdida ni doble entrega, cola vacía al final", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B148 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "6dc801c",
+      "evidencia": "B148 integrada (bypass@C delante de moved@C sin ended en cola medido: la sonda consume las coords del moved y dispara sin extraer nada, PASS en destino 28/28 focal); el orden inverso [moved@C, bypass@C] por la sonda idle no está medido (el pendiente sería el bypass y el guard B143 debería salir sin consumir, como en B142 pero con un moved delante en la cola)",
+      "proxima_accion": "Medir [moved@C, bypass@C] por la sonda idle y fijar salida del guard, consumo y drenado de ambos"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

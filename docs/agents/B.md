@@ -10248,8 +10248,8 @@
     vez — bypass marca «BYPASS» única (conteo estricto), moved
     sin marca IMP bypass — Δ`ToquesEntregados` del tramo == 2
     atribuido (bypass incrementa al entregar a su vista,
-    `dyld.go:5435`; moved genérico incrementa en su endpoint
-    de entrega `dyld.go:5489`/`5501`; el consumo pan de la
+    `dyld.go:5514`; moved genérico incrementa en su endpoint
+    de entrega `dyld.go:5568`/`5501`; el consumo pan de la
     sonda retornó antes de incrementar, como en B145), Diag
     total == 1 (el único disparo es el de la sonda; el moved
     al drenar no redispara con el pan cerrado), refrescando

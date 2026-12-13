@@ -4755,12 +4755,25 @@
       "prioridad": 4,
       "dependencias": ["B171-IDLE-ENDED-NAVITEM-SINPAN"],
       "criterios_aceptacion": ["test con ended@C1 pendiente sin pan y C1 dentro de un botón de la alerta del fixture (geometría/botones leídos del modelo; eslabones anteriores en falso declarados por su corte real en este fixture): sonda fija despacho vía cadena + extracción, o no-consumo por guarda declarada con líneas, con Δ atribuidos por tramos", "entrega exactamente una vez EN TOTAL sin despacho espurio repetido (conteo estricto del observable del botón/Diag con la subcadena genérica real); la vía de cierre del evento iniciado o del retenido se rotula con exactitud (producción o arnés según el fixture; no-cierre de Ejecutar fijado por bifurcación+log medido, lecciones B162-B171, sin aserciones inalcanzables sobre el bucle)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B171 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "4446e7a",
       "evidencia": "B171 integrada con condición de prosa aplicada en destino (nav item sin captura caracterizado: guarda de tracking B83 primer corte, abstención sin extracción, drenado contado una vez sin despachar el item, PASS en destino); despacharAlertaUIKit (penúltimo eslabón || antes del switch) sin pin sin pan con ended pendiente",
       "proxima_accion": "Medir ended pendiente sobre alerta sin pan por la sonda idle y fijar despacho+extracción o no-consumo por guarda"
+    },
+    {
+      "id": "B173-IDLE-ENDED-BOTON-PANACTIVO",
+      "objetivo": "Medir la precedencia bloque-pan sobre la cadena idle con pan armado: ended pendiente sobre un botón con coords != origen del pan — la sonda debe consumir por la rama de consumo del bloque pan (aplica pan y extrae el ended) sin accionar el botón ni en la sonda ni al drenar",
+      "prioridad": 4,
+      "dependencias": ["B172-IDLE-ENDED-ALERTA-SINPAN"],
+      "criterios_aceptacion": ["test con pan armado por began real sobre scroll (origen leído del modelo) + ended@C1 pendiente sobre el botón del fixture (hit verificado por observable; coords != origen declaradas; adjunto de refresh según tu escenario B115/B138 si aplica): sonda fija consumo por bloque pan (aplica con C1, extracción del ended, botón NO accionado en la sonda) con Δ atribuidos por tramos y líneas", "drenado sin repetición: el botón nunca se acciona en todo el escenario (conteo estricto de acciones/Diag UIControl==0), Δ totales atribuidos por vía ejercida, cola vacía; cierre rotulado con exactitud (producción o arnés según el fixture; no-cierre de Ejecutar fijado por bifurcación+log medido si se afirma)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B172 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "a5af0b9",
+      "evidencia": "B172 integrada (alerta sin captura caracterizada: guarda de tracking B36 primer corte, abstención sin extracción, drenado contado una vez sin despachar el botón ni descartar la alerta, PASS en destino) — con B172 la cadena idle || queda fijada eslabón a eslabón sin pan (consumo: botón/tab/tabla/colección/slider/stepper/switch; no-consumo por tracking: segmentado/picker/página/toolbar/nav/alerta)—; la precedencia de la rama de consumo del bloque pan (coords!=origen, con extracción B138) sobre un ended que además cae sobre un botón con pan armado no está fijada (B138 la fija sin botón de por medio)",
+      "proxima_accion": "Medir ended sobre botón con pan armado por la sonda idle y fijar consumo por bloque pan sin accionar el botón"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

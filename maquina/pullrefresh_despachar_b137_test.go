@@ -6001,7 +6001,7 @@ func TestIdleEndedToolbarSinPanB170(t *testing.T) {
 // del no-consumo sin captura, tests-only salvo arreglo si la
 // traza prueba otra cosa): el despachador idle de nav item
 // EXIGE tracking (navItemActivo, guarda B83 en
-// dyld.go:6806-6809 en esta rama: «solo aplica con la captura
+// dyld.go:6886-6888 en esta rama: «solo aplica con la captura
 // de began viva (tracking-gated)»), como segmentado/picker/
 // página/toolbar en B167-B170 y a diferencia de
 // botón/tab/tabla/colección/slider/stepper/switch. Sin began
@@ -6239,7 +6239,7 @@ func TestIdleEndedNavItemSinPanB171(t *testing.T) {
 // del no-consumo sin captura, tests-only salvo arreglo si la
 // traza prueba otra cosa): el despachador idle de alerta
 // EXIGE tracking (alertaActivo, guarda B36 en
-// dyld.go:7193-7196 en esta rama: «un toque terminado SOLO
+// dyld.go:7273-7275 en esta rama: «un toque terminado SOLO
 // aplica si un began capturó la alerta»), como
 // segmentado/picker/página/toolbar/nav en B167-B171 y a
 // diferencia de botón/tab/tabla/colección/slider/stepper/

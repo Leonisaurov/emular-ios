@@ -11747,7 +11747,7 @@
     (`TestIdleEndedAlertaSinPanB172`). Como segmentado/picker/
     página/toolbar/nav (B167–B171) y a diferencia de botón/tab/
     tabla/colección/slider/stepper/switch, el despachador idle
-    de alerta EXIGE tracking: guarda B36 (`dyld.go:7193-7196`
+    de alerta EXIGE tracking: guarda B36 (`dyld.go:7273-7275`
     en esta rama: `if !m.HLE.UIActiva || !m.alertaActivo {
     return false }`, con su comentario «un toque terminado
     SOLO aplica si un began capturó la alerta»). Escenario sin
@@ -11784,7 +11784,7 @@
     deja pasar ended → botón/tab/tabla/colección/slider/
     stepper/segmentado/picker/página/toolbar/nav retornan
     `false` → `despacharAlertaUIKit` retorna `false` en su
-    guarda de tracking (`dyld.go:7193-7196`: exige
+    guarda de tracking (`dyld.go:7273-7275`: exige
     `alertaActivo`, que el escenario sin began no cumple —
     condición exacta que falta, fijada como hecho medido) →
     el resto de la cadena no consume en este fixture y la
@@ -11801,7 +11801,7 @@
     touchesEnded de VistaPrueba, stub declarado): el ended se
     entrega exactamente una vez contada por la vía genérica
     (Δ`ToquesEntregados` TOTAL == 1 atribuido solo al
-    drenado, endpoint con handler `dyld.go:5501` en esta
+    drenado, endpoint con handler `dyld.go:5580` en esta
     rama; Δ`EventosBucle` TOTAL == 0: la vía genérica no lo
     incrementa) SIN despachar el botón ni descartar la alerta
     (sin captura tampoco al drenar: el despachador exige

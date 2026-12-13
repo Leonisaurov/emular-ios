@@ -5418,12 +5418,25 @@
       "prioridad": 4,
       "dependencias": ["B204-IDLE-MOVED-STEPPER-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real fuera del stepper (origen C0 leído del modelo, stepperActivo==false tras armar) + segundo touchesBegan@C1 pendiente sobre el stepper del fixture (hit verificado por observable; coords != origen declaradas): sonda fija salida sin consumo por la guarda solo-began (pan armado intacto con origen C0, stepper no incrementado, began intacto en cola) con Δ atribuidos por tramos y líneas", "drenado: la captura began de stepper toma el gesto sin incrementar (stepperActivo leído, valor==previo, pan conserva origen C0 sin rearmar —hecho medido análogo a B201—); ended de cierre declarado sin disparo espurio e incrementando exactamente una vez atribuido solo a ese tramo", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B204 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "facfd30",
       "evidencia": "B204 integrada (moved sobre stepper con pan armado desde fuera: el bloque pan consume sin extraer el moved y el drenado genérico nunca incrementa el stepper —moved sin autorepeat condicionado por lectura—, PASS en destino; rango total 403 inserciones corregido por el crítico) — con B204 la columna stepper con pan queda en ended/moved—; el began pendiente sobre stepper con pan armado desde fuera y coords!=origen (guarda solo-began anterior al bloque pan; drenado por captura de stepper sin incrementar y pan conservando C0, como en B201 con slider) no está fijado (B201 lo fijó para slider y B193 para tabla)",
       "proxima_accion": "Medir began sobre stepper con pan armado desde fuera por la sonda idle y fijar salida por guarda solo-began, captura de stepper al drenar sin incrementar y pan con origen C0 intacto"
+    },
+    {
+      "id": "B206-IDLE-BEGAN-STEPPER-ORIGEN-PANACTIVO",
+      "objetivo": "Medir la guarda solo-began con began pendiente en el origen sobre un UIStepper y pan armado desde fuera (coords == origen): la sonda debe salir sin consumir por la guarda (anterior al bloque pan) sin incrementar el stepper; al drenar, la captura began de stepper (anterior a la de pan, como en B201/B205) toma el gesto sin incrementar y el pan conserva el origen C0; el ended de cierre incrementa exactamente una vez — o, si con C0 dentro del stepper el pan nunca puede armar por la vía real (como en B202), ejecutar la vía alternativa honesta declarada sin forzar el modelo",
+      "prioridad": 4,
+      "dependencias": ["B205-IDLE-BEGAN-STEPPER-PANACTIVO"],
+      "criterios_aceptacion": ["test con segundo touchesBegan@C0 pendiente con coords == origen exactas asertadas sobre el stepper del fixture (hit verificado por observable): sonda fija salida por la guarda solo-began anterior al bloque pan (sin incrementar el stepper, began intacto en cola) con Δ atribuidos por tramos y líneas y nota de no-discriminación en origen", "drenado: la captura began de stepper toma el gesto sin incrementar (stepperActivo leído, valor==previo) y el pan conserva el origen C0 sin rearmar —o, si el pan nunca armó por estar C0 dentro del stepper, panActivo==false sostenido declarado como hecho medido central sin forzar el armado—; ended de cierre incrementa exactamente una vez atribuido solo a ese tramo (conteo estricto), Δ totales atribuidos por tramos, cola vacía", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B205 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "9cb81a5",
+      "evidencia": "B205 integrada (began sobre stepper con pan armado desde fuera y coords!=origen: guarda solo-began anterior al bloque pan; al drenar la captura began de stepper —anterior a la de pan— tomó el gesto sin incrementar y el pan conservó C0; ended de cierre incrementó una vez, PASS en destino) — con B205 la columna stepper con pan queda en ended/moved/began!=origen—; el began en el origen sobre stepper (guarda solo-began con coords==origen; la imposibilidad de armar el pan con origen dentro del control ya medida en B202 con slider puede repetirse aquí: la captura began de stepper precede a la de pan) no está fijado (B202 lo fijó para slider por la vía alternativa y B198 para colección con rearme)",
+      "proxima_accion": "Medir began en origen sobre stepper por la sonda idle y fijar salida por guarda solo-began, captura de stepper al drenar sin incrementar y estado del pan medido sin forzar"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

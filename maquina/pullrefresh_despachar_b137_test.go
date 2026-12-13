@@ -20921,3 +20921,364 @@ func TestIdleMovedToolbarPanActivoB220(t *testing.T) {
 	}
 	t.Logf("idle-moved-toolbar-pan-activo: el bloque pan precede a la cadena, consume sin extraer el moved y dispara una vez; el drenado generico entrega una vez sin accionar nunca el ítem (via=Ejecutar-en-terminada, pasos=3)")
 }
+
+// TestIdleBeganToolbarPanActivoB221 (guarda solo-began con
+// began pendiente sobre un UIBarButtonItem de UIToolbar y pan
+// armado desde fuera, coords != origen, tests-only salvo
+// arreglo si la guarda o la vía medidas difieren): complemento
+// con toolbar de B213 (began sobre picker con pan armado desde
+// fuera: guarda anterior al bloque pan en la sonda; al drenar
+// la captura began de picker tomó el gesto sin cambiar la
+// selección y el pan conservó C0; ended de cierre cambió la
+// selección una vez) y B209 (began sobre segmentado).
+// Secuencia real sin manipular latch/panActivo: (a)
+// began@C0=(160,40) entregado directo FUERA de la toolbar sobre
+// el scroll que ARMA el pan (origen leído de panX0/panY0,
+// panScroll leído, toolbarActivo false leído tras armar —su
+// captura began precedería a la de pan en esta rama,
+// dyld.go:5295-5302, como en B209/B213—; adjunto de refresh del
+// escenario B115: con dy>umbral la sonda NO debe disparar el
+// pull —arranques==0 con adjunto es observable y refuerza que
+// la guarda frena antes del bloque pan—); (b) evento ocupado
+// abierto y segundo touchesBegan@C1=(260,170) encolado SIN
+// entregar por EnviarToque began con bucle ocupado, DENTRO del
+// ítem destino de la UIToolbar añadida al fixture verificado
+// POR OBSERVABLE (geometría leída del modelo: toolbar
+// (20,150,290,40) con 3 ítems en segmentos iguales; ítem destino
+// re-derivado por la regla de esta rama
+// (x-effX)/anchoPorÍtem == 2 («Tres»); estado previo capturado
+// sin manipularlo: sin acción ejercida en ningún tramo previo,
+// Diag UIToolbar==0) y con coords != origen (dy=130>60 desde
+// C0, declarado); (c) cierre sin preservar ⇒ terminada con
+// latch liberado B138 por camino real. MEDIDO esperado en
+// sonda: la GUARDA SOLO-BEGAN retorna false antes del bloque
+// pan (verificada por lectura en esta rama tras el guard B143 y
+// antes del bloque pan: dyld.go:7516-7518): el pan SIGUE ARMADO
+// con origen C0 intacto pese a dy>umbral con adjunto, y la
+// toolbar NO se captura en la sonda (toolbarActivo==false).
+// MEDIDO al drenar (como en B201/B205/B209/B213, por analogía
+// verificada por lectura): la captura began de toolbar
+// (dyld.go:5295-5302, anterior a la de pan dyld.go:5360) toma
+// el gesto SIN accionar el ítem (toolbarActivo=true leído,
+// Diag gesto iniciado, Δ0/0) y el pan NO se rearme (conserva
+// origen C0 intacto leído: la captura retorna antes del bloque
+// de pan). El ended de cierre declarado a las mismas coords C1
+// se entrega por producción con toolbarActivo armado y SÍ
+// acciona el ítem exactamente una vez por esa vía
+// (aplicarToolbarDesdeXY despacha por segmento,
+// dyld.go:5309-5315, atribuida solo a ese tramo). Fixture
+// declarado: toolbar añadida al fixture B115 por escritura
+// directa del modelo con objeto libre 0x4c00 (distinto del
+// 0x4300 del scroll del fixture B27, como en B219/B220; vista
+// UIToolbar (20,150,290,40) con 3 ítems Uno/Dos/Tres
+// habilitados y acciones registradas) + stubs ARM bx lr
+// @0x7400/0x7410/0x7420 para las acciones de los ítems (no
+// ejercidos en sonda ni en el drenado del began; el del ítem
+// destino ejercido solo en el cierre si Ejecutar alcanza su
+// evento). Cierre del evento de la acción al cierre:
+// bifurcación declarada desde esta cabecera —Ejecutar en
+// terminada con presupuesto acotado (100 pasos) y, solo si no
+// termina ahí (medido con log), SvcEventoFin de arnés rotulado
+// como tal—; la prosa de este test es condicional a la vía
+// medida (nunca se afirma «drenado por producción» ni «el stub
+// lo termina» para un cierre que no ocurrió por esa vía).
+// Contraste en una frase: B213 fijó esta guarda con PICKER
+// (coords!=origen: frena antes del bloque pan; al drenar la
+// captura de picker tomó el gesto sin cambiar la selección y el
+// pan conservó C0); B220 fijó el moved sobre TOOLBAR con pan
+// (bloque pan consume sin extraer, nunca accionado); aquí el
+// began sobre toolbar ni siquiera alcanza el bloque pan en la
+// sonda, y al drenar la captura began de toolbar (anterior a la
+// de pan) toma el gesto sin accionar el ítem todavía: el ítem
+// solo se acciona una vez, en el ended de cierre declarado.
+func TestIdleBeganToolbarPanActivoB221(t *testing.T) {
+	m, scroll, ref := crearPullB115(t, true, true, 0)
+	m.Memoria.Escribir32(impUnoB68, 0xE12FFF1E)  // uno:: bx lr (ARM, no ejercido)
+	m.Memoria.Escribir32(impDosB68, 0xE12FFF1E)  // dos:: bx lr (ARM, no ejercido)
+	m.Memoria.Escribir32(impTresB68, 0xE12FFF1E) // tres:: bx lr (ARM, solo en el cierre si Ejecutar lo alcanza)
+	// Toolbar añadida al fixture (escritura directa del modelo,
+	// declarada): UIToolbar (20,150,290,40) con 3 ítems.
+	const tbObj = 0x4c00
+	itemsTb := []uint32{0x5100, 0x5110, 0x5120}
+	titulosTb := []string{"Uno", "Dos", "Tres"}
+	accionesTb := []string{"uno:", "dos:", "tres:"}
+	m.HLE.Instancias[tbObj] = "UIToolbar"
+	m.HLE.Metodos["UIBarButtonItem"] = map[string]uint32{"uno:": impUnoB68, "dos:": impDosB68, "tres:": impTresB68}
+	m.HLE.Vistas[tbObj] = &VistaUI{Objeto: tbObj, Clase: "UIToolbar", Rect: [4]float32{20, 150, 290, 40}, Padre: 0x8000, NumeroLineas: 1, ScrollHabilitado: true, ToolbarItems: itemsTb}
+	m.HLE.Vistas[0x8000].Subvistas = append(m.HLE.Vistas[0x8000].Subvistas, tbObj)
+	for i, it := range itemsTb {
+		m.HLE.Instancias[it] = "UIBarButtonItem"
+		m.HLE.ItemsBarra[it] = &ItemBarra{Titulo: titulosTb[i], Accion: accionesTb[i], Habilitado: true}
+	}
+	// Geometría/ítems leídos POR OBSERVABLE del modelo:
+	vsTb := m.HLE.Vistas[tbObj]
+	if vsTb == nil || vsTb.Clase != "UIToolbar" || len(vsTb.ToolbarItems) != 3 {
+		t.Fatalf("precondición vista toolbar=%+v, esperada UIToolbar con 3 ítems", vsTb)
+	}
+	if vsTb.Rect != [4]float32{20, 150, 290, 40} {
+		t.Fatalf("precondición frame toolbar=%v, esperado (20,150,290,40)", vsTb.Rect)
+	}
+	for i, it := range vsTb.ToolbarItems {
+		ib := m.HLE.ItemsBarra[it]
+		if ib == nil || ib.Titulo != titulosTb[i] || ib.Accion != accionesTb[i] || !ib.Habilitado {
+			t.Fatalf("precondición ítem %d=%+v, esperado %q/%q habilitado", i, ib, titulosTb[i], accionesTb[i])
+		}
+	}
+	// C1=(260,170) dentro del frame leído y en el ítem destino
+	// re-derivado por la regla de esta rama (segmentos iguales:
+	// ancho por ítem entero del frame entre el nº de ítems).
+	anchoItem := float32(int(vsTb.Rect[2]) / len(vsTb.ToolbarItems))
+	indiceDestino := int((260 - vsTb.Rect[0]) / anchoItem)
+	if !(260 >= vsTb.Rect[0] && 260 <= vsTb.Rect[0]+vsTb.Rect[2] && 170 >= vsTb.Rect[1] && 170 <= vsTb.Rect[1]+vsTb.Rect[3]) {
+		t.Fatalf("precondición: C1=(260,170) fuera del frame de la toolbar leído %v", vsTb.Rect)
+	}
+	if indiceDestino != 2 || vsTb.ToolbarItems[indiceDestino] != itemsTb[2] {
+		t.Fatalf("precondición: ítem destino re-derivado=%d (anchoÍtem=%v), esperado 2 («Tres»)", indiceDestino, anchoItem)
+	}
+	// C0=(160,40) FUERA de la toolbar (el armado no lo debe
+	// capturar: su captura precedería a la de pan).
+	if 40 >= vsTb.Rect[1] && 40 <= vsTb.Rect[1]+vsTb.Rect[3] {
+		t.Fatalf("precondición: C0=(160,40) dentro del frame de la toolbar %v: el armado lo capturaría la toolbar", vsTb.Rect)
+	}
+	// (a) Began directo en C0 fuera de la toolbar que arma el pan.
+	enviarPanB27(t, m, "began", 160, 40)
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (160,40) del began directo fuera de la toolbar", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.panScroll != scroll {
+		t.Fatalf("precondición: panScroll=0x%X, esperado scroll del fixture 0x%X", m.panScroll, scroll)
+	}
+	if m.toolbarActivo {
+		t.Fatal("precondición: toolbarActivo=true tras el began armado fuera de la toolbar, esperado false (su captura precedería a la de pan y el pan no habría armado)")
+	}
+	// (b)+(c): ocupado, segundo began@C1 encolado, cierre.
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "began", 260, 170) // segundo began@C1 encolado sin entregar (dy=130>60)
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje: terminada=%v latch=%v panActivo=%v origen=(%v,%v) cola=%+v offsetY=%v",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.panX0, m.panY0, m.colaToques, m.HLE.Vistas[scroll].ContentOffsetY)
+	// Pre-sonda completo:
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (160,40) del primer began", m.panActivo, m.panX0, m.panY0)
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el began@C1", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesBegan:withEvent:" || it.x != 260 || it.y != 170 || it.bypass {
+		t.Fatalf("precondición began=%+v, esperado began (260,170) sin bypass dentro del ítem destino, != origen (160,40)", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesBegan:withEvent:" || m.colaToqueX != 260 || m.colaToqueY != 170 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesBegan (260,170)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: ya refrescaba antes de la sonda (el pan recién armado no disparó)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	arranquesBase, controlUI0, tbDiag0, gesto0 := 0, 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesBase++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUI0++
+		}
+		if strings.Contains(e.Mensaje, "UIToolbar 0x") {
+			tbDiag0++
+		}
+		if strings.Contains(e.Mensaje, "UIToolbar 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gesto0++
+		}
+	}
+	if arranquesBase != 0 || controlUI0 != 0 || tbDiag0 != 0 || gesto0 != 0 {
+		t.Fatalf("precondición bases: arranques=%d UIControl=%d UIToolbar=%d gesto=%d, esperado 0/0/0/0 antes de la sonda", arranquesBase, controlUI0, tbDiag0, gesto0)
+	}
+	offsetPrevio := m.HLE.Vistas[scroll].ContentOffsetY
+	// Sonda idle directa: la guarda solo-began retorna antes
+	// del bloque pan pese a dy>umbral con adjunto.
+	m.DespacharEventoUI()
+	arranquesSonda, controlUISonda, tbDiagSonda, gestoSonda := 0, 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesSonda++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUISonda++
+		}
+		if strings.Contains(e.Mensaje, "UIToolbar 0x") {
+			tbDiagSonda++
+		}
+		if strings.Contains(e.Mensaje, "UIToolbar 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gestoSonda++
+		}
+	}
+	t.Logf("tras sonda began-toolbar: refrescando=%v panActivo=%v origen=(%v,%v) offsetY=%v arranques=%d UIControl=%d tbDiag=%d gesto=%d activo=%v cola=%d entregadosDelta=%d eventosDelta=%d toolbarActivo=%v",
+		m.HLE.Vistas[ref].Refrescando, m.panActivo, m.panX0, m.panY0, m.HLE.Vistas[scroll].ContentOffsetY, arranquesSonda, controlUISonda, tbDiagSonda, gestoSonda, m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0, m.toolbarActivo)
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("la sonda disparó el pullrefresh pese a la guarda solo-began (dy=130>60 con adjunto), esperado false sostenido")
+	}
+	if arranquesSonda != arranquesBase {
+		t.Fatalf("Diag de arranques tras sonda=%d (base %d), esperado sin delta sobre la base", arranquesSonda, arranquesBase)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("la sonda consumió/movió el pan pese a la guarda solo-began: panActivo=%v origen=(%v,%v), esperado sigue armado intacto con C0", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.HLE.Vistas[scroll].ContentOffsetY != offsetPrevio {
+		t.Fatalf("offsetY tras sonda=%v, esperado previo %v intacto (sin aplicar pan)", m.HLE.Vistas[scroll].ContentOffsetY, offsetPrevio)
+	}
+	if m.toolbarActivo {
+		t.Fatal("toolbarActivo=true tras la sonda, esperado false (la toolbar no se capturó en la sonda)")
+	}
+	if tbDiagSonda != 0 || gestoSonda != 0 || controlUISonda != 0 {
+		t.Fatalf("Diag tras sonda: UIToolbar=%d gesto=%d UIControl=%d, esperado 0/0/0 (sin despacho en ningún eslabón)", tbDiagSonda, gestoSonda, controlUISonda)
+	}
+	if m.EventoActivo {
+		t.Fatal("la sonda inició un evento, esperado ninguno activo (la guarda retorna antes de todo bloque)")
+	}
+	if len(m.colaToques) != 1 || m.colaToques[0].sel != "touchesBegan:withEvent:" || m.colaToques[0].x != 260 || m.colaToques[0].y != 170 {
+		t.Fatalf("cola tras sonda=%+v, esperado el began@C1 intacto por sel/coords reasertadas", m.colaToques)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesBegan:withEvent:" || m.colaToqueX != 260 || m.colaToqueY != 170 {
+		t.Fatalf("espejo tras sonda: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesBegan (260,170) intacto",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 asertado", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0 asertado", delta)
+	}
+	// Drenado del began@C1 por producción vía Ejecutar en
+	// terminada: la captura began de toolbar
+	// (dyld.go:5295-5302, anterior a la de pan dyld.go:5360)
+	// toma el gesto SIN accionar el ítem (toolbarActivo=true
+	// leído, Diag gesto iniciado, Δ0/0) y el pan NO se rearme
+	// (conserva origen C0 intacto leído: la captura retorna
+	// antes del bloque de pan, como en B201/B205/B209/B213).
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	pasos1 := 0
+	for pasos1 < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos1++
+	}
+	t.Logf("drenado began-toolbar: pasos=%d activo=%v cola=%d panActivo=%v origen=(%v,%v) toolbarActivo=%v", pasos1, m.EventoActivo, len(m.colaToques), m.panActivo, m.panX0, m.panY0, m.toolbarActivo)
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("drenado del began incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos1)
+	}
+	if !m.toolbarActivo {
+		t.Fatal("tras drenar el began: toolbarActivo=false, esperado true (la captura began de toolbar precedió a la de pan, dyld.go:5295-5302)")
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("tras drenar el began: panActivo=%v origen=(%v,%v), esperado sigue armado SIN rearmar con origen C0 intacto (la captura de toolbar retorna antes del bloque de pan)", m.panActivo, m.panX0, m.panY0)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 0 {
+		t.Fatalf("tramo drenado began: delta ToquesEntregados=%d, esperado 0 (captura began retorna antes de incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado began: delta EventosBucle=%d, esperado 0", delta)
+	}
+	gestoBegan := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIToolbar 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gestoBegan++
+		}
+	}
+	if gestoBegan != 1 {
+		t.Fatalf("Diag UIToolbar gesto iniciado tras drenar el began=%d, esperado exactamente 1 atribuido al drenado (captura began de toolbar, dyld.go:5300)", gestoBegan)
+	}
+	// CONTROL de cierre declarado: ended posterior por
+	// producción a las mismas coords C1. Con toolbarActivo
+	// armado, la vía de toolbarActivo despacha el ítem una vez
+	// según SU segmento (dyld.go:5309-5315), atribuida solo a
+	// este tramo. Cierre del evento de la acción (bifurcación
+	// declarada desde la cabecera, como en B209/B213): Ejecutar
+	// con presupuesto acotado (100 pasos) y, solo si no termina
+	// ahí (medido con log), SvcEventoFin de arnés rotulado como
+	// tal.
+	eventos2 := m.HLE.EventosBucle
+	entregados2 := m.ToquesEntregados
+	enviarPanB27(t, m, "ended", 260, 170)
+	viaCierre := "Ejecutar-en-terminada"
+	pasos2 := 0
+	for pasos2 < 100 && m.EventoActivo {
+		_ = m.Ejecutar(1)
+		pasos2++
+	}
+	if m.EventoActivo {
+		if pasos2 != 100 {
+			t.Fatalf("vía de cierre inesperada: activo tras %d pasos Ejecutar (presupuesto 100), esperado no-cierre fijado o cierre dentro del presupuesto", pasos2)
+		}
+		t.Logf("Ejecutar no terminó la acción del ítem en 100 pasos (medido); se cierra por SvcEventoFin de arnés")
+		viaCierre = "SvcEventoFin-de-arnes"
+		cerrarEventoPanB27(m)
+	}
+	t.Logf("cierre ended-began-toolbar: via=%s pasos=%d activo=%v panActivo=%v toolbarActivo=%v", viaCierre, pasos2, m.EventoActivo, m.panActivo, m.toolbarActivo)
+	if m.EventoActivo {
+		t.Fatalf("el evento de la acción del ítem no terminó (pasos=%d, via=%s)", pasos2, viaCierre)
+	}
+	if viaCierre == "Ejecutar-en-terminada" && pasos2 != 2 {
+		t.Fatalf("pasos del cierre=%d, esperado exactamente 2 medidos en la vía Ejecutar (conteo asertado, no solo logueado)", pasos2)
+	}
+	if viaCierre == "SvcEventoFin-de-arnes" && pasos2 != 100 {
+		t.Fatalf("pasos Ejecutar=%d antes del arnés, esperado exactamente 100 del presupuesto agotado (vía fijada por bifurcación+log)", pasos2)
+	}
+	if m.toolbarActivo {
+		t.Fatal("toolbarActivo sigue true tras el ended de cierre, esperado false (la vía de toolbarActivo lo libera, dyld.go:5311)")
+	}
+	tbDiagTotal, arranquesTotal, controlUITotal, gestoTotal := 0, 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIToolbar 0x") {
+			tbDiagTotal++
+		}
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesTotal++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUITotal++
+		}
+		if strings.Contains(e.Mensaje, "UIToolbar 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gestoTotal++
+		}
+	}
+	if gestoTotal != 1 {
+		t.Fatalf("Diag UIToolbar gesto TOTAL=%d, esperado exactamente 1 atribuido solo al drenado del began (captura de toolbar)", gestoTotal)
+	}
+	if tbDiagTotal < gestoTotal {
+		t.Fatalf("Diag UIToolbar TOTAL=%d < gesto=%d (inconsistente: el gesto es un subconjunto)", tbDiagTotal, gestoTotal)
+	}
+	if arranquesTotal != 0 {
+		t.Fatalf("Diag de arranques TOTAL=%d, esperado exactamente 0 en todo el escenario (sonda 0 + drenado began 0 + cierre 0: ningún tramo disparó el pull)", arranquesTotal)
+	}
+	if controlUITotal != 0 {
+		t.Fatalf("Diag UIControl TOTAL=%d, esperado exactamente 0 en todo el escenario", controlUITotal)
+	}
+	if delta := m.HLE.EventosBucle - eventos2; delta != 1 {
+		t.Fatalf("tramo cierre: delta EventosBucle=%d, esperado exactamente 1 (la acción del ítem incrementa al iniciar su evento)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados2; delta != 0 {
+		t.Fatalf("tramo cierre: delta ToquesEntregados=%d, esperado 0 (la vía de toolbarActivo retorna antes de incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 1 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado exactamente 1 (solo el cierre)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado 0 en todo el escenario", delta)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("el refresco quedó iniciado, esperado false sostenido (ningún tramo disparó el pull)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna (el stub no marca; la única acción ejercida es la del ítem al cierre)", m.Mensajes)
+	}
+	t.Logf("idle-began-toolbar: la guarda solo-began frena la sonda antes del bloque pan; el drenado captura la toolbar sin accionar el ítem (captura de toolbar anterior a la de pan) y el ended de cierre acciona el ítem una sola vez (via=%s, diagToolbarTotal=%d)", viaCierre, tbDiagTotal)
+}

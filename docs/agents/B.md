@@ -11361,7 +11361,7 @@
     (`TestIdleEndedSegmentadoSinPanB167`). A diferencia de
     slider/stepper (B165/B166: consumen sin began capturado),
     el despachador idle del segmentado EXIGE captura:
-    guarda de tracking B33-2 (`dyld.go:6591-6594` en esta
+    guarda de tracking B33-2 (`dyld.go:6671-6674` en esta
     rama: `if !m.HLE.UIActiva || !m.segmentadoActivo { return
     false }`, con su comentario «el ended suelto del
     segmentado NO muta por diseño»). Escenario sin pan (nunca
@@ -11393,7 +11393,7 @@
     deja pasar ended → botón/tab/tabla/colección/slider/
     stepper retornan `false` → `despacharSegmentadoUIKit`
     retorna `false` en su guarda de tracking
-    (`dyld.go:6591-6594`: exige `segmentadoActivo`, que el
+    (`dyld.go:6671-6674`: exige `segmentadoActivo`, que el
     escenario sin began no cumple — condición exacta que
     falta, fijada como hecho medido) → el resto de la cadena
     no consume en este fixture y la abstención de
@@ -11410,7 +11410,7 @@
     declarado): el ended se entrega exactamente una vez
     contada por la vía genérica (Δ`ToquesEntregados` TOTAL
     == 1 atribuido solo al drenado, endpoint con handler
-    `dyld.go:5501` en esta rama; Δ`EventosBucle` TOTAL == 0: la vía
+    `dyld.go:5580` en esta rama; Δ`EventosBucle` TOTAL == 0: la vía
     genérica no lo incrementa) SIN cambiar la selección
     (sin captura tampoco al drenar: el despachador exige
     tracking en ambos caminos), Diag valueChanged TOTAL

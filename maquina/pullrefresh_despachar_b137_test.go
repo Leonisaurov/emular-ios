@@ -5061,7 +5061,7 @@ func TestIdleEndedStepperSinPanB166(t *testing.T) {
 // traza prueba otra cosa): a diferencia de slider/stepper
 // (B165/B166, consumen sin began capturado), el despachador
 // idle del segmentado EXIGE captura (segmentadoActivo, guarda
-// de tracking B33-2 en dyld.go:6591-6594 en esta rama: «el
+// de tracking B33-2 en dyld.go:6671-6674 en esta rama: «el
 // ended suelto del segmentado NO muta por diseño»). Sin began
 // entregado no hay captura: la sonda recorre la cadena en
 // orden (botón/tab/tabla/colección/slider/stepper en falso

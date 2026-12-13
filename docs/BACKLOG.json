@@ -4651,12 +4651,25 @@
       "prioridad": 4,
       "dependencias": ["B166-IDLE-ENDED-STEPPER-SINPAN"],
       "criterios_aceptacion": ["test con ended@C1 pendiente sin pan y C1 dentro de un segmento del control segmentado del fixture (geometría y segmento seleccionado previos leídos del modelo; eslabones anteriores en falso declarados por su corte real en este fixture): sonda fija selección vía cadena + extracción (cola=0, tocoPendiente=false) con Δ atribuidos por tramos y líneas", "sin repetición en el cierre posterior: selección total exactamente una vez (conteo estricto del observable de segmento seleccionado/Diag con la subcadena genérica real); la vía de cierre del evento iniciado se rotula con exactitud (producción o arnés según el fixture, sin afirmar un no-cierre por aserción inalcanzable: bifurcación+log medido como en B166 corregida)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B166 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "8447848",
       "evidencia": "B166 integrada con condición de prosa aplicada en destino (stepper como sexto eslabón || medido: valor 1 fijado sin began capturado, extracción tras consumo, no-cierre de Ejecutar fijado por bifurcación+log medido —pasos=100, vía SvcEventoFin-de-arnes—, PASS en destino); despacharSegmentadoUIKit (séptimo eslabón) sin pin sin pan con ended pendiente",
       "proxima_accion": "Medir ended pendiente sobre segmentado sin pan por la sonda idle y fijar selección+extracción y totales"
+    },
+    {
+      "id": "B168-IDLE-ENDED-PICKER-SINPAN",
+      "objetivo": "Fijar por ejecución el eslabón despacharPickerUIKit de la cadena idle || con ended pendiente sin pan: coords sobre un UIPickerView (hit verificado por observable) — la sonda debe seleccionar la fila/componente vía cadena y extraer el ended (entrega única total), o caracterizar el no-consumo si el despachador exige tracking/captura previa, sin repetir al drenar",
+      "prioridad": 4,
+      "dependencias": ["B167-IDLE-ENDED-SEGMENTADO-SINPAN"],
+      "criterios_aceptacion": ["test con ended@C1 pendiente sin pan y C1 dentro del picker del fixture (geometría y selección previas leídas del modelo; eslabones anteriores en falso declarados por su corte real en este fixture): sonda fija selección vía cadena + extracción, o no-consumo por guarda de tracking declarada con líneas, con Δ atribuidos por tramos", "entrega exactamente una vez EN TOTAL sin cambio de selección espurio (conteo estricto del observable de selección/Diag con la subcadena genérica real); la vía de cierre del evento iniciado se rotula con exactitud (producción o arnés según el fixture; no-cierre de Ejecutar fijado por bifurcación+log medido, lección B162-B166)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B167 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "de35661",
+      "evidencia": "B167 integrada (segmentado sin captura caracterizado: guarda de tracking B33-2 retorna false antes del hit-test, abstención sin extracción, drenado contado una vez sin mutar la selección, PASS en destino); despacharPickerUIKit (octavo eslabón) sin pin sin pan con ended pendiente",
+      "proxima_accion": "Medir ended pendiente sobre picker sin pan por la sonda idle y fijar consumo+extracción o no-consumo por guarda"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

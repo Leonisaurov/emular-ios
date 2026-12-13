@@ -4313,12 +4313,25 @@
       "prioridad": 4,
       "dependencias": ["B150-DESPACHAR-MOVED-DELANTE-DISTINTO"],
       "criterios_aceptacion": ["test con cola [moved@C1, bypass-ended@C2] (C1≠C2 declaradas) montada por camino real sin manipulación (moved por EnviarToque con bucle ocupado, bypass detrás por encolarToqueVista real, cierre sin preservar ⇒ latch liberado B138): pre-sonda completo asertado, sonda fija si el guard sale sin consumir (sin disparo, pan vivo, ambos intactos) con Δ==0 asertados", "al drenar después por producción, moved dispara una vez al drenar (si dy>umbral según escenario) y bypass marca exactamente una vez, sin segundo disparo, cola vacía — o el resultado medido contrario fijado como hecho, declarado", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B150 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "4e22c47",
       "evidencia": "B150 integrada (bypass@C2 delante de moved@C1 con coords distintas medido: guard no sale, sonda consume C1 y dispara sin extraer nada, PASS en destino 30/30 focal, atribución de endpoint corregida a :5580 en destino); el orden inverso [moved@C1, bypass@C2] con coords distintas por la sonda idle no está medido (B149 fue el mismo orden con coords iguales y B145 el bypass detrás con pendiente bypass por drenado)",
       "proxima_accion": "Medir [moved@C1, bypass@C2] por la sonda idle y fijar salida del guard, drenado y atribución de entregas"
+    },
+    {
+      "id": "B152-DESPACHAR-SINPAN-MOVED-BYPASS",
+      "objetivo": "Medir por la sonda idle la cola [moved@C1, bypass@C2] con coords distintas y pan ya cerrado por camino real: fijar si el guard sale sin consumir, qué entrega el moved al drenar (sin redisparar con el pan cerrado) y qué entrega el bypass por su camino",
+      "prioridad": 4,
+      "dependencias": ["B151-DESPACHAR-MOVED-DELANTE-DISTINTO"],
+      "criterios_aceptacion": ["test con cola [moved@C1, bypass-ended@C2] (C1≠C2 declaradas) y panActivo=false por cierre real previo (ended directo que dispara una vez + endRefreshing o el cierre que tu escenario ya fije, declarado): pre-sonda completo asertado (ambos ítems por sel/coords/bypass/vista, espejo al bypass@C2 último encolado, latch liberado por camino real o manipulación declarada según tu montaje), sonda fija consumo nulo/disparo medido con Δ==0 asertado", "al drenar después por producción, moved y bypass se entregan exactamente una vez cada uno por su camino (moved genérico sin redisparar con el pan cerrado; bypass con su marca única), ΔToquesEntregados por tramo atribuido por endpoints, Diag total según lo medido, cola vacía", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B151 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "9f8d4f4",
+      "evidencia": "B151 integrada (moved@C1 delante de bypass@C2 con coords distintas medido: guard sale sin consumir en sonda y moved dispara al drenar, PASS en destino 30/30 focal); la misma cola con el pan ya cerrado por camino real (panActivo=false, como en B144 pero con moved delante del bypass) no está medida por la sonda idle",
+      "proxima_accion": "Medir [moved@C1, bypass@C2] con pan cerrado por la sonda idle y fijar consumo nulo, drenado de ambos y atribución de entregas"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -4495,12 +4495,25 @@
       "prioridad": 4,
       "dependencias": ["B159-IDLE-PINS-TAP-SUBRAMA"],
       "criterios_aceptacion": ["test con ended@C1 pendiente (último encolado, coords sobre el botón con hit verificado por observable) y panActivo=false + latch liberado por camino real: sonda fija consumo de cadena/fallback con Δ y EventoActivo asertados por tramos, traza por líneas", "entrega exactamente una vez EN TOTAL (sonda+drenado) asertada con conteo estricto de la acción/marcas; si hay doble inicio, arreglo mínimo condicionado (extraer el ended consumido o no sintetizar tras consumir en cadena) con rojo/verde propio", "sin regresión B1-B159 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "c544cb5",
       "evidencia": "B159 corregida integrada con arreglo APROBADO en re-crítica (sub-rama de tap no sintetiza tras desarmar con ended pendiente en el origen: entrega única total por FIFO, gate+cdp-check verdes en destino; pin (b) renombrado a guarda-latch con hueco 2b acotado); residual incierto del crítico: !panActivo + ended pendiente pasaría a cadena/fallback sin extraer (doble inicio teórico vía svcRunLoop), sin ejecutar — equivalente a B154 pero con sel=ended y sin pan",
       "proxima_accion": "Medir ended pendiente sobre botón sin pan por la sonda idle; entrega única total o arreglo mínimo condicionado"
+    },
+    {
+      "id": "B161-IDLE-ENDED-TABBAR-SINPAN",
+      "objetivo": "Medir la extracción tras consumo de B160 en un segundo despachador de la cadena ||: ended pendiente sin pan con coords sobre un item de tab bar (hit verificado por observable) — la sonda debe seleccionar el tab vía cadena y extraer el ended (entrega única total), sin repetir al drenar",
+      "prioridad": 4,
+      "dependencias": ["B160-IDLE-ENDED-SINPAN"],
+      "criterios_aceptacion": ["test con ended@C1 pendiente sin pan y C1 dentro del hueco efectivo de un item de tab bar del fixture (item seleccionado antes capturado por observable): sonda fija selección por cadena + extracción (cola=0, tocoPendiente=false) con Δ atribuidos por tramos", "drenado sin repetición: selección total exactamente una vez (conteo estricto del observable del tab), ΔToquesEntregados/ΔEventosBucle totales atribuidos por vía ejercida, cola vacía", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B160 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "2d0a7a0",
+      "evidencia": "B160 corregida integrada con condición APROBADA en re-crítica (extracción solo tras consumo real de la cadena || único + abstención sin síntesis en el caso fallo: totales botón Δ==0/acción==1 y fallo Δ==1 por drenado, gate+cdp-check verdes en destino); la extracción compartida tras consumo solo está fijada por ejecución para despacharBotonUIKit — el segundo eslabón despacharTabBarUIKit (mismo ||) no tiene pin sin pan con ended pendiente",
+      "proxima_accion": "Medir ended pendiente sobre tab bar sin pan por la sonda idle y fijar selección+extracción y totales"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

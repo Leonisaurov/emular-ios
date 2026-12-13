@@ -10575,6 +10575,55 @@
     no en la sonda idle. Sin doble lectura ni síntesis:
     tests-only sin producción. El único began intermedio es
     ese control positivo declarado.
+  - SEGUIMIENTO B156 (commit `ad22fd1`, tests-only):
+    contrafactual de B155 — pan YA ARMADO + segundo began
+    pendiente (`TestIdleBeganPanActivoB156`). Secuencia real
+    sin manipular latch ni `panActivo`: (a) began@C0=(160,100)
+    entregado directo que ARMA el pan (`panActivo=true`,
+    origen C0 leído de `panX0/panY0`); (b) evento ocupado
+    abierto, segundo began@C2=(160,200) encolado SIN entregar
+    por `EnviarToqueInicio` con bucle ocupado (dy=100>60
+    desde C0); (c) cierre sin preservar ⇒ terminada con latch
+    liberado B138 por camino real. Sin stubs necesarios (la
+    captura de pan y `aplicarPan` no inician eventos).
+    Pre-sonda completo asertado (origen C0 del modelo, único
+    ítem began@C2 con x/y en el ítem, espejo a C2, bases
+    Diag/UIControl == 0). MEDIDO en sonda: el bloque pan idle
+    SÍ consume las coords C2 del began pendiente — su
+    condición (`dyld.go:7509-7510` en esta rama) solo exige
+    `panActivo` y coords != origen, NO mira el sel del
+    pendiente (guard B143 tampoco sale: pendiente no bypass;
+    la guarda B153/B154 queda después del bloque pan y ni se
+    alcanza porque este retorna `true`): `aplicarPan` dispara
+    el pull una vez (dy=100>60; Diag arranques == 1 atribuido
+    a la sonda, refrescando true), cierra el pan como un
+    ended consumido (`panActivo=false` medido,
+    `dyld.go:7511-7512`), y la extracción por
+    `touchesEnded`+C2 no encuentra candidato (el pendiente
+    es began: cola intacta, `tocoPendiente` recalculado a él;
+    Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 en la sonda).
+    Contraste trazado con B155: mismo sel began pendiente y
+    consumo opuesto solo por `panActivo` (allí false ⇒ ni
+    bloque pan ni cadena; aquí true ⇒ consume antes que la
+    guarda). Drenado posterior por producción: el began@C2
+    se entrega exactamente una vez y REARMA el pan con origen
+    C2 (captura began; Δ ambos contadores == 0 en ese tramo,
+    sin segundo disparo); el ended de cierre declarado a
+    (160,240) —dy=40 desde el origen rearmado, bajo umbral—
+    cierra el pan sin redisparar (Δ ambos == 0). Diag total
+    == 1 (solo la sonda), refrescando true sostenido, cola
+    vacía, sin marcas ni UIControl. Sin doble entrega del
+    ítem ni pérdida (las coords se leen en la sonda y el
+    ítem se entrega una vez al drenar — misma clase de hecho
+    del modelo ya fijada con moved en B148—): tests-only sin
+    producción; un check de sel específico para began dentro
+    del bloque pan queda como vía siguiente declarada si se
+    quiere endurecer la semántica de fase, sin aplicarlo aquí
+    (tocaría la semántica de consumo por coords de B138, que
+    se apoya en que el bloque pan no distingue sel del
+    pendiente con desplazamiento). Sin began intermedio
+    afirmado fuera de los dos began declarados (armado y
+    pendiente).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

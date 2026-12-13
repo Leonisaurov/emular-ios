@@ -5236,12 +5236,25 @@
       "prioridad": 4,
       "dependencias": ["B194-IDLE-BEGAN-TABLA-ORIGEN-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo) + ended@C1 pendiente sobre el ítem destino de la colección del fixture (hit verificado por observable; coords != origen declaradas; adjunto según tu escenario B115 si aplica): sonda fija consumo por bloque pan (pull/offset atribuidos a la sonda, extracción del ended) sin seleccionar el ítem (selección intacta leída del modelo, Diag==0) con Δ atribuidos por tramos y líneas", "drenado sin repetición: la selección nunca cambia en todo el escenario (conteo estricto selección==previa y Diag==0 de principio a fin porque el ítem ya fue extraído por la rama de consumo), Δ totales atribuidos por tramos, cola vacía; cierre rotulado con exactitud y pasos asertados si se afirma su valor", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B194 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "e2d7131",
       "evidencia": "B194 integrada con condición de prosa aplicada en destino (began en el origen sobre tabla con pan: guarda solo-began anterior al bloque pan —con nota de no-discriminación en origen añadida en destino—, rearme con el mismo origen al drenar sin seleccionar nunca el retenido y selección única solo en el ended de cierre con vía de arnés bifurcada rotulada, PASS en destino) — con B194 la columna tabla con pan queda completa en los tres sel × {==origen, !=origen}—; la precedencia del bloque pan sobre la colección (quinto control consumidor) con coords!=origen no está fijada (B164 la fijó sin pan consumida por la cadena)",
       "proxima_accion": "Medir ended sobre colección con pan armado por la sonda idle y fijar consumo por bloque pan sin seleccionar nunca el ítem"
+    },
+    {
+      "id": "B196-IDLE-MOVED-COLECCION-PANACTIVO",
+      "objetivo": "Medir la precedencia del bloque pan con moved pendiente sobre un ítem de UICollectionView y pan armado (coords != origen): la sonda debe consumir por la rama de consumo del bloque pan (aplica pan, dispara pull si dy>umbral) sin seleccionar el ítem; la extracción por touchesEnded no encuentra candidato (pendiente moved) y al drenar el moved se entrega una vez sin seleccionar nunca el ítem",
+      "prioridad": 4,
+      "dependencias": ["B195-IDLE-ENDED-COLECCION-PANACTIVO"],
+      "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo) + moved@C1 pendiente sobre el ítem destino de la colección del fixture (hit verificado por observable; coords != origen declaradas; adjunto según tu escenario B115 si aplica): sonda fija consumo por bloque pan (pull/offset atribuidos a la sonda), ítem NO seleccionado, extracción nula declarada (la búsqueda touchesEnded no casa el moved)", "drenado: el moved se entrega exactamente una vez por su vía real declarada SIN seleccionar el ítem nunca (conteo estricto selección==previa y Diag==0 en todo el escenario), Δ totales atribuidos por tramos; ended de cierre declarado sin disparo espurio y con su atribución exacta si selecciona el ítem", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B195 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "b2adec8",
+      "evidencia": "B195 integrada con correcciones de prosa del crítico aplicadas en destino (ended sobre colección con pan armado: el bloque pan consume+extrae antes que la cadena, ítem nunca seleccionado, PASS en destino); el moved pendiente sobre colección con pan armado y coords!=origen (bloque pan consume sin extraer el moved, drenado sin seleccionar nunca el ítem) no está fijado (B192 lo fijó para tabla y B180 para tab)",
+      "proxima_accion": "Medir moved sobre colección con pan armado por la sonda idle y fijar consumo, no-extracción y drenado sin seleccionar nunca el ítem"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

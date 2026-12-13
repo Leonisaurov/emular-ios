@@ -4989,12 +4989,25 @@
       "prioridad": 4,
       "dependencias": ["B182-IDLE-BEGAN-TAB-ORIGEN-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo) + ended@C0 pendiente sobre el item destino de la tab bar del fixture (hit verificado por observable; coords == origen exactas asertadas en el ítem): sonda fija desarme por sub-rama de tap sin disparo ni selección (retorno B159 sin sintetizar) con Δ atribuidos por tramos y líneas", "drenado: el ended retenido selecciona el tab exactamente una vez EN TOTAL atribuida solo al drenado por la vía de envío real declarada (conteo estricto Diag/selección), Δ totales atribuidos por tramos, cola vacía; cierre rotulado con exactitud", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B182 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "a66537f",
       "evidencia": "B182 integrada (began en el origen sobre tab con pan: guarda solo-began anterior al bloque pan, rearme con el mismo origen al drenar sin seleccionar nunca el retenido, PASS en destino) — con B182 la columna tab con pan queda fijada en began×{==,!=}origen y ended/moved×!=origen—; el ended en el origen sobre tab con pan armado (sub-rama de tap desarma sin seleccionar en sonda, retorno B159 sin sintetizar, selección única solo al drenar) no está fijado (B175 lo fijó para botón y B159a sin control de por medio)",
       "proxima_accion": "Medir ended en origen sobre tab con pan armado por la sonda idle y fijar desarme sin selección y selección única al drenar"
+    },
+    {
+      "id": "B184-IDLE-MOVED-TAB-ORIGEN-PANACTIVO",
+      "objetivo": "Medir el moved pendiente en el origen sobre un item de tab bar con pan armado: la rama de consumo no corre (coords==origen), la sub-rama de tap NO desarma con moved pendiente (condición B158) y frena la guarda no-ended con el pan armado intacto; al drenar, el moved se entrega una vez por el bloque moved sin seleccionar nunca el tab",
+      "prioridad": 4,
+      "dependencias": ["B183-IDLE-ENDED-TAB-ORIGEN-PANACTIVO"],
+      "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo dentro del hueco del item destino de la tab bar verificado por observable) + moved@C0 pendiente con coords == origen exactas asertadas en el ítem: sonda fija no-consumo ni desarme (pan armado intacto con origen C0, tab nunca seleccionada, moved intacto en cola) con Δ atribuidos por tramos y líneas", "drenado: el moved se entrega exactamente una vez por el bloque moved legítimo sin seleccionar el tab nunca (conteo estricto Diag==0 en todo el escenario); ended de cierre declarado sin disparo espurio y con su atribución exacta si selecciona el tab", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B183 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "9ff4149",
+      "evidencia": "B183 integrada con condición de prosa aplicada en destino (ended en el origen sobre tab con pan: sub-rama de tap desarma sin seleccionar en sonda y selección única solo al drenar por envío, PASS en destino); el moved en el origen sobre tab con pan armado (sub-rama de tap con moved no desarma por la condición B158 y frena la guarda no-ended, drenado por bloque moved sin seleccionar nunca) no está fijado (B177 lo fijó para botón y B158 sin control de por medio)",
+      "proxima_accion": "Medir moved en origen sobre tab con pan armado por la sonda idle y fijar no-desarme, freno por guarda no-ended y drenado sin seleccionar nunca"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -11513,7 +11513,7 @@
     (`TestIdleEndedPaginaSinPanB169`). Como segmentado/picker
     (B167/B168) y a diferencia de slider/stepper (B165/B166),
     el despachador idle de página EXIGE tracking: guarda B66
-    (`dyld.go:6693-6696` en esta rama: `if !m.HLE.UIActiva ||
+    (`dyld.go:6773-6775` en esta rama: `if !m.HLE.UIActiva ||
     !m.paginaActivo { return false }`, con su comentario «un
     toque terminado SOLO aplica si un began capturó ESTE page
     control»). Escenario sin pan (nunca began de scroll;
@@ -11547,7 +11547,7 @@
     ended → botón/tab/tabla/colección/slider/stepper/
     segmentado/picker retornan `false` →
     `despacharPaginaUIKit` retorna `false` en su guarda de
-    tracking (`dyld.go:6693-6696`: exige `paginaActivo`, que el
+    tracking (`dyld.go:6773-6775`: exige `paginaActivo`, que el
     escenario sin began no cumple — condición exacta que
     falta, fijada como hecho medido) → el resto de la cadena
     no consume en este fixture y la abstención de
@@ -11564,7 +11564,7 @@
     declarado): el ended se entrega exactamente una vez
     contada por la vía genérica (Δ`ToquesEntregados` TOTAL
     == 1 atribuido solo al drenado, endpoint con handler
-    `dyld.go:5501` en esta rama; Δ`EventosBucle` TOTAL == 0:
+    `dyld.go:5580` en esta rama; Δ`EventosBucle` TOTAL == 0:
     la vía genérica no lo incrementa) SIN cambiar la página
     (sin captura tampoco al drenar: el despachador exige
     tracking en ambos caminos), Diag valueChanged TOTAL

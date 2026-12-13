@@ -5531,7 +5531,7 @@ func TestIdleEndedPickerSinPanB168(t *testing.T) {
 // del no-consumo sin captura, tests-only salvo arreglo si la
 // traza prueba otra cosa): el despachador idle de página
 // EXIGE tracking (paginaActivo, guarda B66 en
-// dyld.go:6693-6696 en esta rama: «un toque terminado SOLO
+// dyld.go:6773-6775 en esta rama: «un toque terminado SOLO
 // aplica si un began capturó ESTE page control»), como
 // segmentado/picker en B167/B168 y a diferencia de
 // slider/stepper. Sin began entregado no hay captura: la

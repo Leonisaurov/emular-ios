@@ -4344,3 +4344,63 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.806s` / `ok      nucleo/cpu 0.059s`.
+
+- A105-VEINTIOCHO-PASOS (2026-12-13; commits `f9892d4` perfil,
+  `edced17` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): lista de bloques con
+  exactamente 28 pasos propios sobre el inventario de A59 (predicado
+  exacto, sin hardcodear claves/conteos/pasos).
+  - Lista literal (idéntica en las dos corridas sanas salvo TIEMPO; solo
+    pares con `eqTraspasoWasm=true` cuentan, verificado en ambas; las
+    103 líneas A59 y la ficha A78 idénticas; método de conteo de líneas:
+    solo líneas de stdout del instrumento —430 en cada corrida—, las 9
+    líneas TEX1 van por stderr y quedan fuera del conteo):
+    `A105_VEINTIOCHO clave=thumb:0x60F32
+    grupo=emisor: operación blx-reg (OpCPU 46) fuera del subconjunto en BLOQUE
+    alcancePorCierre=20 sumaPasosAlcance=844 patronPropio={} kPropio=0
+    nota=noEsFanInDeCeroA69_tiene28PasosNo0_patronKDeSuBFSPropio`;
+    `A105_VEINTIOCHO clave=thumb:0x62142
+    grupo=emisor: registro fuera del banco en BLOQUE
+    alcancePorCierre=2 sumaPasosAlcance=168 patronPropio={} kPropio=0
+    nota=noEsFanInDeCeroA69_tiene28PasosNo0_patronKDeSuBFSPropio`;
+    `A105_VEINTIOCHO clave=thumb:0x623F2
+    grupo=emisor: registro fuera del banco en BLOQUE
+    alcancePorCierre=14 sumaPasosAlcance=987970 patronPropio={} kPropio=0
+    nota=noEsFanInDeCeroA69_tiene28PasosNo0_patronKDeSuBFSPropio`;
+    `A105_RESUMEN veintiochoPasos=3 sumaPasosBloques=84 oncePasosA88=1
+    docePasosA89=1 trecePasosA90=1 catorcePasosA91=1 quincePasosA92=0
+    dieciseisPasosA93=1 diecisietePasosA94=0 dieciochoPasosA95=2
+    diecinuevePasosA96=1 veintePasosA97=1 veintiunoPasosA98=0
+    veintidosPasosA99=0 veintitresPasosA100=0 veinticuatroPasosA101=0
+    veinticincoPasosA102=0 veintiseisPasosA103=1 veintisietePasosA104=2
+    rango11100A67Bloques=23 rango11100A67Pasos=818 dentroDeRango=true`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/
+    A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/
+    A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73/A74/A75/A76/A77/A78/A79/A80/A81/A82/A83/A84/A85/A86/A87/A88/A89/A90/A91/A92/A93/A94/A95/A96/A97/A98/A99/A100/A101/A102/A103/A104
+    intactos y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita acotada de A59–A104: lo fuerte es la agregación sobre las
+    líneas/cierres emitidos de esta corrida; los flags internos no son
+    guardas independientes. El subconjunto ==28 (3 bloques, 84 pasos) sale
+    del interior del rango [11-100] de A67 presente en la misma salida
+    (23/818; junto a
+    ==11/==12/==13/==14/==15/==16/==17/==18/==19/==20/==21/==22/==23/==24/==25/==26/==27
+    presentes en la misma salida, en orden ascendente: conteos
+    1+1+1+1+0+1+0+2+1+1+0+0+0+0+0+1+2+3=15 ≤ 23 y pasos
+    11+12+13+14+0+16+0+36+19+20+0+0+0+0+0+26+54+84=305 ≤ 818, sin
+    presentarlo como si A67 ya emitiera el subconjunto), y la suma de los
+    103 sigue 1663693 con los 34 ceros de A66 idénticos.
+    Alcance-por-cierre rotulado como tal (no fan-in de cero: tienen 28
+    pasos, no 0): suma los pasos de los contaminados emisibles cuyo cierre
+    BFS alcanza cada clave — los pasos propios del bloque emitido no suman
+    en su alcance (conjuntos disjuntos emisibles/no-emisibles) y el alcance
+    nunca se suma entre bloques ni se presenta como disjunto sin rotular;
+    patrón×k propios {} con k=0 en los tres; se mantiene la declaración de
+    límite del alcanzador de A79 (no recomputable externamente desde líneas
+    A45; inspección + reproducción numérica) para estos bloques emitidos.
+    Nada sobre por qué esos bloques tienen 28 pasos ni viabilidad al
+    «arreglarlos» (decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 1.491s` / `ok      nucleo/cpu 0.009s`.

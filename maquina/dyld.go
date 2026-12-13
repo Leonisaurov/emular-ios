@@ -7577,7 +7577,10 @@ func (m *Maquina) despacharToquesUIKit() bool {
 			if m.tocoPendiente {
 				for i := len(m.colaToques) - 1; i >= 0; i-- {
 					it := m.colaToques[i]
-					if it.sel == "touchesEnded:withEvent:" && it.x == x && it.y == y {
+					// B141: un bypass-ended con las mismas coords NO
+					// es el ended del pan: excluirlo de la búsqueda
+					// (su entrega propia queda intacta en la cola).
+					if !it.bypass && it.sel == "touchesEnded:withEvent:" && it.x == x && it.y == y {
 						m.colaToques = append(m.colaToques[:i], m.colaToques[i+1:]...)
 						break
 					}

@@ -9615,9 +9615,10 @@
     `:365-368`; alerta `alertaActivo/alertaObj` `:371-372`;
     panRecog `panRecogActivo/panRecogObj` `:376-377`; pinch
     `pinchDedos/pinchDistIni` `:381-382`; rotación
-    `rotAngIni` `:385`. (Fuera de la familia: `toqueActivo`
-    `:300` y `alertaClicPend/Indice` `:389-390` no se tocan
-    ni se afirma nada de ellos aquí.)
+    `rotAngIni` `:385`; `toqueActivo` `:300` (decidido en el
+    seguimiento abajo: reseteado con test). (`alertaClicPend/
+    Indice` `:389-390` no se tocan ni se afirma nada de ellos
+    aquí.)
   - ROJO DEMOSTRADO → RESET (bloque B133 en
     `maquina.go:685`, junto a B131/B132): segmentado, picker,
     página y toolbar. En los cuatro, el ended residual sin
@@ -9649,6 +9650,50 @@
     (`dyld.go:4522`) al apoyar el segundo dedo, y ambos se
     ponen a 0 al terminar el gesto (`dyld.go:4327-4328`,
     `:4926-4934`). Sin reset en esta tarea.
+  - SEGUIMIENTO (condiciones del crítico de B133, commits
+    `3d138d5` arreglo, `b248ab0` tests): tres familias
+    declaradas inertes sin clon SÍ despachan espurio con
+    recreación clonada en la vida nueva (mismo criterio que
+    toolbar: clon declarado de fixture tras montaje real) —
+    alerta (ended residual → PC 0x7610 aceptar), panRecog
+    (moved+ended residuales → alMover: 0x7700) — y se les
+    añade reset en `reiniciarEstado` (bloque B133-seguimiento
+    en `maquina.go`, junto a B133): `alertaActivo/alertaObj`,
+    `panRecogActivo/panRecogObj`. navItem NO entra: inerte
+    incluso con clon de barra/items/pila medido (sin dispatch
+    residual, delta 0).
+  - PINCH/ROTACIÓN: el dedo superviviente SÍ abre par con un
+    dedo-1 nuevo sin dedo-0 nuevo (began dedo-1 lee
+    `pinchDedos[0].abajo` en `dyld.go:4421`/`4502` antes de
+    reasignar distancia/ángulo) — rojo medido: dedo-1
+    residual quedó abajo y reconoció. Reset vía el helper
+    existente `reiniciarPinch()` (`dyld.go:4325`: dedos +
+    `pinchDistIni` + `rotAngIni` a cero) invocado desde
+    `reiniciarEstado`; tras el arreglo el dedo-1 residual se
+    ignora (sin par, distIni 0, sin dispatch) y el pinch
+    nuevo completo reconoce una vez. La rotación entra por
+    el mismo helper (mismo slot de dos dedos), sin ruta
+    separada que la exima de lectura pre-reasignación.
+  - `toqueActivo` (`maquina.go:300`, fuera de la tabla
+    inicial): DECIDIDO con test — sobrevive a Reiniciar
+    (medido true tras reinicio con toque vivo) y hace que
+    `count` sobre el conjunto allTouches devuelva 1 sin
+    toque nuevo (`dyld.go:692`; gemelo en
+    `countByEnumerating...` `:708`): lectura superviviente
+    observable. Reset `toqueActivo=false` en el mismo bloque
+    B133-seguimiento; tras el arreglo `count` vuelve a 0.
+  - SLIDER RELATIVO (incierto cerrado): con captura sobre el
+    thumb (began x=62, borde del thumb con valor 25:
+    thumbX=62 según `dyld.go:5177-5178`), el ended residual
+    en x=180 muta a 84 por la vía relativa superviviente
+    (`dyld.go:6356-6357`) frente a 80 del ended suelto
+    absoluto (`:6358-6362`): magnitud distinta atribuible al
+    superviviente — rojo demostrado solo en relativo. Reset
+    de los campos slider (`sliderActivo/Obj/X0/Valor0/
+    Relativo`) en el bloque B133-seguimiento; tras el
+    arreglo el residual da 80 absoluto y el gesto nuevo
+    aplica su valor. Stepper queda sin tocar (ended suelto
+    B32, sin flag en su vía — confirmado en la corrida).
   - Volcado literal:
 
     ```

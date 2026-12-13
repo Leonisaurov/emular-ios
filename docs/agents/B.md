@@ -10479,6 +10479,58 @@
     refrescando false sostenido, pan sigue cerrado, cola
     vacía. Gate completo verde con el arreglo (B27/pull
     intactos). Sin began intermedio afirmado.
+  - SEGUIMIENTO B154 (commits `448a77e` movimiento de guarda,
+    `e5b0aa2` test): residuo 2c de B153 — la cadena de
+    controles idle (botón primero) corre ANTES de la guarda
+    B153 y tampoco mira el sel (`TestIdleControlesPendienteMovedB154`).
+    Escenario sin pan (`panActivo=false`, nunca hubo began):
+    moved@C1=(80,120) DENTRO del frame efectivo del botón del
+    fixture B27 (20,100 120x44, hit positivo), como único
+    encolado/pendiente en terminada con latch liberado B138 por
+    camino real (bucle ocupado + moved + cierre sin preservar,
+    sin manipular el latch). CONTROL POSITIVO en el mismo
+    test: el mismo moved entregado por producción (drenado
+    FIFO) va a la cadena genérica SIN despachar el botón
+    (en `enviarToqueSelector` el botón solo corre para
+    touchesEnded, `dyld.go:5441` en esta rama) — separa
+    «coords fuera del botón» de «la sonda guardó el sel».
+    Fixture declarado: stubs terminantes `bx lr` para el IMP
+    moved Thumb (como B152) y para la acción del botón ARM
+    `0x7000`. MEDIDO pre-movimiento (rojo literal:
+    `tras sonda moved-sobre-boton: eventoActivo=true cola=1
+    entregadosDelta=0 eventosDelta=1` /
+    `la sonda idle despachó el botón con coords de un moved
+    pendiente (tap espurio): Diag UIControl 0->1`): SÍ hay
+    síntesis espuria por la cadena de controles —
+    `despacharBotonUIKit` (`dyld.go:5953-6012` en esta rama)
+    solo hace hit-test por coords (`transformadaScrollHit` +
+    viewport + `botonAlcanzable`, sin mirar sel/fase), y al
+    acertar inicia el evento de la acción
+    (`iniciarEvento`, `EventosBucle++`, Diag «UIControl
+    accion:», `dyld.go:6004-6008`): doble lectura análoga a
+    la de B153 pero por controles. ARREGLO: la guarda de B153
+    se MUEVE (no se duplica) a justo antes de la cadena de
+    controles idle (tras el bloque pan, antes de
+    `despacharBotonUIKit(x,y,"idle")`): pendiente no-ended ⇒
+    `return false` cubriendo cadena de controles Y fallback
+    con una sola guarda. Se elige mover y no duplicar porque
+    todos los despachadores idle sintetizan acciones de tap
+    desde coords y ninguno necesita correr con moved
+    pendiente en los casos medidos (el arrastre legítimo de
+    slider/pan se captura en `enviarToqueSelector` por began,
+    no por la sonda idle con moved encolado; el bloque pan
+    idle ya consumió arriba sus casos con `panActivo`). Tras
+    el movimiento: la sonda sale sin consumir (Diag UIControl
+    0 en todo el escenario, sin evento iniciado,
+    Δ`EventosBucle`==0 y Δ`ToquesEntregados`==0 en la sonda,
+    cola intacta) y el drenado entrega el moved exactamente
+    una vez a la cadena genérica con handler
+    (`dyld.go:5501` en esta rama; Δ del tramo == 1, sin
+    LED/marca del botón, cola vacía). B153 sigue verde con la
+    guarda movida (su caso no llegaba a la cadena: sin control
+    en C1, el fallback era la única síntesis). Gate completo
+    verde con el movimiento (B27/pull/botones intactos). Sin
+    began intermedio afirmado.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

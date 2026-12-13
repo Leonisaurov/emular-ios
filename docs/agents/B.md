@@ -10101,11 +10101,18 @@
     `FinalizarEvento`, B88). Única manipulación declarada:
     `ToquesUIKit=false` a mano (como B143). Pre-sonda completo
     asertado. MEDIDO: la sonda `DespacharEventoUI()` directa
-    no consume nada como pan (bloque pan ni entra con
-    `panActivo=false`, sin disparo, pan sigue cerrado,
-    `Mensajes` vacío, bypass intacto en cola por
-    flag/vista/coords, delta ToquesEntregados == 0 en la
-    sonda). Drenado posterior por producción
+    no consume nada como pan — sale en el guard B143
+    (pendiente bypass sin ended legado en cola,
+    `dyld.go:7497-7508`, `return false` en `:7505-7506`) ANTES
+    del bloque pan (`dyld.go:7509`) y de la cadena idle
+    (`dyld.go:7542` en adelante); con `panActivo=false` el
+    bloque pan tampoco habría aplicado — ambas capas quedan
+    fijadas, la ejercida aquí es el guard (no
+    `panActivo=false` como causa única). Sin disparo, pan
+    sigue cerrado, `Mensajes` vacío, bypass intacto en cola
+    por flag/vista/coords, Δ`ToquesEntregados` == 0 ASERTADO
+    en la sonda (base pre-sonda → lectura post-sonda, sin
+    pasos ocultos entre ambas salvo la propia sonda). Drenado posterior por producción
     (`AtenderFlujoEventos` drena el bypass de cabeza en
     terminada, B88): marca «BYPASS» exactamente una vez
     (conteo estricto), delta `ToquesEntregados` == 1 en ese
@@ -10113,8 +10120,9 @@
     disparo legítimo inicial), refrescando false en todo tras
     `endRefreshing`. Sin doble lectura ni dispatch espurio:
     tests-only sin producción. Control en C en este fixture:
-    solo scroll+refresh+botón hijo B27 (declarado); la cadena
-    idle de abajo no reflejó marca ni entrega en la sonda.
+    solo scroll+refresh+botón hijo B27 (declarado); la sonda
+    ni siquiera alcanza la cadena idle de abajo (retorna en
+    el guard B143), así que no hay marca ni entrega suya.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

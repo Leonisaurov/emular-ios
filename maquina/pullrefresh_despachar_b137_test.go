@@ -775,11 +775,17 @@ func TestPullDespacharSoloBypassLiberadoB143(t *testing.T) {
 // el latch se libera solo con toque encolado AL cerrar, y ese
 // toque sería el propio bypass drenado en el acto en
 // FinalizarEvento—). Pre-sonda asertado completo. Sonda
-// DespacharEventoUI() directa: el bloque pan ni entra
-// (panActivo=false) — se fija si la cadena idle de abajo
-// despacha algo en esas coords (botón/tab/tabla según este
-// fixture: solo scroll+refresh+botón hijo B27, declarado) o
-// sale sin tocar nada, y el bypass queda intacto en cola.
+// DespacharEventoUI() directa: sale en el guard B143
+// (pendiente bypass sin ended legado en cola,
+// dyld.go:7497-7508, return false :7505-7506) ANTES del
+// bloque pan (dyld.go:7509) y de la cadena idle (dyld.go:7542
+// en adelante); con panActivo=false el bloque pan tampoco
+// habría aplicado — ambas capas quedan fijadas, la ejercida
+// aquí es el guard (no panActivo=false como causa única).
+// Se fija también ΔToquesEntregados==0 asertado en la sonda
+// (base pre-sonda → lectura post-sonda, sin pasos ocultos
+// entre ambas salvo la propia sonda) y, tras el drenado por
+// producción, la marca del IMP única sin segundo disparo.
 // Drenado posterior por producción: el bypass se entrega
 // exactamente una vez por su camino (marca del IMP única,
 // delta ToquesEntregados==1 en ese tramo, Diag de arranques
@@ -848,10 +854,15 @@ func TestPullDespacharSinPanBypassB144(t *testing.T) {
 	}
 	eventos0 := m.HLE.EventosBucle
 	entregados0 := m.ToquesEntregados
-	// Sonda idle directa: sin pan vivo el bloque pan ni entra.
+	// Sonda idle directa: sale en el guard B143 (pendiente
+	// bypass sin legado) antes del bloque pan; con
+	// panActivo=false el bloque pan tampoco habría aplicado.
 	m.DespacharEventoUI()
 	t.Logf("tras sonda sin-pan-bypass: refrescando=%v panActivo=%v cola=%d entregadosDelta=%d",
 		m.HLE.Vistas[ref].Refrescando, m.panActivo, len(m.colaToques), m.ToquesEntregados-entregados0)
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 asertado (sin entrega en la sonda)", delta)
+	}
 	if refrescandoB74(t, m, ref) {
 		t.Fatal("la sonda idle disparó el pull sin pan vivo (dispatch espurio por coords de bypass)")
 	}
@@ -901,5 +912,5 @@ func TestPullDespacharSinPanBypassB144(t *testing.T) {
 	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
 		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado 0 medido", delta)
 	}
-	t.Logf("pull-sinpan-bypass: sonda sin pan no consume; el bypass marca una vez por su camino sin redisparar")
+	t.Logf("pull-sinpan-bypass: sonda sale en el guard B143 sin consumo (Δentregados==0); el bypass marca una vez por su camino sin redisparar")
 }

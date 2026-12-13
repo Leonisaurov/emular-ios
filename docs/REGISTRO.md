@@ -21014,3 +21014,15 @@
 - Comando: crítica modo B sobre ad22fd1+82712de (gate del autor verificado por el orquestador en su worktree: `ok maquina/loader`).
 - Salida: veredicto RECHAZAR (hechos CONFIRMADO; clasificación CONFIRMADO como defecto (b)).
 - Estado: BLOQUEADO (vía de corrección encargada en el mismo turno). Siguiente vía: re-presentación de B156 con arreglo; A101 en curso.
+
+### 2026-12-13 — B156 corregida integrada (guarda solo-began antes del bloque pan); B157 asignada
+- Objetivo: integrar B156 corregida tras RECHAZAR la primera entrega y APROBAR la re-crítica.
+- Hecho: primera entrega (ad22fd1+82712de, tests-only) RECHAZADA por el crítico (defecto (b) confirmado: began pendiente consumido como desplazamiento del pan anterior disparaba su pullrefresh y mutaba su offset; distinto de B148, donde el moved pendiente sí es desplazamiento legítimo del gesto armado). Corrección del mismo builder (6132385+d0cb86f+1ce9fd0): guarda solo-began junto al guard B143 antes del bloque pan idle (`tocoPendiente && colaToqueSel==touchesBegan:withEvent: ⇒ return false`, +10 líneas en dyld.go, comentario del porqué) y expectativas invertidas (sonda sin consumo con pan armado y origen C0 intactos, drenado rearme a C2 una vez, ended@240 cierra sin redisparar, Diag total==0). Re-crítica con el mismo crítico: rojo reproducido en worktree temporal sobre dyld.go sin guarda (FAIL en la sonda, montaje válido), verde con origen C0 asertado del modelo tras la sonda, B148 intacto sin tocar expectativas, diff total acotado a guarda+test aditivo de un solo hunk+B.md con constancia del rechazo sin reescribir el rojo. Cherry-pick de la cadena completa en orden de rama → `main` (`488495a`..`95ccd95`): guardas verificadas por grep en main (solo-began `dyld.go:7595` antes del bloque pan `7598`; no-ended `7643` antes de la cadena de controles; orden B143 < guarda-began < bloque pan < guarda-no-ended < controles). Citas refrescadas en destino (bloque pan 7598-7601). `web/sonda.wasm` RECONSTRUIDO (`scripts/build.sh js`) y commiteado (`5cb8732`) por llevar producción. Verificado en destino: gate `./maquina ./loader` verde, focales B156+B148+B155+B27+pull+botón+demo+idle ok y `cdp-check` en el 8766 → `"ok": true`, `"solape": false`, `"errores": []` con el WASM nuevo. Nota de cobertura de la re-crítica sin ejecutar: began pendiente con coords==origen → B157.
+- Comando: `git cherry-pick ad22fd1 82712de 6132385 d0cb86f 1ce9fd0`;
+  `grep -n "colaToqueSel ==" maquina/dyld.go` (→7595) y `colaToqueSel !=` (→7643);
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestIdleBeganPanActivo|TestPullDespacharBypassMoved|TestIdlePendienteBegan|TestScrollPanIdleIntercalado|TestPull|TestBoton|TestDemoUIKit|TestIdle' ./maquina/`;
+  `tcr -c 2 -H 512M -m 1G -s 1G -r 256M sh scripts/build.sh js`;
+  `node scripts/cdp-check.mjs` → `"ok": true, "errores": []`.
+- Salida: cherry-pick limpio ×5; tests `ok`, cdp-check verde.
+- Estado: HECHO. Siguiente vía: A101-crítica en curso; B157 asignada.

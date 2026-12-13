@@ -4404,12 +4404,25 @@
       "prioridad": 4,
       "dependencias": ["B155-IDLE-PENDIENTE-BEGAN"],
       "criterios_aceptacion": ["test con pan armado por camino real (began entregado que captura scrollPanCandidato, panActivo=true asertado) + segundo began@C2 pendiente (C2≠origen declaradas, último encolado, latch liberado B138): pre-sonda completo asertado incluyendo coords del ítem reasertadas tras la sonda (lección del residuo menor de B155)", "sonda fija por ejecución consumo del bloque pan (aplica con coords C2, dispara/cierra según dy) o salida sin consumir, con Δ==0 asertado donde aplique y traza por líneas de esta rama; drenado posterior entrega cada ítem exactamente una vez sin doble disparo salvo el medido declarado", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B155 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "efbadb7",
       "evidencia": "B155 integrada (began pendiente sin pan medido: guarda sale sin consumir y el control positivo arma el pan al drenar + ended dispara ×1, PASS en destino); contrafactual sin medir declarado por autor y crítico: con panActivo=true el bloque pan idle (anterior a la guarda) podría consumir las coords de un began pendiente como desplazamiento",
       "proxima_accion": "Medir began pendiente con pan armado por la sonda idle y fijar consumo del bloque pan o salida sin tocar"
+    },
+    {
+      "id": "B157-IDLE-BEGAN-ORIGEN-PANACTIVO",
+      "objetivo": "Medir la nota sin ejecutar de la re-crítica de B156: con el pan armado y un touchesBegan pendiente cuyas coords IGUALAN al origen del pan (C2==C0), fijar si la sonda sale por la guarda solo-began sin consumir (como en B156 corregida) o si el bloque pan con coords==origen ya salía sin consumir antes de la guarda, y qué entrega el began al drenar",
+      "prioridad": 4,
+      "dependencias": ["B156-IDLE-BEGAN-PANACTIVO"],
+      "criterios_aceptacion": ["test espejo de B156 corregida con C2==C0 declarado (began pendiente en el origen exacto del pan armado): pre-sonda completo asertado (origen leído del modelo, ítem began@C0 con x/y, espejo, bases)", "sonda fija camino exacto por ejecución (guarda solo-began vs bloque pan coords==origen) con Δ==0 asertados y pan armado intacto con origen C0 tras la sonda; drenado rearme a C0 exactamente una vez y ended de cierre sin disparo, Diag total==0", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B156 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "95ccd95",
+      "evidencia": "B156 corregida integrada con guarda solo-began APROBADA en re-crítica (rojo del defecto reproducido por el crítico, verde con origen C0 intacto y B148 intacto, gate+cdp-check verdes en destino); nota de cobertura de la re-crítica sin ejecutar: began pendiente con coords==origen C0 y pan armado (la guarda lo dejaría armado hasta el drenado, que rearme por la captura began — comportamiento declarado consistente, sin evidencia de fallo)",
+      "proxima_accion": "Medir began pendiente en el origen con pan armado por la sonda y fijar camino de salida y drenado"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

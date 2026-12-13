@@ -10123,6 +10123,36 @@
     solo scroll+refresh+botón hijo B27 (declarado); la sonda
     ni siquiera alcanza la cadena idle de abajo (retorna en
     el guard B143), así que no hay marca ni entrega suya.
+  - SEGUIMIENTO B145 (commit `cdf57b4`, tests-only): extracción
+    idle con bypass@C2 detrás de legado@C1, coords DISTINTAS
+    (`TestPullDespacharBypassCoordDistintaB145`): C1=(160,180)
+    legado por vía real (dy=80 desde began (160,100)), C2=(160,200)
+    bypass por `encolarToqueVista` real a la VistaPrueba con IMP
+    real, detrás. Latch liberado por camino real (el legado@C1
+    ya estaba encolado al cerrar sin preservar ⇒ procede la
+    liberación B138, sin manipulación). Pre-sonda completo
+    asertado (ambos ítems sel/coords/bypass/vista, espejo a C2).
+    MEDIDO en sonda: el guard B143 sale SIN consumir (pendiente
+    bypass@C2 y sin ended legado@C2 en cola — el legado está a
+    C1≠C2): sin disparo (Diag arranques 0, refrescando false),
+    pan sigue vivo, AMBOS ítems intactos en cola en orden,
+    Δ`ToquesEntregados`==0 asertado y Δ`EventosBucle`==0 en la
+    sonda. Drenado posterior por producción (`Ejecutar` en
+    terminada → `AtenderFlujoEventos`: legado FIFO primero,
+    bypass después): el legado@C1 se entrega por el bloque pan
+    con el pan aún vivo y DISPARA el pull una vez (dy=80>60;
+    Diag total == 1 = sonda 0 + drenado-legado 1, refrescando
+    true, pan cerrado — declarado como disparo del drenado del
+    legado, no «sin disparo» a secas), y el bypass@C2 se
+    entrega exactamente una vez por su camino (marca «BYPASS»
+    única, conteo estricto). Δ`ToquesEntregados` del tramo de
+    drenado == 1 MEDIDO, atribuido: el legado por pan retorna
+    antes de incrementar (`dyld.go:5380-5391`) y su entrega se
+    observa por Diag/refrescando/pan-cerrado; el bypass
+    incrementa al entregar a su vista (`dyld.go:5435`). Cola
+    vacía al final, Δ`EventosBucle` 0 por tramo. Sin doble
+    entrega, pérdida ni disparo espurio atribuible a la
+    extracción/guard: tests-only sin producción.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

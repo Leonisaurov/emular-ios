@@ -21141,3 +21141,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
 - Salida: cherry-pick limpio; tests `ok` (`recompilador 1.703s / cpu 0.009s` en destino).
 - Estado: HECHO. Siguiente vía: B163-crítica en curso; A106 asignada.
+
+### 2026-12-13 — B163 integrada con condición de prosa aplicada en destino; B164 asignada
+- Objetivo: integrar B163 (ended sobre tabla sin pan) cumpliendo la condición única de su crítico.
+- Hecho: cherry-pick `61d3203`+`3d0715e` (tests-only) → `main` (`3c4c434`..`ea906b8`): sin pan + touchesEnded@C1=(160,60) pendiente dentro de la fila 1 de la UITableView (frame (0,0,320,200), altoFilaTabla=44 ⇒ [44,88), selección previa (-1,-1) capturada del modelo; sin botones ni tab bar en el fixture asertado por lectura, los dos eslabones previos retornan false por ausencia de modelo), latch liberado B138 por camino real. Sonda MEDIDA: despacharTablaUIKit selecciona en exclusiva (0,1) (iniciarEvento4 del delegate + EventosBucle++ una vez, Diag «UITableView 0x»==1 con subcadena genérica real, ΔToquesEntregados==0) → extracción compartida tras consumo (cola=0, tocoPendiente=false). Cierre rotulado con exactitud: el evento iniciado no lo termina Ejecutar en este fixture y lo cierra el arnés vía SvcEventoFin (como B162); selección total exactamente una vez, Diag TOTAL==1. El crítico confirmó montaje, hit [44,88), cadena, selección única y totales por ejecución propia. CONDICIÓN aplicada por el orquestador en destino (precedente B162): dos frases de la cabecera/fatal del test afirmaban que el stub termina el evento / lo termina al drenar, contradiciendo el cuerpo correcto — corregidas a la vía real (el stub no termina el evento en este fixture; lo cierra el arnés vía SvcEventoFin, no Ejecutar) y «al drenar» de la cabecera a «en el cierre posterior» (commit `0338a47`), con el focal re-ejecutado PASS en destino (`tras sonda tabla-sin-pan: sel=(sec 0, fila 1) ... cola=0`). Cita refrescada en destino (`dyld.go:6182-6262` tabla). Sin producción (diff: solo el caso nuevo + B.md + corrección de prosa). Sin reconstruir WASM (sin producción). Creada B164 (ended sobre colección sin pan, cuarto eslabón) asignada a B.
+- Comando: `git cherry-pick 61d3203 3d0715e`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestIdleEndedTablaSinPan' -v ./maquina/` → PASS;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A106 en curso; B164 asignada.

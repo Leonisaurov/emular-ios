@@ -4560,12 +4560,25 @@
       "prioridad": 4,
       "dependencias": ["B162-IDLE-ENDED-SWITCH-SINPAN"],
       "criterios_aceptacion": ["test con ended@C1 pendiente sin pan y C1 dentro de una fila de la tabla del fixture (geometría/fila leídas del modelo, selección previa capturada): sonda fija selección por cadena + extracción (cola=0, tocoPendiente=false) con Δ atribuidos por tramos y líneas", "drenado sin repetición: selección total exactamente una vez (conteo estricto del observable de fila seleccionada/Diag), Δ totales atribuidos por vía ejercida; si el cierre del evento iniciado exige vía de arnés en este fixture, se declara como en B162 sin afirmar drenado por Ejecutar que no ocurrió", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B162 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "befd405",
       "evidencia": "B162 integrada (switch como último eslabón || medido: toggle único + extracción tras consumo, condición de prosa del cierre por arnés aplicada en destino, PASS en destino); despacharTablaUIKit (tercer eslabón en adelante de la cadena) sin pin sin pan con ended pendiente",
       "proxima_accion": "Medir ended pendiente sobre tabla sin pan por la sonda idle y fijar selección+extracción y totales"
+    },
+    {
+      "id": "B164-IDLE-ENDED-COLECCION-SINPAN",
+      "objetivo": "Fijar por ejecución el eslabón despacharColeccionUIKit de la cadena idle || con ended pendiente sin pan: coords sobre una celda de UICollectionView (hit verificado por observable) — la sonda debe seleccionar la celda vía cadena y extraer el ended (entrega única total), sin repetir al drenar",
+      "prioridad": 4,
+      "dependencias": ["B163-IDLE-ENDED-TABLA-SINPAN"],
+      "criterios_aceptacion": ["test con ended@C1 pendiente sin pan y C1 dentro de una celda de la colección del fixture (geometría/celda leídas del modelo, selección previa capturada): sonda fija selección por cadena + extracción (cola=0, tocoPendiente=false) con Δ atribuidos por tramos y líneas, con cada eslabón anterior retornando false declarado por su corte real en este fixture", "sin repetición en el cierre posterior: selección total exactamente una vez (conteo estricto del observable de celda seleccionada/Diag con la subcadena genérica real); la vía de cierre del evento iniciado se rotula con exactitud (producción o arnés SvcEventoFin según el fixture, sin afirmar un drenado que no ocurrió)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B163 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "ea906b8",
+      "evidencia": "B163 integrada con condición de prosa aplicada en destino (tabla como tercer eslabón || medido: selección única + extracción tras consumo, cierre por arnés SvcEventoFin rotulado sin fingir drenado, focal PASS en destino); despacharColeccionUIKit (cuarto eslabón) sin pin sin pan con ended pendiente",
+      "proxima_accion": "Medir ended pendiente sobre colección sin pan por la sonda idle y fijar selección+extracción y totales"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

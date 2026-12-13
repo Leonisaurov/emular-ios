@@ -18220,3 +18220,372 @@ func TestIdleMovedPickerPanActivoB212(t *testing.T) {
 	}
 	t.Logf("idle-moved-picker-pan-activo: el bloque pan precede a la cadena, consume sin extraer el moved y dispara una vez; el drenado generico entrega una vez sin cambiar nunca la selección (via=Ejecutar-en-terminada, pasos=3)")
 }
+
+// TestIdleBeganPickerPanActivoB213 (guarda solo-began con began
+// pendiente sobre un UIPickerView y pan armado desde fuera,
+// coords != origen, tests-only salvo arreglo si la guarda o la
+// vía medidas difieren): complemento con picker de B209 (began
+// sobre segmentado con pan armado desde fuera: guarda anterior
+// al bloque pan en la sonda; al drenar la captura began de
+// segmentado tomó el gesto sin cambiar la selección y el pan
+// conservó C0; ended de cierre cambió la selección una vez) y
+// B205 (began sobre stepper). Secuencia real sin manipular
+// latch/panActivo: (a) began@C0=(160,40) entregado directo
+// FUERA del picker sobre el scroll que ARMA el pan (origen
+// leído de panX0/panY0, panScroll leído, pickerActivo false
+// leído tras armar —su captura began precedería a la de pan en
+// esta rama, dyld.go:5248-5255, como en B201/B205/B209—;
+// adjunto de refresh del escenario B115: con dy>umbral la sonda
+// NO debe disparar el pull —arranques==0 con adjunto es
+// observable y refuerza que la guarda frena antes del bloque
+// pan—); (b) evento ocupado abierto y segundo
+// touchesBegan@C1=(170,222) encolado SIN entregar por
+// EnviarToque began con bucle ocupado, DENTRO de la fila destino
+// del UIPickerView añadido al fixture verificado POR OBSERVABLE
+// (geometría leída del modelo: picker (20,150,200,144) con 2
+// componentes x 3 filas de altoFilaPicker=36; componente/fila
+// destino re-derivados por la regla de esta rama
+// (comp=(x-effX)/anchoComponentePicker==1,
+// fila=(y-effY)/altoFilaPicker==2); selección PREVIA capturada
+// sin manipularla: [0,0], estado inicial declarado del fixture)
+// y con coords != origen (dy=182>60 desde C0, declarado); (c)
+// cierre sin preservar ⇒ terminada con latch liberado B138 por
+// camino real. MEDIDO esperado en sonda: la GUARDA SOLO-BEGAN
+// retorna false antes del bloque pan (verificada por lectura en
+// esta rama tras el guard B143 y antes del bloque pan:
+// dyld.go:7516-7518): el pan SIGUE ARMADO con origen C0 intacto
+// pese a dy>umbral con adjunto, y el picker NO se captura en la
+// sonda (pickerActivo==false). MEDIDO al drenar (como en
+// B201/B205/B209, por analogía verificada por lectura): la
+// captura began de picker (dyld.go:5248-5255, anterior a la de
+// pan dyld.go:5360) toma el gesto SIN cambiar la selección
+// (pickerActivo=true leído, Diag gesto iniciado, selección
+// intacta, Δ0/0) y el pan NO se rearme (conserva origen C0
+// intacto leído: la captura retorna antes del bloque de pan).
+// El ended de cierre declarado a las mismas coords C1 se
+// entrega por producción con pickerActivo armado y SÍ cambia
+// la selección exactamente una vez por esa vía
+// (aplicarPickerDesdeXY según SU punto, dyld.go:5262-5266:
+// [0,0]->[0,2], atribuida solo a ese tramo). Fixture declarado:
+// picker añadido al fixture B115 por escritura directa del
+// modelo con objeto libre 0x4a00 (distinto del 0x4300 del
+// scroll del fixture B27, como en B211/B212; vista UIPickerView
+// (20,150,200,144) con 2 componentes x 3 filas y selección
+// inicial [0,0], delegate registrado) + stub ARM bx lr @0x7500
+// para el delegate del picker (no ejercido en sonda ni en el
+// drenado del began; ejercido solo en el cierre si Ejecutar
+// alcanza su evento). Cierre del evento del delegate al
+// cierre: bifurcación declarada desde esta cabecera —Ejecutar
+// en terminada con presupuesto acotado (100 pasos) y, solo si
+// no termina ahí (medido con log), SvcEventoFin de arnés
+// rotulado como tal (en B209 este mismo tipo de cierre terminó
+// por Ejecutar en 2 pasos)—; la prosa de este test es
+// condicional a la vía medida (nunca se afirma «drenado por
+// producción» ni «el stub lo termina» para un cierre que no
+// ocurrió por esa vía). Contraste en una frase: B209 fijó esta
+// guarda con SEGMENTADO (coords!=origen: frena antes del bloque
+// pan; al drenar la captura de segmentado tomó el gesto sin
+// cambiar la selección y el pan conservó C0); B212 fijó el
+// moved sobre PICKER con pan (bloque pan consume sin extraer,
+// nunca seleccionado); aquí el began sobre picker ni siquiera
+// alcanza el bloque pan en la sonda, y al drenar la captura
+// began de picker (anterior a la de pan) toma el gesto sin
+// cambiar la selección todavía: la selección solo cambia una
+// vez, en el ended de cierre declarado.
+func TestIdleBeganPickerPanActivoB213(t *testing.T) {
+	m, scroll, ref := crearPullB115(t, true, true, 0)
+	m.Memoria.Escribir32(0x7500, 0xE12FFF1E) // pickerView:didSelectRow:inComponent:: bx lr (ARM, solo en el cierre si Ejecutar lo alcanza)
+	// Picker añadido al fixture (escritura directa del modelo,
+	// declarada): UIPickerView (20,150,200,144) 2x3.
+	const pkObj = 0x4a00
+	m.HLE.Instancias[pkObj] = "UIPickerView"
+	m.HLE.Instancias[0x6004] = "DelegadoPicker"
+	m.HLE.Metodos["DelegadoPicker"] = map[string]uint32{"pickerView:didSelectRow:inComponent:": 0x7500}
+	m.HLE.Vistas[pkObj] = &VistaUI{Objeto: pkObj, Clase: "UIPickerView", Rect: [4]float32{20, 150, 200, 144}, Padre: 0x8000, NumeroLineas: 1, ScrollHabilitado: true, PickerComponentes: [][]string{{"Uno", "Dos", "Tres"}, {"A", "B", "C"}}, PickerSeleccion: []int{0, 0}, PickerDelegado: 0x6004}
+	m.HLE.Vistas[0x8000].Subvistas = append(m.HLE.Vistas[0x8000].Subvistas, pkObj)
+	// Geometría/selección leídas POR OBSERVABLE del modelo:
+	vsPicker := m.HLE.Vistas[pkObj]
+	if vsPicker == nil || vsPicker.Clase != "UIPickerView" || len(vsPicker.PickerComponentes) != 2 || len(vsPicker.PickerSeleccion) != 2 {
+		t.Fatalf("precondición vista picker=%+v, esperada UIPickerView 2 componentes con selección", vsPicker)
+	}
+	if vsPicker.Rect != [4]float32{20, 150, 200, 144} {
+		t.Fatalf("precondición frame picker=%v, esperado (20,150,200,144)", vsPicker.Rect)
+	}
+	if vsPicker.PickerDeshabilitado {
+		t.Fatal("precondición: picker deshabilitado en el modelo, esperado habilitado")
+	}
+	selPrevia := append([]int(nil), vsPicker.PickerSeleccion...)
+	// C1=(170,222) dentro del frame leído y en la fila destino
+	// re-derivada por la regla de esta rama
+	// (comp=(x-effX)/anchoComponentePicker,
+	// fila=(y-effY)/altoFilaPicker).
+	anchoComp := anchoComponentePicker(vsPicker.Rect[2], len(vsPicker.PickerComponentes))
+	compDestino := int((170 - vsPicker.Rect[0]) / anchoComp)
+	filaDestino := int((222 - vsPicker.Rect[1]) / float32(altoFilaPicker))
+	if !(170 >= vsPicker.Rect[0] && 170 <= vsPicker.Rect[0]+vsPicker.Rect[2] && 222 >= vsPicker.Rect[1] && 222 <= vsPicker.Rect[1]+vsPicker.Rect[3]) {
+		t.Fatalf("precondición: C1=(170,222) fuera del frame del picker leído %v", vsPicker.Rect)
+	}
+	if compDestino != 1 || filaDestino != 2 || filaDestino >= len(vsPicker.PickerComponentes[compDestino]) || vsPicker.PickerSeleccion[compDestino] == filaDestino {
+		t.Fatalf("precondición: destino re-derivado=(comp=%d fila=%d anchoComp=%v), esperado (1,2) válido y != selección previa %v", compDestino, filaDestino, anchoComp, selPrevia)
+	}
+	// C0=(160,40) FUERA del picker (el armado no lo debe
+	// capturar: su captura precedería a la de pan).
+	if 40 >= vsPicker.Rect[1] && 40 <= vsPicker.Rect[1]+vsPicker.Rect[3] {
+		t.Fatalf("precondición: C0=(160,40) dentro del frame del picker %v: el armado lo capturaría el picker", vsPicker.Rect)
+	}
+	// (a) Began directo en C0 fuera del picker que arma el pan.
+	enviarPanB27(t, m, "began", 160, 40)
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (160,40) del began directo fuera del picker", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.panScroll != scroll {
+		t.Fatalf("precondición: panScroll=0x%X, esperado scroll del fixture 0x%X", m.panScroll, scroll)
+	}
+	if m.pickerActivo {
+		t.Fatal("precondición: pickerActivo=true tras el began armado fuera del picker, esperado false (su captura precedería a la de pan y el pan no habría armado)")
+	}
+	// (b)+(c): ocupado, segundo began@C1 encolado, cierre.
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "began", 170, 222) // segundo began@C1 encolado sin entregar (dy=182>60)
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje: terminada=%v latch=%v panActivo=%v origen=(%v,%v) cola=%+v offsetY=%v selPrevia=%v",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.panX0, m.panY0, m.colaToques, m.HLE.Vistas[scroll].ContentOffsetY, selPrevia)
+	// Pre-sonda completo:
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (160,40) del primer began", m.panActivo, m.panX0, m.panY0)
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el began@C1", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesBegan:withEvent:" || it.x != 170 || it.y != 222 || it.bypass {
+		t.Fatalf("precondición began=%+v, esperado began (170,222) sin bypass dentro de la fila destino, != origen (160,40)", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesBegan:withEvent:" || m.colaToqueX != 170 || m.colaToqueY != 222 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesBegan (170,222)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if len(vsPicker.PickerSeleccion) != len(selPrevia) || vsPicker.PickerSeleccion[0] != selPrevia[0] || vsPicker.PickerSeleccion[1] != selPrevia[1] {
+		t.Fatalf("precondición: selección pre-sonda=%v, esperado previo %v intacto", vsPicker.PickerSeleccion, selPrevia)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: ya refrescaba antes de la sonda (el pan recién armado no disparó)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	arranquesBase, controlUI0, pickerDiag0, gesto0 := 0, 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesBase++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUI0++
+		}
+		if strings.Contains(e.Mensaje, "UIPickerView 0x") && strings.Contains(e.Mensaje, "didSelectRow") {
+			pickerDiag0++
+		}
+		if strings.Contains(e.Mensaje, "UIPickerView 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gesto0++
+		}
+	}
+	if arranquesBase != 0 || controlUI0 != 0 || pickerDiag0 != 0 || gesto0 != 0 {
+		t.Fatalf("precondición bases: arranques=%d UIControl=%d didSelect=%d gesto=%d, esperado 0/0/0/0 antes de la sonda", arranquesBase, controlUI0, pickerDiag0, gesto0)
+	}
+	offsetPrevio := m.HLE.Vistas[scroll].ContentOffsetY
+	// Sonda idle directa: la guarda solo-began retorna antes
+	// del bloque pan pese a dy>umbral con adjunto.
+	m.DespacharEventoUI()
+	arranquesSonda, controlUISonda, pickerDiagSonda, gestoSonda := 0, 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesSonda++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUISonda++
+		}
+		if strings.Contains(e.Mensaje, "UIPickerView 0x") && strings.Contains(e.Mensaje, "didSelectRow") {
+			pickerDiagSonda++
+		}
+		if strings.Contains(e.Mensaje, "UIPickerView 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gestoSonda++
+		}
+	}
+	t.Logf("tras sonda began-picker: refrescando=%v panActivo=%v origen=(%v,%v) offsetY=%v arranques=%d UIControl=%d pickerDiag=%d gesto=%d activo=%v cola=%d entregadosDelta=%d eventosDelta=%d sel=%v pickerActivo=%v",
+		m.HLE.Vistas[ref].Refrescando, m.panActivo, m.panX0, m.panY0, m.HLE.Vistas[scroll].ContentOffsetY, arranquesSonda, controlUISonda, pickerDiagSonda, gestoSonda, m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0, vsPicker.PickerSeleccion, m.pickerActivo)
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("la sonda disparó el pullrefresh pese a la guarda solo-began (dy=182>60 con adjunto), esperado false sostenido")
+	}
+	if arranquesSonda != arranquesBase {
+		t.Fatalf("Diag de arranques tras sonda=%d (base %d), esperado sin delta sobre la base", arranquesSonda, arranquesBase)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("la sonda consumió/movió el pan pese a la guarda solo-began: panActivo=%v origen=(%v,%v), esperado sigue armado intacto con C0", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.HLE.Vistas[scroll].ContentOffsetY != offsetPrevio {
+		t.Fatalf("offsetY tras sonda=%v, esperado previo %v intacto (sin aplicar pan)", m.HLE.Vistas[scroll].ContentOffsetY, offsetPrevio)
+	}
+	if len(vsPicker.PickerSeleccion) != len(selPrevia) || vsPicker.PickerSeleccion[0] != selPrevia[0] || vsPicker.PickerSeleccion[1] != selPrevia[1] {
+		t.Fatalf("la sonda cambió la selección pese a la guarda solo-began (sel=%v, previa=%v): ni siquiera alcanza el bloque pan ni la cadena", vsPicker.PickerSeleccion, selPrevia)
+	}
+	if m.pickerActivo {
+		t.Fatal("pickerActivo=true tras la sonda, esperado false (el picker no se capturó en la sonda)")
+	}
+	if pickerDiagSonda != 0 || gestoSonda != 0 || controlUISonda != 0 {
+		t.Fatalf("Diag tras sonda: didSelect=%d gesto=%d UIControl=%d, esperado 0/0/0 (sin despacho en ningún eslabón)", pickerDiagSonda, gestoSonda, controlUISonda)
+	}
+	if m.EventoActivo {
+		t.Fatal("la sonda inició un evento, esperado ninguno activo (la guarda retorna antes de todo bloque)")
+	}
+	if len(m.colaToques) != 1 || m.colaToques[0].sel != "touchesBegan:withEvent:" || m.colaToques[0].x != 170 || m.colaToques[0].y != 222 {
+		t.Fatalf("cola tras sonda=%+v, esperado el began@C1 intacto por sel/coords reasertadas", m.colaToques)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesBegan:withEvent:" || m.colaToqueX != 170 || m.colaToqueY != 222 {
+		t.Fatalf("espejo tras sonda: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesBegan (170,222) intacto",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 asertado", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0 asertado", delta)
+	}
+	// Drenado del began@C1 por producción vía Ejecutar en
+	// terminada: la captura began de picker
+	// (dyld.go:5248-5255, anterior a la de pan dyld.go:5360)
+	// toma el gesto SIN cambiar la selección
+	// (pickerActivo=true leído, Diag gesto iniciado, selección
+	// intacta, Δ0/0) y el pan NO se rearme (conserva origen C0
+	// intacto leído: la captura retorna antes del bloque de
+	// pan, como en B201/B205/B209).
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	pasos1 := 0
+	for pasos1 < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos1++
+	}
+	t.Logf("drenado began-picker: pasos=%d activo=%v cola=%d panActivo=%v origen=(%v,%v) sel=%v pickerActivo=%v", pasos1, m.EventoActivo, len(m.colaToques), m.panActivo, m.panX0, m.panY0, vsPicker.PickerSeleccion, m.pickerActivo)
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("drenado del began incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos1)
+	}
+	if !m.pickerActivo {
+		t.Fatal("tras drenar el began: pickerActivo=false, esperado true (la captura began de picker precedió a la de pan, dyld.go:5248-5255)")
+	}
+	if len(vsPicker.PickerSeleccion) != len(selPrevia) || vsPicker.PickerSeleccion[0] != selPrevia[0] || vsPicker.PickerSeleccion[1] != selPrevia[1] {
+		t.Fatalf("el drenado del began cambió la selección (sel=%v, previa=%v), esperado intacto (la selección se fija al terminar, no en el began)", vsPicker.PickerSeleccion, selPrevia)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("tras drenar el began: panActivo=%v origen=(%v,%v), esperado sigue armado SIN rearmar con origen C0 intacto (la captura de picker retorna antes del bloque de pan)", m.panActivo, m.panX0, m.panY0)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 0 {
+		t.Fatalf("tramo drenado began: delta ToquesEntregados=%d, esperado 0 (captura began retorna antes de incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado began: delta EventosBucle=%d, esperado 0", delta)
+	}
+	gestoBegan := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIPickerView 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gestoBegan++
+		}
+	}
+	if gestoBegan != 1 {
+		t.Fatalf("Diag UIPickerView gesto iniciado tras drenar el began=%d, esperado exactamente 1 atribuido al drenado (captura began de picker, dyld.go:5253)", gestoBegan)
+	}
+	// CONTROL de cierre declarado: ended posterior por
+	// producción a las mismas coords C1. Con pickerActivo
+	// armado, la vía de pickerActivo aplica la selección una
+	// vez según SU punto (dyld.go:5262-5266: [0,0]->[0,2]),
+	// atribuida solo a este tramo. Cierre del evento del
+	// delegate (bifurcación declarada desde la cabecera, como
+	// en B209): Ejecutar con presupuesto acotado (100 pasos) y,
+	// solo si no termina ahí (medido con log), SvcEventoFin de
+	// arnés rotulado como tal (en B209 este mismo tipo de cierre
+	// terminó por Ejecutar en 2 pasos).
+	eventos2 := m.HLE.EventosBucle
+	entregados2 := m.ToquesEntregados
+	enviarPanB27(t, m, "ended", 170, 222)
+	viaCierre := "Ejecutar-en-terminada"
+	pasos2 := 0
+	for pasos2 < 100 && m.EventoActivo {
+		_ = m.Ejecutar(1)
+		pasos2++
+	}
+	if m.EventoActivo {
+		if pasos2 != 100 {
+			t.Fatalf("vía de cierre inesperada: activo tras %d pasos Ejecutar (presupuesto 100), esperado no-cierre fijado o cierre dentro del presupuesto", pasos2)
+		}
+		t.Logf("Ejecutar no terminó el delegate del picker en 100 pasos (medido); se cierra por SvcEventoFin de arnés")
+		viaCierre = "SvcEventoFin-de-arnes"
+		cerrarEventoPanB27(m)
+	}
+	t.Logf("cierre ended-began-picker: via=%s pasos=%d activo=%v panActivo=%v sel=%v pickerActivo=%v", viaCierre, pasos2, m.EventoActivo, m.panActivo, vsPicker.PickerSeleccion, m.pickerActivo)
+	if m.EventoActivo {
+		t.Fatalf("el evento del delegate del picker no terminó (pasos=%d, via=%s)", pasos2, viaCierre)
+	}
+	if viaCierre == "Ejecutar-en-terminada" && pasos2 != 2 {
+		t.Fatalf("pasos del cierre=%d, esperado exactamente 2 medidos en la vía Ejecutar (conteo asertado, no solo logueado)", pasos2)
+	}
+	if viaCierre == "SvcEventoFin-de-arnes" && pasos2 != 100 {
+		t.Fatalf("pasos Ejecutar=%d antes del arnés, esperado exactamente 100 del presupuesto agotado (vía fijada por bifurcación+log)", pasos2)
+	}
+	if m.pickerActivo {
+		t.Fatal("pickerActivo sigue true tras el ended de cierre, esperado false (la vía de pickerActivo lo libera, dyld.go:5264)")
+	}
+	if len(vsPicker.PickerSeleccion) != 2 || vsPicker.PickerSeleccion[0] != selPrevia[0] || vsPicker.PickerSeleccion[compDestino] != filaDestino {
+		t.Fatalf("selección tras cierre=%v, esperado exactamente [0,%d] cambiado una vez solo por el cierre (comp destino, fila destino)", vsPicker.PickerSeleccion, filaDestino)
+	}
+	pickerDiagTotal, arranquesTotal, controlUITotal, gestoTotal := 0, 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIPickerView 0x") && strings.Contains(e.Mensaje, "didSelectRow") {
+			pickerDiagTotal++
+		}
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesTotal++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUITotal++
+		}
+		if strings.Contains(e.Mensaje, "UIPickerView 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gestoTotal++
+		}
+	}
+	if pickerDiagTotal != 1 {
+		t.Fatalf("Diag UIPickerView didSelectRow TOTAL=%d, esperado exactamente 1 atribuido solo al ended de cierre (ni sonda ni drenado del began cambiaron la selección)", pickerDiagTotal)
+	}
+	if gestoTotal != 1 {
+		t.Fatalf("Diag UIPickerView gesto TOTAL=%d, esperado exactamente 1 atribuido solo al drenado del began (captura de picker)", gestoTotal)
+	}
+	if arranquesTotal != 0 {
+		t.Fatalf("Diag de arranques TOTAL=%d, esperado exactamente 0 en todo el escenario (sonda 0 + drenado began 0 + cierre 0: ningún tramo disparó el pull)", arranquesTotal)
+	}
+	if controlUITotal != 0 {
+		t.Fatalf("Diag UIControl TOTAL=%d, esperado exactamente 0 en todo el escenario", controlUITotal)
+	}
+	if delta := m.HLE.EventosBucle - eventos2; delta != 1 {
+		t.Fatalf("tramo cierre: delta EventosBucle=%d, esperado exactamente 1 (el delegate incrementa al iniciar su evento)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados2; delta != 0 {
+		t.Fatalf("tramo cierre: delta ToquesEntregados=%d, esperado 0 (la vía de pickerActivo retorna antes de incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 1 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado exactamente 1 (solo el cierre)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado 0 en todo el escenario", delta)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("el refresco quedó iniciado, esperado false sostenido (ningún tramo disparó el pull)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna (el delegate stub no marca; el único cambio de selección es el del picker al cierre)", m.Mensajes)
+	}
+	t.Logf("idle-began-picker: la guarda solo-began frena la sonda antes del bloque pan; el drenado captura el picker sin cambiar la selección (captura de picker anterior a la de pan) y el ended de cierre cambia la selección una sola vez (via=%s)", viaCierre)
+}

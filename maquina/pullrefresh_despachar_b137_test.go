@@ -19939,3 +19939,406 @@ func TestIdleBeganPagePanActivoB217(t *testing.T) {
 	}
 	t.Logf("idle-began-page: la guarda solo-began frena la sonda antes del bloque pan; el drenado captura el page control sin cambiar la página (captura de page control anterior a la de pan) y el ended de cierre cambia la página una sola vez (via=%s)", viaCierre)
 }
+
+// TestIdleBeganPageOrigenPanActivoB218 (guarda solo-began con
+// began pendiente EN EL ORIGEN sobre un UIPageControl, vía
+// alternativa (B) declarada, tests-only salvo arreglo si la
+// traza medida difiere): complemento en origen de B217 (began
+// sobre page control con coords!=origen y pan armado desde
+// fuera: guarda anterior al bloque pan en la sonda; al drenar
+// la captura began de page control tomó el gesto sin cambiar
+// la página y el pan conservó C0) y simétrico con page control
+// de B214 (began en el origen sobre picker por la vía B) y
+// B210 (began en el origen sobre segmentado por la vía B).
+// REALIZACIÓN DECLARADA (fijada por lectura antes de montar,
+// según el refuerzo): la realización (A) enunciada es
+// geométricamente inconsistente —C0 no puede estar a la vez
+// fuera del page control (para armar el pan) y dentro (para
+// que el segundo began caiga sobre el page control con
+// coords==origen)— y, con C0 dentro del page control, el
+// PRIMER began lo captura el page control
+// (enviarToqueSelector, dyld.go:5271-5278: la captura began de
+// page control precede a la de pan dyld.go:5360, medido en
+// B217), así que el pan NUNCA arma con origen C0 dentro del
+// page control por la vía real. Se ejecuta la vía (B): primer
+// began captura page control sin cambiar la página ni armar
+// pan, sonda por la guarda solo-began sin consumir, drenado por
+// recaptura de page control sin cambiar la página, ended de
+// cierre que cambia la página exactamente una vez —sin
+// deshabilitar el control ni manipular el modelo para forzar
+// el armado, como en B202/B206/B210/B214—. NOTA DE
+// NO-DISCRIMINACIÓN (condición de destino, incorporada desde el
+// diseño): con coords==origen (y aquí además sin pan armado)
+// este pin NO discrimina observacionalmente la guarda
+// solo-began frente a B158+guarda-no-ended —sin la guarda, el
+// bloque pan se saltaría por panActivo==false (o la sub-rama de
+// tap no desarmaría con began pendiente, dyld.go:7558) y la
+// guarda no-ended retornaría con el mismo observable Δ0/0—; la
+// atribución vale por lectura del orden (B143
+// dyld.go:7497-7508, solo-began dyld.go:7516-7518, bloque pan
+// dyld.go:7519). Sobre el no-rearme al drenar: con C0 dentro
+// del page control el observable que lo discrimina es
+// panActivo==false sostenido con panX0/panY0/panScroll a cero
+// leídos (el pan nunca armó, así que no hay rearme que
+// observar: declarado indeterminado por construcción más allá
+// de ese hecho). Secuencia real sin manipular latch/panActivo:
+// (a) began@C0=(170,168) entregado directo: la captura began de
+// page control gana (paginaActivo=true, Diag gesto iniciado,
+// página intacta) y el pan NO arma (panActivo=false leído:
+// hecho medido central de este pin). Page control verificado
+// POR OBSERVABLE (frame (20,150,200,36) leído del modelo,
+// dentro del scroll (0,0,320,240) del fixture B115; C0 en su
+// mitad derecha re-derivado de esos campos: un ended capturado
+// aplicaría +1 página (2->3), distinto de la previa; página
+// PREVIA capturada sin manipularla: 2, estado inicial declarado
+// del fixture); adjunto de refresh del escenario B115 (ningún
+// tramo debe disparar el pull: arranques==0 observable). (b)
+// evento ocupado abierto y segundo touchesBegan@C0 encolado SIN
+// entregar por EnviarToque began con bucle ocupado, con coords
+// IGUALES al origen exacto (x/y del ítem == C0 secundario: el
+// punto de la captura previa, 170,168, asertadas en pre-sonda;
+// espejo sel==touchesBegan verificado). (c) cierre sin preservar
+// ⇒ terminada con latch liberado B138 por camino real. MEDIDO
+// en sonda: la GUARDA SOLO-BEGAN retorna false antes del bloque
+// pan (atribución por lectura del orden, con la nota de
+// no-discriminación de arriba): sin consumo (Δ0/0), sin captura
+// nueva del page control (Diag gesto sin delta en la sonda —el
+// gesto ya venía capturado del primer began—, página intacta),
+// began intacto en cola. MEDIDO al drenar: la captura began de
+// page control recaptura el gesto sin cambiar la página (Diag
+// gesto ==2 en total: primer began + drenado; página intacta;
+// Δ0/0) y el pan sigue sin armar (panActivo==false,
+// panX0/panY0 a cero leídos). El ended de cierre declarado a
+// las mismas coords C0 se entrega por producción con
+// paginaActivo armado y SÍ cambia la página exactamente una
+// vez por esa vía (aplicarPaginaDesdeXY zona +,
+// dyld.go:5285-5291: 2->3, atribuida solo a ese tramo).
+// Fixture declarado: page control añadido al fixture B115 por
+// escritura directa del modelo con objeto libre 0x4b00
+// (distinto del 0x4300 del scroll del fixture B27, como en
+// B215-B217) + stub ARM bx lr @0x7300 para la acción (ejercido
+// solo en el cierre vía Ejecutar). Cierre del evento de la
+// acción al cierre: bifurcación declarada desde esta cabecera
+// —Ejecutar en terminada con presupuesto acotado (100 pasos) y,
+// solo si no termina ahí (medido con log), SvcEventoFin de
+// arnés rotulado como tal (en B217 este mismo cierre terminó
+// por Ejecutar en 2 pasos)—; la prosa es condicional a la vía
+// medida. Contraste en una frase: B214 fijó esta guarda en el
+// origen con PICKER por la vía (B) (el pan nunca armó con
+// origen dentro del picker; drenado por captura de picker sin
+// cambiar la selección); B217 fijó el began sobre PAGECONTROL
+// con coords!=origen y pan armado desde fuera (guarda anterior
+// al bloque pan; al drenar la captura de page control tomó el
+// gesto sin cambiar la página y el pan conservó C0); aquí el
+// began en el origen sobre page control ni siquiera alcanza
+// el bloque pan en la sonda —porque con C0 dentro del page
+// control el pan nunca puede armar por la vía real— y el
+// control nunca cambia de página en ningún tramo del retenido,
+// solo en el ended de cierre declarado.
+func TestIdleBeganPageOrigenPanActivoB218(t *testing.T) {
+	m, scroll, ref := crearPullB115(t, true, true, 0)
+	m.Memoria.Escribir32(impValorPaginasB66, 0xE12FFF1E) // paginaCambiada:: bx lr (ARM, solo en el cierre via Ejecutar)
+	// Page control añadido al fixture (escritura directa del
+	// modelo, declarada): UIPageControl (20,150,200,36), 5
+	// páginas, página inicial 2.
+	const pgObj = 0x4b00
+	m.HLE.Instancias[pgObj] = "UIPageControl"
+	m.HLE.Instancias[0x6004] = "DelegadoPagina"
+	m.HLE.Metodos["DelegadoPagina"] = map[string]uint32{"paginaCambiada:": impValorPaginasB66}
+	m.HLE.Vistas[pgObj] = &VistaUI{Objeto: pgObj, Clase: "UIPageControl", Rect: [4]float32{20, 150, 200, 36}, Padre: 0x8000, NumeroLineas: 1, ScrollHabilitado: true, Paginas: 5, PaginaActual: 2, SliderTarget: 0x6004, SliderAccion: "paginaCambiada:"}
+	m.HLE.Vistas[0x8000].Subvistas = append(m.HLE.Vistas[0x8000].Subvistas, pgObj)
+	// Geometría/página leídas POR OBSERVABLE del modelo:
+	vsPage := m.HLE.Vistas[pgObj]
+	if vsPage == nil || vsPage.Clase != "UIPageControl" || vsPage.Paginas != 5 {
+		t.Fatalf("precondición vista page control=%+v, esperada UIPageControl con 5 páginas", vsPage)
+	}
+	if vsPage.Rect != [4]float32{20, 150, 200, 36} {
+		t.Fatalf("precondición frame page control=%v, esperado (20,150,200,36)", vsPage.Rect)
+	}
+	if vsPage.PaginaDeshabilitado {
+		t.Fatal("precondición: page control deshabilitado en el modelo, esperado habilitado (con deshabilitado no habría captura y este pin cambiaría de escenario)")
+	}
+	paginaPrevia := vsPage.PaginaActual
+	// C0=(170,168) dentro del frame del page control y en su
+	// mitad derecha (zona +), y dentro del scroll leído (punto
+	// común por camino real): un ended capturado aplicaría +1
+	// (2->3, != previo).
+	if !(170 >= vsPage.Rect[0] && 170 <= vsPage.Rect[0]+vsPage.Rect[2] && 168 >= vsPage.Rect[1] && 168 <= vsPage.Rect[1]+vsPage.Rect[3]) {
+		t.Fatalf("precondición: C0=(170,168) fuera del frame del page control leído %v", vsPage.Rect)
+	}
+	mitadX := vsPage.Rect[0] + vsPage.Rect[2]/2
+	if !(170 >= mitadX) {
+		t.Fatalf("precondición: C0 x=170 fuera de la mitad derecha (mitad en %v): un ended no sumaría página", mitadX)
+	}
+	scrollVista := m.HLE.Vistas[scroll]
+	if scrollVista == nil || !(170 >= scrollVista.Rect[0] && 170 <= scrollVista.Rect[0]+scrollVista.Rect[2] && 168 >= scrollVista.Rect[1] && 168 <= scrollVista.Rect[1]+scrollVista.Rect[3]) {
+		t.Fatalf("precondición: C0=(170,168) fuera del frame del scroll leído %v (sin solape scroll/page control no hay punto común)", scrollVista.Rect)
+	}
+	// (a) Primer began@C0 DENTRO del page control: la captura
+	// began de page control (dyld.go:5271-5278) precede a la de
+	// pan (dyld.go:5360): el pan NO arma (hecho medido central,
+	// declarado en la cabecera). Se aserta tal cual.
+	enviarPanB27(t, m, "began", 170, 168)
+	t.Logf("tras primer began@C0 en page control: panActivo=%v origen=(%v,%v) paginaActivo=%v pagina=%d activo=%v", m.panActivo, m.panX0, m.panY0, m.paginaActivo, vsPage.PaginaActual, m.EventoActivo)
+	if m.panActivo {
+		t.Fatal("el primer began dentro del page control armó el pan: contradice la traza leída (captura de page control dyld.go:5271 precede a la de pan dyld.go:5360); fijar como hecho medido distinto antes de seguir")
+	}
+	if !m.paginaActivo {
+		t.Fatal("el primer began dentro del page control no capturó el page control (paginaActivo=false): contradice la captura began de page control dyld.go:5271-5278")
+	}
+	if vsPage.PaginaActual != paginaPrevia {
+		t.Fatalf("el primer began cambió la página=%d, esperado previo %d intacto (la página se aplica al terminar, no en el began)", vsPage.PaginaActual, paginaPrevia)
+	}
+	// La captura began de page control no inicia evento: la cola
+	// debe estar vacía y sin evento activo tras el primer began.
+	if m.EventoActivo || len(m.colaToques) != 0 {
+		t.Fatalf("tras el primer began: activo=%v cola=%+v, esperado false/vacía (captura sin iniciar evento ni encolar)", m.EventoActivo, m.colaToques)
+	}
+	// (b)+(c): ocupado, segundo began@C0 encolado, cierre.
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "began", 170, 168) // segundo began@C0==origen encolado sin entregar
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje: terminada=%v latch=%v panActivo=%v paginaActivo=%v cola=%+v offsetY=%v paginaPrevia=%d",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.paginaActivo, m.colaToques, m.HLE.Vistas[scroll].ContentOffsetY, paginaPrevia)
+	// Pre-sonda completo (base exacta: gesto==1 del primer began):
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if m.panActivo {
+		t.Fatal("precondición: panActivo=true, esperado false (el pan nunca armó: la captura de page control ganó el primer began, declarado)")
+	}
+	if !m.paginaActivo {
+		t.Fatal("precondición: paginaActivo=false, esperado true del primer began (captura de page control vigente)")
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el began@C0 retenido", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesBegan:withEvent:" || it.x != 170 || it.y != 168 || it.bypass {
+		t.Fatalf("precondición began=%+v, esperado began (170,168) sin bypass en el punto C0 de la captura previa", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesBegan:withEvent:" || m.colaToqueX != 170 || m.colaToqueY != 168 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesBegan (170,168)==C0 (sel del espejo verificado)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if vsPage.PaginaActual != paginaPrevia {
+		t.Fatalf("precondición: PaginaActual pre-sonda=%d, esperado previo %d intacto", vsPage.PaginaActual, paginaPrevia)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: ya refrescaba antes de la sonda (ningún began armó pan aquí)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	arranquesBase, controlUI0, pageDiag0, gestoBase := 0, 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesBase++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUI0++
+		}
+		if strings.Contains(e.Mensaje, "valueChanged -> IMP") {
+			pageDiag0++
+		}
+		if strings.Contains(e.Mensaje, "UIPageControl 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gestoBase++
+		}
+	}
+	if arranquesBase != 0 || controlUI0 != 0 || pageDiag0 != 0 || gestoBase != 1 {
+		t.Fatalf("precondición bases: arranques=%d UIControl=%d valueChanged=%d gesto=%d, esperado exactamente 0/0/0/1 (el gesto es el primer began, declarado)", arranquesBase, controlUI0, pageDiag0, gestoBase)
+	}
+	offsetPrevio := m.HLE.Vistas[scroll].ContentOffsetY
+	// Sonda idle directa: la guarda solo-began retorna antes
+	// del bloque pan (atribución por lectura del orden; nota de
+	// no-discriminación en la cabecera).
+	m.DespacharEventoUI()
+	arranquesSonda, controlUISonda, pageDiagSonda, gestoSonda := 0, 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesSonda++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUISonda++
+		}
+		if strings.Contains(e.Mensaje, "valueChanged -> IMP") {
+			pageDiagSonda++
+		}
+		if strings.Contains(e.Mensaje, "UIPageControl 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gestoSonda++
+		}
+	}
+	t.Logf("tras sonda began-page-origen: refrescando=%v panActivo=%v paginaActivo=%v offsetY=%v arranques=%d UIControl=%d pageDiag=%d gesto=%d activo=%v cola=%d entregadosDelta=%d eventosDelta=%d pagina=%d",
+		m.HLE.Vistas[ref].Refrescando, m.panActivo, m.paginaActivo, m.HLE.Vistas[scroll].ContentOffsetY, arranquesSonda, controlUISonda, pageDiagSonda, gestoSonda, m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0, vsPage.PaginaActual)
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("la sonda disparó el pullrefresh pese a la guarda solo-began, esperado false sostenido")
+	}
+	if arranquesSonda != arranquesBase {
+		t.Fatalf("Diag de arranques tras sonda=%d (base %d), esperado sin delta sobre la base", arranquesSonda, arranquesBase)
+	}
+	if m.panActivo {
+		t.Fatal("panActivo=true tras la sonda, esperado sigue false (nunca armó: la captura de page control ganó el primer began, declarado)")
+	}
+	if m.HLE.Vistas[scroll].ContentOffsetY != offsetPrevio {
+		t.Fatalf("offsetY tras sonda=%v, esperado previo %v intacto (sin aplicar pan)", m.HLE.Vistas[scroll].ContentOffsetY, offsetPrevio)
+	}
+	if vsPage.PaginaActual != paginaPrevia {
+		t.Fatalf("la sonda cambió la página pese a la guarda solo-began (pagina=%d, previa=%d): ni siquiera alcanza el bloque pan ni la cadena", vsPage.PaginaActual, paginaPrevia)
+	}
+	if pageDiagSonda != pageDiag0 || gestoSonda != gestoBase || controlUISonda != controlUI0 {
+		t.Fatalf("Diag tras sonda: valueChanged=%d gesto=%d UIControl=%d, esperado sin delta sobre bases %d/%d/%d (sin captura ni despacho nuevos en la sonda)", pageDiagSonda, gestoSonda, controlUISonda, pageDiag0, gestoBase, controlUI0)
+	}
+	if m.EventoActivo {
+		t.Fatal("la sonda inició un evento, esperado ninguno activo (la guarda retorna antes de todo bloque)")
+	}
+	if len(m.colaToques) != 1 || m.colaToques[0].sel != "touchesBegan:withEvent:" || m.colaToques[0].x != 170 || m.colaToques[0].y != 168 {
+		t.Fatalf("cola tras sonda=%+v, esperado el began@C0 intacto por sel/coords reasertadas", m.colaToques)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesBegan:withEvent:" || m.colaToqueX != 170 || m.colaToqueY != 168 {
+		t.Fatalf("espejo tras sonda: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesBegan (170,168) intacto",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 asertado", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0 asertado", delta)
+	}
+	// Drenado del began@C0 retenido por producción vía Ejecutar
+	// en terminada: la captura began de page control recaptura
+	// el gesto sin cambiar la página (Diag gesto ==2 en total:
+	// primer began + este drenado; página intacta; Δ0/0) y el
+	// pan sigue sin armar (panActivo==false, panX0/panY0 a cero
+	// leídos: el observable del no-rearme aquí es que nunca
+	// armó).
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	pasos1 := 0
+	for pasos1 < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos1++
+	}
+	t.Logf("drenado began-page-origen: pasos=%d activo=%v cola=%d panActivo=%v paginaActivo=%v pagina=%d", pasos1, m.EventoActivo, len(m.colaToques), m.panActivo, m.paginaActivo, vsPage.PaginaActual)
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("drenado del began incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos1)
+	}
+	if !m.paginaActivo {
+		t.Fatal("tras drenar el began: paginaActivo=false, esperado true (la captura began de page control recapturó el gesto, dyld.go:5271-5278)")
+	}
+	if vsPage.PaginaActual != paginaPrevia {
+		t.Fatalf("el drenado del began cambió la página (pagina=%d, previa=%d), esperado intacto (la página se aplica al terminar, no en el began)", vsPage.PaginaActual, paginaPrevia)
+	}
+	if m.panActivo || m.panX0 != 0 || m.panY0 != 0 {
+		t.Fatalf("tras drenar el began: panActivo=%v origen=(%v,%v), esperado false/(0,0) (el pan nunca armó con C0 dentro del page control; no hay rearme que observar)", m.panActivo, m.panX0, m.panY0)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 0 {
+		t.Fatalf("tramo drenado began: delta ToquesEntregados=%d, esperado 0 (captura began retorna antes de incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado began: delta EventosBucle=%d, esperado 0", delta)
+	}
+	gestoBegan := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIPageControl 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gestoBegan++
+		}
+	}
+	if gestoBegan != 2 {
+		t.Fatalf("Diag UIPageControl gesto iniciado tras drenar el began=%d, esperado exactamente 2 en total (primer began + este drenado, ambos por captura de page control)", gestoBegan)
+	}
+	// CONTROL de cierre declarado: ended posterior por
+	// producción a las mismas coords C0. Con paginaActivo
+	// armado, la vía de paginaActivo aplica el cambio una vez
+	// según SU mitad (zona +: +1, dyld.go:5285-5291: 2->3),
+	// atribuida solo a este tramo. Cierre del evento de la
+	// acción (bifurcación declarada desde la cabecera, como en
+	// B217): Ejecutar con presupuesto acotado (100 pasos) y,
+	// solo si no termina ahí (medido con log), SvcEventoFin de
+	// arnés rotulado como tal (en B217 este mismo cierre
+	// terminó por Ejecutar en 2 pasos).
+	eventos2 := m.HLE.EventosBucle
+	entregados2 := m.ToquesEntregados
+	enviarPanB27(t, m, "ended", 170, 168)
+	viaCierre := "Ejecutar-en-terminada"
+	pasos2 := 0
+	for pasos2 < 100 && m.EventoActivo {
+		_ = m.Ejecutar(1)
+		pasos2++
+	}
+	if m.EventoActivo {
+		if pasos2 != 100 {
+			t.Fatalf("vía de cierre inesperada: activo tras %d pasos Ejecutar (presupuesto 100), esperado no-cierre fijado o cierre dentro del presupuesto", pasos2)
+		}
+		t.Logf("Ejecutar no terminó la acción del page control en 100 pasos (medido); se cierra por SvcEventoFin de arnés")
+		viaCierre = "SvcEventoFin-de-arnes"
+		cerrarEventoPanB27(m)
+	}
+	t.Logf("cierre ended-began-page-origen: via=%s pasos=%d activo=%v panActivo=%v pagina=%d paginaActivo=%v", viaCierre, pasos2, m.EventoActivo, m.panActivo, vsPage.PaginaActual, m.paginaActivo)
+	if m.EventoActivo {
+		t.Fatalf("el evento de la acción del page control no terminó (pasos=%d, via=%s)", pasos2, viaCierre)
+	}
+	if viaCierre == "Ejecutar-en-terminada" && pasos2 != 2 {
+		t.Fatalf("pasos del cierre=%d, esperado exactamente 2 medidos en la vía Ejecutar (conteo asertado, no solo logueado)", pasos2)
+	}
+	if viaCierre == "SvcEventoFin-de-arnes" && pasos2 != 100 {
+		t.Fatalf("pasos Ejecutar=%d antes del arnés, esperado exactamente 100 del presupuesto agotado (vía fijada por bifurcación+log)", pasos2)
+	}
+	if m.paginaActivo {
+		t.Fatal("paginaActivo sigue true tras el ended de cierre, esperado false (la vía de paginaActivo lo libera, dyld.go:5287)")
+	}
+	if m.panActivo {
+		t.Fatal("panActivo=true tras el cierre, esperado false sostenido (el pan nunca armó en este escenario, declarado)")
+	}
+	if vsPage.PaginaActual != paginaPrevia+1 {
+		t.Fatalf("PaginaActual tras cierre=%d, esperado exactamente previo+1 %d cambiado una vez solo por el cierre (zona +)", vsPage.PaginaActual, paginaPrevia+1)
+	}
+	pageDiagTotal, arranquesTotal, controlUITotal, gestoTotal := 0, 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "valueChanged -> IMP") {
+			pageDiagTotal++
+		}
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesTotal++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUITotal++
+		}
+		if strings.Contains(e.Mensaje, "UIPageControl 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gestoTotal++
+		}
+	}
+	if pageDiagTotal != 1 {
+		t.Fatalf("Diag valueChanged TOTAL=%d, esperado exactamente 1 atribuido solo al ended de cierre (ni primer began ni drenado cambiaron la página)", pageDiagTotal)
+	}
+	if gestoTotal != 2 {
+		t.Fatalf("Diag UIPageControl gesto TOTAL=%d, esperado exactamente 2 (primer began + drenado del retenido, ambos captura de page control; la sonda no sumó ninguno)", gestoTotal)
+	}
+	if arranquesTotal != 0 {
+		t.Fatalf("Diag de arranques TOTAL=%d, esperado exactamente 0 en todo el escenario (ningún tramo armó pan ni disparó el pull)", arranquesTotal)
+	}
+	if controlUITotal != 0 {
+		t.Fatalf("Diag UIControl TOTAL=%d, esperado exactamente 0 en todo el escenario", controlUITotal)
+	}
+	if delta := m.HLE.EventosBucle - eventos2; delta != 1 {
+		t.Fatalf("tramo cierre: delta EventosBucle=%d, esperado exactamente 1 (la acción incrementa al iniciar su evento)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados2; delta != 0 {
+		t.Fatalf("tramo cierre: delta ToquesEntregados=%d, esperado 0 (la vía de paginaActivo retorna antes de incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 1 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado exactamente 1 (solo el cierre)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado 0 en todo el escenario", delta)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("el refresco quedó iniciado, esperado false sostenido (ningún tramo disparó el pull)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna (el delegate stub no marca; el único cambio de página es el del page control al cierre)", m.Mensajes)
+	}
+	t.Logf("idle-began-page-origen: el primer began dentro del page control lo captura sin armar pan (via B declarada); la guarda solo-began frena la sonda sin consumo; el drenado recaptura sin cambiar la página y el ended de cierre cambia la página una sola vez (via=%s)", viaCierre)
+}

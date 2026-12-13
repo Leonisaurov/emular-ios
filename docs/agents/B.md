@@ -14963,6 +14963,105 @@
     drenar, y el segmentado nunca cambia en ningún tramo del
     retenido. Sin began/moved intermedio afirmado fuera de los
     declarados (armado + retenido).
+  - SEGUIMIENTO B209 (commit `0baead1`, tests-only): guarda
+    solo-began con began pendiente sobre un UISegmentedControl
+    y pan armado desde fuera, coords != origen
+    (`TestIdleBeganSegmentadoPanActivoB209`): complemento con
+    segmentado de B205 (began sobre stepper con pan armado desde
+    fuera: guarda anterior al bloque pan en la sonda; al drenar
+    la captura began de stepper tomó el gesto sin incrementar y
+    el pan conservó C0; ended de cierre incrementó una vez) y
+    B201 (began sobre slider). Verificación previa del encargo:
+    el texto recibido describe exactamente este escenario (began
+    sobre segmentado con coords!=origen, pan armado desde fuera
+    del control como en B207/B208, guarda solo-began actuando en
+    la sonda) y coincide con la lectura de esta rama; sin
+    discrepancia —la captura began de segmentado precede a la
+    de pan (`dyld.go:5224-5231`), por eso el armado va fuera del
+    frame y se aserta `segmentadoActivo==false` tras armar—.
+    Secuencia real sin manipular latch/`panActivo`:
+    (a) began@C0=(160,40) entregado directo FUERA del segmentado
+    sobre el scroll que ARMA el pan (origen leído de
+    `panX0/panY0`, `panScroll` leído, `segmentadoActivo==false`
+    leído tras armar; adjunto de refresh del escenario B115: con
+    dy>umbral la sonda NO debe disparar el pull —arranques==0 con
+    adjunto es observable y refuerza que la guarda frena antes
+    del bloque pan—); (b) evento ocupado abierto y segundo
+    touchesBegan@C1=(170,172) encolado SIN entregar por
+    `EnviarToque` began con bucle ocupado, DENTRO del segmento
+    destino del UISegmentedControl añadido al fixture verificado
+    POR OBSERVABLE (geometría leída del modelo: segmentado
+    `(20,150,200,44)` con 3 títulos y ancho por segmento entero
+    `anchoSegmento` de esta rama; índice destino re-derivado por
+    la regla de esta rama (x-effX)/anchoSegmento == 2; selección
+    PREVIA capturada sin manipularla: 0, estado inicial declarado
+    del fixture) y con coords != origen (dy=132>60 desde C0,
+    declarado); (c) cierre sin preservar ⇒ terminada con latch
+    liberado B138 por camino real. Fixture declarado: segmentado
+    añadido al fixture B115 por escritura directa del modelo con
+    objeto libre `0x4900` (distinto del `0x4300` del scroll del
+    fixture B27, como en B207/B208; vista UISegmentedControl
+    `(20,150,200,44)` con 3 títulos y selección inicial 0,
+    target/acción registrados) + stub ARM `bx lr` `@0x7400` para
+    la acción valueChanged (no ejercido en sonda ni en el
+    drenado del began; ejercido solo en el cierre vía Ejecutar).
+    MEDIDO en sonda (guarda trazada anterior al bloque pan por
+    lectura de esta rama): guarda-latch pasa → guard B143 no
+    sale (pendiente no bypass) → GUARDA SOLO-BEGAN retorna
+    `false` ANTES del bloque pan (`dyld.go:7516-7518`).
+    Observables asertados tras la sonda: pan SIGUE ARMADO con
+    `panX0/panY0`==C0 intactos leídos del modelo (no solo
+    `panActivo=true`), sin disparo (arranques sin delta sobre la
+    base, refrescando false sostenido pese a dy>umbral con
+    adjunto, offset intacto leído), segmentado NO seleccionado
+    (selección==previa leída del modelo, `segmentadoActivo==false`
+    leído, Diag de segmentado sin delta, sin marcas,
+    `EventoActivo==false`), began intacto en cola por sel/coords
+    reasertadas con espejo a C1, Δ`ToquesEntregados`==0 y
+    Δ`EventosBucle`==0 asertados contra bases. Log literal:
+    `refrescando=false panActivo=true origen=(160,40) offsetY=0
+    arranques=0 UIControl=0 segDiag=0 gesto=0 activo=false
+    cola=1 entregadosDelta=0 eventosDelta=0 sel=0
+    segmentadoActivo=false`. Después drena por producción vía
+    `Ejecutar` en terminada: la captura began de segmentado
+    (`dyld.go:5224-5231`, anterior a la de pan `dyld.go:5360`)
+    toma el gesto SIN cambiar la selección
+    (`segmentadoActivo==true` leído, Diag gesto iniciado ==1
+    atribuido al drenado, selección intacta, Δ ambos ==0 en ese
+    tramo) y el pan NO se rearme (conserva origen C0 intacto
+    leído: la captura retorna antes del bloque de pan, como en
+    B201/B205). Mecanismo condicionado a `segmentadoActivo`
+    (verificado por lectura, lección B200/B201): sin captura
+    armada el began no selecciona; con ella armada, el ended sí
+    aplica la selección según SU x (`dyld.go:5238-5243`). El
+    ended de cierre declarado a las mismas coords C1 se entrega
+    por producción con `segmentadoActivo` armado y SÍ cambia la
+    selección exactamente una vez por esa vía
+    (`aplicarSegmentadoDesdeX`, `dyld.go:5238-5243`: 0->2,
+    Δ`EventosBucle`==1 en ese tramo, Δ`ToquesEntregados`==0,
+    Diag valueChanged TOTAL==1 solo por el cierre), sin disparo
+    espurio del pull. Diag de arranques TOTAL == 0 en todo el
+    escenario (sonda 0 + drenado began 0 + cierre 0: ningún tramo
+    disparó el pull), refrescando false sostenido, cola vacía,
+    sin marcas (el pan queda armado sin rearmar: hecho medido de
+    la captura de segmentado, declarado). La vía de cierre del
+    evento valueChanged al cierre fue medida por bifurcación
+    declarada desde la cabecera del test: `Ejecutar` en
+    terminada SÍ terminó el evento en exactamente 2 pasos
+    ASERTADOS en la rama Ejecutar (Fatal si difiere; medido —como
+    en B205 para este mismo cierre—; sin cierre por arnés en
+    este pin). Contraste obligatorio en una frase: B205 fijó
+    esta guarda con STEPPER (coords!=origen: frena antes del
+    bloque pan; al drenar la captura de stepper tomó el gesto
+    sin incrementar y el pan conservó C0); B208 fijó el moved
+    sobre SEGMENTADO con pan (bloque pan consume sin extraer,
+    nunca seleccionado); aquí el began sobre segmentado ni
+    siquiera alcanza el bloque pan en la sonda, y al drenar la
+    captura began de segmentado (anterior a la de pan) toma el
+    gesto sin cambiar la selección todavía: la selección solo
+    cambia una vez, en el ended de cierre declarado. Sin
+    began/moved intermedio afirmado fuera de los declarados
+    (armado + retenido).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

@@ -11214,6 +11214,75 @@
     marcas. La extracción compartida tras consumo cubre el
     eslabón de colección sin producción nueva: tests-only.
     Sin began intermedio afirmado.
+  - SEGUIMIENTO B165 (commit `d7de96a`, tests-only): eslabón
+    `despacharSliderUIKit` de la cadena idle `||` con ended
+    pendiente sin pan (`TestIdleEndedSliderSinPanB165`).
+    Escenario sin pan (nunca began de scroll —la captura
+    legítima por began de B30/B95 queda fuera, declarado—;
+    `panActivo=false` leído del modelo) + touchesEnded@C1=
+    (120,36) pendiente DENTRO del track del UISlider del
+    fixture B30 verificado POR OBSERVABLE (frame leído de
+    `HLE.Vistas`: `(20,20,200,32)`; min/max leídos `(0,100)`;
+    VALOR previo capturado del modelo sin manipularlo: `0`;
+    C1 dentro del track y valor esperado re-derivados de esos
+    campos con la fórmula absoluta de `aplicarSliderDesdeX`:
+    frac=`(120-20)/200`=0.5 ⇒ valor 50 ≠ previo, cambio
+    observable) y fuera de botón/tab/tabla/colección
+    anteriores en la cadena —declarado por eslabón: sin
+    modelos registrados asertado por lectura
+    (`len(HLE.Botones)==0` y ninguna vista UITabBar/
+    UITableView/UICollectionView en `HLE.Vistas`; cada
+    eslabón anterior retorna `false` por ausencia de
+    modelo)—), en terminada con latch liberado B138 por
+    camino real (bucle ocupado + ended encolado sin entregar
+    + cierre sin preservar, sin manipular latch/`panActivo`/
+    valor previo). Fixture declarado: stub ARM `bx lr` para
+    la acción `valorCambiado:` `@0x7400`. MEDIDO en sonda
+    (camino `||` con líneas de esta rama): guarda-latch pasa
+    → B143 no sale → solo-began no aplica → bloque pan no
+    entra (`panActivo=false`) → guarda no-ended deja pasar
+    ended → botón/tab/tabla/colección retornan `false` →
+    `despacharSliderUIKit` (`dyld.go:6399-6409` en esta rama:
+    su comentario B30 fija el consumo SIN began capturado —
+    «un toque terminado (sin began capturado) dentro de la
+    pista fija el valor proporcional»—; `sliderCandidato`
+    hit-test por frame sin deshabilitado, `:6309-6325`) consume
+    vía `aplicarSliderDesdeX` absoluto (`:6358-6362`:
+    frac por x clamped ⇒ 50; `:6364` clamp de rango; cambia
+    ⇒ fija `SliderValor` y dispara valueChanged con
+    `desdeGestual=true` vía `dispararValueChangedControl`:
+    `iniciarEvento` + `EventosBucle++`, Diag
+    «control 0x… valueChanged -> IMP 0x… (valor=…)»,
+    `:6388-6391`, subcadena genérica real
+    `"valueChanged -> IMP"` contada en el test) y retorna
+    `true` → la extracción compartida tras consumo saca el
+    ended justo antes del `return true` colectivo (`cola=0`,
+    `tocoPendiente=false`, espejo apagado). Observables
+    asertados tras la sonda: valor del slider == 50 leído del
+    modelo (no solo Diag), fijación exactamente una vez
+    respecto al previo 0, Diag valueChanged == 1, UIControl
+    == 0, `EventoActivo==true`, Δ`EventosBucle`==1 en la
+    sonda (lo incrementa el inicio de valueChanged),
+    Δ`ToquesEntregados`==0 (la vía de slider retorna antes de
+    incrementar). Log literal: `valor=50 UIControl=0
+    valueChangedDiag=1 activo=true cola=0 entregadosDelta=0
+    eventosDelta=1`. CIERRE rotulado con exactitud desde la
+    cabecera: se intenta `Ejecutar` en terminada con
+    presupuesto acotado (100 pasos) y el evento de
+    valueChanged NO termina ahí (mismo stub de retorno
+    oscilante FFE0/FFE4 medido en B162–B164), así que se
+    cierra por `SvcEventoFin` de arnés (`cerrarEventoPanB27`)
+    rotulado `SvcEventoFin-de-arnes` en log y aserciones —
+    sin afirmar «drenado por producción» ni «el stub lo
+    termina» para un cierre que no ocurrió por esa vía—; la
+    cola ya quedó vacía por la extracción en la sonda. Valor
+    sostenido en 50, Diag valueChanged TOTAL == 1 en todo el
+    escenario, Δ ambos contadores == 0 en el tramo de cierre
+    (totales: `EventosBucle`==1 solo sonda,
+    `ToquesEntregados`==0), sin marcas. La extracción
+    compartida tras consumo cubre el eslabón de slider sin
+    producción nueva: tests-only. Sin began intermedio
+    afirmado.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

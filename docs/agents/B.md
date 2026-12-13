@@ -11821,6 +11821,63 @@
     descartó. No hay consumo que corregir: la ausencia de
     consumo es el diseño B36 fijado tal cual. Tests-only sin
     producción. Sin began intermedio afirmado.
+  - SEGUIMIENTO B173 (commit `91ea49e`, tests-only):
+    PRECEDENCIA del bloque pan sobre la cadena idle con ended
+    sobre botón y pan armado
+    (`TestIdleEndedBotonPanActivoB173`). Secuencia real sin
+    manipular latch/`panActivo`: (a) began@C0=(80,40) entregado
+    directo que ARMA el pan (`panActivo=true`, origen leído de
+    `panX0/panY0`, `panScroll`==scroll del fixture); (b) evento
+    ocupado abierto y touchesEnded@C1=(80,120) encolado SIN
+    entregar por `EnviarToque` ended con bucle ocupado, DENTRO
+    del frame efectivo del botón leído POR OBSERVABLE
+    (`HLE.Botones[0x5000]`: (20,100,120,44), offset de scroll 0
+    en el armado; C1 dentro re-derivado de esos campos) y con
+    coords != origen (dy=80>60 desde C0, declarado: ejerce la
+    rama de consumo con disparo de pullrefresh por el adjunto
+    B115 como evidencia fuerte); (c) cierre sin preservar ⇒
+    terminada con latch liberado B138 por camino real.
+    Contraste obligatorio en una frase: en B160 el mismo
+    ended-sobre-botón SIN pan lo consumía la cadena (botón
+    accionado una vez vía `despacharBotonUIKit`); aquí el único
+    cambio de estado es `panActivo=true` con coords!=origen y
+    el consumidor pasa a ser el bloque pan, anterior en la ruta
+    a guarda solo-began/cadena/fallback. MEDIDO en sonda
+    (precedencia trazada con líneas de esta rama): guarda-latch
+    pasa → guard B143 no sale (pendiente no bypass) → guarda
+    solo-began no aplica (sel ended) → BLOQUE PAN rama de
+    consumo con coords!=origen (`dyld.go:7520` en esta rama:
+    `aplicarPan(x,y)`, `:7521`; dispara el pullrefresh una vez
+    si dy>umbral con adjunto —dy=80>60 en el tope, Diag de
+    arranques atribuido a la sonda sobre la base pre-sonda—;
+    cierra el pan como ended consumido `panActivo=false`,
+    `:7522`; extracción B138 del ended por sel+coords
+    excluyendo bypass, `:7534-7536`; retorna `true` sin
+    iniciar evento) — la cadena idle (botón/…) ni se alcanza.
+    Observables asertados tras la sonda: pan cerrado por
+    consumo, pull disparado exactamente una vez en la sonda
+    (refrescando true por getter), offset del scroll leído del
+    modelo (en el tope, dy descendente clampea a 0: no sube
+    respecto al previo), botón NO accionado (Diag UIControl
+    sin delta, sin marcas, `EventoActivo==false`: el consumo
+    no inicia evento en esta rama), ended extraído (cola sin
+    el ítem; `tocoPendiente=false`, espejo apagado leídos del
+    modelo), Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 en la
+    sonda atribuidos a la vía del bloque pan (retorna antes
+    de incrementar e iniciar). Log literal:
+    `refrescando=true panActivo=false offsetY=0 arranques=1
+    UIControl=0 activo=false cola=0 entregadosDelta=0
+    eventosDelta=0`. Después drena/cierra SIN repetir: no
+    queda nada en cola ni evento iniciado (la rama de consumo
+    no inicia ninguno en esta rama), así que el cierre es el
+    bucle `Ejecutar` en terminada saliendo en 0 pasos sin
+    afirmar drenado alguno sobre un evento inexistente; el
+    botón nunca se acciona en todo el escenario (conteo
+    estricto total UIControl==0 de principio a fin porque el
+    ítem ya fue extraído por la rama de consumo),
+    Δ totales atribuidos por tramos (sonda == todos los Δ;
+    drenado == 0 porque no queda nada), cola vacía. Sin began
+    intermedio afirmado fuera del began armado declarado.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

@@ -10624,6 +10624,44 @@
     pendiente con desplazamiento). Sin began intermedio
     afirmado fuera de los dos began declarados (armado y
     pendiente).
+    CORRECCIÓN B156 (veredicto RECHAZAR del crítico modo B a
+    la entrega anterior; commits `6132385` arreglo, `d0cb86f`
+    test): el consumo fijado como esperado arriba era un
+    DEFECTO distinto de B148 — el moved pendiente es
+    desplazamiento del mismo gesto armado (su bloque en
+    `enviarToqueSelector` lo aplica legítimamente), pero el
+    began pendiente es un gesto NUEVO: su entrega real jamás
+    aplica el pan anterior (captura began: `panActivo=false`,
+    rearme con origen nuevo, `panRefrescoHecho=false`, sin
+    `aplicarPan`). El rojo pre-arreglo de esta corrección se
+    cita como evidencia del defecto, sin reescribir el
+    historial medido arriba: con las expectativas invertidas
+    el test falló sobre el código sin guarda con
+    `tras sonda began-pan-activo: refrescando=true
+    panActivo=false cola=1 entregadosDelta=0 eventosDelta=0`
+    / `la sonda idle disparó el pullrefresh del gesto
+    anterior con coords del began pendiente (consumo espurio
+    del bloque pan), esperado false sin disparo` FAIL.
+    ARREGLO mínimo delimitado por el crítico (`dyld.go`,
+    junto al guard B143, antes del bloque pan):
+    `if m.tocoPendiente && m.colaToqueSel ==
+    "touchesBegan:withEvent:" { return false }` — solo-began;
+    moved, ended, guard B143, guarda B153/B154, cadena idle,
+    fallback y extracción intactos. Tras el arreglo la sonda
+    sale sin consumir (Diag arranques sin delta, refrescando
+    false, pan SIGUE ARMADO con origen C0 `(160,100)` intacto
+    leído del modelo, Δ`ToquesEntregados`==0 y
+    Δ`EventosBucle`==0 asertados, cola intacta con x/y del
+    began@C2 reasertadas) y el drenado entrega el began@C2
+    exactamente una vez REARMANDO el pan con origen C2 sin
+    aplicar el anterior ni disparar (Δ0/0); el ended de
+    cierre a (160,240) cierra sin redisparar (dy=40 desde C2,
+    sin cambio de valor necesario). Diag total del escenario
+    == 0, refrescando false sostenido, cola vacía, sin
+    marcas/UIControl. Regresión acotada ejecutada y verde:
+    B148 (moved pendiente con pan consume y dispara ×1
+    intacto), B150, B155 (began sin pan), B27 intercalado,
+    pull completo y botones/demo, suite completa verde.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

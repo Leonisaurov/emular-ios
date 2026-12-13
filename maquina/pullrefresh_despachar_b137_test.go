@@ -9209,3 +9209,315 @@ func TestIdleEndedTabOrigenPanActivoB183(t *testing.T) {
 	}
 	t.Logf("idle-ended-tab-origen: la sub-rama desarma sin seleccionar ni sintetizar; el drenado selecciona el tab exactamente una vez en total (via=%s)", viaCierre)
 }
+
+// TestIdleMovedTabOrigenPanActivoB184 (moved pendiente EN EL
+// ORIGEN sobre un item de tab bar con pan armado, tests-only
+// salvo arreglo si el camino medido difiere): complemento con
+// tab de B177 (moved en el origen sobre botón: ni consume ni
+// desarma en la sonda —la sub-rama de tap no desarma con moved
+// por la condición de B158— y frena la guarda no-ended, con
+// drenado por bloque moved sin accionar nunca el retenido) y
+// simétrico en origen de B180 (moved sobre tab con
+// coords!=origen: el bloque pan consumía sin extraer, tab nunca
+// seleccionada). Secuencia real sin manipular latch/panActivo:
+// (a) began@C0=(160,172) entregado directo sobre el scroll que
+// ARMA el pan con origen C0 y cae ADEMÁS dentro del hueco
+// efectivo del segundo item de la tab bar añadida al fixture
+// verificado POR OBSERVABLE (geometría/items leídos del modelo:
+// scroll (0,0,320,240) y tab bar (0,150,320,44) se solapan en
+// [150,194): C0 satisface a la vez scroll y tab por camino real,
+// sin bloqueo de geometría —la captura began de scroll precede
+// en enviarToqueSelector y arma el pan aquí como en B182/B183,
+// medido—; índice re-derivado con anchoHueco/índice por x == 1;
+// selección previa capturada sin manipularla; adjunto de refresh
+// del escenario B115: con coords==origen el moved no debe
+// disparar el pull en ningún tramo); (b) evento ocupado abierto
+// y touchesMoved@C0 encolado SIN entregar por EnviarToque moved
+// con bucle ocupado, con coords IGUALES al origen exacto
+// (x/y del ítem == panX0/panY0 asertadas en pre-sonda; espejo
+// sel==touchesMoved verificado); (c) cierre sin preservar ⇒
+// terminada con latch liberado B138 por camino real. MEDIDO
+// esperado: la rama de consumo NO corre (coords==origen), la
+// sub-rama de tap NO desarma con moved pendiente (su condición
+// en esta rama: solo desarma sin pendiente o con pendiente
+// touchesEnded) y la guarda no-ended retorna false antes de la
+// cadena (el tab ni se alcanza): el pan SIGUE ARMADO intacto.
+// Al drenar, el moved se entrega exactamente una vez por el
+// bloque moved legítimo con el pan aún armado (aplica
+// desplazamiento 0, no desarma, retorna antes de incrementar e
+// iniciar evento: Δ0/0) SIN seleccionar el tab nunca en ese
+// tramo (los moved no seleccionan tabs en la entrega real). El
+// ended de cierre declarado a las mismas coords C0 (tap sin
+// desplazamiento desde el origen aún armado) se entrega por
+// producción y SÍ selecciona el tab exactamente una vez,
+// atribuida solo a ese tramo de cierre (declarado con
+// exactitud: no es del retenido ni de la sonda). Fixture
+// declarado: tab bar añadida al fixture B115 por escritura
+// directa del modelo (vista UITabBar (0,150,320,44) con 3 items;
+// delegate tabBar:didSelectItem: registrado con stub ARM bx lr
+// @0x7200 no ejercido en sonda ni en el drenado del moved: el
+// bloque moved retorna antes del IMP genérico, como en
+// B158/B177) + stub Thumb bx lr 0x4770@0x7100 para el IMP moved
+// de VistaPrueba (no ejercido: el drenado va por el bloque
+// moved, que retorna antes del IMP). Contraste en una frase:
+// B177 fijó este no-desarme con botón (moved en el origen sobre
+// botón: ni consume ni desarma en la sonda, drenado por bloque
+// moved sin accionar nunca el retenido); B180 fijó el moved
+// sobre tab con coords!=origen (bloque pan consume sin extraer,
+// tab nunca seleccionada); aquí el moved en el origen sobre tab
+// ni consume ni desarma en la sonda, y el tab nunca se
+// selecciona en ningún tramo del retenido, solo en el ended de
+// cierre declarado.
+func TestIdleMovedTabOrigenPanActivoB184(t *testing.T) {
+	m, scroll, ref := crearPullB115(t, true, true, 0)
+	m.Memoria.Escribir16(0x7100, 0x4770)     // touchesMoved: bx lr (Thumb, no ejercido: drena por bloque moved)
+	m.Memoria.Escribir32(0x7200, 0xE12FFF1E) // tabBar:didSelectItem:: bx lr (ARM, solo en el cierre)
+	// Tab bar añadida al fixture (escritura directa del modelo,
+	// declarada): barra (0,150,320,44) con 3 items, delegado con IMP.
+	const tabObj = 0x4200
+	itemsTab := []uint32{0x6100, 0x6110, 0x6120}
+	titulosTab := []string{"Uno", "Dos", "Tres"}
+	m.HLE.Instancias[tabObj] = "UITabBar"
+	m.HLE.Vistas[tabObj] = &VistaUI{Objeto: tabObj, Clase: "UITabBar", Rect: [4]float32{0, 150, 320, 44}, Padre: 0x8000, NumeroLineas: 1, ScrollHabilitado: true, TabItems: itemsTab, TabSeleccionado: itemsTab[0], TabDelegado: 0x6004}
+	m.HLE.Vistas[0x8000].Subvistas = append(m.HLE.Vistas[0x8000].Subvistas, tabObj)
+	m.HLE.Instancias[0x6004] = "DelegadoTab"
+	m.HLE.Metodos["DelegadoTab"] = map[string]uint32{"tabBar:didSelectItem:": 0x7200}
+	for i, it := range itemsTab {
+		m.HLE.Instancias[it] = "UITabBarItem"
+		m.HLE.ItemsTab[it] = &ItemTab{Titulo: titulosTab[i], Tag: int32(i), Seleccionado: i == 0}
+	}
+	// Geometría/selección leídas POR OBSERVABLE del modelo:
+	vistaTab := m.HLE.Vistas[tabObj]
+	if vistaTab == nil || vistaTab.Clase != "UITabBar" || len(vistaTab.TabItems) != 3 {
+		t.Fatalf("precondición barra tab=%+v, esperada UITabBar con 3 items", vistaTab)
+	}
+	if vistaTab.Rect != [4]float32{0, 150, 320, 44} {
+		t.Fatalf("precondición frame tab=%v, esperado (0,150,320,44)", vistaTab.Rect)
+	}
+	anchoHueco := vistaTab.Rect[2] / float32(len(vistaTab.TabItems))
+	indiceC0 := int((160 - vistaTab.Rect[0]) / anchoHueco)
+	if indiceC0 != 1 || !(172 >= vistaTab.Rect[1] && 172 <= vistaTab.Rect[1]+vistaTab.Rect[3]) {
+		t.Fatalf("precondición: C0=(160,172) índice leído=%d, esperado 1 dentro de la barra en Y", indiceC0)
+	}
+	if vistaTab.TabSeleccionado != itemsTab[0] {
+		t.Fatalf("precondición: TabSeleccionado=0x%X, esperado primero 0x%X capturado sin manipular", vistaTab.TabSeleccionado, itemsTab[0])
+	}
+	selPreviaTab := vistaTab.TabSeleccionado
+	// El scroll del fixture solapa la tab bar: C0 está en ambos
+	// (scroll (0,0,320,240) leído del modelo, tab (0,150,320,44)).
+	scrollVista := m.HLE.Vistas[scroll]
+	if scrollVista == nil || !(160 >= scrollVista.Rect[0] && 160 <= scrollVista.Rect[0]+scrollVista.Rect[2] && 172 >= scrollVista.Rect[1] && 172 <= scrollVista.Rect[1]+scrollVista.Rect[3]) {
+		t.Fatalf("precondición: C0=(160,172) fuera del frame del scroll leído %v (sin solape scroll/tab no hay origen común)", scrollVista.Rect)
+	}
+	// (a) Began directo en C0 que arma el pan sobre el scroll.
+	enviarPanB27(t, m, "began", 160, 172)
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 172 {
+		t.Fatalf("precondición: el began en C0 en el solape scroll/tab no armó el pan como en B182/B183 (panActivo=%v origen=(%v,%v)), esperado true (160,172)", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.panScroll != scroll {
+		t.Fatalf("precondición: panScroll=0x%X, esperado scroll del fixture 0x%X", m.panScroll, scroll)
+	}
+	// (b)+(c): ocupado, moved@C0 encolado, cierre sin preservar.
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "moved", 160, 172) // moved@C0==origen encolado sin entregar
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje: terminada=%v latch=%v panActivo=%v origen=(%v,%v) cola=%+v offsetY=%v selPrevia=0x%X",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.panX0, m.panY0, m.colaToques, m.HLE.Vistas[scroll].ContentOffsetY, selPreviaTab)
+	// Pre-sonda completo:
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 172 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (160,172) del primer began", m.panActivo, m.panX0, m.panY0)
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el moved@C0", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesMoved:withEvent:" || it.x != m.panX0 || it.y != m.panY0 || it.bypass {
+		t.Fatalf("precondición moved=%+v, esperado moved en el origen (%v,%v) sin bypass, x/y del ítem iguales al origen leído", it, m.panX0, m.panY0)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesMoved:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 172 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesMoved (160,172)==C0 (sel del espejo verificado)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if vistaTab.TabSeleccionado != selPreviaTab {
+		t.Fatalf("precondición: TabSeleccionado=0x%X antes de la sonda, esperado previo 0x%X intacto", vistaTab.TabSeleccionado, selPreviaTab)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: ya refrescaba antes de la sonda (el pan recién armado no disparó)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	arranquesBase, controlUI0, tabDiag0 := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesBase++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUI0++
+		}
+		if strings.Contains(e.Mensaje, "UITabBar 0x") {
+			tabDiag0++
+		}
+	}
+	if arranquesBase != 0 || controlUI0 != 0 || tabDiag0 != 0 {
+		t.Fatalf("precondición bases: arranques=%d UIControl=%d tabDiag=%d, esperado 0/0/0 antes de la sonda", arranquesBase, controlUI0, tabDiag0)
+	}
+	offsetPrevio := m.HLE.Vistas[scroll].ContentOffsetY
+	// Sonda idle directa: coords==origen salta la rama de
+	// consumo; la sub-rama de tap NO desarma con moved
+	// pendiente; la guarda no-ended retorna antes de la cadena.
+	m.DespacharEventoUI()
+	arranquesSonda, controlUISonda, tabDiagSonda := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesSonda++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUISonda++
+		}
+		if strings.Contains(e.Mensaje, "UITabBar 0x") {
+			tabDiagSonda++
+		}
+	}
+	t.Logf("tras sonda moved-tab-origen: refrescando=%v panActivo=%v origen=(%v,%v) offsetY=%v arranques=%d UIControl=%d tabDiag=%d activo=%v cola=%d entregadosDelta=%d eventosDelta=%d sel=0x%X",
+		m.HLE.Vistas[ref].Refrescando, m.panActivo, m.panX0, m.panY0, m.HLE.Vistas[scroll].ContentOffsetY, arranquesSonda, controlUISonda, tabDiagSonda, m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0, vistaTab.TabSeleccionado)
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("la sonda disparó el pullrefresh con moved en el origen, esperado false (sin desplazamiento no hay disparo)")
+	}
+	if arranquesSonda != arranquesBase {
+		t.Fatalf("Diag de arranques tras sonda=%d (base %d), esperado sin delta sobre la base", arranquesSonda, arranquesBase)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 172 {
+		t.Fatalf("la sonda desarmó o movió el pan: panActivo=%v origen=(%v,%v), esperado sigue armado intacto con C0 (la sub-rama de tap no desarma con moved pendiente)", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.HLE.Vistas[scroll].ContentOffsetY != offsetPrevio {
+		t.Fatalf("offsetY tras sonda=%v, esperado previo %v intacto (sin desplazamiento no aplica pan)", m.HLE.Vistas[scroll].ContentOffsetY, offsetPrevio)
+	}
+	if vistaTab.TabSeleccionado != selPreviaTab {
+		t.Fatalf("la sonda seleccionó el tab pese a la guarda no-ended (sel=0x%X, previa=0x%X): ni siquiera alcanza la cadena", vistaTab.TabSeleccionado, selPreviaTab)
+	}
+	if tabDiagSonda != 0 || controlUISonda != 0 {
+		t.Fatalf("Diag tras sonda: UITabBar=%d UIControl=%d, esperado 0/0 (sin despacho en ningún eslabón)", tabDiagSonda, controlUISonda)
+	}
+	if m.EventoActivo {
+		t.Fatal("la sonda inició un evento, esperado ninguno activo (sin consumo en ningún bloque)")
+	}
+	if len(m.colaToques) != 1 || m.colaToques[0].sel != "touchesMoved:withEvent:" || m.colaToques[0].x != 160 || m.colaToques[0].y != 172 {
+		t.Fatalf("cola tras sonda=%+v, esperado el moved@C0 intacto por sel/coords reasertadas", m.colaToques)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesMoved:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 172 {
+		t.Fatalf("espejo tras sonda: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesMoved (160,172) intacto",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 asertado", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0 asertado", delta)
+	}
+	// Drenado del moved@C0 por producción vía Ejecutar en
+	// terminada: con el pan aún armado va por el bloque moved
+	// legítimo (aplica desplazamiento 0, no desarma, retorna
+	// antes de incrementar e iniciar: Δ0/0) SIN seleccionar el tab.
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	pasos1 := 0
+	for pasos1 < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos1++
+	}
+	t.Logf("drenado moved-tab-origen: pasos=%d activo=%v cola=%d panActivo=%v sel=0x%X", pasos1, m.EventoActivo, len(m.colaToques), m.panActivo, vistaTab.TabSeleccionado)
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("drenado del moved incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos1)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 172 {
+		t.Fatalf("tras drenar el moved: panActivo=%v origen=(%v,%v), esperado sigue armado intacto (el bloque moved aplica despl0 y no desarma)", m.panActivo, m.panX0, m.panY0)
+	}
+	if vistaTab.TabSeleccionado != selPreviaTab {
+		t.Fatalf("el drenado del moved seleccionó el tab (sel=0x%X, previa=0x%X), esperado intacta (los moved no seleccionan tabs)", vistaTab.TabSeleccionado, selPreviaTab)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 0 {
+		t.Fatalf("tramo drenado moved: delta ToquesEntregados=%d, esperado 0 (bloque moved retorna antes de incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado moved: delta EventosBucle=%d, esperado 0", delta)
+	}
+	tabDiagMoved := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UITabBar 0x") {
+			tabDiagMoved++
+		}
+	}
+	if tabDiagMoved != 0 {
+		t.Fatalf("Diag UITabBar tras drenar el moved=%d, esperado 0 (el moved no selecciona el tab)", tabDiagMoved)
+	}
+	// CONTROL de cierre declarado: ended posterior por
+	// producción a las mismas coords C0 (tap sin desplazamiento
+	// desde el origen aún armado). En la entrega real el tab SÍ
+	// corre para touchesEnded: se selecciona exactamente una
+	// vez, atribuida solo a este tramo de cierre.
+	eventos2 := m.HLE.EventosBucle
+	entregados2 := m.ToquesEntregados
+	enviarPanB27(t, m, "ended", 160, 172)
+	pasos2 := 0
+	for pasos2 < 200000 && m.EventoActivo {
+		_ = m.Ejecutar(1)
+		pasos2++
+	}
+	t.Logf("cierre ended-moved-tab-origen: pasos=%d activo=%v panActivo=%v sel=0x%X", pasos2, m.EventoActivo, m.panActivo, vistaTab.TabSeleccionado)
+	if m.EventoActivo {
+		t.Fatalf("el evento del delegate del tab no terminó (pasos=%d)", pasos2)
+	}
+	if m.panActivo {
+		t.Fatal("pan sigue activo tras el ended de cierre, esperado cerrado (tap sin desplazamiento desde C0)")
+	}
+	if vistaTab.TabSeleccionado != itemsTab[indiceC0] {
+		t.Fatalf("TabSeleccionado tras cierre=0x%X, esperado destino 0x%X (selección única solo por el cierre)", vistaTab.TabSeleccionado, itemsTab[indiceC0])
+	}
+	tabDiagTotal, arranquesTotal, controlUITotal := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UITabBar 0x") {
+			tabDiagTotal++
+		}
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesTotal++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUITotal++
+		}
+	}
+	if tabDiagTotal != 1 {
+		t.Fatalf("Diag UITabBar TOTAL=%d, esperado exactamente 1 atribuido solo al ended de cierre (ni sonda ni drenado del moved seleccionaron el tab)", tabDiagTotal)
+	}
+	if arranquesTotal != 0 {
+		t.Fatalf("Diag de arranques TOTAL=%d, esperado exactamente 0 en todo el escenario (sonda 0 + drenado moved 0 + cierre 0: ningún tramo disparó el pull)", arranquesTotal)
+	}
+	if controlUITotal != 0 {
+		t.Fatalf("Diag UIControl TOTAL=%d, esperado exactamente 0 en todo el escenario", controlUITotal)
+	}
+	if delta := m.HLE.EventosBucle - eventos2; delta != 1 {
+		t.Fatalf("tramo cierre: delta EventosBucle=%d, esperado exactamente 1 (el delegate incrementa al iniciar su evento)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados2; delta != 0 {
+		t.Fatalf("tramo cierre: delta ToquesEntregados=%d, esperado 0 (la vía de tab retorna antes de incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 1 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado exactamente 1 (solo el cierre)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado 0 en todo el escenario", delta)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("el refresco quedó iniciado, esperado false sostenido (ningún tramo disparó el pull)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna (el delegate stub no marca; la única selección es la del tab al cierre)", m.Mensajes)
+	}
+	t.Logf("idle-moved-tab-origen: ni consume ni desarma en la sonda; el moved aplica despl0 al drenar sin seleccionar y el ended de cierre selecciona el tab una sola vez")
+}

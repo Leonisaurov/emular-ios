@@ -151,9 +151,9 @@ func TestReiniciarGestoNavItemB133(t *testing.T) {
 	if err := m.Reiniciar(); err != nil {
 		t.Fatalf("Reiniciar: %v", err)
 	}
-	t.Logf("navItem tras Reiniciar: activo=%v obj=0x%X bar=0x%X (superviviente declarado)", m.navItemActivo, m.navItemObj, m.navItemBar)
-	if !m.navItemActivo || m.navItemObj != itemIzq {
-		t.Fatalf("navItem superviviente=%v/0x%X, esperado true/0x%X medido (sin reset B133: inerte sin clon)", m.navItemActivo, m.navItemObj, itemIzq)
+	t.Logf("navItem tras Reiniciar: activo=%v obj=0x%X bar=0x%X (reseteado B133-ronda2)", m.navItemActivo, m.navItemObj, m.navItemBar)
+	if m.navItemActivo || m.navItemObj != 0 || m.navItemBar != 0 || m.navItemEsIzq {
+		t.Fatalf("navItem superviviente=%v/0x%X bar=0x%X izq=%v, esperado reseteado (ronda2: con clon desde ItemsBarra despachaba espurio)", m.navItemActivo, m.navItemObj, m.navItemBar, m.navItemEsIzq)
 	}
 	const winObj = 0x8000
 	m.HLE.Vistas[winObj] = &VistaUI{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 320, 480}, Visible: true, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1}

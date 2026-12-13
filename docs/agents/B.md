@@ -9641,7 +9641,9 @@
     despacha nada (sin IMP de alerta/recognizer, delta 0;
     único efecto: el ended se consume sin dispatch) —;
     navItem — ídem sin clon (sin barra/items en la vida
-    nueva: ningún IMP de item se alcanza, delta 0)—.
+    nueva: ningún IMP de item se alcanza, delta 0; con clon
+    CORRECTO desde `ItemsBarra` SÍ despachaba espurio —
+    corregido en el seguimiento abajo)—.
   - PINCH/ROTACIÓN inertes por lectura de consumo (sin test
     de ejecución propio, declarado): ninguna ruta ended
     mono-toque lee `pinchDedos`/`pinchDistIni`/`rotAngIni`;
@@ -9659,9 +9661,15 @@
     (moved+ended residuales → alMover: 0x7700) — y se les
     añade reset en `reiniciarEstado` (bloque B133-seguimiento
     en `maquina.go`, junto a B133): `alertaActivo/alertaObj`,
-    `panRecogActivo/panRecogObj`. navItem NO entra: inerte
-    incluso con clon de barra/items/pila medido (sin dispatch
-    residual, delta 0).
+    `panRecogActivo/panRecogObj`. navItem entraba en esta
+    lista por el clon CORRECTO desde `ItemsBarra` (producción
+    lee `ItemsBarra` en `dyld.go:6787`, no `ItemsNav` como
+    clonó por error el primer test): con el clon correcto el
+    ended residual despachaba izq: (rojo pre-arreglo
+    PC 0x7300 medido), así que `navItemActivo/navItemBar/
+    navItemObj/navItemEsIzq` también se resetean en el mismo
+    bloque; el «inerte incluso con clon» previo era inercia
+    artificial por el mapa equivocado, corregida aquí.
   - PINCH/ROTACIÓN: el dedo superviviente SÍ abre par con un
     dedo-1 nuevo sin dedo-0 nuevo (began dedo-1 lee
     `pinchDedos[0].abajo` en `dyld.go:4421`/`4502` antes de

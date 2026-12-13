@@ -129,9 +129,13 @@ func TestReiniciarGestoNavItemClonB133(t *testing.T) {
 	fijarAmbosB83(t, m, barObj, itemIzq, itemDer)
 	clonBar := *m.HLE.Vistas[barObj]
 	pilasPre := m.HLE.NavPilas
-	clonItems := map[uint32]*ItemNav{}
+	// Clon CORRECTO (corrección B133-ronda2): producción lee
+	// ItemsBarra (dyld.go:6787), no ItemsNav — espejo del clon
+	// de toolbar (gesto2). El clon previo desde ItemsNav era
+	// vacío ⇒ inercia artificial, corregida aquí.
+	clonItems := map[uint32]*ItemBarra{}
 	for _, it := range []uint32{itemIzq, itemDer} {
-		if v, ok := m.HLE.ItemsNav[it]; ok && v != nil {
+		if v, ok := m.HLE.ItemsBarra[it]; ok && v != nil {
 			c := *v
 			clonItems[it] = &c
 		}
@@ -147,7 +151,7 @@ func TestReiniciarGestoNavItemClonB133(t *testing.T) {
 	recrearTrasReiniciarB133(t, m, clonBar)
 	m.HLE.NavPilas = pilasPre
 	for it, copia := range clonItems {
-		m.HLE.ItemsNav[it] = copia
+		m.HLE.ItemsBarra[it] = copia
 		m.HLE.Instancias[it] = "UIBarButtonItem"
 	}
 	m.HLE.Metodos["UIBarButtonItem"] = map[string]uint32{"izq:": impNavIzqB83, "der:": impNavDerB83}
@@ -163,12 +167,13 @@ func TestReiniciarGestoNavItemClonB133(t *testing.T) {
 		t.Fatal("navItemActivo sigue true tras el ended residual, esperado false (reseteado)")
 	}
 	cerrarEventoPanB27(m)
-	// Sin gesto nuevo afirmado: recrear la navegación completa
-	// (pila/navcontroller del fixture B83) en la vida nueva
-	// exigiría clonar ese estado —falsearlo—; el residual
-	// medido (sin dispatch pese al superviviente+clon de
-	// barra/items/pila) es el hecho fijado aquí.
-	t.Logf("reiniciar-navItem-clon: residual inerte incluso con clon de barra/items/pila")
+	// Gesto nuevo completo en zona izq despacha una vez.
+	enviarPanB27(t, m, "began", 30, 22)
+	enviarPanB27(t, m, "ended", 30, 22)
+	if pc := m.Registros.R[15]; pc != impNavIzqB83 {
+		t.Fatalf("gesto nuevo tras Reiniciar: PC=0x%X, esperado izq: 0x%X", pc, impNavIzqB83)
+	}
+	t.Logf("reiniciar-navItem-clon: residual sin consumo (reset) y gesto nuevo despacha")
 }
 
 // TestReiniciarPinchDedo1B133: dedo-1 residual tras Reiniciar —

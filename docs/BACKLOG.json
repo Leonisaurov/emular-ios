@@ -4417,12 +4417,25 @@
       "prioridad": 4,
       "dependencias": ["B156-IDLE-BEGAN-PANACTIVO"],
       "criterios_aceptacion": ["test espejo de B156 corregida con C2==C0 declarado (began pendiente en el origen exacto del pan armado): pre-sonda completo asertado (origen leído del modelo, ítem began@C0 con x/y, espejo, bases)", "sonda fija camino exacto por ejecución (guarda solo-began vs bloque pan coords==origen) con Δ==0 asertados y pan armado intacto con origen C0 tras la sonda; drenado rearme a C0 exactamente una vez y ended de cierre sin disparo, Diag total==0", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B156 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "95ccd95",
       "evidencia": "B156 corregida integrada con guarda solo-began APROBADA en re-crítica (rojo del defecto reproducido por el crítico, verde con origen C0 intacto y B148 intacto, gate+cdp-check verdes en destino); nota de cobertura de la re-crítica sin ejecutar: began pendiente con coords==origen C0 y pan armado (la guarda lo dejaría armado hasta el drenado, que rearme por la captura began — comportamiento declarado consistente, sin evidencia de fallo)",
       "proxima_accion": "Medir began pendiente en el origen con pan armado por la sonda y fijar camino de salida y drenado"
+    },
+    {
+      "id": "B158-IDLE-MOVED-ORIGEN-PANACTIVO",
+      "objetivo": "Medir por la sonda idle un moved pendiente con coords IGUALES al origen del pan armado (C2==C0): fijar si el bloque pan no consume por coords==origen y frena la guarda no-ended B153/B154 (el moved no es began: la guarda solo-began no aplica), con el pan armado intacto, y qué entrega el moved al drenar",
+      "prioridad": 4,
+      "dependencias": ["B157-IDLE-BEGAN-ORIGEN-PANACTIVO"],
+      "criterios_aceptacion": ["test espejo de B157 con moved@C0 pendiente (sel touchesMoved, coords==origen exactas asertadas en el ítem) y pan armado por began real: pre-sonda completo asertado", "sonda fija camino exacto con líneas (bloque pan coords==origen no consume y NO desarma —contraste con la sub-rama de tap de B157: verificar si esa sub-rama también corre para moved y qué frena entonces: la guarda no-ended—) con Δ==0 y origen intacto asertados; drenado entrega el moved una vez sin disparo espurio y el ended/tap de cierre según lo medido declarado", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B157 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "4c7abc6",
+      "evidencia": "B157 integrada (began==origen con pan armado medido: guarda solo-began retorna sin consumir con pan intacto, contrafactual leído verificado por el crítico —la sub-rama de tap desarmaría sin guarda—, PASS en destino); el moved pendiente en el origen con pan armado no está medido (la guarda solo-began no le aplica y el bloque pan no consume con coords==origen: el freno sería la guarda no-ended)",
+      "proxima_accion": "Medir moved pendiente en el origen con pan armado por la sonda idle y fijar camino de freno y drenado"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

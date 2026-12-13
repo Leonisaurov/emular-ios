@@ -10671,9 +10671,9 @@
     (origen C0 leído de `panX0/panY0`, único ítem began@C0 con
     x/y en el ítem iguales al origen, espejo a C0, bases
     Δ/Diag/UIControl == 0). MEDIDO en sonda: sale sin consumir
-    y es la GUARDA solo-began (`dyld.go:7516-7518` en esta
+    y es la GUARDA solo-began (`dyld.go:7595-7597` en esta
     rama) la que retorna — está antes del bloque pan
-    (`dyld.go:7519`) y tras el guard B143 (`:7497`, que no
+    (`dyld.go:7598`) y tras el guard B143 (`:7497`, que no
     sale: pendiente no bypass)—: sin disparo (Diag arranques
     0, refrescando false), pan SIGUE ARMADO con
     `panX0/panY0`==C0 intactos leídos del modelo,
@@ -10685,9 +10685,9 @@
     no ejecutado como hecho): sin la guarda de B156, el
     bloque pan con coords==origen tampoco entra en la rama
     de consumo (`x != panX0 || y != panY0` falso,
-    `dyld.go:7520`), pero su sub-rama de tap pone
-    `panActivo=false` (`dyld.go:7550`) antes de caer a la
-    guarda no-ended B153/B154 (`dyld.go:7564`, que también
+    `dyld.go:7599`), pero su sub-rama de tap pone
+    `panActivo=false` (`dyld.go:7629`) antes de caer a la
+    guarda no-ended B153/B154 (`dyld.go:7643`, que también
     retorna `false` para began): el observable distinto
     sería el pan desarmado sin disparo. Con la guarda, el pan
     queda armado intacto — ésa es la condición fijada por

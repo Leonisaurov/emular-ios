@@ -2949,11 +2949,11 @@ func TestIdleBeganPanActivoB156(t *testing.T) {
 // manipular latch/panActivo; sin stubs, como B156). Camino
 // trazado por lectura de ESTA rama (dyld.go): guard B143 no
 // sale (pendiente no bypass) → guarda solo-began
-// (dyld.go:7516-7518) retorna ANTES del bloque pan — es la
+// (dyld.go:7595-7597) retorna ANTES del bloque pan — es la
 // salida real medida aquí. CONTRAFACTUAL LEÍDO (no ejecutado
 // como hecho): sin la guarda de B156, el bloque pan con
 // coords==origen tampoco entra en la rama de consumo
-// (`x != panX0 || y != panY0` falso en dyld.go:7520), pero
+// (`x != panX0 || y != panY0` falso en dyld.go:7599), pero
 // su sub-rama de tap pone `panActivo=false` antes de caer a
 // la guarda no-ended B153/B154 (que también retorna false
 // para began): el observable distinto sería el pan DESARMADO

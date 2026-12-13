@@ -21026,3 +21026,12 @@
   `node scripts/cdp-check.mjs` → `"ok": true, "errores": []`.
 - Salida: cherry-pick limpio ×5; tests `ok`, cdp-check verde.
 - Estado: HECHO. Siguiente vía: A101-crítica en curso; B157 asignada.
+
+### 2026-12-13 — B157 integrada (began en el origen con pan armado medido); B158 asignada
+- Objetivo: integrar B157 (caso límite C2==C0) tras crítica APROBAR.
+- Hecho: cherry-pick `26fcb0f`+`19d4bc6` (tests-only) → `main` (`5f4a064`..`4c7abc6`): pan armado por began real@C0=(160,100) + segundo began pendiente con coords IGUALES al origen (x/y del ítem asertadas == panX0/panY0, latch liberado B138 por camino real). Sonda MEDIDA sin consumo atribuida a la guarda solo-began (antes del bloque pan; en main `dyld.go:7595-7597`, bloque pan `7598`, condición `7599`, sub-rama de tap `7629`, guarda no-ended `7643`, B143 `7576` — citas refrescadas en destino): pan sigue armado con origen C0 intacto leído del modelo, Δ0/0 asertados, cola intacta con x/y reasertadas. Contrafactual LEÍDO y verificado por el crítico línea a línea (sin la guarda, la sub-rama de tap con coords==origen pondría `panActivo=false` sin disparo antes de la guarda no-ended: el observable distinto es el pan desarmado; queda rotulado como leído en test y B.md, no ejecutado como hecho). Drenado: began@C0 rearme exactamente una vez (Δ0/0) y ended@(160,140) cierra sin redisparar; Diag total==0. Sin producción (diff: solo el caso nuevo + B.md). Verificado en destino: gate `./maquina ./loader` verde y focal `TestIdleBeganOrigenPanActivo|TestIdleBeganPanActivo|TestScrollPanIdleIntercalado|TestPull|TestBoton|TestDemoUIKit|TestIdle` ok; sin reconstruir WASM (sin producción). Creada B158 (moved pendiente en el origen con pan armado) asignada a B.
+- Comando: `git cherry-pick 26fcb0f 19d4bc6`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestIdleBeganOrigenPanActivo|TestIdleBeganPanActivo|TestScrollPanIdleIntercalado|TestPull|TestBoton|TestDemoUIKit|TestIdle' ./maquina/`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A101 integrada en este turno; B158 asignada.

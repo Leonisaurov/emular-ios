@@ -11969,7 +11969,7 @@
     (pendiente no bypass) → guarda solo-began no aplica (sel
     ended) → BLOQUE PAN: rama de consumo NO corre porque
     coords==origen (su condición `x != panX0 || y != panY0`
-    falso, `dyld.go:7520` en esta rama) → SUB-RAMA DE TAP:
+    falso, `dyld.go:7599` en esta rama) → SUB-RAMA DE TAP:
     desarma el pan sin disparo (`panActivo=false`, sin pull:
     refrescando false sostenido, offset intacto) y, con
     pendiente touchesEnded, el retorno de B159 sale `true` SIN

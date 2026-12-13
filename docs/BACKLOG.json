@@ -4820,12 +4820,25 @@
       "prioridad": 4,
       "dependencias": ["B174-IDLE-MOVED-BOTON-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo) + ended@C0 pendiente sobre el botón del fixture (hit verificado por observable; coords == origen exactas asertadas en el ítem): sonda fija desarme por sub-rama de tap sin disparo ni acción del botón (retorno B159 sin sintetizar), con Δ atribuidos por tramos y líneas", "drenado: el ended se entrega exactamente una vez y el botón se acciona exactamente una vez en total por la vía de envío real declarada (conteo estricto de acciones/Diag UIControl), referencias B159/B173 de contraste declaradas sin ejecutar de más", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B174 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "da9f584",
       "evidencia": "B174 integrada (moved sobre botón con pan armado: bloque pan consume coords sin accionar el botón y sin extraer el moved, drenado genérico en 3 pasos sin cierre de arnés, PASS en destino); el ended en el origen sobre botón con pan armado (sub-rama de tap + retorno B159: desarma sin accionar en sonda, acción única al drenar por envío) no está fijado (B159a lo fijó sin botón de por medio y B173 con coords!=origen sin accionar nunca)",
       "proxima_accion": "Medir ended en origen sobre botón con pan armado por la sonda idle y fijar desarme sin acción y acción única al drenar"
+    },
+    {
+      "id": "B176-IDLE-BEGAN-BOTON-PANACTIVO",
+      "objetivo": "Medir la guarda solo-began con pan armado y coords sobre un botón (coords != origen): la sonda sale sin consumir por la guarda solo-began (antes del bloque pan) sin accionar el botón; al drenar, el began retenido rearme el pan con origen en sus coords sin accionar el botón",
+      "prioridad": 4,
+      "dependencias": ["B175-IDLE-ENDED-BOTON-ORIGEN-PANACTIVO"],
+      "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo) + segundo touchesBegan@C1 pendiente sobre el botón del fixture (hit verificado por observable; coords != origen declaradas): sonda fija salida por la guarda solo-began (pan sigue armado con origen C0 intacto, botón no accionado, began intacto en cola) con Δ atribuidos por tramos y líneas", "drenado: el began retenido se entrega exactamente una vez y rearme el pan con origen C1 (captura began leída del modelo tras el tramo) sin accionar el botón nunca (conteo estricto UIControl==0), Δ totales atribuidos por tramos; ended de cierre declarado sin disparo espurio", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B175 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "c014541",
+      "evidencia": "B175 integrada (ended en el origen sobre botón con pan: sub-rama de tap desarma sin accionar en sonda y el botón acciona exactamente una vez solo al drenar por envío, PASS en destino); el began pendiente sobre botón con pan armado y coords!=origen (guarda solo-began anterior al bloque pan: sonda sin consumo y rearme al drenar sin accionar el botón) no está fijado (B156 lo fijó sin botón de por medio)",
+      "proxima_accion": "Medir began sobre botón con pan armado por la sonda idle y fijar salida por guarda solo-began y rearme al drenar"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

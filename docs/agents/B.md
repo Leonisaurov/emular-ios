@@ -14456,7 +14456,7 @@
     stepper como en B203, precedencia del bloque pan sin
     incrementar nunca) y coincide con la lectura de esta rama;
     sin discrepancia —la captura began de stepper precede a la
-    de pan (`dyld.go:5201-5209`), por eso el armado va fuera del
+    de pan (`dyld.go:5277-5289`), por eso el armado va fuera del
     frame y se aserta `stepperActivo==false` tras armar—.
     Secuencia real sin manipular latch/`panActivo`:
     (a) began@C0=(160,40) entregado directo sobre el scroll
@@ -14489,7 +14489,7 @@
     de esta rama): guarda-latch pasa → guard B143 no sale
     (pendiente no bypass) → guarda solo-began no aplica (sel
     moved) → BLOQUE PAN rama de consumo con coords!=origen
-    (`dyld.go:7520` en esta rama: `aplicarPan(x,y)`, `:7521`;
+    (`dyld.go:7599-7600` en esta rama: `aplicarPan(x,y)`;
     dispara el pullrefresh una vez si dy>umbral con adjunto
     —dy=132>60 en el tope, Diag de arranques atribuido a la sonda
     sobre la base pre-sonda—; cierra el pan como gesto consumido
@@ -14517,7 +14517,7 @@
     por producción (`Ejecutar` en terminada, AtenderFlujoEventos):
     el moved se entrega exactamente una vez por la cadena
     genérica con el pan ya cerrado por la sonda —endpoint de
-    `enviarToqueSelector` con handler (`dyld.go:5498-5501`:
+    `enviarToqueSelector` con handler (`dyld.go:5577-5580`:
     inicia el evento del IMP e incrementa `ToquesEntregados`
     sin sumar `EventosBucle` en este tramo, Δ`ToquesEntregados`
     drenado==1 y Δ`EventosBucle` drenado==0 medidos, como en
@@ -14525,7 +14525,7 @@
     captura armada el moved no lo alcanza, y aun con
     `stepperActivo` el moved no aplica paso en esta rama (sin
     autorepeat modelado: el bloque moved de stepper retorna sin
-    aplicar, `dyld.go:5210-5214`, mecanismo condicionado a la
+    aplicar, `dyld.go:5290-5294`, mecanismo condicionado a la
     captura armada verificado por lectura; conteo estricto
     valor==previo, `stepperActivo==false` y Diag de stepper==0
     de principio a fin del drenado del moved). Sin ended de

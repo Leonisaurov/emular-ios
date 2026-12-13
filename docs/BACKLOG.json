@@ -4443,12 +4443,25 @@
       "prioridad": 4,
       "dependencias": ["A124-CUARENTAUN-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==48 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==47 en orden ascendente, Y observación de histograma (hueco 37-53 y siguiente valor 54 con su conteo, recomputada en esta corrida) registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A124 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "56e9229",
       "evidencia": "A124 integrada (ningún bloque con 47 pasos; histograma recomputado por autor y crítico: 37-53 en cero, siguiente 54 con 1 bloque thumb:0x629D8 desplazamiento por registro, [54-100]=7/477 con cierre 16+7=23 y 341+477=818 — observación solo en prosa verificada, rotulación idéntica también en A.md por lectura del crítico—); los de exactamente 48 nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==48 (o ausencia medida) y registrar el hueco 37-53 en prosa"
+    },
+    {
+      "id": "A126-CUARENTAUN-PASOS",
+      "objetivo": "Bloques con exactamente 49 pasos propios: lista literal de las claves con pasosPropios==49 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, dentro del rango [11-100] de A67, o ausencia medida declarada sin forzar (el histograma de A125 anticipa hueco 37-53 sin bloques, a recomputar sin hardcodear; registrar la observación en prosa como en A102/A106-A125, incluida la misma rotulación en el handoff A.md verificada en A118)",
+      "prioridad": 4,
+      "dependencias": ["A125-CUARENTAUN-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==49 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==48 en orden ascendente, Y observación de histograma (hueco 37-53 y siguiente valor 54 con su conteo, recomputada en esta corrida) registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A125 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "a75bee5",
+      "evidencia": "A125 integrada (ningún bloque con 48 pasos; histograma recomputado por autor y crítico: 37-53 en cero, siguiente 54 con 1 bloque thumb:0x629D8 desplazamiento por registro, [54-100]=7/477 con cierre 16+7=23 y 341+477=818 — observación solo en prosa verificada, rotulación idéntica también en A.md por lectura del crítico—); los de exactamente 49 nunca se han medido con predicado propio",
+      "proxima_accion": "Emitir las claves con pasosPropios==49 (o ausencia medida) y registrar el hueco 37-53 en prosa"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

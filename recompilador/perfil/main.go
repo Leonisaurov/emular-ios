@@ -5475,6 +5475,67 @@ func main() {
 		v98.patron = "{" + strings.Join(grupos98, ",") + "}"
 		veintiunos98 = append(veintiunos98, v98)
 	}
+	// Bloques con exactamente 22 pasos propios (A99): selección por predicado
+	// exacto pasosPropios==22 sobre el inventario de A59 (sin hardcodear
+	// claves/conteos/pasos). Por bloque: grupo con su cadena literal completa,
+	// alcance-por-cierre sobre los 775 contaminados de A40/A45 (rotulado así,
+	// no fan-in de cero) y patrón×k propios de su BFS.
+	type veintidos99 struct {
+		clave    recompilador.ClaveBloque
+		grupo    string
+		alcance  int
+		pasosAlc int
+		patron   string
+		k        int
+	}
+	veintidoses99 := []veintidos99{}
+	sumaPasosBloques99 := 0
+	for _, clave99 := range lista59 {
+		if pasosPorBloque40[clave99] != 22 {
+			continue
+		}
+		sumaPasosBloques99 += 22
+		v99 := veintidos99{clave: clave99, grupo: grupoPorBloque38[clave99]}
+		for _, cont99 := range contaminadosLista40 {
+			alcanzado99 := false
+			for _, alc99 := range conjuntosAlcanzados45[cont99] {
+				if alc99 == clave99 {
+					alcanzado99 = true
+					break
+				}
+			}
+			if alcanzado99 {
+				v99.alcance++
+				v99.pasosAlc += pasosPorBloque40[cont99]
+			}
+		}
+		visitados99 := map[recompilador.ClaveBloque]bool{clave99: true}
+		cola99 := []recompilador.ClaveBloque{clave99}
+		set99 := map[string]bool{}
+		for len(cola99) > 0 {
+			c99 := cola99[0]
+			cola99 = cola99[1:]
+			if c99 != clave99 && noEmisibles38[c99] && pasosPorBloque40[c99] == 0 {
+				v99.k++
+				set99[grupoPorBloque38[c99]] = true
+			}
+			for _, suc := range bloques[c99].Sucesores {
+				if bloques[suc] == nil || visitados99[suc] {
+					continue
+				}
+				visitados99[suc] = true
+				cola99 = append(cola99, suc)
+			}
+		}
+		grupos99 := []string{}
+		for _, g99 := range grupos60 {
+			if set99[g99] {
+				grupos99 = append(grupos99, g99)
+			}
+		}
+		v99.patron = "{" + strings.Join(grupos99, ",") + "}"
+		veintidoses99 = append(veintidoses99, v99)
+	}
 	// Ofensor espejo del bloque culpable: primera instrucción que viola
 	// las reglas de validarEmision (emisor.go), citada por regla/opcode.
 	ofensorPc38 := uint32(0)
@@ -5990,5 +6051,11 @@ func main() {
 	}
 	fmt.Printf("A98_RESUMEN veintiunoPasos=%d sumaPasosBloques=%d oncePasosA88=%d docePasosA89=%d trecePasosA90=%d catorcePasosA91=%d quincePasosA92=%d dieciseisPasosA93=%d diecisietePasosA94=%d dieciochoPasosA95=%d diecinuevePasosA96=%d veintePasosA97=%d rango11100A67Bloques=%d rango11100A67Pasos=%d dentroDeRango=%v\n",
 		len(veintiunos98), sumaPasosBloques98, len(onzes88), len(doces89), len(treces90), len(catorces91), len(quinces92), len(dieciseises93), len(diecisietes94), len(dieciochos95), len(diecinueves96), len(veintes97), conteos67[2], pasosRangos67[2], len(onzes88)+len(doces89)+len(treces90)+len(catorces91)+len(quinces92)+len(dieciseises93)+len(diecisietes94)+len(dieciochos95)+len(diecinueves96)+len(veintes97)+len(veintiunos98) <= conteos67[2] && sumaPasosBloques88+sumaPasosBloques89+sumaPasosBloques90+sumaPasosBloques91+sumaPasosBloques92+sumaPasosBloques93+sumaPasosBloques94+sumaPasosBloques95+sumaPasosBloques96+sumaPasosBloques97+sumaPasosBloques98 <= pasosRangos67[2])
+	for _, v99 := range veintidoses99 {
+		fmt.Printf("A99_VEINTIDOS clave=%s grupo=%s alcancePorCierre=%d sumaPasosAlcance=%d patronPropio=%s kPropio=%d nota=noEsFanInDeCeroA69_tiene22PasosNo0_patronKDeSuBFSPropio\n",
+			v99.clave.String(), v99.grupo, v99.alcance, v99.pasosAlc, v99.patron, v99.k)
+	}
+	fmt.Printf("A99_RESUMEN veintidosPasos=%d sumaPasosBloques=%d oncePasosA88=%d docePasosA89=%d trecePasosA90=%d catorcePasosA91=%d quincePasosA92=%d dieciseisPasosA93=%d diecisietePasosA94=%d dieciochoPasosA95=%d diecinuevePasosA96=%d veintePasosA97=%d veintiunoPasosA98=%d rango11100A67Bloques=%d rango11100A67Pasos=%d dentroDeRango=%v\n",
+		len(veintidoses99), sumaPasosBloques99, len(onzes88), len(doces89), len(treces90), len(catorces91), len(quinces92), len(dieciseises93), len(diecisietes94), len(dieciochos95), len(diecinueves96), len(veintes97), len(veintiunos98), conteos67[2], pasosRangos67[2], len(onzes88)+len(doces89)+len(treces90)+len(catorces91)+len(quinces92)+len(dieciseises93)+len(diecisietes94)+len(dieciochos95)+len(diecinueves96)+len(veintes97)+len(veintiunos98)+len(veintidoses99) <= conteos67[2] && sumaPasosBloques88+sumaPasosBloques89+sumaPasosBloques90+sumaPasosBloques91+sumaPasosBloques92+sumaPasosBloques93+sumaPasosBloques94+sumaPasosBloques95+sumaPasosBloques96+sumaPasosBloques97+sumaPasosBloques98+sumaPasosBloques99 <= pasosRangos67[2])
 	fmt.Println("DEFINICIONES ponderada=visitasEnBloqueCompilable/total; rachaMediaCubierta=visitasCubiertas/nºRachasCubiertas; compilable=todasLasInstrsSoportadas(SVCcuentaFrontera)")
 }

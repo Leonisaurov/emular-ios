@@ -4,101 +4,100 @@ import (
 	"testing"
 )
 
-// TestPullDespacharToquesBloqueB137 (caracterización del bloque
-// idle de despacharToquesUIKit, límite asentado desde B117):
-// enumeración en esta rama (grep de código no-test):
-//   - ToquesUIKit=false SOLO en reiniciarEstado
-//     (maquina.go:661), en el drenado FIFO de Paso
-//     (maquina.go:1164, justo antes de entregar el ítem) y en
-//     el drenado legado en terminada (maquina.go:1266, mismo
-//     patrón). Matiz B137-condición: toda entrega CON UI
-//     ACTIVA repone el latch a true (captura del pan
-//     dyld.go:5449 y demás sitios); los dos returns sin latch
-//     de enviarToqueSelector (dyld.go:4806 re-encolo sin
-//     ventana, :4816 encolado con evento activo) exigen UI
-//     inactiva con pan vivo — inalcanzable en producción (la
-//     captura exige UIActiva y nadie la pone a false salvo
-//     tests/reinicio, que mata el pan).
-//   - panActivo=true SOLO en dyld.go:5444 (captura del began),
-//     seguido inmediatamente del latch a true (:5369).
-//   - Callers de DespacharEventoUI: temporizador de Paso
-//     (maquina.go:1025, máquina corriendo), AtenderFlujoEventos
-//     (maquina.go:1275, rama terminada), svcRunLoop
-//     (maquina.go:1659 es la LLAMADA; la guarda del case está
-//     en :1657) y el host cmd/engine/main.go:257.
-//
-// Conclusión medida abajo: no existe ventana latch=false con
-// panActivo=true fuera del instante interno del drenado (la
-// propia entrega con UI activa repone el latch; los returns
-// sin latch exigen UI inactiva con pan vivo, inalcanzable en
-// producción) — el bloque pan de
-// despacharToquesUIKit (dyld.go:7568-7576) es inalcanzable por
-// camino real sin falsear el latch a mano. La sonda directa
-// DespacharEventoUI() (la que usó el crítico como sonda en
-// B126) sobre el estado natural (pan vivo + ended encolado +
-// terminada) sale por el guard del latch sin tocar el bloque
-// pan: sin disparo, pan sigue activo, ended sigue en cola.
-// El MISMO gesto sí dispara después por el drenado legado en
-// terminada de B127 (Ejecutar), que es la vía abierta
-// declarada — contraste fijado en este test. Sin cambios de
-// producción: la siguiente vía (liberar el latch condicionado
-// a toque encolado al terminar evento + sacar el ended de la
-// cola al consumirlo en idle) queda declarada en B.md sin
-// aplicarla aquí.
-func TestPullDespacharToquesBloqueB137(t *testing.T) {
-	medir := func(deshab bool) {
+// TestPullDespacharToquesBloqueB138 (inversión de B137 como
+// evidencia del arreglo B138): el mismo gesto natural
+// (began directo con captura del pan sobre scroll+refresh
+// adjunto, ended encolado con bucle ocupado, cierre sin
+// preservar ⇒ terminada con panActivo y latch puesto) ahora
+// SÍ consume el ended en el bloque idle de
+// despacharToquesUIKit tras la sonda DespacharEventoUI()
+// directa: el latch se libera al quedar sin evento activo
+// SOLO con toque encolado (FinalizarEvento, B138) y el bloque
+// pan extrae el ended de la cola al consumirlo (entrega
+// única: el drenado posterior no lo re-entrega). dy>60
+// dispara exactamente una vez (isRefreshing true por getter,
+// pan cerrado, ended fuera de la cola asertado); dy<=60
+// (60 exacto aquí; 40 en B137) consume sin inicio. Guarda
+// B113 en esta vía: deshabilitado sin inicio (ended igualmente
+// consumido/extraído); rehabilitar + gesto nuevo completo
+// dispara una vez. Delta EventosBucle 0 en todo. El escenario
+// B27 (idle intercalado sin toque encolado: el latch NO se
+// libera y el guard sigue sin cerrar el pan) queda intacto
+// fuera de este test.
+func TestPullDespacharToquesBloqueB138(t *testing.T) {
+	medir := func(t *testing.T, deshab bool, dy float32) {
+		t.Helper()
 		m, _, ref := crearPullB115(t, true, true, 0)
 		if deshab {
 			enviarMensajeHLE(t, m, ref, "setEnabled:", 0, 0, 0)
 		}
-		gestoEndedEnColaTerminadaB126(t, m, 100)
-		// Estado natural hacia el bloque idle, asertado:
-		// terminada, pan vivo, latch puesto, ended encolado.
-		if !m.terminada || !m.panActivo || !m.ToquesUIKit {
-			t.Fatalf("precondición: terminada=%v panActivo=%v latch=%v, esperado true/true/true",
-				m.terminada, m.panActivo, m.ToquesUIKit)
+		enviarPanB27(t, m, "began", 160, 100)
+		if !m.panActivo || !m.ToquesUIKit {
+			t.Fatalf("precondición dy=%v: panActivo=%v latch=%v, esperado true/true", dy, m.panActivo, m.ToquesUIKit)
 		}
+		if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+			t.Fatal("precondición: no se pudo abrir el evento ocupado")
+		}
+		enviarPanB27(t, m, "ended", 160, 100+dy)
 		if len(m.colaToques) != 1 || !m.tocoPendiente || m.colaToques[0].bypass {
-			t.Fatalf("precondición: cola=%+v tocoPendiente=%v, esperado solo el legado ended", m.colaToques, m.tocoPendiente)
+			t.Fatalf("precondición dy=%v: cola=%+v tocoPendiente=%v, esperado solo el legado ended", dy, m.colaToques, m.tocoPendiente)
+		}
+		cerrarEventoPanB27(m)
+		if !m.terminada || !m.panActivo {
+			t.Fatalf("precondición dy=%v: terminada=%v panActivo=%v, esperado true/true", dy, m.terminada, m.panActivo)
+		}
+		if m.ToquesUIKit {
+			t.Fatal("latch no liberado al quedar sin evento con toque encolado (liberación condicionada B138)")
 		}
 		if refrescandoB74(t, m, ref) {
 			t.Fatal("precondición: ya refrescaba antes de la sonda idle")
 		}
 		eventos0 := m.HLE.EventosBucle
-		// Sonda idle directa (como la del crítico en B126):
-		// sale por el guard del latch sin consumir el pan.
+		// Sonda idle directa: debe consumir el ended en el bloque pan.
 		m.DespacharEventoUI()
-		if !m.ToquesUIKit {
-			t.Fatal("latch ToquesUIKit=false tras la sonda idle, esperado true (sigue puesto tras salir por el guard)")
+		if len(m.colaToques) != 0 {
+			t.Fatalf("dy=%v: cola=%d tras sonda idle, esperado 0 (ended extraído al consumir)", dy, len(m.colaToques))
 		}
-		if refrescandoB74(t, m, ref) {
-			t.Fatal("la sonda idle disparó el pull por el bloque despacharToquesUIKit (alcanzable contra lo enumerado)")
+		if m.panActivo {
+			t.Fatalf("dy=%v: pan sigue activo tras la sonda idle, esperado cerrado", dy)
 		}
-		if !m.panActivo {
-			t.Fatal("la sonda idle cerró el pan en curso (el guard B27 debe impedirlo)")
-		}
-		if len(m.colaToques) != 1 {
-			t.Fatal("la sonda idle consumió el ended encolado (cola vacía), esperado sigue encolado")
-		}
-		if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
-			t.Fatalf("sonda idle: delta EventosBucle=%d, esperado 0", delta)
-		}
-		// Contraste B127: el drenado legado en terminada sí
-		// entrega el mismo ended y dispara (habilitado) o no
-		// inicia (deshabilitado, guarda B113 en esa vía).
-		drenarTerminadaB127(t, m)
-		if deshab {
+		if deshab || dy <= 60 {
 			if refrescandoB74(t, m, ref) {
-				t.Fatal("drenado legado deshabilitado inició, esperado false (guarda B113)")
+				t.Fatalf("dy=%v deshab=%v: la sonda idle inició el pull, esperado false", dy, deshab)
 			}
 		} else if !refrescandoB74(t, m, ref) {
-			t.Fatal("drenado legado habilitado no disparó tras la sonda idle, esperado true (vía B127)")
+			t.Fatal("dy>60 habilitado: la sonda idle no disparó el pull, esperado true (bloque pan alcanzado)")
+		}
+		if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+			t.Fatalf("sonda idle dy=%v: delta EventosBucle=%d, esperado 0", dy, delta)
+		}
+		// El drenado posterior NO re-entrega el ended ya
+		// consumido (sin segundo disparo ni re-encolado).
+		for i := 0; i < 50; i++ {
+			_ = m.Ejecutar(1)
 		}
 		if len(m.colaToques) != 0 {
-			t.Fatalf("tras drenado legado: cola=%d, esperado 0", len(m.colaToques))
+			t.Fatalf("dy=%v: cola=%d tras drenado posterior, esperado 0 sin re-entrega", dy, len(m.colaToques))
+		}
+		if deshab {
+			if refrescandoB74(t, m, ref) {
+				t.Fatal("deshabilitado inició al drenar posterior, esperado false")
+			}
+			// Rehabilitar + gesto nuevo completo dispara una vez (vía directa).
+			cerrarEventoPanB27(m)
+			enviarMensajeHLE(t, m, ref, "setEnabled:", 1, 0, 0)
+			enviarPanB27(t, m, "began", 160, 100)
+			enviarPanB27(t, m, "moved", 160, 200)
+			enviarPanB27(t, m, "ended", 160, 200)
+			if !refrescandoB74(t, m, ref) {
+				t.Fatal("rehabilitado en vía idle: gesto nuevo no disparó, esperado true una vez")
+			}
+		} else if dy > 60 && !refrescandoB74(t, m, ref) {
+			t.Fatal("el refresco se apagó al drenar posterior, esperado true sostenido")
 		}
 	}
-	medir(false)
-	medir(true)
-	t.Logf("pull-despachar-bloque: idle inalcanzable medido (guard latch); el legado dispara por drenado en terminada")
+	medir(t, false, 100)
+	medir(t, false, 60)
+	medir(t, true, 100)
+	t.Logf("pull-despachar-bloque: idle consume y extrae el ended (dy100 una vez, dy60/deshab sin inicio)")
 }

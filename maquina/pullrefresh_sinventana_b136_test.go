@@ -23,7 +23,7 @@ import (
 // en terminada entra por la rama else de V5 y RE-ENCOLA el
 // ítem (encolarToque, dyld.go:4724) sin entregarlo. La
 // recuperación de visibilidad usa la vía real
-// makeKeyAndVisible por dispatch (dyld.go:2851-2854), no una
+// makeKeyAndVisible por dispatch (dyld.go:2893-2898), no una
 // asignación directa (corrección B136-condición).
 func sinVentanaB136(t *testing.T, m *Maquina) {
 	t.Helper()
@@ -83,12 +83,12 @@ func TestPullTerminadaSinVentanaB136(t *testing.T) {
 	}
 	// Al volver visible pero con UI aún inactiva (máquina ya
 	// despierta por los pops de la fase anterior), el guard
-	// FIFO de Paso (UIActiva∧VistaObjeto, maquina.go:1147)
+	// FIFO de Paso (UIActiva∧VistaObjeto, maquina.go:1157)
 	// deja el ítem varado en cola: ni entregado ni perdido
 	// (medido). Un toque directo nuevo promueve la UI (V5 en
 	// la entrega) y el drenado FIFO entrega entonces el ended
 	// encolado. La visibilidad se recupera por la vía REAL
-	// makeKeyAndVisible (dispatch, dyld.go:2851-2854), no por
+	// makeKeyAndVisible (dispatch, dyld.go:2893-2898), no por
 	// asignación directa (corrección B136-condición).
 	enviarMensajeHLE(t, m, m.HLE.Ventana, "makeKeyAndVisible", 0, 0, 0)
 	if !m.HLE.VentanaVisible {
@@ -163,10 +163,10 @@ func TestPullTerminadaSinVentanaB136(t *testing.T) {
 	// entrega como ended genérico a la misma VistaPrueba
 	// destino y marca una vez vía su IMP (medido en B136).
 	// Hace falta primero un toque directo que promocione la
-	// UI (el guard FIFO de Paso, maquina.go:1147, deja el
+	// UI (el guard FIFO de Paso, maquina.go:1157, deja el
 	// ítem varado sin ella, medido en el subcaso legado).
 	// La visibilidad vuelve por la vía REAL makeKeyAndVisible
-	// por dispatch (dyld.go:2851-2854), no por asignación.
+	// por dispatch (dyld.go:2893-2898), no por asignación.
 	enviarMensajeHLE(t, m2, m2.HLE.Ventana, "makeKeyAndVisible", 0, 0, 0)
 	if !m2.HLE.VentanaVisible {
 		t.Fatal("makeKeyAndVisible por dispatch no puso VentanaVisible=true (bypass)")

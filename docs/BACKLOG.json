@@ -4079,7 +4079,7 @@
       "prioridad": 4,
       "dependencias": ["B135-PULL-UNA-VEZ-CONTEO"],
       "criterios_aceptacion": ["test en terminada con ventana no visible declarada (qué campo/estado la pone no-visible en tu modelo, con líneas; alcanzable por camino real o manipulación de fixture declarada): legado y bypass fijados por separado —entregados una vez o re-encolados sin pérdida— por getters/marcas y len de cola asertados", "si el estado sin ventana visible no es montable sin falsear estado que producción nunca produce, se declara con la evidencia exacta y la siguiente vía, sin afirmar la re-entrega", "tests-only sin producción; sin regresión B1-B135 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "d3223fe",
@@ -4098,6 +4098,19 @@
       "commit_base": "0f872e4",
       "evidencia": "A96: exactamente 1 bloque con 19 pasos propios (thumb:0x6413A alcance 2/12 mul literal completo, patrón {} k=0) dentro del rango [11-100] de A67 (23/818, recomputo externo del crítico en su corrida sana a 10M explícitos, con [2-10] intacto); los bloques con exactamente 20 pasos nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==20 con grupo literal, alcance-por-cierre y reconciliación con el rango [11-100] de A67"
+    },
+    {
+      "id": "B137-PULL-DESPACHARTOQUES-TEST",
+      "objetivo": "Caracterizar por ejecución el bloque idle de despacharToquesUIKit (ended por tocoPendiente consumido en idle): fijar si es alcanzable con latch=false y panActivo=true por camino real, o declararlo inalcanzable con la cadena exacta sin falsear estado",
+      "prioridad": 4,
+      "dependencias": ["B136-PULL-SINVENTANA-TEST"],
+      "criterios_aceptacion": ["test que intente el camino real completo (began/consumo idle según tu superficie) y fije por ejecución si el bloque pan de despacharToquesUIKit consume un ended con desplazamiento en idle (aplicarPan + pull una vez si dy>60) o sale por su guard sin tocarlo, con la cadena de estados asertada paso a paso", "si ninguna ventana de producción alcanza el bloque sin falsear el latch a mano, se declara inalcanzable medido con la evidencia exacta (qué eslabón falta) y la siguiente vía, sin afirmar el consumo idle", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B136 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "f9ba632",
+      "evidencia": "B136 integrada (drenado en terminada sin ventana caracterizado: re-encolo sin pérdida y entrega al volver visible vía makeKeyAndVisible por dispatch, PASS en destino 16/16 focal, citas corregidas a main); límite asentado desde B117/B127: el bloque despacharToquesUIKit sigue sin abrirse y sin test separado —la vía abierta en B127 fue el drenado legado, no ese bloque—",
+      "proxima_accion": "Caracterizar la alcanzabilidad del bloque pan de despacharToquesUIKit en idle o declarar su inalcanzabilidad con evidencia"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

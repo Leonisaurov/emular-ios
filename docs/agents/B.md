@@ -9843,7 +9843,7 @@
     de `Paso` (`UIActiva∧VistaObjeto!=0`) deja el ítem
     varado hasta un toque directo que promueve; al volver
     visible vía `makeKeyAndVisible` por dispatch
-    (`dyld.go:2851-2854`) + promover se entrega una vez y
+    (`dyld.go:2893-2898`) + promover se entrega una vez y
     dispara el pull.
     BYPASS solo (montaje B128): sin ventana se re-encola
     como ítem PLAIN (el re-encolo de V5 usa `encolarToque`,
@@ -9853,7 +9853,7 @@
     una vez vía su IMP (destino == vista genérica de este
     fixture, medido). Delta `EventosBucle` 0 en ambos
     subcasos. Divergencia declarada frente al guard FIFO de
-    `Paso` (`maquina.go:1147` en esta rama): los drenados en terminada
+    `Paso` (`maquina.go:1157` en esta rama): los drenados en terminada
     (legado B127 y bypass B88) no lo exigen, pero la entrega
     misma re-promociona (V5) o re-encola según visibilidad —
     sin «arreglarla» en esta tarea.

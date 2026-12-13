@@ -10662,6 +10662,44 @@
     B148 (moved pendiente con pan consume y dispara ×1
     intacto), B150, B155 (began sin pan), B27 intercalado,
     pull completo y botones/demo, suite completa verde.
+  - SEGUIMIENTO B157 (commit `26fcb0f`, tests-only): caso
+    límite C2==C0 de la guarda solo-began
+    (`TestIdleBeganOrigenPanActivoB157`): pan armado por began
+    real@C0=(160,100) + segundo began pendiente con coords
+    IGUALES al origen, sin manipular latch ni `panActivo` y
+    sin stubs (como B156). Pre-sonda completo asertado
+    (origen C0 leído de `panX0/panY0`, único ítem began@C0 con
+    x/y en el ítem iguales al origen, espejo a C0, bases
+    Δ/Diag/UIControl == 0). MEDIDO en sonda: sale sin consumir
+    y es la GUARDA solo-began (`dyld.go:7516-7518` en esta
+    rama) la que retorna — está antes del bloque pan
+    (`dyld.go:7519`) y tras el guard B143 (`:7497`, que no
+    sale: pendiente no bypass)—: sin disparo (Diag arranques
+    0, refrescando false), pan SIGUE ARMADO con
+    `panX0/panY0`==C0 intactos leídos del modelo,
+    Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 asertados,
+    cola intacta con x/y del began reasertadas post-sonda
+    (log literal: `refrescando=false panActivo=true
+    origen=(160,100) cola=1 entregadosDelta=0
+    eventosDelta=0`). CONTRAFACTUAL LEÍDO (rotulado como tal,
+    no ejecutado como hecho): sin la guarda de B156, el
+    bloque pan con coords==origen tampoco entra en la rama
+    de consumo (`x != panX0 || y != panY0` falso,
+    `dyld.go:7520`), pero su sub-rama de tap pone
+    `panActivo=false` (`dyld.go:7550`) antes de caer a la
+    guarda no-ended B153/B154 (`dyld.go:7564`, que también
+    retorna `false` para began): el observable distinto
+    sería el pan desarmado sin disparo. Con la guarda, el pan
+    queda armado intacto — ésa es la condición fijada por
+    ejecución. Drenado por producción: el began@C0 se
+    entrega exactamente una vez y REARMA el pan con origen C0
+    (Δ0/0, sin disparo ni aplicación del anterior); el ended
+    de cierre declarado a (160,140) —dy=40 desde C0, bajo
+    umbral— cierra sin redisparar (Δ0/0). Diag total del
+    escenario == 0, refrescando false sostenido, cola vacía,
+    sin marcas/UIControl. Sin began intermedio afirmado fuera
+    de los dos declarados (armado + pendiente): tests-only
+    sin producción.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

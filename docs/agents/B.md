@@ -11741,6 +11741,86 @@
     corregir: la ausencia de consumo es el diseño B83 fijado
     tal cual. Tests-only sin producción. Sin began intermedio
     afirmado.
+  - SEGUIMIENTO B172 (commit `825fd10`, tests-only):
+    CARACTERIZACIÓN del no-consumo del eslabón
+    `despacharAlertaUIKit` sin captura
+    (`TestIdleEndedAlertaSinPanB172`). Como segmentado/picker/
+    página/toolbar/nav (B167–B171) y a diferencia de botón/tab/
+    tabla/colección/slider/stepper/switch, el despachador idle
+    de alerta EXIGE tracking: guarda B36 (`dyld.go:7193-7196`
+    en esta rama: `if !m.HLE.UIActiva || !m.alertaActivo {
+    return false }`, con su comentario «un toque terminado
+    SOLO aplica si un began capturó la alerta»). Escenario sin
+    pan (nunca began de scroll; `panActivo=false` y
+    `alertaActivo=false` leídos del modelo —sin began entregado
+    disfrazado de sin-pan—) + touchesEnded@C1=(95,304)
+    pendiente DENTRO del botón destino (índice 0, «Cancelar»)
+    de la alerta del fixture B36 verificado POR OBSERVABLE
+    (caja derivada con `cajaAlerta` leída del modelo: frame del
+    controlador y `BoundsPantalla`; botones leídos de
+    `AlertaCtrl` (título/acción del destino); C1 centro del
+    botón 0 re-derivado de esos campos con la regla de esta
+    rama: banda inferior `botY0` y `segW` por botón) y fuera de
+    botón/tab/tabla/colección/slider/stepper/segmentado/picker/
+    página/toolbar/nav anteriores en la cadena —declarado por
+    eslabón: el botón subyacente del fixture ocupa justo el
+    rect del botón 1 (leído de `HLE.Botones`) y C1 cae en el
+    botón 0, fuera de su frame (hit negativo trazado por
+    observable); sin modelos UITabBar/UITableView/
+    UICollectionView/UISlider/UIStepper/UISegmentedControl/
+    UIPickerView/UIPageControl/UIToolbar/UINavigationBar
+    registrados asertado por lectura—), en terminada con latch
+    liberado B138 por camino real (bucle ocupado + ended
+    encolado sin entregar + cierre sin preservar, sin
+    manipular latch/`panActivo`/estado previo). Fixture
+    declarado: stub Thumb `bx lr` `0x4770@0x7100` para el
+    genérico touchesEnded del drenado (NO se afirma que
+    termine el evento: ver cierre rotulado abajo) y stub ARM
+    `bx lr` `@0x7600` para la acción cancelar: del botón
+    destino (no ejercido: sin captura no hay disparo que
+    terminar). MEDIDO en sonda (camino `||` con líneas):
+    guarda-latch pasa → B143 no sale → solo-began no aplica →
+    bloque pan no entra (`panActivo=false`) → guarda no-ended
+    deja pasar ended → botón/tab/tabla/colección/slider/
+    stepper/segmentado/picker/página/toolbar/nav retornan
+    `false` → `despacharAlertaUIKit` retorna `false` en su
+    guarda de tracking (`dyld.go:7193-7196`: exige
+    `alertaActivo`, que el escenario sin began no cumple —
+    condición exacta que falta, fijada como hecho medido) →
+    el resto de la cadena no consume en este fixture y la
+    abstención de B160-corrección sale sin evento ni
+    extracción. Observables asertados tras la sonda: sin
+    despacho (Diag UIAlertController == 0 y UIControl == 0,
+    `EventoActivo==false`), alerta sigue presentada intacta
+    en la pila modal, cola intacta con el ended por sel/coords
+    reasertadas, `alertaActivo` sigue `false`,
+    Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 asertados.
+    Log literal: `activo=false cola=1 UIControl=0 alertaDiag=0
+    entregadosDelta=0 eventosDelta=0 pila=1`. Drenado por
+    producción vía `Ejecutar` en terminada (hasta el IMP
+    touchesEnded de VistaPrueba, stub declarado): el ended se
+    entrega exactamente una vez contada por la vía genérica
+    (Δ`ToquesEntregados` TOTAL == 1 atribuido solo al
+    drenado, endpoint con handler `dyld.go:5501` en esta
+    rama; Δ`EventosBucle` TOTAL == 0: la vía genérica no lo
+    incrementa) SIN despachar el botón ni descartar la alerta
+    (sin captura tampoco al drenar: el despachador exige
+    tracking en ambos caminos), Diag UIAlertController TOTAL
+    == 0, cola vacía, sin marcas. CIERRE rotulado con
+    exactitud desde la cabecera: el genérico del drenado NO
+    termina por `Ejecutar`-en-terminada dentro del presupuesto
+    acotado (100 pasos, fijado por bifurcación+log medido:
+    `pasos=100 activo=true` antes del cierre por arnés, sin
+    aserción inalcanzable sobre el bucle), así que su evento
+    se cierra por `SvcEventoFin` de arnés
+    (`cerrarEventoPanB27`) rotulado `SvcEventoFin-de-arnes`
+    en log y aserciones —sin afirmar «drenado por producción»
+    ni «el stub lo termina» para ese cierre—; la entrega
+    contada del ended ocurrió al drenar (Δ==1 antes del
+    cierre), y ningún botón se despachó ni la alerta se
+    descartó. No hay consumo que corregir: la ausencia de
+    consumo es el diseño B36 fijado tal cual. Tests-only sin
+    producción. Sin began intermedio afirmado.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

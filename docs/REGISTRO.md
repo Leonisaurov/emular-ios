@@ -21124,3 +21124,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
 - Salida: cherry-pick limpio; tests `ok` (`recompilador 1.676s / cpu 0.010s` en destino).
 - Estado: HECHO. Siguiente vía: B162 en curso; A105 asignada.
+
+### 2026-12-13 — B162 integrada con condición de prosa aplicada en destino; B163 asignada
+- Objetivo: integrar B162 (ended sobre switch sin pan) cumpliendo la condición única de su crítico.
+- Hecho: cherry-pick `3cdcc17`+`1442d8e` (tests-only) → `main` (`ee1c2ca`..`befd405`): sin pan + touchesEnded@C1=(60,40) pendiente dentro del frame del switch A verificado por observable (Rect (20,20,80,44) y SwitchOn previo=false leídos del modelo; len(HLE.Botones)==0 y sin vistas de los eslabones anteriores asertados en pre-sonda), latch liberado B138 por camino real. Sonda MEDIDA: cadena || eslabón a eslabón en falso hasta despacharSwitchUIKit (toggle exacto una vez, iniciarEvento de la acción con EventosBucle++ una vez, Diag «UISwitch 0x»==1 con la subcadena genérica real —lección del residuo de B161 incorporada—, ΔToquesEntregados==0) → extracción compartida tras consumo (cola=0, tocoPendiente=false). El crítico confirmó montaje, toggle único y totales. CONDICIÓN aplicada por el orquestador en destino (precedente B149/B150): la prosa del test afirmaba «drenado por producción»/«stub lo termina al drenar» cuando el cierre real es SvcEventoFin directa del arnés B93 (Ejecutar no termina el evento en este fixture, stub oscilante declarado) — corregidas cabecera, mensaje Fatal y comentario de cierre en el test para decir cierre por arnés B93 vía SvcEventoFin, no por Ejecutar (commit `4f29bc5`); focal re-ejecutado en destino PASS (`TestIdleEndedSwitchSinPanB162`) y gate completo verde. La unicidad del toggle no depende de esa vía (cola vacía por la extracción). Sin producción (diff: solo el caso nuevo + B.md + corrección de prosa). Sin reconstruir WASM (sin producción). Creada B163 (ended sobre tabla sin pan) asignada a B.
+- Comando: `git cherry-pick 3cdcc17 1442d8e`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestIdleEndedSwitchSinPan' -v ./maquina/` → PASS;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A105 en curso; B163 asignada.

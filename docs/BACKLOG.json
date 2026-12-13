@@ -4534,12 +4534,25 @@
       "prioridad": 4,
       "dependencias": ["B161-IDLE-ENDED-TABBAR-SINPAN"],
       "criterios_aceptacion": ["test con ended@C1 pendiente sin pan y C1 dentro del frame efectivo del switch del fixture (estado On previo leído del modelo): sonda fija toggle por cadena + extracción (cola=0, tocoPendiente=false) con Δ atribuidos por tramos y líneas", "drenado sin repetición: estado del switch toggled exactamente una vez en total (conteo estricto), Δ totales atribuidos por vía ejercida, cola vacía; el conteo Diag UIControl, si se usa, casa la subcadena genérica real, no solo la acción literal (residuo menor de B161)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B161 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "059f537",
       "evidencia": "B161 integrada (tab bar como segundo eslabón || medido: botón false sin modelos, tab consume+extrae, Diag tab total==1, PASS en destino); residuo menor incierto del crítico B161: su conteo Diag UIControl buscaba la subcadena de la acción literal y no el formato genérico — no bloqueante allí por len(Botones)==0—; despacharSwitchUIKit (último eslabón ||) sin pin sin pan con ended pendiente",
       "proxima_accion": "Medir ended pendiente sobre switch sin pan por la sonda idle y fijar toggle+extracción y totales"
+    },
+    {
+      "id": "B163-IDLE-ENDED-TABLA-SINPAN",
+      "objetivo": "Fijar por ejecución otro eslabón de la cadena idle || con ended pendiente sin pan: coords sobre una fila/UITableView (hit verificado por observable) — la sonda debe seleccionar la fila vía cadena y extraer el ended (entrega única total), sin repetir al drenar",
+      "prioridad": 4,
+      "dependencias": ["B162-IDLE-ENDED-SWITCH-SINPAN"],
+      "criterios_aceptacion": ["test con ended@C1 pendiente sin pan y C1 dentro de una fila de la tabla del fixture (geometría/fila leídas del modelo, selección previa capturada): sonda fija selección por cadena + extracción (cola=0, tocoPendiente=false) con Δ atribuidos por tramos y líneas", "drenado sin repetición: selección total exactamente una vez (conteo estricto del observable de fila seleccionada/Diag), Δ totales atribuidos por vía ejercida; si el cierre del evento iniciado exige vía de arnés en este fixture, se declara como en B162 sin afirmar drenado por Ejecutar que no ocurrió", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B162 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "befd405",
+      "evidencia": "B162 integrada (switch como último eslabón || medido: toggle único + extracción tras consumo, condición de prosa del cierre por arnés aplicada en destino, PASS en destino); despacharTablaUIKit (tercer eslabón en adelante de la cadena) sin pin sin pan con ended pendiente",
+      "proxima_accion": "Medir ended pendiente sobre tabla sin pan por la sonda idle y fijar selección+extracción y totales"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

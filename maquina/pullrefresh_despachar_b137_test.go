@@ -18597,7 +18597,7 @@ func TestIdleBeganPickerPanActivoB213(t *testing.T) {
 // sobre picker con coords!=origen y pan armado desde fuera:
 // guarda anterior al bloque pan en la sonda; al drenar la
 // captura began de picker tomó el gesto sin cambiar la
-// selección y el pan conservó C0) y simétrico con picker de
+// selección y el pan conservó C0) y simétrico con segmentado de
 // B210 (began en el origen sobre segmentado por la vía B) y
 // B206 (began en el origen sobre stepper por la vía B).
 // REALIZACIÓN DECLARADA (fijada por lectura antes de montar,
@@ -18615,7 +18615,13 @@ func TestIdleBeganPickerPanActivoB213(t *testing.T) {
 // picker sin seleccionar, ended de cierre que selecciona
 // exactamente una vez —sin deshabilitar el control ni
 // manipular el modelo para forzar el armado, como en
-// B202/B206/B210—. NOTA DE NO-DISCRIMINACIÓN (condición de
+// B202/B206/B210—. El atajo con un control previo activo
+// (sliderActivo/stepperActivo/segmentadoActivo, que saltaría la
+// captura began de picker en dyld.go:5328) exigiría un gesto
+// previo sin terminar preparado fuera de esta secuencia: es
+// staging forzado no declarado, no una vía real de la
+// realización (A); por eso no cuenta como vía no forzada
+// (condición menor del crítico B214). NOTA DE NO-DISCRIMINACIÓN (condición de
 // destino, incorporada desde el diseño): con coords==origen
 // (y aquí además sin pan armado) este pin NO discrimina
 // observacionalmente la guarda solo-began frente a

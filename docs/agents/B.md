@@ -15494,7 +15494,7 @@
     armado desde fuera: guarda anterior al bloque pan en la
     sonda; al drenar la captura began de picker tomó el gesto
     sin cambiar la selección y el pan conservó C0) y simétrico
-    con picker de B210 (began en el origen sobre segmentado por
+    con segmentado de B210 (began en el origen sobre segmentado por
     la vía B) y B206 (began en el origen sobre stepper por la
     vía B). REALIZACIÓN DECLARADA (fijada por lectura antes de
     montar, según el refuerzo): la realización (A) enunciada
@@ -15503,25 +15503,31 @@
     el segundo began caiga sobre el picker con
     coords==origen)— y, con C0 dentro del picker, el PRIMER
     began lo captura el picker (`enviarToqueSelector`,
-    `dyld.go:5248-5255`: la captura began de picker precede a
-    la de pan `dyld.go:5360`, medido en B213), así que el pan
+    `dyld.go:5328-5336`: la captura began de picker precede a
+    la de pan `dyld.go:5442`, medido en B213), así que el pan
     NUNCA arma con origen C0 dentro del picker por la vía real.
     Se ejecuta la vía (B): primer began captura picker sin
     seleccionar ni armar pan, sonda por la guarda solo-began sin
     consumir, drenado por recaptura de picker sin seleccionar,
     ended de cierre que selecciona exactamente una vez —sin
     deshabilitar el control ni manipular el modelo para forzar
-    el armado, como en B202/B206/B210—. NOTA DE
+    el armado, como en B202/B206/B210—. El atajo con un control
+    previo activo (sliderActivo/stepperActivo/segmentadoActivo,
+    que saltaría la captura began de picker en `dyld.go:5328`)
+    exigiría un gesto previo sin terminar preparado fuera de
+    esta secuencia: es staging forzado no declarado, no una vía
+    real de la realización (A); por eso no cuenta como vía no
+    forzada (condición menor del crítico B214). NOTA DE
     NO-DISCRIMINACIÓN (condición de destino, incorporada desde
     el diseño): con coords==origen (y aquí además sin pan
     armado) este pin NO discrimina observacionalmente la
     guarda solo-began frente a B158+guarda-no-ended —sin la
     guarda, el bloque pan se saltaría por `panActivo==false`
     (o la sub-rama de tap no desarmaría con began pendiente,
-    `dyld.go:7558`) y la guarda no-ended retornaría con el
+    `dyld.go:7637`) y la guarda no-ended retornaría con el
     mismo observable Δ0/0—; la atribución vale por lectura del
-    orden (B143 `dyld.go:7497-7508`, solo-began
-    `dyld.go:7516-7518`, bloque pan `dyld.go:7519`). Sobre el
+    orden (B143 `dyld.go:7576-7587`, solo-began
+    `dyld.go:7595-7597`, bloque pan `dyld.go:7598`). Sobre el
     no-rearme al drenar: con C0 dentro del picker el observable
     que lo discrimina es `panActivo==false` sostenido con
     `panX0/panY0`/`panScroll` a cero leídos (el pan nunca armó,
@@ -15555,7 +15561,7 @@
     anterior al bloque pan por lectura de esta rama, con la
     nota de no-discriminación de arriba): guarda-latch pasa →
     guard B143 no sale (pendiente no bypass) → GUARDA SOLO-BEGAN
-    retorna `false` ANTES del bloque pan (`dyld.go:7516-7518`).
+    retorna `false` ANTES del bloque pan (`dyld.go:7595-7597`).
     Observables asertados tras la sonda: pan sigue SIN armar
     (`panActivo==false` leído, nunca armó), sin disparo
     (arranques sin delta sobre la base, refrescando false
@@ -15578,11 +15584,11 @@
     `pickerActivo` (verificado por lectura, lección
     B200/B201): sin captura armada el began no selecciona; con
     ella armada, el ended sí aplica la selección según SU punto
-    (`dyld.go:5262-5266`). El ended de cierre declarado a las
+    (`dyld.go:5342-5347`). El ended de cierre declarado a las
     mismas coords C0 se entrega por producción con
     `pickerActivo` armado y SÍ cambia la selección exactamente
     una vez por esa vía (`aplicarPickerDesdeXY`,
-    `dyld.go:5262-5266`: [0,0]->[0,2], Δ`EventosBucle`==1 en
+    `dyld.go:5342-5347`: [0,0]->[0,2], Δ`EventosBucle`==1 en
     ese tramo, Δ`ToquesEntregados`==0, Diag didSelectRow
     TOTAL==1 solo por el cierre), sin disparo espurio del pull.
     Diag de arranques TOTAL == 0 en todo el escenario (ningún

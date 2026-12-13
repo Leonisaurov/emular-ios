@@ -5470,12 +5470,25 @@
       "prioridad": 4,
       "dependencias": ["B206-IDLE-BEGAN-STEPPER-ORIGEN-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real fuera del segmentado (origen C0 leído del modelo, segmentadoActivo==false tras armar) + ended@C1 pendiente sobre un segmento del control del fixture (hit verificado por observable; coords != origen declaradas; adjunto según tu escenario B115 si aplica): sonda fija consumo por bloque pan (pull/offset atribuidos a la sonda, extracción del ended) sin cambiar la selección (selección==previa leída del modelo, Diag==0) con Δ atribuidos por tramos y líneas", "drenado sin repetición: la selección del segmentado nunca cambia en todo el escenario (conteo estricto selección==previa y Diag==0 de principio a fin porque el ítem ya fue extraído por la rama de consumo), Δ totales atribuidos por tramos, cola vacía; cierre rotulado con exactitud y pasos asertados si se afirma su valor", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B206 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "14989ac",
       "evidencia": "B206 integrada por la vía (B) con condición menor aplicada en destino (began en el origen sobre stepper: geométricamente imposible armar el pan con origen dentro del control —la captura began de stepper precede a la de pan y nunca arma—, sonda por la guarda solo-began sin consumir, drenado por captura de stepper sin incrementar y ended de cierre incrementando una vez, PASS en destino con imposibilidad confirmada por el crítico y panScroll==0 asertado en destino) — con B206 la columna stepper queda cerrada salvo la celda (A) imposible declarada—; la precedencia del bloque pan sobre el segmentado (octavo control de la cadena, que sin pan no consume por guarda de tracking según B167) con coords!=origen no está fijada",
       "proxima_accion": "Medir ended sobre segmentado con pan armado desde fuera por la sonda idle y fijar consumo por bloque pan sin cambiar nunca la selección"
+    },
+    {
+      "id": "B208-IDLE-MOVED-SEGMENTADO-PANACTIVO",
+      "objetivo": "Medir la precedencia del bloque pan con moved pendiente sobre un UISegmentedControl y pan armado desde fuera (coords != origen): la sonda debe consumir por la rama de consumo del bloque pan (aplica pan, dispara pull si dy>umbral) sin cambiar la selección; la extracción por touchesEnded no encuentra candidato (pendiente moved) y al drenar el moved se entrega una vez sin cambiar nunca la selección",
+      "prioridad": 4,
+      "dependencias": ["B207-IDLE-ENDED-SEGMENTADO-PANACTIVO"],
+      "criterios_aceptacion": ["test con pan armado por began real fuera del segmentado (origen C0 leído del modelo, segmentadoActivo==false tras armar) + moved@C1 pendiente sobre el segmento del fixture (hit verificado por observable; coords != origen declaradas; adjunto según tu escenario B115 si aplica): sonda fija consumo por bloque pan (pull/offset atribuidos a la sonda), selección NO cambiada, extracción nula declarada (la búsqueda touchesEnded no casa el moved)", "drenado: el moved se entrega exactamente una vez por su vía real declarada SIN cambiar la selección nunca (conteo estricto selección==previa y Diag==0 en todo el escenario), Δ totales atribuidos por tramos; ended de cierre declarado sin disparo espurio y con su atribución exacta si cambia la selección", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B207 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "5afa706",
+      "evidencia": "B207 integrada (ended sobre segmentado con pan armado desde fuera: el bloque pan consume+extrae antes que la cadena y que la guarda de tracking, selección nunca cambiada con 0 intacta, PASS en destino); el moved pendiente sobre segmentado con pan armado desde fuera y coords!=origen (bloque pan consume sin extraer el moved, drenado sin cambiar nunca la selección) no está fijado (B204 lo fijó para stepper y B200 para slider)",
+      "proxima_accion": "Medir moved sobre segmentado con pan armado desde fuera por la sonda idle y fijar consumo, no-extracción y drenado sin cambiar nunca la selección"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

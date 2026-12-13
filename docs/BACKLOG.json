@@ -5587,12 +5587,25 @@
       "prioridad": 4,
       "dependencias": ["B212-IDLE-MOVED-PICKER-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real fuera del picker (origen C0 leído del modelo, pickerActivo==false tras armar) + segundo touchesBegan@C1 pendiente sobre el picker del fixture (hit verificado por observable; coords != origen declaradas): sonda fija salida sin consumo por la guarda solo-began (pan armado intacto con origen C0, selección intacta, began intacto en cola) con Δ atribuidos por tramos y líneas", "drenado: la captura began de picker toma el gesto sin cambiar la selección (pickerActivo leído, selección==previa, pan conserva origen C0 sin rearmar —hecho medido análogo a B201/B205/B209—); ended de cierre declarado sin disparo espurio y cambiando la selección exactamente una vez atribuido solo a ese tramo", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B212 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "ee32624",
       "evidencia": "B212 integrada (moved sobre picker con pan armado desde fuera: el bloque pan consume sin extraer el moved y el drenado genérico nunca cambia la selección —condicionado a la captura armada por lectura—, PASS en destino) — con B212 la columna picker con pan queda en ended/moved—; el began pendiente sobre picker con pan armado desde fuera y coords!=origen (guarda solo-began anterior al bloque pan; drenado por captura de picker sin cambiar la selección y pan conservando C0, como en B209) no está fijado (B209 lo fijó para segmentado y B205 para stepper)",
       "proxima_accion": "Medir began sobre picker con pan armado desde fuera por la sonda idle y fijar salida por guarda solo-began, captura de picker al drenar sin cambiar la selección y pan con origen C0 intacto"
+    },
+    {
+      "id": "B214-IDLE-BEGAN-PICKER-ORIGEN-PANACTIVO",
+      "objetivo": "Medir la guarda solo-began con began pendiente en el origen sobre un UIPickerView —realización (A) con pan armado desde fuera y coords==origen sobre el control, o vía (B) honesta si con C0 dentro del control el pan nunca arma (como en B202/B206/B210)—: la sonda debe salir sin consumir por la guarda sin cambiar la selección; al drenar, la captura began de picker toma el gesto sin cambiar la selección; el ended de cierre cambia la selección exactamente una vez",
+      "prioridad": 4,
+      "dependencias": ["B213-IDLE-BEGAN-PICKER-PANACTIVO"],
+      "criterios_aceptacion": ["test con segundo touchesBegan@C0 pendiente con coords == origen/punto de captura exactas asertadas sobre el picker del fixture (hit verificado por observable): sonda fija salida por la guarda solo-began anterior al bloque pan (sin cambiar la selección, began intacto en cola) con Δ atribuidos por tramos y líneas y nota de no-discriminación en origen", "drenado: la captura began de picker toma el gesto sin cambiar la selección (pickerActivo leído, selección==previa; pan conserva origen C0 en (A) o sigue sin armar en (B) —hecho medido declarado—); ended de cierre cambia la selección exactamente una vez atribuida solo a ese tramo (conteo estricto), Δ totales atribuidos por tramos, cola vacía", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B213 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "9b6c2377",
+      "evidencia": "B213 integrada (began sobre picker con pan armado desde fuera y coords!=origen: guarda solo-began anterior al bloque pan; al drenar la captura began de picker —anterior a la de pan— tomó el gesto sin cambiar la selección y el pan conservó C0; ended de cierre cambió la selección una vez con vía de arnés bifurcada rotulada, PASS en destino) — con B213 la columna picker con pan queda en ended/moved/began!=origen—; el began en el origen sobre picker (guarda solo-began con coords==origen; la imposibilidad de armar el pan con origen dentro del control ya medida en B202/B206/B210 puede repetirse aquí: la captura began de picker precede a la de pan) no está fijado (B210 lo fijó para segmentado por la vía B y B206 para stepper)",
+      "proxima_accion": "Medir began en origen sobre picker por la sonda idle y fijar salida por guarda solo-began, captura de picker al drenar sin cambiar la selección y estado del pan medido sin forzar"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

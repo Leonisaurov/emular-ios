@@ -10082,6 +10082,39 @@
     camino (marca única, delta `ToquesEntregados` == 1 en ese
     tramo, Diag de arranques == 0 en todo) y B27/B115–B141
     verdes en la corrida focal.
+  - SEGUIMIENTO B144 (commit `8de3c2d`, tests-only): camino
+    `panActivo=false` con bypass pendiente medido sin
+    dispatch espurio (`TestPullDespacharSinPanBypassB144`).
+    Secuencia real: began directo del pan (captura), ended
+    directo dy=100 que cierra el pan por la vía directa
+    (dispara una vez, `panActivo=false` medido) +
+    `endRefreshing` (base Diag de arranques == 1) + evento
+    ocupado cerrado sin preservar (terminada; sin toque
+    encolado al cerrar no hay liberación B138: latch asertado
+    puesto) + bypass-ended@C=(160,200) encolado DESPUÉS por
+    `encolarToqueVista` real a la VistaPrueba con IMP real.
+    Eslabón que falta por camino real declarado: el estado
+    pan-cerrado+terminada con latch liberado y solo-bypass
+    pendiente no es alcanzable sin falsear el latch (en
+    producción la liberación B138 exige toque encolado AL
+    cerrar, y el bypass de cabeza se drenaría en el acto en
+    `FinalizarEvento`, B88). Única manipulación declarada:
+    `ToquesUIKit=false` a mano (como B143). Pre-sonda completo
+    asertado. MEDIDO: la sonda `DespacharEventoUI()` directa
+    no consume nada como pan (bloque pan ni entra con
+    `panActivo=false`, sin disparo, pan sigue cerrado,
+    `Mensajes` vacío, bypass intacto en cola por
+    flag/vista/coords, delta ToquesEntregados == 0 en la
+    sonda). Drenado posterior por producción
+    (`AtenderFlujoEventos` drena el bypass de cabeza en
+    terminada, B88): marca «BYPASS» exactamente una vez
+    (conteo estricto), delta `ToquesEntregados` == 1 en ese
+    tramo, Diag de arranques SIN delta sobre la base (solo el
+    disparo legítimo inicial), refrescando false en todo tras
+    `endRefreshing`. Sin doble lectura ni dispatch espurio:
+    tests-only sin producción. Control en C en este fixture:
+    solo scroll+refresh+botón hijo B27 (declarado); la cadena
+    idle de abajo no reflejó marca ni entrega en la sonda.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

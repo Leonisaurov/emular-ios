@@ -4443,12 +4443,25 @@
       "prioridad": 4,
       "dependencias": ["B157-IDLE-BEGAN-ORIGEN-PANACTIVO"],
       "criterios_aceptacion": ["test espejo de B157 con moved@C0 pendiente (sel touchesMoved, coords==origen exactas asertadas en el ítem) y pan armado por began real: pre-sonda completo asertado", "sonda fija camino exacto con líneas (bloque pan coords==origen no consume y NO desarma —contraste con la sub-rama de tap de B157: verificar si esa sub-rama también corre para moved y qué frena entonces: la guarda no-ended—) con Δ==0 y origen intacto asertados; drenado entrega el moved una vez sin disparo espurio y el ended/tap de cierre según lo medido declarado", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B157 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "4c7abc6",
       "evidencia": "B157 integrada (began==origen con pan armado medido: guarda solo-began retorna sin consumir con pan intacto, contrafactual leído verificado por el crítico —la sub-rama de tap desarmaría sin guarda—, PASS en destino); el moved pendiente en el origen con pan armado no está medido (la guarda solo-began no le aplica y el bloque pan no consume con coords==origen: el freno sería la guarda no-ended)",
       "proxima_accion": "Medir moved pendiente en el origen con pan armado por la sonda idle y fijar camino de freno y drenado"
+    },
+    {
+      "id": "B159-IDLE-PINS-TAP-SUBRAMA",
+      "objetivo": "Añadir los dos pins test-only que el crítico de B158 dejó como huecos inciertos sobre la condición nueva de la sub-rama de tap: (a) sonda idle con ended pendiente en el origen y pan armado SÍ desarma el pan (tap legítimo sin desplazamiento preservado); (b) sonda idle sin pendiente (tocoPendiente=false, coords de fallback) en el origen con pan armado: fijar el comportamiento preservado",
+      "prioridad": 4,
+      "dependencias": ["B158-IDLE-MOVED-ORIGEN-PANACTIVO"],
+      "criterios_aceptacion": ["pin (a): test con ended@C0 pendiente (último encolado, coords==origen asertadas) y pan armado: la sonda desarma el pan sin disparo (panActivo=false, Diag arranques 0, Δ atribuidos por tramos) y el ended se entrega exactamente una vez al drenar sin doble cierre", "pin (b): test sin pendiente (tocoPendiente=false con coords==origen del fallback): sonda fija el resultado real ejecutado (desarme o no, y qué consume/despacha la cadena idle en ese estado) con su traza por líneas", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B158 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "f0f127d",
+      "evidencia": "B158 integrada con arreglo APROBADO (desarme espurio desde moved reproducido por el crítico y corregido en destino: sub-rama de tap solo desarma sin pendiente o con ended, gate+cdp-check verdes); huecos inciertos 2a/2b del crítico: ningún test existente fija la sonda idle con ended pendiente en el origen ni la variante sin pendiente — una regresión futura ahí pasaría inadvertida (recomendación expresa del crítico: pins en la siguiente entrega B)",
+      "proxima_accion": "Fijar con pins el tap legítimo ended@origen (desarma) y la variante sin pendiente en la sonda idle"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

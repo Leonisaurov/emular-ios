@@ -21043,3 +21043,15 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
 - Salida: cherry-pick limpio; tests `ok` (`recompilador 1.973s / cpu 0.010s` en destino).
 - Estado: HECHO. Siguiente vía: B158 en curso; A102 asignada.
+
+### 2026-12-13 — B158 integrada con arreglo (sub-rama de tap solo desarma sin pendiente o con ended); B159 asignada
+- Objetivo: integrar B158 (moved en el origen con pan armado) tras crítica APROBAR.
+- Hecho: cherry-pick `7378b0a` (arreglo dyld.go) + `034c97b` (test) + `f2fde9b` (handoff) → `main` (`bbf1556`..`f0f127d`): la sub-rama de tap del bloque pan idle (coords==origen) solo desarma el pan sin pendiente o con pendiente `touchesEnded` (condición única en main `dyld.go:7637-7638`); con moved pendiente en el origen el pan queda armado y la guarda no-ended detiene la sonda. Medido: sonda pre-arreglo desarmaba el pan desde un moved (tap espurio: sintetizaba semántica de ended; la entrega real de un moved aplica desplazamiento 0 sin desarmar) — rojo reproducido por el crítico en worktree temporal; tras el arreglo sonda sin consumo ni desarme (origen C0 intacto, Δ0/0) y drenado por el bloque moved legítimo exactamente una vez (stub declarado no ejercitado: el bloque moved retorna antes del lookup de IMP), ended de cierre @(160,140) sin redisparar, Diag total==0. No-regresión fijada por el crítico: B148 moved≠origen intacto (rama de consumo anterior, no tocada), B157 began@origen intacto (guarda solo-began retorna antes), tap sin desplazamiento por vía directa/B138 verdes. Huecos de pin `incierto` 2a/2b del crítico (preexistentes, no bloqueantes): ningún test fijaba la sonda idle con ended pendiente en el origen ni la variante sin pendiente → B159. Citas refrescadas en destino (condición 7599, desarme condicionado 7637-7638, bloque moved 5454-5458). `web/sonda.wasm` RECONSTRUIDO y commiteado (`43d1039`) por llevar producción. Verificado en destino: gate `./maquina ./loader` verde, focales B158+B157+B156+B148+B27+pull+botón+demo+idle ok y `cdp-check` en el 8766 → `"ok": true`, `"solape": false`, `"errores": []`. Nota: el worktree temporal del crítico (`~/Develop/.tmp/b158-red-falsar`, detached) quedó sin limpiar por agotamiento de su presupuesto — temporal propio en .tmp, sin tocar la rama.
+- Comando: `git cherry-pick 7378b0a 034c97b f2fde9b`;
+  `grep -n "tocoPendiente" maquina/dyld.go` (guarda tap →7637);
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestIdleMovedOrigenPanActivo|TestIdleBeganOrigenPanActivo|TestIdleBeganPanActivo|TestPullDespacharBypassMoved|TestScrollPanIdleIntercalado|TestPull|TestBoton|TestDemoUIKit|TestIdle' ./maquina/`;
+  `tcr -c 2 -H 512M -m 1G -s 1G -r 256M sh scripts/build.sh js`;
+  `node scripts/cdp-check.mjs` → `"ok": true, "errores": []`.
+- Salida: cherry-pick limpio; tests `ok`, cdp-check verde con el WASM nuevo.
+- Estado: HECHO. Siguiente vía: A102 en curso; B159 asignada (pins test-only).

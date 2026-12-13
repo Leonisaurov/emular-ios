@@ -16684,7 +16684,7 @@
     fuera del control como en B223/B224, guarda solo-began
     actuando en la sonda) y coincide con la lectura de esta
     rama; sin discrepancia —la captura began de nav bar precede
-    a la de pan (tras toolbar, `dyld.go:5321-5332`), por eso el
+    a la de pan (tras toolbar, `dyld.go:5398-5412`), por eso el
     armado va fuera del frame y se aserta `navItemActivo==false`
     tras armar—. Secuencia real sin manipular latch/
     `panActivo`: (a) began@C0=(160,40) entregado directo FUERA
@@ -16716,7 +16716,7 @@
     MEDIDO en sonda (guarda trazada anterior al bloque pan por
     lectura de esta rama): guarda-latch pasa → guard B143 no
     sale (pendiente no bypass) → GUARDA SOLO-BEGAN retorna
-    `false` ANTES del bloque pan (`dyld.go:7516-7518`).
+    `false` ANTES del bloque pan (`dyld.go:7595-7597`).
     Observables asertados tras la sonda: pan SIGUE ARMADO con
     `panX0/panY0`==C0 intactos leídos del modelo (no solo
     `panActivo=true`), sin disparo (arranques sin delta sobre la
@@ -16731,7 +16731,7 @@
     gesto=0 activo=false cola=1 entregadosDelta=0 eventosDelta=0
     navItemActivo=false`. Después drena por producción vía
     `Ejecutar` en terminada: la captura began de nav bar
-    (`dyld.go:5321-5332`, anterior a la de pan `dyld.go:5360`)
+    (`dyld.go:5398-5412`, anterior a la de pan `dyld.go:5442`)
     toma el gesto SIN accionar el ítem (`navItemActivo==true`
     leído, Diag gesto iniciado ==1 atribuido al drenado, Δ
     ambos ==0 en ese tramo) y el pan NO se rearme (conserva
@@ -16740,11 +16740,11 @@
     condicionado a `navItemActivo` (verificado por lectura,
     lección B200/B201): sin captura armada el began no
     acciona; con ella armada, el ended sí despacha el ítem
-    según SU zona (`dyld.go:5339-5346`). El ended de cierre
+    según SU zona (`dyld.go:5419-5427`). El ended de cierre
     declarado a las mismas coords C1 se entrega por producción
     con `navItemActivo` armado y SÍ acciona el ítem exactamente
     una vez por esa vía (`aplicarNavItemDesdeXY` despacho por
-    zona, `dyld.go:5339-5346`: Δ`EventosBucle`==1 en ese tramo,
+    zona, `dyld.go:5419-5427`: Δ`EventosBucle`==1 en ese tramo,
     Δ`ToquesEntregados`==0; Diag UINavigationBar TOTAL==2 =
     gesto del drenado + despacho del cierre, sin delta en la
     sonda), sin disparo espurio del pull. Diag de arranques

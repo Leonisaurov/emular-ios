@@ -11026,6 +11026,64 @@
     cola vacía, sin marcas. La extracción compartida tras
     consumo cubre el segundo eslabón sin producción nueva:
     tests-only. Sin began intermedio afirmado.
+  - SEGUIMIENTO B162 (commit `3cdcc17`, tests-only): tercer y
+    último eslabón de la cadena idle `||` —
+    `despacharSwitchUIKit`— con ended pendiente sin pan
+    (`TestIdleEndedSwitchSinPanB162`). Escenario sin pan
+    (nunca began de scroll; `panActivo=false` leído del
+    modelo) + touchesEnded@C1=(60,40) pendiente DENTRO del
+    frame efectivo del switch A del fixture B93 verificado
+    POR OBSERVABLE (`HLE.Vistas[swA].Rect`=(20,20,80,44)
+    leído; estado `SwitchOn` previo capturado del modelo sin
+    manipularlo: `false`) y fuera de todo eslabón anterior de
+    la cadena `||` en este fixture — verificado leyendo los
+    modelos: `len(HLE.Botones)==0` y ninguna vista
+    UITabBar/UITableView/UICollectionView/UISlider/UIStepper/
+    UISegmentedControl/UIPickerView/UIPageControl/UIToolbar
+    registradas (cada `despachar*` anterior retorna `false`
+    por ausencia de modelo o hit negativo trazado, sin afirmar
+    hits no trazados)—), en terminada con latch liberado B138
+    por camino real (bucle ocupado + ended encolado sin
+    entregar + cierre sin preservar). Fixture declarado: stub
+    ARM `bx lr` para la acción del switch A (`impSwitchAB93`
+    @0x7600). MEDIDO en sonda (camino `||` eslabón a eslabón,
+    líneas de esta rama): guarda-latch pasa → B143 no sale →
+    solo-began no aplica → bloque pan no entra
+    (`panActivo=false`) → guarda no-ended deja pasar ended →
+    botón/tab/tabla/colección/slider/stepper/segmentado/
+    picker/página/toolbar/nav/alerta retornan `false` (sin
+    modelos en este fixture) → `despacharSwitchUIKit`
+    (`dyld.go:7411-7468` en esta rama: hit-test por frame con
+    `transformadaScrollHit` + viewport + `botonAlcanzable`,
+    no deshabilitado) TOGGLEA el estado (`SwitchOn`
+    invertido, `:7449`), despacha la acción vía
+    `iniciarEvento` (`EventosBucle++`, `:7458-7460`), Diag
+    «UISwitch 0x… -> on=… accionDespachada=…» (`:7464`) y
+    retorna `true` → la extracción compartida tras consumo
+    saca el ended justo antes del `return true` colectivo
+    (`cola=0`, `tocoPendiente=false`). Observables asertados
+    tras la sonda: `SwitchOn` invertido exactamente una vez
+    respecto a la base, Diag con la subcadena GENÉRICA real
+    del formato de esta rama (`"UISwitch 0x"` == 1; el
+    genérico `"UIControl "` heredado de B160 == 0 — el switch
+    no emite ese formato—), `EventoActivo==true` (evento de
+    la acción iniciado), Δ`EventosBucle`==1 en la sonda (lo
+    incrementa el inicio de la acción), Δ`ToquesEntregados`
+    ==0 (la vía de switch retorna antes de incrementar). Log
+    literal: `on=true UIControl=0 UISwitchDiag=1 activo=true
+    cola=0 entregadosDelta=0 eventosDelta=1`. Drenado sin
+    repetición: el evento de la acción iniciado en la sonda
+    se cierra por la vía del arnés B93 (`SvcEventoFin`
+    directa como `tapSwitchB93`: el stub de retorno oscila
+    FFE0/FFE4 en este fixture y `Ejecutar` no lo termina —
+    medido con 200000 pasos, declarado en el test—) y la cola
+    ya quedó vacía por la extracción: estado sostenido
+    invertido, Diag UISwitch TOTAL == 1 en todo el escenario,
+    Δ ambos contadores == 0 en el drenado (totales:
+    `EventosBucle`==1 solo sonda, `ToquesEntregados`==0), sin
+    marcas. La extracción compartida tras consumo cubre el
+    último eslabón sin producción nueva: tests-only. Sin
+    began intermedio afirmado.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

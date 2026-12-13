@@ -14145,6 +14145,103 @@
     en la sonda ni al drenar, y el slider nunca cambia en ningún
     tramo del retenido. Sin began/moved intermedio afirmado fuera
     de los declarados (armado + retenido).
+  - SEGUIMIENTO B201 (commit `32275b0`, tests-only): guarda
+    solo-began con began pendiente sobre un UISlider y pan
+    armado, coords != origen
+    (`TestIdleBeganSliderPanActivoB201`): complemento con slider
+    de B197 (began sobre colección con pan: guarda anterior al
+    bloque pan, rearme en C1 al drenar sin seleccionar nunca el
+    retenido) y B181 (began sobre tab con pan). DESVIACIÓN
+    DECLARADA frente a la premisa de rearme del texto encargado
+    (fijada por lectura ANTES de montar, según el refuerzo, y
+    declarada en el primer informe intermedio): al drenar el
+    began@C1 el pan NO se rearma —la captura began de slider
+    (`enviarToqueSelector`, `dyld.go:5165-5183`: «began sobre un
+    UISlider lo captura ANTES que el pan de scroll»,
+    `dyld.go:5158-5164`) precede a la captura de pan
+    (`dyld.go:5360`) y retorna antes de ella: el drenado CAPTURA
+    el slider (`sliderActivo=true`, Diag de gesto iniciado,
+    valor aún intacto porque «began solo no aplica valor»,
+    `dyld.go:5162-5164`) y el pan queda armado SIN rearmar
+    (origen C0 intacto, sin aplicar pan). La sonda sí cumple la
+    premisa encargada (guarda solo-began anterior al bloque pan,
+    slider no capturado en la sonda). Secuencia real sin
+    manipular latch/`panActivo`: (a) began@C0=(160,40) entregado
+    directo sobre el scroll que ARMA el pan (origen leído de
+    `panX0/panY0`, `panScroll` leído; adjunto de refresh del
+    escenario B115: con dy>umbral la sonda NO debe disparar el
+    pull —arranques==0 con adjunto es observable y refuerza que
+    la guarda frena antes del bloque pan—); (b) evento ocupado
+    abierto y segundo touchesBegan@C1=(160,166) encolado SIN
+    entregar por `EnviarToque` began con bucle ocupado, DENTRO
+    del frame efectivo del UISlider añadido al fixture verificado
+    POR OBSERVABLE (geometría leída del modelo: slider
+    `(20,150,200,32)` con rango 0..100; C1 dentro re-derivado de
+    esos campos: un ended fijaría el valor proporcional frac=0.7
+    (70), distinto del previo; valor PREVIO capturado sin
+    manipularlo: 25) y con coords != origen (dy=126>60 desde C0,
+    declarado); (c) cierre sin preservar ⇒ terminada con latch
+    liberado B138 por camino real. Fixture declarado: slider
+    añadido al fixture B115 por escritura directa del modelo con
+    objeto libre `0x4700` (distinto del `0x4300` del scroll del
+    fixture B27, como en B199/B200; vista UISlider
+    `(20,150,200,32)` rango 0..100 valor 25, target/acción
+    registrados) + stub ARM `bx lr` `@0x7400` para la acción
+    valueChanged (no ejercido en sonda; ejercido en el cierre
+    vía Ejecutar). MEDIDO en sonda (guarda trazada anterior al
+    bloque pan por lectura de esta rama): guarda-latch pasa →
+    guard B143 no sale (pendiente no bypass) → GUARDA SOLO-BEGAN
+    retorna `false` ANTES del bloque pan (`dyld.go:7516-7518`).
+    Observables asertados tras la sonda: pan SIGUE ARMADO con
+    `panX0/panY0`==C0 intactos leídos del modelo (no solo
+    `panActivo=true`), sin disparo (arranques sin delta sobre la
+    base, refrescando false sostenido pese a dy>umbral con
+    adjunto, offset intacto leído), slider NO capturado
+    (valor==previo leído del modelo, `sliderActivo==false`
+    leído, Diag de slider sin delta, sin marcas,
+    `EventoActivo==false`), began intacto en cola por sel/coords
+    reasertadas con espejo a C1, Δ`ToquesEntregados`==0 y
+    Δ`EventosBucle`==0 asertados contra bases. Log literal:
+    `refrescando=false panActivo=true origen=(160,40) offsetY=0
+    arranques=0 UIControl=0 sliderDiag=0 gesto=0 activo=false
+    cola=1 entregadosDelta=0 eventosDelta=0 valor=25
+    sliderActivo=false`. Después drena por producción vía
+    `Ejecutar` en terminada (DESVIACIÓN DECLARADA arriba): la
+    captura began de slider toma el gesto (`sliderActivo=true`
+    leído, Diag UISlider gesto iniciado ==1 atribuido al
+    drenado, valor intacto, Δ ambos ==0 en ese tramo) y el pan
+    NO se rearme (`panX0/panY0`==C0 intactos leídos: la captura
+    retorna antes del bloque de pan). Mecanismo condicionado a
+    `sliderActivo` (verificado por lectura, lección B200): sin
+    `sliderActivo` el began no fija valor; con él armado, el
+    moved/ended sí fijan (`dyld.go:5185-5195`). El ended de
+    cierre declarado a las mismas coords C1 se entrega por
+    producción con `sliderActivo` armado y SÍ fija el valor
+    exactamente una vez por esa vía (`aplicarSliderDesdeX`
+    absoluto, `dyld.go:5191-5195`: 25->70, Δ`EventosBucle`==1
+    en ese tramo, Δ`ToquesEntregados`==0, Diag valueChanged
+    TOTAL == 1 solo por el cierre), sin disparo espurio del
+    pull. Diag de arranques TOTAL == 0 en todo el escenario
+    (sonda 0 + drenado began 0 + cierre 0: ningún tramo disparó
+    el pull), refrescando false sostenido, cola vacía, sin
+    marcas (el pan queda armado sin rearmar ni cerrar: hecho
+    medido de la captura de slider, declarado). La vía de cierre
+    del evento valueChanged al cierre fue medida por
+    bifurcación declarada desde la cabecera del test:
+    `Ejecutar` en terminada SÍ terminó el evento en exactamente
+    2 pasos ASERTADOS en la rama Ejecutar (Fatal si difiere;
+    medido, sin cierre por arnés en este pin). Contraste
+    obligatorio en una frase: B197 fijó esta guarda con
+    colección (coords!=origen: frena antes del bloque pan,
+    rearme en C1 al drenar sin seleccionar nunca el retenido);
+    B200 fijó el moved sobre slider con pan (bloque pan consume
+    sin extraer, slider nunca capturado); aquí el began sobre
+    slider ni siquiera alcanza el bloque pan en la sonda, y al
+    drenar la captura began de slider (anterior a la de pan)
+    toma el gesto sin fijar valor todavía: el valor solo cambia
+    una vez, en el ended de cierre declarado. Sin began/moved
+    intermedio afirmado fuera de los declarados (armado +
+    retenido).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

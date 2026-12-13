@@ -21256,6 +21256,9 @@ func TestIdleBeganToolbarPanActivoB221(t *testing.T) {
 	if tbDiagTotal < gestoTotal {
 		t.Fatalf("Diag UIToolbar TOTAL=%d < gesto=%d (inconsistente: el gesto es un subconjunto)", tbDiagTotal, gestoTotal)
 	}
+	if tbDiagTotal != 2 {
+		t.Fatalf("Diag UIToolbar TOTAL=%d, esperado exactamente 2 (gesto del drenado + despacho del cierre; menor del crítico B221 fijado por aserción)", tbDiagTotal)
+	}
 	if arranquesTotal != 0 {
 		t.Fatalf("Diag de arranques TOTAL=%d, esperado exactamente 0 en todo el escenario (sonda 0 + drenado began 0 + cierre 0: ningún tramo disparó el pull)", arranquesTotal)
 	}

@@ -10051,6 +10051,37 @@
     iniciado). Sin doble lectura del ítem ni pérdida:
     tests-only sin producción (el arreglo de no-consumo no
     procede: la sonda ni siquiera entra al bloque).
+  - SEGUIMIENTO B143 (commits `1b60e27` arreglo, `5c06a17`
+    test): caso solo-bypass con el latch LIBERADO a mano
+    (única manipulación declarada:
+    `ToquesUIKit=false` en el fixture tras el montaje real —
+    estado que producción solo alcanza en el instante interno
+    del drenado FIFO de `Paso`, `maquina.go:1154`, NO un
+    camino real completo). MEDIDO pre-arreglo: la sonda idle
+    SÍ entraba al bloque pan (guard superado) y consumía las
+    coords del bypass como ended del pan — disparo del pull
+    con `panActivo=false` y el bypass intacto en cola
+    (doble lectura del mismo ítem: coords-pan en la sonda +
+    entrega bypass posterior; rojo literal:
+    `tras sonda solo-bypass-liberado: refrescando=true
+    panActivo=false cola=1` /
+    `la sonda idle consumió las coords del bypass como ended
+    del pan y disparó el pull (doble lectura del ítem
+    bypass)` FAIL). ARREGLO mínimo condicionado
+    (`dyld.go`, bloque pan del idle): si el ítem pendiente
+    (último encolado, `tocoPendiente`) es bypass y NO hay
+    ningún ended legado con esas coords en la cola, el bloque
+    pan NO consume esas coords (retorna sin tocar el pan ni
+    caer a la cadena idle de abajo: la sonda sale sin
+    disparo, pan sigue vivo, bypass intacto); con ended
+    legado presente (p. ej. bypass detrás con mismas coords,
+    B141) el bloque pan consume el legado como hasta ahora
+    (extracción B141 intacta). Tras el arreglo: sonda sin
+    consumo (sin disparo, pan vivo, bypass en cola), drenado
+    posterior entrega el bypass exactamente una vez por su
+    camino (marca única, delta `ToquesEntregados` == 1 en ese
+    tramo, Diag de arranques == 0 en todo) y B27/B115–B141
+    verdes en la corrida focal.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

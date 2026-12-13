@@ -4638,12 +4638,25 @@
       "prioridad": 4,
       "dependencias": ["A139-SESENTADOS-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==63 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto difiere de lo anticipado, declararlo medido sin forzar", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==62 en orden ascendente, Y observación de histograma (hueco 61-62 cerrado por medición consecutiva y siguiente valor tras 63, recomputados en esta corrida) registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A139 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "767e9739",
       "evidencia": "A139 integrada (ningún bloque con 62 pasos; hueco 61-62 cerrado por medición consecutiva —histograma recomputado por autor y crítico con siguiente valor 63 con 1 bloque thumb:0x69ECA blx-reg y tras él 65 con 1 bloque thumb:0x6A1C6 extender, [63-100]=5/363 con cierre 18+5=23 y 455+363=818—); los de exactamente 63 nunca se han medido con predicado propio (la anticipación viene solo del histograma A59)",
       "proxima_accion": "Emitir las claves con pasosPropios==63 con grupo y alcance-por-cierre (o declarar el conteo medido si difiere) y registrar el cierre del hueco 61-62 en prosa"
+    },
+    {
+      "id": "A141-SESENTACUATRO-PASOS-64",
+      "objetivo": "Bloques con exactamente 64 pasos propios: lista literal de las claves con pasosPropios==64 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, dentro del rango [11-100] de A67, o ausencia medida declarada sin forzar (el histograma de A140 anticipa hueco 64 sin bloques, a recomputar sin hardcodear; registrar la observación en prosa como en A102/A106-A140, incluida la misma rotulación en el handoff A.md verificada en A118)",
+      "prioridad": 4,
+      "dependencias": ["A140-SESENTATRES-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==64 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==63 en orden ascendente, Y observación de histograma (hueco 64 y siguiente valor 65 con su conteo, recomputada en esta corrida) registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A140 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "494723c1",
+      "evidencia": "A140 integrada (1 bloque con 63 pasos emitido por el camino genérico: thumb:0x69ECA blx-reg, alcance-por-cierre 54/1662, patrón {} k=0 —histograma recomputado por autor y crítico con hueco 61-62 cerrado en 62, siguiente valor tras 63 en 65 con 1 bloque thumb:0x6A1C6 extender, [64-100]=4/300 con cierre 19+4=23 y 518+300=818—); los de exactamente 64 nunca se han medido con predicado propio",
+      "proxima_accion": "Emitir las claves con pasosPropios==64 (o ausencia medida) y registrar el hueco 64 en prosa"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

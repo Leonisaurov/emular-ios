@@ -4924,12 +4924,25 @@
       "prioridad": 4,
       "dependencias": ["B179-IDLE-ENDED-TAB-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo) + moved@C1 pendiente sobre el item destino de la tab bar del fixture (hit verificado por observable; coords != origen declaradas; adjunto según tu escenario B115 si aplica): sonda fija consumo por bloque pan (pull/offset atribuidos a la sonda), tab NO seleccionada, extracción nula declarada (la búsqueda touchesEnded no casa el moved)", "drenado: el moved se entrega exactamente una vez por su vía real declarada SIN seleccionar el tab nunca (conteo estricto Diag/selección==0 en todo el escenario), Δ totales atribuidos por tramos; cierre rotulado con exactitud", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B179 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "ba215da",
       "evidencia": "B179 integrada (ended sobre tab con pan armado: el bloque pan consume+extrae antes que la cadena, tab nunca seleccionada, PASS en destino); el moved pendiente sobre tab con pan armado (B174 lo fijó para botón y B148 sin control de por medio) no está medido",
       "proxima_accion": "Medir moved sobre tab con pan armado por la sonda idle y fijar consumo, no-extracción y drenado sin seleccionar nunca"
+    },
+    {
+      "id": "B181-IDLE-BEGAN-TAB-PANACTIVO",
+      "objetivo": "Medir la guarda solo-began con began pendiente sobre un item de tab bar y pan armado (coords != origen): la sonda sale sin consumir por la guarda (pan armado intacto con origen C0, tab nunca seleccionada); al drenar, el began retenido rearme el pan con origen en sus coords sin seleccionar el tab; el ended de cierre selecciona el tab exactamente una vez",
+      "prioridad": 4,
+      "dependencias": ["B180-IDLE-MOVED-TAB-PANACTIVO"],
+      "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo) + segundo touchesBegan@C1 pendiente sobre el item destino de la tab bar del fixture (hit verificado por observable; coords != origen declaradas): sonda fija salida por la guarda solo-began anterior al bloque pan (pan armado intacto con origen C0, tab nunca seleccionada, began intacto en cola) con Δ atribuidos por tramos y líneas", "drenado: el began retenido rearme el pan con origen C1 sin seleccionar el tab nunca en ese tramo; ended de cierre a C1 selecciona el tab exactamente una vez atribuida solo a ese tramo (conteo estricto), Δ totales atribuidos por tramos, cola vacía", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B180 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "390e042",
+      "evidencia": "B180 integrada (moved sobre tab con pan armado: el bloque pan consume sin extraer el moved, tab nunca seleccionada ni en sonda ni al drenar, PASS en destino); el began pendiente sobre tab con pan armado y coords!=origen (guarda solo-began anterior al bloque pan: sonda sin consumo y rearme en C1 al drenar sin seleccionar nunca el retenido) no está fijado (B176 lo fijó para botón y B157 sin control de por medio)",
+      "proxima_accion": "Medir began sobre tab con pan armado por la sonda idle y fijar salida por guarda solo-began y rearme al drenar sin seleccionar nunca el tab en el retenido"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

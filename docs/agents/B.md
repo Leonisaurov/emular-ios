@@ -9647,8 +9647,8 @@
     literal en el volcado abajo; en verde tras el arreglo).
     Diseño en dos mitades, ambas condicionadas: (1)
     LIBERACIÓN condicionada — al quedar sin evento activo en
-    `FinalizarEvento` (rama de ámbitos `maquina.go:858` y
-    rama legacy `:923`), se libera `ToquesUIKit=false` SOLO
+    `FinalizarEvento` (rama de ámbitos `maquina.go:864-866` y
+    rama legacy `:926-928`), se libera `ToquesUIKit=false` SOLO
     si hay toque encolado (`tocoPendiente=true` o cola no
     vacía) y sigue sin evento activo tras el drenado bypass;
     sin toque encolado el latch queda como está (guard B27
@@ -9660,7 +9660,9 @@
     consumo (último `touchesEnded` con las coords consumidas;
     si la cola queda vacía se limpian
     `tocoPendiente/colaToqueSel`, si quedan ítems se
-    recalculan desde la nueva cabeza de cola) de modo que el
+    recalculan desde el nuevo último ítem de la cola
+    —invariante de enqueue: `tocoPendiente` refleja el último
+    encolado, `dyld.go:7510-7511`—) de modo que el
     drenado FIFO posterior no lo re-entrega: entrega única
     en ambas vías, orden FIFO del resto intacto. Evidencia:
     el mismo gesto de B137 (began directo con latch/panActivo,
@@ -9673,13 +9675,24 @@
     dy=60 consume sin inicio, deshabilitado consume sin
     inicio y rehabilitar + gesto nuevo completo dispara una
     vez; el drenado posterior no re-entrega (sin segundo
-    disparo, delta 0 en todo).
+    disparo, delta 0 en todo). CASO LÍMITE medido
+    (condición B138, tests-only, sin arreglo nuevo):
+    `TestPullDespacharExtraccionLimiteB138` monta
+    [ended@C, moved@C] en terminada: la extracción busca el
+    último `touchesEnded` con las coords consumidas y extrae
+    el ended (índice 0), dejando el moved solo en cola
+    (`tocoPendiente` recalculado desde ese nuevo último
+    ítem); al drenar después, el moved restante se entrega a
+    la cadena genérica sin redisparar el pull (hecho del
+    modelo fijado tal cual — ni doble entrega ni pérdida en
+    este caso—; con dos ended@C quedaría el primero para el
+    FIFO posterior, no medido aquí).
     ```
     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPullDespacharToquesBloque' -v ./maquina/   (antes del arreglo)
-        pullrefresh_despachar_b137_test.go:98: latch no liberado al quedar sin evento con toque encolado (liberación condicionada B138)
+        pullrefresh_despachar_b137_test.go:50: latch no liberado al quedar sin evento con toque encolado (liberación condicionada B138)
     --- FAIL: TestPullDespacharToquesBloqueB138 (0.00s)
     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPullDespacharToquesBloque' -v ./maquina/   (tras el arreglo)
-        pullrefresh_despachar_b137_test.go:104: pull-despachar-bloque: idle consume y extrae el ended (dy100 una vez, dy60/deshab sin inicio)
+        pullrefresh_despachar_b137_test.go:102: pull-despachar-bloque: idle consume y extrae el ended (dy100 una vez, dy60/deshab sin inicio)
     --- PASS: TestPullDespacharToquesBloqueB138 (0.00s)
     ok  \tnucleo/maquina\t0.003s
     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestScrollPanIdleIntercalado|TestPull' ./maquina/

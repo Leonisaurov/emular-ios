@@ -101,3 +101,68 @@ func TestPullDespacharToquesBloqueB138(t *testing.T) {
 	medir(t, true, 100)
 	t.Logf("pull-despachar-bloque: idle consume y extrae el ended (dy100 una vez, dy60/deshab sin inicio)")
 }
+
+// TestPullDespacharExtraccionLimiteB138 (caso límite de la
+// extracción B138, tests-only): cola [ended@C, moved@C] con
+// C=(160,200) — el último encolado es un moved, no el ended
+// consumido por coords (colaToqueX/Y = último encolado). La
+// extracción busca el ÚLTIMO touchesEnded con las coords
+// consumidas: extrae el ended (índice 0) y deja el moved. Se
+// fija por ejecución qué queda en cola tras la sonda idle y
+// qué se re-entrega al drenar después (sin doble disparo del
+// pull: el moved restante cae a la cadena genérica con el pan
+// ya cerrado), sin «arreglar» este hecho en esta corrección.
+func TestPullDespacharExtraccionLimiteB138(t *testing.T) {
+	m, _, ref := crearPullB115(t, true, true, 0)
+	enviarPanB27(t, m, "began", 160, 100)
+	if !m.panActivo || !m.ToquesUIKit {
+		t.Fatalf("precondición: panActivo=%v latch=%v, esperado true/true", m.panActivo, m.ToquesUIKit)
+	}
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "ended", 160, 200)
+	enviarPanB27(t, m, "moved", 160, 200)
+	if len(m.colaToques) != 2 {
+		t.Fatalf("precondición: cola=%+v, esperado [ended, moved]", m.colaToques)
+	}
+	cerrarEventoPanB27(m)
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138)", m.terminada, m.ToquesUIKit)
+	}
+	eventos0 := m.HLE.EventosBucle
+	m.DespacharEventoUI()
+	// Tras la sonda: pull disparado una vez, ended extraído,
+	// queda solo el moved (último ítem, tocoPendiente recalculado).
+	if !refrescandoB74(t, m, ref) {
+		t.Fatal("sonda idle con [ended,moved] no disparó el pull, esperado true una vez")
+	}
+	if m.panActivo {
+		t.Fatal("pan sigue activo tras la sonda, esperado cerrado por el bloque idle")
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("cola tras sonda=%d, esperado 1 (queda el moved)", len(m.colaToques))
+	}
+	if resto := m.colaToques[0]; resto.sel != "touchesMoved:withEvent:" || resto.bypass || resto.x != 160 || resto.y != 200 {
+		t.Fatalf("resto en cola=%+v, esperado moved@C sin bypass", resto)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesMoved:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 200 {
+		t.Fatalf("tocoPendiente recalculado=%v sel=%q coords=(%v,%v), esperado moved (160,200) del nuevo último ítem",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	// Drenado posterior: el moved restante se entrega a la
+	// cadena genérica (pan ya cerrado) sin redisparar el pull.
+	for i := 0; i < 600 && (len(m.colaToques) > 0 || m.EventoActivo); i++ {
+		_ = m.Ejecutar(1)
+	}
+	if len(m.colaToques) != 0 {
+		t.Fatalf("cola final=%d, esperado 0 tras drenar el moved restante", len(m.colaToques))
+	}
+	if !refrescandoB74(t, m, ref) {
+		t.Fatal("el refresco se apagó al drenar el moved restante, esperado true sostenido (sin segundo disparo)")
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("extracción límite: delta EventosBucle=%d, esperado 0 medido", delta)
+	}
+	t.Logf("pull-extraccion-limite: extrae el ended, queda el moved y se entrega sin redisparar")
+}

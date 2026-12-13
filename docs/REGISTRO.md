@@ -20721,3 +20721,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A94/B133-crítica en curso; el frente V queda libre tras V49.
+
+### 2026-12-13 07:45 — A94 integrada (ausencia medida de bloques de 17 pasos); A95 asignada
+- Objetivo: integrar A94 (predicado `pasosPropios==17` sin resultado) tras crítica APROBAR.
+- Hecho: cherry-pick `f5a96ba`..`10cab12` → `main` (`0fe7238`..`db13c51` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico ejecutando un binario compilado por él y retirado con `rm -f` puntual sobre la IPA de referencia con 10000000 pasos explícitos, más recomputo externo suyo en python3 desde sus líneas A59_BLOQUE): el predicado itera el inventario completo de 103 con la misma magnitud construida contando la traza (espejo de A78–A93, que en este mismo tipo de corrida sí encontraron bloques) y el recomputo externo da ==17 = ∅ con distribución coherente (==11..==16 con sus fichas, ==18 poblado con 2, ==19/==20 con 1 c/u en su recomputo, >100 con 31) — el cero no está fabricado ni ocultado. Reconciliación en la misma corrida: `[11-100]` de A67 = 23/818 presente e idéntico, subconjuntos ==11 (1/11), ==12 (1/12), ==13 (1/13), ==14 (1/14), ==15 (0/0), ==16 (1/16) y ==17 (0/0) dentro de él en orden ascendente (5 bloques/66 pasos ≤ rango) sin vender A67 como emisor del subconjunto, suma de los 103 = 1663693 y 34 ceros de A66 idénticos; la partición [2-10] de A87 sigue intacta. Lectura acotada a «ausencia medida en esta traza»: sin porqué ni viabilidad (D5 fuera), límite del alcanzador mantenido (sin bloque que lo requiera, como en A80/A82/A92). Gate `./recompilador ./cpu` verde en destino. Creada A95 (bloques con exactamente 18 pasos propios) asignada a A.
+- Comando: `git cherry-pick f5a96ba 392f253 10cab12`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A95/B133-navItem en curso; el frente V queda libre tras V49.

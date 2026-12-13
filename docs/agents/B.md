@@ -13303,6 +13303,101 @@
     tramos (sonda == todos los Δ; drenado == 0 porque no queda
     nada), cola vacía. Sin began/moved intermedio afirmado fuera
     del began armado declarado.
+  - SEGUIMIENTO B192 (commit `675679f`, tests-only): precedencia
+    del bloque pan con moved pendiente sobre una fila de
+    UITableView y pan armado, coords != origen
+    (`TestIdleMovedTablaPanActivoB192`): complemento con tabla de
+    B174 (moved sobre botón con pan: el bloque pan consumía sin
+    extraer el moved, drenado genérico sin accionar) y B180
+    (moved sobre tab con pan: consume sin extraer, tab nunca
+    seleccionada). Verificación previa del encargo: el texto
+    recibido describe exactamente este escenario (moved sobre
+    tabla con coords!=origen, pan armado, precedencia del bloque
+    pan sin seleccionar nunca) y coincide con la lectura de esta
+    rama; sin discrepancia. Secuencia real sin manipular
+    latch/`panActivo`: (a) began@C0=(160,40) entregado directo
+    sobre el scroll que ARMA el pan (origen leído de
+    `panX0/panY0`, `panScroll` leído; adjunto de refresh del
+    escenario B115/B174/B180/B191: el disparo del pull en la sonda
+    es la evidencia fuerte junto al offset); (b) evento ocupado
+    abierto y touchesMoved@C1=(160,216) encolado SIN entregar por
+    `EnviarToque` moved con bucle ocupado, DENTRO de la fila
+    destino de la UITableView añadida al fixture verificado POR
+    OBSERVABLE (geometría leída del modelo: tabla
+    `(0,150,320,200)` con 3 filas de `altoFilaTabla`=44 en sección
+    simple sin cabecera; fila destino re-derivada por la regla de
+    esta rama (y-effY)/altoFila == 1; selección previa capturada
+    sin manipularla: sec=-1, fila=-1) y con coords != origen
+    (dy=176>60 desde C0, declarado: ejerce la rama de consumo con
+    disparo de pullrefresh por el adjunto); (c) cierre sin
+    preservar ⇒ terminada con latch liberado B138 por camino
+    real. Fixture declarado: tabla añadida al fixture B115 por
+    escritura directa del modelo con objeto libre `0x4500`
+    (distinto del `0x4300` del scroll del fixture B27, como en
+    B191) + stubs: Thumb `bx lr` `0x4770@0x7100` para el IMP
+    moved de VistaPrueba (ejercido al drenar por la cadena
+    genérica con handler, como en B174/B180/B187) y ARM `bx lr`
+    `@0x7200` para el delegate de la tabla (no ejercido: ni la
+    sonda ni el drenado lo inician). MEDIDO en sonda (precedencia
+    trazada con líneas de esta rama): guarda-latch pasa → guard
+    B143 no sale (pendiente no bypass) → guarda solo-began no
+    aplica (sel moved) → BLOQUE PAN rama de consumo con
+    coords!=origen (`dyld.go:7520` en esta rama: `aplicarPan(x,y)`
+    `:7521`; dispara el pullrefresh una vez si dy>umbral con
+    adjunto —dy=176>60 en el tope, Diag de arranques atribuido a
+    la sonda sobre la base pre-sonda—; cierra el pan como gesto
+    consumido también para moved —`panActivo=false`
+    incondicional en la rama, `:7522`—; extracción por
+    touchesEnded+C1 excluyendo bypass NO encuentra candidato
+    porque el pendiente es moved (`:7534`: el ítem moved queda
+    intacto en cola, `tocoPendiente` recalculado a él
+    `:7543-7545`); retorna `true` sin iniciar evento — la cadena
+    idle (tabla/…) ni se alcanza). Log literal:
+    `refrescando=true panActivo=false offsetY=0 arranques=1
+    UIControl=0 tablaDiag=0 activo=false cola=1
+    entregadosDelta=0 eventosDelta=0 sel=(-1,-1)`. Observables
+    asertados tras la sonda: pan cerrado por consumo, pull
+    disparado exactamente una vez (refrescando true por getter),
+    offset leído del modelo (en el tope, dy descendente clampea
+    a 0: no sube respecto al previo), tabla NO seleccionada
+    (selección==previa leída del modelo, Diag UITableView sin
+    delta, sin marcas, `EventoActivo==false`: el consumo no
+    inicia evento en esta rama), moved intacto en cola por
+    sel/coords reasertadas con espejo recalculado a él,
+    Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 en la sonda
+    atribuidos a la vía del bloque pan (retorna antes de
+    incrementar e iniciar). Después drena por producción
+    (`Ejecutar` en terminada, AtenderFlujoEventos): el moved se
+    entrega exactamente una vez por la cadena genérica con el
+    pan ya cerrado por la sonda —endpoint de
+    `enviarToqueSelector` con handler (`dyld.go:5498-5501`:
+    inicia el evento del IMP e incrementa `ToquesEntregados`
+    sin sumar `EventosBucle` en este tramo, Δ`ToquesEntregados`
+    drenado==1 y Δ`EventosBucle` drenado==0 medidos, como en
+    B187) SIN seleccionar la fila nunca (los moved no seleccionan
+    filas en la entrega real: el despachador de tabla solo corre
+    para touchesEnded, verificado por lectura de
+    `enviarToqueSelector` en esta rama; conteo estricto
+    selección==previa y Diag UITableView==0 de principio a fin
+    del drenado del moved). Sin ended de cierre afirmado en este
+    escenario (como en B174/B180/B187): la secuencia termina con
+    el drenado del moved —cola vacía, selección intacta—;
+    ningún tramo selecciona la fila de principio a fin. Δ
+    totales por tramos (sonda 0/0 + drenado 1/0), refrescando
+    true sostenido desde la sonda, pan sigue cerrado (sin began
+    intermedio), sin marcas. La vía de cierre del evento
+    genérico al drenar es SOLO `Ejecutar` en terminada, SIN rama
+    fallback de arnés en el código (condición de destino en
+    B189): la aserción de pasos es incondicional en el test
+    (exactamente 3 pasos, Fatal si difiere; medido, sin cierre
+    por arnés en este pin ni en el código). Contraste obligatorio
+    en una frase: B174 fijó el moved sobre BOTÓN con pan
+    (consumo sin extracción, drenado genérico sin accionar);
+    B191 fijó el ended sobre TABLA con pan consumido+extraído sin
+    seleccionar nunca; aquí el moved sobre tabla ni se selecciona
+    en la sonda ni al drenar, y la tabla nunca cambia en ningún
+    tramo del retenido. Sin began/moved intermedio afirmado fuera
+    de los declarados (armado + retenido).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

@@ -10798,6 +10798,70 @@
     ni siquiera alcanza la sub-rama (frena el latch de
     entrada), declarado como hecho medido distinto de la
     hipótesis inicial de la tarea.
+    CORRECCIÓN B159 (veredicto RECHAZAR del crítico modo B a
+    la entrega anterior; commits `b1d2a30` arreglo, `1709239`
+    test): el pin (b) anterior quedó aceptable con nota de
+    nombre; el pin (a) endurecía como esperado una DOBLE
+    ENTREGA — tras desarmar el pan con ended pendiente en el
+    origen, la guarda no-ended dejaba pasar el ended y el
+    FALLBACK DE TAP iniciaba un evento genérico touchesEnded
+    SIN extraer el ítem de la cola (la extracción vive solo
+    en la rama de consumo coords!=origen), y después el
+    drenado FIFO entregaba el mismo ended otra vez, ahora
+    contado: dos inicios del mismo IMP para un solo gesto
+    (el primero no contado, el segundo contado;
+    `EventoActivo=true` con cola=1 tras la sonda era el
+    observable). La prosa anterior («el fallback entrega el
+    genérico» + «se entrega exactamente una vez al drenar»)
+    bendecía ambas como si fueran la misma entrega única.
+    El hallazgo medido anterior NO se reescribe: se cita
+    como evidencia del defecto. Rojo de esta corrección
+    (pin (a) re-asertado como entrega exactamente una vez EN
+    TOTAL sobre el código sin el arreglo): `tras sonda
+    pin-a: refrescando=false panActivo=false activo=true
+    cola=1 entregadosDelta=0 eventosDelta=0` / `la sonda
+    inició un evento genérico touchesEnded sin extraer el
+    ítem (doble inicio del mismo IMP: sonda + drenado),
+    esperado EventoActivo=false (entrega única total al
+    drenar)` FAIL. ARREGLO mínimo en la sub-rama de tap
+    (`dyld.go`): tras desarmar el pan con pendiente
+    touchesEnded en el origen, retornar `true` SIN sintetizar
+    (no caer a la cadena de controles ni al fallback): el
+    ítem ended queda en cola y su entrega única contada la
+    hace el drenado FIFO posterior. Solo esa rama: sin
+    pendiente el comportamiento queda como hasta ahora (la
+    condición sigue desarmando y no retorna ahí — brazo
+    inalcanzable en la práctica según el pin (b) corregido—);
+    rama de consumo, guardas B143/solo-began/no-ended, cadena
+    idle para otros estados, fallback para el resto y
+    extracción intactos. Tras el arreglo el pin (a) aserta
+    entrega exactamente una vez EN TOTAL (sonda sin evento
+    iniciado `EventoActivo==false` + drenado único contado:
+    Δ`ToquesEntregados` TOTAL == 1 atribuido solo al
+    drenado, Δ`EventosBucle` TOTAL == 0 medido por la vía
+    genérica ejercida), manteniendo asertada la mitad
+    conservada (desarme por sub-rama sin disparo Δ0/0 e ítem
+    intacto). PIN (b) RENOMBRADO a
+    `TestIdleLatchEntradaSinPendienteB159`: fija la GUARDA DE
+    ENTRADA POR LATCH (`dyld.go:7472`: sale antes de la
+    sub-rama de tap, la cadena y el fallback con el latch
+    `ToquesUIKit=true` que la captura began pone y el drenado
+    no limpia en ese estado), NO la cobertura de la rama
+    `!tocoPendiente` de la condición B158. Argumento de
+    inalcanzabilidad acotada registrado: con `panActivo`
+    armado, el estado tocoPendiente=false + latch=false no es
+    construible por camino real (toda liberación del latch
+    exige ítem drenado o encolado —B138 solo libera con cola
+    no vacía— y la captura began repone el latch al drenar lo
+    que armó el pan); la rama `!tocoPendiente` queda
+    preservada por lectura y sin ejecutor posible por camino
+    real — el hueco 2b queda ACOTADO, no cerrado. Regresión
+    acotada ejecutada y verde: tap legítimo sin desplazamiento
+    por vía directa e idle existentes (B27 tap/intercalado,
+    B138 bloque, B117 idle, B155/B156/B157/B158) + pull y
+    botones/demo completos; ningún test previo esperaba el
+    evento genérico del fallback tras desarmar con ended
+    pendiente (verificado ejecutando la suite completa).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

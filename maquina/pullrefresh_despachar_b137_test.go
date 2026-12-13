@@ -3830,3 +3830,184 @@ func TestIdleEndedSinPanFalloB160(t *testing.T) {
 	}
 	t.Logf("idle-ended-fallo: sin consumo la sonda se abstiene sin extraer ni sintetizar; el drenado entrega contado una vez")
 }
+
+// TestIdleEndedTabBarSinPanB161 (segundo eslabón de la cadena
+// idle || de B160-corrección, tests-only salvo arreglo si
+// algún eslabón difiere): la extracción tras consumo (una
+// sola, compartida) solo estaba fijada para el botón (primer
+// eslabón, cortocircuito). Aquí el consumidor es
+// despacharTabBarUIKit: ended sin pan pendiente con coords
+// sobre el hueco del segundo item de la tab bar del fixture
+// B20/B66, fuera del botón (este fixture no registra botones:
+// el primer eslabón retorna false por len==0, trazado). La
+// sonda debe consumir en tab (selección exclusiva + Diag +
+// evento del delegate), extraer el ended justo antes del
+// return true colectivo y no repetir nada al drenar (entrega
+// exactamente una vez EN TOTAL). Montaje real como B160:
+// bucle ocupado + EnviarToque ended encolado sin entregar +
+// cierre sin preservar ⇒ terminada con latch liberado B138,
+// sin manipular latch/panActivo/selección previa y sin began
+// de scroll. Fixture declarado: stub ARM bx lr para el IMP
+// del delegate tabBar:didSelectItem: @0x7200 (termina el
+// evento iniciado en la sonda).
+func TestIdleEndedTabBarSinPanB161(t *testing.T) {
+	m, barObj, items := crearTabB20(t)
+	m.Memoria.Escribir32(0x7200, 0xE12FFF1E) // tabBar:didSelectItem:: bx lr (ARM)
+	// Geometría e items leídos POR OBSERVABLE del modelo:
+	barra := m.HLE.Vistas[barObj]
+	if barra == nil || barra.Clase != "UITabBar" || len(barra.TabItems) != 3 {
+		t.Fatalf("precondición barra=%+v, esperada UITabBar con 3 items", barra)
+	}
+	if barra.Rect != [4]float32{0, 0, 320, 49} {
+		t.Fatalf("precondición frame barra=%v, esperado (0,0,320,49)", barra.Rect)
+	}
+	for i, it := range barra.TabItems {
+		if it != items[i] {
+			t.Fatalf("precondición TabItems[%d]=0x%X, esperado 0x%X del fixture", i, it, items[i])
+		}
+	}
+	if len(m.HLE.Botones) != 0 {
+		t.Fatalf("precondición: Botones=%d, esperado 0 (el primer eslabón || retorna false por len==0; el consumidor debe ser tab)", len(m.HLE.Botones))
+	}
+	// C1=(160,24): hueco del segundo item (320/3≈106.7 → índice 1).
+	anchoHueco := barra.Rect[2] / float32(len(barra.TabItems))
+	indiceC1 := int((160 - barra.Rect[0]) / anchoHueco)
+	if indiceC1 != 1 || !(24 >= barra.Rect[1] && 24 <= barra.Rect[1]+barra.Rect[3]) {
+		t.Fatalf("precondición: C1=(160,24) índice leído=%d, esperado 1 dentro de la barra en Y", indiceC1)
+	}
+	if m.panActivo {
+		t.Fatal("precondición: panActivo=true sin began de scroll, esperado false")
+	}
+	// Selección previa capturada del modelo (sin manipularla).
+	if barra.TabSeleccionado != items[0] {
+		t.Fatalf("precondición: TabSeleccionado=0x%X, esperado primero 0x%X (fijado por setItems:)", barra.TabSeleccionado, items[0])
+	}
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "ended", 160, 24) // ended@C1 encolado sin entregar
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje: terminada=%v latch=%v panActivo=%v cola=%+v selPrevia=0x%X",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.colaToques, barra.TabSeleccionado)
+	// Pre-sonda completo:
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if m.panActivo {
+		t.Fatal("precondición: panActivo=true sin began, esperado false (sin pan)")
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el ended@C1", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesEnded:withEvent:" || it.x != 160 || it.y != 24 || it.bypass {
+		t.Fatalf("precondición ended=%+v, esperado ended (160,24) sin bypass en el hueco del segundo item", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 24 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesEnded (160,24)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if barra.TabSeleccionado != items[0] {
+		t.Fatalf("precondición: TabSeleccionado=0x%X antes de la sonda, esperado primero 0x%X intacto", barra.TabSeleccionado, items[0])
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	controlUI0, tabDiag0 := 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIControl accion:") {
+			controlUI0++
+		}
+		if strings.Contains(e.Mensaje, "UITabBar 0x") {
+			tabDiag0++
+		}
+	}
+	if controlUI0 != 0 || tabDiag0 != 0 {
+		t.Fatalf("precondición bases: UIControl=%d tabDiag=%d, esperado 0/0 antes de la sonda", controlUI0, tabDiag0)
+	}
+	// Sonda idle directa: botón false (sin modelos) → tab
+	// consume y extrae antes del return true colectivo.
+	m.DespacharEventoUI()
+	controlUISonda, tabDiagSonda := 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIControl accion:") {
+			controlUISonda++
+		}
+		if strings.Contains(e.Mensaje, "UITabBar 0x") {
+			tabDiagSonda++
+		}
+	}
+	t.Logf("tras sonda tab-sin-pan: sel=0x%X UIControl=%d tabDiag=%d activo=%v cola=%d entregadosDelta=%d eventosDelta=%d",
+		barra.TabSeleccionado, controlUISonda, tabDiagSonda, m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0)
+	if m.panActivo {
+		t.Fatal("la sonda armó el pan sin began, esperado sigue false")
+	}
+	if controlUISonda != 0 {
+		t.Fatalf("Diag UIControl tras sonda=%d, esperado 0 (el botón no consume: sin modelos en este fixture)", controlUISonda)
+	}
+	if tabDiagSonda != 1 {
+		t.Fatalf("Diag de tab tras sonda=%d, esperado exactamente 1 (la cadena consumió en el segundo eslabón)", tabDiagSonda)
+	}
+	if barra.TabSeleccionado != items[1] {
+		t.Fatalf("TabSeleccionado tras sonda=0x%X, esperado destino 0x%X (selección exclusiva del segundo item)", barra.TabSeleccionado, items[1])
+	}
+	if !m.HLE.ItemsTab[items[1]].Seleccionado || m.HLE.ItemsTab[items[0]].Seleccionado {
+		t.Fatalf("flags de selección: item1=%v item0=%v, esperado exclusiva en el destino", m.HLE.ItemsTab[items[1]].Seleccionado, m.HLE.ItemsTab[items[0]].Seleccionado)
+	}
+	if !m.EventoActivo {
+		t.Fatal("la sonda no inició el evento del delegate de tab, esperado activo (iniciarEvento4 + stub lo termina al drenar)")
+	}
+	if len(m.colaToques) != 0 {
+		t.Fatalf("cola tras sonda=%d (%+v), esperado 0: el ended consumido por tab se extrae antes del return (entrega única total)", len(m.colaToques), m.colaToques)
+	}
+	if m.tocoPendiente {
+		t.Fatal("tocoPendiente sigue true tras extraer el único ended en la sonda, esperado false")
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 1 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado exactamente 1 (el delegate incrementa al iniciar su evento)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 (la vía de tab no incrementa entregados)", delta)
+	}
+	// Drenado por producción: termina el evento del delegate
+	// (stub) y NO repite la selección.
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	pasos := 0
+	for pasos < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos++
+	}
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("drenado incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos)
+	}
+	if barra.TabSeleccionado != items[1] {
+		t.Fatalf("TabSeleccionado tras drenado=0x%X, esperado destino 0x%X sostenido (sin repetición)", barra.TabSeleccionado, items[1])
+	}
+	tabDiagTotal := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UITabBar 0x") {
+			tabDiagTotal++
+		}
+	}
+	if tabDiagTotal != 1 {
+		t.Fatalf("Diag de tab TOTAL=%d, esperado exactamente 1 en todo el escenario (sonda+drenado: selección única)", tabDiagTotal)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 0 {
+		t.Fatalf("tramo drenado: delta ToquesEntregados=%d, esperado 0 (sin segunda entrega del ended)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado 0", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 1 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado exactamente 1 (solo la sonda)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado 0 en todo el escenario", delta)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna", m.Mensajes)
+	}
+	t.Logf("idle-ended-tabbar: boton false, tab consume y extrae una sola vez en total; el drenado no repite la selección")
+}

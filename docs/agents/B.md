@@ -13077,7 +13077,7 @@
     began retorna antes del IMP del switch, como en B176—;
     ejercido solo en el cierre). MEDIDO en sonda (guarda trazada
     anterior al bloque pan por lectura de esta rama: guard B143
-    `dyld.go:7497-7508`, guarda solo-began `dyld.go:7516-7518`,
+    `dyld.go:7497-7508`, guarda solo-began `dyld.go:7595-7597`,
     bloque pan desde `dyld.go:7519`): guarda-latch pasa → guard
     B143 no sale (pendiente no bypass) → GUARDA SOLO-BEGAN
     retorna `false` ANTES del bloque pan. Observables asertados
@@ -13103,7 +13103,7 @@
     SIN togglear el switch nunca en ese tramo (los began no
     togglean switches en la entrega real: el despachador de
     switch solo corre para touchesEnded, verificado por lectura
-    de `enviarToqueSelector` en esta rama —`dyld.go:5481`—;
+    de `enviarToqueSelector` en esta rama —`dyld.go:5560`—;
     conteo Diag de switch sigue 0 y `SwitchOn`==previo tras el
     drenado). El ended de cierre declarado a las mismas coords
     C1 (tap sin desplazamiento desde el origen rearmado) se

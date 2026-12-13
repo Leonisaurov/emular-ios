@@ -10861,9 +10861,9 @@ func TestIdleBeganSwitchPanActivoB189(t *testing.T) {
 	// corre para touchesEnded: se togglea exactamente una vez,
 	// atribuida solo a este tramo de cierre. El evento de la
 	// acción se cierra por Ejecutar con presupuesto acotado
-	// (100 pasos) y, solo si no termina, por SvcEventoFin de arnés
-	// rotulado como tal; si termina por Ejecutar, los pasos quedan
-	// asertados a su valor medido (2).
+	// (100 pasos), SIN fallback de arnés en este pin: si no
+	// termina por Ejecutar, el test falla (vía y pasos asertados
+	// a su valor medido: 2).
 	eventos2 := m.HLE.EventosBucle
 	entregados2 := m.ToquesEntregados
 	enviarPanB27(t, m, "ended", 70, 165)
@@ -10873,23 +10873,11 @@ func TestIdleBeganSwitchPanActivoB189(t *testing.T) {
 		_ = m.Ejecutar(1)
 		pasos2++
 	}
-	if m.EventoActivo {
-		if pasos2 != 100 {
-			t.Fatalf("vía de cierre inesperada: activo tras %d pasos Ejecutar (presupuesto 100), esperado no-cierre fijado o cierre dentro del presupuesto", pasos2)
-		}
-		t.Logf("Ejecutar no terminó la acción del switch en 100 pasos (medido); se cierra por SvcEventoFin de arnés")
-		viaCierre = "SvcEventoFin-de-arnes"
-		cerrarEventoPanB27(m)
-	}
-	for pasos2 < 200000 && m.EventoActivo {
-		_ = m.Ejecutar(1)
-		pasos2++
-	}
 	t.Logf("cierre ended-began-switch: via=%s pasos=%d activo=%v panActivo=%v on=%v", viaCierre, pasos2, m.EventoActivo, m.panActivo, vsSw.SwitchOn)
 	if m.EventoActivo {
-		t.Fatalf("el evento de la acción del switch no terminó (pasos=%d, via=%s)", pasos2, viaCierre)
+		t.Fatalf("el evento de la acción del switch no terminó por Ejecutar en %d pasos (sin fallback de arnés en este pin)", pasos2)
 	}
-	if viaCierre == "Ejecutar-en-terminada" && pasos2 != 2 {
+	if pasos2 != 2 {
 		t.Fatalf("pasos del cierre=%d, esperado exactamente 2 medidos (conteo asertado, no solo logueado)", pasos2)
 	}
 	if m.panActivo {

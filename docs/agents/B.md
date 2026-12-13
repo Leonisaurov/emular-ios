@@ -12820,7 +12820,7 @@
     pasa → guard B143 no sale (pendiente no bypass) → guarda
     solo-began no aplica (sel ended) → BLOQUE PAN: rama de
     consumo NO corre porque coords==origen (su condición
-    `x != panX0 || y != panY0` falso, `dyld.go:7520` en esta
+    `x != panX0 || y != panY0` falso, `dyld.go:7599` en esta
     rama) → SUB-RAMA DE TAP: desarma el pan sin disparo
     (`panActivo=false`, sin pull: refrescando false sostenido,
     offset intacto leído) y, con pendiente touchesEnded, el
@@ -12839,7 +12839,7 @@
     exactamente una vez y el switch SÍ se togglea exactamente
     una vez EN TOTAL por la vía de envío real (despachador de
     switch para touchesEnded en `enviarToqueSelector`,
-    `dyld.go:5481` en esta rama: `SwitchOn` invertido exactamente
+    `dyld.go:5560` en esta rama: `SwitchOn` invertido exactamente
     una vez respecto al previo y Diag UISwitch==1 en todo el
     escenario, atribuidos solo al drenado,
     Δ`EventosBucle`==1 en ese tramo por el `iniciarEvento` de la

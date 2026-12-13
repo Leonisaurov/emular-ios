@@ -5054,7 +5054,7 @@
       "prioridad": 4,
       "dependencias": ["B185-IDLE-ENDED-SWITCH-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo dentro del frame del switch verificado por observable) + ended@C0 pendiente con coords == origen exactas asertadas en el ítem: sonda fija desarme por sub-rama de tap sin disparo ni toggle (retorno B159 sin sintetizar, pan desarmado, switch intacto) con Δ atribuidos por tramos y líneas", "drenado: el ended retenido togglea el switch exactamente una vez EN TOTAL atribuida solo al drenado por la vía de envío real declarada (conteo estricto SwitchOn/Diag), Δ totales atribuidos por tramos, cola vacía; cierre rotulado con exactitud y pasos del cierre asertados si se afirma su valor", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B185 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "317311a",
@@ -5073,6 +5073,19 @@
       "commit_base": "12829f4",
       "evidencia": "A120 integrada (ningún bloque con 43 pasos; histograma recomputado por autor y crítico: 37-53 en cero, siguiente 54 con 1 bloque thumb:0x629D8 desplazamiento por registro, [54-100]=7/477 con cierre 16+7=23 y 341+477=818 — observación solo en prosa verificada—); los de exactamente 44 nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==44 (o ausencia medida) y registrar el hueco 37-53 en prosa"
+    },
+    {
+      "id": "B187-IDLE-MOVED-SWITCH-PANACTIVO",
+      "objetivo": "Medir la precedencia del bloque pan con moved pendiente sobre un UISwitch y pan armado (coords != origen): la sonda debe consumir por la rama de consumo del bloque pan (aplica pan, dispara pull si dy>umbral) sin togglear el switch; la extracción por touchesEnded no encuentra candidato (pendiente moved) y al drenar el moved se entrega una vez sin togglear nunca",
+      "prioridad": 4,
+      "dependencias": ["B186-IDLE-ENDED-SWITCH-ORIGEN-PANACTIVO"],
+      "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo) + moved@C1 pendiente sobre el switch del fixture (hit verificado por observable; coords != origen declaradas; adjunto según tu escenario B115 si aplica): sonda fija consumo por bloque pan (pull/offset atribuidos a la sonda), switch NO toggled, extracción nula declarada (la búsqueda touchesEnded no casa el moved)", "drenado: el moved se entrega exactamente una vez por su vía real declarada SIN togglear el switch nunca (conteo estricto SwitchOn==previo y Diag==0 en todo el escenario), Δ totales atribuidos por tramos; ended de cierre declarado sin disparo espurio y con su atribución exacta si togglea el switch", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B186 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "93053d7",
+      "evidencia": "B186 integrada (ended en el origen sobre switch con pan: sub-rama de tap desarma sin togglear en sonda y retorno B159 sin sintetizar, toggle único solo al drenar por envío —3 pasos asertados—, PASS en destino) — con B186 la columna switch con pan queda fijada en ended×{==,!=}origen—; el moved pendiente sobre switch con pan armado y coords!=origen (bloque pan consume sin extraer el moved, drenado sin togglear nunca) no está fijado (B174 lo fijó para botón y B180 para tab)",
+      "proxima_accion": "Medir moved sobre switch con pan armado por la sonda idle y fijar consumo, no-extracción y drenado sin togglear nunca"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

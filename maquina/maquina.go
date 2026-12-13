@@ -682,6 +682,19 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.panX0, m.panY0 = 0, 0
 	m.panOffX0, m.panOffY0 = 0, 0
 	m.panRefrescoHecho = false
+	// B133: las familias de gesto con consumo espurio
+	// demostrado tras reiniciar (ended residual sin began en
+	// la vida nueva: segmentado/picker/pagina/toolbar, espejo
+	// del pan B132) tampoco sobreviven al reinicio.
+	// Slider/stepper NO se resetean: su mutación residual viene
+	// del ended suelto por diseño (B30/B32), no del flag
+	// superviviente (medido en reiniciar_gesto_b133_test.go).
+	// Alerta/panRecog tampoco: inertes medidos sin clon
+	// (registro vacío en la vida nueva, sin dispatch).
+	m.segmentadoActivo, m.segmentadoObj = false, 0
+	m.pickerActivo, m.pickerObj = false, 0
+	m.paginaActivo, m.paginaObj = false, 0
+	m.toolbarActivo, m.toolbarObj = false, 0
 	m.TocX, m.TocY = 340, 100
 	m.CPU = cpu.NuevoInterpretador(m.Registros, m.Memoria, m.Diag)
 	m.CPU.AlSVC = m.atenderSVC

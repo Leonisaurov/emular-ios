@@ -21841,3 +21841,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A135 en curso; B215 asignada.
+
+### 2026-12-13 — A135 integrada (ausencia medida de bloques ==58); A136 asignada
+- Objetivo: integrar A135 (predicado pasosPropios==58) tras crítica APROBAR sin condiciones.
+- Hecho: cherry-pick `8f3b3399`+`ed7f78c4`+`c60c2d95` (solo aditivo: bloque cincuentaocho135 en `recompilador/perfil/main.go` por predicado exacto sobre `lista59` sin hardcodear ni constantes de histograma en código —grep del crítico en el diff añadido sin literales 60/0x60E9E/423—, DISENO §8 con la observación del hueco en prosa, handoff A) → `main` (`17e12ee6`..`23719a2a`). Resultado confirmado por el crítico en corrida sana propia separando stdout/stderr (462+9=471, sin ENOSPC): AUSENCIA — ningún bloque con 58 pasos (`A135_RESUMEN cincuentaochoPasos=0 sumaPasosBloques=0 … cincuentacuatroPasosA131=1 rango11100A67Bloques=23 rango11100A67Pasos=818 dentroDeRango=true`, idéntico campo a campo), reconciliación ==11..==58 (17≤23, 395≤818) de la corrida presente. Histograma recomputado por crítico y autor desde las líneas `A59_BLOQUE`: 55-59 en cero tras el 54, siguiente valor 60 con 1 bloque `thumb:0x60E9E` (blx-reg OpCPU 46) y su grupo literal coincidente; [59-100]=6 bloques/423 pasos (mismo conjunto que [60-100] por el hueco) con cierre 17+6=23 y 395+423=818 contra A67 de la misma salida. Invariantes: A36 `identicas=229`, A59 n=103/suma=1663693, A65 ceros=34, snapshots=1000000, conteos A38-A134 intactos. Disciplina consecutiva por valor mantenida. Verificado en destino: gate `./recompilador ./cpu` verde tras el cherry-pick. Creada A136 (==59) asignada a A.
+- Comando: `git cherry-pick 8f3b3399 ed7f78c4 c60c2d95`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
+- Salida: cherry-pick limpio; tests `ok` (`recompilador 1.995s / cpu 0.056s` en destino).
+- Estado: HECHO. Siguiente vía: B215-crítica en curso; A136 asignada.

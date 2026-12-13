@@ -4690,12 +4690,25 @@
       "prioridad": 4,
       "dependencias": ["A143-SESENTASEIS-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==67 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==66 en orden ascendente, Y observación de histograma (hueco 66-69 y siguiente valor 70 con su conteo, recomputada en esta corrida) registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A143 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "e6ad90d0",
       "evidencia": "A143 integrada (ningún bloque con 66 pasos; histograma recomputado por autor y crítico: 66-69 en cero tras el 65, siguiente 70 con 1 bloque thumb:0x616D0 desplazamiento y tras él 75 con 1 bloque thumb:0x5FA1C mul, [67-100]=3/235 con cierre 20+3=23 y 583+235=818 — observación solo en prosa verificada, rotulación idéntica también en A.md por lectura del crítico—); los de exactamente 67 nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==67 (o ausencia medida) y registrar el hueco 66-69 en prosa"
+    },
+    {
+      "id": "A145-SESENTAOCHO-PASOS-68",
+      "objetivo": "Bloques con exactamente 68 pasos propios: lista literal de las claves con pasosPropios==68 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, dentro del rango [11-100] de A67, o ausencia medida declarada sin forzar (el histograma de A144 anticipa hueco 66-69 sin bloques, a recomputar sin hardcodear; registrar la observación en prosa como en A102/A106-A144, incluida la misma rotulación en el handoff A.md verificada en A118)",
+      "prioridad": 4,
+      "dependencias": ["A144-SESENTASIETE-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==68 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==67 en orden ascendente, Y observación de histograma (hueco 66-69 y siguiente valor 70 con su conteo, recomputada en esta corrida) registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A144 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "2330a7d9",
+      "evidencia": "A144 integrada (ningún bloque con 67 pasos; histograma recomputado por autor y crítico: 66-69 en cero tras el 65, siguiente 70 con 1 bloque thumb:0x616D0 desplazamiento y tras él 75 con 1 bloque thumb:0x5FA1C mul, [68-100]=3/235 con cierre 20+3=23 y 583+235=818 — observación solo en prosa verificada, rotulación idéntica también en A.md por lectura del crítico—); los de exactamente 68 nunca se han medido con predicado propio",
+      "proxima_accion": "Emitir las claves con pasosPropios==68 (o ausencia medida) y registrar el hueco 66-69 en prosa"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

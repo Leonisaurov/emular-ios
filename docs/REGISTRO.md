@@ -22030,3 +22030,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
 - Salida: cherry-pick limpio; tests `ok` (`recompilador 1.703s / cpu 0.055s` en destino).
 - Estado: HECHO. Siguiente vía: B228 en curso; A144 asignada.
+
+### 2026-12-13 — A144 integrada (ausencia medida de bloques ==67); A145 asignada
+- Objetivo: integrar A144 (predicado pasosPropios==67) tras crítica APROBAR sin condiciones.
+- Hecho: cherry-pick `172da9c4`+`67b83690`+`e81bdc9b` (solo aditivo: bloque sesentasiete144 en `recompilador/perfil/main.go` por predicado exacto sobre `lista59` sin hardcodear ni constantes de histograma en código —grep del crítico en el diff añadido sin literales 70/0x616D0/75/0x5FA1C/235—, DISENO §8 con la observación del hueco en prosa, handoff A) → `main` (`443fe4cc`..`2330a7d9`). Resultado confirmado por el crítico en corrida sana propia separando stdout/stderr (474+9=483, sin ENOSPC): AUSENCIA — ningún bloque con 67 pasos (`A144_RESUMEN sesentasietePasos=0 sumaPasosBloques=0 … sesentacincoPasosA142=1 rango11100A67Bloques=23 rango11100A67Pasos=818 dentroDeRango=true`, idéntico campo a campo), reconciliación ==11..==67 (20≤23, 583≤818) de la corrida presente. Histograma recomputado por crítico y autor desde las líneas `A59_BLOQUE`: 66-69 en cero tras el 65, siguiente valor 70 con 1 bloque `thumb:0x616D0` (desplazamiento) y tras él 75 con 1 bloque `thumb:0x5FA1C` (mul), ambos con grupo literal coincidente; [68-100]=3 bloques/235 pasos (mismo conjunto que [70-100] por el hueco) con cierre 20+3=23 y 583+235=818 contra A67 de la misma salida. Invariantes: A36 `identicas=229`, A59 n=103/suma=1663693, A65 ceros=34, snapshots=1000000, conteos A38-A143 intactos. Disciplina consecutiva por valor mantenida. Verificado en destino: gate `./recompilador ./cpu` verde tras el cherry-pick. Creada A145 (==68) asignada a A.
+- Comando: `git cherry-pick 172da9c4 67b83690 e81bdc9b`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
+- Salida: cherry-pick limpio; tests `ok` (`recompilador 1.331s / cpu 0.049s` en destino).
+- Estado: HECHO. Siguiente vía: B228 en curso; A145 asignada.

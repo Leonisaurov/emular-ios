@@ -21035,3 +21035,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestIdleBeganOrigenPanActivo|TestIdleBeganPanActivo|TestScrollPanIdleIntercalado|TestPull|TestBoton|TestDemoUIKit|TestIdle' ./maquina/`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A101 integrada en este turno; B158 asignada.
+
+### 2026-12-13 — A101 integrada (ausencia medida de bloques ==24); A102 asignada
+- Objetivo: integrar A101-VEINTICUATRO-PASOS (predicado pasosPropios==24) tras crítica APROBAR.
+- Hecho: cherry-pick `f4ed4e1`+`5478f2d`+`0bf8340` (solo aditivo: bloque veinticuatro101 en `recompilador/perfil/main.go` por predicado exacto sobre `lista59` sin hardcodear, DISENO §8, handoff A) → `main` (`71deb7d`..`63bd81c`). Resultado confirmado por el crítico en corrida sana propia con stdout/stderr separados (420+9=429, sin ENOSPC ni `eqTraspasoWasm=false`): AUSENCIA — ningún bloque con 24 pasos propios (`A101_RESUMEN veinticuatroPasos=0 … rango11100A67Bloques=23 rango11100A67Pasos=818 dentroDeRango=true`), reconciliación ==11..==24 (9≤23, 141≤818) de la corrida presente; histograma independiente del crítico sobre sus líneas `A59_BLOQUE`: 11..20 poblados como en A88-A97, 21-25 en cero, 26 con 1 bloque y 14 bloques en [26-100] (9+14=23 ✓). Invariantes: A36 `identicas=229`, A59 n=103/suma=1663693, A65 ceros=34, snapshots=1000000, conteos A38-A100 intactos. Residuo `incierto` no bloqueante del crítico: la observación 25/26 es numéricamente cierta en su recomputo pero no consta en la prosa commiteada de A101 — queda incorporada como criterio de A102 (registrarla en DISENO/handoff como lectura del histograma de esta traza). Verificado en destino: gate `./recompilador ./cpu` verde tras el cherry-pick. Creada A102-VEINTICINCO-PASOS (==25) asignada a A.
+- Comando: `git cherry-pick f4ed4e1 5478f2d 0bf8340`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
+- Salida: cherry-pick limpio; tests `ok` (`recompilador 1.973s / cpu 0.010s` en destino).
+- Estado: HECHO. Siguiente vía: B158 en curso; A102 asignada.

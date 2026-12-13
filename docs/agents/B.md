@@ -12925,13 +12925,13 @@
     (`Ejecutar` en terminada, AtenderFlujoEventos): el moved se
     entrega exactamente una vez por la cadena genérica con el
     pan ya cerrado por la sonda —endpoint de
-    `enviarToqueSelector` con handler (`dyld.go:5498-5501`:
+    `enviarToqueSelector` con handler (`dyld.go:5577-5580`:
     inicia el evento del IMP e incrementa `ToquesEntregados`
     sin sumar `EventosBucle` en este tramo, Δ`ToquesEntregados`
     drenado==1 y Δ`EventosBucle` drenado==0 medidos) SIN
     togglear el switch nunca (los moved no togglean switches en
     la entrega real: el despachador de switch solo corre para
-    touchesEnded, `dyld.go:5481`; conteo estricto
+    touchesEnded, `dyld.go:5560`; conteo estricto
     `SwitchOn`==previo y Diag UISwitch==0 en todo el escenario;
     Δ totales por tramos: sonda 0/0 + drenado 1/0), cola vacía,
     pan sigue cerrado (sin began intermedio), refrescando true

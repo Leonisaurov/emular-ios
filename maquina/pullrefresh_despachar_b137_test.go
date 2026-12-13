@@ -10229,7 +10229,7 @@ func TestIdleMovedSwitchPanActivoB187(t *testing.T) {
 	// entrega exactamente una vez por la cadena genérica con
 	// handler (endpoint de enviarToqueSelector que inicia el
 	// evento del IMP e incrementa ToquesEntregados sin sumar
-	// EventosBucle en este tramo: dyld.go:5498-5501, medido)
+	// EventosBucle en este tramo: dyld.go:5577-5580, medido)
 	// SIN togglear el switch nunca (solo touchesEnded
 	// corre el despachador de switch). El evento genérico iniciado
 	// al drenar se cierra por Ejecutar con presupuesto acotado
@@ -10291,7 +10291,7 @@ func TestIdleMovedSwitchPanActivoB187(t *testing.T) {
 		t.Fatalf("tramo drenado: delta ToquesEntregados=%d, esperado exactamente 1 (endpoint genérico con handler incrementa al entregar el moved)", delta)
 	}
 	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
-		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado exactamente 0 (el endpoint genérico de enviarToqueSelector inicia sin sumar EventosBucle, dyld.go:5498-5501, medido)", delta)
+		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado exactamente 0 (el endpoint genérico de enviarToqueSelector inicia sin sumar EventosBucle, dyld.go:5577-5580, medido)", delta)
 	}
 	if delta := m.ToquesEntregados - entregados0; delta != 1 {
 		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado exactamente 1 (solo el drenado genérico)", delta)

@@ -12003,6 +12003,75 @@
     nunca; aquí el mismo ended retenido SÍ acciona el botón
     una vez al drenar por la vía de envío. Sin began
     intermedio afirmado fuera del began armado declarado.
+  - SEGUIMIENTO B176 (commit `463d260`, tests-only): guarda
+    solo-began con pan armado y began pendiente SOBRE un botón
+    (`TestIdleBeganBotonPanActivoB176`): complemento con botón
+    de B156 (began con pan sin botón de por medio) y simétrico
+    de B175 (ended en origen sobre botón). Secuencia real sin
+    manipular latch/`panActivo`: (a) began@C0=(80,40) entregado
+    directo que ARMA el pan (origen leído de `panX0/panY0`,
+    `panScroll`==scroll del fixture; adjunto de refresh del
+    escenario B115/B156: la sonda NO debe disparar el pull pese
+    a dy>umbral y eso es observable); (b) evento ocupado abierto
+    y segundo touchesBegan@C1=(80,120) encolado SIN entregar por
+    `EnviarToqueInicio` con bucle ocupado, DENTRO del frame
+    efectivo del botón leído POR OBSERVABLE
+    (`HLE.Botones[0x5000]`: (20,100,120,44); C1 dentro
+    re-derivado de esos campos) y con coords != origen
+    (dy=80>60 desde C0, declarado); (c) cierre sin preservar ⇒
+    terminada con latch liberado B138 por camino real. Stub ARM
+    `bx lr` `@0x7000` para la acción del botón declarado (si el
+    drenado/cierre lo ejercita, termina su evento como en
+    B160/B175: medido 2 pasos en el cierre de este pin).
+    MEDIDO en sonda (guarda verificada por lectura, no supuesta
+    — está tras B143 y ANTES del bloque pan en esta rama):
+    guarda-latch pasa → guard B143 no sale (pendiente no bypass)
+    → GUARDA SOLO-BEGAN (`dyld.go:7516` en esta rama: `if
+    m.tocoPendiente && m.colaToqueSel ==
+    "touchesBegan:withEvent:" { return false }`) retorna ANTES
+    del bloque pan — el pan SIGUE ARMADO con origen C0 intacto
+    leído del modelo tras la sonda, sin disparo (arranques sin
+    delta sobre la base, refrescando false sostenido pese a
+    dy>umbral con adjunto), offset intacto, botón NO accionado
+    (Diag UIControl sin delta, sin marcas,
+    `EventoActivo==false`), began intacto en cola por sel/coords
+    reasertadas con espejo a C1, Δ sonda ==0/0 contra bases.
+    Log literal: `refrescando=false panActivo=true
+    origen=(80,40) offsetY=0 arranques=0 UIControl=0
+    activo=false cola=1 entregadosDelta=0 eventosDelta=0`.
+    Después drena por producción (`Ejecutar` en terminada,
+    AtenderFlujoEventos): el began retenido se entrega
+    exactamente una vez y REARMA el pan con origen C1
+    (`panX0/panY0`==(80,120) y `panScroll` leídos del modelo
+    tras el tramo; la captura began en la entrega real resetea
+    el pan anterior sin aplicar pan ni disparar, retorna antes
+    de incrementar e iniciar evento: Δ ambos == 0 en ese tramo)
+    SIN accionar el botón nunca en ese tramo (los began no
+    corren el botón en la entrega real: solo corre para
+    touchesEnded, verificado por lectura de
+    `enviarToqueSelector` en esta rama; conteo UIControl sigue
+    0 tras el drenado). El ended de cierre declarado a las
+    mismas coords C1 (tap sin desplazamiento desde el origen
+    rearmado) se entrega por producción y SÍ acciona el botón
+    exactamente una vez, atribuida solo a ese tramo de cierre
+    (declarado con exactitud: no es del retenido ni de la
+    sonda; Δ`EventosBucle`==1 en ese tramo por el
+    `iniciarEvento` de la acción, Δ`ToquesEntregados`==0, Diag
+    UIControl TOTAL == 1 solo por el cierre). Diag de arranques
+    TOTAL == 0 en todo el escenario (sonda 0 + drenado began 0
+    + cierre 0: ningún tramo disparó el pull), refrescando
+    false sostenido, pan cerrado al final por el ended de
+    cierre, cola vacía, sin marcas. La vía de cierre del evento
+    de la acción al cierre fue `Ejecutar` en terminada
+    terminándolo en 2 pasos (medido, sin cierre por arnés en
+    este pin). Contraste obligatorio en una frase: B156 fijó
+    esta guarda sin botón de por medio (sonda sin consumo,
+    rearme al drenar); B175 fijó el ended en el origen sobre
+    botón (desarme sin accionar en sonda, acción única al
+    drenar); aquí el began sobre botón con pan ni siquiera
+    alcanza el bloque pan en la sonda y el botón nunca se
+    acciona en ningún tramo del retenido. Sin began intermedio
+    afirmado fuera de los dos declarados (armado + pendiente).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

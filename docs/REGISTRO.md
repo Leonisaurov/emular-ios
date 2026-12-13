@@ -20757,3 +20757,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A96/B135/V50 en curso.
+
+### 2026-12-13 07:10 — V50 integrada (registro de uikit45); gate con click «UIKit 45» en destino
+- Objetivo: integrar V50 (cuadragésima quinta demo UIKit en el manifiesto) tras crítica APROBAR.
+- Hecho: cherry-pick `3fb16ac`+`2dea997` → `main` (`cd4cb7e`..`40deec4`, sobre la línea real `ca6f838`): entrada «UIKit 45» con cableado completo por nombre (DEMOS_POR_APP + opción demo-select), estado verificada a la evidencia Go de B134 (loader carga la demo y Ejecutar crea un UIScrollView con un UIRefreshControl adjunto y el pan desde el tope con dy=40/60 sin inicio y dy=100 disparando el refresh adjunto exactamente una vez, y el mismo pan fuera del tope sin disparo) y conteos con las tres definiciones distinguidas (réplica del crítico con aliasLauncher: lista 65, grid 59 = 55 sin dock + 4 duplicadas del dock, dock 4, esDemo 57; el «57 DEMOS» del HUD es la tercera definición sin las 2 ipa-ref). El crítico,en esta ronda, re-sondeó en su worktree los eventos/píxeles y aun así el gate conjunto en destino lo cierra el orquestador aquí con números propios: `cdp-check` del 8766 `"ok": true`/`"solape": false`/`"errores": []` y sonda con espera al motor listo: click `.app[data-app="UIKit 45"]` → `sel="UIKit 45"`, `bundle=demo.nucleo.uikit45`, `pasos=107`, `pixeles=153600`, eventos reales `stringWithUTF8String:`/`setAttributedTitle:` sobre el refresh adjunto.
+- Comando: `git cherry-pick 3fb16ac 2dea997`; `node scripts/cdp-check.mjs`; `node ~/Develop/.tmp/uikit45-click-probe2.mjs`.
+- Salida: cherry-pick limpio; cdp-check `"ok": true`; sonda click-ok con 107 pasos y 153600 píxeles.
+- Estado: HECHO. Siguiente vía: A96-crítica/B135-crítica en curso; el frente V queda libre tras V50 (las cuarenta y cinco demos B34–B134 están registradas y verificadas en destino).

@@ -4053,7 +4053,7 @@
       "prioridad": 4,
       "dependencias": ["B134-DEMO-PULL-REFRESH", "V49-REGISTRO-UIKIT44"],
       "criterios_aceptacion": ["entrada uikit45 («UIKit 45») con estado verificada solo a la evidencia Go (pan desde el tope dy=40/60 sin inicio y dy=100 dispara el refresh adjunto una vez, no-tope sin disparo, de TestDemoUIKit45B134) y HTTP 200; click resuelve nombre→id→cargarDemo trazado por código y grep", "conteos con las tres definiciones distinguidas de V16–V49 (grid/dock/lista) citados; entradas previas intactas; node --check limpio", "click-through pintado lo demuestra la sonda del orquestador en destino antes de cerrar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "V",
       "archivos": ["web/demos.js", "web/arranque.js", "web/index.html", "docs/agents/V.md"],
       "commit_base": "65d997f",

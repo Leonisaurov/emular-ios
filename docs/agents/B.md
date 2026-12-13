@@ -10189,6 +10189,34 @@
     segundo disparo), refrescando true sostenido, cola vacía.
     Sin afirmar el orden inverso como camino real: queda
     fijado solo bajo la reordenación declarada.
+  - SEGUIMIENTO B147 (commit `036dfec`, tests-only): orden
+    inverso con coords IGUALES [bypass@C, legado@C],
+    C=(160,200) (`TestPullDespacharBypassDelanteIgualB147`).
+    Montaje espejo de B146: ambos por camino real como en B141
+    ([legado@C, bypass@C] en terminada con latch liberado B138
+    sin manipulación) + reordenación declarada (swap) a
+    [bypass@C, legado@C] con espejo `tocoPendiente` a C (último
+    = legado; sel/coords idénticos en ambos ítems, distinguibles
+    solo por flag bypass/vista — asertado). MEDIDO en sonda: el
+    pendiente es el legado@C ⇒ el guard B143 NO sale; el bloque
+    pan consume por C (dy=100>60) y DISPARA una vez en la sonda
+    (Diag arranques == 1 sobre base pre-sonda 0, refrescando
+    true, pan cerrado, Δ`ToquesEntregados`==0 asertado y
+    Δ`EventosBucle`==0); la extracción por sel+coords C
+    EXCLUYENDO bypass saca el LEGADO (único candidato
+    no-bypass con esas coords) y el bypass@C primero en cola
+    queda intacto (flag/vista/coords asertados,
+    `tocoPendiente` recalculado a él): con coords iguales la
+    exclusión `!bypass` de B141 BASTA por ejecución. Drenado
+    posterior por producción (`Ejecutar` en terminada →
+    `AtenderFlujoEventos` drena el bypass restante por su
+    camino): marca «BYPASS» exactamente una vez (conteo
+    estricto), Δ`ToquesEntregados` del tramo == 1 atribuido al
+    bypass (incrementa al entregar a su vista, `dyld.go:5435`;
+    el consumo pan de la sonda retornó antes de incrementar,
+    como en B145), Diag total == 1 (sin segundo disparo),
+    refrescando true sostenido, cola vacía. Sin doble entrega
+    ni pérdida: tests-only sin producción.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

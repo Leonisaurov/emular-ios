@@ -14368,7 +14368,7 @@
     coords!=origen, pan armado desde fuera del stepper como en
     B201, precedencia del bloque pan) y coincide con la lectura de
     esta rama; sin discrepancia —la captura began de stepper
-    también precede a la de pan (`dyld.go:5201-5209`, como la de
+    también precede a la de pan (`dyld.go:5277-5290`, como la de
     slider medida en B201/B202), por eso el armado se hace con un
     began FUERA del frame del stepper y se aserta
     `stepperActivo==false` tras el armado—. Secuencia real sin
@@ -14409,7 +14409,7 @@
     esta rama): guarda-latch pasa → guard B143 no sale
     (pendiente no bypass) → guarda solo-began no aplica (sel
     ended) → BLOQUE PAN rama de consumo con coords!=origen
-    (`dyld.go:7520` en esta rama: `aplicarPan(x,y)`, `:7521`;
+    (`dyld.go:7599-7600` en esta rama: `aplicarPan(x,y)`;
     dispara el pullrefresh una vez si dy>umbral con adjunto
     —dy=132>60 en el tope, Diag de arranques atribuido a la sonda
     sobre la base pre-sonda—; cierra el pan como ended consumido

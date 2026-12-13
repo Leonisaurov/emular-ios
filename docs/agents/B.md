@@ -9801,6 +9801,18 @@
     ok  \tnucleo/maquina\t0.271s
     ok  \tnucleo/loader\t0.003s
     ```
+  - SEGUIMIENTO B135 (commit `4d9c57a`, tests-only): el test
+    de la escena endurece el «exactamente una vez» contando
+    arranques por transiciones observadas: tras CADA
+    moved/ended del gesto se lee `isRefreshing` por getter
+    svc #7 (sin pasos ocultos entre lecturas; mismo arnés
+    B115 de lectura entre fases) y se cuentan los bordes
+    false→true: dy=100 continuado (moved 200→230 + ended)
+    = 1 exactamente, asertado ya tras el primer moved y al
+    final del gesto; dy=40, dy=60 exacto y el subcaso no-tope
+    = 0 transiciones, asertados igual con contador propio.
+    La aserción primaria es la de transiciones observadas
+    (no el Diag del hook B115, no cruzado aquí).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

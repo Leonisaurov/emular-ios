@@ -10492,7 +10492,7 @@
     test: el mismo moved entregado por producción (drenado
     FIFO) va a la cadena genérica SIN despachar el botón
     (en `enviarToqueSelector` el botón solo corre para
-    touchesEnded, `dyld.go:5441` en esta rama) — separa
+    touchesEnded, `dyld.go:5520` en esta rama) — separa
     «coords fuera del botón» de «la sonda guardó el sel».
     Fixture declarado: stubs terminantes `bx lr` para el IMP
     moved Thumb (como B152) y para la acción del botón ARM
@@ -10502,12 +10502,12 @@
     `la sonda idle despachó el botón con coords de un moved
     pendiente (tap espurio): Diag UIControl 0->1`): SÍ hay
     síntesis espuria por la cadena de controles —
-    `despacharBotonUIKit` (`dyld.go:5953-6012` en esta rama)
+    `despacharBotonUIKit` (`dyld.go:6032-6091` en esta rama)
     solo hace hit-test por coords (`transformadaScrollHit` +
     viewport + `botonAlcanzable`, sin mirar sel/fase), y al
     acertar inicia el evento de la acción
     (`iniciarEvento`, `EventosBucle++`, Diag «UIControl
-    accion:», `dyld.go:6004-6008`): doble lectura análoga a
+    accion:», `dyld.go:6083-6087`): doble lectura análoga a
     la de B153 pero por controles. ARREGLO: la guarda de B153
     se MUEVE (no se duplica) a justo antes de la cadena de
     controles idle (tras el bloque pan, antes de
@@ -10525,7 +10525,7 @@
     Δ`EventosBucle`==0 y Δ`ToquesEntregados`==0 en la sonda,
     cola intacta) y el drenado entrega el moved exactamente
     una vez a la cadena genérica con handler
-    (`dyld.go:5501` en esta rama; Δ del tramo == 1, sin
+    (`dyld.go:5580` en esta rama; Δ del tramo == 1, sin
     LED/marca del botón, cola vacía). B153 sigue verde con la
     guarda movida (su caso no llegaba a la cadena: sin control
     en C1, el fallback era la única síntesis). Gate completo

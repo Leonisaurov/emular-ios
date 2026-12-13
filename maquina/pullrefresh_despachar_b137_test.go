@@ -2414,7 +2414,7 @@ func TestPullDespacharSinPanBypassMovedB153(t *testing.T) {
 // TestIdleControlesPendienteMovedB154 (residuo 2c de B153,
 // tests-only salvo movimiento de la guarda si hay síntesis
 // espuria demostrada): la cadena de controles idle (botón
-// primero, dyld.go:7542 en esta rama) se ejecuta antes de la
+// primero, dyld.go:7621 en esta rama) se ejecuta antes de la
 // guarda B153 previa al fallback de tap y tampoco mira el sel
 // del pendiente: despacharBotonUIKit solo hace hit-test por
 // coords. Escenario: moved pendiente con coords C1=(80,120)
@@ -2432,7 +2432,7 @@ func TestPullDespacharSinPanBypassMovedB153(t *testing.T) {
 // el sel". Observable del botón: conteo Diag "UIControl
 // accion:" (despacharBotonUIKit incrementa EventosBucle y
 // registra ese Diag al iniciar el evento de la acción,
-// dyld.go:6004-6008 en esta rama) + EventoActivo iniciado.
+// dyld.go:6083-6087 en esta rama) + EventoActivo iniciado.
 // Fixture declarado (como B152): stubs terminantes bx lr para
 // el IMP touchesMoved (Thumb 0x4770@0x7100) y para la acción
 // del botón (ARM bx lr@0x7000), sin los cuales los eventos
@@ -2517,7 +2517,7 @@ func TestIdleControlesPendienteMovedB154(t *testing.T) {
 	}
 	// Drenado posterior por producción (CONTROL POSITIVO): el
 	// moved@C1 se entrega una vez a la cadena genérica
-	// (endpoint con handler, dyld.go:5501 en esta rama, con el
+	// (endpoint con handler, dyld.go:5580 en esta rama, con el
 	// stub Thumb declarado) SIN despachar el botón: Diag
 	// UIControl sigue en 0 en todo el escenario.
 	eventos1 := m.HLE.EventosBucle
@@ -2533,7 +2533,7 @@ func TestIdleControlesPendienteMovedB154(t *testing.T) {
 		t.Fatalf("el drenado no vació la cola ni cerró el evento: quedan %d ítems, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasosDrenado)
 	}
 	if delta := m.ToquesEntregados - entregados1; delta != 1 {
-		t.Fatalf("delta ToquesEntregados en drenado=%d, esperado exactamente 1 (moved genérico con handler, dyld.go:5501)", delta)
+		t.Fatalf("delta ToquesEntregados en drenado=%d, esperado exactamente 1 (moved genérico con handler, dyld.go:5580)", delta)
 	}
 	controlUITotal := 0
 	for _, e := range m.Diag.Eventos() {

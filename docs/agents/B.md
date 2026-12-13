@@ -11084,6 +11084,71 @@
     marcas. La extracción compartida tras consumo cubre el
     último eslabón sin producción nueva: tests-only. Sin
     began intermedio afirmado.
+  - SEGUIMIENTO B163 (commit `61d3203`, tests-only): eslabón
+    `despacharTablaUIKit` de la cadena idle `||` con ended
+    pendiente sin pan (`TestIdleEndedTablaSinPanB163`).
+    Escenario sin pan (nunca began de scroll;
+    `panActivo=false` leído del modelo) + touchesEnded@C1=
+    (160,60) pendiente DENTRO de la fila 1 de la UITableView
+    del fixture B21 verificado POR OBSERVABLE (frame
+    `(0,0,320,200)` leído de `HLE.Vistas`, 3 filas
+    Uno/Dos/Tres, fila seleccionada previa capturada del
+    modelo sin manipularla: `(-1,-1)`; C1 dentro de la fila
+    destino re-derivado de los campos leídos: sección simple
+    sin cabecera, `altoFilaTabla`=44 ⇒ fila 1 en `[44,88)`) y
+    fuera de botón/tab anteriores en la cadena —declarado por
+    eslabón: sin modelos registrados asertado por lectura
+    (`len(HLE.Botones)==0` y ninguna vista UITabBar en
+    `HLE.Vistas`; el botón retorna `false` por ese corte y la
+    tab bar por ausencia de modelo)—), en terminada con latch
+    liberado B138 por camino real (bucle ocupado + ended
+    encolado sin entregar + cierre sin preservar, sin
+    manipular latch/`panActivo`/selección previa). Fixture
+    declarado: stub ARM `bx lr` para el IMP del delegate
+    `tableView:didSelectRowAtIndexPath:` `@0x7200`. MEDIDO en
+    sonda (camino `||` con líneas de esta rama): guarda-latch
+    pasa → B143 no sale → solo-began no aplica → bloque pan
+    no entra (`panActivo=false`) → guarda no-ended deja pasar
+    ended → botón/tab retornan `false` → `despacharTablaUIKit`
+    (`dyld.go:6103-6183` en esta rama) consume por hit-test
+    de coords (frame efectivo + viewport; localiza
+    sección/fila recorriendo filas de `altoFilaTabla` sin
+    cabecera en simple): selecciona en exclusiva
+    (`TablaSelSec=0`, `TablaSelFila=1`, `:6165-6166`),
+    `iniciarEvento4` del delegate + `EventosBucle++`
+    (`:6173-6175`), Diag «UITableView 0x… -> fila %d
+    (delegateDespachado=…)» (`:6179`, subcadena genérica real
+    `"UITableView 0x"` contada, no la heredada `"UIControl "`
+    que da 0) y retorna `true` → la extracción compartida
+    tras consumo saca el ended justo antes del `return true`
+    colectivo (`cola=0`, `tocoPendiente=false`, espejo
+    apagado). Observables asertados tras la sonda: fila
+    seleccionada == destino (0,1) leída del modelo (no solo
+    Diag), selección cambiada exactamente una vez respecto a
+    la previa, Diag tabla == 1, UIControl == 0,
+    `EventoActivo==true`, Δ`EventosBucle`==1 en la sonda (lo
+    incrementa el inicio del delegate),
+    Δ`ToquesEntregados`==0 (la vía de tabla retorna antes de
+    incrementar). Log literal: `sel=(sec 0, fila 1)
+    UIControl=0 tablaDiag=1 activo=true cola=0
+    entregadosDelta=0 eventosDelta=1`. CIERRE rotulado con
+    exactitud (condición de prosa de destino): el evento del
+    delegate iniciado en la sonda se cierra por
+    `SvcEventoFin` de arnés (`cerrarEventoPanB27`, como
+    `tapSwitchB93` en B162), NO por producción — en este
+    fixture `Ejecutar`-en-terminada no termina ese evento
+    (medido: 200000 pasos sin cerrar, PC oscilando en el stub
+    de retorno con Diag de svc sin trampolina que desaloja el
+    Diag de tabla del registro anular); la cola ya quedó
+    vacía por la extracción en la sonda, así que no hay nada
+    que drenar y no se afirma un drenado que no ocurrió.
+    Selección sostenida en el destino, Diag UITableView
+    TOTAL == 1 en todo el escenario, Δ ambos contadores == 0
+    en el tramo de cierre (totales: `EventosBucle`==1 solo
+    sonda, `ToquesEntregados`==0), sin marcas. La extracción
+    compartida tras consumo cubre el eslabón de tabla sin
+    producción nueva: tests-only. Sin began intermedio
+    afirmado.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

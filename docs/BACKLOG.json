@@ -4703,12 +4703,25 @@
       "prioridad": 4,
       "dependencias": ["B169-IDLE-ENDED-PAGINA-SINPAN"],
       "criterios_aceptacion": ["test con ended@C1 pendiente sin pan y C1 dentro de un item de la toolbar del fixture (geometría/items leídos del modelo; eslabones anteriores en falso declarados por su corte real en este fixture): sonda fija despacho vía cadena + extracción, o no-consumo por guarda declarada con líneas, con Δ atribuidos por tramos", "entrega exactamente una vez EN TOTAL sin despacho espurio repetido (conteo estricto del observable del item/Diag con la subcadena genérica real); la vía de cierre del evento iniciado o del retenido se rotula con exactitud (producción o arnés según el fixture; no-cierre de Ejecutar fijado por bifurcación+log medido, lecciones B162-B169)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B169 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "30f34b9",
       "evidencia": "B169 integrada (página sin captura caracterizada: guarda de tracking B66 primer corte sin began capturado, abstención sin extracción, drenado contado una vez sin mutar la página, PASS en destino); despacharToolbarUIKit (décimo eslabón) sin pin sin pan con ended pendiente",
       "proxima_accion": "Medir ended pendiente sobre toolbar sin pan por la sonda idle y fijar despacho+extracción o no-consumo por guarda"
+    },
+    {
+      "id": "B171-IDLE-ENDED-NAVITEM-SINPAN",
+      "objetivo": "Fijar por ejecución el eslabón despacharNavItemUIKit de la cadena idle || con ended pendiente sin pan: coords sobre un item de navegación (hit verificado por observable) — la sonda debe despachar el item vía cadena y extraer el ended (entrega única total), o caracterizar el no-consumo si el despachador exige tracking/captura previa, sin repetir al drenar",
+      "prioridad": 4,
+      "dependencias": ["B170-IDLE-ENDED-TOOLBAR-SINPAN"],
+      "criterios_aceptacion": ["test con ended@C1 pendiente sin pan y C1 dentro de un item de la barra de navegación del fixture (geometría/items leídos del modelo; eslabones anteriores en falso declarados por su corte real en este fixture): sonda fija despacho vía cadena + extracción, o no-consumo por guarda declarada con líneas, con Δ atribuidos por tramos", "entrega exactamente una vez EN TOTAL sin despacho espurio repetido (conteo estricto del observable del item/Diag con la subcadena genérica real); la vía de cierre del evento iniciado o del retenido se rotula con exactitud (producción o arnés según el fixture; no-cierre de Ejecutar fijado por bifurcación+log medido, lecciones B162-B170)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B170 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "651e470",
+      "evidencia": "B170 integrada (toolbar sin captura caracterizada: guarda de tracking B68 primer corte sin began capturado, abstención sin extracción, drenado contado una vez sin despachar el item, PASS en destino); despacharNavItemUIKit (undécimo eslabón) sin pin sin pan con ended pendiente",
+      "proxima_accion": "Medir ended pendiente sobre nav item sin pan por la sonda idle y fijar despacho+extracción o no-consumo por guarda"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

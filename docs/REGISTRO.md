@@ -20799,3 +20799,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
 - Estado: HECHO. Siguiente vía: A98/B137 en curso; el frente V queda libre tras V50.
+
+### 2026-12-13 08:40 — A98 integrada (ausencia medida de bloques de 21 pasos); A99 asignada
+- Objetivo: integrar A98 (predicado `pasosPropios==21` sin resultado) tras crítica APROBAR.
+- Hecho: cherry-pick `b34f4b7`..`fdb160a` → `main` (`ab56cb7`..`e461939` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico ejecutando un binario compilado por él y retirado con `rm -f` puntual sobre la IPA de referencia con 10000000 pasos explícitos, más recomputo externo suyo en python3 desde sus líneas A59_BLOQUE): el predicado itera el inventario completo de 103 con la misma magnitud construida contando la traza (espejo de A78–A97, que en este mismo tipo de corrida sí encontraron bloques) y el recomputo externo da ==21 = ∅ con distribución coherente (==11..==20 con sus fichas, [22-100] poblado con 14 bloques, >100 con 31) — el cero no está fabricado ni ocultado. Reconciliación en la misma corrida: `[11-100]` de A67 = 23/818 presente e idéntico, subconjuntos ==11 (1/11), ==12 (1/12), ==13 (1/13), ==14 (1/14), ==15 (0/0), ==16 (1/16), ==17 (0/0), ==18 (2/36), ==19 (1/19), ==20 (1/20) y ==21 (0/0) dentro de él en orden ascendente (9 bloques/141 pasos ≤ rango) sin vender A67 como emisor del subconjunto, suma de los 103 = 1663693 y 34 ceros de A66 idénticos; la partición [2-10] de A87 sigue intacta. Lectura acotada a «ausencia medida en esta traza»: sin porqué ni viabilidad (D5 fuera), límite del alcanzador mantenido (sin bloque que lo requiera, como en A80/A82/A92). Gate `./recompilador ./cpu` verde en destino. Creada A99 (bloques con exactamente 22 pasos propios) asignada a A.
+- Comando: `git cherry-pick b34f4b7 d21e86e fdb160a`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A99/B137-integración en curso; el frente V queda libre tras V50.

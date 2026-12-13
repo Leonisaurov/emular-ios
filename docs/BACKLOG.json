@@ -4118,12 +4118,25 @@
       "prioridad": 4,
       "dependencias": ["A97-VEINTE-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==21 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [11-100] de A67 presente e idéntico en la misma salida (23/818), junto a ==11..==20 en orden ascendente; lectura acotada sin viabilidad (D5 fuera), sin citar flags internos como guardas independientes y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A97 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "2203b46",
       "evidencia": "A97: exactamente 1 bloque con 20 pasos propios (thumb:0x676EA alcance 43/588 tabla OpCPU 43 literal completo —sin errata frente al OpCPU 42 de A91, verificado por el crítico contra su línea A59—, patrón {} k=0) dentro del rango [11-100] de A67 (23/818, recomputo externo del crítico en su corrida sana a 10M explícitos, con [2-10] intacto); los bloques con exactamente 21 pasos nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==21 con grupo literal, alcance-por-cierre y reconciliación con el rango [11-100] de A67"
+    },
+    {
+      "id": "A99-VEINTIDOS-PASOS",
+      "objetivo": "Bloques con exactamente 22 pasos propios: lista literal de las claves con pasosPropios==22 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, dentro del rango [11-100] de A67, o ausencia medida declarada sin forzar",
+      "prioridad": 4,
+      "dependencias": ["A98-VENTIUNO-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==22 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO; si el subconjunto es 0, se declara como ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado: su conteo sale del interior del rango [11-100] de A67 presente e idéntico en la misma salida (23/818), junto a ==11..==21 en orden ascendente; lectura acotada sin viabilidad (D5 fuera), sin citar flags internos como guardas independientes y límite del alcanzador declarado como en A79-condición", "equivalencia A36 y conteos A38-A98 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "e461939",
+      "evidencia": "A98: ningún bloque con 21 pasos propios en esta traza (ausencia medida con predicado sobre el inventario completo; recomputo externo del crítico en su corrida sana a 10M explícitos: [11-100]=23/818 poblado en 18-20 y [22-100] con 14 bloques, [2-10] intacto); los bloques con exactamente 22 pasos nunca se han medido con predicado propio",
+      "proxima_accion": "Emitir las claves con pasosPropios==22 con grupo literal, alcance-por-cierre y reconciliación con el rango [11-100] de A67"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

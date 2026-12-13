@@ -10984,7 +10984,12 @@ func TestIdleBeganSwitchPanActivoB189(t *testing.T) {
 // drenar sin togglear nunca el retenido); aquí el began en el
 // origen sobre switch ni siquiera alcanza el bloque pan en la
 // sonda y el switch nunca se togglea en ningún tramo del
-// retenido, solo en el ended de cierre declarado.
+// retenido, solo en el ended de cierre declarado. Nota de
+// no-discriminación (crítico B190): con coords==origen, aun
+// sin la guarda solo-began la sub-rama de tap (B158) + guarda
+// no-ended darían los mismos observables; la atribución a la
+// guarda vale por lectura del orden (7516 precede a 7519), y
+// la discriminación diferencial la fijó B189 con coords!=origen.
 func TestIdleBeganSwitchOrigenPanActivoB190(t *testing.T) {
 	m, scroll, ref := crearPullB115(t, true, true, 0)
 	m.Memoria.Escribir32(impSwitchAB93, 0xE12FFF1E) // accionA:: bx lr (ARM, solo en el cierre)

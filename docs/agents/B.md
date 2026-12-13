@@ -13141,8 +13141,8 @@
     del encargo: el texto recibido describe exactamente este
     escenario (began@C0==origen sobre switch, guarda actuando en
     la sonda) y coincide con la lectura de esta rama (guarda
-    solo-began `dyld.go:7516-7518` tras B143 y antes del bloque
-    pan `dyld.go:7519`); sin discrepancia. Secuencia real sin
+    solo-began `dyld.go:7595-7597` tras B143 y antes del bloque
+    pan `dyld.go:7598`); sin discrepancia. Secuencia real sin
     manipular latch/`panActivo`: (a) began@C0=(70,165) entregado
     directo sobre el scroll que ARMA el pan con origen C0 y cae
     ADEMÁS dentro del frame efectivo del switch añadido al
@@ -13171,7 +13171,7 @@
     (guarda trazada anterior al bloque pan por lectura de esta
     rama): guarda-latch pasa → guard B143 no sale (pendiente no
     bypass) → GUARDA SOLO-BEGAN retorna `false` ANTES del bloque
-    pan (`dyld.go:7516-7518`; con coords==origen es irrelevante
+    pan (`dyld.go:7595-7597`; con coords==origen es irrelevante
     aquí: la guarda precede a toda rama del bloque pan).
     Observables asertados tras la sonda: pan SIGUE ARMADO con
     `panX0/panY0`==C0 intactos leídos del modelo (no solo
@@ -13195,7 +13195,7 @@
     SIN togglear el switch nunca en ese tramo (los began no
     togglean switches en la entrega real: el despachador de
     switch solo corre para touchesEnded, verificado por lectura
-    de `enviarToqueSelector` en esta rama —`dyld.go:5481`—;
+    de `enviarToqueSelector` en esta rama —`dyld.go:5560`—;
     conteo Diag de switch sigue 0 y `SwitchOn`==previo tras el
     drenado). El ended de cierre declarado a las mismas coords
     C0 (tap sin desplazamiento desde el origen rearmado) se
@@ -13271,3 +13271,8 @@
     ok  	nucleo/maquina	0.177s
     ok  	nucleo/loader	0.002s
     ```
+
+    Nota de no-discriminación (condición del crítico B190): con coords==origen, aun sin la guarda
+    solo-began la sub-rama de tap (B158) + guarda no-ended darían los mismos observables; la
+    atribución a la guarda vale por lectura del orden (7595 precede a 7598), y la discriminación
+    diferencial la fijó B189 con coords!=origen.

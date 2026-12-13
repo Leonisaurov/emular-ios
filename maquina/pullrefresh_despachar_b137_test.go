@@ -8972,11 +8972,11 @@ func TestIdleBeganTabOrigenPanActivoB182(t *testing.T) {
 // registrado con stub ARM bx lr @0x7200 que termina su evento
 // si Ejecutar lo alcanza en este fixture, como en B161/B182;
 // el cierre exacto se rotula en el cuerpo/log). Contraste en
-// una frase: B175 fijó este desarme sin botón de por medio
-// (drenado genérico sin acción —allí el botón se accionaba al
-// drenar por envío—); B179 fijó el ended sobre tab con
-// coords!=origen consumido+extraído por el bloque pan sin
-// seleccionar nunca; aquí el mismo ended retenido en el origen
+// una frase: B159a fijó el desarme sin botón de por medio
+// (drenado genérico sin acción); B175 lo combinó con botón
+// accionado solo al drenar por envío; B179 fijó el ended
+// sobre tab con coords!=origen consumido+extraído por el
+// bloque pan sin seleccionar nunca; aquí el mismo ended retenido en el origen
 // SÍ selecciona el tab una vez al drenar por la vía de envío, y
 // en la sonda ni desarma-consumo ni selecciona.
 func TestIdleEndedTabOrigenPanActivoB183(t *testing.T) {

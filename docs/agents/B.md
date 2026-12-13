@@ -12582,7 +12582,7 @@
     (pendiente no bypass) → guarda solo-began no aplica (sel
     ended) → BLOQUE PAN: rama de consumo NO corre porque
     coords==origen (su condición `x != panX0 || y != panY0`
-    falso, `dyld.go:7520` en esta rama) → SUB-RAMA DE TAP:
+    falso, `dyld.go:7599` en esta rama) → SUB-RAMA DE TAP:
     desarma el pan sin disparo (`panActivo=false`, sin pull:
     refrescando false sostenido, offset intacto) y, con
     pendiente touchesEnded, el retorno de B159 sale `true` SIN
@@ -12611,11 +12611,12 @@
     el desarme de la sub-rama, cola vacía. La vía de cierre del
     evento del delegate al drenar fue `Ejecutar` en terminada
     terminándolo en 3 pasos (medido, sin cierre por arnés en
-    este pin). Contraste obligatorio en una frase: B175 fijó
-    este desarme sin botón de por medio (drenado genérico sin
-    acción —allí el botón se accionaba al drenar por envío—);
-    B179 fijó el ended sobre tab con coords!=origen
-    consumido+extraído por el bloque pan sin seleccionar nunca;
+    este pin). Contraste obligatorio en una frase: B159a fijó
+    el desarme sin botón de por medio (drenado genérico sin
+    acción); B175 lo combinó con botón accionado solo al
+    drenar por envío; B179 fijó el ended sobre tab con
+    coords!=origen consumido+extraído por el bloque pan sin
+    seleccionar nunca;
     aquí el mismo ended retenido en el origen SÍ selecciona el
     tab una vez al drenar por la vía de envío, y en la sonda ni
     desarma-consumo ni selecciona. Sin began/moved intermedio

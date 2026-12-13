@@ -4830,3 +4830,226 @@ func TestIdleEndedSliderSinPanB165(t *testing.T) {
 	}
 	t.Logf("idle-ended-slider: anteriores en falso, el slider fija el valor y extrae una sola vez en total; el cierre no repite (via=%s)", viaCierre)
 }
+
+// TestIdleEndedStepperSinPanB166 (eslabón
+// despacharStepperUIKit de la cadena idle ||, tests-only
+// salvo arreglo si algún eslabón difiere): con ended
+// pendiente sin pan y coords sobre la zona + del stepper, la
+// sonda recorre la cadena en orden (botón/tab/tabla/
+// colección/slider en falso declarados por su corte real en
+// este fixture), consume en stepper (un paso según la mitad)
+// y extrae el ended justo antes del return true colectivo,
+// sin repetir nada al cerrar (fijación exactamente una vez
+// EN TOTAL). Escenario sin pan (nunca began de scroll; la
+// captura de arrastre de B95 queda fuera, declarado) +
+// touchesEnded@C1=(170,42) pendiente DENTRO de la zona derecha
+// (+) del UIStepper del fixture B32 verificado POR OBSERVABLE
+// (frame leído de HLE.Vistas: (20,20,200,44); min/max/step y
+// VALOR previo capturados del modelo sin manipularlos:
+// min 0, max 100, step 1, valor 0; C1 dentro de la zona +
+// re-derivado de esos campos con la regla de esta rama:
+// x >= effX+ancho/2 (120) ⇒ +step ⇒ valor esperado 1 ≠ previo,
+// cambio observable) y fuera de botón/tab/tabla/colección/
+// slider anteriores en la cadena || —declarado por eslabón:
+// sin modelos registrados asertado por lectura
+// (len(HLE.Botones)==0 y ninguna vista UITabBar/UITableView/
+// UICollectionView/UISlider en HLE.Vistas)—), en terminada
+// con latch liberado B138 por camino real (bucle ocupado +
+// ended encolado sin entregar + cierre sin preservar).
+// Fixture declarado: stub ARM bx lr para la acción
+// valorCambiado: @0x7400; la vía de cierre del evento
+// iniciado se rotula exacta en el cuerpo/log (Ejecutar en
+// terminada con presupuesto acotado de 100 pasos y, solo si
+// no termina ahí —fijado con aserción explícita de vía/
+// pasos—, SvcEventoFin de arnés rotulado como tal).
+func TestIdleEndedStepperSinPanB166(t *testing.T) {
+	m, stepObj := crearStepperB32(t, true)
+	m.Memoria.Escribir32(0x7400, 0xE12FFF1E) // valorCambiado:: bx lr (ARM)
+	// Geometría, rango/step y valor previo leídos POR OBSERVABLE:
+	vista := m.HLE.Vistas[stepObj]
+	if vista == nil || vista.Clase != "UIStepper" {
+		t.Fatalf("precondición vista stepper=%+v, esperada UIStepper", vista)
+	}
+	if vista.Rect != [4]float32{20, 20, 200, 44} {
+		t.Fatalf("precondición frame stepper=%v, esperado (20,20,200,44)", vista.Rect)
+	}
+	if vista.SliderMinimo != 0 || vista.SliderMaximo != 100 || vista.StepperPaso != 1 {
+		t.Fatalf("precondición rango/step=(%v,%v,%v), esperado (0,100,1)", vista.SliderMinimo, vista.SliderMaximo, vista.StepperPaso)
+	}
+	if vista.StepperDeshabilitado {
+		t.Fatal("precondición: stepper deshabilitado en el modelo, esperado habilitado")
+	}
+	valorPrevio := vista.SliderValor
+	if valorPrevio != 0 {
+		t.Fatalf("precondición: valor previo=%v, esperado 0 capturado sin manipular", valorPrevio)
+	}
+	// Zona + y valor esperado re-derivados de los campos leídos
+	// (mitad derecha: x >= effX+ancho/2 suma un paso; clamp).
+	mitad := vista.Rect[0] + vista.Rect[2]/2
+	if !(170 >= mitad && 170 <= vista.Rect[0]+vista.Rect[2] && 42 >= vista.Rect[1] && 42 <= vista.Rect[1]+vista.Rect[3]) {
+		t.Fatalf("precondición: C1=(170,42) fuera de la zona + (mitad=%v) o del frame leído", mitad)
+	}
+	valorEsperado := valorPrevio + vista.StepperPaso
+	if valorEsperado == valorPrevio {
+		t.Fatal("precondición: valor esperado == previo, el paso debe ser observable")
+	}
+	// Eslabones anteriores sin modelos en este fixture (leído):
+	if len(m.HLE.Botones) != 0 {
+		t.Fatalf("precondición: Botones=%d, esperado 0 (primer eslabón || retorna false)", len(m.HLE.Botones))
+	}
+	for obj, v := range m.HLE.Vistas {
+		if v.Clase == "UITabBar" || v.Clase == "UITableView" || v.Clase == "UICollectionView" || v.Clase == "UISlider" {
+			t.Fatalf("precondición: vista 0x%X clase %s presente (eslabón anterior con modelo), esperado ninguna", obj, v.Clase)
+		}
+	}
+	if m.panActivo {
+		t.Fatal("precondición: panActivo=true sin began de scroll, esperado false")
+	}
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "ended", 170, 42) // ended@C1 encolado sin entregar
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje: terminada=%v latch=%v panActivo=%v cola=%+v valorPrevio=%v",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.colaToques, valorPrevio)
+	// Pre-sonda completo:
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if m.panActivo {
+		t.Fatal("precondición: panActivo=true sin began, esperado false (sin pan)")
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el ended@C1", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesEnded:withEvent:" || it.x != 170 || it.y != 42 || it.bypass {
+		t.Fatalf("precondición ended=%+v, esperado ended (170,42) sin bypass en la zona +", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" || m.colaToqueX != 170 || m.colaToqueY != 42 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesEnded (170,42)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if vista.SliderValor != valorPrevio {
+		t.Fatalf("precondición: valor pre-sonda=%v, esperado previo %v intacto", vista.SliderValor, valorPrevio)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	controlUI0, stepperDiag0 := 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUI0++
+		}
+		if strings.Contains(e.Mensaje, "valueChanged -> IMP") {
+			stepperDiag0++
+		}
+	}
+	if controlUI0 != 0 || stepperDiag0 != 0 {
+		t.Fatalf("precondición bases: UIControl=%d valueChanged=%d, esperado 0/0 antes de la sonda", controlUI0, stepperDiag0)
+	}
+	// Sonda idle directa: cadena || en orden; stepper consume
+	// (sexto eslabón) y la extracción compartida sale antes
+	// del return true colectivo.
+	m.DespacharEventoUI()
+	controlUISonda, stepperDiagSonda := 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUISonda++
+		}
+		if strings.Contains(e.Mensaje, "valueChanged -> IMP") {
+			stepperDiagSonda++
+		}
+	}
+	t.Logf("tras sonda stepper-sin-pan: valor=%v UIControl=%d valueChangedDiag=%d activo=%v cola=%d entregadosDelta=%d eventosDelta=%d",
+		vista.SliderValor, controlUISonda, stepperDiagSonda, m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0)
+	if m.panActivo {
+		t.Fatal("la sonda armó el pan sin began, esperado sigue false")
+	}
+	if controlUISonda != 0 {
+		t.Fatalf("Diag UIControl genérico tras sonda=%d, esperado 0 (ningún eslabón anterior consumió)", controlUISonda)
+	}
+	if stepperDiagSonda != 1 {
+		t.Fatalf("Diag valueChanged tras sonda=%d, esperado exactamente 1 (el stepper consumió en su eslabón)", stepperDiagSonda)
+	}
+	if vista.SliderValor != valorEsperado {
+		t.Fatalf("valor tras sonda=%v, esperado %v por la zona + de C1 leído del modelo (no solo Diag)", vista.SliderValor, valorEsperado)
+	}
+	if !m.EventoActivo {
+		t.Fatal("la sonda no inició el evento valueChanged del stepper, esperado activo (iniciarEvento lo inicia)")
+	}
+	if len(m.colaToques) != 0 {
+		t.Fatalf("cola tras sonda=%d (%+v), esperado 0: el ended consumido por el stepper se extrae antes del return (entrega única total)", len(m.colaToques), m.colaToques)
+	}
+	if m.tocoPendiente {
+		t.Fatal("tocoPendiente sigue true tras extraer el único ended en la sonda, esperado false")
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 1 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado exactamente 1 (valueChanged incrementa al iniciar su evento)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 (la vía de stepper retorna antes de incrementar)", delta)
+	}
+	// Cierre del evento valueChanged SIN repetir la fijación.
+	// Vía real rotulada: Ejecutar en terminada con presupuesto
+	// acotado (100 pasos) y, si no termina ahí, aserción
+	// explícita del no-cierre por Ejecutar + SvcEventoFin de
+	// arnés rotulado como tal (nunca «drenado por producción»
+	// para el cierre por arnés).
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	viaCierre := "Ejecutar-en-terminada"
+	pasos := 0
+	for pasos < 100 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos++
+	}
+	if m.EventoActivo {
+		if pasos != 100 {
+			t.Fatalf("vía de cierre inesperada: activo tras %d pasos Ejecutar (presupuesto 100), esperado no-cierre fijado o cierre dentro del presupuesto", pasos)
+		}
+		t.Logf("Ejecutar no terminó el valueChanged en 100 pasos (medido); se cierra por SvcEventoFin de arnés")
+		viaCierre = "SvcEventoFin-de-arnes"
+		cerrarEventoPanB27(m)
+	}
+	for pasos < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos++
+	}
+	t.Logf("cierre stepper: via=%s pasos=%d activo=%v valor=%v", viaCierre, pasos, m.EventoActivo, vista.SliderValor)
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("cierre del valueChanged incompleto: quedan %d, activo=%v (pasos=%d, via=%s)", len(m.colaToques), m.EventoActivo, pasos, viaCierre)
+	}
+	if viaCierre == "Ejecutar-en-terminada" && m.EventoActivo {
+		t.Fatal("vía Ejecutar declarada pero el evento sigue activo")
+	}
+	if vista.SliderValor != valorEsperado {
+		t.Fatalf("valor tras cierre=%v, esperado %v sostenido (fijación exactamente una vez)", vista.SliderValor, valorEsperado)
+	}
+	stepperDiagTotal := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "valueChanged -> IMP") {
+			stepperDiagTotal++
+		}
+	}
+	if stepperDiagTotal != 1 {
+		t.Fatalf("Diag valueChanged TOTAL=%d, esperado exactamente 1 en todo el escenario (sonda+cierre)", stepperDiagTotal)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 0 {
+		t.Fatalf("tramo cierre: delta ToquesEntregados=%d, esperado 0 (sin segunda entrega del ended)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo cierre: delta EventosBucle=%d, esperado 0", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 1 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado exactamente 1 (solo la sonda)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado 0 en todo el escenario", delta)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna", m.Mensajes)
+	}
+	t.Logf("idle-ended-stepper: anteriores en falso, el stepper fija el valor y extrae una sola vez en total; el cierre no repite (via=%s)", viaCierre)
+}

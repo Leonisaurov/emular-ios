@@ -464,4 +464,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genbin:", err)
 		os.Exit(1)
 	}
+
+	// B134: cuadragésima quinta escena web (pull-to-refresh) uikit45.json.
+	if err := escribirUIKit45Demo(); err != nil {
+		fmt.Fprintln(os.Stderr, "genbin:", err)
+		os.Exit(1)
+	}
 }

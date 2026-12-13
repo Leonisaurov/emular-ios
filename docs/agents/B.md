@@ -16343,8 +16343,8 @@
     (slider/stepper/segmentado/picker/pagina/toolbar inactivos
     al primer began)— el primer began@C0 dentro de la toolbar lo
     captura la toolbar (`enviarToqueSelector`,
-    `dyld.go:5295-5302`: la captura began de toolbar precede a
-    la de pan `dyld.go:5360`, medido en B221) y el pan NO arma.
+    `dyld.go:5372-5385`: la captura began de toolbar precede a
+    la de pan `dyld.go:5442`, medido en B221) y el pan NO arma.
     La afirmación universal «el pan NUNCA arma con origen C0
     dentro de la toolbar por la vía real» queda FALSADA en su
     forma universal y se retira: con sliderActivo previo armado
@@ -16354,13 +16354,13 @@
     `toolbarActivo=false`)— porque la captura de toolbar exige
     `!sliderActivo&&!stepperActivo&&!segmentadoActivo&&
     !pickerActivo&&!paginaActivo` (`dyld.go:5295`) y la captura
-    de pan (`dyld.go:5360`) es incondicional. El atajo NO
+    de pan (`dyld.go:5442`) es incondicional. El atajo NO
     realiza (A) completa, verificado por lectura+probe de la
     secuencia sonda→drenado→ended con slider previo activo: en
     la sonda el pan aún no está armado (arma al drenar el began
     retenido) y el ended@C0 lo toma la vía de sliderActivo
-    (`dyld.go:5191-5195`: aplicarSliderDesdeX antes que la
-    toolbar `dyld.go:5309-5315`), fijando el slider (25->100 por
+    (`dyld.go:5271-5275`: aplicarSliderDesdeX antes que la
+    toolbar `dyld.go:5391-5397`), fijando el slider (25->100 por
     clamp de frac) sin accionar jamás la toolbar
     (`toolbarActivo==false` siempre, sin Diag de toolbar). El
     observable definitorio de (A) —«ended@C0 acciona la toolbar
@@ -16378,11 +16378,11 @@
     discrimina observacionalmente la guarda solo-began frente a
     B158+guarda-no-ended —sin la guarda, el bloque pan se
     saltaría por `panActivo==false` (o la sub-rama de tap no
-    desarmaría con began pendiente, `dyld.go:7558`) y la guarda
+    desarmaría con began pendiente, `dyld.go:7637`) y la guarda
     no-ended retornaría con el mismo observable Δ0/0—; la
     atribución vale por lectura del orden (B143
-    `dyld.go:7497-7508`, solo-began `dyld.go:7516-7518`, bloque
-    pan `dyld.go:7519`). Sobre el no-rearme al drenar: en este
+    `dyld.go:7576-7587`, solo-began `dyld.go:7595-7597`, bloque
+    pan `dyld.go:7598`). Sobre el no-rearme al drenar: en este
     fixture sin ningún *Activo previo (§REALIZACIÓN DECLARADA
     arriba) el observable que lo discrimina es
     `panActivo==false` sostenido con `panX0/panY0`/`panScroll` a
@@ -16420,7 +16420,7 @@
     bloque pan por lectura de esta rama, con la nota de
     no-discriminación de arriba): guarda-latch pasa → guard B143
     no sale (pendiente no bypass) → GUARDA SOLO-BEGAN retorna
-    `false` ANTES del bloque pan (`dyld.go:7516-7518`).
+    `false` ANTES del bloque pan (`dyld.go:7595-7597`).
     Observables asertados tras la sonda: pan sigue SIN armar
     (`panActivo==false` leído, nunca armó), sin disparo
     (arranques sin delta sobre la base, refrescando false
@@ -16442,11 +16442,11 @@
     `toolbarActivo` (verificado por lectura, lección
     B200/B201): sin captura armada el began no acciona; con
     ella armada, el ended sí despacha el ítem según SU segmento
-    (`dyld.go:5309-5315`). El ended de cierre declarado a las
+    (`dyld.go:5391-5397`). El ended de cierre declarado a las
     mismas coords C0 se entrega por producción con
     `toolbarActivo` armado y SÍ acciona el ítem exactamente una
     vez por esa vía (`aplicarToolbarDesdeXY` despacho por
-    segmento, `dyld.go:5309-5315`: Δ`EventosBucle`==1 en ese
+    segmento, `dyld.go:5391-5397`: Δ`EventosBucle`==1 en ese
     tramo, Δ`ToquesEntregados`==0; Diag UIToolbar TOTAL==3 =
     gesto x2 + despacho del cierre, aserción exacta como en
     B221 en destino), sin disparo espurio del pull. Diag de

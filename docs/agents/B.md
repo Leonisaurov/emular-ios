@@ -11242,7 +11242,7 @@
     → B143 no sale → solo-began no aplica → bloque pan no
     entra (`panActivo=false`) → guarda no-ended deja pasar
     ended → botón/tab/tabla/colección retornan `false` →
-    `despacharSliderUIKit` (`dyld.go:6399-6409` en esta rama:
+    `despacharSliderUIKit` (`dyld.go:6478-6488` en esta rama:
     su comentario B30 fija el consumo SIN began capturado —
     «un toque terminado (sin began capturado) dentro de la
     pista fija el valor proporcional»—; `sliderCandidato`

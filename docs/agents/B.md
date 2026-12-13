@@ -9865,27 +9865,27 @@
     no ese bloque). Enumeración en esta rama (grep código
     no-test): `ToquesUIKit=false` SOLO en `reiniciarEstado`
     (`maquina.go:661`), en el drenado FIFO de `Paso`
-    (`maquina.go:1154`, justo antes de entregar el ítem) y en
-    el drenado legado en terminada (`maquina.go:1256`, mismo
+    (`maquina.go:1164`, justo antes de entregar el ítem) y en
+    el drenado legado en terminada (`maquina.go:1266`, mismo
     patrón); toda entrega CON UI activa repone el latch a
-    true (captura del pan `dyld.go:5369` y demás sitios); los
+    true (captura del pan `dyld.go:5449` y demás sitios); los
     dos returns sin latch de `enviarToqueSelector`
-    (`dyld.go:4726` re-encolo sin ventana, `:4736` encolado
+    (`dyld.go:4806` re-encolo sin ventana, `:4816` encolado
     con evento activo) exigen UI inactiva con pan vivo —
     inalcanzable en producción (la captura exige UIActiva y
     nadie la pone a false salvo tests/reinicio, que mata el
     pan) — matiz B137-condición.
-    `panActivo=true` SOLO en `dyld.go:5364` (captura del
+    `panActivo=true` SOLO en `dyld.go:5444` (captura del
     began), seguido del latch a true (`:5369`). Callers de
     `DespacharEventoUI`: temporizador de `Paso`
-    (`maquina.go:1015`, máquina corriendo), rama terminada de
-    `AtenderFlujoEventos` (`maquina.go:1265`), svcRunLoop
-    (llamada en `maquina.go:1649`; guarda del case en
-    `:1647`) y el host `cmd/engine/main.go:257`.
+    (`maquina.go:1025`, máquina corriendo), rama terminada de
+    `AtenderFlujoEventos` (`maquina.go:1275`), svcRunLoop
+    (llamada en `maquina.go:1659`; guarda del case en
+    `:1657`) y el host `cmd/engine/main.go:257`.
     Conclusión: no existe ventana latch=false con
     panActivo=true fuera del instante interno del drenado
     (la propia entrega repone el latch) — el bloque pan de
-    `despacharToquesUIKit` (`dyld.go:7489-7495`) es
+    `despacharToquesUIKit` (`dyld.go:7568-7576`) es
     inalcanzable por camino real sin falsear el latch a
     mano, y falsearlo sería montar estado que producción
     nunca produce. Test

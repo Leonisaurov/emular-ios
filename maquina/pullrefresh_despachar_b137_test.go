@@ -9,30 +9,30 @@ import (
 // enumeración en esta rama (grep de código no-test):
 //   - ToquesUIKit=false SOLO en reiniciarEstado
 //     (maquina.go:661), en el drenado FIFO de Paso
-//     (maquina.go:1154, justo antes de entregar el ítem) y en
-//     el drenado legado en terminada (maquina.go:1256, mismo
+//     (maquina.go:1164, justo antes de entregar el ítem) y en
+//     el drenado legado en terminada (maquina.go:1266, mismo
 //     patrón). Matiz B137-condición: toda entrega CON UI
 //     ACTIVA repone el latch a true (captura del pan
-//     dyld.go:5369 y demás sitios); los dos returns sin latch
-//     de enviarToqueSelector (dyld.go:4726 re-encolo sin
-//     ventana, :4736 encolado con evento activo) exigen UI
+//     dyld.go:5449 y demás sitios); los dos returns sin latch
+//     de enviarToqueSelector (dyld.go:4806 re-encolo sin
+//     ventana, :4816 encolado con evento activo) exigen UI
 //     inactiva con pan vivo — inalcanzable en producción (la
 //     captura exige UIActiva y nadie la pone a false salvo
 //     tests/reinicio, que mata el pan).
-//   - panActivo=true SOLO en dyld.go:5364 (captura del began),
+//   - panActivo=true SOLO en dyld.go:5444 (captura del began),
 //     seguido inmediatamente del latch a true (:5369).
 //   - Callers de DespacharEventoUI: temporizador de Paso
-//     (maquina.go:1015, máquina corriendo), AtenderFlujoEventos
-//     (maquina.go:1265, rama terminada), svcRunLoop
-//     (maquina.go:1649 es la LLAMADA; la guarda del case está
-//     en :1647) y el host cmd/engine/main.go:257.
+//     (maquina.go:1025, máquina corriendo), AtenderFlujoEventos
+//     (maquina.go:1275, rama terminada), svcRunLoop
+//     (maquina.go:1659 es la LLAMADA; la guarda del case está
+//     en :1657) y el host cmd/engine/main.go:257.
 //
 // Conclusión medida abajo: no existe ventana latch=false con
 // panActivo=true fuera del instante interno del drenado (la
 // propia entrega con UI activa repone el latch; los returns
 // sin latch exigen UI inactiva con pan vivo, inalcanzable en
 // producción) — el bloque pan de
-// despacharToquesUIKit (dyld.go:7489-7495) es inalcanzable por
+// despacharToquesUIKit (dyld.go:7568-7576) es inalcanzable por
 // camino real sin falsear el latch a mano. La sonda directa
 // DespacharEventoUI() (la que usó el crítico como sonda en
 // B126) sobre el estado natural (pan vivo + ended encolado +

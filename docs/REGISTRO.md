@@ -20749,3 +20749,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go run ./cmd/genbin` (árbol limpio tras regenerar).
 - Salida: cherry-pick limpio; diff de 5 ficheros; tests `ok` y PASS; regeneración sin cambios; `200 1576`.
 - Estado: HECHO (B134). Siguiente vía: A95-crítica/B135/V50 en curso.
+
+### 2026-12-13 08:10 — A95 integrada (bloques con exactamente 18 pasos); A96 asignada
+- Objetivo: integrar A95 (lista de bloques con 18 pasos propios) tras crítica APROBAR.
+- Hecho: cherry-pick `8ea1f6d`..`4032bc2` → `main` (`1665186`..`10c0f06` en la línea integrada); diff = solo los 3 ficheros del instrumento. Resultado integrado (confirmado por corrida sana propia del crítico ejecutando un binario compilado por él y retirado con `rm -f` puntual sobre la IPA de referencia con 10000000 pasos explícitos, más recomputo externo suyo en python3 desde sus líneas A59_BLOQUE): selección por el predicado exacto `pasosPorBloque40==18` sobre el mismo inventario (sin claves/conteos literales en código), con exactamente 2 bloques: `thumb:0x636B2` (grupo literal completo extender OpCPU 50, alcance-por-cierre 0 contaminados/0 pasos) y `thumb:0x66968` (grupo blx-reg OpCPU 46 literal completo, alcance 1/5), ambos patrón×k propios {} k=0 y rotulados alcance-por-cierre/no fan-in de cero (identidad del contaminador no recomputable desde líneas A45 no emitidas; límite declarado en DISENO/handoff). Reconciliación en la misma corrida: subconjunto ==18 (2/36) dentro del rango [11-100] de A67 (23/818) junto a ==11 (1/11), ==12 (1/12), ==13 (1/13), ==14 (1/14), ==15 (0/0), ==16 (1/16) y ==17 (0/0) en orden ascendente (7 bloques/102 pasos ≤ rango), suma de los 103 = 1663693 y 34 ceros de A66 idénticos; la partición [2-10] de A87 sigue intacta. Cita acotada sin «por qué» ni viabilidad (D5 fuera) y sin citar flags internos como guardas independientes. Gate `./recompilador ./cpu` verde en destino. Creada A96 (bloques con exactamente 19 pasos propios) asignada a A.
+- Comando: `git cherry-pick 8ea1f6d 1c4ec71 4032bc2`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: cherry-pick limpio; diff de 3 ficheros; tests `ok`.
+- Estado: HECHO. Siguiente vía: A96/B135/V50 en curso.

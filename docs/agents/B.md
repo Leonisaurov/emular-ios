@@ -11878,6 +11878,68 @@
     Δ totales atribuidos por tramos (sonda == todos los Δ;
     drenado == 0 porque no queda nada), cola vacía. Sin began
     intermedio afirmado fuera del began armado declarado.
+  - SEGUIMIENTO B174 (commit `b685715`, tests-only):
+    PRECEDENCIA del bloque pan con MOVED pendiente sobre botón
+    y pan armado (`TestIdleMovedBotonPanActivoB174`):
+    simétrico de B173 (ended) y complemento con botón de B148
+    (moved con pan sin botón). Secuencia real sin manipular
+    latch/`panActivo`: (a) began@C0=(80,40) entregado directo
+    que ARMA el pan (`panActivo=true`, origen leído de
+    `panX0/panY0`, `panScroll`==scroll del fixture); (b) evento
+    ocupado abierto y touchesMoved@C1=(80,120) encolado SIN
+    entregar por `EnviarToque` moved con bucle ocupado, DENTRO
+    del frame efectivo del botón leído POR OBSERVABLE
+    (`HLE.Botones[0x5000]`: (20,100,120,44); C1 dentro
+    re-derivado de esos campos) y con coords != origen
+    (dy=80>60 desde C0, declarado: ejerce la rama de consumo
+    con disparo de pullrefresh por el adjunto B115 como
+    evidencia fuerte); (c) cierre sin preservar ⇒ terminada
+    con latch liberado B138 por camino real. Contraste
+    obligatorio en una frase: B148 fijó este consumo del moved
+    sin botón de por medio y B173 fijó el ended-sobre-botón con
+    pan; aquí el botón además está bajo las coords del moved y
+    aun así nunca se acciona (los moved no accionan botones en
+    la entrega real: el botón solo corre para touchesEnded).
+    MEDIDO en sonda (precedencia trazada con líneas de esta
+    rama): guarda-latch pasa → guard B143 no sale (pendiente no
+    bypass) → guarda solo-began no aplica (sel moved) →
+    BLOQUE PAN rama de consumo con coords!=origen
+    (`dyld.go:7520` en esta rama: `aplicarPan(x,y)`, `:7521`;
+    dispara el pullrefresh una vez si dy>umbral con adjunto
+    —dy=80>60 en el tope, Diag de arranques atribuido a la
+    sonda sobre la base pre-sonda—; cierra el pan como gesto
+    consumido `panActivo=false`, `:7522` —también para moved,
+    como fijó B148—; extracción por sel touchesEnded+coords C1
+    excluyendo bypass NO encuentra candidato porque el
+    pendiente es moved: el ítem queda intacto en cola,
+    `tocoPendiente` recalculado a él; retorna `true` sin
+    iniciar evento) — la cadena idle (botón/…) ni se alcanza.
+    Observables asertados tras la sonda: pan cerrado por
+    consumo, pull disparado exactamente una vez en la sonda
+    (refrescando true por getter), offset del scroll leído del
+    modelo (en el tope, dy descendente clampea a 0: no sube
+    respecto al previo), botón NO accionado (Diag UIControl
+    sin delta, sin marcas, `EventoActivo==false`: el consumo
+    no inicia evento en esta rama), moved intacto en cola por
+    sel/coords reasertadas con espejo recalculado a él,
+    Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 en la sonda
+    atribuidos a la vía del bloque pan (retorna antes de
+    incrementar e iniciar). Log literal: `refrescando=true
+    panActivo=false offsetY=0 arranques=1 UIControl=0
+    activo=false cola=1 entregadosDelta=0 eventosDelta=0`.
+    Después drena por producción vía `Ejecutar` en terminada
+    (AtenderFlujoEventos): el moved se entrega exactamente una
+    vez por la cadena genérica (el pan ya quedó cerrado por la
+    sonda; endpoint con handler `dyld.go:5501` en esta rama,
+    Δ`ToquesEntregados` del tramo == 1, stub Thumb declarado
+    que termina su evento si `Ejecutar` lo alcanza —medido:
+    3 pasos, sin cierre por arnés en este pin—) SIN accionar
+    el botón nunca (los moved no corren el botón: conteo
+    estricto UIControl==0 en todo el escenario),
+    Δ`EventosBucle`==0 en el drenado, Diag de arranques TOTAL
+    == 1 (solo la sonda por bloque pan), refrescando true
+    sostenido, pan sigue cerrado, cola vacía. Sin began
+    intermedio afirmado fuera del began armado declarado.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

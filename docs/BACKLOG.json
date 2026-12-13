@@ -4287,12 +4287,25 @@
       "prioridad": 4,
       "dependencias": ["B148-DESPACHAR-BYPASS-MOVED"],
       "criterios_aceptacion": ["test con cola [moved@C, bypass-ended@C] montada por camino real + reordenación declarada solo si hace falta (como en B146/B147): pre-sonda completo asertado (ambos ítems por sel/coords/bypass/vista, espejo al bypass@C último encolado, panActivo, isRefreshing=false, bases Δ/Diag), sonda fija si dispara o no, qué consume/extrae y qué queda en cola", "al drenar después por producción, cada ítem se entrega exactamente una vez por su camino (bypass marca una vez; moved a la cadena genérica sin redisparar salvo el disparo medido declarado) sin pérdida ni doble entrega, cola vacía al final", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B148 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "6dc801c",
       "evidencia": "B148 integrada (bypass@C delante de moved@C sin ended en cola medido: la sonda consume las coords del moved y dispara sin extraer nada, PASS en destino 28/28 focal); el orden inverso [moved@C, bypass@C] por la sonda idle no está medido (el pendiente sería el bypass y el guard B143 debería salir sin consumir, como en B142 pero con un moved delante en la cola)",
       "proxima_accion": "Medir [moved@C, bypass@C] por la sonda idle y fijar salida del guard, consumo y drenado de ambos"
+    },
+    {
+      "id": "B150-DESPACHAR-MOVED-DELANTE-DISTINTO",
+      "objetivo": "Medir por la sonda idle la cola [bypass@C2, moved@C1] con coords distintas y moved como último encolado: fijar si el bloque pan consume las coords del moved C1 (disparo si dy>umbral), qué extrae la búsqueda por sel touchesEnded y qué se entrega de cada ítem al drenar",
+      "prioridad": 4,
+      "dependencias": ["B149-DESPACHAR-MOVED-DELANTE-BYPASS"],
+      "criterios_aceptacion": ["test con cola [bypass-ended@C2, moved@C1] (C1≠C2 declaradas) montada por camino real + reordenación declarada solo si hace falta como en B146: pre-sonda completo asertado (ambos ítems por sel/coords/bypass/vista, espejo al moved@C1 último encolado), sonda fija consumo/disparo/nulo + extracción nula o medida, y al drenar cada ítem se entrega exactamente una vez por su camino sin segundo disparo salvo el medido declarado", "si el orden [bypass,moved] con coords distintas no es montable ni con la reordenación declarada sin falsear más estado, se declara con la evidencia exacta y la siguiente vía, sin afirmar el consumo", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B149 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "b5cc76e",
+      "evidencia": "B149 integrada (moved@C delante de bypass@C con coords iguales medido: guard sale sin consumir en sonda y moved dispara al drenar, PASS en destino 29/29 focal, atribución corregida a escaneo inverso+exclusión en destino); la misma ordenación con coords DISTINTAS (bypass@C2 delante, moved@C1 detrás como pendiente) no está medida por la sonda idle (B148 fue bypass delante de moved con pendiente bypass y coords iguales)",
+      "proxima_accion": "Medir [bypass@C2, moved@C1] por la sonda idle y fijar consumo por C1, extracción nula y drenado de ambos"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

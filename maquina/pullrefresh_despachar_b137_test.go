@@ -1681,7 +1681,7 @@ func TestPullDespacharMovedDelanteBypassB149(t *testing.T) {
 		t.Fatal("el refresco no quedó iniciado tras drenar el moved con pan vivo (dy=100), esperado true")
 	}
 	if !m.panActivo {
-		t.Fatal("pan cerrado tras el drenado, esperado sigue vivo medido: la entrega del moved por el bloque pan aplica y retorna sin cerrar el pan (solo un ended lo cierra, dyld.go:5380-5391)")
+		t.Fatal("pan cerrado tras el drenado, esperado sigue vivo medido: la entrega del moved por el bloque pan aplica y retorna sin cerrar el pan (un ended legado con bypassVista==0 lo cierra; el bypass ni entra en el bloque pan)")
 	}
 	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
 		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado 0 medido", delta)

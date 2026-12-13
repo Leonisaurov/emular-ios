@@ -3988,7 +3988,7 @@
       "prioridad": 4,
       "dependencias": ["B132-REINICIAR-PANACTIVO-TEST"],
       "criterios_aceptacion": ["por cada familia de gesto superviviente: test que monte el gesto en curso por maquinaria real, reinicie y fije por ejecución si un ended residual de la vida anterior consume/despacha en la vida nueva (rojo pre-arreglo) o es inerte (declarado sin cambio)", "reset mínimo acotado en reiniciarEstado solo para los campos con consumo espurio demostrado, con líneas y comentario; los inertes quedan declarados sin tocar", "sin regresión B1-B132 (suite completa en verde, incl. focal pull+B27 y suites de cada gesto tocado)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/maquina.go", "maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "00f280a",
@@ -4020,6 +4020,19 @@
       "commit_base": "db13c51",
       "evidencia": "A94: ningún bloque con 17 pasos propios en esta traza (ausencia medida con predicado espejo disparable; recomputo externo del crítico en su corrida sana a 10M: [11-100]=23/818 con ==18 poblado —su distribución externa mostró 18:2—, [2-10] intacto); los bloques con exactamente 18 pasos nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==18 con grupo literal, alcance-por-cierre y reconciliación con el rango [11-100] de A67"
+    },
+    {
+      "id": "B134-DEMO-PULL-REFRESH",
+      "objetivo": "Escena web ejecutable de pull-to-refresh (demo hermana generada con cmd/genbin, sin registrar en el manifiesto): la demo crea un UIScrollView con contenido desplazable y un UIRefreshControl adjunto por jerarquía (Padre==scroll, como en B115); el test por la vía real asevera que un pan vertical desde el tope sobre umbral dispara el refresco una vez y bajo umbral no",
+      "prioridad": 4,
+      "dependencias": ["B115-PULL-REFRESH"],
+      "criterios_aceptacion": ["la escena carga por loader+Ejecutar (scroll+refresh+contenido creados por el ARM de la demo vía svc #7, adjunto por addSubview: real) y el test por la vía de carga asevera disparo exactamente una vez sobre umbral y sin inicio bajo umbral/desde no-tope, por getters", "generador determinista sin regresión en escenas 1-44 ni fixtures previos; ruta HTTP 200 citada", "sin regresión B1-B133 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["cmd/genbin/*", "web/demos/*", "maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "d259ed4",
+      "evidencia": "B133 integrada (resets de gesto superviviente por familia con rojos ejecutados, PASS en destino); el pull-to-refresh de B115 (y sus vías B116-B130) no tiene escena web todavía —la escena 42/B114 es refresh standalone deshabilitado sin scroll ni gesto—",
+      "proxima_accion": "Generar escena scroll+refresh adjunto y test de pan por la vía de carga real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -9663,7 +9663,7 @@
     en `maquina.go`, junto a B133): `alertaActivo/alertaObj`,
     `panRecogActivo/panRecogObj`. navItem entraba en esta
     lista por el clon CORRECTO desde `ItemsBarra` (producción
-    lee `ItemsBarra` en `dyld.go:6787`, no `ItemsNav` como
+    lee `ItemsBarra` en `dyld.go:6866`, no `ItemsNav` como
     clonó por error el primer test): con el clon correcto el
     ended residual despachaba izq: (rojo pre-arreglo
     PC 0x7300 medido), así que `navItemActivo/navItemBar/

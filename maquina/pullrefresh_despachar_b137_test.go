@@ -6668,7 +6668,7 @@ func TestIdleEndedBotonPanActivoB173(t *testing.T) {
 	if len(m.Mensajes) != 0 {
 		t.Fatalf("marcas=%q, esperado ninguna (el botón nunca se accionó)", m.Mensajes)
 	}
-	t.Logf("idle-ended-origen-boton: la sub-rama desarma sin accionar ni sintetizar; el drenado acciona el botón exactamente una vez en total")
+	t.Logf("idle-ended-boton-pan-activo: el bloque pan precede a la cadena, consume+extrae y dispara una vez; el botón nunca se acciona")
 }
 
 // TestIdleBeganBotonPanActivoB176 (guarda solo-began con pan

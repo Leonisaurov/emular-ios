@@ -14242,6 +14242,121 @@
     una vez, en el ended de cierre declarado. Sin began/moved
     intermedio afirmado fuera de los declarados (armado +
     retenido).
+  - SEGUIMIENTO B202 (commit `92efa06`, tests-only): guarda
+    solo-began con began pendiente EN EL ORIGEN sobre un
+    UISlider, vía alternativa honesta declarada
+    (`TestIdleBeganSliderOrigenPanActivoB202`): complemento en
+    origen de B201 (began sobre slider con coords!=origen:
+    guarda anterior al bloque pan en la sonda; al drenar la
+    captura began de slider —anterior a la de pan— tomó el
+    gesto sin fijar valor y el pan conservó C0) y simétrico con
+    slider de B198 (began en el origen sobre colección) y B194
+    (began en el origen sobre tabla). DESVIACIÓN DE PREMISA
+    DECLARADA en el primer informe (confirmada por lectura antes
+    de montar y por el propio texto encargado): con C0 dentro
+    del slider, el PRIMER began lo captura el slider
+    (`enviarToqueSelector`, `dyld.go:5165-5183`: la captura
+    began de slider precede a la de pan `dyld.go:5360`, medido
+    en B201), así que el pan NUNCA arma con origen C0 dentro del
+    slider por la vía real —el escenario «pan armado con origen
+    dentro del slider» es inalcanzable sin forzar el modelo—.
+    Vía alternativa honesta ejecutada: fijar ese hecho medido
+    (primer began captura slider sin fijar valor y sin armar
+    pan), la guarda solo-began en la sonda, el drenado por
+    recaptura de slider sin fijar valor, y el ended de cierre
+    que fija el valor exactamente una vez. NOTA DE
+    NO-DISCRIMINACIÓN (condición de destino, incorporada desde
+    el diseño): con coords==origen (y aquí además sin pan
+    armado) este pin NO discrimina observacionalmente la guarda
+    solo-began frente a B158+guarda-no-ended —sin la guarda, el
+    bloque pan se saltaría por `panActivo==false` (o la sub-rama
+    de tap no desarmaría con began pendiente, `dyld.go:7558`) y
+    la guarda no-ended retornaría con el mismo observable
+    Δ0/0—; la atribución vale por lectura del orden (B143
+    `dyld.go:7497-7508`, solo-began `dyld.go:7516-7518`, bloque
+    pan `dyld.go:7519`). Sobre el no-rearme al drenar: con C0
+    dentro del slider el observable que lo discrimina es
+    `panActivo==false` sostenido con `panX0/panY0`/`panScroll` a
+    cero leídos (el pan nunca armó, así que no hay rearme que
+    observar: declarado indeterminado por construcción más allá
+    de ese hecho). Secuencia real sin manipular
+    latch/`panActivo`: (a) began@C0=(160,166) entregado directo:
+    la captura began de slider gana (`sliderActivo=true`, Diag
+    gesto iniciado, valor intacto porque «began solo no aplica
+    valor», `dyld.go:5162-5164`) y el pan NO arma
+    (`panActivo==false` leído: hecho medido central de este
+    pin). Slider verificado POR OBSERVABLE (frame
+    `(20,150,200,32)` leído del modelo, dentro del scroll
+    `(0,0,320,240)` del fixture B115; C0 dentro re-derivado de
+    esos campos: un ended fijaría frac=0.7 (70), distinto del
+    previo 25 capturado sin manipular); adjunto de refresh del
+    escenario B115 (ningún tramo debe disparar el pull:
+    arranques==0 observable). (b) evento ocupado abierto y
+    segundo touchesBegan@C0 encolado SIN entregar por
+    `EnviarToque` began con bucle ocupado, con coords IGUALES al
+    origen exacto (x/y del ítem == C0 secundario: el punto de la
+    captura previa, 160,166, asertadas en pre-sonda; espejo
+    sel==touchesBegan verificado). (c) cierre sin preservar ⇒
+    terminada con latch liberado B138 por camino real. Fixture
+    declarado: slider añadido al fixture B115 por escritura
+    directa del modelo con objeto libre `0x4700` (distinto del
+    `0x4300` del scroll del fixture B27, como en B199-B201) +
+    stub ARM `bx lr` `@0x7400` para la acción valueChanged
+    (ejercido solo en el cierre vía Ejecutar). MEDIDO en sonda
+    (guarda trazada anterior al bloque pan por lectura de esta
+    rama, con la nota de no-discriminación de arriba):
+    guarda-latch pasa → guard B143 no sale (pendiente no bypass)
+    → GUARDA SOLO-BEGAN retorna `false` ANTES del bloque pan
+    (`dyld.go:7516-7518`). Observables asertados tras la sonda:
+    pan sigue SIN armar (`panActivo==false` leído, nunca armó),
+    sin disparo (arranques sin delta sobre la base, refrescando
+    false sostenido, offset intacto leído), slider no capturado
+    de nuevo en la sonda (valor==previo leído,
+    `sliderActivo==true` sostenido del primer began —sin
+    captura nueva: Diag gesto sin delta en la sonda—, sin
+    marcas, `EventoActivo==false`), began intacto en cola por
+    sel/coords reasertadas con espejo a C0,
+    Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 asertados contra
+    bases. Log literal: `refrescando=false panActivo=false
+    sliderActivo=true offsetY=0 arranques=0 UIControl=0
+    sliderDiag=0 gesto=1 activo=false cola=1 entregadosDelta=0
+    eventosDelta=0 valor=25`. Después drena por producción vía
+    `Ejecutar` en terminada: la captura began de slider
+    recaptura el gesto sin fijar valor (`sliderActivo==true`
+    leído, Diag gesto ==2 en total: primer began + este drenado;
+    valor intacto; Δ ambos ==0 en ese tramo; el pan sigue sin
+    armar —`panActivo==false`, `panX0/panY0` a cero leídos—).
+    Mecanismo condicionado a `sliderActivo` (verificado por
+    lectura, lección B200/B201): sin `sliderActivo` el began no
+    fija valor; con él armado, el ended sí fija
+    (`dyld.go:5191-5195`). El ended de cierre declarado a las
+    mismas coords C0 se entrega por producción con
+    `sliderActivo` armado y SÍ fija el valor exactamente una
+    vez por esa vía (`aplicarSliderDesdeX` absoluto,
+    `dyld.go:5191-5195`: 25->70, Δ`EventosBucle`==1 en ese
+    tramo, Δ`ToquesEntregados`==0, Diag valueChanged TOTAL==1
+    solo por el cierre), sin disparo espurio del pull. Diag de
+    arranques TOTAL == 0 en todo el escenario (ningún tramo armó
+    pan ni disparó el pull), refrescando false sostenido,
+    `panActivo==false` sostenido, cola vacía, sin marcas. La vía
+    de cierre del evento valueChanged al cierre fue medida por
+    bifurcación declarada desde la cabecera del test:
+    `Ejecutar` en terminada SÍ terminó el evento en exactamente
+    2 pasos ASERTADOS en la rama Ejecutar (Fatal si difiere;
+    medido —como en B201 para este mismo cierre—, sin cierre
+    por arnés en este pin). Contraste obligatorio en una frase:
+    B198 fijó esta guarda en el origen con colección (sonda sin
+    consumo, rearme con el mismo origen al drenar sin seleccionar
+    nunca el retenido); B201 fijó el began sobre slider con
+    coords!=origen (guarda anterior al bloque pan; al drenar la
+    captura de slider tomó el gesto sin fijar valor y el pan
+    conservó C0); aquí el began en el origen sobre slider ni
+    siquiera alcanza el bloque pan en la sonda —porque con C0
+    dentro del slider el pan nunca puede armar por la vía
+    real— y el slider nunca fija valor en ningún tramo del
+    retenido, solo en el ended de cierre declarado. Sin
+    began/moved intermedio afirmado fuera de los declarados
+    (primer began capturado + retenido).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

@@ -13129,6 +13129,101 @@
     el switch nunca se togglea en ningún tramo del retenido, solo
     en el ended de cierre declarado. Sin began/moved intermedio
     afirmado fuera de los declarados (armado + retenido).
+  - SEGUIMIENTO B190 (commit `cfef738`, tests-only): guarda
+    solo-began con began pendiente EN EL ORIGEN sobre un UISwitch
+    y pan armado (`TestIdleBeganSwitchOrigenPanActivoB190`):
+    complemento en origen de B189 (began sobre switch con
+    coords!=origen: la guarda frenaba antes del bloque pan y el
+    drenado rearme en C1 sin togglear nunca el retenido) y
+    simétrico con switch de B178 (began en el origen sobre botón:
+    guarda anterior al bloque pan, rearme con el mismo origen al
+    drenar sin accionar nunca el retenido). Verificación previa
+    del encargo: el texto recibido describe exactamente este
+    escenario (began@C0==origen sobre switch, guarda actuando en
+    la sonda) y coincide con la lectura de esta rama (guarda
+    solo-began `dyld.go:7516-7518` tras B143 y antes del bloque
+    pan `dyld.go:7519`); sin discrepancia. Secuencia real sin
+    manipular latch/`panActivo`: (a) began@C0=(70,165) entregado
+    directo sobre el scroll que ARMA el pan con origen C0 y cae
+    ADEMÁS dentro del frame efectivo del switch añadido al
+    fixture verificado POR OBSERVABLE (geometría leída del
+    modelo: switch `(20,150,102,30)`, hijo de la ventana dentro
+    del scroll `(0,0,320,240)` del fixture B115 —solape
+    `[150,180)` en Y—: C0 satisface a la vez scroll y switch por
+    camino real, sin bloqueo de geometría —la captura began de
+    scroll precede en `enviarToqueSelector` y arma el pan aquí
+    como en B182/B183/B186/B189, medido—; estado On PREVIO
+    capturado del modelo sin manipularlo: `false`;
+    `panScroll`/origen leídos del modelo tras el armado; adjunto
+    de refresh del escenario B115: con coords==origen la guarda
+    no debe disparar el pull en ningún tramo); (b) evento ocupado
+    abierto y segundo touchesBegan@C0 encolado SIN entregar por
+    `EnviarToque` began con bucle ocupado, con coords IGUALES al
+    origen exacto (x/y del ítem == `panX0/panY0` asertadas en
+    pre-sonda; espejo sel==touchesBegan verificado); (c) cierre
+    sin preservar ⇒ terminada con latch liberado B138 por camino
+    real. Fixture declarado: switch añadido al fixture B115 por
+    escritura directa del modelo (vista UISwitch (20,150,102,30)
+    con target/acción registrados y stub ARM `bx lr` `@0x7600`
+    no ejercido en sonda ni en el drenado del began —la captura
+    began retorna antes del IMP del switch, como en
+    B176/B178/B189—; ejercido solo en el cierre). MEDIDO en sonda
+    (guarda trazada anterior al bloque pan por lectura de esta
+    rama): guarda-latch pasa → guard B143 no sale (pendiente no
+    bypass) → GUARDA SOLO-BEGAN retorna `false` ANTES del bloque
+    pan (`dyld.go:7516-7518`; con coords==origen es irrelevante
+    aquí: la guarda precede a toda rama del bloque pan).
+    Observables asertados tras la sonda: pan SIGUE ARMADO con
+    `panX0/panY0`==C0 intactos leídos del modelo (no solo
+    `panActivo=true`), sin disparo (arranques sin delta sobre la
+    base, refrescando false sostenido, offset intacto leído),
+    switch NO toggled (`SwitchOn`==previo leído del modelo, Diag
+    UISwitch sin delta, sin marcas, `EventoActivo==false`),
+    began intacto en cola por sel/coords reasertadas con espejo a
+    C0, Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 asertados
+    contra bases. Log literal: `refrescando=false
+    panActivo=true origen=(70,165) offsetY=0 arranques=0
+    UIControl=0 switchDiag=0 activo=false cola=1
+    entregadosDelta=0 eventosDelta=0 on=false`. Después drena
+    por producción vía `Ejecutar` en terminada: el began retenido
+    se entrega exactamente una vez y REARMA el pan con el MISMO
+    origen C0 (`panX0/panY0`==C0 y `panScroll` leídos del modelo
+    tras el tramo; la captura began en la entrega real resetea el
+    pan anterior sin aplicar pan ni disparar, retorna antes de
+    incrementar e iniciar evento: Δ ambos == 0 en ese tramo,
+    trazado con líneas de esta rama en el comentario del test)
+    SIN togglear el switch nunca en ese tramo (los began no
+    togglean switches en la entrega real: el despachador de
+    switch solo corre para touchesEnded, verificado por lectura
+    de `enviarToqueSelector` en esta rama —`dyld.go:5481`—;
+    conteo Diag de switch sigue 0 y `SwitchOn`==previo tras el
+    drenado). El ended de cierre declarado a las mismas coords
+    C0 (tap sin desplazamiento desde el origen rearmado) se
+    entrega por producción y SÍ togglea el switch exactamente
+    una vez, atribuida solo a ese tramo de cierre (declarado con
+    exactitud: no es del retenido ni de la sonda;
+    Δ`EventosBucle`==1 en ese tramo por el `iniciarEvento` de la
+    acción, Δ`ToquesEntregados`==0, Diag UISwitch TOTAL == 1 solo
+    por el cierre). Diag de arranques TOTAL == 0 en todo el
+    escenario (sonda 0 + drenado began 0 + cierre 0: ningún tramo
+    disparó el pull), refrescando false sostenido, pan cerrado
+    al final por el ended de cierre, cola vacía, sin marcas. La
+    vía de cierre del evento de la acción al cierre es SOLO
+    `Ejecutar` en terminada, SIN rama fallback de arnés en el
+    código (condición de destino aplicada a B189): la aserción de
+    pasos es incondicional en el test (exactamente 2 pasos,
+    Fatal si difiere; medido, sin cierre por arnés en este pin
+    ni en el código). Contraste obligatorio en una frase: B178
+    fijó esta guarda en el origen con botón (sonda sin consumo,
+    rearme con el mismo origen al drenar sin accionar nunca el
+    retenido); B189 fijó el began sobre switch con
+    coords!=origen (guarda anterior al bloque pan, rearme en C1
+    al drenar sin togglear nunca el retenido); aquí el began en
+    el origen sobre switch ni siquiera alcanza el bloque pan en
+    la sonda y el switch nunca se togglea en ningún tramo del
+    retenido, solo en el ended de cierre declarado. Sin
+    began/moved intermedio afirmado fuera de los declarados
+    (armado + retenido).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

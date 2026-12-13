@@ -1,6 +1,7 @@
 package maquina
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -173,9 +174,16 @@ func TestPullDespacharExtraccionLimiteB138(t *testing.T) {
 // dos ended (160,200) encolados con bucle ocupado, cierre sin
 // preservar ⇒ latch liberado por la condición B138). La sonda
 // idle consume UN ended (el último con las coords, extraído
-// de la cola) y dispara el pull una vez; el primero queda en
+// de la cola) y dispara el pull una vez; queda un ended@C en
 // cola (len==1, sel/coords del resto, tocoPendiente
-// recalculado a ese resto). Al drenar después por las vías de
+// recalculado a ese resto). INDISTINGUIBILIDAD declarada:
+// los dos ended@C son ítems idénticos sin seq/id
+// (toqueEnCola sin campo de secuencia; encolarToque deja
+// ambos {sel,x,y,vista:0,bypass:false}), luego «extrae el
+// último / queda el primero» vale por LECTURA del bucle
+// inverso desde len-1 en la extracción (dyld.go:7499), NO
+// por observación: el test pasaría igual extrayendo el
+// índice 0. Al drenar después por las vías de
 // producción (drenado legado en terminada B127 / FIFO de Paso
 // según el estado), el resto se entrega una vez a la cadena
 // genérica SIN redisparar el pull (pan ya cerrado por el
@@ -202,12 +210,30 @@ func TestPullDespacharDosEndedB139(t *testing.T) {
 	if !m.terminada || m.ToquesUIKit {
 		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138)", m.terminada, m.ToquesUIKit)
 	}
+	// Pre-sonda completo (condición B139): pan vivo tras el
+	// cierre, ambos ítems leídos de la propia cola y espejo del
+	// último encolado en tocoPendiente/colaToque*.
+	if !m.panActivo {
+		t.Fatal("precondición: panActivo=false tras el cierre sin preservar, esperado true (sigue vivo)")
+	}
+	for i, it := range m.colaToques {
+		if it.sel != "touchesEnded:withEvent:" || it.bypass || it.x != 160 || it.y != 200 {
+			t.Fatalf("precondición ítem %d=%+v, esperado ended@C (160,200) sin bypass", i, it)
+		}
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 200 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado ended (160,200) del último encolado",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno antes de la sonda", m.Mensajes)
+	}
 	if refrescandoB74(t, m, ref) {
 		t.Fatal("precondición: ya refrescaba antes de la sonda idle")
 	}
 	eventos0 := m.HLE.EventosBucle
 	// Sonda idle: consume UN ended (el último @C, extraído) y
-	// dispara el pull una vez; el primero queda en cola.
+	// dispara el pull una vez; queda un ended@C en cola.
 	m.DespacharEventoUI()
 	if !refrescandoB74(t, m, ref) {
 		t.Fatal("sonda idle con dos ended no disparó el pull, esperado true una vez")
@@ -216,7 +242,7 @@ func TestPullDespacharDosEndedB139(t *testing.T) {
 		t.Fatal("pan sigue activo tras la sonda idle, esperado cerrado por el bloque idle")
 	}
 	if len(m.colaToques) != 1 {
-		t.Fatalf("cola tras sonda=%d, esperado 1 (queda el primer ended@C)", len(m.colaToques))
+		t.Fatalf("cola tras sonda=%d, esperado 1 (queda un ended@C; por lectura del bucle inverso dyld.go:7499 es el primero, indistinguible por construcción)", len(m.colaToques))
 	}
 	if resto := m.colaToques[0]; resto.sel != "touchesEnded:withEvent:" || resto.bypass || resto.x != 160 || resto.y != 200 {
 		t.Fatalf("resto en cola=%+v, esperado ended@C sin bypass", resto)
@@ -232,6 +258,7 @@ func TestPullDespacharDosEndedB139(t *testing.T) {
 	// entrega una vez a la cadena genérica (pan ya cerrado)
 	// sin redisparar el pull ni perderse.
 	eventos1 := m.HLE.EventosBucle
+	entregadosAntes := m.ToquesEntregados
 	drenarTerminadaB127(t, m)
 	for i := 0; i < 200 && m.EventoActivo; i++ {
 		_ = m.Ejecutar(1)
@@ -245,5 +272,22 @@ func TestPullDespacharDosEndedB139(t *testing.T) {
 	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
 		t.Fatalf("tramo drenado resto: delta EventosBucle=%d, esperado 0 medido", delta)
 	}
-	t.Logf("pull-dos-ended: sonda extrae el ultimo ended y dispara una vez; el primero se entrega generico sin redisparar")
+	// Entrega del resto ASERTADA (no inferida de cola vacía:
+	// el pop precede a la entrega y su error se descarta en
+	// el drenado): delta de entregas ==1 en el drenado
+	// posterior y UN solo Diag de arranque del hook en todo
+	// el escenario (dyld.go:4680, un arranque por disparo).
+	if delta := m.ToquesEntregados - entregadosAntes; delta != 1 {
+		t.Fatalf("delta ToquesEntregados en drenado del resto=%d, esperado exactamente 1 entrega", delta)
+	}
+	arranquesDiag := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesDiag++
+		}
+	}
+	if arranquesDiag != 1 {
+		t.Fatalf("Diag de arranques=%d, esperado exactamente 1 en todo el escenario", arranquesDiag)
+	}
+	t.Logf("pull-dos-ended: sonda extrae un ended y dispara una vez; el resto se entrega una vez sin redisparar")
 }

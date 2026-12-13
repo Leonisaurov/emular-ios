@@ -9685,12 +9685,22 @@
     ítem); al drenar después, el moved restante se entrega a
     la cadena genérica sin redisparar el pull (hecho del
     modelo fijado tal cual — ni doble entrega ni pérdida en
-    este caso—; con dos ended@C quedaría el primero para el
-    FIFO posterior — MEDIDO en B139 (`90f63cd`): la sonda
-    idle extrae el ÚLTIMO ended@C y dispara una vez (pan
-    cerrado, refresco en curso), el primero queda en cola
-    (len==1, ended@C, `tocoPendiente` recalculado a ese
-    resto) y al drenar después por las vías de producción se
+    este caso—; con dos ended@C quedaría un resto para el
+    FIFO posterior — MEDIDO en B139 (`90f63cd`, corregido en
+    B139-condiciones): la sonda idle extrae un ended@C y
+    dispara una vez (pan cerrado, refresco en curso), queda
+    un ended@C en cola (len==1, `tocoPendiente` recalculado a
+    ese resto). INDISTINGUIBILIDAD declarada: los dos
+    ended@C son ítems idénticos sin seq/id (`toqueEnCola` sin
+    campo de secuencia), luego «extrae el último / queda el
+    primero» vale por LECTURA del bucle inverso desde len-1
+    en la extracción (`dyld.go:7499`), NO por observación —
+    el test pasaría igual extrayendo el índice 0. Entrega del
+    resto ASERTADA (no inferida de cola vacía: el pop precede
+    a la llamada en el drenado legado y su error se descarta,
+    `maquina.go:1252-1258`): delta `ToquesEntregados` == 1 en
+    el drenado posterior y conteo Diag de arranques del hook
+    (`dyld.go:4680`) == 1 en todo el escenario; el resto se
     entrega una vez a la cadena genérica SIN redisparar el
     pull (pan ya cerrado; refresco sostenido, sin segundo
     disparo ni segunda marca, delta 0 por tramo) — ni doble
@@ -9701,7 +9711,7 @@
         pullrefresh_despachar_b137_test.go:50: latch no liberado al quedar sin evento con toque encolado (liberación condicionada B138)
     --- FAIL: TestPullDespacharToquesBloqueB138 (0.00s)
     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPullDespacharToquesBloque' -v ./maquina/   (tras el arreglo)
-        pullrefresh_despachar_b137_test.go:102: pull-despachar-bloque: idle consume y extrae el ended (dy100 una vez, dy60/deshab sin inicio)
+        pullrefresh_despachar_b137_test.go:103: pull-despachar-bloque: idle consume y extrae el ended (dy100 una vez, dy60/deshab sin inicio)
     --- PASS: TestPullDespacharToquesBloqueB138 (0.00s)
     ok  \tnucleo/maquina\t0.003s
     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestScrollPanIdleIntercalado|TestPull' ./maquina/

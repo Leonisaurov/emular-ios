@@ -13855,6 +13855,116 @@
     del retenido, solo en el ended de cierre declarado. Sin
     began/moved intermedio afirmado fuera de los declarados
     (armado + retenido).
+  - SEGUIMIENTO B198 (commit `7913415`, tests-only): guarda
+    solo-began con began pendiente EN EL ORIGEN sobre un ítem de
+    UICollectionView y pan armado
+    (`TestIdleBeganColeccionOrigenPanActivoB198`): complemento en
+    origen de B197 (began sobre colección con coords!=origen: la
+    guarda frenaba antes del bloque pan y el drenado rearme en C1
+    sin seleccionar nunca el retenido) y simétrico con colección
+    de B194 (began en el origen sobre tabla) y B190 (began en el
+    origen sobre switch). Verificación previa del encargo: el
+    texto recibido describe exactamente este escenario
+    (began@C0==origen sobre colección, guarda actuando en la
+    sonda) y coincide con la lectura de esta rama (guarda
+    `dyld.go:7516-7518` tras B143 y antes del bloque pan
+    `dyld.go:7519`); sin discrepancia. NOTA DE
+    NO-DISCRIMINACIÓN (incorporada desde el diseño, condición de
+    destino): con coords==origen este pin NO discrimina
+    observacionalmente la guarda solo-began frente a la
+    combinación B158+guarda-no-ended —sin la guarda, la sub-rama
+    de tap tampoco desarmaría con un began pendiente (su
+    condición `dyld.go:7558` exige sin pendiente o pendiente
+    touchesEnded) y la guarda no-ended retornaría con el mismo
+    observable (pan armado intacto, Δ0/0)—; la atribución a la
+    guarda vale por lectura del orden (B143
+    `dyld.go:7497-7508`, solo-began `:7516-7518`, bloque pan
+    `:7519`), no por discriminación del pin. Secuencia real sin
+    manipular latch/`panActivo`: (a) began@C0=(160,216) entregado
+    directo sobre el scroll que ARMA el pan con origen C0 y cae
+    ADEMÁS dentro de un ítem de la colección añadida al fixture
+    verificado POR OBSERVABLE (geometría leída del modelo:
+    colección `(0,150,320,200)` con rejilla de celdas 80x80,
+    dentro del scroll `(0,0,320,240)` del fixture B115 —solape
+    `[150,240)` en Y—; ítem destino re-derivado por la regla de
+    esta rama (col=(x-effX)/80, filaGlobal=(y-effY)/80,
+    ítem=filaGlobal*columnas+col == 2 en sección simple;
+    selección previa capturada sin manipularla: sec=-1,
+    ítem=-1; `panScroll`/origen leídos del modelo tras el
+    armado; adjunto de refresh del escenario B115: con
+    coords==origen la guarda no debe disparar el pull en ningún
+    tramo); (b) evento ocupado abierto y segundo
+    touchesBegan@C0 encolado SIN entregar por `EnviarToque`
+    began con bucle ocupado, con coords IGUALES al origen exacto
+    (x/y del ítem == `panX0/panY0` asertadas en pre-sonda;
+    espejo sel==touchesBegan verificado); (c) cierre sin
+    preservar ⇒ terminada con latch liberado B138 por camino
+    real. Fixture declarado: colección añadida al fixture B115
+    por escritura directa del modelo con objeto libre `0x4600`
+    (distinto del `0x4300` del scroll del fixture B27, como en
+    B195-B197) + stub ARM `bx lr` `@0x7250` para el delegate de
+    la colección (no ejercido en sonda ni en el drenado del
+    began —la captura began retorna antes de todo despachador,
+    como en B190/B194/B197—; ejercido solo en el cierre si
+    Ejecutar alcanzara su evento). MEDIDO en sonda (guarda
+    trazada anterior al bloque pan por lectura de esta rama, con
+    la nota de no-discriminación de arriba): guarda-latch pasa →
+    guard B143 no sale (pendiente no bypass) → GUARDA SOLO-BEGAN
+    retorna `false` ANTES del bloque pan (`dyld.go:7516-7518`;
+    con coords==origen es irrelevante aquí: la guarda precede a
+    toda rama del bloque pan). Observables asertados tras la
+    sonda: pan SIGUE ARMADO con `panX0/panY0`==C0 intactos leídos
+    del modelo (no solo `panActivo=true`), sin disparo (arranques
+    sin delta sobre la base, refrescando false sostenido, offset
+    intacto leído), colección NO seleccionada (selección==previa
+    leída del modelo, Diag UICollectionView sin delta, sin
+    marcas, `EventoActivo==false`), began intacto en cola por
+    sel/coords reasertadas con espejo a C0,
+    Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 asertados contra
+    bases. Log literal: `refrescando=false panActivo=true
+    origen=(160,216) offsetY=0 arranques=0 UIControl=0 colDiag=0
+    activo=false cola=1 entregadosDelta=0 eventosDelta=0
+    sel=(-1,-1)`. Después drena por producción vía `Ejecutar` en
+    terminada: el began retenido se entrega exactamente una vez
+    y REARMA el pan con el MISMO origen C0 (`panX0/panY0`==C0 y
+    `panScroll` leídos del modelo tras el tramo; la captura began
+    en la entrega real resetea el pan anterior sin aplicar pan ni
+    disparar, retorna antes de incrementar e iniciar evento: Δ
+    ambos == 0 en ese tramo, trazado con líneas de esta rama en
+    el comentario del test) SIN seleccionar el ítem nunca en ese
+    tramo (los began no seleccionan ítems en la entrega real: el
+    despachador de colección solo corre para touchesEnded,
+    verificado por lectura de `enviarToqueSelector` en esta rama;
+    conteo estricto selección==previa y Diag UICollectionView==0
+    tras el drenado). El ended de cierre declarado a las mismas
+    coords C0 (tap sin desplazamiento desde el origen rearmado)
+    se entrega por producción y SÍ selecciona el ítem destino
+    exactamente una vez, atribuida solo a ese tramo de cierre
+    (declarado con exactitud: no es del retenido ni de la sonda;
+    Δ`EventosBucle`==1 en ese tramo por el `iniciarEvento4` del
+    delegate, Δ`ToquesEntregados`==0, Diag UICollectionView TOTAL
+    == 1 solo por el cierre). Diag de arranques TOTAL == 0 en todo
+    el escenario (sonda 0 + drenado began 0 + cierre 0: ningún
+    tramo disparó el pull), refrescando false sostenido, pan
+    cerrado al final por el ended de cierre, cola vacía, sin
+    marcas. La vía de cierre del evento del delegate al cierre
+    fue medida por bifurcación declarada desde la cabecera del
+    test: `Ejecutar` NO terminó el evento en 100 pasos (medido
+    con log, como en B164/B197 para este mismo delegate) y se
+    cerró por SvcEventoFin de arnés rotulado como tal
+    (`SvcEventoFin-de-arnes`, pasos Ejecutar ==100 asertados
+    antes del arnés; nunca se afirma que el stub ni Ejecutar lo
+    terminaron por esa vía). Contraste obligatorio en una frase:
+    B194 fijó esta guarda en el origen con tabla (sonda sin
+    consumo, rearme con el mismo origen al drenar sin seleccionar
+    nunca el retenido); B197 fijó el began sobre colección con
+    coords!=origen (guarda anterior al bloque pan, rearme en C1
+    al drenar sin seleccionar nunca el retenido); aquí el began
+    en el origen sobre colección ni siquiera alcanza el bloque
+    pan en la sonda y el ítem nunca se selecciona en ningún tramo
+    del retenido, solo en el ended de cierre declarado. Sin
+    began/moved intermedio afirmado fuera de los declarados
+    (armado + retenido).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

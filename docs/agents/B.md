@@ -9593,6 +9593,99 @@
     ok  \tnucleo/loader\t0.002s
     ```
 
+- Entrega B133 (2026-12-11, misma rama, sin push; commits
+  `1aa0881` arreglo, `14c80cb` tests —este handoff va en el
+  siguiente). Cierre por familia de los campos `*Activo` de
+  gesto supervivientes a `reiniciarEstado` (tras B131 cola y
+  B132 pan), espejo de B132 por familia con rojo solo donde
+  el test demuestra consumo espurio tras reiniciar:
+  - INVENTARIO con líneas (struct `Maquina`, esta rama;
+    `reiniciarEstado` en `maquina.go:582`, resets existentes
+    solo cola B131 `:673` y pan B132 `:680` pre-B133): pan
+    `panActivo/panScroll/panX0/panY0/panOffX0/panOffY0/
+    panRefrescoHecho` `:328-334` (reseteado B132); slider
+    `sliderActivo/sliderObj/sliderX0/sliderValor0/
+    sliderRelativo` `:337-341`; stepper
+    `stepperActivo/stepperObj` `:344-345`; segmentado
+    `segmentadoActivo/segmentadoObj` `:348-349`; picker
+    `pickerActivo/pickerObj` `:353-354`; página
+    `paginaActivo/paginaObj` `:357-358`; toolbar
+    `toolbarActivo/toolbarObj` `:361-362`; navItem
+    `navItemActivo/navItemBar/navItemObj/navItemEsIzq`
+    `:365-368`; alerta `alertaActivo/alertaObj` `:371-372`;
+    panRecog `panRecogActivo/panRecogObj` `:376-377`; pinch
+    `pinchDedos/pinchDistIni` `:381-382`; rotación
+    `rotAngIni` `:385`. (Fuera de la familia: `toqueActivo`
+    `:300` y `alertaClicPend/Indice` `:389-390` no se tocan
+    ni se afirma nada de ellos aquí.)
+  - ROJO DEMOSTRADO → RESET (bloque B133 en
+    `maquina.go:685`, junto a B131/B132): segmentado, picker,
+    página y toolbar. En los cuatro, el ended residual sin
+    began nuevo en la vida nueva (control recreado por clon
+    de vista declarado en el fixture, patrón B132) consumió
+    y mutó/despachó antes del arreglo (segmento 0→2, picker
+    −1→2, página 2→0 consumida, item seg2 despachado) y tras
+    el reset no consume nada (`Activo` a false/0 tras
+    Reiniciar asertado, valor/selección intactos, delta 0) y
+    el gesto nuevo completo sigue funcionando una vez.
+  - INERTES declarados SIN reset (medidos): slider y stepper
+    — el flag sobrevive (asertado true/obj tras Reiniciar)
+    pero el ended residual muta igual con o sin flag porque
+    el ended suelto aplica por DISEÑO B30/B32 (a diferencia
+    del segmentado tracking-gated): el consumo no es
+    atribuible al superviviente, así que no se resetea por
+    ellas—; alerta y panRecog — sin clon (estado fresco de
+    producción: `alertaCtrlDe` vacío / registro de
+    recognizer vacío en la vida nueva) el ended residual no
+    despacha nada (sin IMP de alerta/recognizer, delta 0;
+    único efecto: el ended se consume sin dispatch) —;
+    navItem — ídem sin clon (sin barra/items en la vida
+    nueva: ningún IMP de item se alcanza, delta 0)—.
+  - PINCH/ROTACIÓN inertes por lectura de consumo (sin test
+    de ejecución propio, declarado): ninguna ruta ended
+    mono-toque lee `pinchDedos`/`pinchDistIni`/`rotAngIni`;
+    la captura de un pinch/rotación nuevo reasigna
+    `pinchDistIni` (`dyld.go:4428`, `:4511`) y `rotAngIni`
+    (`dyld.go:4522`) al apoyar el segundo dedo, y ambos se
+    ponen a 0 al terminar el gesto (`dyld.go:4327-4328`,
+    `:4926-4934`). Sin reset en esta tarea.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestReiniciarGesto' -v ./maquina/   (antes del arreglo, solo familias con reset)
+    reiniciar_gesto_b133_test.go:50: slider tras Reiniciar: activo=true obj=0x4000
+    reiniciar_gesto_b133_test.go:57: slider valor=80 tras ended residual post-Reiniciar, esperado 25 intacto (sin consumo espurio)
+    --- FAIL: TestReiniciarGestoSliderB133 (0.00s)
+    reiniciar_gesto_b133_test.go:96: stepper valor=51 tras ended residual, esperado 50 intacto (sin consumo espurio)
+    --- FAIL: TestReiniciarGestoStepperB133 (0.00s)
+    reiniciar_gesto_b133_test.go:132: segmentado sel=2 tras ended residual, esperado 0 intacto (sin consumo espurio)
+    --- FAIL: TestReiniciarGestoSegmentadoB133 (0.00s)
+    reiniciar_gesto_b133_test.go:166: picker comp1=2 tras ended residual, esperado -1 intacto (sin consumo espurio)
+    --- FAIL: TestReiniciarGestoPickerB133 (0.00s)
+    reiniciar_gesto_b133_test.go:199: pagina=0 tras ended residual, esperado 2 intacto (sin consumo espurio)
+    --- FAIL: TestReiniciarGestoPaginaB133 (0.00s)
+    reiniciar_gesto2_b133_test.go:38: ended residual despachó el item seg2 del toolbar nuevo (consumo espurio)
+    --- FAIL: TestReiniciarGestoToolbarB133 (0.00s)
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestReiniciarGesto' -v ./maquina/   (tras el arreglo)
+    slider tras Reiniciar: activo=true obj=0x4000 (superviviente declarado)
+    stepper tras Reiniciar: activo=true obj=0x4000 (superviviente declarado)
+    segmentado tras Reiniciar: activo=false obj=0x0
+    picker tras Reiniciar: activo=false obj=0x0
+    pagina tras Reiniciar: activo=false obj=0x0
+    toolbar tras Reiniciar: activo=false obj=0x0
+    alerta tras Reiniciar: activo=true obj=0x4000 (superviviente declarado)
+    panRecog tras Reiniciar: activo=true obj=0x4004 (superviviente declarado)
+    navItem tras Reiniciar: activo=true obj=0x4004 bar=0x4000 (superviviente declarado)
+    --- PASS: TestReiniciarGestoSliderB133 / StepperB133 / SegmentadoB133 / PickerB133 / PaginaB133 / ToolbarB133 / AlertaB133 / PanRecogB133 / NavItemB133
+    PASS
+    ok  \tnucleo/maquina\t0.008s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestReiniciar|TestRecursosSobrevivenReinicio|TestScrollPanIdleIntercalado|TestPull' ./maquina/
+    ok  \tnucleo/maquina\t0.023s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.280s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

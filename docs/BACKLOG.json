@@ -4170,12 +4170,25 @@
       "prioridad": 4,
       "dependencias": ["B139-DESPACHAR-DOSENDED-TEST"],
       "criterios_aceptacion": ["test con cola [ended@C1, ended@C2] (C1≠C2 declaradas) montada por maquinaria real: la sonda idle consume por las coords del último encolado, la extracción saca ese mismo ítem (identidad por coords asertada en el resto que queda), el pull dispara una vez si dy>60 según el escenario, y al drenar después el resto se entrega una vez sin redisparar (o el resultado medido contrario, fijado como hecho)", "si montar dos ended de coords distintas por camino real no es posible sin falsear la cola, se declara con la evidencia exacta y la siguiente vía, sin afirmar la identidad del extraído", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B139 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "999fccd",
       "evidencia": "B139 integrada (dos ended@C idénticos medidos: extracción y resto sin redisparo por gate de pan cerrado, entrega del resto asertada por ToquesEntregados Δ==1 y Diag==1, PASS en destino); en ese caso los ítems son indistinguibles por construcción (`toqueEnCola` sin seq/id, «último/primero» solo por lectura del bucle inverso) — con coords distintas la identidad sí es observable",
       "proxima_accion": "Medir la extracción idle con dos ended de coords distintas y fijar la identidad del resto por coords"
+    },
+    {
+      "id": "B141-DESPACHAR-BYPASS-COLA-TEST",
+      "objetivo": "Caracterizar la extracción idle con un bypass@C detrás del ended consumido: cola [ended@C, bypass@C] en terminada, sonda idle consume el ended por tocoPendiente — fijar qué ítem extrae la búsqueda por coords/sel y qué se entrega del resto al drenar después",
+      "prioridad": 4,
+      "dependencias": ["B140-DESPACHAR-DOSENDED-DISTINTOS"],
+      "criterios_aceptacion": ["test con cola [ended@C, bypass-ended@C] montada por maquinaria real (legado B127/B138 + bypass por encolarToqueVista real como en B128, mismas coords C): tras la sonda idle, identidad/coords del ítem restante asertadas desde la propia cola, pull disparado una vez si dy>umbral, y al drenar después el resto se entrega exactamente una vez sin segundo disparo ni marca espuria (o el defecto medido queda fijado con su evidencia)", "si hay doble entrega o pérdida del bypass demostrada por ejecución, se aplica solo el arreglo mínimo condicionado que la corrija con su rojo/verde propio; si no la hay, tests-only sin producción", "sin regresión B1-B140 (suite completa en verde, focal pull+B27)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "e21820c",
+      "evidencia": "B140 integrada (identidad observable con coords distintas: extrae C2 y queda C1, PASS en destino); la extracción busca por sel+coords desde el final, luego un bypass-ended@C detrás del ended consumido con las mismas coords sería el candidato a extraer en vez del ended legado — caso no medido (B128 mezcló legado+bypass pero por la vía terminada, no por la sonda idle)",
+      "proxima_accion": "Medir [ended@C, bypass@C] por la sonda idle y fijar qué ítem sale y qué se entrega del resto"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

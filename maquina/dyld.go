@@ -7665,6 +7665,33 @@ func (m *Maquina) despacharToquesUIKit() bool {
 	if m.tocoPendiente && m.colaToqueSel != "touchesEnded:withEvent:" {
 		return false
 	}
+	// B160: con pendiente touchesEnded, extráelo de la cola
+	// antes de la cadena/fallback (como la extracción B138 de
+	// la rama de consumo): la cadena de controles o el
+	// fallback entregarán el gesto una vez en esta sonda, y
+	// sin extracción el drenado FIFO posterior lo entregaría
+	// otra vez (doble inicio medido sin pan: acción del botón
+	// en la sonda + acción repetida al drenar). Sin pendiente
+	// no hay nada que extraer (tap histórico B27 intacto) y el
+	// ended ya extraído por la rama de consumo nunca llega
+	// hasta aquí (retornó true arriba).
+	if m.tocoPendiente {
+		for i := len(m.colaToques) - 1; i >= 0; i-- {
+			it := m.colaToques[i]
+			if !it.bypass && it.sel == "touchesEnded:withEvent:" && it.x == x && it.y == y {
+				m.colaToques = append(m.colaToques[:i], m.colaToques[i+1:]...)
+				break
+			}
+		}
+		if len(m.colaToques) == 0 {
+			m.tocoPendiente = false
+			m.colaToqueSel = ""
+		} else {
+			cola := m.colaToques[len(m.colaToques)-1]
+			m.tocoPendiente = true
+			m.colaToqueX, m.colaToqueY, m.colaToqueSel = cola.x, cola.y, cola.sel
+		}
+	}
 	if m.despacharBotonUIKit(x, y, "idle") {
 		return true
 	}

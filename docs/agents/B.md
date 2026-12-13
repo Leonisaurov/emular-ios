@@ -13584,6 +13584,89 @@
     retenido, solo en el ended de cierre declarado. Sin
     began/moved intermedio afirmado fuera de los declarados
     (armado + retenido).
+  - SEGUIMIENTO B195 (commit `be663f8`, tests-only): precedencia
+    del bloque pan con ended pendiente sobre un ítem de
+    UICollectionView y pan armado, coords != origen
+    (`TestIdleEndedColeccionPanActivoB195`): complemento con
+    colección de B191 (ended sobre tabla con pan: el bloque pan
+    consume+extrae sin seleccionar nunca) y B173/B179
+    (precedencia para botón/tab). Verificación previa del
+    encargo: el texto recibido describe exactamente este escenario
+    (ended sobre colección con coords!=origen, pan armado,
+    precedencia del bloque pan) y coincide con la lectura de esta
+    rama; sin discrepancia. Secuencia real sin manipular
+    latch/`panActivo`: (a) began@C0=(160,40) entregado directo
+    sobre el scroll que ARMA el pan (origen leído de
+    `panX0/panY0`, `panScroll` leído; adjunto de refresh del
+    escenario B115/B173/B179/B191: el disparo del pull en la sonda
+    es la evidencia fuerte junto al offset); (b) evento ocupado
+    abierto y touchesEnded@C1=(160,216) encolado SIN entregar por
+    `EnviarToque` ended con bucle ocupado, DENTRO del ítem destino
+    de la UICollectionView añadida al fixture verificado POR
+    OBSERVABLE (geometría leída del modelo: colección
+    `(0,150,320,200)` con rejilla de celdas 80x80
+    (`anchoCeldaColeccion`/`altoCeldaColeccion` de esta rama);
+    ítem destino re-derivado por la regla de esta rama
+    (col=(x-effX)/80, filaGlobal=(y-effY)/80,
+    ítem=filaGlobal*columnas+col == 2 en sección simple;
+    selección previa capturada sin manipularla: sec=-1,
+    ítem=-1) y con coords != origen (dy=176>60 desde C0,
+    declarado: ejerce la rama de consumo con disparo de
+    pullrefresh por el adjunto como evidencia fuerte); (c) cierre
+    sin preservar ⇒ terminada con latch liberado B138 por camino
+    real. Fixture declarado: colección añadida al fixture B115
+    por escritura directa del modelo con objeto libre `0x4600`
+    (distinto del `0x4300` del scroll del fixture B27, como en
+    B191-B194; vista UICollectionView `(0,150,320,200)` con 6
+    títulos y delegate registrado con stub ARM `bx lr` `@0x7250`
+    no ejercido: el delegate ni se inicia en la sonda ni al
+    drenar —el ítem ya extraído—). Contraste obligatorio en una
+    frase: B164 fijó este mismo ended-sobre-colección SIN pan
+    consumido por la cadena (selección una vez vía
+    `despacharColeccionUIKit` + extracción tras consumo); B191
+    fijó la precedencia para tabla (bloque pan consume+extrae sin
+    seleccionar nunca); aquí el único cambio de estado es
+    `panActivo=true` con coords!=origen y el consumidor pasa a
+    ser el bloque pan, anterior en la ruta a guarda
+    solo-began/cadena/fallback, sin seleccionar nunca el ítem.
+    MEDIDO en sonda (precedencia trazada con líneas de esta
+    rama): guarda-latch pasa → guard B143 no sale (pendiente no
+    bypass) → guarda solo-began no aplica (sel ended) → BLOQUE
+    PAN rama de consumo con coords!=origen (`dyld.go:7520` en
+    esta rama: `aplicarPan(x,y)`, `:7521`; dispara el pullrefresh
+    una vez si dy>umbral con adjunto —dy=176>60 en el tope, Diag
+    de arranques atribuido a la sonda sobre la base pre-sonda—;
+    cierra el pan como ended consumido `panActivo=false`,
+    `:7522`; extracción B138 del ended por sel+coords excluyendo
+    bypass, `:7534-7536`; retorna `true` sin iniciar evento) — la
+    cadena idle (colección/…) ni se alcanza. Observables
+    asertados tras la sonda: pan cerrado por consumo, pull
+    disparado exactamente una vez en la sonda (refrescando true
+    por getter), offset del scroll leído del modelo (en el tope,
+    dy descendente clampea a 0: no sube respecto al previo),
+    colección NO seleccionada (selección==previa leída del
+    modelo, Diag UICollectionView sin delta, sin marcas,
+    `EventoActivo==false`: el consumo no inicia evento en esta
+    rama), ended extraído (cola sin el ítem;
+    `tocoPendiente=false`, espejo apagado leídos del modelo),
+    Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 en la sonda
+    atribuidos a la vía del bloque pan (retorna antes de
+    incrementar e iniciar). Log literal: `refrescando=true
+    panActivo=false offsetY=0 arranques=1 UIControl=0 colDiag=0
+    activo=false cola=0 entregadosDelta=0 eventosDelta=0
+    sel=(-1,-1)`. Después drena/cierra SIN repetir: no queda nada
+    en cola ni evento iniciado por la sonda (la rama de consumo
+    no inicia ninguno en esta rama), así que el cierre es el
+    bucle `Ejecutar` en terminada saliendo en 0 pasos ASERTADOS
+    en el test (Fatal explícito si `pasos != 0`, conteo asertado
+    y no solo logueado) sin afirmar drenado alguno sobre un
+    evento inexistente; la selección de la colección nunca
+    cambia en todo el escenario (conteo estricto selección==previa
+    y Diag UICollectionView==0 de principio a fin porque el ítem
+    ya fue extraído por la rama de consumo), Δ totales atribuidos
+    por tramos (sonda == todos los Δ; drenado == 0 porque no
+    queda nada), cola vacía. Sin began/moved intermedio afirmado
+    fuera del began armado declarado.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

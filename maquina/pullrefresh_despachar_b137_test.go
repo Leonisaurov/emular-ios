@@ -15237,3 +15237,302 @@ func TestIdleEndedStepperPanActivoB203(t *testing.T) {
 	}
 	t.Logf("idle-ended-stepper-pan-activo: el bloque pan precede a la cadena, consume+extrae y dispara una vez; el stepper nunca se incrementa")
 }
+
+// TestIdleMovedStepperPanActivoB204 (precedencia del bloque
+// pan con moved pendiente sobre un UIStepper y pan armado,
+// coords != origen, tests-only salvo arreglo si la precedencia
+// medida difiere): complemento con stepper de B200 (moved
+// sobre slider con pan: consume sin extraer, drenado genérico
+// sin capturar) y B196 (moved sobre colección con pan). El
+// armado se hace con un began FUERA del stepper (su captura
+// began precedería a la de pan en esta rama, como en B201/B203:
+// dyld.go:5201-5209). Secuencia real sin manipular latch/
+// panActivo: (a) began@C0=(160,40) entregado directo sobre el
+// scroll FUERA del stepper que ARMA el pan (origen leído de
+// panX0/panY0, panScroll leído, stepperActivo false leído tras
+// el armado; adjunto de refresh del escenario B115/B200/B203:
+// el disparo del pull en la sonda es la evidencia fuerte junto
+// al offset); (b) evento ocupado abierto y touchesMoved@C1=
+// (170,172) encolado SIN entregar por EnviarToque moved con
+// bucle ocupado, DENTRO del frame efectivo del UIStepper
+// añadido al fixture verificado POR OBSERVABLE (geometría leída
+// del modelo: stepper (20,150,200,44) con rango 0..100 paso 1;
+// C1 en su mitad derecha (zona +) re-derivado de esos campos:
+// sin pan, un ended aplicaría +paso (25->26), distinto del
+// previo; valor PREVIO capturado sin manipularlo: 25) y con
+// coords != origen (dy=132>60 desde C0, declarado: ejerce la
+// rama de consumo con disparo de pullrefresh por el adjunto);
+// (c) cierre sin preservar ⇒ terminada con latch liberado B138
+// por camino real. MEDIDO esperado: la rama de consumo del
+// bloque pan (anterior a guarda/cadena/fallback) aplica pan con
+// C1 (dispara el pull una vez), cierra el pan como gesto
+// consumido también para moved (panActivo=false incondicional
+// en la rama), y la extracción por sel touchesEnded+coords
+// excluyendo bypass NO encuentra candidato (el pendiente es
+// moved: el ítem queda intacto en cola, espejo recalculado a
+// él); retorna true sin iniciar evento — la cadena idle
+// (stepper/…) ni se alcanza y el stepper NUNCA se incrementa.
+// Al drenar, el moved se entrega exactamente una vez por la
+// cadena genérica con el pan ya cerrado por la sonda (IMP
+// moved de VistaPrueba, endpoint con handler que incrementa
+// ToquesEntregados sin sumar EventosBucle en este tramo,
+// dyld.go:5498-5501) SIN incrementar el stepper nunca: sin
+// captura armada el moved no lo alcanza, y aun con
+// stepperActivo el moved no aplica paso en esta rama (sin
+// autorepeat modelado: el bloque moved de stepper retorna sin
+// aplicar, dyld.go:5210-5214, verificado por lectura en B203).
+// Sin ended de cierre afirmado en este escenario (como en
+// B200): la secuencia termina con el drenado del moved —cola
+// vacía, valor intacto—; ningún tramo incrementa el stepper de
+// principio a fin. Fixture declarado: stepper añadido al
+// fixture B115 por escritura directa del modelo con objeto
+// libre 0x4800 (distinto del 0x4300 del scroll del fixture B27,
+// como en B203; vista UIStepper (20,150,200,44) rango 0..100
+// paso 1 valor 25, target/acción registrados) + stubs: Thumb
+// bx lr 0x4770@0x7100 para el IMP moved de VistaPrueba
+// (ejercido al drenar por la cadena genérica con handler, como
+// en B200) y ARM bx lr @0x7400 para la acción del stepper (no
+// ejercido: ni la sonda ni el drenado la inician). Cierre del
+// evento genérico: SOLO Ejecutar en terminada, sin rama
+// fallback de arnés en el código (condición de destino en
+// B189): aserción de pasos incondicional (pasos==3 medido,
+// Fatal si difiere). Contraste en una frase: B200 fijó el moved
+// sobre SLIDER con pan (consumo sin extracción, drenado
+// genérico sin capturar); B203 fijó el ended sobre STEPPER con
+// pan consumido+extraído sin incrementar nunca; aquí el moved
+// sobre stepper ni se incrementa en la sonda ni al drenar, y el
+// stepper nunca cambia en ningún tramo del retenido.
+func TestIdleMovedStepperPanActivoB204(t *testing.T) {
+	m, scroll, ref := crearPullB115(t, true, true, 0)
+	m.Memoria.Escribir16(0x7100, 0x4770)     // touchesMoved: bx lr (Thumb, ejercido solo al drenar por la cadena generica)
+	m.Memoria.Escribir32(0x7400, 0xE12FFF1E) // valorCambiado:: bx lr (ARM, no ejercido si precede el bloque pan)
+	// Stepper añadido al fixture (escritura directa del modelo,
+	// declarada): UIStepper (20,150,200,44) rango 0..100 paso 1.
+	const stObj = 0x4800
+	m.HLE.Instancias[stObj] = "UIStepper"
+	m.HLE.Instancias[0x6004] = "DelegadoStepper"
+	m.HLE.Metodos["DelegadoStepper"] = map[string]uint32{"valorCambiado:": 0x7400}
+	m.HLE.Vistas[stObj] = &VistaUI{Objeto: stObj, Clase: "UIStepper", Rect: [4]float32{20, 150, 200, 44}, Padre: 0x8000, NumeroLineas: 1, ScrollHabilitado: true, SliderMinimo: 0, SliderMaximo: 100, SliderValor: 25, StepperPaso: 1, SliderTarget: 0x6004, SliderAccion: "valorCambiado:"}
+	m.HLE.Vistas[0x8000].Subvistas = append(m.HLE.Vistas[0x8000].Subvistas, stObj)
+	// Geometría/valor leídos POR OBSERVABLE del modelo:
+	vsStepper := m.HLE.Vistas[stObj]
+	if vsStepper == nil || vsStepper.Clase != "UIStepper" {
+		t.Fatalf("precondición vista stepper=%+v, esperada UIStepper", vsStepper)
+	}
+	if vsStepper.Rect != [4]float32{20, 150, 200, 44} {
+		t.Fatalf("precondición frame stepper=%v, esperado (20,150,200,44)", vsStepper.Rect)
+	}
+	if vsStepper.StepperDeshabilitado {
+		t.Fatal("precondición: stepper deshabilitado en el modelo, esperado habilitado")
+	}
+	valorPrevio := vsStepper.SliderValor
+	// C1=(170,172) dentro del frame leído y en su mitad derecha
+	// (zona +: sin pan aplicaría +paso, 25->26, != previo).
+	if !(170 >= vsStepper.Rect[0] && 170 <= vsStepper.Rect[0]+vsStepper.Rect[2] && 172 >= vsStepper.Rect[1] && 172 <= vsStepper.Rect[1]+vsStepper.Rect[3]) {
+		t.Fatalf("precondición: C1=(170,172) fuera del frame del stepper leído %v", vsStepper.Rect)
+	}
+	mitadX := vsStepper.Rect[0] + vsStepper.Rect[2]/2
+	if !(170 >= mitadX) {
+		t.Fatalf("precondición: C1 x=170 fuera de la mitad derecha (mitad en %v): sin pan no sumaría paso", mitadX)
+	}
+	// C0=(160,40) FUERA del stepper (el armado no lo debe
+	// capturar: su captura precedería a la de pan).
+	if 40 >= vsStepper.Rect[1] && 40 <= vsStepper.Rect[1]+vsStepper.Rect[3] {
+		t.Fatalf("precondición: C0=(160,40) dentro del frame del stepper %v: el armado lo capturaría el stepper", vsStepper.Rect)
+	}
+	// (a) Began directo en C0 fuera del stepper que arma el pan.
+	enviarPanB27(t, m, "began", 160, 40)
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (160,40) del began directo fuera del stepper", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.panScroll != scroll {
+		t.Fatalf("precondición: panScroll=0x%X, esperado scroll del fixture 0x%X", m.panScroll, scroll)
+	}
+	if m.stepperActivo {
+		t.Fatal("precondición: stepperActivo=true tras el began armado fuera del stepper, esperado false (la captura de stepper precedería a la de pan y el pan no habría armado)")
+	}
+	// (b)+(c): ocupado, moved@C1 encolado, cierre sin preservar.
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "moved", 170, 172) // moved@C1 encolado sin entregar (dy=132>60)
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje: terminada=%v latch=%v panActivo=%v origen=(%v,%v) cola=%+v offsetY=%v valorPrevio=%v",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.panX0, m.panY0, m.colaToques, m.HLE.Vistas[scroll].ContentOffsetY, valorPrevio)
+	// Pre-sonda completo:
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (160,40) del primer began", m.panActivo, m.panX0, m.panY0)
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el moved@C1", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesMoved:withEvent:" || it.x != 170 || it.y != 172 || it.bypass {
+		t.Fatalf("precondición moved=%+v, esperado moved (170,172) sin bypass dentro del stepper, != origen (160,40)", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesMoved:withEvent:" || m.colaToqueX != 170 || m.colaToqueY != 172 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesMoved (170,172)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if vsStepper.SliderValor != valorPrevio {
+		t.Fatalf("precondición: SliderValor pre-sonda=%v, esperado previo %v intacto", vsStepper.SliderValor, valorPrevio)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: ya refrescaba antes de la sonda (el pan recién armado no disparó)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	arranquesBase, controlUI0, stepperDiag0 := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesBase++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUI0++
+		}
+		if strings.Contains(e.Mensaje, "valueChanged -> IMP") {
+			stepperDiag0++
+		}
+	}
+	if arranquesBase != 0 || controlUI0 != 0 || stepperDiag0 != 0 {
+		t.Fatalf("precondición bases: arranques=%d UIControl=%d valueChanged=%d, esperado 0/0/0 antes de la sonda", arranquesBase, controlUI0, stepperDiag0)
+	}
+	offsetPrevio := m.HLE.Vistas[scroll].ContentOffsetY
+	// Sonda idle directa: el bloque pan consume por C1 ANTES
+	// de la cadena; el stepper ni se alcanza. La extracción
+	// touchesEnded+coords no halla candidato (pendiente moved).
+	m.DespacharEventoUI()
+	arranquesSonda, controlUISonda, stepperDiagSonda := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesSonda++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUISonda++
+		}
+		if strings.Contains(e.Mensaje, "valueChanged -> IMP") {
+			stepperDiagSonda++
+		}
+	}
+	t.Logf("tras sonda moved-stepper-pan-activo: refrescando=%v panActivo=%v offsetY=%v arranques=%d UIControl=%d stepperDiag=%d activo=%v cola=%d entregadosDelta=%d eventosDelta=%d valor=%v stepperActivo=%v",
+		m.HLE.Vistas[ref].Refrescando, m.panActivo, m.HLE.Vistas[scroll].ContentOffsetY, arranquesSonda, controlUISonda, stepperDiagSonda, m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0, vsStepper.SliderValor, m.stepperActivo)
+	if !refrescandoB74(t, m, ref) {
+		t.Fatal("la sonda no disparó el pullrefresh por el bloque pan (dy=132>60 con adjunto), esperado true exactamente una vez")
+	}
+	if arranquesSonda-arranquesBase != 1 {
+		t.Fatalf("Diag de arranques tras sonda=%d (base %d), esperado exactamente 1 atribuido a la sonda por C1", arranquesSonda, arranquesBase)
+	}
+	if m.panActivo {
+		t.Fatal("pan sigue activo tras la sonda, esperado cerrado por el bloque pan al consumir como gesto (tambien para moved)")
+	}
+	if m.HLE.Vistas[scroll].ContentOffsetY != 0 || m.HLE.Vistas[scroll].ContentOffsetY != offsetPrevio {
+		t.Fatalf("offsetY tras sonda=%v, esperado exactamente previo %v (en el tope, dy descendente clampea a 0)", m.HLE.Vistas[scroll].ContentOffsetY, offsetPrevio)
+	}
+	if vsStepper.SliderValor != valorPrevio {
+		t.Fatalf("la sonda incrementó el stepper pese a la precedencia del bloque pan (valor=%v, previo=%v): la cadena ni se alcanza", vsStepper.SliderValor, valorPrevio)
+	}
+	if m.stepperActivo {
+		t.Fatal("stepperActivo=true tras la sonda, esperado false (el stepper nunca se capturó)")
+	}
+	if stepperDiagSonda != 0 || controlUISonda != 0 {
+		t.Fatalf("Diag tras sonda: valueChanged=%d UIControl=%d, esperado 0/0 (sin despacho en ningún eslabón)", stepperDiagSonda, controlUISonda)
+	}
+	if m.EventoActivo {
+		t.Fatal("la sonda inició un evento (acción del stepper), esperado ninguno activo (la rama de consumo no inicia evento)")
+	}
+	if len(m.colaToques) != 1 || m.colaToques[0].sel != "touchesMoved:withEvent:" || m.colaToques[0].x != 170 || m.colaToques[0].y != 172 {
+		t.Fatalf("cola tras sonda=%+v, esperado el moved@C1 intacto (la extracción touchesEnded no halla candidato: el pendiente es moved)", m.colaToques)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesMoved:withEvent:" || m.colaToqueX != 170 || m.colaToqueY != 172 {
+		t.Fatalf("espejo tras sonda: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesMoved (170,172) recalculado al moved intacto",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 (el bloque pan retorna sin incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0 (sin iniciarEvento en la rama de consumo)", delta)
+	}
+	// Drenado por producción vía Ejecutar en terminada: el moved
+	// retenido ya no tiene pan (cerrado por la sonda), así que se
+	// entrega exactamente una vez por la cadena genérica con
+	// handler (endpoint de enviarToqueSelector que inicia el
+	// evento del IMP e incrementa ToquesEntregados sin sumar
+	// EventosBucle en este tramo: dyld.go:5498-5501, medido en
+	// B187/B192/B196/B200) SIN incrementar el stepper nunca:
+	// sin captura armada el moved no lo alcanza, y aun con
+	// stepperActivo el moved no aplica paso en esta rama
+	// (dyld.go:5210-5214: retorna sin aplicar, sin autorepeat
+	// modelado, verificado por lectura en B203). Sin rama
+	// fallback de arnés en el código: el evento genérico se
+	// cierra SOLO por Ejecutar y los pasos quedan asertados de
+	// forma incondicional a su valor medido (3).
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	pasos := 0
+	for pasos < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos++
+	}
+	t.Logf("drenado moved-stepper-pan-activo: via=Ejecutar-en-terminada pasos=%d activo=%v cola=%d valor=%v", pasos, m.EventoActivo, len(m.colaToques), vsStepper.SliderValor)
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("drenado incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos)
+	}
+	if pasos != 3 {
+		t.Fatalf("pasos del drenado=%d, esperado exactamente 3 medidos (conteo asertado incondicional, sin fallback de arnés)", pasos)
+	}
+	if vsStepper.SliderValor != valorPrevio {
+		t.Fatalf("el drenado del moved cambió el valor del stepper (valor=%v, previo=%v), esperado intacto (los moved no incrementan steppers)", vsStepper.SliderValor, valorPrevio)
+	}
+	if m.stepperActivo {
+		t.Fatal("stepperActivo=true tras el drenado, esperado false (el stepper nunca se capturó)")
+	}
+	stepperDiagTotal, arranquesTotal, controlUITotal := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "valueChanged -> IMP") {
+			stepperDiagTotal++
+		}
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesTotal++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUITotal++
+		}
+	}
+	if stepperDiagTotal != 0 {
+		t.Fatalf("Diag valueChanged TOTAL=%d, esperado exactamente 0 en todo el escenario (el stepper nunca se incrementó)", stepperDiagTotal)
+	}
+	if arranquesTotal != 1 {
+		t.Fatalf("Diag de arranques TOTAL=%d, esperado exactamente 1 (solo la sonda por bloque pan)", arranquesTotal)
+	}
+	if controlUITotal != 0 {
+		t.Fatalf("Diag UIControl TOTAL=%d, esperado exactamente 0 en todo el escenario", controlUITotal)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 1 {
+		t.Fatalf("tramo drenado: delta ToquesEntregados=%d, esperado exactamente 1 (endpoint genérico con handler incrementa al entregar el moved)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado exactamente 0 (el endpoint genérico de enviarToqueSelector inicia sin sumar EventosBucle, dyld.go:5498-5501, medido)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 1 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado exactamente 1 (solo el drenado genérico)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado exactamente 0 en todo el escenario (sonda 0 + drenado 0 en este contador)", delta)
+	}
+	if !refrescandoB74(t, m, ref) {
+		t.Fatal("el refresco no quedó iniciado tras la sonda, esperado true sostenido")
+	}
+	if m.panActivo {
+		t.Fatal("pan volvió a activo tras el drenado, esperado cerrado por el consumo de la sonda (sin began intermedio en este escenario)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna", m.Mensajes)
+	}
+	t.Logf("idle-moved-stepper-pan-activo: el bloque pan precede a la cadena, consume sin extraer el moved y dispara una vez; el drenado generico entrega una vez sin incrementar nunca (via=Ejecutar-en-terminada, pasos=3)")
+}

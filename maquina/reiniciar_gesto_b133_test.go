@@ -53,9 +53,9 @@ func TestReiniciarGestoSliderB133(t *testing.T) {
 	if err := m.Reiniciar(); err != nil {
 		t.Fatalf("Reiniciar: %v", err)
 	}
-	t.Logf("slider tras Reiniciar: activo=%v obj=0x%X (superviviente declarado)", m.sliderActivo, m.sliderObj)
-	if !m.sliderActivo || m.sliderObj != obj {
-		t.Fatalf("sliderActivo superviviente=%v obj=0x%X, esperado true/0x%X medido (sin reset B133: inerte por atribución)", m.sliderActivo, m.sliderObj, obj)
+	t.Logf("slider tras Reiniciar: activo=%v obj=0x%X (reseteado B133-seguimiento por relativo)", m.sliderActivo, m.sliderObj)
+	if m.sliderActivo || m.sliderObj != 0 || m.sliderRelativo {
+		t.Fatalf("slider superviviente=%v/0x%X relativo=%v, esperado reseteado (B133-seguimiento: relativo demostrado)", m.sliderActivo, m.sliderObj, m.sliderRelativo)
 	}
 	recrearTrasReiniciarB133(t, m, clon)
 	m.HLE.Clases[0x6004] = "DelegadoSlider"

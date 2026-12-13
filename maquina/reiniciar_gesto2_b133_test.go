@@ -73,9 +73,9 @@ func TestReiniciarGestoAlertaB133(t *testing.T) {
 	if err := m.Reiniciar(); err != nil {
 		t.Fatalf("Reiniciar: %v", err)
 	}
-	t.Logf("alerta tras Reiniciar: activo=%v obj=0x%X (superviviente declarado)", m.alertaActivo, m.alertaObj)
-	if !m.alertaActivo {
-		t.Fatal("alertaActivo no sobrevivió a Reiniciar (esperado true medido: sin reset B133 por inerte)")
+	t.Logf("alerta tras Reiniciar: activo=%v obj=0x%X (reseteado B133-seguimiento por clon)", m.alertaActivo, m.alertaObj)
+	if m.alertaActivo {
+		t.Fatal("alertaActivo sigue true tras Reiniciar, esperado false reseteado (B133-seguimiento: con clon despachaba espurio)")
 	}
 	// Vida nueva mínima del fixture (ventana visible para la
 	// promoción V5 de la entrega; SIN clonar ctrl/modal).
@@ -112,9 +112,9 @@ func TestReiniciarGestoPanRecogB133(t *testing.T) {
 	if err := m.Reiniciar(); err != nil {
 		t.Fatalf("Reiniciar: %v", err)
 	}
-	t.Logf("panRecog tras Reiniciar: activo=%v obj=0x%X (superviviente declarado)", m.panRecogActivo, m.panRecogObj)
-	if !m.panRecogActivo || m.panRecogObj != recogObj {
-		t.Fatalf("panRecog superviviente=%v/0x%X, esperado true/0x%X medido (sin reset B133: inerte)", m.panRecogActivo, m.panRecogObj, recogObj)
+	t.Logf("panRecog tras Reiniciar: activo=%v obj=0x%X (reseteado B133-seguimiento por clon)", m.panRecogActivo, m.panRecogObj)
+	if m.panRecogActivo || m.panRecogObj != 0 {
+		t.Fatalf("panRecog superviviente=%v/0x%X, esperado reseteado (B133-seguimiento: con clon despachaba espurio)", m.panRecogActivo, m.panRecogObj)
 	}
 	const winObj = 0x8000
 	m.HLE.Vistas[winObj] = &VistaUI{Objeto: winObj, Clase: "UIWindow", Rect: [4]float32{0, 0, 320, 480}, Visible: true, NumeroLineas: 1, ScrollHabilitado: true, TablaSelFila: -1, TablaSelSec: -1, ColeccionSelItem: -1, ColeccionSelSec: -1}

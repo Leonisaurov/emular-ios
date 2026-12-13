@@ -1056,3 +1056,158 @@ func TestPullDespacharBypassCoordDistintaB145(t *testing.T) {
 	}
 	t.Logf("pull-bypass-distinto: guard sale sin consumir en sonda; al drenar legado@C1 dispara una vez y bypass@C2 marca una vez")
 }
+
+// TestPullDespacharBypassDelanteDistintoB146 (orden inverso de
+// B145: bypass primero + sonda idle + coords distintas, no
+// medido; tests-only): cola [bypass-ended@C2, ended-legado@C1]
+// con C2=(160,200) y C1=(160,180) DISTINTAS en terminada con
+// latch liberado por camino real (ambos encolados antes del
+// cierre sin preservar ⇒ procede la liberación B138). El
+// pendiente (último encolado) es el legado@C1, luego el guard
+// B143 (pendiente bypass) no debería salir: se fija por
+// ejecución si el bloque pan consume por C1 (dy=80>60) y
+// dispara una vez en la sonda, si la extracción saca el
+// legado@C1 (el bypass@C2 no coincide en coords y queda
+// intacto, tocoPendiente recalculado a él) y si al drenar
+// después el bypass se entrega exactamente una vez por su
+// camino sin segundo disparo. Montaje MEDIDO: encolar el
+// bypass PRIMERO y cerrar sin preservar NO sostiene el orden
+// — FinalizarEvento drena el bypass de cabeza en el acto
+// (B88): tras el cierre la cola quedó solo con el
+// legado@C1 (terminada=false, latch puesto, mensajes=[];
+// el evento bypass quedó iniciado sin ejecutar). Por eso la
+// vía real no produce [bypass, legado] en terminada y se usa
+// la manipulación mínima declarada (punto 3): ambos ítems se
+// montan por camino real como en B145 ([legado@C1,
+// bypass@C2] en terminada con latch liberado) y luego se
+// REORDENA la cola (swap) y se ajusta el espejo
+// tocoPendiente al nuevo último (legado@C1) — única
+// manipulación, declarada con líneas; la sonda y el drenado
+// posteriores son producción sin tocar.
+func TestPullDespacharBypassDelanteDistintoB146(t *testing.T) {
+	m, _, ref := crearPullB115(t, true, true, 0)
+	prepararImpBypassB128(t, m)
+	enviarPanB27(t, m, "began", 160, 100)
+	if !m.panActivo || !m.ToquesUIKit {
+		t.Fatalf("precondición: panActivo=%v latch=%v, esperado true/true", m.panActivo, m.ToquesUIKit)
+	}
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "ended", 160, 180)                            // legado@C1 (vía real, encolado)
+	m.encolarToqueVista(0x9000, "touchesEnded:withEvent:", 160, 200) // bypass@C2 detrás (función real)
+	cerrarEventoPanB27(m)
+	// MANIPULACIÓN DECLARADA (única): reordenar la cola a
+	// [bypass@C2, legado@C1] y ajustar el espejo tocoPendiente
+	// al nuevo último (legado@C1). El orden inverso por camino
+	// real no es montable (ver cabecera: el bypass de cabeza se
+	// drena al cerrar, B88). Sin esta reordenación el estado
+	// montado es exactamente el de B145.
+	m.colaToques[0], m.colaToques[1] = m.colaToques[1], m.colaToques[0]
+	m.colaToqueSel, m.colaToqueX, m.colaToqueY = "touchesEnded:withEvent:", 160, 180
+	t.Logf("tras cierre+reordenacion declarada: terminada=%v latch=%v panActivo=%v cola=%+v mensajes=%q",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.colaToques, m.Mensajes)
+	// Pre-sonda completo (latch liberado por camino real: el
+	// legado@C1 estaba encolado al cerrar):
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if !m.panActivo {
+		t.Fatal("precondición: panActivo=false tras el cierre, esperado true (sigue vivo)")
+	}
+	if len(m.colaToques) != 2 {
+		t.Fatalf("precondición: cola=%+v, esperado [bypass@C2, legado@C1]", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesEnded:withEvent:" || !it.bypass || it.vista != 0x9000 || it.x != 160 || it.y != 200 {
+		t.Fatalf("precondición bypass=%+v, esperado ended (160,200) bypass a 0x9000 (C2, primero)", it)
+	}
+	if it := m.colaToques[1]; it.sel != "touchesEnded:withEvent:" || it.bypass || it.x != 160 || it.y != 180 {
+		t.Fatalf("precondición legado=%+v, esperado ended (160,180) sin bypass (C1, detrás)", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 180 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado ended (160,180) del último encolado (legado@C1)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: ya refrescaba antes de la sonda idle")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno antes de la sonda", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	// Sonda idle directa: pendiente legado@C1 ⇒ el guard B143
+	// no sale; el bloque pan consume por C1 (dy=80>60).
+	m.DespacharEventoUI()
+	t.Logf("tras sonda bypass-delante: refrescando=%v panActivo=%v cola=%d entregadosDelta=%d",
+		m.HLE.Vistas[ref].Refrescando, m.panActivo, len(m.colaToques), m.ToquesEntregados-entregados0)
+	if !refrescandoB74(t, m, ref) {
+		t.Fatal("la sonda idle no disparó el pull por C1, esperado true una vez (pendiente legado, guard B143 no sale)")
+	}
+	if m.panActivo {
+		t.Fatal("pan sigue activo tras la sonda idle, esperado cerrado por el bloque pan")
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("cola tras sonda=%d (%+v), esperado 1 resto (el bypass@C2)", len(m.colaToques), m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesEnded:withEvent:" || !it.bypass || it.vista != 0x9000 || it.x != 160 || it.y != 200 {
+		t.Fatalf("resto=%+v, esperado el bypass@C2 intacto (la extracción sacó el legado@C1)", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 200 {
+		t.Fatalf("tocoPendiente recalculado: pend=%v sel=%q coords=(%v,%v), esperado ended (160,200) del resto bypass",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 (el bloque pan idle no incrementa el contador)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0", delta)
+	}
+	arranquesSonda := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesSonda++
+		}
+	}
+	if arranquesSonda != 1 {
+		t.Fatalf("Diag de arranques tras sonda=%d, esperado exactamente 1 atribuido a la sonda por C1", arranquesSonda)
+	}
+	// Drenado posterior del resto por producción (Ejecutar en
+	// terminada → AtenderFlujoEventos drena el bypass por su
+	// camino): marca exactamente una vez, sin segundo disparo.
+	// Δentregados del tramo == 1 atribuido al bypass (su
+	// entrega a la vista destino incrementa, dyld.go:5435; el
+	// consumo pan de la sonda retornó antes de incrementar,
+	// como en B145).
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	drenarTerminadaB127(t, m)
+	for i := 0; i < 600 && m.EventoActivo; i++ {
+		_ = m.Ejecutar(1)
+	}
+	if len(m.colaToques) != 0 {
+		t.Fatalf("cola final=%d, esperado 0 (bypass entregado, no perdido en silencio)", len(m.colaToques))
+	}
+	if len(m.Mensajes) != 1 || m.Mensajes[0] != "BYPASS" {
+		t.Fatalf("marcas=%q, esperado [BYPASS] exactamente una vez por su camino bypass", m.Mensajes)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 1 {
+		t.Fatalf("delta ToquesEntregados en drenado=%d, esperado exactamente 1 (solo el bypass; atribuido en B145)", delta)
+	}
+	arranquesDiag := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesDiag++
+		}
+	}
+	if arranquesDiag != 1 {
+		t.Fatalf("Diag de arranques total=%d, esperado 1 (sin segundo disparo al drenar el bypass)", arranquesDiag)
+	}
+	if !refrescandoB74(t, m, ref) {
+		t.Fatal("el refresco se apagó al drenar el bypass, esperado true sostenido (sin segundo disparo)")
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado 0 medido", delta)
+	}
+	t.Logf("pull-bypass-delante: sonda consume C1 y dispara una vez; bypass@C2 queda intacto y marca una vez al drenar")
+}

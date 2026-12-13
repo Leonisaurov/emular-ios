@@ -11283,6 +11283,77 @@
     compartida tras consumo cubre el eslabón de slider sin
     producción nueva: tests-only. Sin began intermedio
     afirmado.
+  - SEGUIMIENTO B166 (commit `56b21f7`, tests-only): eslabón
+    `despacharStepperUIKit` de la cadena idle `||` con ended
+    pendiente sin pan (`TestIdleEndedStepperSinPanB166`).
+    Escenario sin pan (nunca began de scroll;
+    `panActivo=false` leído del modelo —la captura por began
+    queda fuera y no se exige: el despachador idle del stepper
+    consume sin captura según su comentario B32, verificado
+    abajo—) + touchesEnded@C1=(170,42) pendiente DENTRO de la
+    zona derecha (+) del UIStepper del fixture B32 verificado
+    POR OBSERVABLE (frame leído de `HLE.Vistas`:
+    `(20,20,200,44)`; min/max/step leídos `(0,100,1)`; VALOR
+    previo capturado del modelo sin manipularlo: `0`; C1 dentro
+    de la zona + re-derivado de esos campos con la regla de
+    esta rama: x >= effX+ancho/2 (120) ⇒ +step ⇒ valor esperado
+    1 ≠ previo, cambio observable) y fuera de botón/tab/tabla/
+    colección/slider anteriores en la cadena —declarado por
+    eslabón: sin modelos registrados asertado por lectura
+    (`len(HLE.Botones)==0` y ninguna vista UITabBar/
+    UITableView/UICollectionView/UISlider en `HLE.Vistas`;
+    cada eslabón anterior retorna `false` por ausencia de
+    modelo)—), en terminada con latch liberado B138 por
+    camino real (bucle ocupado + ended encolado sin entregar
+    + cierre sin preservar, sin manipular latch/`panActivo`/
+    valor previo). Fixture declarado: stub ARM `bx lr` para
+    la acción `valorCambiado:` `@0x7400`. MEDIDO en sonda
+    (camino `||` con líneas de esta rama): guarda-latch pasa
+    → B143 no sale → solo-began no aplica → bloque pan no
+    entra (`panActivo=false`) → guarda no-ended deja pasar
+    ended → botón/tab/tabla/colección/slider retornan
+    `false` → `despacharStepperUIKit` (`dyld.go:6488-6498` en
+    esta rama: su comentario B32 fija el consumo SIN began
+    capturado —«un toque terminado (sin began capturado)
+    dentro del rect aplica un paso según su mitad»—;
+    `stepperCandidato` hit-test por frame sin deshabilitado)
+    consume vía `aplicarStepperDesdeX` (`:6448-6483`: delta
+    ±`StepperPaso` por mitad con borde exacto a la derecha,
+    clamp en min/max sin wraps; cambia ⇒ fija `SliderValor`
+    y dispara valueChanged vía
+    `dispararValueChangedControl`: `iniciarEvento` +
+    `EventosBucle++`, Diag «control 0x… valueChanged -> IMP
+    0x… (valor=…)», `:6388-6391`, subcadena genérica real
+    `"valueChanged -> IMP"` contada en el test) y retorna
+    `true` → la extracción compartida tras consumo saca el
+    ended justo antes del `return true` colectivo (`cola=0`,
+    `tocoPendiente=false`, espejo apagado). Observables
+    asertados tras la sonda: valor del stepper == 1 leído del
+    modelo (no solo Diag), fijación exactamente una vez
+    respecto al previo 0, Diag valueChanged == 1, UIControl
+    == 0, `EventoActivo==true`, Δ`EventosBucle`==1 en la
+    sonda (lo incrementa el inicio de valueChanged),
+    Δ`ToquesEntregados`==0 (la vía de stepper retorna antes de
+    incrementar). Log literal: `valor=1 UIControl=0
+    valueChangedDiag=1 activo=true cola=0 entregadosDelta=0
+    eventosDelta=1`. CIERRE rotulado con exactitud desde la
+    cabecera: `Ejecutar` en terminada con presupuesto acotado
+    (100 pasos) NO termina el evento de valueChanged (mismo
+    stub de retorno oscilante FFE0/FFE4 medido en
+    B162–B165; el no-cierre queda fijado por aserción
+    explícita de vía/pasos —pasos==100 con activo=true—, no
+    solo bifurcación+log), así que se cierra por
+    `SvcEventoFin` de arnés (`cerrarEventoPanB27`) rotulado
+    `SvcEventoFin-de-arnes` en log y aserciones — sin afirmar
+    «drenado por producción» ni «el stub lo termina» para un
+    cierre que no ocurrió por esa vía—; la cola ya quedó vacía
+    por la extracción en la sonda. Valor sostenido en 1,
+    Diag valueChanged TOTAL == 1 en todo el escenario, Δ
+    ambos contadores == 0 en el tramo de cierre (totales:
+    `EventosBucle`==1 solo sonda, `ToquesEntregados`==0), sin
+    marcas. La extracción compartida tras consumo cubre el
+    eslabón de stepper sin producción nueva: tests-only. Sin
+    began intermedio afirmado.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

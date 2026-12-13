@@ -10927,3 +10927,315 @@ func TestIdleBeganSwitchPanActivoB189(t *testing.T) {
 	}
 	t.Logf("idle-began-switch: la guarda solo-began frena la sonda antes del bloque pan; el drenado rearme en C1 sin togglear y el ended de cierre togglea el switch una sola vez (via=%s)", viaCierre)
 }
+
+// TestIdleBeganSwitchOrigenPanActivoB190 (guarda solo-began con
+// began pendiente EN EL ORIGEN sobre un UISwitch y pan armado,
+// tests-only salvo arreglo si la guarda medida difiere):
+// complemento en origen de B189 (began sobre switch con
+// coords!=origen: la guarda frenaba antes del bloque pan y el
+// drenado rearme en C1 sin togglear nunca el retenido) y
+// simétrico con switch de B178 (began en el origen sobre botón:
+// guarda anterior al bloque pan, rearme con el mismo origen al
+// drenar sin accionar nunca el retenido). Secuencia real sin
+// manipular latch/panActivo: (a) began@C0=(70,165) entregado
+// directo sobre el scroll que ARMA el pan con origen C0 y cae
+// ADEMÁS dentro del frame efectivo del switch añadido al fixture
+// verificado POR OBSERVABLE (geometría leída del modelo: switch
+// (20,150,102,30) hijo de la ventana dentro del scroll
+// (0,0,320,240) del fixture B115 —solape [150,180) en Y—: C0
+// satisface a la vez scroll y switch por camino real, sin
+// bloqueo de geometría —la captura began de scroll precede en
+// enviarToqueSelector y arma el pan aquí como en B182/B183/B186/
+// B189, medido—; estado On PREVIO capturado del modelo sin
+// manipularlo: false; panScroll/origen leídos del modelo tras el
+// armado; adjunto de refresh del escenario B115: con
+// coords==origen la guarda no debe disparar el pull en ningún
+// tramo); (b) evento ocupado abierto y segundo
+// touchesBegan@C0 encolado SIN entregar por EnviarToque began
+// con bucle ocupado, con coords IGUALES al origen exacto (x/y
+// del ítem == panX0/panY0 asertadas en pre-sonda; espejo
+// sel==touchesBegan verificado); (c) cierre sin preservar ⇒
+// terminada con latch liberado B138 por camino real. MEDIDO
+// esperado: la GUARDA SOLO-BEGAN retorna false antes del bloque
+// pan (verificada por lectura en esta rama tras el guard B143 y
+// antes del bloque pan: dyld.go:7516-7518): el pan SIGUE ARMADO
+// con origen C0 intacto, y el switch nunca se togglea. Al drenar,
+// el began retenido se entrega exactamente una vez y REARMA el
+// pan con el MISMO origen C0 (la captura began resetea el pan
+// anterior sin aplicar pan ni disparar, retorna antes de
+// incrementar e iniciar: Δ0/0) SIN togglear el switch nunca en
+// ese tramo. El ended de cierre declarado a las mismas coords
+// C0 (tap sin desplazamiento desde el origen rearmado) se
+// entrega por producción y SÍ togglea el switch exactamente una
+// vez, atribuida solo a ese tramo de cierre. Fixture declarado:
+// switch añadido al fixture B115 por escritura directa del
+// modelo (vista UISwitch (20,150,102,30) con target/acción
+// registrados y stub ARM bx lr @0x7600 no ejercido en sonda ni
+// en el drenado del began —la captura began retorna antes del
+// IMP del switch, como en B176/B178/B189—; ejercido solo en el
+// cierre). Cierre de la acción: por Ejecutar en terminada SIN
+// rama fallback de arnés en el código (condición aplicada en
+// destino a B189): la aserción de pasos es incondicional
+// (pasos==2 medido, Fatal si difiere). Contraste en una frase:
+// B178 fijó esta guarda en el origen con botón (sonda sin
+// consumo, rearme con el mismo origen al drenar sin accionar
+// nunca el retenido); B189 fijó el began sobre switch con
+// coords!=origen (guarda anterior al bloque pan, rearme en C1 al
+// drenar sin togglear nunca el retenido); aquí el began en el
+// origen sobre switch ni siquiera alcanza el bloque pan en la
+// sonda y el switch nunca se togglea en ningún tramo del
+// retenido, solo en el ended de cierre declarado.
+func TestIdleBeganSwitchOrigenPanActivoB190(t *testing.T) {
+	m, scroll, ref := crearPullB115(t, true, true, 0)
+	m.Memoria.Escribir32(impSwitchAB93, 0xE12FFF1E) // accionA:: bx lr (ARM, solo en el cierre)
+	// Switch añadido al fixture (escritura directa del modelo,
+	// declarada): UISwitch (20,150,102,30) hijo de la ventana.
+	const swObj = 0x4100
+	m.HLE.Instancias[swObj] = "UISwitch"
+	m.HLE.Instancias[0x6004] = "DelegadoSwitch"
+	m.HLE.Metodos["DelegadoSwitch"] = map[string]uint32{"accionA:": impSwitchAB93}
+	m.HLE.Vistas[swObj] = &VistaUI{Objeto: swObj, Clase: "UISwitch", Rect: [4]float32{20, 150, 102, 30}, Padre: 0x8000, NumeroLineas: 1, ScrollHabilitado: true, SwitchTarget: 0x6004, SwitchAccion: "accionA:"}
+	m.HLE.Vistas[0x8000].Subvistas = append(m.HLE.Vistas[0x8000].Subvistas, swObj)
+	// Geometría/estado leídos POR OBSERVABLE del modelo:
+	vsSw := m.HLE.Vistas[swObj]
+	if vsSw == nil || vsSw.Clase != "UISwitch" {
+		t.Fatalf("precondición vista switch=%+v, esperada UISwitch", vsSw)
+	}
+	if vsSw.Rect != [4]float32{20, 150, 102, 30} {
+		t.Fatalf("precondición frame switch=%v, esperado (20,150,102,30)", vsSw.Rect)
+	}
+	if vsSw.SwitchDeshabilitado {
+		t.Fatal("precondición: switch deshabilitado en el modelo, esperado habilitado")
+	}
+	onPrevio := vsSw.SwitchOn
+	// C0=(70,165) dentro del frame del switch y del scroll leídos.
+	scrollVista := m.HLE.Vistas[scroll]
+	if scrollVista == nil || !(70 >= vsSw.Rect[0] && 70 <= vsSw.Rect[0]+vsSw.Rect[2] && 165 >= vsSw.Rect[1] && 165 <= vsSw.Rect[1]+vsSw.Rect[3]) {
+		t.Fatalf("precondición: C0=(70,165) fuera del frame del switch leído %v", vsSw.Rect)
+	}
+	if !(70 >= scrollVista.Rect[0] && 70 <= scrollVista.Rect[0]+scrollVista.Rect[2] && 165 >= scrollVista.Rect[1] && 165 <= scrollVista.Rect[1]+scrollVista.Rect[3]) {
+		t.Fatalf("precondición: C0=(70,165) fuera del frame del scroll leído %v (sin solape scroll/switch no hay origen común)", scrollVista.Rect)
+	}
+	// (a) Began directo en C0 que arma el pan sobre el scroll.
+	enviarPanB27(t, m, "began", 70, 165)
+	if !m.panActivo || m.panX0 != 70 || m.panY0 != 165 {
+		t.Fatalf("precondición: el began en C0 en el solape scroll/switch no armó el pan como en B182/B183 (panActivo=%v origen=(%v,%v)), esperado true (70,165)", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.panScroll != scroll {
+		t.Fatalf("precondición: panScroll=0x%X, esperado scroll del fixture 0x%X", m.panScroll, scroll)
+	}
+	// (b)+(c): ocupado, segundo began@C0 encolado, cierre.
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "began", 70, 165) // segundo began@C0==origen encolado sin entregar
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje: terminada=%v latch=%v panActivo=%v origen=(%v,%v) cola=%+v offsetY=%v onPrevio=%v",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.panX0, m.panY0, m.colaToques, m.HLE.Vistas[scroll].ContentOffsetY, onPrevio)
+	// Pre-sonda completo:
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if !m.panActivo || m.panX0 != 70 || m.panY0 != 165 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (70,165) del primer began", m.panActivo, m.panX0, m.panY0)
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el began@C0", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesBegan:withEvent:" || it.x != m.panX0 || it.y != m.panY0 || it.bypass {
+		t.Fatalf("precondición began=%+v, esperado began en el origen (%v,%v) sin bypass, x/y del ítem iguales al origen leído", it, m.panX0, m.panY0)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesBegan:withEvent:" || m.colaToqueX != 70 || m.colaToqueY != 165 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesBegan (70,165)==C0 (sel del espejo verificado)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if vsSw.SwitchOn != onPrevio {
+		t.Fatalf("precondición: SwitchOn pre-sonda=%v, esperado previo %v intacto", vsSw.SwitchOn, onPrevio)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: ya refrescaba antes de la sonda (el pan recién armado no disparó)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	arranquesBase, controlUI0, switchDiag0 := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesBase++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUI0++
+		}
+		if strings.Contains(e.Mensaje, "UISwitch 0x") {
+			switchDiag0++
+		}
+	}
+	if arranquesBase != 0 || controlUI0 != 0 || switchDiag0 != 0 {
+		t.Fatalf("precondición bases: arranques=%d UIControl=%d UISwitch=%d, esperado 0/0/0 antes de la sonda", arranquesBase, controlUI0, switchDiag0)
+	}
+	offsetPrevio := m.HLE.Vistas[scroll].ContentOffsetY
+	// Sonda idle directa: la guarda solo-began retorna antes
+	// del bloque pan (coords==origen es irrelevante aquí: la
+	// guarda precede a toda rama del bloque pan).
+	m.DespacharEventoUI()
+	arranquesSonda, controlUISonda, switchDiagSonda := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesSonda++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUISonda++
+		}
+		if strings.Contains(e.Mensaje, "UISwitch 0x") {
+			switchDiagSonda++
+		}
+	}
+	t.Logf("tras sonda began-switch-origen: refrescando=%v panActivo=%v origen=(%v,%v) offsetY=%v arranques=%d UIControl=%d switchDiag=%d activo=%v cola=%d entregadosDelta=%d eventosDelta=%d on=%v",
+		m.HLE.Vistas[ref].Refrescando, m.panActivo, m.panX0, m.panY0, m.HLE.Vistas[scroll].ContentOffsetY, arranquesSonda, controlUISonda, switchDiagSonda, m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0, vsSw.SwitchOn)
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("la sonda disparó el pullrefresh pese a la guarda solo-began, esperado false sostenido")
+	}
+	if arranquesSonda != arranquesBase {
+		t.Fatalf("Diag de arranques tras sonda=%d (base %d), esperado sin delta sobre la base", arranquesSonda, arranquesBase)
+	}
+	if !m.panActivo || m.panX0 != 70 || m.panY0 != 165 {
+		t.Fatalf("la sonda consumió/movió el pan pese a la guarda solo-began: panActivo=%v origen=(%v,%v), esperado sigue armado intacto con C0", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.HLE.Vistas[scroll].ContentOffsetY != offsetPrevio {
+		t.Fatalf("offsetY tras sonda=%v, esperado previo %v intacto (sin aplicar pan)", m.HLE.Vistas[scroll].ContentOffsetY, offsetPrevio)
+	}
+	if vsSw.SwitchOn != onPrevio {
+		t.Fatalf("la sonda toggleteó el switch pese a la guarda solo-began (on=%v, previo=%v): ni siquiera alcanza el bloque pan ni la cadena", vsSw.SwitchOn, onPrevio)
+	}
+	if switchDiagSonda != 0 || controlUISonda != 0 {
+		t.Fatalf("Diag tras sonda: UISwitch=%d UIControl=%d, esperado 0/0 (sin despacho en ningún eslabón)", switchDiagSonda, controlUISonda)
+	}
+	if m.EventoActivo {
+		t.Fatal("la sonda inició un evento, esperado ninguno activo (la guarda retorna antes de todo bloque)")
+	}
+	if len(m.colaToques) != 1 || m.colaToques[0].sel != "touchesBegan:withEvent:" || m.colaToques[0].x != 70 || m.colaToques[0].y != 165 {
+		t.Fatalf("cola tras sonda=%+v, esperado el began@C0 intacto por sel/coords reasertadas", m.colaToques)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesBegan:withEvent:" || m.colaToqueX != 70 || m.colaToqueY != 165 {
+		t.Fatalf("espejo tras sonda: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesBegan (70,165) intacto",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 asertado", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0 asertado", delta)
+	}
+	// Drenado del began@C0 por producción vía Ejecutar en
+	// terminada: la captura began REARMA el pan con el MISMO
+	// origen C0 (resetea el anterior sin aplicar pan ni
+	// disparar, retorna antes de incrementar e iniciar: Δ0/0)
+	// SIN togglear el switch nunca en ese tramo.
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	pasos1 := 0
+	for pasos1 < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos1++
+	}
+	t.Logf("drenado began-switch-origen: pasos=%d activo=%v cola=%d panActivo=%v origen=(%v,%v) on=%v", pasos1, m.EventoActivo, len(m.colaToques), m.panActivo, m.panX0, m.panY0, vsSw.SwitchOn)
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("drenado del began incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos1)
+	}
+	if !m.panActivo || m.panX0 != 70 || m.panY0 != 165 {
+		t.Fatalf("tras drenar el began: panActivo=%v origen=(%v,%v), esperado rearmado con el MISMO origen C0 (70,165) por la captura began", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.panScroll != scroll {
+		t.Fatalf("tras drenar el began: panScroll=0x%X, esperado scroll del fixture 0x%X (rearme sobre el mismo scroll)", m.panScroll, scroll)
+	}
+	if vsSw.SwitchOn != onPrevio {
+		t.Fatalf("el drenado del began toggleteó el switch (on=%v, previo=%v), esperado intacto (los began no togglean switches)", vsSw.SwitchOn, onPrevio)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 0 {
+		t.Fatalf("tramo drenado began: delta ToquesEntregados=%d, esperado 0 (captura began retorna antes de incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado began: delta EventosBucle=%d, esperado 0", delta)
+	}
+	switchDiagBegan := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UISwitch 0x") {
+			switchDiagBegan++
+		}
+	}
+	if switchDiagBegan != 0 {
+		t.Fatalf("Diag UISwitch tras drenar el began=%d, esperado 0 (el began no togglea el switch)", switchDiagBegan)
+	}
+	// CONTROL de cierre declarado: ended posterior por
+	// producción a las mismas coords C0 (tap sin desplazamiento
+	// desde el origen rearmado). En la entrega real el switch SÍ
+	// corre para touchesEnded: se togglea exactamente una vez,
+	// atribuida solo a este tramo de cierre. Cierre del evento de
+	// la acción: SOLO Ejecutar en terminada, sin rama fallback de
+	// arnés en el código (condición de destino en B189): los
+	// pasos quedan asertados de forma incondicional a su valor
+	// medido (2).
+	eventos2 := m.HLE.EventosBucle
+	entregados2 := m.ToquesEntregados
+	enviarPanB27(t, m, "ended", 70, 165)
+	pasos2 := 0
+	for pasos2 < 200000 && m.EventoActivo {
+		_ = m.Ejecutar(1)
+		pasos2++
+	}
+	t.Logf("cierre ended-began-switch-origen: via=Ejecutar-en-terminada pasos=%d activo=%v panActivo=%v on=%v", pasos2, m.EventoActivo, m.panActivo, vsSw.SwitchOn)
+	if m.EventoActivo {
+		t.Fatalf("el evento de la acción del switch no terminó por Ejecutar (pasos=%d)", pasos2)
+	}
+	if pasos2 != 2 {
+		t.Fatalf("pasos del cierre=%d, esperado exactamente 2 medidos (conteo asertado incondicional, sin fallback de arnés)", pasos2)
+	}
+	if m.panActivo {
+		t.Fatal("pan sigue activo tras el ended de cierre, esperado cerrado (tap sin desplazamiento desde C0 rearmado)")
+	}
+	if vsSw.SwitchOn == onPrevio {
+		t.Fatal("el switch no se toggleteó al cierre (on sigue previo): la vía de envío real no lo accionó exactamente una vez")
+	}
+	switchDiagTotal, arranquesTotal, controlUITotal := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UISwitch 0x") {
+			switchDiagTotal++
+		}
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesTotal++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUITotal++
+		}
+	}
+	if switchDiagTotal != 1 {
+		t.Fatalf("Diag UISwitch TOTAL=%d, esperado exactamente 1 atribuido solo al ended de cierre (ni sonda ni drenado del began togglearon el switch)", switchDiagTotal)
+	}
+	if arranquesTotal != 0 {
+		t.Fatalf("Diag de arranques TOTAL=%d, esperado exactamente 0 en todo el escenario (sonda 0 + drenado began 0 + cierre 0: ningún tramo disparó el pull)", arranquesTotal)
+	}
+	if controlUITotal != 0 {
+		t.Fatalf("Diag UIControl TOTAL=%d, esperado exactamente 0 en todo el escenario", controlUITotal)
+	}
+	if delta := m.HLE.EventosBucle - eventos2; delta != 1 {
+		t.Fatalf("tramo cierre: delta EventosBucle=%d, esperado exactamente 1 (el switch incrementa al iniciar la acción)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados2; delta != 0 {
+		t.Fatalf("tramo cierre: delta ToquesEntregados=%d, esperado 0 (la vía de switch retorna antes de incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 1 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado exactamente 1 (solo el cierre)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado 0 en todo el escenario", delta)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("el refresco quedó iniciado, esperado false sostenido (ningún tramo disparó el pull)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna (el delegate stub no marca; el único toggle es el del switch al cierre)", m.Mensajes)
+	}
+	t.Logf("idle-began-switch-origen: la guarda solo-began frena la sonda antes del bloque pan; el drenado rearme con el mismo C0 sin togglear y el ended de cierre togglea el switch una sola vez (via=Ejecutar-en-terminada, pasos=2)")
+}

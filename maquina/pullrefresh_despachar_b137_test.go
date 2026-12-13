@@ -9709,6 +9709,9 @@ func TestIdleEndedSwitchPanActivoB185(t *testing.T) {
 		_ = m.Ejecutar(1)
 		pasos++
 	}
+	if pasos != 0 {
+		t.Fatalf("cierre: pasos=%d, esperado exactamente 0 medido (sin drenado alguno sobre un evento inexistente)", pasos)
+	}
 	t.Logf("cierre switch-pan-activo: pasos=%d activo=%v cola=%d on=%v", pasos, m.EventoActivo, len(m.colaToques), vsSw.SwitchOn)
 	if len(m.colaToques) != 0 || m.EventoActivo {
 		t.Fatalf("cierre incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos)

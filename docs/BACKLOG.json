@@ -5353,12 +5353,25 @@
       "prioridad": 4,
       "dependencias": ["B200-IDLE-MOVED-SLIDER-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo) + segundo touchesBegan@C1 pendiente sobre el slider del fixture (hit verificado por observable; coords != origen declaradas): sonda fija salida sin consumo por la guarda solo-began (pan armado intacto con origen C0, slider no capturado, began intacto en cola) con Δ atribuidos por tramos y líneas", "drenado: el began retenido rearme el pan con el origen C1 sin capturar el slider nunca (conteo estricto valor==previo y Diag==0 en todo el escenario); ended de cierre declarado sin disparo espurio y con su atribución exacta si captura el slider", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B200 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "81b1c19",
       "evidencia": "B200 integrada con correcciones de prosa del crítico aplicadas en destino (moved sobre slider con pan armado: el bloque pan consume sin extraer el moved y el drenado genérico nunca captura el slider —prosa corregida: sin sliderActivo el moved no fija valor—, PASS en destino); el began pendiente sobre slider con pan armado y coords!=origen (guarda solo-began anterior al bloque pan, rearme en C1 al drenar sin capturar nunca el slider) no está fijado (B197 lo fijó para colección y B181 para tab)",
       "proxima_accion": "Medir began sobre slider con pan armado por la sonda idle y fijar salida por guarda solo-began y rearme en C1 al drenar"
+    },
+    {
+      "id": "B202-IDLE-BEGAN-SLIDER-ORIGEN-PANACTIVO",
+      "objetivo": "Medir la guarda solo-began con began pendiente en el origen sobre un UISlider y pan armado: la sonda debe salir sin consumir por la guarda (anterior al bloque pan) sin capturar el slider; al drenar, la captura began de slider (anterior a la de pan, hecho medido en B201) toma el gesto sin fijar valor y el pan conserva el origen C0; el ended de cierre fija el valor exactamente una vez",
+      "prioridad": 4,
+      "dependencias": ["B201-IDLE-BEGAN-SLIDER-PANACTIVO"],
+      "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo dentro del slider verificado por observable) + segundo touchesBegan@C0 pendiente con coords == origen exactas asertadas en el ítem: sonda fija salida por la guarda solo-began anterior al bloque pan (pan armado intacto con origen C0, slider no capturado, began intacto en cola) con Δ atribuidos por tramos y líneas y nota de no-discriminación en origen", "drenado: la captura began de slider toma el gesto sin fijar valor (sliderActivo leído, valor==previo, pan conserva origen C0 sin rearmar —hecho medido de B201—); ended de cierre a C0 fija el valor exactamente una vez atribuida solo a ese tramo (conteo estricto), Δ totales atribuidos por tramos, cola vacía", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B201 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "82f0271",
+      "evidencia": "B201 integrada (began sobre slider con pan y coords!=origen: guarda solo-began anterior al bloque pan; al drenar la captura began de slider —anterior a la de pan— toma el gesto sin fijar valor y el pan conserva C0; ended de cierre fija el valor una vez, PASS en destino con desviación confirmada por el crítico) — con B201 la columna slider con pan queda en ended/moved/began!=origen—; el began en el origen sobre slider con pan armado (guarda solo-began: sonda sin consumo; drenado por captura de slider sin fijar valor; pan conserva C0) no está fijado (B198 lo fijó para colección y B194 para tabla)",
+      "proxima_accion": "Medir began en origen sobre slider con pan armado por la sonda idle y fijar salida por guarda solo-began, captura de slider al drenar sin fijar valor y pan con origen C0 intacto"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

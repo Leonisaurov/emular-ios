@@ -14902,8 +14902,8 @@
     sonda (precedencia trazada con líneas de esta rama):
     guarda-latch pasa → guard B143 no sale (pendiente no bypass)
     → guarda solo-began no aplica (sel moved) → BLOQUE PAN rama
-    de consumo con coords!=origen (`dyld.go:7520` en esta rama:
-    `aplicarPan(x,y)`, `:7521`; dispara el pullrefresh una vez
+    de consumo con coords!=origen (`dyld.go:7599-7600` en esta rama:
+    `aplicarPan(x,y)`; dispara el pullrefresh una vez
     si dy>umbral con adjunto —dy=132>60 en el tope, Diag de
     arranques atribuido a la sonda sobre la base pre-sonda—;
     cierra el pan como gesto consumido también para moved
@@ -14932,7 +14932,7 @@
     (`Ejecutar` en terminada, AtenderFlujoEventos): el moved se
     entrega exactamente una vez por la cadena genérica con el
     pan ya cerrado por la sonda —endpoint de
-    `enviarToqueSelector` con handler (`dyld.go:5498-5501`:
+    `enviarToqueSelector` con handler (`dyld.go:5577-5580`:
     inicia el evento del IMP e incrementa `ToquesEntregados`
     sin sumar `EventosBucle` en este tramo, Δ`ToquesEntregados`
     drenado==1 y Δ`EventosBucle` drenado==0 medidos, como en
@@ -14941,7 +14941,7 @@
     alcanza el despachador, y aun con captura armada la
     selección solo se fija para touchesEnded en esta rama
     (despachador de segmentado invocado solo bajo touchesEnded
-    en `enviarToqueSelector`, `dyld.go:5466`; conteo estricto
+    en `enviarToqueSelector`, `dyld.go:5545`; conteo estricto
     selección==previa, `segmentadoActivo==false` y Diag de
     segmentado==0 de principio a fin del drenado del moved). Sin
     ended de cierre afirmado en este escenario (como en B204):

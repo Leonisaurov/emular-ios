@@ -4651,12 +4651,25 @@
       "prioridad": 4,
       "dependencias": ["A140-SESENTATRES-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==64 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==63 en orden ascendente, Y observación de histograma (hueco 64 y siguiente valor 65 con su conteo, recomputada en esta corrida) registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A140 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "494723c1",
       "evidencia": "A140 integrada (1 bloque con 63 pasos emitido por el camino genérico: thumb:0x69ECA blx-reg, alcance-por-cierre 54/1662, patrón {} k=0 —histograma recomputado por autor y crítico con hueco 61-62 cerrado en 62, siguiente valor tras 63 en 65 con 1 bloque thumb:0x6A1C6 extender, [64-100]=4/300 con cierre 19+4=23 y 518+300=818—); los de exactamente 64 nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==64 (o ausencia medida) y registrar el hueco 64 en prosa"
+    },
+    {
+      "id": "A142-SESENTAUN-PASOS-65",
+      "objetivo": "Bloques con exactamente 65 pasos propios: lista literal de las claves con pasosPropios==65 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, dentro del rango [11-100] de A67 (el histograma anticipa 1 bloque: thumb:0x6A1C6 extender — recomputar sin hardcodear y declarar lo medido, sea 0, 1 o más)",
+      "prioridad": 4,
+      "dependencias": ["A141-SESENTACUATRO-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==65 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto difiere de lo anticipado, declararlo medido sin forzar", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==64 en orden ascendente, Y observación de histograma (hueco 64 y siguiente valor tras 65, recomputados en esta corrida) registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A141 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "0df54706",
+      "evidencia": "A141 integrada (ningún bloque con 64 pasos; histograma recomputado por autor y crítico: 64 en cero tras el 63, siguiente 65 con 1 bloque thumb:0x6A1C6 extender y tras él 70 con 1 bloque thumb:0x616D0 desplazamiento, [65-100]=4/300 con cierre 19+4=23 y 518+300=818 — observación solo en prosa verificada, rotulación idéntica también en A.md por lectura del crítico—); los de exactamente 65 nunca se han medido con predicado propio (la anticipación viene solo del histograma A59)",
+      "proxima_accion": "Emitir las claves con pasosPropios==65 con grupo y alcance-por-cierre (o declarar el conteo medido si difiere) y registrar el hueco 64 en prosa"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

@@ -9820,12 +9820,20 @@
     `VentanaVisible=false` + `UIActiva=false` +
     `VistaObjeto=0` (los tres campos que `enviarToqueSelector`
     consulta en `dyld.go:4711-4727` para promover (V5) o
-    re-encolar): producción nunca asigna
-    `UIActiva/VentanaVisible=false` (solo `=true` en
-    IniciarUIKit/promoción/timer y `makeKeyAndVisible`), así
-    que el estado se falsea a mano en el fixture tras el
-    montaje real (manipulación declarada, patrón B130) y el
-    resultado es un hecho del modelo ante esa manipulación.
+    re-encolar): producción nunca asigna literalmente
+    `UIActiva/VentanaVisible=false` ni `VistaObjeto=0` (solo
+    `=true` en IniciarUIKit/promoción/timer y
+    `makeKeyAndVisible`); el cero TAMBIÉN llega por reset a
+    cero del struct (`reiniciarEstado` pone
+    `m.HLE=nuevoEstadoHLE()` en `maquina.go:614`, sin esos
+    campos ⇒ false/0), pero B131 (`maquina.go:673`
+    `colaToques=nil`) cierra ya la vía Reiniciar+`_exit` de
+    B130 (cola vacía y `terminada=false` tras reiniciar): en
+    esta rama ese camino ya no deja cola viva que drenar.
+    El estado de este test se falsea a mano en el fixture
+    tras el montaje real (manipulación declarada, patrón
+    B130) y el resultado es un hecho del modelo ante esa
+    manipulación, sin citar B130 como alcanzable en B136.
     MEDIDO por ítem (pre-drenado asertado en ambos: ítem en
     cola, UI inactiva declarada, sin inicio ni marcas):
     LEGADO (ended dy=100, escenario B127): sin ventana el
@@ -9834,16 +9842,18 @@
     `dyld.go:4722-4726`); despierta y sin UI, el guard FIFO
     de `Paso` (`UIActiva∧VistaObjeto!=0`) deja el ítem
     varado hasta un toque directo que promueve; al volver
-    visible + promover se entrega una vez y dispara el pull.
+    visible vía `makeKeyAndVisible` por dispatch
+    (`dyld.go:2851-2854`) + promover se entrega una vez y
+    dispara el pull.
     BYPASS solo (montaje B128): sin ventana se re-encola
     como ítem PLAIN (el re-encolo de V5 usa `encolarToque`,
     sin vista/bypass) sin entregar ni marcar; al volver
-    visible + promover se entrega como ended genérico a la
+    visible vía `makeKeyAndVisible` + promover se entrega como ended genérico a la
     misma VistaPrueba destino y marca «BYPASS» exactamente
     una vez vía su IMP (destino == vista genérica de este
     fixture, medido). Delta `EventosBucle` 0 en ambos
     subcasos. Divergencia declarada frente al guard FIFO de
-    `Paso` (`maquina.go:1107`): los drenados en terminada
+    `Paso` (`maquina.go:1147` en esta rama): los drenados en terminada
     (legado B127 y bypass B88) no lo exigen, pero la entrega
     misma re-promociona (V5) o re-encola según visibilidad —
     sin «arreglarla» en esta tarea.

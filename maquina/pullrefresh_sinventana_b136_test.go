@@ -8,15 +8,23 @@ import (
 // tarea: tras montar por vía real, falsea los TRES campos que
 // enviarToqueSelector consulta para promover/re-encolar
 // (dyld.go:4711-4727): UIActiva=false, VistaObjeto=0 y
-// VentanaVisible=false. Producción nunca asigna
-// UIActiva=false ni VentanaVisible=false (B130: solo `=true`
-// en IniciarUIKit/promoción/timer; makeKeyAndVisible pone la
-// ventana visible a true): el estado es falseable a mano en
-// el fixture, declarado, y el resultado medido es un hecho
-// del modelo ante esa manipulación, no una afirmación de
-// producción. Con ventana NO visible, la entrega en
-// terminada entra por la rama else de V5 y RE-ENCOLA el ítem
-// (encolarToque, dyld.go:4724) sin entregarlo.
+// VentanaVisible=false. Matiz B136-condición: producción
+// nunca asigna literalmente `=false`/`=0` a esos campos
+// (solo `=true` en IniciarUIKit/promoción/timer y
+// makeKeyAndVisible pone la ventana visible a true), pero el
+// cero TAMBIÉN llega por reset a cero del struct
+// (reiniciarEstado pone m.HLE=nuevoEstadoHLE() en
+// maquina.go:614, sin esos campos => false/0; y B131
+// maquina.go:673 colaToques=nil cierra ya la vía
+// Reiniciar+_exit de B130 —cola vacía y terminada=false tras
+// reiniciar—). El estado de este test sigue siendo
+// falseable a mano en el fixture, declarado, sin afirmar ese
+// camino como producción. Con ventana NO visible, la entrega
+// en terminada entra por la rama else de V5 y RE-ENCOLA el
+// ítem (encolarToque, dyld.go:4724) sin entregarlo. La
+// recuperación de visibilidad usa la vía real
+// makeKeyAndVisible por dispatch (dyld.go:2851-2854), no una
+// asignación directa (corrección B136-condición).
 func sinVentanaB136(t *testing.T, m *Maquina) {
 	t.Helper()
 	m.HLE.UIActiva = false
@@ -50,8 +58,14 @@ func TestPullTerminadaSinVentanaB136(t *testing.T) {
 	if !m.terminada || len(m.colaToques) != 1 || m.colaToques[0].bypass {
 		t.Fatalf("precondición: terminada=%v cola=%+v, esperado terminada con solo el legado", m.terminada, m.colaToques)
 	}
+	if legado := m.colaToques[0]; legado.sel != "touchesEnded:withEvent:" || legado.x != 160 || legado.y != 200 {
+		t.Fatalf("precondición legado: sel=%q coords=(%v,%v), esperado ended (160,200)", legado.sel, legado.x, legado.y)
+	}
 	if refrescandoB74(t, m, ref) {
 		t.Fatal("precondición: ya refrescaba antes del drenado sin ventana")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición legado: mensajes=%q, esperado ninguno antes del drenado", m.Mensajes)
 	}
 	eventos0 := m.HLE.EventosBucle
 	// Drenado sin ventana: re-encola sin entregar (acotado).
@@ -69,11 +83,17 @@ func TestPullTerminadaSinVentanaB136(t *testing.T) {
 	}
 	// Al volver visible pero con UI aún inactiva (máquina ya
 	// despierta por los pops de la fase anterior), el guard
-	// FIFO de Paso (UIActiva∧VistaObjeto) deja el ítem varado
-	// en cola: ni entregado ni perdido (medido). Un toque
-	// directo nuevo promueve la UI (V5 en la entrega) y el
-	// drenado FIFO entrega entonces el ended encolado.
-	m.HLE.VentanaVisible = true
+	// FIFO de Paso (UIActiva∧VistaObjeto, maquina.go:1147)
+	// deja el ítem varado en cola: ni entregado ni perdido
+	// (medido). Un toque directo nuevo promueve la UI (V5 en
+	// la entrega) y el drenado FIFO entrega entonces el ended
+	// encolado. La visibilidad se recupera por la vía REAL
+	// makeKeyAndVisible (dispatch, dyld.go:2851-2854), no por
+	// asignación directa (corrección B136-condición).
+	enviarMensajeHLE(t, m, m.HLE.Ventana, "makeKeyAndVisible", 0, 0, 0)
+	if !m.HLE.VentanaVisible {
+		t.Fatal("makeKeyAndVisible por dispatch no puso VentanaVisible=true")
+	}
 	for i := 0; i < 20; i++ {
 		_ = m.Ejecutar(1)
 	}
@@ -99,7 +119,7 @@ func TestPullTerminadaSinVentanaB136(t *testing.T) {
 	}
 
 	// --- Bypass solo (montaje B128), sin ventana visible ---
-	m2, _, _ := crearPullB115(t, true, true, 0)
+	m2, _, ref2 := crearPullB115(t, true, true, 0)
 	prepararImpBypassB128(t, m2)
 	// Ocupado -> terminada, y bypass encolado ya en terminada
 	// (la función real encolarToqueVista solo añade a la cola).
@@ -119,6 +139,12 @@ func TestPullTerminadaSinVentanaB136(t *testing.T) {
 	if len(m2.colaToques) != 1 || !m2.colaToques[0].bypass {
 		t.Fatalf("precondición bypass: cola=%+v, esperado solo el bypass", m2.colaToques)
 	}
+	if b := m2.colaToques[0]; b.sel != "touchesEnded:withEvent:" || b.x != 160 || b.y != 200 || b.vista != 0x9000 {
+		t.Fatalf("precondición bypass: sel=%q coords=(%v,%v) vista=0x%X, esperado ended (160,200) a 0x9000", b.sel, b.x, b.y, b.vista)
+	}
+	if refrescandoB74(t, m2, ref2) {
+		t.Fatal("precondición bypass: ya refrescaba antes del drenado sin ventana")
+	}
 	if len(m2.Mensajes) != 0 {
 		t.Fatal("precondición bypass: ya había marcas antes del drenado")
 	}
@@ -134,11 +160,17 @@ func TestPullTerminadaSinVentanaB136(t *testing.T) {
 	}
 	// Al volver visible: el ítem re-encolado ya es PLAIN (el
 	// re-encolo de V5 usa encolarToque sin vista/bypass): se
-	// entrega como ended genérico SIN marca de su IMP. Hace
-	// falta primero un toque directo que promocione la UI
-	// (el guard FIFO de Paso deja el ítem varado sin ella,
-	// medido en el subcaso legado).
-	m2.HLE.VentanaVisible = true
+	// entrega como ended genérico a la misma VistaPrueba
+	// destino y marca una vez vía su IMP (medido en B136).
+	// Hace falta primero un toque directo que promocione la
+	// UI (el guard FIFO de Paso, maquina.go:1147, deja el
+	// ítem varado sin ella, medido en el subcaso legado).
+	// La visibilidad vuelve por la vía REAL makeKeyAndVisible
+	// por dispatch (dyld.go:2851-2854), no por asignación.
+	enviarMensajeHLE(t, m2, m2.HLE.Ventana, "makeKeyAndVisible", 0, 0, 0)
+	if !m2.HLE.VentanaVisible {
+		t.Fatal("makeKeyAndVisible por dispatch no puso VentanaVisible=true (bypass)")
+	}
 	enviarPanB27(t, m2, "began", 160, 300)
 	cerrarEventoPanB27(m2)
 	drenarTerminadaB127(t, m2)

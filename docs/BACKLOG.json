@@ -4222,12 +4222,25 @@
       "prioridad": 4,
       "dependencias": ["B143-DESPACHAR-SOLOBYPASS-LIBERADO"],
       "criterios_aceptacion": ["test con panActivo=false (cerrado por un gesto previo ya fijado en tu escenario, sin falsear el campo a mano) y cola=[bypass-ended@C] sola: tras la sonda DespacharEventoUI directa, el resultado medido queda fijado por observables (sin consumo como pan, sin dispatch espurio de control en esas coords si tu escenario las distingue, bypass intacto en cola)", "al drenar después por producción, el bypass se entrega exactamente una vez por su camino (marca única, ΔToquesEntregados==1, cola vacía) o el resultado medido contrario queda fijado como hecho declarado", "tests-only salvo arreglo mínimo justificado por doble lectura/dispatch espurio demostrado; sin regresión B1-B143 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "4091555",
       "evidencia": "B143 integrada corrigiendo en destino la cita del drenado FIFO (maquina.go:1179 en main); cobertura no ejercitada asentada por su crítico: camino panActivo=false con bypass pendiente (el return de la condición B143 es estáticamente seguro —cola intacta, drenado posterior entrega una vez— sin ejecución que lo fije en ese estado)",
       "proxima_accion": "Medir sonda idle con pan cerrado y solo-bypass en cola, y su drenado posterior"
+    },
+    {
+      "id": "B145-DESPACHAR-BYPASS-COORDSDISTINTAS",
+      "objetivo": "Medir la extracción idle con bypass@C2 detrás de un ended legado@C1 (C1≠C2): fijar por ejecución si el guard B143 sale sin consumir (no hay legado con coords C2), qué queda en cola y qué se entrega al drenar después",
+      "prioridad": 4,
+      "dependencias": ["B144-DESPACHAR-SINPAN-BYPASS"],
+      "criterios_aceptacion": ["test con cola [ended-legado@C1, bypass-ended@C2] (C1≠C2 declaradas, montaje real como en B141/B143) y latch liberado por la condición B138: tras la sonda idle, el resultado medido queda fijado por observables (sin consumo del bloque pan si el guard sale, pull no disparado por esa vía, identidad/coords de ambos ítems restantes asertadas) y al drenar después cada ítem se entrega exactamente una vez por su camino sin segundo disparo", "si el resultado es consumo del legado@C1 por otra vía o disparo distinto, se fija como hecho medido declarado con su traza, sin afirmar entrega única más allá de lo observado tramo a tramo", "tests-only salvo arreglo mínimo justificado por doble entrega/pérdida demostrada; sin regresión B1-B144 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "6245ea1",
+      "evidencia": "B144 integrada corrigiendo en destino las citas del guard B143 a las líneas reales de main (dyld.go:7568-7587, retorno :7584-7585); el guard busca ended legado con las coords consumidas (C2): con el legado a otras coords C1 detrás del bypass@C2 no hay legado@C2 y el bloque debería salir sin consumir — caso no medido (B141 fue mismo C para ambos)",
+      "proxima_accion": "Medir [ended@C1, bypass@C2] por la sonda idle y fijar consumo, resto y drenado posterior"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

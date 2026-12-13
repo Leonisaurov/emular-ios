@@ -10103,9 +10103,9 @@
     asertado. MEDIDO: la sonda `DespacharEventoUI()` directa
     no consume nada como pan — sale en el guard B143
     (pendiente bypass sin ended legado en cola,
-    `dyld.go:7497-7508`, `return false` en `:7505-7506`) ANTES
-    del bloque pan (`dyld.go:7509`) y de la cadena idle
-    (`dyld.go:7542` en adelante); con `panActivo=false` el
+    `dyld.go:7568-7587`, `return false` en `:7584-7585`) ANTES
+    del bloque pan (`dyld.go:7588`) y de la cadena idle
+    (`dyld.go:7598` en adelante); con `panActivo=false` el
     bloque pan tampoco habría aplicado — ambas capas quedan
     fijadas, la ejercida aquí es el guard (no
     `panActivo=false` como causa única). Sin disparo, pan

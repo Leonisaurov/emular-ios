@@ -9705,7 +9705,22 @@
     pull (pan ya cerrado; refresco sostenido, sin segundo
     disparo ni segunda marca, delta 0 por tramo) — ni doble
     entrega ni pérdida; sin began nuevo intermedio no se
-    consume como gesto nuevo legítimo).
+    consume como gesto nuevo legítimo). MEDIDO en B140
+    (`a7bb4fb`, tests-only): con dos ended de coords DISTINTAS
+    [ended@C1=(160,180), ended@C2=(160,200)] encolados por la
+    vía real (dos `EnviarToque` ended con bucle ocupado, sin
+    manipulación de fixture), la extracción es OBSERVABLE por
+    coords: la sonda consume por C2 (`tocoPendiente` = último
+    encolado) y extrae el ended@C2 — el resto en cola es
+    ended@C1 por lectura de coords tras la sonda (len==1,
+    `tocoPendiente` recalculado a C1)— y dispara el pull una
+    vez; al drenar después, el resto@C1 se entrega una vez a
+    la cadena genérica SIN redisparar (delta
+    `ToquesEntregados` == 1 en ese tramo, Diag de arranques
+    == 1 en todo el escenario, cola vacía al final). La
+    identidad extraído/resto deja de ser solo lectura del
+    bucle inverso: con coords distintas se discrimina por
+    ejecución.
     ```
     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPullDespacharToquesBloque' -v ./maquina/   (antes del arreglo)
         pullrefresh_despachar_b137_test.go:50: latch no liberado al quedar sin evento con toque encolado (liberación condicionada B138)

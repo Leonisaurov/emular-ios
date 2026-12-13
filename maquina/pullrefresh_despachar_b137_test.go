@@ -21296,17 +21296,36 @@ func TestIdleBeganToolbarPanActivoB221(t *testing.T) {
 // accionar y el pan conservó C0; ended de cierre accionó una
 // vez) y simétrico con toolbar de B218 (began en el origen
 // sobre page control por la vía B) y B214 (began en el origen
-// sobre picker por la vía B). REALIZACIÓN DECLARADA (fijada por
-// lectura antes de montar, según el refuerzo): la realización
-// (A) enunciada es geométricamente inconsistente —C0 no puede
-// estar a la vez fuera de la toolbar (para armar el pan) y
-// dentro (para que el segundo began caiga sobre la toolbar con
-// coords==origen)— y, con C0 dentro de la toolbar, el PRIMER
-// began lo captura la toolbar (enviarToqueSelector,
-// dyld.go:5295-5302: la captura began de toolbar precede a la
-// de pan dyld.go:5360, medido en B221), así que el pan NUNCA
-// arma con origen C0 dentro de la toolbar por la vía real. Se
-// ejecuta la vía (B): primer began captura toolbar sin
+// sobre picker por la vía B). REALIZACIÓN DECLARADA (corregida
+// tras probe Modo B, verificada por lectura+ejecución): en
+// ESTE fixture —sin ningún *Activo previo armado
+// (slider/stepper/segmentado/picker/pagina/toolbar inactivos al
+// primer began)— el primer began@C0 dentro de la toolbar lo
+// captura la toolbar (enviarToqueSelector, dyld.go:5295-5302:
+// la captura began de toolbar precede a la de pan
+// dyld.go:5360, medido en B221) y el pan NO arma. La afirmación
+// universal «el pan NUNCA arma con origen C0 dentro de la
+// toolbar por la vía real» queda FALSADA en su forma universal
+// y se retira: con sliderActivo previo armado (began@slider
+// declarado sin ended), un segundo began@C0 dentro de la
+// toolbar SÍ arma el pan con origen (260,170) —medido en probe
+// (panActivo=true origen=(260,170) toolbarActivo=false)—
+// porque la captura de toolbar exige
+// !sliderActivo&&!stepperActivo&&!segmentadoActivo&&
+// !pickerActivo&&!paginaActivo (dyld.go:5295) y la captura de
+// pan (dyld.go:5360) es incondicional. El atajo NO realiza (A)
+// completa, verificado por lectura+probe de la secuencia
+// sonda→drenado→ended con slider previo activo: en la sonda el
+// pan aún no está armado (arma al drenar el began retenido) y
+// el ended@C0 lo toma la vía de sliderActivo
+// (dyld.go:5191-5195: aplicarSliderDesdeX antes que la toolbar
+// dyld.go:5309-5315), fijando el slider (25->100 por clamp de
+// frac) sin accionar jamás la toolbar
+// (toolbarActivo==false siempre, sin Diag de toolbar). El
+// observable definitorio de (A) —«ended@C0 acciona la toolbar
+// exactamente una vez con el slider intacto»— sigue inalcanzable
+// por esa vía; por eso se conserva la vía (B) de este fixture
+// sin ningún *Activo previo: primer began captura toolbar sin
 // accionar ni armar pan, sonda por la guarda solo-began sin
 // consumir, drenado por recaptura de toolbar sin accionar,
 // ended de cierre que acciona exactamente una vez —sin
@@ -21321,12 +21340,14 @@ func TestIdleBeganToolbarPanActivoB221(t *testing.T) {
 // guarda no-ended retornaría con el mismo observable Δ0/0—; la
 // atribución vale por lectura del orden (B143
 // dyld.go:7497-7508, solo-began dyld.go:7516-7518, bloque pan
-// dyld.go:7519). Sobre el no-rearme al drenar: con C0 dentro
-// de la toolbar el observable que lo discrimina es
-// panActivo==false sostenido con panX0/panY0/panScroll a cero
-// leídos (el pan nunca armó, así que no hay rearme que
-// observar: declarado indeterminado por construcción más allá
-// de ese hecho). Secuencia real sin manipular latch/panActivo:
+// dyld.go:7519). Sobre el no-rearme al drenar: en este fixture
+// sin ningún *Activo previo (§REALIZACIÓN DECLARADA arriba) el
+// observable que lo discrimina es panActivo==false sostenido con
+// panX0/panY0/panScroll a cero leídos (el pan nunca armó en este
+// fixture, así que no hay rearme que observar; con un *Activo
+// previo armado el pan sí armaría en C0 al drenar —probe Modo B—
+// pero el ended lo tomaría esa captura previa, no la toolbar).
+// Secuencia real sin manipular latch/panActivo:
 // (a) began@C0=(260,170) entregado directo: la captura began de
 // toolbar gana (toolbarActivo=true, Diag gesto iniciado, sin
 // acción ejercida) y el pan NO arma (panActivo=false leído:
@@ -21378,9 +21399,12 @@ func TestIdleBeganToolbarPanActivoB221(t *testing.T) {
 // y pan armado desde fuera (guarda anterior al bloque pan; al
 // drenar la captura de toolbar tomó el gesto sin accionar y el
 // pan conservó C0); aquí el began en el origen sobre toolbar
-// ni siquiera alcanza el bloque pan en la sonda —porque con C0
-// dentro de la toolbar el pan nunca puede armar por la vía
-// real— y el ítem nunca se acciona en ningún tramo del
+// ni siquiera alcanza el bloque pan en la sonda —porque en este
+// fixture sin ningún *Activo previo la captura began de
+// toolbar gana el primer began y el pan no arma (acotado así
+// tras el probe de Modo B; con un *Activo previo armado el pan
+// sí armaría en C0, pero el ended@C0 lo tomaría esa captura
+// previa y no la toolbar)— y el ítem nunca se acciona en ningún tramo del
 // retenido, solo en el ended de cierre declarado.
 func TestIdleBeganToolbarOrigenPanActivoB222(t *testing.T) {
 	m, scroll, ref := crearPullB115(t, true, true, 0)

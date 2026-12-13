@@ -4403,3 +4403,215 @@ func TestIdleEndedTablaSinPanB163(t *testing.T) {
 	}
 	t.Logf("idle-ended-tabla: boton/tab en falso, tabla consume y extrae una sola vez en total; el cierre no repite la selección (via=%s)", viaCierre)
 }
+
+// TestIdleEndedColeccionSinPanB164 (eslabón
+// despacharColeccionUIKit de la cadena idle ||, tests-only
+// salvo arreglo si algún eslabón difiere): con ended
+// pendiente sin pan y coords sobre una celda, la sonda
+// recorre la cadena en orden (botón/tab/tabla en falso
+// declarados por su corte real en este fixture), consume en
+// colección (selección de la celda destino) y extrae el
+// ended justo antes del return true colectivo, sin repetir
+// nada al cerrar (selección exactamente una vez EN TOTAL).
+// Escenario sin pan (nunca began de scroll) +
+// touchesEnded@C1=(120,120) pendiente DENTRO de la celda
+// destino (sección 0, item 5) de la UICollectionView del
+// fixture B25 verificado POR OBSERVABLE (frame leído de
+// HLE.Vistas, títulos/celdas leídos, selección previa
+// capturada del modelo sin manipularla; C1 dentro de la
+// celda destino re-derivado desde esos campos con
+// columnasColeccion/anchoCeldaColeccion del modelo) y fuera
+// de botón/tab/tabla anteriores —sin modelos registrados
+// asertado por lectura: len(HLE.Botones)==0 y ninguna vista
+// UITabBar/UITableView en HLE.Vistas—), en terminada con
+// latch liberado B138 por camino real (bucle ocupado + ended
+// encolado sin entregar + cierre sin preservar). Fixture
+// declarado: stub ARM bx lr para el IMP del delegate
+// collectionView:didSelectItemAtIndexPath: @0x7250; la vía
+// de cierre del evento iniciado se rotula exacta en el
+// cuerpo/log (Ejecutar-en-terminada con presupuesto acotado
+// y, solo si no termina, SvcEventoFin de arnés — sin afirmar
+// «drenado por producción» para un cierre por arnés).
+func TestIdleEndedColeccionSinPanB164(t *testing.T) {
+	m, colObj := crearColeccionB25(t, true, titulosSeisB25)
+	m.Memoria.Escribir32(0x7250, 0xE12FFF1E) // collectionView:didSelect...: bx lr (ARM)
+	// Geometría, celdas y selección previa leídas POR OBSERVABLE:
+	vista := m.HLE.Vistas[colObj]
+	if vista == nil || vista.Clase != "UICollectionView" {
+		t.Fatalf("precondición vista colección=%+v, esperada UICollectionView", vista)
+	}
+	if vista.Rect != [4]float32{0, 0, 320, 240} {
+		t.Fatalf("precondición frame colección=%v, esperado (0,0,320,240)", vista.Rect)
+	}
+	if len(vista.ColeccionTitulos) != 6 {
+		t.Fatalf("precondición títulos=%v, esperado 6 celdas del fixture B25", vista.ColeccionTitulos)
+	}
+	cols := columnasColeccion(vista.Rect[2])
+	if cols != 4 {
+		t.Fatalf("precondición columnasColeccion(320)=%d, esperado 4", cols)
+	}
+	// C1 dentro de la celda destino (sec 0, item 5) re-derivado:
+	colC1 := int(float32(120-vista.Rect[0]) / anchoCeldaColeccion)
+	filaC1 := int(float32(120-vista.Rect[1]) / altoCeldaColeccion)
+	itemC1 := filaC1*cols + colC1
+	if colC1 != 1 || filaC1 != 1 || itemC1 != 5 {
+		t.Fatalf("precondición celda re-derivada: col=%d fila=%d item=%d, esperado (1,1,5)", colC1, filaC1, itemC1)
+	}
+	selItemPrevio, selSecPrevio := vista.ColeccionSelItem, vista.ColeccionSelSec
+	if selItemPrevio != -1 || selSecPrevio != -1 {
+		t.Fatalf("precondición selección previa=(sec %d, item %d), esperado (-1,-1) sin manipular", selSecPrevio, selItemPrevio)
+	}
+	// Eslabones anteriores sin modelos en este fixture (leído):
+	if len(m.HLE.Botones) != 0 {
+		t.Fatalf("precondición: Botones=%d, esperado 0 (primer eslabón || retorna false)", len(m.HLE.Botones))
+	}
+	for obj, v := range m.HLE.Vistas {
+		if v.Clase == "UITabBar" || v.Clase == "UITableView" {
+			t.Fatalf("precondición: vista 0x%X clase %s presente (eslabón anterior con modelo), esperado ninguna", obj, v.Clase)
+		}
+	}
+	if m.panActivo {
+		t.Fatal("precondición: panActivo=true sin began de scroll, esperado false")
+	}
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "ended", 120, 120) // ended@C1 encolado sin entregar
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje: terminada=%v latch=%v panActivo=%v cola=%+v selPrevia=(%d,%d)",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.colaToques, selSecPrevio, selItemPrevio)
+	// Pre-sonda completo:
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if m.panActivo {
+		t.Fatal("precondición: panActivo=true sin began, esperado false (sin pan)")
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el ended@C1", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesEnded:withEvent:" || it.x != 120 || it.y != 120 || it.bypass {
+		t.Fatalf("precondición ended=%+v, esperado ended (120,120) sin bypass en la celda destino", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" || m.colaToqueX != 120 || m.colaToqueY != 120 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesEnded (120,120)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if vista.ColeccionSelItem != selItemPrevio || vista.ColeccionSelSec != selSecPrevio {
+		t.Fatalf("precondición: selección=(%d,%d) antes de la sonda, esperado previa (%d,%d) intacta", vista.ColeccionSelSec, vista.ColeccionSelItem, selSecPrevio, selItemPrevio)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	controlUI0, colDiag0 := 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUI0++
+		}
+		if strings.Contains(e.Mensaje, "UICollectionView 0x") {
+			colDiag0++
+		}
+	}
+	if controlUI0 != 0 || colDiag0 != 0 {
+		t.Fatalf("precondición bases: UIControl=%d UICollectionView=%d, esperado 0/0 antes de la sonda", controlUI0, colDiag0)
+	}
+	// Sonda idle directa: cadena || en orden; colección
+	// consume (cuarto eslabón) y la extracción compartida
+	// sale antes del return true colectivo.
+	m.DespacharEventoUI()
+	controlUISonda, colDiagSonda := 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUISonda++
+		}
+		if strings.Contains(e.Mensaje, "UICollectionView 0x") {
+			colDiagSonda++
+		}
+	}
+	t.Logf("tras sonda coleccion-sin-pan: sel=(sec %d, item %d) UIControl=%d colDiag=%d activo=%v cola=%d entregadosDelta=%d eventosDelta=%d",
+		vista.ColeccionSelSec, vista.ColeccionSelItem, controlUISonda, colDiagSonda, m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0)
+	if m.panActivo {
+		t.Fatal("la sonda armó el pan sin began, esperado sigue false")
+	}
+	if controlUISonda != 0 {
+		t.Fatalf("Diag UIControl genérico tras sonda=%d, esperado 0 (ningún eslabón anterior consumió)", controlUISonda)
+	}
+	if colDiagSonda != 1 {
+		t.Fatalf("Diag UICollectionView tras sonda=%d, esperado exactamente 1 (la colección consumió en su eslabón)", colDiagSonda)
+	}
+	if vista.ColeccionSelSec != 0 || vista.ColeccionSelItem != itemC1 {
+		t.Fatalf("selección tras sonda=(sec %d, item %d), esperado destino (0,%d) leído del modelo", vista.ColeccionSelSec, vista.ColeccionSelItem, itemC1)
+	}
+	if !m.EventoActivo {
+		t.Fatal("la sonda no inició el evento del delegate de colección, esperado activo (iniciarEvento4 lo inicia)")
+	}
+	if len(m.colaToques) != 0 {
+		t.Fatalf("cola tras sonda=%d (%+v), esperado 0: el ended consumido por colección se extrae antes del return (entrega única total)", len(m.colaToques), m.colaToques)
+	}
+	if m.tocoPendiente {
+		t.Fatal("tocoPendiente sigue true tras extraer el único ended en la sonda, esperado false")
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 1 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado exactamente 1 (el delegate incrementa al iniciar su evento)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 (la vía de colección retorna antes de incrementar)", delta)
+	}
+	// Cierre del evento del delegate SIN repetir la selección.
+	// Vía real rotulada en el log: intentar Ejecutar en
+	// terminada con presupuesto acotado (100 pasos); si el
+	// evento no termina (stub de retorno oscilando en este
+	// fixture, como B162/B163), cerrar por SvcEventoFin de
+	// arnés y rotular esa vía — sin afirmar un drenado por
+	// producción que no ocurrió.
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	viaCierre := "Ejecutar-en-terminada"
+	pasos := 0
+	for pasos < 100 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos++
+	}
+	if m.EventoActivo {
+		viaCierre = "SvcEventoFin-de-arnes"
+		cerrarEventoPanB27(m)
+	}
+	for pasos < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos++
+	}
+	t.Logf("cierre coleccion: via=%s pasos=%d activo=%v sel=(%d,%d)", viaCierre, pasos, m.EventoActivo, vista.ColeccionSelSec, vista.ColeccionSelItem)
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("cierre del delegate incompleto: quedan %d, activo=%v (pasos=%d, via=%s)", len(m.colaToques), m.EventoActivo, pasos, viaCierre)
+	}
+	if vista.ColeccionSelSec != 0 || vista.ColeccionSelItem != itemC1 {
+		t.Fatalf("selección tras cierre=(sec %d, item %d), esperado destino (0,%d) sostenido (sin repetición)", vista.ColeccionSelSec, vista.ColeccionSelItem, itemC1)
+	}
+	colDiagTotal := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UICollectionView 0x") {
+			colDiagTotal++
+		}
+	}
+	if colDiagTotal != 1 {
+		t.Fatalf("Diag UICollectionView TOTAL=%d, esperado exactamente 1 en todo el escenario (sonda+cierre: selección única)", colDiagTotal)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 0 {
+		t.Fatalf("tramo cierre: delta ToquesEntregados=%d, esperado 0 (sin segunda entrega del ended)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo cierre: delta EventosBucle=%d, esperado 0", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 1 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado exactamente 1 (solo la sonda)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado 0 en todo el escenario", delta)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna", m.Mensajes)
+	}
+	t.Logf("idle-ended-coleccion: boton/tab/tabla en falso, coleccion consume y extrae una sola vez en total; el cierre no repite la selección (via=%s)", viaCierre)
+}

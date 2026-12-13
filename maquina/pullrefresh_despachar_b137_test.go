@@ -3305,9 +3305,11 @@ func TestIdleMovedOrigenPanActivoB158(t *testing.T) {
 // Sonda: el bloque pan con coords==origen no entra en la
 // rama de consumo (la extracción vive dentro de esa rama:
 // aquí no corre y el ended queda en cola), la sub-rama de
-// tap desarma SIN disparo, y el fallback de tap entrega el
-// genérico de la fila preservada. Drenado: el ended se
-// entrega exactamente una vez por la vía genérica (fuera del
+// tap desarma SIN disparo y retorna SIN sintetizar (arreglo
+// B159-corrección: sin él, el fallback iniciaba un genérico
+// sin extraer y el drenado entregaba el mismo ended otra
+// vez — doble inicio medido). Entrega exactamente una vez
+// EN TOTAL (sonda sin evento iniciado + drenado contado).
 // botón: C0 x=160 > 140 del frame 20,100 120x44). Fixture
 // declarado: stub Thumb bx lr 0x4770@0x7100 para el IMP
 // touchesEnded de VistaPrueba (termina los eventos iniciados).
@@ -3348,7 +3350,9 @@ func TestIdleEndedOrigenDesarmaB159(t *testing.T) {
 	eventos0 := m.HLE.EventosBucle
 	entregados0 := m.ToquesEntregados
 	// Sonda idle directa: sub-rama de tap DESARMA (pendiente
-	// touchesEnded, condición B158) sin disparo ni extracción.
+	// touchesEnded, condición B158) sin disparo ni extracción
+	// y retorna SIN sintetizar: ningún evento iniciado por la
+	// sonda (entrega exactamente una vez en total, al drenar).
 	m.DespacharEventoUI()
 	t.Logf("tras sonda pin-a: refrescando=%v panActivo=%v activo=%v cola=%d entregadosDelta=%d eventosDelta=%d",
 		m.HLE.Vistas[ref].Refrescando, m.panActivo, m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0)
@@ -3357,6 +3361,9 @@ func TestIdleEndedOrigenDesarmaB159(t *testing.T) {
 	}
 	if m.panActivo {
 		t.Fatal("la sonda no desarmó el pan con ended pendiente en el origen (fila preservada de B158), esperado false")
+	}
+	if m.EventoActivo {
+		t.Fatal("la sonda inició un evento genérico touchesEnded sin extraer el ítem (doble inicio del mismo IMP: sonda + drenado), esperado EventoActivo=false (entrega única total al drenar)")
 	}
 	if len(m.colaToques) != 1 || m.colaToques[0].sel != "touchesEnded:withEvent:" || m.colaToques[0].x != 160 || m.colaToques[0].y != 100 {
 		t.Fatalf("cola tras sonda=%+v, esperado el ended@C0 intacto (sin extracción en la sub-rama de tap)", m.colaToques)
@@ -3368,9 +3375,8 @@ func TestIdleEndedOrigenDesarmaB159(t *testing.T) {
 		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0 asertado", delta)
 	}
 	// Drenado por producción: el ended se entrega exactamente
-	// una vez por la vía genérica (fuera del botón por x=160);
-	// el evento del fallback de la sonda (si lo hubo) termina
-	// con el stub sin incrementar contadores.
+	// una vez por la vía genérica (fuera del botón por x=160),
+	// único inicio contado del escenario.
 	eventos1 := m.HLE.EventosBucle
 	entregados1 := m.ToquesEntregados
 	pasos := 0
@@ -3399,27 +3405,42 @@ func TestIdleEndedOrigenDesarmaB159(t *testing.T) {
 	if refrescandoB74(t, m, ref) {
 		t.Fatal("el refresco quedó iniciado, esperado false sostenido")
 	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("delta EventosBucle TOTAL del escenario=%d, esperado 0 (vía genérica al drenar no lo incrementa; ningún inicio en la sonda)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 1 {
+		t.Fatalf("delta ToquesEntregados TOTAL del escenario=%d, esperado exactamente 1 (solo el drenado; entrega única total sonda+drenado)", delta)
+	}
 	if len(m.Mensajes) != 0 {
 		t.Fatalf("marcas=%q, esperado ninguna", m.Mensajes)
 	}
-	t.Logf("idle-pin-a-ended-origen: la sub-rama de tap desarma sin extraer; el ended se entrega genérico una vez al drenar")
+	t.Logf("idle-pin-a-ended-origen: la sub-rama de tap desarma sin extraer ni sintetizar; el ended se entrega genérico exactamente una vez en total")
 }
 
-// TestIdleSinPendienteTapSubRamaB159 (pin (b) de B158, fila
-// PRESERVADA sin pendiente): pan armado sin nada encolado
-// (tocoPendiente=false) con las coords de la sonda en el
-// origen (TocX/TocY del began que armó). Estado construido
-// por camino real: began encolado con bucle ocupado + cierre
-// sin preservar (latch liberado) y drenado FIFO del began
-// (captura-begin rearme; deja tocoPendiente=false, cola vacía
-// y el latch ToquesUIKit=true puesto por la captura —
-// verificado por lectura del modelo en pre-sonda). Sonda: se
-// fija el camino real ejecutado (la guarda de entrada por
-// latch detiene la sonda antes de la sub-rama: el pan queda
-// armado intacto, sin síntesis de cadena/fallback) y el
-// cierre posterior por producción. Fixture declarado: stub
-// Thumb bx lr 0x4770@0x7100 (como el pin (a)).
-func TestIdleSinPendienteTapSubRamaB159(t *testing.T) {
+// TestIdleLatchEntradaSinPendienteB159 (pin (b) CORREGIDO:
+// fija la GUARDA DE ENTRADA POR LATCH, no la rama
+// !tocoPendiente de la condición B158): pan armado sin nada
+// encolado (tocoPendiente=false) con las coords de la sonda
+// en el origen (TocX/TocY del began que armó). Estado
+// construido por camino real: began encolado con bucle
+// ocupado + cierre sin preservar (latch liberado) y drenado
+// FIFO del began (captura-begin rearme; deja
+// tocoPendiente=false, cola vacía y el latch
+// ToquesUIKit=true puesto por la captura — verificado por
+// lectura del modelo en pre-sonda). Sonda: sale en la guarda
+// de entrada por latch (dyld.go:7472) ANTES de la sub-rama de
+// tap, la cadena y el fallback: el pan queda armado intacto,
+// sin síntesis. Argumento de inalcanzabilidad acotada del
+// estado tocoPendiente=false + latch=false con pan armado
+// (crítico B159): toda liberación del latch exige ítem
+// drenado o encolado (B138 solo libera con cola no vacía) y
+// la captura began repone el latch al drenar lo que armó el
+// pan; luego la rama !tocoPendiente de la condición B158
+// queda preservada por lectura y SIN ejecutor posible por
+// camino real — el hueco 2b queda ACOTADO, no cerrado, y
+// este pin NO es cobertura de esa rama. Fixture declarado:
+// stub Thumb bx lr 0x4770@0x7100 (como el pin (a)).
+func TestIdleLatchEntradaSinPendienteB159(t *testing.T) {
 	m, _, ref := crearPullB115(t, true, true, 0)
 	m.Memoria.Escribir16(0x7100, 0x4770) // bx lr (Thumb)
 	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {

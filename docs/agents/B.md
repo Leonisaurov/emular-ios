@@ -14562,7 +14562,7 @@
     coords!=origen, pan armado desde fuera del stepper como en
     B203/B204, guarda solo-began actuando en la sonda) y coincide
     con la lectura de esta rama; sin discrepancia —la captura
-    began de stepper precede a la de pan (`dyld.go:5201-5209`),
+    began de stepper precede a la de pan (`dyld.go:5277-5289`),
     por eso el armado va fuera del frame y se aserta
     `stepperActivo==false` tras armar—. Secuencia real sin
     manipular latch/`panActivo`: (a) began@C0=(160,40) entregado
@@ -14573,7 +14573,7 @@
     el pull —arranques==0 con adjunto es observable y refuerza
     que la guarda frena antes del bloque pan—); (b) evento
     ocupado abierto y segundo touchesBegan@C1=(170,172) encolado
-    SIN entregar por `EnviarToque` began con bucle ocupado,
+    SIN entregar por `EnviarToqueInicio` began con bucle ocupado,
     DENTRO del frame efectivo del UIStepper añadido al fixture
     verificado POR OBSERVABLE (geometría leída del modelo:
     stepper `(20,150,200,44)` con rango 0..100 paso 1; C1 en su
@@ -14592,7 +14592,7 @@
     MEDIDO en sonda (guarda trazada anterior al bloque pan por
     lectura de esta rama): guarda-latch pasa → guard B143 no
     sale (pendiente no bypass) → GUARDA SOLO-BEGAN retorna
-    `false` ANTES del bloque pan (`dyld.go:7516-7518`).
+    `false` ANTES del bloque pan (`dyld.go:7595-7597`).
     Observables asertados tras la sonda: pan SIGUE ARMADO con
     `panX0/panY0`==C0 intactos leídos del modelo (no solo
     `panActivo=true`), sin disparo (arranques sin delta sobre la
@@ -14608,7 +14608,7 @@
     cola=1 entregadosDelta=0 eventosDelta=0 valor=25
     stepperActivo=false`. Después drena por producción vía
     `Ejecutar` en terminada: la captura began de stepper
-    (`dyld.go:5201-5209`, anterior a la de pan `dyld.go:5360`)
+    (`dyld.go:5277-5289`, anterior a la de pan `dyld.go:5442`)
     toma el gesto SIN incrementar (`stepperActivo==true` leído,
     Diag gesto iniciado ==1 atribuido al drenado, valor
     intacto, Δ ambos ==0 en ese tramo) y el pan NO se rearme
@@ -14617,11 +14617,11 @@
     condicionado a `stepperActivo` (verificado por lectura,
     lección B200/B201): sin captura armada el began no
     incrementa; con ella armada, el ended sí aplica el paso
-    según la mitad (`dyld.go:5215-5219`). El ended de cierre
+    según la mitad (`dyld.go:5295-5301`). El ended de cierre
     declarado a las mismas coords C1 se entrega por producción
     con `stepperActivo` armado y SÍ incrementa exactamente una
     vez por esa vía (`aplicarStepperDesdeX` zona +,
-    `dyld.go:5215-5219`: 25->26, Δ`EventosBucle`==1 en ese
+    `dyld.go:5295-5301`: 25->26, Δ`EventosBucle`==1 en ese
     tramo, Δ`ToquesEntregados`==0, Diag valueChanged TOTAL==1
     solo por el cierre), sin disparo espurio del pull. Diag de
     arranques TOTAL == 0 en todo el escenario (sonda 0 + drenado

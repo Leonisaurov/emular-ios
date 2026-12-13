@@ -11110,7 +11110,7 @@
     pasa → B143 no sale → solo-began no aplica → bloque pan
     no entra (`panActivo=false`) → guarda no-ended deja pasar
     ended → botón/tab retornan `false` → `despacharTablaUIKit`
-    (`dyld.go:6103-6183` en esta rama) consume por hit-test
+    (`dyld.go:6182-6262` en esta rama) consume por hit-test
     de coords (frame efectivo + viewport; localiza
     sección/fila recorriendo filas de `altoFilaTabla` sin
     cabecera en simple): selecciona en exclusiva

@@ -4213,8 +4213,8 @@ func TestIdleEndedSwitchSinPanB162(t *testing.T) {
 // (botón/tab en falso declarados por su corte real en este
 // fixture), consume en tabla (selección de la fila destino) y
 // extrae el ended justo antes del return true colectivo, sin
-// repetir nada al drenar (selección exactamente una vez EN
-// TOTAL). Escenario sin pan (nunca began de scroll) +
+// repetir nada en el cierre posterior (selección exactamente
+// una vez EN TOTAL). Escenario sin pan (nunca began de scroll) +
 // touchesEnded@C1=(160,60) pendiente DENTRO de la fila 1 de la
 // UITableView del fixture B21 verificado POR OBSERVABLE
 // (frame leído de HLE.Vistas, nº de filas/fila previa
@@ -4227,11 +4227,9 @@ func TestIdleEndedSwitchSinPanB162(t *testing.T) {
 // liberado B138 por camino real (bucle ocupado + ended
 // encolado sin entregar + cierre sin preservar). Fixture
 // declarado: stub ARM bx lr para el IMP del delegate
-// tableView:didSelectRowAtIndexPath: @0x7200 (termina el
-// evento iniciado en la sonda); la vía de cierre del drenado
-// se rotula exacta en el cuerpo (>Ejecutar en terminada si
-// termina el evento; SvcEventoFin de arnés si el fixture lo
-// exige, sin afirmar un drenado que no ocurrió).
+// tableView:didSelectRowAtIndexPath: @0x7200 (el stub no
+// termina el evento en este fixture: lo cierra el arnés vía
+// SvcEventoFin —no Ejecutar—, ver el tramo de cierre abajo).
 func TestIdleEndedTablaSinPanB163(t *testing.T) {
 	m, tablaObj := crearTablaB21(t, true)
 	m.Memoria.Escribir32(0x7200, 0xE12FFF1E) // tableView:didSelect...: bx lr (ARM)
@@ -4342,7 +4340,7 @@ func TestIdleEndedTablaSinPanB163(t *testing.T) {
 		t.Fatalf("selección tras sonda=(sec %d, fila %d), esperado destino (0,1) leído del modelo", vista.TablaSelSec, vista.TablaSelFila)
 	}
 	if !m.EventoActivo {
-		t.Fatal("la sonda no inició el evento del delegate de tabla, esperado activo (iniciarEvento4 + stub lo termina al drenar)")
+		t.Fatal("la sonda no inició el evento del delegate de tabla, esperado activo (iniciarEvento4 de la acción; lo cierra el arnés vía SvcEventoFin, no Ejecutar en este fixture)")
 	}
 	if len(m.colaToques) != 0 {
 		t.Fatalf("cola tras sonda=%d (%+v), esperado 0: el ended consumido por tabla se extrae antes del return (entrega única total)", len(m.colaToques), m.colaToques)

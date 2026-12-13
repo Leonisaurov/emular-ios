@@ -10977,6 +10977,55 @@
     re-ejecutado y citado. Regresión acotada ejecutada y
     verde: B27 tap/intercalado, B117 idle, B138 bloque,
     B154–B160 y pins B159, pull/botones/demo completos.
+  - SEGUIMIENTO B161 (commit `3d3f1c1`, tests-only): segundo
+    eslabón de la cadena idle `||` —`despacharTabBarUIKit`—
+    con ended pendiente sin pan
+    (`TestIdleEndedTabBarSinPanB161`). Escenario sin pan (nunca
+    began de scroll; `panActivo=false` leído del modelo) +
+    touchesEnded@C1=(160,24) pendiente DENTRO del hueco del
+    segundo item de la tab bar del fixture B20 (geometría e
+    items leídos POR OBSERVABLE: frame `(0,0,320,49)`, 3 items,
+    índice de C1 re-derivado de `Rect`/`TabItems`; fuera del
+    botón porque el fixture no registra botones —
+    `len(HLE.Botones)==0` asertado, el primer eslabón retorna
+    `false` por ese corte, trazado—), en terminada con latch
+    liberado B138 por camino real (bucle ocupado + ended
+    encolado sin entregar + cierre sin preservar, sin
+    manipular latch/`panActivo` ni la selección previa, que se
+    captura del modelo: `TabSeleccionado`==primero). Stub ARM
+    `bx lr` para el IMP del delegate
+    `tabBar:didSelectItem:` `@0x7200` declarado (termina el
+    evento iniciado en la sonda; el conteo estricto de
+    selecciones/Diag es la evidencia central). MEDIDO en sonda
+    (camino `||` con líneas de esta rama):
+    guarda-latch pasa → B143 no sale → solo-began no aplica →
+    bloque pan no entra (`panActivo=false`) → guarda no-ended
+    deja pasar ended → botón retorna `false` (sin modelos) →
+    tabbar consume: hit-test por coords en
+    `despacharTabBarUIKit` (`dyld.go:6021-6092` en esta rama:
+    `transformadaScrollHit` + viewport + `botonAlcanzable`,
+    índice por `anchoHueco`), `seleccionarTabItem` deja la
+    selección exclusiva en el destino, `iniciarEvento4` del
+    delegate + `EventosBucle++` (`:6082-6084`), Diag
+    «UITabBar … seleccionado» (`:6088`) y retorna `true` →
+    la extracción compartida tras consumo saca el ended justo
+    antes del `return true` colectivo (`cola=0`,
+    `tocoPendiente=false`, espejo apagado). Observables
+    asertados tras la sonda: `TabSeleccionado`==destino leído
+    del modelo + flags exclusivos en `ItemsTab`, Diag de tab
+    == 1, UIControl == 0, `EventoActivo==true` (evento del
+    delegate iniciado), Δ`EventosBucle`==1 en la sonda (lo
+    incrementa el inicio del delegate), Δ`ToquesEntregados`
+    ==0 (la vía de tab retorna antes de incrementar). Log
+    literal: `sel=0x4108 UIControl=0 tabDiag=1 activo=true
+    cola=0 entregadosDelta=0 eventosDelta=1`. Drenado por
+    producción sin repetición: selección sostenida en el
+    destino, Diag de tab TOTAL == 1 en todo el escenario,
+    Δ ambos contadores == 0 en el drenado (totales:
+    `EventosBucle`==1 solo sonda, `ToquesEntregados`==0),
+    cola vacía, sin marcas. La extracción compartida tras
+    consumo cubre el segundo eslabón sin producción nueva:
+    tests-only. Sin began intermedio afirmado.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

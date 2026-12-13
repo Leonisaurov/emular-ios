@@ -13772,8 +13772,8 @@
     previa del encargo: el texto recibido describe exactamente
     este escenario (began sobre colección con coords!=origen, pan
     armado, guarda solo-began actuando en la sonda) y coincide con
-    la lectura de esta rama (guarda `dyld.go:7516-7518` tras B143
-    y antes del bloque pan `dyld.go:7519`); sin discrepancia.
+    la lectura de esta rama (guarda `dyld.go:7595-7597` tras B143
+    y antes del bloque pan `dyld.go:7598`); sin discrepancia.
     Secuencia real sin manipular latch/`panActivo`:
     (a) began@C0=(160,40) entregado directo sobre el scroll que
     ARMA el pan (origen leído de `panX0/panY0`, `panScroll` leído;
@@ -13802,7 +13802,7 @@
     (guarda trazada anterior al bloque pan por lectura de esta
     rama): guarda-latch pasa → guard B143 no sale (pendiente no
     bypass) → GUARDA SOLO-BEGAN retorna `false` ANTES del bloque
-    pan (`dyld.go:7516-7518`). Observables asertados tras la
+    pan (`dyld.go:7595-7597`). Observables asertados tras la
     sonda: pan SIGUE ARMADO con `panX0/panY0`==C0 intactos leídos
     del modelo (no solo `panActivo=true`), sin disparo (arranques
     sin delta sobre la base, refrescando false sostenido pese a

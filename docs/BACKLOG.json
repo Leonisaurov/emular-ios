@@ -5106,7 +5106,7 @@
       "prioridad": 4,
       "dependencias": ["B188-IDLE-MOVED-SWITCH-ORIGEN-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo) + segundo touchesBegan@C1 pendiente sobre el switch del fixture (hit verificado por observable; coords != origen declaradas; adjunto según tu escenario B115 si aplica): sonda fija salida por la guarda solo-began anterior al bloque pan (pan armado intacto con origen C0, switch no toggled, began intacto en cola) con Δ atribuidos por tramos y líneas", "drenado: el began retenido rearme el pan con origen C1 sin togglear el switch nunca en ese tramo (conteo estricto SwitchOn==previo y Diag==0); ended de cierre a C1 togglea el switch exactamente una vez atribuida solo a ese tramo (conteo estricto), Δ totales atribuidos por tramos, cola vacía", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B188 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "93053d7",
@@ -5125,6 +5125,19 @@
       "commit_base": "4bed992",
       "evidencia": "A122 integrada (ningún bloque con 45 pasos; histograma recomputado por autor y crítico: 37-53 en cero, siguiente 54 con 1 bloque thumb:0x629D8 desplazamiento por registro, [54-100]=7/477 con cierre 16+7=23 y 341+477=818 — observación solo en prosa verificada—); los de exactamente 46 nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==46 (o ausencia medida) y registrar el hueco 37-53 en prosa"
+    },
+    {
+      "id": "B190-IDLE-BEGAN-SWITCH-ORIGEN-PANACTIVO",
+      "objetivo": "Medir la guarda solo-began con began pendiente en el origen sobre un UISwitch y pan armado: la sonda sale sin consumir por la guarda (anterior al bloque pan) sin togglear el switch; al drenar, el began retenido rearme el pan con el mismo origen C0 sin togglear nunca; el ended de cierre togglea el switch exactamente una vez",
+      "prioridad": 4,
+      "dependencias": ["B189-IDLE-BEGAN-SWITCH-PANACTIVO"],
+      "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo dentro del frame del switch verificado por observable) + segundo touchesBegan@C0 pendiente con coords == origen exactas asertadas en el ítem: sonda fija salida por la guarda solo-began anterior al bloque pan (pan armado intacto con origen C0, switch no toggled, began intacto en cola) con Δ atribuidos por tramos y líneas", "drenado: el began retenido rearme el pan con el mismo origen C0 sin togglear el switch nunca en ese tramo (conteo estricto SwitchOn==previo y Diag==0); ended de cierre a C0 togglea el switch exactamente una vez atribuida solo a ese tramo (conteo estricto), Δ totales atribuidos por tramos, cola vacía", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B189 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "a66537f",
+      "evidencia": "B189 integrada con condición aplicada en destino (began sobre switch con pan y coords!=origen: guarda solo-began anterior al bloque pan, rearme en C1 al drenar sin togglear nunca el retenido y toggle único solo en el ended de cierre —fallback de arnés eliminado en destino con assert incondicional vía/pasos—, PASS en destino); el began en el origen sobre switch con pan armado (guarda solo-began: sonda sin consumo y rearme con el mismo origen al drenar sin togglear nunca el retenido) no está fijado (B182 lo fijó para tab y B178 para botón)",
+      "proxima_accion": "Medir began en origen sobre switch con pan armado por la sonda idle y fijar salida por guarda solo-began y rearme con mismo origen al drenar"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

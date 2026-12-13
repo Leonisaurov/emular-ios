@@ -12621,6 +12621,96 @@
     tab una vez al drenar por la vía de envío, y en la sonda ni
     desarma-consumo ni selecciona. Sin began/moved intermedio
     afirmado fuera de los declarados (armado + retenido).
+  - SEGUIMIENTO B184 (commit `c94de2e`, tests-only): moved
+    pendiente EN EL ORIGEN sobre un item de tab bar con pan
+    armado (`TestIdleMovedTabOrigenPanActivoB184`): complemento
+    con tab de B177 (moved en el origen sobre botón: ni consume
+    ni desarma en la sonda —la sub-rama de tap no desarma con
+    moved por la condición de B158— y frena la guarda no-ended,
+    con drenado por bloque moved sin accionar nunca el retenido)
+    y simétrico en origen de B180 (moved sobre tab con
+    coords!=origen: el bloque pan consumía sin extraer, tab nunca
+    seleccionada). Secuencia real sin manipular latch/
+    `panActivo`: (a) began@C0=(160,172) entregado directo sobre
+    el scroll que ARMA el pan con origen C0 y cae ADEMÁS dentro
+    del hueco efectivo del segundo item de la tab bar añadida al
+    fixture verificado POR OBSERVABLE (geometría/items leídos
+    del modelo: frame `(0,150,320,44)`, índice de C0 re-derivado
+    con `anchoHueco`/índice por x de esta rama == 1; selección
+    previa capturada sin manipularla; el scroll del fixture B115
+    ocupa `(0,0,320,240)` y solapa la tab bar en `[150,194)`: C0
+    satisface a la vez scroll y tab por camino real, sin bloqueo
+    de geometría —la captura began de scroll precede en
+    `enviarToqueSelector` y arma el pan aquí como en B182/B183,
+    medido—; `panScroll`/origen leídos del modelo tras el armado;
+    adjunto de refresh del escenario B115: con coords==origen el
+    moved no debe disparar el pull en ningún tramo); (b) evento
+    ocupado abierto y touchesMoved@C0 encolado SIN entregar por
+    `EnviarToque` moved con bucle ocupado, con coords IGUALES al
+    origen exacto (x/y del ítem == `panX0/panY0` asertadas en
+    pre-sonda; espejo sel==touchesMoved verificado); (c) cierre
+    sin preservar ⇒ terminada con latch liberado B138 por camino
+    real. Stubs declarados: Thumb `bx lr` `0x4770@0x7100` para el
+    IMP moved de VistaPrueba (no ejercido: el drenado va por el
+    bloque moved, que retorna antes del IMP, como en B158/B177) y
+    ARM `bx lr` `@0x7200` para la acción del delegate (ejercido
+    solo en el cierre). MEDIDO en sonda (camino trazado con
+    líneas de esta rama): guarda-latch pasa → guard B143 no sale
+    (pendiente no bypass) → guarda solo-began no aplica (sel
+    moved) → BLOQUE PAN: rama de consumo NO corre porque
+    coords==origen (su condición `x != panX0 || y != panY0`
+    falso, `dyld.go:7520` en esta rama) → SUB-RAMA DE TAP: NO
+    desarma con moved pendiente (condición de B158 en esta rama
+    `dyld.go:7558`: solo desarma sin pendiente o con pendiente
+    touchesEnded, verificada literal) → GUARDA NO-ENDED
+    (`dyld.go:7586`: retorna `false` para todo sel !=
+    touchesEnded antes de la cadena; el tab ni se alcanza).
+    Observables asertados tras la sonda: pan SIGUE ARMADO con
+    `panX0/panY0`==C0 intactos leídos del modelo (no solo
+    `panActivo=true`), sin disparo (arranques sin delta sobre la
+    base, refrescando false sostenido, offset intacto leído),
+    tab NO seleccionada (selección==previa leída del modelo,
+    Diag UITabBar sin delta, sin marcas, `EventoActivo==false`),
+    moved intacto en cola por sel/coords reasertadas con espejo a
+    C0, Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 asertados
+    contra bases. Log literal: `refrescando=false
+    panActivo=true origen=(160,172) offsetY=0 arranques=0
+    UIControl=0 tabDiag=0 activo=false cola=1
+    entregadosDelta=0 eventosDelta=0 sel=0x6100`. Después drena
+    por producción vía `Ejecutar` en terminada
+    (AtenderFlujoEventos): el moved se entrega exactamente una
+    vez por el bloque moved legítimo con el pan aún armado
+    (`aplicarPan` con desplazamiento 0: no dispara, no desarma
+    —`panActivo` sigue `true` leído tras el tramo—, retorna
+    antes de incrementar e iniciar evento: Δ ambos == 0 en ese
+    tramo, trazado con líneas de esta rama en el comentario del
+    test) SIN seleccionar el tab nunca en ese tramo (los moved
+    no seleccionan tabs en la entrega real: el despachador de tab
+    solo corre para touchesEnded, verificado por lectura de
+    `enviarToqueSelector` en esta rama; conteo Diag de tab sigue
+    0 y selección==previa tras el drenado). El ended de cierre
+    declarado a las mismas coords C0 (tap sin desplazamiento
+    desde el origen aún armado) se entrega por producción y SÍ
+    selecciona el tab exactamente una vez, atribuida solo a ese
+    tramo de cierre (declarado con exactitud: no es del retenido
+    ni de la sonda; Δ`EventosBucle`==1 en ese tramo por el
+    `iniciarEvento4` del delegate, Δ`ToquesEntregados`==0, Diag
+    UITabBar TOTAL == 1 solo por el cierre). Diag de arranques
+    TOTAL == 0 en todo el escenario (sonda 0 + drenado moved 0 +
+    cierre 0: ningún tramo disparó el pull), refrescando false
+    sostenido, pan cerrado al final por el ended de cierre, cola
+    vacía, sin marcas. La vía de cierre del evento del delegate
+    al cierre fue `Ejecutar` en terminada terminándolo en 2 pasos
+    (medido, sin cierre por arnés en este pin). Contraste
+    obligatorio en una frase: B177 fijó este no-desarme con
+    botón (moved en el origen sobre botón: ni consume ni desarma
+    en la sonda, drenado por bloque moved sin accionar nunca el
+    retenido); B180 fijó el moved sobre tab con coords!=origen
+    (bloque pan consume sin extraer, tab nunca seleccionada);
+    aquí el moved en el origen sobre tab ni consume ni desarma en
+    la sonda, y el tab nunca se selecciona en ningún tramo del
+    retenido. Sin began/moved intermedio afirmado fuera de los
+    declarados (armado + retenido).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

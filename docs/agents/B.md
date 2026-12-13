@@ -11435,7 +11435,7 @@
     (`TestIdleEndedPickerSinPanB168`). Como el segmentado de
     B167 y a diferencia de slider/stepper (B165/B166), el
     despachador idle del picker EXIGE tracking: guarda B35
-    (`dyld.go:7076-7079` en esta rama: `if !m.HLE.UIActiva ||
+    (`dyld.go:7156-7158` en esta rama: `if !m.HLE.UIActiva ||
     !m.pickerActivo { return false }`, con su comentario «un
     toque terminado SOLO aplica si un began capturó ESTE
     picker»). Escenario sin pan (nunca began de scroll;
@@ -11470,7 +11470,7 @@
     ended → botón/tab/tabla/colección/slider/stepper/
     segmentado retornan `false` → `despacharPickerUIKit`
     retorna `false` en su guarda de tracking
-    (`dyld.go:7076-7079`: exige `pickerActivo`, que el
+    (`dyld.go:7156-7158`: exige `pickerActivo`, que el
     escenario sin began no cumple — condición exacta que
     falta, fijada como hecho medido) → el resto de la cadena
     no consume en este fixture y la abstención de
@@ -11487,7 +11487,7 @@
     touchesEnded de VistaPrueba, stub declarado): el ended se
     entrega exactamente una vez contada por la vía genérica
     (Δ`ToquesEntregados` TOTAL == 1 atribuido solo al
-    drenado, endpoint con handler `dyld.go:5501` en esta
+    drenado, endpoint con handler `dyld.go:5580` en esta
     rama; Δ`EventosBucle` TOTAL == 0: la vía genérica no lo
     incrementa) SIN cambiar la selección (sin captura tampoco
     al drenar: el despachador exige tracking en ambos

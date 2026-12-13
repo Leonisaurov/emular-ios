@@ -14548,6 +14548,104 @@
     el stepper nunca cambia en ningún tramo del retenido. Sin
     began/moved intermedio afirmado fuera de los declarados
     (armado + retenido).
+  - SEGUIMIENTO B205 (commit `ab41c7c`, tests-only): guarda
+    solo-began con began pendiente sobre un UIStepper y pan
+    armado desde fuera, coords != origen
+    (`TestIdleBeganStepperPanActivoB205`): complemento con
+    stepper de B201 (began sobre slider con pan armado desde
+    fuera: guarda anterior al bloque pan en la sonda; al drenar
+    la captura began de slider —anterior a la de pan— tomó el
+    gesto sin fijar valor y el pan conservó C0; ended de cierre
+    fijó el valor una vez) y B193 (began sobre tabla).
+    Verificación previa del encargo: el texto recibido describe
+    exactamente este escenario (began sobre stepper con
+    coords!=origen, pan armado desde fuera del stepper como en
+    B203/B204, guarda solo-began actuando en la sonda) y coincide
+    con la lectura de esta rama; sin discrepancia —la captura
+    began de stepper precede a la de pan (`dyld.go:5201-5209`),
+    por eso el armado va fuera del frame y se aserta
+    `stepperActivo==false` tras armar—. Secuencia real sin
+    manipular latch/`panActivo`: (a) began@C0=(160,40) entregado
+    directo FUERA del stepper sobre el scroll que ARMA el pan
+    (origen leído de `panX0/panY0`, `panScroll` leído,
+    `stepperActivo==false` leído tras armar; adjunto de refresh
+    del escenario B115: con dy>umbral la sonda NO debe disparar
+    el pull —arranques==0 con adjunto es observable y refuerza
+    que la guarda frena antes del bloque pan—); (b) evento
+    ocupado abierto y segundo touchesBegan@C1=(170,172) encolado
+    SIN entregar por `EnviarToque` began con bucle ocupado,
+    DENTRO del frame efectivo del UIStepper añadido al fixture
+    verificado POR OBSERVABLE (geometría leída del modelo:
+    stepper `(20,150,200,44)` con rango 0..100 paso 1; C1 en su
+    mitad derecha (zona +) re-derivado de esos campos: un ended
+    aplicaría +paso (25->26), distinto del previo; valor PREVIO
+    capturado sin manipularlo: 25) y con coords != origen
+    (dy=132>60 desde C0, declarado); (c) cierre sin preservar ⇒
+    terminada con latch liberado B138 por camino real. Fixture
+    declarado: stepper añadido al fixture B115 por escritura
+    directa del modelo con objeto libre `0x4800` (distinto del
+    `0x4300` del scroll del fixture B27, como en B203/B204;
+    vista UIStepper `(20,150,200,44)` rango 0..100 paso 1 valor
+    25, target/acción registrados) + stub ARM `bx lr` `@0x7400`
+    para la acción valueChanged (no ejercido en sonda ni en el
+    drenado del began; ejercido solo en el cierre vía Ejecutar).
+    MEDIDO en sonda (guarda trazada anterior al bloque pan por
+    lectura de esta rama): guarda-latch pasa → guard B143 no
+    sale (pendiente no bypass) → GUARDA SOLO-BEGAN retorna
+    `false` ANTES del bloque pan (`dyld.go:7516-7518`).
+    Observables asertados tras la sonda: pan SIGUE ARMADO con
+    `panX0/panY0`==C0 intactos leídos del modelo (no solo
+    `panActivo=true`), sin disparo (arranques sin delta sobre la
+    base, refrescando false sostenido pese a dy>umbral con
+    adjunto, offset intacto leído), stepper NO incrementado
+    (valor==previo leído del modelo, `stepperActivo==false`
+    leído, Diag de stepper sin delta, sin marcas,
+    `EventoActivo==false`), began intacto en cola por sel/coords
+    reasertadas con espejo a C1, Δ`ToquesEntregados`==0 y
+    Δ`EventosBucle`==0 asertados contra bases. Log literal:
+    `refrescando=false panActivo=true origen=(160,40) offsetY=0
+    arranques=0 UIControl=0 stepperDiag=0 gesto=0 activo=false
+    cola=1 entregadosDelta=0 eventosDelta=0 valor=25
+    stepperActivo=false`. Después drena por producción vía
+    `Ejecutar` en terminada: la captura began de stepper
+    (`dyld.go:5201-5209`, anterior a la de pan `dyld.go:5360`)
+    toma el gesto SIN incrementar (`stepperActivo==true` leído,
+    Diag gesto iniciado ==1 atribuido al drenado, valor
+    intacto, Δ ambos ==0 en ese tramo) y el pan NO se rearme
+    (conserva origen C0 intacto leído: la captura retorna antes
+    del bloque de pan, como en B201 con slider). Mecanismo
+    condicionado a `stepperActivo` (verificado por lectura,
+    lección B200/B201): sin captura armada el began no
+    incrementa; con ella armada, el ended sí aplica el paso
+    según la mitad (`dyld.go:5215-5219`). El ended de cierre
+    declarado a las mismas coords C1 se entrega por producción
+    con `stepperActivo` armado y SÍ incrementa exactamente una
+    vez por esa vía (`aplicarStepperDesdeX` zona +,
+    `dyld.go:5215-5219`: 25->26, Δ`EventosBucle`==1 en ese
+    tramo, Δ`ToquesEntregados`==0, Diag valueChanged TOTAL==1
+    solo por el cierre), sin disparo espurio del pull. Diag de
+    arranques TOTAL == 0 en todo el escenario (sonda 0 + drenado
+    began 0 + cierre 0: ningún tramo disparó el pull),
+    refrescando false sostenido, cola vacía, sin marcas (el pan
+    queda armado sin rearmar: hecho medido de la captura de
+    stepper, declarado). La vía de cierre del evento
+    valueChanged al cierre fue medida por bifurcación declarada
+    desde la cabecera del test: `Ejecutar` en terminada SÍ
+    terminó el evento en exactamente 2 pasos ASERTADOS en la
+    rama Ejecutar (Fatal si difiere; medido en este fixture de
+    modelo directo —difiere del fixture por dispatch de B166,
+    declarado—; sin cierre por arnés en este pin). Contraste
+    obligatorio en una frase: B201 fijó esta guarda con SLIDER
+    (coords!=origen: frena antes del bloque pan; al drenar la
+    captura de slider tomó el gesto sin fijar valor y el pan
+    conservó C0); B204 fijó el moved sobre STEPPER con pan
+    (bloque pan consume sin extraer, nunca incrementado); aquí
+    el began sobre stepper ni siquiera alcanza el bloque pan en
+    la sonda, y al drenar la captura began de stepper (anterior
+    a la de pan) toma el gesto sin incrementar todavía: el
+    valor solo cambia una vez, en el ended de cierre declarado.
+    Sin began/moved intermedio afirmado fuera de los declarados
+    (armado + retenido).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

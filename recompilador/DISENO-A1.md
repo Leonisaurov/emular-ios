@@ -2320,3 +2320,37 @@ ausencia A82, la lista A83, la lista A84, la lista A85, la lista A86, el
 cierre A87, la lista A88, la lista A89, la lista A90, la lista A91 y la
 ausencia A92 idénticos en ambas corridas sanas), los snapshots de A26/A27 y
 el predicado quedan intactos en la misma corrida sana.
+
+**Bloques con exactamente 17 pasos propios (A94, solo instrumento):**
+seleccionando por el predicado exacto `pasosPropios==17` sobre el inventario
+de A59 (sin hardcodear claves, conteos ni pasos), **no hay ningún bloque**
+con 17 pasos propios en esta traza: la salida literal es
+`A94_RESUMEN diecisietePasos=0 sumaPasosBloques=0 oncePasosA88=1
+docePasosA89=1 trecePasosA90=1 catorcePasosA91=1 quincePasosA92=0
+dieciseisPasosA93=1 rango11100A67Bloques=23 rango11100A67Pasos=818
+dentroDeRango=true`, sin líneas `A94_DIECISIETE` que emitir (no se fuerza
+ningún bloque). El subconjunto ==17 (0 bloques, 0 pasos) sale del interior del
+rango [11-100] de A67 presente en la misma salida (23/818; junto a
+==11/==12/==13/==14/==15/==16 presentes en la misma salida, en orden
+ascendente: conteos **1+1+1+1+0+1+0=5 ≤ 23** y pasos
+**11+12+13+14+0+16+0=66 ≤ 818**, sin presentar A67 como si ya emitiera el
+subconjunto), y la suma de los 103 sigue siendo 1663693 con los 34 ceros de
+A66 idénticos. Cita acotada como en A59–A93: lo fuerte es la agregación sobre
+las líneas/cierres emitidos de esta corrida; los flags internos no son
+guardas independientes; y se mantiene la declaración de límite del alcanzador
+de A79 (la identidad de un contaminador alcanzador no es recomputable
+externamente desde las líneas A45 no emitidas; verificación por inspección
+más reproducción numérica) — aquí ni siquiera hay bloque que la requiera.
+Lectura acotada a esta traza/modelo: ausencia medida, sin afirmar por qué
+ningún bloque tiene 17 pasos ni viabilidad al «arreglar» bloque alguno
+(decisión D5 fuera de alcance). La equivalencia de A36, los conteos de
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73/A74/A75/A76/A77/A78/A79/A80/A81/A82/A83/A84/A85/A86/A87/A88/A89/A90/A91/A92/A93
+(las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
+A63, el modo A64, la partición A65, la lista A66, los rangos A67, la matriz
+A68, el fan-in A69, el histograma A70, la curva A71, el agregado A72, los 21
+pares de A73, las combinaciones A74, los patrones A75, la matriz A76, la
+partición A77, la ficha A78, la lista A79, la ausencia A80, la lista A81, la
+ausencia A82, la lista A83, la lista A84, la lista A85, la lista A86, el
+cierre A87, la lista A88, la lista A89, la lista A90, la lista A91, la
+ausencia A92 y la lista A93 idénticos en ambas corridas sanas), los snapshots
+de A26/A27 y el predicado quedan intactos en la misma corrida sana.

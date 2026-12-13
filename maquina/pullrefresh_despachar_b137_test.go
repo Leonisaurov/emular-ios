@@ -2762,22 +2762,25 @@ func TestIdlePendienteBeganB155(t *testing.T) {
 //	    B138 por camino real (el began@C2 ya estaba encolado
 //	    al cerrar).
 //
-// Traza esperada a fijar por ejecución: guard B143 no sale
-// (pendiente began no bypass); el bloque pan idle
-// (dyld.go:7509-7538 en esta rama) solo exige panActivo y
-// coords != origen — NO mira el sel del pendiente—, luego
-// consume las coords C2 vía aplicarPan (dispara el pull una
-// vez, cierra el pan como un ended consumido) y su extracción
-// no encuentra touchesEnded@C2 (el pendiente es began, cola
-// intacta: el began se entregará después por producción y
-// rearmará el pan — lectura por coords en la sonda + entrega
-// propia posterior, sin entregar el ítem dos veces—). El
-// contraste con B155 (mismo pendiente began, panActivo=false:
-// la sonda no consumió nada) aísla panActivo como la causa.
-// Control de cierre declarado: ended posterior por producción
-// a (160,240) (dy=40 desde el origen rearmado C2) cierra sin
-// segundo disparo. Sin stubs necesarios (la captura de pan y
-// aplicarPan no inician eventos); fixture = crearPullB115.
+// Traza corregida tras el RECHAZO del crítico modo B a la
+// primera entrega de este caso (que endurecía el consumo
+// como esperado): un began pendiente es un gesto NUEVO — su
+// entrega real jamás aplica el pan anterior (captura began
+// de enviarToqueSelector: panActivo=false, rearme con origen
+// nuevo, panRefrescoHecho=false, sin aplicarPan), a
+// diferencia del moved pendiente, que sí es desplazamiento
+// del gesto armado (B148). MEDIDO pre-arreglo: la sonda
+// disparaba el pullrefresh del gesto anterior con las coords
+// del began ajeno (dy=100>60 vía aplicarPan) y lo mutaba —
+// defecto. ARREGLO mínimo: guarda de sel SOLO para began
+// junto al guard B143, antes del bloque pan: con pendiente
+// touchesBegan la sonda retorna false sin consumir (pan
+// sigue armado con origen C0 intacto); moved/ended y el
+// resto de la ruta quedan intactos. Rojo pre-arreglo literal
+// en B.md §B156. Tras el arreglo: sonda sin consumo, el
+// began@C2 se entrega una vez al drenar y rearme con origen
+// C2 sin aplicar el pan anterior, y el ended de cierre a
+// (160,240) cierra sin redisparar (Diag total == 0).
 func TestIdleBeganPanActivoB156(t *testing.T) {
 	m, _, ref := crearPullB115(t, true, true, 0)
 	// (a) Began directo que arma el pan sobre el scroll.
@@ -2834,16 +2837,21 @@ func TestIdleBeganPanActivoB156(t *testing.T) {
 	if arranquesBase != 0 || controlUI0 != 0 {
 		t.Fatalf("precondición bases: arranques=%d UIControl=%d, esperado 0/0 antes de la sonda", arranquesBase, controlUI0)
 	}
-	// Sonda idle directa: el bloque pan (anterior a la guarda)
-	// consume por C2 sin mirar el sel del pendiente.
+	// Sonda idle directa: guard B143 no sale (pendiente began
+	// no bypass); la guarda solo-began (junto al guard B143,
+	// antes del bloque pan) retorna sin consumir: el pan
+	// sigue armado con origen C0 intacto.
 	m.DespacharEventoUI()
 	t.Logf("tras sonda began-pan-activo: refrescando=%v panActivo=%v cola=%d entregadosDelta=%d eventosDelta=%d",
 		m.HLE.Vistas[ref].Refrescando, m.panActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0)
-	if !refrescandoB74(t, m, ref) {
-		t.Fatal("la sonda idle no consumió las coords del began pendiente vía aplicarPan (esperado disparo del pull con dy=100 y pan armado)")
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("la sonda idle disparó el pullrefresh del gesto anterior con coords del began pendiente (consumo espurio del bloque pan), esperado false sin disparo")
 	}
-	if m.panActivo {
-		t.Fatal("pan sigue activo tras la sonda, esperado cerrado por el bloque pan idle al consumir con desplazamiento")
+	if !m.panActivo {
+		t.Fatal("la sonda idle desarmó el pan, esperado sigue armado (guarda began sin consumo)")
+	}
+	if m.panX0 != 160 || m.panY0 != 100 {
+		t.Fatalf("origen del pan tras sonda=(%v,%v), esperado C0=(160,100) intacto", m.panX0, m.panY0)
 	}
 	if len(m.colaToques) != 1 || m.colaToques[0].sel != "touchesBegan:withEvent:" || m.colaToques[0].x != 160 || m.colaToques[0].y != 200 {
 		t.Fatalf("cola tras sonda=%+v, esperado el began@C2 intacto (la extracción busca touchesEnded: sin candidato)", m.colaToques)
@@ -2867,8 +2875,8 @@ func TestIdleBeganPanActivoB156(t *testing.T) {
 			controlUISonda++
 		}
 	}
-	if arranquesSonda != 1 {
-		t.Fatalf("Diag de arranques tras sonda=%d, esperado exactamente 1 atribuido a la sonda por C2 (dy=100)", arranquesSonda)
+	if arranquesSonda != 0 {
+		t.Fatalf("Diag de arranques tras sonda=%d, esperado 0 sin delta sobre la base (ningún disparo espurio del gesto anterior)", arranquesSonda)
 	}
 	if controlUISonda != 0 {
 		t.Fatalf("Diag UIControl tras sonda=%d, esperado 0 (sin acción de control en la sonda)", controlUISonda)
@@ -2917,11 +2925,11 @@ func TestIdleBeganPanActivoB156(t *testing.T) {
 			arranquesTotal++
 		}
 	}
-	if arranquesTotal != 1 {
-		t.Fatalf("Diag de arranques total=%d, esperado exactamente 1 (solo la sonda por C2; drenado y cierre sin redisparo)", arranquesTotal)
+	if arranquesTotal != 0 {
+		t.Fatalf("Diag de arranques total=%d, esperado exactamente 0 en todo el escenario (sin disparo espurio en sonda ni drenado)", arranquesTotal)
 	}
-	if !refrescandoB74(t, m, ref) {
-		t.Fatal("el refresco no quedó iniciado tras la sonda, esperado true sostenido")
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("el refresco quedó iniciado, esperado false sostenido (ningún disparo del gesto anterior)")
 	}
 	if len(m.colaToques) != 0 {
 		t.Fatalf("cola final=%d, esperado 0 (began entregado exactamente una vez)", len(m.colaToques))
@@ -2929,5 +2937,5 @@ func TestIdleBeganPanActivoB156(t *testing.T) {
 	if len(m.Mensajes) != 0 {
 		t.Fatalf("marcas=%q, esperado ninguna (sin síntesis de controles en todo el escenario)", m.Mensajes)
 	}
-	t.Logf("idle-began-pan-activo: el bloque pan consume coords del began pendiente y dispara una vez; al drenar el began rearma y el ended cierra sin redisparo")
+	t.Logf("idle-began-pan-activo: guarda began sin consumo en sonda; el began rearma al drenar y el ended cierra sin disparo")
 }

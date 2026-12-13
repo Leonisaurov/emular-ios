@@ -16787,17 +16787,17 @@
     (slider/stepper/segmentado/picker/pagina/toolbar/nav
     inactivos)— el primer began@C0 dentro de la nav bar lo
     captura la nav bar (`enviarToqueSelector`,
-    `dyld.go:5321-5332`: la captura began de nav bar precede a
-    la de pan `dyld.go:5360`, medido en B225) y el pan NO arma.
+    `dyld.go:5398-5412`: la captura began de nav bar precede a
+    la de pan `dyld.go:5442`, medido en B225) y el pan NO arma.
     Acotación (lección B222, verificada por lectura+probe en
     toolbar y trasladable por la misma guarda de captura
-    `dyld.go:5321`): con un *Activo previo armado el pan SÍ
+    `dyld.go:5401`): con un *Activo previo armado el pan SÍ
     podría armar en C0 al drenar (la captura de nav bar exige
-    `!sliderActivo&&…&&!toolbarActivo`, `dyld.go:5321`, y la de
-    pan `dyld.go:5360` es incondicional), pero el ended@C0 lo
+    `!sliderActivo&&…&&!toolbarActivo`, `dyld.go:5401`, y la de
+    pan `dyld.go:5442` es incondicional), pero el ended@C0 lo
     tomaría la vía de ese control previo (p. ej. sliderActivo
-    en `dyld.go:5191-5195`, antes que la nav bar
-    `dyld.go:5339-5346`) y el observable definitorio de (A)
+    en `dyld.go:5271-5275`, antes que la nav bar
+    `dyld.go:5419-5427`) y el observable definitorio de (A)
     —«ended@C0 acciona la nav bar una vez con el control previo
     intacto»— seguiría inalcanzable por ese atajo; por eso se
     ejecuta la vía (B) de este fixture sin ningún *Activo
@@ -16809,11 +16809,11 @@
     observacionalmente la guarda solo-began frente a
     B158+guarda-no-ended —sin la guarda, el bloque pan se
     saltaría por `panActivo==false` (o la sub-rama de tap no
-    desarmaría con began pendiente, `dyld.go:7558`) y la guarda
+    desarmaría con began pendiente, `dyld.go:7637`) y la guarda
     no-ended retornaría con el mismo observable Δ0/0—; la
     atribución vale por lectura del orden (B143
-    `dyld.go:7497-7508`, solo-began `dyld.go:7516-7518`, bloque
-    pan `dyld.go:7519`). Sobre el no-rearme al drenar: en este
+    `dyld.go:7576-7587`, solo-began `dyld.go:7595-7597`, bloque
+    pan `dyld.go:7598`). Sobre el no-rearme al drenar: en este
     fixture sin ningún *Activo previo el observable que lo
     discrimina es `panActivo==false` sostenido con
     `panX0/panY0`/`panScroll` a cero leídos (el pan nunca armó
@@ -16851,7 +16851,7 @@
     anterior al bloque pan por lectura de esta rama, con la
     nota de no-discriminación de arriba): guarda-latch pasa →
     guard B143 no sale (pendiente no bypass) → GUARDA SOLO-BEGAN
-    retorna `false` ANTES del bloque pan (`dyld.go:7516-7518`).
+    retorna `false` ANTES del bloque pan (`dyld.go:7595-7597`).
     Observables asertados tras la sonda: pan sigue SIN armar
     (`panActivo==false` leído, nunca armó en este fixture), sin
     disparo (arranques sin delta sobre la base, refrescando
@@ -16873,11 +16873,11 @@
     `navItemActivo` (verificado por lectura, lección
     B200/B201): sin captura armada el began no acciona; con
     ella armada, el ended sí despacha el ítem según SU zona
-    (`dyld.go:5339-5346`). El ended de cierre declarado a las
+    (`dyld.go:5419-5427`). El ended de cierre declarado a las
     mismas coords C0 se entrega por producción con
     `navItemActivo` armado y SÍ acciona el ítem exactamente una
     vez por esa vía (`aplicarNavItemDesdeXY` despacho por zona,
-    `dyld.go:5339-5346`: Δ`EventosBucle`==1 en ese tramo,
+    `dyld.go:5419-5427`: Δ`EventosBucle`==1 en ese tramo,
     Δ`ToquesEntregados`==0; Diag UINavigationBar TOTAL==3 =
     gesto x2 + despacho del cierre, aserción exacta como en
     B221/B225 en destino), sin disparo espurio del pull. Diag de

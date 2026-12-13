@@ -21659,3 +21659,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A128 en curso; B201 asignada.
+
+### 2026-12-13 — A128 integrada (ausencia medida de bloques ==51); A129 asignada
+- Objetivo: integrar A128-CINCUENTAUN-PASOS (predicado pasosPropios==51) tras crítica APROBAR sin condiciones.
+- Hecho: cherry-pick `c7204d4`+`69bc232`+`6c233cc` (solo aditivo: bloque cincuentaun128 en `recompilador/perfil/main.go` por predicado exacto sobre `lista59` sin hardcodear ni constantes de histograma en código —grep del crítico en el diff añadido sin literales 54/477/0x629D8—, DISENO §8 con la observación del hueco en prosa, handoff A) → `main` (`5c06104`..`82448aa`). Resultado confirmado por el crítico en corrida sana propia separando stdout/stderr (454+9=463, sin ENOSPC): AUSENCIA — ningún bloque con 51 pasos (`A128_RESUMEN cincuentaunPasos=0 sumaPasosBloques=0 … rango11100A67Bloques=23 rango11100A67Pasos=818 dentroDeRango=true`, idéntico campo a campo), reconciliación ==11..==51 (16≤23, 341≤818) de la corrida presente. Histograma recomputado por crítico y autor desde las líneas `A59_BLOQUE`: 37-53 en cero, siguiente valor 54 con 1 bloque `thumb:0x629D8` (desplazamiento por registro) y su grupo literal coincidente; [54-100]=7 bloques/477 pasos con cierre 16+7=23 y 341+477=818 contra A67 de la misma salida. Invariantes: A36 `identicas=229`, A59 n=103/suma=1663693, A65 ceros=34, snapshots=1000000, conteos A38-A127 intactos. Disciplina consecutiva por valor mantenida (el typo inicial de slice del autor quedó corregido antes de cualquier medición y no contó como evidencia). Verificado en destino: gate `./recompilador ./cpu` verde tras el cherry-pick. Creada A129-CINCUENTADOS-PASOS (==52) asignada a A.
+- Comando: `git cherry-pick c7204d4 69bc232 6c233cc`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
+- Salida: cherry-pick limpio; tests `ok` (`recompilador 1.840s / cpu 0.011s` en destino).
+- Estado: HECHO. Siguiente vía: B201-crítica en curso; A129 asignada.

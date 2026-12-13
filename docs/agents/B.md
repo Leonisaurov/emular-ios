@@ -9686,7 +9686,16 @@
     la cadena genérica sin redisparar el pull (hecho del
     modelo fijado tal cual — ni doble entrega ni pérdida en
     este caso—; con dos ended@C quedaría el primero para el
-    FIFO posterior, no medido aquí).
+    FIFO posterior — MEDIDO en B139 (`90f63cd`): la sonda
+    idle extrae el ÚLTIMO ended@C y dispara una vez (pan
+    cerrado, refresco en curso), el primero queda en cola
+    (len==1, ended@C, `tocoPendiente` recalculado a ese
+    resto) y al drenar después por las vías de producción se
+    entrega una vez a la cadena genérica SIN redisparar el
+    pull (pan ya cerrado; refresco sostenido, sin segundo
+    disparo ni segunda marca, delta 0 por tramo) — ni doble
+    entrega ni pérdida; sin began nuevo intermedio no se
+    consume como gesto nuevo legítimo).
     ```
     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestPullDespacharToquesBloque' -v ./maquina/   (antes del arreglo)
         pullrefresh_despachar_b137_test.go:50: latch no liberado al quedar sin evento con toque encolado (liberación condicionada B138)

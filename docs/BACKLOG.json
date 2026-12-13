@@ -4170,12 +4170,25 @@
       "prioridad": 4,
       "dependencias": ["A101-VEINTICUATRO-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==25 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado, nunca forzado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==24 en orden ascendente, Y observación 20→26 registrada en prosa de DISENO/handoff como lectura del histograma de esta traza (sin convertirla en requisito de emisores futuros)", "equivalencia A36 y conteos A38-A101 intactos en la misma corrida sana; snapshots y predicado sin tocar; lectura acotada (D5 fuera), sin flags como guardas, límite A79 declarado"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "63bd81c",
       "evidencia": "A101 integrada (ningún bloque con 24 pasos; recomputo del crítico en corrida sana propia 420+9=429 con histograma 11-26: 21,22,23,24,25=0 y 26=1, 14 bloques en [26-100], 9+14=23 — la observación 25/26 es numéricamente cierta pero no consta en la prosa commiteada, residuo incierto no bloqueante del crítico); los bloques con exactamente 25 pasos nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==25 y registrar la observación de histograma 20→26 en prosa"
+    },
+    {
+      "id": "A103-VEINTISEIS-PASOS",
+      "objetivo": "Bloques con exactamente 26 pasos propios: lista literal de las claves con pasosPropios==26 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, dentro del rango [11-100] de A67 — el histograma de A102 anticipa 1 bloque (thumb:0x12F54, blx-reg OpCPU 46 fuera del subconjunto), a recomputar sin hardcodear; si el subconjunto observado difiere, se declara lo medido, nunca forzado",
+      "prioridad": 4,
+      "dependencias": ["A102-VEINTICINCO-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==26 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear (sin constantes de histograma en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); con bloque presente, su patrón×k y límite del alcanzador A79 ejercitados y declarados", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==25 en orden ascendente; lectura acotada (D5 fuera), sin flags como guardas; la observación 20→26 ya registrada en A102 no se duplica como constante", "equivalencia A36 y conteos A38-A102 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "ee310a2",
+      "evidencia": "A102 integrada (ningún bloque con 25 pasos; histograma recomputado por autor y crítico: 21-25 en cero, único ==26 thumb:0x12F54 blx-reg OpCPU 46, [26-100]=14 bloques/677 pasos con cierre 9+14=23 y 141+677=818 contra A67 de la misma salida — observación ya en prosa commiteada); los bloques con exactamente 26 pasos nunca se han medido con predicado propio (grupo/alcance/patrón sin ejercitar desde A97)",
+      "proxima_accion": "Emitir las claves con pasosPropios==26 con grupo literal, alcance-por-cierre y reconciliación con [11-100]"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

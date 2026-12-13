@@ -10862,6 +10862,60 @@
     botones/demo completos; ningún test previo esperaba el
     evento genérico del fallback tras desarmar con ended
     pendiente (verificado ejecutando la suite completa).
+  - SEGUIMIENTO B160 (commits `6650e34` arreglo, `8b84292`
+    test): residual `incierto` de la re-crítica de B159 —
+    con `panActivo=false`, un touchesEnded pendiente no tiene
+    bloque pan que lo consuma ni lo extraiga
+    (`TestIdleEndedSinPanSobreBotonB160`). Escenario sin pan
+    (nunca hubo began de scroll; `panActivo=false` leído del
+    modelo) + touchesEnded@C1=(80,120) pendiente DENTRO del
+    frame del botón verificado POR OBSERVABLE
+    (`HLE.Botones[0x5000]` leído: 20,100 120x44), en terminada
+    con latch liberado B138 por camino real (bucle ocupado +
+    ended encolado sin entregar + cierre sin preservar, sin
+    manipular latch ni `panActivo`). Fixture declarado: stub
+    ARM `bx lr` para la acción del botón `@0x7000` (termina
+    los eventos iniciados; el conteo estricto de acciones es
+    la evidencia central). MEDIDO pre-arreglo (rojo literal:
+    `tras sonda ended-sin-pan: UIControl=1 activo=true cola=1
+    entregadosDelta=0 eventosDelta=1` / `cola tras sonda=1
+    ([{...touchesEnded...}]), esperado 0: el ended consumido
+    por la cadena debe salir de la cola (entrega única
+    total), no repetirse al drenar` FAIL): camino exacto —
+    guarda-latch de entrada deja pasar → guard B143 no sale →
+    guarda solo-began no aplica → bloque pan no entra
+    (`panActivo=false`) → guarda no-ended deja pasar ended →
+    `despacharBotonUIKit(x,y,"idle")` consume por hit-test de
+    coords (`iniciarEvento` de la acción, `EventosBucle++`,
+    Diag «UIControl accion:») SIN extraer el ended de
+    `colaToques` (ningún eslabón de la cadena extrae: la
+    extracción vive solo en la rama de consumo B138), y el
+    drenado posterior lo entregaría otra vez (doble inicio
+    confirmado por construcción: sonda contó la acción una
+    vez con el ítem aún en cola). ARREGLO mínimo condicionado
+    (`dyld.go`, justo antes de la cadena idle y tras la
+    guarda no-ended): con pendiente touchesEnded, extraer el
+    ítem de la cola antes de despachar (misma búsqueda
+    inversa sel+coords no-bypass y recálculo del espejo que
+    la extracción B138), de forma que cadena o fallback
+    entreguen el gesto exactamente una vez en total. Se elige
+    extraer antes de despachar y no tras identificar consumo
+    porque cubre uniformemente cadena y fallback con una sola
+    extracción acotada al pendiente mismo; preserva el tap
+    idle SIN pendiente (fallback histórico B27: sin pendiente
+    no hay nada que extraer) y el ended ya extraído por la
+    rama de consumo (retorna `true` arriba y nunca llega
+    aquí). Tras el arreglo: sonda consume y EXTRAE
+    (`UIControl==1`, `EventoActivo=true` por la acción
+    iniciada, cola=0, `tocoPendiente=false`,
+    Δ`EventosBucle`==1 en la sonda, Δ`ToquesEntregados`==0)
+    y el drenado no repite (Δ ambos == 0 en ese tramo, cola
+    vacía): conteo total de la acción == 1 (sonda+drenado),
+    Δ`ToquesEntregados` TOTAL == 0 (la vía de botón retorna
+    antes de incrementar en ambos caminos),
+    Δ`EventosBucle` TOTAL == 1 atribuido solo a la sonda.
+    Sin began de scroll en el escenario (declarado: nunca se
+    armó pan).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

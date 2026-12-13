@@ -5665,12 +5665,25 @@
       "prioridad": 4,
       "dependencias": ["B216-IDLE-MOVED-PAGECONTROL-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real fuera del page control (origen C0 leído del modelo, paginaActivo==false tras armar) + segundo touchesBegan@C1 pendiente sobre el control del fixture (hit verificado por observable; coords != origen declaradas): sonda fija salida sin consumo por la guarda solo-began (pan armado intacto con origen C0, página intacta, began intacto en cola) con Δ atribuidos por tramos y líneas", "drenado: la captura began de page control toma el gesto sin cambiar la página (paginaActivo leído, página==previa, pan conserva origen C0 sin rearmar —hecho medido análogo a B201/B205/B209—); ended de cierre declarado sin disparo espurio y cambiando la página exactamente una vez atribuido solo a ese tramo", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B216 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "4318212c",
       "evidencia": "B216 integrada (moved sobre page control con pan armado desde fuera: el bloque pan consume sin extraer el moved y el drenado genérico nunca cambia la página —condicionado a la captura armada por lectura—, PASS en destino) — con B216 la columna page control con pan queda en ended/moved—; el began pendiente sobre page control con pan armado desde fuera y coords!=origen (guarda solo-began anterior al bloque pan; drenado por captura de page control sin cambiar la página y pan conservando C0, como en B209/B213) no está fijado (B213 lo fijó para picker y B209 para segmentado)",
       "proxima_accion": "Medir began sobre page control con pan armado desde fuera por la sonda idle y fijar salida por guarda solo-began, captura de page control al drenar sin cambiar la página y pan con origen C0 intacto"
+    },
+    {
+      "id": "B218-IDLE-BEGAN-PAGECONTROL-ORIGEN-PANACTIVO",
+      "objetivo": "Medir la guarda solo-began con began pendiente en el origen sobre un UIPageControl —realización (A) con pan armado desde fuera y coords==origen sobre el control, o vía (B) honesta si con C0 dentro del control el pan nunca arma (como en B202/B206/B210/B214)—: la sonda debe salir sin consumir por la guarda sin cambiar la página; al drenar, la captura began de page control toma el gesto sin cambiar la página; el ended de cierre cambia la página exactamente una vez",
+      "prioridad": 4,
+      "dependencias": ["B217-IDLE-BEGAN-PAGECONTROL-PANACTIVO"],
+      "criterios_aceptacion": ["test con segundo touchesBegan@C0 pendiente con coords == origen/punto de captura exactas asertadas sobre el page control del fixture (hit verificado por observable): sonda fija salida por la guarda solo-began anterior al bloque pan (sin cambiar la página, began intacto en cola) con Δ atribuidos por tramos y líneas y nota de no-discriminación en origen", "drenado: la captura began de page control toma el gesto sin cambiar la página (paginaActivo leído, página==previa; pan conserva origen C0 en (A) o sigue sin armar en (B) —hecho medido declarado—); ended de cierre cambia la página exactamente una vez atribuida solo a ese tramo (conteo estricto), Δ totales atribuidos por tramos, cola vacía", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B217 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "6c2bd7e0",
+      "evidencia": "B217 integrada (began sobre page control con pan armado desde fuera y coords!=origen: guarda solo-began anterior al bloque pan; al drenar la captura began de page control —anterior a la de pan— tomó el gesto sin cambiar la página y el pan conservó C0; ended de cierre cambió la página una vez, PASS en destino con endurecimiento opcional del crítico aplicado) — con B217 la columna page control con pan queda en ended/moved/began!=origen—; el began en el origen sobre page control (guarda solo-began con coords==origen; la imposibilidad de armar el pan con origen dentro del control ya medida en B202/B206/B210/B214 puede repetirse aquí: la captura began de page control precede a la de pan) no está fijado (B214 lo fijó para picker por la vía B y B210 para segmentado)",
+      "proxima_accion": "Medir began en origen sobre page control por la sonda idle y fijar salida por guarda solo-began, captura de page control al drenar sin cambiar la página y estado del pan medido sin forzar"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -12782,6 +12782,87 @@
     drenado == 0 porque no queda nada), cola vacía. Sin
     began/moved intermedio afirmado fuera del began armado
     declarado.
+  - SEGUIMIENTO B186 (commit `6b061a8`, tests-only): ended
+    pendiente EN EL ORIGEN sobre un UISwitch con pan armado
+    (`TestIdleEndedSwitchOrigenPanActivoB186`): complemento en
+    origen de B185 (ended sobre switch con coords!=origen: el
+    bloque pan consumía+extraía sin togglear nunca) y simétrico
+    con switch de B175 (ended en el origen sobre botón: la
+    sub-rama de tap desarmaba sin accionar en la sonda y el botón
+    se accionaba exactamente una vez solo al drenar por la vía de
+    envío). Secuencia real sin manipular latch/`panActivo`:
+    (a) began@C0=(70,165) entregado directo sobre el scroll que
+    ARMA el pan con origen C0 y cae ADEMÁS dentro del frame
+    efectivo del switch añadido al fixture verificado POR
+    OBSERVABLE (geometría leída del modelo: switch
+    `(20,150,102,30)`, hijo de la ventana dentro del scroll
+    `(0,0,320,240)` del fixture B115 —solape `[150,180)` en Y—:
+    C0 satisface a la vez scroll y switch por camino real, sin
+    bloqueo de geometría —la captura began de scroll precede en
+    `enviarToqueSelector` y arma el pan aquí como en
+    B182/B183/B185, medido—; estado On PREVIO capturado del
+    modelo sin manipularlo: `false`; `panScroll`/origen leídos
+    del modelo tras el armado; adjunto de refresh del escenario
+    B115/B185: con coords==origen el tap no debe disparar el
+    pull en ningún tramo); (b) evento ocupado abierto y
+    touchesEnded@C0 encolado SIN entregar por `EnviarToque`
+    ended con bucle ocupado, con coords IGUALES al origen exacto
+    (x/y del ítem == `panX0/panY0` asertadas en pre-sonda;
+    espejo sel==touchesEnded verificado); (c) cierre sin
+    preservar ⇒ terminada con latch liberado B138 por camino
+    real. Fixture declarado: switch añadido al fixture B115 por
+    escritura directa del modelo (vista UISwitch
+    `(20,150,102,30)` con target/acción registrados y stub ARM
+    `bx lr` `@0x7600` que termina su evento si `Ejecutar` lo
+    alcanza en este fixture, como en B162: el drenado ejerció la
+    acción exactamente una vez —medido—). MEDIDO en sonda
+    (precedencia trazada con líneas de esta rama): guarda-latch
+    pasa → guard B143 no sale (pendiente no bypass) → guarda
+    solo-began no aplica (sel ended) → BLOQUE PAN: rama de
+    consumo NO corre porque coords==origen (su condición
+    `x != panX0 || y != panY0` falso, `dyld.go:7520` en esta
+    rama) → SUB-RAMA DE TAP: desarma el pan sin disparo
+    (`panActivo=false`, sin pull: refrescando false sostenido,
+    offset intacto leído) y, con pendiente touchesEnded, el
+    retorno de B159 sale `true` SIN sintetizar el fallback ni
+    caer a la cadena — el switch NO se togglea en la sonda
+    (`SwitchOn`==previo leído del modelo, Diag UISwitch sin
+    delta, sin marcas, `EventoActivo==false`), ended intacto en
+    cola por sel/coords reasertadas (la sub-rama de tap no
+    extrae: la extracción vive solo en la rama de consumo),
+    Δ sonda ==0/0 contra bases. Log literal:
+    `refrescando=false panActivo=false offsetY=0 arranques=0
+    UIControl=0 switchDiag=0 activo=false cola=1
+    entregadosDelta=0 eventosDelta=0 on=false`. Después drena
+    por producción vía `Ejecutar` en terminada
+    (AtenderFlujoEventos): el ended retenido se entrega
+    exactamente una vez y el switch SÍ se togglea exactamente
+    una vez EN TOTAL por la vía de envío real (despachador de
+    switch para touchesEnded en `enviarToqueSelector`,
+    `dyld.go:5481` en esta rama: `SwitchOn` invertido exactamente
+    una vez respecto al previo y Diag UISwitch==1 en todo el
+    escenario, atribuidos solo al drenado,
+    Δ`EventosBucle`==1 en ese tramo por el `iniciarEvento` de la
+    acción, Δ`ToquesEntregados`==0 por retorno previo a los
+    contadores, totales: `EventosBucle`==1 solo drenado,
+    `ToquesEntregados`==0), sin que la sonda hubiera toggled
+    nada; Diag de arranques TOTAL == 0 (sonda 0 + drenado 0:
+    ningún tramo disparó el pull), refrescando false sostenido,
+    pan sigue cerrado por el desarme de la sub-rama, cola
+    vacía. La vía de cierre del evento de la acción al drenar
+    fue `Ejecutar` en terminada terminándolo en exactamente
+    3 pasos ASERTADOS en el test (Fatal explícito si
+    `pasos != 3`, conteo asertado y no solo logueado, lección de
+    B185 en destino; medido, sin cierre por arnés en este pin).
+    Contraste obligatorio en una frase: B175 fijó este desarme
+    en el origen con botón (sonda sin accionar, acción única
+    solo al drenar por envío); B185 fijó el ended sobre switch
+    con coords!=origen consumido+extraído por el bloque pan sin
+    togglear nunca; aquí el mismo ended retenido en el origen SÍ
+    togglea el switch una vez al drenar por la vía de envío, y
+    en la sonda ni desarma-consumo ni togglea. Sin began/moved
+    intermedio afirmado fuera de los declarados (armado +
+    retenido).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

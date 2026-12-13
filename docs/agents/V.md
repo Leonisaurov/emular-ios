@@ -2817,3 +2817,61 @@ Verificación V49 (literal): `node --check web/demos.js` y
 clave `"UIKit 44": "uikit44"` y de la opción `value="uikit44"`: 1 match
 cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
 ni la generación del launcher; `docs/BACKLOG.json` limpio.
+
+## V50 — Registro de la cuadragesimoquinta demo UIKit de B134 (2026-12-11)
+
+Alineación previa: `git diff HEAD main --stat -- web/ maquina/` mostró
+solo adiciones de `main` (B123–B134: pull-to-refresh, demo uikit45 y
+sonda); nada de V1–V49 se perdió al hacer `git reset --hard main`
+(punta tras la integración B134, con A95 encima), y el árbol quedó
+limpio incluido `docs/BACKLOG.json`.
+
+Registrado con el patrón probado de V3/V6–V49 y cableado completo por
+nombre:
+
+- `web/demos.js`: entrada nueva `id "uikit45"`, nombre visible
+  «UIKit 45», `bundle "demo.nucleo.uikit45"`, `archivo
+  "demos/uikit45.json"`, `tipo demo`, icono del sistema existente
+  (`app__icon--galeria` reutilizada, SVG propio de pull-to-refresh
+  sin CSS nuevo), `categoria "Sistema"` (la misma que las demos UIKit
+  anteriores), `arquitectura "ARMv7"`, `descripcion "tirar para
+  actualizar UIKit"`, `mejora: true`, `enLauncher: true`
+  (`ordenLauncher: 59`, siguiente al de «UIKit 44»), sin dock.
+  `estado: "verificada"` con `estadoDetalle` literal a la evidencia Go:
+  el loader carga demos/uikit45.json y Ejecutar crea un UIScrollView
+  con un UIRefreshControl adjunto y el pan desde el tope con dy=40/60
+  sin inicio y dy=100 disparando el refresh adjunto exactamente una
+  vez, y el mismo pan fuera del tope sin disparo
+  (`TestDemoUIKit45B134`, `docs/agents/B.md:9789-9793`); ruta HTTP 200
+  (1576 B); click-through verificado por sonda propia.
+- `web/arranque.js`: `"UIKit 45": "uikit45"` en `DEMOS_POR_APP`, junto a
+  «UIKit 44» (nunca por bundle).
+- `web/index.html`: `<option value="uikit45">UIKit 45 · tirar para
+  actualizar</option>` en `#demo-select`, tras la de UIKit 44.
+
+Conteos replicando `generarLauncher()` (shim de `window` en node, tres
+definiciones distinguidas como en V16–V49): antes grid generado 58
+items (54 sin dock + 4 del dock duplicadas en el grid) / dock 4 /
+lista 64; después **grid generado 59 items (55 sin dock + 4
+duplicadas) / dock 4 / lista 65**. El dock (HUD/Bloc/Tono/Terminal) no
+se toca.
+
+Sonda CDP propia (9222 serializado, vista del worktree en 8772; sonda en
+`~/Develop/.tmp/v4probe/probe-v50.mjs`): click en
+`.app[data-app="UIKit 45"]` → Ejecutar (un lote; la demo termina en 107
+pasos) → `pixeles=153600`, teléfono visible con home oculto, selector
+sincronizado a `uikit45`, eventos `UIScrollView alloc` /
+`initWithFrame:` / `setContentSize:` /
+`UIRefreshControl alloc` / `initWithFrame:` /
+`UIScrollView addSubview:` / `UIRefreshControl setAttributedTitle:`
+reales, `errores=[]`. Captura `~/Develop/.tmp/v50-uikit45.png`: el
+scroll con el refresh «Actualizando» adjunto visible en el teléfono.
+El gate conjunto en destino (8766, `cdp-check` + click «UIKit 45») lo
+ejecuta el orquestador al integrar.
+
+Verificación V50 (literal): `node --check web/demos.js` y
+`web/arranque.js` limpios; `curl …/demos/uikit45.json` → `200 1576`;
+`curl …/demos.js` → `200 79805` (8772 de este worktree); grep de la
+clave `"UIKit 45": "uikit45"` y de la opción `value="uikit45"`: 1 match
+cada uno. Sin cambios en entradas previas, API `NucleoDemos`, `app.js`
+ni la generación del launcher; `docs/BACKLOG.json` limpio.

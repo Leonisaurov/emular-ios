@@ -2210,3 +2210,203 @@ func TestPullDespacharSinPanMovedBypassB152(t *testing.T) {
 	}
 	t.Logf("pull-sinpan-moved-bypass: sonda en guard sin consumo; moved genérico y bypass se entregan una vez c/u sin redisparar")
 }
+
+// TestPullDespacharSinPanBypassMovedB153 (espejo de B150 sin
+// pan, tests-only salvo arreglo si hay doble
+// entrega/pérdida/dæsparo espurio demostrado): cola
+// [bypass-ended@C2, moved@C1] con C2=(160,200) y C1=(160,180),
+// pan YA CERRADO por camino real y pendiente moved@C1 (último
+// encolado tras la reordenación). El guard B143 exige
+// pendiente bypass ⇒ no sale por ahí; el bloque pan exige
+// panActivo ⇒ tampoco consume: se fija por ejecución qué
+// hace la sonda (¿cae a la cadena idle de abajo sin despachar
+// nada en C1 en este fixture, o consume otra cosa?) y qué se
+// entrega de cada ítem al drenar después. MEDIDO pre-arreglo:
+// la sonda SÍ caía al fallback idle y sintetizaba un
+// touchesEnded genérico con las coords C1 del moved (IMP
+// genérico de VistaPrueba = el que marca BYPASS en este
+// fixture), dando doble marca al drenar después el bypass
+// real — doble lectura del bloque idle. ARREGLO mínimo
+// condicionado: el fallback de tap no sintetiza el evento
+// genérico cuando el pendiente no es touchesEnded. Tras el
+// arreglo la sonda sale sin consumo (ni guard ni pan ni
+// fallback) y cada ítem se entrega una vez al drenar. Secuencia de montaje
+// EXACTA (B152 + swap de B150, sin tocar el latch):
+//  1. began directo del pan (captura real);
+//  2. ended directo sin evento ocupado abierto que dispara
+//     una vez y cierra el pan (panActivo=false medido) +
+//     endRefreshing (base Diag total == 1 asertada);
+//  3. evento ocupado abierto, moved@C1 encolado PRIMERO por
+//     EnviarToque moved, bypass-ended@C2 detrás por
+//     encolarToqueVista real (IMP real que marca);
+//  4. cierre sin preservar ⇒ terminada con latch liberado
+//     B138 por camino real (el moved ya estaba encolado);
+//  5. REORDENACIÓN DECLARADA (swap + espejo a C1 del moved,
+//     única manipulación: el orden directo [bypass, moved]
+//     no es montable, medido en B146).
+//
+// Fixture declarado (como B152): stub Thumb bx lr para el IMP
+// touchesMoved 0x7101 — sin él el evento genérico del moved
+// no termina en el fixture B27 (medido en B152: 200000 pasos,
+// bypass retenido) y el drenado no completaría.
+func TestPullDespacharSinPanBypassMovedB153(t *testing.T) {
+	m, _, ref := crearPullB115(t, true, true, 0)
+	prepararImpBypassB128(t, m)
+	// FIXTURE DECLARADO (como B152): stub Thumb terminante
+	// para el IMP touchesMoved (0x7101 = Thumb sobre 0x7100).
+	m.Memoria.Escribir16(0x7100, 0x4770) // bx lr (Thumb)
+	// Paso 1-2: pan vivo, ended directo que dispara y cierra.
+	enviarPanB27(t, m, "began", 160, 100)
+	if !m.panActivo || !m.ToquesUIKit {
+		t.Fatalf("precondición: panActivo=%v latch=%v, esperado true/true", m.panActivo, m.ToquesUIKit)
+	}
+	enviarPanB27(t, m, "ended", 160, 200)
+	if m.panActivo {
+		t.Fatal("precondición: el ended directo no cerró el pan (panActivo sigue true)")
+	}
+	if !refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: el ended directo dy=100 no disparó el pull en la vida del gesto")
+	}
+	enviarMensajeHLE(t, m, ref, "endRefreshing", 0, 0, 0)
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: endRefreshing no apagó tras el disparo legítimo")
+	}
+	arranquesBase := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesBase++
+		}
+	}
+	if arranquesBase != 1 {
+		t.Fatalf("precondición: Diag de arranques=%d, esperado 1 (solo el disparo legítimo del cierre del pan)", arranquesBase)
+	}
+	// Paso 3-4: ocupado, moved@C1 primero y bypass@C2 detrás
+	// encolados, cierre sin preservar (liberación B138 real,
+	// sin tocar el latch a mano).
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "moved", 160, 180)                            // moved@C1 PRIMERO (vía real, encolado)
+	m.encolarToqueVista(0x9000, "touchesEnded:withEvent:", 160, 200) // bypass@C2 detrás (función real)
+	cerrarEventoPanB27(m)
+	// MANIPULACIÓN DECLARADA (única, como B150): reordenar la
+	// cola a [bypass@C2, moved@C1] y ajustar el espejo
+	// tocoPendiente al nuevo último (moved@C1). El cierre del
+	// pan (pasos 1-2) ocurre ANTES de esta reordenación.
+	m.colaToques[0], m.colaToques[1] = m.colaToques[1], m.colaToques[0]
+	m.colaToqueSel, m.colaToqueX, m.colaToqueY = "touchesMoved:withEvent:", 160, 180
+	t.Logf("tras montaje+reordenacion declarada: terminada=%v latch=%v panActivo=%v cola=%+v mensajes=%q",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.colaToques, m.Mensajes)
+	// Pre-sonda completo tras la reordenación:
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real, sin tocar el latch)", m.terminada, m.ToquesUIKit)
+	}
+	if m.panActivo {
+		t.Fatal("precondición: panActivo=true, esperado false (cerrado por camino real en el paso 2)")
+	}
+	if len(m.colaToques) != 2 {
+		t.Fatalf("precondición: cola=%+v, esperado [bypass@C2, moved@C1]", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesEnded:withEvent:" || it.x != 160 || it.y != 200 || !it.bypass || it.vista != 0x9000 {
+		t.Fatalf("precondición bypass=%+v, esperado ended (160,200) bypass a 0x9000 (C2, primero)", it)
+	}
+	if it := m.colaToques[1]; it.sel != "touchesMoved:withEvent:" || it.x != 160 || it.y != 180 || it.bypass {
+		t.Fatalf("precondición moved=%+v, esperado moved (160,180) sin bypass (C1, detrás)", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesMoved:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 180 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado moved (160,180) del último encolado (C1)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: ya refrescaba antes de la sonda idle (tras endRefreshing)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno antes de la sonda", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	// Sonda idle directa: pendiente moved (guard B143 no sale)
+	// y panActivo=false (bloque pan no consume): se fija si la
+	// cadena idle de abajo despacha algo en C1 o sale sin
+	// consumo (en este fixture solo hay scroll+refresh+botón
+	// hijo B27, declarado).
+	m.DespacharEventoUI()
+	t.Logf("tras sonda sin-pan-bypass-moved: refrescando=%v panActivo=%v cola=%d entregadosDelta=%d",
+		m.HLE.Vistas[ref].Refrescando, m.panActivo, len(m.colaToques), m.ToquesEntregados-entregados0)
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("la sonda idle disparó el pull sin pan vivo (dispatch espurio por coords), esperado false")
+	}
+	if m.panActivo {
+		t.Fatal("la sonda idle activó el pan sin began (esperado sigue cerrado)")
+	}
+	if len(m.colaToques) != 2 {
+		t.Fatalf("cola tras sonda=%d (%+v), esperado 2 ítems intactos en orden [bypass@C2, moved@C1]", len(m.colaToques), m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesEnded:withEvent:" || it.x != 160 || it.y != 200 || !it.bypass || it.vista != 0x9000 {
+		t.Fatalf("resto[0]=%+v, esperado el bypass@C2 intacto (primero)", it)
+	}
+	if it := m.colaToques[1]; it.sel != "touchesMoved:withEvent:" || it.x != 160 || it.y != 180 || it.bypass {
+		t.Fatalf("resto[1]=%+v, esperado el moved@C1 intacto (detrás)", it)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("la sonda marcó %q, esperado ninguna (sin entrega en la sonda; la cadena idle no despachó en C1)", m.Mensajes)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 asertado (sin entrega en la sonda)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0", delta)
+	}
+	arranquesSonda := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesSonda++
+		}
+	}
+	if arranquesSonda != arranquesBase {
+		t.Fatalf("Diag de arranques tras sonda=%d (base %d), esperado sin delta sobre la base 1 en la sonda", arranquesSonda, arranquesBase)
+	}
+	// Drenado posterior por producción (Ejecutar en terminada
+	// → AtenderFlujoEventos: bypass primero por su camino con
+	// handler a la vista destino, dyld.go:5435 en esta rama;
+	// moved después por la cadena genérica con el pan ya
+	// cerrado —endpoint con handler (IMP≠0), dyld.go:5501—):
+	// cada ítem exactamente una vez, sin redisparo del pull.
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	pasosDrenado := 0
+	for pasosDrenado < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasosDrenado++
+	}
+	t.Logf("drenado sin-pan-bypass-moved: pasos=%d cola=%d eventoActivo=%v mensajes=%q",
+		pasosDrenado, len(m.colaToques), m.EventoActivo, m.Mensajes)
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("el drenado no vació la cola ni cerró el evento: quedan %d ítems, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasosDrenado)
+	}
+	if len(m.Mensajes) != 1 || m.Mensajes[0] != "BYPASS" {
+		t.Fatalf("marcas=%q, esperado [BYPASS] exactamente una vez (solo el bypass; el moved no marca IMP bypass)", m.Mensajes)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 2 {
+		t.Fatalf("delta ToquesEntregados en drenado=%d, esperado exactamente 2 (bypass dyld.go:5435 + moved genérico con handler dyld.go:5501, una entrega cada uno)", delta)
+	}
+	arranquesDiag := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesDiag++
+		}
+	}
+	if arranquesDiag != arranquesBase {
+		t.Fatalf("Diag de arranques total=%d (base=%d), esperado sin delta en sonda+drenado (sin redisparo con el pan cerrado)", arranquesDiag, arranquesBase)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("el pull redisparó al drenar sin pan vivo, esperado false sostenido en todo tras endRefreshing")
+	}
+	if m.panActivo {
+		t.Fatal("pan volvió a activo tras el drenado, esperado cerrado (sin began intermedio en este escenario)")
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado 0 medido", delta)
+	}
+	t.Logf("pull-sinpan-bypass-moved: sonda sin consumo (ni guard ni pan); bypass y moved se entregan una vez c/u sin redisparar")
+}

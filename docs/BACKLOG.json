@@ -4625,12 +4625,25 @@
       "prioridad": 4,
       "dependencias": ["B165-IDLE-ENDED-SLIDER-SINPAN"],
       "criterios_aceptacion": ["test con ended@C1 pendiente sin pan y C1 dentro de la zona + (o - declarada) del stepper del fixture (geometría y valor previos leídos del modelo; eslabones anteriores en falso declarados por su corte real en este fixture): sonda fija valor vía cadena + extracción (cola=0, tocoPendiente=false) con Δ atribuidos por tramos y líneas", "sin repetición en el cierre posterior: valor total fijado exactamente una vez (conteo estricto del observable de valor/Diag con la subcadena genérica real); la vía de cierre del evento iniciado se rotula con exactitud (producción o arnés según el fixture, con aserción del no-cierre de Ejecutar si se afirma, lección menor de B165)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B165 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "badae9e",
       "evidencia": "B165 integrada (slider como quinto eslabón || medido: valor 50 fijado sin began capturado según el comentario B30 de la rama, extracción tras consumo, cierre por arnés rotulado, PASS en destino); despacharStepperUIKit (sexto eslabón) sin pin sin pan con ended pendiente",
       "proxima_accion": "Medir ended pendiente sobre stepper sin pan por la sonda idle y fijar valor+extracción y totales"
+    },
+    {
+      "id": "B167-IDLE-ENDED-SEGMENTADO-SINPAN",
+      "objetivo": "Fijar por ejecución el eslabón despacharSegmentadoUIKit de la cadena idle || con ended pendiente sin pan: coords sobre un segmento de UISegmentedControl (hit verificado por observable) — la sonda debe seleccionar el segmento vía cadena y extraer el ended (entrega única total), sin repetir al drenar",
+      "prioridad": 4,
+      "dependencias": ["B166-IDLE-ENDED-STEPPER-SINPAN"],
+      "criterios_aceptacion": ["test con ended@C1 pendiente sin pan y C1 dentro de un segmento del control segmentado del fixture (geometría y segmento seleccionado previos leídos del modelo; eslabones anteriores en falso declarados por su corte real en este fixture): sonda fija selección vía cadena + extracción (cola=0, tocoPendiente=false) con Δ atribuidos por tramos y líneas", "sin repetición en el cierre posterior: selección total exactamente una vez (conteo estricto del observable de segmento seleccionado/Diag con la subcadena genérica real); la vía de cierre del evento iniciado se rotula con exactitud (producción o arnés según el fixture, sin afirmar un no-cierre por aserción inalcanzable: bifurcación+log medido como en B166 corregida)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B166 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "8447848",
+      "evidencia": "B166 integrada con condición de prosa aplicada en destino (stepper como sexto eslabón || medido: valor 1 fijado sin began capturado, extracción tras consumo, no-cierre de Ejecutar fijado por bifurcación+log medido —pasos=100, vía SvcEventoFin-de-arnes—, PASS en destino); despacharSegmentadoUIKit (séptimo eslabón) sin pin sin pan con ended pendiente",
+      "proxima_accion": "Medir ended pendiente sobre segmentado sin pan por la sonda idle y fijar selección+extracción y totales"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

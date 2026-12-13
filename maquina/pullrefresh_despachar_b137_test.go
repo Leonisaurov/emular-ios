@@ -11769,3 +11769,329 @@ func TestIdleMovedTablaPanActivoB192(t *testing.T) {
 	}
 	t.Logf("idle-moved-tabla-pan-activo: el bloque pan precede a la cadena, consume sin extraer el moved y dispara una vez; el drenado generico entrega una vez sin seleccionar nunca (via=Ejecutar-en-terminada, pasos=3)")
 }
+
+// TestIdleBeganTablaPanActivoB193 (guarda solo-began con began
+// pendiente sobre una fila de UITableView y pan armado,
+// coords != origen, tests-only salvo arreglo si la guarda o la
+// vía medidas difieren): complemento con tabla de B176 (began
+// sobre botón con pan: guarda anterior al bloque pan, rearme en
+// C1 al drenar sin accionar nunca el retenido) y B181 (began
+// sobre tab con pan). Secuencia real sin manipular latch/
+// panActivo: (a) began@C0=(160,40) entregado directo sobre el
+// scroll que ARMA el pan (origen leído de panX0/panY0,
+// panScroll leído; adjunto de refresh del escenario B115: con
+// dy>umbral la sonda NO debe disparar el pull —arranques==0 con
+// adjunto es observable y refuerza que la guarda frena antes del
+// bloque pan—); (b) evento ocupado abierto y segundo
+// touchesBegan@C1=(160,216) encolado SIN entregar por
+// EnviarToque began con bucle ocupado, DENTRO de la fila destino
+// de la UITableView añadida al fixture verificado POR OBSERVABLE
+// (geometría leída del modelo: tabla (0,150,320,200) con 3 filas
+// de altoFilaTabla=44 en sección simple sin cabecera; fila
+// destino re-derivada por la regla de esta rama (y-effY)/altoFila
+// == 1; selección previa capturada sin manipularla: sec=-1,
+// fila=-1) y con coords != origen (dy=176>60 desde C0,
+// declarado); (c) cierre sin preservar ⇒ terminada con latch
+// liberado B138 por camino real. MEDIDO esperado: la GUARDA
+// SOLO-BEGAN retorna false antes del bloque pan (verificada por
+// lectura en esta rama tras el guard B143 y antes del bloque
+// pan: dyld.go:7516-7518): el pan SIGUE ARMADO con origen C0
+// intacto pese a dy>umbral con adjunto, y la fila nunca se
+// selecciona. Al drenar, el began retenido se entrega
+// exactamente una vez y REARMA el pan con origen C1 (la captura
+// began resetea el pan anterior sin aplicar pan ni disparar,
+// retorna antes de incrementar e iniciar: Δ0/0) SIN seleccionar
+// la fila nunca en ese tramo. El ended de cierre declarado a
+// las mismas coords C1 (tap sin desplazamiento desde el origen
+// rearmado) se entrega por producción y SÍ selecciona la fila
+// destino exactamente una vez, atribuida solo a ese tramo de
+// cierre. Fixture declarado: tabla añadida al fixture B115 por
+// escritura directa del modelo con objeto libre 0x4500
+// (distinto del 0x4300 del scroll del fixture B27, como en
+// B191/B192) + stub ARM bx lr @0x7200 para el delegate de la
+// tabla (no ejercido en sonda ni en el drenado del began: la
+// captura began retorna antes de todo despachador, como en
+// B176/B181/B189; ejercido solo en el cierre si Ejecutar
+// alcanza su evento). Cierre del evento del delegate al cierre:
+// bifurcación declarada desde esta cabecera —Ejecutar en
+// terminada con presupuesto acotado (100 pasos) y, solo si no
+// termina ahí (medido con log), SvcEventoFin de arnés rotulado
+// como tal, como en B163—; la prosa de este test es condicional
+// a la vía medida (nunca se afirma «drenado por producción» ni
+// «el stub lo termina» para un cierre que no ocurrió por esa
+// vía). Contraste en una frase: B176 fijó esta guarda con botón
+// (coords!=origen: frena antes del bloque pan, rearme en C1 al
+// drenar sin accionar nunca el retenido); B192 fijó el moved
+// sobre tabla con pan (bloque pan consume sin extraer, fila
+// nunca seleccionada); aquí el began sobre tabla ni siquiera
+// alcanza el bloque pan en la sonda y la fila nunca se
+// selecciona en ningún tramo del retenido, solo en el ended de
+// cierre declarado.
+func TestIdleBeganTablaPanActivoB193(t *testing.T) {
+	m, scroll, ref := crearPullB115(t, true, true, 0)
+	m.Memoria.Escribir32(0x7200, 0xE12FFF1E) // tableView:didSelectRowAtIndexPath:: bx lr (ARM, solo en el cierre si Ejecutar lo alcanza)
+	// Tabla añadida al fixture (escritura directa del modelo,
+	// declarada): UITableView (0,150,320,200) con 3 filas.
+	const tablaObj = 0x4500
+	m.HLE.Instancias[tablaObj] = "UITableView"
+	m.HLE.Instancias[0x6004] = "DelegadoTabla"
+	m.HLE.Metodos["DelegadoTabla"] = map[string]uint32{"tableView:didSelectRowAtIndexPath:": 0x7200}
+	m.HLE.Vistas[tablaObj] = &VistaUI{Objeto: tablaObj, Clase: "UITableView", Rect: [4]float32{0, 150, 320, 200}, Padre: 0x8000, NumeroLineas: 1, ScrollHabilitado: true, TablaFilas: []string{"Uno", "Dos", "Tres"}, TablaSelFila: -1, TablaSelSec: -1, TablaDelegado: 0x6004}
+	m.HLE.Vistas[0x8000].Subvistas = append(m.HLE.Vistas[0x8000].Subvistas, tablaObj)
+	// Geometría/selección leídas POR OBSERVABLE del modelo:
+	vsTabla := m.HLE.Vistas[tablaObj]
+	if vsTabla == nil || vsTabla.Clase != "UITableView" || len(vsTabla.TablaFilas) != 3 {
+		t.Fatalf("precondición vista tabla=%+v, esperada UITableView con 3 filas", vsTabla)
+	}
+	if vsTabla.Rect != [4]float32{0, 150, 320, 200} {
+		t.Fatalf("precondición frame tabla=%v, esperado (0,150,320,200)", vsTabla.Rect)
+	}
+	if vsTabla.TablaSelSec != -1 || vsTabla.TablaSelFila != -1 {
+		t.Fatalf("precondición selección tabla=(%d,%d), esperado (-1,-1) capturada sin manipular", vsTabla.TablaSelSec, vsTabla.TablaSelFila)
+	}
+	selSecPrevia, selFilaPrevia := vsTabla.TablaSelSec, vsTabla.TablaSelFila
+	// C1=(160,216): dentro del frame leído y en la fila destino
+	// re-derivada por la regla de esta rama (sección simple sin
+	// cabecera: fila=(y-effY)/altoFilaTabla).
+	effY := vsTabla.Rect[1]
+	filaDestino := int((216 - effY) / float32(altoFilaTabla))
+	if !(160 >= vsTabla.Rect[0] && 160 <= vsTabla.Rect[0]+vsTabla.Rect[2] && 216 >= vsTabla.Rect[1] && 216 <= vsTabla.Rect[1]+vsTabla.Rect[3]) {
+		t.Fatalf("precondición: C1=(160,216) fuera del frame de la tabla leído %v", vsTabla.Rect)
+	}
+	if filaDestino != 1 {
+		t.Fatalf("precondición: fila destino re-derivada=%d, esperado 1 con altoFilaTabla=%d", filaDestino, altoFilaTabla)
+	}
+	// (a) Began directo en C0 que arma el pan sobre el scroll.
+	enviarPanB27(t, m, "began", 160, 40)
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (160,40) del began directo", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.panScroll != scroll {
+		t.Fatalf("precondición: panScroll=0x%X, esperado scroll del fixture 0x%X", m.panScroll, scroll)
+	}
+	// (b)+(c): ocupado, segundo began@C1 encolado, cierre.
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "began", 160, 216) // segundo began@C1 encolado sin entregar (dy=176>60)
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje: terminada=%v latch=%v panActivo=%v origen=(%v,%v) cola=%+v offsetY=%v selPrevia=(%d,%d)",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.panX0, m.panY0, m.colaToques, m.HLE.Vistas[scroll].ContentOffsetY, selSecPrevia, selFilaPrevia)
+	// Pre-sonda completo:
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (160,40) del primer began", m.panActivo, m.panX0, m.panY0)
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el began@C1", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesBegan:withEvent:" || it.x != 160 || it.y != 216 || it.bypass {
+		t.Fatalf("precondición began=%+v, esperado began (160,216) sin bypass dentro de la fila destino, != origen (160,40)", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesBegan:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 216 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesBegan (160,216)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if vsTabla.TablaSelSec != selSecPrevia || vsTabla.TablaSelFila != selFilaPrevia {
+		t.Fatalf("precondición: selección pre-sonda=(%d,%d), esperado previo (%d,%d) intacto", vsTabla.TablaSelSec, vsTabla.TablaSelFila, selSecPrevia, selFilaPrevia)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: ya refrescaba antes de la sonda (el pan recién armado no disparó)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	arranquesBase, controlUI0, tablaDiag0 := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesBase++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUI0++
+		}
+		if strings.Contains(e.Mensaje, "UITableView 0x") {
+			tablaDiag0++
+		}
+	}
+	if arranquesBase != 0 || controlUI0 != 0 || tablaDiag0 != 0 {
+		t.Fatalf("precondición bases: arranques=%d UIControl=%d UITableView=%d, esperado 0/0/0 antes de la sonda", arranquesBase, controlUI0, tablaDiag0)
+	}
+	offsetPrevio := m.HLE.Vistas[scroll].ContentOffsetY
+	// Sonda idle directa: la guarda solo-began retorna antes
+	// del bloque pan pese a dy>umbral con adjunto.
+	m.DespacharEventoUI()
+	arranquesSonda, controlUISonda, tablaDiagSonda := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesSonda++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUISonda++
+		}
+		if strings.Contains(e.Mensaje, "UITableView 0x") {
+			tablaDiagSonda++
+		}
+	}
+	t.Logf("tras sonda began-tabla: refrescando=%v panActivo=%v origen=(%v,%v) offsetY=%v arranques=%d UIControl=%d tablaDiag=%d activo=%v cola=%d entregadosDelta=%d eventosDelta=%d sel=(%d,%d)",
+		m.HLE.Vistas[ref].Refrescando, m.panActivo, m.panX0, m.panY0, m.HLE.Vistas[scroll].ContentOffsetY, arranquesSonda, controlUISonda, tablaDiagSonda, m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0, vsTabla.TablaSelSec, vsTabla.TablaSelFila)
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("la sonda disparó el pullrefresh pese a la guarda solo-began (dy=176>60 con adjunto), esperado false sostenido")
+	}
+	if arranquesSonda != arranquesBase {
+		t.Fatalf("Diag de arranques tras sonda=%d (base %d), esperado sin delta sobre la base", arranquesSonda, arranquesBase)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("la sonda consumió/movió el pan pese a la guarda solo-began: panActivo=%v origen=(%v,%v), esperado sigue armado intacto con C0", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.HLE.Vistas[scroll].ContentOffsetY != offsetPrevio {
+		t.Fatalf("offsetY tras sonda=%v, esperado previo %v intacto (sin aplicar pan)", m.HLE.Vistas[scroll].ContentOffsetY, offsetPrevio)
+	}
+	if vsTabla.TablaSelSec != selSecPrevia || vsTabla.TablaSelFila != selFilaPrevia {
+		t.Fatalf("la sonda seleccionó la fila pese a la guarda solo-began (sel=(%d,%d), previa=(%d,%d)): ni siquiera alcanza el bloque pan ni la cadena", vsTabla.TablaSelSec, vsTabla.TablaSelFila, selSecPrevia, selFilaPrevia)
+	}
+	if tablaDiagSonda != 0 || controlUISonda != 0 {
+		t.Fatalf("Diag tras sonda: UITableView=%d UIControl=%d, esperado 0/0 (sin despacho en ningún eslabón)", tablaDiagSonda, controlUISonda)
+	}
+	if m.EventoActivo {
+		t.Fatal("la sonda inició un evento, esperado ninguno activo (la guarda retorna antes de todo bloque)")
+	}
+	if len(m.colaToques) != 1 || m.colaToques[0].sel != "touchesBegan:withEvent:" || m.colaToques[0].x != 160 || m.colaToques[0].y != 216 {
+		t.Fatalf("cola tras sonda=%+v, esperado el began@C1 intacto por sel/coords reasertadas", m.colaToques)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesBegan:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 216 {
+		t.Fatalf("espejo tras sonda: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesBegan (160,216) intacto",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 asertado", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0 asertado", delta)
+	}
+	// Drenado del began@C1 por producción vía Ejecutar en
+	// terminada: la captura began REARMA el pan con origen C1
+	// (resetea el anterior sin aplicar pan ni disparar, retorna
+	// antes de incrementar e iniciar: Δ0/0) SIN seleccionar la
+	// fila nunca en ese tramo.
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	pasos1 := 0
+	for pasos1 < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos1++
+	}
+	t.Logf("drenado began-tabla: pasos=%d activo=%v cola=%d panActivo=%v origen=(%v,%v) sel=(%d,%d)", pasos1, m.EventoActivo, len(m.colaToques), m.panActivo, m.panX0, m.panY0, vsTabla.TablaSelSec, vsTabla.TablaSelFila)
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("drenado del began incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos1)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 216 {
+		t.Fatalf("tras drenar el began: panActivo=%v origen=(%v,%v), esperado rearmado en C1 (160,216) por la captura began", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.panScroll != scroll {
+		t.Fatalf("tras drenar el began: panScroll=0x%X, esperado scroll del fixture 0x%X (rearme sobre el mismo scroll)", m.panScroll, scroll)
+	}
+	if vsTabla.TablaSelSec != selSecPrevia || vsTabla.TablaSelFila != selFilaPrevia {
+		t.Fatalf("el drenado del began seleccionó la fila (sel=(%d,%d), previa=(%d,%d)), esperado intacto (los began no seleccionan filas)", vsTabla.TablaSelSec, vsTabla.TablaSelFila, selSecPrevia, selFilaPrevia)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 0 {
+		t.Fatalf("tramo drenado began: delta ToquesEntregados=%d, esperado 0 (captura began retorna antes de incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado began: delta EventosBucle=%d, esperado 0", delta)
+	}
+	tablaDiagBegan := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UITableView 0x") {
+			tablaDiagBegan++
+		}
+	}
+	if tablaDiagBegan != 0 {
+		t.Fatalf("Diag UITableView tras drenar el began=%d, esperado 0 (el began no selecciona la fila)", tablaDiagBegan)
+	}
+	// CONTROL de cierre declarado: ended posterior por
+	// producción a las mismas coords C1 (tap sin desplazamiento
+	// desde el origen rearmado). En la entrega real la tabla SÍ
+	// corre para touchesEnded: selecciona la fila destino
+	// exactamente una vez, atribuida solo a este tramo de cierre.
+	// Cierre del evento del delegate (bifurcación declarada desde
+	// la cabecera): Ejecutar con presupuesto acotado (100 pasos)
+	// y, solo si no termina ahí (medido con log), SvcEventoFin de
+	// arnés rotulado como tal, como en B163.
+	eventos2 := m.HLE.EventosBucle
+	entregados2 := m.ToquesEntregados
+	enviarPanB27(t, m, "ended", 160, 216)
+	viaCierre := "Ejecutar-en-terminada"
+	pasos2 := 0
+	for pasos2 < 100 && m.EventoActivo {
+		_ = m.Ejecutar(1)
+		pasos2++
+	}
+	if m.EventoActivo {
+		if pasos2 != 100 {
+			t.Fatalf("vía de cierre inesperada: activo tras %d pasos Ejecutar (presupuesto 100), esperado no-cierre fijado o cierre dentro del presupuesto", pasos2)
+		}
+		t.Logf("Ejecutar no terminó el delegate de la tabla en 100 pasos (medido); se cierra por SvcEventoFin de arnés")
+		viaCierre = "SvcEventoFin-de-arnes"
+		cerrarEventoPanB27(m)
+	}
+	t.Logf("cierre ended-began-tabla: via=%s pasos=%d activo=%v panActivo=%v sel=(%d,%d)", viaCierre, pasos2, m.EventoActivo, m.panActivo, vsTabla.TablaSelSec, vsTabla.TablaSelFila)
+	if m.EventoActivo {
+		t.Fatalf("el evento del delegate de la tabla no terminó (pasos=%d, via=%s)", pasos2, viaCierre)
+	}
+	if viaCierre == "Ejecutar-en-terminada" && pasos2 != 2 {
+		t.Fatalf("pasos del cierre=%d, esperado exactamente 2 medidos en la vía Ejecutar (conteo asertado, no solo logueado)", pasos2)
+	}
+	if viaCierre == "SvcEventoFin-de-arnes" && pasos2 != 100 {
+		t.Fatalf("pasos Ejecutar=%d antes del arnés, esperado exactamente 100 del presupuesto agotado (vía fijada por bifurcación+log)", pasos2)
+	}
+	if m.panActivo {
+		t.Fatal("pan sigue activo tras el ended de cierre, esperado cerrado (tap sin desplazamiento desde C1 rearmado)")
+	}
+	if vsTabla.TablaSelSec != 0 || vsTabla.TablaSelFila != filaDestino {
+		t.Fatalf("selección tras cierre=(%d,%d), esperado destino (0,%d) (selección única solo por el cierre)", vsTabla.TablaSelSec, vsTabla.TablaSelFila, filaDestino)
+	}
+	tablaDiagTotal, arranquesTotal, controlUITotal := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UITableView 0x") {
+			tablaDiagTotal++
+		}
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesTotal++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUITotal++
+		}
+	}
+	if tablaDiagTotal != 1 {
+		t.Fatalf("Diag UITableView TOTAL=%d, esperado exactamente 1 atribuido solo al ended de cierre (ni sonda ni drenado del began seleccionaron la fila)", tablaDiagTotal)
+	}
+	if arranquesTotal != 0 {
+		t.Fatalf("Diag de arranques TOTAL=%d, esperado exactamente 0 en todo el escenario (sonda 0 + drenado began 0 + cierre 0: ningún tramo disparó el pull)", arranquesTotal)
+	}
+	if controlUITotal != 0 {
+		t.Fatalf("Diag UIControl TOTAL=%d, esperado exactamente 0 en todo el escenario", controlUITotal)
+	}
+	if delta := m.HLE.EventosBucle - eventos2; delta != 1 {
+		t.Fatalf("tramo cierre: delta EventosBucle=%d, esperado exactamente 1 (el delegate incrementa al iniciar su evento)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados2; delta != 0 {
+		t.Fatalf("tramo cierre: delta ToquesEntregados=%d, esperado 0 (la vía de tabla retorna antes de incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 1 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado exactamente 1 (solo el cierre)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado 0 en todo el escenario", delta)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("el refresco quedó iniciado, esperado false sostenido (ningún tramo disparó el pull)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna (el delegate stub no marca; la única selección es la de la tabla al cierre)", m.Mensajes)
+	}
+	t.Logf("idle-began-tabla: la guarda solo-began frena la sonda antes del bloque pan; el drenado rearme en C1 sin seleccionar y el ended de cierre selecciona la fila una sola vez (via=%s)", viaCierre)
+}

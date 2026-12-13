@@ -5772,7 +5772,7 @@ func TestIdleEndedPaginaSinPanB169(t *testing.T) {
 // del no-consumo sin captura, tests-only salvo arreglo si la
 // traza prueba otra cosa): el despachador idle de toolbar
 // EXIGE tracking (toolbarActivo, guarda B68 en
-// dyld.go:6917-6920 en esta rama: «un toque terminado SOLO
+// dyld.go:6997-6999 en esta rama: «un toque terminado SOLO
 // aplica si un began capturó ESTA toolbar»), como
 // segmentado/picker/página en B167-B169 y a diferencia de
 // botón/tab/tabla/colección/slider/stepper/switch. Sin began

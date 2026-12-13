@@ -11589,7 +11589,7 @@
     (`TestIdleEndedToolbarSinPanB170`). Como segmentado/picker/
     página (B167–B169) y a diferencia de slider/stepper
     (B165/B166), el despachador idle de toolbar EXIGE tracking:
-    guarda B68 (`dyld.go:6917-6920` en esta rama: `if
+    guarda B68 (`dyld.go:6997-6999` en esta rama: `if
     !m.HLE.UIActiva || !m.toolbarActivo { return false }`, con
     su comentario «un toque terminado SOLO aplica si un began
     capturó ESTA toolbar»). Escenario sin pan (nunca began de
@@ -11624,7 +11624,7 @@
     botón/tab/tabla/colección/slider/stepper/segmentado/
     picker/página retornan `false` →
     `despacharToolbarUIKit` retorna `false` en su guarda de
-    tracking (`dyld.go:6917-6920`: exige `toolbarActivo`, que
+    tracking (`dyld.go:6997-6999`: exige `toolbarActivo`, que
     el escenario sin began no cumple — condición exacta que
     falta, fijada como hecho medido) → el resto de la cadena
     no consume en este fixture y la abstención de
@@ -11640,7 +11640,7 @@
     declarado): el ended se entrega exactamente una vez
     contada por la vía genérica (Δ`ToquesEntregados` TOTAL
     == 1 atribuido solo al drenado, endpoint con handler
-    `dyld.go:5501` en esta rama; Δ`EventosBucle` TOTAL == 0:
+    `dyld.go:5580` en esta rama; Δ`EventosBucle` TOTAL == 0:
     la vía genérica no lo incrementa) SIN despachar el item
     (sin captura tampoco al drenar: el despachador exige
     tracking en ambos caminos), Diag UIToolbar TOTAL == 0,

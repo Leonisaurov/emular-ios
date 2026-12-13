@@ -12698,3 +12698,288 @@ func TestIdleEndedColeccionPanActivoB195(t *testing.T) {
 	}
 	t.Logf("idle-ended-coleccion-pan-activo: el bloque pan precede a la cadena, consume+extrae y dispara una vez; la coleccion nunca selecciona el ítem")
 }
+
+// TestIdleMovedColeccionPanActivoB196 (precedencia del bloque
+// pan con moved pendiente sobre un ítem de UICollectionView y
+// pan armado, coords != origen, tests-only salvo arreglo si la
+// precedencia medida difiere): complemento con colección de
+// B192 (moved sobre tabla con pan: consume sin extraer, drenado
+// genérico sin seleccionar) y B180 (moved sobre tab con pan).
+// Secuencia real sin manipular latch/panActivo: (a)
+// began@C0=(160,40) entregado directo sobre el scroll que ARMA
+// el pan (origen leído de panX0/panY0, panScroll leído; adjunto
+// de refresh del escenario B115/B192/B195: el disparo del pull
+// en la sonda es la evidencia fuerte junto al offset); (b)
+// evento ocupado abierto y touchesMoved@C1=(160,216) encolado
+// SIN entregar por EnviarToque moved con bucle ocupado, DENTRO
+// del ítem destino de la UICollectionView añadida al fixture
+// verificado POR OBSERVABLE (geometría leída del modelo:
+// colección (0,150,320,200) con rejilla de celdas 80x80
+// (anchoCeldaColeccion/altoCeldaColeccion de esta rama); ítem
+// destino re-derivado por la regla de esta rama
+// (col=(x-effX)/80, filaGlobal=(y-effY)/80, ítem=filaGlobal*
+// columnas+col == 2 en sección simple); selección previa
+// capturada sin manipularla: sec=-1, ítem=-1) y con coords !=
+// origen (dy=176>60 desde C0, declarado: ejerce la rama de
+// consumo con disparo de pullrefresh por el adjunto); (c) cierre
+// sin preservar ⇒ terminada con latch liberado B138 por camino
+// real. MEDIDO esperado: la rama de consumo del bloque pan
+// (anterior a guarda/cadena/fallback) aplica pan con C1
+// (dispara el pull una vez), cierra el pan como gesto
+// consumido también para moved (panActivo=false incondicional
+// en la rama), y la extracción por sel touchesEnded+coords
+// excluyendo bypass NO encuentra candidato (el pendiente es
+// moved: el ítem queda intacto en cola, espejo recalculado a
+// él); retorna true sin iniciar evento — la cadena idle
+// (colección/…) ni se alcanza y el ítem NUNCA se selecciona. Al
+// drenar, el moved se entrega exactamente una vez por la
+// cadena genérica con el pan ya cerrado por la sonda (IMP
+// moved de VistaPrueba, endpoint con handler que incrementa
+// ToquesEntregados sin sumar EventosBucle en este tramo,
+// dyld.go:5498-5501) SIN seleccionar el ítem nunca (los moved
+// no seleccionan ítems: el despachador de colección solo corre
+// para touchesEnded). Sin ended de cierre afirmado en este
+// escenario (como en B192): la secuencia termina con el drenado
+// del moved —cola vacía, selección intacta—; ningún tramo
+// selecciona el ítem de principio a fin. Fixture declarado:
+// colección añadida al fixture B115 por escritura directa del
+// modelo con objeto libre 0x4600 (distinto del 0x4300 del
+// scroll del fixture B27, como en B195) + stubs: Thumb bx lr
+// 0x4770@0x7100 para el IMP moved de VistaPrueba (ejercido al
+// drenar por la cadena genérica con handler, como en
+// B174/B180/B192) y ARM bx lr @0x7250 para el delegate de la
+// colección (no ejercido: ni la sonda ni el drenado lo
+// inician). Cierre del evento genérico: SOLO Ejecutar en
+// terminada, sin rama fallback de arnés en el código
+// (condición de destino en B189): aserción de pasos
+// incondicional (pasos==3 medido, Fatal si difiere). Contraste
+// en una frase: B192 fijó el moved sobre TABLA con pan (consumo
+// sin extracción, drenado genérico sin seleccionar); B195 fijó
+// el ended sobre COLECCIÓN con pan consumido+extraído sin
+// seleccionar nunca; aquí el moved sobre colección ni se
+// selecciona en la sonda ni al drenar, y la colección nunca
+// cambia en ningún tramo del retenido.
+func TestIdleMovedColeccionPanActivoB196(t *testing.T) {
+	m, scroll, ref := crearPullB115(t, true, true, 0)
+	m.Memoria.Escribir16(0x7100, 0x4770)     // touchesMoved: bx lr (Thumb, ejercido solo al drenar por la cadena generica)
+	m.Memoria.Escribir32(0x7250, 0xE12FFF1E) // collectionView:didSelectItemAtIndexPath:: bx lr (ARM, no ejercido si precede el bloque pan)
+	// Colección añadida al fixture (escritura directa del
+	// modelo, declarada): UICollectionView (0,150,320,200) con
+	// 6 títulos en rejilla simple.
+	const colObj = 0x4600
+	m.HLE.Instancias[colObj] = "UICollectionView"
+	m.HLE.Instancias[0x6004] = "DelegadoColeccion"
+	m.HLE.Metodos["DelegadoColeccion"] = map[string]uint32{"collectionView:didSelectItemAtIndexPath:": 0x7250}
+	m.HLE.Vistas[colObj] = &VistaUI{Objeto: colObj, Clase: "UICollectionView", Rect: [4]float32{0, 150, 320, 200}, Padre: 0x8000, NumeroLineas: 1, ScrollHabilitado: true, ColeccionTitulos: []string{"Uno", "Dos", "Tres", "Cuatro", "Cinco", "Seis"}, ColeccionSelItem: -1, ColeccionSelSec: -1, ColeccionDelegado: 0x6004}
+	m.HLE.Vistas[0x8000].Subvistas = append(m.HLE.Vistas[0x8000].Subvistas, colObj)
+	// Geometría/selección leídas POR OBSERVABLE del modelo:
+	vsCol := m.HLE.Vistas[colObj]
+	if vsCol == nil || vsCol.Clase != "UICollectionView" || len(vsCol.ColeccionTitulos) != 6 {
+		t.Fatalf("precondición vista colección=%+v, esperada UICollectionView con 6 títulos", vsCol)
+	}
+	if vsCol.Rect != [4]float32{0, 150, 320, 200} {
+		t.Fatalf("precondición frame colección=%v, esperado (0,150,320,200)", vsCol.Rect)
+	}
+	if vsCol.ColeccionSelSec != -1 || vsCol.ColeccionSelItem != -1 {
+		t.Fatalf("precondición selección colección=(%d,%d), esperado (-1,-1) capturada sin manipular", vsCol.ColeccionSelSec, vsCol.ColeccionSelItem)
+	}
+	selSecPrevia, selItemPrevio := vsCol.ColeccionSelSec, vsCol.ColeccionSelItem
+	// C1=(160,216): dentro del frame leído y en el ítem destino
+	// re-derivado por la regla de esta rama (sección simple:
+	// col=(x-effX)/anchoCelda, filaGlobal=(y-effY)/altoCelda,
+	// ítem=filaGlobal*columnas+col).
+	effX, effY := vsCol.Rect[0], vsCol.Rect[1]
+	cols := columnasColeccion(vsCol.Rect[2])
+	colDestino := int((160 - effX) / float32(anchoCeldaColeccion))
+	filaDestino := int((216 - effY) / float32(altoCeldaColeccion))
+	itemDestino := filaDestino*cols + colDestino
+	if !(160 >= vsCol.Rect[0] && 160 <= vsCol.Rect[0]+vsCol.Rect[2] && 216 >= vsCol.Rect[1] && 216 <= vsCol.Rect[1]+vsCol.Rect[3]) {
+		t.Fatalf("precondición: C1=(160,216) fuera del frame de la colección leído %v", vsCol.Rect)
+	}
+	if cols != 4 || colDestino != 2 || filaDestino != 0 || itemDestino != 2 || itemDestino >= len(vsCol.ColeccionTitulos) {
+		t.Fatalf("precondición: ítem destino re-derivado=(cols=%d col=%d fila=%d ítem=%d), esperado (4,2,0,2) válido", cols, colDestino, filaDestino, itemDestino)
+	}
+	// (a) Began directo en C0 que arma el pan sobre el scroll.
+	enviarPanB27(t, m, "began", 160, 40)
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (160,40) del began directo", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.panScroll != scroll {
+		t.Fatalf("precondición: panScroll=0x%X, esperado scroll del fixture 0x%X", m.panScroll, scroll)
+	}
+	// (b)+(c): ocupado, moved@C1 encolado, cierre sin preservar.
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "moved", 160, 216) // moved@C1 encolado sin entregar (dy=176>60)
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje: terminada=%v latch=%v panActivo=%v origen=(%v,%v) cola=%+v offsetY=%v selPrevia=(%d,%d)",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.panX0, m.panY0, m.colaToques, m.HLE.Vistas[scroll].ContentOffsetY, selSecPrevia, selItemPrevio)
+	// Pre-sonda completo:
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (160,40) del primer began", m.panActivo, m.panX0, m.panY0)
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el moved@C1", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesMoved:withEvent:" || it.x != 160 || it.y != 216 || it.bypass {
+		t.Fatalf("precondición moved=%+v, esperado moved (160,216) sin bypass dentro del ítem destino, != origen (160,40)", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesMoved:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 216 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesMoved (160,216)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if vsCol.ColeccionSelSec != selSecPrevia || vsCol.ColeccionSelItem != selItemPrevio {
+		t.Fatalf("precondición: selección pre-sonda=(%d,%d), esperado previo (%d,%d) intacto", vsCol.ColeccionSelSec, vsCol.ColeccionSelItem, selSecPrevia, selItemPrevio)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: ya refrescaba antes de la sonda (el pan recién armado no disparó)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	arranquesBase, controlUI0, colDiag0 := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesBase++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUI0++
+		}
+		if strings.Contains(e.Mensaje, "UICollectionView 0x") {
+			colDiag0++
+		}
+	}
+	if arranquesBase != 0 || controlUI0 != 0 || colDiag0 != 0 {
+		t.Fatalf("precondición bases: arranques=%d UIControl=%d UICollectionView=%d, esperado 0/0/0 antes de la sonda", arranquesBase, controlUI0, colDiag0)
+	}
+	offsetPrevio := m.HLE.Vistas[scroll].ContentOffsetY
+	// Sonda idle directa: el bloque pan consume por C1 ANTES
+	// de la cadena; la colección ni se alcanza. La extracción
+	// touchesEnded+coords no halla candidato (pendiente moved).
+	m.DespacharEventoUI()
+	arranquesSonda, controlUISonda, colDiagSonda := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesSonda++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUISonda++
+		}
+		if strings.Contains(e.Mensaje, "UICollectionView 0x") {
+			colDiagSonda++
+		}
+	}
+	t.Logf("tras sonda moved-coleccion-pan-activo: refrescando=%v panActivo=%v offsetY=%v arranques=%d UIControl=%d colDiag=%d activo=%v cola=%d entregadosDelta=%d eventosDelta=%d sel=(%d,%d)",
+		m.HLE.Vistas[ref].Refrescando, m.panActivo, m.HLE.Vistas[scroll].ContentOffsetY, arranquesSonda, controlUISonda, colDiagSonda, m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0, vsCol.ColeccionSelSec, vsCol.ColeccionSelItem)
+	if !refrescandoB74(t, m, ref) {
+		t.Fatal("la sonda no disparó el pullrefresh por el bloque pan (dy=176>60 con adjunto), esperado true exactamente una vez")
+	}
+	if arranquesSonda-arranquesBase != 1 {
+		t.Fatalf("Diag de arranques tras sonda=%d (base %d), esperado exactamente 1 atribuido a la sonda por C1", arranquesSonda, arranquesBase)
+	}
+	if m.panActivo {
+		t.Fatal("pan sigue activo tras la sonda, esperado cerrado por el bloque pan al consumir como gesto (tambien para moved)")
+	}
+	if m.HLE.Vistas[scroll].ContentOffsetY != 0 || m.HLE.Vistas[scroll].ContentOffsetY != offsetPrevio {
+		t.Fatalf("offsetY tras sonda=%v, esperado exactamente 0 (previo %v: aplicar pan descendente desde el tope clampea a 0)", m.HLE.Vistas[scroll].ContentOffsetY, offsetPrevio)
+	}
+	if vsCol.ColeccionSelSec != selSecPrevia || vsCol.ColeccionSelItem != selItemPrevio {
+		t.Fatalf("la sonda seleccionó el ítem pese a la precedencia del bloque pan (sel=(%d,%d), previa=(%d,%d)): la cadena ni se alcanza", vsCol.ColeccionSelSec, vsCol.ColeccionSelItem, selSecPrevia, selItemPrevio)
+	}
+	if colDiagSonda != 0 || controlUISonda != 0 {
+		t.Fatalf("Diag tras sonda: UICollectionView=%d UIControl=%d, esperado 0/0 (sin despacho en ningún eslabón)", colDiagSonda, controlUISonda)
+	}
+	if m.EventoActivo {
+		t.Fatal("la sonda inició un evento (delegate de la colección), esperado ninguno activo (la rama de consumo no inicia evento)")
+	}
+	if len(m.colaToques) != 1 || m.colaToques[0].sel != "touchesMoved:withEvent:" || m.colaToques[0].x != 160 || m.colaToques[0].y != 216 {
+		t.Fatalf("cola tras sonda=%+v, esperado el moved@C1 intacto (la extracción touchesEnded no halla candidato: el pendiente es moved)", m.colaToques)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesMoved:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 216 {
+		t.Fatalf("espejo tras sonda: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesMoved (160,216) recalculado al moved intacto",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 (el bloque pan retorna sin incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0 (sin iniciarEvento en la rama de consumo)", delta)
+	}
+	// Drenado por producción vía Ejecutar en terminada: el moved
+	// retenido ya no tiene pan (cerrado por la sonda), así que se
+	// entrega exactamente una vez por la cadena genérica con
+	// handler (endpoint de enviarToqueSelector que inicia el
+	// evento del IMP e incrementa ToquesEntregados sin sumar
+	// EventosBucle en este tramo: dyld.go:5498-5501, medido en
+	// B187/B192) SIN seleccionar el ítem nunca (solo touchesEnded
+	// corre el despachador de colección). Sin rama fallback de
+	// arnés en el código: el evento genérico se cierra SOLO por
+	// Ejecutar y los pasos quedan asertados de forma
+	// incondicional a su valor medido (3).
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	pasos := 0
+	for pasos < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos++
+	}
+	t.Logf("drenado moved-coleccion-pan-activo: via=Ejecutar-en-terminada pasos=%d activo=%v cola=%d sel=(%d,%d)", pasos, m.EventoActivo, len(m.colaToques), vsCol.ColeccionSelSec, vsCol.ColeccionSelItem)
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("drenado incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos)
+	}
+	if pasos != 3 {
+		t.Fatalf("pasos del drenado=%d, esperado exactamente 3 medidos (conteo asertado incondicional, sin fallback de arnés)", pasos)
+	}
+	if vsCol.ColeccionSelSec != selSecPrevia || vsCol.ColeccionSelItem != selItemPrevio {
+		t.Fatalf("el drenado del moved seleccionó el ítem (sel=(%d,%d), previa=(%d,%d)), esperado intacto (los moved no seleccionan ítems)", vsCol.ColeccionSelSec, vsCol.ColeccionSelItem, selSecPrevia, selItemPrevio)
+	}
+	colDiagTotal, arranquesTotal, controlUITotal := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UICollectionView 0x") {
+			colDiagTotal++
+		}
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesTotal++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUITotal++
+		}
+	}
+	if colDiagTotal != 0 {
+		t.Fatalf("Diag UICollectionView TOTAL=%d, esperado exactamente 0 en todo el escenario (el ítem nunca se seleccionó)", colDiagTotal)
+	}
+	if arranquesTotal != 1 {
+		t.Fatalf("Diag de arranques TOTAL=%d, esperado exactamente 1 (solo la sonda por bloque pan)", arranquesTotal)
+	}
+	if controlUITotal != 0 {
+		t.Fatalf("Diag UIControl TOTAL=%d, esperado exactamente 0 en todo el escenario", controlUITotal)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 1 {
+		t.Fatalf("tramo drenado: delta ToquesEntregados=%d, esperado exactamente 1 (endpoint genérico con handler incrementa al entregar el moved)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado exactamente 0 (el endpoint genérico de enviarToqueSelector inicia sin sumar EventosBucle, dyld.go:5498-5501, medido)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 1 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado exactamente 1 (solo el drenado genérico)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado exactamente 0 en todo el escenario (sonda 0 + drenado 0 en este contador)", delta)
+	}
+	if !refrescandoB74(t, m, ref) {
+		t.Fatal("el refresco no quedó iniciado tras la sonda, esperado true sostenido")
+	}
+	if m.panActivo {
+		t.Fatal("pan volvió a activo tras el drenado, esperado cerrado por el consumo de la sonda (sin began intermedio en este escenario)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna", m.Mensajes)
+	}
+	t.Logf("idle-moved-coleccion-pan-activo: el bloque pan precede a la cadena, consume sin extraer el moved y dispara una vez; el drenado generico entrega una vez sin seleccionar nunca (via=Ejecutar-en-terminada, pasos=3)")
+}

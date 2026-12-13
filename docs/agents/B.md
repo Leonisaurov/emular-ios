@@ -11659,6 +11659,86 @@
     corregir: la ausencia de consumo es el diseño B68 fijado
     tal cual. Tests-only sin producción. Sin began intermedio
     afirmado.
+  - SEGUIMIENTO B171 (commit `f778411`, tests-only):
+    CARACTERIZACIÓN del no-consumo del eslabón
+    `despacharNavItemUIKit` sin captura
+    (`TestIdleEndedNavItemSinPanB171`). Como segmentado/picker/
+    página/toolbar (B167–B170) y a diferencia de botón/tab/
+    tabla/colección/slider/stepper/switch, el despachador idle
+    de nav item EXIGE tracking: guarda B83 (`dyld.go:6806-6809`
+    en esta rama: `if !m.HLE.UIActiva || !m.navItemActivo {
+    return false }`, con su comentario «solo aplica con la
+    captura de began viva (tracking-gated)»). Escenario sin pan
+    (nunca began de scroll; `panActivo=false` y
+    `navItemActivo=false` leídos del modelo —sin began entregado
+    disfrazado de sin-pan—) + touchesEnded@C1=(290,22) pendiente
+    DENTRO del item derecho de la UINavigationBar del fixture
+    B83 verificado POR OBSERVABLE (frame leído de `HLE.Vistas`:
+    `(0,0,320,44)`; items derecho/izquierdo leídos vía getters
+    `rightBarButtonItem`/`leftBarButtonItem` tras fijarlos por
+    dispatch como en B83 (acción der: habilitado leída de
+    `ItemsBarra`); C1 dentro de la zona derecha re-derivado de
+    esos campos con la regla de esta rama: rel >=
+    ancho-`anchoSlotNav` (260), centro del slot) y fuera de
+    botón/tab/tabla/colección/slider/stepper/segmentado/picker/
+    página/toolbar anteriores en la cadena —declarado por
+    eslabón: sin modelos registrados asertado por lectura
+    (`len(HLE.Botones)==0` y ninguna vista UITabBar/
+    UITableView/UICollectionView/UISlider/UIStepper/
+    UISegmentedControl/UIPickerView/UIPageControl/UIToolbar en
+    `HLE.Vistas`; cada eslabón anterior retorna `false` por
+    ausencia de modelo)—), en terminada con latch liberado
+    B138 por camino real (bucle ocupado + ended encolado sin
+    entregar + cierre sin preservar, sin manipular
+    latch/`panActivo`/estado previo). Fixture declarado:
+    VistaPrueba registrada como en B27 (el fixture B83 no la
+    fija: IMP touchesEnded `0x7100` con stub Thumb `bx lr`
+    `0x4770@0x7100` que termina el genérico del drenado si
+    `Ejecutar` lo alcanza) y stub ARM `bx lr` `@0x7310` para la
+    acción der: del item derecho (no ejercido: sin captura no
+    hay disparo que terminar). MEDIDO en sonda (camino `||`
+    con líneas): guarda-latch pasa → B143 no sale →
+    solo-began no aplica → bloque pan no entra
+    (`panActivo=false`) → guarda no-ended deja pasar ended →
+    botón/tab/tabla/colección/slider/stepper/segmentado/picker/
+    página/toolbar retornan `false` →
+    `despacharNavItemUIKit` retorna `false` en su guarda de
+    tracking (`dyld.go:6806-6809`: exige `navItemActivo`, que
+    el escenario sin began no cumple — condición exacta que
+    falta, fijada como hecho medido) → el resto de la cadena
+    no consume en este fixture y la abstención de
+    B160-corrección sale sin evento ni extracción. Observables
+    asertados tras la sonda: sin despacho (Diag
+    UINavigationBar == 0 y UIControl == 0,
+    `EventoActivo==false`), cola intacta con el ended por
+    sel/coords reasertadas, `navItemActivo` sigue `false`,
+    Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 asertados.
+    Log literal: `activo=false cola=1 UIControl=0 navDiag=0
+    entregadosDelta=0 eventosDelta=0`. Drenado por producción
+    vía `Ejecutar` en terminada (hasta el IMP touchesEnded de
+    VistaPrueba, stub declarado): el ended se entrega
+    exactamente una vez contada por la vía genérica
+    (Δ`ToquesEntregados` TOTAL == 1 atribuido solo al
+    drenado, endpoint con handler `dyld.go:5501` en esta
+    rama; Δ`EventosBucle` TOTAL == 0: la vía genérica no lo
+    incrementa) SIN despachar el item (sin captura tampoco al
+    drenar: el despachador exige tracking en ambos caminos),
+    Diag UINavigationBar TOTAL == 0, cola vacía, sin marcas.
+    CIERRE rotulado con exactitud desde la cabecera: el
+    genérico del drenado NO termina por
+    `Ejecutar`-en-terminada dentro del presupuesto acotado
+    (100 pasos, fijado por bifurcación+log medido:
+    `pasos=100 activo=true` antes del cierre por arnés, sin
+    aserción inalcanzable sobre el bucle), así que su evento
+    se cierra por `SvcEventoFin` de arnés
+    (`cerrarEventoPanB27`) rotulado `SvcEventoFin-de-arnes`
+    en log y aserciones —sin afirmar «drenado por producción»
+    ni «el stub lo termina» para ese cierre—; la entrega
+    contada del ended ocurrió al drenar (Δ==1 antes del
+    cierre), y ningún item se despachó. No hay consumo que
+    corregir: la ausencia de consumo es el diseño B83 fijado
+    tal cual. Tests-only sin producción. Sin began intermedio
+    afirmado.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

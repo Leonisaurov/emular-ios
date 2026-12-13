@@ -21150,3 +21150,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A106 en curso; B164 asignada.
+
+### 2026-12-13 — A106 integrada (ausencia medida de bloques ==29; salto 28→36 en prosa); A107 asignada
+- Objetivo: integrar A106-VEINTINUEVE-PASOS (predicado pasosPropios==29) tras crítica APROBAR.
+- Hecho: cherry-pick `550b065`+`41a08d7`+`4945367` (solo aditivo: bloque veintinueve106 en `recompilador/perfil/main.go` por predicado exacto sobre `lista59` sin hardcodear ni constantes de histograma en código —grep del crítico de 36/0x6A10E/513 en main.go sin coincidencias en predicado/emisión—, DISENO §8 con la observación del salto en prosa, handoff A) → `main` (`d3b77fe`..`e491728`). Resultado confirmado por el crítico en corrida sana propia separando stdout/stderr (431+9=440, sin ENOSPC con 955 MiB libres): AUSENCIA — ningún bloque con 29 pasos (`A106_RESUMEN veintinuevePasos=0 … rango11100A67Bloques=23 rango11100A67Pasos=818 dentroDeRango=true`, idéntico campo a campo), reconciliación ==11..==29 (15≤23, 305≤818) de la corrida presente. Histograma recomputado por crítico y autor: {28:3, 29:0, 30:0, 31:0, 32:0, 33:0, 34:0, 35:0, 36:1} con la clave ==36 `thumb:0x6A10E` (extender OpCPU 50) y su grupo literal coincidente; [36-100]=8 bloques/513 pasos con cierre 15+8=23 y 305+513=818 contra A67 de la misma salida. Invariantes: A36 `identicas=229`, A59 n=103/suma=1663693, A65 ceros=34, snapshots=1000000, conteos A38-A105 intactos. Verificado en destino: gate `./recompilador ./cpu` verde tras el cherry-pick. Creada A107-TREINTA-PASOS (==30, disciplina consecutiva de la serie) asignada a A.
+- Comando: `git cherry-pick 550b065 41a08d7 4945367`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
+- Salida: cherry-pick limpio; tests `ok` (`recompilador 1.978s / cpu 0.010s` en destino).
+- Estado: HECHO. Siguiente vía: B164-crítica en curso; A107 asignada.

@@ -10455,7 +10455,7 @@
     bypass encolado en el paso 8): la sonda NO sale por el
     guard B143 (pendiente moved) ni consume por el bloque pan
     (`panActivo=false`), pero CAE al fallback idle de tap
-    (`dyld.go:7581-7594` en esta rama) que sintetiza un
+    (`dyld.go:7671-7684` en esta rama) que sintetiza un
     `touchesEnded` genérico con las coords C1 del moved
     pendiente (IMP genérico de VistaPrueba = el que marca
     «BYPASS» en este fixture) sin incrementar
@@ -10472,9 +10472,9 @@
     Δ`ToquesEntregados`==0 asertado y Δ`EventosBucle`==0) y el
     drenado por producción entrega cada ítem exactamente una
     vez en 9 pasos: bypass primero por su camino (marca única,
-    conteo estricto; endpoint con handler `dyld.go:5435`),
+    conteo estricto; endpoint con handler `dyld.go:5514`),
     moved después por la cadena genérica con handler
-    (`dyld.go:5501`), Δ`ToquesEntregados` del tramo == 2
+    (`dyld.go:5580`), Δ`ToquesEntregados` del tramo == 2
     atribuido, Diag total sigue == 1 (sin redisparo),
     refrescando false sostenido, pan sigue cerrado, cola
     vacía. Gate completo verde con el arreglo (B27/pull

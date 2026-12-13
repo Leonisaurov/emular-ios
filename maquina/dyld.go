@@ -7657,6 +7657,17 @@ func (m *Maquina) despacharToquesUIKit() bool {
 	if m.despacharSwitchUIKit(x, y, "idle") {
 		return true
 	}
+	// B153: con un toque pendiente que NO es un ended (p. ej.
+	// un moved encolado), no sintetices un touchesEnded
+	// genérico con sus coords en el fallback de tap de abajo:
+	// ese evento espurio se entregaría además del ítem
+	// encolado (doble lectura medido: marca del IMP genérico
+	// en la sonda + entrega propia posterior del ítem). Sin
+	// pendiente, o con pendiente touchesEnded, el fallback de
+	// tap sigue como hasta ahora.
+	if m.tocoPendiente && m.colaToqueSel != "touchesEnded:withEvent:" {
+		return false
+	}
 	m.ToquesUIKit = true
 	for k := uint32(0); k < 7; k++ {
 		w := m.Memoria.Leer32(0xBDBDC + k*4)

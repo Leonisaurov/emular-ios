@@ -16564,6 +16564,112 @@
     == todos los Δ; drenado == 0 porque no queda nada), cola
     vacía. Sin began/moved intermedio afirmado fuera del began
     armado declarado.
+  - SEGUIMIENTO B224 (commit `6e501d96`, tests-only): precedencia
+    del bloque pan con moved pendiente sobre un
+    UIBarButtonItem de UINavigationBar y pan armado desde fuera,
+    coords != origen (`TestIdleMovedNavPanActivoB224`):
+    complemento con nav bar de B212 (moved sobre picker con pan:
+    consume sin extraer, drenado genérico sin cambiar la
+    selección) y B208 (moved sobre segmentado con pan).
+    Verificación previa del encargo: el texto recibido describe
+    exactamente este escenario (moved sobre nav bar item con
+    coords!=origen, pan armado desde fuera del control como en
+    B223, precedencia del bloque pan sin accionar nunca el ítem)
+    y coincide con la lectura de esta rama; sin discrepancia
+    —la captura began de nav bar precede a la de pan en esta
+    rama (tras toolbar), por eso el armado va fuera del frame y
+    se aserta `navItemActivo==false` tras armar; y sin pan el
+    moved tampoco consume por su guarda según B83/B171: aquí
+    manda el bloque pan—. Secuencia real sin manipular
+    latch/`panActivo`: (a) began@C0=(160,40) entregado directo
+    FUERA de la nav bar sobre el scroll que ARMA el pan (origen
+    leído de `panX0/panY0`, `panScroll` leído, `navItemActivo==false`
+    leído tras armar; adjunto de refresh del escenario
+    B115/B223: el disparo del pull en la sonda es la evidencia
+    fuerte junto al offset); (b) evento ocupado abierto y
+    touchesMoved@C1=(290,172) encolado SIN entregar por
+    `EnviarToque` moved con bucle ocupado, DENTRO del ítem
+    derecho de la UINavigationBar añadida al fixture verificado
+    POR OBSERVABLE (geometría leída del modelo: nav bar
+    `(0,150,320,44)` con ítems izquierdo y derecho en zonas
+    laterales de 60pt de esta rama; ítem destino re-derivado por
+    la regla de esta rama (relX>=ancho-60 zona derecha ==
+    «Der»); estado previo capturado sin manipularlo: sin acción
+    ejercida en ningún tramo previo, Diag UINavigationBar==0) y
+    con coords != origen (dy=132>60 desde C0, declarado: ejerce
+    la rama de consumo con disparo de pullrefresh por el
+    adjunto); (c) cierre sin preservar ⇒ terminada con latch
+    liberado B138 por camino real. Fixture declarado: nav bar
+    añadida al fixture B115 por escritura directa del modelo con
+    objeto libre `0x4d00` (distinto del `0x4300` del scroll del
+    fixture B27, como en B223; vista UINavigationBar
+    `(0,150,320,44)` con ítems Izq/Der habilitados y acciones
+    registradas) + stubs: Thumb `bx lr` `0x4770@0x7100` para el
+    IMP moved de VistaPrueba (ejercido al drenar por la cadena
+    genérica con handler, como en B212) y ARM `bx lr`
+    `@0x7300/0x7310` para las acciones de los ítems (no
+    ejercidos: ni la sonda ni el drenado las inician). MEDIDO en
+    sonda (precedencia trazada con líneas de esta rama):
+    guarda-latch pasa → guard B143 no sale (pendiente no bypass)
+    → guarda solo-began no aplica (sel moved) → BLOQUE PAN rama
+    de consumo con coords!=origen (`dyld.go:7520` en esta rama:
+    `aplicarPan(x,y)`, `:7521`; dispara el pullrefresh una vez
+    si dy>umbral con adjunto —dy=132>60 en el tope, Diag de
+    arranques atribuido a la sonda sobre la base pre-sonda—;
+    cierra el pan como gesto consumido también para moved
+    —`panActivo=false` incondicional en la rama, `:7522`—;
+    extracción por touchesEnded+C1 excluyendo bypass NO
+    encuentra candidato porque el pendiente es moved (`:7534`:
+    el ítem moved queda intacto en cola, `tocoPendiente`
+    recalculado a él `:7543-7545`); retorna `true` sin iniciar
+    evento — la cadena idle (nav bar/…) ni se alcanza). Log
+    literal: `refrescando=true panActivo=false offsetY=0
+    arranques=1 UIControl=0 navDiag=0 activo=false cola=1
+    entregadosDelta=0 eventosDelta=0 navItemActivo=false`.
+    Observables asertados tras la sonda: pan cerrado por consumo,
+    pull disparado exactamente una vez (refrescando true por
+    getter), offset del scroll exactamente el previo leído del
+    modelo (0: en el tope, dy descendente clampea a 0), nav bar
+    NO accionada (`navItemActivo==false` leído, Diag
+    UINavigationBar sin delta, sin marcas, `EventoActivo==false`:
+    el consumo no inicia evento en esta rama), moved intacto en
+    cola por sel/coords reasertadas con espejo recalculado a él,
+    Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 en la sonda
+    atribuidos a la vía del bloque pan (retorna antes de
+    incrementar e iniciar). Después drena por producción
+    (`Ejecutar` en terminada, AtenderFlujoEventos): el moved se
+    entrega exactamente una vez por la cadena genérica con el
+    pan ya cerrado por la sonda —endpoint de
+    `enviarToqueSelector` con handler (`dyld.go:5498-5501`:
+    inicia el evento del IMP e incrementa `ToquesEntregados`
+    sin sumar `EventosBucle` en este tramo, Δ`ToquesEntregados`
+    drenado==1 y Δ`EventosBucle` drenado==0 medidos, como en
+    B187/B212) SIN accionar el ítem nunca: condicionado a la
+    captura armada, sin `navItemActivo` el moved no alcanza el
+    despachador, y aun con captura armada el despachador de nav
+    bar solo aplica para touchesEnded en esta rama (despachador
+    de nav bar invocado solo bajo touchesEnded en
+    `enviarToqueSelector`; conteo estricto `navItemActivo==false`
+    y Diag de nav bar==0 de principio a fin del drenado del
+    moved). Sin ended de cierre afirmado en este escenario
+    (como en B212): la secuencia termina con el drenado del
+    moved —cola vacía, sin acción—; ningún tramo acciona el
+    ítem de principio a fin. Δ totales por tramos (sonda 0/0 +
+    drenado 1/0), refrescando true sostenido desde la sonda, pan
+    sigue cerrado (sin began intermedio), sin marcas. La vía de
+    cierre del evento genérico al drenar es SOLO `Ejecutar` en
+    terminada, SIN rama fallback de arnés en el código
+    (condición de destino en B189): la aserción de pasos es
+    incondicional en el test (exactamente 3 pasos, Fatal si
+    difiere; medido, sin cierre por arnés en este pin ni en el
+    código). Contraste obligatorio en una frase: B212 fijó el
+    moved sobre PICKER con pan (consumo sin extracción, drenado
+    genérico sin cambiar la selección); B223 fijó el ended sobre
+    NAV BAR con pan consumido+extraído sin accionar nunca el
+    ítem; aquí el moved sobre nav bar ni se acciona en la sonda
+    ni al drenar, y el ítem nunca cambia en ningún tramo del
+    retenido. Sin began/moved intermedio afirmado fuera de los
+    declarados (armado + retenido).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

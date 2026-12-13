@@ -10388,6 +10388,54 @@
     tramo. Sin doble entrega, pérdida ni disparo atribuible
     al guard/extracción: tests-only sin producción. Sin began
     intermedio afirmado.
+  - SEGUIMIENTO B152 (commit `2210394`, tests-only): sin-pan
+    [moved@C1, bypass@C2] coords DISTINTAS
+    (`TestPullDespacharSinPanMovedBypassB152`): C1=(160,180),
+    C2=(160,200). Secuencia real SIN manipulación de latch ni
+    de orden, en este orden exacto: (1) began directo del pan
+    (captura real); (2) ended directo SIN evento ocupado
+    abierto que dispara una vez y cierra el pan
+    (`panActivo=false` medido) + `endRefreshing` (base Diag
+    total == 1 asertada); (3) evento ocupado abierto,
+    moved@C1 encolado PRIMERO por `EnviarToque` moved,
+    bypass-ended@C2 detrás por `encolarToqueVista` real;
+    (4) cierre del ocupado sin preservar ⇒ terminada con latch
+    liberado B138 POR CAMINO REAL (el moved ya estaba encolado
+    al cerrar; sin tocar el latch a mano, a diferencia de
+    B144). Fixture declarado además: stub terminante Thumb
+    (`bx lr` = `0x4770` en `0x7100`, entrada `0x7101`) para el
+    IMP `touchesMoved` de VistaPrueba — sin él el evento
+    genérico del moved no termina nunca en el fixture B27
+    (memoria a cero; MEDIDO: 200000 pasos `Ejecutar(1)`,
+    `eventoActivo=true`, bypass retenido en cola con
+    `mensajes=[]`) y el bypass FIFO detrás no saldría jamás;
+    con el stub el drenado completo tarda 8 pasos. Es
+    completado de fixture, no producción: el bloqueo sin stub
+    se declara atribuible al fixture, no al guard/extracción.
+    Pre-sonda completo asertado (terminada, latch liberado,
+    panActivo=false por el cierre real, ambos ítems
+    sel/coords/bypass/vista, espejo a C2 del bypass,
+    refrescando false tras `endRefreshing`, sin marcas).
+    MEDIDO en sonda: sale en el guard B143 sin consumir
+    (pendiente bypass@C2 sin ended legado@C2; además
+    panActivo=false) — sin delta Diag sobre la base 1,
+    refrescando false, pan sigue cerrado, AMBOS intactos en
+    orden, Δ`ToquesEntregados`==0 asertado y Δ`EventosBucle`
+    ==0 (log literal: `refrescando=false panActivo=false
+    cola=2 entregadosDelta=0`). Drenado posterior por
+    producción paso a paso (`Ejecutar` en terminada →
+    `AtenderFlujoEventos`: moved primero por la cadena
+    genérica con el pan ya cerrado —endpoint con handler,
+    IMP ≠ 0, `dyld.go:5501` en esta rama—, bypass después por
+    su camino con handler, `dyld.go:5435`): cada ítem
+    exactamente una vez — moved a la cadena genérica SIN
+    redisparar (Diag total sigue == 1, refrescando false
+    sostenido), bypass marca «BYPASS» única (conteo
+    estricto) — Δ`ToquesEntregados` del tramo == 2 atribuido
+    (moved `5501` + bypass `5435`), pan sigue cerrado (sin
+    began intermedio), cola vacía, Δ`EventosBucle` 0 por
+    tramo. Sin doble entrega, pérdida ni disparo espurio
+    atribuible a guard/extracción: tests-only sin producción.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

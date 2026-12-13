@@ -7585,6 +7585,16 @@ func (m *Maquina) despacharToquesUIKit() bool {
 			return false
 		}
 	}
+	// B156: un pendiente touchesBegan es inicio de un gesto
+	// NUEVO, no desplazamiento del pan armado: jamás apliques
+	// el pan anterior con sus coords (su entrega real rearme
+	// sin aplicar el pan anterior, como la captura began de
+	// enviarToqueSelector). El moved pendiente SÍ es
+	// desplazamiento legítimo del gesto armado y sigue
+	// consumiendo en el bloque pan de abajo (B148).
+	if m.tocoPendiente && m.colaToqueSel == "touchesBegan:withEvent:" {
+		return false
+	}
 	if m.panActivo {
 		if x != m.panX0 || y != m.panY0 {
 			m.aplicarPan(x, y)

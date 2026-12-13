@@ -12988,11 +12988,11 @@
     (pendiente no bypass) → guarda solo-began no aplica (sel
     moved) → BLOQUE PAN: rama de consumo NO corre porque
     coords==origen (su condición `x != panX0 || y != panY0`
-    falso, `dyld.go:7520` en esta rama) → SUB-RAMA DE TAP: NO
+    falso, `dyld.go:7599` en esta rama) → SUB-RAMA DE TAP: NO
     desarma con moved pendiente (condición de B158 en esta rama
-    `dyld.go:7558`: solo desarma sin pendiente o con pendiente
+    `dyld.go:7637`: solo desarma sin pendiente o con pendiente
     touchesEnded, verificada literal) → GUARDA NO-ENDED
-    (`dyld.go:7586`: retorna `false` para todo sel !=
+    (`dyld.go:7665`: retorna `false` para todo sel !=
     touchesEnded antes de la cadena; el switch ni se alcanza).
     Observables asertados tras la sonda: pan SIGUE ARMADO con
     `panX0/panY0`==C0 intactos leídos del modelo (no solo
@@ -13016,7 +13016,7 @@
     test) SIN togglear el switch nunca en ese tramo (los moved
     no togglean switches en la entrega real: el despachador de
     switch solo corre para touchesEnded, verificado por lectura
-    de `enviarToqueSelector` en esta rama —`dyld.go:5481`—;
+    de `enviarToqueSelector` en esta rama —`dyld.go:5560`—;
     conteo estricto `SwitchOn`==previo y Diag UISwitch==0 tras
     el drenado). El ended de cierre declarado a las mismas coords
     C0 (tap sin desplazamiento desde el origen aún armado) se

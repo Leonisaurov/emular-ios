@@ -7565,6 +7565,26 @@ func (m *Maquina) despacharToquesUIKit() bool {
 	// Pan (B27): un ended idle con arrastre en curso se consume como
 	// el directo (sin despachar tap); sin desplazamiento es un tap y
 	// sigue el orden normal de abajo.
+	// B143: si el ítem pendiente (último encolado) es BYPASS y
+	// NO hay ningún ended legado con estas coords en la cola,
+	// no consumas las coords del bypass como ended del pan
+	// (doble lectura del mismo ítem: coords-pan aquí + entrega
+	// bypass después): sale por este guard sin tocar el pan ni
+	// caer a la cadena idle de abajo. Con ended legado presente
+	// (p. ej. bypass detrás con mismas coords, B141) el bloque
+	// pan consume el legado como hasta ahora.
+	if m.tocoPendiente && len(m.colaToques) > 0 && m.colaToques[len(m.colaToques)-1].bypass {
+		hayLegado := false
+		for _, it := range m.colaToques {
+			if !it.bypass && it.sel == "touchesEnded:withEvent:" && it.x == x && it.y == y {
+				hayLegado = true
+				break
+			}
+		}
+		if !hayLegado {
+			return false
+		}
+	}
 	if m.panActivo {
 		if x != m.panX0 || y != m.panY0 {
 			m.aplicarPan(x, y)

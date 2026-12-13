@@ -13959,9 +13959,10 @@ func TestIdleEndedSliderPanActivoB199(t *testing.T) {
 // por la cadena genérica con el pan ya cerrado por la sonda
 // (IMP moved de VistaPrueba, endpoint con handler que
 // incrementa ToquesEntregados sin sumar EventosBucle en este
-// tramo, dyld.go:5498-5501) SIN capturar el slider nunca (los
-// moved no capturan sliders: el despachador de slider solo fija
-// valor para touchesEnded). Sin ended de cierre afirmado en
+// tramo, dyld.go:5577-5580) SIN capturar el slider nunca (sin
+// sliderActivo, moved no fija valor —dyld.go:5265 exige captura
+// armada y aquí nunca se arma—; la cadena de envío solo-ended
+// tampoco lo alcanza). Sin ended de cierre afirmado en
 // este escenario (como en B196): la secuencia termina con el
 // drenado del moved —cola vacía, valor intacto—; ningún tramo
 // captura el slider de principio a fin. Fixture declarado:

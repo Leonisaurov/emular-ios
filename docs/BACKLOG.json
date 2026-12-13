@@ -4885,12 +4885,25 @@
       "prioridad": 4,
       "dependencias": ["B177-IDLE-MOVED-BOTON-ORIGEN-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo dentro del frame del botón verificado por observable) + segundo touchesBegan@C0 pendiente sobre el botón con coords == origen exactas asertadas en el ítem: sonda fija salida por la guarda solo-began (pan armado intacto con origen C0, botón no accionado, began intacto en cola) con Δ atribuidos por tramos y líneas", "drenado: el began retenido rearme el pan con el mismo origen C0 sin accionar el botón; ended de cierre a C0 acciona el botón exactamente una vez atribuida solo a ese tramo; totales atribuidos por tramos, cola vacía", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B177 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "aafe119",
       "evidencia": "B177 integrada (moved en el origen sobre botón con pan: ni consume ni desarma en sonda —condición B158 de la sub-rama de tap—, drenado por bloque moved sin accionar nunca el botón retenido, PASS en destino); el began en el origen sobre botón con pan armado (guarda solo-began anterior al bloque pan: sonda sin consumo y rearme con el mismo origen al drenar) no está fijado (B157 lo fijó sin botón de por medio y B176 con coords!=origen)",
       "proxima_accion": "Medir began en origen sobre botón con pan armado por la sonda idle y fijar salida por guarda solo-began y rearme con mismo origen al drenar"
+    },
+    {
+      "id": "B179-IDLE-ENDED-TAB-PANACTIVO",
+      "objetivo": "Medir la precedencia del bloque pan con ended pendiente sobre un item de tab bar y pan armado (coords != origen): la sonda debe consumir por la rama de consumo del bloque pan (aplica pan, dispara pull si dy>umbral, extrae el ended) sin seleccionar el tab nunca —ni en sonda ni al drenar—",
+      "prioridad": 4,
+      "dependencias": ["B178-IDLE-BEGAN-BOTON-ORIGEN-PANACTIVO"],
+      "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo) + ended@C1 pendiente sobre el item destino de la tab bar del fixture (hit verificado por observable; coords != origen declaradas; adjunto según tu escenario B115 si aplica): sonda fija consumo por bloque pan (pull/offset atribuidos a la sonda, extracción del ended) sin seleccionar el tab (conteo estricto Diag/selección==0)", "drenado sin repetición: la selección nunca cambia en todo el escenario (conteo estricto), Δ totales atribuidos por tramos, cola vacía; cierre rotulado con exactitud", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B178 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "c7c726b",
+      "evidencia": "B178 integrada (began en el origen sobre botón con pan: guarda solo-began anterior al bloque pan, rearme con el mismo origen al drenar sin accionar nunca el retenido y acción única solo en el ended de cierre, PASS en destino) — con B178 la rejilla sobre botón con pan queda completa en los tres sel × {==origen, !=origen}—; la precedencia del bloque pan sobre un segundo control consumidor (tab bar) con coords!=origen no está fijada (B173 la fijó para botón)",
+      "proxima_accion": "Medir ended sobre tab con pan armado por la sonda idle y fijar consumo por bloque pan sin seleccionar nunca el tab"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

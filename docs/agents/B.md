@@ -10426,8 +10426,8 @@
     producción paso a paso (`Ejecutar` en terminada →
     `AtenderFlujoEventos`: moved primero por la cadena
     genérica con el pan ya cerrado —endpoint con handler,
-    IMP ≠ 0, `dyld.go:5501` en esta rama—, bypass después por
-    su camino con handler, `dyld.go:5435`): cada ítem
+    IMP ≠ 0, `dyld.go:5580` en esta rama—, bypass después por
+    su camino con handler, `dyld.go:5514`): cada ítem
     exactamente una vez — moved a la cadena genérica SIN
     redisparar (Diag total sigue == 1, refrescando false
     sostenido), bypass marca «BYPASS» única (conteo

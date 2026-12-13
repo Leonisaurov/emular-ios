@@ -2163,9 +2163,9 @@ func TestPullDespacharSinPanMovedBypassB152(t *testing.T) {
 	// Drenado posterior por producción (Ejecutar en terminada
 	// → AtenderFlujoEventos: moved primero por la cadena
 	// genérica con el pan ya cerrado —endpoint con handler
-	// (IMP de touchesMoved ≠ 0 en este fixture), dyld.go:5501
+	// (IMP de touchesMoved ≠ 0 en este fixture), dyld.go:5580
 	// en esta rama— y bypass después por su camino con
-	// handler a la vista destino, dyld.go:5435): cada ítem
+	// handler a la vista destino, dyld.go:5514): cada ítem
 	// exactamente una vez, sin redisparo del pull.
 	eventos1 := m.HLE.EventosBucle
 	entregados1 := m.ToquesEntregados
@@ -2188,7 +2188,7 @@ func TestPullDespacharSinPanMovedBypassB152(t *testing.T) {
 		t.Fatalf("marcas=%q, esperado [BYPASS] exactamente una vez (solo el bypass; el moved no marca IMP bypass)", m.Mensajes)
 	}
 	if delta := m.ToquesEntregados - entregados1; delta != 2 {
-		t.Fatalf("delta ToquesEntregados en drenado=%d, esperado exactamente 2 (moved genérico con handler dyld.go:5501 + bypass dyld.go:5435, una entrega cada uno)", delta)
+		t.Fatalf("delta ToquesEntregados en drenado=%d, esperado exactamente 2 (moved genérico con handler dyld.go:5580 + bypass dyld.go:5514, una entrega cada uno)", delta)
 	}
 	arranquesDiag := 0
 	for _, e := range m.Diag.Eventos() {

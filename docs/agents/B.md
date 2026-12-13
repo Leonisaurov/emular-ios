@@ -10590,7 +10590,7 @@
     ítem began@C2 con x/y en el ítem, espejo a C2, bases
     Diag/UIControl == 0). MEDIDO en sonda: el bloque pan idle
     SÍ consume las coords C2 del began pendiente — su
-    condición (`dyld.go:7509-7510` en esta rama) solo exige
+    condición (`dyld.go:7598-7599` en esta rama) solo exige
     `panActivo` y coords != origen, NO mira el sel del
     pendiente (guard B143 tampoco sale: pendiente no bypass;
     la guarda B153/B154 queda después del bloque pan y ni se
@@ -10598,7 +10598,7 @@
     el pull una vez (dy=100>60; Diag arranques == 1 atribuido
     a la sonda, refrescando true), cierra el pan como un
     ended consumido (`panActivo=false` medido,
-    `dyld.go:7511-7512`), y la extracción por
+    `dyld.go:7600-7601`), y la extracción por
     `touchesEnded`+C2 no encuentra candidato (el pendiente
     es began: cola intacta, `tocoPendiente` recalculado a él;
     Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 en la sonda).

@@ -5405,12 +5405,25 @@
       "prioridad": 4,
       "dependencias": ["B203-IDLE-ENDED-STEPPER-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real fuera del stepper (origen C0 leído del modelo, stepperActivo==false tras armar) + moved@C1 pendiente sobre el stepper del fixture (hit verificado por observable; coords != origen declaradas; adjunto según tu escenario B115 si aplica): sonda fija consumo por bloque pan (pull/offset atribuidos a la sonda), stepper NO incrementado (valor==previo leído), extracción nula declarada (la búsqueda touchesEnded no casa el moved)", "drenado: el moved se entrega exactamente una vez por su vía real declarada SIN incrementar el stepper nunca (sin autorepeat modelado: moved con stepperActivo tampoco aplica paso, verificado por lectura; conteo estricto valor==previo y Diag==0 en todo el escenario), Δ totales atribuidos por tramos; ended de cierre declarado sin disparo espurio y con su atribución exacta si incrementa el stepper", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B203 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "ec36868",
       "evidencia": "B203 integrada (ended sobre stepper con pan armado desde fuera: el bloque pan consume+extrae antes que la cadena, stepper nunca incrementado con valor 25 intacto, PASS en destino); el moved pendiente sobre stepper con pan armado y coords!=origen (bloque pan consume sin extraer el moved, drenado sin incrementar nunca el stepper) no está fijado (B200 lo fijó para slider y B196 para colección)",
       "proxima_accion": "Medir moved sobre stepper con pan armado por la sonda idle y fijar consumo, no-extracción y drenado sin incrementar nunca el stepper"
+    },
+    {
+      "id": "B205-IDLE-BEGAN-STEPPER-PANACTIVO",
+      "objetivo": "Medir la guarda solo-began con began pendiente sobre un UIStepper y pan armado desde fuera (coords != origen): la sonda debe salir sin consumir por la guarda (anterior al bloque pan) sin incrementar el stepper; al drenar, la captura began de stepper (anterior a la de pan, como en B201/B202) toma el gesto sin incrementar y el pan conserva el origen C0; el ended de cierre incrementa exactamente una vez",
+      "prioridad": 4,
+      "dependencias": ["B204-IDLE-MOVED-STEPPER-PANACTIVO"],
+      "criterios_aceptacion": ["test con pan armado por began real fuera del stepper (origen C0 leído del modelo, stepperActivo==false tras armar) + segundo touchesBegan@C1 pendiente sobre el stepper del fixture (hit verificado por observable; coords != origen declaradas): sonda fija salida sin consumo por la guarda solo-began (pan armado intacto con origen C0, stepper no incrementado, began intacto en cola) con Δ atribuidos por tramos y líneas", "drenado: la captura began de stepper toma el gesto sin incrementar (stepperActivo leído, valor==previo, pan conserva origen C0 sin rearmar —hecho medido análogo a B201—); ended de cierre declarado sin disparo espurio e incrementando exactamente una vez atribuido solo a ese tramo", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B204 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "facfd30",
+      "evidencia": "B204 integrada (moved sobre stepper con pan armado desde fuera: el bloque pan consume sin extraer el moved y el drenado genérico nunca incrementa el stepper —moved sin autorepeat condicionado por lectura—, PASS en destino; rango total 403 inserciones corregido por el crítico) — con B204 la columna stepper con pan queda en ended/moved—; el began pendiente sobre stepper con pan armado desde fuera y coords!=origen (guarda solo-began anterior al bloque pan; drenado por captura de stepper sin incrementar y pan conservando C0, como en B201 con slider) no está fijado (B201 lo fijó para slider y B193 para tabla)",
+      "proxima_accion": "Medir began sobre stepper con pan armado desde fuera por la sonda idle y fijar salida por guarda solo-began, captura de stepper al drenar sin incrementar y pan con origen C0 intacto"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

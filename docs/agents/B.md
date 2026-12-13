@@ -12072,6 +12072,85 @@
     alcanza el bloque pan en la sonda y el botón nunca se
     acciona en ningún tramo del retenido. Sin began intermedio
     afirmado fuera de los dos declarados (armado + pendiente).
+  - SEGUIMIENTO B177 (commit `b6145a9`, tests-only): moved
+    pendiente EN EL ORIGEN sobre un botón con pan armado
+    (`TestIdleMovedBotonOrigenPanActivoB177`): complemento con
+    botón de B158 (moved en origen sin botón: la sub-rama de tap
+    NO desarma con moved pendiente por la condición de B158 y
+    frena la guarda no-ended, con el pan armado intacto) y
+    simétrico en origen de B174 (moved sobre botón con
+    coords!=origen: la rama de consumo lo consumía). Secuencia
+    real sin manipular latch/`panActivo`: (a) began@C0=(80,120)
+    entregado directo sobre el scroll que ARMA el pan con origen
+    C0 y cae ADEMÁS dentro del frame efectivo del botón leído
+    POR OBSERVABLE (`HLE.Botones[0x5000]`: (20,100,120,44); C0
+    dentro re-derivado de esos campos; `panScroll`/origen leídos
+    del modelo tras el armado; adjunto de refresh del escenario
+    B115: con coords==origen el moved no debe disparar el pull en
+    ningún tramo); (b) evento ocupado abierto y
+    touchesMoved@C0 encolado SIN entregar por `EnviarToque`
+    moved con bucle ocupado, con coords IGUALES al origen exacto
+    (x/y del ítem == `panX0/panY0` asertadas en pre-sonda; espejo
+    sel==touchesMoved verificado); (c) cierre sin preservar ⇒
+    terminada con latch liberado B138 por camino real. Stubs
+    declarados: Thumb `bx lr` `0x4770@0x7100` para el IMP moved
+    de VistaPrueba (no ejercido: el drenado va por el bloque
+    moved, que retorna antes del IMP, como en B158/B174) y ARM
+    `bx lr` `@0x7000` para la acción del botón (ejercido solo en
+    el cierre). MEDIDO en sonda (camino trazado con líneas de
+    esta rama): guarda-latch pasa → guard B143 no sale
+    (pendiente no bypass) → guarda solo-began no aplica (sel
+    moved) → BLOQUE PAN: rama de consumo NO corre porque
+    coords==origen (su condición `x != panX0 || y != panY0`
+    falso, `dyld.go:7520` en esta rama) → SUB-RAMA DE TAP: NO
+    desarma con moved pendiente (condición de B158 en esta rama
+    `dyld.go:7558`: solo desarma sin pendiente o con pendiente
+    touchesEnded, verificada literal) → GUARDA NO-ENDED
+    (`dyld.go:7586`: retorna `false` para todo sel !=
+    touchesEnded antes de la cadena; el botón ni se alcanza).
+    Observables asertados tras la sonda: pan SIGUE ARMADO con
+    `panX0/panY0`==C0 intactos leídos del modelo (no solo
+    `panActivo=true`), sin disparo (arranques sin delta sobre
+    la base, refrescando false sostenido, offset intacto
+    leído), botón NO accionado (Diag UIControl sin delta, sin
+    marcas, `EventoActivo==false`), moved intacto en cola por
+    sel/coords reasertadas con espejo a C0,
+    Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 asertados
+    contra bases. Log literal: `refrescando=false
+    panActivo=true origen=(80,120) offsetY=0 arranques=0
+    UIControl=0 activo=false cola=1 entregadosDelta=0
+    eventosDelta=0`. Después drena por producción vía
+    `Ejecutar` en terminada (AtenderFlujoEventos): el moved se
+    entrega exactamente una vez por el bloque moved legítimo
+    con el pan aún armado (`aplicarPan` con desplazamiento 0:
+    no dispara, no desarma —`panActivo` sigue `true` leído tras
+    el tramo—, retorna antes de incrementar e iniciar evento:
+    Δ ambos == 0 en ese tramo, trazado con líneas de esta rama
+    en el comentario del test) SIN accionar el botón nunca en
+    ese tramo (los moved no corren el botón en la entrega real:
+    solo corre para touchesEnded, verificado por lectura de
+    `enviarToqueSelector`; conteo UIControl sigue 0 tras el
+    drenado). El ended de cierre declarado a las mismas coords
+    C0 (tap sin desplazamiento desde el origen aún armado) se
+    entrega por producción y SÍ acciona el botón exactamente
+    una vez, atribuida solo a ese tramo de cierre (declarado
+    con exactitud: no es del retenido ni de la sonda;
+    Δ`EventosBucle`==1 en ese tramo por el `iniciarEvento` de
+    la acción, Δ`ToquesEntregados`==0, Diag UIControl TOTAL
+    == 1 solo por el cierre). Diag de arranques TOTAL == 0 en
+    todo el escenario (sonda 0 + drenado moved 0 + cierre 0:
+    ningún tramo disparó el pull), refrescando false sostenido,
+    pan cerrado al final por el ended de cierre, cola vacía,
+    sin marcas. La vía de cierre del evento de la acción al
+    cierre fue `Ejecutar` en terminada terminándolo en 2 pasos
+    (medido, sin cierre por arnés en este pin). Contraste
+    obligatorio en una frase: B158 fijó este no-desarme sin
+    botón de por medio; B174 fijó el moved sobre botón con
+    coords!=origen consumido por la rama de consumo; aquí el
+    moved en el origen ni consume ni desarma en la sonda, y el
+    botón bajo las coords nunca se acciona en ningún tramo del
+    retenido. Sin began/moved intermedio afirmado fuera de los
+    declarados (armado + retenido).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

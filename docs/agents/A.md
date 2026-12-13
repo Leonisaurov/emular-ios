@@ -5793,3 +5793,68 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 1.977s` / `ok      nucleo/cpu 0.009s`.
+
+- A131-CINCUENTACUATRO-PASOS (2026-12-13; commits `9882dee` perfil,
+  `2517405` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): predicado exacto
+  `pasosPropios==54` sobre el inventario de A59 (sin hardcodear
+  claves/conteos/pasos).
+  - Resultado literal (idéntico en las dos corridas sanas salvo TIEMPO;
+    solo pares con `eqTraspasoWasm=true` cuentan, verificado en ambas;
+    las 103 líneas A59 y la ficha A78 idénticas; método de conteo de
+    líneas: solo líneas de stdout del instrumento —458 en cada corrida—,
+    las 9 líneas TEX1 van por stderr y quedan fuera del conteo):
+    **1 bloque tiene 54 pasos propios en esta traza**:
+    `A131_CINCUENTACUATRO clave=thumb:0x629D8 grupo=emisor: desplazamiento
+    por registro en BLOQUE (fuera del subconjunto) alcancePorCierre=41
+    sumaPasosAlcance=1796219 patronPropio={} kPropio=0
+    nota=noEsFanInDeCeroA69_tiene54PasosNo0_patronKDeSuBFSPropio` y
+    `A131_RESUMEN cincuentacuatroPasos=1 sumaPasosBloques=54 oncePasosA88=1
+    docePasosA89=1 trecePasosA90=1 catorcePasosA91=1 quincePasosA92=0
+    dieciseisPasosA93=1 diecisietePasosA94=0 dieciochoPasosA95=2
+    diecinuevePasosA96=1 veintePasosA97=1 veintiunoPasosA98=0
+    veintidosPasosA99=0 veintitresPasosA100=0 veinticuatroPasosA101=0
+    veinticincoPasosA102=0 veintiseisPasosA103=1 veintisietePasosA104=2
+    veintiochoPasosA105=3 veintinuevePasosA106=0 treintaPasosA107=0
+    treintaunPasosA108=0 treintadosPasosA109=0 treintatresPasosA110=0
+    treintacuatroPasosA111=0 treintacincoPasosA112=0 treintaseisPasosA113=1
+    treintasietePasosA114=0 treintaochoPasosA115=0 treintinuevePasosA116=0
+    cuarentaPasosA117=0 cuarentaunPasosA118=0 cuarentadosPasosA119=0
+    cuarentaunPasosA120=0 cuarentaunoPasosA121=0 cuarentadosPasosA122=0
+    cuarentaunPasosA123=0 cuarentaunPasosA124=0 cuarentaunPasosA125=0
+    cuarentainuevePasosA126=0 cincuentaPasosA127=0 cincuentaunPasosA128=0
+    cincuentadosPasosA129=0 cincuentatresPasosA130=0
+    rango11100A67Bloques=23 rango11100A67Pasos=818 dentroDeRango=true`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/
+    A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/
+    A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73/A74/A75/A76/A77/A78/A79/A80/A81/A82/A83/A84/A85/A86/A87/A88/A89/A90/A91/A92/A93/A94/A95/A96/A97/A98/A99/A100/A101/A102/A103/A104/A105/A106/A107/A108/A109/A110/A111/A112/A113/A114/A115/A116/A117/A118/A119/A120/A121/A122/A123/A124/A125/A126/A127/A128/A129/A130
+    intactos y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita acotada de A59–A130: lo fuerte es la agregación sobre las
+    líneas/cierres emitidos de esta corrida; los flags internos no son
+    guardas independientes. El subconjunto ==54 (1/54) sale del interior
+    del rango [11-100] de A67 presente en la misma salida (23/818; junto a
+    ==11/==12/==13/==14/==15/==16/==17/==18/==19/==20/==21/==22/==23/==24/==25/==26/==27/==28/==29/==30/==31/==32/==33/==34/==35/==36/==37/==38/==39/==40/==41/==42/==43/==44/==45/==46/==47/==48/==49/==50/==51/==52/==53
+    presentes en la misma salida, en orden ascendente: conteos
+    1+1+1+1+0+1+0+2+1+1+0+0+0+0+0+1+2+3+0+0+0+0+0+0+0+1+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+1=17 ≤ 23 y pasos
+    11+12+13+14+0+16+0+36+19+20+0+0+0+0+0+26+54+84+0+0+0+0+0+0+0+36+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+54=395 ≤ 818, sin
+    presentarlo como si A67 ya emitiera el subconjunto), y la suma de los
+    103 sigue 1663693 con los 34 ceros de A66 idénticos. Alcance-por-cierre
+    rotulado como tal (no fan-in de cero: tiene 54 pasos, no 0) y patrón×k
+    propios {} con k=0; se mantiene la declaración de límite del alcanzador
+    de A79 (no recomputable externamente desde líneas A45; inspección +
+    reproducción numérica) para este bloque emitido. Observación de
+    histograma recomputada en esta corrida desde sus 103 líneas
+    `A59_BLOQUE`: conteos en 53..60 = 0,1,0,0,0,0,0,1 — el hueco 37..53 en
+    cero que sigue al 36 se cierra en 54 (ese único bloque es el emitido:
+    `thumb:0x629D8`, grupo desplazamiento por registro según su línea A59),
+    el siguiente valor tras 54 es 60, con 1 bloque (`thumb:0x60E9E`, grupo
+    blx-reg según su línea A59), y [55-100] suma 6 bloques/423 pasos:
+    17+6=23 y 395+423=818, que cierra contra A67 de la misma salida. Es
+    lectura en prosa de esta traza, sin constante en código: el predicado
+    sale solo del inventario. Nada sobre por qué ese bloque tiene 54 pasos
+    ni viabilidad al «arreglarlo» (decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 3.626s` / `ok      nucleo/cpu 0.010s`.

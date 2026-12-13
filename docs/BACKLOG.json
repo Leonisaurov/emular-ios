@@ -4248,12 +4248,25 @@
       "prioridad": 4,
       "dependencias": ["B145-DESPACHAR-BYPASS-COORDSDISTINTAS"],
       "criterios_aceptacion": ["test con cola [bypass-ended@C2, ended-legado@C1] (C1≠C2 declaradas) montada por maquinaria real: pre-sonda completo asertado (ambos ítems por sel/coords/bypass/vista, espejo a C1, bases Δ/Diag), sonda idle consume el legado@C1 (dispara una vez si dy>umbral según escenario, extracción por coords C1 deja el bypass intacto en cola)", "al drenar después, el bypass se entrega exactamente una vez por su camino (marca única, ΔToquesEntregados del tramo atribuido, Diag de arranques total según lo medido) sin segundo disparo del pull, cola vacía", "tests-only salvo arreglo mínimo justificado por doble entrega/pérdida demostrada; sin regresión B1-B145 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "6dc801c",
       "evidencia": "B145 integrada (bypass@C2 detrás de legado@C1: guard sale sin consumir en sonda y legado dispara al drenar, PASS en destino 25/25 focal); el orden inverso en la vía idle —bypass delante con coords distintas— no está medido (B128/B129 fueron por drenado en terminada, no por sonda idle)",
       "proxima_accion": "Medir [bypass@C2, ended@C1] por la sonda idle y fijar consumo del legado, resto bypass y drenado posterior"
+    },
+    {
+      "id": "B147-DESPACHAR-BYPASS-DELANTE-IGUAL",
+      "objetivo": "Medir por la sonda idle el orden inverso con coords IGUALES: cola [bypass@C, ended-legado@C] (reordenación declarada tras montaje real como en B146) — fijar si el bloque consume el legado (pendiente tras swap), la extracción lo saca y el bypass@C queda intacto para su entrega posterior",
+      "prioridad": 4,
+      "dependencias": ["B146-DESPACHAR-BYPASS-DELANTE-DISTINTO"],
+      "criterios_aceptacion": ["test con cola [bypass@C, legado@C] montada por camino real + reordenación declarada (como en B146): pre-sonda completo asertado (ambos ítems sel/coords/bypass/vista, espejo a C, latch liberado por camino real), sonda consume el legado (dispara una vez si dy>umbral según escenario, extracción por sel+coords C1=C2 excluyendo bypass deja el bypass intacto asertado) y al drenar el bypass marca exactamente una vez sin segundo disparo", "si el orden inverso con coords iguales no es montable ni con la reordenación declarada sin falsear más estado, se declara con la evidencia exacta y la siguiente vía, sin afirmar el consumo", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B146 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "15db1c3",
+      "evidencia": "B146 integrada (bypass@C2 delante de legado@C1 con coords distintas medido: la sonda consume el legado por C1 y el bypass queda intacto, PASS en destino 26/26 focal); el mismo orden inverso con coords IGUALES no está medido por la sonda idle (B129 lo midió por drenado en terminada, B141/B142 con latch puesto, no con latch liberado y pendiente legado)",
+      "proxima_accion": "Medir [bypass@C, legado@C] por la sonda idle con extracción por coords iguales y destino del bypass"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -5286,3 +5286,83 @@ ausencia A138, la ausencia A139, la lista A140, la ausencia A141, la
 lista A142 y la ausencia A143 idénticos en ambas corridas sanas), los
 snapshots de A26/A27 y el predicado quedan intactos en la misma corrida
 sana.
+
+**Bloques con exactamente 67 pasos propios (A144, solo instrumento):**
+seleccionando por el predicado exacto `pasosPropios==67` sobre el inventario
+de A59 (sin hardcodear claves, conteos ni pasos), **no hay ningún bloque**
+con 67 pasos propios en esta traza: la salida literal es
+`A144_RESUMEN sesentasietePasos=0 sumaPasosBloques=0 oncePasosA88=1
+docePasosA89=1 trecePasosA90=1 catorcePasosA91=1 quincePasosA92=0
+dieciseisPasosA93=1 diecisietePasosA94=0 dieciochoPasosA95=2
+diecinuevePasosA96=1 veintePasosA97=1 veintiunoPasosA98=0 veintidosPasosA99=0
+veintitresPasosA100=0 veinticuatroPasosA101=0 veinticincoPasosA102=0
+veintiseisPasosA103=1 veintisietePasosA104=2 veintiochoPasosA105=3
+veintinuevePasosA106=0 treintaPasosA107=0 treintaunPasosA108=0
+treintadosPasosA109=0 treintatresPasosA110=0 treintacuatroPasosA111=0
+treintacincoPasosA112=0 treintaseisPasosA113=1 treintasietePasosA114=0
+treintaochoPasosA115=0 treintinuevePasosA116=0 cuarentaPasosA117=0
+cuarentaunPasosA118=0 cuarentadosPasosA119=0 cuarentaunPasosA120=0
+cuarentaunoPasosA121=0 cuarentadosPasosA122=0 cuarentaunPasosA123=0
+cuarentaunPasosA124=0 cuarentaunPasosA125=0 cuarentainuevePasosA126=0
+cincuentaPasosA127=0 cincuentaunPasosA128=0 cincuentadosPasosA129=0
+cincuentatresPasosA130=0 cincuentacuatroPasosA131=1
+cincuentacincoPasosA132=0 cincuentaseisPasosA133=0
+cincuentasietePasosA134=0 cincuentaochoPasosA135=0
+cincuentanuevePasosA136=0 sesentaPasosA137=1 sesentaunPasosA138=0
+sesentadosPasosA139=0 sesentatresPasosA140=1 sesentacuatroPasosA141=0
+sesentacincoPasosA142=1 sesentaseisPasosA143=0 rango11100A67Bloques=23
+rango11100A67Pasos=818 dentroDeRango=true`, sin líneas
+`A144_SESENTASIETE` que emitir (no se fuerza ningún bloque). El subconjunto
+==67 (0 bloques, 0 pasos) sale del interior del rango [11-100] de A67
+presente en la misma salida (23/818; junto a
+==11/==12/==13/==14/==15/==16/==17/==18/==19/==20/==21/==22/==23/==24/==25/==26/==27/==28/==29/==30/==31/==32/==33/==34/==35/==36/==37/==38/==39/==40/==41/==42/==43/==44/==45/==46/==47/==48/==49/==50/==51/==52/==53/==54/==55/==56/==57/==58/==59/==60/==61/==62/==63/==64/==65/==66
+presentes en la misma salida, en orden ascendente: conteos
+**1+1+1+1+0+1+0+2+1+1+0+0+0+0+0+1+2+3+0+0+0+0+0+0+0+1+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+1+0+0+0+0+0+1+0+0+1+0+1+0+0=20 ≤ 23** y pasos
+**11+12+13+14+0+16+0+36+19+20+0+0+0+0+0+26+54+84+0+0+0+0+0+0+0+36+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+54+0+0+0+0+0+60+0+0+63+0+65+0+0=583 ≤ 818**, sin presentar
+A67 como si ya emitiera el subconjunto), y la suma de los 103 sigue siendo
+1663693 con los 34 ceros de A66 idénticos. **Observación de histograma
+(lectura de esta traza, recomputada en esta corrida desde sus 103 líneas
+`A59_BLOQUE`):** conteos por pasos propios en 66..70 = 0,0,0,0,1 — el hueco
+**66..69 en cero** sigue al 65 (el siguiente valor tras 67 es 70, con 1
+bloque: `thumb:0x616D0`, grupo `emisor: desplazamiento por registro en
+BLOQUE (fuera del subconjunto)`, según su línea A59 de esta corrida; tras
+el 70, el siguiente valor es 75, con 1 bloque: `thumb:0x5FA1C`, grupo
+`emisor: operación mul (OpCPU 21) fuera del subconjunto en BLOQUE`, según
+su línea A59 de esta corrida), y el resto del rango son **3 bloques con 235
+pasos en [68-100]** (el mismo conjunto que [70-100] por el hueco): 20+3=23
+bloques y 583+235=818 pasos, que cierra contra el rango [11-100] de A67 de
+la misma salida. Esta observación es solo lectura en prosa del histograma
+de la traza: el predicado ==67 sale únicamente del inventario, sin
+constante alguna en código. Cita acotada como en A59–A143: lo fuerte es la
+agregación sobre las líneas/cierres emitidos de esta corrida; los flags
+internos no son guardas independientes; y se mantiene la declaración de
+límite del alcanzador de A79 (la identidad de un contaminador alcanzador no
+es recomputable externamente desde las líneas A45 no emitidas;
+verificación por inspección más reproducción numérica) — aquí ni siquiera
+hay bloque que la requiera. Lectura acotada a esta traza/modelo: ausencia
+medida, sin afirmar por qué ningún bloque tiene 67 pasos ni viabilidad al
+«arreglar» bloque alguno (decisión D5 fuera de alcance). La equivalencia
+de A36, los conteos de
+A38/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73/A74/A75/A76/A77/A78/A79/A80/A81/A82/A83/A84/A85/A86/A87/A88/A89/A90/A91/A92/A93/A94/A95/A96/A97/A98/A99/A100/A101/A102/A103/A104/A105/A106/A107/A108/A109/A110/A111/A112/A113/A114/A115/A116/A117/A118/A119/A120/A121/A122/A123/A124/A125/A126/A127/A128/A129/A130/A131/A132/A133/A134/A135/A136/A137/A138/A139/A140/A141/A142/A143
+(las 103 líneas A59, el desglose A60, la curva A61, la tabla A62, las colas
+A63, el modo A64, la partición A65, la lista A66, los rangos A67, la matriz
+A68, el fan-in A69, el histograma A70, la curva A71, el agregado A72, los 21
+pares de A73, las combinaciones A74, los patrones A75, la matriz A76, la
+partición A77, la ficha A78, la lista A79, la ausencia A80, la lista A81, la
+ausencia A82, la lista A83, la lista A84, la lista A85, la lista A86, el
+cierre A87, la lista A88, la lista A89, la lista A90, la lista A91, la
+ausencia A92, la lista A93, la ausencia A94, la lista A95, la lista A96, la
+lista A97, la ausencia A98, la ausencia A99, la ausencia A100, la ausencia
+A101, la ausencia A102, la lista A103, la lista A104, la lista A105, la
+ausencia A106, la ausencia A107, la ausencia A108, la ausencia A109, la
+ausencia A110, la ausencia A111, la ausencia A112, la lista A113, la
+ausencia A114, la ausencia A115, la ausencia A116, la ausencia A117, la
+ausencia A118, la ausencia A119, la ausencia A120, la ausencia A121, la
+ausencia A122, la ausencia A123, la ausencia A124, la ausencia A125, la
+ausencia A126, la ausencia A127, la ausencia A128, la ausencia A129, la
+ausencia A130, la lista A131, la ausencia A132, la ausencia A133, la
+ausencia A134, la ausencia A135, la ausencia A136, la lista A137, la
+ausencia A138, la ausencia A139, la lista A140, la ausencia A141, la
+lista A142, la ausencia A143 y la ausencia A144 idénticos en ambas
+corridas sanas), los snapshots de A26/A27 y el predicado quedan intactos
+en la misma corrida sana.

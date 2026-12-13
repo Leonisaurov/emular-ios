@@ -21245,3 +21245,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestIdleEndedToolbarSinPan|TestScrollPanIdleIntercalado|TestPull|TestBoton|TestTab|TestSwitch|TestDemoUIKit|TestIdle|TestColeccion|TestSlider|TestTabla|TestStepper|TestSegment|TestPicker|TestPagina|TestPage|TestToolbar' ./maquina/`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A110 integrada en este turno; B171 asignada.
+
+### 2026-12-13 — A110 integrada (ausencia medida de bloques ==33); A111 asignada
+- Objetivo: integrar A110-TREINTATRES-PASOS (predicado pasosPropios==33) tras crítica APROBAR.
+- Hecho: cherry-pick `0dd1b47`+`88dedc5`+`be5ba1b` (solo aditivo: bloque treintatres110 en `recompilador/perfil/main.go` por predicado exacto sobre `lista59` sin hardcodear ni constantes de histograma en código —grep del crítico en el diff añadido sin coincidencias—, DISENO §8 con la observación del hueco en prosa, handoff A) → `main` (`1056e72`..`3fcdf83`). Resultado confirmado por el crítico en corrida sana propia separando stdout/stderr (435+9=444, sin ENOSPC con 748 MiB libres): AUSENCIA — ningún bloque con 33 pasos (`A110_RESUMEN treintatresPasos=0 sumaPasosBloques=0 … rango11100A67Bloques=23 rango11100A67Pasos=818 dentroDeRango=true`, idéntico campo a campo), reconciliación ==11..==33 (15≤23, 305≤818) de la corrida presente. Histograma recomputado por crítico y autor desde las líneas `A59_BLOQUE`: 29-35 en cero, siguiente valor 36 con 1 bloque `thumb:0x6A10E` (extender OpCPU 50) y su grupo literal coincidente; [36-100]=8 bloques/513 pasos con cierre 15+8=23 y 305+513=818 contra A67 de la misma salida. Invariantes: A36 `identicas=229`, A59 n=103/suma=1663693, A65 ceros=34, snapshots=1000000, conteos A38-A109 intactos. Disciplina consecutiva por valor mantenida. Verificado en destino: gate `./recompilador ./cpu` verde tras el cherry-pick. Creada A111-TREINTACUATRO-PASOS (==34) asignada a A.
+- Comando: `git cherry-pick 0dd1b47 88dedc5 be5ba1b`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
+- Salida: cherry-pick limpio; tests `ok` (`recompilador 1.885s / cpu 0.009s` en destino).
+- Estado: HECHO. Siguiente vía: B171 en curso; A111 asignada.

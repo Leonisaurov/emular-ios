@@ -14156,13 +14156,13 @@
     (fijada por lectura ANTES de montar, según el refuerzo, y
     declarada en el primer informe intermedio): al drenar el
     began@C1 el pan NO se rearma —la captura began de slider
-    (`enviarToqueSelector`, `dyld.go:5165-5183`: «began sobre un
+    (`enviarToqueSelector`, `dyld.go:5245-5263`: «began sobre un
     UISlider lo captura ANTES que el pan de scroll»,
-    `dyld.go:5158-5164`) precede a la captura de pan
-    (`dyld.go:5360`) y retorna antes de ella: el drenado CAPTURA
+    `dyld.go:5238-5244`) precede a la captura de pan
+    (`dyld.go:5442`) y retorna antes de ella: el drenado CAPTURA
     el slider (`sliderActivo=true`, Diag de gesto iniciado,
     valor aún intacto porque «began solo no aplica valor»,
-    `dyld.go:5162-5164`) y el pan queda armado SIN rearmar
+    `dyld.go:5242-5244`) y el pan queda armado SIN rearmar
     (origen C0 intacto, sin aplicar pan). La sonda sí cumple la
     premisa encargada (guarda solo-began anterior al bloque pan,
     slider no capturado en la sonda). Secuencia real sin
@@ -14191,7 +14191,7 @@
     vía Ejecutar). MEDIDO en sonda (guarda trazada anterior al
     bloque pan por lectura de esta rama): guarda-latch pasa →
     guard B143 no sale (pendiente no bypass) → GUARDA SOLO-BEGAN
-    retorna `false` ANTES del bloque pan (`dyld.go:7516-7518`).
+    retorna `false` ANTES del bloque pan (`dyld.go:7595-7597`).
     Observables asertados tras la sonda: pan SIGUE ARMADO con
     `panX0/panY0`==C0 intactos leídos del modelo (no solo
     `panActivo=true`), sin disparo (arranques sin delta sobre la
@@ -14214,11 +14214,11 @@
     retorna antes del bloque de pan). Mecanismo condicionado a
     `sliderActivo` (verificado por lectura, lección B200): sin
     `sliderActivo` el began no fija valor; con él armado, el
-    moved/ended sí fijan (`dyld.go:5185-5195`). El ended de
+    moved/ended sí fijan (`dyld.go:5265-5275`). El ended de
     cierre declarado a las mismas coords C1 se entrega por
     producción con `sliderActivo` armado y SÍ fija el valor
     exactamente una vez por esa vía (`aplicarSliderDesdeX`
-    absoluto, `dyld.go:5191-5195`: 25->70, Δ`EventosBucle`==1
+    absoluto, `dyld.go:5271-5275`: 25->70, Δ`EventosBucle`==1
     en ese tramo, Δ`ToquesEntregados`==0, Diag valueChanged
     TOTAL == 1 solo por el cierre), sin disparo espurio del
     pull. Diag de arranques TOTAL == 0 en todo el escenario

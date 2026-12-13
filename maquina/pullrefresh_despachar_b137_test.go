@@ -14523,6 +14523,13 @@ func TestIdleBeganSliderPanActivoB201(t *testing.T) {
 	if vsSlider.SliderValor != valorSiDespachara {
 		t.Fatalf("SliderValor tras cierre=%v, esperado exactamente %v fijado una vez solo por el cierre (frac de C1)", vsSlider.SliderValor, valorSiDespachara)
 	}
+	// Condición menor del crítico B201 (opcional adoptada): el pan
+	// queda armado con el origen C0 intacto tras el cierre (nunca
+	// rearmado a C1 ni cerrado en este escenario: la captura de
+	// slider retornó antes del bloque de pan en drenado y cierre).
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("pan tras cierre: panActivo=%v origen=(%v,%v), esperado armado con origen C0=(160,40) intacto (nunca rearmado)", m.panActivo, m.panX0, m.panY0)
+	}
 	sliderDiagTotal, arranquesTotal, controlUITotal, gestoTotal := 0, 0, 0, 0
 	for _, e := range m.Diag.Eventos() {
 		if strings.Contains(e.Mensaje, "valueChanged -> IMP") {

@@ -19887,6 +19887,11 @@ func TestIdleBeganPagePanActivoB217(t *testing.T) {
 	if vsPage.PaginaActual != paginaPrevia+1 {
 		t.Fatalf("PaginaActual tras cierre=%d, esperado exactamente previo+1 %d cambiado una vez solo por el cierre (zona +)", vsPage.PaginaActual, paginaPrevia+1)
 	}
+	// Endurecimiento opcional del crítico B217: el pan queda armado
+	// con el origen C0 intacto tras el cierre (nunca rearmado).
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("pan tras cierre: panActivo=%v origen=(%v,%v), esperado armado con origen C0=(160,40) intacto (nunca rearmado)", m.panActivo, m.panX0, m.panY0)
+	}
 	pageDiagTotal, arranquesTotal, controlUITotal, gestoTotal := 0, 0, 0, 0
 	for _, e := range m.Diag.Eventos() {
 		if strings.Contains(e.Mensaje, "valueChanged -> IMP") {

@@ -15827,7 +15827,7 @@
     B215/B216, guarda solo-began actuando en la sonda) y coincide
     con la lectura de esta rama; sin discrepancia —la captura
     began de page control precede a la de pan
-    (`dyld.go:5271-5278`), por eso el armado va fuera del frame y
+    (`dyld.go:5348-5359`), por eso el armado va fuera del frame y
     se aserta `paginaActivo==false` tras armar—. Secuencia real
     sin manipular latch/`panActivo`: (a) began@C0=(160,40)
     entregado directo FUERA del page control sobre el scroll que
@@ -15857,7 +15857,7 @@
     MEDIDO en sonda (guarda trazada anterior al bloque pan por
     lectura de esta rama): guarda-latch pasa → guard B143 no
     sale (pendiente no bypass) → GUARDA SOLO-BEGAN retorna
-    `false` ANTES del bloque pan (`dyld.go:7516-7518`).
+    `false` ANTES del bloque pan (`dyld.go:7595-7597`).
     Observables asertados tras la sonda: pan SIGUE ARMADO con
     `panX0/panY0`==C0 intactos leídos del modelo (no solo
     `panActivo=true`), sin disparo (arranques sin delta sobre la
@@ -15873,7 +15873,7 @@
     cola=1 entregadosDelta=0 eventosDelta=0 pagina=2
     paginaActivo=false`. Después drena por producción vía
     `Ejecutar` en terminada: la captura began de page control
-    (`dyld.go:5271-5278`, anterior a la de pan `dyld.go:5360`)
+    (`dyld.go:5348-5359`, anterior a la de pan `dyld.go:5442`)
     toma el gesto SIN cambiar la página (`paginaActivo==true`
     leído, Diag gesto iniciado ==1 atribuido al drenado, página
     intacta, Δ ambos ==0 en ese tramo) y el pan NO se rearme
@@ -15882,11 +15882,11 @@
     condicionado a `paginaActivo` (verificado por lectura,
     lección B200/B201): sin captura armada el began no cambia
     de página; con ella armada, el ended sí aplica el cambio
-    según SU mitad (`dyld.go:5285-5291`). El ended de cierre
+    según SU mitad (`dyld.go:5365-5371`). El ended de cierre
     declarado a las mismas coords C1 se entrega por producción
     con `paginaActivo` armado y SÍ cambia la página exactamente
     una vez por esa vía (`aplicarPaginaDesdeXY` zona +,
-    `dyld.go:5285-5291`: 2->3, Δ`EventosBucle`==1 en ese tramo,
+    `dyld.go:5365-5371`: 2->3, Δ`EventosBucle`==1 en ese tramo,
     Δ`ToquesEntregados`==0, Diag valueChanged TOTAL==1 solo por
     el cierre), sin disparo espurio del pull. Diag de arranques
     TOTAL == 0 en todo el escenario (sonda 0 + drenado began 0 +

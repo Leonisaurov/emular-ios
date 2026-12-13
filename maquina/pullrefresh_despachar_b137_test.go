@@ -4011,3 +4011,195 @@ func TestIdleEndedTabBarSinPanB161(t *testing.T) {
 	}
 	t.Logf("idle-ended-tabbar: boton false, tab consume y extrae una sola vez en total; el drenado no repite la selección")
 }
+
+// TestIdleEndedSwitchSinPanB162 (tercer/último eslabón de la
+// cadena idle || de B160-corrección, tests-only salvo arreglo
+// si algún eslabón difiere): con ended pendiente sin pan y
+// coords sobre un UISwitch, la sonda debe togglear el switch
+// exactamente una vez vía cadena (los eslabones anteriores
+// retornan false), extraer el ended justo antes del return
+// true colectivo y no repetir nada al drenar. Escenario sin
+// pan (nunca began de scroll) + touchesEnded@C1=(60,40)
+// DENTRO del frame efectivo del switch A del fixture B93
+// verificado POR OBSERVABLE (Rect leído de HLE.Vistas:
+// (20,20,80,44); estado On previo capturado del modelo sin
+// manipularlo: false) y FUERA de todo eslabón anterior de la
+// cadena || en este fixture (sin modelos: Botones vacío y
+// ninguna vista UITabBar/UITableView/UICollectionView/
+// UISlider/UIStepper/UISegmentedControl/UIPickerView/
+// UIPageControl/UIToolbar registradas — verificado leyendo
+// HLE.Vistas/HLE.Botones en pre-sonda; el único modelo de
+// control presente es el switch). Montaje real como B160:
+// bucle ocupado + EnviarToque ended encolado sin entregar +
+// cierre sin preservar ⇒ terminada con latch liberado B138.
+// Fixture declarado: stub ARM bx lr para la acción del switch
+// A (impSwitchAB93 @0x7600, termina el evento iniciado en la
+// sonda). CONTEO Diag: la subcadena genérica real del formato
+// en esta rama es "UISwitch 0x%X -> on=%v accionDespachada=%v"
+// (NO "UIControl accion:" heredada de B160).
+func TestIdleEndedSwitchSinPanB162(t *testing.T) {
+	m, swA, _ := crearSwitchesB93(t)
+	m.Memoria.Escribir32(impSwitchAB93, 0xE12FFF1E) // accionA:: bx lr (ARM)
+	// Frame y estado leídos POR OBSERVABLE del modelo:
+	vsA := m.HLE.Vistas[swA]
+	if vsA == nil || vsA.Clase != "UISwitch" {
+		t.Fatalf("precondición vista switch=%+v, esperada UISwitch", vsA)
+	}
+	if vsA.Rect != [4]float32{20, 20, 80, 44} {
+		t.Fatalf("precondición frame switch=%v, esperado (20,20,80,44)", vsA.Rect)
+	}
+	if !(60 >= vsA.Rect[0] && 60 <= vsA.Rect[0]+vsA.Rect[2] && 40 >= vsA.Rect[1] && 40 <= vsA.Rect[1]+vsA.Rect[3]) {
+		t.Fatal("precondición: C1=(60,40) fuera del frame del switch leído")
+	}
+	if vsA.SwitchDeshabilitado {
+		t.Fatal("precondición: switch deshabilitado en el modelo, esperado habilitado")
+	}
+	onPrevio := vsA.SwitchOn
+	if onPrevio {
+		t.Fatalf("precondición: SwitchOn previo=%v, esperado false capturado sin manipular", onPrevio)
+	}
+	// Eslabones anteriores sin modelos en este fixture (leído):
+	if len(m.HLE.Botones) != 0 {
+		t.Fatalf("precondición: Botones=%d, esperado 0 (primer eslabón || retorna false)", len(m.HLE.Botones))
+	}
+	for obj, v := range m.HLE.Vistas {
+		switch v.Clase {
+		case "UITabBar", "UITableView", "UICollectionView", "UISlider", "UIStepper", "UISegmentedControl", "UIPickerView", "UIPageControl", "UIToolbar":
+			t.Fatalf("precondición: vista 0x%X clase %s presente (eslabón anterior con modelo), esperado ninguna", obj, v.Clase)
+		}
+	}
+	if m.panActivo {
+		t.Fatal("precondición: panActivo=true sin began de scroll, esperado false")
+	}
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "ended", 60, 40) // ended@C1 encolado sin entregar
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje: terminada=%v latch=%v panActivo=%v cola=%+v onPrevio=%v",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.colaToques, onPrevio)
+	// Pre-sonda completo:
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if m.panActivo {
+		t.Fatal("precondición: panActivo=true sin began, esperado false (sin pan)")
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el ended@C1", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesEnded:withEvent:" || it.x != 60 || it.y != 40 || it.bypass {
+		t.Fatalf("precondición ended=%+v, esperado ended (60,40) sin bypass dentro del switch", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" || m.colaToqueX != 60 || m.colaToqueY != 40 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesEnded (60,40)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if vsA.SwitchOn != onPrevio {
+		t.Fatalf("precondición: SwitchOn pre-sonda=%v, esperado previo %v intacto", vsA.SwitchOn, onPrevio)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	controlUI0, switchDiag0 := 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUI0++
+		}
+		if strings.Contains(e.Mensaje, "UISwitch 0x") {
+			switchDiag0++
+		}
+	}
+	if controlUI0 != 0 || switchDiag0 != 0 {
+		t.Fatalf("precondición bases: UIControl=%d UISwitch=%d, esperado 0/0 antes de la sonda", controlUI0, switchDiag0)
+	}
+	// Sonda idle directa: cadena || en orden; switch consume
+	// (último eslabón) y la extracción compartida sale antes
+	// del return true colectivo.
+	m.DespacharEventoUI()
+	controlUISonda, switchDiagSonda := 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUISonda++
+		}
+		if strings.Contains(e.Mensaje, "UISwitch 0x") {
+			switchDiagSonda++
+		}
+	}
+	t.Logf("tras sonda switch-sin-pan: on=%v UIControl=%d UISwitchDiag=%d activo=%v cola=%d entregadosDelta=%d eventosDelta=%d",
+		vsA.SwitchOn, controlUISonda, switchDiagSonda, m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0)
+	if m.panActivo {
+		t.Fatal("la sonda armó el pan sin began, esperado sigue false")
+	}
+	if controlUISonda != 0 {
+		t.Fatalf("Diag UIControl genérico tras sonda=%d, esperado 0 (ningún eslabón anterior consumió; el switch no emite ese formato)", controlUISonda)
+	}
+	if switchDiagSonda != 1 {
+		t.Fatalf("Diag UISwitch tras sonda=%d, esperado exactamente 1 (el último eslabón consumió)", switchDiagSonda)
+	}
+	if vsA.SwitchOn == onPrevio {
+		t.Fatalf("SwitchOn tras sonda=%v, esperado invertido exactamente una vez respecto al previo %v", vsA.SwitchOn, onPrevio)
+	}
+	if !m.EventoActivo {
+		t.Fatal("la sonda no inició el evento de la acción del switch, esperado activo (iniciarEvento + stub lo termina al drenar)")
+	}
+	if len(m.colaToques) != 0 {
+		t.Fatalf("cola tras sonda=%d (%+v), esperado 0: el ended consumido por el switch se extrae antes del return (entrega única total)", len(m.colaToques), m.colaToques)
+	}
+	if m.tocoPendiente {
+		t.Fatal("tocoPendiente sigue true tras extraer el único ended en la sonda, esperado false")
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 1 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado exactamente 1 (iniciarEvento de la acción del switch)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 (la vía de switch retorna antes de incrementar)", delta)
+	}
+	// Drenado por producción: el evento de la acción iniciado
+	// en la sonda se cierra por la vía del arnés B93
+	// (SvcEventoFin directa, como tapSwitchB93: el stub de
+	// retorno oscila FFE0/FFE4 en este fixture y Ejecutar no
+	// lo termina — medido con 200000 pasos—) y la cola quedó
+	// vacía por la extracción en la sonda: sin repetición.
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	cerrarEventoPanB27(m)
+	pasos := 0
+	for pasos < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos++
+	}
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("drenado incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos)
+	}
+	if vsA.SwitchOn == onPrevio {
+		t.Fatal("el switch volvió a su estado previo al drenar (doble toggle), esperado invertido sostenido (toggle total exactamente una vez)")
+	}
+	switchDiagTotal := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UISwitch 0x") {
+			switchDiagTotal++
+		}
+	}
+	if switchDiagTotal != 1 {
+		t.Fatalf("Diag UISwitch TOTAL=%d, esperado exactamente 1 en todo el escenario (sonda+drenado)", switchDiagTotal)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 0 {
+		t.Fatalf("tramo drenado: delta ToquesEntregados=%d, esperado 0 (sin segunda entrega del ended)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado 0", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 1 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado exactamente 1 (solo la sonda)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado 0 en todo el escenario", delta)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna", m.Mensajes)
+	}
+	t.Logf("idle-ended-switch: eslabones anteriores en falso, el switch togglea y extrae una sola vez en total; el drenado no repite")
+}

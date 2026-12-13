@@ -15919,8 +15919,8 @@
     y pan armado desde fuera: guarda anterior al bloque pan en
     la sonda; al drenar la captura began de page control tomó
     el gesto sin cambiar la página y el pan conservó C0; ended
-    de cierre cambió la página una vez) y simétrico con page
-    control de B210 (began en el origen sobre segmentado por la
+    de cierre cambió la página una vez) y simétrico con B214
+    (began en el origen sobre picker por la vía B) y B210 (began en el origen sobre segmentado por la
     vía B) y B206 (began en el origen sobre stepper por la vía
     B). REALIZACIÓN DECLARADA (fijada por lectura antes de
     montar, según el refuerzo): la realización (A) enunciada es
@@ -15929,10 +15929,13 @@
     que el segundo began caiga sobre el page control con
     coords==origen)— y, con C0 dentro del page control, el
     PRIMER began lo captura el page control
-    (`enviarToqueSelector`, `dyld.go:5271-5278`: la captura
-    began de page control precede a la de pan `dyld.go:5360`,
+    (`enviarToqueSelector`, `dyld.go:5348-5359`: la captura
+    began de page control precede a la de pan `dyld.go:5442`,
     medido en B217), así que el pan NUNCA arma con origen C0
-    dentro del page control por la vía real. Se ejecuta la vía
+    dentro del page control por la vía real de este fixture (sin ningún
+    *Activo previo armado, que saltaría la captura began de page control
+    y sería staging forzado, no una vía no forzada; condición menor del
+    crítico B218). Se ejecuta la vía
     (B): primer began captura page control sin cambiar la
     página ni armar pan, sonda por la guarda solo-began sin
     consumir, drenado por recaptura de page control sin cambiar
@@ -15945,10 +15948,10 @@
     guarda solo-began frente a B158+guarda-no-ended —sin la
     guarda, el bloque pan se saltaría por `panActivo==false`
     (o la sub-rama de tap no desarmaría con began pendiente,
-    `dyld.go:7558`) y la guarda no-ended retornaría con el
+    `dyld.go:7637`) y la guarda no-ended retornaría con el
     mismo observable Δ0/0—; la atribución vale por lectura del
-    orden (B143 `dyld.go:7497-7508`, solo-began
-    `dyld.go:7516-7518`, bloque pan `dyld.go:7519`). Sobre el
+    orden (B143 `dyld.go:7576-7587`, solo-began
+    `dyld.go:7595-7597`, bloque pan `dyld.go:7598`). Sobre el
     no-rearme al drenar: con C0 dentro del page control el
     observable que lo discrimina es `panActivo==false`
     sostenido con `panX0/panY0`/`panScroll` a cero leídos (el
@@ -15982,7 +15985,7 @@
     esta rama, con la nota de no-discriminación de arriba):
     guarda-latch pasa → guard B143 no sale (pendiente no bypass)
     → GUARDA SOLO-BEGAN retorna `false` ANTES del bloque pan
-    (`dyld.go:7516-7518`). Observables asertados tras la sonda:
+    (`dyld.go:7595-7597`). Observables asertados tras la sonda:
     pan sigue SIN armar (`panActivo==false` leído, nunca armó),
     sin disparo (arranques sin delta sobre la base, refrescando
     false sostenido, offset intacto leído), page control no
@@ -16004,11 +16007,11 @@
     `paginaActivo` (verificado por lectura, lección
     B200/B201): sin captura armada el began no cambia de
     página; con ella armada, el ended sí aplica el cambio
-    según SU mitad (`dyld.go:5285-5291`). El ended de cierre
+    según SU mitad (`dyld.go:5365-5371`). El ended de cierre
     declarado a las mismas coords C0 se entrega por producción
     con `paginaActivo` armado y SÍ cambia la página exactamente
     una vez por esa vía (`aplicarPaginaDesdeXY` zona +,
-    `dyld.go:5285-5291`: 2->3, Δ`EventosBucle`==1 en ese tramo,
+    `dyld.go:5365-5371`: 2->3, Δ`EventosBucle`==1 en ese tramo,
     Δ`ToquesEntregados`==0, Diag valueChanged TOTAL==1 solo por
     el cierre), sin disparo espurio del pull. Diag de arranques
     TOTAL == 0 en todo el escenario (ningún tramo armó pan ni

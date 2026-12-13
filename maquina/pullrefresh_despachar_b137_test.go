@@ -19947,7 +19947,7 @@ func TestIdleBeganPagePanActivoB217(t *testing.T) {
 // sobre page control con coords!=origen y pan armado desde
 // fuera: guarda anterior al bloque pan en la sonda; al drenar
 // la captura began de page control tomó el gesto sin cambiar
-// la página y el pan conservó C0) y simétrico con page control
+// la página y el pan conservó C0) y simétrico con B214 (picker)
 // de B214 (began en el origen sobre picker por la vía B) y
 // B210 (began en el origen sobre segmentado por la vía B).
 // REALIZACIÓN DECLARADA (fijada por lectura antes de montar,
@@ -19960,7 +19960,10 @@ func TestIdleBeganPagePanActivoB217(t *testing.T) {
 // (enviarToqueSelector, dyld.go:5271-5278: la captura began de
 // page control precede a la de pan dyld.go:5360, medido en
 // B217), así que el pan NUNCA arma con origen C0 dentro del
-// page control por la vía real. Se ejecuta la vía (B): primer
+// page control por la vía real de este fixture (sin ningún
+// *Activo previo armado, que saltaría la captura began de page
+// control en dyld.go:5351 y sería staging forzado, no una vía
+// no forzada; condición menor del crítico B218). Se ejecuta la vía (B): primer
 // began captura page control sin cambiar la página ni armar
 // pan, sonda por la guarda solo-began sin consumir, drenado por
 // recaptura de page control sin cambiar la página, ended de
@@ -20233,6 +20236,9 @@ func TestIdleBeganPageOrigenPanActivoB218(t *testing.T) {
 	}
 	if m.panActivo || m.panX0 != 0 || m.panY0 != 0 {
 		t.Fatalf("tras drenar el began: panActivo=%v origen=(%v,%v), esperado false/(0,0) (el pan nunca armó con C0 dentro del page control; no hay rearme que observar)", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.panScroll != 0 {
+		t.Fatalf("tras drenar el began: panScroll=0x%X, esperado 0 leído (nunca armó; condición menor del crítico B218: la prosa afirmaba panScroll a cero sin asertarlo)", m.panScroll)
 	}
 	if delta := m.ToquesEntregados - entregados1; delta != 0 {
 		t.Fatalf("tramo drenado began: delta ToquesEntregados=%d, esperado 0 (captura began retorna antes de incrementar)", delta)

@@ -13398,6 +13398,95 @@
     en la sonda ni al drenar, y la tabla nunca cambia en ningún
     tramo del retenido. Sin began/moved intermedio afirmado fuera
     de los declarados (armado + retenido).
+  - SEGUIMIENTO B193 (commit `4079950`, tests-only): guarda
+    solo-began con began pendiente sobre una fila de UITableView
+    y pan armado, coords != origen
+    (`TestIdleBeganTablaPanActivoB193`): complemento con tabla de
+    B176 (began sobre botón con pan: guarda anterior al bloque
+    pan, rearme en C1 al drenar sin accionar nunca el retenido) y
+    B181 (began sobre tab con pan). Verificación previa del
+    encargo: el texto recibido describe exactamente este escenario
+    (began sobre tabla con coords!=origen, pan armado, guarda
+    solo-began actuando en la sonda) y coincide con la lectura de
+    esta rama (guarda `dyld.go:7516-7518` tras B143 y antes del
+    bloque pan `dyld.go:7519`); sin discrepancia. Secuencia real
+    sin manipular latch/`panActivo`: (a) began@C0=(160,40)
+    entregado directo sobre el scroll que ARMA el pan (origen
+    leído de `panX0/panY0`, `panScroll` leído; adjunto de refresh
+    del escenario B115: con dy>umbral la sonda NO debe disparar
+    el pull —arranques==0 con adjunto es observable y refuerza que
+    la guarda frena antes del bloque pan—); (b) evento ocupado
+    abierto y segundo touchesBegan@C1=(160,216) encolado SIN
+    entregar por `EnviarToque` began con bucle ocupado, DENTRO de
+    la fila destino de la UITableView añadida al fixture
+    verificado POR OBSERVABLE (geometría leída del modelo: tabla
+    `(0,150,320,200)` con 3 filas de `altoFilaTabla`=44 en sección
+    simple sin cabecera; fila destino re-derivada por la regla de
+    esta rama (y-effY)/altoFila == 1; selección previa capturada
+    sin manipularla: sec=-1, fila=-1) y con coords != origen
+    (dy=176>60 desde C0, declarado); (c) cierre sin preservar ⇒
+    terminada con latch liberado B138 por camino real. Fixture
+    declarado: tabla añadida al fixture B115 por escritura directa
+    del modelo con objeto libre `0x4500` (distinto del `0x4300`
+    del scroll del fixture B27, como en B191/B192) + stub ARM
+    `bx lr` `@0x7200` para el delegate de la tabla (no ejercido en
+    sonda ni en el drenado del began —la captura began retorna
+    antes de todo despachador, como en B176/B181/B189—; ejercido
+    solo en el cierre). MEDIDO en sonda (guarda trazada anterior
+    al bloque pan por lectura de esta rama): guarda-latch pasa →
+    guard B143 no sale (pendiente no bypass) → GUARDA SOLO-BEGAN
+    retorna `false` ANTES del bloque pan (`dyld.go:7516-7518`).
+    Observables asertados tras la sonda: pan SIGUE ARMADO con
+    `panX0/panY0`==C0 intactos leídos del modelo (no solo
+    `panActivo=true`), sin disparo (arranques sin delta sobre la
+    base, refrescando false sostenido pese a dy>umbral con
+    adjunto, offset intacto leído), tabla NO seleccionada
+    (selección==previa leída del modelo, Diag UITableView sin
+    delta, sin marcas, `EventoActivo==false`), began intacto en
+    cola por sel/coords reasertadas con espejo a C1,
+    Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 asertados contra
+    bases. Log literal: `refrescando=false panActivo=true
+    origen=(160,40) offsetY=0 arranques=0 UIControl=0 tablaDiag=0
+    activo=false cola=1 entregadosDelta=0 eventosDelta=0
+    sel=(-1,-1)`. Después drena por producción vía `Ejecutar` en
+    terminada: el began retenido se entrega exactamente una vez y
+    REARMA el pan con origen C1 (`panX0/panY0`==C1 y `panScroll`
+    leídos del modelo tras el tramo; la captura began en la
+    entrega real resetea el pan anterior sin aplicar pan ni
+    disparar, retorna antes de incrementar e iniciar evento: Δ
+    ambos == 0 en ese tramo, trazado con líneas de esta rama en
+    el comentario del test) SIN seleccionar la fila nunca en ese
+    tramo (los began no seleccionan filas en la entrega real: el
+    despachador de tabla solo corre para touchesEnded, verificado
+    por lectura de `enviarToqueSelector` en esta rama; conteo
+    estricto selección==previa y Diag UITableView==0 tras el
+    drenado). El ended de cierre declarado a las mismas coords
+    C1 (tap sin desplazamiento desde el origen rearmado) se
+    entrega por producción y SÍ selecciona la fila destino
+    exactamente una vez, atribuida solo a ese tramo de cierre
+    (declarado con exactitud: no es del retenido ni de la sonda;
+    Δ`EventosBucle`==1 en ese tramo por el `iniciarEvento4` del
+    delegate, Δ`ToquesEntregados`==0, Diag UITableView TOTAL == 1
+    solo por el cierre). Diag de arranques TOTAL == 0 en todo el
+    escenario (sonda 0 + drenado began 0 + cierre 0: ningún tramo
+    disparó el pull), refrescando false sostenido, pan cerrado
+    al final por el ended de cierre, cola vacía, sin marcas. La
+    vía de cierre del evento del delegate al cierre fue medida
+    por bifurcación declarada desde la cabecera del test:
+    `Ejecutar` NO terminó el evento en 100 pasos (medido con
+    log, como en B163) y se cerró por SvcEventoFin de arnés
+    rotulado como tal (`SvcEventoFin-de-arnes`, pasos Ejecutar
+    ==100 asertados antes del arnés; nunca se afirma que el stub
+    ni Ejecutar lo terminaron por esa vía). Contraste obligatorio
+    en una frase: B176 fijó esta guarda con botón
+    (coords!=origen: frena antes del bloque pan, rearme en C1 al
+    drenar sin accionar nunca el retenido); B192 fijó el moved
+    sobre tabla con pan (bloque pan consume sin extraer, fila
+    nunca seleccionada); aquí el began sobre tabla ni siquiera
+    alcanza el bloque pan en la sonda y la fila nunca se
+    selecciona en ningún tramo del retenido, solo en el ended de
+    cierre declarado. Sin began/moved intermedio afirmado fuera
+    de los declarados (armado + retenido).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

@@ -5548,12 +5548,25 @@
       "prioridad": 4,
       "dependencias": ["B210-IDLE-BEGAN-SEGMENTADO-ORIGEN-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real fuera del picker (origen C0 leído del modelo, pickerActivo==false tras armar) + ended@C1 pendiente sobre el picker del fixture (hit verificado por observable; coords != origen declaradas; adjunto según tu escenario B115 si aplica): sonda fija consumo por bloque pan (pull/offset atribuidos a la sonda, extracción del ended) sin cambiar la selección (selección==previa leída del modelo, Diag==0) con Δ atribuidos por tramos y líneas", "drenado sin repetición: la selección del picker nunca cambia en todo el escenario (conteo estricto selección==previa y Diag==0 de principio a fin porque el ítem ya fue extraído por la rama de consumo), Δ totales atribuidos por tramos, cola vacía; cierre rotulado con exactitud y pasos asertados si se afirma su valor", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B210 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "8941985",
       "evidencia": "B210 integrada por la vía (B) (began en el origen sobre segmentado: geométricamente imposible armar el pan con origen dentro del control —la captura began de segmentado precede a la de pan y nunca arma—, sonda por la guarda solo-began sin consumir, drenado por captura de segmentado sin cambiar la selección y ended de cierre cambiándola una vez, PASS en destino con imposibilidad confirmada por el crítico) — con B210 la columna segmentado queda cerrada salvo la celda (A) imposible declarada—; la precedencia del bloque pan sobre el picker (noveno control de la cadena, que sin pan no consume por guarda de tracking según B168) con coords!=origen no está fijada",
       "proxima_accion": "Medir ended sobre picker con pan armado desde fuera por la sonda idle y fijar consumo por bloque pan sin cambiar nunca la selección"
+    },
+    {
+      "id": "B212-IDLE-MOVED-PICKER-PANACTIVO",
+      "objetivo": "Medir la precedencia del bloque pan con moved pendiente sobre un UIPickerView y pan armado desde fuera (coords != origen): la sonda debe consumir por la rama de consumo del bloque pan (aplica pan, dispara pull si dy>umbral) sin cambiar la selección; la extracción por touchesEnded no encuentra candidato (pendiente moved) y al drenar el moved se entrega una vez sin cambiar nunca la selección",
+      "prioridad": 4,
+      "dependencias": ["B211-IDLE-ENDED-PICKER-PANACTIVO"],
+      "criterios_aceptacion": ["test con pan armado por began real fuera del picker (origen C0 leído del modelo, pickerActivo==false tras armar) + moved@C1 pendiente sobre el picker del fixture (hit verificado por observable; coords != origen declaradas; adjunto según tu escenario B115 si aplica): sonda fija consumo por bloque pan (pull/offset atribuidos a la sonda), selección NO cambiada, extracción nula declarada (la búsqueda touchesEnded no casa el moved)", "drenado: el moved se entrega exactamente una vez por su vía real declarada SIN cambiar la selección nunca (conteo estricto selección==previa y Diag==0 en todo el escenario), Δ totales atribuidos por tramos; ended de cierre declarado sin disparo espurio y con su atribución exacta si cambia la selección", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B211 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "2942d46",
+      "evidencia": "B211 integrada (ended sobre picker con pan armado desde fuera: el bloque pan consume+extrae antes que la cadena y que la guarda de tracking, selección nunca cambiada con [0,0] intacta, PASS en destino) — con B211 la columna picker con pan queda en ended—; el moved pendiente sobre picker con pan armado desde fuera y coords!=origen (bloque pan consume sin extraer el moved, drenado sin cambiar nunca la selección) no está fijado (B208 lo fijó para segmentado y B204 para stepper)",
+      "proxima_accion": "Medir moved sobre picker con pan armado desde fuera por la sonda idle y fijar consumo, no-extracción y drenado sin cambiar nunca la selección"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

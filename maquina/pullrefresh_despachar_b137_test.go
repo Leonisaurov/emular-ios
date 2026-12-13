@@ -468,7 +468,6 @@ func TestPullDespacharBypassDetrasB141(t *testing.T) {
 		t.Fatalf("precondición: mensajes=%q, esperado ninguno antes de la sonda", m.Mensajes)
 	}
 	eventos0 := m.HLE.EventosBucle
-	entregados0 := m.ToquesEntregados
 	// Sonda idle directa: consume por C=(160,200) (dy=100>60).
 	m.DespacharEventoUI()
 	if !refrescandoB74(t, m, ref) {
@@ -486,7 +485,7 @@ func TestPullDespacharBypassDetrasB141(t *testing.T) {
 		t.Fatalf("la extracción se quedó el bypass@C y dejó el legado: resto=%+v (esperado el bypass como resto, es decir, extracción del legado sin bypass)", resto)
 	}
 	if resto.sel != "touchesEnded:withEvent:" || resto.x != 160 || resto.y != 200 {
-		t.Fatalf("resto=%+v, esperado ended@C legado sin bypass", resto)
+		t.Fatalf("resto=%+v, esperado bypass-ended@C (vista destino, bypass=true)", resto)
 	}
 	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 200 {
 		t.Fatalf("tocoPendiente recalculado: pend=%v sel=%q coords=(%v,%v), esperado ended (160,200) del resto",
@@ -528,6 +527,5 @@ func TestPullDespacharBypassDetrasB141(t *testing.T) {
 	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
 		t.Fatalf("tramo drenado resto: delta EventosBucle=%d, esperado 0 medido", delta)
 	}
-	_ = entregados0
 	t.Logf("pull-bypass-detras: extrae el legado (no el bypass), el bypass marca una vez y el pull no redispara")
 }

@@ -4183,12 +4183,25 @@
       "prioridad": 4,
       "dependencias": ["B140-DESPACHAR-DOSENDED-DISTINTOS"],
       "criterios_aceptacion": ["test con cola [ended@C, bypass-ended@C] montada por maquinaria real (legado B127/B138 + bypass por encolarToqueVista real como en B128, mismas coords C): tras la sonda idle, identidad/coords del ítem restante asertadas desde la propia cola, pull disparado una vez si dy>umbral, y al drenar después el resto se entrega exactamente una vez sin segundo disparo ni marca espuria (o el defecto medido queda fijado con su evidencia)", "si hay doble entrega o pérdida del bypass demostrada por ejecución, se aplica solo el arreglo mínimo condicionado que la corrija con su rojo/verde propio; si no la hay, tests-only sin producción", "sin regresión B1-B140 (suite completa en verde, focal pull+B27)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "e21820c",
       "evidencia": "B140 integrada (identidad observable con coords distintas: extrae C2 y queda C1, PASS en destino); la extracción busca por sel+coords desde el final, luego un bypass-ended@C detrás del ended consumido con las mismas coords sería el candidato a extraer en vez del ended legado — caso no medido (B128 mezcló legado+bypass pero por la vía terminada, no por la sonda idle)",
       "proxima_accion": "Medir [ended@C, bypass@C] por la sonda idle y fijar qué ítem sale y qué se entrega del resto"
+    },
+    {
+      "id": "B142-DESPACHAR-SOLOBYPASS-TEST",
+      "objetivo": "Medir el caso solo-bypass de la extracción idle: con cola [bypass-ended@C] como único ítem consumido por coords, fijar por ejecución si no extrae nada (exclusión !bypass), recalcula el espejo a ese bypass y lo entrega después por su camino propio sin doble lectura como pan",
+      "prioridad": 4,
+      "dependencias": ["B141-DESPACHAR-BYPASS-COLA-TEST"],
+      "criterios_aceptacion": ["test con cola [bypass-ended@C] sola (encolada por encolarToqueVista real a VistaPrueba con IMP real, montaje B128) y panActivo del gesto con tocoPendiente a esas coords: tras la sonda idle, el bypass SIGUE en cola (len==1, tocoPendiente recalculado a él) sin que el bloque pan lo consuma como ended de pan, y al drenar después marca exactamente una vez por su camino bypass", "si el resultado medido difiere (p. ej. el idle sí consume/aplica pan con las coords del bypass solo), se fija como hecho medido declarado con su evidencia, sin afirmar la exclusión como entrega garantizada más allá de lo observado", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B141 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "a5c401d",
+      "evidencia": "B141 integrada (extracción excluye bypass: legado extraído, bypass entregado por su vía, defecto real corregido, PASS en destino); caso no declarado ni medido asentado por el crítico: cola solo-bypass consumida por coords en idle (la exclusión no extrae nada; recalcula espejo al bypass y el drenado lo entrega después — lectura, sin ejecución)",
+      "proxima_accion": "Medir cola solo-bypass@C por la sonda idle y fijar extracción nula + entrega posterior del bypass"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

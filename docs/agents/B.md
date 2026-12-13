@@ -10916,6 +10916,67 @@
     Δ`EventosBucle` TOTAL == 1 atribuido solo a la sonda.
     Sin began de scroll en el escenario (declarado: nunca se
     armó pan).
+    CORRECCIÓN B160 (condición única del crítico modo B —
+    APROBAR CON CONDICIONES antes de integrar; commits
+    `ced3a60` arreglo, `56fbf95` pin nuevo): hallazgo 2a
+    confirmado — la extracción previa a la cadena de
+    `6650e34`, en el caso FALLO (ended pendiente con coords
+    fuera de todo control), extraía el ítem y el fallback
+    sintetizaba sin contar ⇒ Δ`ToquesEntregados` TOTAL==0
+    (entrega única NO contada, verificado con sonda propia
+    del crítico @(300,300)). Antes de ese arreglo el caso
+    contaba al drenar (el fallback no incrementa; el Δ1 lo
+    daba el drenado FIFO) — patrón que B159 fijó como
+    invariante (sonda sin síntesis, ítem intacto, drenado
+    Δ==1). Agravante registrado: si `iniciarEvento` del
+    fallback fallara, el ítem ya extraído se perdería del
+    todo. Sin la condición, B160 cambiaba en silencio esa
+    contabilidad. El rojo/hallazgo original de B160 NO se
+    reescribe: se cita arriba como evidencia. Rojo propio
+    del pin nuevo del caso fallo sobre el código con la
+    extracción previa (sin esta condición): `tras sonda
+    ended-fallo: UIControl=0 activo=true cola=0
+    entregadosDelta=0 eventosDelta=0` / `la sonda inició un
+    evento (fallback sintetizado) sin consumo de la cadena,
+    esperado EventoActivo=false (abstención sin sintetizar)`
+    FAIL. ARREGLO en la forma mínima del crítico
+    (`dyld.go`): se suprime la extracción previa a la cadena;
+    la cadena idle corre primero (orden y cortocircuito
+    intactos vía `||` encadenado) y el pendiente
+    touchesEnded se EXTRAE solo si algún `despachar*` retorna
+    `true`, inmediatamente antes de su `return true` (misma
+    búsqueda inversa sel+coords excluyendo bypass y recálculo
+    del espejo de B138, bloque reutilizado movido). Si la
+    cadena NO consume y hay pendiente touchesEnded:
+    `return true` SIN extraer ni sintetizar (abstención como
+    el retorno B159 en la sub-rama de tap: la sonda sale sin
+    evento y el drenado FIFO entrega el ended contada una
+    vez). Sin pendiente: fallback B27 intacto (la abstención
+    exige tocoPendiente; no se extiende a otros estados).
+    Piezas resultantes por orden: guarda-latch de entrada →
+    guard B143 → guarda solo-began → bloque pan (rama de
+    consumo/sub-rama de tap B158/B159 intactos) → guarda
+    no-ended B153/B154 → CADENA idle → extracción solo tras
+    consumo → abstención sin consumo con pendiente → fallback
+    para el resto. PIN NUEVO del caso fallo
+    (`TestIdleEndedSinPanFalloB160`): ended sin pan @(300,300)
+    verificado fuera del botón POR OBSERVABLE (`HLE.Botones`
+    leído) y de todo control del fixture, montado como el pin
+    de botón (stub Thumb `bx lr` `0x4770@0x7100` declarado
+    para el genérico). Tras la condición: sonda Δ0/0,
+    `EventoActivo==false`, cola==1 intacta por sel/coords;
+    drenado Δ`ToquesEntregados` TOTAL==1 (solo el drenado,
+    endpoint con handler), Δ`EventosBucle` total según la
+    vía ejercida (0 medido: la vía genérica no lo
+    incrementa), cola vacía, sin marcas/UIControl — el
+    invariante B159 queda restaurado. PIN DE BOTÓN B160
+    intacto en sus totales con la forma nueva: la sonda
+    consume por cadena y extrae (acción total==1,
+    Δ`ToquesEntregados` TOTAL==0 por la vía de botón,
+    Δ`EventosBucle` TOTAL==1 solo sonda, cola=0),
+    re-ejecutado y citado. Regresión acotada ejecutada y
+    verde: B27 tap/intercalado, B117 idle, B138 bloque,
+    B154–B160 y pins B159, pull/botones/demo completos.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

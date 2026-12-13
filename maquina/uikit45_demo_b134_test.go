@@ -103,26 +103,47 @@ func TestDemoUIKit45B134(t *testing.T) {
 		ventana, scrollObj, refObj)
 
 	eventos0 := m.HLE.EventosBucle
-	// Bajo umbral y umbral exacto: sin inicio en ambos.
-	gestoPullDemoB134(t, m, 40)
-	if refrescandoB74(t, m, refObj) {
-		t.Fatal("dy=40 bajo umbral inició, esperado false")
+	// Conteo de arranques por transiciones observadas (B135):
+	// tras CADA moved/ended se lee isRefreshing por getter y
+	// se cuentan los bordes false→true, sin pasos ocultos
+	// entre lecturas (mismo arnés B115 de lectura entre fases).
+	arranques := 0
+	previo := false
+	contarPaso := func() {
+		cur := refrescandoB74(t, m, refObj)
+		if cur && !previo {
+			arranques++
+		}
+		previo = cur
 	}
-	gestoPullDemoB134(t, m, 60)
-	if refrescandoB74(t, m, refObj) {
-		t.Fatal("dy=60 exacto inició (umbral estricto >60), esperado false")
+	// Bajo umbral y umbral exacto: 0 transiciones en ambos.
+	for _, dy := range []float32{40, 60} {
+		enviarPanB27(t, m, "began", 160, 100)
+		enviarPanB27(t, m, "moved", 160, 100+dy)
+		contarPaso()
+		enviarPanB27(t, m, "ended", 160, 100+dy)
+		contarPaso()
+		if refrescandoB74(t, m, refObj) {
+			t.Fatalf("dy=%v inició, esperado false", dy)
+		}
 	}
-	// Sobre umbral: dispara una vez tras el moved, sostenido.
+	if arranques != 0 {
+		t.Fatalf("arranques dy40/60=%d, esperado 0 transiciones observadas", arranques)
+	}
+	// Sobre umbral: exactamente 1 transición en todo el gesto.
 	enviarPanB27(t, m, "began", 160, 100)
 	enviarPanB27(t, m, "moved", 160, 200)
-	if !refrescandoB74(t, m, refObj) {
-		t.Fatal("dy=100 sobre umbral no disparó tras moved, esperado true")
+	contarPaso()
+	if arranques != 1 {
+		t.Fatalf("arranques tras primer moved sobre-umbral=%d, esperado 1", arranques)
 	}
 	enviarPanB27(t, m, "moved", 160, 230)
-	if !refrescandoB74(t, m, refObj) {
-		t.Fatal("con el pan continuado el refresco se apagó, esperado true sostenido (una vez por gesto)")
-	}
+	contarPaso()
 	enviarPanB27(t, m, "ended", 160, 230)
+	contarPaso()
+	if arranques != 1 {
+		t.Fatalf("arranques tras gesto continuado=%d, esperado exactamente 1 (una vez por gesto)", arranques)
+	}
 	if !refrescandoB74(t, m, refObj) {
 		t.Fatal("tras ended el refresco no quedó en curso, esperado true")
 	}
@@ -139,9 +160,26 @@ func TestDemoUIKit45B134(t *testing.T) {
 	if _, offY := offsetPorGetterB124(t, m, scrollObj); offY != 66 {
 		t.Fatalf("offsetY tras setContentOffset 66=%v, esperado 66", offY)
 	}
-	gestoPullDemoB134(t, m, 100)
+	// No-tope con conteo propio: 0 transiciones nuevas.
+	arranquesNoTope := 0
+	previoNoTope := refrescandoB74(t, m, refObj)
+	contarNoTope := func() {
+		cur := refrescandoB74(t, m, refObj)
+		if cur && !previoNoTope {
+			arranquesNoTope++
+		}
+		previoNoTope = cur
+	}
+	enviarPanB27(t, m, "began", 160, 100)
+	enviarPanB27(t, m, "moved", 160, 200)
+	contarNoTope()
+	enviarPanB27(t, m, "ended", 160, 200)
+	contarNoTope()
 	if refrescandoB74(t, m, refObj) {
 		t.Fatal("dy=100 desde no-tope (offset 66) disparó, esperado false (solo desde el tope)")
+	}
+	if arranquesNoTope != 0 {
+		t.Fatalf("arranques no-tope=%d, esperado 0 transiciones observadas", arranquesNoTope)
 	}
 	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
 		t.Fatalf("pull demo: delta EventosBucle=%d, esperado 0 sin dispatch modelado", delta)

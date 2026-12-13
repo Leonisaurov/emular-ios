@@ -10784,7 +10784,7 @@
     y TocX/TocY==C0 verificados por lectura del modelo.
     MEDIDO: tras el drenado el latch `ToquesUIKit` queda
     `true` (lo pone la captura began), así que la sonda sale
-    en la GUARDA DE ENTRADA por latch (`dyld.go:7472` en esta
+    en la GUARDA DE ENTRADA por latch (`dyld.go:7551` en esta
     rama) ANTES de la sub-rama de tap: pan sigue armado intacto
     (`panActivo=true`, origen C0), sin evento iniciado,
     Δ0/0 — la cadena idle y el fallback ni se alcanzan (la
@@ -10843,7 +10843,7 @@
     conservada (desarme por sub-rama sin disparo Δ0/0 e ítem
     intacto). PIN (b) RENOMBRADO a
     `TestIdleLatchEntradaSinPendienteB159`: fija la GUARDA DE
-    ENTRADA POR LATCH (`dyld.go:7472`: sale antes de la
+    ENTRADA POR LATCH (`dyld.go:7551`: sale antes de la
     sub-rama de tap, la cadena y el fallback con el latch
     `ToquesUIKit=true` que la captura began pone y el drenado
     no limpia en ese estado), NO la cobertura de la rama

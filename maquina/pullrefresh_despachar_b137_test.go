@@ -3428,7 +3428,7 @@ func TestIdleEndedOrigenDesarmaB159(t *testing.T) {
 // tocoPendiente=false, cola vacía y el latch
 // ToquesUIKit=true puesto por la captura — verificado por
 // lectura del modelo en pre-sonda). Sonda: sale en la guarda
-// de entrada por latch (dyld.go:7472) ANTES de la sub-rama de
+// de entrada por latch (dyld.go:7551) ANTES de la sub-rama de
 // tap, la cadena y el fallback: el pan queda armado intacto,
 // sin síntesis. Argumento de inalcanzabilidad acotada del
 // estado tocoPendiente=false + latch=false con pan armado

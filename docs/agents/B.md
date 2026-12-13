@@ -11149,6 +11149,71 @@
     compartida tras consumo cubre el eslabón de tabla sin
     producción nueva: tests-only. Sin began intermedio
     afirmado.
+  - SEGUIMIENTO B164 (commit `82ad1b6`, tests-only): eslabón
+    `despacharColeccionUIKit` de la cadena idle `||` con ended
+    pendiente sin pan (`TestIdleEndedColeccionSinPanB164`).
+    Escenario sin pan (nunca began de scroll;
+    `panActivo=false` leído del modelo) + touchesEnded@C1=
+    (120,120) pendiente DENTRO de la celda destino (sección 0,
+    item 5) de la UICollectionView del fixture B25 verificado
+    POR OBSERVABLE (frame leído de `HLE.Vistas`:
+    `(0,0,320,240)`, 6 títulos/celdas leídos, selección previa
+    capturada del modelo sin manipularla: `(-1,-1)`; C1 dentro
+    de la celda destino re-derivado de esos campos con
+    `columnasColeccion`=4 y celdas 80×80: col 1, fila 1 ⇒
+    item 5, rect `[80,160)×[80,160)`) y fuera de botón/tab/
+    tabla anteriores en la cadena —declarado por eslabón:
+    sin modelos registrados asertado por lectura
+    (`len(HLE.Botones)==0` y ninguna vista UITabBar/
+    UITableView en `HLE.Vistas`; cada eslabón anterior retorna
+    `false` por ausencia de modelo)—), en terminada con latch
+    liberado B138 por camino real (bucle ocupado + ended
+    encolado sin entregar + cierre sin preservar, sin
+    manipular latch/`panActivo`/selección previa). Fixture
+    declarado: stub ARM `bx lr` para el IMP del delegate
+    `collectionView:didSelectItemAtIndexPath:` `@0x7250`.
+    MEDIDO en sonda (camino `||` con líneas de esta rama):
+    guarda-latch pasa → B143 no sale → solo-began no aplica →
+    bloque pan no entra (`panActivo=false`) → guarda no-ended
+    deja pasar ended → botón/tab/tabla retornan `false` →
+    `despacharColeccionUIKit` (`dyld.go:6199-6279` en esta
+    rama: hit-test por frame efectivo + viewport, rejilla
+    `columnasColeccion`/`anchoCeldaColeccion`, localiza
+    sección/item; selecciona en exclusiva
+    `ColeccionSelSec=0`/`ColeccionSelItem=5`,
+    `:6262-6263`), `iniciarEvento4` del delegate +
+    `EventosBucle++` (`:6269-6271`), Diag «UICollectionView
+    0x… -> sección %d item %d (delegateDespachado=…)»
+    (`:6275`, subcadena genérica real `"UICollectionView 0x"`
+    contada) y retorna `true` → la extracción compartida tras
+    consumo saca el ended justo antes del `return true`
+    colectivo (`cola=0`, `tocoPendiente=false`, espejo
+    apagado). Observables asertados tras la sonda: celda
+    seleccionada == destino (0,5) leída del modelo (no solo
+    Diag), selección cambiada exactamente una vez respecto a
+    la previa, Diag colección == 1, UIControl == 0,
+    `EventoActivo==true`, Δ`EventosBucle`==1 en la sonda (lo
+    incrementa el inicio del delegate),
+    Δ`ToquesEntregados`==0 (la vía de colección retorna antes
+    de incrementar). Log literal: `sel=(sec 0, item 5)
+    UIControl=0 colDiag=1 activo=true cola=0
+    entregadosDelta=0 eventosDelta=1`. CIERRE rotulado con
+    exactitud desde la cabecera: se intenta `Ejecutar` en
+    terminada con presupuesto acotado (100 pasos) y el evento
+    del delegate NO termina ahí (mismo stub de retorno
+    oscilante FFE0/FFE4 medido en B162/B163), así que se
+    cierra por `SvcEventoFin` de arnés
+    (`cerrarEventoPanB27`) rotulado `SvcEventoFin-de-arnes`
+    en log y aserciones — sin afirmar «drenado por producción»
+    ni «el stub lo termina» para un cierre que no ocurrió por
+    esa vía—; la cola ya quedó vacía por la extracción en la
+    sonda. Selección sostenida en el destino, Diag
+    UICollectionView TOTAL == 1 en todo el escenario, Δ ambos
+    contadores == 0 en el tramo de cierre (totales:
+    `EventosBucle`==1 solo sonda, `ToquesEntregados`==0), sin
+    marcas. La extracción compartida tras consumo cubre el
+    eslabón de colección sin producción nueva: tests-only.
+    Sin began intermedio afirmado.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

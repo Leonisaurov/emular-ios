@@ -4860,8 +4860,9 @@ func TestIdleEndedSliderSinPanB165(t *testing.T) {
 // valorCambiado: @0x7400; la vía de cierre del evento
 // iniciado se rotula exacta en el cuerpo/log (Ejecutar en
 // terminada con presupuesto acotado de 100 pasos y, solo si
-// no termina ahí —fijado con aserción explícita de vía/
-// pasos—, SvcEventoFin de arnés rotulado como tal).
+// no termina ahí —fijado por bifurcación+log medido
+// (pasos=100 con activo=true, vía SvcEventoFin-de-arnes)—,
+// SvcEventoFin de arnés rotulado como tal).
 func TestIdleEndedStepperSinPanB166(t *testing.T) {
 	m, stepObj := crearStepperB32(t, true)
 	m.Memoria.Escribir32(0x7400, 0xE12FFF1E) // valorCambiado:: bx lr (ARM)

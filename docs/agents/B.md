@@ -11312,7 +11312,7 @@
     → B143 no sale → solo-began no aplica → bloque pan no
     entra (`panActivo=false`) → guarda no-ended deja pasar
     ended → botón/tab/tabla/colección/slider retornan
-    `false` → `despacharStepperUIKit` (`dyld.go:6488-6498` en
+    `false` → `despacharStepperUIKit` (`dyld.go:6567-6577` en
     esta rama: su comentario B32 fija el consumo SIN began
     capturado —«un toque terminado (sin began capturado)
     dentro del rect aplica un paso según su mitad»—;
@@ -11340,9 +11340,10 @@
     cabecera: `Ejecutar` en terminada con presupuesto acotado
     (100 pasos) NO termina el evento de valueChanged (mismo
     stub de retorno oscilante FFE0/FFE4 medido en
-    B162–B165; el no-cierre queda fijado por aserción
-    explícita de vía/pasos —pasos==100 con activo=true—, no
-    solo bifurcación+log), así que se cierra por
+    B162–B165; el no-cierre queda fijado por
+    bifurcación+log medido (pasos=100 consumidos con
+    activo=true, vía SvcEventoFin-de-arnes), así que se
+    cierra por
     `SvcEventoFin` de arnés (`cerrarEventoPanB27`) rotulado
     `SvcEventoFin-de-arnes` en log y aserciones — sin afirmar
     «drenado por producción» ni «el stub lo termina» para un

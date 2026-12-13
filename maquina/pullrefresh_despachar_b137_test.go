@@ -291,3 +291,119 @@ func TestPullDespacharDosEndedB139(t *testing.T) {
 	}
 	t.Logf("pull-dos-ended: sonda extrae un ended y dispara una vez; el resto se entrega una vez sin redisparar")
 }
+
+// TestPullDespacharDosEndedDistintosB140 (identidad OBSERVABLE
+// de la extracción, tests-only): cola [ended@C1, ended@C2] con
+// C1=(160,180) y C2=(160,200) DISTINTAS, ambas encoladas por la
+// vía de producción real (EnviarToque con bucle ocupado: sin
+// manipulación de fixture — dos ended seguidos se encolan por
+// la misma guarda de evento activo de B139—). La sonda idle
+// consume por las coords del último encolado (tocoPendiente
+// =C2): a diferencia de B139 (ítems idénticos), aquí el
+// extraído y el resto SÍ son distinguibles por coords leídas
+// de la cola tras la sonda — se fija por ejecución que el
+// extraído es C2 (resto = C1, tocoPendiente recalculado a C1)
+// y que al drenar después el resto@C1 se entrega una vez a la
+// cadena genérica SIN redisparar el pull (pan ya cerrado;
+// delta ToquesEntregados==1 en el drenado y UN solo Diag de
+// arranque del hook en todo el escenario). Si el resultado
+// medido difiriera (consume C1, re-consume como gesto, doble
+// entrega o pérdida), el test falla y el hecho se declara en
+// B.md tal cual, sin arreglo nuevo en esta tarea.
+func TestPullDespacharDosEndedDistintosB140(t *testing.T) {
+	m, _, ref := crearPullB115(t, true, true, 0)
+	enviarPanB27(t, m, "began", 160, 100)
+	if !m.panActivo || !m.ToquesUIKit {
+		t.Fatalf("precondición: panActivo=%v latch=%v, esperado true/true", m.panActivo, m.ToquesUIKit)
+	}
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "ended", 160, 180) // C1
+	enviarPanB27(t, m, "ended", 160, 200) // C2 detrás
+	if len(m.colaToques) != 2 {
+		t.Fatalf("precondición: cola=%+v, esperado [ended@C1, ended@C2]", m.colaToques)
+	}
+	cerrarEventoPanB27(m)
+	// Pre-sonda completo: terminada, latch liberado (condición
+	// B138), pan vivo tras el cierre, ambos ítems con
+	// sel/coords leídos de la cola, espejo tocoPendiente a C2,
+	// sin inicio ni marcas.
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138)", m.terminada, m.ToquesUIKit)
+	}
+	if !m.panActivo {
+		t.Fatal("precondición: panActivo=false tras el cierre, esperado true (sigue vivo)")
+	}
+	for i, esperado := range []struct{ x, y float32 }{{160, 180}, {160, 200}} {
+		it := m.colaToques[i]
+		if it.sel != "touchesEnded:withEvent:" || it.bypass || it.x != esperado.x || it.y != esperado.y {
+			t.Fatalf("precondición ítem %d=%+v, esperado ended (%v,%v) sin bypass", i, it, esperado.x, esperado.y)
+		}
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 200 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado ended (160,200) de C2 (último encolado)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: ya refrescaba antes de la sonda idle")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno antes de la sonda", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	// Sonda idle directa: consume por C2 (dy=100>60 dispara
+	// una vez) y extrae el ended@C2; queda el resto@C1.
+	m.DespacharEventoUI()
+	if !refrescandoB74(t, m, ref) {
+		t.Fatal("sonda idle con C2 sobre umbral no disparó el pull, esperado true una vez")
+	}
+	if m.panActivo {
+		t.Fatal("pan sigue activo tras la sonda idle, esperado cerrado por el bloque idle")
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("cola tras sonda=%d, esperado 1 (queda un ended)", len(m.colaToques))
+	}
+	if resto := m.colaToques[0]; resto.sel != "touchesEnded:withEvent:" || resto.bypass || resto.x != 160 || resto.y != 180 {
+		t.Fatalf("resto=%+v, esperado ended@C1 (160,180) sin bypass: el extraído OBSERVABLE es C2", resto)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 180 {
+		t.Fatalf("tocoPendiente recalculado: pend=%v sel=%q coords=(%v,%v), esperado ended (160,180) del resto",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0", delta)
+	}
+	// Drenado posterior: el resto@C1 se entrega una vez a la
+	// cadena genérica (pan ya cerrado) SIN redisparar el pull
+	// ni perderse: delta de entregas ==1 y UN solo Diag de
+	// arranque del hook en todo el escenario (como B139).
+	eventos1 := m.HLE.EventosBucle
+	entregadosAntes := m.ToquesEntregados
+	drenarTerminadaB127(t, m)
+	for i := 0; i < 200 && m.EventoActivo; i++ {
+		_ = m.Ejecutar(1)
+	}
+	if len(m.colaToques) != 0 {
+		t.Fatalf("cola final=%d, esperado 0 (resto entregado, no perdido en silencio)", len(m.colaToques))
+	}
+	if !refrescandoB74(t, m, ref) {
+		t.Fatal("el refresco se apagó al drenar el resto, esperado true sostenido (sin segundo disparo)")
+	}
+	if delta := m.ToquesEntregados - entregadosAntes; delta != 1 {
+		t.Fatalf("delta ToquesEntregados en drenado del resto=%d, esperado exactamente 1 entrega", delta)
+	}
+	arranquesDiag := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesDiag++
+		}
+	}
+	if arranquesDiag != 1 {
+		t.Fatalf("Diag de arranques=%d, esperado exactamente 1 en todo el escenario", arranquesDiag)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado resto: delta EventosBucle=%d, esperado 0 medido", delta)
+	}
+	t.Logf("pull-dos-ended-distintos: extrae C2 observable (queda C1), resto se entrega una vez sin redisparar")
+}

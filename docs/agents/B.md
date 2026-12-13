@@ -9739,6 +9739,69 @@
     ok  \tnucleo/loader\t0.003s
     ```
 
+- Entrega B134 (2026-12-11, misma rama, sin push; commits
+  `2052e96` escena 45 generador+JSON, `e6b59bc` test —este
+  handoff va en el siguiente). Cuadragésima quinta escena web
+  ejecutable de pull-to-refresh
+  `web/demos/uikit45.json` (bundle `demo.nucleo.uikit45`, NO
+  registrada en `web/demos.js`: eso lo hará V con esta evidencia;
+  ruta `demos/uikit45.json`, 1576 B, sha256 nuevo
+  `dfb38411…aebb4669`), generada por `cmd/genbin/uikit45.go`
+  reutilizando el mini-ensamblador y el campo `clases`, patrón
+  de las escenas previas (escenas 1–44 y demás fixtures de
+  genbin byte a byte intactos: árbol limpio tras regenerar dos
+  veces). Mapa: el ARM de la demo crea por `_objc_msgSend`
+  (svc #7) la ventana clave visible, un `UIScrollView`
+  (0,0,320,240) con contenido desplazable en Y vía el setter
+  real `setContentSize:` 320×600 (`dyld.go:1790`, superficie
+  B13 — la misma que fija la escena 3 desde código demo,
+  uikit3.go:148-151: floats en r2/r3—) hijo de la ventana, y
+  un `UIRefreshControl` (20,20,200,36) ADJUNTO al scroll por
+  jerarquía real (`addSubview:` sobre el scroll ⇒
+  `Padre==scroll`, como fija el adjunto B115 — NO standalone
+  de ventana como en la escena 42/B114—) con título
+  «Actualizando» vía `setAttributedTitle:` (NSString creado
+  por la demo con `[NSString stringWithUTF8String:]`,
+  superficie B74). Sin delegate ni `metodos`: la evidencia
+  es el getter `isRefreshing`. Test por la vía real
+  (`TestDemoUIKit45B134`: loader JSON → `Ejecutar`, sin montar
+  HLE a mano ni fijar `UIActiva` — promoción V5 en el primer
+  toque; el refresh se localiza por `Padre==scroll` leído del
+  fixture y se cruza con `refrescoAdjunto`, sin depender solo
+  de posición—): precondición `isRefreshing=false`, título
+  «Actualizando» por getter y offset (0,0) por el getter
+  `contentOffset` sret en el tope; (a) gestos directos desde
+  el tope began (160,100) dentro del rect del scroll
+  (0,0,320,240): dy=40 y dy=60 exacto ⇒ sin inicio; dy=100
+  ⇒ `isRefreshing` true exactamente una vez por getter svc #7
+  tras el moved sobre-umbral, sostenido al continuar el pan
+  (220→230) y tras ended (umbral exacto 60 estricto, B115);
+  (b) `endRefreshing` apaga y, con offset programático
+  (0,66) vía `setContentOffset:`, el mismo dy=100 NO dispara
+  (solo desde el tope, B115). Delta `EventosBucle` 0 en todo
+  el escenario (sin dispatch modelado). Determinismo: dos
+  regeneraciones seguidas dejan el árbol limpio y el mismo
+  sha256. Servida en el 8773 (sigue vivo):
+  `curl …/demos/uikit45.json` → `200 1576`.
+  - Volcado literal:
+
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestDemoUIKit45B134 -v ./maquina/
+    === RUN   TestDemoUIKit45B134
+        uikit45_demo_b134_test.go:102: uikit45-demo: ventana=0x4000 scroll=0x4004 refresh=0x4008 adjunto titulo=Actualizando
+        uikit45_demo_b134_test.go:149: uikit45-pull: dy40/60 sin inicio, dy100 en tope dispara una vez, no-tope sin disparo
+    --- PASS: TestDemoUIKit45B134 (0.00s)
+    PASS
+    ok  \tnucleo/maquina\t0.002s
+    $ curl -s -o /dev/null -w '%{http_code} %{size_download}\\\\n' http://127.0.0.1:8773/demos/uikit45.json
+    200 1576
+    $ sha256sum web/demos/uikit45.json
+    dfb3841129ee77ce45332dcbdb27c17637fe1183cbaf17c09d908eccaebb4669  web/demos/uikit45.json
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  \tnucleo/maquina\t0.271s
+    ok  \tnucleo/loader\t0.003s
+    ```
+
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va
   en el siguiente). Mapa de autoría (paso 1): las demos web son JSON

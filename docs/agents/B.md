@@ -15911,6 +15911,128 @@
     vez, en el ended de cierre declarado. Sin began/moved
     intermedio afirmado fuera de los declarados (armado +
     retenido).
+  - SEGUIMIENTO B218 (commit `1fc0f228`, tests-only): guarda
+    solo-began con began pendiente EN EL ORIGEN sobre un
+    UIPageControl, vía alternativa (B) declarada
+    (`TestIdleBeganPageOrigenPanActivoB218`): complemento en
+    origen de B217 (began sobre page control con coords!=origen
+    y pan armado desde fuera: guarda anterior al bloque pan en
+    la sonda; al drenar la captura began de page control tomó
+    el gesto sin cambiar la página y el pan conservó C0; ended
+    de cierre cambió la página una vez) y simétrico con page
+    control de B210 (began en el origen sobre segmentado por la
+    vía B) y B206 (began en el origen sobre stepper por la vía
+    B). REALIZACIÓN DECLARADA (fijada por lectura antes de
+    montar, según el refuerzo): la realización (A) enunciada es
+    geométricamente inconsistente —C0 no puede estar a la vez
+    fuera del page control (para armar el pan) y dentro (para
+    que el segundo began caiga sobre el page control con
+    coords==origen)— y, con C0 dentro del page control, el
+    PRIMER began lo captura el page control
+    (`enviarToqueSelector`, `dyld.go:5271-5278`: la captura
+    began de page control precede a la de pan `dyld.go:5360`,
+    medido en B217), así que el pan NUNCA arma con origen C0
+    dentro del page control por la vía real. Se ejecuta la vía
+    (B): primer began captura page control sin cambiar la
+    página ni armar pan, sonda por la guarda solo-began sin
+    consumir, drenado por recaptura de page control sin cambiar
+    la página, ended de cierre que cambia la página exactamente
+    una vez —sin deshabilitar el control ni manipular el modelo
+    para forzar el armado, como en B202/B206/B210/B214—. NOTA DE
+    NO-DISCRIMINACIÓN (condición de destino, incorporada desde
+    el diseño): con coords==origen (y aquí además sin pan
+    armado) este pin NO discrimina observacionalmente la
+    guarda solo-began frente a B158+guarda-no-ended —sin la
+    guarda, el bloque pan se saltaría por `panActivo==false`
+    (o la sub-rama de tap no desarmaría con began pendiente,
+    `dyld.go:7558`) y la guarda no-ended retornaría con el
+    mismo observable Δ0/0—; la atribución vale por lectura del
+    orden (B143 `dyld.go:7497-7508`, solo-began
+    `dyld.go:7516-7518`, bloque pan `dyld.go:7519`). Sobre el
+    no-rearme al drenar: con C0 dentro del page control el
+    observable que lo discrimina es `panActivo==false`
+    sostenido con `panX0/panY0`/`panScroll` a cero leídos (el
+    pan nunca armó, así que no hay rearme que observar:
+    declarado indeterminado por construcción más allá de ese
+    hecho). Secuencia real sin manipular latch/`panActivo`:
+    (a) began@C0=(170,168) entregado directo: la captura began
+    de page control gana (`paginaActivo=true`, Diag gesto
+    iniciado, página intacta) y el pan NO arma
+    (`panActivo==false` leído: hecho medido central de este
+    pin). Page control verificado POR OBSERVABLE (frame
+    `(20,150,200,36)` leído del modelo, dentro del scroll
+    `(0,0,320,240)` del fixture B115; C0 en su mitad derecha
+    re-derivado de esos campos: un ended capturado aplicaría +1
+    página (2->3), distinto de la previa; página PREVIA
+    capturada sin manipularla: 2, estado inicial declarado del
+    fixture); adjunto de refresh del escenario B115 (ningún
+    tramo debe disparar el pull: arranques==0 observable).
+    (b) evento ocupado abierto y segundo touchesBegan@C0
+    encolado SIN entregar por `EnviarToque` began con bucle
+    ocupado, con coords IGUALES al origen exacto (x/y del ítem
+    == C0 secundario: el punto de la captura previa, 170,168,
+    asertadas en pre-sonda; espejo sel==touchesBegan verificado).
+    (c) cierre sin preservar ⇒ terminada con latch liberado B138
+    por camino real. Fixture declarado: page control añadido al
+    fixture B115 por escritura directa del modelo con objeto
+    libre `0x4b00` (distinto del `0x4300` del scroll del fixture
+    B27, como en B215-B217) + stub ARM `bx lr` `@0x7300` para la
+    acción (ejercido solo en el cierre vía Ejecutar). MEDIDO en
+    sonda (guarda trazada anterior al bloque pan por lectura de
+    esta rama, con la nota de no-discriminación de arriba):
+    guarda-latch pasa → guard B143 no sale (pendiente no bypass)
+    → GUARDA SOLO-BEGAN retorna `false` ANTES del bloque pan
+    (`dyld.go:7516-7518`). Observables asertados tras la sonda:
+    pan sigue SIN armar (`panActivo==false` leído, nunca armó),
+    sin disparo (arranques sin delta sobre la base, refrescando
+    false sostenido, offset intacto leído), page control no
+    cambiado (página==previa leída, `paginaActivo==true`
+    sostenido del primer began —sin captura nueva: Diag gesto
+    sin delta en la sonda—, sin marcas, `EventoActivo==false`),
+    began intacto en cola por sel/coords reasertadas con espejo
+    a C0, Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 asertados
+    contra bases. Log literal: `refrescando=false
+    panActivo=false paginaActivo=true offsetY=0 arranques=0
+    UIControl=0 pageDiag=0 gesto=1 activo=false cola=1
+    entregadosDelta=0 eventosDelta=0 pagina=2`. Después drena
+    por producción vía `Ejecutar` en terminada: la captura began
+    de page control recaptura el gesto sin cambiar la página
+    (`paginaActivo==true` leído, Diag gesto ==2 en total:
+    primer began + este drenado; página intacta; Δ ambos ==0 en
+    ese tramo; el pan sigue sin armar —`panActivo==false`,
+    `panX0/panY0` a cero leídos—). Mecanismo condicionado a
+    `paginaActivo` (verificado por lectura, lección
+    B200/B201): sin captura armada el began no cambia de
+    página; con ella armada, el ended sí aplica el cambio
+    según SU mitad (`dyld.go:5285-5291`). El ended de cierre
+    declarado a las mismas coords C0 se entrega por producción
+    con `paginaActivo` armado y SÍ cambia la página exactamente
+    una vez por esa vía (`aplicarPaginaDesdeXY` zona +,
+    `dyld.go:5285-5291`: 2->3, Δ`EventosBucle`==1 en ese tramo,
+    Δ`ToquesEntregados`==0, Diag valueChanged TOTAL==1 solo por
+    el cierre), sin disparo espurio del pull. Diag de arranques
+    TOTAL == 0 en todo el escenario (ningún tramo armó pan ni
+    disparó el pull), refrescando false sostenido,
+    `panActivo==false` sostenido, cola vacía, sin marcas. La vía
+    de cierre del evento de la acción al cierre fue medida por
+    bifurcación declarada desde la cabecera del test: `Ejecutar`
+    en terminada SÍ terminó el evento en exactamente 2 pasos
+    ASERTADOS en la rama Ejecutar (Fatal si difiere; medido
+    —como en B217 para este mismo cierre—; sin cierre por arnés
+    en este pin). Contraste obligatorio en una frase: B214 fijó
+    esta guarda en el origen con PICKER por la vía (B) (el pan
+    nunca armó con origen dentro del picker; drenado por captura
+    de picker sin cambiar la selección); B217 fijó el began
+    sobre PAGECONTROL con coords!=origen y pan armado desde
+    fuera (guarda anterior al bloque pan; al drenar la captura
+    de page control tomó el gesto sin cambiar la página y el pan
+    conservó C0); aquí el began en el origen sobre page control
+    ni siquiera alcanza el bloque pan en la sonda —porque con
+    C0 dentro del page control el pan nunca puede armar por la
+    vía real— y el control nunca cambia de página en ningún
+    tramo del retenido, solo en el ended de cierre declarado.
+    Sin began/moved intermedio afirmado fuera de los declarados
+    (primer began capturado + retenido).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

@@ -21107,3 +21107,12 @@
   `node scripts/cdp-check.mjs` → `"ok": true, "errores": []`.
 - Salida: cherry-pick limpio ×6; tests `ok`, cdp-check verde.
 - Estado: HECHO. Siguiente vía: A104-crítica en curso; B161 asignada.
+
+### 2026-12-13 — B161 integrada (tab bar como segundo eslabón de la cadena); B162 asignada
+- Objetivo: integrar B161 (ended sobre tab bar sin pan) tras crítica APROBAR.
+- Hecho: cherry-pick `3d3f1c1`+`71d3b0c` (tests-only) → `main` (`f157787`..`059f537`): sin pan + touchesEnded@C1=(160,24) pendiente dentro del hueco del segundo item de la tab bar (frame (0,0,320,49), índice 1 re-derivado por autor y crítico desde Rect/anchoHueco; fixture sin botones —len(HLE.Botones)==0 asertado, el primer eslabón retorna false por ese corte en `dyld.go:5954-5955` de la rama—), latch liberado B138 por camino real y selección previa (primero) capturada del modelo sin manipular. Sonda MEDIDA: botón false → tabbar consume (selección exclusiva al destino, iniciarEvento4 del delegate + EventosBucle++ una vez, Diag UITabBar una vez, ΔToquesEntregados==0) → extracción compartida tras consumo justo antes del return true colectivo (cola=0, tocoPendiente=false). Drenado sin repetición: Diag de tab TOTAL==1, Δ0/0 en el tramo, cola vacía. Residuo menor `incierto` del crítico (no bloqueante): su conteo Diag UIControl buscaba la subcadena «UIControl accion:» y no el formato genérico `UIControl %s -> IMP` — desactivado allí por len(Botones)==0 + selección/tabDiag; la lección va al criterio de B162 si usa conteo UIControl—. Cita refrescada en destino (`dyld.go:6100-6171`). Sin producción (diff: solo el caso nuevo + B.md, 0 borrados). Verificado en destino: gate `./maquina ./loader` verde y focal tab+pull+B27+botón+demo+idle ok; sin reconstruir WASM (sin producción). Creada B162 (ended sobre switch sin pan, tercer eslabón) asignada a B.
+- Comando: `git cherry-pick 3d3f1c1 71d3b0c`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestIdleEndedTabBarSinPan|TestScrollPanIdleIntercalado|TestPull|TestBoton|TestTab|TestDemoUIKit|TestIdle' ./maquina/`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A104 integrada en este turno; B162 asignada.

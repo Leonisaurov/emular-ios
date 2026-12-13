@@ -4508,12 +4508,25 @@
       "prioridad": 4,
       "dependencias": ["B160-IDLE-ENDED-SINPAN"],
       "criterios_aceptacion": ["test con ended@C1 pendiente sin pan y C1 dentro del hueco efectivo de un item de tab bar del fixture (item seleccionado antes capturado por observable): sonda fija selección por cadena + extracción (cola=0, tocoPendiente=false) con Δ atribuidos por tramos", "drenado sin repetición: selección total exactamente una vez (conteo estricto del observable del tab), ΔToquesEntregados/ΔEventosBucle totales atribuidos por vía ejercida, cola vacía", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B160 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "2d0a7a0",
       "evidencia": "B160 corregida integrada con condición APROBADA en re-crítica (extracción solo tras consumo real de la cadena || único + abstención sin síntesis en el caso fallo: totales botón Δ==0/acción==1 y fallo Δ==1 por drenado, gate+cdp-check verdes en destino); la extracción compartida tras consumo solo está fijada por ejecución para despacharBotonUIKit — el segundo eslabón despacharTabBarUIKit (mismo ||) no tiene pin sin pan con ended pendiente",
       "proxima_accion": "Medir ended pendiente sobre tab bar sin pan por la sonda idle y fijar selección+extracción y totales"
+    },
+    {
+      "id": "B162-IDLE-ENDED-SWITCH-SINPAN",
+      "objetivo": "Fijar por ejecución un tercer eslabón de la cadena idle || con ended pendiente sin pan: coords sobre un UISwitch (hit verificado por observable) — la sonda debe togglear el switch vía cadena y extraer el ended (entrega única total), sin repetir al drenar",
+      "prioridad": 4,
+      "dependencias": ["B161-IDLE-ENDED-TABBAR-SINPAN"],
+      "criterios_aceptacion": ["test con ended@C1 pendiente sin pan y C1 dentro del frame efectivo del switch del fixture (estado On previo leído del modelo): sonda fija toggle por cadena + extracción (cola=0, tocoPendiente=false) con Δ atribuidos por tramos y líneas", "drenado sin repetición: estado del switch toggled exactamente una vez en total (conteo estricto), Δ totales atribuidos por vía ejercida, cola vacía; el conteo Diag UIControl, si se usa, casa la subcadena genérica real, no solo la acción literal (residuo menor de B161)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B161 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "059f537",
+      "evidencia": "B161 integrada (tab bar como segundo eslabón || medido: botón false sin modelos, tab consume+extrae, Diag tab total==1, PASS en destino); residuo menor incierto del crítico B161: su conteo Diag UIControl buscaba la subcadena de la acción literal y no el formato genérico — no bloqueante allí por len(Botones)==0—; despacharSwitchUIKit (último eslabón ||) sin pin sin pan con ended pendiente",
+      "proxima_accion": "Medir ended pendiente sobre switch sin pan por la sonda idle y fijar toggle+extracción y totales"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

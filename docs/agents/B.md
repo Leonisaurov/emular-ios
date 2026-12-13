@@ -11002,7 +11002,7 @@
     bloque pan no entra (`panActivo=false`) → guarda no-ended
     deja pasar ended → botón retorna `false` (sin modelos) →
     tabbar consume: hit-test por coords en
-    `despacharTabBarUIKit` (`dyld.go:6021-6092` en esta rama:
+    `despacharTabBarUIKit` (`dyld.go:6100-6171` en esta rama:
     `transformadaScrollHit` + viewport + `botonAlcanzable`,
     índice por `anchoHueco`), `seleccionarTabItem` deja la
     selección exclusiva en el destino, `iniciarEvento4` del

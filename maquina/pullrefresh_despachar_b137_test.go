@@ -16186,6 +16186,9 @@ func TestIdleBeganStepperOrigenPanActivoB206(t *testing.T) {
 	if m.panActivo || m.panX0 != 0 || m.panY0 != 0 {
 		t.Fatalf("tras drenar el began: panActivo=%v origen=(%v,%v), esperado false/(0,0) (el pan nunca armó con C0 dentro del stepper; no hay rearme que observar)", m.panActivo, m.panX0, m.panY0)
 	}
+	if m.panScroll != 0 {
+		t.Fatalf("tras drenar el began: panScroll=0x%X, esperado 0 leído (nunca armó; condición menor del crítico B206: la prosa afirmaba panScroll a cero sin asertarlo)", m.panScroll)
+	}
 	if delta := m.ToquesEntregados - entregados1; delta != 0 {
 		t.Fatalf("tramo drenado began: delta ToquesEntregados=%d, esperado 0 (captura began retorna antes de incrementar)", delta)
 	}

@@ -14662,9 +14662,9 @@
     fuera del stepper (para armar el pan) y dentro (para que el
     segundo began caiga sobre el stepper con coords==origen)— y,
     con C0 dentro del stepper, el PRIMER began lo captura el
-    stepper (`enviarToqueSelector`, `dyld.go:5201-5209`: la
+    stepper (`enviarToqueSelector`, `dyld.go:5277-5289`: la
     captura began de stepper precede a la de pan
-    `dyld.go:5360`, medido en B201/B205), así que el pan NUNCA
+    `dyld.go:5442`, medido en B201/B205), así que el pan NUNCA
     arma con origen C0 dentro del stepper por la vía real. Se
     ejecuta la vía (B): primer began captura stepper sin
     incrementar ni armar pan, sonda por la guarda solo-began sin
@@ -14677,11 +14677,11 @@
     discrimina observacionalmente la guarda solo-began frente a
     B158+guarda-no-ended —sin la guarda, el bloque pan se
     saltaría por `panActivo==false` (o la sub-rama de tap no
-    desarmaría con began pendiente, `dyld.go:7558`) y la guarda
+    desarmaría con began pendiente, `dyld.go:7637`) y la guarda
     no-ended retornaría con el mismo observable Δ0/0—; la
     atribución vale por lectura del orden (B143
-    `dyld.go:7497-7508`, solo-began `dyld.go:7516-7518`, bloque
-    pan `dyld.go:7519`). Sobre el no-rearme al drenar: con C0
+    `dyld.go:7576-7587`, solo-began `dyld.go:7595-7597`, bloque
+    pan `dyld.go:7598`). Sobre el no-rearme al drenar: con C0
     dentro del stepper el observable que lo discrimina es
     `panActivo==false` sostenido con `panX0/panY0`/`panScroll` a
     cero leídos (el pan nunca armó, así que no hay rearme que
@@ -14713,7 +14713,7 @@
     bloque pan por lectura de esta rama, con la nota de
     no-discriminación de arriba): guarda-latch pasa → guard B143
     no sale (pendiente no bypass) → GUARDA SOLO-BEGAN retorna
-    `false` ANTES del bloque pan (`dyld.go:7516-7518`).
+    `false` ANTES del bloque pan (`dyld.go:7595-7597`).
     Observables asertados tras la sonda: pan sigue SIN armar
     (`panActivo==false` leído, nunca armó), sin disparo
     (arranques sin delta sobre la base, refrescando false
@@ -14735,11 +14735,11 @@
     leídos—). Mecanismo condicionado a `stepperActivo`
     (verificado por lectura, lección B200/B201): sin captura
     armada el began no incrementa; con ella armada, el ended sí
-    aplica el paso según la mitad (`dyld.go:5215-5219`). El
+    aplica el paso según la mitad (`dyld.go:5295-5301`). El
     ended de cierre declarado a las mismas coords C0 se entrega
     por producción con `stepperActivo` armado y SÍ incrementa
     exactamente una vez por esa vía (`aplicarStepperDesdeX`
-    zona +, `dyld.go:5215-5219`: 25->26, Δ`EventosBucle`==1 en
+    zona +, `dyld.go:5295-5301`: 25->26, Δ`EventosBucle`==1 en
     ese tramo, Δ`ToquesEntregados`==0, Diag valueChanged
     TOTAL==1 solo por el cierre), sin disparo espurio del pull.
     Diag de arranques TOTAL == 0 en todo el escenario (ningún

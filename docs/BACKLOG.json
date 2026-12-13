@@ -4599,12 +4599,25 @@
       "prioridad": 4,
       "dependencias": ["A136-CINCUENTANUEVE-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==60 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto difiere de lo anticipado, declararlo medido sin forzar", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==59 en orden ascendente, Y observación de histograma (hueco 55-59 cerrado por medición consecutiva y siguiente valor tras 60, recomputados en esta corrida) registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A136 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "f350a65c",
       "evidencia": "A136 integrada (ningún bloque con 59 pasos; hueco 55-59 cerrado por medición consecutiva —histograma recomputado por autor y crítico con siguiente valor 60 con 1 bloque thumb:0x60E9E blx-reg y el siguiente tras el 60 en 63 con 1 bloque thumb:0x69ECA, [60-100]=6/423 con cierre 17+6=23 y 395+423=818—); los de exactamente 60 nunca se han medido con predicado propio (la anticipación viene solo del histograma A59)",
       "proxima_accion": "Emitir las claves con pasosPropios==60 con grupo y alcance-por-cierre (o declarar el conteo medido si difiere) y registrar el cierre del hueco 55-59 en prosa"
+    },
+    {
+      "id": "A138-SESENTAUN-PASOS-61",
+      "objetivo": "Bloques con exactamente 61 pasos propios: lista literal de las claves con pasosPropios==61 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, dentro del rango [11-100] de A67, o ausencia medida declarada sin forzar (el histograma de A137 anticipa hueco 61-62 sin bloques tras el 60, a recomputar sin hardcodear; registrar la observación en prosa como en A102/A106-A137, incluida la misma rotulación en el handoff A.md verificada en A118)",
+      "prioridad": 4,
+      "dependencias": ["A137-SESENTA-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==61 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==60 en orden ascendente, Y observación de histograma (hueco 61-62 y siguiente valor 63 con su conteo, recomputada en esta corrida) registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A137 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "f21f2704",
+      "evidencia": "A137 integrada (1 bloque con 60 pasos emitido por el camino genérico: thumb:0x60E9E blx-reg, alcance-por-cierre 35/1605, patrón {} k=0 —histograma recomputado por autor y crítico con hueco 55-59 cerrado en 59, siguiente valor tras 60 en 63 con 1 bloque thumb:0x69ECA, [61-100]=5/363 con cierre 18+5=23 y 455+363=818—); los de exactamente 61 nunca se han medido con predicado propio",
+      "proxima_accion": "Emitir las claves con pasosPropios==61 (o ausencia medida) y registrar el hueco 61-62 en prosa"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

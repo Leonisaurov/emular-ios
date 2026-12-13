@@ -7626,7 +7626,17 @@ func (m *Maquina) despacharToquesUIKit() bool {
 			}
 			return true
 		}
-		m.panActivo = false
+		// B158: la sub-rama de tap (coords == origen) solo
+		// desarma el pan sin pendiente o con pendiente
+		// touchesEnded. Con un moved pendiente en el origen,
+		// desarmar sintetizaría semántica de ended desde un
+		// moved (su entrega real aplica desplazamiento 0 y no
+		// desarma, como el bloque moved de
+		// enviarToqueSelector): el pan queda armado y la
+		// guarda no-ended de abajo detiene la sonda.
+		if !m.tocoPendiente || m.colaToqueSel == "touchesEnded:withEvent:" {
+			m.panActivo = false
+		}
 	}
 	// B153+B154: con un toque pendiente que NO es un ended (p.
 	// ej. un moved encolado), no sintetices acciones de tap con

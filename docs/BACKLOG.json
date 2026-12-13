@@ -4040,7 +4040,7 @@
       "prioridad": 4,
       "dependencias": ["B134-DEMO-PULL-REFRESH"],
       "criterios_aceptacion": ["test endurecido: durante dy=100 con moved continuado sobre umbral (220→230 y ended), el nº de transiciones false→true del isRefreshing (o de eventos Diag de arranque si tu superficie los expone, declarado) es exactamente 1 asertado; dy≤60 y no-tope siguen a 0", "si tu superficie no permite contar arranques sin tocar producción (ni transiciones moved-a-moved ni Diag por arranque), se declara con la evidencia exacta y la siguiente vía, sin afirmar el conteo", "tests-only sin producción; sin regresión B1-B134 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "docs/agents/B.md"],
       "commit_base": "65d997f",
@@ -4072,6 +4072,19 @@
       "commit_base": "10c0f06",
       "evidencia": "A95: exactamente 2 bloques con 18 pasos propios (thumb:0x636B2 alcance 0/0 extender y thumb:0x66968 alcance 1/5 blx-reg, ambos literales completos, patrón {} k=0) dentro del rango [11-100] de A67 (23/818, recomputo externo del crítico en su corrida sana a 10M explícitos, con [2-10] intacto); los bloques con exactamente 19 pasos nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==19 con grupo literal, alcance-por-cierre y reconciliación con el rango [11-100] de A67"
+    },
+    {
+      "id": "B136-PULL-SINVENTANA-TEST",
+      "objetivo": "Test de caracterización del drenado en terminada sin ventana visible: con la ventana no visible declarada en el fixture, fijar por ejecución si el legado y el bypass se re-encolan sin entregar (como declara la lectura de enviarToqueSelector) o se entregan, sin perder ítems en silencio",
+      "prioridad": 4,
+      "dependencias": ["B135-PULL-UNA-VEZ-CONTEO"],
+      "criterios_aceptacion": ["test en terminada con ventana no visible declarada (qué campo/estado la pone no-visible en tu modelo, con líneas; alcanzable por camino real o manipulación de fixture declarada): legado y bypass fijados por separado —entregados una vez o re-encolados sin pérdida— por getters/marcas y len de cola asertados", "si el estado sin ventana visible no es montable sin falsear estado que producción nunca produce, se declara con la evidencia exacta y la siguiente vía, sin afirmar la re-entrega", "tests-only sin producción; sin regresión B1-B135 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "docs/agents/B.md"],
+      "commit_base": "d3223fe",
+      "evidencia": "B135 integrada (conteo de arranques por transiciones en la escena pull, PASS en destino); límite asentado en B130: con ventana no visible, enviarToqueSelector re-encolaría el ítem al entregar en terminada (dyld.go:4722-4726 en su rama) — el fixture de B130 siempre tenía ventana clave visible y ese subcaso no se falsificó",
+      "proxima_accion": "Test de drenado en terminada sin ventana visible para legado y bypass"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

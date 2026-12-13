@@ -4033,8 +4033,10 @@ func TestIdleEndedTabBarSinPanB161(t *testing.T) {
 // bucle ocupado + EnviarToque ended encolado sin entregar +
 // cierre sin preservar ⇒ terminada con latch liberado B138.
 // Fixture declarado: stub ARM bx lr para la acción del switch
-// A (impSwitchAB93 @0x7600, termina el evento iniciado en la
-// sonda). CONTEO Diag: la subcadena genérica real del formato
+// A (impSwitchAB93 @0x7600; el stub no termina el evento en
+// este fixture: lo cierra el arnés B93 vía SvcEventoFin, ver
+// el tramo de cierre abajo —no es drenado por Ejecutar—).
+// CONTEO Diag: la subcadena genérica real del formato
 // en esta rama es "UISwitch 0x%X -> on=%v accionDespachada=%v"
 // (NO "UIControl accion:" heredada de B160).
 func TestIdleEndedSwitchSinPanB162(t *testing.T) {
@@ -4143,7 +4145,7 @@ func TestIdleEndedSwitchSinPanB162(t *testing.T) {
 		t.Fatalf("SwitchOn tras sonda=%v, esperado invertido exactamente una vez respecto al previo %v", vsA.SwitchOn, onPrevio)
 	}
 	if !m.EventoActivo {
-		t.Fatal("la sonda no inició el evento de la acción del switch, esperado activo (iniciarEvento + stub lo termina al drenar)")
+		t.Fatal("la sonda no inició el evento de la acción del switch, esperado activo (iniciarEvento de la acción; lo cierra el arnés vía SvcEventoFin, no Ejecutar en este fixture)")
 	}
 	if len(m.colaToques) != 0 {
 		t.Fatalf("cola tras sonda=%d (%+v), esperado 0: el ended consumido por el switch se extrae antes del return (entrega única total)", len(m.colaToques), m.colaToques)
@@ -4157,8 +4159,8 @@ func TestIdleEndedSwitchSinPanB162(t *testing.T) {
 	if delta := m.ToquesEntregados - entregados0; delta != 0 {
 		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 (la vía de switch retorna antes de incrementar)", delta)
 	}
-	// Drenado por producción: el evento de la acción iniciado
-	// en la sonda se cierra por la vía del arnés B93
+	// Cierre del evento por el arnés B93, no por Ejecutar: el
+	// evento de la acción iniciado en la sonda se cierra por la vía del arnés B93
 	// (SvcEventoFin directa, como tapSwitchB93: el stub de
 	// retorno oscila FFE0/FFE4 en este fixture y Ejecutar no
 	// lo termina — medido con 200000 pasos—) y la cola quedó

@@ -3694,3 +3694,139 @@ func TestIdleEndedSinPanSobreBotonB160(t *testing.T) {
 	}
 	t.Logf("idle-ended-sin-pan: la cadena consume y extrae el ended una sola vez en total; el drenado no repite la acción")
 }
+
+// TestIdleEndedSinPanFalloB160 (pin del caso FALLO de la
+// corrección B160: ended pendiente SIN consumo de la cadena):
+// con la extracción previa de 6650e34 este caso extraía el
+// ítem antes de saber si algún control lo consumía y el
+// fallback sintetizaba sin contar (ΔToquesEntregados
+// TOTAL==0, entrega única NO contada — hallazgo 2a de la
+// re-crítica). Con la condición corregida (extraer solo si
+// la cadena consume; abstención sin consumo) la sonda sale
+// sin evento ni extracción y el drenado entrega el ended
+// contada exactamente una vez, como fijó B159. Escenario:
+// sin pan + touchesEnded@(300,300) fuera del botón (frame
+// leído POR OBSERVABLE) y de todo control del fixture
+// (scroll+refresh+botón B27), encolado por camino real como
+// el pin de botón (bucle ocupado + ended sin entregar +
+// cierre sin preservar ⇒ latch liberado B138). Fixture
+// declarado: stub Thumb bx lr 0x4770@0x7100 para el IMP
+// genérico touchesEnded (termina el evento del drenado).
+func TestIdleEndedSinPanFalloB160(t *testing.T) {
+	m, _, _ := crearPullB115(t, true, true, 0)
+	m.Memoria.Escribir16(0x7100, 0x4770) // bx lr (Thumb), IMP touchesEnded genérico
+	boton := m.HLE.Botones[0x5000]
+	if boton == nil {
+		t.Fatal("precondición: HLE.Botones[0x5000] no existe en el fixture B27")
+	}
+	if boton.X != 20 || boton.Y != 100 || boton.Ancho != 120 || boton.Alto != 44 {
+		t.Fatalf("precondición frame botón=%+v, esperado (20,100,120,44)", boton)
+	}
+	if 300 >= boton.X && 300 <= boton.X+boton.Ancho && 300 >= boton.Y && 300 <= boton.Y+boton.Alto {
+		t.Fatal("precondición: (300,300) dentro del frame del botón leído, el pin exige fuera de todo control")
+	}
+	if m.panActivo {
+		t.Fatal("precondición: panActivo=true sin began de scroll, esperado false")
+	}
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "ended", 300, 300) // ended@(300,300) encolado sin entregar
+	cerrarEventoPanB27(m)
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if m.panActivo {
+		t.Fatal("precondición: panActivo=true sin began, esperado false (sin pan)")
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el ended@(300,300)", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesEnded:withEvent:" || it.x != 300 || it.y != 300 || it.bypass {
+		t.Fatalf("precondición ended=%+v, esperado ended (300,300) sin bypass fuera del botón", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" || m.colaToqueX != 300 || m.colaToqueY != 300 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesEnded (300,300)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	controlUI0 := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIControl accion:") {
+			controlUI0++
+		}
+	}
+	if controlUI0 != 0 {
+		t.Fatalf("precondición: Diag UIControl=%d, esperado 0", controlUI0)
+	}
+	// Sonda idle directa: ningún control consume en (300,300);
+	// la abstención sale sin evento y SIN extraer.
+	m.DespacharEventoUI()
+	controlUISonda := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIControl accion:") {
+			controlUISonda++
+		}
+	}
+	t.Logf("tras sonda ended-fallo: UIControl=%d activo=%v cola=%d entregadosDelta=%d eventosDelta=%d",
+		controlUISonda, m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0)
+	if m.EventoActivo {
+		t.Fatal("la sonda inició un evento (fallback sintetizado) sin consumo de la cadena, esperado EventoActivo=false (abstención sin sintetizar)")
+	}
+	if controlUISonda != 0 {
+		t.Fatalf("Diag UIControl tras sonda=%d, esperado 0 (ningún control consume en (300,300))", controlUISonda)
+	}
+	if len(m.colaToques) != 1 || m.colaToques[0].sel != "touchesEnded:withEvent:" || m.colaToques[0].x != 300 || m.colaToques[0].y != 300 {
+		t.Fatalf("cola tras sonda=%+v, esperado el ended@(300,300) intacto (sin extracción sin consumo: el drenado lo entregará contado)", m.colaToques)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" {
+		t.Fatalf("espejo tras sonda: tocoPendiente=%v sel=%q, esperado sigue pendiente touchesEnded", m.tocoPendiente, m.colaToqueSel)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 asertado", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0 asertado", delta)
+	}
+	// Drenado por producción: el ended se entrega exactamente
+	// una vez contada por la vía genérica con handler.
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	pasos := 0
+	for pasos < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos++
+	}
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("drenado incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 1 {
+		t.Fatalf("delta ToquesEntregados en drenado=%d, esperado exactamente 1 (ended genérico contado una vez, endpoint con handler)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 1 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado exactamente 1 (invariante B159: sonda sin síntesis + drenado contado)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado 0 medido (la vía genérica no lo incrementa)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado 0 en todo el escenario", delta)
+	}
+	controlUITotal := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIControl accion:") {
+			controlUITotal++
+		}
+	}
+	if controlUITotal != 0 {
+		t.Fatalf("Diag UIControl total=%d, esperado 0", controlUITotal)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna", m.Mensajes)
+	}
+	t.Logf("idle-ended-fallo: sin consumo la sonda se abstiene sin extraer ni sintetizar; el drenado entrega contado una vez")
+}

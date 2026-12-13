@@ -4287,12 +4287,25 @@
       "prioridad": 4,
       "dependencias": ["A110-TREINTATRES-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==34 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==33 en orden ascendente, Y observación de histograma (hueco 29-35 y siguiente valor 36 con su conteo, recomputada en esta corrida) registrada en prosa; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A110 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "3fcdf83",
       "evidencia": "A110 integrada (ningún bloque con 33 pasos; histograma recomputado por autor y crítico: 29-35 en cero, siguiente 36 con 1 bloque thumb:0x6A10E extender OpCPU 50, [36-100]=8/513 con cierre 15+8=23 y 305+513=818 — observación solo en prosa verificada—); los de exactamente 34 nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==34 (o ausencia medida) y registrar el hueco 29-35 en prosa"
+    },
+    {
+      "id": "A112-TREINTACINCO-PASOS",
+      "objetivo": "Bloques con exactamente 35 pasos propios: lista literal de las claves con pasosPropios==35 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, dentro del rango [11-100] de A67, o ausencia medida declarada sin forzar (el histograma de A111 anticipa hueco 29-35 sin bloques, a recomputar sin hardcodear; registrar la observación en prosa como en A102/A106-A111)",
+      "prioridad": 4,
+      "dependencias": ["A111-TREINTACUATRO-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==35 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==34 en orden ascendente, Y observación de histograma (hueco 29-35 y siguiente valor 36 con su conteo, recomputada en esta corrida) registrada en prosa; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A111 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "a5527d7",
+      "evidencia": "A111 integrada (ningún bloque con 34 pasos; histograma recomputado por autor y crítico: 29-35 en cero, siguiente 36 con 1 bloque thumb:0x6A10E extender OpCPU 50, [36-100]=8/513 con cierre 15+8=23 y 305+513=818 — observación solo en prosa verificada—); los de exactamente 35 nunca se han medido con predicado propio",
+      "proxima_accion": "Emitir las claves con pasosPropios==35 (o ausencia medida) y registrar el hueco 29-35 en prosa"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

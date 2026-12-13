@@ -4365,12 +4365,25 @@
       "prioridad": 4,
       "dependencias": ["B153-DESPACHAR-SINPAN-BYPASS-MOVED"],
       "criterios_aceptacion": ["test con moved@C1 pendiente (último encolado) y C1 sobre el frame de un botón real del fixture (hit verificado por observables: el mismo moved entregado por producción SÍ toca el botón o no, declarado), sonda DespacharEventoUI() directa con consumo/síntesis fijados por ejecución (ΔToquesEntregados, cola, marcas/estado del botón, ΔEventosBucle)", "si hay síntesis espuria confirmada: condición equivalente a la de B153 (pendiente no-touchesEnded ⇒ return false) MOVIDA antes de la cadena de controles idle, con su rojo/verde propio y B27/B115-B153 sin regresión; si no la hay: tests-only con el porqué exacto (qué guarda el camino idle en esa ruta)", "sin regresión B1-B153 (suite completa en verde); golape mínimo acotado si hay arreglo"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "e87b5f5",
       "evidencia": "B153 integrada con arreglo APROBADO por el crítico (doble lectura del fallback idle de tap reproducida y corregida en destino, gate+cdp-check verdes); residuo del crítico: la cadena de controles idle (dyld.go rama:7542-7579, antes de la condición B153) tampoco mira el sel del pendiente y despacharBotonUIKit hit-testea x,y sin check de sel — un moved sobre un botón podría sintetizar tap igual, sin ejecutar (PREOCUPACION_SIN_EVIDENCIA/incierto 2c)",
       "proxima_accion": "Medir moved-sobre-botón pendiente por la sonda idle; si sintetiza tap, mover la guarda B153 antes de la cadena de controles idle"
+    },
+    {
+      "id": "B155-IDLE-PENDIENTE-BEGAN",
+      "objetivo": "Medir por la sonda idle el tercer sel posible del pendiente (touchesBegan) sobre un botón con hit positivo y sin pan: fijar si la guarda B153/B154 (sel != touchesEnded ⇒ return false) es la salida correcta para un began encolado, qué consume la cadena idle y qué entrega el began + su ended posterior al drenar",
+      "prioridad": 4,
+      "dependencias": ["B154-IDLE-CONTROLES-PENDIENTE-MOVED"],
+      "criterios_aceptacion": ["test con touchesBegan@C1 pendiente (último encolado) y C1 dentro del frame del botón verificado por observable (HLE.Botones leído en pre-sonda, lección del residuo menor de B154), sin pan: sonda fija salida/consumo con Δ==0 asertados o el consumo medido declarado con su traza", "control positivo: el mismo began entregado por producción se comporta según el modelo (highlight/genérico sin acción de botón hasta el ended, o lo que el fixture mida) y el ended posterior dispara la acción exactamente una vez en total", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B154 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "886f328",
+      "evidencia": "B154 integrada con movimiento de guarda APROBADO (tap espurio por cadena de controles con moved pendiente reproducido y corregido en destino: guarda única antes de controles tras el bloque pan, gate+cdp-check verdes); la guarda cubre todo sel != touchesEnded pero solo se ha medido con moved (B153/B154) y ended (fallback preservado): un touchesBegan pendiente en idle no está medido",
+      "proxima_accion": "Medir began pendiente sobre botón por la sonda idle y fijar salida de la guarda, control positivo y drenado began+ended"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

@@ -10721,13 +10721,13 @@
     (pendiente moved no bypass) → guarda solo-began no aplica
     (sel touchesMoved) → bloque pan idle: coords==origen
     salta la rama de consumo (`x != panX0 || y != panY0`
-    falso, `dyld.go:7520`) y entra en la sub-rama de tap que
-    ponía `panActivo=false` incondicional (`dyld.go:7550`
+    falso, `dyld.go:7599`) y entra en la sub-rama de tap que
+    ponía `panActivo=false` incondicional (`dyld.go:7637-7638`
     pre-arreglo) → guarda no-ended retorna `false` antes de
     la cadena. El desarme sin disparo desde un moved en el
     origen sintetiza semántica de ended (su entrega real con
     pan armado aplica desplazamiento 0 y NO desarma: bloque
-    moved de `enviarToqueSelector`, `dyld.go:5374-5378`):
+    moved de `enviarToqueSelector`, `dyld.go:5454-5458`):
     consumo espurio equiparable al defecto de B156.
     ARREGLO mínimo condicionado: la sub-rama de tap solo
     desarma el pan sin pendiente o con pendiente

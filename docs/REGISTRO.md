@@ -20971,3 +20971,11 @@
   `node scripts/cdp-check.mjs` → `"ok": true, "errores": []`.
 - Salida: cherry-pick limpio (arreglo+test+handoff) + refrescos de cita + WASM; tests `ok`, cdp-check verde.
 - Estado: HECHO. Siguiente vía: A99 en curso; B154 (residuo 2c: moved sobre botón en sonda idle) asignada.
+
+### 2026-12-13 — A99 integrada (ausencia medida de bloques ==22); A100 asignada
+- Objetivo: integrar A99-VEINTIDOS-PASOS (predicado pasosPropios==22) tras su relanzamiento desde cero sobre A98 (la sesión anterior no entregó nada: rama limpia en A98, cero commits A99 — verificado antes de relanzar).
+- Hecho: cherry-pick `549084e`+`48aae7d`+`9fb7d48` (solo aditivo: bloque veintidos99 en `recompilador/perfil/main.go` por predicado exacto sobre `lista59` sin hardcodear, DISENO §8, handoff A) → `main` (`2504f5d`..`50330b8`). Resultado medido por el autor ×2 y por el crítico en recomputo externo: AUSENCIA — ningún bloque con 22 pasos propios en esta traza (`A99_RESUMEN veintidosPasos=0 sumaPasosBloques=0 … veintiunoPasosA98=0 rango11100A67Bloques=23 rango11100A67Pasos=818 dentroDeRango=true`), con el rango [11-100]=23/818 presente en la misma salida y la reconciliación ==11..==22 (conteos 9≤23, pasos 141≤818) derivada de la corrida presente, no copiada de A98. Invariantes en la misma corrida sana: A36 `identicas=229` con `eqTraspasoWasm=true`, A59 n=103/suma=1663693, A65 ceros=34, snapshots A26/A27 `pasosPuro/pasosMixtoWasm=1000000`, conteos A38-A98 intactos. Escaneo independiente del crítico sobre las líneas A59 de su propia salida: 103 bloques, 0 con 22, suma 1663693. Sin ENOSPC (disco al 94%, 1,3 GiB libres; no hizo falta `go clean -cache`). Verificado en destino: gate `./recompilador ./cpu` verde tras el cherry-pick. Matiz menor del crítico sin impacto: su salida da 427 líneas vs 418 declaradas por el autor — diferencia exacta de 9 líneas `TEX1` (prefijo no-`A`), método de conteo del autor no documentado; ningún conteo sustantivo afectado. Creada A100-VEINTITRES-PASOS (==23) asignada a A.
+- Comando: `git cherry-pick 549084e 48aae7d 9fb7d48`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
+- Salida: cherry-pick limpio; tests `ok` (`recompilador 1.814s / cpu 0.010s` en destino).
+- Estado: HECHO. Siguiente vía: A100 en curso; B154-crítica en curso.

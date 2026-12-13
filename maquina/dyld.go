@@ -7665,70 +7665,63 @@ func (m *Maquina) despacharToquesUIKit() bool {
 	if m.tocoPendiente && m.colaToqueSel != "touchesEnded:withEvent:" {
 		return false
 	}
-	// B160: con pendiente touchesEnded, extráelo de la cola
-	// antes de la cadena/fallback (como la extracción B138 de
-	// la rama de consumo): la cadena de controles o el
-	// fallback entregarán el gesto una vez en esta sonda, y
-	// sin extracción el drenado FIFO posterior lo entregaría
-	// otra vez (doble inicio medido sin pan: acción del botón
-	// en la sonda + acción repetida al drenar). Sin pendiente
-	// no hay nada que extraer (tap histórico B27 intacto) y el
-	// ended ya extraído por la rama de consumo nunca llega
-	// hasta aquí (retornó true arriba).
-	if m.tocoPendiente {
-		for i := len(m.colaToques) - 1; i >= 0; i-- {
-			it := m.colaToques[i]
-			if !it.bypass && it.sel == "touchesEnded:withEvent:" && it.x == x && it.y == y {
-				m.colaToques = append(m.colaToques[:i], m.colaToques[i+1:]...)
-				break
+	// Cadena idle de controles (orden intacto). B160-
+	// corrección: la extracción del pendiente touchesEnded
+	// vive SOLO tras un consumo real de la cadena (abajo): sin
+	// consumo, la abstención retorna sin extraer ni sintetizar
+	// y el drenado FIFO entrega el ended contado una vez. La
+	// extracción previa incondicional anterior extraía también
+	// en el caso fallo (sin control que consumiera) y el
+	// fallback sintetizaba sin contar (ΔTOTAL==0 medido): por
+	// eso se movió tras el consumo.
+	consumido := m.despacharBotonUIKit(x, y, "idle") ||
+		m.despacharTabBarUIKit(x, y, "idle") ||
+		m.despacharTablaUIKit(x, y, "idle") ||
+		m.despacharColeccionUIKit(x, y, "idle") ||
+		m.despacharSliderUIKit(x, y, "idle") ||
+		m.despacharStepperUIKit(x, y, "idle") ||
+		m.despacharSegmentadoUIKit(x, y, "idle") ||
+		m.despacharPickerUIKit(x, y, "idle") ||
+		m.despacharPaginaUIKit(x, y, "idle") ||
+		m.despacharToolbarUIKit(x, y, "idle") ||
+		m.despacharNavItemUIKit(x, y, "idle") ||
+		m.despacharAlertaUIKit(x, y, "idle") ||
+		m.despacharSwitchUIKit(x, y, "idle")
+	if consumido {
+		// Extraer el ended consumido (misma búsqueda inversa
+		// sel+coords excluyendo bypass y recálculo del espejo
+		// que la extracción B138): la cadena ya entregó el
+		// gesto una vez en esta sonda; sin extracción el
+		// drenado FIFO posterior lo entregaría otra vez
+		// (doble inicio medido sin pan: acción del botón en
+		// la sonda + acción repetida al drenar).
+		if m.tocoPendiente {
+			for i := len(m.colaToques) - 1; i >= 0; i-- {
+				it := m.colaToques[i]
+				if !it.bypass && it.sel == "touchesEnded:withEvent:" && it.x == x && it.y == y {
+					m.colaToques = append(m.colaToques[:i], m.colaToques[i+1:]...)
+					break
+				}
+			}
+			if len(m.colaToques) == 0 {
+				m.tocoPendiente = false
+				m.colaToqueSel = ""
+			} else {
+				cola := m.colaToques[len(m.colaToques)-1]
+				m.tocoPendiente = true
+				m.colaToqueX, m.colaToqueY, m.colaToqueSel = cola.x, cola.y, cola.sel
 			}
 		}
-		if len(m.colaToques) == 0 {
-			m.tocoPendiente = false
-			m.colaToqueSel = ""
-		} else {
-			cola := m.colaToques[len(m.colaToques)-1]
-			m.tocoPendiente = true
-			m.colaToqueX, m.colaToqueY, m.colaToqueSel = cola.x, cola.y, cola.sel
-		}
-	}
-	if m.despacharBotonUIKit(x, y, "idle") {
 		return true
 	}
-	if m.despacharTabBarUIKit(x, y, "idle") {
-		return true
-	}
-	if m.despacharTablaUIKit(x, y, "idle") {
-		return true
-	}
-	if m.despacharColeccionUIKit(x, y, "idle") {
-		return true
-	}
-	if m.despacharSliderUIKit(x, y, "idle") {
-		return true
-	}
-	if m.despacharStepperUIKit(x, y, "idle") {
-		return true
-	}
-	if m.despacharSegmentadoUIKit(x, y, "idle") {
-		return true
-	}
-	if m.despacharPickerUIKit(x, y, "idle") {
-		return true
-	}
-	if m.despacharPaginaUIKit(x, y, "idle") {
-		return true
-	}
-	if m.despacharToolbarUIKit(x, y, "idle") {
-		return true
-	}
-	if m.despacharNavItemUIKit(x, y, "idle") {
-		return true
-	}
-	if m.despacharAlertaUIKit(x, y, "idle") {
-		return true
-	}
-	if m.despacharSwitchUIKit(x, y, "idle") {
+	// B160-corrección (abstención): con pendiente touchesEnded
+	// sin consumo de la cadena, salir SIN extraer ni
+	// sintetizar el fallback (como el retorno de la sub-rama
+	// de tap en B159): la sonda no inicia evento y el drenado
+	// FIFO entrega el ended contado exactamente una vez. Sin
+	// pendiente no hay abstención: el fallback histórico B27
+	// sigue intacto abajo.
+	if m.tocoPendiente {
 		return true
 	}
 	m.ToquesUIKit = true

@@ -6670,3 +6670,201 @@ func TestIdleEndedBotonPanActivoB173(t *testing.T) {
 	}
 	t.Logf("idle-ended-boton-pan-activo: el bloque pan precede a la cadena, consume+extrae y dispara una vez; el botón nunca se acciona")
 }
+
+// TestIdleMovedBotonPanActivoB174 (precedencia del bloque pan
+// con MOVED pendiente sobre botón y pan armado, tests-only
+// salvo arreglo si la precedencia medida difiere): simétrico
+// de B173 (ended) y complemento con botón de B148 (moved con
+// pan sin botón). Secuencia real sin manipular latch/
+// panActivo: (a) began@C0=(80,40) entregado directo que ARMA
+// el pan (origen leído de panX0/panY0); (b) evento ocupado
+// abierto y touchesMoved@C1=(80,120) encolado SIN entregar
+// (dy=80>60 desde C0; dentro del frame efectivo del botón
+// leído de HLE.Botones[0x5000]); (c) cierre sin preservar ⇒
+// terminada con latch liberado B138 por camino real. MEDIDO
+// esperado: la rama de consumo del bloque pan aplica pan con
+// C1 (dispara el pullrefresh una vez con adjunto B115, cierra
+// el pan como gesto consumido) SIN accionar el botón; su
+// extracción por sel touchesEnded+coords NO encuentra
+// candidato (el pendiente es moved: el ítem queda en cola,
+// como en B148) y retorna true sin alcanzar la cadena. Al
+// drenar, el moved se entrega exactamente una vez por la
+// cadena genérica (el pan ya quedó cerrado por la sonda)
+// SIN accionar el botón nunca (los moved no corren el botón:
+// solo corre para touchesEnded). Fixture declarado: stub
+// Thumb bx lr 0x4770@0x7100 para el IMP moved de VistaPrueba
+// (termina el genérico del drenado si Ejecutar lo alcanza) y
+// stub ARM bx lr @0x7000 para la acción del botón (no ejercido
+// si la precedencia se cumple). Contraste en una frase: B148
+// fijó este consumo del moved sin botón de por medio y B173
+// fijó el ended-sobre-botón con pan; aquí el botón además
+// está bajo las coords del moved y aun así nunca se acciona.
+func TestIdleMovedBotonPanActivoB174(t *testing.T) {
+	m, scroll, ref := crearPullB115(t, true, true, 0)
+	m.Memoria.Escribir16(0x7100, 0x4770)     // touchesMoved: bx lr (Thumb)
+	m.Memoria.Escribir32(0x7000, 0xE12FFF1E) // accion: del botón: bx lr (ARM, no ejercido si precede el bloque pan)
+	// Botón y geometría leídos POR OBSERVABLE del modelo:
+	boton := m.HLE.Botones[0x5000]
+	if boton == nil {
+		t.Fatal("precondición: HLE.Botones[0x5000] no existe en el fixture B27")
+	}
+	if boton.X != 20 || boton.Y != 100 || boton.Ancho != 120 || boton.Alto != 44 || boton.Target == 0 || boton.Accion == "" {
+		t.Fatalf("precondición botón=%+v, esperado (20,100,120,44) con target/accion", boton)
+	}
+	if !(80 >= boton.X && 80 <= boton.X+boton.Ancho && 120 >= boton.Y && 120 <= boton.Y+boton.Alto) {
+		t.Fatal("precondición: C1=(80,120) fuera del frame del botón leído")
+	}
+	// (a) Began directo que arma el pan (origen C0=(80,40)).
+	enviarPanB27(t, m, "began", 80, 40)
+	if !m.panActivo || m.panX0 != 80 || m.panY0 != 40 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (80,40) del began directo", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.panScroll != scroll {
+		t.Fatalf("precondición: panScroll=0x%X, esperado scroll del fixture 0x%X", m.panScroll, scroll)
+	}
+	// (b)+(c): ocupado, moved@C1 encolado, cierre sin preservar.
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "moved", 80, 120) // moved@C1 encolado sin entregar (dy=80>60)
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje: terminada=%v latch=%v panActivo=%v origen=(%v,%v) cola=%+v offsetY=%v",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.panX0, m.panY0, m.colaToques, m.HLE.Vistas[scroll].ContentOffsetY)
+	// Pre-sonda completo:
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if !m.panActivo || m.panX0 != 80 || m.panY0 != 40 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (80,40) del primer began", m.panActivo, m.panX0, m.panY0)
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el moved@C1", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesMoved:withEvent:" || it.x != 80 || it.y != 120 || it.bypass {
+		t.Fatalf("precondición moved=%+v, esperado moved (80,120) sin bypass dentro del botón, != origen (80,40)", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesMoved:withEvent:" || m.colaToqueX != 80 || m.colaToqueY != 120 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesMoved (80,120)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: ya refrescaba antes de la sonda (el pan recién armado no disparó)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	arranquesBase, controlUI0 := 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesBase++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUI0++
+		}
+	}
+	if arranquesBase != 0 || controlUI0 != 0 {
+		t.Fatalf("precondición bases: arranques=%d UIControl=%d, esperado 0/0 antes de la sonda", arranquesBase, controlUI0)
+	}
+	offsetPrevio := m.HLE.Vistas[scroll].ContentOffsetY
+	// Sonda idle directa: el bloque pan consume por C1 ANTES
+	// de la cadena; sin candidato touchesEnded no extrae y el
+	// botón ni se alcanza.
+	m.DespacharEventoUI()
+	arranquesSonda, controlUISonda := 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesSonda++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUISonda++
+		}
+	}
+	t.Logf("tras sonda moved-boton-pan-activo: refrescando=%v panActivo=%v offsetY=%v arranques=%d UIControl=%d activo=%v cola=%d entregadosDelta=%d eventosDelta=%d",
+		m.HLE.Vistas[ref].Refrescando, m.panActivo, m.HLE.Vistas[scroll].ContentOffsetY, arranquesSonda, controlUISonda, m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0)
+	if !refrescandoB74(t, m, ref) {
+		t.Fatal("la sonda no disparó el pullrefresh por el bloque pan con el moved (dy=80>60 con adjunto), esperado true exactamente una vez")
+	}
+	if arranquesSonda-arranquesBase != 1 {
+		t.Fatalf("Diag de arranques tras sonda=%d (base %d), esperado exactamente 1 atribuido a la sonda por C1", arranquesSonda, arranquesBase)
+	}
+	if m.panActivo {
+		t.Fatal("pan sigue activo tras la sonda, esperado cerrado por el bloque pan al consumir con desplazamiento (como en B148)")
+	}
+	if m.HLE.Vistas[scroll].ContentOffsetY > offsetPrevio {
+		t.Fatalf("offsetY tras sonda=%v > previo %v: aplicar pan descendente desde el tope no sube el offset (clamp en 0 declarado)", m.HLE.Vistas[scroll].ContentOffsetY, offsetPrevio)
+	}
+	if controlUISonda != 0 {
+		t.Fatalf("Diag UIControl tras sonda=%d, esperado 0: el botón NO se accionó (la cadena ni se alcanzó por precedencia del bloque pan)", controlUISonda)
+	}
+	if m.EventoActivo {
+		t.Fatal("la sonda inició un evento (acción del botón), esperado ninguno activo (la rama de consumo no inicia evento)")
+	}
+	if len(m.colaToques) != 1 || m.colaToques[0].sel != "touchesMoved:withEvent:" || m.colaToques[0].x != 80 || m.colaToques[0].y != 120 {
+		t.Fatalf("cola tras sonda=%+v, esperado el moved@C1 intacto (la extracción por touchesEnded no encuentra candidato en un moved)", m.colaToques)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesMoved:withEvent:" || m.colaToqueX != 80 || m.colaToqueY != 120 {
+		t.Fatalf("tocoPendiente tras sonda: pend=%v sel=%q coords=(%v,%v), esperado moved (80,120) recalculado al resto",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 (el bloque pan retorna sin incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0 (sin iniciarEvento en la rama de consumo)", delta)
+	}
+	// Drenado por producción vía Ejecutar en terminada: con el
+	// pan ya cerrado por la sonda, el moved se entrega una
+	// vez por la cadena genérica (endpoint con handler, stub
+	// declarado que termina su evento si Ejecutar lo alcanza)
+	// SIN accionar el botón (los moved no corren el botón).
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	pasos := 0
+	for pasos < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos++
+	}
+	t.Logf("drenado moved-boton-pan-activo: pasos=%d activo=%v cola=%d", pasos, m.EventoActivo, len(m.colaToques))
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("drenado incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 1 {
+		t.Fatalf("delta ToquesEntregados en drenado=%d, esperado exactamente 1 (moved genérico contado una vez, endpoint con handler)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 1 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado exactamente 1 (solo el drenado del moved)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado 0 medido", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado 0 en todo el escenario", delta)
+	}
+	controlUITotal, arranquesTotal := 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUITotal++
+		}
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesTotal++
+		}
+	}
+	if controlUITotal != 0 {
+		t.Fatalf("Diag UIControl TOTAL=%d, esperado exactamente 0 en todo el escenario (el botón nunca se accionó: ni sonda ni drenado)", controlUITotal)
+	}
+	if arranquesTotal != 1 {
+		t.Fatalf("Diag de arranques TOTAL=%d, esperado exactamente 1 (solo la sonda por bloque pan)", arranquesTotal)
+	}
+	if !refrescandoB74(t, m, ref) {
+		t.Fatal("el refresco no quedó iniciado tras la sonda, esperado true sostenido")
+	}
+	if m.panActivo {
+		t.Fatal("pan volvió a activo tras el drenado, esperado cerrado (sin began intermedio en este escenario)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna (el botón nunca se accionó)", m.Mensajes)
+	}
+	t.Logf("idle-moved-boton-pan-activo: el bloque pan precede a la cadena, consume sin extraer el moved y dispara una vez; el botón nunca se acciona")
+}

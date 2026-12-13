@@ -9857,6 +9857,49 @@
     (legado B127 y bypass B88) no lo exigen, pero la entrega
     misma re-promociona (V5) o re-encola según visibilidad —
     sin «arreglarla» en esta tarea.
+  - SEGUIMIENTO B137 (commit `a492b7f`, tests-only):
+    inalcanzabilidad MEDIDA del bloque idle de
+    `despacharToquesUIKit` (ended por `tocoPendiente`
+    consumido en idle; límite asentado desde B117/B126/B127,
+    donde la vía abierta fue el drenado legado en terminada,
+    no ese bloque). Enumeración en esta rama (grep código
+    no-test): `ToquesUIKit=false` SOLO en `reiniciarEstado`
+    (`maquina.go:661`), en el drenado FIFO de `Paso`
+    (`maquina.go:1154`, justo antes de entregar el ítem) y en
+    el drenado legado en terminada (`maquina.go:1256`, mismo
+    patrón); toda entrega posterior lo repone a true
+    (captura del pan `dyld.go:5369` y demás sitios).
+    `panActivo=true` SOLO en `dyld.go:5364` (captura del
+    began), seguido del latch a true (`:5369`). Callers de
+    `DespacharEventoUI`: temporizador de `Paso`
+    (`maquina.go:~975`, máquina corriendo), rama terminada de
+    `AtenderFlujoEventos` (`maquina.go:1265`), svcRunLoop
+    (`maquina.go:1647`) y el host `cmd/engine/main.go:257`.
+    Conclusión: no existe ventana latch=false con
+    panActivo=true fuera del instante interno del drenado
+    (la propia entrega repone el latch) — el bloque pan de
+    `despacharToquesUIKit` (`dyld.go:7489-7495`) es
+    inalcanzable por camino real sin falsear el latch a
+    mano, y falsearlo sería montar estado que producción
+    nunca produce. Test
+    (`TestPullDespacharToquesBloqueB137`): secuencia natural
+    B127 (began directo con latch/panActivo puestos, ended
+    encolado con bucle ocupado, cierre sin preservar ⇒
+    terminada) + sonda `DespacharEventoUI()` directa: sale
+    por el guard del latch sin tocar el bloque pan (sin
+    disparo, pan sigue activo, ended sigue en cola en ambos
+    subcasos habilitado/deshabilitado); el contraste B127
+    (mismo gesto drenado por la vía legado en terminada)
+    dispara/no-inicia según B113 como ya fijado. SIN arreglo
+    de producción en esta tarea (punto 2: solo si el test lo
+    justificara como acotado; la inalcanzabilidad medida no
+    lo justifica por sí sola). SIGUIENTE VÍA declarada sin
+    aplicarla: liberar el latch condicionado a toque
+    encolado al quedar sin evento activo (FinalizarEvento)
+    + sacar el ended de la cola al consumirlo en el bloque
+    idle (evitar doble entrega), preservando el guard B27
+    (coords `tocoPendiente`, no TocX/TocY rancios) — tarea
+    posterior con su rojo/verde propio.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

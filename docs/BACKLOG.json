@@ -5275,12 +5275,25 @@
       "prioridad": 4,
       "dependencias": ["B196-IDLE-MOVED-COLECCION-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo) + segundo touchesBegan@C1 pendiente sobre el ítem destino de la colección del fixture (hit verificado por observable; coords != origen declaradas): sonda fija salida sin consumo por la guarda solo-began (pan armado intacto con origen C0, ítem no seleccionado, began intacto en cola) con Δ atribuidos por tramos y líneas", "drenado: el began retenido rearme el pan con el origen C1 sin seleccionar el ítem nunca (conteo estricto selección==previa y Diag==0 en todo el escenario); ended de cierre declarado sin disparo espurio y con su atribución exacta si selecciona el ítem", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B196 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "1075457",
       "evidencia": "B196 integrada (moved sobre colección con pan armado: el bloque pan consume sin extraer el moved y el drenado genérico nunca selecciona el ítem, PASS en destino); el began pendiente sobre colección con pan armado y coords!=origen (guarda solo-began anterior al bloque pan, rearme en C1 al drenar sin seleccionar nunca el ítem) no está fijado (B193 lo fijó para tabla y B181 para tab)",
       "proxima_accion": "Medir began sobre colección con pan armado por la sonda idle y fijar salida por guarda solo-began y rearme en C1 al drenar"
+    },
+    {
+      "id": "B198-IDLE-BEGAN-COLECCION-ORIGEN-PANACTIVO",
+      "objetivo": "Medir la guarda solo-began con began pendiente en el origen sobre un ítem de UICollectionView y pan armado: la sonda debe salir sin consumir por la guarda (anterior al bloque pan) sin seleccionar el ítem; al drenar, el began retenido rearme el pan con el mismo origen C0 sin seleccionar nunca el ítem; el ended de cierre selecciona el ítem exactamente una vez",
+      "prioridad": 4,
+      "dependencias": ["B197-IDLE-BEGAN-COLECCION-PANACTIVO"],
+      "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo dentro del ítem verificado por observable) + segundo touchesBegan@C0 pendiente con coords == origen exactas asertadas en el ítem: sonda fija salida por la guarda solo-began anterior al bloque pan (pan armado intacto con origen C0, ítem no seleccionado, began intacto en cola) con Δ atribuidos por tramos y líneas", "drenado: el began retenido rearme el pan con el mismo origen C0 sin seleccionar el ítem nunca en ese tramo (conteo estricto selección==previa y Diag==0); ended de cierre a C0 selecciona exactamente una vez atribuida solo a ese tramo (conteo estricto), Δ totales atribuidos por tramos, cola vacía", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B197 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "834e67a",
+      "evidencia": "B197 integrada (began sobre colección con pan y coords!=origen: guarda solo-began anterior al bloque pan, rearme en C1 al drenar sin seleccionar nunca el retenido y selección única solo en el ended de cierre con vía de arnés bifurcada rotulada, PASS en destino) — con B197 la columna colección con pan queda en ended/moved/began!=origen—; el began en el origen sobre colección con pan armado (guarda solo-began: sonda sin consumo y rearme con el mismo origen al drenar sin seleccionar nunca el retenido) no está fijado (B194 lo fijó para tabla y B190 para switch)",
+      "proxima_accion": "Medir began en origen sobre colección con pan armado por la sonda idle y fijar salida por guarda solo-began y rearme con mismo origen al drenar"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

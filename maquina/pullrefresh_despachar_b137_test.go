@@ -4205,3 +4205,203 @@ func TestIdleEndedSwitchSinPanB162(t *testing.T) {
 	}
 	t.Logf("idle-ended-switch: eslabones anteriores en falso, el switch togglea y extrae una sola vez en total; el drenado no repite")
 }
+
+// TestIdleEndedTablaSinPanB163 (eslabón despacharTablaUIKit
+// de la cadena || de B160-corrección, tests-only salvo arreglo
+// si algún eslabón difiere): con ended pendiente sin pan y
+// coords sobre una fila, la sonda recorre la cadena en orden
+// (botón/tab en falso declarados por su corte real en este
+// fixture), consume en tabla (selección de la fila destino) y
+// extrae el ended justo antes del return true colectivo, sin
+// repetir nada al drenar (selección exactamente una vez EN
+// TOTAL). Escenario sin pan (nunca began de scroll) +
+// touchesEnded@C1=(160,60) pendiente DENTRO de la fila 1 de la
+// UITableView del fixture B21 verificado POR OBSERVABLE
+// (frame leído de HLE.Vistas, nº de filas/fila previa
+// capturados del modelo sin manipularlos: sin selección
+// inicial -1/-1; y fuera de botón/tab u otros eslabones
+// anteriores —este fixture no registra botones ni tab bar:
+// len(HLE.Botones)==0 y ninguna vista UITabBar leída en
+// pre-sonda, los dos eslabones previos retornan false por
+// ausencia de modelo, trazado—), en terminada con latch
+// liberado B138 por camino real (bucle ocupado + ended
+// encolado sin entregar + cierre sin preservar). Fixture
+// declarado: stub ARM bx lr para el IMP del delegate
+// tableView:didSelectRowAtIndexPath: @0x7200 (termina el
+// evento iniciado en la sonda); la vía de cierre del drenado
+// se rotula exacta en el cuerpo (>Ejecutar en terminada si
+// termina el evento; SvcEventoFin de arnés si el fixture lo
+// exige, sin afirmar un drenado que no ocurrió).
+func TestIdleEndedTablaSinPanB163(t *testing.T) {
+	m, tablaObj := crearTablaB21(t, true)
+	m.Memoria.Escribir32(0x7200, 0xE12FFF1E) // tableView:didSelect...: bx lr (ARM)
+	// Geometría, filas y selección previa leídas POR OBSERVABLE:
+	vista := m.HLE.Vistas[tablaObj]
+	if vista == nil || vista.Clase != "UITableView" {
+		t.Fatalf("precondición vista tabla=%+v, esperada UITableView", vista)
+	}
+	if vista.Rect != [4]float32{0, 0, 320, 200} {
+		t.Fatalf("precondición frame tabla=%v, esperado (0,0,320,200)", vista.Rect)
+	}
+	if len(vista.TablaFilas) != 3 || vista.TablaFilas[1] != "Dos" {
+		t.Fatalf("precondición filas=%v, esperado [Uno Dos Tres]", vista.TablaFilas)
+	}
+	if vista.TablaSelFila != -1 || vista.TablaSelSec != -1 {
+		t.Fatalf("precondición selección previa=(sec %d, fila %d), esperado (-1,-1) sin manipular", vista.TablaSelSec, vista.TablaSelFila)
+	}
+	selFilaPrevia, selSecPrevia := vista.TablaSelFila, vista.TablaSelSec
+	// C1 dentro de la fila 1 re-derivado de los campos leídos
+	// (altoFilaTabla=44, sección simple sin cabecera): [44,88).
+	if !(60 >= float32(altoFilaTabla) && 60 < 2*float32(altoFilaTabla)) {
+		t.Fatalf("precondición: C1 y=60 fuera de la fila 1 [44,88) re-derivada de altoFilaTabla=%d", altoFilaTabla)
+	}
+	if !(160 >= vista.Rect[0] && 160 <= vista.Rect[0]+vista.Rect[2]) {
+		t.Fatal("precondición: C1 x=160 fuera del ancho de la tabla leído")
+	}
+	// Eslabones anteriores sin modelos en este fixture (leído):
+	if len(m.HLE.Botones) != 0 {
+		t.Fatalf("precondición: Botones=%d, esperado 0 (primer eslabón || retorna false)", len(m.HLE.Botones))
+	}
+	for obj, v := range m.HLE.Vistas {
+		if v.Clase == "UITabBar" {
+			t.Fatalf("precondición: vista 0x%X UITabBar presente (segundo eslabón con modelo), esperado ninguna", obj)
+		}
+	}
+	if m.panActivo {
+		t.Fatal("precondición: panActivo=true sin began de scroll, esperado false")
+	}
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "ended", 160, 60) // ended@C1 encolado sin entregar
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje: terminada=%v latch=%v panActivo=%v cola=%+v selPrevia=(%d,%d)",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.colaToques, selSecPrevia, selFilaPrevia)
+	// Pre-sonda completo:
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if m.panActivo {
+		t.Fatal("precondición: panActivo=true sin began, esperado false (sin pan)")
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el ended@C1", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesEnded:withEvent:" || it.x != 160 || it.y != 60 || it.bypass {
+		t.Fatalf("precondición ended=%+v, esperado ended (160,60) sin bypass en la fila 1", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 60 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesEnded (160,60)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if vista.TablaSelFila != selFilaPrevia || vista.TablaSelSec != selSecPrevia {
+		t.Fatalf("precondición: selección=(%d,%d) antes de la sonda, esperado previa (%d,%d) intacta", vista.TablaSelSec, vista.TablaSelFila, selSecPrevia, selFilaPrevia)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	controlUI0, tablaDiag0 := 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUI0++
+		}
+		if strings.Contains(e.Mensaje, "UITableView 0x") {
+			tablaDiag0++
+		}
+	}
+	if controlUI0 != 0 || tablaDiag0 != 0 {
+		t.Fatalf("precondición bases: UIControl=%d UITableView=%d, esperado 0/0 antes de la sonda", controlUI0, tablaDiag0)
+	}
+	// Sonda idle directa: cadena || en orden; tabla consume
+	// (tercer eslabón) y la extracción compartida sale antes
+	// del return true colectivo.
+	m.DespacharEventoUI()
+	controlUISonda, tablaDiagSonda := 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUISonda++
+		}
+		if strings.Contains(e.Mensaje, "UITableView 0x") {
+			tablaDiagSonda++
+		}
+	}
+	t.Logf("tras sonda tabla-sin-pan: sel=(sec %d, fila %d) UIControl=%d tablaDiag=%d activo=%v cola=%d entregadosDelta=%d eventosDelta=%d",
+		vista.TablaSelSec, vista.TablaSelFila, controlUISonda, tablaDiagSonda, m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0)
+	if m.panActivo {
+		t.Fatal("la sonda armó el pan sin began, esperado sigue false")
+	}
+	if controlUISonda != 0 {
+		t.Fatalf("Diag UIControl genérico tras sonda=%d, esperado 0 (ningún eslabón anterior consumió)", controlUISonda)
+	}
+	if tablaDiagSonda != 1 {
+		t.Fatalf("Diag UITableView tras sonda=%d, esperado exactamente 1 (la tabla consumió en su eslabón)", tablaDiagSonda)
+	}
+	if vista.TablaSelSec != 0 || vista.TablaSelFila != 1 {
+		t.Fatalf("selección tras sonda=(sec %d, fila %d), esperado destino (0,1) leído del modelo", vista.TablaSelSec, vista.TablaSelFila)
+	}
+	if !m.EventoActivo {
+		t.Fatal("la sonda no inició el evento del delegate de tabla, esperado activo (iniciarEvento4 + stub lo termina al drenar)")
+	}
+	if len(m.colaToques) != 0 {
+		t.Fatalf("cola tras sonda=%d (%+v), esperado 0: el ended consumido por tabla se extrae antes del return (entrega única total)", len(m.colaToques), m.colaToques)
+	}
+	if m.tocoPendiente {
+		t.Fatal("tocoPendiente sigue true tras extraer el único ended en la sonda, esperado false")
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 1 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado exactamente 1 (el delegate incrementa al iniciar su evento)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 (la vía de tabla retorna antes de incrementar)", delta)
+	}
+	// Cierre del evento del delegate SIN repetir la selección.
+	// Vía real rotulada: SvcEventoFin de arnés (como tapSwitchB93
+	// en B162) — Ejecutar-en-terminada NO termina este evento en
+	// este fixture (medido: 200000 pasos sin cerrar, PC oscilando
+	// en el stub de retorno con Diag de svc sin trampolina que
+	// desaloja el Diag de tabla); la cola ya quedó vacía por la
+	// extracción en la sonda.
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	cerrarEventoPanB27(m)
+	viaCierre := "SvcEventoFin-de-arnes"
+	pasos := 0
+	for pasos < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos++
+	}
+	t.Logf("cierre tabla: via=%s pasos=%d activo=%v sel=(%d,%d)", viaCierre, pasos, m.EventoActivo, vista.TablaSelSec, vista.TablaSelFila)
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("cierre del delegate incompleto: quedan %d, activo=%v (pasos=%d, via=%s)", len(m.colaToques), m.EventoActivo, pasos, viaCierre)
+	}
+	if vista.TablaSelSec != 0 || vista.TablaSelFila != 1 {
+		t.Fatalf("selección tras cierre=(sec %d, fila %d), esperado destino (0,1) sostenido (sin repetición)", vista.TablaSelSec, vista.TablaSelFila)
+	}
+	tablaDiagTotal := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UITableView 0x") {
+			tablaDiagTotal++
+		}
+	}
+	if tablaDiagTotal != 1 {
+		t.Fatalf("Diag UITableView TOTAL=%d, esperado exactamente 1 en todo el escenario (sonda+cierre: selección única)", tablaDiagTotal)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 0 {
+		t.Fatalf("tramo cierre: delta ToquesEntregados=%d, esperado 0 (sin segunda entrega del ended)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo cierre: delta EventosBucle=%d, esperado 0", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 1 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado exactamente 1 (solo la sonda)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado 0 en todo el escenario", delta)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna", m.Mensajes)
+	}
+	t.Logf("idle-ended-tabla: boton/tab en falso, tabla consume y extrae una sola vez en total; el cierre no repite la selección (via=%s)", viaCierre)
+}

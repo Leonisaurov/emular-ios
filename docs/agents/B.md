@@ -16921,9 +16921,10 @@
     UISearchBar en dyld.go), así que el armado desde fuera no
     compite con ninguna captura previa del control y, sin pan,
     no hay caracterización previa del ended sobre searchbar que
-    invocar (B103 solo fijó el enabled por superficie declarada:
-    sin captura ni selección en la sonda idle no hay hecho
-    sin-pan que declarar aquí, sin inventarlo). Secuencia real
+    invocar (B103 fijó el enabled por superficie declarada y un
+    tap ended directo sin captura, pero no el ended en sonda
+    idle: sin captura ni selección en la sonda idle no hay hecho
+    sin-pan de sonda idle que declarar aquí, sin inventarlo). Secuencia real
     sin manipular latch/`panActivo`: (a) began@C0=(160,40)
     entregado directo FUERA del search bar sobre el scroll que
     ARMA el pan (origen leído de `panX0/panY0`, `panScroll`
@@ -16958,7 +16959,7 @@
     de esta rama): guarda-latch pasa → guard B143 no sale
     (pendiente no bypass) → guarda solo-began no aplica (sel
     ended) → BLOQUE PAN rama de consumo con coords!=origen
-    (`dyld.go:7520` en esta rama: `aplicarPan(x,y)`, `:7521`;
+    (`dyld.go:7599-7600` en esta rama: `aplicarPan(x,y)`;
     dispara el pullrefresh una vez si dy>umbral con adjunto
     —dy=132>60 en el tope, Diag de arranques atribuido a la sonda
     sobre la base pre-sonda—; cierra el pan como ended consumido

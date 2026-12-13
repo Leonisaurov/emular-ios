@@ -23069,9 +23069,11 @@ func TestIdleBeganNavOrigenPanActivoB226(t *testing.T) {
 // enabled B103 tocan UISearchBar en dyld.go), así que el
 // armado desde fuera no compite con ninguna captura previa del
 // control y, sin pan, no hay caracterización previa del ended
-// sobre searchbar que invocar (B103 solo fijó el enabled por
-// superficie declarada: sin captura ni selección en la sonda
-// idle no hay hecho sin-pan que declarar aquí, sin inventarlo).
+// sobre searchbar que invocar (B103 fijó el enabled por
+// superficie declarada y un tap ended directo sin captura,
+// pero no el ended en sonda idle: sin captura ni selección en
+// la sonda idle no hay hecho sin-pan de sonda idle que declarar
+// aquí, sin inventarlo).
 // Secuencia real sin manipular latch/panActivo: (a)
 // began@C0=(160,40) entregado directo FUERA del search bar
 // sobre el scroll que ARMA el pan (origen leído de panX0/panY0,

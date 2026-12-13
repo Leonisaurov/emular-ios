@@ -4425,6 +4425,19 @@
       "proxima_accion": "Emitir las claves con pasosPropios==45 (o ausencia medida) y registrar el hueco 37-53 en prosa"
     },
     {
+      "id": "A124-CUARENTAUN-PASOS",
+      "objetivo": "Bloques con exactamente 47 pasos propios: lista literal de las claves con pasosPropios==47 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, dentro del rango [11-100] de A67, o ausencia medida declarada sin forzar (el histograma de A123 anticipa hueco 37-53 sin bloques, a recomputar sin hardcodear; registrar la observación en prosa como en A102/A106-A123, incluida la misma rotulación en el handoff A.md verificada en A118)",
+      "prioridad": 4,
+      "dependencias": ["A123-CUARENTAUN-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==47 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==46 en orden ascendente, Y observación de histograma (hueco 37-53 y siguiente valor 54 con su conteo, recomputada en esta corrida) registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A123 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "a8233ff",
+      "evidencia": "A123 integrada (ningún bloque con 46 pasos; histograma recomputado por autor y crítico: 37-53 en cero, siguiente 54 con 1 bloque thumb:0x629D8 desplazamiento por registro, [54-100]=7/477 con cierre 16+7=23 y 341+477=818 — observación solo en prosa verificada, rotulación idéntica también en A.md por lectura del crítico—); los de exactamente 47 nunca se han medido con predicado propio",
+      "proxima_accion": "Emitir las claves con pasosPropios==47 (o ausencia medida) y registrar el hueco 37-53 en prosa"
+    },
+    {
       "id": "B138-DESPACHARTOQUES-FIX",
       "objetivo": "Arreglo mínimo para abrir el bloque pan de despacharToquesUIKit en idle: liberar el latch condicionado a toque encolado al quedar sin evento activo y sacar el ended de la cola al consumirlo en ese bloque (sin doble entrega), preservando el guard B27",
       "prioridad": 4,
@@ -5119,7 +5132,7 @@
       "prioridad": 4,
       "dependencias": ["A122-CUARENTADOS-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==46 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==45 en orden ascendente, Y observación de histograma (hueco 37-53 y siguiente valor 54 con su conteo, recomputada en esta corrida) registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas, sin presentar A67 como emisor del subconjunto ==46 ni convertir la extrapolación del hueco en evidencia (solo se afirma el ==46 medido y el siguiente valor recomputado en esta corrida)", "equivalencia A36 y conteos A38-A122 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "4bed992",
@@ -5132,12 +5145,25 @@
       "prioridad": 4,
       "dependencias": ["B189-IDLE-BEGAN-SWITCH-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo dentro del frame del switch verificado por observable) + segundo touchesBegan@C0 pendiente con coords == origen exactas asertadas en el ítem: sonda fija salida por la guarda solo-began anterior al bloque pan (pan armado intacto con origen C0, switch no toggled, began intacto en cola) con Δ atribuidos por tramos y líneas", "drenado: el began retenido rearme el pan con el mismo origen C0 sin togglear el switch nunca en ese tramo (conteo estricto SwitchOn==previo y Diag==0); ended de cierre a C0 togglea el switch exactamente una vez atribuida solo a ese tramo (conteo estricto), Δ totales atribuidos por tramos, cola vacía", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B189 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "a66537f",
       "evidencia": "B189 integrada con condición aplicada en destino (began sobre switch con pan y coords!=origen: guarda solo-began anterior al bloque pan, rearme en C1 al drenar sin togglear nunca el retenido y toggle único solo en el ended de cierre —fallback de arnés eliminado en destino con assert incondicional vía/pasos—, PASS en destino); el began en el origen sobre switch con pan armado (guarda solo-began: sonda sin consumo y rearme con el mismo origen al drenar sin togglear nunca el retenido) no está fijado (B182 lo fijó para tab y B178 para botón)",
       "proxima_accion": "Medir began en origen sobre switch con pan armado por la sonda idle y fijar salida por guarda solo-began y rearme con mismo origen al drenar"
+    },
+    {
+      "id": "B191-IDLE-ENDED-TABLA-PANACTIVO",
+      "objetivo": "Medir la precedencia del bloque pan con ended pendiente sobre una fila de UITableView y pan armado (coords != origen): la sonda debe consumir por la rama de consumo del bloque pan (aplica pan, dispara pull si dy>umbral, extrae el ended) sin seleccionar la fila nunca —ni en sonda ni al drenar—",
+      "prioridad": 4,
+      "dependencias": ["B190-IDLE-BEGAN-SWITCH-ORIGEN-PANACTIVO"],
+      "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo) + ended@C1 pendiente sobre una fila de la tabla del fixture (hit verificado por observable; coords != origen declaradas; adjunto según tu escenario B115 si aplica): sonda fija consumo por bloque pan (pull/offset atribuidos a la sonda, extracción del ended) sin seleccionar la fila (selección intacta leída del modelo, Diag==0) con Δ atribuidos por tramos y líneas", "drenado sin repetición: la selección nunca cambia en todo el escenario (conteo estricto selección==previa y Diag==0 de principio a fin porque el ítem ya fue extraído por la rama de consumo), Δ totales atribuidos por tramos, cola vacía; cierre rotulado con exactitud y pasos asertados si se afirma su valor", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B190 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "a66537f",
+      "evidencia": "B190 integrada con condición de prosa aplicada en destino (began en el origen sobre switch con pan: guarda solo-began anterior al bloque pan —con nota de no-discriminación en origen añadida en destino—, rearme con el mismo origen al drenar sin togglear nunca el retenido y toggle único solo en el ended de cierre, PASS en destino) — con B190 las columnas botón/tab/switch con pan quedan completas en los tres sel × {==origen, !=origen}—; la precedencia del bloque pan sobre la tabla (cuarto control consumidor) con coords!=origen no está fijada (B163 la fijó sin pan consumida por la cadena)",
+      "proxima_accion": "Medir ended sobre tabla con pan armado por la sonda idle y fijar consumo por bloque pan sin seleccionar nunca la fila"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

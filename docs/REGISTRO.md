@@ -21081,3 +21081,11 @@
   `node scripts/cdp-check.mjs` → `"ok": true, "errores": []`.
 - Salida: cherry-pick limpio ×5; tests `ok`, cdp-check verde con el WASM nuevo.
 - Estado: HECHO. Siguiente vía: A103 en curso; B160 asignada.
+
+### 2026-12-13 — A103 integrada (1 bloque de 26 pasos medido); A104 asignada
+- Objetivo: integrar A103-VEINTISEIS-PASOS (predicado pasosPropios==26) tras crítica APROBAR.
+- Hecho: cherry-pick `5ed6cff`+`ab2248f`+`bbd9c60` (solo aditivo: bloque veintiseis103 en `recompilador/perfil/main.go` por predicado exacto sobre `lista59` sin hardcodear —grep del crítico de la clave en main.go sin matches en código; grupo desde el mapa del error real del emisor— con la rama por-bloque ejercitada por primera vez desde A97, DISENO §8, handoff A) → `main` (`133ae5b`..`94da976`). Resultado confirmado por el crítico en corrida sana propia separando stdout/stderr (423+9=432, sin ENOSPC en disco al 96%/914 MiB): 1 bloque emitido —`A103_VEINTISEIS clave=thumb:0x12F54 grupo=emisor: operación blx-reg (OpCPU 46) fuera del subconjunto en BLOQUE alcancePorCierre=1 sumaPasosAlcance=3 patronPropio={} kPropio=0`— con su línea byte-idéntica en la salida del crítico y el histograma propio coincidente (única ==26 esa clave; reconciliación ==11..==26: 10≤23 bloques, 167≤818 pasos, derivada de la corrida presente). Alcance y patrón/k derivados por contaminados A40/A45 y BFS propio de la misma corrida (inspección del camino, sin atajo para la clave); límite del alcanzador A79 declarado para el bloque emitido. Invariantes: A36 `identicas=229`, A59 n=103/suma=1663693, A65 ceros=34, snapshots=1000000, conteos A38-A102 intactos. Verificado en destino: gate `./recompilador ./cpu` verde tras el cherry-pick. Creada A104-VEINTISIETE-PASOS (==27; el autor anticipa 2 bloques en el inventario) asignada a A.
+- Comando: `git cherry-pick 5ed6cff ab2248f bbd9c60`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
+- Salida: cherry-pick limpio; tests `ok` (`recompilador 1.716s / cpu 0.009s` en destino).
+- Estado: HECHO. Siguiente vía: B160-crítica en curso; A104 asignada.

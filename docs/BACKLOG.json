@@ -4183,12 +4183,25 @@
       "prioridad": 4,
       "dependencias": ["A102-VEINTICINCO-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==26 emitidas con grupo (cadena literal completa) y alcance-por-cierre, recomputadas sin hardcodear (sin constantes de histograma en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); con bloque presente, su patrón×k y límite del alcanzador A79 ejercitados y declarados", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==25 en orden ascendente; lectura acotada (D5 fuera), sin flags como guardas; la observación 20→26 ya registrada en A102 no se duplica como constante", "equivalencia A36 y conteos A38-A102 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "ee310a2",
       "evidencia": "A102 integrada (ningún bloque con 25 pasos; histograma recomputado por autor y crítico: 21-25 en cero, único ==26 thumb:0x12F54 blx-reg OpCPU 46, [26-100]=14 bloques/677 pasos con cierre 9+14=23 y 141+677=818 contra A67 de la misma salida — observación ya en prosa commiteada); los bloques con exactamente 26 pasos nunca se han medido con predicado propio (grupo/alcance/patrón sin ejercitar desde A97)",
       "proxima_accion": "Emitir las claves con pasosPropios==26 con grupo literal, alcance-por-cierre y reconciliación con [11-100]"
+    },
+    {
+      "id": "A104-VEINTISIETE-PASOS",
+      "objetivo": "Bloques con exactamente 27 pasos propios: lista literal de las claves con pasosPropios==27 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, dentro del rango [11-100] de A67 (el autor anticipa 2 bloques en el inventario, a recomputar sin hardcodear; si lo observado difiere, se declara lo medido, nunca forzado)",
+      "prioridad": 4,
+      "dependencias": ["A103-VEINTISEIS-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==27 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera)", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==26 en orden ascendente; límite del alcanzador A79 declarado por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas, sin presentar A67 como emisor del subconjunto", "equivalencia A36 y conteos A38-A103 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "94da976",
+      "evidencia": "A103 integrada (1 bloque ==26 emitido thumb:0x12F54 blx-reg OpCPU 46, alcance 1/3 patrón {} k=0, línea byte-idéntica en la corrida del crítico —423+9=432—, reconciliación 10≤23/167≤818); el autor declara en su recomputo que hay 2 bloques con 27 en el inventario, sin medir con predicado propio",
+      "proxima_accion": "Emitir las claves con pasosPropios==27 con grupo literal, alcance-por-cierre y reconciliación con [11-100]"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

@@ -4378,12 +4378,25 @@
       "prioridad": 4,
       "dependencias": ["A117-CUARENTA-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==41 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==40 en orden ascendente, Y observación de histograma (hueco 37-53 y siguiente valor 54 con su conteo, recomputada en esta corrida) registrada en prosa; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A117 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "c165b99",
       "evidencia": "A117 integrada (ningún bloque con 40 pasos; histograma recomputado por autor y crítico: 37-53 en cero, siguiente 54 con 1 bloque thumb:0x629D8 desplazamiento por registro, [54-100]=7/477 con cierre 16+7=23 y 341+477=818 — observación solo en prosa verificada—); los de exactamente 41 nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==41 (o ausencia medida) y registrar el hueco 37-53 en prosa"
+    },
+    {
+      "id": "A119-CUARENTADOS-PASOS",
+      "objetivo": "Bloques con exactamente 42 pasos propios: lista literal de las claves con pasosPropios==42 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, dentro del rango [11-100] de A67, o ausencia medida declarada sin forzar (el histograma de A118 anticipa hueco 37-53 sin bloques, a recomputar sin hardcodear; registrar la observación en prosa como en A102/A106-A118, incluida la misma rotulación en el handoff A.md verificada en A118)",
+      "prioridad": 4,
+      "dependencias": ["A118-CUARENTAUN-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==42 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==41 en orden ascendente, Y observación de histograma (hueco 37-53 y siguiente valor 54 con su conteo, recomputada en esta corrida) registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A118 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "ad788c7",
+      "evidencia": "A118 integrada con condición cumplida (ningún bloque con 41 pasos; histograma recomputado por autor y crítico: 37-53 en cero, siguiente 54 con 1 bloque thumb:0x629D8 desplazamiento por registro, [54-100]=7/477 con cierre 16+7=23 y 341+477=818 — observación solo en prosa verificada también en A.md por el orquestador—); los de exactamente 42 nunca se han medido con predicado propio",
+      "proxima_accion": "Emitir las claves con pasosPropios==42 (o ausencia medida) y registrar el hueco 37-53 en prosa"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",
@@ -4963,12 +4976,25 @@
       "prioridad": 4,
       "dependencias": ["B181-IDLE-BEGAN-TAB-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo dentro del hueco del item destino de la tab bar verificado por observable) + segundo touchesBegan@C0 pendiente con coords == origen exactas asertadas en el ítem: sonda fija salida por la guarda solo-began anterior al bloque pan (pan armado intacto con origen C0, tab nunca seleccionada, began intacto en cola) con Δ atribuidos por tramos y líneas", "drenado: el began retenido rearme el pan con el mismo origen C0 sin seleccionar el tab nunca en ese tramo; ended de cierre a C0 selecciona el tab exactamente una vez atribuida solo a ese tramo (conteo estricto), Δ totales atribuidos por tramos, cola vacía", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B181 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "64f57bc",
       "evidencia": "B181 integrada (began sobre tab con pan armado y coords!=origen: guarda solo-began anterior al bloque pan, rearme en C1 al drenar sin seleccionar nunca el retenido y selección única solo en el ended de cierre, PASS en destino); el began en el origen sobre tab con pan armado (guarda solo-began: sonda sin consumo y rearme con el mismo origen al drenar) no está fijado (B178 lo fijó para botón y B157 sin control de por medio)",
       "proxima_accion": "Medir began en origen sobre tab con pan armado por la sonda idle y fijar salida por guarda solo-began y rearme con mismo origen al drenar"
+    },
+    {
+      "id": "B183-IDLE-ENDED-TAB-ORIGEN-PANACTIVO",
+      "objetivo": "Medir el ended pendiente en el origen sobre un item de tab bar con pan armado (tap sin desplazamiento): la sub-rama de tap desarma sin disparo y el retorno de B159 sale sin sintetizar ni seleccionar el tab en la sonda; al drenar, el ended retenido selecciona el tab exactamente una vez por la vía de envío",
+      "prioridad": 4,
+      "dependencias": ["B182-IDLE-BEGAN-TAB-ORIGEN-PANACTIVO"],
+      "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo) + ended@C0 pendiente sobre el item destino de la tab bar del fixture (hit verificado por observable; coords == origen exactas asertadas en el ítem): sonda fija desarme por sub-rama de tap sin disparo ni selección (retorno B159 sin sintetizar) con Δ atribuidos por tramos y líneas", "drenado: el ended retenido selecciona el tab exactamente una vez EN TOTAL atribuida solo al drenado por la vía de envío real declarada (conteo estricto Diag/selección), Δ totales atribuidos por tramos, cola vacía; cierre rotulado con exactitud", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B182 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "a66537f",
+      "evidencia": "B182 integrada (began en el origen sobre tab con pan: guarda solo-began anterior al bloque pan, rearme con el mismo origen al drenar sin seleccionar nunca el retenido, PASS en destino) — con B182 la columna tab con pan queda fijada en began×{==,!=}origen y ended/moved×!=origen—; el ended en el origen sobre tab con pan armado (sub-rama de tap desarma sin seleccionar en sonda, retorno B159 sin sintetizar, selección única solo al drenar) no está fijado (B175 lo fijó para botón y B159a sin control de por medio)",
+      "proxima_accion": "Medir ended en origen sobre tab con pan armado por la sonda idle y fijar desarme sin selección y selección única al drenar"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

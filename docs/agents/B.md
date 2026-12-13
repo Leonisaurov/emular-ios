@@ -12494,7 +12494,7 @@
     MEDIDO en sonda (guarda verificada por lectura, no supuesta
     — está tras B143 y ANTES del bloque pan en esta rama):
     guarda-latch pasa → guard B143 no sale (pendiente no bypass)
-    → GUARDA SOLO-BEGAN (`dyld.go:7516` en esta rama: `if
+    → GUARDA SOLO-BEGAN (`dyld.go:7595` en esta rama: `if
     m.tocoPendiente && m.colaToqueSel ==
     "touchesBegan:withEvent:" { return false }`) retorna ANTES
     del bloque pan — el pan SIGUE ARMADO con

@@ -16769,6 +16769,144 @@
     ítem solo se acciona una vez, en el ended de cierre
     declarado. Sin began/moved intermedio afirmado fuera de los
     declarados (armado + retenido).
+  - SEGUIMIENTO B226 (commit `343415e1`, tests-only): guarda
+    solo-began con began pendiente EN EL ORIGEN sobre un
+    UIBarButtonItem de UINavigationBar, vía alternativa (B)
+    declarada y acotada
+    (`TestIdleBeganNavOrigenPanActivoB226`): complemento en
+    origen de B225 (began sobre nav bar item con coords!=origen
+    y pan armado desde fuera: guarda anterior al bloque pan en
+    la sonda; al drenar la captura began de nav bar tomó el
+    gesto sin accionar y el pan conservó C0; ended de cierre
+    accionó una vez) y simétrico con nav bar de B218 (began en
+    el origen sobre page control por la vía B) y B214 (began en
+    el origen sobre picker por la vía B). REALIZACIÓN DECLARADA
+    (fijada por lectura antes de montar, según el refuerzo,
+    acotada desde el diseño): en ESTE fixture —sin ningún
+    *Activo previo armado al primer began
+    (slider/stepper/segmentado/picker/pagina/toolbar/nav
+    inactivos)— el primer began@C0 dentro de la nav bar lo
+    captura la nav bar (`enviarToqueSelector`,
+    `dyld.go:5321-5332`: la captura began de nav bar precede a
+    la de pan `dyld.go:5360`, medido en B225) y el pan NO arma.
+    Acotación (lección B222, verificada por lectura+probe en
+    toolbar y trasladable por la misma guarda de captura
+    `dyld.go:5321`): con un *Activo previo armado el pan SÍ
+    podría armar en C0 al drenar (la captura de nav bar exige
+    `!sliderActivo&&…&&!toolbarActivo`, `dyld.go:5321`, y la de
+    pan `dyld.go:5360` es incondicional), pero el ended@C0 lo
+    tomaría la vía de ese control previo (p. ej. sliderActivo
+    en `dyld.go:5191-5195`, antes que la nav bar
+    `dyld.go:5339-5346`) y el observable definitorio de (A)
+    —«ended@C0 acciona la nav bar una vez con el control previo
+    intacto»— seguiría inalcanzable por ese atajo; por eso se
+    ejecuta la vía (B) de este fixture sin ningún *Activo
+    previo, sin deshabilitar el control ni manipular el modelo
+    para forzar el armado, como en B202/B206/B210/B214/B218/B222—.
+    NOTA DE NO-DISCRIMINACIÓN (condición de destino,
+    incorporada desde el diseño): con coords==origen (y aquí
+    además sin pan armado) este pin NO discrimina
+    observacionalmente la guarda solo-began frente a
+    B158+guarda-no-ended —sin la guarda, el bloque pan se
+    saltaría por `panActivo==false` (o la sub-rama de tap no
+    desarmaría con began pendiente, `dyld.go:7558`) y la guarda
+    no-ended retornaría con el mismo observable Δ0/0—; la
+    atribución vale por lectura del orden (B143
+    `dyld.go:7497-7508`, solo-began `dyld.go:7516-7518`, bloque
+    pan `dyld.go:7519`). Sobre el no-rearme al drenar: en este
+    fixture sin ningún *Activo previo el observable que lo
+    discrimina es `panActivo==false` sostenido con
+    `panX0/panY0`/`panScroll` a cero leídos (el pan nunca armó
+    en este fixture, así que no hay rearme que observar; con un
+    *Activo previo armado el pan sí armaría en C0 al drenar
+    —probe B222— pero el ended lo tomaría esa captura previa,
+    no la nav bar). Secuencia real sin manipular
+    latch/`panActivo`: (a) began@C0=(290,172) entregado directo:
+    la captura began de nav bar gana (`navItemActivo=true`,
+    Diag gesto iniciado, sin acción ejercida) y el pan NO arma
+    (`panActivo==false` leído: hecho medido central de este
+    pin en este fixture). Nav bar verificada POR OBSERVABLE
+    (frame `(0,150,320,44)` leído del modelo, dentro del scroll
+    `(0,0,320,240)` del fixture B115; C0 en la zona derecha
+    re-derivada por la regla de esta rama (relX>=ancho-60 ==
+    «Der»); estado previo capturado sin manipularlo: sin acción
+    ejercida en ningún tramo previo, Diag UINavigationBar==0
+    salvo el gesto del primer began declarado en bases);
+    adjunto de refresh del escenario B115 (ningún tramo debe
+    disparar el pull: arranques==0 observable). (b) evento
+    ocupado abierto y segundo touchesBegan@C0 encolado SIN
+    entregar por `EnviarToque` began con bucle ocupado, con
+    coords IGUALES al origen exacto (x/y del ítem == C0
+    secundario: el punto de la captura previa, 290,172,
+    asertadas en pre-sonda; espejo sel==touchesBegan verificado).
+    (c) cierre sin preservar ⇒ terminada con latch liberado B138
+    por camino real. Fixture declarado: nav bar añadida al
+    fixture B115 por escritura directa del modelo con objeto
+    libre `0x4d00` (distinto del `0x4300` del scroll del fixture
+    B27, como en B223-B225; vista UINavigationBar
+    `(0,150,320,44)` con ítems Izq/Der habilitados y acciones
+    registradas) + stubs ARM `bx lr` `@0x7300/0x7310` para las
+    acciones de los ítems (el del ítem destino ejercido solo en
+    el cierre vía Ejecutar). MEDIDO en sonda (guarda trazada
+    anterior al bloque pan por lectura de esta rama, con la
+    nota de no-discriminación de arriba): guarda-latch pasa →
+    guard B143 no sale (pendiente no bypass) → GUARDA SOLO-BEGAN
+    retorna `false` ANTES del bloque pan (`dyld.go:7516-7518`).
+    Observables asertados tras la sonda: pan sigue SIN armar
+    (`panActivo==false` leído, nunca armó en este fixture), sin
+    disparo (arranques sin delta sobre la base, refrescando
+    false sostenido, offset intacto leído), nav bar no
+    accionada (`navItemActivo==true` sostenido del primer began
+    —sin captura nueva: Diag gesto sin delta en la sonda—, sin
+    marcas, `EventoActivo==false`), began intacto en cola por
+    sel/coords reasertadas con espejo a C0,
+    Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 asertados contra
+    bases. Log literal: `refrescando=false panActivo=false
+    navItemActivo=true offsetY=0 arranques=0 UIControl=0
+    navDiag=1 gesto=1 activo=false cola=1 entregadosDelta=0
+    eventosDelta=0`. Después drena por producción vía `Ejecutar`
+    en terminada: la captura began de nav bar recaptura el
+    gesto sin accionar (`navItemActivo==true` leído, Diag gesto
+    ==2 en total: primer began + este drenado; Δ ambos ==0 en
+    ese tramo; el pan sigue sin armar —`panActivo==false`,
+    `panX0/panY0` a cero leídos—). Mecanismo condicionado a
+    `navItemActivo` (verificado por lectura, lección
+    B200/B201): sin captura armada el began no acciona; con
+    ella armada, el ended sí despacha el ítem según SU zona
+    (`dyld.go:5339-5346`). El ended de cierre declarado a las
+    mismas coords C0 se entrega por producción con
+    `navItemActivo` armado y SÍ acciona el ítem exactamente una
+    vez por esa vía (`aplicarNavItemDesdeXY` despacho por zona,
+    `dyld.go:5339-5346`: Δ`EventosBucle`==1 en ese tramo,
+    Δ`ToquesEntregados`==0; Diag UINavigationBar TOTAL==3 =
+    gesto x2 + despacho del cierre, aserción exacta como en
+    B221/B225 en destino), sin disparo espurio del pull. Diag de
+    arranques TOTAL == 0 en todo el escenario (ningún tramo armó
+    pan ni disparó el pull), refrescando false sostenido,
+    `panActivo==false` sostenido, cola vacía, sin marcas. La vía
+    de cierre del evento de la acción al cierre fue medida por
+    bifurcación declarada desde la cabecera del test: `Ejecutar`
+    en terminada SÍ terminó el evento en exactamente 2 pasos
+    ASERTADOS en la rama Ejecutar (Fatal si difiere; medido
+    —como en B225 para este mismo cierre—; sin cierre por arnés
+    en este pin). Contraste obligatorio en una frase: B218 fijó
+    esta guarda en el origen con PAGECONTROL por la vía (B) (el
+    pan nunca armó con origen dentro del page control en el
+    fixture sin *Activo previo; drenado por captura de page
+    control sin cambiar la página); B225 fijó el began sobre
+    NAV BAR con coords!=origen y pan armado desde fuera
+    (guarda anterior al bloque pan; al drenar la captura de nav
+    bar tomó el gesto sin accionar y el pan conservó C0); aquí
+    el began en el origen sobre nav bar ni siquiera alcanza el
+    bloque pan en la sonda —porque en este fixture sin ningún
+    *Activo previo la captura began de nav bar gana el primer
+    began y el pan no arma (acotado así desde el diseño,
+    lección B222; con un *Activo previo armado el pan sí
+    armaría en C0, pero el ended@C0 lo tomaría esa captura
+    previa y no la nav bar)— y el ítem nunca se acciona en
+    ningún tramo del retenido, solo en el ended de cierre
+    declarado. Sin began/moved intermedio afirmado fuera de los
+    declarados (primer began capturado + retenido).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

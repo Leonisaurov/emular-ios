@@ -10153,6 +10153,42 @@
     vacía al final, Δ`EventosBucle` 0 por tramo. Sin doble
     entrega, pérdida ni disparo espurio atribuible a la
     extracción/guard: tests-only sin producción.
+  - SEGUIMIENTO B146 (commit `5c167a3`, tests-only): orden
+    inverso [bypass@C2, legado@C1] con coords DISTINTAS por la
+    sonda idle (`TestPullDespacharBypassDelanteDistintoB146`).
+    Montaje MEDIDO: encolar el bypass PRIMERO y cerrar sin
+    preservar NO sostiene el orden — `FinalizarEvento` drena el
+    bypass de cabeza en el acto (B88): tras el cierre la cola
+    quedó solo con el legado@C1 (`terminada=false`, latch
+    puesto, `mensajes=[]`; el evento bypass quedó iniciado sin
+    ejecutar; log literal de la corrida de medición). La vía
+    real no produce [bypass, legado] en terminada. Manipulación
+    mínima declarada (única, punto 3): ambos ítems montados por
+    camino real como en B145 ([legado@C1, bypass@C2] en
+    terminada con latch liberado B138 sin manipulación) y luego
+    REORDENACIÓN de la cola (swap) + ajuste del espejo
+    `tocoPendiente` al nuevo último (legado@C1); sonda y drenado
+    posteriores son producción sin tocar. Pre-sonda completo
+    asertado ([bypass@C2, legado@C1] sel/coords/bypass/vista de
+    ambos, espejo a C1, pan vivo, sin inicio ni marcas). MEDIDO
+    en sonda: el pendiente es el legado@C1, el guard B143 NO
+    sale, el bloque pan consume por C1 (dy=80>60) y DISPARA una
+    vez en la sonda (Diag arranques == 1 atribuido a la sonda,
+    refrescando true, pan cerrado); la extracción saca el
+    legado@C1 (búsqueda por sel+coords C1) y el bypass@C2 queda
+    intacto en cola (flag/vista/coords asertados,
+    `tocoPendiente` recalculado a él); Δ`ToquesEntregados`==0 en
+    la sonda (el bloque pan idle no incrementa) y
+    Δ`EventosBucle`==0. Drenado posterior por producción
+    (`Ejecutar` en terminada → `AtenderFlujoEventos` drena el
+    bypass restante por su camino): marca «BYPASS» exactamente
+    una vez (conteo estricto), Δ`ToquesEntregados` del tramo
+    == 1 atribuido al bypass (incrementa al entregar a su
+    vista, `dyld.go:5435`; el consumo pan de la sonda retornó
+    antes de incrementar, como en B145), Diag total == 1 (sin
+    segundo disparo), refrescando true sostenido, cola vacía.
+    Sin afirmar el orden inverso como camino real: queda
+    fijado solo bajo la reordenación declarada.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

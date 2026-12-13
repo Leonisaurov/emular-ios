@@ -3292,3 +3292,231 @@ func TestIdleMovedOrigenPanActivoB158(t *testing.T) {
 	}
 	t.Logf("idle-moved-origen: la sub-rama de tap no desarma desde un moved; el moved aplica despl0 al drenar y el ended cierra sin disparo")
 }
+
+// TestIdleEndedOrigenDesarmaB159 (pin (a) de B158, fila de
+// comportamiento PRESERVADO): la sub-rama de tap solo desarma
+// sin pendiente o con pendiente touchesEnded; ningún test
+// fijaba la sonda idle con ended pendiente en el origen.
+// Montaje real sin manipular latch/panActivo: began@C0
+// directo que arma el pan + ended@C0 encolado sin entregar
+// (EnviarToque ended con bucle ocupado) + cierre sin
+// preservar ⇒ terminada con latch liberado B138 (el ended ya
+// estaba encolado al cerrar; espejo sel==touchesEnded).
+// Sonda: el bloque pan con coords==origen no entra en la
+// rama de consumo (la extracción vive dentro de esa rama:
+// aquí no corre y el ended queda en cola), la sub-rama de
+// tap desarma SIN disparo, y el fallback de tap entrega el
+// genérico de la fila preservada. Drenado: el ended se
+// entrega exactamente una vez por la vía genérica (fuera del
+// botón: C0 x=160 > 140 del frame 20,100 120x44). Fixture
+// declarado: stub Thumb bx lr 0x4770@0x7100 para el IMP
+// touchesEnded de VistaPrueba (termina los eventos iniciados).
+func TestIdleEndedOrigenDesarmaB159(t *testing.T) {
+	m, _, ref := crearPullB115(t, true, true, 0)
+	m.Memoria.Escribir16(0x7100, 0x4770) // bx lr (Thumb), IMP touchesEnded
+	enviarPanB27(t, m, "began", 160, 100)
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 100 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (160,100)", m.panActivo, m.panX0, m.panY0)
+	}
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "ended", 160, 100) // ended@C0 encolado sin entregar
+	cerrarEventoPanB27(m)
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 100 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (160,100)", m.panActivo, m.panX0, m.panY0)
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el ended@C0", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesEnded:withEvent:" || it.x != 160 || it.y != 100 || it.bypass {
+		t.Fatalf("precondición ended=%+v, esperado ended en el origen sin bypass", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 100 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesEnded (160,100)==C0",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: ya refrescaba antes de la sonda")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	// Sonda idle directa: sub-rama de tap DESARMA (pendiente
+	// touchesEnded, condición B158) sin disparo ni extracción.
+	m.DespacharEventoUI()
+	t.Logf("tras sonda pin-a: refrescando=%v panActivo=%v activo=%v cola=%d entregadosDelta=%d eventosDelta=%d",
+		m.HLE.Vistas[ref].Refrescando, m.panActivo, m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0)
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("la sonda disparó el pullrefresh en el pin (a), esperado false")
+	}
+	if m.panActivo {
+		t.Fatal("la sonda no desarmó el pan con ended pendiente en el origen (fila preservada de B158), esperado false")
+	}
+	if len(m.colaToques) != 1 || m.colaToques[0].sel != "touchesEnded:withEvent:" || m.colaToques[0].x != 160 || m.colaToques[0].y != 100 {
+		t.Fatalf("cola tras sonda=%+v, esperado el ended@C0 intacto (sin extracción en la sub-rama de tap)", m.colaToques)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 asertado (la sub-rama no incrementa)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0 asertado", delta)
+	}
+	// Drenado por producción: el ended se entrega exactamente
+	// una vez por la vía genérica (fuera del botón por x=160);
+	// el evento del fallback de la sonda (si lo hubo) termina
+	// con el stub sin incrementar contadores.
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	pasos := 0
+	for pasos < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos++
+	}
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("drenado incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 1 {
+		t.Fatalf("delta ToquesEntregados en drenado=%d, esperado exactamente 1 (ended genérico una vez, endpoint con handler)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado 0 medido", delta)
+	}
+	arranques := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranques++
+		}
+	}
+	if arranques != 0 {
+		t.Fatalf("Diag de arranques total=%d, esperado 0 en todo el escenario", arranques)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("el refresco quedó iniciado, esperado false sostenido")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna", m.Mensajes)
+	}
+	t.Logf("idle-pin-a-ended-origen: la sub-rama de tap desarma sin extraer; el ended se entrega genérico una vez al drenar")
+}
+
+// TestIdleSinPendienteTapSubRamaB159 (pin (b) de B158, fila
+// PRESERVADA sin pendiente): pan armado sin nada encolado
+// (tocoPendiente=false) con las coords de la sonda en el
+// origen (TocX/TocY del began que armó). Estado construido
+// por camino real: began encolado con bucle ocupado + cierre
+// sin preservar (latch liberado) y drenado FIFO del began
+// (captura-begin rearme; deja tocoPendiente=false, cola vacía
+// y el latch ToquesUIKit=true puesto por la captura —
+// verificado por lectura del modelo en pre-sonda). Sonda: se
+// fija el camino real ejecutado (la guarda de entrada por
+// latch detiene la sonda antes de la sub-rama: el pan queda
+// armado intacto, sin síntesis de cadena/fallback) y el
+// cierre posterior por producción. Fixture declarado: stub
+// Thumb bx lr 0x4770@0x7100 (como el pin (a)).
+func TestIdleSinPendienteTapSubRamaB159(t *testing.T) {
+	m, _, ref := crearPullB115(t, true, true, 0)
+	m.Memoria.Escribir16(0x7100, 0x4770) // bx lr (Thumb)
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "began", 160, 100) // began@C0 encolado sin entregar
+	cerrarEventoPanB27(m)
+	// Drenar el began: rearme con origen C0, sin pendiente.
+	pasos0 := 0
+	for pasos0 < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos0++
+	}
+	t.Logf("tras drenar began armado: panActivo=%v origen=(%v,%v) latch=%v tocoPendiente=%v cola=%d Toc=(%v,%v)",
+		m.panActivo, m.panX0, m.panY0, m.ToquesUIKit, m.tocoPendiente, len(m.colaToques), m.TocX, m.TocY)
+	// Pre-sonda del pin (b): pan armado, SIN pendiente.
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 100 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (160,100) tras drenar el began", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.tocoPendiente {
+		t.Fatalf("precondición: tocoPendiente=true (sel=%q), esperado false sin pendiente en el pin (b)", m.colaToqueSel)
+	}
+	if len(m.colaToques) != 0 {
+		t.Fatalf("precondición: cola=%+v, esperado vacía sin pendiente", m.colaToques)
+	}
+	if m.TocX != 160 || m.TocY != 100 {
+		t.Fatalf("precondición Toc=(%v,%v), esperado C0=(160,100) del began armado (coords que vería la sonda sin pendiente)", m.TocX, m.TocY)
+	}
+	if !m.ToquesUIKit {
+		t.Fatal("precondición: latch ToquesUIKit=false tras drenar el began, esperado true (la captura began lo pone; es el freno real de la sonda en este pin)")
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: ya refrescaba antes de la sonda")
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	// Sonda idle directa sin pendiente: se fija el camino real.
+	m.DespacharEventoUI()
+	t.Logf("tras sonda pin-b: refrescando=%v panActivo=%v activo=%v entregadosDelta=%d eventosDelta=%d latch=%v",
+		m.HLE.Vistas[ref].Refrescando, m.panActivo, m.EventoActivo, m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0, m.ToquesUIKit)
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("la sonda sin pendiente disparó el pullrefresh, esperado false")
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 100 {
+		t.Fatalf("la sonda sin pendiente tocó el pan: panActivo=%v origen=(%v,%v), esperado sigue armado intacto (sale en la guarda de entrada por latch, sin alcanzar la sub-rama de tap)", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.EventoActivo {
+		t.Fatal("la sonda sin pendiente inició un evento (cadena/fallback), esperado ninguno (frena el latch de entrada)")
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 asertado (sin síntesis que incremente en la sonda)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0 asertado", delta)
+	}
+	if len(m.colaToques) != 0 {
+		t.Fatalf("cola tras sonda=%+v, esperado vacía (sin pendiente no hay ítem que entregar)", m.colaToques)
+	}
+	// Terminar el evento que la sonda haya iniciado, si lo hubo
+	// (fallback de tap con el stub: sin incrementar contadores).
+	pasos1 := 0
+	for pasos1 < 200000 && m.EventoActivo {
+		_ = m.Ejecutar(1)
+		pasos1++
+	}
+	if m.EventoActivo {
+		t.Fatalf("el evento iniciado por la sonda no terminó (pasos=%d)", pasos1)
+	}
+	// Gesto de cierre declarado: ended por producción a
+	// (160,140) —dy=40 desde C0— entrega exactamente una vez
+	// sin doble disparo atribuible a la sonda.
+	entregados2 := m.ToquesEntregados
+	enviarPanB27(t, m, "ended", 160, 140)
+	pasos2 := 0
+	for pasos2 < 200000 && m.EventoActivo {
+		_ = m.Ejecutar(1)
+		pasos2++
+	}
+	if m.EventoActivo {
+		t.Fatalf("el ended de cierre no terminó (pasos=%d)", pasos2)
+	}
+	t.Logf("pin-b cierre: panActivo=%v entregadosDeltaEnded=%d mensajes=%q",
+		m.panActivo, m.ToquesEntregados-entregados2, m.Mensajes)
+	arranques := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranques++
+		}
+	}
+	if arranques != 0 {
+		t.Fatalf("Diag de arranques total=%d, esperado 0 en todo el escenario", arranques)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("el refresco quedó iniciado, esperado false sostenido")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna", m.Mensajes)
+	}
+	t.Logf("idle-pin-b-sin-pendiente: resultado de la sonda fijado por ejecución (ver traza en B.md)")
+}

@@ -16089,8 +16089,8 @@
     MEDIDO en sonda (precedencia trazada con líneas de esta
     rama): guarda-latch pasa → guard B143 no sale (pendiente no
     bypass) → guarda solo-began no aplica (sel ended) → BLOQUE
-    PAN rama de consumo con coords!=origen (`dyld.go:7520` en
-    esta rama: `aplicarPan(x,y)`, `:7521`; dispara el pullrefresh
+    PAN rama de consumo con coords!=origen (`dyld.go:7599-7600` en
+    esta rama: `aplicarPan(x,y)`; dispara el pullrefresh
     una vez si dy>umbral con adjunto —dy=130>60 en el tope, Diag
     de arranques atribuido a la sonda sobre la base pre-sonda—;
     cierra el pan como ended consumido `panActivo=false`,

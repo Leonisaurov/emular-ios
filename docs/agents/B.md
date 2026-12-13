@@ -13621,7 +13621,7 @@
     títulos y delegate registrado con stub ARM `bx lr` `@0x7250`
     no ejercido: el delegate ni se inicia en la sonda ni al
     drenar —el ítem ya extraído—). Contraste obligatorio en una
-    frase: B164 fijó este mismo ended-sobre-colección SIN pan
+    frase: B164 fijó este mismo escenario de ended-sobre-colección SIN pan
     consumido por la cadena (selección una vez vía
     `despacharColeccionUIKit` + extracción tras consumo); B191
     fijó la precedencia para tabla (bloque pan consume+extrae sin
@@ -13632,7 +13632,7 @@
     MEDIDO en sonda (precedencia trazada con líneas de esta
     rama): guarda-latch pasa → guard B143 no sale (pendiente no
     bypass) → guarda solo-began no aplica (sel ended) → BLOQUE
-    PAN rama de consumo con coords!=origen (`dyld.go:7520` en
+    PAN rama de consumo con coords!=origen (`dyld.go:7599-7601` en
     esta rama: `aplicarPan(x,y)`, `:7521`; dispara el pullrefresh
     una vez si dy>umbral con adjunto —dy=176>60 en el tope, Diag
     de arranques atribuido a la sonda sobre la base pre-sonda—;

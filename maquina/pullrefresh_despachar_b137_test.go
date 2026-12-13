@@ -12612,6 +12612,9 @@ func TestIdleEndedColeccionPanActivoB195(t *testing.T) {
 	if m.HLE.Vistas[scroll].ContentOffsetY > offsetPrevio {
 		t.Fatalf("offsetY tras sonda=%v > previo %v: aplicar pan descendente desde el tope no sube el offset (clamp en 0 declarado)", m.HLE.Vistas[scroll].ContentOffsetY, offsetPrevio)
 	}
+	if m.HLE.Vistas[scroll].ContentOffsetY != 0 {
+		t.Fatalf("offsetY tras sonda=%v, esperado exactamente 0 (clamp en el tope con dy descendente desde previo 0, condición del crítico B195)", m.HLE.Vistas[scroll].ContentOffsetY)
+	}
 	if vsCol.ColeccionSelSec != selSecPrevia || vsCol.ColeccionSelItem != selItemPrevio {
 		t.Fatalf("la sonda seleccionó el ítem pese a la precedencia del bloque pan (sel=(%d,%d), previa=(%d,%d)): la cadena ni se alcanza", vsCol.ColeccionSelSec, vsCol.ColeccionSelItem, selSecPrevia, selItemPrevio)
 	}

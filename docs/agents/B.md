@@ -11176,7 +11176,7 @@
     guarda-latch pasa → B143 no sale → solo-began no aplica →
     bloque pan no entra (`panActivo=false`) → guarda no-ended
     deja pasar ended → botón/tab/tabla retornan `false` →
-    `despacharColeccionUIKit` (`dyld.go:6199-6279` en esta
+    `despacharColeccionUIKit` (`dyld.go:6278-6358` en esta
     rama: hit-test por frame efectivo + viewport, rejilla
     `columnasColeccion`/`anchoCeldaColeccion`, localiza
     sección/item; selecciona en exclusiva

@@ -21158,3 +21158,12 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
 - Salida: cherry-pick limpio; tests `ok` (`recompilador 1.978s / cpu 0.010s` en destino).
 - Estado: HECHO. Siguiente vía: B164-crítica en curso; A107 asignada.
+
+### 2026-12-13 — B164 integrada (colección cuarto eslabón medido); B165 asignada
+- Objetivo: integrar B164 (ended sobre colección sin pan) tras crítica APROBAR.
+- Hecho: cherry-pick `82ad1b6`+`3a92415` (tests-only) → `main` (`8d34cb2`..`9b88310`): sin pan + touchesEnded@C1=(120,120) pendiente dentro de la celda destino (0,5) verificado por observable (frame (0,0,320,240), columnasColeccion=4 celdas 80×80 ⇒ col 1 fila 1 item 5, re-derivado por autor y crítico; selección previa (-1,-1) capturada del modelo; sin botones/tab/tabla en el fixture asertado por lectura —cada eslabón anterior retorna false por ausencia de modelo—), latch liberado B138 por camino real. Sonda MEDIDA: despacharColeccionUIKit selecciona en exclusiva (0,5) (iniciarEvento4 del delegate + EventosBucle++ una vez, Diag «UICollectionView 0x»==1 con subcadena genérica real, ΔToquesEntregados==0) → extracción compartida tras consumo (cola=0, tocoPendiente=false). Cierre rotulado con exactitud desde la cabecera (lección B162/B163 incorporada por el autor): Ejecutar acotado (100 pasos) no termina el evento en este fixture y se cierra por SvcEventoFin de arnés rotulado SvcEventoFin-de-arnes en log/aserciones, sin afirmar drenado por producción; selección total exactamente una vez (Diag TOTAL==1 verificado por el crítico con log propio `via=SvcEventoFin-de-arnes pasos=100`). Cita refrescada en destino (`dyld.go:6278-6358`). Sin producción (diff: solo el caso nuevo + B.md). Verificado en destino: gate `./maquina ./loader` verde y focal colección+pull+B27+botón+tab+switch+demo+idle ok; sin reconstruir WASM (sin producción). Creada B165 (ended sobre slider sin pan, quinto eslabón) asignada a B.
+- Comando: `git cherry-pick 82ad1b6 3a92415`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestIdleEndedColeccionSinPan|TestScrollPanIdleIntercalado|TestPull|TestBoton|TestTab|TestSwitch|TestDemoUIKit|TestIdle|TestColeccion' ./maquina/`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A107 en curso; B165 asignada.

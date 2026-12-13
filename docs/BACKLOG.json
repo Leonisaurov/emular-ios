@@ -4586,12 +4586,25 @@
       "prioridad": 4,
       "dependencias": ["B163-IDLE-ENDED-TABLA-SINPAN"],
       "criterios_aceptacion": ["test con ended@C1 pendiente sin pan y C1 dentro de una celda de la colección del fixture (geometría/celda leídas del modelo, selección previa capturada): sonda fija selección por cadena + extracción (cola=0, tocoPendiente=false) con Δ atribuidos por tramos y líneas, con cada eslabón anterior retornando false declarado por su corte real en este fixture", "sin repetición en el cierre posterior: selección total exactamente una vez (conteo estricto del observable de celda seleccionada/Diag con la subcadena genérica real); la vía de cierre del evento iniciado se rotula con exactitud (producción o arnés SvcEventoFin según el fixture, sin afirmar un drenado que no ocurrió)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B163 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "ea906b8",
       "evidencia": "B163 integrada con condición de prosa aplicada en destino (tabla como tercer eslabón || medido: selección única + extracción tras consumo, cierre por arnés SvcEventoFin rotulado sin fingir drenado, focal PASS en destino); despacharColeccionUIKit (cuarto eslabón) sin pin sin pan con ended pendiente",
       "proxima_accion": "Medir ended pendiente sobre colección sin pan por la sonda idle y fijar selección+extracción y totales"
+    },
+    {
+      "id": "B165-IDLE-ENDED-SLIDER-SINPAN",
+      "objetivo": "Fijar por ejecución el eslabón despacharSliderUIKit de la cadena idle || con ended pendiente sin pan: coords sobre un UISlider (hit y valor previos verificados por observable) — la sonda debe fijar el valor del slider vía cadena y extraer el ended (entrega única total), sin repetir al drenar",
+      "prioridad": 4,
+      "dependencias": ["B164-IDLE-ENDED-COLECCION-SINPAN"],
+      "criterios_aceptacion": ["test con ended@C1 pendiente sin pan y C1 dentro del track/frame del slider del fixture (geometría y valor previos leídos del modelo; eslabones anteriores en falso declarados por su corte real en este fixture): sonda fija valor vía cadena + extracción (cola=0, tocoPendiente=false) con Δ atribuidos por tramos y líneas", "sin repetición en el cierre posterior: valor total fijado exactamente una vez (conteo estricto del observable de valor/Diag con la subcadena genérica real); la vía de cierre del evento iniciado se rotula con exactitud (producción o arnés según el fixture, sin afirmar un drenado que no ocurrió)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B164 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "9b88310",
+      "evidencia": "B164 integrada (colección como cuarto eslabón || medido: selección (0,5) única + extracción tras consumo, cierre por arnés rotulado con exactitud desde la cabecera, PASS en destino); despacharSliderUIKit (quinto eslabón) sin pin sin pan con ended pendiente",
+      "proxima_accion": "Medir ended pendiente sobre slider sin pan por la sonda idle y fijar valor+extracción y totales"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

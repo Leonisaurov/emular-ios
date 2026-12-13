@@ -684,31 +684,27 @@ func (m *Maquina) reiniciarEstado(tamanoMemoria uint32) {
 	m.panRefrescoHecho = false
 	// B133: las familias de gesto con consumo espurio
 	// demostrado tras reiniciar (ended residual sin began en
-	// la vida nueva: segmentado/picker/pagina/toolbar, espejo
-	// del pan B132) tampoco sobreviven al reinicio. Slider
-	// absoluto/stepper NO se resetean por su ended suelto por
-	// diseño (B30/B32); el slider SÍ entra por su captura
-	// relativa superviviente (x0/valor0/relativo cambian la
-	// magnitud del residual, medido 84 vs 80). Alerta/
-	// panRecog/navItem tampoco se resetean aún en primera
-	// pasada: inertes SIN clon (registro vacío en la vida
-	// nueva); con clon recreado SÍ despachan espurio
-	// (alerta/panRecog, medido en _clon) — ver bloque final.
+	// la vida nueva) tampoco sobreviven al reinicio. Estado
+	// final tras B133 + seguimiento (un solo texto coherente):
+	// reseteadas segmentado/picker/pagina/toolbar (B133
+	// original, espejo del pan B132) y alerta/panRecog/
+	// navItem/slider/pinch/toqueActivo (seguimiento: con clon
+	// recreado SÍ despachan espurio — navItem lee ItemsBarra,
+	// dyld.go:6787; slider solo por su captura relativa
+	// superviviente 84 vs 80; pinch: el dedo superviviente
+	// abre par con un dedo-1 nuevo sin dedo-0 nuevo;
+	// toqueActivo hace que `count` de allTouches devuelva 1
+	// sin toque nuevo). Stepper NO se resetea: su mutación
+	// residual viene del ended suelto por diseño (B32), sin
+	// flag en su vía (medido en reiniciar_gesto_b133_test.go).
 	m.segmentadoActivo, m.segmentadoObj = false, 0
 	m.pickerActivo, m.pickerObj = false, 0
 	m.paginaActivo, m.paginaObj = false, 0
 	m.toolbarActivo, m.toolbarObj = false, 0
-	// B133-seguimiento (condiciones del crítico): alerta,
-	// panRecog y slider (relativo) SÍ despachan espurio con
-	// recreación en la vida nueva; pinch: el dedo superviviente
-	// abre par con un dedo-1 nuevo sin dedo-0 nuevo; toqueActivo
-	// superviviente hace que `count` de allTouches devuelva 1
-	// sin toque nuevo. Todo ello se resetea aquí; navItem
-	// queda declarado inerte incluso con clon (sin dispatch
-	// residual medido) y stepper sin tocar (ended suelto B32).
 	m.sliderActivo, m.sliderObj, m.sliderX0, m.sliderValor0, m.sliderRelativo = false, 0, 0, 0, false
 	m.alertaActivo, m.alertaObj = false, 0
 	m.panRecogActivo, m.panRecogObj = false, 0
+	m.navItemActivo, m.navItemBar, m.navItemObj, m.navItemEsIzq = false, 0, 0, false
 	m.toqueActivo = false
 	m.reiniciarPinch()
 	m.TocX, m.TocY = 340, 100

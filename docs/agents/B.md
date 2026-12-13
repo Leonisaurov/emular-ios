@@ -10436,6 +10436,49 @@
     began intermedio), cola vacía, Δ`EventosBucle` 0 por
     tramo. Sin doble entrega, pérdida ni disparo espurio
     atribuible a guard/extracción: tests-only sin producción.
+  - SEGUIMIENTO B153 (commits `6132a85` arreglo, `6f75a54`
+    test): sin-pan [bypass@C2, moved@C1] coords DISTINTAS,
+    pendiente moved (`TestPullDespacharSinPanBypassMovedB153`):
+    C2=(160,200), C1=(160,180). Secuencia real de B152
+    (began directo; ended directo sin ocupado que dispara y
+    cierra el pan + `endRefreshing`, base Diag == 1; ocupado
+    con moved@C1 primero y bypass@C2 detrás encolados por vía
+    real; cierre sin preservar ⇒ latch liberado B138 por
+    camino real, sin tocar el latch) + stub Thumb del IMP
+    moved declarado como en B152 + reordenación declarada
+    (swap + espejo a C1 del moved) como única manipulación de
+    orden, aplicada tras el cierre real del pan. Pre-sonda
+    completo asertado. MEDIDO pre-arreglo (rojo literal:
+    `marcas=["BYPASS" "BYPASS"]` con la traza paso a paso del
+    drenado: la 1ª marca ocurre en los pasos 0-3 con la cola
+    aún intacta y `entregados=0`, y la 2ª al entregar el
+    bypass encolado en el paso 8): la sonda NO sale por el
+    guard B143 (pendiente moved) ni consume por el bloque pan
+    (`panActivo=false`), pero CAE al fallback idle de tap
+    (`dyld.go:7581-7594` en esta rama) que sintetiza un
+    `touchesEnded` genérico con las coords C1 del moved
+    pendiente (IMP genérico de VistaPrueba = el que marca
+    «BYPASS» en este fixture) sin incrementar
+    `ToquesEntregados` ni tocar la cola: doble lectura del
+    bloque idle (evento espurio de la sonda + entrega real
+    posterior del bypass). ARREGLO mínimo condicionado
+    (`dyld.go`, justo antes del fallback de tap): si hay
+    toque pendiente y su sel NO es `touchesEnded:withEvent:`,
+    la sonda retorna `false` sin sintetizar el evento
+    genérico; sin pendiente o con pendiente touchesEnded el
+    fallback sigue como hasta ahora. Tras el arreglo la sonda
+    sale sin consumo (sin delta Diag sobre la base 1,
+    refrescando false, pan cerrado, AMBOS intactos en orden,
+    Δ`ToquesEntregados`==0 asertado y Δ`EventosBucle`==0) y el
+    drenado por producción entrega cada ítem exactamente una
+    vez en 9 pasos: bypass primero por su camino (marca única,
+    conteo estricto; endpoint con handler `dyld.go:5435`),
+    moved después por la cadena genérica con handler
+    (`dyld.go:5501`), Δ`ToquesEntregados` del tramo == 2
+    atribuido, Diag total sigue == 1 (sin redisparo),
+    refrescando false sostenido, pan sigue cerrado, cola
+    vacía. Gate completo verde con el arreglo (B27/pull
+    intactos). Sin began intermedio afirmado.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

@@ -5366,12 +5366,25 @@
       "prioridad": 4,
       "dependencias": ["B201-IDLE-BEGAN-SLIDER-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo dentro del slider verificado por observable) + segundo touchesBegan@C0 pendiente con coords == origen exactas asertadas en el ítem: sonda fija salida por la guarda solo-began anterior al bloque pan (pan armado intacto con origen C0, slider no capturado, began intacto en cola) con Δ atribuidos por tramos y líneas y nota de no-discriminación en origen", "drenado: la captura began de slider toma el gesto sin fijar valor (sliderActivo leído, valor==previo, pan conserva origen C0 sin rearmar —hecho medido de B201—); ended de cierre a C0 fija el valor exactamente una vez atribuida solo a ese tramo (conteo estricto), Δ totales atribuidos por tramos, cola vacía", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B201 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "82f0271",
       "evidencia": "B201 integrada (began sobre slider con pan y coords!=origen: guarda solo-began anterior al bloque pan; al drenar la captura began de slider —anterior a la de pan— toma el gesto sin fijar valor y el pan conserva C0; ended de cierre fija el valor una vez, PASS en destino con desviación confirmada por el crítico) — con B201 la columna slider con pan queda en ended/moved/began!=origen—; el began en el origen sobre slider con pan armado (guarda solo-began: sonda sin consumo; drenado por captura de slider sin fijar valor; pan conserva C0) no está fijado (B198 lo fijó para colección y B194 para tabla)",
       "proxima_accion": "Medir began en origen sobre slider con pan armado por la sonda idle y fijar salida por guarda solo-began, captura de slider al drenar sin fijar valor y pan con origen C0 intacto"
+    },
+    {
+      "id": "B203-IDLE-ENDED-STEPPER-PANACTIVO",
+      "objetivo": "Medir la precedencia del bloque pan con ended pendiente sobre un UIStepper y pan armado (coords != origen): la sonda debe consumir por la rama de consumo del bloque pan (aplica pan, dispara pull si dy>umbral, extrae el ended) sin incrementar nunca el stepper —ni en sonda ni al drenar—",
+      "prioridad": 4,
+      "dependencias": ["B202-IDLE-BEGAN-SLIDER-ORIGEN-PANACTIVO"],
+      "criterios_aceptacion": ["test con pan armado por began real (origen C0 leído del modelo, armado sobre el scroll fuera del stepper como en B201) + ended@C1 pendiente sobre el stepper del fixture (hit verificado por observable; coords != origen declaradas; adjunto según tu escenario B115 si aplica): sonda fija consumo por bloque pan (pull/offset atribuidos a la sonda, extracción del ended) sin incrementar el stepper (valor==previo leído del modelo, Diag==0) con Δ atribuidos por tramos y líneas", "drenado sin repetición: el valor del stepper nunca cambia en todo el escenario (conteo estricto valor==previo y Diag==0 de principio a fin porque el ítem ya fue extraído por la rama de consumo), Δ totales atribuidos por tramos, cola vacía; cierre rotulado con exactitud y pasos asertados si se afirma su valor", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B202 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "6565ebd",
+      "evidencia": "B202 integrada por la vía alternativa honesta (began en el origen sobre slider con pan: imposible armar el pan con origen dentro del slider —la captura began de slider precede a la de pan y nunca arma—, sonda por la guarda solo-began sin consumir, drenado por captura de slider sin fijar valor y ended de cierre fijando el valor una vez, PASS en destino con imposibilidad confirmada por el crítico) — con B202 la columna slider queda cerrada salvo la celda imposible declarada—; la precedencia del bloque pan sobre el stepper (séptimo consumidor de la cadena) con coords!=origen no está fijada (B166 la fijó sin pan consumida por la cadena)",
+      "proxima_accion": "Medir ended sobre stepper con pan armado por la sonda idle y fijar consumo por bloque pan sin incrementar nunca el stepper"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

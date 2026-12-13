@@ -166,3 +166,84 @@ func TestPullDespacharExtraccionLimiteB138(t *testing.T) {
 	}
 	t.Logf("pull-extraccion-limite: extrae el ended, queda el moved y se entrega sin redisparar")
 }
+
+// TestPullDespacharDosEndedB139 (caso límite declarado sin
+// medir en B138, tests-only): cola [ended@C, ended@C] en
+// terminada (mismo montaje B138: began directo con captura,
+// dos ended (160,200) encolados con bucle ocupado, cierre sin
+// preservar ⇒ latch liberado por la condición B138). La sonda
+// idle consume UN ended (el último con las coords, extraído
+// de la cola) y dispara el pull una vez; el primero queda en
+// cola (len==1, sel/coords del resto, tocoPendiente
+// recalculado a ese resto). Al drenar después por las vías de
+// producción (drenado legado en terminada B127 / FIFO de Paso
+// según el estado), el resto se entrega una vez a la cadena
+// genérica SIN redisparar el pull (pan ya cerrado por el
+// bloque idle: ningún segundo disparo), ni se pierde: cola
+// vacía al final y delta EventosBucle 0 por tramo. Sin began
+// nuevo intermedio: el resto NO se consume como gesto nuevo
+// legítimo (eso exigiría un began nuevo que lo sobrescriba,
+// fuera de este escenario declarado).
+func TestPullDespacharDosEndedB139(t *testing.T) {
+	m, _, ref := crearPullB115(t, true, true, 0)
+	enviarPanB27(t, m, "began", 160, 100)
+	if !m.panActivo || !m.ToquesUIKit {
+		t.Fatalf("precondición: panActivo=%v latch=%v, esperado true/true", m.panActivo, m.ToquesUIKit)
+	}
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "ended", 160, 200)
+	enviarPanB27(t, m, "ended", 160, 200)
+	if len(m.colaToques) != 2 {
+		t.Fatalf("precondición: cola=%+v, esperado [ended@C, ended@C]", m.colaToques)
+	}
+	cerrarEventoPanB27(m)
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138)", m.terminada, m.ToquesUIKit)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: ya refrescaba antes de la sonda idle")
+	}
+	eventos0 := m.HLE.EventosBucle
+	// Sonda idle: consume UN ended (el último @C, extraído) y
+	// dispara el pull una vez; el primero queda en cola.
+	m.DespacharEventoUI()
+	if !refrescandoB74(t, m, ref) {
+		t.Fatal("sonda idle con dos ended no disparó el pull, esperado true una vez")
+	}
+	if m.panActivo {
+		t.Fatal("pan sigue activo tras la sonda idle, esperado cerrado por el bloque idle")
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("cola tras sonda=%d, esperado 1 (queda el primer ended@C)", len(m.colaToques))
+	}
+	if resto := m.colaToques[0]; resto.sel != "touchesEnded:withEvent:" || resto.bypass || resto.x != 160 || resto.y != 200 {
+		t.Fatalf("resto en cola=%+v, esperado ended@C sin bypass", resto)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 200 {
+		t.Fatalf("tocoPendiente recalculado: pend=%v sel=%q coords=(%v,%v), esperado ended (160,200) del resto",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0", delta)
+	}
+	// Drenado posterior (vías de producción): el resto se
+	// entrega una vez a la cadena genérica (pan ya cerrado)
+	// sin redisparar el pull ni perderse.
+	eventos1 := m.HLE.EventosBucle
+	drenarTerminadaB127(t, m)
+	for i := 0; i < 200 && m.EventoActivo; i++ {
+		_ = m.Ejecutar(1)
+	}
+	if len(m.colaToques) != 0 {
+		t.Fatalf("cola final=%d, esperado 0 (resto entregado, no perdido en silencio)", len(m.colaToques))
+	}
+	if !refrescandoB74(t, m, ref) {
+		t.Fatal("el refresco se apagó al drenar el resto, esperado true sostenido (sin segundo disparo)")
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado resto: delta EventosBucle=%d, esperado 0 medido", delta)
+	}
+	t.Logf("pull-dos-ended: sonda extrae el ultimo ended y dispara una vez; el primero se entrega generico sin redisparar")
+}

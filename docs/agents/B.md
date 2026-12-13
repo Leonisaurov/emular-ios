@@ -10753,6 +10753,51 @@
     la guarda solo-began antes del bloque pan). Sin
     began/moved intermedio afirmado fuera de los declarados
     (armado + pendiente moved).
+  - SEGUIMIENTO B159 (commit `489436f`, tests-only): pins de
+    la condición de la sub-rama de tap de B158
+    (`TestIdleEndedOrigenDesarmaB159` pin (a) y
+    `TestIdleSinPendienteTapSubRamaB159` pin (b), mismo fichero
+    compartido `pullrefresh_despachar_b137_test.go`). PIN (a)
+    — ended pendiente en el origen SÍ desarma (tap legítimo):
+    pan armado por began real@C0=(160,100) + ended@C0 encolado
+    sin entregar (`EnviarToque` ended con bucle ocupado,
+    cierre sin preservar ⇒ latch liberado B138, espejo
+    sel==touchesEnded verificado). Stub Thumb `bx lr`
+    `0x4770@0x7100` declarado para el IMP touchesEnded de
+    VistaPrueba. MEDIDO en sonda: guard B143 no sale → guarda
+    solo-began no aplica → bloque pan: coords==origen salta la
+    rama de consumo (la extracción vive dentro de esa rama:
+    aquí NO corre y el ended queda intacto en cola) → sub-rama
+    de tap con pendiente touchesEnded DESARMA sin disparo
+    (`panActivo=false`, Diag arranques 0, refrescando false,
+    Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 asertados) y
+    el fallback de tap inicia el evento genérico con el stub
+    (`eventoActivo=true` medido, sin incrementar contadores).
+    Drenado: el ended se entrega exactamente una vez por la
+    vía genérica (fuera del botón: C0 x=160 > 140 del frame
+    20,100 120x44; Δ`ToquesEntregados` del tramo == 1 al
+    endpoint con handler, Δ`EventosBucle`==0), Diag total
+    == 0, cola vacía. PIN (b) — sin pendiente: estado
+    construido por camino real (began encolado con bucle
+    ocupado + cierre sin preservar + drenado FIFO del began
+    que rearme el pan) con `tocoPendiente==false`, cola vacía
+    y TocX/TocY==C0 verificados por lectura del modelo.
+    MEDIDO: tras el drenado el latch `ToquesUIKit` queda
+    `true` (lo pone la captura began), así que la sonda sale
+    en la GUARDA DE ENTRADA por latch (`dyld.go:7472` en esta
+    rama) ANTES de la sub-rama de tap: pan sigue armado intacto
+    (`panActivo=true`, origen C0), sin evento iniciado,
+    Δ0/0 — la cadena idle y el fallback ni se alcanzan (la
+    guarda no-ended tampoco aplica: exige tocoPendiente), sin
+    síntesis espuria. El ended de cierre declarado a (160,140)
+    —dy=40 desde C0— cierra el pan por producción sin
+    redisparar (Δ`ToquesEntregados`==0 en ese tramo), Diag
+    total == 0, sin marcas. Ambos pins fijan el comportamiento
+    preservado de la condición de B158 sin tocar producción:
+    pin (a) desarma por sub-rama con ended pendiente; pin (b)
+    ni siquiera alcanza la sub-rama (frena el latch de
+    entrada), declarado como hecho medido distinto de la
+    hipótesis inicial de la tarea.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

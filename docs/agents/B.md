@@ -12151,6 +12151,81 @@
     botón bajo las coords nunca se acciona en ningún tramo del
     retenido. Sin began/moved intermedio afirmado fuera de los
     declarados (armado + retenido).
+  - SEGUIMIENTO B178 (commit `28b0ba8`, tests-only): guarda
+    solo-began con began pendiente EN EL ORIGEN sobre un botón
+    y pan armado (`TestIdleBeganBotonOrigenPanActivoB178`):
+    complemento en origen de B176 (began sobre botón con
+    coords!=origen: la guarda frenaba antes del bloque pan y el
+    drenado rearme con origen en C1) y simétrico con botón de
+    B157 (began en origen sin botón: la guarda frenaba y el
+    drenado rearme con el mismo origen). Secuencia real sin
+    manipular latch/`panActivo`: (a) began@C0=(80,120) entregado
+    directo sobre el scroll que ARMA el pan con origen C0 y cae
+    ADEMÁS dentro del frame efectivo del botón leído POR
+    OBSERVABLE (`HLE.Botones[0x5000]`: (20,100,120,44); C0 dentro
+    re-derivado de esos campos; `panScroll`/origen leídos del
+    modelo tras el armado); adjunto de refresh del escenario
+    B115/B156 (con coords==origen la guarda no debe disparar el
+    pull en ningún tramo: arranques==0 con adjunto es
+    observable); (b) evento ocupado abierto y segundo
+    touchesBegan@C0 encolado SIN entregar por
+    `EnviarToqueInicio` con bucle ocupado, con coords IGUALES al
+    origen exacto (x/y del ítem == `panX0/panY0` asertadas en
+    pre-sonda; espejo sel==touchesBegan verificado); (c) cierre
+    sin preservar ⇒ terminada con latch liberado B138 por camino
+    real. Stub ARM `bx lr` `@0x7000` para la acción del botón
+    declarado (termina su evento si `Ejecutar` lo alcanza en este
+    fixture, como en B160/B175/B176: medido 2 pasos en el cierre
+    de este pin). MEDIDO en sonda (guarda verificada por lectura,
+    no supuesta — está tras B143 y ANTES del bloque pan en esta
+    rama): guarda-latch pasa → guard B143 no sale (pendiente no
+    bypass) → GUARDA SOLO-BEGAN (`dyld.go:7516` en esta rama: `if
+    m.tocoPendiente && m.colaToqueSel ==
+    "touchesBegan:withEvent:" { return false }`) retorna ANTES
+    del bloque pan — el pan SIGUE ARMADO con
+    `panX0/panY0`==C0 intactos leídos del modelo tras la sonda
+    (no solo `panActivo=true`), sin disparo (arranques sin delta
+    sobre la base, refrescando false sostenido, offset intacto
+    leído), botón NO accionado (Diag UIControl sin delta, sin
+    marcas, `EventoActivo==false`), began intacto en cola por
+    sel/coords reasertadas con espejo a C0, Δ sonda ==0/0 contra
+    bases. Log literal: `refrescando=false panActivo=true
+    origen=(80,120) offsetY=0 arranques=0 UIControl=0
+    activo=false cola=1 entregadosDelta=0 eventosDelta=0`.
+    Después drena por producción (`Ejecutar` en terminada,
+    AtenderFlujoEventos): el began retenido se entrega
+    exactamente una vez y REARMA el pan con el MISMO origen C0
+    (`panX0/panY0`==(80,120) y `panScroll` leídos del modelo tras
+    el tramo; la captura began en la entrega real resetea el pan
+    anterior sin aplicar pan ni disparar, retorna antes de
+    incrementar e iniciar evento: Δ ambos == 0 en ese tramo)
+    SIN accionar el botón nunca en ese tramo (los began no
+    corren el botón en la entrega real: solo corre para
+    touchesEnded, verificado por lectura de
+    `enviarToqueSelector` en esta rama; conteo UIControl sigue
+    0 tras el drenado). El ended de cierre declarado a las
+    mismas coords C0 (tap sin desplazamiento desde el origen
+    rearmado) se entrega por producción y SÍ acciona el botón
+    exactamente una vez, atribuida solo a ese tramo de cierre
+    (declarado con exactitud: no es del retenido ni de la sonda;
+    Δ`EventosBucle`==1 en ese tramo por el `iniciarEvento` de
+    la acción, Δ`ToquesEntregados`==0, Diag UIControl TOTAL
+    == 1 solo por el cierre). Diag de arranques TOTAL == 0 en
+    todo el escenario (sonda 0 + drenado began 0 + cierre 0:
+    ningún tramo disparó el pull), refrescando false sostenido,
+    pan cerrado al final por el ended de cierre, cola vacía,
+    sin marcas. La vía de cierre del evento de la acción al
+    cierre fue `Ejecutar` en terminada terminándolo en 2 pasos
+    (medido, sin cierre por arnés en este pin). Contraste
+    obligatorio en una frase: B157 fijó esta guarda sin botón
+    de por medio (sonda sin consumo, rearme con el mismo origen
+    al drenar); B176 fijó el began sobre botón con
+    coords!=origen (guarda anterior al bloque pan, rearme en C1
+    al drenar); aquí el began en el origen sobre botón ni
+    siquiera alcanza el bloque pan en la sonda y el botón nunca
+    se acciona en ningún tramo del retenido. Sin began
+    intermedio afirmado fuera de los dos declarados (armado +
+    retenido).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

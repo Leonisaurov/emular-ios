@@ -7570,6 +7570,27 @@ func (m *Maquina) despacharToquesUIKit() bool {
 			m.aplicarPan(x, y)
 			m.panActivo = false
 			m.Diag.Evento("hle", fmt.Sprintf("scroll pan 0x%X terminado en idle con desplazamiento %.0f,%.0f (evento consumido)", m.panScroll, x-m.panX0, y-m.panY0))
+			// B138: al consumir el ended por tocoPendiente,
+			// sácalo de la cola (el drenado FIFO posterior no lo
+			// re-entrega: entrega única, orden FIFO del resto
+			// intacto). Sin tocoPendiente no hay nada que sacar.
+			if m.tocoPendiente {
+				for i := len(m.colaToques) - 1; i >= 0; i-- {
+					it := m.colaToques[i]
+					if it.sel == "touchesEnded:withEvent:" && it.x == x && it.y == y {
+						m.colaToques = append(m.colaToques[:i], m.colaToques[i+1:]...)
+						break
+					}
+				}
+				if len(m.colaToques) == 0 {
+					m.tocoPendiente = false
+					m.colaToqueSel = ""
+				} else {
+					cola := m.colaToques[len(m.colaToques)-1]
+					m.tocoPendiente = true
+					m.colaToqueX, m.colaToqueY, m.colaToqueSel = cola.x, cola.y, cola.sel
+				}
+			}
 			return true
 		}
 		m.panActivo = false

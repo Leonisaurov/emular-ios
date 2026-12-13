@@ -855,6 +855,15 @@ func (m *Maquina) FinalizarEvento() {
 			// pendiente (encolado en la fase del recognizer), si es
 			// la cabeza de la cola; sin segundo evento concurrente.
 			m.drenarToqueBypass()
+			// B138: con toque aún encolado (p. ej. el ended de un
+			// pan capturado), libera el latch para que el idle
+			// pueda consumirlo (bloque pan de
+			// despacharToquesUIKit). Sin toque encolado el latch
+			// queda como está — el guard B27 del idle intercalado
+			// (sin cola) sigue intacto.
+			if !m.EventoActivo && (m.tocoPendiente || len(m.colaToques) > 0) {
+				m.ToquesUIKit = false
+			}
 		}
 		return
 	}
@@ -921,6 +930,12 @@ func (m *Maquina) FinalizarEvento() {
 	// moved/ended): arranca como evento nuevo secuencial, nunca
 	// concurrente (invariante de un solo evento activo).
 	m.drenarToqueBypass()
+	// B138: misma liberación condicionada que en la rama de
+	// ámbitos — solo con toque encolado y sin evento activo
+	// tras el drenado bypass (guard B27 intacto sin cola).
+	if !m.EventoActivo && (m.tocoPendiente || len(m.colaToques) > 0) {
+		m.ToquesUIKit = false
+	}
 }
 
 // Terminada informa de si la máquina ha completado su flujo o está esperando

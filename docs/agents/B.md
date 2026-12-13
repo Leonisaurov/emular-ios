@@ -10372,10 +10372,10 @@
     camino): cada ítem exactamente una vez — el moved se
     entrega por el bloque pan de `enviarToqueSelector`
     (aplica por C1 y retorna antes de incrementar,
-    `dyld.go:5374-5378` en esta rama) y DISPARA el pull una
+    `dyld.go:5454-5458` en esta rama) y DISPARA el pull una
     vez al drenar (dy=80>60), y el bypass se entrega por su
     camino con handler a la vista destino (marca «BYPASS»
-    única, conteo estricto; incrementa en `dyld.go:5435`) —,
+    única, conteo estricto; incrementa en `dyld.go:5514`) —,
     Δ`ToquesEntregados` del tramo == 1 MEDIDO atribuido solo
     al bypass (la entrega del moved se observa por
     Diag/refrescando), Diag total == 1 (sonda 0 + moved al
@@ -10383,7 +10383,7 @@
     true. MEDIDO además: el pan SIGUE ACTIVO tras el drenado
     (el bloque moved aplica y retorna sin cerrar el pan; solo
     un ended legado con `bypassVista==0` lo cierra,
-    `dyld.go:5380-5391`, y en este escenario no llega ningún
+    `dyld.go:5460-5473`, y en este escenario no llega ningún
     ended — como en B149—). Cola vacía, Δ`EventosBucle` 0 por
     tramo. Sin doble entrega, pérdida ni disparo atribuible
     al guard/extracción: tests-only sin producción. Sin began

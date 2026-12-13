@@ -1642,10 +1642,10 @@ func TestPullDespacharMovedDelanteBypassB149(t *testing.T) {
 	// → AtenderFlujoEventos: moved primero —con el pan aún
 	// vivo su entrega va por el bloque pan de
 	// enviarToqueSelector (moved+panActivo se aplica como
-	// pan y retorna antes de incrementar, dyld.go:5374-5378),
+	// pan y retorna antes de incrementar, dyld.go:5454-5458),
 	// lo que puede disparar el pull al drenar— y bypass
 	// después por su camino (incrementa al entregar a su
-	// vista, dyld.go:5435)): cada ítem exactamente una vez.
+	// vista, dyld.go:5514)): cada ítem exactamente una vez.
 	// Δentregados del tramo == 1 atribuido solo al bypass;
 	// la entrega del moved se observa por Diag/refrescando
 	// (el bloque moved aplica y retorna sin cerrar el pan:
@@ -1666,7 +1666,7 @@ func TestPullDespacharMovedDelanteBypassB149(t *testing.T) {
 		t.Fatalf("marcas=%q, esperado [BYPASS] exactamente una vez (solo el bypass; el moved no marca IMP bypass)", m.Mensajes)
 	}
 	if delta := m.ToquesEntregados - entregados1; delta != 1 {
-		t.Fatalf("delta ToquesEntregados en drenado=%d, esperado exactamente 1 medido: moved por bloque pan retorna antes de incrementar (dyld.go:5374-5378), bypass incrementa (dyld.go:5435); la entrega del moved se observa por Diag/refrescando (el bloque moved no cierra el pan)", delta)
+		t.Fatalf("delta ToquesEntregados en drenado=%d, esperado exactamente 1 medido: moved por bloque pan retorna antes de incrementar (dyld.go:5454-5458), bypass incrementa (dyld.go:5514); la entrega del moved se observa por Diag/refrescando (el bloque moved no cierra el pan)", delta)
 	}
 	arranquesDiag := 0
 	for _, e := range m.Diag.Eventos() {
@@ -1965,10 +1965,10 @@ func TestPullDespacharMovedDelanteDistintoB151(t *testing.T) {
 	// → AtenderFlujoEventos: moved primero —con el pan aún
 	// vivo su entrega va por el bloque pan de
 	// enviarToqueSelector (moved+panActivo se aplica como
-	// pan y retorna antes de incrementar, dyld.go:5374-5378
+	// pan y retorna antes de incrementar, dyld.go:5454-5458
 	// en esta rama)— y bypass después por su camino con
 	// handler a la vista destino (incrementa,
-	// dyld.go:5435)): cada ítem exactamente una vez.
+	// dyld.go:5514)): cada ítem exactamente una vez.
 	// Δentregados del tramo == 1 atribuido solo al bypass
 	// (endpoint con handler a su vista); la entrega del moved
 	// se observa por Diag/refrescando (el bloque moved aplica
@@ -1988,7 +1988,7 @@ func TestPullDespacharMovedDelanteDistintoB151(t *testing.T) {
 		t.Fatalf("marcas=%q, esperado [BYPASS] exactamente una vez (solo el bypass; el moved no marca IMP bypass)", m.Mensajes)
 	}
 	if delta := m.ToquesEntregados - entregados1; delta != 1 {
-		t.Fatalf("delta ToquesEntregados en drenado=%d, esperado exactamente 1 medido: moved por bloque pan retorna antes de incrementar (dyld.go:5374-5378), bypass incrementa en su endpoint con handler (dyld.go:5435); la entrega del moved se observa por Diag/refrescando", delta)
+		t.Fatalf("delta ToquesEntregados en drenado=%d, esperado exactamente 1 medido: moved por bloque pan retorna antes de incrementar (dyld.go:5454-5458), bypass incrementa en su endpoint con handler (dyld.go:5514); la entrega del moved se observa por Diag/refrescando", delta)
 	}
 	arranquesDiag := 0
 	for _, e := range m.Diag.Eventos() {
@@ -2003,7 +2003,7 @@ func TestPullDespacharMovedDelanteDistintoB151(t *testing.T) {
 		t.Fatal("el refresco no quedó iniciado tras drenar el moved con pan vivo (dy=80), esperado true")
 	}
 	if !m.panActivo {
-		t.Fatal("pan cerrado tras el drenado, esperado sigue vivo medido: la entrega del moved por el bloque pan aplica y retorna sin cerrar el pan (solo un ended legado con bypassVista==0 lo cierra, dyld.go:5380-5391)")
+		t.Fatal("pan cerrado tras el drenado, esperado sigue vivo medido: la entrega del moved por el bloque pan aplica y retorna sin cerrar el pan (solo un ended legado con bypassVista==0 lo cierra, dyld.go:5460-5473)")
 	}
 	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
 		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado 0 medido", delta)

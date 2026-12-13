@@ -539,16 +539,12 @@ func TestPullDespacharBypassDetrasB141(t *testing.T) {
 // que FinalizarEvento lo drenara de cabeza en el acto, B88),
 // así que al cerrar no había toque encolado y la liberación
 // condicionada B138 NO se libera (latch sigue puesto): la
-// sonda sale por el guard del latch. La sonda idle consume por las
-// coords de tocoPendiente (= las del bypass, último encolado):
-// la extracción B141 excluye bypass de la búsqueda, así que
-// no saca nada — se fija por ejecución si el bloque pan aun
-// así consume esas coords como ended del pan (aplicarPan +
-// disparo) además de entregarse después el bypass por su
-// camino (doble lectura del mismo ítem, defecto a declarar y
-// corregir con la condición exacta) o si no consume nada
-// (pan sigue vivo, bypass intacto en cola, y al drenar se
-// entrega una vez por su camino bypass sin disparo del pull).
+// sonda sale por el guard del latch sin entrar al bloque pan:
+// no consume las coords del bypass como ended del pan (sin
+// disparo: pan sigue vivo, bypass intacto en cola), y al
+// drenar se entrega una vez por su camino bypass sin disparo
+// del pull (medido B142; la extracción B141 además excluye
+// bypass de su búsqueda, así que tampoco habría nada que sacar).
 func TestPullDespacharSoloBypassB142(t *testing.T) {
 	m, _, ref := crearPullB115(t, true, true, 0)
 	prepararImpBypassB128(t, m)

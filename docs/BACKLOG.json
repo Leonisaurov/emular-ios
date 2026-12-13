@@ -4196,12 +4196,25 @@
       "prioridad": 4,
       "dependencias": ["B141-DESPACHAR-BYPASS-COLA-TEST"],
       "criterios_aceptacion": ["test con cola [bypass-ended@C] sola (encolada por encolarToqueVista real a VistaPrueba con IMP real, montaje B128) y panActivo del gesto con tocoPendiente a esas coords: tras la sonda idle, el bypass SIGUE en cola (len==1, tocoPendiente recalculado a él) sin que el bloque pan lo consuma como ended de pan, y al drenar después marca exactamente una vez por su camino bypass", "si el resultado medido difiere (p. ej. el idle sí consume/aplica pan con las coords del bypass solo), se fija como hecho medido declarado con su evidencia, sin afirmar la exclusión como entrega garantizada más allá de lo observado", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B141 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "a5c401d",
       "evidencia": "B141 integrada (extracción excluye bypass: legado extraído, bypass entregado por su vía, defecto real corregido, PASS en destino); caso no declarado ni medido asentado por el crítico: cola solo-bypass consumida por coords en idle (la exclusión no extrae nada; recalcula espejo al bypass y el drenado lo entrega después — lectura, sin ejecución)",
       "proxima_accion": "Medir cola solo-bypass@C por la sonda idle y fijar extracción nula + entrega posterior del bypass"
+    },
+    {
+      "id": "B143-DESPACHAR-SOLOBYPASS-LIBERADO",
+      "objetivo": "Medir el caso hipotético declarado sin medir en B142: con el latch liberado a mano en el fixture (estado que producción solo alcanza en el instante interno del drenado FIFO), una cola solo-bypass consumida por el bloque idle — ¿aplica pan con sus coords, extrae algo, y qué se entrega del bypass después?",
+      "prioridad": 4,
+      "dependencias": ["B142-DESPACHAR-SOLOBYPASS-TEST"],
+      "criterios_aceptacion": ["test con latch falseado a mano DECLARADO tras el montaje real (única manipulación, sin tocar producción): la sonda idle entra al bloque pan y el resultado medido (disparo/no disparo del pull, extracción nula por exclusión bypass, destino del ítem al drenar después) queda fijado por observables con bases ΔToquesEntregados/Diag", "si el estado latch=false+panActivo+bypass-solo no es montable ni con la manipulación declarada sin romper invariantes del fixture, se declara con la evidencia exacta y la siguiente vía, sin afirmar la doble lectura", "tests-only salvo arreglo mínimo justificado por doble lectura demostrada; sin regresión B1-B142 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "fba3652",
+      "evidencia": "B142 integrada (cola solo-bypass en terminada medida: la sonda sale por el guard sin entrar al bloque pan porque el latch nunca se liberó sin toque al cerrar; PASS en destino); caso hipotético asentado por su crítico: idle con latch liberado consumiendo coords de un bypass solo sigue sin medir (exigiría falsear el latch a mano, estado que producción solo alcanza en el instante interno del drenado FIFO)",
+      "proxima_accion": "Medir solo-bypass con latch liberado a mano declarado y fijar consumo/extracción/entrega del bypass"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

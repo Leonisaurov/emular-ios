@@ -2410,3 +2410,145 @@ func TestPullDespacharSinPanBypassMovedB153(t *testing.T) {
 	}
 	t.Logf("pull-sinpan-bypass-moved: sonda sin consumo (ni guard ni pan); bypass y moved se entregan una vez c/u sin redisparar")
 }
+
+// TestIdleControlesPendienteMovedB154 (residuo 2c de B153,
+// tests-only salvo movimiento de la guarda si hay síntesis
+// espuria demostrada): la cadena de controles idle (botón
+// primero, dyld.go:7542 en esta rama) se ejecuta antes de la
+// guarda B153 previa al fallback de tap y tampoco mira el sel
+// del pendiente: despacharBotonUIKit solo hace hit-test por
+// coords. Escenario: moved pendiente con coords C1=(80,120)
+// DENTRO del frame efectivo del botón del fixture B27
+// (20,100 120x44, sin offset de scroll), sin pan
+// (panActivo=false: nunca hubo began en este test), en
+// terminada con latch liberado B138 por camino real (bucle
+// ocupado + moved encolado + cierre sin preservar, sin tocar
+// el latch). CONTROL POSITIVO en el mismo test: el MISMO
+// moved@C1 entregado por producción (drenado FIFO) va a la
+// cadena genérica SIN despachar el botón (la entrega de
+// touchesMoved no pasa por despacharBotonUIKit, que en
+// enviarToqueSelector solo corre para touchesEnded) — ese
+// control separa "coords fuera del botón" de "la sonda guardó
+// el sel". Observable del botón: conteo Diag "UIControl
+// accion:" (despacharBotonUIKit incrementa EventosBucle y
+// registra ese Diag al iniciar el evento de la acción,
+// dyld.go:6004-6008 en esta rama) + EventoActivo iniciado.
+// Fixture declarado (como B152): stubs terminantes bx lr para
+// el IMP touchesMoved (Thumb 0x4770@0x7100) y para la acción
+// del botón (ARM bx lr@0x7000), sin los cuales los eventos
+// iniciados marcharían memoria a cero sin terminar.
+func TestIdleControlesPendienteMovedB154(t *testing.T) {
+	m, _, boton := crearPullB115(t, true, true, 0)
+	_ = boton
+	// FIXTURE DECLARADO: stubs terminantes (ver cabecera).
+	m.Memoria.Escribir16(0x7100, 0x4770)     // touchesMoved: bx lr (Thumb)
+	m.Memoria.Escribir32(0x7000, 0xE12FFF1E) // accion: del botón: bx lr (ARM)
+	if m.panActivo {
+		t.Fatal("precondición: pan activo sin began en este escenario, esperado false")
+	}
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "moved", 80, 120) // moved@C1 dentro del botón (vía real, encolado)
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje: terminada=%v latch=%v panActivo=%v cola=%+v",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.colaToques)
+	// Pre-sonda completo:
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if m.panActivo {
+		t.Fatal("precondición: panActivo=true sin began, esperado false")
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el moved@C1", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesMoved:withEvent:" || it.x != 80 || it.y != 120 || it.bypass {
+		t.Fatalf("precondición moved=%+v, esperado moved (80,120) sin bypass dentro del botón (20,100 120x44)", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesMoved:withEvent:" || m.colaToqueX != 80 || m.colaToqueY != 120 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado moved (80,120)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno antes de la sonda", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	controlUI0 := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIControl accion:") {
+			controlUI0++
+		}
+	}
+	if controlUI0 != 0 {
+		t.Fatalf("precondición: Diag UIControl=%d, esperado 0 antes de la sonda (botón intacto)", controlUI0)
+	}
+	// Sonda idle directa: la cadena de controles corre ANTES
+	// de la guarda B153 previa al fallback; con el arreglo
+	// (guarda movida antes de la cadena) debe salir sin
+	// consumir: sin evento del botón iniciado.
+	m.DespacharEventoUI()
+	t.Logf("tras sonda moved-sobre-boton: eventoActivo=%v cola=%d entregadosDelta=%d eventosDelta=%d",
+		m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0)
+	controlUISonda := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIControl accion:") {
+			controlUISonda++
+		}
+	}
+	if controlUISonda != controlUI0 {
+		t.Fatalf("la sonda idle despachó el botón con coords de un moved pendiente (tap espurio): Diag UIControl %d->%d, esperado sin delta", controlUI0, controlUISonda)
+	}
+	if m.EventoActivo {
+		t.Fatal("la sonda idle inició un evento (botón), esperado ninguno activo tras la sonda")
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0 (despacharBotonUIKit incrementa EventosBucle al entregar)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 asertado", delta)
+	}
+	if m.panActivo {
+		t.Fatal("la sonda idle activó el pan sin began (esperado sigue cerrado)")
+	}
+	if len(m.colaToques) != 1 || m.colaToques[0].sel != "touchesMoved:withEvent:" {
+		t.Fatalf("cola tras sonda=%+v, esperado el moved@C1 intacto", m.colaToques)
+	}
+	// Drenado posterior por producción (CONTROL POSITIVO): el
+	// moved@C1 se entrega una vez a la cadena genérica
+	// (endpoint con handler, dyld.go:5501 en esta rama, con el
+	// stub Thumb declarado) SIN despachar el botón: Diag
+	// UIControl sigue en 0 en todo el escenario.
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	pasosDrenado := 0
+	for pasosDrenado < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasosDrenado++
+	}
+	t.Logf("drenado moved-sobre-boton: pasos=%d cola=%d eventoActivo=%v mensajes=%q",
+		pasosDrenado, len(m.colaToques), m.EventoActivo, m.Mensajes)
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("el drenado no vació la cola ni cerró el evento: quedan %d ítems, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasosDrenado)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 1 {
+		t.Fatalf("delta ToquesEntregados en drenado=%d, esperado exactamente 1 (moved genérico con handler, dyld.go:5501)", delta)
+	}
+	controlUITotal := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UIControl accion:") {
+			controlUITotal++
+		}
+	}
+	if controlUITotal != 0 {
+		t.Fatalf("Diag UIControl total=%d, esperado 0 en todo el escenario (ni la sonda ni el drenado del moved despachan el botón)", controlUITotal)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado 0 medido", delta)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna (el moved genérico no marca; el botón nunca se entregó)", m.Mensajes)
+	}
+	t.Logf("idle-controles-moved: la sonda no sintetiza tap sobre el botón con pendiente moved; el moved se entrega genérico una vez")
+}

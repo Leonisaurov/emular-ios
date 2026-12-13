@@ -14255,8 +14255,8 @@
     DECLARADA en el primer informe (confirmada por lectura antes
     de montar y por el propio texto encargado): con C0 dentro
     del slider, el PRIMER began lo captura el slider
-    (`enviarToqueSelector`, `dyld.go:5165-5183`: la captura
-    began de slider precede a la de pan `dyld.go:5360`, medido
+    (`enviarToqueSelector`, `dyld.go:5245-5263`: la captura
+    began de slider precede a la de pan `dyld.go:5442`, medido
     en B201), así que el pan NUNCA arma con origen C0 dentro del
     slider por la vía real —el escenario «pan armado con origen
     dentro del slider» es inalcanzable sin forzar el modelo—.
@@ -14270,11 +14270,11 @@
     armado) este pin NO discrimina observacionalmente la guarda
     solo-began frente a B158+guarda-no-ended —sin la guarda, el
     bloque pan se saltaría por `panActivo==false` (o la sub-rama
-    de tap no desarmaría con began pendiente, `dyld.go:7558`) y
+    de tap no desarmaría con began pendiente, `dyld.go:7637`) y
     la guarda no-ended retornaría con el mismo observable
     Δ0/0—; la atribución vale por lectura del orden (B143
-    `dyld.go:7497-7508`, solo-began `dyld.go:7516-7518`, bloque
-    pan `dyld.go:7519`). Sobre el no-rearme al drenar: con C0
+    `dyld.go:7576-7587`, solo-began `dyld.go:7595-7597`, bloque
+    pan `dyld.go:7598`). Sobre el no-rearme al drenar: con C0
     dentro del slider el observable que lo discrimina es
     `panActivo==false` sostenido con `panX0/panY0`/`panScroll` a
     cero leídos (el pan nunca armó, así que no hay rearme que
@@ -14283,7 +14283,7 @@
     latch/`panActivo`: (a) began@C0=(160,166) entregado directo:
     la captura began de slider gana (`sliderActivo=true`, Diag
     gesto iniciado, valor intacto porque «began solo no aplica
-    valor», `dyld.go:5162-5164`) y el pan NO arma
+    valor», `dyld.go:5242-5244`) y el pan NO arma
     (`panActivo==false` leído: hecho medido central de este
     pin). Slider verificado POR OBSERVABLE (frame
     `(20,150,200,32)` leído del modelo, dentro del scroll
@@ -14307,7 +14307,7 @@
     rama, con la nota de no-discriminación de arriba):
     guarda-latch pasa → guard B143 no sale (pendiente no bypass)
     → GUARDA SOLO-BEGAN retorna `false` ANTES del bloque pan
-    (`dyld.go:7516-7518`). Observables asertados tras la sonda:
+    (`dyld.go:7595-7597`). Observables asertados tras la sonda:
     pan sigue SIN armar (`panActivo==false` leído, nunca armó),
     sin disparo (arranques sin delta sobre la base, refrescando
     false sostenido, offset intacto leído), slider no capturado
@@ -14329,11 +14329,11 @@
     Mecanismo condicionado a `sliderActivo` (verificado por
     lectura, lección B200/B201): sin `sliderActivo` el began no
     fija valor; con él armado, el ended sí fija
-    (`dyld.go:5191-5195`). El ended de cierre declarado a las
+    (`dyld.go:5271-5275`). El ended de cierre declarado a las
     mismas coords C0 se entrega por producción con
     `sliderActivo` armado y SÍ fija el valor exactamente una
     vez por esa vía (`aplicarSliderDesdeX` absoluto,
-    `dyld.go:5191-5195`: 25->70, Δ`EventosBucle`==1 en ese
+    `dyld.go:5271-5275`: 25->70, Δ`EventosBucle`==1 en ese
     tramo, Δ`ToquesEntregados`==0, Diag valueChanged TOTAL==1
     solo por el cierre), sin disparo espurio del pull. Diag de
     arranques TOTAL == 0 en todo el escenario (ningún tramo armó

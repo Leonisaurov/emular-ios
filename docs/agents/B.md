@@ -13498,8 +13498,8 @@
     sobre switch). Verificación previa del encargo: el texto
     recibido describe exactamente este escenario (began@C0==origen
     sobre tabla, guarda actuando en la sonda) y coincide con la
-    lectura de esta rama (guarda `dyld.go:7516-7518` tras B143 y
-    antes del bloque pan `dyld.go:7519`); sin discrepancia.
+    lectura de esta rama (guarda `dyld.go:7595-7597` tras B143 y
+    antes del bloque pan `dyld.go:7599`); sin discrepancia.
     Secuencia real sin manipular latch/`panActivo`:
     (a) began@C0=(160,216) entregado directo sobre el scroll que
     ARMA el pan con origen C0 y cae ADEMÁS dentro de una fila de
@@ -13529,7 +13529,7 @@
     anterior al bloque pan por lectura de esta rama): guarda-latch
     pasa → guard B143 no sale (pendiente no bypass) → GUARDA
     SOLO-BEGAN retorna `false` ANTES del bloque pan
-    (`dyld.go:7516-7518`; con coords==origen es irrelevante aquí:
+    (`dyld.go:7595-7597`; con coords==origen es irrelevante aquí:
     la guarda precede a toda rama del bloque pan). Observables
     asertados tras la sonda: pan SIGUE ARMADO con
     `panX0/panY0`==C0 intactos leídos del modelo (no solo
@@ -13636,3 +13636,8 @@
     solo-began la sub-rama de tap (B158) + guarda no-ended darían los mismos observables; la
     atribución a la guarda vale por lectura del orden (7595 precede a 7598), y la discriminación
     diferencial la fijó B189 con coords!=origen.
+    Nota de no-discriminación (condición del crítico B194): con coords==origen, aun sin la guarda
+    solo-began este pin daría los mismos observables (la sub-rama de tap B158 no desarma con
+    pendiente began y la guarda no-ended retorna antes de la cadena); la atribución a la guarda
+    vale por lectura del orden (7595 precede a 7599), y la discriminación diferencial la fijó
+    B193 con coords!=origen.

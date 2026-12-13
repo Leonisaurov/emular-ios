@@ -12156,7 +12156,14 @@ func TestIdleBeganTablaPanActivoB193(t *testing.T) {
 // C1 al drenar sin seleccionar nunca el retenido); aquí el began
 // en el origen sobre tabla ni siquiera alcanza el bloque pan en
 // la sonda y la fila nunca se selecciona en ningún tramo del
-// retenido, solo en el ended de cierre declarado.
+// retenido, solo en el ended de cierre declarado. Nota de
+// no-discriminación (crítico B194): con coords==origen, aun
+// sin la guarda solo-began el pin daría los mismos observables
+// (la sub-rama de tap B158 no desarma con pendiente began y
+// la guarda no-ended retorna antes de la cadena); la
+// atribución a la guarda vale por lectura del orden (7595
+// precede a 7598), y la discriminación diferencial la fijó
+// B193 con coords!=origen.
 func TestIdleBeganTablaOrigenPanActivoB194(t *testing.T) {
 	m, scroll, ref := crearPullB115(t, true, true, 0)
 	m.Memoria.Escribir32(0x7200, 0xE12FFF1E) // tableView:didSelectRowAtIndexPath:: bx lr (ARM, solo en el cierre si Ejecutar lo alcanza)

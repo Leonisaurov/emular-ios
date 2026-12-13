@@ -9867,14 +9867,21 @@
     (`maquina.go:661`), en el drenado FIFO de `Paso`
     (`maquina.go:1154`, justo antes de entregar el ítem) y en
     el drenado legado en terminada (`maquina.go:1256`, mismo
-    patrón); toda entrega posterior lo repone a true
-    (captura del pan `dyld.go:5369` y demás sitios).
+    patrón); toda entrega CON UI activa repone el latch a
+    true (captura del pan `dyld.go:5369` y demás sitios); los
+    dos returns sin latch de `enviarToqueSelector`
+    (`dyld.go:4726` re-encolo sin ventana, `:4736` encolado
+    con evento activo) exigen UI inactiva con pan vivo —
+    inalcanzable en producción (la captura exige UIActiva y
+    nadie la pone a false salvo tests/reinicio, que mata el
+    pan) — matiz B137-condición.
     `panActivo=true` SOLO en `dyld.go:5364` (captura del
     began), seguido del latch a true (`:5369`). Callers de
     `DespacharEventoUI`: temporizador de `Paso`
-    (`maquina.go:~975`, máquina corriendo), rama terminada de
+    (`maquina.go:1015`, máquina corriendo), rama terminada de
     `AtenderFlujoEventos` (`maquina.go:1265`), svcRunLoop
-    (`maquina.go:1647`) y el host `cmd/engine/main.go:257`.
+    (llamada en `maquina.go:1649`; guarda del case en
+    `:1647`) y el host `cmd/engine/main.go:257`.
     Conclusión: no existe ventana latch=false con
     panActivo=true fuera del instante interno del drenado
     (la propia entrega repone el latch) — el bloque pan de

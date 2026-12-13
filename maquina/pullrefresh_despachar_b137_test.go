@@ -11,19 +11,27 @@ import (
 //     (maquina.go:661), en el drenado FIFO de Paso
 //     (maquina.go:1154, justo antes de entregar el ítem) y en
 //     el drenado legado en terminada (maquina.go:1256, mismo
-//     patrón). Toda entrega posterior lo vuelve a poner a
-//     true (captura del pan dyld.go:5369 y demás sitios).
+//     patrón). Matiz B137-condición: toda entrega CON UI
+//     ACTIVA repone el latch a true (captura del pan
+//     dyld.go:5369 y demás sitios); los dos returns sin latch
+//     de enviarToqueSelector (dyld.go:4726 re-encolo sin
+//     ventana, :4736 encolado con evento activo) exigen UI
+//     inactiva con pan vivo — inalcanzable en producción (la
+//     captura exige UIActiva y nadie la pone a false salvo
+//     tests/reinicio, que mata el pan).
 //   - panActivo=true SOLO en dyld.go:5364 (captura del began),
 //     seguido inmediatamente del latch a true (:5369).
 //   - Callers de DespacharEventoUI: temporizador de Paso
-//     (maquina.go:~975, máquina corriendo), AtenderFlujoEventos
+//     (maquina.go:1015, máquina corriendo), AtenderFlujoEventos
 //     (maquina.go:1265, rama terminada), svcRunLoop
-//     (maquina.go:~1588 en esta rama) y el host
-//     cmd/engine/main.go:257.
+//     (maquina.go:1649 es la LLAMADA; la guarda del case está
+//     en :1647) y el host cmd/engine/main.go:257.
 //
 // Conclusión medida abajo: no existe ventana latch=false con
 // panActivo=true fuera del instante interno del drenado (la
-// propia entrega repone el latch) — el bloque pan de
+// propia entrega con UI activa repone el latch; los returns
+// sin latch exigen UI inactiva con pan vivo, inalcanzable en
+// producción) — el bloque pan de
 // despacharToquesUIKit (dyld.go:7489-7495) es inalcanzable por
 // camino real sin falsear el latch a mano. La sonda directa
 // DespacharEventoUI() (la que usó el crítico como sonda en
@@ -60,6 +68,9 @@ func TestPullDespacharToquesBloqueB137(t *testing.T) {
 		// Sonda idle directa (como la del crítico en B126):
 		// sale por el guard del latch sin consumir el pan.
 		m.DespacharEventoUI()
+		if !m.ToquesUIKit {
+			t.Fatal("latch ToquesUIKit=false tras la sonda idle, esperado true (sigue puesto tras salir por el guard)")
+		}
 		if refrescandoB74(t, m, ref) {
 			t.Fatal("la sonda idle disparó el pull por el bloque despacharToquesUIKit (alcanzable contra lo enumerado)")
 		}

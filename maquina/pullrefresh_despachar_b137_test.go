@@ -14209,3 +14209,364 @@ func TestIdleMovedSliderPanActivoB200(t *testing.T) {
 	}
 	t.Logf("idle-moved-slider-pan-activo: el bloque pan precede a la cadena, consume sin extraer el moved y dispara una vez; el drenado generico entrega una vez sin capturar nunca (via=Ejecutar-en-terminada, pasos=3)")
 }
+
+// TestIdleBeganSliderPanActivoB201 (guarda solo-began con began
+// pendiente sobre un UISlider y pan armado, coords != origen,
+// tests-only salvo arreglo si la guarda o la vía medidas
+// difieren): complemento con slider de B197 (began sobre
+// colección con pan: guarda anterior al bloque pan, rearme en
+// C1 al drenar sin seleccionar nunca el retenido) y B181 (began
+// sobre tab con pan). DESVIACIÓN DECLARADA frente a la premisa
+// de rearme del texto encargado (fijada por lectura antes de
+// montar, según el refuerzo): al drenar el began@C1 el pan NO
+// se rearma — la captura began de slider
+// (enviarToqueSelector, dyld.go:5165-5183: «began sobre un
+// UISlider lo captura ANTES que el pan de scroll»,
+// dyld.go:5158-5164) precede a la captura de pan
+// (dyld.go:5360) y retorna antes de ella: el drenado CAPTURA el
+// slider (sliderActivo=true, Diag de gesto iniciado, valor aún
+// intacto porque «began solo no aplica valor»,
+// dyld.go:5162-5164) y el pan queda armado SIN rearmar (origen
+// C0 intacto, sin aplicar pan: la captura de slider retorna
+// antes del bloque de pan). La sonda sí cumple la premisa
+// encargada (guarda solo-began anterior al bloque pan, slider
+// no capturado en la sonda). Secuencia real sin manipular
+// latch/panActivo: (a) began@C0=(160,40) entregado directo
+// sobre el scroll que ARMA el pan (origen leído de panX0/panY0,
+// panScroll leído; adjunto de refresh del escenario B115: con
+// dy>umbral la sonda NO debe disparar el pull —arranques==0 con
+// adjunto es observable y refuerza que la guarda frena antes del
+// bloque pan—); (b) evento ocupado abierto y segundo
+// touchesBegan@C1=(160,166) encolado SIN entregar por
+// EnviarToque began con bucle ocupado, DENTRO del frame
+// efectivo del UISlider añadido al fixture verificado POR
+// OBSERVABLE (geometría leída del modelo: slider (20,150,200,32)
+// con rango 0..100; C1 dentro re-derivado de esos campos: un
+// ended fijaría el valor proporcional frac=0.7 (70), distinto
+// del previo; valor PREVIO capturado sin manipularlo: 25) y con
+// coords != origen (dy=126>60 desde C0, declarado); (c) cierre
+// sin preservar ⇒ terminada con latch liberado B138 por camino
+// real. MEDIDO en sonda: la GUARDA SOLO-BEGAN retorna false
+// antes del bloque pan (verificada por lectura en esta rama tras
+// el guard B143 y antes del bloque pan: dyld.go:7516-7518): el
+// pan SIGUE ARMADO con origen C0 intacto pese a dy>umbral con
+// adjunto, y el slider NO se captura en la sonda
+// (sliderActivo==false). MEDIDO al drenar (desviación declarada
+// arriba): la captura began de slider toma el gesto
+// (sliderActivo=true leído, Diag UISlider gesto iniciado,
+// valor intacto, Δ0/0) y el pan NO se rearme (origen C0 intacto
+// leído: la captura retorna antes del bloque de pan). El ended
+// de cierre declarado a las mismas coords C1 se entrega por
+// producción con sliderActivo armado: fija el valor una vez por
+// la vía de sliderActivo (aplicarSliderDesdeX absoluto,
+// dyld.go:5191-5195: 25->70 exactamente una vez, atribuida solo
+// a ese tramo), sin disparo espurio del pull. Fixture declarado:
+// slider añadido al fixture B115 por escritura directa del
+// modelo con objeto libre 0x4700 (distinto del 0x4300 del
+// scroll del fixture B27, como en B199/B200; vista UISlider
+// (20,150,200,32) rango 0..100 valor 25, target/acción
+// registrados) + stub ARM bx lr @0x7400 para la acción
+// valueChanged (no ejercido en sonda; ejercido en el cierre si
+// Ejecutar alcanza su evento). Cierre del evento valueChanged
+// al cierre: bifurcación declarada desde esta cabecera
+// —Ejecutar en terminada con presupuesto acotado (100 pasos) y,
+// solo si no termina ahí (medido con log en B165 para esta
+// misma acción), SvcEventoFin de arnés rotulado como tal—; la
+// prosa de este test es condicional a la vía medida (nunca se
+// afirma «drenado por producción» ni «el stub lo termina» para
+// un cierre que no ocurrió por esa vía). Contraste en una
+// frase: B197 fijó esta guarda con colección (coords!=origen:
+// frena antes del bloque pan, rearme en C1 al drenar sin
+// seleccionar nunca el retenido); B200 fijó el moved sobre
+// slider con pan (bloque pan consume sin extraer, slider nunca
+// capturado); aquí el began sobre slider ni siquiera alcanza
+// el bloque pan en la sonda, y al drenar la captura began de
+// slider (anterior a la de pan) toma el gesto sin fijar valor
+// todavía: el valor solo cambia una vez, en el ended de cierre
+// declarado.
+func TestIdleBeganSliderPanActivoB201(t *testing.T) {
+	m, scroll, ref := crearPullB115(t, true, true, 0)
+	m.Memoria.Escribir32(0x7400, 0xE12FFF1E) // valorCambiado:: bx lr (ARM, solo en el cierre si Ejecutar lo alcanza)
+	// Slider añadido al fixture (escritura directa del modelo,
+	// declarada): UISlider (20,150,200,32) rango 0..100 valor 25.
+	const slObj = 0x4700
+	m.HLE.Instancias[slObj] = "UISlider"
+	m.HLE.Instancias[0x6004] = "DelegadoSlider"
+	m.HLE.Metodos["DelegadoSlider"] = map[string]uint32{"valorCambiado:": 0x7400}
+	m.HLE.Vistas[slObj] = &VistaUI{Objeto: slObj, Clase: "UISlider", Rect: [4]float32{20, 150, 200, 32}, Padre: 0x8000, NumeroLineas: 1, ScrollHabilitado: true, SliderMinimo: 0, SliderMaximo: 100, SliderValor: 25, SliderTarget: 0x6004, SliderAccion: "valorCambiado:"}
+	m.HLE.Vistas[0x8000].Subvistas = append(m.HLE.Vistas[0x8000].Subvistas, slObj)
+	// Geometría/valor leídos POR OBSERVABLE del modelo:
+	vsSlider := m.HLE.Vistas[slObj]
+	if vsSlider == nil || vsSlider.Clase != "UISlider" {
+		t.Fatalf("precondición vista slider=%+v, esperada UISlider", vsSlider)
+	}
+	if vsSlider.Rect != [4]float32{20, 150, 200, 32} {
+		t.Fatalf("precondición frame slider=%v, esperado (20,150,200,32)", vsSlider.Rect)
+	}
+	if vsSlider.SliderDeshabilitado {
+		t.Fatal("precondición: slider deshabilitado en el modelo, esperado habilitado")
+	}
+	valorPrevio := vsSlider.SliderValor
+	// C1=(160,166) dentro del frame leído; un ended fijaría 70
+	// (frac=(160-20)/200=0.7 sobre rango 0..100), != previo 25.
+	if !(160 >= vsSlider.Rect[0] && 160 <= vsSlider.Rect[0]+vsSlider.Rect[2] && 166 >= vsSlider.Rect[1] && 166 <= vsSlider.Rect[1]+vsSlider.Rect[3]) {
+		t.Fatalf("precondición: C1=(160,166) fuera del frame del slider leído %v", vsSlider.Rect)
+	}
+	fracC1 := (160 - vsSlider.Rect[0]) / vsSlider.Rect[2]
+	valorSiDespachara := vsSlider.SliderMinimo + fracC1*(vsSlider.SliderMaximo-vsSlider.SliderMinimo)
+	if valorSiDespachara == valorPrevio {
+		t.Fatalf("precondición: C1 fijaría el mismo valor previo %v (sin discriminación posible)", valorPrevio)
+	}
+	// (a) Began directo en C0 que arma el pan sobre el scroll.
+	enviarPanB27(t, m, "began", 160, 40)
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (160,40) del began directo", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.panScroll != scroll {
+		t.Fatalf("precondición: panScroll=0x%X, esperado scroll del fixture 0x%X", m.panScroll, scroll)
+	}
+	// (b)+(c): ocupado, segundo began@C1 encolado, cierre.
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "began", 160, 166) // segundo began@C1 encolado sin entregar (dy=126>60)
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje: terminada=%v latch=%v panActivo=%v origen=(%v,%v) cola=%+v offsetY=%v valorPrevio=%v",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.panX0, m.panY0, m.colaToques, m.HLE.Vistas[scroll].ContentOffsetY, valorPrevio)
+	// Pre-sonda completo:
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado true (160,40) del primer began", m.panActivo, m.panX0, m.panY0)
+	}
+	if len(m.colaToques) != 1 {
+		t.Fatalf("precondición: cola=%+v, esperado solo el began@C1", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesBegan:withEvent:" || it.x != 160 || it.y != 166 || it.bypass {
+		t.Fatalf("precondición began=%+v, esperado began (160,166) sin bypass dentro del slider, != origen (160,40)", it)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesBegan:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 166 {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesBegan (160,166)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if vsSlider.SliderValor != valorPrevio {
+		t.Fatalf("precondición: SliderValor pre-sonda=%v, esperado previo %v intacto", vsSlider.SliderValor, valorPrevio)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: ya refrescaba antes de la sonda (el pan recién armado no disparó)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	arranquesBase, controlUI0, sliderDiag0, gesto0 := 0, 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesBase++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUI0++
+		}
+		if strings.Contains(e.Mensaje, "valueChanged -> IMP") {
+			sliderDiag0++
+		}
+		if strings.Contains(e.Mensaje, "UISlider 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gesto0++
+		}
+	}
+	if arranquesBase != 0 || controlUI0 != 0 || sliderDiag0 != 0 || gesto0 != 0 {
+		t.Fatalf("precondición bases: arranques=%d UIControl=%d valueChanged=%d gesto=%d, esperado 0/0/0/0 antes de la sonda", arranquesBase, controlUI0, sliderDiag0, gesto0)
+	}
+	offsetPrevio := m.HLE.Vistas[scroll].ContentOffsetY
+	// Sonda idle directa: la guarda solo-began retorna antes
+	// del bloque pan pese a dy>umbral con adjunto.
+	m.DespacharEventoUI()
+	arranquesSonda, controlUISonda, sliderDiagSonda, gestoSonda := 0, 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesSonda++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUISonda++
+		}
+		if strings.Contains(e.Mensaje, "valueChanged -> IMP") {
+			sliderDiagSonda++
+		}
+		if strings.Contains(e.Mensaje, "UISlider 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gestoSonda++
+		}
+	}
+	t.Logf("tras sonda began-slider: refrescando=%v panActivo=%v origen=(%v,%v) offsetY=%v arranques=%d UIControl=%d sliderDiag=%d gesto=%d activo=%v cola=%d entregadosDelta=%d eventosDelta=%d valor=%v sliderActivo=%v",
+		m.HLE.Vistas[ref].Refrescando, m.panActivo, m.panX0, m.panY0, m.HLE.Vistas[scroll].ContentOffsetY, arranquesSonda, controlUISonda, sliderDiagSonda, gestoSonda, m.EventoActivo, len(m.colaToques), m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0, vsSlider.SliderValor, m.sliderActivo)
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("la sonda disparó el pullrefresh pese a la guarda solo-began (dy=126>60 con adjunto), esperado false sostenido")
+	}
+	if arranquesSonda != arranquesBase {
+		t.Fatalf("Diag de arranques tras sonda=%d (base %d), esperado sin delta sobre la base", arranquesSonda, arranquesBase)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("la sonda consumió/movió el pan pese a la guarda solo-began: panActivo=%v origen=(%v,%v), esperado sigue armado intacto con C0", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.HLE.Vistas[scroll].ContentOffsetY != offsetPrevio {
+		t.Fatalf("offsetY tras sonda=%v, esperado previo %v intacto (sin aplicar pan)", m.HLE.Vistas[scroll].ContentOffsetY, offsetPrevio)
+	}
+	if vsSlider.SliderValor != valorPrevio {
+		t.Fatalf("la sonda fijó el slider pese a la guarda solo-began (valor=%v, previo=%v): ni siquiera alcanza el bloque pan ni la cadena", vsSlider.SliderValor, valorPrevio)
+	}
+	if m.sliderActivo {
+		t.Fatal("sliderActivo=true tras la sonda, esperado false (el slider no se capturó en la sonda)")
+	}
+	if sliderDiagSonda != 0 || gestoSonda != 0 || controlUISonda != 0 {
+		t.Fatalf("Diag tras sonda: valueChanged=%d gesto=%d UIControl=%d, esperado 0/0/0 (sin despacho en ningún eslabón)", sliderDiagSonda, gestoSonda, controlUISonda)
+	}
+	if m.EventoActivo {
+		t.Fatal("la sonda inició un evento, esperado ninguno activo (la guarda retorna antes de todo bloque)")
+	}
+	if len(m.colaToques) != 1 || m.colaToques[0].sel != "touchesBegan:withEvent:" || m.colaToques[0].x != 160 || m.colaToques[0].y != 166 {
+		t.Fatalf("cola tras sonda=%+v, esperado el began@C1 intacto por sel/coords reasertadas", m.colaToques)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesBegan:withEvent:" || m.colaToqueX != 160 || m.colaToqueY != 166 {
+		t.Fatalf("espejo tras sonda: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesBegan (160,166) intacto",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 asertado", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0 asertado", delta)
+	}
+	// Drenado del began@C1 por producción vía Ejecutar en
+	// terminada (DESVIACIÓN DECLARADA en la cabecera): la
+	// captura began de slider (dyld.go:5165-5183) precede a la de
+	// pan (dyld.go:5360) y toma el gesto sin fijar valor
+	// (dyld.go:5162-5164): sliderActivo=true, Diag de gesto
+	// iniciado, valor intacto, Δ0/0, y el pan NO se rearme
+	// (origen C0 intacto: la captura retorna antes del bloque
+	// de pan).
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	pasos1 := 0
+	for pasos1 < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos1++
+	}
+	t.Logf("drenado began-slider: pasos=%d activo=%v cola=%d panActivo=%v origen=(%v,%v) valor=%v sliderActivo=%v", pasos1, m.EventoActivo, len(m.colaToques), m.panActivo, m.panX0, m.panY0, vsSlider.SliderValor, m.sliderActivo)
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("drenado del began incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos1)
+	}
+	if !m.sliderActivo {
+		t.Fatal("tras drenar el began: sliderActivo=false, esperado true (la captura began de slider precede a la de pan, dyld.go:5165-5183; desviación declarada)")
+	}
+	if vsSlider.SliderValor != valorPrevio {
+		t.Fatalf("el drenado del began fijó el valor del slider (valor=%v, previo=%v), esperado intacto (began solo no aplica valor, dyld.go:5162-5164)", vsSlider.SliderValor, valorPrevio)
+	}
+	if !m.panActivo || m.panX0 != 160 || m.panY0 != 40 {
+		t.Fatalf("tras drenar el began: panActivo=%v origen=(%v,%v), esperado sigue armado SIN rearmar con origen C0 intacto (la captura de slider retorna antes del bloque de pan; desviación declarada)", m.panActivo, m.panX0, m.panY0)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 0 {
+		t.Fatalf("tramo drenado began: delta ToquesEntregados=%d, esperado 0 (captura began retorna antes de incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado began: delta EventosBucle=%d, esperado 0", delta)
+	}
+	gestoBegan := 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "UISlider 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gestoBegan++
+		}
+	}
+	if gestoBegan != 1 {
+		t.Fatalf("Diag UISlider gesto iniciado tras drenar el began=%d, esperado exactamente 1 atribuido al drenado (captura began de slider, dyld.go:5181)", gestoBegan)
+	}
+	// CONTROL de cierre declarado: ended posterior por
+	// producción a las mismas coords C1. Con sliderActivo
+	// armado, la vía de sliderActivo fija el valor una vez
+	// (aplicarSliderDesdeX, dyld.go:5191-5195: absoluto
+	// frac=0.7 => 70, distinto del previo 25), atribuida solo a
+	// este tramo. Cierre del evento valueChanged (bifurcación
+	// declarada desde la cabecera): Ejecutar con presupuesto
+	// acotado (100 pasos) y, solo si no termina ahí (medido con
+	// log en B165 para esta misma acción), SvcEventoFin de arnés
+	// rotulado como tal.
+	eventos2 := m.HLE.EventosBucle
+	entregados2 := m.ToquesEntregados
+	enviarPanB27(t, m, "ended", 160, 166)
+	viaCierre := "Ejecutar-en-terminada"
+	pasos2 := 0
+	for pasos2 < 100 && m.EventoActivo {
+		_ = m.Ejecutar(1)
+		pasos2++
+	}
+	if m.EventoActivo {
+		if pasos2 != 100 {
+			t.Fatalf("vía de cierre inesperada: activo tras %d pasos Ejecutar (presupuesto 100), esperado no-cierre fijado o cierre dentro del presupuesto", pasos2)
+		}
+		t.Logf("Ejecutar no terminó la acción del slider en 100 pasos (medido); se cierra por SvcEventoFin de arnés")
+		viaCierre = "SvcEventoFin-de-arnes"
+		cerrarEventoPanB27(m)
+	}
+	t.Logf("cierre ended-began-slider: via=%s pasos=%d activo=%v panActivo=%v valor=%v sliderActivo=%v", viaCierre, pasos2, m.EventoActivo, m.panActivo, vsSlider.SliderValor, m.sliderActivo)
+	if m.EventoActivo {
+		t.Fatalf("el evento valueChanged del slider no terminó (pasos=%d, via=%s)", pasos2, viaCierre)
+	}
+	if viaCierre == "Ejecutar-en-terminada" && pasos2 != 2 {
+		t.Fatalf("pasos del cierre=%d, esperado exactamente 2 medidos en la vía Ejecutar (conteo asertado, no solo logueado)", pasos2)
+	}
+	if viaCierre == "SvcEventoFin-de-arnes" && pasos2 != 100 {
+		t.Fatalf("pasos Ejecutar=%d antes del arnés, esperado exactamente 100 del presupuesto agotado (vía fijada por bifurcación+log)", pasos2)
+	}
+	if m.sliderActivo {
+		t.Fatal("sliderActivo sigue true tras el ended de cierre, esperado false (la vía de sliderActivo lo libera, dyld.go:5193)")
+	}
+	if vsSlider.SliderValor != valorSiDespachara {
+		t.Fatalf("SliderValor tras cierre=%v, esperado exactamente %v fijado una vez solo por el cierre (frac de C1)", vsSlider.SliderValor, valorSiDespachara)
+	}
+	sliderDiagTotal, arranquesTotal, controlUITotal, gestoTotal := 0, 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "valueChanged -> IMP") {
+			sliderDiagTotal++
+		}
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesTotal++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUITotal++
+		}
+		if strings.Contains(e.Mensaje, "UISlider 0x") && strings.Contains(e.Mensaje, "gesto iniciado") {
+			gestoTotal++
+		}
+	}
+	if sliderDiagTotal != 1 {
+		t.Fatalf("Diag valueChanged TOTAL=%d, esperado exactamente 1 atribuido solo al ended de cierre (ni sonda ni drenado del began fijaron valor)", sliderDiagTotal)
+	}
+	if gestoTotal != 1 {
+		t.Fatalf("Diag UISlider gesto TOTAL=%d, esperado exactamente 1 atribuido solo al drenado del began (captura de slider)", gestoTotal)
+	}
+	if arranquesTotal != 0 {
+		t.Fatalf("Diag de arranques TOTAL=%d, esperado exactamente 0 en todo el escenario (sonda 0 + drenado began 0 + cierre 0: ningún tramo disparó el pull)", arranquesTotal)
+	}
+	if controlUITotal != 0 {
+		t.Fatalf("Diag UIControl TOTAL=%d, esperado exactamente 0 en todo el escenario", controlUITotal)
+	}
+	if delta := m.HLE.EventosBucle - eventos2; delta != 1 {
+		t.Fatalf("tramo cierre: delta EventosBucle=%d, esperado exactamente 1 (valueChanged incrementa al iniciar su evento)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados2; delta != 0 {
+		t.Fatalf("tramo cierre: delta ToquesEntregados=%d, esperado 0 (la vía de sliderActivo retorna antes de incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 1 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado exactamente 1 (solo el cierre)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado 0 en todo el escenario", delta)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("el refresco quedó iniciado, esperado false sostenido (ningún tramo disparó el pull)")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna (el delegate stub no marca; el único cambio de valor es el del slider al cierre)", m.Mensajes)
+	}
+	t.Logf("idle-began-slider: la guarda solo-began frena la sonda antes del bloque pan; el drenado captura el slider sin fijar valor (desviacion declarada: captura de slider anterior a la de pan) y el ended de cierre fija el valor una sola vez (via=%s)", viaCierre)
+}

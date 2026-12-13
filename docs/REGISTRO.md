@@ -21007,3 +21007,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
 - Salida: cherry-pick limpio; tests `ok` (`recompilador 1.796s / cpu 0.009s` en destino).
 - Estado: HECHO. Siguiente vía: B156-crítica en curso; A101 asignada.
+
+### 2026-12-13 — B156 RECHAZADA en crítica (defecto fijado como esperado); corrección encargada
+- Objetivo: criticar B156 (began pendiente con pan armado, tests-only) antes de integrar.
+- Hecho: el crítico confirmó por ejecución propia montaje, sonda y drenado, pero RECHAZÓ la clasificación del autor («misma clase inocua que B148, sin arreglo») como defecto distinto: el moved pendiente de B148 es desplazamiento del mismo gesto armado (la entrega real lo aplica, dyld.go captura moved), mientras que un began pendiente es un gesto nuevo cuya entrega real jamás aplica el pan anterior (captura began: `panActivo=false`, rearme con origen nuevo, sin `aplicarPan`). La sonda idle de B156 disparó el pullrefresh del gesto anterior con coords ajenas y mutó su offset; el rearme posterior no borra `Refrescando=true` ni el disparo. No se integra B156 tal cual. Corrección encargada al mismo builder (follow-up): guarda de sel SOLO para began junto al guard B143 antes del bloque pan idle (`tocoPendiente && colaToqueSel==touchesBegan ⇒ return false`), moved/B148 intacto, expectativas del caso invertidas (sonda sin disparo con pan armado intacto, drenado rearme a C2, Diag total==0) con rojo/verde propios.
+- Comando: crítica modo B sobre ad22fd1+82712de (gate del autor verificado por el orquestador en su worktree: `ok maquina/loader`).
+- Salida: veredicto RECHAZAR (hechos CONFIRMADO; clasificación CONFIRMADO como defecto (b)).
+- Estado: BLOQUEADO (vía de corrección encargada en el mismo turno). Siguiente vía: re-presentación de B156 con arreglo; A101 en curso.

@@ -181,7 +181,7 @@ func TestPullDespacharExtraccionLimiteB138(t *testing.T) {
 // (toqueEnCola sin campo de secuencia; encolarToque deja
 // ambos {sel,x,y,vista:0,bypass:false}), luego «extrae el
 // último / queda el primero» vale por LECTURA del bucle
-// inverso desde len-1 en la extracción (dyld.go:7499), NO
+// inverso desde len-1 en la extracción (dyld.go:7578), NO
 // por observación: el test pasaría igual extrayendo el
 // índice 0. Al drenar después por las vías de
 // producción (drenado legado en terminada B127 / FIFO de Paso
@@ -242,7 +242,7 @@ func TestPullDespacharDosEndedB139(t *testing.T) {
 		t.Fatal("pan sigue activo tras la sonda idle, esperado cerrado por el bloque idle")
 	}
 	if len(m.colaToques) != 1 {
-		t.Fatalf("cola tras sonda=%d, esperado 1 (queda un ended@C; por lectura del bucle inverso dyld.go:7499 es el primero, indistinguible por construcción)", len(m.colaToques))
+		t.Fatalf("cola tras sonda=%d, esperado 1 (queda un ended@C; por lectura del bucle inverso dyld.go:7578 es el primero, indistinguible por construcción)", len(m.colaToques))
 	}
 	if resto := m.colaToques[0]; resto.sel != "touchesEnded:withEvent:" || resto.bypass || resto.x != 160 || resto.y != 200 {
 		t.Fatalf("resto en cola=%+v, esperado ended@C sin bypass", resto)

@@ -4157,12 +4157,25 @@
       "prioridad": 4,
       "dependencias": ["B138-DESPACHARTOQUES-FIX"],
       "criterios_aceptacion": ["test con cola [ended@C, ended@C] (C=(160,200) o las coords de tu escenario B138 declaradas) en el estado de B138: tras el consumo idle y el drenado posterior completo, el pull dispara exactamente una vez en total, sin segundo disparo al entregar el resto, cola vacía al final y delta EventosBucle 0 por tramo", "si el segundo ended se consume como gesto nuevo legítimo al drenar (nuevo disparo tras endRefreshing intermedio si tu arnés lo incluye), se fija como hecho medido declarado, sin afirmar entrega única total más allá de lo observado tramo a tramo", "tests-only salvo arreglo mínimo justificado por doble entrega/pérdida demostrada; sin regresión B1-B138 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "b94bff2",
       "evidencia": "B138 integrada (liberación condicionada + extracción al consumir en el bloque idle, PASS en destino 18/18 focal, citas corregidas a main); límite declarado sin medir: con dos ended@C la extracción saca el último consumido y quedaría el primero para el FIFO posterior (aceptado como límite por el crítico en ronda 2)",
       "proxima_accion": "Medir cola [ended@C, ended@C] tras el consumo idle y fijar el destino del resto sin doble entrega"
+    },
+    {
+      "id": "B140-DESPACHAR-DOSENDED-DISTINTOS",
+      "objetivo": "Medir la extracción idle con dos ended de coords DISTINTAS en cola ([ended@C1, ended@C2]): fijar por ejecución qué ended consume el bloque idle, cuál extrae y qué se entrega del resto al drenar después, distinguiendo identidad por coords",
+      "prioridad": 4,
+      "dependencias": ["B139-DESPACHAR-DOSENDED-TEST"],
+      "criterios_aceptacion": ["test con cola [ended@C1, ended@C2] (C1≠C2 declaradas) montada por maquinaria real: la sonda idle consume por las coords del último encolado, la extracción saca ese mismo ítem (identidad por coords asertada en el resto que queda), el pull dispara una vez si dy>60 según el escenario, y al drenar después el resto se entrega una vez sin redisparar (o el resultado medido contrario, fijado como hecho)", "si montar dos ended de coords distintas por camino real no es posible sin falsear la cola, se declara con la evidencia exacta y la siguiente vía, sin afirmar la identidad del extraído", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B139 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "999fccd",
+      "evidencia": "B139 integrada (dos ended@C idénticos medidos: extracción y resto sin redisparo por gate de pan cerrado, entrega del resto asertada por ToquesEntregados Δ==1 y Diag==1, PASS en destino); en ese caso los ítems son indistinguibles por construcción (`toqueEnCola` sin seq/id, «último/primero» solo por lectura del bucle inverso) — con coords distintas la identidad sí es observable",
+      "proxima_accion": "Medir la extracción idle con dos ended de coords distintas y fijar la identidad del resto por coords"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

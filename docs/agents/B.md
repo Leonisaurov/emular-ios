@@ -9694,11 +9694,11 @@
     ended@C son ítems idénticos sin seq/id (`toqueEnCola` sin
     campo de secuencia), luego «extrae el último / queda el
     primero» vale por LECTURA del bucle inverso desde len-1
-    en la extracción (`dyld.go:7499`), NO por observación —
+    en la extracción (`dyld.go:7578`), NO por observación —
     el test pasaría igual extrayendo el índice 0. Entrega del
     resto ASERTADA (no inferida de cola vacía: el pop precede
     a la llamada en el drenado legado y su error se descarta,
-    `maquina.go:1252-1258`): delta `ToquesEntregados` == 1 en
+    `maquina.go:1267-1283`): delta `ToquesEntregados` == 1 en
     el drenado posterior y conteo Diag de arranques del hook
     (`dyld.go:4680`) == 1 en todo el escenario; el resto se
     entrega una vez a la cadena genérica SIN redisparar el

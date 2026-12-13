@@ -1814,9 +1814,9 @@ func TestPullDespacharBypassMovedDistintoB150(t *testing.T) {
 	// cerrado por la sonda): cada ítem exactamente una vez,
 	// sin segundo disparo. Δentregados del tramo == 2
 	// atribuido: bypass incrementa al entregar a su vista
-	// (dyld.go:5435) y moved genérico incrementa en su
-	// endpoint de entrega sin handler/con handler
-	// (dyld.go:5489/5501); el consumo pan de la sonda retornó
+	// (dyld.go:5514) y moved genérico incrementa en su
+	// endpoint de entrega con handler
+	// (dyld.go:5580); el consumo pan de la sonda retornó
 	// antes de incrementar, como en B145.
 	eventos1 := m.HLE.EventosBucle
 	entregados1 := m.ToquesEntregados

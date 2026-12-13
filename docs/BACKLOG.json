@@ -5743,12 +5743,25 @@
       "prioridad": 4,
       "dependencias": ["B220-IDLE-MOVED-TOOLBAR-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real fuera de la toolbar (origen C0 leído del modelo, toolbarActivo==false tras armar) + segundo touchesBegan@C1 pendiente sobre la toolbar del fixture (hit verificado por observable; coords != origen declaradas): sonda fija salida sin consumo por la guarda solo-began (pan armado intacto con origen C0, ítem no accionado, began intacto en cola) con Δ atribuidos por tramos y líneas", "drenado: la captura began de toolbar toma el gesto sin accionar el ítem (toolbarActivo leído, estado==previo, pan conserva origen C0 sin rearmar —hecho medido análogo a B201/B205/B209—); ended de cierre declarado sin disparo espurio y accionando exactamente una vez atribuido solo a ese tramo", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B220 (suite completa en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "20b09fba",
       "evidencia": "B220 integrada (moved sobre toolbar con pan armado desde fuera: el bloque pan consume sin extraer el moved y el drenado genérico nunca acciona el ítem —condicionado a la captura armada por lectura—, PASS en destino) — con B220 la columna toolbar con pan queda en ended/moved—; el began pendiente sobre toolbar con pan armado desde fuera y coords!=origen (guarda solo-began anterior al bloque pan; drenado por captura de toolbar sin accionar y pan conservando C0, como en B209/B213) no está fijado (B213 lo fijó para picker y B209 para segmentado)",
       "proxima_accion": "Medir began sobre toolbar con pan armado desde fuera por la sonda idle y fijar salida por guarda solo-began, captura de toolbar al drenar sin accionar y pan con origen C0 intacto"
+    },
+    {
+      "id": "B222-IDLE-BEGAN-TOOLBAR-ORIGEN-PANACTIVO",
+      "objetivo": "Medir la guarda solo-began con began pendiente en el origen sobre un UIToolbar —realización (A) con pan armado desde fuera y coords==origen sobre el control, o vía (B) honesta si con C0 dentro del control el pan nunca arma (como en B202/B206/B210/B214/B218)—: la sonda debe salir sin consumir por la guarda sin accionar el ítem; al drenar, la captura began de toolbar toma el gesto sin accionar; el ended de cierre acciona el ítem exactamente una vez",
+      "prioridad": 4,
+      "dependencias": ["B221-IDLE-BEGAN-TOOLBAR-PANACTIVO"],
+      "criterios_aceptacion": ["test con segundo touchesBegan@C0 pendiente con coords == origen/punto de captura exactas asertadas sobre la toolbar del fixture (hit verificado por observable): sonda fija salida por la guarda solo-began anterior al bloque pan (sin accionar el ítem, began intacto en cola) con Δ atribuidos por tramos y líneas y nota de no-discriminación en origen", "drenado: la captura began de toolbar toma el gesto sin accionar el ítem (toolbarActivo leído, estado==previo; pan conserva origen C0 en (A) o sigue sin armar en (B) —hecho medido declarado—); ended de cierre acciona el ítem exactamente una vez atribuida solo a ese tramo (conteo estricto), Δ totales atribuidos por tramos, cola vacía", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B221 (suite completa en verde)"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "59e54ff4",
+      "evidencia": "B221 integrada (began sobre toolbar con pan armado desde fuera y coords!=origen: guarda solo-began anterior al bloque pan; al drenar la captura began de toolbar —anterior a la de pan— tomó el gesto sin accionar y el pan conservó C0; ended de cierre accionó una vez, PASS en destino con tbDiagTotal==2 fijado por aserción) — con B221 la columna toolbar con pan queda en ended/moved/began!=origen—; el began en el origen sobre toolbar (guarda solo-began con coords==origen; la imposibilidad de armar el pan con origen dentro del control ya medida en B202/B206/B210/B214/B218 puede repetirse aquí: la captura began de toolbar precede a la de pan) no está fijado (B218 lo fijó para page control por la vía B y B214 para picker)",
+      "proxima_accion": "Medir began en origen sobre toolbar por la sonda idle y fijar salida por guarda solo-began, captura de toolbar al drenar sin accionar y estado del pan medido sin forzar"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

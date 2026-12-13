@@ -7618,6 +7618,21 @@ func (m *Maquina) despacharToquesUIKit() bool {
 		}
 		m.panActivo = false
 	}
+	// B153+B154: con un toque pendiente que NO es un ended (p.
+	// ej. un moved encolado), no sintetices acciones de tap con
+	// sus coords ni en la cadena de controles idle de abajo
+	// (botón/tab/slider/…) ni en el fallback genérico: esos
+	// eventos espurios se entregarían además del ítem encolado
+	// (doble lectura medida: marca/tap del control en la sonda
+	// + entrega propia posterior del ítem). La guarda vivía
+	// solo ante el fallback (B153) y B154 midió que la cadena
+	// de controles, anterior y también ciega al sel, despacha
+	// el botón igual: se MOVIÓ aquí, única guarda cubriendo
+	// cadena y fallback. Sin pendiente, o con pendiente
+	// touchesEnded, cadena y fallback siguen como hasta ahora.
+	if m.tocoPendiente && m.colaToqueSel != "touchesEnded:withEvent:" {
+		return false
+	}
 	if m.despacharBotonUIKit(x, y, "idle") {
 		return true
 	}
@@ -7656,17 +7671,6 @@ func (m *Maquina) despacharToquesUIKit() bool {
 	}
 	if m.despacharSwitchUIKit(x, y, "idle") {
 		return true
-	}
-	// B153: con un toque pendiente que NO es un ended (p. ej.
-	// un moved encolado), no sintetices un touchesEnded
-	// genérico con sus coords en el fallback de tap de abajo:
-	// ese evento espurio se entregaría además del ítem
-	// encolado (doble lectura medido: marca del IMP genérico
-	// en la sonda + entrega propia posterior del ítem). Sin
-	// pendiente, o con pendiente touchesEnded, el fallback de
-	// tap sigue como hasta ahora.
-	if m.tocoPendiente && m.colaToqueSel != "touchesEnded:withEvent:" {
-		return false
 	}
 	m.ToquesUIKit = true
 	for k := uint32(0); k < 7; k++ {

@@ -14764,6 +14764,97 @@
     retenido, solo en el ended de cierre declarado. Sin
     began/moved intermedio afirmado fuera de los declarados
     (primer began capturado + retenido).
+  - SEGUIMIENTO B207 (commit `b7b0924`, tests-only): precedencia
+    del bloque pan con ended pendiente sobre un
+    UISegmentedControl y pan armado desde fuera, coords !=
+    origen (`TestIdleEndedSegmentadoPanActivoB207`):
+    complemento con segmentado de B203 (ended sobre stepper: el
+    bloque pan consume+extrae sin incrementar nunca) y B199
+    (precedencia para slider). Verificación previa del encargo:
+    el texto recibido describe exactamente este escenario (ended
+    sobre segmentado con coords!=origen, pan armado desde fuera
+    del control como en B203-B205, precedencia del bloque pan) y
+    coincide con la lectura de esta rama; sin discrepancia —la
+    captura began de segmentado también precede a la de pan en
+    esta rama, por eso el armado va fuera del frame y se aserta
+    `segmentadoActivo==false` tras armar; y sin pan el idle no
+    consume por guarda de tracking según B167: aquí manda el
+    bloque pan, anterior a la cadena—. Secuencia real sin
+    manipular latch/`panActivo`: (a) began@C0=(160,40) entregado
+    directo FUERA del segmentado sobre el scroll que ARMA el pan
+    (origen leído de `panX0/panY0`, `panScroll` leído,
+    `segmentadoActivo==false` leído tras armar; adjunto de
+    refresh del escenario B115/B203: el disparo del pull en la
+    sonda es la evidencia fuerte junto al offset); (b) evento
+    ocupado abierto y touchesEnded@C1=(170,172) encolado SIN
+    entregar por `EnviarToque` ended con bucle ocupado, DENTRO
+    del segmento destino del UISegmentedControl añadido al
+    fixture verificado POR OBSERVABLE (geometría leída del
+    modelo: segmentado `(20,150,200,44)` con 3 títulos y ancho
+    por segmento entero `anchoSegmento` de esta rama; índice
+    destino re-derivado por la regla de esta rama
+    (x-effX)/anchoSegmento == 2; selección PREVIA capturada sin
+    manipularla: 0, estado inicial declarado del fixture) y con
+    coords != origen (dy=132>60 desde C0, declarado: ejerce la
+    rama de consumo con disparo de pullrefresh por el adjunto
+    como evidencia fuerte); (c) cierre sin preservar ⇒
+    terminada con latch liberado B138 por camino real. Fixture
+    declarado: segmentado añadido al fixture B115 por escritura
+    directa del modelo con objeto libre `0x4900` (distinto del
+    `0x4300` del scroll del fixture B27, como en B203-B206;
+    vista UISegmentedControl `(20,150,200,44)` con 3 títulos y
+    selección inicial 0, target/acción registrados con stub ARM
+    `bx lr` `@0x7400` no ejercido: la acción ni se inicia en la
+    sonda ni al drenar —el ítem ya extraído—). Contraste
+    obligatorio en una frase: B167 caracterizó el
+    ended-sobre-segmentado SIN pan como no-consumido por guarda
+    de tracking (sin captura ni selección en la sonda idle,
+    drenado genérico contado sin mutar selección); B203 fijó la
+    precedencia para stepper (bloque pan consume+extrae sin
+    incrementar nunca); aquí el único cambio de estado es
+    `panActivo=true` con coords!=origen y el consumidor pasa a
+    ser el bloque pan, anterior en la ruta a guarda
+    solo-began/cadena/fallback, sin cambiar nunca la selección
+    del segmentado. MEDIDO en sonda (precedencia trazada con
+    líneas de esta rama): guarda-latch pasa → guard B143 no sale
+    (pendiente no bypass) → guarda solo-began no aplica (sel
+    ended) → BLOQUE PAN rama de consumo con coords!=origen
+    (`dyld.go:7520` en esta rama: `aplicarPan(x,y)`, `:7521`;
+    dispara el pullrefresh una vez si dy>umbral con adjunto
+    —dy=132>60 en el tope, Diag de arranques atribuido a la sonda
+    sobre la base pre-sonda—; cierra el pan como ended consumido
+    `panActivo=false`, `:7522`; extracción B138 del ended por
+    sel+coords excluyendo bypass, `:7534-7536`; retorna `true`
+    sin iniciar evento) — la cadena idle (segmentado/…) ni se
+    alcanza, ni la guarda de tracking del segmentado se
+    ejercita. Observables asertados tras la sonda: pan cerrado
+    por consumo, pull disparado exactamente una vez en la sonda
+    (refrescando true por getter), offset del scroll exactamente
+    el previo leído del modelo (0: en el tope, dy descendente
+    clampea a 0), segmentado NO seleccionado (selección==previa
+    leída del modelo, `segmentadoActivo==false` leído, Diag de
+    segmentado (`valueChanged -> IMP`) sin delta, sin marcas,
+    `EventoActivo==false`: el consumo no inicia evento en esta
+    rama), ended extraído (cola sin el ítem;
+    `tocoPendiente=false`, espejo apagado leídos del modelo), Δ
+    sonda ==0/0 contra bases atribuidos a la vía del bloque pan
+    (retorna antes de incrementar e iniciar). Log literal:
+    `refrescando=true panActivo=false offsetY=0 arranques=1
+    UIControl=0 segDiag=0 activo=false cola=0 entregadosDelta=0
+    eventosDelta=0 sel=0 segmentadoActivo=false`. Después
+    drena/cierra SIN repetir: no queda nada en cola ni evento
+    iniciado por la sonda (la rama de consumo no inicia ninguno
+    en esta rama), así que el cierre es el bucle `Ejecutar` en
+    terminada saliendo en 0 pasos ASERTADOS en el test (Fatal
+    explícito si `pasos != 0`, conteo asertado y no solo
+    logueado) sin afirmar drenado alguno sobre un evento
+    inexistente; la selección del segmentado nunca cambia en
+    todo el escenario (conteo estricto selección==previa y Diag
+    de segmentado==0 de principio a fin porque el ítem ya fue
+    extraído por la rama de consumo), Δ totales atribuidos por
+    tramos (sonda == todos los Δ; drenado == 0 porque no queda
+    nada), cola vacía. Sin began/moved intermedio afirmado fuera
+    del began armado declarado.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

@@ -10562,7 +10562,7 @@
     `scrollPanCandidato`, retorna sin evento ni contador:
     Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 en ese tramo,
     Diag UIControl sigue 0 — la acción solo corre para
-    touchesEnded, `dyld.go:5441` en esta rama) quedando
+    touchesEnded, `dyld.go:5520` en esta rama) quedando
     `panActivo=true` declarado; (b) el ended@C1 posterior por
     producción (mismas coords: tap sin desplazamiento) cae
     del bloque pan al botón y dispara la acción exactamente

@@ -20990,3 +20990,12 @@
   `node scripts/cdp-check.mjs` → `"ok": true, "errores": []`.
 - Salida: cherry-pick limpio con guarda única verificada; tests `ok`, cdp-check verde con el WASM nuevo.
 - Estado: HECHO. Siguiente vía: A100 en curso; B155 asignada.
+
+### 2026-12-13 — B155 integrada (began pendiente sin pan medido); B156 asignada
+- Objetivo: integrar B155 (test began pendiente sobre botón) tras crítica APROBAR.
+- Hecho: cherry-pick `ceee301`+`a1a5c7d` (tests-only) → `main` (`bece3d5`..`efbadb7`): began@C1=(80,120) único encolado/pendiente en terminada sin pan, montado por camino real (bucle ocupado + `EnviarToqueInicio` sin entregar + cierre sin preservar ⇒ latch liberado B138 sin manipular). Frame del botón verificado POR OBSERVABLE en pre-sonda (`HLE.Botones[0x5000]` leído: 20,100 120×44 con Target/Accion, C1 dentro — residuo menor de B154 incorporado). Sonda MEDIDA sin consumo por la guarda única B153/B154 (guard B143 no sale: pendiente no bypass; bloque pan idle no entra: `panActivo=false`, solo mira el flag; guarda sel≠ended retorna antes de la cadena): UIControl 0, sin evento iniciado, Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0 asertados contra bases pre-sonda, began intacto en cola, pan desarmado. Control positivo en dos tramos: el began por producción ARMA el pan (Δ0/0 en ese tramo, `panActivo=true` declarado; la acción del botón solo corre para ended) y el ended@C1 posterior dispara la acción exactamente una vez (ΔEventosBucle==1 en ese tramo, UIControl total==1 estricto, pan cerrado). La guarda no impide el camino legítimo: el armado ocurre en la entrega real del began al drenar. Sin producción (diff: solo el caso nuevo + B.md; única cita refrescada en destino a `dyld.go:5520`). Residuo declarado sin afirmar (crítico): el contrafactual pan-activo con began pendiente no está medido → B156. Verificado en destino: gate `./maquina ./loader` verde y focal `TestIdlePendienteBegan|TestScrollPanIdleIntercalado|TestPull|TestBoton|TestDemoUIKit|TestIdle` ok; sin reconstruir WASM (sin producción). Creada B156 (began pendiente con pan armado) asignada a B.
+- Comando: `git cherry-pick ceee301 a1a5c7d`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run 'TestIdlePendienteBegan|TestScrollPanIdleIntercalado|TestPull|TestBoton|TestDemoUIKit|TestIdle' ./maquina/`.
+- Salida: cherry-pick limpio; tests `ok`.
+- Estado: HECHO. Siguiente vía: A100-crítica en curso; B156 asignada.

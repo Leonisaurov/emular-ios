@@ -21193,3 +21193,11 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`.
 - Salida: cherry-pick limpio; tests `ok`.
 - Estado: HECHO. Siguiente vía: A108 en curso; B167 asignada.
+
+### 2026-12-13 — A108 integrada (ausencia medida de bloques ==31); A109 asignada
+- Objetivo: integrar A108-TREINTAUN-PASOS (predicado pasosPropios==31) tras crítica APROBAR.
+- Hecho: cherry-pick `8496373`+`0ac647f`+`f7ce5b7` (solo aditivo: bloque treintaun108 en `recompilador/perfil/main.go` por predicado exacto sobre `lista59` sin hardcodear ni constantes de histograma en código —grep del crítico de literales del hueco en main.go sin coincidencias en predicado/emisión—, DISENO §8 con la observación del hueco en prosa, handoff A) → `main` (`43f2bd4`..`b98c3ac`). Resultado confirmado por el crítico en corrida sana propia separando stdout/stderr (433+9=442, sin ENOSPC con 852 MiB libres): AUSENCIA — ningún bloque con 31 pasos (`A108_RESUMEN treintaunPasos=0 sumaPasosBloques=0 … rango11100A67Bloques=23 rango11100A67Pasos=818 dentroDeRango=true`, idéntico campo a campo), reconciliación ==11..==31 (15≤23, 305≤818) de la corrida presente. Histograma recomputado por crítico y autor desde las líneas `A59_BLOQUE`: 29-35 en cero, siguiente valor 36 con 1 bloque `thumb:0x6A10E` (extender OpCPU 50) y su grupo literal coincidente; [36-100]=8 bloques/513 pasos con cierre 15+8=23 y 305+513=818 contra A67 de la misma salida. Invariantes: A36 `identicas=229`, A59 n=103/suma=1663693, A65 ceros=34, snapshots=1000000, conteos A38-A107 intactos. Disciplina consecutiva por valor mantenida. Verificado en destino: gate `./recompilador ./cpu` verde tras el cherry-pick. Creada A109-TREINTADOS-PASOS (==32) asignada a A.
+- Comando: `git cherry-pick 8496373 0ac647f f7ce5b7`;
+  `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
+- Salida: cherry-pick limpio; tests `ok` (`recompilador 1.611s / cpu 0.063s` en destino).
+- Estado: HECHO. Siguiente vía: B167-crítica en curso; A109 asignada.

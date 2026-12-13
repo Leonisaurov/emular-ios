@@ -10031,6 +10031,26 @@
     `pull-bypass-detras: resto tras sonda = sel="touchesEnded:withEvent:" bypass=false vista=0x0 coords=(160,200)` /
     `la extracción se quedó el bypass@C y dejó el legado: resto={...bypass:false} (esperado el bypass como resto...)` FAIL;
     verde tras el arreglo con el resto `bypass=true vista=0x9000`.
+  - SEGUIMIENTO B142 (commit `2547afc`, tests-only): caso
+    solo-bypass de la extracción idle medido sin defecto
+    (`TestPullDespacharSoloBypassB142`): cola
+    [bypass-ended@C] como ÚNICO ítem con el pan capturado vivo
+    y el flujo en terminada. Matiz de montaje medido: el
+    bypass se encola DESPUÉS del cierre sin preservar (encolarlo
+    antes haría que `FinalizarEvento` lo drenara de cabeza en
+    el acto, B88), así que al cerrar no había toque encolado
+    y la liberación condicionada B138 NO se libera (latch
+    sigue puesto, asertado). La sonda `DespacharEventoUI()`
+    directa sale por el guard del latch sin tocar el bloque
+    pan: no consume las coords del bypass como ended del pan
+    (sin disparo, pan sigue activo, bypass intacto en cola).
+    Al drenar después por producción, el bypass se entrega
+    exactamente una vez por su camino (marca «BYPASS» única,
+    delta `ToquesEntregados` == 1 en ese tramo, Diag de
+    arranques == 0 en todo el escenario, refresco nunca
+    iniciado). Sin doble lectura del ítem ni pérdida:
+    tests-only sin producción (el arreglo de no-consumo no
+    procede: la sonda ni siquiera entra al bloque).
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

@@ -5548,7 +5548,7 @@
       "prioridad": 4,
       "dependencias": ["A202-CIENTOVEINTICINCO-PASOS-125"],
       "criterios_aceptacion": ["las claves con pasosPropios==126 emitidas con grupo literal completo (cadena completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (acumuladores derivados del mapa) en la misma corrida sana, con determinismo declarado por recuentos medidos (crudo, claves temporales, tras normalizar)", "si el bloque esperado se emite: reconciliar la cadena ==11..==126 como 26 bloques / 1172 pasos (25/1046 + 126) con dentroDeRango=false tal como sale, sin afirmar igualdad con el rango ni presentar A67 como emisor de subconjuntos; si no se emite, ausencia medida con el total 25/1046", "subtotal [11-100] exacto 23/818; observación de histograma recomputada en la corrida (con el 126 y lo que haya tras él) en prosa en DISENO §8 y en el handoff, sin la frase heredada «sale del interior del rango»; límite A79 por bloque emitido; lectura acotada (D5 fuera)", "equivalencia A36 y conteos A38-A202 intactos; snapshots y predicado sin tocar", "solo aditivo: sección nueva al final de DISENO §8 y del handoff, diff neto 0 borrados, 116 términos si la cadena llega a ==126, tokens de toda enumeración contados (tantos como valores cite), etiqueta hasta ==126 y ventana de histograma propia sin heredar `122..126 = 0,0,0,0,1`; recuento del resumen atribuido correctamente (el resumen lleva 115 campos de cadena si hay bloque nuevo)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "b2ae40e1",
@@ -5606,6 +5606,19 @@
       "commit_base": "3e9af725",
       "evidencia": "B255 integrada (moved con tracking armado sin pan: la sonda retiene ambos por la guarda no-ended con alertaActivo=false porque el began aún no se ha entregado; en el drenado el began arma el tracking y el moved lo toma la captura :4752 con huella Toc=C2, sin acción ni descarte y sin entrega genérica, pasos==2; tests-only, PASS en destino) — cierra la mitad sin pan del pendiente 4—; el pendiente 5 (espejo en began con ended en cola y pan armado) sigue sin medir",
       "proxima_accion": "Medir began+ended con pan y espejo en began y fijar el efecto de la guarda solo-began y la entrega del ended"
+    },
+    {
+      "id": "A204-CIENTOVEINTISIETE-PASOS-127",
+      "objetivo": "Bloques con exactamente 127 pasos propios: lista literal de las claves con pasosPropios==127 (conteo, grupo literal completo y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, en continuación consecutiva tras el bloque medido de ==126",
+      "prioridad": 4,
+      "dependencias": ["A203-CIENTOVEINTISEIS-PASOS-126"],
+      "criterios_aceptacion": ["las claves con pasosPropios==127 emitidas con grupo literal completo, alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (acumuladores derivados del mapa) en la misma corrida sana, con determinismo declarado por recuentos medidos (crudo, claves temporales, tras normalizar)", "reconciliar la cadena ==11..==127 con el valor exacto que salga sobre 26/1172 (más lo que aporte 127) y dentroDeRango=false tal como sale, sin afirmar igualdad con el rango ni presentar A67 como emisor de subconjuntos; subtotal [11-100] exacto 23/818", "observación de histograma recomputada en esta corrida (126 y lo que haya tras 127) en prosa en DISENO §8 y en el handoff, sin la frase heredada «sale del interior del rango»; límite A79 por bloque emitido; lectura acotada (D5 fuera)", "equivalencia A36 y conteos A38-A203 intactos; snapshots y predicado sin tocar", "solo aditivo: sección nueva al final de DISENO §8 y del handoff, diff neto 0 borrados, 117 términos si la cadena llega a ==127, tokens de enumeración contados (tantos como valores cite), etiqueta hasta ==127 y ventana de histograma propia sin heredar la de A203; recuento del resumen atribuido correctamente"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "197f2624",
+      "evidencia": "A203 integrada tras corrección de cita: el bloque ==126 SÍ existe (thumb:0x62A7E, grupo «desplazamiento por registro en BLOQUE», alcance-por-cierre 54 con 1.796.569 pasos, patronPropio={} k=0), cadena ==11..==126 = 26 bloques / 1172 pasos en 116 términos, histograma 121..125 en cero y 126→1; el crítico reprodujo el bloque y el resumen byte a byte en corrida propia y el orquestador cerró determinismo (539/539, 0 diferencias tras normalizar; bloque idéntico en crudo)",
+      "proxima_accion": "Emitir las claves con pasosPropios==127 (o ausencia) y reconciliar la cadena hasta ==127"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

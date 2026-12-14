@@ -5600,7 +5600,7 @@
       "prioridad": 3,
       "dependencias": ["B255-IDLE-MOVED-CON-TRACKING-ALERTA"],
       "criterios_aceptacion": ["test con pan armado por began real fuera de la alerta (origen y panScroll leídos) y cola con el ended encolado ANTES que el began sobre el control, de modo que el espejo quede en el began (queda declarado el orden exacto y por qué el espejo no expone el ended); coords e índices por observable, texto previo capturado", "sonda: fija el efecto de la guarda solo-began sobre el began del espejo (si frena o no), el destino del ended encolado y el estado del pan, con Δ y bases medidas", "las dos mitades se entregan en el drenado por su vía real, declarando cuántas veces cada selector y si el ended dispara o no la captura de la alerta (`:4757`) o el endpoint genérico; sin acción ni descarte salvo que la vía real los ejecute, documentándolo con su cita; sin ended adicional", "cierre con Ejecutar y pasos asertados incondicionalmente, con traza si difiere del patrón de las hermanas (B240=1, B248=1, B255=2)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B255 (suite completa ./maquina ./loader en verde), con el contraste frente a B240 (solo began, espejo began) y B248 (began+ended, espejo ended) declarado en el handoff"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "3e9af725",
@@ -5619,6 +5619,19 @@
       "commit_base": "197f2624",
       "evidencia": "A203 integrada tras corrección de cita: el bloque ==126 SÍ existe (thumb:0x62A7E, grupo «desplazamiento por registro en BLOQUE», alcance-por-cierre 54 con 1.796.569 pasos, patronPropio={} k=0), cadena ==11..==126 = 26 bloques / 1172 pasos en 116 términos, histograma 121..125 en cero y 126→1; el crítico reprodujo el bloque y el resumen byte a byte en corrida propia y el orquestador cerró determinismo (539/539, 0 diferencias tras normalizar; bloque idéntico en crudo)",
       "proxima_accion": "Emitir las claves con pasosPropios==127 (o ausencia) y reconciliar la cadena hasta ==127"
+    },
+    {
+      "id": "B257-IDLE-SEARCHBAR-MIXTA-SINPAN",
+      "objetivo": "Medir el pendiente 6 de la consolidación B249: secuencia mixta de dos moved más un ended sobre la UISearchBar sin pan, fijando el orden de atención de la cola, la extracción del ended si el espejo lo expone y la entrega de los tres selectores por su vía real (sin activación de búsqueda, que esta rama no tiene)",
+      "prioridad": 3,
+      "dependencias": ["B256-IDLE-BEGAN-ENDED-CONPAN-ESPEJO-BEGAN"],
+      "criterios_aceptacion": ["test sin pan (panActivo=false, origen (0,0)) con cola de tres selectores sobre el frame de la UISearchBar (dos moved y un ended, con el ended encolado de modo que el espejo lo exponga, como en B227/B243), coords por observable y texto previo capturado sin manipular", "sonda: fija el efecto de la guarda/bloque sobre el espejo con ended, la extracción si procede y el estado de la cola, con Δ y bases medidas", "drenado: los tres selectores se entregan por su vía real, declarando cuántas veces cada uno y si el ended pasó por la captura o por el endpoint genérico; sin activación de búsqueda (Diag UISearchBar 0, texto intacto), sin pan armado y sin ended adicional", "cierre con Ejecutar y pasos asertados incondicionalmente, con traza si difiere del patrón (B233/B234 drenan dos moved en 6; un ended más debe sumar su coste)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B256 (suite completa ./maquina ./loader en verde), con el contraste frente a B233/B234 (dos moved con y sin pan) y B227 (ended con pan) declarado en el handoff"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "cebe14bb",
+      "evidencia": "B256 integrada (pendiente 5: con el espejo en el began y un ended encolado antes, la sonda frena por la guarda solo-began; al drenar el ended sale primero y lo consume el recognizer del pan dyld.go:5049 —ni captura :4757 ni genérico :5498—, que cierra el pan desde C0 y dispara el pull una vez, y después el began es capturado por :4743 con tracking puesto, pasos==2; tests-only, PASS en destino) — con B256 el pendiente 5 queda cerrado; el pendiente 6 (searchbar mixta) sigue abierto y es la única combinación de tres selectores sin medir en esa tabla",
+      "proxima_accion": "Medir la secuencia mixta de dos moved y un ended sobre la UISearchBar sin pan y fijar las entregas"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

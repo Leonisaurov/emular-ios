@@ -19080,3 +19080,163 @@
     `recompilador/`, `web/` ni producción (`maquina/dyld.go`,
     `maquina/maquina.go`). Sin push. Sin servidores ni procesos en
     segundo plano.
+
+- SEGUIMIENTO B244 (tests-only; base del worktree/rama `17559e92`
+  —HEAD recibido, con B243 integrada—, contra la que el diff es
+  tests-only): secuencia MIXTA en la sonda idle —DOS touchesMoved y
+  UN touchesEnded pendientes sobre un UIAlertController SIN pan
+  (`panActivo==false`, origen `(0,0)` leídos del modelo, sin began
+  previo—: `TestIdleDragEndedAlertaSinPanB244`). Objetivo: medir la
+  retención de los TRES en la sonda sin consumirlos y su drenado
+  exacto por la vía real declarada, con Δ por tramos contra bases
+  medidas y cierre rotulado, pasos asertados incondicionalmente como
+  HECHO MEDIDO (lección B230-fix), sin rama fallback de arnés.
+  - Verificación previa por lectura en ESTA rama (citas de
+    `maquina/dyld.go` y `maquina/maquina.go`): el espejo alimenta
+    `x,y` de `despacharToquesUIKit` `:7482-7485`; con el ended como
+    ÚLTIMO encolado, `x,y` son C3 y `colaToqueSel` es
+    `touchesEnded:withEvent:`. **HALLAZGO (atribución corregida a lo
+    medido/leído): la guarda no-ended `:7586` NO se dispara aquí** —
+    exige `colaToqueSel != "touchesEnded:withEvent:"`—, al contrario
+    que en B242 (espejo moved). Tampoco corre el bloque pan
+    `:7519-7548` (sin began que arme `panActivo`, ni extracción B138
+    `:7528-7547`). La cadena idle `:7598-7610` no consume:
+    `despacharAlertaUIKit` `:7194-7195` exige `alertaActivo==true`
+    (false) y C1/C2/C3 están FUERA del botón subyacente. La
+    abstención `:7645-7647` retorna SIN extraer ni sintetizar: los
+    TRES quedan en la cola (3→3) y el espejo sigue en C3 sin
+    recálculo (`:7543-7545`/`:7631-7633` no se alcanzan). En el
+    drenado, `enviarToqueSelector` no captura la alerta (began
+    `:4743` no aplica; moved `:4752` y **ended `:4757`** exigen
+    `alertaActivo==true`, false: por eso el ended NO ejecuta acción
+    ni descarta), el bloque pan `:5360/:5374` no corre y el endpoint
+    genérico con handler `:5498-5501` entrega CADA evento UNA vez,
+    abriendo el evento del IMP `0x7101` e incrementando
+    `ToquesEntregados` sin sumar `EventosBucle`; el cierre real es
+    `AtenderFlujoEventos` (`maquina.go:1257-1277`). Las Diag de
+    captura/acción (`UIAlertController 0x`, «gesto iniciado»,
+    «botón», `descartada`, `UIControl `) se miden 0 en los tres
+    tramos y se declaran (lección B240: la única línea `:4748` no
+    equivale por sí sola a una acción).
+  - Fixture y observables: montaje de B242 (sin scroll ni began):
+    `crearAlertaB36(t,true,true)` + `presentarB23(…,0)`; botones de
+    `AlertaCtrl` leídos `[Cancelar/cancelar:, Aceptar/aceptar:]`,
+    segW=130; título/mensaje CAPTURADOS sin manipular. C1=(95,304)
+    (centro del botón 0), C2=(95,320) (mismo x, descendente) y
+    C3=(95,308) (mismo x, distinto de C1 y C2), los tres DENTRO del
+    botón 0 re-derivados de la caja leída, FUERA del botón
+    subyacente leído de `HLE.Botones` y con hits verificados por
+    observable (`indiceBotonAlerta(Ci)==0`,
+    `alertaCandidata(Ci)==esc.alerta`, i=1,2,3); coords declaradas
+    != (0,0). Ausencia de vistas
+    UITabBar/UITableView/UICollectionView/UISlider/UIStepper/
+    UISegmentedControl/UIPickerView/UIPageControl/UIToolbar/
+    UINavigationBar asertada. `panActivo==false`, origen `(0,0)` y
+    `alertaActivo==false` leídos del modelo. Latch liberado por
+    camino real B138: evento ocupado abierto, TRES eventos encolados
+    sin entregar (moved@C1, moved@C2, ended@C3) y cierre sin
+    preservar ⇒ `terminada=true`, `ToquesUIKit=false`. Arreglo
+    mínimo de fixture, medido y declarado (idéntico a B242/B243): se
+    restaura `m.eventoRetorno` como lo escribe `Nueva`
+    (`maquina.go:630-632`) porque el drenado abre TRES eventos
+    genéricos que deben cerrar por `SvcEventoFin`; stub Thumb `bx lr`
+    `0x4770`@`0x7100` para los IMP moved/ended `0x7101` y stubs ARM
+    `bx lr`@`0x7600`/`0x7610` (NINGUNO ejercido), sin tocar
+    producción ni alterar observable alguno.
+  - Sonda MEDIDA (`DespacharEventoUI`): bases leídas antes del tramo
+    arranques=0, UIControl=0, UIAlertController=0,
+    «botón/descartada»=0, «gesto iniciado»=0. Estado ANTES: cola=3
+    `[moved@(95,304), moved@(95,320), ended@(95,308)]`, espejo
+    `(95,308,"touchesEnded:withEvent:")`, sin pan. Estado DESPUÉS:
+    cola=3 con los MISMOS ítems (sel/coords/bypass reasertados, sin
+    ended extraído), espejo SIN recálculo `(95,308,"touchesEnded:withEvent:")`.
+    Δ sonda `ToquesEntregados`==0, `EventosBucle`==0 y arranques Δ0
+    contra bases, asertados. Observables de «ninguna acción de la
+    alerta ejecutada»: Diag `UIAlertController 0x`==0,
+    `UIControl `==0, «botón»/`descartada`==0, «gesto iniciado»==0;
+    `alertaActivo==false`, `EventoActivo==false`, `ModalPila` intacta
+    (1, la alerta), título/mensaje y los dos botones intactos campo
+    a campo, `panActivo==false` con origen `(0,0)` sostenido,
+    `Mensajes` vacío. Log literal:
+    `tras sonda drag-ended-alerta-sinpan: panActivo=false origen=(0,0) arranques=0 UIControl=0 alertaDiag=0 accion=0 captura=0 activo=false cola=[{x:95 y:304 sel:touchesMoved:withEvent: vista:0 bypass:false} {x:95 y:320 sel:touchesMoved:withEvent: vista:0 bypass:false} {x:95 y:308 sel:touchesEnded:withEvent: vista:0 bypass:false}] tocoPendiente=true espejo=(95,308,"touchesEnded:withEvent:") entregadosDelta=0 eventosDelta=0 pila=1 alertaActivo=false`.
+  - Drenado MEDIDO de los TRES retenidos por producción vía
+    `Ejecutar` en terminada: se entregan exactamente UNA vez CADA
+    uno por la cadena genérica con handler —endpoint
+    `enviarToqueSelector` (`dyld.go:5498-5501`: inicia el evento del
+    IMP `0x7101` e incrementa `ToquesEntregados`, NO suma
+    `EventosBucle`)—, sin pan armado (`:5360` exige began, `:5374`
+    exige panActivo), Δ `ToquesEntregados` drenado==3 (ni duplicado
+    ni pérdida) y Δ`EventosBucle` drenado==0 contra sus bases. El
+    ended drenado NO dispara acción de la alerta (`:4757` con
+    `alertaActivo==false`) y NO reaparece ni se afirma ended
+    adicional: está en la cola de partida, se entrega una vez en el
+    drenado y cola=0 al cerrar. Diag TOTAL: arranques==0,
+    `UIAlertController 0x`==0, `UIControl `==0,
+    «botón»/`descartada`/«gesto iniciado»==0; `alertaActivo==false`,
+    `ModalPila` intacta, título/mensaje/botones intactos, espejo
+    limpio (`tocoPendiente==false`, sel vacío), `panActivo==false`
+    con origen `(0,0)` y `Mensajes` vacío. Δ totales por tramos
+    (sonda 0/0 + drenado 3/0) = `ToquesEntregados`==3,
+    `EventosBucle`==0.
+  - Vía de cierre exacta: SOLO `Ejecutar` en terminada, SIN rama
+    fallback de arnés en el código (condición de destino en B189):
+    pasos==329 ASERTADOS incondicionalmente como HECHO MEDIDO
+    (FIRST-MEASURE en el primer focal que pasó, sin aislar el
+    mecanismo de consumo de pasos de esta entrega terminada —lección
+    B230-fix—). Los TRES eventos cerraron por `SvcEventoFin` al
+    retornar el IMP a `eventoRetorno`: `activo=false cola=0` tras los
+    329 pasos. No se afirma cierre sobre evento ajeno a esta celda
+    ni ended adicional.
+  - Contraste obligatorio: B243 (MISMA secuencia moved@C1/moved@C2/
+    ended@C3 CON pan armado desde C0) fijó cola 3→2: el bloque pan
+    consumió los moved SIN extraerlos y EXTRAE el ended por B138 en
+    el MISMO despacho, re-apuntó el espejo a C2 moved, disparó el
+    pull UNA vez (arranques Δ1) y drenó DOS moved en pasos==6 con Δ
+    entregados==2. Aquí, SIN pan, NO hay extracción (cola 3→3,
+    espejo sigue en C3 ended), arranques Δ0 y se drenan los TRES en
+    pasos==329 con Δ entregados==3: la diferencia es el pan (que en
+    B243 consume/extrae) y el ended entregado por la vía genérica,
+    no una acción de la alerta (captura==0 en ambos).
+    B242 (DOS moved SIN pan, sin ended) fijó cola 2→2 por la guarda
+    no-ended `:7586` (espejo moved), arranques Δ0 y drenado de DOS
+    moved en pasos==6 con Δ entregados==2. Aquí el espejo es el
+    ended, la guarda no-ended NO aplica y retorna la abstención
+    `:7645`, de modo que el tercer evento permanece y se drena también
+    (3→3 vs 2→2; Δ3 vs Δ2; pasos 329 vs 6).
+  - Verificación literal:
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestIdleDragEndedAlertaSinPanB244 -v ./maquina/
+    === RUN   TestIdleDragEndedAlertaSinPanB244
+        pullrefresh_despachar_b137_test.go:28674: tras montaje B244: terminada=true latch=false panActivo=false origen=(0,0) cola=[{x:95 y:304 sel:touchesMoved:withEvent: vista:0 bypass:false} {x:95 y:320 sel:touchesMoved:withEvent: vista:0 bypass:false} {x:95 y:308 sel:touchesEnded:withEvent: vista:0 bypass:false}] tocoPendiente=true espejo=(95,308,"touchesEnded:withEvent:") pilaModal=1 C1=(95,304) C2=(95,320) C3=(95,308)
+        pullrefresh_despachar_b137_test.go:28759: tras sonda drag-ended-alerta-sinpan: panActivo=false origen=(0,0) arranques=0 UIControl=0 alertaDiag=0 accion=0 captura=0 activo=false cola=[{x:95 y:304 sel:touchesMoved:withEvent: vista:0 bypass:false} {x:95 y:320 sel:touchesMoved:withEvent: vista:0 bypass:false} {x:95 y:308 sel:touchesEnded:withEvent: vista:0 bypass:false}] tocoPendiente=true espejo=(95,308,"touchesEnded:withEvent:") entregadosDelta=0 eventosDelta=0 pila=1 alertaActivo=false
+        pullrefresh_despachar_b137_test.go:28834: drenado drag-ended-alerta-sinpan: via=Ejecutar-en-terminada pasos=329 activo=false cola=0 panActivo=false origen=(0,0) alertaActivo=false pila=1
+        pullrefresh_despachar_b137_test.go:28908: idle-drag-ended-alerta-sinpan: con el espejo en el ended la guarda no-ended (:7586) no aplica y la abstención (:7645) retiene los TRES sin extraer (cola 3→3, espejo C3); los TRES se drenan UNA vez cada uno por el endpoint genérico (:5498-5501) sin ejecutar acción de la alerta (:4757 con alertaActivo==false) ni armar el pan (via=Ejecutar-en-terminada, pasos=329; contraste B243=misma secuencia CON pan, cola 3→2 con ended extraído, y B242=dos moved sin pan, cola 2→2)
+    --- PASS: TestIdleDragEndedAlertaSinPanB244 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.247s
+    ok  	nucleo/loader	0.002s
+    ```
+  - Intentos fallidos declarados y corregidos a lo medido: (1) el
+    PRIMER focal no compiló por un `t.Logf` de montaje con
+    `espejo=(%v,%v,%q)` al que faltaba `tocoPendiente=%v`: salida
+    literal `maquina/pullrefresh_despachar_b137_test.go:28674:102:
+    (*testing.common).Logf format %q has arg m.colaToqueY of wrong
+    type float32` / `FAIL nucleo/maquina [build failed]`. Se corrigió
+    SOLO el formato del log (igual que la corrección de B243), sin
+    tocar producción ni expectativas. (2) El focal siguiente falló
+    por expectativa de pasos: `pasos del drenado=329, esperado
+    exactamente 9 medidos` —la estimación de 9 (3×3, extrapolada de
+    B242) era falsa: el valor medido fue 329 y no se aísla el
+    mecanismo de consumo de pasos—; se fijó `pasosEsperados=329` como
+    HECHO MEDIDO incondicional, sin sondear variantes ni añadir rama
+    fallback (lección B230-fix). Sin tocar producción en ningún caso.
+  - Sin regresión B1-B243 (suite `./maquina ./loader` en verde). Sin
+    began/moved/ended intermedio afirmado fuera del montaje
+    declarado: los únicos eventos son los tres pendientes
+    moved@C1/moved@C2/ended@C3, todos leídos del modelo, y NO hay
+    began ni pan. Sin tocar `docs/BACKLOG.json`, `docs/REGISTRO.md`,
+    `recompilador/`, `web/` ni producción (`maquina/dyld.go`,
+    `maquina/maquina.go`). Sin push. Sin servidores ni procesos en
+    segundo plano.

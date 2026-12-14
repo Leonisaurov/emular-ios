@@ -228,3 +228,179 @@ func TestFactorGLC14NoSoportadosCaenADeclarado(t *testing.T) {
 		}
 	}
 }
+
+// areaOrientadaC14 es el área con signo (cross) del triángulo en NDC.
+// pixNDC (gl.go:186-189) es una transformación afín con factor positivo,
+// así que el signo del cross en píxeles coincide con este.
+func areaOrientadaC14(a, b, c VerticeGL) float32 {
+	return (b.X-a.X)*(c.Y-a.Y) - (b.Y-a.Y)*(c.X-a.X)
+}
+
+// esCaraTraseraGLC14 simula la regla de WebGL2 que el backend fija con
+// frontFace/cullFace: front es cross>0 con GL_CCW y cross<0 con GL_CW
+// (window coords, fila 0 abajo); cullFace decide qué se descarta. Es
+// solo del test: el backend real delega esta decisión al contexto GL.
+func esCaraTraseraGLC14(cross float32, estado estadoCullC14) bool {
+	if !estado.activo {
+		return false
+	}
+	front := cross > 0
+	if estado.front == c14GLCW {
+		front = cross < 0
+	}
+	switch estado.modo {
+	case c14GLFrontBack:
+		return true
+	case c14GLFront:
+		return front
+	default:
+		return !front
+	}
+}
+
+// TestMapaCullC14EnumsYGuarda fija los tres hechos del mapeo: el motor
+// etiqueta 0x900 como CCW (frameworks.go:30) pero su esCaraTrasera lo
+// trata como cross<0 (gl.go:1066-1068), que es GL_CW en WebGL; el modo
+// pasa intacto; y la guarda Proyeccion00 > 0.05 desactiva el recorte.
+func TestMapaCullC14EnumsYGuarda(t *testing.T) {
+	e := NuevoEstadoBackend(64, 64)
+	e.CullActivo = true
+	e.Proyeccion[0] = 1
+	casos := []struct {
+		cara, modo uint32
+		front      uint32
+	}{
+		{0x900, 0x405, c14GLCW},
+		{0x901, 0x405, c14GLCCW},
+		{0x900, 0x404, c14GLCW},
+		{0x900, 0x408, c14GLCW},
+		{0x0, 0x405, c14GLCCW}, // no declarado: esCaraTrasera usa cross>0
+	}
+	for _, tc := range casos {
+		e.CaraFrontal, e.CullModo = tc.cara, tc.modo
+		got := mapaCullC14(e.InstantaneaBackend(), false)
+		if !got.activo || got.front != tc.front {
+			t.Fatalf("cara 0x%x modo 0x%x → %+v, esperado activo con front 0x%x",
+				tc.cara, tc.modo, got, tc.front)
+		}
+		esperadoModo := uint32(c14GLBack)
+		if tc.modo == 0x404 {
+			esperadoModo = c14GLFront
+		}
+		if tc.modo == 0x408 {
+			esperadoModo = c14GLFrontBack
+		}
+		if got.modo != esperadoModo {
+			t.Fatalf("cara 0x%x modo 0x%x → modo 0x%x, esperado 0x%x",
+				tc.cara, tc.modo, got.modo, esperadoModo)
+		}
+	}
+	// La inversión de filas cambia el signo del área y, con él, el
+	// frontFace que debe fijarse para seguir recortando igual.
+	e.CaraFrontal, e.CullModo = 0x900, 0x405
+	invertido := mapaCullC14(e.InstantaneaBackend(), true)
+	if !invertido.activo || invertido.front != c14GLCCW {
+		t.Fatalf("fila 0 arriba con cara 0x900 → %+v, esperado front 0x%x", invertido, c14GLCCW)
+	}
+	e.CaraFrontal = 0x901
+	invertido = mapaCullC14(e.InstantaneaBackend(), true)
+	if invertido.front != c14GLCW {
+		t.Fatalf("fila 0 arriba con cara 0x901 → %+v, esperado front 0x%x", invertido, c14GLCW)
+	}
+	// Guarda del pase 2D / cull desactivado (gl.go:1061).
+	e.CaraFrontal, e.CullModo, e.Proyeccion[0] = 0x900, 0x404, 0.05
+	if got := mapaCullC14(e.InstantaneaBackend(), false); got.activo {
+		t.Fatalf("Proyeccion00=0.05 debe desactivar cull: %+v", got)
+	}
+	e.Proyeccion[0] = 1
+	e.CullActivo = false
+	if got := mapaCullC14(e.InstantaneaBackend(), false); got.activo {
+		t.Fatalf("CullActivo=false debe desactivar cull: %+v", got)
+	}
+}
+
+// TestMapaCullC14ConcuerdaConMotor compara, triángulo a triángulo, la
+// decisión real del motor (esCaraTrasera sobre coordenadas de pixNDC)
+// contra la decisión que toma WebGL con el estado devuelto por el
+// mapa. Cubre las tres orientaciones y todas las combinaciones de
+// cara/modo/guarda.
+func TestMapaCullC14ConcuerdaConMotor(t *testing.T) {
+	const ancho, alto = 64, 64
+	tris := [][3]VerticeGL{
+		{{X: -0.5, Y: -0.5}, {X: 0.5, Y: -0.5}, {X: 0, Y: 0.5}},  // cross>0
+		{{X: -0.5, Y: -0.5}, {X: 0, Y: 0.5}, {X: 0.5, Y: -0.5}},  // cross<0
+		{{X: -0.5, Y: -0.5}, {X: 0, Y: -0.5}, {X: 0.5, Y: -0.5}}, // cross=0
+	}
+	pruebas := 0
+	for _, activo := range []bool{false, true} {
+		for _, cara := range []uint32{0x900, 0x901, 0x0} {
+			for _, modo := range []uint32{0x404, 0x405, 0x408, 0x123} {
+				for _, proy := range []float32{0, 0.05, 0.06, 1} {
+					e := NuevoEstadoBackend(ancho, alto)
+					e.CullActivo, e.CaraFrontal, e.CullModo = activo, cara, modo
+					e.Proyeccion[0] = proy
+					inst := e.InstantaneaBackend()
+					estado := mapaCullC14(inst, false)
+					for _, tri := range tris {
+						x0, y0 := e.pixNDC(tri[0].X, tri[0].Y)
+						x1, y1 := e.pixNDC(tri[1].X, tri[1].Y)
+						x2, y2 := e.pixNDC(tri[2].X, tri[2].Y)
+						esperado := e.esCaraTrasera(float32(x0), float32(y0),
+							float32(x1), float32(y1), float32(x2), float32(y2))
+						got := esCaraTraseraGLC14(areaOrientadaC14(tri[0], tri[1], tri[2]), estado)
+						if got != esperado {
+							t.Fatalf("activo=%v cara=0x%x modo=0x%x proy=%v cross=%v: motor=%v GL=%v (estado %+v)",
+								activo, cara, modo, proy, areaOrientadaC14(tri[0], tri[1], tri[2]),
+								esperado, got, estado)
+						}
+						pruebas++
+					}
+				}
+			}
+		}
+	}
+	if pruebas != 2*3*4*4*3 {
+		t.Fatalf("combinaciones probadas = %d, esperadas %d", pruebas, 2*3*4*4*3)
+	}
+}
+
+// TestMapaCullC14InversionDeFilas comprueba el riesgo documentado en el
+// plan §3: quien numere la fila 0 arriba entrega a GL un cross con el
+// signo invertido, aunque el motor decide siempre sobre y hacia arriba
+// (pixNDC, gl.go:186-189). El mapeo con filasInvertidas=true debe
+// compensar ese signo y dar la misma decisión que el motor.
+func TestMapaCullC14InversionDeFilas(t *testing.T) {
+	const ancho, alto = 64, 64
+	// La escena de C2 empieza con este triángulo (common.go:50-55),
+	// y su reverso: cross>0 y cross<0 en NDC.
+	tris := [][3]VerticeGL{
+		{{X: -1, Y: -1}, {X: 1, Y: -1}, {X: 0, Y: 1}},
+		{{X: -1, Y: -1}, {X: 0, Y: 1}, {X: 1, Y: -1}},
+	}
+	for _, tri := range tris {
+		cross := areaOrientadaC14(tri[0], tri[1], tri[2])
+		if cross == 0 {
+			t.Fatalf("triángulo degenerado en la prueba de inversión: %+v", tri)
+		}
+		for _, cara := range []uint32{0x900, 0x901} {
+			for _, modo := range []uint32{0x404, 0x405} {
+				e := NuevoEstadoBackend(ancho, alto)
+				e.CullActivo, e.CaraFrontal, e.CullModo = true, cara, modo
+				e.Proyeccion[0] = 1
+				inst := e.InstantaneaBackend()
+				estado := mapaCullC14(inst, true)
+				x0, y0 := e.pixNDC(tri[0].X, tri[0].Y)
+				x1, y1 := e.pixNDC(tri[1].X, tri[1].Y)
+				x2, y2 := e.pixNDC(tri[2].X, tri[2].Y)
+				esperado := e.esCaraTrasera(float32(x0), float32(y0),
+					float32(x1), float32(y1), float32(x2), float32(y2))
+				// Con fila 0 arriba el productor entrega a GL -cross.
+				got := esCaraTraseraGLC14(-cross, estado)
+				if got != esperado {
+					t.Fatalf("cross=%v cara=0x%x modo=0x%x filas invertidas: motor=%v GL=%v (estado %+v)",
+						cross, cara, modo, esperado, got, estado)
+				}
+			}
+		}
+	}
+}

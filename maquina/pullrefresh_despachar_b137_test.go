@@ -28622,9 +28622,20 @@ func TestIdleDragEndedAlertaSinPanB244(t *testing.T) {
 	// producción ni alterar ningún observable medido.
 	m.Memoria.Escribir32(m.eventoRetorno, 0xEF000000|SvcEventoFin)
 	m.Memoria.Escribir32(m.eventoRetorno+4, 0xE12FFF1E)
-	m.Memoria.Escribir16(0x7100, 0x4770)     // IMP moved 0x7101 e IMP ended: bx lr (Thumb), ejercidos al drenar por la cadena genérica
-	m.Memoria.Escribir32(0x7600, 0xE12FFF1E) // cancelar: del botón 0 (NO ejercido: sin captura de alerta)
-	m.Memoria.Escribir32(0x7610, 0xE12FFF1E) // aceptar: del botón 1 (NO ejercido)
+	m.Memoria.Escribir16(0x7100, 0x4770) // IMP moved 0x7101 (Thumb): bx lr, ejercido al drenar cada moved
+	// ARREGLO DE FIXTURE tests-only, declarado (traza del seguimiento B244):
+	// en crearAlertaB36 (alerta_b36_test.go:43) el IMP de touchesEnded es
+	// 0x7100 en estado ARM —la MISMA base que el moved Thumb 0x7101—. Escribir
+	// solo el halfword 0x4770 en 0x7100 dejaba al ended ejecutar palabras ARM
+	// desde 0x7100 hasta el bx lr de 0x7600 (321 pasos medidos, PC +4); el
+	// cierre llegaba por el stub del delegado «cancelar:», no por el ended.
+	// Se reasigna el IMP del ended a un stub ARM propio 0x7120, sin tocar
+	// producción ni alterar selector, cola, contadores ni Diag medidos.
+	const impEndedB244 = uint32(0x7120)
+	m.HLE.Metodos["VistaPrueba"]["touchesEnded:withEvent:"] = impEndedB244
+	m.Memoria.Escribir32(impEndedB244, 0xE12FFF1E) // bx lr (ARM), cierra el evento del ended en la trampolina
+	m.Memoria.Escribir32(0x7600, 0xE12FFF1E)       // cancelar: del botón 0 (NO ejercido: sin captura de alerta)
+	m.Memoria.Escribir32(0x7610, 0xE12FFF1E)       // aceptar: del botón 1 (NO ejercido)
 
 	// Geometría, botones y estado previo leídos POR OBSERVABLE:
 	// texto previo capturado SIN manipular.
@@ -28865,7 +28876,12 @@ func TestIdleDragEndedAlertaSinPanB244(t *testing.T) {
 	// como HECHO MEDIDO (lección B230-fix; sin rama fallback de arnés).
 	eventos1 := m.HLE.EventosBucle
 	entregados1 := m.ToquesEntregados
-	const pasosEsperados = 329 // MEDIDO en el primer focal y asertado incondicionalmente (3 eventos retenidos: 2 moved + ended)
+	const pasosEsperados = 9 // MEDIDO tras corregir el fixture del IMP ended (0x7120 ARM); asertado incondicionalmente (3 eventos: 2 moved + ended)
+	// Traza del seguimiento B244 (medida con log por paso, retirada tras
+	// atribuir): los TRES eventos se entregan en los pasos 1, 3 y 6
+	// (ΔToquesEntregados 1/2/3 con PC 0x7101/0x7101/0x7120); el cierre
+	// por SvcEventoFin (maquina.go:1916-1919) ocurre en el paso 9 con
+	// PC 0xFFE4, sin pasos de cola=0 con EventoActivo=true.
 	pasos := 0
 	for pasos < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
 		_ = m.Ejecutar(1)
@@ -28945,5 +28961,5 @@ func TestIdleDragEndedAlertaSinPanB244(t *testing.T) {
 	// ended adicional afirmado: la secuencia termina en la entrega
 	// única de cada evento retenido, con la alerta presentada intacta
 	// y el pan sin armar en (0,0).
-	t.Logf("idle-drag-ended-alerta-sinpan: con el espejo en el ended la guarda no-ended (:7586) no aplica y la abstención (:7645) retiene los TRES sin extraer (cola 3→3, espejo C3); los TRES se drenan UNA vez cada uno por el endpoint genérico (:5498-5501) sin ejecutar acción de la alerta (:4757 con alertaActivo==false) ni armar el pan (via=Ejecutar-en-terminada, pasos=%d; contraste B243=misma secuencia CON pan, cola 3→2 con ended extraído, y B242=dos moved sin pan, cola 2→2)", pasos)
+	t.Logf("idle-drag-ended-alerta-sinpan: con el espejo en el ended la guarda no-ended (:7586) no aplica y la abstención (:7645) retiene los TRES sin extraer (cola 3→3, espejo C3); los TRES se drenan UNA vez cada uno por el endpoint genérico (:5498-5501) en pasos 1/3/6, sin ejecutar acción de la alerta (:4757 con alertaActivo==false) ni armar el pan, y cierran por SvcEventoFin en el paso %d (via=Ejecutar-en-terminada; contraste B243=misma secuencia CON pan, cola 3→2 con ended extraído, y B242=dos moved sin pan, cola 2→2)", pasos)
 }

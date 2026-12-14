@@ -230,6 +230,86 @@ func zDeOrdenC2(o uint32) float32 {
 	return 1 - float32(o+1)*1e-6
 }
 
+// --- Z real por segmento (fase 3) ---
+//
+// La decisión de usar profundidad la toma el FRONTEND, no el backend:
+// glDrawArrays calcula conZ = DepthTest && len(Profundidad)==Ancho*Alto
+// && len(ws)==len(verts) (gl.go:646) y glDrawElements usa la guarda
+// equivalente sobre `usarReal` (gl.go:876); ambas fijan inst.ConZ en la
+// instantánea (gl.go:652,886). ConProfundidad se captura aparte en
+// instantaneaGL (gl_backend.go:126). Los Z/W declarados por el motor
+// salen de wz/ww transformados y divididos en gl.go:588-612 y se entregan
+// al backend en VerticeGL.Z/.W (gl.go:654,888; contrato en
+// gl_backend.go:51-53). El software los interpola con 1/W y aplica LESS
+// (gl.go:360-370 y :1179-1189), con Profundidad inicializada a 1
+// (gl.go:163).
+//
+// trianguloZ desactiva conZ si cualquier W es 0 (gl.go:233): el backend
+// WebGL2 reproduce esa misma guarda antes de usar Z/W declarados. Fuera
+// de ese caso conserva zDeOrdenC2, porque un software que ignora z no
+// debe verse alterado por la bandera.
+
+// profundidadDeclaradaC14 comprueba, para una primitiva, que el motor
+// declaró profundidad utilizable. Es la guarda de gl.go:233 trasladada a
+// la instantánea: !ConZ o !ConProfundidad (gl_backend.go:80-85) caen al
+// orden de pintor, y lo hace también cualquier W==0.
+func profundidadDeclaradaC14(inst InstantaneaGL, verts ...VerticeGL) bool {
+	if !inst.ConZ || !inst.ConProfundidad {
+		return false
+	}
+	for _, v := range verts {
+		if v.W == 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// verticeClipC14 convierte el vértice que entrega el motor a coordenadas
+// de recorte para gl_Position. OJO: X, Y y Z ya son NDC —el frontend
+// dividió por ww en gl.go:593-595 (Arrays) y :854-858 (Elements)— y W es
+// ese ww sin dividir (gl.go:654,888; contrato en gl_backend.go:44-59).
+// Por eso NO se puede meter (X,Y,Z,W) en aPos: GL volvería a dividir por
+// W y distorsionaría la geometría.
+//
+// Convención elegida: (X, Y, z, 1) con w_clip=1. Es la más fiel al
+// rasterizador software: mantiene el NDC (X,Y) exacto, interpola la UV
+// de forma afín en pantalla como trianguloTexturizadoZ (gl.go:1196-1197)
+// y deja z_clip/w_clip = z NDC, que es lo que gl.go:366 compara con
+// LESS. La alternativa (X·W, Y·W, Z·W, W) da el mismo NDC y la misma
+// profundidad por vértice, pero haría la UV perspectiva-correcta en GL,
+// distinta de la interpolación afín del software. W se consume en la
+// guarda profundidadDeclaradaC14 (W==0 ⇒ fallback, gl.go:233), no como
+// divisor: dividir dos veces sería el defecto corregido aquí.
+//
+// Con real=false se conserva la profundidad de pintor de la base C12
+// (z=zDeOrdenC2(orden), w=1); con real=true se envía la z NDC declarada
+// por el motor. En ambos casos w_clip=1.
+func verticeClipC14(real bool, v VerticeGL, orden uint32) (x, y, z, w float32) {
+	if !real {
+		return v.X, v.Y, zDeOrdenC2(orden), 1
+	}
+	return v.X, v.Y, v.Z, 1
+}
+
+// profundidadGLC14 aplica depthRange(0,1) de WebGL2 sobre la z de
+// recorte: depth=(z_clip/w_clip+1)/2. Con la convención de
+// verticeClipC14, z_clip/w_clip = z/1 = z NDC (NO z/W: ver el
+// contraejemplo del crítico, z=0.5,w=4 frente a z=0.3,w=1). Por tanto
+// depth es una transformación afín monótona de la misma z NDC que el
+// software compara contra Profundidad=1 en gl.go:366, y LESS conserva
+// el orden por vértice incluso con W distintos. El clear a 1 es el
+// plano lejano en ambos lados (gl.go:163).
+//
+// Límite documentado (no una ventaja): en el interior del triángulo GL
+// interpola depth afín en pantalla mientras el software interpola z con
+// pesos 1/W (gl.go:360-364,1179-1183). Con W constante —caso de la
+// escena C2 y del pase 2D— coinciden exactamente; con W variable puede
+// haber diferencia y la medición del orquestador debe cuantificarla.
+func profundidadGLC14(zClip, wClip float32) float32 {
+	return 0.5*(zClip/wClip) + 0.5
+}
+
 // CacheTexturaC2 es la máquina de caché de subida de textura del
 // backend WebGL2 (C3). La clave es la identidad del buffer
 // (id, tamaño, puntero al primer byte, longitud): detecta una textura

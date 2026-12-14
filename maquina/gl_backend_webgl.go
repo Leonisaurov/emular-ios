@@ -29,18 +29,23 @@ import (
 //
 // LOTE por cuadro (C3): las primitivas no se suben al momento; se
 // acumulan en tres segmentos Go (planos, texturizados, puntos) con el
-// vértice entrelazado [x,y,z,u,v,r,g,b,a] y se descargan con UNA sola
+// vértice entrelazado [x,y,z,w,u,v,r,g,b,a] y se descargan con UNA sola
 // bufferData por flush (PresentarLote: al presentarse el cuadro, al
 // sincronizar/leer, al cambiar de textura a mitad de lote o al superar
 // vertsPorLoteMax). Del buffer único se emiten como máximo tres
 // drawArrays (uno por segmento). El orden de pintor entre segmentos
 // (el envío entrelaza planos y texturizados) se preserva con
 // profundidad: cada primitiva recibe z = 1−(orden+1)·10⁻⁶ decreciente
-// en orden de envío y el lote se dibuja plano→textura→puntos con
+// en orden de envío y w=1, y el lote se dibuja plano→textura→puntos con
 // DEPTH_TEST LESS; el orden lo resuelve el test, no la secuencia de
-// draw. Límite del prototipo: zDeOrdenC2 satura en 0 desde la
-// primitiva 1.000.000 del cuadro (sin recorte; el orden entre
-// saturadas degenera a profundidades iguales) y una textura por
+// draw. Con ?z=1 (fase 3), las primitivas que declaran profundidad
+// (ConZ && ConProfundidad && W≠0, la guarda de trianguloZ, gl.go:233)
+// envían en su lugar la z NDC del motor (gl.go:654,888) como z_clip con
+// w_clip=1: X/Y/Z ya venían divididos por ww (gl.go:593-595), así que GL
+// no debe volver a dividirlos. W solo se consulta en la guarda. Las
+// demás conservan el orden de pintor. Límite del prototipo: zDeOrdenC2 satura
+// en 0 desde la primitiva 1.000.000 del cuadro (sin recorte; el orden
+// entre saturadas degenera a profundidades iguales) y una textura por
 // flush (cambiar de identidad fuerza flush previo).
 type BackendWebGL2 struct {
 	gl      js.Value
@@ -112,8 +117,25 @@ type estadoMezclaC14 struct {
 
 var _ BackendGL = (*BackendWebGL2)(nil)
 
+// vertC2 recibe aPos en coordenadas de recorte. Las X/Y/Z del motor ya
+// son NDC (el frontend dividió por ww en gl.go:593-595 y :854-858), así
+// que verticeClipC14 las entrega como (X, Y, z, 1): GL divide por 1 y
+// NO vuelve a dividir por W. Con la base C12 z es la profundidad de
+// pintor; con ?z=1 es la z NDC declarada por el motor. depthRange(0,1)
+// es monótono y LESS compara la misma z que gl.go:366.
+//
+// Precisión: el vertex shader no declara `precision`, así que GLSL ES
+// 1.00 le aplica highp float por defecto: z_clip/w_clip se evalúa en
+// alta precisión. Los dos fragment shaders declaran `precision
+// mediump float` (abajo), pero eso afecta solo a vColor/vUv y a
+// gl_FragColor: el depth test es fixed-function y ocurre ANTES del
+// fragment shader, así que mediump no interviene en la comparación.
+// La diferencia frente al software está en el redondeo a depth [0,1]
+// y en que GL interpola depth afín en pantalla mientras el software usa
+// pesos 1/W en el interior del triángulo (gl.go:360-364); con W=1
+// coinciden. Ninguna de esas diferencias depende de mediump.
 const vertC2 = `
-attribute vec3 aPos;
+attribute vec4 aPos;
 attribute vec2 aUv;
 attribute vec4 aColor;
 varying vec2 vUv;
@@ -121,7 +143,7 @@ varying vec4 vColor;
 void main() {
 	vUv = aUv;
 	vColor = aColor;
-	gl_Position = vec4(aPos, 1.0);
+	gl_Position = aPos;
 	gl_PointSize = 1.0;
 }`
 
@@ -167,9 +189,16 @@ func (b *BackendWebGL2) Nombre() string { return "webgl2" }
 // SetAblacionC14 fija qué estados del motor aplica este backend. No
 // llamarla, o llamarla con AblacionC14{} (todo false), reproduce la base
 // C12 sin cambiar ni una llamada GL: ni enable/disable de BLEND ni de
-// CULL_FACE, ni blendFunc/frontFace/cullFace, ni flushes por cambio de
-// estado. Cull se decide por lote con la misma guarda que el motor
-// (InstantaneaGL.CullActivo y Proyeccion00, gl.go:1060-1076).
+// CULL_FACE, ni blendFunc/frontFace/cullFace, ni clearDepth, ni flushes
+// por cambio de estado. Cull se decide por lote con la misma guarda que
+// el motor (InstantaneaGL.CullActivo y Proyeccion00, gl.go:1060-1076).
+// Z solo cambia la z_clip escrita en el vértice (w_clip sigue siendo 1;
+// W del motor solo se consulta en la guarda) y añade un clearDepth(1)
+// explícito por cuadro: el DEPTH_TEST/LESS del constructor y el clear
+// con DEPTH_BUFFER_BIT de Limpiar ya estaban en la base y no se tocan.
+// Con bandera apagada los píxeles son los de la base C12, pero el buffer
+// y el shader no son byte-idénticos (10 floats y vec4); lo confirma la
+// medición del orquestador, no este worktree.
 func (b *BackendWebGL2) SetAblacionC14(a AblacionC14) { b.ablacion = a }
 
 // registrarMezclaC14 detecta cambios del estado de mezcla entre
@@ -347,10 +376,18 @@ func arregloF32(valores []float32) js.Value {
 // zDeOrden vive en el núcleo común (zDeOrdenC2, con saturación en 0
 // documentada y test nativo); aquí solo se consume.
 
-const floatsPorVertice = 9
+// El vértice entrelazado tiene diez floats: aPos=(x_clip,y_clip,z_clip,w_clip)
+// (vec4), aUv=(u,v) y aColor=(r,g,b,a). w_clip=1 siempre (convención
+// verticeClipC14), así que el cambio de vec3 a vec4 es neutro en PÍXELES
+// con la bandera apagada —pero NO byte a byte: el buffer pasa de 9 a 10
+// floats y el shader de vec3 a vec4. La comprobación definitiva la hace
+// el orquestador: ?z=0 debe reproducir el hash de la base C12 y ?z=1 se
+// mide en la ventana engine/IPA, donde el motor declara ConZ=true (el
+// arnés de escena fija ConZ=false en cmd/c2escena/main.go:102,131).
+const floatsPorVertice = 10
 
-func agregarVertice(dst []float32, v VerticeGL, z float32, c [4]uint8) []float32 {
-	return append(dst, v.X, v.Y, z, v.U, v.V,
+func agregarVertice(dst []float32, v VerticeGL, x, y, z, w float32, c [4]uint8) []float32 {
+	return append(dst, x, y, z, w, v.U, v.V,
 		float32(c[0])/255, float32(c[1])/255, float32(c[2])/255, float32(c[3])/255)
 }
 
@@ -376,9 +413,12 @@ func (b *BackendWebGL2) Punto(inst InstantaneaGL, v VerticeGL) {
 	b.prepararViewport(inst)
 	b.registrarMezclaC14(inst)
 	b.registrarCullC14(inst)
-	z := zDeOrdenC2(b.orden)
+	// El software ignora Z/W en GL_POINTS (gl_backend.go:177-179),
+	// así que ni con ?z=1 los puntos declaran profundidad: conservan
+	// el orden de pintor. Solo cambia el w_clip=1 del nuevo layout vec4.
+	x, y, z, w := verticeClipC14(false, v, b.orden)
 	b.orden++
-	b.puntosLote = agregarVertice(b.puntosLote, v, z, inst.ColorActual)
+	b.puntosLote = agregarVertice(b.puntosLote, v, x, y, z, w, inst.ColorActual)
 	b.trasAgregar()
 }
 
@@ -386,10 +426,17 @@ func (b *BackendWebGL2) TrianguloPlano(inst InstantaneaGL, a, bb, c VerticeGL) {
 	b.prepararViewport(inst)
 	b.registrarMezclaC14(inst)
 	b.registrarCullC14(inst)
-	z := zDeOrdenC2(b.orden)
+	// Con la bandera apagada no se lee ConZ/ConProfundidad: real=false
+	// deja la z/w de la base C12 y la secuencia de llamadas GL intacta.
+	real := false
+	if b.ablacion.Z {
+		real = profundidadDeclaradaC14(inst, a, bb, c)
+	}
+	orden := b.orden
 	b.orden++
 	for _, v := range []VerticeGL{a, bb, c} {
-		b.planoLote = agregarVertice(b.planoLote, v, z, inst.ColorActual)
+		x, y, z, w := verticeClipC14(real, v, orden)
+		b.planoLote = agregarVertice(b.planoLote, v, x, y, z, w, inst.ColorActual)
 	}
 	b.trasAgregar()
 }
@@ -404,11 +451,16 @@ func (b *BackendWebGL2) TrianguloTexturizado(inst InstantaneaGL, a, bb, c Vertic
 		b.PresentarLote()
 	}
 	b.texPend, b.texPendOK = inst, true
-	z := zDeOrdenC2(b.orden)
+	real := false
+	if b.ablacion.Z {
+		real = profundidadDeclaradaC14(inst, a, bb, c)
+	}
+	orden := b.orden
 	b.orden++
 	blanco := [4]uint8{255, 255, 255, 255}
 	for _, v := range []VerticeGL{a, bb, c} {
-		b.texLote = agregarVertice(b.texLote, v, z, blanco)
+		x, y, z, w := verticeClipC14(real, v, orden)
+		b.texLote = agregarVertice(b.texLote, v, x, y, z, w, blanco)
 	}
 	b.trasAgregar()
 }
@@ -443,11 +495,12 @@ func (b *BackendWebGL2) PresentarLote() {
 	b.gl.Call("bufferData", b.gl.Get("ARRAY_BUFFER"), arregloF32(combined), b.gl.Get("DYNAMIC_DRAW"))
 	b.subidasLote++
 	stride := floatsPorVertice * 4
-	// Plano (y puntos, mismo programa): aPos@0 (3), aColor@20 (4).
+	// Plano (y puntos, mismo programa): aPos@0 (4), aUv@16 (2),
+	// aColor@24 (4). Mismo número de llamadas que en la base C12.
 	if nPlano > 0 || nPuntos > 0 {
 		b.gl.Call("useProgram", b.plano.prog)
-		b.ponerAtributo(b.plano.aPos, 3, 0, stride)
-		b.ponerAtributo(b.plano.aColor, 4, 5*4, stride)
+		b.ponerAtributo(b.plano.aPos, 4, 0, stride)
+		b.ponerAtributo(b.plano.aColor, 4, 6*4, stride)
 	}
 	if nPlano > 0 {
 		b.gl.Call("drawArrays", b.gl.Get("TRIANGLES"), 0, nPlano)
@@ -455,8 +508,8 @@ func (b *BackendWebGL2) PresentarLote() {
 	}
 	if nTex > 0 {
 		b.gl.Call("useProgram", b.tex.prog)
-		b.ponerAtributo(b.tex.aPos, 3, 0, stride)
-		b.ponerAtributo(b.tex.aUv, 2, 3*4, stride)
+		b.ponerAtributo(b.tex.aPos, 4, 0, stride)
+		b.ponerAtributo(b.tex.aUv, 2, 4*4, stride)
 		b.gl.Call("activeTexture", b.gl.Get("TEXTURE0"))
 		b.gl.Call("bindTexture", b.gl.Get("TEXTURE_2D"), b.texturaGL)
 		b.gl.Call("uniform1i", b.tex.uTex, 0)
@@ -465,8 +518,8 @@ func (b *BackendWebGL2) PresentarLote() {
 	}
 	if nPuntos > 0 {
 		b.gl.Call("useProgram", b.plano.prog)
-		b.ponerAtributo(b.plano.aPos, 3, 0, stride)
-		b.ponerAtributo(b.plano.aColor, 4, 5*4, stride)
+		b.ponerAtributo(b.plano.aPos, 4, 0, stride)
+		b.ponerAtributo(b.plano.aColor, 4, 6*4, stride)
 		b.gl.Call("drawArrays", b.gl.Get("POINTS"), nPlano+nTex, nPuntos)
 		b.dibujos++
 	}
@@ -519,7 +572,12 @@ func (b *BackendWebGL2) subirTextura(inst InstantaneaGL) {
 
 // Limpiar descarga lo pendiente, limpia color+profundidad y reinicia
 // el orden de pintor del cuadro. No forma parte de BackendGL: la
-// limpieza sigue siendo del frontend; aquí es apoyo del arnés.
+// limpieza sigue siendo del frontend; aquí es apoyo del arnés. El clear
+// ya incluía DEPTH_BUFFER_BIT en la base C12 y el valor de clear depth
+// era el 1 por defecto de WebGL. Con ?z=1 se hace explícito con
+// clearDepth(1) —única llamada GL nueva de la fase 3, y solo con bandera—,
+// para que el plano lejano coincida con Profundidad=1 del software
+// (gl.go:163) y el LESS sea comparable.
 func (b *BackendWebGL2) Limpiar(color [4]uint8) {
 	b.PresentarLote()
 	ancho, alto := b.canvas.Get("width").Int(), b.canvas.Get("height").Int()
@@ -529,6 +587,9 @@ func (b *BackendWebGL2) Limpiar(color [4]uint8) {
 	}
 	b.gl.Call("clearColor",
 		float64(color[0])/255, float64(color[1])/255, float64(color[2])/255, float64(color[3])/255)
+	if b.ablacion.Z {
+		b.gl.Call("clearDepth", 1)
+	}
 	b.gl.Call("clear", b.gl.Get("COLOR_BUFFER_BIT").Int()|b.gl.Get("DEPTH_BUFFER_BIT").Int())
 	b.orden = 0
 }

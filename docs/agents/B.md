@@ -20274,3 +20274,129 @@ coordenada del ended no habría disparado acción por su índice.
   `docs/REGISTRO.md`, `recompilador/`, `web/` ni producción
   (`maquina/dyld.go`, `maquina/maquina.go`). Sin push. Sin CDP, sin servidores
   ni procesos en segundo plano.
+
+## B251 — began+ended sobre la `UISearchBar` SIN pan (celda pendiente 7, tests-only)
+
+Bloque añadido al final, tests-only; cierra la **celda pendiente 7** de la
+consolidación B249 (§«Celdas PENDIENTES de medir»: «`UISearchBar`, began+ended
+sobre el control … con y sin pan»). Base del worktree/rama `967787ea` (B250),
+contra la que el diff es tests-only; commit del test `cc74154d`, este bloque se
+entrega en el commit inmediatamente posterior. Test:
+`TestIdleSearchBarBeganEndedB251` al final de
+`maquina/pullrefresh_despachar_b137_test.go` (`:31329`). Objetivo: medir por
+primera vez en la rama DOS selectores encolados sobre la search bar —began y
+ended DENTRO del frame, SIN pan—, fijar si la búsqueda se activa, qué observable
+real existe, el estado del campo y la vía de cierre.
+
+- Verificación previa por lectura en ESTA rama (citas de `maquina/dyld.go`,
+  `maquina/maquina.go`): el ÚNICO uso de `UISearchBar` como control en
+  `dyld.go` es la edición de texto B56 (`insertText`/`deleteBackward`
+  `:845-900` → `dispararBuscadorDidChange` `:7029-7046`) y el enabled B103
+  (`:2354-2360`). **NO existe captura began/ended de `UISearchBar`** en
+  `enviarToqueSelector` —comparar la captura began de la alerta `:4743-4750` y
+  la de pan `:5360-5372`, seguidas del bloque ended `:5380-5395`— **ni eslabón
+  de search bar** en la cadena idle `:7598-7610`. Por tanto **no hay ningún
+  Diag de activación que citar**: el resultado es **AUSENCIA MEDIDA**, con el
+  texto del campo intacto y `Diag UISearchBar 0x == 0` en todos los tramos; no
+  se inventa un nombre de diagnóstico. Con el ended@C2 como ÚLTIMO encolado
+  (`encolarToque` `:4560-4562`) el espejo expone `touchesEnded:withEvent:`, así
+  que la guarda solo-began `:7516-7518` NO frena —contraste B232, donde el
+  espejo en el began sí frenaba antes del pan—. Sin pan no corre el bloque
+  `:7519-7548`; la guarda no-ended `:7586` pasa; la cadena `:7598-7610` no
+  consume y la abstención `:7645-7647` retiene AMBOS toques sin extraer ni
+  sintetizar. Al drenar (`AtenderFlujoEventos`, `maquina.go:1257-1277`) el
+  began se entrega primero (captura began de pan `:5360-5372`, que rearma el
+  pan en C1 sin abrir evento) y el ended después: con pan armado y C2≠C1, el
+  bloque `:5380-5391` aplica el pan, lo cierra y consume el ended ANTES del
+  endpoint genérico `:5498-5501` (sin `ToquesEntregados`, sin `EventosBucle`,
+  sin Diag «toque UIKit»).
+
+- Fixture y coords/frame declarados (tests-only, sin tocar producción):
+  `crearPullB115(t, true, true, 0)` (scroll `0x4300`, refresh `0x6005`),
+  search bar `0x4e00` añadida por escritura directa del modelo con frame
+  **`(20,150,200,44)` leído POR OBSERVABLE**, texto PREVIO capturado SIN
+  manipularlo (`""`, vacío), control habilitado y delegado `0x6004` con IMP
+  `impBuscadorB56 = 0x7780` (`bx lr`, NO ejercido: ningún tramo edita texto).
+  **C1=(120,172)** (centro del control, como B229/B232) y **C2=(140,180)**,
+  ambos DENTRO del frame verificado y distintos, con **dy=8 <
+  `umbralPullRefresh=60`** para que el ended consuma el pan sin disparar pull.
+  SIN pan: `panActivo=false` y origen `(0,0)` leídos del modelo, sin tocar
+  latch ni panActivo. Montaje por camino real: evento ocupado abierto,
+  `touchesBegan@C1` y `touchesEnded@C2` encolados SIN entregar, cierre sin
+  preservar ⇒ terminada con latch liberado B138. Espejo
+  `(140,180,"touchesEnded:withEvent:")` medido.
+
+- Medición por tramos contra BASES MEDIDAS (todas 0 antes de la sonda:
+  arranques/UIControl/UISearchBar/toqueUIKit/panIni/panFin/capturaAlerta):
+  - Sonda `m.DespacharEventoUI()` (`:31453`): todos los contadores siguen en
+    **0**; `refrescando=false`, `panActivo=false`, origen `(0,0)`, `offsetY=0`
+    (previo), `EventoActivo=false`. Cola **2→2**: los MISMO began@(120,172) y
+    ended@(140,180), espejo SIN recálculo en ended@C2; texto `""` intacto.
+    Δ tramo sonda `ToquesEntregados/EventosBucle = 0/0` (`:31487-31491`).
+  - Drenado: `panIni=1` («scroll pan iniciado sobre 0x4300 en 120,172», began
+    entregado por `:5360-5372`), `panFin=1` («scroll pan 0x4300 terminado con
+    desplazamiento 20,8», ended consumido por `:5380-5391`), arranques **0**
+    (pull 0), UIControl 0, UISearchBar **0**, toqueUIKit **0** (el ended NO
+    alcanza `:5498-5501`), capturaAlerta 0. Cola **2→0**, espejo limpio,
+    `EventoActivo=false`. Pan **CERRADO** con origen aún en C1 `(120,172)` y
+    `panScroll=0x4300`; `offsetY=0` previo (dy=8 clampea en el tope),
+    `panRefrescoHecho=false`, `refrescando=false`; texto `""` intacto antes y
+    después. Δ tramo drenado `0/0`.
+  - Δ TOTAL `ToquesEntregados/EventosBucle = 0/0` (sonda 0/0 + drenado 0/0),
+    `Mensajes` vacío. La búsqueda **no se activa**: AUSENCIA MEDIDA, no
+    suposición (el delegate existe y está registrado, así que habría un Diag
+    real si se activara).
+
+- Vía de cierre exacta: SOLO `Ejecutar` en terminada (`maquina.go:1257-1277`),
+  SIN rama fallback de arnés en el código. `pasos==2` ASERTADO
+  incondicionalmente (`:31528`, FIRST-MEASURE). **El conteo NO coincide con el
+  patrón de las celdas hermanas** (B229/B232 = 1, B230 = 419), por lo que se
+  trazó paso a paso ANTES de fijarlo (`:31520`): PASO 1 = began@C1 entregado,
+  cola 2→1, pan rearmado en C1, `panActivo=true`, Δ0/0 —snapshot asertado en
+  `:31536`—; PASO 2 = ended@C2 entregado, cola 1→0, pan aplicado/cerrado,
+  Δ0/0. Sin ended adicional afirmado: los DOS toques se entregan una vez
+  cada uno, por vías distintas; el ended jamás reaparece.
+
+- Contraste obligatorio frente a las celdas hermanas:
+  - **B227** (ended sobre SEARCHBAR **CON** pan): cola 1→0 por extracción del
+    bloque pan `:7534-7536`, pull **1**, Δ **0/0**, cierre sin evento (**0
+    pasos**). **B229** (began sobre SEARCHBAR **CON** pan): guarda `:7516`
+    frena la sonda, drenado 1 paso (captura began de pan), Δ **0/0**, sin
+    activar la búsqueda. Aquí, SIN pan inicial, el began no frena la sonda
+    porque el espejo expone el ended; el pan se arma solo al drenar y el ended
+    lo consume en la entrega (2 pasos, Δ **0/0**).
+  - **B230** (ended sobre SEARCHBAR **SIN** pan, un solo selector): abstención
+    `:7645-7647`, cola 1→1, drenado por endpoint genérico `:5498-5501`,
+    **419 pasos**, Δ **1/0**. **B232** (began SIN pan, un solo selector):
+    guarda `:7516`, drenado 1 paso, pan rearmado en C1, Δ **0/0**. B251 los
+    cruza: el began rearma el pan en el drenado y, por eso, el ended que venía
+    detrás NO llega al endpoint genérico (Δ **0/0**, no 1/0) y el conteo es 2
+    (no 419 ni 1). En ninguna de las cuatro celdas se activa la búsqueda.
+
+- Verificación literal (focal y suite ejecutados en ESTA rama):
+  ```
+  $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestIdleSearchBarBeganEndedB251 -v ./maquina/
+  === RUN   TestIdleSearchBarBeganEndedB251
+      pullrefresh_despachar_b137_test.go:31379: geometría B251: frame=[20 150 200 44] C1=(120,172) C2=(140,180) dy=8 textoPrevio="" delegate=0x6004 sin pan
+      pullrefresh_despachar_b137_test.go:31388: tras montaje B251: terminada=true latch=false panActivo=false origen=(0,0) cola=[{x:120 y:172 sel:touchesBegan:withEvent: vista:0 bypass:false} {x:140 y:180 sel:touchesEnded:withEvent: vista:0 bypass:false}] tocoPendiente=true espejo=(140,180,"touchesEnded:withEvent:") texto=""
+      pullrefresh_despachar_b137_test.go:31455: tras sonda began+ended-search-sinpan: refrescando=false panActivo=false origen=(0,0) offsetY=0 arranques=0 UIControl=0 UISearchBar=0 toqueUIKit=0 panIni=0 panFin=0 capturaAlerta=0 activo=false cola=2 espejo=(140,180,"touchesEnded:withEvent:") entregadosDelta=0 eventosDelta=0 texto=""
+      pullrefresh_despachar_b137_test.go:31520: traza B251 paso=1 cola=1 activo=false panActivo=true origen=(120,172) panScroll=0x4300 offsetY=0 latch=true entregados=0 eventos=0 refrescando=false texto=""
+      pullrefresh_despachar_b137_test.go:31520: traza B251 paso=2 cola=0 activo=false panActivo=false origen=(120,172) panScroll=0x4300 offsetY=0 latch=true entregados=0 eventos=0 refrescando=false texto=""
+      pullrefresh_despachar_b137_test.go:31523: drenado began+ended-search-sinpan: via=Ejecutar-en-terminada pasos=2 activo=false cola=0 panActivo=false origen=(120,172) offsetY=0 texto=""
+      pullrefresh_despachar_b137_test.go:31542: diag total B251: arranques=0 UIControl=0 UISearchBar=0 toqueUIKit=0 panIni=1 panFin=1 capturaAlerta=0
+      pullrefresh_despachar_b137_test.go:31592: idle-began-ended-search-sinpan: AUSENCIA MEDIDA de activación (texto="" intacto, Diag UISearchBar=0: dyld.go solo edición B56 :845-900 / enabled B103 :2354-2360; sin captura propia ni eslabón :7598-7610); sonda :7645-7647 retiene 2→2 Δ0/0; drenado via=Ejecutar-en-terminada (maquina.go:1257-1277) began rearma pan en C1 :5360-5372 y ended lo consume :5380-5391 sin endpoint :5498 (pasos=2 medidos, Δ TOTAL 0/0); contraste B229/B227 con pan y B230 ended sin pan (cola 1→1, 419 pasos, Δ1/0)
+      --- PASS: TestIdleSearchBarBeganEndedB251 (0.00s)
+      PASS
+      ok  	nucleo/maquina	0.005s
+  $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+  ok  	nucleo/maquina	15.105s
+  ok  	nucleo/loader	0.086s
+  $ gofmt -l maquina/pullrefresh_despachar_b137_test.go
+  (sin salida)
+  ```
+  Sin regresión B1-B250 (suite `./maquina ./loader` en verde). Únicos eventos
+  afirmados: began@C1 y ended@C2 (encolados, dentro del frame leído del
+  modelo); sin ended adicional. Sin tocar `docs/BACKLOG.json`,
+  `docs/REGISTRO.md`, `recompilador/`, `web/` ni producción
+  (`maquina/dyld.go`, `maquina/maquina.go`). Sin push. Sin CDP, sin servidores
+  ni procesos en segundo plano.

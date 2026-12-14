@@ -1041,3 +1041,43 @@ C13 (vistas 2D compuestas sobre copia del frame leído): `zonasIgualesEnSoftware
 
 Salida íntegra de la pasada válida: `~/Develop/.tmp/c12-run3.json` (las inválidas, `c12-run2.json`
 y la primera en consola).
+
+## C14 — ablación medida (2026-12-14): blend mejora fidelidad, cull es neutro
+
+Ventana abierta al bajar el load a 1,02 (22:11 UTC), con `main` en `da309fd1`/`c0b84d4e`,
+`build/c2/c2escena.wasm` recién compilado (7640985 B), CDP 9222 y servidor 8769 propio
+(parado al acabar: `puerto8769:000`).
+
+| Pasada (banderas) | exactos chunk 17 | histograma | hash WebGL | sw mediana | gl mediana |
+|---|---|---|---|---|---|
+| base (sin banderas) | 774706 (98,51 %) | `[774706,3193,1493,1089,1706,4245,0]` | `A8866AC70B02DEBD` | 196,0 ms | 184,2 ms |
+| `?blend=1` (1.ª) | **785617 (99,90 %)** | `[785617,15,18,20,34,728,0]` | **`5E4D56E3AC064290`** | 250,7 ms | 230,6 ms |
+| `?blend=1` (2.ª) | **785617 (99,90 %)** | `[785617,15,18,20,34,728,0]` | **`5E4D56E3AC064290`** | 183,6 ms | 207,2 ms |
+| `?cull=1` | 774706 (98,51 %) | `[774706,3193,1493,1089,1706,4245,0]` | `A8866AC70B02DEBD` | 181,7 ms | 195,5 ms |
+
+En las cuatro: 16.000.416 pasos en ambos lados, `pasosFinalesIguales:true`, chunk 2
+`3FE01B4ACFE22325` con 786432 exactos y hash software `AAC203B22ECEFCC1` intacto;
+`errores: []`.
+
+**Lo que se puede afirmar**
+- **Blend por segmento corrige la composición**: los exactos pasan de 98,51 % a **99,90 %**
+  (774706 → 785617) y el histograma se desploma en los cubos de discrepancia
+  (3193/1493/1089/1706/4245 → 15/18/20/34/728). Reproducido en dos pasadas con **hash e
+  histograma idénticos**, así que la ganancia es de fidelidad y no de ruido.
+- **Cull es neutro en esta escena**: mismos píxeles y mismo hash que la base. No hay
+  evidencia ni de mejora ni de daño; su efecto dependerá de escenas con caras traseras.
+- **El camino software no cambia** con ninguna bandera (mismo hash y mismas capturas),
+  que es la prueba de que la ablación está bien construida.
+
+**Lo que no se puede afirmar**
+- **Ninguna conclusión de coste**: en esta ventana la base misma da 196/184 ms, muy por
+  encima de las medianas de C12 (107,6/118,3), es decir la máquina está hoy ~1,8× más
+  lenta que en su ventana de referencia; con ese suelo, los umbrales predeclarados
+  (163/153 ms) invalidan las cuatro pasadas para costes. Las variaciones entre las dos
+  pasadas de blend (250,7 vs 183,6) confirman que domina el ruido. No se publica cifra
+  de coste ni ventaja.
+- Por el mismo motivo **no se adopta formalmente una «base C14» de costes**; sí se deja
+  registrada la **base de píxeles** de blend (`5E4D56E3AC064290`, 785617 exactos) como
+  referencia de fidelidad, con C12 intacta como histórico.
+- La fase 3 (z real) sigue pendiente: cambiará el hash WebGL por diseño y necesitará su
+  propia medición con la misma vara.

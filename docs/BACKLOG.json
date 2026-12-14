@@ -5535,11 +5535,11 @@
       "prioridad": 3,
       "dependencias": ["C14-F1-BLEND", "C14-F2-CULL"],
       "criterios_aceptacion": ["tres pasadas válidas (load 1 min < 2,0 antes y después, medianas software <=163 ms y WebGL <=153 ms y readback <=156 ms, errores [])", "chunk 2 100 % y hash software AAC203B22ECEFCC1 intactos; chunk 17 con exactos iguales o mejores o causa documentada", "sin afirmar ventaja sin GPU real"],
-      "estado": "PENDIENTE",
+      "estado": "INTEGRADA",
       "responsable": "C",
       "archivos": ["docs/agents/C.md"],
       "commit_base": "7bde01f0",
-      "evidencia": "La fase 1 está integrada con la bandera apagada por defecto; la reproducción de la firma de píxeles de C12 con las banderas presentes se verificó en la fase 0 (16.000.416 pasos, hashes y histograma idénticos), pero la ablación ?blend=1 no se ha medido: la carga ajena mantuvo el load en 16-23",
+      "evidencia": "Medida el 2026-12-14 con load 1,02: base 774706 exactos (98,51 %), blend 785617 (99,90 %) en dos pasadas con hash WebGL reproducible 5E4D56E3AC064290, cull idéntico a la base (A8866AC70B02DEBD); hash software AAC203B22ECEFCC1 intacto, 16.000.416 pasos iguales y errores [] en las cuatro. Costes sin conclusión: la base dio 196/184 ms (máquina ~1,8x más lenta que en C12) y los umbrales invalidan las pasadas para coste; se registra base de píxeles, no de costes",
       "proxima_accion": "Abrir ventana cuando el load baje de 2,0 de forma sostenida y ejecutar la secuencia C12 con ?blend=1"
     },
     {

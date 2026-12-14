@@ -5426,6 +5426,19 @@
       "proxima_accion": "Emitir las claves con pasosPropios==123 (o ausencia medida) continuando la serie, con sección solo al final, diff neto 0 borrados y ventana de histograma con tantos tokens como valores cite"
     },
     {
+      "id": "A201-CIENTOVEINTICUATRO-PASOS-124",
+      "objetivo": "Bloques con exactamente 124 pasos propios: lista literal de las claves con pasosPropios==124 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, en continuación consecutiva tras la ausencia medida de ==123",
+      "prioridad": 4,
+      "dependencias": ["A200-CIENTOVEINTITRES-PASOS-123"],
+      "criterios_aceptacion": ["las claves con pasosPropios==124 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código y con los acumuladores derivados del mapa) en la misma corrida sana, con determinismo declarado por sus recuentos medidos (líneas que difieren en crudo, claves temporales, líneas que difieren tras normalizar todos los campos de tiempo)", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==123 en orden ascendente (113 términos por campo): desglosar en prosa el subtotal [11-100] exacto (23/818 desde los campos ==11..==100 de esta corrida) y el total medido de la cadena ==11..==124 en esta corrida (25/1046 si ==124 es ausencia, o el valor exacto que salga si emite bloque); declarar lo medido sin afirmar igualdad con el rango sobre el total, sin presentar A67 como emisor de subconjuntos", "observación de histograma (presencia de 108, 120 y 126, ausencia 109-119 y 121-125, estado de 124 y siguientes) recomputada en esta corrida y registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118, sin la frase heredada «sale del interior del rango»; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A200 intactos en la misma corrida sana; snapshots y predicado sin tocar", "solo aditivo: sección nueva solo al final de DISENO §8 y del handoff, diff neto 0 borrados contra la base y tokens de toda enumeración pegada contados (exactamente tantos como valores tenga el rango citado); la etiqueta de la cadena en la sección nueva debe citar el rango hasta el valor medido en esta tarea (==11..==124) y la ventana de histograma debe tener tantos tokens como valores cite (lecciones A172/A195-A200), sin heredar la ventana de la sección anterior"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "0eb52c7b",
+      "evidencia": "A200 integrada (ausencia medida de 123: predicado ==123 sin bloques, 535+9 líneas, controles intactos, desglose 23/818 y 25/1046 en 113 términos, ventana 123..126 = 0,0,0,1 con 126→1 en thumb:0x62A7E «desplazamiento por registro», determinismo 116/28/0 verificado por el orquestador sobre las dos corridas, gofmt/vet limpios, gate ok): el valor 124 nunca se ha medido con predicado propio y el histograma lo anticipa en cero",
+      "proxima_accion": "Emitir las claves con pasosPropios==124 (o ausencia medida) continuando la serie, con sección solo al final, diff neto 0 borrados y ventana de histograma con tantos tokens como valores cite"
+    },
+    {
       "id": "B138-DESPACHARTOQUES-FIX",
       "objetivo": "Arreglo mínimo para abrir el bloque pan de despacharToquesUIKit en idle: liberar el latch condicionado a toque encolado al quedar sin evento activo y sacar el ended de la cola al consumirlo en ese bloque (sin doble entrega), preservando el guard B27",
       "prioridad": 4,

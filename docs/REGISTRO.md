@@ -22877,3 +22877,10 @@
 - Comando: `pkill -f cdp-profile`; `bash scripts/lanzar-cdp.sh`; `node ~/Develop/.tmp/diag-gl3.mjs` y `diag-gl4.mjs` (recarga, arranque, activación del botón, avance); `node scripts/cdp-check.mjs`; `node scripts/cdp-web-check.mjs http://127.0.0.1:8766/`.
 - Salida: `SOFTWARE {"pixeles":20451,"trama":"567405AB997D13CF","pasos":13080362}`; `GL {"pixeles":20451,"trama":"567405AB997D13CF","pasos":13080362}`; tras avance `{"pixeles":20451,"trama":"567405AB997D13CF","pasos":25080329}` con `avanzó pasos true` y `errores []`; `cdp-web-check ok:true`.
 - Estado: HECHO (dudas del crítico cerradas). Pendiente: el test de la rama de tamaño distinto (encargado al builder de la fase 4) y la crítica de A209.
+
+### 2026-12-14 14:40 — A209 integrada (ausencia de ==132); A210 asignada
+- Objetivo: integrar A209 y continuar la serie con la lección de la ventana ya incorporada al encargo.
+- Hecho: cherry-pick `1be60028`+`f53cb1ae`+`2c48f014` (aditivo: 80+133+145, 0 borrados) → `main` (`11e69d2a`..`c7789add`). Resultado: **ausencia medida de ==132** (545+9 líneas, controles intactos, sin línea de bloque), reconciliación 23/818 y 26/1172 en **122 términos**, y **ventana derivada del resumen** (`124..132 = 0/0/1/0/0/0/0/0/0`, el 1 en ==126) que el crítico comprobó **distinta** de la de A208 y coincidente con su propio histograma: la lección del rechazo anterior está aplicada. Hashes de las tres líneas reproducidos y gate verde en destino (`6.198s/0.100s`). Creada A210 (==133) con la misma exigencia de derivar la ventana.
+- Comando: `git cherry-pick 1be60028 f53cb1ae 2c48f014`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: tres commits aplicados; gate `ok nucleo/recompilador 6.198s`, `ok nucleo/cpu 0.100s`.
+- Estado: HECHO. Siguiente vía: A210 en curso; test de la rama de tamaño del readback en curso (fase 4).

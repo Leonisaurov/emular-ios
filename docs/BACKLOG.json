@@ -6666,12 +6666,25 @@
       "prioridad": 4,
       "dependencias": ["B235-IDLE-ENDED-ALERTA-SINPAN"],
       "criterios_aceptacion": ["test con pan armado por began real fuera de la alerta (origen C0 leído del modelo) + touchesEnded@C1 pendiente sobre el control de la alerta (hit verificado por observable del modelo, texto previo capturado sin manipularlo; coords != origen declaradas): sonda fija el consumo+extracción por el bloque pan (pull/offset atribuidos a la sonda, ended extraído por la vía B138 excluyendo bypass), el eslabón de alerta no alcanzado, y ninguna acción de la alerta ejecutada (Diag UIAlertController/UIControl 0, pila y botones intactos)", "drenado/cierre: sin ended adicional tras la extracción (cola vacía), cierre rotulado exacto (Ejecutar con pasos asertados como hecho medido, o captura sin evento que cerrar si aplica), sin disparo espurio de acciones de la alerta; Δ por tramos con bases medidas", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B235 (suite completa ./maquina ./loader en verde), con el contraste frente a B235 (ended sin pan: eslabón inactivo por tracking, drenado único) y B227/B228/B233 (bloque pan consume+extrae/consume sin extraer sobre searchbar) declarado en el handoff"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "517ba6eb",
       "evidencia": "B235 integrada tras corrección criticada (ended sobre alerta sin pan: eslabón de alerta presente pero inactivo por guarda de tracking, abstención B160-corrección, drenado genérico único Δ1/0, ninguna acción de la alerta, cierre Ejecutar pasos==3 asertado, tests-only, PASS en destino) — con B235 la fila sin pan de la alerta queda en ended—; el ended sobre alerta CON pan armado desde fuera (precedencia del bloque pan sobre el eslabón, sin acción) no está fijado",
       "proxima_accion": "Medir ended sobre UIAlertController con pan armado desde fuera y fijar la precedencia del bloque pan (consume+extrae) sin ejecutar acciones de la alerta"
+    },
+    {
+      "id": "B237-IDLE-BEGAN-ALERTA-SINPAN",
+      "objetivo": "Medir la sonda idle con touchesBegan pendiente sobre un UIAlertController SIN pan armado (panActivo==false leído del modelo): fijar si la captura began de la alerta (dyld.go:4748 en esta rama, que exige UIAlertController activa) toma o no el began en la sonda, sin ejecutar ninguna acción/botón, y el drenado exacto por su vía real declarada",
+      "prioridad": 4,
+      "dependencias": ["B236-IDLE-ENDED-ALERTA-CONPAN"],
+      "criterios_aceptacion": ["test sin pan armado (panActivo==false y origen (0,0) leídos del modelo, sin began previo que arme el pan) con touchesBegan@C1 pendiente sobre el control de la alerta (hit verificado por observable del modelo, texto previo capturado sin manipularlo; coords declaradas): sonda fija si la captura began de la alerta lo toma o no (observable del modelo: alertaActivo y Diag UIAlertController/UIControl), sin ejecutar acciones de la alerta, con Δ atribuidos con bases medidas", "drenado/cierre: si el began queda pendiente, entrega exactamente una vez por su vía real declarada (conteo estricto, sin ejecutar acciones de la alerta y sin armar el pan salvo que la vía real declarada lo rearme, en cuyo caso se declara con su origen leído); cierre rotulado exacto (Ejecutar con pasos asertados como hecho medido, o captura sin evento que cerrar si aplica); sin ended adicional afirmado salvo exigido por la vía real y declarado", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B236 (suite completa ./maquina ./loader en verde), con el contraste frente a B235 (ended sin pan: eslabón inactivo por tracking) y B236 (ended con pan: bloque pan consume+extrae) declarado en el handoff"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "a0f05441",
+      "evidencia": "B236 integrada (ended sobre alerta con pan armado desde fuera: el bloque pan precede a la cadena, consume+extrae el ended y dispara el pull una vez; el eslabón de alerta ni se alcanza; ninguna acción de la alerta; cierre Ejecutar pasos==0 asertado; tests-only, PASS en destino) — con B236 la fila con pan de la alerta queda en ended—; el began sobre UIAlertController sin pan en sonda idle no está fijado (la captura began de la alerta dyld.go:4748 exige alerta activa, pero no se ha medido qué ocurre con un began pendiente sobre la alerta sin captura previa)",
+      "proxima_accion": "Medir began sobre UIAlertController sin pan por la sonda idle y fijar si la captura began de la alerta lo toma, la no-ejecución de acciones y el drenado exacto"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

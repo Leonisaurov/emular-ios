@@ -6809,12 +6809,25 @@
       "prioridad": 4,
       "dependencias": ["B243-IDLE-DRAG-ENDED-ALERTA-CONPAN"],
       "criterios_aceptacion": ["test sin pan armado (panActivo==false y origen (0,0) leídos del modelo, sin began previo) + cola de TRES eventos sobre el control de la alerta: touchesMoved@C1, touchesMoved@C2 y touchesEnded@C3 (hits por observable, texto previo capturado sin manipular; coords declaradas): sonda fija la retención de los tres por la guarda no-ended (cola 3→3 con los mismos ítems y el espejo sin recálculo por pan) y ΔToquesEntregados/ΔEventosBucle/arranques contra bases medidas", "sin ejecutar acciones de la alerta (Diag UIControl/botón/descartada 0, pila y botones intactos, Mensajes vacío; el contador de la línea única de dyld.go:4748 solo si la vía real lo emite, declarándolo) y sin ended adicional afirmado", "drenado/cierre: los tres eventos se entregan exactamente UNA vez cada uno por la vía real declarada (conteo estricto de ΔToquesEntregados=3, ni duplicado ni pérdida; el ended drenado por la vía genérica no dispara acción de la alerta porque alertaActivo==false), sin armar el pan; cierre rotulado exacto (Ejecutar con pasos asertados incondicionalmente como hecho medido, o captura sin evento que cerrar si aplica)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B243 (suite completa ./maquina ./loader en verde), con el contraste frente a B243 (misma secuencia con pan: cola 3→2 con extracción del ended, pull Δ1, drenado Δ2) y B242 (dos moved sin pan: cola 2→2, drenado Δ2) declarado en el handoff"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "a3e8f258",
       "evidencia": "B243 integrada (secuencia mixta dos moved + ended sobre alerta con pan: el bloque pan consume los moved sin extraerlos y EXTRAE el ended en el mismo despacho —cola 3→2 con espejo re-apuntado a C2—, pull único, drenado Δ2 en pasos==6 y el ended sin reaparecer; tests-only, PASS en destino) — con B243 la matriz con pan de la alerta cubre ended, began, moved, drag y mixta—; la misma secuencia SIN pan no está fijada (se espera que la guarda no-ended retenga los tres y el drenado genérico los entregue todos)",
       "proxima_accion": "Medir la secuencia mixta dos moved + ended sobre la alerta SIN pan y fijar la retención de los tres y su drenado"
+    },
+    {
+      "id": "B245-IDLE-BEGAN-ENDED-ALERTA-ACCION",
+      "objetivo": "Cubrir por primera vez la rama de ACCIÓN de la alerta en la sonda idle: began y ended pendientes sobre el MISMO botón del UIAlertController (sin pan) para medir que la captura began marca tracking y que el ended drenado ejecuta la acción del botón (Diag «botón … -> IMP» y «descartada tras botón»), con la alerta descartada y sin disparo espurio de la otra acción",
+      "prioridad": 3,
+      "dependencias": ["B244-IDLE-DRAG-ENDED-ALERTA-SINPAN"],
+      "criterios_aceptacion": ["test sin pan (panActivo==false y origen (0,0) leídos del modelo) con touchesBegan@C1 y touchesEnded@C2 DENTRO del mismo botón de la alerta (hit por observable sobre el frame del botón, texto previo capturado sin manipular; coords declaradas): la sonda retiene ambos (o la vía real medida) con Δ atribuidos y bases medidas", "drenado/cierre: el ended entregado ejecuta EXACTAMENTE UNA acción de la alerta (Diag «botón 0 -> IMP» o el índice real leído, cuenta 1; «descartada tras botón» 1; la otra acción 0) y la alerta queda descartada según el modelo (pila modal y estado de alerta leídos antes/después); el began previo no se duplica; sin ended adicional afirmado; cierre rotulado exacto (Ejecutar con pasos asertados incondicionalmente como hecho medido, o captura sin evento que cerrar si aplica), declarando el reparto de pasos si excede lo esperado por evento (lección B244: si un conteo se sale del patrón 3 pasos/evento, se traza antes de fijarlo)", "el IMP de la acción ejecutada se stubea en el fixture con `bx lr` ARM coherente con el modo real del método (lección B244) y se declara; sin ejecutar código de producción distinto al de la vía real", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B244 (suite completa ./maquina ./loader en verde), con el contraste frente a B237/B240 (began sin ejecutar acción) y B235/B244 (ended sin tracking) declarado en el handoff"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "1b0aef88",
+      "evidencia": "B244 integrada tras traza exigida (secuencia mixta sin pan: la guarda no-ended es inaplicable con el espejo en ended y la abstención retiene los TRES —cola 3→3—, que se drenan en los pasos 1/3/6 y cierran en el 9; el valor inicial 329 era un artefacto del fixture —IMP ended en ARM con solo el halfword Thumb escrito— corregido con IMP propio 0x7120 + bx lr ARM; tests-only, PASS en destino): con B244 la alerta queda cubierta en ended, began, moved y drag con y sin pan, más la secuencia mixta en ambos modos, siempre SIN ejecutar acciones",
+      "proxima_accion": "Medir began+ended sobre el mismo botón de la alerta y fijar la ejecución de la acción y el descarte por la vía real"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

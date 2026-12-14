@@ -382,3 +382,67 @@ func factorGLC14(enum uint32) uint32 {
 		return factorC14Cero
 	}
 }
+
+// --- Cull por segmento (fase 2) ---
+//
+// Los enum del motor y de WebGL2 coinciden numéricamente para cullFace:
+// 0x404=GL_FRONT, 0x405=GL_BACK, 0x408=GL_FRONT_AND_BACK (frameworks.go:31).
+// Para frontFace NO coinciden semánticamente: el motor etiqueta 0x900
+// como CCW (frameworks.go:30) pero esCaraTrasera declara frontal la
+// orientación cross<0 cuando CaraFrontal==0x900 (gl.go:1066-1068), que
+// en WebGL es GL_CW (0x0900, y creciente hacia arriba en window coords).
+// Por eso el mapa pasa 0x900→GL_CW y 0x901→GL_CCW; el test
+// determinista de orientación comprueba esta inversión.
+const (
+	c14CaraMotorCCW uint32 = 0x900 // etiqueta del motor; equivale a GL_CW
+	c14CaraMotorCW  uint32 = 0x901 // etiqueta del motor; equivale a GL_CCW
+	c14GLFront      uint32 = 0x404
+	c14GLBack       uint32 = 0x405
+	c14GLFrontBack  uint32 = 0x408
+	c14GLCW         uint32 = 0x900 // GL_CW en WebGL
+	c14GLCCW        uint32 = 0x901 // GL_CCW en WebGL
+)
+
+// estadoCullC14 es el estado de CULL_FACE vigente para un lote.
+// activo=false reproduce la base C12: el backend no llama a enable/
+// disable(CULL_FACE), frontFace ni cullFace. front y modo son ya los
+// GLenum que acepta WebGL2.
+type estadoCullC14 struct {
+	activo bool
+	front  uint32
+	modo   uint32
+}
+
+// mapaCullC14 traduce la instantánea del motor a estado GL, con la
+// misma guarda que esCaraTrasera: sin CullActivo o con Proyeccion00
+// <= 0.05 no se recorta (gl.go:1061; el pase 2D es ortográfico).
+//
+// filasInvertidas indica que quien entrega los vértices numera la
+// fila 0 arriba, invirtiendo el signo del área. pixNDC (gl.go:186-189)
+// numera la fila 0 en NDC -1 —igual que readPixels—, así que el
+// backend WebGL2 llama siempre con false. El caso true existe para
+// probar que el mapeo se ajusta si esa convención cambiara.
+func mapaCullC14(inst InstantaneaGL, filasInvertidas bool) estadoCullC14 {
+	if !inst.CullActivo || inst.Proyeccion00 <= 0.05 {
+		return estadoCullC14{}
+	}
+	front := uint32(c14GLCCW)
+	if inst.CaraFrontal == c14CaraMotorCCW {
+		front = c14GLCW
+	}
+	if filasInvertidas {
+		if front == c14GLCW {
+			front = c14GLCCW
+		} else {
+			front = c14GLCW
+		}
+	}
+	modo := uint32(c14GLBack)
+	switch inst.CullModo {
+	case 0x404: // GL_FRONT
+		modo = c14GLFront
+	case 0x408: // GL_FRONT_AND_BACK
+		modo = c14GLFrontBack
+	}
+	return estadoCullC14{activo: true, front: front, modo: modo}
+}

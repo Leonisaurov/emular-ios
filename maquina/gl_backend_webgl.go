@@ -73,6 +73,14 @@ type BackendWebGL2 struct {
 	mezclaPendOK bool
 	mezclaGL     estadoMezclaC14 // último estado aplicado al contexto
 
+	// Recorte del lote pendiente (fase 2). Igual que la mezcla: solo
+	// se toca con ablacion.Cull activa; con la bandera apagada no se
+	// lee la instantánea, no hay flushes nuevos y no se emite ninguna
+	// llamada a CULL_FACE/frontFace/cullFace.
+	cullPend   estadoCullC14
+	cullPendOK bool
+	cullGL     estadoCullC14 // último estado aplicado al contexto
+
 	// Contadores separados (crítica C3): subidasLote cuenta SOLO los
 	// bufferData del lote; las texImage2D van aparte en
 	// subidasTextura y no inflan la métrica de lote por cuadro.
@@ -158,8 +166,10 @@ func (b *BackendWebGL2) Nombre() string { return "webgl2" }
 
 // SetAblacionC14 fija qué estados del motor aplica este backend. No
 // llamarla, o llamarla con AblacionC14{} (todo false), reproduce la base
-// C12 sin cambiar ni una llamada GL: ni enable/disable de BLEND, ni
-// blendFunc, ni flushes por cambio de estado de mezcla.
+// C12 sin cambiar ni una llamada GL: ni enable/disable de BLEND ni de
+// CULL_FACE, ni blendFunc/frontFace/cullFace, ni flushes por cambio de
+// estado. Cull se decide por lote con la misma guarda que el motor
+// (InstantaneaGL.CullActivo y Proyeccion00, gl.go:1060-1076).
 func (b *BackendWebGL2) SetAblacionC14(a AblacionC14) { b.ablacion = a }
 
 // registrarMezclaC14 detecta cambios del estado de mezcla entre
@@ -202,6 +212,51 @@ func (b *BackendWebGL2) aplicarMezclaC14(m estadoMezclaC14) {
 	if m.activo && (m.src != b.mezclaGL.src || m.dst != b.mezclaGL.dst) {
 		b.gl.Call("blendFunc", m.src, m.dst)
 		b.mezclaGL.src, b.mezclaGL.dst = m.src, m.dst
+	}
+}
+
+// registrarCullC14 detecta cambios del estado de recorte entre
+// primitivas. Como en registrarMezclaC14, un cambio a mitad de lote
+// descarga lo acumulado con el estado anterior y abre un lote nuevo.
+// filasInvertidas=false: el backend dibuja NDC con la fila 0 abajo,
+// igual que pixNDC y readPixels (gl.go:186-189, gl_backend_webgl.go
+// LeerPixeles). Con la bandera apagada es un no-op estricto.
+func (b *BackendWebGL2) registrarCullC14(inst InstantaneaGL) {
+	if !b.ablacion.Cull {
+		return
+	}
+	estado := mapaCullC14(inst, false)
+	if b.cullPendOK && estado != b.cullPend {
+		b.PresentarLote()
+	}
+	b.cullPend, b.cullPendOK = estado, true
+}
+
+// aplicarCullC14 fija en GL el estado del lote que se va a dibujar.
+// Solo se llama con la bandera activa. Compara contra cullGL (estado
+// real del contexto: CULL_FACE arranca desactivado en el constructor)
+// para no repetir llamadas; frontFace y cullFace persisten entre
+// enable/disable, así que solo se reenvían si cambiaron. Con
+// CULL_FACE desactivado no se tocan esos dos estados, como en la base.
+func (b *BackendWebGL2) aplicarCullC14(c estadoCullC14) {
+	if c.activo != b.cullGL.activo {
+		if c.activo {
+			b.gl.Call("enable", b.gl.Get("CULL_FACE"))
+		} else {
+			b.gl.Call("disable", b.gl.Get("CULL_FACE"))
+		}
+		b.cullGL.activo = c.activo
+	}
+	if !c.activo {
+		return
+	}
+	if c.front != b.cullGL.front {
+		b.gl.Call("frontFace", c.front)
+		b.cullGL.front = c.front
+	}
+	if c.modo != b.cullGL.modo {
+		b.gl.Call("cullFace", c.modo)
+		b.cullGL.modo = c.modo
 	}
 }
 
@@ -320,6 +375,7 @@ func (b *BackendWebGL2) prepararViewport(inst InstantaneaGL) {
 func (b *BackendWebGL2) Punto(inst InstantaneaGL, v VerticeGL) {
 	b.prepararViewport(inst)
 	b.registrarMezclaC14(inst)
+	b.registrarCullC14(inst)
 	z := zDeOrdenC2(b.orden)
 	b.orden++
 	b.puntosLote = agregarVertice(b.puntosLote, v, z, inst.ColorActual)
@@ -329,6 +385,7 @@ func (b *BackendWebGL2) Punto(inst InstantaneaGL, v VerticeGL) {
 func (b *BackendWebGL2) TrianguloPlano(inst InstantaneaGL, a, bb, c VerticeGL) {
 	b.prepararViewport(inst)
 	b.registrarMezclaC14(inst)
+	b.registrarCullC14(inst)
 	z := zDeOrdenC2(b.orden)
 	b.orden++
 	for _, v := range []VerticeGL{a, bb, c} {
@@ -340,6 +397,7 @@ func (b *BackendWebGL2) TrianguloPlano(inst InstantaneaGL, a, bb, c VerticeGL) {
 func (b *BackendWebGL2) TrianguloTexturizado(inst InstantaneaGL, a, bb, c VerticeGL) {
 	b.prepararViewport(inst)
 	b.registrarMezclaC14(inst)
+	b.registrarCullC14(inst)
 	// Una textura por flush: cambiar de identidad descarga el lote
 	// pendiente (con la instantánea anterior) antes de acumular.
 	if b.texPendOK && len(b.texLote) > 0 && ClaveTexturaC2(inst) != ClaveTexturaC2(b.texPend) {
@@ -366,10 +424,13 @@ func (b *BackendWebGL2) PresentarLote() {
 	if nPlano+nTex+nPuntos == 0 {
 		return
 	}
-	// Estado de mezcla del lote antes de cualquier draw. Con la bandera
-	// apagada este bloque no existe en la secuencia de llamadas GL.
+	// Estados del lote antes de cualquier draw. Con las banderas
+	// apagadas estos bloques no existen en la secuencia de llamadas GL.
 	if b.ablacion.Blend {
 		b.aplicarMezclaC14(b.mezclaPend)
+	}
+	if b.ablacion.Cull {
+		b.aplicarCullC14(b.cullPend)
 	}
 	if nTex > 0 {
 		b.subirTextura(b.texPend)
@@ -412,6 +473,7 @@ func (b *BackendWebGL2) PresentarLote() {
 	b.planoLote, b.texLote, b.puntosLote = b.planoLote[:0], b.texLote[:0], b.puntosLote[:0]
 	b.texPendOK = false
 	b.mezclaPendOK = false
+	b.cullPendOK = false
 }
 
 // ponerAtributo enlaza un atributo al buffer del lote ya enlazado.

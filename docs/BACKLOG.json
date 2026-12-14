@@ -6770,12 +6770,25 @@
       "prioridad": 4,
       "dependencias": ["B241-IDLE-DRAG-ALERTA-CONPAN"],
       "criterios_aceptacion": ["test sin pan armado (panActivo==false y origen (0,0) leídos del modelo, sin began previo) con DOS touchesMoved@C1 y @C2 pendientes sobre el control de la alerta (hits por observable, texto previo capturado sin manipular; coords declaradas): sonda fija el freno por la guarda no-ended antes del bloque pan, de la cadena y del eslabón de alerta, con los DOS moved retenidos (cola 2 medida y espejo anclado en el último), ΔToquesEntregados/ΔEventosBucle/arranques contra bases medidas", "sin ejecutar acciones de la alerta (Diag UIControl/botón/descartada 0, pila y botones intactos, Mensajes vacío; el contador de la línea única de dyld.go:4748 solo si la vía real lo emite, declarándolo) y sin ended adicional afirmado", "drenado/cierre: los dos moved se entregan exactamente una vez cada uno por la vía real declarada (conteo estricto de ΔToquesEntregados: ni duplicado ni pérdida), sin armar el pan y sin disparo espurio; cierre rotulado exacto (Ejecutar con pasos asertados incondicionalmente como hecho medido, o captura sin evento que cerrar si aplica)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B241 (suite completa ./maquina ./loader en verde), con el contraste frente a B241 (drag con pan: cola 2→2 sin extracción, pull único, drenado 2 en 6 pasos) y B238 (un moved sin pan: guarda no-ended, drenado Δ1 en 3 pasos) declarado en el handoff"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "37db7545",
       "evidencia": "B241 integrada (drag de dos moved sobre alerta con pan: el bloque pan consume ambos sin extraerlos —cola 2→2 con espejo anclado en C2—, dispara el pull una sola vez y no alcanza el eslabón de alerta; los dos moved retenidos se drenan una vez cada uno por el endpoint genérico, Δ2/0, cierre Ejecutar pasos==6 asertado; tests-only, PASS en destino) — con B241 la fila con pan de la alerta cubre ended, moved, began y drag—; el drag sin pan sobre la alerta no está fijado (se espera el patrón de B238: guarda no-ended frena y drenado genérico de ambos)",
       "proxima_accion": "Medir drag (dos moved) sobre la alerta sin pan y fijar el freno no-ended con dos moved retenidos y el drenado de ambos"
+    },
+    {
+      "id": "B243-IDLE-DRAG-ENDED-ALERTA-CONPAN",
+      "objetivo": "Medir una secuencia mixta en la sonda idle: DOS touchesMoved y un touchesEnded pendientes sobre un UIAlertController CON pan armado desde fuera (coords != origen), fijando que el bloque pan consume los moved sin extraerlos y EXTRAE el ended en el mismo despacho, con pull único, sin alcanzar el eslabón de alerta y con el drenado exacto de los dos moved retenidos",
+      "prioridad": 4,
+      "dependencias": ["B242-IDLE-DRAG-ALERTA-SINPAN"],
+      "criterios_aceptacion": ["test con pan armado por began real fuera de la alerta (origen y panScroll leídos del modelo) + cola de TRES eventos: touchesMoved@C1, touchesMoved@C2 y touchesEnded@C3 todos sobre el control de la alerta (hits por observable, texto previo capturado sin manipular; coords != origen declaradas): sonda fija el consumo sin extracción de los moved y la EXTRACCIÓN del ended por la vía B138 en el mismo despacho (cola 3→2 con el ended fuera y los dos moved dentro, espejo recolocado según el modelo), pull disparado una sola vez y Δ atribuidos con bases medidas", "sin ejecutar acciones de la alerta (Diag UIControl/botón/descartada 0, pila y botones intactos, Mensajes vacío; el contador de la línea única de dyld.go:4748 solo si la vía real lo emite, declarándolo) y sin ended adicional afirmado", "drenado/cierre: los dos moved retenidos se entregan exactamente una vez cada uno por la vía real declarada (conteo estricto de ΔToquesEntregados, sin duplicar ni perder) y el ended extraído NO reaparece; cierre rotulado exacto (Ejecutar con pasos asertados incondicionalmente como hecho medido, o captura sin evento que cerrar si aplica)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B242 (suite completa ./maquina ./loader en verde), con el contraste frente a B241 (dos moved con pan: cola 2→2, drenado Δ2 en 6 pasos) y B236 (ended con pan: cola 1→0, extracción del ended, pasos 0) declarado en el handoff"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "1927ae77",
+      "evidencia": "B242 integrada (drag de dos moved sobre alerta SIN pan: la guarda no-ended dyld.go:7586 frena la sonda antes del bloque pan, la cadena y el eslabón sin consumir —cola 2→2 con espejo anclado en C2—, arranques 0; el drenado genérico entrega cada moved UNA vez, Δ2/0, sin acción de la alerta ni armar el pan, cierre Ejecutar pasos==6 asertado; tests-only, PASS en destino) — con B242 la matriz de la alerta cubre ende+began+moved+drag con y sin pan en celdas de un solo tipo de evento—; la secuencia mixta (moved + ended en la misma cola con pan) no está fijada",
+      "proxima_accion": "Medir la secuencia mixta dos moved + ended sobre la alerta con pan y fijar la extracción del ended junto al consumo de los moved"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

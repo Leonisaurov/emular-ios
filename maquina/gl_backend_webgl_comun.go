@@ -346,3 +346,39 @@ type AblacionC14 struct {
 	Cull  bool
 	Z     bool
 }
+
+// Factores de glBlendFunc que el motor declara en gl_mezcla.go:13-43.
+// Son los GLenum numéricos estándar, así que WebGL2 los acepta
+// directamente en blendFunc; se nombran aquí para que el mapeo sea
+// explícito y testeable sin syscall/js.
+const (
+	factorC14Cero                 uint32 = 0x0   // GL_ZERO
+	factorC14Uno                  uint32 = 0x1   // GL_ONE
+	factorC14ColorFuente          uint32 = 0x300 // GL_SRC_COLOR
+	factorC14UnoMenosColorFuente  uint32 = 0x301 // GL_ONE_MINUS_SRC_COLOR
+	factorC14AlfaFuente           uint32 = 0x302 // GL_SRC_ALPHA
+	factorC14UnoMenosAlfaFuente   uint32 = 0x303 // GL_ONE_MINUS_SRC_ALPHA
+	factorC14AlfaDestino          uint32 = 0x304 // GL_DST_ALPHA
+	factorC14UnoMenosAlfaDestino  uint32 = 0x305 // GL_ONE_MINUS_DST_ALPHA
+	factorC14ColorDestino         uint32 = 0x306 // GL_DST_COLOR
+	factorC14UnoMenosColorDestino uint32 = 0x307 // GL_ONE_MINUS_DST_COLOR
+	factorC14AlfaFuenteSaturada   uint32 = 0x308 // GL_SRC_ALPHA_SATURATE
+)
+
+// factorGLC14 traduce el factor de mezcla del motor (BlendSrc/BlendDst)
+// al GLenum que espera WebGL2. Los once factores declarados por el
+// motor son ya ese GLenum y pasan intactos; cualquier modo no
+// soportado cae a GL_ZERO (0x0), que SÍ está declarado en
+// gl_mezcla.go:14-16 — nunca a un cero silencioso sin significado.
+func factorGLC14(enum uint32) uint32 {
+	switch enum {
+	case factorC14Cero, factorC14Uno, factorC14ColorFuente,
+		factorC14UnoMenosColorFuente, factorC14AlfaFuente,
+		factorC14UnoMenosAlfaFuente, factorC14AlfaDestino,
+		factorC14UnoMenosAlfaDestino, factorC14ColorDestino,
+		factorC14UnoMenosColorDestino, factorC14AlfaFuenteSaturada:
+		return enum
+	default:
+		return factorC14Cero
+	}
+}

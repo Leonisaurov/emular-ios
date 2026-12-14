@@ -66,6 +66,13 @@ type BackendWebGL2 struct {
 	// Cero = base C12: el backend no introduce ninguna llamada GL nueva.
 	ablacion AblacionC14
 
+	// Mezcla del lote pendiente (fase 1). Solo se toca cuando
+	// ablacion.Blend está activa; con la bandera apagada todo queda en
+	// su valor cero y PresentarLote no añade ninguna llamada GL.
+	mezclaPend   estadoMezclaC14
+	mezclaPendOK bool
+	mezclaGL     estadoMezclaC14 // último estado aplicado al contexto
+
 	// Contadores separados (crítica C3): subidasLote cuenta SOLO los
 	// bufferData del lote; las texImage2D van aparte en
 	// subidasTextura y no inflan la métrica de lote por cuadro.
@@ -85,6 +92,14 @@ type programaGL struct {
 	aUv    int
 	aColor int
 	uTex   js.Value
+}
+
+// estadoMezclaC14 es el estado de glBlendFunc vigente para un lote. Los
+// src/dst ya están mapeados a GLenum con factorGLC14.
+type estadoMezclaC14 struct {
+	activo bool
+	src    uint32
+	dst    uint32
 }
 
 var _ BackendGL = (*BackendWebGL2)(nil)
@@ -146,6 +161,49 @@ func (b *BackendWebGL2) Nombre() string { return "webgl2" }
 // C12 sin cambiar ni una llamada GL: ni enable/disable de BLEND, ni
 // blendFunc, ni flushes por cambio de estado de mezcla.
 func (b *BackendWebGL2) SetAblacionC14(a AblacionC14) { b.ablacion = a }
+
+// registrarMezclaC14 detecta cambios del estado de mezcla entre
+// primitivas. Si el estado cambia a mitad de lote, descarga lo acumulado
+// con el estado anterior —la misma ventana que el cambio de identidad de
+// textura en :274-276— y abre un lote nuevo. Con la bandera apagada es
+// un no-op: no lee la instantánea, no cambia contadores y no añade ni un
+// flush, de modo que la secuencia de llamadas GL es la de la base C12.
+func (b *BackendWebGL2) registrarMezclaC14(inst InstantaneaGL) {
+	if !b.ablacion.Blend {
+		return
+	}
+	estado := estadoMezclaC14{activo: inst.BlendActivo,
+		src: factorGLC14(inst.BlendSrc), dst: factorGLC14(inst.BlendDst)}
+	if !estado.activo {
+		// Con BLEND desactivado src/dst no afectan al resultado: los
+		// normaliza para no provocar flushes por cambios irrelevantes.
+		estado.src, estado.dst = 0, 0
+	}
+	if b.mezclaPendOK && estado != b.mezclaPend {
+		b.PresentarLote()
+	}
+	b.mezclaPend, b.mezclaPendOK = estado, true
+}
+
+// aplicarMezclaC14 fija en GL el estado del lote que se va a dibujar.
+// Solo se llama con la bandera activa. Compara contra mezclaGL (estado
+// real del contexto, empezando por el disable(BLEND) del constructor)
+// para no emitir llamadas redundantes; blendFunc persiste entre
+// enable/disable, así que solo se reenvía si el factor cambió.
+func (b *BackendWebGL2) aplicarMezclaC14(m estadoMezclaC14) {
+	if m.activo != b.mezclaGL.activo {
+		if m.activo {
+			b.gl.Call("enable", b.gl.Get("BLEND"))
+		} else {
+			b.gl.Call("disable", b.gl.Get("BLEND"))
+		}
+		b.mezclaGL.activo = m.activo
+	}
+	if m.activo && (m.src != b.mezclaGL.src || m.dst != b.mezclaGL.dst) {
+		b.gl.Call("blendFunc", m.src, m.dst)
+		b.mezclaGL.src, b.mezclaGL.dst = m.src, m.dst
+	}
+}
 
 // InformacionRenderizador describe el renderer WebGL efectivo
 // (p. ej. SwiftShader en el Chrome headless de CDP o la GPU real), para
@@ -261,6 +319,7 @@ func (b *BackendWebGL2) prepararViewport(inst InstantaneaGL) {
 
 func (b *BackendWebGL2) Punto(inst InstantaneaGL, v VerticeGL) {
 	b.prepararViewport(inst)
+	b.registrarMezclaC14(inst)
 	z := zDeOrdenC2(b.orden)
 	b.orden++
 	b.puntosLote = agregarVertice(b.puntosLote, v, z, inst.ColorActual)
@@ -269,6 +328,7 @@ func (b *BackendWebGL2) Punto(inst InstantaneaGL, v VerticeGL) {
 
 func (b *BackendWebGL2) TrianguloPlano(inst InstantaneaGL, a, bb, c VerticeGL) {
 	b.prepararViewport(inst)
+	b.registrarMezclaC14(inst)
 	z := zDeOrdenC2(b.orden)
 	b.orden++
 	for _, v := range []VerticeGL{a, bb, c} {
@@ -279,6 +339,7 @@ func (b *BackendWebGL2) TrianguloPlano(inst InstantaneaGL, a, bb, c VerticeGL) {
 
 func (b *BackendWebGL2) TrianguloTexturizado(inst InstantaneaGL, a, bb, c VerticeGL) {
 	b.prepararViewport(inst)
+	b.registrarMezclaC14(inst)
 	// Una textura por flush: cambiar de identidad descarga el lote
 	// pendiente (con la instantánea anterior) antes de acumular.
 	if b.texPendOK && len(b.texLote) > 0 && ClaveTexturaC2(inst) != ClaveTexturaC2(b.texPend) {
@@ -304,6 +365,11 @@ func (b *BackendWebGL2) PresentarLote() {
 	nPuntos := len(b.puntosLote) / floatsPorVertice
 	if nPlano+nTex+nPuntos == 0 {
 		return
+	}
+	// Estado de mezcla del lote antes de cualquier draw. Con la bandera
+	// apagada este bloque no existe en la secuencia de llamadas GL.
+	if b.ablacion.Blend {
+		b.aplicarMezclaC14(b.mezclaPend)
 	}
 	if nTex > 0 {
 		b.subirTextura(b.texPend)
@@ -345,6 +411,7 @@ func (b *BackendWebGL2) PresentarLote() {
 	}
 	b.planoLote, b.texLote, b.puntosLote = b.planoLote[:0], b.texLote[:0], b.puntosLote[:0]
 	b.texPendOK = false
+	b.mezclaPendOK = false
 }
 
 // ponerAtributo enlaza un atributo al buffer del lote ya enlazado.

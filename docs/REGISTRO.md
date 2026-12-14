@@ -22744,3 +22744,10 @@
 - Comando: `git cherry-pick f3bc256f 2cba13ac`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestIdleBeganBoton0EndedBoton1B253 -v ./maquina/`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`.
 - Salida: `[main 9f85b406]`, `[main 71d766f3]`; focal `--- PASS` (`pasos=4`, `pila=0`); suite `ok nucleo/maquina 8.990s`, `ok nucleo/loader 0.093s`.
 - Estado: HECHO. Siguiente vía: A203 en curso; B254 asignada.
+
+### 2026-12-14 10:42 — B254 integrada (botones distintos con pan); B255 asignada
+- Objetivo: integrar B254 (mitad CON pan del cruce de botones distintos) y abrir el pendiente 4 de B249.
+- Hecho: cherry-pick `62879d68`+`ad7a3fa7` (tests-only, 543 + 196, 0 borrados) → `main` (`cd994348`..`17aedadb`). Resultado: con pan armado, `ended@C2=(225,308)` (índice 1, la misma coordenada que en B253 disparaba «aceptar:») es **extraído por el bloque pan antes de la captura de la alerta** (cola 2→1, espejo recalculado a began@C1), con pull único (`arranques=1`) y **ninguna acción ni descarte** (`boton0=0`, `boton1=0`, `descartada0/1=0`, pila **1→1**, `alertaCandidata` intacto); el began retenido se entrega una vez sin abrir evento (`captura=1`, `alertaDiag=1` solo con el gesto) y el cierre queda en `pasos==1` trazado (1 began + 0 ended + 0 evento), coherente con B248/B250/B252 y distinto de los 4 de B253. El crítico confirmó la precedencia y que la aserción de acción/descarte habría fallado si el ended hubiera llegado a la captura. Condición del crítico (re-ejecutar la suite en destino) cumplida: focal PASS y suite `./maquina ./loader` verde (`3.802s/0.079s`). Creada B255 (pendiente 4: moved con tracking armado por un began previo).
+- Comando: `git cherry-pick 62879d68 ad7a3fa7`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestIdleBoton0Boton1ConPanB254 -v ./maquina/`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`.
+- Salida: `[main cd994348]`, `[main 17aedadb]`; focal `PASS` (`pasos=1`, `pila=1`); suite `ok nucleo/maquina 3.802s`, `ok nucleo/loader 0.079s`.
+- Estado: HECHO. Siguiente vía: A203 en curso; B255 asignada.

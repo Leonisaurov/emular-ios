@@ -19140,9 +19140,15 @@
     restaura `m.eventoRetorno` como lo escribe `Nueva`
     (`maquina.go:630-632`) porque el drenado abre TRES eventos
     genéricos que deben cerrar por `SvcEventoFin`; stub Thumb `bx lr`
-    `0x4770`@`0x7100` para los IMP moved/ended `0x7101` y stubs ARM
-    `bx lr`@`0x7600`/`0x7610` (NINGUNO ejercido), sin tocar
-    producción ni alterar observable alguno.
+    `0x4770`@`0x7100` para el IMP moved `0x7101` y, TRAS EL
+    SEGUIMIENTO, stub ARM `bx lr` `0xE12FFF1E`@`0x7120` con el IMP
+    del ended reasignado a `0x7120` (`pullrefresh_despachar_b137_test.go:28594-28596`,
+    arreglo de fixture tests-only declarado: en `crearAlertaB36`
+    `alerta_b36_test.go:43` el ended era ARM `0x7100`, misma base que
+    el moved Thumb, y el stub Thumb dejaba al huésped recorrer 321
+    palabras hasta el `bx lr` de `0x7600`); stubs ARM
+    `bx lr`@`0x7600`/`0x7610` (NINGUNO ejercido tras el arreglo), sin
+    tocar producción ni alterar observable alguno.
   - Sonda MEDIDA (`DespacharEventoUI`): bases leídas antes del tramo
     arranques=0, UIControl=0, UIAlertController=0,
     «botón/descartada»=0, «gesto iniciado»=0. Estado ANTES: cola=3
@@ -19163,7 +19169,8 @@
     `Ejecutar` en terminada: se entregan exactamente UNA vez CADA
     uno por la cadena genérica con handler —endpoint
     `enviarToqueSelector` (`dyld.go:5498-5501`: inicia el evento del
-    IMP `0x7101` e incrementa `ToquesEntregados`, NO suma
+    IMP `0x7101` en los moved y `0x7120` en el ended tras el arreglo
+    de fixture, e incrementa `ToquesEntregados`, NO suma
     `EventosBucle`)—, sin pan armado (`:5360` exige began, `:5374`
     exige panActivo), Δ `ToquesEntregados` drenado==3 (ni duplicado
     ni pérdida) y Δ`EventosBucle` drenado==0 contra sus bases. El
@@ -19180,13 +19187,42 @@
     `EventosBucle`==0.
   - Vía de cierre exacta: SOLO `Ejecutar` en terminada, SIN rama
     fallback de arnés en el código (condición de destino en B189):
-    pasos==329 ASERTADOS incondicionalmente como HECHO MEDIDO
-    (FIRST-MEASURE en el primer focal que pasó, sin aislar el
-    mecanismo de consumo de pasos de esta entrega terminada —lección
-    B230-fix—). Los TRES eventos cerraron por `SvcEventoFin` al
-    retornar el IMP a `eventoRetorno`: `activo=false cola=0` tras los
-    329 pasos. No se afirma cierre sobre evento ajeno a esta celda
-    ni ended adicional.
+    pasos==9 ASERTADOS incondicionalmente como HECHO MEDIDO tras la
+    corrección del fixture (FIRST-MEASURE del nuevo valor, sin
+    aislar el mecanismo de consumo de pasos —lección B230-fix—). Los
+    TRES eventos cerraron por `SvcEventoFin` (`maquina.go:1916-1919`)
+    al retornar el IMP a `eventoRetorno` (`maquina.go:630-632`):
+    `activo=false cola=0` tras los 9 pasos. No se afirma cierre sobre
+    evento ajeno a esta celda ni ended adicional.
+  - Atribución de los pasos por traza (SEGUIMIENTO B244, medido con
+    `t.Logf` por iteración dentro del test, traza retirada antes de
+    cerrar): los Δ`ToquesEntregados` pasan a 1 en el PASO 1
+    (`moved@C1`, PC `0x7101`, cola 3→2), a 2 en el PASO 3
+    (`moved@C2`, PC `0x7101`, cola 2→1) y a 3 en el PASO 6
+    (`ended@C3`, PC `0x7120`, cola 1→0); Δ`EventosBucle`==0 en los
+    nueve. Recuentos del bucle con el fixture corregido: 8 pasos con
+    `EventoActivo==true`, 4 con `cola==0` (pasos 6, 7, 8 y 9) y
+    exactamente 1 (`paso 9`, el cierre) con
+    `cola==0 && EventoActivo==false` —el bucle NO se quedó girando
+    con la cola vacía—. El PC del paso 8 es
+    `0xFFE0` (trampolina) y el del paso 9 `0xFFE4`, con
+    `terminada=true` y una entrada nueva en Diag (28 vs 27),
+    trazable a `SvcEventoFin`/`FinalizarEvento`
+    (`maquina.go:1916-1919`). Veredicto: el valor anterior de 329
+    era un ARTEFACTO DEL FIXTURE, no un tramo estructural: con el IMP
+    ended `0x7100` en estado ARM (`alerta_b36_test.go:43`) y solo el
+    halfword Thumb `0x4770` escrito en esa dirección, la traza mostró
+    los mismos entregas en pasos 1/3/6 (PC `0x7101`/`0x7101`/`0x7100`)
+    y después 323 pasos con `cola==0 && EventoActivo==true` en los
+    que el PC avanzó de 4 en 4 desde `0x7100` hasta `0x7600`
+    (321 palabras, la última el `bx lr` ARM del delegado
+    «cancelar:»), seguidos de los pasos de trampolina `0xFFE0`/`0xFFE4`.
+    Ningún evento quedó sin cerrar ni hubo bucle del huésped en la
+    producción: el recorrido era ejecución de palabras no-op del
+    propio stub incompleto del test. La corrección tests-only
+    (`impEndedB244=0x7120` con `bx lr` ARM propio,
+    `pullrefresh_despachar_b137_test.go:28594-28596`) conserva selector,
+    cola, contadores y Diag medidos y reduce el drenado a 9 pasos.
   - Contraste obligatorio: B243 (MISMA secuencia moved@C1/moved@C2/
     ended@C3 CON pan armado desde C0) fijó cola 3→2: el bloque pan
     consumió los moved SIN extraerlos y EXTRAE el ended por B138 en
@@ -19194,7 +19230,7 @@
     pull UNA vez (arranques Δ1) y drenó DOS moved en pasos==6 con Δ
     entregados==2. Aquí, SIN pan, NO hay extracción (cola 3→3,
     espejo sigue en C3 ended), arranques Δ0 y se drenan los TRES en
-    pasos==329 con Δ entregados==3: la diferencia es el pan (que en
+    pasos==9 con Δ entregados==3: la diferencia es el pan (que en
     B243 consume/extrae) y el ended entregado por la vía genérica,
     no una acción de la alerta (captura==0 en ambos).
     B242 (DOS moved SIN pan, sin ended) fijó cola 2→2 por la guarda
@@ -19202,21 +19238,25 @@
     moved en pasos==6 con Δ entregados==2. Aquí el espejo es el
     ended, la guarda no-ended NO aplica y retorna la abstención
     `:7645`, de modo que el tercer evento permanece y se drena también
-    (3→3 vs 2→2; Δ3 vs Δ2; pasos 329 vs 6).
+    (3→3 vs 2→2; Δ3 vs Δ2; pasos 9 vs 6: 3 pasos por evento, ahora
+    también para el ended tras corregir su stub ARM).
+    B238 (un moved sin pan) fijó Δ1 en pasos==3: B244 es exactamente
+    la suma de las tres entregas (3+3+3=9 pasos), sin el tramo extra
+    que produjo el stub incompleto del primer intento (329 pasos).
   - Verificación literal:
     ```
     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestIdleDragEndedAlertaSinPanB244 -v ./maquina/
     === RUN   TestIdleDragEndedAlertaSinPanB244
-        pullrefresh_despachar_b137_test.go:28674: tras montaje B244: terminada=true latch=false panActivo=false origen=(0,0) cola=[{x:95 y:304 sel:touchesMoved:withEvent: vista:0 bypass:false} {x:95 y:320 sel:touchesMoved:withEvent: vista:0 bypass:false} {x:95 y:308 sel:touchesEnded:withEvent: vista:0 bypass:false}] tocoPendiente=true espejo=(95,308,"touchesEnded:withEvent:") pilaModal=1 C1=(95,304) C2=(95,320) C3=(95,308)
-        pullrefresh_despachar_b137_test.go:28759: tras sonda drag-ended-alerta-sinpan: panActivo=false origen=(0,0) arranques=0 UIControl=0 alertaDiag=0 accion=0 captura=0 activo=false cola=[{x:95 y:304 sel:touchesMoved:withEvent: vista:0 bypass:false} {x:95 y:320 sel:touchesMoved:withEvent: vista:0 bypass:false} {x:95 y:308 sel:touchesEnded:withEvent: vista:0 bypass:false}] tocoPendiente=true espejo=(95,308,"touchesEnded:withEvent:") entregadosDelta=0 eventosDelta=0 pila=1 alertaActivo=false
-        pullrefresh_despachar_b137_test.go:28834: drenado drag-ended-alerta-sinpan: via=Ejecutar-en-terminada pasos=329 activo=false cola=0 panActivo=false origen=(0,0) alertaActivo=false pila=1
-        pullrefresh_despachar_b137_test.go:28908: idle-drag-ended-alerta-sinpan: con el espejo en el ended la guarda no-ended (:7586) no aplica y la abstención (:7645) retiene los TRES sin extraer (cola 3→3, espejo C3); los TRES se drenan UNA vez cada uno por el endpoint genérico (:5498-5501) sin ejecutar acción de la alerta (:4757 con alertaActivo==false) ni armar el pan (via=Ejecutar-en-terminada, pasos=329; contraste B243=misma secuencia CON pan, cola 3→2 con ended extraído, y B242=dos moved sin pan, cola 2→2)
+        pullrefresh_despachar_b137_test.go:28685: tras montaje B244: terminada=true latch=false panActivo=false origen=(0,0) cola=[{x:95 y:304 sel:touchesMoved:withEvent: vista:0 bypass:false} {x:95 y:320 sel:touchesMoved:withEvent: vista:0 bypass:false} {x:95 y:308 sel:touchesEnded:withEvent: vista:0 bypass:false}] tocoPendiente=true espejo=(95,308,"touchesEnded:withEvent:") pilaModal=1 C1=(95,304) C2=(95,320) C3=(95,308)
+        pullrefresh_despachar_b137_test.go:28770: tras sonda drag-ended-alerta-sinpan: panActivo=false origen=(0,0) arranques=0 UIControl=0 alertaDiag=0 accion=0 captura=0 activo=false cola=[{x:95 y:304 sel:touchesMoved:withEvent: vista:0 bypass:false} {x:95 y:320 sel:touchesMoved:withEvent: vista:0 bypass:false} {x:95 y:308 sel:touchesEnded:withEvent: vista:0 bypass:false}] tocoPendiente=true espejo=(95,308,"touchesEnded:withEvent:") entregadosDelta=0 eventosDelta=0 pila=1 alertaActivo=false
+        pullrefresh_despachar_b137_test.go:28850: drenado drag-ended-alerta-sinpan: via=Ejecutar-en-terminada pasos=9 activo=false cola=0 panActivo=false origen=(0,0) alertaActivo=false pila=1
+        pullrefresh_despachar_b137_test.go:28924: idle-drag-ended-alerta-sinpan: con el espejo en el ended la guarda no-ended (:7586) no aplica y la abstención (:7645) retiene los TRES sin extraer (cola 3→3, espejo C3); los TRES se drenan UNA vez cada uno por el endpoint genérico (:5498-5501) en pasos 1/3/6, sin ejecutar acción de la alerta (:4757 con alertaActivo==false) ni armar el pan, y cierran por SvcEventoFin en el paso 9 (via=Ejecutar-en-terminada; contraste B243=misma secuencia CON pan, cola 3→2 con ended extraído, y B242=dos moved sin pan, cola 2→2)
     --- PASS: TestIdleDragEndedAlertaSinPanB244 (0.00s)
     PASS
     ok  	nucleo/maquina	0.002s
     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
-    ok  	nucleo/maquina	0.247s
-    ok  	nucleo/loader	0.002s
+    ok  	nucleo/maquina	0.696s
+    ok  	nucleo/loader	0.003s
     ```
   - Intentos fallidos declarados y corregidos a lo medido: (1) el
     PRIMER focal no compiló por un `t.Logf` de montaje con
@@ -19227,11 +19267,21 @@
     SOLO el formato del log (igual que la corrección de B243), sin
     tocar producción ni expectativas. (2) El focal siguiente falló
     por expectativa de pasos: `pasos del drenado=329, esperado
-    exactamente 9 medidos` —la estimación de 9 (3×3, extrapolada de
-    B242) era falsa: el valor medido fue 329 y no se aísla el
-    mecanismo de consumo de pasos—; se fijó `pasosEsperados=329` como
-    HECHO MEDIDO incondicional, sin sondear variantes ni añadir rama
-    fallback (lección B230-fix). Sin tocar producción en ningún caso.
+    exactamente 9 medidos` —la estimación inicial de 9 era correcta
+    en su valor final, pero en aquel momento no había evidencia para
+    sostenerla—; se fijó `pasosEsperados=329` como HECHO MEDIDO,
+    declarando que no se aislaba su mecanismo. (3) En el
+    SEGUIMIENTO se añadió traza por paso (`paso/cola/activo/
+    entregados/eventos/PC/terminada`), se guardó en
+    `~/Develop/.tmp/B244-traza.GJ2yfQ/focal.log` y se dictaminó
+    artefacto del fixture: ended ARM `0x7100` con stub Thumb, 323
+    pasos con cola=0/activo=true recorriendo `0x7100`→`0x7600`.
+    Se corrigió SOLO el fixture del test (IMP ended `0x7120` con
+    `bx lr` ARM propio, `pullrefresh_despachar_b137_test.go:28594-28596`)
+    y el focal intermedio falló declaradamente con
+    `pasos del drenado=9, esperado exactamente 329 medidos`; se fijó
+    `pasosEsperados=9` y se retiró la traza. Sin tocar producción en
+    ningún caso.
   - Sin regresión B1-B243 (suite `./maquina ./loader` en verde). Sin
     began/moved/ended intermedio afirmado fuera del montaje
     declarado: los únicos eventos son los tres pendientes

@@ -233,6 +233,27 @@ type BackendConPresentacion interface {
 	PresentarLote()
 }
 
+// BackendConReadback es el gancho opcional de volcado de cuadro: quien
+// lo implementa entrega los píxeles de su propia superficie al
+// presentador del frontend. Es la opción A fijada por el orquestador el
+// 2026-12-14 (C14-PLAN §8.2): readback → UltimoFramebuffer →
+// putImageData, conservando HUD, debugger y vistas 2D sobre el canvas 2D.
+// BackendWebGL2 la satisface con LeerPixeles(ancho, alto), que ya
+// descarga el lote y sincroniza. El rasterizador software NO la
+// implementa: la ruta por defecto queda intacta.
+type BackendConReadback interface {
+	LeerPixeles(ancho, alto int) []byte
+}
+
+// UsaReadback informa si esta sesión tiene un backend con superficie
+// propia que debe volcarse al presentar. Es la única señal que necesita
+// el puente js/wasm para entregar UltimoFramebuffer (ya en orientación
+// UI) en vez del framebuffer software. Sin selección devuelve false.
+func (e *EstadoHLE) UsaReadback() bool {
+	_, ok := e.backendGL().(BackendConReadback)
+	return ok
+}
+
 // EstablecerFabricaBackend selecciona la fábrica de backend de sesión
 // (opt-in explícito del llamador, p. ej. el arnés C6). NO cambia el
 // defecto: sin llamarla —o con nil— nuevoBackendGL sigue devolviendo

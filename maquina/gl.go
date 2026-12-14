@@ -914,16 +914,36 @@ func (e *EstadoHLE) presentarCuadro() {
 // hash perezoso el cuadro terminado vive en FramebufferPendiente, no en
 // Framebuffer (que ya es el cuadro nuevo en curso).
 func (e *EstadoHLE) presentarDatos(datos []byte) {
-	// C6: un backend con lote pendiente (WebGL2) lo descarga al
-	// presentar; el software no implementa la interfaz (no-op).
-	if b, ok := e.backendGL().(BackendConPresentacion); ok {
-		b.PresentarLote()
+	b := e.backendGL()
+	conReadback := false
+	if rb, ok := b.(BackendConReadback); ok {
+		// Opción A (decisión del orquestador 2026-12-14, C14-PLAN §8.2):
+		// el backend GL dibuja en su propio canvas y el framebuffer
+		// software no recibe esas primitivas. LeerPixeles ya descarga
+		// el lote y sincroniza, así que no se llama además el hook
+		// PresentarLote (sería un no-op, pero añadiría una llamada).
+		if leidos := rb.LeerPixeles(e.Ancho, e.Alto); len(leidos) == len(datos) {
+			// readPixels devuelve la fila 0 abajo (NDC −1); el canvas
+			// 2D y el framebuffer software indexan la fila 0 arriba.
+			// Voltear aquí para que HUD, debugger y vistas 2D sigan
+			// consumiendo la misma orientación que en la ruta software.
+			datos = VoltearVerticalC2(leidos, e.Ancho, e.Alto)
+			conReadback = true
+			// Las métricas del framebuffer software no describen el
+			// cuadro presentado: se derivan de los píxeles leídos.
+			e.medirTrama(datos, e.ColorLimpio)
+			e.tramaSucia = false
+			e.tramaPendiente = false
+		}
+	} else if bp, ok := b.(BackendConPresentacion); ok {
+		bp.PresentarLote()
 	}
 	// C4: componer los fondos de la jerarquía de B sobre el cuadro que
 	// se presenta ANTES de copiarlo (sin jerarquía es no-op estricto).
-	// Ver gl_presentar_vistas.go.
+	// Ver gl_presentar_vistas.go. Con readback el destino es la copia
+	// volteada del canvas GL, no el framebuffer software.
 	e.consumirInstantaneaVistas(datos)
-	if e.Pixeles > 0 {
+	if e.Pixeles > 0 || conReadback {
 		e.UltimosPixeles = e.Pixeles
 		e.UltimoTramaHash = e.TramaHash
 		if len(e.UltimoFramebuffer) != len(datos) {
@@ -985,6 +1005,16 @@ func (e *EstadoHLE) reutilizarUltimoCuadro() {
 // SincronizarTrama refresca las métricas derivadas si el framebuffer cambió.
 // Debe llamarse antes de leer TramaHash, Pixeles o UltimoFramebuffer.
 func (e *EstadoHLE) SincronizarTrama() {
+	if e.UsaReadback() {
+		// Con backend de superficie propia el framebuffer software
+		// nunca se ensucia: glClear fija tramaSucia=false y las
+		// primitivas van al canvas GL. Sin esta rama no habría
+		// presentación observable. Cada consulta hace readback, con
+		// el coste conocido del arnés (38,9 ms/captura, C12): no se
+		// afirma ventaja ni se mide aquí.
+		e.presentarDatos(e.Framebuffer)
+		return
+	}
 	if e.tramaPendiente {
 		e.tramaPendiente = false
 		e.medirTrama(e.FramebufferPendiente, e.colorPendiente)
@@ -1029,7 +1059,11 @@ func (e *EstadoHLE) Icono() []byte {
 	const ancho, alto = 32, 48
 	salida := make([]byte, ancho*alto*4)
 	fuente := e.Framebuffer
-	if e.Pixeles == 0 && len(e.UltimoFramebuffer) == len(fuente) && e.UltimosPixeles > 0 {
+	if e.UsaReadback() && len(e.UltimoFramebuffer) == len(fuente) {
+		// El debugger sigue pintando sobre su canvas 2D: con GL la
+		// miniatura se deriva del volcado leído (ya orientado arriba).
+		fuente = e.UltimoFramebuffer
+	} else if e.Pixeles == 0 && len(e.UltimoFramebuffer) == len(fuente) && e.UltimosPixeles > 0 {
 		fuente = e.UltimoFramebuffer
 	}
 	for y := 0; y < alto; y++ {

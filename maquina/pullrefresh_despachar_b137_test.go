@@ -28963,3 +28963,421 @@ func TestIdleDragEndedAlertaSinPanB244(t *testing.T) {
 	// y el pan sin armar en (0,0).
 	t.Logf("idle-drag-ended-alerta-sinpan: con el espejo en el ended la guarda no-ended (:7586) no aplica y la abstención (:7645) retiene los TRES sin extraer (cola 3→3, espejo C3); los TRES se drenan UNA vez cada uno por el endpoint genérico (:5498-5501) en pasos 1/3/6, sin ejecutar acción de la alerta (:4757 con alertaActivo==false) ni armar el pan, y cierran por SvcEventoFin en el paso %d (via=Ejecutar-en-terminada; contraste B243=misma secuencia CON pan, cola 3→2 con ended extraído, y B242=dos moved sin pan, cola 2→2)", pasos)
 }
+
+// TestIdleBeganEndedAlertaAccionB245 (celda B245, serie de eventos
+// táctiles UIKit): sonda idle con touchesBegan@C1 y touchesEnded@C2
+// pendientes sobre el MISMO botón (botón 0 «Cancelar») de un
+// UIAlertController SIN pan (panActivo==false y origen (0,0) leídos
+// del modelo). Primera celda que ejecuta la ACCIÓN de la alerta: la
+// captura began (:4743-4750) fija tracking y la captura ended (:4757-
+// 4762) llama a aplicarAlertaDesdeXY (:7158-7185), que despacha
+// UNA vez «cancelar:» al delegate (Diag «botón 0 (cancelar:) -> IMP
+// 0x7600») y descarta la alerta («descartada tras botón 0»), sin
+// disparo de «aceptar:». Contraste B237/B240 (began sin ejecutar
+// acción: solo «gesto iniciado») y B235/B244 (ended sin tracking:
+// captura :4757 inactiva, drenado genérico sin acción). Cierre SOLO
+// Ejecutar en terminada, pasos asertados incondicionalmente como
+// HECHO MEDIDO, sin rama fallback de arnés.
+func TestIdleBeganEndedAlertaAccionB245(t *testing.T) {
+	m, esc := crearAlertaB36(t, true, true)
+	presentarB23(t, m, esc.presentador, esc.alerta, 0)
+	// Arreglo mínimo de fixture, medido y declarado: los NSString con
+	// textos clobberizan la trampolina de retorno de eventos en
+	// m.eventoRetorno (0xFFE0 leído 0x6C706D6F, ASCII). Se restaura
+	// igual como la escribe Nueva (maquina.go:630-632) porque la
+	// acción del botón abre UN evento que debe cerrar por SvcEventoFin
+	// al retornar el IMP. Sin tocar producción ni alterar observable.
+	m.Memoria.Escribir32(m.eventoRetorno, 0xEF000000|SvcEventoFin)
+	m.Memoria.Escribir32(m.eventoRetorno+4, 0xE12FFF1E)
+	// IMPs de los selectores de VistaPrueba, declarados en
+	// crearAlertaB36:43-45 con direcciones PARES (modo ARM: el bit 0
+	// decide ARM/Thumb en iniciarEvento4, dyld.go:4101). Stubs ARM
+	// `bx lr` propios para que, si alguno se alcanzara, no recorra
+	// palabras no-op (lección B244). NO se exercitan: la captura de
+	// la alerta retorna antes del endpoint genérico :5498-5501.
+	m.Memoria.Escribir32(0x7100, 0xE12FFF1E) // touchesEnded: ARM (NO ejercido)
+	m.Memoria.Escribir32(0x7102, 0xE12FFF1E) // touchesBegan: ARM (NO ejercido)
+	// IMP del botón 0 «Cancelar», cancelar: -> 0x7600 ARM, SÍ ejercido
+	// por aplicarAlertaDesdeXY:7171. El del botón 1 «Aceptar»,
+	// aceptar: -> 0x7610 ARM, queda stubeado pero NO ejercido: se mide
+	// que su acción no dispara (cuenta 0).
+	m.Memoria.Escribir32(0x7600, 0xE12FFF1E)
+	m.Memoria.Escribir32(0x7610, 0xE12FFF1E)
+
+	// Geometría, botones y estado previo leídos POR OBSERVABLE:
+	// texto previo capturado SIN manipular.
+	ctrl := m.HLE.AlertaCtrl
+	if ctrl == nil || ctrl.Objeto != esc.alerta {
+		t.Fatalf("precondición AlertaCtrl=%+v, esperado objeto 0x%X", ctrl, esc.alerta)
+	}
+	if len(ctrl.Botones) != 2 || ctrl.Botones[0].Titulo != "Cancelar" || ctrl.Botones[0].Accion != "cancelar:" || ctrl.Botones[1].Titulo != "Aceptar" || ctrl.Botones[1].Accion != "aceptar:" {
+		t.Fatalf("precondición botones=%+v, esperado [Cancelar/cancelar: Aceptar/aceptar:]", ctrl.Botones)
+	}
+	botonesPrevios := append([]BotonAlertaCtrl(nil), ctrl.Botones...)
+	tituloPrevio, mensajePrevio, delegadoPrevio := ctrl.Titulo, ctrl.Mensaje, ctrl.Delegado
+	if len(m.HLE.ModalPila) != 1 || m.HLE.ModalPila[0].Presentado != esc.alerta {
+		t.Fatalf("precondición ModalPila=%+v, esperado la alerta presentada", m.HLE.ModalPila)
+	}
+	vistaAlerta := m.HLE.Vistas[esc.alerta]
+	if vistaAlerta == nil {
+		t.Fatal("precondición: vista de la alerta no existe en el modelo")
+	}
+	caja := cajaAlerta(vistaAlerta, m.HLE.BoundsPantalla())
+	if caja[2] <= 0 || caja[3] <= 0 {
+		t.Fatalf("precondición cajaAlerta=%v, esperado caja válida derivada del frame leído", caja)
+	}
+	botY0 := caja[1] + caja[3] - alertaBotonesMargI - alertaBotonesAlto
+	segW := float32(int(caja[2]) / len(ctrl.Botones))
+	// C1: centro del botón 0. C2: mismo x, 4px por debajo de C1,
+	// también DENTRO del botón 0 (mismo botón, coords declaradas !=
+	// (0,0) y != C1).
+	c1x, c1y := caja[0]+segW/2, botY0+alertaBotonesAlto/2
+	c2x, c2y := c1x, c1y+4
+	if segW != 130 || !(c1x >= caja[0] && c1x < caja[0]+segW && c1y >= botY0 && c1y <= botY0+alertaBotonesAlto) {
+		t.Fatalf("precondición: C1=(%v,%v) segW=%v fuera del botón 0 [x %v,%v) re-derivado de la caja leída %v", c1x, c1y, segW, caja[0], caja[0]+segW, caja)
+	}
+	if !(c2x >= caja[0] && c2x < caja[0]+segW && c2y > c1y && c2y <= botY0+alertaBotonesAlto) {
+		t.Fatalf("precondición: C2=(%v,%v) fuera del botón 0 [x %v,%v) o no distinto de C1=(%v,%v), caja=%v", c2x, c2y, caja[0], caja[0]+segW, c1x, c1y, caja)
+	}
+	// C1 y C2 DENTRO del MISMO botón 0 de la alerta por observable
+	// (hit de alertaCandidata, dyld.go:7133-7151) y FUERA del botón
+	// subyacente (que ocupa el botón 1, leído de HLE.Botones).
+	botonBase := m.HLE.Botones[esc.botonBase]
+	if botonBase == nil {
+		t.Fatal("precondición: botón subyacente del fixture no existe en el modelo")
+	}
+	for i, c := range [][2]float32{{c1x, c1y}, {c2x, c2y}} {
+		if c[0] >= botonBase.X && c[0] <= botonBase.X+botonBase.Ancho && c[1] >= botonBase.Y && c[1] <= botonBase.Y+botonBase.Alto {
+			t.Fatalf("precondición: C%d=(%v,%v) dentro del frame del botón subyacente leído (%v,%v %vx%v)", i+1, c[0], c[1], botonBase.X, botonBase.Y, botonBase.Ancho, botonBase.Alto)
+		}
+		if m.indiceBotonAlerta(esc.alerta, c[0], c[1]) != 0 {
+			t.Fatalf("precondición: C%d=(%v,%v) no hit el botón 0 de la alerta por observable", i+1, c[0], c[1])
+		}
+		if m.alertaCandidata(c[0], c[1]) != esc.alerta {
+			t.Fatalf("precondición: alertaCandidata(C%d)=0x%X, esperado la alerta 0x%X presentada", i+1, m.alertaCandidata(c[0], c[1]), esc.alerta)
+		}
+	}
+	for obj, v := range m.HLE.Vistas {
+		if v.Clase == "UITabBar" || v.Clase == "UITableView" || v.Clase == "UICollectionView" || v.Clase == "UISlider" || v.Clase == "UIStepper" || v.Clase == "UISegmentedControl" || v.Clase == "UIPickerView" || v.Clase == "UIPageControl" || v.Clase == "UIToolbar" || v.Clase == "UINavigationBar" {
+			t.Fatalf("precondición: vista 0x%X clase %s presente (eslabón anterior con modelo), esperado ninguna", obj, v.Clase)
+		}
+	}
+	// SIN pan: ningún began previo entregado en este escenario; coords
+	// declaradas != (0,0), el origen leído del modelo (B237/B244).
+	if m.panActivo || m.panX0 != 0 || m.panY0 != 0 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado false/(0,0) sin began previo que lo arme", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.alertaActivo {
+		t.Fatal("precondición: alertaActivo=true sin began capturado, esperado false")
+	}
+	if (c1x == 0 && c1y == 0) || (c2x == 0 && c2y == 0) {
+		t.Fatalf("precondición: C1=(%v,%v) o C2=(%v,%v) coincide con el origen (0,0), esperado coords declaradas distintas", c1x, c1y, c2x, c2y)
+	}
+	// Montaje: evento ocupado abierto, DOS eventos encolados SIN
+	// entregar —began@C1 y ended@C2 sobre el MISMO botón—, cierre sin
+	// preservar (latch B138 liberado por camino real: FinalizarEvento
+	// con toque encolado, maquina.go:858-866).
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "began", c1x, c1y) // began@C1 DENTRO del botón 0 de la alerta, encolado sin entregar
+	enviarPanB27(t, m, "ended", c2x, c2y) // ended@C2 DENTRO del MISMO botón 0, encolado sin entregar
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje B245: terminada=%v latch=%v panActivo=%v origen=(%v,%v) cola=%+v tocoPendiente=%v espejo=(%v,%v,%q) pilaModal=%d C1=(%v,%v) C2=(%v,%v)",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.panX0, m.panY0, m.colaToques, m.tocoPendiente, m.colaToqueX, m.colaToqueY, m.colaToqueSel, len(m.HLE.ModalPila), c1x, c1y, c2x, c2y)
+	// Pre-sonda completo:
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v, esperado true/false (liberado B138 por camino real)", m.terminada, m.ToquesUIKit)
+	}
+	if m.panActivo || m.panX0 != 0 || m.panY0 != 0 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado false/(0,0) sin began previo", m.panActivo, m.panX0, m.panY0)
+	}
+	if len(m.colaToques) != 2 {
+		t.Fatalf("precondición: cola=%+v, esperado began@C1 y ended@C2", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesBegan:withEvent:" || it.x != c1x || it.y != c1y || it.bypass {
+		t.Fatalf("precondición began@C1=%+v, esperado began (%v,%v) sin bypass", it, c1x, c1y)
+	}
+	if it := m.colaToques[1]; it.sel != "touchesEnded:withEvent:" || it.x != c2x || it.y != c2y || it.bypass {
+		t.Fatalf("precondición ended@C2=%+v, esperado ended (%v,%v) sin bypass", it, c2x, c2y)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" || m.colaToqueX != c2x || m.colaToqueY != c2y {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado el ÚLTIMO encolado touchesEnded (%v,%v) (dyld.go:4560-4562)",
+			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY, c2x, c2y)
+	}
+	if m.alertaActivo {
+		t.Fatal("precondición: alertaActivo=true sin began entregado, esperado false (sin captura alguna en este escenario)")
+	}
+	if len(m.HLE.ModalPila) != 1 || m.HLE.ModalPila[0].Presentado != esc.alerta {
+		t.Fatalf("precondición: la alerta ya no está presentada (%+v), esperado intacta", m.HLE.ModalPila)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	arranquesBase, controlUI0, alertaDiag0, accion0, captura0 := 0, 0, 0, 0, 0
+	boton0Base, boton1Base, descartadaBase := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesBase++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUI0++
+		}
+		if strings.Contains(e.Mensaje, "UIAlertController 0x") {
+			alertaDiag0++
+		}
+		if strings.Contains(e.Mensaje, "botón ") || strings.Contains(e.Mensaje, "descartada tras botón") {
+			accion0++
+		}
+		if strings.Contains(e.Mensaje, "gesto iniciado") {
+			captura0++
+		}
+		if strings.Contains(e.Mensaje, "botón 0 (cancelar:) -> IMP 0x7600") {
+			boton0Base++
+		}
+		if strings.Contains(e.Mensaje, "botón 1 (aceptar:)") {
+			boton1Base++
+		}
+		if strings.Contains(e.Mensaje, "descartada tras botón") {
+			descartadaBase++
+		}
+	}
+	if arranquesBase != 0 || controlUI0 != 0 || alertaDiag0 != 0 || accion0 != 0 || captura0 != 0 || boton0Base != 0 || boton1Base != 0 || descartadaBase != 0 {
+		t.Fatalf("precondición bases: arranques=%d UIControl=%d UIAlertController=%d accion=%d captura=%d boton0=%d boton1=%d descartada=%d, esperado 0 en todo antes de la sonda", arranquesBase, controlUI0, alertaDiag0, accion0, captura0, boton0Base, boton1Base, descartadaBase)
+	}
+	// Sonda idle directa: con el espejo en el ended, la guarda
+	// solo-began :7516-7518 y la guarda no-ended :7586 NO aplican; la
+	// cadena idle :7598-7610 no consume (despacharAlertaUIKit :7194
+	// exige alertaActivo==true, false) y la abstención :7645-7647
+	// retorna SIN extraer ni sintetizar: AMBOS quedan en la cola
+	// (2→2) con el espejo en C2 sin recálculo. Las capturas de la
+	// alerta viven en enviarToqueSelector (:4743/:4757), que solo se
+	// llama al ENTREGAR desde la cola: ninguna corre en la sonda.
+	m.DespacharEventoUI()
+	arranquesSonda, controlUISonda, alertaDiagSonda, accionSonda, capturaSonda := 0, 0, 0, 0, 0
+	boton0Sonda, boton1Sonda, descartadaSonda := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesSonda++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUISonda++
+		}
+		if strings.Contains(e.Mensaje, "UIAlertController 0x") {
+			alertaDiagSonda++
+		}
+		if strings.Contains(e.Mensaje, "botón ") || strings.Contains(e.Mensaje, "descartada tras botón") {
+			accionSonda++
+		}
+		if strings.Contains(e.Mensaje, "gesto iniciado") {
+			capturaSonda++
+		}
+		if strings.Contains(e.Mensaje, "botón 0 (cancelar:) -> IMP 0x7600") {
+			boton0Sonda++
+		}
+		if strings.Contains(e.Mensaje, "botón 1 (aceptar:)") {
+			boton1Sonda++
+		}
+		if strings.Contains(e.Mensaje, "descartada tras botón") {
+			descartadaSonda++
+		}
+	}
+	colaSonda := append([]toqueEnCola(nil), m.colaToques...)
+	t.Logf("tras sonda began-ended-alerta-accion: panActivo=%v origen=(%v,%v) arranques=%d UIControl=%d alertaDiag=%d accion=%d captura=%d boton0=%d boton1=%d descartada=%d activo=%v cola=%+v tocoPendiente=%v espejo=(%v,%v,%q) entregadosDelta=%d eventosDelta=%d pila=%d alertaActivo=%v",
+		m.panActivo, m.panX0, m.panY0, arranquesSonda, controlUISonda, alertaDiagSonda, accionSonda, capturaSonda, boton0Sonda, boton1Sonda, descartadaSonda, m.EventoActivo, colaSonda, m.tocoPendiente, m.colaToqueX, m.colaToqueY, m.colaToqueSel, m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0, len(m.HLE.ModalPila), m.alertaActivo)
+	if arranquesSonda != arranquesBase {
+		t.Fatalf("Diag de arranques tras sonda=%d (base %d), esperado sin delta (sin pan no hay bloque pan que dispare)", arranquesSonda, arranquesBase)
+	}
+	if m.panActivo || m.panX0 != 0 || m.panY0 != 0 {
+		t.Fatalf("la sonda armó el pan sin ningún began entregado: panActivo=%v origen=(%v,%v), esperado false/(0,0)", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.EventoActivo {
+		t.Fatal("la sonda inició un evento, esperado ninguno activo (abstención :7645 retorna sin sintetizar)")
+	}
+	if alertaDiagSonda != 0 || controlUISonda != 0 || accionSonda != 0 || capturaSonda != 0 || boton0Sonda != 0 || boton1Sonda != 0 || descartadaSonda != 0 {
+		t.Fatalf("Diag tras sonda: UIAlertController=%d UIControl=%d accion=%d captura=%d boton0=%d boton1=%d descartada=%d, esperado todo 0 (ninguna captura ni acción en la sonda: :4743/:4757 viven en enviarToqueSelector)", alertaDiagSonda, controlUISonda, accionSonda, capturaSonda, boton0Sonda, boton1Sonda, descartadaSonda)
+	}
+	if m.alertaActivo {
+		t.Fatal("alertaActivo=true tras la sonda, esperado false (sin began entregado)")
+	}
+	if len(m.HLE.ModalPila) != 1 || m.HLE.ModalPila[0].Presentado != esc.alerta {
+		t.Fatalf("la sonda descartó la alerta (pila=%+v), esperado sigue presentada intacta", m.HLE.ModalPila)
+	}
+	if ctrl.Titulo != tituloPrevio || ctrl.Mensaje != mensajePrevio || ctrl.Delegado != delegadoPrevio || len(ctrl.Botones) != len(botonesPrevios) {
+		t.Fatalf("estado previo alterado por la sonda: titulo=%q mensaje=%q delegado=0x%X botones=%+v, esperado %q/%q/0x%X/%+v", ctrl.Titulo, ctrl.Mensaje, ctrl.Delegado, ctrl.Botones, tituloPrevio, mensajePrevio, delegadoPrevio, botonesPrevios)
+	}
+	for i := range botonesPrevios {
+		if ctrl.Botones[i] != botonesPrevios[i] {
+			t.Fatalf("botón de la alerta alterado por la sonda en %d: %+v, esperado %+v", i, ctrl.Botones[i], botonesPrevios[i])
+		}
+	}
+	// Consumo NULO de AMBOS por la abstención: cola==2 con los MISMOS
+	// ítems (sel/coords/bypass reasertados) y espejo anclado en el
+	// ÚLTIMO (C2, el ended) sin recálculo.
+	if len(m.colaToques) != 2 {
+		t.Fatalf("cola tras sonda=%+v, esperado AMBOS SIN extraer (cola 2→2)", m.colaToques)
+	}
+	if it := m.colaToques[0]; it.sel != "touchesBegan:withEvent:" || it.x != c1x || it.y != c1y || it.bypass {
+		t.Fatalf("cola[0] tras sonda=%+v, esperado el MISMO began@C1 (%v,%v) sin extraer", it, c1x, c1y)
+	}
+	if it := m.colaToques[1]; it.sel != "touchesEnded:withEvent:" || it.x != c2x || it.y != c2y || it.bypass {
+		t.Fatalf("cola[1] tras sonda=%+v, esperado el MISMO ended@C2 (%v,%v) sin extraer", it, c2x, c2y)
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" || m.colaToqueX != c2x || m.colaToqueY != c2y {
+		t.Fatalf("espejo tras sonda: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesEnded C2=(%v,%v) anclado en el ÚLTIMO encolado (:4560-4562), sin recálculo", m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY, c2x, c2y)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0 (abstención retorna sin incrementar)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0 (sin iniciarEvento en la abstención)", delta)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas tras sonda=%q, esperado ninguna", m.Mensajes)
+	}
+	// Drenado de AMBOS retenidos por producción vía Ejecutar en
+	// terminada (AtenderFlujoEventos, maquina.go:1257-1277): el began
+	// lo toma la captura :4743-4750 (tracking + «gesto iniciado», sin
+	// abrir evento ni incrementar contadores); el ended lo toma la
+	// captura :4757-4762 (exige alertaActivo==true, recién fijado)
+	// que llama a aplicarAlertaDesdeXY (:7158-7185): Exactamente UNA
+	// acción del botón 0, UN evento abierto con iniciarEvento4 y UN
+	// descartada. Ninguno llega al endpoint genérico :5498-5501.
+	// Conteo de pasos ASERTADO incondicionalmente como HECHO MEDIDO
+	// (lección B230-fix; sin rama fallback de arnés; traza por paso
+	// retirada tras atribuir, lección B244).
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	const pasosEsperados = 4 // MEDIDO con traza por paso (began 1 + ended/acción/cierre 3); asertado incondicionalmente (lección B244)
+	// Traza del seguimiento B245 (medida con `t.Logf` por paso, retirada
+	// tras atribuir): el began se captura en el PASO 1 (cola 2→1,
+	// alertaActivo=true, PC 0x0, sin evento); el ended se captura en
+	// el PASO 2 (cola 1→0, PC 0x7600 = IMP cancelar:, EventosBucle
+	// 0→1, alertaActivo=false y pila 1→0 por el descartada); el IMP
+	// retorna a la trampolina en el PASO 3 (PC 0xFFE0, SvcEventoFin)
+	// y cierra en el PASO 4 (PC 0xFFE4, EventoActivo=false). Δ
+	// ToquesEntregados==0 en los cuatro pasos: ningún toque llega al
+	// endpoint genérico :5498-5501. El conteo encaja con el patrón de
+	// ~3 pasos por evento que abre un evento (B244) más el paso único
+	// del began sin evento (B237): 1 + 3 = 4, sin desvío estructural.
+	pasos := 0
+	for pasos < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos++
+	}
+	t.Logf("drenado began-ended-alerta-accion: via=Ejecutar-en-terminada pasos=%d activo=%v cola=%d panActivo=%v origen=(%v,%v) alertaActivo=%v pila=%d",
+		pasos, m.EventoActivo, len(m.colaToques), m.panActivo, m.panX0, m.panY0, m.alertaActivo, len(m.HLE.ModalPila))
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("drenado incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos)
+	}
+	if pasos != pasosEsperados {
+		t.Fatalf("pasos del drenado=%d, esperado exactamente %d medidos (conteo asertado incondicional, sin fallback de arnés: FIRST-MEASURE)", pasos, pasosEsperados)
+	}
+	if m.tocoPendiente || m.colaToqueSel != "" {
+		t.Fatalf("espejo tras drenado: tocoPendiente=%v sel=%q, esperado false/\"\"", m.tocoPendiente, m.colaToqueSel)
+	}
+	arranquesTotal, controlUITotal, alertaDiagTotal, accionTotal, capturaTotal := 0, 0, 0, 0, 0
+	boton0Total, boton1Total, descartadaTotal := 0, 0, 0
+	for _, e := range m.Diag.Eventos() {
+		if strings.Contains(e.Mensaje, "pull-to-refresh disparado") {
+			arranquesTotal++
+		}
+		if strings.Contains(e.Mensaje, "UIControl ") {
+			controlUITotal++
+		}
+		if strings.Contains(e.Mensaje, "UIAlertController 0x") {
+			alertaDiagTotal++
+		}
+		if strings.Contains(e.Mensaje, "botón ") || strings.Contains(e.Mensaje, "descartada tras botón") {
+			accionTotal++
+		}
+		if strings.Contains(e.Mensaje, "gesto iniciado") {
+			capturaTotal++
+		}
+		if strings.Contains(e.Mensaje, "botón 0 (cancelar:) -> IMP 0x7600") {
+			boton0Total++
+		}
+		if strings.Contains(e.Mensaje, "botón 1 (aceptar:)") {
+			boton1Total++
+		}
+		if strings.Contains(e.Mensaje, "descartada tras botón") {
+			descartadaTotal++
+		}
+	}
+	// Observables de la acción ejecutada: UNA del botón 0, la otra en
+	// CERO, UN descarte, UN «gesto iniciado» (began no duplicado) y
+	// TRES Diag de UIAlertController (gesto + botón + descartada).
+	if capturaTotal != 1 {
+		t.Fatalf("Diag «gesto iniciado» TOTAL=%d, esperado exactamente 1 (began capturado UNA vez, no duplicado)", capturaTotal)
+	}
+	if boton0Total != 1 {
+		t.Fatalf("Diag «botón 0 (cancelar:) -> IMP 0x7600» TOTAL=%d, esperado exactamente 1", boton0Total)
+	}
+	if boton1Total != 0 {
+		t.Fatalf("Diag «botón 1 (aceptar:)» TOTAL=%d, esperado exactamente 0 (sin disparo espurio de la otra acción)", boton1Total)
+	}
+	if descartadaTotal != 1 {
+		t.Fatalf("Diag «descartada tras botón» TOTAL=%d, esperado exactamente 1", descartadaTotal)
+	}
+	if accionTotal != 2 {
+		t.Fatalf("Diag acción/botón TOTAL=%d, esperado exactamente 2 (UN «botón -> IMP» + UN «descartada tras botón»)", accionTotal)
+	}
+	if alertaDiagTotal != 3 {
+		t.Fatalf("Diag UIAlertController TOTAL=%d, esperado exactamente 3 («gesto iniciado» + «botón -> IMP» + «descartada tras botón»)", alertaDiagTotal)
+	}
+	if arranquesTotal != 0 {
+		t.Fatalf("Diag de arranques TOTAL=%d, esperado exactamente 0 en todo el escenario (sin pan que dispare)", arranquesTotal)
+	}
+	if controlUITotal != 0 {
+		t.Fatalf("Diag UIControl TOTAL=%d, esperado exactamente 0 en todo el escenario", controlUITotal)
+	}
+	// Estado tras el drenado: tracking limpiado por el ended, alerta
+	// descartada según el modelo (pila vacía, alertaCandidata==0),
+	// texto/botones/delegado intactos y sin ended adicional.
+	if m.alertaActivo || m.alertaObj != 0 {
+		t.Fatalf("alertaActivo=%v alertaObj=0x%X tras el drenado, esperado false/0 (el ended limpió la captura)", m.alertaActivo, m.alertaObj)
+	}
+	if len(m.HLE.ModalPila) != 0 {
+		t.Fatalf("ModalPila tras el drenado=%+v, esperado vacía (alerta descartada por el botón 0)", m.HLE.ModalPila)
+	}
+	for i, c := range [][2]float32{{c1x, c1y}, {c2x, c2y}} {
+		if m.alertaCandidata(c[0], c[1]) != 0 {
+			t.Fatalf("alertaCandidata(C%d)=0x%X tras el drenado, esperado 0 (alerta descartada, ya no presentada)", i+1, m.alertaCandidata(c[0], c[1]))
+		}
+	}
+	if ctrl.Titulo != tituloPrevio || ctrl.Mensaje != mensajePrevio || ctrl.Delegado != delegadoPrevio || len(ctrl.Botones) != len(botonesPrevios) {
+		t.Fatalf("estado previo alterado por el drenado: titulo=%q mensaje=%q delegado=0x%X botones=%+v", ctrl.Titulo, ctrl.Mensaje, ctrl.Delegado, ctrl.Botones)
+	}
+	for i := range botonesPrevios {
+		if ctrl.Botones[i] != botonesPrevios[i] {
+			t.Fatalf("botón de la alerta alterado por el drenado en %d: %+v, esperado %+v", i, ctrl.Botones[i], botonesPrevios[i])
+		}
+	}
+	if m.panActivo || m.panX0 != 0 || m.panY0 != 0 {
+		t.Fatalf("panActivo=%v origen=(%v,%v) tras el drenado, esperado false/(0,0)", m.panActivo, m.panX0, m.panY0)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 0 {
+		t.Fatalf("tramo drenado: delta ToquesEntregados=%d, esperado exactamente 0 (ambos toques capturados por :4743/:4757, ninguno llega al endpoint genérico :5498-5501)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 1 {
+		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado exactamente 1 (UN evento de la acción aborta en :7172; el began capturado no abre evento)", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado exactamente 0 (sonda 0 + drenado 0)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 1 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado exactamente 1 (sonda 0 + drenado 1)", delta)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna", m.Mensajes)
+	}
+	// Cierre: SOLO Ejecutar en terminada, sin rama fallback de arnés
+	// en el código. El evento de la acción cerró por SvcEventoFin al
+	// retornar el IMP 0x7600 a eventoRetorno: cola=0 y
+	// EventoActivo=false reasertados, pasos medidos asertados. Sin
+	// ended adicional afirmado: la secuencia termina en la captura
+	// ended que ejecuta la acción y descarta la alerta.
+	t.Logf("idle-began-ended-alerta-accion: began@C1 captura el tracking («gesto iniciado», alertaActivo=true) y ended@C2 ejecuta EXACTAMENTE UNA acción «cancelar:» (botón 0 -> IMP 0x7600, la otra «aceptar:» en 0), descarta la alerta (pila 1→0) y cierra su evento por SvcEventoFin (via=Ejecutar-en-terminada, pasos=%d; contraste B237/B240=began sin acción y B235/B244=ended sin tracking)", pasos)
+}

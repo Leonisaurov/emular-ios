@@ -5210,12 +5210,25 @@
       "prioridad": 4,
       "dependencias": ["A183-CIENTOSEIS-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==107 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==106 en orden ascendente (97 términos), Y observación de histograma (ausencia en 101-107 y siguiente valor presente tras 90, recomputada en esta corrida) registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118, sin la frase heredada de plantilla «sale del interior del rango»; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A183 intactos en la misma corrida sana; snapshots y predicado sin tocar", "solo aditivo: sección nueva solo al final de DISENO §8 y del handoff, diff neto 0 borrados contra la base y tokens de toda enumeración pegada contados (exactamente tantos como valores tenga el rango citado)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "2b6132ed",
       "evidencia": "A183 integrada a la primera (lección de A172 aplicada y verificada por el crítico: diff neto 259+/0− contra e7983939, sumas de 96 términos y 4 tokens de histograma recomputados en ambos ficheros, sección previa A182 intacta, frase heredada ausente en la sección nueva): ningún bloque con 106 pasos; cadena [11-100] completa en A177 y ==101..==106 medidos fuera del rango; histograma con ausencia 101-107 en cero y siguiente valor presente en 108 (thumb:0x5FD62 blx-reg); los de exactamente 107 nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==107 (o ausencia medida) continuando la serie fuera del rango [11-100], con sección solo al final y diff neto 0 borrados"
+    },
+    {
+      "id": "A185-CIENTOCHO-PASOS-108",
+      "objetivo": "Bloques con exactamente 108 pasos propios: lista literal de las claves con pasosPropios==108 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, en continuación consecutiva de la serie tras cerrar [11-100] (el histograma anticipa 1 bloque: thumb:0x5FD62 blx-reg, siguiente valor presente tras el 90 — recomputar sin hardcodear y declarar lo medido, sea 0, 1 o más)",
+      "prioridad": 4,
+      "dependencias": ["A184-CIENTOSIETE-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==108 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto difiere de lo anticipado, declararlo medido sin forzar", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==107 en orden ascendente (98 términos en la cadena ==11..==108): desglosar en prosa el subtotal [11-100] exacto (23/818 desde los campos ==11..==100 de esta corrida) y el total de la cadena ==11..==108 medido en esta corrida, sin presentar A67 como emisor de subconjuntos ni afirmar igualdad con el rango si el total medido lo supera por el bloque ==108 de fuera del rango; observación de histograma (ausencia 101-107 y siguiente valor presente tras 108, recomputada en esta corrida) registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118, sin la frase heredada de plantilla «sale del interior del rango»; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A184 intactos en la misma corrida sana; snapshots y predicado sin tocar", "solo aditivo: sección nueva solo al final de DISENO §8 y del handoff, diff neto 0 borrados contra la base y tokens de toda enumeración pegada contados (exactamente tantos como valores tenga el rango citado)"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "49f42447",
+      "evidencia": "A184 integrada a la primera (lección de A172 aplicada y verificada por el crítico: diff neto 260+/0− contra 328148f9, sumas de 97 términos y 3 tokens de histograma recomputados en ambos ficheros, sección previa A183 intacta, frase heredada ausente en la sección nueva): ningún bloque con 107 pasos; cadena [11-100] completa en A177 y ==101..==107 medidos fuera del rango; histograma con ausencia 101-107 en cero y siguiente valor presente en 108 con 1 bloque thumb:0x5FD62 blx-reg (fuera ya del rango); los de exactamente 108 nunca se han medido con predicado propio",
+      "proxima_accion": "Emitir las claves con pasosPropios==108 con grupo y alcance-por-cierre (o declarar el conteo medido si difiere), desglosando [11-100] exacto frente al total de la cadena ==11..==108 medido"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

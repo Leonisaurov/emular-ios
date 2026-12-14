@@ -5439,6 +5439,19 @@
       "proxima_accion": "Emitir las claves con pasosPropios==124 (o ausencia medida) continuando la serie, con sección solo al final, diff neto 0 borrados y ventana de histograma con tantos tokens como valores cite"
     },
     {
+      "id": "B250-IDLE-ENDED-FUERA-BOTONES-CONPAN",
+      "objetivo": "Medir la celda que cierra el cruce control×evento×pan de la alerta: began dentro y ended FUERA de los botones con pan armado desde fuera, fijando que el bloque pan extrae el ended (sin acción y sin descarte) y que la coordenada del ended, al no caer en botón, tampoco habría ejecutado acción por la vía de la alerta",
+      "prioridad": 3,
+      "dependencias": ["B249-MATRIZ-IDLE-CONSOLIDADA"],
+      "criterios_aceptacion": ["test con pan armado por began real fuera de la alerta (origen y panScroll leídos del modelo) + touchesBegan@C1 dentro de la alerta y touchesEnded@C2 en zona DENTRO del frame con `indiceBotonAlerta(esc.alerta, C2) < 0` comprobado con la misma función que producción (y C1 con índice >=0 para que el contraste sea explícito): sonda fija la extracción del ended por el bloque pan (cola 2→1), el consumo/retención del began y el pull único, con Δ atribuidos contra bases medidas", "sin ejecutar acción («botón N -> IMP» 0 en ambos índices) y sin descarte (pila 1→1, alertaCandidata !=0), declarando que además C2 no habría disparado acción por su índice; sin ended adicional afirmado", "drenado/cierre: el began retenido se entrega UNA vez por su vía real sin abrir evento; cierre rotulado con Ejecutar y pasos asertados incondicionalmente, con traza si no coincide con el patrón (B248: 1 paso)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B249 (suite completa ./maquina ./loader en verde), con el contraste frente a B247 (sin pan: ended fuera de botones sin acción ni descarte, pasos 2) y B248 (con pan y ended sobre botón: extraído sin acción, pasos 1) declarado en el handoff"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "6aa4c772",
+      "evidencia": "B249 integrada (matriz idle consolidada: 14 filas de UIAlertController y 8 de UISearchBar verificadas contra sus tests, 4 afirmaciones descartadas por no estar asertadas y 8 celdas pendientes declaradas; docs-only, sin tocar código ni tests) y B247/B248 sentaron las dos mitades del cruce: ended fuera de botones sin pan (sin acción ni descarte, pasos 2) y ended sobre botón con pan (extraído por el pan, sin acción ni descarte, pasos 1)",
+      "proxima_accion": "Medir began dentro + ended fuera de botones con pan y comparar con B247/B248"
+    },
+    {
       "id": "B138-DESPACHARTOQUES-FIX",
       "objetivo": "Arreglo mínimo para abrir el bloque pan de despacharToquesUIKit en idle: liberar el latch condicionado a toque encolado al quedar sin evento activo y sacar el ended de la cola al consumirlo en ese bloque (sin doble entrega), preservando el guard B27",
       "prioridad": 4,

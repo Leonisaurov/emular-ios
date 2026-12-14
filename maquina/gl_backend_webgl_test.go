@@ -166,3 +166,65 @@ func TestNuevoEstadoBackend(t *testing.T) {
 		t.Fatalf("instantánea = %dx%d", inst.Ancho, inst.Alto)
 	}
 }
+
+// TestAblacionC14CeroEsBase: sin banderas todo queda a false; ese es el
+// valor con el que el backend WebGL2 no añade ninguna llamada GL.
+func TestAblacionC14CeroEsBase(t *testing.T) {
+	var a AblacionC14
+	if a.Blend || a.Cull || a.Z {
+		t.Fatalf("AblacionC14{} = %+v, esperado todo false", a)
+	}
+}
+
+// TestFactorGLC14TodosLosPares recorre los once factores que el motor
+// declara en gl_mezcla.go:13-43 como fuente y como destino (11×11 pares):
+// todos son ya el GLenum que WebGL2 espera y deben pasar intactos.
+func TestFactorGLC14TodosLosPares(t *testing.T) {
+	factores := []uint32{
+		factorC14Cero, factorC14Uno, factorC14ColorFuente,
+		factorC14UnoMenosColorFuente, factorC14AlfaFuente,
+		factorC14UnoMenosAlfaFuente, factorC14AlfaDestino,
+		factorC14UnoMenosAlfaDestino, factorC14ColorDestino,
+		factorC14UnoMenosColorDestino, factorC14AlfaFuenteSaturada,
+	}
+	if len(factores) != 11 {
+		t.Fatalf("factores declarados = %d, esperados 11", len(factores))
+	}
+	for _, src := range factores {
+		if got := factorGLC14(src); got != src {
+			t.Fatalf("src 0x%x → 0x%x, esperado 0x%x", src, got, src)
+		}
+		for _, dst := range factores {
+			if got := factorGLC14(dst); got != dst {
+				t.Fatalf("dst 0x%x (par 0x%x) → 0x%x, esperado 0x%x", dst, src, got, dst)
+			}
+		}
+	}
+	// Pares que la app usa en la práctica (gl_mezcla.go:52-77).
+	for _, par := range [][2]uint32{{0x302, 0x303}, {0x302, 0x1}, {0x1, 0x0}} {
+		if got := factorGLC14(par[0]); got != par[0] {
+			t.Fatalf("par %v: src → 0x%x", par, got)
+		}
+		if got := factorGLC14(par[1]); got != par[1] {
+			t.Fatalf("par %v: dst → 0x%x", par, got)
+		}
+	}
+}
+
+// TestFactorGLC14NoSoportadosCaenADeclarado: un enum que el motor no
+// interpreta debe caer a GL_ZERO (0x0), que SÍ está declarado en
+// gl_mezcla.go:14-16, y no a un cero silencioso sin significado.
+func TestFactorGLC14NoSoportadosCaenADeclarado(t *testing.T) {
+	for _, enum := range []uint32{0x2, 0x2ff, 0x309, 0x500, 0x8001, 0x8003, 0xffffffff} {
+		if got := factorGLC14(enum); got != factorC14Cero {
+			t.Fatalf("enum no soportado 0x%x → 0x%x, esperado GL_ZERO 0x0", enum, got)
+		}
+	}
+	src := [4]uint8{200, 180, 160, 255}
+	dst := [4]uint8{100, 90, 80, 128}
+	for canal := 0; canal < 4; canal++ {
+		if v := factorMezcla(factorC14Cero, src, dst, canal); v != 0 {
+			t.Fatalf("GL_ZERO no es un modo declarado en canal %d: factor=%v", canal, v)
+		}
+	}
+}

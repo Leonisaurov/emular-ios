@@ -11722,7 +11722,7 @@ A66 idénticos.
 **Observación de histograma (lectura en prosa de esta traza, recomputada en
 esta corrida desde sus 103 líneas `A59_BLOQUE`):** conteos por pasos propios en
 la ventana ==123/==124/==125/==126/==127/==128/==129/==130/==131 =
-0/0/0/0/1/0/0/0/0 — un token por valor citado, sin heredar la ventana de A207 —;
+0/0/0/1/0/0/0/0/0 — un token por valor citado, sin heredar la ventana de A207 —;
 el 123 está en cero, el 124 en cero, el 125 en cero, el 126 aparece con 1 bloque,
 `thumb:0x62A7E`, grupo `emisor: desplazamiento por registro en BLOQUE (fuera del
 subconjunto)`, el 127 está en cero, el 128 en cero, el 129 en cero, el 130 en

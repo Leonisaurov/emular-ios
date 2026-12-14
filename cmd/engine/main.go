@@ -38,6 +38,55 @@ var maq *maquina.Maquina
 var planificador *maquina.Planificador
 var partidaPreparada bool
 
+// backendGL2/canvasGL2 son el prototipo opt-in de la fase 4 (decisión
+// C14-PLAN §8.2, opción A). El canvas es propio del backend y no se
+// muestra: la superficie visible sigue siendo el canvas 2D existente,
+// alimentado por UltimoFramebuffer. Sin llamar a usarBackendWebGL2 estas
+// variables quedan a cero y el defecto es el rasterizador software.
+var backendGL2 *maquina.BackendWebGL2
+var canvasGL2 js.Value
+
+const etiquetaBackendGL2 = "prototipo WebGL2 (readback) — sin ventaja medida; defecto software"
+
+// ajustarCanvasGL2 mantiene el lienzo del backend opt-in a tamaño del
+// framebuffer lógico (p. ej. al cargar una IPA de 768x1024). Si no hay
+// backend seleccionado es un no-op.
+func ajustarCanvasGL2(ancho, alto int) {
+	if backendGL2 == nil || !canvasGL2.Truthy() {
+		return
+	}
+	if canvasGL2.Get("width").Int() != ancho {
+		canvasGL2.Set("width", ancho)
+	}
+	if canvasGL2.Get("height").Int() != alto {
+		canvasGL2.Set("height", alto)
+	}
+}
+
+// usarBackendWebGL2 fija el backend de esta sesión (no la fábrica
+// global) sobre un canvas WebGL2 oculto. Es explícito: si el contexto no
+// está disponible, la sesión sigue en software y se devuelve el error.
+func usarBackendWebGL2() string {
+	if backendGL2 != nil {
+		return fmt.Sprintf(`{"activo":true,"reenviado":true,"renderer":%q,"etiqueta":%q}`,
+			backendGL2.InformacionRenderizador(), etiquetaBackendGL2)
+	}
+	ancho, alto := maq.HLE.Ancho, maq.HLE.Alto
+	canvas := js.Global().Get("document").Call("createElement", "canvas")
+	canvas.Set("width", ancho)
+	canvas.Set("height", alto)
+	// Sin attach al DOM: no añade superficie visible ni rects al
+	// documento, así que HUD, debugger y vistas 2D siguen intactos.
+	b, err := maquina.NuevoBackendWebGL2(canvas)
+	if err != nil {
+		return fmt.Sprintf(`{"activo":false,"error":%q,"etiqueta":%q}`, err.Error(), etiquetaBackendGL2)
+	}
+	backendGL2, canvasGL2 = b, canvas
+	maq.HLE.UsarBackendEnSesion(b)
+	return fmt.Sprintf(`{"activo":true,"backend":"webgl2","renderer":%q,"ancho":%d,"alto":%d,"etiqueta":%q}`,
+		b.InformacionRenderizador(), ancho, alto, etiquetaBackendGL2)
+}
+
 func main() {
 	// La web no tiene variables de entorno: sin esta ruta la física del IPA
 	// se congela aunque el intérprete avance pasos.
@@ -116,6 +165,7 @@ func main() {
 		if strings.Contains(info.Info["UIDeviceFamily"], "2") {
 			maq.HLE.ConfigurarPantalla(768, 1024)
 		}
+		ajustarCanvasGL2(maq.HLE.Ancho, maq.HLE.Alto)
 		// El juego está compuesto para su framebuffer nativo (358x247):
 		// forzar un viewport vertical desencuadra la cámara 3D. El lienzo
 		// CSS cubre la pantalla del teléfono y escala este framebuffer.
@@ -280,7 +330,10 @@ func main() {
 	motor.Set("trama", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		maq.HLE.SincronizarTrama()
 		datos := maq.HLE.Framebuffer
-		if maq.HLE.Pixeles == 0 && len(maq.HLE.UltimoFramebuffer) == len(datos) {
+		if maq.HLE.UsaReadback() {
+			// Modo opt-in: el cuadro visible es el volcado del canvas GL.
+			datos = maq.HLE.UltimoFramebuffer
+		} else if maq.HLE.Pixeles == 0 && len(maq.HLE.UltimoFramebuffer) == len(datos) {
 			datos = maq.HLE.UltimoFramebuffer
 		}
 		// glViewport puede reducir el ancho sin reasignar el buffer: se
@@ -313,7 +366,10 @@ func main() {
 		destino := args[0]
 		maq.HLE.SincronizarTrama()
 		datos := maq.HLE.Framebuffer
-		if maq.HLE.Pixeles == 0 && len(maq.HLE.UltimoFramebuffer) == len(datos) {
+		if maq.HLE.UsaReadback() {
+			// Modo opt-in: el cuadro visible es el volcado del canvas GL.
+			datos = maq.HLE.UltimoFramebuffer
+		} else if maq.HLE.Pixeles == 0 && len(maq.HLE.UltimoFramebuffer) == len(datos) {
 			datos = maq.HLE.UltimoFramebuffer
 		}
 		n := int(maq.HLE.Ancho) * int(maq.HLE.Alto) * 4
@@ -690,6 +746,18 @@ func main() {
 	}))
 	motor.Set("estado", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		return estado()
+	}))
+	// Selección opt-in del prototipo de readback (C14 fase 4). No cambia
+	// el defecto ni la fábrica global: sólo la sesión de esta máquina.
+	motor.Set("usarBackendWebGL2", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		return usarBackendWebGL2()
+	}))
+	motor.Set("backendWebGL2", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
+		if backendGL2 == nil {
+			return `{"activo":false,"backend":"software","etiqueta":"software (defecto)"}`
+		}
+		return fmt.Sprintf(`{"activo":true,"backend":"webgl2","renderer":%q,"etiqueta":%q}`,
+			backendGL2.InformacionRenderizador(), etiquetaBackendGL2)
 	}))
 	motor.Set("memoria", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 		if len(args) < 2 {

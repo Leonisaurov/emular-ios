@@ -5626,12 +5626,25 @@
       "prioridad": 3,
       "dependencias": ["B256-IDLE-BEGAN-ENDED-CONPAN-ESPEJO-BEGAN"],
       "criterios_aceptacion": ["test sin pan (panActivo=false, origen (0,0)) con cola de tres selectores sobre el frame de la UISearchBar (dos moved y un ended, con el ended encolado de modo que el espejo lo exponga, como en B227/B243), coords por observable y texto previo capturado sin manipular", "sonda: fija el efecto de la guarda/bloque sobre el espejo con ended, la extracción si procede y el estado de la cola, con Δ y bases medidas", "drenado: los tres selectores se entregan por su vía real, declarando cuántas veces cada uno y si el ended pasó por la captura o por el endpoint genérico; sin activación de búsqueda (Diag UISearchBar 0, texto intacto), sin pan armado y sin ended adicional", "cierre con Ejecutar y pasos asertados incondicionalmente, con traza si difiere del patrón (B233/B234 drenan dos moved en 6; un ended más debe sumar su coste)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B256 (suite completa ./maquina ./loader en verde), con el contraste frente a B233/B234 (dos moved con y sin pan) y B227 (ended con pan) declarado en el handoff"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "cebe14bb",
       "evidencia": "B256 integrada (pendiente 5: con el espejo en el began y un ended encolado antes, la sonda frena por la guarda solo-began; al drenar el ended sale primero y lo consume el recognizer del pan dyld.go:5049 —ni captura :4757 ni genérico :5498—, que cierra el pan desde C0 y dispara el pull una vez, y después el began es capturado por :4743 con tracking puesto, pasos==2; tests-only, PASS en destino) — con B256 el pendiente 5 queda cerrado; el pendiente 6 (searchbar mixta) sigue abierto y es la única combinación de tres selectores sin medir en esa tabla",
       "proxima_accion": "Medir la secuencia mixta de dos moved y un ended sobre la UISearchBar sin pan y fijar las entregas"
+    },
+    {
+      "id": "B258-IDLE-ENDED-FUERA-FRAME-ALERTA",
+      "objetivo": "Medir el pendiente 8 de la consolidación B249 para la alerta: began dentro de la alerta (arming del tracking) y ended FUERA del frame de la alerta, para fijar que no se ejecuta acción ni se descarta y qué vía entrega el ended",
+      "prioridad": 3,
+      "dependencias": ["B257-IDLE-SEARCHBAR-MIXTA-SINPAN"],
+      "criterios_aceptacion": ["test sin pan con began@C1 dentro de la alerta (tracking armado por la vía real) y ended@C2 FUERA del frame de la alerta, con el frame leído del modelo y demostrado que C2 cae fuera (`alertaCandidata(C2)==0` o el observable equivalente) y coords declaradas; texto previo capturado sin manipular", "drenado/cierre: ninguna acción (botón/descartada 0) y sin descarte (pila sin cambios), con el estado real de la captura declarado; el ended se entrega por su vía real y se dice cuál (captura de la alerta es imposible fuera del frame; cabe el endpoint genérico), con conteo estricto y sin ended adicional", "el tracking queda según la vía real y se declara (`alertaActivo`/`alertaObj` leídos antes y después); cierre con Ejecutar y pasos asertados incondicionalmente, con traza si difiere del patrón", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B257 (suite completa ./maquina ./loader en verde), con el contraste frente a B247 (ended fuera de botones pero dentro del frame) y B255 (ended dentro con tracking) declarado en el handoff"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "d7df7683",
+      "evidencia": "B257 integrada (searchbar mixta sin pan: la sonda retiene 3→3 sin extracción y el drenado entrega cada selector 1× por el endpoint genérico en 425 pasos = 6 + 419, Δ3/0, sin activación de búsqueda —UISearchBar 0, texto intacto—; tests-only, PASS en destino) — con B256 y B257 los pendientes 5 y 6 de B249 quedan cerrados—; el pendiente 8 (toque fuera del frame con tracking armado) sigue abierto para la alerta",
+      "proxima_accion": "Medir began dentro + ended fuera del frame de la alerta y fijar que no hay acción ni descarte y qué vía entrega el ended"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

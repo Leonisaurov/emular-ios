@@ -11472,7 +11472,7 @@ func main() {
 		if pasosPorBloque40[clave197] != 120 {
 			continue
 		}
-		sumaPasosBloques197 += 120
+		sumaPasosBloques197 += pasosPorBloque40[clave197]
 		v197 := cientoveinte197{clave: clave197, grupo: grupoPorBloque38[clave197]}
 		for _, cont197 := range contaminadosLista40 {
 			alcanzado197 := false

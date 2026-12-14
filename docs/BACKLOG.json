@@ -5522,7 +5522,7 @@
       "prioridad": 3,
       "dependencias": ["C14-F2-CULL"],
       "criterios_aceptacion": ["chunk 2 100 % en ambos lados y hash software AAC203B22ECEFCC1 intacto; exactos iguales o mejores", "hash WebGL puede cambiar legítimamente: se adopta base C14 solo si los exactos no bajan en tres pasadas limpias, con C12 como histórico", "precisión mediump del shader documentada; nunca tocar el software para forzar igualdad"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "C",
       "archivos": ["maquina/gl_backend_webgl.go", "maquina/gl_backend_webgl_comun.go"],
       "commit_base": "7bde01f0",
@@ -5684,6 +5684,32 @@
       "commit_base": "0b7a712b",
       "evidencia": "Integrada en main (5d01e722..da309fd1) tras crítica APROBAR CON CONDICIONES cuyas tres condiciones cerró el orquestador: ausencia medida de 129 (542+9 líneas, controles intactos), 119 términos = 26 y 1172 en ambos documentos, ventana 121..129 = 0/0/0/0/0/1/0/0/0 y determinismo 542/542 con 0 diferencias tras normalizar; gate ./recompilador ./cpu verde (4.087s/0.102s)",
       "proxima_accion": "Cerrada; la serie continúa con A207 (==130), retenida hasta medir la ablación de C14"
+    },
+    {
+      "id": "A207-CIENTOTREINTA-PASOS-130",
+      "objetivo": "Bloques con exactamente 130 pasos propios: claves con pasosPropios==130 (grupo literal, alcance-por-cierre, patrón×k) o ausencia medida, tras el bloque de ==126 y las ausencias 127-129",
+      "prioridad": 4,
+      "dependencias": ["A206-CIENTOVEINTINUEVE-PASOS-129"],
+      "criterios_aceptacion": ["predicado exacto ==130 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado por recuentos", "reconciliación 23/818 y total ==11..==130 (26/1172 si ausencia) con dentroDeRango=false", "sección solo al final de DISENO §8 y del handoff, 0 borrados, 120 términos si la cadena llega a ==130, ventana propia y atribución correcta del recuento del resumen", "gate ./recompilador ./cpu verde y gofmt limpio"],
+      "estado": "INTEGRADA",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "da309fd1",
+      "evidencia": "Integrada en main (677eee3f..0ad41349) tras crítica APROBAR: ausencia medida de 130 (543+9 líneas, controles intactos), 120 términos = 26/1172 en ambos documentos, ventana 122..130 = 0/0/0/0/1/0/0/0/0; el crítico confirmó además la integridad de la rama tras el reset local del builder (cadena A203-A207 íntegra) y los tres hashes byte a byte; gate ./recompilador ./cpu verde (3.698s/0.010s)",
+      "proxima_accion": "Cerrada; la serie continúa con A208 (==131)"
+    },
+    {
+      "id": "C15-FIXTURE-PROFUNDIDAD-REAL",
+      "objetivo": "Añadir al arnés una escena que declare profundidad real (DepthTest activo, ConZ=true) con triángulos solapados a distinta Z/W, para poder medir ?z=1 contra el software; sin tocar el backend software ni web/*",
+      "prioridad": 3,
+      "dependencias": ["C14-F3-ZREAL"],
+      "criterios_aceptacion": ["escena nueva en cmd/c2escena que fije ConZ=true (DepthTest activo) con al menos dos triángulos solapados a distinta profundidad y orden de envío invertido respecto a su z, de modo que pintor y z real den resultados distintos; publicada en __C2RESULTS con hash de ambos backends y comparativa por captura", "medición en ventana limpia: base (sin banderas) con el fallback de pintor frente a ?z=1, declarando hashes, exactos e histograma; el resultado debe discriminar (si no discrimina, la escena no sirve y se rediseña, declarándolo)", "el camino software de la escena canónica (IPA/engine) no cambia; la escena nueva es opt-in por query y no altera las pasadas existentes", "gate ./maquina y ./cmd/... verde, gofmt limpio, sin afirmaciones de ventaja sin GPU real"],
+      "estado": "PENDIENTE",
+      "responsable": "C",
+      "archivos": ["cmd/c2escena/*", "docs/agents/C.md"],
+      "commit_base": "92e0cc64",
+      "evidencia": "Medición del 2026-12-14: con la fase 3 integrada, la base reproduce C12 exactamente (A8866AC70B02DEBD, 774706 exactos) y ?z=1 da el MISMO resultado porque cmd/c2escena/main.go:102,131 fija inst.ConZ=false en ambas rutas; la ruta de z real cae siempre al fallback y no está ejercitada de extremo a extremo",
+      "proxima_accion": "Diseñar la escena con profundidad declarada y medirla para validar ?z=1"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

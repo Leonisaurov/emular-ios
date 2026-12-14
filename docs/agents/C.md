@@ -1081,3 +1081,31 @@ En las cuatro: 16.000.416 pasos en ambos lados, `pasosFinalesIguales:true`, chun
   referencia de fidelidad, con C12 intacta como histórico.
 - La fase 3 (z real) sigue pendiente: cambiará el hash WebGL por diseño y necesitará su
   propia medición con la misma vara.
+
+## C14 fase 3 aplicada (2026-12-14): z real integrado; medición delata que ningún fixture declara profundidad
+
+Tras re-criticar y corregir los dos defectos que el crítico encontró en la primera entrega
+(doble división de perspectiva y mapeo de `LESS` con W variable), la fase 3 está en `main`
+(`92e0cc64`) con los tres tests ejecutándose en nativo (`gl_backend_z_c14_test.go`, sin build
+tag) y `./maquina` verde.
+
+Medición de píxeles en ventana con load 2,8–5,9 (válida para píxeles, **no** para costes):
+
+| Pasada | hash WebGL chunk 17 | exactos | histograma | pasos | `errores` |
+|---|---|---|---|---|---|
+| base (banderas off) | `A8866AC70B02DEBD` | 774706 (98,51 %) | `[774706,3193,1493,1089,1706,4245,0]` | 16.000.416 | `[]` |
+| `?z=1` | `A8866AC70B02DEBD` | 774706 (98,51 %) | idéntico | 16.000.416 | `[]` |
+
+**Lo que se confirma**: el cambio de layout a `vec4` con `w_clip=1` es **neutro en píxeles** —
+la base con la fase 3 integrada reproduce C12 exactamente (hash, exactos, histograma y pasos),
+así que la ablación se mantiene.
+
+**Lo que la medición delata**: `?z=1` da **exactamente el mismo resultado que la base** porque
+`cmd/c2escena/main.go:102,131` fija `inst.ConZ = false` **en las dos rutas** (escena y base). Es
+decir, ningún fixture actual declara profundidad y la ruta de z real cae siempre al fallback de
+pintor: está implementada y testeada en unidad, pero **no ejercitada de extremo a extremo**.
+
+**Siguiente vía concreta (C15)**: añadir al arnés una escena que declare profundidad de verdad
+(`DepthTest` activo y triángulos solapados a distinta `Z/W`), con su propio hash y su
+comparativa software↔WebGL, para medir `?z=1` contra el software. Sin esa escena, cualquier
+afirmación sobre z real sería sobre el fallback.

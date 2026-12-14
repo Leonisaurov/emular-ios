@@ -5704,12 +5704,25 @@
       "prioridad": 3,
       "dependencias": ["C14-F3-ZREAL"],
       "criterios_aceptacion": ["escena nueva en cmd/c2escena que fije ConZ=true (DepthTest activo) con al menos dos triángulos solapados a distinta profundidad y orden de envío invertido respecto a su z, de modo que pintor y z real den resultados distintos; publicada en __C2RESULTS con hash de ambos backends y comparativa por captura", "medición en ventana limpia: base (sin banderas) con el fallback de pintor frente a ?z=1, declarando hashes, exactos e histograma; el resultado debe discriminar (si no discrimina, la escena no sirve y se rediseña, declarándolo)", "el camino software de la escena canónica (IPA/engine) no cambia; la escena nueva es opt-in por query y no altera las pasadas existentes", "gate ./maquina y ./cmd/... verde, gofmt limpio, sin afirmaciones de ventaja sin GPU real"],
-      "estado": "PENDIENTE",
+      "estado": "INTEGRADA",
       "responsable": "C",
       "archivos": ["cmd/c2escena/*", "docs/agents/C.md"],
       "commit_base": "92e0cc64",
       "evidencia": "Medición del 2026-12-14: con la fase 3 integrada, la base reproduce C12 exactamente (A8866AC70B02DEBD, 774706 exactos) y ?z=1 da el MISMO resultado porque cmd/c2escena/main.go:102,131 fija inst.ConZ=false en ambas rutas; la ruta de z real cae siempre al fallback y no está ejercitada de extremo a extremo",
-      "proxima_accion": "Diseñar la escena con profundidad declarada y medirla para validar ?z=1"
+      "proxima_accion": "Integrada: ?prof=1 discrimina pintor vs z real (80,85 % -> 99,32 % de exactos, centro verde -> rojo) con hash software idéntico; sirve de gate de regresión de la fase 3"
+    },
+    {
+      "id": "A208-CIENTOVEINTIUNO-PASOS-131",
+      "objetivo": "Bloques con exactamente 131 pasos propios: claves con pasosPropios==131 (grupo literal, alcance-por-cierre, patrón×k) o ausencia medida, tras el bloque de ==126 y las ausencias 127-130",
+      "prioridad": 4,
+      "dependencias": ["A207-CIENTOTREINTA-PASOS-130"],
+      "criterios_aceptacion": ["predicado exacto ==131 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado por recuentos", "reconciliación 23/818 y total ==11..==131 (26/1172 si ausencia) con dentroDeRango=false", "sección solo al final de DISENO §8 y del handoff, 0 borrados, 121 términos si la cadena llega a ==131, ventana propia y atribución correcta del recuento del resumen", "gate ./recompilador ./cpu verde y gofmt limpio"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "0ad41349",
+      "evidencia": "A207 integrada (ausencia de 130, 120 términos = 26/1172, ventana 122..130 = 0/0/0/0/1/0/0/0/0, rama íntegra tras el reset del builder y gate verde); la serie sigue por 131",
+      "proxima_accion": "Emitir las claves con pasosPropios==131 (o ausencia) y reconciliar la cadena hasta ==131"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

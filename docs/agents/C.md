@@ -1109,3 +1109,24 @@ pintor: está implementada y testeada en unidad, pero **no ejercitada de extremo
 (`DepthTest` activo y triángulos solapados a distinta `Z/W`), con su propio hash y su
 comparativa software↔WebGL, para medir `?z=1` contra el software. Sin esa escena, cualquier
 afirmación sobre z real sería sobre el fallback.
+
+## C15 aplicada (2026-12-14): la escena de profundidad discrimina y valida `?z=1`
+
+`?prof=1` (opt-in, `cmd/c2escena/main.go`) declara `DepthTest`/`ConZ=true` y dibuja dos
+triángulos solapados con el orden de envío invertido respecto a su z: cerca (rojo, z=0.2)
+primero, lejos (verde, z=0.6, W=2) último. Con el orden de pintor gana el último; con z real
+gana el menor z. Medido con re-ejecución independiente del crítico (idéntica al byte):
+
+| Modo | hash software | hash WebGL | centro del solape | exactos |
+|---|---|---|---|---|
+| `?prof=1` (pintor) | `9A33D2F771C820A5` | `BD0987B357B8FAB1` | verde (último gana) | 62091/76800 (80,85 %) |
+| `?prof=1&z=1` (z real) | `9A33D2F771C820A5` | `2D25347FB01FB391` | **rojo (más cercano gana)** | **76274/76800 (99,32 %)** |
+
+`errores: []` en ambas, renderer SwiftShader. El hash software **no cambia** entre modos, el
+WebGL sí, y el cubo alto del histograma se vacía (`14183 → 0`): la oclusión por profundidad
+funciona y la ruta de z real queda validada de extremo a extremo, no solo en unidad. Los 526
+discrepantes residuales (0,68 %) son de borde (p99 = 0, máximo 104), no inversiones de oclusión.
+
+Endurecimiento aplicado: `?prof=0` (o `?profile`) **ya no** activa la escena; solo `prof=1`.
+Servidor 8769 parado y verificado `000`. **Sin afirmación de ventaja de rendimiento**: no hay
+GPU real y la medición de costes sigue pendiente de ventana limpia.

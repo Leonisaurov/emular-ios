@@ -50,6 +50,18 @@ func main() {
 	// resultado y se entregan al backend WebGL2 creado más abajo (fase 1:
 	// blend; las fases 2 y 3 leerán cull/z del mismo struct).
 	ablacion := ablacionC14(busqueda)
+	// C15: escena nueva opt-in (?prof=1) con profundidad declarada de
+	// verdad. Es un modo adicional: no toca las pasadas IPA/engine ni el
+	// backend software por defecto, y publica su propio bloque en
+	// __C2RESULTS. Se resuelve antes que IPA/escena base para que ninguna
+	// otra ruta pueda alterarla.
+	if strings.Contains(busqueda, "prof") {
+		resultadosProf := ejecutarEscenaProfundidad(canvas, ablacion)
+		texto, _ := json.Marshal(resultadosProf)
+		js.Global().Set("__C2RESULTS", string(texto))
+		fmt.Println("C2RESULTS " + string(texto))
+		select {}
+	}
 	if strings.Contains(busqueda, "ipa") {
 		js.Global().Set("__C2ejecutarIPA", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 			datos := make([]byte, args[0].Length())
@@ -1198,4 +1210,120 @@ func hashDe(datos []byte) uint64 {
 	h := fnv.New64a()
 	_, _ = h.Write(datos)
 	return h.Sum64()
+}
+
+// --- C15: escena con profundidad declarada (?prof=1) ---
+//
+// escenaProfundidad construye dos triángulos grandes que se solapan y
+// cuyo orden de envío está INVERTIDO respecto a su profundidad: el
+// CERCA (rojo, z=0.2, W=1) se envía PRIMERO y el LEJOS (verde, z=0.6,
+// W=2) se envía ÚLTIMO. Así:
+//
+//   - con orden de pintor (zDeOrdenC2, última primitiva con menor z)
+//     gana el último enviado → VERDE en el solape;
+//   - con z real (LESS sobre la z NDC declarada) gana el menor z →
+//     ROJO en el solape, aunque se envió primero.
+//
+// La z es plana en los tres vértices de cada triángulo para que la
+// interpolación perspectiva-correcta del software (1/W) y la z NDC del
+// shader coincidan sin ambigüedad en el interior del solape; W distinto
+// (1 frente a 2) declara profundidad real distinta sin alterar esa z.
+// La geometría (un triángulo apuntando arriba y otro abajo) deja un
+// solape amplio y centrado, de modo que la discriminación es grande y
+// localizable en un solo píxel de muestra.
+func escenaProfundidad() []maquina.TrianguloC2 {
+	v := func(x, y, z, w float32) maquina.VerticeGL {
+		return maquina.VerticeGL{X: x, Y: y, Z: z, W: w}
+	}
+	return []maquina.TrianguloC2{
+		{ // CERCA: se envía primero; debe quedar DELANTE con z real.
+			A: v(-0.9, -0.9, 0.2, 1), B: v(0.9, -0.9, 0.2, 1), C: v(0, 0.85, 0.2, 1),
+			Color: [4]uint8{220, 60, 60, 255},
+		},
+		{ // LEJOS: se envía último; gana con pintor, pierde con z real.
+			A: v(-0.9, 0.9, 0.6, 2), B: v(0.9, 0.9, 0.6, 2), C: v(0, -0.85, 0.6, 2),
+			Color: [4]uint8{60, 200, 120, 255},
+		},
+	}
+}
+
+// ejecutarEscenaProfundidad corre la escena C15 en software (referencia
+// con ConZ=true) y en WebGL2 (con la bandera ?z=1 de ablación), publica
+// hash de ambas tramas, comparativa por captura y las banderas activas.
+// El software es la referencia: declara profundidad en las dos pasadas,
+// así que su hash es estable; lo que debe cambiar entre pasar sin
+// banderas y con &z=1 es el hash WebGL y su comparativa contra esa
+// referencia (pintor ≠ z real).
+func ejecutarEscenaProfundidad(canvas js.Value, ablacion map[string]interface{}) map[string]interface{} {
+	resultados := map[string]interface{}{
+		"modo": "prof",
+		"nota": "C15: dos triángulos solapados. Cerca=rojo z=0.2 W=1 enviado PRIMERO; lejos=verde z=0.6 W=2 enviado ÚLTIMO. Pintor→verde en el solape; z real→rojo. El software declara ConZ=true en ambas pasadas; el WebGL usa orden de pintor sin ?z=1 y z NDC con &z=1.",
+	}
+	escena := escenaProfundidad()
+
+	estado := maquina.NuevoEstadoBackend(lienzoAncho, lienzoAlto)
+	estado.DepthTest = true
+	backendSW := maquina.NuevoBackendSoftware(estado)
+
+	// Software (referencia): profundidad declarada de verdad.
+	instSW := estado.InstantaneaBackend()
+	instSW.ConZ = true
+	estado.LimpiarBackend()
+	for _, tri := range escena {
+		estado.ColorActual = tri.Color
+		backendSW.TrianguloPlano(instSW, tri.A, tri.B, tri.C)
+	}
+	tramaSW := append([]byte(nil), estado.Framebuffer[:lienzoAncho*lienzoAlto*4]...)
+	centroX, centroY := lienzoAncho/2, lienzoAlto/2
+	prof := map[string]interface{}{
+		"conZ":           true,
+		"depthTest":      estado.DepthTest,
+		"conProfundidad": instSW.ConProfundidad,
+		"software": map[string]interface{}{
+			"hashFnv":      fmt.Sprintf("%016X", hashDe(tramaSW)),
+			"centroSolape": pixelRGBA(tramaSW, lienzoAncho, centroX, centroY),
+		},
+	}
+
+	backendGL, errGL := maquina.NuevoBackendWebGL2(canvas)
+	if errGL != nil {
+		prof["webgl2"] = map[string]interface{}{
+			"disponible": false,
+			"error":      errGL.Error(),
+			"fallback":   "software (defecto)",
+		}
+		resultados["profundidad"] = prof
+		resultados["ablacion"] = ablacion
+		return resultados
+	}
+	backendGL.SetAblacionC14(ablacionBackend(ablacion))
+	// El motor declara profundidad: ConZ=true y ConProfundidad=true del
+	// estado; W!=0 en los seis vértices. La bandera ?z=1 decide si el
+	// backend WebGL consume esa z declarada o cae al orden de pintor.
+	instGL := estado.InstantaneaBackend()
+	instGL.ConZ = true
+	backendGL.Limpiar(estado.ColorLimpio)
+	for _, tri := range escena {
+		instGL.ColorActual = tri.Color
+		backendGL.TrianguloPlano(instGL, tri.A, tri.B, tri.C)
+	}
+	backendGL.PresentarLote()
+	pixelesGL := backendGL.LeerPixeles(lienzoAncho, lienzoAlto)
+	comp := maquina.CompararTramasC2(tramaSW, pixelesGL, toleranciaPixeles)
+	prof["webgl2"] = map[string]interface{}{
+		"disponible":   true,
+		"renderer":     backendGL.InformacionRenderizador(),
+		"hashFnv":      fmt.Sprintf("%016X", hashDe(pixelesGL)),
+		"centroSolape": pixelRGBA(pixelesGL, lienzoAncho, centroX, centroY),
+	}
+	prof["comparativa"] = mapaComparativa(comp)
+	prof["banderas"] = map[string]interface{}{
+		"prof":  true,
+		"z":     banderaC14(ablacion, "z"),
+		"blend": banderaC14(ablacion, "blend"),
+		"cull":  banderaC14(ablacion, "cull"),
+	}
+	resultados["profundidad"] = prof
+	resultados["ablacion"] = ablacion
+	return resultados
 }

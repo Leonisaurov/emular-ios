@@ -25367,7 +25367,7 @@ func TestIdleDragSearchSinPanB234(t *testing.T) {
 // con textos clobberiza la trampolina de retorno de eventos en
 // m.eventoRetorno (0xFFE0 leído 0x6C706D6F, ASCII), de modo que
 // el IMP genérico dejaba EventoActivo=true tras 200000 Ejecutar
-// (medido, igual que el cierre por arnés de B172); se restaura la
+// (medido en el intento fallido; coincide por lectura —no re-medida aquí— con la causa del cierre por arnés de B172); se restaura la
 // trampolina y se escribe bx lr ARM en el IMP par 0x7100 dentro
 // del test (sin tocar producción) para que la vía SOLO Ejecutar
 // sea alcanzable y medible. Contraste: B172 caracterizó el mismo

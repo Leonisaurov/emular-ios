@@ -17646,8 +17646,9 @@
     vale por lectura del orden (7595 precede a 7599), y la discriminación diferencial la fijó
     B193 con coords!=origen.
 - SEGUIMIENTO B235 (commit `e0887355`, tests-only salvo arreglo mínimo de
-  fixture declarado): celda idle con touchesEnded pendiente sobre un
-  UIAlertController SIN pan armado
+  fixture declarado; base del worktree/rama `bf6d3720` —handoff de B234—,
+  contra la que el diff es tests-only): celda idle con touchesEnded
+  pendiente sobre un UIAlertController SIN pan armado
   (`TestIdleEndedAlertaSinPanB235`). Objetivo: fijar el consumidor
   real del ended sobre la alerta en la cadena sin pan, medir que NO
   se ejecuta ninguna acción/botón de la alerta y asentar el drenado
@@ -17694,8 +17695,11 @@
     B36 con textos clobberizan la trampolina de retorno de eventos
     (`m.eventoRetorno` `0xFFE0` leído `0x6C706D6F`, ASCII); con la
     trampolina rota el IMP genérico dejó `EventoActivo==true` incluso
-    tras 200000 `Ejecutar` (medido, misma causa del cierre por arnés
-    de B172). Se restaura la trampolina como la escribe `Nueva`
+    tras 200000 `Ejecutar` (medido en el intento fallido; coincide por
+    lectura con la causa del cierre por arnés de B172 —no re-medida
+    aquí—: `dyld.go:4101` IMP par `0x7100` → modo ARM;
+    `maquina.go:630-632` escribe `0xEF000000|SvcEventoFin`/`0xE12FFF1E`).
+    Se restaura la trampolina como la escribe `Nueva`
     (`maquina.go:630-632`) y se escribe `bx lr` ARM en el IMP par
     `0x7100` —solo en el test, sin tocar producción y sin alterar
     ningún observable medido— para que la vía SOLO `Ejecutar` sea

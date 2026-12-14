@@ -334,3 +334,15 @@ func (e *EstadoHLE) LimpiarBackend() {
 func (e *EstadoHLE) InstantaneaBackend() InstantaneaGL {
 	return e.instantaneaGL()
 }
+
+// AblacionC14 etiqueta qué estados del motor se aplican en el prototipo
+// WebGL2 (fase 1: blend, fase 2: cull, fase 3: z real). El valor cero —
+// todo false— es la base C12: el backend no añade ninguna llamada GL ni
+// ningún flush por cambio de estado. Solo el arnés js/wasm (cmd/c2escena)
+// fija estos campos; el backend software y la fábrica por defecto siguen
+// intactos.
+type AblacionC14 struct {
+	Blend bool
+	Cull  bool
+	Z     bool
+}

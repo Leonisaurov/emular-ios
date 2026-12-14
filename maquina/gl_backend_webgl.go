@@ -62,6 +62,10 @@ type BackendWebGL2 struct {
 	cacheTex  CacheTexturaC2
 	renderer  string
 
+	// ablacion la fija el arnés (cmd/c2escena) desde ?blend/?cull/?z.
+	// Cero = base C12: el backend no introduce ninguna llamada GL nueva.
+	ablacion AblacionC14
+
 	// Contadores separados (crítica C3): subidasLote cuenta SOLO los
 	// bufferData del lote; las texImage2D van aparte en
 	// subidasTextura y no inflan la métrica de lote por cuadro.
@@ -136,6 +140,12 @@ func NuevoBackendWebGL2(canvas js.Value) (*BackendWebGL2, error) {
 }
 
 func (b *BackendWebGL2) Nombre() string { return "webgl2" }
+
+// SetAblacionC14 fija qué estados del motor aplica este backend. No
+// llamarla, o llamarla con AblacionC14{} (todo false), reproduce la base
+// C12 sin cambiar ni una llamada GL: ni enable/disable de BLEND, ni
+// blendFunc, ni flushes por cambio de estado de mezcla.
+func (b *BackendWebGL2) SetAblacionC14(a AblacionC14) { b.ablacion = a }
 
 // InformacionRenderizador describe el renderer WebGL efectivo
 // (p. ej. SwiftShader en el Chrome headless de CDP o la GPU real), para

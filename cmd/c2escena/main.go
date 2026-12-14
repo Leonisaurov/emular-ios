@@ -45,10 +45,10 @@ func main() {
 	// primero con el software (defecto) y luego seleccionando WebGL2
 	// por sesión (sin tocar el defecto ni la fábrica global).
 	busqueda := js.Global().Get("location").Get("search").String()
-	// C14 fase 0: banderas de ablación. Por defecto desactivadas; sin
-	// banderas la corrida reproduce exactamente la base C12. Solo se
-	// publican en el resultado: el backend WebGL no lee nada de aquí
-	// todavía (la fase 1 conectará ?blend, la 2 ?cull y la 3 ?z).
+	// C14: banderas de ablación. Por defecto desactivadas; sin banderas
+	// la corrida reproduce exactamente la base C12. Se publican en el
+	// resultado y se entregan al backend WebGL2 creado más abajo (fase 1:
+	// blend; las fases 2 y 3 leerán cull/z del mismo struct).
 	ablacion := ablacionC14(busqueda)
 	if strings.Contains(busqueda, "ipa") {
 		js.Global().Set("__C2ejecutarIPA", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
@@ -58,9 +58,9 @@ func main() {
 			// (chunks fijos); ?ipa=1 a secas conserva C6-C10.
 			var resultados map[string]interface{}
 			if strings.Contains(busqueda, "engine") {
-				resultados = ejecutarVentanaEngine(datos, canvas)
+				resultados = ejecutarVentanaEngine(datos, canvas, ablacion)
 			} else {
-				resultados = ejecutarVentanaIPA(datos, canvas)
+				resultados = ejecutarVentanaIPA(datos, canvas, ablacion)
 			}
 			resultados["ablacion"] = ablacion
 			texto, _ := json.Marshal(resultados)
@@ -139,6 +139,7 @@ func main() {
 			"fallback":   "software (defecto)",
 		}
 	} else {
+		backendGL.SetAblacionC14(ablacionBackend(ablacion))
 		renderWebGLLista := func(lista []maquina.TrianguloC2) {
 			backendGL.Limpiar(estado.ColorLimpio)
 			for _, tri := range lista {
@@ -347,6 +348,24 @@ func ablacionC14(busqueda string) map[string]interface{} {
 		"blend": estado["blend"],
 		"cull":  estado["cull"],
 		"z":     estado["z"],
+	}
+}
+
+// banderaC14 lee un bool del mapa que ablacionC14 publica en
+// __C2RESULTS; el formato del JSON no cambia (fase 0).
+func banderaC14(ablacion map[string]interface{}, clave string) bool {
+	v, _ := ablacion[clave].(bool)
+	return v
+}
+
+// ablacionBackend traduce las banderas del arnés al struct que consume
+// el backend WebGL2. Fuera de ?blend=1/?cull=1/?z=1 todo queda a false:
+// el backend se comporta exactamente como en la base C12.
+func ablacionBackend(ablacion map[string]interface{}) maquina.AblacionC14 {
+	return maquina.AblacionC14{
+		Blend: banderaC14(ablacion, "blend"),
+		Cull:  banderaC14(ablacion, "cull"),
+		Z:     banderaC14(ablacion, "z"),
 	}
 }
 
@@ -584,7 +603,7 @@ func ponerTiemposChunk(destino map[string]interface{}, tiempos []float64) {
 // la segunda máquina (UsarBackendEnSesion: la misma instancia entre
 // llamadas, porque el lote es estado del backend). Sin tocar la
 // fábrica global ni el defecto.
-func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
+func ejecutarVentanaIPA(datos []byte, canvas js.Value, ablacion map[string]interface{}) map[string]interface{} {
 	resultados := map[string]interface{}{
 		"modo":            "ipa",
 		"pasosObjetivo":   pasosVentanaIPA,
@@ -651,6 +670,7 @@ func ejecutarVentanaIPA(datos []byte, canvas js.Value) map[string]interface{} {
 		}
 		return resultados
 	}
+	backendGL.SetAblacionC14(ablacionBackend(ablacion))
 	maqB, err := cargarMaquinaIPA(datos)
 	if err != nil {
 		resultados["webgl2"] = map[string]interface{}{"disponible": true, "error": "carga B: " + err.Error()}
@@ -865,7 +885,7 @@ func listaCapturasEngine(caps []capturaEngine) []map[string]interface{} {
 // medida del chunk y cronometrados aparte; el render de chunk no
 // incluye finish() por chunk (el de las capturas va dentro del
 // readback, que incluye el Sincronizar interno de LeerPixeles).
-func ejecutarVentanaEngine(datos []byte, canvas js.Value) map[string]interface{} {
+func ejecutarVentanaEngine(datos []byte, canvas js.Value, ablacion map[string]interface{}) map[string]interface{} {
 	resultados := map[string]interface{}{
 		"modo":          "ipa-engine",
 		"chunks":        chunksVentanaEngine,
@@ -931,6 +951,7 @@ func ejecutarVentanaEngine(datos []byte, canvas js.Value) map[string]interface{}
 		}
 		return resultados
 	}
+	backendGL.SetAblacionC14(ablacionBackend(ablacion))
 	maqB, err := cargarMaquinaIPA(datos)
 	if err != nil {
 		resultados["webgl2"] = map[string]interface{}{"disponible": true, "error": "carga B: " + err.Error()}

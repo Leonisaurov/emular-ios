@@ -21849,8 +21849,10 @@ la sonda, la vía real de entrega de los tres selectores y el coste en pasos.
     encola ended: la acción «armada» del botón 0 queda sin ejecutar
     (botón0=0, descartada=0, pila 1→1) y el tracking queda PUESTO,
     como en B255. Con esto quedan cerrados los pendientes 4-SIN-pan y
-    4-CON-pan de la consolidación B249; siguen abiertos los pendientes
-    1, 2, 3 y 8.
+    4-CON-pan de la consolidación B249. Con ellos quedan cerrados los ocho
+    pendientes que enumeraba esa consolidación: 1 (B250), 2 (B252), 3
+    (B253/B254), 4-SIN-pan (B255), 4-CON-pan (B259), 5 (B256), 6 (B257),
+    7 (B251) y 8 (B258); no queda celda de las enumeradas sin medir.
   - Verificación literal (focal SIN traza, ya retirada; suite y `gofmt`
     en ESTA rama):
     ```

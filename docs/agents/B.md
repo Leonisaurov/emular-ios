@@ -18400,3 +18400,164 @@
     Sin tocar `docs/BACKLOG.json`, `docs/REGISTRO.md`,
     `recompilador/` ni `web/`. Sin push. Sin servidores ni procesos
     en segundo plano.
+- SEGUIMIENTO B240 (tests-only salvo arreglo mínimo de fixture
+  declarado; base del worktree/rama `662fc503` —HEAD recibido, con
+  B239 integrada—, contra la que el diff es tests-only): celda idle
+  con touchesBegan pendiente DENTRO de un botón de un
+  UIAlertController CON pan armado desde fuera
+  (`TestIdleBeganAlertaPanActivoB240`). Objetivo: fijar el orden real
+  entre la guarda solo-began y el bloque pan (el began NO es consumido
+  por el pan), el estado del pan tras la sonda y el drenado exacto del
+  began por su vía real declarada, sin ejecutar acciones de la alerta,
+  con Δ por tramos contra bases medidas y cierre rotulado, con pasos
+  asertados incondicionalmente como HECHO MEDIDO (lección B230-fix),
+  sin rama fallback de arnés.
+  - Verificación previa por lectura en ESTA rama (citas de
+    `maquina/dyld.go` y `maquina/maquina.go`): en la sonda
+    `despacharToquesUIKit` `:7471` preceden guarda-latch `:7472-
+    7474`, guarda B143 `:7497-7508` y, ANTES del bloque pan
+    `:7519-7548`, la guarda solo-began `:7516-7518` (B156:
+    `if m.tocoPendiente && m.colaToqueSel == "touchesBegan:withEvent:"
+    { return false }`). Con el began@C1 pendiente esa guarda retorna
+    ANTES de `aplicarPan` `:7521`, del cierre de pan `:7522`, de la
+    extracción B138 `:7528-7547`, de la guarda no-ended `:7586-7588`,
+    de la cadena idle `:7598-7610` —con el eslabón de alerta
+    `:7609`— y de la abstención `:7645-7647`. Por tanto el pan NO se
+    consume, NO se cierra, NO se rearma, NO aplica desplazamiento y
+    NO dispara el pull: `panActivo`, origen, `panScroll`, `panOffY0` y
+    `ContentOffsetY` quedan como se leyeron antes de la sonda, y el
+    began sigue en la cola con su espejo intacto (a diferencia de
+    B239, donde el moved sí corría por el bloque pan). Al drenar en
+    terminada (`AtenderFlujoEventos`, `maquina.go:1257-1277`), sí se
+    llama `enviarToqueSelector(t.sel,t.x,t.y)`: la captura began de la
+    alerta `:4743-4750` halla `alertaCandidata(C1)==esc.alerta`, fija
+    `alertaActivo=true`, `TocX/TocY`, el latch y el Diag «gesto
+    iniciado», y retorna ANTES del bloque de recognizers `:5360`, así
+    que NO rearma el pan con C1 (sigue armado desde C0), NO ejecuta
+    `aplicarAlertaDesdeXY` `:7158-7185` (solo del ended `:4757-4762`),
+    NO incrementa `ToquesEntregados`, NO suma `EventosBucle` y NO
+    abre evento: no hay `SvcEventoFin` que aguardar. Ni se alcanza el
+    endpoint genérico `:5498-5501` ni los Diag de acción
+    `botón … -> IMP` `:7173` / `descartada tras botón` `:7181`.
+  - Fixture y observables: montaje de B239 (scroll `0x4300` con
+    `UIScrollView` desplazable `(0,0,320,240)` y `UIRefreshControl`
+    `0x6005` adjunto por `addSubview:` real, frame de refresh escrito
+    en scratch libre `0x9600`) sobre
+    `crearAlertaB36(t,true,true)` + `presentarB23(…,0)`. C0=(160,40)
+    FUERA de la alerta (caja leída `(30,150,260,180)`) y DENTRO del
+    scroll leídos del modelo; began real en C0 arma el pan
+    (`panActivo=true`, origen `(160,40)`, `panScroll=0x4300`,
+    `panOffY0=0`, `panRefrescoHecho=false`, sin capturar la alerta,
+    latch puesto, sin pull aún). C1=(95,304) re-derivado de la caja y
+    los botones leídos de `AlertaCtrl`
+    (`[Cancelar/cancelar:, Aceptar/aceptar:]`, segW=130), centro del
+    botón 0, FUERA del botón subyacente (leído de `HLE.Botones`), hit
+    verificado por observable (`indiceBotonAlerta(C1)==0` y
+    `alertaCandidata(C1)==esc.alerta`); coords != origen declaradas.
+    Título/mensaje y botones CAPTURADOS sin manipular y comparados
+    campo a campo en cada tramo. Sin modelos
+    UITabBar/UITableView/UICollectionView/UISlider/UIStepper/
+    UISegmentedControl/UIPickerView/UIPageControl/UIToolbar/
+    UINavigationBar asertado por lectura. Latch liberado por camino
+    real B138: evento ocupado abierto + began@C1 encolado sin
+    entregar + cierre sin preservar. Arreglo mínimo de fixture, medido
+    y declarado (idéntico a B235/B237): los NSString con textos
+    clobberizan `m.eventoRetorno` (`0xFFE0` leído `0x6C706D6F`,
+    ASCII); se restaura como la escribe `Nueva`
+    (`maquina.go:630-632`), aunque la captura began de la alerta no
+    abre evento y la trampolina NO se ejercita. Stub ARM `bx lr`
+    `0xE12FFF1E` @`0x7100` (NO ejercido) y stubs @`0x7600`/`0x7610`
+    (NINGUNO ejercido), sin tocar producción ni alterar ningún
+    observable medido.
+  - Sonda MEDIDA (`DespacharEventoUI`): guarda-latch pasa → B143 no
+    sale → guarda solo-began `:7516` SÍ sale → bloque pan, guarda
+    no-ended, cadena y eslabón de alerta `:7609` inalcanzados; el
+    began@C1 NO se extrae ni se re-apunta. Bases leídas antes del
+    tramo: arranques=0, UIControl=0, UIAlertController=0,
+    «botón/descartada»=0, «gesto iniciado»=0. Δ sonda
+    `ToquesEntregados`==0 y `EventosBucle`==0 asertados. Observables
+    de «ninguna acción de la alerta ejecutada»: Diag
+    `UIAlertController 0x`==0, `UIControl `==0, «botón»/`descartada`==0
+    y «gesto iniciado»==0 tras la sonda; `alertaActivo` sigue
+    `false`; `ModalPila` intacta (1, la alerta); título/mensaje y los
+    dos botones intactos campo a campo; `EventoActivo==false`;
+    `refrescando==false`, arranques Δ0 y `ContentOffsetY==0` (previo)
+    asertados; `panActivo==true` con origen `(160,40)`,
+    `panScroll=0x4300`, `panOffY0==0` y `panRefrescoHecho==false`
+    INTACTOS; `Mensajes` vacío. **Estado de la cola antes de la
+    sonda**: 1 ítem `touchesBegan@(95,304)` sin bypass, espejo
+    `(95,304,"touchesBegan:withEvent:")`. **Después de la sonda**: el
+    MISMO ítem sigue en cola (cola==1, sel/coords reasertados) y el
+    espejo sigue apuntando a él —NO extraído, a diferencia del ended
+    extraído de B236—. Log literal:
+    `refrescando=false panActivo=true origen=(160,40)
+    panScroll=0x4300 offsetY=0 arranques=0 UIControl=0 alertaDiag=0
+    accion=0 captura=0 activo=false cola=1
+    espejo="touchesBegan:withEvent:" entregadosDelta=0
+    eventosDelta=0 pila=1 alertaActivo=false`.
+  - Drenado MEDIDO del began@C1 retenido por producción vía
+    `Ejecutar` en terminada: se entrega exactamente UNA vez por su
+    vía real declarada, la captura began de la alerta
+    (`dyld.go:4743-4750`, `enviarToqueSelector`), que fija
+    `alertaActivo=true` y Diag «gesto iniciado» UNA vez (TOTAL==1,
+    sonda 0 + drenado 1); NO despacha acción ni descarta la alerta:
+    Diag `UIAlertController 0x` TOTAL==1 (solo «gesto iniciado», sin
+    «botón -> IMP» ni «descartada»), `UIControl ` TOTAL==0,
+    «botón»/`descartada` TOTAL==0, arranques TOTAL==0, `refrescando`
+    sigue `false`, `ModalPila` intacta, título/mensaje/botones
+    intactos, espejo limpio y `Mensajes` vacío. Pan: la captura
+    retorna ANTES del bloque `:5360`, así que NO arma ni rearma:
+    `panActivo==true`, origen `(160,40)`, `panScroll=0x4300`,
+    `panOffY0==0` y `ContentOffsetY==0` tras el drenado (origen C0,
+    NO C1). Δ drenado `ToquesEntregados`==0 y `EventosBucle`==0
+    medidos contra sus bases (la captura retorna antes del endpoint
+    genérico `:5498-5501`). Sin ended adicional afirmado: la
+    secuencia termina en la captura del began con la alerta
+    presentada y en tracking. Δ totales por tramos (sonda 0/0 +
+    drenado 0/0) = `ToquesEntregados`==0, `EventosBucle`==0.
+  - Vía de cierre exacta: **captura sin evento que cerrar**. La
+    captura began de la alerta no llama a `iniciarEvento`, así que no
+    hay `SvcEventoFin` que aguardar: tras el drenado cola==0 y
+    `EventoActivo==false` (reasertados). Pasos del drenado==1
+    ASERTADOS incondicionalmente como HECHO MEDIDO (FIRST-MEASURE en
+    el primer focal, que pasó con ese valor, sin rama fallback de
+    arnés —lección B230-fix—). No se afirma cierre sobre evento ajeno
+    a esta celda ni ended adicional; el pan queda armado desde C0 al
+    terminar.
+  - Contraste obligatorio: B237 (BEGAN sobre la MISMA alerta SIN pan)
+    fijó la MISMA guarda solo-began `:7516` frenando la sonda con
+    Δ0/0, cola==1 y drenado por la MISMA captura began de la alerta
+    en 1 paso con `alertaActivo=true`, pero con el pan en
+    `false/(0,0)` antes y después (ningún began previo lo armó); aquí
+    el began@C0 previo lo dejó armado en `true/(160,40)` y la sonda no
+    lo cierra ni lo rearma, y el drenado tampoco lo rearma con C1
+    porque la captura retorna antes de `:5360`. B239 (MOVED con pan,
+    mismo fixture C0→C1) fijó que el bloque pan SÍ corría: consumía
+    SIN extraer, dispara el pull Δ1, `panActivo==false` tras la sonda
+    y drenado genérico en 3 pasos con Δ entregados==1 y captura==0;
+    aquí el selector began activa la guarda `:7516` y el bloque pan
+    ni se ejecuta: arranques==0, `panActivo==true` sostenido, drenado
+    por captura de alerta en 1 paso con Δ entregados==0 y
+    captura==1. B236 (ENDED con pan) extrajo el ended (cola==0 tras
+    la sonda); aquí el began permanece en cola hasta su captura.
+  - Verificación literal:
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestIdleBeganAlertaPanActivoB240 -v ./maquina/
+    === RUN   TestIdleBeganAlertaPanActivoB240
+        pullrefresh_despachar_b137_test.go:27075: tras montaje: terminada=true latch=false panActivo=true origen=(160,40) panScroll=0x4300 cola=[{x:95 y:304 sel:touchesBegan:withEvent: vista:0 bypass:false}] pilaModal=1 C0=(160,40) C1=(95,304)
+        pullrefresh_despachar_b137_test.go:27159: tras sonda began-alerta-pan-activo: refrescando=false panActivo=true origen=(160,40) panScroll=0x4300 offsetY=0 arranques=0 UIControl=0 alertaDiag=0 accion=0 captura=0 activo=false cola=1 espejo="touchesBegan:withEvent:" entregadosDelta=0 eventosDelta=0 pila=1 alertaActivo=false
+        pullrefresh_despachar_b137_test.go:27233: drenado began-alerta-pan-activo: via=captura-began-alerta pasos=1 activo=false cola=0 panActivo=true origen=(160,40) panScroll=0x4300 offsetY=0 alertaActivo=true pila=1
+        pullrefresh_despachar_b137_test.go:27322: idle-began-alerta-pan-activo: la guarda solo-began (dyld.go:7516) precede al bloque pan y no lo consume ni lo rearma (panActivo=true origen=(160,40) en sonda y drenado); la captura began de la alerta (dyld.go:4743-4750) NO corre en la sonda y al drenar SÍ toma el began (gesto iniciado, alertaActivo=true) sin ejecutar acción, sin disparar el pull y sin evento que cerrar (via=captura-began-alerta, pasos=1)
+    --- PASS: TestIdleBeganAlertaPanActivoB240 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.003s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.399s
+    ok  	nucleo/loader	0.002s
+    ```
+  - Sin regresión B1-B239 (suite `./maquina ./loader` en verde). Sin
+    began/moved/ended intermedio afirmado fuera del montaje
+    declarado: los únicos began son el de C0 que arma el pan y el
+    pendiente@C1, ambos leídos del modelo. Sin tocar
+    `docs/BACKLOG.json`, `docs/REGISTRO.md`, `recompilador/` ni
+    `web/`. Sin push. Sin servidores ni procesos en segundo plano.

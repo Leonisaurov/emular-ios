@@ -11445,7 +11445,7 @@
         `ok  	nucleo/recompilador	12.713s` / `ok  	nucleo/cpu	0.016s`.
 
 
-    - `9c0a449d` + `3e760ceb` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+    - `9c0a449d` + `b73e6e79` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
       predicado intacto, snapshots A26/A27 intactos: predicado exacto
       `pasosPropios==126` sobre el inventario de A59 (acumulador derivado del mapa
       `pasosPorBloque40[clave]`, sin hardcodear claves/conteos/pasos), **un bloque

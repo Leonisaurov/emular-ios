@@ -22398,3 +22398,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por el crítico).
 - Salida: cherry-pick limpio; diff neto de la tarea 270+/0−; tests `ok` (`recompilador 0.927s / cpu 0.009s` en destino).
 - Estado: HECHO. Siguiente vía: B228 en curso; A188 asignada.
+
+### 2026-12-14 — Corrección de registro: B228 nunca fue lanzada (sesión B idle desde B227); relanzada y verificada
+- Objetivo: diagnosticar la observación del usuario (solo veía al builder A trabajando) y corregir el frente B.
+- Hecho: comprobado por ejecución que NO hay comando atorado ni resultado perdido: la sesión del builder B (`ses_d9e7fb5d6ffeLK12pgbLp1oVIr`, «B: primera app UIKit») quedó `idle/succeeded` el 2026-12-13 22:23:57 (al entregar B227, cometido 22:23:31), su bandeja `session_inbox` tiene 0 filas y su último mensaje es ese idle; el worktree `IOS-wt/ios-frameworks` está limpio en `cb6d12e3` (B227) sin ningún commit ni cambio de B228; sin procesos `perfil`/`go test` corriendo. Es decir: el encargo de B228 **nunca llegó a lanzarse** tras B227 (error de orquestación en la frontera de compactación), aunque los asientos de A143-A188 lo repetían como «B228 en curso» — esas afirmaciones quedan corregidas por esta entrada. La sesión visible como «A99» es el builder A (`ses_d918d1164ffegPL9uwUwX2D9QN`, título heredado de su tarea A99), activo y entregando A188 en el momento de la observación. Relanzada B228 a la sesión verificada del builder B con el encargo completo (moved pendiente sobre search bar con pan armado desde fuera, según BACKLOG `B228-IDLE-MOVED-SEARCHBAR-PANACTIVO`).
+- Comando: `pgrep -a -f perfil` (sin resultados); `git -C IOS-wt/ios-frameworks status -sb; git log --oneline -12` (limpio en cb6d12e3); consulta de solo lectura a `opencode.db` (`session_v2`/`session_inbox`/`session_message` de `ses_d9e7fb5d…`).
+- Salida: sesión B idle desde 2026-12-13 22:23:57 `succeeded`; inbox 0 filas; último seq = idle de esa hora; worktree limpio.
+- Estado: HECHO (diagnóstico) / B228 relanzada y en curso real. Siguiente vía: B228 al entregar (crítica modo B y gate `./maquina ./loader`); A188 entregada, a su gate y crítica.

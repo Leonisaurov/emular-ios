@@ -8123,3 +8123,76 @@
   - Gate literal:
     `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
     `ok      nucleo/recompilador 0.994s` / `ok      nucleo/cpu 0.011s`.
+
+- A165-OCHENTAOCHO-PASOS (2026-12-13; commits `25ade43a` perfil,
+  `dcd0cc62` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+  predicado intacto, snapshots A26/A27 intactos): predicado exacto
+  `pasosPropios==88` sobre el inventario de A59 (sin hardcodear
+  claves/conteos/pasos).
+  - Resultado literal (idéntico en las dos corridas sanas salvo TIEMPO;
+    solo pares con `eqTraspasoWasm=true` cuentan, verificado en ambas;
+    las 103 líneas A59 y la ficha A78 idénticas; método de conteo de
+    líneas: solo líneas de stdout del instrumento —497 en cada corrida—,
+    las 9 líneas TEX1 van por stderr y quedan fuera del conteo):
+    **ningún bloque tiene 88 pasos propios en esta traza** — sin líneas
+    `A165_OCHENTAOCHO` que emitir, sin forzar ningún bloque:
+    `A165_RESUMEN ochentaochoPasos=0 sumaPasosBloques=0 oncePasosA88=1
+    docePasosA89=1 trecePasosA90=1 catorcePasosA91=1 quincePasosA92=0
+    dieciseisPasosA93=1 diecisietePasosA94=0 dieciochoPasosA95=2
+    diecinuevePasosA96=1 veintePasosA97=1 veintiunoPasosA98=0
+    veintidosPasosA99=0 veintitresPasosA100=0 veinticuatroPasosA101=0
+    veinticincoPasosA102=0 veintiseisPasosA103=1 veintisietePasosA104=2
+    veintiochoPasosA105=3 veintinuevePasosA106=0 treintaPasosA107=0
+    treintaunPasosA108=0 treintadosPasosA109=0 treintatresPasosA110=0
+    treintacuatroPasosA111=0 treintacincoPasosA112=0 treintaseisPasosA113=1
+    treintasietePasosA114=0 treintaochoPasosA115=0 treintinuevePasosA116=0
+    cuarentaPasosA117=0 cuarentaunPasosA118=0 cuarentadosPasosA119=0
+    cuarentaunPasosA120=0 cuarentaunoPasosA121=0 cuarentadosPasosA122=0
+    cuarentaunPasosA123=0 cuarentaunPasosA124=0 cuarentaunPasosA125=0
+    cuarentainuevePasosA126=0 cincuentaPasosA127=0 cincuentaunPasosA128=0
+    cincuentadosPasosA129=0 cincuentatresPasosA130=0
+    cincuentacuatroPasosA131=1 cincuentacincoPasosA132=0
+    cincuentaseisPasosA133=0 cincuentasietePasosA134=0
+    cincuentaochoPasosA135=0 cincuentanuevePasosA136=0 sesentaPasosA137=1
+    sesentaunPasosA138=0 sesentadosPasosA139=0 sesentatresPasosA140=1
+    sesentacuatroPasosA141=0 sesentacincoPasosA142=1 sesentaseisPasosA143=0
+    sesentasietePasosA144=0 sesentaochoPasosA145=0 sesentanuevePasosA146=0
+    setentaPasosA147=1 setentaunPasosA148=0 setentadosPasosA149=0
+    setentatresPasosA150=0 setentacuatroPasosA151=0 setentacincoPasosA152=1
+    setentaseisPasosA153=0 setentasietePasosA154=0 setentaochoPasosA155=0
+    setentanuevePasosA156=0 ochentaPasosA157=0 ochentaunPasosA158=0
+    ochentadosPasosA159=0 ochentatresPasosA160=0 ochentacuatroPasosA161=0
+    ochentacincoPasosA162=0 ochentaseisPasosA163=0 ochentasietePasosA164=0
+    rango11100A67Bloques=23 rango11100A67Pasos=818 dentroDeRango=true`.
+    En la misma corrida sana: equivalencia A36 intacta (`identicas=229`
+    con `eqTraspasoWasm=true` gateando); conteos A38/A40/A41/A42/A43/A44/
+    A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/
+    A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73/A74/A75/A76/A77/A78/A79/A80/A81/A82/A83/A84/A85/A86/A87/A88/A89/A90/A91/A92/A93/A94/A95/A96/A97/A98/A99/A100/A101/A102/A103/A104/A105/A106/A107/A108/A109/A110/A111/A112/A113/A114/A115/A116/A117/A118/A119/A120/A121/A122/A123/A124/A125/A126/A127/A128/A129/A130/A131/A132/A133/A134/A135/A136/A137/A138/A139/A140/A141/A142/A143/A144/A145/A146/A147/A148/A149/A150/A151/A152/A153/A154/A155/A156/A157/A158/A159/A160/A161/A162/A163/A164
+    intactos y snapshots `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+  - Lectura acotada a esta traza/modelo (sin afirmar viabilidad), con la
+    cita acotada de A59–A164: lo fuerte es la agregación sobre las
+    líneas/cierres emitidos de esta corrida; los flags internos no son
+    guardas independientes. El subconjunto ==88 (0/0) sale del interior
+    del rango [11-100] de A67 presente en la misma salida (23/818; junto a
+    ==11/==12/==13/==14/==15/==16/==17/==18/==19/==20/==21/==22/==23/==24/==25/==26/==27/==28/==29/==30/==31/==32/==33/==34/==35/==36/==37/==38/==39/==40/==41/==42/==43/==44/==45/==46/==47/==48/==49/==50/==51/==52/==53/==54/==55/==56/==57/==58/==59/==60/==61/==62/==63/==64/==65/==66/==67/==68/==69/==70/==71/==72/==73/==74/==75/==76/==77/==78/==79/==80/==81/==82/==83/==84/==85/==86/==87
+    presentes en la misma salida, en orden ascendente: conteos
+    1+1+1+1+0+1+0+2+1+1+0+0+0+0+0+1+2+3+0+0+0+0+0+0+0+1+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+1+0+0+0+0+0+1+0+0+1+0+1+0+0+0+0+1+0+0+0+0+1+0+0+0+0+0+0+0+0+0+0+0+0+0=22 ≤ 23 y pasos
+    11+12+13+14+0+16+0+36+19+20+0+0+0+0+0+26+54+84+0+0+0+0+0+0+0+36+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+54+0+0+0+0+0+60+0+0+63+0+65+0+0+0+0+70+0+0+0+0+75+0+0+0+0+0+0+0+0+0+0+0+0+0=728 ≤ 818, sin
+    presentarlo como si A67 ya emitiera el subconjunto), y la suma de los
+    103 sigue 1663693 con los 34 ceros de A66 idénticos. Observación de
+    histograma recomputada en esta corrida desde sus 103 líneas
+    `A59_BLOQUE`: conteos en 87..90 = 0,0,0,1 — el hueco
+    76..89 en cero sigue al 75 (el siguiente valor tras 88 es 90, con 1
+    bloque: `thumb:0x600A2`, grupo blx-reg según su línea A59 — el último
+    valor del rango [11-100] en esta traza), y [89-100] suma 1 bloque/90
+    pasos (el mismo conjunto que [90-100] por el hueco): 22+1=23 y
+    728+90=818, que cierra contra A67 de la misma salida. Es lectura en
+    prosa de esta traza, sin constante en código: el predicado sale solo
+    del inventario. Se mantiene la declaración de límite del alcanzador de
+    A79 (no recomputable externamente desde líneas A45; inspección +
+    reproducción numérica); aquí ni siquiera hay bloque que la requiera.
+    Nada sobre por qué ningún bloque tiene 88 pasos ni viabilidad al
+    «arreglar» bloque alguno (decisión D5, fuera de alcance).
+  - Gate literal:
+    `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+    `ok      nucleo/recompilador 0.958s` / `ok      nucleo/cpu 0.010s`.

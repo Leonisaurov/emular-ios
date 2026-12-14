@@ -5132,12 +5132,25 @@
       "prioridad": 4,
       "dependencias": ["A177-CIEN-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==101 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==100 en orden ascendente (91 términos), Y observación de histograma (ausencia en 101-107 y siguiente valor presente tras 90, recomputada en esta corrida) registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A177 intactos en la misma corrida sana; snapshots y predicado sin tocar", "solo aditivo: sección nueva solo al final de DISENO §8 y del handoff, diff neto 0 borrados contra la base y tokens de toda enumeración pegada contados (exactamente tantos como valores tenga el rango citado)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "d9894485",
       "evidencia": "A177 integrada a la primera (lección de A172 aplicada y verificada por el crítico: diff neto 247+/0− contra 3c7ef984, sumas de 90 términos y 10 tokens de histograma recomputados en ambos ficheros, lista de valores con bloque de la cadena recomputada desde su propio A59): ningún bloque con 100 pasos; cadena [11-100] completa por predicados consecutivos (90 valores, 23/818 exactos, ya igualada en ==90); histograma con ausencia 91-100 y siguiente valor presente en 108 (thumb:0x5FD62 blx-reg); los de exactamente 101 nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==101 (o ausencia medida) continuando la serie fuera del rango [11-100], con sección solo al final y diff neto 0 borrados"
+    },
+    {
+      "id": "A179-CIENTODOS-PASOS-102",
+      "objetivo": "Bloques con exactamente 102 pasos propios: lista literal de las claves con pasosPropios==102 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, en continuación consecutiva de la serie tras cerrar [11-100], o ausencia medida declarada sin forzar (el histograma de A178 anticipa ausencia en 101-107 con siguiente valor presente en 108, a recomputar sin hardcodear; registrar la observación en prosa como en A102/A106-A178, incluida la misma rotulación en el handoff A.md verificada en A118)",
+      "prioridad": 4,
+      "dependencias": ["A178-CIENTOUN-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==102 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==101 en orden ascendente (92 términos), Y observación de histograma (ausencia en 101-107 y siguiente valor presente tras 90, recomputada en esta corrida) registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A178 intactos en la misma corrida sana; snapshots y predicado sin tocar", "solo aditivo: sección nueva solo al final de DISENO §8 y del handoff, diff neto 0 borrados contra la base y tokens de toda enumeración pegada contados (exactamente tantos como valores tenga el rango citado)"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "9cb47865",
+      "evidencia": "A178 integrada a la primera (lección de A172 aplicada y verificada por el crítico: diff neto 254+/0− contra bd3245be, sumas de 91 términos y 9 tokens de histograma recomputados en ambos ficheros, sección previa A177 intacta): ningún bloque con 101 pasos; cadena [11-100] completa en A177 y ==101 medido fuera del rango; histograma con ausencia 101-107 en cero y siguiente valor presente en 108 (thumb:0x5FD62 blx-reg); los de exactamente 102 nunca se han medido con predicado propio",
+      "proxima_accion": "Emitir las claves con pasosPropios==102 (o ausencia medida) continuando la serie fuera del rango [11-100], con sección solo al final y diff neto 0 borrados"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

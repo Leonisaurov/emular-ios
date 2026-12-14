@@ -5561,12 +5561,25 @@
       "prioridad": 3,
       "dependencias": ["B252-IDLE-ACCION-ALERTA-BOTON1-CONPAN"],
       "criterios_aceptacion": ["test sin pan con touchesBegan@C1 sobre el botón 0 y touchesEnded@C2 sobre el botón 1 (índices 0 y 1 leídos con la misma función que producción y discriminados entre sí; coords declaradas; texto previo capturado sin manipular)", "drenado/cierre: la acción ejecutada debe ser la del índice del ENDED (botón 1) exactamente una vez, con la del botón 0 en cero, y la alerta descartada (pila 1→0); si la vía real hace otra cosa, se declara lo medido con su cita y se contrasta", "el began no se duplica ni abre evento propio; sin ended adicional; cierre con Ejecutar y pasos asertados incondicionalmente (traza si difiere de los 4 de B245/B246)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B252 (suite ./maquina ./loader verde), con el contraste frente a B245/B246 (mismo botón: acción del botón pulsado) y B247 (ended fuera de botones) declarado en el handoff"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "485543db",
       "evidencia": "B252 integrada (botón 1 con pan: el bloque pan extrae el ended y no hay acción ni descarte, pila 1→1, pasos==1; índice 1 discriminado frente al 0 pese al solape) — con B245-B252 la acción de la alerta está cubierta para el mismo botón (con y sin pan) y el cruce pan×acción; el caso began en un botón y ended en el OTRO sigue abierto (pendiente 3 de B249)",
       "proxima_accion": "Medir began en el botón 0 y ended en el botón 1 y fijar qué acción se ejecuta y si hay descarte"
+    },
+    {
+      "id": "B254-IDLE-BOTONES-DISTINTOS-CONPAN",
+      "objetivo": "Cerrar la mitad CON pan del pendiente 3 de B249: began sobre el botón 0 y ended sobre el botón 1 con pan armado desde fuera, fijando que el bloque pan extrae el ended antes de la captura de la alerta y que por tanto no se ejecuta ninguna de las dos acciones ni se descarta la alerta",
+      "prioridad": 3,
+      "dependencias": ["B253-IDLE-BEGAN-ENDED-BOTONES-DISTINTOS"],
+      "criterios_aceptacion": ["test con pan armado por began real fuera de la alerta (origen y panScroll leídos) + touchesBegan@C1 sobre el botón 0 y touchesEnded@C2 sobre el botón 1, con los dos índices leídos por la función de producción y discriminados entre sí y frente al solape del botón base; coords != origen declaradas", "sonda: extracción del ended por el bloque pan (cola 2→1, espejo recalculado a began@C1), pull único, ΔToquesEntregados/ΔEventosBucle contra bases medidas", "sin ejecutar NINGUNA acción: «botón 1 (aceptar:) -> IMP 0x7610» 0 y «botón 0 (cancelar:) -> IMP 0x7600» 0, «descartada tras botón 1/0» 0, pila 1→1, alertaCandidata !=0; el began retenido se entrega una vez sin abrir evento", "cierre con Ejecutar y pasos asertados incondicionalmente (se espera 1, como B248/B250/B252; trazar si difiere); sin ended adicional", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B253 (suite completa ./maquina ./loader en verde), con el contraste frente a B253 (sin pan: acción del ended y descarte) y B252 (botón 1 con pan: sin acción) declarado en el handoff"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "71d766f3",
+      "evidencia": "B253 integrada (began en el botón 0 y ended en el botón 1 sin pan: decide el índice del ended —«aceptar:» 0x7610 una vez, «cancelar:» en 0—, descarta la alerta con pila 1→0, Δ eventos +1 y pasos==4 trazado; tests-only, PASS en destino) y declara la mitad con pan como no medida",
+      "proxima_accion": "Medir began botón 0 + ended botón 1 con pan y fijar que no hay acción ni descarte"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

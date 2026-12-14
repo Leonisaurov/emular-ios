@@ -22562,3 +22562,10 @@
   `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` (en destino y por los críticos).
 - Salida: cherry-pick limpio en los 4 commits; tests `ok` (`recompilador 1.461s / cpu 0.020s` en destino).
 - Estado: HECHO. Siguiente vía: B238 por lanzar; A196 asignada.
+
+### 2026-12-14 06:28 — C12: assets preparados para la corrida limpia (ventana pendiente)
+- Objetivo: dejar `build/c2/` completo para que la corrida limpia C12 solo dependa de una ventana serializada.
+- Hecho: refrescados en `build/c2/` la página del arnés (`scripts/c2-webgl.html` → 1866 bytes, antes había una copia vieja de 1045), `web/wasm_exec.js` (16992) y la IPA de referencia (`web/ipa-ref/mm3freeipad.ipa` → `build/c2/mm3freeipad.ipa`, 3226895, copia de solo lectura; `build/` no va a git). El `c2escena.wasm` de `build/c2` sigue siendo el de 2026-12-10: se reconstruye **dentro** de la ventana con el comando de C.md:201 (`tcr -c 2 -H 512M -m 1G -s 1G -r 256M env GOOS=js GOARCH=wasm go build -o build/c2/c2escena.wasm ./cmd/c2escena`). CDP 9222 no está vivo (`cdp:000`, exit 7): la ventana arranca el navegador con `scripts/lanzar-cdp.sh` antes de medir. Load de 1 min en la comprobación: 0,24 — pero los builders A196 y B238 siguen trabajando, así que la ventana no se abre todavía: los criterios predeclarados de C.md invalidan la corrida si el load supera 2,0 o los tiempos se desvían >1,5×.
+- Comando: `cp scripts/c2-webgl.html build/c2/c2-webgl.html`; `cp web/wasm_exec.js build/c2/wasm_exec.js`; `cp web/ipa-ref/mm3freeipad.ipa build/c2/mm3freeipad.ipa`; `curl -s http://127.0.0.1:9222/json/version`; `df -h /data`.
+- Salida: copias sin error; `build/c2` = 1866 / 16992 / 3226895 / c2escena.wasm 5476760; `cdp:000` (navegador no arrancado); `/data` al 94 % (1,3 G libres).
+- Estado: PENDIENTE. Siguiente vía: al terminar las entregas de A196 y B238 y con el load de 1 min por debajo de 2,0, ejecutar la secuencia completa de C.md §Preparación-C12 (build del wasm, servidor 8769 con `--directory build/c2`, `node scripts/c2-medir.mjs`, parada del servidor verificada con curl `000`).

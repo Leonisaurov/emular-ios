@@ -118,12 +118,16 @@ relleno con 1/3 texturizado (`maquina/gl_backend_webgl_comun.go:39-89`).
   UNORM8/GPU, que entra en el cubo 1–4. Los glifos con alfa son el caso que
   hoy sale sin componer (`C.md:496-499`).
 - **Cull:** `enable(CULL_FACE)` solo si `CullActivo && Proyeccion00 > 0.05`
-  (guarda del software, `gl.go:1061`); `frontFace(0x900→CCW, 0x901→CW)`;
-  `cullFace(0x404→FRONT, 0x405→BACK, 0x408→FRONT_AND_BACK)`.
-  **Riesgo verificado como tal:** la convención `cross>0` de `gl.go:1064-1075`
-  está en índices de framebuffer (fila 0 arriba, `gl.go:186`), mientras
-  `readPixels` devuelve fila 0 abajo (`gl_backend_webgl.go:409-418`); el
-  mapeo frontFace debe probarse con un triángulo determinista antes de creer
+  (guarda del software, `gl.go:1061`); **mapeo medido en la fase 2**:
+  `frontFace(0x900→CW, 0x901→CCW)` —invertido respecto a la etiqueta del motor,
+  porque `cross<0` es frontal en `gl.go:1066-1068` una vez que `pixNDC`
+  (`gl.go:186-189`) es afín con factor positivo— y
+  `cullFace(0x404→FRONT, 0x405→BACK, 0x408→FRONT_AND_BACK)`, con BACK para
+  modos no declarados.
+  **Riesgo descartado por medición:** la sospecha de inversión por filas no se
+  sostiene: `pixNDC` y `readPixels` comparten convención (fila 0 en NDC −1), el
+  backend usa `filasInvertidas=false` (`gl_backend_webgl.go:228`) y el test
+  nativo cubre además el caso hipotético de inversión para documentar el ajuste.
   que coincide. Es **inferencia** no resuelta.
 - **Atribución de los discrepantes del chunk 17:** cubos 1–4: 3193, 5–16:
   1493, 17–32: 1089, 33–64: 1706, 65–128: 4245, 129–255: 0; p99=9, media

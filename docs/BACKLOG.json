@@ -5509,12 +5509,12 @@
       "prioridad": 3,
       "dependencias": ["C14-F1-BLEND"],
       "criterios_aceptacion": ["orientación verificada por test nativo frente a gl.go:1060-1076 y frente a la inversión de frontFace por orientación de filas (gl.go:186 vs gl_backend_webgl.go:409-418)", "con la bandera apagada ninguna llamada GL nueva; con ?cull=1 el estado se fija por segmento y se documenta el efecto", "si los exactos bajan en la ablación medida, revertir el mapeo (no relanzar a ciegas); hash software intacto"],
-      "estado": "PENDIENTE",
+      "estado": "INTEGRADA",
       "responsable": "C",
       "archivos": ["maquina/gl_backend_webgl.go", "maquina/gl_backend_webgl_comun.go", "maquina/gl_backend_webgl_test.go"],
       "commit_base": "7bde01f0",
       "evidencia": "Plan §5 fase 2: CULL_FACE/frontFace/cullFace con guarda Proyeccion00; riesgo de inversión de orientación por filas; la bandera ya viaja en el struct desde la fase 1",
-      "proxima_accion": "Asignar tras cerrar la medición de ablación del blend o en paralelo con gate propio"
+      "proxima_accion": "Integrada con la bandera apagada por defecto; la ablación ?cull=1 queda pendiente de la ventana limpia junto con la de blend"
     },
     {
       "id": "C14-F3-ZREAL",
@@ -5531,9 +5531,9 @@
     },
     {
       "id": "C14-MEDICION-ABLACION",
-      "objetivo": "Medir la ablación de blend (y luego cull y z) contra la base C12 en ventana serializada: tres pasadas con load < 2,0, comparando exactos, histograma y hashes con el criterio del plan",
+      "objetivo": "Medir la ablación de blend y cull contra la base C12 en ventana serializada: tres pasadas con load < 2,0, comparando exactos, histograma y hashes con el criterio del plan",
       "prioridad": 3,
-      "dependencias": ["C14-F1-BLEND"],
+      "dependencias": ["C14-F1-BLEND", "C14-F2-CULL"],
       "criterios_aceptacion": ["tres pasadas válidas (load 1 min < 2,0 antes y después, medianas software <=163 ms y WebGL <=153 ms y readback <=156 ms, errores [])", "chunk 2 100 % y hash software AAC203B22ECEFCC1 intactos; chunk 17 con exactos iguales o mejores o causa documentada", "sin afirmar ventaja sin GPU real"],
       "estado": "PENDIENTE",
       "responsable": "C",

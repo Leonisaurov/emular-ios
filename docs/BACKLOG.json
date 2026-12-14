@@ -6913,7 +6913,7 @@
       "prioridad": 3,
       "dependencias": ["B248-IDLE-ACCION-ALERTA-CONPAN"],
       "criterios_aceptacion": ["un bloque nuevo al final de docs/agents/B.md con una tabla por control (UIAlertController y UISearchBar) y por modo (con/sin pan), en la que cada fila cite el test y la tarea que la fija, el resultado medido (cola/espejo, extracción, acción/descarte, pull, Δ, pasos y vía de cierre) y la línea de código que la explica; ninguna fila puede afirmar nada que su test no asierte (verificación por lectura de cada test citado)", "las filas deben cubrir al menos: ended sin/con pan, began sin/con pan, moved sin/con pan, drag sin/con pan, mixta sin/con pan sobre la alerta; ended sin/con pan, moved sin/con pan, drag sin/con pan sobre la searchbar; las tres salidas del ended con tracking (botón 0, botón 1, fuera de botones) y la precedencia pan↔acción de B248", "el bloque declara explícitamente las celdas NO medidas todavía (p. ej. ended fuera de botones con pan, acción con pan sobre el botón 1, moved/drag con acción armada) como pendientes, sin inventarlas ni rellenarlas con suposiciones", "sin cambios de código ni de tests: solo docs/agents/B.md; suite ./maquina ./loader en verde como no-regresión y gofmt sin cambios; sin CDP ni servidores"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["docs/agents/B.md"],
       "commit_base": "02976aa9",

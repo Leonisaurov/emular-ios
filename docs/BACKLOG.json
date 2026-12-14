@@ -6627,12 +6627,25 @@
       "prioridad": 4,
       "dependencias": ["B233-IDLE-DRAG-SEARCHBAR-CONPAN"],
       "criterios_aceptacion": ["test sin pan armado (panActivo==false y latch/origen leídos del modelo, sin began previo que arme el pan) con dos touchesMoved@C1/C2 pendientes sobre el control del fixture (hit verificado por observable del modelo, texto previo capturado sin manipularlo; coords declaradas): sonda fija el freno por la guarda no-ended antes de la cadena sin consumidor para search bar, el espejo resultante (último encolado, medido y asertado, no solo narrado), cola intacta con ambos moved, búsqueda NO activada (texto==previo y Diag UISearchBar==0) y Δ atribuidos con bases medidas", "drenado: los dos moved se entregan por su vía real declarada (cadena genérica con handler, Δ de entregas medido ==2) sin activar nunca la búsqueda ni armar el pan; sin ended adicional afirmado salvo exigido por la vía real y declarado; cierre rotulado exacto (Ejecutar con pasos asertados como hecho medido, sin explicación causal no trazada)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B233 (suite completa ./maquina ./loader en verde), con el contraste frente a B233 (drag con pan: pull único al cruzar el umbral y drenado de dos moved) y B231 (un moved sin pan) declarado en el handoff"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "3729a4be",
       "evidencia": "B233 integrada tras corrección criticada (drag de dos moved sobre searchbar con pan: sonda-1 consume el moved del espejo (C2) por el bloque pan con pull único por latch, espejo re-apuntado a colaToques[len-1] verificado por lectura, sonda-2 frena por la guarda no-ended, drenado genérico Δ2/0 sin activar nunca la búsqueda, pasos==6 asertado; tests-only, PASS en destino) — con B233 la fila con pan de search bar queda en ended+moved+drag—; el drag de dos moved SIN pan armado no está fijado",
       "proxima_accion": "Medir drag de dos moved sobre search bar sin pan y fijar el freno no-ended, el espejo resultante, la no-activación de la búsqueda y el drenado Δ2"
+    },
+    {
+      "id": "B235-IDLE-ENDED-ALERTA-SINPAN",
+      "objetivo": "Medir la sonda idle con touchesEnded pendiente sobre un UIAlertController SIN pan armado (panActivo==false leído del modelo): fijar el consumidor real del ended sobre la alerta en la cadena sin pan (eslabón de alerta en la cadena idle de esta rama), la no-activación de cualquier acción/botón de la alerta y Δ con bases medidas, y su drenado exacto por la vía real declarada si el ended queda pendiente",
+      "prioridad": 4,
+      "dependencias": ["B234-IDLE-DRAG-SEARCHBAR-SINPAN"],
+      "criterios_aceptacion": ["test sin pan armado (panActivo==false y latch/origen leídos del modelo, sin began previo que arme el pan) con touchesEnded@C1 pendiente sobre un UIAlertController del fixture (hit verificado por observable del modelo, texto previo capturado sin manipularlo; coords declaradas): sonda idle fija el consumidor real del ended por el eslabón de alerta de la cadena (citas verificadas por lectura en esta rama) o su ausencia declarada, sin disparar ninguna acción/botón de la alerta, con Δ atribuidos con bases medidas", "si el ended queda pendiente tras la sonda, su drenado se entrega exactamente una vez por la vía real declarada (conteo estricto, sin disparar acciones de la alerta) con el cierre rotulado exacto de esa vía (Ejecutar con pasos asertados como hecho medido o captura sin evento que cerrar, según corresponda); sin ended adicional afirmado salvo exigido por la vía real y declarado", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B234 (suite completa ./maquina ./loader en verde), con el contraste frente a B212/B228/B231/B234 (moved/ended sin pan sobre otros controles) declarado en el handoff"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "849abc80",
+      "evidencia": "B234 integrada (drag de dos moved sobre searchbar sin pan: guarda no-ended frena la sonda sin consumo, espejo C2 medido y asertado, drenado genérico Δ2 sin activar nunca la búsqueda ni disparar pull, pasos==6 asertado como hecho medido, tests-only, PASS en destino) — con B234 la fila sin pan de search bar queda en ended+moved+began+drag—; el ended sobre UIAlertController sin pan en sonda idle no está fijado (la matriz idle previa cubrió la alerta en ended con pan y en no-consumo por guarda de tracking, no el ended sin pan con su consumidor real y sin disparar acciones)",
+      "proxima_accion": "Medir ended sobre UIAlertController sin pan por la sonda idle y fijar su consumidor real (o ausencia declarada), la no-ejecución de acciones de la alerta y el drenado exacto si queda pendiente"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

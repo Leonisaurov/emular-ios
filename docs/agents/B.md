@@ -19647,3 +19647,191 @@
     `docs/REGISTRO.md`, `recompilador/`, `web/` ni producción
     (`maquina/dyld.go`, `maquina/maquina.go`). Sin push. Sin servidores
     ni procesos en segundo plano.
+ - B247 (tests-only; base del worktree/rama `ba4c9376` —HEAD recibido,
+   con B246 integrada—, contra la que el diff es tests-only; commit del
+   test `aa7546a5`, este bloque se entrega en el commit inmediatamente
+   posterior): `TestIdleEndedFueraBotonesAlertaB247`. Celda
+   COMPLEMENTARIA de B245/B246: `touchesBegan@C1` DENTRO de la alerta
+   (captura tracking) y `touchesEnded@C2` DENTRO del frame de la alerta
+   pero en la zona de título/mensaje, con
+   `indiceBotonAlerta(esc.alerta,C2)<0` comprobado por observable con
+   la MISMA función que producción. SIN pan (`panActivo==false`, origen
+   `(0,0)` leídos del modelo). Objetivo: fijar que NO se ejecuta
+   ninguna acción (ambos IMP en 0) y que la alerta NO se descarta
+   (pila 1→1, `alertaCandidata(C1)!=0`), con la captura limpiada y la
+   vía de cierre exacta. Fixture, bases, tramos, cierre rotulado y
+   pasos asertados incondicionalmente como HECHO MEDIDO, sin rama
+   fallback de arnés.
+   - Verificación previa por lectura en ESTA rama (citas de
+     `maquina/dyld.go`, `maquina/maquina.go`,
+     `maquina/alerta_b36_test.go`, `maquina/frameworks.go`): la
+     captura began `:4743-4750` exige `alertaCandidata(x,y)!=0`
+     (presente en `ModalPila`, `:7133-7151`) y fija `alertaActivo`,
+     `alertaObj`, `ToquesUIKit` y el Diag «gesto iniciado» `:4748`,
+     retornando ANTES del endpoint genérico `:5498-5501` (no abre
+     evento, no incrementa `ToquesEntregados`). La captura ended
+     `:4757-4762` exige `alertaActivo==true` —recién fijado por el
+     began drenado— y llama directamente a
+     `aplicarAlertaDesdeXY(m.alertaObj,x,y)` `:7158-7185`: allí
+     `indiceBotonAlerta` `:7102-7128` devuelve -1 para C2 (banda de
+     botones `y[botY0,botY0+36)`, C2 en `y=266 < botY0=286`) y el
+     retorno temprano `:7164-7166` evita TANTO el `iniciarEvento4`
+     `:7171` (IMP, `EventosBucle++` `:7172`, Diag «botón N -> IMP»
+     `:7173`) COMO el descarte `:7177-7183`. Después `:4759-4760`
+     limpia `alertaActivo`/`alertaObj`. Es decir: el comentario
+     `:7156-7157` («fuera de los botones no hace nada, una alerta de
+     acción no se descarta tocando fuera») se mide aquí por primera
+     vez en la serie con began+ended y captura tracking. En la sonda,
+     con el ended como ÚLTIMO encolado el espejo expone
+     `touchesEnded:withEvent:` (`:7482-7485`): ni la guarda solo-began
+     `:7516-7518` ni la guarda no-ended `:7586` aplican, la cadena
+     idle `:7598-7610` no consume (`despacharAlertaUIKit` `:7194`
+     exige `alertaActivo==true`, false) y la abstención `:7645-7647`
+     retorna SIN extraer: ambas quedan en cola (2→2). Las capturas
+     viven en `enviarToqueSelector` `:4704`, invocadas solo al drenar
+     desde `AtenderFlujoEventos` (`maquina.go:1257-1277`), nunca en
+     la sonda. `crearAlertaB36:33-35,43-45` declara los IMP con
+     direcciones PARES (modo ARM: `iniciarEvento4` decide por
+     `imp&1`, `dyld.go:4101`): `cancelar:`/`aceptar:` en
+     `0x7600`/`0x7610`, selectores de `VistaPrueba` en
+     `0x7100`/`0x7101`/`0x7102`. DIFERENCIA DE FIXTURA respecto a
+     B245/B246, declarada: allí se restaura `m.eventoRetorno` porque
+     la acción abre UN evento que cierra por `SvcEventoFin`; aquí NO
+     se restaura (el fixture clobberizado por los NSString queda
+     intacto) porque NINGÚN IMP se exercita y, por tanto, el
+     trampolín nunca se invoca: se mide Δ`EventosBucle`==0. Stubs ARM
+     `bx lr` `0xE12FFF1E`@`0x7100`/`0x7102` (selectores, NO
+     ejercidos) y `@0x7600`/`0x7610` (IMPs de los botones, NO
+     ejercidos: ambos en 0), sin tocar producción ni alterar
+     observable. El botón subyacente de `crearAlertaB36:17-22,48,
+     53-56` (`X=160,Y=286,130x36`, solapado con el botón 1) NO
+     interviene: C1/C2 están en x=95, fuera de ese frame, y la
+     captura de la alerta gana por precedencia declarada
+     (comentario `:4738-4742`).
+   - Fixture y observables: `crearAlertaB36(t,true,true)` +
+     `presentarB23(…,0)`; botones de `AlertaCtrl` leídos
+     `[Cancelar/cancelar:, Aceptar/aceptar:]`, caja derivada
+     `[30,150,260,180]`, `botY0=286`, segW=130; título/mensaje/
+     delegado CAPTURADOS sin manipular. C1=(95,304) (centro del
+     botón 0, began) con `indiceBotonAlerta(C1)==0` y
+     `alertaCandidata(C1)==0x4000`; C2=(95,266) (mismo x, 20px por
+     encima de la banda de botones, zona de título/mensaje) DENTRO
+     del frame, con `indiceBotonAlerta(C2)==-1` leído por observable
+     con la función de producción y `alertaCandidata(C2)==0x0`.
+     Ambos coords != (0,0), C2 != C1 y fuera del botón subyacente.
+     Ausencia de vistas UITabBar/UITableView/UICollectionView/
+     UISlider/UIStepper/UISegmentedControl/UIPickerView/
+     UIPageControl/UIToolbar/UINavigationBar asertada.
+     `panActivo==false`, origen `(0,0)` y `alertaActivo==false`
+     leídos del modelo. Latch liberado por camino real B138: evento
+     ocupado abierto, DOS eventos encolados sin entregar
+     (began@C1, ended@C2) y cierre sin preservar ⇒
+     `terminada=true`, `ToquesUIKit=false`. Log literal de coords e
+     índice:
+     `geometría B247: caja=[30 150 260 180] botY0=286 segW=130 C1=(95,304) indiceBotonAlerta=0 C2=(95,266) indiceBotonAlerta=-1 (DENTRO del frame, fuera de botones) alertaCandidata(C1)=0x4000 alertaCandidata(C2)=0x0`.
+   - Sonda MEDIDA (`DespacharEventoUI`): bases leídas antes del tramo
+     arranques=0, UIControl=0, UIAlertController=0,
+     «botón/descartada»=0, «gesto iniciado»=0, botón0=0, botón1=0,
+     «descartada tras botón 1»=0, «descartada tras botón 0»=0.
+     Estado ANTES: cola=2
+     `[began@(95,304), ended@(95,266)]`, espejo
+     `(95,266,"touchesEnded:withEvent:")`, sin pan. Estado DESPUÉS:
+     cola=2 con los MISMOS ítems (sel/coords/bypass reasertados, sin
+     ended extraído), espejo SIN recálculo. Δ sonda
+     `ToquesEntregados`==0, `EventosBucle`==0 y arranques Δ0 contra
+     bases, asertados. Observables de «ninguna acción ejecutada en
+     la sonda»: Diag `UIAlertController 0x`==0, `UIControl `==0,
+     «botón»/`descartada`==0, «gesto iniciado»==0, botón0==0,
+     botón1==0, descartada1==0, descartada0==0; `alertaActivo==false`,
+     `EventoActivo==false`, `ModalPila` intacta (1, la alerta),
+     título/mensaje/delegado y los dos botones intactos campo a
+     campo, `panActivo==false` con origen `(0,0)` sostenido,
+     `Mensajes` vacío. Log literal:
+     `tras sonda began-ended-alerta-fuera-botones: panActivo=false origen=(0,0) arranques=0 UIControl=0 alertaDiag=0 accion=0 captura=0 boton0=0 boton1=0 descartada1=0 descartada0=0 activo=false cola=[{x:95 y:304 sel:touchesBegan:withEvent: vista:0 bypass:false} {x:95 y:266 sel:touchesEnded:withEvent: vista:0 bypass:false}] tocoPendiente=true espejo=(95,266,"touchesEnded:withEvent:") entregadosDelta=0 eventosDelta=0 pila=1 alertaActivo=false`.
+   - Drenado MEDIDO de AMBOS retenidos por producción vía `Ejecutar`
+     en terminada (`AtenderFlujoEventos`, `maquina.go:1257-1277`): el
+     began lo toma la captura `:4743-4750` (tracking,
+     `alertaActivo=true`, «gesto iniciado», sin abrir evento ni
+     incrementar contadores); el ended lo toma la captura
+     `:4757-4762` (con `alertaActivo==true`) que llama a
+     `aplicarAlertaDesdeXY` `:7158-7185`, donde C2 hit -1 y el
+     retorno temprano `:7164-7166` deja: Diag «botón 0 (cancelar:)
+     -> IMP 0x7600»==0, «botón 1 (aceptar:) -> IMP 0x7610»==0,
+     «descartada tras botón 0»==0, «descartada tras botón 1»==0,
+     «botón/descartada»==0 y `UIAlertController 0x`==1 (solo
+     «gesto iniciado» del began); `UIControl `==0 y arranques==0.
+     Ningún toque llega al endpoint genérico `:5498-5501`: Δ
+     `ToquesEntregados` drenado==0 (ni duplicado ni pérdida; began no
+     duplicado, sin ended adicional), Δ`EventosBucle` drenado==0 (NO
+     se abre evento: el trampolín clobberizado no se exercita).
+     Totales (sonda 0/0 + drenado 0/0): `ToquesEntregados`==0,
+     `EventosBucle`==0. Estado tras el drenado:
+     `alertaActivo==false`/`alertaObj==0` (tracking limpiado por
+     `:4759-4760`), `ModalPila` intacta (1, la alerta SIGUE
+     presentada), `alertaCandidata(C1)==0x4000` (!=0) y
+     `alertaCandidata(C2)==0x0` por observable, título/mensaje/
+     delegado/botones intactos, espejo limpio
+     (`tocoPendiente==false`, sel vacío), `panActivo==false` con
+     origen `(0,0)` y `Mensajes` vacío.
+   - Vía de cierre exacta: SOLO `Ejecutar` en terminada, SIN rama
+     fallback de arnés en el código (condición de destino en B189):
+     pasos==2 ASERTADOS incondicionalmente como HECHO MEDIDO
+     (FIRST-MEASURE). No hay evento que cerrar: el ended retornó
+     temprano en `aplicarAlertaDesdeXY` y solo limpió la captura;
+     `activo=false cola=0` tras los 2 pasos. No se afirma cierre
+     sobre evento ajeno a esta celda ni ended adicional.
+   - Atribución de los pasos por traza (medida con `t.Logf` por
+     iteración dentro del test, traza retirada antes de fijar y
+     cerrar, lección B244/B245/B246): PASO 1 = began entregado y
+     capturado (`cola 2→1`, `activo=false`, PC `0x0`,
+     `entregados=0`, `eventos=0`, `alertaActivo=true`,
+     `alertaObj=0x4000`, pila 1, `ToquesUIKit=true`,
+     `terminada=false`); PASO 2 = ended entregado y capturado
+     (`cola 1→0`, `activo=false`, PC `0x4` —NO hay IMP—,
+     `entregados=0`, `eventos=0`, `alertaActivo=false`,
+     `alertaObj=0`, pila `1→1`, `ToquesUIKit=true`,
+     `terminada=false`). Δ`ToquesEntregados`==0 en ambos pasos. El
+     conteo SÍ se sale del patrón de las celdas hermanas, por eso se
+     trazó antes de fijar: B245/B246 tienen `pasos==4` (began 1 +
+     ended/acción/cierre 3 por `SvcEventoFin` al IMP `0x7600`/
+     `0x7610`), mientras aquí son `2` (began 1 + ended 1 sin evento
+     por el retorno temprano `:7164-7166`). No hay desvío de fixture
+     ni stub incoherente que declarar: los cuatro IMPs quedan
+     stubeados pero NINGUNO alcanza el PC (0x0 y 0x4 en la traza).
+   - Contraste obligatorio: frente a B245 (botón 0, C1/C2=(95,304/
+     308), «cancelar:» -> IMP `0x7600`, descarte pila 1→0) y B246
+     (botón 1, C1/C2=(225,304/308), «aceptar:» -> IMP `0x7610`,
+     descarte pila 1→0), B247 pulsa C1=(95,304) pero suelta en
+     C2=(95,266), fuera de ambos botones: «botón -> IMP»==0 para los
+     dos índices, «descartada»==0, pila `1→1`,
+     `UIAlertController 0x`==1 (solo el gesto), Δ`EventosBucle`==0
+     y pasos==2. Frente a B235 (ended SIN tracking: no descarta),
+     B247 SÍ tuvo tracking (began capturado, «gesto iniciado»==1) y
+     aun así no descarta: la no descarte viene de `indice<0`, no de
+     la ausencia de captura. Frente a B237/B240 (began sin acción),
+     B247 añade el ended sobre zona sin botón.
+   - Verificación literal (focal SIN traza, ya retirada):
+     ```
+     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestIdleEndedFueraBotonesAlertaB247 -v ./maquina/
+     === RUN   TestIdleEndedFueraBotonesAlertaB247
+         pullrefresh_despachar_b137_test.go:29883: geometría B247: caja=[30 150 260 180] botY0=286 segW=130 C1=(95,304) indiceBotonAlerta=0 C2=(95,266) indiceBotonAlerta=-1 (DENTRO del frame, fuera de botones) alertaCandidata(C1)=0x4000 alertaCandidata(C2)=0x0
+         pullrefresh_despachar_b137_test.go:29896: tras montaje B247: terminada=true latch=false panActivo=false origen=(0,0) cola=[{x:95 y:304 sel:touchesBegan:withEvent: vista:0 bypass:false} {x:95 y:266 sel:touchesEnded:withEvent: vista:0 bypass:false}] tocoPendiente=true espejo=(95,266,"touchesEnded:withEvent:") pilaModal=1 C1=(95,304) idx=0 C2=(95,266) idx=-1
+         pullrefresh_despachar_b137_test.go:30004: tras sonda began-ended-alerta-fuera-botones: panActivo=false origen=(0,0) arranques=0 UIControl=0 alertaDiag=0 accion=0 captura=0 boton0=0 boton1=0 descartada1=0 descartada0=0 activo=false cola=[{x:95 y:304 sel:touchesBegan:withEvent: vista:0 bypass:false} {x:95 y:266 sel:touchesEnded:withEvent: vista:0 bypass:false}] tocoPendiente=true espejo=(95,266,"touchesEnded:withEvent:") entregadosDelta=0 eventosDelta=0 pila=1 alertaActivo=false
+         pullrefresh_despachar_b137_test.go:30083: drenado began-ended-alerta-fuera-botones: via=Ejecutar-en-terminada pasos=2 activo=false cola=0 panActivo=false origen=(0,0) alertaActivo=false pila=1
+         pullrefresh_despachar_b137_test.go:30203: idle-began-ended-alerta-fuera-botones: began@C1=(95,304) idx=0 captura el tracking («gesto iniciado», alertaActivo=true) y ended@C2=(95,266) idx=-1 (DENTRO del frame, zona sin botón) NO ejecuta acción (botón0=0 botón1=0) NO descarta (pila 1→1, alertaCandidata(C1)!=0) y limpia la captura (alertaActivo=false alertaObj=0) con ΔEventosBucle=0 (via=Ejecutar-en-terminada, pasos=2; contraste B245/B246=ended sobre botón con UNA acción y descarte pila 1→0; B235=ended sin tracking no descarta)
+         --- PASS: TestIdleEndedFueraBotonesAlertaB247 (0.00s)
+         PASS
+         ok  	nucleo/maquina	0.002s
+     $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+     ok  	nucleo/maquina	1.410s
+     ok  	nucleo/loader	0.002s
+     $ gofmt -l maquina/pullrefresh_despachar_b137_test.go
+     (sin salida)
+     ```
+   - Sin regresión B1-B246 (suite `./maquina ./loader` en verde).
+     Fixture `gofmt`-limpio (`gofmt -l` sin salida). Sin began/moved/
+     ended intermedio afirmado fuera del montaje declarado: los únicos
+     eventos son began@C1 y ended@C2, leídos del modelo, sin pan. Sin
+     tocar `docs/BACKLOG.json`, `docs/REGISTRO.md`, `recompilador/`,
+     `web/` ni producción (`maquina/dyld.go`, `maquina/maquina.go`).
+     Sin push. Sin CDP, sin servidores ni procesos en segundo plano.

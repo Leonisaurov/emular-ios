@@ -20022,3 +20022,124 @@
       `docs/BACKLOG.json`, `docs/REGISTRO.md`, `recompilador/`,
       `web/` ni producción (`maquina/dyld.go`, `maquina/maquina.go`).
       Sin push. Sin CDP, sin servidores ni procesos en segundo plano.
+
+## Consolidación B249 — matriz idle medida (control × evento × pan)
+
+Bloque nuevo, tests-only. Consolida los `SEGUIMIENTO Bnnn` dispersos en este
+fichero. **Regla aplicada**: toda celda de la tabla ha sido releída en su test
+de esta rama (`maquina/pullrefresh_despachar_b137_test.go`, líneas indicadas);
+si un dato no está asertado en el test, no aparece como medido (ver el
+apartado «Afirmaciones descartadas»). Las citas de `dyld.go`/`maquina.go` son
+la **explicación por lectura del código**, no una medición adicional.
+
+Convenciones: `cola a→b` = ítems antes/después de la sonda; Δ se da como
+`ToquesEntregados/EventosBucle` (sonda + drenado = total, todos asertados con
+`Fatalf`). «Pull» cuenta los arranques del `UIRefreshControl` por Diag; en los
+fixtures de alerta SIN pan el control no está montado y el 0 se mide sobre
+base 0 (declarado en los tests, p. ej. B235 `:25450-25455`), mientras que en
+los fixtures CON pan hay scroll+refresh adjunto. «Pasos» es el conteo total
+del bucle de drenado/cierre, asertado incondicionalmente (FIRST-MEASURE,
+lección B230-fix). «Sin ended adicional» significa que ningún test afirma un
+ended más allá de los encolados declarados en el montaje.
+
+### Tabla 1 — `UIAlertController`
+
+| Celda | Tarea / test (línea en esta rama) | Resultado medido (sonda → drenado) | Δ T/E | Cierre (vía, pasos) | Código que lo explica |
+| --- | --- | --- | --- | --- | --- |
+| ended sin pan | B235 — `TestIdleEndedAlertaSinPanB235` (`:25340`; sonda `:25473`, drenado `:25533`, Δ `:25579-25589`) | cola 1→1, espejo `(95,304,"touchesEnded:withEvent:")` sin recálculo; ended **NO extraído**; sin acción ni descarte (pila 1→1, Diag `UIAlertController`/`UIControl` 0); pull 0; drenado entrega el ended 1× por el endpoint genérico | 0/0 + 1/0 = **1/0** | `Ejecutar-en-terminada`, **3** (`:25525`, `:25538`) | eslabón de alerta `:7609` con guarda de tracking `:7194-7196` (sin began, `alertaActivo==false`); abstención `:7645-7647`; endpoint `:5498-5501`; drenado `maquina.go:1257-1277` |
+| ended con pan | B236 — `TestIdleEndedAlertaPanActivoB236` (`:25612`; sonda `:25796`, cierre `:25854`, Δ `:25891-25907`) | cola 1→0, **ended extraído** por el bloque pan, espejo limpio; sin acción ni descarte (pila 1→1, Diag 0/0); pull **1**; sin drenado (el ended no reaparece) | **0/0** (`:25903-25907`) | `Ejecutar-en-terminada`, **0** (`:25846`, `:25856`) | bloque pan `:7519-7548`, extracción por sel+coords `:7534-7536`, retorno `:7548` antes de la cadena `:7598-7610` |
+| began sin pan | B237 — `TestIdleBeganAlertaSinPanB237` (`:25932`; sonda `:26085`, drenado `:26147`, Δ `:26205-26215`) | cola 1→1, espejo `(95,304,"touchesBegan:withEvent:")`; sin acción ni descarte (pila 1→1, accion 0); pull 0; al drenar la captura toma el began (Diag «gesto iniciado» 1, `alertaActivo=true`) | **0/0** | `captura-began-alerta`, **1**, sin evento que cerrar (`:26141`, `:26226`) | guarda solo-began `:7516-7518` frena la sonda; captura `:4743-4750` corre solo al drenar y retorna antes de `:5360` |
+| began con pan | B240 — `TestIdleBeganAlertaPanActivoB240` (`:26940`; sonda `:27159`, drenado `:27233`, Δ `:27300-27310`) | cola 1→1, espejo began; **pan sigue armado** C0 `(160,40)` en sonda y drenado; sin acción ni descarte (pila 1→1, accion 0); pull 0; captura al drenar (gesto iniciado 1, `alertaActivo=true`) | **0/0** | `captura-began-alerta`, **1**, sin evento que cerrar (`:27227`, `:27322`) | guarda `:7516` antecede al bloque pan `:7519`; captura `:4743-4750` retorna antes de `:5360` (no rearma con C1) |
+| moved sin pan | B238 — `TestIdleMovedAlertaSinPanB238` (`:26250`; sonda `:26401`, drenado `:26462`, Δ `:26511-26521`) | cola 1→1, espejo `(95,304,"touchesMoved:withEvent:")`; sin captura/acción/descarte (Diag 0/0/0/0, pila 1→1); pull 0; drenado entrega el moved 1× genérico | 0/0 + 1/0 = **1/0** | `Ejecutar-en-terminada`, **3** (`:26456`, `:26532`) | guarda no-ended `:7586-7588` frena antes de la cadena; captura moved `:4752` exige `alertaActivo`; endpoint `:5498-5501` |
+| moved con pan | B239 — `TestIdleMovedAlertaPanActivoB239` (`:26552`; sonda `:26770`, drenado `:26838`, Δ `:26890-26900`) | cola 1→1 (pan **consume sin extraer**), espejo recalculado al moved; sin acción/descarte (pila 1→1, Diag 0/0/0/0); pull **1**; drenado entrega el moved 1× | 0/0 + 1/0 = **1/0** | `Ejecutar-en-terminada`, **3** (`:26832`, `:26914`) | bloque pan `:7519-7548`; filtro de extracción `:7534` solo halla `touchesEnded`; recálculo `:7543-7545` |
+| drag sin pan | B242 — `TestIdleDragAlertaSinPanB242` (`:27782`; sonda `:27956`, drenado `:28028`, Δ `:28080-28090`) | cola 2→2 (dos moved), espejo `(95,320,"touchesMoved:withEvent:")`; sin captura/acción/descarte (Diag 0/0/0/0, pila 1→1); pull 0; drenado entrega 2× (una por moved) | 0/0 + 2/0 = **2/0** | `Ejecutar-en-terminada`, **6** (`:28022`, `:28102`) | guarda no-ended `:7586`; espejo anclado al último por `encolarToque` `:4560-4562`; endpoint `:5498-5501` |
+| drag con pan | B241 — `TestIdleDragAlertaPanActivoB241` (`:27357`; sonda `:27596`, drenado `:27671`, Δ `:27726-27736`) | cola 2→2 (dos moved **consumidos sin extraer**), espejo re-apuntado a C2; sin acción/descarte (Diag 0/0/0/0, pila 1→1); pull **1** (latch por gesto); drenado entrega 2× | 0/0 + 2/0 = **2/0** | `Ejecutar-en-terminada`, **6** (`:27665`, `:27751`) | bloque pan `:7519-7548`; no extracción moved `:7534`; re-apuntado `:7543-7545` |
+| mixta sin pan | B244 — `TestIdleDragEndedAlertaSinPanB244` (`:28573`; sonda `:28770`, drenado `:28850`, Δ `:28902-28912`) | cola 3→3 (2 moved + ended), espejo `(95,308,"touchesEnded:withEvent:")` sin recálculo; ended **NO extraído**; sin acción/descarte (Diag 0/0/0/0, pila 1→1); pull 0; drenado entrega los 3× | 0/0 + 3/0 = **3/0** | `Ejecutar-en-terminada`, **9** (`:28839`, `:28855`) | con espejo ended no aplica la guarda `:7586`; cadena `:7598-7610` no consume (`:7194-7196` false); abstención `:7645-7647`; ended sin acción por `:4757` con `alertaActivo==false`; cierre `SvcEventoFin` `maquina.go:1916-1919` |
+| mixta con pan | B243 — `TestIdleDragEndedAlertaPanActivoB243` (`:28133`; sonda `:28386`, drenado `:28469`, Δ `:28524-28534`) | cola 3→2: **ended extraído**, quedan 2 moved, espejo re-apuntado a `(95,320,"touchesMoved:withEvent:")`; sin acción/descarte (Diag 0/0/0/0, pila 1→1); pull **1**; drenado entrega 2 moved (ended no reaparece) | 0/0 + 2/0 = **2/0** | `Ejecutar-en-terminada`, **6** (`:28463`, `:28550`) | bloque pan `:7519-7548`; extracción del ended `:7534-7536`; re-apuntado `:7543-7545`; endpoint `:5498-5501` |
+| began+ended / botón 0, sin pan | B245 — `TestIdleBeganEndedAlertaAccionB245` (`:28941`; sonda `:29148`, drenado `:29230`, Δ `:29321-29331`) | cola 2→2, espejo ended@C2; al drenar captura began + ended: **UNA acción** «cancelar:» (botón 0 -> IMP `0x7600`, botón 1 = 0) y **descarte** pila 1→0, tracking limpio; pull 0 | **0/1** (`:29321-29331`) | `Ejecutar-en-terminada`, **4** (`:29213`, `:29235`) | capturas `:4743-4750`/`:4757-4762`; `aplicarAlertaDesdeXY` `:7158-7185`, Diag acción `:7173` y descarte `:7181`; cierre `maquina.go:1916-1919` |
+| began+ended / botón 1, sin pan | B246 — `TestIdleBeganEndedAlertaBoton1B246` (`:29358`; sonda `:29580`, drenado `:29662`, Δ `:29761-29771`) | cola 2→2, espejo ended@C2; **UNA acción** «aceptar:» (botón 1 -> IMP `0x7610`, botón 0 = 0) y descarte pila 1→0, tracking limpio; pull 0 | **0/1** (`:29761-29771`) | `Ejecutar-en-terminada`, **4** (`:29645`, `:29667`) | mismas líneas que B245, con índice 1 (`aplicarAlertaDesdeXY` `:7167-7185`) |
+| ended fuera de botones, sin pan | B247 — `TestIdleEndedFueraBotonesAlertaB247` (`:29785`; sonda `:30004`, drenado `:30083`, Δ `:30183-30193`) | cola 2→2, espejo ended@(95,266); began captura, ended con `indiceBotonAlerta==-1` DENTRO del frame: **sin acción** (botón0=botón1=0), **sin descarte** (pila 1→1, `alertaCandidata(C1)!=0`), tracking limpio; pull 0 | **0/0** | `Ejecutar-en-terminada`, **2** (`:30075`, `:30088`) | retorno temprano de `aplicarAlertaDesdeXY` `:7164-7166` (índice < 0), sin `iniciarEvento4` ni Diag de acción |
+| precedencia pan ↔ acción (began+ended botón 0 con pan) | B248 — `TestIdleAccionAlertaConPanB248` (`:30232`; sonda `:30515`, drenado `:30609`, Δ `:30717-30727`) | cola 2→1: bloque pan **consume+extrae** el ended@C2, espejo recalculado a began@C1; pull **1**; **sin acción** (botón0=botón1=0) y **sin descarte** (pila 1→1); drenado: began por captura, tracking puesto, `alertaObj!=0`; ended extraído no reaparece | **0/0** | `Ejecutar-en-terminada`, **1** (`:30601`, `:30614`) | bloque pan `:7519-7548` + extracción `:7534` ANTES de la cadena `:7598-7610`, de la captura ended `:4757-4762` y de `aplicarAlertaDesdeXY` `:7158-7185`; captura began `:4743-4750` sin abrir evento |
+
+### Tabla 2 — `UISearchBar`
+
+En esta rama no hay captura began ni despachador idle de `UISearchBar` en
+`enviarToqueSelector` (solo la edición B56 y el enabled B103). Los tests
+asertan `Diag UISearchBar == 0` y texto == previo en todos los tramos: la
+búsqueda **no se activa** en ninguna fila, por medición, no por suposición.
+
+| Celda | Tarea / test (línea en esta rama) | Resultado medido (sonda → drenado) | Δ T/E | Cierre (vía, pasos) | Código que lo explica |
+| --- | --- | --- | --- | --- | --- |
+| ended con pan | B227 — `TestIdleEndedSearchPanActivoB227` (`:23075`; sonda `:23183`, cierre `:23229`, Δ `:23260-23270`) | cola 1→0, **ended extraído**, `tocoPendiente=false`/espejo apagado; texto intacto, Diag search 0; pull **1**; sin drenado | **0/0** | sin evento que cerrar, **0** (`:23230`) | bloque pan `:7519-7548` con extracción `:7534-7536`, retorno `:7548` antes de la cadena `:7598-7610` |
+| ended sin pan | B230 — `TestIdleEndedSearchSinPanB230` (`:23926`; sonda `:24026`, drenado `:24081`, Δ `:24115-24125`) | cola 1→1, espejo ended@(120,172); sin consumidor en la cadena → abstención; texto intacto, Diag 0; pull 0; drenado entrega el ended 1× | 0/0 + 1/0 = **1/0** | `Ejecutar-en-terminada`, **419** (`:24085`) | cadena `:7598-7610` sin eslabón de search bar; abstención `:7645-7647`; endpoint `:5498-5501` |
+| moved con pan | B228 — `TestIdleMovedSearchPanActivoB228` (`:23353`; sonda `:23463`, drenado `:23521`, Δ `:23552-23562`) | cola 1→1 (pan consume **sin extraer**), espejo recalculado al moved (120,172); texto intacto, Diag 0; pull **1**; drenado entrega el moved 1× | 0/0 + 1/0 = **1/0** | `Ejecutar-en-terminada`, **3** (`:23525`) | `:7534` no halla ended entre moved; recálculo `:7543-7545`; endpoint `:5498-5501` |
+| moved sin pan | B231 — `TestIdleMovedSearchSinPanB231` (`:24193`; sonda `:24291`, drenado `:24343`, Δ `:24377-24387`) | cola 1→1, espejo moved@(120,172); texto intacto, Diag 0; pull 0; drenado entrega el moved 1× | 0/0 + 1/0 = **1/0** | `Ejecutar-en-terminada`, **3** (`:24347`) | guarda no-ended `:7586` frena antes de la cadena; endpoint `:5498-5501` |
+| began con pan | B229 — `TestIdleBeganSearchPanActivoB229` (`:23645`; sonda `:23753`, drenado `:23803`, Δ `:23819-23850`) | cola 1→1, espejo began; pan **sigue armado** C0 en la sonda; texto intacto, Diag 0; pull 0; drenado: captura began de pan **rearma en C1** (120,172) | **0/0** | sin evento que cerrar, **1** (`:23807`) | guarda solo-began `:7516-7518`; captura began de pan `:5360-5372` (sin captura propia del control) |
+| began sin pan | B232 — `TestIdleBeganSearchSinPanB232` (`:24454`; sonda `:24553`, drenado `:24603`, Δ `:24619-24649`) | cola 1→1, espejo began; pan sin armar en la sonda; texto intacto, Diag 0; pull 0; drenado: captura began de pan **rearma en C1** (120,172) | **0/0** | sin evento que cerrar, **1** (`:24607`) | guarda `:7516-7518`; captura began de pan `:5360-5372` |
+| drag con pan | B233 — `TestIdleDragSearchPanActivoB233` (`:24733`; sonda-1, sonda-2, drenado `:24962`, Δ `:24990-25006`) | cola 2→2, espejo C2=(120,190); sonda-1 pan consume + pull **1**; sonda-2 frena ya sin pan; texto intacto, Diag 0; drenado entrega 2 moved | 0/0 + 0/0 + 2/0 = **2/0** | `Ejecutar-en-terminada`, **6** (`:24966`) | bloque pan `:7519-7548` sobre el moved del espejo, `:7534` sin candidato ended, `:7543-7545` re-apunta a C2; sonda-2 `:7586`; endpoint `:5498-5501` |
+| drag sin pan | B234 — `TestIdleDragSearchSinPanB234` (`:25080`; sonda `:25185`, drenado `:25237`, Δ `:25271-25281`) | cola 2→2, espejo C2=(120,190) anclado al último encolado; texto intacto, Diag 0; pull 0; drenado entrega 2 moved | 0/0 + 2/0 = **2/0** | `Ejecutar-en-terminada`, **6** (`:25241`) | guarda no-ended `:7586` antes de la cadena; `encolarToque` `:4560-4562`; endpoint `:5498-5501` |
+
+### Celdas PENDIENTES de medir (no rellenadas)
+
+Cruzando control × evento × pan, y acción armada, faltan —no se inventan—:
+
+1. **Alerta, ended fuera de botones CON pan**: B247 cubre el ended fuera de
+   botones SIN pan y B248 el ended sobre botón 0 CON pan; falta el cruce
+   (`began@botón` + `ended` dentro del frame pero fuera de botones, con pan
+   armado). No se sabe si el bloque pan extrae el ended antes del retorno
+   temprano `:7164-7166`.
+2. **Alerta, acción CON pan sobre el botón 1**: B248 solo mide el botón 0
+   («cancelar:», IMP `0x7600`); el botón 1 («aceptar:», IMP `0x7610`) con pan
+   no está medido.
+3. **Alerta, began+ended sobre botones distintos** (0→1 o 1→0), con y sin pan:
+   B245/B246 usan el MISMO botón en C1 y C2; no hay celda de cruce de índices.
+4. **Alerta, moved o drag con tracking armado** por un began previo sobre un
+   botón (acción «armada»): B238/B239/B241/B242 no tienen began capturado
+   (`alertaActivo==false`, captura moved `:4752` inactiva). Falta medir si el
+   moved con `alertaActivo==true` se consume en `:4752` y qué pasa con la
+   acción pendiente, con y sin pan.
+5. **Alerta, began+ended con pan donde el espejo NO expone el ended** (p. ej.
+   ended encolado antes que el began): B240 (solo began, espejo began) y B248
+   (began+ended, espejo ended) dejan sin medir la combinación con guarda
+   `:7516` activa y ended en cola.
+6. **`UISearchBar`, secuencia mixta (2 moved + ended)**: existe B233/B234
+   (dos moved) y B227/B230 (un ended), pero no la combinación de tres
+   pendientes ni con ni sin pan. Por tanto no hay fila de «mixta» en la
+   tabla 2, a diferencia de B243/B244 en la tabla 1.
+7. **`UISearchBar`, began+ended sobre el control** (intento de activar la
+   búsqueda con delegate registrado), con y sin pan: los tests B227-B234 solo
+   encolan un selector; la captura began/ended del control no existe en esta
+   rama y no se ha medido una celda con dos selectores encolados.
+8. **Fuera del frame del control**, para ambos controles y ambos modos de pan:
+   las coords medidas están dentro del botón (alerta) o del frame
+   `(20,150,200,44)` (search bar); un toque fuera del frame con tracking
+   armado no está medido.
+
+### Afirmaciones descartadas por no estar asertadas
+
+- **B244: «entregas en pasos 1/3/6, cierre en el paso 9»**. El desglose
+  provino de una traza temporal por iteración retirada antes de cerrar; el
+  log final lo menciona como texto, pero el test NO lo aserta: solo aserta
+  `pasos==9` (`:28839`, `:28855`) y los totales 3/0 (`:28902-28912`). La
+  tabla conserva el total, no el desglose.
+- **B245/B246: «began 1 + ended/acción/cierre 3»**. Es comentario de la
+  constante (`:29213`, `:29645`); lo asertado es el total `pasos==4`
+  (`:29235`, `:29667`) y `ΔEventosBucle==1`. El desglose no se presenta como
+  dato medido.
+- **«El eslabón de alerta `:7609` ni se alcanza» en B236/B239/B241/B243/B248**:
+  es atribución por lectura del orden del código (el bloque pan retorna en
+  `:7548`), no un observable asertado por separado. Se cita en la columna
+  «código que lo explica», no como resultado de la celda.
+- **«Pull 0» en los fixtures de alerta SIN pan**: se mantiene porque los
+  tests lo asertan contra base 0 (B235 `:25475`, B238 `:26491`, B242
+  `:28060`, B244 `:28879`), pero se declara explícitamente que el fixture
+  B36 no monta `UIRefreshControl` (B235 `:25450-25455`): no se afirma que un
+  scroll con refresh adjunto no dispararía el pull en ese escenario.
+
+### Verificación de esta consolidación
+
+- `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader` → verde (sin cambios de código).
+- `gofmt -l maquina/pullrefresh_despachar_b137_test.go` → sin salida.
+- `git diff --numstat <base>..HEAD` → una sola entrada, `docs/agents/B.md`, sin borrados en tests/código.
+- Los bloques `SEGUIMIENTO Bnnn` originales se conservan: este bloque solo
+  añade, no reescribe el registro histórico.

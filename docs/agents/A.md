@@ -10927,9 +10927,14 @@
     subtotal [11-100] exacto y el total de la cadena. La cadena se cita hasta
     ==121 (el valor medido de esta tarea), sin heredar la etiqueta de la
     sección anterior.
-    - Resultado literal (idéntico en las dos corridas sanas salvo TIEMPO y la
-      velocidad derivada de él; 0 diferencias tras normalizar los tokens de
-      tiempo; solo pares con `eqTraspasoWasm=true` cuentan, verificado en
+    - Resultado literal (idéntico en las dos corridas sanas en todo el contenido
+      no temporal: 116 líneas difieren sin normalizar, todas por campos de
+      tiempo —28 claves temporales normalizadas, incluidos los derivados
+      `pasosPorSegundo`, `tiempoDrive`, `tiempoInstanciacionTotal` y
+      `tiempoMixtoTramo`/`tiempoPuroTramo` (100 líneas cada una)—, y 0 líneas
+      difieren tras normalizar todos los campos temporales; `A197_RESUMEN`,
+      `A198_RESUMEN` y el stderr (9 líneas TEX1) idénticos en crudo; solo pares
+      con `eqTraspasoWasm=true` cuentan, verificado en
       ambas; las 103 líneas A59 y la ficha A78 idénticas; método de conteo de
       líneas: solo líneas de stdout del instrumento —533 en cada corrida, 529
       + el resumen de A196 + el bloque emitido por A197 + el resumen de A197 +

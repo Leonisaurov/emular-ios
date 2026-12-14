@@ -6835,12 +6835,25 @@
       "prioridad": 3,
       "dependencias": ["B244-IDLE-DRAG-ENDED-ALERTA-SINPAN"],
       "criterios_aceptacion": ["test sin pan (panActivo==false y origen (0,0) leídos del modelo) con touchesBegan@C1 y touchesEnded@C2 DENTRO del mismo botón de la alerta (hit por observable sobre el frame del botón, texto previo capturado sin manipular; coords declaradas): la sonda retiene ambos (o la vía real medida) con Δ atribuidos y bases medidas", "drenado/cierre: el ended entregado ejecuta EXACTAMENTE UNA acción de la alerta (Diag «botón 0 -> IMP» o el índice real leído, cuenta 1; «descartada tras botón» 1; la otra acción 0) y la alerta queda descartada según el modelo (pila modal y estado de alerta leídos antes/después); el began previo no se duplica; sin ended adicional afirmado; cierre rotulado exacto (Ejecutar con pasos asertados incondicionalmente como hecho medido, o captura sin evento que cerrar si aplica), declarando el reparto de pasos si excede lo esperado por evento (lección B244: si un conteo se sale del patrón 3 pasos/evento, se traza antes de fijarlo)", "el IMP de la acción ejecutada se stubea en el fixture con `bx lr` ARM coherente con el modo real del método (lección B244) y se declara; sin ejecutar código de producción distinto al de la vía real", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B244 (suite completa ./maquina ./loader en verde), con el contraste frente a B237/B240 (began sin ejecutar acción) y B235/B244 (ended sin tracking) declarado en el handoff"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "1b0aef88",
       "evidencia": "B244 integrada tras traza exigida (secuencia mixta sin pan: la guarda no-ended es inaplicable con el espejo en ended y la abstención retiene los TRES —cola 3→3—, que se drenan en los pasos 1/3/6 y cierran en el 9; el valor inicial 329 era un artefacto del fixture —IMP ended en ARM con solo el halfword Thumb escrito— corregido con IMP propio 0x7120 + bx lr ARM; tests-only, PASS en destino): con B244 la alerta queda cubierta en ended, began, moved y drag con y sin pan, más la secuencia mixta en ambos modos, siempre SIN ejecutar acciones",
       "proxima_accion": "Medir began+ended sobre el mismo botón de la alerta y fijar la ejecución de la acción y el descarte por la vía real"
+    },
+    {
+      "id": "B246-IDLE-BEGAN-ENDED-ALERTA-BOTON1",
+      "objetivo": "Celda espejo de B245: began y ended sobre el MISMO botón 1 («aceptar:») del UIAlertController (sin pan) para medir que la acción ejecutada es la del índice 1 con su IMP propio, que la acción del botón 0 no se dispara y que el descarte y el cierre son idénticos en forma a los de B245",
+      "prioridad": 3,
+      "dependencias": ["B245-IDLE-BEGAN-ENDED-ALERTA-ACCION"],
+      "criterios_aceptacion": ["test sin pan (panActivo==false y origen (0,0) leídos del modelo) con touchesBegan@C1 y touchesEnded@C2 DENTRO del botón 1 de la alerta (hit por observable sobre el frame leído del modelo y contra el botón 0, de modo que quede probado que el hit es el índice 1; texto previo capturado sin manipular; coords declaradas)", "drenado/cierre: el ended ejecuta EXACTAMENTE UNA acción, la del botón 1 («aceptar:» con su IMP real leído), con «descartada tras botón 1» cuenta 1 y la acción del botón 0 en 0; la alerta queda descartada (pila 1→0, alertaCandidata==0) y el began no se duplica; sin ended adicional; cierre rotulado exacto con Ejecutar y pasos asertados incondicionalmente, con la traza del reparto si el conteo no coincide con los 4 pasos de B245 (lección B244/B245)", "el IMP de cada botón se stubea en el fixture con el modo correcto (ARM/Thumb) y se declara; sin ejecutar código de producción distinto al de la vía real", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B245 (suite completa ./maquina ./loader en verde), con el contraste explícito frente a B245 (botón 0) declarado en el handoff: misma forma, índice y IMP distintos"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "1ed5eb0e",
+      "evidencia": "B245 integrada (primera celda con ACCIÓN de alerta: began captura tracking y ended ejecuta exactamente una acción —botón 0 «cancelar:» -> IMP 0x7600—, descarta la pila 1→0, deja la otra acción en 0 y cierra el evento por SvcEventoFin en pasos==4 con reparto trazado 1+3; tests-only, PASS en destino): el botón 1 «aceptar:» (0x7610) no se ha ejercitado por la vía de acción",
+      "proxima_accion": "Medir began+ended sobre el botón 1 de la alerta y fijar su índice, IMP, descarte y cierre frente a B245"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

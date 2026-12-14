@@ -5015,12 +5015,25 @@
       "prioridad": 4,
       "dependencias": ["A168-NOVENTAYUN-PASOS"],
       "criterios_aceptacion": ["las claves con pasosPropios==92 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==91 en orden ascendente, Y observación de histograma (ausencia en 91-100 y siguiente valor tras 90, recomputada en esta corrida) registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A168 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "c2262fe5",
       "evidencia": "A168 integrada (ningún bloque con 91 pasos; histograma recomputado por autor y crítico: ausencia 91-100 en cero tras el 90 único, siguiente 108 con 1 bloque thumb:0x5FD62 blx-reg fuera del rango, [92-100]=0/0 y cadena ==11..==91 exacta 23/818 — observación solo en prosa verificada, rotulación idéntica también en A.md por lectura del crítico—); los de exactamente 92 nunca se han medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==92 (o ausencia medida) y registrar la ausencia en 91-100 en prosa"
+    },
+    {
+      "id": "A170-NOVENTATRES-PASOS-93",
+      "objetivo": "Bloques con exactamente 93 pasos propios: lista literal de las claves con pasosPropios==93 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, dentro del rango [11-100] de A67, o ausencia medida declarada sin forzar (el histograma de A169 anticipa ausencia en 91-100 sin bloques, a recomputar sin hardcodear; registrar la observación en prosa como en A102/A106-A169, incluida la misma rotulación en el handoff A.md verificada en A118)",
+      "prioridad": 4,
+      "dependencias": ["A169-NOVENTADOS-PASOS"],
+      "criterios_aceptacion": ["las claves con pasosPropios==93 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código) en la misma corrida sana, deterministas ×2 salvo TIEMPO (conteo stdout declarado, TEX1 por stderr fuera); si el subconjunto es 0, ausencia medida con el predicado ejecutado", "reconciliado con [11-100]=23/818 presente en la misma salida junto a ==11..==92 en orden ascendente, Y observación de histograma (ausencia en 91-100 y siguiente valor tras 90, recomputada en esta corrida) registrada en prosa en DISENO §8 y en el handoff A.md con la misma rotulación verificada en A118; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A169 intactos en la misma corrida sana; snapshots y predicado sin tocar"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "526633a8",
+      "evidencia": "A169 integrada (ningún bloque con 92 pasos; histograma recomputado por autor y crítico: ausencia 91-100 en cero tras el 90 único, siguiente 108 con 1 bloque thumb:0x5FD62 blx-reg fuera del rango, [93-100]=0/0 y cadena ==11..==92 exacta 23/818 — observación solo en prosa verificada, rotulación idéntica también en A.md por lectura del crítico—); los de exactamente 93 nunca se han medido con predicado propio",
+      "proxima_accion": "Emitir las claves con pasosPropios==93 (o ausencia medida) y registrar la ausencia en 91-100 en prosa"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

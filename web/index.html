@@ -409,6 +409,9 @@
             <div class="desarrollo-titulo">PROTOTIPO WEBGL2 (ARNÉS C2)</div>
             <p class="counter-note">Backend WebGL2 experimental tras `BackendGL`, opt-in en su propia página de arnés (escena propia, comparativa software/WebGL2): la vista principal sigue dibujando con el backend software por defecto. Sin afirmar ventaja ni costes de WebGL2 (corrida limpia C12 pendiente en el backlog). El modo con IPA (`?ipa=1`) necesita el fichero del IPA junto a la página y no se sirve desde aquí.</p>
             <p><a class="controles__btn" href="c2-webgl.html" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none">Abrir prototipo WebGL2 (C2)</a></p>
+            <div class="desarrollo-titulo">PROTOTIPO WEBGL2 EN LA VISTA (READBACK · OPT-IN)</div>
+            <p class="counter-note">Opción A: el backend WebGL2 dibuja en un canvas propio y se vuelca por readback a <code>UltimoFramebuffer</code>/<code>putImageData</code>. HUD, debugger y vistas 2D siguen sobre el canvas 2D; el defecto sigue siendo software y la fábrica global no cambia. Etiqueta honesta: «prototipo WebGL2 (readback) — sin ventaja medida; defecto software». El readback añade su coste conocido (38,9 ms/captura medido en el arnés); la medición de costes sigue pendiente de ventana limpia y no hay GPU real.</p>
+            <p><button class="controles__btn" id="btn-backend-webgl2" type="button">Activar prototipo WebGL2 (readback)</button> <span id="backend-webgl2-estado">defecto software activo</span></p>
           </div>
 
         </div>

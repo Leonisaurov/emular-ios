@@ -21,6 +21,8 @@
   var modoPartida = false;
   var motorOcupado = false;
   var ultimaTramaTelefono = "";
+  var backendActivoGL2 = false;
+  var ETIQUETA_GL2 = "prototipo WebGL2 (readback) — sin ventaja medida; defecto software";
   var estado = null;
   var arranqueAutomatico = null;
   var eventosVistos = 0;
@@ -137,7 +139,8 @@
     var versionMotor = "no expuesto todavía";
     try { if (motor && typeof motor.version === "function") versionMotor = motor.version(); } catch (e) { versionMotor = "no expuesto todavía"; }
     setText("des-version", versionMotor);
-    setText("des-backend", textoONoExpuesto(snap.backend_grafico || snap.grafico || snap.backend));
+    setText("des-backend", backendActivoGL2 ? ETIQUETA_GL2 :
+      textoONoExpuesto(snap.backend_grafico || snap.grafico || snap.backend));
     if (typeof versionMotor === "string" && versionMotor.indexOf("intérprete") !== -1) {
       setText("des-ejecucion", "intérprete (según motor.version()); recompilador activo: no expuesto");
     } else {
@@ -768,6 +771,31 @@
       var boton = el(par[0]);
       if (boton) boton.addEventListener("click", par[1]);
     });
+
+    /* Backend opt-in del centro de desarrollo (C14 fase 4). Sólo se
+       ofrece si el motor expone la orden: sin motor no se inventa
+       estado. El botón no cambia el defecto ni la fábrica global. */
+    var botonGL2 = el("btn-backend-webgl2");
+    if (botonGL2 && motor && typeof motor.usarBackendWebGL2 === "function") {
+      botonGL2.addEventListener("click", function () {
+        try {
+          var r = JSON.parse(motor.usarBackendWebGL2());
+          if (r.activo) {
+            backendActivoGL2 = true;
+            setText("des-backend", r.etiqueta || ETIQUETA_GL2);
+            setText("backend-webgl2-estado",
+              (r.etiqueta || ETIQUETA_GL2) + (r.renderer ? " · " + r.renderer : ""));
+            logLine("GL", "prototipo WebGL2 activado por sesión (readback; sin ventaja medida)");
+          } else {
+            setText("backend-webgl2-estado",
+              "sin WebGL2: " + (r.error || "no disponible") + " — se conserva el defecto software");
+            logLine("GL", "WebGL2 no disponible: se conserva el defecto software");
+          }
+        } catch (e) {
+          setText("backend-webgl2-estado", "error al activar: " + mensaje(e));
+        }
+      });
+    }
 
     var entradaIPA = el("ipa-archivo");
     var botonIPA = el("btn-cargar-ipa");

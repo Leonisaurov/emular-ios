@@ -55,7 +55,7 @@ func main() {
 	// backend software por defecto, y publica su propio bloque en
 	// __C2RESULTS. Se resuelve antes que IPA/escena base para que ninguna
 	// otra ruta pueda alterarla.
-	if strings.Contains(busqueda, "prof") {
+	if banderaProfC14(busqueda) {
 		resultadosProf := ejecutarEscenaProfundidad(canvas, ablacion)
 		texto, _ := json.Marshal(resultadosProf)
 		js.Global().Set("__C2RESULTS", string(texto))
@@ -1231,6 +1231,17 @@ func hashDe(datos []byte) uint64 {
 // La geometría (un triángulo apuntando arriba y otro abajo) deja un
 // solape amplio y centrado, de modo que la discriminación es grande y
 // localizable en un solo píxel de muestra.
+// banderaProfC14 activa la escena de profundidad solo con prof=1; a
+// diferencia de un Contains, prof=0 o profile no la encienden.
+func banderaProfC14(busqueda string) bool {
+	for _, parte := range strings.Split(strings.TrimPrefix(busqueda, "?"), "&") {
+		if parte == "prof=1" {
+			return true
+		}
+	}
+	return false
+}
+
 func escenaProfundidad() []maquina.TrianguloC2 {
 	v := func(x, y, z, w float32) maquina.VerticeGL {
 		return maquina.VerticeGL{X: x, Y: y, Z: z, W: w}

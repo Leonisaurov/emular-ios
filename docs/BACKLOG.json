@@ -5665,7 +5665,7 @@
       "prioridad": 3,
       "dependencias": ["B258-IDLE-ENDED-FUERA-FRAME-ALERTA"],
       "criterios_aceptacion": ["test con pan armado por began real fuera de la alerta (origen y panScroll leídos) y cola con began@C1 dentro de la alerta y moved@C2 pendiente dentro del frame, con coords e índices por observable y texto previo capturado", "sonda: fija qué vía gana entre la captura moved `:4752` (exige tracking, que aún no está armado en la sonda si el began no se ha entregado) y el bloque pan `:7519-7548`; declara cola/espejo y Δ con bases medidas (B255 dio retención 2→2 sin pan; el pan puede cambiar el orden)", "drenado: las dos mitades se entregan por su vía real declarando el orden (began primero por FIFO) y si el moved lo toma `:4752` o el endpoint genérico; pull disparado o no según lo medido, sin acción ni descarte, sin ended adicional", "tracking y pan quedan en el estado real medido y declarado; cierre con Ejecutar y pasos asertados incondicionalmente, con traza si difiere de 1-2", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B258 (suite completa ./maquina ./loader en verde), con el contraste frente a B255 (mismo caso sin pan) y B256 (ended por recognizer con pan) declarado en el handoff"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "24a482f1",

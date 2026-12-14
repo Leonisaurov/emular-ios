@@ -17471,12 +17471,14 @@
     "touchesMoved:withEvent:") entregadosDelta=0 eventosDelta=0
     texto=""`. HALLAZGO CONFIRMADO POR EJECUCIÓN (corrección de la
     expectativa inicial, roja): tras la sonda-1 el espejo SIGUE
-    apuntando a C2=(120,190), NO se recalcula al primer moved
-    restante C1=(120,172) pese a la rama de recálculo
-    `dyld.go:7543-7545` leída en esta rama. El mecanismo de esa
-    permanencia NO está aislado: se reporta como hecho medido sin
-    atribución causal (lección B230-fix), sin afirmar causa nueva
-    no trazada. Consecuencia declarada: en este escenario C1 nunca
+    apuntando a C2=(120,190), NO al primer moved restante
+    C1=(120,172). Mecanismo verificado por lectura en esta rama:
+    el bucle de extracción (`dyld.go:7534`) solo extrae
+    `touchesEnded:withEvent:` y no halla candidato entre los dos
+    moved, así que no extrae nada; la rama de recálculo
+    (`dyld.go:7543-7545`) re-apunta el espejo a
+    `colaToques[len-1]`, que es C2. Consecuencia declarada: en
+    este escenario C1 nunca
     es expuesto por el espejo y se entrega al drenar sin aplicar
     pan; el bloque pan consume el moved que el espejo expone, NO
     cada moved por separado en una sola sonda. MEDIDO en sonda-2

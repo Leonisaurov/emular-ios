@@ -24713,13 +24713,14 @@ func TestIdleBeganSearchSinPanB232(t *testing.T) {
 // gesto con `panOffY0==0 && dy>umbral && !panRefrescoHecho`
 // (dyld.go:4675-4680; latch fijado en :4679 y rearmado solo en
 // cada began, :5367). `encolarToque` apunta el espejo al ÚLTIMO
-// encolado (dyld.go:4560-4562) y la extracción del bloque pan
-// (que solo busca touchesEnded, :7534) no halla candidato entre
-// moved: ambos moved quedan intactos en cola. MEDIDO: tras la
-// sonda-1 el espejo SIGUE apuntando al último encolado (C2), no
-// al primer moved restante (C1); el mecanismo de esa permanencia
-// no se aísla aquí (lección B230-fix: conteo/estado medido sin
-// explicación causal no trazada). Secuencia real sin manipular latch/panActivo:
+// encolado (dyld.go:4560-4562). Mecanismo verificado por lectura
+// en esta rama: la extracción del bloque pan (dyld.go:7534) solo
+// busca touchesEnded y no halla candidato entre los dos moved,
+// así que no extrae nada; la rama de recálculo (dyld.go:7543-
+// 7545) re-apunta el espejo a `colaToques[len-1]`, que es C2.
+// MEDIDO: tras la sonda-1 el espejo SIGUE en C2; C1 nunca queda
+// expuesto y ambos moved se entregan al drenar. Secuencia real
+// sin manipular latch/panActivo:
 // (a) began@C0=(160,40) entregado directo FUERA del search bar
 // sobre el scroll que ARMA el pan (origen/panScroll leídos;
 // adjunto B115/B227); (b) evento ocupado abierto y DOS
@@ -24875,8 +24876,12 @@ func TestIdleDragSearchPanActivoB233(t *testing.T) {
 	offsetPrevio := m.HLE.Vistas[scroll].ContentOffsetY
 	// Sonda 1: el espejo expone C2 (último encolado). El bloque
 	// pan consume C2 con dy=150>60 y dispara el pull una vez
-	// (latch); la extracción touchesEnded no halla candidato y
-	// recalcula el espejo a C1. Ambos moved quedan en cola.
+	// (latch); la extracción (dyld.go:7534: solo touchesEnded)
+	// no halla candidato entre los moved y no extrae nada, por
+	// lo que la rama de recálculo re-apunta el espejo a
+	// colaToques[len-1] == C2 (dyld.go:7543-7545): el espejo
+	// permanece en C2, C1 nunca queda expuesto y ambos moved
+	// quedan en cola para el drenado.
 	m.DespacharEventoUI()
 	{
 		var traza []string
@@ -24924,7 +24929,7 @@ func TestIdleDragSearchPanActivoB233(t *testing.T) {
 		t.Fatalf("cola tras sonda-1=%+v, esperado los DOS moved intactos (la extracción touchesEnded no halla candidato entre moved)", m.colaToques)
 	}
 	if !m.tocoPendiente || m.colaToqueSel != "touchesMoved:withEvent:" || m.colaToqueX != 120 || m.colaToqueY != 190 {
-		t.Fatalf("espejo tras sonda-1: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesMoved C2=(120,190) intacto (hecho medido: el espejo permanece en el último encolado; mecanismo no aislado)",
+		t.Fatalf("espejo tras sonda-1: tocoPendiente=%v sel=%q coords=(%v,%v), esperado touchesMoved C2=(120,190) intacto (dyld.go:7543-7545 re-apunta a colaToques[len-1]==C2 sin extraccion, dyld.go:7534)",
 			m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
 	}
 	if delta := m.ToquesEntregados - entregados0; delta != 0 {

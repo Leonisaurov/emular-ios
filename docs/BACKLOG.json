@@ -5522,11 +5522,11 @@
       "prioridad": 3,
       "dependencias": ["C14-F2-CULL"],
       "criterios_aceptacion": ["chunk 2 100 % en ambos lados y hash software AAC203B22ECEFCC1 intacto; exactos iguales o mejores", "hash WebGL puede cambiar legítimamente: se adopta base C14 solo si los exactos no bajan en tres pasadas limpias, con C12 como histórico", "precisión mediump del shader documentada; nunca tocar el software para forzar igualdad"],
-      "estado": "PENDIENTE",
+      "estado": "EN_CURSO",
       "responsable": "C",
       "archivos": ["maquina/gl_backend_webgl.go", "maquina/gl_backend_webgl_comun.go"],
       "commit_base": "7bde01f0",
-      "evidencia": "Plan §5 fase 3 y §2: el software ignora z (gl_backend.go:84-85); fallback de pintor cuando !ConZ || !ConProfundidad",
+      "evidencia": "Primera entrega RECHAZADA por el crítico con dos defectos CONFIRMADOS: F1 doble división de perspectiva (gl.go:593-595 ya entrega NDC; gl_Position=aPos divide otra vez) y F2 profundidadGLC14 no equivale al LESS del software con W variable; además los tests nuevos no se ejecutan por el build tag js/wasm y el layout 9->10 floats hace la bandera apagada idéntica en píxeles pero no en bytes. Corrección en curso en el mismo builder (F1-F4).",
       "proxima_accion": "Asignar después de la fase 2 con su ablación medida"
     },
     {

@@ -17522,6 +17522,72 @@
     activar nunca la búsqueda en ningún tramo. Sin began/moved
     intermedio afirmado fuera del montaje declarado (began armado +
     dos moved retenidos).
+  - SEGUIMIENTO B234 (tests-only): drag con touchesMoved repetido
+    sobre un UISearchBar SIN pan armado
+    (`TestIdleDragSearchSinPanB234`). Verificación previa por lectura
+    en esta rama (reconfirmada): NO existe captura began ni
+    despachador idle de search bar (sin `despacharSearch*`/
+    `searchActivo` en `enviarToqueSelector`; solo la edición de
+    texto B56 y el enabled B103 tocan UISearchBar en `dyld.go`),
+    la guarda no-ended (`dyld.go:7586`: con pendiente sel !=
+    touchesEnded, retornar false antes de la cadena) antecede a
+    todo eslabón, el bloque pan (`dyld.go:7519`) no corre sin
+    pan armado y `encolarToque` apunta el espejo al ÚLTIMO
+    encolado (`dyld.go:4560-4562`). Secuencia real sin ningún
+    began previo entregado (`panActivo==false` y origen (0,0)
+    leídos del modelo, sin manipular latch/`panActivo`): evento
+    ocupado abierto y DOS touchesMoved encolados sin entregar
+    DENTRO del frame del UISearchBar verificado POR OBSERVABLE
+    (`(20,150,200,44)`, leído del modelo; C1=(120,172) y
+    C2=(120,190) re-derivadas de esos campos; texto PREVIO «»
+    vacío capturado sin manipularlo); cierre sin preservar ⇒
+    terminada con latch liberado B138 por camino real. Pre-sonda
+    leída: cola=[C1,C2], espejo=(120,190), texto previo «», bases
+    0/0/0. MEDIDO en la sonda (`DespacharEventoUI`): guarda-latch
+    pasa, guard B143 no sale (pendiente no bypass), guarda solo-
+    began no aplica (sel moved), bloque pan no corre (sin pan
+    armado) y la GUARDA NO-ENDED (`dyld.go:7586`) retorna false
+    ANTES de la cadena: sin consumidor para search bar, cola
+    intacta con ambos moved, espejo resultante el ÚLTIMO
+    encolado C2=(120,190) —MEDIDO y ASERTADO con `Fatalf`, no
+    solo narrado—, búsqueda NO activada (texto==previo leído del
+    modelo, Diag UISearchBar==0), ningún arranque del pull
+    (0==0), offset del scroll exactamente el previo, `EventoActivo
+    ==false`, Δ`ToquesEntregados`==0 y Δ`EventosBucle`==0
+    asertados contra bases. Log literal: `panActivo=false
+    origen=(0,0) offsetY=0 arranques=0 UIControl=0 searchDiag=0
+    activo=false cola=[{...172...} {...190...}]
+    espejo=(120,190,"touchesMoved:withEvent:")
+    entregadosDelta=0 eventosDelta=0 texto=""`. Drenado por
+    producción vía `Ejecutar` en terminada: los DOS moved
+    retenidos se entregan por la cadena genérica con handler
+    —endpoint de `enviarToqueSelector` (`dyld.go:5498-5501`:
+    inicia el evento del IMP e incrementa `ToquesEntregados`
+    sin sumar `EventosBucle`, Δ drenado==2/0 medidos)— SIN
+    activar nunca la búsqueda y sin armar el pan (ningún began
+    intermedio; `panActivo==false` y origen (0,0) sostenidos).
+    Sin ended de cierre afirmado (como B212/B228/B231/B233): la
+    secuencia termina con el drenado de los dos moved —cola
+    vacía, texto intacto—. Vía de cierre exacta: SOLO `Ejecutar`
+    en terminada, SIN rama fallback de arnés en el código
+    (condición de destino en B189); pasos==6 ASERTADOS
+    incondicionalmente (conteo medido, sin aislar el mecanismo
+    de consumo de pasos de esta entrega terminada —lección
+    B230-fix—). Conteos estrictos en TODO el escenario: texto==
+    previo leído del modelo, Diag UISearchBar TOTAL==0, UIControl
+    TOTAL==0, arranques del pull TOTAL==0 (sin pan que dispare),
+    Δ`ToquesEntregados` TOTAL==2 (sonda 0 + drenado 2), Δ
+    `EventosBucle` TOTAL==0, sin marcas. Sin began/moved/ended
+    intermedio afirmado fuera del montaje declarado (dos moved
+    retenidos, ningún began). Contraste obligatorio: B233 fijó
+    DOS moved CON pan (pull único al cruzar el umbral por el
+    moved del espejo, sonda-2 frena ya sin pan y drenado de dos
+    moved); B231 fijó UN moved sin pan (guarda no-ended frena
+    antes de la cadena, drenado genérico único); aquí DOS moved
+    sin pan: la guarda no-ended frena la sonda sin consumir
+    ninguno, el espejo queda medido en el último encolado C2 y
+    ambos moved se entregan juntos al drenar (Δ2), sin activar
+    nunca la búsqueda ni disparar el pull en ningún tramo.
 
 - Entrega B34 (2026-12-11, misma rama, sin push; commits `5098f73`
   loader, `8b5ae0c` demo+generador, `7c6f5eb` test —este handoff va

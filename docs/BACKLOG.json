@@ -5457,7 +5457,7 @@
       "prioridad": 4,
       "dependencias": ["A201-CIENTOVEINTICUATRO-PASOS-124"],
       "criterios_aceptacion": ["las claves con pasosPropios==125 emitidas con grupo (cadena literal completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (sin constantes de histograma/clave en código y con los acumuladores derivados del mapa) en la misma corrida sana, con determinismo declarado por sus recuentos medidos (crudo, claves temporales, tras normalizar)", "reconciliado con [11-100]=23/818 junto a ==11..==124 en orden ascendente (114 términos por campo): desglosar en prosa el subtotal [11-100] exacto (23/818 desde los campos ==11..==100) y el total medido de la cadena ==11..==125 en esta corrida (25/1046 si ==125 es ausencia, o el valor exacto si emite); declarar lo medido sin afirmar igualdad con el rango sobre el total, sin presentar A67 como emisor de subconjuntos", "observación de histograma (presencia de 108, 120 y 126; ausencia 109-119 y 121-125; estado de 125 y siguientes) recomputada en esta corrida y registrada en prosa en DISENO §8 y en el handoff A.md, sin la frase heredada «sale del interior del rango»; límite A79 por bloque emitido; lectura acotada (D5 fuera), sin flags como guardas", "equivalencia A36 y conteos A38-A201 intactos; snapshots y predicado sin tocar", "solo aditivo: sección nueva solo al final de DISENO §8 y del handoff, diff neto 0 borrados, tokens de toda enumeración contados (tantos como valores cite); etiqueta hasta ==125 y ventana de histograma propia con tantos tokens como valores cite (lecciones A172/A195-A201), sin heredar `121..125 = 0,0,0,0,0`"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "c5b9dc3f",
@@ -5541,6 +5541,32 @@
       "commit_base": "7bde01f0",
       "evidencia": "La fase 1 está integrada con la bandera apagada por defecto; la reproducción de la firma de píxeles de C12 con las banderas presentes se verificó en la fase 0 (16.000.416 pasos, hashes y histograma idénticos), pero la ablación ?blend=1 no se ha medido: la carga ajena mantuvo el load en 16-23",
       "proxima_accion": "Abrir ventana cuando el load baje de 2,0 de forma sostenida y ejecutar la secuencia C12 con ?blend=1"
+    },
+    {
+      "id": "A203-CIENTOVEINTISEIS-PASOS-126",
+      "objetivo": "Bloques con exactamente 126 pasos propios: lista literal de las claves con pasosPropios==126 (conteo, grupos literales completos y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, en continuación consecutiva tras la ausencia medida de ==125; el histograma anticipa 1 bloque en 126 (thumb:0x62A7E, desplazamiento por registro)",
+      "prioridad": 4,
+      "dependencias": ["A202-CIENTOVEINTICINCO-PASOS-125"],
+      "criterios_aceptacion": ["las claves con pasosPropios==126 emitidas con grupo literal completo (cadena completa), alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (acumuladores derivados del mapa) en la misma corrida sana, con determinismo declarado por recuentos medidos (crudo, claves temporales, tras normalizar)", "si el bloque esperado se emite: reconciliar la cadena ==11..==126 como 26 bloques / 1172 pasos (25/1046 + 126) con dentroDeRango=false tal como sale, sin afirmar igualdad con el rango ni presentar A67 como emisor de subconjuntos; si no se emite, ausencia medida con el total 25/1046", "subtotal [11-100] exacto 23/818; observación de histograma recomputada en la corrida (con el 126 y lo que haya tras él) en prosa en DISENO §8 y en el handoff, sin la frase heredada «sale del interior del rango»; límite A79 por bloque emitido; lectura acotada (D5 fuera)", "equivalencia A36 y conteos A38-A202 intactos; snapshots y predicado sin tocar", "solo aditivo: sección nueva al final de DISENO §8 y del handoff, diff neto 0 borrados, 116 términos si la cadena llega a ==126, tokens de toda enumeración contados (tantos como valores cite), etiqueta hasta ==126 y ventana de histograma propia sin heredar `122..126 = 0,0,0,0,1`; recuento del resumen atribuido correctamente (el resumen lleva 115 campos de cadena si hay bloque nuevo)"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "b2ae40e1",
+      "evidencia": "A202 integrada (ausencia medida de 125: predicado ==125 sin bloques, 537+9 líneas, controles intactos, 23/818 y 25/1046 en 115 términos, ventana 122..126 = 0,0,0,0,1 con 126→1 en thumb:0x62A7E, determinismo 116/28/0 verificado por el orquestador sobre las dos corridas, gate ok): el histograma señala un bloque real en 126, que nunca se ha medido con predicado propio",
+      "proxima_accion": "Emitir las claves con pasosPropios==126 con grupo/alcance/patrón×k (o ausencia) y reconciliar la cadena hasta ==126"
+    },
+    {
+      "id": "B253-IDLE-BEGAN-ENDED-BOTONES-DISTINTOS",
+      "objetivo": "Medir el pendiente 3 de la consolidación B249: began sobre un botón de la alerta y ended sobre el OTRO botón, para fijar qué acción se ejecuta (si la del índice del ended) y si la alerta se descarta, sin pan",
+      "prioridad": 3,
+      "dependencias": ["B252-IDLE-ACCION-ALERTA-BOTON1-CONPAN"],
+      "criterios_aceptacion": ["test sin pan con touchesBegan@C1 sobre el botón 0 y touchesEnded@C2 sobre el botón 1 (índices 0 y 1 leídos con la misma función que producción y discriminados entre sí; coords declaradas; texto previo capturado sin manipular)", "drenado/cierre: la acción ejecutada debe ser la del índice del ENDED (botón 1) exactamente una vez, con la del botón 0 en cero, y la alerta descartada (pila 1→0); si la vía real hace otra cosa, se declara lo medido con su cita y se contrasta", "el began no se duplica ni abre evento propio; sin ended adicional; cierre con Ejecutar y pasos asertados incondicionalmente (traza si difiere de los 4 de B245/B246)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B252 (suite ./maquina ./loader verde), con el contraste frente a B245/B246 (mismo botón: acción del botón pulsado) y B247 (ended fuera de botones) declarado en el handoff"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "485543db",
+      "evidencia": "B252 integrada (botón 1 con pan: el bloque pan extrae el ended y no hay acción ni descarte, pila 1→1, pasos==1; índice 1 discriminado frente al 0 pese al solape) — con B245-B252 la acción de la alerta está cubierta para el mismo botón (con y sin pan) y el cruce pan×acción; el caso began en un botón y ended en el OTRO sigue abierto (pendiente 3 de B249)",
+      "proxima_accion": "Medir began en el botón 0 y ended en el botón 1 y fijar qué acción se ejecuta y si hay descarte"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

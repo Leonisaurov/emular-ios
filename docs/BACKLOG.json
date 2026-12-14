@@ -6497,12 +6497,25 @@
       "prioridad": 4,
       "dependencias": ["B228-IDLE-MOVED-SEARCHBAR-PANACTIVO"],
       "criterios_aceptacion": ["test con pan armado por began real fuera del search bar (origen C0 leído del modelo) + began@C1 pendiente sobre el control del fixture (hit verificado por observable; coords != origen declaradas; adjunto según el escenario B115/B227 si aplica): sonda fija el freno por la guarda solo-began anterior al bloque pan (el pan no consume el began, pull/offset sin atribuir a la sonda), búsqueda NO activada en todo el tramo (texto==previo y Diag==0 leídos del modelo), Δ sonda atribuidos con bases medidas", "drenado: el began se entrega exactamente una vez por su vía real declarada SIN activar nunca la búsqueda (conteo estricto en todo el escenario); ended de cierre solo si la vía real lo exige, declarado sin disparo espurio y con su atribución exacta, o ausencia de ended afirmada como en B212/B228 si la secuencia termina en el drenado", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B228 (suite completa ./maquina ./loader en verde)"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "fee9f36d",
       "evidencia": "B228 integrada (moved sobre searchbar con pan armado desde fuera: bloque pan consume sin extraer el moved pendiente, drenado genérico una vez sin activar nunca la búsqueda, tests-only, PASS en destino; hallazgo reproducido: no existe captura began ni despachador idle de UISearchBar —solo edición de texto B56 y enabled B103 lo tocan—) — con B228 la columna search bar con pan queda en ended+moved—; el began pendiente sobre search bar con pan armado desde fuera y coords!=origen (guarda solo-began frena antes del bloque pan, drenado sin activar nunca la búsqueda) no está fijado",
       "proxima_accion": "Medir began sobre search bar con pan armado desde fuera por la sonda idle y fijar el freno solo-began, el no-consumo del pan y el drenado sin activar nunca la búsqueda"
+    },
+    {
+      "id": "B230-IDLE-ENDED-SEARCHBAR-SINPAN",
+      "objetivo": "Medir la sonda idle con touchesEnded pendiente sobre un UISearchBar SIN pan armado (ningún began previo que lo arme; panActivo==false leído del modelo): fijar el consumidor real del ended en la cadena sin pan (sin captura began ni despachador idle de search bar en esta rama), con la búsqueda nunca activada y Δ atribuidos con bases medidas, y su drenado exacto por la vía real declarada si el ended queda pendiente tras la sonda",
+      "prioridad": 4,
+      "dependencias": ["B229-IDLE-BEGAN-SEARCHBAR-PANACTIVO"],
+      "criterios_aceptacion": ["test sin pan armado (panActivo==false y latch/origen leídos del modelo, sin began previo que arme el pan) con touchesEnded@C1 pendiente sobre el control del fixture (hit verificado por observable del modelo, texto previo capturado sin manipularlo; coords declaradas frente a cualquier origen residual): sonda idle fija el consumidor real del ended sin pan por su vía declarada (track/no-track según la cadena de esta rama, con sus citas verificadas por lectura), búsqueda NO activada en todo el escenario (texto==previo y Diag UISearchBar==0 leídos del modelo), Δ atribuidos con bases medidas", "si el ended queda pendiente tras la sonda, su drenado se entrega exactamente una vez por la vía real declarada (conteo estricto, sin activar nunca la búsqueda) con el cierre rotulado exacto de esa vía (Ejecutar con pasos asertados o captura sin evento que cerrar, según corresponda); sin ended adicional afirmado tras el drenado salvo exigido por la vía real y declarado", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B229 (suite completa ./maquina ./loader en verde), con el contraste frente a B103 (solo enabled por superficie) y B227 (ended con pan: bloque pan consume+extrae) declarado en el handoff"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "d2cea5ac",
+      "evidencia": "B229 integrada (began sobre searchbar con pan armado desde fuera: guarda solo-began frena la sonda antes del bloque pan, drenado por captura began de pan rearmando en C1 sin activar nunca la búsqueda, tests-only, PASS en destino) — con B229 la columna search bar con pan queda en ended+moved+began—; el ended sobre search bar SIN pan armado en sonda idle no está fijado (B103 solo fijó el enabled por superficie declarada y un tap ended directo sin captura, sin caracterización del ended en la sonda idle; B227 lo señaló expresamente)",
+      "proxima_accion": "Medir ended sobre search bar sin pan armado por la sonda idle y fijar su consumidor real, la no-activación de la búsqueda y su drenado exacto si queda pendiente"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

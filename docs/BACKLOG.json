@@ -751,12 +751,12 @@
       "prioridad": 4,
       "dependencias": ["C11-READBACK-ENGINE"],
       "criterios_aceptacion": ["corrida engine limpia (sin interferencia declarada) con medianas/rangos por chunk y readback separados", "comparativa con C8 solo si la carga lo permite (declarar si no)", "defecto de producto intacto"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "C",
       "archivos": ["cmd/c2escena/*", "scripts/c2-*"],
       "commit_base": "da19a0a",
       "evidencia": "C11: corridas con load ≈3,5/4 vCPU invalidadas para costes (rotulado corregido); determinismo de píxeles sí verificado",
-      "proxima_accion": "Preparar la corrida y esperar la ventana serializada del orquestador (no ejecutarla en paralelo)"
+      "proxima_accion": "Hecha la corrida limpia válida (pasada 3: software 107,6 ms / WebGL 118,3 ms / readback 38,9 ms, determinismo idéntico y errores []), los bloqueos de producto del frente C quedan desbloqueados: decidir con el orquestador blend/cull y z-buffer por segmento en BackendWebGL2 y la superficie de readback en producto"
     },
     {
       "id": "C13-VISTAS-WEBGL",

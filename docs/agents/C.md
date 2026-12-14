@@ -997,3 +997,47 @@ selección ya es por sesión (C9): promoverla en el engine solo
 exige decidir la política (opt-in por parámetro de sesión), sin
 tocar el defecto software. B6/C en paralelo: blitter de glifos
 sobre el atlas ya subido.
+
+## C12 aplicada (2026-12-14): corrida limpia en ventana serializada
+
+Ejecutada por el orquestador en `main` (`45b0957b`) con la secuencia de § Preparación C12:
+
+```
+bash scripts/lanzar-cdp.sh                     # Chrome/154 headless en 9222
+tcr -c 2 -H 512M -m 1G -s 1G -r 256M env GOOS=js GOARCH=wasm go build -o build/c2/c2escena.wasm ./cmd/c2escena
+python3 -m http.server 8769 --directory build/c2
+curl -s -o /dev/null -w '%{http_code} %{size_download}\n' http://127.0.0.1:8769/c2-webgl.html   # 200 1866
+node scripts/c2-medir.mjs "http://127.0.0.1:8769/c2-webgl.html?ipa=1&engine=1"
+```
+
+Assets: `build/c2/` con `c2-webgl.html` (1866, de `scripts/`), `wasm_exec.js` (16992, de `web/`),
+`mm3freeipad.ipa` (3226895, copia de solo lectura) y `c2escena.wasm` recién compilado
+(7626627 bytes). Servidor parado al acabar y verificado: `puerto8769:000`.
+
+**Tres pasadas; solo la tercera cumple los cuatro criterios predeclarados.**
+
+| Pasada | load 1 min antes/después | software mediana | WebGL mediana | readback/captura | Veredicto |
+|---|---|---|---|---|---|
+| 1 | 0,55 / 0,48 | **163,2 ms** | 113,7 ms | 44,15 ms | **inválida** (software > 163) |
+| 2 | 0,48 / 0,89 | 119,6 ms | **216,5 ms** | 51,9 ms | **inválida** (WebGL > 153) |
+| 3 | 0,69 / 0,67 | **107,6 ms** | **118,3 ms** | **38,9 ms** | **VÁLIDA** |
+
+Determinismo idéntico en las tres: 16.000.416 pasos en ambos lados, `pasosFinalesIguales:true`,
+chunk 2 con hash `3FE01B4ACFE22325` en ambos y 786432 exactos (100 %), chunk 17 con hashes
+`AAC203B22ECEFCC1` (software) / `A8866AC70B02DEBD` (WebGL), 774706 exactos (98,51 %) e histograma
+`[774706,3193,1493,1089,1706,4245,0]`, y `errores: []`. Las pasadas 1 y 2 se declaran **inválidas
+para costes** por sus criterios, no por divergencia: sus hashes y pasos fueron los mismos.
+
+Costes de la pasada válida (engine `?ipa=1&engine=1`, SwiftShader/Subzero, sin GPU real):
+software `msChunkMediana 107,6` / `media 129,77` / `min 94,6` / `max 312,5`; WebGL
+`msChunkMediana 118,3` / `media 136,12` / `min 97,4` / `max 300,7`;
+`readbackMsPorCaptura 38,9`, `readbackMsPorChunkNominal` 4,57, `presentarLoteMsTotal 589,1`,
+`msTotalPresentacionMasReadback 2987,99`. **No se afirma ventaja**: con SwiftShader las medianas
+son del mismo orden y la media WebGL es ligeramente mayor; el readback por captura (38,9 ms) es el
+coste que la ruta WebGL añade sobre la presentación directa del software.
+
+C13 (vistas 2D compuestas sobre copia del frame leído): `zonasIgualesEnSoftwareCompuesto:true`,
+`fueraIntacto:true`, composición 0,1 ms WebGL frente a 0 ms software — sin afirmar ventaja.
+
+Salida íntegra de la pasada válida: `~/Develop/.tmp/c12-run3.json` (las inválidas, `c12-run2.json`
+y la primera en consola).

@@ -6887,12 +6887,25 @@
       "prioridad": 3,
       "dependencias": ["B247-IDLE-ENDED-FUERA-BOTONES-ALERTA"],
       "criterios_aceptacion": ["test con pan armado por began real fuera de la alerta (origen y panScroll leídos del modelo) + touchesBegan@C1 y touchesEnded@C2 sobre el MISMO botón de la alerta (índice y frame por observable con la misma función que producción, coords != origen declaradas): sonda fija el consumo del began por la guarda solo-began (sin rearmar el pan) y la extracción del ended por el bloque pan (cola medida antes/después), con pull único y Δ atribuidos contra bases medidas", "sin ejecutar ninguna acción de la alerta: «botón N -> IMP» 0 para ambos índices y «descartada tras botón N» 0, con la alerta NO descartada (pila 1→1, alertaCandidata !=0) —el contador de la línea única de dyld.go:4748 solo si la vía real lo emite, declarándolo—; sin ended adicional afirmado", "drenado/cierre: el began retenido (si queda) se entrega por su vía real una sola vez sin abrir evento de acción; cierre rotulado exacto con Ejecutar y pasos asertados incondicionalmente, con traza del reparto si no coincide con el patrón de las celdas hermanas (lección B244-B247)", "el IMP de los botones se stubea con el modo correcto (ARM/Thumb) y se declara; sin ejecutar código de producción distinto al de la vía real", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B247 (suite completa ./maquina ./loader en verde), con el contraste frente a B245/B246 (sin pan: acción ejecutada y descarte) y B236/B243 (ended con pan extraído sin acción) declarado en el handoff"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "22357a1e",
       "evidencia": "B247 integrada (ended FUERA de los botones con tracking: ninguna acción, sin descarte —pila 1→1 y alertaCandidata(C1)!=0—, captura limpiada, ΔEventosBucle=0 y cierre en pasos==2; tests-only, PASS en destino) — con B245/B246/B247 las tres salidas del ended con tracking (botón 0, botón 1, sin botón) están medidas SIN pan—; la interacción pan↔acción (panel que extrae el ended antes de que la captura de la alerta pueda ejecutarla) no está fijada",
       "proxima_accion": "Medir began+ended sobre un botón de la alerta con pan armado y fijar la precedencia del bloque pan sobre la acción"
+    },
+    {
+      "id": "B249-MATRIZ-IDLE-CONSOLIDADA",
+      "objetivo": "Consolidar en un único bloque de docs/agents/B.md la matriz idle ya medida de la cadena de despacho (ended/began/moved/drag/mixta de la alerta y de la searchbar, con y sin pan, más las tres salidas del ended con tracking y la precedencia pan↔acción), verificando cada celda contra su test en la rama actual: qué se mide, vía de cierre, pasos, Δ y contadores. Documentación, sin nuevas mediciones ni tests nuevos",
+      "prioridad": 3,
+      "dependencias": ["B248-IDLE-ACCION-ALERTA-CONPAN"],
+      "criterios_aceptacion": ["un bloque nuevo al final de docs/agents/B.md con una tabla por control (UIAlertController y UISearchBar) y por modo (con/sin pan), en la que cada fila cite el test y la tarea que la fija, el resultado medido (cola/espejo, extracción, acción/descarte, pull, Δ, pasos y vía de cierre) y la línea de código que la explica; ninguna fila puede afirmar nada que su test no asierte (verificación por lectura de cada test citado)", "las filas deben cubrir al menos: ended sin/con pan, began sin/con pan, moved sin/con pan, drag sin/con pan, mixta sin/con pan sobre la alerta; ended sin/con pan, moved sin/con pan, drag sin/con pan sobre la searchbar; las tres salidas del ended con tracking (botón 0, botón 1, fuera de botones) y la precedencia pan↔acción de B248", "el bloque declara explícitamente las celdas NO medidas todavía (p. ej. ended fuera de botones con pan, acción con pan sobre el botón 1, moved/drag con acción armada) como pendientes, sin inventarlas ni rellenarlas con suposiciones", "sin cambios de código ni de tests: solo docs/agents/B.md; suite ./maquina ./loader en verde como no-regresión y gofmt sin cambios; sin CDP ni servidores"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["docs/agents/B.md"],
+      "commit_base": "02976aa9",
+      "evidencia": "B248 integrada (precedencia pan↔acción: con pan armado el bloque pan consume+extrae el ended antes de la captura de la alerta —cola 2→1 con espejo recalculado a began—, pull único, sin acción ni descarte, pila 1→1, began retenido entregado una vez y cierre en pasos==1; el crítico confirmó por lectura el orden :7516→:7519-7548→return :7548 y el contraste con B240, y pasó -count=5); la matriz idle ya tiene celdas suficientes para consolidarse en una tabla única verificada",
+      "proxima_accion": "Consolidar la matriz idle en una tabla verificada por lectura contra cada test, declarando las celdas pendientes sin rellenarlas"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

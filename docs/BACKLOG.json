@@ -5639,7 +5639,7 @@
       "prioridad": 3,
       "dependencias": ["B257-IDLE-SEARCHBAR-MIXTA-SINPAN"],
       "criterios_aceptacion": ["test sin pan con began@C1 dentro de la alerta (tracking armado por la vía real) y ended@C2 FUERA del frame de la alerta, con el frame leído del modelo y demostrado que C2 cae fuera (`alertaCandidata(C2)==0` o el observable equivalente) y coords declaradas; texto previo capturado sin manipular", "drenado/cierre: ninguna acción (botón/descartada 0) y sin descarte (pila sin cambios), con el estado real de la captura declarado; el ended se entrega por su vía real y se dice cuál (captura de la alerta es imposible fuera del frame; cabe el endpoint genérico), con conteo estricto y sin ended adicional", "el tracking queda según la vía real y se declara (`alertaActivo`/`alertaObj` leídos antes y después); cierre con Ejecutar y pasos asertados incondicionalmente, con traza si difiere del patrón", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B257 (suite completa ./maquina ./loader en verde), con el contraste frente a B247 (ended fuera de botones pero dentro del frame) y B255 (ended dentro con tracking) declarado en el handoff"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "d7df7683",
@@ -5658,6 +5658,19 @@
       "commit_base": "86077e9e",
       "evidencia": "A204 integrada (ausencia medida de 127 con dos corridas propias del crítico: 540+9 líneas, controles intactos, 23/818 y 26/1172 en 117 términos, ventana 121..127 = 0/0/0/0/0/1/0, determinismo 116/28/0, hashes citados alcanzables y gate ok): el valor 128 nunca se ha medido con predicado propio",
       "proxima_accion": "Emitir las claves con pasosPropios==128 (o ausencia) y reconciliar la cadena hasta ==128"
+    },
+    {
+      "id": "B259-IDLE-MOVED-TRACKING-CONPAN",
+      "objetivo": "Cerrar el pendiente 4 de la consolidación B249 en su mitad CON pan: moved con tracking armado por un began previo y pan armado desde fuera, para fijar la precedencia entre la captura moved de la alerta y el bloque pan",
+      "prioridad": 3,
+      "dependencias": ["B258-IDLE-ENDED-FUERA-FRAME-ALERTA"],
+      "criterios_aceptacion": ["test con pan armado por began real fuera de la alerta (origen y panScroll leídos) y cola con began@C1 dentro de la alerta y moved@C2 pendiente dentro del frame, con coords e índices por observable y texto previo capturado", "sonda: fija qué vía gana entre la captura moved `:4752` (exige tracking, que aún no está armado en la sonda si el began no se ha entregado) y el bloque pan `:7519-7548`; declara cola/espejo y Δ con bases medidas (B255 dio retención 2→2 sin pan; el pan puede cambiar el orden)", "drenado: las dos mitades se entregan por su vía real declarando el orden (began primero por FIFO) y si el moved lo toma `:4752` o el endpoint genérico; pull disparado o no según lo medido, sin acción ni descarte, sin ended adicional", "tracking y pan quedan en el estado real medido y declarado; cierre con Ejecutar y pasos asertados incondicionalmente, con traza si difiere de 1-2", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B258 (suite completa ./maquina ./loader en verde), con el contraste frente a B255 (mismo caso sin pan) y B256 (ended por recognizer con pan) declarado en el handoff"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "24a482f1",
+      "evidencia": "B258 integrada (ended FUERA del frame con tracking: la captura :4757-4762 sí lo toma porque solo exige alertaActivo —la hipótesis de que era imposible queda refutada— y el filtro geométrico está en aplicarAlertaDesdeXY :7163-7166, con retorno temprano sin acción ni descarte, pila 1→1, tracking limpiado y Δ0/0, pasos==2; tests-only, PASS en destino) — con B258 el pendiente 8 queda cerrado para la alerta y el único pendiente de B249 que sigue abierto es el 4-CON-pan",
+      "proxima_accion": "Medir moved con tracking armado y pan y fijar la precedencia entre :4752 y el bloque pan"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

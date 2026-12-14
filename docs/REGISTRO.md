@@ -22786,3 +22786,10 @@
 - Comando: `git cherry-pick a3f71e25 47bcaa70 af5b3675`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
 - Salida: tres commits aplicados limpios; gate `ok nucleo/recompilador 2.614s`, `ok nucleo/cpu 0.092s`.
 - Estado: HECHO. Siguiente vía: B258 en curso; A205 asignada.
+
+### 2026-12-14 11:45 — B258 integrada (ended fuera del frame: la captura sí lo toma); B259 asignada
+- Objetivo: integrar B258 (pendiente 8 para la alerta) y cerrar el último pendiente de B249.
+- Hecho: cherry-pick `620ce5ca`+`8415dc7f` (tests-only, 353 + 185, 0 borrados) → `main` (`2ab9ceec`..`24a482f1`). **Hallazgo que corrige la hipótesis del encargo**: con tracking armado, la captura ended (`dyld.go:4757-4762`) **sí toma** el toque aunque C2 esté fuera del frame —solo exige `alertaActivo`— y el filtro geométrico está en `aplicarAlertaDesdeXY` (`:7163-7165`, retorno temprano `:7164-7166`), de modo que no hay acción ni descarte (pila 1→1), el tracking queda limpio (`alertaActivo=false`, `alertaObj=0`) y ΔToquesEntregados/ΔEventosBucle=0/0, con cierre `pasos==2` trazado. El crítico refutó la ruta alternativa de limpieza (`despacharAlertaUIKit` exige `alertaCandidata!=0`, y C2 da 0) y confirmó que la frase errónea del informe del builder («pendientes 2, 3, 4-CON-pan y 6») **no se coló** en `B.md` —lo verifiqué yo antes de integrar—. Verificado en destino: focal PASS y suite `./maquina ./loader` verde (`2.600s/0.003s`). Creada B259 (la mitad CON pan del pendiente 4, el último que queda abierto de B249).
+- Comando: `git cherry-pick 620ce5ca 8415dc7f`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestIdleEndedFueraFrameAlertaB258 -v ./maquina/`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`; `grep` de la lista de pendientes en `B.md`.
+- Salida: `[main 2ab9ceec]`, `[main 24a482f1]`; focal `PASS` (`pasos=2`, `pila=1`); suite `ok nucleo/maquina 2.600s`, `ok nucleo/loader 0.003s`; el bloque B258 declara cerrado el pendiente 8 sin listas erróneas.
+- Estado: HECHO. Siguiente vía: A205 en curso; B259 asignada (última celda pendiente de B249).

@@ -5738,6 +5738,19 @@
       "proxima_accion": "Emitir las claves con pasosPropios==132 (o ausencia) y reconciliar la cadena hasta ==132"
     },
     {
+      "id": "C14-F4-READBACK",
+      "objetivo": "Readback en producto por la opcion A: con WebGL2 opt-in por sesion, volcar el cuadro a UltimoFramebuffer y putImageData conservando HUD, debugger y vistas 2D; el defecto sigue software",
+      "prioridad": 3,
+      "dependencias": ["C14-F1-BLEND", "C14-F3-ZREAL"],
+      "criterios_aceptacion": ["seleccion solo por sesion (usarBackendWebGL2 o boton del centro de desarrollo); canvas GL no adjunto al DOM; sin tocar BackendSoftware ni nuevoBackendGL", "volcado con volteo y metricas derivadas del cuadro leido antes del gancho de vistas; HUD, debugger y vistas 2D siguen sobre canvas 2D", "gate cdp-check (solape/medidas/errores/ok) y trama canonica software intacta; sin afirmar ventaja"],
+      "estado": "INTEGRADA",
+      "responsable": "C",
+      "archivos": ["maquina/gl.go", "maquina/gl_backend.go", "cmd/engine/main.go", "web/index.html", "web/arranque.js", "web/sonda.wasm"],
+      "commit_base": "4d17a810",
+      "evidencia": "Integrada en main (9334ff40..ca8583a6) tras critica APROBAR CON CONDICIONES, con tres correcciones del orquestador: fallback a PresentarLote si el tamano del readback no coincide, etiqueta honesta de activo y sonda.wasm reconstruido con la seleccion WebGL2. Prueba real por CDP: con el boton activo la vista alcanza la misma trama canonica 20451 px / 567405AB997D13CF que el software, sin errores de consola, y el defecto sigue siendo software",
+      "proxima_accion": "Medir costes (readback incluido) en ventana limpia; no afirmar ventaja (en C12 el WebGL fue mas lento en mediana)"
+    },
+    {
       "id": "B138-DESPACHARTOQUES-FIX",
       "objetivo": "Arreglo mínimo para abrir el bloque pan de despacharToquesUIKit en idle: liberar el latch condicionado a toque encolado al quedar sin evento activo y sacar el ended de la cola al consumirlo en ese bloque (sin doble entrega), preservando el guard B27",
       "prioridad": 4,

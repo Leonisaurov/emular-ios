@@ -34126,3 +34126,273 @@ func TestIdleBeganEndedConPanEspejoBeganB256(t *testing.T) {
 	t.Logf("idle-began-ended-con-pan-espejo-began: orden de encolado ended@C2=%v,%v PRIMERO y began@C1=%v,%v DESPUÉS ⇒ espejo en el began (:4560-4562), NO expone el ended; la guarda :7516 frena la sonda (cola 2→2, pan armado desde C0=(%v,%v), arranques 0, Δ0/0); al drenar el ended se entrega 1× por el recognizer del pan :5049 (alertaActivo==false ⇒ NO :4757, NO genérico :5498, NO acción, NO descarte, pila 1→1) y el DespacharEventoUI de cola :1280 cierra el pan desde C0 con C2 disparando el pull 1; el began 1× por la captura :4743 (gesto iniciado, tracking puesto, pan NO rearma); ΔToquesEntregados=0/ΔEventosBucle=0; contraste B240 (solo began, pan armado, pull 0, Δ0/0, pasos 1) y B248 (espejo ended, pan extrae el ended en la sonda, pull 1, Δ0/0, pasos 1) —via=Ejecutar-en-terminada, pasos=%d",
 		c2x, c2y, c1x, c1y, c0x, c0y, pasos)
 }
+
+// TestIdleSearchBarMixtaSinPanB257 (serie B, serie de eventos táctiles
+// UIKit): cierra la celda pendiente 6 de la consolidación B249
+// (docs/agents/B.md §«Celdas PENDIENTES de medir»: «UISearchBar,
+// secuencia mixta (2 moved + ended) …, ni con ni sin pan»). Sin pan
+// (panActivo=false, origen (0,0)), cola de TRES selectores sobre el frame
+// de la search bar: moved@C1, moved@C2 y ended@C3 encolado el ÚLTIMO
+// para que el espejo lo exponga (como B227/B243/B251). Sin captura
+// began/ended propia de UISearchBar ni eslabón en la cadena idle
+// (verificado por lectura en B251: dyld.go solo edición B56 :845-900 /
+// enabled B103 :2354-2360), la sonda con espejo ended NO frena en la
+// guarda no-ended :7586, recorre la cadena sin consumidor y la
+// abstención :7645-7647 retiene los TRES sin extraer (el bloque pan
+// :7528-7547 no corre: sin pan armado). Al drenar, los TRES se entregan
+// por la vía real: los DOS moved por el endpoint genérico :5498-5501
+// (como B234) y el ended TAMBIÉN por el endpoint genérico :5498-5501
+// (como B230: sin pan armado, NO lo consume el recognizer :5049 ni la
+// captura ended :4757), sin activar nunca la búsqueda. Conteo de pasos
+// medido con traza ANTES de fijar (lección B244-B256): B234 drena dos
+// moved en 6 y B230 un ended en 419; aquí se mide el coste compuesto.
+func TestIdleSearchBarMixtaSinPanB257(t *testing.T) {
+	m, scroll, ref := crearPullB115(t, true, true, 0)
+	m.Memoria.Escribir16(0x7100, 0x4770)             // touchesMoved/touchesEnded: bx lr (Thumb, ejercido solo al drenar por la cadena genérica)
+	m.Memoria.Escribir32(impBuscadorB56, 0xE12FFF1E) // searchBar:textDidChange:: bx lr (ARM, NO ejercido: ningún tramo edita texto)
+	// Search bar añadida al fixture (escritura directa del modelo,
+	// declarada, idéntica a B227-B234/B251): UISearchBar (20,150,200,44),
+	// texto vacío, delegado registrado con IMP real para que, si la
+	// búsqueda se activara, existiría un observable que medir.
+	const sbObj = 0x4e00
+	m.HLE.Instancias[sbObj] = "UISearchBar"
+	m.HLE.Instancias[0x6004] = "DelegadoBusqueda"
+	m.HLE.Metodos["DelegadoBusqueda"] = map[string]uint32{"searchBar:textDidChange:": impBuscadorB56}
+	m.HLE.Vistas[sbObj] = &VistaUI{Objeto: sbObj, Clase: "UISearchBar", Rect: [4]float32{20, 150, 200, 44}, Padre: 0x8000, NumeroLineas: 1, ScrollHabilitado: true, Placeholder: "Buscar", BuscadorDelegado: 0x6004}
+	m.HLE.Vistas[0x8000].Subvistas = append(m.HLE.Vistas[0x8000].Subvistas, sbObj)
+	vsSearch := m.HLE.Vistas[sbObj]
+	if vsSearch == nil || vsSearch.Clase != "UISearchBar" {
+		t.Fatalf("precondición vista search bar=%+v, esperada UISearchBar", vsSearch)
+	}
+	frame := vsSearch.Rect
+	if frame != [4]float32{20, 150, 200, 44} {
+		t.Fatalf("precondición frame search bar=%v, esperado (20,150,200,44)", frame)
+	}
+	if vsSearch.BuscadorDeshabilitado || vsSearch.BuscadorDelegado != 0x6004 {
+		t.Fatalf("precondición: BuscadorDeshabilitado=%v BuscadorDelegado=0x%X, esperado false/0x6004", vsSearch.BuscadorDeshabilitado, vsSearch.BuscadorDelegado)
+	}
+	textoPrevio := vsSearch.Texto
+	// C1=(120,172) y C2=(120,190) como B234; C3=(140,180) como el
+	// ended de B251. Todos DENTRO del frame leído y distintos. El ended
+	// se encola ÚLTIMO para que el espejo lo exponga (:4560-4562).
+	const c1x, c1y, c2x, c2y, c3x, c3y = float32(120), float32(172), float32(120), float32(190), float32(140), float32(180)
+	for i, c := range [][2]float32{{c1x, c1y}, {c2x, c2y}, {c3x, c3y}} {
+		if !(c[0] >= frame[0] && c[0] <= frame[0]+frame[2] && c[1] >= frame[1] && c[1] <= frame[1]+frame[3]) {
+			t.Fatalf("precondición: C%d=(%v,%v) fuera del frame del search bar leído %v", i+1, c[0], c[1], frame)
+		}
+	}
+	// SIN pan: origen (0,0) leído del modelo, sin began previo entregado.
+	if m.panActivo || m.panX0 != 0 || m.panY0 != 0 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v), esperado false/(0,0)", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.refrescoAdjunto(scroll) != ref {
+		t.Fatalf("precondición: refrescoAdjunto(scroll)=0x%X, esperado 0x%X", m.refrescoAdjunto(scroll), ref)
+	}
+	t.Logf("geometría B257: frame=%v C1=(%v,%v) C2=(%v,%v) C3=(%v,%v) textoPrevio=%q delegate=0x%X sin pan", frame, c1x, c1y, c2x, c2y, c3x, c3y, textoPrevio, vsSearch.BuscadorDelegado)
+	// Montaje: evento ocupado abierto, TRES toques encolados sin
+	// entregar, cierre sin preservar (latch B138 por camino real).
+	if !m.iniciarEvento(0x7102, 0x9000, m.direccionCadena("touchesBegan:withEvent:"), 0, false) {
+		t.Fatal("precondición: no se pudo abrir el evento ocupado")
+	}
+	enviarPanB27(t, m, "moved", c1x, c1y) // moved@C1 encolado sin entregar
+	enviarPanB27(t, m, "moved", c2x, c2y) // moved@C2 encolado sin entregar
+	enviarPanB27(t, m, "ended", c3x, c3y) // ended@C3 encolado ÚLTIMO: espejo lo expone
+	cerrarEventoPanB27(m)
+	t.Logf("tras montaje B257: terminada=%v latch=%v panActivo=%v origen=(%v,%v) cola=%+v tocoPendiente=%v espejo=(%v,%v,%q) texto=%q",
+		m.terminada, m.ToquesUIKit, m.panActivo, m.panX0, m.panY0, m.colaToques, m.tocoPendiente, m.colaToqueX, m.colaToqueY, m.colaToqueSel, vsSearch.Texto)
+	if !m.terminada || m.ToquesUIKit {
+		t.Fatalf("precondición: terminada=%v latch=%v", m.terminada, m.ToquesUIKit)
+	}
+	if m.panActivo || m.panX0 != 0 || m.panY0 != 0 {
+		t.Fatalf("precondición: panActivo=%v origen=(%v,%v)", m.panActivo, m.panX0, m.panY0)
+	}
+	if len(m.colaToques) != 3 {
+		t.Fatalf("precondición: cola=%+v, esperado los TRES toques encolados", m.colaToques)
+	}
+	quiere := []struct {
+		sel  string
+		x, y float32
+	}{{"touchesMoved:withEvent:", c1x, c1y}, {"touchesMoved:withEvent:", c2x, c2y}, {"touchesEnded:withEvent:", c3x, c3y}}
+	for i, want := range quiere {
+		it := m.colaToques[i]
+		if it.sel != want.sel || it.x != want.x || it.y != want.y || it.bypass {
+			t.Fatalf("precondición cola[%d]=%+v, esperado %+v sin bypass", i, it, want)
+		}
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" || m.colaToqueX != c3x || m.colaToqueY != c3y {
+		t.Fatalf("precondición espejo: tocoPendiente=%v sel=%q coords=(%v,%v), esperado el ÚLTIMO encolado ended@C3 (%v,%v) (:4560-4562)", m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY, c3x, c3y)
+	}
+	if vsSearch.Texto != textoPrevio {
+		t.Fatalf("precondición: Texto=%q, esperado previo %q intacto", vsSearch.Texto, textoPrevio)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("precondición: ya refrescaba antes de la sonda")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("precondición: mensajes=%q, esperado ninguno", m.Mensajes)
+	}
+	conteos := func() (arranques, control, search, toqueUIKit, panIni, panFin, capturaAlerta int) {
+		for _, e := range m.Diag.Eventos() {
+			switch {
+			case strings.Contains(e.Mensaje, "pull-to-refresh disparado"):
+				arranques++
+			case strings.Contains(e.Mensaje, "UIControl "):
+				control++
+			case strings.Contains(e.Mensaje, "UISearchBar 0x"):
+				search++
+			case strings.Contains(e.Mensaje, "toque UIKit "):
+				toqueUIKit++
+			case strings.Contains(e.Mensaje, "scroll pan iniciado sobre "):
+				panIni++
+			case strings.Contains(e.Mensaje, "scroll pan 0x") && strings.Contains(e.Mensaje, "terminado con desplazamiento"):
+				panFin++
+			case strings.Contains(e.Mensaje, "UIAlertController 0x"):
+				capturaAlerta++
+			}
+		}
+		return
+	}
+	arrBase, ctlBase, searchBase, toqueBase, panIniBase, panFinBase, alertaBase := conteos()
+	if arrBase != 0 || ctlBase != 0 || searchBase != 0 || toqueBase != 0 || panIniBase != 0 || panFinBase != 0 || alertaBase != 0 {
+		t.Fatalf("precondición bases: arranques=%d UIControl=%d UISearchBar=%d toqueUIKit=%d panIni=%d panFin=%d capturaAlerta=%d, esperado 0 en todo", arrBase, ctlBase, searchBase, toqueBase, panIniBase, panFinBase, alertaBase)
+	}
+	eventos0 := m.HLE.EventosBucle
+	entregados0 := m.ToquesEntregados
+	offsetPrevio := m.HLE.Vistas[scroll].ContentOffsetY
+	// Sonda: espejo ended ⇒ NO frena la guarda no-ended :7586; sin
+	// pan no corre el bloque :7519-7548 (sin extracción del ended);
+	// la cadena :7598-7610 no tiene eslabón de search bar y la
+	// abstención :7645-7647 retiene los TRES sin extraer ni sintetizar.
+	m.DespacharEventoUI()
+	arrSonda, ctlSonda, searchSonda, toqueSonda, panIniSonda, panFinSonda, alertaSonda := conteos()
+	t.Logf("tras sonda mixta-search-sinpan: refrescando=%v panActivo=%v origen=(%v,%v) offsetY=%v arranques=%d UIControl=%d UISearchBar=%d toqueUIKit=%d panIni=%d panFin=%d capturaAlerta=%d activo=%v cola=%d espejo=(%v,%v,%q) entregadosDelta=%d eventosDelta=%d texto=%q",
+		refrescandoB74(t, m, ref), m.panActivo, m.panX0, m.panY0, m.HLE.Vistas[scroll].ContentOffsetY, arrSonda, ctlSonda, searchSonda, toqueSonda, panIniSonda, panFinSonda, alertaSonda, m.EventoActivo, len(m.colaToques), m.colaToqueX, m.colaToqueY, m.colaToqueSel, m.ToquesEntregados-entregados0, m.HLE.EventosBucle-eventos0, vsSearch.Texto)
+	if arrSonda != arrBase || ctlSonda != ctlBase || searchSonda != searchBase || toqueSonda != toqueBase || panIniSonda != panIniBase || panFinSonda != panFinBase || alertaSonda != alertaBase {
+		t.Fatalf("Diag tras sonda: arranques=%d UIControl=%d UISearchBar=%d toqueUIKit=%d panIni=%d panFin=%d capturaAlerta=%d, esperado TODO igual a la base", arrSonda, ctlSonda, searchSonda, toqueSonda, panIniSonda, panFinSonda, alertaSonda)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("la sonda disparó el pull, esperado false (sin pan)")
+	}
+	if m.panActivo || m.panX0 != 0 || m.panY0 != 0 {
+		t.Fatalf("la sonda armó el pan: panActivo=%v origen=(%v,%v)", m.panActivo, m.panX0, m.panY0)
+	}
+	if m.HLE.Vistas[scroll].ContentOffsetY != offsetPrevio {
+		t.Fatalf("offsetY tras sonda=%v, esperado previo %v", m.HLE.Vistas[scroll].ContentOffsetY, offsetPrevio)
+	}
+	if vsSearch.Texto != textoPrevio {
+		t.Fatalf("la sonda activó/editó el search bar (texto=%q, previo=%q)", vsSearch.Texto, textoPrevio)
+	}
+	if m.EventoActivo {
+		t.Fatal("la sonda inició un evento, esperado ninguno activo")
+	}
+	if len(m.colaToques) != 3 {
+		t.Fatalf("cola tras sonda=%+v, esperado los TRES intactos (cola 3→3: sin extracción del ended, sin pan)", m.colaToques)
+	}
+	for i, want := range quiere {
+		it := m.colaToques[i]
+		if it.sel != want.sel || it.x != want.x || it.y != want.y || it.bypass {
+			t.Fatalf("cola[%d] tras sonda=%+v, esperado %+v intacto", i, it, want)
+		}
+	}
+	if !m.tocoPendiente || m.colaToqueSel != "touchesEnded:withEvent:" || m.colaToqueX != c3x || m.colaToqueY != c3y {
+		t.Fatalf("espejo tras sonda: tocoPendiente=%v sel=%q coords=(%v,%v), esperado ended@C3 sin recálculo", m.tocoPendiente, m.colaToqueSel, m.colaToqueX, m.colaToqueY)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 0 {
+		t.Fatalf("tramo sonda: delta ToquesEntregados=%d, esperado 0", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("tramo sonda: delta EventosBucle=%d, esperado 0", delta)
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas tras sonda=%q, esperado ninguna", m.Mensajes)
+	}
+	// Drenado por producción vía Ejecutar en terminada
+	// (maquina.go:1257-1277): los TRES se entregan FIFO por el
+	// endpoint genérico de enviarToqueSelector :5498-5501 (Toques-
+	// Entregados++, sin sumar EventosBucle), sin captura ni pan.
+	// Conteo MEDIDO con traza por iteración ANTES de fijar (lección
+	// B244-B256): 425 pasos = el coste compuesto de B234 (dos moved,
+	// 6) + B230 (un ended, 419). La traza —retirada tras atribuir—
+	// mostró el reparto: PASO 1 moved@C1 entregado (cola 3→2,
+	// entregados 0→1, toqueUIKit 0→1), PASO 3 moved@C2 (2→1,
+	// 1→2, 1→2), PASO 6 ended@C3 (1→0, 2→3, 2→3); los pasos
+	// 2/4/5 ejecutan los IMP de los moved y 7..425 la trayectoria
+	// del huésped del ended. Se asertan los TRES snapshots de entrega.
+	eventos1 := m.HLE.EventosBucle
+	entregados1 := m.ToquesEntregados
+	const pasosEsperados = 425 // MEDIDO con traza aquí antes de fijar (lección B244-B256)
+	var e1Cola, e1Ent, e1Toque, e3Cola, e3Ent, e3Toque, e6Cola, e6Ent, e6Toque int
+	pasos := 0
+	for pasos < 200000 && (len(m.colaToques) > 0 || m.EventoActivo) {
+		_ = m.Ejecutar(1)
+		pasos++
+		_, _, _, toqueTramo, _, _, _ := conteos()
+		switch pasos {
+		case 1:
+			e1Cola, e1Ent, e1Toque = len(m.colaToques), m.ToquesEntregados-entregados1, toqueTramo
+		case 3:
+			e3Cola, e3Ent, e3Toque = len(m.colaToques), m.ToquesEntregados-entregados1, toqueTramo
+		case 6:
+			e6Cola, e6Ent, e6Toque = len(m.colaToques), m.ToquesEntregados-entregados1, toqueTramo
+		}
+	}
+	t.Logf("drenado mixta-search-sinpan: via=Ejecutar-en-terminada pasos=%d reparto=[paso1 moved@C1 cola=%d entregados=%d toqueUIKit=%d][paso3 moved@C2 cola=%d entregados=%d toqueUIKit=%d][paso6 ended@C3 cola=%d entregados=%d toqueUIKit=%d] activo=%v panActivo=%v texto=%q",
+		pasos, e1Cola, e1Ent, e1Toque, e3Cola, e3Ent, e3Toque, e6Cola, e6Ent, e6Toque, m.EventoActivo, m.panActivo, vsSearch.Texto)
+	if len(m.colaToques) != 0 || m.EventoActivo {
+		t.Fatalf("drenado incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos)
+	}
+	if pasos != pasosEsperados {
+		t.Fatalf("pasos del drenado=%d, esperado exactamente %d medidos (conteo asertado incondicional, sin fallback de arnés: 6 de dos moved + 419 del ended)", pasos, pasosEsperados)
+	}
+	if e1Cola != 2 || e1Ent != 1 || e1Toque != 1 {
+		t.Fatalf("reparto paso 1: cola=%d entregados=%d toqueUIKit=%d, esperado 2/1/1 (moved@C1 1× por el endpoint genérico :5498-5501)", e1Cola, e1Ent, e1Toque)
+	}
+	if e3Cola != 1 || e3Ent != 2 || e3Toque != 2 {
+		t.Fatalf("reparto paso 3: cola=%d entregados=%d toqueUIKit=%d, esperado 1/2/2 (moved@C2 1× por el endpoint genérico :5498-5501)", e3Cola, e3Ent, e3Toque)
+	}
+	if e6Cola != 0 || e6Ent != 3 || e6Toque != 3 {
+		t.Fatalf("reparto paso 6: cola=%d entregados=%d toqueUIKit=%d, esperado 0/3/3 (ended@C3 1× por el endpoint genérico :5498-5501, NO por la captura :4757 ni el recognizer :5049)", e6Cola, e6Ent, e6Toque)
+	}
+	if vsSearch.Texto != textoPrevio {
+		t.Fatalf("el drenado activó/editó el search bar (texto=%q, previo=%q)", vsSearch.Texto, textoPrevio)
+	}
+	if m.panActivo || m.panX0 != 0 || m.panY0 != 0 {
+		t.Fatalf("panActivo=%v origen=(%v,%v) tras el drenado, esperado false/(0,0) sostenido", m.panActivo, m.panX0, m.panY0)
+	}
+	arrTotal, ctlTotal, searchTotal, toqueTotal, panIniTotal, panFinTotal, alertaTotal := conteos()
+	t.Logf("diag total B257: arranques=%d UIControl=%d UISearchBar=%d toqueUIKit=%d panIni=%d panFin=%d capturaAlerta=%d", arrTotal, ctlTotal, searchTotal, toqueTotal, panIniTotal, panFinTotal, alertaTotal)
+	if searchTotal != 0 {
+		t.Fatalf("Diag UISearchBar TOTAL=%d, esperado 0 en todo el escenario (AUSENCIA MEDIDA de activación)", searchTotal)
+	}
+	if arrTotal != 0 || panIniTotal != 0 || panFinTotal != 0 {
+		t.Fatalf("Diag arranques=%d panIni=%d panFin=%d TOTAL, esperado 0/0/0 (sin pan armado en ningún tramo)", arrTotal, panIniTotal, panFinTotal)
+	}
+	if ctlTotal != 0 || alertaTotal != 0 {
+		t.Fatalf("Diag UIControl=%d UIAlertController=%d TOTAL, esperado 0/0", ctlTotal, alertaTotal)
+	}
+	if toqueTotal != 3 {
+		t.Fatalf("Diag «toque UIKit» TOTAL=%d, esperado exactamente 3 (uno por cada selector entregado por el endpoint genérico :5498-5501)", toqueTotal)
+	}
+	if delta := m.ToquesEntregados - entregados1; delta != 3 {
+		t.Fatalf("tramo drenado: delta ToquesEntregados=%d, esperado 3 (2 moved + 1 ended, todos por el endpoint genérico)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos1; delta != 0 {
+		t.Fatalf("tramo drenado: delta EventosBucle=%d, esperado 0", delta)
+	}
+	if delta := m.ToquesEntregados - entregados0; delta != 3 {
+		t.Fatalf("delta ToquesEntregados TOTAL=%d, esperado 3 (sonda 0 + drenado 3)", delta)
+	}
+	if delta := m.HLE.EventosBucle - eventos0; delta != 0 {
+		t.Fatalf("delta EventosBucle TOTAL=%d, esperado 0 en todo el escenario", delta)
+	}
+	if m.tocoPendiente || m.colaToqueSel != "" {
+		t.Fatalf("espejo tras drenado: tocoPendiente=%v sel=%q, esperado false/\"\"", m.tocoPendiente, m.colaToqueSel)
+	}
+	if refrescandoB74(t, m, ref) {
+		t.Fatal("refrescando=true tras el drenado, esperado false")
+	}
+	if len(m.Mensajes) != 0 {
+		t.Fatalf("marcas=%q, esperado ninguna", m.Mensajes)
+	}
+	t.Logf("idle-mixta-search-sinpan: espejo ended en cola 3→3 sin extracción (sin pan, :7645-7647); drenado FIFO moved@C1 1× (paso 1) + moved@C2 1× (paso 3) + ended@C3 1× (paso 6) TODOS por el endpoint genérico :5498-5501 (NO captura :4757, NO recognizer :5049: sin pan ni tracking), Δ TOTAL 3/0, Diag UISearchBar 0, texto intacto, pan nunca armado; contraste B234 (dos moved, 6 pasos, Δ2/0) y B230 (un ended sinpan, 419 pasos, Δ1/0) —via=Ejecutar-en-terminada, pasos=%d (6+419)", pasos)
+}

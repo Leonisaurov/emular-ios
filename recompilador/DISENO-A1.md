@@ -10795,7 +10795,7 @@ fuerza ningún bloque). El recorrido es el genérico por-bloque (grupo literal
 desde el mapa del error real, alcance-por-cierre sobre contaminados emisibles∩
 alcanzados, patrón×k de su BFS) aplicado al mismo inventario; al no satisfacer
 ninguna clave el predicado, no hay grupo literal, alcance-por-cierre ni patrón×k
-que citar. El resumen, con los 114 términos de la cadena ==11..==124, es
+que citar. El resumen, que lleva `cientocuatroPasos` con el valor medido y los 113 campos de la cadena ==11..==123 (con ==124, los 114 términos de la cadena ==11..==124 en la enumeración), es
 `A201_RESUMEN cientocuatroPasos=0 sumaPasosBloques=0 oncePasosA88=1
 docePasosA89=1 trecePasosA90=1 catorcePasosA91=1 quincePasosA92=0
 dieciseisPasosA93=1 diecisietePasosA94=0 dieciochoPasosA95=2
@@ -10852,7 +10852,7 @@ presentar A67 como emisor de subconjuntos. Junto a
 ==11/==12/==13/==14/==15/==16/==17/==18/==19/==20/==21/==22/==23/==24/==25/==26/==27/==28/==29/==30/==31/==32/==33/==34/==35/==36/==37/==38/==39/==40/==41/==42/==43/==44/==45/==46/==47/==48/==49/==50/==51/==52/==53/==54/==55/==56/==57/==58/==59/==60/==61/==62/==63/==64/==65/==66/==67/==68/==69/==70/==71/==72/==73/==74/==75/==76/==77/==78/==79/==80/==81/==82/==83/==84/==85/==86/==87/==88/==89/==90/==91/==92/==93/==94/==95/==96/==97/==98/==99/==100/==101/==102/==103/==104/==105/==106/==107/==108/==109/==110/==111/==112/==113/==114/==115/==116/==117/==118/==119/==120/==121/==122/==123/==124
 presentes en la misma salida, en orden ascendente: conteos
 **1+1+1+1+0+1+0+2+1+1+0+0+0+0+0+1+2+3+0+0+0+0+0+0+0+1+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+1+0+0+0+0+0+1+0+0+1+0+1+0+0+0+0+1+0+0+0+0+1+0+0+0+0+0+0+0+0+0+0+0+0+0+0+1+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+1+0+0+0+0+0+0+0+0+0+0+0+1+0+0+0+0=25** y pasos
-**11+12+13+14+0+16+0+36+19+20+0+0+0+0+0+26+54+84+0+0+0+0+0+0+0+36+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+54+0+0+0+0+0+60+0+0+63+0+65+0+0+0+0+70+0+0+0+0+75+0+0+0+0+0+0+0+0+0+0+0+0+0+0+90+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+108+0+0+0+0+0+0+0+0+0+0+0+120+0+0+0+0=1046**, con 114 términos cada suma114 términos cada suma, verificados término a término con la cadena ==11..==124 de esta salida; no se presenta A67 como si ya emitiera el subconjunto. La cadena ==11..==90 ya iguala el rango, ==91..==100 están en cero y ==108/==120 quedan fuera de él (==121, ==122, ==123 y ==124 están en cero). La suma de los 103 sigue siendo 1663693 con los 34 ceros de A66 idénticos.
+**11+12+13+14+0+16+0+36+19+20+0+0+0+0+0+26+54+84+0+0+0+0+0+0+0+36+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+54+0+0+0+0+0+60+0+0+63+0+65+0+0+0+0+70+0+0+0+0+75+0+0+0+0+0+0+0+0+0+0+0+0+0+0+90+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+108+0+0+0+0+0+0+0+0+0+0+0+120+0+0+0+0=1046**, con 114 términos cada suma, verificados término a término con la cadena ==11..==124 de esta salida; no se presenta A67 como si ya emitiera el subconjunto. La cadena ==11..==90 ya iguala el rango, ==91..==100 están en cero y ==108/==120 quedan fuera de él (==121, ==122, ==123 y ==124 están en cero). La suma de los 103 sigue siendo 1663693 con los 34 ceros de A66 idénticos.
 **Observación de histograma (lectura de esta traza, recomputada en esta corrida
 desde sus 103 líneas `A59_BLOQUE`):** conteos por pasos propios en 121..125 =
 0,0,0,0,0 — la ausencia 109..119 en cero (y la de 101..107) sigue al 108 único,

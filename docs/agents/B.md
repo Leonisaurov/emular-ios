@@ -17645,3 +17645,139 @@
     pendiente began y la guarda no-ended retorna antes de la cadena); la atribución a la guarda
     vale por lectura del orden (7595 precede a 7599), y la discriminación diferencial la fijó
     B193 con coords!=origen.
+- SEGUIMIENTO B235 (commit `e0887355`, tests-only salvo arreglo mínimo de
+  fixture declarado): celda idle con touchesEnded pendiente sobre un
+  UIAlertController SIN pan armado
+  (`TestIdleEndedAlertaSinPanB235`). Objetivo: fijar el consumidor
+  real del ended sobre la alerta en la cadena sin pan, medir que NO
+  se ejecuta ninguna acción/botón de la alerta y asentar el drenado
+  exacto por la vía real declarada, con Δ contra bases medidas y
+  cierre SOLO `Ejecutar` con pasos asertados incondicionalmente
+  (lección B230-fix), sin rama fallback de arnés.
+  - Verificación previa por lectura en ESTA rama (citas de
+    `maquina/dyld.go`): el eslabón de alerta SÍ existe en la cadena
+    idle —`:7609` `m.despacharAlertaUIKit(x, y, "idle")`, tras nav
+    `:7608` y antes de switch `:7610`— pero EXIGE tracking:
+    `:7193-7196` `if !m.HLE.UIActiva || !m.alertaActivo {
+    return false }` (comentario: «un toque terminado SOLO aplica si
+    un began capturó la alerta»). Sin began entregado
+    (`alertaActivo==false`) el eslabón retorna false en su guarda,
+    antes de `alertaCandidata` `:7197-7199` y de
+    `aplicarAlertaDesdeXY` `:7158-7185` (que es el único sitio que
+    despacha la acción —Diag `UIAlertController 0x… botón … -> IMP`
+    en `:7173`— y descarta la alerta —Diag `… descartada tras botón`
+    en `:7181`—). Preceden en la sonda: guarda-latch `:7472-7474`,
+    guarda B143 `:7497-7508`, guarda solo-began `:7516-7518`, bloque
+    pan `:7519` (no corre sin `panActivo`) y guarda no-ended
+    `:7586-7588` (deja pasar el ended); siguen la abstención
+    B160-corrección `:7645-7647` (sin consumo: sale SIN extraer ni
+    sintetizar) y el envío genérico con handler `:5498-5501`
+    (incrementa `ToquesEntregados`, NO `EventosBucle`). Modo ARM del
+    IMP par `0x7100` en `:4101`.
+  - Fixture y observables: se reutiliza el montaje observable de
+    B172 —`crearAlertaB36(t, true, true)` + `presentarB23(…, 0)`—:
+    caja derivada con `cajaAlerta` leída del modelo y botones leídos
+    de `AlertaCtrl` (`[Cancelar/cancelar:, Aceptar/aceptar:]`), C1
+    re-derivado `(95,304)` centro del botón 0 y FUERA del botón
+    subyacente (que ocupa el botón 1, leído de `HLE.Botones`), sin
+    modelos UITabBar/UITableView/UICollectionView/UISlider/
+    UIStepper/UISegmentedControl/UIPickerView/UIPageControl/
+    UIToolbar/UINavigationBar asertado por lectura. SIN pan:
+    `panActivo==false` y origen `(0,0)` leídos del modelo, sin
+    ningún began previo entregado, `alertaActivo==false`; latch
+    liberado B138 por camino real (bucle ocupado + ended encolado
+    sin entregar + cierre sin preservar). Stubs declarados: `bx lr`
+    ARM `@0x7100` para el genérico touchesEnded del drenado y
+    `bx lr` `@0x7600`/`@0x7610` para cancelar:/aceptar: (NINGUNO
+    ejercido: sin captura no hay disparo que terminar). Arreglo
+    mínimo de fixture, medido y declarado: los NSString del fixture
+    B36 con textos clobberizan la trampolina de retorno de eventos
+    (`m.eventoRetorno` `0xFFE0` leído `0x6C706D6F`, ASCII); con la
+    trampolina rota el IMP genérico dejó `EventoActivo==true` incluso
+    tras 200000 `Ejecutar` (medido, misma causa del cierre por arnés
+    de B172). Se restaura la trampolina como la escribe `Nueva`
+    (`maquina.go:630-632`) y se escribe `bx lr` ARM en el IMP par
+    `0x7100` —solo en el test, sin tocar producción y sin alterar
+    ningún observable medido— para que la vía SOLO `Ejecutar` sea
+    alcanzable.
+  - Sonda MEDIDA (`DespacharEventoUI`): guarda-latch pasa → B143 no
+    sale → guarda solo-began no aplica (sel ended) → bloque pan no
+    corre → guarda no-ended deja pasar ended → cadena idle
+    `:7598-7610` recorre botón/tab/tabla/colección/slider/stepper/
+    segmentado/picker/página/toolbar/nav en falso → eslabón de
+    alerta `:7609` retorna false en su guarda de tracking
+    `:7194-7196` → switch falso → abstención B160-corrección
+    `:7645-7647` sale sin extraer ni sintetizar. Bases leídas antes
+    del tramo: arranques=0 (el fixture B36 no monta
+    UIRefreshControl: el contador se mide igual y queda fijado en 0
+    sobre su base, declarado), UIControl=0, UIAlertController=0.
+    Δ sonda `ToquesEntregados`==0 y `EventosBucle`==0 asertados.
+    Observables de «ninguna acción de la alerta ejecutada»: Diag
+    `UIAlertController 0x`==0 y `UIControl `==0 tras la sonda;
+    `ModalPila` intacta (1, la alerta); `alertaActivo` sigue `false`;
+    título/mensaje y los dos botones comparados campo a campo
+    intactos; `EventoActivo==false`; cola intacta con el ended@C1
+    por sel/coords y espejo `(95,304,"touchesEnded:withEvent:")`
+    reasertados; `panActivo==false`, origen `(0,0)`, `Mensajes`
+    vacío. Log literal: `panActivo=false origen=(0,0) arranques=0
+    UIControl=0 alertaDiag=0 activo=false cola=1
+    entregadosDelta=0 eventosDelta=0 pila=1 alertaActivo=false`.
+  - Drenado MEDIDO del ended retenido por producción vía `Ejecutar`
+    en terminada: se entrega exactamente una vez por la cadena
+    genérica con handler —endpoint de `enviarToqueSelector`
+    (`dyld.go:5498-5501`: inicia el evento del IMP e incrementa
+    `ToquesEntregados` sin sumar `EventosBucle`)—, Δ
+    `ToquesEntregados` drenado==1 y Δ`EventosBucle` drenado==0
+    medidos contra sus bases; SIN despachar acción ni descartar la
+    alerta: Diag `UIAlertController 0x` TOTAL==0, `UIControl `
+    TOTAL==0, arranques TOTAL==0, `ModalPila` intacta,
+    `alertaActivo==false`, título/mensaje/botones intactos,
+    `panActivo==false` y origen `(0,0)` sostenidos, `Mensajes`
+    vacío. Sin ended adicional afirmado: la secuencia termina con
+    la entrega única del ended retenido —cola vacía, alerta
+    presentada intacta—. Δ totales por tramos (sonda 0/0 + drenado
+    1/0) = `ToquesEntregados`==1, `EventosBucle`==0.
+  - Vía de cierre exacta: SOLO `Ejecutar` en terminada, SIN rama
+    fallback de arnés en el código (condición de destino en B189):
+    pasos==3 ASERTADOS incondicionalmente (conteo medido en el
+    primer focal, sin aislar el mecanismo de consumo de pasos de
+    esta entrega terminada —lección B230-fix—). El evento cerró por
+    `SvcEventoFin` al retornar el IMP a `eventoRetorno`, no por
+    arnés: `activo=false cola=0` tras los 3 pasos.
+  - Contraste obligatorio: B172 caracterizó el MISMO ended sobre
+    alerta sin pan con no-consumo por la guarda B36, pero cerró por
+    `SvcEventoFin` de arnés tras presupuesto de 100 pasos (la
+    trampolina del fixture estaba clobberizada); aquí se declara y
+    repara ese arreglo de fixture y el cierre es SOLO `Ejecutar` en
+    3 pasos medidos. B230 fijó el ended sobre SEARCHBAR sin pan:
+    la cadena NO tiene eslabón de search bar, la abstención conserva
+    el ended y el drenado genérico lo entrega una vez en 419 pasos;
+    aquí el eslabón de alerta SÍ existe (`:7609`) pero retorna false
+    en su guarda de tracking, con el mismo desenlace de abstención y
+    entrega única, pero en 3 pasos. B231 (moved sin pan) y B234
+    (drag de dos moved sin pan) ni siquiera alcanzan la cadena:
+    la guarda no-ended `:7586` frena antes, con drenado Δ1 en 3
+    pasos y Δ2 en 6 pasos respectivamente. Frente a la celda de
+    alerta con captura/pan (B133: ended residual → aceptar, acción
+    despachada al PC 0x7610), aquí sin began previo ni pan NO se
+    ejecuta ninguna acción de la alerta en ningún tramo.
+  - Verificación literal:
+    ```
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestIdleEndedAlertaSinPanB235 -v ./maquina/
+    === RUN   TestIdleEndedAlertaSinPanB235
+        pullrefresh_despachar_b137_test.go:25410: tras montaje: terminada=true latch=false panActivo=false origen=(0,0) cola=[{x:95 y:304 sel:touchesEnded:withEvent: vista:0 bypass:false}] pilaModal=1 C1=(95,304)
+        pullrefresh_despachar_b137_test.go:25472: tras sonda ended-alerta-sinpan: panActivo=false origen=(0,0) arranques=0 UIControl=0 alertaDiag=0 activo=false cola=1 entregadosDelta=0 eventosDelta=0 pila=1 alertaActivo=false
+        pullrefresh_despachar_b137_test.go:25532: drenado ended-alerta-sinpan: via=Ejecutar-en-terminada pasos=3 activo=false cola=0 panActivo=false pila=1
+        pullrefresh_despachar_b137_test.go:25593: idle-ended-alerta-sinpan: el eslabón de alerta de la cadena idle exige tracking (dyld.go:7194-7196) y sin began no consume; la abstención deja el ended para el drenado genérico único, sin ejecutar ninguna acción de la alerta (via=Ejecutar-en-terminada, pasos=3)
+    --- PASS: TestIdleEndedAlertaSinPanB235 (0.00s)
+    PASS
+    ok  	nucleo/maquina	0.002s
+    $ tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader
+    ok  	nucleo/maquina	0.247s
+    ok  	nucleo/loader	0.002s
+    ```
+  - Sin regresión B1-B234 (suite `./maquina ./loader` en verde). Sin
+    began/moved/ended intermedio afirmado fuera del montaje
+    declarado (ningún began previo en este pin). Sin tocar
+    `docs/BACKLOG.json`, `docs/REGISTRO.md`, `recompilador/` ni
+    `web/`. Sin push. Sin servidores ni procesos en segundo plano.

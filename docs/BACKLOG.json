@@ -5470,12 +5470,25 @@
       "prioridad": 3,
       "dependencias": ["B250-IDLE-ENDED-FUERA-BOTONES-CONPAN"],
       "criterios_aceptacion": ["test sin pan (panActivo==false y origen (0,0) leídos del modelo) con touchesBegan@C1 y touchesEnded@C2 DENTRO del frame de la UISearchBar (frame y punto por observable del modelo; texto previo del campo capturado sin manipularlo; coords declaradas): la sonda retiene o consume según la vía real y se mide con Δ atribuidos contra bases medidas", "resultado honesto de la activación: si la rama NO tiene captura/despachador de la search bar, se declara AUSENCIA MEDIDA (ningún diag de activación, campo intacto) citando el código que lo explica, sin inventar un observable; si la activa, se cita el diag y el cambio de estado real del campo", "drenado/cierre: los eventos se entregan una sola vez por su vía real (conteo estricto), sin armar el pan ni disparar el pull si el fixture no lo monta (declararlo), sin ended adicional; cierre rotulado con Ejecutar y pasos asertados incondicionalmente, con traza si difiere del patrón de las celdas hermanas", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B250 (suite completa ./maquina ./loader en verde), con el contraste frente a B227/B229 (began/ended sobre searchbar con pan: guarda solo-began y captura) y B230 (ended sin pan) declarado en el handoff"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "22caba4f",
       "evidencia": "B250 integrada (ended fuera de botones CON pan: el bloque pan extrae el ended —cola 2→1—, pull único, sin acción ni descarte, pila 1→1, tracking puesto sin ended que lo limpie, cierre pasos==1; tests-only, PASS en destino) — con B245-B250 el cruce control×evento×pan de la ALERTA queda cerrado salvo la celda 2 (acción con pan sobre el botón 1)—; la celda 7 de B249 (began+ended sobre la search bar para activar la búsqueda) sigue abierta y es la única del control que mide activación y no solo edición de texto",
       "proxima_accion": "Medir began+ended sobre la UISearchBar y fijar activación o ausencia medida con su vía de cierre"
+    },
+    {
+      "id": "B252-IDLE-ACCION-ALERTA-BOTON1-CONPAN",
+      "objetivo": "Cerrar el cruce acción×pan de la alerta por el otro índice: began+ended sobre el botón 1 («aceptar:») CON pan armado desde fuera, verificando que el bloque pan extrae el ended antes de la captura de la alerta y que, por tanto, la acción del índice 1 no se ejecuta y la alerta no se descarta",
+      "prioridad": 3,
+      "dependencias": ["B251-IDLE-SEARCHBAR-BEGAN-ENDED"],
+      "criterios_aceptacion": ["test con pan armado por began real fuera de la alerta (origen y panScroll leídos del modelo) + touchesBegan@C1 y touchesEnded@C2 sobre el botón 1 (índice 1 e IMP real leídos con la misma función que producción; se declara el solape del fixture documentado en B246 y cómo se discrimina el índice 1 frente al 0)", "sonda: extracción del ended por el bloque pan (cola 2→1 con espejo recalculado), pull único, ΔToquesEntregados/ΔEventosBucle contra bases medidas", "sin ejecutar NINGUNA acción: «botón 1 (aceptar:) -> IMP» 0 y «botón 0 (cancelar:) -> IMP» 0, «descartada tras botón 1/0» 0, pila 1→1, alertaCandidata !=0; el began retenido se entrega una vez sin abrir evento", "cierre con Ejecutar y pasos asertados incondicionalmente (traza si difiere de 1); sin ended adicional afirmado", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B251 (suite completa ./maquina ./loader en verde), con el contraste frente a B246 (botón 1 sin pan: acción ejecutada y descarte) y B248 (botón 0 con pan: extraído sin acción) declarado en el handoff"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "ad0d89a3",
+      "evidencia": "B251 integrada (began+ended sobre la UISearchBar: AUSENCIA MEDIDA de activación —Diag UISearchBar/UIControl/toqueUIKit 0, campo intacto— con la cita de que dyld.go solo tiene edición B56 y enabled B103 y la cadena idle no tiene eslabón; el drenado rearma el pan en C1 y lo consume en C2, pasos==2 trazado; tests-only, PASS en destino) — con B245/B246/B247/B248/B250 la alerta cubre acción y pan salvo la acción del índice 1 con pan—",
+      "proxima_accion": "Medir began+ended sobre el botón 1 con pan y fijar que no hay acción ni descarte"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

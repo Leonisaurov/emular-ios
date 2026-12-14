@@ -10879,3 +10879,101 @@ idéntico en crudo en ambas. Lectura acotada a esta traza/modelo: no se afirma p
 qué no hay bloques con 124 pasos ni viabilidad al «arreglar» bloque alguno
 (decisión D5 fuera de alcance). Las equivalencias y conteos intactos en la
 misma corrida sana se detallan en `docs/agents/A.md`.
+
+
+**Bloques con exactamente 125 pasos propios (A202, solo instrumento):**
+seleccionando por el predicado exacto `pasosPropios==125` sobre el inventario
+de A59 (sin hardcodear claves, conteos ni pasos; acumulador derivado del mapa
+`pasosPorBloque40[clave]`), **no hay ningún bloque** con 125 pasos propios en
+esta traza: ausencia medida, sin línea `A202_CIENTOVEINTICINCO` que emitir (no se
+fuerza ningún bloque). El recorrido es el genérico por-bloque (grupo literal
+desde el mapa del error real, alcance-por-cierre sobre contaminados emisibles∩
+alcanzados, patrón×k de su BFS) aplicado al mismo inventario; al no satisfacer
+ninguna clave el predicado, no hay grupo literal, alcance-por-cierre ni patrón×k
+que citar. El resumen, que lleva `cientoVeinticincoPasos` con el valor medido y
+los 114 campos de la cadena ==11..==124 (con ==125, los 115 términos de la
+cadena ==11..==125 en la enumeración, no en el resumen), es
+`A202_RESUMEN cientoVeinticincoPasos=0 sumaPasosBloques=0 oncePasosA88=1
+docePasosA89=1 trecePasosA90=1 catorcePasosA91=1 quincePasosA92=0
+dieciseisPasosA93=1 diecisietePasosA94=0 dieciochoPasosA95=2 diecinuevePasosA96=1
+veintePasosA97=1 veintiunoPasosA98=0 veintidosPasosA99=0 veintitresPasosA100=0
+veinticuatroPasosA101=0 veinticincoPasosA102=0 veintiseisPasosA103=1
+veintisietePasosA104=2 veintiochoPasosA105=3 veintinuevePasosA106=0
+treintaPasosA107=0 treintaunPasosA108=0 treintadosPasosA109=0 treintatresPasosA110=0
+treintacuatroPasosA111=0 treintacincoPasosA112=0 treintaseisPasosA113=1
+treintasietePasosA114=0 treintaochoPasosA115=0 treintinuevePasosA116=0
+cuarentaPasosA117=0 cuarentaunPasosA118=0 cuarentadosPasosA119=0
+cuarentaunPasosA120=0 cuarentaunoPasosA121=0 cuarentadosPasosA122=0
+cuarentaunPasosA123=0 cuarentaunPasosA124=0 cuarentaunPasosA125=0
+cuarentainuevePasosA126=0 cincuentaPasosA127=0 cincuentaunPasosA128=0
+cincuentadosPasosA129=0 cincuentatresPasosA130=0 cincuentacuatroPasosA131=1
+cincuentacincoPasosA132=0 cincuentaseisPasosA133=0 cincuentasietePasosA134=0
+cincuentaochoPasosA135=0 cincuentanuevePasosA136=0 sesentaPasosA137=1
+sesentaunPasosA138=0 sesentadosPasosA139=0 sesentatresPasosA140=1
+sesentacuatroPasosA141=0 sesentacincoPasosA142=1 sesentaseisPasosA143=0
+sesentasietePasosA144=0 sesentaochoPasosA145=0 sesentanuevePasosA146=0
+setentaPasosA147=1 setentaunPasosA148=0 setentadosPasosA149=0 setentatresPasosA150=0
+setentacuatroPasosA151=0 setentacincoPasosA152=1 setentaseisPasosA153=0
+setentasietePasosA154=0 setentaochoPasosA155=0 setentanuevePasosA156=0
+ochentaPasosA157=0 ochentaunPasosA158=0 ochentadosPasosA159=0 ochentatresPasosA160=0
+ochentacuatroPasosA161=0 ochentacincoPasosA162=0 ochentaseisPasosA163=0
+ochentasietePasosA164=0 ochentaochoPasosA165=0 ochentanuevePasosA166=0
+noventaPasosA167=1 noventayunPasosA168=0 noventadosPasosA169=0 noventatresPasosA170=0
+noventacuatroPasosA171=0 noventacincoPasosA172=0 noventiseisPasosA173=0
+noventasietePasosA174=0 noventaochoPasosA175=0 noventanuevePasosA176=0
+cienPasosA177=0 cientounPasosA178=0 cientodosPasosA179=0 cientotresPasosA180=0
+cientocuatroPasosA181=0 cientocincoPasosA182=0 cientoseisPasosA183=0
+cientosietePasosA184=0 cientochoPasosA185=1 cientonuevePasosA186=0
+cientodiezPasosA187=0 cientooncePasosA188=0 cientodocePasosA189=0
+cientotrecePasosA190=0 cientocatorcePasosA191=0 cientoquincePasosA192=0
+cientodieciseisPasosA193=0 cientodiecisietePasosA194=0 cientodieciochoPasosA195=0
+cientodiecinuevePasosA196=0 cientoveintePasosA197=1 cientoveintiunoPasosA198=0
+cientoveintidosPasosA199=0 cientoveintitresPasosA200=0 cientoveinticuatroPasosA201=0
+rango11100A67Bloques=23 rango11100A67Pasos=818 dentroDeRango=false`
+El resumen declara `dentroDeRango=false` tal como sale. OJO con la
+reconciliación, porque ==125 queda fuera del rango [11-100] de A67: (a) el
+subtotal [11-100] desde los campos ==11..==100 de esta misma salida es
+exactamente 23 bloques / 818 pasos (la cadena ya igualaba el rango en ==90 y
+==91..==100 son cero en esta corrida), y (b) el total medido de la cadena
+==11..==125 en esta corrida es 25 bloques / 1046 pasos — ==125 es ausencia y el
+rango se supera en lo que ==108 (1 bloque, 108 pasos, `thumb:0x5FD62`) y ==120
+(1 bloque, 120 pasos, `thumb:0x6020A`) aportan fuera de él, con ==91..==100 en
+cero — y por eso la emisión calculada dice `dentroDeRango=false` sobre el total,
+tal como sale arriba, sin afirmar igualdad con el rango para ese total ni
+presentar A67 como emisor de subconjuntos. Junto a
+==11/==12/==13/==14/==15/==16/==17/==18/==19/==20/==21/==22/==23/==24/==25/==26/==27/==28/==29/==30/==31/==32/==33/==34/==35/==36/==37/==38/==39/==40/==41/==42/==43/==44/==45/==46/==47/==48/==49/==50/==51/==52/==53/==54/==55/==56/==57/==58/==59/==60/==61/==62/==63/==64/==65/==66/==67/==68/==69/==70/==71/==72/==73/==74/==75/==76/==77/==78/==79/==80/==81/==82/==83/==84/==85/==86/==87/==88/==89/==90/==91/==92/==93/==94/==95/==96/==97/==98/==99/==100/==101/==102/==103/==104/==105/==106/==107/==108/==109/==110/==111/==112/==113/==114/==115/==116/==117/==118/==119/==120/==121/==122/==123/==124/==125
+presentes en la misma salida, en orden ascendente: conteos
+**1+1+1+1+0+1+0+2+1+1+0+0+0+0+0+1+2+3+0+0+0+0+0+0+0+1+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+1+0+0+0+0+0+1+0+0+1+0+1+0+0+0+0+1+0+0+0+0+1+0+0+0+0+0+0+0+0+0+0+0+0+0+0+1+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+1+0+0+0+0+0+0+0+0+0+0+0+1+0+0+0+0+0=25** y pasos
+**11+12+13+14+0+16+0+36+19+20+0+0+0+0+0+26+54+84+0+0+0+0+0+0+0+36+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+54+0+0+0+0+0+60+0+0+63+0+65+0+0+0+0+70+0+0+0+0+75+0+0+0+0+0+0+0+0+0+0+0+0+0+0+90+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+108+0+0+0+0+0+0+0+0+0+0+0+120+0+0+0+0+0=1046**, con 115 términos cada suma, verificados
+término a término con la cadena ==11..==125 de esta salida; no se presenta A67
+como si ya emitiera el subconjunto. La cadena ==11..==90 ya iguala el rango,
+==91..==100 están en cero y ==108/==120 quedan fuera de él (==121, ==122,
+==123, ==124 y ==125 están en cero). La suma de los 103 sigue siendo 1663693
+con los 34 ceros de A66 idénticos.
+**Observación de histograma (lectura de esta traza, recomputada en esta corrida
+desde sus 103 líneas `A59_BLOQUE`):** conteos por pasos propios en 122..126 =
+0,0,0,0,1 — el 125 está en cero, el 126 aparece con 1 bloque, `thumb:0x62A7E`,
+grupo `emisor: desplazamiento por registro en BLOQUE (fuera del subconjunto)`,
+según su línea A59 de esta corrida; la ausencia 109..119 en cero (y la de
+101..107) sigue al 108 único, que sigue siendo el primer valor presente tras el
+90, fuera ya del rango [11-100], cuyo último valor presente sigue siendo el 90;
+el valor 120 está presente con 1 bloque, `thumb:0x6020A`, grupo `emisor:
+operación blx-reg (OpCPU 46) fuera del subconjunto en BLOQUE`, según su línea
+A59 de esta corrida. Esta observación es solo lectura en prosa del histograma
+de la traza: el predicado ==125 sale únicamente del inventario, sin constante
+de histograma ni de resultado en código. Cita acotada como en A59–A201: lo
+fuerte es la agregación sobre las líneas/cierres emitidos de esta corrida; los
+flags internos NO son guardas independientes; y se mantiene la declaración de
+límite del alcanzador de A79 por bloque emitido (la identidad de un
+contaminador alcanzador no es recomputable externamente desde las líneas A45 no
+emitidas; verificación por inspección más reproducción numérica) — aquí no se
+emite ningún bloque, así que no hay bloque emitido que la requiera.
+Determinismo declarado con recuentos medidos en dos corridas sanas: 116 líneas
+difieren en crudo, todas por campos de tiempo —28 claves temporales
+normalizadas, incluidos los derivados `pasosPorSegundo`, `tiempoDrive`,
+`tiempoInstanciacionTotal` y `tiempoMixtoTramo`/`tiempoPuroTramo` (100 líneas
+cada una)—, y 0 líneas difieren tras normalizar; `A202_RESUMEN` es idéntico en
+crudo en ambas. Lectura acotada a esta traza/modelo: no se afirma por qué no hay
+bloques con 125 pasos ni viabilidad al «arreglar» bloque alguno (decisión D5
+fuera de alcance). Las equivalencias y conteos intactos en la misma corrida
+sana se detallan en `docs/agents/A.md`.

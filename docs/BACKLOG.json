@@ -6601,12 +6601,25 @@
       "prioridad": 4,
       "dependencias": ["B232-IDLE-BEGAN-SEARCHBAR-SINPAN"],
       "criterios_aceptacion": ["test con pan armado por began real fuera del search bar (origen C0 leído del modelo) + dos o más touchesMoved@C1/C2 pendientes sobre el control del fixture (hit verificado por observable del modelo, texto previo capturado sin manipularlo; coords != origen declaradas; dy del primero >60 y el segundo más allá del umbral): sonda fija el consumo por bloque pan de cada moved sin extraerlos (cola intacta con sus espejos) y que el pull se dispara exactamente una vez en el cruce del umbral (arranques medidos, no por moved), búsqueda NO activada en todo el escenario (texto==previo y Diag UISearchBar==0 leídos del modelo), Δ atribuidos con bases medidas", "drenado: los moved pendientes se entregan por su vía real declarada (cadena genérica con handler, conteo estricto de entregas medido) sin activar nunca la búsqueda; ended de cierre solo si la vía real lo exige, declarado sin disparo espurio, o ausencia de ended afirmada como en B212/B228/B231 si la secuencia termina en el drenado", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B232 (suite completa ./maquina ./loader en verde), con el contraste frente a B228 (un moved con pan) y B231 (moved sin pan) declarado en el handoff"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "b78a73d7",
       "evidencia": "B232 integrada (began sobre searchbar sin pan: guarda solo-began frena la sonda antes del bloque pan sin consumidor, drenado por la captura began de pan que rearma en C1 con pasos==1 asertado como hecho medido, tests-only, PASS en destino) — con B232 la fila sin pan de search bar queda en ended+moved+began—; el drag (moved repetido) sobre searchbar con pan armado no está fijado (B228 solo midió un moved; el disparo del pull por umbral con varios moved no se ha caracterizado en esta celda)",
       "proxima_accion": "Medir drag (varios moved) sobre search bar con pan armado desde fuera y fijar el consumo por moved, el pull único al cruzar el umbral y el drenado sin activar nunca la búsqueda"
+    },
+    {
+      "id": "B234-IDLE-DRAG-SEARCHBAR-SINPAN",
+      "objetivo": "Medir la sonda idle con touchesMoved repetido (drag) sobre un UISearchBar SIN pan armado (panActivo==false leído del modelo): fijar qué ocurre con dos moved pendientes sin pan (guarda no-ended antes de la cadena, espejo al último encolado), la no-activación de la búsqueda y el drenado de ambos moved por su vía real declarada",
+      "prioridad": 4,
+      "dependencias": ["B233-IDLE-DRAG-SEARCHBAR-CONPAN"],
+      "criterios_aceptacion": ["test sin pan armado (panActivo==false y latch/origen leídos del modelo, sin began previo que arme el pan) con dos touchesMoved@C1/C2 pendientes sobre el control del fixture (hit verificado por observable del modelo, texto previo capturado sin manipularlo; coords declaradas): sonda fija el freno por la guarda no-ended antes de la cadena sin consumidor para search bar, el espejo resultante (último encolado, medido y asertado, no solo narrado), cola intacta con ambos moved, búsqueda NO activada (texto==previo y Diag UISearchBar==0) y Δ atribuidos con bases medidas", "drenado: los dos moved se entregan por su vía real declarada (cadena genérica con handler, Δ de entregas medido ==2) sin activar nunca la búsqueda ni armar el pan; sin ended adicional afirmado salvo exigido por la vía real y declarado; cierre rotulado exacto (Ejecutar con pasos asertados como hecho medido, sin explicación causal no trazada)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B233 (suite completa ./maquina ./loader en verde), con el contraste frente a B233 (drag con pan: pull único al cruzar el umbral y drenado de dos moved) y B231 (un moved sin pan) declarado en el handoff"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "3729a4be",
+      "evidencia": "B233 integrada tras corrección criticada (drag de dos moved sobre searchbar con pan: sonda-1 consume el moved del espejo (C2) por el bloque pan con pull único por latch, espejo re-apuntado a colaToques[len-1] verificado por lectura, sonda-2 frena por la guarda no-ended, drenado genérico Δ2/0 sin activar nunca la búsqueda, pasos==6 asertado; tests-only, PASS en destino) — con B233 la fila con pan de search bar queda en ended+moved+drag—; el drag de dos moved SIN pan armado no está fijado",
+      "proxima_accion": "Medir drag de dos moved sobre search bar sin pan y fijar el freno no-ended, el espejo resultante, la no-activación de la búsqueda y el drenado Δ2"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

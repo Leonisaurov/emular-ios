@@ -5717,12 +5717,25 @@
       "prioridad": 4,
       "dependencias": ["A207-CIENTOTREINTA-PASOS-130"],
       "criterios_aceptacion": ["predicado exacto ==131 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado por recuentos", "reconciliación 23/818 y total ==11..==131 (26/1172 si ausencia) con dentroDeRango=false", "sección solo al final de DISENO §8 y del handoff, 0 borrados, 121 términos si la cadena llega a ==131, ventana propia y atribución correcta del recuento del resumen", "gate ./recompilador ./cpu verde y gofmt limpio"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "0ad41349",
       "evidencia": "A207 integrada (ausencia de 130, 120 términos = 26/1172, ventana 122..130 = 0/0/0/0/1/0/0/0/0, rama íntegra tras el reset del builder y gate verde); la serie sigue por 131",
       "proxima_accion": "Emitir las claves con pasosPropios==131 (o ausencia) y reconciliar la cadena hasta ==131"
+    },
+    {
+      "id": "A209-CIENTOVEINTIDOS-PASOS-132",
+      "objetivo": "Bloques con exactamente 132 pasos propios: claves con pasosPropios==132 (grupo literal, alcance-por-cierre, patrón×k) o ausencia medida, tras el bloque de ==126 y las ausencias 127-131",
+      "prioridad": 4,
+      "dependencias": ["A208-CIENTOVEINTIUNO-PASOS-131"],
+      "criterios_aceptacion": ["predicado exacto ==132 sobre lista59 con acumuladores del mapa; dos corridas con controles y determinismo declarado por recuentos", "reconciliación 23/818 y total ==11..==132 (26/1172 si ausencia) con dentroDeRango=false", "sección solo al final de DISENO §8 y del handoff, 0 borrados, 122 términos si la cadena llega a ==132, ventana propia con el 1 donde corresponda (comprobada contra el resumen, no copiada de la sección anterior) y atribución correcta del recuento del resumen", "gate ./recompilador ./cpu verde y gofmt limpio"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "c7dc2793",
+      "evidencia": "A208 integrada tras corrección criticada (ausencia de 131; la ventana se corrigió a 123..131 = 0/0/0/1/0/0/0/0/0 con el 1 en ==126, coherente con cientoVeintiseisPasos=1; 121 términos = 26/1172 en ambos documentos; gate verde)",
+      "proxima_accion": "Emitir las claves con pasosPropios==132 (o ausencia) y reconciliar la cadena hasta ==132"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

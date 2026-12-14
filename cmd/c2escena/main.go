@@ -45,6 +45,11 @@ func main() {
 	// primero con el software (defecto) y luego seleccionando WebGL2
 	// por sesión (sin tocar el defecto ni la fábrica global).
 	busqueda := js.Global().Get("location").Get("search").String()
+	// C14 fase 0: banderas de ablación. Por defecto desactivadas; sin
+	// banderas la corrida reproduce exactamente la base C12. Solo se
+	// publican en el resultado: el backend WebGL no lee nada de aquí
+	// todavía (la fase 1 conectará ?blend, la 2 ?cull y la 3 ?z).
+	ablacion := ablacionC14(busqueda)
 	if strings.Contains(busqueda, "ipa") {
 		js.Global().Set("__C2ejecutarIPA", js.FuncOf(func(this js.Value, args []js.Value) interface{} {
 			datos := make([]byte, args[0].Length())
@@ -57,6 +62,7 @@ func main() {
 			} else {
 				resultados = ejecutarVentanaIPA(datos, canvas)
 			}
+			resultados["ablacion"] = ablacion
 			texto, _ := json.Marshal(resultados)
 			js.Global().Set("__C2RESULTS", string(texto))
 			fmt.Println("C2RESULTS " + string(texto))
@@ -246,6 +252,7 @@ func main() {
 		"30 cuadros medidos por backend con tiempos por cuadro (mediana/rango); " +
 		"WebGL en lote (1 subida por cuadro) con finish() FUERA del tiempo por cuadro medido y agregado aparte (msFinishFueraTotal; totales con/sin finish por separado; en escena hay UN único Sincronizar() (finish) tras el bucle (cola pipelined), asi que el total-con-finish de escena no comparable con el del modo IPA (finish por chunk, drena cada 1M pasos); el software no tiene cola diferida: su raster sincrono va incluido y su copia de 307200 B va FUERA de la medida, cuantificada en copiaFramebufferMsPorOp); control adicional con finish por cuadro (controlConFinish*) para acotar backpressure; " +
 		"la comparativa manda por histograma (la tolerancia +-16 queda como cubo descriptivo, no umbral de paso)"
+	resultados["ablacion"] = ablacion
 	texto, _ := json.Marshal(resultados)
 	js.Global().Set("__C2RESULTS", string(texto))
 	fmt.Println("C2RESULTS " + string(texto))
@@ -318,6 +325,28 @@ func probarInvalidacionTextura(backend *maquina.BackendWebGL2, instBase maquina.
 		"centroTrasInvalidar":        cTras,
 		"sinInvalidarConservaPatron": iguales,
 		"trasInvalidarEsRojo":        esRojo,
+	}
+}
+
+// ablacionC14 interpreta las banderas de ablación del arnés
+// (?blend=0|1, ?cull=0|1, ?z=0|1). Solo se considera activa la forma
+// "=1"; cualquier otro valor (o su ausencia) deja el estado apagado,
+// de modo que una URL sin banderas reproduce la base C12 sin cambios.
+func ablacionC14(busqueda string) map[string]interface{} {
+	estado := map[string]bool{"blend": false, "cull": false, "z": false}
+	for _, parte := range strings.Split(strings.TrimPrefix(busqueda, "?"), "&") {
+		dupla := strings.SplitN(parte, "=", 2)
+		if len(dupla) != 2 {
+			continue
+		}
+		if _, existe := estado[dupla[0]]; existe {
+			estado[dupla[0]] = dupla[1] == "1"
+		}
+	}
+	return map[string]interface{}{
+		"blend": estado["blend"],
+		"cull":  estado["cull"],
+		"z":     estado["z"],
 	}
 }
 

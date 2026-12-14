@@ -23949,9 +23949,10 @@ func TestIdleBeganSearchPanActivoB229(t *testing.T) {
 // (no ejercido en ningún tramo). Cierre del evento genérico:
 // SOLO Ejecutar en terminada, sin rama fallback de arnés en el
 // código (condición de destino en B189): aserción de pasos
-// incondicional a su valor medido (419: la entrega genérica del
-// ended en terminada recorre el IMP de VistaPrueba, a diferencia
-// del moved de B212/B228 cerrado en 3 pasos). Contraste
+// incondicional a su valor medido (419 pasos medidos y
+// asertados —sin aislar el mecanismo de consumo de pasos de
+// esta entrega terminada; el moved de B212/B228 cerró en 3
+// pasos en su fixture). Contraste
 // en una frase: B103 fijó el search bar sin pan solo por
 // enabled de superficie declarada (sin caracterización del
 // ended en la sonda idle —declarado así sin inventarlo—); B227
@@ -24105,10 +24106,10 @@ func TestIdleEndedSearchSinPanB230(t *testing.T) {
 	// moved/ended con bypassVista==0, y aquí no lo hay).
 	// Sin rama fallback de arnés en el código: el evento
 	// genérico se cierra SOLO por Ejecutar y los pasos quedan
-	// asertados de forma incondicional a su valor medido (419:
-	// una entrega genérica del ended en terminada recorre el
-	// IMP de VistaPrueba, a diferencia del moved de B212/B228
-	// cerrado en 3 pasos; medido).
+	// asertados de forma incondicional a su valor medido (419
+	// pasos medidos y asertados —sin aislar el mecanismo de
+	// consumo de pasos de esta entrega terminada; el moved de
+	// B212/B228 cerró en 3 pasos en su fixture; medido).
 	eventos1 := m.HLE.EventosBucle
 	entregados1 := m.ToquesEntregados
 	pasos := 0
@@ -24121,7 +24122,7 @@ func TestIdleEndedSearchSinPanB230(t *testing.T) {
 		t.Fatalf("drenado incompleto: quedan %d, activo=%v (pasos=%d)", len(m.colaToques), m.EventoActivo, pasos)
 	}
 	if pasos != 419 {
-		t.Fatalf("pasos del drenado=%d, esperado exactamente 419 medidos (conteo asertado incondicional, sin fallback de arnés: la entrega genérica del ended en terminada recorre el IMP de VistaPrueba, a diferencia del moved de B212/B228 cerrado en 3 pasos)", pasos)
+		t.Fatalf("pasos del drenado=%d, esperado exactamente 419 medidos (conteo asertado incondicional, sin fallback de arnés: 419 pasos medidos y asertados, sin aislar el mecanismo de consumo de pasos de esta entrega terminada)", pasos)
 	}
 	if vsSearch.Texto != textoPrevio {
 		t.Fatalf("el drenado del ended activó/editó el search bar (texto=%q, previo=%q), esperado intacto (sin captura ni despachador del control en esta rama)", vsSearch.Texto, textoPrevio)

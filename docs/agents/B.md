@@ -17256,10 +17256,10 @@
     genérico al drenar es SOLO `Ejecutar` en terminada, SIN rama
     fallback de arnés en el código (condición de destino en
     B189): la aserción de pasos es incondicional en el test
-    (exactamente 419 pasos ASERTADOS —una entrega genérica del
-    ended en terminada recorre el IMP de VistaPrueba, a
-    diferencia del moved de B212/B228 cerrado en 3 pasos;
-    medido—; sin cierre por arnés en este pin ni en el código).
+    (exactamente 419 pasos ASERTADOS —conteo medido, sin aislar
+    el mecanismo de consumo de pasos de esta entrega
+    terminada; el moved de B212/B228 cerró en 3 pasos en su
+    fixture—; sin cierre por arnés en este pin ni en el código).
     Contraste obligatorio en una frase: B103 fijó el search bar
     sin pan solo por enabled de superficie declarada (sin
     caracterización del ended en la sonda idle —declarado así

@@ -22779,3 +22779,10 @@
 - Comando: `git cherry-pick 2f2b1e2d 6b6afced`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -timeout 60s -run TestIdleSearchBarMixtaSinPanB257 -v ./maquina/`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./maquina ./loader`.
 - Salida: `[main ae7b3c4d]`, `[main d7df7683]`; focal `PASS` (`pasos=425`, `Δ 3/0`); suite `ok nucleo/maquina 2.701s`, `ok nucleo/loader 0.072s`.
 - Estado: HECHO. Siguiente vía: A204 en crítica; B258 asignada.
+
+### 2026-12-14 11:35 — A204 integrada (ausencia de ==127); A205 asignada
+- Objetivo: integrar A204 y abrir el valor siguiente.
+- Hecho: cherry-pick `a3f71e25`+`47bcaa70`+`af5b3675` (aditivo: 67+126+135, 0 borrados) → `main` (`de6068c4`..`86077e9e`). Resultado: **ausencia medida de ==127** (sin línea `A204_CIENTOVEINTISIETE`, `cientoVeintisietePasos=0`), con 540 stdout + 9 stderr por corrida, controles `eqTraspasoWasm=true`/`identicas=229`, A59 103/1663693, A66 ceros=34 y A26/A27=1M; reconciliación 23/818 y 26/1172 en **117 términos** con `dentroDeRango=false`; ventana propia de 7 tokens `121..127 = 0/0/0/0/0/1/0`; determinismo 116/28/0 medido por el crítico con **dos corridas propias**, que además comprobó que los hashes citados son alcanzables (`merge-base`) y que la sección A203 queda intacta (hunk único y 0 borrados). Gate en destino: `./recompilador ./cpu` verde (`2.614s/0.092s`). Creada A205 (==128).
+- Comando: `git cherry-pick a3f71e25 47bcaa70 af5b3675`; `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu`.
+- Salida: tres commits aplicados limpios; gate `ok nucleo/recompilador 2.614s`, `ok nucleo/cpu 0.092s`.
+- Estado: HECHO. Siguiente vía: B258 en curso; A205 asignada.

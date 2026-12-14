@@ -5613,7 +5613,7 @@
       "prioridad": 4,
       "dependencias": ["A203-CIENTOVEINTISEIS-PASOS-126"],
       "criterios_aceptacion": ["las claves con pasosPropios==127 emitidas con grupo literal completo, alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (acumuladores derivados del mapa) en la misma corrida sana, con determinismo declarado por recuentos medidos (crudo, claves temporales, tras normalizar)", "reconciliar la cadena ==11..==127 con el valor exacto que salga sobre 26/1172 (más lo que aporte 127) y dentroDeRango=false tal como sale, sin afirmar igualdad con el rango ni presentar A67 como emisor de subconjuntos; subtotal [11-100] exacto 23/818", "observación de histograma recomputada en esta corrida (126 y lo que haya tras 127) en prosa en DISENO §8 y en el handoff, sin la frase heredada «sale del interior del rango»; límite A79 por bloque emitido; lectura acotada (D5 fuera)", "equivalencia A36 y conteos A38-A203 intactos; snapshots y predicado sin tocar", "solo aditivo: sección nueva al final de DISENO §8 y del handoff, diff neto 0 borrados, 117 términos si la cadena llega a ==127, tokens de enumeración contados (tantos como valores cite), etiqueta hasta ==127 y ventana de histograma propia sin heredar la de A203; recuento del resumen atribuido correctamente"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "A",
       "archivos": ["recompilador/perfil/*"],
       "commit_base": "197f2624",
@@ -5645,6 +5645,19 @@
       "commit_base": "d7df7683",
       "evidencia": "B257 integrada (searchbar mixta sin pan: la sonda retiene 3→3 sin extracción y el drenado entrega cada selector 1× por el endpoint genérico en 425 pasos = 6 + 419, Δ3/0, sin activación de búsqueda —UISearchBar 0, texto intacto—; tests-only, PASS en destino) — con B256 y B257 los pendientes 5 y 6 de B249 quedan cerrados—; el pendiente 8 (toque fuera del frame con tracking armado) sigue abierto para la alerta",
       "proxima_accion": "Medir began dentro + ended fuera del frame de la alerta y fijar que no hay acción ni descarte y qué vía entrega el ended"
+    },
+    {
+      "id": "A205-CIENTOVEINTIOCHO-PASOS-128",
+      "objetivo": "Bloques con exactamente 128 pasos propios: lista literal de las claves con pasosPropios==128 (conteo, grupo literal completo y alcance-por-cierre de cada uno) desde el inventario de A59 en la traza sana de 10M, en continuación consecutiva tras la ausencia medida de ==127",
+      "prioridad": 4,
+      "dependencias": ["A204-CIENTOVEINTISIETE-PASOS-127"],
+      "criterios_aceptacion": ["las claves con pasosPropios==128 emitidas con grupo literal completo, alcance-por-cierre y patrón×k propios por el camino genérico, recomputadas sin hardcodear (acumuladores derivados del mapa) en la misma corrida sana, con determinismo declarado por recuentos medidos (crudo, claves temporales, tras normalizar)", "reconciliar la cadena ==11..==128 con el valor exacto que salga sobre 26/1172 y dentroDeRango=false tal como sale, sin afirmar igualdad con el rango ni presentar A67 como emisor de subconjuntos; subtotal [11-100] exacto 23/818", "observación de histograma recomputada (126 y 127 medidos, estado de 128 y siguientes) en prosa en DISENO §8 y en el handoff, sin la frase heredada «sale del interior del rango»; límite A79 por bloque emitido; lectura acotada (D5 fuera)", "equivalencia A36 y conteos A38-A204 intactos; snapshots y predicado sin tocar", "solo aditivo: sección nueva al final de DISENO §8 y del handoff, diff neto 0 borrados, 118 términos si la cadena llega a ==128, tokens de enumeración contados (tantos como valores cite), etiqueta hasta ==128 y ventana de histograma propia sin heredar la de A204; recuento del resumen atribuido correctamente; hashes citados alcanzables"],
+      "estado": "EN_CURSO",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "86077e9e",
+      "evidencia": "A204 integrada (ausencia medida de 127 con dos corridas propias del crítico: 540+9 líneas, controles intactos, 23/818 y 26/1172 en 117 términos, ventana 121..127 = 0/0/0/0/0/1/0, determinismo 116/28/0, hashes citados alcanzables y gate ok): el valor 128 nunca se ha medido con predicado propio",
+      "proxima_accion": "Emitir las claves con pasosPropios==128 (o ausencia) y reconciliar la cadena hasta ==128"
     },
     {
       "id": "B138-DESPACHARTOQUES-FIX",

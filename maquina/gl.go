@@ -922,7 +922,15 @@ func (e *EstadoHLE) presentarDatos(datos []byte) {
 		// software no recibe esas primitivas. LeerPixeles ya descarga
 		// el lote y sincroniza, así que no se llama además el hook
 		// PresentarLote (sería un no-op, pero añadiría una llamada).
-		if leidos := rb.LeerPixeles(e.Ancho, e.Alto); len(leidos) == len(datos) {
+		leidos := rb.LeerPixeles(e.Ancho, e.Alto)
+		if len(leidos) != len(datos) {
+			// Un tamaño distinto al framebuffer software no puede volcarse:
+			// se presenta el lote por el hook histórico en vez de dejar el
+			// cuadro sin presentar (falla explícita, no silenciosa).
+			if bp, okp := b.(BackendConPresentacion); okp {
+				bp.PresentarLote()
+			}
+		} else {
 			// readPixels devuelve la fila 0 abajo (NDC −1); el canvas
 			// 2D y el framebuffer software indexan la fila 0 arriba.
 			// Voltear aquí para que HUD, debugger y vistas 2D sigan

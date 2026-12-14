@@ -5673,6 +5673,19 @@
       "proxima_accion": "Medir moved con tracking armado y pan y fijar la precedencia entre :4752 y el bloque pan"
     },
     {
+      "id": "A206-CIENTOVEINTINUEVE-PASOS-129",
+      "objetivo": "Bloques con exactamente 129 pasos propios: claves con pasosPropios==129 (conteo, grupo literal completo y alcance-por-cierre) o ausencia medida, desde el inventario A59 en la traza sana de 10M, tras el bloque medido de ==126 y las ausencias 127-128",
+      "prioridad": 4,
+      "dependencias": ["A205-CIENTOVEINTIOCHO-PASOS-128"],
+      "criterios_aceptacion": ["predicado exacto ==129 sobre lista59 con acumuladores derivados del mapa, sin constantes de histograma; claves ==129 con grupo literal, alcance-por-cierre y patrón×k o ausencia medida; dos corridas con controles y determinismo declarado por recuentos", "reconciliación [11-100] 23/818 y total ==11..==129 (26/1172 si ausencia) con dentroDeRango=false tal como sale, sin presentar A67 como emisor de subconjuntos", "sección solo al final de DISENO §8 y del handoff, 0 borrados, 119 términos si la cadena llega a ==129, ventana de histograma propia con tantos tokens como valores cite y atribución correcta del recuento del resumen", "hashes citados alcanzables; gate ./recompilador ./cpu verde y gofmt limpio"],
+      "estado": "INTEGRADA",
+      "responsable": "A",
+      "archivos": ["recompilador/perfil/*"],
+      "commit_base": "0b7a712b",
+      "evidencia": "Integrada en main (5d01e722..da309fd1) tras crítica APROBAR CON CONDICIONES cuyas tres condiciones cerró el orquestador: ausencia medida de 129 (542+9 líneas, controles intactos), 119 términos = 26 y 1172 en ambos documentos, ventana 121..129 = 0/0/0/0/0/1/0/0/0 y determinismo 542/542 con 0 diferencias tras normalizar; gate ./recompilador ./cpu verde (4.087s/0.102s)",
+      "proxima_accion": "Cerrada; la serie continúa con A207 (==130), retenida hasta medir la ablación de C14"
+    },
+    {
       "id": "B138-DESPACHARTOQUES-FIX",
       "objetivo": "Arreglo mínimo para abrir el bloque pan de despacharToquesUIKit en idle: liberar el latch condicionado a toque encolado al quedar sin evento activo y sacar el ended de la cola al consumirlo en ese bloque (sin doble entrega), preservando el guard B27",
       "prioridad": 4,

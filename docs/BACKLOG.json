@@ -6705,12 +6705,25 @@
       "prioridad": 4,
       "dependencias": ["B237-IDLE-BEGAN-ALERTA-SINPAN"],
       "criterios_aceptacion": ["test sin pan armado (panActivo==false y origen (0,0) leídos del modelo, sin began previo que arme el pan) con touchesMoved@C1 pendiente sobre el control de la alerta (hit verificado por observable del modelo, texto previo capturado sin manipularlo; coords declaradas): sonda fija el freno por la guarda no-ended antes de la cadena y del eslabón de alerta, sin consumir el moved y sin ejecutar acciones de la alerta, con Δ atribuidos con bases medidas", "drenado/cierre: el moved se entrega exactamente una vez por la cadena genérica con handler (ΔToquesEntregados medido contra su base; ΔEventosBucle medido) sin ejecutar acciones de la alerta y sin armar el pan; sin ended adicional afirmado; cierre rotulado exacto (Ejecutar con pasos asertados como hecho medido, o captura sin evento que cerrar si aplica)", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B237 (suite completa ./maquina ./loader en verde), con el contraste frente a B237 (began sin pan: guarda solo-began frena y la captura began de la alerta toma al drenar, pasos 1) y B231/B234 (moved/drag sin pan sobre searchbar) declarado en el handoff"],
-      "estado": "EN_CURSO",
+      "estado": "INTEGRADA",
       "responsable": "B",
       "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
       "commit_base": "48ea597a",
       "evidencia": "B237 integrada (began sobre alerta sin pan: la guarda solo-began frena la sonda sin alcanzar cadena ni eslabón; al drenar la captura began de la alerta toma el began con alertaActivo=true y Diag «gesto iniciado» sin ejecutar acción ni dismiss, sin armar el pan, sin evento que cerrar; cierre pasos==1 asertado; tests-only, PASS en destino) — con B237 la fila sin pan de la alerta queda en ended+began—; el moved sobre UIAlertController sin pan en sonda idle no está fijado",
       "proxima_accion": "Medir moved sobre UIAlertController sin pan por la sonda idle y fijar el freno no-ended, la no-ejecución de acciones y el drenado exacto del moved"
+    },
+    {
+      "id": "B239-IDLE-MOVED-ALERTA-CONPAN",
+      "objetivo": "Medir la sonda idle con touchesMoved pendiente sobre un UIAlertController CON pan armado desde fuera (coords != origen): fijar que el bloque pan consume el moved sin extraerlo (a diferencia del ended, que sí extrae), que el moved no llega a la cadena ni ejecuta acciones de la alerta, y el drenado/cierre exacto por su vía real declarada",
+      "prioridad": 4,
+      "dependencias": ["B238-IDLE-MOVED-ALERTA-SINPAN"],
+      "criterios_aceptacion": ["test con pan armado por began real fuera de la alerta (origen y panScroll leídos del modelo) + touchesMoved@C1 pendiente sobre el control de la alerta (hit por observable, texto previo capturado sin manipular; coords != origen declaradas): sonda fija el consumo del moved por el bloque pan SIN extraerlo (el moved sigue pendiente/cola medida, a diferencia del ended de B236 que sí se extrae), sin alcanzar la cadena ni el eslabón de alerta, con Δ atribuidos con bases medidas (ΔToquesEntregados, ΔEventosBucle, arranques del pull)", "sin ejecutar acciones de la alerta (Diag UIAlertController/UIControl/botón/descartada 0, pila y botones intactos, Mensajes vacío) y sin ended adicional afirmado; cierre rotulado exacto (Ejecutar con pasos asertados incondicionalmente como hecho medido, o captura sin evento que cerrar si aplica), declarando si el moved pendiente se drena por su vía real y cuántas veces", "tests-only salvo arreglo mínimo justificado; sin regresión B1-B238 (suite completa ./maquina ./loader en verde), con el contraste frente a B236 (ended con pan: consume+extrae), B238 (moved sin pan: guarda no-ended frena, drenado genérico Δ1 en 3 pasos) y B233 (moved con pan sobre searchbar: consume sin extraer) declarado en el handoff"],
+      "estado": "EN_CURSO",
+      "responsable": "B",
+      "archivos": ["maquina/*_test.go", "maquina/dyld.go", "docs/agents/B.md"],
+      "commit_base": "c604911b",
+      "evidencia": "B238 integrada (moved sobre alerta sin pan: la guarda no-ended dyld.go:7586 frena la sonda antes del bloque pan, la cadena y el eslabón de alerta sin consumir; el drenado genérico con handler la entrega una vez, Δ1/0, sin acción de la alerta ni armar el pan; cierre Ejecutar pasos==3 asertado; tests-only, PASS en destino) — con B238 la fila sin pan de la alerta queda en ended+began+moved—; el moved sobre UIAlertController CON pan armado desde fuera no está fijado (se espera el patrón de B233: el bloque pan lo consume sin extraerlo)",
+      "proxima_accion": "Medir moved sobre UIAlertController con pan armado desde fuera y fijar el consumo sin extracción del moved, la no-acción de la alerta y el cierre"
     },
     {
       "id": "E1-REGRESION-SEGURIDAD",

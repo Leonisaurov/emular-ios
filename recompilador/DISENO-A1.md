@@ -7777,7 +7777,7 @@ A67 como si ya emitiera el subconjunto; la cadena ==11..==90 ya iguala el
 rango), y la suma de los 103 sigue siendo 1663693 con los 34 ceros de A66
 idénticos. **Observación de histograma (lectura de esta traza, recomputada
 en esta corrida desde sus 103 líneas `A59_BLOQUE`):** conteos por pasos
-propios en 94..108 = 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1 — la ausencia
+propios en 94..108 = 0,0,0,0,0,0,0,0,0,0,0,0,0,0,1 — la ausencia
 **91..100 en cero** sigue al 90 único (el siguiente valor tras 95 — y tras
 90 — es 108, con 1 bloque: `thumb:0x5FD62`, grupo `emisor: operación
 blx-reg (OpCPU 46) fuera del subconjunto en BLOQUE`, según su línea A59 de

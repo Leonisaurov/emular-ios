@@ -426,9 +426,12 @@ func mapaCullC14(inst InstantaneaGL, filasInvertidas bool) estadoCullC14 {
 	if !inst.CullActivo || inst.Proyeccion00 <= 0.05 {
 		return estadoCullC14{}
 	}
-	front := uint32(c14GLCCW)
-	if inst.CaraFrontal == c14CaraMotorCCW {
+	front := uint32(c14GLCCW) // no declarado: esCaraTrasera usa cross>0
+	switch inst.CaraFrontal {
+	case c14CaraMotorCCW:
 		front = c14GLCW
+	case c14CaraMotorCW:
+		front = c14GLCCW
 	}
 	if filasInvertidas {
 		if front == c14GLCW {

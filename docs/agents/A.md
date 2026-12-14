@@ -11127,3 +11127,107 @@
     - Gate literal:
       `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
       `ok  	nucleo/recompilador	1.248s` / `ok  	nucleo/cpu	0.009s`.
+   - `0e7f745f` + `09f45795` DISENO §8; sin push, sin enchufar, emisor y guarda intactos,
+     predicado intacto, snapshots A26/A27 intactos: predicado exacto
+     `pasosPropios==123` sobre el inventario de A59 (acumulador derivado del mapa
+     `pasosPorBloque40[clave]`, sin hardcodear claves/conteos/pasos), **ausencia
+     medida** (ningún bloque emitido). Nota: ==123 queda fuera del rango [11-100]
+     de A67; desglose abajo entre el subtotal [11-100] exacto y el total de la
+     cadena. La cadena se cita hasta ==123 (el valor medido de esta tarea), sin
+     heredar la etiqueta de la sección anterior.
+     - Resultado literal (idéntico en las dos corridas sanas en todo el contenido
+       no temporal: 116 líneas difieren sin normalizar, todas por campos de
+       tiempo —28 claves temporales normalizadas, incluidos los derivados
+       `pasosPorSegundo`, `tiempoDrive`, `tiempoInstanciacionTotal` y
+       `tiempoMixtoTramo`/`tiempoPuroTramo` (100 líneas cada una)—, y 0 líneas
+       difieren tras normalizar todos los campos temporales; `A197_RESUMEN`,
+       `A198_RESUMEN`, `A199_RESUMEN`, `A200_RESUMEN` y el stderr (9 líneas TEX1)
+       idénticos en crudo; solo pares con `eqTraspasoWasm=true` cuentan,
+       verificado en ambas; las 103 líneas A59 y la ficha A78 idénticas; método
+       de conteo de líneas: solo líneas de stdout del instrumento —535 en cada
+       corrida, 529 + el resumen de A196 + el bloque emitido por A197 + el
+       resumen de A197 + el resumen de A198 + el resumen de A199 + el resumen de
+       A200—, las 9 líneas TEX1 van por stderr y quedan fuera del conteo):
+       **ningún bloque con 123 pasos propios en esta traza** — sin línea
+       `A200_CIENTOVEINTITRES` que emitir, sin forzar ningún bloque; por el
+       camino genérico por-bloque, el resumen:
+     `A200_RESUMEN cientoveintitresPasos=0 sumaPasosBloques=0 oncePasosA88=1
+     docePasosA89=1 trecePasosA90=1 catorcePasosA91=1 quincePasosA92=0
+     dieciseisPasosA93=1 diecisietePasosA94=0 dieciochoPasosA95=2
+     diecinuevePasosA96=1 veintePasosA97=1 veintiunoPasosA98=0
+     veintidosPasosA99=0 veintitresPasosA100=0 veinticuatroPasosA101=0
+     veinticincoPasosA102=0 veintiseisPasosA103=1 veintisietePasosA104=2
+     veintiochoPasosA105=3 veintinuevePasosA106=0 treintaPasosA107=0
+     treintaunPasosA108=0 treintadosPasosA109=0 treintatresPasosA110=0
+     treintacuatroPasosA111=0 treintacincoPasosA112=0 treintaseisPasosA113=1
+     treintasietePasosA114=0 treintaochoPasosA115=0 treintinuevePasosA116=0
+     cuarentaPasosA117=0 cuarentaunPasosA118=0 cuarentadosPasosA119=0
+     cuarentaunPasosA120=0 cuarentaunoPasosA121=0 cuarentadosPasosA122=0
+     cuarentaunPasosA123=0 cuarentaunPasosA124=0 cuarentaunPasosA125=0
+     cuarentainuevePasosA126=0 cincuentaPasosA127=0 cincuentaunPasosA128=0
+     cincuentadosPasosA129=0 cincuentatresPasosA130=0
+     cincuentacuatroPasosA131=1 cincuentacincoPasosA132=0
+     cincuentaseisPasosA133=0 cincuentasietePasosA134=0
+     cincuentaochoPasosA135=0 cincuentanuevePasosA136=0 sesentaPasosA137=1
+     sesentaunPasosA138=0 sesentadosPasosA139=0 sesentatresPasosA140=1
+     sesentacuatroPasosA141=0 sesentacincoPasosA142=1 sesentaseisPasosA143=0
+     sesentasietePasosA144=0 sesentaochoPasosA145=0 sesentanuevePasosA146=0
+     setentaPasosA147=1 setentaunPasosA148=0 setentadosPasosA149=0
+     setentatresPasosA150=0 setentacuatroPasosA151=0 setentacincoPasosA152=1
+     setentaseisPasosA153=0 setentasietePasosA154=0 setentaochoPasosA155=0
+     setentanuevePasosA156=0 ochentaPasosA157=0 ochentaunPasosA158=0
+     ochentadosPasosA159=0 ochentatresPasosA160=0 ochentacuatroPasosA161=0
+     ochentacincoPasosA162=0 ochentaseisPasosA163=0 ochentasietePasosA164=0
+     ochentaochoPasosA165=0 ochentanuevePasosA166=0 noventaPasosA167=1
+     noventayunPasosA168=0 noventadosPasosA169=0 noventatresPasosA170=0
+     noventacuatroPasosA171=0 noventacincoPasosA172=0 noventiseisPasosA173=0
+     noventasietePasosA174=0 noventaochoPasosA175=0 noventanuevePasosA176=0
+     cienPasosA177=0 cientounPasosA178=0 cientodosPasosA179=0
+     cientotresPasosA180=0 cientocuatroPasosA181=0 cientocincoPasosA182=0
+     cientoseisPasosA183=0 cientosietePasosA184=0 cientochoPasosA185=1
+     cientonuevePasosA186=0 cientodiezPasosA187=0 cientooncePasosA188=0
+     cientodocePasosA189=0 cientotrecePasosA190=0 cientocatorcePasosA191=0
+     cientoquincePasosA192=0 cientodieciseisPasosA193=0
+     cientodiecisietePasosA194=0 cientodieciochoPasosA195=0
+     cientodiecinuevePasosA196=0 cientoveintePasosA197=1
+     cientoveintiunoPasosA198=0 cientoveintidosPasosA199=0
+     rango11100A67Bloques=23 rango11100A67Pasos=818 dentroDeRango=false`
+       En la misma corrida sana: equivalencia A36 intacta (`identicas=229` con
+       `eqTraspasoWasm=true` gateando); conteos
+       A38/A39/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73/A74/A75/A76/A77/A78/A79/A80/A81/A82/A83/A84/A85/A86/A87/A88/A89/A90/A91/A92/A93/A94/A95/A96/A97/A98/A99/A100/A101/A102/A103/A104/A105/A106/A107/A108/A109/A110/A111/A112/A113/A114/A115/A116/A117/A118/A119/A120/A121/A122/A123/A124/A125/A126/A127/A128/A129/A130/A131/A132/A133/A134/A135/A136/A137/A138/A139/A140/A141/A142/A143/A144/A145/A146/A147/A148/A149/A150/A151/A152/A153/A154/A155/A156/A157/A158/A159/A160/A161/A162/A163/A164/A165/A166/A167/A168/A169/A170/A171/A172/A173/A174/A175/A176/A177/A178/A179/A180/A181/A182/A183/A184/A185/A186/A187/A188/A189/A190/A191/A192/A193/A194/A195/A196/A197/A198/A199/A200
+       intactos y snapshots
+       `pasosPuro=1000000` / `pasosMixtoWasm=1000000`.
+       OJO con la reconciliación, porque ==123 queda fuera del rango [11-100]
+       de A67: (a) el subtotal [11-100] desde los campos ==11..==100 de esta
+       misma salida es exactamente 23 bloques / 818 pasos (la cadena ya igualaba
+       el rango en ==90 y ==91..==100 son cero en esta corrida), y (b) el total
+       medido de la cadena ==11..==123 en esta corrida es 25 bloques / 1046
+       pasos — ==123 es ausencia y el rango se supera en lo que ==108 (1 bloque,
+       108 pasos, `thumb:0x5FD62`) y ==120 (1 bloque, 120 pasos,
+       `thumb:0x6020A`) aportan fuera de él, con ==91..==100 en cero — y por eso
+       la emisión calculada dice `dentroDeRango=false` sobre el total, tal como
+       sale arriba, sin afirmar igualdad con el rango para ese total ni presentar
+       A67 como emisor de subconjuntos. Junto a
+==11/==12/==13/==14/==15/==16/==17/==18/==19/==20/==21/==22/==23/==24/==25/==26/==27/==28/==29/==30/==31/==32/==33/==34/==35/==36/==37/==38/==39/==40/==41/==42/==43/==44/==45/==46/==47/==48/==49/==50/==51/==52/==53/==54/==55/==56/==57/==58/==59/==60/==61/==62/==63/==64/==65/==66/==67/==68/==69/==70/==71/==72/==73/==74/==75/==76/==77/==78/==79/==80/==81/==82/==83/==84/==85/==86/==87/==88/==89/==90/==91/==92/==93/==94/==95/==96/==97/==98/==99/==100/==101/==102/==103/==104/==105/==106/==107/==108/==109/==110/==111/==112/==113/==114/==115/==116/==117/==118/==119/==120/==121/==122/==123
+       presentes en la misma salida, en orden ascendente: conteos
+       **1+1+1+1+0+1+0+2+1+1+0+0+0+0+0+1+2+3+0+0+0+0+0+0+0+1+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+1+0+0+0+0+0+1+0+0+1+0+1+0+0+0+0+1+0+0+0+0+1+0+0+0+0+0+0+0+0+0+0+0+0+0+0+1+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+1+0+0+0+0+0+0+0+0+0+0+0+1+0+0+0=25** y pasos
+       **11+12+13+14+0+16+0+36+19+20+0+0+0+0+0+26+54+84+0+0+0+0+0+0+0+36+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+54+0+0+0+0+0+60+0+0+63+0+65+0+0+0+0+70+0+0+0+0+75+0+0+0+0+0+0+0+0+0+0+0+0+0+0+90+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+0+108+0+0+0+0+0+0+0+0+0+0+0+120+0+0+0=1046**, con 113 términos cada suma. La suma de los 103 sigue
+       1663693 con los 34 ceros de A66 idénticos. Observación de histograma
+       recomputada en esta corrida desde sus 103 líneas `A59_BLOQUE`: conteos en
+       123..126 = 0,0,0,1 — la ausencia 109..119 en cero (y la de 101..107)
+       sigue al 108 único (que sigue siendo el primer valor presente tras el 90,
+       fuera ya del rango [11-100], cuyo último valor presente sigue siendo el
+       90); el valor 120 está presente con 1 bloque `thumb:0x6020A`, grupo
+       `emisor: operación blx-reg (OpCPU 46) fuera del subconjunto en BLOQUE`
+       según su línea A59 de esta corrida; 123 está en cero y 126 aparece con 1
+       bloque `thumb:0x62A7E`, grupo `emisor: desplazamiento por registro en
+       BLOQUE (fuera del subconjunto)`. Es lectura en prosa de esta traza, sin
+       constante en código: los flags internos no son guardas independientes y el
+       predicado sale solo del inventario. Se mantiene la declaración de límite
+       del alcanzador de A79 por bloque emitido (no recomputable externamente
+       desde líneas A45; inspección + reproducción numérica); aquí no se emite
+       ningún bloque. Nada sobre por qué no hay bloques con 123 pasos ni
+       viabilidad al «arreglar» bloque alguno (decisión D5, fuera de alcance).
+     - Gate literal:
+       `tcr -c 3 -m 2G -H 1536M -s 1G -r 512M go test -count=1 -p 1 ./recompilador ./cpu` →
+       `ok  	nucleo/recompilador	2.005s` / `ok  	nucleo/cpu	0.009s`.

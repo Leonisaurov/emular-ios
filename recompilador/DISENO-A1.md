@@ -10261,8 +10261,8 @@ A67 como si ya emitiera el subconjunto; la cadena ==11..==90 ya iguala el
 rango, y ==118 queda fuera de él), y la suma de los 103 sigue siendo
 1663693 con los 34 ceros de A66 idénticos. **Observación de histograma
 (lectura de esta traza, recomputada en esta corrida desde sus 103 líneas
-`A59_BLOQUE`):** conteos por pasos propios en 116..120 =
-0,0,0,0,1 — la ausencia **109..119 en cero** (y la de
+`A59_BLOQUE`):** conteos por pasos propios en 117..120 =
+0,0,0,1 — la ausencia **109..119 en cero** (y la de
 101..107) sigue al 108 único (que sigue siendo el primer valor presente
 tras el 90, fuera ya del rango [11-100], cuyo último valor presente sigue
 siendo el 90); el siguiente valor presente tras 117 — y tras 108 — es
